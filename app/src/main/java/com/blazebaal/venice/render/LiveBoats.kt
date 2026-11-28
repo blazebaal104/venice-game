@@ -53,6 +53,8 @@ class LiveBoats(private val world: WorldMap) {
         var smokeAcc = 0f
         var wakePick = false
         // horn: cooldowns, the smoothed rate of turn; wake reaching the player
+        // the driver: rate of yaw (rad/s), seconds held up by traffic
+        var yawV = 0f; val drv = FleetPlan.Drive()
         var hornCd = 0f; var hornTurnCd = 0f; var turnRate = 0f; var lastH = Float.NaN; var wakeCd = 0f; var blockT = 0f
         val trail = FloatArray(TRAIL_N * 4); var trailHead = 0; var trailCount = 0; var trailX = 0f; var trailY = 0f
         val px get() = x + offX + slotX
@@ -64,6 +66,7 @@ class LiveBoats(private val world: WorldMap) {
     /** the boats on the water this frame (planned, within their trip) */
     val visibleBoats: List<Boat> get() = list
     private val list = ArrayList<Boat>()
+    private val prev = ArrayList<Boat>()        // last frame's boats: the traffic each driver looks out for
     private var berths: List<Berth> = emptyList()
     private val nav = Navigator(world)
     private var plan: FleetPlan? = null
@@ -71,7 +74,7 @@ class LiveBoats(private val world: WorldMap) {
     private var simClock = 0f
     private var publishClock = 0f
     private val tmp2 = FloatArray(2)
-    private val pose = FloatArray(7)
+    private val pose = FloatArray(9); private val look = FloatArray(9)
     private var time = 0f
 
     fun setStops(stops: List<StopLayout.Stop>) {
@@ -84,7 +87,7 @@ class LiveBoats(private val world: WorldMap) {
             Berth(st.x + nx * off, st.y + ny * off, st.rot, st.name, norm(st.name), nx, ny)
         }
         pontoons = FloatArray(stops.size * 2).also { a -> for ((i, st) in stops.withIndex()) { a[i * 2] = st.x; a[i * 2 + 1] = st.y } }
-        nav.setBlockers(Obstacles.stops.ifEmpty { emptyList() })
+        nav.setBlockers(Obstacles.stops + Obstacles.bridges)
         plan?.shutdown(); plan = FleetPlan(nav, berths, cacheDir); planFrom = null
     }
 
@@ -110,6 +113,7 @@ class LiveBoats(private val world: WorldMap) {
         }
         simClock -= wdt
         if (simClock <= 0f) { simClock = 0.5f; schedule() }
+        prev.clear(); prev.addAll(list)
         list.clear(); for (b in boats.values) { drive(b, wdt); if (b.visible) list.add(b) }
         slots(wdt)
         for (b in list) { engine(b, wdt); trail(b, camX, camY); horns(b, dt) }
@@ -286,6 +290,10 @@ class LiveBoats(private val world: WorldMap) {
     }
 
     // ================================================================ the boat on its route
+    /** The timetable's planned route is the reference; the boat itself is driven like a hull: it moves where its
+     *  bow points, the bow swings at a limited rate of turn towards a point some way ahead on the route (further
+     *  the faster it goes), and the throttle closes the gap to where the timetable wants it. It slows for traffic
+     *  (other vaporetti, the player) and lines up with the pontoon before coming alongside. */
     private fun drive(b: Boat, dt: Float) {
         val p = plan; val tr = b.trip
         if (p == null || tr == null || b.tEff.isNaN()) { b.visible = false; return }
@@ -295,10 +303,19 @@ class LiveBoats(private val world: WorldMap) {
         b.visible = true
         b.stateT += dt
         val oldState = b.state
-        b.x = pose[0]; b.y = pose[1]; b.speed = pose[3]
-        // the hull yaws at its own rate towards the route's heading (no snapping round a corner of the route)
-        val dh = wrap(pose[2] - b.h)
-        b.h = if (first || st == FleetPlan.DOCKED && b.stateT > 20f) pose[2] else wrap(b.h + dh.coerceIn(-(0.35f + abs(dh) * 0.6f) * dt, (0.35f + abs(dh) * 0.6f) * dt))
+        val rx = pose[0]; val ry = pose[1]; val rh = pose[2]; val rv = pose[3]
+        if (first || hypot(rx - b.x, ry - b.y) > 150f) {
+            // new on the water, or hopelessly behind (a long pause, a big jump in the live delay): put it on the plan
+            b.x = rx; b.y = ry; b.h = rh; b.speed = rv; b.yawV = 0f; b.drv.reset()
+        } else if (dt > 0f) {
+            if (st == FleetPlan.DOCKED) {
+                // alongside: the last metres on the side thrusters, the hull settles parallel to the pontoon
+                val k = 1f - exp(-dt * 0.9f)
+                b.x += (rx - b.x) * k; b.y += (ry - b.y) * k
+                b.h = wrap(b.h + wrap(rh - b.h) * (1f - exp(-dt * 0.7f)))
+                b.speed *= exp(-dt * 2f); b.yawV *= exp(-dt * 3f); b.drv.reset()
+            } else steer(b, p, tr, dt)
+        }
         val stop = pose[6].toInt()
         b.berthIdx = tr.berth[stop.coerceIn(0, tr.berth.size - 1)]
         if (st == FleetPlan.DOCKED) {
@@ -317,6 +334,38 @@ class LiveBoats(private val world: WorldMap) {
         }
         if (first) { b.rpm = abs(b.cmd); b.trailCount = 0; b.lastH = b.h }
         b.stopIdx = stop
+    }
+
+    private fun steer(b: Boat, p: FleetPlan, tr: FleetPlan.Trip, dt: Float) {
+        val d = b.drv
+        d.x = b.x; d.y = b.y; d.h = b.h; d.v = b.speed
+        val clear = clearAhead(b)
+        p.steer(d, tr, pose, dt, b.kind.yawRate, b.kind.accel, b.kind.maxSpeed, clear)
+        b.x = d.x; b.y = d.y; b.h = d.h; b.speed = d.v; b.yawV = d.yawV
+    }
+
+    /** the speed at which the way ahead is clear: other vaporetti and the player's boat in a corridor along the bow */
+    private fun clearAhead(b: Boat): Float {
+        var lim = Float.MAX_VALUE
+        val c = cos(b.h); val s = sin(b.h)
+        val half = b.kind.len / 2f
+        fun obstacle(ox: Float, oy: Float, r: Float, floor: Float) {
+            val dx = ox - b.x; val dy = oy - b.y
+            val fwd = dx * c + dy * s; if (fwd <= 0f || fwd > 55f) return
+            if (abs(-dx * s + dy * c) > r + b.kind.beam / 2f + 1.5f) return
+            lim = min(lim, max(floor, (fwd - half - r - 5f) * 0.3f))
+        }
+        for (o in prev) {
+            if (o === b || !o.visible) continue
+            if (o.docked && o.berthIdx == b.berthIdx) continue          // its own pontoon: slots() puts it behind
+            val oc = cos(o.h); val os = sin(o.h)
+            val head = oc * c + os * s
+            // a boat going the same way and faster isn't in the way; one crossing or coming is
+            if (head > 0.7f && o.speed >= b.speed) continue
+            obstacle(o.px, o.py, o.kind.len * 0.4f, if (o.docked) 0f else 0.6f)
+        }
+        if (!GameState.x.isNaN()) obstacle(GameState.x, GameState.y, 3f, 0f)
+        return lim
     }
 
     /** two boats alongside the same pontoon: the later one lies just behind the first */
@@ -634,7 +683,7 @@ class LiveBoats(private val world: WorldMap) {
         @Volatile var cacheDir: java.io.File? = null
         private val FALLBACK = Any()
         @Volatile private var mapSnap: MapSnap? = null
-        private val mapPose = FloatArray(7)
+        private val mapPose = FloatArray(9)
         /** Every vaporetto on its planned route right now, for the full-screen map. Computed from the plan and each
          *  trip's last known delay, so it keeps moving while the game itself is frozen behind the map. UI thread. */
         fun mapMarkers(): List<Marker> {

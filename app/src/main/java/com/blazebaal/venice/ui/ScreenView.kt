@@ -671,9 +671,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // waypoint + the navigator's route along the canals
         if (GameState.hasWaypoint()) {
             val w = sp(GameState.wpX, GameState.wpY)
-            GameState.route?.let { rt ->
+            GameState.routeDraw?.let { rt ->
                 ink.path.reset()
-                for (i in 0 until rt.size / 2) { val q = sp(rt[i * 2], rt[i * 2 + 1]); if (i == 0) ink.path.moveTo(q.x, q.y) else ink.path.lineTo(q.x, q.y) }
+                for (i in 0 until rt.size / 2) { val q = if (i == 0) sp(GameState.x, GameState.y) else sp(rt[i * 2], rt[i * 2 + 1]); if (i == 0) ink.path.moveTo(q.x, q.y) else ink.path.lineTo(q.x, q.y) }
                 ink.stroke.strokeJoin = Paint.Join.ROUND; ink.stroke.strokeCap = Paint.Cap.ROUND
                 ink.stroke.color = Color.argb(200, 10, 30, 50); ink.stroke.strokeWidth = 7 * dp; c.drawPath(ink.path, ink.stroke)
                 ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 4 * dp; c.drawPath(ink.path, ink.stroke)

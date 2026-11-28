@@ -99,9 +99,12 @@ object GameState {
     @Volatile var wpX = Float.NaN; @Volatile var wpY = Float.NaN
     @Volatile var wpName = ""
     fun hasWaypoint() = !wpX.isNaN()
-    fun clearWaypoint() { wpX = Float.NaN; wpY = Float.NaN; wpName = ""; route = null }
+    fun clearWaypoint() { wpX = Float.NaN; wpY = Float.NaN; wpName = ""; route = null; routeDraw = null }
     /** the navigator's route along the canals (x0, y0, x1, y1...), where to steer now, and the distance left on it */
     @Volatile var route: FloatArray? = null
+    /** what the maps draw: from the boat itself, a smooth curve from its bow into the route ahead, then the rest of
+     *  the route; the part already sailed is gone (rebuilt every frame) */
+    @Volatile var routeDraw: FloatArray? = null
     @Volatile var aimX = Float.NaN; @Volatile var aimY = Float.NaN
     @Volatile var routeLeft = 0f
     fun waypointDistance() = if (!hasWaypoint()) 0f else if (route != null) routeLeft else hypot(wpX - x, wpY - y)

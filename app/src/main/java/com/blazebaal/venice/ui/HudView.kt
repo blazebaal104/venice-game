@@ -283,7 +283,7 @@ class HudView(ctx: Context) : View(ctx) {
         Canals.draw(ink, 7.5f, 0f, 70 * s, { x, y -> MapLayer.toScreen(x, y, GameState.x, GameState.y, pxPerM, rot) }, { q -> abs(q.x) < r.width() / 2 + 20 * s && abs(q.y) < r.height() / 2 + 10 * s })
         // waypoint: the navigator's route along the canals (no straight line through the houses) + pin
         if (GameState.hasWaypoint()) {
-            GameState.route?.let { rt -> routePath(rt, pxPerM, rot); ink.stroke.color = Color.argb(200, 10, 30, 50); ink.stroke.strokeWidth = 5.5f * s; c.drawPath(ink.path, ink.stroke)
+            GameState.routeDraw?.let { rt -> routePath(rt, pxPerM, rot); ink.stroke.color = Color.argb(200, 10, 30, 50); ink.stroke.strokeWidth = 5.5f * s; c.drawPath(ink.path, ink.stroke)
                 ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 3 * s; c.drawPath(ink.path, ink.stroke) }
             val p = MapLayer.toScreen(GameState.wpX, GameState.wpY, GameState.x, GameState.y, pxPerM, rot)
             val lim = r.width() / 2 - 12 * s
@@ -314,7 +314,8 @@ class HudView(ctx: Context) : View(ctx) {
         ink.path.reset()
         ink.stroke.strokeJoin = Paint.Join.ROUND; ink.stroke.strokeCap = Paint.Cap.ROUND
         for (i in 0 until rt.size / 2) {
-            val q = MapLayer.toScreen(rt[i * 2], rt[i * 2 + 1], GameState.x, GameState.y, pxPerM, rot)
+            // the first point is the boat: where it is now, under the arrow, not where it was when the line was built
+            val q = if (i == 0) MapLayer.toScreen(GameState.x, GameState.y, GameState.x, GameState.y, pxPerM, rot) else MapLayer.toScreen(rt[i * 2], rt[i * 2 + 1], GameState.x, GameState.y, pxPerM, rot)
             if (i == 0) ink.path.moveTo(q.x, q.y) else ink.path.lineTo(q.x, q.y)
         }
     }

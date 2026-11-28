@@ -8,6 +8,7 @@ import java.util.PriorityQueue
 import kotlin.math.*
 
 class Navigator(private val world: WorldMap) {
+    companion object { const val PIER_INFL = 1.4f }
     private val cache = object : LinkedHashMap<Long, FloatArray>(128, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, FloatArray>) = size > 400
     }
@@ -37,7 +38,66 @@ class Navigator(private val world: WorldMap) {
         }
         return false
     }
-    private fun water(x: Float, y: Float) = world.solid(x, y) < 0.3f && world.marsh(x, y) < 0.4f && !blocked(x, y)    // vaporetti keep out of the barene
+    // the map's own piers and wooden landing stages (private approdi along the Grand Canal...): loaded tile by tile
+    // the first time a route comes near them, inflated so even a thin gangway can't fall between two samples
+    private val pierShapes = java.util.concurrent.ConcurrentHashMap<Long, MutableList<FloatArray>>()
+    private val pierTile = BooleanArray(world.map.tilesX * world.map.tilesY)
+    private val ignorePiers = ThreadLocal<Boolean>()
+    private fun loadPiers(tx: Int, ty: Int) {
+        synchronized(pierTile) {
+            for (dy in -1..1) for (dx in -1..1) {
+                val ix = tx + dx; val iy = ty + dy
+                if (ix < 0 || iy < 0 || ix >= world.map.tilesX || iy >= world.map.tilesY) continue
+                val k = iy * world.map.tilesX + ix
+                if (pierTile[k]) continue
+                pierTile[k] = true
+                val (bx, polys) = world.tilePiers(ix, iy) ?: continue
+                for (o in bx) {
+                    val c = cos(o[2]); val s = sin(o[2]); val hl = o[3] + PIER_INFL; val hw = o[4] + PIER_INFL
+                    val shape = floatArrayOf(0f, o[0], o[1], c, s, hl, hw)
+                    val r = hypot(hl, hw)
+                    addShape(shape, o[0] - r, o[1] - r, o[0] + r, o[1] + r)
+                }
+                for (p in polys) {
+                    var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+                    for (i in 0 until p.size / 2) { x0 = min(x0, p[i * 2]); x1 = max(x1, p[i * 2]); y0 = min(y0, p[i * 2 + 1]); y1 = max(y1, p[i * 2 + 1]) }
+                    addShape(floatArrayOf(1f) + p, x0, y0, x1, y1)
+                }
+            }
+            // the 3x3 block is done: mark the centre so the fast path never comes back here
+            pierDone[ty * world.map.tilesX + tx] = true
+        }
+    }
+    private val pierDone = BooleanArray(world.map.tilesX * world.map.tilesY)
+    private fun addShape(sh: FloatArray, x0: Float, y0: Float, x1: Float, y1: Float) {
+        for (gx in floor(x0 / 16f).toInt()..floor(x1 / 16f).toInt()) for (gy in floor(y0 / 16f).toInt()..floor(y1 / 16f).toInt())
+            pierShapes.getOrPut((gx.toLong() shl 32) or (gy.toLong() and 0xffffffffL)) { java.util.Collections.synchronizedList(ArrayList()) }.add(sh)
+    }
+    private fun onPier(x: Float, y: Float): Boolean {
+        if (ignorePiers.get() == true) return false
+        val (tx, ty) = world.tileCoords(x, y)
+        if (tx < 0 || ty < 0 || tx >= world.map.tilesX || ty >= world.map.tilesY) return false
+        if (!pierDone[ty * world.map.tilesX + tx]) loadPiers(tx, ty)
+        val list = pierShapes[(floor(x / 16f).toLong() shl 32) or (floor(y / 16f).toLong() and 0xffffffffL)] ?: return false
+        synchronized(list) {
+            for (sh in list) {
+                if (sh[0] == 0f) {
+                    val dx = x - sh[1]; val dy = y - sh[2]
+                    if (abs(dx * sh[3] + dy * sh[4]) < sh[5] && abs(-dx * sh[4] + dy * sh[3]) < sh[6]) return true
+                } else {
+                    var inside = false; val n = (sh.size - 1) / 2; var j = n - 1
+                    for (i in 0 until n) {
+                        val xi = sh[1 + i * 2]; val yi = sh[2 + i * 2]; val xj = sh[1 + j * 2]; val yj = sh[2 + j * 2]
+                        if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside
+                        j = i
+                    }
+                    if (inside) return true
+                }
+            }
+        }
+        return false
+    }
+    private fun water(x: Float, y: Float) = world.solid(x, y) < 0.3f && world.marsh(x, y) < 0.4f && !blocked(x, y) && !onPier(x, y)    // vaporetti keep out of the barene
     private fun free(x: Float, y: Float, cl: Float) =
         water(x, y) && water(x + cl, y) && water(x - cl, y) && water(x, y + cl) && water(x, y - cl)
 
@@ -66,10 +126,14 @@ class Navigator(private val world: WorldMap) {
             (((bx / 6).roundToInt().toLong() and 0xffff) shl 16) or ((by / 6).roundToInt().toLong() and 0xffff)
         synchronized(cache) { cache[key]?.let { p -> return floatArrayOf(ax, ay) + p.copyOfRange(2, p.size - 2) + floatArrayOf(bx, by) } }
         // long lagoon legs don't fit a 3 m grid: coarser grids before giving up on a water route
-        val p = astar(ax, ay, bx, by, 3f, 150f) ?: astar(ax, ay, bx, by, 6f, 600f)?.let { refine(it) } ?: astar(ax, ay, bx, by, 12f, 1500f)?.let { refine(it) } ?: astar(ax, ay, bx, by, 20f, 3500f)?.let { refine(it) } ?: return floatArrayOf(ax, ay, bx, by)
+        // a rio so lined with landing stages that nothing fits: the same search ignoring them, before a straight line
+        val p = search(ax, ay, bx, by) ?: try { ignorePiers.set(true); search(ax, ay, bx, by) } finally { ignorePiers.set(false) } ?: return floatArrayOf(ax, ay, bx, by)
         synchronized(cache) { cache[key] = p }
         return p
     }
+
+    private fun search(ax: Float, ay: Float, bx: Float, by: Float): FloatArray? =
+        astar(ax, ay, bx, by, 3f, 150f) ?: astar(ax, ay, bx, by, 6f, 600f)?.let { refine(it) } ?: astar(ax, ay, bx, by, 12f, 1500f)?.let { refine(it) } ?: astar(ax, ay, bx, by, 20f, 3500f)?.let { refine(it) }
 
     /** a route found on a coarse grid can cut a corner across a quay: every stretch that isn't clear water is
      *  routed again on the fine grid between its ends */

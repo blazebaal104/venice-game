@@ -311,6 +311,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val meshes = HashMap<String, Triple<Mesh, BridgeShape, FloatArray>?>()
         val own = (ctx.assets.list("bridges") ?: emptyArray()).filter { it.endsWith("_atlas.jpg") && it != "bridges_atlas.jpg" }.associate { it.removeSuffix("_atlas.jpg") to loadAtlas("bridges/$it") }  // models baked on their own sheet
         val g = 1.1f
+        val blocks = ArrayList<FloatArray>()
         for (line in lines) {
             if (line.isBlank() || line.startsWith("#")) continue
             val p = line.trim().split(Regex("\\s+")); if (p.size < 7) continue
@@ -323,7 +324,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz)))
             val sh = ms.second
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz), sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
+            BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz), blocks)
         }
+        Obstacles.bridges = blocks
     }
 
     // ---------------------------------------------------------------- camera collision
@@ -1187,24 +1190,31 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             for (sg in intArrayOf(-1, 1)) { var d = 2f; while (d < 350f && world.solid(boat.x + px * d * sg, boat.y + py * d * sg) < 0.5f) d += if (d < 40f) 2f else 6f; w += d }
             GameState.canalWidth = w
         }
-        if (!GameState.hasWaypoint()) { GameState.route = null; plannedX = Float.NaN; return }
+        if (!GameState.hasWaypoint()) { GameState.route = null; GameState.routeDraw = null; plannedX = Float.NaN; return }
         val wx = GameState.wpX; val wy = GameState.wpY
         replanT -= dt
         val route = GameState.route
-        if (!planning && (wx != plannedX || wy != plannedY || (route != null && offRoute(route) > 45f && replanT <= 0f))) {
-            planning = true; plannedX = wx; plannedY = wy; replanT = 3f
-            val sx = boat.x; val sy = boat.y
+        val newPin = wx != plannedX || wy != plannedY
+        // plan again: a new pin, the boat well off the line, or no route at all (the last search failed: retry)
+        if (!planning && (newPin || replanT <= 0f && (route == null || offRoute(route) > 30f))) {
+            planning = true; plannedX = wx; plannedY = wy; replanT = 2.5f
+            if (newPin) { planFails = 0; GameState.route = null; routeSeg = 0 }
+            val sx = boat.x; val sy = boat.y; val fails = planFails
             navExec.execute {
-                val r = try { planner.plan(sx, sy, wx, wy) } catch (e: Throwable) { null }
-                if (GameState.wpX == wx && GameState.wpY == wy) { GameState.route = r; routeSeg = 0 }
+                // a failed search is tried again on a coarser grid; in the end the straight line, so a line is always shown
+                val r = try { planner.plan(sx, sy, wx, wy, if (fails == 0) 1f else 2f) } catch (e: Throwable) { null }
+                    ?: if (fails >= 2) floatArrayOf(sx, sy, wx, wy) else null
+                if (GameState.wpX == wx && GameState.wpY == wy) {
+                    if (r != null) { GameState.route = smoothRoute(r); routeSeg = 0; planFails = 0 } else planFails++
+                }
                 planning = false
             }
         }
-        val r = GameState.route ?: run { GameState.aimX = wx; GameState.aimY = wy; return }
+        val r = GameState.route ?: run { GameState.aimX = wx; GameState.aimY = wy; GameState.routeDraw = null; return }
         // progress: nearest segment (searching forward from the last one), aim 45 m further along, distance left
         val n = r.size / 2
         var best = routeSeg; var bd = Float.MAX_VALUE
-        for (i in max(0, routeSeg - 2) until min(n - 1, routeSeg + 12)) { val d = segDist(r, i, boat.x, boat.y); if (d < bd) { bd = d; best = i } }
+        for (i in max(0, routeSeg - 3) until min(n - 1, routeSeg + 48)) { val d = segDist(r, i, boat.x, boat.y); if (d < bd) { bd = d; best = i } }
         routeSeg = best
         val ax = r[best * 2]; val ay = r[best * 2 + 1]; val bx = r[best * 2 + 2]; val by = r[best * 2 + 3]
         val l = max(hypot(bx - ax, by - ay), 1e-3f)
@@ -1212,13 +1222,65 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         var left = l * (1 - t)
         for (i in best + 1 until n - 1) left += hypot(r[i * 2 + 2] - r[i * 2], r[i * 2 + 3] - r[i * 2 + 1])
         GameState.routeLeft = left + bd
-        var need = 45f; var i = best; var px = ax + (bx - ax) * t; var py = ay + (by - ay) * t
-        while (i < n - 1) {
-            val ex = r[i * 2 + 2]; val ey = r[i * 2 + 3]; val sl = hypot(ex - px, ey - py)
-            if (sl >= need) { px += (ex - px) * need / sl; py += (ey - py) * need / sl; break }
-            need -= sl; px = ex; py = ey; i++
+        fun ahead(dist: Float, out: FloatArray): Int {
+            var need = dist; var i = best; var px = ax + (bx - ax) * t; var py = ay + (by - ay) * t
+            while (i < n - 1) {
+                val ex = r[i * 2 + 2]; val ey = r[i * 2 + 3]; val sl = hypot(ex - px, ey - py)
+                if (sl >= need) { px += (ex - px) * need / sl; py += (ey - py) * need / sl; break }
+                need -= sl; px = ex; py = ey; i++
+            }
+            out[0] = px; out[1] = py; return i
         }
-        GameState.aimX = px; GameState.aimY = py
+        val o = FloatArray(2)
+        ahead(45f, o); GameState.aimX = o[0]; GameState.aimY = o[1]
+        GameState.routeDraw = drawLine(r, best, t, bd, ::ahead)
+    }
+    @Volatile private var planFails = 0
+
+    /** the line the maps show: it starts under the boat's arrow, leaves along the bow and joins the route some way
+     *  ahead (further the more off the route the boat is) with a smooth curve, then follows the route to the pin */
+    private fun drawLine(r: FloatArray, best: Int, t: Float, off: Float, ahead: (Float, FloatArray) -> Int): FloatArray {
+        val n = r.size / 2
+        val left = GameState.routeLeft
+        val joinD = min(left, (28f + off * 1.2f + abs(boat.surge) * 2f).coerceAtMost(110f))
+        val j = FloatArray(2); val ji = ahead(joinD, j)
+        val j2 = FloatArray(2); ahead(joinD + 6f, j2)
+        var tx = j2[0] - j[0]; var ty = j2[1] - j[1]; val tl = hypot(tx, ty)
+        if (tl < 1e-3f) { tx = j[0] - boat.x; ty = j[1] - boat.y }
+        val tn = max(hypot(tx, ty), 1e-3f); tx /= tn; ty /= tn
+        val d = hypot(j[0] - boat.x, j[1] - boat.y)
+        val k = d * 0.42f
+        val hx = cos(boat.heading); val hy = sin(boat.heading)
+        val p1x = boat.x + hx * k; val p1y = boat.y + hy * k
+        val p2x = j[0] - tx * k; val p2y = j[1] - ty * k
+        val out = ArrayList<Float>(64)
+        val seg = 14
+        for (q in 0..seg) {
+            val u = q.toFloat() / seg; val v = 1f - u
+            out.add(v * v * v * boat.x + 3 * v * v * u * p1x + 3 * v * u * u * p2x + u * u * u * j[0])
+            out.add(v * v * v * boat.y + 3 * v * v * u * p1y + 3 * v * u * u * p2y + u * u * u * j[1])
+        }
+        for (i in ji + 1 until n) { out.add(r[i * 2]); out.add(r[i * 2 + 1]) }
+        return out.toFloatArray()
+    }
+
+    /** the planner's line has corners at every turn: rounded (corner cutting, ends kept) so it reads like a course */
+    private fun smoothRoute(p0: FloatArray): FloatArray {
+        var p = p0
+        repeat(3) {
+            val n = p.size / 2; if (n < 3) return p
+            val o = ArrayList<Float>(n * 4); o.add(p[0]); o.add(p[1])
+            for (i in 0 until n - 1) {
+                val ax = p[i * 2]; val ay = p[i * 2 + 1]; val bx = p[i * 2 + 2]; val by = p[i * 2 + 3]
+                val l = max(hypot(bx - ax, by - ay), 1e-3f)
+                val c = min(0.25f, 14f / l)          // rounds the corner over at most ~14 m either side
+                if (i > 0) { o.add(ax + (bx - ax) * c); o.add(ay + (by - ay) * c) }
+                if (i < n - 2) { o.add(bx - (bx - ax) * c); o.add(by - (by - ay) * c) }
+            }
+            o.add(p[p.size - 2]); o.add(p[p.size - 1])
+            p = o.toFloatArray()
+        }
+        return p
     }
     private fun segDist(r: FloatArray, i: Int, x: Float, y: Float): Float {
         val ax = r[i * 2]; val ay = r[i * 2 + 1]; val bx = r[i * 2 + 2]; val by = r[i * 2 + 3]
@@ -1226,7 +1288,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val t = (((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2).coerceIn(0f, 1f)
         return hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y)
     }
-    private fun offRoute(r: FloatArray): Float { var m = Float.MAX_VALUE; for (i in max(0, routeSeg - 2) until min(r.size / 2 - 1, routeSeg + 12)) m = min(m, segDist(r, i, boat.x, boat.y)); return m }
+    private fun offRoute(r: FloatArray): Float { var m = Float.MAX_VALUE; for (i in max(0, routeSeg - 3) until min(r.size / 2 - 1, routeSeg + 48)) m = min(m, segDist(r, i, boat.x, boat.y)); return m }
 
     // the boil behind the prop drifts along the boat's track: integrated per frame, never direction * total time
     private var ripOffX = 0f; private var ripOffY = 0f

@@ -83,6 +83,9 @@ class WorldMap(val map: MapData) {
         return g
     }
 
+    /** One tile's pier boxes (x, y, rotation, half length, half width) and pontoon polygons, world coordinates. */
+    fun tilePiers(tx: Int, ty: Int): Pair<List<FloatArray>, List<FloatArray>>? = pierGeo(tx, ty)?.let { Pair(it.boxes, it.polys) }
+
     /** Pier boxes and pontoon polygons whose tile is within one tile of (x, y). */
     fun piers(x: Float, y: Float, boxesOut: ArrayList<FloatArray>, polysOut: ArrayList<FloatArray>) {
         boxesOut.clear(); polysOut.clear()

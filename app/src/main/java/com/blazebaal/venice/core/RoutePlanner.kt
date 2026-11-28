@@ -9,12 +9,15 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 class RoutePlanner(private val world: WorldMap) {
-    private val cell = 5f
+    private val baseCell = 5f
 
     /** world-space polyline (x0, y0, x1, y1, ...) from (sx, sy) to (tx, ty), or null if unreachable */
-    fun plan(sx: Float, sy: Float, tx: Float, ty: Float): FloatArray? {
+    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f): FloatArray? {
         val margin = 550f
         val x0 = min(sx, tx) - margin; val y0 = min(sy, ty) - margin
+        // long trips (the Lido, Murano...) don't fit a 5 m grid: the cell grows so start and goal are always on it
+        val ext = max(max(sx, tx) - min(sx, tx), max(sy, ty) - min(sy, ty)) + 2 * margin
+        val cell = max(baseCell * coarse, ext / 1150f)
         val nx = (((max(sx, tx) + margin) - x0) / cell).toInt().coerceIn(8, 1200)
         val ny = (((max(sy, ty) + margin) - y0) / cell).toInt().coerceIn(8, 1200)
         val n = nx * ny
@@ -54,7 +57,7 @@ class RoutePlanner(private val world: WorldMap) {
         val g = FloatArray(n) { Float.MAX_VALUE }; val from = IntArray(n) { -1 }
         val closed = BooleanArray(n)
         // binary heap of (f, cell)
-        var hs = 0; val hk = IntArray(n.coerceAtMost(1 shl 20)); val hf = FloatArray(hk.size)
+        var hs = 0; val hk = IntArray(n * 2); val hf = FloatArray(hk.size)
         fun push(k: Int, f: Float) {
             if (hs >= hk.size) return
             var i = hs++; hk[i] = k; hf[i] = f
