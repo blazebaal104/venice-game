@@ -23,6 +23,11 @@ float noise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2
     return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y); }
 float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+// a channel that isn't a sane number (NaN fails every comparison, inf fails the upper bound) becomes 0 - written as
+// comparisons on purpose: Mali / Adreno compilers may assume NaN never happens and drop isnan()/isinf() checks
+float okf(float v, float hi) { return (v >= 0.0 && v <= hi) ? v : 0.0; }
+vec3 ok3(vec3 c, float hi) { return vec3(okf(c.r, hi), okf(c.g, hi), okf(c.b, hi)); }
+bool bad3(vec3 c, float hi) { return !(c.r >= 0.0 && c.r <= hi && c.g >= 0.0 && c.g <= hi && c.b >= 0.0 && c.b <= hi); }
 
 float sunShadow(vec3 wpos, vec3 n) {
     if (uShadowOn < 0.5) return 1.0;
@@ -93,10 +98,10 @@ vec3 fog(vec3 c, vec3 wpos) {
         float e = smoothstep(uFogStart, uFogEnd, d);
         f = max(f, e * e * (3.0 - 2.0 * e) * (0.6 + 0.4 * low) + e * 0.4 * (1.0 - low));
     }
-    vec3 r = mix(c, uFogCol * 1.15, clamp(f, 0.0, 1.0));
-    // a broken value anywhere upstream (NaN / inf in the lighting) used to come out black: show the fog instead
-    if (any(isnan(r)) || any(isinf(r))) r = uFogCol * 1.15;
-    return r;
+    // a broken value anywhere upstream (NaN / inf in the lighting, e.g. a mediump underflow on Mali) must not
+    // reach the frame: per channel it shows as a coloured speck. The fog colour takes its place
+    if (bad3(c, 4000.0) || !(f >= 0.0 && f <= 10.0)) return uFogCol * 1.15;
+    return mix(c, uFogCol * 1.15, clamp(f, 0.0, 1.0));
 }
 """
 
@@ -965,8 +970,8 @@ precision mediump float;
 in vec2 vUv; uniform sampler2D uTex; uniform vec2 uTexel;
 out vec4 o;
 void main() {
-    vec3 c = (texture(uTex, vUv + uTexel * vec2(-1, -1)).rgb + texture(uTex, vUv + uTexel * vec2(1, -1)).rgb
-            + texture(uTex, vUv + uTexel * vec2(-1, 1)).rgb + texture(uTex, vUv + uTexel * vec2(1, 1)).rgb) * 0.25;
+    vec3 c = (min(ok3(texture(uTex, vUv + uTexel * vec2(-1, -1)).rgb, 60000.0), vec3(64.0)) + min(ok3(texture(uTex, vUv + uTexel * vec2(1, -1)).rgb, 60000.0), vec3(64.0))
+            + min(ok3(texture(uTex, vUv + uTexel * vec2(-1, 1)).rgb, 60000.0), vec3(64.0)) + min(ok3(texture(uTex, vUv + uTexel * vec2(1, 1)).rgb, 60000.0), vec3(64.0))) * 0.25;
     float l = max(c.r, max(c.g, c.b));
     float k = clamp((l - 2.2) / 2.5, 0.0, 1.0);
     o = vec4(c * k * k, 1.0);
@@ -1131,16 +1136,31 @@ uniform float uSharpen; uniform float uBloomK;
 out vec4 o;
 vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+// a sample that isn't a sane number (NaN / inf in a channel: the coloured specks on Mali GPUs) - by comparison,
+// because those compilers may drop isnan(); flagged by a negative red so it can be repaired from its neighbours
+vec3 tap(vec2 uv) {
+    vec3 c = texture(uScene, uv).rgb;
+    bool good = c.r >= 0.0 && c.r <= 60000.0 && c.g >= 0.0 && c.g <= 60000.0 && c.b >= 0.0 && c.b <= 60000.0;
+    return good ? min(c, vec3(64.0)) : vec3(-1.0);
+}
 void main() {
-    vec3 cM = texture(uScene, vUv).rgb;
-    vec3 cN = texture(uScene, vUv + vec2(0.0, uTexel.y)).rgb, cS = texture(uScene, vUv - vec2(0.0, uTexel.y)).rgb;
-    vec3 cE = texture(uScene, vUv + vec2(uTexel.x, 0.0)).rgb, cW = texture(uScene, vUv - vec2(uTexel.x, 0.0)).rgb;
+    vec3 cM = tap(vUv);
+    vec3 cN = tap(vUv + vec2(0.0, uTexel.y)), cS = tap(vUv - vec2(0.0, uTexel.y));
+    vec3 cE = tap(vUv + vec2(uTexel.x, 0.0)), cW = tap(vUv - vec2(uTexel.x, 0.0));
+    // repair broken samples from the good neighbours (a lone bad pixel disappears instead of showing as a speck)
+    vec3 sum = vec3(0.0); float cnt = 0.0;
+    if (cN.r >= 0.0) { sum += cN; cnt += 1.0; } if (cS.r >= 0.0) { sum += cS; cnt += 1.0; }
+    if (cE.r >= 0.0) { sum += cE; cnt += 1.0; } if (cW.r >= 0.0) { sum += cW; cnt += 1.0; }
+    vec3 nb = cnt > 0.0 ? sum / cnt : vec3(0.3, 0.32, 0.34);
+    if (cM.r < 0.0) cM = nb;
+    if (cN.r < 0.0) cN = nb; if (cS.r < 0.0) cS = nb; if (cE.r < 0.0) cE = nb; if (cW.r < 0.0) cW = nb;
     float lM = luma(cM / (1.0 + cM)), lN = luma(cN / (1.0 + cN)), lS = luma(cS / (1.0 + cS)), lE = luma(cE / (1.0 + cE)), lW = luma(cW / (1.0 + cW));
     float range = max(max(lN, lS), max(max(lE, lW), lM)) - min(min(lN, lS), min(min(lE, lW), lM));
     vec3 col = cM;
     if (range > 0.08) {
         vec2 dir = normalize(vec2(-((lN + lS) - (lE + lW)), (lN - lS) + (lE - lW) + 1e-4)) * uTexel;
-        col = (texture(uScene, vUv + dir * 0.5).rgb + texture(uScene, vUv - dir * 0.5).rgb + cM) / 3.0;
+        vec3 a = tap(vUv + dir * 0.5), b = tap(vUv - dir * 0.5);
+        col = ((a.r >= 0.0 ? a : cM) + (b.r >= 0.0 ? b : cM) + cM) / 3.0;
     }
     // contrast-adaptive sharpening: restores the crispness lost to the internal resolution and FXAA
     if (uSharpen > 0.0) {
@@ -1149,9 +1169,8 @@ void main() {
         col = max(col + (col - avg) * amt * 1.6, vec3(0.0));
     }
     // a branch, not a multiply: with bloom off the bloom buffer may hold garbage, and NaN * 0 is still NaN
-    if (uBloomK > 0.0) { vec3 bl = texture(uBloom, vUv).rgb; if (!any(isnan(bl)) && !any(isinf(bl))) col += bl * 0.35 * uBloomK; }
-    // last line of defence: a NaN pixel (it would be black) takes its neighbours' colour
-    if (any(isnan(col)) || any(isinf(col))) { vec3 nb = (cN + cS + cE + cW) * 0.25; col = (any(isnan(nb)) || any(isinf(nb))) ? vec3(0.3, 0.32, 0.34) : nb; }
+    if (uBloomK > 0.0) { vec3 bl = texture(uBloom, vUv).rgb; if (bl.r >= 0.0 && bl.r <= 64.0 && bl.g >= 0.0 && bl.g <= 64.0 && bl.b >= 0.0 && bl.b <= 64.0) col += bl * 0.35 * uBloomK; }
+    if (!(col.r >= 0.0 && col.r <= 64.0 && col.g >= 0.0 && col.g <= 64.0 && col.b >= 0.0 && col.b <= 64.0)) col = nb;
     col = clamp(col, vec3(0.0), vec3(64.0));
     col = aces(col * uExposure);
     col = mix(vec3(luma(col)), col, 1.08);
