@@ -68,7 +68,8 @@ const M = {
 };
 async function loadImg(u) { const b = await (await fetch(u)).blob(); return await createImageBitmap(b, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}); }
 (async () => { try {
-  const S = {}; for (const n of ['generic','facade','ground','water','sky','depth','wakesim','spray','bright','blur','composite']) S[n] = prog(await txt(`sh/${n}.vs`), await txt(`sh/${n}.fs`), n);
+  const S = {}; for (const n of ['generic','facade','ground','water','sky','depth','wakesim','spray','bright','blur','composite','facade_low','generic_low','ground_low','sky_low']) S[n] = prog(await txt(`sh/${n}.vs`), await txt(`sh/${n}.fs`), n);
+  if (P.get('low')) { S.facade = S.facade_low; S.generic = S.generic_low; S.ground = S.ground_low; S.sky = S.sky_low; }
   const sc = JSON.parse(await txt('exp/scene.json'));
   // texture arrays: the same files the APK loads (albedo c_XX.png, normal+roughness n_XX.jpg), no premultiply
   const arr = [];
@@ -86,7 +87,7 @@ async function loadImg(u) { const b = await (await fetch(u)).blob(); return awai
   const L4 = [3,3,2,4];
   const tiles = [];
   for (const t of sc.tiles) {
-    const T = {ox: t.ox, oy: t.oy, marsh: t.marsh};
+    const T = {ox: t.ox, oy: t.oy, marsh: t.marsh, far: t.far};
     T.f = mesh(await bin(`exp/f_${t.id}.bin`), 16, [3,3,2,4,4]);
     T.g = mesh(await bin(`exp/g_${t.id}.bin`), 12, L4);
     T.d = mesh(await bin(`exp/d_${t.id}.bin`), 12, L4);
@@ -230,7 +231,8 @@ async function loadImg(u) { const b = await (await fetch(u)).blob(); return awai
     for (const t of tiles) { if (!t.mask || !near(t, maxD)) continue; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.mask); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t.cls);
       gl.uniform1f(S.ground.u('uMarshPass'), 0); gl.uniformMatrix4fv(S.ground.u('uModel'), false, M.T(t.ox, t.oy, 1.1)); draw(quad);
       if (t.marsh) { gl.uniform1f(S.ground.u('uMarshPass'), 1); gl.uniformMatrix4fv(S.ground.u('uModel'), false, M.T(t.ox, t.oy, 0.32)); draw(quad); } } }
-    common(S.facade, mir, clipZ); for (const t of tiles) { if (!near(t, maxD)) continue; gl.uniformMatrix4fv(S.facade.u('uModel'), false, M.T(t.ox, t.oy, 0)); draw(t.f); }
+    common(S.facade, mir, clipZ); for (const t of tiles) { if (!near(t, maxD) || t.far) continue; gl.uniformMatrix4fv(S.facade.u('uModel'), false, M.T(t.ox, t.oy, 0)); draw(t.f); }
+    common(S.facade_low, mir, clipZ); for (const t of tiles) { if (!near(t, maxD) || !t.far) continue; gl.uniformMatrix4fv(S.facade_low.u('uModel'), false, M.T(t.ox, t.oy, 0)); draw(t.f); }
     common(S.generic, mir, clipZ); for (const t of tiles) { if (!near(t, mir === ident ? maxD : 140)) continue; gl.uniformMatrix4fv(S.generic.u('uModel'), false, M.T(t.ox, t.oy, 0)); draw(t.g); if (mir === ident && near(t, 150)) draw(t.d); }
     gl.uniform1i(S.generic.u('uAtlas'), 6); gl.uniform1i(S.generic.u('uSign'), 8);
     gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, window.signTex || null);

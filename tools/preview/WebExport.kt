@@ -47,7 +47,8 @@ fun main(args: Array<String>) {
         val (ox, oy) = map.tileOrigin(tx, ty)
         if (hypot(ox + 128 - cx, oy + 128 - cy) > (System.getenv("RADIUS")?.toFloat() ?: 950f)) continue
         val tile = map.load(tx, ty) ?: continue
-        val m = mesher.build(tile)
+        val far = hypot(ox + 128 - cx, oy + 128 - cy) > (System.getenv("NEAR")?.toFloat() ?: 1e9f)
+        val m = if (far) TileMeshes(CityLod.build(tile), FloatArray(0), FloatArray(0), FloatArray(0), true, false) else mesher.build(tile)
         val id = "${tx}_$ty"
         writeF(File(out, "f_$id.bin"), m.facade); writeF(File(out, "g_$id.bin"), m.generic); writeF(File(out, "d_$id.bin"), m.detail)
         if (tile.hard != null) {
@@ -55,7 +56,7 @@ fun main(args: Array<String>) {
             File(out, "m_$id.bin").writeBytes(rg); File(out, "c_$id.bin").writeBytes(tile.cls!!)
         }
         if (!first) sb.append(","); first = false
-        sb.append("{\"id\":\"$id\",\"ox\":$ox,\"oy\":$oy,\"mask\":${tile.hard != null},\"marsh\":${m.hasMarsh}}")
+        sb.append("{\"id\":\"$id\",\"ox\":$ox,\"oy\":$oy,\"mask\":${tile.hard != null},\"marsh\":${m.hasMarsh},\"far\":$far}")
     }
     sb.append("],\"boat\":{\"x\":${boat.x},\"y\":${boat.y},\"z\":${boat.z},\"h\":${boat.heading},\"pitch\":${boat.pitch},\"roll\":${boat.roll},\"t\":${boat.time},\"amp\":${boat.waveAmp},\"kmh\":${boat.speedKmh()}}")
     val spray = FloatArray(Effects.MAX_P * 8); val ns = fx.buildInstances(spray); writeF(File(out, "spray.bin"), spray, ns * 8)

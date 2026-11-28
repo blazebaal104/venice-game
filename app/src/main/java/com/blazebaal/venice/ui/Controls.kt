@@ -154,11 +154,31 @@ object Settings {
     @Volatile var language = 0           // 0 italiano, 1 english
     /** 0 the real time of day in Venice (sun, moon, night), 1 always afternoon */
     @Volatile var dayNight = 0
+    /** settings from before the far-city update (or none): tune them to the phone once */
+    @Volatile var needsTune = true
 
     /** highest internal resolution (fraction of the screen) the dynamic scaler may use */
-    fun maxScale() = if (resolution > 0) resolution / 100f else if (simple) 0.75f else when (quality) { PERFORMANCE -> 0.8f; else -> 1.0f }
+    fun maxScale() = if (resolution > 0) resolution / 100f else if (simple) 0.7f else when (quality) { PERFORMANCE -> 0.8f; else -> 1.0f }
+    /** texture detail: 0 low (half-size textures, for weak GPUs), 1 full. Applied at the next start. */
+    @Volatile var texQuality = 1
+    /** radius (m) of the fully detailed city around you; past it, out to the render distance, the light far version */
+    fun detailRadius() = if (simple) 256f else when (quality) { PERFORMANCE -> 300f; BALANCED -> 420f; QUALITY -> 560f; else -> 700f }
+    /** a phone whose GPU or memory can't carry the realistic look: true for entry-level Mali, PowerVR, older Adreno */
+    fun lowEnd(gpu: String, ramMb: Long): Boolean {
+        val g = gpu.lowercase()
+        if (ramMb in 1..5000) return true
+        if (Regex("mali-(t|g3|g5[0-9]|g6[0-9])").containsMatchIn(g)) return true
+        if ("powervr" in g || "ge8" in g || "bxm" in g) return true
+        Regex("adreno \\(tm\\) (\\d+)").find(g)?.let { m -> val v = m.groupValues[1].toInt(); if (v < 620) return true }
+        return false
+    }
+    /** first start (or the update that brought the far city): pick the look the phone can carry */
+    fun autoTune(gpu: String, ramMb: Long) {
+        if (lowEnd(gpu, ramMb)) { applyMode(true); texQuality = 0; renderDistance = 512f; fpsTarget = 30 }
+        else applyMode(false)
+    }
     /** lowest it may drop to: never below 70 % any more, that is what made the city look like 144p */
-    fun minScale() = if (resolution > 0) resolution / 100f else if (simple) 0.6f else when (quality) { PERFORMANCE -> 0.65f; BALANCED -> 0.8f; else -> 0.85f }
+    fun minScale() = if (resolution > 0) resolution / 100f else if (simple) 0.5f else when (quality) { PERFORMANCE -> 0.65f; BALANCED -> 0.8f; else -> 0.85f }
     /** the two looks: realistic (everything) or simple (playable on an A15) */
     fun applyMode(simpleMode: Boolean) {
         simple = simpleMode
@@ -200,11 +220,13 @@ object Settings {
         liveVaporetti = p.getBoolean("liveVaporetti", true)
         simple = p.getBoolean("simple", false)
         dayNight = p.getInt("dayNight", 0)
+        texQuality = p.getInt("texQuality", 1)
+        needsTune = p.getInt("settingsVersion", 1) < 5
         clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f)
     }
     fun save(ctx: Context) {
         ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit()
-            .putInt("settingsVersion", 4)
+            .putInt("settingsVersion", 5).putInt("texQuality", texQuality)
             .putInt("quality", quality).putFloat("renderDistance", renderDistance).putFloat("vegDistance", vegetationDistance).putFloat("detailDistance", detailDistance)
             .putInt("resolution", resolution).putInt("fps", fpsTarget)
             .putBoolean("shadows", shadows).putBoolean("reflections", reflections).putBoolean("bloom", bloom)

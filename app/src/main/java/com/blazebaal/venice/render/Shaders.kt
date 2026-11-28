@@ -101,6 +101,192 @@ vec3 fog(vec3 c, vec3 wpos) {
 }
 """
 
+    // ================================================================== LOW-END SHADERS ("Semplice", and the far chunks)
+    // Same inputs and uniform names as the full shaders, a fraction of the work: plain sun + sky light (no GGX, no
+    // shadow map, no normal maps), at most one texture read, half-precision maths wherever positions aren't involved.
+    private val COMMON_LOW = """
+uniform mediump vec3 uSunDir; uniform mediump vec3 uSunCol; uniform mediump vec3 uSkyAmb; uniform mediump vec3 uGroundAmb; uniform mediump vec3 uFogCol; uniform mediump vec3 uSkyZenith;
+uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uTime;
+uniform highp float uFogStart; uniform highp float uFogEnd;
+uniform mediump float uWet; uniform mediump float uWinLit; uniform highp float uClipZ;
+uniform mediump sampler2DArray uAlb;
+float hash11(highp float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+vec3 lin(vec3 c) { return c * c; }                              // gamma 2.0: close enough, much cheaper than pow
+vec3 lightLow(vec3 alb, vec3 n, float ao) {
+    float nl = max(dot(n, uSunDir), 0.0);
+    vec3 hemi = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5);
+    return alb * (uSunCol * nl * 0.92 + hemi * ao * 1.08);
+}
+vec3 fogLow(vec3 c, highp vec3 wpos) {
+    highp float d = length(wpos - uCam);
+    float f = 1.0 - exp(-d * uFogDens * 1.05);
+    if (uFogEnd > 1.0) { float e = clamp((d - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0); f = max(f, e * e * (3.0 - 2.0 * e)); }
+    return mix(c * (1.0 - 0.2 * uWet), uFogCol * 1.15, clamp(f, 0.0, 1.0));
+}
+"""
+    val FACADE_LOW_FS = """#version 300 es
+precision mediump float;
+$COMMON_LOW
+in highp vec3 vW; in vec3 vN; in highp vec2 vUv; in highp vec4 vA; flat in highp vec4 vS;
+out vec4 o;
+vec3 paint(float s) {
+    vec3 p[10];
+    p[0] = vec3(0.70, 0.33, 0.24); p[1] = vec3(0.82, 0.62, 0.38); p[2] = vec3(0.86, 0.62, 0.55); p[3] = vec3(0.88, 0.58, 0.44);
+    p[4] = vec3(0.90, 0.84, 0.70); p[5] = vec3(0.90, 0.89, 0.85); p[6] = vec3(0.66, 0.40, 0.28); p[7] = vec3(0.86, 0.52, 0.30);
+    p[8] = vec3(0.72, 0.71, 0.62); p[9] = vec3(0.80, 0.45, 0.40);
+    int i = int(floor(s * 10.0)) % 10;
+    return lin(p[i] * (0.92 + 0.16 * hash11(s * 91.7)));
+}
+void main() {
+    if (vW.z < uClipZ) discard;
+    vec3 n = normalize(vN);
+    float kind = vA.z; float seed = vA.y;
+    bool lod = vS.z < -0.5;
+    vec3 alb; float ao = 1.0; vec3 emit = vec3(0.0);
+    if (kind > 0.5 && kind < 1.5) {
+        // roof: terracotta, a little variation per house and a hint of the tile courses
+        float h = hash11(seed * 3.3);
+        alb = lin(mix(vec3(0.55, 0.28, 0.19), vec3(0.46, 0.31, 0.24), h)) * (0.84 + 0.16 * step(0.5, fract(vUv.x * 2.4)));
+    } else if (kind > 1.5 && kind < 2.5) {
+        // quay wall: brick, the Istrian stone course, the green tide line
+        alb = lin(vec3(0.52, 0.30, 0.22));
+        alb = mix(alb, lin(vec3(0.86, 0.84, 0.78)), step(0.52, vW.z) * step(vW.z, 0.72));
+        alb = mix(alb, lin(vec3(0.16, 0.20, 0.12)), step(vW.z, 0.25));
+    } else if (kind > 3.5) {
+        alb = lin(vec3(0.56, 0.30, 0.22));
+    } else if (kind > 2.5) {
+        alb = lin(vec3(0.80, 0.78, 0.72)) * (n.z < -0.2 ? 0.7 : 1.0);
+    } else {
+        // wall: the house colour, plaster grain from one texture read (not at a distance), and its windows
+        alb = paint(seed);
+        if (!lod) {
+            float layer = floor(hash11(seed * 5.77) * 6.0);
+            vec4 a = texture(uAlb, vec3(vUv / 2.6, layer));
+            alb *= mix(a.rgb, a.rgb * 2.0, a.a) * 0.5 + 0.5;
+        }
+        float u = vUv.x; float rel = vUv.y - 1.1;
+        float groundH, floorH, bayC, bayW, winW, winH;
+        if (lod) { groundH = 3.6; floorH = 3.2; bayW = 3.3; bayC = (floor(u / bayW) + 0.5) * bayW; winW = 1.05; winH = 1.7; }
+        else {
+            int c2 = int(vS.w + 0.5);
+            groundH = max(vS.x, 2.5); floorH = max(vS.y, 2.6); bayC = vA.x; bayW = vA.w;
+            winW = float(c2 & 255) / 100.0; winH = float((c2 >> 8) & 255) * 0.02;
+            if (((int(vS.z + 0.5) >> 7) & 3) == 2) winW = 0.0;                     // blank bay
+        }
+        float fl = rel < groundH ? 0.0 : 1.0 + floor((rel - groundH) / floorH);
+        float fz = rel < groundH ? rel : mod(rel - groundH, floorH);
+        float lx = abs(u - bayC);
+        float y0 = fl < 0.5 ? 0.0 : 0.9; float y1 = fl < 0.5 ? min(groundH - 0.5, 2.5) : min(floorH - 0.45, 0.9 + winH);
+        float hw = fl < 0.5 ? min(1.3, bayW * 0.35) : min(winW, bayW - 0.4) * 0.5;
+        if (hw > 0.15) {
+            float inside = step(lx, hw) * step(y0, fz) * step(fz, y1);
+            float frame = step(lx, hw + 0.1) * step(y0 - 0.08, fz) * step(fz, y1 + 0.1) - inside;
+            alb = mix(alb, lin(vec3(0.86, 0.84, 0.78)), frame * 0.8);
+            if (inside > 0.5) {
+                float wid = floor(u / max(bayW, 0.5)) * 7.0 + fl * 3.1 + seed * 17.0;
+                alb = mix(lin(vec3(0.05, 0.05, 0.05)), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid));
+                if (hash11(wid * 1.9) < 0.3 && fl > 0.5) alb = lin(vec3(0.20, 0.30, 0.22));      // shutters closed
+                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7) < uWinLit) emit = vec3(1.0, 0.66, 0.34) * 1.6;
+                ao = 0.8;
+            }
+        }
+    }
+    o = vec4(fogLow(lightLow(alb, n, ao) + emit, vW), 1.0);
+}
+"""
+    val GENERIC_LOW_FS = """#version 300 es
+precision mediump float;
+$COMMON_LOW
+in highp vec3 vW; in vec3 vN; in highp vec2 vUv; in highp vec4 vA;
+uniform mediump sampler2D uAtlas; uniform mediump sampler2D uSign; uniform highp vec4 uSignRect;
+uniform highp float uFadeDist;
+uniform float uPaintOn; uniform vec4 uPaint[6];
+out vec4 o;
+void main() {
+    if (vW.z < uClipZ) discard;
+    if (uFadeDist > 0.0) {
+        float a = 1.0 - smoothstep(uFadeDist * 0.78, uFadeDist, length(vW.xy - uCam.xy));
+        if (hash11(dot(floor(gl_FragCoord.xy), vec2(1.0, 57.0))) > a) discard;
+    }
+    vec3 n = normalize(vN);
+    if (!gl_FrontFacing) n = -n;
+    vec4 A = vA;
+    if (uPaintOn > 0.5 && vA.x < 0.0) {
+        vec3 c = vA.yzw; int slot = -1;
+        if (all(lessThan(abs(c - vec3(1.0, 0.0, 1.0)), vec3(0.002)))) slot = 0;
+        else if (all(lessThan(abs(c - vec3(0.0, 1.0, 1.0)), vec3(0.002)))) slot = 1;
+        else if (all(lessThan(abs(c - vec3(1.0, 1.0, 0.0)), vec3(0.002)))) slot = 2;
+        else if (all(lessThan(abs(c - vec3(0.0, 0.0, 1.0)), vec3(0.002)))) slot = 3;
+        else if (all(lessThan(abs(c - vec3(1.0, 0.0, 0.0)), vec3(0.002)))) slot = 4;
+        else if (all(lessThan(abs(c - vec3(0.0, 1.0, 0.0)), vec3(0.002)))) slot = 5;
+        if (slot >= 0) A = uPaint[slot];
+    }
+    float m = A.x;
+    vec3 alb;
+    if (m > 299.5) alb = lin(texture(uSign, uSignRect.xy + vec2(clamp(fract(vUv.x * 0.9999), 0.004, 0.996), clamp(vUv.y, 0.04, 0.96)) * uSignRect.zw).rgb);
+    else if (m > 199.5) alb = lin(texture(uAtlas, vUv).rgb);
+    else if (m >= 0.0) {
+        // one planar read along the dominant axis instead of three (triplanar) + three normal maps
+        vec3 an = abs(n);
+        highp vec2 q = an.z > max(an.x, an.y) ? vW.xy : (an.x > an.y ? vW.yz : vW.xz);
+        vec4 a = texture(uAlb, vec3(q / 2.2, m));
+        alb = mix(lin(a.rgb) * A.yzw, A.yzw * a.rgb * 2.0, a.a);
+    } else alb = A.yzw;
+    float wet = clamp((0.5 - vW.z) / 0.55, 0.0, 1.0);
+    alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet);
+    o = vec4(fogLow(lightLow(alb, n, 1.0), vW), 1.0);
+}
+"""
+    val GROUND_LOW_FS = """#version 300 es
+precision mediump float;
+$COMMON_LOW
+in highp vec3 vW; in highp vec2 vL;
+uniform mediump sampler2D uMask; uniform mediump sampler2D uClass; uniform float uMarshPass; uniform float uGrassR;
+out vec4 o;
+void main() {
+    if (vW.z < uClipZ) discard;
+    vec2 uv = (vL + 1.0) / 258.0;
+    vec2 mk = texture(uMask, uv).rg;
+    float cov = uMarshPass > 0.5 ? mk.g : mk.r;
+    if (cov < 0.5) discard;
+    if (uMarshPass > 0.5 && distance(vW.xy, uCam.xy) < uGrassR) discard;
+    float c = texture(uClass, uv).r * 255.0;
+    float layer = uMarshPass > 0.5 ? 29.0 : (c > 1.5 && c < 2.5 ? 29.0 : (c > 2.5 ? 30.0 : 22.0));
+    vec3 tint = uMarshPass > 0.5 ? vec3(0.62, 0.58, 0.40) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0));
+    vec4 a = texture(uAlb, vec3(vW.xy / 2.6, layer));
+    vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
+    if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
+    o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95), vW), 1.0);
+}
+"""
+    const val SKY_LOW_FS = """#version 300 es
+precision mediump float;
+in highp vec2 vP;
+uniform highp mat4 uInvVP; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform vec3 uSkyZenith; uniform vec3 uSunCol; uniform float uMirrorSky;
+uniform highp float uTime; uniform float uCloudCover; uniform float uHazeH; uniform vec2 uWind;
+out vec4 o;
+float h21(highp vec2 p) { highp vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vn(highp vec2 p) { highp vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+void main() {
+    highp vec4 a = uInvVP * vec4(vP, -1.0, 1.0); highp vec4 b = uInvVP * vec4(vP, 1.0, 1.0);
+    vec3 d = normalize(b.xyz / b.w - a.xyz / a.w);
+    if (uMirrorSky > 0.5) d.z = -d.z;
+    float h = clamp(d.z, -0.2, 1.0);
+    vec3 col = mix(uFogCol * 1.15, uSkyZenith, sqrt(max(h, 0.0)));
+    float s = max(dot(d, uSunDir), 0.0); float s2 = s * s; float s8 = s2 * s2; s8 *= s8;
+    col += uSunCol * (smoothstep(0.9993, 0.9997, s) * 20.0 + s8 * s8 * 0.25);
+    if (d.z > 0.02) {
+        highp vec2 q = d.xy / d.z * 1.6 + uWind * uTime * 0.004;
+        float c = vn(q) * 0.65 + vn(q * 2.3 + 5.0) * 0.35;
+        float den = smoothstep(0.55 - uCloudCover * 0.2, 0.85, c) * smoothstep(0.02, 0.25, d.z);
+        col = mix(col, uSunCol * 0.3 + uSkyZenith * 0.8 + uFogCol * 0.35, den * 0.85);
+    }
+    col = mix(col, uFogCol * 1.15, (1.0 - smoothstep(0.0, max(uHazeH, 0.005), h)) * 0.95);
+    o = vec4(col, 1.0);
+}
+"""
+
     const val STD_VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aAttr;
 uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uMirror;

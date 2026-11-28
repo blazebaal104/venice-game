@@ -21,13 +21,23 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.*
 
-class Landmark(val mesh: Mesh, val model: FloatArray, val x: Float, val y: Float, val atlas: Int, val signRect: FloatArray = floatArrayOf(0f, 0f, 0f, 0f))
+/** a hand-built model in the world; `far`: its light far-away version (tools/lod/decimate.py), `r`: bounding radius (m) */
+class Landmark(val mesh: Mesh, val model: FloatArray, val x: Float, val y: Float, val atlas: Int, val signRect: FloatArray = floatArrayOf(0f, 0f, 0f, 0f),
+               val far: Mesh? = null, val r: Float = 30f)
 
 class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var world: WorldMap
     lateinit var streamer: TileStreamer; private set
     @Volatile var ready = false; private set
     private lateinit var generic: Program; private lateinit var facade: Program; private lateinit var ground: Program
+    private lateinit var genericFull: Program; private lateinit var facadeFull: Program; private lateinit var groundFull: Program; private lateinit var skyFull: Program
+    private lateinit var genericLow: Program; private lateinit var facadeLow: Program; private lateinit var groundLow: Program; private lateinit var skyLow: Program
+    /** the programs this frame draws with: the full set, or the cheap one in "Semplice" */
+    private fun selectPrograms() {
+        val low = Settings.simple
+        generic = if (low) genericLow else genericFull; facade = if (low) facadeLow else facadeFull
+        ground = if (low) groundLow else groundFull; sky = if (low) skyLow else skyFull
+    }
     private lateinit var water: Program; private lateinit var sky: Program; private lateinit var depth: Program
     private lateinit var sprayP: Program
     private lateinit var brightP: Program; private lateinit var blurP: Program; private lateinit var compP: Program
@@ -43,7 +53,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var waterN = 0; private var foamT = 0
 
     private var width = 1; private var height = 1
-    private var scale = 0.85f; private var targetsScale = -1f
+    private var scale = 0.85f; private var targetsScale = -1f; private var targetsSimple = false
     private var scene: Target? = null; private var refl: Target? = null; private var bloomA: Target? = null; private var bloomB: Target? = null
     private lateinit var cityShadow: ShadowMap; private lateinit var boatShadow: ShadowMap
     private var lightVP = Mat4.identity(); private var lightVPB = Mat4.identity()
@@ -103,16 +113,21 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             streamer = TileStreamer(world, Settings.renderDistance, TileCache(ctx.filesDir, "${java.lang.Long.toHexString(crc)}-m$MESHER_VERSION", ctx.assets))
         },
         "Compilo gli shader della città" to {
-            generic = Program(Shaders.STD_VS, Shaders.GENERIC_FS, "generic")
-            facade = Program(Shaders.FACADE_VS, Shaders.FACADE_FS, "facade")
-            ground = Program(Shaders.GROUND_VS, Shaders.GROUND_FS, "ground")
+            genericFull = Program(Shaders.STD_VS, Shaders.GENERIC_FS, "generic"); generic = genericFull
+            facadeFull = Program(Shaders.FACADE_VS, Shaders.FACADE_FS, "facade"); facade = facadeFull
+            groundFull = Program(Shaders.GROUND_VS, Shaders.GROUND_FS, "ground"); ground = groundFull
+            // the cheap set: "Semplice" draws everything with them, and the far chunks always do
+            genericLow = Program(Shaders.STD_VS, Shaders.GENERIC_LOW_FS, "generic-low")
+            facadeLow = Program(Shaders.FACADE_VS, Shaders.FACADE_LOW_FS, "facade-low")
+            groundLow = Program(Shaders.GROUND_VS, Shaders.GROUND_LOW_FS, "ground-low")
         },
         "Compilo acqua e cielo" to {
             water = Program(Shaders.WATER_VS, Shaders.WATER_FS, "water")
             waterSimple = Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FLAT_FS, "water-flat")
             // one big flat quad around the camera (the simple water needs no grid: nothing is displaced)
             flatWater = Mesh(floatArrayOf(-3000f, -3000f, 0f, 3000f, -3000f, 0f, 3000f, 3000f, 0f, -3000f, -3000f, 0f, 3000f, 3000f, 0f, -3000f, 3000f, 0f), 3, intArrayOf(3))
-            sky = Program(Shaders.SKY_VS, Shaders.SKY_FS, "sky")
+            skyFull = Program(Shaders.SKY_VS, Shaders.SKY_FS, "sky"); sky = skyFull
+            skyLow = Program(Shaders.SKY_VS, Shaders.SKY_LOW_FS, "sky-low")
             depth = Program(Shaders.DEPTH_VS, Shaders.DEPTH_FS, "depth")
         },
         "Compilo luce ed effetti" to {
@@ -126,7 +141,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             trailP = try { Program(Shaders.TRAIL_VS, Shaders.TRAIL_FS, "trail") } catch (e: Throwable) { android.util.Log.e("Venice", "trails off", e); null }
             trailRealP = try { Program(Shaders.TRAIL_VS, Shaders.TRAIL_REAL_FS, "trail-real") } catch (e: Throwable) { android.util.Log.e("Venice", "real trails off", e); null }
         },
-        "Carico pietra, intonaco e legno" to { texArr = TexArrays.load(ctx, L.COUNT) },
+        "Carico pietra, intonaco e legno" to { texArr = TexArrays.load(ctx, L.COUNT, if (Settings.texQuality == 0) 1 else 0) },
         "Preparo ombre e acqua" to {
             cityShadow = ShadowMap(2048); boatShadow = ShadowMap(1024)
             groundQuad = Mesh(floatArrayOf(0f, 0f, 0f, 256f, 0f, 0f, 256f, 256f, 0f, 0f, 0f, 0f, 256f, 256f, 0f, 0f, 256f, 0f), 3, intArrayOf(3))
@@ -167,6 +182,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ready = false; bootStep = 0
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
+        // first start, or the update that brought the far city: choose the look this phone can actually carry
+        if (Settings.needsTune) {
+            val gpu = (glGetString(GL_RENDERER) ?: "") + " " + (glGetString(GL_VENDOR) ?: "")
+            val mi = android.app.ActivityManager.MemoryInfo()
+            (ctx.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(mi)
+            Settings.autoTune(gpu, mi.totalMem / (1024L * 1024L))
+            Settings.needsTune = false
+            Settings.save(ctx)
+            android.util.Log.i("Venice", "tuned for $gpu, ${mi.totalMem / 1048576} MB: simple=${Settings.simple}")
+        }
     }
 
     /** runs one boot step; true when everything is loaded */
@@ -245,16 +270,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  Each stop is also a solid obstacle for the boat. */
     private fun loadStops() {
         val lens = intArrayOf(12, 16, 22)
-        val variants = lens.map { l -> loadMesh("landmarks/actv$l.mesh")?.let { it to loadAtlas("landmarks/actv${l}_atlas.jpg") } }
+        val variants = lens.map { l -> loadMeshData("landmarks/actv$l.mesh")?.let { d -> Triple(Mesh(d), loadAtlas("landmarks/actv${l}_atlas.jpg"), radiusOf(d)) } }
         if (variants.all { it == null }) return
         signTex = loadAtlas("landmarks/actv_signs.png")
         val lines = try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() }
         val lay = StopLayout.build(lines, world)
         for (st in lay.stops) {
-            val (mesh, atlas) = variants[lens.indexOf(st.len)] ?: continue
+            val (mesh, atlas, rad) = variants[lens.indexOf(st.len)] ?: continue
             val model = Mat4.mul(Mat4.translation(st.x, st.y, 0f), Mat4.rotZ(st.rot))
             val rect = floatArrayOf((st.slot % 4) * 0.25f, (st.slot / 4) / 32f, 0.25f, 1f / 32f)
-            landmarks.add(Landmark(mesh, model, st.x, st.y, atlas, rect))
+            landmarks.add(Landmark(mesh, model, st.x, st.y, atlas, rect, farOf("landmarks/actv${st.len}.mesh"), rad))
         }
         stopBoxes.addAll(lay.boxes)
         stopList = lay.stops
@@ -270,9 +295,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (line.isBlank() || line.startsWith("#")) continue
             val p = line.trim().split(Regex("\\s+"))
             if (p.size >= 6) zones.add(floatArrayOf(p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), p[4].toFloat(), p[5].toFloat()))
-            val mesh = loadMesh("landmarks/${p[0]}.mesh") ?: continue
+            val data = loadMeshData("landmarks/${p[0]}.mesh") ?: continue
             val x = p[1].toFloat(); val y = p[2].toFloat(); val rot = Math.toRadians(p[3].toDouble()).toFloat()
-            landmarks.add(Landmark(mesh, Mat4.mul(Mat4.translation(x, y, 0f), Mat4.rotZ(rot)), x, y, loadAtlas("landmarks/${p[0]}_atlas.jpg")))
+            landmarks.add(Landmark(Mesh(data), Mat4.mul(Mat4.translation(x, y, 0f), Mat4.rotZ(rot)), x, y, loadAtlas("landmarks/${p[0]}_atlas.jpg"), far = farOf("landmarks/${p[0]}.mesh"), r = radiusOf(data)))
         }
         Exclusions.zones = zones
     }
@@ -282,19 +307,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun loadBridges() {
         val lines = try { ctx.assets.open("bridges/bridges.txt").bufferedReader().readLines() } catch (e: Exception) { return }
         val atlas = loadAtlas("bridges/bridges_atlas.jpg"); if (atlas == 0) return
-        val meshes = HashMap<String, Pair<Mesh, BridgeShape>?>()
+        val meshes = HashMap<String, Triple<Mesh, BridgeShape, FloatArray>?>()
         val own = (ctx.assets.list("bridges") ?: emptyArray()).filter { it.endsWith("_atlas.jpg") && it != "bridges_atlas.jpg" }.associate { it.removeSuffix("_atlas.jpg") to loadAtlas("bridges/$it") }  // models baked on their own sheet
         val g = 1.1f
         for (line in lines) {
             if (line.isBlank() || line.startsWith("#")) continue
             val p = line.trim().split(Regex("\\s+")); if (p.size < 7) continue
-            val ms = meshes.getOrPut(p[0]) { loadMeshData("bridges/${p[0]}.mesh")?.let { Pair(Mesh(it), bridgeShape(it)) } } ?: continue
+            val ms = meshes.getOrPut(p[0]) { loadMeshData("bridges/${p[0]}.mesh")?.let { Triple(Mesh(it), bridgeShape(it), it) } } ?: continue
             val mesh = ms.first
             val x = p[1].toFloat(); val y = p[2].toFloat(); val rot = Math.toRadians(p[3].toDouble()).toFloat()
             val sx = p[4].toFloat(); val sy = p[5].toFloat(); val sz = p[6].toFloat()
             val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz) }
             val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, 0f), Mat4.rotZ(rot)), sc)
-            landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: atlas))
+            landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz)))
             val sh = ms.second
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz), sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
         }
@@ -326,6 +351,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         return BridgeShape(minX, maxX, hw, lo, hi)
     }
+    /** bounding radius of a model (model space, about its origin), scaled */
+    private fun radiusOf(d: FloatArray, sx: Float = 1f, sy: Float = 1f, sz: Float = 1f): Float {
+        var r = 0f; var i = 0
+        while (i < d.size) { r = max(r, d[i] * d[i] * sx * sx + d[i + 1] * d[i + 1] * sy * sy + d[i + 2] * d[i + 2] * sz * sz); i += STRIDE }
+        return sqrt(r)
+    }
+    private val farMeshes = HashMap<String, Mesh?>()
+    private fun farOf(asset: String): Mesh? = farMeshes.getOrPut(asset) { if (assetExists(asset.removeSuffix(".mesh") + "_lod.mesh")) loadMesh(asset.removeSuffix(".mesh") + "_lod.mesh") else null }
+    private fun assetExists(a: String) = try { ctx.assets.open(a).close(); true } catch (e: Exception) { false }
+
     private fun loadMeshData(asset: String): FloatArray? = try {
         DataInputStream(InflaterInputStream(ctx.assets.open(asset)).buffered(1 shl 16)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } }
     } catch (e: Exception) { android.util.Log.e("Venice", "mesh $asset", e); null }
@@ -579,11 +614,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun ensureTargets() {
-        if (abs(targetsScale - scale) < 0.001f) return
-        targetsScale = scale
+        if (abs(targetsScale - scale) < 0.001f && targetsSimple == Settings.simple) return
+        targetsScale = scale; targetsSimple = Settings.simple
         val w = max(64, (width * scale).toInt()); val h = max(64, (height * scale).toInt())
         scene?.release(); refl?.release(); bloomA?.release(); bloomB?.release()
-        scene = Target(w, h, true, true)
+        scene = Target(w, h, !Settings.simple, true)          // "Semplice": 8-bit colour, half the memory traffic of HDR
         refl = Target(max(32, (w * 0.42f).toInt()), max(32, (h * 0.42f).toInt()), true, true); reflValid = false
         bloomA = Target(w / 4, h / 4, true, false); bloomB = Target(w / 4, h / 4, true, false)
         GameState.renderScale = scale
@@ -759,6 +794,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun frameBody() {
         resetState()
+        selectPrograms()
         val now = System.nanoTime()
         val rawDt = (now - lastNs) / 1e9f
         val dt = rawDt.coerceIn(0.001f, 0.05f)
@@ -770,6 +806,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // bad weather: the fog closes in and the render distance drops with it (fewer chunks = steady FPS)
         drawDist = if (Settings.liveWeather || Weather.override > 0) min(Settings.renderDistance, Weather.renderCap()) else Settings.renderDistance
         streamer.radius = drawDist
+        streamer.nearRadius = Settings.detailRadius()
         if (Controls.screen == Screen.MENU || (Controls.menuContext && Controls.screen != Screen.NONE)) {
             // title screen: an orbiting flyover of the whole city (light model, no streaming work for it) while the
             // chunks around the start position stream in, so "Gioca" drops you straight into a loaded Venice
@@ -912,6 +949,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             if (Settings.reflections) drawOpaque(vp, mirror, -0.05f, min(260f, drawDist), bm, true)
             drawSky(vp, true)                // after the city: only the sky pixels that are actually visible get shaded
+            r.dropDepth()
             reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; reflAge = 0; reflValid = true
         } else reflAge++
 
@@ -927,6 +965,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         drawSpray(vp)
         drawSmoke(vp)
         if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVec(); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
+        sc.dropDepth()
 
         // ---- post
         glDisable(GL_DEPTH_TEST)
@@ -979,23 +1018,41 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         setPlanes(pv)
         visible.clear()
         for (t in streamer.tiles.values) if (hypot(t.cx - camX, t.cy - camY) < maxDist + 182 && inFrustum(pv, t.ox, t.oy)) visible.add(t)
+        // ground: full shader on the detailed chunks (unless "Semplice"), the cheap one on the far ones
         if (!reflection) {
-            ground.use(); common(ground, vp, mir, clipZ); ground.i("uMask", 0); ground.i("uClass", 1)
-            for (t in visible) {
-                if (t.maskTex == 0) continue
-                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t.maskTex)
-                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, t.classTex)
-                ground.f("uMarshPass", 0f); ground.mat4("uModel", Mat4.translation(t.ox, t.oy, Z.GROUND)); groundQuad?.draw()
-                if (t.hasMarsh) { ground.f("uMarshPass", 1f); ground.f("uGrassR", if (clipZ > -999f) 0f else grassRadius()); ground.mat4("uModel", Mat4.translation(t.ox, t.oy, Z.MARSH)); groundQuad?.draw() }
+            for (pass in 0..1) {
+                val gp = if (pass == 0) ground else groundLow
+                if (pass == 1 && gp === ground) break
+                var started = false
+                for (t in visible) {
+                    if (t.maskTex == 0) continue
+                    if (pass == 0 && !t.full && ground !== groundLow) continue
+                    if (pass == 1 && t.full) continue
+                    if (!started) { started = true; gp.use(); common(gp, vp, mir, clipZ); gp.i("uMask", 0); gp.i("uClass", 1) }
+                    glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t.maskTex)
+                    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, t.classTex)
+                    gp.f("uMarshPass", 0f); gp.mat4("uModel", t.groundModel); groundQuad?.draw()
+                    if (t.hasMarsh) { gp.f("uMarshPass", 1f); gp.f("uGrassR", if (clipZ > -999f) 0f else grassRadius()); gp.mat4("uModel", t.marshModel); groundQuad?.draw() }
+                }
             }
         }
         facade.use(); common(facade, vp, mir, clipZ, !reflection)
         for (t in visible) { val m = t.facade ?: continue; facade.mat4("uModel", t.model); m.draw() }
+        // the far chunks: plain prisms with the cheap facade shader
+        run {
+            var started = false
+            for (t in visible) {
+                if (t.full) continue
+                val m = t.lod ?: continue
+                if (!started) { started = true; facadeLow.use(); common(facadeLow, vp, mir, clipZ, false) }
+                facadeLow.mat4("uModel", t.model); m.draw()
+            }
+        }
         generic.use(); common(generic, vp, mir, clipZ, !reflection)
         generic.f("uFadeDist", 0f)
         val genDist = if (reflection) 140f else maxDist
         for (t in visible) {
-            if (hypot(t.cx - camX, t.cy - camY) > genDist + 182) continue
+            if (!t.full || hypot(t.cx - camX, t.cy - camY) > genDist + 182) continue
             val m = t.generic ?: continue; generic.mat4("uModel", t.model); m.draw()
         }
         // close-up detail (balconies, shutters, sills, chimney pots, antennas) and vegetation: their own, shorter
@@ -1003,20 +1060,27 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection) {
             val dd = min(Settings.detailDistance, maxDist)
             generic.f("uFadeDist", dd)
-            for (t in visible) if (hypot(t.cx - camX, t.cy - camY) < dd + 182) t.detail?.let { d -> generic.mat4("uModel", t.model); d.draw() }
+            for (t in visible) if (t.full && hypot(t.cx - camX, t.cy - camY) < dd + 182) t.detail?.let { d -> generic.mat4("uModel", t.model); d.draw() }
         }
         val vd = if (reflection) min(90f, Settings.vegetationDistance) else min(Settings.vegetationDistance, maxDist)
         generic.f("uFadeDist", vd)
-        for (t in visible) if (hypot(t.cx - camX, t.cy - camY) < vd + 182) t.vegetation?.let { v -> generic.mat4("uModel", t.model); v.draw() }
+        for (t in visible) if (t.full && hypot(t.cx - camX, t.cy - camY) < vd + 182) t.vegetation?.let { v -> generic.mat4("uModel", t.model); v.draw() }
         generic.f("uFadeDist", 0f)
         stopExtras?.let { generic.mat4("uModel", ident); it.draw() }
         generic.i("uAtlas", 6); generic.i("uSign", 8)
         glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         val lmDist = if (reflection) 200f else maxDist + 60f
-        for (l in landmarks) if (hypot(l.x - camX, l.y - camY) < lmDist && sphereVisible(l.x, l.y, 20f, 140f)) {
-            glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, l.atlas)
+        // too small on screen to matter: skipped; far away: the light version
+        val minSize = if (Settings.simple) 0.012f else 0.006f
+        val farAt = if (Settings.simple) 110f else 200f
+        var lastAtlas = -1
+        for (l in landmarks) {
+            val d = hypot(l.x - camX, l.y - camY)
+            if (d > lmDist + l.r || l.r < d * minSize || !sphereVisible(l.x, l.y, min(20f, l.r * 0.5f), l.r)) continue
+            if (l.atlas != lastAtlas) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, l.atlas); lastAtlas = l.atlas }
             glUniform4f(generic.loc("uSignRect"), l.signRect[0], l.signRect[1], l.signRect[2], l.signRect[3])
-            generic.mat4("uModel", l.model); l.mesh.draw()
+            generic.mat4("uModel", l.model)
+            (if ((reflection || d - l.r * 0.5f > farAt) && l.far != null) l.far else l.mesh).draw()
         }
         // live ACTV vaporetti (plain-colour materials, no atlas)
         run {
@@ -1032,12 +1096,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         // boats moored along the quays: full detail up close, the light hull further out and in the reflection
         moored?.let { mb ->
-            mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (reflection) 90f else mooredDist(), if (Settings.simple) 30f else 55f, reflection) { x, y, r -> sphereVisible(x, y, 1.5f, r) }
+            mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (reflection) 90f else mooredDist(), if (Settings.simple) 22f else 55f, reflection) { x, y, r -> sphereVisible(x, y, 1.5f, r) }
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }
         boatMesh?.let { generic.mat4("uModel", bm); it.draw() }
     }
-    private fun mooredDist() = min(Settings.detailDistance, if (Settings.simple) 150f else 230f)
+    private fun mooredDist() = min(Settings.detailDistance, if (Settings.simple) 90f else 230f)
 
     private fun drawWater(vp: FloatArray, r: Target) {
         if (Settings.simple) {

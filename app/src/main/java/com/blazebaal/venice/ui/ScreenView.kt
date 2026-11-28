@@ -468,12 +468,13 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (q != Settings.quality) Settings.applyPreset(q)
         y += ROW
         y = section(x, y, "DISTANZE (1 CHUNK = 256 m)")
-        Settings.renderDistance = gui.slider("rd", row(x, y, w, "Distanza visiva", String.format("%.1f chunk · %d m · oltre: nebbia, niente caricato", Settings.chunks(), Settings.renderDistance.roundToInt()).replace('.', ',')), Settings.renderDistance, 256f, 1280f, 32f)
+        Settings.renderDistance = gui.slider("rd", row(x, y, w, "Distanza visiva", String.format("%.1f chunk · %d m · città completa entro %d m, oltre la versione leggera", Settings.chunks(), Settings.renderDistance.roundToInt(), Settings.detailRadius().roundToInt()).replace('.', ',')), Settings.renderDistance, 256f, 1280f, 32f)
         y += ROW
         Settings.vegetationDistance = gui.slider("vd", row(x, y, w, "Distanza vegetazione", "${Settings.vegetationDistance.roundToInt()} m · alberi e giardini"), Settings.vegetationDistance, 60f, 400f, 10f)
         y += ROW
         Settings.detailDistance = gui.slider("dd", row(x, y, w, "Distanza dettagli", "${Settings.detailDistance.roundToInt()} m · balconi, persiane, comignoli"), Settings.detailDistance, 100f, 450f, 10f)
         y += ROW
+        Settings.texQuality = gui.segmented(row(x, y, w, "Qualità delle texture", "Bassa: metà risoluzione, per telefoni meno potenti · al prossimo avvio"), listOf("Bassa", "Alta"), Settings.texQuality); y += ROW
         Settings.fogDensity = gui.segmented(row(x, y, w, "Nebbia", "Quanto presto la nebbia copre l'orizzonte"), listOf("Leggera", "Normale", "Fitta"), Settings.fogDensity)
         y += ROW
         y = section(x, y, "IMMAGINE")

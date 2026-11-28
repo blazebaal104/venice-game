@@ -129,17 +129,19 @@ object Etc {
 }
 
 object TexArrays {
-    fun load(ctx: android.content.Context, count: Int): IntArray {
+    /** drop = 1: half resolution (256 px instead of 512), a quarter of the memory and texture traffic - for low-end GPUs */
+    fun load(ctx: android.content.Context, count: Int, drop: Int = 0): IntArray {
         val ids = IntArray(2); glGenTextures(2, ids, 0)
-        val size = 512
+        val size = 512 shr drop
         for ((k, prefix) in listOf(Pair("c_", "png"), Pair("n_", "jpg")).withIndex()) {
             glBindTexture(GL_TEXTURE_2D_ARRAY, ids[k])
-            if (k == 1 && loadEtcArray(ctx, count)) continue
-            glTexStorage3D(GL_TEXTURE_2D_ARRAY, 10, GL_RGBA8, size, size, count)
+            if (k == 1 && loadEtcArray(ctx, count, drop)) continue
+            glTexStorage3D(GL_TEXTURE_2D_ARRAY, 10 - drop, GL_RGBA8, size, size, count)
             val buf = ByteBuffer.allocateDirect(size * size * 4).order(ByteOrder.nativeOrder())
             for (i in 0 until count) {
                 val opts = android.graphics.BitmapFactory.Options().apply { inPremultiplied = false; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
-                val bmp = ctx.assets.open("tex/${prefix.first}${"%02d".format(i)}.${prefix.second}").use { android.graphics.BitmapFactory.decodeStream(it, null, opts)!! }
+                val raw = ctx.assets.open("tex/${prefix.first}${"%02d".format(i)}.${prefix.second}").use { android.graphics.BitmapFactory.decodeStream(it, null, opts)!! }
+                val bmp = if (raw.width != size) android.graphics.Bitmap.createScaledBitmap(raw, size, size, true).also { raw.recycle() } else raw
                 buf.position(0); bmp.copyPixelsToBuffer(buf); buf.position(0)
                 glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE, buf)
                 bmp.recycle()
@@ -154,13 +156,18 @@ object TexArrays {
     }
 
     /** the normal/roughness layers pre-compressed (n_XX.etc): 8x less GPU memory than RGBA8 */
-    private fun loadEtcArray(ctx: android.content.Context, count: Int): Boolean {
+    private fun loadEtcArray(ctx: android.content.Context, count: Int, drop: Int): Boolean {
         val first = Etc.read(ctx, "tex/n_00.etc") ?: return false
-        glTexStorage3D(GL_TEXTURE_2D_ARRAY, first.levels.size, Etc.RGB8, first.w, first.h, count)
+        if (first.levels.size <= drop) return false
+        // dropping the top mip levels = the same texture at half (quarter...) resolution, no re-encoding
+        glTexStorage3D(GL_TEXTURE_2D_ARRAY, first.levels.size - drop, Etc.RGB8, first.w shr drop, first.h shr drop, count)
         for (i in 0 until count) {
             val e = if (i == 0) first else (Etc.read(ctx, "tex/n_${"%02d".format(i)}.etc") ?: return false)
             var w = e.w; var h = e.h
-            for ((lv, b) in e.levels.withIndex()) { glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, lv, 0, 0, i, w, h, 1, Etc.RGB8, b.capacity(), b); w = maxOf(1, w / 2); h = maxOf(1, h / 2) }
+            for ((lv, b) in e.levels.withIndex()) {
+                if (lv >= drop) glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, lv - drop, 0, 0, i, w, h, 1, Etc.RGB8, b.capacity(), b)
+                w = maxOf(1, w / 2); h = maxOf(1, h / 2)
+            }
         }
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
@@ -197,6 +204,10 @@ class Target(val w: Int, val h: Int, hdr: Boolean, depth: Boolean) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }
     fun bind() { glBindFramebuffer(GL_FRAMEBUFFER, fbo); glViewport(0, 0, w, h) }
+    /** the depth of this pass is not needed any more: tile-based GPUs (Mali, PowerVR, Adreno) then never write it
+     *  back to memory - a whole screen of bandwidth saved per pass */
+    fun dropDepth() { if (rb != 0) { glBindFramebuffer(GL_FRAMEBUFFER, fbo); glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, DEPTH, 0) } }
+    private companion object { val DEPTH = intArrayOf(GL_DEPTH_ATTACHMENT) }
     fun release() {
         glDeleteFramebuffers(1, intArrayOf(fbo), 0); glDeleteTextures(1, intArrayOf(tex), 0)
         if (rb != 0) glDeleteRenderbuffers(1, intArrayOf(rb), 0)
