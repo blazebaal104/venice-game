@@ -140,8 +140,11 @@ object TexArrays {
             val buf = ByteBuffer.allocateDirect(size * size * 4).order(ByteOrder.nativeOrder())
             for (i in 0 until count) {
                 val opts = android.graphics.BitmapFactory.Options().apply { inPremultiplied = false; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
-                val raw = ctx.assets.open("tex/${prefix.first}${"%02d".format(i)}.${prefix.second}").use { android.graphics.BitmapFactory.decodeStream(it, null, opts)!! }
-                val bmp = if (raw.width != size) android.graphics.Bitmap.createScaledBitmap(raw, size, size, true).also { raw.recycle() } else raw
+                // half size straight from the decoder (inSampleSize): no Canvas involved, which refuses the
+                // non-premultiplied bitmaps the textures need (that was the crash at "Carico pietra, intonaco e legno")
+                opts.inSampleSize = 1 shl drop
+                val bmp = ctx.assets.open("tex/${prefix.first}${"%02d".format(i)}.${prefix.second}").use { android.graphics.BitmapFactory.decodeStream(it, null, opts)!! }
+                if (bmp.width != size || bmp.height != size) { bmp.recycle(); throw IllegalStateException("texture $i: ${bmp.width} px, wanted $size") }
                 buf.position(0); bmp.copyPixelsToBuffer(buf); buf.position(0)
                 glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE, buf)
                 bmp.recycle()
