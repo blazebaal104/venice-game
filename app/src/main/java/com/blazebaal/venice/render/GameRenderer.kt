@@ -711,7 +711,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the player's boat, floating in its own little viewport and turning slowly (drag to turn it)
         val r = Controls.menuBoatRect
         if (r[2] > r[0] && r[3] > r[1] && width > 0) {
-            val kx = sc.w.toFloat() / width; val ky = sc.h.toFloat() / height
+            val kx = sc.w.toFloat() / (if (GameState.viewW > 0) GameState.viewW else width); val ky = sc.h.toFloat() / (if (GameState.viewH > 0) GameState.viewH else height)   // the rect is in view pixels; the GL surface may be smaller
             val vx = (r[0] * kx).toInt(); val vw = ((r[2] - r[0]) * kx).toInt(); val vh = ((r[3] - r[1]) * ky).toInt(); val vy = sc.h - (r[3] * ky).toInt()
             glEnable(GL_SCISSOR_TEST); glScissor(vx, vy, vw, vh); glViewport(vx, vy, vw, vh)
             // no water, no box: the city behind is dimmed to the card's glass tone and the model floats over it
@@ -784,7 +784,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (frozen) { drawFrozen(); return }
         frameBody()
         if (overlay) freezeFrame()
+        // hold the chosen frame rate instead of racing the display's 90/120 Hz: a phone that isn't working flat out
+        // stays cool and doesn't throttle its CPU and GPU after a few minutes
+        val budget = 1_000_000_000L / max(20, Settings.fpsTarget)
+        val spent = System.nanoTime() - frameStartNs
+        if (spent < budget - 2_000_000L) try { Thread.sleep((budget - spent - 1_500_000L) / 1_000_000L) } catch (_: InterruptedException) { }
+        frameStartNs = System.nanoTime()
     }
+    private var frameStartNs = System.nanoTime()
 
     /** a known GL state at the start of every frame: whatever a pass left behind can't carry over */
     private fun resetState() {

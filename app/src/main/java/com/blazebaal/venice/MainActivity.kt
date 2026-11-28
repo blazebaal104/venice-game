@@ -3,6 +3,7 @@ package com.blazebaal.venice
 import android.app.Activity
 import android.opengl.GLSurfaceView
 import android.os.Bundle
+import kotlin.math.min
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
@@ -48,7 +49,7 @@ class MainActivity : Activity(), GameActions {
         Controls.screen = Screen.MENU
         if (Settings.liveWeather) Weather.start() else Weather.climateFallback()
         Vaporetti.enabled = Settings.liveVaporetti; Vaporetti.start(this)
-        requestHighRefreshRate()
+        if (Settings.fpsTarget > 60) requestHighRefreshRate()
         renderer = GameRenderer(this)
         glView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
@@ -76,8 +77,23 @@ class MainActivity : Activity(), GameActions {
         // no CPU in the background); restart it the moment the page closes
         val h = android.os.Handler(mainLooper)
         var lastOverlay = false
+        var fixedFor = ""
         h.post(object : Runnable {
             override fun run() {
+                // the game's own window surface at a capped resolution ("Semplice": 720 lines): the final full-screen
+                // pass then touches a third of the pixels, and the display hardware scales it up for free (the HUD
+                // and menus are separate views and stay sharp)
+                val vw = glView.width; val vh = glView.height
+                if (vw > 0 && vh > 0) {
+                    GameState.viewW = vw; GameState.viewH = vh
+                    val maxH = if (Settings.simple) 720 else 1440
+                    val key = "$vw/$vh/$maxH"
+                    if (key != fixedFor) {
+                        fixedFor = key
+                        val k = min(1f, maxH.toFloat() / min(vw, vh))
+                        if (k < 0.99f) glView.holder.setFixedSize((vw * k).toInt(), (vh * k).toInt()) else glView.holder.setSizeFromLayout()
+                    }
+                }
                 val overlay = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 if (overlay != lastOverlay) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
