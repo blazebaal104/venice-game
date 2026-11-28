@@ -1259,31 +1259,26 @@ out vec3 vW;
 void main() { vW = vec3(aPos.xy + uCenter.xy, 0.0); gl_Position = uVP * vec4(vW, 1.0); }
 """
     val WATER_FLAT_FS = """#version 300 es
-precision highp float;
-$COMMON
-in vec3 vW;
-uniform sampler2D uWaterN; uniform float uWaveAmp;
+precision mediump float;
+$COMMON_LOW
+in highp vec3 vW;
+uniform mediump sampler2D uWaterN; uniform float uWaveAmp;
+uniform mediump sampler2D uRefl; uniform highp vec2 uScreen; uniform float uReflOn;
 out vec4 o;
 void main() {
-    vec2 p = vW.xy;
-    // two scales of baked ripples drifting against each other: a calm canal surface
-    vec2 r = (texture(uWaterN, p * 0.045 + uTime * vec2(0.010, 0.006)).rg * 2.0 - 1.0) * 0.6
-           + (texture(uWaterN, p * 0.11 - uTime * vec2(0.012, 0.017)).rg * 2.0 - 1.0) * 0.4;
-    vec3 n = normalize(vec3(-r * 0.22, 1.0));
+    highp vec2 p = vW.xy;
+    // one scale of baked ripples drifting slowly: a calm, flat canal (no wave field, no sun glint)
+    vec2 r = texture(uWaterN, p * 0.06 + uTime * vec2(0.010, 0.006)).rg * 2.0 - 1.0;
+    vec3 n = normalize(vec3(-r * 0.12, 1.0));
     vec3 v = normalize(uCam - vW);
-    float nv = clamp(dot(n, v), 0.0, 1.0);
-    float fx5 = clamp(1.0 - nv, 0.0, 1.0); float fres = 0.03 + 0.97 * fx5 * fx5 * fx5 * fx5 * fx5;
-    vec3 rd = reflect(-v, n);
-    vec3 sky = mix(uFogCol, uSkyZenith, clamp(rd.z * 1.6, 0.0, 1.0));
-    // Venetian canal water: green-teal, a little milky
+    float fx = clamp(1.0 - v.z, 0.0, 1.0); float fres = 0.04 + 0.96 * fx * fx * fx * fx;
+    vec3 sky = mix(uFogCol, uSkyZenith, 0.35);
+    vec3 refl = sky;
+    // the buildings mirrored in the water: a tiny, cheap render of the facades only, wobbled by the ripples
+    if (uReflOn > 0.5) refl = texture(uRefl, gl_FragCoord.xy / uScreen + n.xy * 0.03).rgb;
     vec3 deep = vec3(0.045, 0.115, 0.095) * (uSkyAmb * 1.5 + uSunCol * 0.32);
-    vec3 col = mix(deep, sky * 0.9, clamp(fres, 0.0, 1.0) * 0.8);
-    // sun glint, widened where the ripples are finer than a pixel (no sparkle)
-    // glint widens with distance instead of with screen derivatives (no fwidth: undefined at triangle edges on some GPUs)
-    float pw = mix(260.0, 40.0, clamp(length(uCam - vW) / 150.0, 0.0, 1.0));
-    vec3 h = normalize(uSunDir + v);
-    col += uSunCol * pow(clamp(dot(n, h), 0.0, 1.0), pw) * 1.5 * (pw / 260.0);
-    o = vec4(fog(clamp(col, vec3(0.0), vec3(30.0)), vW), 1.0);
+    vec3 col = mix(deep, refl * 0.85, clamp(fres * 0.85 + 0.12, 0.0, 1.0));
+    o = vec4(fogLow(col, vW), 1.0);
 }
 """
 

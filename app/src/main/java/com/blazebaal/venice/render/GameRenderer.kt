@@ -212,6 +212,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     companion object {
+        const val PT_N = 48; const val PT_LIFE = 22f
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
         const val MESHER_VERSION = 10
     }
@@ -950,7 +951,18 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val r = refl!!
         val camMove = hypot(camX - reflCamX, camY - reflCamY) + abs(camZ - reflCamZ)
         val turn = abs(LiveBoats.wrap(yaw - reflYaw))
-        if (Settings.simple) { /* no reflection pass at all */ }
+        if (Settings.simple) {
+            // "Semplice": a tiny mirror image of the facades only (cheap shader, no ground, props or boats), every
+            // third frame or when the camera moves - enough to see the houses in the canal
+            val rl = reflLowTarget()
+            if (camMove > 0.6f || turn > 0.02f || reflAge >= 3 || !reflValid) {
+                rl.bind(); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+                drawFacadeMirror(vp, min(220f, drawDist))
+                drawSky(vp, true)
+                rl.dropDepth()
+                reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; reflAge = 0; reflValid = true
+            } else reflAge++
+        }
         else if (camMove > 0.35f || turn > 0.012f || reflAge >= 2 || !reflValid) {
             r.bind()
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
@@ -994,6 +1006,25 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         compP.f("uBloomK", if (Settings.bloom) 1f else 0f)
         skyTri?.draw()
         glEnable(GL_DEPTH_TEST)
+    }
+
+    private var reflLow: Target? = null
+    private fun reflLowTarget(): Target {
+        val sc = scene!!
+        val w = max(32, sc.w / 4); val h = max(32, sc.h / 4)
+        reflLow?.let { if (it.w == w && it.h == h) return it; it.release() }
+        return Target(w, h, false, true).also { reflLow = it; reflValid = false }
+    }
+    /** the mirrored facades (detailed chunks and far ones) for the simple water's reflection */
+    private fun drawFacadeMirror(vp: FloatArray, maxDist: Float) {
+        val pv = Mat4.mul(vp, mirror)
+        setPlanes(pv)
+        facadeLow.use(); common(facadeLow, vp, mirror, -0.05f, false)
+        for (t in streamer.tiles.values) {
+            if (hypot(t.cx - camX, t.cy - camY) > maxDist + 182 || !inFrustum(pv, t.ox, t.oy)) continue
+            val m = (if (t.full) t.facade else t.lod) ?: continue
+            facadeLow.mat4("uModel", t.model); m.draw()
+        }
     }
 
     private fun drawSky(vp: FloatArray, mirrored: Boolean) {
@@ -1118,6 +1149,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             w.use(); common(w, vp, ident, -1000f, false)
             w.vec3("uCenter", floor(camX / 40f) * 40f, floor(camY / 40f) * 40f, 0f); w.f("uWaveAmp", boat.waveAmp)
             glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, waterN); w.i("uWaterN", 10)
+            val rl = reflLow
+            w.f("uReflOn", if (rl != null && reflValid) 1f else 0f)
+            if (rl != null) { glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, rl.tex); w.i("uRefl", 5); glUniform2f(w.loc("uScreen"), scene!!.w.toFloat(), scene!!.h.toFloat()) }
             flatWater?.draw()
             return
         }
@@ -1241,8 +1275,38 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         } else towT = 0f
     }
 
+    // the player's own foam trail for "Semplice" (no wake simulation there): stern points every 1.5 m
+    private val pTrail = FloatArray(PT_N * 4); private var pHead = 0; private var pCount = 0; private var pLX = Float.NaN; private var pLY = 0f
+    private fun playerTrail(out: FloatArray, start: Int): Int {
+        val c = cos(boat.heading); val s = sin(boat.heading)
+        val sx = boat.x - c * Boat.HALF_LEN; val sy = boat.y - s * Boat.HALF_LEN
+        val str = (boat.speedKmh() / 35f).coerceIn(0f, 1f)
+        if (pLX.isNaN() || hypot(sx - pLX, sy - pLY) > 1.5f) {
+            pLX = sx; pLY = sy
+            val o = pHead * 4; pTrail[o] = sx; pTrail[o + 1] = sy; pTrail[o + 2] = boat.time; pTrail[o + 3] = str
+            pHead = (pHead + 1) % PT_N; pCount = min(PT_N, pCount + 1)
+        }
+        var n = start
+        var px = sx; var py = sy; var pa = 0f; var ps = str
+        for (k in 1..pCount) {
+            val o = ((pHead - k + PT_N * 2) % PT_N) * 4
+            val x = pTrail[o]; val y = pTrail[o + 1]; val age = boat.time - pTrail[o + 2]; val st = pTrail[o + 3]
+            if (age > PT_LIFE || age < 0f) break
+            if ((n + 6) * 5 > out.size) break
+            val ex = x - px; val ey = y - py; val l = max(hypot(ex, ey), 1e-3f); val nx = -ey / l; val ny = ex / l
+            val w0 = 0.55f + pa * 0.45f; val w1 = 0.55f + age * 0.45f
+            val a0 = pa / PT_LIFE; val a1 = age / PT_LIFE
+            fun v(qx: Float, qy: Float, a: Float, side: Float, q: Float) { val i = n * 5; out[i] = qx; out[i + 1] = qy; out[i + 2] = a; out[i + 3] = side; out[i + 4] = q; n++ }
+            v(px - nx * w0, py - ny * w0, a0, -1f, ps); v(px + nx * w0, py + ny * w0, a0, 1f, ps); v(x + nx * w1, y + ny * w1, a1, 1f, st)
+            v(px - nx * w0, py - ny * w0, a0, -1f, ps); v(x + nx * w1, y + ny * w1, a1, 1f, st); v(x - nx * w1, y - ny * w1, a1, -1f, st)
+            px = x; py = y; pa = age; ps = st
+        }
+        return n
+    }
+
     private fun drawTrails(vp: FloatArray) {
-        val n = live.buildTrails(trailData, min(drawDist, 380f), camX, camY)
+        var n = live.buildTrails(trailData, min(drawDist, 380f), camX, camY)
+        if (Settings.simple) n = playerTrail(trailData, n)
         if (n == 0) return
         trailMesh.upload(trailData, n * 5)
         // simple mode keeps the cheap ribbon; realistic gets the full wake (falls back to the ribbon if it won't compile)
