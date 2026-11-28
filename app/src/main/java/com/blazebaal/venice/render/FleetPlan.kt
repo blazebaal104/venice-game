@@ -21,7 +21,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
         val end get() = arr[arr.size - 1]
     }
     /** a planned leg: points every STEP m from pontoon a to pontoon b, heading when leaving / when coming alongside */
-    class Leg(val pts: FloatArray, val len: Float, val startH: Float, val endH: Float)
+    class Leg(val pts: FloatArray, val len: Float, val startH: Float, val endH: Float, val clr: ByteArray)
 
     @Volatile var trips: List<Trip> = emptyList(); private set
     private val legs = ConcurrentHashMap<Long, Leg>()
@@ -116,39 +116,91 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
     fun legLen(t: Trip, li: Int): Float { val k = t.legKeys.getOrNull(li) ?: return 0f; return legs[k]?.len ?: 0f }
 
     // ---------------------------------------------------------------- the driver
-    /** a hull being driven along a trip: position, heading, speed (negative going astern), rate of turn */
+    /** a hull sailing a trip. It keeps its own place on the route (leg, metres along it, or alongside a stop): the
+     *  timetable only says how hard to push, so a late boat finishes its leg late instead of being dragged across
+     *  the city to where the timetable says it should be. */
     class Drive {
-        var x = 0f; var y = 0f; var h = 0f; var v = 0f; var yawV = 0f
+        var x = 0f; var y = 0f; var h = 0f; var v = 0f; var yawV = 0f; var acc = 0f
+        var trip: Trip? = null
+        var leg = -1            // the leg it is sailing, -1 alongside
+        var stop = 0            // alongside: which stop of the trip
+        var s = 0f              // metres along the leg
         var astern = 0          // 0 not decided yet on this leg, 1 backing out of the berth, 2 ahead
         var waitT = 0f
-        fun reset() { yawV = 0f; astern = 0; waitT = 0f }
     }
-    private val tmp = FloatArray(2)
+    private val tmp = FloatArray(2); private val ref = FloatArray(9)
 
-    /** One step of the driver for an UNDERWAY pose (from pose()). The planned route is the reference: the bow swings
-     *  at a limited rate of turn towards a point ahead on the route (further the faster it goes), the hull moves
-     *  where the bow points, the throttle closes the gap to where the timetable wants it, `clear` (m/s) caps it for
-     *  traffic. Lined up with the pontoon over the last metres; where the route leaves a pontoon the opposite way
-     *  to the bow (a pontoon square to the canal), it backs out first and turns in open water. */
-    fun steer(d: Drive, t: Trip, pose: FloatArray, dt: Float, yawRate: Float, accel: Float, vmax: Float, clear: Float) {
-        val rx = pose[0]; val ry = pose[1]; val rv = pose[3]; val rem = pose[5]
-        val li = pose[7].toInt(); val s = pose[8]; val len = legLen(t, li)
+    /** One step of the driver at timetable time `time`. Returns DOCKED, UNDERWAY, or -1 when the trip isn't on the
+     *  water (not started, finished, not planned). `clear` (m/s) caps the speed for traffic ahead. */
+    fun drive(d: Drive, t: Trip, time: Float, dt: Float, yawRate: Float, accel: Float, vmax: Float, clear: Float): Int {
+        val st = pose(t, time, ref)
+        if (st < 0 && !(d.trip === t && d.leg >= 0 && time <= t.end + 600)) return -1
+        val n = t.berth.size
+        val refStop = if (st == DOCKED) ref[6].toInt() else if (st == UNDERWAY) ref[7].toInt() else n - 1
+        val refProg = when (st) { DOCKED -> refStop.toFloat(); UNDERWAY -> refStop + ref[8] / max(legLen(t, refStop), 1f); else -> (n - 1).toFloat() }
+        val ownProg = if (d.leg < 0) d.stop.toFloat() else d.leg + d.s / max(legLen(t, d.leg), 1f)
+        // a new trip, or more than a whole leg behind (a long pause, a big jump in the live delay): onto the plan
+        if (d.trip !== t || refProg - ownProg > 1.2f) {
+            d.trip = t; d.x = ref[0]; d.y = ref[1]; d.h = ref[2]; d.v = ref[3]; d.yawV = 0f; d.astern = 0; d.waitT = 0f
+            if (st == DOCKED || st < 0) { d.leg = -1; d.stop = refStop } else { d.leg = refStop; d.s = ref[8]; d.astern = 2 }
+            return if (d.leg < 0) DOCKED else UNDERWAY
+        }
+        if (dt <= 0f) return if (d.leg < 0) DOCKED else UNDERWAY
+        val v0 = d.v
+        if (d.leg < 0) {
+            // alongside: hold the berth, the hull settles parallel to the pontoon
+            val b = berths[t.berth[d.stop]]
+            val dh = if (d.stop > 0) endHeading(t, d.stop - 1) else legs[t.legKeys[0]]?.startH ?: d.h
+            val k = 1f - exp(-dt * 0.9f)
+            d.x += (b.x - d.x) * k; d.y += (b.y - d.y) * k
+            if (!dh.isNaN()) d.h = LiveBoats.wrap(d.h + LiveBoats.wrap(dh - d.h) * (1f - exp(-dt * 0.7f)))
+            d.v *= exp(-dt * 2f); d.yawV *= exp(-dt * 3f)
+            // cast off when the timetable has it under way (or already further on)
+            if (d.stop < n - 1 && (st == UNDERWAY && refStop >= d.stop || st == DOCKED && refStop > d.stop)) {
+                d.leg = d.stop; d.s = 0f; d.astern = 0; d.waitT = 0f
+            }
+            d.acc = (d.v - v0) / dt
+            return if (d.leg < 0) DOCKED else UNDERWAY
+        }
+        // under way on its own leg: how far the timetable's point is ahead of it, along the route
+        val li = d.leg; val len = legLen(t, li)
+        val behind = when {
+            st == UNDERWAY && refStop == li -> ref[8] - d.s
+            refProg > li + 1f || st == DOCKED && refStop > li || st < 0 -> (len - d.s) + 40f
+            else -> -(d.s + 20f)                                       // ahead of the timetable: ease off
+        }
+        val refV = if (st == UNDERWAY && refStop == li) ref[3] else vmax * 0.8f
+        steer(d, t, li, len, behind, refV, dt, yawRate, accel, vmax, clear)
+        // where it now is along its route: the nearest point a little either side of the last
+        val p = legs[t.legKeys[li]]!!.pts; val np = p.size / 2
+        val i0 = max(0, ((d.s - 4f) / STEP).toInt()); val i1 = min(np - 1, ((d.s + 8f + abs(d.v) * dt * 4f) / STEP).toInt() + 1)
+        var bi = i0; var bd = Float.MAX_VALUE
+        for (i in i0..i1) { val dx = p[i * 2] - d.x; val dy = p[i * 2 + 1] - d.y; val q = dx * dx + dy * dy; if (q < bd) { bd = q; bi = i } }
+        d.s = max(d.s, bi * STEP)
+        // alongside the next pontoon
+        val rem = len - d.s
+        if (rem < 1.2f || rem < 3f && abs(d.v) < 0.6f) { d.leg = -1; d.stop = li + 1; d.astern = 0 }
+        d.acc = (d.v - v0) / dt
+        return if (d.leg < 0) DOCKED else UNDERWAY
+    }
+
+    /** metres left on the leg it is sailing (0 alongside) */
+    fun remaining(d: Drive): Float { val t = d.trip ?: return 0f; return if (d.leg < 0) 0f else legLen(t, d.leg) - d.s }
+
+    /** The planned route is the reference: the bow swings at a limited rate of turn towards a point ahead on the
+     *  route (further the faster it goes), the hull moves where the bow points, the throttle closes the gap to the
+     *  timetable, slowed for bends, tight water and traffic. Lined up with the pontoon over the last metres; where
+     *  the route leaves a pontoon the opposite way to the bow (a pontoon square to the canal), it backs out first. */
+    private fun steer(d: Drive, t: Trip, li: Int, len: Float, behind: Float, refV: Float, dt: Float, yawRate: Float, accel: Float, vmax: Float, clear: Float) {
         val o = tmp
-        point(t, li, s + 2f, o); val ax = o[0]; val ay = o[1]
-        point(t, li, s - 2f, o)
-        var tx = ax - o[0]; var ty = ay - o[1]; val tl = hypot(tx, ty)
-        if (tl < 1e-3f) { tx = cos(d.h); ty = sin(d.h) } else { tx /= tl; ty /= tl }
-        val ex = rx - d.x; val ey = ry - d.y
-        val behind = ex * tx + ey * ty                 // > 0: the boat is behind the timetable's point
-        val cross = -ex * ty + ey * tx                 // sideways off the route
-        val sb = s - behind                            // the boat's own place along the route
+        val sb = d.s; val rem = len - sb
         if (d.astern == 0) {
             point(t, li, 16f, o); val p0x = o[0]; val p0y = o[1]; point(t, li, 0f, o)
             val dep = atan2(p0y - o[1], p0x - o[0])
             d.astern = if (sb < 10f && abs(LiveBoats.wrap(dep - d.h)) > 2.0f) 1 else 2
         }
         if (d.astern == 1 && (sb > 20f || rem < 30f)) d.astern = 2
-        val L = (8f + abs(d.v) * 1.7f).coerceIn(8f, 24f)
+        val L = (7f + abs(d.v) * 1.5f).coerceIn(7f, 17f)
         point(t, li, sb + L, o)
         var hd = atan2(o[1] - d.y, o[0] - d.x)
         if (hypot(o[0] - d.x, o[1] - d.y) < 1.5f) hd = d.h
@@ -173,17 +225,28 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
         val want = (dh * 1.5f).coerceIn(-maxYaw, maxYaw)
         d.yawV += (want - d.yawV) * (1f - exp(-dt * 2.2f))
         d.h = LiveBoats.wrap(d.h + d.yawV * dt)
-        var vt = rv + (behind * 0.3f).coerceIn(-2.5f, 2.5f)
+        var vt = refV + (behind * 0.3f).coerceIn(-2.5f, 2.5f)
         if (big) vt = min(vt, 0.9f)
+        // slow for the bends ahead: a hull turns at most yawRate, so a bend of radius R allows yawRate * R
+        val span = (12f + abs(d.v) * 5f).coerceAtMost(45f)
+        point(t, li, sb + 1f, o); var qx = o[0]; var qy = o[1]
+        point(t, li, sb + 4f, o); val h1 = atan2(o[1] - qy, o[0] - qx)
+        point(t, li, sb + span, o); qx = o[0]; qy = o[1]
+        point(t, li, sb + span + 3f, o); val h2 = atan2(o[1] - qy, o[0] - qx)
+        val bend = abs(LiveBoats.wrap(h2 - h1)) + abs(dh) * 0.7f
+        if (bend > 0.05f) vt = min(vt, max(1.2f, yawRate * 0.85f * span / bend))
+        // and where it's tight (a narrow stretch, moored boats close by): dead slow, as in the rii
+        val room = min(room(t, li, sb), room(t, li, sb + 12f + abs(d.v) * 2f))
+        vt = min(vt, 2.2f + room * 0.45f)
+        // braking into the stop: at a rate the hull can manage
+        vt = min(vt, sqrt(2f * 0.35f * max(0f, rem - 1f)) + 0.3f)
         if (clear < vt) { d.waitT += dt; if (d.waitT < 20f) vt = clear } else d.waitT = max(0f, d.waitT - dt)
         vt = vt.coerceIn(0f, vmax * 1.12f)
         val acc = if (vt > d.v) accel * 1.8f else 1.2f
         d.v += (vt - d.v).coerceIn(-acc * dt, acc * dt)
         d.x += cos(d.h) * d.v * dt; d.y += sin(d.h) * d.v * dt
-        // a hull well off the route (a corner taken wide) is eased back before it can reach a quay
-        if (!big && abs(cross) > 5f) { val k = (abs(cross) - 5f) * min(1f, dt * 0.5f) * sign(cross); d.x += -ty * k; d.y += tx * k }
         // the last metres: the thrusters walk it onto the berth
-        if (rem < 7f && s > len * 0.5f) { val k = 1f - exp(-dt * 1.4f * (1f - rem / 7f)); d.x += (rx - d.x) * k; d.y += (ry - d.y) * k }
+        if (rem < 7f) { point(t, li, len, o); val k = 1f - exp(-dt * 1.4f * (1f - rem / 7f)); d.x += (o[0] - d.x) * k; d.y += (o[1] - d.y) * k }
     }
 
     private fun smooth01(x: Float): Float { val c = x.coerceIn(0f, 1f); return c * c * (3f - 2f * c) }
@@ -237,7 +300,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
             val r0 = along(r, 12f, false); val r1 = along(r, 12f, true)
             val oa = if (r0[0] * aax + r0[1] * aay >= 0f) 1f else -1f
             val ob = if (r1[0] * bax + r1[1] * bay >= 0f) 1f else -1f
-            return Leg(r, (r.size / 2 - 1) * STEP, atan2(aay * oa, aax * oa), atan2(bay * ob, bax * ob))
+            return mkLeg(r, atan2(aay * oa, aax * oa), atan2(bay * ob, bax * ob))
         }
         for (i in 2 until mid.size) pts.add(mid[i])
         if (hasIn) { pts.add(i1x); pts.add(i1y); pts.add(B.x); pts.add(B.y) } else if (pts[pts.size - 2] != B.x || pts[pts.size - 1] != B.y) { pts.add(B.x); pts.add(B.y) }
@@ -246,7 +309,20 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
         val r0 = along(r, 12f, false); val r1 = along(r, 12f, true)
         val oa = if (r0[0] * aax + r0[1] * aay >= 0f) 1f else -1f
         val ob = if (r1[0] * bax + r1[1] * bay >= 0f) 1f else -1f
-        return Leg(r, (r.size / 2 - 1) * STEP, atan2(aay * oa, aax * oa), atan2(bay * ob, bax * ob))
+        return mkLeg(r, atan2(aay * oa, aax * oa), atan2(bay * ob, bax * ob))
+    }
+
+    /** a leg with the room around it measured every 4 m (0.5 m units, up to 12 m): the driver slows where it's tight */
+    private fun mkLeg(r: FloatArray, sh: Float, eh: Float): Leg {
+        val n = r.size / 2; val c = ByteArray(n)
+        var i = 0
+        while (i < n) { val v = (nav.clearance(r[i * 2], r[i * 2 + 1], 12f) * 2f).toInt().coerceIn(0, 24).toByte(); c[i] = v; if (i + 1 < n) c[i + 1] = v; i += 2 }
+        return Leg(r, (n - 1) * STEP, sh, eh, c)
+    }
+    /** room (m) around leg li at s */
+    fun room(t: Trip, li: Int, s: Float): Float {
+        val k = t.legKeys.getOrNull(li) ?: return 12f; val l = legs[k] ?: return 12f
+        val i = (s / STEP).toInt().coerceIn(0, l.clr.size - 1); return l.clr[i] / 2f
     }
 
     /** direction of travel over the first (or last) `d` metres of a polyline */
@@ -271,9 +347,11 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
             o.add(p[0]); o.add(p[1])
             for (i in 1 until n - 1) {
                 val px = p[i * 2 - 2]; val py = p[i * 2 - 1]; val cx = p[i * 2]; val cy = p[i * 2 + 1]; val nx = p[i * 2 + 2]; val ny = p[i * 2 + 3]
-                val qx = cx * 0.75f + px * 0.25f; val qy = cy * 0.75f + py * 0.25f
-                val rx = cx * 0.75f + nx * 0.25f; val ry = cy * 0.75f + ny * 0.25f
-                if (nav.clearLine(qx, qy, rx, ry, 1.0f)) { o.add(qx); o.add(qy); o.add(rx); o.add(ry) } else { o.add(cx); o.add(cy) }
+                // the cut reaches at most 18 m back along each side: a gentle bend, not a chord across the canal
+                val fa = min(0.25f, 18f / max(hypot(px - cx, py - cy), 1e-3f)); val fb = min(0.25f, 18f / max(hypot(nx - cx, ny - cy), 1e-3f))
+                val qx = cx + (px - cx) * fa; val qy = cy + (py - cy) * fa
+                val rx = cx + (nx - cx) * fb; val ry = cy + (ny - cy) * fb
+                if (nav.clearLine(qx, qy, rx, ry, 3.0f) || !nav.clearLine(cx, cy, cx, cy, 3.0f) && nav.clearLine(qx, qy, rx, ry, 1.0f)) { o.add(qx); o.add(qy); o.add(rx); o.add(ry) } else { o.add(cx); o.add(cy) }
             }
             o.add(p[p.size - 2]); o.add(p[p.size - 1])
             p = o.toFloatArray()
@@ -308,7 +386,8 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
                 repeat(n) {
                     val k = d.readLong(); val sh = d.readFloat(); val eh = d.readFloat(); val m = d.readInt()
                     val p = FloatArray(m) { d.readFloat() }
-                    legs[k] = Leg(p, (m / 2 - 1) * STEP, sh, eh)
+                    val c = ByteArray(m / 2); d.readFully(c)
+                    legs[k] = Leg(p, (m / 2 - 1) * STEP, sh, eh, c)
                 }
             }
         } catch (_: Throwable) { legs.clear() }
@@ -320,7 +399,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
             DataOutputStream(tmp.outputStream().buffered()).use { d ->
                 val snap = HashMap(legs)
                 d.writeLong(sig); d.writeInt(snap.size)
-                for ((k, l) in snap) { d.writeLong(k); d.writeFloat(l.startH); d.writeFloat(l.endH); d.writeInt(l.pts.size); for (v in l.pts) d.writeFloat(v) }
+                for ((k, l) in snap) { d.writeLong(k); d.writeFloat(l.startH); d.writeFloat(l.endH); d.writeInt(l.pts.size); for (v in l.pts) d.writeFloat(v); d.write(l.clr) }
             }
             tmp.renameTo(f)
         } catch (_: Throwable) { }
@@ -329,7 +408,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
     companion object {
         const val DOCKED = 0; const val UNDERWAY = 1
         const val STEP = 2f
-        const val LEG_VERSION = 5
+        const val LEG_VERSION = 7
         fun key(a: Int, b: Int) = (a.toLong() shl 32) or (b.toLong() and 0xffffffffL)
     }
 }

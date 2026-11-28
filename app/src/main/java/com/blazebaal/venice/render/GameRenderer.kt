@@ -163,6 +163,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "I gabbiani" to { try { gullP = Program(Shaders.GULL_VS, Shaders.GULL_FS, "gulls"); gulls = Gulls(world) } catch (e: Throwable) { android.util.Log.e("Venice", "gulls", e); gullP = null; gulls = null } },
         "La flotta ACTV" to {
             Obstacles.stops = stopBoxes; LiveBoats.cacheDir = ctx.filesDir
+            // the vaporetti plan round the moored boats too (same placement as render/MooredBoats, tile by tile)
+            val cat = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { null }
+            if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = { t ->
+                try { Moorings.place(t, cat).mapNotNull { b -> cat.variants.getOrNull(b[3].toInt())?.let { v -> floatArrayOf(b[0], b[1], b[2], v.len * 0.5f, v.beam * 0.5f) } } } catch (e: Throwable) { emptyList() }
+            }
             live = LiveBoats(world); live.setStops(stopList)
             for ((i, n) in listOf("motobattello", "motoscafo", "motonave", "lancione").withIndex()) { fleetMeshes[i] = loadMesh("live/$n.mesh"); fleetLod[i] = loadMesh("live/${n}_lod.mesh") }
             wake.fleet = live
@@ -324,7 +329,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz)))
             val sh = ms.second
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz), sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
-            BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz), blocks)
+            BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz), blocks) { px, py -> world.solid(px, py) < 0.3f }
         }
         Obstacles.bridges = blocks
     }
@@ -1242,26 +1247,44 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawLine(r: FloatArray, best: Int, t: Float, off: Float, ahead: (Float, FloatArray) -> Int): FloatArray {
         val n = r.size / 2
         val left = GameState.routeLeft
-        val joinD = min(left, (28f + off * 1.2f + abs(boat.surge) * 2f).coerceAtMost(110f))
-        val j = FloatArray(2); val ji = ahead(joinD, j)
-        val j2 = FloatArray(2); ahead(joinD + 6f, j2)
-        var tx = j2[0] - j[0]; var ty = j2[1] - j[1]; val tl = hypot(tx, ty)
-        if (tl < 1e-3f) { tx = j[0] - boat.x; ty = j[1] - boat.y }
-        val tn = max(hypot(tx, ty), 1e-3f); tx /= tn; ty /= tn
-        val d = hypot(j[0] - boat.x, j[1] - boat.y)
-        val k = d * 0.42f
-        val hx = cos(boat.heading); val hy = sin(boat.heading)
-        val p1x = boat.x + hx * k; val p1y = boat.y + hy * k
-        val p2x = j[0] - tx * k; val p2y = j[1] - ty * k
-        val out = ArrayList<Float>(64)
-        val seg = 14
-        for (q in 0..seg) {
-            val u = q.toFloat() / seg; val v = 1f - u
-            out.add(v * v * v * boat.x + 3 * v * v * u * p1x + 3 * v * u * u * p2x + u * u * u * j[0])
-            out.add(v * v * v * boat.y + 3 * v * v * u * p1y + 3 * v * u * u * p2y + u * u * u * j[1])
+        val far = min(left, (28f + off * 1.2f + abs(boat.surge) * 2f).coerceAtMost(110f))
+        val j = FloatArray(2); val j2 = FloatArray(2); val curve = FloatArray(30)
+        var ji = 0
+        // the join: as far ahead as the curve can reach without crossing a building (round a corner it comes closer)
+        for (joinD in floatArrayOf(far, far * 0.6f, far * 0.35f, min(left, 8f))) {
+            ji = ahead(joinD, j); ahead(joinD + 6f, j2)
+            var tx = j2[0] - j[0]; var ty = j2[1] - j[1]
+            if (hypot(tx, ty) < 1e-3f) { tx = j[0] - boat.x; ty = j[1] - boat.y }
+            val tn = max(hypot(tx, ty), 1e-3f); tx /= tn; ty /= tn
+            val k = hypot(j[0] - boat.x, j[1] - boat.y) * 0.42f
+            var hx = cos(boat.heading); var hy = sin(boat.heading)
+            // the route behind the boat (sailing away from it): the line leaves from the stern, straight back
+            // towards it, instead of looping out ahead of the bow into a U-turn
+            if (hx * (j[0] - boat.x) + hy * (j[1] - boat.y) < 0f) { hx = -hx; hy = -hy }
+            val p1x = boat.x + hx * k; val p1y = boat.y + hy * k
+            val p2x = j[0] - tx * k; val p2y = j[1] - ty * k
+            var dry = false
+            for (q in 0..14) {
+                val u = q / 14f; val v = 1f - u
+                val x = v * v * v * boat.x + 3 * v * v * u * p1x + 3 * v * u * u * p2x + u * u * u * j[0]
+                val y = v * v * v * boat.y + 3 * v * v * u * p1y + 3 * v * u * u * p2y + u * u * u * j[1]
+                curve[q * 2] = x; curve[q * 2 + 1] = y
+                if (q in 2..13 && world.solid(x, y) > 0.5f) dry = true
+            }
+            if (!dry) break
         }
+        val out = ArrayList<Float>(64)
+        for (v in curve) out.add(v)
         for (i in ji + 1 until n) { out.add(r[i * 2]); out.add(r[i * 2 + 1]) }
         return out.toFloatArray()
+    }
+
+    /** a straight stretch stays on water with ~3 m to spare either side */
+    private fun openWater(ax: Float, ay: Float, bx: Float, by: Float): Boolean {
+        val l = hypot(bx - ax, by - ay); val n = max(1, (l / 2f).toInt())
+        for (i in 0..n) { val x = ax + (bx - ax) * i / n; val y = ay + (by - ay) * i / n
+            if (world.solid(x, y) > 0.3f || world.solid(x + 3f, y) > 0.3f || world.solid(x - 3f, y) > 0.3f || world.solid(x, y + 3f) > 0.3f || world.solid(x, y - 3f) > 0.3f) return false }
+        return true
     }
 
     /** the planner's line has corners at every turn: rounded (corner cutting, ends kept) so it reads like a course */
@@ -1275,7 +1298,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val l = max(hypot(bx - ax, by - ay), 1e-3f)
                 val c = min(0.25f, 14f / l)          // rounds the corner over at most ~14 m either side
                 if (i > 0) { o.add(ax + (bx - ax) * c); o.add(ay + (by - ay) * c) }
-                if (i < n - 2) { o.add(bx - (bx - ax) * c); o.add(by - (by - ay) * c) }
+                if (i < n - 2) {
+                    // the corner at b is only rounded where the cut stays on open water, clear of the buildings
+                    val nx = p[i * 2 + 4]; val ny = p[i * 2 + 5]; val l2 = max(hypot(nx - bx, ny - by), 1e-3f); val c2 = min(0.25f, 14f / l2)
+                    val qx = bx - (bx - ax) * c; val qy = by - (by - ay) * c; val rx = bx + (nx - bx) * c2; val ry = by + (ny - by) * c2
+                    if (openWater(qx, qy, rx, ry)) { o.add(qx); o.add(qy) } else { o.add(bx); o.add(by) }
+                }
             }
             o.add(p[p.size - 2]); o.add(p[p.size - 1])
             p = o.toFloatArray()

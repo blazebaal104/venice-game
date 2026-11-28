@@ -297,26 +297,16 @@ class LiveBoats(private val world: WorldMap) {
     private fun drive(b: Boat, dt: Float) {
         val p = plan; val tr = b.trip
         if (p == null || tr == null || b.tEff.isNaN()) { b.visible = false; return }
-        val st = p.pose(tr, b.tEff, pose)
-        if (st < 0) { b.visible = false; return }
-        val first = !b.visible
+        val d = b.drv
+        val first = !b.visible || d.trip !== tr
+        d.x = b.x; d.y = b.y; d.h = b.h; d.v = b.speed
+        val st = p.drive(d, tr, b.tEff, dt, b.kind.yawRate, b.kind.accel, b.kind.maxSpeed, if (first) Float.MAX_VALUE else clearAhead(b))
+        if (st < 0) { b.visible = false; d.trip = null; return }
         b.visible = true
+        b.x = d.x; b.y = d.y; b.h = d.h; b.speed = abs(d.v); b.yawV = d.yawV
         b.stateT += dt
         val oldState = b.state
-        val rx = pose[0]; val ry = pose[1]; val rh = pose[2]; val rv = pose[3]
-        if (first || hypot(rx - b.x, ry - b.y) > 150f) {
-            // new on the water, or hopelessly behind (a long pause, a big jump in the live delay): put it on the plan
-            b.x = rx; b.y = ry; b.h = rh; b.speed = rv; b.yawV = 0f; b.drv.reset()
-        } else if (dt > 0f) {
-            if (st == FleetPlan.DOCKED) {
-                // alongside: the last metres on the side thrusters, the hull settles parallel to the pontoon
-                val k = 1f - exp(-dt * 0.9f)
-                b.x += (rx - b.x) * k; b.y += (ry - b.y) * k
-                b.h = wrap(b.h + wrap(rh - b.h) * (1f - exp(-dt * 0.7f)))
-                b.speed *= exp(-dt * 2f); b.yawV *= exp(-dt * 3f); b.drv.reset()
-            } else steer(b, p, tr, dt)
-        }
-        val stop = pose[6].toInt()
+        val stop = if (d.leg < 0) d.stop else d.leg + 1
         b.berthIdx = tr.berth[stop.coerceIn(0, tr.berth.size - 1)]
         if (st == FleetPlan.DOCKED) {
             if (oldState != State.DOCKED) { b.state = State.DOCKED; b.stateT = 0f; if (!first) cues.add(floatArrayOf(CUE_DOCK, b.x, b.y)) }
@@ -324,24 +314,17 @@ class LiveBoats(private val world: WorldMap) {
         } else {
             if (oldState == State.DOCKED) { b.state = State.DEPARTING; b.stateT = 0f; if (!first) cues.add(floatArrayOf(CUE_DEPART, b.x, b.y)) }
             if (b.state == State.DEPARTING && b.stateT > 8f) b.state = State.UNDERWAY
-            // the throttle that would produce this motion: ahead to accelerate or hold speed, astern braking into the stop
-            val acc = pose[4]; val vmax = b.kind.maxSpeed
+            // the throttle that produces this motion: ahead to accelerate or hold speed, astern when braking or backing
+            val acc = d.acc; val vmax = b.kind.maxSpeed; val rem = p.remaining(d)
             b.cmd = when {
-                acc < -0.05f && pose[5] < 45f && b.speed > 0.5f -> (-0.3f + acc * 1.2f).coerceIn(-1f, -0.2f)
+                d.v < -0.1f -> -0.35f
+                acc < -0.05f && rem < 45f && b.speed > 0.5f -> (-0.3f + acc * 1.2f).coerceIn(-1f, -0.2f)
                 acc < -0.05f -> (-0.15f + acc * 0.5f).coerceIn(-0.5f, -0.1f)
                 else -> (b.speed / vmax + acc * 2.2f).coerceIn(0.1f, 1f)
             }
         }
         if (first) { b.rpm = abs(b.cmd); b.trailCount = 0; b.lastH = b.h }
         b.stopIdx = stop
-    }
-
-    private fun steer(b: Boat, p: FleetPlan, tr: FleetPlan.Trip, dt: Float) {
-        val d = b.drv
-        d.x = b.x; d.y = b.y; d.h = b.h; d.v = b.speed
-        val clear = clearAhead(b)
-        p.steer(d, tr, pose, dt, b.kind.yawRate, b.kind.accel, b.kind.maxSpeed, clear)
-        b.x = d.x; b.y = d.y; b.h = d.h; b.speed = d.v; b.yawV = d.yawV
     }
 
     /** the speed at which the way ahead is clear: other vaporetti and the player's boat in a corridor along the bow */

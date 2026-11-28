@@ -98,7 +98,8 @@ class RoutePlanner(private val world: WorldMap) {
         fun sight(a: Int, b: Int): Boolean {
             val ax = a % nx + 0.5f; val ay = a / nx + 0.5f; val bx = b % nx + 0.5f; val by = b / nx + 0.5f
             val steps = (max(abs(bx - ax), abs(by - ay)) * 2).toInt() + 1
-            val need = min(clear[a].toInt(), clear[b].toInt()).coerceAtMost(2)
+            // a shortcut may not pass closer to the buildings than its two ends (up to ~12 m): it can't cut a corner
+            val need = min(clear[a].toInt(), clear[b].toInt()).coerceAtMost(max(2, (12f / cell).toInt()))
             for (st in 0..steps) {
                 val f = st.toFloat() / steps
                 val c = ((ay + (by - ay) * f).toInt()) * nx + (ax + (bx - ax) * f).toInt()
