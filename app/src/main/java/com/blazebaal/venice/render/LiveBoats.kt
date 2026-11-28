@@ -34,7 +34,6 @@ class LiveBoats(private val world: WorldMap) {
     }
     enum class State { DOCKED, DEPARTING, UNDERWAY }
 
-    class Berth(val x: Float, val y: Float, val axis: Float, val name: String, val key: String, val nx: Float, val ny: Float)
 
     class Boat(val id: String) {
         var kind = Kind.BATTELLO; var line = ""; var head = ""
@@ -54,7 +53,7 @@ class LiveBoats(private val world: WorldMap) {
         var wakePick = false
         // horn: cooldowns, the smoothed rate of turn; wake reaching the player
         // the driver: rate of yaw (rad/s), seconds held up by traffic
-        var yawV = 0f; val drv = FleetPlan.Drive()
+        var yawV = 0f; val drv = FleetPlan.Drive(); var far = false
         var hornCd = 0f; var hornTurnCd = 0f; var turnRate = 0f; var lastH = Float.NaN; var wakeCd = 0f; var blockT = 0f
         val trail = FloatArray(TRAIL_N * 4); var trailHead = 0; var trailCount = 0; var trailX = 0f; var trailY = 0f
         val px get() = x + offX + slotX
@@ -78,24 +77,30 @@ class LiveBoats(private val world: WorldMap) {
     private var time = 0f
 
     fun setStops(stops: List<StopLayout.Stop>) {
-        // berth: alongside the pontoon on the side that faces open water (tested on the map, both sides)
-        berths = stops.map { st ->
-            var nx = sin(st.rot); var ny = -cos(st.rot)
-            fun water(sx: Float, sy: Float): Int { var n = 0; for (d in floatArrayOf(5f, 8f, 12f, 16f)) if (world.solid(st.x + sx * d, st.y + sy * d) < 0.5f) n++; return n }
-            if (water(-nx, -ny) > water(nx, ny)) { nx = -nx; ny = -ny }
-            val off = 2.75f + 2.1f
-            Berth(st.x + nx * off, st.y + ny * off, st.rot, st.name, norm(st.name), nx, ny)
-        }
+        berths = FleetBake.berths(stops, world)
         pontoons = FloatArray(stops.size * 2).also { a -> for ((i, st) in stops.withIndex()) { a[i * 2] = st.x; a[i * 2 + 1] = st.y } }
         nav.setBlockers(Obstacles.stops + Obstacles.bridges)
-        plan?.shutdown(); plan = FleetPlan(nav, berths, cacheDir); planFrom = null
+        plan?.shutdown(); plan = FleetPlan(nav, berths, cacheDir, bundled); planFrom = null
+    }
+
+    /** The loading screen's part: today's timetable (waiting a little for it to be read), and every route it needs
+     *  that isn't baked into the app or cached from an earlier day, planned now on all cores - so nothing is
+     *  planned while playing. `progress` gets (done, total). */
+    fun prepare(maxWaitMs: Long, progress: (Int, Int) -> Unit) {
+        val p = plan ?: return
+        val until = System.currentTimeMillis() + maxWaitMs
+        while (Vaporetti.today.isEmpty() && Vaporetti.loading && System.currentTimeMillis() < until) try { Thread.sleep(50) } catch (_: InterruptedException) { break }
+        ensurePlan(background = false)
+        val miss = p.missing(p.trips, secsNow())
+        if (miss.isNotEmpty()) p.buildAll(miss, (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 4), progress)
     }
 
     // ================================================================ per frame
     private var lastWallNs = 0L
     /** dt: game time (0 while paused) for the effects. The fleet itself runs on the wall clock: nothing pauses it. */
+    private var camX = 0f; private var camY = 0f
     fun update(dt: Float, camX: Float, camY: Float) {
-        time += dt
+        time += dt; this.camX = camX; this.camY = camY
         val wall = System.nanoTime(); val gap = if (lastWallNs == 0L) 0f else (wall - lastWallNs) / 1e9f; lastWallNs = wall
         val wdt = min(gap, 0.25f)
         if (gap > 1.5f) catchUp()
@@ -112,7 +117,7 @@ class LiveBoats(private val world: WorldMap) {
             else b.tEff += wdt * (1f + (target - b.tEff) / 25f).coerceIn(0f, 2f)
         }
         simClock -= wdt
-        if (simClock <= 0f) { simClock = 0.5f; schedule() }
+        if (simClock <= 0f) { simClock = 2f; schedule() }        // ACTV reports every 15 s: matching more often is wasted
         prev.clear(); prev.addAll(list)
         list.clear(); for (b in boats.values) { drive(b, wdt); if (b.visible) list.add(b) }
         slots(wdt)
@@ -129,23 +134,18 @@ class LiveBoats(private val world: WorldMap) {
     private fun berthIdx(lat: Double, lon: Double): Int {
         if (lat.isNaN() || lon.isNaN()) return -1
         val key = ((lat * 1e5).roundToLong() shl 32) xor (lon * 1e5).roundToLong()
-        return berthCache.getOrPut(key) {
-            val p = Places.project(lat, lon, GameState.lat0, GameState.lon0)
-            var best = -1; var bd = 75f
-            for ((i, be) in berths.withIndex()) { val d = hypot(be.x - p[0], be.y - p[1]); if (d < bd) { bd = d; best = i } }
-            best
-        }
+        return berthCache.getOrPut(key) { val p = Places.project(lat, lon, GameState.lat0, GameState.lon0); FleetBake.berthNear(berths, p[0], p[1]) }
     }
 
     /** today's timetable (or, never online, a built-in lines 1 and 2) as trips between the pontoons on the map */
-    private fun ensurePlan() {
+    private fun ensurePlan(background: Boolean = true) {
         val p = plan ?: return
         val src: Any = if (Vaporetti.today.isNotEmpty()) Vaporetti.today else FALLBACK
         if (planFrom === src) return
         planFrom = src
         val trips = if (src === FALLBACK) fallbackTrips() else Vaporetti.today.mapNotNull { tripOf(it.id, it.line, it.headsign, it.stops, it.arr, it.dep) }
         boats.clear()
-        p.setTrips(trips, secsNow())
+        p.setTrips(trips, secsNow(), background)
         tripById = trips.associateBy { it.id }
     }
     private var tripById: Map<String, FleetPlan.Trip> = emptyMap()
@@ -298,6 +298,21 @@ class LiveBoats(private val world: WorldMap) {
         val p = plan; val tr = b.trip
         if (p == null || tr == null || b.tEff.isNaN()) { b.visible = false; return }
         val d = b.drv
+        // far from the camera nobody can see how it steers: it simply sits on its planned route at its timetable
+        // time (no driver, no traffic checks), and the driver takes over from there when it comes within sight
+        val far = hypot(b.x - camX, b.y - camY) > (if (b.far) 760f else 680f)
+        b.far = far
+        if (far) {
+            val st = p.pose(tr, b.tEff, pose)
+            if (st < 0) { b.visible = false; d.trip = null; return }
+            d.trip = null
+            b.visible = true; b.x = pose[0]; b.y = pose[1]; b.h = pose[2]; b.speed = pose[3]; b.yawV = 0f
+            val stop = pose[6].toInt(); b.berthIdx = tr.berth[stop.coerceIn(0, tr.berth.size - 1)]; b.stopIdx = stop
+            val ns = if (st == FleetPlan.DOCKED) State.DOCKED else State.UNDERWAY
+            if (ns != b.state) { b.state = ns; b.stateT = 0f }
+            b.cmd = if (st == FleetPlan.DOCKED) 0.12f else (b.speed / b.kind.maxSpeed).coerceIn(0.1f, 1f)
+            return
+        }
         val first = !b.visible || d.trip !== tr
         d.x = b.x; d.y = b.y; d.h = b.h; d.v = b.speed
         val st = p.drive(d, tr, b.tEff, dt, b.kind.yawRate, b.kind.accel, b.kind.maxSpeed, if (first) Float.MAX_VALUE else clearAhead(b))
@@ -339,7 +354,7 @@ class LiveBoats(private val world: WorldMap) {
             lim = min(lim, max(floor, (fwd - half - r - 5f) * 0.3f))
         }
         for (o in prev) {
-            if (o === b || !o.visible) continue
+            if (o === b || !o.visible || o.far) continue
             if (o.docked && o.berthIdx == b.berthIdx) continue          // its own pontoon: slots() puts it behind
             val oc = cos(o.h); val os = sin(o.h)
             val head = oc * c + os * s
@@ -376,7 +391,8 @@ class LiveBoats(private val world: WorldMap) {
     private class MapSnap(val plan: FleetPlan, val trips: List<FleetPlan.Trip>, val delay: Map<String, Float>, val shown: Set<String>, val live: Boolean)
     private fun publishMap(now: Float, live: Boolean) {
         val p = plan ?: return
-        mapSnap = MapSnap(p, p.trips, boats.mapValues { it.value.delay }, boats.keys.toHashSet(), live)
+        val active = p.trips.filter { now >= it.start - 600 && now <= it.end + 600 }
+        mapSnap = MapSnap(p, active, boats.mapValues { it.value.delay }, boats.keys.toHashSet(), live)
     }
 
     // ================================================================ effects: exhaust smoke and foam trails
@@ -516,10 +532,12 @@ class LiveBoats(private val world: WorldMap) {
     }
 
     /** Moving boats that overlap (only possible through bad data) slide apart; docked ones stay put. */
+    private val near = ArrayList<Boat>()
     private fun separate(dt: Float) {
         for (b in list) { b.offX *= exp(-dt * 0.3f); b.offY *= exp(-dt * 0.3f) }
-        for (i in list.indices) for (j in i + 1 until list.size) {
-            val a = list[i]; val b = list[j]
+        near.clear(); for (b in list) if (!b.far) near.add(b)            // only where anyone could see it
+        for (i in near.indices) for (j in i + 1 until near.size) {
+            val a = near[i]; val b = near[j]
             val dx = b.px - a.px; val dy = b.py - a.py
             val reach = (a.kind.len + b.kind.len) / 2f
             if (abs(dx) > reach || abs(dy) > reach) continue
@@ -664,13 +682,19 @@ class LiveBoats(private val world: WorldMap) {
         @Volatile var markers: List<Marker> = emptyList()
         /** where the fleet plan's leg cache lives (the app's files dir) */
         @Volatile var cacheDir: java.io.File? = null
+        /** the routes baked into the app (assets/fleet/legs.bin) */
+        @Volatile var bundled: (() -> java.io.InputStream?)? = null
         private val FALLBACK = Any()
         @Volatile private var mapSnap: MapSnap? = null
         private val mapPose = FloatArray(9)
         /** Every vaporetto on its planned route right now, for the full-screen map. Computed from the plan and each
          *  trip's last known delay, so it keeps moving while the game itself is frozen behind the map. UI thread. */
+        private var mapAt = 0L; private var mapLast: List<Marker> = emptyList()
         fun mapMarkers(): List<Marker> {
             val sn = mapSnap ?: return markers
+            // 5 times a second is plenty for dots moving a few metres a second on a city map
+            val ms = System.currentTimeMillis(); if (ms - mapAt < 200L) return mapLast
+            mapAt = ms
             val c = Calendar.getInstance()
             val now = c.get(Calendar.HOUR_OF_DAY) * 3600 + c.get(Calendar.MINUTE) * 60 + c.get(Calendar.SECOND) + c.get(Calendar.MILLISECOND) / 1000f
             val out = ArrayList<Marker>()
@@ -682,6 +706,7 @@ class LiveBoats(private val world: WorldMap) {
                 if (st < 0) continue
                 out.add(Marker(mapPose[0], mapPose[1], mapPose[2], t.line, t.head))
             }
+            mapLast = out
             return out
         }
         /** x, y, speed, kind, docked, rpm, heading, id, throttle command - for the audio engine */
@@ -700,8 +725,7 @@ class LiveBoats(private val world: WorldMap) {
             if (n != null && n >= 11f && n < 20f) return Kind.NAVE
             return Kind.BATTELLO
         }
-        fun norm(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}"), "").replace(Regex("\\(.*?\\)|\".*?\""), "").replace(Regex("[^a-z0-9]"), "")
-        fun wrap(a: Float): Float { var x = a; while (x > PI) x -= (2 * PI).toFloat(); while (x < -PI) x += (2 * PI).toFloat(); return x }
+        fun norm(s: String) = FleetBake.norm(s)
+        fun wrap(a: Float): Float = FleetPlan.wrap(a)
     }
 }

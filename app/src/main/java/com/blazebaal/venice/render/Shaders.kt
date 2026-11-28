@@ -717,6 +717,7 @@ void main() {
 layout(location=0) in vec3 aPos;
 uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uGridHalf;
 uniform sampler2D uWake; uniform vec3 uWakeO;   // xy = world corner of the wake grid, z = its size in metres
+uniform vec4 uBoat; uniform vec2 uHull;          // the player's hull: x, y, heading, speed ; half length, half beam
 out vec3 vW; out float vFade;
 ${Waves.glsl()}
 void main() {
@@ -734,7 +735,12 @@ void main() {
         if (isnan(wk) || isinf(wk)) wk = 0.0;
         if (any(isnan(gr)) || any(isinf(gr))) gr = vec2(0.0);
         wk = clamp(wk, -0.8, 0.8);
-        w.xy -= clamp(gr, -0.4, 0.4) * 0.5;        // choppy: crests pinch, troughs widen
+        // the hull's own bow/stern wave never climbs the hull: right at the player's boat the wake can only dip
+        vec2 bd = w.xy - uBoat.xy; float bc = cos(uBoat.z), bs = sin(uBoat.z);
+        vec2 bl = vec2(bd.x * bc + bd.y * bs, -bd.x * bs + bd.y * bc);
+        float hullIn = 1.0 - smoothstep(0.0, 1.5, max(abs(bl.x) - uHull.x, abs(bl.y) - uHull.y));
+        wk = mix(wk, min(wk, 0.0), hullIn);
+        w.xy -= clamp(gr, -0.4, 0.4) * 0.5 * (1.0 - hullIn);        // choppy: crests pinch, troughs widen
     }
     w.z = waveH(w.xy, uTime, uWaveAmp) * vFade + wk;
     vW = w; gl_Position = uVP * vec4(w, 1.0);
@@ -1063,11 +1069,26 @@ void main() {
 """
 
     // ------------------------------------------------------------------ foam trails behind the ACTV boats
-    const val TRAIL_VS = """#version 300 es
+    val TRAIL_VS = """#version 300 es
 layout(location=0) in vec2 aPos; layout(location=1) in vec3 aInfo;
-uniform mat4 uVP;
+uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn;
+uniform sampler2D uWake; uniform vec3 uWakeO;
 out vec3 vW; out vec3 vInfo;
-void main() { vW = vec3(aPos, 0.07); vInfo = aInfo; gl_Position = uVP * vec4(vW, 1.0); }
+${Waves.glsl()}
+void main() {
+    // the foam lies on the water as it is drawn: the same waves (fading out where the water mesh flattens) and
+    // the same wake heights, a little above them, so the swell can't roll over it
+    float z = 0.07;
+    if (uWaveOn > 0.5) {
+        vec2 d = abs(aPos - uCenter.xy); float e = max(d.x, d.y);
+        float fade = e < 56.0 ? 1.0 : 1.0 - smoothstep(0.7, 1.0, e / 160.0);
+        float wk = 0.0;
+        vec2 wuv = (aPos - uWakeO.xy) / uWakeO.z;
+        if (wuv.x > 0.0 && wuv.y > 0.0 && wuv.x < 1.0 && wuv.y < 1.0) { wk = textureLod(uWake, wuv, 0.0).r; if (isnan(wk) || isinf(wk)) wk = 0.0; wk = clamp(wk, -0.8, 0.8); }
+        z = waveH(aPos, uTime, uWaveAmp) * fade + wk + 0.14;
+    }
+    vW = vec3(aPos, z); vInfo = aInfo; gl_Position = uVP * vec4(vW, 1.0);
+}
 """
     val TRAIL_FS = """#version 300 es
 precision highp float;

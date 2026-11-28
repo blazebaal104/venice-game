@@ -165,14 +165,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Obstacles.stops = stopBoxes; LiveBoats.cacheDir = ctx.filesDir
             // the vaporetti plan round the moored boats too (same placement as render/MooredBoats, tile by tile)
             val cat = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { null }
-            if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = { t ->
-                try { Moorings.place(t, cat).mapNotNull { b -> cat.variants.getOrNull(b[3].toInt())?.let { v -> floatArrayOf(b[0], b[1], b[2], v.len * 0.5f, v.beam * 0.5f) } } } catch (e: Throwable) { emptyList() }
-            }
+            if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat)
+            LiveBoats.bundled = { try { ctx.assets.open(FleetBake.ASSET) } catch (e: Exception) { null } }
             live = LiveBoats(world); live.setStops(stopList)
             for ((i, n) in listOf("motobattello", "motoscafo", "motonave", "lancione").withIndex()) { fleetMeshes[i] = loadMesh("live/$n.mesh"); fleetLod[i] = loadMesh("live/${n}_lod.mesh") }
             wake.fleet = live
             smokeMesh = InstMesh(6, intArrayOf(3, 3), LiveBoats.MAX_SMOKE); trailMesh = DynMesh(5, intArrayOf(2, 3), 9000 * 5)
         },
+        // the routes today's timetable needs: baked into the app, or planned here once (in the background, the loading
+        // screen waits for them in bootFrame) - never while playing
+        ROUTES to {},
         "Le barche ormeggiate" to { moored = MooredBoats(ctx, world).also { it.init { a -> loadAtlasBitmap(a) } } },
         "Metto in acqua" to {
             boat = Boat(-330f, 380f, Math.toRadians(41.0).toFloat())
@@ -184,7 +186,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
-        ready = false; bootStep = 0
+        ready = false; bootStep = 0; routesThread = null
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
         // first start, or the update that brought the far city: choose the look this phone can actually carry
@@ -203,7 +205,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun bootFrame(): Boolean {
         if (bootStep < boot.size) {
             val (label, step) = boot[bootStep]
-            GameState.bootStage = label
+            if (label != ROUTES || routesThread == null) GameState.bootStage = label
+            if (label == ROUTES) {
+                val th = routesThread
+                if (th == null) {
+                    routesThread = Thread({
+                        try { live.prepare(8000L) { done, total -> GameState.bootStage = "$ROUTES · $done/$total" } } catch (e: Throwable) { android.util.Log.e("Venice", "routes", e) }
+                    }, "routes").apply { priority = Thread.NORM_PRIORITY; start() }
+                    return false
+                }
+                if (th.isAlive) return false
+            }
             step()
             bootStep++
             GameState.bootProgress = bootStep.toFloat() / boot.size
@@ -216,7 +228,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return ready
     }
 
+    @Volatile private var routesThread: Thread? = null
+
     companion object {
+        const val ROUTES = "Le rotte dei vaporetti"
         const val PT_N = 48; const val PT_LIFE = 22f
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
         const val MESHER_VERSION = 10
@@ -1403,6 +1418,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val tp = (if (Settings.simple) trailP else trailRealP ?: trailP) ?: return
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
         tp.use(); common(tp, vp, ident, -1000f, false); foam(tp)
+        // on the waves like the water itself (realistic water only; the simple water is flat)
+        tp.f("uWaveOn", if (Settings.simple) 0f else 1f)
+        tp.vec3("uCenter", floor(camX / 40f) * 40f, floor(camY / 40f) * 40f, 0f); tp.f("uWaveAmp", boat.waveAmp)
+        glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, wake.tex); tp.i("uWake", 7)
+        tp.vec3("uWakeO", wake.ox, wake.oy, if (wake.ok) wake.size else 0.001f)
         trailMesh.draw(GL_TRIANGLES)
         glDepthMask(true); glDisable(GL_BLEND)
     }

@@ -41,6 +41,8 @@ object Vaporetti {
     @Volatile var updatedAt = 0L; private set
     @Volatile var status = "In attesa di connessione"; private set
     @Volatile var enabled = true
+    /** true until the timetable already on the phone has been read (the loading screen waits on it) */
+    @Volatile var loading = true
     /** timetable patterns (empty until the GTFS zip has been downloaded once) */
     @Volatile var routes: List<Route> = emptyList(); private set
 
@@ -57,7 +59,12 @@ object Vaporetti {
         if (thread != null) return
         val dir = ctx.filesDir
         thread = Thread({
-            try { loadStatic(dir) } catch (e: Throwable) { status = "Orari ACTV non disponibili" }
+            // the timetable already on the phone first (the loading screen waits for it), a fresh download after
+            if (File(dir, "actv_nav.zip").exists()) try { loadStatic(dir, download = false) } catch (_: Throwable) { }
+            loading = false
+            val zf = File(dir, "actv_nav.zip")
+            if (today.isEmpty() || System.currentTimeMillis() - zf.lastModified() > 20L * 3600 * 1000)
+                try { loadStatic(dir) } catch (e: Throwable) { status = "Orari ACTV non disponibili" }
             var day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
             while (!Thread.currentThread().isInterrupted) {
                 // a new day: that day's trips (and a fresh timetable if the cached one is a day old)
@@ -72,9 +79,10 @@ object Vaporetti {
     fun isLive() = enabled && vessels.isNotEmpty() && System.currentTimeMillis() - updatedAt < 120_000
 
     // ---------------------------------------------------------------- static GTFS
-    private fun loadStatic(dir: File) {
+    private fun loadStatic(dir: File, download: Boolean = true) {
         val f = File(dir, "actv_nav.zip")
-        if (!f.exists() || System.currentTimeMillis() - f.lastModified() > 20L * 3600 * 1000) {      // fresh timetable every day
+        val stale = !f.exists() || System.currentTimeMillis() - f.lastModified() > 20L * 3600 * 1000
+        if (download && stale) {      // fresh timetable every day
             try {
                 val c = open(GTFS_URL)
                 try { if (c.responseCode == 200) { val tmp = File(dir, "actv_nav.zip.tmp"); c.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }; tmp.renameTo(f) } }

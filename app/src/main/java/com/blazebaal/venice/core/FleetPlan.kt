@@ -4,16 +4,18 @@
 // t is then a pure function: docked at a pontoon, or a known distance along a known leg with a smooth speed
 // profile (pulls away, cruises, brakes into the stop). Nothing is steered or re-planned at run time, so no boat can
 // wander off: ACTV's live positions only say how early or late each trip is running (render/LiveBoats).
-package com.blazebaal.venice.render
+package com.blazebaal.venice.core
 
-import com.blazebaal.venice.core.Navigator
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.*
 
-class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.Berth>, private val cacheDir: File?) {
+/** a vaporetto berth: alongside a pontoon (x, y), the pontoon's axis, its stop name and lookup key, the water side */
+class Berth(val x: Float, val y: Float, val axis: Float, val name: String, val key: String, val nx: Float, val ny: Float)
+
+class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, private val cacheDir: File?, bundled: (() -> java.io.InputStream?)? = null) {
     /** one trip of the day: the pontoons it calls at (indices into berths) and absolute times (s since midnight) */
     class Trip(val id: String, val line: String, val head: String, val berth: IntArray, val arr: IntArray, val dep: IntArray) {
         val legKeys = LongArray(berth.size - 1) { key(berth[it], berth[it + 1]) }
@@ -27,24 +29,51 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
     private val legs = ConcurrentHashMap<Long, Leg>()
     @Volatile var pending = 0; private set
     private var worker: Thread? = null
-    private val sig: Long = berths.fold(LEG_VERSION.toLong()) { h, b -> h * 31 + (b.x * 10).roundToLong() * 7 + (b.y * 10).roundToLong() }
+    // berth positions rounded to the metre: the same layout planned on the build machine matches the phone's
+    private val sig: Long = berths.fold(LEG_VERSION.toLong()) { h, b -> h * 31 + b.x.roundToLong() * 7 + b.y.roundToLong() }
 
-    init { loadCache() }
+    init {
+        // the routes baked at build time for ACTV's whole timetable (assets), then the ones planned on this phone
+        bundled?.let { open -> try { open()?.use { readLegs(it) } } catch (_: Throwable) { } }
+        file()?.takeIf { it.exists() }?.let { f -> try { f.inputStream().use { readLegs(it) } } catch (_: Throwable) { } }
+    }
+    val legCount get() = legs.size
 
     fun ready(t: Trip): Boolean { for (k in t.legKeys) if (!legs.containsKey(k)) return false; return true }
 
-    /** new timetable: the trips, then every leg not planned yet, the ones needed soonest first */
-    fun setTrips(list: List<Trip>, nowSecs: Float) {
-        trips = list
+    /** the legs a timetable needs that aren't planned yet, the ones needed soonest first */
+    fun missing(list: List<Trip>, nowSecs: Float): List<Long> {
         val need = HashMap<Long, Float>()
         for (t in list) {
             if (t.end < nowSecs - 60) continue
             val urgency = max(0f, t.start - nowSecs)
             for (k in t.legKeys) if (!legs.containsKey(k)) need[k] = min(need[k] ?: Float.MAX_VALUE, urgency)
         }
-        val order = need.entries.sortedBy { it.value }.map { it.key }
-        pending = order.size
+        return need.entries.sortedBy { it.value }.map { it.key }
+    }
+
+    /** plans the given legs now, on `threads` threads, and keeps them (the loading screen, and the build machine) */
+    fun buildAll(keys: Collection<Long>, threads: Int, progress: ((Int, Int) -> Unit)? = null) {
+        val todo = keys.filter { !legs.containsKey(it) }
+        if (todo.isEmpty()) return
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(threads.coerceAtLeast(1))
+        val done = java.util.concurrent.atomic.AtomicInteger()
+        for (k in todo) pool.execute {
+            try { legs[k] = build((k ushr 32).toInt(), (k and 0xffffffffL).toInt()) } catch (_: Throwable) { }
+            progress?.invoke(done.incrementAndGet(), todo.size)
+        }
+        pool.shutdown(); pool.awaitTermination(1, java.util.concurrent.TimeUnit.HOURS)
+        saveCache()
+    }
+
+    /** new timetable. Its routes were planned in the loading screen (or baked into the app); any still missing - a
+     *  timetable that changed while playing - are planned one at a time, slowly, at the lowest priority */
+    fun setTrips(list: List<Trip>, nowSecs: Float, background: Boolean = true) {
+        trips = list
         worker?.interrupt()
+        if (!background) { pending = 0; return }
+        val order = missing(list, nowSecs)
+        pending = order.size
         if (order.isEmpty()) return
         worker = Thread({
             var since = 0
@@ -53,6 +82,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
                 if (!legs.containsKey(k)) try { legs[k] = build((k ushr 32).toInt(), (k and 0xffffffffL).toInt()) } catch (_: Throwable) { }
                 pending--
                 if (++since >= 40) { since = 0; saveCache() }
+                try { Thread.sleep(40) } catch (_: InterruptedException) { return@Thread }
             }
             saveCache()
         }, "fleet-plan").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
@@ -100,8 +130,8 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
         at(leg, s - 5f, out)
         var h = atan2(ay - out[1], ax - out[0])
         val dockIn = if (i > 0) legs[t.legKeys[i - 1]]?.endH ?: leg.startH else leg.startH
-        val wOut = smooth01(s / 22f); h = dockIn + LiveBoats.wrap(h - dockIn) * wOut
-        val wIn = 1f - smooth01((leg.len - s) / 10f); h += LiveBoats.wrap(leg.endH - h) * wIn
+        val wOut = smooth01(s / 22f); h = dockIn + FleetPlan.wrap(h - dockIn) * wOut
+        val wIn = 1f - smooth01((leg.len - s) / 10f); h += FleetPlan.wrap(leg.endH - h) * wIn
         out[0] = px; out[1] = py; out[2] = h
         return UNDERWAY
     }
@@ -153,7 +183,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
             val dh = if (d.stop > 0) endHeading(t, d.stop - 1) else legs[t.legKeys[0]]?.startH ?: d.h
             val k = 1f - exp(-dt * 0.9f)
             d.x += (b.x - d.x) * k; d.y += (b.y - d.y) * k
-            if (!dh.isNaN()) d.h = LiveBoats.wrap(d.h + LiveBoats.wrap(dh - d.h) * (1f - exp(-dt * 0.7f)))
+            if (!dh.isNaN()) d.h = FleetPlan.wrap(d.h + FleetPlan.wrap(dh - d.h) * (1f - exp(-dt * 0.7f)))
             d.v *= exp(-dt * 2f); d.yawV *= exp(-dt * 3f)
             // cast off when the timetable has it under way (or already further on)
             if (d.stop < n - 1 && (st == UNDERWAY && refStop >= d.stop || st == DOCKED && refStop > d.stop)) {
@@ -197,7 +227,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
         if (d.astern == 0) {
             point(t, li, 16f, o); val p0x = o[0]; val p0y = o[1]; point(t, li, 0f, o)
             val dep = atan2(p0y - o[1], p0x - o[0])
-            d.astern = if (sb < 10f && abs(LiveBoats.wrap(dep - d.h)) > 2.0f) 1 else 2
+            d.astern = if (sb < 10f && abs(FleetPlan.wrap(dep - d.h)) > 2.0f) 1 else 2
         }
         if (d.astern == 1 && (sb > 20f || rem < 30f)) d.astern = 2
         val L = (7f + abs(d.v) * 1.5f).coerceIn(7f, 17f)
@@ -206,10 +236,10 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
         if (hypot(o[0] - d.x, o[1] - d.y) < 1.5f) hd = d.h
         if (d.astern == 1) {
             // backing out: the stern leads along the route, the bow swings slowly the other way
-            hd = LiveBoats.wrap(hd + PI.toFloat())
-            val want = (LiveBoats.wrap(hd - d.h) * 1.2f).coerceIn(-yawRate * 0.5f, yawRate * 0.5f)
+            hd = FleetPlan.wrap(hd + PI.toFloat())
+            val want = (FleetPlan.wrap(hd - d.h) * 1.2f).coerceIn(-yawRate * 0.5f, yawRate * 0.5f)
             d.yawV += (want - d.yawV) * (1f - exp(-dt * 2f))
-            d.h = LiveBoats.wrap(d.h + d.yawV * dt)
+            d.h = FleetPlan.wrap(d.h + d.yawV * dt)
             val vt = -min(2.0f, max(0.4f, clear))
             d.v += (vt - d.v).coerceIn(-0.6f * dt, 0.6f * dt)
             d.x += cos(d.h) * d.v * dt; d.y += sin(d.h) * d.v * dt
@@ -217,14 +247,14 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
         }
         // the last stretch: bow on the pontoon's line so it comes alongside, not nose first
         val eh = endHeading(t, li)
-        if (!eh.isNaN() && rem < 20f) { val w = 1f - rem / 20f; hd += LiveBoats.wrap(eh - hd) * w * w }
-        val dh = LiveBoats.wrap(hd - d.h)
+        if (!eh.isNaN() && rem < 20f) { val w = 1f - rem / 20f; hd += FleetPlan.wrap(eh - hd) * w * w }
+        val dh = FleetPlan.wrap(hd - d.h)
         // rate of turn: rudder authority grows with speed; a big swing is made slowly, nearly on the spot
         val big = abs(dh) > 1.1f
         val maxYaw = yawRate * if (big) 0.9f else (0.45f + 0.55f * min(1f, abs(d.v) / 2.5f))
         val want = (dh * 1.5f).coerceIn(-maxYaw, maxYaw)
         d.yawV += (want - d.yawV) * (1f - exp(-dt * 2.2f))
-        d.h = LiveBoats.wrap(d.h + d.yawV * dt)
+        d.h = FleetPlan.wrap(d.h + d.yawV * dt)
         var vt = refV + (behind * 0.3f).coerceIn(-2.5f, 2.5f)
         if (big) vt = min(vt, 0.9f)
         // slow for the bends ahead: a hull turns at most yawRate, so a bend of radius R allows yawRate * R
@@ -233,7 +263,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
         point(t, li, sb + 4f, o); val h1 = atan2(o[1] - qy, o[0] - qx)
         point(t, li, sb + span, o); qx = o[0]; qy = o[1]
         point(t, li, sb + span + 3f, o); val h2 = atan2(o[1] - qy, o[0] - qx)
-        val bend = abs(LiveBoats.wrap(h2 - h1)) + abs(dh) * 0.7f
+        val bend = abs(FleetPlan.wrap(h2 - h1)) + abs(dh) * 0.7f
         if (bend > 0.05f) vt = min(vt, max(1.2f, yawRate * 0.85f * span / bend))
         // and where it's tight (a narrow stretch, moored boats close by): dead slow, as in the rii
         val room = min(room(t, li, sb), room(t, li, sb + 12f + abs(d.v) * 2f))
@@ -376,39 +406,56 @@ class FleetPlan(private val nav: Navigator, private val berths: List<LiveBoats.B
 
     // ---------------------------------------------------------------- disk cache (legs survive restarts and new timetables)
     private fun file() = cacheDir?.let { File(it, "fleet_legs.bin") }
-    private fun loadCache() {
-        val f = file() ?: return
-        if (!f.exists()) return
-        try {
-            DataInputStream(f.inputStream().buffered()).use { d ->
-                if (d.readLong() != sig) return
-                val n = d.readInt()
-                repeat(n) {
-                    val k = d.readLong(); val sh = d.readFloat(); val eh = d.readFloat(); val m = d.readInt()
-                    val p = FloatArray(m) { d.readFloat() }
-                    val c = ByteArray(m / 2); d.readFully(c)
-                    legs[k] = Leg(p, (m / 2 - 1) * STEP, sh, eh, c)
-                }
+
+    /** "FLG2", deflated: signature, then per leg its key, headings, the first point and every following point as
+     *  a centimetre step from the one before (2 m apart, so a short each), and the room along it */
+    private fun readLegs(input: java.io.InputStream) {
+        DataInputStream(java.util.zip.InflaterInputStream(input).buffered(1 shl 16)).use { d ->
+            if (d.readInt() != 0x464c4732) return
+            if (d.readLong() != sig) return
+            val n = d.readInt()
+            repeat(n) {
+                val k = d.readLong(); val sh = d.readFloat(); val eh = d.readFloat(); val m = d.readInt()
+                val p = FloatArray(m * 2)
+                var x = d.readFloat(); var y = d.readFloat(); p[0] = x; p[1] = y
+                for (i in 1 until m) { x += d.readShort() / 100f; y += d.readShort() / 100f; p[i * 2] = x; p[i * 2 + 1] = y }
+                val c = ByteArray(m); d.readFully(c)
+                legs.putIfAbsent(k, Leg(p, (m - 1) * STEP, sh, eh, c))
             }
-        } catch (_: Throwable) { legs.clear() }
+        }
+    }
+    /** all the legs planned so far, in the format above */
+    fun writeLegs(out: java.io.OutputStream) {
+        DataOutputStream(java.util.zip.DeflaterOutputStream(out, java.util.zip.Deflater(9)).buffered(1 shl 16)).use { d ->
+            val snap = java.util.TreeMap(legs)
+            d.writeInt(0x464c4732); d.writeLong(sig); d.writeInt(snap.size)
+            for ((k, l) in snap) {
+                val m = l.pts.size / 2
+                d.writeLong(k); d.writeFloat(l.startH); d.writeFloat(l.endH); d.writeInt(m)
+                var x = l.pts[0]; var y = l.pts[1]; d.writeFloat(x); d.writeFloat(y)
+                for (i in 1 until m) {
+                    // steps quantised against the reconstructed point, so the rounding never adds up along the leg
+                    val sx = ((l.pts[i * 2] - x) * 100f).roundToInt().coerceIn(-32000, 32000); val sy = ((l.pts[i * 2 + 1] - y) * 100f).roundToInt().coerceIn(-32000, 32000)
+                    d.writeShort(sx); d.writeShort(sy); x += sx / 100f; y += sy / 100f
+                }
+                d.write(l.clr)
+            }
+        }
     }
     @Synchronized private fun saveCache() {
         val f = file() ?: return
         try {
             val tmp = File(f.parentFile, f.name + ".tmp")
-            DataOutputStream(tmp.outputStream().buffered()).use { d ->
-                val snap = HashMap(legs)
-                d.writeLong(sig); d.writeInt(snap.size)
-                for ((k, l) in snap) { d.writeLong(k); d.writeFloat(l.startH); d.writeFloat(l.endH); d.writeInt(l.pts.size); for (v in l.pts) d.writeFloat(v); d.write(l.clr) }
-            }
+            tmp.outputStream().use { writeLegs(it) }
             tmp.renameTo(f)
         } catch (_: Throwable) { }
     }
 
     companion object {
+        fun wrap(a: Float): Float { var x = a; while (x > PI) x -= (2 * PI).toFloat(); while (x < -PI) x += (2 * PI).toFloat(); return x }
         const val DOCKED = 0; const val UNDERWAY = 1
         const val STEP = 2f
-        const val LEG_VERSION = 7
+        const val LEG_VERSION = 8
         fun key(a: Int, b: Int) = (a.toLong() shl 32) or (b.toLong() and 0xffffffffL)
     }
 }

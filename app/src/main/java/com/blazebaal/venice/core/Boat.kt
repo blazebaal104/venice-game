@@ -111,9 +111,11 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             return Waves.height(px, py, time, waveAmp)
         }
         val hb = wh(L, 0f); val hs = wh(-L, 0f); val hp = wh(0f, B); val hst = wh(0f, -B)
-        val planing = (abs(surge) / 9f).coerceIn(0f, 1f)
-        val lift = planing * (0.16f + 0.06f * trim)        // planing hulls ride higher at speed, more so trimmed out
-        val hump = sin(PI.toFloat() * (abs(surge) / 8f).coerceIn(0f, 1f)) * 0.10f
+        // only going ahead: astern a hull doesn't plane and its bow doesn't climb (that sank the transom under the
+        // water); going astern it sits a touch higher at the stern, as the prop wash lifts it
+        val planing = (surge / 9f).coerceIn(0f, 1f)
+        val lift = planing * (0.16f + 0.06f * trim) + (-surge / 4f).coerceIn(0f, 1f) * 0.05f
+        val hump = sin(PI.toFloat() * (surge / 8f).coerceIn(0f, 1f)) * 0.10f
         // hull point heights given current pose
         val zb = z + sin(pitch) * L; val zs = z - sin(pitch) * L
         val zp = z + sin(roll) * B; val zst = z - sin(roll) * B
@@ -137,7 +139,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         porpPhase += dt * 2f * PI.toFloat() * 1.5f
         // porpoising is a real bounce: the bow is thrown up and slams back down, the whole hull heaving with it
         if (!airborne && porpoise > 0.05f) vz += sin(porpPhase + 0.7f) * porpoise * 5.5f * dt
-        val pTorque = (fb - fs) * 0.11f + (if (!airborne) hump * 9f + (0.6f * trim + 0.15f) * planing * 0.9f - pitch * 6f + sin(porpPhase) * porpoise * 16f else -0.6f) - pitchRate * (if (airborne) 0.4f else 3.2f)
+        val pTorque = (fb - fs) * 0.11f + (if (!airborne) hump * 9f + (0.6f * trim + 0.15f) * planing * 0.9f - (-surge / 4f).coerceIn(0f, 1f) * 0.25f - pitch * 6f + sin(porpPhase) * porpoise * 16f else -0.6f) - pitchRate * (if (airborne) 0.4f else 3.2f)
         pitchRate += pTorque * dt; pitch = (pitch + pitchRate * dt).coerceIn(-0.35f, 0.45f)
         val rTorque = (fp - fst) * 0.16f + (yawRate * surge * 0.05f).coerceIn(-0.2f, 0.2f) * 6f - roll * 5f - rollRate * (if (airborne) 0.4f else 3.5f)
         rollRate += rTorque * dt; roll = (roll + rollRate * dt).coerceIn(-0.4f, 0.4f)
