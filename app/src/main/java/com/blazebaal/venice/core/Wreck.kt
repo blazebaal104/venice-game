@@ -6,38 +6,44 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 import kotlin.random.Random
 
+/** Damage counted in hits, not hit points: knocks and scrapes don't count, every real crash does - one of five.
+ *  The boat shows it more each time (dents and scrapes, then smoke, then the windscreen goes, then the engine
+ *  cover and sometimes a piece of the boat); the fifth blows it up. */
 class Damage {
-    var health = 100f; private set
+    companion object { const val MAX = 5 }
+    var hits = 0; private set
+    val dead get() = hits >= MAX
     var glassBroken = false; private set
     var cowlLost = false; private set
-    var dead = false; private set
-    /** set when this frame's hit broke the windscreen / tore the cover off (the renderer adds the effects) */
     var glassJustBroke = false; var cowlJustLost = false
-    var hitFlash = 0f                  // 1 on a hit, fading: the HUD bar flashes
+    var hitFlash = 0f                  // 1 on a counted hit, fading: the HUD dot flashes
+    private var lastAt = -10.0         // one crash bounces the hull more than once: counted once
 
-    fun reset() { health = 100f; glassBroken = false; cowlLost = false; dead = false; hitFlash = 0f }
+    fun reset() { hits = 0; glassBroken = false; cowlLost = false; hitFlash = 0f; lastAt = -10.0 }
 
-    /** A hit at `speed` m/s into something (Boat.impactKind) - `headOn` 1 straight into it, 0 a glancing blow.
-     *  Returns true when this hit wrecked the boat. Nothing below a nudge; a hard crash into a quay at 30 km/h takes
-     *  about a third; at 60 km/h head on, nothing is left. */
-    fun hit(speed: Float, kind: Int, headOn: Float): Boolean {
-        if (dead) return false
-        val hardness = when (kind) { 5, 6, 7, 8 -> 0.55f; 4 -> 0.8f; 2 -> 0.85f; 3 -> 1.15f; else -> 1f }
-        val d = max(0f, speed - 2.2f).pow(1.55f) * 1.9f * hardness * (0.55f + 0.45f * headOn.coerceIn(0f, 1f))
-        if (d < 0.5f) return false
-        health = max(0f, health - d)
-        hitFlash = 1f
-        if (!glassBroken && (d > 22f || health < 35f && d > 9f)) { glassBroken = true; glassJustBroke = true }
-        if (!cowlLost && health < 14f) { cowlLost = true; cowlJustLost = true }
-        if (health <= 0f) { dead = true; return true }
-        return false
+    /** how hard a hit is: m/s into it, softened for a glancing blow and for soft things (a moored boat) */
+    fun severity(speed: Float, kind: Int, headOn: Float): Float {
+        val hardness = when (kind) { 5, 6, 7, 8 -> 0.55f; 4 -> 0.85f; 2 -> 0.9f; 3 -> 1.15f; else -> 1f }
+        return speed * hardness * (0.5f + 0.5f * headOn.coerceIn(0f, 1f))
     }
-    /** engine power left: full until it's badly hurt, then it fades to about half */
-    fun power() = if (health > 30f) 1f else 0.5f + 0.5f * health / 30f
+    /** true when this hit counted (a real crash: about 25 km/h square into stone, more at an angle or into a soft
+     *  boat); `now` in seconds */
+    fun hit(speed: Float, kind: Int, headOn: Float, now: Double): Boolean {
+        if (dead || now - lastAt < 1.2) return false
+        if (severity(speed, kind, headOn) < 6.5f) return false
+        lastAt = now
+        hits++; hitFlash = 1f
+        if (hits >= 3 && !glassBroken) { glassBroken = true; glassJustBroke = true }
+        if (hits >= 4 && !cowlLost) { cowlLost = true; cowlJustLost = true }
+        return true
+    }
+    /** what the engine smoke goes by: 100 healthy .. 0 */
+    val smokeHealth get() = when (hits) { 0, 1 -> 100f; 2 -> 38f; 3 -> 22f; else -> 6f }
+    fun power() = if (hits >= 4) 0.72f else 1f
 }
 
 class Blast {
-    companion object { const val MAX = 1600; private const val S = 12 }
+    companion object { const val MAX = 1600; private const val S = 12; private const val HEAT_K = 1.15f }
     // x y z vx vy vz age life s0 s1 heat0 kind (0 fire turning to smoke, 1 smoke, 2 ember / glass, 3 bits of hull)
     private val p = FloatArray(MAX * S)
     var n = 0; private set
@@ -74,6 +80,8 @@ class Blast {
     /** burning fuel on the water: x, y, time left */
     private val pools = ArrayList<FloatArray>()
     fun clear() { n = 0; pieces.clear(); splashes.clear(); pools.clear() }
+    /** anything to move or draw at all (most of the time: nothing) */
+    val active get() = n > 0 || pieces.isNotEmpty() || pools.isNotEmpty()
 
     /** the hull crumpling where it hit: a spray of fibreglass and wood bits back off the obstacle */
     fun crumble(x: Float, y: Float, z: Float, nx: Float, ny: Float, amount: Float) {
@@ -94,31 +102,32 @@ class Blast {
         pieces.add(pc)
     }
 
-    /** the explosion at x, y, z; the boat was moving at bvx, bvy */
+    /** The explosion at x, y, z; the boat was moving at bvx, bvy. Few, big, slow puffs (many small fast ones read
+     *  as a firework): a short white-hot flash, a fireball that swells and rolls upward on itself, darkening into
+     *  a thick column of black smoke; a handful of dull burning bits, no sparks. */
     fun explode(x: Float, y: Float, z: Float, bvx: Float, bvy: Float) {
-        // the flash: a white-hot core, small at first (the pieces are seen tearing out of it), swelling fast
-        repeat(6) { add(x + rr(-0.5f, 0.5f), y + rr(-0.5f, 0.5f), z + rr(0f, 0.6f), 0f, 0f, rr(1f, 3f), 0f, rr(0.25f, 0.45f), 0.8f, rr(5f, 7f), 1f, 0) }
-        // the fireball: burning fuel thrown out and up in tongues, rolling over itself, cooling into black smoke as it
-        // climbs; a second burst a moment later as the tank goes, then a slow third rolling up
-        for (wave in 0 until 3) {
-            val delay = wave * 0.2f
-            repeat(when (wave) { 0 -> 80; 1 -> 55; else -> 30 }) {
-                val a = rr(0f, 6.283f); val up = rr(0.1f, 1f); val k = sqrt(1f - up * up)
-                val sp = rr(3f, 13f) * (if (wave == 0) 1f else if (wave == 1) 0.75f else 0.45f)
-                add(x + rr(-0.8f, 0.8f), y + rr(-0.8f, 0.8f), z + rr(0f, 1f), cos(a) * k * sp + bvx * 0.3f, sin(a) * k * sp + bvy * 0.3f, up * sp + 2f,
-                    delay + rr(0f, 0.08f), rr(1.3f, 3.0f), rr(0.6f, 1.6f), rr(4f, 8f), rr(0.8f, 1f), 0)
+        // the flash: a few big hot puffs, gone in a third of a second
+        repeat(4) { add(x + rr(-0.4f, 0.4f), y + rr(-0.4f, 0.4f), z + rr(0.2f, 0.8f), 0f, 0f, rr(0.5f, 1.5f), 0f, rr(0.28f, 0.4f), 2.5f, rr(7f, 9f), 1f, 0) }
+        // the fireball: two pulses (the fuel, then the tank), thrown out slowly and mostly upward
+        for (wave in 0 until 2) {
+            val delay = wave * 0.18f
+            repeat(if (wave == 0) 34 else 20) {
+                val a = rr(0f, 6.283f); val up = rr(0.35f, 1f); val k = sqrt(1f - up * up)
+                val sp = rr(2.5f, 7f) * (if (wave == 0) 1f else 0.7f)
+                add(x + rr(-1f, 1f), y + rr(-1f, 1f), z + rr(0f, 1.2f), cos(a) * k * sp + bvx * 0.25f, sin(a) * k * sp + bvy * 0.25f, up * sp + 1.5f,
+                    delay + rr(0f, 0.12f), rr(2.2f, 3.6f), rr(1.6f, 2.6f), rr(5f, 8.5f), rr(0.85f, 1f), 0)
             }
         }
         // fuel burning on the water where it came down
         pools.add(floatArrayOf(x, y, rr(7f, 11f)))
-        // the column of black smoke that hangs over it afterwards
-        repeat(60) {
-            add(x + rr(-2f, 2f), y + rr(-2f, 2f), z + rr(0.5f, 3f), rr(-1f, 1f), rr(-1f, 1f), rr(1.5f, 4f), rr(0.3f, 1.6f), rr(5f, 10f), rr(1.5f, 3f), rr(7f, 12f), 0.85f, 1)
+        // the black column that rolls up out of the fire and hangs there
+        repeat(46) {
+            add(x + rr(-1.5f, 1.5f), y + rr(-1.5f, 1.5f), z + rr(1f, 3.5f), rr(-0.6f, 0.6f), rr(-0.6f, 0.6f), rr(1.2f, 3.2f), rr(0.35f, 2.2f), rr(6f, 11f), rr(2.5f, 4f), rr(9f, 14f), 0.9f, 1)
         }
-        // embers and burning bits, thrown far
-        repeat(90) {
-            val a = rr(0f, 6.283f); val up = rr(0.2f, 1f); val k = sqrt(1f - up * up); val sp = rr(6f, 20f)
-            add(x, y, z + 0.6f, cos(a) * k * sp + bvx * 0.4f, sin(a) * k * sp + bvy * 0.4f, up * sp, rr(0f, 0.1f), rr(1f, 3f), rr(0.06f, 0.14f), 0.05f, 1f, 2)
+        // a few burning bits arcing out, trailing nothing bright
+        repeat(12) {
+            val a = rr(0f, 6.283f); val up = rr(0.3f, 1f); val k = sqrt(1f - up * up); val sp = rr(5f, 12f)
+            add(x, y, z + 0.6f, cos(a) * k * sp + bvx * 0.3f, sin(a) * k * sp + bvy * 0.3f, up * sp, rr(0f, 0.1f), rr(1f, 2f), rr(0.12f, 0.2f), 0.12f, 0.55f, 2)
         }
     }
 
@@ -138,7 +147,7 @@ class Blast {
 
     /** the glass of the windscreen bursting: glittering shards */
     fun shards(x: Float, y: Float, z: Float, bvx: Float, bvy: Float) {
-        repeat(40) {
+        repeat(26) {
             val a = rr(0f, 6.283f); val sp = rr(1.5f, 6f)
             add(x + rr(-0.4f, 0.4f), y + rr(-0.4f, 0.4f), z, bvx * 0.6f + cos(a) * sp, bvy * 0.6f + sin(a) * sp, rr(1f, 4f), 0f, rr(0.6f, 1.4f), rr(0.04f, 0.08f), 0.04f, -1f, 2)
         }
@@ -156,7 +165,7 @@ class Blast {
             val kind = p[o + 11].toInt()
             when (kind) {
                 0 -> {      // fire: buoyant while hot, heavy drag, drifts downwind as it cools
-                    val heat = p[o + 10] * exp(-age * 2.0f)
+                    val heat = p[o + 10] * exp(-age * HEAT_K)
                     p[o + 5] += dt * (1.5f + 4f * heat)
                     val dr = exp(-dt * 2.2f); p[o + 3] = p[o + 3] * dr + windX * 0.3f * dt; p[o + 4] = p[o + 4] * dr + windY * 0.3f * dt; p[o + 5] *= exp(-dt * 0.9f)
                 }
@@ -191,8 +200,9 @@ class Blast {
                 pc.x += pc.vx * dt; pc.y += pc.vy * dt; pc.z += pc.vz * dt
                 pc.ang += pc.w * dt
                 if (pc.burn > 0f) {
-                    if (r() < dt * 30f) add(pc.x, pc.y, pc.z, 0f, 0f, 0.5f, 0f, rr(0.4f, 0.8f), 0.25f, rr(0.8f, 1.4f), rr(0.6f, 0.95f), 0)
-                    if (r() < dt * 14f) add(pc.x, pc.y, pc.z, 0f, 0f, 0.6f, 0f, rr(2f, 3.5f), 0.4f, rr(1.5f, 2.5f), 0.8f, 1)
+                    // a burning piece trails fewer, larger flames and a dark ribbon (lots of tiny bright puffs sparkled)
+                    if (r() < dt * 11f) add(pc.x, pc.y, pc.z, 0f, 0f, 0.5f, 0f, rr(0.5f, 0.9f), 0.5f, rr(1.2f, 1.9f), rr(0.55f, 0.8f), 0)
+                    if (r() < dt * 12f) add(pc.x, pc.y, pc.z, 0f, 0f, 0.6f, 0f, rr(2f, 3.5f), 0.5f, rr(1.6f, 2.6f), 0.85f, 1)
                 }
                 if (pc.z < ground) {
                     if (ground < 0f) {
@@ -208,7 +218,7 @@ class Blast {
                 // still burning afloat
                 if (pc.burn > 0f) {
                     pc.burn -= dt
-                    if (r() < dt * 16f) add(pc.x + rr(-0.3f, 0.3f), pc.y + rr(-0.3f, 0.3f), 0.15f, 0f, 0f, 0.6f, 0f, rr(0.4f, 0.8f), 0.3f, rr(0.7f, 1.2f), rr(0.6f, 0.9f), 0)
+                    if (r() < dt * 7f) add(pc.x + rr(-0.3f, 0.3f), pc.y + rr(-0.3f, 0.3f), 0.15f, 0f, 0f, 0.6f, 0f, rr(0.6f, 1.1f), 0.5f, rr(1f, 1.6f), rr(0.5f, 0.8f), 0)
                     if (r() < dt * 6f) add(pc.x, pc.y, 0.6f, 0f, 0f, 0.8f, 0f, rr(3f, 5f), 0.5f, rr(2f, 3f), 0.85f, 1)
                 }
             }
@@ -229,13 +239,14 @@ class Blast {
             out[q + 3] = p[o + 8] + (p[o + 9] - p[o + 8]) * grow
             when (kind) {
                 0 -> {
-                    val heat = p[o + 10] * exp(-age * 2.0f)
-                    if (heat > 0.14f) { out[q + 4] = 0.9f * (1f - t * t); out[q + 5] = -heat }
-                    else { out[q + 4] = 0.6f * (1f - t); out[q + 5] = 0.9f }          // burnt out: black smoke
+                    val heat = p[o + 10] * exp(-age * HEAT_K)
+                    if (heat > 0.16f) { out[q + 4] = 0.92f * (1f - t * t); out[q + 5] = -heat }
+                    else { out[q + 4] = 0.75f * (1f - t * t); out[q + 5] = 0.92f }    // burnt out: thick black smoke
                 }
                 1 -> { out[q + 4] = 0.55f * min(1f, age * 2f) * (1f - t); out[q + 5] = p[o + 10] }
                 3 -> { out[q + 4] = 1f; out[q + 5] = 0.75f }                          // bits of hull: dark specks
-                else -> { out[q + 4] = 1f - t; out[q + 5] = if (p[o + 10] < 0f) 0f else -(0.9f - 0.5f * t) }   // glass: a pale glint
+                // glass: small pale-grey flakes; burning bits: a dull glow that dies
+                else -> if (p[o + 10] < 0f) { out[q + 4] = 0.7f * (1f - t); out[q + 5] = 0.35f } else { out[q + 4] = 1f - t * t; out[q + 5] = -(p[o + 10] * (1f - 0.7f * t)) }
             }
             m++
         }

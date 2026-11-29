@@ -260,32 +260,24 @@ class HudView(ctx: Context) : View(ctx) {
         wastedPaint.color = Color.argb((255 * a).toInt(), 255, 255, 255); c.drawText("WASTED", x, y, wastedPaint)
     }
 
-    /** The hull's health: ten segments on an outer ring round the speedo, from sea-green through amber to red;
-     *  the ring flashes white on a hit and pulses when it's nearly gone. */
+    /** The crashes so far: five dots under the speedo, grey, each real crash turns one red (flashing white as it
+     *  does); the last one left pulses. */
     private fun drawHull(cx: Float, cy: Float, r: Float) {
-        val h = GameState.health.coerceIn(0f, 100f)
+        val n = GameState.hits.coerceIn(0, 5)
         val t = (System.nanoTime() / 1e9).toFloat()
-        val ro = r + 5 * s
-        ink.rect.set(cx - ro, cy - ro, cx + ro, cy + ro)
-        val a0 = 150f; val sweep = 240f; val seg = 10; val gap = 3.2f
-        val segSweep = sweep / seg - gap
-        val lit = h / 10f
-        val col = when { h > 55f -> Color.rgb(64, 214, 170); h > 28f -> Color.rgb(255, 178, 48); else -> Color.rgb(255, 64, 52) }
-        val pulse = if (h < 25f) 0.55f + 0.45f * sin(t * 9f) else 1f
-        ink.stroke.strokeWidth = 4.5f * s; ink.stroke.strokeCap = Paint.Cap.BUTT
-        for (k in 0 until seg) {
-            val st = a0 + k * (segSweep + gap)
-            val f = (lit - k).coerceIn(0f, 1f)
-            ink.stroke.color = Color.argb(45, 255, 255, 255); c.drawArc(ink.rect, st, segSweep, false, ink.stroke)
-            if (f > 0f) {
-                val fl = GameState.healthFlash
-                val cc = if (fl > 0f) blend(col, Color.WHITE, fl) else col
-                ink.stroke.color = Color.argb((255 * pulse).toInt(), Color.red(cc), Color.green(cc), Color.blue(cc))
-                c.drawArc(ink.rect, st, segSweep * f, false, ink.stroke)
-            }
+        val rr = 4.2f * s; val gap = 12.5f * s
+        val y = cy + r + 11 * s
+        for (k in 0 until 5) {
+            val x = cx + (k - 2) * gap
+            val hit = k < n
+            ink.fill.style = Paint.Style.FILL
+            var col = if (hit) Color.rgb(232, 48, 40) else Color.argb(110, 200, 200, 200)
+            if (hit && k == n - 1 && GameState.healthFlash > 0f) col = blend(col, Color.WHITE, GameState.healthFlash)
+            if (!hit && n == 4) col = Color.argb((110 + 110 * (0.5f + 0.5f * sin(t * 8f))).toInt(), 255, 120, 110)
+            ink.fill.color = col
+            c.drawCircle(x, y, rr * (if (hit && k == n - 1) 1f + 0.5f * GameState.healthFlash else 1f), ink.fill)
+            ink.stroke.strokeWidth = 1.2f * s; ink.stroke.color = Color.argb(150, 0, 0, 0); c.drawCircle(x, y, rr, ink.stroke)
         }
-        ink.stroke.strokeCap = Paint.Cap.ROUND
-        ink.label("SCAFO ${h.roundToInt()}%", cx, cy + ro + 13 * s, 9f, if (h < 28f) Color.rgb(255, 120, 110) else Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.15f)
     }
     private fun blend(a: Int, b: Int, f: Float) = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
 

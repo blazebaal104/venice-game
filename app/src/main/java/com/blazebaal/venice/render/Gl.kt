@@ -63,6 +63,18 @@ class Mesh(buf: FloatBuffer, val count: Int, stride: Int = 12, layout: IntArray 
 
     fun draw() { if (count == 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, 0, count) }
     fun release() { glDeleteBuffers(1, intArrayOf(vbo), 0); glDeleteVertexArrays(1, intArrayOf(vao), 0) }
+    /** vertices first .. first+n only (one section of a model) */
+    fun drawRange(first: Int, n: Int) { if (n <= 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, first, n) }
+    /** re-upload vertices first .. first+n from data (the same positions in it) */
+    fun updateRange(data: FloatArray, first: Int, n: Int) {
+        glBindBuffer(GL_ARRAY_BUFFER, vbo)
+        // one scratch buffer, grown when needed (a direct buffer per dent piled up native memory)
+        var b = scratch
+        if (b == null || b.capacity() < n * 12) { b = java.nio.ByteBuffer.allocateDirect(n * 48).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(); scratch = b }
+        b!!.clear(); b.put(data, first * 12, n * 12); b.flip()
+        glBufferSubData(GL_ARRAY_BUFFER, first * 48, n * 48, b)
+    }
+    private var scratch: FloatBuffer? = null
     /** new contents, same vertex count (a dent, a scratch) */
     fun update(data: FloatArray) {
         glBindBuffer(GL_ARRAY_BUFFER, vbo)

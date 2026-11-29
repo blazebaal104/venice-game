@@ -238,12 +238,31 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             want.add(Pair(k, d - ahead * 120f + (if (have != null) 2000f else 0f) + (if (needFull) 0f else 400f)))
         }
         wanted = max(1, total)
+        // a second place kept ready (where the boat will reappear after a wreck): its chunks, at full detail, queued
+        // right behind the ones round the camera, so nothing pops in when the picture comes back
+        hold?.let { h ->
+            val hr = holdRadius()
+            val (hx, hy) = world.tileCoords(h[0], h[1])
+            val ht = ceil(hr / TILE_SIZE).toInt() + 1
+            for (dy in -ht..ht) for (dx in -ht..ht) {
+                val tx = hx + dx; val ty = hy + dy
+                if (!map.hasTile(tx, ty)) continue
+                val (ox, oy) = map.tileOrigin(tx, ty)
+                val d = hypot(ox + TILE_SIZE / 2f - h[0], oy + TILE_SIZE / 2f - h[1])
+                if (d > hr + TILE_SIZE * 0.71f) continue
+                val k = ty * map.tilesX + tx
+                val have = tiles[k]
+                if (pending.contains(k) || (have != null && have.full) || want.any { it.first == k }) continue
+                want.add(Pair(k, 150f + d))
+                holdFull.add(k)
+            }
+        }
         want.sortBy { it.second }
         for ((k, _) in want.take(6)) {
             pending.add(k)
             val tx = k % map.tilesX; val ty = k / map.tilesX
             val (ox, oy) = map.tileOrigin(tx, ty)
-            val full = hypot(ox + TILE_SIZE / 2f - cx, oy + TILE_SIZE / 2f - cy) < near + TILE_SIZE * 0.71f
+            val full = hypot(ox + TILE_SIZE / 2f - cx, oy + TILE_SIZE / 2f - cy) < near + TILE_SIZE * 0.71f || holdFull.contains(k)
             pool.execute {
                 try { val b = buildTile(tx, ty, full); if (b != null) ready.add(b) }      // null = no data there (open lagoon): done
                 catch (e: Throwable) {
@@ -263,10 +282,36 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         while (it.hasNext()) {
             val e = it.next(); val t = e.value
             val d = hypot(t.cx - cx, t.cy - cy)
+            if (inHold(t.cx, t.cy)) continue
             if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++ }
             else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++ }
         }
-        world.evictFar(cx, cy, rt + 2)
+        if (hold == null) world.evictFar(cx, cy, rt + 2)
+    }
+
+    /** where to keep loaded besides the camera (x, y), or null */
+    var hold: FloatArray? = null
+        set(v) { field = v; holdFull.clear(); scanNs = 0L }
+    private val holdFull = HashSet<Int>()
+    private fun holdRadius() = min(nearRadius, 260f)
+    private fun inHold(x: Float, y: Float): Boolean { val h = hold ?: return false; return hypot(x - h[0], y - h[1]) < holdRadius() + TILE_SIZE * 1.1f }
+    /** every chunk round the held place is in, at full detail */
+    fun holdReady(): Boolean {
+        val h = hold ?: return true
+        val hr = holdRadius()
+        val (hx, hy) = world.tileCoords(h[0], h[1])
+        val ht = ceil(hr / TILE_SIZE).toInt() + 1
+        for (dy in -ht..ht) for (dx in -ht..ht) {
+            val tx = hx + dx; val ty = hy + dy
+            if (!map.hasTile(tx, ty)) continue
+            val (ox, oy) = map.tileOrigin(tx, ty)
+            if (hypot(ox + TILE_SIZE / 2f - h[0], oy + TILE_SIZE / 2f - h[1]) > hr + TILE_SIZE * 0.71f) continue
+            val k = ty * map.tilesX + tx
+            if (failures[k] ?: 0 >= 2) continue
+            val t = tiles[k]
+            if (pending.contains(k) || t == null || !t.full) return false
+        }
+        return true
     }
 
     private fun uploads(maxUploads: Int) {

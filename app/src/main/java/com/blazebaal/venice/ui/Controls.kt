@@ -105,8 +105,8 @@ object GameState {
     /** what the maps draw: from the boat itself, a smooth curve from its bow into the route ahead, then the rest of
      *  the route; the part already sailed is gone (rebuilt every frame) */
     @Volatile var routeDraw: FloatArray? = null
-    /** the hull's health 0..100, a flash 0..1 when hit; the WASTED text 0..1 and the fade to black 0..1 */
-    @Volatile var health = 100f
+    /** major crashes counted (0..5, the boat blows up at 5), a flash 0..1 when one counts; the WASTED text 0..1 and the fade to black 0..1 */
+    @Volatile var hits = 0
     @Volatile var healthFlash = 0f
     @Volatile var wasted = 0f
     @Volatile var black = 0f

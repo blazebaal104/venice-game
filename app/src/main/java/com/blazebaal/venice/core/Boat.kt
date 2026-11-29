@@ -58,6 +58,15 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     private var impactCooldown = 0f
     private var lastHeadOn = 0f
     private var hitNx = 0f; private var hitNy = 0f; private var hitLX = 0f; private var hitLY = 0f
+
+    /** a brand-new boat at rest (respawn): every bit of motion and every leftover effect cleared - a leftover bump
+     *  from the crash was what shook the camera for a second after coming back */
+    fun resetMotion() {
+        surge = 0f; sway = 0f; yawRate = 0f; entangle = 0f; marsh = 0f; porpoise = 0f; porpPhase = 0f
+        z = 0f; vz = 0f; pitch = 0f; pitchRate = 0f; roll = 0f; rollRate = 0f; airborne = false
+        bump = 0f; splash = 0f; wallHit = 0f; contact = 0; impact = 0f; impactKind = 0; impactHeadOn = 0f
+        scrape = 0f; impactCooldown = 0f
+    }
     var time = 0f
     private val posts = ArrayList<FloatArray>()
     private val pierBoxes = ArrayList<FloatArray>(); private val pierPolys = ArrayList<FloatArray>()

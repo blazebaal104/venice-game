@@ -1058,7 +1058,8 @@ void main() {
     vec3 up = cross(side, view);
     vec3 p = aPos + (side * aCorner.x + up * aCorner.y) * aInfo.x;
     vW = p; vC = aCorner; vA = a; vDark = aInfo.z;
-    vT = aCorner * 0.18 + aPos.xy * 0.05;
+    // the noise drifts only slowly with the puff (a fast puff sliding through it flickered like a spark)
+    vT = aCorner * 0.2 + aPos.xy * 0.015;
     gl_Position = uVP * vec4(p, 1.0);
 }
 """
@@ -1080,8 +1081,11 @@ void main() {
         float core = (1.0 - d) * heat;
         vec3 c1 = mix(vec3(0.55, 0.06, 0.01), vec3(1.0, 0.36, 0.04), smoothstep(0.1, 0.55, core));
         vec3 fc = mix(c1, vec3(1.0, 0.85, 0.45), smoothstep(0.5, 0.95, core));
-        float flick = 0.75 + 0.5 * texture(uFoamT, vT * 1.7).g;
-        o = vec4(fog(fc * (1.5 + 9.0 * heat * heat) * flick * uEmisK, vW), a * (0.6 + 0.4 * heat));
+        // licks of flame: the noise read at a large scale and slowly (fast, fine flicker on small puffs looks like
+        // sparks); the glow kept to a bright-but-dense fireball rather than white specks
+        float flick = 0.88 + 0.24 * texture(uFoamT, vT * 0.6).g;
+        float soot = smoothstep(0.55, 1.0, d) * (1.0 - heat);           // the cooler rim: dark, sooty
+        o = vec4(fog(mix(fc * (1.3 + 4.5 * heat * heat) * flick * uEmisK, vec3(0.05, 0.04, 0.035), soot), vW), a * (0.7 + 0.3 * heat));
         return;
     }
     vec3 base = mix(vec3(0.62, 0.63, 0.64), vec3(0.16, 0.16, 0.17), vDark);

@@ -434,16 +434,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val damage = Damage()
     private val blast = Blast()
     private var glassMesh: Mesh? = null; private var cowlMesh: Mesh? = null; private var engineMesh: Mesh? = null
-    private var glassData: FloatArray? = null; private var glassOrig: FloatArray? = null
-    /** the boat in 16 sections (4 along, 2 across, low / high): drawn one by one, each can come off */
-    private val chunkMeshes = ArrayList<Mesh>(); private val chunkCentres = ArrayList<FloatArray>()
-    private val chunkData = ArrayList<FloatArray>(); private val chunkOrig = ArrayList<FloatArray>()
+    private var glassOrig: FloatArray? = null
+    /** the boat in 16 sections (4 along, 2 across, low / high), each a range of the one body buffer */
+    private var bodyMesh: Mesh? = null; private var bodyData: FloatArray? = null; private var bodyOrig: FloatArray? = null
+    private val chunkFirst = ArrayList<Int>(); private val chunkCount = ArrayList<Int>()
+    private val chunkCentres = ArrayList<FloatArray>()
     private val chunkBin = ArrayList<IntArray>()            // ix (0 stern .. 3 bow), iy, iz
-    private var attached = BooleanArray(0)
+    private var attached = BooleanArray(0); private var allAttached = true
     private val dirtyChunk = HashSet<Int>()
     private var blastMesh: InstMesh? = null; private val blastData = FloatArray(Blast.MAX * 6)
     private var wreckT = -1f              // seconds (real time) since the fatal crash; -1 none
     private var exploded = false; private var blastFlash = 0f; private var blackIn = 0f
+    private val solidFn: (Float, Float) -> Float = { x, y -> world.solid(x, y) }
+    private val SPAWN_X = -330f; private val SPAWN_Y = 380f
     private var respawnHold = 0f          // black, waiting for the start to be loaded
     private var subjX = 0f; private var subjY = 0f; private var subjZ = 0f
     private var lookX = 0f; private var lookY = 0f; private var lookZ = 0f
@@ -454,37 +457,51 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun loadBoat() {
         val d = loadMeshData("boat.mesh") ?: run { boatMesh = loadMesh("boat.mesh"); return }
-        val glass = ArrayList<Float>(); val cowl = ArrayList<Float>()
-        val chunks = Array(16) { ArrayList<Float>() }
-        var t = 0
         val tri = STRIDE * 3
-        while (t + tri <= d.size) {
+        val nt = d.size / tri
+        // pass 1: which part each triangle belongs to (-1 glass, -2 the engine cover, 0..15 a hull section);
+        // straight into float arrays (boxed lists of ~2.5 M floats used to take seconds and ~100 MB of garbage)
+        val part = IntArray(nt); val cnt = IntArray(18)
+        for (k in 0 until nt) {
+            val t = k * tri
             // the windscreen: the tinted glass (dark blue-grey); the outboard's cover: the near-black shell behind
             // (attribute layout: 8 = material code, 9 10 11 = colour)
             val gl = abs(d[t + 9] - 0.1f) < 0.01f && abs(d[t + 10] - 0.12f) < 0.01f && abs(d[t + 11] - 0.13f) < 0.01f
             val cw = abs(d[t + 9] - 0.05f) < 0.01f && abs(d[t + 11] - 0.06f) < 0.01f && d[t] < 0f
-            if (gl) { for (k in 0 until tri) glass.add(d[t + k]) }
-            else if (cw) { for (k in 0 until tri) cowl.add(d[t + k]) }
-            else {
+            val pi = if (gl) 16 else if (cw) 17 else {
                 val cx = (d[t] + d[t + STRIDE] + d[t + 2 * STRIDE]) / 3f; val cy = (d[t + 1] + d[t + STRIDE + 1] + d[t + 2 * STRIDE + 1]) / 3f
                 val cz = (d[t + 2] + d[t + STRIDE + 2] + d[t + 2 * STRIDE + 2]) / 3f
                 val ix = ((cx + 0.6f) / 5.1f * 4f).toInt().coerceIn(0, 3); val iy = if (cy < 0f) 0 else 1; val iz = if (cz < 0.45f) 0 else 1
-                val ch = chunks[ix * 4 + iy * 2 + iz]; for (k in 0 until tri) ch.add(d[t + k])
+                ix * 4 + iy * 2 + iz
             }
-            t += tri
+            part[k] = pi; cnt[pi]++
         }
-        if (glass.isNotEmpty()) { glassOrig = glass.toFloatArray(); glassData = glassOrig!!.copyOf(); glassMesh = Mesh(glassData!!) }
-        if (cowl.isNotEmpty()) cowlMesh = Mesh(cowl.toFloatArray())
+        // pass 2: the sections one after another in ONE buffer (the whole boat is one draw; a section is a range)
+        chunkFirst.clear(); chunkCount.clear(); chunkCentres.clear(); chunkBin.clear()
+        val slot = IntArray(18) { -1 }
+        val off = IntArray(18); var bodyTris = 0
+        for (ci in 0 until 16) if (cnt[ci] > 0) { slot[ci] = chunkFirst.size; off[ci] = bodyTris; chunkFirst.add(bodyTris * 3); chunkCount.add(cnt[ci] * 3); chunkBin.add(intArrayOf(ci / 4, (ci / 2) % 2, ci % 2)); bodyTris += cnt[ci] }
+        val body = FloatArray(bodyTris * tri); val glass = FloatArray(cnt[16] * tri); val cowl = FloatArray(cnt[17] * tri)
+        var gi = 0; var wi = 0
+        val sums = Array(16) { FloatArray(3) }
+        for (k in 0 until nt) {
+            val t = k * tri; val pi = part[k]
+            when (pi) {
+                16 -> { System.arraycopy(d, t, glass, gi, tri); gi += tri }
+                17 -> { System.arraycopy(d, t, cowl, wi, tri); wi += tri }
+                else -> {
+                    System.arraycopy(d, t, body, off[pi] * tri, tri); off[pi]++
+                    val sm = sums[pi]; for (v in 0 until 3) { sm[0] += d[t + v * STRIDE]; sm[1] += d[t + v * STRIDE + 1]; sm[2] += d[t + v * STRIDE + 2] }
+                }
+            }
+        }
+        for (ci in 0 until 16) if (cnt[ci] > 0) { val n = cnt[ci] * 3f; chunkCentres.add(floatArrayOf(sums[ci][0] / n, sums[ci][1] / n, sums[ci][2] / n)) }
+        if (glass.isNotEmpty()) { glassOrig = glass; glassMesh = Mesh(glass) }
+        if (cowl.isNotEmpty()) cowlMesh = Mesh(cowl)
         engineMesh = Mesh(engineBlock())
-        chunkMeshes.clear(); chunkCentres.clear(); chunkData.clear(); chunkOrig.clear(); chunkBin.clear()
-        for ((ci, ch) in chunks.withIndex()) {
-            if (ch.size < tri) continue
-            val a = ch.toFloatArray(); var x = 0f; var y = 0f; var z = 0f; val n = a.size / STRIDE
-            for (i in 0 until n) { x += a[i * STRIDE]; y += a[i * STRIDE + 1]; z += a[i * STRIDE + 2] }
-            chunkOrig.add(a.copyOf()); chunkData.add(a); chunkMeshes.add(Mesh(a)); chunkCentres.add(floatArrayOf(x / n, y / n, z / n))
-            chunkBin.add(intArrayOf(ci / 4, (ci / 2) % 2, ci % 2))
-        }
-        attached = BooleanArray(chunkMeshes.size) { true }
+        bodyOrig = body; bodyData = body.copyOf()
+        bodyMesh = Mesh(bodyData!!)
+        attached = BooleanArray(chunkFirst.size) { true }; allAttached = true
         boatMesh = null
         blastMesh = InstMesh(6, intArrayOf(3, 3), Blast.MAX)
     }
@@ -513,39 +530,82 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the boat's sections still on it, plus the windscreen and the cover (whatever program and model are set) */
     private fun drawBoatBody() {
         boatMesh?.draw()
-        for (i in chunkMeshes.indices) if (attached.getOrElse(i) { true }) chunkMeshes[i].draw()
+        drawBodyRanges()
         if (!damage.cowlLost) cowlMesh?.draw()
         glassMesh?.draw()
+    }
+    private fun drawBodyRanges() {
+        bodyMesh?.let { bm ->
+            if (allAttached) bm.draw()
+            else {
+                // what's left: neighbouring sections merged into one range each
+                var i = 0
+                while (i < chunkFirst.size) {
+                    if (!attached[i]) { i++; continue }
+                    val first = chunkFirst[i]; var n = chunkCount[i]; var j = i + 1
+                    while (j < chunkFirst.size && attached[j]) { n += chunkCount[j]; j++ }
+                    bm.drawRange(first, n); i = j
+                }
+            }
+        }
     }
     private fun objToWorld(m: FloatArray, x: Float, y: Float, z: Float) =
         floatArrayOf(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14])
     private fun boatVel(): FloatArray { val c = cos(boat.heading); val sn = sin(boat.heading); return floatArrayOf(boat.surge * c - boat.sway * sn, boat.surge * sn + boat.sway * c) }
 
-    /** a dent where the hull hit (object coordinates: x along the boat 0..4.5, y across), the paint scraped and
-     *  dirtied round it - re-uploaded to the GPU at the end of the frame */
+    /** A dent where the hull hit (object coordinates: x along the boat 0..4.5, y across): the hull pushed in, its
+     *  faces re-lit so the hollow shows; round it the paint scraped through in streaks along the hull and grimed
+     *  with dirt. Only the touched sections go back to the GPU. */
+    private var dentedAny = false
     private fun dent(ox: Float, oy: Float, depth: Float) {
-        val r = 0.38f + depth * 0.5f
-        val cxn = 2.22f; val inX = cxn - ox; val inY = -oy; val il = max(1e-3f, hypot(inX, inY))
-        for ((ci, a) in chunkData.withIndex()) {
-            val c = chunkCentres[ci]; if (abs(c[0] - ox) > r + 1.2f || abs(c[1] - oy) > r + 1.2f) continue
+        val a = bodyData ?: return
+        val r = 0.38f + depth * 0.5f; val rw = r * 2.2f
+        val inX = 2.22f - ox; val inY = -oy; val il = max(1e-3f, hypot(inX, inY))
+        for (ci in chunkFirst.indices) {
+            val c = chunkCentres[ci]; if (abs(c[0] - ox) > rw + 1.3f || abs(c[1] - oy) > rw + 1.3f) continue
+            val first = chunkFirst[ci]; val n = chunkCount[ci]
             var changed = false
-            var i = 0
-            while (i < a.size) {
-                val dx = a[i] - ox; val dy = a[i + 1] - oy; val dz = a[i + 2] - 0.55f
-                val d = sqrt(dx * dx + dy * dy + dz * dz * 0.5f)
-                if (d < r * 1.6f) {
+            var tri = first
+            while (tri < first + n) {
+                var moved = false
+                for (v in 0 until 3) {
+                    val i = (tri + v) * STRIDE
+                    val dx = a[i] - ox; val dy = a[i + 1] - oy; val dz = a[i + 2] - 0.55f
+                    val d = sqrt(dx * dx + dy * dy + dz * dz * 0.5f)
+                    if (d >= rw) continue
                     val f = (1f - d / r).coerceAtLeast(0f)
-                    if (f > 0f) { a[i] += inX / il * depth * f * f; a[i + 1] += inY / il * depth * f * f }
-                    // scraped paint: streaks along the hull, darker on a light hull, lighter on a dark one
-                    val streak = sin(a[i] * 37f + a[i + 2] * 9f) > 0.35f
-                    val k = ((1f - d / (r * 1.6f)) * (if (streak) 0.65f else 0.35f)).coerceIn(0f, 0.7f)
+                    if (f > 0f) { a[i] += inX / il * depth * f * f; a[i + 1] += inY / il * depth * f * f; moved = true }
+                    // the paint: scraped through in long streaks (dark on the white sides, pale on the dark parts),
+                    // dirty grey-brown round the blow
+                    val w = 1f - d / rw
+                    val streak = sin(a[i] * 41f + floor(a[i + 2] * 26f) * 2.3f) > 0.55f - w * 0.4f
                     val lum = (a[i + 9] + a[i + 10] + a[i + 11]) / 3f
-                    for (q in 9..11) a[i + q] = if (lum > 0.45f) a[i + q] * (1f - k * 0.7f) + 0.10f * k * 0.7f else a[i + q] + (0.55f - a[i + q]) * k * 0.5f
+                    if (streak && w > 0.25f) {
+                        val k = (w * 1.1f).coerceAtMost(0.9f)
+                        if (lum > 0.45f) { a[i + 9] += (0.20f - a[i + 9]) * k; a[i + 10] += (0.18f - a[i + 10]) * k; a[i + 11] += (0.16f - a[i + 11]) * k }
+                        else { a[i + 9] += (0.62f - a[i + 9]) * k * 0.6f; a[i + 10] += (0.6f - a[i + 10]) * k * 0.6f; a[i + 11] += (0.56f - a[i + 11]) * k * 0.6f }
+                    } else {
+                        val k = w * 0.45f
+                        a[i + 9] *= 1f - k * 0.45f; a[i + 10] *= 1f - k * 0.5f; a[i + 11] *= 1f - k * 0.6f
+                    }
                     changed = true
                 }
-                i += STRIDE
+                if (moved) {
+                    // the face's own normal (flat): the dent catches the light
+                    val i0 = tri * STRIDE; val i1 = i0 + STRIDE; val i2 = i1 + STRIDE
+                    val ux = a[i1] - a[i0]; val uy = a[i1 + 1] - a[i0 + 1]; val uz = a[i1 + 2] - a[i0 + 2]
+                    val vx = a[i2] - a[i0]; val vy = a[i2 + 1] - a[i0 + 1]; val vz = a[i2 + 2] - a[i0 + 2]
+                    var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx
+                    val nl = sqrt(nx * nx + ny * ny + nz * nz)
+                    if (nl > 1e-9f) {
+                        nx /= nl; ny /= nl; nz /= nl
+                        if (nx * a[i0 + 3] + ny * a[i0 + 4] + nz * a[i0 + 5] < 0f) { nx = -nx; ny = -ny; nz = -nz }
+                        for (q in intArrayOf(i0, i1, i2)) { a[q + 3] = nx; a[q + 4] = ny; a[q + 5] = nz }
+                    }
+                }
+                tri += 3
             }
-            if (changed) dirtyChunk.add(ci)
+            if (changed) { dirtyChunk.add(ci); dentedAny = true }
         }
     }
 
@@ -573,55 +633,53 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             t += tri
         }
         glassMesh?.release(); glassMesh = if (out.isEmpty()) null else Mesh(out.toFloatArray())
+        damageGlassShown = true
     }
+    private var damageGlassShown = false
 
     /** a section coming off: thrown out along the blow (n) and up, tumbling */
     private fun detach(ci: Int, nx: Float, ny: Float, sp: Float, up: Float, burn: Float) {
         if (ci !in attached.indices || !attached[ci]) return
-        attached[ci] = false
+        attached[ci] = false; allAttached = false
         val bm = boatModel(); val c = chunkCentres[ci]; val w = objToWorld(bm, c[0], c[1], c[2])
         val v = boatVel()
         val rnd = java.util.Random()
         blast.fling(Blast.Piece(ci, bm, w[0], w[1], w[2]), v[0] * 0.5f + nx * sp + (rnd.nextFloat() - 0.5f) * 3f, v[1] * 0.5f + ny * sp + (rnd.nextFloat() - 0.5f) * 3f, up, 2f + rnd.nextFloat() * 6f, burn)
     }
 
-    /** what the last crash did to the boat */
+    /** what the last crash did to the boat: a knock leaves a mark; a real crash counts (one of five) */
     private fun takeHit() {
         if (wreckT >= 0f || !Settings.damage) return
         val bm = boatModel()
         val v = boatVel()
-        val before = damage.health
-        val fatal = damage.hit(boat.impact, boat.impactKind, boat.impactHeadOn)
-        val taken = before - damage.health
-        // where it hit, in the model's own coordinates
+        val sev = damage.severity(boat.impact, boat.impactKind, boat.impactHeadOn)
         val ox = boat.impactLX / Boat.SCALE + 2.22f; val oy = boat.impactLY / Boat.SCALE
-        if (taken > 1.5f) dent(ox, oy, min(0.22f, 0.03f + taken * 0.006f))
+        // every knock harder than a nudge leaves its mark on the paint, the hard ones a dent
+        if (sev > 2.5f) dent(ox, oy, if (sev > 6.5f) min(0.2f, 0.06f + sev * 0.008f) else 0.02f)
+        val counted = damage.hit(boat.impact, boat.impactKind, boat.impactHeadOn, time.toDouble())
+        if (!counted) return
         val wp = objToWorld(bm, ox, oy, 0.6f)
-        if (taken > 4f) blast.crumble(wp[0], wp[1], wp[2], boat.impactNx, boat.impactNy, min(1f, taken / 30f))
+        blast.crumble(wp[0], wp[1], wp[2], boat.impactNx, boat.impactNy, min(1f, sev / 14f))
         if (damage.glassJustBroke) {
             damage.glassJustBroke = false
             shatterGlass((boat.x * 13 + boat.y * 7).toInt())
             val g = objToWorld(bm, 2.0f, 0f, 1.1f); blast.shards(g[0], g[1], g[2], v[0], v[1])
             Audio.event(Audio.EV_GLASS, 1f, g[0], g[1])
-            Events.post("PARABREZZA IN FRANTUMI", Events.BAD, "lo scafo è messo male", "danni")
+            Events.post("PARABREZZA IN FRANTUMI", Events.BAD, "terzo urto", "danni")
         }
         if (damage.cowlJustLost) {
             damage.cowlJustLost = false
             val c = objToWorld(bm, -0.32f, 0f, 0.72f)
             blast.fling(Blast.Piece(-1, bm, c[0], c[1], c[2]), v[0] * 0.4f - cos(boat.heading) * 2.5f, v[1] * 0.4f - sin(boat.heading) * 2.5f, 4.5f, 6f, 0f)
-            Events.post("COFANO DEL MOTORE PERSO", Events.BAD, "il motore è scoperto e fuma", "danni")
-        }
-        // badly hurt: sections of the boat can come off, the ones by the blow most likely
-        if (!fatal && damage.health < 35f && taken > 3f) {
-            val rnd = java.util.Random()
-            for (ci in chunkBin.indices) {
-                val b = chunkBin[ci]; if (b[2] == 0 && b[0] in 1..2) continue          // the bottom of the hull stays: it floats
-                val c = chunkCentres[ci]; val near = hypot(c[0] - ox, c[1] - oy) < 1.3f
-                val p = 0.10f * (1f - damage.health / 35f) + (if (near) 0.35f else 0f)
-                if (rnd.nextFloat() < p) detach(ci, boat.impactNx, boat.impactNy, 2f + taken * 0.15f, 2f + rnd.nextFloat() * 3f, 0f)
+            // on the fourth crash, sometimes one section by the blow comes away too
+            if (Math.random() < 0.5) {
+                var best = -1; var bd = 1.3f
+                for (ci in chunkBin.indices) { val b = chunkBin[ci]; if (b[2] == 0 && b[0] in 1..2) continue; val cc = chunkCentres[ci]; val dd = hypot(cc[0] - ox, cc[1] - oy); if (dd < bd) { bd = dd; best = ci } }
+                if (best >= 0) detach(best, boat.impactNx, boat.impactNy, 2f + sev * 0.2f, 2.5f, 0f)
             }
-        }
-        if (fatal) startWreck()
+            Events.post("COFANO DEL MOTORE PERSO", Events.BAD, "un altro urto e la barca esplode", "danni")
+        } else if (!damage.dead) Events.post("URTO GRAVE", Events.BAD, "${damage.hits} su ${Damage.MAX}", "danni")
+        if (damage.dead) startWreck()
     }
 
     /** The fatal crash: how the hull goes on is decided by how it hit. Bow up into a wall: it rides up the wall,
@@ -629,6 +687,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  launched. A glancing blow: it spins away. The bow crumples at once; the explosion comes a moment later. */
     private fun startWreck() {
         wreckT = 0f; exploded = false; hulkWet = false
+        // the place the boat comes back at: loaded (at full detail) while the crash plays
+        streamer.hold = floatArrayOf(SPAWN_X, SPAWN_Y)
         val v = boatVel(); val s = boat.impact
         val c = cos(boat.heading); val sn = sin(boat.heading)
         val nx = boat.impactNx; val ny = boat.impactNy
@@ -724,32 +784,67 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     // ---- "is this air?": everything solid the camera must never be inside
-    private val propPosts = ArrayList<FloatArray>(); private val propBoxes = ArrayList<FloatArray>(); private val propPolys = ArrayList<FloatArray>()
+    // The props near the boat are gathered once (when it has moved ~20 m), the bridges among them too, and the boxes
+    // keep their sin / cos: the test itself is then a few dozen comparisons, no trig, no allocation.
+    private val propPosts = ArrayList<FloatArray>()
+    private var boxN = 0; private var boxA = FloatArray(6 * 64)      // x y cos sin halfL halfW
+    private val propBridges = ArrayList<BridgeInst>()
     private var propX = Float.NaN; private var propY = 0f; private var propR = 0f
+    private val tmpBoxes = ArrayList<FloatArray>(); private val tmpPolys = ArrayList<FloatArray>()
     /** the small solid things around (x, y): posts, pontoons, gangways and piers, moored boats, vaporetti */
     private fun gatherProps(x: Float, y: Float, r: Float) {
-        if (!propX.isNaN() && hypot(x - propX, y - propY) + r <= propR) return
-        propX = x; propY = y; propR = r + 20f
+        // vaporetti move: the list is refreshed at least twice a second
+        if (!propX.isNaN() && hypot(x - propX, y - propY) + r <= propR && time - propT < 0.5f) return
+        propX = x; propY = y; propR = r + 20f; propT = time
         world.posts(x, y, propR, propPosts)
-        propBoxes.clear(); propPolys.clear()
-        val tmpB = ArrayList<FloatArray>(); val tmpP = ArrayList<FloatArray>()
-        world.piers(x, y, tmpB, tmpP); propBoxes.addAll(tmpB); propPolys.addAll(tmpP)
-        for (list in arrayOf(Obstacles.stops, Obstacles.moored, Obstacles.boats)) for (o in list) if (hypot(o[0] - x, o[1] - y) < propR + o[3]) propBoxes.add(o)
-    }
-    private fun solidAt(x: Float, y: Float, z: Float): Boolean {
-        if (z < Waves.height(x, y, boat.time, boat.waveAmp) + 0.12f) return true
-        if (z < obstacleTop(x, y)) return true
-        if (insideBridge(x, y, z, 0.3f)) return true
-        if (z < 4.5f) for (pp in propPosts) if (hypot(pp[0] - x, pp[1] - y) < 0.5f) return true
-        if (z < 3.8f) for (o in propBoxes) {
-            val dx = x - o[0]; val dy = y - o[1]; val oc = cos(o[2]); val os = sin(o[2])
-            if (abs(dx * oc + dy * os) < o[3] && abs(-dx * os + dy * oc) < o[4]) return true
+        tmpBoxes.clear(); tmpPolys.clear()
+        world.piers(x, y, tmpBoxes, tmpPolys)
+        boxN = 0
+        fun add(o: FloatArray) {
+            if (boxN * 6 + 6 > boxA.size) boxA = boxA.copyOf(boxA.size * 2)
+            val i = boxN * 6; boxA[i] = o[0]; boxA[i + 1] = o[1]; boxA[i + 2] = cos(o[2]); boxA[i + 3] = sin(o[2]); boxA[i + 4] = o[3]; boxA[i + 5] = o[4]; boxN++
         }
-        return false
+        for (o in tmpBoxes) if (hypot(o[0] - x, o[1] - y) < propR + o[3]) add(o)
+        for (list in arrayOf(Obstacles.stops, Obstacles.moored, Obstacles.boats)) for (o in list) if (hypot(o[0] - x, o[1] - y) < propR + o[3]) add(o)
+        propBridges.clear()
+        for (b in bridgeCol) if (abs(b.x - x) < propR + b.r && abs(b.y - y) < propR + b.r) propBridges.add(b)
     }
-    /** air with a margin r all round (the lens needs room: the near plane is 30 cm in front of it) */
-    private fun airClear(x: Float, y: Float, z: Float, r: Float): Boolean =
-        !solidAt(x, y, z) && !solidAt(x + r, y, z) && !solidAt(x - r, y, z) && !solidAt(x, y + r, z) && !solidAt(x, y - r, z) && !solidAt(x, y, z - r * 0.6f) && !solidAt(x, y, z + r)
+    private var propT = -100f
+    /** Air with a margin r all round (the lens needs room: the near plane is 30 cm in front of it and, at the widest
+     *  field of view on a wide phone, ~0.6 m across to each side). One pass: the water and the roofs under the lens
+     *  sampled at the centre and four points r away; the bridges, posts and boxes grown by r. */
+    private fun airClear(x: Float, y: Float, z: Float, r: Float): Boolean {
+        val zl = z - r * 0.6f
+        if (zl < waterTop) return false
+        if (zl < topCached(x, y) || zl < topCached(x + r, y) || zl < topCached(x - r, y) || zl < topCached(x, y + r) || zl < topCached(x, y - r)) return false
+        if (insideBridgeIn(propBridges, x, y, z, r)) return false
+        if (zl < 4.5f) { val rr = (0.5f + r) * (0.5f + r); for (pp in propPosts) { val dx = pp[0] - x; val dy = pp[1] - y; if (dx * dx + dy * dy < rr) return false } }
+        if (zl < 3.8f) {
+            val a = boxA
+            for (k in 0 until boxN) {
+                val i = k * 6; val dx = x - a[i]; val dy = y - a[i + 1]
+                if (abs(dx * a[i + 2] + dy * a[i + 3]) < a[i + 4] + r && abs(-dx * a[i + 3] + dy * a[i + 2]) < a[i + 5] + r) return false
+            }
+        }
+        return true
+    }
+    /** the top of the swell round here (it moves; the camera keeps above its highest) */
+    private val waterTop get() = 0.12f + boat.waveAmp * 0.6f
+
+    // what stands at (x, y), cached on a 0.5 m grid: a direct-mapped table, no allocation; only answers from a
+    // loaded tile are kept (an unloaded one isn't known yet)
+    private val topKey = LongArray(1 shl 14) { Long.MIN_VALUE }; private val topVal = FloatArray(1 shl 14)
+    private fun topCached(x: Float, y: Float): Float {
+        val ix = floor(x * 2f).toInt(); val iy = floor(y * 2f).toInt()
+        val key = (ix.toLong() shl 32) or (iy.toLong() and 0xffffffffL)
+        val slot = ((ix * 73856093) xor (iy * 19349663)) and ((1 shl 14) - 1)
+        if (topKey[slot] == key) return topVal[slot]
+        val cx = (ix + 0.5f) * 0.5f; val cy = (iy + 0.5f) * 0.5f
+        val (tx, ty) = world.tileCoords(cx, cy)
+        val v = obstacleTop(cx, cy)
+        if (world.tile(tx, ty) != null) { topKey[slot] = key; topVal[slot] = v }
+        return v
+    }
 
     /** The sequence, in real time (5 s): red at once; a cut every 1.5 s (close on the crash, wider for WASTED, high
      *  over the pieces coming down); slow motion held flat on the impact, then picking up sharply to full speed as
@@ -765,8 +860,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // black, at the start: wait (up to 4 s) for the city there before the picture comes back
             respawnHold -= rdt
             GameState.black = 1f
-            if (respawnHold <= 0f || !GameState.loading && streamer.tiles.size >= min(6, streamer.wanted)) { respawnHold = 0f; blackIn = 1f; GameState.black = 0f }
+            if (respawnHold <= 0f || !GameState.loading && streamer.holdReady() && streamer.tiles.size >= min(6, streamer.wanted)) {
+                respawnHold = 0f; blackIn = 1f; GameState.black = 0f; streamer.hold = null
+            }
         } else if (blackIn > 0f) blackIn = max(0f, blackIn - rdt * 1.25f)
+        // a stale "keep the start loaded" (left to the menu mid-crash...) must never pin tiles for good
+        if (wreckT < 0f && respawnHold <= 0f && streamer.hold != null) streamer.hold = null
         GameState.wrecked = wreckT >= 0f || respawnHold > 0f || blackIn > 0.4f
         blastFlash = max(0f, blastFlash - rdt * 1.8f)
         if (wreckT < 0f) return
@@ -790,12 +889,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val cc = chunkCentres[ci]; val w = objToWorld(bm, cc[0], cc[1], cc[2])
             val ox = w[0] - boat.x; val oy = w[1] - boat.y; val ol = max(0.3f, hypot(ox, oy))
             val sp = 5f + rnd.nextFloat() * 9f
-            attached[ci] = false
+            attached[ci] = false; allAttached = false
             blast.fling(Blast.Piece(ci, bm, w[0], w[1], w[2]), hvx * 0.5f + ox / ol * sp, hvy * 0.5f + oy / ol * sp, max(0f, hvz) * 0.5f + 5f + rnd.nextFloat() * 10f, 2f + rnd.nextFloat() * 8f, if (rnd.nextFloat() < 0.55f) 3f + rnd.nextFloat() * 5f else 0f)
         }
         if (!damage.cowlLost) { val cw = objToWorld(bm, -0.32f, 0f, 0.72f); blast.fling(Blast.Piece(-1, bm, cw[0], cw[1], cw[2]), hvx * 0.3f, hvy * 0.3f, 12f, 8f, 4f) }
         val ew = objToWorld(bm, -0.3f, 0f, 0.6f); blast.fling(Blast.Piece(-2, bm, ew[0], ew[1], ew[2]), hvx * 0.3f - cos(boat.heading) * 4f, hvy * 0.3f - sin(boat.heading) * 4f, 9f, 5f, 6f)
-        if (glassMesh != null) { val g = objToWorld(bm, 2.0f, 0f, 1.1f); blast.shards(g[0], g[1], g[2], hvx, hvy); glassMesh?.release(); glassMesh = null }
+        if (glassMesh != null) { val g = objToWorld(bm, 2.0f, 0f, 1.1f); blast.shards(g[0], g[1], g[2], hvx, hvy); glassMesh?.release(); glassMesh = null; damageGlassShown = true }
         fx.burst(boat.x, boat.y, 1f)
         blastFlash = 1f
         Audio.event(Audio.EV_EXPLODE, 1f, boat.x, boat.y)
@@ -803,8 +902,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun respawn() {
         wreckT = -1f; exploded = false
-        boat.x = -330f; boat.y = 380f; boat.heading = Math.toRadians(41.0).toFloat()
-        boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f; boat.z = 0f; boat.vz = 0f; boat.pitch = 0f; boat.pitchRate = 0f; boat.roll = 0f; boat.rollRate = 0f
+        boat.x = SPAWN_X; boat.y = SPAWN_Y; boat.heading = Math.toRadians(41.0).toFloat()
+        boat.resetMotion()
         findWater(true)
         restoreBoat()
         // the camera straight to its place behind the boat (it must not glide across the city from the wreck)
@@ -816,9 +915,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private fun restoreBoat() {
         damage.reset(); blast.clear()
-        for (i in chunkData.indices) { System.arraycopy(chunkOrig[i], 0, chunkData[i], 0, chunkData[i].size); chunkMeshes[i].update(chunkData[i]) }
-        attached.fill(true); dirtyChunk.clear()
-        glassOrig?.let { glassData = it.copyOf(); glassMesh?.release(); glassMesh = Mesh(glassData!!) }
+        val bo = bodyOrig; val bd = bodyData
+        if (bo != null && bd != null && dentedAny) { System.arraycopy(bo, 0, bd, 0, bo.size); bodyMesh?.update(bd) }
+        attached.fill(true); allAttached = true; dirtyChunk.clear(); dentedAny = false
+        glassOrig?.let { if (damageGlassShown) { glassMesh?.release(); glassMesh = Mesh(it); damageGlassShown = false } }
     }
 
     private fun drawBlast(vp: FloatArray) {
@@ -826,8 +926,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (blast.pieces.isNotEmpty()) {
             generic.use()
             for (pc in blast.pieces) {
-                val mesh = when (pc.mesh) { -1 -> cowlMesh; -2 -> engineMesh; else -> chunkMeshes.getOrNull(pc.mesh) } ?: continue
-                generic.mat4("uModel", pc.model()); mesh.draw()
+                generic.mat4("uModel", pc.model())
+                when (pc.mesh) {
+                    -1 -> cowlMesh?.draw(); -2 -> engineMesh?.draw()
+                    else -> if (pc.mesh < chunkFirst.size) bodyMesh?.drawRange(chunkFirst[pc.mesh], chunkCount[pc.mesh])
+                }
             }
         }
         val n = blast.build(blastData)
@@ -848,8 +951,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the height the camera must be at, at x, y, so it isn't inside a bridge: over the deck or under the arch,
      *  whichever it is nearer (decided once per bridge, so it doesn't flip-flop) */
     /** is (x, y, z) inside a bridge's stone (deck, arch, parapets, steps), with a margin m - no side effects */
-    private fun insideBridge(x: Float, y: Float, z: Float, m: Float): Boolean {
-        for (b in bridgeCol) {
+    private fun insideBridge(x: Float, y: Float, z: Float, m: Float): Boolean = insideBridgeIn(bridgeCol, x, y, z, m)
+    private fun insideBridgeIn(list: ArrayList<BridgeInst>, x: Float, y: Float, z: Float, m: Float): Boolean {
+        for (i in 0 until list.size) { val b = list[i]
             val dx = x - b.x; val dy = y - b.y
             if (abs(dx) > b.r || abs(dy) > b.r) continue
             val sh = b.shape
@@ -920,16 +1024,18 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** how far (0..1) the camera can go from the pivot towards `to` before it would enter a building */
     private fun armFree(px: Float, py: Float, pz: Float, qx: Float, qy: Float, qz: Float): Float {
         val len = hypot(qx - px, qy - py)
-        val n = max(2, (len / 0.3f).toInt())
+        val n = max(2, (len / 0.45f).toInt())
         for (k in 1..n) {
             val f = k / n.toFloat()
             if (f * len < 1.8f) continue                  // the boat's own footprint: it may be touching a wall
             val x = px + (qx - px) * f; val y = py + (qy - py) * f; val z = pz + (qz - pz) * f
-            if (!airClear(x, y, z, 0.45f)) return max(0f, (k - 1) / n.toFloat() - 0.6f / max(len, 0.1f))
+            if (!airClear(x, y, z, CAM_R)) return max(0f, (k - 1) / n.toFloat() - 0.35f / max(len, 0.1f))
         }
         return 1f
     }
     private var camSX = Float.NaN; private var camSY = 0f; private var camSZ = 0f
+    /** the lens' clearance: the near plane's corners (0.3 m ahead, up to ~0.6 m to the side) plus a little */
+    private val CAM_R = 0.75f
     private var camArm = 1f; private var camLift = 0f; private var camTouchT = -100f
 
     private fun waterGrid(half: Float, step: Float, hole: Float): FloatArray {
@@ -961,6 +1067,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun feedAudio(paused: Boolean) {
         Audio.paused = paused; Audio.menu = false
         Audio.master = Settings.volMaster; Audio.engineVol = Settings.volEngine; Audio.ambienceVol = Settings.volAmbience
+        Audio.boatMute = wreckT >= 0f || respawnHold > 0f
         Audio.engineOn = Controls.engineOn; Audio.throttle = Controls.throttle(); Audio.speed = abs(boat.surge)
         Audio.trim = Controls.trim; Audio.airborne = boat.airborne
         // rising off a wave the prop comes up (load drops), slamming down it bites hard again
@@ -1343,7 +1450,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
         // ---- simulate
         val wrecked = wreckT >= 0f
-        val thr = if (wrecked) 0f else Controls.throttle() * damage.power(); val st = if (wrecked) 0f else Controls.steer()
+        // no driving while wrecked, nor blind while the screen is black at the start
+        val noHelm = wrecked || respawnHold > 0f
+        val thr = if (noHelm) 0f else Controls.throttle() * damage.power(); val st = if (noHelm) 0f else Controls.steer()
         if (!paused) {
             boat.trim = Controls.trim
             boat.weatherWaves = if (Settings.liveWeather || Weather.override > 0) Weather.waveFactor() else 1f
@@ -1352,21 +1461,23 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.marsh = world.marsh(boat.x, boat.y)
             if (!wrecked) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
             // the hurt engine smokes from under its cover (or what's left of it)
-            run {
+            if (damage.hits >= 2 && !wrecked) {
                 val bmm = boatModel(); val e = objToWorld(bmm, -0.32f, 0f, if (damage.cowlLost) 0.6f else 1.0f)
                 val c = cos(boat.heading); val sn = sin(boat.heading)
-                if (!exploded) blast.engineSmoke(sdt, e[0], e[1], e[2], boat.surge * c - boat.sway * sn, boat.surge * sn + boat.sway * c, damage.health)
+                if (!exploded) blast.engineSmoke(sdt, e[0], e[1], e[2], boat.surge * c - boat.sway * sn, boat.surge * sn + boat.sway * c, damage.smokeHealth)
             }
-            val wv = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVec() else floatArrayOf(2.5f, 1.2f)
-            blast.update(sdt, wv[0], wv[1]) { x, y -> world.solid(x, y) }
-            for (sp in blast.splashes) { fx.burst(sp[0], sp[1], sp[2]); Audio.event(Audio.EV_SPLASH, 1f + sp[2] * 2f) }
-            blast.splashes.clear()
+            if (blast.active) {
+                val wv = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVec() else floatArrayOf(2.5f, 1.2f)
+                blast.update(sdt, wv[0], wv[1], solidFn)
+                for (sp in blast.splashes) { fx.burst(sp[0], sp[1], sp[2]); Audio.event(Audio.EV_SPLASH, 1f + sp[2] * 2f) }
+                blast.splashes.clear()
+            }
             // damage switched off in the settings: the boat is whole again, nothing smokes
-            if (!Settings.damage && wreckT < 0f && (damage.health < 100f || damage.glassBroken || attached.any { !it })) restoreBoat()
-            for (ci in dirtyChunk) chunkMeshes.getOrNull(ci)?.update(chunkData[ci])
+            if (!Settings.damage && wreckT < 0f && (damage.hits > 0 || !allAttached || damageGlassShown || dentedAny)) restoreBoat()
+            bodyData?.let { bd -> for (ci in dirtyChunk) bodyMesh?.updateRange(bd, chunkFirst[ci], chunkCount[ci]) }
             dirtyChunk.clear()
             damage.hitFlash = max(0f, damage.hitFlash - sdt * 1.5f)
-            GameState.health = damage.health; GameState.healthFlash = damage.hitFlash
+            GameState.hits = damage.hits; GameState.healthFlash = damage.hitFlash
             weed(sdt)
             advanceRipple(sdt)
             navigate(sdt)
@@ -1449,12 +1560,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camZ = max(bridgeClear(camX, camY, cz, floor), floor)
             // last check: the lens itself in clear air (with room for the near plane). If not - a pole, an eave, a
             // moored boat right there - pull in along the arm until it is, or rise straight above the boat.
-            if (!airClear(camX, camY, camZ, 0.4f)) {
+            if (!airClear(camX, camY, camZ, CAM_R)) {
                 var ok = false
                 var f = 0.9f
                 while (f > 0.15f) {
                     val qx = boat.x + (camX - boat.x) * f; val qy = boat.y + (camY - boat.y) * f; val qz = pz + (camZ - pz) * f + (1f - f) * 2.5f
-                    if (airClear(qx, qy, qz, 0.4f)) { camX = qx; camY = qy; camZ = qz; ok = true; break }
+                    if (airClear(qx, qy, qz, CAM_R)) { camX = qx; camY = qy; camZ = qz; ok = true; break }
                     f -= 0.1f
                 }
                 if (!ok) { camX = boat.x - cos(boat.heading) * 1.5f; camY = boat.y - sin(boat.heading) * 1.5f; camZ = boat.z + 5f
@@ -1699,7 +1810,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!exploded) {
             generic.mat4("uModel", bm)
             boatMesh?.draw()
-            for (i in chunkMeshes.indices) if (attached[i]) chunkMeshes[i].draw()
+            drawBodyRanges()
             if (!damage.cowlLost) cowlMesh?.draw()
             else engineMesh?.let { em ->
                 // the bare engine shaking on its mounts

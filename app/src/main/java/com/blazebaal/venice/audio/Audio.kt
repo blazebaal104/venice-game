@@ -43,6 +43,9 @@ object Audio {
     @Volatile var rain = 0f; @Volatile var wind = 0f
     /** weed wound round the prop (0..1): the engine labours, misfires, the blades chop through it */
     @Volatile var tangle = 0f
+    /** the player's boat is gone (wrecked, blown up, respawning): its engine and hull fall silent at once */
+    @Volatile var boatMute = false
+    private var boatG = 1f
     /** nearest ACTV pontoon: position and distance (they creak, the ropes groan, only near them) */
     @Volatile var pontoonX = 0f; @Volatile var pontoonY = 0f; @Volatile var pontoonD = 1e9f
     @Volatile var lx = 0f; @Volatile var ly = 0f; @Volatile var lyaw = 0f   // listener (camera) position + yaw
@@ -113,23 +116,38 @@ object Audio {
      *  noise), the long rolling rumble and the crackle of burning debris. */
     private var boomClip: Clip? = null
     private fun boom(): Clip = boomClip ?: run {
-        val r = java.util.Random(9); val n = (SR * 3.2f).toInt(); val pcm = FloatArray(n)
-        var lp1 = 0f; var lp2 = 0f; var ph = 0f
+        // no white-noise crack and no crackle (that read as fireworks): a soft-edged blast front, a deep falling
+        // thump, the WHOOMP of the fuel catching (dark noise swelling and opening up), the roar of the fireball
+        // burning for a couple of seconds, and the long rumble rolling off the buildings
+        val r = java.util.Random(9); val n = (SR * 4.5f).toInt(); val pcm = FloatArray(n)
+        var a1 = 0f; var a2 = 0f; var b1 = 0f; var b2 = 0f; var c1 = 0f; var c2 = 0f; var c3 = 0f; var ph = 0f; var rh = 0f
         for (i in 0 until n) {
             val t = i / SR.toFloat()
             val w = r.nextFloat() * 2f - 1f
-            lp1 += (w - lp1) * 0.06f; lp2 += (lp1 - lp2) * 0.05f
-            val crack = w * exp(-t * 60f) * 0.9f
-            val f = 28f + 45f * exp(-t * 4f); ph += 2 * PI.toFloat() * f / SR
-            val thump = sin(ph) * exp(-t * 2.2f) * 0.9f
-            val rumble = lp2 * 6f * exp(-t * 0.9f) * min(1f, t * 20f)
-            val body = lp1 * 2.2f * exp(-t * 3f)
-            val crackle = if (t > 0.3f && r.nextFloat() < 0.0016f * exp(-(t - 0.3f) * 0.8f) * 60f) (r.nextFloat() * 2f - 1f) * 0.5f else 0f
-            pcm[i] = crack + thump + rumble + body + crackle
+            // blast front: low-passed noise, 4 ms attack, gone in ~80 ms
+            a1 += (w - a1) * 0.18f; a2 += (a1 - a2) * 0.18f
+            val front = a2 * min(1f, t / 0.004f) * exp(-t * 28f) * 2.2f
+            // the thump: 70 Hz falling to 24 Hz
+            val f = 24f + 46f * exp(-t * 5f); ph += 2 * PI.toFloat() * f / SR
+            val thump = sin(ph) * min(1f, t / 0.006f) * exp(-t * 2.6f) * 1.1f
+            // whoomp: very dark noise whose filter opens over the first 0.35 s then closes
+            val open = 0.004f + 0.03f * exp(-((t - 0.3f) * (t - 0.3f)) / 0.05f)
+            b1 += (w - b1) * open; b2 += (b1 - b2) * open
+            val whoomp = b2 * 9f * min(1f, t / 0.05f) * exp(-t * 1.4f)
+            // fire roar: mid noise, slowly breathing, holding ~2.5 s
+            c1 += (w - c1) * 0.05f; c2 += (c1 - c2) * 0.05f
+            rh += 2 * PI.toFloat() * (1.3f + 0.6f * sin(t * 0.7f)) / SR
+            val roar = (c1 - c2 * 0.6f) * 1.3f * smoothIn(t, 0.1f, 0.5f) * exp(-max(0f, t - 1.2f) * 1.1f) * (0.75f + 0.25f * sin(rh))
+            // rumble: the deepest part, rolling away for seconds
+            c3 += (c2 - c3) * 0.02f
+            val rumble = c3 * 26f * min(1f, t * 8f) * exp(-t * 0.75f)
+            pcm[i] = front + thump + whoomp + roar + rumble
         }
+        // a soft limiter instead of hard peaks
         var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
-        Clip(SR, ShortArray(n) { (pcm[it] / mx * 30000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { boomClip = it }
+        Clip(SR, ShortArray(n) { (kotlin.math.tanh(pcm[it] / mx * 1.6f) / kotlin.math.tanh(1.6f) * 30000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { boomClip = it }
     }
+    private fun smoothIn(t: Float, a: Float, b: Float): Float { val x = ((t - a) / (b - a)).coerceIn(0f, 1f); return x * x * (3f - 2f * x) }
     /** a windscreen bursting: a sharp crunch, then the shards tinkling down */
     private var glassClip: Clip? = null
     private fun glass(): Clip = glassClip ?: run {
@@ -398,8 +416,7 @@ object Audio {
             }
             EV_EXPLODE -> {
                 val pg = pan(e[2], e[3])
-                play(boom(), 1.0f, 1f, floatArrayOf(pg[0], pg[1], 1f), lp = 16000f, send = 0.7f)
-                play(pick("clank", 2), 0.5f, 0.6f, pg, 0.12f, lp = 5000f, send = 0.5f)
+                play(boom(), 1.0f, 1f, floatArrayOf(pg[0], pg[1], 1f), lp = 9000f, send = 0.75f)
             }
             EV_GLASS -> { val pg = pan(e[2], e[3]); play(glass(), 0.7f, rr(0.95f, 1.05f), floatArrayOf(pg[0], pg[1], 1f), lp = 16000f, send = 0.35f) }
             EV_THUNDER -> thunder()
@@ -512,7 +529,9 @@ object Audio {
     private fun renderBlock(L: FloatArray, R: FloatArray) {
         val dt = 1f / SR
         val targetFade = if (paused || menu) 0.0f else 1f
-        val spd = speed; val on = engineOn; val thr = if (on) abs(throttle) else 0f
+        val mute = boatMute
+        val spd = if (mute) 0f else speed; val on = engineOn && !mute; val thr = if (on) abs(throttle) else 0f
+        if (mute && boatG < 0.01f) rpm = 0f
         val sp = (spd / 39f).coerceIn(0f, 1f)
         val load = (1f - (spd / 38f).coerceIn(0f, 1f)) * thr               // pushing hard at low speed = load
         val trimFree = 1f + 0.12f * trim                                     // trimmed out revs a little higher
@@ -660,6 +679,8 @@ object Audio {
             w *= mv
             hullLap?.let { w += it.next(1f) * (1f - sp * 4f).coerceIn(0f, 1f) * (0.5f + 5f * waveAmp) * amb }
             lap?.let { w += it.next(1f) * nearLand * (1f - sp * 3f).coerceIn(0f, 1f) * 0.7f * amb }
+            boatG += ((if (mute) 0f else 1f) - boatG) * 0.003f
+            e *= boatG; w *= boatG
             var sl = e + w; var sr = e + w
             // ---------------- ACTV boats
             for (bv in boatVoices.values) {
