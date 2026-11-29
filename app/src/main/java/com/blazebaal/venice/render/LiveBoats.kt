@@ -71,7 +71,7 @@ class LiveBoats(private val world: WorldMap) {
     private var plan: FleetPlan? = null
     private var planFrom: Any? = null
     private var simClock = 0f
-    private var publishClock = 0f
+    private var publishClock = 0f; private var mapClock = 0f
     private val tmp2 = FloatArray(2)
     private val pose = FloatArray(9); private val look = FloatArray(9)
     private var time = 0f
@@ -105,7 +105,7 @@ class LiveBoats(private val world: WorldMap) {
         time += dt; this.camX = camX; this.camY = camY
         val wall = System.nanoTime(); val gap = if (lastWallNs == 0L) 0f else (wall - lastWallNs) / 1e9f; lastWallNs = wall
         val wdt = min(gap, 0.25f)
-        if (gap > 1.5f) catchUp()
+        if (gap > 1.5f) catchUp(gap)
         if (!Vaporetti.enabled) { boats.clear(); list.clear(); publish(); return }
         ensurePlan()
         // every boat is a trip of today's timetable on its planned route; ACTV's live positions only say which boat
@@ -115,8 +115,7 @@ class LiveBoats(private val world: WorldMap) {
         for (b in boats.values) {
             if (b.tEff.isNaN()) continue
             val target = now - b.delay
-            if (abs(target - b.tEff) > 240f) b.tEff = target
-            else b.tEff += wdt * (1f + (target - b.tEff) / 25f).coerceIn(0f, 2f)
+            b.tEff = target - gapAfter(target - b.tEff, wdt)
         }
         simClock -= wdt
         if (simClock <= 0f) { simClock = 2f; schedule() }        // ACTV reports every 15 s: matching more often is wasted
@@ -128,6 +127,8 @@ class LiveBoats(private val world: WorldMap) {
         smoke(dt, camX, camY)
         publishClock -= wdt
         if (publishClock <= 0f) { publishClock = 0.05f; publish() }      // collisions, minimap, audio: 20 Hz is plenty
+        mapClock -= wdt
+        if (mapClock <= 0f) { mapClock = 0.2f; publishMap(now) }
     }
 
     // ================================================================ the plan
@@ -326,7 +327,6 @@ class LiveBoats(private val world: WorldMap) {
             if (b.tEff.isNaN()) b.tEff = now - b.delay
         }
         boats.values.removeAll { it.id !in alive }
-        publishMap(now, live)
     }
 
     // ================================================================ the boat on its route
@@ -440,11 +440,21 @@ class LiveBoats(private val world: WorldMap) {
     }
 
     // ================================================================ the map: every trip, moving, even while nothing renders
-    private class MapSnap(val plan: FleetPlan, val trips: List<FleetPlan.Trip>, val delay: Map<String, Float>, val shown: Set<String>, val live: Boolean)
-    private fun publishMap(now: Float, live: Boolean) {
+    /** The full-screen map and the minimap show the same boats: the ones the game has on the water. The map is
+     *  only open while the game is frozen behind it, so each boat is carried on from where it really was - its
+     *  timetable time going on by the same law as in the game (catching up on a delay gradually), its offset from
+     *  the planned line (traffic, a pontoon queue) kept - until the game runs again. */
+    private class MapBoat(val trip: FleetPlan.Trip, val tEff: Float, val target: Float, val offX: Float, val offY: Float, val line: String, val head: String)
+    private class MapSnap(val plan: FleetPlan, val boats: List<MapBoat>, val atNs: Long)
+    private fun publishMap(now: Float) {
         val p = plan ?: return
-        val active = p.trips.filter { now >= it.start - 600 && now <= it.end + 600 }
-        mapSnap = MapSnap(p, active, boats.mapValues { it.value.delay }, boats.keys.toHashSet(), live)
+        val out = ArrayList<MapBoat>(list.size)
+        for (b in list) {
+            val tr = b.trip ?: continue
+            if (b.tEff.isNaN() || p.pose(tr, b.tEff, pose) < 0) continue
+            out.add(MapBoat(tr, b.tEff, now - b.delay, b.px - pose[0], b.py - pose[1], b.line, b.head))
+        }
+        mapSnap = MapSnap(p, out, System.nanoTime())
     }
 
     // ================================================================ effects: exhaust smoke and foam trails
@@ -710,12 +720,24 @@ class LiveBoats(private val world: WorldMap) {
 
     /** the app was away or a page was open: the fleet has kept its timetable time on the wall clock, so it only
      *  needs the trails and smoke of where it was cleared */
-    private fun catchUp() {
+    private fun catchUp(gap: Float) {
         val now = secsNow()
-        for (b in boats.values) if (!b.tEff.isNaN()) b.tEff = now - b.delay
+        val p = plan
+        for (b in boats.values) {
+            b.trailCount = 0; b.lastH = Float.NaN
+            if (b.tEff.isNaN()) continue
+            val target = now - b.delay
+            b.tEff = target - gapAfter(target - gap - b.tEff, gap)
+            // near boats too (they used to sail flat out from where they had stopped): straight onto their route at
+            // that time, heading and speed included; the driver picks up from there
+            val tr = b.trip ?: continue
+            if (p == null || p.pose(tr, b.tEff, pose) < 0) { b.visible = false; b.drv.trip = null; continue }
+            b.x = pose[0]; b.y = pose[1]; b.h = pose[2]; b.speed = pose[3]; b.yawV = 0f
+            b.offX = 0f; b.offY = 0f; b.blockT = 0f
+            b.drv.trip = null; b.visible = false               // the driver starts fresh on its next step
+        }
         smokeN = 0
-        for (b in boats.values) { b.trailCount = 0; b.lastH = Float.NaN }
-        simClock = 0f
+        simClock = 0f; mapClock = 0f
     }
 
     fun shutdown() { plan?.shutdown() }
@@ -747,19 +769,27 @@ class LiveBoats(private val world: WorldMap) {
             // 5 times a second is plenty for dots moving a few metres a second on a city map
             val ms = System.currentTimeMillis(); if (ms - mapAt < 200L) return mapLast
             mapAt = ms
-            val c = Calendar.getInstance()
-            val now = c.get(Calendar.HOUR_OF_DAY) * 3600 + c.get(Calendar.MINUTE) * 60 + c.get(Calendar.SECOND) + c.get(Calendar.MILLISECOND) / 1000f
-            val out = ArrayList<Marker>()
-            for (t in sn.trips) {
-                if (now < t.start - 300 || now > t.end + 300) continue
-                val shown = t.id in sn.shown
-                if (sn.live && !shown) continue
-                val st = sn.plan.pose(t, now - (sn.delay[t.id] ?: 0f), mapPose)
-                if (st < 0) continue
-                out.add(Marker(mapPose[0], mapPose[1], mapPose[2], t.line, t.head))
+            val el = ((System.nanoTime() - sn.atNs) / 1e9f).coerceAtLeast(0f)
+            val keep = exp(-el / 6f)                      // the offset from the line fades as the boat would rejoin it
+            val out = ArrayList<Marker>(sn.boats.size)
+            for (mb in sn.boats) {
+                val target = mb.target + el
+                val t = target - gapAfter(mb.target - mb.tEff, el)
+                if (sn.plan.pose(mb.trip, t, mapPose) < 0) continue
+                out.add(Marker(mapPose[0] + mb.offX * keep, mapPose[1] + mb.offY * keep, mapPose[2], mb.line, mb.head))
             }
             mapLast = out
             return out
+        }
+        /** How far behind its timetable time (s) a boat still is `dt` seconds on, starting `gap` behind: a long way
+         *  off it simply jumps; otherwise it runs up to twice as fast (or waits) until it is within 25 s, then
+         *  closes the rest exponentially. The game and the map both move boats by this. */
+        fun gapAfter(gap: Float, dt: Float): Float {
+            if (abs(gap) > 240f) return 0f
+            var g = gap; var t = dt
+            if (g > 25f) { val d = min(t, g - 25f); g -= d; t -= d }
+            else if (g < -25f) { val d = min(t, -25f - g); g += d; t -= d }
+            return g * exp(-t / 25f)
         }
         /** x, y, speed, kind, docked, rpm, heading, id, throttle command - for the audio engine */
         @Volatile var audio: List<FloatArray> = emptyList()
