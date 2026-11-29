@@ -311,6 +311,9 @@ uniform sampler2D uAtlas; uniform sampler2D uSign; uniform vec4 uSignRect;
 uniform float uFadeDist;     // > 0: dissolve out (dithered) towards this distance - vegetation and close-up detail
 uniform float uPaintOn; uniform vec4 uPaint[6];
 uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
+// the player's boat's damage, per pixel: up to 8 marks in the boat's own coordinates (uDentInv: world -> boat).
+// uDent: centre xyz, crumple radius; uDentB: depth, seed, scratch length, scratch direction (+1 / -1 along x)
+uniform int uDentN; uniform vec4 uDent[8]; uniform vec4 uDentB[8]; uniform mat4 uDentInv;
 out vec4 o;
 void main() {
     if (vW.z < uClipZ) discard;
@@ -374,6 +377,49 @@ void main() {
     } else {
         alb = A.yzw; float gloss = -m - 1.0; rough = mix(0.85, 0.12, clamp(gloss, 0.0, 1.0)); f0 = gloss > 0.6 ? 0.08 : 0.04;
         alb *= 0.93 + 0.14 * noise(vW.xy * 3.1 + vW.z * 2.7);
+        if (uDentN > 0) {
+            vec3 op = (uDentInv * vec4(vW, 1.0)).xyz;
+            float h = 0.0; float hollow = 0.0; float scr = 0.0;
+            for (int i = 0; i < 8; i++) {
+                if (i >= uDentN) break;
+                vec4 D = uDent[i]; vec4 B = uDentB[i];
+                vec3 q = op - D.xyz;
+                // the crumple: a hollow folded into creases across the blow
+                float d = length(vec3(q.x, q.y, q.z * 1.3));
+                if (d < D.w) {
+                    float f = 1.0 - d / D.w; float bowl = f * f * (3.0 - 2.0 * f);
+                    // accordion folds (sharp creases, a little warped), like a hull pushed in along its length
+                    float warp = (noise(vec2(q.x * 6.0 + B.y, q.z * 6.0)) - 0.5) * 0.096;
+                    float fold = 0.5 - abs(sin((q.x + q.z * 0.35 + warp) * 22.0 + B.y));
+                    h -= B.x * (bowl + 0.45 * fold * f);
+                    hollow = max(hollow, bowl);
+                }
+                // the scrape: fine scratches through the paint, running along the hull from the blow, fading out
+                float along = q.x * B.w;
+                if (along > -0.04 && along < B.z && abs(q.y) < 0.9) {
+                    float t = clamp(along / B.z, 0.0, 1.0);
+                    float zz = q.z - along * 0.05 * sin(B.y);
+                    float band = 0.12 * (1.0 - 0.55 * t) + 0.02;
+                    if (abs(zz) < band) {
+                        float k = zz * 70.0 + (noise(vec2(op.x * 5.0, B.y)) - 0.5) * 2.5;
+                        float li = floor(k);
+                        float line = 1.0 - smoothstep(0.06, 0.2, abs(fract(k) - 0.5));
+                        line *= step(0.4, hash21(vec2(li, B.y)));                                 // some lines missing
+                        line *= smoothstep(0.25, 0.55, noise(vec2(op.x * 9.0, li * 3.1 + B.y)));     // broken along
+                        scr = max(scr, line * (1.0 - t * t) * smoothstep(band, band * 0.5, abs(zz)));
+                    }
+                }
+            }
+            // through the paint: a dark primer grey on light paint, the pale gelcoat under dark or coloured paint
+            float lum = dot(alb, vec3(0.3, 0.55, 0.15));
+            alb = mix(alb, lum > 0.25 ? vec3(0.07, 0.068, 0.064) : vec3(0.55, 0.53, 0.5), scr * 0.9);
+            rough = mix(rough, 0.85, max(scr, hollow * 0.6));
+            alb *= 1.0 - 0.35 * hollow;
+            // the creases lit per pixel (the height's slope turned into a normal; boat coordinates x1.44 = metres)
+            vec3 dpx = dFdx(vW), dpy = dFdy(vW); float hx = dFdx(h) * 1.44, hy = dFdy(h) * 1.44;
+            vec3 r1 = cross(dpy, n), r2 = cross(n, dpx); float det = dot(dpx, r1);
+            if (abs(det) > 1e-12) n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2) * 1.6);
+        }
     }
     float wet = smoothstep(0.5, -0.05, vW.z);
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet); rough = mix(rough, 0.25, wet);

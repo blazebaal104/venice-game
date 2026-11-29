@@ -62,7 +62,7 @@ object Audio {
     /** a gull calling at x, y (the birds you see) */
     const val EV_GULL = 10f
     const val EV_SWALLOW = 24f
-    const val EV_EXPLODE = 25f; const val EV_GLASS = 26f
+    const val EV_EXPLODE = 25f; const val EV_GLASS = 26f; const val EV_CRASH = 27f
     /** a button: 1 = tap, 2 = back (lower) - plays even over the menus and pause */
     const val EV_UI = 11f
 
@@ -80,7 +80,7 @@ object Audio {
         if (ctx != null) appCtx = ctx.applicationContext
         if (thread != null) return
         running = true
-        thread = Thread({ try { if (bank.isEmpty()) appCtx?.let { loadBank(it) }; loop() } catch (_: Throwable) { } }, "audio").apply { priority = Thread.MAX_PRIORITY - 1; isDaemon = true; start() }
+        thread = Thread({ try { if (bank.isEmpty()) appCtx?.let { loadBank(it) }; boom(); crash(); glass(); loop() } catch (_: Throwable) { } }, "audio").apply { priority = Thread.MAX_PRIORITY - 1; isDaemon = true; start() }
     }
     fun stop() { running = false; thread?.join(300); thread = null }
 
@@ -115,6 +115,42 @@ object Audio {
     /** An explosion: the crack of the blast, the deep thump that follows (a falling low tone under filtered
      *  noise), the long rolling rumble and the crackle of burning debris. */
     private var boomClip: Clip? = null
+    /** The fatal crash itself: the hull caving in (a heavy low thud, fibreglass and wood cracking - low, splintery
+     *  snaps, nothing tinkly), the tank rupturing and the fuel catching with a deep WHUMP that swells into a roar. */
+    private var crashClip: Clip? = null
+    private fun crash(): Clip = crashClip ?: run {
+        val r = java.util.Random(17); val n = (SR * 3.6f).toInt(); val pcm = FloatArray(n)
+        var a1 = 0f; var a2 = 0f; var b1 = 0f; var b2 = 0f; var c1 = 0f; var c2 = 0f; var ph = 0f
+        for (i in 0 until n) {
+            val t = i / SR.toFloat(); val w = r.nextFloat() * 2f - 1f
+            // the hit: a dark noise slam and a 55 -> 30 Hz body thud
+            a1 += (w - a1) * 0.12f; a2 += (a1 - a2) * 0.12f
+            val slam = a2 * min(1f, t / 0.003f) * exp(-t * 18f) * 2.6f
+            val f = 30f + 25f * exp(-t * 9f); ph += 2 * PI.toFloat() * f / SR
+            val thud = sin(ph) * min(1f, t / 0.004f) * exp(-t * 5f) * 1.0f
+            // the ignition: 0.28 s in, a swelling WHUMP (very low noise opening up) and the fire taking hold
+            val ti = t - 0.28f
+            var whump = 0f; var roar = 0f
+            if (ti > 0f) {
+                val open = 0.003f + 0.035f * exp(-((ti - 0.18f) * (ti - 0.18f)) / 0.03f)
+                b1 += (w - b1) * open; b2 += (b1 - b2) * open
+                whump = b2 * 10f * min(1f, ti / 0.06f) * exp(-ti * 1.6f)
+                c1 += (w - c1) * 0.06f; c2 += (c1 - c2) * 0.06f
+                roar = (c1 - c2 * 0.5f) * 0.9f * min(1f, ti / 0.4f) * exp(-max(0f, ti - 0.8f) * 1.3f)
+            }
+            pcm[i] = slam + thud + whump + roar
+        }
+        // the hull breaking up: low splintering cracks in the first 0.4 s (band-limited bursts, 250-1200 Hz)
+        repeat(26) {
+            val t0 = r.nextFloat().pow(1.8f) * 0.45f; val fc = 250f + r.nextFloat() * 950f
+            val a = 0.55f * exp(-t0 * 4f) * (0.4f + r.nextFloat()); val len = (SR * (0.025f + r.nextFloat() * 0.05f)).toInt(); val i0 = (t0 * SR).toInt()
+            var lp = 0f; var lp2 = 0f; val k = coef(fc)
+            for (q in 0 until len) { val i = i0 + q; if (i >= n) break; val x = r.nextFloat() * 2f - 1f; lp += (x - lp) * k; lp2 += (lp - lp2) * k * 0.6f
+                pcm[i] += (lp - lp2) * a * 4f * exp(-q / (len * 0.3f)) }
+        }
+        var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
+        Clip(SR, ShortArray(n) { (kotlin.math.tanh(pcm[it] / mx * 1.5f) / kotlin.math.tanh(1.5f) * 30000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { crashClip = it }
+    }
     private fun boom(): Clip = boomClip ?: run {
         // no white-noise crack and no crackle (that read as fireworks): a soft-edged blast front, a deep falling
         // thump, the WHOOMP of the fuel catching (dark noise swelling and opening up), the roar of the fireball
@@ -418,6 +454,7 @@ object Audio {
                 val pg = pan(e[2], e[3])
                 play(boom(), 1.0f, 1f, floatArrayOf(pg[0], pg[1], 1f), lp = 9000f, send = 0.75f)
             }
+            EV_CRASH -> { val pg = pan(e[2], e[3]); play(crash(), 1.0f, 1f, floatArrayOf(pg[0], pg[1], 1f), lp = 9000f, send = 0.6f) }
             EV_GLASS -> { val pg = pan(e[2], e[3]); play(glass(), 0.7f, rr(0.95f, 1.05f), floatArrayOf(pg[0], pg[1], 1f), lp = 16000f, send = 0.35f) }
             EV_THUNDER -> thunder()
         }

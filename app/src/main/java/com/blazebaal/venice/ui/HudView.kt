@@ -197,6 +197,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (GameState.wrecked) { drawWasted(); ink.dp = base; return }
         drawSpeedStreaks()
         drawSpeedo()
+        if (Settings.damage) drawHull()
         drawMinimap()
         drawTopCentre()
         drawTopRight()
@@ -262,13 +263,20 @@ class HudView(ctx: Context) : View(ctx) {
 
     /** The crashes so far: five dots under the speedo, grey, each real crash turns one red (flashing white as it
      *  does); the last one left pulses. */
-    private fun drawHull(cx: Float, cy: Float, r: Float) {
+    /** the damage panel: a small glass card under the speedometer (and under the FPS line), "DANNI" over five
+     *  dots - red for every major crash counted, the newest flashing; with four, the last grey one pulses */
+    private fun drawHull() {
         val n = GameState.hits.coerceIn(0, 5)
         val t = (System.nanoTime() / 1e9).toFloat()
-        val rr = 4.2f * s; val gap = 12.5f * s
-        val y = cy + r + 11 * s
+        val left = margin; val top = margin + 128 * s
+        val w = 96 * s; val h = 36 * s
+        ink.glass(RectF(left, top, left + w, top + h), 10 * s)
+        ink.label("DANNI", left + 10 * s, top + 13 * s, 9f, if (n >= 4) Color.rgb(255, 120, 110) else Theme.TEXT_DIM, spacing = 0.18f)
+        ink.label("$n/5", left + w - 10 * s, top + 13 * s, 9f, Theme.TEXT_FAINT, Paint.Align.RIGHT)
+        val rr = 4.6f * s; val gap = 16.5f * s
+        val y = top + 25 * s
         for (k in 0 until 5) {
-            val x = cx + (k - 2) * gap
+            val x = left + w / 2 + (k - 2) * gap
             val hit = k < n
             ink.fill.style = Paint.Style.FILL
             var col = if (hit) Color.rgb(232, 48, 40) else Color.argb(110, 200, 200, 200)
@@ -284,7 +292,6 @@ class HudView(ctx: Context) : View(ctx) {
     private fun drawSpeedo() {
         val ctr = speedoC(); val r = 48 * s
         ink.glassCircle(ctr.x, ctr.y, r)
-        if (Settings.damage) drawHull(ctr.x, ctr.y, r)
         // dial: 240 degree sweep, ticks every 10 km/h, progress arc
         val a0 = 150f; val sweep = 240f; val maxKmh = 150f
         ink.rect.set(ctr.x - r + 7 * s, ctr.y - r + 7 * s, ctr.x + r - 7 * s, ctr.y + r - 7 * s)

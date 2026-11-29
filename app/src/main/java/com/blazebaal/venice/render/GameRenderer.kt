@@ -553,60 +553,48 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         floatArrayOf(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14])
     private fun boatVel(): FloatArray { val c = cos(boat.heading); val sn = sin(boat.heading); return floatArrayOf(boat.surge * c - boat.sway * sn, boat.surge * sn + boat.sway * c) }
 
-    /** A dent where the hull hit (object coordinates: x along the boat 0..4.5, y across): the hull pushed in, its
-     *  faces re-lit so the hollow shows; round it the paint scraped through in streaks along the hull and grimed
-     *  with dirt. Only the touched sections go back to the GPU. */
+    /** A dent where the hull hit (object coordinates: x along the boat 0..4.5, y across). The look - the crumpled
+     *  hollow, its creases catching the light, the paint scratched through in fine lines along the hull - is drawn
+     *  per pixel by the boat's shader from the list of marks (per-vertex paint was blotchy at the hull's 3 cm
+     *  triangles); the hull itself is only pushed in a little so the outline is bent too. */
+    private val dents = FloatArray(8 * 8); private var dentN = 0
     private var dentedAny = false
-    private fun dent(ox: Float, oy: Float, depth: Float) {
+    private fun dent(ox: Float, oy: Float, depth: Float, along: Float, speed: Float) {
+        // the mark: oldest replaced once there are eight
+        val k = if (dentN < 8) dentN++ else { System.arraycopy(dents, 8, dents, 0, 7 * 8); 7 }
+        val r = if (depth > 0.03f) 0.28f + depth * 1.6f else 0f
+        val o = k * 8
+        dents[o] = ox; dents[o + 1] = oy; dents[o + 2] = 0.5f; dents[o + 3] = r
+        dents[o + 4] = depth; dents[o + 5] = (ox * 17.3f + oy * 31.1f + dentN * 5.7f) % 6.283f
+        dents[o + 6] = 0.35f + depth * 4f + speed * 0.05f; dents[o + 7] = along
+        if (r <= 0f) return
         val a = bodyData ?: return
-        val r = 0.38f + depth * 0.5f; val rw = r * 2.2f
         val inX = 2.22f - ox; val inY = -oy; val il = max(1e-3f, hypot(inX, inY))
+        val ux = inX / il; val uy = inY / il
         for (ci in chunkFirst.indices) {
-            val c = chunkCentres[ci]; if (abs(c[0] - ox) > rw + 1.3f || abs(c[1] - oy) > rw + 1.3f) continue
+            val c = chunkCentres[ci]; if (abs(c[0] - ox) > r + 1.3f || abs(c[1] - oy) > r + 1.3f) continue
             val first = chunkFirst[ci]; val n = chunkCount[ci]
             var changed = false
-            var tri = first
-            while (tri < first + n) {
-                var moved = false
-                for (v in 0 until 3) {
-                    val i = (tri + v) * STRIDE
-                    val dx = a[i] - ox; val dy = a[i + 1] - oy; val dz = a[i + 2] - 0.55f
-                    val d = sqrt(dx * dx + dy * dy + dz * dz * 0.5f)
-                    if (d >= rw) continue
-                    val f = (1f - d / r).coerceAtLeast(0f)
-                    if (f > 0f) { a[i] += inX / il * depth * f * f; a[i + 1] += inY / il * depth * f * f; moved = true }
-                    // the paint: scraped through in long streaks (dark on the white sides, pale on the dark parts),
-                    // dirty grey-brown round the blow
-                    val w = 1f - d / rw
-                    val streak = sin(a[i] * 41f + floor(a[i + 2] * 26f) * 2.3f) > 0.55f - w * 0.4f
-                    val lum = (a[i + 9] + a[i + 10] + a[i + 11]) / 3f
-                    if (streak && w > 0.25f) {
-                        val k = (w * 1.1f).coerceAtMost(0.9f)
-                        if (lum > 0.45f) { a[i + 9] += (0.20f - a[i + 9]) * k; a[i + 10] += (0.18f - a[i + 10]) * k; a[i + 11] += (0.16f - a[i + 11]) * k }
-                        else { a[i + 9] += (0.62f - a[i + 9]) * k * 0.6f; a[i + 10] += (0.6f - a[i + 10]) * k * 0.6f; a[i + 11] += (0.56f - a[i + 11]) * k * 0.6f }
-                    } else {
-                        val k = w * 0.45f
-                        a[i + 9] *= 1f - k * 0.45f; a[i + 10] *= 1f - k * 0.5f; a[i + 11] *= 1f - k * 0.6f
-                    }
-                    changed = true
-                }
-                if (moved) {
-                    // the face's own normal (flat): the dent catches the light
-                    val i0 = tri * STRIDE; val i1 = i0 + STRIDE; val i2 = i1 + STRIDE
-                    val ux = a[i1] - a[i0]; val uy = a[i1 + 1] - a[i0 + 1]; val uz = a[i1 + 2] - a[i0 + 2]
-                    val vx = a[i2] - a[i0]; val vy = a[i2 + 1] - a[i0 + 1]; val vz = a[i2 + 2] - a[i0 + 2]
-                    var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx
-                    val nl = sqrt(nx * nx + ny * ny + nz * nz)
-                    if (nl > 1e-9f) {
-                        nx /= nl; ny /= nl; nz /= nl
-                        if (nx * a[i0 + 3] + ny * a[i0 + 4] + nz * a[i0 + 5] < 0f) { nx = -nx; ny = -ny; nz = -nz }
-                        for (q in intArrayOf(i0, i1, i2)) { a[q + 3] = nx; a[q + 4] = ny; a[q + 5] = nz }
-                    }
-                }
-                tri += 3
+            for (v in first until first + n) {
+                val i = v * STRIDE
+                val dx = a[i] - ox; val dy = a[i + 1] - oy; val dz = a[i + 2] - 0.5f
+                val d = sqrt(dx * dx + dy * dy + dz * dz * 1.7f)
+                if (d >= r) continue
+                val f = 1f - d / r; val push = depth * 0.6f * f * f * (3f - 2f * f)
+                a[i] += ux * push; a[i + 1] += uy * push; changed = true
             }
             if (changed) { dirtyChunk.add(ci); dentedAny = true }
         }
+    }
+    /** the marks for the boat's shader (with the world -> boat transform), or none */
+    private fun dentUniforms(bm: FloatArray?) {
+        val p = generic
+        if (bm == null || dentN == 0 || !Settings.damage) { p.i("uDentN", 0); return }
+        p.i("uDentN", dentN)
+        val a = FloatArray(dentN * 4); val b = FloatArray(dentN * 4)
+        for (k in 0 until dentN) { for (j in 0 until 4) { a[k * 4 + j] = dents[k * 8 + j]; b[k * 4 + j] = dents[k * 8 + 4 + j] } }
+        glUniform4fv(p.loc("uDent"), dentN, a, 0); glUniform4fv(p.loc("uDentB"), dentN, b, 0)
+        p.mat4("uDentInv", Mat4.invert(bm))
     }
 
     /** the windscreen breaking where it was hit: holes punched through, the glass round them crazed white */
@@ -655,7 +643,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val sev = damage.severity(boat.impact, boat.impactKind, boat.impactHeadOn)
         val ox = boat.impactLX / Boat.SCALE + 2.22f; val oy = boat.impactLY / Boat.SCALE
         // every knock harder than a nudge leaves its mark on the paint, the hard ones a dent
-        if (sev > 2.5f) dent(ox, oy, if (sev > 6.5f) min(0.2f, 0.06f + sev * 0.008f) else 0.02f)
+        // scratches trail away from the blow the way the obstacle slid along the hull (to the stern going ahead)
+        val alongDir = if (boat.surge >= 0f) -1f else 1f
+        if (sev > 2.5f) dent(ox, oy, if (sev > 6.5f) min(0.16f, 0.07f + sev * 0.005f) else 0.012f, alongDir, boat.impact)
         val counted = damage.hit(boat.impact, boat.impactKind, boat.impactHeadOn, time.toDouble())
         if (!counted) return
         val wp = objToWorld(bm, ox, oy, 0.6f)
@@ -689,6 +679,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         wreckT = 0f; exploded = false; hulkWet = false
         // the place the boat comes back at: loaded (at full detail) while the crash plays
         streamer.hold = floatArrayOf(SPAWN_X, SPAWN_Y)
+        // the fatal blow: the hull caving in and the fuel going up
+        Audio.event(Audio.EV_CRASH, 1f, boat.x, boat.y)
         val v = boatVel(); val s = boat.impact
         val c = cos(boat.heading); val sn = sin(boat.heading)
         val nx = boat.impactNx; val ny = boat.impactNy
@@ -711,7 +703,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         // the bow (and whatever the blow reached) crumples off straight away
         val ox = boat.impactLX / Boat.SCALE + 2.22f; val oy = boat.impactLY / Boat.SCALE
-        dent(ox, oy, 0.3f)
+        dent(ox, oy, 0.3f, if (boat.surge >= 0f) -1f else 1f, s)
         for (ci in chunkBin.indices) {
             val b = chunkBin[ci]; val cc = chunkCentres[ci]
             if (b[0] == 3 && head > 0.35f || hypot(cc[0] - ox, cc[1] - oy) < 0.9f) detach(ci, nx, ny, 2f + s * 0.25f, 1f + rnd.nextFloat() * 4f + max(0f, hvz) * 0.6f, if (rnd.nextFloat() < 0.4f) 3f else 0f)
@@ -917,7 +909,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         damage.reset(); blast.clear()
         val bo = bodyOrig; val bd = bodyData
         if (bo != null && bd != null && dentedAny) { System.arraycopy(bo, 0, bd, 0, bo.size); bodyMesh?.update(bd) }
-        attached.fill(true); allAttached = true; dirtyChunk.clear(); dentedAny = false
+        attached.fill(true); allAttached = true; dirtyChunk.clear(); dentedAny = false; dentN = 0
         glassOrig?.let { if (damageGlassShown) { glassMesh?.release(); glassMesh = Mesh(it); damageGlassShown = false } }
     }
 
@@ -1473,7 +1465,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 blast.splashes.clear()
             }
             // damage switched off in the settings: the boat is whole again, nothing smokes
-            if (!Settings.damage && wreckT < 0f && (damage.hits > 0 || !allAttached || damageGlassShown || dentedAny)) restoreBoat()
+            if (!Settings.damage && wreckT < 0f && (damage.hits > 0 || !allAttached || damageGlassShown || dentedAny || dentN > 0)) restoreBoat()
             bodyData?.let { bd -> for (ci in dirtyChunk) bodyMesh?.updateRange(bd, chunkFirst[ci], chunkCount[ci]) }
             dirtyChunk.clear()
             damage.hitFlash = max(0f, damage.hitFlash - sdt * 1.5f)
@@ -1810,7 +1802,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!exploded) {
             generic.mat4("uModel", bm)
             boatMesh?.draw()
+            dentUniforms(bm)
             drawBodyRanges()
+            dentUniforms(null)
             if (!damage.cowlLost) cowlMesh?.draw()
             else engineMesh?.let { em ->
                 // the bare engine shaking on its mounts
