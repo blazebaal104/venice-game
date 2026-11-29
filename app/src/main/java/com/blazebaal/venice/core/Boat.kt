@@ -47,9 +47,12 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     var contact = 0; private set
     /** a new impact (m/s into the obstacle) and what it hit; consumed by the renderer for effects and HUD texts */
     var impact = 0f; var impactKind = 0
+    /** how square-on the last impact was: 1 bow straight into it, 0 a glancing blow */
+    var impactHeadOn = 0f
     /** seconds spent scraping along a quay at speed */
     var scrape = 0f; private set
     private var impactCooldown = 0f
+    private var lastHeadOn = 0f
     var time = 0f
     private val posts = ArrayList<FloatArray>()
     private val pierBoxes = ArrayList<FloatArray>(); private val pierPolys = ArrayList<FloatArray>()
@@ -223,6 +226,19 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             val vx = surge * c - sway * s; val vy = surge * s + sway * c
             val vn = vx * nx + vy * ny
             if (vn < 0) {
+                if (-vn > hit) {
+                    // how square the bow met it; a hard hit square-on throws the hull up the wall (bow already up:
+                    // it climbs; bow down: it digs in and the stern kicks up)
+                    val headOn = (-(nx * c + ny * s)).coerceIn(0f, 1f)
+                    lastHeadOn = headOn
+                    if (-vn > 4f && headOn > 0.45f && iter == 0) {
+                        val kick = (-vn - 4f) * headOn
+                        if (pitch >= -0.03f) { pitchRate += 0.11f * kick; vz += 0.16f * kick } else { pitchRate -= 0.09f * kick; vz += 0.06f * kick }
+                    }
+                    // a blow on the side rolls it away from the wall
+                    val side = nx * (-s) + ny * c
+                    if (-vn > 3f) rollRate += side * (-vn) * 0.06f
+                }
                 hit = max(hit, -vn)
                 val rvx = vx - 1.35f * vn * nx; val rvy = vy - 1.35f * vn * ny
                 surge = (rvx * c + rvy * s) * 0.75f; sway = (-rvx * s + rvy * c) * 0.75f
@@ -233,7 +249,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         // only a real, new impact throws spray and counts as a hit: resting against a pontoon or brushing a moving
         // vaporetto used to re-trigger the impact spray every frame (thousands of sprites behind the motor)
         if (hit > 1.8f && impactCooldown <= 0f) {
-            bump = max(bump, hit); wallHit = max(wallHit, hit); impact = hit; impactKind = kind; impactCooldown = 0.6f
+            bump = max(bump, hit); wallHit = max(wallHit, hit); impact = hit; impactKind = kind; impactCooldown = 0.6f; impactHeadOn = lastHeadOn
         } else if (hit > 0f) bump = max(bump, min(hit, 1.2f))
         // scraping along a quay at speed (sliding contact, no big impact)
         scrape = if (contact == 1 && abs(surge) > 3f && hit < 1.8f) scrape + dt else max(0f, scrape - dt * 2f)

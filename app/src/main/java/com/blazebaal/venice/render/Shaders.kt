@@ -1065,7 +1065,7 @@ void main() {
     val SMOKE_FS = """#version 300 es
 precision highp float;
 $COMMON
-uniform sampler2D uFoamT;
+uniform sampler2D uFoamT; uniform float uEmisK;
 in vec3 vW; in vec2 vC; in float vA; in float vDark; in vec2 vT;
 out vec4 o;
 void main() {
@@ -1073,6 +1073,17 @@ void main() {
     float d = r * (0.8 + 0.5 * texture(uFoamT, vT).b);
     if (d > 1.0) discard;
     float a = (1.0 - d) * (1.0 - d) * vA;
+    if (vDark < 0.0) {
+        // fire (darkness sent as minus the heat): white-yellow at the core of a hot puff, orange to deep red as it
+        // cools, glowing on its own; licks of flame from the noise texture
+        float heat = -vDark;
+        float core = (1.0 - d) * heat;
+        vec3 c1 = mix(vec3(0.55, 0.06, 0.01), vec3(1.0, 0.36, 0.04), smoothstep(0.1, 0.55, core));
+        vec3 fc = mix(c1, vec3(1.0, 0.85, 0.45), smoothstep(0.5, 0.95, core));
+        float flick = 0.75 + 0.5 * texture(uFoamT, vT * 1.7).g;
+        o = vec4(fog(fc * (1.5 + 9.0 * heat * heat) * flick * uEmisK, vW), a * (0.6 + 0.4 * heat));
+        return;
+    }
     vec3 base = mix(vec3(0.62, 0.63, 0.64), vec3(0.16, 0.16, 0.17), vDark);
     o = vec4(fog(base * (uSunCol * 0.55 + uSkyAmb * 1.2), vW), a);
 }
@@ -1447,7 +1458,7 @@ void main() {
     const val COMPOSITE_FS = """#version 300 es
 precision highp float;
 in vec2 vUv; uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec2 uTexel; uniform float uExposure;
-uniform float uSharpen; uniform float uBloomK;
+uniform float uSharpen; uniform float uBloomK; uniform float uWasted; uniform float uBlack;
 out vec4 o;
 vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -1478,6 +1489,13 @@ void main() {
     col *= vec3(1.02, 1.0, 0.97);
     vec2 vc = vUv - 0.5;
     col *= 1.0 - dot(vc, vc) * 0.35;
+    // WASTED: everything drained to a hard red (and the edges darker), then down to black
+    if (uWasted > 0.0) {
+        float l = luma(col);
+        vec3 red = vec3(min(1.0, l * 1.35 + 0.05), l * 0.22, l * 0.2);
+        col = mix(col, red, 0.9 * uWasted) * (1.0 - dot(vc, vc) * 0.6 * uWasted);
+    }
+    col *= 1.0 - uBlack;
     o = vec4(pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2)), 1.0);
 }
 """

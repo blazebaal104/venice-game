@@ -59,6 +59,7 @@ object Audio {
     /** a gull calling at x, y (the birds you see) */
     const val EV_GULL = 10f
     const val EV_SWALLOW = 24f
+    const val EV_EXPLODE = 25f; const val EV_GLASS = 26f
     /** a button: 1 = tap, 2 = back (lower) - plays even over the menus and pause */
     const val EV_UI = 11f
 
@@ -108,6 +109,47 @@ object Audio {
         }
         Clip(SR, pcm, IntArray(0))
     }
+    /** An explosion: the crack of the blast, the deep thump that follows (a falling low tone under filtered
+     *  noise), the long rolling rumble and the crackle of burning debris. */
+    private var boomClip: Clip? = null
+    private fun boom(): Clip = boomClip ?: run {
+        val r = java.util.Random(9); val n = (SR * 3.2f).toInt(); val pcm = FloatArray(n)
+        var lp1 = 0f; var lp2 = 0f; var ph = 0f
+        for (i in 0 until n) {
+            val t = i / SR.toFloat()
+            val w = r.nextFloat() * 2f - 1f
+            lp1 += (w - lp1) * 0.06f; lp2 += (lp1 - lp2) * 0.05f
+            val crack = w * exp(-t * 60f) * 0.9f
+            val f = 28f + 45f * exp(-t * 4f); ph += 2 * PI.toFloat() * f / SR
+            val thump = sin(ph) * exp(-t * 2.2f) * 0.9f
+            val rumble = lp2 * 6f * exp(-t * 0.9f) * min(1f, t * 20f)
+            val body = lp1 * 2.2f * exp(-t * 3f)
+            val crackle = if (t > 0.3f && r.nextFloat() < 0.0016f * exp(-(t - 0.3f) * 0.8f) * 60f) (r.nextFloat() * 2f - 1f) * 0.5f else 0f
+            pcm[i] = crack + thump + rumble + body + crackle
+        }
+        var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
+        Clip(SR, ShortArray(n) { (pcm[it] / mx * 30000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { boomClip = it }
+    }
+    /** a windscreen bursting: a sharp crunch, then the shards tinkling down */
+    private var glassClip: Clip? = null
+    private fun glass(): Clip = glassClip ?: run {
+        val r = java.util.Random(5); val n = (SR * 1.3f).toInt(); val pcm = FloatArray(n)
+        var prev = 0f
+        for (i in 0 until n) {
+            val t = i / SR.toFloat(); val w = r.nextFloat() * 2f - 1f
+            val hp = w - prev; prev = w
+            pcm[i] = hp * exp(-t * 18f) * 0.8f
+        }
+        repeat(70) {
+            val t0 = 0.02f + r.nextFloat().pow(1.6f) * 1.0f; val f = 3000f + r.nextFloat() * 6000f; val dec = 30f + r.nextFloat() * 60f
+            val a = 0.25f * exp(-t0 * 1.5f) * (0.4f + r.nextFloat())
+            val i0 = (t0 * SR).toInt(); val len = (SR * 0.12f).toInt()
+            for (k in 0 until len) { val i = i0 + k; if (i >= n) break; val tt = k / SR.toFloat(); pcm[i] += sin(2 * PI.toFloat() * f * tt) * exp(-tt * dec) * a }
+        }
+        var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
+        Clip(SR, ShortArray(n) { (pcm[it] / mx * 26000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { glassClip = it }
+    }
+
     /** a swallow's twitter: a run of quick high chirps, each a fast up-sweep with a trill, irregular gaps */
     private val swallows = HashMap<Int, Clip>()
     private fun swallow(v: Int): Clip = swallows.getOrPut(v) {
@@ -354,6 +396,12 @@ object Audio {
                 val pg = pan(e[2], e[3]).let { floatArrayOf(it[0], it[1], (1f / (1f + (hypotL(e[2], e[3]) / 40f).pow(2f))).coerceAtMost(1f)) }
                 play(swallow(rnd.nextInt(4)), 0.32f * pg[2] * max(0.3f, s), rr(0.94f, 1.06f), pg, lp = 12000f, send = 0.45f)
             }
+            EV_EXPLODE -> {
+                val pg = pan(e[2], e[3])
+                play(boom(), 1.0f, 1f, floatArrayOf(pg[0], pg[1], 1f), lp = 16000f, send = 0.7f)
+                play(pick("clank", 2), 0.5f, 0.6f, pg, 0.12f, lp = 5000f, send = 0.5f)
+            }
+            EV_GLASS -> { val pg = pan(e[2], e[3]); play(glass(), 0.7f, rr(0.95f, 1.05f), floatArrayOf(pg[0], pg[1], 1f), lp = 16000f, send = 0.35f) }
             EV_THUNDER -> thunder()
         }
     }

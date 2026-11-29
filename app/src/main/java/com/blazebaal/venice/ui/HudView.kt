@@ -193,6 +193,8 @@ class HudView(ctx: Context) : View(ctx) {
             }
         } else if (overlay) return
         c = canvas; ink.c = canvas; ink.dp = s
+        // the wreck: no HUD at all, only WASTED over the red slow motion
+        if (GameState.wrecked) { drawWasted(); ink.dp = base; return }
         drawSpeedStreaks()
         drawSpeedo()
         drawMinimap()
@@ -232,9 +234,53 @@ class HudView(ctx: Context) : View(ctx) {
         }
     }
 
+    /** WASTED: big heavy capitals, white with a thick black edge, settling in from slightly larger */
+    private val wastedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD); textAlign = Paint.Align.CENTER; letterSpacing = 0.02f }
+    private fun drawWasted() {
+        val a = GameState.wasted * (1f - GameState.black)
+        if (a <= 0.01f) return
+        val size = height * 0.17f * (1f + 0.25f * (1f - GameState.wasted))
+        val x = width / 2f; val y = height * 0.5f + size * 0.35f
+        wastedPaint.textSize = size; wastedPaint.textSkewX = -0.08f
+        wastedPaint.style = Paint.Style.STROKE; wastedPaint.strokeWidth = size * 0.09f; wastedPaint.strokeJoin = Paint.Join.ROUND
+        wastedPaint.color = Color.argb((235 * a).toInt(), 0, 0, 0); c.drawText("WASTED", x, y, wastedPaint)
+        wastedPaint.style = Paint.Style.FILL
+        wastedPaint.color = Color.argb((255 * a).toInt(), 255, 255, 255); c.drawText("WASTED", x, y, wastedPaint)
+    }
+
+    /** The hull's health: ten segments on an outer ring round the speedo, from sea-green through amber to red;
+     *  the ring flashes white on a hit and pulses when it's nearly gone. */
+    private fun drawHull(cx: Float, cy: Float, r: Float) {
+        val h = GameState.health.coerceIn(0f, 100f)
+        val t = (System.nanoTime() / 1e9).toFloat()
+        val ro = r + 5 * s
+        ink.rect.set(cx - ro, cy - ro, cx + ro, cy + ro)
+        val a0 = 150f; val sweep = 240f; val seg = 10; val gap = 3.2f
+        val segSweep = sweep / seg - gap
+        val lit = h / 10f
+        val col = when { h > 55f -> Color.rgb(64, 214, 170); h > 28f -> Color.rgb(255, 178, 48); else -> Color.rgb(255, 64, 52) }
+        val pulse = if (h < 25f) 0.55f + 0.45f * sin(t * 9f) else 1f
+        ink.stroke.strokeWidth = 4.5f * s; ink.stroke.strokeCap = Paint.Cap.BUTT
+        for (k in 0 until seg) {
+            val st = a0 + k * (segSweep + gap)
+            val f = (lit - k).coerceIn(0f, 1f)
+            ink.stroke.color = Color.argb(45, 255, 255, 255); c.drawArc(ink.rect, st, segSweep, false, ink.stroke)
+            if (f > 0f) {
+                val fl = GameState.healthFlash
+                val cc = if (fl > 0f) blend(col, Color.WHITE, fl) else col
+                ink.stroke.color = Color.argb((255 * pulse).toInt(), Color.red(cc), Color.green(cc), Color.blue(cc))
+                c.drawArc(ink.rect, st, segSweep * f, false, ink.stroke)
+            }
+        }
+        ink.stroke.strokeCap = Paint.Cap.ROUND
+        ink.label("SCAFO ${h.roundToInt()}%", cx, cy + ro + 13 * s, 9f, if (h < 28f) Color.rgb(255, 120, 110) else Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.15f)
+    }
+    private fun blend(a: Int, b: Int, f: Float) = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
+
     private fun drawSpeedo() {
         val ctr = speedoC(); val r = 48 * s
         ink.glassCircle(ctr.x, ctr.y, r)
+        drawHull(ctr.x, ctr.y, r)
         // dial: 240 degree sweep, ticks every 10 km/h, progress arc
         val a0 = 150f; val sweep = 240f; val maxKmh = 150f
         ink.rect.set(ctr.x - r + 7 * s, ctr.y - r + 7 * s, ctr.x + r - 7 * s, ctr.y + r - 7 * s)
