@@ -234,16 +234,28 @@ class HudView(ctx: Context) : View(ctx) {
         }
     }
 
-    /** WASTED: big heavy capitals, white with a thick black edge, settling in from slightly larger */
-    private val wastedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD); textAlign = Paint.Align.CENTER; letterSpacing = 0.02f }
+    /** WASTED, as in a film: black bars slide in top and bottom, a dark band across the middle, and the word
+     *  settles from large and faint to its size, a little apart letter by letter, with a hard shadow */
+    private val wastedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD); textAlign = Paint.Align.CENTER }
     private fun drawWasted() {
-        val a = GameState.wasted * (1f - GameState.black)
-        if (a <= 0.01f) return
-        val size = height * 0.17f * (1f + 0.25f * (1f - GameState.wasted))
-        val x = width / 2f; val y = height * 0.5f + size * 0.35f
-        wastedPaint.textSize = size; wastedPaint.textSkewX = -0.08f
-        wastedPaint.style = Paint.Style.STROKE; wastedPaint.strokeWidth = size * 0.09f; wastedPaint.strokeJoin = Paint.Join.ROUND
-        wastedPaint.color = Color.argb((235 * a).toInt(), 0, 0, 0); c.drawText("WASTED", x, y, wastedPaint)
+        val fade = 1f - GameState.black
+        // the bars come in with the slow motion, before the word
+        val bar = height * 0.11f * min(1f, GameState.wasted * 3f + (if (GameState.wasted > 0f) 0.3f else 0.15f)) * fade
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((255 * fade).toInt(), 0, 0, 0)
+        c.drawRect(0f, 0f, width.toFloat(), bar, ink.fill); c.drawRect(0f, height - bar, width.toFloat(), height.toFloat(), ink.fill)
+        val w = GameState.wasted; if (w <= 0.01f) return
+        val e = 1f - (1f - w) * (1f - w) * (1f - w)                  // ease out
+        val a = e * fade
+        val size = height * 0.16f * (1f + 0.6f * (1f - e))
+        val x = width / 2f; val y = height * 0.5f + size * 0.34f
+        // the band behind it
+        ink.fill.color = Color.argb((110 * a).toInt(), 0, 0, 0)
+        c.drawRect(0f, height * 0.5f - size * 0.62f, width.toFloat(), height * 0.5f + size * 0.62f, ink.fill)
+        wastedPaint.textSize = size; wastedPaint.textSkewX = -0.06f; wastedPaint.letterSpacing = 0.02f + 0.18f * (1f - e)
+        wastedPaint.style = Paint.Style.FILL; wastedPaint.color = Color.argb((200 * a).toInt(), 0, 0, 0)
+        c.drawText("WASTED", x + size * 0.04f, y + size * 0.05f, wastedPaint)
+        wastedPaint.style = Paint.Style.STROKE; wastedPaint.strokeWidth = size * 0.08f; wastedPaint.strokeJoin = Paint.Join.ROUND
+        wastedPaint.color = Color.argb((240 * a).toInt(), 0, 0, 0); c.drawText("WASTED", x, y, wastedPaint)
         wastedPaint.style = Paint.Style.FILL
         wastedPaint.color = Color.argb((255 * a).toInt(), 255, 255, 255); c.drawText("WASTED", x, y, wastedPaint)
     }

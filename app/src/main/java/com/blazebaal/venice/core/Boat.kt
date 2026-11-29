@@ -49,10 +49,15 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     var impact = 0f; var impactKind = 0
     /** how square-on the last impact was: 1 bow straight into it, 0 a glancing blow */
     var impactHeadOn = 0f
+    /** where on the hull (metres from its centre, boat frame) and from which side (world normal, out of the
+     *  obstacle) the last impact came */
+    var impactLX = 0f; var impactLY = 0f; var impactNx = 0f; var impactNy = 0f
+    private var deepLX = 0f; private var deepLY = 0f
     /** seconds spent scraping along a quay at speed */
     var scrape = 0f; private set
     private var impactCooldown = 0f
     private var lastHeadOn = 0f
+    private var hitNx = 0f; private var hitNy = 0f; private var hitLX = 0f; private var hitLY = 0f
     var time = 0f
     private val posts = ArrayList<FloatArray>()
     private val pierBoxes = ArrayList<FloatArray>(); private val pierPolys = ArrayList<FloatArray>()
@@ -169,13 +174,13 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     val l = hypot(gx, gy).coerceAtLeast(1e-4f)
                     val depth = (sol - 0.5f) * 1.2f + 0.05f
                     pushX += gx / l * depth; pushY += gy / l * depth
-                    if (depth > deepest) { deepest = depth; iterKind = 1 }
+                    if (depth > deepest) { deepest = depth; iterKind = 1; deepLX = p[0]; deepLY = p[1] }
                 }
             }
             for (pp in posts) for (p in HULL) {
                 val wx = x + p[0] * c - p[1] * s; val wy = y + p[0] * s + p[1] * c
                 val dx = wx - pp[0]; val dy = wy - pp[1]; val d = hypot(dx, dy)
-                if (d < 0.75f && d > 1e-4f) { pushX += dx / d * (0.75f - d); pushY += dy / d * (0.75f - d); if (0.75f - d > deepest) { deepest = 0.75f - d; iterKind = 4 } }      // 4: a pole in the water (bricola / palina)
+                if (d < 0.75f && d > 1e-4f) { pushX += dx / d * (0.75f - d); pushY += dy / d * (0.75f - d); if (0.75f - d > deepest) { deepest = 0.75f - d; iterKind = 4; deepLX = p[0]; deepLY = p[1] } }      // 4: a pole in the water (bricola / palina)
             }
             // oriented boxes: vaporetto pontoons and gangways, then line piers
             for (list in arrayOf(Obstacles.stops, pierBoxes, Obstacles.boats, Obstacles.moored, Obstacles.bridges, Obstacles.landmarkBridges)) for (o in list) {
@@ -190,8 +195,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     val lx = dx * oc + dy * os; val ly = -dx * os + dy * oc
                     val px = o[3] - abs(lx); val py = o[4] - abs(ly)
                     if (px <= 0f || py <= 0f) continue
-                    if (px < py) { val sgn = if (lx >= 0) 1f else -1f; pushX += oc * sgn * px; pushY += os * sgn * px; if (px > deepest) { deepest = px; iterKind = lk } }
-                    else { val sgn = if (ly >= 0) 1f else -1f; pushX += -os * sgn * py; pushY += oc * sgn * py; if (py > deepest) { deepest = py; iterKind = lk } }
+                    if (px < py) { val sgn = if (lx >= 0) 1f else -1f; pushX += oc * sgn * px; pushY += os * sgn * px; if (px > deepest) { deepest = px; iterKind = lk; deepLX = p[0]; deepLY = p[1] } }
+                    else { val sgn = if (ly >= 0) 1f else -1f; pushX += -os * sgn * py; pushY += oc * sgn * py; if (py > deepest) { deepest = py; iterKind = lk; deepLX = p[0]; deepLY = p[1] } }
                 }
             }
             // wooden docks drawn as areas: hull points inside the outline are pushed out through the nearest edge
@@ -227,6 +232,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             val vn = vx * nx + vy * ny
             if (vn < 0) {
                 if (-vn > hit) {
+                    hitNx = nx; hitNy = ny; hitLX = deepLX; hitLY = deepLY
                     // how square the bow met it; a hard hit square-on throws the hull up the wall (bow already up:
                     // it climbs; bow down: it digs in and the stern kicks up)
                     val headOn = (-(nx * c + ny * s)).coerceIn(0f, 1f)
@@ -250,6 +256,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         // vaporetto used to re-trigger the impact spray every frame (thousands of sprites behind the motor)
         if (hit > 1.8f && impactCooldown <= 0f) {
             bump = max(bump, hit); wallHit = max(wallHit, hit); impact = hit; impactKind = kind; impactCooldown = 0.6f; impactHeadOn = lastHeadOn
+            impactNx = hitNx; impactNy = hitNy; impactLX = hitLX; impactLY = hitLY
         } else if (hit > 0f) bump = max(bump, min(hit, 1.2f))
         // scraping along a quay at speed (sliding contact, no big impact)
         scrape = if (contact == 1 && abs(surge) > 3f && hit < 1.8f) scrape + dt else max(0f, scrape - dt * 2f)

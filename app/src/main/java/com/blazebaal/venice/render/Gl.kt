@@ -63,6 +63,12 @@ class Mesh(buf: FloatBuffer, val count: Int, stride: Int = 12, layout: IntArray 
 
     fun draw() { if (count == 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, 0, count) }
     fun release() { glDeleteBuffers(1, intArrayOf(vbo), 0); glDeleteVertexArrays(1, intArrayOf(vao), 0) }
+    /** new contents, same vertex count (a dent, a scratch) */
+    fun update(data: FloatArray) {
+        glBindBuffer(GL_ARRAY_BUFFER, vbo)
+        val b = floatBuffer(data); b.position(0)
+        glBufferSubData(GL_ARRAY_BUFFER, 0, kotlin.math.min(data.size, count * 12) * 4, b)
+    }
 }
 
 object Tex {
