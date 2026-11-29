@@ -20,7 +20,7 @@ export default {
       if (url.pathname === "/legs") return asset("legs.bin", 3600);
       if (url.pathname === "/day") {
         const d = (url.searchParams.get("d") || romeNow().ymd.toString()).replace(/\D/g, "");
-        return asset(`day-${d}.bin`, 3600);
+        return asset("day-" + d + ".bin", 3600);
       }
       if (url.pathname === "/live") {
         const cache = caches.default, key = new Request("https://cache.local/live");
@@ -41,7 +41,7 @@ export default {
 async function asset(name, ttl, type = "application/octet-stream") {
   const r = await fetch(DATA + name, { cf: { cacheTtl: ttl, cacheEverything: true } });
   if (!r.ok) return new Response("not found", { status: 404 });
-  return new Response(r.body, { headers: { "content-type": type, "cache-control": `public, max-age=${ttl}` } });
+  return new Response(r.body, { headers: { "content-type": type, "cache-control": "public, max-age=" + ttl } });
 }
 
 function romeNow() {
@@ -54,7 +54,7 @@ function romeNow() {
 let DAY = null;               // { ymd, trips, byId, routes, stops } kept by this isolate
 async function day(ymd) {
   if (DAY && DAY.ymd === ymd) return DAY;
-  const r = await fetch(DATA + `day-${ymd}.bin`, { cf: { cacheTtl: 3600, cacheEverything: true } });
+  const r = await fetch(DATA + "day-" + ymd + ".bin", { cf: { cacheTtl: 3600, cacheEverything: true } });
   if (!r.ok) throw new Error("no timetable for " + ymd);
   const buf = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
   const dv = new DataView(buf.buffer); let p = 0;
