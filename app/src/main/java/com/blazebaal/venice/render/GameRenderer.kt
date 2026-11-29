@@ -478,7 +478,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     /** what the last crash did to the boat; true when it was the end of it */
     private fun takeHit() {
-        if (wreckT >= 0f) return
+        if (wreckT >= 0f || !Settings.damage) return
         val bm = boatModel()
         val vx = boat.surge * cos(boat.heading) - boat.sway * sin(boat.heading); val vy = boat.surge * sin(boat.heading) + boat.sway * cos(boat.heading)
         val fatal = damage.hit(boat.impact, boat.impactKind, boat.impactHeadOn)
@@ -1120,6 +1120,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             blast.update(sdt, wv[0], wv[1]) { x, y -> world.solid(x, y) }
             for (sp in blast.splashes) { fx.burst(sp[0], sp[1], sp[2]); Audio.event(Audio.EV_SPLASH, 1f + sp[2] * 2f) }
             blast.splashes.clear()
+            // damage switched off in the settings: the boat is whole again, nothing smokes
+            if (!Settings.damage && (damage.health < 100f || damage.glassBroken)) { damage.reset(); blast.clear() }
             damage.hitFlash = max(0f, damage.hitFlash - sdt * 1.5f)
             GameState.health = damage.health; GameState.healthFlash = damage.hitFlash
             weed(sdt)

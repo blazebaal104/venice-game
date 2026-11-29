@@ -161,6 +161,8 @@ object Settings {
     @Volatile var volUi = 0.8f
     // ---- world
     @Volatile var liveWeather = true
+    /** boat damage, smoke, explosion and WASTED (experimental: can be turned off) */
+    @Volatile var damage = true
     @Volatile var liveVaporetti = true
     @Volatile var language = 0           // 0 italiano, 1 english
     /** 0 the real time of day in Venice (sun, moon, night), 1 always afternoon */
@@ -227,7 +229,7 @@ object Settings {
         vibration = p.getBoolean("vibration", true); speedUnit = p.getInt("speedUnit", 0); hudScale = p.getFloat("hudScale", 1f)
         minimapNorthUp = p.getBoolean("northUp", false)
         volMaster = p.getFloat("volMaster", 0.8f); volEngine = p.getFloat("volEngine", 0.8f); volAmbience = p.getFloat("volAmbience", 0.6f)
-        liveWeather = p.getBoolean("liveWeather", true); language = p.getInt("language", 0)
+        liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); language = p.getInt("language", 0)
         liveVaporetti = p.getBoolean("liveVaporetti", true)
         simple = p.getBoolean("simple", false)
         dayNight = p.getInt("dayNight", 0)
@@ -245,7 +247,7 @@ object Settings {
             .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity)
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
-            .putBoolean("liveWeather", liveWeather).putBoolean("liveVaporetti", liveVaporetti).putInt("language", language)
+            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putInt("language", language)
             .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).apply()
     }
 }

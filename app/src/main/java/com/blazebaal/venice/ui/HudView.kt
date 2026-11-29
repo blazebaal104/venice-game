@@ -280,7 +280,7 @@ class HudView(ctx: Context) : View(ctx) {
     private fun drawSpeedo() {
         val ctr = speedoC(); val r = 48 * s
         ink.glassCircle(ctr.x, ctr.y, r)
-        drawHull(ctr.x, ctr.y, r)
+        if (Settings.damage) drawHull(ctr.x, ctr.y, r)
         // dial: 240 degree sweep, ticks every 10 km/h, progress arc
         val a0 = 150f; val sweep = 240f; val maxKmh = 150f
         ink.rect.set(ctr.x - r + 7 * s, ctr.y - r + 7 * s, ctr.x + r - 7 * s, ctr.y + r - 7 * s)

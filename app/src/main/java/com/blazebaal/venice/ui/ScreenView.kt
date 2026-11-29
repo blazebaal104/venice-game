@@ -543,6 +543,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         else { val cal = Calendar.getInstance().apply { timeInMillis = Weather.updatedAt }
             String.format("Aggiornato alle %02d:%02d · %d° · %s · vento %d km/h da %s · visibilità %s", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), Weather.temperature.roundToInt(), Weather.label().lowercase(), Weather.windKmh.roundToInt(), compass(Weather.windDirDeg), if (Weather.visibilityM >= 10000f) "oltre 10 km" else "${(Weather.visibilityM / 1000f).roundToInt()} km") }
         ink.label(st, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 30 * dp
+        y = section(x, y, "DANNI · SPERIMENTALE")
+        Settings.damage = gui.toggle(row(x, y, w, "Danni alla barca ed esplosione", "Salute dello scafo, fumo, parabrezza rotto, esplosione e WASTED"), Settings.damage); y += ROW
         ink.label("Dati: Open-Meteo.com (CC BY 4.0), aggiornati ogni 10 minuti. Pioggia e vento sulle onde: in arrivo.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed); y += 36 * dp
         y = section(x, y, "VAPORETTI DAL VIVO")
         Settings.liveVaporetti = gui.toggle(row(x, y, w, "Vaporetti ACTV in tempo reale", "I battelli veri, sulla loro linea, dove sono adesso"), Settings.liveVaporetti); y += ROW
