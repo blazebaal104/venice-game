@@ -22,7 +22,16 @@ class Gulls(private val world: WorldMap) {
         // canal flyers re-pick their heading along the water now and then
         var steerT = 0f; var want = 0f
         var follow = -1
+        var floating = false            // resting on the water (out on the lagoon), bobbing
+        var post = false                // on a bricola: it turns to watch you
     }
+    /** swallows: a flock high up, fast and erratic, chasing insects round a centre that drifts */
+    private class S(var x: Float, var y: Float, var z: Float) {
+        var vx = 0f; var vy = 0f; var vz = 0f; var ox = 0f; var oy = 0f; var oz = 0f; var reT = 0f; var phase = 0f; var flap = 1f; var h = 0f; var bank = 0f
+    }
+    private val swallows = ArrayList<S>()
+    private var flockX = 0f; private var flockY = 0f; private var flockZ = 50f; private var flockVX = 0f; private var flockVY = 0f
+    private var flockLife = 0f; private var flockNext = 20f
     private val birds = ArrayList<G>()
     /** gull calls to play: x, y, strength */
     val calls = ArrayList<FloatArray>()
@@ -34,7 +43,7 @@ class Gulls(private val world: WorldMap) {
     // ---- GPU
     private val vao: Int; private val vbo: Int; private val ibo: Int
     private val verts: Int
-    private val maxN = 48
+    private val maxN = 96
     private val inst = FloatArray(maxN * 8)
     private val buf = ByteBuffer.allocateDirect(maxN * 32).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var count = 0
@@ -93,7 +102,30 @@ class Gulls(private val world: WorldMap) {
     private fun spots(x: Float, y: Float, out: ArrayList<FloatArray>) {
         out.clear()
         world.posts(x, y, 110f, posts)
-        for (p in posts) if (hash(p[0], p[1]) < 0.4f) out.add(floatArrayOf(p[0], p[1], 2.35f))
+        // most of the bricole have one on top (type 1: it watches you)
+        for (p in posts) if (hash(p[0], p[1]) < 0.8f) out.add(floatArrayOf(p[0], p[1], 2.35f, 1f))
+        // the edge of the fondamenta along the canals, every so often
+        var gy = floor((y - 110f) / 9f) * 9f
+        while (gy < y + 110f) {
+            var gx = floor((x - 110f) / 9f) * 9f
+            while (gx < x + 110f) {
+                if (hash(gx, gy) < 0.10f && world.solid(gx, gy) > 0.6f) {
+                    for (d in 0 until 4) {
+                        val ax = if (d == 0) 2.5f else if (d == 1) -2.5f else 0f; val ay = if (d == 2) 2.5f else if (d == 3) -2.5f else 0f
+                        if (world.solid(gx + ax, gy + ay) < 0.2f) { out.add(floatArrayOf(gx + ax * 0.3f, gy + ay * 0.3f, Z.GROUND + 1.15f, 0f)); break }
+                    }
+                }
+                gx += 9f
+            }
+            gy += 9f
+        }
+        // out on open water (the lagoon, the Bacino): a few resting on the water
+        for (k in 0 until 10) {
+            val a = hash(x * 0.01f + k, y * 0.01f) * 6.283f; val r = 30f + hash(k * 3.1f, x * 0.02f) * 90f
+            val wx = floor((x + cos(a) * r) / 6f) * 6f; val wy = floor((y + sin(a) * r) / 6f) * 6f
+            if (world.solid(wx, wy) < 0.02f && world.solid(wx + 12f, wy) < 0.02f && world.solid(wx - 12f, wy) < 0.02f && world.solid(wx, wy + 12f) < 0.02f && world.solid(wx, wy - 12f) < 0.02f)
+                out.add(floatArrayOf(wx, wy, 0.05f, 2f))
+        }
         val (tx, ty) = world.tileCoords(x, y)
         for (dy in -1..1) for (dx in -1..1) {
             val t = world.tile(tx + dx, ty + dy) ?: continue
@@ -101,7 +133,7 @@ class Gulls(private val world: WorldMap) {
                 if (b.ringSizes.isEmpty() || b.height < 6f) continue
                 val bx = b.xy[0] + t.ox; val by = b.xy[1] + t.oy
                 if (abs(bx - x) > 110f || abs(by - y) > 110f || hash(bx, by) > 0.11f) continue
-                out.add(floatArrayOf(bx, by, Z.GROUND + b.height + 0.02f))
+                out.add(floatArrayOf(bx, by, Z.GROUND + b.height + 0.02f, 0f))
             }
         }
     }
@@ -122,15 +154,16 @@ class Gulls(private val world: WorldMap) {
             spots(camX, camY, sp)
             var perched = birds.count { it.state == PERCH }
             for (s in sp) {
-                if (perched >= 20 || birds.size >= maxN - 4) break
+                if (perched >= 40 || birds.size >= maxN - 30) break
                 val k = key(s[0], s[1])
                 if (!free(k) || hypot(s[0] - boatX, s[1] - boatY) < 25f) continue
-                birds.add(G(s[0], s[1], s[2], hash(s[1], s[0]) * 6.283f).also { it.spot = k; it.callT = rr(20f, 90f) })
+                birds.add(G(s[0], s[1], s[2], hash(s[1], s[0]) * 6.283f).also { it.spot = k; it.callT = rr(20f, 90f); it.post = s[3] == 1f; it.floating = s[3] == 2f })
                 perched++
             }
             val flying = birds.count { it.state != PERCH }
-            val want = ((3 + 7 * cityness) * active).toInt()
-            if (flying < want && birds.size < maxN) {
+            // more of them about: over the city, and out over the lagoon too
+            val want = ((6 + 8 * cityness + 4 * (1f - cityness)) * active).toInt()
+            if (flying < want && birds.size < maxN - 30) {
                 val a = rr(0f, 6.283f); val d = rr(50f, 120f)
                 val g = G(camX + cos(a) * d, camY + sin(a) * d, rr(16f, 36f), rr(0f, 6.283f))
                 // what this one is doing: circling on the air, flying down a canal low over the water, wandering
@@ -168,7 +201,13 @@ class Gulls(private val world: WorldMap) {
                         if (g.noteT <= 0f) { calls.add(floatArrayOf(g.x, g.y, if (g.notes == 1) 0.9f else 0.65f)); g.notes--; g.noteT = rr(0.22f, 0.34f) }
                         g.bank = g.pose * (0.85f + 0.15f * sin(g.t * 22f))
                     } else { g.pose = max(0f, g.pose - dt * 2.5f); g.bank = g.pose }
-                    if (rnd.nextFloat() < dt / 6f && g.notes == 0) g.h += rr(-0.6f, 0.6f)          // looks round
+                    if (g.post && near < 70f && g.notes == 0) {
+                        // on its bricola it turns to stare at you
+                        val want = atan2(boatY - g.y, boatX - g.x); var dh = want - g.h
+                        while (dh > PI) dh -= 2 * PI.toFloat(); while (dh < -PI) dh += 2 * PI.toFloat()
+                        g.h += dh * min(1f, dt * 1.5f)
+                    } else if (rnd.nextFloat() < dt / 6f && g.notes == 0) g.h += rr(-0.6f, 0.6f)          // looks round
+                    if (g.floating) { g.z = 0.04f + 0.05f * sin(clock * 1.3f + g.x * 0.3f); g.bank = 0.04f * sin(clock * 0.9f + g.y) }
                 }
                 TAKEOFF -> {
                     g.fold = max(0f, g.fold - dt * 5f); g.amp = 1.0f
@@ -184,6 +223,7 @@ class Gulls(private val world: WorldMap) {
         birds.removeAll { it.state == LEAVING && hypot(it.x - camX, it.y - camY) > 170f }
         // nightfall: the ones in the air go to roost
         if (active < 0.05f) for (g in birds) if (g.state == FLY || g.state == CANAL || g.state == WANDER || g.state == FOLLOW) { g.state = LEAVING; g.t = 0f }
+        swallowsUpdate(dt, camX, camY, active)
         // ---- to the GPU
         var n = 0
         for (g in birds) {
@@ -193,6 +233,13 @@ class Gulls(private val world: WorldMap) {
             inst[o + 4] = g.phase; inst[o + 5] = g.amp; inst[o + 6] = g.fold; inst[o + 7] = g.bank
             n++
         }
+        for (w in swallows) {
+            if (n >= maxN) break
+            val o = n * 8
+            inst[o] = w.x; inst[o + 1] = w.y; inst[o + 2] = w.z; inst[o + 3] = w.h
+            inst[o + 4] = w.phase; inst[o + 5] = 1.1f * w.flap; inst[o + 6] = -1f - (1f - w.flap) * 0.6f; inst[o + 7] = w.bank
+            n++
+        }
         count = n
         if (n > 0) {
             buf.position(0); buf.put(inst, 0, n * 8); buf.position(0)
@@ -200,6 +247,50 @@ class Gulls(private val world: WorldMap) {
             glBufferData(GL_ARRAY_BUFFER, maxN * 32, null, GL_DYNAMIC_DRAW)
             glBufferSubData(GL_ARRAY_BUFFER, 0, n * 32, buf)
         }
+    }
+
+    /** Swallows now and then (by day; most from spring to September, when they're here): a flock of 6-14 high
+     *  over the roofs, each darting round the flock's drifting centre - quick wingbeats, short glides, sharp turns,
+     *  their twitter now and then - until the flock moves on. */
+    private fun swallowsUpdate(dt: Float, camX: Float, camY: Float, active: Float) {
+        val month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1
+        val season = if (month in 4..9) 1f else 0.35f
+        if (swallows.isEmpty()) {
+            flockNext -= dt * active * season
+            if (flockNext <= 0f && active > 0.5f) {
+                flockNext = rr(60f, 180f)
+                val a = rr(0f, 6.283f); val d = rr(40f, 110f)
+                flockX = camX + cos(a) * d; flockY = camY + sin(a) * d; flockZ = rr(38f, 70f)
+                val ma = rr(0f, 6.283f); flockVX = cos(ma) * rr(1f, 3f); flockVY = sin(ma) * rr(1f, 3f)
+                flockLife = rr(45f, 100f)
+                repeat(6 + rnd.nextInt(9)) { swallows.add(S(flockX + rr(-15f, 15f), flockY + rr(-15f, 15f), flockZ + rr(-6f, 6f)).also { it.reT = 0f; it.phase = rr(0f, 6f) }) }
+            }
+            return
+        }
+        flockLife -= dt
+        // the flock drifts; when its time is up it moves off fast and is gone out of sight
+        val leaving = flockLife <= 0f || active < 0.3f
+        val fs = if (leaving) 4f else 1f
+        flockX += flockVX * fs * dt; flockY += flockVY * fs * dt
+        for (w in swallows) {
+            w.reT -= dt
+            if (w.reT <= 0f) { w.reT = rr(0.4f, 1.4f); w.ox = rr(-22f, 22f); w.oy = rr(-22f, 22f); w.oz = rr(-8f, 8f) }
+            val tx = flockX + w.ox - w.x; val ty = flockY + w.oy - w.y; val tz = flockZ + w.oz - w.z
+            val td = max(1f, sqrt(tx * tx + ty * ty + tz * tz))
+            val spd = if (leaving) 18f else 13f
+            // steer hard toward the moving target point: sharp, swerving turns
+            w.vx += (tx / td * spd - w.vx) * min(1f, dt * 3f); w.vy += (ty / td * spd - w.vy) * min(1f, dt * 3f); w.vz += (tz / td * spd * 0.4f - w.vz) * min(1f, dt * 3f)
+            val nh = atan2(w.vy, w.vx); var dh = nh - w.h
+            while (dh > PI) dh -= 2 * PI.toFloat(); while (dh < -PI) dh += 2 * PI.toFloat()
+            w.h += dh; w.bank += ((dh / max(dt, 1e-3f)) * 0.12f - w.bank) * min(1f, dt * 6f)
+            w.bank = w.bank.coerceIn(-1.1f, 1.1f)
+            w.x += w.vx * dt; w.y += w.vy * dt; w.z += w.vz * dt
+            // bursts of quick wingbeats, then a short glide with the wings swept back
+            w.flap = if (sin(clock * 1.7f + w.phase * 3f) > -0.3f) 1f else max(0.2f, w.flap - dt * 3f)
+            w.phase += dt * 2f * PI.toFloat() * 11f * w.flap
+            if (!leaving && rnd.nextFloat() < dt / 9f) calls.add(floatArrayOf(w.x, w.y, 0.7f, 1f))
+        }
+        if (leaving && swallows.all { hypot(it.x - camX, it.y - camY) > 260f }) swallows.clear()
     }
 
     private var lastBoats: List<FloatArray> = emptyList()

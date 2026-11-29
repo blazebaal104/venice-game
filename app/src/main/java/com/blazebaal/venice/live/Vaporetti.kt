@@ -7,6 +7,7 @@
 package com.blazebaal.venice.live
 
 import android.content.Context
+import com.blazebaal.venice.core.GtfsPack
 import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -55,127 +56,93 @@ object Vaporetti {
     /** trip id -> its stop names in order (shared lists: one per distinct stop pattern) */
     private val tripPattern = java.util.concurrent.ConcurrentHashMap<String, List<StopRef>>()
 
+    /** the game's server (tools/server/worker.js): timetable packs, routes, and the live matching for everyone */
+    const val SERVER = "https://venice-fleet.perlospam696.workers.dev"
+    /** from the server: trip id -> (delay s, boat number); empty when the server isn't reachable */
+    @Volatile var serverLive: Map<String, Pair<Float, String>> = emptyMap(); private set
+    @Volatile var serverAt = 0L; private set
+    @Volatile private var dayYmd = 0
+
     fun start(ctx: Context) {
         if (thread != null) return
         val dir = ctx.filesDir
         thread = Thread({
-            // the timetable already on the phone first (the loading screen waits for it), a fresh download after
-            if (File(dir, "actv_nav.zip").exists()) try { loadStatic(dir, download = false) } catch (_: Throwable) { }
+            // today's timetable already on the phone first (the loading screen waits for it), then the network
+            try { loadDay(dir, net = false) } catch (_: Throwable) { }
             loading = false
-            val zf = File(dir, "actv_nav.zip")
-            if (today.isEmpty() || System.currentTimeMillis() - zf.lastModified() > 20L * 3600 * 1000)
-                try { loadStatic(dir) } catch (e: Throwable) { status = "Orari ACTV non disponibili" }
-            var day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+            if (dayYmd != ymdNow()) try { loadDay(dir, net = true) } catch (e: Throwable) { status = "Orari ACTV non disponibili" }
             while (!Thread.currentThread().isInterrupted) {
-                // a new day: that day's trips (and a fresh timetable if the cached one is a day old)
-                val d = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
-                if (d != day) { day = d; try { loadStatic(dir) } catch (_: Throwable) { } }
-                if (enabled) try { poll() } catch (e: Exception) { status = "Posizioni ACTV non raggiungibili · simulazione orari" }
+                if (dayYmd != ymdNow()) try { loadDay(dir, net = true) } catch (_: Throwable) { }        // a new day
+                if (enabled) {
+                    // the server matches the boats for everyone; ACTV directly (matched on the phone) only without it
+                    val ok = try { pollServer() } catch (_: Exception) { false }
+                    if (!ok) try { poll() } catch (e: Exception) { status = "Posizioni ACTV non raggiungibili · simulazione orari" }
+                }
                 try { Thread.sleep(15_000) } catch (_: InterruptedException) { break }
             }
         }, "vaporetti").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
     }
     fun stop() { thread?.interrupt(); thread = null }
-    fun isLive() = enabled && vessels.isNotEmpty() && System.currentTimeMillis() - updatedAt < 120_000
+    fun isLive() = enabled && (vessels.isNotEmpty() || serverLive.isNotEmpty()) && System.currentTimeMillis() - updatedAt < 120_000
+    fun serverFresh() = enabled && serverLive.isNotEmpty() && System.currentTimeMillis() - serverAt < 120_000
 
-    // ---------------------------------------------------------------- static GTFS
-    private fun loadStatic(dir: File, download: Boolean = true) {
-        val f = File(dir, "actv_nav.zip")
-        val stale = !f.exists() || System.currentTimeMillis() - f.lastModified() > 20L * 3600 * 1000
-        if (download && stale) {      // fresh timetable every day
-            try {
+    private fun ymdNow() = GtfsPack.ymdOf(java.util.Calendar.getInstance())
+
+    // ---------------------------------------------------------------- the timetable of the day
+    /** today's service day: the pack saved on the phone, or from the server, or built here from ACTV's zip */
+    private fun loadDay(dir: File, net: Boolean) {
+        val ymd = ymdNow()
+        val f = File(dir, "day-$ymd.bin")
+        var day: GtfsPack.Day? = null
+        if (f.exists()) day = try { f.inputStream().use { GtfsPack.read(it) } } catch (_: Throwable) { null }
+        if (day == null && net) day = try {
+            val c = open("$SERVER/day?d=$ymd")
+            try { if (c.responseCode == 200) { val b = c.inputStream.use { it.readBytes() }; GtfsPack.read(b.inputStream())?.also { f.writeBytes(b) } } else null } finally { c.disconnect() }
+        } catch (_: Exception) { null }
+        if (day == null) {
+            // no server: ACTV's whole timetable, as before
+            val z = File(dir, "actv_nav.zip")
+            if (net && (!z.exists() || System.currentTimeMillis() - z.lastModified() > 20L * 3600 * 1000)) try {
                 val c = open(GTFS_URL)
-                try { if (c.responseCode == 200) { val tmp = File(dir, "actv_nav.zip.tmp"); c.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }; tmp.renameTo(f) } }
-                finally { c.disconnect() }
+                try { if (c.responseCode == 200) { val tmp = File(dir, "actv_nav.zip.tmp"); c.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }; tmp.renameTo(z) } } finally { c.disconnect() }
             } catch (_: Exception) { }
+            if (z.exists()) day = try { z.inputStream().use { GtfsPack.parse(it) }.day(ymd).also { d -> f.outputStream().use { GtfsPack.write(d, it) } } } catch (_: Throwable) { null }
         }
-        if (!f.exists()) return
-        // stop_times grouped by trip: stop ids + arrival/departure seconds
-        val tripStops = HashMap<String, ArrayList<String>>(); val tripArr = HashMap<String, ArrayList<Int>>(); val tripDep = HashMap<String, ArrayList<Int>>()
-        val tripService = HashMap<String, String>()
-        // service calendars: which service ids run on a given date (yyyymmdd)
-        val weekly = HashMap<String, Triple<BooleanArray, Int, Int>>(); val except = HashMap<Int, HashMap<String, Int>>()
-        ZipInputStream(f.inputStream().buffered()).use { z ->
-            while (true) {
-                val e = z.nextEntry ?: break
-                when (e.name.substringAfterLast('/')) {
-                    "routes.txt" -> csv(z) { h, r ->
-                        val id = r.getOrNull(h["route_id"] ?: -1) ?: return@csv
-                        routeName[id] = (r.getOrNull(h["route_short_name"] ?: -1)).orEmpty().ifEmpty { r.getOrNull(h["route_long_name"] ?: -1).orEmpty() }
-                    }
-                    "trips.txt" -> csv(z) { h, r ->
-                        val id = r.getOrNull(h["trip_id"] ?: -1) ?: return@csv
-                        r.getOrNull(h["route_id"] ?: -1)?.let { tripRoute[id] = it }
-                        r.getOrNull(h["trip_headsign"] ?: -1)?.takeIf { it.isNotEmpty() }?.let { tripHead[id] = it }
-                        tripDir[id] = r.getOrNull(h["direction_id"] ?: -1).orEmpty()
-                        r.getOrNull(h["service_id"] ?: -1)?.let { tripService[id] = it }
-                    }
-                    "calendar.txt" -> csv(z) { h, r ->
-                        val id = r.getOrNull(h["service_id"] ?: -1) ?: return@csv
-                        val days = BooleanArray(7) { d -> r.getOrNull(h[arrayOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")[d]] ?: -1) == "1" }
-                        weekly[id] = Triple(days, r.getOrNull(h["start_date"] ?: -1)?.toIntOrNull() ?: 0, r.getOrNull(h["end_date"] ?: -1)?.toIntOrNull() ?: 99999999)
-                    }
-                    "calendar_dates.txt" -> csv(z) { h, r ->
-                        val id = r.getOrNull(h["service_id"] ?: -1) ?: return@csv
-                        val date = r.getOrNull(h["date"] ?: -1)?.toIntOrNull() ?: return@csv
-                        except.getOrPut(date) { HashMap() }[id] = r.getOrNull(h["exception_type"] ?: -1)?.toIntOrNull() ?: 0
-                    }
-                    "stops.txt" -> csv(z) { h, r ->
-                        val id = r.getOrNull(h["stop_id"] ?: -1) ?: return@csv
-                        val lat = r.getOrNull(h["stop_lat"] ?: -1)?.toDoubleOrNull() ?: return@csv
-                        val lon = r.getOrNull(h["stop_lon"] ?: -1)?.toDoubleOrNull() ?: return@csv
-                        stopInfo[id] = StopRef(r.getOrNull(h["stop_name"] ?: -1).orEmpty(), lat, lon, 0, 0)
-                    }
-                    "stop_times.txt" -> csv(z) { h, r ->
-                        val t = r.getOrNull(h["trip_id"] ?: -1) ?: return@csv
-                        val s = r.getOrNull(h["stop_id"] ?: -1) ?: return@csv
-                        val a = secs(r.getOrNull(h["arrival_time"] ?: -1)); val d = secs(r.getOrNull(h["departure_time"] ?: -1))
-                        tripStops.getOrPut(t) { ArrayList() }.add(s); tripArr.getOrPut(t) { ArrayList() }.add(if (a >= 0) a else d)
-                        tripDep.getOrPut(t) { ArrayList() }.add(if (d >= 0) d else a)
-                    }
-                }
-            }
-        }
-        val patterns = HashMap<List<String>, List<StopRef>>()
-        for ((t, ids) in tripStops) tripPattern[t] = patterns.getOrPut(ids) { ids.mapNotNull { stopInfo[it] } }
-        // one stop pattern per line + direction (the trip with the most stops), plus every departure of that pattern
-        val groups = HashMap<String, ArrayList<String>>()
-        for (t in tripStops.keys) { val r = tripRoute[t] ?: continue; groups.getOrPut(r + "|" + tripDir[t].orEmpty()) { ArrayList() }.add(t) }
-        val out = ArrayList<Route>()
-        for ((_, trips) in groups) {
-            val rep = trips.maxByOrNull { tripStops[it]!!.size } ?: continue
-            val ids = tripStops[rep]!!; if (ids.size < 2) continue
-            val a0 = tripDep[rep]!![0]
-            val stops = ids.indices.mapNotNull { i -> stopInfo[ids[i]]?.let { s -> StopRef(s.name, s.lat, s.lon, tripArr[rep]!![i] - a0, tripDep[rep]!![i] - a0) } }
-            if (stops.size < 2) continue
-            val starts = trips.filter { tripStops[it]!!.size >= ids.size * 0.6 && tripStops[it]!![0] == ids[0] }
-                .map { tripDep[it]!![0] }.filter { it >= 0 }.distinct().sorted()
-            val line = routeName[tripRoute[rep]] ?: continue
-            out.add(Route(line, tripHead[rep].orEmpty(), stops, starts.toIntArray()))
-        }
-        routes = out
-        // ---- the trips running today (and last night's still running after midnight), absolute times
-        fun ymd(c: java.util.Calendar) = c.get(java.util.Calendar.YEAR) * 10000 + (c.get(java.util.Calendar.MONTH) + 1) * 100 + c.get(java.util.Calendar.DAY_OF_MONTH)
-        fun runs(service: String, c: java.util.Calendar): Boolean {
-            val d = ymd(c)
-            except[d]?.get(service)?.let { return it == 1 }
-            val w = weekly[service] ?: return weekly.isEmpty()                 // no calendar at all: assume every trip runs
-            val dow = (c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7           // Monday = 0
-            return w.first[dow] && d in w.second..w.third
-        }
-        val now = java.util.Calendar.getInstance(); val yday = (now.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
-        val list = ArrayList<Sched>()
-        for ((t, ids) in tripStops) {
-            if (ids.size < 2) continue
-            val svc = tripService[t].orEmpty()
-            val line = routeName[tripRoute[t]] ?: continue
-            val stops = ids.mapNotNull { stopInfo[it] }; if (stops.size != ids.size) continue
-            val a = tripArr[t]!!.toIntArray(); val d = tripDep[t]!!.toIntArray()
-            val head = tripHead[t] ?: stops.last().name
-            if (runs(svc, now)) list.add(Sched(t, line, head, stops, a, d))
-            if (d.last() >= 86400 && runs(svc, yday)) list.add(Sched(t, line, head, stops, IntArray(a.size) { a[it] - 86400 }, IntArray(d.size) { d[it] - 86400 }))
+        if (day == null) return
+        // old packs of past days
+        dir.listFiles()?.forEach { if (it.name.startsWith("day-") && it.name != f.name) it.delete() }
+        useDay(day); dayYmd = ymd
+    }
+
+    private fun useDay(d: GtfsPack.Day) {
+        routeName.clear(); routeName.putAll(d.routes)
+        val refs = d.stops.map { StopRef(it.name, it.lat, it.lon, 0, 0) }
+        stopInfo.clear(); for ((i, st) in d.stops.withIndex()) stopInfo[st.id] = refs[i]
+        val patterns = HashMap<List<Int>, List<StopRef>>()
+        val list = ArrayList<Sched>(d.trips.size)
+        for (t in d.trips) {
+            val pat = patterns.getOrPut(t.stops.toList()) { t.stops.map { refs[it] } }
+            tripRoute[t.id] = t.routeId; tripHead[t.id] = t.head; tripPattern[t.id] = pat
+            list.add(Sched(t.id, t.line, t.head, pat, t.arr, t.dep))
         }
         today = list; tripById = list.associateBy { it.id }
+    }
+
+    /** the server's matching: which trip each boat ACTV reports is sailing, and its delay */
+    private fun pollServer(): Boolean {
+        val c = open("$SERVER/live")
+        try {
+            if (c.responseCode != 200) return false
+            val o = org.json.JSONObject(c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8))
+            val a = o.optJSONArray("a") ?: return false
+            val m = HashMap<String, Pair<Float, String>>()
+            for (i in 0 until a.length()) { val r = a.getJSONArray(i); m[r.getString(0)] = Pair(r.getDouble(1).toFloat(), r.optString(2)) }
+            serverLive = m; serverAt = System.currentTimeMillis(); updatedAt = serverAt
+            vessels = emptyList()
+            val n = o.optInt("vessels")
+            status = if (n == 0) "Nessun battello in servizio · simulazione orari" else "$n battelli in servizio (dal vivo)"
+            return true
+        } finally { c.disconnect() }
     }
 
     private fun secs(s: String?): Int {

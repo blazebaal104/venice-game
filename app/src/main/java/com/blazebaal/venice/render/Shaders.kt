@@ -201,9 +201,14 @@ in highp vec3 vW; in vec3 vN; in highp vec2 vUv; in highp vec4 vA;
 uniform mediump sampler2D uAtlas; uniform mediump sampler2D uSign; uniform highp vec4 uSignRect;
 uniform highp float uFadeDist;
 uniform float uPaintOn; uniform vec4 uPaint[6];
+uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
 out vec4 o;
 void main() {
     if (vW.z < uClipZ) discard;
+    if (uDither != 0.0) {
+        float bd = fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403)));      // a fine, even pixel pattern
+        if (uDither > 0.0 ? bd >= uDither : bd < -uDither) discard;
+    }
     if (uFadeDist > 0.0) {
         float a = 1.0 - smoothstep(uFadeDist * 0.78, uFadeDist, length(vW.xy - uCam.xy));
         if (hash11(dot(floor(gl_FragCoord.xy), vec2(1.0, 57.0))) > a) discard;
@@ -305,9 +310,14 @@ in vec3 vW; in vec3 vN; in vec2 vUv; in vec4 vA;
 uniform sampler2D uAtlas; uniform sampler2D uSign; uniform vec4 uSignRect;
 uniform float uFadeDist;     // > 0: dissolve out (dithered) towards this distance - vegetation and close-up detail
 uniform float uPaintOn; uniform vec4 uPaint[6];
+uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
 out vec4 o;
 void main() {
     if (vW.z < uClipZ) discard;
+    if (uDither != 0.0) {
+        float bd = fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403)));      // a fine, even pixel pattern
+        if (uDither > 0.0 ? bd >= uDither : bd < -uDither) discard;
+    }
     if (uFadeDist > 0.0) {
         float a = 1.0 - smoothstep(uFadeDist * 0.78, uFadeDist, length(vW.xy - uCam.xy));
         if (hash21(floor(gl_FragCoord.xy)) > a) discard;
@@ -1288,17 +1298,22 @@ uniform mediump sampler2D uRefl; uniform highp vec2 uScreen; uniform float uRefl
 out vec4 o;
 void main() {
     highp vec2 p = vW.xy;
-    // one scale of baked ripples drifting slowly: a calm, flat canal (no wave field, no sun glint)
-    vec2 r = texture(uWaterN, p * 0.06 + uTime * vec2(0.010, 0.006)).rg * 2.0 - 1.0;
-    vec3 n = normalize(vec3(-r * 0.12, 1.0));
+    // "Semplice": no wave field at all. One fixed ripple pattern laid on the water (it never scrolls, so the GPU
+    // does one texture read a pixel), only its brightness breathing slowly; the colour of the lagoon on a
+    // clear day, a light blue-green; the facades mirrored with a fixed wavy distortion
+    vec2 r = texture(uWaterN, p * 0.045).rg - 0.5;
+    float pat = r.x + r.y;
+    float breathe = 0.5 + 0.5 * sin(uTime * 0.35 + pat * 9.0 + (p.x + p.y) * 0.02);
     vec3 v = normalize(uCam - vW);
-    float fx = clamp(1.0 - v.z, 0.0, 1.0); float fres = 0.04 + 0.96 * fx * fx * fx * fx;
-    vec3 sky = mix(uFogCol, uSkyZenith, 0.35);
+    float fx = clamp(1.0 - v.z, 0.0, 1.0); float fres = 0.03 + 0.5 * fx * fx * fx;
+    vec3 light = uSkyAmb * 1.25 + uSunCol * 0.30;
+    vec3 deep = lin(vec3(0.20, 0.38, 0.43)) * light;
+    vec3 shallow = lin(vec3(0.33, 0.52, 0.55)) * light;
+    vec3 col = mix(deep, shallow, clamp(0.4 + pat * 0.55, 0.0, 1.0)) * (0.94 + 0.08 * breathe);
+    vec3 sky = mix(uFogCol, uSkyZenith, 0.4);
     vec3 refl = sky;
-    // the buildings mirrored in the water: a tiny, cheap render of the facades only, wobbled by the ripples
-    if (uReflOn > 0.5) refl = texture(uRefl, gl_FragCoord.xy / uScreen + n.xy * 0.03).rgb;
-    vec3 deep = vec3(0.045, 0.115, 0.095) * (uSkyAmb * 1.5 + uSunCol * 0.32);
-    vec3 col = mix(deep, refl * 0.85, clamp(fres * 0.85 + 0.12, 0.0, 1.0));
+    if (uReflOn > 0.5) refl = mix(sky, texture(uRefl, gl_FragCoord.xy / uScreen + r * 0.035).rgb, 0.85);
+    col = mix(col, refl, clamp(fres, 0.0, 0.38));
     o = vec4(fogLow(col, vW), 1.0);
 }
 """
@@ -1351,10 +1366,12 @@ void main() {
     const val GULL_VS = """#version 300 es
 layout(location=0) in vec4 aPos; layout(location=2) in vec4 aI0; layout(location=4) in vec4 aI1;
 uniform mat4 uVP;
-out vec3 vW; out float vPart; out float vSpan;
+out vec3 vW; out float vPart; out float vSpan; out float vSw;
 void main() {
-    vec3 p = aPos.xyz * 1.1; float part = aPos.w;
     float phase = aI1.x, amp = aI1.y, fold = aI1.z, bank = aI1.w;
+    // a swallow (fold sent as -1 - fold): the same body, much smaller and slimmer, dark above, pale below
+    float sw = 0.0; if (fold < -0.5) { sw = 1.0; fold = -fold - 1.0; }
+    vec3 p = aPos.xyz * (sw > 0.5 ? vec3(0.40, 0.46, 0.36) : vec3(1.1)); float part = aPos.w;
     // perched (wings folded), the 4th value is the long call instead of the bank: head thrown up, bill open,
     // wings held a little away from the body
     float call = fold > 0.95 ? bank : 0.0;
@@ -1383,14 +1400,14 @@ void main() {
     p = vec3(p.x, p.y * cb - p.z * sb, p.y * sb + p.z * cb);
     float ch = cos(aI0.w), shh = sin(aI0.w);
     vec3 w = vec3(aI0.x + p.x * ch - p.y * shh, aI0.y + p.x * shh + p.y * ch, aI0.z + p.z);
-    vW = w; vPart = part; vSpan = span;
+    vW = w; vPart = part; vSpan = span; vSw = sw;
     gl_Position = uVP * vec4(w, 1.0);
 }
 """
     val GULL_FS = """#version 300 es
 precision highp float;
 $COMMON
-in vec3 vW; in float vPart; in float vSpan;
+in vec3 vW; in float vPart; in float vSpan; in float vSw;
 out vec4 o;
 void main() {
     vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
@@ -1402,6 +1419,7 @@ void main() {
         if (vSpan > 0.60) col = vec3(0.05);                              // black wing tips
     }
     if (vPart > 2.5) col = vec3(0.90, 0.72, 0.12);                       // yellow bill
+    if (vSw > 0.5) col = n.z > 0.2 ? vec3(0.06, 0.08, 0.16) : vec3(0.78, 0.74, 0.68);   // swallow: blue-black, cream belly
     col = lin(col);
     float dif = max(dot(n, uSunDir), 0.0);
     vec3 lit = col * (uSkyAmb * 1.2 + uSunCol * 0.5 * dif);

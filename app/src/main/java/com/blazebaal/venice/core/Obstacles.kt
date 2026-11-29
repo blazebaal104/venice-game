@@ -4,8 +4,11 @@ package com.blazebaal.venice.core
 object Obstacles {
     /** oriented boxes: x, y, rotation (rad), half length, half width */
     @Volatile var stops: List<FloatArray> = emptyList()
-    /** bridge abutments and low arch ends over the water (core/BridgeBlocks), same box format */
+    /** bridge abutments and low arch ends over the water (core/BridgeBlocks), same box format: the hand-built
+     *  bridges, and the landmark bridges (the Rialto) */
     @Volatile var bridges: List<FloatArray> = emptyList()
+    @Volatile var landmarkBridges: List<FloatArray> = emptyList()
+    fun allBridges() = bridges + landmarkBridges
     /** live ACTV vaporetti, same box format, refreshed every frame */
     @Volatile var boats: List<FloatArray> = emptyList()
     /** boats moored along the quays near the player: same box format + what they're made of (Audio impact kind) */

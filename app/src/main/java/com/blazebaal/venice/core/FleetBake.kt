@@ -53,6 +53,19 @@ object FleetBake {
         return out
     }
 
+    /** the landmarks that are bridges (assets/landmarks/landmarks.txt: name x y rotDeg ...), at scale 1 */
+    val LANDMARK_BRIDGES = setOf("rialto")
+    fun landmarkBridgeBlocks(lines: List<String>, mesh: (String) -> FloatArray?, world: WorldMap): List<FloatArray> {
+        val out = ArrayList<FloatArray>()
+        for (line in lines) {
+            if (line.isBlank() || line.startsWith("#")) continue
+            val p = line.trim().split(Regex("\\s+")); if (p.size < 4 || p[0] !in LANDMARK_BRIDGES) continue
+            val d = mesh(p[0]) ?: continue
+            BridgeBlocks.blocks(d, p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), 1f, 1f, 1f, 0f, out) { px, py -> world.solid(px, py) < 0.3f }
+        }
+        return out
+    }
+
     /** every leg (berth pair, as FleetPlan.key) that some trip of the GTFS timetable sails */
     fun legsOf(gtfsZip: InputStream, berths: List<Berth>, lat0: Double, lon0: Double): Set<Long> {
         val stopXY = HashMap<String, Int>()

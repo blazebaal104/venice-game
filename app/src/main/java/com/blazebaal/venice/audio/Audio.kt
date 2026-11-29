@@ -58,6 +58,7 @@ object Audio {
     const val EV_WAKE = 9f
     /** a gull calling at x, y (the birds you see) */
     const val EV_GULL = 10f
+    const val EV_SWALLOW = 24f
     /** a button: 1 = tap, 2 = back (lower) - plays even over the menus and pause */
     const val EV_UI = 11f
 
@@ -106,6 +107,30 @@ object Audio {
             pcm[i] = (v * att * 26000f).toInt().coerceIn(-32767, 32767).toShort()
         }
         Clip(SR, pcm, IntArray(0))
+    }
+    /** a swallow's twitter: a run of quick high chirps, each a fast up-sweep with a trill, irregular gaps */
+    private val swallows = HashMap<Int, Clip>()
+    private fun swallow(v: Int): Clip = swallows.getOrPut(v) {
+        val r = java.util.Random(31L + v)
+        val n = (SR * 1.1f).toInt(); val pcm = FloatArray(n)
+        var t0 = 0.02f
+        repeat(4 + r.nextInt(5)) {
+            val dur = 0.035f + r.nextFloat() * 0.045f
+            val f0 = 3600f + r.nextFloat() * 1400f; val f1 = f0 + 1500f + r.nextFloat() * 2200f
+            val tr = 90f + r.nextFloat() * 80f
+            var ph = 0f
+            val i0 = (t0 * SR).toInt(); val i1 = min(n, ((t0 + dur) * SR).toInt())
+            for (i in i0 until i1) {
+                val u = (i - i0) / ((i1 - i0).toFloat())
+                val f = f0 + (f1 - f0) * u + 380f * sin(2 * PI.toFloat() * tr * (i - i0) / SR)
+                ph += 2 * PI.toFloat() * f / SR
+                val env = sin(PI.toFloat() * u).pow(0.7f)
+                pcm[i] += sin(ph) * env * 0.55f + sin(ph * 2f) * env * 0.12f
+            }
+            t0 += dur + 0.025f + r.nextFloat() * 0.09f
+            if (t0 > 1.0f) return@repeat
+        }
+        Clip(SR, ShortArray(n) { (pcm[it] * 24000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0))
     }
     @Volatile private var bank: Map<String, Clip> = emptyMap()
     private fun loadBank(c: Context) {
@@ -324,6 +349,10 @@ object Audio {
             EV_GULL -> {
                 val pg = pan(e[2], e[3]).let { floatArrayOf(it[0], it[1], (1f / (1f + (hypotL(e[2], e[3]) / 35f).pow(2f))).coerceAtMost(1f)) }
                 play(pick("gull", 6), 0.5f * pg[2] * max(0.3f, s), rr(0.92f, 1.08f), pg, lp = 9000f, send = 0.5f)
+            }
+            EV_SWALLOW -> {
+                val pg = pan(e[2], e[3]).let { floatArrayOf(it[0], it[1], (1f / (1f + (hypotL(e[2], e[3]) / 40f).pow(2f))).coerceAtMost(1f)) }
+                play(swallow(rnd.nextInt(4)), 0.32f * pg[2] * max(0.3f, s), rr(0.94f, 1.06f), pg, lp = 12000f, send = 0.45f)
             }
             EV_THUNDER -> thunder()
         }

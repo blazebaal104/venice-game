@@ -9,7 +9,13 @@ import java.net.URL
  *  source) and writes them as an APK asset, so the phone never has to plan them.
  *  args: assets dir, output file, GTFS url. Never fails the build: without the timetable the phone plans as before. */
 fun main(args: Array<String>) {
-    val assets = File(args[0]); val out = File(args[1])
+    val out = File(args[1])
+    val gtfs = download(args[2]) ?: run { println("fleet: timetable not reachable, nothing baked"); return }
+    bakeLegs(File(args[0]), gtfs, out)
+}
+
+/** plans every leg of the timetable; false (and no file) if anything went wrong */
+fun bakeLegs(assets: File, gtfs: ByteArray, out: File): Boolean {
     try {
         val t0 = System.currentTimeMillis()
         val world = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
@@ -17,12 +23,13 @@ fun main(args: Array<String>) {
         val berths = FleetBake.berths(lay.stops, world)
         val bridges = FleetBake.bridgeBlocks(File(assets, "bridges/bridges.txt").readLines(), { m ->
             File(assets, "bridges/$m.mesh").takeIf { it.exists() }?.inputStream()?.let { FleetBake.readMesh(it) } }, world)
+        val lmBridges = FleetBake.landmarkBridgeBlocks(File(assets, "landmarks/landmarks.txt").readLines(), { m ->
+            File(assets, "landmarks/$m.mesh").takeIf { it.exists() }?.inputStream()?.let { FleetBake.readMesh(it) } }, world)
         val cat = BoatCatalog(File(assets, "boats/catalog.txt").readLines())
         if (cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat)
-        val nav = Navigator(world); nav.setBlockers(lay.boxes + bridges)
-        val gtfs = download(args[2]) ?: run { println("fleet: timetable not reachable, nothing baked"); return }
+        val nav = Navigator(world); nav.setBlockers(lay.boxes + bridges + lmBridges)
         val keys = FleetBake.legsOf(gtfs.inputStream(), berths, world.map.lat0, world.map.lon0)
-        println("fleet: ${berths.size} berths, ${bridges.size} bridge blocks, ${keys.size} legs in the timetable")
+        println("fleet: ${berths.size} berths, ${bridges.size} + ${lmBridges.size} bridge blocks, ${keys.size} legs in the timetable")
         val plan = FleetPlan(nav, berths, null)
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
         var last = 0L
@@ -30,13 +37,14 @@ fun main(args: Array<String>) {
         out.parentFile.mkdirs()
         out.outputStream().buffered().use { plan.writeLegs(it) }
         println("fleet: ${plan.legCount} legs, ${out.length() / 1024} KB in ${(System.currentTimeMillis() - t0) / 1000}s")
+        return true
     } catch (e: Throwable) {
         println("fleet: baking failed ($e), the phone will plan the routes itself"); e.printStackTrace()
-        out.delete()
+        out.delete(); return false
     }
 }
 
-private fun download(url: String): ByteArray? {
+fun download(url: String): ByteArray? {
     if (!url.startsWith("http")) return File(url).takeIf { it.exists() }?.readBytes()
     repeat(3) {
         try {

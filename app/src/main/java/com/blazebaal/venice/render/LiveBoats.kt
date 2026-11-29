@@ -79,7 +79,7 @@ class LiveBoats(private val world: WorldMap) {
     fun setStops(stops: List<StopLayout.Stop>) {
         berths = FleetBake.berths(stops, world)
         pontoons = FloatArray(stops.size * 2).also { a -> for ((i, st) in stops.withIndex()) { a[i * 2] = st.x; a[i * 2 + 1] = st.y } }
-        nav.setBlockers(Obstacles.stops + Obstacles.bridges)
+        nav.setBlockers(Obstacles.stops + Obstacles.allBridges())
         plan?.shutdown(); plan = FleetPlan(nav, berths, cacheDir, bundled); planFrom = null
     }
 
@@ -90,6 +90,8 @@ class LiveBoats(private val world: WorldMap) {
         val p = plan ?: return
         val until = System.currentTimeMillis() + maxWaitMs
         while (Vaporetti.today.isEmpty() && Vaporetti.loading && System.currentTimeMillis() < until) try { Thread.sleep(50) } catch (_: InterruptedException) { break }
+        // the server's routes, when the daily job has planned newer ones than this app carries (75 KB or so)
+        try { serverLegs(p) } catch (_: Throwable) { }
         ensurePlan(background = false)
         val miss = p.missing(p.trips, secsNow())
         if (miss.isNotEmpty()) p.buildAll(miss, (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 4), progress)
@@ -138,13 +140,31 @@ class LiveBoats(private val world: WorldMap) {
     }
 
     /** today's timetable (or, never online, a built-in lines 1 and 2) as trips between the pontoons on the map */
+    private fun serverLegs(p: FleetPlan) {
+        val dir = cacheDir ?: return
+        val f = java.io.File(dir, "fleet_server_legs.bin"); val h = java.io.File(dir, "fleet_server_legs.sha")
+        val meta = http("${Vaporetti.SERVER}/meta")?.toString(Charsets.UTF_8)
+        val sha = meta?.let { Regex(""""legs"\s*:\s*"([0-9a-f]+)"""").find(it)?.groupValues?.get(1) }
+        if (sha != null && (!f.exists() || !h.exists() || h.readText() != sha)) {
+            http("${Vaporetti.SERVER}/legs")?.let { b -> f.writeBytes(b); h.writeText(sha) }
+        }
+        if (f.exists()) f.inputStream().use { p.addLegs(it) }
+    }
+    private fun http(url: String): ByteArray? {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 6000; c.readTimeout = 15000
+        return try { if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null } catch (_: Exception) { null } finally { c.disconnect() }
+    }
+
     private fun ensurePlan(background: Boolean = true) {
         val p = plan ?: return
         val src: Any = if (Vaporetti.today.isNotEmpty()) Vaporetti.today else FALLBACK
         if (planFrom === src) return
         planFrom = src
         val trips = if (src === FALLBACK) fallbackTrips() else Vaporetti.today.mapNotNull { tripOf(it.id, it.line, it.headsign, it.stops, it.arr, it.dep) }
-        boats.clear()
+        // boats already on the water keep sailing (a reload must not make them jump): only the trip objects change
+        val byId = trips.associateBy { it.id }
+        boats.values.removeAll { b -> val nt = byId[b.id]; if (nt == null || nt.legKeys.contentEquals(b.trip?.legKeys ?: LongArray(0)).not()) true else { if (b.drv.trip === b.trip) b.drv.trip = nt; b.trip = nt; false } }
         p.setTrips(trips, secsNow(), background)
         tripById = trips.associateBy { it.id }
     }
@@ -242,31 +262,51 @@ class LiveBoats(private val world: WorldMap) {
                 val r = tripById[v.tripId]
                 if (r != null && now >= r.start - 1800 && now <= r.end + 3600) liveOf[r.id] = v else unknown.add(v)
             }
-            // vessels with no trip in the report: the timetable knows which boat should be there at this hour
+            // vessels with no trip in the report: every plausible (vessel, trip) pair of the same line, best first,
+            // each vessel and each trip used once - so two boats passing each other can't become the same line
+            val pairs = ArrayList<Triple<Float, Vaporetti.Vessel, FleetPlan.Trip>>()
             for (v in unknown) {
                 val q = Places.project(v.lat, v.lon, lat0, lon0)
-                var best: FleetPlan.Trip? = null; var bd = 300f
                 for (r in trips) {
                     if (liveOf.containsKey(r.id) || now < r.start - 600 || now > r.end + 1800 || !p.ready(r)) continue
+                    if (v.line != "?" && v.line.isNotEmpty() && v.line != r.line) continue
                     if (p.pose(r, now, pose) >= 0 && hypot(pose[0] - q[0], pose[1] - q[1]) > 2500f) continue      // cheap reject first
-                    val t = bestTime(r, q[0], q[1], now - 900f, now + 300f, now, bd)
-                    if (!t.isNaN()) { p.pose(r, t, pose); val d = hypot(pose[0] - q[0], pose[1] - q[1]); if (d < bd) { bd = d; best = r } }
+                    val t = bestTime(r, q[0], q[1], now - 900f, now + 300f, now, 300f)
+                    if (t.isNaN()) continue
+                    p.pose(r, t, pose)
+                    var c = hypot(pose[0] - q[0], pose[1] - q[1])
+                    // sailing the other way round (clockwise / anticlockwise circular lines share the water)
+                    if (!v.bearing.isNaN() && v.speed > 1f) { val hd = PI.toFloat() / 2f - pose[2]; c += 260f * (1f - cos(Math.toRadians(v.bearing.toDouble()).toFloat() - hd)) / 2f }
+                    pairs.add(Triple(c, v, r))
                 }
-                best?.let { liveOf[it.id] = v }
+            }
+            pairs.sortBy { it.first }
+            val usedV = HashSet<Vaporetti.Vessel>()
+            for ((c, v, r) in pairs) if (c < 450f && v !in usedV && !liveOf.containsKey(r.id)) { liveOf[r.id] = v; usedV.add(v) }
+        }
+        // ---- the boats: every trip the timetable has on the water now. The timetable says which boat (line,
+        // direction) is where; ACTV's reports - matched on the server for everyone, or here without it - only say
+        // how late each one runs.
+        val server = Vaporetti.serverFresh()
+        val sl = if (server) Vaporetti.serverLive else emptyMap()
+        if (server && Vaporetti.serverAt != matchedAt) {
+            matchedAt = Vaporetti.serverAt
+            for ((id, dl) in sl) boats[id]?.let { b ->
+                b.matricola = dl.second; b.seen = System.currentTimeMillis()
+                b.delay = if (!b.delayKnown) dl.first else b.delay * 0.4f + dl.first * 0.6f
+                b.delayKnown = true
             }
         }
-        // ---- the boats: trips under way now (when live, only the ones ACTV reports)
         val alive = HashSet<String>()
         for (r in trips) {
-            val v = if (live) liveOf[r.id] else null
+            val v = if (live && !server) liveOf[r.id] else null
             val existing = boats[r.id]
-            // a boat missing from one report keeps going on its timetable for a while (reports drop boats now and then)
-            if (live && v == null && (existing == null || System.currentTimeMillis() - existing.seen > 90_000)) continue
-            val tGuess = existing?.tEff ?: now
+            val tGuess = existing?.tEff ?: (now - (sl[r.id]?.first ?: 0f))
             if (tGuess < r.start - 60 || tGuess > r.end + 60) continue
             if (!p.ready(r)) continue
             alive.add(r.id)
-            val b = existing ?: Boat(r.id).also { it.trip = r; it.kind = kindFor(r.line); it.line = r.line; it.head = r.head; it.seen = System.currentTimeMillis(); boats[r.id] = it }
+            val b = existing ?: Boat(r.id).also { it.trip = r; it.kind = kindFor(r.line); it.line = r.line; it.head = r.head; it.seen = System.currentTimeMillis(); boats[r.id] = it
+                sl[r.id]?.let { d -> it.delay = d.first; it.delayKnown = true; it.matricola = d.second } }
             if (v != null) {
                 b.matricola = v.id; b.seen = System.currentTimeMillis()
                 if (v.time != b.fixTime) {
@@ -315,7 +355,7 @@ class LiveBoats(private val world: WorldMap) {
         }
         val first = !b.visible || d.trip !== tr
         d.x = b.x; d.y = b.y; d.h = b.h; d.v = b.speed
-        val st = p.drive(d, tr, b.tEff, dt, b.kind.yawRate, b.kind.accel, b.kind.maxSpeed, if (first) Float.MAX_VALUE else clearAhead(b))
+        val st = p.drive(d, tr, b.tEff, dt, b.kind.yawRate, b.kind.accel, b.kind.maxSpeed, if (first) Float.MAX_VALUE else clearAhead(b), canSnap = false)
         if (st < 0) { b.visible = false; d.trip = null; return }
         b.visible = true
         b.x = d.x; b.y = d.y; b.h = d.h; b.speed = abs(d.v); b.yawV = d.yawV
@@ -343,26 +383,38 @@ class LiveBoats(private val world: WorldMap) {
     }
 
     /** the speed at which the way ahead is clear: other vaporetti and the player's boat in a corridor along the bow */
+    /** The speed at which the way ahead is clear (other vaporetti, the player's boat in a corridor along the bow),
+     *  and the sideways offset the driver should take: to starboard for a boat coming the other way (keep right),
+     *  to port to overtake a slower one - only where the water is wide enough (FleetPlan.steer checks the room). */
     private fun clearAhead(b: Boat): Float {
         var lim = Float.MAX_VALUE
         val c = cos(b.h); val s = sin(b.h)
         val half = b.kind.len / 2f
-        fun obstacle(ox: Float, oy: Float, r: Float, floor: Float) {
+        var want = 0f
+        fun obstacle(ox: Float, oy: Float, r: Float, beam: Float) {
             val dx = ox - b.x; val dy = oy - b.y
             val fwd = dx * c + dy * s; if (fwd <= 0f || fwd > 55f) return
-            if (abs(-dx * s + dy * c) > r + b.kind.beam / 2f + 1.5f) return
-            lim = min(lim, max(floor, (fwd - half - r - 5f) * 0.3f))
+            if (abs(-dx * s + dy * c) > beam / 2f + b.kind.beam / 2f + 2f) return
+            lim = min(lim, max(0f, (fwd - half - r - 5f) * 0.3f))
         }
         for (o in prev) {
             if (o === b || !o.visible || o.far) continue
             if (o.docked && o.berthIdx == b.berthIdx) continue          // its own pontoon: slots() puts it behind
             val oc = cos(o.h); val os = sin(o.h)
             val head = oc * c + os * s
-            // a boat going the same way and faster isn't in the way; one crossing or coming is
+            val dx = o.px - b.x; val dy = o.py - b.y
+            val fwd = dx * c + dy * s; val side = -dx * s + dy * c
+            val gap = o.kind.beam / 2f + b.kind.beam / 2f + 3f
+            if (fwd > 0f && fwd < 110f && abs(side) < gap + 6f && !o.docked) {
+                if (head < -0.3f) want = min(want, -(gap + 1f))                                // coming: keep right
+                else if (head > 0.7f && o.speed < b.speed - 0.4f && fwd < 70f) want = max(want, gap + 2f)   // overtake on the left
+            }
+            // a boat going the same way and faster isn't in the way; one crossing, coming or slower is
             if (head > 0.7f && o.speed >= b.speed) continue
-            obstacle(o.px, o.py, o.kind.len * 0.4f, if (o.docked) 0f else 0.6f)
+            obstacle(o.px, o.py, o.kind.len * 0.4f, o.kind.beam)
         }
-        if (!GameState.x.isNaN()) obstacle(GameState.x, GameState.y, 3f, 0f)
+        if (!GameState.x.isNaN()) obstacle(GameState.x, GameState.y, 3f, 3f)
+        b.drv.latWant = want
         return lim
     }
 

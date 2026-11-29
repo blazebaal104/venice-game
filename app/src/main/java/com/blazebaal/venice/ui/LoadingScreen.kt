@@ -1,6 +1,6 @@
-// The loading screen: an aerial view of Venice rendered with the game's own engine (assets/loading: San Marco at
-// sunset, the Grand Canal from the Accademia in the morning, the Bacino at the blue hour, Rialto by night - the one
-// matching the time of day outside, sometimes another), drifting slowly (a slow push-in and pan), with a few gulls
+// The loading screen: an aerial view of Venice rendered with the game's own engine (assets/loading: the sun rising
+// over the roofs in the morning, the Grand Canal at midday, San Marco at sunset, the Bacino at the blue hour, the
+// city lit up by night - the one matching the time of day outside), drifting slowly (a slow push-in and pan), with a few gulls
 // crossing by day. If the picture can't be loaded, the procedural sunset below is drawn instead:
 // Venice at sunset, drawn live on the Canvas while the game loads underneath.
 // Sky gradient with a low sun and drifting clouds, the San Marco basin skyline (Campanile, the Basilica's domes,
@@ -17,12 +17,18 @@ class LoadingScreen(private val dp: Float, private val ctx: android.content.Cont
         try {
             com.blazebaal.venice.render.DayCycle.update()
             val e = com.blazebaal.venice.render.DayCycle.sunElev
-            val matching = when { e < -6f -> "rialto_night"; e < 2f -> "bacino"; e < 16f -> "sanmarco"; else -> "accademia" }
-            val all = listOf("sanmarco", "accademia", "bacino", "rialto_night")
-            val pick = if (rnd.nextFloat() < 0.7f) matching else all[rnd.nextInt(all.size)]
+            // the picture of the hour it is outside: morning sun rising over the roofs, the Grand Canal at midday,
+            // San Marco at sunset, the Bacino at the blue hour, by night the whole city lit up (now and then Rialto)
+            val morning = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) < 12
+            val pick = when {
+                e < -6f -> if (rnd.nextFloat() < 0.75f) "notte" else "rialto_night"
+                e < 2f -> "bacino"
+                e < 16f -> if (morning) "mattina" else "sanmarco"
+                else -> "accademia"
+            }
             val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
             val bmp = ctx!!.assets.open("loading/$pick.jpg").use { BitmapFactory.decodeStream(it, null, opts) }!!
-            Pair(bmp, pick != "rialto_night")
+            Pair(bmp, pick != "rialto_night" && pick != "notte")
         } catch (e: Throwable) { null }
     }
     private val imgPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)

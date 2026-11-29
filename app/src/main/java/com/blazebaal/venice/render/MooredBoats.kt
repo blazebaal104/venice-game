@@ -82,21 +82,36 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         glUniform4f(p.loc("uSignRect"), 0f, 0f, 1f, 1f)
         p.f("uPaintOn", 1f)
         val loc = p.loc("uPaint")
+        val ditherLoc = p.loc("uDither")
+        val band = lodDist * 0.35f                 // the detail fades in over this distance instead of popping
+        var built = 0
         for (b in near) {
             val d = hypot(b[0] - cx, b[1] - cy)
             if (d > maxDist) continue
             val v = catalog.variants.getOrNull(b[3].toInt()) ?: continue
+            // the full detail is made ready a little before it is needed (one boat a frame), not when it pops in
+            if (!reflection && d < lodDist + band * 2.5f && built < 1 && !kits.containsKey(v.id)) { kit(v); built++ }
             if (!visible(b[0], b[1], v.len * 0.6f)) continue
-            val lod = reflection || d > lodDist
-            val hull = (if (lod) meshOf(hullLods, "hull_${v.base}_lod") else meshOf(hulls, "hull_${v.base}")) ?: continue
             pose(b, v, time, waveAmp)
             for (i in 0 until 24) paint[i] = v.paint[i]
             glUniform4fv(loc, 6, paint, 0)
             p.mat4("uModel", model)
-            hull.draw()
-            if (lod) { if (v.covered) meshOf(covers, "cover_${v.base}")?.draw() }
-            else kit(v)?.draw()
+            // 1 = all full detail, 0 = all the light version; in between, both drawn on complementary pixels
+            val f = if (reflection) 0f else ((lodDist + band - d) / band).coerceIn(0f, 1f)
+            if (f > 0f) {
+                val full = meshOf(hulls, "hull_${v.base}")
+                if (full != null) {
+                    glUniform1f(ditherLoc, if (f < 1f) f else 0f)
+                    full.draw(); (kits[v.id] ?: if (f >= 1f) kit(v) else null)?.draw()
+                }
+            }
+            if (f < 1f) {
+                glUniform1f(ditherLoc, if (f > 0f) -f else 0f)
+                (meshOf(hullLods, "hull_${v.base}_lod") ?: meshOf(hulls, "hull_${v.base}"))?.draw()
+                if (v.covered) meshOf(covers, "cover_${v.base}")?.draw()
+            }
         }
+        glUniform1f(ditherLoc, 0f)
         p.f("uPaintOn", 0f)
     }
 

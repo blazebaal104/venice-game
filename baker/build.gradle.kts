@@ -36,6 +36,18 @@ val bakeFleet by tasks.registering(JavaExec::class) {
     maxHeapSize = "3g"
 }
 
+// the daily data job: service-day packs and (when the timetable changed) the routes, for the game server
+val bakeData by tasks.registering(JavaExec::class) {
+    group = "build"
+    mainClass.set("baker.DataKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    args(rootProject.file("app/src/main/assets").path, rootProject.file("build/data").path,
+        "https://actv.avmspa.it/sites/default/files/attachments/opendata/navigazione/actv_nav.zip",
+        "https://github.com/blazebaal104/venice-game/releases/download/data/meta.json")
+    outputs.upToDateWhen { false }
+    maxHeapSize = "3g"
+}
+
 // diagnostic: fetch and decode ACTV's live vaporetto positions in the build log (never fails the build)
 val feedSample by tasks.registering(JavaExec::class) {
     group = "verification"

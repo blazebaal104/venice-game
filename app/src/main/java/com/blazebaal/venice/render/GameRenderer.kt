@@ -232,6 +232,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     companion object {
         const val ROUTES = "Le rotte dei vaporetti"
+        /** light scale in "Semplice" (8-bit scene): keeps a sunlit facade well under 1.0 */
+        const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
         const val MESHER_VERSION = 10
@@ -308,7 +310,42 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (extra.count > 0) stopExtras = Mesh(extra.floats())
     }
 
+    private val lmHeights = ArrayList<LmGrid>()
+    /** a landmark's height (roof, domes, the campanile) on a 1.5 m grid: the camera keeps out of it */
+    private class LmGrid(val x0: Float, val y0: Float, val w: Int, val h: Int, val z: FloatArray) {
+        fun top(x: Float, y: Float): Float {
+            val i = ((x - x0) / CELL).toInt(); val j = ((y - y0) / CELL).toInt()
+            return if (x < x0 || y < y0 || i >= w || j >= h) -100f else z[j * w + i]
+        }
+        companion object {
+            const val CELL = 1.5f
+            fun of(d: FloatArray, x: Float, y: Float, rot: Float): LmGrid {
+                val c = cos(rot); val s = sin(rot)
+                val n = d.size / STRIDE
+                val wx = FloatArray(n); val wy = FloatArray(n)
+                var ax = Float.MAX_VALUE; var ay = Float.MAX_VALUE; var bx = -Float.MAX_VALUE; var by = -Float.MAX_VALUE
+                for (k in 0 until n) { val lx = d[k * STRIDE]; val ly = d[k * STRIDE + 1]; wx[k] = x + lx * c - ly * s; wy[k] = y + lx * s + ly * c
+                    ax = min(ax, wx[k]); ay = min(ay, wy[k]); bx = max(bx, wx[k]); by = max(by, wy[k]) }
+                val w = ((bx - ax) / CELL).toInt() + 1; val h = ((by - ay) / CELL).toInt() + 1
+                val z = FloatArray(w * h) { -100f }
+                // every triangle fills the cells under its outline with its highest point (conservative: the camera
+                // would rather stop a little early than see inside)
+                var t = 0
+                while (t + 2 < n) {
+                    val z3 = maxOf(d[t * STRIDE + 2], d[(t + 1) * STRIDE + 2], d[(t + 2) * STRIDE + 2])
+                    val i0 = ((minOf(wx[t], wx[t + 1], wx[t + 2]) - ax) / CELL).toInt(); val i1 = ((maxOf(wx[t], wx[t + 1], wx[t + 2]) - ax) / CELL).toInt()
+                    val j0 = ((minOf(wy[t], wy[t + 1], wy[t + 2]) - ay) / CELL).toInt(); val j1 = ((maxOf(wy[t], wy[t + 1], wy[t + 2]) - ay) / CELL).toInt()
+                    if ((i1 - i0) * (j1 - j0) < 4000) for (j in j0..j1) for (i in i0..i1) { val k = j * w + i; if (z3 > z[k]) z[k] = z3 }
+                    t += 3
+                }
+                return LmGrid(ax, ay, w, h, z)
+            }
+        }
+    }
+
     private fun loadLandmarks() {
+        val lmBlocks = ArrayList<FloatArray>()
+        lmHeights.clear()
         // each line: name, world x, world y, rotation (deg); local +X runs along the structure
         val lines = try { ctx.assets.open("landmarks/landmarks.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() }
         val zones = ArrayList<FloatArray>()
@@ -319,7 +356,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val data = loadMeshData("landmarks/${p[0]}.mesh") ?: continue
             val x = p[1].toFloat(); val y = p[2].toFloat(); val rot = Math.toRadians(p[3].toDouble()).toFloat()
             landmarks.add(Landmark(Mesh(data), Mat4.mul(Mat4.translation(x, y, 0f), Mat4.rotZ(rot)), x, y, loadAtlas("landmarks/${p[0]}_atlas.jpg"), far = farOf("landmarks/${p[0]}.mesh"), r = radiusOf(data)))
+            if (p[0] in FleetBake.LANDMARK_BRIDGES) {
+                // a bridge (the Rialto): the camera goes over or under it like the other bridges, boats can't pass
+                // through its stone ends
+                val sh = bridgeShape(data)
+                bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), 1f, 1f, 1f, 0f, sh, hypot(max(abs(sh.minX), abs(sh.maxX)), sh.halfW) + 3f))
+                BridgeBlocks.blocks(data, x, y, rot, 1f, 1f, 1f, 0f, lmBlocks) { px, py -> world.solid(px, py) < 0.3f }
+            } else lmHeights.add(LmGrid.of(data, x, y, rot))
         }
+        Obstacles.landmarkBridges = lmBlocks
         Exclusions.zones = zones
     }
 
@@ -420,6 +465,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val bboxCache = HashMap<BuildingData, FloatArray>()
     /** what the camera has to stay above at x, y: a building's roofs, the quay, or nothing (water) */
     private fun obstacleTop(x: Float, y: Float): Float {
+        // the monuments first (the Basilica, the Campanile, the Doge's Palace...: real models, not footprints)
+        var lm = -100f
+        for (g in lmHeights) { val z = g.top(x, y); if (z > lm) lm = z }
+        if (lm > -50f) return lm + 0.8f
         if (world.solid(x, y) < 0.5f) return -10f
         val (tx, ty) = world.tileCoords(x, y)
         val t = world.tile(tx, ty) ?: return Z.GROUND + 1f
@@ -886,7 +935,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         gulls?.let { gl ->
             val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVec() else floatArrayOf(2.5f, 1.2f)
             gl.update(if (paused) 0f else dt, camX, camY, boat.x, boat.y, abs(boat.surge), ((0.11f - boat.waveAmp) / 0.075f).coerceIn(0f, 1f), w[0], w[1], LiveBoats.audio)
-            for (c in gl.calls) Audio.event(Audio.EV_GULL, c[2], c[0], c[1])
+            for (c in gl.calls) Audio.event(if (c.size > 3 && c[3] > 0.5f) Audio.EV_SWALLOW else Audio.EV_GULL, c[2], c[0], c[1])
             gl.calls.clear()
         }
         if (!paused) watchEvents(sdt)
@@ -978,9 +1027,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // "Semplice": a tiny mirror image of the facades only (cheap shader, no ground, props or boats), every
             // third frame or when the camera moves - enough to see the houses in the canal
             val rl = reflLowTarget()
-            if (camMove > 0.6f || turn > 0.02f || reflAge >= 3 || !reflValid) {
+            if (camMove > 0.8f || turn > 0.03f || reflAge >= 4 || !reflValid) {
                 rl.bind(); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
-                drawFacadeMirror(vp, min(220f, drawDist))
+                drawFacadeMirror(vp, min(140f, drawDist))
                 drawSky(vp, true)
                 rl.dropDepth()
                 reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; reflAge = 0; reflValid = true
@@ -1023,7 +1072,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         compP.use()
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
-        glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 1.45f) * (1f + flash * 1.6f) * nightExposure)
+        glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 0.80f / LOW_K) * (1f + flash * 1.6f) * nightExposure)
         // sharpen more when the internal resolution is lower
         compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - scale) * 1.5f))       // gentler: sharpening amplified shimmer
         compP.f("uBloomK", if (Settings.bloom) 1f else 0f)
@@ -1052,7 +1101,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun drawSky(vp: FloatArray, mirrored: Boolean) {
         glDepthMask(false)
-        sky.use(); sky.mat4("uInvVP", Mat4.invert(vp)); sky.vec3("uSunDir", sunDir); sky.vec3("uFogCol", fogCol); sky.vec3("uSkyZenith", zenith); sky.vec3("uSunCol", sunCol)
+        val k = lowK()
+        sky.use(); sky.mat4("uInvVP", Mat4.invert(vp)); sky.vec3("uSunDir", sunDir); sky.vec3("uFogCol", fogCol[0] * k, fogCol[1] * k, fogCol[2] * k)
+        sky.vec3("uSkyZenith", zenith[0] * k, zenith[1] * k, zenith[2] * k); sky.vec3("uSunCol", sunCol[0] * k, sunCol[1] * k, sunCol[2] * k)
         sky.f("uMirrorSky", if (mirrored) 1f else 0f); sky.f("uTime", time)
         sky.f("uStars", stars); sky.f("uDusk", dusk); sky.vec3("uTrueSun", DayCycle.trueSun)
         sky.f("uCloudCover", if (Settings.liveWeather || Weather.override > 0) Weather.clouds() else 0.55f)
@@ -1062,10 +1113,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glDepthMask(true)
     }
 
+    private fun lowK() = if (scene?.isHdr == false) LOW_K else 1f
     private fun common(p: Program, vp: FloatArray, mir: FloatArray, clipZ: Float, shadows: Boolean = true) {
         p.mat4("uVP", vp); p.mat4("uMirror", mir)
-        p.vec3("uSunDir", sunDir); p.vec3("uSunCol", sunCol); p.vec3("uSkyAmb", skyAmb); p.vec3("uGroundAmb", groundAmb)
-        p.vec3("uFogCol", fogCol); p.vec3("uSkyZenith", zenith); p.f("uFogDens", fogDens); p.f("uFogStart", fogStart); p.f("uFogEnd", fogEnd); p.f("uWet", wet); p.vec3("uCam", camX, camY, camZ); p.f("uTime", boat.time)
+        // "Semplice" renders into an 8-bit target: all light is scaled down so nothing clips there (the washed-out,
+        // over-exposed look), and the final pass scales it back up before the tone curve
+        val k = lowK()
+        p.vec3("uSunDir", sunDir); p.vec3("uSunCol", sunCol[0] * k, sunCol[1] * k, sunCol[2] * k); p.vec3("uSkyAmb", skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k)
+        p.vec3("uGroundAmb", groundAmb[0] * k, groundAmb[1] * k, groundAmb[2] * k)
+        p.vec3("uFogCol", fogCol[0] * k, fogCol[1] * k, fogCol[2] * k); p.vec3("uSkyZenith", zenith[0] * k, zenith[1] * k, zenith[2] * k); p.f("uFogDens", fogDens); p.f("uFogStart", fogStart); p.f("uFogEnd", fogEnd); p.f("uWet", wet); p.vec3("uCam", camX, camY, camZ); p.f("uTime", boat.time)
         p.f("uClipZ", clipZ); p.f("uWinLit", winLit)
         glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); p.i("uShadow", 2)
         glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, boatShadow.tex); p.i("uShadowB", 9)

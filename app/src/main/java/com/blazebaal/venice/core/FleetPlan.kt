@@ -157,12 +157,17 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         var s = 0f              // metres along the leg
         var astern = 0          // 0 not decided yet on this leg, 1 backing out of the berth, 2 ahead
         var waitT = 0f
+        var dockT = 0f          // seconds alongside
+        var dockLate = 0f       // how late (s) it came alongside
+        /** sideways offset from the route (m, + to port) the traffic logic asks for: keeping right of an oncoming
+         *  boat, overtaking a slower one on its left; `lat` follows it smoothly */
+        var latWant = 0f; var lat = 0f
     }
     private val tmp = FloatArray(2); private val ref = FloatArray(9)
 
     /** One step of the driver at timetable time `time`. Returns DOCKED, UNDERWAY, or -1 when the trip isn't on the
      *  water (not started, finished, not planned). `clear` (m/s) caps the speed for traffic ahead. */
-    fun drive(d: Drive, t: Trip, time: Float, dt: Float, yawRate: Float, accel: Float, vmax: Float, clear: Float): Int {
+    fun drive(d: Drive, t: Trip, time: Float, dt: Float, yawRate: Float, accel: Float, vmax: Float, clear: Float, canSnap: Boolean = true): Int {
         val st = pose(t, time, ref)
         if (st < 0 && !(d.trip === t && d.leg >= 0 && time <= t.end + 600)) return -1
         val n = t.berth.size
@@ -170,7 +175,8 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         val refProg = when (st) { DOCKED -> refStop.toFloat(); UNDERWAY -> refStop + ref[8] / max(legLen(t, refStop), 1f); else -> (n - 1).toFloat() }
         val ownProg = if (d.leg < 0) d.stop.toFloat() else d.leg + d.s / max(legLen(t, d.leg), 1f)
         // a new trip, or more than a whole leg behind (a long pause, a big jump in the live delay): onto the plan
-        if (d.trip !== t || refProg - ownProg > 1.2f) {
+        // (in sight of the camera it never jumps: it just keeps sailing, late)
+        if (d.trip !== t || canSnap && refProg - ownProg > 1.2f) {
             d.trip = t; d.x = ref[0]; d.y = ref[1]; d.h = ref[2]; d.v = ref[3]; d.yawV = 0f; d.astern = 0; d.waitT = 0f
             if (st == DOCKED || st < 0) { d.leg = -1; d.stop = refStop } else { d.leg = refStop; d.s = ref[8]; d.astern = 2 }
             return if (d.leg < 0) DOCKED else UNDERWAY
@@ -185,8 +191,14 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
             d.x += (b.x - d.x) * k; d.y += (b.y - d.y) * k
             if (!dh.isNaN()) d.h = FleetPlan.wrap(d.h + FleetPlan.wrap(dh - d.h) * (1f - exp(-dt * 0.7f)))
             d.v *= exp(-dt * 2f); d.yawV *= exp(-dt * 3f)
-            // cast off when the timetable has it under way (or already further on)
-            if (d.stop < n - 1 && (st == UNDERWAY && refStop >= d.stop || st == DOCKED && refStop > d.stop)) {
+            d.dockT += dt
+            // cast off when the timetable has it under way (or already further on) - and it has stood alongside long
+            // enough: its usual stop, cut short by however late it came in (at least 5 s, people get on and off),
+            // so a delayed boat makes up time at the stops instead of racing between them
+            val ks = d.stop
+            val planned = (t.dep[ks] - t.arr[ks]).toFloat().coerceAtLeast(0f)
+            val minDwell = if (ks == 0) 0f else max(min(5f, planned), planned - d.dockLate)
+            if (d.stop < n - 1 && d.dockT >= minDwell && (st == UNDERWAY && refStop >= d.stop || st == DOCKED && refStop > d.stop)) {
                 d.leg = d.stop; d.s = 0f; d.astern = 0; d.waitT = 0f
             }
             d.acc = (d.v - v0) / dt
@@ -209,7 +221,10 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         d.s = max(d.s, bi * STEP)
         // alongside the next pontoon
         val rem = len - d.s
-        if (rem < 1.2f || rem < 3f && abs(d.v) < 0.6f) { d.leg = -1; d.stop = li + 1; d.astern = 0 }
+        if (rem < 1.2f || rem < 3f && abs(d.v) < 0.6f) {
+            d.leg = -1; d.stop = li + 1; d.astern = 0; d.dockT = 0f; d.lat = 0f; d.latWant = 0f
+            d.dockLate = max(0f, time - t.arr[li + 1])
+        }
         d.acc = (d.v - v0) / dt
         return if (d.leg < 0) DOCKED else UNDERWAY
     }
@@ -231,7 +246,14 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         }
         if (d.astern == 1 && (sb > 20f || rem < 30f)) d.astern = 2
         val L = (7f + abs(d.v) * 1.5f).coerceIn(7f, 17f)
+        // the sideways offset traffic asks for, never wider than the water allows, and none near the pontoons
+        val roomHere = min(room(t, li, sb + L), room(t, li, sb + L * 2f))
+        val latMax = max(0f, roomHere - 4.5f) * if (sb < 25f || rem < 35f) 0f else 1f
+        val lw = d.latWant.coerceIn(-latMax, latMax)
+        d.lat += (lw - d.lat).coerceIn(-1.2f * dt, 1.2f * dt)
+        point(t, li, sb + L + 2f, o); val fx = o[0]; val fy = o[1]
         point(t, li, sb + L, o)
+        if (d.lat != 0f) { var nx = fx - o[0]; var ny = fy - o[1]; val nl = max(hypot(nx, ny), 1e-3f); nx /= nl; ny /= nl; o[0] += -ny * d.lat; o[1] += nx * d.lat }
         var hd = atan2(o[1] - d.y, o[0] - d.x)
         if (hypot(o[0] - d.x, o[1] - d.y) < 1.5f) hd = d.h
         if (d.astern == 1) {
@@ -270,7 +292,8 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         vt = min(vt, 2.2f + room * 0.45f)
         // braking into the stop: at a rate the hull can manage
         vt = min(vt, sqrt(2f * 0.35f * max(0f, rem - 1f)) + 0.3f)
-        if (clear < vt) { d.waitT += dt; if (d.waitT < 20f) vt = clear } else d.waitT = max(0f, d.waitT - dt)
+        // traffic: it waits (and sounds its horn) as long as it takes - it never drives through another boat
+        if (clear < vt) { d.waitT += dt; vt = clear } else d.waitT = max(0f, d.waitT - dt)
         vt = vt.coerceIn(0f, vmax * 1.12f)
         val acc = if (vt > d.v) accel * 1.8f else 1.2f
         d.v += (vt - d.v).coerceIn(-acc * dt, acc * dt)
@@ -409,7 +432,10 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
 
     /** "FLG2", deflated: signature, then per leg its key, headings, the first point and every following point as
      *  a centimetre step from the one before (2 m apart, so a short each), and the room along it */
-    private fun readLegs(input: java.io.InputStream) {
+    /** more legs from a stream (the server's newer routes): they replace the same legs planned before */
+    fun addLegs(input: java.io.InputStream) = readLegs(input, true)
+
+    private fun readLegs(input: java.io.InputStream, override: Boolean = false) {
         DataInputStream(java.util.zip.InflaterInputStream(input).buffered(1 shl 16)).use { d ->
             if (d.readInt() != 0x464c4732) return
             if (d.readLong() != sig) return
@@ -420,7 +446,8 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
                 var x = d.readFloat(); var y = d.readFloat(); p[0] = x; p[1] = y
                 for (i in 1 until m) { x += d.readShort() / 100f; y += d.readShort() / 100f; p[i * 2] = x; p[i * 2 + 1] = y }
                 val c = ByteArray(m); d.readFully(c)
-                legs.putIfAbsent(k, Leg(p, (m - 1) * STEP, sh, eh, c))
+                val l = Leg(p, (m - 1) * STEP, sh, eh, c)
+                if (override) legs[k] = l else legs.putIfAbsent(k, l)
             }
         }
     }
@@ -455,7 +482,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         fun wrap(a: Float): Float { var x = a; while (x > PI) x -= (2 * PI).toFloat(); while (x < -PI) x += (2 * PI).toFloat(); return x }
         const val DOCKED = 0; const val UNDERWAY = 1
         const val STEP = 2f
-        const val LEG_VERSION = 8
+        const val LEG_VERSION = 9
         fun key(a: Int, b: Int) = (a.toLong() shl 32) or (b.toLong() and 0xffffffffL)
     }
 }
