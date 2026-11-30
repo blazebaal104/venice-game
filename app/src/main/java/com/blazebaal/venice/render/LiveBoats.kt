@@ -105,7 +105,9 @@ class LiveBoats(private val world: WorldMap) {
         time += dt; this.camX = camX; this.camY = camY
         val wall = System.nanoTime(); val gap = if (lastWallNs == 0L) 0f else (wall - lastWallNs) / 1e9f; lastWallNs = wall
         val wdt = min(gap, 0.25f)
-        if (gap > 1.5f) catchUp(gap)
+        // the game didn't run for a while (a page open, the app away): put the fleet where it is by now. Over half
+        // a second already: the per-frame step below is capped at a quarter of one, which used to lose the rest
+        if (gap > 0.5f) catchUp(gap)
         if (!Vaporetti.enabled) { boats.clear(); list.clear(); publish(); return }
         ensurePlan()
         // every boat is a trip of today's timetable on its planned route; ACTV's live positions only say which boat
@@ -444,6 +446,19 @@ class LiveBoats(private val world: WorldMap) {
      *  only open while the game is frozen behind it, so each boat is carried on from where it really was - its
      *  timetable time going on by the same law as in the game (catching up on a delay gradually), its offset from
      *  the planned line (traffic, a pontoon queue) kept - until the game runs again. */
+    /** The timetable time that matches where the boat really is. Far boats sit on their route at their timetable
+     *  time; a boat in sight is sailed by its driver, which keeps its own place on the route (it may have fallen
+     *  behind in traffic or at a stop): its time is read back from that place. The maps carry boats on from this
+     *  time, and a pause resumes from it - so the game, the minimap and the big map always agree. */
+    private fun ownTime(b: Boat): Float {
+        val tr = b.trip ?: return b.tEff
+        val d = b.drv; val p = plan ?: return b.tEff
+        if (b.far || d.trip !== tr) return b.tEff
+        return if (d.leg >= 0) p.timeAt(tr, d.leg, d.s).takeUnless { it.isNaN() } ?: b.tEff
+        else if (d.stop == 0) max(b.tEff, tr.dep[0] - 90f).coerceAtMost(tr.dep[0].toFloat())
+        else b.tEff.coerceIn(tr.arr[d.stop].toFloat(), tr.dep[d.stop].toFloat())
+    }
+
     private class MapBoat(val trip: FleetPlan.Trip, val tEff: Float, val target: Float, val offX: Float, val offY: Float, val line: String, val head: String)
     private class MapSnap(val plan: FleetPlan, val boats: List<MapBoat>, val atNs: Long)
     private fun publishMap(now: Float) {
@@ -451,8 +466,10 @@ class LiveBoats(private val world: WorldMap) {
         val out = ArrayList<MapBoat>(list.size)
         for (b in list) {
             val tr = b.trip ?: continue
-            if (b.tEff.isNaN() || p.pose(tr, b.tEff, pose) < 0) continue
-            out.add(MapBoat(tr, b.tEff, now - b.delay, b.px - pose[0], b.py - pose[1], b.line, b.head))
+            if (b.tEff.isNaN()) continue
+            val t = ownTime(b)
+            if (p.pose(tr, t, pose) < 0) continue
+            out.add(MapBoat(tr, t, now - b.delay, b.px - pose[0], b.py - pose[1], b.line, b.head))
         }
         mapSnap = MapSnap(p, out, System.nanoTime())
     }
@@ -727,7 +744,8 @@ class LiveBoats(private val world: WorldMap) {
             b.trailCount = 0; b.lastH = Float.NaN
             if (b.tEff.isNaN()) continue
             val target = now - b.delay
-            b.tEff = target - gapAfter(target - gap - b.tEff, gap)
+            val own = ownTime(b)                            // where it really was when the game stopped
+            b.tEff = target - gapAfter(target - gap - own, gap)
             // near boats too (they used to sail flat out from where they had stopped): straight onto their route at
             // that time, heading and speed included; the driver picks up from there
             val tr = b.trip ?: continue

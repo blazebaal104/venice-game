@@ -136,6 +136,22 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         return UNDERWAY
     }
 
+    /** The inverse of pose(): the timetable time at which the trip is `s` metres along leg `li` (the same
+     *  pull-away / cruise / brake-in profile, solved for the time). */
+    fun timeAt(t: Trip, li: Int, s: Float): Float {
+        val leg = legs[t.legKeys.getOrNull(li) ?: return Float.NaN] ?: return Float.NaN
+        val dur = max(1, t.arr[li + 1] - t.dep[li]).toFloat()
+        val a = (45f / max(leg.len, 1f)).coerceIn(0.12f, 0.4f)
+        val vp = 1f / (1f - a)
+        val e = (s / max(leg.len, 1f)).coerceIn(0f, 1f)
+        val f = when {
+            e < vp * a / 2f -> sqrt(2f * a * e / vp)
+            e > 1f - vp * a / 2f -> 1f - sqrt(2f * a * (1f - e) / vp)
+            else -> e / vp + a / 2f
+        }
+        return t.dep[li] + f.coerceIn(0f, 1f) * dur
+    }
+
     /** a point `s` metres along leg `li` of a trip (clamped to the leg): the driver's look-ahead target */
     fun point(t: Trip, li: Int, s: Float, out: FloatArray): Boolean {
         val leg = legs[t.legKeys.getOrNull(li) ?: return false] ?: return false
