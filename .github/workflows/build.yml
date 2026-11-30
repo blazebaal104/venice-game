@@ -41,5 +41,5 @@ jobs:
         run: |
           gh release delete latest --yes --cleanup-tag || true
           # the game reads "build N" from the title and shows what follows "Novità:" in its update popup
-          printf 'Automatic build of %s.\n\nNovità:\n%s\n' "${{ github.sha }}" "$(git log -1 --pretty=%B | head -c 1500)" > notes.txt
+          printf 'Automatic build of %s.\n\nNovità:\n%s\n' "${{ github.sha }}" "$(git log -1 --pretty=%B | grep -v -E '^(Co-Authored-By|Claude-Session):' | head -c 1500)" > notes.txt
           gh release create latest Venezia.apk GTACTV.apk --title "GTACTV – build ${{ github.run_number }}" --notes-file notes.txt --latest
