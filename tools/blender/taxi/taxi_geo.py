@@ -726,7 +726,6 @@ def build(lod='hi', livery='wood'):
     parts += build_doors(lod)
     parts += build_roof(lod)
     ws, wsf, pt, wb = build_windscreen(lod)
-    ws.solidify = 0.006 if lod == 'hi' else 0.0
     parts += [ws, wsf]
     parts += build_helm(lod)
     parts += build_bimini(lod, pt, wb)

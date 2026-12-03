@@ -23,7 +23,7 @@ def lin(c): return tuple(x ** 2.2 for x in c)
 # ---------------------------------------------------------------- materials
 # name: (sRGB colour, roughness, metallic, coat, extra) ; game gloss derived
 MATS = {}
-def principled(name, srgb, rough=0.4, metal=0.0, coat=0.0, trans=0.0, emit=0.0, game_gloss=None, glass=False):
+def principled(name, srgb, rough=0.4, metal=0.0, coat=0.0, trans=0.0, emit=0.0, game_gloss=None, glass=False, alpha=1.0):
     m = bpy.data.materials.new(name); m.use_nodes = True
     p = m.node_tree.nodes['Principled BSDF']
     p.inputs['Base Color'].default_value = (*lin(srgb), 1)
@@ -34,6 +34,10 @@ def principled(name, srgb, rough=0.4, metal=0.0, coat=0.0, trans=0.0, emit=0.0, 
     if trans:
         p.inputs['Transmission Weight'].default_value = trans
         p.inputs['IOR'].default_value = 1.5
+    if alpha < 1.0:
+        p.inputs['Alpha'].default_value = alpha
+        try: m.blend_method = 'BLEND'
+        except Exception: pass
     if emit:
         p.inputs['Emission Color'].default_value = (*lin(srgb), 1)
         p.inputs['Emission Strength'].default_value = emit
@@ -41,7 +45,7 @@ def principled(name, srgb, rough=0.4, metal=0.0, coat=0.0, trans=0.0, emit=0.0, 
     MATS[name] = dict(mat=m, srgb=srgb, gloss=min(0.95, g), glass=glass)
     return m
 
-def wood(name, dark, light, scale=(0.35, 22.0, 22.0), rough=0.32, coat=1.0, game=None):
+def wood(name, dark, light, scale=(0.3, 45.0, 45.0), rough=0.32, coat=1.0, game=None):
     m = principled(name, game or tuple((a + b) / 2 for a, b in zip(dark, light)), rough=rough, coat=coat)
     nt = m.node_tree; p = nt.nodes['Principled BSDF']
     tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping')
@@ -50,17 +54,17 @@ def wood(name, dark, light, scale=(0.35, 22.0, 22.0), rough=0.32, coat=1.0, game
     nz.inputs['Scale'].default_value = 2.0; nz.inputs['Detail'].default_value = 8.0
     nz.inputs['Roughness'].default_value = 0.62; nz.inputs['Distortion'].default_value = 1.5
     ramp = nt.nodes.new('ShaderNodeValToRGB')
-    ramp.color_ramp.elements[0].position = 0.30; ramp.color_ramp.elements[0].color = (*lin(dark), 1)
-    ramp.color_ramp.elements[1].position = 0.72; ramp.color_ramp.elements[1].color = (*lin(light), 1)
+    ramp.color_ramp.elements[0].position = 0.36; ramp.color_ramp.elements[0].color = (*lin(dark), 1)
+    ramp.color_ramp.elements[1].position = 0.64; ramp.color_ramp.elements[1].color = (*lin(light), 1)
     nt.links.new(tc.outputs['Object'], mp.inputs['Vector']); nt.links.new(mp.outputs['Vector'], nz.inputs['Vector'])
     nt.links.new(nz.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], p.inputs['Base Color'])
     return m
 
 wood('hull_wood', (0.40, 0.14, 0.04), (0.70, 0.31, 0.10), game=(0.56, 0.22, 0.07))
-wood('transom_wood', (0.40, 0.14, 0.04), (0.70, 0.31, 0.10), scale=(22.0, 0.35, 22.0), game=(0.56, 0.22, 0.07))
+wood('transom_wood', (0.40, 0.14, 0.04), (0.70, 0.31, 0.10), scale=(45.0, 0.3, 45.0), game=(0.56, 0.22, 0.07))
 wood('cabin_wood', (0.42, 0.15, 0.045), (0.74, 0.34, 0.11), game=(0.60, 0.24, 0.08))
-wood('door_wood', (0.30, 0.10, 0.03), (0.55, 0.22, 0.07), scale=(22.0, 22.0, 0.4), game=(0.44, 0.16, 0.05))
-wood('deck', (0.50, 0.22, 0.07), (0.80, 0.42, 0.16), scale=(0.25, 30.0, 30.0), game=(0.66, 0.31, 0.11))
+wood('door_wood', (0.30, 0.10, 0.03), (0.55, 0.22, 0.07), scale=(45.0, 45.0, 0.3), game=(0.44, 0.16, 0.05))
+wood('deck', (0.50, 0.22, 0.07), (0.80, 0.42, 0.16), scale=(0.25, 55.0, 55.0), game=(0.66, 0.31, 0.11))
 wood('deck_dark', (0.30, 0.10, 0.03), (0.50, 0.19, 0.06), game=(0.40, 0.15, 0.045))
 wood('wheel_wood', (0.35, 0.12, 0.04), (0.6, 0.25, 0.08), scale=(8, 8, 8), game=(0.48, 0.19, 0.06))
 principled('caulk', (0.93, 0.88, 0.74), rough=0.5, coat=0.6)
@@ -71,8 +75,8 @@ principled('green', (0.03, 0.36, 0.14), rough=0.25, coat=0.8)
 principled('chrome', (0.92, 0.93, 0.95), rough=0.07, metal=1.0, game_gloss=0.95)
 principled('brass', (0.85, 0.65, 0.30), rough=0.2, metal=1.0, game_gloss=0.85)
 principled('prop_steel', (0.80, 0.80, 0.82), rough=0.18, metal=1.0, game_gloss=0.85)
-principled('tint_glass', (0.025, 0.03, 0.035), rough=0.03, coat=1.0, game_gloss=0.95)
-principled('clear_glass', (0.88, 0.95, 0.93), rough=0.0, trans=1.0, game_gloss=0.95, glass=True)
+principled('tint_glass', (0.015, 0.018, 0.02), rough=0.06, coat=0.5, game_gloss=0.95)
+principled('clear_glass', (0.55, 0.68, 0.66), rough=0.02, alpha=0.22, game_gloss=0.95, glass=True)
 principled('floor', (0.22, 0.22, 0.23), rough=0.85)
 principled('dash', (0.06, 0.06, 0.065), rough=0.5)
 principled('gauge', (0.95, 0.93, 0.86), rough=0.2, coat=1.0)
@@ -195,21 +199,28 @@ export(coll_lo, os.path.join(OUT, 'taxi_lo.mesh'), os.path.join(OUT, 'taxi_lo_gl
 # ---------------------------------------------------------------- scene: sky, sun, water, cameras
 world = bpy.data.worlds.new('sky'); scene.world = world; world.use_nodes = True
 wn = world.node_tree.nodes; bg = wn['Background']
-sky = wn.new('ShaderNodeTexSky'); sky.sky_type = 'NISHITA'; sky.sun_disc = False
-sky.sun_elevation = math.radians(38); sky.sun_rotation = math.radians(140)
-world.node_tree.links.new(sky.outputs['Color'], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.30
+sky = wn.new('ShaderNodeTexSky'); sky.sky_type = 'HOSEK_WILKIE'; sky.turbidity = 2.2; sky.ground_albedo = 0.3
+SUN = Vector((0.35, 0.62, 0.70)).normalized()
+sky.sun_direction = SUN
+world.node_tree.links.new(sky.outputs['Color'], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.55
 sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); scene.collection.objects.link(sun)
 sun.data.energy = 4.0; sun.data.angle = math.radians(1.0)
-sun.rotation_euler = (math.radians(52), 0, math.radians(140 - 90 + 180))
+sun.rotation_euler = SUN.to_track_quat('Z', 'Y').to_euler()
 
-water_m = principled('water', (0.10, 0.33, 0.29), rough=0.04)
+water_m = principled('water', (0.09, 0.30, 0.27), rough=0.07)
 nt = water_m.node_tree; p = nt.nodes['Principled BSDF']
-nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.2; nz.inputs['Detail'].default_value = 6
-bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.25; bump.inputs['Distance'].default_value = 0.05
+wtc = nt.nodes.new('ShaderNodeTexCoord'); wmp = nt.nodes.new('ShaderNodeMapping'); wmp.inputs['Scale'].default_value = (1.0, 2.2, 1.0)
+nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2.6; nz.inputs['Detail'].default_value = 9; nz.inputs['Roughness'].default_value = 0.6
+nt.links.new(wtc.outputs['Object'], wmp.inputs['Vector']); nt.links.new(wmp.outputs['Vector'], nz.inputs['Vector'])
+bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.7; bump.inputs['Distance'].default_value = 0.12
 nt.links.new(nz.outputs['Fac'], bump.inputs['Height']); nt.links.new(bump.outputs['Normal'], p.inputs['Normal'])
 wme = bpy.data.meshes.new('water'); wme.from_pydata([(-80, -80, 0), (80, -80, 0), (80, 80, 0), (-80, 80, 0)], [], [(0, 1, 2, 3)])
 wme.materials.append(water_m)
 water = bpy.data.objects.new('water', wme); scene.collection.objects.link(water)
+floor_m = principled('studio_floor', (0.78, 0.79, 0.80), rough=0.8)
+fme = bpy.data.meshes.new('floor'); fme.from_pydata([(-80, -80, -1.1), (80, -80, -1.1), (80, 80, -1.1), (-80, 80, -1.1)], [], [(0, 1, 2, 3)])
+fme.materials.append(floor_m)
+floor = bpy.data.objects.new('floor', fme); scene.collection.objects.link(floor)
 
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam
 
@@ -244,7 +255,7 @@ if RENDER:
     for name, loc, tgt, lens, wat, lod in VIEWS:
         if only and name[0] not in only: continue
         coll_hi.hide_render = lod != 'hi'; coll_lo.hide_render = lod != 'lo'
-        water.hide_render = not wat
+        water.hide_render = not wat; floor.hide_render = wat
         aim(loc, tgt, lens)
         r.filepath = os.path.join(OUT, f'photo_{name}.jpg')
         bpy.ops.render.render(write_still=True)
