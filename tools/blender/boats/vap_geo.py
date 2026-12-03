@@ -1,670 +1,634 @@
-"""ACTV waterbuses (vaporetti): pure-python geometry for the Blender build (build_vap.py) and local previews.
-Modelled on reference photos of the real fleet:
-  motobattello - classic vaporetto (Actv 43, 90, 5): cream bulwarks and cabin over a green band and black hull,
-                 red-brown antifouling; high bow bulwark, grey wheelhouse with big windows, open entry amidships,
-                 long windowed cabin, open aft deck under the roof overhang, red life rafts.
-  motoscafo    - low and slim for the low bridges (275, VE 9021): white upperworks, dark green/black hull with a red
-                 stripe at the gunwale, black rubber bumper round the nose, forward + aft cabins, wheelhouse amidships.
-  lancione     - Gran Turismo type (203, VE 8001/207): white, black hull with red stripe, low forward cabin with raked
-                 windscreen, raised wheelhouse amidships, open standing deck, aft cabin with rafts on the roof.
-  motonave     - big lagoon boat: main cabin, open upper deck with railings, wheelhouse on top, funnel.
-Real size here (the game export scales by 0.9, see build_vap.py). +X bow, +Y port, +Z up, waterline z = 0."""
+"""ACTV waterbuses (vaporetti), modelled on reference photos of the real fleet. Pure python: build_vap.py turns the
+Parts into Blender objects (window pockets = exact booleans against each Part's .cutter), renders and exports.
+  motobattello - lines 1/2, the classic vaporetto (Actv 43, 90, 5): round and heavy. High flared bow, strong sheer,
+                 full round stern; cream bulwarks over a green band and a heavy black fender belt, black hull,
+                 red-brown antifouling. Grey wheelhouse with big windows, open boarding gates amidships, cabin full
+                 width with tall windows, open aft deck under the rounded roof overhang. Red rafts on the foredeck.
+  motoscafo    - circular lines (275, VE 9021): low, fine and quick. White, red gunwale stripe over a dark green hull,
+                 black rubber bumper round the nose, forward cabin sweeping down into a raked windscreen, wheelhouse
+                 amidships, aft cabin under a flat roof with rafts.
+  lancione     - lagoon Gran Turismo (203, VE 8001/207): long, low and sharp. Black hull, red stripe, low forward
+                 cabin with a raked windscreen, raised wheelhouse, open standing deck, aft cabin with rafts on the roof.
+  motonave     - big lagoon boat: full-width main cabin, open upper deck with railings and benches, wheelhouse on top.
+Real size (export scales by 0.9). +X bow, +Y port, +Z up, waterline z = 0."""
 import math
 from taxi_geo import Part, tube, box, cyl, _cone, revolve, rounded_rect, lerp, clamp, smoothstep
+from vap_hull import Text, hull_text, Hull, build_hull, build_deck, bump_stops
+from shell import Shell, prism
 
 
-class Text:
-    def __init__(self, body, pos, side, size, mat, axis='y', align='CENTER', extrude=0.004):
-        self.body = body; self.pos = pos; self.side = side; self.size = size; self.mat = mat
-        self.axis = axis; self.align = align; self.extrude = extrude; self.yaw = 0.0
-
-def hull_text(h, body, x, z_off, side, size, mat, spec=None):
-    """lettering lying on the hull side: on the surface and turned to follow it in plan"""
-    spec = spec or ('d', z_off)
-    w = h.w_at(spec, x); slope = (h.w_at(spec, x + 0.4) - h.w_at(spec, x - 0.4)) / 0.8
-    t = Text(body, (x, side * (w + 0.006), h.zdeck(x) + z_off), side, size, mat, extrude=0.002)
-    t.yaw = side * math.atan(slope)
-    return t
-
-
-# ---------------------------------------------------------------- hull
-class Hull:
-    def __init__(s, L, B, d0, rise, bul, opens=(), bow_bul=0.25, keel=-0.6, us=0.11, ub=0.62, r0=0.64,
-                 fore=1.7, stem_p=0.40, flare=0.035, fender=0.10):
-        s.L = L; s.XT = -L / 2; s.XB = L / 2; s.hb = B / 2 - fender
-        s.d0 = d0; s.rise = rise; s.bul = bul; s.opens = opens; s.bow_bul = bow_bul; s.keel = keel
-        s.us = us; s.ub = ub; s.r0 = r0; s.fore = fore; s.stem_p = stem_p; s.flare = flare
-
-    def u_of(s, x): return clamp((x - s.XT) / s.L, 0, 1)
-
-    def zdeck(s, x):
-        u = s.u_of(x)
-        return s.d0 + s.rise * max(0.0, (u - 0.5) / 0.5) ** 2
-
-    def bul_h(s, x):
-        u = s.u_of(x)
-        h = s.bul + s.bow_bul * smoothstep(0.80, 0.97, u)
-        for (x0, x1, hh) in s.opens:
-            f = smoothstep(x0 - 0.10, x0, x) * (1 - smoothstep(x1, x1 + 0.10, x))
-            h = lerp(h, hh, f)
-        return h
-
-    def zgun(s, x): return s.zdeck(x) + s.bul_h(x)
-
-    def plan(s, u):
-        if u < s.us:
-            d = (s.us - u) / s.us
-            return s.r0 + (1 - s.r0) * math.sqrt(max(0.0, 1 - d * d))
-        if u > s.ub:
-            t = (u - s.ub) / (1 - s.ub)
-            return (1 - t ** 1.7) * (1 + 0.3 * t * (1 - t))
-        return 1.0
-
-    def x_stem(s, z):
-        ztop = s.zgun(s.XB); t = clamp((z - s.keel) / (ztop - s.keel), 0, 1)
-        return s.XB - s.fore + s.fore * t ** s.stem_p
-
-    def zrow(s, spec, x):
-        k = spec[0]
-        if k == 'g': return s.zgun(x)
-        if k == 'd': return s.zdeck(x) + spec[1]
-        if k == 'z': return spec[1]
-        return None
-
-    def x_end(s, spec):
-        if spec[0] == 't':
-            return s.x_stem(lerp(s.zch, s.keel, math.sin(spec[1] * math.pi / 2)))
-        return s.x_stem(s.zrow(spec, s.XB - 0.2))
-
-    def wfac(s, z):
-        return 1 - s.flare * clamp(1 - z / max(s.d0, 0.1), 0, 1)
-
-    def point(s, spec, u):
-        xe = s.x_end(spec); x = lerp(s.XT, xe, u)
-        if spec[0] == 't':
-            a = spec[1] * math.pi / 2
-            z = lerp(s.zch, s.keel, math.sin(a)) * (1 - 0.3 * (1 - u) ** 6 * 0)
-            # the bottom rises a little towards the stern (run)
-            z = s.zch + (s.keel + 0.12 * max(0.0, (0.25 - u) / 0.25) - s.zch) * math.sin(a)
-            w = s.hb * s.plan(u) * s.wfac(s.zch) * math.cos(a) ** 0.55
-            return (x, w, z)
-        z = s.zrow(spec, x)
-        return (x, s.hb * s.plan(u) * s.wfac(z), z)
-
-    def w_at(s, spec, x):
-        xe = s.x_end(spec)
-        if x >= xe: return 0.0
-        return s.point(spec, (x - s.XT) / (xe - s.XT))[1]
-
-
-def build_hull(h, rows, mats, lod, name='hull'):
-    """rows: row specs top-down, mats: material for each band between consecutive rows"""
-    h.zch = 0.02
-    nu = 170 if lod == 'hi' else 36
-    us = [0.6 * i / nu + 0.4 * (0.5 - 0.5 * math.cos(math.pi * i / nu)) for i in range(nu + 1)]
-    pts = [[h.point(r, u) for u in us] for r in rows]
-    p = Part(name, sharp=42.0)
-    p.grid(pts, lambda r, i: mats[r])
-    p.mirror_y()
-    t = Part(name + '_transom', smooth=False)
-    for r in range(len(pts) - 1):
-        a, b = pts[r][0], pts[r + 1][0]
-        t.poly([(a[0], -a[1], a[2]), (a[0], a[1], a[2]), (b[0], b[1], b[2]), (b[0], -b[1], b[2])], mats[r])
-    return [p, t]
-
-def build_deck(h, lod, deck_mat, bul_in_mat, cap_mat, th=0.07):
-    """deck inside the bulwarks, the inner face of the bulwarks and their capping"""
-    n = 150 if lod == 'hi' else 34
-    xe = h.x_end(('d', 0.0)) - 0.12
-    xs = [h.XT + 0.001 + (xe - h.XT - 0.001) * i / n for i in range(n + 1)]
-    dk = Part('deck', smooth=False)
-    rows = [[(x, -(h.w_at(('d', 0.0), x) - th), h.zdeck(x)) for x in xs], [(x, h.w_at(('d', 0.0), x) - th, h.zdeck(x)) for x in xs]]
-    dk.grid(rows, lambda r, i: deck_mat)
-    bi = Part('bulwark', sharp=40.0)
-    xg = [h.XT + 0.001 + (h.x_end(('g',)) - 0.02 - h.XT) * i / n for i in range(n + 1)]
-    for sg in (1, -1):
-        top_out = [(x, sg * h.w_at(('g',), x), h.zgun(x)) for x in xg]
-        top_in = [(x, sg * max(0.0, h.w_at(('g',), x) - th), h.zgun(x)) for x in xg]
-        bot_in = [(x, sg * max(0.0, h.w_at(('d', 0.0), x) - th), h.zdeck(x)) for x in xg]
-        bi.grid([top_out, top_in], lambda r, i: cap_mat, flip=(sg < 0))
-        bi.grid([top_in, bot_in], lambda r, i: bul_in_mat, flip=(sg < 0))
-    # across the transom
-    x = h.XT + th; wg = h.w_at(('g',), h.XT + 0.001) - th; wd = h.w_at(('d', 0.0), h.XT + 0.001) - th
-    bi.poly([(x, -wd, h.zdeck(x)), (x, wd, h.zdeck(x)), (x, wg, h.zgun(x)), (x, -wg, h.zgun(x))], bul_in_mat)
-    bi.poly([(h.XT, -wg - th, h.zgun(h.XT)), (h.XT, wg + th, h.zgun(h.XT)), (x, wg, h.zgun(x)), (x, -wg, h.zgun(x))], cap_mat, flip=True)
-    return [dk, bi]
-
-def rub_strake(h, z_off, r, mat, lod, x_fwd=None, part=None):
-    p = part or Part('strake', sharp=70.0)
+# ---------------------------------------------------------------- fittings
+def fender_belt(h, z_off, r, lod, name='fender'):
+    """heavy rubbing strake following the sheer all round, closed round the stem and the stern"""
+    p = Part(name, sharp=70.0)
     spec = ('d', z_off)
-    xe = (x_fwd if x_fwd is not None else h.x_end(spec) - 0.35)
-    n = 90 if lod == 'hi' else 24
-    xs = [h.XT + 0.02 + (xe - h.XT - 0.02) * i / n for i in range(n + 1)]
-    port = [(x, h.w_at(spec, x) + r * 0.6, h.zrow(spec, x)) for x in xs]
-    stb = [(x, -y, z) for (x, y, z) in port]
-    w0 = port[0][1]; z0 = port[0][2]
-    stern = [(h.XT - r * 0.6, w0 * (1 - 2 * k / 6), z0) for k in range(1, 6)]
-    tube('', port[::-1] + stern + stb, r, mat, 10 if lod == 'hi' else 5, part=p)
+    xe = h.x_end(spec)
+    n = 110 if lod == 'hi' else 26
+    xs = [h.XT + 0.02 + (xe - 0.05 - h.XT - 0.02) * (0.6 * i / n + 0.4 * (0.5 - 0.5 * math.cos(math.pi * i / n))) for i in range(n + 1)]
+    port = [(x, h.w_at(spec, x) + r * 0.55, h.zrow(spec, x)) for x in xs]
+    tip = (xe + r * 0.5, 0.0, h.zrow(spec, xe))
+    w0, z0 = port[0][1], port[0][2]
+    stern = [(h.XT - r * 0.55, w0 * (1 - 2 * k / 8), z0) for k in range(1, 8)]
+    path = [tip] + port[::-1] + stern + [(x, -y, z) for (x, y, z) in port]
+    tube('', path, r, 'rubber', 12 if lod == 'hi' else 6, closed=True, part=p)
     return p
 
-def bump_stops(h, xs, mat, lod, z0=-0.35, z1=0.22, part=None):
-    p = part or Part('bumpstops', smooth=False)
+def wedge_stops(h, xs, lod, z_off=0.0, hgt=0.55, out=0.10, part=None):
+    """black rubber bump stops on the bulwark: wedges, thick at the bottom"""
+    p = part or Part('stops', smooth=False)
     for x in xs:
-        w = h.w_at(('d', 0.0), x)
         for sg in (1, -1):
-            box('', (x, sg * (w + 0.07), h.zdeck(x) + (z0 + z1) / 2), (0.07, 0.07, (z1 - z0) / 2), mat, part=p)
-    p.bevel = 0.025
+            z0 = h.zdeck(x) + z_off; w = h.w_at(('d', z_off), x); w1 = h.w_at(('d', z_off + hgt), x)
+            A = [(x - 0.07, sg * w, z0), (x + 0.07, sg * w, z0), (x + 0.07, sg * (w + out), z0), (x - 0.07, sg * (w + out), z0)]
+            B = [(x - 0.06, sg * w1, z0 + hgt), (x + 0.06, sg * w1, z0 + hgt), (x + 0.06, sg * (w1 + 0.02), z0 + hgt), (x - 0.06, sg * (w1 + 0.02), z0 + hgt)]
+            ia = [p.add_v(q) for q in A]; ib = [p.add_v(q) for q in B]
+            p.face(ia[::-1] if sg > 0 else ia, 'rubber'); p.face(ib if sg > 0 else ib[::-1], 'rubber')
+            for k in range(4):
+                q = (ia[k], ia[(k + 1) % 4], ib[(k + 1) % 4], ib[k])
+                p.face(q if sg > 0 else q[::-1], 'rubber')
     return p
 
+def raft(p, x, y, z, along, lod):
+    """ACTV life-raft container: red, ribbed, white straps"""
+    hx, hy = (0.45, 0.32) if along == 'x' else (0.32, 0.45)
+    box('', (x, y, z + 0.28), (hx, hy, 0.28), 'raft_red', part=p)
+    if lod == 'hi':
+        for k in (-1, 0, 1):
+            if along == 'x': box('', (x + k * 0.25, y, z + 0.28), (0.03, hy + 0.02, 0.29), 'raft_red', part=p)
+            else: box('', (x, y + k * 0.25, z + 0.28), (hx + 0.02, 0.03, 0.29), 'raft_red', part=p)
 
-# ---------------------------------------------------------------- superstructure
-def house(name, x0, x1, w, z0, z1, body, lod, corner=0.35, rake=0.0, rake_aft=0.0, cap=True):
-    """a deckhouse: rounded rectangle in plan, vertical sides; the front (and back) can be raked"""
-    p = Part(name, sharp=35.0)
-    seg = 5 if lod == 'hi' else 2
-    out = rounded_rect((x0 + x1) / 2, 0.0, (x1 - x0) / 2, w, min(corner, w * 0.9, (x1 - x0) / 2 * 0.9), seg)
-    xm = (x0 + x1) / 2
-    bot = [(u, v, z0) for (u, v) in out]
-    top = []
-    for (u, v) in out:
-        if u > xm: u2 = u - rake * clamp((u - xm) / ((x1 - x0) / 2), 0, 1) ** 4
-        else: u2 = u + rake_aft * clamp((xm - u) / ((x1 - x0) / 2), 0, 1) ** 4
-        top.append((u2, v, z1))
-    rows = [bot, top]
-    p.grid(rows, lambda r, i: body, closed_u=True)
-    if cap: p.poly(top, body)
-    return p
-
-def side_x_at(x0, x1, rake, z0, z1, z):
-    """front face x at height z for a raked house (front face of house())"""
-    return x1 - rake * (z - z0) / (z1 - z0)
-
-def windows_side(glass, frame, x_ranges, y, z0, z1, rc=0.09, lod='hi'):
-    """window panes on the flat sides at |y|, with a black gasket frame"""
-    seg = 4 if lod == 'hi' else 1
-    for (a, b) in x_ranges:
-        for sg in (1, -1):
-            o = rounded_rect((a + b) / 2, (z0 + z1) / 2, (b - a) / 2, (z1 - z0) / 2, rc, seg)
-            glass.poly([(u, sg * (y + 0.012), v) for (u, v) in o], 'glass', flip=(sg < 0))
-            if frame is not None:
-                o2 = rounded_rect((a + b) / 2, (z0 + z1) / 2, (b - a) / 2 + 0.035, (z1 - z0) / 2 + 0.035, rc + 0.03, seg)
-                frame.poly([(u, sg * (y + 0.006), v) for (u, v) in o2], 'gasket', flip=(sg < 0))
-
-def windows_front(glass, frame, x0, x1, rake, hz0, hz1, y_ranges, z0, z1, rc=0.08, lod='hi', back=False):
-    """panes on a raked front (or back) face of a house"""
-    seg = 4 if lod == 'hi' else 1
-    for (a, b) in y_ranges:
-        o = rounded_rect((a + b) / 2, (z0 + z1) / 2, (b - a) / 2, (z1 - z0) / 2, rc, seg)
-        def P(u, v, d):
-            x = (x1 - rake * (v - hz0) / (hz1 - hz0)) if not back else (x0 + rake * (v - hz0) / (hz1 - hz0))
-            return (x + (d if not back else -d), u, v)
-        glass.poly([P(u, v, 0.012) for (u, v) in o], 'glass', flip=back)
-        if frame is not None:
-            o2 = rounded_rect((a + b) / 2, (z0 + z1) / 2, (b - a) / 2 + 0.035, (z1 - z0) / 2 + 0.035, rc + 0.03, seg)
-            frame.poly([P(u, v, 0.006) for (u, v) in o2], 'gasket', flip=back)
-
-def roof(name, x0, x1, w, z, th, lod, corner=0.5, top='roof', edge='fascia'):
-    p = Part(name, sharp=40.0)
-    seg = 6 if lod == 'hi' else 2
-    out = rounded_rect((x0 + x1) / 2, 0.0, (x1 - x0) / 2, w, corner, seg)
-    bot = [(u, v, z) for (u, v) in out]
-    topr = [(u, v, z + th) for (u, v) in out]
-    p.grid([bot, topr], lambda r, i: edge, closed_u=True)
-    # top with a gentle crown, as a grid
-    nx, ny = (24, 8) if lod == 'hi' else (4, 2)
-    p.poly(topr, top)
-    p.poly(bot[::-1], 'underside')
-    return p
-
-def raft(p, x, y, z, along='x'):
-    """red life-raft canister: ribbed red box with white straps"""
-    if along == 'x': hx, hy = 0.42, 0.30
-    else: hx, hy = 0.30, 0.42
-    box('', (x, y, z + 0.27), (hx, hy, 0.27), 'raft_red', part=p)
-    return p
-
-def raft_straps(p, x, y, z, along='x', lod='hi'):
+def raft_straps(p, x, y, z, along, lod):
     if lod != 'hi': return
-    if along == 'x':
-        for dx in (-0.22, 0.22):
-            tube('', [(x + dx, -0.31 + y, z + 0.02), (x + dx, -0.31 + y, z + 0.55), (x + dx, 0.31 + y, z + 0.55), (x + dx, 0.31 + y, z + 0.02)], 0.012, 'strap', 4, part=p)
-    else:
-        for dy in (-0.22, 0.22):
-            tube('', [(x - 0.31, y + dy, z + 0.02), (x - 0.31, y + dy, z + 0.55), (x + 0.31, y + dy, z + 0.55), (x + 0.31, y + dy, z + 0.02)], 0.012, 'strap', 4, part=p)
+    hx, hy = (0.45, 0.32) if along == 'x' else (0.32, 0.45)
+    for d in (-0.12, 0.12):
+        if along == 'x': pts = [(x + d, y - hy - 0.03, z + 0.02), (x + d, y - hy - 0.03, z + 0.57), (x + d, y + hy + 0.03, z + 0.57), (x + d, y + hy + 0.03, z + 0.02)]
+        else: pts = [(x - hx - 0.03, y + d, z + 0.02), (x - hx - 0.03, y + d, z + 0.57), (x + hx + 0.03, y + d, z + 0.57), (x + hx + 0.03, y + d, z + 0.02)]
+        tube('', pts, 0.014, 'strap', 4, part=p)
 
-def railing(p, path, z0, h, lod, cap='rail_wood', post='rail', every=1.1, mid=True):
-    """path: list of (x, y) along the bulwark top; posts every ~1.1 m, top rail (wooden cap), mid rail"""
+def bitts(p, x, y, z, lod, along='x'):
+    seg = 12 if lod == 'hi' else 6
+    dx, dy = (0.16, 0) if along == 'x' else (0, 0.16)
+    box('', (x, y, z + 0.02), (0.26 if along == 'x' else 0.1, 0.1 if along == 'x' else 0.26, 0.02), 'black_paint', part=p)
+    for s in (-1, 1):
+        cyl('', (x + s * dx, y + s * dy, z), (x + s * dx, y + s * dy, z + 0.28), 0.065, 'black_paint', seg, part=p)
+        cyl('', (x + s * dx, y + s * dy, z + 0.28), (x + s * dx, y + s * dy, z + 0.31), 0.085, 'black_paint', seg, part=p)
+    if lod == 'hi':
+        for k in range(4):       # a turn of mooring rope round the bitts
+            r = 0.21 - 0.012 * k
+            pts = [(x + r * math.cos(2 * math.pi * j / 16) * (1.0 if along == 'x' else 0.55), y + r * math.sin(2 * math.pi * j / 16) * (0.55 if along == 'x' else 1.0), z + 0.05 + 0.04 * k) for j in range(16)]
+            tube('', pts, 0.022, 'rope', 6, closed=True, part=p)
+
+def coil(p, x, y, z, lod, r=0.22):
+    if lod != 'hi': return
+    for k in range(4):
+        rr = r - 0.03 * k
+        tube('', [(x + rr * math.cos(2 * math.pi * j / 16), y + rr * math.sin(2 * math.pi * j / 16), z + 0.025 + 0.012 * (k % 2)) for j in range(16)], 0.022, 'rope', 6, closed=True, part=p)
+
+def cleat(p, x, y, z, lod):
+    if lod != 'hi': return
+    tube('', [(x - 0.04, y, z), (x - 0.04, y, z + 0.04)], 0.015, 'rail', 6, part=p)
+    tube('', [(x + 0.04, y, z), (x + 0.04, y, z + 0.04)], 0.015, 'rail', 6, part=p)
+    tube('', [(x - 0.14, y, z + 0.045), (x - 0.06, y, z + 0.055), (x + 0.06, y, z + 0.055), (x + 0.14, y, z + 0.045)], 0.016, 'rail', 6, part=p)
+
+def railing(p, path, z0, h, lod, cap='rail', every=1.1, mid=True, r_cap=None):
     seg = 8 if lod == 'hi' else 4
-    top = [(x, y, z0 + h) for (x, y) in path]
-    tube('', top, 0.03 if cap == 'rail_wood' else 0.022, cap, seg, part=p)
+    zf = z0 if callable(z0) else (lambda x, z0=z0: z0)
+    tube('', [(x, y, zf(x) + h) for (x, y) in path], r_cap or (0.032 if cap == 'rail_wood' else 0.022), cap, seg, part=p)
     if mid and lod == 'hi':
-        tube('', [(x, y, z0 + h * 0.5) for (x, y) in path], 0.013, post, 6, part=p)
-    # posts
+        tube('', [(x, y, zf(x) + h * 0.5) for (x, y) in path], 0.013, 'rail', 6, part=p)
     acc = 0.0; last = None
     for k, (x, y) in enumerate(path):
         if last is not None: acc += math.hypot(x - last[0], y - last[1])
         if k == 0 or k == len(path) - 1 or acc >= every:
-            tube('', [(x, y, z0), (x, y, z0 + h)], 0.018, post, 6 if lod == 'hi' else 4, part=p); acc = 0.0
+            tube('', [(x, y, zf(x)), (x, y, zf(x) + h)], 0.018, 'rail', 6 if lod == 'hi' else 4, part=p); acc = 0.0
         last = (x, y)
 
-def bulwark_path(h, x0, x1, inset=0.04, n=12):
-    return [(x0 + (x1 - x0) * k / n, h.w_at(('g',), x0 + (x1 - x0) * k / n) - inset) for k in range(n + 1)]
+def gun_path(h, x0, x1, inset=0.05, n=14, spec=('g',)):
+    return [(x0 + (x1 - x0) * k / n, h.w_at(spec, x0 + (x1 - x0) * k / n) - inset) for k in range(n + 1)]
 
-def life_ring(p, x, y, z, normal='y', r=0.30, lod='hi'):
-    n = 20 if lod == 'hi' else 8
+def life_ring(p, x, y, z, lod, r=0.30, normal='y'):
+    n = 24 if lod == 'hi' else 8
     pts = []
     for k in range(n):
         a = 2 * math.pi * k / n
-        if normal == 'y': pts.append((x + r * math.cos(a), y, z + r * math.sin(a)))
-        else: pts.append((x, y + r * math.cos(a), z + r * math.sin(a)))
+        pts.append((x + r * math.cos(a), y, z + r * math.sin(a)) if normal == 'y' else (x, y + r * math.cos(a), z + r * math.sin(a)))
     tube('', pts, 0.055, 'ring_orange', 10 if lod == 'hi' else 5, closed=True, part=p)
-
-def rope_coil(p, x, y, z, lod):
-    if lod != 'hi': return
-    for k in range(3):
-        r = 0.16 - 0.025 * k
-        pts = [(x + r * math.cos(2 * math.pi * j / 14), y + r * math.sin(2 * math.pi * j / 14), z + 0.025 + 0.03 * k) for j in range(14)]
-        tube('', pts, 0.02, 'rope', 6, closed=True, part=p)
-
-def bollard(p, x, y, z, lod):
-    cyl('', (x, y, z), (x, y, z + 0.22), 0.07, 'black_paint', 12 if lod == 'hi' else 6, part=p)
-    cyl('', (x, y, z + 0.22), (x, y, z + 0.25), 0.09, 'black_paint', 12 if lod == 'hi' else 6, part=p)
+    if lod == 'hi':        # white reflective bands
+        for k in range(4):
+            a = 2 * math.pi * k / 4 + 0.4
+            c = (x + r * math.cos(a), y, z + r * math.sin(a)) if normal == 'y' else (x, y + r * math.cos(a), z + r * math.sin(a))
+            d = (-math.sin(a), 0, math.cos(a)) if normal == 'y' else (0, -math.sin(a), math.cos(a))
+            tube('', [tuple(c[i] - 0.03 * d[i] for i in range(3)), tuple(c[i] + 0.03 * d[i] for i in range(3))], 0.058, 'strap', 10, part=p)
 
 def hazard(p, x0, x1, y0, y1, z, lod):
-    """yellow/black stripes on the boarding step"""
-    n = 10 if lod == 'hi' else 1
     if lod != 'hi':
         p.poly([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], 'hazard_yellow'); return
+    n = 12
     for k in range(n):
-        a = x0 + (x1 - x0) * k / n; b = x0 + (x1 - x0) * (k + 1) / n
-        p.poly([(a, y0, z), (b, y0, z), (b + 0.0, y1, z), (a, y1, z)], 'hazard_yellow' if k % 2 == 0 else 'black_paint')
-
-def exhaust_stack(p, x, y, z, h, lod):
-    cyl('', (x, y, z), (x, y, z + h), 0.10, 'black_paint', 12 if lod == 'hi' else 6, part=p)
-    return (x, y, z + h)
+        a = x0 + (x1 - x0) * k / n; b = x0 + (x1 - x0) * (k + 1) / n; sh = (x1 - x0) / n
+        p.poly([(a, y0, z), (b, y0, z), (b + sh, y1, z), (a + sh, y1, z)], 'hazard_yellow' if k % 2 == 0 else 'black_paint')
 
 def searchlight(p, x, y, z, lod):
-    segs = 14 if lod == 'hi' else 6
-    cyl('', (x, y, z), (x, y, z + 0.18), 0.035, 'rail', 8, part=p)
-    revolve('', [(-0.11, 0.0), (-0.11, 0.05), (-0.07, 0.09), (0.08, 0.1), (0.10, 0.1), (0.10, 0.0)], (x, y, z + 0.28), 'rail', segs, part=p)
-    _cone('', (x + 0.101, y, z + 0.28), (x + 0.103, y, z + 0.28), 0.09, 0.09, 'lamp', segs, p, True)
+    segs = 16 if lod == 'hi' else 6
+    cyl('', (x, y, z), (x, y, z + 0.2), 0.04, 'rail', 8, part=p)
+    revolve('', [(-0.13, 0.0), (-0.13, 0.06), (-0.09, 0.11), (0.09, 0.12), (0.12, 0.12), (0.12, 0.0)], (x, y, z + 0.32), 'rail', segs, part=p)
+    _cone('', (x + 0.121, y, z + 0.32), (x + 0.123, y, z + 0.32), 0.11, 0.11, 'lamp', segs, p, True)
 
-def mast(p, x, z, h, lod):
-    cyl('', (x, 0, z), (x, 0, z + h), 0.03, 'rail', 8, part=p)
-    _cone('', (x, 0, z + h), (x, 0, z + h + 0.09), 0.04, 0.035, 'lamp', 10, p, True)
+def nav_mast(p, x, z, h, lod, radar=True):
+    seg = 10 if lod == 'hi' else 5
+    cyl('', (x, 0, z), (x, 0, z + h), 0.04, 'rail', seg, part=p)
+    _cone('', (x, 0, z + h), (x, 0, z + h + 0.1), 0.045, 0.04, 'lamp', seg, p, True)
     if lod == 'hi':
-        _cone('', (x, 0, z + h * 0.6), (x, 0, z + h * 0.6 + 0.08), 0.035, 0.03, 'lamp', 10, p, True)
+        tube('', [(x, -0.35, z + h * 0.7), (x, 0.35, z + h * 0.7)], 0.02, 'rail', 6, part=p)
+        for sg, m in ((1, 'lamp_green'), (-1, 'lamp_red')):
+            _cone('', (x, sg * 0.35, z + h * 0.7), (x, sg * 0.35, z + h * 0.7 + 0.08), 0.035, 0.03, m, 8, p, True)
+        tube('', [(x - 0.1, 0.15, z + h * 0.45), (x - 0.1, 0.15, z + h + 0.55)], 0.008, 'black_paint', 4, part=p)   # whip antenna
+        for sg in (1, -1):     # twin horns
+            _cone('', (x + 0.05, sg * 0.1, z + h * 0.35), (x + 0.32, sg * 0.1, z + h * 0.35), 0.025, 0.07, 'rail', 10, p, True)
+    if radar:
+        revolve('', [(0.0, 0.0), (0.0, 0.17), (0.05, 0.19), (0.12, 0.17), (0.17, 0.09), (0.19, 0.0)], (x - 0.55, 0, z), 'white_paint', 18 if lod == 'hi' else 6, axis='z', part=p)
 
-def logo(p, x, y_side, z, r=0.20, lod='hi'):
-    """ACTV-style roundel: blue top, green bottom with a white wave between"""
-    n = 18 if lod == 'hi' else 8
+def ac_unit(p, x, y, z, lod, hx=0.45, hy=0.35):
+    box('', (x, y, z + 0.17), (hx, hy, 0.17), 'vent_grey', part=p)
+    if lod == 'hi':
+        for k in range(6):
+            box('', (x - hx + 0.12 + k * (2 * hx - 0.24) / 5, y, z + 0.345), (0.025, hy - 0.06, 0.006), 'gasket', part=p)
+        _cone('', (x, y, z + 0.35), (x, y, z + 0.37), 0.2, 0.2, 'gasket', 16, p, True)
+
+def grille(p, h, x, z_off, w=0.42, hh=0.10, lod='hi'):
+    """louvred vent on the hull side"""
     for sg in (1, -1):
-        y = sg * y_side
-        def P(a, rr, dz=0.0): return (x + rr * math.cos(a) * (-sg), y, z + rr * math.sin(a) + dz)
-        top = [P(math.pi * k / n, r) for k in range(n + 1)]
-        bot = [P(math.pi + math.pi * k / n, r) for k in range(n + 1)]
-        p.poly(top, 'logo_blue', flip=(sg < 0)); p.poly(bot, 'logo_green', flip=(sg < 0))
+        y = sg * (h.w_at(('d', z_off), x) + 0.006); z = h.zdeck(x) + z_off
+        p.poly([(x - w / 2, y, z - hh), (x + w / 2, y, z - hh), (x + w / 2, y, z + hh), (x - w / 2, y, z + hh)], 'vent_grey', flip=(sg < 0))
         if lod == 'hi':
-            wave = [(x - sg * (-r + 2 * r * k / 12), y + sg * 0.002, z + 0.05 * math.sin(2 * math.pi * k / 12)) for k in range(13)]
-            tube('', wave, 0.022, 'white_paint', 5, part=p)
+            for k in range(4):
+                zz = z - hh + 0.04 + k * (2 * hh - 0.08) / 3
+                tube('', [(x - w / 2 + 0.03, y + sg * 0.008, zz), (x + w / 2 - 0.03, y + sg * 0.008, zz)], 0.01, 'gasket', 4, part=p)
 
-def benches(p, x0, x1, y, z, n, lod, mat='seat_green', facing=1):
+def seat_row(p, x, y, z, n, lod, mat='seat_green', facing=1, pitch=0.5):
+    """a row of plastic bus seats across y, on a frame"""
     for k in range(n):
-        x = x0 + (x1 - x0) * (k + 0.5) / n
-        box('', (x, y, z + 0.44), (0.22, 0.24, 0.04), mat, part=p)
-        box('', (x - 0.2 * facing, y, z + 0.70), (0.03, 0.24, 0.22), mat, part=p)
-        if lod == 'hi':
-            cyl('', (x, y, z), (x, y, z + 0.42), 0.025, 'rail', 6, part=p)
-
-
-# ---------------------------------------------------------------- the four types
-def motobattello(lod='hi', number='43'):
-    L, B = 23.9, 4.2
-    h = Hull(L, B, d0=0.72, rise=0.30, bul=0.95, bow_bul=0.30, opens=[(3.55, 5.25, 0.10), (-11.0, -6.3, 0.45)],
-             keel=-0.62, fore=1.9, stem_p=0.42, us=0.11, ub=0.66, r0=0.62)
-    rows = [('g',), ('d', 0.06), ('d', -0.10), ('d', -0.16), ('z', 0.22), ('z', 0.0)]
-    if lod == 'hi': rows = [('g',), ('d', 0.45), ('d', 0.06), ('d', -0.10), ('d', -0.16), ('z', 0.40), ('z', 0.22), ('z', 0.10), ('z', 0.0)]
-    tb = [('t', t) for t in ((0.2, 0.45, 0.7, 0.88, 1.0) if lod == 'hi' else (0.5, 1.0))]
-    rows += tb
-    def band(r):
-        a, b = rows[r], rows[r + 1]
-        if a[0] == 'g' or (a[0] == 'd' and a[1] > 0.0): return 'cream'
-        if a == ('d', 0.06): return 'green_band'
-        if a[0] == 'd': return 'hull_black'
-        if a[0] == 'z' and a[1] > 0.22: return 'hull_black'
-        return 'antifoul'
-    mats = [band(r) for r in range(len(rows) - 1)]
-    parts = build_hull(h, rows, mats, lod)
-    parts += build_deck(h, lod, 'deck_grey', 'cream', 'rail_wood')
-    st = rub_strake(h, -0.13, 0.085, 'rubber', lod)
-    parts.append(st)
-    parts.append(bump_stops(h, [-9.5, -6.8, -3.2, 0.0, 3.3, 5.6, 8.0], 'rubber', lod, z0=-0.35, z1=0.35))
-    zd = h.zdeck(0.0)
-    W = 1.78                                  # cabin half width
-    roof_z = zd + 2.30
-    sup = []
-    cab = house('cabin', -5.7, 3.5, W, zd, roof_z, 'cream', lod, corner=0.25); sup.append(cab)
-    wh = house('wheelhouse', 5.25, 7.55, 1.55, h.zdeck(6.4), roof_z, 'wheel_grey', lod, corner=0.35, rake=0.18); sup.append(wh)
-    glass = Part('glass', smooth=False); frame = Part('gaskets', smooth=False)
-    wins = [(-5.25 + k * 1.42, -5.25 + k * 1.42 + 1.22) for k in range(6)]
-    windows_side(glass, frame, wins, W, zd + 1.12, zd + 2.02, 0.10, lod)
-    windows_side(glass, frame, [(5.45, 6.35), (6.5, 7.25)], 1.55, h.zdeck(6.4) + 1.05, roof_z - 0.25, 0.06, lod)
-    windows_front(glass, frame, 5.25, 7.55, 0.18, h.zdeck(6.4), roof_z, [(-1.35, -0.48), (-0.42, 0.42), (0.48, 1.35)], h.zdeck(6.4) + 1.05, roof_z - 0.2, 0.06, lod)
-    # cabin ends: doors with glass (aft) and towards the entry (front)
-    windows_front(glass, frame, -5.7, 3.5, 0.0, zd, roof_z, [(-0.55, 0.55)], zd + 0.25, zd + 2.0, 0.08, lod, back=True)
-    windows_front(glass, frame, -5.7, 3.5, 0.0, zd, roof_z, [(-1.4, -0.75), (-0.5, 0.5), (0.75, 1.4)], zd + 1.0, zd + 2.0, 0.08, lod)
-    parts += [glass, frame]
-    rf = roof('roof', -10.9, 7.95, 1.95, roof_z, 0.14, lod, corner=0.55); sup.append(rf)
-    det = Part('details', sharp=45.0)
-    # roof posts over the aft deck and at the entry
-    for (x, y) in ((-10.6, 1.75), (-10.6, -1.75), (-8.2, 1.85), (-8.2, -1.85), (4.4, 1.7), (4.4, -1.7)):
-        cyl('', (x, y, h.zdeck(x) + 0.02), (x, y, roof_z), 0.045, 'cream', 10 if lod == 'hi' else 5, part=det)
-    # railings: aft deck (wooden cap), foredeck
-    railing(det, bulwark_path(h, -11.6, -6.0), 0, 0, lod) if False else None
-    for sg in (1, -1):
-        path = [(x, sg * y) for (x, y) in bulwark_path(h, -11.4, -6.1, 0.05)]
-        railing(det, [(x, y) for (x, y) in path], h.zgun(-8.0), 0.55, lod)
-    # stern rail across the transom
-    wt = h.w_at(('g',), h.XT + 0.3) - 0.05
-    railing(det, [(h.XT + 0.25, -wt), (h.XT + 0.12, 0.0), (h.XT + 0.25, wt)], h.zgun(h.XT + 0.2), 0.55, lod)
-    # foredeck: rafts, bollards, searchlight on the stem, capstan
-    rafts_p = Part('rafts', smooth=False); rafts_p.bevel = 0.05
-    for (x, y) in ((8.15, 0.70), (8.15, 0.0), (8.15, -0.70), (8.95, 0.35), (8.95, -0.35)):
-        raft(rafts_p, x, y, h.zdeck(x), along='y'); raft_straps(det, x, y, h.zdeck(x), 'y', lod)
-    for (x, y) in ((-1.5, 0.75), (1.5, 0.75)):
-        raft(rafts_p, x, y, roof_z + 0.14, 'x'); raft_straps(det, x, y, roof_z + 0.14, 'x', lod)
-    parts.append(rafts_p)
-    xb = h.x_end(('g',)) - 0.55
-    searchlight(det, xb, 0, h.zgun(xb) - 0.05, lod)
-    for x in (10.3, 3.4, -11.2):
-        for sg in (1, -1):
-            bollard(det, x, sg * (h.w_at(('d', 0.0), x) - 0.35), h.zdeck(x), lod)
-            rope_coil(det, x, sg * (h.w_at(('d', 0.0), x) - 0.35) - sg * 0.35 * 0, h.zdeck(x), lod) if False else None
-    # ropes hanging at the entry gates, yellow/black boarding steps
-    for sg in (1, -1):
-        hazard(det, 3.6, 5.2, sg * (h.w_at(('d', 0.0), 4.4) - 0.07), sg * (h.w_at(('d', 0.0), 4.4) - 0.45), h.zdeck(4.4) + 0.012, lod)
-        if lod == 'hi':
-            for x in (3.62, 5.18):
-                y = sg * (h.w_at(('g',), x) - 0.05)
-                pts = [(x, y + sg * 0.02 * math.sin(k), h.zgun(x) + 0.55 - 0.08 * k) for k in range(8)]
-                tube('', pts, 0.03, 'rope', 6, part=det)
-            cyl('', (3.55, sg * (h.w_at(('g',), 3.55) - 0.05), h.zdeck(3.55)), (3.55, sg * (h.w_at(('g',), 3.55) - 0.05), h.zgun(3.55) + 0.6), 0.04, 'cream', 8, part=det)
-            cyl('', (5.25, sg * (h.w_at(('g',), 5.25) - 0.05), h.zdeck(5.25)), (5.25, sg * (h.w_at(('g',), 5.25) - 0.05), h.zgun(5.25) + 0.6), 0.04, 'cream', 8, part=det)
-    # life rings on the wheelhouse, mast + horn on the roof, exhaust aft
-    life_ring(det, 6.0, 1.56, h.zdeck(6.4) + 0.75, 'y', 0.28, lod); life_ring(det, 6.0, -1.56, h.zdeck(6.4) + 0.75, 'y', 0.28, lod)
-    mast(det, 6.9, roof_z + 0.14, 0.9, lod)
-    ex = exhaust_stack(det, -5.2, 0.9, roof_z + 0.14, 0.45, lod)
-    # aft deck seats
+        yy = y + (k - (n - 1) / 2) * pitch
+        box('', (x, yy, z + 0.45), (0.21, 0.22, 0.035), mat, part=p)
+        box('', (x - 0.2 * facing, yy, z + 0.72), (0.03, 0.22, 0.24), mat, part=p)
     if lod == 'hi':
-        for sg in (1, -1):
-            benches(det, -10.2, -6.4, sg * 1.35, h.zdeck(-8.0), 5, lod, facing=1)
-    # flag staff at the stern
-    xs_ = h.XT + 0.3
-    cyl('', (xs_, 0, h.zgun(xs_) + 0.55), (xs_, 0, h.zgun(xs_) + 1.6), 0.02, 'rail', 6, part=det)
-    flag_it(det, xs_, h.zgun(xs_) + 1.58, lod)
-    # line board on the wheelhouse side, vents under the cabin windows
-    for sg in (1, -1):
-        box('', (4.0 if False else 3.3, sg * (h.w_at(('g',), 3.3) + 0.03), h.zgun(3.3) - 0.22), (0.4, 0.02, 0.12), 'board_black', part=det)
-        if lod == 'hi':
-            for k in range(5):
-                x = -4.6 + k * 1.42 + 0.25
-                box('', (x, sg * (W + 0.01), zd + 0.65), (0.20, 0.008, 0.07), 'vent_grey', part=det)
-    parts += sup + [det]
-    txt = []
-    if lod == 'hi':
-        for sg in (1, -1):
-            xn = 7.0
-            txt.append(hull_text(h, f'Actv {number}', xn, 0.50, sg, 0.34, 'text_black'))
-            txt.append(Text('Actv', (-2.6 if False else 2.2, sg * (W + 0.012), zd + 0.62), sg, 0.26, 'logo_blue', align='LEFT'))
-            txt.append(Text('LINEA 1', (3.3, sg * (h.w_at(('g',), 3.3) + 0.055), h.zgun(3.3) - 0.22), sg, 0.12, 'led_amber'))
-        logo(det, 1.85, W + 0.01, zd + 0.70, 0.2, lod)
-    else:
-        logo(det, 1.85, W + 0.01, zd + 0.70, 0.2, lod)
-    return parts, txt, ex, (L, B)
+        cyl('', (x, y - (n - 1) / 2 * pitch, z + 0.40), (x, y + (n - 1) / 2 * pitch, z + 0.40), 0.022, 'rail', 6, part=p)
+        for k in (0, n - 1):
+            yy = y + (k - (n - 1) / 2) * pitch
+            cyl('', (x, yy, z), (x, yy, z + 0.40), 0.025, 'rail', 6, part=p)
 
-def flag_it(p, x0, z_top, lod):
-    n = 3
+def flag_it(p, x0, z_top, lod, size=0.9):
     cols = ['flag_green', 'flag_white', 'flag_red']
-    nx = 6 if lod == 'hi' else 1
+    nx = 6 if lod == 'hi' else 1; ny = 3 if lod == 'hi' else 1
     for c, col in enumerate(cols):
         rows = []
-        for j in range(3 if lod == 'hi' else 1):
+        for j in range(ny + 1):
             row = []
             for i in range(nx + 1):
-                s = (c + i / nx) / n
-                row.append((x0 - 0.9 * s, 0.05 * s * math.sin(2.5 * math.pi * s + j), z_top - 0.6 * j / (2 if lod == 'hi' else 1) * (1 if lod == 'hi' else 1) - 0.03 * s))
+                s = (c + i / nx) / 3
+                row.append((x0 - size * s, 0.06 * s * math.sin(2.5 * math.pi * s + 0.7 * j), z_top - size * 0.66 * j / ny - 0.04 * s))
             rows.append(row)
-        if lod != 'hi':
-            rows.append([(q[0], q[1], q[2] - 0.6) for q in rows[0]])
         p.grid(rows, lambda a, b: col); p.grid(rows, lambda a, b: col, flip=True)
 
-def nose_bumper(h, lod, z_off=0.0, r=0.16, start=None):
-    """the heavy black rubber bumper round the nose (motoscafo, lancione)"""
-    spec = ('d', z_off)
-    xe = h.x_end(spec)
-    x0 = start if start is not None else xe - 3.0
-    n = 30 if lod == 'hi' else 8
-    pts = []
-    for k in range(n + 1):
-        x = x0 + (xe - 0.02 - x0) * k / n
-        pts.append((x, h.w_at(spec, x) + r * 0.5, h.zrow(spec, x)))
-    tip = (xe + r * 0.5, 0.0, h.zrow(spec, xe))
-    path = pts + [tip] + [(x, -y, z) for (x, y, z) in reversed(pts)]
-    return tube('bumper', path, r, 'rubber', 12 if lod == 'hi' else 6)
+def staff(p, x, z0, hgt, lod):
+    cyl('', (x, 0, z0), (x, 0, z0 + hgt), 0.022, 'rail', 8, part=p)
+    revolve('', [(0.0, 0.0), (0.0, 0.03), (0.04, 0.03), (0.05, 0.0)], (x, 0, z0 + hgt), 'rail', 10, axis='z', part=p)
+    flag_it(p, x - 0.02, z0 + hgt - 0.02, lod)
 
+def logo(p, x, y, z, side, r=0.20, lod='hi'):
+    """ACTV-style roundel: blue over green with a white wave"""
+    n = 20 if lod == 'hi' else 8
+    sg = side
+    def P(a, rr): return (x - sg * rr * math.cos(a), y, z + rr * math.sin(a))
+    p.poly([P(math.pi * k / n, r) for k in range(n + 1)], 'logo_blue', flip=(sg < 0))
+    p.poly([P(math.pi + math.pi * k / n, r) for k in range(n + 1)], 'logo_green', flip=(sg < 0))
+    if lod == 'hi':
+        tube('', [(x - sg * (-r * 0.95 + 1.9 * r * k / 12), y + sg * 0.003, z + 0.05 * r / 0.2 * math.sin(2 * math.pi * k / 12)) for k in range(13)], 0.02 * r / 0.2, 'white_paint', 5, part=p)
+
+def board(p, txt, x, y, z, side, body, w=0.42, lod='hi', size=0.11):
+    """black LED line board with amber lettering"""
+    box('', (x, y, z), (w, 0.025, 0.1), 'board_black', part=p)
+    if lod == 'hi':
+        txt.append(Text(body, (x, y + side * 0.027, z), side, size, 'led_amber', extrude=0.001))
+
+def wipers(p, pts, lod):
+    if lod != 'hi': return
+    for (a, b) in pts:
+        tube('', [a, b], 0.008, 'black_paint', 4, part=p)
+
+def nose_panel(h, x0, x1, z_lo, z_hi, mat, lod, name='nose_panel'):
+    """a painted panel on the hull side near the bow (number plate area)"""
+    p = Part(name, smooth=False)
+    n = 8 if lod == 'hi' else 2
+    for sg in (1, -1):
+        rows = []
+        for zo in (z_lo, z_hi):
+            rows.append([(x, sg * (h.w_at(('d', zo), x) + 0.006), h.zdeck(x) + zo) for x in (x0 + (x1 - x0) * k / n for k in range(n + 1))])
+        p.grid(rows, lambda a, b: mat, flip=(sg > 0))
+    return p
+
+def side_text(sh, body, x, z, size, mat, side):
+    t = Text(body, (x, side * (sh.side_y(x, z) + 0.004), z), side, size, mat, extrude=0.002)
+    return t
+
+def with_windows(sh, lod, side=None, ends=(), slope=None):
+    """shell part + its glass, gaskets and the cutter for the pockets"""
+    p = sh.part(lod); out = [p]; cuts = []
+    if side:
+        g, c, gk = sh.side_windows(*side, lod=lod) if isinstance(side, tuple) else sh.side_windows(**side, lod=lod)
+        out += [g, gk]; cuts.append(c)
+    for e in ends:
+        g, c = sh.end_windows(lod=lod, **e); out.append(g); cuts.append(c)
+    if slope:
+        g, f = sh.slope_windows(lod=lod, **slope); out += [g, f]
+    if cuts:
+        cut = cuts[0]
+        for c in cuts[1:]: cut.merge(c)
+        p.cutter = cut
+    return out
+
+def slope_panes(sh, xa, xb, n, gap=0.07, margin=0.10):
+    ycm = min(sh.yc(x) for x in (xa, (xa + xb) / 2, xb)) - margin
+    wpane = (2 * ycm - gap * (n - 1)) / n
+    return [(-ycm + k * (wpane + gap), -ycm + k * (wpane + gap) + wpane) for k in range(n)]
+
+
+# ---------------------------------------------------------------- motobattello (lines 1 and 2)
+def motobattello(lod='hi', number='43'):
+    L, B = 23.9, 4.2
+    hi = lod == 'hi'
+    h = Hull(L, B, d0=0.70, rise=0.42, bul=0.98, bow_bul=0.42, opens=[(3.75, 5.45, 0.10)], keel=-0.66, fore=2.3,
+             stem_p=0.55, us=0.16, ub=0.64, r0=0.50, flare=0.07)
+    h.bilge = 0.42
+    if hi:
+        rows = [('g',), ('d', 0.62), ('d', 0.32), ('d', 0.12), ('d', -0.02), ('d', -0.14), ('z', 0.45), ('z', 0.25), ('z', 0.12), ('z', 0.0)]
+        rows += [('t', t) for t in (0.15, 0.32, 0.5, 0.67, 0.82, 0.93, 1.0)]
+    else:
+        rows = [('g',), ('d', 0.12), ('d', -0.02), ('z', 0.25), ('z', 0.0), ('t', 0.5), ('t', 1.0)]
+    def band(r):
+        a = rows[r]
+        if a[0] == 'g' or (a[0] == 'd' and a[1] > 0.10): return 'cream'
+        if a == ('d', 0.12): return 'green_band'
+        if a[0] == 'd' or (a[0] == 'z' and a[1] > 0.25): return 'hull_black'
+        return 'antifoul'
+    parts = build_hull(h, rows, [band(r) for r in range(len(rows) - 1)], lod)
+    parts += build_deck(h, lod, 'deck_grey', 'cream', 'cream', th=0.08)
+    parts.append(fender_belt(h, -0.08, 0.12, lod))
+    parts.append(wedge_stops(h, [-9.6, -7.0, -4.4, -1.8, 0.8, 3.4, 5.8, 8.2], lod, z_off=0.02, hgt=0.6))
+    zd = h.zdeck(0.0); RB = zd + 2.30
+    det = Part('details', sharp=45.0); txt = []
+    wd = lambda x: h.w_at(('d', 0.0), x)
+    # cabin: full width, tall windows with an opening top light
+    cab = Shell('cabin', -5.85, 3.75, lambda x: wd(x) - 0.03, h.zdeck, RB + 0.04, 'cream', R=0.05, crown=0.0, tumble=0.11,
+                aft=(0.25, 0.2), fore=(0.2, 0.15), n=(60, 12))
+    zw0, zw1 = zd + 1.12, RB - 0.24
+    wins = [(-5.35 + k * 1.5, -5.35 + k * 1.5 + 1.28) for k in range(6)]
+    parts += with_windows(cab, lod, side=dict(ranges=wins, zlo=zw0, zhi=zw1, rc=0.15, mullion=zw1 - 0.27),
+                          ends=[dict(panes=[(-0.62, -0.04), (0.04, 0.62)], zlo=zd + 0.35, zhi=RB - 0.3, rc=0.08, front=False),
+                                dict(panes=[(-1.45, -0.85), (-0.55, 0.55), (0.85, 1.45)], zlo=zd + 1.0, zhi=RB - 0.3, rc=0.08, front=True)])
+    if hi:
+        for x in (-5.0 + k * 1.5 for k in range(6)):
+            grille(det, h, x + 0.25, 0.55, lod=lod)
+    # wheelhouse: grey, big windows all round, at deck level ahead of the boarding gates
+    wh = Shell('wheelhouse', 5.45, 7.95, lambda x: min(1.62, wd(x) - 0.22), h.zdeck, RB + 0.04, 'wheel_grey', R=0.05, crown=0.0,
+               tumble=0.07, aft=(0.1, 0.1), fore=(0.3, 0.3), n=(30, 8))
+    zh0 = h.zdeck(6.7) + 1.12
+    parts += with_windows(wh, lod, side=dict(ranges=[(5.75, 6.6), (6.75, 7.6)], zlo=zh0, zhi=RB - 0.14, rc=0.08),
+                          ends=[dict(panes=[(-1.05, -0.4), (-0.34, 0.34), (0.4, 1.05)], zlo=zh0, zhi=RB - 0.12, rc=0.06, front=True),
+                                dict(panes=[(-0.45, 0.45)], zlo=h.zdeck(5.5) + 0.3, zhi=RB - 0.2, rc=0.06, front=False)])
+    wipers(det, [((7.96, y, zh0 + 0.05), (7.96, y + 0.25, RB - 0.25)) for y in (-0.85, -0.15, 0.55)], lod)
+    # the big roof: follows the hull in plan, rounded at the stern, overhanging all round
+    roof = Shell('roof', -10.95, 8.30, lambda x: h.w_at(('g',), clamp(x, -11.9, 8.3)) + 0.13, RB, RB + 0.15, 'fascia', R=0.07,
+                 crown=0.07, tumble=0.0, aft=(1.5, 1.1), fore=(0.8, 0.6), top_mat='roof', n=(70, 14))
+    parts.append(roof.part(lod))
+    rt = lambda x, y=0.0: roof.roof_z(x, y)
+    # boarding gates: posts, a chrome bar across, ropes hanging, yellow/black step
+    for sg in (1, -1):
+        for x in (3.75, 5.45):
+            y = sg * (h.w_at(('g',), x) - 0.07)
+            box('', (x, y, (h.zdeck(x) + h.zgun(x) + 0.35) / 2), (0.08, 0.08, (h.zgun(x) + 0.35 - h.zdeck(x)) / 2), 'cream', part=det)
+            if hi:
+                pts = [(x + (0.12 if x < 4 else -0.12), y + sg * 0.03 * math.sin(k * 0.8), h.zgun(x) + 0.3 - 0.11 * k) for k in range(9)]
+                tube('', pts, 0.028, 'rope', 6, part=det)
+        y = sg * (h.w_at(('g',), 4.6) - 0.07)
+        tube('', [(3.83, y, h.zdeck(4.6) + 0.95), (5.37, y, h.zdeck(4.6) + 0.95)], 0.02, 'rail', 6, part=det)
+        hazard(det, 3.8, 5.4, sg * (wd(4.6) - 0.08), sg * (wd(4.6) - 0.45), h.zdeck(4.6) + 0.012, lod)
+    # aft deck: roof posts, rail on the bulwark with a wooden cap, seats, flag, bitts with rope
+    for (x, y) in ((-10.25, 1.45), (-8.1, 1.72)):
+        for sg in (1, -1):
+            cyl('', (x, sg * y, h.zdeck(x)), (x, sg * y, RB), 0.05, 'cream', 12 if hi else 5, part=det)
+    for sg in (1, -1):
+        railing(det, [(x, sg * y) for (x, y) in gun_path(h, -11.55, -6.0, 0.05)], h.zgun, 0.32, lod, cap='rail_wood', mid=False)
+    wt = h.w_at(('g',), h.XT + 0.35) - 0.06
+    railing(det, [(h.XT + 0.3, -wt), (h.XT + 0.1, -wt * 0.5), (h.XT + 0.05, 0.0), (h.XT + 0.1, wt * 0.5), (h.XT + 0.3, wt)], h.zgun, 0.32, lod, cap='rail_wood', mid=False)
+    if hi:
+        for x in (-9.9, -9.1, -8.3, -7.5, -6.7):
+            for y in (-1.0, 1.0):
+                seat_row(det, x, y, h.zdeck(x), 2, lod, facing=1)
+    staff(det, h.XT + 0.35, h.zgun(h.XT + 0.35) + 0.32, 1.3, lod)
+    for sg in (1, -1):
+        bitts(det, -10.9, sg * 1.2, h.zdeck(-10.9), lod)
+        life_ring(det, -7.0, sg * (h.w_at(('g',), -7.0) - 0.02), h.zgun(-7.0) - 0.15, lod, 0.28)
+    # foredeck: six rafts, bitts with rope, a capstan, searchlight on the stem head, life rings inside the bulwark
+    rafts = Part('rafts', smooth=False); rafts.bevel = 0.05
+    for (x, y) in ((8.4, 0.70), (8.4, 0.0), (8.4, -0.70), (9.4, 0.35), (9.4, -0.35)):
+        raft(rafts, x, y, h.zdeck(x), 'x', lod); raft_straps(det, x, y, h.zdeck(x), 'x', lod)
+    for (x, y) in ((-1.2, 0.8), (-1.2, -0.8), (1.2, 0.8)):
+        raft(rafts, x, y, rt(x, y), 'x', lod); raft_straps(det, x, y, rt(x, y), 'x', lod)
+    parts.append(rafts)
+    for sg in (1, -1):
+        bitts(det, 10.3, sg * 0.42, h.zdeck(10.3), lod)
+    cyl('', (10.95, 0, h.zdeck(10.95)), (10.95, 0, h.zdeck(10.95) + 0.3), 0.14, 'black_paint', 14 if hi else 6, part=det)
+    xb = h.x_end(('g',)) - 0.6
+    searchlight(det, xb, 0, h.zgun(xb) - 0.04, lod)
+    # roof: radar dome + nav mast + horns, air conditioning, exhaust
+    nav_mast(det, 7.3, rt(7.3), 1.0, lod)
+    ac_unit(det, -3.0, 0.0, rt(-3.0), lod); ac_unit(det, 2.6, 0.0, rt(2.6), lod, 0.35, 0.3)
+    ex = (-5.2, 0.9, rt(-5.2, 0.9) + 0.5)
+    cyl('', (-5.2, 0.9, rt(-5.2, 0.9)), ex, 0.1, 'black_paint', 12 if hi else 6, part=det)
+    # line boards, lettering, logo
+    for sg in (1, -1):
+        board(det, txt, 6.65, sg * (min(1.62, wd(6.65) - 0.22) - 0.07 + 0.03), RB - 0.08, sg, '1  LIDO', lod=lod) if False else None
+        board(det, txt, 3.0, sg * (h.w_at(('g',), 3.0) + 0.01), h.zgun(3.0) - 0.2, sg, 'LINEA 1', lod=lod)
+        if hi:
+            txt.append(hull_text(h, f'Actv {number}', 7.2, 0.52, sg, 0.36, 'text_black'))
+            txt.append(hull_text(h, 'Actv', -0.25, 0.50, sg, 0.26, 'logo_blue'))
+            logo(det, -0.95, sg * (h.w_at(('d', 0.5), -0.95) + 0.007), h.zdeck(-0.95) + 0.50, sg, 0.21, lod)
+            life_ring(det, 6.0, sg * (min(1.62, wd(6.0) - 0.22) - 0.07 + 0.02), h.zdeck(6.0) + 0.75, lod, 0.28)
+        else:
+            logo(det, -0.95, sg * (h.w_at(('d', 0.5), -0.95) + 0.007), h.zdeck(-0.95) + 0.50, sg, 0.21, lod)
+    board(det, txt, 7.99, 0.0, RB - 0.09, 1, '1', w=0.02, lod=lod) if False else None
+    parts.append(det)
+    return parts, txt, ex, (L, B)
+
+
+# ---------------------------------------------------------------- motoscafo (circular lines)
 def motoscafo(lod='hi', number='275'):
     L, B = 21.1, 3.75
-    h = Hull(L, B, d0=0.62, rise=0.22, bul=0.16, bow_bul=0.10, opens=[], keel=-0.55, fore=1.4, stem_p=0.40, us=0.10, ub=0.62, r0=0.60)
-    rows = [('g',), ('d', 0.0), ('d', -0.08), ('z', 0.15), ('z', 0.0)]
-    if lod == 'hi': rows = [('g',), ('d', 0.0), ('d', -0.08), ('z', 0.36), ('z', 0.15), ('z', 0.07), ('z', 0.0)]
-    rows += [('t', t) for t in ((0.2, 0.45, 0.7, 0.88, 1.0) if lod == 'hi' else (0.5, 1.0))]
+    hi = lod == 'hi'
+    h = Hull(L, B, d0=0.60, rise=0.34, bul=0.14, bow_bul=0.08, keel=-0.55, fore=2.4, stem_p=0.6, us=0.12, ub=0.52, r0=0.52, flare=0.05)
+    h.bilge = 0.5
+    if hi:
+        rows = [('g',), ('d', -0.03), ('d', -0.10), ('z', 0.40), ('z', 0.20), ('z', 0.08), ('z', 0.0)]
+        rows += [('t', t) for t in (0.15, 0.32, 0.5, 0.67, 0.82, 0.93, 1.0)]
+    else:
+        rows = [('g',), ('d', -0.03), ('z', 0.20), ('z', 0.0), ('t', 0.5), ('t', 1.0)]
     def band(r):
         a = rows[r]
         if a[0] == 'g': return 'red_band'
-        if a[0] == 'd': return 'hull_green'
-        if a[0] == 'z' and a[1] > 0.15: return 'hull_green'
+        if a[0] == 'd' or (a[0] == 'z' and a[1] > 0.2): return 'hull_green'
         return 'antifoul'
-    mats = [band(r) for r in range(len(rows) - 1)]
-    parts = build_hull(h, rows, mats, lod)
-    parts += build_deck(h, lod, 'deck_white', 'white_paint', 'red_band', th=0.05)
-    parts.append(rub_strake(h, -0.05, 0.07, 'rubber', lod, x_fwd=h.x_end(('d', 0.0)) - 3.2))
-    parts.append(nose_bumper(h, lod, -0.02, 0.15))
-    parts.append(bump_stops(h, [-7.5, -4.0, -0.5, 3.0, 6.0], 'rubber', lod, z0=-0.30, z1=0.14))
-    zd = h.zdeck(0.0); W = 1.62; rz = zd + 1.72
-    sup = []
-    sup.append(house('cabin_fwd', 2.25, 8.1, W, zd, rz, 'white_paint', lod, corner=0.45, rake=0.75))
-    sup.append(house('wheelhouse', 0.55, 2.25, W, zd, rz + 0.12, 'white_paint', lod, corner=0.1))
-    sup.append(house('cabin_aft', -8.6, -0.85, W, zd, rz, 'white_paint', lod, corner=0.35))
-    glass = Part('glass', smooth=False); frame = Part('gaskets', smooth=False)
-    windows_side(glass, frame, [(2.55 + k * 1.1, 2.55 + k * 1.1 + 0.9) for k in range(4)] + [(6.95, 7.45)], W, zd + 0.85, zd + 1.5, 0.09, lod)
-    windows_side(glass, frame, [(0.75, 2.05)], W, zd + 0.85, rz - 0.12, 0.05, lod)
-    windows_side(glass, frame, [(-8.3 + k * 1.2, -8.3 + k * 1.2 + 1.0) for k in range(6)], W, zd + 0.85, zd + 1.5, 0.09, lod)
-    windows_front(glass, frame, 2.25, 8.1, 0.75, zd, rz, [(-1.3, -0.1), (0.1, 1.3)], zd + 1.0, rz - 0.12, 0.08, lod)
-    windows_front(glass, frame, -8.6, -0.85, 0.0, zd, rz, [(-0.5, 0.5)], zd + 0.2, rz - 0.15, 0.08, lod, back=True)
-    parts += [glass, frame]
-    sup.append(roof('roof', -8.85, 8.0, 1.80, rz, 0.10, lod, corner=0.6))
-    sup.append(roof('roof_wh', 0.45, 2.35, 1.70, rz + 0.12, 0.08, lod, corner=0.15))
-    det = Part('details', sharp=45.0)
-    for (x, y) in ((-0.7, 1.68), (-0.7, -1.68), (0.4, 1.68), (0.4, -1.68)):
-        cyl('', (x, y, zd), (x, y, rz), 0.04, 'white_paint', 8 if lod == 'hi' else 4, part=det)
+    parts = build_hull(h, rows, [band(r) for r in range(len(rows) - 1)], lod)
+    parts += build_deck(h, lod, 'deck_grey', 'white_paint', 'red_band', th=0.05)
+    parts.append(fender_belt(h, -0.06, 0.075, lod))
+    parts.append(nose_bumper(h, lod, -0.02, 0.16))
+    parts.append(wedge_stops(h, [-8.0, -5.0, -2.0, 1.0, 4.0], lod, z_off=-0.28, hgt=0.3, out=0.08))
+    zd = h.zdeck(0.0)
+    wd = lambda x: h.w_at(('d', 0.0), x)
+    det = Part('details', sharp=45.0); txt = []
+    # forward cabin sweeping down into a raked windscreen, rounded nose in plan
+    fc = Shell('cabin_fwd', 2.3, 8.0, lambda x: wd(x) - 0.12, h.zdeck, zd + 1.70, 'white_paint', R=0.22, crown=0.08, tumble=0.10,
+               aft=(0.05, 0.05), fore=(0.75, 0.55), rake=(6.55, h.zdeck(8.0) + 0.80), top_mat='roof', n=(64, 14))
+    fwins = [(2.6, 3.45), (3.6, 4.45), (4.6, 5.45), (5.6, 6.05)]
+    parts += with_windows(fc, lod, side=dict(ranges=fwins, zlo=zd + 0.82, zhi=zd + 1.40, rc=0.12),
+                          slope=dict(panes=slope_panes(fc, 6.85, 7.5, 3), xa=6.85, xb=7.5))
+    wipers(det, [((7.5, y, fc.roof_z(7.5, y) + 0.03), (7.15, y + 0.18, fc.roof_z(7.15, y + 0.18) + 0.03)) for y in (-0.6, 0.0, 0.6)], lod)
+    # wheelhouse amidships, a little higher
+    wh = Shell('wheelhouse', 0.3, 2.3, lambda x: wd(x) - 0.12, h.zdeck, zd + 1.98, 'white_paint', R=0.12, crown=0.06, tumble=0.10,
+               aft=(0.05, 0.05), fore=(0.05, 0.05), top_mat='roof', n=(20, 6))
+    parts += with_windows(wh, lod, side=dict(ranges=[(0.55, 2.05)], zlo=zd + 1.05, zhi=zd + 1.80, rc=0.08))
+    # aft cabin and its roof
+    ac = Shell('cabin_aft', -8.7, -0.9, lambda x: wd(x) - 0.12, h.zdeck, zd + 1.64, 'white_paint', R=0.06, crown=0.0, tumble=0.10,
+               aft=(0.7, 0.55), fore=(0.05, 0.05), n=(56, 12))
+    awins = [(-8.3 + k * 1.22, -8.3 + k * 1.22 + 1.02) for k in range(6)]
+    parts += with_windows(ac, lod, side=dict(ranges=awins, zlo=zd + 0.82, zhi=zd + 1.42, rc=0.12),
+                          ends=[dict(panes=[(-0.42, 0.42)], zlo=zd + 0.3, zhi=zd + 1.42, rc=0.08, front=False),
+                                dict(panes=[(-0.42, 0.42)], zlo=zd + 0.3, zhi=zd + 1.42, rc=0.08, front=True)])
+    roof = Shell('roof', -8.95, 0.38, lambda x: wd(x) + 0.02, zd + 1.64, zd + 1.74, 'fascia', R=0.05, crown=0.05, tumble=0.0,
+                 aft=(0.9, 0.75), fore=(0.15, 0.15), top_mat='roof', n=(56, 12))
+    parts.append(roof.part(lod))
+    rt = lambda x, y=0.0: roof.roof_z(x, y)
+    # boarding area between the cabins: posts, step, handrails
     for sg in (1, -1):
-        hazard(det, -0.8, 0.5, sg * (h.w_at(('d', 0.0), 0.0) - 0.05), sg * (h.w_at(('d', 0.0), 0.0) - 0.4), zd + 0.01, lod)
-    rafts_p = Part('rafts', smooth=False); rafts_p.bevel = 0.05
-    for (x, y) in ((-6.8, 0.6), (-6.8, -0.6), (-4.4, 0.0)):
-        raft(rafts_p, x, y, rz + 0.10, 'x'); raft_straps(det, x, y, rz + 0.10, 'x', lod)
-    raft(rafts_p, 8.9, 0.0, h.zdeck(8.9), 'y'); raft_straps(det, 8.9, 0.0, h.zdeck(8.9), 'y', lod)
-    parts.append(rafts_p)
-    xb = h.x_end(('g',)) - 0.45
+        y = sg * (wd(-0.3) - 0.1)
+        for x in (-0.82, 0.25):
+            cyl('', (x, y, zd), (x, y, zd + 1.64), 0.04, 'white_paint', 10 if hi else 5, part=det)
+        hazard(det, -0.85, 0.28, sg * (wd(-0.3) - 0.06), sg * (wd(-0.3) - 0.42), zd + 0.012, lod)
+        tube('', [(-0.78, y, zd + 0.95), (0.2, y, zd + 0.95)], 0.02, 'rail', 6, part=det)
+    # rafts on the aft roof, one on the bow
+    rafts = Part('rafts', smooth=False); rafts.bevel = 0.05
+    for (x, y) in ((-6.9, 0.62), (-6.9, -0.62), (-5.3, 0.62), (-5.3, -0.62)):
+        raft(rafts, x, y, rt(x, y), 'x', lod); raft_straps(det, x, y, rt(x, y), 'x', lod)
+    raft(rafts, 8.75, 0.0, h.zdeck(8.75), 'y', lod); raft_straps(det, 8.75, 0.0, h.zdeck(8.75), 'y', lod)
+    parts.append(rafts)
+    if hi:          # grab rails along the aft roof edge
+        for sg in (1, -1):
+            xs = [-8.2 + k * 0.4 for k in range(20)]
+            tube('', [(x, sg * (wd(x) - 0.25), rt(x, wd(x) - 0.25) + 0.12) for x in xs], 0.015, 'rail', 6, part=det)
+            for x in xs[::4]:
+                tube('', [(x, sg * (wd(x) - 0.25), rt(x, wd(x) - 0.25)), (x, sg * (wd(x) - 0.25), rt(x, wd(x) - 0.25) + 0.12)], 0.012, 'rail', 5, part=det)
+    xb = h.x_end(('g',)) - 0.55
     searchlight(det, xb, 0, h.zgun(xb), lod)
-    mast(det, 1.4, rz + 0.2, 0.55, lod)
-    ex = exhaust_stack(det, -6.5, 0.8, rz + 0.1, 0.45, lod)
+    nav_mast(det, 1.6, wh.roof_z(1.6, 0), 0.75, lod)
+    ex = (-6.5, 0.8, rt(-6.5, 0.8) + 0.45)
+    cyl('', (-6.5, 0.8, rt(-6.5, 0.8)), ex, 0.09, 'black_paint', 12 if hi else 6, part=det)
+    # small open aft deck with a rail and the flag
     for sg in (1, -1):
-        railing(det, [(x, sg * y) for (x, y) in bulwark_path(h, -10.2, -8.75, 0.05, 4)], h.zgun(-9.5), 0.75, lod, cap='rail', every=0.7)
-        life_ring(det, 1.4, sg * (W + 0.03), zd + 0.55, 'y', 0.25, lod)
-        box('', (2.0, sg * (W + 0.02), rz - 0.08), (0.35, 0.02, 0.09), 'board_black', part=det)
-    for x in (9.6, -10.0):
-        for sg in (1, -1): bollard(det, x, sg * (h.w_at(('d', 0.0), x) - 0.3), h.zdeck(x), lod)
-    xs_ = h.XT + 0.3
-    cyl('', (xs_, 0, h.zgun(xs_) + 0.6), (xs_, 0, h.zgun(xs_) + 1.6), 0.02, 'rail', 6, part=det)
-    flag_it(det, xs_, h.zgun(xs_) + 1.58, lod)
-    parts += sup + [det]
-    txt = []
-    logo(det, -0.2 if False else 0.0, 0.0, 0.0, 0.0, lod) if False else None
-    # number on the white panel at the nose (275 style) and the logo on the wheelhouse
-    nose = Part('nose_panel', smooth=False)
-    xn0, xn1 = 7.9, 9.4
+        railing(det, [(x, sg * y) for (x, y) in gun_path(h, -10.35, -8.75, 0.05, 5)], h.zgun, 0.75, lod, every=0.6)
+        bitts(det, -9.95, sg * 0.95, h.zdeck(-9.95), lod); bitts(det, 9.55, sg * 0.32, h.zdeck(9.55), lod)
+        life_ring(det, 1.3, sg * (wh.side_y(1.3, zd + 0.6) + 0.03), zd + 0.6, lod, 0.24)
+        board(det, txt, 1.3, sg * (wh.side_y(1.3, zd + 1.9) + 0.02), zd + 1.9, sg, 'LINEA 5.1', w=0.45, lod=lod, size=0.1) if False else None
+    staff(det, h.XT + 0.3, h.zgun(h.XT + 0.3) + 0.6, 1.1, lod)
+    parts.append(nose_panel(h, 7.6, 9.55, -0.36, -0.03, 'white_paint', lod))
     for sg in (1, -1):
-        rows_ = []
-        for zz in (h.zdeck(8.6) - 0.06, h.zgun(8.6) + 0.0):
-            rows_.append([(x, sg * (h.w_at(('d', 0.0), x) + 0.012), zz) for x in (xn0 + (xn1 - xn0) * k / 6 for k in range(7))])
-        nose.grid(rows_, lambda a, b: 'white_paint', flip=(sg < 0))
-        if lod == 'hi':
-            txt.append(hull_text(h, number, 8.65, -0.02, sg, 0.30, 'text_black', spec=('d', 0.0)))
-            txt[-1].pos = (txt[-1].pos[0], txt[-1].pos[1] + sg * 0.014, txt[-1].pos[2])
-            txt.append(Text('Actv', (1.25, sg * (W + 0.012), zd + 1.15), sg, 0.20, 'logo_blue', align='LEFT'))
-    logo(det, 1.05, W + 0.01, zd + 1.22, 0.15, lod)
-    parts.append(nose)
+        logo(det, 0.75, sg * (wh.side_y(0.75, zd + 0.58) + 0.004), zd + 0.58, sg, 0.17, lod)
+        if hi:
+            txt.append(side_text(wh, 'Actv', 1.55, zd + 0.58, 0.2, 'logo_blue', sg))
+            t = hull_text(h, number, 8.55, -0.20, sg, 0.26, 'text_black'); t.pos = (t.pos[0], t.pos[1] + sg * 0.008, t.pos[2]); txt.append(t)
+            txt.append(hull_text(h, 'VE 9021', 4.6, -0.32, sg, 0.15, 'white_paint'))
+    parts.append(det)
     return parts, txt, ex, (L, B)
 
+
+def nose_bumper(h, lod, z_off=0.0, r=0.16):
+    spec = ('d', z_off)
+    xe = h.x_end(spec); x0 = xe - 3.2
+    n = 34 if lod == 'hi' else 8
+    pts = [(x0 + (xe - 0.03 - x0) * k / n, 0, 0) for k in range(n + 1)]
+    pts = [(x, h.w_at(spec, x) + r * 0.5, h.zrow(spec, x)) for (x, _, _) in pts]
+    tip = (xe + r * 0.5, 0.0, h.zrow(spec, xe))
+    return tube('bumper', pts + [tip] + [(x, -y, z) for (x, y, z) in reversed(pts)], r, 'rubber', 14 if lod == 'hi' else 6)
+
+
+# ---------------------------------------------------------------- lancione (lagoon Gran Turismo)
 def lancione(lod='hi', number='203'):
     L, B = 19.6, 4.3
-    h = Hull(L, B, d0=0.70, rise=0.25, bul=0.18, bow_bul=0.10, opens=[], keel=-0.55, fore=1.5, stem_p=0.40, us=0.10, ub=0.60, r0=0.62)
-    rows = [('g',), ('d', -0.02), ('d', -0.12), ('z', 0.12), ('z', 0.0)]
-    if lod == 'hi': rows = [('g',), ('d', -0.02), ('d', -0.12), ('z', 0.40), ('z', 0.12), ('z', 0.0)]
-    rows += [('t', t) for t in ((0.2, 0.45, 0.7, 0.88, 1.0) if lod == 'hi' else (0.5, 1.0))]
+    hi = lod == 'hi'
+    h = Hull(L, B, d0=0.70, rise=0.40, bul=0.16, bow_bul=0.08, keel=-0.55, fore=2.6, stem_p=0.62, us=0.12, ub=0.50, r0=0.55, flare=0.06)
+    h.bilge = 0.5
+    if hi:
+        rows = [('g',), ('d', 0.0), ('d', -0.10), ('z', 0.42), ('z', 0.15), ('z', 0.06), ('z', 0.0)]
+        rows += [('t', t) for t in (0.15, 0.32, 0.5, 0.67, 0.82, 0.93, 1.0)]
+    else:
+        rows = [('g',), ('d', 0.0), ('d', -0.10), ('z', 0.15), ('z', 0.0), ('t', 0.5), ('t', 1.0)]
     def band(r):
         a = rows[r]
         if a[0] == 'g': return 'white_paint'
-        if a == ('d', -0.02): return 'red_band'
-        if a[0] == 'd' or (a[0] == 'z' and a[1] > 0.12): return 'hull_black'
+        if a == ('d', 0.0): return 'red_band'
+        if a[0] == 'd' or (a[0] == 'z' and a[1] > 0.15): return 'hull_black'
         return 'antifoul_red'
-    mats = [band(r) for r in range(len(rows) - 1)]
-    parts = build_hull(h, rows, mats, lod)
+    parts = build_hull(h, rows, [band(r) for r in range(len(rows) - 1)], lod)
     parts += build_deck(h, lod, 'deck_grey', 'white_paint', 'white_paint', th=0.05)
-    parts.append(rub_strake(h, -0.10, 0.07, 'rubber', lod, x_fwd=h.x_end(('d', 0.0)) - 3.0))
-    parts.append(nose_bumper(h, lod, 0.02, 0.15))
-    parts.append(bump_stops(h, [-7.0, -3.5, 0.0, 3.5, 6.0], 'rubber', lod, z0=-0.3, z1=0.16))
-    zd = h.zdeck(0.0); W = 1.85; rz = zd + 1.55
-    sup = []
-    sup.append(house('cabin_fwd', 1.9, 7.4, W, zd, rz, 'white_paint', lod, corner=0.5, rake=0.85))
-    sup.append(house('wheelhouse', -0.6, 1.9, 1.25, rz - 0.3, rz + 0.95, 'white_paint', lod, corner=0.25, rake=0.25))
-    sup.append(house('cabin_aft', -9.0, -4.6, W, zd, rz + 0.25, 'white_paint', lod, corner=0.5))
-    glass = Part('glass', smooth=False); frame = Part('gaskets', smooth=False)
-    windows_side(glass, frame, [(2.25 + k * 1.15, 2.25 + k * 1.15 + 0.95) for k in range(4)], W, zd + 0.75, zd + 1.32, 0.09, lod)
-    windows_front(glass, frame, 1.9, 7.4, 0.85, zd, rz, [(-1.5, -0.1), (0.1, 1.5)], zd + 0.85, rz - 0.1, 0.1, lod)
-    windows_side(glass, frame, [(-0.4, 0.7), (0.85, 1.55)], 1.25, rz + 0.25, rz + 0.8, 0.06, lod)
-    windows_front(glass, frame, -0.6, 1.9, 0.25, rz - 0.3, rz + 0.95, [(-1.1, -0.05), (0.05, 1.1)], rz + 0.25, rz + 0.82, 0.06, lod)
-    windows_side(glass, frame, [(-8.6 + k * 1.05, -8.6 + k * 1.05 + 0.85) for k in range(4)], W, zd + 0.85, rz + 0.05, 0.08, lod)
-    parts += [glass, frame]
-    sup.append(roof('roof_fwd', 1.8, 7.3, W + 0.05, rz, 0.08, lod, corner=0.55))
-    sup.append(roof('roof_wh', -0.75, 1.95, 1.40, rz + 0.95, 0.08, lod, corner=0.3))
-    sup.append(roof('roof_aft', -9.15, -0.5, W + 0.12, rz + 0.25, 0.10, lod, corner=0.5))
-    det = Part('details', sharp=45.0)
-    for (x, y) in ((-4.4, 1.85), (-4.4, -1.85), (-0.7, 1.85), (-0.7, -1.85), (-2.6, 1.85), (-2.6, -1.85)):
-        cyl('', (x, y, h.zdeck(x)), (x, y, rz + 0.25), 0.04, 'white_paint', 8 if lod == 'hi' else 4, part=det)
+    parts.append(fender_belt(h, -0.12, 0.075, lod))
+    parts.append(nose_bumper(h, lod, 0.02, 0.17))
+    parts.append(wedge_stops(h, [-7.5, -4.5, -1.5, 1.5, 4.5], lod, z_off=-0.3, hgt=0.32, out=0.08))
+    zd = h.zdeck(0.0)
+    wd = lambda x: h.w_at(('d', 0.0), x)
+    det = Part('details', sharp=45.0); txt = []
+    fc = Shell('cabin_fwd', 1.7, 7.5, lambda x: wd(x) - 0.12, h.zdeck, zd + 1.50, 'white_paint', R=0.26, crown=0.10, tumble=0.11,
+               aft=(0.05, 0.05), fore=(0.85, 0.62), rake=(5.8, h.zdeck(7.5) + 0.68), n=(64, 14))
+    parts += with_windows(fc, lod, side=dict(ranges=[(2.0, 2.75), (2.9, 3.65), (3.8, 4.55), (4.7, 5.25)], zlo=zd + 0.78, zhi=zd + 1.22, rc=0.12),
+                          slope=dict(panes=slope_panes(fc, 6.05, 6.85, 2), xa=6.05, xb=6.85))
+    wipers(det, [((6.86, y, fc.roof_z(6.86, y) + 0.03), (6.5, y + 0.2, fc.roof_z(6.5, y + 0.2) + 0.03)) for y in (-0.5, 0.4)], lod)
+    if hi:          # rail on the forward cabin roof
+        for sg in (1, -1):
+            xs = [2.0 + k * 0.3 for k in range(12)]
+            tube('', [(x, sg * (fc.yc(x) - 0.05), fc.roof_z(x, fc.yc(x) - 0.05) + 0.25) for x in xs], 0.016, 'rail', 6, part=det)
+            for x in xs[::3] + [xs[-1]]:
+                yy = sg * (fc.yc(x) - 0.05)
+                tube('', [(x, yy, fc.roof_z(x, yy)), (x, yy, fc.roof_z(x, yy) + 0.25)], 0.013, 'rail', 5, part=det)
+    wh = Shell('wheelhouse', -0.9, 1.7, 1.38, h.zdeck, zd + 2.42, 'white_paint', R=0.14, crown=0.06, tumble=0.08,
+               aft=(0.15, 0.15), fore=(0.25, 0.25), rake=(0.9, zd + 2.0), top_mat='roof', n=(28, 8))
+    parts += with_windows(wh, lod, side=dict(ranges=[(-0.6, 0.65)], zlo=zd + 1.62, zhi=zd + 2.18, rc=0.07),
+                          slope=dict(panes=slope_panes(wh, 1.05, 1.5, 2, margin=0.08), xa=1.05, xb=1.5))
+    ac = Shell('cabin_aft', -9.0, -4.8, lambda x: wd(x) - 0.12, h.zdeck, zd + 1.78, 'white_paint', R=0.06, crown=0.0, tumble=0.10,
+               aft=(0.85, 0.7), fore=(0.05, 0.05), n=(40, 10))
+    parts += with_windows(ac, lod, side=dict(ranges=[(-8.45, -7.55), (-7.4, -6.5), (-6.35, -5.45)], zlo=zd + 0.85, zhi=zd + 1.52, rc=0.12),
+                          ends=[dict(panes=[(-0.42, 0.42)], zlo=zd + 0.3, zhi=zd + 1.55, rc=0.08, front=True)])
+    roof = Shell('roof', -9.2, -0.75, lambda x: wd(x) + 0.02, zd + 1.78, zd + 1.88, 'fascia', R=0.05, crown=0.05, tumble=0.0,
+                 aft=(1.0, 0.8), fore=(0.2, 0.2), top_mat='roof', n=(50, 12))
+    parts.append(roof.part(lod))
+    rt = lambda x, y=0.0: roof.roof_z(x, y)
+    # open standing deck: posts, white rails, a few seats, boarding step
     for sg in (1, -1):
-        railing(det, [(x, sg * y) for (x, y) in bulwark_path(h, -4.5, -0.7, 0.05, 6)], h.zgun(-2.6), 0.85, lod, cap='rail', every=0.95)
-        railing(det, [(x, sg * y) for (x, y) in bulwark_path(h, -9.7, -9.0, 0.05, 2)], h.zgun(-9.4), 0.75, lod, cap='rail', every=0.7)
-        hazard(det, -4.4, -0.8, sg * (h.w_at(('d', 0.0), -2.6) - 0.05), sg * (h.w_at(('d', 0.0), -2.6) - 0.35), zd + 0.01, lod)
-        life_ring(det, -4.65, sg * (W + 0.04), zd + 0.95, 'y', 0.25, lod)
-    if lod == 'hi':
-        for sg in (1, -1): benches(det, -4.2, -1.0, sg * 1.3, zd, 3, lod, mat='seat_green')
-    rafts_p = Part('rafts', smooth=False); rafts_p.bevel = 0.05
-    for (x, y) in ((-8.0, 0.7), (-8.0, -0.7), (-6.6, 0.7), (-6.6, -0.7)):
-        raft(rafts_p, x, y, rz + 0.35, 'x'); raft_straps(det, x, y, rz + 0.35, 'x', lod)
-    parts.append(rafts_p)
-    xb = h.x_end(('g',)) - 0.45
+        for x in (-4.65, -2.8, -0.95):
+            y = sg * (wd(x) - 0.1)
+            cyl('', (x, y, h.zdeck(x)), (x, y, zd + 1.78), 0.04, 'white_paint', 10 if hi else 5, part=det)
+        railing(det, [(x, sg * y) for (x, y) in gun_path(h, -4.65, -0.95, 0.1, 8, spec=('d', 0.0))], h.zgun, 0.78, lod, every=0.93)
+        hazard(det, -2.6, -1.1, sg * (wd(-1.9) - 0.05), sg * (wd(-1.9) - 0.4), h.zdeck(-1.9) + 0.012, lod)
+        life_ring(det, -4.95, sg * (ac.side_y(-4.95, zd + 1.0) + 0.0), zd + 1.0, lod, 0.24, normal='x') if False else None
+    if hi:
+        for x in (-4.2, -3.5):
+            seat_row(det, x, 0.0, h.zdeck(x), 4, lod, facing=1)
+    rafts = Part('rafts', smooth=False); rafts.bevel = 0.05
+    for (x, y) in ((-8.1, 0.68), (-8.1, -0.68), (-6.6, 0.68), (-6.6, -0.68)):
+        raft(rafts, x, y, rt(x, y), 'x', lod); raft_straps(det, x, y, rt(x, y), 'x', lod)
+    parts.append(rafts)
+    xb = h.x_end(('g',)) - 0.5
     searchlight(det, xb, 0, h.zgun(xb), lod)
-    mast(det, 0.6, rz + 1.03, 0.6, lod)
-    ex = exhaust_stack(det, -2.4, -0.9, rz + 0.35, 0.4, lod)
-    xs_ = h.XT + 0.3
-    cyl('', (xs_, 0, h.zgun(xs_)), (xs_, 0, h.zgun(xs_) + 1.6), 0.02, 'rail', 6, part=det)
-    flag_it(det, xs_, h.zgun(xs_) + 1.58, lod)
-    for x in (8.6, -9.4):
-        for sg in (1, -1): bollard(det, x, sg * (h.w_at(('d', 0.0), x) - 0.3), h.zdeck(x), lod)
-    nose = Part('nose_panel', smooth=False)
-    txt = []
-    xn0, xn1 = 7.4, 8.9
+    nav_mast(det, 0.1, wh.roof_z(0.1, 0), 0.7, lod)
+    ex = (-2.4, -0.9, rt(-2.4, -0.9) + 0.4)
+    cyl('', (-2.4, -0.9, rt(-2.4, -0.9)), ex, 0.09, 'black_paint', 12 if hi else 6, part=det)
+    ac_unit(det, -4.3, 0.0, rt(-4.3), lod, 0.35, 0.3)
     for sg in (1, -1):
-        rows_ = []
-        for zz in (h.zdeck(8.2) - 0.14, h.zgun(8.2)):
-            rows_.append([(x, sg * (h.w_at(('d', 0.0), x) + 0.012), zz) for x in (xn0 + (xn1 - xn0) * k / 6 for k in range(7))])
-        nose.grid(rows_, lambda a, b: 'white_paint', flip=(sg < 0))
-        if lod == 'hi':
-            txt.append(hull_text(h, number, 8.2, -0.05, sg, 0.28, 'text_black', spec=('d', 0.0)))
-            txt[-1].pos = (txt[-1].pos[0], txt[-1].pos[1] + sg * 0.014, txt[-1].pos[2])
-            txt.append(hull_text(h, 'VE 2747', 6.2, -0.30, sg, 0.16, 'white_paint', spec=('d', -0.30)))
-    parts += sup + [det, nose]
+        bitts(det, 8.5, sg * 0.35, h.zdeck(8.5), lod); bitts(det, -9.25, sg * 1.0, h.zdeck(-9.25), lod)
+        cleat(det, 0.5, sg * (wd(0.5) - 0.06), h.zgun(0.5), lod); cleat(det, -6.0, sg * (wd(-6.0) - 0.06), h.zgun(-6.0), lod)
+        railing(det, [(x, sg * y) for (x, y) in gun_path(h, -9.75, -9.05, 0.05, 3)], h.zgun, 0.75, lod, every=0.5)
+        life_ring(det, -0.2, sg * (wh.side_y(-0.2, zd + 0.9) + 0.03), zd + 0.9, lod, 0.24)
+    staff(det, h.XT + 0.3, h.zgun(h.XT + 0.3) + 0.6, 1.1, lod)
+    parts.append(nose_panel(h, 7.3, 9.3, -0.40, 0.16, 'white_paint', lod))
+    for sg in (1, -1):
+        logo(det, 0.9 if False else -0.45, sg * (wh.side_y(-0.45, zd + 1.0) + 0.004), zd + 1.0, sg, 0.17, lod)
+        if hi:
+            t = hull_text(h, number, 8.3, -0.12, sg, 0.28, 'text_black'); t.pos = (t.pos[0], t.pos[1] + sg * 0.008, t.pos[2]); txt.append(t)
+            txt.append(hull_text(h, 'VE 2747', 5.6, -0.36, sg, 0.15, 'white_paint'))
+            txt.append(side_text(wh, 'Actv', 0.4, zd + 1.0, 0.2, 'logo_blue', sg))
+    parts.append(det)
     return parts, txt, ex, (L, B)
 
-def motonave(lod='hi', number='MN'):
+
+# ---------------------------------------------------------------- motonave (big lagoon boat)
+def motonave(lod='hi', number=''):
     L, B = 31.0, 5.5
-    h = Hull(L, B, d0=0.95, rise=0.35, bul=1.0, bow_bul=0.3, opens=[(5.0, 7.0, 0.12)], keel=-0.85, fore=2.4, stem_p=0.42, us=0.10, ub=0.64, r0=0.64)
-    rows = [('g',), ('d', 0.08), ('d', -0.12), ('d', -0.20), ('z', 0.25), ('z', 0.0)]
-    if lod == 'hi': rows = [('g',), ('d', 0.5), ('d', 0.08), ('d', -0.12), ('d', -0.20), ('z', 0.45), ('z', 0.25), ('z', 0.0)]
-    rows += [('t', t) for t in ((0.2, 0.45, 0.7, 0.88, 1.0) if lod == 'hi' else (0.5, 1.0))]
+    hi = lod == 'hi'
+    h = Hull(L, B, d0=0.95, rise=0.45, bul=1.0, bow_bul=0.35, opens=[(5.2, 7.0, 0.12)], keel=-0.9, fore=2.8, stem_p=0.55,
+             us=0.13, ub=0.62, r0=0.55, flare=0.06)
+    h.bilge = 0.48
+    if hi:
+        rows = [('g',), ('d', 0.6), ('d', 0.12), ('d', -0.02), ('d', -0.16), ('z', 0.5), ('z', 0.28), ('z', 0.12), ('z', 0.0)]
+        rows += [('t', t) for t in (0.15, 0.32, 0.5, 0.67, 0.82, 0.93, 1.0)]
+    else:
+        rows = [('g',), ('d', 0.12), ('d', -0.02), ('z', 0.28), ('z', 0.0), ('t', 0.5), ('t', 1.0)]
     def band(r):
         a = rows[r]
-        if a[0] == 'g' or (a[0] == 'd' and a[1] > 0.0): return 'white_paint'
-        if a == ('d', 0.08): return 'green_band'
-        if a[0] == 'd' or (a[0] == 'z' and a[1] > 0.25): return 'hull_black'
+        if a[0] == 'g' or (a[0] == 'd' and a[1] > 0.10): return 'white_paint'
+        if a == ('d', 0.12): return 'green_band'
+        if a[0] == 'd' or (a[0] == 'z' and a[1] > 0.28): return 'hull_black'
         return 'antifoul'
-    mats = [band(r) for r in range(len(rows) - 1)]
-    parts = build_hull(h, rows, mats, lod)
-    parts += build_deck(h, lod, 'deck_grey', 'white_paint', 'rail_wood')
-    parts.append(rub_strake(h, -0.16, 0.10, 'rubber', lod))
-    parts.append(bump_stops(h, [-12, -8, -4, 0, 4, 8, 11], 'rubber', lod, z0=-0.4, z1=0.4))
-    zd = h.zdeck(0.0); W = 2.35; z2 = zd + 2.45
-    sup = []
-    sup.append(house('cabin', -9.5, 4.9, W, zd, z2, 'white_paint', lod, corner=0.4))
-    sup.append(house('cabin_f', 7.1, 9.2, W - 0.2, h.zdeck(8.0), z2, 'white_paint', lod, corner=0.6, rake=0.3))
-    glass = Part('glass', smooth=False); frame = Part('gaskets', smooth=False)
-    windows_side(glass, frame, [(-9.0 + k * 1.45, -9.0 + k * 1.45 + 1.2) for k in range(10)], W, zd + 1.1, zd + 2.1, 0.1, lod)
-    windows_side(glass, frame, [(7.4, 8.8)], W - 0.2, zd + 1.1, zd + 2.1, 0.1, lod)
-    windows_front(glass, frame, 7.1, 9.2, 0.3, h.zdeck(8.0), z2, [(-1.6, -0.1), (0.1, 1.6)], h.zdeck(8.0) + 1.1, z2 - 0.3, 0.1, lod)
-    sup.append(roof('deck2', -10.2, 9.5, 2.55, z2, 0.12, lod, corner=0.7, top='deck_grey'))
-    zt = z2 + 0.12
-    sup.append(house('wheelhouse', 5.2, 7.6, 1.4, zt, zt + 1.55, 'white_paint', lod, corner=0.4, rake=0.25))
-    windows_side(glass, frame, [(5.45, 7.25)], 1.4, zt + 0.75, zt + 1.35, 0.06, lod)
-    windows_front(glass, frame, 5.2, 7.6, 0.25, zt, zt + 1.55, [(-1.2, -0.05), (0.05, 1.2)], zt + 0.75, zt + 1.38, 0.06, lod)
-    sup.append(roof('roof_wh', 5.05, 7.75, 1.55, zt + 1.55, 0.08, lod, corner=0.4))
-    parts += [glass, frame]
-    det = Part('details', sharp=45.0)
-    # upper deck railing all round, benches, funnel
+    parts = build_hull(h, rows, [band(r) for r in range(len(rows) - 1)], lod)
+    parts += build_deck(h, lod, 'deck_grey', 'white_paint', 'white_paint', th=0.08)
+    parts.append(fender_belt(h, -0.09, 0.13, lod))
+    parts.append(wedge_stops(h, [-12, -9, -6, -3, 0, 3, 8.5, 11], lod, z_off=0.02, hgt=0.6))
+    zd = h.zdeck(0.0); Z2 = zd + 2.45
+    wd = lambda x: h.w_at(('d', 0.0), x)
+    det = Part('details', sharp=45.0); txt = []
+    mc = Shell('cabin', -10.2, 5.2, lambda x: wd(x) - 0.03, h.zdeck, Z2 + 0.03, 'white_paint', R=0.05, crown=0.0, tumble=0.12,
+               aft=(0.5, 0.4), fore=(0.2, 0.15), n=(70, 14))
+    zw0 = h.zgun(0) + 0.12
+    parts += with_windows(mc, lod, side=dict(ranges=[(-9.75 + k * 1.42, -9.75 + k * 1.42 + 1.2) for k in range(10)], zlo=zw0, zhi=Z2 - 0.22, rc=0.14, mullion=Z2 - 0.48),
+                          ends=[dict(panes=[(-0.6, -0.03), (0.03, 0.6)], zlo=zd + 0.35, zhi=Z2 - 0.25, rc=0.08, front=False)])
+    fc = Shell('cabin_fwd', 7.0, 10.6, lambda x: wd(x) - 0.25, h.zdeck, Z2 + 0.03, 'white_paint', R=0.25, crown=0.06, tumble=0.12,
+               aft=(0.05, 0.05), fore=(0.9, 0.7), rake=(9.2, h.zdeck(10.6) + 1.2), n=(40, 10))
+    parts += with_windows(fc, lod, side=dict(ranges=[(7.3, 8.75)], zlo=h.zgun(8) + 0.12, zhi=Z2 - 0.25, rc=0.12),
+                          slope=dict(panes=slope_panes(fc, 9.45, 10.15, 3), xa=9.45, xb=10.15))
+    up = Shell('upper_deck', -10.9, 10.4, lambda x: h.w_at(('g',), clamp(x, -15.4, 10.4)) + 0.05, Z2, Z2 + 0.16, 'fascia', R=0.06,
+               crown=0.03, tumble=0.0, aft=(1.6, 1.2), fore=(1.4, 1.0), top_mat='deck_grey', n=(70, 14))
+    parts.append(up.part(lod))
+    zt = lambda x, y=0.0: up.roof_z(x, y)
+    # rail all round the upper deck, benches, funnel, wheelhouse
     path = []
-    for (u, v) in rounded_rect(-0.35, 0.0, 9.6, 2.45, 0.6, 4 if lod == 'hi' else 1): path.append((u, v))
+    xs = [up.x0 + 0.15 + (up.x1 - up.x0 - 0.3) * k / 40 for k in range(41)]
+    path = [(x, up.wc(x) - 0.12) for x in xs] + [(x, -(up.wc(x) - 0.12)) for x in reversed(xs)]
     path.append(path[0])
-    railing(det, path, zt, 1.0, lod, cap='rail', every=1.3)
-    if lod == 'hi':
-        for k in range(5):
-            benches(det, -8.5 + k * 2.4, -8.5 + k * 2.4 + 1.6, 0.0, zt, 3, lod, mat='rail_wood')
-    box('', (-6.8, 0, zt + 0.7), (0.38, 0.38, 0.7), 'black_paint', part=det)
-    ex = (-6.8, 0.0, zt + 1.4)
-    rafts_p = Part('rafts', smooth=False); rafts_p.bevel = 0.05
-    for (x, y) in ((-9.2, 1.6), (-9.2, -1.6), (2.5, 1.9), (2.5, -1.9)):
-        raft(rafts_p, x, y, zt, 'x'); raft_straps(det, x, y, zt, 'x', lod)
-    for (x, y) in ((11.5, 0.9), (11.5, -0.9), (12.4, 0.0)):
-        raft(rafts_p, x, y, h.zdeck(x), 'y'); raft_straps(det, x, y, h.zdeck(x), 'y', lod)
-    parts.append(rafts_p)
+    railing(det, path, lambda x: zt(x), 1.0, lod, every=1.4)
+    if hi:
+        for x in (-8.5, -7.0, -4.0, -2.5, -1.0, 0.5, 2.0, 3.5):
+            for y in (-1.2, 1.2):
+                seat_row(det, x, y, zt(x, y), 3, lod, mat='rail_wood', facing=1, pitch=0.48)
+    fun = Shell('funnel', -7.4, -6.2, 0.38, lambda x: zt(-6.8) - 0.02, zt(-6.8) + 1.3, 'black_paint', R=0.1, crown=0.0, tumble=0.04,
+                aft=(0.35, 0.3), fore=(0.35, 0.3), n=(12, 6))
+    parts.append(fun.part(lod))
+    ex = (-6.8, 0.0, zt(-6.8) + 1.3)
+    wh = Shell('wheelhouse', 6.0, 8.7, 1.45, lambda x: zt(x) - 0.02, zt(7.4) + 1.6, 'white_paint', R=0.14, crown=0.06, tumble=0.08,
+               aft=(0.2, 0.2), fore=(0.3, 0.3), rake=(8.0, zt(8.7) + 1.15), top_mat='roof', n=(28, 8))
+    parts += with_windows(wh, lod, side=dict(ranges=[(6.3, 7.8)], zlo=zt(7) + 0.85, zhi=zt(7) + 1.4, rc=0.07),
+                          slope=dict(panes=slope_panes(wh, 8.15, 8.55, 3, margin=0.08), xa=8.15, xb=8.55))
+    nav_mast(det, 7.0, wh.roof_z(7.0, 0), 1.1, lod)
+    rafts = Part('rafts', smooth=False); rafts.bevel = 0.05
+    for (x, y) in ((-9.6, 1.5), (-9.6, -1.5), (4.6, 1.8), (4.6, -1.8)):
+        raft(rafts, x, y, zt(x, y), 'x', lod); raft_straps(det, x, y, zt(x, y), 'x', lod)
+    for (x, y) in ((11.3, 0.8), (11.3, -0.8), (12.2, 0.0)):
+        raft(rafts, x, y, h.zdeck(x), 'y', lod); raft_straps(det, x, y, h.zdeck(x), 'y', lod)
+    parts.append(rafts)
     for sg in (1, -1):
-        path = [(x, sg * y) for (x, y) in bulwark_path(h, -15.0, -10.0, 0.05, 8)]
-        railing(det, path, h.zgun(-12.5), 0.4, lod)
-        hazard(det, 5.1, 6.9, sg * (h.w_at(('d', 0.0), 6.0) - 0.07), sg * (h.w_at(('d', 0.0), 6.0) - 0.45), h.zdeck(6.0) + 0.012, lod)
-        life_ring(det, 3.5, sg * (W + 0.03), zd + 1.6, 'y', 0.3, lod)
-    xb = h.x_end(('g',)) - 0.6
-    searchlight(det, xb, 0, h.zgun(xb) - 0.05, lod)
-    mast(det, 6.6, zt + 1.63, 1.2, lod)
-    for x in (13.5, -14.6):
-        for sg in (1, -1): bollard(det, x, sg * (h.w_at(('d', 0.0), x) - 0.4), h.zdeck(x), lod)
-    xs_ = h.XT + 0.35
-    cyl('', (xs_, 0, h.zgun(xs_)), (xs_, 0, h.zgun(xs_) + 1.9), 0.025, 'rail', 6, part=det)
-    flag_it(det, xs_, h.zgun(xs_) + 1.88, lod)
-    parts += sup + [det]
-    txt = []
-    if lod == 'hi':
-        for sg in (1, -1):
-            txt.append(hull_text(h, 'Actv', 10.0, 0.50, sg, 0.42, 'text_black'))
-    logo(det, -1.0, W + 0.01, zd + 0.65, 0.24, lod)
+        railing(det, [(x, sg * y) for (x, y) in gun_path(h, -15.1, -10.4, 0.05)], h.zgun, 0.32, lod, cap='rail_wood', mid=False)
+        bitts(det, -14.6, sg * 1.5, h.zdeck(-14.6), lod); bitts(det, 13.6, sg * 0.5, h.zdeck(13.6), lod)
+        hazard(det, 5.25, 6.95, sg * (wd(6.1) - 0.08), sg * (wd(6.1) - 0.45), h.zdeck(6.1) + 0.012, lod)
+        for x in (5.2, 7.0):
+            y = sg * (h.w_at(('g',), x) - 0.07)
+            box('', (x, y, (h.zdeck(x) + h.zgun(x) + 0.35) / 2), (0.08, 0.08, (h.zgun(x) + 0.35 - h.zdeck(x)) / 2), 'white_paint', part=det)
+        life_ring(det, 4.0, sg * (mc.side_y(4.0, zd + 1.6) + 0.03), zd + 1.6, lod, 0.3) if False else None
+        life_ring(det, -12.0, sg * (h.w_at(('g',), -12.0) - 0.02), h.zgun(-12.0) - 0.2, lod, 0.3)
+        if hi:
+            txt.append(hull_text(h, 'Actv', 9.2, 0.55, sg, 0.45, 'text_black'))
+            for x in (-9.0 + k * 1.42 for k in range(10)):
+                grille(det, h, x + 0.25, 0.55, lod=lod) if sg > 0 else None
+        logo(det, -1.0, sg * (h.w_at(('d', 0.55), -1.0) + 0.007), zd + 0.55, sg, 0.26, lod)
+    xb = h.x_end(('g',)) - 0.7
+    searchlight(det, xb, 0, h.zgun(xb) - 0.04, lod)
+    staff(det, h.XT + 0.4, h.zgun(h.XT + 0.4) + 0.32, 1.5, lod)
+    parts.append(det)
     return parts, txt, ex, (L, B)
+
 
 TYPES = {'motobattello': motobattello, 'motoscafo': motoscafo, 'lancione': lancione, 'motonave': motonave}

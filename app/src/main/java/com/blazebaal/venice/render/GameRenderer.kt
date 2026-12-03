@@ -988,7 +988,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val d = hypot(b.px - camX, b.py - camY)
                 if (d > vd || !sphereVisible(b.px, b.py, 2f, b.kind.len * 0.6f)) continue
                 // full detail only up close; the reflection and anything past ~70 m get the 8x lighter model
-                val vm = (if (reflection || d > 70f) fleetLod[b.kind.ordinal] else null) ?: fleetMeshes[b.kind.ordinal] ?: continue
+                // 'Semplice' graphics: always the simple model; 'Realistica': the detailed one up close
+                val vm = (if (Settings.simple || reflection || d > 70f) fleetLod[b.kind.ordinal] else null) ?: fleetMeshes[b.kind.ordinal] ?: continue
                 live.model(b, boat.time, boat.waveAmp, boatModel)
                 generic.mat4("uModel", boatModel); vm.draw()
             }
