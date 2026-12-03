@@ -3,7 +3,7 @@ name: Blender taxi
 on:
   push:
     branches: [ gtactv-v3 ]
-    paths: [ 'tools/blender/taxi/**', '.github/workflows/blender-taxi.yml' ]
+    paths: [ 'tools/blender/boats/build_taxi.py', 'tools/blender/boats/taxi_geo.py', '.github/workflows/blender-taxi.yml' ]
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,7 @@ jobs:
           ~/blender/blender --version | head -1
 
       - name: Build, export and render the taxi
-        run: ~/blender/blender -b --factory-startup -noaudio --python tools/blender/taxi/build_taxi.py -- out 2>&1 | grep -vE "^Fra:|Sample [0-9]+/" | tail -60
+        run: ~/blender/blender -b --factory-startup -noaudio --python tools/blender/boats/build_taxi.py -- out 2>&1 | grep -vE "^Fra:|Sample [0-9]+/" | tail -60
 
       - name: Photos and meshes into the log
-        run: python3 tools/blender/taxi/dump_b64.py out
+        run: python3 tools/blender/boats/dump_b64.py out

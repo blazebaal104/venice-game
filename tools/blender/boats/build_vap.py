@@ -1,0 +1,210 @@
+"""Builds one ACTV vaporetto type in Blender from vap_geo.py, in two levels of detail, renders photos and exports the
+game meshes (scaled 0.9 like the rest of the fleet):
+  blender -b --factory-startup --python build_vap.py -- OUTDIR TYPE [--norender]
+TYPE: motobattello | motoscafo | lancione | motonave. OUTDIR gets TYPE.mesh (detailed), TYPE_lod.mesh (simple), photo_*.jpg"""
+import bpy, bmesh, math, os, sys, struct, zlib
+from mathutils import Vector, Matrix
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import taxi_geo as G
+import vap_geo as VG
+
+args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+OUT = os.path.abspath(args[0] if args else os.path.join(HERE, 'out'))
+RENDER = '--norender' not in args
+os.makedirs(OUT, exist_ok=True)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+def lin(c): return tuple(x ** 2.2 for x in c)
+
+# ---------------------------------------------------------------- materials
+# name: (sRGB colour, roughness, metallic, coat, extra) ; game gloss derived
+MATS = {}
+def principled(name, srgb, rough=0.4, metal=0.0, coat=0.0, trans=0.0, emit=0.0, game_gloss=None, glass=False, alpha=1.0):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    p = m.node_tree.nodes['Principled BSDF']
+    p.inputs['Base Color'].default_value = (*lin(srgb), 1)
+    p.inputs['Roughness'].default_value = rough
+    p.inputs['Metallic'].default_value = metal
+    p.inputs['Coat Weight'].default_value = coat
+    p.inputs['Coat Roughness'].default_value = 0.03
+    if trans:
+        p.inputs['Transmission Weight'].default_value = trans
+        p.inputs['IOR'].default_value = 1.5
+    if alpha < 1.0:
+        p.inputs['Alpha'].default_value = alpha
+        try: m.blend_method = 'BLEND'
+        except Exception: pass
+    if emit:
+        p.inputs['Emission Color'].default_value = (*lin(srgb), 1)
+        p.inputs['Emission Strength'].default_value = emit
+    g = game_gloss if game_gloss is not None else max(1 - rough, coat * 0.85)
+    MATS[name] = dict(mat=m, srgb=srgb, gloss=min(0.95, g), glass=glass)
+    return m
+
+def wood(name, dark, light, scale=(0.3, 45.0, 45.0), rough=0.32, coat=1.0, game=None):
+    m = principled(name, game or tuple((a + b) / 2 for a, b in zip(dark, light)), rough=rough, coat=coat)
+    nt = m.node_tree; p = nt.nodes['Principled BSDF']
+    tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping')
+    mp.inputs['Scale'].default_value = scale
+    nz = nt.nodes.new('ShaderNodeTexNoise')
+    nz.inputs['Scale'].default_value = 2.0; nz.inputs['Detail'].default_value = 8.0
+    nz.inputs['Roughness'].default_value = 0.62; nz.inputs['Distortion'].default_value = 1.5
+    ramp = nt.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].position = 0.36; ramp.color_ramp.elements[0].color = (*lin(dark), 1)
+    ramp.color_ramp.elements[1].position = 0.64; ramp.color_ramp.elements[1].color = (*lin(light), 1)
+    nt.links.new(tc.outputs['Object'], mp.inputs['Vector']); nt.links.new(mp.outputs['Vector'], nz.inputs['Vector'])
+    nt.links.new(nz.outputs['Fac'], ramp.inputs['Fac']); nt.links.new(ramp.outputs['Color'], p.inputs['Base Color'])
+    return m
+
+
+principled('cream', (0.87, 0.84, 0.72), rough=0.35, coat=0.3)
+principled('wheel_grey', (0.60, 0.62, 0.63), rough=0.4, coat=0.2)
+principled('white_paint', (0.92, 0.93, 0.92), rough=0.3, coat=0.4)
+principled('green_band', (0.06, 0.28, 0.17), rough=0.3, coat=0.4)
+principled('hull_green', (0.05, 0.15, 0.11), rough=0.35, coat=0.3)
+principled('hull_black', (0.04, 0.045, 0.05), rough=0.35, coat=0.3)
+principled('red_band', (0.72, 0.09, 0.07), rough=0.3, coat=0.4)
+principled('antifoul', (0.42, 0.14, 0.09), rough=0.7)
+principled('antifoul_red', (0.62, 0.17, 0.09), rough=0.7)
+principled('deck_grey', (0.42, 0.44, 0.44), rough=0.85)
+principled('deck_white', (0.80, 0.81, 0.80), rough=0.7)
+wood('rail_wood', (0.32, 0.17, 0.08), (0.55, 0.33, 0.16), scale=(0.4, 40, 40), coat=0.6, game=(0.46, 0.28, 0.14))
+principled('rubber', (0.03, 0.03, 0.03), rough=0.75, game_gloss=0.1)
+principled('glass', (0.02, 0.025, 0.03), rough=0.05, coat=0.6, game_gloss=0.95)
+principled('gasket', (0.02, 0.02, 0.02), rough=0.6)
+principled('roof', (0.76, 0.77, 0.77), rough=0.6)
+principled('fascia', (0.88, 0.86, 0.78), rough=0.4)
+principled('underside', (0.90, 0.90, 0.88), rough=0.6)
+principled('raft_red', (0.82, 0.14, 0.07), rough=0.45, coat=0.3)
+principled('strap', (0.95, 0.95, 0.94), rough=0.7)
+principled('rail', (0.82, 0.83, 0.85), rough=0.15, metal=1.0, game_gloss=0.85)
+principled('lamp', (1.0, 0.98, 0.9), rough=0.05, emit=1.5, game_gloss=0.9)
+principled('black_paint', (0.035, 0.035, 0.04), rough=0.4)
+principled('hazard_yellow', (0.96, 0.78, 0.08), rough=0.5)
+principled('rope', (0.86, 0.79, 0.62), rough=0.9, game_gloss=0.05)
+principled('ring_orange', (0.97, 0.42, 0.08), rough=0.5)
+principled('logo_blue', (0.08, 0.33, 0.68), rough=0.35)
+principled('logo_green', (0.10, 0.58, 0.30), rough=0.35)
+principled('seat_green', (0.10, 0.34, 0.20), rough=0.45)
+principled('board_black', (0.02, 0.02, 0.02), rough=0.2, coat=0.6)
+principled('vent_grey', (0.45, 0.46, 0.46), rough=0.5)
+principled('led_amber', (1.0, 0.62, 0.10), rough=0.3, emit=3.0, game_gloss=0.5)
+principled('text_black', (0.02, 0.02, 0.02), rough=0.4)
+principled('flag_red', (0.78, 0.06, 0.07), rough=0.85, game_gloss=0.1)
+principled('flag_green', (0.0, 0.52, 0.24), rough=0.85, game_gloss=0.1)
+principled('flag_white', (0.96, 0.96, 0.95), rough=0.85, game_gloss=0.1)
+
+# ---------------------------------------------------------------- objects
+TYPE = args[1] if len(args) > 1 and not args[1].startswith('--') else 'motobattello'
+SCALE = 0.9
+CLOSED = set()
+
+def make_coll(name):
+    c = bpy.data.collections.new(name); scene.collection.children.link(c); return c
+
+def obj_from_part(p, coll, lod):
+    me = bpy.data.meshes.new(p.name or 'part')
+    me.from_pydata(p.v, [], p.f)
+    names = sorted(set(p.m))
+    for n in names: me.materials.append(MATS[n]['mat'])
+    idx = {n: i for i, n in enumerate(names)}
+    for poly, mn in zip(me.polygons, p.m): poly.material_index = idx[mn]
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.to_mesh(me); bm.free()
+    if p.smooth: me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(p.sharp))
+    else: me.shade_flat()
+    ob = bpy.data.objects.new(f'{p.name}_{lod}', me); coll.objects.link(ob)
+    if p.bevel and lod == 'hi':
+        b = ob.modifiers.new('bevel', 'BEVEL'); b.width = p.bevel; b.segments = 3; b.limit_method = 'ANGLE'; b.angle_limit = math.radians(40)
+    return ob
+
+def text_obj(t, coll):
+    cu = bpy.data.curves.new('txt', 'FONT')
+    cu.body = t.body; cu.align_x = t.align; cu.align_y = 'CENTER'; cu.size = t.size; cu.extrude = t.extrude
+    cu.materials.append(MATS[t.mat]['mat'])
+    o = bpy.data.objects.new('txt', cu); coll.objects.link(o)
+    rot = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0))) if t.side > 0 else Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
+    o.matrix_world = Matrix.Translation(t.pos) @ rot.to_4x4()
+
+def build_lod(lod):
+    coll = make_coll(f'{TYPE}_{lod}')
+    parts, texts, ex, dims = VG.TYPES[TYPE](lod)
+    for p in parts:
+        if p.f: obj_from_part(p, coll, lod)
+    for t in texts: text_obj(t, coll)
+    return coll, ex, dims
+
+coll_hi, EX, DIMS = build_lod('hi')
+coll_lo, _, _ = build_lod('lo')
+bpy.context.view_layer.update()
+
+def export(coll, path):
+    dg = bpy.context.evaluated_depsgraph_get()
+    buf = bytearray(); count = 0
+    for ob in coll.objects:
+        if ob.type not in ('MESH', 'FONT'): continue
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+        me.transform(Matrix.Scale(SCALE, 4) @ ob.matrix_world)
+        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(me); bm.free()
+        me.calc_loop_triangles(); cn = me.corner_normals
+        props = [MATS.get(m.name.split('.')[0]) if m else None for m in me.materials] or [None]
+        for t in me.loop_triangles:
+            info = props[min(t.material_index, len(props) - 1)] or dict(srgb=(0.7, 0.7, 0.7), gloss=0.2)
+            c = info['srgb']; attr = (-1.0 - info['gloss'], c[0], c[1], c[2])
+            for li in t.loops:
+                v = me.vertices[me.loops[li].vertex_index].co; n = cn[li].vector
+                buf += struct.pack('>12f', v.x, v.y, v.z, n.x, n.y, n.z, 0.0, 0.0, *attr); count += 1
+        bpy.data.meshes.remove(me)
+    open(path, 'wb').write(zlib.compress(struct.pack('>i', count) + bytes(buf), 9))
+    print('EXPORT', os.path.basename(path), count, 'verts', flush=True)
+
+export(coll_hi, os.path.join(OUT, f'{TYPE}.mesh'))
+export(coll_lo, os.path.join(OUT, f'{TYPE}_lod.mesh'))
+
+world = bpy.data.worlds.new('sky'); scene.world = world; world.use_nodes = True
+wn = world.node_tree.nodes; bg = wn['Background']
+sky = wn.new('ShaderNodeTexSky'); sky.sky_type = 'HOSEK_WILKIE'; sky.turbidity = 2.2; sky.ground_albedo = 0.3
+SUN = Vector((0.35, 0.62, 0.70)).normalized(); sky.sun_direction = SUN
+world.node_tree.links.new(sky.outputs['Color'], bg.inputs['Color']); bg.inputs['Strength'].default_value = 0.55
+sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); scene.collection.objects.link(sun)
+sun.data.energy = 4.0; sun.data.angle = math.radians(1.0); sun.rotation_euler = SUN.to_track_quat('Z', 'Y').to_euler()
+water_m = principled('water', (0.09, 0.30, 0.27), rough=0.07)
+nt = water_m.node_tree; p = nt.nodes['Principled BSDF']
+wtc = nt.nodes.new('ShaderNodeTexCoord'); wmp = nt.nodes.new('ShaderNodeMapping'); wmp.inputs['Scale'].default_value = (1.0, 2.2, 1.0)
+nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2.6; nz.inputs['Detail'].default_value = 9; nz.inputs['Roughness'].default_value = 0.6
+nt.links.new(wtc.outputs['Object'], wmp.inputs['Vector']); nt.links.new(wmp.outputs['Vector'], nz.inputs['Vector'])
+bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.7; bump.inputs['Distance'].default_value = 0.12
+nt.links.new(nz.outputs['Fac'], bump.inputs['Height']); nt.links.new(bump.outputs['Normal'], p.inputs['Normal'])
+def plane(name, z, mat):
+    me = bpy.data.meshes.new(name); me.from_pydata([(-150, -150, z), (150, -150, z), (150, 150, z), (-150, 150, z)], [], [(0, 1, 2, 3)])
+    me.materials.append(mat); o = bpy.data.objects.new(name, me); scene.collection.objects.link(o); return o
+water = plane('water', 0.0, water_m)
+floor = plane('floor', -1.4, principled('studio_floor', (0.78, 0.79, 0.80), rough=0.8))
+cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scene.collection.objects.link(cam); scene.camera = cam
+def aim(loc, target, lens):
+    cam.location = loc; cam.data.lens = lens
+    cam.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+
+if RENDER:
+    r = scene.render
+    r.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = 48; scene.cycles.use_denoising = True
+    r.resolution_x, r.resolution_y = 1280, 800
+    r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 88
+    L = DIMS[0]
+    VIEWS = [('1_tre_quarti_prua', (0.44 * L, 0.34 * L, 0.13 * L), (0.06 * L, 0, 1.4), 38, True, 'hi'),
+             ('2_tre_quarti_poppa', (-0.44 * L, 0.32 * L, 0.12 * L), (-0.06 * L, 0, 1.2), 38, True, 'hi'),
+             ('3_fianco', (0.0, -0.78 * L, 1.6), (0.0, 0, 1.2), 45, False, 'hi'),
+             ('4_ravvicinata', (0.30 * L, 0.16 * L, 0.10 * L), (0.18 * L, 0, 1.3), 30, True, 'hi'),
+             ('5_semplice', (0.44 * L, 0.34 * L, 0.13 * L), (0.06 * L, 0, 1.4), 38, True, 'lo')]
+    for name, loc, tgt, lens, wat, lod in VIEWS:
+        coll_hi.hide_render = lod != 'hi'; coll_lo.hide_render = lod != 'lo'
+        water.hide_render = not wat; floor.hide_render = wat
+        aim(loc, tgt, lens)
+        r.filepath = os.path.join(OUT, f'photo_{TYPE}_{name}.jpg')
+        bpy.ops.render.render(write_still=True)
+        print('RENDERED', name, flush=True)
