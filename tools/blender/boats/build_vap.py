@@ -129,6 +129,7 @@ def obj_from_part(p, coll, lod, off):
     if cut is not None and cut.f:
         c = obj_from_part(cut, coll, lod, off); c.hide_render = True; c.display_type = 'WIRE'; c['no_export'] = True
         bo = ob.modifiers.new('windows', 'BOOLEAN'); bo.operation = 'DIFFERENCE'; bo.solver = 'EXACT'; bo.object = c
+        bo.use_self = True; bo.use_hole_tolerant = True
         try: bo.material_mode = 'TRANSFER'
         except Exception: pass
     return ob

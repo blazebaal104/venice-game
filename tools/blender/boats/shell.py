@@ -38,16 +38,19 @@ class Shell:
             h = lerp(h, zl, 1 - math.cos(t * math.pi / 2))
         return h
 
+    def tb(s, x):          # tumblehome, never more than a fifth of the half width (narrow noses stay convex)
+        return min(s.tumble, 0.2 * s.wc(x))
+
     def r(s, x):
-        return max(0.01, min(s.R, 0.45 * (s.H(x) - s.z0(x)), 0.45 * s.wc(x)))
+        return max(0.01, min(s.R, 0.45 * (s.H(x) - s.z0(x)), 0.4 * (s.wc(x) - s.tb(x))))
 
     def yc(s, x):
-        return s.wc(x) - s.tumble - s.r(x)
+        return max(0.0, s.wc(x) - s.tb(x) - s.r(x))
 
     def side_y(s, x, z):
         w = s.wc(x); z0 = s.z0(x); zt = s.H(x) - s.r(x)
         f = clamp((z - z0) / max(zt - z0, 1e-3), 0, 1)
-        return w - s.tumble * f ** 1.5
+        return w - s.tb(x) * f ** 1.5
 
     def roof_z(s, x, y):
         yc = s.yc(x); r = s.r(x); H = s.H(x)
@@ -56,12 +59,12 @@ class Shell:
         return H - r + r * math.sin(a)
 
     def section(s, x, lod):
-        w = s.wc(x); z0 = s.z0(x); H = s.H(x); r = s.r(x); zt = H - r
+        w = s.wc(x); z0 = s.z0(x); H = s.H(x); r = s.r(x); zt = H - r; tb = s.tb(x)
         ns, na, nc = (5, 7, 7) if lod == 'hi' else (1, 2, 2)
         half = []
         for k in range(ns + 1):
-            f = k / ns; half.append((w - s.tumble * f ** 1.5, z0 + (zt - z0) * f))
-        cy = w - s.tumble - r
+            f = k / ns; half.append((w - tb * f ** 1.5, z0 + (zt - z0) * f))
+        cy = max(1e-3, w - tb - r)
         for k in range(1, na + 1):
             a = 0.5 * math.pi * k / na; half.append((cy + r * math.cos(a), zt + r * math.sin(a)))
         for k in range(1, nc + 1):
