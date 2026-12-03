@@ -129,7 +129,7 @@ def text_obj(t, coll):
     cu.materials.append(MATS[t.mat]['mat'])
     o = bpy.data.objects.new('txt', cu); coll.objects.link(o)
     rot = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0))) if t.side > 0 else Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
-    o.matrix_world = Matrix.Translation(t.pos) @ rot.to_4x4()
+    o.matrix_world = Matrix.Translation(t.pos) @ Matrix.Rotation(getattr(t, 'yaw', 0.0), 4, 'Z') @ rot.to_4x4()
 
 def build_lod(lod):
     coll = make_coll(f'{TYPE}_{lod}')

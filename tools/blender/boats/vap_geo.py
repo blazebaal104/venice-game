@@ -16,7 +16,15 @@ from taxi_geo import Part, tube, box, cyl, _cone, revolve, rounded_rect, lerp, c
 class Text:
     def __init__(self, body, pos, side, size, mat, axis='y', align='CENTER', extrude=0.004):
         self.body = body; self.pos = pos; self.side = side; self.size = size; self.mat = mat
-        self.axis = axis; self.align = align; self.extrude = extrude
+        self.axis = axis; self.align = align; self.extrude = extrude; self.yaw = 0.0
+
+def hull_text(h, body, x, z_off, side, size, mat, spec=None):
+    """lettering lying on the hull side: on the surface and turned to follow it in plan"""
+    spec = spec or ('d', z_off)
+    w = h.w_at(spec, x); slope = (h.w_at(spec, x + 0.4) - h.w_at(spec, x - 0.4)) / 0.8
+    t = Text(body, (x, side * (w + 0.006), h.zdeck(x) + z_off), side, size, mat, extrude=0.002)
+    t.yaw = side * math.atan(slope)
+    return t
 
 
 # ---------------------------------------------------------------- hull
@@ -406,7 +414,7 @@ def motobattello(lod='hi', number='43'):
     if lod == 'hi':
         for sg in (1, -1):
             xn = 7.0
-            txt.append(Text(f'Actv {number}', (xn, sg * (h.w_at(('d', 0.45), xn) + 0.03), h.zdeck(xn) + 0.55), sg, 0.34, 'text_black'))
+            txt.append(hull_text(h, f'Actv {number}', xn, 0.50, sg, 0.34, 'text_black'))
             txt.append(Text('Actv', (-2.6 if False else 2.2, sg * (W + 0.012), zd + 0.62), sg, 0.26, 'logo_blue', align='LEFT'))
             txt.append(Text('LINEA 1', (3.3, sg * (h.w_at(('g',), 3.3) + 0.055), h.zgun(3.3) - 0.22), sg, 0.12, 'led_amber'))
         logo(det, 1.85, W + 0.01, zd + 0.70, 0.2, lod)
@@ -511,7 +519,8 @@ def motoscafo(lod='hi', number='275'):
             rows_.append([(x, sg * (h.w_at(('d', 0.0), x) + 0.012), zz) for x in (xn0 + (xn1 - xn0) * k / 6 for k in range(7))])
         nose.grid(rows_, lambda a, b: 'white_paint', flip=(sg < 0))
         if lod == 'hi':
-            txt.append(Text(number, (8.65, sg * (h.w_at(('d', 0.0), 8.65) + 0.05), h.zdeck(8.65) - 0.02), sg, 0.30, 'text_black'))
+            txt.append(hull_text(h, number, 8.65, -0.02, sg, 0.30, 'text_black', spec=('d', 0.0)))
+            txt[-1].pos = (txt[-1].pos[0], txt[-1].pos[1] + sg * 0.014, txt[-1].pos[2])
             txt.append(Text('Actv', (1.25, sg * (W + 0.012), zd + 1.15), sg, 0.20, 'logo_blue', align='LEFT'))
     logo(det, 1.05, W + 0.01, zd + 1.22, 0.15, lod)
     parts.append(nose)
@@ -582,8 +591,9 @@ def lancione(lod='hi', number='203'):
             rows_.append([(x, sg * (h.w_at(('d', 0.0), x) + 0.012), zz) for x in (xn0 + (xn1 - xn0) * k / 6 for k in range(7))])
         nose.grid(rows_, lambda a, b: 'white_paint', flip=(sg < 0))
         if lod == 'hi':
-            txt.append(Text(number, (8.2, sg * (h.w_at(('d', 0.0), 8.2) + 0.05), h.zdeck(8.2) - 0.05), sg, 0.28, 'text_black'))
-            txt.append(Text('VE 2747', (6.2, sg * (h.w_at(('d', 0.0), 6.2) + 0.025), h.zdeck(6.2) - 0.30), sg, 0.16, 'white_paint'))
+            txt.append(hull_text(h, number, 8.2, -0.05, sg, 0.28, 'text_black', spec=('d', 0.0)))
+            txt[-1].pos = (txt[-1].pos[0], txt[-1].pos[1] + sg * 0.014, txt[-1].pos[2])
+            txt.append(hull_text(h, 'VE 2747', 6.2, -0.30, sg, 0.16, 'white_paint', spec=('d', -0.30)))
     parts += sup + [det, nose]
     return parts, txt, ex, (L, B)
 
@@ -653,7 +663,7 @@ def motonave(lod='hi', number='MN'):
     txt = []
     if lod == 'hi':
         for sg in (1, -1):
-            txt.append(Text('Actv', (10.0, sg * (h.w_at(('d', 0.5), 10.0) + 0.03), h.zdeck(10.0) + 0.55), sg, 0.42, 'text_black'))
+            txt.append(hull_text(h, 'Actv', 10.0, 0.50, sg, 0.42, 'text_black'))
     logo(det, -1.0, W + 0.01, zd + 0.65, 0.24, lod)
     return parts, txt, ex, (L, B)
 
