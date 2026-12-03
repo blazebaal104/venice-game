@@ -119,7 +119,6 @@ def obj_from_part(p, coll, lod, off):
     for poly, mn in zip(me.polygons, p.m): poly.material_index = idx[mn]
     bm = bmesh.new(); bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-    if getattr(p, 'closed', False): bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me); bm.free()
     if p.smooth: me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(p.sharp))
     else: me.shade_flat()

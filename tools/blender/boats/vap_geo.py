@@ -331,8 +331,9 @@ def motobattello(lod='hi', number='43'):
         life_ring(det, -7.0, sg * (h.w_at(('g',), -7.0) - 0.02), h.zgun(-7.0) - 0.15, lod, 0.28)
     # foredeck: six rafts, bitts with rope, a capstan, searchlight on the stem head, life rings inside the bulwark
     rafts = Part('rafts', smooth=False); rafts.bevel = 0.05
-    for (x, y) in ((8.4, 0.70), (8.4, 0.0), (8.4, -0.70), (9.4, 0.35), (9.4, -0.35)):
-        raft(rafts, x, y, h.zdeck(x), 'x', lod); raft_straps(det, x, y, h.zdeck(x), 'x', lod)
+    for (x, y, k) in ((8.35, 0.42, 0), (8.35, -0.42, 0), (8.35, 0.42, 1), (8.35, -0.42, 1), (9.05, 0.0, 0)):
+        z = h.zdeck(8.35) + 0.58 * k if k else h.zdeck(x)       # stacked two high, like on Actv 43
+        raft(rafts, x, y, z, 'y', lod); raft_straps(det, x, y, z, 'y', lod)
     for (x, y) in ((-1.2, 0.8), (-1.2, -0.8), (1.2, 0.8)):
         raft(rafts, x, y, rt(x, y), 'x', lod); raft_straps(det, x, y, rt(x, y), 'x', lod)
     parts.append(rafts)

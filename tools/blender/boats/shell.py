@@ -151,9 +151,19 @@ class Shell:
         return g, fr
 
 
+def _vol(V, faces):
+    v = 0.0
+    for f in faces:
+        a = V[f[0]]
+        for i in range(1, len(f) - 1):
+            b, c = V[f[i]], V[f[i + 1]]
+            v += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6
+    return v
+
 def prism(p, A, B):
+    """closed prism between two parallel outlines, faces turned outward (exact booleans need consistent normals)"""
     ia = [p.add_v(q) for q in A]; ib = [p.add_v(q) for q in B]; n = len(A)
-    p.face(ia[::-1], 'cut'); p.face(ib, 'cut')
-    for k in range(n):
-        p.face((ia[k], ia[(k + 1) % n], ib[(k + 1) % n], ib[k]), 'cut')
+    faces = [ia[::-1], ib] + [(ia[k], ia[(k + 1) % n], ib[(k + 1) % n], ib[k]) for k in range(n)]
+    if _vol(p.v, faces) < 0: faces = [f[::-1] for f in faces]
+    for f in faces: p.face(f, 'cut')
     p.closed = True
