@@ -24,14 +24,14 @@ import java.util.concurrent.Executors
 import kotlin.math.*
 
 class LiveBoats(private val world: WorldMap) {
-    /** sizes match assets/live/fleet.txt (tools/procedural/vaporetti.py, built at 0.9 scale);
+    /** sizes match assets/live/fleet.txt (models: tools/blender/boats/vap_geo.py + build_vap.py, exported at 0.9 scale);
      *  ex* = exhaust outlet in boat space; accel = full-throttle acceleration from rest (m/s2) */
     enum class Kind(val len: Float, val beam: Float, val maxSpeed: Float, val yawRate: Float, val accel: Float,
                     val exX: Float, val exY: Float, val exZ: Float, val draft: Float) {
-        BATTELLO(21.5f, 3.78f, 6.0f, 0.20f, 0.30f, -4.68f, 0.81f, 3.39f, 0.55f),
-        SCAFO(19.0f, 3.38f, 6.4f, 0.24f, 0.36f, -5.85f, 0.72f, 2.63f, 0.45f),
-        NAVE(27.9f, 4.95f, 7.0f, 0.14f, 0.22f, -6.12f, 0f, 5.04f, 0.70f),
-        LANCIONE(17.6f, 3.87f, 6.6f, 0.26f, 0.38f, -2.16f, -0.81f, 2.90f, 0.45f)
+        BATTELLO(21.5f, 3.78f, 6.0f, 0.20f, 0.30f, -4.68f, 0.81f, 3.25f, 0.55f),
+        SCAFO(19.0f, 3.38f, 6.4f, 0.24f, 0.36f, -5.85f, 0.72f, 2.60f, 0.45f),
+        NAVE(27.9f, 4.95f, 7.0f, 0.14f, 0.22f, -6.12f, 0f, 4.43f, 0.70f),
+        LANCIONE(17.6f, 3.87f, 6.6f, 0.26f, 0.38f, -2.16f, -0.81f, 2.70f, 0.45f)
     }
     enum class State { DOCKED, DEPARTING, UNDERWAY }
 
