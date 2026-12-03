@@ -361,8 +361,8 @@ def motobattello(lod='hi', number='43'):
     railing(det, [(h.XT + 0.25, -wt), (h.XT + 0.12, 0.0), (h.XT + 0.25, wt)], h.zgun(h.XT + 0.2), 0.55, lod)
     # foredeck: rafts, bollards, searchlight on the stem, capstan
     rafts_p = Part('rafts', smooth=False); rafts_p.bevel = 0.05
-    for (x, y) in ((8.4, 0.75), (8.4, 0.0), (8.4, -0.75), (9.3, 0.38), (9.3, -0.38)):
-        raft(rafts_p, x, y * 1.15, h.zdeck(x), along='y'); raft_straps(det, x, y * 1.15, h.zdeck(x), 'y', lod)
+    for (x, y) in ((8.15, 0.70), (8.15, 0.0), (8.15, -0.70), (8.95, 0.35), (8.95, -0.35)):
+        raft(rafts_p, x, y, h.zdeck(x), along='y'); raft_straps(det, x, y, h.zdeck(x), 'y', lod)
     for (x, y) in ((-1.5, 0.75), (1.5, 0.75)):
         raft(rafts_p, x, y, roof_z + 0.14, 'x'); raft_straps(det, x, y, roof_z + 0.14, 'x', lod)
     parts.append(rafts_p)
@@ -405,8 +405,8 @@ def motobattello(lod='hi', number='43'):
     txt = []
     if lod == 'hi':
         for sg in (1, -1):
-            xn = 8.9
-            txt.append(Text(f'Actv {number}', (xn, sg * (h.w_at(('g',), xn) + 0.01), h.zgun(xn) - 0.42), sg, 0.34, 'text_black'))
+            xn = 7.0
+            txt.append(Text(f'Actv {number}', (xn, sg * (h.w_at(('d', 0.45), xn) + 0.03), h.zdeck(xn) + 0.55), sg, 0.34, 'text_black'))
             txt.append(Text('Actv', (-2.6 if False else 2.2, sg * (W + 0.012), zd + 0.62), sg, 0.26, 'logo_blue', align='LEFT'))
             txt.append(Text('LINEA 1', (3.3, sg * (h.w_at(('g',), 3.3) + 0.055), h.zgun(3.3) - 0.22), sg, 0.12, 'led_amber'))
         logo(det, 1.85, W + 0.01, zd + 0.70, 0.2, lod)
@@ -653,7 +653,7 @@ def motonave(lod='hi', number='MN'):
     txt = []
     if lod == 'hi':
         for sg in (1, -1):
-            txt.append(Text('Actv', (12.0, sg * (h.w_at(('g',), 12.0) + 0.012), h.zgun(12.0) - 0.45), sg, 0.42, 'text_black'))
+            txt.append(Text('Actv', (10.0, sg * (h.w_at(('d', 0.5), 10.0) + 0.03), h.zdeck(10.0) + 0.55), sg, 0.42, 'text_black'))
     logo(det, -1.0, W + 0.01, zd + 0.65, 0.24, lod)
     return parts, txt, ex, (L, B)
 
