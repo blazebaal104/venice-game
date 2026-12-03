@@ -196,11 +196,11 @@ if RENDER:
     r.resolution_x, r.resolution_y = 1280, 800
     r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 88
     L = DIMS[0]
-    VIEWS = [('1_tre_quarti_prua', (0.44 * L, 0.34 * L, 0.13 * L), (0.06 * L, 0, 1.4), 38, True, 'hi'),
-             ('2_tre_quarti_poppa', (-0.44 * L, 0.32 * L, 0.12 * L), (-0.06 * L, 0, 1.2), 38, True, 'hi'),
-             ('3_fianco', (0.0, -0.78 * L, 1.6), (0.0, 0, 1.2), 45, False, 'hi'),
-             ('4_ravvicinata', (0.30 * L, 0.16 * L, 0.10 * L), (0.18 * L, 0, 1.3), 30, True, 'hi'),
-             ('5_semplice', (0.44 * L, 0.34 * L, 0.13 * L), (0.06 * L, 0, 1.4), 38, True, 'lo')]
+    VIEWS = [('1_tre_quarti_prua', (0.95 * L, 0.78 * L, 0.30 * L), (0.04 * L, 0, 1.2), 42, True, 'hi'),
+             ('2_tre_quarti_poppa', (-0.95 * L, 0.72 * L, 0.28 * L), (-0.04 * L, 0, 1.1), 42, True, 'hi'),
+             ('3_fianco', (0.0, -1.55 * L, 1.8), (0.0, 0, 1.0), 45, False, 'hi'),
+             ('4_ravvicinata', (0.62 * L, 0.36 * L, 0.16 * L), (0.22 * L, 0, 1.3), 35, True, 'hi'),
+             ('5_semplice', (0.95 * L, 0.78 * L, 0.30 * L), (0.04 * L, 0, 1.2), 42, True, 'lo')]
     for name, loc, tgt, lens, wat, lod in VIEWS:
         coll_hi.hide_render = lod != 'hi'; coll_lo.hide_render = lod != 'lo'
         water.hide_render = not wat; floor.hide_render = wat
