@@ -1,0 +1,5 @@
+# type length beam exhaust_x exhaust_y exhaust_z  (metres, scaled 0.9; models built by tools/blender/boats/build_vap.py)
+motobattello 21.51 3.78 -4.68 0.81 3.34
+motoscafo 18.99 3.38 -5.40 0.68 1.86
+motonave 27.90 4.95 -6.12 0.00 4.40
+lancione 18.99 3.38 -5.40 0.68 1.86

@@ -26,6 +26,13 @@ class WorldMap(val map: MapData) {
         return t.solidAt(x - t.ox, y - t.oy)
     }
 
+    /** 0..1 barena (marsh vegetation) coverage */
+    fun marsh(x: Float, y: Float): Float {
+        val (tx, ty) = tileCoords(x, y)
+        val t = tile(tx, ty) ?: return 0f
+        return t.marshAt(x - t.ox, y - t.oy)
+    }
+
     /** Gradient of solidity pointing towards water (unnormalised). */
     fun toWater(x: Float, y: Float): Pair<Float, Float> {
         val e = 0.6f
@@ -75,6 +82,9 @@ class WorldMap(val map: MapData) {
         synchronized(lock) { pierGeo[k] = g }
         return g
     }
+
+    /** One tile's pier boxes (x, y, rotation, half length, half width) and pontoon polygons, world coordinates. */
+    fun tilePiers(tx: Int, ty: Int): Pair<List<FloatArray>, List<FloatArray>>? = pierGeo(tx, ty)?.let { Pair(it.boxes, it.polys) }
 
     /** Pier boxes and pontoon polygons whose tile is within one tile of (x, y). */
     fun piers(x: Float, y: Float, boxesOut: ArrayList<FloatArray>, polysOut: ArrayList<FloatArray>) {

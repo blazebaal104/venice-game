@@ -45,9 +45,10 @@ fun main(args: Array<String>) {
     for (key in map.tileKeys()) {
         val tx = key % map.tilesX; val ty = key / map.tilesX
         val (ox, oy) = map.tileOrigin(tx, ty)
-        if (hypot(ox + 128 - cx, oy + 128 - cy) > 950) continue
+        if (hypot(ox + 128 - cx, oy + 128 - cy) > (System.getenv("RADIUS")?.toFloat() ?: 950f)) continue
         val tile = map.load(tx, ty) ?: continue
-        val m = mesher.build(tile)
+        val far = hypot(ox + 128 - cx, oy + 128 - cy) > (System.getenv("NEAR")?.toFloat() ?: 1e9f)
+        val m = if (far) TileMeshes(CityLod.build(tile), FloatArray(0), FloatArray(0), FloatArray(0), true, false) else mesher.build(tile)
         val id = "${tx}_$ty"
         writeF(File(out, "f_$id.bin"), m.facade); writeF(File(out, "g_$id.bin"), m.generic); writeF(File(out, "d_$id.bin"), m.detail)
         if (tile.hard != null) {
@@ -55,7 +56,7 @@ fun main(args: Array<String>) {
             File(out, "m_$id.bin").writeBytes(rg); File(out, "c_$id.bin").writeBytes(tile.cls!!)
         }
         if (!first) sb.append(","); first = false
-        sb.append("{\"id\":\"$id\",\"ox\":$ox,\"oy\":$oy,\"mask\":${tile.hard != null},\"marsh\":${m.hasMarsh}}")
+        sb.append("{\"id\":\"$id\",\"ox\":$ox,\"oy\":$oy,\"mask\":${tile.hard != null},\"marsh\":${m.hasMarsh},\"far\":$far}")
     }
     sb.append("],\"boat\":{\"x\":${boat.x},\"y\":${boat.y},\"z\":${boat.z},\"h\":${boat.heading},\"pitch\":${boat.pitch},\"roll\":${boat.roll},\"t\":${boat.time},\"amp\":${boat.waveAmp},\"kmh\":${boat.speedKmh()}}")
     val spray = FloatArray(Effects.MAX_P * 8); val ns = fx.buildInstances(spray); writeF(File(out, "spray.bin"), spray, ns * 8)
@@ -92,6 +93,47 @@ fun main(args: Array<String>) {
         }
     }
     sb.append("]")
+    // moored boats: the game's catalogue + placement, merged and painted on the CPU into one world-space mesh
+    // (SHOWROOM=x,y lays every variant out in a grid on open water instead)
+    run {
+        val catF = File(assets, "boats/catalog.txt")
+        if (!catF.exists()) return@run
+        val cat = BoatCatalog(catF.readLines())
+        val parts = HashMap<String, FloatArray?>()
+        fun part(n: String) = parts.getOrPut(n) { File(assets, "boats/parts/$n.mesh").let { if (it.exists()) readMesh(it) else null } }
+        val places = ArrayList<FloatArray>()
+        val show = System.getenv("SHOWROOM")
+        if (show != null) {
+            val (gx, gy) = show.split(",").map { it.toFloat() }
+            for ((i, v) in cat.variants.withIndex()) places.add(floatArrayOf(gx + (i % 12) * 13f, gy + (i / 12) * 5.5f, 0f, v.id.toFloat()))
+        } else {
+            val (tx, ty) = world.tileCoords(cx, cy)
+            val mr = ((System.getenv("MOOR_R")?.toFloat() ?: 300f) / 256f).toInt() + 1
+            for (j in ty - mr..ty + mr) for (i in tx - mr..tx + mr) world.tile(i, j)?.let { places.addAll(Moorings.place(it, cat)) }
+        }
+        val all = ArrayList<Float>()
+        val sentinels = arrayOf(floatArrayOf(1f, 0f, 1f), floatArrayOf(0f, 1f, 1f), floatArrayOf(1f, 1f, 0f), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f))
+        for (b in places) {
+            if (show == null && hypot(b[0] - cx, b[1] - cy) > (System.getenv("MOOR_R")?.toFloat() ?: 300f)) continue
+            val v = cat.variants[b[3].toInt()]
+            val d = (part("hull_" + v.base) ?: continue) + BoatCatalog.mergeParts(v, { part(it) })
+            val c = cos(b[2]); val sn = sin(b[2])
+            var i = 0
+            while (i < d.size) {
+                val x = d[i]; val y = d[i + 1]; val nx = d[i + 3]; val ny = d[i + 4]
+                d[i] = b[0] + x * c - y * sn; d[i + 1] = b[1] + x * sn + y * c
+                d[i + 3] = nx * c - ny * sn; d[i + 4] = nx * sn + ny * c
+                if (d[i + 8] < 0f) for ((k, sv) in sentinels.withIndex()) if (abs(d[i + 9] - sv[0]) < 0.002f && abs(d[i + 10] - sv[1]) < 0.002f && abs(d[i + 11] - sv[2]) < 0.002f) {
+                    for (q in 0..3) d[i + 8 + q] = v.paint[k * 4 + q]; break
+                }
+                i += STRIDE
+            }
+            for (f in d) all.add(f)
+        }
+        writeF(File(out, "moored.bin"), all.toFloatArray())
+        File(assets, "boats/decals.png").copyTo(File(out, "boat_decals.png"), true)
+        println("moored boats: ${places.size} placed, ${all.size / STRIDE / 3} tris exported")
+    }
     // ACTV stops (shared pontoon model, per-stop length, side and name slot)
     sb.append(",\"stops\":[")
     val actv = File(assets, "landmarks/actv.txt")

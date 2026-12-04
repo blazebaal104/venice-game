@@ -1,0 +1,47 @@
+// Where a bridge stops a boat: its abutments and the low ends of its arch, as oriented boxes in the water. The
+// vaporetti's routes go round them (core/Navigator), so a route passes under the arch, never through the steps.
+package com.blazebaal.venice.core
+
+import kotlin.math.*
+
+object BridgeBlocks {
+    /** underside heights below this (m above the water) are solid for a boat: cabin roofs, the hull's sides */
+    const val HEADROOM = 1.7f
+    private const val NB = 48
+
+    /** d: the bridge mesh (STRIDE floats a vertex), placed at x, y, rotation rot, stretched sx, sy, sz with the vertical
+     *  offset z0; boxes (x, y, rotation, half length, half width) appended to out */
+    fun blocks(d: FloatArray, x: Float, y: Float, rot: Float, sx: Float, sy: Float, sz: Float, z0: Float, out: MutableList<FloatArray>, water: (Float, Float) -> Boolean = { _, _ -> true }) {
+        var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var hw = 0f
+        var i = 0
+        while (i + 2 < d.size) { minX = min(minX, d[i]); maxX = max(maxX, d[i]); hw = max(hw, abs(d[i + 1])); i += STRIDE }
+        if (maxX - minX < 0.5f) return
+        val lo = FloatArray(NB) { Float.MAX_VALUE }
+        val span = maxX - minX
+        i = 0
+        while (i + 2 < d.size) { val k = ((d[i] - minX) / span * (NB - 1)).roundToInt().coerceIn(0, NB - 1); lo[k] = min(lo[k], d[i + 2]); i += STRIDE }
+        for (k in 0 until NB) if (lo[k] == Float.MAX_VALUE) lo[k] = if (k > 0) lo[k - 1] else 0f
+        val c = cos(rot); val s = sin(rot)
+        val bin = span / NB
+        // a bin is passable when the underside clears the boats; when the model is so low nothing passes, the middle
+        // 40 % stays open anyway (the real bridge is passed by the line, the model is only an approximation)
+        val open = BooleanArray(NB) { lo[it] * sz + z0 >= HEADROOM }
+        // which bins are over water (the span runs onto the quays at both ends)
+        val wet = BooleanArray(NB) { val m = (minX + (it + 0.5f) * bin) * sx; water(x + c * m, y + s * m) }
+        var w0 = -1; var w1 = -1; for (k in 0 until NB) if (wet[k]) { if (w0 < 0) w0 = k; w1 = k }
+        if (w0 >= 0) {
+            var openWet = 0; for (k in w0..w1) if (open[k]) openWet++
+            // too low everywhere over the water for the model to be right: the middle 40 % of the water stays open
+            if (openWet < (w1 - w0 + 1) * 0.3f) { val mid = (w0 + w1) / 2f; val half = max(1f, (w1 - w0 + 1) * 0.2f); for (k in 0 until NB) open[k] = abs(k - mid) <= half }
+        }
+        var k = 0
+        while (k < NB) {
+            if (open[k]) { k++; continue }
+            var e = k; while (e + 1 < NB && !open[e + 1]) e++
+            val a = (minX + k * bin) * sx; val b = (minX + (e + 1) * bin) * sx
+            val mid = (a + b) / 2f
+            out.add(floatArrayOf(x + c * mid, y + s * mid, rot, (b - a) / 2f, hw * sy + 0.5f))
+            k = e + 1
+        }
+    }
+}
