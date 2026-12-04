@@ -48,6 +48,13 @@ object Mat4 {
 
     fun rotZ(a: Float) = identity().also { val c = cos(a); val s = sin(a); it[0] = c; it[1] = s; it[4] = -s; it[5] = c }
     fun rotY(a: Float) = identity().also { val c = cos(a); val s = sin(a); it[0] = c; it[2] = -s; it[8] = s; it[10] = c }
+    /** rotation by a about the (unit) axis x, y, z */
+    fun rotAxis(x: Float, y: Float, z: Float, a: Float) = identity().also {
+        val c = cos(a); val s = sin(a); val t = 1f - c
+        it[0] = t * x * x + c; it[1] = t * x * y + s * z; it[2] = t * x * z - s * y
+        it[4] = t * x * y - s * z; it[5] = t * y * y + c; it[6] = t * y * z + s * x
+        it[8] = t * x * z + s * y; it[9] = t * y * z - s * x; it[10] = t * z * z + c
+    }
     fun rotX(a: Float) = identity().also { val c = cos(a); val s = sin(a); it[5] = c; it[6] = s; it[9] = -s; it[10] = c }
 
     /** General 4x4 inverse. */

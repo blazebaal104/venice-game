@@ -43,6 +43,9 @@ object Audio {
     @Volatile var rain = 0f; @Volatile var wind = 0f
     /** weed wound round the prop (0..1): the engine labours, misfires, the blades chop through it */
     @Volatile var tangle = 0f
+    /** the player's boat is gone (wrecked, blown up, respawning): its engine and hull fall silent at once */
+    @Volatile var boatMute = false
+    private var boatG = 1f
     /** nearest ACTV pontoon: position and distance (they creak, the ropes groan, only near them) */
     @Volatile var pontoonX = 0f; @Volatile var pontoonY = 0f; @Volatile var pontoonD = 1e9f
     @Volatile var lx = 0f; @Volatile var ly = 0f; @Volatile var lyaw = 0f   // listener (camera) position + yaw
@@ -58,6 +61,8 @@ object Audio {
     const val EV_WAKE = 9f
     /** a gull calling at x, y (the birds you see) */
     const val EV_GULL = 10f
+    const val EV_SWALLOW = 24f
+    const val EV_EXPLODE = 25f; const val EV_GLASS = 26f; const val EV_CRASH = 27f
     /** a button: 1 = tap, 2 = back (lower) - plays even over the menus and pause */
     const val EV_UI = 11f
 
@@ -75,7 +80,7 @@ object Audio {
         if (ctx != null) appCtx = ctx.applicationContext
         if (thread != null) return
         running = true
-        thread = Thread({ try { if (bank.isEmpty()) appCtx?.let { loadBank(it) }; loop() } catch (_: Throwable) { } }, "audio").apply { priority = Thread.MAX_PRIORITY - 1; isDaemon = true; start() }
+        thread = Thread({ try { if (bank.isEmpty()) appCtx?.let { loadBank(it) }; boom(); crash(); glass(); loop() } catch (_: Throwable) { } }, "audio").apply { priority = Thread.MAX_PRIORITY - 1; isDaemon = true; start() }
     }
     fun stop() { running = false; thread?.join(300); thread = null }
 
@@ -83,6 +88,146 @@ object Audio {
     private const val SR = 24000
     private const val N = 512
     private class Clip(val sr: Int, val pcm: ShortArray, val marks: IntArray) { val n = pcm.size; val step = sr / SR.toFloat() }
+
+    /** Click sounds for the menus, built once each: 1 tick, 2 soft pop, 3 glass bell, 4 wood block, 5 water drop.
+     *  Plain additive synthesis with a fast attack and an exponential decay: short, quiet, never harsh. */
+    private val uiTones = HashMap<Int, Clip>()
+    private fun uiTone(style: Int, back: Boolean): Clip = uiTones.getOrPut(style * 2 + if (back) 1 else 0) {
+        val semis = if (back) -5f else 0f
+        val k = 2f.pow(semis / 12f)
+        val dur = when (style) { 1 -> 0.035f; 2 -> 0.09f; 3 -> 0.45f; 4 -> 0.08f; else -> 0.16f }
+        val n = (SR * dur).toInt()
+        val pcm = ShortArray(n)
+        for (i in 0 until n) {
+            val t = i / SR.toFloat()
+            val att = min(1f, t / 0.0015f)
+            val v = when (style) {
+                1 -> sin(2 * PI.toFloat() * 2400f * k * t) * exp(-t * 140f) * 0.6f + sin(2 * PI.toFloat() * 4100f * k * t) * exp(-t * 220f) * 0.25f
+                2 -> { val f = 520f * k * (1f + 0.9f * exp(-t * 60f)); sin(2 * PI.toFloat() * f * t) * exp(-t * 38f) * 0.8f }
+                3 -> (sin(2 * PI.toFloat() * 1318f * k * t) * 0.55f + sin(2 * PI.toFloat() * 2637f * k * t) * 0.22f * exp(-t * 9f) + sin(2 * PI.toFloat() * 3952f * k * t) * 0.1f * exp(-t * 14f)) * exp(-t * 7.5f)
+                4 -> (sin(2 * PI.toFloat() * 880f * k * t) * 0.6f + sin(2 * PI.toFloat() * 2310f * k * t) * 0.3f * exp(-t * 60f)) * exp(-t * 55f)
+                else -> { val f = 900f * k * (1f + 1.4f * (1f - exp(-t * 30f))); sin(2 * PI.toFloat() * f * t) * exp(-t * 26f) * 0.7f }
+            }
+            pcm[i] = (v * att * 26000f).toInt().coerceIn(-32767, 32767).toShort()
+        }
+        Clip(SR, pcm, IntArray(0))
+    }
+    /** An explosion: the crack of the blast, the deep thump that follows (a falling low tone under filtered
+     *  noise), the long rolling rumble and the crackle of burning debris. */
+    private var boomClip: Clip? = null
+    /** The fatal crash itself: the hull caving in (a heavy low thud, fibreglass and wood cracking - low, splintery
+     *  snaps, nothing tinkly), the tank rupturing and the fuel catching with a deep WHUMP that swells into a roar. */
+    private var crashClip: Clip? = null
+    private fun crash(): Clip = crashClip ?: run {
+        val r = java.util.Random(17); val n = (SR * 3.6f).toInt(); val pcm = FloatArray(n)
+        var a1 = 0f; var a2 = 0f; var b1 = 0f; var b2 = 0f; var c1 = 0f; var c2 = 0f; var ph = 0f
+        for (i in 0 until n) {
+            val t = i / SR.toFloat(); val w = r.nextFloat() * 2f - 1f
+            // the hit: a dark noise slam and a 55 -> 30 Hz body thud
+            a1 += (w - a1) * 0.12f; a2 += (a1 - a2) * 0.12f
+            val slam = a2 * min(1f, t / 0.003f) * exp(-t * 18f) * 2.6f
+            val f = 30f + 25f * exp(-t * 9f); ph += 2 * PI.toFloat() * f / SR
+            val thud = sin(ph) * min(1f, t / 0.004f) * exp(-t * 5f) * 1.0f
+            // the ignition: 0.28 s in, a swelling WHUMP (very low noise opening up) and the fire taking hold
+            val ti = t - 0.28f
+            var whump = 0f; var roar = 0f
+            if (ti > 0f) {
+                val open = 0.003f + 0.035f * exp(-((ti - 0.18f) * (ti - 0.18f)) / 0.03f)
+                b1 += (w - b1) * open; b2 += (b1 - b2) * open
+                whump = b2 * 10f * min(1f, ti / 0.06f) * exp(-ti * 1.6f)
+                c1 += (w - c1) * 0.06f; c2 += (c1 - c2) * 0.06f
+                roar = (c1 - c2 * 0.5f) * 0.9f * min(1f, ti / 0.4f) * exp(-max(0f, ti - 0.8f) * 1.3f)
+            }
+            pcm[i] = slam + thud + whump + roar
+        }
+        // the hull breaking up: low splintering cracks in the first 0.4 s (band-limited bursts, 250-1200 Hz)
+        repeat(26) {
+            val t0 = r.nextFloat().pow(1.8f) * 0.45f; val fc = 250f + r.nextFloat() * 950f
+            val a = 0.55f * exp(-t0 * 4f) * (0.4f + r.nextFloat()); val len = (SR * (0.025f + r.nextFloat() * 0.05f)).toInt(); val i0 = (t0 * SR).toInt()
+            var lp = 0f; var lp2 = 0f; val k = coef(fc)
+            for (q in 0 until len) { val i = i0 + q; if (i >= n) break; val x = r.nextFloat() * 2f - 1f; lp += (x - lp) * k; lp2 += (lp - lp2) * k * 0.6f
+                pcm[i] += (lp - lp2) * a * 4f * exp(-q / (len * 0.3f)) }
+        }
+        var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
+        Clip(SR, ShortArray(n) { (kotlin.math.tanh(pcm[it] / mx * 1.5f) / kotlin.math.tanh(1.5f) * 30000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { crashClip = it }
+    }
+    private fun boom(): Clip = boomClip ?: run {
+        // no white-noise crack and no crackle (that read as fireworks): a soft-edged blast front, a deep falling
+        // thump, the WHOOMP of the fuel catching (dark noise swelling and opening up), the roar of the fireball
+        // burning for a couple of seconds, and the long rumble rolling off the buildings
+        val r = java.util.Random(9); val n = (SR * 4.5f).toInt(); val pcm = FloatArray(n)
+        var a1 = 0f; var a2 = 0f; var b1 = 0f; var b2 = 0f; var c1 = 0f; var c2 = 0f; var c3 = 0f; var ph = 0f; var rh = 0f
+        for (i in 0 until n) {
+            val t = i / SR.toFloat()
+            val w = r.nextFloat() * 2f - 1f
+            // blast front: low-passed noise, 4 ms attack, gone in ~80 ms
+            a1 += (w - a1) * 0.18f; a2 += (a1 - a2) * 0.18f
+            val front = a2 * min(1f, t / 0.004f) * exp(-t * 28f) * 2.2f
+            // the thump: 70 Hz falling to 24 Hz
+            val f = 24f + 46f * exp(-t * 5f); ph += 2 * PI.toFloat() * f / SR
+            val thump = sin(ph) * min(1f, t / 0.006f) * exp(-t * 2.6f) * 1.1f
+            // whoomp: very dark noise whose filter opens over the first 0.35 s then closes
+            val open = 0.004f + 0.03f * exp(-((t - 0.3f) * (t - 0.3f)) / 0.05f)
+            b1 += (w - b1) * open; b2 += (b1 - b2) * open
+            val whoomp = b2 * 9f * min(1f, t / 0.05f) * exp(-t * 1.4f)
+            // fire roar: mid noise, slowly breathing, holding ~2.5 s
+            c1 += (w - c1) * 0.05f; c2 += (c1 - c2) * 0.05f
+            rh += 2 * PI.toFloat() * (1.3f + 0.6f * sin(t * 0.7f)) / SR
+            val roar = (c1 - c2 * 0.6f) * 1.3f * smoothIn(t, 0.1f, 0.5f) * exp(-max(0f, t - 1.2f) * 1.1f) * (0.75f + 0.25f * sin(rh))
+            // rumble: the deepest part, rolling away for seconds
+            c3 += (c2 - c3) * 0.02f
+            val rumble = c3 * 26f * min(1f, t * 8f) * exp(-t * 0.75f)
+            pcm[i] = front + thump + whoomp + roar + rumble
+        }
+        // a soft limiter instead of hard peaks
+        var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
+        Clip(SR, ShortArray(n) { (kotlin.math.tanh(pcm[it] / mx * 1.6f) / kotlin.math.tanh(1.6f) * 30000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { boomClip = it }
+    }
+    private fun smoothIn(t: Float, a: Float, b: Float): Float { val x = ((t - a) / (b - a)).coerceIn(0f, 1f); return x * x * (3f - 2f * x) }
+    /** a windscreen bursting: a sharp crunch, then the shards tinkling down */
+    private var glassClip: Clip? = null
+    private fun glass(): Clip = glassClip ?: run {
+        val r = java.util.Random(5); val n = (SR * 1.3f).toInt(); val pcm = FloatArray(n)
+        var prev = 0f
+        for (i in 0 until n) {
+            val t = i / SR.toFloat(); val w = r.nextFloat() * 2f - 1f
+            val hp = w - prev; prev = w
+            pcm[i] = hp * exp(-t * 18f) * 0.8f
+        }
+        repeat(70) {
+            val t0 = 0.02f + r.nextFloat().pow(1.6f) * 1.0f; val f = 3000f + r.nextFloat() * 6000f; val dec = 30f + r.nextFloat() * 60f
+            val a = 0.25f * exp(-t0 * 1.5f) * (0.4f + r.nextFloat())
+            val i0 = (t0 * SR).toInt(); val len = (SR * 0.12f).toInt()
+            for (k in 0 until len) { val i = i0 + k; if (i >= n) break; val tt = k / SR.toFloat(); pcm[i] += sin(2 * PI.toFloat() * f * tt) * exp(-tt * dec) * a }
+        }
+        var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
+        Clip(SR, ShortArray(n) { (pcm[it] / mx * 26000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { glassClip = it }
+    }
+
+    /** a swallow's twitter: a run of quick high chirps, each a fast up-sweep with a trill, irregular gaps */
+    private val swallows = HashMap<Int, Clip>()
+    private fun swallow(v: Int): Clip = swallows.getOrPut(v) {
+        val r = java.util.Random(31L + v)
+        val n = (SR * 1.1f).toInt(); val pcm = FloatArray(n)
+        var t0 = 0.02f
+        repeat(4 + r.nextInt(5)) {
+            val dur = 0.035f + r.nextFloat() * 0.045f
+            val f0 = 3600f + r.nextFloat() * 1400f; val f1 = f0 + 1500f + r.nextFloat() * 2200f
+            val tr = 90f + r.nextFloat() * 80f
+            var ph = 0f
+            val i0 = (t0 * SR).toInt(); val i1 = min(n, ((t0 + dur) * SR).toInt())
+            for (i in i0 until i1) {
+                val u = (i - i0) / ((i1 - i0).toFloat())
+                val f = f0 + (f1 - f0) * u + 380f * sin(2 * PI.toFloat() * tr * (i - i0) / SR)
+                ph += 2 * PI.toFloat() * f / SR
+                val env = sin(PI.toFloat() * u).pow(0.7f)
+                pcm[i] += sin(ph) * env * 0.55f + sin(ph * 2f) * env * 0.12f
+            }
+            t0 += dur + 0.025f + r.nextFloat() * 0.09f
+            if (t0 > 1.0f) return@repeat
+        }
+        Clip(SR, ShortArray(n) { (pcm[it] * 24000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0))
+    }
     @Volatile private var bank: Map<String, Clip> = emptyMap()
     private fun loadBank(c: Context) {
         try {
@@ -253,9 +398,13 @@ object Audio {
         val type = e[0]; val s = e[1]
         val p = pan(e[2], e[3])
         if (type == EV_UI) {
-            // a drop falling into water, short and close: the menus' click (on its own bus, never faded out)
-            val c = pick("plip", 2) ?: return
-            if (uiVoices.size < 6) uiVoices.add(Voice(c, T_CLIP, (if (s > 1.5f) 0.82f else 1.12f) * rr(0.97f, 1.03f), 0.42f, 0.55f, 0.55f, 0, coef(7000f), 0f))
+            // the menus' click (on its own bus, never faded out): a short, clean synthesized tone, the sound picked
+            // in Settings > Audio; going back plays it a step lower
+            val style = com.blazebaal.venice.ui.Settings.clickSound
+            if (style == 0) return
+            val c = uiTone(style, s > 1.5f)
+            val g = 0.5f * com.blazebaal.venice.ui.Settings.volUi
+            if (uiVoices.size < 6 && g > 0.001f) uiVoices.add(Voice(c, T_CLIP, 1f, g, 0.55f, 0.55f, 0, coef(12000f), 0f))
             return
         }
         if (menu && type != EV_THUNDER) return                       // nothing of the world while on the menu
@@ -297,6 +446,16 @@ object Audio {
                 val pg = pan(e[2], e[3]).let { floatArrayOf(it[0], it[1], (1f / (1f + (hypotL(e[2], e[3]) / 35f).pow(2f))).coerceAtMost(1f)) }
                 play(pick("gull", 6), 0.5f * pg[2] * max(0.3f, s), rr(0.92f, 1.08f), pg, lp = 9000f, send = 0.5f)
             }
+            EV_SWALLOW -> {
+                val pg = pan(e[2], e[3]).let { floatArrayOf(it[0], it[1], (1f / (1f + (hypotL(e[2], e[3]) / 40f).pow(2f))).coerceAtMost(1f)) }
+                play(swallow(rnd.nextInt(4)), 0.32f * pg[2] * max(0.3f, s), rr(0.94f, 1.06f), pg, lp = 12000f, send = 0.45f)
+            }
+            EV_EXPLODE -> {
+                val pg = pan(e[2], e[3])
+                play(boom(), 1.0f, 1f, floatArrayOf(pg[0], pg[1], 1f), lp = 9000f, send = 0.75f)
+            }
+            EV_CRASH -> { val pg = pan(e[2], e[3]); play(crash(), 1.0f, 1f, floatArrayOf(pg[0], pg[1], 1f), lp = 9000f, send = 0.6f) }
+            EV_GLASS -> { val pg = pan(e[2], e[3]); play(glass(), 0.7f, rr(0.95f, 1.05f), floatArrayOf(pg[0], pg[1], 1f), lp = 16000f, send = 0.35f) }
             EV_THUNDER -> thunder()
         }
     }
@@ -318,6 +477,24 @@ object Audio {
                 play(clip("metal0"), 0.85f * g, rr(0.42f, 0.5f), p, lp = 1800f, send = 0.6f)
                 play(pick("metal", 4), 0.45f * g, rr(0.75f, 0.9f), p, delay = 0.03f, send = 0.5f)
                 synth(T_THUD, 0.5f * g, 0.9f, p, f = 38f)
+            }
+            5 -> {   // a moored fibreglass boat: hollow plastic knock, it rocks and its fenders squeak
+                synth(T_THUD, 0.45f * g, 0.5f, p, f = rr(95f, 130f))
+                play(clip("bump"), 0.55f * g, rr(0.9f, 1.15f), p, lp = 3200f)
+                play(pick("slap", 5), 0.35f * g, rr(0.9f, 1.1f), p, delay = 0.12f, lp = 2500f)
+            }
+            6 -> {   // a moored wooden boat: planks knocking, the frames creaking
+                play(pick("wood", 4), 0.7f * g, rr(0.65f, 0.8f), p, lp = 2800f, send = 0.4f)
+                play(pick("thock", 2), 0.4f * g, rr(0.8f, 0.95f), p, delay = 0.02f)
+                play(pick("creak", 2), 0.3f * g, rr(0.8f, 1f), p, delay = 0.25f, send = 0.4f)
+            }
+            7 -> {   // a rib's inflatable tube: a soft rubbery bounce
+                synth(T_THUD, 0.35f * g, 0.45f, p, f = rr(60f, 80f))
+                play(clip("bump"), 0.45f * g, rr(0.55f, 0.7f), p, lp = 900f)
+            }
+            8 -> {   // a moored steel work boat: a clang and a long ring
+                play(clip("metal0"), 0.7f * g, rr(0.55f, 0.7f), p, lp = 2600f, send = 0.6f)
+                play(pick("metal", 4), 0.35f * g, rr(0.8f, 1f), p, delay = 0.04f, send = 0.5f)
             }
             4 -> {   // bricola: a bundle of oak piles - a dull thock, the pole groaning after
                 play(pick("thock", 2), 0.9f * g, rr(0.55f, 0.7f), p, lp = 3000f, send = 0.5f)
@@ -389,7 +566,9 @@ object Audio {
     private fun renderBlock(L: FloatArray, R: FloatArray) {
         val dt = 1f / SR
         val targetFade = if (paused || menu) 0.0f else 1f
-        val spd = speed; val on = engineOn; val thr = if (on) abs(throttle) else 0f
+        val mute = boatMute
+        val spd = if (mute) 0f else speed; val on = engineOn && !mute; val thr = if (on) abs(throttle) else 0f
+        if (mute && boatG < 0.01f) rpm = 0f
         val sp = (spd / 39f).coerceIn(0f, 1f)
         val load = (1f - (spd / 38f).coerceIn(0f, 1f)) * thr               // pushing hard at low speed = load
         val trimFree = 1f + 0.12f * trim                                     // trimmed out revs a little higher
@@ -537,6 +716,8 @@ object Audio {
             w *= mv
             hullLap?.let { w += it.next(1f) * (1f - sp * 4f).coerceIn(0f, 1f) * (0.5f + 5f * waveAmp) * amb }
             lap?.let { w += it.next(1f) * nearLand * (1f - sp * 3f).coerceIn(0f, 1f) * 0.7f * amb }
+            boatG += ((if (mute) 0f else 1f) - boatG) * 0.003f
+            e *= boatG; w *= boatG
             var sl = e + w; var sr = e + w
             // ---------------- ACTV boats
             for (bv in boatVoices.values) {

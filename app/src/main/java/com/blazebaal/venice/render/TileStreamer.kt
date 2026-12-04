@@ -16,20 +16,28 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import kotlin.math.*
 
+/** A chunk on the GPU. `full`: the whole detailed city; otherwise only the far-away version (lod: plain prisms). */
 class GpuTile(
     val tx: Int, val ty: Int, val ox: Float, val oy: Float,
     val facade: Mesh?, val generic: Mesh?, val detail: Mesh?, val vegetation: Mesh?,
     val maskTex: Int, val classTex: Int, val hasMarsh: Boolean,
+    val lod: Mesh?, val full: Boolean,
 ) {
     val model = Mat4.translation(ox, oy, 0f)
+    val groundModel = Mat4.translation(ox, oy, Z.GROUND)
+    val marshModel = Mat4.translation(ox, oy, Z.MARSH)
     val cx = ox + TILE_SIZE / 2f; val cy = oy + TILE_SIZE / 2f
+    fun releaseDetail() { facade?.release(); generic?.release(); detail?.release(); vegetation?.release() }
     fun release() {
-        facade?.release(); generic?.release(); detail?.release(); vegetation?.release()
+        releaseDetail(); lod?.release()
         if (maskTex != 0) Tex.release(maskTex); if (classTex != 0) Tex.release(classTex)
     }
+    /** the same chunk without its detail (it moved out of the detail radius): keeps the far version and the ground */
+    fun farOnly(): GpuTile { releaseDetail(); return GpuTile(tx, ty, ox, oy, null, null, null, null, maskTex, classTex, hasMarsh, lod, false) }
 }
 
-private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer?, val gen: FloatBuffer?, val det: FloatBuffer?, val veg: FloatBuffer?)
+private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer?, val gen: FloatBuffer?, val det: FloatBuffer?, val veg: FloatBuffer?,
+                    val lod: FloatBuffer?, val full: Boolean)
 
 /** On-disk cache of meshed tiles. Invalidated automatically when the map or the mesher version changes. */
 /** Tile meshes, from (in order) the pre-baked assets in the APK (baker/), the phone's own cache, or nothing. */
@@ -159,6 +167,8 @@ class TileCache(root: File, key: String, private val assets: android.content.res
 }
 
 class TileStreamer(private val world: WorldMap, var radius: Float = 640f, private val cache: TileCache? = null) {
+    /** detail radius: inside it the full city, between it and `radius` only the far version of each chunk */
+    var nearRadius = 384f
     val tiles = HashMap<Int, GpuTile>()
     /** bumped whenever a tile is added or removed (the cached city shadow map uses it) */
     @Volatile var version = 0
@@ -176,24 +186,38 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
 
     private val failures = java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
-    private fun buildTile(tx: Int, ty: Int): Built? {
+    private fun buildTile(tx: Int, ty: Int, full: Boolean): Built? {
         val t = world.tile(tx, ty) ?: return null
         val k = ty * map.tilesX + tx
+        val lod = direct(CityLod.build(t))
+        if (!full) {
+            var marsh = false
+            t.marsh?.let { m -> for (b in m) if ((b.toInt() and 0xff) > 127) { marsh = true; break } }
+            return Built(t, marsh, null, null, null, null, lod, false)
+        }
         val minimal = (failures[k] ?: 0) >= 2
         if (!minimal) cache?.read(tx, ty)?.let { c ->
-            return Built(t, c[0] as Boolean, c[1] as FloatBuffer?, c[2] as FloatBuffer?, c[3] as FloatBuffer?, c[4] as FloatBuffer?)
+            return Built(t, c[0] as Boolean, c[1] as FloatBuffer?, c[2] as FloatBuffer?, c[3] as FloatBuffer?, c[4] as FloatBuffer?, lod, true)
         }
         val m = meshers.get()!!.build(t, minimal)
         if (!minimal) cache?.write(tx, ty, m)
         // vertex data copied into direct buffers here, off the GL thread
-        return Built(t, m.hasMarsh, direct(m.facade), direct(m.generic), direct(m.detail), direct(m.vegetation))
+        return Built(t, m.hasMarsh, direct(m.facade), direct(m.generic), direct(m.detail), direct(m.vegetation), lod, true)
     }
 
     /** Call on the GL thread each frame. */
+    private var scanX = Float.NaN; private var scanY = Float.NaN; private var scanNs = 0L; private var scanR = 0f; private var scanNear = 0f
     fun update(cx: Float, cy: Float, fx: Float, fy: Float, maxUploads: Int = 2) {
+        // the scan over every chunk in range (hundreds at a long render distance) only when the camera has moved,
+        // a few times a second otherwise; finished chunks are still uploaded every frame
+        val now = System.nanoTime()
+        val rescan = scanX.isNaN() || hypot(cx - scanX, cy - scanY) > 12f || now - scanNs > 300_000_000L || radius != scanR || nearRadius != scanNear || pending.isEmpty() && ready.isEmpty() && now - scanNs > 120_000_000L
+        if (!rescan) { uploads(maxUploads); return }
+        scanX = cx; scanY = cy; scanNs = now; scanR = radius; scanNear = nearRadius
         val (ctx, cty) = world.tileCoords(cx, cy)
         val rt = ceil(radius / TILE_SIZE).toInt() + 1
-        // request nearest first (and a bit ahead of the camera)
+        val near = min(nearRadius, radius)
+        // request nearest first (and a bit ahead of the camera); a chunk needs its detail inside the detail radius
         val want = ArrayList<Pair<Int, Float>>()
         var total = 0
         for (dy in -rt..rt) for (dx in -rt..rt) {
@@ -206,17 +230,41 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             if (d > radius + TILE_SIZE * 0.71f) continue
             total++
             val k = ty * map.tilesX + tx
-            if (tiles.containsKey(k) || pending.contains(k)) continue
+            val needFull = d < near + TILE_SIZE * 0.71f
+            val have = tiles[k]
+            if (pending.contains(k) || (have != null && (have.full || !needFull))) continue
             val ahead = (mx * fx + my * fy) / max(d, 1f)
-            want.add(Pair(k, d - ahead * 120f))
+            // missing chunks first (far version is quick), then detail upgrades
+            want.add(Pair(k, d - ahead * 120f + (if (have != null) 2000f else 0f) + (if (needFull) 0f else 400f)))
         }
         wanted = max(1, total)
+        // a second place kept ready (where the boat will reappear after a wreck): its chunks, at full detail, queued
+        // right behind the ones round the camera, so nothing pops in when the picture comes back
+        hold?.let { h ->
+            val hr = holdRadius()
+            val (hx, hy) = world.tileCoords(h[0], h[1])
+            val ht = ceil(hr / TILE_SIZE).toInt() + 1
+            for (dy in -ht..ht) for (dx in -ht..ht) {
+                val tx = hx + dx; val ty = hy + dy
+                if (!map.hasTile(tx, ty)) continue
+                val (ox, oy) = map.tileOrigin(tx, ty)
+                val d = hypot(ox + TILE_SIZE / 2f - h[0], oy + TILE_SIZE / 2f - h[1])
+                if (d > hr + TILE_SIZE * 0.71f) continue
+                val k = ty * map.tilesX + tx
+                val have = tiles[k]
+                if (pending.contains(k) || (have != null && have.full) || want.any { it.first == k }) continue
+                want.add(Pair(k, 150f + d))
+                holdFull.add(k)
+            }
+        }
         want.sortBy { it.second }
         for ((k, _) in want.take(6)) {
             pending.add(k)
             val tx = k % map.tilesX; val ty = k / map.tilesX
+            val (ox, oy) = map.tileOrigin(tx, ty)
+            val full = hypot(ox + TILE_SIZE / 2f - cx, oy + TILE_SIZE / 2f - cy) < near + TILE_SIZE * 0.71f || holdFull.contains(k)
             pool.execute {
-                try { val b = buildTile(tx, ty); if (b != null) ready.add(b) }      // null = no data there (open lagoon): done
+                try { val b = buildTile(tx, ty, full); if (b != null) ready.add(b) }      // null = no data there (open lagoon): done
                 catch (e: Throwable) {
                     // never leave a hole: retry, and after two failures build it with ground and quays only
                     android.util.Log.e("Venice", "tile $tx,$ty failed", e)
@@ -227,7 +275,46 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         }
         // failed builds go back in the queue
         while (true) { val k = retry.poll() ?: break; pending.remove(k) }
-        // uploads
+        uploads(maxUploads)
+        // unload tiles that left the render distance (with a little hysteresis so they don't flicker at the edge);
+        // drop the detail of the ones that left the detail radius, keeping their far version
+        val it = tiles.entries.iterator()
+        while (it.hasNext()) {
+            val e = it.next(); val t = e.value
+            val d = hypot(t.cx - cx, t.cy - cy)
+            if (inHold(t.cx, t.cy)) continue
+            if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++ }
+            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++ }
+        }
+        if (hold == null) world.evictFar(cx, cy, rt + 2)
+    }
+
+    /** where to keep loaded besides the camera (x, y), or null */
+    var hold: FloatArray? = null
+        set(v) { field = v; holdFull.clear(); scanNs = 0L }
+    private val holdFull = HashSet<Int>()
+    private fun holdRadius() = min(nearRadius, 260f)
+    private fun inHold(x: Float, y: Float): Boolean { val h = hold ?: return false; return hypot(x - h[0], y - h[1]) < holdRadius() + TILE_SIZE * 1.1f }
+    /** every chunk round the held place is in, at full detail */
+    fun holdReady(): Boolean {
+        val h = hold ?: return true
+        val hr = holdRadius()
+        val (hx, hy) = world.tileCoords(h[0], h[1])
+        val ht = ceil(hr / TILE_SIZE).toInt() + 1
+        for (dy in -ht..ht) for (dx in -ht..ht) {
+            val tx = hx + dx; val ty = hy + dy
+            if (!map.hasTile(tx, ty)) continue
+            val (ox, oy) = map.tileOrigin(tx, ty)
+            if (hypot(ox + TILE_SIZE / 2f - h[0], oy + TILE_SIZE / 2f - h[1]) > hr + TILE_SIZE * 0.71f) continue
+            val k = ty * map.tilesX + tx
+            if (failures[k] ?: 0 >= 2) continue
+            val t = tiles[k]
+            if (pending.contains(k) || t == null || !t.full) return false
+        }
+        return true
+    }
+
+    private fun uploads(maxUploads: Int) {
         var n = 0
         while (n < maxUploads) {
             val b = ready.poll() ?: break
@@ -238,13 +325,6 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             version++
             n++
         }
-        // unload tiles that left the render distance (with a little hysteresis so they don't flicker at the edge)
-        val it = tiles.entries.iterator()
-        while (it.hasNext()) {
-            val e = it.next(); val t = e.value
-            if (hypot(t.cx - cx, t.cy - cy) > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++ }
-        }
-        world.evictFar(cx, cy, rt + 2)
     }
 
     private fun upload(b: Built): GpuTile {
@@ -264,6 +344,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             b.det?.let { Mesh(it, it.capacity() / STRIDE) },
             b.veg?.let { Mesh(it, it.capacity() / STRIDE) },
             mask, cls, b.hasMarsh,
+            b.lod?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3, 3, 2, 4, 4)) }, b.full,
         )
     }
 

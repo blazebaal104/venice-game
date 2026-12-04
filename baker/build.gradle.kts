@@ -22,6 +22,32 @@ val bakeTiles by tasks.registering(JavaExec::class) {
     maxHeapSize = "3g"
 }
 
+// every vaporetto route of ACTV's timetable, planned with the game's own FleetPlan: app/build/generated/baked/fleet
+val bakeFleet by tasks.registering(JavaExec::class) {
+    group = "build"
+    description = "Plans every leg of ACTV's GTFS timetable and writes app/build/generated/baked/fleet/legs.bin"
+    mainClass.set("baker.FleetKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    val assets = rootProject.file("app/src/main/assets")
+    val out = rootProject.layout.projectDirectory.file("app/build/generated/baked/fleet/legs.bin").asFile
+    args(assets.path, out.path, "https://actv.avmspa.it/sites/default/files/attachments/opendata/navigazione/actv_nav.zip")
+    isIgnoreExitValue = true
+    outputs.upToDateWhen { false }        // the timetable changes: plan again on every build
+    maxHeapSize = "3g"
+}
+
+// the daily data job: service-day packs and (when the timetable changed) the routes, for the game server
+val bakeData by tasks.registering(JavaExec::class) {
+    group = "build"
+    mainClass.set("baker.DataKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    args(rootProject.file("app/src/main/assets").path, rootProject.file("build/data").path,
+        "https://actv.avmspa.it/sites/default/files/attachments/opendata/navigazione/actv_nav.zip",
+        "https://github.com/blazebaal104/venice-game/releases/download/data/meta.json")
+    outputs.upToDateWhen { false }
+    maxHeapSize = "3g"
+}
+
 // diagnostic: fetch and decode ACTV's live vaporetto positions in the build log (never fails the build)
 val feedSample by tasks.registering(JavaExec::class) {
     group = "verification"

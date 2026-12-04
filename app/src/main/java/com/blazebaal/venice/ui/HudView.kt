@@ -193,8 +193,11 @@ class HudView(ctx: Context) : View(ctx) {
             }
         } else if (overlay) return
         c = canvas; ink.c = canvas; ink.dp = s
+        // the wreck: no HUD at all, only WASTED over the red slow motion
+        if (GameState.wrecked) { drawWasted(); ink.dp = base; return }
         drawSpeedStreaks()
         drawSpeedo()
+        if (Settings.damage) drawHull()
         drawMinimap()
         drawTopCentre()
         drawTopRight()
@@ -231,6 +234,60 @@ class HudView(ctx: Context) : View(ctx) {
             c.drawLine(cx + ex * r0, cy + ey * r0, cx + ex * r1, cy + ey * r1, ink.stroke)
         }
     }
+
+    /** WASTED, as in a film: black bars slide in top and bottom, a dark band across the middle, and the word
+     *  settles from large and faint to its size, a little apart letter by letter, with a hard shadow */
+    private val wastedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD); textAlign = Paint.Align.CENTER }
+    private fun drawWasted() {
+        val fade = 1f - GameState.black
+        // the bars come in with the slow motion, before the word
+        val bar = height * 0.11f * min(1f, GameState.wasted * 3f + (if (GameState.wasted > 0f) 0.3f else 0.15f)) * fade
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((255 * fade).toInt(), 0, 0, 0)
+        c.drawRect(0f, 0f, width.toFloat(), bar, ink.fill); c.drawRect(0f, height - bar, width.toFloat(), height.toFloat(), ink.fill)
+        val w = GameState.wasted; if (w <= 0.01f) return
+        val e = 1f - (1f - w) * (1f - w) * (1f - w)                  // ease out
+        val a = e * fade
+        val size = height * 0.16f * (1f + 0.6f * (1f - e))
+        val x = width / 2f; val y = height * 0.5f + size * 0.34f
+        // the band behind it
+        ink.fill.color = Color.argb((110 * a).toInt(), 0, 0, 0)
+        c.drawRect(0f, height * 0.5f - size * 0.62f, width.toFloat(), height * 0.5f + size * 0.62f, ink.fill)
+        wastedPaint.textSize = size; wastedPaint.textSkewX = -0.06f; wastedPaint.letterSpacing = 0.02f + 0.18f * (1f - e)
+        wastedPaint.style = Paint.Style.FILL; wastedPaint.color = Color.argb((200 * a).toInt(), 0, 0, 0)
+        c.drawText("WASTED", x + size * 0.04f, y + size * 0.05f, wastedPaint)
+        wastedPaint.style = Paint.Style.STROKE; wastedPaint.strokeWidth = size * 0.08f; wastedPaint.strokeJoin = Paint.Join.ROUND
+        wastedPaint.color = Color.argb((240 * a).toInt(), 0, 0, 0); c.drawText("WASTED", x, y, wastedPaint)
+        wastedPaint.style = Paint.Style.FILL
+        wastedPaint.color = Color.argb((255 * a).toInt(), 255, 255, 255); c.drawText("WASTED", x, y, wastedPaint)
+    }
+
+    /** The crashes so far: five dots under the speedo, grey, each real crash turns one red (flashing white as it
+     *  does); the last one left pulses. */
+    /** the damage panel: a small glass card under the speedometer (and under the FPS line), "DANNI" over five
+     *  dots - red for every major crash counted, the newest flashing; with four, the last grey one pulses */
+    private fun drawHull() {
+        val n = GameState.hits.coerceIn(0, 5)
+        val t = (System.nanoTime() / 1e9).toFloat()
+        val left = margin; val top = margin + 128 * s
+        val w = 96 * s; val h = 36 * s
+        ink.glass(RectF(left, top, left + w, top + h), 10 * s)
+        ink.label("DANNI", left + 10 * s, top + 13 * s, 9f, if (n >= 4) Color.rgb(255, 120, 110) else Theme.TEXT_DIM, spacing = 0.18f)
+        ink.label("$n/5", left + w - 10 * s, top + 13 * s, 9f, Theme.TEXT_FAINT, Paint.Align.RIGHT)
+        val rr = 4.6f * s; val gap = 16.5f * s
+        val y = top + 25 * s
+        for (k in 0 until 5) {
+            val x = left + w / 2 + (k - 2) * gap
+            val hit = k < n
+            ink.fill.style = Paint.Style.FILL
+            var col = if (hit) Color.rgb(232, 48, 40) else Color.argb(110, 200, 200, 200)
+            if (hit && k == n - 1 && GameState.healthFlash > 0f) col = blend(col, Color.WHITE, GameState.healthFlash)
+            if (!hit && n == 4) col = Color.argb((110 + 110 * (0.5f + 0.5f * sin(t * 8f))).toInt(), 255, 120, 110)
+            ink.fill.color = col
+            c.drawCircle(x, y, rr * (if (hit && k == n - 1) 1f + 0.5f * GameState.healthFlash else 1f), ink.fill)
+            ink.stroke.strokeWidth = 1.2f * s; ink.stroke.color = Color.argb(150, 0, 0, 0); c.drawCircle(x, y, rr, ink.stroke)
+        }
+    }
+    private fun blend(a: Int, b: Int, f: Float) = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
 
     private fun drawSpeedo() {
         val ctr = speedoC(); val r = 48 * s
@@ -283,7 +340,7 @@ class HudView(ctx: Context) : View(ctx) {
         Canals.draw(ink, 7.5f, 0f, 70 * s, { x, y -> MapLayer.toScreen(x, y, GameState.x, GameState.y, pxPerM, rot) }, { q -> abs(q.x) < r.width() / 2 + 20 * s && abs(q.y) < r.height() / 2 + 10 * s })
         // waypoint: the navigator's route along the canals (no straight line through the houses) + pin
         if (GameState.hasWaypoint()) {
-            GameState.route?.let { rt -> routePath(rt, pxPerM, rot); ink.stroke.color = Color.argb(200, 10, 30, 50); ink.stroke.strokeWidth = 5.5f * s; c.drawPath(ink.path, ink.stroke)
+            GameState.routeDraw?.let { rt -> routePath(rt, pxPerM, rot); ink.stroke.color = Color.argb(200, 10, 30, 50); ink.stroke.strokeWidth = 5.5f * s; c.drawPath(ink.path, ink.stroke)
                 ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 3 * s; c.drawPath(ink.path, ink.stroke) }
             val p = MapLayer.toScreen(GameState.wpX, GameState.wpY, GameState.x, GameState.y, pxPerM, rot)
             val lim = r.width() / 2 - 12 * s
@@ -314,7 +371,8 @@ class HudView(ctx: Context) : View(ctx) {
         ink.path.reset()
         ink.stroke.strokeJoin = Paint.Join.ROUND; ink.stroke.strokeCap = Paint.Cap.ROUND
         for (i in 0 until rt.size / 2) {
-            val q = MapLayer.toScreen(rt[i * 2], rt[i * 2 + 1], GameState.x, GameState.y, pxPerM, rot)
+            // the first point is the boat: where it is now, under the arrow, not where it was when the line was built
+            val q = if (i == 0) MapLayer.toScreen(GameState.x, GameState.y, GameState.x, GameState.y, pxPerM, rot) else MapLayer.toScreen(rt[i * 2], rt[i * 2 + 1], GameState.x, GameState.y, pxPerM, rot)
             if (i == 0) ink.path.moveTo(q.x, q.y) else ink.path.lineTo(q.x, q.y)
         }
     }

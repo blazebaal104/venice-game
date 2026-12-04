@@ -47,9 +47,26 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     var contact = 0; private set
     /** a new impact (m/s into the obstacle) and what it hit; consumed by the renderer for effects and HUD texts */
     var impact = 0f; var impactKind = 0
+    /** how square-on the last impact was: 1 bow straight into it, 0 a glancing blow */
+    var impactHeadOn = 0f
+    /** where on the hull (metres from its centre, boat frame) and from which side (world normal, out of the
+     *  obstacle) the last impact came */
+    var impactLX = 0f; var impactLY = 0f; var impactNx = 0f; var impactNy = 0f
+    private var deepLX = 0f; private var deepLY = 0f
     /** seconds spent scraping along a quay at speed */
     var scrape = 0f; private set
     private var impactCooldown = 0f
+    private var lastHeadOn = 0f
+    private var hitNx = 0f; private var hitNy = 0f; private var hitLX = 0f; private var hitLY = 0f
+
+    /** a brand-new boat at rest (respawn): every bit of motion and every leftover effect cleared - a leftover bump
+     *  from the crash was what shook the camera for a second after coming back */
+    fun resetMotion() {
+        surge = 0f; sway = 0f; yawRate = 0f; entangle = 0f; marsh = 0f; porpoise = 0f; porpPhase = 0f
+        z = 0f; vz = 0f; pitch = 0f; pitchRate = 0f; roll = 0f; rollRate = 0f; airborne = false
+        bump = 0f; splash = 0f; wallHit = 0f; contact = 0; impact = 0f; impactKind = 0; impactHeadOn = 0f
+        scrape = 0f; impactCooldown = 0f
+    }
     var time = 0f
     private val posts = ArrayList<FloatArray>()
     private val pierBoxes = ArrayList<FloatArray>(); private val pierPolys = ArrayList<FloatArray>()
@@ -111,9 +128,11 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             return Waves.height(px, py, time, waveAmp)
         }
         val hb = wh(L, 0f); val hs = wh(-L, 0f); val hp = wh(0f, B); val hst = wh(0f, -B)
-        val planing = (abs(surge) / 9f).coerceIn(0f, 1f)
-        val lift = planing * (0.16f + 0.06f * trim)        // planing hulls ride higher at speed, more so trimmed out
-        val hump = sin(PI.toFloat() * (abs(surge) / 8f).coerceIn(0f, 1f)) * 0.10f
+        // only going ahead: astern a hull doesn't plane and its bow doesn't climb (that sank the transom under the
+        // water); going astern it sits a touch higher at the stern, as the prop wash lifts it
+        val planing = (surge / 9f).coerceIn(0f, 1f)
+        val lift = planing * (0.16f + 0.06f * trim) + (-surge / 4f).coerceIn(0f, 1f) * 0.05f
+        val hump = sin(PI.toFloat() * (surge / 8f).coerceIn(0f, 1f)) * 0.10f
         // hull point heights given current pose
         val zb = z + sin(pitch) * L; val zs = z - sin(pitch) * L
         val zp = z + sin(roll) * B; val zst = z - sin(roll) * B
@@ -137,7 +156,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         porpPhase += dt * 2f * PI.toFloat() * 1.5f
         // porpoising is a real bounce: the bow is thrown up and slams back down, the whole hull heaving with it
         if (!airborne && porpoise > 0.05f) vz += sin(porpPhase + 0.7f) * porpoise * 5.5f * dt
-        val pTorque = (fb - fs) * 0.11f + (if (!airborne) hump * 9f + (0.6f * trim + 0.15f) * planing * 0.9f - pitch * 6f + sin(porpPhase) * porpoise * 16f else -0.6f) - pitchRate * (if (airborne) 0.4f else 3.2f)
+        val pTorque = (fb - fs) * 0.11f + (if (!airborne) hump * 9f + (0.6f * trim + 0.15f) * planing * 0.9f - (-surge / 4f).coerceIn(0f, 1f) * 0.25f - pitch * 6f + sin(porpPhase) * porpoise * 16f else -0.6f) - pitchRate * (if (airborne) 0.4f else 3.2f)
         pitchRate += pTorque * dt; pitch = (pitch + pitchRate * dt).coerceIn(-0.35f, 0.45f)
         val rTorque = (fp - fst) * 0.16f + (yawRate * surge * 0.05f).coerceIn(-0.2f, 0.2f) * 6f - roll * 5f - rollRate * (if (airborne) 0.4f else 3.5f)
         rollRate += rTorque * dt; roll = (roll + rollRate * dt).coerceIn(-0.4f, 0.4f)
@@ -164,17 +183,18 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     val l = hypot(gx, gy).coerceAtLeast(1e-4f)
                     val depth = (sol - 0.5f) * 1.2f + 0.05f
                     pushX += gx / l * depth; pushY += gy / l * depth
-                    if (depth > deepest) { deepest = depth; iterKind = 1 }
+                    if (depth > deepest) { deepest = depth; iterKind = 1; deepLX = p[0]; deepLY = p[1] }
                 }
             }
             for (pp in posts) for (p in HULL) {
                 val wx = x + p[0] * c - p[1] * s; val wy = y + p[0] * s + p[1] * c
                 val dx = wx - pp[0]; val dy = wy - pp[1]; val d = hypot(dx, dy)
-                if (d < 0.75f && d > 1e-4f) { pushX += dx / d * (0.75f - d); pushY += dy / d * (0.75f - d); if (0.75f - d > deepest) { deepest = 0.75f - d; iterKind = 4 } }      // 4: a pole in the water (bricola / palina)
+                if (d < 0.75f && d > 1e-4f) { pushX += dx / d * (0.75f - d); pushY += dy / d * (0.75f - d); if (0.75f - d > deepest) { deepest = 0.75f - d; iterKind = 4; deepLX = p[0]; deepLY = p[1] } }      // 4: a pole in the water (bricola / palina)
             }
             // oriented boxes: vaporetto pontoons and gangways, then line piers
-            for (list in arrayOf(Obstacles.stops, pierBoxes, Obstacles.boats)) for (o in list) {
-                val lk = if (list === Obstacles.boats) 3 else 2
+            for (list in arrayOf(Obstacles.stops, pierBoxes, Obstacles.boats, Obstacles.moored, Obstacles.bridges, Obstacles.landmarkBridges)) for (o in list) {
+                // bridge abutments and the low ends of the arches (the Rialto's too) are stone
+                val lk = if (list === Obstacles.boats) 3 else if (list === Obstacles.moored) o[5].toInt() else if (list === Obstacles.bridges || list === Obstacles.landmarkBridges) 1 else 2
                 // oriented box: x, y, rotation, half length, half width
                 if (abs(o[0] - x) > o[3] + 9f || abs(o[1] - y) > o[3] + 9f) continue
                 val oc = cos(o[2]); val os = sin(o[2])
@@ -184,8 +204,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     val lx = dx * oc + dy * os; val ly = -dx * os + dy * oc
                     val px = o[3] - abs(lx); val py = o[4] - abs(ly)
                     if (px <= 0f || py <= 0f) continue
-                    if (px < py) { val sgn = if (lx >= 0) 1f else -1f; pushX += oc * sgn * px; pushY += os * sgn * px; if (px > deepest) { deepest = px; iterKind = lk } }
-                    else { val sgn = if (ly >= 0) 1f else -1f; pushX += -os * sgn * py; pushY += oc * sgn * py; if (py > deepest) { deepest = py; iterKind = lk } }
+                    if (px < py) { val sgn = if (lx >= 0) 1f else -1f; pushX += oc * sgn * px; pushY += os * sgn * px; if (px > deepest) { deepest = px; iterKind = lk; deepLX = p[0]; deepLY = p[1] } }
+                    else { val sgn = if (ly >= 0) 1f else -1f; pushX += -os * sgn * py; pushY += oc * sgn * py; if (py > deepest) { deepest = py; iterKind = lk; deepLX = p[0]; deepLY = p[1] } }
                 }
             }
             // wooden docks drawn as areas: hull points inside the outline are pushed out through the nearest edge
@@ -220,6 +240,20 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             val vx = surge * c - sway * s; val vy = surge * s + sway * c
             val vn = vx * nx + vy * ny
             if (vn < 0) {
+                if (-vn > hit) {
+                    hitNx = nx; hitNy = ny; hitLX = deepLX; hitLY = deepLY
+                    // how square the bow met it; a hard hit square-on throws the hull up the wall (bow already up:
+                    // it climbs; bow down: it digs in and the stern kicks up)
+                    val headOn = (-(nx * c + ny * s)).coerceIn(0f, 1f)
+                    lastHeadOn = headOn
+                    if (-vn > 4f && headOn > 0.45f && iter == 0) {
+                        val kick = (-vn - 4f) * headOn
+                        if (pitch >= -0.03f) { pitchRate += 0.11f * kick; vz += 0.16f * kick } else { pitchRate -= 0.09f * kick; vz += 0.06f * kick }
+                    }
+                    // a blow on the side rolls it away from the wall
+                    val side = nx * (-s) + ny * c
+                    if (-vn > 3f) rollRate += side * (-vn) * 0.06f
+                }
                 hit = max(hit, -vn)
                 val rvx = vx - 1.35f * vn * nx; val rvy = vy - 1.35f * vn * ny
                 surge = (rvx * c + rvy * s) * 0.75f; sway = (-rvx * s + rvy * c) * 0.75f
@@ -230,7 +264,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         // only a real, new impact throws spray and counts as a hit: resting against a pontoon or brushing a moving
         // vaporetto used to re-trigger the impact spray every frame (thousands of sprites behind the motor)
         if (hit > 1.8f && impactCooldown <= 0f) {
-            bump = max(bump, hit); wallHit = max(wallHit, hit); impact = hit; impactKind = kind; impactCooldown = 0.6f
+            bump = max(bump, hit); wallHit = max(wallHit, hit); impact = hit; impactKind = kind; impactCooldown = 0.6f; impactHeadOn = lastHeadOn
+            impactNx = hitNx; impactNy = hitNy; impactLX = hitLX; impactLY = hitLY
         } else if (hit > 0f) bump = max(bump, min(hit, 1.2f))
         // scraping along a quay at speed (sliding contact, no big impact)
         scrape = if (contact == 1 && abs(surge) > 3f && hit < 1.8f) scrape + dt else max(0f, scrape - dt * 2f)

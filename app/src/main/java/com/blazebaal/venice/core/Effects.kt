@@ -21,6 +21,16 @@ class Effects {
     }
     private fun r() = rnd.nextFloat()
 
+    /** something heavy landing in the water at x, y (0..1 how hard): a crown of droplets and a puff of mist */
+    fun burst(x: Float, y: Float, strength: Float) {
+        val n = (30 + 90 * strength).toInt()
+        repeat(n) {
+            val a = r() * 6.283f; val sp = 1f + r() * (2f + 5f * strength)
+            emit(x + cos(a) * 0.3f, y + sin(a) * 0.3f, 0.05f, cos(a) * sp, sin(a) * sp, 2f + r() * (3f + 6f * strength), 0.6f + r() * 0.8f, 0.03f + r() * 0.05f)
+        }
+        repeat((4 + 8 * strength).toInt()) { emit(x, y, 0.2f, r() - 0.5f, r() - 0.5f, 1f + r() * 2f, 1.2f + r(), 0.3f + r() * 0.3f) }
+    }
+
     fun update(dt: Float, b: Boat, throttle: Float) {
         if (dt <= 0f) return
         val c = cos(b.heading); val s = sin(b.heading)

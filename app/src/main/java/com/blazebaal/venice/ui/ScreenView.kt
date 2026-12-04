@@ -107,8 +107,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     }
 
     // ---------------------------------------------------------------- drawing
-    private val loadingScreen by lazy { LoadingScreen(dp) }
-    private var loadLastNs = 0L; private var loadFade = 0f; private var loadShown = 0f
+    private val loadingScreen by lazy { LoadingScreen(dp, context) }
+    private var loadLastNs = 0L; private var loadFade = 0f; private var loadShown = 0f; private var loadPhase = 0
 
     override fun onDraw(canvas: Canvas) {
         if (!GameState.booted) {
@@ -117,23 +117,41 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             loadShown += dt
             c = canvas; ink.c = canvas
             val glReady = GameState.bootProgress >= 1f
-            if (!glReady && loadFade > 0f) { loadFade = 0f; loadShown = 0f }      // GL context rebuilt after a resume: show it again
+            if (!glReady && loadPhase > 0) { loadPhase = 0; loadFade = 0f; loadShown = 0f }      // GL context rebuilt after a resume: show it again
             val tiles = if (glReady) (GameState.tilesLoaded.toFloat() / max(1, min(4, GameState.tilesWanted))).coerceIn(0f, 1f) else 0f
             val p = 0.85f * GameState.bootProgress + 0.15f * tiles
-            if (glReady && !GameState.loading && loadShown > 2.2f) loadFade += dt
+            // the transition, in three clean steps - nothing of the menu shows until the loading screen is gone:
+            //  1. the loading picture fades to black (0.7 s)
+            //  2. black, until the 3D title screen behind has drawn a good number of frames (and at least 0.35 s)
+            //  3. the menu comes up out of the black (0.8 s)
             val stage = if (glReady) (if (GameState.loading) "Costruisco i quartieri intorno a te" else "Venezia è pronta") else GameState.bootStage
-            // transition: the sunset fades to black (0.6 s), a beat of black while the menu settles behind,
-            // then the menu comes up out of the black (0.7 s) - nothing pops in on screen
             ink.fill.style = Paint.Style.FILL
-            if (loadFade < 0.6f) {
-                if (loadFade > 0f) { ink.fill.color = Color.BLACK; c.drawRect(0f, 0f, W, H, ink.fill) }
-                loadingScreen.draw(canvas, W, H, dt, p, stage, 1f - loadFade / 0.6f, GameState.bootError)
-            } else {
-                drawMenu(); gui.endFrame()
-                ink.fill.color = Color.argb(((1f - ((loadFade - 0.9f) / 0.7f)).coerceIn(0f, 1f) * 255).toInt(), 0, 0, 0)
-                c.drawRect(0f, 0f, W, H, ink.fill)
+            fun ease(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
+            when {
+                loadPhase == 0 -> {
+                    if (glReady && !GameState.loading && loadShown > 2.2f) { loadPhase = 1; loadFade = 0f }
+                    loadingScreen.draw(canvas, W, H, dt, p, stage, 1f, GameState.bootError)
+                }
+                loadPhase == 1 -> {
+                    loadFade += dt
+                    ink.fill.color = Color.BLACK; c.drawRect(0f, 0f, W, H, ink.fill)
+                    loadingScreen.draw(canvas, W, H, dt, p, stage, 1f - ease(loadFade / 0.7f), GameState.bootError)
+                    if (loadFade >= 0.7f) { loadPhase = 2; loadFade = 0f; GameState.menuFrames = 0 }
+                }
+                loadPhase == 2 -> {
+                    loadFade += dt
+                    ink.fill.color = Color.BLACK; c.drawRect(0f, 0f, W, H, ink.fill)
+                    if (loadFade >= 0.35f && GameState.menuFrames >= 12) { loadPhase = 3; loadFade = 0f }
+                    if (loadFade > 4f) { loadPhase = 3; loadFade = 0f }            // never stuck on black
+                }
+                else -> {
+                    loadFade += dt
+                    drawMenu(); gui.endFrame()
+                    ink.fill.color = Color.argb(((1f - ease(loadFade / 0.8f)) * 255).toInt(), 0, 0, 0)
+                    c.drawRect(0f, 0f, W, H, ink.fill)
+                    if (loadFade >= 0.8f) GameState.booted = true
+                }
             }
-            if (loadFade >= 1.6f) GameState.booted = true
             postInvalidateOnAnimation()
             return
         }
@@ -450,12 +468,13 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (q != Settings.quality) Settings.applyPreset(q)
         y += ROW
         y = section(x, y, "DISTANZE (1 CHUNK = 256 m)")
-        Settings.renderDistance = gui.slider("rd", row(x, y, w, "Distanza visiva", String.format("%.1f chunk · %d m · oltre: nebbia, niente caricato", Settings.chunks(), Settings.renderDistance.roundToInt()).replace('.', ',')), Settings.renderDistance, 256f, 1280f, 32f)
+        Settings.renderDistance = gui.slider("rd", row(x, y, w, "Distanza visiva", String.format("%.1f chunk · %d m · città completa entro %d m, oltre la versione leggera", Settings.chunks(), Settings.renderDistance.roundToInt(), Settings.detailRadius().roundToInt()).replace('.', ',')), Settings.renderDistance, 256f, 1280f, 32f)
         y += ROW
         Settings.vegetationDistance = gui.slider("vd", row(x, y, w, "Distanza vegetazione", "${Settings.vegetationDistance.roundToInt()} m · alberi e giardini"), Settings.vegetationDistance, 60f, 400f, 10f)
         y += ROW
         Settings.detailDistance = gui.slider("dd", row(x, y, w, "Distanza dettagli", "${Settings.detailDistance.roundToInt()} m · balconi, persiane, comignoli"), Settings.detailDistance, 100f, 450f, 10f)
         y += ROW
+        Settings.texQuality = gui.segmented(row(x, y, w, "Qualità delle texture", "Bassa: metà risoluzione, per telefoni meno potenti · al prossimo avvio"), listOf("Bassa", "Alta"), Settings.texQuality); y += ROW
         Settings.fogDensity = gui.segmented(row(x, y, w, "Nebbia", "Quanto presto la nebbia copre l'orizzonte"), listOf("Leggera", "Normale", "Fitta"), Settings.fogDensity)
         y += ROW
         y = section(x, y, "IMMAGINE")
@@ -496,6 +515,11 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.volMaster = gui.slider("vm", row(x, y, w, "Generale", "${(Settings.volMaster * 100).roundToInt()}%"), Settings.volMaster, 0f, 1f, 0.05f); y += ROW
         Settings.volEngine = gui.slider("ve", row(x, y, w, "Motore", "${(Settings.volEngine * 100).roundToInt()}%"), Settings.volEngine, 0f, 1f, 0.05f); y += ROW
         Settings.volAmbience = gui.slider("va", row(x, y, w, "Ambiente", "Acqua, gabbiani, campane · ${(Settings.volAmbience * 100).roundToInt()}%"), Settings.volAmbience, 0f, 1f, 0.05f); y += ROW
+        y = section(x, y, "MENU")
+        val prevClick = Settings.clickSound
+        Settings.clickSound = gui.stepper(row(x, y, w, "Suono dei tasti", "Il clic dei pulsanti nei menu"), listOf("Nessuno", "Tic", "Pop", "Campanella", "Legno", "Goccia"), Settings.clickSound); y += ROW
+        if (Settings.clickSound != prevClick) com.blazebaal.venice.audio.Audio.ui()          // hear it right away
+        Settings.volUi = gui.slider("vu", row(x, y, w, "Volume dei tasti", "${(Settings.volUi * 100).roundToInt()}%"), Settings.volUi, 0f, 1f, 0.05f); y += ROW
         ink.label("Tutti i suoni sono generati in tempo reale: motore, acqua, vaporetti, gabbiani, campane, pioggia.", x, y + 22 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed)
         return y + 34 * dp
     }
@@ -510,13 +534,17 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     }
 
     private fun world(x: Float, y0: Float, w: Float): Float {
-        var y = section(x, y0, "METEO REALE")
+        var y = section(x, y0, "GIORNO E NOTTE")
+        Settings.dayNight = gui.segmented(row(x, y, w, "Ora del giorno", "Il sole, la luna e il buio di Venezia adesso, o sempre pomeriggio"), listOf("Ora reale", "Sempre giorno"), Settings.dayNight); y += ROW
+        y = section(x, y, "METEO REALE")
         Settings.liveWeather = gui.toggle(row(x, y, w, "Meteo reale di Venezia", "Nuvole, pioggia, nebbia, vento e onde come fuori dalla finestra"), Settings.liveWeather); y += ROW
         Weather.override = gui.stepper(row(x, y, w, "Anteprima meteo", "Prova un tempo diverso da quello reale (solo per vederlo)"), listOf("Reale", "Sereno", "Nuvoloso", "Pioggia", "Temporale", "Nebbia"), Weather.override); y += ROW
         val st = if (!Weather.live) "In attesa di connessione · uso il clima medio del mese (${Weather.temperature.roundToInt()}°)"
         else { val cal = Calendar.getInstance().apply { timeInMillis = Weather.updatedAt }
             String.format("Aggiornato alle %02d:%02d · %d° · %s · vento %d km/h da %s · visibilità %s", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), Weather.temperature.roundToInt(), Weather.label().lowercase(), Weather.windKmh.roundToInt(), compass(Weather.windDirDeg), if (Weather.visibilityM >= 10000f) "oltre 10 km" else "${(Weather.visibilityM / 1000f).roundToInt()} km") }
         ink.label(st, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 30 * dp
+        y = section(x, y, "DANNI · SPERIMENTALE")
+        Settings.damage = gui.toggle(row(x, y, w, "Danni alla barca ed esplosione", "Salute dello scafo, fumo, parabrezza rotto, esplosione e WASTED"), Settings.damage); y += ROW
         ink.label("Dati: Open-Meteo.com (CC BY 4.0), aggiornati ogni 10 minuti. Pioggia e vento sulle onde: in arrivo.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed); y += 36 * dp
         y = section(x, y, "VAPORETTI DAL VIVO")
         Settings.liveVaporetti = gui.toggle(row(x, y, w, "Vaporetti ACTV in tempo reale", "I battelli veri, sulla loro linea, dove sono adesso"), Settings.liveVaporetti); y += ROW
@@ -633,19 +661,21 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (z > 1.1f) { ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK); ink.label(st.name, q.x + 6 * dp, q.y - 4 * dp, 10f, Theme.YELLOW, face = Theme.condensed); ink.text.clearShadowLayer() }
         }
         // live vaporetti: arrow + line number
-        if (Settings.liveVaporetti) for (v in com.blazebaal.venice.render.LiveBoats.markers) {
+        // (every trip on its planned route, moving in real time even though the game is frozen behind the map)
+        val fleetNow = if (Settings.liveVaporetti) com.blazebaal.venice.render.LiveBoats.mapMarkers() else emptyList()
+        for (v in fleetNow) {
             val q = sp(v.x, v.y)
             if (abs(q.x) > W / 2 + 30 * dp || abs(q.y) > H / 2 + 30 * dp) continue
-            vaporettoMark(q.x, q.y, v.h, v.line, z > 0.25f)
+            vaporettoMark(q.x, q.y, v.h, v.line, true)
         }
         // canal names
         Canals.draw(ink, 11f, 0f, 160 * dp, { x, y -> sp(x, y) }, { q -> abs(q.x) < W / 2 + 60 * dp && abs(q.y) < H / 2 + 30 * dp })
         // waypoint + the navigator's route along the canals
         if (GameState.hasWaypoint()) {
             val w = sp(GameState.wpX, GameState.wpY)
-            GameState.route?.let { rt ->
+            GameState.routeDraw?.let { rt ->
                 ink.path.reset()
-                for (i in 0 until rt.size / 2) { val q = sp(rt[i * 2], rt[i * 2 + 1]); if (i == 0) ink.path.moveTo(q.x, q.y) else ink.path.lineTo(q.x, q.y) }
+                for (i in 0 until rt.size / 2) { val q = if (i == 0) sp(GameState.x, GameState.y) else sp(rt[i * 2], rt[i * 2 + 1]); if (i == 0) ink.path.moveTo(q.x, q.y) else ink.path.lineTo(q.x, q.y) }
                 ink.stroke.strokeJoin = Paint.Join.ROUND; ink.stroke.strokeCap = Paint.Cap.ROUND
                 ink.stroke.color = Color.argb(200, 10, 30, 50); ink.stroke.strokeWidth = 7 * dp; c.drawPath(ink.path, ink.stroke)
                 ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 4 * dp; c.drawPath(ink.path, ink.stroke)
@@ -668,6 +698,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.glass(RectF(m + 54 * dp, m, m + 260 * dp, m + 44 * dp), 14 * dp)
         ink.label("MAPPA DI VENEZIA", m + 70 * dp, m + 20 * dp, 12f, Theme.YELLOW, spacing = 0.12f)
         ink.label("Tocca per scegliere una destinazione", m + 70 * dp, m + 36 * dp, 10.5f, Theme.TEXT_DIM, face = Theme.condensed)
+        if (Settings.liveVaporetti) {
+            ink.glass(RectF(m + 268 * dp, m, m + 430 * dp, m + 44 * dp), 14 * dp)
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW; c.drawCircle(m + 286 * dp, m + 22 * dp, 6 * dp, ink.fill)
+            ink.label("${fleetNow.size} VAPORETTI", m + 300 * dp, m + 20 * dp, 12f, Theme.TEXT, spacing = 0.1f)
+            ink.label(if (com.blazebaal.venice.live.Vaporetti.isLive()) "posizioni ACTV dal vivo" else "secondo l'orario ACTV", m + 300 * dp, m + 36 * dp, 10.5f, Theme.TEXT_DIM, face = Theme.condensed)
+        }
         val bx = W - m - 22 * dp
         if (gui.iconButton(bx, H / 2 - 56 * dp, 22 * dp, "plus")) zoomAt(1.6f, W / 2, H / 2)
         if (gui.iconButton(bx, H / 2, 22 * dp, "minus")) zoomAt(1 / 1.6f, W / 2, H / 2)

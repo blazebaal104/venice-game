@@ -63,6 +63,24 @@ class Mesh(buf: FloatBuffer, val count: Int, stride: Int = 12, layout: IntArray 
 
     fun draw() { if (count == 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, 0, count) }
     fun release() { glDeleteBuffers(1, intArrayOf(vbo), 0); glDeleteVertexArrays(1, intArrayOf(vao), 0) }
+    /** vertices first .. first+n only (one section of a model) */
+    fun drawRange(first: Int, n: Int) { if (n <= 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, first, n) }
+    /** re-upload vertices first .. first+n from data (the same positions in it) */
+    fun updateRange(data: FloatArray, first: Int, n: Int) {
+        glBindBuffer(GL_ARRAY_BUFFER, vbo)
+        // one scratch buffer, grown when needed (a direct buffer per dent piled up native memory)
+        var b = scratch
+        if (b == null || b.capacity() < n * 12) { b = java.nio.ByteBuffer.allocateDirect(n * 48).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(); scratch = b }
+        b!!.clear(); b.put(data, first * 12, n * 12); b.flip()
+        glBufferSubData(GL_ARRAY_BUFFER, first * 48, n * 48, b)
+    }
+    private var scratch: FloatBuffer? = null
+    /** new contents, same vertex count (a dent, a scratch) */
+    fun update(data: FloatArray) {
+        glBindBuffer(GL_ARRAY_BUFFER, vbo)
+        val b = floatBuffer(data); b.position(0)
+        glBufferSubData(GL_ARRAY_BUFFER, 0, kotlin.math.min(data.size, count * 12) * 4, b)
+    }
 }
 
 object Tex {
@@ -129,17 +147,22 @@ object Etc {
 }
 
 object TexArrays {
-    fun load(ctx: android.content.Context, count: Int): IntArray {
+    /** drop = 1: half resolution (256 px instead of 512), a quarter of the memory and texture traffic - for low-end GPUs */
+    fun load(ctx: android.content.Context, count: Int, drop: Int = 0): IntArray {
         val ids = IntArray(2); glGenTextures(2, ids, 0)
-        val size = 512
+        val size = 512 shr drop
         for ((k, prefix) in listOf(Pair("c_", "png"), Pair("n_", "jpg")).withIndex()) {
             glBindTexture(GL_TEXTURE_2D_ARRAY, ids[k])
-            if (k == 1 && loadEtcArray(ctx, count)) continue
-            glTexStorage3D(GL_TEXTURE_2D_ARRAY, 10, GL_RGBA8, size, size, count)
+            if (k == 1 && loadEtcArray(ctx, count, drop)) continue
+            glTexStorage3D(GL_TEXTURE_2D_ARRAY, 10 - drop, GL_RGBA8, size, size, count)
             val buf = ByteBuffer.allocateDirect(size * size * 4).order(ByteOrder.nativeOrder())
             for (i in 0 until count) {
                 val opts = android.graphics.BitmapFactory.Options().apply { inPremultiplied = false; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
+                // half size straight from the decoder (inSampleSize): no Canvas involved, which refuses the
+                // non-premultiplied bitmaps the textures need (that was the crash at "Carico pietra, intonaco e legno")
+                opts.inSampleSize = 1 shl drop
                 val bmp = ctx.assets.open("tex/${prefix.first}${"%02d".format(i)}.${prefix.second}").use { android.graphics.BitmapFactory.decodeStream(it, null, opts)!! }
+                if (bmp.width != size || bmp.height != size) { bmp.recycle(); throw IllegalStateException("texture $i: ${bmp.width} px, wanted $size") }
                 buf.position(0); bmp.copyPixelsToBuffer(buf); buf.position(0)
                 glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE, buf)
                 bmp.recycle()
@@ -154,13 +177,18 @@ object TexArrays {
     }
 
     /** the normal/roughness layers pre-compressed (n_XX.etc): 8x less GPU memory than RGBA8 */
-    private fun loadEtcArray(ctx: android.content.Context, count: Int): Boolean {
+    private fun loadEtcArray(ctx: android.content.Context, count: Int, drop: Int): Boolean {
         val first = Etc.read(ctx, "tex/n_00.etc") ?: return false
-        glTexStorage3D(GL_TEXTURE_2D_ARRAY, first.levels.size, Etc.RGB8, first.w, first.h, count)
+        if (first.levels.size <= drop) return false
+        // dropping the top mip levels = the same texture at half (quarter...) resolution, no re-encoding
+        glTexStorage3D(GL_TEXTURE_2D_ARRAY, first.levels.size - drop, Etc.RGB8, first.w shr drop, first.h shr drop, count)
         for (i in 0 until count) {
             val e = if (i == 0) first else (Etc.read(ctx, "tex/n_${"%02d".format(i)}.etc") ?: return false)
             var w = e.w; var h = e.h
-            for ((lv, b) in e.levels.withIndex()) { glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, lv, 0, 0, i, w, h, 1, Etc.RGB8, b.capacity(), b); w = maxOf(1, w / 2); h = maxOf(1, h / 2) }
+            for ((lv, b) in e.levels.withIndex()) {
+                if (lv >= drop) glCompressedTexSubImage3D(GL_TEXTURE_2D_ARRAY, lv - drop, 0, 0, i, w, h, 1, Etc.RGB8, b.capacity(), b)
+                w = maxOf(1, w / 2); h = maxOf(1, h / 2)
+            }
         }
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
@@ -197,6 +225,10 @@ class Target(val w: Int, val h: Int, hdr: Boolean, depth: Boolean) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }
     fun bind() { glBindFramebuffer(GL_FRAMEBUFFER, fbo); glViewport(0, 0, w, h) }
+    /** the depth of this pass is not needed any more: tile-based GPUs (Mali, PowerVR, Adreno) then never write it
+     *  back to memory - a whole screen of bandwidth saved per pass */
+    fun dropDepth() { if (rb != 0) { glBindFramebuffer(GL_FRAMEBUFFER, fbo); glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, DEPTH, 0) } }
+    private companion object { val DEPTH = intArrayOf(GL_DEPTH_ATTACHMENT) }
     fun release() {
         glDeleteFramebuffers(1, intArrayOf(fbo), 0); glDeleteTextures(1, intArrayOf(tex), 0)
         if (rb != 0) glDeleteRenderbuffers(1, intArrayOf(rb), 0)
