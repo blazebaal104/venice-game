@@ -5,6 +5,10 @@ on:
     branches: [ gtactv-v3 ]
     paths: [ 'tools/blender/boats/vap_geo.py', 'tools/blender/boats/vap_hull.py', 'tools/blender/boats/shell.py', 'tools/blender/boats/build_vap.py', '.github/workflows/blender-vaporetti.yml' ]
   workflow_dispatch:
+    inputs:
+      types:
+        description: 'comma separated: motobattello,motoscafo,lancione,motonave'
+        default: 'motoscafo,lancione'
 
 permissions:
   contents: read
@@ -31,7 +35,7 @@ jobs:
           sudo apt-get install -y -qq libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libgl1 libegl1 > /dev/null
 
       - name: Build, export and render
-        run: ~/blender/blender -b --factory-startup -noaudio --python tools/blender/boats/build_vap.py -- out 2>&1 | grep -vE "^Fra:|Sample [0-9]+/" | tail -40
+        run: ~/blender/blender -b --factory-startup -noaudio --python tools/blender/boats/build_vap.py -- out ${{ github.event.inputs.types || 'motoscafo,lancione' }} 2>&1 | grep -vE "^Fra:|Sample [0-9]+/" | tail -40
 
       - name: Photos and meshes into the log
         run: python3 tools/blender/boats/dump_b64.py out

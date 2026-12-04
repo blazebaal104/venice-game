@@ -95,6 +95,7 @@ principled('vent_grey', (0.45, 0.46, 0.46), rough=0.5)
 principled('led_amber', (1.0, 0.62, 0.10), rough=0.3, emit=3.0, game_gloss=0.5)
 principled('text_black', (0.02, 0.02, 0.02), rough=0.4)
 principled('cut', (0.87, 0.84, 0.72), rough=0.35, coat=0.3)
+principled('interior', (0.03, 0.03, 0.035), rough=0.8, game_gloss=0.05)
 principled('lamp_red', (0.95, 0.08, 0.06), rough=0.1, emit=2.0, game_gloss=0.8)
 principled('lamp_green', (0.08, 0.85, 0.25), rough=0.1, emit=2.0, game_gloss=0.8)
 principled('flag_red', (0.78, 0.06, 0.07), rough=0.85, game_gloss=0.1)
@@ -105,6 +106,8 @@ principled('flag_white', (0.96, 0.96, 0.95), rough=0.85, game_gloss=0.1)
 # ---------------------------------------------------------------- objects
 SCALE = 0.9
 ORDER = ['lancione', 'motoscafo', 'motobattello', 'motonave']
+_sel = [a for a in args[1:] if not a.startswith('--')]
+if _sel: ORDER = [t for t in ORDER if t in _sel[0].split(',')]
 OFFS = {'lancione': (6.0, -15.0), 'motoscafo': (2.0, -7.0), 'motobattello': (0.0, 2.0), 'motonave': (-3.0, 13.0)}
 
 def make_coll(name):
@@ -216,6 +219,8 @@ if RENDER:
         shots.append((f'{ty}_prua', 'hi', ty, (ox + 0.62 * L, oy - 0.55 * L, 0.2 * L), (ox + 0.08 * L, oy, 1.4), 40))
         shots.append((f'{ty}_poppa', 'hi', ty, (ox - 0.62 * L, oy - 0.5 * L, 0.18 * L), (ox - 0.08 * L, oy, 1.3), 40))
         shots.append((f'{ty}_dettaglio', 'hi', ty, (ox + 0.34 * L, oy - 0.24 * L, 0.11 * L), (ox + 0.22 * L, oy, 1.4), 32))
+        shots.append((f'{ty}_fronte', 'hi', ty, (ox + 0.95 * L, oy - 0.16 * L, 2.2), (ox + 0.1 * L, oy, 1.1), 45))
+        shots.append((f'{ty}_semplice', 'lo', ty, (ox + 0.62 * L, oy - 0.55 * L, 0.2 * L), (ox + 0.08 * L, oy, 1.4), 40))
     for name, lod, only, loc, tgt, lens in shots:
         show(lod, only); aim(loc, tgt, lens)
         r.filepath = os.path.join(OUT, f'photo_{name}.jpg')
