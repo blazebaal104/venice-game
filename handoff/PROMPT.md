@@ -17,7 +17,7 @@ in the report.
 6. THE MAILBOX LOOP - do not end your turn. When an inbox message is finished (or you are stuck and have
    reported it), set `status: waiting`, push, then loop: `sleep 180`, `git pull --rebase origin cc/s21-perf`,
    read handoff/INBOX.md; if there is a message with an id higher than your last-inbox-id, execute it and
-   report again; otherwise keep looping. Leave the loop only when the inbox says `action: stop`, or after
-   9 hours in total - then restore the phone settings (see TASK.md), set `status: done`, push, and finish.
+   report again; otherwise keep looping. Leave the loop only when the inbox says `action: stop`, or at
+   04:00 (PC clock) at the latest - then restore the phone settings (see TASK.md), set `status: done`, push, and finish.
 
 Start now with step 1.

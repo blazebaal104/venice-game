@@ -38,7 +38,8 @@ The developer starts you and goes to sleep. Nobody will answer questions until m
 - Push progress: after each milestone (smoke test done, measurements done, each optimisation) update
   `handoff/REPORT.md` with `status: in-progress` and push, so the work is never lost. Set `status: done`
   (or `blocked`) only at the very end.
-- Budget: stop optimising after about 6 hours of work even if the goal is not met, and report where you got.
+- Hard stop at **04:00** (PC clock, Italy) even if the inbox says nothing: restore the phone settings, push the
+  report with `status: done` and what is left, and end. The chat Claude normally sends `action: stop` around 03:40.
 - Let the phone cool down for 5 minutes (screen off) between the two 10-minute runs, so the second mode is not
   measured on a hot phone.
 
