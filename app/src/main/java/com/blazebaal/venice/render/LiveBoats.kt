@@ -31,7 +31,7 @@ class LiveBoats(private val world: WorldMap) {
         BATTELLO(21.5f, 3.78f, 6.0f, 0.20f, 0.30f, -4.68f, 0.81f, 3.34f, 0.55f),
         SCAFO(19.0f, 3.38f, 6.4f, 0.24f, 0.36f, -5.4f, 0.68f, 1.86f, 0.45f),
         NAVE(27.9f, 4.95f, 7.0f, 0.14f, 0.22f, -6.12f, 0.0f, 4.4f, 0.70f),
-        LANCIONE(17.6f, 3.87f, 6.6f, 0.26f, 0.38f, -5.02f, 0.68f, 1.86f, 0.45f)
+        LANCIONE(19.0f, 3.38f, 6.6f, 0.26f, 0.38f, -5.4f, 0.68f, 1.86f, 0.45f)
     }
     enum class State { DOCKED, DEPARTING, UNDERWAY }
 

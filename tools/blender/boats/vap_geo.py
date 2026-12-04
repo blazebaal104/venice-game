@@ -367,7 +367,7 @@ def motobattello(lod='hi', number='43'):
 def phouse(name, half_b, half_t, mat, top_mat='roof', crown=0.03):
     """faceted deckhouse: port-half outlines from the aft centre to the front centre, bottom and top ring (x, y, z).
     Returns (part, segs) where segs[i] = (b0, b1, t1, t0, outward normal) for the faces of the port half."""
-    p = Part(name, smooth=False)
+    p = Part(name, smooth=True, sharp=32.0); p.bevel = 0.045
     def loop(h): return h + [(x, -y, z) for (x, y, z) in reversed(h[1:-1])]
     B = loop(half_b); T = loop(half_t); n = len(B)
     cx = sum(q[0] for q in B) / n
@@ -396,7 +396,7 @@ def phouse(name, half_b, half_t, mat, top_mat='roof', crown=0.03):
         p.face(f if nz > 0 else f[::-1], top_mat)
     return p, segs
 
-def pane(glass, frame, seg, s0, s1, h0, h1, lod, rc=0.07, side=1):
+def pane(glass, frame, seg, s0, s1, h0, h1, lod, rc=0.07, side=1, mirror=True):
     """window on a face: s along the bottom edge (metres from b0), h up the face (metres from the bottom)"""
     b0, b1, t1, t0, nrm = seg
     W = math.dist(b0[:2], b1[:2]) or 1.0; Hh = math.dist(b0, t0) or 1.0
@@ -405,7 +405,7 @@ def pane(glass, frame, seg, s0, s1, h0, h1, lod, rc=0.07, side=1):
         bot = [b0[k] + (b1[k] - b0[k]) * u for k in range(3)]; top = [t0[k] + (t1[k] - t0[k]) * u for k in range(3)]
         return tuple(bot[k] + (top[k] - bot[k]) * v + nrm[k] * off for k in range(3))
     out = rounded_rect((s0 + s1) / 2, (h0 + h1) / 2, (s1 - s0) / 2, (h1 - h0) / 2, min(rc, (s1 - s0) / 2.2, (h1 - h0) / 2.2), 4 if lod == 'hi' else 1)
-    for sg in (1, -1):
+    for sg in ((1, -1) if mirror else (1,)):
         pts = [P(s, h, 0.012) for (s, h) in out]
         if sg < 0: pts = [(x, -y, z) for (x, y, z) in pts]
         # orient towards the outside
@@ -455,7 +455,7 @@ def low_boat(lod, L, B, livery, number, reg):
     xa, xf = 1.9 * k, 6.8 * k; xc = xf - 0.85 * k          # chamfer starts at xc
     zf = h.zdeck(xf); ztop = zd + HL + 0.06
     run = (ztop - zf) / TAN60                              # 60-degree rake of the front
-    wf = 0.42 * wd(xf) / 1.0                               # half width of the flat front
+    wf = 0.62 * wd(xf)                                     # half width of the flat front
     xs_side = [xa + (xc - xa) * i / 3 for i in range(4)]
     hb_ = [(xa, 0.0, h.zdeck(xa) - 0.02)] + [(x, ws(x), h.zdeck(x) - 0.02) for x in xs_side] + [(xf, wf, zf - 0.02), (xf, 0.0, zf - 0.02)]
     ht_ = [(xa, 0.0, ztop)] + [(x, ws(x) - 0.04, ztop) for x in xs_side[:-1]] + [(xc - run * 0.35, ws(xc) - 0.06, ztop), (xf - run, wf - 0.03, ztop), (xf - run, 0.0, ztop)]
@@ -469,12 +469,12 @@ def low_boat(lod, L, B, livery, number, reg):
             s0 = 0.12 + j * (W - 0.12) / n; s1 = s0 + (W - 0.12) / n - 0.14
             pane(glass, frame, seg, s0, s1, 0.16, Hh - 0.16, lod, 0.09)
     seg = fsegs[4]; W = math.dist(seg[0][:2], seg[1][:2]); Hh = math.dist(seg[0], seg[3])
-    pane(glass, frame, seg, 0.10, W - 0.10, 0.18, Hh - 0.14, lod, 0.06)              # chamfer pane between two pillars
+    pane(glass, frame, seg, 0.16, W - 0.16, 0.24, Hh - 0.22, lod, 0.08)              # small rounded window on each chamfer
     seg = fsegs[5]; W = math.dist(seg[0][:2], seg[1][:2]); Hh = math.dist(seg[0], seg[3])
-    pane(glass, frame, seg, 0.07, W - 0.10, 0.16, Hh - 0.12, lod, 0.06)              # front pane (port half; centre pillar)
+    pane(glass, frame, seg, 0.14, 2 * W - 0.14, 0.18, Hh - 0.16, lod, 0.10, mirror=False)   # one wide front pane across the centre
     if hi:
         for y in (-wf * 0.5, wf * 0.5):
-            p0 = (xf - run * 0.18, y, zf + (ztop - zf) * 0.18); p1 = (xf - run * 0.75, y + 0.12, zf + (ztop - zf) * 0.75)
+            p0 = (xf - run * 0.22, y, zf + (ztop - zf) * 0.22); p1 = (xf - run * 0.72, y + 0.14, zf + (ztop - zf) * 0.72)
             wipers(det, [(tuple(p0[i] + (0.02 if i == 0 else 0) for i in range(3)), tuple(p1[i] + (0.02 if i == 0 else 0) for i in range(3)))], lod)
     # ---- the skipper's turret, centred, rising above the saloon roofs
     xt0, xt1 = 0.2 * k, 2.55 * k; wt = 0.78; zt = zd + 1.95
@@ -487,26 +487,25 @@ def low_boat(lod, L, B, livery, number, reg):
     seg = tsegs[1]; W = math.dist(seg[0][:2], seg[1][:2]); Hh = math.dist(seg[0], seg[3])
     pane(glass, frame, seg, 0.25, W - 0.2, zcut + 0.08, Hh - 0.14, lod, 0.06)
     seg = tsegs[2]; W = math.dist(seg[0][:2], seg[1][:2]); Hh = math.dist(seg[0], seg[3])
-    pane(glass, frame, seg, 0.06, W - 0.06, zcut + 0.06, Hh - 0.12, lod, 0.05)
+    pane(glass, frame, seg, 0.09, W - 0.09, zcut + 0.12, Hh - 0.16, lod, 0.06)
     seg = tsegs[3]; W = math.dist(seg[0][:2], seg[1][:2]); Hh = math.dist(seg[0], seg[3])
-    pane(glass, frame, seg, 0.05, W - 0.06, zcut + 0.06, Hh - 0.12, lod, 0.05)
+    pane(glass, frame, seg, 0.10, 2 * W - 0.10, zcut + 0.06, Hh - 0.12, lod, 0.07, mirror=False)
     # ---- aft saloon, low, round stern end
     xb0, xb1 = -8.7 * k, -0.9 * k
-    arc = [(xb0 + 0.9 * (1 - math.cos(a)), ws(xb0 + 0.9) * math.sin(a)) for a in (math.radians(d) for d in (20, 45, 70))]
+    arc = [(xb0 + 0.9 * (1 - math.cos(a)), ws(xb0 + 0.9) * math.sin(a)) for a in (math.radians(d) for d in ((12, 24, 36, 48, 60, 72, 84) if hi else (30, 60)))]
+    na = len(arc)
     xs2 = [xb0 + 0.9 + (xb1 - xb0 - 0.9) * i / 3 for i in range(4)]
     hb2 = [(xb0, 0.0)] + arc + [(x, ws(x)) for x in xs2] + [(xb1, 0.0)]
     zta = zd + HL
     hb2b = [(x, y, h.zdeck(x) - 0.02) for (x, y) in hb2]
-    hb2t = [(x + (0.04 if i in (1, 2) else 0), max(0.0, y - 0.04) if y > 0 else 0.0, zta) for i, (x, y) in enumerate(hb2)]
+    hb2t = [(x + (0.04 if 1 <= i <= na else 0), max(0.0, y - 0.04) if y > 0 else 0.0, zta) for i, (x, y) in enumerate(hb2)]
     aft, asegs = phouse('saloon_aft', hb2b, hb2t, 'white_paint', 'roof', 0.03)
     parts.append(aft)
-    for si in range(4, 7):
+    for si in range(na + 1, na + 4):
         seg = asegs[si]; W = math.dist(seg[0][:2], seg[1][:2]); Hh = math.dist(seg[0], seg[3])
         for j in range(2):
             s0 = 0.12 + j * (W - 0.12) / 2; s1 = s0 + (W - 0.12) / 2 - 0.14
             pane(glass, frame, seg, s0, s1, 0.16, Hh - 0.16, lod, 0.09)
-    seg = asegs[2]; W = math.dist(seg[0][:2], seg[1][:2]); Hh = math.dist(seg[0], seg[3])
-    pane(glass, frame, seg, 0.08, W - 0.08, 0.16, Hh - 0.16, lod, 0.06)
     # ---- boarding deck: doors down into both saloons (dark, with steps), posts, gate rail, step markings
     for xd, sgn in ((xb1 + 0.012, 1), (xa - 0.012, -1)):
         zb = h.zdeck(xd)
@@ -526,15 +525,16 @@ def low_boat(lod, L, B, livery, number, reg):
         if hi:
             tube('', [(xb1 + 0.05, y, zd + 0.55), (xt0 - 0.05, y, zd + 0.55)], 0.012, 'rail', 6, part=det)
         hazard(det, xb1 + 0.1, xt0 - 0.1, sg * (wd(xb1) - 0.05), sg * (wd(xb1) - 0.35), zd + 0.012, lod)
-        logo(det, (xt0 + 1.0), sg * (wt + 0.004), zd + 1.1, sg, 0.16, lod)
+        zl = zd + 1.05; f = (zl - zd) / (zt - zd); yl = wt - 0.05 * f       # turret side leans in by 5 cm
+        logo(det, xt0 + 0.75, sg * (yl + 0.006), zl, sg, 0.15, lod)
         if hi:
-            txt.append(Text('Actv', ((xt0 + 1.6), sg * (wt + 0.004), zd + 1.1), sg, 0.18, 'logo_blue', extrude=0.002))
+            txt.append(Text('Actv', (xt0 + 1.05, sg * (yl + 0.005), zl), sg, 0.17, 'logo_blue', align='LEFT', extrude=0.002))
             life_ring(det, xt0 + 0.45, sg * (wt + 0.03), zd + 0.75, lod, 0.22)
     # ---- roofs: rafts on the aft saloon, grab rails, mast on the turret, exhaust
     rafts = Part('rafts', smooth=False); rafts.bevel = 0.04
     for (x, y) in ((-6.6 * k, 0.6), (-6.6 * k, -0.6), (-5.2 * k, 0.6), (-5.2 * k, -0.6)):
         raft(rafts, x, y, zta + 0.03, 'x', lod); raft_straps(det, x, y, zta + 0.03, 'x', lod)
-    raft(rafts, xf + 1.15 * k, 0.0, h.zdeck(xf + 1.15 * k), 'y', lod); raft_straps(det, xf + 1.15 * k, 0.0, h.zdeck(xf + 1.15 * k), 'y', lod)
+    raft(rafts, -3.9 * k, 0.6, zta + 0.03, 'x', lod); raft_straps(det, -3.9 * k, 0.6, zta + 0.03, 'x', lod)
     parts.append(rafts)
     if hi:
         for sg in (1, -1):
@@ -551,10 +551,10 @@ def low_boat(lod, L, B, livery, number, reg):
         bitts(det, xb0 - 0.65, sg * 0.85, h.zdeck(xb0 - 0.65), lod)
         railing(det, [(x, sg * y) for (x, y) in gun_path(h, h.XT + 0.25, xb0 - 0.05, 0.05, 5)], h.zgun, 0.75, lod, every=0.6)
     staff(det, h.XT + 0.3, h.zgun(h.XT + 0.3) + 0.6, 1.0, lod)
-    parts.append(nose_panel(h, xf + 0.7 * k, xf + 2.6 * k, -0.34, -0.03, 'white_paint', lod))
+    parts.append(nose_panel(h, xf + 0.7 * k, xf + 2.6 * k, -0.44, -0.17, 'white_paint', lod))
     if hi:
         for sg in (1, -1):
-            t = hull_text(h, number, xf + 1.65 * k, -0.19, sg, 0.25, 'text_black'); t.pos = (t.pos[0], t.pos[1] + sg * 0.008, t.pos[2]); txt.append(t)
+            t = hull_text(h, number, xf + 1.65 * k, -0.305, sg, 0.21, 'text_black'); t.pos = (t.pos[0], t.pos[1] + sg * 0.008, t.pos[2]); txt.append(t)
             txt.append(hull_text(h, reg, -3.0 * k, -0.30, sg, 0.15, 'white_paint'))
     parts += [glass, frame, det]
     return parts, txt, ex, (L, B)
@@ -563,7 +563,7 @@ def motoscafo(lod='hi', number='275'):
     return low_boat(lod, 21.1, 3.75, ('red_band', 'hull_green', 'antifoul'), number, 'VE 9021')
 
 def lancione(lod='hi', number='203'):
-    return low_boat(lod, 19.6, 4.3, ('red_band', 'hull_black', 'antifoul_red'), number, 'VE 2747')
+    return low_boat(lod, 21.1, 3.75, ('red_band', 'hull_black', 'antifoul_red'), number, 'VE 2747')
 
 
 def nose_bumper(h, lod, z_off=0.0, r=0.16):
