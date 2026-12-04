@@ -30,14 +30,19 @@ object Bench {
     @Volatile var mode = ""
     @Volatile var hour = Float.NaN
     @Volatile var throttle = 0.55f
+    @Volatile var gpuQueries = false
     private var phases = intArrayOf(60, 600)
     /** Settings the run changed, put back before they are saved */
     private var savedDamage = true
     private var savedSimpleKnown = false
     private var savedSimple = false
 
-    /** draw calls this frame (counted by the Mesh helpers) */
+    /** draw calls / vertices this frame (counted by the Mesh helpers) */
     @JvmField var draws = 0
+    @JvmField var verts = 0L
+    /** diagnostics: passes left out (bench_skip=water,sky,ground,facade,generic,detail,veg,landmarks,boats,moored,refl,post,grass,gulls,fx) */
+    @JvmField var skip = HashSet<String>()
+    fun on(pass: String) = skip.isEmpty() || pass !in skip
 
     fun init(ctx: Context, i: Intent?) {
         if (i == null || !i.hasExtra("bench_perf") && !i.hasExtra("bench_mode") && !i.hasExtra("bench_start")) return
@@ -47,10 +52,14 @@ object Bench {
         drive = i.getBooleanExtra("bench_drive", false)
         mode = i.getStringExtra("bench_mode") ?: ""
         hour = i.getStringExtra("bench_hour")?.toFloatOrNull() ?: Float.NaN
+        gpuQueries = i.getBooleanExtra("bench_gpuq", false)
         i.getStringExtra("bench_throttle")?.toFloatOrNull()?.let { throttle = it }
+        i.getStringExtra("bench_skip")?.let { s -> skip = s.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toHashSet() }
         i.getStringExtra("bench_phases")?.let { s -> phases = s.split(",").mapNotNull { it.trim().toIntOrNull() }.toIntArray() }
         appCtx = ctx.applicationContext
-        Log.i(TAG, "bench on: mode=$mode perf=$perf start=$autostart drive=$drive hour=$hour phases=${phases.joinToString(",")}")
+        // the mode before the GL surface exists (its size depends on it)
+        if (mode == "simple" || mode == "real") Settings.applyMode(mode == "simple")
+        Log.i(TAG, "bench on: mode=$mode perf=$perf start=$autostart drive=$drive hour=$hour phases=${phases.joinToString(",")} skip=$skip")
     }
 
     /** called once the game has booted: force the mode (the auto-tune on a first start runs before this) */
@@ -59,7 +68,7 @@ object Bench {
         savedDamage = Settings.damage
         // a crash sequence (WASTED, respawn) would spoil the timing: no damage while the bench drives
         if (drive) Settings.damage = false
-        if (mode == "simple" || mode == "real") { savedSimpleKnown = true; savedSimple = Settings.simple; Settings.applyMode(mode == "simple") }
+        if ((mode == "simple" || mode == "real") && Settings.simple != (mode == "simple")) Settings.applyMode(mode == "simple")
         if (!hour.isNaN()) GameState.hourOverride = hour
     }
     /** Settings.save calls this first: the player's own damage setting is what gets saved */
@@ -124,7 +133,7 @@ object Bench {
     private var lastFrameEnd = 0L
     // this second
     private var secN = 0; private var secInt = 0.0; private var secWorst = 0.0; private var secCpu = 0.0
-    private var secGpu = 0.0; private var secGpuN = 0; private var secDraws = 0L; private var secStart = 0L
+    private var secGpu = 0.0; private var secGpuN = 0; private var secDraws = 0L; private var secVerts = 0L; private var secStart = 0L
     // the current phase: histogram of frame intervals in 0.25 ms bins up to 100 ms
     private val hist = IntArray(401); private var phN = 0L; private var phInt = 0.0; private var phCpu = 0.0
     private var phGpu = 0.0; private var phGpuN = 0L; private var phStart = 0L; private var phIdx = 0
@@ -145,12 +154,14 @@ object Bench {
         val now = System.nanoTime()
         if (timerOk < 0) {
             val ext = GLES30.glGetString(GLES30.GL_EXTENSIONS) ?: ""
-            timerOk = if ("GL_EXT_disjoint_timer_query" in ext) 1 else 0
+            // opt-in only: reading the results crashes the Mali-G78 r38 driver now and then (null deref in
+            // gles_fb_flush_compute_nx); the GPU load comes from /sys/kernel/gpu/gpu_busy instead (run.sh)
+            timerOk = if (gpuQueries && "GL_EXT_disjoint_timer_query" in ext) 1 else 0
             if (timerOk == 1) GLES30.glGenQueries(64, qIds, 0)
             Log.i(TAG, "renderer=${GLES30.glGetString(GLES30.GL_RENDERER)} version=${GLES30.glGetString(GLES30.GL_VERSION)} timerQuery=${timerOk == 1}")
         }
         frameT0 = now
-        draws = 0; presentMs = 0.0
+        draws = 0; verts = 0; presentMs = 0.0
         if (timerOk == 1) {
             // collect finished queries (oldest first) without stalling
             val av = IntArray(1); val res = IntArray(1); val dis = IntArray(1)
@@ -174,7 +185,9 @@ object Bench {
         if (!perf) return
         val now = System.nanoTime()
         if (curSec >= 0) { val d = (now - secT0) / 1e6; cpuSecAcc[curSec] += d; if (curSec == NS - 1) presentMs += d }
-        if (timerOk == 1 && curQ >= 0 && i < 0) { GLES30.glEndQuery(GL_TIME_ELAPSED); curQ = -1 }
+        // the query covers the offscreen passes only: one still pending on the window surface crashes the Mali driver
+        // when that surface is resized (a mode switch) before the result is read
+        if (timerOk == 1 && curQ >= 0 && (i < 0 || i == NS - 1)) { GLES30.glEndQuery(GL_TIME_ELAPSED); curQ = -1 }
         curSec = i; secT0 = now
         if (i == 0 && timerOk == 1 && qCount < 64) {
             curQ = qHead; qSec[qHead] = i
@@ -192,6 +205,8 @@ object Bench {
         curSec = -1
         if (s >= 0) { secT0 = System.nanoTime(); curSec = s }
     }
+    /** a new window surface: never read what was pending on the old one */
+    fun surfaceChanged() { if (curQ < 0) qCount = 0 }
     /** the menu draws only some passes: the skipped ones still get an (empty) query so the frame total closes */
     private fun closeFrame() {
         sec(-1)
@@ -207,7 +222,7 @@ object Bench {
         val interval = if (lastFrameEnd == 0L) 16.7 else (frameT0 - lastFrameEnd) / 1e6
         lastFrameEnd = frameT0
         if (secStart == 0L) secStart = end
-        secN++; secInt += interval; secWorst = max(secWorst, interval); secCpu += cpu; secDraws += draws
+        secN++; secInt += interval; secWorst = max(secWorst, interval); secCpu += cpu; secDraws += draws; secVerts += verts
         if (inGameNow && !inGame) { inGame = true; runStart = end; startPhase(end) }
         if (inGame) {
             phN++; phInt += interval; phCpu += cpu
@@ -217,13 +232,13 @@ object Bench {
             val t = if (inGame) (end - runStart) / 1e9 else -1.0
             val fps = secN / ((end - secStart) / 1e9)
             Log.i(TAG, String.format(java.util.Locale.US,
-                "t=%.0f fps=%.1f worst=%.1fms cpu=%.2fms gpu=%s draws=%d scale=%.2f tiles=%d simple=%b temp=%.1f therm=%d x=%.0f y=%.0f kmh=%.0f",
+                "t=%.0f fps=%.1f worst=%.1fms cpu=%.2fms gpu=%s draws=%d kverts=%d scale=%.2f tiles=%d simple=%b temp=%.1f therm=%d x=%.0f y=%.0f kmh=%.0f",
                 t, fps, secWorst, secCpu / secN, if (secGpuN > 0) String.format(java.util.Locale.US, "%.2fms", secGpu / secGpuN) else "n/a",
-                secDraws / secN, scale, tiles, Settings.simple, temp(), thermal(), GameState.x, GameState.y, GameState.speedKmh))
+                secDraws / secN, secVerts / secN / 1000, scale, tiles, Settings.simple, temp(), thermal(), GameState.x, GameState.y, GameState.speedKmh))
             val ff = max(1, secN)
             Log.i(TAG, "  cpu/pass " + SEC.indices.joinToString(" ") { String.format(java.util.Locale.US, "%s=%.2f", SEC[it], cpuSecAcc[it] / ff) })
             cpuSecAcc.fill(0.0)
-            secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secStart = end
+            secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secVerts = 0; secStart = end
             if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) { summary(end); phIdx++; startPhase(end) }
         }
     }
