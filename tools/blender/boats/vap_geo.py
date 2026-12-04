@@ -458,7 +458,14 @@ def low_boat(lod, L, B, livery, number, reg):
     wf = 0.62 * wd(xf)                                     # half width of the flat front
     xs_side = [xa + (xc - xa) * i / 3 for i in range(4)]
     hb_ = [(xa, 0.0, h.zdeck(xa) - 0.02)] + [(x, ws(x), h.zdeck(x) - 0.02) for x in xs_side] + [(xf, wf, zf - 0.02), (xf, 0.0, zf - 0.02)]
-    ht_ = [(xa, 0.0, ztop)] + [(x, ws(x) - 0.04, ztop) for x in xs_side[:-1]] + [(xc - run * 0.35, ws(xc) - 0.06, ztop), (xf - run, wf - 0.03, ztop), (xf - run, 0.0, ztop)]
+    # sides vertical (4 cm tumblehome); the chamfer and the front are flat planes raked back. The front top corner is
+    # put exactly on the chamfer's plane so that no face is twisted (a twisted face shades dark and swallows its pane)
+    B0 = (xc, ws(xc), h.zdeck(xc) - 0.02); B1 = (xf, wf, zf - 0.02); T0 = (xc, ws(xc) - 0.04, ztop)
+    e1 = [B1[i] - B0[i] for i in range(3)]; e2 = [T0[i] - B0[i] for i in range(3)]
+    nrm = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
+    xt = xf - run
+    y1 = B0[1] - (nrm[0] * (xt - B0[0]) + nrm[2] * (ztop - B0[2])) / nrm[1]
+    ht_ = [(xa, 0.0, ztop)] + [(x, ws(x) - 0.04, ztop) for x in xs_side] + [(xt, y1, ztop), (xt, 0.0, ztop)]
     fwd, fsegs = phouse('saloon_fwd', hb_, ht_, 'white_paint', 'roof', 0.035)
     parts.append(fwd)
     # side windows (low: the seats are down in the hull), chamfer panes, two front panes with a centre pillar
@@ -472,15 +479,16 @@ def low_boat(lod, L, B, livery, number, reg):
     pane(glass, frame, seg, 0.16, W - 0.16, 0.24, Hh - 0.22, lod, 0.08)              # small rounded window on each chamfer
     seg = fsegs[5]; W = math.dist(seg[0][:2], seg[1][:2]); Hh = math.dist(seg[0], seg[3])
     pane(glass, frame, seg, 0.14, 2 * W - 0.14, 0.18, Hh - 0.16, lod, 0.10, mirror=False)   # one wide front pane across the centre
-    if hi:
-        for y in (-wf * 0.5, wf * 0.5):
-            p0 = (xf - run * 0.22, y, zf + (ztop - zf) * 0.22); p1 = (xf - run * 0.72, y + 0.14, zf + (ztop - zf) * 0.72)
-            wipers(det, [(tuple(p0[i] + (0.02 if i == 0 else 0) for i in range(3)), tuple(p1[i] + (0.02 if i == 0 else 0) for i in range(3)))], lod)
     # ---- the skipper's turret, centred, rising above the saloon roofs
     xt0, xt1 = 0.2 * k, 2.55 * k; wt = 0.78; zt = zd + 1.95
     trun = (zt - zd) / math.tan(math.radians(72))
     tb = [(xt0, 0.0, zd - 0.02), (xt0, wt, zd - 0.02), (xt1 - 0.35, wt, zd - 0.02), (xt1, wt - 0.35, zd - 0.02), (xt1, 0.0, zd - 0.02)]
-    tt = [(xt0 + 0.05, 0.0, zt), (xt0 + 0.05, wt - 0.05, zt), (xt1 - 0.35 - trun * 0.6, wt - 0.06, zt), (xt1 - trun, wt - 0.38, zt), (xt1 - trun, 0.0, zt)]
+    B0 = (xt1 - 0.35, wt, zd - 0.02); B1 = (xt1, wt - 0.35, zd - 0.02); T0 = (xt1 - 0.35, wt - 0.05, zt)
+    e1 = [B1[i] - B0[i] for i in range(3)]; e2 = [T0[i] - B0[i] for i in range(3)]
+    nrm = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
+    xtt = xt1 - trun
+    yt1 = B0[1] - (nrm[0] * (xtt - B0[0]) + nrm[2] * (zt - B0[2])) / nrm[1]      # keeps the chamfer flat
+    tt = [(xt0, 0.0, zt), (xt0, wt - 0.05, zt), (xt1 - 0.35, wt - 0.05, zt), (xtt, yt1, zt), (xtt, 0.0, zt)]
     tur, tsegs = phouse('turret', tb, tt, 'white_paint', 'roof', 0.04)
     parts.append(tur)
     zcut = ztop + 0.10 - zd                                 # windows only above the saloon roof
@@ -498,7 +506,7 @@ def low_boat(lod, L, B, livery, number, reg):
     hb2 = [(xb0, 0.0)] + arc + [(x, ws(x)) for x in xs2] + [(xb1, 0.0)]
     zta = zd + HL
     hb2b = [(x, y, h.zdeck(x) - 0.02) for (x, y) in hb2]
-    hb2t = [(x + (0.04 if 1 <= i <= na else 0), max(0.0, y - 0.04) if y > 0 else 0.0, zta) for i, (x, y) in enumerate(hb2)]
+    hb2t = [(x, y, zta) for (x, y) in hb2]          # vertical walls: every face stays flat
     aft, asegs = phouse('saloon_aft', hb2b, hb2t, 'white_paint', 'roof', 0.03)
     parts.append(aft)
     for si in range(na + 1, na + 4):
