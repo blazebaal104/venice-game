@@ -17,3 +17,11 @@ popup over the game. Never tap "Aggiorna" (it would replace your test build with
    (Git Bash: `GITHUB_RUN_NUMBER=96 ./gradlew assembleDebug`). Do NOT change build.gradle.kts or Updater.kt.
 3. Rebuild, `adb install -r`, check in the app's version label on the menu that it says 1.0.96, then continue
    the task from where you were (message 1).
+
+id: 3
+action: do
+New hard stop: **01:40** (PC clock), not 04:00. Plan your work so that by 01:35 you have: restored the phone
+settings (screen timeout, `svc power stayon false`), pushed handoff/REPORT.md with everything measured so far,
+the commits of any optimisation you finished (with before/after numbers), the screenshots you have, and the
+list of what is left. Then set `status: done`, push, and end. Prefer a finished, measured optimisation over a
+half-done one; revert anything not finished.
