@@ -249,6 +249,25 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val half = (colW - 10 * dp) / 2
         if (gui.button(RectF(cx0, y, cx0 + half, y + bh * 0.85f), "IMPOSTAZIONI", 0, "gear")) open(Screen.SETTINGS)
         if (gui.button(RectF(cx0 + half + 10 * dp, y, cx0 + colW, y + bh * 0.85f), "CREDITI", 0, "info")) open(Screen.CREDITS)
+        // ---- a newer build is out (GitHub releases): download + install it from here
+        com.blazebaal.venice.Updater.check(context)
+        val up = com.blazebaal.venice.Updater
+        val upLabel: String? = when (up.state) {
+            com.blazebaal.venice.Updater.State.AVAILABLE -> "AGGIORNA ALLA 1.0.${up.newBuild}"
+            com.blazebaal.venice.Updater.State.DOWNLOADING -> "SCARICO 1.0.${up.newBuild} · ${(up.progress * 100).roundToInt()}%"
+            com.blazebaal.venice.Updater.State.INSTALLING -> "INSTALLAZIONE…"
+            com.blazebaal.venice.Updater.State.NEED_PERMISSION, com.blazebaal.venice.Updater.State.ERROR -> "RIPROVA AGGIORNAMENTO 1.0.${up.newBuild}"
+            else -> null
+        }
+        if (upLabel != null) {
+            y += bh * 0.85f + 10 * dp
+            val sub = when (up.state) {
+                com.blazebaal.venice.Updater.State.NEED_PERMISSION, com.blazebaal.venice.Updater.State.ERROR -> up.message
+                com.blazebaal.venice.Updater.State.AVAILABLE -> "Nuova versione disponibile · installata ora: $version"
+                else -> "Non chiudere il gioco"
+            }
+            if (gui.button(RectF(cx0, y, cx0 + colW, y + bh * 0.85f), upLabel, 1, "play", sub)) up.install(context)
+        }
 
         // ---- the previous session crashed: show what happened, once, so it can be reported (screenshot)
         if (GameState.lastCrash.isNotEmpty()) {
