@@ -73,7 +73,8 @@ The developer starts you and goes to sleep. Nobody will answer questions until m
 
 ```
 # Report
-status: done | blocked
+status: in-progress | waiting | blocked | done
+last-inbox-id: N
 tested commit: <sha>   device: <model, Android version, GPU from logcat/GL_RENDERER>
 ## Crashes and errors
 ## Performance            (table: mode | scene | avg fps | 1% low | frame ms GPU/CPU | temp start->end)
