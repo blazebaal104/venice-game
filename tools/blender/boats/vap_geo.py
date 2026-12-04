@@ -547,7 +547,7 @@ def low_boat(lod, L, B, livery, number, reg):
     xb = h.x_end(('g',)) - 0.5
     searchlight(det, xb, 0, h.zgun(xb), lod)
     for sg in (1, -1):
-        bitts(det, xf + 0.55 * k, sg * 0.42, h.zdeck(xf + 0.55 * k), lod)
+        bitts(det, xf + 2.0 * k, sg * 0.22, h.zdeck(xf + 2.0 * k), lod)          # out on the nose, clear of the windows
         bitts(det, xb0 - 0.65, sg * 0.85, h.zdeck(xb0 - 0.65), lod)
         railing(det, [(x, sg * y) for (x, y) in gun_path(h, h.XT + 0.25, xb0 - 0.05, 0.05, 5)], h.zgun, 0.75, lod, every=0.6)
     staff(det, h.XT + 0.3, h.zgun(h.XT + 0.3) + 0.6, 1.0, lod)
