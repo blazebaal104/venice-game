@@ -1337,6 +1337,9 @@ void main() { o = uCol; }
 precision mediump float;
 in vec2 vUv; uniform sampler2D uTex; uniform vec2 uTexel;
 out vec4 o;
+// standalone (no COMMON): its own copy of the NaN/inf guard used below
+float okf(float v, float hi) { return (v >= 0.0 && v <= hi) ? v : 0.0; }
+vec3 ok3(vec3 c, float hi) { return vec3(okf(c.r, hi), okf(c.g, hi), okf(c.b, hi)); }
 void main() {
     vec3 c = (min(ok3(texture(uTex, vUv + uTexel * vec2(-1, -1)).rgb, 60000.0), vec3(64.0)) + min(ok3(texture(uTex, vUv + uTexel * vec2(1, -1)).rgb, 60000.0), vec3(64.0))
             + min(ok3(texture(uTex, vUv + uTexel * vec2(-1, 1)).rgb, 60000.0), vec3(64.0)) + min(ok3(texture(uTex, vUv + uTexel * vec2(1, 1)).rgb, 60000.0), vec3(64.0))) * 0.25;
