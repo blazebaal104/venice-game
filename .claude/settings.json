@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Read", "Edit", "Write", "Glob", "Grep",
+      "Bash(adb:*)", "Bash(./gradlew:*)", "Bash(./gradlew.bat:*)", "Bash(gradlew.bat:*)", "Bash(cmd /c gradlew.bat:*)",
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git add:*)", "Bash(git commit:*)",
+      "Bash(git fetch:*)", "Bash(git pull:*)", "Bash(git checkout cc/s21-perf:*)", "Bash(git push origin cc/s21-perf:*)", "Bash(git push:*)",
+      "Bash(powershell -ExecutionPolicy Bypass -File handoff/setup.ps1:*)", "Bash(sdkmanager:*)",
+      "Bash(python:*)", "Bash(python3:*)", "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(grep:*)",
+      "Bash(mkdir:*)", "Bash(cp:*)", "Bash(mv:*)", "Bash(sleep:*)", "Bash(timeout:*)", "Bash(find:*)", "Bash(wc:*)", "Bash(echo:*)"
+    ],
+    "deny": [
+      "Bash(git push origin main:*)", "Bash(git push origin HEAD:main:*)", "Bash(git push --force:*)", "Bash(git push -f:*)",
+      "Edit(app/src/main/java/com/blazebaal/venice/Updater.kt)", "Edit(.github/**)",
+      "Write(app/src/main/java/com/blazebaal/venice/Updater.kt)", "Write(.github/**)"
+    ]
+  }
+}

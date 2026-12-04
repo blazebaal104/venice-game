@@ -17,12 +17,30 @@ under ~11.5 ms), measured over **10 minutes** so heat throttling is included.
 
 ## Setup
 
-1. Android SDK + platform tools (adb) on the PC; build with `gradlew assembleDebug` (the repo's keystore signs it:
+1. JDK 17, Android SDK (platform 35, build-tools 35) and platform-tools (adb) on the PC; if anything is missing run
+   `powershell -ExecutionPolicy Bypass -File handoff/setup.ps1`. Build with `gradlew.bat assembleDebug` (the repo's keystore signs it:
    same key as the published builds, so it installs over the player's copy).
 2. Phone: developer options + USB debugging. `adb devices` must list it.
 3. Install: `adb install -r app/build/outputs/apk/debug/*.apk`. Logs: `adb logcat -s Venice:* AndroidRuntime:* libEGL:* *:E`.
 4. Screenshots: `adb exec-out screencap -p > shot.png`. Touch input: `adb shell input tap/swipe` (look at
    `ui/HudView.kt` / `ui/Controls.kt` for where the throttle and steering are).
+
+## Working unattended (this runs overnight)
+
+The developer starts you and goes to sleep. Nobody will answer questions until morning, so:
+- Never stop to ask. Decide, write down what you decided in the report, and carry on.
+- Keep the phone usable: at the start run `adb shell svc power stayon usb` and
+  `adb shell settings put system screen_off_timeout 1800000`; before every scripted run wake it with
+  `adb shell input keyevent KEYCODE_WAKEUP` and `adb shell wm dismiss-keyguard`. Restore the timeout
+  (`settings put system screen_off_timeout 30000`) and `svc power stayon false` when you finish.
+- If the phone disappears from `adb devices`, run `adb kill-server && adb start-server`, wait, retry a few times;
+  if it is really gone, finish what you can without it and say so in the report.
+- Push progress: after each milestone (smoke test done, measurements done, each optimisation) update
+  `handoff/REPORT.md` with `status: in-progress` and push, so the work is never lost. Set `status: done`
+  (or `blocked`) only at the very end.
+- Budget: stop optimising after about 6 hours of work even if the goal is not met, and report where you got.
+- Let the phone cool down for 5 minutes (screen off) between the two 10-minute runs, so the second mode is not
+  measured on a hot phone.
 
 ## Steps
 
