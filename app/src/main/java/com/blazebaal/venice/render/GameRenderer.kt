@@ -15,6 +15,7 @@ import com.blazebaal.venice.ui.Events
 import com.blazebaal.venice.ui.Controls
 import com.blazebaal.venice.ui.GameState
 import com.blazebaal.venice.ui.Settings
+import com.blazebaal.venice.Bench
 import java.io.DataInputStream
 import java.util.zip.InflaterInputStream
 import javax.microedition.khronos.egl.EGLConfig
@@ -1216,6 +1217,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (abs(targetsScale - scale) < 0.001f && targetsSimple == Settings.simple) return
         targetsScale = scale; targetsSimple = Settings.simple
         val w = max(64, (width * scale).toInt()); val h = max(64, (height * scale).toInt())
+        Bench.drain()
         scene?.release(); refl?.release(); bloomA?.release(); bloomB?.release()
         scene = Target(w, h, !Settings.simple, true)          // "Semplice": 8-bit colour, half the memory traffic of HDR
         refl = Target(max(32, (w * 0.42f).toInt()), max(32, (h * 0.42f).toInt()), true, true); reflValid = false
@@ -1381,7 +1383,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // the fleet catches up by itself (LiveBoats measures the real time that went by)
         }
         if (frozen) { drawFrozen(); return }
+        Bench.frameBegin()
         frameBody()
+        Bench.frameEnd(Controls.screen == Screen.NONE, scale, streamer.tiles.size)
         if (overlay) freezeFrame()
         // hold the chosen frame rate instead of racing the display's 90/120 Hz: a phone that isn't working flat out
         // stays cool and doesn't throttle its CPU and GPU after a few minutes
@@ -1444,6 +1448,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val wrecked = wreckT >= 0f
         // no driving while wrecked, nor blind while the screen is black at the start
         val noHelm = wrecked || respawnHold > 0f
+        Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
         val thr = if (noHelm) 0f else Controls.throttle() * damage.power(); val st = if (noHelm) 0f else Controls.steer()
         if (!paused) {
             boat.trim = Controls.trim
@@ -1595,6 +1600,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         GameState.loading = streamer.tiles.size < min(4, streamer.wanted)
 
         val bm = boatModel()
+        Bench.sec(1)
         if (Settings.shadows && !Settings.simple) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
         if (!Settings.simple && !exploded) renderBoatShadow(bm)
 
@@ -1626,13 +1632,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         } else reflAge++
 
         // ---- main HDR scene: opaque first, then the sky only where nothing covers it (early depth rejection)
+        Bench.sec(2)
         sc.bind()
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawOpaque(vp, ident, -1000f, drawDist, bm, false)
+        Bench.sec(3)
         drawGrass(vp)
         drawGulls(vp)
         drawSky(vp, false)
+        Bench.sec(4)
         drawWater(vp, r)
+        Bench.sec(5)
         drawTrails(vp)
         drawSpray(vp)
         drawSmoke(vp)
@@ -1641,6 +1651,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         sc.dropDepth()
 
         // ---- post
+        Bench.sec(6)
         glDisable(GL_DEPTH_TEST)
         val ba = bloomA!!; val bb = bloomB!!
         if (Settings.bloom) {
@@ -1650,6 +1661,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         bb.bind(); glBindTexture(GL_TEXTURE_2D, ba.tex); glUniform2f(blurP.loc("uDir"), 1.5f / ba.w, 0f); skyTri?.draw()
         ba.bind(); glBindTexture(GL_TEXTURE_2D, bb.tex); glUniform2f(blurP.loc("uDir"), 0f, 1.5f / ba.h); skyTri?.draw()
         }
+        Bench.sec(7)
         glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height)
         compP.use()
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
@@ -1667,7 +1679,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun reflLowTarget(): Target {
         val sc = scene!!
         val w = max(32, sc.w / 4); val h = max(32, sc.h / 4)
-        reflLow?.let { if (it.w == w && it.h == h) return it; it.release() }
+        reflLow?.let { if (it.w == w && it.h == h) return it; Bench.drain(); it.release() }
         return Target(w, h, false, true).also { reflLow = it; reflValid = false }
     }
     /** the mirrored facades (detailed chunks and far ones) for the simple water's reflection */

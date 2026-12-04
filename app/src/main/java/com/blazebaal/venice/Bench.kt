@@ -1,0 +1,257 @@
+// Test harness for scripted performance runs over adb. Completely inert unless the activity is launched with
+// bench extras (players never do that), e.g.
+//   adb shell am start -S -n com.blazebaal.venice/.MainActivity --es bench_mode simple --ez bench_perf true \
+//       --ez bench_start true --ez bench_drive true --es bench_phases 60,600
+// It can: force the graphics mode, skip the menu, drive the boat itself along the Grand Canal (Rialto <->
+// Accademia, where the vaporetti are), set the hour, and log frame timing once per second with tag VenicePerf
+// (average fps, 1% low, GPU time from GL timer queries, CPU time on the GL thread, draw calls, temperature).
+package com.blazebaal.venice
+
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.opengl.GLES30
+import android.os.BatteryManager
+import android.os.PowerManager
+import android.util.Log
+import com.blazebaal.venice.core.Places
+import com.blazebaal.venice.ui.Controls
+import com.blazebaal.venice.ui.GameState
+import com.blazebaal.venice.ui.Screen
+import com.blazebaal.venice.ui.Settings
+import kotlin.math.*
+
+object Bench {
+    @Volatile var active = false
+    @Volatile var perf = false
+    @Volatile var autostart = false
+    @Volatile var drive = false
+    /** "simple" / "real" / "" (keep the saved one) */
+    @Volatile var mode = ""
+    @Volatile var hour = Float.NaN
+    @Volatile var throttle = 0.55f
+    private var phases = intArrayOf(60, 600)
+    /** Settings the run changed, put back before they are saved */
+    private var savedDamage = true
+    private var savedSimpleKnown = false
+    private var savedSimple = false
+
+    /** draw calls this frame (counted by the Mesh helpers) */
+    @JvmField var draws = 0
+
+    fun init(ctx: Context, i: Intent?) {
+        if (i == null || !i.hasExtra("bench_perf") && !i.hasExtra("bench_mode") && !i.hasExtra("bench_start")) return
+        active = true
+        perf = i.getBooleanExtra("bench_perf", false)
+        autostart = i.getBooleanExtra("bench_start", false)
+        drive = i.getBooleanExtra("bench_drive", false)
+        mode = i.getStringExtra("bench_mode") ?: ""
+        hour = i.getStringExtra("bench_hour")?.toFloatOrNull() ?: Float.NaN
+        i.getStringExtra("bench_throttle")?.toFloatOrNull()?.let { throttle = it }
+        i.getStringExtra("bench_phases")?.let { s -> phases = s.split(",").mapNotNull { it.trim().toIntOrNull() }.toIntArray() }
+        appCtx = ctx.applicationContext
+        Log.i(TAG, "bench on: mode=$mode perf=$perf start=$autostart drive=$drive hour=$hour phases=${phases.joinToString(",")}")
+    }
+
+    /** called once the game has booted: force the mode (the auto-tune on a first start runs before this) */
+    fun applyMode() {
+        if (!active) return
+        savedDamage = Settings.damage
+        // a crash sequence (WASTED, respawn) would spoil the timing: no damage while the bench drives
+        if (drive) Settings.damage = false
+        if (mode == "simple" || mode == "real") { savedSimpleKnown = true; savedSimple = Settings.simple; Settings.applyMode(mode == "simple") }
+        if (!hour.isNaN()) GameState.hourOverride = hour
+    }
+    /** Settings.save calls this first: the player's own damage setting is what gets saved */
+    fun beforeSave() { if (active && drive) Settings.damage = savedDamage }
+    fun afterSave() { if (active && drive) Settings.damage = false }
+
+    // ------------------------------------------------------------------ autopilot (GL thread)
+    private var legToAccademia = true
+    private var stuckT = 0f; private var reverseT = 0f; private var started = false
+    @Volatile var steer = 0f
+    @Volatile var thr = 0f
+    private var tpDone = false
+    private var stuckCount = 0
+
+    private fun place(lat: Double, lon: Double) = Places.project(lat, lon, GameState.lat0, GameState.lon0)
+
+    /** once per game frame, before the boat is simulated */
+    fun autopilot(dt: Float, x: Float, y: Float, heading: Float, kmh: Float) {
+        if (!drive || Controls.screen != Screen.NONE) return
+        if (!tpDone) {
+            tpDone = true
+            val r = place(45.43800, 12.33590)        // Ponte di Rialto
+            // start a little south-west of the bridge, on the canal
+            Controls.teleportX = r[0] - 60f; Controls.teleportY = r[1] - 80f
+            setLeg(true)
+            return
+        }
+        if (!GameState.hasWaypoint()) setLeg(legToAccademia)
+        if (GameState.route != null && GameState.routeLeft < 45f) setLeg(!legToAccademia)
+        val ax = GameState.aimX; val ay = GameState.aimY
+        var want = 0f
+        if (!ax.isNaN()) {
+            var d = atan2(ay - y, ax - x) - heading
+            while (d > PI) d -= (2 * PI).toFloat(); while (d < -PI) d += (2 * PI).toFloat()
+            want = (d * 2.2f).coerceIn(-1f, 1f)
+        }
+        if (reverseT > 0f) { reverseT -= dt; thr = -0.6f; steer = -want; return }
+        // slow down in the turns
+        thr = throttle * (1f - 0.5f * min(1f, abs(want)))
+        steer = want
+        if (kmh < 2f) stuckT += dt else stuckT = 0f
+        if (stuckT > 4f) {
+            stuckT = 0f; stuckCount++
+            if (stuckCount >= 2) { stuckCount = 0; Controls.requestRespawn = true; Log.i(TAG, "autopilot: stuck, respawn") }
+            else { reverseT = 2.5f; Log.i(TAG, "autopilot: stuck, backing off") }
+        }
+        if (kmh > 15f) stuckCount = 0
+    }
+    private fun setLeg(toAccademia: Boolean) {
+        legToAccademia = toAccademia
+        val p = if (toAccademia) place(45.43195, 12.32893) else place(45.43800, 12.33590)
+        GameState.wpX = p[0]; GameState.wpY = p[1]; GameState.wpName = if (toAccademia) "Accademia" else "Rialto"
+    }
+
+    // ------------------------------------------------------------------ frame timing (GL thread)
+    private const val TAG = "VenicePerf"
+    private const val GL_TIME_ELAPSED = 0x88BF
+    private const val GL_GPU_DISJOINT = 0x8FBB
+    private var appCtx: Context? = null
+    private var timerOk = -1
+    private var frameT0 = 0L
+    private var lastFrameEnd = 0L
+    // this second
+    private var secN = 0; private var secInt = 0.0; private var secWorst = 0.0; private var secCpu = 0.0
+    private var secGpu = 0.0; private var secGpuN = 0; private var secDraws = 0L; private var secStart = 0L
+    // the current phase: histogram of frame intervals in 0.25 ms bins up to 100 ms
+    private val hist = IntArray(401); private var phN = 0L; private var phInt = 0.0; private var phCpu = 0.0
+    private var phGpu = 0.0; private var phGpuN = 0L; private var phStart = 0L; private var phIdx = 0
+    private var phT0Temp = 0f
+    private var runStart = 0L
+    private var inGame = false
+
+    /** pass names for the per-section split (index = the number given to sec()) */
+    val SEC = arrayOf("sim", "shadow+refl", "opaque", "sky+grass", "water", "fx", "post", "present")
+    private val NS = 8
+    private val qIds = IntArray(64); private val qSec = IntArray(64); private var qHead = 0; private var qCount = 0
+    private var curSec = -1; private var curQ = -1; private var secT0 = 0L
+    private val cpuSecAcc = DoubleArray(8); private val gpuSecAcc = DoubleArray(8); private var gpuFrames = 0
+    private var frameGpu = 0.0; private var frameGpuParts = 0
+
+    fun frameBegin() {
+        if (!perf) return
+        val now = System.nanoTime()
+        if (timerOk < 0) {
+            val ext = GLES30.glGetString(GLES30.GL_EXTENSIONS) ?: ""
+            timerOk = if ("GL_EXT_disjoint_timer_query" in ext) 1 else 0
+            if (timerOk == 1) GLES30.glGenQueries(64, qIds, 0)
+            Log.i(TAG, "renderer=${GLES30.glGetString(GLES30.GL_RENDERER)} version=${GLES30.glGetString(GLES30.GL_VERSION)} timerQuery=${timerOk == 1}")
+        }
+        frameT0 = now
+        draws = 0; presentMs = 0.0
+        if (timerOk == 1) {
+            // collect finished queries (oldest first) without stalling
+            val av = IntArray(1); val res = IntArray(1); val dis = IntArray(1)
+            while (qCount > 0) {
+                val idx = (qHead - qCount + 64) % 64
+                GLES30.glGetQueryObjectuiv(qIds[idx], GLES30.GL_QUERY_RESULT_AVAILABLE, av, 0)
+                if (av[0] == 0) break
+                GLES30.glGetQueryObjectuiv(qIds[idx], GLES30.GL_QUERY_RESULT, res, 0)
+                GLES30.glGetIntegerv(GL_GPU_DISJOINT, dis, 0)
+                val ms = (res[0].toLong() and 0xffffffffL) / 1e6
+                if (dis[0] == 0) { secGpu += ms; secGpuN++; if (inGame) { phGpu += ms; phGpuN++ } }
+                qCount--
+            }
+        }
+        curSec = -1
+        sec(0)
+    }
+    /** a new pass starts: closes the previous one's CPU time and GPU query */
+    private var presentMs = 0.0
+    fun sec(i: Int) {
+        if (!perf) return
+        val now = System.nanoTime()
+        if (curSec >= 0) { val d = (now - secT0) / 1e6; cpuSecAcc[curSec] += d; if (curSec == NS - 1) presentMs += d }
+        if (timerOk == 1 && curQ >= 0 && i < 0) { GLES30.glEndQuery(GL_TIME_ELAPSED); curQ = -1 }
+        curSec = i; secT0 = now
+        if (i == 0 && timerOk == 1 && qCount < 64) {
+            curQ = qHead; qSec[qHead] = i
+            GLES30.glBeginQuery(GL_TIME_ELAPSED, qIds[qHead]); qHead = (qHead + 1) % 64; qCount++
+        }
+    }
+    /** render targets are about to be deleted: the Mali driver crashes (null deref in gles_fb_flush) when a timer
+     *  query still pending on a deleted framebuffer is read later, so finish everything and drop what is pending */
+    fun drain() {
+        if (!perf || timerOk != 1) return
+        val s = curSec
+        if (curQ >= 0) { GLES30.glEndQuery(GL_TIME_ELAPSED); curQ = -1 }
+        GLES30.glFinish()
+        qCount = 0; frameGpu = 0.0
+        curSec = -1
+        if (s >= 0) { secT0 = System.nanoTime(); curSec = s }
+    }
+    /** the menu draws only some passes: the skipped ones still get an (empty) query so the frame total closes */
+    private fun closeFrame() {
+        sec(-1)
+    }
+
+    /** inGame: the player is on the water (not the menu): only those frames count for the phases */
+    fun frameEnd(inGameNow: Boolean, scale: Float, tiles: Int) {
+        if (!perf) return
+        val end = System.nanoTime()
+        closeFrame()
+        val cpu = (end - frameT0) / 1e6 - presentMs
+        // frame interval: start of this frame to the start of the previous one (includes the limiter's sleep and the swap)
+        val interval = if (lastFrameEnd == 0L) 16.7 else (frameT0 - lastFrameEnd) / 1e6
+        lastFrameEnd = frameT0
+        if (secStart == 0L) secStart = end
+        secN++; secInt += interval; secWorst = max(secWorst, interval); secCpu += cpu; secDraws += draws
+        if (inGameNow && !inGame) { inGame = true; runStart = end; startPhase(end) }
+        if (inGame) {
+            phN++; phInt += interval; phCpu += cpu
+            hist[min(400, (interval * 4).toInt())]++
+        }
+        if (end - secStart >= 1_000_000_000L) {
+            val t = if (inGame) (end - runStart) / 1e9 else -1.0
+            val fps = secN / ((end - secStart) / 1e9)
+            Log.i(TAG, String.format(java.util.Locale.US,
+                "t=%.0f fps=%.1f worst=%.1fms cpu=%.2fms gpu=%s draws=%d scale=%.2f tiles=%d simple=%b temp=%.1f therm=%d x=%.0f y=%.0f kmh=%.0f",
+                t, fps, secWorst, secCpu / secN, if (secGpuN > 0) String.format(java.util.Locale.US, "%.2fms", secGpu / secGpuN) else "n/a",
+                secDraws / secN, scale, tiles, Settings.simple, temp(), thermal(), GameState.x, GameState.y, GameState.speedKmh))
+            val ff = max(1, secN)
+            Log.i(TAG, "  cpu/pass " + SEC.indices.joinToString(" ") { String.format(java.util.Locale.US, "%s=%.2f", SEC[it], cpuSecAcc[it] / ff) })
+            cpuSecAcc.fill(0.0)
+            secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secStart = end
+            if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) { summary(end); phIdx++; startPhase(end) }
+        }
+    }
+    private fun startPhase(now: Long) {
+        hist.fill(0); phN = 0; phInt = 0.0; phCpu = 0.0; phGpu = 0.0; phGpuN = 0; phStart = now; phT0Temp = temp()
+    }
+    private fun summary(now: Long) {
+        if (phN == 0L) return
+        // 1% low: the fps of the slowest 1% of frames (99th percentile interval)
+        var acc = 0L; var p99 = 100.0; val lim = (phN * 0.99).toLong()
+        for (b in hist.indices) { acc += hist[b]; if (acc >= lim) { p99 = (b + 1) / 4.0; break } }
+        val secs = (now - phStart) / 1e9
+        Log.i(TAG, String.format(java.util.Locale.US,
+            "SUMMARY phase=%d secs=%.0f frames=%d avgfps=%.1f low1=%.1f p99=%.2fms cpu=%.2fms gpu=%s simple=%b temp=%.1f->%.1f therm=%d",
+            phIdx, secs, phN, phN / secs, 1000.0 / p99, p99, phCpu / phN,
+            if (phGpuN > 0) String.format(java.util.Locale.US, "%.2fms", phGpu / phGpuN) else "n/a", Settings.simple, phT0Temp, temp(), thermal()))
+    }
+
+    private var tempAt = 0L; private var tempV = 0f
+    private fun temp(): Float {
+        val now = System.nanoTime()
+        if (now - tempAt > 5_000_000_000L) {
+            tempAt = now
+            try { appCtx?.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { tempV = it.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f } } catch (_: Exception) { }
+        }
+        return tempV
+    }
+    private fun thermal(): Int = try {
+        if (android.os.Build.VERSION.SDK_INT >= 29) (appCtx?.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.currentThermalStatus ?: -1 else -1
+    } catch (_: Exception) { -1 }
+}

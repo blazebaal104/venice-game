@@ -98,7 +98,7 @@ class MarshGrass(private val world: WorldMap) {
     fun draw() {
         if (count == 0) return
         glBindVertexArray(vao)
-        glDrawArraysInstanced(GL_TRIANGLES, 0, verts, count)
+        glDrawArraysInstanced(GL_TRIANGLES, 0, verts, count); com.blazebaal.venice.Bench.draws++
         glBindVertexArray(0)
     }
 }

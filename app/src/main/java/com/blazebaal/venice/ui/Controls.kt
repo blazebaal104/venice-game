@@ -42,6 +42,7 @@ object Controls {
     val paused get() = screen != Screen.NONE
 
     fun steer(): Float {
+        if (com.blazebaal.venice.Bench.drive && screen == Screen.NONE) return com.blazebaal.venice.Bench.steer
         val a = steerAnalog
         if (!a.isNaN()) {
             // response curve: fine control around the centre, full lock at the edges
@@ -54,6 +55,7 @@ object Controls {
         return s.coerceIn(-1f, 1f)
     }
     fun throttle(): Float {
+        if (com.blazebaal.venice.Bench.drive && screen == Screen.NONE) return com.blazebaal.venice.Bench.thr
         if (kUp) return 1f
         if (kDown) return -1f
         return lever.coerceIn(-1f, 1f)
@@ -238,6 +240,7 @@ object Settings {
         clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f)
     }
     fun save(ctx: Context) {
+        com.blazebaal.venice.Bench.beforeSave()
         ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit()
             .putInt("settingsVersion", 5).putInt("texQuality", texQuality)
             .putInt("quality", quality).putFloat("renderDistance", renderDistance).putFloat("vegDistance", vegetationDistance).putFloat("detailDistance", detailDistance)
@@ -249,5 +252,6 @@ object Settings {
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
             .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putInt("language", language)
             .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).apply()
+        com.blazebaal.venice.Bench.afterSave()
     }
 }
