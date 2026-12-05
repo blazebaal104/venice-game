@@ -1742,6 +1742,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         setPlanes(pv)
         visible.clear()
         for (t in streamer.tiles.values) if (hypot(t.cx - camX, t.cy - camY) < maxDist + 182 && inFrustum(pv, t.ox, t.oy)) visible.add(t)
+        // nearest chunks first: their walls fill the depth buffer, so the (expensive) facade shader is not run for
+        // walls hidden behind them - the hash map's order drew far chunks first about half the time
+        if (Bench.on("sort")) visible.sortBy { (it.cx - camX) * (it.cx - camX) + (it.cy - camY) * (it.cy - camY) }
         // ground: full shader on the detailed chunks (unless "Semplice"), the cheap one on the far ones
         Bench.cat(if (reflection) 11 else 1)
         if (!reflection && Bench.on("ground")) {
