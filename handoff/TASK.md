@@ -19,10 +19,13 @@ Work only on branch `cc/s21-perf-2`. Never push to `main` (it publishes an updat
 No cool-down pauses: run the measurements back to back. Still log battery level, battery temperature and
 thermal status at the start and end of every run, so the numbers can be read correctly.
 
-## Goal (same as round 1)
-Semplice at a steady 60 fps with >= 30% spare frame time and 1% low >= 55 fps on the Grand Canal route, measured
-in a 60 s + 600 s run (`run.sh name simple 700 60,600`). Realistica must look the same; measure it, and make it
-faster only with changes that don't change how it looks.
+## Goal (changed by the developer at 13:43)
+**Realistica at 60 fps on the S21 Ultra** on the Grand Canal route (it was 12-16 fps in round 1, GPU-bound:
+~180 draws, 7 M vertices/frame, reflection pass, shadows, post). Semplice must stay at 60 fps.
+Keep Realistica looking as close as possible to now; allowed: lower internal resolutions or update rates of
+expensive passes (reflection, shadow map, bloom), cheaper versions of shaders, fewer/smaller vertices, culling,
+dynamic resolution, as long as the difference is hard to notice in play. Every change: before/after fps AND a
+before/after screenshot from the same spot.
 
 ## Steps (each optimisation = its own commit with before/after numbers in the message)
 1. Baseline on the current main (build 98): Semplice and Realistica, 60 s + 600 s each, cool phone.

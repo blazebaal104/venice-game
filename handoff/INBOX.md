@@ -28,3 +28,18 @@ boat faced the pole are meaningless (little geometry in view). For the real base
 Canal route both uncapped (headroom: frame ms) and as players get it. Also check that in normal play (no bench
 extras) the game caps at Settings.fpsTarget (60): if frames above 60 are rendered in normal play, report it -
 it only costs heat and battery.
+
+id: 5
+action: do
+NEW GOAL from the developer: **Realistica at 60 fps** on the S21 Ultra (TASK.md "Goal" updated). Semplice is
+now secondary (keep it at 60). Plan:
+1. Finish the baseline you are on, then a Realistica baseline on the full route; break the frame down by pass
+   (bench_skip A/B: scene, reflection, shadows, water, wake/foam, bloom/composite, detail/veg) to find where the
+   GPU time goes. Put the per-pass table in the report first and push it.
+2. Attack the biggest pass first. Likely candidates: the reflection pass (whole city drawn again: render it at
+   1/4 res, far LOD only, every 2nd frame, or planar-only for the near canal), the shadow map (smaller map,
+   update every N frames, fewer casters), the detail per sub-cell work (helps both modes), the vertex format
+   (indexed + packed: 2-3x less vertex bandwidth), and the 1600x720 composite/bloom at full res.
+3. One change per commit with before/after fps and a before/after screenshot from the same spot. Keep what
+   looks the same; revert what visibly degrades.
+Report progress after each change (status in-progress) so I can follow.
