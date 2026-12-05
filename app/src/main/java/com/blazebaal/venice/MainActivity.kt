@@ -46,6 +46,9 @@ class MainActivity : Activity(), GameActions {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Settings.load(this)
+        Bench.init(this, intent)
+        // scripted runs: stray touches (the phone lies on the desk charging) must not open the map or steer
+        if (Bench.active && Bench.drive) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         Controls.screen = Screen.MENU
         if (Settings.liveWeather) Weather.start() else Weather.climateFallback()
         Vaporetti.enabled = Settings.liveVaporetti; Vaporetti.start(this)
@@ -73,12 +76,13 @@ class MainActivity : Activity(), GameActions {
         root.addView(screens)
         setContentView(root)
         hideSystemUi()
-        Updater.check(this)
+        if (!Bench.active) Updater.check(this)
         // while a page is open and the renderer has frozen on its blurred frame, stop the GL loop entirely (no GPU,
         // no CPU in the background); restart it the moment the page closes
         val h = android.os.Handler(mainLooper)
         var lastOverlay = false
         var fixedFor = ""
+        var benchBootT = 0L; var benchApplied = false
         h.post(object : Runnable {
             override fun run() {
                 // the game's own window surface at a capped resolution ("Semplice": 720 lines): the final full-screen
@@ -94,6 +98,11 @@ class MainActivity : Activity(), GameActions {
                         val k = min(1f, maxH.toFloat() / min(vw, vh))
                         if (k < 0.99f) glView.holder.setFixedSize((vw * k).toInt(), (vh * k).toInt()) else glView.holder.setSizeFromLayout()
                     }
+                }
+                if (Bench.active && GameState.booted) {
+                    if (benchBootT == 0L) benchBootT = System.currentTimeMillis()
+                    if (!benchApplied) { benchApplied = true; Bench.applyMode() }
+                    if (Bench.autostart && Controls.screen == Screen.MENU && System.currentTimeMillis() - benchBootT > 4000) { Bench.autostart = false; screens.open(Screen.NONE) }
                 }
                 val overlay = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
@@ -146,7 +155,7 @@ class MainActivity : Activity(), GameActions {
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideSystemUi() }
-    override fun onResume() { super.onResume(); glView.onResume(); Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
+    override fun onResume() { super.onResume(); glView.onResume(); if (!Bench.active) Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
     override fun onPause() {
         super.onPause(); glView.onPause(); Settings.save(this); Weather.stop(); Vaporetti.stop(); Audio.stop()
         // leaving the app mid-run opens the pause menu, so you don't come back to a boat already moving
