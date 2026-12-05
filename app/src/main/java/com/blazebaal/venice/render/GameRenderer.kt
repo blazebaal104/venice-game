@@ -1468,6 +1468,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         adaptResolution(rawDt.coerceAtMost(0.1f))
         if (!Bench.scaleLock.isNaN()) scale = Bench.scaleLock
         if (!Bench.on("res70")) scale = 0.7f          // bench: what 70 % internal resolution would give
+        if (!Bench.on("res75")) scale = 0.75f         // bench: Realistica's dynamic floor
         ensureTargets()
         val paused = Controls.paused
         // the fatal crash plays in slow motion (the camera cuts keep real time)
