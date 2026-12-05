@@ -20,3 +20,11 @@ numbers are invalid, discard them. Fix Bench's autopilot before any further meas
 2. Log each recovery (`VenicePerf stuck at x,y`) and drop the 5 s around it from fps / 1%-low statistics.
 3. Verify: adb screenshot every 20 s during the first 2 minutes of a run and check the boat follows the whole
    route; only then redo the baseline. Report what happened in REPORT.md and push.
+
+id: 4
+action: do
+After the autopilot fix (message 3): the developer sees well above 60 fps in Semplice. Numbers taken while the
+boat faced the pole are meaningless (little geometry in view). For the real baseline report fps on the full Grand
+Canal route both uncapped (headroom: frame ms) and as players get it. Also check that in normal play (no bench
+extras) the game caps at Settings.fpsTarget (60): if frames above 60 are rendered in normal play, report it -
+it only costs heat and battery.
