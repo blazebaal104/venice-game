@@ -7,7 +7,7 @@ adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard
 adb logcat -c
 T0=$(adb shell dumpsys battery | grep temperature | head -1 | tr -dc 0-9)
 EXTRA=""; [ -n "$HOUR" ] && EXTRA="--es bench_hour $HOUR"
-adb shell am start -S -n com.blazebaal.venice/.MainActivity --es bench_mode $MODE --ez bench_perf true --ez bench_start true --ez bench_drive true --es bench_phases $PH $EXTRA > /dev/null
+adb shell am start -S -n com.blazebaal.venice/.MainActivity --es bench_mode $MODE --ez bench_perf true --ez bench_start true --ez bench_drive true --es bench_phases $PH $EXTRA $BENCH_EXTRA > /dev/null
 adb logcat -v time -s VenicePerf:* Venice:* AndroidRuntime:* DEBUG:* libc:F > $OUT/$NAME.log &
 LP=$!
 adb shell 'i=0; while [ $i -lt '$SECS' ]; do echo "$(date +%s) $(cat /sys/kernel/gpu/gpu_busy) $(cat /sys/kernel/gpu/gpu_clock) $(cat /sys/kernel/gpu/gpu_tmu)"; sleep 1; i=$((i+1)); done' > $OUT/$NAME.gpu &
