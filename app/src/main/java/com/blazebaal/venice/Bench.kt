@@ -124,12 +124,16 @@ object Bench {
         if (stuckT > 4f) {
             stuckT = 0f; stuckCount++
             if (stuckCount == 1) { stuckX = x; stuckY = y }
-            if (stuckCount >= 2) {
-                // a respawn in place lands on the same pier again (round 2: stuck at the start for minutes):
-                // jump to the navigation aim point instead, which lies on the route, i.e. on open water
+            val toWp = hypot(GameState.wpX - x, GameState.wpY - y)
+            if (stuckCount >= 2 && toWp < 160f) {
+                // stuck at the end of a leg (the stop's pontoons): turn round for the other end
+                setLeg(!legToAccademia); reverseT = 2.5f; Log.i(TAG, "autopilot: stuck near the stop, next leg")
+            } else if (stuckCount >= 3) {
+                // a respawn in place lands on the same pier again: start the leg again from its far end
                 stuckCount = 0
-                if (!ax.isNaN()) { Controls.teleportX = ax; Controls.teleportY = ay; Log.i(TAG, "autopilot: stuck, jump to the route at %.0f,%.0f".format(ax, ay)) }
-                else { Controls.requestRespawn = true; Log.i(TAG, "autopilot: stuck, respawn") }
+                val p = if (legToAccademia) place(45.43800, 12.33590) else place(45.43195, 12.32893)
+                Controls.teleportX = p[0] - 60f; Controls.teleportY = p[1] - 80f
+                Log.i(TAG, "autopilot: stuck, jump to the start of the leg")
             }
             else { reverseT = 2.5f; Log.i(TAG, "autopilot: stuck, backing off") }
         }
