@@ -134,6 +134,13 @@ precision mediump float;
 $COMMON_LOW
 in highp vec3 vW; in vec3 vN; in highp vec2 vUv; in highp vec4 vA; flat in highp vec4 vS;
 out vec4 o;
+uniform highp float uLodSplit;   // > 0: facade LOD split distance (m) - full shader nearer, light shader beyond
+// the LOD threshold of this pixel: the split +-7.5 m, dithered per pixel (identical in both facade shaders, so every
+// pixel is drawn by exactly one of them: no line, no gap, no double)
+highp float lodThreshold() {
+    highp float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    return uLodSplit + 15.0 * (ign - 0.5);
+}
 vec3 paint(float s) {
     vec3 p[10];
     p[0] = vec3(0.70, 0.33, 0.24); p[1] = vec3(0.82, 0.62, 0.38); p[2] = vec3(0.86, 0.62, 0.55); p[3] = vec3(0.88, 0.58, 0.44);
@@ -144,6 +151,7 @@ vec3 paint(float s) {
 }
 void main() {
     if (vW.z < uClipZ) discard;
+    if (uLodSplit > 0.0 && length(vW - uCam) <= lodThreshold()) discard;
     vec3 n = normalize(vN);
     float kind = vA.z; float seed = vA.y;
     bool lod = vS.z < -0.5;
@@ -449,6 +457,13 @@ precision highp int;
 $COMMON
 in vec3 vW; in vec3 vN; in vec2 vUv; in vec4 vA; flat in vec4 vS;
 out vec4 o;
+uniform highp float uLodSplit;   // > 0: facade LOD split distance (m) - full shader nearer, light shader beyond
+// the LOD threshold of this pixel: the split +-7.5 m, dithered per pixel (identical in both facade shaders, so every
+// pixel is drawn by exactly one of them: no line, no gap, no double)
+highp float lodThreshold() {
+    highp float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    return uLodSplit + 15.0 * (ign - 0.5);
+}
 
 // opening outline: 0 rectangular, 1 round arch, 2 pointed (gothic), 3 ogee (Venetian gothic), 4/5 rectangular with a
 // triangular / segmental pediment, 6 cusped gothic. Returns the height of the opening's top edge at |x| = ax.
@@ -473,6 +488,7 @@ vec3 paint(float s) {
 
 void main() {
     if (vW.z < uClipZ) discard;
+    if (uLodSplit > 0.0 && length(vW - uCam) > lodThreshold()) discard;
     vec3 n = normalize(vN);
     float kind = vA.z; float seed = vA.y;
     vec3 alb; float rough = 0.8; float ao = 1.0; float f0 = 0.04;

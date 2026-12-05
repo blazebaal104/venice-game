@@ -148,8 +148,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             groundQuad = Mesh(floatArrayOf(0f, 0f, 0f, 256f, 0f, 0f, 256f, 256f, 0f, 0f, 0f, 0f, 256f, 256f, 0f, 0f, 256f, 0f), 3, intArrayOf(3))
             skyTri = Mesh(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f), 2, intArrayOf(2))
             // fine grid around the camera so the wake's mound, hollow and V crests are real geometry, coarser rings outside
-            waterNear = Mesh(waterGrid(56f, 0.5f, 0f), 3, intArrayOf(3))
-            waterMid = Mesh(waterGrid(160f, 2f, 56f), 3, intArrayOf(3))
+            waterNear = Mesh(waterGrid(56f, 0.5f, 0f, 8).also { nearBlocks = lastBlocks }, 3, intArrayOf(3))
+            waterMid = Mesh(waterGrid(160f, 2f, 56f, 8).also { midBlocks = lastBlocks }, 3, intArrayOf(3))
             waterFar = Mesh(waterGrid(1000f, 40f, 160f), 3, intArrayOf(3))
             sprayMesh = InstMesh(8, intArrayOf(3, 3, 2), Effects.MAX_P)
             wake = WakeGpu(skyTri!!)
@@ -186,6 +186,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     )
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
@@ -235,6 +236,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val ROUTES = "Le rotte dei vaporetti"
         /** metres a chunk's detail may stick out past its square */
         const val BOX_MARGIN = 24f
+        /** Realistica: the full facade shader within this distance (m), the light one beyond */
+        const val FACADE_LOD_M = 70f
         /** light scale in "Semplice" (8-bit scene): keeps a sunlit facade well under 1.0 */
         const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
@@ -1033,15 +1036,45 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val CAM_R = 0.75f
     private var camArm = 1f; private var camLift = 0f; private var camTouchT = -100f
 
-    private fun waterGrid(half: Float, step: Float, hole: Float): FloatArray {
+    /** The quads of a water grid, written block by block (`blocks` x `blocks` blocks) so the blocks outside the
+     *  view can be skipped (drawGrid); lastBlocks gets each block's first vertex, vertex count and bounds. */
+    private fun waterGrid(half: Float, step: Float, hole: Float, blocks: Int = 1): FloatArray {
         val n = (2 * half / step).toInt()
         val out = FloatArray(n * n * 18); var o = 0
-        for (j in 0 until n) for (i in 0 until n) {
-            val x0 = -half + i * step; val y0 = -half + j * step; val x1 = x0 + step; val y1 = y0 + step
-            if (hole > 0 && x0 >= -hole && x1 <= hole && y0 >= -hole && y1 <= hole) continue
-            for (v in floatArrayOf(x0, y0, x1, y0, x1, y1, x0, y0, x1, y1, x0, y1).toList().chunked(2)) { out[o++] = v[0]; out[o++] = v[1]; out[o++] = 0f }
+        val first = IntArray(blocks * blocks); val count = IntArray(blocks * blocks); val box = FloatArray(blocks * blocks * 4)
+        val per = (n + blocks - 1) / blocks
+        for (bj in 0 until blocks) for (bi in 0 until blocks) {
+            val b = bj * blocks + bi
+            first[b] = o / 3
+            for (j in bj * per until min(n, (bj + 1) * per)) for (i in bi * per until min(n, (bi + 1) * per)) {
+                val x0 = -half + i * step; val y0 = -half + j * step; val x1 = x0 + step; val y1 = y0 + step
+                if (hole > 0 && x0 >= -hole && x1 <= hole && y0 >= -hole && y1 <= hole) continue
+                for (v in floatArrayOf(x0, y0, x1, y0, x1, y1, x0, y0, x1, y1, x0, y1).toList().chunked(2)) { out[o++] = v[0]; out[o++] = v[1]; out[o++] = 0f }
+            }
+            count[b] = o / 3 - first[b]
+            box[b * 4] = -half + bi * per * step; box[b * 4 + 1] = -half + bj * per * step
+            box[b * 4 + 2] = min(half, -half + (bi + 1) * per * step); box[b * 4 + 3] = min(half, -half + (bj + 1) * per * step)
         }
+        lastBlocks = SubCells(first, count, box)
         return out.copyOf(o)
+    }
+    private var lastBlocks: SubCells? = null
+    private var nearBlocks: SubCells? = null; private var midBlocks: SubCells? = null
+    /** a water grid, only the blocks in view (bounds +-4 m in height for the waves and the wake, 1 m sideways for
+     *  the chop): the blocks behind and beside the camera were vertex-shaded (waves, 5 wake reads) for nothing */
+    private fun drawGrid(m: Mesh?, c: SubCells?, cx: Float, cy: Float) {
+        m ?: return
+        if (c == null || !Bench.on("wcull")) { m.draw(); return }
+        var runFirst = 0; var runCount = 0
+        for (i in c.count.indices) {
+            val n = c.count[i]; if (n == 0) continue
+            val hx = (c.box[i * 4 + 2] - c.box[i * 4]) * 0.5f + 1f; val hy = (c.box[i * 4 + 3] - c.box[i * 4 + 1]) * 0.5f + 1f
+            val x = cx + c.box[i * 4] + hx - 1f; val y = cy + c.box[i * 4 + 1] + hy - 1f
+            if (!sphereVisible(x, y, 0f, sqrt(hx * hx + hy * hy + 16f))) continue
+            if (runCount > 0 && runFirst + runCount == c.first[i]) runCount += n
+            else { if (runCount > 0) m.drawRange(runFirst, runCount); runFirst = c.first[i]; runCount = n }
+        }
+        if (runCount > 0) m.drawRange(runFirst, runCount)
     }
 
     /** Puts the boat on open water: only if it is on land, or (strict) anywhere that is not clear on all sides. */
@@ -1219,6 +1252,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun ensureTargets() {
         if (abs(targetsScale - scale) < 0.001f && targetsSimple == Settings.simple) return
         targetsScale = scale; targetsSimple = Settings.simple
+        Bench.retargets++
         val w = max(64, (width * scale).toInt()); val h = max(64, (height * scale).toInt())
         Bench.drain()
         scene?.release(); refl?.release(); bloomA?.release(); bloomB?.release()
@@ -1394,7 +1428,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // stays cool and doesn't throttle its CPU and GPU after a few minutes
         val budget = 1_000_000_000L / max(20, Settings.fpsTarget)
         val spent = System.nanoTime() - frameStartNs
-        if (spent < budget - 2_000_000L) try { Thread.sleep((budget - spent - 1_500_000L) / 1_000_000L) } catch (_: InterruptedException) { }
+        if (!Bench.uncap && spent < budget - 2_000_000L) try { Thread.sleep((budget - spent - 1_500_000L) / 1_000_000L) } catch (_: InterruptedException) { }
         frameStartNs = System.nanoTime()
     }
     private var frameStartNs = System.nanoTime()
@@ -1432,6 +1466,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             return
         }
         adaptResolution(rawDt.coerceAtMost(0.1f))
+        if (!Bench.scaleLock.isNaN()) scale = Bench.scaleLock
+        if (!Bench.on("res70")) scale = 0.7f          // bench: what 70 % internal resolution would give
+        if (!Bench.on("res75")) scale = 0.75f         // bench: Realistica's dynamic floor
         ensureTargets()
         val paused = Controls.paused
         // the fatal crash plays in slow motion (the camera cuts keep real time)
@@ -1443,6 +1480,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!Controls.teleportX.isNaN()) {
             boat.x = Controls.teleportX; boat.y = Controls.teleportY; boat.surge = 0f; boat.sway = 0f
             Controls.teleportX = Float.NaN; Controls.teleportY = Float.NaN
+            if (!Bench.teleportHeading.isNaN()) { boat.heading = Bench.teleportHeading; Bench.teleportHeading = Float.NaN; boat.yawRate = 0f }
             findWater(true); camX = boat.x - 9f; camY = boat.y
         }
         updateAtmosphere(dt)
@@ -1604,8 +1642,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
         val bm = boatModel()
         Bench.sec(1)
-        if (Settings.shadows && !Settings.simple) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
-        if (!Settings.simple && !exploded) renderBoatShadow(bm)
+        if (Settings.shadows && !Settings.simple && Bench.on("shadow")) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
+        if (!Settings.simple && !exploded && Bench.on("boatshadow")) renderBoatShadow(bm)
 
         // ---- reflection pass: low resolution, nearby city only, no shadows (sky only when reflections are off).
         // A still or slowly drifting camera reuses it for up to 2 frames: under the ripples nobody can tell, and it
@@ -1628,7 +1666,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else if (camMove > 0.35f || turn > 0.012f || reflAge >= 2 || !reflValid) {
             r.bind()
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
-            if (Settings.reflections) drawOpaque(vp, mirror, -0.05f, min(260f, drawDist), bm, true)
+            if (Settings.reflections && Bench.on("refl")) drawOpaque(vp, mirror, -0.05f, min(260f, drawDist), bm, true)
             drawSky(vp, true)                // after the city: only the sky pixels that are actually visible get shaded
             r.dropDepth()
             reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; reflAge = 0; reflValid = true
@@ -1656,7 +1694,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(6)
         glDisable(GL_DEPTH_TEST)
         val ba = bloomA!!; val bb = bloomB!!
-        if (Settings.bloom) {
+        if (Settings.bloom && Bench.on("bloom")) {
         ba.bind(); brightP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); brightP.i("uTex", 0)
         glUniform2f(brightP.loc("uTexel"), 1f / sc.w, 1f / sc.h); skyTri?.draw()
         blurP.use(); blurP.i("uTex", 0)
@@ -1676,7 +1714,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(GameState.black, blackIn))
         // sharpen more when the internal resolution is lower
         compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - scale) * 1.5f))       // gentler: sharpening amplified shimmer
-        compP.f("uBloomK", if (Settings.bloom) 1f else 0f)
+        compP.f("uBloomK", if (Settings.bloom && Bench.on("bloom")) 1f else 0f)
         skyTri?.draw()
         glEnable(GL_DEPTH_TEST)
     }
@@ -1686,6 +1724,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val sc = scene!!
         val w = max(32, sc.w / 4); val h = max(32, sc.h / 4)
         reflLow?.let { if (it.w == w && it.h == h) return it; Bench.drain(); it.release() }
+        Bench.retargets++
         return Target(w, h, false, true).also { reflLow = it; reflValid = false }
     }
     /** the mirrored facades (detailed chunks and far ones) for the simple water's reflection */
@@ -1733,10 +1772,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun drawOpaque(vp: FloatArray, mir: FloatArray, clipZ: Float, maxDist: Float, bm: FloatArray, reflection: Boolean) {
+        // bench: what the light facade shader everywhere would give (bench_skip=faclow)
+        val facade = if (!Bench.on("faclow")) facadeLow else this.facade
         val pv = Mat4.mul(vp, mir)
         setPlanes(pv)
         visible.clear()
         for (t in streamer.tiles.values) if (hypot(t.cx - camX, t.cy - camY) < maxDist + 182 && inFrustum(pv, t.ox, t.oy)) visible.add(t)
+        // nearest chunks first: their walls fill the depth buffer, so the (expensive) facade shader is not run for
+        // walls hidden behind them - the hash map's order drew far chunks first about half the time
+        if (Bench.on("sort")) visible.sortBy { (it.cx - camX) * (it.cx - camX) + (it.cy - camY) * (it.cy - camY) }
         // ground: full shader on the detailed chunks (unless "Semplice"), the cheap one on the far ones
         Bench.cat(if (reflection) 11 else 1)
         if (!reflection && Bench.on("ground")) {
@@ -1756,9 +1800,25 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 }
             }
         }
-        facade.use(); common(facade, vp, mir, clipZ, !reflection)
+        // Realistica facade LOD: the full procedural facade shader only within ~70 m, the light one beyond, crossfaded
+        // with a per-pixel dither over 15 m (each pixel drawn by exactly one of the two)
+        val split = if (!reflection && !Settings.simple && Bench.on("faclod")) FACADE_LOD_M else 0f
+        facade.use(); common(facade, vp, mir, clipZ, !reflection); facade.f("uLodSplit", split)
         if (!reflection) Bench.cat(2)
-        if (Bench.on("facade")) for (t in visible) { val m = t.facade ?: continue; facade.mat4("uModel", t.model); m.draw() }
+        if (Bench.on("facade")) for (t in visible) {
+            val m = t.facade ?: continue
+            if (split > 0f && boxDist(t) > split + 8f + BOX_MARGIN) continue
+            facade.mat4("uModel", t.model); m.draw()
+        }
+        if (split > 0f && Bench.on("facade")) {
+            facadeLow.use(); common(facadeLow, vp, mir, clipZ, false); facadeLow.f("uLodSplit", split)
+            for (t in visible) {
+                val m = t.facade ?: continue
+                if (farDist(t) < split - 8f) continue
+                facadeLow.mat4("uModel", t.model); m.draw()
+            }
+        }
+        facadeLow.use(); facadeLow.f("uLodSplit", 0f)
         // the far chunks: plain prisms with the cheap facade shader
         run {
             var started = false
@@ -1775,7 +1835,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val genDist = if (reflection) 140f else maxDist
         for (t in visible) {
             if (!t.full || hypot(t.cx - camX, t.cy - camY) > genDist + 182 || !Bench.on("generic")) continue
-            val m = t.generic ?: continue; generic.mat4("uModel", t.model); m.draw()
+            val m = t.generic ?: continue; generic.mat4("uModel", t.model); drawCells(m, t.genCells, t, Float.MAX_VALUE)
         }
         // close-up detail (balconies, shutters, sills, chimney pots, antennas) and vegetation: their own, shorter
         // distances, dissolving out with a dither instead of popping
@@ -1783,7 +1843,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection && Bench.on("detail")) {
             val dd = min(Settings.detailDistance, maxDist)
             generic.f("uFadeDist", dd)
-            for (t in visible) if (t.full && boxDist(t) < dd + BOX_MARGIN) t.detail?.let { d -> generic.mat4("uModel", t.model); d.draw() }
+            for (t in visible) if (t.full && boxDist(t) < dd + BOX_MARGIN) t.detail?.let { d -> generic.mat4("uModel", t.model); drawCells(d, t.detCells, t, dd) }
         }
         val vd = if (reflection) min(90f, Settings.vegetationDistance) else min(Settings.vegetationDistance, maxDist)
         generic.f("uFadeDist", vd)
@@ -1855,6 +1915,35 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val dx = max(0f, abs(camX - t.cx) - TILE_SIZE / 2f); val dy = max(0f, abs(camY - t.cy) - TILE_SIZE / 2f)
         return hypot(dx, dy)
     }
+    /** A chunk mesh, only its sub-cells (see SubCells) that are inside the view and nearer than `fadeDist` (their
+     *  exact bounds: a triangle past it is dithered out entirely by the shader, one outside the view is clipped
+     *  anyway), so nothing visible changes. Neighbouring cells are merged into one draw. Uses the planes of the
+     *  current setPlanes(). */
+    private fun drawCells(m: Mesh, c: SubCells?, t: GpuTile, fadeDist: Float) {
+        if (c == null || !Bench.on("cells")) { m.draw(); return }
+        var runFirst = 0; var runCount = 0
+        for (i in 0 until SubCells.N * SubCells.N) {
+            val n = c.count[i]; if (n == 0) continue
+            val b = i * 6
+            val x0 = t.ox + c.box[b]; val y0 = t.oy + c.box[b + 1]; val z0 = c.box[b + 2]
+            val x1 = t.ox + c.box[b + 3]; val y1 = t.oy + c.box[b + 4]; val z1 = c.box[b + 5]
+            var show = true
+            if (fadeDist < Float.MAX_VALUE) {
+                val dx = max(0f, max(x0 - camX, camX - x1)); val dy = max(0f, max(y0 - camY, camY - y1))
+                show = dx * dx + dy * dy < (fadeDist + 1f) * (fadeDist + 1f)
+            }
+            if (show) {
+                val hx = (x1 - x0) * 0.5f; val hy = (y1 - y0) * 0.5f; val hz = (z1 - z0) * 0.5f
+                show = sphereVisible(x0 + hx, y0 + hy, z0 + hz, sqrt(hx * hx + hy * hy + hz * hz) + 0.5f)
+            }
+            if (!show) continue
+            if (runCount > 0 && runFirst + runCount == c.first[i]) runCount += n
+            else { if (runCount > 0) m.drawRange(runFirst, runCount); runFirst = c.first[i]; runCount = n }
+        }
+        if (runCount > 0) m.drawRange(runFirst, runCount)
+    }
+    /** distance from the camera to the farthest corner of a chunk's square */
+    private fun farDist(t: GpuTile): Float = hypot(abs(camX - t.cx) + TILE_SIZE / 2f, abs(camY - t.cy) + TILE_SIZE / 2f)
     private fun mooredDist() = min(Settings.detailDistance, if (Settings.simple) 90f else 230f)
 
     private fun drawWater(vp: FloatArray, r: Target) {
@@ -1883,8 +1972,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         water.vec2("uRipOff", ripOffX, ripOffY)
         glUniform4f(water.loc("uBoat"), boat.x, boat.y, boat.heading, abs(boat.surge)); glUniform2f(water.loc("uHull"), Boat.HALF_LEN, Boat.HALF_BEAM)
         glUniform2f(water.loc("uScreen"), scene!!.w.toFloat(), scene!!.h.toFloat())
-        water.f("uGridHalf", 1e6f); waterNear?.draw()
-        water.f("uGridHalf", 160f); waterMid?.draw()
+        setPlanes(vp)
+        water.f("uGridHalf", 1e6f); drawGrid(waterNear, nearBlocks, cx, cy)
+        water.f("uGridHalf", 160f); drawGrid(waterMid, midBlocks, cx, cy)
         water.f("uGridHalf", 1f); waterFar?.draw()
     }
 

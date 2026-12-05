@@ -22,6 +22,8 @@ class GpuTile(
     val facade: Mesh?, val generic: Mesh?, val detail: Mesh?, val vegetation: Mesh?,
     val maskTex: Int, val classTex: Int, val hasMarsh: Boolean,
     val lod: Mesh?, val full: Boolean,
+    /** the generic and detail meshes' triangles sorted into 64 m sub-cells (null: draw the whole mesh) */
+    val genCells: SubCells? = null, val detCells: SubCells? = null,
 ) {
     val model = Mat4.translation(ox, oy, 0f)
     val groundModel = Mat4.translation(ox, oy, Z.GROUND)
@@ -37,7 +39,54 @@ class GpuTile(
 }
 
 private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer?, val gen: FloatBuffer?, val det: FloatBuffer?, val veg: FloatBuffer?,
-                    val lod: FloatBuffer?, val full: Boolean)
+                    val lod: FloatBuffer?, val full: Boolean, val genCells: SubCells? = null, val detCells: SubCells? = null)
+
+/** A chunk mesh's triangles grouped by 64 m sub-cell (4 x 4 per chunk): cell i is vertices first[i] until
+ *  first[i] + count[i], and box[i * 6 ..] its exact bounds (min x, y, z, max x, y, z, chunk-local) - the bounds
+ *  of the triangles themselves, so a triangle hanging over the cell edge is still inside them. Lets the renderer
+ *  draw only the parts of a chunk that are within the detail fade distance and inside the view. */
+class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
+    companion object {
+        const val N = 4
+        const val SIZE = TILE_SIZE / N.toFloat()
+
+        /** Reorders `src` (non-indexed triangles, `stride` floats a vertex, chunk-local positions first) by
+         *  sub-cell of each triangle's centre; returns the new buffer and its cells. Runs on the builder threads. */
+        fun split(src: FloatBuffer?, stride: Int = STRIDE): Pair<FloatBuffer, SubCells>? {
+            if (src == null) return null
+            val tf = stride * 3
+            val tris = src.capacity() / tf
+            if (tris == 0) return null
+            val cell = ByteArray(tris)
+            val count = IntArray(N * N)
+            val box = FloatArray(N * N * 6) { if (it % 6 < 3) Float.MAX_VALUE else -Float.MAX_VALUE }
+            for (t in 0 until tris) {
+                val b = t * tf
+                var cx = 0f; var cy = 0f
+                for (v in 0 until 3) { cx += src.get(b + v * stride); cy += src.get(b + v * stride + 1) }
+                val i = ((cx / 3f / SIZE).toInt().coerceIn(0, N - 1)) + N * ((cy / 3f / SIZE).toInt().coerceIn(0, N - 1))
+                cell[t] = i.toByte(); count[i] += 3
+                for (v in 0 until 3) for (c in 0 until 3) {
+                    val x = src.get(b + v * stride + c)
+                    if (x < box[i * 6 + c]) box[i * 6 + c] = x
+                    if (x > box[i * 6 + 3 + c]) box[i * 6 + 3 + c] = x
+                }
+            }
+            val first = IntArray(N * N)
+            for (i in 1 until N * N) first[i] = first[i - 1] + count[i - 1]
+            val at = first.copyOf()
+            val dst = ByteBuffer.allocateDirect(tris * tf * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            val tmp = FloatArray(tf)
+            for (t in 0 until tris) {
+                src.position(t * tf); src.get(tmp)
+                val i = cell[t].toInt()
+                dst.position(at[i] * stride); dst.put(tmp); at[i] += 3
+            }
+            src.position(0); dst.position(0)
+            return Pair(dst, SubCells(first, count, box))
+        }
+    }
+}
 
 /** On-disk cache of meshed tiles. Invalidated automatically when the map or the mesher version changes. */
 /** Tile meshes, from (in order) the pre-baked assets in the APK (baker/), the phone's own cache, or nothing. */
@@ -197,12 +246,14 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         }
         val minimal = (failures[k] ?: 0) >= 2
         if (!minimal) cache?.read(tx, ty)?.let { c ->
-            return Built(t, c[0] as Boolean, c[1] as FloatBuffer?, c[2] as FloatBuffer?, c[3] as FloatBuffer?, c[4] as FloatBuffer?, lod, true)
+            val g = SubCells.split(c[2] as FloatBuffer?); val d = SubCells.split(c[3] as FloatBuffer?)
+            return Built(t, c[0] as Boolean, c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, c[4] as FloatBuffer?, lod, true, g?.second, d?.second)
         }
         val m = meshers.get()!!.build(t, minimal)
         if (!minimal) cache?.write(tx, ty, m)
         // vertex data copied into direct buffers here, off the GL thread
-        return Built(t, m.hasMarsh, direct(m.facade), direct(m.generic), direct(m.detail), direct(m.vegetation), lod, true)
+        val g = SubCells.split(direct(m.generic)); val d = SubCells.split(direct(m.detail))
+        return Built(t, m.hasMarsh, direct(m.facade), g?.first, d?.first, direct(m.vegetation), lod, true, g?.second, d?.second)
     }
 
     /** Call on the GL thread each frame. */
@@ -283,8 +334,8 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val e = it.next(); val t = e.value
             val d = hypot(t.cx - cx, t.cy - cy)
             if (inHold(t.cx, t.cy)) continue
-            if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++ }
-            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++ }
+            if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++; com.blazebaal.venice.Bench.uploads++ }
+            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++; com.blazebaal.venice.Bench.uploads++ }
         }
         if (hold == null) world.evictFar(cx, cy, rt + 2)
     }
@@ -322,6 +373,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             pending.remove(k)
             tiles[k]?.release()
             tiles[k] = upload(b)
+            com.blazebaal.venice.Bench.uploads++
             version++
             n++
         }
@@ -345,6 +397,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             b.veg?.let { Mesh(it, it.capacity() / STRIDE) },
             mask, cls, b.hasMarsh,
             b.lod?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3, 3, 2, 4, 4)) }, b.full,
+            b.genCells, b.detCells,
         )
     }
 
