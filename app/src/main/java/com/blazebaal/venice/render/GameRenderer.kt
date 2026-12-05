@@ -186,6 +186,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     )
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
@@ -1395,7 +1396,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // stays cool and doesn't throttle its CPU and GPU after a few minutes
         val budget = 1_000_000_000L / max(20, Settings.fpsTarget)
         val spent = System.nanoTime() - frameStartNs
-        if (spent < budget - 2_000_000L) try { Thread.sleep((budget - spent - 1_500_000L) / 1_000_000L) } catch (_: InterruptedException) { }
+        if (!Bench.uncap && spent < budget - 2_000_000L) try { Thread.sleep((budget - spent - 1_500_000L) / 1_000_000L) } catch (_: InterruptedException) { }
         frameStartNs = System.nanoTime()
     }
     private var frameStartNs = System.nanoTime()
@@ -1433,6 +1434,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             return
         }
         adaptResolution(rawDt.coerceAtMost(0.1f))
+        if (!Bench.scaleLock.isNaN()) scale = Bench.scaleLock
         ensureTargets()
         val paused = Controls.paused
         // the fatal crash plays in slow motion (the camera cuts keep real time)
@@ -1606,8 +1608,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
         val bm = boatModel()
         Bench.sec(1)
-        if (Settings.shadows && !Settings.simple) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
-        if (!Settings.simple && !exploded) renderBoatShadow(bm)
+        if (Settings.shadows && !Settings.simple && Bench.on("shadow")) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
+        if (!Settings.simple && !exploded && Bench.on("boatshadow")) renderBoatShadow(bm)
 
         // ---- reflection pass: low resolution, nearby city only, no shadows (sky only when reflections are off).
         // A still or slowly drifting camera reuses it for up to 2 frames: under the ripples nobody can tell, and it
@@ -1630,7 +1632,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else if (camMove > 0.35f || turn > 0.012f || reflAge >= 2 || !reflValid) {
             r.bind()
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
-            if (Settings.reflections) drawOpaque(vp, mirror, -0.05f, min(260f, drawDist), bm, true)
+            if (Settings.reflections && Bench.on("refl")) drawOpaque(vp, mirror, -0.05f, min(260f, drawDist), bm, true)
             drawSky(vp, true)                // after the city: only the sky pixels that are actually visible get shaded
             r.dropDepth()
             reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; reflAge = 0; reflValid = true
@@ -1658,7 +1660,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(6)
         glDisable(GL_DEPTH_TEST)
         val ba = bloomA!!; val bb = bloomB!!
-        if (Settings.bloom) {
+        if (Settings.bloom && Bench.on("bloom")) {
         ba.bind(); brightP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); brightP.i("uTex", 0)
         glUniform2f(brightP.loc("uTexel"), 1f / sc.w, 1f / sc.h); skyTri?.draw()
         blurP.use(); blurP.i("uTex", 0)
@@ -1678,7 +1680,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(GameState.black, blackIn))
         // sharpen more when the internal resolution is lower
         compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - scale) * 1.5f))       // gentler: sharpening amplified shimmer
-        compP.f("uBloomK", if (Settings.bloom) 1f else 0f)
+        compP.f("uBloomK", if (Settings.bloom && Bench.on("bloom")) 1f else 0f)
         skyTri?.draw()
         glEnable(GL_DEPTH_TEST)
     }
@@ -1778,7 +1780,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val genDist = if (reflection) 140f else maxDist
         for (t in visible) {
             if (!t.full || hypot(t.cx - camX, t.cy - camY) > genDist + 182 || !Bench.on("generic")) continue
-            val m = t.generic ?: continue; generic.mat4("uModel", t.model); m.draw()
+            val m = t.generic ?: continue; generic.mat4("uModel", t.model); drawCells(m, t.genCells, t, Float.MAX_VALUE)
         }
         // close-up detail (balconies, shutters, sills, chimney pots, antennas) and vegetation: their own, shorter
         // distances, dissolving out with a dither instead of popping
@@ -1786,7 +1788,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection && Bench.on("detail")) {
             val dd = min(Settings.detailDistance, maxDist)
             generic.f("uFadeDist", dd)
-            for (t in visible) if (t.full && boxDist(t) < dd + BOX_MARGIN) t.detail?.let { d -> generic.mat4("uModel", t.model); d.draw() }
+            for (t in visible) if (t.full && boxDist(t) < dd + BOX_MARGIN) t.detail?.let { d -> generic.mat4("uModel", t.model); drawCells(d, t.detCells, t, dd) }
         }
         val vd = if (reflection) min(90f, Settings.vegetationDistance) else min(Settings.vegetationDistance, maxDist)
         generic.f("uFadeDist", vd)
@@ -1857,6 +1859,33 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun boxDist(t: GpuTile): Float {
         val dx = max(0f, abs(camX - t.cx) - TILE_SIZE / 2f); val dy = max(0f, abs(camY - t.cy) - TILE_SIZE / 2f)
         return hypot(dx, dy)
+    }
+    /** A chunk mesh, only its sub-cells (see SubCells) that are inside the view and nearer than `fadeDist` (their
+     *  exact bounds: a triangle past it is dithered out entirely by the shader, one outside the view is clipped
+     *  anyway), so nothing visible changes. Neighbouring cells are merged into one draw. Uses the planes of the
+     *  current setPlanes(). */
+    private fun drawCells(m: Mesh, c: SubCells?, t: GpuTile, fadeDist: Float) {
+        if (c == null || !Bench.on("cells")) { m.draw(); return }
+        var runFirst = 0; var runCount = 0
+        for (i in 0 until SubCells.N * SubCells.N) {
+            val n = c.count[i]; if (n == 0) continue
+            val b = i * 6
+            val x0 = t.ox + c.box[b]; val y0 = t.oy + c.box[b + 1]; val z0 = c.box[b + 2]
+            val x1 = t.ox + c.box[b + 3]; val y1 = t.oy + c.box[b + 4]; val z1 = c.box[b + 5]
+            var show = true
+            if (fadeDist < Float.MAX_VALUE) {
+                val dx = max(0f, max(x0 - camX, camX - x1)); val dy = max(0f, max(y0 - camY, camY - y1))
+                show = dx * dx + dy * dy < (fadeDist + 1f) * (fadeDist + 1f)
+            }
+            if (show) {
+                val hx = (x1 - x0) * 0.5f; val hy = (y1 - y0) * 0.5f; val hz = (z1 - z0) * 0.5f
+                show = sphereVisible(x0 + hx, y0 + hy, z0 + hz, sqrt(hx * hx + hy * hy + hz * hz) + 0.5f)
+            }
+            if (!show) continue
+            if (runCount > 0 && runFirst + runCount == c.first[i]) runCount += n
+            else { if (runCount > 0) m.drawRange(runFirst, runCount); runFirst = c.first[i]; runCount = n }
+        }
+        if (runCount > 0) m.drawRange(runFirst, runCount)
     }
     private fun mooredDist() = min(Settings.detailDistance, if (Settings.simple) 90f else 230f)
 
