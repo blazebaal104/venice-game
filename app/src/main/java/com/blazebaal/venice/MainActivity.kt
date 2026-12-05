@@ -47,6 +47,8 @@ class MainActivity : Activity(), GameActions {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Settings.load(this)
         Bench.init(this, intent)
+        // scripted runs: stray touches (the phone lies on the desk charging) must not open the map or steer
+        if (Bench.active && Bench.drive) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         Controls.screen = Screen.MENU
         if (Settings.liveWeather) Weather.start() else Weather.climateFallback()
         Vaporetti.enabled = Settings.liveVaporetti; Vaporetti.start(this)

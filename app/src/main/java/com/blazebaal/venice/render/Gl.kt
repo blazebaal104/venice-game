@@ -61,10 +61,10 @@ class Mesh(buf: FloatBuffer, val count: Int, stride: Int = 12, layout: IntArray 
         glBindVertexArray(0)
     }
 
-    fun draw() { if (count == 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, 0, count); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += count }
+    fun draw() { if (count == 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, 0, count); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += count; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += count.toLong() }
     fun release() { glDeleteBuffers(1, intArrayOf(vbo), 0); glDeleteVertexArrays(1, intArrayOf(vao), 0) }
     /** vertices first .. first+n only (one section of a model) */
-    fun drawRange(first: Int, n: Int) { if (n <= 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, first, n); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n }
+    fun drawRange(first: Int, n: Int) { if (n <= 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, first, n); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += n.toLong() }
     /** re-upload vertices first .. first+n from data (the same positions in it) */
     fun updateRange(data: FloatArray, first: Int, n: Int) {
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
@@ -257,7 +257,7 @@ class DynMesh(val stride: Int, layout: IntArray, capacityFloats: Int) {
         glBufferSubData(GL_ARRAY_BUFFER, 0, n * 4, buf)
         count = n / stride
     }
-    fun draw(mode: Int) { if (count == 0) return; glBindVertexArray(vao); glDrawArrays(mode, 0, count); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += count }
+    fun draw(mode: Int) { if (count == 0) return; glBindVertexArray(vao); glDrawArrays(mode, 0, count); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += count; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += count.toLong() }
 }
 
 /** Instanced quads: a static 6-vertex corner buffer (location 3) + per-instance data rewritten every frame. */

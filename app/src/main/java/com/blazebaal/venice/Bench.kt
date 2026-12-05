@@ -40,6 +40,11 @@ object Bench {
     /** draw calls / vertices this frame (counted by the Mesh helpers) */
     @JvmField var draws = 0
     @JvmField var verts = 0L
+    /** vertices per category this second (cat() sets the current one) */
+    val CATS = arrayOf("other", "ground", "facade", "facadeLod", "generic", "detail", "veg", "landmarks", "vaporetti", "moored", "boat", "refl")
+    @JvmField var cat = 0
+    @JvmField val catVerts = LongArray(12)
+    fun cat(c: Int) { cat = c }
     /** diagnostics: passes left out (bench_skip=water,sky,ground,facade,generic,detail,veg,landmarks,boats,moored,refl,post,grass,gulls,fx) */
     @JvmField var skip = HashSet<String>()
     fun on(pass: String) = skip.isEmpty() || pass !in skip
@@ -238,6 +243,8 @@ object Bench {
             val ff = max(1, secN)
             Log.i(TAG, "  cpu/pass " + SEC.indices.joinToString(" ") { String.format(java.util.Locale.US, "%s=%.2f", SEC[it], cpuSecAcc[it] / ff) })
             cpuSecAcc.fill(0.0)
+            Log.i(TAG, "  kverts/cat " + CATS.indices.joinToString(" ") { "${CATS[it]}=${catVerts[it] / ff / 1000}" })
+            catVerts.fill(0)
             secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secVerts = 0; secStart = end
             if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) { summary(end); phIdx++; startPhase(end) }
         }
