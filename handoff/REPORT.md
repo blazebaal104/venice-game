@@ -3,7 +3,7 @@ status: done
 last-inbox-id: 3
 tested commit: 1bc6cd5 (+ bench commits 5af61bf, 5d1b6f4)   device: Samsung Galaxy S21 Ultra SM-G998B (Exynos 2100), Android 15, GL_RENDERER "Mali-G78" (14 cores, driver r38p0), OpenGL ES 3.2, display at 60 Hz
 
-Stopped at 01:35 per inbox 3 (hard stop 01:40). The 10-minute runs were NOT done (no time after the new stop):
+Finished at 01:12 per inbox 3 (hard stop 01:40; phone settings restored, everything pushed). The 10-minute runs were NOT done (no time after the new stop):
 every number below is from 150 s scripted runs (60 s + 60 s phases) on a phone that was already hot.
 
 ## Setup notes (decisions made unattended)
