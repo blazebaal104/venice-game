@@ -283,8 +283,8 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val e = it.next(); val t = e.value
             val d = hypot(t.cx - cx, t.cy - cy)
             if (inHold(t.cx, t.cy)) continue
-            if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++ }
-            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++ }
+            if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++; com.blazebaal.venice.Bench.uploads++ }
+            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++; com.blazebaal.venice.Bench.uploads++ }
         }
         if (hold == null) world.evictFar(cx, cy, rt + 2)
     }
@@ -322,6 +322,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             pending.remove(k)
             tiles[k]?.release()
             tiles[k] = upload(b)
+            com.blazebaal.venice.Bench.uploads++
             version++
             n++
         }

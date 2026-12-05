@@ -1219,6 +1219,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun ensureTargets() {
         if (abs(targetsScale - scale) < 0.001f && targetsSimple == Settings.simple) return
         targetsScale = scale; targetsSimple = Settings.simple
+        Bench.retargets++
         val w = max(64, (width * scale).toInt()); val h = max(64, (height * scale).toInt())
         Bench.drain()
         scene?.release(); refl?.release(); bloomA?.release(); bloomB?.release()
@@ -1686,6 +1687,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val sc = scene!!
         val w = max(32, sc.w / 4); val h = max(32, sc.h / 4)
         reflLow?.let { if (it.w == w && it.h == h) return it; Bench.drain(); it.release() }
+        Bench.retargets++
         return Target(w, h, false, true).also { reflLow = it; reflValid = false }
     }
     /** the mirrored facades (detailed chunks and far ones) for the simple water's reflection */

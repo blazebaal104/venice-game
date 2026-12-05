@@ -45,6 +45,12 @@ object Bench {
     @JvmField var cat = 0
     @JvmField val catVerts = LongArray(12)
     fun cat(c: Int) { cat = c }
+    /** chunks uploaded / render targets re-created this frame (hitch attribution) */
+    @JvmField var uploads = 0
+    @JvmField var retargets = 0
+    private var prevUploads = 0; private var prevRetargets = 0; private var prevCpu = 0.0
+    private val frameSec = DoubleArray(8); private val prevFrameSec = DoubleArray(8)
+    private var hitchUp = 0; private var hitchRt = 0; private var hitchOther = 0; private var hitchLogged = 0L
     /** diagnostics: passes left out (bench_skip=water,sky,ground,facade,generic,detail,veg,landmarks,boats,moored,refl,post,grass,gulls,fx) */
     @JvmField var skip = HashSet<String>()
     fun on(pass: String) = skip.isEmpty() || pass !in skip
@@ -117,7 +123,13 @@ object Bench {
         if (kmh < 2f) stuckT += dt else stuckT = 0f
         if (stuckT > 4f) {
             stuckT = 0f; stuckCount++
-            if (stuckCount >= 2) { stuckCount = 0; Controls.requestRespawn = true; Log.i(TAG, "autopilot: stuck, respawn") }
+            if (stuckCount >= 2) {
+                // a respawn in place lands on the same pier again (round 2: stuck at the start for minutes):
+                // jump to the navigation aim point instead, which lies on the route, i.e. on open water
+                stuckCount = 0
+                if (!ax.isNaN()) { Controls.teleportX = ax; Controls.teleportY = ay; Log.i(TAG, "autopilot: stuck, jump to the route at %.0f,%.0f".format(ax, ay)) }
+                else { Controls.requestRespawn = true; Log.i(TAG, "autopilot: stuck, respawn") }
+            }
             else { reverseT = 2.5f; Log.i(TAG, "autopilot: stuck, backing off") }
         }
         if (kmh > 15f) stuckCount = 0
@@ -189,7 +201,7 @@ object Bench {
     fun sec(i: Int) {
         if (!perf) return
         val now = System.nanoTime()
-        if (curSec >= 0) { val d = (now - secT0) / 1e6; cpuSecAcc[curSec] += d; if (curSec == NS - 1) presentMs += d }
+        if (curSec >= 0) { val d = (now - secT0) / 1e6; cpuSecAcc[curSec] += d; frameSec[curSec] += d; if (curSec == NS - 1) presentMs += d }
         // the query covers the offscreen passes only: one still pending on the window surface crashes the Mali driver
         // when that surface is resized (a mode switch) before the result is read
         if (timerOk == 1 && curQ >= 0 && (i < 0 || i == NS - 1)) { GLES30.glEndQuery(GL_TIME_ELAPSED); curQ = -1 }
@@ -232,7 +244,18 @@ object Bench {
         if (inGame) {
             phN++; phInt += interval; phCpu += cpu
             hist[min(400, (interval * 4).toInt())]++
+            // a long interval belongs to the frame before this one: what did that frame do?
+            if (interval > 22.0) {
+                when { prevRetargets > 0 -> hitchRt++; prevUploads > 0 -> hitchUp++; else -> hitchOther++ }
+                if (end - hitchLogged > 250_000_000L) {
+                    hitchLogged = end
+                    Log.i(TAG, String.format(java.util.Locale.US, "hitch %.1fms: prev frame cpu=%.1fms uploads=%d retargets=%d ", interval, prevCpu, prevUploads, prevRetargets) +
+                        SEC.indices.joinToString(" ") { String.format(java.util.Locale.US, "%s=%.1f", SEC[it], prevFrameSec[it]) })
+                }
+            }
         }
+        prevUploads = uploads; prevRetargets = retargets; prevCpu = cpu; uploads = 0; retargets = 0
+        System.arraycopy(frameSec, 0, prevFrameSec, 0, 8); frameSec.fill(0.0)
         if (end - secStart >= 1_000_000_000L) {
             val t = if (inGame) (end - runStart) / 1e9 else -1.0
             val fps = secN / ((end - secStart) / 1e9)
@@ -250,6 +273,7 @@ object Bench {
         }
     }
     private fun startPhase(now: Long) {
+        hitchUp = 0; hitchRt = 0; hitchOther = 0
         hist.fill(0); phN = 0; phInt = 0.0; phCpu = 0.0; phGpu = 0.0; phGpuN = 0; phStart = now; phT0Temp = temp()
     }
     private fun summary(now: Long) {
@@ -261,7 +285,8 @@ object Bench {
         Log.i(TAG, String.format(java.util.Locale.US,
             "SUMMARY phase=%d secs=%.0f frames=%d avgfps=%.1f low1=%.1f p99=%.2fms cpu=%.2fms gpu=%s simple=%b temp=%.1f->%.1f therm=%d",
             phIdx, secs, phN, phN / secs, 1000.0 / p99, p99, phCpu / phN,
-            if (phGpuN > 0) String.format(java.util.Locale.US, "%.2fms", phGpu / phGpuN) else "n/a", Settings.simple, phT0Temp, temp(), thermal()))
+            if (phGpuN > 0) String.format(java.util.Locale.US, "%.2fms", phGpu / phGpuN) else "n/a", Settings.simple, phT0Temp, temp(), thermal()) +
+            " hitches>22ms: after-upload=$hitchUp after-retarget=$hitchRt other=$hitchOther")
     }
 
     private var tempAt = 0L; private var tempV = 0f
