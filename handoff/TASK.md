@@ -15,10 +15,9 @@ Work only on branch `cc/s21-perf-2`. Never push to `main` (it publishes an updat
   your scripts expect them there). `adb shell setprop persist.log.tag I` before logging, back to `Settings` at the end.
 - Don't `adb kill-server` (the phone comes back "unauthorized").
 
-## This round: the phone is at 96% and the developer is awake
-Charge it properly during the runs if the developer has connected a better charger; always note battery level
-and temperature. Let the phone cool (screen off, 5 min) before each measured run, and start every measurement
-from a cool phone (battery < 36 C) so before/after numbers are comparable.
+## This round: the phone is at 96%, on a charger, actively cooled by a small fan
+No cool-down pauses: run the measurements back to back. Still log battery level, battery temperature and
+thermal status at the start and end of every run, so the numbers can be read correctly.
 
 ## Goal (same as round 1)
 Semplice at a steady 60 fps with >= 30% spare frame time and 1% low >= 55 fps on the Grand Canal route, measured
