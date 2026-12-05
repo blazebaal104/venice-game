@@ -92,7 +92,6 @@ object Bench {
     @Volatile var steer = 0f
     @Volatile var thr = 0f
     private var tpDone = false
-    private var stuckCount = 0; private var stuckX = 0f; private var stuckY = 0f
 
     private fun place(lat: Double, lon: Double) = Places.project(lat, lon, GameState.lat0, GameState.lon0)
 
@@ -108,7 +107,9 @@ object Bench {
             return
         }
         if (!GameState.hasWaypoint()) setLeg(legToAccademia)
-        if (GameState.route != null && GameState.routeLeft < 45f) setLeg(!legToAccademia)
+        // turn round 80 m before the end of a leg: the stops' pontoons are in the last metres
+        if (GameState.route != null && GameState.routeLeft < 80f) setLeg(!legToAccademia)
+        GameState.route?.let { lastRoute = it }
         val ax = GameState.aimX; val ay = GameState.aimY
         var want = 0f
         if (!ax.isNaN()) {
@@ -116,32 +117,69 @@ object Bench {
             while (d > PI) d -= (2 * PI).toFloat(); while (d < -PI) d += (2 * PI).toFloat()
             want = (d * 2.2f).coerceIn(-1f, 1f)
         }
-        if (reverseT > 0f) { reverseT -= dt; thr = -0.6f; steer = -want; return }
+        if (reverseT > 0f) {
+            // backing off, steering away from where the route wants to go (the other way on the second try)
+            reverseT -= dt; thr = -0.6f; steer = (if (tries % 2 == 1) -want else want).let { if (abs(it) < 0.5f) 0.8f * (if (tries % 2 == 1) 1f else -1f) else it }
+            if (reverseT <= 0f) { anchorX = x; anchorY = y; stillT = 0f }
+            return
+        }
         // slow down in the turns
         thr = throttle * (1f - 0.5f * min(1f, abs(want)))
         steer = want
-        if (kmh < 2f) stuckT += dt else stuckT = 0f
-        if (stuckT > 4f) {
-            stuckT = 0f; stuckCount++
-            if (stuckCount == 1) { stuckX = x; stuckY = y }
-            val toWp = hypot(GameState.wpX - x, GameState.wpY - y)
-            if (stuckCount >= 2 && toWp < 160f) {
-                // stuck at the end of a leg (the stop's pontoons): turn round for the other end
-                setLeg(!legToAccademia); reverseT = 2.5f; Log.i(TAG, "autopilot: stuck near the stop, next leg")
-            } else if (stuckCount >= 3) {
-                // a respawn in place lands on the same pier again: start the leg again from its far end
-                stuckCount = 0
-                val p = if (legToAccademia) place(45.43800, 12.33590) else place(45.43195, 12.32893)
-                Controls.teleportX = p[0] - 60f; Controls.teleportY = p[1] - 80f
-                Log.i(TAG, "autopilot: stuck, jump to the start of the leg")
+        // stuck: less than 1 m of movement in 3 s with the throttle on
+        if (hypot(x - anchorX, y - anchorY) > 1f) { anchorX = x; anchorY = y; stillT = 0f } else stillT += dt
+        // real progress since the last recovery clears the tries
+        if (tries > 0 && hypot(x - triesX, y - triesY) > 30f) tries = 0
+        if (stillT >= 3f) {
+            stillT = 0f
+            if (tries == 0) { triesX = x; triesY = y }
+            recoveries++
+            markRecovery()
+            if (tries < 2) {
+                tries++
+                reverseT = 2f
+                Log.i(TAG, "stuck at %.0f,%.0f: try %d, reverse 2 s steering away".format(x, y, tries))
+            } else {
+                tries = 0
+                val p = nextRoutePoint(x, y)
+                if (hypot(GameState.wpX - x, GameState.wpY - y) < 120f) {
+                    // stuck at the end of the leg: on to the other end
+                    setLeg(!legToAccademia)
+                    Log.i(TAG, "stuck at %.0f,%.0f: still stuck after 2 tries, at the end of the leg: next leg".format(x, y))
+                } else if (p != null) {
+                    Controls.teleportX = p[0]; Controls.teleportY = p[1]; teleportHeading = p[2]
+                    Log.i(TAG, "stuck at %.0f,%.0f: still stuck after 2 tries, teleport to the next route waypoint %.0f,%.0f".format(x, y, p[0], p[1]))
+                } else {
+                    // no route (yet): the other end of the canal leg
+                    setLeg(!legToAccademia)
+                    Log.i(TAG, "stuck at %.0f,%.0f: still stuck after 2 tries, no route: next leg".format(x, y))
+                }
             }
-            else { reverseT = 2.5f; Log.i(TAG, "autopilot: stuck, backing off") }
         }
-        // only real progress clears the count (reversing off a wall also reaches 15 km/h)
-        if (stuckCount > 0 && hypot(x - stuckX, y - stuckY) > 40f) stuckCount = 0
+    }
+    /** bench only: a heading for the boat to take with the next teleport (NaN: keep it) */
+    @Volatile var teleportHeading = Float.NaN
+    private var anchorX = 0f; private var anchorY = 0f; private var stillT = 0f
+    private var tries = 0; private var triesX = 0f; private var triesY = 0f
+    private var recoveries = 0
+    private var lastRoute: FloatArray? = null
+
+    /** the first point of the planned route at least 40 m on from the route point nearest the boat, and the
+     *  route's direction there: open water by construction (the planner routes over water) */
+    private fun nextRoutePoint(x: Float, y: Float): FloatArray? {
+        val r = GameState.route ?: lastRoute ?: return null
+        val n = r.size / 2
+        if (n < 2) return null
+        var best = 0; var bd = Float.MAX_VALUE
+        for (i in 0 until n) { val d = hypot(r[i * 2] - x, r[i * 2 + 1] - y); if (d < bd) { bd = d; best = i } }
+        var i = best; var acc = 0f
+        while (i < n - 1 && acc < 40f) { acc += hypot(r[i * 2 + 2] - r[i * 2], r[i * 2 + 3] - r[i * 2 + 1]); i++ }
+        val j = min(i + 1, n - 1); val k = if (j == i) i - 1 else i
+        val h = atan2(r[j * 2 + 1] - r[k * 2 + 1], r[j * 2] - r[k * 2])
+        return floatArrayOf(r[i * 2], r[i * 2 + 1], h)
     }
     private fun setLeg(toAccademia: Boolean) {
-        legToAccademia = toAccademia
+        legToAccademia = toAccademia; lastRoute = null
         val p = if (toAccademia) place(45.43195, 12.32893) else place(45.43800, 12.33590)
         GameState.wpX = p[0]; GameState.wpY = p[1]; GameState.wpName = if (toAccademia) "Accademia" else "Rialto"
     }
@@ -248,11 +286,12 @@ object Bench {
         secN++; secInt += interval; secWorst = max(secWorst, interval); secCpu += cpu; secDraws += draws; secVerts += verts
         if (inGameNow && !inGame) { inGame = true; runStart = end; startPhase(end) }
         if (inGame) {
-            phN++; phInt += interval; phCpu += cpu
-            hist[min(400, (interval * 4).toInt())]++
+            // into the delay line; committed to the phase statistics 3 s later unless a recovery drops it
+            val cls = if (interval <= 22.0) 0 else if (prevRetargets > 0) 2 else if (prevUploads > 0) 1 else 3
+            pending(end, interval, cpu, cls)
+            commit(end - 3_000_000_000L)
             // a long interval belongs to the frame before this one: what did that frame do?
             if (interval > 22.0) {
-                when { prevRetargets > 0 -> hitchRt++; prevUploads > 0 -> hitchUp++; else -> hitchOther++ }
                 if (end - hitchLogged > 250_000_000L) {
                     hitchLogged = end
                     Log.i(TAG, String.format(java.util.Locale.US, "hitch %.1fms: prev frame cpu=%.1fms uploads=%d retargets=%d ", interval, prevCpu, prevUploads, prevRetargets) +
@@ -275,11 +314,45 @@ object Bench {
             Log.i(TAG, "  kverts/cat " + CATS.indices.joinToString(" ") { "${CATS[it]}=${catVerts[it] / ff / 1000}" })
             catVerts.fill(0)
             secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secVerts = 0; secStart = end
-            if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) { summary(end); phIdx++; startPhase(end) }
+            if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) { commit(Long.MAX_VALUE); summary(end); phIdx++; startPhase(end) }
         }
     }
+    // ---- delay line (frames of the last 3 s, not yet in the phase statistics)
+    private const val DL = 1024
+    private val dlT = LongArray(DL); private val dlInt = DoubleArray(DL); private val dlCpu = DoubleArray(DL)
+    private val dlCls = IntArray(DL); private val dlDrop = BooleanArray(DL)
+    private var dlHead = 0; private var dlCount = 0
+    private var dropUntil = 0L; private var droppedFrames = 0L; private var phRecoveries = 0
+    private fun pending(t: Long, interval: Double, cpu: Double, cls: Int) {
+        if (dlCount == DL) commit(Long.MAX_VALUE, 1)
+        val i = (dlHead + dlCount) % DL
+        dlT[i] = t; dlInt[i] = interval; dlCpu[i] = cpu; dlCls[i] = cls; dlDrop[i] = t < dropUntil
+        dlCount++
+    }
+    /** frames up to time `upTo` (at most `max` of them) into the phase statistics */
+    private fun commit(upTo: Long, max: Int = Int.MAX_VALUE) {
+        var n = 0
+        while (dlCount > 0 && n < max && dlT[dlHead] <= upTo) {
+            if (dlDrop[dlHead]) droppedFrames++
+            else {
+                val interval = dlInt[dlHead]
+                phN++; phInt += interval; phCpu += dlCpu[dlHead]
+                hist[min(400, (interval * 4).toInt())]++
+                when (dlCls[dlHead]) { 1 -> hitchUp++; 2 -> hitchRt++; 3 -> hitchOther++ }
+            }
+            dlHead = (dlHead + 1) % DL; dlCount--; n++
+        }
+    }
+    /** a stuck recovery now: the 2.5 s before it and the 2.5 s after it don't count */
+    private fun markRecovery() {
+        val now = System.nanoTime()
+        for (k in 0 until dlCount) { val i = (dlHead + k) % DL; if (dlT[i] >= now - 2_500_000_000L) dlDrop[i] = true }
+        dropUntil = now + 2_500_000_000L
+        phRecoveries++
+    }
+
     private fun startPhase(now: Long) {
-        hitchUp = 0; hitchRt = 0; hitchOther = 0
+        hitchUp = 0; hitchRt = 0; hitchOther = 0; droppedFrames = 0; phRecoveries = 0
         hist.fill(0); phN = 0; phInt = 0.0; phCpu = 0.0; phGpu = 0.0; phGpuN = 0; phStart = now; phT0Temp = temp()
     }
     private fun summary(now: Long) {
@@ -290,9 +363,9 @@ object Bench {
         val secs = (now - phStart) / 1e9
         Log.i(TAG, String.format(java.util.Locale.US,
             "SUMMARY phase=%d secs=%.0f frames=%d avgfps=%.1f low1=%.1f p99=%.2fms cpu=%.2fms gpu=%s simple=%b temp=%.1f->%.1f therm=%d",
-            phIdx, secs, phN, phN / secs, 1000.0 / p99, p99, phCpu / phN,
+            phIdx, secs, phN, if (phInt > 0) phN * 1000.0 / phInt else 0.0, 1000.0 / p99, p99, phCpu / phN,
             if (phGpuN > 0) String.format(java.util.Locale.US, "%.2fms", phGpu / phGpuN) else "n/a", Settings.simple, phT0Temp, temp(), thermal()) +
-            " hitches>22ms: after-upload=$hitchUp after-retarget=$hitchRt other=$hitchOther")
+            " hitches>22ms: after-upload=$hitchUp after-retarget=$hitchRt other=$hitchOther stuck-recoveries=$phRecoveries dropped-frames=$droppedFrames")
     }
 
     private var tempAt = 0L; private var tempV = 0f

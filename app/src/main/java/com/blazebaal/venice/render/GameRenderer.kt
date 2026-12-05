@@ -1444,6 +1444,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!Controls.teleportX.isNaN()) {
             boat.x = Controls.teleportX; boat.y = Controls.teleportY; boat.surge = 0f; boat.sway = 0f
             Controls.teleportX = Float.NaN; Controls.teleportY = Float.NaN
+            if (!Bench.teleportHeading.isNaN()) { boat.heading = Bench.teleportHeading; Bench.teleportHeading = Float.NaN; boat.yawRate = 0f }
             findWater(true); camX = boat.x - 9f; camY = boat.y
         }
         updateAtmosphere(dt)
