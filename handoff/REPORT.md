@@ -1,7 +1,20 @@
 # Report (round 2)
-status: in-progress
-last-inbox-id: 6
-tested commit: f1cd21d (+ bench commits); baseline = main ef5c0e7 with the same bench (changes switched off)   device: Samsung Galaxy S21 Ultra SM-G998B, Android 15, Mali-G78 r38p0, display 60 Hz, on a charger with a fan
+status: done
+last-inbox-id: 7
+tested commit: f6735b8 (+ bench commits); baseline = main ef5c0e7 with the same bench (changes switched off)   device: Samsung Galaxy S21 Ultra SM-G998B, Android 15, Mali-G78 r38p0, display 60 Hz, on a charger with a fan
+
+## Summary (15:05)
+- **Realistica on the Grand Canal route, capped as players get it (Battery Saver off): 23.7 / 26.4 fps**, from
+  14.4 / 17.3 fps on main today (and 12.7-15.2 in round 1). Not 60. See the table and "the two things".
+- Committed, each A/B'd in one run with screenshots: detail/generic sub-cells (696bf60), nearest chunks first
+  (d5a3476), water grid drawn only in view (f1cd21d), Realistica facade LOD 70 m with a dithered crossfade
+  (32e3bef, inbox 7), Realistica dynamic resolution down to 75 % (f6735b8, inbox 7).
+- Not reached because: this phone's GPU is thermally capped (403-730 MHz under load even with the fan; Battery
+  Saver, which was ON, caps it at 403 MHz). 60 fps needs ~8-12 ms of GPU work per frame at 858 MHz; Realistica
+  now needs ~25-33 ms (was ~48 on the route).
+- Semplice: 58.5 / 57.4 fps capped, 1% low 30-48 (hitches; fixes written, not measured - next round).
+- Phone restored at 15:02: timeout 30 s, stay-on off, auto brightness, log tag `Settings`, **Battery Saver ON
+  again** (as found), game stopped.
 
 ## Inbox 3: the stuck autopilot (what happened)
 - 13:10 start. The phone was "unauthorized" in adb for ~2 min (USB debugging prompt), then fine; no adb restart.
@@ -96,7 +109,8 @@ said. Battery level / battery temperature / thermal status at start -> end of ea
 | Realistica, uncapped, Battery Saver just switched OFF, GPU still thermally capped at 403 MHz (14:13) | 14.4 / 16.2 | 10.0 | 4.2 M | 401 MHz (99%) | 20.5 / 13.9 ms | 80% 32.5 C th1 -> 80% 31.9 C th1 |
 | Realistica, uncapped, **before** (cells+sort off), 14:20 | 14.4 / 17.3 | 10.0 / 11.1 | 5.9 M | 666 MHz (99%) | 23.4 / 15.2 ms | 79% 33.2 C th1 -> 77% 34.6 C th2 |
 | Realistica, uncapped, **after** (d5a3476), 14:22 | **19.4 / 20.4** | 10.3 / 14.6 | 4.0 M | 642 MHz (99%) | 19.2 / 14.3 ms | 77% 34.6 C th2 -> 76% 35.0 C th2 |
-| Realistica, uncapped, **final** (f1cd21d, + water culling), 14:46 | 15.2 / 18.6 | 10.0 | 4.4 M | 472 MHz (99%) | 18.9 / 13.0 ms | 71% 32.7 C th1 -> 71% 31.8 C th0 |
+| **Realistica, capped as players get it, final (f6735b8: + facade LOD + dynamic res, ran at 0.75), 14:57** | **23.7 / 26.4** | 10.0 | 4.2 M | 728 MHz (98%) | 16.7 / 14.3 ms | 68% 31.8 C th0 -> 67% 34.7 C th2 |
+| Realistica, uncapped, f1cd21d (+ water culling), 14:46 | 15.2 / 18.6 | 10.0 | 4.4 M | 472 MHz (99%) | 18.9 / 13.0 ms | 71% 32.7 C th1 -> 71% 31.8 C th0 |
 
 The route fps swing with the GPU clock the phone allows at that moment (472-666 MHz averages here), so compare
 the clock-independent **GPU work per frame at 858 MHz** (busy x clock / 858 / fps) for the same route:
@@ -131,6 +145,22 @@ dynamic resolution never engages (HUD: "100%").
   the same picture with 290 k fewer vertices (helps vertex-bound views and weaker GPUs).
 - Together on the route (Realistica, uncapped): **14.4 / 17.3 -> 19.4 / 20.4 fps** with sub-cells + sort at
   a similar GPU clock; GPU work per frame 48 -> 37 -> 32.5 ms@858 with the water culling.
+- **32e3bef - Realistica facade LOD (inbox 7 #1)**: the full procedural facade shader within ~70 m, the light
+  (Semplice) facade shader beyond, crossfaded with a per-pixel dither over 15 m: both shaders compute the same
+  dithered threshold and discard on opposite sides, so every pixel is drawn by exactly one (no line, no gap).
+  Chunks entirely past the band skip the full pass. Reflection unchanged. Held view: GPU work 29.4 -> 26.9 ms@858
+  (-8.5 %), frame 62.9 -> 57.9 ms. Shots `real_faclod_before/after.png` (walls 20-300 m in view): the far
+  palazzi are a little flatter; no visible band. Screenshots at fixed 30/70/150 m from one wall were not taken
+  (time); the held view has walls at all those distances.
+- **f6735b8 - Realistica dynamic resolution 75-100 % (inbox 7 #3)**: a fixed "Risoluzione" pinned min = max;
+  now Realistica may go down to 75 % of it (High/Balanced floor 0.85/0.8 -> 0.75). Held view 100 % vs 75 %:
+  GPU work 38.5 -> 31.1 ms@858 (-19 %), frame 49.1 -> 36.2 ms. On the route it sat at 0.75 all the time
+  (still below 60). Shots `real_res_100.png` / `real_res_75.png`. The settings page still calls it a fixed
+  resolution - the label may want "max".
+- Inbox 7 #2 (reflection: far LOD past 80 m + redraw every 2nd frame while moving): written and A/B'd at the
+  held view: 27.6 -> 28.8 ms (no gain there; the half-rate part only acts while moving, which the held A/B
+  cannot show and there was no time for a route A/B). Reverted per "measure before keeping"; next round: route A/B.
+- Inbox 7 #4 (near water grid LOD) and the Semplice hitch fixes: not done (time); described above / below.
 - Bench only (inert in normal play): pass switches, pass-cost cycle, uncap, scale lock, GPU-work A/B script
   (`tools/bench/ab.sh <name> <mode> <switch> [scale]`), autopilot fix (inbox 3), hitch attribution log.
 
@@ -181,6 +211,9 @@ same).
 
 ## Screenshots
 `handoff/shots/r2/` (1280 px):
+- `route_final_real_a/b.png`: final state on the route (Realistica at 0.75 scale, facade LOD): a vaporetto
+  close up (the requested close-up) and the Grand Canal.
+- `real_faclod_before/after.png`, `real_res_100/75.png`, `real_wcull_before/after.png`: the later changes.
 - `cycle_view.png`: the held view used for every A/B (Rialto stop, facing the bridge).
 - `real_cells_before/after.png`, `real_sort_before/after.png`: each committed change off/on, same spot, same run
   (taken 3 s into each A/B step) - no visible difference.
@@ -189,7 +222,10 @@ same).
   (hour forced with bench_hour; the HUD clock shows the real time.)
 
 ## Open problems / ideas for the next round
-1. Decide what Realistica may change to reach 60 on this phone (see "What 60 fps in Realistica would cost"):
+0. Still short of 60 after inbox 7 (23.7 / 26.4 fps capped). Next levers by measured size: the light facades
+   from nearer (e.g. 40 m: the "faclow everywhere" lever was -45 %), the reflection at half rate while moving
+   (route A/B), the near water grid LOD, and the vertex format.
+1. (done in part via inbox 7) Decide what Realistica may change to reach 60 on this phone (see "What 60 fps in Realistica would cost"):
    the only big levers are the facade shader by distance (full procedural walls only near the boat, the light
    one beyond ~60-80 m: ~-45% GPU if it were everywhere) and resolution (fixed 100 % today; Realistica's dynamic
    floor 0.85 is never used with that setting). Next round: a facade LOD by distance with A/B screenshots at
