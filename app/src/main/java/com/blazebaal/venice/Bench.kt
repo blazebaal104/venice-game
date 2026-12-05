@@ -54,6 +54,27 @@ object Bench {
     /** diagnostics: passes left out (bench_skip=water,sky,ground,facade,generic,detail,veg,landmarks,boats,moored,refl,post,grass,gulls,fx) */
     @JvmField var skip = HashSet<String>()
     fun on(pass: String) = skip.isEmpty() || pass !in skip
+    /** no frame cap: swap interval 0 and no limiter sleep (headroom measurement) */
+    @Volatile var uncap = false
+    /** fixed internal resolution scale (NaN: the dynamic one) */
+    @Volatile var scaleLock = Float.NaN
+    /** pass-cost cycle: the boat holds still, each listed pass is switched off in turn for 6 s (all on first) */
+    private var cycle: List<String> = emptyList()
+    private var cycIdx = -1; private var cycT0 = 0L; private var cycN = 0; private var cycInt = 0.0; private var cycCpu = 0.0; private var cycRound = 0
+    val holding get() = cycle.isNotEmpty()
+    private fun cycleStep(now: Long, interval: Double, cpu: Double) {
+        if (cycIdx < 0) { cycIdx = 0; cycT0 = now; skip = HashSet(); return }
+        val el = (now - cycT0) / 1e9
+        if (el > 2.0) { cycN++; cycInt += interval; cycCpu += cpu }
+        if (el >= 6.0) {
+            val name = if (cycIdx == 0) "none" else cycle[cycIdx - 1]
+            if (cycN > 0) Log.i(TAG, String.format(java.util.Locale.US, "CYCLE round=%d off=%s frame=%.2fms fps=%.1f cpu=%.2fms frames=%d temp=%.1f therm=%d",
+                cycRound, name, cycInt / cycN, 1000.0 * cycN / cycInt, cycCpu / cycN, cycN, temp(), thermal()))
+            cycIdx++; if (cycIdx > cycle.size) { cycIdx = 0; cycRound++ }
+            skip = if (cycIdx == 0) HashSet() else hashSetOf(cycle[cycIdx - 1])
+            cycT0 = now; cycN = 0; cycInt = 0.0; cycCpu = 0.0
+        }
+    }
 
     fun init(ctx: Context, i: Intent?) {
         if (i == null || !i.hasExtra("bench_perf") && !i.hasExtra("bench_mode") && !i.hasExtra("bench_start")) return
@@ -66,6 +87,9 @@ object Bench {
         gpuQueries = i.getBooleanExtra("bench_gpuq", false)
         i.getStringExtra("bench_throttle")?.toFloatOrNull()?.let { throttle = it }
         i.getStringExtra("bench_skip")?.let { s -> skip = s.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toHashSet() }
+        uncap = i.getBooleanExtra("bench_uncap", false)
+        i.getStringExtra("bench_scale")?.toFloatOrNull()?.let { scaleLock = it }
+        i.getStringExtra("bench_cycle")?.let { s -> cycle = s.split(",").map { it.trim() }.filter { it.isNotEmpty() } }
         i.getStringExtra("bench_phases")?.let { s -> phases = s.split(",").mapNotNull { it.trim().toIntOrNull() }.toIntArray() }
         appCtx = ctx.applicationContext
         // the mode before the GL surface exists (its size depends on it)
@@ -103,6 +127,7 @@ object Bench {
             val r = place(45.43800, 12.33590)        // Ponte di Rialto
             // start a little south-west of the bridge, on the canal
             Controls.teleportX = r[0] - 60f; Controls.teleportY = r[1] - 80f
+            teleportHeading = atan2(80f, 60f)          // facing the bridge: the same view every run
             setLeg(true)
             return
         }
@@ -117,6 +142,7 @@ object Bench {
             while (d > PI) d -= (2 * PI).toFloat(); while (d < -PI) d += (2 * PI).toFloat()
             want = (d * 2.2f).coerceIn(-1f, 1f)
         }
+        if (holding) { thr = 0f; steer = 0f; return }
         if (reverseT > 0f) {
             // backing off, steering away from where the route wants to go (the other way on the second try)
             reverseT -= dt; thr = -0.6f; steer = (if (tries % 2 == 1) -want else want).let { if (abs(it) < 0.5f) 0.8f * (if (tries % 2 == 1) 1f else -1f) else it }
@@ -285,6 +311,7 @@ object Bench {
         if (secStart == 0L) secStart = end
         secN++; secInt += interval; secWorst = max(secWorst, interval); secCpu += cpu; secDraws += draws; secVerts += verts
         if (inGameNow && !inGame) { inGame = true; runStart = end; startPhase(end) }
+        if (inGame && cycle.isNotEmpty()) cycleStep(end, interval, cpu)
         if (inGame) {
             // into the delay line; committed to the phase statistics 3 s later unless a recovery drops it
             val cls = if (interval <= 22.0) 0 else if (prevRetargets > 0) 2 else if (prevUploads > 0) 1 else 3
