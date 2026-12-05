@@ -233,6 +233,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     companion object {
         const val ROUTES = "Le rotte dei vaporetti"
+        /** metres a chunk's detail may stick out past its square */
+        const val BOX_MARGIN = 24f
         /** light scale in "Semplice" (8-bit scene): keeps a sunlit facade well under 1.0 */
         const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
@@ -1633,10 +1635,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         } else reflAge++
 
         // ---- main HDR scene: opaque first, then the sky only where nothing covers it (early depth rejection)
-        Bench.sec(2)
+        Bench.cat(0); Bench.sec(2)
         sc.bind()
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawOpaque(vp, ident, -1000f, drawDist, bm, false)
+        Bench.cat(0)
         Bench.sec(3)
         if (Bench.on("grass")) drawGrass(vp)
         if (Bench.on("gulls")) drawGulls(vp)
@@ -1689,7 +1692,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawFacadeMirror(vp: FloatArray, maxDist: Float) {
         val pv = Mat4.mul(vp, mirror)
         setPlanes(pv)
-        facadeLow.use(); common(facadeLow, vp, mirror, -0.05f, false)
+        Bench.cat(11); facadeLow.use(); common(facadeLow, vp, mirror, -0.05f, false)
         for (t in streamer.tiles.values) {
             if (hypot(t.cx - camX, t.cy - camY) > maxDist + 182 || !inFrustum(pv, t.ox, t.oy)) continue
             val m = (if (t.full) t.facade else t.lod) ?: continue
@@ -1735,6 +1738,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         visible.clear()
         for (t in streamer.tiles.values) if (hypot(t.cx - camX, t.cy - camY) < maxDist + 182 && inFrustum(pv, t.ox, t.oy)) visible.add(t)
         // ground: full shader on the detailed chunks (unless "Semplice"), the cheap one on the far ones
+        Bench.cat(if (reflection) 11 else 1)
         if (!reflection && Bench.on("ground")) {
             for (pass in 0..1) {
                 val gp = if (pass == 0) ground else groundLow
@@ -1753,6 +1757,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         }
         facade.use(); common(facade, vp, mir, clipZ, !reflection)
+        if (!reflection) Bench.cat(2)
         if (Bench.on("facade")) for (t in visible) { val m = t.facade ?: continue; facade.mat4("uModel", t.model); m.draw() }
         // the far chunks: plain prisms with the cheap facade shader
         run {
@@ -1760,10 +1765,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             for (t in visible) {
                 if (t.full) continue
                 val m = t.lod ?: continue
-                if (!started) { started = true; facadeLow.use(); common(facadeLow, vp, mir, clipZ, false) }
+                if (!started) { started = true; facadeLow.use(); common(facadeLow, vp, mir, clipZ, false); if (!reflection) Bench.cat(3) }
                 facadeLow.mat4("uModel", t.model); m.draw()
             }
         }
+        if (!reflection) Bench.cat(4)
         generic.use(); common(generic, vp, mir, clipZ, !reflection)
         generic.f("uFadeDist", 0f)
         val genDist = if (reflection) 140f else maxDist
@@ -1773,15 +1779,18 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         // close-up detail (balconies, shutters, sills, chimney pots, antennas) and vegetation: their own, shorter
         // distances, dissolving out with a dither instead of popping
+        if (!reflection) Bench.cat(5)
         if (!reflection && Bench.on("detail")) {
             val dd = min(Settings.detailDistance, maxDist)
             generic.f("uFadeDist", dd)
-            for (t in visible) if (t.full && hypot(t.cx - camX, t.cy - camY) < dd + 182) t.detail?.let { d -> generic.mat4("uModel", t.model); d.draw() }
+            for (t in visible) if (t.full && boxDist(t) < dd + BOX_MARGIN) t.detail?.let { d -> generic.mat4("uModel", t.model); d.draw() }
         }
         val vd = if (reflection) min(90f, Settings.vegetationDistance) else min(Settings.vegetationDistance, maxDist)
         generic.f("uFadeDist", vd)
-        if (Bench.on("veg")) for (t in visible) if (t.full && hypot(t.cx - camX, t.cy - camY) < vd + 182) t.vegetation?.let { v -> generic.mat4("uModel", t.model); v.draw() }
+        if (!reflection) Bench.cat(6)
+        if (Bench.on("veg")) for (t in visible) if (t.full && boxDist(t) < vd + BOX_MARGIN) t.vegetation?.let { v -> generic.mat4("uModel", t.model); v.draw() }
         generic.f("uFadeDist", 0f)
+        if (!reflection) Bench.cat(7)
         stopExtras?.let { generic.mat4("uModel", ident); it.draw() }
         generic.i("uAtlas", 6); generic.i("uSign", 8)
         glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
@@ -1802,6 +1811,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // live ACTV vaporetti (plain-colour materials, no atlas)
         run {
             val vd = if (reflection) 160f else maxDist + 30f
+            if (!reflection) Bench.cat(8)
             for (b in live.visibleBoats) {
                 if (!Bench.on("boats")) break
                 val d = hypot(b.px - camX, b.py - camY)
@@ -1814,10 +1824,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         }
         // boats moored along the quays: full detail up close, the light hull further out and in the reflection
+        if (!reflection) Bench.cat(9)
         if (Bench.on("moored")) moored?.let { mb ->
             mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (reflection) 90f else mooredDist(), if (Settings.simple) 22f else 55f, reflection) { x, y, r -> sphereVisible(x, y, 1.5f, r) }
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }
+        if (!reflection) Bench.cat(10)
         if (!exploded) {
             generic.mat4("uModel", bm)
             boatMesh?.draw()
@@ -1833,6 +1845,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
             glassMesh?.draw()
         }
+    }
+    /** distance from the camera to the nearest point of a chunk's square (0 inside it). Detail and vegetation fade
+     *  out completely at their distance (dithered discard in the shader), so a chunk whose square is entirely past
+     *  it draws nothing visible: skipping it saves the vertex work. The old test (centre within distance + half
+     *  diagonal) let up to four whole chunks of balconies, shutters and antennas through - 1.5 M vertices a frame
+     *  in "Semplice", half of everything drawn. BOX_MARGIN covers props hanging a little over the chunk edge. */
+    private fun boxDist(t: GpuTile): Float {
+        val dx = max(0f, abs(camX - t.cx) - TILE_SIZE / 2f); val dy = max(0f, abs(camY - t.cy) - TILE_SIZE / 2f)
+        return hypot(dx, dy)
     }
     private fun mooredDist() = min(Settings.detailDistance, if (Settings.simple) 90f else 230f)
 
