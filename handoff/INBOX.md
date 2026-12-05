@@ -57,3 +57,20 @@ each as an A/B with screenshots:
 4. Fewer texture fetches: merge the 4-8 fetches into a packed atlas/channel where possible.
 5. Overdraw: you already sort nearest first; also check that water/ground are drawn after opaque facades.
 Commit only what looks the same. Report and push after each.
+
+id: 7
+action: do
+Excellent report. Decision (within TASK.md's goal: "hard to notice in play" is allowed for Realistica):
+apply the levers, in this order, each as its own commit with A/B GPU work + screenshots, stop at 15:30:
+1. Facade LOD by distance: the full procedural facade shader only within ~70 m of the camera, the light
+   (Semplice) facade beyond, with a dithered crossfade over ~15 m so there is no visible line. Screenshots at
+   30 m, 70 m and 150 m from a wall, both states.
+2. Reflection while moving: draw only the chunks' far LOD meshes beyond ~80 m, and redraw every 2nd frame
+   (it already does when still).
+3. Realistica dynamic resolution: let it scale between 75 % and 100 % to hold the fps target (today it is fixed
+   at 100 %).
+4. If time remains: near water grid LOD (keep 0.5 m step only within ~25 m, coarser beyond).
+Then a capped route run in Realistica with Battery Saver OFF for the final numbers, screenshots, and the final
+report with status: done by 15:30. Remember to put Battery Saver back the way you found it (ON).
+Also commit the Semplice hitch fixes you kept outside the repo ONLY if you can A/B them before 15:30; otherwise
+leave them for next round and describe them in the report.
