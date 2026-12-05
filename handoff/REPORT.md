@@ -1,7 +1,7 @@
 # Report (round 2)
-status: waiting
+status: in-progress
 last-inbox-id: 6
-tested commit: d5a3476 (+ bench commits up to 6afb5ba); baseline = main ef5c0e7 with the same bench (changes switched off)   device: Samsung Galaxy S21 Ultra SM-G998B, Android 15, Mali-G78 r38p0, display 60 Hz, on a charger with a fan
+tested commit: f1cd21d (+ bench commits); baseline = main ef5c0e7 with the same bench (changes switched off)   device: Samsung Galaxy S21 Ultra SM-G998B, Android 15, Mali-G78 r38p0, display 60 Hz, on a charger with a fan
 
 ## Inbox 3: the stuck autopilot (what happened)
 - 13:10 start. The phone was "unauthorized" in adb for ~2 min (USB debugging prompt), then fine; no adb restart.
@@ -96,6 +96,11 @@ said. Battery level / battery temperature / thermal status at start -> end of ea
 | Realistica, uncapped, Battery Saver just switched OFF, GPU still thermally capped at 403 MHz (14:13) | 14.4 / 16.2 | 10.0 | 4.2 M | 401 MHz (99%) | 20.5 / 13.9 ms | 80% 32.5 C th1 -> 80% 31.9 C th1 |
 | Realistica, uncapped, **before** (cells+sort off), 14:20 | 14.4 / 17.3 | 10.0 / 11.1 | 5.9 M | 666 MHz (99%) | 23.4 / 15.2 ms | 79% 33.2 C th1 -> 77% 34.6 C th2 |
 | Realistica, uncapped, **after** (d5a3476), 14:22 | **19.4 / 20.4** | 10.3 / 14.6 | 4.0 M | 642 MHz (99%) | 19.2 / 14.3 ms | 77% 34.6 C th2 -> 76% 35.0 C th2 |
+| Realistica, uncapped, **final** (f1cd21d, + water culling), 14:46 | 15.2 / 18.6 | 10.0 | 4.4 M | 472 MHz (99%) | 18.9 / 13.0 ms | 71% 32.7 C th1 -> 71% 31.8 C th0 |
+
+The route fps swing with the GPU clock the phone allows at that moment (472-666 MHz averages here), so compare
+the clock-independent **GPU work per frame at 858 MHz** (busy x clock / 858 / fps) for the same route:
+**before 48 ms -> sub-cells + sort 37 ms -> + water culling 32.5 ms (-32%)**. 60 fps needs ~8-12 ms.
 | Semplice, capped as players get it (limiter + vsync), d5a3476, 14:27 | 58.5 / 57.4 | 40.8 / 29.6 | 1.5 M | 326 MHz (81%) - 5.2 ms@858 | 7.0 / 6.5 ms | 76% 32.5 C th1 -> 76% 30.7 C th0 |
 | Semplice, bench_uncap, d5a3476, 14:30 | 59.4 / 59.7 | 44.4 / 48.2 | 1.6 M | 351 MHz (84%) - 5.8 ms@858 | 6.1 / 5.3 ms | 76% 30.7 C th0 -> 75% 30.6 C th0 |
 
@@ -118,7 +123,14 @@ dynamic resolution never engages (HUD: "100%").
 - **d5a3476 - opaque chunks drawn nearest first** (the hash map order drew far chunks first about half the
   time; the expensive facade shader then ran for walls that nearer walls later covered). Same picture.
   Held view: 42.3 -> 38.5 ms (-9%). Shots: `real_sort_before.png` / `_after.png`.
-- Together on the route (Realistica, uncapped): **14.4 / 17.3 -> 19.4 / 20.4 fps** (+20-35%), see the table.
+- **f1cd21d - water grids drawn block by block (8x8), only the blocks in view.** The near/mid wave grids follow
+  the camera all round it and every vertex runs the wave sum and 5 wake texture reads; the blocks behind and
+  beside the camera were shaded for nothing. Bounds +-4 m (waves, wake) and 1 m sideways (chop): same picture
+  (`real_wcull_before/after.png`). Held view: water+sky+gulls vertices 657 k -> 368 k a frame; timing within
+  that (hot) run's noise (frame 72.4 -> 68.7 ms, GPU work 30.1 -> 31.2 ms@858). Kept because it is exactly
+  the same picture with 290 k fewer vertices (helps vertex-bound views and weaker GPUs).
+- Together on the route (Realistica, uncapped): **14.4 / 17.3 -> 19.4 / 20.4 fps** with sub-cells + sort at
+  a similar GPU clock; GPU work per frame 48 -> 37 -> 32.5 ms@858 with the water culling.
 - Bench only (inert in normal play): pass switches, pass-cost cycle, uncap, scale lock, GPU-work A/B script
   (`tools/bench/ab.sh <name> <mode> <switch> [scale]`), autopilot fix (inbox 3), hitch attribution log.
 
@@ -128,6 +140,8 @@ dynamic resolution never engages (HUD: "100%").
 | facade depth prepass (depth-only facades, then the full shader with LEQUAL, invariant position) | neutral within noise (+-1-2 ms); Mali's forward pixel kill already removes most overdraw once chunks are sorted | reverted |
 | facade shader, same output, less work: constant palette array, Istrian-stone fetch only where stone is (textureGrad), salt/tide noise only below 2.7/1.9 m | GPU work 32.1 -> 34.0 ms@858 (slower: the compiler already skipped that work, the branches cost) | reverted |
 | #1 reflection with the light facade/generic shaders | GPU work 24.56 -> 24.51 ms: the reflection target is 0.42 scale and its cost is mostly vertices, not facade pixels | reverted |
+| #1b reflection: chunks past 90 m mirrored with their far version (lod prisms) | GPU work 40.1 -> 39.5 ms (-1.4%) at the held view (reflection redrawn every 2nd frame there) | reverted (small, and a visible change in the mirror image) |
+| facade meshes split into sub-cells too (only cells in view) | facade vertices 1088 k -> 754 k a frame, GPU work 26.9 -> 27.0 ms: the frame is pixel-bound at this view | reverted (no gain measured) |
 | #2 distance LOD of the wall noise (streaks + mottling replaced by their average past 90-130 m) | 29.91 -> 29.60 ms@858 (-1%) at the held view; risk of a visible change for 1% | reverted |
 | #3 mediump in the facade shader | not tried: the shader's hashes/noise and window patterns run on metre-scale world/UV coordinates (fract(fz/0.07) at 30 m etc.) and need highp; the remaining colour maths is a small share | - |
 | #4 merged texture fetches | not tried (atlas/baker change, too big for the time) | next round |
