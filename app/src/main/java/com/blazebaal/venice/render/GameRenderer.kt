@@ -1435,6 +1435,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         adaptResolution(rawDt.coerceAtMost(0.1f))
         if (!Bench.scaleLock.isNaN()) scale = Bench.scaleLock
+        if (!Bench.on("res70")) scale = 0.7f          // bench: what 70 % internal resolution would give
         ensureTargets()
         val paused = Controls.paused
         // the fatal crash plays in slow motion (the camera cuts keep real time)
@@ -1738,6 +1739,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun drawOpaque(vp: FloatArray, mir: FloatArray, clipZ: Float, maxDist: Float, bm: FloatArray, reflection: Boolean) {
+        // bench: what the light facade shader everywhere would give (bench_skip=faclow)
+        val facade = if (!Bench.on("faclow")) facadeLow else this.facade
         val pv = Mat4.mul(vp, mir)
         setPlanes(pv)
         visible.clear()
