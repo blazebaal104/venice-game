@@ -92,7 +92,7 @@ object Bench {
     @Volatile var steer = 0f
     @Volatile var thr = 0f
     private var tpDone = false
-    private var stuckCount = 0
+    private var stuckCount = 0; private var stuckX = 0f; private var stuckY = 0f
 
     private fun place(lat: Double, lon: Double) = Places.project(lat, lon, GameState.lat0, GameState.lon0)
 
@@ -123,6 +123,7 @@ object Bench {
         if (kmh < 2f) stuckT += dt else stuckT = 0f
         if (stuckT > 4f) {
             stuckT = 0f; stuckCount++
+            if (stuckCount == 1) { stuckX = x; stuckY = y }
             if (stuckCount >= 2) {
                 // a respawn in place lands on the same pier again (round 2: stuck at the start for minutes):
                 // jump to the navigation aim point instead, which lies on the route, i.e. on open water
@@ -132,7 +133,8 @@ object Bench {
             }
             else { reverseT = 2.5f; Log.i(TAG, "autopilot: stuck, backing off") }
         }
-        if (kmh > 15f) stuckCount = 0
+        // only real progress clears the count (reversing off a wall also reaches 15 km/h)
+        if (stuckCount > 0 && hypot(x - stuckX, y - stuckY) > 40f) stuckCount = 0
     }
     private fun setLeg(toAccademia: Boolean) {
         legToAccademia = toAccademia
