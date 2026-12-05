@@ -1,7 +1,7 @@
 # Report (round 2)
-status: in-progress
-last-inbox-id: 5
-tested commit: (baseline) 8478c4f = main ef5c0e7 + bench commits   device: Samsung Galaxy S21 Ultra SM-G998B, Android 15, Mali-G78 r38p0, display 60 Hz, on a charger with a fan
+status: waiting
+last-inbox-id: 6
+tested commit: d5a3476 (+ bench commits up to 6afb5ba); baseline = main ef5c0e7 with the same bench (changes switched off)   device: Samsung Galaxy S21 Ultra SM-G998B, Android 15, Mali-G78 r38p0, display 60 Hz, on a charger with a fan
 
 ## Inbox 3: the stuck autopilot (what happened)
 - 13:10 start. The phone was "unauthorized" in adb for ~2 min (USB debugging prompt), then fine; no adb restart.
@@ -72,11 +72,128 @@ Frame times vary a lot between runs (38-68 ms for the same view) with the phone'
 change below is measured as an A/B inside ONE run (`tools/bench/ab.sh`: the cycle alternates the change on/off
 every 6 s at the held view; 3 rounds averaged) with screenshots of both states taken in that run.
 
-## Performance
-(route runs at the end)
+## The two things that limit Realistica on this phone (read this first)
+1. **Battery Saver was ON** (`settings global low_power=1`, found at 14:10). On this Samsung it caps the GPU at
+   403 MHz of 858 (`/sys/kernel/gpu/gpu_max_clock`). Every Realistica/Semplice number of round 1 and of this
+   round before 14:10 was measured with it on (round 1's "GPU clock held around 340-400 MHz" was this, not heat).
+   I switched it off for the rest of the session (decision: same as screen timeout/brightness - a phone setting
+   changed for the measurements and restored at the end; it is back ON now). Players with Battery Saver on get
+   the 403 MHz numbers.
+2. **Thermal cap even without Battery Saver**: with the fan, under Realistica the GPU heats to 85-89 C and the
+   driver lowers `gpu_max_clock` again (403-676 MHz seen; average 640-670 MHz over a 150 s run, falling as it
+   heats). At idle it reads 858.
+   => **budget**: 60 fps at a sustained ~400-650 MHz means at most ~8-12 ms of GPU work per frame measured at
+   858 MHz. Realistica on the route needs **~24-35 ms** (Semplice ~6). Realistica at 60 fps therefore needs a
+   **3-4x cheaper frame**, which the invisible changes below don't get near (they gave ~25%).
 
-## Changes made
-(filled in as they are committed)
+## Performance (route = autopilot Rialto <-> Accademia on the Grand Canal, 60 s + 60 s, stuck recoveries dropped)
+"GPU" = GPU work per frame expressed at the full 858 MHz (gpu_busy x clock / 858 / fps). Battery Saver OFF unless
+said. Battery level / battery temperature / thermal status at start -> end of each run.
+
+| run | avg fps (phase 1 / 2) | 1% low | vertices/frame | GPU clock avg | CPU (GL thread) | phone start -> end |
+|---|---|---|---|---|---|---|
+| Realistica, uncapped, Battery Saver ON, after changes (14:07) | 13.8 / 15.7 | 10.0 | 4.2 M | 398 MHz (99% busy) | 22.7 / 14.9 ms | 82% 34.1 C th1 -> 82% 31.7 C th1 |
+| Realistica, uncapped, Battery Saver just switched OFF, GPU still thermally capped at 403 MHz (14:13) | 14.4 / 16.2 | 10.0 | 4.2 M | 401 MHz (99%) | 20.5 / 13.9 ms | 80% 32.5 C th1 -> 80% 31.9 C th1 |
+| Realistica, uncapped, **before** (cells+sort off), 14:20 | 14.4 / 17.3 | 10.0 / 11.1 | 5.9 M | 666 MHz (99%) | 23.4 / 15.2 ms | 79% 33.2 C th1 -> 77% 34.6 C th2 |
+| Realistica, uncapped, **after** (d5a3476), 14:22 | **19.4 / 20.4** | 10.3 / 14.6 | 4.0 M | 642 MHz (99%) | 19.2 / 14.3 ms | 77% 34.6 C th2 -> 76% 35.0 C th2 |
+| Semplice, capped as players get it (limiter + vsync), d5a3476, 14:27 | 58.5 / 57.4 | 40.8 / 29.6 | 1.5 M | 326 MHz (81%) - 5.2 ms@858 | 7.0 / 6.5 ms | 76% 32.5 C th1 -> 76% 30.7 C th0 |
+| Semplice, bench_uncap, d5a3476, 14:30 | 59.4 / 59.7 | 44.4 / 48.2 | 1.6 M | 351 MHz (84%) - 5.8 ms@858 | 6.1 / 5.3 ms | 76% 30.7 C th0 -> 75% 30.6 C th0 |
+
+Notes: `bench_uncap` (swap interval 0 + no limiter sleep) does NOT lift the 60 fps on this phone: the driver /
+compositor ignores swap interval 0, so even "uncapped" Semplice shows <= 60 fps. Its headroom is the GPU work:
+~5.5 ms per frame at full clock (the GPU idles down to ~330-350 MHz because that is enough) and 5-7 ms of CPU,
+i.e. ~65% of a 16.7 ms frame free at full clock. The Semplice 1% low (30-48 fps) still has the hitches described
+under inbox 4. Semplice runs had many stuck recoveries (5-6 a minute at the turn-rounds; their frames are
+dropped, the rest counts).
+
+Realistica renders at internal scale 1.00 on this phone: the saved setting "Risoluzione" is a fixed 100 %, so its
+dynamic resolution never engages (HUD: "100%").
+
+## Changes made (each A/B'd in one run at the held Rialto view, same build, change switched on/off every 6 s)
+- **696bf60 - detail and generic meshes split into 64 m sub-cells** at load (triangles sorted by cell on the
+  builder threads, one VBO, exact per-cell bounds); only cells in view, and for detail within the fade distance,
+  are drawn; neighbouring cells merged into one draw. Same picture. Realistica held view: 67.9 -> 64.1 ms
+  (cooler phone: 51.5 -> 45.1 ms); route (with the sort): 5.9 M -> 4.0 M vertices/frame.
+  Shots: `handoff/shots/r2/real_cells_before.png` / `_after.png`.
+- **d5a3476 - opaque chunks drawn nearest first** (the hash map order drew far chunks first about half the
+  time; the expensive facade shader then ran for walls that nearer walls later covered). Same picture.
+  Held view: 42.3 -> 38.5 ms (-9%). Shots: `real_sort_before.png` / `_after.png`.
+- Together on the route (Realistica, uncapped): **14.4 / 17.3 -> 19.4 / 20.4 fps** (+20-35%), see the table.
+- Bench only (inert in normal play): pass switches, pass-cost cycle, uncap, scale lock, GPU-work A/B script
+  (`tools/bench/ab.sh <name> <mode> <switch> [scale]`), autopilot fix (inbox 3), hitch attribution log.
+
+## Tried and reverted (measured, no gain or not the same picture)
+| idea (inbox 6 #) | result | decision |
+|---|---|---|
+| facade depth prepass (depth-only facades, then the full shader with LEQUAL, invariant position) | neutral within noise (+-1-2 ms); Mali's forward pixel kill already removes most overdraw once chunks are sorted | reverted |
+| facade shader, same output, less work: constant palette array, Istrian-stone fetch only where stone is (textureGrad), salt/tide noise only below 2.7/1.9 m | GPU work 32.1 -> 34.0 ms@858 (slower: the compiler already skipped that work, the branches cost) | reverted |
+| #1 reflection with the light facade/generic shaders | GPU work 24.56 -> 24.51 ms: the reflection target is 0.42 scale and its cost is mostly vertices, not facade pixels | reverted |
+| #2 distance LOD of the wall noise (streaks + mottling replaced by their average past 90-130 m) | 29.91 -> 29.60 ms@858 (-1%) at the held view; risk of a visible change for 1% | reverted |
+| #3 mediump in the facade shader | not tried: the shader's hashes/noise and window patterns run on metre-scale world/UV coordinates (fract(fz/0.07) at 30 m etc.) and need highp; the remaining colour maths is a small share | - |
+| #4 merged texture fetches | not tried (atlas/baker change, too big for the time) | next round |
+| #5 water/ground after opaque | already so: ground first (cheap), facades, props, then sky only where nothing covers it, then water | - |
+| Semplice: frame-limiter sleep skipped when the display already runs at the target rate (the sleep sat before the swap and pushed the GPU work late; most Semplice hitches came after 5-8 ms CPU frames); chunk uploads spread over frames (4 MB/frame) | written and building, but not measured after the goal changed to Realistica: taken out of the branch (kept outside the repo) | next round, A/B on Semplice |
+
+## What 60 fps in Realistica would cost (levers measured, NOT applied - the developer's call)
+Held Rialto view, scale 1.00 (the player's setting), one cycle run, GPU work per frame @858 MHz:
+| switched | GPU work | vs all on (35 ms) |
+|---|---|---|
+| all on | 35.2 ms | - |
+| light facade shader (Semplice's) everywhere | 19.4 ms | -45% |
+| 70 % internal resolution | 27.5 ms | -22% |
+| no water pass | 27.0 ms | -23% |
+| no reflection | 29.4 ms | -16% |
+(1-2 steps each: +-10%.) Even the light facades leave ~19 ms@858 = ~30-48 ms at the clocks this phone sustains.
+To reach ~8-12 ms@858 Realistica would need roughly: light facades beyond ~60-80 m (a facade LOD that switches
+shader by distance, with the full procedural one only near the boat) + ~75 % resolution with dynamic scaling
++ the reflection at lower rate/LOD + a cheaper near water grid (0.5 m step = 300 k vertices with the wave
+vertex shader). Each of those changes the look somewhat; I did not commit them (rule: Realistica must look the
+same).
+
+## Inbox 4: frame cap in normal play
+- The phone's display setting is "Standard" (`refresh_rate_mode=0`, `mActiveRenderFrameRate=60`): the panel runs
+  at 60 Hz, so with the normal swap (interval 1) no frame above 60 fps can be shown, and the game's own limiter
+  (GameRenderer, sleep to 1/fpsTarget) also holds 60. Normal play cannot render above 60 here.
+- With "Adaptive" (120 Hz) the game asks the surface for 60 (`setFrameRate(fpsTarget)`) and the same limiter holds
+  60 even if the compositor stays at 120 - not measured (I did not change the phone's display mode).
+- The capped Semplice route run below (bench extras but no `bench_uncap`: limiter and vsync as in normal play)
+  shows the cap: avg fps never above 60. "Uncapped" numbers come only from `bench_uncap` (swap interval 0 + no
+  limiter sleep), which exists only in bench runs.
+- Side finding (Semplice, for a next round): the limiter's sleep sits BEFORE GLSurfaceView's swap, i.e. before
+  the frame goes to the GPU; on a 60 Hz panel (where vsync already holds 60) it delays the GPU work by up to
+  ~10 ms, and most Semplice hitches (22-27 ms frames after only 5-8 ms of CPU work, 85 of 94 in a minute) look
+  like exactly that. Fix written (skip the sleep when the display rate <= target, glFlush before sleeping
+  otherwise) but not measured after the goal changed; see "Tried".
+
+## Screenshots
+`handoff/shots/r2/` (1280 px):
+- `cycle_view.png`: the held view used for every A/B (Rialto stop, facing the bridge).
+- `real_cells_before/after.png`, `real_sort_before/after.png`: each committed change off/on, same spot, same run
+  (taken 3 s into each A/B step) - no visible difference.
+- `route_real_h13_a/b.png`, `route_real_h22_a/b.png`: Realistica on the route after the changes, day and night
+  (lit windows, vaporetti, reflections). `route_simple_h13_a/b.png`, `route_simple_h22_a/b.png`: Semplice.
+  (hour forced with bench_hour; the HUD clock shows the real time.)
 
 ## Open problems / ideas for the next round
-(at the end)
+1. Decide what Realistica may change to reach 60 on this phone (see "What 60 fps in Realistica would cost"):
+   the only big levers are the facade shader by distance (full procedural walls only near the boat, the light
+   one beyond ~60-80 m: ~-45% GPU if it were everywhere) and resolution (fixed 100 % today; Realistica's dynamic
+   floor 0.85 is never used with that setting). Next round: a facade LOD by distance with A/B screenshots at
+   several distances, then 75-85 % dynamic resolution.
+2. The water: ~0.45 M vertices (near grid 0.5 m step, 300 k vertices with the wave vertex shader) and ~5 ms in
+   the pass table; a radial/LOD grid would keep the near waves and cut the vertices.
+3. The reflection: while moving it is redrawn every frame with the whole city out to 260 m (~0.7 M vertices);
+   the light shaders there did not help (vertex-bound), but drawing only the chunks' far LOD (lod meshes) beyond
+   ~80 m in the reflection, or redrawing it every 2nd frame while moving, would.
+4. Vertex format (round 1 idea 2): non-indexed, 48 bytes a vertex, 4 M vertices a frame in Realistica =
+   ~190 MB of vertex reads per frame. Indexed + packed (half positions, int8 normals) would cut that ~3x.
+5. Semplice hitches: the limiter-before-swap fix and the chunk upload spreading are written (kept outside the
+   repo, ready to re-apply); A/B them on Semplice with the route harness (hitch attribution log is in Bench).
+6. Battery Saver caps this phone's GPU at 403 MHz: worth a hint in the game (Realistica at ~14 fps with it on).
+7. Autopilot: 2-6 stuck recoveries a minute at the two turn-rounds (Rialto and Accademia stops). The frames
+   are dropped correctly, but a U-turn manoeuvre (or legs that end in open water) would waste less run time.
+8. `bench_uncap` cannot exceed 60 here (swap interval 0 ignored); headroom must be read from GPU work / CPU ms.
+
+## Phone settings
+Changed for the session: screen timeout 30 min, `svc power stayon true`, brightness manual 40,
+`persist.log.tag I`, Battery Saver OFF (it was ON). All restored at the end (see the end of this file).
