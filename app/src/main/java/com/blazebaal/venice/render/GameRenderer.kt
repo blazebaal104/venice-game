@@ -236,6 +236,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val ROUTES = "Le rotte dei vaporetti"
         /** metres a chunk's detail may stick out past its square */
         const val BOX_MARGIN = 24f
+        /** Realistica: the full facade shader within this distance (m), the light one beyond */
+        const val FACADE_LOD_M = 70f
         /** light scale in "Semplice" (8-bit scene): keeps a sunlit facade well under 1.0 */
         const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
@@ -1797,9 +1799,25 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 }
             }
         }
-        facade.use(); common(facade, vp, mir, clipZ, !reflection)
+        // Realistica facade LOD: the full procedural facade shader only within ~70 m, the light one beyond, crossfaded
+        // with a per-pixel dither over 15 m (each pixel drawn by exactly one of the two)
+        val split = if (!reflection && !Settings.simple && Bench.on("faclod")) FACADE_LOD_M else 0f
+        facade.use(); common(facade, vp, mir, clipZ, !reflection); facade.f("uLodSplit", split)
         if (!reflection) Bench.cat(2)
-        if (Bench.on("facade")) for (t in visible) { val m = t.facade ?: continue; facade.mat4("uModel", t.model); m.draw() }
+        if (Bench.on("facade")) for (t in visible) {
+            val m = t.facade ?: continue
+            if (split > 0f && boxDist(t) > split + 8f + BOX_MARGIN) continue
+            facade.mat4("uModel", t.model); m.draw()
+        }
+        if (split > 0f && Bench.on("facade")) {
+            facadeLow.use(); common(facadeLow, vp, mir, clipZ, false); facadeLow.f("uLodSplit", split)
+            for (t in visible) {
+                val m = t.facade ?: continue
+                if (farDist(t) < split - 8f) continue
+                facadeLow.mat4("uModel", t.model); m.draw()
+            }
+        }
+        facadeLow.use(); facadeLow.f("uLodSplit", 0f)
         // the far chunks: plain prisms with the cheap facade shader
         run {
             var started = false
@@ -1923,6 +1941,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         if (runCount > 0) m.drawRange(runFirst, runCount)
     }
+    /** distance from the camera to the farthest corner of a chunk's square */
+    private fun farDist(t: GpuTile): Float = hypot(abs(camX - t.cx) + TILE_SIZE / 2f, abs(camY - t.cy) + TILE_SIZE / 2f)
     private fun mooredDist() = min(Settings.detailDistance, if (Settings.simple) 90f else 230f)
 
     private fun drawWater(vp: FloatArray, r: Target) {
