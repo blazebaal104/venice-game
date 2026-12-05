@@ -148,8 +148,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             groundQuad = Mesh(floatArrayOf(0f, 0f, 0f, 256f, 0f, 0f, 256f, 256f, 0f, 0f, 0f, 0f, 256f, 256f, 0f, 0f, 256f, 0f), 3, intArrayOf(3))
             skyTri = Mesh(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f), 2, intArrayOf(2))
             // fine grid around the camera so the wake's mound, hollow and V crests are real geometry, coarser rings outside
-            waterNear = Mesh(waterGrid(56f, 0.5f, 0f), 3, intArrayOf(3))
-            waterMid = Mesh(waterGrid(160f, 2f, 56f), 3, intArrayOf(3))
+            waterNear = Mesh(waterGrid(56f, 0.5f, 0f, 8).also { nearBlocks = lastBlocks }, 3, intArrayOf(3))
+            waterMid = Mesh(waterGrid(160f, 2f, 56f, 8).also { midBlocks = lastBlocks }, 3, intArrayOf(3))
             waterFar = Mesh(waterGrid(1000f, 40f, 160f), 3, intArrayOf(3))
             sprayMesh = InstMesh(8, intArrayOf(3, 3, 2), Effects.MAX_P)
             wake = WakeGpu(skyTri!!)
@@ -1034,15 +1034,45 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val CAM_R = 0.75f
     private var camArm = 1f; private var camLift = 0f; private var camTouchT = -100f
 
-    private fun waterGrid(half: Float, step: Float, hole: Float): FloatArray {
+    /** The quads of a water grid, written block by block (`blocks` x `blocks` blocks) so the blocks outside the
+     *  view can be skipped (drawGrid); lastBlocks gets each block's first vertex, vertex count and bounds. */
+    private fun waterGrid(half: Float, step: Float, hole: Float, blocks: Int = 1): FloatArray {
         val n = (2 * half / step).toInt()
         val out = FloatArray(n * n * 18); var o = 0
-        for (j in 0 until n) for (i in 0 until n) {
-            val x0 = -half + i * step; val y0 = -half + j * step; val x1 = x0 + step; val y1 = y0 + step
-            if (hole > 0 && x0 >= -hole && x1 <= hole && y0 >= -hole && y1 <= hole) continue
-            for (v in floatArrayOf(x0, y0, x1, y0, x1, y1, x0, y0, x1, y1, x0, y1).toList().chunked(2)) { out[o++] = v[0]; out[o++] = v[1]; out[o++] = 0f }
+        val first = IntArray(blocks * blocks); val count = IntArray(blocks * blocks); val box = FloatArray(blocks * blocks * 4)
+        val per = (n + blocks - 1) / blocks
+        for (bj in 0 until blocks) for (bi in 0 until blocks) {
+            val b = bj * blocks + bi
+            first[b] = o / 3
+            for (j in bj * per until min(n, (bj + 1) * per)) for (i in bi * per until min(n, (bi + 1) * per)) {
+                val x0 = -half + i * step; val y0 = -half + j * step; val x1 = x0 + step; val y1 = y0 + step
+                if (hole > 0 && x0 >= -hole && x1 <= hole && y0 >= -hole && y1 <= hole) continue
+                for (v in floatArrayOf(x0, y0, x1, y0, x1, y1, x0, y0, x1, y1, x0, y1).toList().chunked(2)) { out[o++] = v[0]; out[o++] = v[1]; out[o++] = 0f }
+            }
+            count[b] = o / 3 - first[b]
+            box[b * 4] = -half + bi * per * step; box[b * 4 + 1] = -half + bj * per * step
+            box[b * 4 + 2] = min(half, -half + (bi + 1) * per * step); box[b * 4 + 3] = min(half, -half + (bj + 1) * per * step)
         }
+        lastBlocks = SubCells(first, count, box)
         return out.copyOf(o)
+    }
+    private var lastBlocks: SubCells? = null
+    private var nearBlocks: SubCells? = null; private var midBlocks: SubCells? = null
+    /** a water grid, only the blocks in view (bounds +-4 m in height for the waves and the wake, 1 m sideways for
+     *  the chop): the blocks behind and beside the camera were vertex-shaded (waves, 5 wake reads) for nothing */
+    private fun drawGrid(m: Mesh?, c: SubCells?, cx: Float, cy: Float) {
+        m ?: return
+        if (c == null || !Bench.on("wcull")) { m.draw(); return }
+        var runFirst = 0; var runCount = 0
+        for (i in c.count.indices) {
+            val n = c.count[i]; if (n == 0) continue
+            val hx = (c.box[i * 4 + 2] - c.box[i * 4]) * 0.5f + 1f; val hy = (c.box[i * 4 + 3] - c.box[i * 4 + 1]) * 0.5f + 1f
+            val x = cx + c.box[i * 4] + hx - 1f; val y = cy + c.box[i * 4 + 1] + hy - 1f
+            if (!sphereVisible(x, y, 0f, sqrt(hx * hx + hy * hy + 16f))) continue
+            if (runCount > 0 && runFirst + runCount == c.first[i]) runCount += n
+            else { if (runCount > 0) m.drawRange(runFirst, runCount); runFirst = c.first[i]; runCount = n }
+        }
+        if (runCount > 0) m.drawRange(runFirst, runCount)
     }
 
     /** Puts the boat on open water: only if it is on land, or (strict) anywhere that is not clear on all sides. */
@@ -1921,8 +1951,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         water.vec2("uRipOff", ripOffX, ripOffY)
         glUniform4f(water.loc("uBoat"), boat.x, boat.y, boat.heading, abs(boat.surge)); glUniform2f(water.loc("uHull"), Boat.HALF_LEN, Boat.HALF_BEAM)
         glUniform2f(water.loc("uScreen"), scene!!.w.toFloat(), scene!!.h.toFloat())
-        water.f("uGridHalf", 1e6f); waterNear?.draw()
-        water.f("uGridHalf", 160f); waterMid?.draw()
+        setPlanes(vp)
+        water.f("uGridHalf", 1e6f); drawGrid(waterNear, nearBlocks, cx, cy)
+        water.f("uGridHalf", 160f); drawGrid(waterMid, midBlocks, cx, cy)
         water.f("uGridHalf", 1f); waterFar?.draw()
     }
 
