@@ -43,3 +43,17 @@ now secondary (keep it at 60). Plan:
 3. One change per commit with before/after fps and a before/after screenshot from the same spot. Keep what
    looks the same; revert what visibly degrades.
 Report progress after each change (status in-progress) so I can follow.
+
+id: 6
+action: do
+Good per-pass table, keep going. Ideas for the facade shader (biggest cost, ~21 ms), in the order I'd try them,
+each as an A/B with screenshots:
+1. Reflection: draw facades with the cheap `facadeLow` shader (it is upside-down, rippled and darkened: the
+   procedural detail can't be seen there anyway).
+2. Distance LOD inside the facade shader: compute the fbm/noise and the extra window/arch/shutter detail only
+   within ~80-120 m (fade by distance, branch on a uniform-free varying), beyond that a flat lit colour + window
+   pattern only.
+3. Precision: mediump for colour/noise maths, highp only for world position and UV (Mali-G78 runs mediump at ~2x).
+4. Fewer texture fetches: merge the 4-8 fetches into a packed atlas/channel where possible.
+5. Overdraw: you already sort nearest first; also check that water/ground are drawn after opaque facades.
+Commit only what looks the same. Report and push after each.
