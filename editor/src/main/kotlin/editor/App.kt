@@ -310,13 +310,17 @@ class App {
             }
         } else if (!overUi && !looking && !lmb) {
             // hover highlight, a few times a second
+            // only when the mouse has moved (the id pass redraws the whole city)
             hoverClock -= dt
-            if (hoverClock <= 0f) { hoverClock = 0.12f; hover = catalog.pick(scene.flat, px.toInt().coerceIn(0, w - 1), py.toInt().coerceIn(0, h - 1))?.first }
+            if (hoverClock <= 0f && (abs(px - hoverX) + abs(py - hoverY) > 2.0)) {
+                hoverClock = 0.1f; hoverX = px; hoverY = py
+                hover = catalog.pick(scene.flat, px.toInt().coerceIn(0, w - 1), py.toInt().coerceIn(0, h - 1))?.first
+            }
         }
         leftWasDown = lmb
     }
     private var leftWasDown = false
-    private var hoverClock = 0f
+    private var hoverClock = 0f; private var hoverX = -1.0; private var hoverY = -1.0
 
     private fun finishDrag() {
         val d = drag ?: return; drag = null

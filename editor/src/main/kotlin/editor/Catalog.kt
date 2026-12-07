@@ -117,17 +117,17 @@ class Catalog(private val scene: Scene) {
     // ---------------------------------------------------------------- geometry (pos + colour), one mesh per tile
     /** prisms for outlines, slabs along polylines; colour per object from `col` (rgba) */
     fun geometry(list: List<Obj>, col: (Obj) -> FloatArray): Mesh {
-        val v = ArrayList<Float>(list.size * 200)
+        val v = FloatList(list.size * 120)
         for (o in list) {
             val c = col(o)
             if (c[3] <= 0f) continue
             shape(o, v, c)
         }
-        val a = v.toFloatArray()
+        val a = v.toArray()
         return Mesh(floatBuffer(if (a.isEmpty()) FloatArray(7 * 3) else a), max(3, a.size / 7), 7, intArrayOf(3, 4))
     }
 
-    private fun shape(o: Obj, v: ArrayList<Float>, c: FloatArray) {
+    private fun shape(o: Obj, v: FloatList, c: FloatArray) {
         fun vert(x: Float, y: Float, z: Float) { v.add(x); v.add(y); v.add(z); v.add(c[0]); v.add(c[1]); v.add(c[2]); v.add(c[3]) }
         fun quad(ax: Float, ay: Float, bx: Float, by: Float, z0: Float, z1: Float) { vert(ax, ay, z0); vert(bx, by, z0); vert(bx, by, z1); vert(ax, ay, z0); vert(bx, by, z1); vert(ax, ay, z1) }
         val p = o.outline; val n = p.size / 2
@@ -319,4 +319,11 @@ class Catalog(private val scene: Scene) {
         fun o(px: Float, py: Float, qx: Float, qy: Float, rx: Float, ry: Float) = sign((qx - px) * (ry - py) - (qy - py) * (rx - px))
         return o(ax, ay, bx, by, cx, cy) != o(ax, ay, bx, by, dx, dy) && o(cx, cy, dx, dy, ax, ay) != o(cx, cy, dx, dy, bx, by)
     }
+}
+
+/** a growable float array (no boxing: the picking meshes hold millions of floats) */
+class FloatList(cap: Int = 1024) {
+    private var a = FloatArray(max(16, cap)); var size = 0; private set
+    fun add(f: Float) { if (size == a.size) a = a.copyOf(a.size * 2); a[size++] = f }
+    fun toArray() = a.copyOf(size)
 }
