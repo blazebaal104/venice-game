@@ -1,0 +1,46 @@
+// Venice map editor (Windows): the game's own core + renderer on desktop OpenGL (LWJGL), ImGui panels, and a live
+// co-working link (Cloudflare room) that Claude reaches through MCP.
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+    application
+}
+
+kotlin { jvmToolchain(17) }
+
+val shared = "../app/src/main/java/com/blazebaal/venice"
+sourceSets {
+    main {
+        // the game's own code, unchanged: map data, meshing, the fleet, the GL helpers and shaders
+        kotlin.srcDir("$shared/core")
+        kotlin.srcDir("$shared/render")
+        kotlin.srcDir("$shared/live")
+        kotlin.exclude("**/GameRenderer.kt", "**/MenuScene.kt", "**/Gulls.kt", "**/Rain.kt", "**/MarshGrass.kt", "**/WakeGpu.kt")
+    }
+}
+
+val lwjgl = "3.3.4"
+val imgui = "1.86.11"
+val natives = listOf("natives-windows", "natives-linux")
+dependencies {
+    implementation(platform("org.lwjgl:lwjgl-bom:$lwjgl"))
+    for (m in listOf("lwjgl", "lwjgl-glfw", "lwjgl-opengl")) {
+        implementation("org.lwjgl:$m")
+        for (n in natives) runtimeOnly("org.lwjgl:$m::$n")
+    }
+    implementation("io.github.spair:imgui-java-binding:$imgui")
+    implementation("io.github.spair:imgui-java-lwjgl3:$imgui")
+    runtimeOnly("io.github.spair:imgui-java-natives-windows:$imgui")
+    runtimeOnly("io.github.spair:imgui-java-natives-linux:$imgui")
+    implementation("org.json:json:20240303")
+}
+
+application {
+    mainClass.set("editor.MainKt")
+    applicationDefaultJvmArgs = listOf("-Xmx3g")
+}
+
+// every dependency jar in one folder (CI publishes it so the editor can be built and tested anywhere)
+val copyDeps by tasks.registering(Copy::class) {
+    from(configurations.runtimeClasspath)
+    into(layout.buildDirectory.dir("deps"))
+}

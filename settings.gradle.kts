@@ -8,3 +8,4 @@ dependencyResolutionManagement {
 rootProject.name = "venice-game"
 include(":app")
 include(":baker")
+include(":editor")
