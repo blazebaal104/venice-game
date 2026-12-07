@@ -3,6 +3,8 @@ name: Build APK
 on:
   push:
     branches: [ main ]
+    # the map editor has its own build (editor.yml): its changes don't make a new game version
+    paths-ignore: [ 'editor/**', 'tools/cowork/**', '.github/workflows/editor*.yml', '.github/workflows/map-edits.yml' ]
   pull_request:
   workflow_dispatch:
 

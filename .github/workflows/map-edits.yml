@@ -1,0 +1,36 @@
+name: Approved map edits
+
+# The co-working room keeps the draft approved in the map editor; every 10 minutes this job copies it into the
+# game (app/src/main/assets/map_edits.txt) and, when it changed, builds a new game version (the in-game updater
+# then offers it).
+on:
+  schedule: [ { cron: '*/10 * * * *' } ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the approved draft
+        id: fetch
+        run: |
+          curl -sf https://venice-cowork.perlospam696.workers.dev/room/venice/approved -o approved.txt || exit 0
+          if [ ! -s approved.txt ]; then echo "nothing approved yet"; exit 0; fi
+          touch app/src/main/assets/map_edits.txt
+          if cmp -s approved.txt app/src/main/assets/map_edits.txt; then echo "unchanged"; exit 0; fi
+          cp approved.txt app/src/main/assets/map_edits.txt
+          n=$(grep -vc '^#' app/src/main/assets/map_edits.txt || true)
+          git config user.name "map editor"; git config user.email "editor@users.noreply.github.com"
+          git add app/src/main/assets/map_edits.txt
+          git commit -m "Mappa: $n modifiche approvate nell'editor"
+          git push
+          echo "changed=1" >> "$GITHUB_OUTPUT"
+      - name: Build the game with them
+        if: steps.fetch.outputs.changed == '1'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh workflow run build.yml --ref main

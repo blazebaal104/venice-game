@@ -340,6 +340,19 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         if (hold == null) world.evictFar(cx, cy, rt + 2)
     }
 
+    /** A tile changed (map editor): read it again and mesh it again; the old one stays drawn until the new one is up. */
+    fun rebuild(tx: Int, ty: Int) {
+        if (!map.hasTile(tx, ty)) return
+        world.forget(tx, ty)
+        val k = ty * map.tilesX + tx
+        val full = tiles[k]?.full ?: return
+        pending.add(k)
+        pool.execute {
+            try { val b = buildTile(tx, ty, full); if (b != null) ready.add(b) else retry.add(k) }
+            catch (e: Throwable) { android.util.Log.e("Venice", "rebuild $tx,$ty failed", e); retry.add(k) }
+        }
+    }
+
     /** where to keep loaded besides the camera (x, y), or null */
     var hold: FloatArray? = null
         set(v) { field = v; holdFull.clear(); scanNs = 0L }

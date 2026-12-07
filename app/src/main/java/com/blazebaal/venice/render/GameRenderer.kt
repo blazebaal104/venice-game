@@ -97,11 +97,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // Everything is loaded in small steps spread over frames (the loading screen animates meanwhile and memory never
     // peaks with several big things decoded at once). Effects that fail to build are switched off, never fatal.
     private var bootStep = 0
+    private var mapEdits = MapEdits()
     private var mapBytes: ByteArray? = null
     private val boot: List<Pair<String, () -> Unit>> = listOf(
         "Leggo la mappa di Venezia" to {
             val bytes = ctx.assets.open("venice.map").use { it.readBytes() }
             world = WorldMap(MapData(java.io.ByteArrayInputStream(bytes)))
+            // the approved changes from the map editor (core/MapEdits): tiles, landmarks, bridges, pontoons
+            mapEdits = try { ctx.assets.open("map_edits.txt").bufferedReader().readText().let { MapEdits.parse(it) } } catch (e: Exception) { MapEdits() }
+            if (mapEdits.objects.isNotEmpty()) world.edits = mapEdits
             val map = world.map
             GameState.minX = map.minX; GameState.minY = map.minY; GameState.lat0 = map.lat0; GameState.lon0 = map.lon0
             mapBytes = bytes
@@ -111,7 +115,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val crc = java.util.zip.CRC32().apply { update(mapBytes!!) }.value; mapBytes = null
             // the key no longer has the app build in it: an update keeps the phone's cache unless the mesher changed
             // (and most tiles come pre-baked in the APK anyway)
-            streamer = TileStreamer(world, Settings.renderDistance, TileCache(ctx.filesDir, "${java.lang.Long.toHexString(crc)}-m$MESHER_VERSION", ctx.assets))
+            streamer = TileStreamer(world, Settings.renderDistance, TileCache(ctx.filesDir, "${java.lang.Long.toHexString(crc)}-m$MESHER_VERSION-e${java.lang.Long.toHexString(mapEdits.hash())}", ctx.assets))
         },
         "Compilo gli shader della città" to {
             genericFull = Program(Shaders.STD_VS, Shaders.GENERIC_FS, "generic"); generic = genericFull
@@ -303,7 +307,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (variants.all { it == null }) return
         signTex = loadAtlas("landmarks/actv_signs.png")
         val lines = try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() }
-        val lay = StopLayout.build(lines, world)
+        val lay = StopLayout.build(mapEdits.stopLines(lines), world)
         for (st in lay.stops) {
             val (mesh, atlas, rad) = variants[lens.indexOf(st.len)] ?: continue
             val model = Mat4.mul(Mat4.translation(st.x, st.y, 0f), Mat4.rotZ(st.rot))
@@ -355,13 +359,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // each line: name, world x, world y, rotation (deg); local +X runs along the structure
         val lines = try { ctx.assets.open("landmarks/landmarks.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() }
         val zones = ArrayList<FloatArray>()
-        for (line in lines) {
+        for ((li, line) in lines.withIndex()) {
             if (line.isBlank() || line.startsWith("#")) continue
             val p = line.trim().split(Regex("\\s+"))
-            if (p.size >= 6) zones.add(floatArrayOf(p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), p[4].toFloat(), p[5].toFloat()))
+            // map editor: moved / turned / stretched or removed (lm:<line>)
+            val ed = mapEdits.adjust("lm:$li", p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat()) ?: continue
+            if (p.size >= 6) zones.add(floatArrayOf(ed[0], ed[1], ed[2], p[4].toFloat(), p[5].toFloat()))
             val data = loadMeshData("landmarks/${p[0]}.mesh") ?: continue
-            val x = p[1].toFloat(); val y = p[2].toFloat(); val rot = Math.toRadians(p[3].toDouble()).toFloat()
-            landmarks.add(Landmark(Mesh(data), Mat4.mul(Mat4.translation(x, y, 0f), Mat4.rotZ(rot)), x, y, loadAtlas("landmarks/${p[0]}_atlas.jpg"), far = farOf("landmarks/${p[0]}.mesh"), r = radiusOf(data)))
+            val x = ed[0]; val y = ed[1]; val rot = ed[2]
+            val lmModel = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6]), Mat4.rotZ(rot)), Mat4.identity().also { it[0] = ed[3]; it[5] = ed[4]; it[10] = ed[5] })
+            landmarks.add(Landmark(Mesh(data), lmModel, x, y, loadAtlas("landmarks/${p[0]}_atlas.jpg"), far = farOf("landmarks/${p[0]}.mesh"), r = radiusOf(data, ed[3], ed[4], ed[5])))
             if (p[0] in FleetBake.LANDMARK_BRIDGES) {
                 // a bridge (the Rialto): the camera goes over or under it like the other bridges, boats can't pass
                 // through its stone ends
@@ -383,15 +390,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val own = (ctx.assets.list("bridges") ?: emptyArray()).filter { it.endsWith("_atlas.jpg") && it != "bridges_atlas.jpg" }.associate { it.removeSuffix("_atlas.jpg") to loadAtlas("bridges/$it") }  // models baked on their own sheet
         val g = 1.1f
         val blocks = ArrayList<FloatArray>()
-        for (line in lines) {
+        for ((li, line) in lines.withIndex()) {
             if (line.isBlank() || line.startsWith("#")) continue
             val p = line.trim().split(Regex("\\s+")); if (p.size < 7) continue
             val ms = meshes.getOrPut(p[0]) { loadMeshData("bridges/${p[0]}.mesh")?.let { Triple(Mesh(it), bridgeShape(it), it) } } ?: continue
             val mesh = ms.first
-            val x = p[1].toFloat(); val y = p[2].toFloat(); val rot = Math.toRadians(p[3].toDouble()).toFloat()
-            val sx = p[4].toFloat(); val sy = p[5].toFloat(); val sz = p[6].toFloat()
+            // map editor: moved / turned / stretched or removed (hb:<line>)
+            val ed = mapEdits.adjust("hb:$li", p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), p[4].toFloat(), p[5].toFloat(), p[6].toFloat()) ?: continue
+            val x = ed[0]; val y = ed[1]; val rot = ed[2]
+            val sx = ed[3]; val sy = ed[4]; val sz = ed[5]
             val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz) }
-            val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, 0f), Mat4.rotZ(rot)), sc)
+            val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6]), Mat4.rotZ(rot)), sc)
             landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz)))
             val sh = ms.second
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz), sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))

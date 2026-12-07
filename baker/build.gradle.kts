@@ -16,6 +16,7 @@ val bakeTiles by tasks.registering(JavaExec::class) {
     val out = rootProject.layout.projectDirectory.dir("app/build/generated/baked/tiles").asFile
     args(map.path, out.path)
     inputs.file(map)
+    rootProject.file("app/src/main/assets/map_edits.txt").let { if (it.exists()) inputs.file(it) }
     inputs.dir("../app/src/main/java/com/blazebaal/venice/core")
     inputs.dir("src/main/kotlin")
     outputs.dir(out)

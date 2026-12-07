@@ -16,6 +16,11 @@ import java.util.zip.Deflater
 fun main(args: Array<String>) {
     val map = MapData(File(args[0]).inputStream().buffered(1 shl 16))
     val world = WorldMap(map)
+    // the approved map edits (map editor) are baked in: the tiles in the APK already carry them
+    File(File(args[0]).parentFile, "map_edits.txt").takeIf { it.isFile }?.let { f ->
+        val e = com.blazebaal.venice.core.MapEdits.parse(f.readText())
+        if (e.objects.isNotEmpty()) { world.edits = e; println("map edits: ${e.objects.size} objects") }
+    }
     val out = File(args[1]); out.deleteRecursively(); out.mkdirs()
     val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
     val meshers = ThreadLocal.withInitial { CityMesher() }

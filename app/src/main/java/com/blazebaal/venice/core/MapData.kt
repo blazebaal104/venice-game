@@ -27,6 +27,10 @@ class TileData(
     val piers: List<LineData>,
     val pierPolys: List<PolyData>,
 ) {
+    /** the map editor's ids of what is in this tile, when edits changed the lists (core/MapEdits): buildings,
+     *  points, bridges, piers, pontoons. null = untouched, the id is the index (b:tx:ty:i...) */
+    var ids: Array<List<String>>? = null
+    fun idOf(list: Int, i: Int): String = ids?.get(list)?.getOrNull(i) ?: "${MapEdits.KINDS[list]}:$tx:$ty:$i"
     /** bilinear coverage (0..1) of the barene (salt marsh, vegetation in shallow water) at tile-local metres */
     fun marshAt(lx: Float, ly: Float): Float {
         val m = marsh ?: return 0f

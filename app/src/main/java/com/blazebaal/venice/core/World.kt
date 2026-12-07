@@ -8,13 +8,26 @@ class WorldMap(val map: MapData) {
     private val tiles = HashMap<Int, TileData?>()
     private val lock = Any()
 
+    /** hand edits from the map editor (core/MapEdits), applied to every tile as it is read */
+    @Volatile var edits: MapEdits? = null
+
     fun tile(tx: Int, ty: Int): TileData? {
         if (!map.hasTile(tx, ty)) return null
         val k = ty * map.tilesX + tx
         synchronized(lock) { if (tiles.containsKey(k)) return tiles[k] }
-        val t = map.load(tx, ty)
+        val raw = map.load(tx, ty)
+        val t = raw?.let { r -> edits?.applyTo(r) ?: r }
         synchronized(lock) { tiles[k] = t }
         return t
+    }
+
+    /** the tile as the map file has it, without the edits (the editor needs the originals) */
+    fun original(tx: Int, ty: Int): TileData? = if (map.hasTile(tx, ty)) map.load(tx, ty) else null
+
+    /** forget a tile (its edits changed): it is read again, edits applied, next time it is asked for */
+    fun forget(tx: Int, ty: Int) {
+        val k = ty * map.tilesX + tx
+        synchronized(lock) { tiles.remove(k); pierGeo.remove(k) }
     }
 
     fun tileCoords(x: Float, y: Float) = Pair(floor((x - map.minX) / TILE_SIZE).toInt(), floor((y - map.minY) / TILE_SIZE).toInt())
