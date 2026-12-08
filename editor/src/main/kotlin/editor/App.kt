@@ -530,6 +530,9 @@ class App {
             ImGui.sameLine(); ImGui.text(if (LiveBoats.clockOffset == 0f) "live" else "timetable")
             if (ImGui.button("Light to fleet time")) Layers.hour = (now / 3600f) % 24f
         }
+        ImGui.text("Put up a new stop where you look:")
+        if (ImGui.button("On the water")) putUpHere(true); ImGui.sameLine()
+        if (ImGui.button("On the quay (canopy)")) putUpHere(false)
         tmpF[0] = Layers.drawDistance; if (ImGui.sliderFloat("Distance", tmpF, 300f, 3000f, "%.0f m")) Layers.drawDistance = tmpF[0]
         tmpF[0] = cam.fov; if (ImGui.sliderFloat("Field of view", tmpF, 30f, 100f, "%.0f°")) cam.fov = tmpF[0]
         ImGui.separator()
@@ -567,6 +570,63 @@ class App {
             if (here) ImGui.textColored(1f, 0.8f, 0.2f, 1f, txt) else if (passed) ImGui.textDisabled(txt) else ImGui.text(txt)
         }
     }
+    /** an ACTV stop or a structure put up here: built in code (core/StopBuilder) from these properties */
+    private fun stopPanel(o: Obj, e: ObjEdit) {
+        val id = o.id
+        val built = StopBuilder.isBuilt(e.props)
+        ImGui.separator()
+        if (id.startsWith("st:")) {
+            if (ImGui.checkbox("Build it here (instead of the baked model)", built))
+                session.setProps(id, if (built) StopBuilder.run { mapOf("build" to null, "floating" to null, "len" to null, "width" to null, "height" to null, "roof" to null, "fascia" to null, "cabin" to null, "posts" to null, "deck" to null, "booth" to null, "railing" to null, "open" to null, "signs" to null) } else mapOf("build" to "cabin"), myName, if (built) "put back the baked ${o.name}" else "rebuilt ${o.name}")
+            if (!built) { ImGui.textWrapped("Tick it to change its shape, size and colours."); return }
+        }
+        val sp = StopBuilder.spec(e.props)
+        fun set(k: String, v: String?) = session.setProp(id, k, v, myName)
+        val types = arrayOf("cabin", "canopy", "deck")
+        val ti = ImInt(types.indexOf(sp.build).coerceAtLeast(0))
+        if (ImGui.combo("Type", ti, arrayOf("Waiting room + open end", "Open canopy on posts", "Just the deck"))) set("build", types[ti.get()])
+        if (ImGui.checkbox("Floating pontoon", sp.floating)) set("floating", if (sp.floating) "0" else "1")
+        fun num(label: String, key: String, v: Float, speed: Float, lo: Float, hi: Float) {
+            val a = f1("$id/$key", v)
+            if (!ImGui.isAnyItemActive()) a[0] = v
+            ImGui.dragFloat(label, a, speed, lo, hi, "%.1f")
+            if (ImGui.isItemDeactivatedAfterEdit()) set(key, "%.1f".format(java.util.Locale.ROOT, a[0].coerceIn(lo, hi)))
+        }
+        num("Length (m)", "len", sp.len, 0.1f, 3f, 120f)
+        num("Width (m)", "width", sp.width, 0.05f, 1.5f, 20f)
+        if (sp.build != "deck") num("Height under the roof (m)", "height", sp.height, 0.05f, 2f, 8f)
+        if (sp.build == "cabin") num("Open end (m)", "open", sp.open, 0.1f, 0f, 60f)
+        fun col(label: String, key: String, c: FloatArray) {
+            val a = f3("$id/$key", c)
+            if (!ImGui.isAnyItemActive()) { a[0] = c[0]; a[1] = c[1]; a[2] = c[2] }
+            ImGui.colorEdit3(label, a)
+            if (ImGui.isItemDeactivatedAfterEdit()) set(key, StopBuilder.hex(a))
+        }
+        if (sp.build != "deck") { col("Roof", "roof", sp.roof); col("Band round the roof", "fascia", sp.fascia) }
+        if (sp.build == "cabin") col("Cabin panels", "cabin", sp.cabin)
+        if (sp.build != "deck") col("Posts", "posts", sp.posts)
+        val decks = arrayOf("wood", "steel", "stone")
+        val di = ImInt(decks.indexOf(sp.deck).coerceAtLeast(0))
+        if (ImGui.combo("Deck", di, arrayOf("Wooden planks", "Steel", "Istrian stone"))) set("deck", decks[di.get()])
+        if (ImGui.checkbox("Ticket booth", sp.booth)) set("booth", if (sp.booth) "0" else "1")
+        if (ImGui.checkbox("Railings on the land side", sp.railing)) set("railing", if (sp.railing) "0" else "1")
+        if (id.startsWith("st:") && sp.build != "deck" && ImGui.checkbox("Name on the band", sp.signs)) set("signs", if (sp.signs) "0" else "1")
+        if (ImGui.button("ACTV yellow")) session.setProps(id, mapOf("fascia" to "#f2c200", "roof" to "#5c5e61"), myName, "ACTV colours"); ImGui.sameLine()
+        if (ImGui.button("Rialto canopy")) session.setProps(id, mapOf("build" to "canopy", "fascia" to "#d9661f", "roof" to "#55585a", "deck" to "wood", "booth" to "1", "railing" to "0", "height" to "2.8"), myName, "Rialto-style canopy")
+    }
+    private val fields3 = HashMap<String, FloatArray>()
+    private fun f3(key: String, v: FloatArray) = fields3.getOrPut(key) { floatArrayOf(v[0], v[1], v[2]) }
+
+    /** a new stop structure where the camera looks, on the water or the quay */
+    private fun putUpHere(floating: Boolean) {
+        val f = cam.forward()
+        val z = if (floating) 0f else Z.GROUND
+        val t = if (f[2] < -0.05f) (z - cam.z) / f[2] else 40f
+        val x = cam.x + f[0] * t; val y = cam.y + f[1] * t
+        val props = if (floating) mapOf("build" to "cabin", "floating" to "1") else mapOf("build" to "canopy", "floating" to "0", "deck" to "wood", "railing" to "0")
+        selection = session.create(x, y, cam.yaw, props, myName)
+    }
+
     private fun clock(secs: Int): String { val s = ((secs % 86400) + 86400) % 86400; return "%02d:%02d".format(s / 3600, (s / 60) % 60) }
 
     private fun selectionPanel(W: Float) {
@@ -606,6 +666,22 @@ class App {
             choice("Architecture", "style", arrayOf("House", "Gothic palazzo", "Renaissance", "Baroque", "19th century"))
             choice("Wall", "wall", arrayOf("Plaster", "Peeling plaster", "Brick", "Istrian stone"))
             choice("Roof", "roof", arrayOf("Hipped", "Gabled", "Flat"))
+            // a "building" that is really a covered landing (Rialto...): taken down, an open canopy in its footprint
+            if (ImGui.button("Replace with an open canopy")) {
+                val f = MapEdits.frame(o.outline); val ca = cos(f[2]); val sa = sin(f[2])
+                var a0 = Float.MAX_VALUE; var a1 = -Float.MAX_VALUE; var b0 = Float.MAX_VALUE; var b1 = -Float.MAX_VALUE
+                for (i in 0 until o.outline.size / 2) {
+                    val dx = o.outline[i * 2] - f[0]; val dy = o.outline[i * 2 + 1] - f[1]
+                    val u = dx * ca + dy * sa; val v = -dx * sa + dy * ca
+                    a0 = min(a0, u); a1 = max(a1, u); b0 = min(b0, v); b1 = max(b1, v)
+                }
+                val cx = f[0] + ca * (a0 + a1) / 2 - sa * (b0 + b1) / 2; val cy = f[1] + sa * (a0 + a1) / 2 + ca * (b0 + b1) / 2
+                val floating = scene.world.solid(cx, cy) < 0.5f
+                session.delete(o.id, myName)
+                selection = session.create(cx, cy, f[2], mapOf("build" to "canopy", "floating" to if (floating) "1" else "0", "len" to "%.1f".format(java.util.Locale.ROOT, a1 - a0),
+                    "width" to "%.1f".format(java.util.Locale.ROOT, b1 - b0), "deck" to "wood", "railing" to "0"), myName)
+                ImGui.end(); return
+            }
         }
         if (o.type == "bridge" || o.type == "pier") {
             field("Width (m)", "w", e.props["width"]?.toFloatOrNull() ?: o.width, 0.05f) { v -> session.setProp(o.id, "width", "%.2f".format(java.util.Locale.ROOT, v), myName) }
@@ -625,6 +701,7 @@ class App {
             if (ImGui.button("Add section")) session.setProp(o.id, "sections", (secs + "%.1f:%.0f".format(java.util.Locale.ROOT, sl[0], sa[0])).joinToString(","), myName)
             if (secs.isNotEmpty()) { ImGui.sameLine(); if (ImGui.button("Remove last section")) session.setProp(o.id, "sections", secs.dropLast(1).joinToString(",").ifBlank { null }, myName) }
         }
+        if (o.type == "pontoon") stopPanel(o, e)
         if (o.type == "moored boat") scene.moored?.catalog?.let { cat ->
             val n = cat.variants.size
             if (n > 0) {

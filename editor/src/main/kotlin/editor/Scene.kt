@@ -13,11 +13,14 @@ import kotlin.math.*
 
 /** A hand-built model placed in the city: a landmark, a bridge, an ACTV pontoon. */
 class Placed(
-    val id: String, val group: String, val name: String, val mesh: Mesh, val far: Mesh?, val base: FloatArray,
-    val x: Float, val y: Float, val atlas: Int, val signRect: FloatArray, val r: Float,
+    val id: String, val group: String, val name: String, var mesh: Mesh, var far: Mesh?, val base: FloatArray,
+    val x: Float, val y: Float, val atlas: Int, val signRect: FloatArray, var r: Float,
     /** model-space box: min x y z, max x y z */
-    val box: FloatArray,
+    var box: FloatArray,
 ) {
+    /** the baked model, kept while a built one (core/StopBuilder) stands in for it */
+    var baked: Triple<Mesh, Mesh?, FloatArray>? = null
+    var builtKey = ""
     var model: FloatArray = base
     var removed = false
 }
@@ -230,13 +233,39 @@ class Scene(val ctx: Context) {
         streamer.rebuild(tx, ty)
     }
 
-    /** the edits changed: every hand-built model takes its new placement */
+    /** the edits changed: every hand-built model takes its new placement; stops rebuilt from their props */
     fun replace() {
+        // the structures put up in the editor (ss:): laid out again from the edits
+        val gone = placed.filter { it.id.startsWith("ss:") }
+        for (pl in gone) pl.mesh.release()
+        placed.removeAll(gone)
+        for (e in edits.structures()) {
+            val sp = StopBuilder.spec(e.props); val d = StopBuilder.build(sp, false); val b = box(d)
+            placed.add(Placed(e.id, "Pontoons", e.props["name"] ?: "new ${sp.build}", Mesh(d), null,
+                Mat4.mul(Mat4.translation(e.dx, e.dy, 0f), Mat4.rotZ(e.rot)), e.dx, e.dy, white, floatArrayOf(0f, 0f, 0f, 0f), radius(b), b))
+        }
         for (pl in placed) {
+            if (pl.id.startsWith("ss:")) continue
+            if (pl.id.startsWith("st:")) restop(pl)
             val m = edits.modelFor(pl.id, pl.x, pl.y, pl.base)
             pl.removed = m == null
             if (m != null) pl.model = m
         }
+    }
+
+    /** an ACTV stop: built from its props (core/StopBuilder) when it has them, the baked model otherwise */
+    private fun restop(pl: Placed) {
+        val props = edits.get(pl.id)?.props
+        val built = props != null && StopBuilder.isBuilt(props)
+        val key = if (built) props!!.entries.joinToString(";") else ""
+        if (key == pl.builtKey) return
+        if (pl.baked == null) pl.baked = Triple(pl.mesh, pl.far, pl.box)
+        if (pl.builtKey.isNotEmpty()) pl.mesh.release()
+        pl.builtKey = key
+        if (built) {
+            val d = StopBuilder.build(StopBuilder.spec(props!!), true); val b = box(d)
+            pl.mesh = Mesh(d); pl.far = null; pl.box = b; pl.r = radius(b)
+        } else pl.baked?.let { (m, f, b) -> pl.mesh = m; pl.far = f; pl.box = b; pl.r = radius(b) }
     }
 
     // ---------------------------------------------------------------- textures for "textures off"
@@ -371,7 +400,7 @@ class Scene(val ctx: Context) {
             glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, if (Layers.textures && l.atlas != 0) l.atlas else white)
             glUniform4f(generic.loc("uSignRect"), l.signRect[0], l.signRect[1], l.signRect[2], l.signRect[3])
             generic.mat4("uModel", l.model)
-            (if (d - l.r * 0.5f > 260f && l.far != null) l.far else l.mesh).draw()
+            (if (d - l.r * 0.5f > 260f) l.far ?: l.mesh else l.mesh).draw()
         }
         if (Layers.waterbuses) live?.let { lv ->
             val out = FloatArray(16)

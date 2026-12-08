@@ -308,13 +308,29 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         signTex = loadAtlas("landmarks/actv_signs.png")
         val lines = try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() }
         val lay = StopLayout.build(mapEdits.stopLines(lines), world)
-        for (st in lay.stops) {
-            val (mesh, atlas, rad) = variants[lens.indexOf(st.len)] ?: continue
+        val ids = mapEdits.stopIds(lines)
+        for ((k, st) in lay.stops.withIndex()) {
             val model = Mat4.mul(Mat4.translation(st.x, st.y, 0f), Mat4.rotZ(st.rot))
             val rect = floatArrayOf((st.slot % 4) * 0.25f, (st.slot / 4) / 32f, 0.25f, 1f / 32f)
+            // rebuilt in the map editor (core/StopBuilder) or the baked model
+            val props = ids.getOrNull(k)?.let { mapEdits.get(it)?.props }
+            if (props != null && StopBuilder.isBuilt(props)) {
+                val d = StopBuilder.build(StopBuilder.spec(props), true)
+                landmarks.add(Landmark(Mesh(d), model, st.x, st.y, variants.firstNotNullOfOrNull { it }!!.second, rect, null, radiusOf(d)))
+                continue
+            }
+            val (mesh, atlas, rad) = variants[lens.indexOf(st.len)] ?: continue
             landmarks.add(Landmark(mesh, model, st.x, st.y, atlas, rect, farOf("landmarks/actv${st.len}.mesh"), rad))
         }
         stopBoxes.addAll(lay.boxes)
+        // the stops and canopies put up in the map editor
+        for (e in mapEdits.structures()) {
+            val sp = StopBuilder.spec(e.props)
+            val d = StopBuilder.build(sp, false)
+            val model = Mat4.mul(Mat4.translation(e.dx, e.dy, 0f), Mat4.rotZ(e.rot))
+            landmarks.add(Landmark(Mesh(d), model, e.dx, e.dy, variants.firstNotNullOfOrNull { it }!!.second, floatArrayOf(0f, 0f, 0f, 0f), null, radiusOf(d)))
+            if (sp.floating) stopBoxes.add(StopBuilder.box(sp, e.dx, e.dy, e.rot))
+        }
         stopList = lay.stops
         val extra = lay.extras
         if (extra.count > 0) stopExtras = Mesh(extra.floats())

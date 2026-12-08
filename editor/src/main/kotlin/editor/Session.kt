@@ -93,23 +93,32 @@ class Session(private val scene: Scene) {
         if (value == null || value.isBlank()) e.props.remove(key) else e.props[key] = value
         commit(e, by, "set $key of ${label(id)} to ${value ?: "original"}")
     }
+    /** several properties in one change (null removes one) */
+    fun setProps(id: String, props: Map<String, String?>, by: String, what: String) {
+        val e = current(id)
+        for ((k, v) in props) if (v == null || v.isBlank()) e.props.remove(k) else e.props[k] = v
+        commit(e, by, what)
+    }
     fun setTransform(id: String, t: ObjEdit, by: String) {
         val e = current(id)
         e.dx = t.dx; e.dy = t.dy; e.dz = t.dz; e.rot = t.rot; e.sx = t.sx; e.sy = t.sy; e.sz = t.sz
         commit(e, by, "placed ${label(id)}")
     }
     fun delete(id: String, by: String) {
+        if (id.startsWith("ss:")) { removeCommit(id, by, "took down ${label(id)}"); return }
         if (id.startsWith("n:")) { removeCommit(id, by, "removed the copy ${label(id)}"); return }
         val e = current(id); e.deleted = true
         commit(e, by, "removed ${label(id)}")
     }
     fun restore(id: String, by: String) {
-        if (id.startsWith("n:")) return
+        if (id.startsWith("n:") || id.startsWith("ss:")) return
         if (draft.get(id) == null) return
         removeCommit(id, by, "put ${label(id)} back as it was")
     }
     /** a copy of a map object, `off` metres east; null if this kind can't be copied (hand-built models) */
     fun duplicate(id: String, by: String, off: Float = 6f): String? {
+        // a stop: the copy is a new structure (ss:) built from the same props, next to it
+        if (id.startsWith("st:") || id.startsWith("ss:")) return putUp(id, by, off)
         val src: ObjEdit
         if (id.startsWith("n:")) src = current(id)
         else { if (tileOf(id) == null) return null; src = current(id).also { it.from = id; it.deleted = false } }
@@ -117,6 +126,24 @@ class Session(private val scene: Scene) {
         val c = src.copy(nid); c.dx += off; c.deleted = false
         commit(c, by, "copied ${label(id)}")
         return nid
+    }
+
+    /** a new stop / canopy structure where (x, y), facing rot; returns its id */
+    fun create(x: Float, y: Float, rot: Float, props: Map<String, String>, by: String): String {
+        val e = ObjEdit("ss:" + java.util.UUID.randomUUID().toString().substring(0, 8))
+        e.dx = x; e.dy = y; e.rot = rot; e.props.putAll(props)
+        commit(e, by, "put up a new ${props["build"] ?: "stop"}")
+        return e.id
+    }
+    private fun putUp(id: String, by: String, off: Float): String? {
+        val pl = scene.placed.firstOrNull { it.id == id } ?: return null
+        val m = pl.model
+        val rot = atan2(m[1], m[0])
+        val props = LinkedHashMap(draft.get(id)?.props ?: emptyMap<String, String>())
+        if (!StopBuilder.isBuilt(props)) props["build"] = "cabin"
+        props.remove("name")
+        // along the stop's own length: the copy lies in line with it
+        return create(m[12] + cos(rot) * (off + StopBuilder.spec(props).len), m[13] + sin(rot) * (off + StopBuilder.spec(props).len), rot, props, by)
     }
 
     var labeller: (String) -> String = { it }

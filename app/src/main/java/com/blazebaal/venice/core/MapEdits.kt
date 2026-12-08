@@ -6,6 +6,7 @@
 //   lm:i        hand-built landmark (line i of landmarks/landmarks.txt)
 //   hb:i        hand-built bridge (line i of bridges/bridges.txt)       st:i  ACTV stop (line i of landmarks/actv.txt)
 //   mb:tx:ty:w_s moored boat (core/Moorings: quay line w, slot s = tenths of a metre along it; prop variant)
+//   ss:<id>     a stop / canopy structure put up in the editor (core/StopBuilder: props; dx dy = where, rot)
 //   n:<id>      a copy made in the editor (field `from` names the original)
 // An edit is the object's final change from the original: removed, moved (dx, dy, dz metres), turned (rot radians
 // round its own centre), stretched (sx along, sy across, sz height) and a few properties (height, kind, seed, name,
@@ -144,6 +145,22 @@ class MapEdits {
         }
         return out
     }
+
+    /** the ids (st:i) of the stops stopLines keeps, in the same order */
+    fun stopIds(lines: List<String>): List<String> {
+        val out = ArrayList<String>(); var i = 0
+        for (l in lines) {
+            if (l.split('\t').size < 7) continue
+            val id = "st:${i++}"
+            if (objects[id]?.deleted == true) continue
+            out.add(id)
+        }
+        return out
+    }
+
+    /** structures put up in the map editor (ss:<id>): stops and canopies built by core/StopBuilder from their props,
+     *  placed at (dx, dy) turned by rot */
+    fun structures(): List<ObjEdit> = objects.values.filter { it.id.startsWith("ss:") && !it.deleted }
 
     private fun line(l: LineData, e: ObjEdit) =
         LineData((e.props["width"]?.toFloatOrNull() ?: l.width) * e.sy, e.props["steps"]?.let { it == "1" } ?: l.steps, moved(grown(l.xy, e), e))

@@ -77,7 +77,9 @@ class Catalog(private val scene: Scene) {
             pickMesh.remove(k)?.release(); colourMesh.remove(k)?.release()
             pickMesh[k] = geometry(list) { o -> idColour(pickOf(o.id)) + 1f }
         }
-        // hand-built models: their box, placed
+        // hand-built models: their box, placed (structures taken down in the editor leave the list)
+        val here = scene.placed.mapTo(HashSet()) { it.id }
+        objs.keys.removeAll { it.startsWith("ss:") && it !in here }
         for (pl in scene.placed) {
             if (pl.removed) { objs.remove(pl.id); continue }
             val m = pl.model; val b = pl.box
