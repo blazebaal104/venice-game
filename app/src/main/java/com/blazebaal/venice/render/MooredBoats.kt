@@ -21,7 +21,12 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, Mesh>): Boolean { if (size > MAX_KITS) { e.value.release(); return true }; return false }
     }
     var decals = 0; private set
-    private val tilePlaces = HashMap<Long, List<FloatArray>>()
+    private val tilePlaces = HashMap<Long, List<Pair<String, FloatArray>>>()
+    /** bumped whenever the boats around change (the editor rebuilds its selectable boxes on it) */
+    var placesVersion = 0; private set
+    private var editsVersion = -1
+    /** the boats laid out around the camera, with their ids (mb:..., or n:... for copies) */
+    fun placed(): Sequence<Pair<String, FloatArray>> = tilePlaces.values.asSequence().flatten()
     /** boats within reach this frame: x, y, heading, variant */
     private val near = ArrayList<FloatArray>()
     private var lastTx = Int.MIN_VALUE; private var lastTy = Int.MIN_VALUE
@@ -48,6 +53,9 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (catalog.variants.isEmpty()) return
         // the lists only need refreshing when the camera has moved a little (no garbage every frame)
         val now = System.nanoTime()
+        // edits changed (map editor): every tile's boats laid out again
+        val ev = world.edits?.version ?: 0
+        if (ev != editsVersion) { editsVersion = ev; tilePlaces.clear(); lastTx = Int.MIN_VALUE; lastX = Float.NaN }
         if (!lastX.isNaN() && hypot(x - lastX, y - lastY) < 4f && now - lastNs < 400_000_000L) return
         lastX = x; lastY = y; lastNs = now
         val (tx, ty) = world.tileCoords(x, y)
@@ -57,13 +65,13 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             val keep = HashSet<Long>()
             for (j in ty - r..ty + r) for (i in tx - r..tx + r) {
                 val k = (i.toLong() shl 32) or (j.toLong() and 0xffffffffL); keep.add(k)
-                if (!tilePlaces.containsKey(k)) tilePlaces[k] = world.tile(i, j)?.let { try { Moorings.place(it, catalog) } catch (e: Throwable) { emptyList() } } ?: emptyList()
+                if (!tilePlaces.containsKey(k)) { tilePlaces[k] = world.tile(i, j)?.let { try { Moorings.placed(it, catalog, world.edits) } catch (e: Throwable) { emptyList() } } ?: emptyList(); placesVersion++ }
             }
-            tilePlaces.keys.retainAll(keep)
+            if (tilePlaces.keys.retainAll(keep)) placesVersion++
         }
         near.clear()
         val r2 = radius * radius
-        for (l in tilePlaces.values) for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) }
+        for (l in tilePlaces.values) for ((_, b) in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) }
         // collision boxes for the ones the player could reach: x, y, heading, half length, half beam, sound kind
         val boxes = ArrayList<FloatArray>()
         for (b in near) {

@@ -5,6 +5,7 @@
 //   br:tx:ty:i  bridge line                         pi:tx:ty:i  pier line         pp:tx:ty:i  pontoon outline
 //   lm:i        hand-built landmark (line i of landmarks/landmarks.txt)
 //   hb:i        hand-built bridge (line i of bridges/bridges.txt)       st:i  ACTV stop (line i of landmarks/actv.txt)
+//   mb:tx:ty:w_s moored boat (core/Moorings: quay line w, slot s = tenths of a metre along it; prop variant)
 //   n:<id>      a copy made in the editor (field `from` names the original)
 // An edit is the object's final change from the original: removed, moved (dx, dy, dz metres), turned (rot radians
 // round its own centre), stretched (sx along, sy across, sz height) and a few properties (height, kind, seed, name,

@@ -109,6 +109,12 @@ class LiveBoats(private val world: WorldMap) {
         // a second already: the per-frame step below is capped at a quarter of one, which used to lose the rest
         if (gap > 0.5f) catchUp(gap)
         if (!Vaporetti.enabled) { boats.clear(); list.clear(); publish(); return }
+        // the editor moved the clock: every boat laid out again on the timetable at the new time (no live data then)
+        if (clockOffset != appliedOffset) {
+            appliedOffset = clockOffset
+            boats.clear(); list.clear(); prev.clear(); smokeN = 0; simClock = 0f; mapClock = 0f
+            planFrom = null
+        }
         ensurePlan()
         // every boat is a trip of today's timetable on its planned route; ACTV's live positions only say which boat
         // is which and how late it runs (see schedule()). Its effective timetable time only ever moves forward: a
@@ -226,7 +232,7 @@ class LiveBoats(private val world: WorldMap) {
 
     private fun secsNow(): Float {
         val c = Calendar.getInstance()
-        return c.get(Calendar.HOUR_OF_DAY) * 3600 + c.get(Calendar.MINUTE) * 60 + c.get(Calendar.SECOND) + c.get(Calendar.MILLISECOND) / 1000f
+        return c.get(Calendar.HOUR_OF_DAY) * 3600 + c.get(Calendar.MINUTE) * 60 + c.get(Calendar.SECOND) + c.get(Calendar.MILLISECOND) / 1000f + clockOffset
     }
 
     // ================================================================ ACTV live reports -> how late each trip is
@@ -253,7 +259,7 @@ class LiveBoats(private val world: WorldMap) {
         val p = plan ?: return
         if (berths.isEmpty()) return
         val now = secsNow()
-        val live = Vaporetti.isLive() && Vaporetti.vessels.size >= 3
+        val live = clockOffset == 0f && Vaporetti.isLive() && Vaporetti.vessels.size >= 3
         val lat0 = GameState.lat0; val lon0 = GameState.lon0
         val trips = p.trips
         // ---- a new ACTV report: which trip is each vessel
@@ -290,7 +296,7 @@ class LiveBoats(private val world: WorldMap) {
         // ---- the boats: every trip the timetable has on the water now. The timetable says which boat (line,
         // direction) is where; ACTV's reports - matched on the server for everyone, or here without it - only say
         // how late each one runs.
-        val server = Vaporetti.serverFresh()
+        val server = clockOffset == 0f && Vaporetti.serverFresh()
         val sl = if (server) Vaporetti.serverLive else emptyMap()
         if (server && Vaporetti.serverAt != matchedAt) {
             matchedAt = Vaporetti.serverAt
@@ -760,11 +766,33 @@ class LiveBoats(private val world: WorldMap) {
 
     fun shutdown() { plan?.shutdown() }
 
+    private var appliedOffset = 0f
+    /** the timetable clock the fleet runs on now (seconds after midnight, the editor's offset included) */
+    fun clockSecs(): Float = secsNow()
+
+    /** a boat's whole planned route (x y pairs: every leg's points, stop to stop) and its stops (x y pairs);
+     *  the legs not planned yet are left out */
+    fun routeOf(b: Boat): Pair<FloatArray, FloatArray>? {
+        val p = plan ?: return null; val tr = b.trip ?: return null
+        val pts = ArrayList<Float>()
+        for (li in 0 until tr.berth.size - 1) { val l = p.legPoints(tr, li) ?: continue; for (v in l) pts.add(v) }
+        val stops = FloatArray(tr.berth.size * 2)
+        for ((i, bi) in tr.berth.withIndex()) { val be = berths.getOrNull(bi) ?: continue; stops[i * 2] = be.x; stops[i * 2 + 1] = be.y }
+        return Pair(pts.toFloatArray(), stops)
+    }
+    /** a boat's stops by name with their timetable times (seconds after midnight: arrival, departure) */
+    fun stopsOf(b: Boat): List<Triple<String, Int, Int>> {
+        val tr = b.trip ?: return emptyList()
+        return tr.berth.indices.map { i -> Triple(berths.getOrNull(tr.berth[i])?.name ?: "?", tr.arr[i], tr.dep[i]) }
+    }
+
     class Marker(val x: Float, val y: Float, val h: Float, val line: String, val head: String)
     companion object {
         const val CUE_DEPART = 1f; const val CUE_DOCK = 2f; const val CUE_HORN = 3f; const val CUE_WAKE = 4f
         /** where the player's boat is (set by the renderer): vaporetti honk at you, their wakes reach you */
         @Volatile var playerX = Float.NaN; @Volatile var playerY = Float.NaN
+        /** seconds added to the wall clock (map editor: look at the fleet at another time of day); 0 = now, live */
+        @Volatile var clockOffset = 0f
         /** pontoon positions (x, y pairs): the pontoons creak and the ropes groan near them */
         @Volatile var pontoons = FloatArray(0)
         const val MAX_SMOKE = 260

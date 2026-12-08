@@ -18,6 +18,8 @@ class Session(private val scene: Scene) {
 
     /** change made here: kept for undo, applied, sent */
     fun commit(after: ObjEdit, by: String, what: String) {
+        if (after.id.startsWith("vb:")) return          // water buses follow the timetable: nothing to edit
+
         val before = draft.get(after.id)?.copy()
         undo.add(Change(after.id, before, after.copy(), by)); redo.clear()
         if (undo.size > 300) undo.removeAt(0)
@@ -61,12 +63,14 @@ class Session(private val scene: Scene) {
     val canRedo get() = redo.isNotEmpty()
 
     // ---------------------------------------------------------------- what an id touches
-    private val tileRe = Regex("^(b|p|br|pi|pp):(-?\\d+):(-?\\d+):(\\d+)$")
+    private val tileRe = Regex("^(b|p|br|pi|pp|mb):(-?\\d+):(-?\\d+):(\\d+|\\d+_\\d+)$")
     fun tileOf(id: String, from: String? = null): Pair<Int, Int>? {
         val m = tileRe.find(if (id.startsWith("n:")) (from ?: draft.get(id)?.from ?: return null) else id) ?: return null
         return Pair(m.groupValues[2].toInt(), m.groupValues[3].toInt())
     }
     private fun refresh(id: String, from: String?) {
+        // moored boats: laid out again by render/MooredBoats on the edits' new version, no tile to re-mesh
+        if (id.startsWith("mb:") || from?.startsWith("mb:") == true) return
         val t = tileOf(id, from)
         if (t != null) scene.retile(t.first, t.second) else scene.replace()
     }

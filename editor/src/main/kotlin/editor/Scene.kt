@@ -38,6 +38,7 @@ object Layers {
         "Buildings" to floatArrayOf(0.85f, 0.55f, 0.35f), "Bridges" to floatArrayOf(0.35f, 0.75f, 0.95f),
         "Landmarks" to floatArrayOf(0.95f, 0.85f, 0.3f), "Pontoons" to floatArrayOf(0.95f, 0.35f, 0.4f),
         "Points" to floatArrayOf(0.5f, 0.95f, 0.5f), "Piers" to floatArrayOf(0.75f, 0.55f, 0.95f),
+        "Boats" to floatArrayOf(0.95f, 0.6f, 0.85f),
     )
     val overlayNames = arrayOf("None", "Categories", "Building kind", "Building height", "Edited objects", "Land / water")
 }
@@ -116,8 +117,11 @@ class Scene(val ctx: Context) {
         "The ACTV fleet" to {
             try {
                 Obstacles.stops = stopBoxes
+                // no player boat in the editor: GameState.x stays 0 otherwise and the vaporetti slow and queue for a
+                // phantom boat at the map's origin
+                com.blazebaal.venice.ui.GameState.x = Float.NaN; com.blazebaal.venice.ui.GameState.y = Float.NaN
                 val cat = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { null }
-                if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat)
+                if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat) { world.edits }
                 LiveBoats.cacheDir = ctx.filesDir
                 LiveBoats.bundled = { try { ctx.assets.open(FleetBake.ASSET) } catch (e: Exception) { null } }
                 com.blazebaal.venice.live.Vaporetti.start(ctx)

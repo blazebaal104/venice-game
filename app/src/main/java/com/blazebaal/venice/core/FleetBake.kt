@@ -33,8 +33,8 @@ object FleetBake {
     }
 
     /** the moored boats of a tile as boxes (x, y, rotation, half length, half beam) */
-    fun moored(cat: BoatCatalog): (TileData) -> List<FloatArray> = { t ->
-        try { Moorings.place(t, cat).mapNotNull { b -> cat.variants.getOrNull(b[3].toInt())?.let { v -> floatArrayOf(b[0], b[1], b[2], v.len * 0.5f, v.beam * 0.5f) } } } catch (e: Throwable) { emptyList() }
+    fun moored(cat: BoatCatalog, edits: () -> MapEdits? = { null }): (TileData) -> List<FloatArray> = { t ->
+        try { Moorings.place(t, cat, edits()).mapNotNull { b -> cat.variants.getOrNull(b[3].toInt())?.let { v -> floatArrayOf(b[0], b[1], b[2], v.len * 0.5f, v.beam * 0.5f) } } } catch (e: Throwable) { emptyList() }
     }
 
     /** a model file (deflated: vertex count, then STRIDE big-endian floats per vertex) */

@@ -113,7 +113,7 @@ class Tools(private val app: App) {
         val hits = cat.collisions(o)
         sb.append(if (hits.isEmpty()) "Collisions: none.\n" else "Collisions with: ${hits.joinToString { h -> cat.objs[h]?.let { "${it.id} (${it.type})" } ?: h }}\n")
         if (o.type == "building" || o.type == "landmark") sb.append("Over water: ${(cat.waterShare(o) * 100).roundToInt()} % of the footprint.\n")
-        sb.append("Editable: move/turn/stretch, remove" + (if (session.tileOf(id) != null || id.startsWith("n:")) ", copy" else "") + (if (o.type == "building") ", properties height / kind (a number) / seed (changes facade colours and windows)" else "") + (if (o.type == "bridge" || o.type == "pier") ", width, steps (1/0)" else "") + ".")
+        sb.append("Editable: move/turn/stretch, remove" + (if (session.tileOf(id) != null || id.startsWith("n:")) ", copy" else "") + (if (o.type == "building") ", properties height / kind (a number) / seed (changes facade colours and windows)" else "") + (if (o.type == "bridge" || o.type == "pier") ", width, steps (1/0)" else "") + (if (o.type == "moored boat") ", property variant (boat model number 0..${(scene.moored?.catalog?.variants?.size ?: 1) - 1}); stretching has no effect" else "") + ".")
         return text(sb.toString().replace("\${KINDS}", "15"))
     }
 

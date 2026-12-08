@@ -109,7 +109,7 @@ fun main(args: Array<String>) {
         } else {
             val (tx, ty) = world.tileCoords(cx, cy)
             val mr = ((System.getenv("MOOR_R")?.toFloat() ?: 300f) / 256f).toInt() + 1
-            for (j in ty - mr..ty + mr) for (i in tx - mr..tx + mr) world.tile(i, j)?.let { places.addAll(Moorings.place(it, cat)) }
+            for (j in ty - mr..ty + mr) for (i in tx - mr..tx + mr) world.tile(i, j)?.let { places.addAll(Moorings.place(it, cat, world.edits)) }
         }
         val all = ArrayList<Float>()
         val sentinels = arrayOf(floatArrayOf(1f, 0f, 1f), floatArrayOf(0f, 1f, 1f), floatArrayOf(1f, 1f, 0f), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f))

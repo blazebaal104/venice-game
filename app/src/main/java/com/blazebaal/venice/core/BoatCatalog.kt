@@ -76,8 +76,33 @@ object Moorings {
     // gondola stations: San Marco / the Molo, Rialto
     private val gondolaZones = floatArrayOf(0f, 0f, 700f, -240f, 454f, 350f)
 
-    fun place(t: TileData, cat: BoatCatalog): List<FloatArray> {
-        val out = ArrayList<FloatArray>()
+    /** The boats of a tile with their map edits applied (moved, turned, removed, copied, `variant` changed). */
+    fun place(t: TileData, cat: BoatCatalog, edits: MapEdits? = null): List<FloatArray> = placed(t, cat, edits).map { it.second }
+
+    /** Same as place, each boat with its stable id: mb:tx:ty:wall_slot (the slot is its position along the quay, in
+     *  tenths of a metre), or the n: id of a copy. An edit sticks to its boat as long as the quay stretch it lies on
+     *  does not change; if it does, the boats there are laid out again and the old ids may no longer exist. */
+    fun placed(t: TileData, cat: BoatCatalog, edits: MapEdits? = null): List<Pair<String, FloatArray>> {
+        val orig = original(t, cat)
+        if (edits == null || edits.objects.isEmpty()) return orig
+        fun variant(e: ObjEdit?, v: Float) = e?.props?.get("variant")?.toIntOrNull()?.takeIf { it in cat.variants.indices }?.toFloat() ?: v
+        val out = ArrayList<Pair<String, FloatArray>>(orig.size)
+        val byId = HashMap<String, FloatArray>(orig.size * 2)
+        for ((id, b) in orig) {
+            byId[id] = b
+            val e = edits.get(id)
+            val a = edits.adjust(id, b[0], b[1], b[2]) ?: continue
+            out.add(Pair(id, floatArrayOf(a[0], a[1], a[2], variant(e, b[3]))))
+        }
+        for (c in edits.copiesIn("mb", t.tx, t.ty)) {
+            val b = byId[c.from ?: continue] ?: continue
+            out.add(Pair(c.id, floatArrayOf(b[0] + c.dx, b[1] + c.dy, b[2] + c.rot, variant(c, b[3]))))
+        }
+        return out
+    }
+
+    private fun original(t: TileData, cat: BoatCatalog): List<Pair<String, FloatArray>> {
+        val out = ArrayList<Pair<String, FloatArray>>()
         if (cat.variants.isEmpty()) return out
         for ((wi, p) in t.walls.withIndex()) {
             val n = p.size / 2
@@ -119,7 +144,7 @@ object Moorings {
                 val cx = (pa[0] + pb[0]) / 2 + nx * off; val cy = (pa[1] + pb[1]) / 2 + ny * off
                 if (!clear(t, cx, cy, nx, ny, tx, ty, v.len, v.beam, width)) { u += 3f + rnd(seed, 4) * 3f; continue }
                 // the boat's +Y side (fenders, lines) faces the quay: heading along the wall
-                out.add(floatArrayOf(t.ox + cx, t.oy + cy, atan2(ty, tx), v.id.toFloat()))
+                out.add(Pair("mb:${t.tx}:${t.ty}:${wi}_${(u * 10).toInt()}", floatArrayOf(t.ox + cx, t.oy + cy, atan2(ty, tx), v.id.toFloat())))
                 u += v.len + 0.6f + rnd(seed, 5) * 2.5f
             }
         }

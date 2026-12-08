@@ -170,7 +170,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Obstacles.stops = stopBoxes; LiveBoats.cacheDir = ctx.filesDir
             // the vaporetti plan round the moored boats too (same placement as render/MooredBoats, tile by tile)
             val cat = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { null }
-            if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat)
+            if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat) { world.edits }
             LiveBoats.bundled = { try { ctx.assets.open(FleetBake.ASSET) } catch (e: Exception) { null } }
             live = LiveBoats(world); live.setStops(stopList)
             for ((i, n) in listOf("motobattello", "motoscafo", "motonave", "lancione").withIndex()) { fleetMeshes[i] = loadMesh("live/$n.mesh"); fleetLod[i] = loadMesh("live/${n}_lod.mesh") }

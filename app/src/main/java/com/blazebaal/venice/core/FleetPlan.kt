@@ -159,6 +159,8 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
     }
     /** the heading a trip has alongside the pontoon at the end of leg li */
     fun endHeading(t: Trip, li: Int): Float { val k = t.legKeys.getOrNull(li) ?: return Float.NaN; return legs[k]?.endH ?: Float.NaN }
+    /** the planned points of leg li of a trip (x y pairs, world metres), null while it isn't planned yet */
+    fun legPoints(t: Trip, li: Int): FloatArray? { val k = t.legKeys.getOrNull(li) ?: return null; return legs[k]?.pts }
     fun legLen(t: Trip, li: Int): Float { val k = t.legKeys.getOrNull(li) ?: return 0f; return legs[k]?.len ?: 0f }
 
     // ---------------------------------------------------------------- the driver

@@ -215,6 +215,10 @@ class App {
         pumpNet(dt)
         input(dt, w, h)
         cam.stepFlight(dt)
+        if (followBus) selection?.let { catalog.busOf(it) }?.let { b ->
+            // behind and above the boat, looking along its heading
+            cam.x = b.px - cos(b.h) * 45f; cam.y = b.py - sin(b.h) * 45f; cam.z = 22f; cam.yaw = b.h; cam.pitch = -0.38f; cam.flyTo = null
+        }
         animateClaude(dt)
         catalog.sync()
         if (selection != collisionsFor) { collisionsFor = selection ?: ""; collisions = selection?.let { s -> catalog.objs[s]?.let { catalog.collisions(it) } } ?: emptyList() }
@@ -234,8 +238,18 @@ class App {
             catalog.drawHighlight(scene.flat, listOf(s), floatArrayOf(0.25f, 0.85f, 1f, 0.45f), model)
         }
         hover?.let { if (it != selection && drag == null) catalog.drawHighlight(scene.flat, listOf(it), floatArrayOf(1f, 1f, 1f, 0.12f)) }
+        // a water bus selected: its whole route for today's trip, and its stops
+        selection?.let { s -> catalog.busOf(s) }?.let { b ->
+            val now = System.currentTimeMillis()
+            if (routeFor != b.id || now - routeAt > 2000) { routeFor = b.id; routeAt = now; route = scene.live?.routeOf(b) }
+            route?.let { r -> catalog.drawRoute(scene.flat, r.first, r.second, floatArrayOf(1f, 0.78f, 0.1f, 0.85f)) }
+        }
         drawHeadMeshes()
     }
+    private var routeFor = ""; private var routeAt = 0L
+    private var route: Pair<FloatArray, FloatArray>? = null
+    /** the camera rides along with the selected water bus */
+    private var followBus = false
     private fun ghost(d: Drag): FloatArray {
         val s = Mat4.identity(); s[0] = d.scale; s[5] = d.scale; s[10] = d.scale
         return Mat4.mul(Mat4.mul(Mat4.mul(Mat4.translation(d.pivotX + d.dx, d.pivotY + d.dy, 0f), Mat4.rotZ(d.rot)), s), Mat4.translation(-d.pivotX, -d.pivotY, 0f))
@@ -294,7 +308,7 @@ class App {
                 val hit = catalog.pick(scene.flat, px.toInt().coerceIn(0, w - 1), py.toInt().coerceIn(0, h - 1))?.first
                 val sel = selection
                 val mode = when { key(GLFW_KEY_R) -> 'r'; key(GLFW_KEY_T) -> 's'; else -> 'g' }
-                if (hit != null && hit == sel) {
+                if (hit != null && hit == sel && !hit.startsWith("vb:")) {
                     val o = catalog.objs[hit]
                     if (o != null) {
                         val g = groundPoint(px, py, o.z0, w, h)
@@ -505,6 +519,17 @@ class App {
         cb("Fog", Layers.fog) { Layers.fog = it }; cb("Heads and names", Layers.heads) { Layers.heads = it }
         ImGui.separator()
         tmpF[0] = Layers.hour; if (ImGui.sliderFloat("Hour", tmpF, 0f, 24f, "%.1f")) Layers.hour = tmpF[0]
+        scene.live?.let { lv ->
+            // the water buses at another time of day: the timetable then (live reports only at the real time)
+            val now = lv.clockSecs()
+            tmpF[0] = now / 3600f
+            if (ImGui.sliderFloat("Fleet time", tmpF, 0f, 26f, clock(now.toInt()))) LiveBoats.clockOffset += (tmpF[0] * 3600f - now)
+            if (ImGui.button("-10 min")) LiveBoats.clockOffset -= 600f; ImGui.sameLine()
+            if (ImGui.button("+10 min")) LiveBoats.clockOffset += 600f; ImGui.sameLine()
+            if (ImGui.button("Live now")) LiveBoats.clockOffset = 0f
+            ImGui.sameLine(); ImGui.text(if (LiveBoats.clockOffset == 0f) "live" else "timetable")
+            if (ImGui.button("Light to fleet time")) Layers.hour = (now / 3600f) % 24f
+        }
         tmpF[0] = Layers.drawDistance; if (ImGui.sliderFloat("Distance", tmpF, 300f, 3000f, "%.0f m")) Layers.drawDistance = tmpF[0]
         tmpF[0] = cam.fov; if (ImGui.sliderFloat("Field of view", tmpF, 30f, 100f, "%.0f°")) cam.fov = tmpF[0]
         ImGui.separator()
@@ -521,6 +546,29 @@ class App {
         ImGui.end()
     }
 
+    /** a vaporetto: its line, how late it runs, its stops with the timetable, the route on the water */
+    private fun busPanel(o: Obj) {
+        val b = catalog.busOf(o.id)
+        val lv = scene.live
+        ImGui.separator()
+        if (b == null || lv == null) { ImGui.textWrapped("This trip has ended."); return }
+        ImGui.text("Line ${b.line} to ${b.head}")
+        ImGui.text("${b.kind.name.lowercase()} · ${"%.1f".format(b.speed * 3.6f)} km/h · ${b.state.name.lowercase()}" + (if (b.matricola.isNotBlank()) " · boat ${b.matricola}" else ""))
+        ImGui.text(if (!b.delayKnown) "No live report: on the timetable" else if (abs(b.delay) < 30f) "On time (live)" else "${(b.delay / 60f).roundToInt()} min ${if (b.delay > 0) "late" else "early"} (live)")
+        if (ImGui.checkbox("Follow with the camera", followBus)) followBus = !followBus
+        ImGui.textWrapped("Its route is drawn in yellow on the water.")
+        ImGui.separator()
+        val now = lv.clockSecs()
+        for ((i, st) in lv.stopsOf(b).withIndex()) {
+            val t = if (i == 0) st.third else st.second
+            val passed = t + b.delay < now - 30
+            val here = i == b.stopIdx && b.docked
+            val txt = "${clock(t)}  ${st.first}" + if (here) "  ← here" else ""
+            if (here) ImGui.textColored(1f, 0.8f, 0.2f, 1f, txt) else if (passed) ImGui.textDisabled(txt) else ImGui.text(txt)
+        }
+    }
+    private fun clock(secs: Int): String { val s = ((secs % 86400) + 86400) % 86400; return "%02d:%02d".format(s / 3600, (s / 60) % 60) }
+
     private fun selectionPanel(W: Float) {
         ImGui.setNextWindowPos(W - 350f, 10f, ImGuiCond.FirstUseEver); ImGui.setNextWindowSize(340f, 520f, ImGuiCond.FirstUseEver)
         ImGui.begin("Selection")
@@ -528,6 +576,7 @@ class App {
         val o = id?.let { catalog.objs[it] }
         if (o == null) { ImGui.textWrapped("Click something in the city to select it."); ImGui.end(); return }
         ImGui.textWrapped(tools.describe(o))
+        if (o.type == "water bus") { busPanel(o); ImGui.end(); return }
         val e = session.current(o.id)
         ImGui.separator()
         ImGui.text("Change (from the original):")
@@ -552,6 +601,16 @@ class App {
         if (o.type == "bridge" || o.type == "pier") {
             field("Width (m)", "w", e.props["width"]?.toFloatOrNull() ?: o.width, 0.05f) { v -> session.setProp(o.id, "width", "%.2f".format(java.util.Locale.ROOT, v), myName) }
             if (o.type == "bridge" && ImGui.checkbox("Steps", o.sub == 1)) session.setProp(o.id, "steps", if (o.sub == 1) "0" else "1", myName)
+        }
+        if (o.type == "moored boat") scene.moored?.catalog?.let { cat ->
+            val n = cat.variants.size
+            if (n > 0) {
+                val cur = e.props["variant"]?.toIntOrNull() ?: o.sub
+                ImGui.text("Boat: ${o.name} (type ${cur + 1} of $n)")
+                if (ImGui.button("< Type")) session.setProp(o.id, "variant", ((cur - 1 + n) % n).toString(), myName); ImGui.sameLine()
+                if (ImGui.button("Type >")) session.setProp(o.id, "variant", ((cur + 1) % n).toString(), myName); ImGui.sameLine()
+                if (ImGui.button("Random")) session.setProp(o.id, "variant", (Math.random() * n).toInt().coerceIn(0, n - 1).toString(), myName)
+            }
         }
         ImGui.separator()
         if (ImGui.button("Turn -15°")) session.rotateBy(o.id, -0.2618f, myName); ImGui.sameLine()

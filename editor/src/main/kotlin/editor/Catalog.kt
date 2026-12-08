@@ -33,7 +33,7 @@ class Obj(
 /** the categories shown in the Layers panel / overlay colours */
 fun category(type: String) = when (type) {
     "building" -> "Buildings"; "bridge", "hand-built bridge" -> "Bridges"; "landmark" -> "Landmarks"; "pontoon" -> "Pontoons"
-    "pier", "pier area" -> "Piers"; else -> "Points"
+    "pier", "pier area" -> "Piers"; "moored boat", "water bus" -> "Boats"; else -> "Points"
 }
 
 class Catalog(private val scene: Scene) {
@@ -47,6 +47,10 @@ class Catalog(private val scene: Scene) {
     private val colourMesh = HashMap<Int, Mesh>()        // per tile, overlay colours
     private var colourKey = ""
     private var placedMesh = HashMap<String, Obj>()
+    /** the moored boats around the camera (map editor: selectable like the rest) and their picking boxes */
+    private val boatIds = HashSet<String>()
+    private var boatKey = -1
+    private var boatPick: Mesh? = null
 
     private val world get() = scene.world
 
@@ -85,6 +89,85 @@ class Catalog(private val scene: Scene) {
             objs[pl.id] = Obj(pl.id, type, -1, -1, corners, m[14] + b[2] * m[10], m[14] + b[5] * m[10], pl.name)
             pickOf(pl.id)
         }
+        syncBoats()
+        syncBuses()
+    }
+
+    /** the vaporetti on the water now: selectable (their route and timetable), never editable */
+    private val busIds = HashSet<String>()
+    private fun syncBuses() {
+        for (id in busIds) objs.remove(id)
+        busIds.clear()
+        val lv = scene.live ?: return
+        if (!Layers.waterbuses) return
+        for (b in lv.visibleBoats) {
+            val id = "vb:${b.id}"
+            val c = cos(b.h); val s = sin(b.h); val hl = b.kind.len / 2; val hb = b.kind.beam / 2
+            val corners = FloatArray(8)
+            for ((i, q) in listOf(Pair(-hl, -hb), Pair(hl, -hb), Pair(hl, hb), Pair(-hl, hb)).withIndex()) {
+                corners[i * 2] = b.px + q.first * c - q.second * s; corners[i * 2 + 1] = b.py + q.first * s + q.second * c
+            }
+            objs[id] = Obj(id, "water bus", -1, -1, corners, 0f, 3.2f, "${b.line} → ${b.head}")
+            busIds.add(id); pickOf(id)
+        }
+    }
+    /** the live boat behind a "vb:" id */
+    fun busOf(id: String): LiveBoats.Boat? {
+        if (!id.startsWith("vb:")) return null
+        return scene.live?.visibleBoats?.firstOrNull { it.id == id.substring(3) }
+    }
+
+    /** a route on the water: a ribbon along `pts` (x y pairs) and a square at each stop */
+    fun drawRoute(p: Program, pts: FloatArray, stops: FloatArray, rgba: FloatArray) {
+        val v = FloatList(pts.size * 20 + stops.size * 30)
+        fun vert(x: Float, y: Float, z: Float) { v.add(x); v.add(y); v.add(z); v.add(rgba[0]); v.add(rgba[1]); v.add(rgba[2]); v.add(rgba[3]) }
+        val hw = 1.2f; val z = 0.45f
+        for (i in 0 until pts.size / 2 - 1) {
+            val ax = pts[i * 2]; val ay = pts[i * 2 + 1]; val bx = pts[i * 2 + 2]; val by = pts[i * 2 + 3]
+            val l = hypot(bx - ax, by - ay); if (l < 0.01f || l > 60f) continue      // a jump: the next leg starts elsewhere
+            val nx = -(by - ay) / l * hw; val ny = (bx - ax) / l * hw
+            vert(ax + nx, ay + ny, z); vert(bx + nx, by + ny, z); vert(bx - nx, by - ny, z)
+            vert(ax + nx, ay + ny, z); vert(bx - nx, by - ny, z); vert(ax - nx, ay - ny, z)
+        }
+        val r = 4f
+        for (i in 0 until stops.size / 2) {
+            val x = stops[i * 2]; val y = stops[i * 2 + 1]
+            vert(x - r, y - r, z + 0.1f); vert(x + r, y - r, z + 0.1f); vert(x + r, y + r, z + 0.1f)
+            vert(x - r, y - r, z + 0.1f); vert(x + r, y + r, z + 0.1f); vert(x - r, y + r, z + 0.1f)
+        }
+        val a = v.toArray(); if (a.isEmpty()) return
+        val m = Mesh(floatBuffer(a), a.size / 7, 7, intArrayOf(3, 4))
+        p.use(); p.mat4("uVP", scene.vp); p.mat4("uModel", scene.ident)
+        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
+        // faint through buildings (the whole route is always readable), solid where it is in view
+        glDisable(GL_DEPTH_TEST); glUniform4f(p.loc("uTint"), 1f, 1f, 1f, 0.35f); m.draw()
+        glEnable(GL_DEPTH_TEST); glUniform4f(p.loc("uTint"), 1f, 1f, 1f, 1f); m.draw()
+        glDepthMask(true); glDisable(GL_BLEND)
+        m.release()
+    }
+
+    private fun syncBoats() {
+        val mb = scene.moored
+        val key = if (mb == null || !Layers.moored) -2 else mb.placesVersion
+        if (key == boatKey) return
+        boatKey = key
+        for (id in boatIds) objs.remove(id)
+        boatIds.clear()
+        boatPick?.release(); boatPick = null
+        if (mb == null || !Layers.moored) return
+        val list = ArrayList<Obj>()
+        for ((id, b) in mb.placed()) {
+            val v = mb.catalog.variants.getOrNull(b[3].toInt()) ?: continue
+            val c = cos(b[2]); val s = sin(b[2]); val hl = v.len / 2; val hb = v.beam / 2
+            val corners = FloatArray(8)
+            for ((i, q) in listOf(Pair(-hl, -hb), Pair(hl, -hb), Pair(hl, hb), Pair(-hl, hb)).withIndex()) {
+                corners[i * 2] = b[0] + q.first * c - q.second * s; corners[i * 2 + 1] = b[1] + q.first * s + q.second * c
+            }
+            val (tx, ty) = scene.world.tileCoords(b[0], b[1])
+            val o = Obj(id, "moored boat", tx, ty, corners, -0.3f, 1.4f, v.base, b[3].toInt())
+            list.add(o); objs[id] = o; boatIds.add(id); pickOf(id)
+        }
+        if (list.isNotEmpty()) boatPick = geometry(list) { o -> idColour(pickOf(o.id)) + 1f }
     }
 
     private fun tileObjects(t: TileData): List<Obj> {
@@ -196,7 +279,7 @@ class Catalog(private val scene: Scene) {
             m.draw()
         }
         // hand-built ones as their boxes
-        val pl = objs.values.filter { it.tx < 0 }
+        val pl = objs.values.filter { it.tx < 0 || it.type == "moored boat" }
         if (pl.isNotEmpty()) geometry(pl) { o -> overlayColour(o, edits) }.also { it.draw(); it.release() }
         glDisable(GL_POLYGON_OFFSET_FILL); glDepthMask(true); glDisable(GL_BLEND)
     }
@@ -243,6 +326,10 @@ class Catalog(private val scene: Scene) {
         glClearColor(0f, 0f, 0f, 0f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         p.use(); p.mat4("uVP", scene.vp); p.mat4("uModel", scene.ident); glUniform4f(p.loc("uTint"), 1f, 1f, 1f, 1f)
         for (m in pickMesh.values) m.draw()
+        boatPick?.draw()
+        // the vaporetti move: their boxes are made for this pick only
+        val buses = busIds.mapNotNull { objs[it] }
+        if (buses.isNotEmpty()) geometry(buses) { o -> idColour(pickOf(o.id)) + 1f }.also { it.draw(); it.release() }
         // hand-built models with their real shape
         for (pl in scene.placed) {
             if (pl.removed || !scene.groupOn(pl.group)) continue
