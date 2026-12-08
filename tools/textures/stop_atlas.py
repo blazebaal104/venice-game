@@ -12,7 +12,7 @@ pontoon). Then each part gets its look:
 Use:  python3 tools/textures/stop_atlas.py [assets/landmarks] [--wear 0..1] [--seed N]
                                            [--photo part=photo.jpg[@metres]] ...      (part: hull deck wall roof steel)
       @metres: how wide the photo is in reality (default: hull/wall 4, deck/roof 3, steel 1)
-      The first run keeps the original atlases as actvNN_atlas_orig.jpg and always starts again from those, so it
+      The first run keeps the original atlases in tools/textures/stop_originals/ and always starts again from those, so it
       can be run again with other settings; --restore puts the originals back.
 Writes actvNN_atlas.jpg and actvNN_atlas.etc (ETC2, what the phones load) for the 12, 16 and 22 m stops.
 """
@@ -24,6 +24,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
 import etc2  # noqa: E402
 
+ORIG = os.path.join(here, 'stop_originals')      # the untouched atlases (outside assets: not shipped)
 PARTS = {"hull": 1, "deck": 2, "wall": 3, "roof": 4, "steel": 5, "other": 6}
 WIDTH = {"hull": 4.0, "wall": 4.0, "deck": 3.0, "roof": 3.0, "steel": 1.0}
 
@@ -222,9 +223,9 @@ def main():
             if part not in WIDTH: sys.exit(f"part {part}? one of {', '.join(WIDTH)}")
             photos[part] = (path, float(wm) if wm else WIDTH[part])
     for L in (12, 16, 22):
-        atlas = os.path.join(d, f'actv{L}_atlas.jpg'); orig = os.path.join(d, f'actv{L}_atlas_orig.jpg')
+        atlas = os.path.join(d, f'actv{L}_atlas.jpg'); orig = os.path.join(ORIG, f'actv{L}_atlas_orig.jpg')
         if not os.path.exists(atlas): continue
-        if not os.path.exists(orig): shutil.copy(atlas, orig)
+        if not os.path.exists(orig): os.makedirs(ORIG, exist_ok=True); shutil.copy(atlas, orig)
         if '--restore' in a:
             shutil.copy(orig, atlas)
         else:
