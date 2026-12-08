@@ -597,10 +597,33 @@ class App {
             field("Height (m)", "h", e.props["height"]?.toFloatOrNull() ?: (o.z1 - o.z0) / e.sz, 0.1f) { v -> session.setProp(o.id, "height", "%.2f".format(java.util.Locale.ROOT, v), myName) }
             field("Kind", "kind", (e.props["kind"]?.toIntOrNull() ?: o.sub).toFloat(), 0.05f) { v -> session.setProp(o.id, "kind", v.roundToInt().coerceIn(0, 15).toString(), myName) }
             if (ImGui.button("New look (facade colours, windows)")) session.setProp(o.id, "seed", (Math.random() * 1e6).toInt().toString(), myName)
+            // architecture, wall and roof chosen here instead of by the seed ("Auto": as the seed picks)
+            fun choice(label: String, key: String, names: Array<String>) {
+                val cur = (e.props[key]?.toIntOrNull() ?: -1) + 1
+                val sel = ImInt(cur)
+                if (ImGui.combo(label, sel, arrayOf("Auto") + names) && sel.get() != cur) session.setProp(o.id, key, if (sel.get() == 0) null else (sel.get() - 1).toString(), myName)
+            }
+            choice("Architecture", "style", arrayOf("House", "Gothic palazzo", "Renaissance", "Baroque", "19th century"))
+            choice("Wall", "wall", arrayOf("Plaster", "Peeling plaster", "Brick", "Istrian stone"))
+            choice("Roof", "roof", arrayOf("Hipped", "Gabled", "Flat"))
         }
         if (o.type == "bridge" || o.type == "pier") {
             field("Width (m)", "w", e.props["width"]?.toFloatOrNull() ?: o.width, 0.05f) { v -> session.setProp(o.id, "width", "%.2f".format(java.util.Locale.ROOT, v), myName) }
             if (o.type == "bridge" && ImGui.checkbox("Steps", o.sub == 1)) session.setProp(o.id, "steps", if (o.sub == 1) "0" else "1", myName)
+        }
+        if (o.type == "pier") {
+            // longer / shorter at its far end, and new sections built on from there
+            val ext = e.props["extend"]?.toFloatOrNull() ?: 0f
+            fun extend(by: Float) = session.setProp(o.id, "extend", "%.1f".format(java.util.Locale.ROOT, ext + by).let { if (it == "0.0") null else it }, myName)
+            ImGui.text("Length at the end: ${"%+.1f".format(ext)} m")
+            if (ImGui.button("Longer +1 m")) extend(1f); ImGui.sameLine()
+            if (ImGui.button("Shorter -1 m")) extend(-1f)
+            val secs = e.props["sections"]?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
+            ImGui.text("Added sections: ${secs.size}")
+            val sl = f1("$id/secLen", 6f); ImGui.dragFloat("Section length (m)", sl, 0.1f, 0.5f, 60f)
+            val sa = f1("$id/secTurn", 0f); ImGui.dragFloat("Section turn (°, + left)", sa, 1f, -180f, 180f)
+            if (ImGui.button("Add section")) session.setProp(o.id, "sections", (secs + "%.1f:%.0f".format(java.util.Locale.ROOT, sl[0], sa[0])).joinToString(","), myName)
+            if (secs.isNotEmpty()) { ImGui.sameLine(); if (ImGui.button("Remove last section")) session.setProp(o.id, "sections", secs.dropLast(1).joinToString(",").ifBlank { null }, myName) }
         }
         if (o.type == "moored boat") scene.moored?.catalog?.let { cat ->
             val n = cat.variants.size

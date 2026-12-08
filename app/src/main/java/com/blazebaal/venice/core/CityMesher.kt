@@ -123,10 +123,20 @@ class CityMesher {
         val s = b.seed
         val big = longest > 13f && b.height > 12f
         // canal fronts are lined with palazzi (gothic above all); the inner calli with plain houses
-        val type = if (waterFront && b.height > 11f && longest > 9f) pick(rnd(s, 1), 0.14f, 0.44f, 0.14f, 0.12f, 0.16f)
+        val type = if (b.styleOverride in 0..4) b.styleOverride
+                   else if (waterFront && b.height > 11f && longest > 9f) pick(rnd(s, 1), 0.14f, 0.44f, 0.14f, 0.12f, 0.16f)
                    else if (big) pick(rnd(s, 1), 0.30f, 0.26f, 0.12f, 0.10f, 0.22f)
                    else pick(rnd(s, 1), 0.70f, 0.07f, 0.02f, 0.03f, 0.18f)
         val r = { k: Int -> rnd(s, 100 + k) }
+        val st = styleOf(type, r)
+        if (b.wallOverride < 0 && b.roofOverride < 0) return st
+        // the map editor's choice of wall and roof, the rest as the seed has it
+        return Style(st.type, st.groundH, st.floorH, st.pn, st.winType, st.shutter, st.frame, st.winW, st.winH,
+            if (b.wallOverride in 0..3) b.wallOverride else st.mat, st.string, st.rust,
+            if (b.roofOverride in 0..2) b.roofOverride else st.roof, st.slope, st.shopP, st.balP)
+    }
+
+    private fun styleOf(type: Int, r: (Int) -> Float): Style {
         return when (type) {
             1 -> Style(1, 3.7f + r(1) * 0.8f, 3.6f + r(2) * 0.6f, true, if (r(3) < 0.5f) 3 else if (r(3) < 0.8f) 2 else 6,
                 pick(r(4), 0.5f, 0.3f, 0.2f, 0f), 1, 0.9f + r(5) * 0.25f, 2.0f + r(6) * 0.45f,
@@ -608,7 +618,7 @@ class CityMesher {
         }
         val ex = cos(ang); val ey = sin(ang)
         val A = hA; val B = hB
-        val type = if (b.height < 5f) 2 else st.roof
+        val type = if (b.height < 5f && b.roofOverride < 0) 2 else st.roof
         val s = st.slope
         val cap = if (type == 2) 0f else min(B, 3.0f / s)
         val lx = { x: Float, y: Float -> (x - cxB) * ex + (y - cyB) * ey }

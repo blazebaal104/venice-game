@@ -117,9 +117,6 @@ class Scene(val ctx: Context) {
         "The ACTV fleet" to {
             try {
                 Obstacles.stops = stopBoxes
-                // no player boat in the editor: GameState.x stays 0 otherwise and the vaporetti slow and queue for a
-                // phantom boat at the map's origin
-                com.blazebaal.venice.ui.GameState.x = Float.NaN; com.blazebaal.venice.ui.GameState.y = Float.NaN
                 val cat = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { null }
                 if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat) { world.edits }
                 LiveBoats.cacheDir = ctx.filesDir

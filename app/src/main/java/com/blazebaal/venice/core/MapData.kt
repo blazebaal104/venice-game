@@ -11,7 +11,11 @@ const val MASK_N = TILE_SIZE + 2
 
 object Feature { const val BENCH = 1; const val WELL = 2; const val BRICOLA = 3; const val TREE = 4; const val LAMP = 5; const val STOP = 6; const val FLAGPOLE = 7; const val BIN = 8; const val FOUNTAIN = 9 }
 
-class BuildingData(val kind: Int, val height: Float, val seed: Int, val ringSizes: IntArray, val xy: FloatArray, val roofTris: ShortArray)
+class BuildingData(val kind: Int, val height: Float, val seed: Int, val ringSizes: IntArray, val xy: FloatArray, val roofTris: ShortArray) {
+    /** map editor overrides (-1 = as the seed picks): architecture 0 house, 1 gothic, 2 renaissance, 3 baroque,
+     *  4 19th century; wall 0 plaster, 1 peeling plaster, 2 brick, 3 stone; roof 0 hipped, 1 gabled, 2 flat */
+    var styleOverride = -1; var wallOverride = -1; var roofOverride = -1
+}
 class PointData(val type: Int, val x: Float, val y: Float, val dir: Float, val name: String)
 class LineData(val width: Float, val steps: Boolean, val xy: FloatArray)
 class PolyData(val xy: FloatArray, val tris: ShortArray)

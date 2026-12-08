@@ -55,6 +55,8 @@ class LiveBoats(private val world: WorldMap) {
         // the driver: rate of yaw (rad/s), seconds held up by traffic
         var yawV = 0f; val drv = FleetPlan.Drive(); var far = false
         var hornCd = 0f; var hornTurnCd = 0f; var turnRate = 0f; var lastH = Float.NaN; var wakeCd = 0f; var blockT = 0f
+        /** seconds it has been crawling underway: two boats blocking each other must not wait for ever */
+        var stuckT = 0f
         val trail = FloatArray(TRAIL_N * 4); var trailHead = 0; var trailCount = 0; var trailX = 0f; var trailY = 0f
         val px get() = x + offX + slotX
         val py get() = y + offY + slotY
@@ -368,6 +370,7 @@ class LiveBoats(private val world: WorldMap) {
         b.visible = true
         b.x = d.x; b.y = d.y; b.h = d.h; b.speed = abs(d.v); b.yawV = d.yawV
         b.stateT += dt
+        if (st != FleetPlan.DOCKED && b.speed < 0.4f && b.stateT > 5f) b.stuckT += dt else b.stuckT = max(0f, b.stuckT - dt * 2f)
         val oldState = b.state
         val stop = if (d.leg < 0) d.stop else d.leg + 1
         b.berthIdx = tr.berth[stop.coerceIn(0, tr.berth.size - 1)]
@@ -408,6 +411,9 @@ class LiveBoats(private val world: WorldMap) {
         for (o in prev) {
             if (o === b || !o.visible || o.far) continue
             if (o.docked && o.berthIdx == b.berthIdx) continue          // its own pontoon: slots() puts it behind
+            // a stand-off (each waiting for the other): after a while one of them - always the same one of a pair -
+            // stops giving way and goes; after longer, any boat still stuck goes regardless
+            if (b.stuckT > 6f && (b.stuckT > 20f || b.id < o.id)) continue
             val oc = cos(o.h); val os = sin(o.h)
             val head = oc * c + os * s
             val dx = o.px - b.x; val dy = o.py - b.y

@@ -146,13 +146,43 @@ class MapEdits {
     }
 
     private fun line(l: LineData, e: ObjEdit) =
-        LineData((e.props["width"]?.toFloatOrNull() ?: l.width) * e.sy, e.props["steps"]?.let { it == "1" } ?: l.steps, moved(l.xy, e))
+        LineData((e.props["width"]?.toFloatOrNull() ?: l.width) * e.sy, e.props["steps"]?.let { it == "1" } ?: l.steps, moved(grown(l.xy, e), e))
+
+    /** A pier made longer or given new sections: `extend` metres added to (or, negative, taken off) its last
+     *  segment, then `sections` "len:turn,len:turn" - each a new straight piece of len metres, turned turn degrees
+     *  (counter-clockwise, seen from above) from the direction before it. */
+    private fun grown(xy: FloatArray, e: ObjEdit): FloatArray {
+        val ext = e.props["extend"]?.toFloatOrNull() ?: 0f
+        val sec = e.props["sections"]?.split(',')?.mapNotNull { s -> val q = s.split(':'); val len = q[0].toFloatOrNull() ?: return@mapNotNull null; Pair(len, q.getOrNull(1)?.toFloatOrNull() ?: 0f) } ?: emptyList()
+        val n = xy.size / 2
+        if (n < 2 || (ext == 0f && sec.isEmpty())) return xy
+        val out = ArrayList<Float>(xy.size + sec.size * 2); for (v in xy) out.add(v)
+        // the last segment, lengthened or shortened (never below half a metre)
+        val ax = xy[n * 2 - 4]; val ay = xy[n * 2 - 3]; val bx = xy[n * 2 - 2]; val by = xy[n * 2 - 1]
+        val l = hypot(bx - ax, by - ay)
+        var dir = atan2(by - ay, bx - ax)
+        if (l > 1e-3f && ext != 0f) {
+            val nl = max(0.5f, l + ext)
+            out[out.size - 2] = ax + cos(dir) * nl; out[out.size - 1] = ay + sin(dir) * nl
+        }
+        for ((len, turn) in sec) {
+            if (len <= 0f) continue
+            dir += Math.toRadians(turn.toDouble()).toFloat()
+            val px = out[out.size - 2]; val py = out[out.size - 1]
+            out.add(px + cos(dir) * len); out.add(py + sin(dir) * len)
+        }
+        return out.toFloatArray()
+    }
 
     private fun building(b: BuildingData, e: ObjEdit): BuildingData {
         val h = (e.props["height"]?.toFloatOrNull() ?: b.height) * e.sz
         val kind = e.props["kind"]?.toIntOrNull() ?: b.kind
         val seed = e.props["seed"]?.toIntOrNull() ?: b.seed
-        return BuildingData(kind, h, seed, b.ringSizes, moved(b.xy, e), b.roofTris)
+        return BuildingData(kind, h, seed, b.ringSizes, moved(b.xy, e), b.roofTris).also { o ->
+            o.styleOverride = e.props["style"]?.toIntOrNull()?.takeIf { it in 0..4 } ?: b.styleOverride
+            o.wallOverride = e.props["wall"]?.toIntOrNull()?.takeIf { it in 0..3 } ?: b.wallOverride
+            o.roofOverride = e.props["roof"]?.toIntOrNull()?.takeIf { it in 0..2 } ?: b.roofOverride
+        }
     }
 
     private fun point(p: PointData, e: ObjEdit): PointData {
