@@ -37,9 +37,8 @@ class MainActivity : Activity(), GameActions {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Settings.load(this)
         Bench.init(this, intent)
-        // the self-test's last part (tools/selftest/run.sh): does a crash get reported, does the performance test finish
+        // the self-test's last part (tools/selftest/run.sh): does a crash get reported
         if (intent?.getBooleanExtra("bench_crash", false) == true) throw IllegalStateException("self-test crash, on purpose")
-        var phoneAuto = intent?.getBooleanExtra("bench_phone", false) == true
         // scripted runs: stray touches (the phone lies on the desk charging) must not open the map or steer
         if (Bench.active && Bench.drive) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         Controls.screen = Screen.MENU
@@ -97,7 +96,8 @@ class MainActivity : Activity(), GameActions {
                     if (!benchApplied) { benchApplied = true; Bench.applyMode() }
                     if (Bench.autostart && Controls.screen == Screen.MENU && System.currentTimeMillis() - benchBootT > 4000) { Bench.autostart = false; screens.open(Screen.NONE) }
                 }
-                if (phoneAuto && GameState.booted) { phoneAuto = false; startPhoneTest() }
+                // once, on the title screen, when no other dialog is in front: would you run the performance test?
+                if (!Bench.active && !inviteChecked && GameState.booted && Controls.screen == Screen.MENU && hasWindowFocus()) { inviteChecked = true; if (!Reports.invited(this@MainActivity)) invite() }
                 // the self-test sent to the background comes back to the pause menu: carry on from there
                 if (SelfTest.on && Controls.screen == Screen.PAUSE && hasWindowFocus()) screens.open(Screen.NONE)
                 // the player's performance test ends as soon as they open a page
@@ -145,27 +145,52 @@ class MainActivity : Activity(), GameActions {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Prova prestazioni")
             .setMessage("La barca guida da sola sul Canal Grande per 70 secondi, con la grafica che usi adesso. Non toccare niente fino al risultato.")
-            .setPositiveButton("Inizia") { _, _ -> startPhoneTest() }
+            .setPositiveButton("Inizia") { _, _ -> startPhoneTest(false) }
             .setNegativeButton("Annulla", null).show()
     }
-    private fun startPhoneTest() {
+    private var inviteChecked = false
+    /** shown once after the update (or the first install): the test and sending its result, yes or no. Not
+     *  answered (the game closed): asked again next time */
+    private fun invite() {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Invio dati facoltativo")
+            .setMessage("Vuoi fare una prova veloce della grafica? La barca guida da sola per 70 secondi.\n\nI dati sulle prestazioni saranno raccolti e inviati a noi per analizzarli e migliorare il gioco: FPS, scatti, temperatura della batteria, modello del telefono, processore grafico, memoria, versione di Android e del gioco. Niente dati personali.\n\nFacendola ci aiuti a ottimizzare il gioco.")
+            .setCancelable(false)
+            .setPositiveButton("Sì, fai la prova") { _, _ -> Reports.setInvited(this); startPhoneTest(true) }
+            .setNegativeButton("No, grazie") { _, _ ->
+                Reports.setInvited(this)
+                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Va bene!")
+                    .setMessage("Non è stato inviato niente. Se cambi idea, trovi la prova in Impostazioni > Archivio > Prova prestazioni.")
+                    .setPositiveButton("OK", null).show()
+            }
+            .show()
+    }
+    /** agreed: the player has already said yes to sending the result */
+    private fun startPhoneTest(agreed: Boolean) {
         Settings.save(this)
         screens.open(Screen.NONE)
         // the page is closed first (an open page stops the run), then the run starts on the GL thread
-        glView.queueEvent { Bench.startPhone(this) { r -> runOnUiThread { if (!isFinishing) phoneResult(r) } } }
+        glView.queueEvent { Bench.startPhone(this) { r -> runOnUiThread { if (!isFinishing) phoneResult(r, agreed) } } }
     }
-    private fun phoneResult(r: JSONObject) {
+    private fun phoneResult(r: JSONObject, agreed: Boolean) {
         val mode = if (Settings.simple) "Semplice" else "Realistica"
         val fps = r.optDouble("fps"); val low = r.optDouble("low1")
         Controls.screen = Screen.PAUSE
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("$fps FPS di media · $mode")
-            .setMessage("Nei momenti peggiori: $low FPS\nScatti: ${r.optInt("hitches")}\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°\n\nInviando il risultato aiuti a ottimizzare il gioco per il tuo telefono. Si inviano solo questi numeri, il modello e la versione.")
-            .setPositiveButton("Invia") { _, _ ->
-                val j = Reports.base(this, "bench").put("title", "$fps fps, 1% low $low").put("body", r.toString())
-                Reports.send(j) { ok -> runOnUiThread { android.widget.Toast.makeText(this, if (ok) "Inviato, grazie!" else "Non inviato: riprova con la connessione attiva", android.widget.Toast.LENGTH_LONG).show() } }
-            }
-            .setNegativeButton("Chiudi", null).show()
+        val numbers = "Nei momenti peggiori: $low FPS\nScatti: ${r.optInt("hitches")}\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°"
+        val report = Reports.base(this, "bench").put("title", "$fps fps, 1% low $low").put("body", r.toString())
+        fun dialog(text: String) = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("$fps FPS di media · $mode").setMessage("$numbers\n\n$text")
+        fun ask(text: String) {
+            dialog(text).setPositiveButton("Invia") { _, _ ->
+                Reports.send(report) { ok -> runOnUiThread { android.widget.Toast.makeText(this, if (ok) "Inviato, grazie!" else "Non inviato: riprova con la connessione attiva", android.widget.Toast.LENGTH_LONG).show() } }
+            }.setNegativeButton("Chiudi", null).show()
+        }
+        if (!agreed) ask("Inviando il risultato aiuti a ottimizzare il gioco per il tuo telefono. Si inviano solo le prestazioni, il modello e le versioni.")
+        else Reports.send(report) { ok -> runOnUiThread {
+            if (isFinishing) return@runOnUiThread
+            if (ok) dialog("Risultato inviato. Grazie, ci aiuti a migliorare il gioco!").setPositiveButton("Chiudi", null).show()
+            else ask("Il risultato non è partito: controlla la connessione e premi Invia.")
+        } }
     }
 
     private fun hideSystemUi() {

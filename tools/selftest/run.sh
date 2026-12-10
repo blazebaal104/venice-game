@@ -44,14 +44,30 @@ if [ -n "$result" ]; then
   files() { adb shell run-as $PKG ls files/reports 2>/dev/null | grep -c json; }
   [ "$(files)" -ge 1 ] || bad "a crash left no report behind"
   adb logcat -c; adb logcat -v time Venice:W VenicePerf:I AndroidRuntime:E '*:S' > "$OUT/log2.txt" & LP=$!
-  adb shell am start -S -n $PKG/.MainActivity --ez bench_phone true > /dev/null
+  adb shell am start -S -n $PKG/.MainActivity > /dev/null
   if waitfor "si è chiuso male" 15; then
     adb exec-out screencap -p > "$OUT/crash-dialog.png"
     tap "Solo stavolta" || bad "the crash dialog has no 'Solo stavolta' button"
     sleep 12; if [ "$(files)" = 0 ]; then echo "crash report: delivered"; else echo "::warning::the crash report wasn't delivered (server or network)"; fi
   else bad "no crash dialog after a crash"; adb exec-out screencap -p > "$OUT/crash-dialog.png"; fi
-  if waitfor "FPS di media" 90; then adb exec-out screencap -p > "$OUT/performance.png"; echo "performance test: finished"; tap "Chiudi" || bad "the result has no 'Chiudi' button"
-  else bad "the performance test never showed its result"; adb exec-out screencap -p > "$OUT/performance.png"; fi
+  # the one-time question: yes, the run, the result sent
+  if waitfor "Invio dati facoltativo" 60; then
+    adb exec-out screencap -p > "$OUT/invite.png"
+    tap "Sì, fai la prova" || bad "the question has no 'Sì' button"
+    if waitfor "FPS di media" 90; then
+      adb exec-out screencap -p > "$OUT/performance.png"; echo "performance test: finished"
+      if screen | grep -qi "Risultato inviato"; then echo "performance result: delivered"; else echo "::warning::the performance result wasn't delivered (server or network)"; fi
+      tap "Chiudi" || bad "the result has no 'Chiudi' button"
+    else bad "the performance test never showed its result"; adb exec-out screencap -p > "$OUT/performance.png"; fi
+  else bad "the question about the performance test never came"; adb exec-out screencap -p > "$OUT/invite.png"; fi
+  # asked afresh: no, and where to find it later; then never asked again
+  adb shell am force-stop $PKG; adb shell run-as $PKG rm shared_prefs/reports.xml
+  adb shell am start -n $PKG/.MainActivity > /dev/null
+  if waitfor "Invio dati facoltativo" 60 && tap "No, grazie"; then
+    if waitfor "Se cambi idea" 10; then adb exec-out screencap -p > "$OUT/invite-no.png"; tap "OK"; echo "question: no works"; else bad "no notice after 'No, grazie'"; fi
+    sleep 3; adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity > /dev/null
+    if waitfor "Invio dati facoltativo" 35; then bad "asked again after the answer was no"; else echo "question: not asked twice"; fi
+  else bad "the question didn't come back on a fresh start, or has no 'No, grazie' button"; fi
   grep -h "FATAL EXCEPTION" "$OUT/log2.txt" | while read -r l; do bad "second start: $l"; done
 fi
 sleep 2

@@ -25,6 +25,9 @@ object Reports {
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "reports").apply { mkdirs() }
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE)
+    /** has the player answered the one-time question about the performance test? */
+    fun invited(ctx: Context) = prefs(ctx).getBoolean("invited", false)
+    fun setInvited(ctx: Context) { prefs(ctx).edit().putBoolean("invited", true).apply() }
     fun setGpu(ctx: Context, name: String) { gpu = name; prefs(ctx).edit().putString("gpu", name).apply() }
 
     fun base(ctx: Context, kind: String): JSONObject {
