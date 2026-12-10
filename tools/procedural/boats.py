@@ -474,19 +474,13 @@ def sciopon(lod=False):
     return m, h, {'motor': (-h.L / 2 + 0.2, 0.24), 'reg': (0.4, 0.15), 'cleats': (0.7, -0.7)}
 
 def dinghy(lod=False):
-    h = Hull(3.3, 1.38, 0.42, 0.14, 'round', ('transom', 'transom'), (0.1, 0.02), sw=0.82, fine=2.2)
-    m = Mesh(); loft(m, h, 20 if not lod else 8, 8 if not lod else 4, inner=not lod, lod=lod)
-    # pram bow: close the bow transom too
+    # a pointed bow (it used to end in a flat pram bow, which read as a bow cut off)
+    h = Hull(3.3, 1.38, 0.42, 0.14, 'round', ('point', 'transom'), (0.2, 0.02), sw=0.82, fine=2.6)
+    m = Mesh(); loft(m, h, 22 if not lod else 8, 8 if not lod else 4, inner=not lod, lod=lod)
     if not lod:
-        floor(m, h, -0.04, -0.85, 0.85, wood(0.6, 0.48, 0.32))
-        thwart(m, h, 0.0, 0.25, TEAK); thwart(m, h, -0.65, 0.25, TEAK); thwart(m, h, 0.6, 0.25, TEAK)
+        floor(m, h, -0.04, -0.85, 0.5, wood(0.6, 0.48, 0.32))
+        thwart(m, h, 0.0, 0.25, TEAK); thwart(m, h, -0.6, 0.25, TEAK); thwart(m, h, 0.45, 0.25, TEAK)
         m.extend(oars(2.2))
-    f = 1.0
-    ts = [i / 7 for i in range(8)]
-    ring = [h.section(f, t) for t in ts]
-    ring = ring + [(p[0], -p[1], p[2]) for p in reversed(ring)]
-    c = (ring[0][0], 0, sum(p[2] for p in ring) / len(ring))
-    for k in range(len(ring) - 1): m.tri(c, ring[k], ring[k+1], SA())
     if lod: return m, h, {}
     return m, h, {'motor': (-h.L / 2 + 0.03, 0.42), 'reg': (0.55, 0.15), 'cleats': (0.85, -0.8)}
 
@@ -573,7 +567,7 @@ def cruiser(lod=False):
     return m, h, {'motor': (-h.L / 2, 0.95), 'reg': (0.55, 0.65), 'nav': (-0.25, 1.75), 'bimini': (-0.6, 0.95), 'cleats': (0.75, -0.9)}
 
 def barge(lod=False):
-    h = Hull(10.5, 3.0, 0.85, 0.5, 'flat', ('transom', 'transom'), (0.25, 0.1), sw=0.92, fine=3.0, flare=0.04)
+    h = Hull(10.5, 3.0, 0.85, 0.5, 'flat', ('point', 'transom'), (0.3, 0.1), sw=0.92, fine=5.0, flare=0.04)    # blunt but rounded bow
     m = Mesh(); loft(m, h, 26 if not lod else 10, 8 if not lod else 4, inner=not lod, stripe=(-0.18, -0.06), lod=lod)
     # wheelhouse aft, exhaust
     m.box((-3.9, 0, 1.55), (0.6, 0.75, 0.75), SC(0.4))
@@ -589,11 +583,70 @@ def barge(lod=False):
     m.box((-4.7, 0, 0.9), (0.2, 1.3, 0.05), SB(0.3))
     return m, h, {'reg': (0.65, 0.6), 'cargo': (0.2, 0.35), 'nav': (-0.75, 2.35), 'cleats': (0.85, -0.9)}
 
+def puparin(lod=False):
+    """slim lagoon rowing boat, long and low"""
+    h = Hull(8.4, 1.45, 0.34, 0.1, 'flat', ('point', 'point'), (0.42, 0.3), fine=1.55, flare=0.16, curve=0.04)
+    m = Mesh(); loft(m, h, 30 if not lod else 10, 8 if not lod else 4, inner=not lod, lod=lod)
+    if lod: return m, h, {}
+    floor(m, h, -0.03, -0.78, 0.78, SC(0.3))
+    thwart(m, h, 0.3, 0.22, SC(0.3)); thwart(m, h, -0.4, 0.22, SC(0.3))
+    m.extend(oars(h.L * 0.7))
+    return m, h, {'motor': (-h.L / 2 + 0.25, 0.3), 'reg': (0.45, 0.2), 'cleats': (0.78, -0.72)}
+
+def caorlina(lod=False):
+    """the big lagoon rowing / work boat of Caorle: broad, shallow, pointed at both ends"""
+    h = Hull(9.8, 2.05, 0.5, 0.15, 'flat', ('point', 'point'), (0.5, 0.35), fine=1.7, flare=0.2)
+    m = Mesh(); loft(m, h, 30 if not lod else 10, 8 if not lod else 4, inner=not lod, lod=lod)
+    foredeck(m, h, 0.72, SA(0.3))
+    if lod: return m, h, {}
+    floor(m, h, -0.02, -0.8, 0.7, wood(0.5, 0.38, 0.24))
+    thwart(m, h, 0.35, 0.3, SC(0.3)); thwart(m, h, -0.15, 0.3, SC(0.3)); thwart(m, h, -0.6, 0.3, SC(0.3))
+    m.extend(oars(h.L * 0.6))
+    return m, h, {'motor': (-h.L / 2 + 0.3, 0.34), 'reg': (0.5, 0.3), 'cargo': (0.1, 0.25), 'cleats': (0.8, -0.8)}
+
+def bragozzo(lod=False):
+    """lagoon fishing boat: round hull, low deckhouse aft, a mast stub forward"""
+    h = Hull(8.6, 2.9, 0.78, 0.4, 'round', ('point', 'transom'), (0.4, 0.1), sw=0.75, fine=2.0)
+    m = Mesh(); loft(m, h, 28 if not lod else 10, 9 if not lod else 4, inner=not lod, stripe=(-0.2, -0.06), lod=lod)
+    foredeck(m, h, 0.5, SA(0.5) if lod else wood(0.55, 0.4, 0.25))
+    m.box((-1.9, 0, 1.05), (0.9, 0.85, 0.3), SC(0.4))
+    m.box((-1.9, 0, 1.37), (1.0, 0.95, 0.04), SB(0.4))
+    if lod: return m, h, {}
+    for s in (1, -1):
+        q = [(-2.6, s * 0.855, 0.95), (-1.2, s * 0.855, 0.95), (-1.2, s * 0.855, 1.2), (-2.6, s * 0.855, 1.2)]
+        if s < 0: q = [q[1], q[0], q[3], q[2]]
+        m.quad(*q, GLASS)
+    m.cyl((1.4, 0, 0.8), (1.4, 0, 4.2), 0.06, wood(0.4, 0.28, 0.16), segs=8)
+    floor(m, h, 0.3, -0.9, -0.6, wood(0.5, 0.38, 0.24))
+    return m, h, {'reg': (0.6, 0.5), 'nav': (-0.45, 1.45), 'cleats': (0.85, -0.9)}
+
+def lancia(lod=False):
+    """open launch with a console, the working motorboat of the lagoon"""
+    h = Hull(6.6, 2.1, 0.5, 0.26, 'v', ('point', 'transom'), (0.2, 0.03), sw=0.84, fine=2.3)
+    m = Mesh(); loft(m, h, 28 if not lod else 10, 8 if not lod else 4, inner=not lod, stripe=(-0.18, -0.05), lod=lod)
+    foredeck(m, h, 0.45, SA(0.6))
+    if lod: return m, h, {}
+    floor(m, h, 0.12, -0.92, 0.4, SC(0.15))
+    rubrail(m, h, SB(0.5), r=0.03)
+    return m, h, {'motor': (-h.L / 2, 0.5), 'reg': (0.55, 0.42), 'console': (0.15, 0.12), 'nav': (-0.7, 0.5), 'bow': (0.97, 0.65), 'bimini': (-0.3, 0.5), 'cleats': (0.8, -0.85)}
+
+def passera(lod=False):
+    """small round-bottomed tender"""
+    h = Hull(4.4, 1.62, 0.5, 0.17, 'round', ('point', 'transom'), (0.2, 0.03), sw=0.78, fine=2.3)
+    m = Mesh(); loft(m, h, 24 if not lod else 8, 8 if not lod else 4, inner=not lod, lod=lod)
+    if lod: return m, h, {}
+    floor(m, h, 0.0, -0.85, 0.45, wood(0.6, 0.48, 0.32))
+    thwart(m, h, 0.1, 0.28, TEAK); thwart(m, h, -0.5, 0.28, TEAK)
+    return m, h, {'motor': (-h.L / 2, 0.5), 'reg': (0.5, 0.25), 'cleats': (0.8, -0.8)}
+
 BASES = [('gondola', gondola, 'wood', 'row', []), ('sandolo', sandolo, 'wood', 'row', [0, 0, 0, 2.5, 4, 6]),
          ('sciopon', sciopon, 'wood', 'row', [0, 0, 2.5, 4]), ('dinghy', dinghy, 'plastic', 'row', [0, 0, 2.5, 4]),
          ('barchino', barchino, 'plastic', 'outboard', [9.9, 15, 20, 25, 40]), ('topa', topa, 'wood', 'outboard', [0, 0, 25, 40, 60]),
          ('motoscafo', motoscafo, 'wood', 'inboard', []), ('rib', rib, 'rubber', 'outboard', [40, 60, 90, 115]),
-         ('cruiser', cruiser, 'plastic', 'outboard', [115, 150, 200]), ('barge', barge, 'steel', 'inboard', [])]
+         ('cruiser', cruiser, 'plastic', 'outboard', [115, 150, 200]), ('barge', barge, 'steel', 'inboard', []),
+         ('puparin', puparin, 'wood', 'row', [0, 0, 0, 2.5]), ('caorlina', caorlina, 'wood', 'row', [0, 0, 15, 25]),
+         ('bragozzo', bragozzo, 'wood', 'inboard', []), ('lancia', lancia, 'plastic', 'outboard', [60, 90, 115, 150]),
+         ('passera', passera, 'plastic', 'outboard', [4, 6, 9.9, 15])]
 HP_LIST = [2.5, 4, 6, 9.9, 15, 20, 25, 40, 60, 90, 115, 150, 200]
 COWLS = [('black', (0.04, 0.04, 0.045), (1, 1, 1)), ('grey', (0.55, 0.57, 0.6), (0.05, 0.05, 0.05)), ('white', (0.86, 0.87, 0.86), (0.08, 0.1, 0.2))]
 
@@ -637,27 +690,39 @@ PALETTES = {
     'gondola': [((0.018, 0.018, 0.022), 0.92)],
     'sandolo': [((0.03, 0.03, 0.035), 0.5), ((0.08, 0.17, 0.12), 0.4), ((0.42, 0.28, 0.16), -1), ((0.62, 0.72, 0.78), 0.4), ((0.82, 0.8, 0.74), 0.4), ((0.12, 0.2, 0.35), 0.4)],
     'sciopon': [((0.25, 0.3, 0.26), 0.2), ((0.36, 0.36, 0.33), 0.2), ((0.42, 0.28, 0.16), -1), ((0.15, 0.22, 0.3), 0.3)],
-    'dinghy': [((0.88, 0.89, 0.88), 0.6), ((0.7, 0.12, 0.1), 0.6), ((0.15, 0.3, 0.55), 0.6), ((0.9, 0.82, 0.55), 0.5)],
-    'barchino': [((0.9, 0.91, 0.9), 0.7), ((0.68, 0.8, 0.88), 0.7), ((0.12, 0.25, 0.48), 0.7), ((0.75, 0.15, 0.1), 0.7), ((0.2, 0.4, 0.28), 0.7), ((0.85, 0.85, 0.8), 0.7)],
-    'topa': [((0.5, 0.3, 0.14), -1), ((0.86, 0.85, 0.8), 0.5), ((0.12, 0.3, 0.22), 0.5), ((0.15, 0.25, 0.45), 0.5), ((0.62, 0.15, 0.1), 0.5)],
+    'dinghy': [((0.88, 0.89, 0.88), 0.6), ((0.7, 0.12, 0.1), 0.6), ((0.15, 0.3, 0.55), 0.6), ((0.9, 0.82, 0.55), 0.5), ((0.2, 0.42, 0.3), 0.6), ((0.95, 0.8, 0.2), 0.6)],
+    'barchino': [((0.9, 0.91, 0.9), 0.7), ((0.68, 0.8, 0.88), 0.7), ((0.12, 0.25, 0.48), 0.7), ((0.75, 0.15, 0.1), 0.7), ((0.2, 0.4, 0.28), 0.7), ((0.85, 0.85, 0.8), 0.7),
+                 ((0.95, 0.8, 0.2), 0.7), ((0.18, 0.2, 0.22), 0.7), ((0.55, 0.6, 0.62), 0.7)],
+    'topa': [((0.5, 0.3, 0.14), -1), ((0.86, 0.85, 0.8), 0.5), ((0.12, 0.3, 0.22), 0.5), ((0.15, 0.25, 0.45), 0.5), ((0.62, 0.15, 0.1), 0.5),
+             ((0.38, 0.24, 0.12), -1), ((0.9, 0.78, 0.2), 0.5), ((0.2, 0.2, 0.22), 0.5)],
     'motoscafo': [((0.42, 0.18, 0.08), -1)],
-    'rib': [((0.88, 0.89, 0.88), 0.6), ((0.4, 0.42, 0.44), 0.5), ((0.1, 0.1, 0.11), 0.5)],
+    'rib': [((0.88, 0.89, 0.88), 0.6), ((0.4, 0.42, 0.44), 0.5), ((0.1, 0.1, 0.11), 0.5), ((0.75, 0.15, 0.1), 0.5), ((0.9, 0.45, 0.1), 0.5), ((0.12, 0.25, 0.48), 0.5)],
     'cruiser': [((0.92, 0.92, 0.9), 0.75), ((0.88, 0.88, 0.85), 0.75)],
-    'barge': [((0.28, 0.3, 0.32), 0.3), ((0.2, 0.28, 0.42), 0.3), ((0.38, 0.22, 0.14), 0.25), ((0.55, 0.12, 0.1), 0.3)],
+    'barge': [((0.28, 0.3, 0.32), 0.3), ((0.2, 0.28, 0.42), 0.3), ((0.38, 0.22, 0.14), 0.25), ((0.55, 0.12, 0.1), 0.3),
+              ((0.18, 0.34, 0.3), 0.3), ((0.7, 0.58, 0.18), 0.3), ((0.12, 0.12, 0.14), 0.3)],
+    'puparin': [((0.82, 0.8, 0.74), 0.4), ((0.12, 0.2, 0.35), 0.4), ((0.42, 0.28, 0.16), -1), ((0.7, 0.14, 0.1), 0.4), ((0.2, 0.4, 0.3), 0.4)],
+    'caorlina': [((0.4, 0.26, 0.14), -1), ((0.86, 0.85, 0.8), 0.4), ((0.15, 0.3, 0.45), 0.4), ((0.6, 0.16, 0.12), 0.4), ((0.25, 0.4, 0.28), 0.4)],
+    'bragozzo': [((0.45, 0.22, 0.1), -1), ((0.7, 0.14, 0.1), 0.5), ((0.15, 0.28, 0.5), 0.5), ((0.9, 0.78, 0.2), 0.5), ((0.2, 0.42, 0.3), 0.5), ((0.86, 0.85, 0.8), 0.5)],
+    'lancia': [((0.9, 0.91, 0.9), 0.7), ((0.12, 0.25, 0.48), 0.7), ((0.75, 0.15, 0.1), 0.7), ((0.18, 0.2, 0.22), 0.7), ((0.9, 0.7, 0.15), 0.7), ((0.2, 0.4, 0.28), 0.7)],
+    'passera': [((0.9, 0.91, 0.9), 0.7), ((0.68, 0.8, 0.88), 0.7), ((0.12, 0.25, 0.48), 0.7), ((0.75, 0.15, 0.1), 0.7), ((0.95, 0.8, 0.2), 0.7)],
 }
-STRIPES = [(0.7, 0.1, 0.08), (0.1, 0.2, 0.45), (0.15, 0.4, 0.25), (0.05, 0.05, 0.05), (0.85, 0.65, 0.15), (0.55, 0.75, 0.85)]
+STRIPES = [(0.7, 0.1, 0.08), (0.1, 0.2, 0.45), (0.15, 0.4, 0.25), (0.05, 0.05, 0.05), (0.85, 0.65, 0.15), (0.55, 0.75, 0.85),
+           (0.9, 0.9, 0.88), (0.9, 0.4, 0.1), (0.5, 0.12, 0.4)]
 BOTTOMS = [(0.45, 0.1, 0.08), (0.08, 0.1, 0.2), (0.05, 0.05, 0.05), (0.35, 0.38, 0.4)]
-CANVAS = [(0.1, 0.2, 0.45), (0.12, 0.3, 0.22), (0.45, 0.46, 0.47), (0.08, 0.1, 0.12), (0.78, 0.76, 0.7), (0.55, 0.12, 0.1)]
+CANVAS = [(0.1, 0.2, 0.45), (0.12, 0.3, 0.22), (0.45, 0.46, 0.47), (0.08, 0.1, 0.12), (0.78, 0.76, 0.7), (0.55, 0.12, 0.1),
+          (0.7, 0.55, 0.3), (0.15, 0.35, 0.42)]
 CUSHIONS = [(0.42, 0.05, 0.06), (0.08, 0.08, 0.1), (0.8, 0.78, 0.72), (0.1, 0.2, 0.4)]
 GONDOLA_CUSHIONS = [(0.38, 0.03, 0.05), (0.5, 0.06, 0.06), (0.06, 0.05, 0.06), (0.45, 0.32, 0.08)]
-COUNTS = {'gondola': 14, 'sandolo': 14, 'sciopon': 10, 'dinghy': 10, 'barchino': 18, 'topa': 16, 'motoscafo': 8, 'rib': 12, 'cruiser': 10, 'barge': 10}
+# 362 moored variants: 282 of the first ten hulls (122 before) and 80 of the five new ones
+COUNTS = {'gondola': 24, 'sandolo': 34, 'sciopon': 24, 'dinghy': 24, 'barchino': 44, 'topa': 38, 'motoscafo': 20, 'rib': 30, 'cruiser': 24, 'barge': 20,
+          'puparin': 14, 'caorlina': 14, 'bragozzo': 12, 'lancia': 20, 'passera': 20}
 
 def fmt(a): return '%g,%g,%g,%g' % a
 
 def build_catalog(out):
     os.makedirs(os.path.join(out, 'parts'), exist_ok=True)
     rnd = random.Random(1977)
-    regs = ['VE %d%s' % (rnd.randint(1000, 39999), rnd.choice(['', '', ' A', ' B', ' N'])) for _ in range(40)]
+    regs = ['VE %d%s' % (rnd.randint(1000, 39999), rnd.choice(['', '', ' A', ' B', ' N'])) for _ in range(64)]
     cells = decals(os.path.join(out, 'decals.png'), regs)
     tris = {}
     def save(name, m):
@@ -715,7 +780,7 @@ def build_catalog(out):
                     cname = r.choice(COWLS)[0]
                     tilt = 1.15 if r.random() < 0.45 else 0.0          # many moored boats keep the leg up
                     parts.append('ob_%g_%s@%.3f,%.3f,%.3f,0,%.3f' % (hp, cname, mx, 0, mz, tilt))
-            if prop == 'inboard': hp = {'motoscafo': r.choice([220, 260, 300]), 'barge': r.choice([90, 120, 150])}[name]
+            if prop == 'inboard': hp = {'motoscafo': r.choice([220, 260, 300]), 'barge': r.choice([90, 120, 150]), 'bragozzo': r.choice([40, 60, 80])}[name]
             if name == 'topa' and hp == 0:
                 hp = r.choice([30, 40, 50]); bx, bz = ex['enginebox']; parts.append('enginebox@%.3f,0,%.3f,0,0' % (bx * L2, bz))
             if 'console' in ex and not covered and (name == 'rib' or r.random() < 0.55):

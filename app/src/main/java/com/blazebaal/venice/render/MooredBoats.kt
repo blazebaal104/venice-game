@@ -20,6 +20,20 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private val kits = object : LinkedHashMap<Int, Mesh>(64, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, Mesh>): Boolean { if (size > MAX_KITS) { e.value.release(); return true }; return false }
     }
+    /** boats under way driven by NPCs (core/NpcBoats): x, y, heading, variant, speed. Drawn with the same hulls,
+     *  without their mooring lines and fenders, the outboard down */
+    @Volatile var traffic: List<FloatArray> = emptyList()
+    private val movingKits = object : LinkedHashMap<Int, Mesh>(16, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, Mesh>): Boolean { if (size > 24) { e.value.release(); return true }; return false }
+    }
+    private fun movingKit(v: BoatCatalog.Variant): Mesh? {
+        movingKits[v.id]?.let { return it }
+        val parts = v.parts.filter { !it.name.startsWith("line_") && !it.name.startsWith("fender_") && !it.name.startsWith("cover_") }
+            .map { if (it.name.startsWith("ob_")) BoatCatalog.Part(it.name, it.x, it.y, it.z, it.yaw, 0f) else it }
+        val d = BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts), { data(it) })
+        if (d.isEmpty()) return null
+        return Mesh(d).also { movingKits[v.id] = it }
+    }
     var decals = 0; private set
     private val tilePlaces = HashMap<Long, List<FloatArray>>()
     /** boats within reach this frame: x, y, heading, variant */
@@ -77,7 +91,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     /** generic program bound and common uniforms set by the caller; camera at (cx, cy) */
     fun draw(p: Program, cx: Float, cy: Float, time: Float, waveAmp: Float, maxDist: Float, lodDist: Float, reflection: Boolean,
              visible: (Float, Float, Float) -> Boolean) {
-        if (near.isEmpty()) return
+        val moving = traffic
+        if (near.isEmpty() && moving.isEmpty()) return
         glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, decals); p.i("uSign", 8)
         glUniform4f(p.loc("uSignRect"), 0f, 0f, 1f, 1f)
         p.f("uPaintOn", 1f)
@@ -85,12 +100,14 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val ditherLoc = p.loc("uDither")
         val band = lodDist * 0.35f                 // the detail fades in over this distance instead of popping
         var built = 0
-        for (b in near) {
+        for (bi in 0 until near.size + moving.size) {
+            val b = if (bi < near.size) near[bi] else moving[bi - near.size]
+            val under = b.size > 4                     // under way (NPC traffic), not tied up
             val d = hypot(b[0] - cx, b[1] - cy)
             if (d > maxDist) continue
             val v = catalog.variants.getOrNull(b[3].toInt()) ?: continue
             // the full detail is made ready a little before it is needed (one boat a frame), not when it pops in
-            if (!reflection && d < lodDist + band * 2.5f && built < 1 && !kits.containsKey(v.id)) { kit(v); built++ }
+            if (!reflection && d < lodDist + band * 2.5f && built < 1 && !(if (under) movingKits.containsKey(v.id) else kits.containsKey(v.id))) { if (under) movingKit(v) else kit(v); built++ }
             if (!visible(b[0], b[1], v.len * 0.6f)) continue
             pose(b, v, time, waveAmp)
             for (i in 0 until 24) paint[i] = v.paint[i]
@@ -102,13 +119,14 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                 val full = meshOf(hulls, "hull_${v.base}")
                 if (full != null) {
                     glUniform1f(ditherLoc, if (f < 1f) f else 0f)
-                    full.draw(); (kits[v.id] ?: if (f >= 1f) kit(v) else null)?.draw()
+                    full.draw()
+                    (if (under) (movingKits[v.id] ?: if (f >= 1f) movingKit(v) else null) else (kits[v.id] ?: if (f >= 1f) kit(v) else null))?.draw()
                 }
             }
             if (f < 1f) {
                 glUniform1f(ditherLoc, if (f > 0f) -f else 0f)
                 (meshOf(hullLods, "hull_${v.base}_lod") ?: meshOf(hulls, "hull_${v.base}"))?.draw()
-                if (v.covered) meshOf(covers, "cover_${v.base}")?.draw()
+                if (v.covered && !under) meshOf(covers, "cover_${v.base}")?.draw()
             }
         }
         glUniform1f(ditherLoc, 0f)
@@ -124,7 +142,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val hs = Waves.height(x - sin(b[2]) * v.beam * 0.5f, y + cos(b[2]) * v.beam * 0.5f, time, amp)
         val light = 1f / (1f + v.len * 0.12f)
         val z = h0 * 0.85f + 0.012f * sin(time * 1.1f + ph)
-        val pitch = ((hb - h0) / (v.len * 0.4f)) * 0.6f + 0.004f * sin(time * 0.9f + ph) * light
+        val pitch = ((hb - h0) / (v.len * 0.4f)) * 0.6f + 0.004f * sin(time * 0.9f + ph) * light +
+            (if (b.size > 4) (b[4] * 0.008f).coerceIn(-0.02f, 0.07f) else 0f)      // under way: the bow lifts with speed
         val roll = ((hs - h0) / (v.beam * 0.5f)) * 0.5f + 0.012f * sin(time * 1.3f + ph * 1.7f) * light
         val yaw = b[2] + 0.012f * sin(time * 0.21f + ph)
         val cy = cos(yaw); val sy = sin(yaw); val cp = cos(pitch); val sp = -sin(pitch); val cr = cos(roll); val sr = sin(roll)

@@ -17,7 +17,7 @@ bridge_castiron -627.09 -5731.98 -82.34 1.2375 1.0000 1.1364
 bridge_castiron 1104.60 -4741.62 -117.71 1.1658 1.0000 1.0964
 bridge_brick_m 1099.36 -4739.03 60.49 1.1900 1.0000 1.1100
 bridge_brick_l 1094.41 -4736.62 -120.61 1.0670 1.0000 1.0397
-bridge_brick_l 1393.19 -4215.69 -118.22 0.8987 1.0000 0.9379
+# removed, bridge inside another bridge (same spot as the iron bridge on line 20): bridge_brick_l 1393.19 -4215.69 -118.22 0.8987 1.0000 0.9379
 bridge_castiron 1390.78 -4215.37 61.05 1.0878 1.0000 1.0518
 bridge_bowstring -2254.56 -915.12 156.59 1.0652 0.7000 1.0000
 bridge_castiron -2261.90 -882.90 71.07 1.1321 1.0000 1.0773
@@ -80,7 +80,7 @@ bridge_noparapet -1728.32 275.53 -72.62 1.3101 1.0000 1.1759
 # removed by the map audit (vaporetto gangway tagged as a bridge in OSM): bridge_stucco_s -1792.22 541.36 55.01 1.1111 1.0000 1.0653
 # removed by the map audit (no water under it): bridge_irongate -1684.19 577.18 -27.60 1.0434 0.9459 1.0258
 bridge_bowstring -1907.56 424.39 -92.96 1.4725 0.7000 1.0000
-bridge_irongate_l -1744.29 615.32 130.88 1.4391 1.0000 1.2201
+# removed, bridge inside another bridge (runs inside the Libertà ramps (lines 101-105)): bridge_irongate_l -1744.29 615.32 130.88 1.4391 1.0000 1.2201
 bridge_ribbon_a -1868.36 556.81 68.33 0.9533 0.6250 1.0000
 bridge_ribbon_m -1868.36 556.81 68.33 0.9533 0.6250 1.0000
 bridge_ribbon_m -1862.02 572.76 68.33 0.9533 0.6250 1.0000
@@ -107,7 +107,7 @@ bridge_irongate_l -1713.46 640.15 115.54 1.1130 1.0000 1.0339
 bridge_girder_a -1825.47 676.29 -110.38 0.7953 0.7778 1.0000
 bridge_girder_m -1825.47 676.29 -110.38 0.7953 0.7778 1.0000
 bridge_girder_z -1825.47 676.29 -110.38 0.7953 0.7778 1.0000
-bridge_irongate_l -1731.45 625.60 -49.42 1.3957 1.0000 1.1980
+# removed, bridge inside another bridge (runs inside the Libertà ramps (lines 101-105)): bridge_irongate_l -1731.45 625.60 -49.42 1.3957 1.0000 1.1980
 bridge_irongate_l -1257.36 -896.52 -18.63 0.7849 1.0000 0.8647
 bridge_brick_l -1028.64 -1048.41 153.93 1.2801 1.0000 1.1597
 bridge_castiron -961.52 -1005.94 -97.08 1.2055 1.0000 1.1187
@@ -210,7 +210,7 @@ bridge_irongate_l 1681.03 -3356.20 63.54 0.8566 0.7143 0.9113
 bridge_balustrade_l 1941.99 -3195.45 63.08 1.0805 1.0000 1.0476
 bridge_irongate_l 1808.10 -3113.46 -111.75 1.3911 1.0000 1.2190
 bridge_irongate_l 1933.37 -3188.94 62.29 1.1664 1.0000 1.0967
-bridge_brick_l 1940.05 -3192.21 62.26 0.9897 1.0000 0.9938
+# removed, bridge inside another bridge (overlaps the balustrade bridge on line 209 in the same canal): bridge_brick_l 1940.05 -3192.21 62.26 0.9897 1.0000 0.9938
 bridge_brick_l 2074.96 -2884.73 74.49 1.2250 1.0000 1.0865
 bridge_balustrade 2393.07 -2353.57 -4.78 1.0819 1.0000 1.0483
 bridge_castiron 2212.36 -2891.58 -32.91 1.1192 1.0000 1.0699
@@ -328,7 +328,7 @@ bridge_noparapet 543.78 433.01 -89.54 1.5125 1.0000 1.1871
 bridge_brick_l 137.58 546.45 -176.32 1.0063 1.0000 0.8678
 bridge_brick_l 121.09 443.03 149.37 0.9338 1.0000 0.9598
 bridge_castiron 124.54 320.15 38.19 1.1441 1.0000 1.0841
-bridge_castiron 256.25 -12.69 -171.89 1.2155 1.0000 1.1242
+# removed, bridge inside another bridge (inside the wooden bridge on lines 361-364): bridge_castiron 256.25 -12.69 -171.89 1.2155 1.0000 1.1242
 bridge_castiron 501.12 -3.87 172.44 1.3458 1.0000 1.1951
 bridge_brick_l 422.42 4.72 -0.65 1.4169 1.0000 1.2325
 bridge_balustrade 203.82 493.95 65.63 1.3232 1.0000 1.1830

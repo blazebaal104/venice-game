@@ -181,6 +181,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // screen waits for them in bootFrame) - never while playing
         ROUTES to {},
         "Le barche ormeggiate" to { moored = MooredBoats(ctx, world).also { it.init { a -> loadAtlasBitmap(a) } } },
+        "Le barche in giro" to {
+            // people going about their day by boat (core/NpcBoats), on the moored boats' hulls
+            val mb = moored
+            if (mb != null && mb.catalog.variants.isNotEmpty()) {
+                val actv = try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() }
+                npcBoats = NpcBoats(world, mb.catalog, Destinations.build(Places.named(world.map.lat0, world.map.lon0), actv))
+            }
+        },
         "Metto in acqua" to {
             boat = Boat(-330f, 380f, Math.toRadians(41.0).toFloat())
             Obstacles.stops = stopBoxes
@@ -289,6 +297,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private var signTex = 0
     private var moored: MooredBoats? = null
+    private var npcBoats: NpcBoats? = null
+    private var npcHour = 12; private var npcHourT = 0f
     private lateinit var live: LiveBoats
     private val fleetMeshes = arrayOfNulls<Mesh>(4); private val fleetLod = arrayOfNulls<Mesh>(4)
     private val boatModel = FloatArray(16)
@@ -1536,6 +1546,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         LiveBoats.playerX = boat.x; LiveBoats.playerY = boat.y
         live.update(if (paused) 0f else dt, camX, camY)
         moored?.update(camX, camY, mooredDist())
+        npcBoats?.let { nb ->
+            npcHourT -= dt
+            if (npcHourT <= 0f) { npcHourT = 30f; npcHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+            nb.target = if (Settings.simple) 7 else 12
+            nb.update(if (paused) 0f else dt, boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored)
+            if (boat.impact > 1f) nb.rammed(boat.x, boat.y)
+            moored?.traffic = nb.poses.toList()
+            Obstacles.npc = nb.boxes.toList()
+        }
         gulls?.let { gl ->
             val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVec() else floatArrayOf(2.5f, 1.2f)
             gl.update(if (paused) 0f else dt, camX, camY, boat.x, boat.y, abs(boat.surge), ((0.11f - boat.waveAmp) / 0.075f).coerceIn(0f, 1f), w[0], w[1], LiveBoats.audio)

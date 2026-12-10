@@ -1,5 +1,5 @@
-// The moored boats' catalogue (assets/boats/catalog.txt, written by tools/procedural/boats.py): ~120 variants built
-// from 10 hull types and a kit of parts. Each variant = a shared hull mesh + its own parts (outboard with its power
+// The moored boats' catalogue (assets/boats/catalog.txt, written by tools/procedural/boats.py): ~360 variants built
+// from 15 hull types and a kit of parts. Each variant = a shared hull mesh + its own parts (outboard with its power
 // on the cowling, cover, bimini, console, lights, antenna, fenders, mooring lines, registration plates), repainted
 // through six paint slots (topsides, stripe, interior, bottom, canvas, cushions) set as uniforms when drawn.
 package com.blazebaal.venice.core
@@ -79,6 +79,7 @@ object Moorings {
     fun place(t: TileData, cat: BoatCatalog): List<FloatArray> {
         val out = ArrayList<FloatArray>()
         if (cat.variants.isEmpty()) return out
+        val placed = ArrayList<FloatArray>()                 // x, y, heading, length, beam of this tile's boats so far
         for ((wi, p) in t.walls.withIndex()) {
             val n = p.size / 2
             if (n < 2) continue
@@ -112,14 +113,18 @@ object Moorings {
                 if (u - v.len / 2 < 0.5f || u + v.len / 2 > total - 0.5f) { u += 2f; continue }
                 at(u - v.len / 2, pa); at(u + v.len / 2, pb)
                 tx = pb[0] - pa[0]; ty = pb[1] - pa[1]; tl = hypot(tx, ty)
-                if (tl < v.len * 0.93f) { u += 2f + rnd(seed, 4) * 2f; continue }         // the quay bends too much here
+                if (tl < v.len * 0.97f) { u += 2f + rnd(seed, 4) * 2f; continue }         // the quay bends too much here
                 tx /= tl; ty /= tl
                 val nx = ty; val ny = -tx                                                 // water side (as the quay mesher)
                 val off = 0.35f + v.beam / 2
                 val cx = (pa[0] + pb[0]) / 2 + nx * off; val cy = (pa[1] + pb[1]) / 2 + ny * off
-                if (!clear(t, cx, cy, nx, ny, tx, ty, v.len, v.beam, width)) { u += 3f + rnd(seed, 4) * 3f; continue }
-                // the boat's +Y side (fenders, lines) faces the quay: heading along the wall
-                out.add(floatArrayOf(t.ox + cx, t.oy + cy, atan2(ty, tx), v.id.toFloat()))
+                if (!clear(t, cx, cy, nx, ny, tx, ty, v.len, v.beam, width, placed)) { u += 3f + rnd(seed, 4) * 3f; continue }
+                // 15 % fewer boats than before: some of the berths that would take one stay empty
+                if (rnd(seed, 11) < KEEP) {
+                    // the boat's +Y side (fenders, lines) faces the quay: heading along the wall
+                    out.add(floatArrayOf(t.ox + cx, t.oy + cy, atan2(ty, tx), v.id.toFloat()))
+                    placed.add(floatArrayOf(cx, cy, atan2(ty, tx), v.len, v.beam))
+                }
                 u += v.len + 0.6f + rnd(seed, 5) * 2.5f
             }
         }
@@ -134,7 +139,8 @@ object Moorings {
         val w = linkedMapOf(
             "gondola" to (if (gz) 45f else 2f), "sandolo" to 13f, "sciopon" to 4f, "dinghy" to 5f, "barchino" to 22f,
             "topa" to 16f, "motoscafo" to (if (width > 18f) 6f else 2f), "rib" to 7f,
-            "cruiser" to (if (width > 24f) 5f else 0f), "barge" to (if (width > 20f) 6f else 0.5f))
+            "cruiser" to (if (width > 24f) 5f else 0f), "barge" to (if (width > 20f) 6f else 0.5f),
+            "puparin" to 5f, "caorlina" to 4f, "bragozzo" to (if (width > 14f) 3f else 0.3f), "lancia" to 6f, "passera" to 8f)
         val tot = w.values.sum()
         var r = rnd(seed, 7) * tot
         var base = "barchino"
@@ -155,13 +161,51 @@ object Moorings {
         return 40f
     }
 
-    private fun clear(t: TileData, cx: Float, cy: Float, nx: Float, ny: Float, tx: Float, ty: Float, len: Float, beam: Float, width: Float): Boolean {
-        // inside this tile, open water under the whole hull, and room left to get past
-        for (k in -2..2) for (o in floatArrayOf(-beam / 2 + 0.55f, 0f, beam / 2 + 0.3f)) {
-            val x = cx + tx * k * len * 0.24f + nx * o; val y = cy + ty * k * len * 0.24f + ny * o
-            if (x < 1f || y < 1f || x > TILE_SIZE - 1f || y > TILE_SIZE - 1f) return false
-            if (t.solidAt(x, y) > 0.3f) return false
+    /** the fraction of berths that get a boat (0.908 of what the checks allow = 15 % fewer boats than the first version,
+     *  measured over the whole map with the same placement run in tools/procedural/moor_check.py) */
+    private const val KEEP = 0.908f
+    /** room kept free past the bow and the stern and on the water side of the hull (m) */
+    private const val PAD = 0.15f
+
+    /** Walks the outline of a hull (heading tx, ty; its +Y side is the quay side) from the bow tip to the stern: 17
+     *  stations, both sides, `pad` metres out at the tips and on the water side. true as soon as `hit` is true somewhere. */
+    private inline fun outline(cx: Float, cy: Float, tx: Float, ty: Float, len: Float, beam: Float, pad: Float, hit: (Float, Float) -> Boolean): Boolean {
+        for (k in -8..8) {
+            val f = k / 8f
+            val hw = beam / 2 * max(0f, 1f - abs(f).pow(2.2f)).pow(0.55f)
+            val u = f * (len / 2 + pad)
+            val sides = if (hw > 0.05f) 2 else 1
+            for (si in 0 until sides) {
+                val sg = if (sides == 1) 0f else if (si == 0) -1f else 1f
+                val w = sg * (hw + (if (sg < 0f) pad else 0f))
+                if (hit(cx + tx * u - ty * w, cy + ty * u + tx * w)) return true
+            }
         }
+        return false
+    }
+
+    /** is (px, py) inside the hull of a boat centred at (cx, cy) heading h */
+    private fun inHull(cx: Float, cy: Float, h: Float, len: Float, beam: Float, px: Float, py: Float): Boolean {
+        val dx = px - cx; val dy = py - cy; val c = cos(h); val s = sin(h)
+        val u = dx * c + dy * s; val w = -dx * s + dy * c
+        val l = len / 2
+        if (abs(u) >= l) return false
+        return abs(w) < beam / 2 * max(0f, 1f - abs(u / l).pow(2.2f)).pow(0.55f)
+    }
+
+    private fun clear(t: TileData, cx: Float, cy: Float, nx: Float, ny: Float, tx: Float, ty: Float, len: Float, beam: Float, width: Float,
+                      placed: List<FloatArray>): Boolean {
+        // the whole hull, the bow and stern tips included, inside this tile and on water (not buried in the quay)
+        if (outline(cx, cy, tx, ty, len, beam, PAD) { x, y -> x < 1f || y < 1f || x > TILE_SIZE - 1f || y > TILE_SIZE - 1f || t.solidAt(x, y) > 0.5f }) return false
+        for (k in -4..4) if (t.solidAt(cx + tx * k * len * 0.125f, cy + ty * k * len * 0.125f) > 0.5f) return false
+        // not inside a boat already tied up here (half a metre of room around each)
+        val h = atan2(ty, tx)
+        for (o in placed) {
+            if (hypot(o[0] - cx, o[1] - cy) >= (o[3] + len) / 2 + 1f) continue
+            if (outline(cx, cy, tx, ty, len, beam, 0f) { x, y -> inHull(o[0], o[1], o[2], o[3] + 0.5f, o[4] + 0.5f, x, y) }) return false
+            if (outline(o[0], o[1], cos(o[2]), sin(o[2]), o[3], o[4], 0f) { x, y -> inHull(cx, cy, h, len + 0.5f, beam + 0.5f, x, y) }) return false
+        }
+        // and room left to get past
         if (width - beam - 0.35f < 6f) return false
         // never under or next to a bridge, at a vaporetto stop or in a landmark area
         for (br in t.bridges) for (j in 0 until br.xy.size / 2 - 1) {
