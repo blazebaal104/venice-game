@@ -26,6 +26,8 @@ import java.util.Calendar
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.*
 
+private fun hypot(x: Float, y: Float): Float = kotlin.math.sqrt(x * x + y * y)
+
 object Audio {
     // ---- inputs (written by the game)
     @Volatile var running = false

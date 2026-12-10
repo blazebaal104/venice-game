@@ -7,6 +7,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
+/** see core/FastMath.kt: a plain sqrt instead of the slow library hypot (this one wins inside the package) */
+fun hypot(x: Float, y: Float): Float = kotlin.math.sqrt(x * x + y * y)
+
 class Program(vs: String, fs: String, name: String) {
     val id: Int
     private val locs = HashMap<String, Int>()

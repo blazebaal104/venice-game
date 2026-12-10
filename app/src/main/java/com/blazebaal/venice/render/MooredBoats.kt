@@ -44,11 +44,29 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
 
     fun init(loadAtlas: (String) -> Int) { decals = loadAtlas("boats/decals.png") }
 
-    private fun data(name: String): FloatArray? = partData.getOrPut(name) {
-        try { DataInputStream(InflaterInputStream(ctx.assets.open("boats/parts/$name.mesh")).buffered(1 shl 15)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } } }
-        catch (e: Exception) { null }
+    private fun data(name: String): FloatArray? = dataOnce(name)
+    private val missing = HashSet<String>()
+    private fun meshOf(map: HashMap<String, Mesh?>, name: String): Mesh? {
+        map[name]?.let { return it }
+        if (name in missing) return null            // a part that isn't there is looked up once, not every frame
+        val m = data(name)?.let { Mesh(it) }
+        if (m == null) missing.add(name) else map[name] = m
+        return m
     }
-    private fun meshOf(map: HashMap<String, Mesh?>, name: String) = map.getOrPut(name) { data(name)?.let { Mesh(it) } }
+    private fun dataOnce(name: String): FloatArray? {
+        partData[name]?.let { return it }
+        if (name in missing) return null
+        val d = try { DataInputStream(InflaterInputStream(ctx.assets.open("boats/parts/$name.mesh")).buffered(1 shl 15)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } } } catch (e: Exception) { null }
+        if (d == null) missing.add(name) else partData[name] = d
+        return d
+    }
+    /** the shared meshes of a variant's hull, looked up once (no string building per boat per frame) */
+    private class Hull(val full: Mesh?, val lod: Mesh?, val cover: Mesh?)
+    private val hullOf = HashMap<String, Hull>()
+    private fun hullFor(base: String) = hullOf.getOrPut(base) {
+        val full = meshOf(hulls, "hull_$base")
+        Hull(full, meshOf(hullLods, "hull_${base}_lod") ?: full, meshOf(covers, "cover_$base"))
+    }
     private fun kit(v: BoatCatalog.Variant): Mesh? {
         kits[v.id]?.let { return it }
         val d = BoatCatalog.mergeParts(v, { data(it) })
@@ -100,23 +118,27 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val ditherLoc = p.loc("uDither")
         val band = lodDist * 0.35f                 // the detail fades in over this distance instead of popping
         var built = 0
+        var lastPaint: FloatArray? = null
+        val maxD2 = maxDist * maxDist
         for (bi in 0 until near.size + moving.size) {
             val b = if (bi < near.size) near[bi] else moving[bi - near.size]
             val under = b.size > 4                     // under way (NPC traffic), not tied up
-            val d = hypot(b[0] - cx, b[1] - cy)
-            if (d > maxDist) continue
+            val ddx = b[0] - cx; val ddy = b[1] - cy
+            val d2 = ddx * ddx + ddy * ddy
+            if (d2 > maxD2) continue
             val v = catalog.variants.getOrNull(b[3].toInt()) ?: continue
+            val d = sqrt(d2)
             // the full detail is made ready a little before it is needed (one boat a frame), not when it pops in
             if (!reflection && d < lodDist + band * 2.5f && built < 1 && !(if (under) movingKits.containsKey(v.id) else kits.containsKey(v.id))) { if (under) movingKit(v) else kit(v); built++ }
             if (!visible(b[0], b[1], v.len * 0.6f)) continue
             pose(b, v, time, waveAmp)
-            for (i in 0 until 24) paint[i] = v.paint[i]
-            glUniform4fv(loc, 6, paint, 0)
+            if (lastPaint !== v.paint) { for (i in 0 until 24) paint[i] = v.paint[i]; glUniform4fv(loc, 6, paint, 0); lastPaint = v.paint }
             p.mat4("uModel", model)
             // 1 = all full detail, 0 = all the light version; in between, both drawn on complementary pixels
             val f = if (reflection) 0f else ((lodDist + band - d) / band).coerceIn(0f, 1f)
             if (f > 0f) {
-                val full = meshOf(hulls, "hull_${v.base}")
+                val hh = hullFor(v.base)
+                val full = hh.full
                 if (full != null) {
                     glUniform1f(ditherLoc, if (f < 1f) f else 0f)
                     full.draw()
@@ -125,8 +147,9 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             }
             if (f < 1f) {
                 glUniform1f(ditherLoc, if (f > 0f) -f else 0f)
-                (meshOf(hullLods, "hull_${v.base}_lod") ?: meshOf(hulls, "hull_${v.base}"))?.draw()
-                if (v.covered && !under) meshOf(covers, "cover_${v.base}")?.draw()
+                val hh = hullFor(v.base)
+                hh.lod?.draw()
+                if (v.covered && !under) hh.cover?.draw()
             }
         }
         glUniform1f(ditherLoc, 0f)
