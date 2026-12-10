@@ -1,0 +1,138 @@
+// The game testing itself: a scripted run through everything a player does, checked as it goes. Inert unless launched
+// with bench_selftest (CI does, on every build, in an emulator - tools/selftest/run.sh; works on a phone over adb too):
+//   adb shell am start -S -n com.blazebaal.venice/.MainActivity --ez bench_selftest true --ez bench_start true \
+//       --ez bench_drive true --es bench_mode simple
+// Drives the Canal Grande, visits far corners of the map, crashes five times, WASTED, respawn, drives on, then the
+// realistic graphics. Log tag VeniceTest: "SHOT name" when there is something to photograph, "PROBLEM ..." for
+// everything wrong, and "RESULT PASS" or "RESULT FAIL n" at the end. Steps count simulated time, not real time: an
+// emulator draws a few frames a second and must get through the same script as a phone.
+package com.blazebaal.venice
+
+import android.opengl.GLES30
+import android.util.Log
+import com.blazebaal.venice.core.Boat
+import com.blazebaal.venice.core.Places
+import com.blazebaal.venice.core.WorldMap
+import com.blazebaal.venice.ui.Controls
+import com.blazebaal.venice.ui.GameState
+import com.blazebaal.venice.ui.Settings
+import kotlin.math.*
+
+object SelfTest {
+    private const val TAG = "VeniceTest"
+    private const val SPAWN_X = -330f; private const val SPAWN_Y = 380f      // GameRenderer.SPAWN_X / Y
+    @Volatile var on = false
+    /** the script that launched us sends the app to the background and back when asked */
+    @Volatile var background = false
+    /** times the game came back from the background (MainActivity.onResume) */
+    @Volatile var resumes = 0
+
+    private val problems = LinkedHashSet<String>()
+    private fun problem(m: String) { if (problems.size < 40 && problems.add("$stepName: $m")) Log.e(TAG, "PROBLEM $stepName: $m") }
+    private fun shot(n: String) { Log.i(TAG, "SHOT $n") }
+
+    /** an OpenGL error so far? (while loading and in the menu, where the script isn't running yet) */
+    fun gl(what: String, detail: String) {
+        if (!on) return
+        val e = GLES30.glGetError(); if (e != GLES30.GL_NO_ERROR) problem("OpenGL error 0x${Integer.toHexString(e)} $what $detail")
+    }
+
+    /** one step: `run` is called every frame and returns true when done; `limit` in simulated seconds */
+    private class Step(val name: String, val limit: Float, val enter: () -> Unit = {}, val run: () -> Boolean)
+    private lateinit var boat: Boat; private lateinit var world: WorldMap
+    private var steps: List<Step> = emptyList()
+    private var idx = -1; private var t = 0f; private var frames = 0; private var t0 = 0L
+    private val stepName get() = steps.getOrNull(idx)?.name ?: "start"
+    private var lastX = Float.NaN; private var lastY = 0f; private var sailed = 0f
+    private var done = false
+
+    private fun go(x: Float, y: Float, heading: Float) { Controls.teleportX = x; Controls.teleportY = y; Bench.teleportHeading = heading; lastX = Float.NaN }
+    private fun helm(thr: Float, steer: Float) { Bench.thr = thr; Bench.steer = steer }
+    private fun at(lat: Double, lon: Double) = Places.project(lat, lon, GameState.lat0, GameState.lon0)
+
+    // ---- crashing: a wall with a run-up, straight ahead
+    private var tries = 0; private var tryT = 0f; private var hitsSeen = 0
+    private fun aimAtWall() {
+        // directions from the start point with stone 18 - 70 m away, tried in turn
+        val dirs = (0 until 48).map { it * PI.toFloat() / 24 }.filter { a ->
+            var r = 0f; while (r < 80f && world.solid(SPAWN_X + cos(a) * r, SPAWN_Y + sin(a) * r) < 0.5f) r += 1f
+            r in 18f..70f
+        }
+        if (dirs.isEmpty()) { problem("no wall near the start"); return }
+        go(SPAWN_X, SPAWN_Y, dirs[(tries * 7) % dirs.size]); tries++; tryT = 0f
+    }
+
+    private fun script(): List<Step> {
+        val l = ArrayList<Step>()
+        l += Step("canal-grande", 120f, { Settings.damage = false; sailed = 0f }) {
+            Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
+            if (frames == 25) shot("canal-grande")
+            sailed > 200f
+        }
+        for ((n, la, lo) in listOf(Triple("san-marco", 45.43150, 12.34000), Triple("giudecca", 45.42800, 12.32500), Triple("murano", 45.45700, 12.35000), Triple("lido", 45.41900, 12.36300)))
+            l += Step(n, 60f, { val p = at(la, lo); GameState.clearWaypoint(); helm(0f, 0f); shotAt = 0L; go(p[0], p[1], 1.2f) }) {
+                // long enough for the city there to stream in, then a short drive
+                helm(if (frames > 20) 0.4f else 0f, 0f)
+                if (shotAt == 0L && frames > 30 && !GameState.loading) { shotAt = System.nanoTime(); shot(n) }
+                // stay a few real seconds: the photographer outside is slower than we are
+                shotAt != 0L && System.nanoTime() - shotAt > 5_000_000_000L
+            }
+        l += Step("five-crashes", 400f, { Settings.damage = true; tries = 0; hitsSeen = 0; aimAtWall() }) {
+            helm(1f, 0f); tryT += dt
+            if (GameState.hits > hitsSeen) {
+                if (GameState.hits != hitsSeen + 1) problem("hits went from $hitsSeen to ${GameState.hits}")
+                hitsSeen = GameState.hits; Log.i(TAG, "crash $hitsSeen")
+                if (hitsSeen == 3) shot("damaged")
+                if (hitsSeen < 5) aimAtWall()
+            } else if (tryT > 8f) aimAtWall()
+            GameState.hits >= 5 || GameState.wrecked
+        }
+        l += Step("wasted", 20f, { if (!GameState.wrecked && hitsSeen < 5) problem("five crashes didn't wreck the boat") }) {
+            if (GameState.wasted >= 0.5f && !wastedShot) { wastedShot = true; shot("wasted") }
+            frames > 3 && !GameState.wrecked
+        }
+        l += Step("respawn", 30f, {
+            if (!wastedShot) problem("WASTED never showed")
+            if (GameState.hits != 0) problem("${GameState.hits} hits left after the respawn")
+            val d = hypot(boat.x - SPAWN_X, boat.y - SPAWN_Y); if (d > 40f) problem("came back %.0f m from the start".format(d))
+            Settings.damage = false; sailed = 0f; GameState.clearWaypoint()
+        }) { helm(0.5f, 0.1f); if (frames == 12) shot("respawn"); sailed > 12f }
+        if (background) l += Step("background", 600f, { helm(0f, 0f); resumed0 = resumes; Log.i(TAG, "BACKGROUND") }) { resumes > resumed0 && ++back > 12 }
+        l += Step("realistic", 60f, { Settings.applyMode(false); go(SPAWN_X, SPAWN_Y, Math.toRadians(41.0).toFloat()) }) {
+            helm(0.4f, 0f)
+            if (frames == 25) shot("realistic")
+            frames > 32
+        }
+        return l
+    }
+    private var shotAt = 0L; private var wastedShot = false; private var resumed0 = 0; private var back = 0
+    private var dt = 0f
+
+    /** once per game frame on the GL thread, in place of the bench autopilot */
+    fun frame(dt: Float, boat: Boat, world: WorldMap) {
+        if (done) { helm(0f, 0f); return }
+        this.dt = dt; this.boat = boat; this.world = world
+        if (steps.isEmpty()) { t0 = System.nanoTime(); steps = script(); next() }
+        // ---- what must hold on every frame
+        gl("while playing", "")
+        if (!(boat.x.isFinite() && boat.y.isFinite() && boat.z.isFinite() && boat.heading.isFinite() && boat.surge.isFinite())) { problem("the boat's position is not a number"); finish(); return }
+        if (!GameState.wrecked && Controls.teleportX.isNaN() && world.solid(boat.x, boat.y) > 0.95f) problem("the boat is on land at %.0f, %.0f".format(boat.x, boat.y))
+        if (!lastX.isNaN()) { val d = hypot(boat.x - lastX, boat.y - lastY); if (d < 15f) sailed += d }
+        lastX = boat.x; lastY = boat.y
+        // ---- the script
+        t += dt; frames++
+        val s = steps[idx]
+        if (s.run()) { Log.i(TAG, "done ${s.name}: %.0f s simulated, %d frames, fps %.1f, %s".format(t, frames, GameState.fps, memory())); next() }
+        else if (t > s.limit) { problem("not finished after %.0f simulated s (at %.0f, %.0f, %.0f km/h, hits ${GameState.hits}, loading ${GameState.loading})".format(t, boat.x, boat.y, boat.speedKmh())); next() }
+    }
+    private fun next() {
+        idx++; t = 0f; frames = 0
+        if (idx >= steps.size) { finish(); return }
+        Log.i(TAG, "step ${steps[idx].name}"); steps[idx].enter()
+    }
+    private fun memory(): String { val r = Runtime.getRuntime(); return "heap ${(r.totalMemory() - r.freeMemory()) / 1048576} MB, native ${android.os.Debug.getNativeHeapAllocatedSize() / 1048576} MB" }
+    private fun finish() {
+        done = true
+        Log.i(TAG, "RESULT " + (if (problems.isEmpty()) "PASS" else "FAIL ${problems.size}") + " in ${(System.nanoTime() - t0) / 1_000_000_000L} s")
+    }
+}

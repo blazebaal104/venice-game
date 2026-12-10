@@ -3,6 +3,7 @@
 package editor
 
 import com.blazebaal.venice.core.*
+import com.blazebaal.venice.core.hypot
 import kotlin.math.*
 
 class Session(private val scene: Scene) {

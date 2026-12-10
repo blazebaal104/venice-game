@@ -16,6 +16,8 @@ import com.blazebaal.venice.ui.Controls
 import com.blazebaal.venice.ui.GameState
 import com.blazebaal.venice.ui.Settings
 import com.blazebaal.venice.Bench
+import com.blazebaal.venice.Reports
+import com.blazebaal.venice.SelfTest
 import java.io.DataInputStream
 import java.util.zip.InflaterInputStream
 import javax.microedition.khronos.egl.EGLConfig
@@ -203,6 +205,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ready = false; bootStep = 0; routesThread = null
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
+        Reports.setGpu(ctx, glGetString(GL_RENDERER) ?: "")
         // first start, or the update that brought the far city: choose the look this phone can actually carry
         if (Settings.needsTune) {
             val gpu = (glGetString(GL_RENDERER) ?: "") + " " + (glGetString(GL_VENDOR) ?: "")
@@ -230,7 +233,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 }
                 if (th.isAlive) return false
             }
+            SelfTest.gl("before", label)
             step()
+            SelfTest.gl("loading", label)
             bootStep++
             GameState.bootProgress = bootStep.toFloat() / boot.size
             if (bootStep < boot.size) GameState.bootStage = boot[bootStep].first
@@ -375,6 +380,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // map editor: moved / turned / stretched or removed (lm:<line>)
             val ed = mapEdits.adjust("lm:$li", p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat()) ?: continue
             if (p.size >= 6) zones.add(floatArrayOf(ed[0], ed[1], ed[2], p[4].toFloat(), p[5].toFloat()))
+            if (p[0].startsWith("z_")) continue            // only a zone to keep clear: it has no model of its own
             val data = loadMeshData("landmarks/${p[0]}.mesh") ?: continue
             val x = ed[0]; val y = ed[1]; val rot = ed[2]
             val lmModel = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6]), Mat4.rotZ(rot)), Mat4.identity().also { it[0] = ed[3]; it[5] = ed[4]; it[10] = ed[5] })
@@ -1482,6 +1488,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Audio.menu = true
             updateAtmosphere(dt)
             drawMenu(dt)
+            SelfTest.gl("menu", "")
             return
         }
         adaptResolution(rawDt.coerceAtMost(0.1f))
@@ -1508,7 +1515,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val wrecked = wreckT >= 0f
         // no driving while wrecked, nor blind while the screen is black at the start
         val noHelm = wrecked || respawnHold > 0f
-        Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
+        if (SelfTest.on) SelfTest.frame(dt, boat, world) else Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
         val thr = if (noHelm) 0f else Controls.throttle() * damage.power(); val st = if (noHelm) 0f else Controls.steer()
         if (!paused) {
             boat.trim = Controls.trim

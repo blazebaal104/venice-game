@@ -21,6 +21,7 @@ interface GameActions {
     fun cachedTiles(): Int
     fun totalTiles(): Int
     fun quit()
+    fun phoneTest()
 }
 
 class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
@@ -568,7 +569,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         y += 48 * dp
         val r2 = row(x, y, w, "Svuota la cache", "Libera spazio; i chunk verranno ricostruiti")
         if (gui.button(r2, "SVUOTA", 2)) actions.clearCache()
-        return y + 60 * dp
+        y += ROW
+        y = section(x, y, "PROVE ED ERRORI")
+        if (gui.button(row(x, y, w, "Prova prestazioni", "La barca guida da sola per 70 secondi e misura gli FPS del tuo telefono"), "INIZIA", 1)) actions.phoneTest()
+        y += ROW
+        Settings.reports = gui.segmented(row(x, y, w, "Invia gli errori", "Se il gioco si chiude male: errore, modello e versione. Niente dati personali"), listOf("Chiedi", "Sempre", "Mai"), Settings.reports); y += ROW
+        return y
     }
 
     private val creditLines = listOf(

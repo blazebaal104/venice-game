@@ -57,3 +57,13 @@ val feedSample by tasks.registering(JavaExec::class) {
     isIgnoreExitValue = true
     outputs.upToDateWhen { false }
 }
+
+// the game's logic tests (physics, damage, collisions, routes) on the real map; a failure fails the build
+val logicTests by tasks.registering(JavaExec::class) {
+    group = "verification"
+    mainClass.set("baker.LogicTestsKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    args(rootProject.file("app/src/main/assets").path)
+    outputs.upToDateWhen { false }
+    maxHeapSize = "2g"
+}
