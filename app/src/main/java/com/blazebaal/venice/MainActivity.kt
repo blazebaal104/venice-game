@@ -1,6 +1,7 @@
 package com.blazebaal.venice
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import kotlin.math.min
@@ -23,6 +24,7 @@ import com.blazebaal.venice.ui.ScreenView
 import com.blazebaal.venice.ui.Settings
 import android.view.Surface
 import android.view.SurfaceHolder
+import org.json.JSONObject
 
 class MainActivity : Activity(), GameActions {
     private lateinit var glView: GLSurfaceView
@@ -31,19 +33,7 @@ class MainActivity : Activity(), GameActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // crash reporter: the last crash is saved and shown once on the next launch (top of the main menu)
-        val crashFile = java.io.File(filesDir, "last_crash.txt")
-        if (crashFile.exists()) { GameState.lastCrash = try { crashFile.readText().take(400) } catch (_: Exception) { "" }; crashFile.delete() }
-        val prev = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            try {
-                val rt = Runtime.getRuntime()
-                val mem = "heap ${(rt.totalMemory() - rt.freeMemory()) / 1048576}/${rt.maxMemory() / 1048576} MB"
-                val frames = e.stackTrace.take(4).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" }
-                crashFile.writeText("${e.javaClass.simpleName}: ${e.message ?: ""} · thread ${t.name} · $mem · $frames")
-            } catch (_: Throwable) { }
-            prev?.uncaughtException(t, e)
-        }
+        Reports.install(this)          // crashes are saved, shown on the next launch's menu and (if allowed) sent
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Settings.load(this)
         Bench.init(this, intent)
@@ -76,7 +66,7 @@ class MainActivity : Activity(), GameActions {
         root.addView(screens)
         setContentView(root)
         hideSystemUi()
-        if (!Bench.active) Updater.check(this)
+        if (!Bench.active) { Updater.check(this); Reports.check(this) }
         // while a page is open and the renderer has frozen on its blurred frame, stop the GL loop entirely (no GPU,
         // no CPU in the background); restart it the moment the page closes
         val h = android.os.Handler(mainLooper)
@@ -104,6 +94,10 @@ class MainActivity : Activity(), GameActions {
                     if (!benchApplied) { benchApplied = true; Bench.applyMode() }
                     if (Bench.autostart && Controls.screen == Screen.MENU && System.currentTimeMillis() - benchBootT > 4000) { Bench.autostart = false; screens.open(Screen.NONE) }
                 }
+                // the self-test sent to the background comes back to the pause menu: carry on from there
+                if (SelfTest.on && Controls.screen == Screen.PAUSE && hasWindowFocus()) screens.open(Screen.NONE)
+                // the player's performance test ends as soon as they open a page
+                if (Bench.phone && Controls.screen != Screen.NONE) glView.queueEvent { Bench.stopPhone() }
                 val overlay = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 if (overlay != lastOverlay) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
@@ -141,6 +135,34 @@ class MainActivity : Activity(), GameActions {
     override fun totalTiles() = if (renderer.ready) renderer.streamer.totalTiles() else 0
     override fun quit() { finish() }
 
+    /** "Prova prestazioni": the boat drives itself for 70 s, then the result, and a button to send it */
+    override fun phoneTest() {
+        if (!renderer.ready || Bench.active) return
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Prova prestazioni")
+            .setMessage("La barca guida da sola sul Canal Grande per 70 secondi, con la grafica che usi adesso. Non toccare niente fino al risultato.")
+            .setPositiveButton("Inizia") { _, _ ->
+                Settings.save(this)
+                screens.open(Screen.NONE)
+                // the page is closed first (an open page stops the run), then the run starts on the GL thread
+                glView.queueEvent { Bench.startPhone(this) { r -> runOnUiThread { if (!isFinishing) phoneResult(r) } } }
+            }
+            .setNegativeButton("Annulla", null).show()
+    }
+    private fun phoneResult(r: JSONObject) {
+        val mode = if (Settings.simple) "Semplice" else "Realistica"
+        val fps = r.optDouble("fps"); val low = r.optDouble("low1")
+        Controls.screen = Screen.PAUSE
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("$fps FPS di media · $mode")
+            .setMessage("Nei momenti peggiori: $low FPS\nScatti: ${r.optInt("hitches")}\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°\n\nInviando il risultato aiuti a ottimizzare il gioco per il tuo telefono. Si inviano solo questi numeri, il modello e la versione.")
+            .setPositiveButton("Invia") { _, _ ->
+                val j = Reports.base(this, "bench").put("title", "$fps fps, 1% low $low").put("body", r.toString())
+                Reports.send(j) { ok -> runOnUiThread { android.widget.Toast.makeText(this, if (ok) "Inviato, grazie!" else "Non inviato: riprova con la connessione attiva", android.widget.Toast.LENGTH_LONG).show() } }
+            }
+            .setNegativeButton("Chiudi", null).show()
+    }
+
     private fun hideSystemUi() {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
@@ -155,7 +177,7 @@ class MainActivity : Activity(), GameActions {
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideSystemUi() }
-    override fun onResume() { super.onResume(); glView.onResume(); if (!Bench.active) Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
+    override fun onResume() { super.onResume(); glView.onResume(); SelfTest.resumes++; if (!Bench.active) Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
     override fun onPause() {
         super.onPause(); glView.onPause(); Settings.save(this); Weather.stop(); Vaporetti.stop(); Audio.stop()
         // leaving the app mid-run opens the pause menu, so you don't come back to a boat already moving

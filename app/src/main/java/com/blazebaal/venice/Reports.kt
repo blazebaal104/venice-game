@@ -1,0 +1,132 @@
+// What went wrong on somebody's phone, sent home - only if they say yes. A crash is written to a file as it happens;
+// the next launch asks (once: always / this time / never, changeable in the settings) and posts it to the reports
+// server (tools/reports/worker.js). Android 11+ also tells us about the deaths no handler sees: graphics driver
+// crashes, freezes, the system killing the game for memory. Sent: the error, the phone model, Android version, GPU,
+// game build and graphics mode. Nothing about the player.
+package com.blazebaal.venice
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.AlertDialog
+import android.app.ApplicationExitInfo
+import android.content.Context
+import android.os.Build
+import com.blazebaal.venice.ui.GameState
+import com.blazebaal.venice.ui.Settings
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+object Reports {
+    private const val SERVER = "https://venice-reports.perlospam696.workers.dev/report"
+    /** GL_RENDERER, once the surface exists (kept between launches: a crash at start-up has it too) */
+    @Volatile var gpu = ""
+
+    private fun dir(ctx: Context) = File(ctx.filesDir, "reports").apply { mkdirs() }
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE)
+    fun setGpu(ctx: Context, name: String) { gpu = name; prefs(ctx).edit().putString("gpu", name).apply() }
+
+    fun base(ctx: Context, kind: String): JSONObject {
+        val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+        val mi = ActivityManager.MemoryInfo(); (ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.getMemoryInfo(mi)
+        return JSONObject().put("kind", kind)
+            .put("build", if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else @Suppress("DEPRECATION") pi.versionCode)
+            .put("model", "${Build.MANUFACTURER} ${Build.MODEL}").put("android", Build.VERSION.SDK_INT)
+            .put("gpu", gpu.ifEmpty { prefs(ctx).getString("gpu", "") }).put("ramMb", mi.totalMem / 1048576)
+            .put("mode", if (Settings.simple) "simple" else "real")
+    }
+
+    /** first thing in onCreate: from here on a crash leaves a file behind */
+    fun install(ctx: Context) {
+        val app = ctx.applicationContext
+        val lastCrash = File(app.filesDir, "last_crash.txt")
+        if (lastCrash.exists()) { GameState.lastCrash = try { lastCrash.readText().take(400) } catch (_: Exception) { "" }; lastCrash.delete() }
+        if (installed) return
+        installed = true
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                val rt = Runtime.getRuntime()
+                val mem = "heap ${(rt.totalMemory() - rt.freeMemory()) / 1048576}/${rt.maxMemory() / 1048576} MB"
+                val frames = e.stackTrace.take(4).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" }
+                lastCrash.writeText("${e.javaClass.simpleName}: ${e.message ?: ""} · thread ${t.name} · $mem · $frames")
+                val where = e.stackTrace.firstOrNull { it.className.startsWith("com.blazebaal") } ?: e.stackTrace.firstOrNull()
+                val j = base(app, "crash").put("title", "${e.javaClass.simpleName} at ${where?.fileName}:${where?.lineNumber}")
+                    .put("body", "thread ${t.name} · $mem · boot ${GameState.bootStage}\n" + e.stackTraceToString().take(6000))
+                save(app, j)
+            } catch (_: Throwable) { }
+            prev?.uncaughtException(t, e)
+        }
+    }
+    private var installed = false
+    private fun save(ctx: Context, j: JSONObject) {
+        val d = dir(ctx); if ((d.listFiles()?.size ?: 0) >= 5) return
+        File(d, "${System.currentTimeMillis()}-${j.optString("kind")}.json").writeText(j.toString())
+    }
+
+    /** deaths Android recorded since the last launch that the handler above can't see */
+    private fun collectExits(ctx: Context) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val seen = prefs(ctx).getLong("exitSeen", -1L); var newest = seen
+        for (x in am.getHistoricalProcessExitReasons(null, 0, 5)) {
+            newest = maxOf(newest, x.timestamp)
+            // the first launch with this code: what happened before it is an older build's business
+            if (seen < 0 || x.timestamp <= seen) continue
+            val foreground = x.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+            val title = when (x.reason) {
+                ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash"
+                ApplicationExitInfo.REASON_ANR -> "frozen (ANR)"
+                ApplicationExitInfo.REASON_LOW_MEMORY -> if (foreground) "killed: out of memory" else continue
+                else -> continue
+            }
+            // a freeze comes with every thread's stack: the main thread's is the one that matters
+            val trace = if (x.reason != ApplicationExitInfo.REASON_ANR) "" else try {
+                x.traceInputStream?.bufferedReader()?.useLines { l -> l.dropWhile { !it.startsWith("\"main\"") }.take(30).joinToString("\n") } ?: ""
+            } catch (_: Exception) { "" }
+            save(ctx, base(ctx, "exit").put("title", title).put("body", "${x.description ?: ""} · pss ${x.pss / 1024} MB · status ${x.status}\n$trace".take(6000)))
+        }
+        prefs(ctx).edit().putLong("exitSeen", maxOf(newest, 0L)).apply()
+    }
+
+    /** at launch: anything to report? ask the first time, then do what the player chose */
+    fun check(act: Activity) {
+        try { collectExits(act) } catch (_: Exception) { }
+        val files = dir(act).listFiles()?.sorted().orEmpty()
+        if (files.isEmpty()) return
+        when (Settings.reports) {
+            1 -> sendFiles(act)
+            2 -> files.forEach { it.delete() }
+            else -> AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("L'ultima volta il gioco si è chiuso male")
+                .setMessage("Vuoi inviare l'errore a chi fa il gioco, così può correggerlo?\n\nSi inviano solo l'errore, il modello del telefono, la versione di Android e quella del gioco. Niente dati personali.")
+                .setPositiveButton("Invia sempre") { _, _ -> Settings.reports = 1; Settings.save(act); sendFiles(act) }
+                .setNeutralButton("Solo stavolta") { _, _ -> sendFiles(act) }
+                .setNegativeButton("Mai") { _, _ -> Settings.reports = 2; Settings.save(act); files.forEach { it.delete() } }
+                .show()
+        }
+    }
+    private fun sendFiles(ctx: Context) {
+        val app = ctx.applicationContext
+        Thread {
+            // not delivered (no network, server down): the file stays for the next launch
+            for (f in dir(app).listFiles()?.sorted().orEmpty()) try { if (post(f.readText())) f.delete() } catch (_: Exception) { }
+        }.apply { isDaemon = true; name = "reports" }.start()
+    }
+
+    /** true when the server has dealt with it (stored, or refused for good) */
+    private fun post(json: String): Boolean {
+        val c = URL(SERVER).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 8000; c.readTimeout = 10000; c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("content-type", "application/json")
+            c.outputStream.use { it.write(json.toByteArray()) }
+            return c.responseCode in 200..299 || c.responseCode == 400 || c.responseCode == 413
+        } finally { c.disconnect() }
+    }
+    /** one report now, in the background; `done` on that thread */
+    fun send(j: JSONObject, done: (Boolean) -> Unit) {
+        Thread { done(try { post(j.toString()) } catch (_: Exception) { false }) }.apply { isDaemon = true; name = "report" }.start()
+    }
+}

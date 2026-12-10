@@ -16,6 +16,8 @@ import com.blazebaal.venice.ui.Controls
 import com.blazebaal.venice.ui.GameState
 import com.blazebaal.venice.ui.Settings
 import com.blazebaal.venice.Bench
+import com.blazebaal.venice.Reports
+import com.blazebaal.venice.SelfTest
 import java.io.DataInputStream
 import java.util.zip.InflaterInputStream
 import javax.microedition.khronos.egl.EGLConfig
@@ -203,6 +205,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ready = false; bootStep = 0; routesThread = null
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
+        Reports.setGpu(ctx, glGetString(GL_RENDERER) ?: "")
         // first start, or the update that brought the far city: choose the look this phone can actually carry
         if (Settings.needsTune) {
             val gpu = (glGetString(GL_RENDERER) ?: "") + " " + (glGetString(GL_VENDOR) ?: "")
@@ -1508,7 +1511,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val wrecked = wreckT >= 0f
         // no driving while wrecked, nor blind while the screen is black at the start
         val noHelm = wrecked || respawnHold > 0f
-        Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
+        if (SelfTest.on) SelfTest.frame(dt, boat, world) else Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
         val thr = if (noHelm) 0f else Controls.throttle() * damage.power(); val st = if (noHelm) 0f else Controls.steer()
         if (!paused) {
             boat.trim = Controls.trim
