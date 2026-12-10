@@ -51,8 +51,10 @@ object Reports {
                 val mem = "heap ${(rt.totalMemory() - rt.freeMemory()) / 1048576}/${rt.maxMemory() / 1048576} MB"
                 val frames = e.stackTrace.take(4).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" }
                 lastCrash.writeText("${e.javaClass.simpleName}: ${e.message ?: ""} · thread ${t.name} · $mem · $frames")
-                val where = e.stackTrace.firstOrNull { it.className.startsWith("com.blazebaal") } ?: e.stackTrace.firstOrNull()
-                val j = base(app, "crash").put("title", "${e.javaClass.simpleName} at ${where?.fileName}:${where?.lineNumber}")
+                // Android wraps what goes wrong at start-up in its own exception: name the report after the real one
+                val root = generateSequence(e) { it.cause }.take(10).last()
+                val where = root.stackTrace.firstOrNull { it.className.startsWith("com.blazebaal") } ?: root.stackTrace.firstOrNull()
+                val j = base(app, "crash").put("title", "${root.javaClass.simpleName} at ${where?.fileName}:${where?.lineNumber}")
                     .put("body", "thread ${t.name} · $mem · boot ${GameState.bootStage}\n" + e.stackTraceToString().take(6000))
                 save(app, j)
             } catch (_: Throwable) { }
