@@ -156,7 +156,16 @@ object TexArrays {
         val size = 512 shr drop
         for ((k, prefix) in listOf(Pair("c_", "png"), Pair("n_", "jpg")).withIndex()) {
             glBindTexture(GL_TEXTURE_2D_ARRAY, ids[k])
-            if (k == 1 && loadEtcArray(ctx, count, drop)) continue
+            if (k == 1) {
+                while (glGetError() != GL_NO_ERROR) { }
+                val ok = loadEtcArray(ctx, count, drop)
+                var err = 0; while (true) { val e = glGetError(); if (e == GL_NO_ERROR) break; if (err == 0) err = e }
+                if (ok && err == 0) continue
+                // a driver that refuses compressed arrays (or a layer missing): the plain pictures, in a fresh texture
+                // (the storage of the old one is fixed) - otherwise every wall would be lit by garbage
+                Log.w("Venice", "compressed texture array refused (0x${Integer.toHexString(err)}): using the plain ones")
+                glDeleteTextures(1, ids, 1); glGenTextures(1, ids, 1); glBindTexture(GL_TEXTURE_2D_ARRAY, ids[1])
+            }
             glTexStorage3D(GL_TEXTURE_2D_ARRAY, 10 - drop, GL_RGBA8, size, size, count)
             val buf = ByteBuffer.allocateDirect(size * size * 4).order(ByteOrder.nativeOrder())
             for (i in 0 until count) {

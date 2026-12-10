@@ -70,12 +70,12 @@ object SelfTest {
             sailed > 200f
         }
         for ((n, la, lo) in listOf(Triple("san-marco", 45.43150, 12.34000), Triple("giudecca", 45.42800, 12.32500), Triple("murano", 45.45700, 12.35000), Triple("lido", 45.41900, 12.36300)))
-            l += Step(n, 60f, { val p = at(la, lo); GameState.clearWaypoint(); helm(0f, 0f); go(p[0], p[1], 1.2f) }) {
+            l += Step(n, 60f, { val p = at(la, lo); GameState.clearWaypoint(); helm(0f, 0f); shotAt = 0L; go(p[0], p[1], 1.2f) }) {
                 // long enough for the city there to stream in, then a short drive
                 helm(if (frames > 20) 0.4f else 0f, 0f)
-                val ready = frames > 30 && !GameState.loading
-                if (ready) shot(n)
-                ready
+                if (shotAt == 0L && frames > 30 && !GameState.loading) { shotAt = System.nanoTime(); shot(n) }
+                // stay a few real seconds: the photographer outside is slower than we are
+                shotAt != 0L && System.nanoTime() - shotAt > 5_000_000_000L
             }
         l += Step("five-crashes", 400f, { Settings.damage = true; tries = 0; hitsSeen = 0; aimAtWall() }) {
             helm(1f, 0f); tryT += dt
@@ -105,7 +105,7 @@ object SelfTest {
         }
         return l
     }
-    private var wastedShot = false; private var resumed0 = 0; private var back = 0
+    private var shotAt = 0L; private var wastedShot = false; private var resumed0 = 0; private var back = 0
     private var dt = 0f
 
     /** once per game frame on the GL thread, in place of the bench autopilot */

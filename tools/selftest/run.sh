@@ -32,6 +32,28 @@ while [ -z "$result" ]; do
   [ $bootshot = 0 ] && [ $now -gt 30 ] && { bootshot=1; adb exec-out screencap -p > "$OUT/start.png"; }
   [ $now -gt $LIMIT ] && { bad "not finished after $((LIMIT / 60)) minutes"; adb exec-out screencap -p > "$OUT/stuck.png"; adb shell dumpsys activity top > "$OUT/stuck.txt"; break; }
 done
+
+# ---- the dialogs: a crash on purpose, then a normal start that must offer to report it, then the performance test
+screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null; }
+# tap <text>: the button with that text (case ignored), false if it isn't there
+tap() { local b; b=$(screen | tr '>' '\n' | grep -i "text=\"$1\"" | head -1 | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' '); [ -n "$b" ] || return 1; set -- $b; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); }
+waitfor() { local t; for t in $(seq 1 "$2"); do screen | grep -qi "$1" && return 0; sleep 2; done; return 1; }
+if [ -n "$result" ]; then
+  kill $LP
+  adb shell am start -S -n $PKG/.MainActivity --ez bench_crash true > /dev/null; sleep 6
+  files() { adb shell run-as $PKG ls files/reports 2>/dev/null | grep -c json; }
+  [ "$(files)" -ge 1 ] || bad "a crash left no report behind"
+  adb logcat -c; adb logcat -v time Venice:W VenicePerf:I AndroidRuntime:E '*:S' > "$OUT/log2.txt" & LP=$!
+  adb shell am start -S -n $PKG/.MainActivity --ez bench_phone true > /dev/null
+  if waitfor "si è chiuso male" 15; then
+    adb exec-out screencap -p > "$OUT/crash-dialog.png"
+    tap "Solo stavolta" || bad "the crash dialog has no 'Solo stavolta' button"
+    sleep 12; if [ "$(files)" = 0 ]; then echo "crash report: delivered"; else echo "::warning::the crash report wasn't delivered (server or network)"; fi
+  else bad "no crash dialog after a crash"; adb exec-out screencap -p > "$OUT/crash-dialog.png"; fi
+  if waitfor "FPS di media" 90; then adb exec-out screencap -p > "$OUT/performance.png"; echo "performance test: finished"; tap "Chiudi" || bad "the result has no 'Chiudi' button"
+  else bad "the performance test never showed its result"; adb exec-out screencap -p > "$OUT/performance.png"; fi
+  grep -h "FATAL EXCEPTION" "$OUT/log2.txt" | while read -r l; do bad "second start: $l"; done
+fi
 sleep 2
 adb shell dumpsys meminfo $PKG > "$OUT/meminfo.txt"
 grep -h "PROBLEM" "$LOG" | sed 's/.*PROBLEM //' | while read -r l; do bad "$l"; done
@@ -40,6 +62,7 @@ grep -hE "FATAL EXCEPTION|ANR in $PKG|Fatal signal" "$LOG" | head -5 | while rea
 python3 "$(dirname "$0")/pictures.py" "$OUT" | while read -r l; do bad "$l"; done
 {
   if [ -s "$BAD" ]; then echo "### Self-test: FAILED"; sed 's/^/- /' "$BAD"; else echo "### Self-test: passed ($result)"; fi
-  echo; grep -h "VeniceTest.*done " "$LOG" | sed 's/.*done /- /'
+  echo; grep -hE "^[^ ]+ [^ ]+ W/Venice *\(" "$LOG" | sed 's/.*): /- note: /' | sort -u | head -10
+  grep -h "VeniceTest.*done " "$LOG" | sed 's/.*done /- /'
 } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 [ -n "$result" ] && [ ! -s "$BAD" ]

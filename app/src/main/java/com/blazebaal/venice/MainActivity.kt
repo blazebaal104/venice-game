@@ -37,6 +37,9 @@ class MainActivity : Activity(), GameActions {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Settings.load(this)
         Bench.init(this, intent)
+        // the self-test's last part (tools/selftest/run.sh): does a crash get reported, does the performance test finish
+        if (intent?.getBooleanExtra("bench_crash", false) == true) throw IllegalStateException("self-test crash, on purpose")
+        var phoneAuto = intent?.getBooleanExtra("bench_phone", false) == true
         // scripted runs: stray touches (the phone lies on the desk charging) must not open the map or steer
         if (Bench.active && Bench.drive) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         Controls.screen = Screen.MENU
@@ -94,6 +97,7 @@ class MainActivity : Activity(), GameActions {
                     if (!benchApplied) { benchApplied = true; Bench.applyMode() }
                     if (Bench.autostart && Controls.screen == Screen.MENU && System.currentTimeMillis() - benchBootT > 4000) { Bench.autostart = false; screens.open(Screen.NONE) }
                 }
+                if (phoneAuto && GameState.booted) { phoneAuto = false; startPhoneTest() }
                 // the self-test sent to the background comes back to the pause menu: carry on from there
                 if (SelfTest.on && Controls.screen == Screen.PAUSE && hasWindowFocus()) screens.open(Screen.NONE)
                 // the player's performance test ends as soon as they open a page
@@ -141,13 +145,14 @@ class MainActivity : Activity(), GameActions {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Prova prestazioni")
             .setMessage("La barca guida da sola sul Canal Grande per 70 secondi, con la grafica che usi adesso. Non toccare niente fino al risultato.")
-            .setPositiveButton("Inizia") { _, _ ->
-                Settings.save(this)
-                screens.open(Screen.NONE)
-                // the page is closed first (an open page stops the run), then the run starts on the GL thread
-                glView.queueEvent { Bench.startPhone(this) { r -> runOnUiThread { if (!isFinishing) phoneResult(r) } } }
-            }
+            .setPositiveButton("Inizia") { _, _ -> startPhoneTest() }
             .setNegativeButton("Annulla", null).show()
+    }
+    private fun startPhoneTest() {
+        Settings.save(this)
+        screens.open(Screen.NONE)
+        // the page is closed first (an open page stops the run), then the run starts on the GL thread
+        glView.queueEvent { Bench.startPhone(this) { r -> runOnUiThread { if (!isFinishing) phoneResult(r) } } }
     }
     private fun phoneResult(r: JSONObject) {
         val mode = if (Settings.simple) "Semplice" else "Realistica"
