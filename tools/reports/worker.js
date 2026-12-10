@@ -27,9 +27,9 @@ export default {
       const title = str(r.title, 200), mode = str(r.mode, 10);
       // a performance test replaces the last one of that phone, build and graphics mode
       const sig = r.kind === "bench" ? "bench:" + mode : r.kind + ":" + title;
-      await env.DB.prepare(`INSERT INTO reports (sig, build, model, kind, title, body, android, gpu, ram_mb, mode, first_at, last_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)
-        ON CONFLICT (sig, build, model) DO UPDATE SET n = n + 1, title = excluded.title, body = excluded.body, last_at = excluded.last_at`)
+      await env.DB.prepare("INSERT INTO reports (sig, build, model, kind, title, body, android, gpu, ram_mb, mode, first_at, last_at) " +
+        "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11) " +
+        "ON CONFLICT (sig, build, model) DO UPDATE SET n = n + 1, title = excluded.title, body = excluded.body, last_at = excluded.last_at")
         .bind(sig, int(r.build), str(r.model, 80), r.kind, title, str(r.body, 8000), int(r.android), str(r.gpu, 80), int(r.ramMb), mode, now).run();
       return say(200, "ok");
     } catch (e) { console.error(e); return say(503, "try later"); }

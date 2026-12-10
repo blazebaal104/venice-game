@@ -10,5 +10,6 @@ for n in WANT:
     im = Image.open(p).convert("RGB"); w, h = im.size
     # the upper middle: the city and the sky, clear of the HUD's corners
     s = ImageStat.Stat(im.crop((w * 3 // 10, h // 8, w * 7 // 10, h * 5 // 8)))
+    print(f"{n}: spread {max(s.stddev):.1f}, mean {[round(x) for x in s.mean]}", file=sys.stderr)
     if max(s.stddev) < 4:
         print(f"the picture of {n} is blank (spread {max(s.stddev):.1f}, mean {[round(x) for x in s.mean]})")

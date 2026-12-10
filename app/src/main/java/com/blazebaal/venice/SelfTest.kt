@@ -31,6 +31,12 @@ object SelfTest {
     private fun problem(m: String) { if (problems.size < 40 && problems.add("$stepName: $m")) Log.e(TAG, "PROBLEM $stepName: $m") }
     private fun shot(n: String) { Log.i(TAG, "SHOT $n") }
 
+    /** an OpenGL error so far? (while loading and in the menu, where the script isn't running yet) */
+    fun gl(what: String, detail: String) {
+        if (!on) return
+        val e = GLES30.glGetError(); if (e != GLES30.GL_NO_ERROR) problem("OpenGL error 0x${Integer.toHexString(e)} $what $detail")
+    }
+
     /** one step: `run` is called every frame and returns true when done; `limit` in simulated seconds */
     private class Step(val name: String, val limit: Float, val enter: () -> Unit = {}, val run: () -> Boolean)
     private lateinit var boat: Boat; private lateinit var world: WorldMap
@@ -108,7 +114,7 @@ object SelfTest {
         this.dt = dt; this.boat = boat; this.world = world
         if (steps.isEmpty()) { t0 = System.nanoTime(); steps = script(); next() }
         // ---- what must hold on every frame
-        val e = GLES30.glGetError(); if (e != GLES30.GL_NO_ERROR) problem("OpenGL error 0x${Integer.toHexString(e)}")
+        gl("while playing", "")
         if (!(boat.x.isFinite() && boat.y.isFinite() && boat.z.isFinite() && boat.heading.isFinite() && boat.surge.isFinite())) { problem("the boat's position is not a number"); finish(); return }
         if (!GameState.wrecked && Controls.teleportX.isNaN() && world.solid(boat.x, boat.y) > 0.95f) problem("the boat is on land at %.0f, %.0f".format(boat.x, boat.y))
         if (!lastX.isNaN()) { val d = hypot(boat.x - lastX, boat.y - lastY); if (d < 15f) sailed += d }
