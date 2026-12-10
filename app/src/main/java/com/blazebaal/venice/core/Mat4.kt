@@ -7,13 +7,15 @@ object Mat4 {
     fun identity() = FloatArray(16).also { it[0] = 1f; it[5] = 1f; it[10] = 1f; it[15] = 1f }
 
     fun mul(a: FloatArray, b: FloatArray, out: FloatArray = FloatArray(16)): FloatArray {
-        val r = FloatArray(16)
+        // a scratch copy only when the result overwrites one of the inputs (it used to allocate twice every call)
+        val r = if (out === a || out === b) FloatArray(16) else out
         for (c in 0 until 4) for (rr in 0 until 4) {
             var s = 0f
             for (k in 0 until 4) s += a[k * 4 + rr] * b[c * 4 + k]
             r[c * 4 + rr] = s
         }
-        r.copyInto(out); return out
+        if (r !== out) r.copyInto(out)
+        return out
     }
 
     fun perspective(fovYRad: Float, aspect: Float, near: Float, far: Float): FloatArray {

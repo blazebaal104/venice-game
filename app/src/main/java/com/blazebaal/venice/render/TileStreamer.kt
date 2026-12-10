@@ -380,7 +380,9 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
 
     private fun uploads(maxUploads: Int) {
         var n = 0
-        while (n < maxUploads) {
+        val t0 = System.nanoTime()
+        // one chunk always; a second one only if the first went quickly - two big chunks in one frame were a hitch
+        while (n < maxUploads && (n == 0 || System.nanoTime() - t0 < 2_500_000L)) {
             val b = ready.poll() ?: break
             val k = b.t.ty * map.tilesX + b.t.tx
             pending.remove(k)

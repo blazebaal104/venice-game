@@ -1445,12 +1445,18 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (overlay) freezeFrame()
         // hold the chosen frame rate instead of racing the display's 90/120 Hz: a phone that isn't working flat out
         // stays cool and doesn't throttle its CPU and GPU after a few minutes
+        // paced on a fixed timeline (each frame due one budget after the last one was due), not "sleep whatever is
+        // left": Thread.sleep rounds to whole milliseconds and the error used to land on the next frame, so frames
+        // alternated short/long. A frame that is late just restarts the timeline - no catching up in a burst.
         val budget = 1_000_000_000L / max(20, Settings.fpsTarget)
-        val spent = System.nanoTime() - frameStartNs
-        if (!Bench.uncap && spent < budget - 2_000_000L) try { Thread.sleep((budget - spent - 1_500_000L) / 1_000_000L) } catch (_: InterruptedException) { }
-        frameStartNs = System.nanoTime()
+        val now = System.nanoTime()
+        frameDue += budget
+        if (frameDue < now - budget / 2 || frameDue > now + budget * 2) frameDue = now
+        val wait = frameDue - now - 700_000L         // leave a little for the buffer swap
+        if (!Bench.uncap && wait > 300_000L) java.util.concurrent.locks.LockSupport.parkNanos(wait)
     }
-    private var frameStartNs = System.nanoTime()
+    private var frameDue = System.nanoTime()
+    private var dtSmooth = 1f / 60f; private var dtDebt = 0f
 
     /** a known GL state at the start of every frame: whatever a pass left behind can't carry over */
     private fun resetState() {
@@ -1463,7 +1469,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         selectPrograms()
         val now = System.nanoTime()
         val rawDt = (now - lastNs) / 1e9f
-        val dt = rawDt.coerceIn(0.001f, 0.05f)
+        // the step the world moves by: frames that come a little early or late (vsync, the swap) are evened out so
+        // the camera and boats glide instead of jittering; a real hitch still passes straight through. The small
+        // difference is carried over (dtDebt), so over a second nothing is gained or lost against the clock.
+        val ideal = 1f / max(20, Settings.fpsTarget)
+        val dt = if (rawDt > ideal * 0.55f && rawDt < ideal * 1.6f) {
+            dtSmooth += (rawDt - dtSmooth) * 0.2f
+            val step = (dtSmooth + dtDebt * 0.1f).coerceIn(0.001f, 0.05f)
+            dtDebt += rawDt - step; dtDebt = dtDebt.coerceIn(-0.05f, 0.05f); step
+        } else rawDt.coerceIn(0.001f, 0.05f)
         lastNs = now
         fpsAcc += rawDt; fpsN++
         if (fpsAcc > 0.5f) {
@@ -1808,7 +1822,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for (t in streamer.tiles.values) if (hypot(t.cx - camX, t.cy - camY) < maxDist + 182 && inFrustum(pv, t.ox, t.oy)) visible.add(t)
         // nearest chunks first: their walls fill the depth buffer, so the (expensive) facade shader is not run for
         // walls hidden behind them - the hash map's order drew far chunks first about half the time
-        if (Bench.on("sort")) visible.sortBy { (it.cx - camX) * (it.cx - camX) + (it.cy - camY) * (it.cy - camY) }
+        if (Bench.on("sort")) sortVisible()
         // ground: full shader on the detailed chunks (unless "Semplice"), the cheap one on the far ones
         Bench.cat(if (reflection) 11 else 1)
         if (!reflection && Bench.on("ground")) {
@@ -2315,10 +2329,23 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private val planes = FloatArray(20)
     /** the 5 frustum planes (left, right, bottom, top, near) of a view-projection, normalised */
+    /** nearest first; an insertion sort on precomputed distances (the list is short and already almost in order
+     *  from the last frame), with no boxed keys or comparator garbage every pass */
+    private var visD = FloatArray(128)
+    private fun sortVisible() {
+        val n = visible.size
+        if (visD.size < n) visD = FloatArray(n * 2)
+        for (i in 0 until n) { val t = visible[i]; val dx = t.cx - camX; val dy = t.cy - camY; visD[i] = dx * dx + dy * dy }
+        for (i in 1 until n) {
+            val d = visD[i]; val t = visible[i]; var j = i - 1
+            while (j >= 0 && visD[j] > d) { visD[j + 1] = visD[j]; visible[j + 1] = visible[j]; j-- }
+            visD[j + 1] = d; visible[j + 1] = t
+        }
+    }
+    private val PLANE_SIGN = floatArrayOf(1f, -1f, 1f, -1f, 1f); private val PLANE_ROW = intArrayOf(0, 0, 1, 1, 2)
     private fun setPlanes(vp: FloatArray) {
-        val sg = floatArrayOf(1f, -1f, 1f, -1f, 1f); val row = intArrayOf(0, 0, 1, 1, 2)
         for (k in 0 until 5) {
-            val r = row[k]; val s = sg[k]
+            val r = PLANE_ROW[k]; val s = PLANE_SIGN[k]
             val a = vp[3] + s * vp[r]; val b = vp[7] + s * vp[4 + r]; val c = vp[11] + s * vp[8 + r]; val d = vp[15] + s * vp[12 + r]
             val l = max(sqrt(a * a + b * b + c * c), 1e-6f)
             planes[k * 4] = a / l; planes[k * 4 + 1] = b / l; planes[k * 4 + 2] = c / l; planes[k * 4 + 3] = d / l
