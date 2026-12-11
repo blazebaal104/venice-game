@@ -14,8 +14,7 @@ class RoutePlanner(private val world: WorldMap) {
     /** world-space polyline (x0, y0, x1, y1, ...) from (sx, sy) to (tx, ty), or null if unreachable */
     /** blocked: extra solid boxes (x, y, rotation, half length, half width) the route must keep out of, with a margin
      *  (vaporetto pontoons, piers): the NPC boats plan round them */
-    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList()): FloatArray? {
-        val margin = 550f
+    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList(), margin: Float = 550f): FloatArray? {
         val x0 = min(sx, tx) - margin; val y0 = min(sy, ty) - margin
         // long trips (the Lido, Murano...) don't fit a 5 m grid: the cell grows so start and goal are always on it
         val ext = max(max(sx, tx) - min(sx, tx), max(sy, ty) - min(sy, ty)) + 2 * margin

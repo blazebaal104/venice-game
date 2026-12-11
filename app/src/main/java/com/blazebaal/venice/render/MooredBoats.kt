@@ -54,14 +54,18 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private fun meshOf(map: HashMap<String, Mesh?>, name: String): Mesh? {
         map[name]?.let { return it }
         if (name in missing) return null            // a part that isn't there is looked up once, not every frame
-        val m = data(name)?.let { Mesh(it) }
+        // whole meshes (hulls, lids, people) go straight to the GPU: no copy of them kept on the heap (the taxi's hull
+        // alone is ~6 MB of floats); only the small parts merged into the kits stay cached (dataOnce)
+        val m = (partData[name] ?: readPart(name))?.let { Mesh(it) }
         if (m == null) missing.add(name) else map[name] = m
         return m
     }
+    private fun readPart(name: String): FloatArray? =
+        try { DataInputStream(InflaterInputStream(ctx.assets.open("boats/parts/$name.mesh")).buffered(1 shl 15)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } } } catch (e: Exception) { null }
     private fun dataOnce(name: String): FloatArray? {
         partData[name]?.let { return it }
         if (name in missing) return null
-        val d = try { DataInputStream(InflaterInputStream(ctx.assets.open("boats/parts/$name.mesh")).buffered(1 shl 15)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } } } catch (e: Exception) { null }
+        val d = readPart(name)
         if (d == null) missing.add(name) else partData[name] = d
         return d
     }
