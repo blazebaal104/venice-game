@@ -464,8 +464,8 @@ MT_REG = dict(x=MT_XT + MT_L - 2.3, z=mt_zs(MT_XT + MT_L - 2.3) - 0.3)   # regis
 # ====================================================================================================== outboard
 # The Yamaha F115 (F115B, 1.8 L four-cylinder four-stroke) on a 20" shaft, at its real size: 825 mm long, ~500 mm wide,
 # 1609 mm tall. Yamaha grey. No logos (the game shows its power: 115). x: 0 at the transom face, aft = -x; z: 0 at the transom top.
-OB_Z_SPLIT = 0.45      # the split line between the top cowl and the lower cowl (apron)
-OB_Z_APRON = 0.21      # bottom of the apron
+OB_Z_SPLIT = 0.40      # the split line between the top cowl and the lower cowl (apron)
+OB_Z_APRON = 0.24      # bottom of the apron
 OB_Z_TOP = 0.80         # Yamaha F115 (L): 1609 mm overall, 516 mm of it under the transom top
 OB_CL = 0.62            # top cowl length (overall 825 mm with the bracket)
 OB_Z_PLATE = -0.51     # anti-ventilation plate: 20" under the transom top
@@ -607,4 +607,4 @@ def outboard(lod='hi', hp=115):
     return parts
 
 # where the hp decals go: (x, z) centre and size on the cowl's sides and back
-OB_DECALS = dict(side=(-0.38, 0.63, 0.12), back=(-0.7397, 0.56, 0.075))
+OB_DECALS = dict(side=(-0.38, 0.6, 0.12), back=(-0.7397, 0.53, 0.075))
