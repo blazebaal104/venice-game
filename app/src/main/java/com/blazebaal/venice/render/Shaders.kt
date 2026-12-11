@@ -439,8 +439,8 @@ void main() {
             alb = mix(alb, lum > 0.25 ? vec3(0.07, 0.068, 0.064) : vec3(0.55, 0.53, 0.5), scr * 0.9);
             rough = mix(rough, 0.85, max(scr, hollow * 0.6));
             alb *= 1.0 - 0.35 * hollow;
-            // the creases lit per pixel (the height's slope turned into a normal; boat coordinates x1.44 = metres)
-            vec3 dpx = dFdx(vW), dpy = dFdy(vW); float hx = dFdx(h) * 1.44, hy = dFdy(h) * 1.44;
+            // the creases lit per pixel (the height's slope turned into a normal; boat coordinates x0.85 (Boat.SCALE) = metres)
+            vec3 dpx = dFdx(vW), dpy = dFdy(vW); float hx = dFdx(h) * 0.85, hy = dFdy(h) * 0.85;
             vec3 r1 = cross(dpy, n), r2 = cross(n, dpx); float det = dot(dpx, r1);
             if (abs(det) > 1e-12) n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2) * 1.6);
         }

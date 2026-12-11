@@ -32,7 +32,8 @@ object Controls {
     @Volatile var screen = Screen.MENU
     /** title screen: where the boat preview is drawn (screen px: left, top, right, bottom) and how it is turned */
     @Volatile var menuBoatRect = IntArray(4)
-    @Volatile var menuBoatYaw = 0f
+    /** the menu boat starts nearly bow-on to the camera, turned a little to show its side (then turns slowly) */
+    @Volatile var menuBoatYaw = 2.55f
     /** rad/s, set by the finger, integrated and damped by the renderer */
     @Volatile var menuBoatSpin = 0f
     /** true while the player is in the title-screen flow (menu, and settings/credits opened from it) */

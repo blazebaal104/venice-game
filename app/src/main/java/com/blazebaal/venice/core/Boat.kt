@@ -6,7 +6,11 @@ import kotlin.math.*
 
 class Boat(var x: Float, var y: Float, var heading: Float) {
     companion object {
-        const val SCALE = 1.44f            // game-size boat (another 15% up from 1.25)
+        // the true size next to the 10 m Blender water taxi: ~4.3 m long and ~1.4 m above the water at the windscreen
+        // (a bit more than half the taxi's cabin). It used to be 1.44 (7.3 m, taller than a taxi).
+        const val SCALE = 0.85f
+        /** how far the chase camera sits compared to when the boat was 1.44 (the camera follows the boat's size, not 1:1) */
+        const val CAM_K = 0.78f
         const val TOP_SPEED = 38.9f        // m/s (140 km/h) flat out at the best trim
         /** the trim that gives the most speed once on the plane (trim gauge 40-60, best at 50) */
         const val TRIM_OPT = 0.0f

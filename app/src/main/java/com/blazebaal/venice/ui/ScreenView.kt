@@ -9,6 +9,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import com.blazebaal.venice.core.Boat
 import com.blazebaal.venice.core.Places
 import com.blazebaal.venice.live.Weather
 import java.util.Calendar
@@ -200,12 +201,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.fill.shader = LinearGradient(W * 0.5f, 0f, W, 0f, intArrayOf(Color.argb(0, 6, 9, 14), Color.argb(170, 6, 9, 14)), null, Shader.TileMode.CLAMP)
         c.drawRect(W * 0.5f, 0f, W, H, ink.fill); ink.fill.shader = null
 
-        // ---- boat card (left): one full-height panel - name, the 3D model floating in the middle, the specs
+        // ---- boat card (left): a technical sheet - model and type, the 3D model in the middle, the data underneath
         val cardW = min(470 * dp, W * 0.42f)
         val x0 = m; val x1 = m + cardW
         val card = RectF(x0, m, x1, H - m)
-        val headH = 74 * dp
-        val specsH = min(150 * dp, card.height() * 0.36f)
+        val headH = 86 * dp
+        val specsH = min(210 * dp, card.height() * 0.46f)
         val header = RectF(x0, card.top, x1, card.top + headH)
         val specs = RectF(x0, card.bottom - specsH, x1, card.bottom)
         // glass top and bottom; the middle is dimmed by the renderer behind the model, so the card reads as one piece
@@ -217,33 +218,67 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Controls.menuBoatRect = if (boatWin.height() > 60 * dp) intArrayOf(boatWin.left.toInt(), boatWin.top.toInt(), boatWin.right.toInt(), boatWin.bottom.toInt()) else IntArray(4)
         ink.stroke.color = Theme.EDGE; ink.stroke.strokeWidth = 1.2f * dp
         c.drawRoundRect(card, 18 * dp, 18 * dp, ink.stroke)
-        ink.label("LA TUA BARCA", header.left + 22 * dp, header.top + 26 * dp, 10f, Theme.YELLOW, spacing = 0.22f)
-        ink.label("LAMPO 5.4", header.left + 21 * dp, header.top + 58 * dp, 28f, Theme.TEXT, face = Theme.black, spacing = 0.01f)
-        // three spec tiles: big figure, unit, label, a 10-segment rating
+        val pad = 22 * dp
+        ink.label("SCHEDA TECNICA · LA TUA BARCA", header.left + pad, header.top + 24 * dp, 9.5f, Theme.YELLOW, spacing = 0.22f)
+        ink.label("N. ${"%04d".format(Settings.playerName.hashCode().mod(9000) + 1000)}", header.right - pad, header.top + 24 * dp, 9.5f, Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensed, spacing = 0.12f)
+        ink.label("LAMPO 4.3", header.left + pad - 1 * dp, header.top + 56 * dp, 28f, Theme.TEXT, face = Theme.black, spacing = 0.01f)
+        ink.label("RUNABOUT · CARENA A V PLANANTE · FUORIBORDO", header.left + pad, header.top + 74 * dp, 9f, Theme.TEXT_DIM, face = Theme.condensed, spacing = 0.14f)
+        // corner ticks on the model window, like a measuring frame, and the length along the bottom
+        ink.stroke.color = Color.argb(90, 255, 214, 0); ink.stroke.strokeWidth = 1.2f * dp
+        val tk = 12 * dp; val wi = RectF(boatWin.left + 12 * dp, boatWin.top + 10 * dp, boatWin.right - 12 * dp, boatWin.bottom - 10 * dp)
+        if (boatWin.height() > 60 * dp) {
+            for ((cx, cy, sx, sy) in listOf(floatArrayOf(wi.left, wi.top, 1f, 1f), floatArrayOf(wi.right, wi.top, -1f, 1f), floatArrayOf(wi.left, wi.bottom, 1f, -1f), floatArrayOf(wi.right, wi.bottom, -1f, -1f)).map { listOf(it[0], it[1], it[2], it[3]) }) {
+                c.drawLine(cx, cy, cx + sx * tk, cy, ink.stroke); c.drawLine(cx, cy, cx, cy + sy * tk, ink.stroke)
+            }
+            ink.label("SCALA 1:1 · TRASCINA PER RUOTARE", wi.centerX(), wi.bottom - 2 * dp, 8f, Color.argb(120, 255, 255, 255), Paint.Align.CENTER, Theme.condensed, spacing = 0.18f)
+        }
+        // performance: big figure, unit, label, a 10-segment rating
         val stats = arrayOf(
             arrayOf("140", "KM/H", "VELOCITÀ MAX", "9"),
             arrayOf("9,0", "S", "0-100 KM/H", "7"),
-            arrayOf("115", "CV", "FUORIBORDO", "8"))
-        val pad = 22 * dp; val gap = 12 * dp
+            arrayOf("115", "CV", "POTENZA", "8"))
+        val gap = 12 * dp
         val tw = (specs.width() - 2 * pad - 2 * gap) / 3
+        val base = specs.top + 38 * dp
         for ((i, st) in stats.withIndex()) {
             val tx = specs.left + pad + i * (tw + gap)
-            val base = specs.top + specs.height() * 0.42f
-            var fs = 34f; while (fs > 18f && ink.width(st[0], fs, Theme.black) + ink.width(st[1], 11f) + 4 * dp > tw) fs -= 1f
+            var fs = 30f; while (fs > 18f && ink.width(st[0], fs, Theme.black) + ink.width(st[1], 11f) + 4 * dp > tw) fs -= 1f
             ink.label(st[0], tx, base, fs, Theme.TEXT, face = Theme.black)
             ink.label(st[1], tx + ink.width(st[0], fs, Theme.black) + 4 * dp, base, 11f, Theme.YELLOW, spacing = 0.08f)
-            ink.label(st[2], tx, base + 20 * dp, 9f, Theme.TEXT_DIM, spacing = 0.14f)
+            ink.label(st[2], tx, base + 16 * dp, 8.5f, Theme.TEXT_DIM, spacing = 0.14f)
             val segs = 10; val sg = 2.5f * dp; val sw = (tw - (segs - 1) * sg) / segs
-            val by = base + 32 * dp
+            val by = base + 24 * dp
             for (k in 0 until segs) {
                 ink.fill.style = Paint.Style.FILL
                 ink.fill.color = if (k < st[3].toInt()) Theme.YELLOW else Color.argb(45, 255, 255, 255)
-                c.drawRoundRect(RectF(tx + k * (sw + sg), by, tx + k * (sw + sg) + sw, by + 5 * dp), 1.5f * dp, 1.5f * dp, ink.fill)
+                c.drawRoundRect(RectF(tx + k * (sw + sg), by, tx + k * (sw + sg) + sw, by + 4 * dp), 1.5f * dp, 1.5f * dp, ink.fill)
             }
         }
-        // thin separators between the tiles
-        ink.fill.color = Color.argb(30, 255, 255, 255)
-        for (i in 1..2) { val sx = specs.left + pad + i * (tw + gap) - gap / 2; c.drawRect(sx, specs.top + 14 * dp, sx + 1 * dp, specs.bottom - 16 * dp, ink.fill) }
+        // the data sheet: two columns of label / value rows, dotted leaders between them
+        val len = 2 * Boat.HALF_LEN * 0.95f; val beam = 2 * Boat.HALF_BEAM
+        val rows = arrayOf(
+            "LUNGHEZZA F.T." to "%.2f m".format(len), "MOTORE" to "115 CV · 4T · 4 CIL.",
+            "LARGHEZZA" to "%.2f m".format(beam), "CILINDRATA" to "2.0 L · INIEZIONE",
+            "ALTEZZA" to "%.2f m".format(1.62f * Boat.SCALE), "ELICA" to "INOX 3 PALE 14×19\"",
+            "PESCAGGIO" to "%.2f m".format(0.59f * Boat.SCALE), "TRIM" to "0-100 · OTTIMO 50",
+            "PORTATA" to "5 PERSONE", "SERBATOIO" to "90 L · 1,1 L/KM")
+        val colGap = 18 * dp
+        val cw = (specs.width() - 2 * pad - colGap) / 2
+        val ty0 = base + 50 * dp
+        val rowH = min(17 * dp, (specs.bottom - 14 * dp - ty0) / 5f)
+        ink.fill.color = Color.argb(30, 255, 255, 255); c.drawRect(specs.left + pad, ty0 - 12 * dp, specs.right - pad, ty0 - 11 * dp, ink.fill)
+        for ((i, rw) in rows.withIndex()) {
+            val col = i % 2; val row = i / 2
+            val rx = specs.left + pad + col * (cw + colGap); val ry = ty0 + row * rowH
+            if (ry > specs.bottom - 10 * dp) break
+            var vs = 9.5f; while (vs > 7f && ink.width(rw.second, vs, Theme.condensedBold) + ink.width(rw.first, 8f, Theme.condensed) + 10 * dp > cw) vs -= 0.5f
+            ink.label(rw.first, rx, ry, 8f, Theme.TEXT_DIM, face = Theme.condensed, spacing = 0.1f)
+            ink.label(rw.second, rx + cw, ry, vs, Theme.TEXT, Paint.Align.RIGHT, Theme.condensedBold, spacing = 0.04f)
+            // leader dots
+            val lx0 = rx + ink.width(rw.first, 8f, Theme.condensed) + 6 * dp; val lx1 = rx + cw - ink.width(rw.second, vs, Theme.condensedBold) - 6 * dp
+            ink.fill.color = Color.argb(50, 255, 255, 255)
+            var dx = lx0; while (dx < lx1) { c.drawRect(dx, ry - 2 * dp, dx + 1 * dp, ry - 1 * dp, ink.fill); dx += 4 * dp }
+        }
 
         // ---- title + buttons (right), sized to fit the height
         val colW = min(330 * dp, W * 0.34f)

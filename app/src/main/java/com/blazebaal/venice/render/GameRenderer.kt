@@ -1442,13 +1442,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val bob = sin(menuT * 1.3f) * 0.04f
             // as close as the window allows: ~7.8 m across, ~3.2 m tall in view (the model fills the card)
             val aspect = vw.toFloat() / max(1, vh); val t15 = tan(Math.toRadians(15.0)).toFloat()
-            val camD = max(6.0f, 3.9f / (t15 * aspect)); val camA = 0.42f
+            val fit = Boat.SCALE / 1.44f * 1.05f      // the boat's size, and 5% more room so the bow and stern stay inside the card
+            val camD = max(6.0f * fit, 3.9f * fit / (t15 * aspect)); val camA = 0.42f
             val bvp = Mat4.mul(Mat4.perspective(Math.toRadians(30.0).toFloat(), vw.toFloat() / max(1, vh), 0.5f, 100f),
-                Mat4.lookAt(-cos(camA) * camD, 0f, sin(camA) * camD + 0.6f, 0f, 0f, 0.55f, 0f, 0f, 1f))
+                Mat4.lookAt(-cos(camA) * camD, 0f, sin(camA) * camD + 0.6f * fit, 0f, 0f, 0.55f * fit, 0f, 0f, 1f))
             fogStart = 1e5f; fogEnd = 0f; fogDens = 0f
             generic.use()                      // the dim pass above switched programs
             common(generic, bvp, ident, -1000f, false)
-            generic.vec3("uCam", -cos(camA) * camD, 0f, sin(camA) * camD + 0.6f)
+            generic.vec3("uCam", -cos(camA) * camD, 0f, sin(camA) * camD + 0.6f * fit)
             var m = Mat4.mul(Mat4.translation(0f, 0f, bob), Mat4.rotZ(yaw))
             m = Mat4.mul(m, Mat4.rotY(-0.03f + sin(menuT * 0.9f) * 0.012f))
             val s = Mat4.identity(); s[0] = Boat.SCALE; s[5] = Boat.SCALE; s[10] = Boat.SCALE
@@ -1651,7 +1652,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val sp = (boat.speedKmh() / 140f).coerceIn(0f, 1f)
         val spS = sp * sp * (3f - 2f * sp)
         val mode = Controls.cameraMode
-        val wantDist = when (mode) { 1 -> 15f + 3f * spS; 2 -> 0f; else -> 7.2f + 1.8f * spS }
+        val wantDist = when (mode) { 1 -> (15f + 3f * spS) * Boat.CAM_K; 2 -> 0f; else -> (7.2f + 1.8f * spS) * Boat.CAM_K }
         val wantFov = when (mode) { 2 -> 70f + 12f * spS; else -> 56f + 26f * spS }
         camDist += (wantDist - camDist) * (1f - exp(-dt * 1.6f))
         camFov += (wantFov - camFov) * (1f - exp(-dt * 1.6f))
@@ -1664,7 +1665,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         } else {
             val pitch = (camPitch + (if (mode == 1) 0.25f else 0f) - spS * 0.11f).coerceIn(0.03f, 1.0f)
             val tx = boat.x - cos(yaw) * camDist * cos(pitch); val ty = boat.y - sin(yaw) * camDist * cos(pitch)
-            val tz = 1.6f + camDist * sin(pitch) + boat.z * 0.6f
+            val tz = 1.6f * Boat.CAM_K + camDist * sin(pitch) + boat.z * 0.6f
             val k = 1f - exp(-dt * (5f + 4f * spS))
             // the free (unobstructed) camera follows smoothly; the obstacles are applied after, so they never feed
             // back into the smoothing (that was the shaking when near a wall)
@@ -2399,11 +2400,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val (sideZ, whiteZ) = when (base) { "taxi" -> 1.25f to 2.0f; "mototopo" -> 1.4f to 2.6f; "barge" -> 2.4f to 2.9f; "gondola" -> 0.9f to 1.2f; "sandolo", "sciopon" -> 0.55f to 1.1f; else -> 0.8f to 1.4f }
             nav.boat(q[0], q[1], 0f, q[2], npcSizes[i][0], npcSizes[i][1] / 2, sideZ, whiteZ, k)
         }
-        for ((_, q) in remotes) nav.boat(q[0], q[1], q[2], q[3], Boat.HALF_LEN, Boat.HALF_BEAM, 1.05f, 1.6f, k)
+        for ((_, q) in remotes) nav.boat(q[0], q[1], q[2], q[3], Boat.HALF_LEN, Boat.HALF_BEAM, 0.75f * Boat.SCALE, 1.3f * Boat.SCALE, k)
         // the vaporetti (masthead lights high up on the wheelhouse)
         for (o in Obstacles.boats) if (hypot(o[0] - camX, o[1] - camY) < drawDist) nav.boat(o[0], o[1], 0f, o[2], o[3], o[4], 2.6f, 3.6f, k, true)
         // ours
-        if (!exploded) nav.boat(boat.x, boat.y, boat.z, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, 1.05f, 1.6f, k)
+        if (!exploded) nav.boat(boat.x, boat.y, boat.z, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, 0.75f * Boat.SCALE, 1.3f * Boat.SCALE, k)
         if (nav.n == 0) return
         mesh.upload(nav.data, nav.n * NavLights.F)
         glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(false)
