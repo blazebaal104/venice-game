@@ -13,8 +13,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         const val SCALE = 0.75f
         const val KX = 1.65f
         const val KY = 1.32f
-        /** the outboard grown to a real 115 hp's size on the smaller boat */
-        const val EK = 1.3f
+        /** the outboard's growth (1: the Blender-made 115 in boat.mesh is already a real 115's size) */
+        const val EK = 1.0f
         /** the hull's centre along x in the (stretched) model coordinates */
         const val MESH_CX = 2.22f * KX
         /** how far the chase camera sits compared to when the boat was 1.44 (the camera follows the boat's size, not 1:1) */

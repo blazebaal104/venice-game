@@ -61,9 +61,9 @@ object Thermal {
         if (Build.VERSION.SDK_INT >= 30) try { headroom = pm?.getThermalHeadroom(10) ?: Float.NaN } catch (_: Throwable) { }
         // what the heat says the step should be
         val want = if (!headroom.isNaN() && headroom > 0f) when {
-            headroom >= 0.95f -> 3
-            headroom >= 0.85f -> 2
-            headroom >= 0.72f -> 1
+            headroom >= 0.88f -> 3
+            headroom >= 0.75f -> 2
+            headroom >= 0.6f -> 1
             else -> 0
         } else when {
             status >= PowerManager.THERMAL_STATUS_SEVERE -> 3
@@ -72,7 +72,7 @@ object Thermal {
             else -> 0
         }
         // down at once when hotter; up one step at a time, only after 20 s well below the threshold
-        val cool = if (!headroom.isNaN() && headroom > 0f) headroom < when (step) { 1 -> 0.62f; 2 -> 0.75f; 3 -> 0.85f; else -> 0f } else want < step
+        val cool = if (!headroom.isNaN() && headroom > 0f) headroom < when (step) { 1 -> 0.5f; 2 -> 0.65f; 3 -> 0.78f; else -> 0f } else want < step
         if (want > step) { step = want; stepSince = now }
         else if (step > 0 && cool && now - stepSince > 20_000_000_000L) { step--; stepSince = now }
     }

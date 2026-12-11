@@ -512,7 +512,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             var i = 0
             while (i + STRIDE <= d.size) {
                 val x = d[i]; val y = d[i + 1]
-                val engine = x < 0.02f && abs(y) < 0.24f
+                val engine = x < 0.02f && (abs(y) < 0.24f || (x < -0.02f && abs(y) < 0.36f))   // the outboard (a wider window aft of the transom: the cowl is 0.7 m wide)
                 if (engine) {
                     // the outboard at a real 115's size (~1.5 m tall): grown about its tilt tube
                     d[i] = -0.08f + (x + 0.08f) * Boat.EK; d[i + 1] = y * Boat.EK; d[i + 2] = 0.55f + (d[i + 2] - 0.55f) * Boat.EK
@@ -588,11 +588,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 out.add(-1.42f); out.add(r); out.add(g); out.add(b)
             }
         }
-        box(-0.50f, -0.13f, 0.44f, -0.12f, 0.13f, 0.78f, 0.16f, 0.16f, 0.17f)         // block
-        box(-0.46f, -0.15f, 0.78f, -0.16f, 0.15f, 0.84f, 0.35f, 0.35f, 0.37f)         // flywheel
-        box(-0.12f, -0.09f, 0.52f, -0.05f, 0.09f, 0.70f, 0.55f, 0.56f, 0.58f)         // carburettors
-        for (k in 0 until 3) box(-0.44f + k * 0.1f, 0.13f, 0.60f, -0.40f + k * 0.1f, 0.17f, 0.64f, 0.85f, 0.85f, 0.8f)   // plugs
-        box(-0.30f, -0.05f, 0.84f, -0.24f, 0.05f, 0.87f, 0.75f, 0.08f, 0.05f)         // red cap
+        box(-0.95f, -0.17f, 0.95f, -0.30f, 0.17f, 1.38f, 0.16f, 0.16f, 0.17f)         // block
+        box(-0.90f, -0.20f, 1.38f, -0.34f, 0.20f, 1.46f, 0.35f, 0.35f, 0.37f)         // flywheel cover
+        box(-0.28f, -0.12f, 1.0f, -0.14f, 0.12f, 1.3f, 0.55f, 0.56f, 0.58f)           // throttle body / intake
+        for (k in 0 until 4) box(-0.84f + k * 0.14f, 0.17f, 1.1f, -0.78f + k * 0.14f, 0.22f, 1.18f, 0.85f, 0.85f, 0.8f)   // coils
+        box(-0.62f, -0.06f, 1.46f, -0.50f, 0.06f, 1.5f, 0.75f, 0.08f, 0.05f)          // red oil cap
         return out.toFloatArray()
     }
     /** the boat's sections still on it, plus the windscreen and the cover (whatever program and model are set) */

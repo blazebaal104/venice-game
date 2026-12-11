@@ -314,7 +314,7 @@ uniform vec4 uTilt;      // the player's outboard: pivot x, pivot z, angle, on (
 out vec3 vW; out vec3 vN; out vec2 vUv; out vec4 vA;
 void main() {
     vec3 ap = aPos; vec3 an = aNrm;
-    if (uTilt.w > 0.5 && ap.x < uTilt.x && abs(ap.y) < 0.29) {
+    if (uTilt.w > 0.5 && ap.x < uTilt.x && abs(ap.y) < 0.36) {
         // the motor swings up about its tilt tube with the trim, like a real outboard
         float c = cos(uTilt.z), s = sin(uTilt.z);
         vec2 d = ap.xz - uTilt.xy;

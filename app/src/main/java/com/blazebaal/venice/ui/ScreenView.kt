@@ -275,7 +275,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // header: the boat's name and the three numbers that matter in play
         ink.label("LA TUA BARCA", cx0, m + 12 * dp, 8.5f, Theme.YELLOW, spacing = 0.24f)
         ink.label("LAMPO 4.3", cx0 - 1 * dp, m + 38 * dp, 26f, Theme.TEXT, face = Theme.black, spacing = 0.01f)
-        val spec = "115 CV  ·  140 KM/H"
+        val spec = "YAMAHA F115  ·  140 KM/H"
         ink.label(spec, cx0 + colW, m + 38 * dp, 11f, Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensedBold, spacing = 0.08f)
         if (boatWin.height() > 60 * dp) {
             ink.stroke.color = Color.argb(110, 255, 199, 44); ink.stroke.strokeWidth = 1.4f * dp
