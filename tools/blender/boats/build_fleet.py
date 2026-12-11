@@ -1,5 +1,5 @@
 """(fleet-blender branch) review renders. mode.txt: 'ob' = the outboard (build_fleet_real.py, outboard views only),
-'cat' = the catalogue's boat models (render_catalog.py). Round 3"""
+'cat' = the catalogue's boat models (render_catalog.py). Round 4"""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUTDIR = sys.argv[-1]

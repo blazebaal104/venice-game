@@ -120,7 +120,7 @@ def sheer_pts(h, f0, f1, side, n=10, inset=0.05, dz=0.0):
         out.append((x, side * max(y - inset, 0) + h.yoff(f), z + dz))
     return out
 
-def hull_band(m, h, f0, f1, t0, t1, at, slant=0.0, nf=16, off=0.006):
+def hull_band(m, h, f0, f1, t0, t1, at, slant=0.0, nf=16, off=0.012):
     """a painted band on both sides of the hull between stations f0..f1 and girth t0..t1 (sheer = 1), shifted up the
     girth by `slant` per unit of station (the Guardia Costiera's diagonal)"""
     for side in (1, -1):
@@ -131,7 +131,8 @@ def hull_band(m, h, f0, f1, t0, t1, at, slant=0.0, nf=16, off=0.006):
             a = h.section(min(f + e, 1), t); b = h.section(max(f - e, -1), t)
             c = h.section(f, min(t + e, 1)); d = h.section(f, max(t - e, 0))
             n = norm(cross(sub(c, d), sub(a, b)))
-            return (x + n[0] * off, side * (y + n[1] * off) + h.yoff(f), z + n[2] * off)
+            if n[1] < 0: n = mul(n, -1)                          # always outward (the bow and the bottom fooled it)
+            return (x + n[0] * off, side * (y + n[1] * off + 0.004) + h.yoff(f), z + n[2] * off)
         surface(m, P, nf, 2, at, closed_u=False, flip=side < 0)
 
 def lightbar(m, x, z, w, at=BLUE_LAMP, base=DARK):
@@ -1099,7 +1100,8 @@ def hull_text(m, h, key, fc, t0, t1, length):
             x, y, z = h.section(f, t); e = 1e-3
             a = h.section(min(f + e, 1), t); b = h.section(max(f - e, -1), t); c = h.section(f, min(t + e, 1)); d = h.section(f, max(t - e, 0))
             n = norm(cross(sub(c, d), sub(a, b)))
-            return (x + n[0] * 0.009, side * (y + n[1] * 0.009) + h.yoff(f), z + n[2] * 0.009), (n[0], side * n[1], n[2])
+            if n[1] < 0: n = mul(n, -1)
+            return (x + n[0] * 0.018, side * (y + n[1] * 0.018 + 0.004) + h.yoff(f), z + n[2] * 0.018), (n[0], side * n[1], n[2])
         for i in range(nf):
             for j in range(1):
                 ua, ub = i / nf, (i + 1) / nf
@@ -1677,7 +1679,7 @@ def sandolo_regata(lod=False):
 @model('batela', 'sandolo', 'wood', 'row', [], [L((0.95, 0.85, 0.3), (0.1, 0.35, 0.55), C=(0.7, 0.55, 0.36), D=(0.4, 0.3, 0.15)), L((0.85, 0.85, 0.8), (0.75, 0.12, 0.08), C=(0.7, 0.55, 0.36), D=(0.4, 0.3, 0.15)), L((0.3, 0.55, 0.55), (0.95, 0.85, 0.3), C=(0.7, 0.55, 0.36), D=(0.4, 0.3, 0.15))], count=3)
 def batela(lod=False):
     """the batela a coa de gambero: a beamy boat whose wide stern sweeps up and flares out like a shrimp's tail"""
-    m, h = row2(7.4, 1.7, 0.48, (0.4, 1.1), lod, ends=('point', 'transom'), sw=0.95, fine=1.7, flare=0.3, forc=(0.3, -0.55), seats=(0.1, -0.3), deck_f=0.82, aft_deck=-0.85)
+    m, h = row2(7.4, 1.7, 0.48, (0.4, 0.7), lod, ends=('point', 'transom'), sw=0.9, fine=1.7, flare=0.3, forc=(0.3, -0.55), seats=(0.1, -0.3), deck_f=0.82, aft_deck=-0.85)
     if not lod:
         x, y, z = h.section(-1.0, 1)
         m.box((x - 0.02, 0, z - 0.15), (0.03, y * 1.05, 0.12), SB(0.6))          # the painted tail board
