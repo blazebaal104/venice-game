@@ -462,10 +462,12 @@ MT_REG = dict(x=MT_XT + MT_L - 2.3, z=mt_zs(MT_XT + MT_L - 2.3) - 0.3)   # regis
 
 
 # ====================================================================================================== outboard
-# A 115 hp four-stroke on a 20" shaft. x: 0 at the transom face, aft = -x; z: 0 at the transom top.
-OB_Z_SPLIT = 0.53      # the split line between the top cowl and the lower cowl (apron)
-OB_Z_APRON = 0.28      # bottom of the apron
-OB_Z_TOP = 0.95
+# The Yamaha F115 (F115B, 1.8 L four-cylinder four-stroke) on a 20" shaft, at its real size: 825 mm long, ~500 mm wide,
+# 1609 mm tall. Yamaha grey. No logos (the game shows its power: 115). x: 0 at the transom face, aft = -x; z: 0 at the transom top.
+OB_Z_SPLIT = 0.45      # the split line between the top cowl and the lower cowl (apron)
+OB_Z_APRON = 0.21      # bottom of the apron
+OB_Z_TOP = 0.80         # Yamaha F115 (L): 1609 mm overall, 516 mm of it under the transom top
+OB_CL = 0.62            # top cowl length (overall 825 mm with the bracket)
 OB_Z_PLATE = -0.51     # anti-ventilation plate: 20" under the transom top
 OB_Z_GEAR = -0.66      # gearcase (prop shaft) centre line
 
@@ -516,28 +518,28 @@ def outboard(lod='hi', hp=115):
     c = Part('ob_cowl', sharp=70.0)
     def top_sec(t):
         w, z0, z1 = ob_cowl_section(t, lod)
-        return (-0.1 - 0.72 * t, w, z0, z1, 0.3, 0.45)
+        return (-0.08 - OB_CL * t, w, z0, z1, 0.3, 0.45)
     _rounded_loft(c, None, top_sec, nt, nr, lambda rows: (lambda r, i: 'ob_cowl'), back_round=3 if hi else 1, caps=caps)
     parts.append(c)
     # ---- lower cowl (apron): satin grey, a touch narrower, its own panel line
     a = Part('ob_apron', sharp=70.0)
     def apron_sec(t):
         w, _, _ = ob_cowl_section(t, lod)
-        return (-0.1 - 0.72 * t, w, OB_Z_APRON, OB_Z_SPLIT, 0.45, 0.35)
+        return (-0.08 - OB_CL * t, w, OB_Z_APRON, OB_Z_SPLIT, 0.45, 0.35)
     _rounded_loft(a, None, apron_sec, nt, nr, lambda rows: (lambda r, i: 'ob_lower'), back_round=3 if hi else 1, caps=caps)
     parts.append(a); parts.append(caps)
     # the split line: a thin silver band
     s = Part('ob_band', sharp=55.0)
     def band_sec(t):
         w, _, _ = ob_cowl_section(t, lod)
-        return (-0.1 - 0.72 * t, w + 0.0012, OB_Z_SPLIT - 0.005, OB_Z_SPLIT + 0.005, 0.08, 0.08)
-    _rounded_loft(s, None, band_sec, nt // 2, nr, lambda rows: (lambda r, i: 'ob_stripe'), close_front=False, close_back=False)
+        return (-0.08 - OB_CL * t, w + 0.0004, OB_Z_SPLIT - 0.003, OB_Z_SPLIT + 0.003, 0.08, 0.08)
+    _rounded_loft(s, None, band_sec, nt, nr, lambda rows: (lambda r, i: 'ob_seam'), close_front=False, close_back=False)
     parts.append(s)
 
     m = Part('ob_leg', sharp=75.0)
     def foil(z, xc, chord, th):
         """a streamlined section at height z (rounded nose forward = +x, fine tail aft)"""
-        n = 16 if hi else 8
+        n = 28 if hi else 8
         pts = []
         for k in range(n):
             u = 2 * math.pi * k / n
@@ -548,7 +550,7 @@ def outboard(lod='hi', hp=115):
         return pts
     # exhaust housing: one smooth loft from under the apron down to the plate, narrowing
     rows = []
-    for zz, xc, ch, th in ((OB_Z_APRON + 0.01, -0.38, 0.6, 0.17), (0.14, -0.36, 0.54, 0.145), (-0.06, -0.345, 0.46, 0.115), (-0.3, -0.335, 0.4, 0.09), (OB_Z_PLATE + 0.01, -0.33, 0.37, 0.078)):
+    for zz, xc, ch, th in ((OB_Z_APRON + 0.01, -0.34, 0.52, 0.16), (0.1, -0.335, 0.48, 0.14), (-0.06, -0.345, 0.46, 0.115), (-0.3, -0.335, 0.4, 0.09), (OB_Z_PLATE + 0.01, -0.33, 0.37, 0.078)):
         rows.append(foil(zz, xc, ch, th))
     m.grid(rows, lambda r, i: 'ob_leg', closed_u=True)
     # anti-ventilation plate (attached, rounded tail) and the trim tab / anode under it
@@ -567,10 +569,10 @@ def outboard(lod='hi', hp=115):
         # cooling tell-tale, rear air-intake louvres on the cowl's tail
         cyl('', (-0.5, -0.235, OB_Z_APRON + 0.12), (-0.5, -0.248, OB_Z_APRON + 0.12), 0.01, 'chrome', segs=8, part=m)
         for k in range(3):
-            box('', (-0.835 + 0.004 * k, 0, OB_Z_SPLIT + 0.035 + 0.025 * k), (0.012, 0.1 - 0.012 * k, 0.006), 'black', part=m)   # rear intake slots under the lip
-        box('', (-0.79, 0.12, OB_Z_SPLIT - 0.01), (0.01, 0.025, 0.02), 'chrome', part=m)        # cowl latch
+            box('', (-0.715 + 0.004 * k, 0, OB_Z_SPLIT + 0.035 + 0.025 * k), (0.012, 0.1 - 0.012 * k, 0.006), 'black', part=m)   # rear intake slots under the lip
+        box('', (-0.67, 0.12, OB_Z_SPLIT - 0.01), (0.01, 0.025, 0.02), 'chrome', part=m)        # cowl latch
         for k in range(5):
-            box('', (-0.66 - 0.025 * k, 0, OB_Z_TOP - 0.11 - 0.03 * k), (0.008, 0.12 - 0.008 * k, 0.006), 'black', part=m)
+            box('', (-0.56 - 0.022 * k, 0, OB_Z_TOP - 0.1 - 0.027 * k), (0.008, 0.12 - 0.008 * k, 0.006), 'black', part=m)
     parts.append(m)
 
     # ---- propeller: hub cone and three cupped blades of ~14" (0.36 m) diameter
@@ -605,4 +607,4 @@ def outboard(lod='hi', hp=115):
     return parts
 
 # where the hp decals go: (x, z) centre and size on the cowl's sides and back
-OB_DECALS = dict(side=(-0.44, 0.75, 0.13), back=(-0.8597, 0.66, 0.08))
+OB_DECALS = dict(side=(-0.38, 0.63, 0.12), back=(-0.7397, 0.56, 0.075))
