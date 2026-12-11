@@ -193,7 +193,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val mb = moored
             if (mb != null && mb.catalog.variants.isNotEmpty()) {
                 val actv = try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() }
-                npcBoats = NpcBoats(world, mb.catalog, Destinations.build(Places.named(world.map.lat0, world.map.lon0), actv))
+                npcBoats = NpcRunner(NpcBoats(world, mb.catalog, Destinations.build(Places.named(world.map.lat0, world.map.lon0), actv))).also { it.start() }
             }
         },
         "Metto in acqua" to {
@@ -307,7 +307,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private var signTex = 0
     private var moored: MooredBoats? = null
-    private var npcBoats: NpcBoats? = null
+    /** the NPC boats, simulated on their own thread at 30 Hz (core/NpcRunner); this frame's interpolated view */
+    private var npcBoats: NpcRunner? = null
+    private val npcPoses = ArrayList<FloatArray>(); private val npcIds = ArrayList<Int>(); private val npcSizes = ArrayList<FloatArray>()
     private var npcHour = 12; private var npcHourT = 0f
     private lateinit var live: LiveBoats
     private val fleetMeshes = arrayOfNulls<Mesh>(4); private val fleetLod = arrayOfNulls<Mesh>(4)
@@ -1566,10 +1568,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             npcHourT -= dt
             if (npcHourT <= 0f) { npcHourT = 30f; npcHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
             nb.target = if (Settings.simple) 7 else 12
-            nb.update(if (paused) 0f else dt, boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored)
+            nb.paused = paused
+            nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored)
             if (boat.impact > 1f) nb.rammed(boat.x, boat.y)
-            moored?.traffic = nb.poses.toList()
-            Obstacles.npc = nb.boxes.toList()
+            nb.sample(System.nanoTime(), npcPoses, npcIds, npcSizes)
+            moored?.traffic = ArrayList(npcPoses)
+            Obstacles.npc = nb.boxes()
         }
         gulls?.let { gl ->
             val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVec() else floatArrayOf(2.5f, 1.2f)
@@ -2264,7 +2268,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawWakeDecals(vp: FloatArray) {
         val p = decalP ?: return
         decals.begin()
-        npcBoats?.let { nb -> for (n in nb.npcs) if (n.state != NpcBoats.PLANNING && hypot(n.x - camX, n.y - camY) < 300f) decals.boat(n.id, n.x, n.y, n.heading, n.speed, n.halfLen, n.variant.beam, boat.time) }
+        for (i in npcPoses.indices) { val q = npcPoses[i]; if (hypot(q[0] - camX, q[1] - camY) < 300f) decals.boat(npcIds[i], q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], boat.time) }
         if (Settings.simple && !exploded) {
             decals.boat(-1, boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, boat.time)
             decals.playerSpray(boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, boat.speedKmh(), Controls.trimPct / 100f, camX, camY, boat.time)

@@ -1,6 +1,7 @@
 import com.blazebaal.venice.core.*
 import java.io.File
 import kotlin.math.*
+import kotlin.math.hypot
 
 fun main(args: Array<String>) {
     val root = "app/src/main/assets"
@@ -21,6 +22,7 @@ fun main(args: Array<String>) {
     var t = 0f
     var minGap = Float.MAX_VALUE; var contacts = 0; var npcContacts = 0; var maxActive = 0; var yieldFrames = 0; var stuck = 0
     val stoppedT = HashMap<Int, Float>()
+    var updNs = 0L; var updN = 0
     val lastSign = HashMap<Int, Int>(); var flips = 0; var npcSec = 0f; var speedSum = 0f
     // the player steers toward the nearest NPC (to provoke them), at 6 m/s, along open water
     var ph = 0f
@@ -51,7 +53,7 @@ fun main(args: Array<String>) {
             val nx = px + cos(ph) * pv * dt; val ny = py + sin(ph) * pv * dt
             if (world.solid(nx + cos(ph) * 3f, ny + sin(ph) * 3f) < 0.4f) { px = nx; py = ny } else pv = 0f
         }
-        npc.update(dt, px, py, ph, pv, 12, emptyList())
+        val t0 = System.nanoTime(); npc.update(dt, px, py, ph, pv, 12, emptyList()); if (i > 300) { updNs += System.nanoTime() - t0; updN++ }
         t += dt
         if (i % 30 == 0) Thread.sleep(15)
         val act = npc.npcs.filter { it.state != NpcBoats.PLANNING }
@@ -70,6 +72,7 @@ fun main(args: Array<String>) {
         }
     }
     val longStops = stoppedT.values.count { it > 20f }
+    println("update cost: %.3f ms per frame on average (12-14 boats, PC JVM)".format(updNs / 1e6 / max(updN, 1)))
     println("zig-zag: %.1f steering reversals per boat-minute, mean speed %.1f m/s".format(flips / max(npcSec / 60f, 1e-3f), speedSum / max(npcSec, 1e-3f)))
     println("simulated %.0f s: max boats on the water %d, closest gap to the player %.1f m, frames touching the player %d, NPC-NPC overlaps %d, frames giving way %d, boats on land %d, stopped >20 s %d"
         .format(t, maxActive, minGap, contacts, npcContacts, yieldFrames, stuck, longStops))
