@@ -11,8 +11,10 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         // stretched KX along and KY across when the model is loaded -> ~5.5 m x 1.8 m. It used to be 1.44 uniform
         // (7.3 m, taller than a taxi), then 0.85 (4.3 m: a dinghy next to the taxi).
         const val SCALE = 0.75f
-        const val KX = 1.45f
+        const val KX = 1.65f
         const val KY = 1.32f
+        /** the outboard grown to a real 115 hp's size on the smaller boat */
+        const val EK = 1.3f
         /** the hull's centre along x in the (stretched) model coordinates */
         const val MESH_CX = 2.22f * KX
         /** how far the chase camera sits compared to when the boat was 1.44 (the camera follows the boat's size, not 1:1) */

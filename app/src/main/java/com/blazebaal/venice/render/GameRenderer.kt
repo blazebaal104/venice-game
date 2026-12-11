@@ -513,7 +513,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             while (i + STRIDE <= d.size) {
                 val x = d[i]; val y = d[i + 1]
                 val engine = x < 0.02f && abs(y) < 0.24f
-                if (!engine) {
+                if (engine) {
+                    // the outboard at a real 115's size (~1.5 m tall): grown about its tilt tube
+                    d[i] = -0.08f + (x + 0.08f) * Boat.EK; d[i + 1] = y * Boat.EK; d[i + 2] = 0.55f + (d[i + 2] - 0.55f) * Boat.EK
+                } else {
                     if (x > 0f) d[i] = x * Boat.KX
                     d[i + 1] = y * Boat.KY
                     val nx = d[i + 3] / (if (x > 0f) Boat.KX else 1f); val ny = d[i + 4] / Boat.KY; val nz = d[i + 5]
