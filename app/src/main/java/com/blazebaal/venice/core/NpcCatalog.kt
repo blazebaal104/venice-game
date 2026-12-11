@@ -130,12 +130,12 @@ object NpcCatalog {
     )
 
     /** the boats each kind of person really drives in Venice (veniceboats.com, insula.it): the mototopo and the topa
-     *  carry the goods, the varnished taxi carries visitors, a few own a wooden motoscafo, residents have a barchino or a sandolo with an outboard,
+     *  carry the goods, the varnished taxi carries visitors,  residents have a barchino or a sandolo with an outboard,
      *  fishermen the sandolo and the s'ciopon, newly-weds the gondola. Overrides the role lists above for the traffic. */
     private val REAL = mapOf(
         "turista" to listOf("taxi" to 5f, "lancia" to 1f), "luna_di_miele" to listOf("gondola" to 3f, "taxi" to 2f),
-        "famiglia" to listOf("taxi" to 2f, "barchino" to 1f), "amici" to listOf("barchino" to 3f, "lancia" to 2f, "motoscafo" to 1f),
-        "studente" to listOf("sandolo" to 2f, "barchino" to 2f), "pendolare" to listOf("taxi" to 1f, "barchino" to 2f, "lancia" to 1f, "motoscafo" to 1f),
+        "famiglia" to listOf("taxi" to 2f, "barchino" to 1f), "amici" to listOf("barchino" to 3f, "lancia" to 2f, "taxi" to 1f),
+        "studente" to listOf("sandolo" to 2f, "barchino" to 2f), "pendolare" to listOf("taxi" to 1f, "barchino" to 2f, "lancia" to 1f),
         "nonna" to listOf("sandolo" to 3f, "topa" to 1f), "sposa" to listOf("gondola" to 2f, "taxi" to 3f),
         "fotografo" to listOf("barchino" to 2f, "lancia" to 1f, "sandolo" to 1f), "artista" to listOf("sandolo" to 2f, "sciopon" to 1f),
         "medico" to listOf("lancia" to 2f, "taxi" to 2f), "infermiera" to listOf("barchino" to 2f, "lancia" to 1f),

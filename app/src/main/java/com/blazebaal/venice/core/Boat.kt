@@ -8,8 +8,10 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     companion object {
         const val SCALE = 1.44f            // game-size boat (another 15% up from 1.25)
         const val TOP_SPEED = 38.9f        // m/s (140 km/h) flat out at the best trim
-        /** the trim that gives the most speed once on the plane: a little bow-up (trimmed out) */
-        const val TRIM_OPT = 0.3f
+        /** the trim that gives the most speed once on the plane (trim gauge 40-60, best at 50) */
+        const val TRIM_OPT = 0.0f
+        /** from here (gauge 85) up, fast, the hull porpoises: hops and slams back on the water */
+        const val TRIM_PORPOISE = 0.7f
         const val REVERSE_SPEED = 4f
         const val HALF_LEN = 2.25f * SCALE
         const val HALF_BEAM = 0.92f * SCALE
@@ -31,6 +33,9 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     /** 0..1, how hard the bow is porpoising right now (for camera + HUD warning) */
     var porpoise = 0f
     private var porpPhase = 0f
+    private var wasAirP = false
+    /** 0..1, a porpoising slap on the water just happened (spray, the revs flare) */
+    var slam = 0f
     /** extra surface height from the simulated wake (own wake, reflections off walls), if any */
     var wakeHeight: ((Float, Float) -> Float)? = null
     // vertical dynamics
@@ -62,7 +67,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     /** a brand-new boat at rest (respawn): every bit of motion and every leftover effect cleared - a leftover bump
      *  from the crash was what shook the camera for a second after coming back */
     fun resetMotion() {
-        surge = 0f; sway = 0f; yawRate = 0f; entangle = 0f; marsh = 0f; porpoise = 0f; porpPhase = 0f
+        surge = 0f; sway = 0f; yawRate = 0f; entangle = 0f; marsh = 0f; porpoise = 0f; porpPhase = 0f; slam = 0f
         z = 0f; vz = 0f; pitch = 0f; pitchRate = 0f; roll = 0f; rollRate = 0f; airborne = false
         bump = 0f; splash = 0f; wallHit = 0f; contact = 0; impact = 0f; impactKind = 0; impactHeadOn = 0f
         scrape = 0f; impactCooldown = 0f
@@ -149,14 +154,29 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         vz += fz * dt
         z += vz * dt
         // pitch: buoyancy difference + the bow rising over the hump while getting on the plane
-        // trim sets the running attitude: a few degrees bow-down trimmed in, ~6-7 degrees bow-up trimmed out.
-        // Too far out and fast, the bow porpoises: a ~1.5 Hz pitch oscillation that grows with speed.
-        val pk = ((trim - 0.55f) / 0.45f).coerceIn(0f, 1f) * ((abs(surge) - 15f) / 12f).coerceIn(0f, 1f)
+        // trim sets the running attitude: a few degrees bow-down trimmed in, bow-up trimmed out.
+        // Trimmed right out and fast (gauge 85+), the hull porpoises like a real one: the bow climbs, the hull hops
+        // clear, falls back and slaps the water (spray everywhere, the revs flare as the prop bites again), and is thrown
+        // up again a little faster - "vam, vam, vam" - higher and quicker the further out and the faster you go.
+        val pk = ((trim - TRIM_PORPOISE) / (1f - TRIM_PORPOISE)).coerceIn(0f, 1f) * ((abs(surge) - 15f) / 12f).coerceIn(0f, 1f)
         porpoise += (pk - porpoise) * min(1f, dt * 2f)
-        porpPhase += dt * 2f * PI.toFloat() * 1.5f
-        // porpoising is a real bounce: the bow is thrown up and slams back down, the whole hull heaving with it
-        if (!airborne && porpoise > 0.05f) vz += sin(porpPhase + 0.7f) * porpoise * 5.5f * dt
-        val pTorque = (fb - fs) * 0.11f + (if (!airborne) hump * 9f + (0.6f * trim + 0.15f) * planing * 0.9f - (-surge / 4f).coerceIn(0f, 1f) * 0.25f - pitch * 6f + sin(porpPhase) * porpoise * 16f else -0.6f) - pitchRate * (if (airborne) 0.4f else 3.2f)
+        porpPhase -= dt
+        val light = wet <= 1                                      // (nearly) clear of the water
+        if (!light && porpoise > 0.08f && porpPhase <= 0f && vz > -0.5f) {
+            // the next hop: thrown up and bow-up from the water
+            vz += 0.9f + 1.5f * porpoise
+            pitchRate += 0.12f + 0.2f * porpoise
+            porpPhase = 0.08f + 0.08f * (1f - porpoise)        // touches the water this long before the next one
+        }
+        if (wasAirP && !light && porpoise > 0.08f) { slam = max(slam, 0.4f + 0.6f * porpoise); splash = max(splash, 1.6f + 2.5f * porpoise) }
+        wasAirP = light
+        slam *= exp(-dt * 7f)
+        // flat out the bow rides high: up to ~15 deg at top speed trimmed for speed (more trimmed out)
+        val flat = (abs(surge) / TOP_SPEED).coerceIn(0f, 1f)
+        val runAttitude = 0.6f * trim + 0.15f + 3.2f * flat * flat * (0.8f + 0.2f * max(trim, 0f))
+        // on the plane the bow leaves the water: it stops carrying the boat (the hull rides on its after part)
+        val bowSupport = 1f - 0.85f * flat * flat
+        val pTorque = (fb * bowSupport - fs) * 0.11f + (if (!airborne) hump * 9f + runAttitude * planing * 0.9f - (-surge / 4f).coerceIn(0f, 1f) * 0.25f - pitch * 6f else -0.6f - pitch * 2.5f) - pitchRate * (if (airborne) 0.8f else 3.2f)
         pitchRate += pTorque * dt; pitch = (pitch + pitchRate * dt).coerceIn(-0.35f, 0.45f)
         val rTorque = (fp - fst) * 0.16f + (yawRate * surge * 0.05f).coerceIn(-0.2f, 0.2f) * 6f - roll * 5f - rollRate * (if (airborne) 0.4f else 3.5f)
         rollRate += rTorque * dt; roll = (roll + rollRate * dt).coerceIn(-0.4f, 0.4f)
@@ -195,7 +215,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             val npcList = Obstacles.npc
             for (list in arrayOf(Obstacles.stops, pierBoxes, Obstacles.boats, Obstacles.moored, npcList, Obstacles.bridges, Obstacles.landmarkBridges)) for (o in list) {
                 // bridge abutments and the low ends of the arches (the Rialto's too) are stone
-                val lk = if (list === Obstacles.boats) 3 else if (list === Obstacles.moored || list === npcList) o[5].toInt() else if (list === Obstacles.bridges || list === Obstacles.landmarkBridges) 1 else 2
+                // a boat under way (NPC or another player): its material + 10, so the game can tell it from a moored one
+                val lk = if (list === Obstacles.boats) 3 else if (list === npcList) o[5].toInt() + 10 else if (list === Obstacles.moored) o[5].toInt() else if (list === Obstacles.bridges || list === Obstacles.landmarkBridges) 1 else 2
                 // oriented box: x, y, rotation, half length, half width
                 if (abs(o[0] - x) > o[3] + 9f || abs(o[1] - y) > o[3] + 9f) continue
                 val oc = cos(o[2]); val os = sin(o[2])

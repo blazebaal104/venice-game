@@ -224,8 +224,9 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             val sp = b[4]; val top = NpcBoats.top(v.base)
             val planing = top > 8f
             val f = (sp / top).coerceIn(0f, 1.2f)
-            lift = if (planing) 0.02f * smoothstep(0.1f, 0.35f, f) + 0.09f * smoothstep(0.45f, 1f, f) else 0.025f * f
-            rise = if (planing) 0.12f * smoothstep(0.4f, 1f, f) else 0f
+            // ~15 deg flat out, pivoting on the transom (the centre rises so the stern stays at the water)
+            lift = if (planing) 0.03f * smoothstep(0.1f, 0.35f, f) + 0.23f * smoothstep(0.5f, 1f, f) else 0.025f * f
+            rise = if (planing) 0.08f * smoothstep(0.4f, 1f, f) + sin(lift) * v.len * 0.38f else 0f
         }
         val z = h0 + rise + (if (under) 0f else 0.012f * sin(time * 1.1f + ph))
         val pitch = ((hb - h0) / (v.len * 0.4f)) * (if (under) 0.35f else 0.6f) + (if (under) 0f else 0.004f * sin(time * 0.9f + ph) * light) + lift

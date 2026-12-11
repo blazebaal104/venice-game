@@ -11,6 +11,7 @@ uniform float uFogDens; uniform vec3 uCam; uniform float uTime;
 uniform float uFogStart; uniform float uFogEnd;     // render distance: fog is total at uFogEnd, where chunks unload
 uniform float uWet;                                  // 0 dry .. 1 soaked: rain darkens stone, plaster and wood
 uniform float uWinLit;                               // share of windows lit from inside (night, render/DayCycle)
+uniform float uShopLit; uniform float uNightSeed;    // ground floors lit (shops, bars), a new choice every night
 uniform highp sampler2DShadow uShadow; uniform mat4 uLightVP; uniform float uShadowOn;
 uniform highp sampler2DShadow uShadowB; uniform mat4 uLightVPB;      // boat-only shadow, re-rendered every frame
 uniform float uClipZ;
@@ -114,6 +115,7 @@ uniform mediump vec3 uSunDir; uniform mediump vec3 uSunCol; uniform mediump vec3
 uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uTime;
 uniform highp float uFogStart; uniform highp float uFogEnd;
 uniform mediump float uWet; uniform mediump float uWinLit; uniform highp float uClipZ;
+uniform mediump float uShopLit; uniform highp float uNightSeed;
 uniform mediump sampler2DArray uAlb;
 float hash11(highp float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 vec3 lin(vec3 c) { return c * c; }                              // gamma 2.0: close enough, much cheaper than pow
@@ -199,7 +201,7 @@ void main() {
                 float wid = floor(u / max(bayW, 0.5)) * 7.0 + fl * 3.1 + seed * 17.0;
                 alb = mix(lin(vec3(0.05, 0.05, 0.05)), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid));
                 if (hash11(wid * 1.9) < 0.3 && fl > 0.5) alb = lin(vec3(0.20, 0.30, 0.22));      // shutters closed
-                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7) < uWinLit) emit = vec3(1.0, 0.66, 0.34) * 1.6;
+                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (fl < 0.5 ? uShopLit : uWinLit)) emit = vec3(1.0, 0.66, 0.34) * (fl < 0.5 ? 2.0 : 1.6);
                 ao = 0.8;
             }
         }
@@ -707,7 +709,8 @@ void main() {
                 glass = mix(glass, lin(vec3(0.28, 0.24, 0.20)) * (uSkyAmb + uSunCol * 0.3), mull);
                 // after dark: rooms lit from inside - warm lamps, a few cooler ones, curtains glowing, shops brightest
                 if (uWinLit > 0.001) {
-                    float on = step(hash11(wid * 5.31 + 0.7), uWinLit * (shop ? 1.7 : 1.0));
+                    // each window its own bedtime this night; the ground floor goes by the shops' and bars' hours
+                    float on = step(hash11(wid * 5.31 + 0.7 + uNightSeed), fl == 0 ? uShopLit * (shop ? 1.2 : 0.5) : uWinLit);
                     if (on > 0.5) {
                         float tint = hash11(wid * 2.9);
                         vec3 lamp = tint > 0.8 ? vec3(0.95, 0.88, 0.75) : (tint > 0.35 ? vec3(1.0, 0.68, 0.36) : vec3(1.0, 0.58, 0.28));
@@ -1275,7 +1278,7 @@ void main() {
     val DECAL_FS = """#version 300 es
 precision highp float;
 $COMMON
-uniform sampler2D uTex; uniform float uMode;
+uniform sampler2D uTex; uniform float uMode; uniform sampler2D uFoamT;
 in vec3 vW; in vec4 vInfo;
 out vec4 o;
 void main() {
@@ -1295,12 +1298,63 @@ void main() {
         vec3 col = mix(slickCol, crestCol, clamp(crest * 0.32 / max(a, 1e-3), 0.0, 1.0));
         col = mix(col, white, clamp(foam * 0.92 / max(a, 1e-3), 0.0, 1.0));
         o = vec4(fog(col, vW), min(a, 0.92));
+    } else if (uMode > 1.5) {
+        // the water at the hull: churned foam from the baked foam texture, drifting and boiling (two layers moving
+        // against each other), shaped by where it is on the quad
+        float u = vInfo.x, v = vInfo.y, str = vInfo.z;
+        vec2 q = vW.xy;
+        float f1 = texture(uFoamT, q * 0.31 + vec2(uTime * 0.13, -uTime * 0.07)).g;
+        float f2 = texture(uFoamT, q * 0.73 - vec2(uTime * 0.21, uTime * 0.17)).r;
+        float lace = texture(uFoamT, q * 0.12).b;
+        float shape;
+        if (vInfo.w < 0.5) shape = (1.0 - smoothstep(0.55, 1.0, abs(u * 2.0 - 1.0))) * (1.0 - smoothstep(0.55, 1.0, v)) * smoothstep(0.0, 0.08, v);
+        else shape = (1.0 - smoothstep(0.35, 1.0, u)) * smoothstep(0.0, 0.25, v) * (1.0 - smoothstep(0.75, 1.0, v));
+        float foam = clamp((f1 * 0.65 + f2 * 0.55 + lace * 0.3) * 1.25 - 0.35 * (1.0 - str), 0.0, 1.0) * shape * str;
+        if (foam < 0.02) discard;
+        vec3 col = white * (0.85 + 0.25 * f2);
+        o = vec4(fog(col, vW), min(foam * 1.15, 0.95));
     } else {
         // thrown-up water: the sprite's droplets and mist, lit like foam
         float a = t.a * vInfo.z;
         if (a < 0.02) discard;
         o = vec4(fog(white * t.rgb * 1.08, vW), min(a, 0.95));
     }
+}
+"""
+
+    // ------------------------------------------------------------------ navigation lights (render/NavLights)
+    const val GLOW_VS = """#version 300 es
+layout(location=0) in vec3 aC; layout(location=1) in vec2 aQ; layout(location=2) in vec3 aCol; layout(location=3) in float aSize;
+uniform mat4 uVP; uniform vec3 uCamR; uniform vec3 uCamU; uniform vec3 uCam; uniform float uPix;
+out vec2 vQ; out vec3 vCol; out float vStreak;
+void main() {
+    float d = distance(aC, uCam);
+    float sz = abs(aSize);
+    // never smaller than ~3 pixels: a light is seen far beyond the size of its lens
+    sz = max(sz * 2.4, d * uPix * 3.0);
+    vec3 p;
+    if (aSize < 0.0) {
+        // the reflection: a vertical-ish streak on the water, stretched towards the camera's down direction
+        p = aC + uCamR * aQ.x * sz * 0.35 + vec3(0.0, 0.0, -1.0) * 0.0 + normalize(vec3((aC - uCam).xy, 0.0)) * aQ.y * sz * 2.2;
+        vStreak = 1.0;
+    } else { p = aC + uCamR * aQ.x * sz + uCamU * aQ.y * sz; vStreak = 0.0; }
+    vQ = aQ; vCol = aCol;
+    gl_Position = uVP * vec4(p, 1.0);
+}
+"""
+    const val GLOW_FS = """#version 300 es
+precision mediump float;
+in vec2 vQ; in vec3 vCol; in float vStreak;
+uniform float uTime;
+out vec4 o;
+void main() {
+    float r = length(vQ * (vStreak > 0.5 ? vec2(1.0, 0.45) : vec2(1.0)));
+    float core = exp(-r * r * 30.0) * 3.0;
+    float halo = exp(-r * r * 4.0) * 0.55;
+    float a = core + halo;
+    if (vStreak > 0.5) a = (halo * 0.9 + core * 0.3) * (0.6 + 0.4 * sin(vQ.y * 14.0 + uTime * 3.0));
+    if (a < 0.004) discard;
+    o = vec4(vCol * a, 1.0);
 }
 """
 

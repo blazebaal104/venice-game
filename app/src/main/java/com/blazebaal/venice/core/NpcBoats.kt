@@ -30,6 +30,8 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         var cruise = 5f
         /** this driver's pace (0.85..1.1) and whether they open it up in the lagoon (most do, some just cruise) */
         var pace = 1f; var flatOut = true
+        /** how they drive in town: 0 calm (slower than most), 1 normal, 2 in a hurry (noticeably faster in the canals) */
+        var style = 1
         /** rowed (no engine) */
         var rowing = false
         /** water across the boat (m, both sides, up to 120) sensed twice a second, and ahead along the route */
@@ -58,15 +60,15 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
          *  open lagoon. A taxi opens up to ~70 km/h out there; the work boats can't go much faster than in town */
         class Speeds(val rio: Float, val canal: Float, val lagoon: Float)
         val SPEED = mapOf(
-            "taxi" to Speeds(1.8f, 3.6f, 19.4f), "motoscafo" to Speeds(1.8f, 3.5f, 12f), "lancia" to Speeds(1.8f, 3.5f, 12.5f),
+            "taxi" to Speeds(1.8f, 3.6f, 22.2f), "lancia" to Speeds(1.8f, 3.5f, 12.5f),
             "barchino" to Speeds(1.6f, 3.2f, 9.7f), "mototopo" to Speeds(1.5f, 2.8f, 4.2f), "barge" to Speeds(1.4f, 2.6f, 3.6f),
             "topa" to Speeds(1.5f, 2.8f, 5.5f), "sandolo" to Speeds(1.4f, 2.4f, 5.5f), "sciopon" to Speeds(1.4f, 2.4f, 5f),
             "gondola" to Speeds(1.2f, 1.3f, 1.3f))
         /** top speed of a hull under way (for how far its bow lifts), m/s */
         fun top(base: String) = SPEED[base]?.lagoon ?: 5f
         /** the fleet you see on the water: how common each kind of boat is, whoever drives it */
-        val MIX = mapOf("taxi" to 0.2f, "mototopo" to 0.2f, "barchino" to 0.2f, "sandolo" to 0.13f, "lancia" to 0.08f, "topa" to 0.08f,
-            "motoscafo" to 0.04f, "barge" to 0.03f, "sciopon" to 0.02f, "gondola" to 0.02f)
+        val MIX = mapOf("taxi" to 0.22f, "mototopo" to 0.2f, "barchino" to 0.2f, "sandolo" to 0.13f, "lancia" to 0.1f, "topa" to 0.08f,
+            "barge" to 0.03f, "sciopon" to 0.02f, "gondola" to 0.02f)
         /** the floats per rider in the pose array: stand, x, y, z, yaw, shirt, trousers, skin, hair */
         const val RIDER_F = 9
     }
@@ -83,6 +85,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     private val rnd = Random(20261210L)
     private var nextId = 0
     private var spawnT = 0f
+    private var warmT = 0f
     private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "npc-boats").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
     private val pending = java.util.concurrent.atomic.AtomicInteger()
     private val usable: Map<String, List<BoatCatalog.Variant>> = catalog.variants.filter { !it.covered && it.base in SPEED }.groupBy { it.base }
@@ -105,7 +108,10 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
             for (l in arrayOf(Obstacles.stops, Obstacles.boats, moored)) for (o in l) if (abs(o[0] - px) < 520f && abs(o[1] - py) < 520f) solids.add(o)
         }
         spawnT -= dt
-        if (spawnT <= 0f && npcs.size < target && pending.get() < 2) { spawnT = 1.2f; spawn(px, py, hour) }
+        warmT += dt
+        // just after the start the first boats come in close (some pass right by you); afterwards out of sight
+        val warm = warmT < 6f
+        if (spawnT <= 0f && npcs.size < target && pending.get() < (if (warm) 4 else 2)) { spawnT = if (warm) 0.15f else 1.2f; spawn(px, py, hour, warm) }
         val pvx = cos(pHeading) * pSpeed; val pvy = sin(pHeading) * pSpeed
         for (n in npcs) {
             n.timer += dt
@@ -137,10 +143,11 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     }
 
     // ---------------------------------------------------------------- spawning
-    private fun spawn(px: Float, py: Float, hour: Int) {
+    private fun spawn(px: Float, py: Float, hour: Int, warm: Boolean = false) {
         var sx = 0f; var sy = 0f; var ok = false
+        val lo = if (warm) 35f else SPAWN_MIN; val hi = if (warm) 260f else SPAWN_MAX
         for (tries in 0 until 30) {
-            val a = rnd.nextFloat() * 2f * PI.toFloat(); val d = SPAWN_MIN + rnd.nextFloat() * (SPAWN_MAX - SPAWN_MIN)
+            val a = rnd.nextFloat() * 2f * PI.toFloat(); val d = lo + rnd.nextFloat() * (hi - lo)
             sx = px + cos(a) * d; sy = py + sin(a) * d
             if (roomy(sx, sy, 7f) && npcs.none { hypot(it.x - sx, it.y - sy) < 30f } && solids.none { inBox(it, sx, sy, 6f) }) { ok = true; break }
         }
@@ -153,6 +160,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         n.rowing = rowing
         n.pace = 0.85f + 0.25f * rnd.nextFloat()
         n.flatOut = rnd.nextFloat() < 0.7f
+        n.style = rnd.nextFloat().let { if (it < 0.25f) 0 else if (it < 0.75f) 1 else 2 }
         n.cruise = speedFor(n, 40f)
         n.dest = dest
         seat(n, rowing)
@@ -205,11 +213,14 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         val sp = SPEED[n.variant.base] ?: Speeds(1.5f, 3f, 5f)
         if (n.rowing) return 1.3f * n.pace
         val lagoon = if (n.flatOut) sp.lagoon else sp.lagoon * 0.55f + sp.canal * 0.45f
+        // in town the driver's style shows: the calm ones dawdle, the ones in a hurry push it (still slow in the rii)
+        val town = when (n.style) { 0 -> 0.8f; 2 -> 1.5f; else -> 1f }
+        val rio = sp.rio * (if (n.style == 2) 1.2f else if (n.style == 0) 0.85f else 1f); val canal = sp.canal * town
         val v = when {
-            width < 12f -> sp.rio
-            width < 22f -> sp.rio + (sp.canal - sp.rio) * (width - 12f) / 10f
-            width < 80f -> sp.canal
-            width < 110f -> sp.canal + (lagoon - sp.canal) * (width - 80f) / 30f
+            width < 12f -> rio
+            width < 22f -> rio + (canal - rio) * (width - 12f) / 10f
+            width < 80f -> canal
+            width < 110f -> canal + (lagoon - canal) * (width - 80f) / 30f
             else -> lagoon
         }
         return v * n.pace

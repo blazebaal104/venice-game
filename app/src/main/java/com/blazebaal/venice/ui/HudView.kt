@@ -479,11 +479,13 @@ class HudView(ctx: Context) : View(ctx) {
         val mid = (up.y + dn.y) / 2
         val tp = Controls.trimPct
         ink.label("TRIM", e.x, mid - 12 * s, 8.5f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.12f)
-        ink.label("$tp", e.x, mid + 8 * s, 17f, if (tp >= 78) Theme.RED else Theme.TEXT, Paint.Align.CENTER, Theme.black)
+        ink.label("$tp", e.x, mid + 8 * s, 17f, if (tp >= 85) Theme.RED else if (tp >= 60) Theme.YELLOW else Theme.TEXT, Paint.Align.CENTER, Theme.black)
         val bar = RectF(e.x - 17 * s, mid + 15 * s, e.x + 17 * s, mid + 19 * s)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(bar, 2 * s, 2 * s, ink.fill)
-        ink.fill.color = Color.argb(150, 46, 196, 182); c.drawRect(bar.left + bar.width() * 0.58f, bar.top, bar.left + bar.width() * 0.74f, bar.bottom, ink.fill)
-        ink.fill.color = Color.argb(150, 255, 90, 78); c.drawRect(bar.left + bar.width() * 0.78f, bar.top, bar.right, bar.bottom, ink.fill)
+        // green = top speed (40-60), yellow = the tall column of water (60-80), red = porpoising (85-100)
+        ink.fill.color = Color.argb(150, 46, 196, 112); c.drawRect(bar.left + bar.width() * 0.40f, bar.top, bar.left + bar.width() * 0.60f, bar.bottom, ink.fill)
+        ink.fill.color = Color.argb(150, 255, 196, 40); c.drawRect(bar.left + bar.width() * 0.60f, bar.top, bar.left + bar.width() * 0.80f, bar.bottom, ink.fill)
+        ink.fill.color = Color.argb(150, 255, 90, 78); c.drawRect(bar.left + bar.width() * 0.85f, bar.top, bar.right, bar.bottom, ink.fill)
         ink.fill.color = Theme.TEXT; val kx = bar.left + bar.width() * tp / 100f; c.drawRect(kx - 1.5f * s, bar.top - 3 * s, kx + 1.5f * s, bar.bottom + 3 * s, ink.fill)
 
         // throttle lever

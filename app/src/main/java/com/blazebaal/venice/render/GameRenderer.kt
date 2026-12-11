@@ -166,6 +166,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             decalP = try { Program(Shaders.DECAL_VS, Shaders.DECAL_FS, "decal") } catch (e: Throwable) { android.util.Log.e("Venice", "wake decals off", e); null }
             decalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 4), WakeDecals.MAX_V * WakeDecals.F)
             sprayDecalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 4), WakeDecals.SPRAY_V * WakeDecals.F)
+            nearMesh = DynMesh(WakeDecals.F, intArrayOf(3, 4), WakeDecals.NEAR_V * WakeDecals.F)
         },
         "Varo la tua barca" to { loadBoat() },
         "San Marco, Rialto e i monumenti" to { loadLandmarks() },
@@ -323,7 +324,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val boatModel = FloatArray(16)
     private var smokeP: Program? = null; private var trailP: Program? = null; private var trailRealP: Program? = null
     private var decalP: Program? = null; private var kelvinT = 0; private var sprayT = 0
-    private lateinit var decalMesh: DynMesh; private lateinit var sprayDecalMesh: DynMesh
+    private lateinit var decalMesh: DynMesh; private lateinit var sprayDecalMesh: DynMesh; private lateinit var nearMesh: DynMesh
     private val decals = WakeDecals()
     private lateinit var smokeMesh: InstMesh; private lateinit var trailMesh: DynMesh
     private val smokeData = FloatArray(LiveBoats.MAX_SMOKE * 6); private val trailData = FloatArray(9000 * 5)
@@ -1140,6 +1141,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Audio.boatMute = wreckT >= 0f || respawnHold > 0f
         Audio.engineOn = Controls.engineOn; Audio.throttle = Controls.throttle(); Audio.speed = abs(boat.surge)
         Audio.trim = Controls.trim; Audio.airborne = boat.airborne
+        Audio.revBlip = boat.slam
         // rising off a wave the prop comes up (load drops), slamming down it bites hard again
         Audio.propLoad = if (boat.airborne) 0f else (1f - ((boat.vz - 0.25f) * 0.7f).coerceIn(0f, 0.85f)) * (if (boat.vz < -0.8f) 1f else 1f)
         Audio.nearLand = ((0.11f - boat.waveAmp) / 0.075f).coerceIn(0f, 1f)
@@ -1173,13 +1175,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (kmh < 22f) planArmed = true
         // the water column / wake type follows the trim
         val tp = Controls.trimPct
-        val cat = when { tp < 35 -> 0; tp < 58 -> 1; tp < 78 -> 2; else -> 3 }
+        // the trim gauge: 40-60 the fastest, 60-80 the column of water grows tall, from 85 the hull porpoises
+        val cat = when { tp < 40 -> 0; tp < 60 -> 1; tp < 80 -> 2; tp < 85 -> 3; else -> 4 }
         if (kmh > 45f && cat != trimCat) {
             when (cat) {
                 0 -> Events.post("SCIA BASSA", Events.WATER, "trim giù · prua nell'acqua, più presa in curva", "trimcat", 1200)
-                1 -> Events.post("SCIA LARGA", Events.WATER, "assetto neutro", "trimcat", 1200)
-                2 -> Events.post("COLONNA D'ACQUA", Events.GOOD, "assetto ideale · massima velocità", "trimcat", 1200)
-                else -> Events.post("COLONNA ALTA", Events.WARN, "troppo trim · la prua comincia a saltare", "trimcat", 1200)
+                1 -> Events.post("ASSETTO DA VELOCITÀ", Events.GOOD, "massima velocità", "trimcat", 1200)
+                2 -> Events.post("COLONNA D'ACQUA", Events.WATER, "il motore alza una colonna d'acqua", "trimcat", 1200)
+                3 -> Events.post("COLONNA ALTA", Events.WARN, "ancora un po' e la prua comincia a saltare", "trimcat", 1200)
+                else -> Events.post("SCOLONNI", Events.BAD, "la barca salta e sbatte sull'acqua · abbassa il trim", "trimcat", 1200)
             }
             trimCat = cat
         }
@@ -1191,9 +1195,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 2 -> Events.post("URTO CONTRO IL PONTILE", Events.WARN, "${(boat.impact * 3.6f).roundToInt()} km/h", "urto")
                 4 -> Events.post("URTO CONTRO UNA BRICOLA", Events.WARN, "${(boat.impact * 3.6f).roundToInt()} km/h", "urto")
                 5, 6, 7, 8 -> Events.post("URTO CON UNA BARCA ORMEGGIATA", Events.WARN, "${(boat.impact * 3.6f).roundToInt()} km/h", "urto")
+                15, 16, 17, 18 -> Events.post("URTO CON UN'ALTRA BARCA", Events.BAD, "${(boat.impact * 3.6f).roundToInt()} km/h", "urto")
                 else -> Events.post("URTO", Events.WARN, "contro la fondamenta · ${(boat.impact * 3.6f).roundToInt()} km/h", "urto")
             }
-            Audio.event(Audio.EV_IMPACT, boat.impact, kind = boat.impactKind.toFloat())
+            Audio.event(Audio.EV_IMPACT, boat.impact, kind = (if (boat.impactKind >= 15) boat.impactKind - 10 else boat.impactKind).toFloat())
             takeHit()
             boat.impact = 0f
         }
@@ -1239,12 +1244,38 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val lum = (fogClear[0] * 0.3f + fogClear[1] * 0.59f + fogClear[2] * 0.11f) / 0.67f
         for (i in 0..2) { fogGrey[i] = fogGreyDay[i] * min(1f, lum); zenithGrey[i] = zenithGreyDay[i] * min(1f, lum) }
         winLit = DayCycle.windows; stars = if (Settings.simple) 0f else DayCycle.stars; dusk = if (Settings.simple) 0f else DayCycle.dusk
-        nightExposure = DayCycle.exposure
+        // at night the light you see by is the city's: among the houses the windows, lamps and the glow on the
+        // clouds; out on the lagoon almost nothing - the stars if it's clear, darker still under cloud. The eye adapts
+        // less where there is nothing to adapt to
+        val n = DayCycle.night
+        if (n > 0f) {
+            val cloud = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.clouds() else 0.4f
+            val lit = (0.22f + 0.78f * urban) * (1f - 0.35f * cloud * (1f - urban))
+            val kAmb = 1f - n * (1f - lit)
+            for (i in 0..2) { skyAmb[i] *= kAmb; groundAmb[i] *= kAmb; fogClear[i] *= (1f - n * (1f - (0.3f + 0.7f * lit))) }
+            nightExposure = 1f + (DayCycle.exposure - 1f) * (0.45f + 0.55f * urban)
+            stars *= (1f - 0.9f * cloud)
+        } else nightExposure = DayCycle.exposure
+    }
+    /** 0 open lagoon .. 1 among the houses: land around the camera, out to ~300 m (2 Hz) */
+    private var urban = 1f; private var urbanT = 0f
+    private fun updateUrban(dt: Float) {
+        urbanT -= dt
+        if (urbanT > 0f) return
+        urbanT = 0.5f
+        var land = 0f; var n = 0
+        for (r in floatArrayOf(40f, 110f, 220f, 320f)) for (k in 0 until 12) {
+            val a = k * PI.toFloat() / 6f + r
+            land += if (world.solid(camX + cos(a) * r, camY + sin(a) * r) > 0.5f) 1f else 0f; n++
+        }
+        val target = (land / n / 0.35f).coerceIn(0f, 1f)        // a third of the ring on land = fully in town
+        urban += (target - urban) * 0.25f
     }
     private var winLit = 0f; private var stars = 0f; private var dusk = 0f; private var nightExposure = 1f
     private var dayClock = 0f
 
     private fun updateAtmosphere(dt: Float) {
+        updateUrban(dt)
         dayClock -= dt
         if (dayClock <= 0f || !lightInit) { dayClock = 1f; dayLight() }
         if (!lightInit) { lightInit = true; sunClear.copyInto(sunCol); fogClear.copyInto(fogCol); zenithClear.copyInto(zenith) }
@@ -1440,14 +1471,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun boatModel(): FloatArray {
+        // flat out the bow rides high, ~15 deg in all: the physics gives the planing attitude (~5 deg) and this adds
+        // the rest about the transom (the stern stays in the water, the bow climbs), from 75 % of top speed up
+        val f = (abs(boat.surge) / Boat.TOP_SPEED).coerceIn(0f, 1f)
+        val extra = 0.17f * smoothstep(0.75f, 1f, f) * (1f - boat.porpoise)
+        visPitch += (extra - visPitch) * 0.08f
         var m = Mat4.translation(boat.x, boat.y, boat.z)
-        // flat out the bow rides a little higher still (visual only, the physics keeps its own pitch)
-        val top = (abs(boat.surge) / boat.topSpeed()).coerceIn(0f, 1f); val extra = 0.035f * top * top * top
-        m = Mat4.mul(m, Mat4.rotZ(boat.heading)); m = Mat4.mul(m, Mat4.rotY(-(boat.pitch + extra))); m = Mat4.mul(m, Mat4.rotX(boat.roll))
+        m = Mat4.mul(m, Mat4.rotZ(boat.heading)); m = Mat4.mul(m, Mat4.rotY(-boat.pitch)); m = Mat4.mul(m, Mat4.rotX(boat.roll))
+        // the extra lift, pivoting on the transom
+        val px = -Boat.HALF_LEN * 0.85f
+        m = Mat4.mul(m, Mat4.translation(px, 0f, 0f)); m = Mat4.mul(m, Mat4.rotY(-visPitch)); m = Mat4.mul(m, Mat4.translation(-px, 0f, 0f))
         val s = Mat4.identity(); s[0] = Boat.SCALE; s[5] = Boat.SCALE; s[10] = Boat.SCALE
         m = Mat4.mul(m, s)
         return Mat4.mul(m, Mat4.translation(-2.22f, 0f, 0f))
     }
+    private var visPitch = 0f
+
 
     override fun onDrawFrame(gl: GL10?) {
         if (!ready) {
@@ -1693,6 +1732,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val sc = scene!!
         val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, 0.3f, max(700f, drawDist * 1.6f))
         val vp = Mat4.mul(proj, view)
+        view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
         streamer.update(camX, camY, cos(yaw), sin(yaw), if (boat.speedKmh() > 60f) 2 else 1)
         GameState.tilesLoaded = streamer.tiles.size; GameState.tilesWanted = streamer.wanted
@@ -1744,6 +1784,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         drawWater(vp, r)
         Bench.sec(5)
         if (Bench.on("fx")) { drawTrails(vp); drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
+        drawNavLights(vp)
         drawBlast(vp)
         if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVec(); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
         sc.dropDepth()
@@ -1821,7 +1862,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         p.vec3("uSunDir", sunDir); p.vec3("uSunCol", sunCol[0] * k, sunCol[1] * k, sunCol[2] * k); p.vec3("uSkyAmb", skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k)
         p.vec3("uGroundAmb", groundAmb[0] * k, groundAmb[1] * k, groundAmb[2] * k)
         p.vec3("uFogCol", fogCol[0] * k, fogCol[1] * k, fogCol[2] * k); p.vec3("uSkyZenith", zenith[0] * k, zenith[1] * k, zenith[2] * k); p.f("uFogDens", fogDens); p.f("uFogStart", fogStart); p.f("uFogEnd", fogEnd); p.f("uWet", wet); p.vec3("uCam", camX, camY, camZ); p.f("uTime", boat.time)
-        p.f("uClipZ", clipZ); p.f("uWinLit", winLit)
+        p.f("uClipZ", clipZ); p.f("uWinLit", winLit); p.f("uShopLit", if (winLit > 0f) DayCycle.shops else 0f); p.f("uNightSeed", DayCycle.nightSeed)
         glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); p.i("uShadow", 2)
         glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, boatShadow.tex); p.i("uShadowB", 9)
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[0]); p.i("uAlb", 3)
@@ -2258,8 +2299,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun drawTrails(vp: FloatArray) {
-        var n = live.buildTrails(trailData, min(drawDist, 380f), camX, camY)
-        if (Settings.simple) n = playerTrail(trailData, n)
+        // Semplice: the wakes are the pre-baked decals (drawWakeDecals), not a white ribbon
+        if (Settings.simple) return
+        val n = live.buildTrails(trailData, min(drawDist, 380f), camX, camY)
         if (n == 0) return
         trailMesh.upload(trailData, n * 5)
         // simple mode keeps the cheap ribbon; realistic gets the full wake (falls back to the ribbon if it won't compile)
@@ -2332,10 +2374,44 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     /** the column of water behind our outboard: it comes with the trim up past half and the speed past ~45 km/h,
      *  and grows with both (trimmed right out at top speed: a tall rooster tail) */
-    private fun playerColumn(kmh: Float, trim01: Float) = smoothstep(45f, 115f, kmh) * smoothstep(0.42f, 0.9f, trim01)
+    private fun playerColumn(kmh: Float, trim01: Float) = smoothstep(45f, 115f, kmh) * (0.25f * smoothstep(0.3f, 0.5f, trim01) + 0.75f * smoothstep(0.55f, 0.82f, trim01))
     /** spray at the bow: when the hull is pushing water (planing hump, trimmed in), less with the bow trimmed out */
     private fun playerBow(kmh: Float, trim01: Float) = smoothstep(18f, 45f, kmh) * (1f - 0.6f * smoothstep(70f, 130f, kmh)) * (1f - 0.55f * trim01)
     private fun smoothstep(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
+
+    private val lastView = FloatArray(16); private var lastFovPix = 0.001f
+    private val nav = NavLights()
+    private var glowP: Program? = null
+    private var glowMesh: DynMesh? = null
+    /** navigation lights on every boat under way after dark (render/NavLights), one additive draw */
+    private fun drawNavLights(vp: FloatArray) {
+        val k = ((DayCycle.night - 0.25f) / 0.5f).coerceIn(0f, 1f).let { if (com.blazebaal.venice.ui.Settings.dayNight == 1) 0f else it }
+        if (k <= 0f) return
+        if (glowP == null) { glowP = try { Program(Shaders.GLOW_VS, Shaders.GLOW_FS, "glow") } catch (e: Throwable) { null }; glowMesh = DynMesh(NavLights.F, intArrayOf(3, 2, 3, 1), NavLights.MAX * NavLights.F) }
+        val p = glowP ?: return; val mesh = glowMesh ?: return
+        nav.begin()
+        val cat = moored?.catalog
+        // the NPC boats and the other players
+        for (i in npcPoses.indices) {
+            val q = npcPoses[i]
+            if (hypot(q[0] - camX, q[1] - camY) > drawDist) continue
+            val base = cat?.variants?.getOrNull(q[3].toInt())?.base ?: continue
+            val (sideZ, whiteZ) = when (base) { "taxi" -> 1.25f to 2.0f; "mototopo" -> 1.4f to 2.6f; "barge" -> 2.4f to 2.9f; "gondola" -> 0.9f to 1.2f; "sandolo", "sciopon" -> 0.55f to 1.1f; else -> 0.8f to 1.4f }
+            nav.boat(q[0], q[1], 0f, q[2], npcSizes[i][0], npcSizes[i][1] / 2, sideZ, whiteZ, k)
+        }
+        for ((_, q) in remotes) nav.boat(q[0], q[1], q[2], q[3], Boat.HALF_LEN, Boat.HALF_BEAM, 1.05f, 1.6f, k)
+        // the vaporetti (masthead lights high up on the wheelhouse)
+        for (o in Obstacles.boats) if (hypot(o[0] - camX, o[1] - camY) < drawDist) nav.boat(o[0], o[1], 0f, o[2], o[3], o[4], 2.6f, 3.6f, k, true)
+        // ours
+        if (!exploded) nav.boat(boat.x, boat.y, boat.z, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, 1.05f, 1.6f, k)
+        if (nav.n == 0) return
+        mesh.upload(nav.data, nav.n * NavLights.F)
+        glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(false)
+        p.use(); p.mat4("uVP", vp); p.vec3("uCam", camX, camY, camZ); p.f("uTime", time); p.f("uPix", lastFovPix)
+        p.vec3("uCamR", lastView[0], lastView[4], lastView[8]); p.vec3("uCamU", lastView[1], lastView[5], lastView[9])
+        mesh.draw(GL_TRIANGLES)
+        glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+    }
 
     /** pre-baked wakes (render/WakeDecals): every NPC boat, and the player's boat in Semplice with its water column */
     private fun drawWakeDecals(vp: FloatArray) {
@@ -2348,6 +2424,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val base = cat?.variants?.getOrNull(q[3].toInt())?.base ?: continue
             val top = NpcBoats.top(base); val planing = top > 8f
             decals.boat(npcIds[i], q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing, boat.time)
+            if (hypot(q[0] - camX, q[1] - camY) < 160f) decals.nearField(q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing)
             if (planing) {
                 val f = q[4] / top
                 decals.throwUp(npcIds[i], q[0], q[1], q[2], npcSizes[i][0], npcSizes[i][1] / 2, 0.55f * smoothstep(0.7f, 1f, f), 0.8f * smoothstep(0.3f, 0.7f, f) * (1f - 0.5f * smoothstep(0.8f, 1f, f)), camX, camY, boat.time)
@@ -2355,16 +2432,27 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 350f) {
             decals.boat(200000 + id, q[0], q[1], q[3], q[6], Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, boat.time)
+            decals.nearField(q[0], q[1], q[3], q[6], Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true)
             decals.throwUp(200000 + id, q[0], q[1], q[3], Boat.HALF_LEN, Boat.HALF_BEAM, playerColumn(q[6] * 3.6f, q[7]), playerBow(q[6] * 3.6f, q[7]), camX, camY, boat.time)
         }
         if (!exploded) {
             // our own wake as a decal only in Semplice (Realistica simulates it); the water we throw up in both
             if (Settings.simple) decals.boat(-1, boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, boat.time)
+            decals.nearField(boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true)
             val kmh = boat.speedKmh(); val tr = Controls.trimPct / 100f
-            decals.throwUp(-1, boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, playerColumn(kmh, tr), playerBow(kmh, tr), camX, camY, boat.time)
+            // porpoising: the column collapses while the hull is in the air and every slap throws spray out at the bow
+            val col = playerColumn(kmh, tr) * (if (boat.porpoise > 0.1f && boat.slam < 0.2f) 0.55f else 1f)
+            decals.throwUp(-1, boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, col, max(playerBow(kmh, tr), boat.slam), camX, camY, boat.time)
+        }
+        // the vaporetti: the water at their hulls always, their whole wake from the decal in Semplice (Realistica draws
+        // it as its own trail)
+        for (w in LiveBoats.wakes) {
+            if (hypot(w[0] - camX, w[1] - camY) > 350f) continue
+            if (Settings.simple) decals.boat(300000 + w[6].toInt(), w[0], w[1], w[2], w[3], w[4], w[5], 6f, false, boat.time)
+            if (hypot(w[0] - camX, w[1] - camY) < 180f) decals.nearField(w[0], w[1], w[2], w[3], w[4], w[5], 6f, false)
         }
         decals.end(boat.time)
-        if (decals.wakeN == 0 && decals.sprayN == 0) return
+        if (decals.wakeN == 0 && decals.sprayN == 0 && decals.nearN == 0) return
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
         p.use(); common(p, vp, ident, -1000f, false)
         p.f("uWaveOn", if (Settings.simple) 0f else 1f); p.f("uWaveAmp", boat.waveAmp)
@@ -2375,6 +2463,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (decals.wakeN > 0) {
             glBindTexture(GL_TEXTURE_2D, kelvinT); p.f("uMode", 0f)
             decalMesh.upload(decals.wake, decals.wakeN * WakeDecals.F); decalMesh.draw(GL_TRIANGLES)
+        }
+        if (decals.nearN > 0) {
+            glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, foamT); p.i("uFoamT", 11); glActiveTexture(GL_TEXTURE7)
+            p.f("uMode", 2f)
+            nearMesh.upload(decals.near, decals.nearN * WakeDecals.F); nearMesh.draw(GL_TRIANGLES)
         }
         if (decals.sprayN > 0) {
             glBindTexture(GL_TEXTURE_2D, sprayT); p.f("uMode", 1f)

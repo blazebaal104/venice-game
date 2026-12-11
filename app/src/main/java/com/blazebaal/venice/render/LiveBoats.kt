@@ -65,6 +65,8 @@ class LiveBoats(private val world: WorldMap) {
     /** the boats on the water this frame (planned, within their trip) */
     val visibleBoats: List<Boat> get() = list
     private val list = ArrayList<Boat>()
+    /** the vaporetti as the wakes need them (see where Obstacles.boats is set) */
+    @Volatile var wakes: List<FloatArray> = emptyList()
     private val prev = ArrayList<Boat>()        // last frame's boats: the traffic each driver looks out for
     private var berths: List<Berth> = emptyList()
     private val nav = Navigator(world)
@@ -650,6 +652,8 @@ class LiveBoats(private val world: WorldMap) {
     private fun publish() {
         while (cues.size > 40) cues.poll()
         Obstacles.boats = list.map { floatArrayOf(it.px, it.py, it.h, it.kind.len / 2f, it.kind.beam / 2f) }
+        // for the pre-baked wakes: x, y, heading, speed, half length, beam, a stable id
+        wakes = list.map { floatArrayOf(it.px, it.py, it.h, it.speed, it.kind.len / 2f, it.kind.beam, (it.id.hashCode() and 0xffff).toFloat()) }
         markers = list.map { Marker(it.px, it.py, it.h, it.line, it.head) }
         // x, y, speed, kind, docked, rpm
         audio = list.map { floatArrayOf(it.px, it.py, it.speed, it.kind.ordinal.toFloat(), if (it.docked) 1f else 0f, it.rpm, it.h, (it.id.hashCode() and 0xFFFFFF).toFloat(), it.cmd) }

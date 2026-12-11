@@ -37,6 +37,8 @@ object Audio {
     @Volatile var master = 0.8f; @Volatile var engineVol = 0.8f; @Volatile var ambienceVol = 0.6f
     @Volatile var engineOn = true
     @Volatile var throttle = 0f; @Volatile var speed = 0f; @Volatile var trim = 0f; @Volatile var airborne = false
+    /** a slam while porpoising: the revs flare for a moment (set to 1 at each touchdown, fades in ~0.3 s here) */
+    @Volatile var revBlip = 0f
     /** how much the prop is biting (1 = fully in the water, 0 = out): bouncing on the trim/waves unloads it, the
      *  engine flares up, then bogs down as the hull slams back - the "vroom-vrom-vroom" of a porpoising boat */
     @Volatile var propLoad = 1f
@@ -576,7 +578,7 @@ object Audio {
         val trimFree = 1f + 0.12f * trim                                     // trimmed out revs a little higher
         val tg = tangle
         val targetRpm = if (!on) 0f else (750f + 5100f * (0.55f * thr + 0.45f * sp) * trimFree - 450f * load * (1f - trim) * 0.5f +
-            (if (airborne) 900f * thr else 0f) + 1300f * thr * (1f - propLoad) - 2600f * tg * thr).coerceIn(if (tg > 0.6f) 480f else 650f, 6300f)
+            (if (airborne) 900f * thr else 0f) + 1300f * thr * (1f - propLoad) - 2600f * tg * thr + 750f * revBlip * thr).coerceIn(if (tg > 0.6f) 480f else 650f, 6300f)
         if (on && !lastOn && rpm < 300f) rpm = 220f                         // starting: it catches and spins up
         lastOn = on
         val mv = master * engineVol; val amb = master * ambienceVol
