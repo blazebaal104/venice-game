@@ -104,12 +104,12 @@ principled('tarp', (0.14, 0.36, 0.20), rough=0.8, game_gloss=0.1)
 principled('plate_white', (0.93, 0.93, 0.90), rough=0.4)
 principled('plate_text', (0.02, 0.02, 0.02), rough=0.5)
 # outboard: gloss black top cowl, satin grey lower cowl (apron), silver split line, dark grey cast leg
-principled('ob_cowl', (0.56, 0.56, 0.565), rough=0.32, metal=0.5, coat=0.35, game_gloss=0.65)     # Yamaha grey (metallic)
-principled('ob_lower', (0.5, 0.5, 0.505), rough=0.4, metal=0.45, coat=0.2, game_gloss=0.5)
+principled('ob_cowl', (0.62, 0.62, 0.625), rough=0.28, metal=0.45, coat=0.5, game_gloss=0.7)     # Yamaha grey (metallic)
+principled('ob_lower', (0.56, 0.56, 0.565), rough=0.4, metal=0.45, coat=0.2, game_gloss=0.5)
 principled('ob_seam', (0.05, 0.05, 0.055), rough=0.6, game_gloss=0.2)
 principled('ob_stripe', (0.72, 0.73, 0.76), rough=0.25, metal=0.8, game_gloss=0.7)
-principled('ob_leg', (0.5, 0.5, 0.505), rough=0.35, metal=0.5, coat=0.3, game_gloss=0.6)     # the gearcase in the same grey
-principled('ob_bracket', (0.46, 0.46, 0.47), rough=0.45, metal=0.4, game_gloss=0.4)
+principled('ob_leg', (0.56, 0.56, 0.565), rough=0.35, metal=0.5, coat=0.3, game_gloss=0.6)     # the gearcase in the same grey
+principled('ob_bracket', (0.3, 0.31, 0.33), rough=0.4, metal=0.5, game_gloss=0.45)
 principled('anode', (0.62, 0.62, 0.6), rough=0.7, metal=0.6, game_gloss=0.2)
 principled('prop_black', (0.62, 0.63, 0.65), rough=0.2, metal=0.9, game_gloss=0.85)
 principled('decal_white', (0.95, 0.95, 0.94), rough=0.3)
@@ -200,7 +200,7 @@ def build_outboard(lod, x0=0.0, y0=0.0, z0=0.0, coll=None, tag=''):
     # on the back of the cowl, facing aft
     tb, _, _ = G.ob_cowl_section(1.0, lod)
     back = Matrix(((0, 0, -1), (-1, 0, 0), (0, 1, 0)))
-    text(coll, '115', bs, (x0 + bx - 0.0115, y0, z0 + bz), 1, mat='decal_white', name=f'hp_back{tag}', rot=back)
+    # (no plaque on the back: the real cowl carries its markings on the sides)
     return coll
 
 coll_mt_hi = build_mototopo('hi')

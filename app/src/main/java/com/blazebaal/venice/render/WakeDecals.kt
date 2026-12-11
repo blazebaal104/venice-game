@@ -13,6 +13,8 @@ import kotlin.math.*
 class WakeDecals {
     private class Track {
         val px = FloatArray(N); val py = FloatArray(N); var head = 0; var count = 0; var seen = 0f
+        /** the speed the wake still carries: it decays over ~10 s after the boat slows, so the old wake fades out */
+        var energy = 0f
     }
     companion object { const val N = 48; const val STEP = 2.5f; const val F = 7; const val MAX_V = 24000; const val COLS = 6; const val SPRAY_V = 1200; const val NEAR_V = 20000 }
     private val tracks = HashMap<Int, Track>()
@@ -31,10 +33,12 @@ class WakeDecals {
     fun boat(id: Int, x: Float, y: Float, heading: Float, speed: Float, halfLen: Float, beam: Float, top: Float, planing: Boolean, time: Float) {
         val sx = x - cos(heading) * halfLen; val sy = y - sin(heading) * halfLen
         val t = tracks.getOrPut(id) { Track() }
+        val dtT = (time - t.seen).coerceIn(0f, 0.5f)
         t.seen = time
         if (t.count == 0 || hypot(sx - t.px[t.head], sy - t.py[t.head]) > 40f) { t.count = 1; t.head = 0; t.px[0] = sx; t.py[0] = sy }
         else if (hypot(sx - t.px[t.head], sy - t.py[t.head]) > STEP) { t.head = (t.head + 1) % N; t.px[t.head] = sx; t.py[t.head] = sy; t.count = min(N, t.count + 1) }
-        val sp = abs(speed)
+        t.energy = max(t.energy * exp(-dtT / 5f), abs(speed))
+        val sp = max(abs(speed), t.energy * 0.55f)
         // fades in from a standstill (a hard cut at some tiny speed made the whole wake blink on and off)
         val vis = smooth(0.08f, 1.8f, sp)
         if (vis < 0.02f) return
@@ -135,7 +139,7 @@ class WakeDecals {
         patch(-halfLen, -hb * 0.9f, -halfLen, hb * 0.9f, -halfLen - bl, hb * 1.4f, -halfLen - bl, -hb * 1.4f, 0f, 1f, 0f, 1f, boilA, 0f, 3, rows)
         // the side wash: the bow wave breaking along the hull. Strongest while the hull pushes water (the hump), it
         // thins to lines at the chines as the boat comes up on the plane, and is almost gone flat out
-        val sideA = if (planing) (0.15f + 0.85f * hump + 0.2f * smooth(0.5f, 0.9f, f)) * (1f - 0.55f * smooth(0.55f, 1f, f)) else 0.35f * smooth(0.2f, 1f, f)
+        val sideA = if (planing) (0.85f * hump + 0.2f * smooth(0.5f, 0.9f, f)) * (1f - 0.55f * smooth(0.55f, 1f, f)) * smooth(0.06f, 0.16f, f) else 0.35f * smooth(0.2f, 1f, f)
         if (sideA * vis > 0.03f) {
             val out = (0.35f + sp * 0.05f) * (1f - 0.55f * smooth(0.5f, 1f, f))
             val xs = floatArrayOf(halfLen * 0.45f, halfLen * 0.1f, -halfLen * 0.35f, -halfLen * 0.75f, -halfLen * 1.05f)
@@ -159,7 +163,8 @@ class WakeDecals {
         val frame = ((time * 14f).toInt() + id * 3) and 7
         if (column > 0.03f) {
             // a 115 hp runabout's rooster tail: long and low (up to ~2 m high, ~4 m long), not a geyser hiding the boat
-            val h = 0.4f + column * 1.7f; val w = h * 1.9f
+            var h = 0.4f + column * 1.7f; val w = h * 1.9f
+            run { val vx = camX - x; val vy = camY - y; val vl = max(hypot(vx, vy), 1e-3f); val side = abs((vx * -s + vy * c) / vl); h *= 0.5f + 0.5f * side }
             // the column starts at the propeller and leans back: its base a little astern of the transom
             val bx = x - c * (halfLen + 0.3f); val by = y - s * (halfLen + 0.3f)
             var fx = camX - bx; var fy = camY - by; val fl = max(hypot(fx, fy), 1e-3f); fx /= fl; fy /= fl

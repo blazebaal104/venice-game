@@ -1258,9 +1258,10 @@ void main() {
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aInfo;
 uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn;
 uniform sampler2D uWake; uniform vec3 uWakeO;
-out vec3 vW; out vec4 vInfo;
+out vec3 vW; out vec4 vInfo; out float vLight;
 ${Waves.glsl()}
 void main() {
+    vLight = 0.5;
     // on the water exactly as the water mesh puts it (the same waves, faded the same way, the player's simulated
     // wake added) and a little above, so the swell never rolls over it; flat water in Semplice
     float wz = 0.0;
@@ -1276,6 +1277,8 @@ void main() {
         float hw = waveH(q, uTime, uWaveAmp);
         hw = max(max(hw, waveH(q + vec2(0.7, 0.0), uTime, uWaveAmp)), max(waveH(q - vec2(0.7, 0.0), uTime, uWaveAmp), max(waveH(q + vec2(0.0, 0.7), uTime, uWaveAmp), waveH(q - vec2(0.0, 0.7), uTime, uWaveAmp))));
         wz = hw * fade + max(wk, 0.0) + 0.06 + 0.35 * uWaveAmp * fade;
+        vec2 g = waveG(q, uTime, uWaveAmp) * fade;
+        vLight = 0.5 + 2.5 * dot(normalize(vec3(-g, 1.0)).xy, vec2(0.45, -0.55)) + 4.0 * waveH(q, uTime, uWaveAmp) * fade;
     } else wz = 0.05;
     vW = vec3(aPos.xy, aPos.z + wz); vInfo = aInfo; gl_Position = uVP * vec4(vW, 1.0);
 }
@@ -1284,24 +1287,37 @@ void main() {
 precision highp float;
 $COMMON
 uniform sampler2D uTex; uniform float uMode; uniform sampler2D uFoamT;
-in vec3 vW; in vec4 vInfo;
+in vec3 vW; in vec4 vInfo; in float vLight;
 out vec4 o;
 void main() {
     vec4 t = texture(uTex, vInfo.xy);
+    float waveLight = vLight;
     vec3 white = vec3(0.92, 0.95, 0.96) * (uSunCol * 0.6 + uSkyAmb * 1.3);
     if (uMode < 0.5) {
         // the wake: the Kelvin waves catching the light (any speed), white water (planing), the slick
         float amp = vInfo.z, fast = vInfo.w;
         float slowReach = mix(t.a, 1.0, fast);                  // a slow boat's waves die out sooner
-        float crest = t.g * amp * slowReach;
-        float foam = t.r * fast;
+        // the white water is narrower the faster the boat (1.3 beams on the plane, a ribbon flat out): the baked foam
+        // is read with the strip's width squeezed towards its middle
+        float fu = 0.5 + (vInfo.x - 0.5) * (1.0 + 2.6 * fast * fast);
+        vec4 tf = (fu > 0.0 && fu < 1.0) ? texture(uTex, vec2(fu, vInfo.y)) : vec4(0.0);
+        t.r = tf.r;
+        float crestNoise = texture(uFoamT, vW.xy * 0.13 + vec2(0.0, uTime * 0.02)).b;
+        float crest = t.g * amp * slowReach * (0.35 + 0.65 * smoothstep(0.3, 0.7, crestNoise));   // broken wavelets, not lane lines
+        // white water breaks up into streaks running aft and thins out down the wake (not a solid white carpet)
+        float streak = texture(uFoamT, vec2(vInfo.x * 2.3, vInfo.y * 5.0 + 0.37)).g * 0.6 + texture(uFoamT, vW.xy * 0.21).r * 0.5;
+        // erodes with age down the wake: torn, lacy edges, ~0.85 at the transom falling to ~0.2
+        float age = vInfo.y;
+        float foam = t.r * fast * smoothstep(0.15 + 0.55 * age, 0.45 + 0.4 * age, streak) * (0.85 * exp(-2.2 * age) + 0.12);
         float slick = t.b * (0.35 + 0.65 * fast) * amp;
         vec3 crestCol = vec3(0.60, 0.72, 0.76) * (uSkyAmb * 1.5 + uSunCol * 0.5);
         vec3 slickCol = vec3(0.02, 0.05, 0.07) * (uSkyAmb * 2.0 + uSunCol * 0.1);
-        float a = max(max(foam * 0.92, crest * 0.32), slick * 0.2);
+        float a = max(max(foam * 0.8, crest * 0.32), slick * 0.2);
         if (a < 0.01) discard;
         vec3 col = mix(slickCol, crestCol, clamp(crest * 0.32 / max(a, 1e-3), 0.0, 1.0));
-        col = mix(col, white, clamp(foam * 0.92 / max(a, 1e-3), 0.0, 1.0));
+        // the foam lit by the waves it lies on: brighter on the crests, greyer in the troughs; off-white
+        float lit = 0.85 + 0.3 * clamp(waveLight, 0.0, 1.0);
+        col = mix(col, white * vec3(0.95, 0.97, 0.97) * lit, clamp(foam * 0.8 / max(a, 1e-3), 0.0, 1.0));
         o = vec4(fog(col, vW), min(a, 0.92));
     } else if (uMode > 1.5) {
         // the water at the hull: churned foam from the baked foam texture, drifting and boiling (two layers moving
@@ -1314,15 +1330,19 @@ void main() {
         float shape;
         if (vInfo.w < 0.5) shape = (1.0 - smoothstep(0.55, 1.0, abs(u * 2.0 - 1.0))) * (1.0 - smoothstep(0.55, 1.0, v)) * smoothstep(0.0, 0.08, v);
         else shape = (1.0 - smoothstep(0.35, 1.0, u)) * smoothstep(0.0, 0.25, v) * (1.0 - smoothstep(0.75, 1.0, v));
-        float foam = clamp((f1 * 0.65 + f2 * 0.55 + lace * 0.3) * 1.25 - 0.35 * (1.0 - str), 0.0, 1.0) * shape * str;
+        float raw = (f1 * 0.65 + f2 * 0.55 + lace * 0.3) * 1.25 - 0.35 * (1.0 - str);
+        // eroded by the noise towards its edges: no straight polygon borders
+        float foam = smoothstep(0.55 - 0.45 * shape, 0.9 - 0.3 * shape, raw) * shape * str;
         if (foam < 0.02) discard;
         vec3 col = white * (0.85 + 0.25 * f2);
         o = vec4(fog(col, vW), min(foam * 1.15, 0.95));
     } else {
         // thrown-up water: the sprite's droplets and mist, lit like foam
-        float a = t.a * vInfo.z;
+        // thrown-up water: bright white droplets and sheet, translucent, lit from the sky side (never smoke grey)
+        float a = t.a * vInfo.z * 0.7;
         if (a < 0.02) discard;
-        o = vec4(fog(white * t.rgb * 1.08, vW), min(a, 0.95));
+        vec3 c = white * mix(vec3(1.0), t.rgb, 0.35) * 1.25;
+        o = vec4(mix(fog(c, vW), c, 0.6), min(a, 0.75));
     }
 }
 """

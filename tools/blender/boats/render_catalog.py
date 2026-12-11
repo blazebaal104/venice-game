@@ -40,9 +40,9 @@ def material(code, rgb):
     p.inputs['Base Color'].default_value = (*lin(rgb), 1)
     if code > 0:          # planked / varnished wood: grain
         nt = m.node_tree
-        tc = nt.nodes.new('ShaderNodeTexCoord'); mpp = nt.nodes.new('ShaderNodeMapping'); mpp.inputs['Scale'].default_value = (0.15, 6.0, 1.0)
+        tc = nt.nodes.new('ShaderNodeTexCoord'); mpp = nt.nodes.new('ShaderNodeMapping'); mpp.inputs['Scale'].default_value = (0.6, 32.0, 1.0)
         nz = nt.nodes.new('ShaderNodeTexWave'); nz.wave_type = 'BANDS'; nz.bands_direction = 'Y'; nz.inputs['Scale'].default_value = 1.0
-        nz.inputs['Distortion'].default_value = 1.2; nz.inputs['Detail'].default_value = 3.0; nz.inputs['Detail Scale'].default_value = 3.0
+        nz.inputs['Distortion'].default_value = 0.35; nz.inputs['Detail'].default_value = 2.0; nz.inputs['Detail Scale'].default_value = 1.5
         nt.links.new(tc.outputs['Object'], mpp.inputs['Vector']); nt.links.new(mpp.outputs['Vector'], nz.inputs['Vector'])
         mp = nt.nodes.new('ShaderNodeMapRange'); mp.inputs['To Min'].default_value = 0.82; mp.inputs['To Max'].default_value = 1.06
         mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 1.0

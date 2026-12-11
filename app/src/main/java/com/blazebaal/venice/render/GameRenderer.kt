@@ -535,7 +535,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // the windscreen: the tinted glass (dark blue-grey); the outboard's cover: the near-black shell behind
             // (attribute layout: 8 = material code, 9 10 11 = colour)
             val gl = abs(d[t + 9] - 0.1f) < 0.01f && abs(d[t + 10] - 0.12f) < 0.01f && abs(d[t + 11] - 0.13f) < 0.01f
-            val cw = ((abs(d[t + 9] - 0.05f) < 0.01f && abs(d[t + 11] - 0.06f) < 0.01f) || (abs(d[t + 9] - 0.56f) < 0.004f && abs(d[t + 11] - 0.565f) < 0.004f)) && d[t] < 0f   // the old black cowl, or the Yamaha-grey one
+            val cw = ((abs(d[t + 9] - 0.05f) < 0.01f && abs(d[t + 11] - 0.06f) < 0.01f) || (abs(d[t + 9] - 0.62f) < 0.004f && abs(d[t + 11] - 0.625f) < 0.004f)) && d[t] < 0f   // the old black cowl, or the Yamaha-grey one
             val pi = if (gl) 16 else if (cw) 17 else {
                 val cx = (d[t] + d[t + STRIDE] + d[t + 2 * STRIDE]) / 3f; val cy = (d[t + 1] + d[t + STRIDE + 1] + d[t + 2 * STRIDE + 1]) / 3f
                 val cz = (d[t + 2] + d[t + STRIDE + 2] + d[t + 2 * STRIDE + 2]) / 3f
@@ -2510,6 +2510,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, wake.tex); p.i("uWake", 6)
         p.vec3("uWakeO", wake.ox, wake.oy, if (wake.ok && !Settings.simple) wake.size else 0.001f)
         glActiveTexture(GL_TEXTURE7); p.i("uTex", 7)
+        glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, foamT); p.i("uFoamT", 11); glActiveTexture(GL_TEXTURE7)
         if (decals.wakeN > 0) {
             glBindTexture(GL_TEXTURE_2D, kelvinT); p.f("uMode", 0f)
             decalMesh.upload(decals.wake, decals.wakeN * WakeDecals.F); decalMesh.draw(GL_TRIANGLES)
