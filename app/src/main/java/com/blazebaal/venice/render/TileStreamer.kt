@@ -75,7 +75,8 @@ class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
             val first = IntArray(N * N)
             for (i in 1 until N * N) first[i] = first[i - 1] + count[i - 1]
             val at = first.copyOf()
-            val dst = ByteBuffer.allocateDirect(tris * tf * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            val dst = try { ByteBuffer.allocateDirect(tris * tf * 4).order(ByteOrder.nativeOrder()).asFloatBuffer() }
+                catch (e: OutOfMemoryError) { System.gc(); ByteBuffer.allocateDirect(tris * tf * 4).order(ByteOrder.nativeOrder()).asFloatBuffer() }
             val tmp = FloatArray(tf)
             for (t in 0 until tris) {
                 src.position(t * tf); src.get(tmp)
@@ -165,14 +166,13 @@ class TileCache(root: File, key: String, private val assets: android.content.res
         if (head.getInt(0) != MAGIC3) return null
         val n = IntArray(4) { head.getInt(8 + it * 4) }
         val sfs = IntArray(4) { head.getInt(24 + it * 4) }
-        val size = 24 + n.sum() * 4
-        val buf = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN)
-        buf.putInt(MAGIC); buf.putInt(head.getInt(4)); for (k in 0 until 4) buf.putInt(n[k])
-        val fb = buf.asFloatBuffer()                    // starts after the 24-byte header
-        var base = 0
+        // one direct buffer per mesh, not one for the whole tile: on Android a direct buffer is a non-movable array
+        // in the Java heap, and one of ~30 MB can fail to find room (OutOfMemoryError) while smaller ones fit
+        val out = arrayOfNulls<Any>(5); out[0] = head.getInt(4) == 1
         for (k in 0 until 4) {
             val s = sfs[k] and 0xff; val qz = sfs[k] and 0x100 != 0
             if (n[k] == 0 || s == 0) continue
+            val fb = directFloats(n[k])
             val verts = n[k] / s
             for (c in 0 until s) {
                 val w = when { c < 3 && qz -> 2; c in 3..5 -> 1; else -> 4 }
@@ -183,15 +183,22 @@ class TileCache(root: File, key: String, private val assets: android.content.res
                     val b = fill(m * w)
                     for (i in 0 until m) {
                         val f = when (w) { 2 -> b.getShort(i * 2) / 100f; 1 -> chunk[i] / 127f; else -> b.getFloat(i * 4) }
-                        fb.put(base + (v + i) * s + c, f)
+                        fb.put((v + i) * s + c, f)
                     }
                     v += m
                 }
             }
-            base += n[k]
+            out[k + 1] = fb
         }
-        buf.position(0)
-        return parse(buf, ByteOrder.LITTLE_ENDIAN)
+        return out
+    }
+
+    /** a native-order direct float buffer; if the heap is too fragmented for it, collect once and try again */
+    private fun directFloats(n: Int): java.nio.FloatBuffer = try {
+        ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    } catch (e: OutOfMemoryError) {
+        System.gc(); System.runFinalization()
+        ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     }
 
     private fun parse(buf: ByteBuffer, order: ByteOrder): Array<Any?>? {
@@ -219,19 +226,28 @@ class TileCache(root: File, key: String, private val assets: android.content.res
         return try {
             RandomAccessFile(f, "r").use { raf ->
                 val ch = raf.channel
-                val buf = ByteBuffer.allocateDirect(ch.size().toInt()).order(ByteOrder.nativeOrder())
-                while (buf.hasRemaining()) if (ch.read(buf) < 0) break
-                buf.flip()
-                if (buf.int != MAGIC) return null
-                val hasMarsh = buf.int == 1
-                val n = IntArray(4) { buf.int }
-                var pos = buf.position()
+                // header, then each mesh straight into its own direct buffer (see readColumns: no single huge one)
+                val head = ByteBuffer.allocate(24).order(ByteOrder.nativeOrder())
+                while (head.hasRemaining()) if (ch.read(head) < 0) return null
+                head.flip()
+                if (head.int != MAGIC) return null
+                val hasMarsh = head.int == 1
+                val n = IntArray(4) { head.int }
                 val out = arrayOfNulls<Any>(5); out[0] = hasMarsh
                 for (i in 0 until 4) {
-                    if (n[i] == 0) { out[i + 1] = null; continue }
-                    buf.position(pos); buf.limit(pos + n[i] * 4)
-                    out[i + 1] = buf.slice().order(ByteOrder.nativeOrder()).asFloatBuffer()
-                    buf.limit(buf.capacity()); pos += n[i] * 4
+                    if (n[i] == 0) continue
+                    val fb = directFloats(n[i])
+                    val bb = ByteBuffer.allocate(1 shl 16).order(ByteOrder.nativeOrder())
+                    var done = 0
+                    while (done < n[i]) {
+                        bb.clear(); bb.limit(minOf(bb.capacity(), (n[i] - done) * 4))
+                        while (bb.hasRemaining()) if (ch.read(bb) < 0) return null
+                        bb.flip()
+                        val fv = bb.asFloatBuffer(); val m = fv.remaining()
+                        for (j in 0 until m) fb.put(done + j, fv.get(j))
+                        done += m
+                    }
+                    out[i + 1] = fb
                 }
                 out
             }
