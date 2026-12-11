@@ -226,6 +226,19 @@ def mt_decks(lod):
     for x, zt, sg in ((MT_XH1, mt_deck_z(MT_XH1), -1), (MT_XH0, mt_deck_z(MT_XH0), 1)):
         pts = [(x, -mt_inner_y(x, MT_FLOOR), MT_FLOOR), (x, mt_inner_y(x, MT_FLOOR), MT_FLOOR), (x, mt_inner_y(x, zt), zt), (x, -mt_inner_y(x, zt), zt)]
         p.poly(pts, 'mt_inside', flip=(sg > 0))
+    if lod == 'hi':
+        zd = mt_deck_z(MT_XT)
+        for sg in (1, -1):
+            for (xa, xb) in ((MT_XT + 0.3, MT_XH0 - 0.05), (MT_XH1 + 0.05, MT_XT + MT_L - 1.2)):
+                n2 = 10; pts = [lerp(xa, xb, k / n2) for k in range(n2 + 1)]
+                for x0, x1 in zip(pts, pts[1:]):
+                    z0 = mt_deck_z(x0) + (0.004 if x0 < 0 else 0.004 + 0.06 * (1 - ((mt_inner_y(x0, mt_deck_z(x0)) - 0.12) / max(mt_inner_y(x0, mt_deck_z(x0)), 1e-3)) ** 2))
+                    z1 = mt_deck_z(x1) + (0.004 if x1 < 0 else 0.004 + 0.06 * (1 - ((mt_inner_y(x1, mt_deck_z(x1)) - 0.12) / max(mt_inner_y(x1, mt_deck_z(x1)), 1e-3)) ** 2))
+                    ya0 = mt_inner_y(x0, mt_deck_z(x0)); ya1 = mt_inner_y(x1, mt_deck_z(x1))
+                    q = [(x0, sg * ya0, z0), (x1, sg * ya1, z1), (x1, sg * (ya1 - 0.12), z1), (x0, sg * (ya0 - 0.12), z0)]
+                    p.poly(q, 'grime', flip=(sg < 0))
+        p.poly([(-4.45, -0.35, zd + 0.004), (-4.45, 0.25, zd + 0.004), (-4.75, 0.3, zd + 0.004), (-4.8, -0.3, zd + 0.004)], 'oil')
+        p.poly([(-3.6, 0.2, zd + 0.003), (-3.6, 1.0, zd + 0.003), (-4.35, 1.0, zd + 0.003), (-4.35, 0.2, zd + 0.003)], 'worn')
     # wear: darker scuffed strips on the hold floor where the trolleys run, and the drain channel
     if lod == 'hi':
         for yy in (-0.55, 0.55):
@@ -271,9 +284,10 @@ def mt_fittings(lod):
     revolve('', [(0, 0), (0, 0.04), (0.012, 0.012)], (cx - 0.18, cy - 0.31, zd + 1.1), 'lamp_red', segs=8, axis='z', part=f)
     if hi:
         revolve('', [(0, 0), (0, 0.05), (0.045, 0.05), (0.06, 0.028), (0.065, 0)], (cx + 0.02, cy + 0.12, zd + 0.93), 'black', segs=14, axis='z', part=f)
+        box('', (cx - 0.04, cy - 0.04, zd + 1.0), (0.05, 0.19, 0.075), 'dash', part=f)          # instrument binnacle
         for k in range(3):
-            gx, gy = cx - 0.02, cy - 0.15 + 0.11 * k
-            cyl('', (gx + 0.01, gy, zd + 0.93), (gx - 0.012, gy, zd + 0.94), 0.04, 'gauge', segs=12, part=f)
+            gx, gy = cx - 0.095, cy - 0.17 + 0.12 * k
+            cyl('', (gx + 0.006, gy, zd + 1.0), (gx - 0.004, gy, zd + 1.0), 0.042, 'gauge', segs=14, part=f)
         for k in range(4): box('', (cx - 0.15, cy - 0.18 + 0.07 * k, zd + 1.0), (0.014, 0.012, 0.012), 'lamp_red' if k == 0 else 'chrome', part=f)
     # canopy: four posts, a light frame and the canvas roof; the side lights on its forward posts
     for (px, py) in ((cx + 0.3, cy + 0.42), (cx + 0.3, cy - 0.5), (cx - 0.75, cy + 0.42), (cx - 0.75, cy - 0.5)):
@@ -509,18 +523,18 @@ def outboard(lod='hi', hp=115):
     a = Part('ob_apron', sharp=70.0)
     def apron_sec(t):
         w, _, _ = ob_cowl_section(t, lod)
-        return (-0.11 - 0.69 * t, w * 0.985, OB_Z_APRON, OB_Z_SPLIT - 0.004 + 0.03, 0.6, 0.35)
-    _rounded_loft(a, None, apron_sec, nt // 2, nr, lambda rows: (lambda r, i: 'ob_lower'), back_round=1, caps=caps)
+        return (-0.1 - 0.72 * t, w, OB_Z_APRON, OB_Z_SPLIT, 0.45, 0.35)
+    _rounded_loft(a, None, apron_sec, nt, nr, lambda rows: (lambda r, i: 'ob_lower'), back_round=3 if hi else 1, caps=caps)
     parts.append(a); parts.append(caps)
     # the split line: a thin silver band
     s = Part('ob_band', sharp=55.0)
     def band_sec(t):
         w, _, _ = ob_cowl_section(t, lod)
-        return (-0.105 - 0.71 * t, w + 0.002, OB_Z_SPLIT - 0.012, OB_Z_SPLIT + 0.012, 0.08, 0.08)
+        return (-0.1 - 0.72 * t, w + 0.0012, OB_Z_SPLIT - 0.005, OB_Z_SPLIT + 0.005, 0.08, 0.08)
     _rounded_loft(s, None, band_sec, nt // 2, nr, lambda rows: (lambda r, i: 'ob_stripe'), close_front=False, close_back=False)
     parts.append(s)
 
-    m = Part('ob_leg', sharp=45.0)
+    m = Part('ob_leg', sharp=75.0)
     def foil(z, xc, chord, th):
         """a streamlined section at height z (rounded nose forward = +x, fine tail aft)"""
         n = 16 if hi else 8
@@ -530,7 +544,7 @@ def outboard(lod='hi', hp=115):
             xx = xc + (chord / 2) * math.cos(u)
             f = (xx - (xc - chord / 2)) / chord           # 0 tail .. 1 nose
             half = th * (1.4 * math.sqrt(max(f, 0)) * (1 - f) + 0.15) / 0.75
-            pts.append((xx, half * math.copysign(min(1.0, abs(math.sin(u)) * 1.6), math.sin(u)), z))
+            pts.append((xx, half * math.sin(u) / max(0.35, abs(math.sin(u))) * min(1.0, abs(math.sin(u)) * 2.0) if abs(math.sin(u)) > 1e-6 else 0.0, z))
         return pts
     # exhaust housing: one smooth loft from under the apron down to the plate, narrowing
     rows = []
@@ -552,7 +566,8 @@ def outboard(lod='hi', hp=115):
                 box('', (-0.22 - 0.035 * k, sg * 0.047, OB_Z_GEAR + 0.08), (0.008, 0.004, 0.04), 'black', part=m)
         # cooling tell-tale, rear air-intake louvres on the cowl's tail
         cyl('', (-0.5, -0.235, OB_Z_APRON + 0.12), (-0.5, -0.248, OB_Z_APRON + 0.12), 0.01, 'chrome', segs=8, part=m)
-        box('', (-0.82, 0, OB_Z_SPLIT - 0.04), (0.012, 0.09, 0.012), 'black', part=m)          # rear intake slot under the lip
+        for k in range(3):
+            box('', (-0.835 + 0.004 * k, 0, OB_Z_SPLIT + 0.035 + 0.025 * k), (0.012, 0.1 - 0.012 * k, 0.006), 'black', part=m)   # rear intake slots under the lip
         box('', (-0.79, 0.12, OB_Z_SPLIT - 0.01), (0.01, 0.025, 0.02), 'chrome', part=m)        # cowl latch
         for k in range(5):
             box('', (-0.66 - 0.025 * k, 0, OB_Z_TOP - 0.11 - 0.03 * k), (0.008, 0.12 - 0.008 * k, 0.006), 'black', part=m)
