@@ -308,9 +308,18 @@ void main() {
     const val STD_VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aAttr;
 uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uMirror;
+uniform vec4 uTilt;      // the player's outboard: pivot x, pivot z, angle, on (only while the player's boat is drawn)
 out vec3 vW; out vec3 vN; out vec2 vUv; out vec4 vA;
 void main() {
-    vec4 w = uModel * vec4(aPos, 1.0); vW = w.xyz; vN = mat3(uModel) * aNrm; vUv = aUv; vA = aAttr;
+    vec3 ap = aPos; vec3 an = aNrm;
+    if (uTilt.w > 0.5 && ap.x < uTilt.x && abs(ap.y) < 0.21) {
+        // the motor swings up about its tilt tube with the trim, like a real outboard
+        float c = cos(uTilt.z), s = sin(uTilt.z);
+        vec2 d = ap.xz - uTilt.xy;
+        ap.xz = uTilt.xy + vec2(d.x * c + d.y * s, -d.x * s + d.y * c);
+        an.xz = vec2(an.x * c + an.z * s, -an.x * s + an.z * c);
+    }
+    vec4 w = uModel * vec4(ap, 1.0); vW = w.xyz; vN = mat3(uModel) * an; vUv = aUv; vA = aAttr;
     gl_Position = uVP * uMirror * w;
 }
 """
@@ -1241,6 +1250,51 @@ void main() {
 }
 """
 
+    // ------------------------------------------------------------------ pre-baked wakes and water columns (render/WakeDecals)
+    val DECAL_VS = """#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aInfo;
+uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn;
+out vec3 vW; out vec3 vInfo;
+${Waves.glsl()}
+void main() {
+    // on the water as it is drawn: the waves (realistic water) or the flat plane (Semplice), a little above it
+    float wz = 0.0;
+    if (uWaveOn > 0.5) {
+        vec2 d = abs(aPos.xy - uCenter.xy); float e = max(d.x, d.y);
+        float fade = e < 56.0 ? 1.0 : 1.0 - smoothstep(0.7, 1.0, e / 160.0);
+        wz = waveH(aPos.xy, uTime, uWaveAmp) * fade;
+    }
+    vW = vec3(aPos.xy, aPos.z + wz + 0.06); vInfo = aInfo; gl_Position = uVP * vec4(vW, 1.0);
+}
+"""
+    val DECAL_FS = """#version 300 es
+precision highp float;
+$COMMON
+uniform sampler2D uTex; uniform float uMode;
+in vec3 vW; in vec3 vInfo;
+out vec4 o;
+void main() {
+    vec4 t = texture(uTex, vInfo.xy);
+    float str = vInfo.z;
+    vec3 white = vec3(0.92, 0.95, 0.96) * (uSunCol * 0.6 + uSkyAmb * 1.3);
+    if (uMode < 0.5) {
+        // the wake: white water, the crests of the arms and the transverse waves catching the light, the slick
+        float foam = t.r * str, crest = t.g * str, slick = t.b * str;
+        vec3 crestCol = vec3(0.55, 0.68, 0.72) * (uSkyAmb * 1.5 + uSunCol * 0.45);
+        vec3 slickCol = vec3(0.02, 0.05, 0.07) * (uSkyAmb * 2.0 + uSunCol * 0.1);
+        float a = max(max(foam * 0.9, crest * 0.4), slick * 0.22);
+        if (a < 0.01) discard;
+        vec3 col = mix(slickCol, crestCol, clamp(crest * 0.4 / max(a, 1e-3), 0.0, 1.0));
+        col = mix(col, white, clamp(foam * 0.9 / max(a, 1e-3), 0.0, 1.0));
+        o = vec4(fog(col, vW), min(a, 0.9));
+    } else {
+        float a = t.a * str;
+        if (a < 0.02) discard;
+        o = vec4(fog(white * (0.85 + 0.15 * t.r), vW), min(a, 0.95));
+    }
+}
+"""
+
     // ------------------------------------------------------------------ shadow depth
     const val DEPTH_VS = """#version 300 es
 layout(location=0) in vec3 aPos;
@@ -1383,22 +1437,29 @@ uniform mediump sampler2D uRefl; uniform highp vec2 uScreen; uniform float uRefl
 out vec4 o;
 void main() {
     highp vec2 p = vW.xy;
-    // "Semplice": no wave field at all. One fixed ripple pattern laid on the water (it never scrolls, so the GPU
-    // does one texture read a pixel), only its brightness breathing slowly; the colour of the lagoon on a
-    // clear day, a light blue-green; the facades mirrored with a fixed wavy distortion
-    vec2 r = texture(uWaterN, p * 0.045).rg - 0.5;
-    float pat = r.x + r.y;
-    float breathe = 0.5 + 0.5 * sin(uTime * 0.35 + pat * 9.0 + (p.x + p.y) * 0.02);
+    // "Semplice": no wave field to compute, but the waves are visible: two layers of the baked ripple map drifting
+    // across each other at different scales and speeds, read as a normal (shading, the sky and the sun glint follow
+    // them). The colour of the lagoon a natural blue-green, darker in deep water
+    vec2 r1 = texture(uWaterN, p * 0.028 + vec2(uTime * 0.011, uTime * 0.006)).rg - 0.5;
+    vec2 r2 = texture(uWaterN, p * 0.083 + vec2(-uTime * 0.017, uTime * 0.013)).rg - 0.5;
+    vec2 r = r1 * 0.65 + r2 * 0.45;
+    float amp = 0.6 + uWaveAmp * 6.0;
+    vec3 n = normalize(vec3(-r * amp * 0.9, 1.0));
     vec3 v = normalize(uCam - vW);
-    float fx = clamp(1.0 - v.z, 0.0, 1.0); float fres = 0.03 + 0.5 * fx * fx * fx;
-    vec3 light = uSkyAmb * 1.25 + uSunCol * 0.30;
-    vec3 deep = lin(vec3(0.20, 0.38, 0.43)) * light;
-    vec3 shallow = lin(vec3(0.33, 0.52, 0.55)) * light;
-    vec3 col = mix(deep, shallow, clamp(0.4 + pat * 0.55, 0.0, 1.0)) * (0.94 + 0.08 * breathe);
-    vec3 sky = mix(uFogCol, uSkyZenith, 0.4);
+    float fx = clamp(1.0 - max(dot(v, n), 0.0), 0.0, 1.0); float fres = 0.025 + 0.55 * fx * fx * fx * fx;
+    vec3 light = uSkyAmb * 1.05 + uSunCol * 0.20;
+    vec3 deep = lin(vec3(0.07, 0.19, 0.25)) * light;
+    vec3 shallow = lin(vec3(0.12, 0.29, 0.33)) * light;
+    float pat = r.x + r.y;
+    vec3 col = mix(deep, shallow, clamp(0.45 + pat * 0.7, 0.0, 1.0));
+    vec3 sky = mix(uFogCol, uSkyZenith, 0.45);
     vec3 refl = sky;
-    if (uReflOn > 0.5) refl = mix(sky, texture(uRefl, gl_FragCoord.xy / uScreen + r * 0.035).rgb, 0.85);
-    col = mix(col, refl, clamp(fres, 0.0, 0.38));
+    if (uReflOn > 0.5) refl = mix(sky, texture(uRefl, gl_FragCoord.xy / uScreen + r * 0.05).rgb, 0.85);
+    col = mix(col, refl, clamp(fres, 0.0, 0.42));
+    // the sun on the wave faces
+    vec3 h = normalize(uSunDir + v);
+    float sp = pow(max(dot(n, h), 0.0), 180.0) * 2.5 + pow(max(dot(n, h), 0.0), 30.0) * 0.08;
+    col += uSunCol * sp * max(uSunDir.z, 0.0);
     o = vec4(fogLow(col, vW), 1.0);
 }
 """

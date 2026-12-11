@@ -161,6 +161,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             wake = WakeGpu(skyTri!!)
             waterN = WaterNormals.create()
             foamT = loadData("water/foam.png")
+            kelvinT = loadData("water/kelvin.png"); sprayT = loadData("water/spray.png")
+            for (t in intArrayOf(kelvinT, sprayT)) if (t != 0) { glBindTexture(GL_TEXTURE_2D, t); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE) }
+            decalP = try { Program(Shaders.DECAL_VS, Shaders.DECAL_FS, "decal") } catch (e: Throwable) { android.util.Log.e("Venice", "wake decals off", e); null }
+            decalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 3), WakeDecals.MAX_V * WakeDecals.F)
+            sprayDecalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 3), 600 * WakeDecals.F)
         },
         "Varo la tua barca" to { loadBoat() },
         "San Marco, Rialto e i monumenti" to { loadLandmarks() },
@@ -308,6 +313,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val fleetMeshes = arrayOfNulls<Mesh>(4); private val fleetLod = arrayOfNulls<Mesh>(4)
     private val boatModel = FloatArray(16)
     private var smokeP: Program? = null; private var trailP: Program? = null; private var trailRealP: Program? = null
+    private var decalP: Program? = null; private var kelvinT = 0; private var sprayT = 0
+    private lateinit var decalMesh: DynMesh; private lateinit var sprayDecalMesh: DynMesh
+    private val decals = WakeDecals()
     private lateinit var smokeMesh: InstMesh; private lateinit var trailMesh: DynMesh
     private val smokeData = FloatArray(LiveBoats.MAX_SMOKE * 6); private val trailData = FloatArray(9000 * 5)
     private val stopBoxes = ArrayList<FloatArray>()
@@ -1289,7 +1297,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     /** Lower the internal resolution when frames are late, raise it again when there is headroom. */
     private fun adaptResolution(dt: Float) {
-        val target = 1f / Settings.fpsTarget
+        val target = 1f / com.blazebaal.venice.Thermal.fps()
         frameEma += (dt - frameEma) * 0.08f
         if (frameEma > target * 1.12f) { badT += dt; goodT = 0f } else { badT = max(0f, badT - dt * 0.5f); if (frameEma < target * 1.05f) goodT += dt else goodT = 0f }
         val maxS = Settings.maxScale(); val minS = Settings.minScale()
@@ -1451,8 +1459,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (overlay) freezeFrame()
         // hold the chosen frame rate instead of racing the display's 90/120 Hz: a phone that isn't working flat out
         // stays cool and doesn't throttle its CPU and GPU after a few minutes
-        val budget = 1_000_000_000L / max(20, Settings.fpsTarget)
+        val budget = 1_000_000_000L / max(20, com.blazebaal.venice.Thermal.fps())
         val spent = System.nanoTime() - frameStartNs
+        com.blazebaal.venice.Thermal.frame(spent)
         if (!Bench.uncap && spent < budget - 2_000_000L) try { Thread.sleep((budget - spent - 1_500_000L) / 1_000_000L) } catch (_: InterruptedException) { }
         frameStartNs = System.nanoTime()
     }
@@ -1720,7 +1729,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(4)
         drawWater(vp, r)
         Bench.sec(5)
-        if (Bench.on("fx")) { drawTrails(vp); drawSpray(vp); drawSmoke(vp) }
+        if (Bench.on("fx")) { drawTrails(vp); drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
         drawBlast(vp)
         if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVec(); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
         sc.dropDepth()
@@ -1927,6 +1936,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection) Bench.cat(10)
         if (!exploded) {
             generic.mat4("uModel", bm)
+            // trim up = the outboard swings up (about -3 deg trimmed in to +20 deg trimmed out)
+            glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + Controls.trimPct / 100f * 0.4f, 1f)
             boatMesh?.draw()
             dentUniforms(bm)
             drawBodyRanges()
@@ -1939,6 +1950,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 generic.mat4("uModel", bm)
             }
             glassMesh?.draw()
+            glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
         }
     }
     /** distance from the camera to the nearest point of a chunk's square (0 inside it). Detail and vegetation fade
@@ -1983,6 +1995,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun drawWater(vp: FloatArray, r: Target) {
         if (!Bench.on("water")) return
+        // lids over the open moored and passing boats, depth only: the water can't show inside their hulls
+        moored?.let { mb -> generic.use(); common(generic, vp, ident, -1000f); mb.drawLids(generic) }
         if (Settings.simple) {
             // one water for every mode: flat, baked ripples, the sky projected on it, a sun glint - nothing simulated,
             // no reflection pass, no shadow map
@@ -2243,6 +2257,33 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, wake.tex); tp.i("uWake", 7)
         tp.vec3("uWakeO", wake.ox, wake.oy, if (wake.ok) wake.size else 0.001f)
         trailMesh.draw(GL_TRIANGLES)
+        glDepthMask(true); glDisable(GL_BLEND)
+    }
+
+    /** pre-baked wakes (render/WakeDecals): every NPC boat, and the player's boat in Semplice with its water column */
+    private fun drawWakeDecals(vp: FloatArray) {
+        val p = decalP ?: return
+        decals.begin()
+        npcBoats?.let { nb -> for (n in nb.npcs) if (n.state != NpcBoats.PLANNING && hypot(n.x - camX, n.y - camY) < 300f) decals.boat(n.id, n.x, n.y, n.heading, n.speed, n.halfLen, n.variant.beam, boat.time) }
+        if (Settings.simple && !exploded) {
+            decals.boat(-1, boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, boat.time)
+            decals.playerSpray(boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, boat.speedKmh(), Controls.trimPct / 100f, camX, camY, boat.time)
+        }
+        decals.end(boat.time)
+        if (decals.wakeN == 0 && decals.sprayN == 0) return
+        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
+        p.use(); common(p, vp, ident, -1000f, false)
+        p.f("uWaveOn", if (Settings.simple) 0f else 1f); p.f("uWaveAmp", boat.waveAmp)
+        p.vec3("uCenter", floor(camX / 40f) * 40f, floor(camY / 40f) * 40f, 0f)
+        glActiveTexture(GL_TEXTURE7); p.i("uTex", 7)
+        if (decals.wakeN > 0) {
+            glBindTexture(GL_TEXTURE_2D, kelvinT); p.f("uMode", 0f)
+            decalMesh.upload(decals.wake, decals.wakeN * WakeDecals.F); decalMesh.draw(GL_TRIANGLES)
+        }
+        if (decals.sprayN > 0) {
+            glBindTexture(GL_TEXTURE_2D, sprayT); p.f("uMode", 1f)
+            sprayDecalMesh.upload(decals.spray, decals.sprayN * WakeDecals.F); sprayDecalMesh.draw(GL_TRIANGLES)
+        }
         glDepthMask(true); glDisable(GL_BLEND)
     }
 

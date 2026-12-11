@@ -103,7 +103,7 @@ object NpcCatalog {
         r("pescatore", "Pescatore", 5f, 4, 16, 100f, 800f, 3500f, 0f, 0f, .6f, .4f, .7f,
             listOf("sciopon" to 2f, "sandolo" to 2f, "topa" to 2f, "caorlina" to 1f, "bragozzo" to 1f), 2f, 5f,
             listOf("canna da pesca", "reti", "cassetta"), listOf("Mi porti fuori in laguna, che il pesce non aspetta."), listOf("Con questa marea si fa fatica."), listOf("Bravo, ci vediamo in laguna.")),
-        r("corriere", "Corriere con pacco", 5f, 7, 18, 40f, 300f, 2000f, .2f, .3f, 0f, .5f, .7f,
+        r("corriere", "Corriere con pacco", 9f, 7, 18, 40f, 300f, 2000f, .2f, .3f, 0f, .5f, .7f,
             listOf("barge" to 2f, "topa" to 2f, "lancia" to 1f), 4f, 8f,
             listOf("pacco", "carrello", "scanner"), listOf("Consegna urgente, grazie!"), listOf("Devo ancora fare trenta consegne."), listOf("Firmi qui... scherzo. Grazie!")),
         r("musicista", "Musicista", 3f, 15, 23, 130f, 300f, 1800f, .6f, 0f, 0f, .4f, 1.0f,
@@ -128,6 +128,24 @@ object NpcCatalog {
             listOf("passera" to 2f, "barchino" to 2f), 3f, 7f,
             listOf("grembiule", "zaino", "tazzine"), listOf("Mi porti al bar, apro io."), listOf("I clienti aspettano."), listOf("Passi a prendere un caffè.")),
     )
+
+    /** the boats each kind of person really drives in Venice (veniceboats.com, insula.it): the mototopo and the topa
+     *  carry the goods, the varnished motoscafo is the taxi, residents have a barchino or a sandolo with an outboard,
+     *  fishermen the sandolo and the s'ciopon, newly-weds the gondola. Overrides the role lists above for the traffic. */
+    private val REAL = mapOf(
+        "turista" to listOf("motoscafo" to 5f, "lancia" to 1f), "luna_di_miele" to listOf("gondola" to 3f, "motoscafo" to 2f),
+        "famiglia" to listOf("motoscafo" to 2f, "barchino" to 1f), "amici" to listOf("barchino" to 3f, "lancia" to 2f, "motoscafo" to 1f),
+        "studente" to listOf("sandolo" to 2f, "barchino" to 2f), "pendolare" to listOf("motoscafo" to 2f, "barchino" to 2f, "lancia" to 1f),
+        "nonna" to listOf("sandolo" to 3f, "topa" to 1f), "sposa" to listOf("gondola" to 2f, "motoscafo" to 3f),
+        "fotografo" to listOf("barchino" to 2f, "lancia" to 1f, "sandolo" to 1f), "artista" to listOf("sandolo" to 2f, "sciopon" to 1f),
+        "medico" to listOf("lancia" to 2f, "motoscafo" to 2f), "infermiera" to listOf("barchino" to 2f, "lancia" to 1f),
+        "prete" to listOf("sandolo" to 2f, "barchino" to 1f), "suora" to listOf("sandolo" to 2f),
+        "cameriere" to listOf("barchino" to 2f, "sandolo" to 2f), "cuoco" to listOf("topa" to 2f, "mototopo" to 2f, "barchino" to 1f),
+        "pescatore" to listOf("sandolo" to 2f, "sciopon" to 2f, "topa" to 2f), "corriere" to listOf("mototopo" to 4f, "barge" to 1f, "topa" to 1f),
+        "musicista" to listOf("barchino" to 2f, "sandolo" to 1f), "giornalista" to listOf("lancia" to 2f, "motoscafo" to 2f),
+        "guida" to listOf("motoscafo" to 3f, "lancia" to 1f), "nonno" to listOf("sandolo" to 2f, "sciopon" to 1f, "topa" to 1f),
+        "crocierista" to listOf("motoscafo" to 4f, "lancia" to 1f), "viaggiatore" to listOf("motoscafo" to 4f), "barista" to listOf("barchino" to 2f, "sandolo" to 1f))
+    fun boatsFor(role: Role): List<Pair<String, Float>> = REAL[role.id] ?: role.bases
 
     private val first = listOf("Giulia", "Marco", "Chiara", "Luca", "Francesca", "Paolo", "Sofia", "Matteo", "Elena", "Andrea", "Anna", "Davide",
         "Greta", "Hans", "Claire", "Pierre", "Emma", "James", "Sarah", "Michael", "Yuki", "Hiro", "Mei", "Wei", "Carlos", "Lucía",

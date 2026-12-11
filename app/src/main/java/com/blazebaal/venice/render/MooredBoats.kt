@@ -35,6 +35,11 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         return Mesh(d).also { movingKits[v.id] = it }
     }
     var decals = 0; private set
+    private val people = HashMap<String, Mesh?>()
+    private val decks = HashMap<String, Mesh?>()
+    /** the boats drawn in the main pass this frame (model matrix, hull) for the water lids (drawLids) */
+    private val lidModels = ArrayList<FloatArray>(); private val lidBases = ArrayList<String>(); private var lidN = 0
+    private val riderLocal = FloatArray(16); private val riderModel = FloatArray(16)
     private val tilePlaces = HashMap<Long, List<FloatArray>>()
     /** boats within reach this frame: x, y, heading, variant */
     private val near = ArrayList<FloatArray>()
@@ -120,6 +125,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         var built = 0
         var lastPaint: FloatArray? = null
         val maxD2 = maxDist * maxDist
+        if (!reflection) lidN = 0
         for (bi in 0 until near.size + moving.size) {
             val b = if (bi < near.size) near[bi] else moving[bi - near.size]
             val under = b.size > 4                     // under way (NPC traffic), not tied up
@@ -151,9 +157,50 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                 hh.lod?.draw()
                 if (v.covered && !under) hh.cover?.draw()
             }
+            // the water lid (see drawLids): only open boats near enough for the water to show inside
+            if (!reflection && !(v.covered && !under) && d < 160f) {
+                if (lidN == lidModels.size) { lidModels.add(FloatArray(16)); lidBases.add("") }
+                System.arraycopy(model, 0, lidModels[lidN], 0, 16); lidBases[lidN] = v.base; lidN++
+            }
+            // the people aboard a boat under way (simple bodies; paint slots A shirt, B trousers, C skin, D hair)
+            if (under && b.size > 6 && d < lodDist * 2.2f) {
+                glUniform1f(ditherLoc, 0f)
+                val nr = b[5].toInt()
+                for (k in 0 until nr) {
+                    val o = 6 + k * NpcBoats.RIDER_F
+                    if (o + NpcBoats.RIDER_F > b.size) break
+                    val mesh = meshOf(people, if (b[o] > 0.5f) "person_stand" else "person_sit") ?: continue
+                    for (j in 0 until 4) {
+                        val c = b[o + 5 + j].toInt(); val q = j * 4
+                        paint[q] = -1.15f; paint[q + 1] = srgb((c shr 16) and 255); paint[q + 2] = srgb((c shr 8) and 255); paint[q + 3] = srgb(c and 255)
+                    }
+                    glUniform4fv(loc, 6, paint, 0)
+                    val cy = cos(b[o + 4]); val sy = sin(b[o + 4])
+                    riderLocal.fill(0f); riderLocal[0] = cy; riderLocal[1] = sy; riderLocal[4] = -sy; riderLocal[5] = cy; riderLocal[10] = 1f; riderLocal[15] = 1f
+                    riderLocal[12] = b[o + 1]; riderLocal[13] = b[o + 2]; riderLocal[14] = b[o + 3]
+                    Mat4.mul(model, riderLocal, riderModel)
+                    p.mat4("uModel", riderModel)
+                    mesh.draw()
+                }
+                lastPaint = null                       // the boat's paint is no longer the one set
+            }
         }
         glUniform1f(ditherLoc, 0f)
         p.f("uPaintOn", 0f)
+    }
+
+    private fun srgb(c: Int): Float = (c / 255f).pow(2.2f)
+
+    /** An invisible lid over every open boat drawn this frame, into the depth buffer only, between the boats and the
+     *  water: the water (flat, or a wave rising) never shows inside a hull. Any program with uModel (generic) */
+    fun drawLids(p: Program) {
+        if (lidN == 0) return
+        glColorMask(false, false, false, false)
+        for (i in 0 until lidN) {
+            val m = meshOf(decks, "deck_${lidBases[i]}") ?: continue
+            p.mat4("uModel", lidModels[i]); m.draw()
+        }
+        glColorMask(true, true, true, true)
     }
 
     /** riding at its lines: heave with the waves, a little roll and pitch, a slow yaw swing */
@@ -164,7 +211,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val hb = Waves.height(x + cos(b[2]) * v.len * 0.4f, y + sin(b[2]) * v.len * 0.4f, time, amp)
         val hs = Waves.height(x - sin(b[2]) * v.beam * 0.5f, y + cos(b[2]) * v.beam * 0.5f, time, amp)
         val light = 1f / (1f + v.len * 0.12f)
-        val z = h0 * 0.85f + 0.012f * sin(time * 1.1f + ph)
+        val z = h0 + 0.012f * sin(time * 1.1f + ph)
         val pitch = ((hb - h0) / (v.len * 0.4f)) * 0.6f + 0.004f * sin(time * 0.9f + ph) * light +
             (if (b.size > 4) (b[4] * 0.008f).coerceIn(-0.02f, 0.07f) else 0f)      // under way: the bow lifts with speed
         val roll = ((hs - h0) / (v.beam * 0.5f)) * 0.5f + 0.012f * sin(time * 1.3f + ph * 1.7f) * light

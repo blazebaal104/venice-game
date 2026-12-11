@@ -45,6 +45,7 @@ class MainActivity : Activity(), GameActions {
         if (Settings.liveWeather) Weather.start() else Weather.climateFallback()
         Vaporetti.enabled = Settings.liveVaporetti; Vaporetti.start(this)
         if (Settings.fpsTarget > 60) requestHighRefreshRate()
+        Thermal.init(this)
         renderer = GameRenderer(this)
         glView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)

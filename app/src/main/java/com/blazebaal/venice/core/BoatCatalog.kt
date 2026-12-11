@@ -140,7 +140,8 @@ object Moorings {
             "gondola" to (if (gz) 45f else 2f), "sandolo" to 13f, "sciopon" to 4f, "dinghy" to 5f, "barchino" to 22f,
             "topa" to 16f, "motoscafo" to (if (width > 18f) 6f else 2f), "rib" to 7f,
             "cruiser" to (if (width > 24f) 5f else 0f), "barge" to (if (width > 20f) 6f else 0.5f),
-            "puparin" to 5f, "caorlina" to 4f, "bragozzo" to (if (width > 14f) 3f else 0.3f), "lancia" to 6f, "passera" to 8f)
+            "puparin" to 5f, "caorlina" to 4f, "bragozzo" to (if (width > 14f) 3f else 0.3f), "lancia" to 6f, "passera" to 8f,
+            "mototopo" to (if (width > 16f) 7f else 1f))
         val tot = w.values.sum()
         var r = rnd(seed, 7) * tot
         var base = "barchino"
@@ -161,9 +162,9 @@ object Moorings {
         return 40f
     }
 
-    /** the fraction of berths that get a boat (0.908 of what the checks allow = 15 % fewer boats than the first version,
+    /** the fraction of berths that get a boat (0.922 of what the checks allow = 15 % fewer boats than the first version,
      *  measured over the whole map with the same placement run in tools/procedural/moor_check.py) */
-    private const val KEEP = 0.908f
+    private const val KEEP = 0.922f
     /** room kept free past the bow and the stern and on the water side of the hull (m) */
     private const val PAD = 0.15f
 

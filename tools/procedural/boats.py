@@ -639,6 +639,27 @@ def passera(lod=False):
     thwart(m, h, 0.1, 0.28, TEAK); thwart(m, h, -0.5, 0.28, TEAK)
     return m, h, {'motor': (-h.L / 2, 0.5), 'reg': (0.5, 0.25), 'cleats': (0.8, -0.8)}
 
+def mototopo(lod=False):
+    """the mototopo: Venice's delivery boat (everything the city needs arrives on one). Long, beamy, a low open cargo
+    deck, the pilot standing at the wheel aft, a little hydraulic crane forward of him, a mast stub for the lights"""
+    h = Hull(11.2, 2.85, 0.78, 0.42, 'round', ('point', 'transom'), (0.42, 0.08), sw=0.78, fine=2.0)
+    m = Mesh(); loft(m, h, 32 if not lod else 10, 9 if not lod else 4, inner=not lod, stripe=(-0.2, -0.06), lod=lod)
+    foredeck(m, h, 0.62, SA(0.5) if lod else wood(0.5, 0.36, 0.22))
+    # the pilot's station aft: a raised box with the wheel, the engine box under it
+    m.box((-4.35, 0, 0.62), (0.75, 1.05, 0.22), SC(0.4))
+    if lod: return m, h, {}
+    floor(m, h, 0.3, -0.85, 0.62, wood(0.42, 0.33, 0.22))                 # the cargo floor, low
+    m.box((-3.4, 0, 1.05), (0.12, 0.45, 0.22), SA(0.6))                   # wheel stand
+    m.tube([(-3.27 + 0.0, 0.22 * math.cos(a), 1.32 + 0.22 * math.sin(a)) for a in [2 * math.pi * k / 14 for k in range(15)]], 0.018, BLACK, segs=4, caps=False)
+    m.cyl((-3.4, 0, 1.25), (-3.27, 0, 1.32), 0.02, BLACK, segs=5)
+    # crane: column, boom, hook
+    m.cyl((-2.6, 0.9, 0.4), (-2.6, 0.9, 2.0), 0.08, col(0.85, 0.6, 0.12, 0.5), segs=8)
+    m.cyl((-2.6, 0.9, 1.95), (-0.4, 0.2, 2.3), 0.055, col(0.85, 0.6, 0.12, 0.5), segs=6)
+    m.cyl((-0.4, 0.2, 2.3), (-0.4, 0.2, 1.2), 0.008, BLACK, segs=3)
+    m.cyl((-4.9, 0, 0.8), (-4.9, 0, 2.6), 0.035, wood(0.4, 0.28, 0.16), segs=6)
+    rubrail(m, h, RUBBER, r=0.05)
+    return m, h, {'reg': (0.62, 0.55), 'cargo': (0.05, 0.3), 'nav': (-0.88, 2.6), 'cleats': (0.85, -0.9)}
+
 BASES = [('gondola', gondola, 'wood', 'row', []), ('sandolo', sandolo, 'wood', 'row', [0, 0, 0, 2.5, 4, 6]),
          ('sciopon', sciopon, 'wood', 'row', [0, 0, 2.5, 4]), ('dinghy', dinghy, 'plastic', 'row', [0, 0, 2.5, 4]),
          ('barchino', barchino, 'plastic', 'outboard', [9.9, 15, 20, 25, 40]), ('topa', topa, 'wood', 'outboard', [0, 0, 25, 40, 60]),
@@ -646,7 +667,7 @@ BASES = [('gondola', gondola, 'wood', 'row', []), ('sandolo', sandolo, 'wood', '
          ('cruiser', cruiser, 'plastic', 'outboard', [115, 150, 200]), ('barge', barge, 'steel', 'inboard', []),
          ('puparin', puparin, 'wood', 'row', [0, 0, 0, 2.5]), ('caorlina', caorlina, 'wood', 'row', [0, 0, 15, 25]),
          ('bragozzo', bragozzo, 'wood', 'inboard', []), ('lancia', lancia, 'plastic', 'outboard', [60, 90, 115, 150]),
-         ('passera', passera, 'plastic', 'outboard', [4, 6, 9.9, 15])]
+         ('passera', passera, 'plastic', 'outboard', [4, 6, 9.9, 15]), ('mototopo', mototopo, 'wood', 'inboard', [])]
 HP_LIST = [2.5, 4, 6, 9.9, 15, 20, 25, 40, 60, 90, 115, 150, 200]
 COWLS = [('black', (0.04, 0.04, 0.045), (1, 1, 1)), ('grey', (0.55, 0.57, 0.6), (0.05, 0.05, 0.05)), ('white', (0.86, 0.87, 0.86), (0.08, 0.1, 0.2))]
 
@@ -704,6 +725,7 @@ PALETTES = {
     'caorlina': [((0.4, 0.26, 0.14), -1), ((0.86, 0.85, 0.8), 0.4), ((0.15, 0.3, 0.45), 0.4), ((0.6, 0.16, 0.12), 0.4), ((0.25, 0.4, 0.28), 0.4)],
     'bragozzo': [((0.45, 0.22, 0.1), -1), ((0.7, 0.14, 0.1), 0.5), ((0.15, 0.28, 0.5), 0.5), ((0.9, 0.78, 0.2), 0.5), ((0.2, 0.42, 0.3), 0.5), ((0.86, 0.85, 0.8), 0.5)],
     'lancia': [((0.9, 0.91, 0.9), 0.7), ((0.12, 0.25, 0.48), 0.7), ((0.75, 0.15, 0.1), 0.7), ((0.18, 0.2, 0.22), 0.7), ((0.9, 0.7, 0.15), 0.7), ((0.2, 0.4, 0.28), 0.7)],
+    'mototopo': [((0.45, 0.25, 0.12), -1), ((0.86, 0.85, 0.8), 0.4), ((0.15, 0.3, 0.22), 0.4), ((0.2, 0.25, 0.4), 0.4), ((0.55, 0.15, 0.1), 0.4), ((0.3, 0.3, 0.32), 0.4)],
     'passera': [((0.9, 0.91, 0.9), 0.7), ((0.68, 0.8, 0.88), 0.7), ((0.12, 0.25, 0.48), 0.7), ((0.75, 0.15, 0.1), 0.7), ((0.95, 0.8, 0.2), 0.7)],
 }
 STRIPES = [(0.7, 0.1, 0.08), (0.1, 0.2, 0.45), (0.15, 0.4, 0.25), (0.05, 0.05, 0.05), (0.85, 0.65, 0.15), (0.55, 0.75, 0.85),
@@ -713,11 +735,64 @@ CANVAS = [(0.1, 0.2, 0.45), (0.12, 0.3, 0.22), (0.45, 0.46, 0.47), (0.08, 0.1, 0
           (0.7, 0.55, 0.3), (0.15, 0.35, 0.42)]
 CUSHIONS = [(0.42, 0.05, 0.06), (0.08, 0.08, 0.1), (0.8, 0.78, 0.72), (0.1, 0.2, 0.4)]
 GONDOLA_CUSHIONS = [(0.38, 0.03, 0.05), (0.5, 0.06, 0.06), (0.06, 0.05, 0.06), (0.45, 0.32, 0.08)]
-# 362 moored variants: 282 of the first ten hulls (122 before) and 80 of the five new ones
+# 386 variants: 282 of the first ten hulls (122 before), 80 of the five added next, 24 mototopi
 COUNTS = {'gondola': 24, 'sandolo': 34, 'sciopon': 24, 'dinghy': 24, 'barchino': 44, 'topa': 38, 'motoscafo': 20, 'rib': 30, 'cruiser': 24, 'barge': 20,
-          'puparin': 14, 'caorlina': 14, 'bragozzo': 12, 'lancia': 20, 'passera': 20}
+          'puparin': 14, 'caorlina': 14, 'bragozzo': 12, 'lancia': 20, 'passera': 20, 'mototopo': 24}
 
 def fmt(a): return '%g,%g,%g,%g' % a
+
+def deck_cap(h):
+    """an invisible lid over the open hull, a little below the sheer: drawn into the depth buffer only, after the boat
+    and before the water, so the water (flat, or rising in a wave) never shows inside a boat"""
+    m = Mesh()
+    z = h.D * 0.72
+    def half(f):
+        prev = h.section(f, 0)
+        for k in range(1, 40):
+            p = h.section(f, k / 39)
+            if (prev[2] - z) * (p[2] - z) <= 0 and p[2] != prev[2]:
+                u = (z - prev[2]) / (p[2] - prev[2]); return max(prev[1] + (p[1] - prev[1]) * u, 0.0)
+            prev = p
+        return 0.0
+    fs = [-1 + 2 * i / 30 for i in range(31)]
+    for a, b in zip(fs[:-1], fs[1:]):
+        wa, wb = half(a), half(b)
+        if wa <= 0 and wb <= 0: continue
+        xa, xb = h.L / 2 * a, h.L / 2 * b
+        m.quad((xa, -wa + h.yoff(a), z), (xb, -wb + h.yoff(b), z), (xb, wb + h.yoff(b), z), (xa, wa + h.yoff(a), z), col(0, 0, 0, 0))
+    return m
+
+def person(pose):
+    """a simple person, origin at the feet, facing +X. Paint slots: A shirt, B trousers, C skin, D hair.
+    pose: 'stand' (driving, rowing) or 'sit' (z = 0 is the seat level, legs forward)"""
+    m = Mesh()
+    sit = pose == 'sit'
+    hip = 0.0 if sit else 0.88
+    if sit:
+        for s in (1, -1):
+            m.tube([(0.02, s * 0.1, 0.05), (0.42, s * 0.1, 0.05), (0.45, s * 0.1, -0.38)], [0.07, 0.065, 0.055], SB(0.2), segs=6)
+            m.box((0.5, s * 0.1, -0.42), (0.11, 0.05, 0.035), BLACK)
+    else:
+        for s in (1, -1):
+            m.tube([(0.0, s * 0.1, hip), (0.02, s * 0.1, 0.45), (0.0, s * 0.1, 0.06)], [0.075, 0.065, 0.055], SB(0.2), segs=6)
+            m.box((0.06, s * 0.1, 0.035), (0.12, 0.05, 0.035), BLACK)
+    # torso (slightly tapered), shoulders, arms forward to the helm / oar
+    m.tube([(0, 0, hip - 0.02), (0, 0, hip + 0.3), (0, 0, hip + 0.55)], [(0.15), (0.16), (0.17)], SA(0.15), segs=8)
+    for s in (1, -1):
+        m.tube([(0.0, s * 0.2, hip + 0.52), (0.16, s * 0.22, hip + 0.3), (0.38, s * 0.16, hip + 0.28)], [0.05, 0.045, 0.04], SA(0.15), segs=5)
+        m.cyl((0.38, s * 0.16, hip + 0.28), (0.45, s * 0.15, hip + 0.28), 0.04, SC(0.2), segs=5)
+    m.cyl((0, 0, hip + 0.55), (0, 0, hip + 0.64), 0.05, SC(0.2), segs=6)
+    # head: a lofted ball, hair cap on the back and top
+    rings = 7
+    for i in range(rings):
+        a0 = math.pi * i / rings - math.pi / 2; a1 = math.pi * (i + 1) / rings - math.pi / 2
+        for j in range(10):
+            b0 = 2 * math.pi * j / 10; b1 = 2 * math.pi * (j + 1) / 10
+            def P(a, b): return (0.1 * math.cos(a) * math.cos(b), 0.085 * math.cos(a) * math.sin(b), hip + 0.75 + 0.115 * math.sin(a))
+            def N(a, b): return (math.cos(a) * math.cos(b), math.cos(a) * math.sin(b), math.sin(a))
+            hair = (a0 + a1) / 2 > 0.15 or ((a0 + a1) / 2 > -0.4 and math.cos((b0 + b1) / 2) < -0.2)
+            m.squad((P(a0, b0), P(a0, b1), P(a1, b1), P(a1, b0)), (N(a0, b0), N(a0, b1), N(a1, b1), N(a1, b0)), SD(0.1) if hair else SC(0.2))
+    return m
 
 def build_catalog(out):
     os.makedirs(os.path.join(out, 'parts'), exist_ok=True)
@@ -740,11 +815,13 @@ def build_catalog(out):
     for i in range(3): save('crates_%d' % i, crates(6 + 3 * i, 40 + i))
     eb = Mesh(); eb.box((0, 0, 0.28), (0.55, 0.45, 0.28), SC(0.4)); eb.box((0, 0, 0.57), (0.57, 0.47, 0.02), wood(0.5, 0.35, 0.2)); save('enginebox', eb)
     for bl in (2.0, 2.4): save('bimini_%g' % bl, bimini(bl, 1.7, 1.25)); save('bimini_fold_%g' % bl, bimini(bl, 1.7, 1.25, True))
+    save('person_stand', person('stand')); save('person_sit', person('sit'))
     hulls = {}
     for name, fn, mat, prop, hps in BASES:
         m, h, ex = fn(); save('hull_' + name, m)
         lm, _, _ = fn(lod=True); save('hull_' + name + '_lod', lm)
         save('cover_' + name, cover(h, 0.14 if name in ('gondola', 'sandolo', 'sciopon') else 0.2))
+        save('deck_' + name, deck_cap(h))
         hulls[name] = (h, ex)
     # ---- variants
     lines = ['# id base length beam material(plastic|wood|rubber|steel) propulsion hp | paints A..F (m,r,g,b) | parts: name@x,y,z,yaw,pitch']
@@ -780,7 +857,7 @@ def build_catalog(out):
                     cname = r.choice(COWLS)[0]
                     tilt = 1.15 if r.random() < 0.45 else 0.0          # many moored boats keep the leg up
                     parts.append('ob_%g_%s@%.3f,%.3f,%.3f,0,%.3f' % (hp, cname, mx, 0, mz, tilt))
-            if prop == 'inboard': hp = {'motoscafo': r.choice([220, 260, 300]), 'barge': r.choice([90, 120, 150]), 'bragozzo': r.choice([40, 60, 80])}[name]
+            if prop == 'inboard': hp = {'motoscafo': r.choice([220, 260, 300]), 'barge': r.choice([90, 120, 150]), 'bragozzo': r.choice([40, 60, 80]), 'mototopo': r.choice([90, 120, 160])}[name]
             if name == 'topa' and hp == 0:
                 hp = r.choice([30, 40, 50]); bx, bz = ex['enginebox']; parts.append('enginebox@%.3f,0,%.3f,0,0' % (bx * L2, bz))
             if 'console' in ex and not covered and (name == 'rib' or r.random() < 0.55):

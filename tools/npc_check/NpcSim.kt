@@ -21,6 +21,7 @@ fun main(args: Array<String>) {
     var t = 0f
     var minGap = Float.MAX_VALUE; var contacts = 0; var npcContacts = 0; var maxActive = 0; var yieldFrames = 0; var stuck = 0
     val stoppedT = HashMap<Int, Float>()
+    val lastSign = HashMap<Int, Int>(); var flips = 0; var npcSec = 0f; var speedSum = 0f
     // the player steers toward the nearest NPC (to provoke them), at 6 m/s, along open water
     var ph = 0f
     val steps = (args.getOrNull(0)?.toInt() ?: 240) * 30
@@ -63,9 +64,13 @@ fun main(args: Array<String>) {
             if (n.speed < 0.2f && n.state == NpcBoats.CRUISING) { stoppedT[n.id] = (stoppedT[n.id] ?: 0f) + dt } else stoppedT[n.id] = 0f
             for (o in act) if (o.id > n.id && obbGap(n.x, n.y, n.heading, n.halfLen, n.halfBeam, o.x, o.y, o.heading, o.halfLen, o.halfBeam) < 0f) npcContacts++
             if (world.solid(n.x, n.y) > 0.5f) stuck++
+            if (n.state == NpcBoats.CRUISING) { npcSec += dt; speedSum += n.speed * dt
+                val sg = if (n.yawRate > 0.04f) 1 else if (n.yawRate < -0.04f) -1 else 0
+                if (sg != 0) { val l = lastSign[n.id] ?: 0; if (l != 0 && l != sg) flips++; lastSign[n.id] = sg } }
         }
     }
     val longStops = stoppedT.values.count { it > 20f }
+    println("zig-zag: %.1f steering reversals per boat-minute, mean speed %.1f m/s".format(flips / max(npcSec / 60f, 1e-3f), speedSum / max(npcSec, 1e-3f)))
     println("simulated %.0f s: max boats on the water %d, closest gap to the player %.1f m, frames touching the player %d, NPC-NPC overlaps %d, frames giving way %d, boats on land %d, stopped >20 s %d"
         .format(t, maxActive, minGap, contacts, npcContacts, yieldFrames, stuck, longStops))
     val bases = npc.npcs.groupBy { it.variant.base }.mapValues { it.value.size }

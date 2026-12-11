@@ -12,7 +12,9 @@ class RoutePlanner(private val world: WorldMap) {
     private val baseCell = 5f
 
     /** world-space polyline (x0, y0, x1, y1, ...) from (sx, sy) to (tx, ty), or null if unreachable */
-    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f): FloatArray? {
+    /** blocked: extra solid boxes (x, y, rotation, half length, half width) the route must keep out of, with a margin
+     *  (vaporetto pontoons, piers): the NPC boats plan round them */
+    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList()): FloatArray? {
         val margin = 550f
         val x0 = min(sx, tx) - margin; val y0 = min(sy, ty) - margin
         // long trips (the Lido, Murano...) don't fit a 5 m grid: the cell grows so start and goal are always on it
@@ -26,6 +28,15 @@ class RoutePlanner(private val world: WorldMap) {
         for (j in 0 until ny) for (i in 0 until nx) {
             val x = x0 + (i + 0.5f) * cell; val y = y0 + (j + 0.5f) * cell
             water[j * nx + i] = world.solid(x, y) < 0.35f && world.marsh(x, y) < 0.5f
+        }
+        for (b in blocked) {
+            val c = cos(b[2]); val sn = sin(b[2]); val r = hypot(b[3], b[4]) + 2f
+            val i0 = ((b[0] - r - x0) / cell).toInt().coerceIn(0, nx - 1); val i1 = ((b[0] + r - x0) / cell).toInt().coerceIn(0, nx - 1)
+            val j0 = ((b[1] - r - y0) / cell).toInt().coerceIn(0, ny - 1); val j1 = ((b[1] + r - y0) / cell).toInt().coerceIn(0, ny - 1)
+            for (j in j0..j1) for (i in i0..i1) {
+                val dx = x0 + (i + 0.5f) * cell - b[0]; val dy = y0 + (j + 0.5f) * cell - b[1]
+                if (abs(dx * c + dy * sn) < b[3] + 1.5f && abs(-dx * sn + dy * c) < b[4] + 1.5f) water[j * nx + i] = false
+            }
         }
         // distance to the bank in cells (BFS from every land cell), capped
         val clear = ShortArray(n) { if (water[it]) Short.MAX_VALUE else 0 }
