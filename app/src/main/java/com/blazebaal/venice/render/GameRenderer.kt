@@ -256,6 +256,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     companion object {
         const val ROUTES = "Le rotte dei vaporetti"
+        /** the multiplayer room (tools/play, deployed as the venice-play worker) */
+        const val ONLINE_URL = "wss://venice-play.perlospam696.workers.dev/room/venezia/ws"
         /** metres a chunk's detail may stick out past its square */
         const val BOX_MARGIN = 24f
         /** Realistica: the full facade shader within this distance (m), the light one beyond */
@@ -310,6 +312,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the NPC boats, simulated on their own thread at 30 Hz (core/NpcRunner); this frame's interpolated view */
     private var npcBoats: NpcRunner? = null
     private val npcPoses = ArrayList<FloatArray>(); private val npcIds = ArrayList<Int>(); private val npcSizes = ArrayList<FloatArray>()
+    // ---- multiplayer (core/net, tools/play): the link, the other players as they are drawn this frame
+    private var net: com.blazebaal.venice.core.net.NetSession? = null
+    private val remotes = ArrayList<Pair<Int, FloatArray>>()
+    private val netNpcs = ArrayList<Pair<Int, FloatArray>>()
+    private val remoteModel = FloatArray(16)
     private var npcHour = 12; private var npcHourT = 0f
     private lateinit var live: LiveBoats
     private val fleetMeshes = arrayOfNulls<Mesh>(4); private val fleetLod = arrayOfNulls<Mesh>(4)
@@ -1568,13 +1575,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             npcHourT -= dt
             if (npcHourT <= 0f) { npcHourT = 30f; npcHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
             nb.target = if (Settings.simple) 7 else 12
-            nb.paused = paused
+            nb.paused = paused || (net?.let { it.online && !it.isHost } ?: false)     // online, not the host: the room's NPCs
             nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored)
             if (boat.impact > 1f) nb.rammed(boat.x, boat.y)
             nb.sample(System.nanoTime(), npcPoses, npcIds, npcSizes)
             moored?.traffic = ArrayList(npcPoses)
             Obstacles.npc = nb.boxes()
         }
+        updateNet()
         gulls?.let { gl ->
             val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVec() else floatArrayOf(2.5f, 1.2f)
             gl.update(if (paused) 0f else dt, camX, camY, boat.x, boat.y, abs(boat.surge), ((0.11f - boat.waveAmp) / 0.075f).coerceIn(0f, 1f), w[0], w[1], LiveBoats.audio)
@@ -1956,6 +1964,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             glassMesh?.draw()
             glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
         }
+        if (remotes.isNotEmpty()) drawRemotes()
     }
     /** distance from the camera to the nearest point of a chunk's square (0 inside it). Detail and vegetation fade
      *  out completely at their distance (dithered discard in the shader), so a chunk whose square is entirely past
@@ -2264,11 +2273,67 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glDepthMask(true); glDisable(GL_BLEND)
     }
 
+    /** Multiplayer, every frame: start or stop the link with the setting, send this boat, and take the others (and,
+     *  unless this phone is the room's host, the NPC boats) from the room, interpolated. The host runs the NPCs here
+     *  as in single player and sends them up. */
+    private fun updateNet() {
+        val Online = com.blazebaal.venice.core.net.Online
+        if (Settings.online && net == null) net = com.blazebaal.venice.core.net.NetSession(ONLINE_URL, Settings.playerName).also { it.start() }
+        if (!Settings.online && net != null) { net?.stop(); net = null; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento" }
+        val n = net ?: return
+        Online.status = when {
+            n.online -> "Online · ${n.names.size} in Venezia" + (if (n.isHost) " · le barche le muove il tuo telefono" else "") + " · ${n.rttMs.roundToInt()} ms"
+            n.status.startsWith("connecting") -> "Mi collego..."
+            else -> "Non raggiungibile, riprovo (${n.status.removePrefix("offline: ").take(40)})"
+        }
+        n.state(boat.x, boat.y, boat.z, boat.heading, boat.pitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else 0)
+        if (!n.online) { remotes.clear(); npcBoats?.paused = false; return }
+        val rt = n.renderTime()
+        n.players.sample(rt, remotes)
+        val cat = moored?.catalog
+        if (n.isHost) {
+            npcBoats?.paused = false
+            n.npcsOut(npcIds, npcPoses)
+        } else {
+            // the NPCs are the host's: ours rest, the room's are drawn and collided with
+            n.npcs.sample(rt, netNpcs)
+            npcPoses.clear(); npcIds.clear(); npcSizes.clear()
+            val boxes = ArrayList<FloatArray>()
+            for ((id, p) in netNpcs) {
+                if (p.size < 6) continue
+                val v = cat?.variants?.getOrNull(p[3].toInt()) ?: continue
+                npcPoses.add(p); npcIds.add(100000 + id); npcSizes.add(floatArrayOf(v.len / 2, v.beam))
+                if (abs(p[0] - boat.x) < 150f && abs(p[1] - boat.y) < 150f) boxes.add(floatArrayOf(p[0], p[1], p[2], v.len / 2 * 0.94f, v.beam / 2, v.hitKind.toFloat()))
+            }
+            moored?.traffic = ArrayList(npcPoses)
+            Obstacles.npc = boxes
+        }
+        // the other players' boats are solid too
+        if (remotes.isNotEmpty()) Obstacles.npc = Obstacles.npc + remotes.map { (_, s) -> floatArrayOf(s[0], s[1], s[3], Boat.HALF_LEN, Boat.HALF_BEAM, 5f) }
+    }
+
+    /** the other players' boats: the same model as ours, its outboard tilted by their trim */
+    private fun drawRemotes() {
+        for ((_, s) in remotes) {
+            if (s[9] > 0.5f) continue                               // wrecked: nothing to draw for now
+            if (hypot(s[0] - camX, s[1] - camY) > drawDist || !sphereVisible(s[0], s[1], 1f, 6f)) continue
+            var m = Mat4.translation(s[0], s[1], s[2])
+            m = Mat4.mul(m, Mat4.rotZ(s[3])); m = Mat4.mul(m, Mat4.rotY(-s[4])); m = Mat4.mul(m, Mat4.rotX(s[5]))
+            val sc = Mat4.identity(); sc[0] = Boat.SCALE; sc[5] = Boat.SCALE; sc[10] = Boat.SCALE
+            m = Mat4.mul(m, sc); Mat4.mul(m, Mat4.translation(-2.22f, 0f, 0f), remoteModel)
+            generic.mat4("uModel", remoteModel)
+            glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + s[7] * 0.4f, 1f)
+            bodyMesh?.draw(); cowlMesh?.draw(); glassMesh?.draw()
+        }
+        glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
+    }
+
     /** pre-baked wakes (render/WakeDecals): every NPC boat, and the player's boat in Semplice with its water column */
     private fun drawWakeDecals(vp: FloatArray) {
         val p = decalP ?: return
         decals.begin()
         for (i in npcPoses.indices) { val q = npcPoses[i]; if (hypot(q[0] - camX, q[1] - camY) < 300f) decals.boat(npcIds[i], q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], boat.time) }
+        for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 300f) decals.boat(200000 + id, q[0], q[1], q[3], q[6], Boat.HALF_LEN, Boat.HALF_BEAM * 2f, boat.time)
         if (Settings.simple && !exploded) {
             decals.boat(-1, boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, boat.time)
             decals.playerSpray(boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, boat.speedKmh(), Controls.trimPct / 100f, camX, camY, boat.time)

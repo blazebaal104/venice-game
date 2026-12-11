@@ -1,0 +1,12 @@
+# GTACTV multiplayer rooms: deploy as "venice-play" (the game connects to venice-play.<account>.workers.dev)
+name = "venice-play"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[[durable_objects.bindings]]
+name = "PLAY"
+class_name = "PlayRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PlayRoom"]

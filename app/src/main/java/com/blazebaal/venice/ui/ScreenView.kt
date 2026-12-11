@@ -552,6 +552,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         com.blazebaal.venice.live.Vaporetti.enabled = Settings.liveVaporetti
         ink.label(com.blazebaal.venice.live.Vaporetti.status, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 26 * dp
         ink.label("Dati: ACTV S.p.A., open data GTFS / GTFS-Realtime (Comune di Venezia), aggiornati ogni 15 secondi.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed)
+        y += 34 * dp
+        y = section(x, y, "ONLINE · IN PROVA")
+        Settings.online = gui.toggle(row(x, y, w, "Gioca online", "Nella stessa Venezia degli altri giocatori, come ${Settings.playerName}"), Settings.online); y += ROW
+        ink.label(com.blazebaal.venice.core.net.Online.status, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 26 * dp
         return y + 34 * dp
     }
 

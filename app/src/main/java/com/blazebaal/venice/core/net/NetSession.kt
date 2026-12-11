@@ -1,0 +1,174 @@
+// One player's link to a multiplayer room (tools/play/worker.js): connects and reconnects, keeps a clock in step with
+// the server, sends this player's boat 15 times a second (and, when this phone is the host, the NPC boats 10 times a
+// second), and keeps what the others send in interpolation buffers, drawn INTERP_MS in the past so there is always a
+// snapshot on either side. Its own thread; the render thread calls state() / npcs() / remote() / sample().
+package com.blazebaal.venice.core.net
+
+import kotlin.math.*
+
+class NetSession(private val url: String, @Volatile var name: String) {
+    companion object {
+        const val SEND_HZ = 15; const val NPC_HZ = 10
+        /** how far in the past the others are drawn (ms): two snapshots at 15 Hz plus some jitter */
+        const val INTERP_MS = 160.0
+    }
+
+    @Volatile var status = "offline"; private set
+    @Volatile var myId = -1; private set
+    @Volatile var hostId = -1; private set
+    val isHost get() = myId >= 0 && myId == hostId
+    val online get() = myId >= 0 && ws?.open == true
+    @Volatile var names: Map<Int, String> = emptyMap(); private set
+    /** round trip to the server (ms), and server clock = local clock + offset */
+    @Volatile var rttMs = 0.0; private set
+    @Volatile private var offsetMs = 0.0
+    private var offsetN = 0
+
+    @Volatile private var ws: WsClient? = null
+    @Volatile private var running = false
+    private val myState = FloatArray(Protocol.STATE_F)
+    @Volatile private var myStateSet = false
+    @Volatile private var npcOut: Pair<List<Int>, List<FloatArray>>? = null
+
+    val players = Interp(Protocol.STATE_F)
+    val npcs = Interp(0).apply { angleAt = 2 }
+
+    fun start() {
+        if (running) return
+        running = true
+        Thread({ loop() }, "net-session").apply { isDaemon = true; start() }
+    }
+    fun stop() { running = false; ws?.close(); ws = null; myId = -1; status = "offline" }
+
+    /** the server's clock now (ms) */
+    fun serverNow(): Double = System.nanoTime() / 1e6 + offsetMs
+
+    /** this player's boat, from the render thread every frame */
+    fun state(x: Float, y: Float, z: Float, heading: Float, pitch: Float, roll: Float, speed: Float, trim: Float, throttle: Float, flags: Int) {
+        synchronized(myState) {
+            myState[0] = x; myState[1] = y; myState[2] = z; myState[3] = heading; myState[4] = pitch; myState[5] = roll
+            myState[6] = speed; myState[7] = trim; myState[8] = throttle; myState[9] = flags.toFloat()
+        }
+        myStateSet = true
+    }
+
+    /** the host's NPC boats (ids and NpcBoats poses), from the render thread */
+    fun npcsOut(ids: List<Int>, poses: List<FloatArray>) { npcOut = ArrayList(ids) to poses.map { it.copyOf() } }
+
+    private fun loop() {
+        var backoff = 1000L
+        while (running) {
+            try {
+                status = "connecting"
+                val c = WsClient(url, ::onMessage) { why -> status = "offline: $why"; myId = -1 }
+                c.connect()
+                ws = c
+                c.send(Protocol.hello(name))
+                backoff = 1000L
+                var nextState = 0L; var nextNpc = 0L; var nextPing = 0L; var sentName = name
+                while (running && c.open) {
+                    val now = System.nanoTime()
+                    if (now >= nextPing) { nextPing = now + (if (offsetN < 5) 300_000_000L else 2_000_000_000L); c.send(Protocol.ping(now / 1e6)) }
+                    if (myId >= 0 && myStateSet && now >= nextState) {
+                        nextState = now + 1_000_000_000L / SEND_HZ
+                        val s = synchronized(myState) { myState.copyOf() }
+                        c.send(Protocol.state(s))
+                    }
+                    if (isHost && now >= nextNpc) {
+                        nextNpc = now + 1_000_000_000L / NPC_HZ
+                        npcOut?.let { (ids, ps) -> c.send(Protocol.npcs(ids, ps)) }
+                    }
+                    if (name != sentName) { sentName = name; c.send(Protocol.name(name)) }
+                    Thread.sleep(5)
+                }
+            } catch (e: InterruptedException) { break } catch (e: Exception) { status = "offline: ${e.message}" }
+            myId = -1; ws?.close(); ws = null
+            if (!running) break
+            try { Thread.sleep(backoff) } catch (_: InterruptedException) { break }
+            backoff = min(backoff * 2, 30_000L)
+        }
+    }
+
+    private fun onMessage(b: ByteArray) {
+        when (val m = Protocol.read(b)) {
+            is Protocol.Msg.Welcome -> { myId = m.id; hostId = m.host; status = "online"; players.clear(); npcs.clear(); adjustClock(m.serverMs, 0.0) }
+            is Protocol.Msg.Pong -> {
+                val now = System.nanoTime() / 1e6
+                val rtt = now - m.clientMs
+                rttMs = if (rttMs == 0.0) rtt else rttMs * 0.8 + rtt * 0.2
+                adjustClock(m.serverMs + rtt / 2, now)
+            }
+            is Protocol.Msg.Snap -> {
+                for (i in m.ids.indices) if (m.ids[i] != myId) players.push(m.ids[i], m.serverMs, m.states[i])
+                players.keepOnly(m.ids.toSet(), m.serverMs)
+            }
+            is Protocol.Msg.Npcs -> if (!isHost) { for (i in m.ids.indices) npcs.push(m.ids[i], m.serverMs, m.poses[i]); npcs.keepOnly(m.ids.toSet(), m.serverMs) }
+            is Protocol.Msg.Host -> { hostId = m.id; npcs.clear() }
+            is Protocol.Msg.Left -> players.remove(m.id)
+            is Protocol.Msg.Names -> names = m.names
+            Protocol.Msg.Full -> { status = "room full"; ws?.close() }
+            null -> {}
+        }
+    }
+
+    /** server time `serverMs` happened at local `localMs` (0 = now): smooth the offset, the first few samples count more */
+    private fun adjustClock(serverMs: Double, localMs: Double) {
+        val local = if (localMs == 0.0) System.nanoTime() / 1e6 else localMs
+        val off = serverMs - local
+        offsetN++
+        offsetMs = if (offsetN <= 1) off else offsetMs + (off - offsetMs) * (if (offsetN < 6) 0.5 else 0.1)
+    }
+
+    /** where the others are to be drawn now */
+    fun renderTime() = serverNow() - INTERP_MS
+}
+
+/** Snapshot interpolation: per entity id, the last few timed samples; sample(t) blends the two around t (angles at
+ *  index 2 or 3, see angleAt, the short way round), holds the newest a little past it, then drops stale ones. */
+class Interp(private val fixedLen: Int) {
+    private class E { val t = DoubleArray(8); val v = arrayOfNulls<FloatArray>(8); var n = 0; var head = 0; var lastSeen = 0.0 }
+    private val ents = HashMap<Int, E>()
+    /** which float of a sample is a heading (blended the short way round) */
+    var angleAt = 3
+
+    @Synchronized fun push(id: Int, t: Double, v: FloatArray) {
+        val e = ents.getOrPut(id) { E() }
+        if (e.n > 0 && t <= e.t[(e.head + 7) % 8]) return             // late or repeated
+        e.t[e.head] = t; e.v[e.head] = v; e.head = (e.head + 1) % 8; e.n = min(8, e.n + 1); e.lastSeen = t
+    }
+    @Synchronized fun remove(id: Int) { ents.remove(id) }
+    @Synchronized fun clear() { ents.clear() }
+    @Synchronized fun keepOnly(ids: Set<Int>, t: Double) { ents.keys.retainAll { it in ids || t - (ents[it]?.lastSeen ?: 0.0) < 1500.0 } }
+
+    /** every entity as it was at time t: out gets (id, values) */
+    @Synchronized fun sample(t: Double, out: MutableList<Pair<Int, FloatArray>>) {
+        out.clear()
+        for ((id, e) in ents) {
+            if (e.n == 0) continue
+            // newest sample at or before t, and the one after
+            var a = -1; var b = -1
+            for (k in 0 until e.n) {
+                val i = (e.head - 1 - k + 16) % 8
+                if (e.t[i] <= t) { a = i; b = if (k > 0) (e.head - k + 16) % 8 else -1; break }
+            }
+            val r: FloatArray = when {
+                a < 0 -> e.v[(e.head - e.n + 16) % 8]!!.copyOf()                       // all newer than t: the oldest
+                b < 0 -> { if (t - e.t[a] > 1000.0) continue; e.v[a]!!.copyOf() }      // nothing newer: hold the last (up to 1 s)
+                else -> {
+                    val va = e.v[a]!!; val vb = e.v[b]!!
+                    val f = ((t - e.t[a]) / max(e.t[b] - e.t[a], 1e-3)).toFloat().coerceIn(0f, 1f)
+                    if (va.size != vb.size) vb.copyOf() else FloatArray(va.size) { k ->
+                        if (k == angleAt) { var d = vb[k] - va[k]; while (d > PI) d -= (2 * PI).toFloat(); while (d < -PI) d += (2 * PI).toFloat(); va[k] + d * f }
+                        else va[k] + (vb[k] - va[k]) * f
+                    }
+                }
+            }
+            out.add(id to r)
+        }
+    }
+}
+
+/** what the settings page shows about the multiplayer link */
+object Online {
+    @Volatile var status = "Spento"
+}
