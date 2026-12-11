@@ -100,14 +100,14 @@ object SelfTest {
         // the water a boat makes, photographed in the Canale della Giudecca (wide, straight, east-west): slow, on the
         // plane, trimmed right out (porpoising), and coasting to a stop (the foam must fade, not blink out)
         fun wake(tag: String) {
-            l += Step("scia-lenta-$tag", 60f, { Controls.trimPct = 30; val p = at(45.4270, 12.3200); GameState.clearWaypoint(); helm(0f, 0f); go(p[0], p[1], 0.05f) }) {
+            l += Step("scia-lenta-$tag", 60f, { Controls.trimPct = 30; val p = at(45.42800, 12.32500); GameState.clearWaypoint(); helm(0f, 0f); go(p[0], p[1], 0.1f) }) {
                 helm(if (frames > 20) 0.22f else 0f, 0f)
                 if (frames == 120) shot("scia-lenta-$tag")
                 frames > 125
             }
             l += Step("scia-plano-$tag", 60f, { Controls.trimPct = 50 }) {
                 helm(1f, 0f)
-                if (boat.speedKmh() > 75f && shotAt == 0L) { shotAt = 1L; shot("scia-plano-$tag") }
+                if (frames > 30 && boat.speedKmh() > 75f && shotAt == 0L) { shotAt = 1L; shot("scia-plano-$tag") }
                 shotAt != 0L && frames > 8
             }
             l += Step("scia-trim100-$tag", 40f, { shotAt = 0L; Controls.trimPct = 100 }) {
@@ -117,7 +117,7 @@ object SelfTest {
             }
             l += Step("scia-ferma-$tag", 60f, { shotAt = 0L; Controls.trimPct = 30 }) {
                 helm(0f, 0f)
-                if (boat.speedKmh() < 4f && shotAt == 0L) { shotAt = 1L; shot("scia-ferma-$tag") }
+                if (frames > 20 && boat.speedKmh() < 4f && shotAt == 0L) { shotAt = 1L; shot("scia-ferma-$tag") }
                 shotAt != 0L && frames > 3
             }
         }

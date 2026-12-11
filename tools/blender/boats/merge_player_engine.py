@@ -44,10 +44,9 @@ for i in range(len(ob)):
     l = max(1e-6, (nx * nx + ny * ny + nz * nz) ** 0.5)
     ob[i, 0] = px; ob[i, 1] = py; ob[i, 3] = nx / l; ob[i, 4] = ny / l; ob[i, 5] = nz / l
 print('pre-compensated vertices nudged:', moved)
-# the cowl shell: the near-black upper cowl is the part the game can tear off (loader: colour (0.05, ., 0.06), x < 0)
+# the cowl shell (the part the game can tear off): the Yamaha-grey top cowl; the loader knows it by that colour
 tri = ob.reshape(-1, 3, 12)
-cowl = np.all(np.abs(tri[:, :, 8] + 1.45) < 0.01, axis=1) & np.all(np.abs(tri[:, :, 9] - 0.04) < 0.005, axis=1)
-tri[cowl, :, 9] = 0.05; tri[cowl, :, 10] = 0.05; tri[cowl, :, 11] = 0.06
+cowl = np.all(np.abs(tri[:, :, 9] - 0.5) < 0.006, axis=1) & np.all(np.abs(tri[:, :, 11] - 0.53) < 0.006, axis=1)
 ob = tri.reshape(-1, 12)
 out = np.concatenate([base, ob])
 wr(os.path.join(ASSETS, 'boat.mesh'), out)

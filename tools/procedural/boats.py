@@ -745,6 +745,17 @@ def decals(path, regs):
         tw = d.textlength(r, font=f)
         d.text((x + (CW - tw) / 2, y + 10), r, font=f, fill=(15, 15, 15))
         cells[('reg', r)] = (x / W, y / H, (x + CW) / W, (y + CH) / H)
+    # lettering for the service boats' sides (fleet50.LETTERING): the text on the livery's own colour
+    import fleet50
+    for key, txt, bg, fg in fleet50.LETTERING:
+        x, y = next_cell()
+        d.rectangle([x, y, x + CW - 1, y + CH - 1], fill=tuple(int(c ** (1 / 2.2) * 255) for c in bg))
+        sz = 46
+        while sz > 12 and d.textlength(txt, font=ImageFont.truetype(cond, sz)) > CW - 12: sz -= 1
+        f = ImageFont.truetype(cond, sz); tw = d.textlength(txt, font=f)
+        d.text((x + (CW - tw) / 2, y + (CH - sz * 1.15) / 2), txt, font=f, fill=tuple(int(c ** (1 / 2.2) * 255) for c in fg))
+        cells[('txt', key)] = (x / W, y / H, (x + CW) / W, (y + CH) / H)
+    assert slot[0] <= 112, 'decal atlas full'
     im.save(path)
     return cells
 
@@ -840,7 +851,7 @@ def person(pose):
 def build_catalog(out):
     os.makedirs(os.path.join(out, 'parts'), exist_ok=True)
     rnd = random.Random(1977)
-    regs = ['VE %d%s' % (rnd.randint(1000, 39999), rnd.choice(['', '', ' A', ' B', ' N'])) for _ in range(64)]
+    regs = ['VE %d%s' % (rnd.randint(1000, 39999), rnd.choice(['', '', ' A', ' B', ' N'])) for _ in range(56)]
     cells = decals(os.path.join(out, 'decals.png'), regs)
     tris = {}
     def save(name, m):
@@ -947,6 +958,7 @@ def build_catalog(out):
             vid += 1
     # the fifty models of fleet50.py (service, work, leisure and rowing boats), after the classic variants
     import fleet50
+    fleet50.CELLS.update(cells)
     lines += fleet50.build(save, regs, vid, cover, deck_cap)
     vid = len(lines) - 1
     open(os.path.join(out, 'catalog.txt'), 'w').write('\n'.join(lines) + '\n')
