@@ -1270,7 +1270,12 @@ void main() {
         float wk = 0.0;
         vec2 wuv = (aPos.xy - uWakeO.xy) / uWakeO.z;
         if (wuv.x > 0.0 && wuv.y > 0.0 && wuv.x < 1.0 && wuv.y < 1.0) { wk = textureLod(uWake, wuv, 0.0).r; if (isnan(wk) || isinf(wk)) wk = 0.0; wk = clamp(wk, -0.8, 0.8); }
-        wz = waveH(aPos.xy, uTime, uWaveAmp) * fade + max(wk, 0.0) + 0.10;
+        // the highest the water gets within a cell's reach of this point (the water mesh is straight between its own
+        // vertices, so the surface can be higher between ours than at them): the foam rides above that
+        vec2 q = aPos.xy;
+        float hw = waveH(q, uTime, uWaveAmp);
+        hw = max(max(hw, waveH(q + vec2(0.7, 0.0), uTime, uWaveAmp)), max(waveH(q - vec2(0.7, 0.0), uTime, uWaveAmp), max(waveH(q + vec2(0.0, 0.7), uTime, uWaveAmp), waveH(q - vec2(0.0, 0.7), uTime, uWaveAmp))));
+        wz = hw * fade + max(wk, 0.0) + 0.06 + 0.35 * uWaveAmp * fade;
     } else wz = 0.05;
     vW = vec3(aPos.xy, aPos.z + wz); vInfo = aInfo; gl_Position = uVP * vec4(vW, 1.0);
 }

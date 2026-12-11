@@ -44,7 +44,7 @@ class Effects {
             // buried and throws a lot of spray far forward; trimmed out, only the aft part of the hull is wet.
             sprayAcc += dt * min(spd * 24f + abs(b.vz) * 60f, 700f) * (1.35f - 0.7f * tOut)
             // porpoising: every time the bow slams back down it throws a burst of white water
-            if (b.porpoise > 0.25f && b.pitchRate < -0.25f) sprayAcc += dt * 900f * b.porpoise
+            if (b.porpoise > 0.25f) sprayAcc += dt * 1400f * b.porpoise * b.slam
             while (sprayAcc > 1f) {
                 sprayAcc -= 1f
                 val side = if (rnd.nextBoolean()) 1f else -1f

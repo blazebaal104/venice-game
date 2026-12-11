@@ -382,6 +382,24 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
                 else if (abs(b) < 0.5f && o.speed < n.speed) { laneShift = min(laneShift, -4f * u); speedMul = min(speedMul, (o.speed / max(n.speed, 0.1f)).coerceIn(0.3f, 1f)) }
             }
         }
+        // ---- the vaporetti (they move, so read live every frame, not from the half-second list): keep a gap behind one
+        // going the same way, wait for one coming head on, and move away from its side
+        for (o in Obstacles.boats) {
+            val ox = o[0] - n.x; val oy = o[1] - n.y
+            if (abs(ox) > 90f || abs(oy) > 90f) continue
+            val reachAll = 14f + abs(n.speed) * 3.2f + n.halfLen
+            var s = n.halfLen
+            var hitAt = -1f
+            while (s < reachAll) {
+                if (inBox(o, n.x + dx * s, n.y + dy * s, n.halfBeam + 1.6f)) { hitAt = s; break }
+                s += 2.5f
+            }
+            if (hitAt < 0f) continue
+            val gapNow = (hitAt - n.halfLen - 1.5f).coerceAtLeast(0f)
+            speedMul = min(speedMul, (gapNow / max(reachAll * 0.6f, 6f)).coerceIn(0f, 1f))
+            val b = angleDiff(atan2(oy, ox), n.heading)
+            laneShift = if (b >= 0f) min(laneShift, -(3.5f + n.halfBeam)) else max(laneShift, 3.5f + n.halfBeam)
+        }
         if (n.state == ANGRY) { speedMul = 0f; if (n.timer > 6f) n.state = CRUISING }
 
         // ---- the lane: moves over slowly (a few seconds), never past the bank
@@ -494,6 +512,12 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         val gNew = gap(nx, ny, n.heading, n.halfLen, n.halfBeam, px, py, playerH, playerHalfLen, playerHalfBeam)
         // 1.5 m: the capsules are rounder than the boxes the player's hull collides with (their corners stick out)
         if (gNew < 1.5f && gNew < gNow) return true
+        for (o in Obstacles.boats) {
+            if (abs(o[0] - nx) > 40f || abs(o[1] - ny) > 40f) continue
+            val a = gap(n.x, n.y, h0, n.halfLen, n.halfBeam, o[0], o[1], o[2], o[3], o[4])
+            val b = gap(nx, ny, n.heading, n.halfLen, n.halfBeam, o[0], o[1], o[2], o[3], o[4])
+            if (b < 1.2f && b < a) return true
+        }
         for (o in npcs) {
             if (o === n || o.state == PLANNING || abs(o.x - nx) > 30f || abs(o.y - ny) > 30f) continue
             val a = gap(n.x, n.y, h0, n.halfLen, n.halfBeam, o.x, o.y, o.heading, o.halfLen, o.halfBeam)

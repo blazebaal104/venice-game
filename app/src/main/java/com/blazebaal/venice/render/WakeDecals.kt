@@ -14,7 +14,7 @@ class WakeDecals {
     private class Track {
         val px = FloatArray(N); val py = FloatArray(N); var head = 0; var count = 0; var seen = 0f
     }
-    companion object { const val N = 48; const val STEP = 2.5f; const val F = 7; const val MAX_V = 24000; const val COLS = 6; const val SPRAY_V = 1200; const val NEAR_V = 6000 }
+    companion object { const val N = 48; const val STEP = 2.5f; const val F = 7; const val MAX_V = 24000; const val COLS = 6; const val SPRAY_V = 1200; const val NEAR_V = 20000 }
     private val tracks = HashMap<Int, Track>()
     val wake = FloatArray(MAX_V * F); var wakeN = 0; private set
     val spray = FloatArray(SPRAY_V * F); var sprayN = 0; private set
@@ -35,13 +35,21 @@ class WakeDecals {
         if (t.count == 0 || hypot(sx - t.px[t.head], sy - t.py[t.head]) > 40f) { t.count = 1; t.head = 0; t.px[0] = sx; t.py[0] = sy }
         else if (hypot(sx - t.px[t.head], sy - t.py[t.head]) > STEP) { t.head = (t.head + 1) % N; t.px[t.head] = sx; t.py[t.head] = sy; t.count = min(N, t.count + 1) }
         val sp = abs(speed)
-        if (sp < 0.5f) return
+        // fades in from a standstill (a hard cut at some tiny speed made the whole wake blink on and off)
+        val vis = smooth(0.08f, 1.8f, sp)
+        if (vis < 0.02f) return
         val f = (sp / max(top, 1f)).coerceIn(0f, 1.2f)
-        // the layers: small calm waves when slow; on the plane, white water and a long wake, narrower (high Froude)
-        val foam = if (planing) smooth(0.35f, 0.95f, f) else 0.25f * smooth(0.6f, 1f, f)
-        val amp = (sp / 4f).coerceIn(0.15f, 1f)
-        val len = if (planing && foam > 0f) (8f + sp * 3f + foam * sp * 2.5f).coerceAtMost(110f) else (6f + sp * 3.5f).coerceAtMost(30f)
-        val tanK = 0.354f * (1f - 0.45f * foam)
+        // each hull its own: a little wider or narrower, a little more or less lively
+        val rnd = ((id * 2654435761L.toInt()) ushr 8 and 255) / 255f
+        val vary = 0.9f + 0.22f * rnd
+        // the regimes: slow, a calm V of small waves; over the hump (a third of top speed) the bow wave and the stern
+        // wave are at their highest, the wake is wide and heavy with foam; on the plane it narrows and stretches out
+        // white; flat out it is a thin long ribbon
+        val hump = if (planing) smooth(0.12f, 0.3f, f) * (1f - smooth(0.42f, 0.62f, f)) else smooth(0.35f, 0.7f, f) * (1f - smooth(0.85f, 1.1f, f)) * 0.6f
+        val foam = (if (planing) smooth(0.35f, 0.95f, f) * 0.9f + 0.55f * hump else 0.25f * smooth(0.6f, 1f, f)).coerceAtMost(1f) * vis
+        val amp = ((sp / 4f).coerceIn(0.15f, 1f) * (1f + 0.45f * hump) * vary).coerceAtMost(1.25f) * vis
+        val len = if (planing && foam > 0f) (8f + sp * 3f + foam * sp * 2.5f).coerceAtMost(110f) * (1f - 0.25f * hump) else (6f + sp * 3.5f).coerceAtMost(30f)
+        val tanK = 0.354f * (1f - 0.55f * smooth(0.45f, 1f, f) * min(foam, 1f)) * (1f + 0.55f * hump) * (0.94f + 0.12f * rnd)
         // the path back from the stern: the track's points, newest first, then straight on past its end, in pieces
         // of at most 3 m
         ptsX[0] = sx; ptsY[0] = sy; ptsD[0] = 0f
@@ -91,40 +99,52 @@ class WakeDecals {
 
     /** The water at the hull, where the far wake can't show it: the churned, boiling mound behind the transom (the
      *  propeller wash, bigger and whiter the harder the boat is pushed) and the white water peeling off both sides of
-     *  a fast hull from the shoulder aft (the bow wave breaking along it). A few small quads, foam texture in the
-     *  shader. Vertex: x, y, 0, u (0 at the hull .. 1 outer edge), v (0 forward .. 1 aft), strength, kind (0 boil, 1 side) */
-    fun nearField(x: Float, y: Float, heading: Float, speed: Float, halfLen: Float, beam: Float, top: Float, planing: Boolean) {
-        val sp = abs(speed); if (sp < 0.6f || nearN + 60 > NEAR_V) return
+     *  the hull while it is still pushing water (over the hump); on the plane it is thin lines at the chines, not wings.
+     *  Cut in small cells (`cell` metres) so the foam lies on the waves instead of cutting through them. Everything
+     *  fades in from a standstill. Vertex: x, y, 0, u (0 at the hull .. 1 outer edge), v (0 forward .. 1 aft), strength,
+     *  kind (0 boil, 1 side) */
+    fun nearField(x: Float, y: Float, heading: Float, speed: Float, halfLen: Float, beam: Float, top: Float, planing: Boolean, cell: Float = 1.1f) {
+        val sp = abs(speed); val vis = smooth(0.05f, 1.6f, sp)
+        if (vis < 0.02f || nearN + 400 > NEAR_V) return
         val f = (sp / max(top, 1f)).coerceIn(0f, 1.2f)
         val c = cos(heading); val s = sin(heading)
-        fun P(lx: Float, ly: Float) = floatArrayOf(x + c * lx - s * ly, y + s * lx + c * ly)
-        fun nv(p: FloatArray, u: Float, v: Float, a: Float, k: Float) { val o = nearN * F; near[o] = p[0]; near[o + 1] = p[1]; near[o + 2] = 0f; near[o + 3] = u; near[o + 4] = v; near[o + 5] = a; near[o + 6] = k; nearN++ }
         val hb = beam * 0.5f
-        // the boil: from the transom back, a little wider than the boat, longer with speed
-        val boilA = (if (planing) 0.35f + 0.65f * smooth(0.15f, 0.8f, f) else 0.25f + 0.5f * smooth(0.3f, 1f, f)).coerceAtMost(1f)
-        val bl = 1.2f + sp * (if (planing) 0.55f else 0.8f)
-        val rows = 4
-        for (i in 0 until rows) {
-            val v0 = i / rows.toFloat(); val v1 = (i + 1) / rows.toFloat()
-            val x0 = -halfLen - bl * v0; val x1 = -halfLen - bl * v1
-            val w0 = hb * (0.9f + 0.5f * v0); val w1 = hb * (0.9f + 0.5f * v1)
-            val a = P(x0, -w0); val b = P(x0, w0); val cc = P(x1, w1); val d = P(x1, -w1)
-            nv(a, 0f, v0, boilA, 0f); nv(b, 1f, v0, boilA, 0f); nv(cc, 1f, v1, boilA, 0f)
-            nv(a, 0f, v0, boilA, 0f); nv(cc, 1f, v1, boilA, 0f); nv(d, 0f, v1, boilA, 0f)
+        fun P(lx: Float, ly: Float, u: Float, v: Float, a: Float, k: Float) {
+            val o = nearN * F; near[o] = x + c * lx - s * ly; near[o + 1] = y + s * lx + c * ly; near[o + 2] = 0f
+            near[o + 3] = u; near[o + 4] = v; near[o + 5] = a; near[o + 6] = k; nearN++
         }
-        // the side wash: on a moving hull from the shoulder aft, wider and whiter fast; on both sides
-        val sideA = if (planing) 0.25f + 0.75f * smooth(0.2f, 0.9f, f) else 0.35f * smooth(0.2f, 1f, f)
-        if (sideA > 0.03f) {
-            val out = 0.5f + sp * 0.09f
+        // a patch between four local points (hull side a-b at u 0..1 across, v 0 at a-d..1 at b-c), cut into cells
+        fun patch(x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float, u0: Float, u1: Float, v0: Float, v1: Float, a: Float, k: Float, nu: Int, nv: Int) {
+            // corners: 0 = (u0, v0), 1 = (u1, v0), 2 = (u1, v1), 3 = (u0, v1)
+            for (i in 0 until nv) for (j in 0 until nu) {
+                val fu0 = j / nu.toFloat(); val fu1 = (j + 1) / nu.toFloat(); val fv0 = i / nv.toFloat(); val fv1 = (i + 1) / nv.toFloat()
+                fun lx(fu: Float, fv: Float) = (x0 * (1 - fu) + x1 * fu) * (1 - fv) + (x3 * (1 - fu) + x2 * fu) * fv
+                fun ly(fu: Float, fv: Float) = (y0 * (1 - fu) + y1 * fu) * (1 - fv) + (y3 * (1 - fu) + y2 * fu) * fv
+                fun uu(fu: Float) = u0 + (u1 - u0) * fu
+                fun vv(fv: Float) = v0 + (v1 - v0) * fv
+                P(lx(fu0, fv0), ly(fu0, fv0), uu(fu0), vv(fv0), a, k); P(lx(fu1, fv0), ly(fu1, fv0), uu(fu1), vv(fv0), a, k); P(lx(fu1, fv1), ly(fu1, fv1), uu(fu1), vv(fv1), a, k)
+                P(lx(fu0, fv0), ly(fu0, fv0), uu(fu0), vv(fv0), a, k); P(lx(fu1, fv1), ly(fu1, fv1), uu(fu1), vv(fv1), a, k); P(lx(fu0, fv1), ly(fu0, fv1), uu(fu0), vv(fv1), a, k)
+            }
+        }
+        // the boil: from the transom back, a little wider than the boat; it grows with the push of the prop and is
+        // shorter on the plane than over the hump (the hull is lifted, the wash is thrown up into the column)
+        val hump = if (planing) smooth(0.1f, 0.28f, f) * (1f - smooth(0.4f, 0.6f, f)) else 0f
+        val boilA = (if (planing) 0.3f + 0.7f * smooth(0.1f, 0.7f, f) else 0.25f + 0.5f * smooth(0.3f, 1f, f)).coerceAtMost(1f) * vis
+        val bl = (1.2f + sp * (if (planing) 0.3f else 0.8f)) * (1f + 0.4f * hump)
+        val rows = ceil(bl / cell).toInt().coerceIn(2, 12)
+        patch(-halfLen, -hb * 0.9f, -halfLen, hb * 0.9f, -halfLen - bl, hb * 1.4f, -halfLen - bl, -hb * 1.4f, 0f, 1f, 0f, 1f, boilA, 0f, 3, rows)
+        // the side wash: the bow wave breaking along the hull. Strongest while the hull pushes water (the hump), it
+        // thins to lines at the chines as the boat comes up on the plane, and is almost gone flat out
+        val sideA = if (planing) (0.15f + 0.85f * hump + 0.2f * smooth(0.5f, 0.9f, f)) * (1f - 0.55f * smooth(0.55f, 1f, f)) else 0.35f * smooth(0.2f, 1f, f)
+        if (sideA * vis > 0.03f) {
+            val out = (0.35f + sp * 0.05f) * (1f - 0.55f * smooth(0.5f, 1f, f))
             val xs = floatArrayOf(halfLen * 0.45f, halfLen * 0.1f, -halfLen * 0.35f, -halfLen * 0.75f, -halfLen * 1.05f)
             for (sd in intArrayOf(-1, 1)) for (i in 0 until xs.size - 1) {
                 val v0 = i / (xs.size - 1f); val v1 = (i + 1) / (xs.size - 1f)
-                // the hull's half breadth along it (narrow at the shoulder) and the wash spreading aft
                 val h0 = hb * (0.75f + 0.25f * v0); val h1 = hb * (0.75f + 0.25f * v1)
                 val o0 = out * (0.4f + 0.6f * v0); val o1 = out * (0.4f + 0.6f * v1)
-                val a = P(xs[i], sd * h0); val b = P(xs[i], sd * (h0 + o0)); val cc = P(xs[i + 1], sd * (h1 + o1)); val d = P(xs[i + 1], sd * h1)
-                nv(a, 0f, v0, sideA, 1f); nv(b, 1f, v0, sideA, 1f); nv(cc, 1f, v1, sideA, 1f)
-                nv(a, 0f, v0, sideA, 1f); nv(cc, 1f, v1, sideA, 1f); nv(d, 0f, v1, sideA, 1f)
+                val nvv = ceil(abs(xs[i + 1] - xs[i]) / cell).toInt().coerceIn(1, 4)
+                patch(xs[i], sd * h0, xs[i], sd * (h0 + o0), xs[i + 1], sd * (h1 + o1), xs[i + 1], sd * h1, 0f, 1f, v0, v1, sideA * vis, 1f, 2, nvv)
             }
         }
     }

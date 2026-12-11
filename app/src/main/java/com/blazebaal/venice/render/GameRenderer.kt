@@ -1192,6 +1192,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         }
     }
+    private var wakeKind = 0; private var wakeHold = 0f
     private var planArmed = true; private var trimCat = -1; private var airT = 0f; private var lastEngine = true; private var lastLever = 0f
     private fun watchEvents(dt: Float) {
         val kmh = boat.speedKmh()
@@ -1212,6 +1213,27 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             trimCat = cat
         }
         if (kmh < 35f) trimCat = -1
+        // the wake changes with speed and how you steer: a blue note each time it turns into another kind
+        val wk = when {
+            boat.surge < -0.5f -> 0
+            kmh < 5f -> 1
+            kmh < 18f -> 2
+            kmh < 32f -> 3
+            kmh < 70f -> 4
+            kmh < 110f -> 5
+            else -> 6
+        }
+        val turning = kmh > 40f && abs(boat.yawRate) > 0.45f
+        val wkNow = if (turning) 7 else wk
+        if (wkNow == wakeKind) wakeHold = 0f else { wakeHold += dt; if (wakeHold > 0.5f) { wakeHold = 0f; wakeKind = wkNow
+            when (wkNow) {
+                2 -> Events.post("SCIA CALMA", Events.WATER, "piccole onde a V dietro lo scafo", "wake", 800)
+                3 -> Events.post("ONDA DI PRUA", Events.WATER, "lo scafo spinge l'acqua: onda alta, scia larga", "wake", 800)
+                4 -> Events.post("SCIA BIANCA LUNGA", Events.WATER, "sei sul plano: la scia si allunga e si stringe", "wake", 800)
+                5 -> Events.post("SCIA STRETTA", Events.WATER, "più veloce, più sottile, più bianca", "wake", 800)
+                6 -> Events.post("SCIA A NASTRO", Events.WATER, "lo scafo sfiora l'acqua: solo il motore la tocca", "wake", 800)
+                7 -> Events.post("SCIA IN CURVA", Events.WATER, "la schiuma si sposta sul lato esterno", "wake", 800)
+            } } }
         if (boat.porpoise > 0.35f) Events.post("ASSETTO TROPPO ALTO", Events.BAD, "abbassa il trim", cooldownMs = 5000)
         if (boat.impact > 0f) {
             when (boat.impactKind) {
@@ -1499,10 +1521,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // flat out the bow rides high, ~15 deg in all: the physics gives the planing attitude (~5 deg) and this adds
         // the rest about the transom (the stern stays in the water, the bow climbs), from 75 % of top speed up
         val f = (abs(boat.surge) / Boat.TOP_SPEED).coerceIn(0f, 1f)
-        val extra = 0.17f * smoothstep(0.75f, 1f, f) * (1f - boat.porpoise)
+        val extra = 0.17f * smoothstep(0.75f, 1f, f) * (1f - 0.5f * boat.porpoise)
         visPitch += (extra - visPitch) * 0.08f
-        var m = Mat4.translation(boat.x, boat.y, boat.z)
-        m = Mat4.mul(m, Mat4.rotZ(boat.heading)); m = Mat4.mul(m, Mat4.rotY(-boat.pitch)); m = Mat4.mul(m, Mat4.rotX(boat.roll))
+        var m = Mat4.translation(boat.x, boat.y, boat.z + boat.porpZ)
+        m = Mat4.mul(m, Mat4.rotZ(boat.heading)); m = Mat4.mul(m, Mat4.rotY(-(boat.pitch + boat.porpPitch))); m = Mat4.mul(m, Mat4.rotX(boat.roll))
         // the extra lift, pivoting on the transom
         val px = -Boat.HALF_LEN * 0.85f
         m = Mat4.mul(m, Mat4.translation(px, 0f, 0f)); m = Mat4.mul(m, Mat4.rotY(-visPitch)); m = Mat4.mul(m, Mat4.translation(-px, 0f, 0f))
@@ -2355,7 +2377,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             n.status.startsWith("connecting") -> "Mi collego..."
             else -> "Non raggiungibile, riprovo (${n.status.removePrefix("offline: ").take(40)})"
         }
-        n.state(boat.x, boat.y, boat.z, boat.heading, boat.pitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else 0)
+        n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else 0)
         if (!n.online) { remotes.clear(); npcBoats?.paused = false; return }
         val rt = n.renderTime()
         n.players.sample(rt, remotes)
@@ -2449,10 +2471,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val base = cat?.variants?.getOrNull(q[3].toInt())?.base ?: continue
             val top = NpcBoats.top(base); val planing = top > 8f
             decals.boat(npcIds[i], q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing, boat.time)
-            if (hypot(q[0] - camX, q[1] - camY) < 160f) decals.nearField(q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing)
+            val dNpc = hypot(q[0] - camX, q[1] - camY)
+            if (dNpc < 160f) decals.nearField(q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing, if (dNpc < 40f) 0.9f else if (dNpc < 90f) 1.4f else 2.2f)
             if (planing) {
+                // the prop wash: a low column once it is moving (taxis in the canal too), tall flat out; the bow sheets over the hump
                 val f = q[4] / top
-                decals.throwUp(npcIds[i], q[0], q[1], q[2], npcSizes[i][0], npcSizes[i][1] / 2, 0.55f * smoothstep(0.7f, 1f, f), 0.8f * smoothstep(0.3f, 0.7f, f) * (1f - 0.5f * smoothstep(0.8f, 1f, f)), camX, camY, boat.time)
+                val col = (0.22f * smoothstep(0.08f, 0.3f, f) + 0.5f * smoothstep(0.6f, 1f, f)) * smoothstep(0.5f, 2f, q[4])
+                decals.throwUp(npcIds[i], q[0], q[1], q[2], npcSizes[i][0], npcSizes[i][1] / 2, col, 0.8f * smoothstep(0.1f, 0.45f, f) * (1f - 0.7f * smoothstep(0.6f, 1f, f)), camX, camY, boat.time)
             }
         }
         for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 350f) {

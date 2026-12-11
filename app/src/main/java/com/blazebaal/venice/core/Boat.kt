@@ -45,7 +45,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     /** 0..1, how hard the bow is porpoising right now (for camera + HUD warning) */
     var porpoise = 0f
     private var porpPhase = 0f
-    private var wasAirP = false
+    /** the porpoising rock as an overlay on the ride: pitch (rad, bow up positive) and height (m) */
+    var porpPitch = 0f; var porpZ = 0f
     /** 0..1, a porpoising slap on the water just happened (spray, the revs flare) */
     var slam = 0f
     /** extra surface height from the simulated wake (own wake, reflections off walls), if any */
@@ -79,7 +80,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     /** a brand-new boat at rest (respawn): every bit of motion and every leftover effect cleared - a leftover bump
      *  from the crash was what shook the camera for a second after coming back */
     fun resetMotion() {
-        surge = 0f; sway = 0f; yawRate = 0f; entangle = 0f; marsh = 0f; porpoise = 0f; porpPhase = 0f; slam = 0f
+        surge = 0f; sway = 0f; yawRate = 0f; entangle = 0f; marsh = 0f; porpoise = 0f; porpPhase = 0f; porpPitch = 0f; porpZ = 0f; slam = 0f
         z = 0f; vz = 0f; pitch = 0f; pitchRate = 0f; roll = 0f; rollRate = 0f; airborne = false
         bump = 0f; splash = 0f; wallHit = 0f; contact = 0; impact = 0f; impactKind = 0; impactHeadOn = 0f
         scrape = 0f; impactCooldown = 0f
@@ -170,18 +171,29 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         // Trimmed right out and fast (gauge 85+), the hull porpoises like a real one: the bow climbs, the hull hops
         // clear, falls back and slaps the water (spray everywhere, the revs flare as the prop bites again), and is thrown
         // up again a little faster - "vam, vam, vam" - higher and quicker the further out and the faster you go.
+        // Porpoising, a slow regular rock: the bow comes up, the hull lifts a little and comes back down, again and
+        // again, about once a second (quicker and deeper the further out the trim and the faster the boat). It is an
+        // overlay on the ride (porpPitch / porpZ), so the hull physics underneath stay calm. Every time the bow
+        // comes back down it slaps the water (spray, the revs flare).
         val pk = ((trim - TRIM_PORPOISE) / (1f - TRIM_PORPOISE)).coerceIn(0f, 1f) * ((abs(surge) - 15f) / 12f).coerceIn(0f, 1f)
-        porpoise += (pk - porpoise) * min(1f, dt * 2f)
-        porpPhase -= dt
-        val light = wet <= 1                                      // (nearly) clear of the water
-        if (!light && porpoise > 0.08f && porpPhase <= 0f && vz > -0.5f) {
-            // the next hop: thrown up and bow-up from the water
-            vz += 0.9f + 1.5f * porpoise
-            pitchRate += 0.12f + 0.2f * porpoise
-            porpPhase = 0.08f + 0.08f * (1f - porpoise)        // touches the water this long before the next one
+        porpoise += (pk - porpoise) * min(1f, dt * 0.9f)
+        if (porpoise > 0.02f && !airborne) {
+            val period = 1.5f - 0.5f * porpoise
+            val before = porpPhase
+            porpPhase += dt * 2f * PI.toFloat() / period
+            // the slap: the phase passes the bottom of the cycle
+            val bottom = 1.5f * PI.toFloat()
+            val cyc = 2f * PI.toFloat()
+            if (floor((porpPhase - bottom) / cyc) > floor((before - bottom) / cyc) && porpoise > 0.25f) {
+                slam = max(slam, 0.4f + 0.6f * porpoise); splash = max(splash, 1.2f + 1.8f * porpoise)
+            }
+            if (porpPhase > 1000f * cyc) porpPhase -= 1000f * cyc
         }
-        if (wasAirP && !light && porpoise > 0.08f) { slam = max(slam, 0.4f + 0.6f * porpoise); splash = max(splash, 1.6f + 2.5f * porpoise) }
-        wasAirP = light
+        val ph = sin(porpPhase) + 0.22f * sin(2f * porpPhase + 0.8f)
+        val tgtP = porpoise * (0.07f * ph + 0.03f)               // +- 4 deg about a bow-up mean
+        val tgtZ = porpoise * (0.085f * (0.5f + 0.5f * sin(porpPhase - 0.9f)) - 0.02f)
+        porpPitch += (tgtP - porpPitch) * min(1f, dt * 12f)
+        porpZ += (tgtZ - porpZ) * min(1f, dt * 12f)
         slam *= exp(-dt * 7f)
         // flat out the bow rides high: up to ~15 deg at top speed trimmed for speed (more trimmed out)
         val flat = (abs(surge) / TOP_SPEED).coerceIn(0f, 1f)

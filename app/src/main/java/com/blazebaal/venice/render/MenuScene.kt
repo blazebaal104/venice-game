@@ -63,12 +63,14 @@ class MenuScene(ctx: Context) {
         ok = good
     }
 
-    /** Orbiting camera: returns eye (x, y, z) and target for time t (seconds). One turn every 4 minutes. */
+    /** A slow drone shot: it circles the old city lower and closer than before, the point it looks at drifting along
+     *  the Grand Canal and back, the height breathing, one turn every 5 minutes. Returns eye (x, y, z) and target. */
     fun camera(t: Float): FloatArray {
-        val cx = -150f; val cy = 260f
-        val ang = t * (2f * PI.toFloat() / 240f) + 3.6f
-        val pitch = Math.toRadians(50.0).toFloat()
-        val dist = 1450f + 120f * sin(t * 0.05f)
+        val drift = sin(t * 0.021f)
+        val cx = -150f + 330f * drift; val cy = 260f + 190f * sin(t * 0.021f + 1.1f) * cos(t * 0.013f)
+        val ang = t * (2f * PI.toFloat() / 300f) + 3.6f
+        val pitch = Math.toRadians((34.0 + 7.0 * sin(t * 0.04f))).toFloat()
+        val dist = 1050f + 160f * sin(t * 0.05f + 0.6f)
         val ex = cx - cos(ang) * cos(pitch) * dist; val ey = cy - sin(ang) * cos(pitch) * dist; val ez = sin(pitch) * dist
         return floatArrayOf(ex, ey, ez, cx, cy, 0f)
     }
