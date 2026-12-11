@@ -105,7 +105,7 @@ object SelfTest {
                 if (frames == 120) shot("scia-lenta-$tag")
                 frames > 125
             }
-            l += Step("scia-plano-$tag", 60f, { Controls.trimPct = 50 }) {
+            l += Step("scia-plano-$tag", 60f, { shotAt = 0L; Controls.trimPct = 50 }) {
                 helm(1f, 0f)
                 if (frames > 30 && boat.speedKmh() > 75f && shotAt == 0L) { shotAt = 1L; shot("scia-plano-$tag") }
                 shotAt != 0L && frames > 8

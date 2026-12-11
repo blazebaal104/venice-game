@@ -158,7 +158,8 @@ class WakeDecals {
         val c = cos(heading); val s = sin(heading)
         val frame = ((time * 14f).toInt() + id * 3) and 7
         if (column > 0.03f) {
-            val h = 0.5f + column * 3.6f; val w = h * 1.25f
+            // a 115 hp runabout's rooster tail: long and low (up to ~2 m high, ~4 m long), not a geyser hiding the boat
+            val h = 0.4f + column * 1.7f; val w = h * 1.9f
             // the column starts at the propeller and leans back: its base a little astern of the transom
             val bx = x - c * (halfLen + 0.3f); val by = y - s * (halfLen + 0.3f)
             var fx = camX - bx; var fy = camY - by; val fl = max(hypot(fx, fy), 1e-3f); fx /= fl; fy /= fl

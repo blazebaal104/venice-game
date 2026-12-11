@@ -42,7 +42,7 @@ class Effects {
         if (!b.airborne && spd > 3f) {
             // bow spray: water peels off both chines, thrown out, up and back in thin sheets. Trimmed in, the bow is
             // buried and throws a lot of spray far forward; trimmed out, only the aft part of the hull is wet.
-            sprayAcc += dt * min(spd * 24f + abs(b.vz) * 60f, 700f) * (1.35f - 0.7f * tOut)
+            sprayAcc += dt * min(spd * 24f + abs(b.vz) * 60f, 700f) * (1.35f - 0.7f * tOut) * (1f - 0.8f * ((spd - 16f) / 14f).coerceIn(0f, 1f))   // flat out the bow is clear of the water: little spray
             // porpoising: every time the bow slams back down it throws a burst of white water
             if (b.porpoise > 0.25f) sprayAcc += dt * 1400f * b.porpoise * b.slam
             while (sprayAcc > 1f) {
@@ -51,7 +51,7 @@ class Effects {
                 val lx = Boat.HALF_LEN * (0.15f - 0.45f * tOut + r() * 0.5f); val ly = side * Boat.HALF_BEAM * (0.9f + r() * 0.15f)
                 val wx = b.x + lx * c - ly * s; val wy = b.y + lx * s + ly * c
                 val nx = -s * side; val ny = c * side
-                val outV = 1.0f + min(spd, 22f) * (0.12f + 0.16f * r())
+                val outV = 0.8f + min(spd, 14f) * (0.1f + 0.12f * r())        // close along the hull, not a snow of drops far out
                 val back = 0.35f + 0.35f * r()
                 val up = 0.8f + min(spd, 24f) * (0.08f + 0.12f * r())
                 emit(wx, wy, b.z + 0.05f, vx * back + nx * outV, vy * back + ny * outV, up, 0.5f + r() * 0.6f, 0.022f + r() * 0.045f)
