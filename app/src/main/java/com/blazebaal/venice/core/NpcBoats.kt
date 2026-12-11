@@ -160,7 +160,8 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         pending.incrementAndGet()
         val blocked = ArrayList(solids.filter { it.size < 6 })          // pontoons, piers and vaporetti, not the moored boats
         exec.execute {
-            val r = try { RoutePlanner(world).plan(sx, sy, dest.x, dest.y, 1.2f, blocked, 220f)       // a small search area: a few MB, not tens } catch (e: Throwable) { null }
+            // a small search area round the trip (220 m): a few MB of grid, not tens
+            val r = try { RoutePlanner(world).plan(sx, sy, dest.x, dest.y, 1.2f, blocked, 220f) } catch (e: Throwable) { null }
             if (r != null && r.size >= 4) {
                 val sm = smooth(r)
                 n.route = sm; n.seg = 0
