@@ -2446,7 +2446,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         // the vaporetti: the water at their hulls always, their whole wake from the decal in Semplice (Realistica draws
         // it as its own trail)
-        for (w in LiveBoats.wakes) {
+        for (w in live.wakes) {
             if (hypot(w[0] - camX, w[1] - camY) > 350f) continue
             if (Settings.simple) decals.boat(300000 + w[6].toInt(), w[0], w[1], w[2], w[3], w[4], w[5], 6f, false, boat.time)
             if (hypot(w[0] - camX, w[1] - camY) < 180f) decals.nearField(w[0], w[1], w[2], w[3], w[4], w[5], 6f, false)
