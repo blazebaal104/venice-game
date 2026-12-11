@@ -57,8 +57,12 @@ def grained(name, dark, light, scale=(0.3, 45.0, 45.0), rough=0.4, coat=0.6, gam
 
 # mototopo: a working boat, not a yacht. Matte dark green topsides with wear, ochre band, a pale hardwood strake,
 # red-brown antifouling, white boot top; painted plywood decks with grime; weathered (not varnished) wood
-grained('mt_topsides', (0.06, 0.15, 0.11), (0.13, 0.24, 0.18), scale=(0.6, 6, 6), rough=0.7, coat=0.0, game=(0.09, 0.19, 0.14), noise=3.5)
-grained('mt_transom', (0.06, 0.15, 0.11), (0.13, 0.24, 0.18), scale=(6, 0.6, 6), rough=0.7, coat=0.0, game=(0.09, 0.19, 0.14), noise=3.5)
+grained('mt_topsides', (0.11, 0.23, 0.17), (0.15, 0.28, 0.21), scale=(0.6, 6, 6), rough=0.7, coat=0.0, game=(0.13, 0.25, 0.19), noise=3.5)
+grained('mt_transom', (0.11, 0.23, 0.17), (0.15, 0.28, 0.21), scale=(6, 0.6, 6), rough=0.7, coat=0.0, game=(0.13, 0.25, 0.19), noise=3.5)
+principled('seam', (0.08, 0.17, 0.12), rough=0.7, game_gloss=0.15)
+principled('rust', (0.40, 0.18, 0.07), rough=0.9, game_gloss=0.05)
+principled('rust_light', (0.52, 0.30, 0.14), rough=0.9, game_gloss=0.05)
+principled('scuff', (0.28, 0.32, 0.28), rough=0.9, game_gloss=0.05)
 grained('mt_band', (0.62, 0.40, 0.10), (0.84, 0.58, 0.18), scale=(0.4, 8, 8), rough=0.6, coat=0.0, game=(0.76, 0.5, 0.14), noise=4.0)
 grained('antifouling', (0.34, 0.12, 0.08), (0.40, 0.15, 0.10), scale=(1, 1, 1), rough=0.85, coat=0.0, game=(0.37, 0.13, 0.09), noise=1.2)
 principled('boot', (0.86, 0.86, 0.82), rough=0.5)
@@ -68,7 +72,7 @@ grained('strake_wood', (0.58, 0.50, 0.38), (0.76, 0.68, 0.54), scale=(0.3, 45, 4
 grained('deck_paint', (0.36, 0.39, 0.35), (0.42, 0.45, 0.40), scale=(3, 3, 3), rough=0.85, coat=0.0, game=(0.39, 0.42, 0.37), noise=12.0)
 grained('hold_floor', (0.20, 0.19, 0.17), (0.34, 0.32, 0.28), scale=(0.3, 30, 30), rough=0.9, coat=0.0, game=(0.28, 0.27, 0.24))
 principled('grime', (0.13, 0.12, 0.10), rough=0.95, game_gloss=0.03)
-grained('hatch', (0.30, 0.34, 0.30), (0.42, 0.46, 0.40), scale=(2, 2, 2), rough=0.6, coat=0.0, game=(0.37, 0.41, 0.36), noise=6.0)
+principled('hatch', (0.39, 0.42, 0.37), rough=0.7, game_gloss=0.2)
 principled('helm_steel', (0.62, 0.64, 0.66), rough=0.35, metal=0.6, game_gloss=0.55)
 principled('screen', (0.18, 0.24, 0.26), rough=0.05, coat=0.8, game_gloss=0.9)
 principled('gauge', (0.92, 0.9, 0.84), rough=0.2, coat=1.0)
@@ -98,7 +102,7 @@ principled('tarp', (0.14, 0.36, 0.20), rough=0.8, game_gloss=0.1)
 principled('plate_white', (0.93, 0.93, 0.90), rough=0.4)
 principled('plate_text', (0.02, 0.02, 0.02), rough=0.5)
 # outboard: gloss black top cowl, satin grey lower cowl (apron), silver split line, dark grey cast leg
-principled('ob_cowl', (0.03, 0.03, 0.035), rough=0.15, coat=1.0, game_gloss=0.85)
+principled('ob_cowl', (0.035, 0.035, 0.04), rough=0.3, coat=0.35, game_gloss=0.6)
 principled('ob_lower', (0.40, 0.41, 0.43), rough=0.6, game_gloss=0.3)
 principled('ob_stripe', (0.72, 0.73, 0.76), rough=0.25, metal=0.8, game_gloss=0.7)
 principled('ob_leg', (0.09, 0.09, 0.10), rough=0.6, game_gloss=0.3)
@@ -267,7 +271,7 @@ coll_cmp = make_coll('confronto')
 PLAYER_SCALE = 0.75; TAXI_SCALE = 0.95
 # in a row towards the camera (which looks from -y): the player's boat in front, the taxi, the mototopo behind
 CMP_MT_X = 0.0
-PLAYER_KX, PLAYER_KY = 1.45, 1.32
+PLAYER_KX, PLAYER_KY = 1.65, 1.32
 game_mesh(os.path.join(ASSETS, 'boat.mesh'), 'player', coll_cmp, PLAYER_SCALE, (-2.22 * PLAYER_KX * PLAYER_SCALE - 22.0, 0, 0), (PLAYER_KX, PLAYER_KY))
 game_mesh(os.path.join(ASSETS, 'live/taxi_hi.mesh'), 'taxi', coll_cmp, TAXI_SCALE, (-13.2, 0, 0))
 game_mesh(os.path.join(ASSETS, 'live/taxi_hi_glass.mesh'), 'taxi_glass', coll_cmp, TAXI_SCALE, (-13.2, 0, 0))
