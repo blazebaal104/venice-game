@@ -10,4 +10,4 @@ CP=$(J kotlin-compiler-embeddable):$(J kotlin-stdlib):$(J kotlin-script-runtime)
 OUT=/tmp/npc_check; rm -rf $OUT; mkdir -p $OUT
 java -cp $CP org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -cp $(J kotlin-stdlib) -d $OUT -nowarn \
   app/src/main/java/com/blazebaal/venice/core/*.kt tools/npc_check/LogStub.kt tools/npc_check/NpcSim.kt
-java -cp $OUT:$(J kotlin-stdlib) NpcSimKt "${1:-240}" "${2:-1}"
+java -cp $OUT:$(J kotlin-stdlib) NpcSimKt "${1:-240}" "${2:-1}" $3 $4

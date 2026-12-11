@@ -28,6 +28,12 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         var speed = 0f
         var yawRate = 0f
         var cruise = 5f
+        /** this driver's pace (0.85..1.1) and whether they open it up in the lagoon (most do, some just cruise) */
+        var pace = 1f; var flatOut = true
+        /** rowed (no engine) */
+        var rowing = false
+        /** water across the boat (m, both sides, up to 120) sensed twice a second, and ahead along the route */
+        var width = 40f; var widthAhead = 40f; var openT = 0f
         @Volatile var state = PLANNING
         var timer = 0f
         /** how hard it is giving way right now (0..1) */
@@ -48,11 +54,19 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     companion object {
         const val PLANNING = 0; const val CRUISING = 1; const val STOPPED = 2; const val ARRIVED = 3; const val ANGRY = 4
         const val SPAWN_MIN = 150f; const val SPAWN_MAX = 450f; const val DROP = 600f
-        /** cruising speed in open water (m/s), low..high, by hull; rowing boats get their own */
+        /** speed by where they are (m/s): in a rio (careful), in a canal like the Canal Grande (calm), flat out in the
+         *  open lagoon. A taxi opens up to ~70 km/h out there; the work boats can't go much faster than in town */
+        class Speeds(val rio: Float, val canal: Float, val lagoon: Float)
         val SPEED = mapOf(
-            "mototopo" to (2.8f to 3.6f), "barge" to (2.6f to 3.2f), "topa" to (3.0f to 4.2f), "motoscafo" to (6.0f to 8.5f),
-            "lancia" to (5.5f to 7.5f), "barchino" to (4.5f to 6.5f), "sandolo" to (3.0f to 4.0f), "sciopon" to (2.8f to 3.6f),
-            "gondola" to (1.2f to 1.6f))
+            "taxi" to Speeds(1.8f, 3.6f, 19.4f), "motoscafo" to Speeds(1.8f, 3.5f, 12f), "lancia" to Speeds(1.8f, 3.5f, 12.5f),
+            "barchino" to Speeds(1.6f, 3.2f, 9.7f), "mototopo" to Speeds(1.5f, 2.8f, 4.2f), "barge" to Speeds(1.4f, 2.6f, 3.6f),
+            "topa" to Speeds(1.5f, 2.8f, 5.5f), "sandolo" to Speeds(1.4f, 2.4f, 5.5f), "sciopon" to Speeds(1.4f, 2.4f, 5f),
+            "gondola" to Speeds(1.2f, 1.3f, 1.3f))
+        /** top speed of a hull under way (for how far its bow lifts), m/s */
+        fun top(base: String) = SPEED[base]?.lagoon ?: 5f
+        /** the fleet you see on the water: how common each kind of boat is, whoever drives it */
+        val MIX = mapOf("taxi" to 0.2f, "mototopo" to 0.2f, "barchino" to 0.2f, "sandolo" to 0.13f, "lancia" to 0.08f, "topa" to 0.08f,
+            "motoscafo" to 0.04f, "barge" to 0.03f, "sciopon" to 0.02f, "gondola" to 0.02f)
         /** the floats per rider in the pose array: stand, x, y, z, yaw, shirt, trousers, skin, hair */
         const val RIDER_F = 9
     }
@@ -135,9 +149,11 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         val variant = variantFor(type) ?: return
         val dest = Destinations.choose(places, sx, sy, 250f, 1500f, type.role.dest, rnd) ?: return
         val n = Npc(nextId++, type, variant, sx, sy, rnd.nextFloat() * 2f * PI.toFloat())
-        val sp = SPEED[variant.base] ?: (3f to 4f)
         val rowing = variant.propulsion == "row" && variant.hp <= 0f && variant.base != "gondola"
-        n.cruise = if (rowing) 1.4f + rnd.nextFloat() * 0.5f else (sp.first + rnd.nextFloat() * (sp.second - sp.first)) * (0.92f + 0.16f * ((type.speedMul - 0.85f) / 0.3f))
+        n.rowing = rowing
+        n.pace = 0.85f + 0.25f * rnd.nextFloat()
+        n.flatOut = rnd.nextFloat() < 0.7f
+        n.cruise = speedFor(n, 40f)
         n.dest = dest
         seat(n, rowing)
         npcs.add(n)
@@ -164,7 +180,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
             "gondola" -> n.riders.add(Rider(true, -L2 * 0.8f, -0.2f, 0.42f, 0f, t))
             "mototopo" -> n.riders.add(Rider(true, -3.75f, 0f, 0.84f, 0f, t))
             "barge" -> n.riders.add(Rider(true, -3.9f, 0f, 0.8f, 0f, t))
-            "motoscafo" -> n.riders.add(Rider(true, -2.3f, 0.35f, 0.47f, 0f, t))
+            "taxi" -> n.riders.add(Rider(true, 1.2f, -0.42f, 0.53f, 0f, t))
             "topa" -> n.riders.add(Rider(true, -L2 + 0.9f, 0f, 0.07f, 0f, t))
             else -> when {
                 console != null -> n.riders.add(Rider(true, console.x - 0.55f, 0f, console.z, 0f, t))
@@ -174,7 +190,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         }
         // company: couples and families travel together (on the boats that have room)
         val extra = when (t.role.id) { "famiglia" -> 2; "amici" -> 2; "luna_di_miele", "sposa" -> 1; else -> if (rnd.nextFloat() < 0.25f) 1 else 0 }
-        val room = v.len > 5f && v.base != "barge"
+        val room = v.len > 5f && v.base != "barge" && v.base != "taxi"
         for (k in 0 until if (room) extra else 0) {
             val mate = NpcCatalog.byRole[t.role.id]!!.let { it[rnd.nextInt(it.size)] }
             val x = if (v.base == "gondola") -0.85f + k * 1.0f else (-0.1f + k * 0.8f) * L2 * 0.5f
@@ -183,12 +199,31 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         }
     }
 
+    /** the speed this boat wants for water `width` m wide (rio / canal / lagoon, blended in between) */
+    private fun speedFor(n: Npc, width: Float): Float {
+        val sp = SPEED[n.variant.base] ?: Speeds(1.5f, 3f, 5f)
+        if (n.rowing) return 1.3f * n.pace
+        val lagoon = if (n.flatOut) sp.lagoon else sp.lagoon * 0.55f + sp.canal * 0.45f
+        val v = when {
+            width < 12f -> sp.rio
+            width < 22f -> sp.rio + (sp.canal - sp.rio) * (width - 12f) / 10f
+            width < 80f -> sp.canal
+            width < 110f -> sp.canal + (lagoon - sp.canal) * (width - 80f) / 30f
+            else -> lagoon
+        }
+        return v * n.pace
+    }
+
     private fun variantFor(type: NpcCatalog.Type): BoatCatalog.Variant? {
         val bases = NpcCatalog.boatsFor(type.role).filter { usable.containsKey(it.first) }
         if (bases.isEmpty()) return null
-        var x = rnd.nextFloat() * bases.sumOf { it.second.toDouble() }.toFloat()
-        var base = bases.last().first
-        for ((b, w) in bases) { if (x < w) { base = b; break }; x -= w }
+        // the role's boats, weighted by how common they are on the water, and less likely the more of that kind are
+        // already about (no taxi after taxi after taxi)
+        val counts = HashMap<String, Int>(); for (o in npcs) counts.merge(o.variant.base, 1, Int::plus)
+        val w = bases.map { (b, rw) -> b to rw * (MIX[b] ?: 0.03f) * 0.3f.pow(counts[b] ?: 0) }
+        var x = rnd.nextFloat() * w.sumOf { it.second.toDouble() }.toFloat()
+        var base = w.last().first
+        for ((b, ww) in w) { if (x < ww) { base = b; break }; x -= ww }
         val list = usable[base] ?: return null
         return list[rnd.nextInt(list.size)]
     }
@@ -236,16 +271,31 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         val dx = cos(n.heading); val dy = sin(n.heading)
         val rx = dy; val ry = -dx                        // starboard (right) of the heading
 
-        // ---- sensing, 8 times a second: canal width, the speed it allows, the lane, obstacles right ahead
+        // ---- how open the water is, twice a second: across the boat, and where the route goes next (to slow down
+        // before a canal, not in it)
+        n.openT -= dt
+        if (n.openT <= 0f) {
+            n.openT = 0.5f
+            n.width = free(n.x, n.y, rx, ry, 60f) + free(n.x, n.y, -rx, -ry, 60f)
+            val ahead = pointAhead(r, n.seg, n.x, n.y, 25f + n.speed * n.speed / 3f)
+            val ta = atan2(pointAhead(r, n.seg, n.x, n.y, 30f + n.speed * n.speed / 3f)[1] - ahead[1], pointAhead(r, n.seg, n.x, n.y, 30f + n.speed * n.speed / 3f)[0] - ahead[0])
+            n.widthAhead = free(ahead[0], ahead[1], sin(ta), -cos(ta), 60f) + free(ahead[0], ahead[1], -sin(ta), cos(ta), 60f)
+        }
+        // ---- sensing, 8 times a second: the banks either side, the lane, obstacles right ahead
         n.senseT -= dt
         if (n.senseT <= 0f) {
             n.senseT = 0.125f
             n.wr = free(n.x, n.y, rx, ry, 30f); n.wl = free(n.x, n.y, -rx, -ry, 30f)
-            val width = n.wr + n.wl
-            // Venice: slow in the rii, a little faster in the wider canals, the boat's own pace in open water
-            n.limit = when { width < 14f -> min(n.cruise, 3.6f); width < 28f -> min(n.cruise, 5.6f); width < 45f -> min(n.cruise, 7.5f); else -> n.cruise }
-            // keep right: a fifth of the canal from its centre line, at most 6 m, always clear of the bank
-            n.laneWant = ((n.wr - n.wl) / 2f + min(width * 0.2f, 6f)).coerceIn(min(0f, -n.wl + n.halfBeam + 1.5f), max(0f, n.wr - n.halfBeam - 1.5f))
+            val w = n.wr + n.wl
+            // the lane: in a rio the middle; in a canal to the right of the middle, like the vaporetti; out in the
+            // lagoon a fixed few metres right of the route (no reason to drift with banks that are far away)
+            val want = when {
+                n.width < 14f -> (n.wr - n.wl) / 2f
+                n.width < 100f -> (n.wr - n.wl) / 2f + min(w * 0.18f, 6f)
+                else -> 4f
+            }.coerceIn(min(0f, -n.wl + n.halfBeam + 1.5f), max(0f, n.wr - n.halfBeam - 1.5f))
+            if (abs(want - n.laneWant) > 0.8f) n.laneWant = want        // small changes in the banks don't move it
+            n.limit = speedFor(n, n.width)
             // something solid on the line ahead (pontoon, pier, moored boat, vaporetto): sidestep it, and hold that
             val feel = 8f + abs(n.speed) * 2.5f + n.halfLen
             if (blocked(n, n.heading, feel, 0f)) {
@@ -257,12 +307,19 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         }
         n.dodgeT -= dt
         if (n.dodgeT <= 0f) n.dodge *= max(0f, 1f - dt * 0.5f)
-        val look = max(14f, 2.6f * abs(n.speed) + n.variant.len)
+        // the helm looks further ahead the faster it goes: at 70 km/h ~70 m, straight as an arrow
+        val look = max(16f, 3.2f * abs(n.speed) + n.variant.len)
         val aim = pointAhead(r, n.seg, n.x, n.y, look)
-        val far = pointAhead(r, n.seg, n.x, n.y, look * 2.5f)
+        val far = pointAhead(r, n.seg, n.x, n.y, look * 2f)
         val bend = abs(angleDiff(atan2(far[1] - aim[1], far[0] - aim[0]), atan2(aim[1] - n.y, aim[0] - n.x)))
-        var vWant = n.limit * (1f - (bend / 2.2f).coerceIn(0f, 0.45f))
+        // speed: the zone's, slowed in time for narrower water ahead (braking ~2.5 m/s2) and for the bend ahead
+        // (a turn of radius R at most sqrt(2.5 R): planing boats lean into it, they don't skid)
+        val dAhead = 25f + n.speed * n.speed / 5f
+        val vAhead = speedFor(n, n.widthAhead)
+        var vWant = min(n.limit, sqrt(vAhead * vAhead + 2f * 2.5f * dAhead))
+        if (bend > 0.05f) { val rad = look / (2f * sin(bend / 2f)); vWant = min(vWant, max(1.5f, sqrt(2.5f * rad))) }
         if (n.state == ARRIVED || toEnd < 30f) vWant = min(vWant, max(0.3f, toEnd * 0.12f))
+        if (toEnd < 30f + n.speed * n.speed / 5f) vWant = min(vWant, max(2f, sqrt(2f * 2.5f * toEnd)))
 
         // ---- the player: when and how close will we pass, and what the rules say
         var laneShift = 0f; var speedMul = 1f; var flee = Float.NaN
@@ -317,7 +374,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
 
         // ---- the lane: moves over slowly (a few seconds), never past the bank
         val laneTarget = (n.laneWant + laneShift + n.dodge).coerceIn(-n.wl + n.halfBeam + 1f, max(-n.wl + n.halfBeam + 1f, n.wr - n.halfBeam - 1f))
-        n.lane += (laneTarget - n.lane) * min(1f, dt * (if (laneShift != 0f || n.dodge != 0f) 0.9f else 0.35f))
+        n.lane += (laneTarget - n.lane) * min(1f, dt * (if (laneShift != 0f || n.dodge != 0f) 0.9f else 0.25f))
         // the aim point moved over to the lane (sideways to the route there, not to the boat)
         val ta = atan2(far[1] - aim[1], far[0] - aim[0])
         val ax = aim[0] + sin(ta) * n.lane; val ay = aim[1] - cos(ta) * n.lane
@@ -331,15 +388,16 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         n.yielding += ((1f - speedMul).coerceIn(0f, 1f) - n.yielding) * min(1f, dt * 2f)
 
         // ---- helm: pure pursuit, damped (no hunting): the turn rate the arc to the aim point needs, then limited
-        val maxYaw = (1.0f - n.variant.len * 0.055f).coerceIn(0.22f, 0.8f) * (0.25f + 0.75f * (abs(n.speed) / 3f).coerceAtMost(1f))
+        val maxYaw = (1.0f - n.variant.len * 0.055f).coerceIn(0.22f, 0.8f) * (0.25f + 0.75f * (abs(n.speed) / 3f).coerceAtMost(1f)) / (1f + abs(n.speed) / 12f)
         val err = angleDiff(course, n.heading)
-        val yawWant = (2f * abs(n.speed).coerceAtLeast(1f) * sin(err) / look * 1.6f + err * 0.25f).coerceIn(-maxYaw, maxYaw)
-        n.yawRate += (yawWant - n.yawRate) * min(1f, dt * 2.2f)
+        // pure pursuit: the curvature of the arc through the aim point, times the speed; no extra term (it made them weave)
+        val yawWant = (2f * abs(n.speed).coerceAtLeast(1f) * sin(err) / look).coerceIn(-maxYaw, maxYaw)
+        n.yawRate += (yawWant - n.yawRate) * min(1f, dt * 2.5f)
         val h0 = n.heading
         n.heading += n.yawRate * dt
         // big turns slow it down; throttle gentle, brakes firmer
         if (abs(err) > 0.6f) vWant = min(vWant, max(1.2f, n.cruise * 0.45f))
-        val acc = if (vWant > n.speed) 0.6f + n.cruise * 0.06f + (if (!flee.isNaN()) 1.5f else 0f) else 1.8f
+        val acc = if (vWant > n.speed) 0.6f + top(n.variant.base) * 0.07f + (if (!flee.isNaN()) 1.5f else 0f) else 2.5f
         n.speed += (vWant - n.speed).coerceIn(-acc * dt, acc * dt)
         val nx = n.x + cos(n.heading) * n.speed * dt; val ny = n.y + sin(n.heading) * n.speed * dt
         val end = if (n.speed >= 0f) n.halfLen else -n.halfLen
@@ -422,12 +480,13 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
             segGap(x, y, h, max(0f, l - b), ox, oy, oh, max(0f, ol - ob)) - b - ob
         val gNow = gap(n.x, n.y, h0, n.halfLen, n.halfBeam, px, py, playerH, playerHalfLen, playerHalfBeam)
         val gNew = gap(nx, ny, n.heading, n.halfLen, n.halfBeam, px, py, playerH, playerHalfLen, playerHalfBeam)
-        if (gNew < 0.5f && gNew < gNow) return true
+        // 1.5 m: the capsules are rounder than the boxes the player's hull collides with (their corners stick out)
+        if (gNew < 1.5f && gNew < gNow) return true
         for (o in npcs) {
             if (o === n || o.state == PLANNING || abs(o.x - nx) > 30f || abs(o.y - ny) > 30f) continue
             val a = gap(n.x, n.y, h0, n.halfLen, n.halfBeam, o.x, o.y, o.heading, o.halfLen, o.halfBeam)
             val b = gap(nx, ny, n.heading, n.halfLen, n.halfBeam, o.x, o.y, o.heading, o.halfLen, o.halfBeam)
-            if (b < 0.5f && b < a) return true
+            if (b < 1.0f && b < a) return true
         }
         return false
     }

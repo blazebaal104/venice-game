@@ -164,8 +164,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             kelvinT = loadData("water/kelvin.png"); sprayT = loadData("water/spray.png")
             for (t in intArrayOf(kelvinT, sprayT)) if (t != 0) { glBindTexture(GL_TEXTURE_2D, t); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE) }
             decalP = try { Program(Shaders.DECAL_VS, Shaders.DECAL_FS, "decal") } catch (e: Throwable) { android.util.Log.e("Venice", "wake decals off", e); null }
-            decalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 3), WakeDecals.MAX_V * WakeDecals.F)
-            sprayDecalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 3), 600 * WakeDecals.F)
+            decalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 4), WakeDecals.MAX_V * WakeDecals.F)
+            sprayDecalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 4), WakeDecals.SPRAY_V * WakeDecals.F)
         },
         "Varo la tua barca" to { loadBoat() },
         "San Marco, Rialto e i monumenti" to { loadLandmarks() },
@@ -1441,7 +1441,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun boatModel(): FloatArray {
         var m = Mat4.translation(boat.x, boat.y, boat.z)
-        m = Mat4.mul(m, Mat4.rotZ(boat.heading)); m = Mat4.mul(m, Mat4.rotY(-boat.pitch)); m = Mat4.mul(m, Mat4.rotX(boat.roll))
+        // flat out the bow rides a little higher still (visual only, the physics keeps its own pitch)
+        val top = (abs(boat.surge) / boat.topSpeed()).coerceIn(0f, 1f); val extra = 0.035f * top * top * top
+        m = Mat4.mul(m, Mat4.rotZ(boat.heading)); m = Mat4.mul(m, Mat4.rotY(-(boat.pitch + extra))); m = Mat4.mul(m, Mat4.rotX(boat.roll))
         val s = Mat4.identity(); s[0] = Boat.SCALE; s[5] = Boat.SCALE; s[10] = Boat.SCALE
         m = Mat4.mul(m, s)
         return Mat4.mul(m, Mat4.translation(-2.22f, 0f, 0f))
@@ -2328,15 +2330,38 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
     }
 
+    /** the column of water behind our outboard: it comes with the trim up past half and the speed past ~45 km/h,
+     *  and grows with both (trimmed right out at top speed: a tall rooster tail) */
+    private fun playerColumn(kmh: Float, trim01: Float) = smoothstep(45f, 115f, kmh) * smoothstep(0.42f, 0.9f, trim01)
+    /** spray at the bow: when the hull is pushing water (planing hump, trimmed in), less with the bow trimmed out */
+    private fun playerBow(kmh: Float, trim01: Float) = smoothstep(18f, 45f, kmh) * (1f - 0.6f * smoothstep(70f, 130f, kmh)) * (1f - 0.55f * trim01)
+    private fun smoothstep(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
+
     /** pre-baked wakes (render/WakeDecals): every NPC boat, and the player's boat in Semplice with its water column */
     private fun drawWakeDecals(vp: FloatArray) {
         val p = decalP ?: return
         decals.begin()
-        for (i in npcPoses.indices) { val q = npcPoses[i]; if (hypot(q[0] - camX, q[1] - camY) < 300f) decals.boat(npcIds[i], q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], boat.time) }
-        for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 300f) decals.boat(200000 + id, q[0], q[1], q[3], q[6], Boat.HALF_LEN, Boat.HALF_BEAM * 2f, boat.time)
-        if (Settings.simple && !exploded) {
-            decals.boat(-1, boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, boat.time)
-            decals.playerSpray(boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, boat.speedKmh(), Controls.trimPct / 100f, camX, camY, boat.time)
+        val cat = moored?.catalog
+        for (i in npcPoses.indices) {
+            val q = npcPoses[i]
+            if (hypot(q[0] - camX, q[1] - camY) > 350f) continue
+            val base = cat?.variants?.getOrNull(q[3].toInt())?.base ?: continue
+            val top = NpcBoats.top(base); val planing = top > 8f
+            decals.boat(npcIds[i], q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing, boat.time)
+            if (planing) {
+                val f = q[4] / top
+                decals.throwUp(npcIds[i], q[0], q[1], q[2], npcSizes[i][0], npcSizes[i][1] / 2, 0.55f * smoothstep(0.7f, 1f, f), 0.8f * smoothstep(0.3f, 0.7f, f) * (1f - 0.5f * smoothstep(0.8f, 1f, f)), camX, camY, boat.time)
+            }
+        }
+        for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 350f) {
+            decals.boat(200000 + id, q[0], q[1], q[3], q[6], Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, boat.time)
+            decals.throwUp(200000 + id, q[0], q[1], q[3], Boat.HALF_LEN, Boat.HALF_BEAM, playerColumn(q[6] * 3.6f, q[7]), playerBow(q[6] * 3.6f, q[7]), camX, camY, boat.time)
+        }
+        if (!exploded) {
+            // our own wake as a decal only in Semplice (Realistica simulates it); the water we throw up in both
+            if (Settings.simple) decals.boat(-1, boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, boat.time)
+            val kmh = boat.speedKmh(); val tr = Controls.trimPct / 100f
+            decals.throwUp(-1, boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, playerColumn(kmh, tr), playerBow(kmh, tr), camX, camY, boat.time)
         }
         decals.end(boat.time)
         if (decals.wakeN == 0 && decals.sprayN == 0) return
@@ -2344,6 +2369,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         p.use(); common(p, vp, ident, -1000f, false)
         p.f("uWaveOn", if (Settings.simple) 0f else 1f); p.f("uWaveAmp", boat.waveAmp)
         p.vec3("uCenter", floor(camX / 40f) * 40f, floor(camY / 40f) * 40f, 0f)
+        glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, wake.tex); p.i("uWake", 6)
+        p.vec3("uWakeO", wake.ox, wake.oy, if (wake.ok && !Settings.simple) wake.size else 0.001f)
         glActiveTexture(GL_TEXTURE7); p.i("uTex", 7)
         if (decals.wakeN > 0) {
             glBindTexture(GL_TEXTURE_2D, kelvinT); p.f("uMode", 0f)

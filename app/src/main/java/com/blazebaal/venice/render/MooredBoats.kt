@@ -189,6 +189,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         p.f("uPaintOn", 0f)
     }
 
+    private fun smoothstep(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
     private fun srgb(c: Int): Float = (c / 255f).pow(2.2f)
 
     /** An invisible lid over every open boat drawn this frame, into the depth buffer only, between the boats and the
@@ -211,11 +212,21 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val hb = Waves.height(x + cos(b[2]) * v.len * 0.4f, y + sin(b[2]) * v.len * 0.4f, time, amp)
         val hs = Waves.height(x - sin(b[2]) * v.beam * 0.5f, y + cos(b[2]) * v.beam * 0.5f, time, amp)
         val light = 1f / (1f + v.len * 0.12f)
-        val z = h0 + 0.012f * sin(time * 1.1f + ph)
-        val pitch = ((hb - h0) / (v.len * 0.4f)) * 0.6f + 0.004f * sin(time * 0.9f + ph) * light +
-            (if (b.size > 4) (b[4] * 0.008f).coerceIn(-0.02f, 0.07f) else 0f)      // under way: the bow lifts with speed
-        val roll = ((hs - h0) / (v.beam * 0.5f)) * 0.5f + 0.012f * sin(time * 1.3f + ph * 1.7f) * light
-        val yaw = b[2] + 0.012f * sin(time * 0.21f + ph)
+        val under = b.size > 4
+        // under way: a planing hull lifts its bow as it speeds up and rides up highest flat out; a work boat
+        // (displacement hull) only squats a little. No swinging at the lines, a steadier ride
+        var lift = 0f; var rise = 0f
+        if (under) {
+            val sp = b[4]; val top = NpcBoats.top(v.base)
+            val planing = top > 8f
+            val f = (sp / top).coerceIn(0f, 1.2f)
+            lift = if (planing) 0.02f * smoothstep(0.1f, 0.35f, f) + 0.09f * smoothstep(0.45f, 1f, f) else 0.025f * f
+            rise = if (planing) 0.12f * smoothstep(0.4f, 1f, f) else 0f
+        }
+        val z = h0 + rise + (if (under) 0f else 0.012f * sin(time * 1.1f + ph))
+        val pitch = ((hb - h0) / (v.len * 0.4f)) * (if (under) 0.35f else 0.6f) + (if (under) 0f else 0.004f * sin(time * 0.9f + ph) * light) + lift
+        val roll = ((hs - h0) / (v.beam * 0.5f)) * (if (under) 0.3f else 0.5f) + (if (under) 0f else 0.012f * sin(time * 1.3f + ph * 1.7f) * light)
+        val yaw = b[2] + (if (under) 0f else 0.012f * sin(time * 0.21f + ph))
         val cy = cos(yaw); val sy = sin(yaw); val cp = cos(pitch); val sp = -sin(pitch); val cr = cos(roll); val sr = sin(roll)
         // R = Rz(yaw) * Ry(-pitch) * Rx(roll): bow up for positive pitch, port side up for positive roll
         val m00 = cp; val m01 = sp * sr; val m02 = sp * cr

@@ -525,7 +525,7 @@ def motoscafo(lod=False):
     for s in (1, -1):
         m.tube([(cx0, s * (cw + 0.02), z1 + 0.12), (cx1, s * (cw + 0.02), z1 + 0.12)], 0.015, CHROME, segs=5)
     m.cyl((-h.L / 2 + 0.2, 0, 1.0), (-h.L / 2 + 0.05, 0, 2.1), 0.015, CHROME, segs=5)
-    return m, h, {'reg': (0.55, 0.65), 'nav': (-0.05, 2.0), 'bow': (0.97, 1.2), 'cleats': (0.75, -0.9)}
+    return m, h, {'reg': (0.55, 0.65), 'nav': (-0.05, 2.0), 'bow': (0.97, 1.2), 'cleats': (0.75, -0.9), 'helm': (-2.1, 0.45)}
 
 def rib(lod=False):
     h = Hull(5.8, 2.0, 0.42, 0.25, 'v', ('point', 'transom'), (0.18, 0.0), sw=0.85, fine=2.4)
@@ -660,6 +660,21 @@ def mototopo(lod=False):
     rubrail(m, h, RUBBER, r=0.05)
     return m, h, {'reg': (0.62, 0.55), 'cargo': (0.05, 0.3), 'nav': (-0.88, 2.6), 'cleats': (0.85, -0.9)}
 
+TAXI_SCALE = 0.88       # the Blender model is 10 m x 2.6 m; a Venetian taxi is ~9 m x 2.2 m
+def taxi(lod=False):
+    """the Venetian water taxi: the model built in Blender (tools/blender/boats/taxi_geo.py, assets/live/taxi_*.mesh),
+    scaled to a real taxi's size; the helm and the windscreen forward, the cabin aft"""
+    m = Mesh()
+    base = os.path.join(os.path.dirname(__file__), '../../app/src/main/assets/live/')
+    for n in (('taxi_lo', 'taxi_lo_glass') if lod else ('taxi_hi', 'taxi_hi_glass')):
+        d = zlib.decompress(open(base + n + '.mesh', 'rb').read()); c = struct.unpack('>i', d[:4])[0]
+        f = struct.unpack('>%df' % (c * 12), d[4:4 + c * 48])
+        for i in range(c):
+            v = f[i * 12:(i + 1) * 12]
+            m.v.append((v[0] * TAXI_SCALE, v[1] * TAXI_SCALE, v[2] * TAXI_SCALE) + tuple(v[3:]))
+    h = Hull(8.8, 2.29, 0.9, 0.4, 'v', ('point', 'transom'), (0.3, 0.05), sw=0.85, fine=2.3)
+    return m, h, {'reg': (0.55, 0.62), 'cleats': (0.75, -0.9)}
+
 BASES = [('gondola', gondola, 'wood', 'row', []), ('sandolo', sandolo, 'wood', 'row', [0, 0, 0, 2.5, 4, 6]),
          ('sciopon', sciopon, 'wood', 'row', [0, 0, 2.5, 4]), ('dinghy', dinghy, 'plastic', 'row', [0, 0, 2.5, 4]),
          ('barchino', barchino, 'plastic', 'outboard', [9.9, 15, 20, 25, 40]), ('topa', topa, 'wood', 'outboard', [0, 0, 25, 40, 60]),
@@ -667,7 +682,8 @@ BASES = [('gondola', gondola, 'wood', 'row', []), ('sandolo', sandolo, 'wood', '
          ('cruiser', cruiser, 'plastic', 'outboard', [115, 150, 200]), ('barge', barge, 'steel', 'inboard', []),
          ('puparin', puparin, 'wood', 'row', [0, 0, 0, 2.5]), ('caorlina', caorlina, 'wood', 'row', [0, 0, 15, 25]),
          ('bragozzo', bragozzo, 'wood', 'inboard', []), ('lancia', lancia, 'plastic', 'outboard', [60, 90, 115, 150]),
-         ('passera', passera, 'plastic', 'outboard', [4, 6, 9.9, 15]), ('mototopo', mototopo, 'wood', 'inboard', [])]
+         ('passera', passera, 'plastic', 'outboard', [4, 6, 9.9, 15]), ('mototopo', mototopo, 'wood', 'inboard', []),
+         ('taxi', taxi, 'wood', 'inboard', [])]
 HP_LIST = [2.5, 4, 6, 9.9, 15, 20, 25, 40, 60, 90, 115, 150, 200]
 COWLS = [('black', (0.04, 0.04, 0.045), (1, 1, 1)), ('grey', (0.55, 0.57, 0.6), (0.05, 0.05, 0.05)), ('white', (0.86, 0.87, 0.86), (0.08, 0.1, 0.2))]
 
@@ -725,6 +741,7 @@ PALETTES = {
     'caorlina': [((0.4, 0.26, 0.14), -1), ((0.86, 0.85, 0.8), 0.4), ((0.15, 0.3, 0.45), 0.4), ((0.6, 0.16, 0.12), 0.4), ((0.25, 0.4, 0.28), 0.4)],
     'bragozzo': [((0.45, 0.22, 0.1), -1), ((0.7, 0.14, 0.1), 0.5), ((0.15, 0.28, 0.5), 0.5), ((0.9, 0.78, 0.2), 0.5), ((0.2, 0.42, 0.3), 0.5), ((0.86, 0.85, 0.8), 0.5)],
     'lancia': [((0.9, 0.91, 0.9), 0.7), ((0.12, 0.25, 0.48), 0.7), ((0.75, 0.15, 0.1), 0.7), ((0.18, 0.2, 0.22), 0.7), ((0.9, 0.7, 0.15), 0.7), ((0.2, 0.4, 0.28), 0.7)],
+    'taxi': [((0.42, 0.2, 0.08), -1)],
     'mototopo': [((0.45, 0.25, 0.12), -1), ((0.86, 0.85, 0.8), 0.4), ((0.15, 0.3, 0.22), 0.4), ((0.2, 0.25, 0.4), 0.4), ((0.55, 0.15, 0.1), 0.4), ((0.3, 0.3, 0.32), 0.4)],
     'passera': [((0.9, 0.91, 0.9), 0.7), ((0.68, 0.8, 0.88), 0.7), ((0.12, 0.25, 0.48), 0.7), ((0.75, 0.15, 0.1), 0.7), ((0.95, 0.8, 0.2), 0.7)],
 }
@@ -737,7 +754,7 @@ CUSHIONS = [(0.42, 0.05, 0.06), (0.08, 0.08, 0.1), (0.8, 0.78, 0.72), (0.1, 0.2,
 GONDOLA_CUSHIONS = [(0.38, 0.03, 0.05), (0.5, 0.06, 0.06), (0.06, 0.05, 0.06), (0.45, 0.32, 0.08)]
 # 386 variants: 282 of the first ten hulls (122 before), 80 of the five added next, 24 mototopi
 COUNTS = {'gondola': 24, 'sandolo': 34, 'sciopon': 24, 'dinghy': 24, 'barchino': 44, 'topa': 38, 'motoscafo': 20, 'rib': 30, 'cruiser': 24, 'barge': 20,
-          'puparin': 14, 'caorlina': 14, 'bragozzo': 12, 'lancia': 20, 'passera': 20, 'mototopo': 24}
+          'puparin': 14, 'caorlina': 14, 'bragozzo': 12, 'lancia': 20, 'passera': 20, 'mototopo': 24, 'taxi': 12}
 
 def fmt(a): return '%g,%g,%g,%g' % a
 
@@ -820,8 +837,9 @@ def build_catalog(out):
     for name, fn, mat, prop, hps in BASES:
         m, h, ex = fn(); save('hull_' + name, m)
         lm, _, _ = fn(lod=True); save('hull_' + name + '_lod', lm)
-        save('cover_' + name, cover(h, 0.14 if name in ('gondola', 'sandolo', 'sciopon') else 0.2))
-        save('deck_' + name, deck_cap(h))
+        if name != 'taxi':
+            save('cover_' + name, cover(h, 0.14 if name in ('gondola', 'sandolo', 'sciopon') else 0.2))
+            save('deck_' + name, deck_cap(h))
         hulls[name] = (h, ex)
     # ---- variants
     lines = ['# id base length beam material(plastic|wood|rubber|steel) propulsion hp | paints A..F (m,r,g,b) | parts: name@x,y,z,yaw,pitch']
@@ -847,7 +865,7 @@ def build_catalog(out):
             parts = []
             L2 = h.L / 2
             hp = 0
-            covered = r.random() < (0.35 if name in ('gondola', 'sandolo', 'barchino', 'topa', 'dinghy', 'sciopon') else 0.1)
+            covered = r.random() < (0.35 if name in ('gondola', 'sandolo', 'barchino', 'topa', 'dinghy', 'sciopon') else 0.1) and name != 'taxi'
             # power: realistic for the hull (a gondola is rowed; a sandolo might carry a 6 hp at most)
             if prop == 'outboard' or (prop == 'row' and hps):
                 choice = r.choice(hps) if hps else 0
@@ -857,9 +875,11 @@ def build_catalog(out):
                     cname = r.choice(COWLS)[0]
                     tilt = 1.15 if r.random() < 0.45 else 0.0          # many moored boats keep the leg up
                     parts.append('ob_%g_%s@%.3f,%.3f,%.3f,0,%.3f' % (hp, cname, mx, 0, mz, tilt))
-            if prop == 'inboard': hp = {'motoscafo': r.choice([220, 260, 300]), 'barge': r.choice([90, 120, 150]), 'bragozzo': r.choice([40, 60, 80]), 'mototopo': r.choice([90, 120, 160])}[name]
+            if prop == 'inboard': hp = {'taxi': r.choice([300, 370, 420]), 'motoscafo': r.choice([220, 260, 300]), 'barge': r.choice([90, 120, 150]), 'bragozzo': r.choice([40, 60, 80]), 'mototopo': r.choice([90, 120, 160])}[name]
             if name == 'topa' and hp == 0:
                 hp = r.choice([30, 40, 50]); bx, bz = ex['enginebox']; parts.append('enginebox@%.3f,0,%.3f,0,0' % (bx * L2, bz))
+            if 'helm' in ex:
+                hx, hz = ex['helm']; parts.append('console@%.3f,0,%.3f,0,0' % (hx, hz))
             if 'console' in ex and not covered and (name == 'rib' or r.random() < 0.55):
                 cx, cz = ex['console']; parts.append('console@%.3f,0,%.3f,0,0' % (cx * L2, cz))
             if 'nav' in ex and r.random() < (0.8 if name in ('motoscafo', 'cruiser', 'barge') else 0.45) and not covered:

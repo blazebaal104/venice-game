@@ -1252,45 +1252,54 @@ void main() {
 
     // ------------------------------------------------------------------ pre-baked wakes and water columns (render/WakeDecals)
     val DECAL_VS = """#version 300 es
-layout(location=0) in vec3 aPos; layout(location=1) in vec3 aInfo;
+layout(location=0) in vec3 aPos; layout(location=1) in vec4 aInfo;
 uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn;
-out vec3 vW; out vec3 vInfo;
+uniform sampler2D uWake; uniform vec3 uWakeO;
+out vec3 vW; out vec4 vInfo;
 ${Waves.glsl()}
 void main() {
-    // on the water as it is drawn: the waves (realistic water) or the flat plane (Semplice), a little above it
+    // on the water exactly as the water mesh puts it (the same waves, faded the same way, the player's simulated
+    // wake added) and a little above, so the swell never rolls over it; flat water in Semplice
     float wz = 0.0;
     if (uWaveOn > 0.5) {
         vec2 d = abs(aPos.xy - uCenter.xy); float e = max(d.x, d.y);
         float fade = e < 56.0 ? 1.0 : 1.0 - smoothstep(0.7, 1.0, e / 160.0);
-        wz = waveH(aPos.xy, uTime, uWaveAmp) * fade;
-    }
-    vW = vec3(aPos.xy, aPos.z + wz + 0.06); vInfo = aInfo; gl_Position = uVP * vec4(vW, 1.0);
+        float wk = 0.0;
+        vec2 wuv = (aPos.xy - uWakeO.xy) / uWakeO.z;
+        if (wuv.x > 0.0 && wuv.y > 0.0 && wuv.x < 1.0 && wuv.y < 1.0) { wk = textureLod(uWake, wuv, 0.0).r; if (isnan(wk) || isinf(wk)) wk = 0.0; wk = clamp(wk, -0.8, 0.8); }
+        wz = waveH(aPos.xy, uTime, uWaveAmp) * fade + max(wk, 0.0) + 0.10;
+    } else wz = 0.05;
+    vW = vec3(aPos.xy, aPos.z + wz); vInfo = aInfo; gl_Position = uVP * vec4(vW, 1.0);
 }
 """
     val DECAL_FS = """#version 300 es
 precision highp float;
 $COMMON
 uniform sampler2D uTex; uniform float uMode;
-in vec3 vW; in vec3 vInfo;
+in vec3 vW; in vec4 vInfo;
 out vec4 o;
 void main() {
     vec4 t = texture(uTex, vInfo.xy);
-    float str = vInfo.z;
     vec3 white = vec3(0.92, 0.95, 0.96) * (uSunCol * 0.6 + uSkyAmb * 1.3);
     if (uMode < 0.5) {
-        // the wake: white water, the crests of the arms and the transverse waves catching the light, the slick
-        float foam = t.r * str, crest = t.g * str, slick = t.b * str;
-        vec3 crestCol = vec3(0.55, 0.68, 0.72) * (uSkyAmb * 1.5 + uSunCol * 0.45);
+        // the wake: the Kelvin waves catching the light (any speed), white water (planing), the slick
+        float amp = vInfo.z, fast = vInfo.w;
+        float slowReach = mix(t.a, 1.0, fast);                  // a slow boat's waves die out sooner
+        float crest = t.g * amp * slowReach;
+        float foam = t.r * fast;
+        float slick = t.b * (0.35 + 0.65 * fast) * amp;
+        vec3 crestCol = vec3(0.60, 0.72, 0.76) * (uSkyAmb * 1.5 + uSunCol * 0.5);
         vec3 slickCol = vec3(0.02, 0.05, 0.07) * (uSkyAmb * 2.0 + uSunCol * 0.1);
-        float a = max(max(foam * 0.9, crest * 0.4), slick * 0.22);
+        float a = max(max(foam * 0.92, crest * 0.32), slick * 0.2);
         if (a < 0.01) discard;
-        vec3 col = mix(slickCol, crestCol, clamp(crest * 0.4 / max(a, 1e-3), 0.0, 1.0));
-        col = mix(col, white, clamp(foam * 0.9 / max(a, 1e-3), 0.0, 1.0));
-        o = vec4(fog(col, vW), min(a, 0.9));
+        vec3 col = mix(slickCol, crestCol, clamp(crest * 0.32 / max(a, 1e-3), 0.0, 1.0));
+        col = mix(col, white, clamp(foam * 0.92 / max(a, 1e-3), 0.0, 1.0));
+        o = vec4(fog(col, vW), min(a, 0.92));
     } else {
-        float a = t.a * str;
+        // thrown-up water: the sprite's droplets and mist, lit like foam
+        float a = t.a * vInfo.z;
         if (a < 0.02) discard;
-        o = vec4(fog(white * (0.85 + 0.15 * t.r), vW), min(a, 0.95));
+        o = vec4(fog(white * t.rgb * 1.08, vW), min(a, 0.95));
     }
 }
 """

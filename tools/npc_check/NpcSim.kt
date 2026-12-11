@@ -12,7 +12,7 @@ fun main(args: Array<String>) {
     println("NPC types ${NpcCatalog.types.size} (roles ${NpcCatalog.roles.size}), boat variants ${cat.variants.size}, total ${NpcCatalog.types.size + cat.variants.size}")
     println("places ${places.size}: " + places.groupBy { it.kind }.mapValues { it.value.size })
     // the player: in the Canal Grande near Rialto, then driving along it
-    var px = -240f; var py = 454f
+    var px = args.getOrNull(2)?.toFloat() ?: -240f; var py = args.getOrNull(3)?.toFloat() ?: 454f
     // find open water near
     loop@ for (r in 0..200 step 3) for (k in 0 until 16) { val a = k * PI / 8; val x = px + (cos(a) * r).toFloat(); val y = py + (sin(a) * r).toFloat(); if (world.solid(x, y) < 0.05f && world.solid(x + 8, y) < 0.05f && world.solid(x - 8, y) < 0.05f && world.solid(x, y + 8) < 0.05f && world.solid(x, y - 8) < 0.05f) { px = x; py = y; break@loop } }
     println("player at %.0f %.0f".format(px, py))
@@ -23,6 +23,7 @@ fun main(args: Array<String>) {
     var minGap = Float.MAX_VALUE; var contacts = 0; var npcContacts = 0; var maxActive = 0; var yieldFrames = 0; var stuck = 0
     val stoppedT = HashMap<Int, Float>()
     var updNs = 0L; var updN = 0
+    val zoneV = HashMap<String, FloatArray>()
     val lastSign = HashMap<Int, Int>(); var flips = 0; var npcSec = 0f; var speedSum = 0f
     // the player steers toward the nearest NPC (to provoke them), at 6 m/s, along open water
     var ph = 0f
@@ -66,13 +67,15 @@ fun main(args: Array<String>) {
             if (n.speed < 0.2f && n.state == NpcBoats.CRUISING) { stoppedT[n.id] = (stoppedT[n.id] ?: 0f) + dt } else stoppedT[n.id] = 0f
             for (o in act) if (o.id > n.id && obbGap(n.x, n.y, n.heading, n.halfLen, n.halfBeam, o.x, o.y, o.heading, o.halfLen, o.halfBeam) < 0f) npcContacts++
             if (world.solid(n.x, n.y) > 0.5f) stuck++
-            if (n.state == NpcBoats.CRUISING) { npcSec += dt; speedSum += n.speed * dt
+            if (n.state == NpcBoats.CRUISING) { val zk = n.variant.base + (if (n.width < 14f) " rio" else if (n.width < 100f) " canale" else " laguna"); val zv = zoneV.getOrPut(zk) { FloatArray(3) }; zv[0] += n.speed * dt; zv[1] += dt; zv[2] = max(zv[2], n.speed)
+                npcSec += dt; speedSum += n.speed * dt
                 val sg = if (n.yawRate > 0.04f) 1 else if (n.yawRate < -0.04f) -1 else 0
                 if (sg != 0) { val l = lastSign[n.id] ?: 0; if (l != 0 && l != sg) flips++; lastSign[n.id] = sg } }
         }
     }
     val longStops = stoppedT.values.count { it > 20f }
     println("update cost: %.3f ms per frame on average (12-14 boats, PC JVM)".format(updNs / 1e6 / max(updN, 1)))
+    for ((k, v) in zoneV.toSortedMap()) if (v[1] > 5f) println("  %-22s mean %5.1f km/h, top %5.1f km/h (%.0f s)".format(k, v[0] / v[1] * 3.6f, v[2] * 3.6f, v[1]))
     println("zig-zag: %.1f steering reversals per boat-minute, mean speed %.1f m/s".format(flips / max(npcSec / 60f, 1e-3f), speedSum / max(npcSec, 1e-3f)))
     println("simulated %.0f s: max boats on the water %d, closest gap to the player %.1f m, frames touching the player %d, NPC-NPC overlaps %d, frames giving way %d, boats on land %d, stopped >20 s %d"
         .format(t, maxActive, minGap, contacts, npcContacts, yieldFrames, stuck, longStops))
