@@ -105,6 +105,13 @@ class TileCache(root: File, key: String, private val assets: android.content.res
     /** the APK's pre-baked copy of a tile (deflated, little-endian); null if the build didn't bake it */
     private fun readBaked(tx: Int, ty: Int): Array<Any?>? {
         val am = assets ?: return null
+        // the column format (GTC3) is read straight from the inflater into the final buffer, a piece at a time: no
+        // copy of the whole tile on the heap (the biggest tiles inflate to ~30 MB, and that one array could fail
+        // to fit in a busy heap)
+        try {
+            val r = java.util.zip.InflaterInputStream(am.open("tiles/${tx}_$ty.gtc"), java.util.zip.Inflater(), 1 shl 16).use { readColumns(it) }
+            if (r != null) return r
+        } catch (e: java.io.IOException) { return null }
         return try {
             val bytes = java.util.zip.InflaterInputStream(am.open("tiles/${tx}_$ty.gtc"), java.util.zip.Inflater(), 1 shl 16).use { it.readBytes() }
             val head = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -144,6 +151,47 @@ class TileCache(root: File, key: String, private val assets: android.content.res
             } else { buf.put(bytes); buf.flip() }
             parse(buf, ByteOrder.LITTLE_ENDIAN)
         } catch (e: java.io.IOException) { null }
+    }
+
+    /** GTC3 straight from the stream (see readBaked); null if the tile is in another format (read the old way) */
+    private fun readColumns(inp: java.io.InputStream): Array<Any?>? {
+        val chunk = ByteArray(1 shl 16)
+        fun fill(n: Int): ByteBuffer {
+            var o = 0
+            while (o < n) { val k = inp.read(chunk, o, n - o); if (k < 0) throw java.io.EOFException(); o += k }
+            return ByteBuffer.wrap(chunk, 0, n).order(ByteOrder.LITTLE_ENDIAN)
+        }
+        val head = fill(40)
+        if (head.getInt(0) != MAGIC3) return null
+        val n = IntArray(4) { head.getInt(8 + it * 4) }
+        val sfs = IntArray(4) { head.getInt(24 + it * 4) }
+        val size = 24 + n.sum() * 4
+        val buf = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN)
+        buf.putInt(MAGIC); buf.putInt(head.getInt(4)); for (k in 0 until 4) buf.putInt(n[k])
+        val fb = buf.asFloatBuffer()                    // starts after the 24-byte header
+        var base = 0
+        for (k in 0 until 4) {
+            val s = sfs[k] and 0xff; val qz = sfs[k] and 0x100 != 0
+            if (n[k] == 0 || s == 0) continue
+            val verts = n[k] / s
+            for (c in 0 until s) {
+                val w = when { c < 3 && qz -> 2; c in 3..5 -> 1; else -> 4 }
+                val per = chunk.size / w
+                var v = 0
+                while (v < verts) {
+                    val m = minOf(per, verts - v)
+                    val b = fill(m * w)
+                    for (i in 0 until m) {
+                        val f = when (w) { 2 -> b.getShort(i * 2) / 100f; 1 -> chunk[i] / 127f; else -> b.getFloat(i * 4) }
+                        fb.put(base + (v + i) * s + c, f)
+                    }
+                    v += m
+                }
+            }
+            base += n[k]
+        }
+        buf.position(0)
+        return parse(buf, ByteOrder.LITTLE_ENDIAN)
     }
 
     private fun parse(buf: ByteBuffer, order: ByteOrder): Array<Any?>? {
