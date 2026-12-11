@@ -76,7 +76,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         movingKits[v.id]?.let { return it }
         val parts = v.parts.filter { !it.name.startsWith("line_") && !it.name.startsWith("fender_") && !it.name.startsWith("cover_") }
             .map { if (it.name.startsWith("ob_")) BoatCatalog.Part(it.name, it.x, it.y, it.z, it.yaw, 0f) else it }
-        val d = BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts), { data(it) })
+        val d = BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts, v.model), { data(it) })
         if (d.isEmpty()) return null
         return Mesh(d).also { movingKits[v.id] = it }
     }
@@ -195,7 +195,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             // 1 = all full detail, 0 = all the light version; in between, both drawn on complementary pixels
             val f = if (reflection) 0f else ((lodDist + band - d) / band).coerceIn(0f, 1f)
             if (f > 0f) {
-                val hh = hullFor(v.base)
+                val hh = hullFor(v.model)
                 val full = hh.full
                 if (full != null) {
                     glUniform1f(ditherLoc, if (f < 1f) f else 0f)
@@ -205,14 +205,14 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             }
             if (f < 1f) {
                 glUniform1f(ditherLoc, if (f > 0f) -f else 0f)
-                val hh = hullFor(v.base)
+                val hh = hullFor(v.model)
                 hh.lod?.draw()
                 if (v.covered && !under) hh.cover?.draw()
             }
             // the water lid (see drawLids): only open boats near enough for the water to show inside
             if (!reflection && !(v.covered && !under) && d < 160f) {
                 if (lidN == lidModels.size) { lidModels.add(FloatArray(16)); lidBases.add("") }
-                System.arraycopy(model, 0, lidModels[lidN], 0, 16); lidBases[lidN] = v.base; lidN++
+                System.arraycopy(model, 0, lidModels[lidN], 0, 16); lidBases[lidN] = v.model; lidN++
             }
             // the people aboard a boat under way (simple bodies; paint slots A shirt, B trousers, C skin, D hair)
             if (under && b.size > 6 && d < lodDist * 2.2f) {

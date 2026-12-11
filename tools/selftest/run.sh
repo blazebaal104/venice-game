@@ -76,6 +76,7 @@ grep -h "PROBLEM" "$LOG" | sed 's/.*PROBLEM //' | while read -r l; do bad "$l"; 
 grep -hE "^[^ ]+ [^ ]+ E/Venice *\(" "$LOG" | sed 's/.*): //' | grep -vE '^\s+at ' | sort | uniq -c | head -20 | while read -r l; do bad "error in the game's log: $l"; done
 grep -hE "FATAL EXCEPTION|ANR in $PKG|Fatal signal" "$LOG" | head -5 | while read -r l; do bad "$l"; done
 python3 "$(dirname "$0")/pictures.py" "$OUT" | while read -r l; do bad "$l"; done
+python3 "$(dirname "$0")/dump_shots.py" "$OUT" > "$OUT/shots.b64"; cat "$OUT/shots.b64"
 {
   if [ -s "$BAD" ]; then echo "### Self-test: FAILED"; sed 's/^/- /' "$BAD"; else echo "### Self-test: passed ($result)"; fi
   echo; grep -hE "^[^ ]+ [^ ]+ W/Venice *\(" "$LOG" | sed 's/.*): /- note: /' | sort -u | head -10

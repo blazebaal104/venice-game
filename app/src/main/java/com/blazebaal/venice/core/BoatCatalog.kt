@@ -9,7 +9,7 @@ import kotlin.math.*
 class BoatCatalog(lines: List<String>) {
     class Part(val name: String, val x: Float, val y: Float, val z: Float, val yaw: Float, val pitch: Float)
     class Variant(val id: Int, val base: String, val len: Float, val beam: Float, val material: String, val propulsion: String,
-                  val hp: Float, val paint: FloatArray, val parts: List<Part>) {
+                  val hp: Float, val paint: FloatArray, val parts: List<Part>, val model: String = base) {
         val covered = parts.any { it.name.startsWith("cover_") }
         /** what you hear when you hit it (Audio impact kinds) */
         val hitKind get() = when (material) { "plastic" -> 5; "wood" -> 6; "rubber" -> 7; else -> 8 }
@@ -32,7 +32,9 @@ class BoatCatalog(lines: List<String>) {
                 val (n, t) = p.split("@"); val v = t.split(",").map { it.toFloat() }
                 Part(n, v[0], v[1], v[2], v[3], v[4])
             }
-            out.add(Variant(h[0].toInt(), h[1], h[2].toFloat(), h[3].toFloat(), h[4], h[5], h[6].toFloat(), paints.toFloatArray(), parts))
+            // the base may name a model of its family ("taxi/idroambulanza"): the family drives it, the model is drawn
+            val fam = h[1].substringBefore('/'); val model = h[1].substringAfter('/', fam)
+            out.add(Variant(h[0].toInt(), fam, h[2].toFloat(), h[3].toFloat(), h[4], h[5], h[6].toFloat(), paints.toFloatArray(), parts, model))
         }
         variants = out
         byBase = out.groupBy { it.base }

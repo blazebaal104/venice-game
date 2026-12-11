@@ -945,6 +945,10 @@ def build_catalog(out):
             lines.append('%d %s %.2f %.2f %s %s %g | %s | %s' % (vid, name, h.L, h.B, mat, prop, hp,
                          ' '.join(fmt(p) for p in (A, B, C, Dp, E, F)), ' '.join(parts)))
             vid += 1
+    # the fifty models of fleet50.py (service, work, leisure and rowing boats), after the classic variants
+    import fleet50
+    lines += fleet50.build(save, regs, vid, cover, deck_cap)
+    vid = len(lines) - 1
     open(os.path.join(out, 'catalog.txt'), 'w').write('\n'.join(lines) + '\n')
     print('variants', vid, 'parts', len(tris), 'hull tris', {k: v for k, v in tris.items() if k.startswith('hull_')})
 

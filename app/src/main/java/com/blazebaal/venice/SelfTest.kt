@@ -97,12 +97,38 @@ object SelfTest {
             val d = hypot(boat.x - SPAWN_X, boat.y - SPAWN_Y); if (d > 40f) problem("came back %.0f m from the start".format(d))
             Settings.damage = false; sailed = 0f; GameState.clearWaypoint()
         }) { helm(0.5f, 0.1f); if (frames == 12) shot("respawn"); sailed > 12f }
+        // the water a boat makes, photographed in the Canale della Giudecca (wide, straight, east-west): slow, on the
+        // plane, trimmed right out (porpoising), and coasting to a stop (the foam must fade, not blink out)
+        fun wake(tag: String) {
+            l += Step("scia-lenta-$tag", 60f, { Controls.trimPct = 30; val p = at(45.4270, 12.3200); GameState.clearWaypoint(); helm(0f, 0f); go(p[0], p[1], 0.05f) }) {
+                helm(if (frames > 20) 0.22f else 0f, 0f)
+                if (frames == 120) shot("scia-lenta-$tag")
+                frames > 125
+            }
+            l += Step("scia-plano-$tag", 60f, { Controls.trimPct = 50 }) {
+                helm(1f, 0f)
+                if (boat.speedKmh() > 75f && shotAt == 0L) { shotAt = 1L; shot("scia-plano-$tag") }
+                shotAt != 0L && frames > 8
+            }
+            l += Step("scia-trim100-$tag", 40f, { shotAt = 0L; Controls.trimPct = 100 }) {
+                helm(1f, 0f)
+                if (frames == 70) shot("scia-trim-$tag")
+                frames > 75
+            }
+            l += Step("scia-ferma-$tag", 60f, { shotAt = 0L; Controls.trimPct = 30 }) {
+                helm(0f, 0f)
+                if (boat.speedKmh() < 4f && shotAt == 0L) { shotAt = 1L; shot("scia-ferma-$tag") }
+                shotAt != 0L && frames > 3
+            }
+        }
+        wake("semplice")
         if (background) l += Step("background", 600f, { helm(0f, 0f); resumed0 = resumes; Log.i(TAG, "BACKGROUND") }) { resumes > resumed0 && ++back > 12 }
         l += Step("realistic", 60f, { Settings.applyMode(false); go(SPAWN_X, SPAWN_Y, Math.toRadians(41.0).toFloat()) }) {
             helm(0.4f, 0f)
             if (frames == 25) shot("realistic")
             frames > 32
         }
+        wake("realistica")
         return l
     }
     private var shotAt = 0L; private var wastedShot = false; private var resumed0 = 0; private var back = 0
