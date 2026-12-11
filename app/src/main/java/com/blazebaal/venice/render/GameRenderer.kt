@@ -506,6 +506,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun loadBoat() {
         val d = loadMeshData("boat.mesh") ?: run { boatMesh = loadMesh("boat.mesh"); return }
+        // the hull stretched to a real runabout's length and beam (Boat.KX, KY); the outboard (aft of the transom,
+        // within its 21 cm) keeps its shape. Normals follow the stretch (inverse scale, renormalised).
+        run {
+            var i = 0
+            while (i + STRIDE <= d.size) {
+                val x = d[i]; val y = d[i + 1]
+                val engine = x < 0.02f && abs(y) < 0.24f
+                if (!engine) {
+                    if (x > 0f) d[i] = x * Boat.KX
+                    d[i + 1] = y * Boat.KY
+                    val nx = d[i + 3] / (if (x > 0f) Boat.KX else 1f); val ny = d[i + 4] / Boat.KY; val nz = d[i + 5]
+                    val l = max(1e-6f, sqrt(nx * nx + ny * ny + nz * nz)); d[i + 3] = nx / l; d[i + 4] = ny / l; d[i + 5] = nz / l
+                }
+                i += STRIDE
+            }
+        }
         val tri = STRIDE * 3
         val nt = d.size / tri
         // pass 1: which part each triangle belongs to (-1 glass, -2 the engine cover, 0..15 a hull section);
@@ -520,7 +536,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val pi = if (gl) 16 else if (cw) 17 else {
                 val cx = (d[t] + d[t + STRIDE] + d[t + 2 * STRIDE]) / 3f; val cy = (d[t + 1] + d[t + STRIDE + 1] + d[t + 2 * STRIDE + 1]) / 3f
                 val cz = (d[t + 2] + d[t + STRIDE + 2] + d[t + 2 * STRIDE + 2]) / 3f
-                val ix = ((cx + 0.6f) / 5.1f * 4f).toInt().coerceIn(0, 3); val iy = if (cy < 0f) 0 else 1; val iz = if (cz < 0.45f) 0 else 1
+                val ix = ((cx + 0.6f) / (0.6f + 4.47f * Boat.KX) * 4f).toInt().coerceIn(0, 3); val iy = if (cy < 0f) 0 else 1; val iz = if (cz < 0.45f) 0 else 1
                 ix * 4 + iy * 2 + iz
             }
             part[k] = pi; cnt[pi]++
@@ -618,7 +634,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         dents[o + 6] = 0.35f + depth * 4f + speed * 0.05f; dents[o + 7] = along
         if (r <= 0f) return
         val a = bodyData ?: return
-        val inX = 2.22f - ox; val inY = -oy; val il = max(1e-3f, hypot(inX, inY))
+        val inX = Boat.MESH_CX - ox; val inY = -oy; val il = max(1e-3f, hypot(inX, inY))
         val ux = inX / il; val uy = inY / il
         for (ci in chunkFirst.indices) {
             val c = chunkCentres[ci]; if (abs(c[0] - ox) > r + 1.3f || abs(c[1] - oy) > r + 1.3f) continue
@@ -690,7 +706,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val bm = boatModel()
         val v = boatVel()
         val sev = damage.severity(boat.impact, boat.impactKind, boat.impactHeadOn)
-        val ox = boat.impactLX / Boat.SCALE + 2.22f; val oy = boat.impactLY / Boat.SCALE
+        val ox = boat.impactLX / Boat.SCALE + Boat.MESH_CX; val oy = boat.impactLY / Boat.SCALE
         // every knock harder than a nudge leaves its mark on the paint, the hard ones a dent
         // scratches trail away from the blow the way the obstacle slid along the hull (to the stern going ahead)
         val alongDir = if (boat.surge >= 0f) -1f else 1f
@@ -756,7 +772,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         }
         // the bow (and whatever the blow reached) crumples off straight away
-        val ox = boat.impactLX / Boat.SCALE + 2.22f; val oy = boat.impactLY / Boat.SCALE
+        val ox = boat.impactLX / Boat.SCALE + Boat.MESH_CX; val oy = boat.impactLY / Boat.SCALE
         dent(ox, oy, 0.3f, if (boat.surge >= 0f) -1f else 1f, s)
         for (ci in chunkBin.indices) {
             val b = chunkBin[ci]; val cc = chunkCentres[ci]
@@ -1447,7 +1463,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val bob = sin(menuT * 1.3f) * 0.04f
             // as close as the window allows: ~7.8 m across, ~3.2 m tall in view (the model fills the card)
             val aspect = vw.toFloat() / max(1, vh); val t15 = tan(Math.toRadians(15.0)).toFloat()
-            val fit = Boat.SCALE / 1.44f * 1.05f      // the boat's size, and 5% more room so the bow and stern stay inside the card
+            val fit = Boat.SCALE * Boat.KX / 1.44f * 1.05f      // the boat's size, and 5% more room so the bow and stern stay inside the card
             val camD = max(6.0f * fit, 3.9f * fit / (t15 * aspect)); val camA = 0.42f
             val bvp = Mat4.mul(Mat4.perspective(Math.toRadians(30.0).toFloat(), vw.toFloat() / max(1, vh), 0.5f, 100f),
                 Mat4.lookAt(-cos(camA) * camD, 0f, sin(camA) * camD + 0.6f * fit, 0f, 0f, 0.55f * fit, 0f, 0f, 1f))
@@ -1458,7 +1474,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             var m = Mat4.mul(Mat4.translation(0f, 0f, bob), Mat4.rotZ(yaw))
             m = Mat4.mul(m, Mat4.rotY(-0.03f + sin(menuT * 0.9f) * 0.012f))
             val s = Mat4.identity(); s[0] = Boat.SCALE; s[5] = Boat.SCALE; s[10] = Boat.SCALE
-            m = Mat4.mul(Mat4.mul(m, s), Mat4.translation(-2.22f, 0f, 0f))
+            m = Mat4.mul(Mat4.mul(m, s), Mat4.translation(-Boat.MESH_CX, 0f, 0f))
             generic.mat4("uModel", m); drawBoatBody()
             glDisable(GL_SCISSOR_TEST); glViewport(0, 0, sc.w, sc.h)
         }
@@ -1489,7 +1505,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         m = Mat4.mul(m, Mat4.translation(px, 0f, 0f)); m = Mat4.mul(m, Mat4.rotY(-visPitch)); m = Mat4.mul(m, Mat4.translation(-px, 0f, 0f))
         val s = Mat4.identity(); s[0] = Boat.SCALE; s[5] = Boat.SCALE; s[10] = Boat.SCALE
         m = Mat4.mul(m, s)
-        return Mat4.mul(m, Mat4.translation(-2.22f, 0f, 0f))
+        return Mat4.mul(m, Mat4.translation(-Boat.MESH_CX, 0f, 0f))
     }
     private var visPitch = 0f
 
@@ -1626,7 +1642,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored)
             if (boat.impact > 1f) nb.rammed(boat.x, boat.y)
             nb.sample(System.nanoTime(), npcPoses, npcIds, npcSizes)
-            moored?.trafficIds = ArrayList(npcIds); moored?.traffic = ArrayList(npcPoses)
+            moored?.damageOn = Settings.damage; moored?.trafficIds = ArrayList(npcIds); moored?.traffic = ArrayList(npcPoses)
             Obstacles.npc = nb.boxes()
         }
         updateNet()
@@ -2355,7 +2371,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 npcPoses.add(p); npcIds.add(100000 + id); npcSizes.add(floatArrayOf(v.len / 2, v.beam))
                 if (abs(p[0] - boat.x) < 150f && abs(p[1] - boat.y) < 150f) boxes.add(floatArrayOf(p[0], p[1], p[2], v.len / 2 * 0.94f, v.beam / 2, v.hitKind.toFloat()))
             }
-            moored?.trafficIds = ArrayList(npcIds); moored?.traffic = ArrayList(npcPoses)
+            moored?.damageOn = Settings.damage; moored?.trafficIds = ArrayList(npcIds); moored?.traffic = ArrayList(npcPoses)
             Obstacles.npc = boxes
         }
         // the other players' boats are solid too
@@ -2370,7 +2386,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             var m = Mat4.translation(s[0], s[1], s[2])
             m = Mat4.mul(m, Mat4.rotZ(s[3])); m = Mat4.mul(m, Mat4.rotY(-s[4])); m = Mat4.mul(m, Mat4.rotX(s[5]))
             val sc = Mat4.identity(); sc[0] = Boat.SCALE; sc[5] = Boat.SCALE; sc[10] = Boat.SCALE
-            m = Mat4.mul(m, sc); Mat4.mul(m, Mat4.translation(-2.22f, 0f, 0f), remoteModel)
+            m = Mat4.mul(m, sc); Mat4.mul(m, Mat4.translation(-Boat.MESH_CX, 0f, 0f), remoteModel)
             generic.mat4("uModel", remoteModel)
             glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + s[7] * 0.4f, 1f)
             bodyMesh?.draw(); cowlMesh?.draw(); glassMesh?.draw()

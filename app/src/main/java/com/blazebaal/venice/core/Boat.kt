@@ -6,9 +6,15 @@ import kotlin.math.*
 
 class Boat(var x: Float, var y: Float, var heading: Float) {
     companion object {
-        // the true size next to the 10 m Blender water taxi: ~4.3 m long and ~1.4 m above the water at the windscreen
-        // (a bit more than half the taxi's cabin). It used to be 1.44 (7.3 m, taller than a taxi).
-        const val SCALE = 0.85f
+        // the true size next to the 10 m Blender water taxi: ~1.2 m above the water at the windscreen (a bit more than
+        // half the taxi's cabin), and a real 115 hp runabout's length and beam: the hull (not the outboard) is
+        // stretched KX along and KY across when the model is loaded -> ~5.5 m x 1.8 m. It used to be 1.44 uniform
+        // (7.3 m, taller than a taxi), then 0.85 (4.3 m: a dinghy next to the taxi).
+        const val SCALE = 0.75f
+        const val KX = 1.45f
+        const val KY = 1.32f
+        /** the hull's centre along x in the (stretched) model coordinates */
+        const val MESH_CX = 2.22f * KX
         /** how far the chase camera sits compared to when the boat was 1.44 (the camera follows the boat's size, not 1:1) */
         const val CAM_K = 0.78f
         const val TOP_SPEED = 38.9f        // m/s (140 km/h) flat out at the best trim
@@ -17,12 +23,12 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         /** from here (gauge 85) up, fast, the hull porpoises: hops and slams back on the water */
         const val TRIM_PORPOISE = 0.7f
         const val REVERSE_SPEED = 4f
-        const val HALF_LEN = 2.25f * SCALE
-        const val HALF_BEAM = 0.92f * SCALE
+        const val HALF_LEN = 2.25f * SCALE * KX
+        const val HALF_BEAM = 0.92f * SCALE * KY
         val HULL = arrayOf(
             floatArrayOf(2.25f, 0f), floatArrayOf(1.7f, 0.6f), floatArrayOf(1.7f, -0.6f), floatArrayOf(0.6f, 0.92f), floatArrayOf(0.6f, -0.92f),
             floatArrayOf(-0.8f, 0.92f), floatArrayOf(-0.8f, -0.92f), floatArrayOf(-2.2f, 0.85f), floatArrayOf(-2.2f, -0.85f), floatArrayOf(-2.6f, 0f),
-        ).map { floatArrayOf(it[0] * SCALE, it[1] * SCALE) }
+        ).map { floatArrayOf(it[0] * SCALE * KX, it[1] * SCALE * KY) }
     }
 
     var surge = 0f; var sway = 0f; var yawRate = 0f

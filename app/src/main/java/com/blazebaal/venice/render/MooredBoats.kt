@@ -59,8 +59,10 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (damage.size > 120) damage.remove(damage.keys.first())
     }
     private var dentSet = false
+    /** the damage setting (set by the game; the map editor shares this class and has no settings) */
+    @Volatile var damageOn = true
     private fun dentUniforms(p: Program, b: FloatArray, id: Int) {
-        val dmg = if (damage.isEmpty() || !com.blazebaal.venice.ui.Settings.damage) null else damage[keyOf(b, id)]
+        val dmg = if (damage.isEmpty() || !damageOn) null else damage[keyOf(b, id)]
         if (dmg == null || dmg.n == 0) { if (dentSet) { p.i("uDentN", 0); dentSet = false }; return }
         for (k in 0 until dmg.n) for (j in 0 until 4) { dentA[k * 4 + j] = dmg.m[k * 8 + j]; dentB[k * 4 + j] = dmg.m[k * 8 + 4 + j] }
         p.i("uDentN", dmg.n); glUniform4fv(p.loc("uDent"), dmg.n, dentA, 0); glUniform4fv(p.loc("uDentB"), dmg.n, dentB, 0)

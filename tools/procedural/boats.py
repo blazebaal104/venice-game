@@ -685,7 +685,7 @@ def mototopo_blender(lod=False):
     h = Hull(14.0, 3.6, 0.92, 0.52, 'flat', ('point', 'transom'), (0.5, 0.1), sw=0.86, fine=2.1)
     return m, h, {'cleats': (0.85, -0.9)}       # its own registration is painted on the bows
 
-TAXI_SCALE = 0.88       # the Blender model is 10 m x 2.6 m; a Venetian taxi is ~9 m x 2.2 m
+TAXI_SCALE = 0.95       # the Blender model is 10.7 m x 2.7 m; a Venetian water taxi is ~10 m x 2.5 m
 def taxi(lod=False):
     """the Venetian water taxi: the model built in Blender (tools/blender/boats/taxi_geo.py, assets/live/taxi_*.mesh),
     scaled to a real taxi's size; the helm and the windscreen forward, the cabin aft"""
@@ -697,7 +697,7 @@ def taxi(lod=False):
         for i in range(c):
             v = f[i * 12:(i + 1) * 12]
             m.v.append((v[0] * TAXI_SCALE, v[1] * TAXI_SCALE, v[2] * TAXI_SCALE) + tuple(v[3:]))
-    h = Hull(8.8, 2.29, 0.9, 0.4, 'v', ('point', 'transom'), (0.3, 0.05), sw=0.85, fine=2.3)
+    h = Hull(10.2, 2.57, 0.97, 0.43, 'v', ('point', 'transom'), (0.3, 0.05), sw=0.85, fine=2.3)
     return m, h, {'reg': (0.55, 0.62), 'cleats': (0.75, -0.9)}
 
 BASES = [('gondola', gondola, 'wood', 'row', []), ('sandolo', sandolo, 'wood', 'row', [0, 0, 0, 2.5, 4, 6]),

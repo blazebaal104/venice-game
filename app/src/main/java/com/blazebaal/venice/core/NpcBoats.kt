@@ -189,7 +189,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
             "gondola" -> n.riders.add(Rider(true, -L2 * 0.8f, -0.2f, 0.42f, 0f, t))
             "mototopo" -> n.riders.add(Rider(true, -4.3f, 0.72f, 0.92f, 0f, t))   // standing behind the console on the aft deck (Blender model)
             "barge" -> n.riders.add(Rider(true, -3.9f, 0f, 0.8f, 0f, t))
-            "taxi" -> n.riders.add(Rider(true, 1.2f, -0.42f, 0.53f, 0f, t))
+            "taxi" -> n.riders.add(Rider(true, 1.3f, -0.45f, 0.57f, 0f, t))   // at the helm (the model at 0.95 scale)
             "topa" -> n.riders.add(Rider(true, -L2 + 0.9f, 0f, 0.07f, 0f, t))
             else -> when {
                 console != null -> n.riders.add(Rider(true, console.x - 0.55f, 0f, console.z, 0f, t))
