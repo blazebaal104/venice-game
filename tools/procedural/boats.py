@@ -225,11 +225,14 @@ def floor(m, h, z, f0, f1, at, n=14, inset=0.06):
         xa, xb = h.L / 2 * a, h.L / 2 * b
         m.quad((xa, -wa + h.yoff(a), z), (xb, -wb + h.yoff(b), z), (xb, wb + h.yoff(b), z), (xa, wa + h.yoff(a), z), at)
 
-def foredeck(m, h, f0, at, camber=0.05, n=10):
+def foredeck(m, h, f0, at, camber=0.05, n=10, lift=0.042):
+    # lifted clear of the gunwale cap and the inner skin's top edge (both rise ~3 cm over the sheer): at the same
+    # height they fought for the same pixels and the bows flickered in the distance
     fs = [f0 + (1 - f0) * i / n for i in range(n + 1)]
     for i in range(n):
         a, b = fs[i], fs[i+1]
         pa, pb = h.section(a, 1), h.section(b, 1)
+        pa = (pa[0], pa[1], pa[2] + lift); pb = (pb[0], pb[1], pb[2] + lift)
         for s in (1, -1):
             q = [(pa[0], s * pa[1] + h.yoff(a), pa[2]), (pb[0], s * pb[1] + h.yoff(b), pb[2]),
                  (pb[0], h.yoff(b), pb[2] + camber * (pb[1] / (h.B / 2) + 0.2)), (pa[0], h.yoff(a), pa[2] + camber * (pa[1] / (h.B / 2) + 0.2))]
@@ -660,6 +663,28 @@ def mototopo(lod=False):
     rubrail(m, h, RUBBER, r=0.05)
     return m, h, {'reg': (0.62, 0.55), 'cargo': (0.05, 0.3), 'nav': (-0.88, 2.6), 'cleats': (0.85, -0.9)}
 
+def blender_mesh(names, scale=1.0):
+    """game meshes made in Blender (tools/blender/boats/build_*.py -> assets/live/), read back as a Mesh"""
+    m = Mesh()
+    base = os.path.join(os.path.dirname(__file__), '../../app/src/main/assets/live/')
+    for n in names:
+        if not os.path.exists(base + n + '.mesh'): continue
+        d = zlib.decompress(open(base + n + '.mesh', 'rb').read()); c = struct.unpack('>i', d[:4])[0]
+        f = struct.unpack('>%df' % (c * 12), d[4:4 + c * 48])
+        for i in range(c):
+            v = f[i * 12:(i + 1) * 12]
+            m.v.append((v[0] * scale, v[1] * scale, v[2] * scale) + tuple(v[3:]))
+    return m
+
+def mototopo_blender(lod=False):
+    """the mototopo built in Blender (tools/blender/boats/fleet_geo.py): 14 m x 3.6 m, deep hold with the day's
+    cargo, the pilot's console aft, hydraulic crane, tyres along the sides. The procedural one is the fallback."""
+    if not os.path.exists(os.path.join(os.path.dirname(__file__), '../../app/src/main/assets/live/mototopo_hi.mesh')):
+        return mototopo(lod)
+    m = blender_mesh(['mototopo_lo'] if lod else ['mototopo_hi'])
+    h = Hull(14.0, 3.6, 0.92, 0.52, 'flat', ('point', 'transom'), (0.5, 0.1), sw=0.86, fine=2.1)
+    return m, h, {'cleats': (0.85, -0.9)}       # its own registration is painted on the bows
+
 TAXI_SCALE = 0.88       # the Blender model is 10 m x 2.6 m; a Venetian taxi is ~9 m x 2.2 m
 def taxi(lod=False):
     """the Venetian water taxi: the model built in Blender (tools/blender/boats/taxi_geo.py, assets/live/taxi_*.mesh),
@@ -682,7 +707,7 @@ BASES = [('gondola', gondola, 'wood', 'row', []), ('sandolo', sandolo, 'wood', '
          ('cruiser', cruiser, 'plastic', 'outboard', [115, 150, 200]), ('barge', barge, 'steel', 'inboard', []),
          ('puparin', puparin, 'wood', 'row', [0, 0, 0, 2.5]), ('caorlina', caorlina, 'wood', 'row', [0, 0, 15, 25]),
          ('bragozzo', bragozzo, 'wood', 'inboard', []), ('lancia', lancia, 'plastic', 'outboard', [60, 90, 115, 150]),
-         ('passera', passera, 'plastic', 'outboard', [4, 6, 9.9, 15]), ('mototopo', mototopo, 'wood', 'inboard', []),
+         ('passera', passera, 'plastic', 'outboard', [4, 6, 9.9, 15]), ('mototopo', mototopo_blender, 'wood', 'inboard', []),
          ('taxi', taxi, 'wood', 'inboard', [])]
 HP_LIST = [2.5, 4, 6, 9.9, 15, 20, 25, 40, 60, 90, 115, 150, 200]
 COWLS = [('black', (0.04, 0.04, 0.045), (1, 1, 1)), ('grey', (0.55, 0.57, 0.6), (0.05, 0.05, 0.05)), ('white', (0.86, 0.87, 0.86), (0.08, 0.1, 0.2))]
@@ -875,7 +900,7 @@ def build_catalog(out):
                     cname = r.choice(COWLS)[0]
                     tilt = 1.15 if r.random() < 0.45 else 0.0          # many moored boats keep the leg up
                     parts.append('ob_%g_%s@%.3f,%.3f,%.3f,0,%.3f' % (hp, cname, mx, 0, mz, tilt))
-            if prop == 'inboard': hp = {'taxi': r.choice([300, 370, 420]), 'motoscafo': r.choice([220, 260, 300]), 'barge': r.choice([90, 120, 150]), 'bragozzo': r.choice([40, 60, 80]), 'mototopo': r.choice([90, 120, 160])}[name]
+            if prop == 'inboard': hp = {'taxi': r.choice([300, 370, 420]), 'motoscafo': r.choice([220, 260, 300]), 'barge': r.choice([90, 120, 150]), 'bragozzo': r.choice([40, 60, 80]), 'mototopo': r.choice([150, 220, 280])}[name]
             if name == 'topa' and hp == 0:
                 hp = r.choice([30, 40, 50]); bx, bz = ex['enginebox']; parts.append('enginebox@%.3f,0,%.3f,0,0' % (bx * L2, bz))
             if 'helm' in ex:
@@ -894,7 +919,7 @@ def build_catalog(out):
                 cx_, cz = ex['cargo']; parts.append('crates_%d@%.3f,0,%.3f,0,0' % (r.randint(0, 2), cx_ * L2, cz))
             if covered: parts.append('cover_%s@0,0,0,0,0' % name)
             # registration plate on both bows (gondolas carry none), fenders and lines on the quay side (+Y)
-            if name != 'gondola':
+            if name != 'gondola' and 'reg' in ex:
                 fr, rz = ex['reg']
                 reg = 'reg_' + r.choice(regs).replace(' ', '_')
                 # follow the hull's waterline curve: turned to the side's run, set out to its widest point

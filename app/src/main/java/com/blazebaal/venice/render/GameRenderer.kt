@@ -695,6 +695,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // scratches trail away from the blow the way the obstacle slid along the hull (to the stern going ahead)
         val alongDir = if (boat.surge >= 0f) -1f else 1f
         if (sev > 2.5f) dent(ox, oy, if (sev > 6.5f) min(0.16f, 0.07f + sev * 0.005f) else 0.012f, alongDir, boat.impact)
+        // the boat we hit takes a mark too (scratched paint for a knock, a dent for a crash)
+        if (boat.impactKind in 5..8 || boat.impactKind in 15..18) {
+            val c = cos(boat.heading); val sn = sin(boat.heading)
+            moored?.hit(boat.x + c * boat.impactLX - sn * boat.impactLY, boat.y + sn * boat.impactLX + c * boat.impactLY, boat.impact, -alongDir)
+        }
         val counted = damage.hit(boat.impact, boat.impactKind, boat.impactHeadOn, time.toDouble())
         if (!counted) return
         val wp = objToWorld(bm, ox, oy, 0.6f)
@@ -1621,7 +1626,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored)
             if (boat.impact > 1f) nb.rammed(boat.x, boat.y)
             nb.sample(System.nanoTime(), npcPoses, npcIds, npcSizes)
-            moored?.traffic = ArrayList(npcPoses)
+            moored?.trafficIds = ArrayList(npcIds); moored?.traffic = ArrayList(npcPoses)
             Obstacles.npc = nb.boxes()
         }
         updateNet()
@@ -2350,7 +2355,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 npcPoses.add(p); npcIds.add(100000 + id); npcSizes.add(floatArrayOf(v.len / 2, v.beam))
                 if (abs(p[0] - boat.x) < 150f && abs(p[1] - boat.y) < 150f) boxes.add(floatArrayOf(p[0], p[1], p[2], v.len / 2 * 0.94f, v.beam / 2, v.hitKind.toFloat()))
             }
-            moored?.traffic = ArrayList(npcPoses)
+            moored?.trafficIds = ArrayList(npcIds); moored?.traffic = ArrayList(npcPoses)
             Obstacles.npc = boxes
         }
         // the other players' boats are solid too

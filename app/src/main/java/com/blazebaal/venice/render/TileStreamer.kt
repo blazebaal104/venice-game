@@ -52,8 +52,9 @@ class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
 
         /** Reorders `src` (non-indexed triangles, `stride` floats a vertex, chunk-local positions first) by
          *  sub-cell of each triangle's centre; returns the new buffer and its cells. Runs on the builder threads. */
-        fun split(src: FloatBuffer?, stride: Int = STRIDE): Pair<FloatBuffer, SubCells>? {
-            if (src == null) return null
+        fun split(src0: FloatBuffer?, stride: Int = STRIDE): Pair<FloatBuffer, SubCells>? {
+            if (src0 == null) return null
+            val src = if (!src0.isReadOnly) src0 else ByteBuffer.allocateDirect(src0.capacity() * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().also { src0.position(0); it.put(src0); it.position(0); src0.position(0) }
             val tf = stride * 3
             val tris = src.capacity() / tf
             if (tris == 0) return null
@@ -75,16 +76,27 @@ class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
             val first = IntArray(N * N)
             for (i in 1 until N * N) first[i] = first[i - 1] + count[i - 1]
             val at = first.copyOf()
-            val dst = try { ByteBuffer.allocateDirect(tris * tf * 4).order(ByteOrder.nativeOrder()).asFloatBuffer() }
-                catch (e: OutOfMemoryError) { System.gc(); ByteBuffer.allocateDirect(tris * tf * 4).order(ByteOrder.nativeOrder()).asFloatBuffer() }
-            val tmp = FloatArray(tf)
-            for (t in 0 until tris) {
-                src.position(t * tf); src.get(tmp)
-                val i = cell[t].toInt()
-                dst.position(at[i] * stride); dst.put(tmp); at[i] += 3
+            // reordered in place (following the permutation's cycles): a second buffer the size of the mesh (up to
+            // ~19 MB, a non-movable array on Android) could fail to find room in a fragmented heap
+            val dest = IntArray(tris)
+            for (t in 0 until tris) { val i = cell[t].toInt(); dest[t] = at[i] / 3; at[i] += 3 }
+            val done = java.util.BitSet(tris)
+            var a = FloatArray(tf); var b = FloatArray(tf)
+            for (st in 0 until tris) {
+                if (done.get(st)) continue
+                if (dest[st] == st) { done.set(st); continue }
+                src.position(st * tf); src.get(a)
+                var cur = st
+                while (true) {
+                    val d = dest[cur]
+                    src.position(d * tf); src.get(b)
+                    src.position(d * tf); src.put(a); done.set(d)
+                    if (d == st) break
+                    val t2 = a; a = b; b = t2; cur = d
+                }
             }
-            src.position(0); dst.position(0)
-            return Pair(dst, SubCells(first, count, box))
+            src.position(0)
+            return Pair(src, SubCells(first, count, box))
         }
     }
 }

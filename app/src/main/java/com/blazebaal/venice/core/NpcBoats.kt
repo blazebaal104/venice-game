@@ -187,7 +187,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         val console = v.parts.firstOrNull { it.name == "console" }
         when (v.base) {
             "gondola" -> n.riders.add(Rider(true, -L2 * 0.8f, -0.2f, 0.42f, 0f, t))
-            "mototopo" -> n.riders.add(Rider(true, -3.75f, 0f, 0.84f, 0f, t))
+            "mototopo" -> n.riders.add(Rider(true, -4.3f, 0.72f, 0.92f, 0f, t))   // standing behind the console on the aft deck (Blender model)
             "barge" -> n.riders.add(Rider(true, -3.9f, 0f, 0.8f, 0f, t))
             "taxi" -> n.riders.add(Rider(true, 1.2f, -0.42f, 0.53f, 0f, t))
             "topa" -> n.riders.add(Rider(true, -L2 + 0.9f, 0f, 0.07f, 0f, t))
@@ -199,7 +199,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         }
         // company: couples and families travel together (on the boats that have room)
         val extra = when (t.role.id) { "famiglia" -> 2; "amici" -> 2; "luna_di_miele", "sposa" -> 1; else -> if (rnd.nextFloat() < 0.25f) 1 else 0 }
-        val room = v.len > 5f && v.base != "barge" && v.base != "taxi"
+        val room = v.len > 5f && v.base != "barge" && v.base != "taxi" && v.base != "mototopo"
         for (k in 0 until if (room) extra else 0) {
             val mate = NpcCatalog.byRole[t.role.id]!!.let { it[rnd.nextInt(it.size)] }
             val x = if (v.base == "gondola") -0.85f + k * 1.0f else (-0.1f + k * 0.8f) * L2 * 0.5f
