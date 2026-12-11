@@ -104,14 +104,14 @@ principled('tarp', (0.14, 0.36, 0.20), rough=0.8, game_gloss=0.1)
 principled('plate_white', (0.93, 0.93, 0.90), rough=0.4)
 principled('plate_text', (0.02, 0.02, 0.02), rough=0.5)
 # outboard: gloss black top cowl, satin grey lower cowl (apron), silver split line, dark grey cast leg
-principled('ob_cowl', (0.5, 0.51, 0.53), rough=0.28, metal=0.55, coat=0.4, game_gloss=0.7)     # Yamaha grey (metallic)
-principled('ob_lower', (0.12, 0.125, 0.135), rough=0.55, game_gloss=0.35)
+principled('ob_cowl', (0.56, 0.56, 0.565), rough=0.32, metal=0.5, coat=0.35, game_gloss=0.65)     # Yamaha grey (metallic)
+principled('ob_lower', (0.5, 0.5, 0.505), rough=0.4, metal=0.45, coat=0.2, game_gloss=0.5)
 principled('ob_seam', (0.05, 0.05, 0.055), rough=0.6, game_gloss=0.2)
 principled('ob_stripe', (0.72, 0.73, 0.76), rough=0.25, metal=0.8, game_gloss=0.7)
-principled('ob_leg', (0.42, 0.43, 0.45), rough=0.35, metal=0.5, coat=0.3, game_gloss=0.6)     # the gearcase in the same grey
-principled('ob_bracket', (0.11, 0.11, 0.12), rough=0.65, game_gloss=0.25)
+principled('ob_leg', (0.5, 0.5, 0.505), rough=0.35, metal=0.5, coat=0.3, game_gloss=0.6)     # the gearcase in the same grey
+principled('ob_bracket', (0.46, 0.46, 0.47), rough=0.45, metal=0.4, game_gloss=0.4)
 principled('anode', (0.62, 0.62, 0.6), rough=0.7, metal=0.6, game_gloss=0.2)
-principled('prop_black', (0.07, 0.07, 0.075), rough=0.25, metal=0.5, game_gloss=0.65)
+principled('prop_black', (0.62, 0.63, 0.65), rough=0.2, metal=0.9, game_gloss=0.85)
 principled('decal_white', (0.95, 0.95, 0.94), rough=0.3)
 
 def make_coll(name):

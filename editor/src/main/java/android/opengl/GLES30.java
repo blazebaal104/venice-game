@@ -637,8 +637,20 @@ public class GLES30 {
     public static void glBlendFunc(int p0, int p1) { GL43C.glBlendFunc(p0, p1); }
     public static void glBlendFuncSeparate(int p0, int p1, int p2, int p3) { GL43C.glBlendFuncSeparate(p0, p1, p2, p3); }
     public static void glBlitFramebuffer(int p0, int p1, int p2, int p3, int p4, int p5, int p6, int p7, int p8, int p9) { GL43C.glBlitFramebuffer(p0, p1, p2, p3, p4, p5, p6, p7, p8, p9); }
-    public static void glBufferData(int p0, int p1, java.nio.Buffer p2, int p3) { GL43C.nglBufferData(p0, p1, a(p2), p3); }
-    public static void glBufferSubData(int p0, int p1, int p2, java.nio.Buffer p3) { GL43C.nglBufferSubData(p0, p1, p2, a(p3)); }
+    // the game now hands plain (heap) float buffers for the big city meshes (no direct buffers on Android, see
+    // TileStreamer.directFloats): copy those through a temporary direct one
+    private static java.nio.FloatBuffer heapCopy(Buffer b) {
+        java.nio.FloatBuffer f = (java.nio.FloatBuffer) b; java.nio.FloatBuffer d = MemoryUtil.memAllocFloat(f.remaining());
+        d.put(f.duplicate()); d.flip(); return d;
+    }
+    public static void glBufferData(int p0, int p1, java.nio.Buffer p2, int p3) {
+        if (p2 != null && !p2.isDirect()) { java.nio.FloatBuffer d = heapCopy(p2); try { GL43C.nglBufferData(p0, p1, MemoryUtil.memAddress(d), p3); } finally { MemoryUtil.memFree(d); } return; }
+        GL43C.nglBufferData(p0, p1, a(p2), p3);
+    }
+    public static void glBufferSubData(int p0, int p1, int p2, java.nio.Buffer p3) {
+        if (p3 != null && !p3.isDirect()) { java.nio.FloatBuffer d = heapCopy(p3); try { GL43C.nglBufferSubData(p0, p1, p2, MemoryUtil.memAddress(d)); } finally { MemoryUtil.memFree(d); } return; }
+        GL43C.nglBufferSubData(p0, p1, p2, a(p3));
+    }
     public static void glClear(int p0) { GL43C.glClear(p0); }
     public static void glClearColor(float p0, float p1, float p2, float p3) { GL43C.glClearColor(p0, p1, p2, p3); }
     public static void glClearDepthf(float p0) { GL43C.glClearDepthf(p0); }

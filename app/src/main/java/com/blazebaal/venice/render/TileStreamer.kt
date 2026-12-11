@@ -54,7 +54,7 @@ class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
          *  sub-cell of each triangle's centre; returns the new buffer and its cells. Runs on the builder threads. */
         fun split(src0: FloatBuffer?, stride: Int = STRIDE): Pair<FloatBuffer, SubCells>? {
             if (src0 == null) return null
-            val src = if (!src0.isReadOnly) src0 else ByteBuffer.allocateDirect(src0.capacity() * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().also { src0.position(0); it.put(src0); it.position(0); src0.position(0) }
+            val src = if (!src0.isReadOnly) src0 else FloatBuffer.wrap(FloatArray(src0.capacity())).also { src0.position(0); it.put(src0); it.position(0); src0.position(0) }
             val tf = stride * 3
             val tris = src.capacity() / tf
             if (tris == 0) return null
@@ -205,13 +205,11 @@ class TileCache(root: File, key: String, private val assets: android.content.res
         return out
     }
 
-    /** a native-order direct float buffer; if the heap is too fragmented for it, collect once and try again */
-    private fun directFloats(n: Int): java.nio.FloatBuffer = try {
-        ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-    } catch (e: OutOfMemoryError) {
-        System.gc(); System.runFinalization()
-        ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-    }
+    /** a tile mesh's floats: a plain array wrapped as a buffer, NOT a direct buffer. On Android a direct buffer is a
+     *  non-movable array in a small part of the heap that is never compacted; the city's 8-18 MB meshes stopped fitting
+     *  there ("failed due to fragmentation") once it was full of holes. A plain big array goes to the large-object space
+     *  (no fragmentation), and the GL calls take it as it is. */
+    private fun directFloats(n: Int): java.nio.FloatBuffer = java.nio.FloatBuffer.wrap(FloatArray(n))
 
     private fun parse(buf: ByteBuffer, order: ByteOrder): Array<Any?>? {
         if (buf.int != MAGIC) return null
@@ -307,7 +305,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     private val map = world.map
     @Volatile private var prebuildThread: Thread? = null
 
-    private fun direct(a: FloatArray) = if (a.isEmpty()) null else floatBuffer(a)
+    private fun direct(a: FloatArray) = if (a.isEmpty()) null else java.nio.FloatBuffer.wrap(a)      // see directFloats
 
     private val failures = java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
