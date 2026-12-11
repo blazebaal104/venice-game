@@ -532,7 +532,7 @@ def outboard(lod='hi', hp=115):
     s = Part('ob_band', sharp=55.0)
     def band_sec(t):
         w, _, _ = ob_cowl_section(t, lod)
-        return (-0.08 - OB_CL * t, w + 0.0004, OB_Z_SPLIT - 0.003, OB_Z_SPLIT + 0.003, 0.08, 0.08)
+        return (-0.08 - OB_CL * t, w + 0.0002, OB_Z_SPLIT - 0.0015, OB_Z_SPLIT + 0.0015, 0.08, 0.08)
     _rounded_loft(s, None, band_sec, nt, nr, lambda rows: (lambda r, i: 'ob_seam'), close_front=False, close_back=False)
     parts.append(s)
 
@@ -550,12 +550,12 @@ def outboard(lod='hi', hp=115):
         return pts
     # exhaust housing: one smooth loft from under the apron down to the plate, narrowing
     rows = []
-    for zz, xc, ch, th in ((OB_Z_APRON + 0.01, -0.34, 0.52, 0.16), (0.1, -0.335, 0.48, 0.14), (-0.06, -0.345, 0.46, 0.115), (-0.3, -0.335, 0.4, 0.09), (OB_Z_PLATE + 0.01, -0.33, 0.37, 0.078)):
+    for zz, xc, ch, th in ((OB_Z_APRON + 0.01, -0.34, 0.52, 0.19), (0.1, -0.335, 0.48, 0.17), (-0.06, -0.345, 0.46, 0.155), (-0.3, -0.335, 0.42, 0.15), (OB_Z_PLATE + 0.01, -0.33, 0.42, 0.16)):
         rows.append(foil(zz, xc, ch, th))
     m.grid(rows, lambda r, i: 'ob_leg', closed_u=True)
     # anti-ventilation plate (attached, rounded tail) and the trim tab / anode under it
     pl = [(-0.12, -0.2), (-0.56, -0.21), (-0.66, -0.13), (-0.69, 0.0), (-0.66, 0.13), (-0.56, 0.21), (-0.12, 0.2)]
-    slab('', pl, OB_Z_PLATE - 0.008, OB_Z_PLATE + 0.008, 'ob_leg', part=m, axis='z')
+    slab('', pl, OB_Z_PLATE - 0.016, OB_Z_PLATE + 0.012, 'ob_leg', part=m, axis='z')
     slab('', [(-0.5, -0.03), (-0.62, -0.03), (-0.62, 0.03), (-0.5, 0.03)], OB_Z_PLATE - 0.05, OB_Z_PLATE - 0.008, 'anode', part=m, axis='z')
     # gearcase strut and torpedo, skeg
     rows = [foil(OB_Z_PLATE, -0.32, 0.34, 0.06), foil(OB_Z_GEAR, -0.3, 0.36, 0.045)]
@@ -584,17 +584,28 @@ def outboard(lod='hi', hp=115):
         for (r, s) in ((0.045, -1.0), (0.12, -1.0), (0.16, -0.8), (0.178, -0.55), (0.186, -0.25), (0.186, 0.05), (0.18, 0.35), (0.165, 0.62), (0.14, 0.85), (0.1, 0.98), (0.045, 1.0)):
             ang = a0 + 0.85 * s
             bl.append((-0.58 + 0.1 * s - 0.035 * (r / 0.185), r * math.cos(ang), OB_Z_GEAR + r * math.sin(ang)))
-        pr.poly(bl, 'prop_black'); pr.poly(bl, 'prop_black', flip=True)
+        # a blade with thickness: two faces 14 mm apart along the shaft, and the edge between them
+        b2 = [(q[0] - 0.014, q[1], q[2]) for q in bl]
+        pr.poly(bl, 'prop_black'); pr.poly(b2, 'prop_black', flip=True)
+        for i in range(len(bl) - 1): pr.poly([bl[i], bl[i + 1], b2[i + 1], b2[i]], 'prop_black'); pr.poly([bl[i], bl[i + 1], b2[i + 1], b2[i]], 'prop_black', flip=True)
+    cyl('', (-0.7, 0, OB_Z_GEAR), (-0.76, 0, OB_Z_GEAR), 0.035, 'chrome', segs=10, part=pr)          # prop nut
+    cyl('', (-0.48, 0, OB_Z_GEAR), (-0.5, 0, OB_Z_GEAR), 0.06, 'black', segs=12, part=pr)          # thrust washer
     parts.append(pr)
 
     # ---- the transom bracket: two clamp plates over the transom, the swivel bracket, tilt tube, two trim rams
     b = Part('ob_bracket', smooth=False)
     for sg in (1, -1):
-        slab('', [(0.04, 0.06), (-0.2, 0.06), (-0.25, -0.05), (-0.21, -0.36), (-0.06, -0.4), (-0.01, -0.22)], sg * 0.17 - 0.016, sg * 0.17 + 0.016, 'ob_bracket', part=b)
-        slab('', [(0.04, 0.06), (0.1, 0.06), (0.1, -0.14), (0.04, -0.14)], sg * 0.17 - 0.016, sg * 0.17 + 0.016, 'ob_bracket', part=b)   # lip over the transom
-        cyl('', (-0.1, sg * 0.215, -0.34), (-0.18, sg * 0.215, -0.08), 0.042, 'ob_bracket', segs=12, part=b)     # trim/tilt ram
-        cyl('', (-0.18, sg * 0.215, -0.08), (-0.23, sg * 0.215, 0.07), 0.02, 'chrome', segs=8, part=b)
-        cyl('', (-0.23, sg * 0.2, 0.07), (-0.23, sg * 0.23, 0.07), 0.03, 'ob_bracket', segs=8, part=b)
+        # the cast clamp brackets: tall, narrow, curved at the back
+        slab('', [(0.04, 0.08), (-0.12, 0.1), (-0.2, 0.04), (-0.24, -0.08), (-0.22, -0.3), (-0.14, -0.4), (-0.04, -0.4), (-0.01, -0.2)], sg * 0.15 - 0.018, sg * 0.15 + 0.018, 'ob_bracket', part=b)
+        slab('', [(0.04, 0.08), (0.1, 0.08), (0.1, -0.12), (0.04, -0.12)], sg * 0.15 - 0.018, sg * 0.15 + 0.018, 'ob_bracket', part=b)
+        cyl('', (0.11, sg * 0.15, -0.06), (0.11, sg * 0.15, -0.02), 0.025, 'black', segs=8, part=b)                 # transom bolt heads
+    # the power trim and tilt unit between them: the body, two trim rams and the tilt cylinder, chrome rods
+    box('', (-0.1, 0, -0.27), (0.06, 0.1, 0.11), 'ob_bracket', part=b)
+    for yy in (-0.07, 0.07):
+        cyl('', (-0.1, yy, -0.2), (-0.15, yy, -0.06), 0.03, 'ob_bracket', segs=10, part=b)
+        cyl('', (-0.15, yy, -0.06), (-0.18, yy, 0.0), 0.014, 'chrome', segs=8, part=b)
+    cyl('', (-0.08, 0, -0.32), (-0.13, 0, -0.02), 0.04, 'ob_bracket', segs=12, part=b)
+    cyl('', (-0.13, 0, -0.02), (-0.17, 0, 0.1), 0.018, 'chrome', segs=8, part=b)
     cyl('', (-0.06, -0.2, 0.06), (-0.06, 0.2, 0.06), 0.035, 'ob_bracket', segs=12, part=b)                    # tilt tube
     box('', (-0.21, 0, 0.12), (0.06, 0.12, 0.2), 'ob_bracket', part=b)                                         # swivel bracket
     box('', (-0.12, 0, -0.33), (0.05, 0.17, 0.03), 'ob_bracket', part=b)                                       # cross member
