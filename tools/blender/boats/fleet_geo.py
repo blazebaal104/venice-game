@@ -465,9 +465,9 @@ MT_REG = dict(x=MT_XT + MT_L - 2.3, z=mt_zs(MT_XT + MT_L - 2.3) - 0.3)   # regis
 # The Yamaha F115 (F115B, 1.8 L four-cylinder four-stroke) on a 20" shaft, at its real size: 825 mm long, ~500 mm wide,
 # 1609 mm tall. Yamaha grey. No logos (the game shows its power: 115). x: 0 at the transom face, aft = -x; z: 0 at the transom top.
 OB_Z_SPLIT = 0.40      # the split line between the top cowl and the lower cowl (apron)
-OB_Z_APRON = 0.24      # bottom of the apron
-OB_Z_TOP = 0.80         # Yamaha F115 (L): 1609 mm overall, 516 mm of it under the transom top
-OB_CL = 0.62            # top cowl length (overall 825 mm with the bracket)
+OB_Z_APRON = 0.22      # bottom of the apron
+OB_Z_TOP = 0.86         # Yamaha F115 (L): 1609 mm overall, 516 mm of it under the transom top
+OB_CL = 0.68            # top cowl length (overall 825 mm with the bracket)
 OB_Z_PLATE = -0.51     # anti-ventilation plate: 20" under the transom top
 OB_Z_GEAR = -0.66      # gearcase (prop shaft) centre line
 
@@ -550,7 +550,7 @@ def outboard(lod='hi', hp=115):
         return pts
     # exhaust housing: one smooth loft from under the apron down to the plate, narrowing
     rows = []
-    for zz, xc, ch, th in ((OB_Z_APRON + 0.01, -0.34, 0.52, 0.19), (0.1, -0.335, 0.48, 0.17), (-0.06, -0.345, 0.46, 0.155), (-0.3, -0.335, 0.42, 0.15), (OB_Z_PLATE + 0.01, -0.33, 0.42, 0.16)):
+    for zz, xc, ch, th in ((OB_Z_APRON + 0.01, -0.36, 0.56, 0.17), (0.1, -0.35, 0.5, 0.15), (-0.06, -0.345, 0.46, 0.14), (-0.3, -0.335, 0.42, 0.135), (OB_Z_PLATE + 0.01, -0.33, 0.42, 0.14)):
         rows.append(foil(zz, xc, ch, th))
     m.grid(rows, lambda r, i: 'ob_leg', closed_u=True)
     # anti-ventilation plate (attached, rounded tail) and the trim tab / anode under it
@@ -568,11 +568,10 @@ def outboard(lod='hi', hp=115):
                 box('', (-0.22 - 0.035 * k, sg * 0.047, OB_Z_GEAR + 0.08), (0.008, 0.004, 0.04), 'black', part=m)
         # cooling tell-tale, rear air-intake louvres on the cowl's tail
         cyl('', (-0.5, -0.235, OB_Z_APRON + 0.12), (-0.5, -0.248, OB_Z_APRON + 0.12), 0.01, 'chrome', segs=8, part=m)
-        for k in range(3):
-            box('', (-0.715 + 0.004 * k, 0, OB_Z_SPLIT + 0.035 + 0.025 * k), (0.012, 0.1 - 0.012 * k, 0.006), 'black', part=m)   # rear intake slots under the lip
-        box('', (-0.67, 0.12, OB_Z_SPLIT - 0.01), (0.01, 0.025, 0.02), 'chrome', part=m)        # cowl latch
-        for k in range(5):
-            box('', (-0.56 - 0.022 * k, 0, OB_Z_TOP - 0.1 - 0.027 * k), (0.008, 0.12 - 0.008 * k, 0.006), 'black', part=m)
+
+        for k in range(6):          # the air intake on the upper rear of the cowl: dark slots set into the surface
+            t = 0.72 + 0.035 * k; w_, _, zt = ob_cowl_section(t, lod)
+            box('', (-0.08 - OB_CL * t, 0, zt - 0.004), (0.01, 0.13, 0.004), 'ob_seam', part=m)
     parts.append(m)
 
     # ---- propeller: hub cone and three cupped blades of ~14" (0.36 m) diameter
@@ -618,4 +617,4 @@ def outboard(lod='hi', hp=115):
     return parts
 
 # where the hp decals go: (x, z) centre and size on the cowl's sides and back
-OB_DECALS = dict(side=(-0.38, 0.6, 0.12), back=(-0.7397, 0.53, 0.075))
+OB_DECALS = dict(side=(-0.4, 0.63, 0.13), back=(-0.8, 0.6, 0.075))

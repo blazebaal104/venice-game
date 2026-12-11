@@ -104,11 +104,11 @@ principled('tarp', (0.14, 0.36, 0.20), rough=0.8, game_gloss=0.1)
 principled('plate_white', (0.93, 0.93, 0.90), rough=0.4)
 principled('plate_text', (0.02, 0.02, 0.02), rough=0.5)
 # outboard: gloss black top cowl, satin grey lower cowl (apron), silver split line, dark grey cast leg
-principled('ob_cowl', (0.62, 0.62, 0.625), rough=0.28, metal=0.45, coat=0.5, game_gloss=0.7)     # Yamaha grey (metallic)
-principled('ob_lower', (0.56, 0.56, 0.565), rough=0.4, metal=0.45, coat=0.2, game_gloss=0.5)
+principled('ob_cowl', (0.44, 0.455, 0.48), rough=0.25, metal=0.6, coat=0.6, game_gloss=0.75)     # Yamaha grey (metallic)
+principled('ob_lower', (0.4, 0.41, 0.43), rough=0.4, metal=0.45, coat=0.2, game_gloss=0.5)
 principled('ob_seam', (0.05, 0.05, 0.055), rough=0.6, game_gloss=0.2)
 principled('ob_stripe', (0.72, 0.73, 0.76), rough=0.25, metal=0.8, game_gloss=0.7)
-principled('ob_leg', (0.56, 0.56, 0.565), rough=0.35, metal=0.5, coat=0.3, game_gloss=0.6)     # the gearcase in the same grey
+principled('ob_leg', (0.38, 0.39, 0.41), rough=0.35, metal=0.5, coat=0.3, game_gloss=0.6)     # the gearcase in the same grey
 principled('ob_bracket', (0.3, 0.31, 0.33), rough=0.4, metal=0.5, game_gloss=0.45)
 principled('anode', (0.62, 0.62, 0.6), rough=0.7, metal=0.6, game_gloss=0.2)
 principled('prop_black', (0.62, 0.63, 0.65), rough=0.2, metal=0.9, game_gloss=0.85)
@@ -195,8 +195,7 @@ def build_outboard(lod, x0=0.0, y0=0.0, z0=0.0, coll=None, tag=''):
         # flat text on a curved cowl: stand it off the widest point under it, or the middle sinks in ("1 5")
         w = max(G.ob_cowl_section(min(1.0, max(0.0, (-sx - 0.08 + dx) / G.OB_CL)), lod)[0] for dx in (-0.12, -0.06, 0.0, 0.06, 0.12)) + 0.004
         text(coll, '115', ss, (x0 + sx, y0 + sg * (w + 0.0012), z0 + sz), sg, mat='decal_white', name=f'hp_{sg}{tag}')
-        if lod == 'hi':
-            text(coll, 'FOUR STROKE', ss * 0.28, (x0 + sx, y0 + sg * (w + 0.0012), z0 + sz - ss * 0.75), sg, mat='decal_white', name=f'fs_{sg}{tag}')
+
     # on the back of the cowl, facing aft
     tb, _, _ = G.ob_cowl_section(1.0, lod)
     back = Matrix(((0, 0, -1), (-1, 0, 0), (0, 1, 0)))
