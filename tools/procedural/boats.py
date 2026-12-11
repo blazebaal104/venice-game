@@ -666,8 +666,9 @@ def mototopo(lod=False):
 def blender_mesh(names, scale=1.0):
     """game meshes made in Blender (tools/blender/boats/build_*.py -> assets/live/), read back as a Mesh"""
     m = Mesh()
-    base = os.path.join(os.path.dirname(__file__), '../../app/src/main/assets/live/')
     for n in names:
+        base = os.path.join(os.path.dirname(__file__), '../../app/src/main/assets/live/')
+        if not os.path.exists(base + n + '.mesh'): base = os.path.join(os.path.dirname(__file__), '../blender/boats/meshes/')
         if not os.path.exists(base + n + '.mesh'): continue
         d = zlib.decompress(open(base + n + '.mesh', 'rb').read()); c = struct.unpack('>i', d[:4])[0]
         f = struct.unpack('>%df' % (c * 12), d[4:4 + c * 48])
@@ -679,7 +680,7 @@ def blender_mesh(names, scale=1.0):
 def mototopo_blender(lod=False):
     """the mototopo built in Blender (tools/blender/boats/fleet_geo.py): 14 m x 3.6 m, deep hold with the day's
     cargo, the pilot's console aft, hydraulic crane, tyres along the sides. The procedural one is the fallback."""
-    if not os.path.exists(os.path.join(os.path.dirname(__file__), '../../app/src/main/assets/live/mototopo_hi.mesh')):
+    if not os.path.exists(os.path.join(os.path.dirname(__file__), '../blender/boats/meshes/mototopo_hi.mesh')):
         return mototopo(lod)
     m = blender_mesh(['mototopo_lo'] if lod else ['mototopo_hi'])
     h = Hull(14.0, 3.6, 0.92, 0.52, 'flat', ('point', 'transom'), (0.5, 0.1), sw=0.86, fine=2.1)
@@ -847,6 +848,9 @@ def build_catalog(out):
     # ---- parts
     for hp in HP_LIST:
         for cname, cowl, _ in COWLS:
+            if hp == 115 and cname == 'black' and os.path.exists(os.path.join(os.path.dirname(__file__), '../blender/boats/meshes/outboard115_hi.mesh')):
+                save('ob_%g_%s' % (hp, cname), blender_mesh(['outboard115_hi']))      # the detailed 115 made in Blender
+                continue
             save('ob_%g_%s' % (hp, cname), outboard(hp, col(*cowl, 0.75), cells[('hp', hp, cname)], hp <= 20))
     for r in regs: save('reg_' + r.replace(' ', '_'), regplate(cells[('reg', r)]))
     save('navlight', navlight()); save('navlight_short', navlight(0.75)); save('bowlights', bowlights()); save('antenna', antenna())
