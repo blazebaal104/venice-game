@@ -137,6 +137,8 @@ def mt_rake(x, z):
 
 def mt_band(z, x):
     zs = mt_zs(x)
+    if x > MT_XT + MT_L - 0.9:
+        return 'antifouling' if z < 0.06 else ('boot' if z < 0.13 else 'mt_topsides')
     if z < 0.06: return 'antifouling'
     if z < 0.13: return 'boot'
     if z > zs - 0.15: return 'mt_band'
@@ -271,9 +273,11 @@ def mt_fittings(lod):
         for k in range(4): box('', (cx - 0.15, cy - 0.18 + 0.07 * k, zd + 1.0), (0.014, 0.012, 0.012), 'lamp_red' if k == 0 else 'chrome', part=f)
     # canopy: four posts, a light frame and the canvas roof; the side lights on its forward posts
     for (px, py) in ((cx + 0.3, cy + 0.42), (cx + 0.3, cy - 0.5), (cx - 0.75, cy + 0.42), (cx - 0.75, cy - 0.5)):
-        cyl('', (px, py, zd), (px, py, zd + 2.02), 0.022, 'chrome', segs=8, part=f)
-    box('', (cx - 0.22, cy - 0.04, zd + 2.05), (0.6, 0.53, 0.03), 'canvas', part=f)
-    box('', (cx - 0.22, cy - 0.04, zd + 2.0), (0.62, 0.55, 0.02), 'canvas_edge', part=f)
+        cyl('', (px, py, zd), (px, py, zd + 2.0), 0.028, 'post_paint', segs=8, part=f)
+    box('', (cx - 0.22, cy - 0.04, zd + 2.07), (0.6, 0.53, 0.025), 'canvas', part=f)
+    for (ex0, ey0, ex1, ey1) in ((cx + 0.32, cy - 0.59, cx + 0.32, cy + 0.51), (cx - 0.77, cy - 0.59, cx - 0.77, cy + 0.51),
+                                 (cx - 0.77, cy + 0.49, cx + 0.32, cy + 0.49), (cx - 0.77, cy - 0.57, cx + 0.32, cy - 0.57)):
+        cyl('', (ex0, ey0, zd + 2.02), (ex1, ey1, zd + 2.02), 0.03, 'post_paint', segs=6, part=f)
     box('', (cx + 0.3, cy + 0.45, zd + 1.75), (0.06, 0.012, 0.05), 'lamp_red', part=f)
     box('', (cx + 0.3, cy - 0.53, zd + 1.75), (0.06, 0.012, 0.05), 'lamp_green', part=f)
     # the stern light mast (white all-round light) and the bow light
@@ -300,8 +304,9 @@ def mt_fittings(lod):
     cr = Part('mt_crane', smooth=True, sharp=40.0)
     bx, by = MT_XH0 + 0.35, -1.12
     z0 = MT_FLOOR
-    box('', (bx, by, z0 + 0.45), (0.26, 0.26, 0.45), 'crane', part=cr)
-    cyl('', (bx, by, z0 + 0.9), (bx, by, z0 + 1.0), 0.24, 'crane_dark', segs=18, part=cr)
+    cyl('', (bx, by, z0), (bx, by, z0 + 0.12), 0.34, 'crane_dark', segs=20, part=cr)
+    cyl('', (bx, by, z0 + 0.12), (bx, by, z0 + 0.9), 0.2, 'crane', segs=18, part=cr)
+    cyl('', (bx, by, z0 + 0.9), (bx, by, z0 + 1.0), 0.25, 'crane_dark', segs=20, part=cr)
     cyl('', (bx, by, z0 + 1.0), (bx, by, z0 + 1.85), 0.12, 'crane', segs=14, part=cr)
     box('', (bx, by, z0 + 1.9), (0.16, 0.15, 0.1), 'crane', part=cr)
     k1 = (bx + 1.9, by + 0.25, z0 + 2.3)           # the knuckle
@@ -325,8 +330,9 @@ def mt_fittings(lod):
 
     ty = Part('mt_tyres', sharp=70.0)
     for sg in (1, -1):
-        for x in ([-5.6, -3.4, -1.2, 1.0, 3.2, 5.0] if hi else [-4.4, -0.6, 3.0]):
-            y = sg * (mt_ys(x) + 0.12); z = mt_zs(x) - 0.38
+        for j, x in enumerate([-5.6, -3.3, -1.25, 1.05, 3.1, 5.0] if hi else [-4.4, -0.6, 3.0]):
+            x += 0.12 * math.sin(j * 2.3 + sg)
+            y = sg * (mt_ys(x) + 0.12); z = mt_zs(x) - 0.38 - 0.07 * math.sin(j * 1.7 + 0.5 * sg) - 0.04 * (j % 2)
             torus_y('', (x, y, z), 0.24, 0.09, 'rubber', segs=(16, 6) if hi else (8, 4), part=ty)
             cyl('', (x, sg * (mt_ys(x) + 0.05), z + 0.32), (x, sg * (mt_ys(x) - 0.02), mt_zs(x) + 0.06), 0.012, 'rope', segs=4, part=ty)
     parts.append(ty)
@@ -342,8 +348,9 @@ def mt_fittings(lod):
         c = (-6.68, 0, -0.42); d = (math.cos(a), math.sin(a))
         bl = [(c[0] + 0.07 * s, c[1] + d[0] * r - d[1] * w * s, c[2] + d[1] * r + d[0] * w * s) for (r, s, w) in ((0.07, -1, 0.06), (0.25, -0.9, 0.11), (0.34, -0.2, 0.1), (0.33, 0.5, 0.07), (0.07, 1, 0.06))]
         rg.poly(bl, 'prop_steel'); rg.poly(bl, 'prop_steel', flip=True)
-    rud = [(-6.92, -0.66), (-7.32, -0.66), (-7.42, -0.5), (-7.42, -0.05), (-7.32, 0.05), (-6.98, 0.05), (-6.9, -0.05)]
-    slab('', rud, -0.03, 0.03, 'antifouling', part=rg)
+    rud = [(-6.95, -0.6), (-7.24, -0.62), (-7.34, -0.55), (-7.36, -0.12), (-7.28, -0.04), (-6.98, -0.04)]
+    slab('', rud, -0.018, 0.018, 'antifouling', part=rg)
+    slab('', [(-6.45, mt_zb(-6.45) - 0.24), (-7.0, -0.66), (-7.0, -0.62), (-6.45, mt_zb(-6.45) - 0.18)], -0.03, 0.03, 'prop_steel', part=rg)   # skeg shoe
     cyl('', (-7.05, 0, 0.0), (-7.05 + MT_RAKE * 0.15, 0, mt_zs(MT_XT) + 0.12), 0.035, 'prop_steel', segs=8, part=rg)
     parts.append(rg)
 
@@ -364,11 +371,11 @@ def mt_cargo():
         for i in range(2):
             for j in range(2):
                 x0 = -1.6 - 0.29 + 0.58 * i; y0 = 0.45 - 0.24 + 0.48 * j; zz = z + 0.14 + 0.29 * lvl
-                box('', (x0, y0, zz), (0.28, 0.23, 0.14), 'crate_red' if (i + j + lvl) % 2 else 'crate_yellow', part=c)
+                box('', (x0, y0, zz), (0.28, 0.23, 0.14), 'crate_red' if i == 0 else 'crate_yellow', part=c)
                 if lvl == 2:
                     for a in range(4):
                         for b in range(3):
-                            cyl('', (x0 - 0.21 + 0.14 * a, y0 - 0.15 + 0.15 * b, zz + 0.14), (x0 - 0.21 + 0.14 * a, y0 - 0.15 + 0.15 * b, zz + 0.2), 0.022, 'bottle', segs=6, part=c)
+                            revolve('', [(0, 0), (0, 0.028), (0.035, 0.026), (0.05, 0.0)], (x0 - 0.21 + 0.14 * a, y0 - 0.15 + 0.15 * b, zz + 0.14), 'bottle', segs=8, axis='z', part=c)
     for sx in (-1.75, -1.45):
         box('', (sx, 0.45, z + 0.88), (0.025, 0.5, 0.005), 'strap', part=c)
         for sy in (-0.055, 0.955):
@@ -406,9 +413,9 @@ MT_REG = dict(x=MT_XT + MT_L - 2.3, z=mt_zs(MT_XT + MT_L - 2.3) - 0.3)   # regis
 
 # ====================================================================================================== outboard
 # A 115 hp four-stroke on a 20" shaft. x: 0 at the transom face, aft = -x; z: 0 at the transom top.
-OB_Z_SPLIT = 0.50      # the split line between the top cowl and the lower cowl (apron)
+OB_Z_SPLIT = 0.53      # the split line between the top cowl and the lower cowl (apron)
 OB_Z_APRON = 0.28      # bottom of the apron
-OB_Z_TOP = 0.88
+OB_Z_TOP = 0.95
 OB_Z_PLATE = -0.51     # anti-ventilation plate: 20" under the transom top
 OB_Z_GEAR = -0.66      # gearcase (prop shaft) centre line
 
@@ -419,7 +426,7 @@ def ob_cowl_section(t, lod):
     zt = OB_Z_TOP - 0.06 * (1 - smoothstep(0.0, 0.3, t)) - 0.16 * smoothstep(0.45, 1.0, t) ** 1.4
     return w, OB_Z_SPLIT, zt
 
-def _rounded_loft(p, xs_fn, sec_fn, nt, nr, mat_fn, close_front=True, close_back=True, back_round=0):
+def _rounded_loft(p, xs_fn, sec_fn, nt, nr, mat_fn, close_front=True, close_back=True, back_round=0, caps=None):
     """loft of superellipse sections; sec_fn(t) -> (x, half width, z bottom, z top, e_top, e_bottom)"""
     rows = []
     ts = [i / nt for i in range(nt + 1)]
@@ -444,31 +451,31 @@ def _rounded_loft(p, xs_fn, sec_fn, nt, nr, mat_fn, close_front=True, close_back
     p.grid(rows, mat_fn(rows), closed_u=True, flip=True)
     for r_i, fl, on in ((0, False, close_front), (len(rows) - 1, True, close_back)):
         if not on: continue
-        rw = rows[r_i]; cx = sum(q[0] for q in rw) / nr; cz = sum(q[2] for q in rw) / nr
-        ci = p.add_v((cx, 0, cz)); ids = [p.add_v(q) for q in rw]
-        for k in range(nr):
-            fc = (ci, ids[k], ids[(k + 1) % nr])
-            p.face(fc[::-1] if fl else fc, mat_fn(rows)(r_i if r_i < len(rows) - 1 else r_i - 1, k))
+        q_ = caps if caps is not None else p          # flat-shaded caps (a smooth fan pinches into an X)
+        rw = rows[r_i]
+        ids = [q_.add_v(q) for q in rw]
+        q_.face(ids[::-1] if fl else ids, mat_fn(rows)(r_i if r_i < len(rows) - 1 else r_i - 1, 0))
     return rows
 
 def outboard(lod='hi', hp=115):
     hi = lod == 'hi'
     parts = []
-    nt, nr = (22, 24) if hi else (8, 10)
+    nt, nr = (26, 32) if hi else (8, 10)
+    caps = Part('ob_caps', smooth=False)
     # ---- top cowl: gloss, tall, rounded, the top sloping down to the back, a rounded tail
-    c = Part('ob_cowl', sharp=55.0)
+    c = Part('ob_cowl', sharp=70.0)
     def top_sec(t):
         w, z0, z1 = ob_cowl_section(t, lod)
         return (-0.1 - 0.72 * t, w, z0, z1, 0.32, 0.12)
-    _rounded_loft(c, None, top_sec, nt, nr, lambda rows: (lambda r, i: 'ob_cowl'), back_round=3 if hi else 1)
+    _rounded_loft(c, None, top_sec, nt, nr, lambda rows: (lambda r, i: 'ob_cowl'), back_round=3 if hi else 1, caps=caps)
     parts.append(c)
     # ---- lower cowl (apron): satin grey, a touch narrower, its own panel line
-    a = Part('ob_apron', sharp=55.0)
+    a = Part('ob_apron', sharp=70.0)
     def apron_sec(t):
         w, _, _ = ob_cowl_section(t, lod)
         return (-0.11 - 0.69 * t, w - 0.006, OB_Z_APRON, OB_Z_SPLIT - 0.004, 0.12, 0.25)
-    _rounded_loft(a, None, apron_sec, nt // 2, nr, lambda rows: (lambda r, i: 'ob_lower'), back_round=1)
-    parts.append(a)
+    _rounded_loft(a, None, apron_sec, nt // 2, nr, lambda rows: (lambda r, i: 'ob_lower'), back_round=1, caps=caps)
+    parts.append(a); parts.append(caps)
     # the split line: a thin silver band
     s = Part('ob_band', sharp=55.0)
     def band_sec(t):
@@ -491,7 +498,7 @@ def outboard(lod='hi', hp=115):
         return pts
     # exhaust housing: one smooth loft from under the apron down to the plate, narrowing
     rows = []
-    for zz, xc, ch, th in ((OB_Z_APRON + 0.01, -0.37, 0.56, 0.12), (0.12, -0.35, 0.5, 0.105), (-0.1, -0.34, 0.42, 0.085), (-0.3, -0.335, 0.38, 0.075), (OB_Z_PLATE + 0.01, -0.33, 0.36, 0.07)):
+    for zz, xc, ch, th in ((OB_Z_APRON + 0.01, -0.38, 0.6, 0.17), (0.14, -0.36, 0.54, 0.145), (-0.06, -0.345, 0.46, 0.115), (-0.3, -0.335, 0.4, 0.09), (OB_Z_PLATE + 0.01, -0.33, 0.37, 0.078)):
         rows.append(foil(zz, xc, ch, th))
     m.grid(rows, lambda r, i: 'ob_leg', closed_u=True)
     # anti-ventilation plate (attached, rounded tail) and the trim tab / anode under it
@@ -502,7 +509,7 @@ def outboard(lod='hi', hp=115):
     rows = [foil(OB_Z_PLATE, -0.32, 0.34, 0.06), foil(OB_Z_GEAR, -0.3, 0.36, 0.045)]
     m.grid(rows, lambda r, i: 'ob_leg', closed_u=True)
     revolve('', [(0, 0), (0, 0.04), (0.05, 0.068), (0.25, 0.075), (0.4, 0.062), (0.48, 0.0)], (-0.47, 0, OB_Z_GEAR), 'ob_leg', segs=16 if hi else 6, axis='x', part=m)
-    slab('', [(-0.2, OB_Z_GEAR - 0.05), (-0.44, OB_Z_GEAR - 0.05), (-0.38, OB_Z_GEAR - 0.22), (-0.3, OB_Z_GEAR - 0.22)], -0.012, 0.012, 'ob_leg', part=m)
+    slab('', [(-0.2, OB_Z_GEAR - 0.05), (-0.44, OB_Z_GEAR - 0.05), (-0.38, OB_Z_GEAR - 0.18), (-0.3, OB_Z_GEAR - 0.18)], -0.012, 0.012, 'ob_leg', part=m)
     if hi:   # water intake slots on both sides of the strut
         for sg in (1, -1):
             for k in range(4):
@@ -519,23 +526,24 @@ def outboard(lod='hi', hp=115):
     for k in range(3):
         a0 = 2 * math.pi * k / 3
         bl = []
-        for (r, s) in ((0.045, -1.0), (0.11, -1.0), (0.16, -0.75), (0.18, -0.2), (0.175, 0.35), (0.14, 0.8), (0.045, 0.9)):
-            ang = a0 + 0.5 * s
-            bl.append((-0.57 + 0.05 * s - 0.02 * (r / 0.18), r * math.cos(ang), OB_Z_GEAR + r * math.sin(ang)))
+        for (r, s) in ((0.045, -1.0), (0.12, -1.0), (0.17, -0.7), (0.185, -0.1), (0.18, 0.45), (0.14, 0.9), (0.045, 1.0)):
+            ang = a0 + 0.62 * s
+            bl.append((-0.57 + 0.085 * s - 0.03 * (r / 0.185), r * math.cos(ang), OB_Z_GEAR + r * math.sin(ang)))
         pr.poly(bl, 'prop_black'); pr.poly(bl, 'prop_black', flip=True)
     parts.append(pr)
 
     # ---- the transom bracket: two clamp plates over the transom, the swivel bracket, tilt tube, two trim rams
     b = Part('ob_bracket', smooth=False)
     for sg in (1, -1):
-        slab('', [(0.04, 0.05), (-0.16, 0.05), (-0.2, -0.05), (-0.17, -0.3), (-0.06, -0.33), (-0.02, -0.2)], sg * 0.13 - 0.012, sg * 0.13 + 0.012, 'ob_bracket', part=b)
-        slab('', [(0.04, 0.05), (0.09, 0.05), (0.09, -0.12), (0.04, -0.12)], sg * 0.13 - 0.012, sg * 0.13 + 0.012, 'ob_bracket', part=b)   # lip over the transom
-        cyl('', (-0.09, sg * 0.075, -0.3), (-0.16, sg * 0.075, -0.06), 0.032, 'ob_bracket', segs=10, part=b)
-        cyl('', (-0.16, sg * 0.075, -0.06), (-0.2, sg * 0.075, 0.08), 0.016, 'chrome', segs=8, part=b)
-    cyl('', (-0.06, -0.16, 0.06), (-0.06, 0.16, 0.06), 0.03, 'ob_bracket', segs=12, part=b)
-    box('', (-0.19, 0, 0.1), (0.05, 0.09, 0.2), 'ob_bracket', part=b)
-    # remote steering: a short link from the swivel bracket over the transom
-    cyl('', (-0.15, 0, OB_Z_APRON + 0.02), (0.18, 0.06, OB_Z_APRON - 0.02), 0.015, 'chrome', segs=6, part=b)
+        slab('', [(0.04, 0.06), (-0.2, 0.06), (-0.25, -0.05), (-0.21, -0.36), (-0.06, -0.4), (-0.01, -0.22)], sg * 0.17 - 0.016, sg * 0.17 + 0.016, 'ob_bracket', part=b)
+        slab('', [(0.04, 0.06), (0.1, 0.06), (0.1, -0.14), (0.04, -0.14)], sg * 0.17 - 0.016, sg * 0.17 + 0.016, 'ob_bracket', part=b)   # lip over the transom
+        cyl('', (-0.1, sg * 0.1, -0.36), (-0.18, sg * 0.1, -0.08), 0.045, 'ob_bracket', segs=12, part=b)     # trim/tilt ram
+        cyl('', (-0.18, sg * 0.1, -0.08), (-0.23, sg * 0.1, 0.07), 0.02, 'chrome', segs=8, part=b)
+    cyl('', (-0.06, -0.2, 0.06), (-0.06, 0.2, 0.06), 0.035, 'ob_bracket', segs=12, part=b)                    # tilt tube
+    box('', (-0.21, 0, 0.12), (0.06, 0.12, 0.2), 'ob_bracket', part=b)                                         # swivel bracket
+    box('', (-0.12, 0, -0.33), (0.05, 0.17, 0.03), 'ob_bracket', part=b)                                       # cross member
+    # remote steering: a short link at the tilt tube, low, to the cable ram on the transom
+    cyl('', (-0.16, 0.04, 0.11), (0.03, 0.12, 0.07), 0.013, 'chrome', segs=6, part=b)
     if hi:
         tube('', [(-0.16, 0.1, OB_Z_APRON + 0.05), (-0.04, 0.14, 0.18), (0.1, 0.16, 0.12)], 0.018, 'black', segs=6, part=b)
         tube('', [(-0.16, 0.05, OB_Z_APRON + 0.04), (-0.02, 0.09, 0.16), (0.1, 0.11, 0.1)], 0.014, 'black', segs=6, part=b)
@@ -543,4 +551,4 @@ def outboard(lod='hi', hp=115):
     return parts
 
 # where the hp decals go: (x, z) centre and size on the cowl's sides and back
-OB_DECALS = dict(side=(-0.44, 0.69, 0.12), back=(-0.8547, 0.61, 0.085))
+OB_DECALS = dict(side=(-0.44, 0.75, 0.13), back=(-0.8547, 0.66, 0.09))

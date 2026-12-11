@@ -60,12 +60,12 @@ def grained(name, dark, light, scale=(0.3, 45.0, 45.0), rough=0.4, coat=0.6, gam
 grained('mt_topsides', (0.06, 0.15, 0.11), (0.13, 0.24, 0.18), scale=(0.6, 6, 6), rough=0.7, coat=0.0, game=(0.09, 0.19, 0.14), noise=3.5)
 grained('mt_transom', (0.06, 0.15, 0.11), (0.13, 0.24, 0.18), scale=(6, 0.6, 6), rough=0.7, coat=0.0, game=(0.09, 0.19, 0.14), noise=3.5)
 grained('mt_band', (0.62, 0.40, 0.10), (0.84, 0.58, 0.18), scale=(0.4, 8, 8), rough=0.6, coat=0.0, game=(0.76, 0.5, 0.14), noise=4.0)
-grained('antifouling', (0.30, 0.09, 0.06), (0.46, 0.16, 0.10), scale=(2, 2, 2), rough=0.85, coat=0.0, game=(0.40, 0.12, 0.08))
+grained('antifouling', (0.34, 0.12, 0.08), (0.40, 0.15, 0.10), scale=(1, 1, 1), rough=0.85, coat=0.0, game=(0.37, 0.13, 0.09), noise=1.2)
 principled('boot', (0.86, 0.86, 0.82), rough=0.5)
 grained('mt_inside', (0.33, 0.35, 0.31), (0.48, 0.49, 0.43), scale=(0.5, 12, 12), rough=0.85, coat=0.0, game=(0.42, 0.43, 0.38), noise=3.0)
-grained('cap_wood', (0.26, 0.17, 0.10), (0.44, 0.31, 0.19), scale=(0.3, 45, 45), rough=0.75, coat=0.0, game=(0.36, 0.25, 0.15))
+grained('cap_wood', (0.27, 0.19, 0.12), (0.38, 0.28, 0.18), scale=(0.3, 45, 45), rough=0.9, coat=0.0, game=(0.33, 0.24, 0.15), )
 grained('strake_wood', (0.58, 0.50, 0.38), (0.76, 0.68, 0.54), scale=(0.3, 45, 45), rough=0.7, coat=0.0, game=(0.68, 0.60, 0.47))
-grained('deck_paint', (0.30, 0.33, 0.29), (0.47, 0.49, 0.43), scale=(1.5, 1.5, 1.5), rough=0.85, coat=0.0, game=(0.40, 0.42, 0.37), noise=5.0)
+grained('deck_paint', (0.36, 0.39, 0.35), (0.42, 0.45, 0.40), scale=(3, 3, 3), rough=0.85, coat=0.0, game=(0.39, 0.42, 0.37), noise=12.0)
 grained('hold_floor', (0.20, 0.19, 0.17), (0.34, 0.32, 0.28), scale=(0.3, 30, 30), rough=0.9, coat=0.0, game=(0.28, 0.27, 0.24))
 principled('grime', (0.13, 0.12, 0.10), rough=0.95, game_gloss=0.03)
 grained('hatch', (0.30, 0.34, 0.30), (0.42, 0.46, 0.40), scale=(2, 2, 2), rough=0.6, coat=0.0, game=(0.37, 0.41, 0.36), noise=6.0)
@@ -86,9 +86,10 @@ principled('lamp', (1.0, 0.98, 0.9), rough=0.05, emit=1.5, game_gloss=0.9)
 principled('lamp_red', (0.95, 0.08, 0.06), rough=0.1, emit=2.0, game_gloss=0.8)
 principled('lamp_green', (0.08, 0.85, 0.25), rough=0.1, emit=2.0, game_gloss=0.8)
 grained('pallet', (0.55, 0.42, 0.26), (0.72, 0.58, 0.38), scale=(0.3, 30, 30), rough=0.85, coat=0.0, game=(0.64, 0.5, 0.32))
-principled('crate_red', (0.70, 0.09, 0.07), rough=0.55)
-principled('crate_yellow', (0.92, 0.72, 0.08), rough=0.55)
-principled('bottle', (0.20, 0.38, 0.14), rough=0.1, coat=0.6)
+principled('crate_red', (0.52, 0.14, 0.11), rough=0.7)
+principled('crate_yellow', (0.70, 0.58, 0.18), rough=0.7)
+principled('bottle', (0.22, 0.14, 0.06), rough=0.15, coat=0.4)
+principled('post_paint', (0.55, 0.57, 0.58), rough=0.6, game_gloss=0.25)
 principled('strap', (0.95, 0.48, 0.08), rough=0.6)
 principled('shrink', (0.72, 0.82, 0.92), rough=0.15, coat=0.3)
 principled('gas', (0.15, 0.32, 0.72), rough=0.4, coat=0.2)
@@ -98,10 +99,10 @@ principled('plate_white', (0.93, 0.93, 0.90), rough=0.4)
 principled('plate_text', (0.02, 0.02, 0.02), rough=0.5)
 # outboard: gloss black top cowl, satin grey lower cowl (apron), silver split line, dark grey cast leg
 principled('ob_cowl', (0.03, 0.03, 0.035), rough=0.15, coat=1.0, game_gloss=0.85)
-principled('ob_lower', (0.42, 0.43, 0.45), rough=0.45, coat=0.2, game_gloss=0.4)
+principled('ob_lower', (0.40, 0.41, 0.43), rough=0.6, game_gloss=0.3)
 principled('ob_stripe', (0.72, 0.73, 0.76), rough=0.25, metal=0.8, game_gloss=0.7)
-principled('ob_leg', (0.10, 0.10, 0.11), rough=0.4, coat=0.3, game_gloss=0.45)
-principled('ob_bracket', (0.12, 0.12, 0.13), rough=0.45, metal=0.3, game_gloss=0.35)
+principled('ob_leg', (0.09, 0.09, 0.10), rough=0.6, game_gloss=0.3)
+principled('ob_bracket', (0.11, 0.11, 0.12), rough=0.65, game_gloss=0.25)
 principled('anode', (0.62, 0.62, 0.6), rough=0.7, metal=0.6, game_gloss=0.2)
 principled('prop_black', (0.07, 0.07, 0.075), rough=0.25, metal=0.5, game_gloss=0.65)
 principled('decal_white', (0.95, 0.95, 0.94), rough=0.3)
@@ -236,7 +237,7 @@ export([coll_ob_lo], os.path.join(OUT, 'outboard115_lo.mesh'))
 
 # ---------------------------------------------------------------- the game's own meshes, for the scale photo
 GAME = {}
-def game_mesh(path, name, coll, scale=1.0, off=(0, 0, 0)):
+def game_mesh(path, name, coll, scale=1.0, off=(0, 0, 0), stretch=None):
     try: d = zlib.decompress(open(path, 'rb').read())
     except Exception as e:
         print('no', path, e); return None
@@ -245,7 +246,10 @@ def game_mesh(path, name, coll, scale=1.0, off=(0, 0, 0)):
     verts = []; faces = []; cols = []
     for i in range(c):
         v = f[i * 12:(i + 1) * 12]
-        verts.append((v[0] * scale + off[0], v[1] * scale + off[1], v[2] * scale + off[2]))
+        x, y = v[0], v[1]
+        if stretch and not (x < 0.02 and abs(y) < 0.24):      # the player's hull, as the game stretches it (not the outboard)
+            x = x * stretch[0] if x > 0 else x; y = y * stretch[1]
+        verts.append((x * scale + off[0], y * scale + off[1], v[2] * scale + off[2]))
         if i % 3 == 2: faces.append((i - 2, i - 1, i))
         cols.append((max(0, v[9]), max(0, v[10]), max(0, v[11])))
     me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces)
@@ -260,23 +264,24 @@ def game_mesh(path, name, coll, scale=1.0, off=(0, 0, 0)):
     return ob
 
 coll_cmp = make_coll('confronto')
-PLAYER_SCALE = 0.85; TAXI_SCALE = 0.88
+PLAYER_SCALE = 0.75; TAXI_SCALE = 0.95
 # in a row towards the camera (which looks from -y): the player's boat in front, the taxi, the mototopo behind
 CMP_MT_X = 0.0
-game_mesh(os.path.join(ASSETS, 'boat.mesh'), 'player', coll_cmp, PLAYER_SCALE, (-2.22 * PLAYER_SCALE - 20.0, 0, 0))
-game_mesh(os.path.join(ASSETS, 'live/taxi_hi.mesh'), 'taxi', coll_cmp, TAXI_SCALE, (-12.0, 0, 0))
-game_mesh(os.path.join(ASSETS, 'live/taxi_hi_glass.mesh'), 'taxi_glass', coll_cmp, TAXI_SCALE, (-12.0, 0, 0))
+PLAYER_KX, PLAYER_KY = 1.45, 1.32
+game_mesh(os.path.join(ASSETS, 'boat.mesh'), 'player', coll_cmp, PLAYER_SCALE, (-2.22 * PLAYER_KX * PLAYER_SCALE - 22.0, 0, 0), (PLAYER_KX, PLAYER_KY))
+game_mesh(os.path.join(ASSETS, 'live/taxi_hi.mesh'), 'taxi', coll_cmp, TAXI_SCALE, (-13.2, 0, 0))
+game_mesh(os.path.join(ASSETS, 'live/taxi_hi_glass.mesh'), 'taxi_glass', coll_cmp, TAXI_SCALE, (-13.2, 0, 0))
 # a 1.8 m person standing on a float in front of them, and a 1 m grid on the back wall
 fig = G.Part('figure', smooth=True)
-G.cyl('', (-25.5, -2.0, 0.0), (-25.5, -2.0, 1.55), 0.17, 'black', segs=12, part=fig)
-G.revolve('', [(0, 0), (0, 0.12), (0.12, 0.12), (0.24, 0)], (-25.5, -2.0, 1.56), 'black', segs=12, axis='z', part=fig)
+G.cyl('', (-26.8, -2.0, 0.0), (-26.8, -2.0, 1.55), 0.17, 'black', segs=12, part=fig)
+G.revolve('', [(0, 0), (0, 0.12), (0.12, 0.12), (0.24, 0)], (-26.8, -2.0, 1.56), 'black', segs=12, axis='z', part=fig)
 obj_from_part(fig, coll_cmp, 'hi')
 grid = G.Part('grid', smooth=False)
 for k in range(0, 5):
-    G.box('', (-10, 3.0, k * 1.0), (17.5, 0.01, 0.006), 'black', part=grid)
+    G.box('', (-10.5, 3.0, k * 1.0), (18.0, 0.01, 0.006), 'black', part=grid)
 obj_from_part(grid, coll_cmp, 'hi')
 for k, lab in enumerate(['0 m', '1 m', '2 m', '3 m', '4 m']):
-    text(coll_cmp, lab, 0.22, (-27.8, 3.0 - 0.02, k * 1.0 + 0.12), -1, mat='black', name=f'grid_{k}')
+    text(coll_cmp, lab, 0.22, (-28.4, 3.0 - 0.02, k * 1.0 + 0.12), -1, mat='black', name=f'grid_{k}')
 coll_cmp.hide_render = True
 
 # ---------------------------------------------------------------- scene: sky, sun, water, cameras
@@ -341,7 +346,7 @@ if RENDER:
         for c in ALL: c.hide_render = c not in show
         water.hide_render = not wat; floor.hide_render = wat
         if lens == 'ORTHO':
-            cam.data.type = 'ORTHO'; cam.data.ortho_scale = 38.0; aim(loc, tgt, 50)
+            cam.data.type = 'ORTHO'; cam.data.ortho_scale = 38.5; aim(loc, tgt, 50)
         else:
             cam.data.type = 'PERSP'; aim(loc, tgt, lens)
         r.filepath = os.path.join(OUT, f'photo_{name}.jpg')
