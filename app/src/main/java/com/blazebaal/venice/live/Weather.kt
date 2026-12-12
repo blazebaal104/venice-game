@@ -167,11 +167,15 @@ object Weather {
     /** 0..1 how hard it is raining (drifting with the real weather) */
     fun rainIntensity(): Float { smoothed(); return sRain }
     /** wind in m/s blowing TO (x east, y north) */
-    fun windVec(): FloatArray {
+    fun windVec(): FloatArray = windVecInto(FloatArray(2))
+
+    /** windVec into a caller-owned scratch array: the renderer asks up to 6x a frame */
+    fun windVecInto(out: FloatArray): FloatArray {
         val kmh = when (override) { 3 -> 18f; 4 -> 38f; 1, 2, 5 -> 6f; else -> if (live) windKmh else 8f }
         val dir = if (override > 0) 60f else windDirDeg
         val a = Math.toRadians(dir.toDouble())
-        return floatArrayOf((-sin(a) * kmh / 3.6).toFloat(), (-cos(a) * kmh / 3.6).toFloat())
+        out[0] = (-sin(a) * kmh / 3.6).toFloat(); out[1] = (-cos(a) * kmh / 3.6).toFloat()
+        return out
     }
     /** a cap on the render distance in bad weather: nothing past the fog anyway, and it keeps the FPS steady */
     fun renderCap(): Float = when { isFog() -> 260f; isStorm() -> 300f; isRain() -> 360f; else -> 1e9f }
