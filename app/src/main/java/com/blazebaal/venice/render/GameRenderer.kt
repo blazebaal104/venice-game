@@ -2423,7 +2423,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  and grows with both (trimmed right out at top speed: a tall rooster tail) */
     private fun playerColumn(kmh: Float, trim01: Float) = smoothstep(45f, 115f, kmh) * (0.25f * smoothstep(0.3f, 0.5f, trim01) + 0.75f * smoothstep(0.55f, 0.82f, trim01))
     /** spray at the bow: when the hull is pushing water (planing hump, trimmed in), less with the bow trimmed out */
-    private fun playerBow(kmh: Float, trim01: Float) = smoothstep(18f, 45f, kmh) * (1f - 0.6f * smoothstep(70f, 130f, kmh)) * (1f - 0.55f * trim01)
+    // the bow throws sheets of spray while it pushes water (getting on the plane, ~15-55 km/h); on the plane it rides clear
+    private fun playerBow(kmh: Float, trim01: Float) = smoothstep(15f, 30f, kmh) * (1f - smoothstep(45f, 70f, kmh)) * (1f - 0.55f * trim01)
     private fun smoothstep(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
 
     private val lastView = FloatArray(16); private var lastFovPix = 0.001f
@@ -2477,7 +2478,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 // the prop wash: a low column once it is moving (taxis in the canal too), tall flat out; the bow sheets over the hump
                 val f = q[4] / top
                 val col = (0.22f * smoothstep(0.08f, 0.3f, f) + 0.5f * smoothstep(0.6f, 1f, f)) * smoothstep(0.5f, 2f, q[4])
-                decals.throwUp(npcIds[i], q[0], q[1], q[2], npcSizes[i][0], npcSizes[i][1] / 2, col, 0.8f * smoothstep(0.1f, 0.45f, f) * (1f - 0.7f * smoothstep(0.6f, 1f, f)), camX, camY, boat.time)
+                decals.throwUp(npcIds[i], q[0], q[1], q[2], npcSizes[i][0], npcSizes[i][1] / 2, col, 0.8f * smoothstep(0.1f, 0.3f, f) * (1f - smoothstep(0.4f, 0.65f, f)), camX, camY, boat.time)
             }
         }
         for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 350f) {

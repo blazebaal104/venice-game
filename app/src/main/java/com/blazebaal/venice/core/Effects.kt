@@ -39,10 +39,10 @@ class Effects {
         val thr = abs(throttle)
         // 0 = trimmed fully in (bow down), 1 = trimmed fully out (bow up)
         val tOut = ((b.trim + 1f) * 0.5f).coerceIn(0f, 1f)
-        if (!b.airborne && spd > 3f) {
+        if (!b.airborne && spd > 1.5f) {
             // bow spray: water peels off both chines, thrown out, up and back in thin sheets. Trimmed in, the bow is
             // buried and throws a lot of spray far forward; trimmed out, only the aft part of the hull is wet.
-            sprayAcc += dt * min(spd * 12f + abs(b.vz) * 40f, 350f) * (1.35f - 0.7f * tOut) * (1f - 0.8f * ((spd - 16f) / 14f).coerceIn(0f, 1f))   // flat out the bow is clear of the water: little spray
+            sprayAcc += dt * ((spd - 1.5f) / 5f).coerceIn(0f, 1f) * min(spd * 12f + abs(b.vz) * 40f, 350f) * (1.35f - 0.7f * tOut) * (1f - 0.8f * ((spd - 16f) / 14f).coerceIn(0f, 1f))   // flat out the bow is clear of the water: little spray
             // porpoising: every time the bow slams back down it throws a burst of white water
             if (b.porpoise > 0.25f) sprayAcc += dt * 1400f * b.porpoise * b.slam
             while (sprayAcc > 1f) {

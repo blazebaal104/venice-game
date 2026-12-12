@@ -37,7 +37,7 @@ class WakeDriver {
         val px = b.x - ch * (hl + 0.1f); val py = b.y - sh * (hl + 0.1f)
         val perM = (0.10f + 0.22f * thr) * (0.4f + 0.6f * planing)
         // flat out the hull barely touches the water: less churned foam per metre (a white ribbon, not a carpet)
-        val wash = perM * max(spd, 1.5f) * dt * (1f - 0.55f * ((spd - 18f) / 16f).coerceIn(0f, 1f))
+        val wash = perM * max(spd, 1.5f) * dt * (1f - 0.55f * ((spd - 18f) / 16f).coerceIn(0f, 1f)) * (0.2f + 0.8f * (spd / 5f).coerceIn(0f, 1f))   // builds up as the boat gets going
         splat(px, py, 0.6f + 0.25f * planing, wash * 1.6f)
         splat(px - ch * 1.2f, py - sh * 1.2f, 0.9f + 0.3f * planing, wash)
         if (planing > 0.3f) splat(px - ch * 7f, py - sh * 7f, 1.2f, wash * 1.5f * planing)
