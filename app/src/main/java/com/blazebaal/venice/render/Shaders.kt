@@ -198,14 +198,23 @@ void main() {
             float frame = step(lx, hw + 0.1) * step(y0 - 0.08, fz) * step(fz, y1 + 0.1) - inside;
             alb = mix(alb, lin(vec3(0.86, 0.84, 0.78)), frame * 0.8);
             if (inside > 0.5) {
-                float wid = floor(u / max(bayW, 0.5)) * 7.0 + fl * 3.1 + seed * 17.0;
+                // the same window as the full facade shader draws when you come near: same number (the bay's own
+                // seed from its codes), same shutters, same lamp on or off, same colour and about the same brightness
+                // (its pool of light and curtains averaged) - so nothing switches on or off as the house loads in
+                int c1 = int(vS.z + 0.5), c2b = int(vS.w + 0.5);
+                int jseed = (c2b >> 16) & 15;
+                bool shop = !lod && fl < 0.5 && ((c1 >> 9) & 7) == 2;
+                float wid = lod ? floor(u / max(bayW, 0.5)) * 7.0 + fl * 3.1 + seed * 17.0 : float(jseed) + fl * 3.1 + seed * 17.0;
+                int ifl = int(fl + 0.5);
+                bool closed = lod ? (hash11(wid * 1.9) < 0.3 && fl > 0.5) : (ifl >= 1 && ((c1 >> 3) & 3) != 0 && (jseed * 5 + ifl * 11) % 7 < 2);
                 alb = mix(lin(vec3(0.05, 0.05, 0.05)), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid));
-                if (hash11(wid * 1.9) < 0.3 && fl > 0.5) alb = lin(vec3(0.20, 0.30, 0.22));      // shutters closed
-                // as many lit, as bright, as the full city shows close up (else the far blocks glow and fade as you
-                // come near): only some ground floors are shops (the rest lit half as often), curtains and the lamp's
-                // fall-off across the glass make the near windows dimmer on average than one flat glow
-                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (fl < 0.5 ? uShopLit * 0.62 : uWinLit))
-                    emit = (hash11(wid * 2.9) > 0.8 ? vec3(0.95, 0.88, 0.75) : vec3(1.0, 0.64, 0.33)) * (fl < 0.5 ? 1.7 : 1.25) * (0.75 + 0.5 * hash11(wid * 8.1));
+                if (closed) alb = lin(vec3(0.20, 0.30, 0.22));
+                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (fl < 0.5 ? uShopLit * (lod ? 0.62 : (shop ? 1.2 : 0.5)) : uWinLit)) {
+                    float tint = hash11(wid * 2.9);
+                    vec3 lamp = tint > 0.8 ? vec3(0.95, 0.88, 0.75) : (tint > 0.35 ? vec3(1.0, 0.68, 0.36) : vec3(1.0, 0.58, 0.28));
+                    emit = lamp * (shop ? 2.6 : (fl < 0.5 ? 1.7 : 1.55)) * (0.7 + 0.6 * hash11(wid * 8.1));
+                    if (!shop && hash11(wid * 1.7) > 0.55) emit *= 0.75;                  // through the curtains
+                }
                 ao = 0.8;
             }
         }

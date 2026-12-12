@@ -99,7 +99,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.PAUSE -> if (teleportOpen) teleportOpen = false else open(Screen.NONE)
             Screen.SETTINGS -> { Settings.save(context); open(settingsReturn) }
             Screen.CREDITS -> open(creditsReturn)
-            Screen.MAP -> open(mapReturn)
+            Screen.MAP -> { pickingSpawn = false; open(mapReturn) }
             Screen.ONLINE -> open(onlineReturn)
         }
         return true
@@ -582,13 +582,14 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         var y = section(x, y0, "GIORNO E NOTTE")
         Settings.dayNight = gui.segmented(row(x, y, w, "Ora del giorno", "Il sole, la luna e il buio di Venezia adesso, o sempre pomeriggio"), listOf("Ora reale", "Sempre giorno"), Settings.dayNight); y += ROW
         y = section(x, y, "PUNTO DI PARTENZA")
-        val spawnDesc = if (Settings.spawnName.isNotEmpty()) "Il tuo posto: ${Settings.spawnName}" else "Scegli un posto sulla mappa (PARTENZA) o scrivi un indirizzo"
+        val spawnDesc = if (Settings.spawnName.isNotEmpty()) "Il tuo posto: ${Settings.spawnName}" else "Scegli un posto sulla mappa o scrivi un indirizzo"
         val sp = gui.segmented(row(x, y, w, "Dove parti", spawnDesc), listOf("Rialto", "Il mio posto"), if (Settings.spawnCustom) 1 else 0); y += ROW
         if (sp == 1 && !Settings.spawnCustom && Settings.spawnName.isEmpty()) actions.askAddress() else Settings.spawnCustom = sp == 1
         if (gui.button(row(x, y, w, "Indirizzo", "Es. Cannaregio 3500, o Campo Santa Margherita: parti nel posto barca più vicino"), "SCRIVI", 1)) actions.askAddress(); y += ROW
-        if (gui.button(row(x, y, w, "Sulla mappa", "Tocca un punto della mappa e premi PARTENZA"), "MAPPA", 1)) { open(Screen.MAP); return y }
+        if (gui.button(row(x, y, w, "Sulla mappa", "Tocca un punto della mappa e premi PARTENZA"), "MAPPA", 1)) { pickingSpawn = true; open(Screen.MAP); return y }
+        y += ROW                                               // (this row had no step down: the next one drew over it)
         y = section(x, y, "LUCI")
-        Settings.navLights = gui.toggle(row(x, y, w, "Luci di navigazione", "Di notte: rossa a sinistra, verde a destra, bianca a poppa, su tutte le barche"), Settings.navLights); y += ROW
+        Settings.navLights = gui.toggle(row(x, y, w, "Luci di navigazione", "Di notte: rossa a sinistra e verde a destra, su tutte le barche"), Settings.navLights); y += ROW
         y = section(x, y, "METEO REALE")
         Settings.liveWeather = gui.toggle(row(x, y, w, "Meteo reale di Venezia", "Nuvole, pioggia, nebbia, vento e onde come fuori dalla finestra"), Settings.liveWeather); y += ROW
         Weather.override = gui.stepper(row(x, y, w, "Anteprima meteo", "Prova un tempo diverso da quello reale (solo per vederlo)"), listOf("Reale", "Sereno", "Nuvoloso", "Pioggia", "Temporale", "Nebbia"), Weather.override); y += ROW
@@ -698,6 +699,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     }
 
     private var friendsAsked = 0L
+    /** the map was opened to pick the start point (Impostazioni > Sulla mappa) */
+    private var pickingSpawn = false
     private var onlineReturn = Screen.MENU
     private var nameAsked = false
     private fun friendCodes() = Settings.friends.split(';').mapNotNull { it.substringBefore('=').takeIf { c -> com.blazebaal.venice.online.Lobby.validCode(c) } }
@@ -705,7 +708,15 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private fun setFriends(list: List<Pair<String, String>>) { Settings.friends = list.joinToString(";") { "${it.first}=${it.second.replace(";", "").replace("=", "")}" }; Settings.save(context) }
 
     /** into a room: the game connects on its next frame, friends see you there */
+    private fun askName(then: (() -> Unit)? = null) =
+        actions.askText("Il tuo nome", "Il nome che gli altri giocatori vedono sopra la tua barca", "Nome",
+            if (Settings.nameChosen) Settings.playerName else "") { t ->
+            val n = t.trim().take(20)
+            if (n.isNotEmpty()) { Settings.playerName = n; Settings.nameChosen = true; Settings.save(context) }
+            then?.invoke()
+        }
     private fun joinRoom(room: String) {
+        if (!Settings.nameChosen) { askName { post { joinRoom(room) } }; return }    // a name first, then in
         val L = com.blazebaal.venice.online.Lobby; val O = com.blazebaal.venice.core.net.Online
         O.room = room; Settings.online = true
         L.heartbeat({ Settings.friendCode }, { Settings.playerName.ifBlank { "Marinaio" } }, { if (Settings.online) O.room else "" })
@@ -722,10 +733,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val L = com.blazebaal.venice.online.Lobby; val O = com.blazebaal.venice.core.net.Online
         val now = System.currentTimeMillis()
         if (now - friendsAsked > 10_000L) { friendsAsked = now; L.refreshFriends(friendCodes()) }
-        if (Settings.playerName.isBlank() && !nameAsked) {
-            nameAsked = true
-            actions.askText("Come ti chiami?", "Il nome che gli altri vedono sopra la tua barca", "Nome", "") { Settings.playerName = it.trim().take(20); Settings.save(context) }
-        }
+        if (!Settings.nameChosen && !nameAsked) { nameAsked = true; askName() }
         var y = y0
         if (O.room.isNotEmpty() && Settings.online) {
             y = section(x, y, "SEI ONLINE")
@@ -734,8 +742,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (gui.button(row(x, y, w, "Torna a giocare", null), "GIOCA", 1)) { open(Screen.NONE); return y }; y += ROW
         }
         y = section(x, y, "IL TUO NOME")
-        if (gui.button(row(x, y, w, Settings.playerName.ifBlank { "Marinaio" }, "Così ti vedono gli altri, sopra la tua barca"), "CAMBIA", 0))
-            actions.askText("Il tuo nome", "Così ti vedono gli altri giocatori", "Nome", Settings.playerName) { Settings.playerName = it.trim().take(20); Settings.save(context) }
+        if (gui.button(row(x, y, w, if (Settings.nameChosen) Settings.playerName else "Scegli il tuo nome", "Così ti vedono gli altri, sopra la tua barca"), if (Settings.nameChosen) "CAMBIA" else "SCRIVI", 1))
+            askName()
         y += ROW
         y = section(x, y, "LAGUNA PUBBLICA")
         if (gui.button(row(x, y, w, "Entra nella laguna pubblica", "Tutti nella stessa Venezia, fino a 16 per laguna: ti metto in quella con più gente"), "ENTRA", 1))
@@ -870,7 +878,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         c.restoreToCount(save)
 
         // ---- chrome
-        if (gui.iconButton(m + 22 * dp, m + 22 * dp, 22 * dp, "back")) { open(mapReturn); return }
+        if (gui.iconButton(m + 22 * dp, m + 22 * dp, 22 * dp, "back")) { pickingSpawn = false; open(mapReturn); return }
         ink.glass(RectF(m + 54 * dp, m, m + 260 * dp, m + 44 * dp), 14 * dp)
         ink.label("MAPPA DI VENEZIA", m + 70 * dp, m + 20 * dp, 12f, Theme.YELLOW, spacing = 0.12f)
         ink.label("Tocca per scegliere una destinazione", m + 70 * dp, m + 36 * dp, 10.5f, Theme.TEXT_DIM, face = Theme.condensed)
@@ -894,19 +902,23 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.text.clearShadowLayer()
 
         // ---- selection / waypoint card
-        val cardW = min(500 * dp, W - 2 * m - 200 * dp).coerceAtLeast(380 * dp)
+        val cardW = min(360 * dp, W - 2 * m - 300 * dp).coerceAtLeast(260 * dp)
         val card = RectF(W / 2 - cardW / 2, H - m - 64 * dp, W / 2 + cardW / 2, H - m)
         if (!selX.isNaN()) {
             ink.glass(card, 16 * dp)
             val d = hypot(selX - GameState.x, selY - GameState.y)
             ink.label(selName.uppercase(), card.left + 16 * dp, card.top + 26 * dp, 12f, Theme.YELLOW, spacing = 0.08f)
             ink.label(if (d < 1000f) "${d.roundToInt()} m da te" else String.format("%.1f km da te", d / 1000f).replace('.', ','), card.left + 16 * dp, card.top + 46 * dp, 12f, Theme.TEXT_DIM, face = Theme.condensed)
-            val b0 = RectF(card.right - 354 * dp, card.top + 12 * dp, card.right - 244 * dp, card.bottom - 12 * dp)
             val b1 = RectF(card.right - 236 * dp, card.top + 12 * dp, card.right - 126 * dp, card.bottom - 12 * dp)
-            val b2 = RectF(card.right - 118 * dp, card.top + 12 * dp, card.right - 12 * dp, card.bottom - 12 * dp)
-            if (gui.button(b0, "PARTENZA", 2)) { Controls.setSpawnX = selX; Controls.setSpawnY = selY; Controls.setSpawnName = selName; selX = Float.NaN }
-            if (gui.button(b1, "VAI QUI", 0)) { Controls.teleportX = selX; Controls.teleportY = selY; selX = Float.NaN; open(Screen.NONE); return }
-            if (gui.button(b2, "NAVIGA", 1)) { GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; selX = Float.NaN }
+            if (pickingSpawn) {
+                // opened from Impostazioni > Sulla mappa: the one button is "start here"
+                val bp = RectF(card.right - 236 * dp, card.top + 12 * dp, card.right - 12 * dp, card.bottom - 12 * dp)
+                if (gui.button(bp, "PARTENZA QUI", 1)) { Controls.setSpawnX = selX; Controls.setSpawnY = selY; Controls.setSpawnName = selName; selX = Float.NaN; pickingSpawn = false; open(mapReturn); return }
+            } else {
+                val b2 = RectF(card.right - 118 * dp, card.top + 12 * dp, card.right - 12 * dp, card.bottom - 12 * dp)
+                if (gui.button(b1, "VAI QUI", 0)) { Controls.teleportX = selX; Controls.teleportY = selY; selX = Float.NaN; open(Screen.NONE); return }
+                if (gui.button(b2, "NAVIGA", 1)) { GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; selX = Float.NaN }
+            }
         } else if (GameState.hasWaypoint()) {
             ink.glass(card, 16 * dp)
             ink.label("DESTINAZIONE · ${GameState.wpName.uppercase()}", card.left + 16 * dp, card.top + 26 * dp, 12f, Theme.YELLOW, spacing = 0.08f)

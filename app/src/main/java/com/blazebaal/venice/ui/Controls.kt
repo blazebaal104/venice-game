@@ -184,6 +184,8 @@ object Settings {
     /** multiplayer (test): play in the shared room, see the others, the NPC boats from the room's host */
     @Volatile var online = false
     @Volatile var playerName = ""
+    /** the player has typed a name (else it's the made-up "Giocatore 123" and we ask before going online) */
+    @Volatile var nameChosen = false
     /** your own friend code (made once on this phone) and your friends: "CODE=Name;CODE=Name" */
     @Volatile var friendCode = ""
     @Volatile var friends = ""
@@ -265,6 +267,7 @@ object Settings {
         if (!com.blazebaal.venice.online.Lobby.validCode(friendCode)) { friendCode = com.blazebaal.venice.online.Lobby.newCode(); p.edit().putString("friendCode", friendCode).apply() }
         friends = p.getString("friends", null) ?: ""
         playerName = p.getString("playerName", null) ?: ("Giocatore " + (100 + java.util.Random().nextInt(900)))
+        nameChosen = p.getBoolean("nameChosen", false)
         simple = p.getBoolean("simple", false)
         dayNight = p.getInt("dayNight", 0)
         texQuality = p.getInt("texQuality", 1)
@@ -282,7 +285,7 @@ object Settings {
             .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity)
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
-            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putString("playerName", playerName).putInt("reports", reports).putInt("language", language)
+            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putInt("reports", reports).putInt("language", language)
             .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).apply()
         com.blazebaal.venice.Bench.afterSave()
     }

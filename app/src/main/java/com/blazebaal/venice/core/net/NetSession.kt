@@ -9,7 +9,7 @@ import kotlin.math.*
 class NetSession(private val url: String, @Volatile var name: String) {
     companion object {
         const val SEND_HZ = 15; const val NPC_HZ = 10
-        /** how far in the past the others are drawn (ms): two snapshots at 15 Hz plus some jitter */
+        /** how far in the past the others are drawn (ms) to begin with; then it follows the measured jitter (renderTime) */
         const val INTERP_MS = 140.0
     }
 
@@ -34,13 +34,50 @@ class NetSession(private val url: String, @Volatile var name: String) {
 
     val players = Interp(Protocol.STATE_F).apply { extrapolate = true }
     val npcs = Interp(0).apply { angleAt = 2 }
+    /** the NPC boats travel on their own connection and room ("<room>-n"): one host's big NPC messages never queue in
+     *  front of the players' small ones on a phone link (that was a cause of the others' hiccups) */
+    private val npcUrl = url.replaceFirst(Regex("/room/([^/]+)/ws$"), "/room/$1-n/ws")
+    @Volatile private var npcWs: WsClient? = null
+    /** how late the others' positions arrive (ms, mean and spread), and how far in the past they are drawn */
+    @Volatile private var lagMean = 80.0; @Volatile private var lagDev = 20.0
+    private var delayMs = INTERP_MS
 
     fun start() {
         if (running) return
         running = true
+        Thread({ npcLoop() }, "net-npc").apply { isDaemon = true; start() }
         Thread({ loop() }, "net-session").apply { isDaemon = true; start() }
     }
-    fun stop() { running = false; ws?.close(); ws = null; myId = -1; status = "offline" }
+    fun stop() { running = false; ws?.close(); ws = null; npcWs?.close(); npcWs = null; myId = -1; status = "offline" }
+
+    /** the NPC channel: the host sends its NPC boats, the others receive them; reconnects like the main one */
+    private fun npcLoop() {
+        var backoff = 1000L
+        while (running) {
+            try {
+                val c = WsClient(npcUrl, ::onNpcMessage) { }
+                c.connect(); npcWs = c
+                c.send(Protocol.hello(name)); backoff = 1000L
+                var next = 0L
+                while (running && c.open) {
+                    val now = System.nanoTime()
+                    if (isHost && now >= next) {
+                        next = now + 1_000_000_000L / NPC_HZ
+                        npcOut?.let { (ids, ps) -> c.send(Protocol.npcs(ids, ps)) }
+                    }
+                    Thread.sleep(10)
+                }
+            } catch (e: InterruptedException) { break } catch (_: Exception) { }
+            npcWs?.close(); npcWs = null
+            if (!running) break
+            try { Thread.sleep(backoff) } catch (_: InterruptedException) { break }
+            backoff = min(backoff * 2, 30_000L)
+        }
+    }
+    private fun onNpcMessage(b: ByteArray) {
+        val m = Protocol.read(b)
+        if (m is Protocol.Msg.Npcs && !isHost) { for (i in m.ids.indices) npcs.push(m.ids[i], m.serverMs, m.poses[i]); npcs.keepOnly(m.ids.toSet(), m.serverMs) }
+    }
 
     /** the server's clock now (ms) */
     fun serverNow(): Double = System.nanoTime() / 1e6 + offsetMs
@@ -79,10 +116,6 @@ class NetSession(private val url: String, @Volatile var name: String) {
                         val s = synchronized(myState) { st = myStamp; myState.copyOf() }
                         c.send(Protocol.state(s, st))
                     }
-                    if (isHost && now >= nextNpc) {
-                        nextNpc = now + 1_000_000_000L / NPC_HZ
-                        npcOut?.let { (ids, ps) -> c.send(Protocol.npcs(ids, ps)) }
-                    }
                     if (name != sentName) { sentName = name; c.send(Protocol.name(name)) }
                     Thread.sleep(3)
                 }
@@ -108,15 +141,20 @@ class NetSession(private val url: String, @Volatile var name: String) {
             }
             is Protocol.Msg.Snap -> {
                 // each boat at the time it was there (its own stamp), not when the room happened to send it on
-                for (i in m.ids.indices) if (m.ids[i] != myId) players.push(m.ids[i], m.stamps[i], m.states[i])
+                val sn = serverNow()
+                for (i in m.ids.indices) if (m.ids[i] != myId) {
+                    players.push(m.ids[i], m.stamps[i], m.states[i])
+                    // how late it got here: the drawing delay follows this (mean + 3 x spread + one send interval)
+                    val lag = sn - m.stamps[i]
+                    if (lag > -500.0 && lag < 3000.0) { lagMean += (lag - lagMean) * 0.05; lagDev += (abs(lag - lagMean) - lagDev) * 0.05 }
+                }
                 players.keepOnly(emptySet(), m.serverMs)
             }
-            is Protocol.Msg.Npcs -> if (!isHost) { for (i in m.ids.indices) npcs.push(m.ids[i], m.serverMs, m.poses[i]); npcs.keepOnly(m.ids.toSet(), m.serverMs) }
             is Protocol.Msg.Host -> { hostId = m.id; npcs.clear() }
             is Protocol.Msg.Left -> players.remove(m.id)
             is Protocol.Msg.Names -> names = m.names
             Protocol.Msg.Full -> { status = "room full"; ws?.close() }
-            null -> {}
+            else -> {}   // NPCS come on their own channel (npcLoop)
         }
     }
 
@@ -129,7 +167,13 @@ class NetSession(private val url: String, @Volatile var name: String) {
     }
 
     /** where the others are to be drawn now */
-    fun renderTime() = serverNow() - INTERP_MS
+    fun renderTime(): Double {
+        // just enough delay that a newer position is nearly always there (good link: ~100 ms; a jittery one: more),
+        // moved slowly so the others never visibly speed up or slow down when it changes
+        val target = (lagMean + 3.0 * lagDev + 1000.0 / SEND_HZ).coerceIn(95.0, 400.0)
+        delayMs += (target - delayMs) * (if (target > delayMs) 0.05 else 0.01)
+        return serverNow() - delayMs
+    }
 }
 
 /** Snapshot interpolation: per entity id, the last few timed samples; sample(t) blends the two around t (angles at
@@ -145,6 +189,11 @@ class Interp(private val fixedLen: Int) {
     @Synchronized fun push(id: Int, t: Double, v: FloatArray) {
         val e = ents.getOrPut(id) { E() }
         if (e.n > 0 && t <= e.t[(e.head + 7) % 8]) return             // late or repeated
+        if (extrapolate && e.n > 0 && v.size > 1) {
+            // a jump no boat can make (a teleport, a respawn, a wreck reset): start over from here, never glide across
+            val p = e.v[(e.head + 7) % 8]!!; val dt = (t - e.t[(e.head + 7) % 8]) / 1000.0
+            if (hypot((v[0] - p[0]).toDouble(), (v[1] - p[1]).toDouble()) > 40.0 + 45.0 * dt) { e.n = 0; e.head = 0 }
+        }
         e.t[e.head] = t; e.v[e.head] = v; e.head = (e.head + 1) % 8; e.n = min(8, e.n + 1); e.lastSeen = t
     }
     @Synchronized fun remove(id: Int) { ents.remove(id) }

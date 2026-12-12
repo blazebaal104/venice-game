@@ -12,8 +12,10 @@ import java.nio.ByteOrder
 import kotlin.math.*
 
 class WakeGpu(private val tri: Mesh) {
-    val n = 384
-    val cell = 0.5f
+    // 256 x 0.75 m cells at 20 Hz (was 384 x 0.5 m at 30 Hz): the same 192 m around the boat for about a third of the
+    // GPU time - the wake you leave and the waves that keep going after you stop, less of the fine detail behind you
+    val n = 256
+    val cell = 0.75f
     val size = n * cell
     /** world position of the grid's (0,0) corner, always on whole cells */
     var ox = 0f; var oy = 0f
@@ -28,7 +30,7 @@ class WakeGpu(private val tri: Mesh) {
     private val solidTex: Int
     private var started = false
     private var acc = 0f
-    private val stepDt = 1f / 30f
+    private val stepDt = 1f / 20f
     private val c = 3.6f
     private val drv = com.blazebaal.venice.core.WakeDriver()
     // previous step's pose (for the hull's change of footprint)
@@ -37,6 +39,9 @@ class WakeGpu(private val tri: Mesh) {
     var fleet: LiveBoats? = null
     private val vPose = FloatArray(16); private val vInfo = FloatArray(16); private val vSize = FloatArray(8); private val vPrev = FloatArray(16)
     private val splats = FloatArray(64)
+    private val fvPose = FloatArray(16); private val fvInfo = FloatArray(16); private val fvSize = FloatArray(8)
+    /** the other players' boats this frame (net states: x, y, z, heading, .., speed [6], .., throttle [8]) */
+    @Volatile var players: List<FloatArray> = emptyList()
 
     init {
         solidTex = Tex.create(n, n, GL_RED, solid, false, GL_R8)
@@ -106,14 +111,33 @@ class WakeGpu(private val tri: Mesh) {
         prog.f("uK", (c * dt / cell).let { it * it })
         prog.f("uBeta", 0.10f * dt * dt / (cell * cell * cell * cell))
         prog.f("uNu", 0.18f * dt)
-        prog.f("uDamp", 0.9967f)           // per 1/30 s step: the V fades over ~10 s
+        prog.f("uDamp", 0.99505f)          // per 1/20 s step: the V fades over ~10 s
         prog.f("uSpongeMin", 0.86f)
         prog.f("uFoamDiff", 0.015f); prog.f("uAerDiff", 0.03f)
         glUniform4fv(prog.loc("uB0"), 1, drv.b0, 0); glUniform4fv(prog.loc("uB0b"), 1, drv.b0b, 0)
         glUniform4fv(prog.loc("uB1"), 1, prevB, 0); glUniform4fv(prog.loc("uB1b"), 1, prevBb, 0)
         glUniform2f(prog.loc("uHull"), Boat.HALF_LEN, Boat.HALF_BEAM)
         // ACTV boats in the window: hull displacement (their own V wake) + prop wash foam, astern = white churn
-        val nv = fleet?.wakeHulls(ox + size / 2, oy + size / 2, size * 0.75f, vPose, vInfo, vSize) ?: 0
+        // the other players first (their wake should look like ours), then the nearest vaporetti, 4 hulls in all
+        var nv = 0
+        for (q in players) {
+            if (nv >= 4) break
+            if (abs(q[0] - (ox + size / 2)) > size * 0.45f || abs(q[1] - (oy + size / 2)) > size * 0.45f) continue
+            val sp = q[6]
+            vPose[nv * 4] = q[0]; vPose[nv * 4 + 1] = q[1]; vPose[nv * 4 + 2] = q[3]
+            vPose[nv * 4 + 3] = if (abs(sp) < 0.6f) 0f else 0.22f * min(1f, (abs(sp) - 0.6f) / 3f)
+            vInfo[nv * 4] = q[8].coerceIn(-1f, 1f); vInfo[nv * 4 + 1] = 0f; vInfo[nv * 4 + 2] = sp; vInfo[nv * 4 + 3] = 0f
+            vSize[nv * 2] = Boat.HALF_LEN; vSize[nv * 2 + 1] = Boat.HALF_BEAM
+            nv++
+        }
+        if (nv < 4) {
+            val m = fleet?.wakeHulls(ox + size / 2, oy + size / 2, size * 0.75f, fvPose, fvInfo, fvSize) ?: 0
+            for (k in 0 until min(m, 4 - nv)) {
+                for (j in 0 until 4) { vPose[nv * 4 + j] = fvPose[k * 4 + j]; vInfo[nv * 4 + j] = fvInfo[k * 4 + j] }
+                vSize[nv * 2] = fvSize[k * 2]; vSize[nv * 2 + 1] = fvSize[k * 2 + 1]
+                nv++
+            }
+        }
         drv.splats.copyInto(splats, 0, 0, drv.nSplat * 4)
         var ns = drv.nSplat
         for (k in 0 until nv) {

@@ -6,6 +6,7 @@ import kotlin.math.*
 
 class Boat(var x: Float, var y: Float, var heading: Float) {
     companion object {
+        private val EMPTY_BOXES = emptyList<FloatArray>()
         // the true size next to the 10 m Blender water taxi: ~1.2 m above the water at the windscreen (a bit more than
         // half the taxi's cabin), and a real 115 hp runabout's length and beam: the hull (not the outboard) is
         // stretched KX along and KY across when the model is loaded -> ~5.5 m x 1.8 m. It used to be 1.44 uniform
@@ -69,6 +70,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     var bump = 0f; var splash = 0f; var wallHit = 0f
     /** what the hull touched this step: 0 nothing, 1 quay / land, 2 pier or pontoon, 3 a vaporetto */
     var contact = 0; private set
+    /** pushed by a moving boat for too long: let NPCs / other players through for a moment (set by the renderer) */
+    var ghostMoving = false
     /** a new impact (m/s into the obstacle) and what it hit; consumed by the renderer for effects and HUD texts */
     var impact = 0f; var impactKind = 0
     /** how square-on the last impact was: 1 bow straight into it, 0 a glancing blow */
@@ -154,7 +157,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val L = HALF_LEN * 0.8f; val B = HALF_BEAM * 0.85f
         fun wh(lx: Float, ly: Float): Float {
             val px = x + lx * c - ly * s; val py = y + lx * s + ly * c
-            return Waves.height(px, py, time, waveAmp)
+            return Waves.height(px, py, time, waveAmp) + WakeWaves.height(px, py, time)   // + the other boats' wakes
         }
         val hb = wh(L, 0f); val hs = wh(-L, 0f); val hp = wh(0f, B); val hst = wh(0f, -B)
         // only going ahead: astern a hull doesn't plane and its bow doesn't climb (that sank the transom under the
@@ -270,7 +273,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                 if (d < 0.75f && d > 1e-4f) { pushX += dx / d * (0.75f - d); pushY += dy / d * (0.75f - d); if (0.75f - d > deepest) { deepest = 0.75f - d; iterKind = 4; deepLX = p[0]; deepLY = p[1] } }      // 4: a pole in the water (bricola / palina)
             }
             // oriented boxes: vaporetto pontoons and gangways, then line piers
-            val npcList = Obstacles.npc
+            val npcList = if (ghostMoving) EMPTY_BOXES else Obstacles.npc
             obstacleLists[0] = Obstacles.stops; obstacleLists[1] = pierBoxes; obstacleLists[2] = Obstacles.boats
             obstacleLists[3] = Obstacles.moored; obstacleLists[4] = npcList; obstacleLists[5] = Obstacles.bridges
             obstacleLists[6] = Obstacles.landmarkBridges

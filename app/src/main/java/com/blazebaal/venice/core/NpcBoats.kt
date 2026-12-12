@@ -512,6 +512,9 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         val gNew = gap(nx, ny, n.heading, n.halfLen, n.halfBeam, px, py, playerH, playerHalfLen, playerHalfBeam)
         // 1.5 m: the capsules are rounder than the boxes the player's hull collides with (their corners stick out)
         if (gNew < 1.5f && gNew < gNow) return true
+        // already overlapping (the gap is stuck at its floor): any step that doesn't take it away from us is refused,
+        // or it would keep going through us and push us across the map
+        if (gNew <= 0.2f && hypot(nx - px, ny - py) <= hypot(n.x - px, n.y - py) + 0.01f) return true
         for (o in Obstacles.boats) {
             if (abs(o[0] - nx) > 40f || abs(o[1] - ny) > 40f) continue
             val a = gap(n.x, n.y, h0, n.halfLen, n.halfBeam, o[0], o[1], o[2], o[3], o[4])

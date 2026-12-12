@@ -53,6 +53,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var sprayMesh: InstMesh
     private val sprayData = FloatArray(Effects.MAX_P * 8)
     private lateinit var wake: WakeGpu
+    private var npcPress = 0f
     private var waterN = 0; private var foamT = 0
 
     private var width = 1; private var height = 1
@@ -1429,6 +1430,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var flatWater: Mesh? = null
     // ---- frozen background while a page is open: the last frame, blurred, and no more rendering
     private var frozen = false; private var frzTex = 0; private var frzW = 0; private var frzH = 0
+    private fun playingOnline() = Settings.online && net?.online == true
     private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE
 
     /** copies the frame just drawn, blurs it (quarter resolution, 3 widening passes) and shows it darkened */
@@ -1572,7 +1574,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             return
         }
         // a page is open: one more frame is drawn, frozen and blurred, then nothing is rendered until it closes
-        val overlay = overlayOpen()
+        // online the world can't stop for your menu: no frozen frame, the game runs on behind it
+        val overlay = overlayOpen() && !playingOnline()
         if (frozen && !overlay) {
             frozen = false; GameState.frozen = false
             lastNs = System.nanoTime()
@@ -1648,7 +1651,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!Bench.on("res70")) scale = 0.7f          // bench: what 70 % internal resolution would give
         if (!Bench.on("res75")) scale = 0.75f         // bench: Realistica's dynamic floor
         ensureTargets()
-        val paused = Controls.paused
+        // online, a menu doesn't stop your boat: it carries on at the throttle you left (stopping dead from 140 km/h
+        // in front of the others looked broken); offline the game pauses as before
+        val paused = Controls.paused && !playingOnline()
         // the fatal crash plays in slow motion (the camera cuts keep real time)
         val sdt = if (paused) 0f else dt * timeScale()
         updateWreck(if (paused) 0f else dt, sdt)
@@ -1724,7 +1729,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             nb.target = if (Settings.simple) 7 else 12
             nb.paused = paused || (net?.let { it.online && !it.isHost } ?: false)     // online, not the host: the room's NPCs
             nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored)
-            if (boat.impact > 1f) nb.rammed(boat.x, boat.y)
+            // pressed by a boat for more than a moment (it came on slowly, no bang): it stops all the same, and as
+            // long as we touch it keeps stopping - an NPC never shoves us along the canal
+            npcPress = if (boat.contact >= 10) npcPress + dt else max(0f, npcPress - dt * 0.5f)
+            if (boat.impact > 1f || (boat.contact >= 10 && npcPress > 0.25f)) nb.rammed(boat.x, boat.y)
+            // last resort (online the room's NPCs move on the host's phone and can't be stopped from here): after a
+            // second and a half of being pushed, our hull lets moving boats through until they've passed
+            if (npcPress > 1.5f) boat.ghostMoving = true else if (npcPress < 0.6f) boat.ghostMoving = false
             nb.sample(System.nanoTime(), npcPoses, npcIds, npcSizes)
             moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = nb.boxes()
@@ -1916,10 +1927,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         compP.use()
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
-        glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 0.80f / LOW_K) * (1f + flash * 1.6f + blastFlash * 0.9f) * nightExposure)
+        glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 0.80f / lowK()) * (1f + flash * 1.6f + blastFlash * 0.9f) * nightExposure)
         compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(GameState.black, blackIn))
         // sharpen more when the internal resolution is lower
-        compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - scale) * 1.5f))       // gentler: sharpening amplified shimmer
+        // (8-bit at night: less - it sharpens the steps between the few dark levels into speckle)
+        compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - scale) * 1.5f) * (if (sc.isHdr) 1f else 1f - 0.7f * DayCycle.night))
         compP.f("uBloomK", if (Settings.bloom && Bench.on("bloom")) 1f else 0f)
         skyTri?.draw()
         glEnable(GL_DEPTH_TEST)
@@ -1960,7 +1972,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glDepthMask(true)
     }
 
-    private fun lowK() = if (scene?.isHdr == false) LOW_K else 1f
+    // "Semplice" (8-bit, linear): by day everything is scaled down so the sun doesn't clip; at night that left the dark
+    // city in the bottom few of the 256 levels and the final pass blew them up ~4x - blotches of red, green and blue
+    // where each channel jumped a step on its own. So at night the scene is drawn up to 3x brighter (there is little
+    // to clip in the dark) and the final pass brings back less: the same picture, with the darks in many more levels
+    private fun lowK() = if (scene?.isHdr == false) LOW_K * (1f + 2f * DayCycle.night) else 1f
     private fun common(p: Program, vp: FloatArray, mir: FloatArray, clipZ: Float, shadows: Boolean = true) {
         p.mat4("uVP", vp); p.mat4("uMirror", mir)
         // "Semplice" renders into an 8-bit target: all light is scaled down so nothing clips there (the washed-out,
@@ -2434,6 +2450,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (net != null && want != netRoom) { net?.stop(); net = null; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento"; Online.players = 0; GameState.players = emptyList(); GameState.tags = emptyList() }
         if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), Settings.playerName.ifBlank { "Marinaio" }).also { it.start() }; netRoom = want }
         val n = net ?: return
+        if (n.name != Settings.playerName && Settings.playerName.isNotBlank()) n.name = Settings.playerName   // renamed: the room hears it
         Online.players = if (n.online) n.names.size else 0
         if (n.online) {
             val now = n.names
@@ -2449,11 +2466,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             else -> "Non raggiungibile, riprovo (${n.status.removePrefix("offline: ").take(40)})"
         }
         n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else 0)
-        if (!n.online) { remotes.clear(); npcBoats?.paused = false; GameState.players = emptyList(); return }
+        if (!n.online) { remotes.clear(); npcBoats?.paused = false; GameState.players = emptyList(); if (::wake.isInitialized) wake.players = emptyList(); return }
         val rt = n.renderTime()
         n.players.sample(rt, remotes)
         val nm = n.names
         GameState.players = remotes.map { (id, s) -> GameState.Player(s[0], s[1], s[3], nm[id] ?: "Giocatore") }
+        if (::wake.isInitialized) wake.players = remotes.map { it.second }
         val cat = moored?.catalog
         if (n.isHost) {
             npcBoats?.paused = false
@@ -2562,6 +2580,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val p = decalP ?: return
         decals.begin()
         val cat = moored?.catalog
+        // every moving boat's V of waves, felt by our hull when we cross it (core/WakeWaves)
+        for (i in npcPoses.indices) { val q = npcPoses[i]; if (abs(q[0] - boat.x) < 300f && abs(q[1] - boat.y) < 300f) WakeWaves.record(npcIds[i], q[0], q[1], q[4], boat.time) }
+        for ((id, q) in remotes) WakeWaves.record(200000 + id, q[0], q[1], q[6], boat.time)
+        for (w in live.wakes) if (abs(w[0] - boat.x) < 300f && abs(w[1] - boat.y) < 300f) WakeWaves.record(300000 + w[6].toInt(), w[0], w[1], w[3], boat.time)
+        WakeWaves.prune(boat.time)
         for (i in npcPoses.indices) {
             val q = npcPoses[i]
             if (hypot(q[0] - camX, q[1] - camY) > 350f) continue

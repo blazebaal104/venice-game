@@ -74,6 +74,7 @@ export class PlayRoom {
     const ws = pair[1];
     ws.accept();
     const core = this.core;
+    if (/^\/room\/[a-z0-9-]+-n\//.test(url.pathname)) core.relayAny = true;
     const id = core.join(function (b) { ws.send(b); }, function () { try { ws.close(1000, "bye"); } catch (e) { } });
     if (id > 0) {
       ws.addEventListener("message", function (ev) { if (typeof ev.data !== "string") core.message(id, ev.data); });

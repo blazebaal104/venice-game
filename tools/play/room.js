@@ -24,6 +24,8 @@ export class RoomCore {
     this.host = -1;
     this.npcBlob = null; this.npcFresh = false;
     this.namesDirty = false;
+    this.relayAny = false;              // an NPC room ("<room>-n"): whoever sends NPCs is relayed to everyone else
+    this.npcFrom = -1;
   }
   freeId() { for (let i = 1; i < 255; i++) if (!this.peers.has(i)) return i; return -1; }
 
@@ -93,8 +95,8 @@ export class RoomCore {
           break;
         }
         case P.NPCS: {
-          if (id !== this.host) return;           // only the host runs the NPC boats
-          this.npcBlob = bytes.slice(); this.npcFresh = true;
+          if (!this.relayAny && id !== this.host) return;   // only the host runs the NPC boats
+          this.npcBlob = bytes.slice(); this.npcFresh = true; this.npcFrom = id;
           break;
         }
         case P.NAME: { p.name = readUtf(dv, 1).s; this.namesDirty = true; break; }
@@ -132,7 +134,8 @@ export class RoomCore {
       this.npcFresh = false;
       const out = new Uint8Array(9 + this.npcBlob.length);
       const w = new DataView(out.buffer); w.setUint8(0, P.NPCS_OUT); w.setFloat64(1, t); out.set(this.npcBlob, 9);
-      for (const [id, p] of this.peers) if (id !== this.host && p.hello) p.send(out);
+      const from = this.relayAny ? this.npcFrom : this.host;
+      for (const [id, p] of this.peers) if (id !== from && p.hello) p.send(out);
     }
     if (this.namesDirty) {
       this.namesDirty = false;
