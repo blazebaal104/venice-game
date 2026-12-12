@@ -1199,16 +1199,17 @@ def idroambulanza(lod=False):
     the sheer with AMBULANZA in white and a red/white chequer strip at the bow; a white foredeck and an open pilot
     station forward under a white canvas hood with a wrap-round windscreen; aft, the boxy yellow patient cabin with
     a sliding side door, small windows, the red chequers and SUEM on its sides, a radar bar and an Italian flag."""
-    h = RakedHull(9.8, 2.65, 0.8, 0.5, 'v', ('point', 'transom'), (0.22, 0.03), sw=0.88, fine=2.0)
+    h = RakedHull(9.8, 2.6, 0.72, 0.5, 'v', ('point', 'transom'), (0.13, 0.02), sw=0.8, fine=1.7)
     # slot B: the red band under the sheer - painted on the hull cells in the light model, a smooth band in the full one
     m = hull_only(h, lod, stripe=(-0.3, 0.06) if lod else None)
     L2 = h.L / 2
-    foredeck(m, h, 0.46, SC(0.5))
+    foredeck(m, h, 0.46, SC(0.5), camber=0.035)
     zf = 0.42                                                      # cockpit and cabin floor
     # the pilot station: wrap-round windscreen and the white canvas hood over it, open at the back
-    sx = 2.2; sz = h.zs(sx / L2) + 0.02; sh = 0.48
-    screen(m, sx, 1.08, sz, sh, rake=0.55, wrap=0.75, at=GLASS, frame=STAINLESS, segs=16)
-    zb = sz + sh; hx0, hx1 = 0.35, sx - 0.55 * sh - 0.02; hw_ = 1.0; hh = 0.5
+    sx = 2.2; sz = h.zs(sx / L2) + 0.02; sh = 0.46
+    shw = h.hb(sx / L2) - 0.1                                     # the windscreen stands inside the gunwale
+    screen(m, sx, shw, sz, sh, rake=0.55, wrap=0.75, at=GLASS, frame=STAINLESS, segs=16)
+    zb = sz + sh; hx0, hx1 = 0.35, sx - 0.55 * sh - 0.02; hw_ = shw - 0.06; hh = 0.46
     def hood(u, v):
         th = math.pi * u; y = hw_ * math.cos(th)
         z = zb + hh * math.sin(th) ** 0.55 * min(1.0, v / 0.28) ** 0.6       # the front comes down onto the windscreen
@@ -1217,41 +1218,73 @@ def idroambulanza(lod=False):
         return (x, y, z)
     surface(m, hood, 18 if not lod else 6, 8 if not lod else 2, SE(0.1), closed_u=False)
     # the patient cabin aft: a yellow box with rounded corners, a crowned roof, glass only where the windows are
-    X0, X1, Z0, Z1 = -4.45, -0.25, zf, 1.98
+    X0, X1, Z0, Z1 = -3.95, -0.25, zf - 0.06, 1.86
     def glass(x, y):
-        if x > X1 - 0.12: return 0.12 < abs(y) < 0.8                                     # two windows facing forward
-        if x < X0 + 0.1: return 0.1 < abs(y) < 0.7                                       # the back doors' windows
+        if x > X1 - 0.12: return 0.12 < abs(y) < 0.78                                    # two windows facing forward
+        if x < X0 + 0.1: return 0.1 < abs(y) < 0.62                                      # the back doors' windows
         return -1.95 <= x <= -1.45 or -1.15 <= x <= -0.55                                # side window, door window
-    house(m, X0, X1, 1.13, 1.1, Z0, Z1, [(1.4, SA(0.7)), (1.72, DARKGLASS), (Z1, SA(0.7))], rake=0.08, aft_rake=0.0,
-          tumble=0.04, crown=0.05, roof=SA(0.7), roof_over=0.03, segs=96, n=7.0, even=True, glass=glass, lod=lod)
+    house(m, X0, X1, 1.08, 1.08, Z0, Z1, [(1.3, SA(0.7)), (1.62, DARKGLASS), (Z1, SA(0.7))], rake=0.08, aft_rake=-0.06,
+          tumble=0.05, crown=0.05, roof=SA(0.7), roof_over=0.03, segs=96, n=6.0, even=True, glass=glass, lod=lod)
     if lod: return m, h, {}
     def wall_y(x, z):
-        t = (z - Z0) / (Z1 - Z0); a = X0; b = X1 - 0.08 * t * (Z1 - Z0); c = 1.13 * (1 - 0.04 * t); d = 1.1 * (1 - 0.04 * t)
+        t = (z - Z0) / (Z1 - Z0); a = X0 - 0.06 * t * (Z1 - Z0); b = X1 - 0.08 * t * (Z1 - Z0); c = 1.08 * (1 - 0.05 * t); d = c
         best = None
         for i in range(400):
-            q = outline(i / 800, a, b, c, d, 7.0)
+            q = outline(i / 800, a, b, c, d, 6.0)
             if q[1] > 0 and (best is None or abs(q[0] - x) < abs(best[0] - x)): best = q
         return best[1]
     def side_box(x, z, hx, hz, at, out=0.012, th=0.008):
         for sg in (1, -1): m.box((x, sg * (wall_y(x, z) + out), z), (hx, th, hz), at)
     # the sliding side door at the front of the cabin: seams, handle, runner
-    for xx in (-1.25, -0.42): side_box(xx, 1.3, 0.012, 0.62, DARK)
-    side_box(-0.835, 1.92, 0.42, 0.012, DARK)
-    side_box(-0.9, 1.95, 0.65, 0.012, STAINLESS, out=0.025, th=0.012)
-    side_box(-0.55, 1.28, 0.05, 0.015, BLACK, out=0.03, th=0.015)
+    for xx in (-1.25, -0.42): side_box(xx, 1.2, 0.012, 0.6, DARK)
+    side_box(-0.835, 1.8, 0.42, 0.012, DARK)
+    side_box(-0.9, 1.83, 0.65, 0.012, STAINLESS, out=0.025, th=0.012)
+    side_box(-0.55, 1.18, 0.05, 0.015, BLACK, out=0.03, th=0.015)
     # the red chequers with SUEM, and 118 towards the stern
-    cabin_text(m, 'suem', -3.95, -2.25, wall_y(-3.1, 1.25) + 0.012, 1.0, 1.42)
-    cabin_text(m, '118', -4.3, -3.98, wall_y(-4.1, 1.6) + 0.012, 1.48, 1.68)
-    # the back doors: the split and handles; a small aft deck, a cleat each side and the Italian flag
-    m.box((X0 - 0.012, 0, 1.2), (0.01, 0.01, 0.72), DARK)
-    for sg in (1, -1): m.cyl((X0 - 0.04, sg * 0.1, 1.2), (X0 - 0.04, sg * 0.1, 1.4), 0.014, STAINLESS, segs=6)
-    floor(m, h, zf, -0.99, X0 / L2, SC(0.3))
-    for sg in (1, -1): m.box((-4.7, sg * 1.05, h.zs(-0.96) + 0.03), (0.08, 0.015, 0.02), STAINLESS)
-    fx, fy = -4.78, -0.95; fz = h.zs(-0.97)
-    m.cyl((fx, fy, fz), (fx, fy, fz + 1.05), 0.012, STAINLESS, segs=5)
+    cabin_text(m, 'suem', -3.6, -2.05, wall_y(-2.8, 1.12) + 0.012, 0.92, 1.3)
+    cabin_text(m, '118', -3.75, -3.47, wall_y(-3.6, 1.5) + 0.012, 1.38, 1.56)
+    # the back doors: the split and handles
+    m.box((X0 - 0.07, 0, 1.12), (0.01, 0.01, 0.66), DARK)
+    for sg in (1, -1): m.cyl((X0 - 0.1, sg * 0.1, 1.1), (X0 - 0.1, sg * 0.1, 1.3), 0.014, STAINLESS, segs=6)
+    # the stern: an aft deck behind the cabin with a low rail round it, the red band and the rubbing strake carried
+    # round the transom, a moulded bathing platform below it with a ladder, exhaust outlets, cleats and the flag
+    floor(m, h, zf + 0.02, -0.995, (X0 - 0.05) / L2, SC(0.3))
+    tx, ty, tz_ = h.section(-1.0, 1)
+    rpts = [(X0 - 0.05, ty - 0.08, tz_ + 0.04), (tx + 0.25, ty - 0.1, tz_ + 0.04), (tx + 0.06, (ty - 0.1) * 0.55, tz_ + 0.04),
+            (tx + 0.06, -(ty - 0.1) * 0.55, tz_ + 0.04), (tx + 0.25, -(ty - 0.1), tz_ + 0.04), (X0 - 0.05, -(ty - 0.08), tz_ + 0.04)]
+    rail(m, rpts, 0.42, r=0.015, every=0.6)
+    def transom_y(z):
+        """half width of the transom at height z (the hull section at the stern)"""
+        best = 0.0
+        for k in range(60):
+            p = h.section(-1.0, k / 59)
+            if p[2] <= z: best = p[1]
+        return best
+    zb0, zb1 = h.zs(-1.0) - 0.3, h.zs(-1.0) - 0.025
+    for za, zc, at in ((zb0, zb1, SB(0.7)), (zb0 - 0.04, zb0, BLACK)):
+        ya, yc = transom_y(za), transom_y(zc)
+        m.quad((tx - 0.012, -ya, za), (tx - 0.012, ya, za), (tx - 0.012, yc, zc), (tx - 0.012, -yc, zc), at)
+    m.tube([(tx + 0.25, ty + 0.03, tz_ - 0.04), (tx - 0.02, ty * 0.9, tz_ - 0.04), (tx - 0.04, 0, tz_ - 0.04),
+            (tx - 0.02, -ty * 0.9, tz_ - 0.04), (tx + 0.25, -ty - 0.03, tz_ - 0.04)], 0.05, RUBBER, segs=6)
+    pz = 0.12; pw = transom_y(pz) + 0.02                           # the bathing platform, just above the water
+    def plat(u, v):
+        th = math.pi * (u - 0.5); y = pw * math.sin(th); x = tx - 0.02 - 0.45 * math.cos(th) ** 0.4
+        return (lerp(tx - 0.02, x, v), y, pz)
+    surface(m, plat, 16, 2, SC(0.4), closed_u=False)
+    def plat_edge(u, v):
+        x, y, _ = plat(u, 1.0); return (x, y, pz - 0.12 * v)
+    surface(m, plat_edge, 16, 1, SA(0.7), closed_u=False)
+    for sg in (1, -1):
+        m.cyl((tx - 0.3, sg * 0.25, pz), (tx - 0.05, sg * 0.25, tz_ + 0.02), 0.014, STAINLESS, segs=5)    # ladder rails
+    for k in range(3): m.cyl((tx - 0.28 + k * 0.08, -0.25, pz + 0.12 + k * 0.17), (tx - 0.28 + k * 0.08, 0.25, pz + 0.12 + k * 0.17), 0.012, STAINLESS, segs=5)
+    for sg in (1, -1):
+        m.cyl((tx + 0.03, sg * 0.55, 0.36), (tx - 0.03, sg * 0.55, 0.36), 0.07, BLACK, segs=10)         # exhausts
+        m.box((tx + 0.35, sg * (ty - 0.08), tz_ + 0.04), (0.08, 0.015, 0.02), STAINLESS)               # cleats
+    fx, fy = tx + 0.15, -(ty - 0.12); fz = tz_ + 0.04
+    m.cyl((fx, fy, fz), (fx, fy, fz + 1.0), 0.012, STAINLESS, segs=5)
     for k, c in enumerate(((0.05, 0.45, 0.15), (0.95, 0.95, 0.93), (0.75, 0.06, 0.05))):
         xa = fx - 0.02 - 0.14 * k
-        m.quad((xa, fy, fz + 1.02), (xa - 0.14, fy, fz + 1.02), (xa - 0.14, fy, fz + 0.8), (xa, fy, fz + 0.8), col(*c, 0.05))
+        m.quad((xa, fy, fz + 0.97), (xa - 0.14, fy, fz + 0.97), (xa - 0.14, fy, fz + 0.75), (xa, fy, fz + 0.75), col(*c, 0.05))
     # roof: blue lights front and back, the open-array radar on its post, a white dome, antennas, a grab rail
     lightbar(m, X1 - 0.35, Z1 + 0.03, 1.0)
     for sg in (1, -1): dome(m, (X0 + 0.25, sg * 0.85, Z1 + 0.04), 0.08, 0.1, BLUE_LAMP)
@@ -1260,7 +1293,7 @@ def idroambulanza(lod=False):
     m.cyl((X0 + 1.1, 0.55, Z1 + 0.03), (X0 + 1.1, 0.55, Z1 + 0.13), 0.12, col(0.95, 0.95, 0.93, 0.5), segs=10)
     dome(m, (X0 + 1.1, 0.55, Z1 + 0.13), 0.12, 0.08, col(0.95, 0.95, 0.93, 0.5), segs=10)
     for yy in (-0.6, -0.3): m.cyl((X0 + 0.9, yy, Z1 + 0.03), (X0 + 0.85, yy, Z1 + 0.9), 0.008, BLACK, segs=4)
-    for sg in (1, -1): rail(m, [(x, sg * 0.9, Z1 + 0.04) for x in (-3.8, -2.4, -1.0)], 0.06, r=0.012, every=1.3)
+    for sg in (1, -1): rail(m, [(x, sg * 0.85, Z1 + 0.04) for x in (-3.4, -2.2, -1.0)], 0.06, r=0.012, every=1.3)
     # the pilot station: helm, two seats, a hand rail along the back of the hood
     floor(m, h, zf, X1 / L2, (sx - 0.3) / L2, SC(0.3))
     helm(m, 1.55, zf, w=0.75, h=0.62)
@@ -1287,7 +1320,7 @@ def idroambulanza(lod=False):
     hull_text(m, h, 'ambulanza', -0.12, tz(0.0, -0.26), tz(0.0, -0.04), 2.9)
     hull_text(m, h, 'chk', 0.62, tz(0.62, -0.24), tz(0.62, -0.06), 1.3)
     rubrail(m, h, RUBBER, r=0.05, dz=-0.04)
-    return m, h, {'reg': (-0.82, 0.5), 'cleats': (0.8, -0.85)}
+    return m, h, {'reg': (-0.8, 0.46), 'cleats': (0.8, -0.8)}
 
 @model('polizia_locale', 'lancia', 'plastic', 'inboard', [], [L((0.92, 0.93, 0.94), (0.1, 0.38, 0.25), D=(0.05, 0.08, 0.15))], count=3)
 def polizia_locale(lod=False):
