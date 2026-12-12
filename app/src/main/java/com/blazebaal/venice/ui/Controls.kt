@@ -66,6 +66,12 @@ object Controls {
 }
 
 object GameState {
+    /** the other players' names on the screen this frame (x, y as 0..1 of the view), drawn by the HUD */
+    class Tag(val x: Float, val y: Float, val name: String, val dist: Float, val wrecked: Boolean)
+    @Volatile var tags: List<Tag> = emptyList()
+    /** the other players for the minimap and the map: x, y, heading, name */
+    class Player(val x: Float, val y: Float, val h: Float, val name: String)
+    @Volatile var players: List<Player> = emptyList()
     /** testing: show this local hour instead of the clock (NaN: real time) */
     @Volatile var hourOverride = Float.NaN
     /** the previous session's crash, shown once on the menu (empty: none) */

@@ -21,10 +21,14 @@ class NavLights {
 
     fun begin(camX: Float, camY: Float) { n = 0; cx = camX; cy = camY }
 
-    /** how much of a light with this facing (fx, fy) and arc the camera sees: 1 inside the arc, fading over ~6 degrees
-     *  outside it (lenses leak a little), 0 behind; an all-round light (arc >= 360) is always seen */
+    /** how much of a light the camera sees. Real sidelights are hidden outside their arcs, but the game's camera sits
+     *  behind the boat: with the arcs the player never saw their own lights (only when swinging the camera round), so
+     *  every light shows from every side, a little dimmer from behind its arc (the glow on the hull). */
     private fun seen(x: Float, y: Float, fx: Float, fy: Float, arc: Float): Float {
         if (arc >= 360f) return 1f
+        return 0.55f + 0.45f * seenArc(x, y, fx, fy, arc)
+    }
+    private fun seenArc(x: Float, y: Float, fx: Float, fy: Float, arc: Float): Float {
         val dx = cx - x; val dy = cy - y; val d = hypot(dx, dy)
         if (d < 0.5f) return 1f
         val a = Math.toDegrees(acos(((dx * fx + dy * fy) / (d * hypot(fx, fy))).coerceIn(-1f, 1f).toDouble())).toFloat()
@@ -58,7 +62,9 @@ class NavLights {
 
     /** the player's boat (and the others in the room): the lights fixed to the hull through its model matrix, so they
      *  rise, pitch and roll with it. Positions in the boat model's own coordinates. */
-    fun ownBoat(m: FloatArray, k: Float) {
+    fun ownBoat(m: FloatArray, k: Float) = hull(m, k)
+    /** a boat with the player's model (yours, the other players'): lights fixed to the hull through its matrix */
+    fun hull(m: FloatArray, k: Float) {
         if (k < 0.02f) return
         fun w(x: Float, y: Float, z: Float) = floatArrayOf(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14])
         val fx = m[0]; val fy = m[1]                                      // the bow's direction

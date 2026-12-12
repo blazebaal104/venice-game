@@ -316,6 +316,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- multiplayer (core/net, tools/play): the link, the other players as they are drawn this frame
     private var net: com.blazebaal.venice.core.net.NetSession? = null
     private var netRoom = ""
+    private var knownNames: Map<Int, String> = emptyMap()
     private val remotes = ArrayList<Pair<Int, FloatArray>>()
     private val netNpcs = ArrayList<Pair<Int, FloatArray>>()
     private val remoteModel = FloatArray(16)
@@ -1837,6 +1838,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val sc = scene!!
         val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, 0.3f, max(700f, drawDist * 1.6f))
         val vp = Mat4.mul(proj, view)
+        publishTags(vp)
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
         streamer.update(camX, camY, cos(yaw), sin(yaw), if (boat.speedKmh() > 60f) 2 else 1)
@@ -2429,19 +2431,29 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val Online = com.blazebaal.venice.core.net.Online
         val want = if (Settings.online && Online.room.isNotEmpty()) Online.room else ""
         // a different room (or none): leave this one first
-        if (net != null && want != netRoom) { net?.stop(); net = null; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento"; Online.players = 0 }
+        if (net != null && want != netRoom) { net?.stop(); net = null; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento"; Online.players = 0; GameState.players = emptyList(); GameState.tags = emptyList() }
         if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.core.net.Lobby.wsUrl(want), Settings.playerName.ifBlank { "Marinaio" }).also { it.start() }; netRoom = want }
         val n = net ?: return
         Online.players = if (n.online) n.names.size else 0
+        if (n.online) {
+            val now = n.names
+            if (knownNames.isNotEmpty()) {                  // (the first list is who was already there: no news)
+                for ((id, nm) in now) if (id != n.myId && id !in knownNames) Events.post("${nm.uppercase()} È ARRIVATO", Events.GOOD, Online.label(), key = "join$id")
+                for ((id, nm) in knownNames) if (id !in now) Events.post("${nm.uppercase()} È USCITO", Events.INFO, Online.label(), key = "left$id")
+            }
+            knownNames = now
+        } else knownNames = emptyMap()
         Online.status = when {
             n.online -> Online.label() + " · ${n.names.size} in Venezia" + (if (n.isHost) " · le barche le muove il tuo telefono" else "") + " · ${n.rttMs.roundToInt()} ms"
             n.status.startsWith("connecting") -> "Mi collego..."
             else -> "Non raggiungibile, riprovo (${n.status.removePrefix("offline: ").take(40)})"
         }
         n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else 0)
-        if (!n.online) { remotes.clear(); npcBoats?.paused = false; return }
+        if (!n.online) { remotes.clear(); npcBoats?.paused = false; GameState.players = emptyList(); return }
         val rt = n.renderTime()
         n.players.sample(rt, remotes)
+        val nm = n.names
+        GameState.players = remotes.map { (id, s) -> GameState.Player(s[0], s[1], s[3], nm[id] ?: "Giocatore") }
         val cat = moored?.catalog
         if (n.isHost) {
             npcBoats?.paused = false
@@ -2465,14 +2477,36 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     /** the other players' boats: the same model as ours, its outboard tilted by their trim */
+    /** the other players' names over their boats: where each lands on the screen (0..1), for the HUD to draw */
+    private fun publishTags(vp: FloatArray) {
+        val n = net
+        if (n == null || remotes.isEmpty()) { if (GameState.tags.isNotEmpty()) GameState.tags = emptyList(); return }
+        val names = n.names; val out = ArrayList<GameState.Tag>(remotes.size)
+        for ((id, s) in remotes) {
+            val d = hypot(s[0] - boat.x, s[1] - boat.y)
+            if (d > 900f) continue
+            val x = s[0]; val y = s[1]; val z = s[2] + 2.6f
+            val cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]
+            if (cw < 0.5f) continue
+            val nx = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / cw; val ny = (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / cw
+            if (nx < -1.1f || nx > 1.1f || ny < -1.1f || ny > 1.1f) continue
+            out.add(GameState.Tag(nx * 0.5f + 0.5f, 0.5f - ny * 0.5f, names[id] ?: "Giocatore", d, s[9] > 0.5f))
+        }
+        GameState.tags = out
+    }
+
+    /** another player's boat: the same pose matrix as ours (boatModel), from what the room sent */
+    private fun remoteMatrix(s: FloatArray, out: FloatArray = FloatArray(16)): FloatArray {
+        var m = Mat4.translation(s[0], s[1], s[2])
+        m = Mat4.mul(m, Mat4.rotZ(s[3])); m = Mat4.mul(m, Mat4.rotY(-s[4])); m = Mat4.mul(m, Mat4.rotX(s[5]))
+        val sc = Mat4.identity(); sc[0] = Boat.SCALE; sc[5] = Boat.SCALE; sc[10] = Boat.SCALE
+        m = Mat4.mul(m, sc); return Mat4.mul(m, Mat4.translation(-Boat.MESH_CX, 0f, 0f), out)
+    }
     private fun drawRemotes() {
         for ((_, s) in remotes) {
             if (s[9] > 0.5f) continue                               // wrecked: nothing to draw for now
             if (hypot(s[0] - camX, s[1] - camY) > drawDist || !sphereVisible(s[0], s[1], 1f, 6f)) continue
-            var m = Mat4.translation(s[0], s[1], s[2])
-            m = Mat4.mul(m, Mat4.rotZ(s[3])); m = Mat4.mul(m, Mat4.rotY(-s[4])); m = Mat4.mul(m, Mat4.rotX(s[5]))
-            val sc = Mat4.identity(); sc[0] = Boat.SCALE; sc[5] = Boat.SCALE; sc[10] = Boat.SCALE
-            m = Mat4.mul(m, sc); Mat4.mul(m, Mat4.translation(-Boat.MESH_CX, 0f, 0f), remoteModel)
+            remoteMatrix(s, remoteModel)
             generic.mat4("uModel", remoteModel)
             glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + s[7] * 0.4f, 1f)
             bodyMesh?.draw(); cowlMesh?.draw(); glassMesh?.draw()
@@ -2509,7 +2543,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val (sideZ, whiteZ) = when (base) { "taxi" -> 1.25f to 2.0f; "mototopo" -> 1.4f to 2.6f; "barge" -> 2.4f to 2.9f; "gondola" -> 0.9f to 1.2f; "sandolo", "sciopon" -> 0.55f to 1.1f; else -> 0.8f to 1.4f }
             nav.boat(q[0], q[1], 0f, q[2], npcSizes[i][0], npcSizes[i][1] / 2, sideZ, whiteZ, k)
         }
-        for ((_, q) in remotes) nav.boat(q[0], q[1], q[2], q[3], Boat.HALF_LEN, Boat.HALF_BEAM, 0.75f * Boat.SCALE, 1.3f * Boat.SCALE, k)
+        for ((_, q) in remotes) if (q[9] < 0.5f) nav.hull(remoteMatrix(q), k)
         // the vaporetti (masthead lights high up on the wheelhouse)
         for (o in Obstacles.boats) if (hypot(o[0] - camX, o[1] - camY) < drawDist) nav.boat(o[0], o[1], 0f, o[2], o[3], o[4], 2.6f, 3.6f, k, true)
         // ours

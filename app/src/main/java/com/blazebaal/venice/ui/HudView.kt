@@ -204,7 +204,9 @@ class HudView(ctx: Context) : View(ctx) {
         drawSpeedo()
         if (Settings.damage) drawHull()
         drawMinimap()
+        drawTags()
         drawTopCentre()
+        drawOnlineChip()
         drawTopRight()
         drawRightColumn()
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
@@ -341,6 +343,14 @@ class HudView(ctx: Context) : View(ctx) {
             ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.2f * s; c.drawCircle(q.x, q.y, 6.5f * s, ink.stroke)
             ink.label(v.line, q.x, q.y + 2.8f * s, if (v.line.length > 2) 6f else 7.5f, Theme.INK, Paint.Align.CENTER)
         }
+        // the other players: a cyan dot with their initial
+        for (p in GameState.players) {
+            val q = MapLayer.toScreen(p.x, p.y, GameState.x, GameState.y, pxPerM, rot)
+            if (abs(q.x) > r.width() / 2 || abs(q.y) > r.height() / 2) continue
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = PLAYER; c.drawCircle(q.x, q.y, 7f * s, ink.fill)
+            ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.2f * s; c.drawCircle(q.x, q.y, 7f * s, ink.stroke)
+            ink.label(p.name.take(1).uppercase(), q.x, q.y + 3f * s, 8f, Theme.INK, Paint.Align.CENTER, Theme.black)
+        }
         // canal names on the water
         Canals.draw(ink, 7.5f, 0f, 70 * s, { x, y -> MapLayer.toScreen(x, y, GameState.x, GameState.y, pxPerM, rot) }, { q -> abs(q.x) < r.width() / 2 + 20 * s && abs(q.y) < r.height() / 2 + 10 * s })
         // waypoint: the navigator's route along the canals (no straight line through the houses) + pin
@@ -381,6 +391,43 @@ class HudView(ctx: Context) : View(ctx) {
             if (i == 0) ink.path.moveTo(q.x, q.y) else ink.path.lineTo(q.x, q.y)
         }
     }
+
+    /** the other players' names over their boats (and how far), fading out with distance */
+    private fun drawTags() {
+        val tags = GameState.tags
+        if (tags.isEmpty()) return
+        for (t in tags) {
+            val a = (1f - (t.dist - 300f) / 600f).coerceIn(0.35f, 1f)
+            val x = t.x * width; val y = t.y * height
+            val dist = if (t.dist < 1000f) "${t.dist.roundToInt()} m" else String.format("%.1f km", t.dist / 1000f)
+            val nw = ink.width(t.name, 11f); val dw = ink.width(dist, 9f)
+            val r = RectF(x - (nw + dw) / 2 - 14 * s, y - 24 * s, x + (nw + dw) / 2 + 14 * s, y)
+            ink.glass(r, 9 * s, Color.argb((150 * a).toInt(), 10, 14, 20))
+            ink.label(t.name, r.left + 9 * s, r.top + 16 * s, 11f, Color.argb((255 * a).toInt(), 255, 255, 255), face = Theme.condensedBold)
+            ink.label(dist, r.right - 9 * s, r.top + 16 * s, 9f, Color.argb((255 * a).toInt(), 255, 199, 44), Paint.Align.RIGHT, Theme.condensed)
+            if (t.wrecked) ink.label("AFFONDATO", x, r.top - 4 * s, 8f, Theme.RED, Paint.Align.CENTER, spacing = 0.15f)
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((150 * a).toInt(), 10, 14, 20)
+            c.drawCircle(x, y + 4 * s, 2.5f * s, ink.fill)
+        }
+    }
+
+    /** online: which room, how many, the code to invite more (private rooms) - under the place and clock */
+    private fun drawOnlineChip() {
+        val O = com.blazebaal.venice.core.net.Online
+        if (!Settings.online || O.room.isEmpty()) return
+        val code = com.blazebaal.venice.core.net.Lobby.codeOf(O.room)
+        val txt = (if (O.isPrivate) "STANZA $code" else "LAGUNA PUBBLICA " + O.room.removePrefix("laguna-")) + "  ·  " +
+            (if (O.players > 0) "${O.players} ${if (O.players == 1) "GIOCATORE" else "GIOCATORI"}" else "MI COLLEGO…")
+        val w = ink.width(txt, 9f, spacing = 0.1f) + 34 * s
+        val cx = width / 2f; val top = margin + 54 * s
+        val r = RectF(cx - w / 2, top, cx + w / 2, top + 22 * s)
+        ink.glass(r, 11 * s)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = if (O.players > 0) Color.rgb(80, 220, 120) else Theme.YELLOW
+        c.drawCircle(r.left + 12 * s, r.centerY(), 3.5f * s, ink.fill)
+        ink.label(txt, r.left + 22 * s, r.top + 15 * s, 9f, Theme.TEXT, spacing = 0.1f)
+    }
+
+    private val PLAYER = Color.rgb(64, 214, 255)
 
     private fun drawTopCentre() {
         val now = System.currentTimeMillis()

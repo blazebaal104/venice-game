@@ -77,6 +77,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         when (s) {
             Screen.SETTINGS -> { settingsReturn = if (from == Screen.SETTINGS) settingsReturn else from; scrollY = 0f }
             Screen.CREDITS -> creditsReturn = if (from == Screen.CREDITS) creditsReturn else from
+            Screen.ONLINE -> onlineReturn = if (from == Screen.ONLINE) onlineReturn else from
             Screen.MAP -> { mapReturn = if (from == Screen.MAP) mapReturn else from; centreMapOnBoat(); selX = Float.NaN }
             else -> {}
         }
@@ -99,7 +100,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.SETTINGS -> { Settings.save(context); open(settingsReturn) }
             Screen.CREDITS -> open(creditsReturn)
             Screen.MAP -> open(mapReturn)
-            Screen.ONLINE -> open(Screen.MENU)
+            Screen.ONLINE -> open(onlineReturn)
         }
         return true
     }
@@ -363,7 +364,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val colW = min(300 * dp, W * 0.36f)
         val x0 = m + 10 * dp
         title("PAUSA", x0, m + 34 * dp, 28f)
-        val items = listOf("RIPRENDI" to "play", "MAPPA" to "map", "IMPOSTAZIONI" to "gear", "RIPORTA IN ACQUA" to "water", "TELETRASPORTO" to "teleport", "MENU PRINCIPALE" to "home")
+        val items = listOf("RIPRENDI" to "play", "MAPPA" to "map", "IMPOSTAZIONI" to "gear", "RIPORTA IN ACQUA" to "water", "TELETRASPORTO" to "teleport",
+            (if (Settings.online) "ONLINE · INVITA" else "GIOCA ONLINE") to "info", "MENU PRINCIPALE" to "home")
         val top = m + 54 * dp; val avail = H - top - m
         val bh = min(48 * dp, avail / items.size - 8 * dp)
         for ((i, it) in items.withIndex()) {
@@ -374,7 +376,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 2 -> open(Screen.SETTINGS)
                 3 -> { Controls.requestRespawn = true; open(Screen.NONE) }
                 4 -> teleportOpen = !teleportOpen
-                5 -> open(Screen.MENU)
+                5 -> { scrollY = 0f; open(Screen.ONLINE) }
+                6 -> open(Screen.MENU)
             }
         }
         val rx = x0 + colW + 20 * dp; val rw = W - rx - m
@@ -683,7 +686,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     // ================================================================ GIOCA ONLINE
     private fun drawOnline() {
         drawMenuBackdrop()
-        if (gui.iconButton(m + 22 * dp, m + 22 * dp, 22 * dp, "back")) { open(Screen.MENU); return }
+        if (gui.iconButton(m + 22 * dp, m + 22 * dp, 22 * dp, "back")) { open(onlineReturn); return }
         title("GIOCA ONLINE", m + 58 * dp, m + 32 * dp, 24f)
         val panel = RectF(m, m + 60 * dp, W - m, H - m)
         ink.glass(panel, 16 * dp)
@@ -695,6 +698,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     }
 
     private var friendsAsked = 0L
+    private var onlineReturn = Screen.MENU
+    private var nameAsked = false
     private fun friendCodes() = Settings.friends.split(';').mapNotNull { it.substringBefore('=').takeIf { c -> com.blazebaal.venice.core.net.Lobby.validCode(c) } }
     private fun friendName(code: String) = Settings.friends.split(';').firstOrNull { it.startsWith("$code=") }?.substringAfter('=') ?: ""
     private fun setFriends(list: List<Pair<String, String>>) { Settings.friends = list.joinToString(";") { "${it.first}=${it.second.replace(";", "").replace("=", "")}" }; Settings.save(context) }
@@ -717,6 +722,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val L = com.blazebaal.venice.core.net.Lobby; val O = com.blazebaal.venice.core.net.Online
         val now = System.currentTimeMillis()
         if (now - friendsAsked > 10_000L) { friendsAsked = now; L.refreshFriends(friendCodes()) }
+        if (Settings.playerName.isBlank() && !nameAsked) {
+            nameAsked = true
+            actions.askText("Come ti chiami?", "Il nome che gli altri vedono sopra la tua barca", "Nome", "") { Settings.playerName = it.trim().take(20); Settings.save(context) }
+        }
         var y = y0
         if (O.room.isNotEmpty() && Settings.online) {
             y = section(x, y, "SEI ONLINE")
@@ -822,6 +831,18 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             val q = sp(v.x, v.y)
             if (abs(q.x) > W / 2 + 30 * dp || abs(q.y) > H / 2 + 30 * dp) continue
             vaporettoMark(q.x, q.y, v.h, v.line, true)
+        }
+        // the other players online: a cyan arrow and their name
+        for (p in GameState.players) {
+            val q = sp(p.x, p.y)
+            if (abs(q.x) > W / 2 + 30 * dp || abs(q.y) > H / 2 + 30 * dp) continue
+            val sv0 = c.save(); c.translate(q.x, q.y); c.rotate(-Math.toDegrees(p.h.toDouble()).toFloat() + 90f)
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb(64, 214, 255)
+            ink.path.reset(); ink.path.moveTo(0f, -10 * dp); ink.path.lineTo(7 * dp, 8 * dp); ink.path.lineTo(0f, 3 * dp); ink.path.lineTo(-7 * dp, 8 * dp); ink.path.close()
+            c.drawPath(ink.path, ink.fill); c.restoreToCount(sv0)
+            ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK)
+            ink.label(p.name, q.x + 11 * dp, q.y + 4 * dp, 11f, Color.rgb(64, 214, 255), face = Theme.condensedBold)
+            ink.text.clearShadowLayer()
         }
         // canal names
         Canals.draw(ink, 11f, 0f, 160 * dp, { x, y -> sp(x, y) }, { q -> abs(q.x) < W / 2 + 60 * dp && abs(q.y) < H / 2 + 30 * dp })
