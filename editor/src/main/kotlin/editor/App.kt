@@ -4,6 +4,7 @@ package editor
 
 import android.opengl.GLES30.*
 import com.blazebaal.venice.core.*
+import com.blazebaal.venice.core.hypot
 import com.blazebaal.venice.render.*
 import imgui.ImColor
 import imgui.ImGui

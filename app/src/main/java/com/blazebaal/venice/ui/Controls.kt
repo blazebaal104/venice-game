@@ -32,7 +32,8 @@ object Controls {
     @Volatile var screen = Screen.MENU
     /** title screen: where the boat preview is drawn (screen px: left, top, right, bottom) and how it is turned */
     @Volatile var menuBoatRect = IntArray(4)
-    @Volatile var menuBoatYaw = 0f
+    /** the menu boat starts nearly bow-on to the camera, turned a little to show its side (then turns slowly) */
+    @Volatile var menuBoatYaw = 2.55f
     /** rad/s, set by the finger, integrated and damped by the renderer */
     @Volatile var menuBoatSpin = 0f
     /** true while the player is in the title-screen flow (menu, and settings/credits opened from it) */
@@ -166,6 +167,11 @@ object Settings {
     /** boat damage, smoke, explosion and WASTED (experimental: can be turned off) */
     @Volatile var damage = true
     @Volatile var liveVaporetti = true
+    /** multiplayer (test): play in the shared room, see the others, the NPC boats from the room's host */
+    @Volatile var online = false
+    @Volatile var playerName = ""
+    /** send errors to the game's makers (Reports): 0 ask, 1 always, 2 never */
+    @Volatile var reports = 0
     @Volatile var language = 0           // 0 italiano, 1 english
     /** 0 the real time of day in Venice (sun, moon, night), 1 always afternoon */
     @Volatile var dayNight = 0
@@ -234,7 +240,9 @@ object Settings {
         minimapNorthUp = p.getBoolean("northUp", false)
         volMaster = p.getFloat("volMaster", 0.8f); volEngine = p.getFloat("volEngine", 0.8f); volAmbience = p.getFloat("volAmbience", 0.6f)
         liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); language = p.getInt("language", 0)
-        liveVaporetti = p.getBoolean("liveVaporetti", true)
+        liveVaporetti = p.getBoolean("liveVaporetti", true); reports = p.getInt("reports", 0)
+        online = p.getBoolean("online", false)
+        playerName = p.getString("playerName", null) ?: ("Giocatore " + (100 + java.util.Random().nextInt(900)))
         simple = p.getBoolean("simple", false)
         dayNight = p.getInt("dayNight", 0)
         texQuality = p.getInt("texQuality", 1)
@@ -252,7 +260,7 @@ object Settings {
             .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity)
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
-            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putInt("language", language)
+            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putBoolean("online", online).putString("playerName", playerName).putInt("reports", reports).putInt("language", language)
             .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).apply()
         com.blazebaal.venice.Bench.afterSave()
     }

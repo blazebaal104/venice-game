@@ -11,6 +11,7 @@ uniform float uFogDens; uniform vec3 uCam; uniform float uTime;
 uniform float uFogStart; uniform float uFogEnd;     // render distance: fog is total at uFogEnd, where chunks unload
 uniform float uWet;                                  // 0 dry .. 1 soaked: rain darkens stone, plaster and wood
 uniform float uWinLit;                               // share of windows lit from inside (night, render/DayCycle)
+uniform float uShopLit; uniform float uNightSeed;    // ground floors lit (shops, bars), a new choice every night
 uniform highp sampler2DShadow uShadow; uniform mat4 uLightVP; uniform float uShadowOn;
 uniform highp sampler2DShadow uShadowB; uniform mat4 uLightVPB;      // boat-only shadow, re-rendered every frame
 uniform float uClipZ;
@@ -114,6 +115,7 @@ uniform mediump vec3 uSunDir; uniform mediump vec3 uSunCol; uniform mediump vec3
 uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uTime;
 uniform highp float uFogStart; uniform highp float uFogEnd;
 uniform mediump float uWet; uniform mediump float uWinLit; uniform highp float uClipZ;
+uniform mediump float uShopLit; uniform highp float uNightSeed;
 uniform mediump sampler2DArray uAlb;
 float hash11(highp float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 vec3 lin(vec3 c) { return c * c; }                              // gamma 2.0: close enough, much cheaper than pow
@@ -199,7 +201,7 @@ void main() {
                 float wid = floor(u / max(bayW, 0.5)) * 7.0 + fl * 3.1 + seed * 17.0;
                 alb = mix(lin(vec3(0.05, 0.05, 0.05)), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid));
                 if (hash11(wid * 1.9) < 0.3 && fl > 0.5) alb = lin(vec3(0.20, 0.30, 0.22));      // shutters closed
-                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7) < uWinLit) emit = vec3(1.0, 0.66, 0.34) * 1.6;
+                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (fl < 0.5 ? uShopLit : uWinLit)) emit = vec3(1.0, 0.66, 0.34) * (fl < 0.5 ? 2.0 : 1.6);
                 ao = 0.8;
             }
         }
@@ -308,9 +310,18 @@ void main() {
     const val STD_VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aAttr;
 uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uMirror;
+uniform vec4 uTilt;      // the player's outboard: pivot x, pivot z, angle, on (only while the player's boat is drawn)
 out vec3 vW; out vec3 vN; out vec2 vUv; out vec4 vA;
 void main() {
-    vec4 w = uModel * vec4(aPos, 1.0); vW = w.xyz; vN = mat3(uModel) * aNrm; vUv = aUv; vA = aAttr;
+    vec3 ap = aPos; vec3 an = aNrm;
+    if (uTilt.w > 0.5 && ap.x < uTilt.x && abs(ap.y) < 0.36) {
+        // the motor swings up about its tilt tube with the trim, like a real outboard
+        float c = cos(uTilt.z), s = sin(uTilt.z);
+        vec2 d = ap.xz - uTilt.xy;
+        ap.xz = uTilt.xy + vec2(d.x * c + d.y * s, -d.x * s + d.y * c);
+        an.xz = vec2(an.x * c + an.z * s, -an.x * s + an.z * c);
+    }
+    vec4 w = uModel * vec4(ap, 1.0); vW = w.xyz; vN = mat3(uModel) * an; vUv = aUv; vA = aAttr;
     gl_Position = uVP * uMirror * w;
 }
 """
@@ -428,8 +439,8 @@ void main() {
             alb = mix(alb, lum > 0.25 ? vec3(0.07, 0.068, 0.064) : vec3(0.55, 0.53, 0.5), scr * 0.9);
             rough = mix(rough, 0.85, max(scr, hollow * 0.6));
             alb *= 1.0 - 0.35 * hollow;
-            // the creases lit per pixel (the height's slope turned into a normal; boat coordinates x1.44 = metres)
-            vec3 dpx = dFdx(vW), dpy = dFdy(vW); float hx = dFdx(h) * 1.44, hy = dFdy(h) * 1.44;
+            // the creases lit per pixel (the height's slope turned into a normal; boat coordinates x0.85 (Boat.SCALE) = metres)
+            vec3 dpx = dFdx(vW), dpy = dFdy(vW); float hx = dFdx(h) * 0.85, hy = dFdy(h) * 0.85;
             vec3 r1 = cross(dpy, n), r2 = cross(n, dpx); float det = dot(dpx, r1);
             if (abs(det) > 1e-12) n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2) * 1.6);
         }
@@ -698,7 +709,8 @@ void main() {
                 glass = mix(glass, lin(vec3(0.28, 0.24, 0.20)) * (uSkyAmb + uSunCol * 0.3), mull);
                 // after dark: rooms lit from inside - warm lamps, a few cooler ones, curtains glowing, shops brightest
                 if (uWinLit > 0.001) {
-                    float on = step(hash11(wid * 5.31 + 0.7), uWinLit * (shop ? 1.7 : 1.0));
+                    // each window its own bedtime this night; the ground floor goes by the shops' and bars' hours
+                    float on = step(hash11(wid * 5.31 + 0.7 + uNightSeed), fl == 0 ? uShopLit * (shop ? 1.2 : 0.5) : uWinLit);
                     if (on > 0.5) {
                         float tint = hash11(wid * 2.9);
                         vec3 lamp = tint > 0.8 ? vec3(0.95, 0.88, 0.75) : (tint > 0.35 ? vec3(1.0, 0.68, 0.36) : vec3(1.0, 0.58, 0.28));
@@ -1241,6 +1253,136 @@ void main() {
 }
 """
 
+    // ------------------------------------------------------------------ pre-baked wakes and water columns (render/WakeDecals)
+    val DECAL_VS = """#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec4 aInfo;
+uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn;
+uniform sampler2D uWake; uniform vec3 uWakeO;
+out vec3 vW; out vec4 vInfo; out float vLight;
+${Waves.glsl()}
+void main() {
+    vLight = 0.5;
+    // on the water exactly as the water mesh puts it (the same waves, faded the same way, the player's simulated
+    // wake added) and a little above, so the swell never rolls over it; flat water in Semplice
+    float wz = 0.0;
+    if (uWaveOn > 0.5) {
+        vec2 d = abs(aPos.xy - uCenter.xy); float e = max(d.x, d.y);
+        float fade = e < 56.0 ? 1.0 : 1.0 - smoothstep(0.7, 1.0, e / 160.0);
+        float wk = 0.0;
+        vec2 wuv = (aPos.xy - uWakeO.xy) / uWakeO.z;
+        if (wuv.x > 0.0 && wuv.y > 0.0 && wuv.x < 1.0 && wuv.y < 1.0) { wk = textureLod(uWake, wuv, 0.0).r; if (isnan(wk) || isinf(wk)) wk = 0.0; wk = clamp(wk, -0.8, 0.8); }
+        // the highest the water gets within a cell's reach of this point (the water mesh is straight between its own
+        // vertices, so the surface can be higher between ours than at them): the foam rides above that
+        vec2 q = aPos.xy;
+        float hw = waveH(q, uTime, uWaveAmp);
+        hw = max(max(hw, waveH(q + vec2(0.7, 0.0), uTime, uWaveAmp)), max(waveH(q - vec2(0.7, 0.0), uTime, uWaveAmp), max(waveH(q + vec2(0.0, 0.7), uTime, uWaveAmp), waveH(q - vec2(0.0, 0.7), uTime, uWaveAmp))));
+        wz = hw * fade + max(wk, 0.0) + 0.06 + 0.35 * uWaveAmp * fade;
+        vec2 g = waveG(q, uTime, uWaveAmp) * fade;
+        vLight = 0.5 + 2.5 * dot(normalize(vec3(-g, 1.0)).xy, vec2(0.45, -0.55)) + 4.0 * waveH(q, uTime, uWaveAmp) * fade;
+    } else wz = 0.05;
+    vW = vec3(aPos.xy, aPos.z + wz); vInfo = aInfo; gl_Position = uVP * vec4(vW, 1.0);
+}
+"""
+    val DECAL_FS = """#version 300 es
+precision highp float;
+$COMMON
+uniform sampler2D uTex; uniform float uMode; uniform sampler2D uFoamT;
+in vec3 vW; in vec4 vInfo; in float vLight;
+out vec4 o;
+void main() {
+    vec4 t = texture(uTex, vInfo.xy);
+    float waveLight = vLight;
+    vec3 white = vec3(0.92, 0.95, 0.96) * (uSunCol * 0.6 + uSkyAmb * 1.3);
+    if (uMode < 0.5) {
+        // the wake: the Kelvin waves catching the light (any speed), white water (planing), the slick
+        float amp = vInfo.z, fast = vInfo.w;
+        float slowReach = mix(t.a, 1.0, fast);                  // a slow boat's waves die out sooner
+        // the white water is narrower the faster the boat (1.3 beams on the plane, a ribbon flat out): the baked foam
+        // is read with the strip's width squeezed towards its middle
+        float fu = 0.5 + (vInfo.x - 0.5) * (1.0 + 2.6 * fast * fast);
+        vec4 tf = (fu > 0.0 && fu < 1.0) ? texture(uTex, vec2(fu, vInfo.y)) : vec4(0.0);
+        t.r = tf.r;
+        float crestNoise = texture(uFoamT, vW.xy * 0.13 + vec2(0.0, uTime * 0.02)).b;
+        float crest = t.g * amp * slowReach * (0.35 + 0.65 * smoothstep(0.3, 0.7, crestNoise));   // broken wavelets, not lane lines
+        // white water breaks up into streaks running aft and thins out down the wake (not a solid white carpet)
+        float streak = texture(uFoamT, vec2(vInfo.x * 2.3, vInfo.y * 5.0 + 0.37)).g * 0.6 + texture(uFoamT, vW.xy * 0.21).r * 0.5;
+        // erodes with age down the wake: torn, lacy edges, ~0.85 at the transom falling to ~0.2
+        float age = vInfo.y;
+        float foam = t.r * fast * smoothstep(0.15 + 0.55 * age, 0.45 + 0.4 * age, streak) * (0.85 * exp(-2.2 * age) + 0.12);
+        float slick = t.b * (0.35 + 0.65 * fast) * amp;
+        vec3 crestCol = vec3(0.60, 0.72, 0.76) * (uSkyAmb * 1.5 + uSunCol * 0.5);
+        vec3 slickCol = vec3(0.02, 0.05, 0.07) * (uSkyAmb * 2.0 + uSunCol * 0.1);
+        float a = max(max(foam * 0.8, crest * 0.32), slick * 0.2);
+        if (a < 0.01) discard;
+        vec3 col = mix(slickCol, crestCol, clamp(crest * 0.32 / max(a, 1e-3), 0.0, 1.0));
+        // the foam lit by the waves it lies on: brighter on the crests, greyer in the troughs; off-white
+        float lit = 0.85 + 0.3 * clamp(waveLight, 0.0, 1.0);
+        col = mix(col, white * vec3(0.95, 0.97, 0.97) * lit, clamp(foam * 0.8 / max(a, 1e-3), 0.0, 1.0));
+        o = vec4(fog(col, vW), min(a, 0.92));
+    } else if (uMode > 1.5) {
+        // the water at the hull: churned foam from the baked foam texture, drifting and boiling (two layers moving
+        // against each other), shaped by where it is on the quad
+        float u = vInfo.x, v = vInfo.y, str = vInfo.z;
+        vec2 q = vW.xy;
+        float f1 = texture(uFoamT, q * 0.31 + vec2(uTime * 0.13, -uTime * 0.07)).g;
+        float f2 = texture(uFoamT, q * 0.73 - vec2(uTime * 0.21, uTime * 0.17)).r;
+        float lace = texture(uFoamT, q * 0.12).b;
+        float shape;
+        if (vInfo.w < 0.5) shape = (1.0 - smoothstep(0.55, 1.0, abs(u * 2.0 - 1.0))) * (1.0 - smoothstep(0.55, 1.0, v)) * smoothstep(0.0, 0.08, v);
+        else shape = (1.0 - smoothstep(0.35, 1.0, u)) * smoothstep(0.0, 0.25, v) * (1.0 - smoothstep(0.75, 1.0, v));
+        float raw = (f1 * 0.65 + f2 * 0.55 + lace * 0.3) * 1.25 - 0.35 * (1.0 - str);
+        // eroded by the noise towards its edges: no straight polygon borders
+        float foam = smoothstep(0.55 - 0.45 * shape, 0.9 - 0.3 * shape, raw) * shape * str;
+        if (foam < 0.02) discard;
+        vec3 col = white * (0.85 + 0.25 * f2);
+        o = vec4(fog(col, vW), min(foam * 1.15, 0.95));
+    } else {
+        // thrown-up water: the sprite's droplets and mist, lit like foam
+        // thrown-up water: bright white droplets and sheet, translucent, lit from the sky side (never smoke grey)
+        float a = t.a * vInfo.z * 0.7;
+        if (a < 0.02) discard;
+        vec3 c = white * mix(vec3(1.0), t.rgb, 0.35) * 1.25;
+        o = vec4(mix(fog(c, vW), c, 0.6), min(a, 0.75));
+    }
+}
+"""
+
+    // ------------------------------------------------------------------ navigation lights (render/NavLights)
+    const val GLOW_VS = """#version 300 es
+layout(location=0) in vec3 aC; layout(location=1) in vec2 aQ; layout(location=2) in vec3 aCol; layout(location=3) in float aSize;
+uniform mat4 uVP; uniform vec3 uCamR; uniform vec3 uCamU; uniform vec3 uCam; uniform float uPix;
+out vec2 vQ; out vec3 vCol; out float vStreak;
+void main() {
+    float d = distance(aC, uCam);
+    float sz = abs(aSize);
+    // never smaller than ~3 pixels: a light is seen far beyond the size of its lens
+    sz = max(sz * 2.4, d * uPix * 3.0);
+    vec3 p;
+    if (aSize < 0.0) {
+        // the reflection: a vertical-ish streak on the water, stretched towards the camera's down direction
+        p = aC + uCamR * aQ.x * sz * 0.35 + vec3(0.0, 0.0, -1.0) * 0.0 + normalize(vec3((aC - uCam).xy, 0.0)) * aQ.y * sz * 2.2;
+        vStreak = 1.0;
+    } else { p = aC + uCamR * aQ.x * sz + uCamU * aQ.y * sz; vStreak = 0.0; }
+    vQ = aQ; vCol = aCol;
+    gl_Position = uVP * vec4(p, 1.0);
+}
+"""
+    const val GLOW_FS = """#version 300 es
+precision mediump float;
+in vec2 vQ; in vec3 vCol; in float vStreak;
+uniform float uTime;
+out vec4 o;
+void main() {
+    float r = length(vQ * (vStreak > 0.5 ? vec2(1.0, 0.45) : vec2(1.0)));
+    float core = exp(-r * r * 30.0) * 3.0;
+    float halo = exp(-r * r * 4.0) * 0.55;
+    float a = core + halo;
+    if (vStreak > 0.5) a = (halo * 0.9 + core * 0.3) * (0.6 + 0.4 * sin(vQ.y * 14.0 + uTime * 3.0));
+    if (a < 0.004) discard;
+    o = vec4(vCol * a, 1.0);
+}
+"""
+
     // ------------------------------------------------------------------ shadow depth
     const val DEPTH_VS = """#version 300 es
 layout(location=0) in vec3 aPos;
@@ -1383,22 +1525,29 @@ uniform mediump sampler2D uRefl; uniform highp vec2 uScreen; uniform float uRefl
 out vec4 o;
 void main() {
     highp vec2 p = vW.xy;
-    // "Semplice": no wave field at all. One fixed ripple pattern laid on the water (it never scrolls, so the GPU
-    // does one texture read a pixel), only its brightness breathing slowly; the colour of the lagoon on a
-    // clear day, a light blue-green; the facades mirrored with a fixed wavy distortion
-    vec2 r = texture(uWaterN, p * 0.045).rg - 0.5;
-    float pat = r.x + r.y;
-    float breathe = 0.5 + 0.5 * sin(uTime * 0.35 + pat * 9.0 + (p.x + p.y) * 0.02);
+    // "Semplice": no wave field to compute, but the waves are visible: two layers of the baked ripple map drifting
+    // across each other at different scales and speeds, read as a normal (shading, the sky and the sun glint follow
+    // them). The colour of the lagoon a natural blue-green, darker in deep water
+    vec2 r1 = texture(uWaterN, p * 0.028 + vec2(uTime * 0.011, uTime * 0.006)).rg - 0.5;
+    vec2 r2 = texture(uWaterN, p * 0.083 + vec2(-uTime * 0.017, uTime * 0.013)).rg - 0.5;
+    vec2 r = r1 * 0.65 + r2 * 0.45;
+    float amp = 0.6 + uWaveAmp * 6.0;
+    vec3 n = normalize(vec3(-r * amp * 0.9, 1.0));
     vec3 v = normalize(uCam - vW);
-    float fx = clamp(1.0 - v.z, 0.0, 1.0); float fres = 0.03 + 0.5 * fx * fx * fx;
-    vec3 light = uSkyAmb * 1.25 + uSunCol * 0.30;
-    vec3 deep = lin(vec3(0.20, 0.38, 0.43)) * light;
-    vec3 shallow = lin(vec3(0.33, 0.52, 0.55)) * light;
-    vec3 col = mix(deep, shallow, clamp(0.4 + pat * 0.55, 0.0, 1.0)) * (0.94 + 0.08 * breathe);
-    vec3 sky = mix(uFogCol, uSkyZenith, 0.4);
+    float fx = clamp(1.0 - max(dot(v, n), 0.0), 0.0, 1.0); float fres = 0.025 + 0.55 * fx * fx * fx * fx;
+    vec3 light = uSkyAmb * 1.05 + uSunCol * 0.20;
+    vec3 deep = lin(vec3(0.07, 0.19, 0.25)) * light;
+    vec3 shallow = lin(vec3(0.12, 0.29, 0.33)) * light;
+    float pat = r.x + r.y;
+    vec3 col = mix(deep, shallow, clamp(0.45 + pat * 0.7, 0.0, 1.0));
+    vec3 sky = mix(uFogCol, uSkyZenith, 0.45);
     vec3 refl = sky;
-    if (uReflOn > 0.5) refl = mix(sky, texture(uRefl, gl_FragCoord.xy / uScreen + r * 0.035).rgb, 0.85);
-    col = mix(col, refl, clamp(fres, 0.0, 0.38));
+    if (uReflOn > 0.5) refl = mix(sky, texture(uRefl, gl_FragCoord.xy / uScreen + r * 0.05).rgb, 0.85);
+    col = mix(col, refl, clamp(fres, 0.0, 0.42));
+    // the sun on the wave faces
+    vec3 h = normalize(uSunDir + v);
+    float sp = pow(max(dot(n, h), 0.0), 180.0) * 2.5 + pow(max(dot(n, h), 0.0), 30.0) * 0.08;
+    col += uSunCol * sp * max(uSunDir.z, 0.0);
     o = vec4(fogLow(col, vW), 1.0);
 }
 """

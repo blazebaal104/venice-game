@@ -43,9 +43,28 @@ fun floatBuffer(a: FloatArray): FloatBuffer =
     ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(a); position(0) }
 
 /** Non-indexed triangle mesh with the 12-float layout (pos, normal, uv, attr) unless told otherwise. */
-class Mesh(buf: FloatBuffer, val count: Int, stride: Int = 12, layout: IntArray = intArrayOf(3, 3, 2, 4)) {
+class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray = intArrayOf(3, 3, 2, 4), src: FloatArray? = null) {
     val vao: Int; val vbo: Int
-    constructor(data: FloatArray, stride: Int = 12, layout: IntArray = intArrayOf(3, 3, 2, 4)) : this(floatBuffer(data), data.size / stride, stride, layout)
+    /** from an array: uploaded in pieces through one shared staging buffer (on Android a direct buffer is a block of the
+     *  Java heap that can't move: one per mesh, thrown away at once, left that space full of holes until a city tile's
+     *  big buffer no longer fit anywhere) */
+    constructor(data: FloatArray, stride: Int = 12, layout: IntArray = intArrayOf(3, 3, 2, 4)) : this(null, data.size / stride, stride, layout, data)
+
+    companion object {
+        private const val STAGE = 1 shl 18          // floats (1 MB)
+        private var stage: FloatBuffer? = null
+        /** data[from until from + n] into the bound GL_ARRAY_BUFFER at float offset `at`, a megabyte at a time (GL thread) */
+        fun stream(data: FloatArray, from: Int, n: Int, at: Int) {
+            val st = stage ?: ByteBuffer.allocateDirect(STAGE * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().also { stage = it }
+            var done = 0
+            while (done < n) {
+                val k = kotlin.math.min(STAGE, n - done)
+                st.clear(); st.put(data, from + done, k); st.flip()
+                glBufferSubData(GL_ARRAY_BUFFER, (at + done) * 4, k * 4, st)
+                done += k
+            }
+        }
+    }
 
     init {
         val a = IntArray(1)
@@ -53,8 +72,8 @@ class Mesh(buf: FloatBuffer, val count: Int, stride: Int = 12, layout: IntArray 
         glGenBuffers(1, a, 0); vbo = a[0]
         glBindVertexArray(vao)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        buf.position(0)
-        glBufferData(GL_ARRAY_BUFFER, count * stride * 4, buf, GL_STATIC_DRAW)
+        if (buf != null) { buf.position(0); glBufferData(GL_ARRAY_BUFFER, count * stride * 4, buf, GL_STATIC_DRAW) }
+        else { glBufferData(GL_ARRAY_BUFFER, count * stride * 4, null, GL_STATIC_DRAW); if (src != null && count > 0) stream(src, 0, count * stride, 0) }
         var off = 0
         for ((loc, n) in layout.withIndex()) {
             glEnableVertexAttribArray(loc)
@@ -72,17 +91,12 @@ class Mesh(buf: FloatBuffer, val count: Int, stride: Int = 12, layout: IntArray 
     fun updateRange(data: FloatArray, first: Int, n: Int) {
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         // one scratch buffer, grown when needed (a direct buffer per dent piled up native memory)
-        var b = scratch
-        if (b == null || b.capacity() < n * 12) { b = java.nio.ByteBuffer.allocateDirect(n * 48).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(); scratch = b }
-        b!!.clear(); b.put(data, first * 12, n * 12); b.flip()
-        glBufferSubData(GL_ARRAY_BUFFER, first * 48, n * 48, b)
+        stream(data, first * 12, n * 12, first * 12)
     }
-    private var scratch: FloatBuffer? = null
     /** new contents, same vertex count (a dent, a scratch) */
     fun update(data: FloatArray) {
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        val b = floatBuffer(data); b.position(0)
-        glBufferSubData(GL_ARRAY_BUFFER, 0, kotlin.math.min(data.size, count * 12) * 4, b)
+        stream(data, 0, kotlin.math.min(data.size, count * 12), 0)
     }
 }
 
@@ -156,7 +170,16 @@ object TexArrays {
         val size = 512 shr drop
         for ((k, prefix) in listOf(Pair("c_", "png"), Pair("n_", "jpg")).withIndex()) {
             glBindTexture(GL_TEXTURE_2D_ARRAY, ids[k])
-            if (k == 1 && loadEtcArray(ctx, count, drop)) continue
+            if (k == 1) {
+                while (glGetError() != GL_NO_ERROR) { }
+                val ok = loadEtcArray(ctx, count, drop)
+                var err = 0; while (true) { val e = glGetError(); if (e == GL_NO_ERROR) break; if (err == 0) err = e }
+                if (ok && err == 0) continue
+                // a driver that refuses compressed arrays (or a layer missing): the plain pictures, in a fresh texture
+                // (the storage of the old one is fixed) - otherwise every wall would be lit by garbage
+                Log.w("Venice", "compressed texture array refused (0x${Integer.toHexString(err)}): using the plain ones")
+                glDeleteTextures(1, ids, 1); glGenTextures(1, ids, 1); glBindTexture(GL_TEXTURE_2D_ARRAY, ids[1])
+            }
             glTexStorage3D(GL_TEXTURE_2D_ARRAY, 10 - drop, GL_RGBA8, size, size, count)
             val buf = ByteBuffer.allocateDirect(size * size * 4).order(ByteOrder.nativeOrder())
             for (i in 0 until count) {

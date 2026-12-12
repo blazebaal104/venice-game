@@ -37,6 +37,8 @@ object Audio {
     @Volatile var master = 0.8f; @Volatile var engineVol = 0.8f; @Volatile var ambienceVol = 0.6f
     @Volatile var engineOn = true
     @Volatile var throttle = 0f; @Volatile var speed = 0f; @Volatile var trim = 0f; @Volatile var airborne = false
+    /** a slam while porpoising: the revs flare for a moment (set to 1 at each touchdown, fades in ~0.3 s here) */
+    @Volatile var revBlip = 0f
     /** how much the prop is biting (1 = fully in the water, 0 = out): bouncing on the trim/waves unloads it, the
      *  engine flares up, then bogs down as the hull slams back - the "vroom-vrom-vroom" of a porpoising boat */
     @Volatile var propLoad = 1f
@@ -354,13 +356,16 @@ object Audio {
         val lp = OnePole(); val lp2 = OnePole()
     }
     private val boatVoices = HashMap<Int, BoatVoice>()
+    /** same voices as a list: the sample loop walks it 24,000x/s and a HashMap iterator per sample is garbage */
+    private val boatVoiceList = ArrayList<BoatVoice>()
+    private val nearBoats = arrayOfNulls<FloatArray>(5); private val nearD2 = FloatArray(5)
 
     // canal echo (ping-pong)
     private val dlL = FloatArray(8192); private val dlR = FloatArray(8192); private var dlPos = 0
     private val echoLpL = OnePole(); private val echoLpR = OnePole()
 
     // bells: the hour struck on a big bell; at noon the whole city rings (several peals, near and far)
-    private var bellsLeft = 0; private var bellT = 0f; private var lastBellHour = -1
+    private var bellsLeft = 0; private var bellT = 0f; private var lastBellHour = -1; private var bellClockT = 0f
     private class Peal(val l: Loop, val rate: Float, val gain: Float, val pl: Float, val pr: Float, val lpA: Float, var delay: Int) { var t = 0f; val lp = OnePole() }
     private val peals = ArrayList<Peal>()
     private const val PEAL_LEN = 75f
@@ -576,7 +581,7 @@ object Audio {
         val trimFree = 1f + 0.12f * trim                                     // trimmed out revs a little higher
         val tg = tangle
         val targetRpm = if (!on) 0f else (750f + 5100f * (0.55f * thr + 0.45f * sp) * trimFree - 450f * load * (1f - trim) * 0.5f +
-            (if (airborne) 900f * thr else 0f) + 1300f * thr * (1f - propLoad) - 2600f * tg * thr).coerceIn(if (tg > 0.6f) 480f else 650f, 6300f)
+            (if (airborne) 900f * thr else 0f) + 1300f * thr * (1f - propLoad) - 2600f * tg * thr + 750f * revBlip * thr).coerceIn(if (tg > 0.6f) 480f else 650f, 6300f)
         if (on && !lastOn && rpm < 300f) rpm = 220f                         // starting: it catches and spins up
         lastOn = on
         val mv = master * engineVol; val amb = master * ambienceVol
@@ -588,10 +593,12 @@ object Audio {
         // ---- ACTV boats: the 5 nearest get a voice; the others fade out
         updateBoats(mv)
 
-        // bells on the hour (a few strokes), seagulls now and then
-        val cal = Calendar.getInstance()
-        val hr = cal.get(Calendar.HOUR_OF_DAY)
-        if (cal.get(Calendar.MINUTE) == 0 && hr != lastBellHour) {
+        // bells on the hour (a few strokes), seagulls now and then; the clock only needs
+        // checking once a second, not once per 512-sample block
+        bellClockT -= N * dt
+        val cal = if (bellClockT <= 0f) { bellClockT = 1f; Calendar.getInstance() } else null
+        val hr = cal?.get(Calendar.HOUR_OF_DAY) ?: -1
+        if (cal != null && cal.get(Calendar.MINUTE) == 0 && hr != lastBellHour) {
             lastBellHour = hr; bellsLeft = if (hr in 7..22) ((hr + 11) % 12) + 1 else 0; bellT = 2.5f
             if (hr == 12 && !menu) noonPeal()
         }
@@ -662,6 +669,14 @@ object Audio {
         val lvl = (0.45f + 0.55f * rpm / 6300f) * (0.6f + 0.4f * thr) * (if (airborne) 0.8f else 1f) * (rpm / 650f).coerceIn(0f, 1f)
         val tone = coef(1100f + 5500f * thr + rpm * 0.35f + 1500f * (1f - propLoad))
         val wet = 0.22f + 0.5f * nearLand
+        // everything below is fixed for the whole block: it used to be recomputed per sample
+        // (24,000x/s) -- two pow(), a dozen coef() table lookups with float maths, the wind mix
+        val coef7000 = coef(7000f); val coef140 = coef(140f); val coef700 = coef(700f)
+        val coef400 = coef(400f); val coefRush = coef(2200f + 2500f * sp); val coefBow = coef(900f + 4200f * sp)
+        val coefGurgle = coef(1400f + 1200f * thr); val coefRain = coef(3000f + 6000f * rain)
+        val bowGain = 0.02f + 0.8f * sp.pow(1.25f)
+        val windMix = wind * 0.6f + sp.pow(1.5f) * 0.2f
+        val coefWind = coef(400f + 1800f * min(1f, windMix))
 
         for (i in 0 until N) {
             fade += (targetFade - fade) * 0.0005f
@@ -690,31 +705,31 @@ object Audio {
                 }
                 e = g * (1f / 32768f) * (0.55f + 0.45f * (1f - idleW))
                 engIdle?.let { e += it.next((rpm / 900f).coerceIn(0.6f, 1.7f)) * idleW * 0.9f }
-                e = eLp2.lp(eLp.lp(e, tone), coef(7000f))
+                e = eLp2.lp(eLp.lp(e, tone), coef7000)
                 // gearcase whine at speed, exhaust burble in the water at idle
                 shaftPhase += rpm / 60f / 2.08f * 13f / SR; if (shaftPhase > 1.0) shaftPhase -= 1.0
                 e += sin(2.0 * PI * shaftPhase).toFloat() * 0.012f * sp
-                e += burble.lp(noise(), coef(140f)) * (0.5f - thr * 0.4f) * 0.12f * (rpm / 900f).coerceAtMost(1f)
+                e += burble.lp(noise(), coef140) * (0.5f - thr * 0.4f) * 0.12f * (rpm / 900f).coerceAtMost(1f)
                 // labouring against the weed: an uneven surge, and the blades chopping through it
                 if (tg > 0.02f) {
                     lugPh += (4.0 + 3.0 * rnd.nextFloat()) / SR
                     e *= 1f - 0.4f * tg * (0.5f + 0.5f * sin(2.0 * PI * lugPh).toFloat())
                     bladePh += rpm / 60f / 2.08f * 3f / SR; if (bladePh > 1.0) bladePh -= 1.0
                     val chop = sin(PI * bladePh).toFloat().pow(10f)
-                    e += chopLp.lp(noise(), coef(700f)) * chop * tg * (0.2f + thr) * 1.6f
+                    e += chopLp.lp(noise(), coef700) * chop * tg * (0.2f + thr) * 1.6f
                     e += sin(2.0 * PI * shaftPhase).toFloat() * 0.03f * tg * thr       // the gearcase whining under the strain
                 }
                 e *= lvl
             } else grainT = 0f
             e *= mv * 2.8f
             // prop gurgle: the exhaust bubbling out through the hub, churned water at low speed
-            if (on && rpm > 300f) gurgle?.let { e += gurgleLp.lp(it.next(0.8f + 0.5f * thr), coef(1400f + 1200f * thr)) * (0.12f + 0.55f * thr) * (1f - sp * 4f).coerceIn(0f, 1f) * (1f + tg) * mv }
+            if (on && rpm > 300f) gurgle?.let { e += gurgleLp.lp(it.next(0.8f + 0.5f * thr), coefGurgle) * (0.12f + 0.55f * thr) * (1f - sp * 4f).coerceIn(0f, 1f) * (1f + tg) * mv }
             send += e * 0.12f
             // ---------------- water along your hull
             var w = 0f
-            bow?.let { w += bowLp.lp(it.next(0.75f + 0.6f * sp), coef(900f + 4200f * sp)) * (0.02f + 0.8f * sp.pow(1.25f)) * (if (airborne) 0.12f else 1f) }
+            bow?.let { w += bowLp.lp(it.next(0.75f + 0.6f * sp), coefBow) * bowGain * (if (airborne) 0.12f else 1f) }
             val wn = noise()
-            w += rushLp.lp(wn - rushHp.lp(wn, coef(400f)), coef(2200f + 2500f * sp)) * sp * sp * 0.07f * (if (airborne) 0.1f else 1f)
+            w += rushLp.lp(wn - rushHp.lp(wn, coef400), coefRush) * sp * sp * 0.07f * (if (airborne) 0.1f else 1f)
             w *= mv
             hullLap?.let { w += it.next(1f) * (1f - sp * 4f).coerceIn(0f, 1f) * (0.5f + 5f * waveAmp) * amb }
             lap?.let { w += it.next(1f) * nearLand * (1f - sp * 3f).coerceIn(0f, 1f) * 0.7f * amb }
@@ -722,7 +737,7 @@ object Audio {
             e *= boatG; w *= boatG
             var sl = e + w; var sr = e + w
             // ---------------- ACTV boats
-            for (bv in boatVoices.values) {
+            for (bvi in boatVoiceList.indices) { val bv = boatVoiceList[bvi]
                 bv.g += (bv.tg - bv.g) * 0.0015f
                 if (bv.g < 0.0005f && bv.tg == 0f) continue
                 bv.rate += (bv.tRate - bv.rate) * 0.002f; bv.washG += (bv.tWash - bv.washG) * 0.002f; bv.fc += (bv.tFc - bv.fc) * 0.003f
@@ -755,11 +770,10 @@ object Audio {
             // ---------------- weather
             var a = 0f
             if (rain > 0.01f) {
-                rainL?.let { a += rainLp.lp(it.next(1f), coef(3000f + 6000f * rain)) * rain * 1.1f }
+                rainL?.let { a += rainLp.lp(it.next(1f), coefRain) * rain * 1.1f }
                 if (rnd.nextFloat() < dropP) play(pick("drop", 10), dropG * rr(0.4f, 1f), rr(0.75f, 1.3f), floatArrayOf(rr(0.2f, 0.9f), rr(0.2f, 0.9f), 1f), lp = rr(2500f, 9000f), send = 0.1f)
             }
-            val wv = wind * 0.6f + sp.pow(1.5f) * 0.2f
-            if (wv > 0.02f) windL?.let { a += windLp.lp(it.next(0.9f + 0.25f * wind), coef(400f + 1800f * min(1f, wv))) * wv }
+            if (windMix > 0.02f) windL?.let { a += windLp.lp(it.next(0.9f + 0.25f * wind), coefWind) * windMix }
             a *= amb
             // noon: the city's bells
             if (peals.isNotEmpty()) {
@@ -853,19 +867,35 @@ object Audio {
     private fun updateBoats(mv: Float) {
         val list = boats
         for (bv in boatVoices.values) bv.seen = false
-        val near = list.sortedBy { hypot(it[0] - lx, it[1] - ly) }.take(5)
+        // the 5 nearest, by squared distance into reused arrays: sortedBy allocated two lists
+        // and recomputed hypot() on every comparison, 47x a second
+        var nearN = 0
+        for (li in list.indices) {
+            val b = list[li]; val dx = b[0] - lx; val dy = b[1] - ly; val d2 = dx * dx + dy * dy
+            var pos = nearN
+            while (pos > 0 && nearD2[pos - 1] > d2) pos--
+            if (pos < 5) {
+                val top = min(nearN, 4)
+                for (j in top downTo pos + 1) { nearBoats[j] = nearBoats[j - 1]; nearD2[j] = nearD2[j - 1] }
+                nearBoats[pos] = b; nearD2[pos] = d2
+                if (nearN < 5) nearN++
+            }
+        }
+        val near = nearBoats
         val blockDt = N / SR.toFloat()
-        for (b in near) {
+        val sinLyaw = sin(lyaw); val cosLyaw = cos(lyaw)
+        for (ni in 0 until nearN) { val b = near[ni]!!
             val id = if (b.size > 7) b[7].toInt() else (b[0].toInt() * 31 + b[1].toInt())
             val kind = b[3].toInt()
             val bv = boatVoices.getOrPut(id) {
                 val (eng, base) = when (kind) { 2 -> "dsl_md22" to 0.8f; 1 -> "dsl_hood" to 0.85f; 3 -> "dsl_big" to 1f; else -> "dsl_md22" to 0.95f }
-                BoatVoice(id, loopOf(eng) ?: loopOf("dsl_big"), loopOf("bow"), base)
+                BoatVoice(id, loopOf(eng) ?: loopOf("dsl_big"), loopOf("bow"), base).also { boatVoiceList.add(it) }
             }
             bv.seen = true
             val dx = b[0] - lx; val dy = b[1] - ly; val d = hypot(dx, dy)
-            val att = 1f / (1f + (d / 30f).pow(2f)) * (if (d > 340f) 0f else 1f)
-            val side = -sin(atan2(dy, dx) - lyaw)
+            val att = 1f / (1f + (d / 30f) * (d / 30f)) * (if (d > 340f) 0f else 1f)
+            // -sin(atan2(dy,dx) - lyaw) written out: no atan2, and sin/cos(lyaw) are per-block
+            val side = if (d > 0.01f) (dx * sinLyaw - dy * cosLyaw) / d else 0f
             bv.pl = 0.5f - 0.45f * side + 0.05f; bv.pr = 0.5f + 0.45f * side + 0.05f
             val rpm = if (b.size > 5) b[5] else (if (b[4] > 0.5f) 0.12f else 0.5f)
             val spd = abs(b[2])
@@ -886,7 +916,7 @@ object Audio {
         val it = boatVoices.values.iterator()
         while (it.hasNext()) {
             val bv = it.next()
-            if (!bv.seen) { bv.tg = 0f; bv.tWash = 0f; if (bv.g < 0.0005f) it.remove() }
+            if (!bv.seen) { bv.tg = 0f; bv.tWash = 0f; if (bv.g < 0.0005f) { it.remove(); boatVoiceList.remove(bv) } }
         }
     }
 
@@ -895,8 +925,8 @@ object Audio {
         if (x.isNaN()) return CENTRE
         val dx = x - lx; val dy = y - ly
         val d = hypot(dx, dy)
-        val att = 1f / (1f + (d / 22f).pow(2f)) * (if (d > 300f) 0f else 1f)
-        val side = -sin(atan2(dy, dx) - lyaw)          // +1 = to the right of the camera
+        val att = 1f / (1f + (d / 22f) * (d / 22f)) * (if (d > 300f) 0f else 1f)
+        val side = if (d > 0.01f) (dx * sin(lyaw) - dy * cos(lyaw)) / d else 0f   // +1 = to the right of the camera
         return floatArrayOf(0.5f - 0.45f * side + 0.05f, 0.5f + 0.45f * side + 0.05f, att)
     }
 }

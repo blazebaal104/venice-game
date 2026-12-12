@@ -138,7 +138,7 @@ def pick(by,seed,wx,wy,width,weights=None):
         if math.hypot(wx-GZ[k*3],wy-GZ[k*3+1])<GZ[k*3+2]: gz=True
     w=[('gondola',45 if gz else 2),('sandolo',13),('sciopon',4),('dinghy',5),('barchino',22),('topa',16),
        ('motoscafo',6 if width>18 else 2),('rib',7),('cruiser',5 if width>24 else 0),('barge',6 if width>20 else 0.5),
-       ('puparin',5),('caorlina',4),('bragozzo',3 if width>14 else 0.3),('lancia',6),('passera',8)]
+       ('puparin',5),('caorlina',4),('bragozzo',3 if width>14 else 0.3),('lancia',6),('passera',8),('mototopo',7 if width>16 else 1)]
     tot=sum(v for _,v in w); r=rnd(seed,7)*tot; base='barchino'
     for k,v in w:
         if r<v: base=k; break
@@ -288,7 +288,7 @@ def run(label,bend,keep,clear=clear_new):
 
 if __name__ == '__main__':
     T = load(); vs, by = load_cat()
-    KEEP = float(sys.argv[1]) if len(sys.argv) > 1 else 0.908
+    KEEP = float(sys.argv[1]) if len(sys.argv) > 1 else 0.922
     old = []
     for (x, y), t in sorted(T.items()): old += place(t, x, y, by, clear=clear_old)
     print('old rule (this catalogue):', len(old), 'boats')

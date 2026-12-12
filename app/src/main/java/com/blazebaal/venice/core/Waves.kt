@@ -18,13 +18,19 @@ object Waves {
     )
     private const val G = 9.81f
 
-    fun k(i: Int) = 2f * PI.toFloat() / W[i][2]
-    fun omega(i: Int) = sqrt(G * k(i))   // deep-water dispersion
+    // k and omega per component, computed once: height() runs thousands of times a second
+    // (boat buoyancy alone is 4 calls x 3 substeps a frame) and used to redo 8 divisions,
+    // 8 square roots and 8 more divisions on every call for constants that never change.
+    private val K = FloatArray(W.size) { 2f * PI.toFloat() / W[it][2] }
+    private val OMEGA = FloatArray(W.size) { sqrt(G * K[it]) }   // deep-water dispersion
+
+    fun k(i: Int) = K[i]
+    fun omega(i: Int) = OMEGA[i]
 
     /** Surface height at (x, y) for global amplitude [amp] (metres). */
     fun height(x: Float, y: Float, t: Float, amp: Float): Float {
         var h = 0f
-        for (i in W.indices) { val w = W[i]; h += amp * w[3] * sin((w[0] * x + w[1] * y) * k(i) - omega(i) * t) }
+        for (i in W.indices) { val w = W[i]; h += amp * w[3] * sin((w[0] * x + w[1] * y) * K[i] - OMEGA[i] * t) }
         return h
     }
 

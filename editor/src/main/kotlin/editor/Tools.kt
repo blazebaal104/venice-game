@@ -4,6 +4,7 @@
 package editor
 
 import com.blazebaal.venice.core.*
+import com.blazebaal.venice.core.hypot
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Base64

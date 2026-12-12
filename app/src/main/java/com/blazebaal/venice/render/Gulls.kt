@@ -32,6 +32,7 @@ class Gulls(private val world: WorldMap) {
     private val swallows = ArrayList<S>()
     private var flockX = 0f; private var flockY = 0f; private var flockZ = 50f; private var flockVX = 0f; private var flockVY = 0f
     private var flockLife = 0f; private var flockNext = 20f
+    private var month = 0; private var monthT = 0f   // Calendar every frame, for the month, was waste
     private val birds = ArrayList<G>()
     /** gull calls to play: x, y, strength */
     val calls = ArrayList<FloatArray>()
@@ -253,7 +254,8 @@ class Gulls(private val world: WorldMap) {
      *  over the roofs, each darting round the flock's drifting centre - quick wingbeats, short glides, sharp turns,
      *  their twitter now and then - until the flock moves on. */
     private fun swallowsUpdate(dt: Float, camX: Float, camY: Float, active: Float) {
-        val month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1
+        monthT -= dt
+        if (monthT <= 0f) { monthT = 3600f; month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1 }
         val season = if (month in 4..9) 1f else 0.35f
         if (swallows.isEmpty()) {
             flockNext -= dt * active * season

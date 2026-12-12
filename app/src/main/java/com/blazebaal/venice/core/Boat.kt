@@ -6,17 +6,37 @@ import kotlin.math.*
 
 class Boat(var x: Float, var y: Float, var heading: Float) {
     companion object {
-        const val SCALE = 1.44f            // game-size boat (another 15% up from 1.25)
+        // the true size next to the 10 m Blender water taxi: ~1.2 m above the water at the windscreen (a bit more than
+        // half the taxi's cabin), and a real 115 hp runabout's length and beam: the hull (not the outboard) is
+        // stretched KX along and KY across when the model is loaded -> ~5.5 m x 1.8 m. It used to be 1.44 uniform
+        // (7.3 m, taller than a taxi), then 0.85 (4.3 m: a dinghy next to the taxi).
+        const val SCALE = 0.75f
+        const val KX = 1.65f
+        const val KY = 1.32f
+        /** the outboard's growth (1: the Blender-made 115 in boat.mesh is already a real 115's size) */
+        const val EK = 1.0f
+        /** the hull's centre along x in the (stretched) model coordinates */
+        const val MESH_CX = 2.22f * KX
+        /** how far the chase camera sits compared to when the boat was 1.44 (the camera follows the boat's size, not 1:1) */
+        const val CAM_K = 0.78f
         const val TOP_SPEED = 38.9f        // m/s (140 km/h) flat out at the best trim
-        /** the trim that gives the most speed once on the plane: a little bow-up (trimmed out) */
-        const val TRIM_OPT = 0.3f
+        /** the trim that gives the most speed once on the plane (trim gauge 40-60, best at 50) */
+        const val TRIM_OPT = 0.0f
+        /** from here (gauge 85) up, fast, the hull porpoises: hops and slams back on the water */
+        const val TRIM_PORPOISE = 0.7f
         const val REVERSE_SPEED = 4f
-        const val HALF_LEN = 2.25f * SCALE
-        const val HALF_BEAM = 0.92f * SCALE
+        const val HALF_LEN = 2.25f * SCALE * KX
+        const val HALF_BEAM = 0.92f * SCALE * KY
         val HULL = arrayOf(
             floatArrayOf(2.25f, 0f), floatArrayOf(1.7f, 0.6f), floatArrayOf(1.7f, -0.6f), floatArrayOf(0.6f, 0.92f), floatArrayOf(0.6f, -0.92f),
             floatArrayOf(-0.8f, 0.92f), floatArrayOf(-0.8f, -0.92f), floatArrayOf(-2.2f, 0.85f), floatArrayOf(-2.2f, -0.85f), floatArrayOf(-2.6f, 0f),
-        ).map { floatArrayOf(it[0] * SCALE, it[1] * SCALE) }
+        ).map { floatArrayOf(it[0] * SCALE * KX, it[1] * SCALE * KY) }
+        // open-water probe directions (28 m ring, then 70 m ring turned by 0.3 rad): the same
+        // 16 angles every substep, so their cos/sin are constants, not 32 trig calls a substep
+        val PROBE = FloatArray(32) { i ->
+            val a = (i / 2) * PI.toFloat() / 4 + if (i >= 16) 0.3f else 0f
+            if (i % 2 == 0) cos(a) else sin(a)
+        }
     }
 
     var surge = 0f; var sway = 0f; var yawRate = 0f
@@ -31,6 +51,10 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     /** 0..1, how hard the bow is porpoising right now (for camera + HUD warning) */
     var porpoise = 0f
     private var porpPhase = 0f
+    /** the porpoising rock as an overlay on the ride: pitch (rad, bow up positive) and height (m) */
+    var porpPitch = 0f; var porpZ = 0f
+    /** 0..1, a porpoising slap on the water just happened (spray, the revs flare) */
+    var slam = 0f
     /** extra surface height from the simulated wake (own wake, reflections off walls), if any */
     var wakeHeight: ((Float, Float) -> Float)? = null
     // vertical dynamics
@@ -62,7 +86,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     /** a brand-new boat at rest (respawn): every bit of motion and every leftover effect cleared - a leftover bump
      *  from the crash was what shook the camera for a second after coming back */
     fun resetMotion() {
-        surge = 0f; sway = 0f; yawRate = 0f; entangle = 0f; marsh = 0f; porpoise = 0f; porpPhase = 0f
+        surge = 0f; sway = 0f; yawRate = 0f; entangle = 0f; marsh = 0f; porpoise = 0f; porpPhase = 0f; porpPitch = 0f; porpZ = 0f; slam = 0f
         z = 0f; vz = 0f; pitch = 0f; pitchRate = 0f; roll = 0f; rollRate = 0f; airborne = false
         bump = 0f; splash = 0f; wallHit = 0f; contact = 0; impact = 0f; impactKind = 0; impactHeadOn = 0f
         scrape = 0f; impactCooldown = 0f
@@ -70,6 +94,11 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     var time = 0f
     private val posts = ArrayList<FloatArray>()
     private val pierBoxes = ArrayList<FloatArray>(); private val pierPolys = ArrayList<FloatArray>()
+    // collision scratch, reused every substep (180x/s): rotated hull offsets, the obstacle
+    // list table, and pier-polygon bounding boxes (minX, minY, maxX, maxY per polygon)
+    private val hullOff = FloatArray(HULL.size * 2)
+    private val obstacleLists = arrayOfNulls<List<FloatArray>>(7)
+    private var pierBox4 = FloatArray(64)
 
     fun speedKmh() = abs(surge) * 3.6f
 
@@ -115,8 +144,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
 
         // ---- wave amplitude follows how open the water is around the boat (canals calm, lagoon choppy)
         var open = 0f
-        for (k in 0 until 8) { val a = k * PI.toFloat() / 4; if (world.solid(x + cos(a) * 28f, y + sin(a) * 28f) < 0.5f) open += 1f }
-        for (k in 0 until 8) { val a = k * PI.toFloat() / 4 + 0.3f; if (world.solid(x + cos(a) * 70f, y + sin(a) * 70f) < 0.5f) open += 1f }
+        for (k in 0 until 8) if (world.solid(x + PROBE[k * 2] * 28f, y + PROBE[k * 2 + 1] * 28f) < 0.5f) open += 1f
+        for (k in 8 until 16) if (world.solid(x + PROBE[k * 2] * 70f, y + PROBE[k * 2 + 1] * 70f) < 0.5f) open += 1f
         val openK = ((open / 16f - 0.35f) / 0.65f).coerceIn(0f, 1f)
         val targetAmp = 0.035f + 0.075f * openK * weatherWaves
         waveAmp += (targetAmp - waveAmp) * min(1f, dt * 0.5f)
@@ -149,14 +178,43 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         vz += fz * dt
         z += vz * dt
         // pitch: buoyancy difference + the bow rising over the hump while getting on the plane
-        // trim sets the running attitude: a few degrees bow-down trimmed in, ~6-7 degrees bow-up trimmed out.
-        // Too far out and fast, the bow porpoises: a ~1.5 Hz pitch oscillation that grows with speed.
-        val pk = ((trim - 0.55f) / 0.45f).coerceIn(0f, 1f) * ((abs(surge) - 15f) / 12f).coerceIn(0f, 1f)
-        porpoise += (pk - porpoise) * min(1f, dt * 2f)
-        porpPhase += dt * 2f * PI.toFloat() * 1.5f
-        // porpoising is a real bounce: the bow is thrown up and slams back down, the whole hull heaving with it
-        if (!airborne && porpoise > 0.05f) vz += sin(porpPhase + 0.7f) * porpoise * 5.5f * dt
-        val pTorque = (fb - fs) * 0.11f + (if (!airborne) hump * 9f + (0.6f * trim + 0.15f) * planing * 0.9f - (-surge / 4f).coerceIn(0f, 1f) * 0.25f - pitch * 6f + sin(porpPhase) * porpoise * 16f else -0.6f) - pitchRate * (if (airborne) 0.4f else 3.2f)
+        // trim sets the running attitude: a few degrees bow-down trimmed in, bow-up trimmed out.
+        // Trimmed right out and fast (gauge 85+), the hull porpoises like a real one: the bow climbs, the hull hops
+        // clear, falls back and slaps the water (spray everywhere, the revs flare as the prop bites again), and is thrown
+        // up again a little faster - "vam, vam, vam" - higher and quicker the further out and the faster you go.
+        // Porpoising, a slow regular rock: the bow comes up, the hull lifts a little and comes back down, again and
+        // again, about once a second (quicker and deeper the further out the trim and the faster the boat). It is an
+        // overlay on the ride (porpPitch / porpZ), so the hull physics underneath stay calm. Every time the bow
+        // comes back down it slaps the water (spray, the revs flare).
+        val pk = ((trim - TRIM_PORPOISE) / (1f - TRIM_PORPOISE)).coerceIn(0f, 1f) * ((abs(surge) - 15f) / 12f).coerceIn(0f, 1f)
+        porpoise += (pk - porpoise) * min(1f, dt * 0.9f)
+        if (porpoise > 0.02f && !airborne) {
+            val period = 1.5f - 0.5f * porpoise
+            val before = porpPhase
+            porpPhase += dt * 2f * PI.toFloat() / period
+            // the slap: the phase passes the bottom of the cycle
+            val bottom = 1.5f * PI.toFloat()
+            val cyc = 2f * PI.toFloat()
+            if (floor((porpPhase - bottom) / cyc) > floor((before - bottom) / cyc) && porpoise > 0.25f) {
+                slam = max(slam, 0.4f + 0.6f * porpoise); splash = max(splash, 1.2f + 1.8f * porpoise)
+            }
+            if (porpPhase > 1000f * cyc) porpPhase -= 1000f * cyc
+        }
+        val tgtP: Float; val tgtZ: Float
+        if (porpoise > 0f) {
+            val ph = sin(porpPhase) + 0.22f * sin(2f * porpPhase + 0.8f)
+            tgtP = porpoise * (0.07f * ph + 0.03f)               // +- 4 deg about a bow-up mean
+            tgtZ = porpoise * (0.085f * (0.5f + 0.5f * sin(porpPhase - 0.9f)) - 0.02f)
+        } else { tgtP = 0f; tgtZ = 0f }
+        porpPitch += (tgtP - porpPitch) * min(1f, dt * 12f)
+        porpZ += (tgtZ - porpZ) * min(1f, dt * 12f)
+        slam *= exp(-dt * 7f)
+        // flat out the bow rides high: up to ~15 deg at top speed trimmed for speed (more trimmed out)
+        val flat = (abs(surge) / TOP_SPEED).coerceIn(0f, 1f)
+        val runAttitude = 0.6f * trim + 0.15f + 3.2f * flat * flat * (0.8f + 0.2f * max(trim, 0f))
+        // on the plane the bow leaves the water: it stops carrying the boat (the hull rides on its after part)
+        val bowSupport = 1f - 0.85f * flat * flat
+        val pTorque = (fb * bowSupport - fs) * 0.11f + (if (!airborne) hump * 9f + runAttitude * planing * 0.9f - (-surge / 4f).coerceIn(0f, 1f) * 0.25f - pitch * 6f else -0.6f - pitch * 2.5f) - pitchRate * (if (airborne) 0.8f else 3.2f)
         pitchRate += pTorque * dt; pitch = (pitch + pitchRate * dt).coerceIn(-0.35f, 0.45f)
         val rTorque = (fp - fst) * 0.16f + (yawRate * surge * 0.05f).coerceIn(-0.2f, 0.2f) * 6f - roll * 5f - rollRate * (if (airborne) 0.4f else 3.5f)
         rollRate += rTorque * dt; roll = (roll + rollRate * dt).coerceIn(-0.4f, 0.4f)
@@ -171,11 +229,28 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         impactCooldown -= dt
         world.posts(x, y, 8f, posts)
         world.piers(x, y, pierBoxes, pierPolys)
+        // heading is fixed for the whole collide (only x/y get pushed), so rotate the hull
+        // points once instead of in each of the four loops below, up to 6 iterations each
+        for (i in HULL.indices) { val p = HULL[i]; hullOff[i * 2] = p[0] * c - p[1] * s; hullOff[i * 2 + 1] = p[0] * s + p[1] * c }
+        // pier polygons had no bounding-box reject at all: every polygon x 10 hull points x
+        // edges, every iteration. One bbox scan per polygon here pays for itself immediately.
+        if (pierBox4.size < pierPolys.size * 4) pierBox4 = FloatArray(pierPolys.size * 4)
+        for (pi in pierPolys.indices) {
+            val poly = pierPolys[pi]; var mnx = Float.MAX_VALUE; var mny = Float.MAX_VALUE; var mxx = -Float.MAX_VALUE; var mxy = -Float.MAX_VALUE
+            var vi = 0
+            while (vi < poly.size) {
+                if (poly[vi] < mnx) mnx = poly[vi]; if (poly[vi] > mxx) mxx = poly[vi]
+                if (poly[vi + 1] < mny) mny = poly[vi + 1]; if (poly[vi + 1] > mxy) mxy = poly[vi + 1]
+                vi += 2
+            }
+            pierBox4[pi * 4] = mnx; pierBox4[pi * 4 + 1] = mny; pierBox4[pi * 4 + 2] = mxx; pierBox4[pi * 4 + 3] = mxy
+        }
         for (iter in 0 until 6) {
             var iterKind = 0
             var pushX = 0f; var pushY = 0f; var deepest = 0f
-            for (p in HULL) {
-                val wx = x + p[0] * c - p[1] * s; val wy = y + p[0] * s + p[1] * c
+            for (hi in HULL.indices) {
+                val p = HULL[hi]
+                val wx = x + hullOff[hi * 2]; val wy = y + hullOff[hi * 2 + 1]
                 val sol = world.solid(wx, wy)
                 if (sol > 0.5f) {
                     var (gx, gy) = world.toWater(wx, wy)
@@ -186,21 +261,27 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     if (depth > deepest) { deepest = depth; iterKind = 1; deepLX = p[0]; deepLY = p[1] }
                 }
             }
-            for (pp in posts) for (p in HULL) {
-                val wx = x + p[0] * c - p[1] * s; val wy = y + p[0] * s + p[1] * c
+            for (pp in posts) for (hi in HULL.indices) {
+                val p = HULL[hi]
+                val wx = x + hullOff[hi * 2]; val wy = y + hullOff[hi * 2 + 1]
                 val dx = wx - pp[0]; val dy = wy - pp[1]; val d = hypot(dx, dy)
                 if (d < 0.75f && d > 1e-4f) { pushX += dx / d * (0.75f - d); pushY += dy / d * (0.75f - d); if (0.75f - d > deepest) { deepest = 0.75f - d; iterKind = 4; deepLX = p[0]; deepLY = p[1] } }      // 4: a pole in the water (bricola / palina)
             }
             // oriented boxes: vaporetto pontoons and gangways, then line piers
             val npcList = Obstacles.npc
-            for (list in arrayOf(Obstacles.stops, pierBoxes, Obstacles.boats, Obstacles.moored, npcList, Obstacles.bridges, Obstacles.landmarkBridges)) for (o in list) {
-                // bridge abutments and the low ends of the arches (the Rialto's too) are stone
-                val lk = if (list === Obstacles.boats) 3 else if (list === Obstacles.moored || list === npcList) o[5].toInt() else if (list === Obstacles.bridges || list === Obstacles.landmarkBridges) 1 else 2
-                // oriented box: x, y, rotation, half length, half width
+            obstacleLists[0] = Obstacles.stops; obstacleLists[1] = pierBoxes; obstacleLists[2] = Obstacles.boats
+            obstacleLists[3] = Obstacles.moored; obstacleLists[4] = npcList; obstacleLists[5] = Obstacles.bridges
+            obstacleLists[6] = Obstacles.landmarkBridges
+            for (list in obstacleLists) for (o in list!!) {
+                // oriented box: x, y, rotation, half length, half width (reject before anything else)
                 if (abs(o[0] - x) > o[3] + 9f || abs(o[1] - y) > o[3] + 9f) continue
+                // bridge abutments and the low ends of the arches (the Rialto's too) are stone
+                // a boat under way (NPC or another player): its material + 10, so the game can tell it from a moored one
+                val lk = if (list === Obstacles.boats) 3 else if (list === npcList) o[5].toInt() + 10 else if (list === Obstacles.moored) o[5].toInt() else if (list === Obstacles.bridges || list === Obstacles.landmarkBridges) 1 else 2
                 val oc = cos(o[2]); val os = sin(o[2])
-                for (p in HULL) {
-                    val wx = x + p[0] * c - p[1] * s; val wy = y + p[0] * s + p[1] * c
+                for (hi in HULL.indices) {
+                    val p = HULL[hi]
+                    val wx = x + hullOff[hi * 2]; val wy = y + hullOff[hi * 2 + 1]
                     val dx = wx - o[0]; val dy = wy - o[1]
                     val lx = dx * oc + dy * os; val ly = -dx * os + dy * oc
                     val px = o[3] - abs(lx); val py = o[4] - abs(ly)
@@ -210,10 +291,13 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                 }
             }
             // wooden docks drawn as areas: hull points inside the outline are pushed out through the nearest edge
-            for (poly in pierPolys) {
+            for (pi in pierPolys.indices) {
+                val poly = pierPolys[pi]
+                // whole polygon out of hull reach (9 m covers the longest hull offset): skip it
+                if (x + 9f < pierBox4[pi * 4] || x - 9f > pierBox4[pi * 4 + 2] || y + 9f < pierBox4[pi * 4 + 1] || y - 9f > pierBox4[pi * 4 + 3]) continue
                 val n = poly.size / 2
-                for (p in HULL) {
-                    val wx = x + p[0] * c - p[1] * s; val wy = y + p[0] * s + p[1] * c
+                for (hi in HULL.indices) {
+                    val wx = x + hullOff[hi * 2]; val wy = y + hullOff[hi * 2 + 1]
                     var inside = false; var j = n - 1
                     for (i in 0 until n) {
                         val xi = poly[i * 2]; val yi = poly[i * 2 + 1]; val xj = poly[j * 2]; val yj = poly[j * 2 + 1]

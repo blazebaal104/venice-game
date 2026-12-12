@@ -14,9 +14,9 @@ bridge_brick_m 162.11 -6890.91 -21.70 1.3988 1.0000 1.2231
 bridge_brick_l 25.73 -6546.35 -125.90 0.9484 1.0000 0.9687
 bridge_irongate_l 73.53 -6601.90 37.49 0.8224 1.0000 0.8893
 bridge_castiron -627.09 -5731.98 -82.34 1.2375 1.0000 1.1364
-bridge_castiron 1104.60 -4741.62 -117.71 1.1658 1.0000 1.0964
-bridge_brick_m 1099.36 -4739.03 60.49 1.1900 1.0000 1.1100
-bridge_brick_l 1094.41 -4736.62 -120.61 1.0670 1.0000 1.0397
+# merged into the bridge on line 18 (parallel OSM way of the same bridge): bridge_castiron 1104.60 -4741.62 -117.71 1.1658 1.0000 1.0964
+# merged into the bridge on line 18 (parallel OSM way of the same bridge): bridge_brick_m 1099.36 -4739.03 60.49 1.1900 1.0000 1.1100
+bridge_brick_l 1099.26 -4739.49 -120.61 1.0670 1.5000 1.0397
 # removed, bridge inside another bridge (same spot as the iron bridge on line 20): bridge_brick_l 1393.19 -4215.69 -118.22 0.8987 1.0000 0.9379
 bridge_castiron 1390.78 -4215.37 61.05 1.0878 1.0000 1.0518
 bridge_bowstring -2254.56 -915.12 156.59 1.0652 0.7000 1.0000
@@ -70,43 +70,43 @@ bridge_timber_z -1488.08 431.28 -168.52 1.1139 0.8000 1.0000
 bridge_balustrade_l -1499.00 515.01 -174.68 1.2247 1.0000 1.1293
 bridge_balustrade_l -1477.66 -75.73 129.08 0.7898 1.0000 0.8680
 bridge_castiron -1627.49 130.57 15.63 0.8160 1.0000 0.8852
-bridge_girder_a -1912.65 428.82 -91.69 0.8506 0.7778 1.0000
-bridge_girder_m -1912.65 428.82 -91.69 0.8506 0.7778 1.0000
-bridge_girder_m -1913.25 408.42 -91.69 0.8506 0.7778 1.0000
-bridge_girder_z -1913.25 408.42 -91.69 0.8506 0.7778 1.0000
+bridge_girder_a -1910.74 428.76 -91.69 0.8506 1.2020 1.0000
+bridge_girder_m -1910.74 428.76 -91.69 0.8506 1.2020 1.0000
+bridge_girder_m -1911.34 408.36 -91.69 0.8506 1.2020 1.0000
+bridge_girder_z -1911.34 408.36 -91.69 0.8506 1.2020 1.0000
 bridge_brick_l -1450.74 161.96 -166.12 0.9350 0.7143 0.9605
 bridge_castiron -1510.76 353.44 82.99 0.8382 1.0000 0.8995
 bridge_noparapet -1728.32 275.53 -72.62 1.3101 1.0000 1.1759
 # removed by the map audit (vaporetto gangway tagged as a bridge in OSM): bridge_stucco_s -1792.22 541.36 55.01 1.1111 1.0000 1.0653
 # removed by the map audit (no water under it): bridge_irongate -1684.19 577.18 -27.60 1.0434 0.9459 1.0258
-bridge_bowstring -1907.56 424.39 -92.96 1.4725 0.7000 1.0000
+# merged into the bridge on line 72 (parallel OSM way of the same bridge): bridge_bowstring -1907.56 424.39 -92.96 1.4725 0.7000 1.0000
 # removed, bridge inside another bridge (runs inside the Libertà ramps (lines 101-105)): bridge_irongate_l -1744.29 615.32 130.88 1.4391 1.0000 1.2201
-bridge_ribbon_a -1868.36 556.81 68.33 0.9533 0.6250 1.0000
-bridge_ribbon_m -1868.36 556.81 68.33 0.9533 0.6250 1.0000
-bridge_ribbon_m -1862.02 572.76 68.33 0.9533 0.6250 1.0000
-bridge_ribbon_m -1855.69 588.71 68.33 0.9533 0.6250 1.0000
-bridge_ribbon_m -1849.35 604.65 68.33 0.9533 0.6250 1.0000
-bridge_ribbon_m -1843.02 620.60 68.33 0.9533 0.6250 1.0000
-bridge_ribbon_m -1836.68 636.55 68.33 0.9533 0.6250 1.0000
-bridge_ribbon_m -1830.35 652.49 68.33 0.9533 0.6250 1.0000
-bridge_ribbon_m -1824.01 668.44 68.33 0.9533 0.6250 1.0000
-bridge_ribbon_z -1824.01 668.44 68.33 0.9533 0.6250 1.0000
-bridge_ribbon_a -1865.80 586.80 68.57 1.0021 0.6250 1.0000
-bridge_ribbon_m -1865.80 586.80 68.57 1.0021 0.6250 1.0000
-bridge_ribbon_m -1859.21 603.59 68.57 1.0021 0.6250 1.0000
-bridge_ribbon_m -1852.62 620.38 68.57 1.0021 0.6250 1.0000
-bridge_ribbon_m -1846.03 637.17 68.57 1.0021 0.6250 1.0000
-bridge_ribbon_m -1839.44 653.96 68.57 1.0021 0.6250 1.0000
-bridge_ribbon_m -1832.85 670.75 68.57 1.0021 0.6250 1.0000
-bridge_ribbon_z -1832.85 670.75 68.57 1.0021 0.6250 1.0000
-bridge_liberta_a -1738.42 629.31 129.37 1.2043 0.3636 1.0000
-bridge_liberta_z -1729.26 618.13 129.37 1.2043 0.3636 1.0000
-bridge_liberta_a -1735.98 612.58 -50.00 1.2215 0.3636 1.0000
-bridge_liberta_z -1745.40 623.80 -50.00 1.2215 0.3636 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_a -1868.36 556.81 68.33 0.9533 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1868.36 556.81 68.33 0.9533 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1862.02 572.76 68.33 0.9533 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1855.69 588.71 68.33 0.9533 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1849.35 604.65 68.33 0.9533 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1843.02 620.60 68.33 0.9533 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1836.68 636.55 68.33 0.9533 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1830.35 652.49 68.33 0.9533 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1824.01 668.44 68.33 0.9533 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_z -1824.01 668.44 68.33 0.9533 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_a -1865.80 586.80 68.57 1.0021 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1865.80 586.80 68.57 1.0021 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1859.21 603.59 68.57 1.0021 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1852.62 620.38 68.57 1.0021 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1846.03 637.17 68.57 1.0021 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1839.44 653.96 68.57 1.0021 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_m -1832.85 670.75 68.57 1.0021 0.6250 1.0000
+# merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_z -1832.85 670.75 68.57 1.0021 0.6250 1.0000
+# merged into the bridge on line 103 (parallel OSM way of the same bridge): bridge_liberta_a -1738.42 629.31 129.37 1.2043 0.3636 1.0000
+# merged into the bridge on line 103 (parallel OSM way of the same bridge): bridge_liberta_z -1729.26 618.13 129.37 1.2043 0.3636 1.0000
+bridge_liberta_a -1732.61 615.41 -50.00 1.2215 0.7637 1.0000
+bridge_liberta_z -1742.03 626.63 -50.00 1.2215 0.7637 1.0000
 bridge_irongate_l -1713.46 640.15 115.54 1.1130 1.0000 1.0339
-bridge_girder_a -1825.47 676.29 -110.38 0.7953 0.7778 1.0000
-bridge_girder_m -1825.47 676.29 -110.38 0.7953 0.7778 1.0000
-bridge_girder_z -1825.47 676.29 -110.38 0.7953 0.7778 1.0000
+bridge_girder_a -1826.91 676.82 -110.38 0.7953 1.1741 1.0000
+bridge_girder_m -1826.91 676.82 -110.38 0.7953 1.1741 1.0000
+bridge_girder_z -1826.91 676.82 -110.38 0.7953 1.1741 1.0000
 # removed, bridge inside another bridge (runs inside the Libertà ramps (lines 101-105)): bridge_irongate_l -1731.45 625.60 -49.42 1.3957 1.0000 1.1980
 bridge_irongate_l -1257.36 -896.52 -18.63 0.7849 1.0000 0.8647
 bridge_brick_l -1028.64 -1048.41 153.93 1.2801 1.0000 1.1597
@@ -181,8 +181,8 @@ bridge_stucco -1075.80 255.82 61.09 1.4029 1.0000 1.2252
 bridge_brick -1025.45 558.93 47.35 1.3000 1.0000 1.0380
 bridge_castiron -1409.01 343.11 -98.21 0.8061 1.0000 0.8787
 bridge_brick -1249.14 478.88 166.40 1.3714 1.0000 1.1281
-bridge_stucco -1014.00 222.71 -118.71 1.1000 1.0000 0.8805
-bridge_stucco_s -1010.86 220.65 -120.29 1.4524 1.0000 1.0357
+bridge_stucco -1012.42 221.85 -118.71 1.1000 1.5000 0.8805
+# merged into the bridge on line 183 (parallel OSM way of the same bridge): bridge_stucco_s -1010.86 220.65 -120.29 1.4524 1.0000 1.0357
 bridge_stucco -1256.23 451.21 -10.20 0.9832 1.0000 0.9899
 bridge_brick_l -859.80 476.76 47.86 1.3011 1.0000 1.1711
 bridge_stucco_m -748.73 518.02 -31.25 1.2191 1.0000 1.1262
@@ -343,7 +343,7 @@ bridge_balustrade_l 422.31 244.29 1.92 0.8542 1.0000 0.9098
 bridge_brick_l 532.05 470.78 160.57 1.0921 1.0000 1.0543
 bridge_irongate_l 121.62 112.85 -44.09 1.2216 1.0000 1.1276
 bridge_castiron 246.80 486.16 50.98 1.1143 1.0000 0.9842
-bridge_brick_m 150.31 280.47 -68.58 1.0169 1.0000 1.0101
+bridge_brick_m 152.53 281.34 -68.58 1.0169 1.5000 1.0101
 bridge_balustrade 520.78 81.77 -11.30 1.3734 1.0000 1.2097
 bridge_irongate 332.23 245.64 -164.21 1.0924 1.0000 1.0544
 bridge_castiron 532.51 240.16 1.05 1.2097 1.0000 1.1210
@@ -364,7 +364,7 @@ bridge_timber_m 262.37 -14.00 -172.77 0.8976 0.8000 1.0000
 bridge_timber_m 251.68 -15.36 -172.77 0.8976 0.8000 1.0000
 bridge_timber_z 251.68 -15.36 -172.77 0.8976 0.8000 1.0000
 bridge_brick 132.74 283.77 -163.65 1.4429 1.0000 1.1005
-bridge_balustrade 154.12 283.53 -65.51 1.0667 1.0000 0.9240
+# merged into the bridge on line 345 (parallel OSM way of the same bridge): bridge_balustrade 154.12 283.53 -65.51 1.0667 1.0000 0.9240
 bridge_noparapet 184.72 309.29 -44.08 1.1375 1.0000 0.9404
 bridge_balustrade 197.62 324.64 -40.02 1.0111 1.0000 0.8764
 bridge_stucco 190.18 316.08 -44.61 1.5167 1.0000 1.1449
@@ -655,44 +655,44 @@ bridge_ribbon_m -4585.59 3325.98 137.95 0.9981 0.7812 1.0000
 bridge_ribbon_z -4585.59 3325.98 137.95 0.9981 0.7812 1.0000
 bridge_irongate_l -1430.56 1289.02 44.64 1.3739 1.0000 1.0618
 bridge_brick_l -1425.88 1080.61 -31.37 1.1129 1.0000 1.0663
-bridge_girder_a -2122.07 783.30 142.12 0.9765 0.7778 1.0000
-bridge_girder_m -2122.07 783.30 142.12 0.9765 0.7778 1.0000
-bridge_girder_m -2140.56 797.69 142.12 0.9765 0.7778 1.0000
-bridge_girder_m -2159.06 812.08 142.12 0.9765 0.7778 1.0000
-bridge_girder_m -2177.56 826.47 142.12 0.9765 0.7778 1.0000
-bridge_girder_m -2196.05 840.86 142.12 0.9765 0.7778 1.0000
-bridge_girder_m -2214.55 855.25 142.12 0.9765 0.7778 1.0000
-bridge_girder_m -2233.05 869.64 142.12 0.9765 0.7778 1.0000
-bridge_girder_z -2233.05 869.64 142.12 0.9765 0.7778 1.0000
-bridge_girder_a -2238.28 863.12 -37.98 0.9765 0.7778 1.0000
-bridge_girder_m -2238.28 863.12 -37.98 0.9765 0.7778 1.0000
-bridge_girder_m -2219.81 848.69 -37.98 0.9765 0.7778 1.0000
-bridge_girder_m -2201.33 834.27 -37.98 0.9765 0.7778 1.0000
-bridge_girder_m -2182.86 819.85 -37.98 0.9765 0.7778 1.0000
-bridge_girder_m -2164.39 805.43 -37.98 0.9765 0.7778 1.0000
-bridge_girder_m -2145.92 791.00 -37.98 0.9765 0.7778 1.0000
-bridge_girder_m -2127.45 776.58 -37.98 0.9765 0.7778 1.0000
-bridge_girder_z -2127.45 776.58 -37.98 0.9765 0.7778 1.0000
-bridge_ribbon_a -2238.02 855.94 -37.94 1.0416 0.6250 1.0000
-bridge_ribbon_m -2238.02 855.94 -37.94 1.0416 0.6250 1.0000
-bridge_ribbon_m -2223.23 844.41 -37.94 1.0416 0.6250 1.0000
-bridge_ribbon_m -2208.44 832.89 -37.94 1.0416 0.6250 1.0000
-bridge_ribbon_m -2193.66 821.36 -37.94 1.0416 0.6250 1.0000
-bridge_ribbon_m -2178.87 809.83 -37.94 1.0416 0.6250 1.0000
-bridge_ribbon_m -2164.08 798.31 -37.94 1.0416 0.6250 1.0000
-bridge_ribbon_m -2149.29 786.78 -37.94 1.0416 0.6250 1.0000
-bridge_ribbon_m -2134.51 775.25 -37.94 1.0416 0.6250 1.0000
-bridge_ribbon_z -2134.51 775.25 -37.94 1.0416 0.6250 1.0000
-bridge_ribbon_a -2122.78 789.91 142.06 1.0416 0.7812 1.0000
-bridge_ribbon_m -2122.78 789.91 142.06 1.0416 0.7812 1.0000
-bridge_ribbon_m -2137.56 801.44 142.06 1.0416 0.7812 1.0000
-bridge_ribbon_m -2152.35 812.97 142.06 1.0416 0.7812 1.0000
-bridge_ribbon_m -2167.14 824.49 142.06 1.0416 0.7812 1.0000
-bridge_ribbon_m -2181.93 836.02 142.06 1.0416 0.7812 1.0000
-bridge_ribbon_m -2196.71 847.55 142.06 1.0416 0.7812 1.0000
-bridge_ribbon_m -2211.50 859.07 142.06 1.0416 0.7812 1.0000
-bridge_ribbon_m -2226.29 870.60 142.06 1.0416 0.7812 1.0000
-bridge_ribbon_z -2226.29 870.60 142.06 1.0416 0.7812 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_a -2122.07 783.30 142.12 0.9765 0.7778 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_m -2122.07 783.30 142.12 0.9765 0.7778 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_m -2140.56 797.69 142.12 0.9765 0.7778 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_m -2159.06 812.08 142.12 0.9765 0.7778 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_m -2177.56 826.47 142.12 0.9765 0.7778 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_m -2196.05 840.86 142.12 0.9765 0.7778 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_m -2214.55 855.25 142.12 0.9765 0.7778 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_m -2233.05 869.64 142.12 0.9765 0.7778 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_z -2233.05 869.64 142.12 0.9765 0.7778 1.0000
+bridge_girder_a -2235.78 866.33 -37.98 0.9765 1.4000 1.0000
+bridge_girder_m -2235.78 866.33 -37.98 0.9765 1.4000 1.0000
+bridge_girder_m -2217.31 851.90 -37.98 0.9765 1.4000 1.0000
+bridge_girder_m -2198.83 837.48 -37.98 0.9765 1.4000 1.0000
+bridge_girder_m -2180.36 823.06 -37.98 0.9765 1.4000 1.0000
+bridge_girder_m -2161.89 808.64 -37.98 0.9765 1.4000 1.0000
+bridge_girder_m -2143.42 794.21 -37.98 0.9765 1.4000 1.0000
+bridge_girder_m -2124.95 779.79 -37.98 0.9765 1.4000 1.0000
+bridge_girder_z -2124.95 779.79 -37.98 0.9765 1.4000 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_a -2238.02 855.94 -37.94 1.0416 0.6250 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2238.02 855.94 -37.94 1.0416 0.6250 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2223.23 844.41 -37.94 1.0416 0.6250 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2208.44 832.89 -37.94 1.0416 0.6250 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2193.66 821.36 -37.94 1.0416 0.6250 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2178.87 809.83 -37.94 1.0416 0.6250 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2164.08 798.31 -37.94 1.0416 0.6250 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2149.29 786.78 -37.94 1.0416 0.6250 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2134.51 775.25 -37.94 1.0416 0.6250 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_z -2134.51 775.25 -37.94 1.0416 0.6250 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_a -2122.78 789.91 142.06 1.0416 0.7812 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2122.78 789.91 142.06 1.0416 0.7812 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2137.56 801.44 142.06 1.0416 0.7812 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2152.35 812.97 142.06 1.0416 0.7812 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2167.14 824.49 142.06 1.0416 0.7812 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2181.93 836.02 142.06 1.0416 0.7812 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2196.71 847.55 142.06 1.0416 0.7812 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2211.50 859.07 142.06 1.0416 0.7812 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2226.29 870.60 142.06 1.0416 0.7812 1.0000
+# merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_z -2226.29 870.60 142.06 1.0416 0.7812 1.0000
 bridge_ribbon_a -2108.64 816.62 102.52 1.0344 0.7812 1.0000
 bridge_ribbon_m -2108.64 816.62 102.52 1.0344 0.7812 1.0000
 bridge_ribbon_m -2112.67 834.79 102.52 1.0344 0.7812 1.0000
@@ -714,21 +714,21 @@ bridge_girder_m -1835.14 892.72 -80.72 0.9365 0.7778 1.0000
 bridge_girder_m -1831.52 870.54 -80.72 0.9365 0.7778 1.0000
 bridge_girder_z -1831.52 870.54 -80.72 0.9365 0.7778 1.0000
 bridge_castiron -1508.27 1232.63 138.51 1.0677 1.0000 1.0401
-bridge_bowstring -1867.85 912.59 -87.32 1.5807 0.7000 1.0000
-bridge_liberta_a -1863.61 936.42 -87.19 1.0100 0.3636 1.0000
-bridge_liberta_m -1863.61 936.42 -87.19 1.0100 0.3636 1.0000
-bridge_liberta_m -1863.01 924.31 -87.19 1.0100 0.3636 1.0000
-bridge_liberta_m -1862.42 912.21 -87.19 1.0100 0.3636 1.0000
-bridge_liberta_m -1861.82 900.10 -87.19 1.0100 0.3636 1.0000
-bridge_liberta_m -1861.23 887.99 -87.19 1.0100 0.3636 1.0000
-bridge_liberta_z -1861.23 887.99 -87.19 1.0100 0.3636 1.0000
-bridge_liberta_a -1852.81 889.11 93.79 1.0561 0.3636 1.0000
-bridge_liberta_m -1852.81 889.11 93.79 1.0561 0.3636 1.0000
-bridge_liberta_m -1853.65 901.75 93.79 1.0561 0.3636 1.0000
-bridge_liberta_m -1854.49 914.40 93.79 1.0561 0.3636 1.0000
-bridge_liberta_m -1855.32 927.04 93.79 1.0561 0.3636 1.0000
-bridge_liberta_m -1856.16 939.69 93.79 1.0561 0.3636 1.0000
-bridge_liberta_z -1856.16 939.69 93.79 1.0561 0.3636 1.0000
+# merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_bowstring -1867.85 912.59 -87.32 1.5807 0.7000 1.0000
+# merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_a -1863.61 936.42 -87.19 1.0100 0.3636 1.0000
+# merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_m -1863.61 936.42 -87.19 1.0100 0.3636 1.0000
+# merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_m -1863.01 924.31 -87.19 1.0100 0.3636 1.0000
+# merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_m -1862.42 912.21 -87.19 1.0100 0.3636 1.0000
+# merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_m -1861.82 900.10 -87.19 1.0100 0.3636 1.0000
+# merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_m -1861.23 887.99 -87.19 1.0100 0.3636 1.0000
+# merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_z -1861.23 887.99 -87.19 1.0100 0.3636 1.0000
+bridge_liberta_a -1858.57 888.73 93.79 1.0561 0.8888 1.0000
+bridge_liberta_m -1858.57 888.73 93.79 1.0561 0.8888 1.0000
+bridge_liberta_m -1859.41 901.37 93.79 1.0561 0.8888 1.0000
+bridge_liberta_m -1860.25 914.02 93.79 1.0561 0.8888 1.0000
+bridge_liberta_m -1861.08 926.66 93.79 1.0561 0.8888 1.0000
+bridge_liberta_m -1861.92 939.31 93.79 1.0561 0.8888 1.0000
+bridge_liberta_z -1861.92 939.31 93.79 1.0561 0.8888 1.0000
 bridge_noparapet -1537.94 993.66 57.79 1.5750 1.0000 1.2334
 bridge_irongate_l -1716.34 1163.03 -91.70 1.4826 1.0000 1.1982
 bridge_stucco_s -1616.20 1111.35 -44.44 1.2473 1.0000 1.1418

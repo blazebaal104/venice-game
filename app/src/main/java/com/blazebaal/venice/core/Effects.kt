@@ -39,22 +39,22 @@ class Effects {
         val thr = abs(throttle)
         // 0 = trimmed fully in (bow down), 1 = trimmed fully out (bow up)
         val tOut = ((b.trim + 1f) * 0.5f).coerceIn(0f, 1f)
-        if (!b.airborne && spd > 3f) {
+        if (!b.airborne && spd > 1.5f) {
             // bow spray: water peels off both chines, thrown out, up and back in thin sheets. Trimmed in, the bow is
             // buried and throws a lot of spray far forward; trimmed out, only the aft part of the hull is wet.
-            sprayAcc += dt * min(spd * 24f + abs(b.vz) * 60f, 700f) * (1.35f - 0.7f * tOut)
+            sprayAcc += dt * ((spd - 1.5f) / 5f).coerceIn(0f, 1f) * min(spd * 12f + abs(b.vz) * 40f, 350f) * (1.35f - 0.7f * tOut) * (1f - 0.8f * ((spd - 16f) / 14f).coerceIn(0f, 1f))   // flat out the bow is clear of the water: little spray
             // porpoising: every time the bow slams back down it throws a burst of white water
-            if (b.porpoise > 0.25f && b.pitchRate < -0.25f) sprayAcc += dt * 900f * b.porpoise
+            if (b.porpoise > 0.25f) sprayAcc += dt * 1400f * b.porpoise * b.slam
             while (sprayAcc > 1f) {
                 sprayAcc -= 1f
                 val side = if (rnd.nextBoolean()) 1f else -1f
                 val lx = Boat.HALF_LEN * (0.15f - 0.45f * tOut + r() * 0.5f); val ly = side * Boat.HALF_BEAM * (0.9f + r() * 0.15f)
                 val wx = b.x + lx * c - ly * s; val wy = b.y + lx * s + ly * c
                 val nx = -s * side; val ny = c * side
-                val outV = 1.0f + min(spd, 22f) * (0.12f + 0.16f * r())
+                val outV = 0.6f + min(spd, 10f) * (0.06f + 0.08f * r())        // two thin sheets close along the hull (at most ~1 beam out), not a snow of drops
                 val back = 0.35f + 0.35f * r()
                 val up = 0.8f + min(spd, 24f) * (0.08f + 0.12f * r())
-                emit(wx, wy, b.z + 0.05f, vx * back + nx * outV, vy * back + ny * outV, up, 0.5f + r() * 0.6f, 0.022f + r() * 0.045f)
+                emit(wx, wy, b.z + 0.05f, vx * back + nx * outV, vy * back + ny * outV, up * 0.7f, 0.3f + r() * 0.3f, 0.04f + r() * 0.05f)   // fewer, bigger drops that fall back within ~0.5 s
                 if (r() < 0.10f) emit(wx, wy, b.z + 0.2f, vx * 0.3f + nx * outV * 0.5f, vy * 0.3f + ny * outV * 0.5f, up * 0.5f, 1.0f + r(), 0.28f + r() * 0.2f)
             }
         }

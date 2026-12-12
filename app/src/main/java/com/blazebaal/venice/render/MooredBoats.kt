@@ -23,6 +23,52 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     /** boats under way driven by NPCs (core/NpcBoats): x, y, heading, variant, speed. Drawn with the same hulls,
      *  without their mooring lines and fenders, the outboard down */
     @Volatile var traffic: List<FloatArray> = emptyList()
+    /** the NPC ids of traffic, same order (for the damage that has to follow a boat under way) */
+    @Volatile var trafficIds: List<Int> = emptyList()
+
+    // ---- damage done to other boats: up to 6 marks each, in the boat's own coordinates (metres, waterline z = 0),
+    // drawn by the same per-pixel dent shading as the player's boat (crumpled hollow, creases, scratched paint)
+    private class Damage { val m = FloatArray(6 * 8); var n = 0 }
+    private val damage = HashMap<Long, Damage>()
+    private val dentA = FloatArray(6 * 4); private val dentB = FloatArray(6 * 4); private val invModel = FloatArray(16)
+    private fun keyOf(b: FloatArray, id: Int): Long = if (id >= 0) (1L shl 40) or id.toLong() else ((b[0] * 2f).roundToLong() shl 20) xor (b[1] * 2f).roundToLong()
+    /** The player hit a boat at world (wx, wy) going `speed` m/s; `along` +-1 is the way the scratches trail. The boat
+     *  nearest the point gets a mark where it was hit: a scratch for a knock, a dent (deeper with the speed) for a crash */
+    fun hit(wx: Float, wy: Float, speed: Float, along: Float) {
+        var best: FloatArray? = null; var bestId = -1; var bestD = 1e9f
+        val mv = traffic; val ids = trafficIds
+        for (bi in 0 until near.size + mv.size) {
+            val b = if (bi < near.size) near[bi] else mv[bi - near.size]
+            val v = catalog.variants.getOrNull(b[3].toInt()) ?: continue
+            val d = hypot(b[0] - wx, b[1] - wy) - v.len * 0.5f
+            if (d < bestD) { bestD = d; best = b; bestId = if (bi < near.size) -1 else ids.getOrElse(bi - near.size) { -1 } }
+        }
+        val b = best ?: return
+        if (bestD > 2.5f) return
+        val v = catalog.variants.getOrNull(b[3].toInt()) ?: return
+        val c = cos(b[2]); val sn = sin(b[2])
+        val dx = wx - b[0]; val dy = wy - b[1]
+        val lx = (c * dx + sn * dy).coerceIn(-v.len * 0.48f, v.len * 0.48f)
+        val ly = (-sn * dx + c * dy).let { if (it >= 0f) v.beam * 0.5f else -v.beam * 0.5f }
+        val dmg = damage.getOrPut(keyOf(b, bestId)) { Damage() }
+        val k = if (dmg.n < 6) dmg.n++ else { System.arraycopy(dmg.m, 8, dmg.m, 0, 5 * 8); 5 }
+        val depth = if (speed > 5f) min(0.14f, 0.03f + speed * 0.008f) else 0.012f
+        val o = k * 8
+        dmg.m[o] = lx; dmg.m[o + 1] = ly; dmg.m[o + 2] = 0.35f; dmg.m[o + 3] = if (depth > 0.03f) 0.25f + depth * 1.8f else 0f
+        dmg.m[o + 4] = depth; dmg.m[o + 5] = (lx * 13.1f + ly * 7.7f + k) % 6.283f; dmg.m[o + 6] = 0.4f + depth * 4f + speed * 0.06f; dmg.m[o + 7] = along
+        if (damage.size > 120) damage.remove(damage.keys.first())
+    }
+    private var dentSet = false
+    /** the damage setting (set by the game; the map editor shares this class and has no settings) */
+    @Volatile var damageOn = true
+    private fun dentUniforms(p: Program, b: FloatArray, id: Int) {
+        val dmg = if (damage.isEmpty() || !damageOn) null else damage[keyOf(b, id)]
+        if (dmg == null || dmg.n == 0) { if (dentSet) { p.i("uDentN", 0); dentSet = false }; return }
+        for (k in 0 until dmg.n) for (j in 0 until 4) { dentA[k * 4 + j] = dmg.m[k * 8 + j]; dentB[k * 4 + j] = dmg.m[k * 8 + 4 + j] }
+        p.i("uDentN", dmg.n); glUniform4fv(p.loc("uDent"), dmg.n, dentA, 0); glUniform4fv(p.loc("uDentB"), dmg.n, dentB, 0)
+        val inv = Mat4.invert(model); System.arraycopy(inv, 0, invModel, 0, 16); p.mat4("uDentInv", invModel)
+        dentSet = true
+    }
     private val movingKits = object : LinkedHashMap<Int, Mesh>(16, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, Mesh>): Boolean { if (size > 24) { e.value.release(); return true }; return false }
     }
@@ -30,11 +76,16 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         movingKits[v.id]?.let { return it }
         val parts = v.parts.filter { !it.name.startsWith("line_") && !it.name.startsWith("fender_") && !it.name.startsWith("cover_") }
             .map { if (it.name.startsWith("ob_")) BoatCatalog.Part(it.name, it.x, it.y, it.z, it.yaw, 0f) else it }
-        val d = BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts), { data(it) })
+        val d = BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts, v.model), { data(it) })
         if (d.isEmpty()) return null
         return Mesh(d).also { movingKits[v.id] = it }
     }
     var decals = 0; private set
+    private val people = HashMap<String, Mesh?>()
+    private val decks = HashMap<String, Mesh?>()
+    /** the boats drawn in the main pass this frame (model matrix, hull) for the water lids (drawLids) */
+    private val lidModels = ArrayList<FloatArray>(); private val lidBases = ArrayList<String>(); private var lidN = 0
+    private val riderLocal = FloatArray(16); private val riderModel = FloatArray(16)
     private val tilePlaces = HashMap<Long, List<FloatArray>>()
     /** boats within reach this frame: x, y, heading, variant */
     private val near = ArrayList<FloatArray>()
@@ -49,14 +100,18 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private fun meshOf(map: HashMap<String, Mesh?>, name: String): Mesh? {
         map[name]?.let { return it }
         if (name in missing) return null            // a part that isn't there is looked up once, not every frame
-        val m = data(name)?.let { Mesh(it) }
+        // whole meshes (hulls, lids, people) go straight to the GPU: no copy of them kept on the heap (the taxi's hull
+        // alone is ~6 MB of floats); only the small parts merged into the kits stay cached (dataOnce)
+        val m = (partData[name] ?: readPart(name))?.let { Mesh(it) }
         if (m == null) missing.add(name) else map[name] = m
         return m
     }
+    private fun readPart(name: String): FloatArray? =
+        try { DataInputStream(InflaterInputStream(ctx.assets.open("boats/parts/$name.mesh")).buffered(1 shl 15)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } } } catch (e: Exception) { null }
     private fun dataOnce(name: String): FloatArray? {
         partData[name]?.let { return it }
         if (name in missing) return null
-        val d = try { DataInputStream(InflaterInputStream(ctx.assets.open("boats/parts/$name.mesh")).buffered(1 shl 15)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } } } catch (e: Exception) { null }
+        val d = readPart(name)
         if (d == null) missing.add(name) else partData[name] = d
         return d
     }
@@ -110,6 +165,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     fun draw(p: Program, cx: Float, cy: Float, time: Float, waveAmp: Float, maxDist: Float, lodDist: Float, reflection: Boolean,
              visible: (Float, Float, Float) -> Boolean) {
         val moving = traffic
+        trafficIdsNow = trafficIds
         if (near.isEmpty() && moving.isEmpty()) return
         glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, decals); p.i("uSign", 8)
         glUniform4f(p.loc("uSignRect"), 0f, 0f, 1f, 1f)
@@ -120,6 +176,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         var built = 0
         var lastPaint: FloatArray? = null
         val maxD2 = maxDist * maxDist
+        if (!reflection) lidN = 0
         for (bi in 0 until near.size + moving.size) {
             val b = if (bi < near.size) near[bi] else moving[bi - near.size]
             val under = b.size > 4                     // under way (NPC traffic), not tied up
@@ -134,10 +191,11 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             pose(b, v, time, waveAmp)
             if (lastPaint !== v.paint) { for (i in 0 until 24) paint[i] = v.paint[i]; glUniform4fv(loc, 6, paint, 0); lastPaint = v.paint }
             p.mat4("uModel", model)
+            if (!reflection) dentUniforms(p, b, if (under) trafficIdsNow.getOrElse(bi - near.size) { -1 } else -1)
             // 1 = all full detail, 0 = all the light version; in between, both drawn on complementary pixels
             val f = if (reflection) 0f else ((lodDist + band - d) / band).coerceIn(0f, 1f)
             if (f > 0f) {
-                val hh = hullFor(v.base)
+                val hh = hullFor(v.model)
                 val full = hh.full
                 if (full != null) {
                     glUniform1f(ditherLoc, if (f < 1f) f else 0f)
@@ -147,13 +205,57 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             }
             if (f < 1f) {
                 glUniform1f(ditherLoc, if (f > 0f) -f else 0f)
-                val hh = hullFor(v.base)
+                val hh = hullFor(v.model)
                 hh.lod?.draw()
                 if (v.covered && !under) hh.cover?.draw()
+            }
+            // the water lid (see drawLids): only open boats near enough for the water to show inside
+            if (!reflection && !(v.covered && !under) && d < 160f) {
+                if (lidN == lidModels.size) { lidModels.add(FloatArray(16)); lidBases.add("") }
+                System.arraycopy(model, 0, lidModels[lidN], 0, 16); lidBases[lidN] = v.model; lidN++
+            }
+            // the people aboard a boat under way (simple bodies; paint slots A shirt, B trousers, C skin, D hair)
+            if (under && b.size > 6 && d < lodDist * 2.2f) {
+                glUniform1f(ditherLoc, 0f)
+                val nr = b[5].toInt()
+                for (k in 0 until nr) {
+                    val o = 6 + k * NpcBoats.RIDER_F
+                    if (o + NpcBoats.RIDER_F > b.size) break
+                    val mesh = meshOf(people, if (b[o] > 0.5f) "person_stand" else "person_sit") ?: continue
+                    for (j in 0 until 4) {
+                        val c = b[o + 5 + j].toInt(); val q = j * 4
+                        paint[q] = -1.15f; paint[q + 1] = srgb((c shr 16) and 255); paint[q + 2] = srgb((c shr 8) and 255); paint[q + 3] = srgb(c and 255)
+                    }
+                    glUniform4fv(loc, 6, paint, 0)
+                    val cy = cos(b[o + 4]); val sy = sin(b[o + 4])
+                    riderLocal.fill(0f); riderLocal[0] = cy; riderLocal[1] = sy; riderLocal[4] = -sy; riderLocal[5] = cy; riderLocal[10] = 1f; riderLocal[15] = 1f
+                    riderLocal[12] = b[o + 1]; riderLocal[13] = b[o + 2]; riderLocal[14] = b[o + 3]
+                    Mat4.mul(model, riderLocal, riderModel)
+                    p.mat4("uModel", riderModel)
+                    mesh.draw()
+                }
+                lastPaint = null                       // the boat's paint is no longer the one set
             }
         }
         glUniform1f(ditherLoc, 0f)
         p.f("uPaintOn", 0f)
+        if (dentSet) { p.i("uDentN", 0); dentSet = false }
+    }
+    private var trafficIdsNow: List<Int> = emptyList()
+
+    private fun smoothstep(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
+    private fun srgb(c: Int): Float = (c / 255f).pow(2.2f)
+
+    /** An invisible lid over every open boat drawn this frame, into the depth buffer only, between the boats and the
+     *  water: the water (flat, or a wave rising) never shows inside a hull. Any program with uModel (generic) */
+    fun drawLids(p: Program) {
+        if (lidN == 0) return
+        glColorMask(false, false, false, false)
+        for (i in 0 until lidN) {
+            val m = meshOf(decks, "deck_${lidBases[i]}") ?: continue
+            p.mat4("uModel", lidModels[i]); m.draw()
+        }
+        glColorMask(true, true, true, true)
     }
 
     /** riding at its lines: heave with the waves, a little roll and pitch, a slow yaw swing */
@@ -164,11 +266,31 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val hb = Waves.height(x + cos(b[2]) * v.len * 0.4f, y + sin(b[2]) * v.len * 0.4f, time, amp)
         val hs = Waves.height(x - sin(b[2]) * v.beam * 0.5f, y + cos(b[2]) * v.beam * 0.5f, time, amp)
         val light = 1f / (1f + v.len * 0.12f)
-        val z = h0 * 0.85f + 0.012f * sin(time * 1.1f + ph)
-        val pitch = ((hb - h0) / (v.len * 0.4f)) * 0.6f + 0.004f * sin(time * 0.9f + ph) * light +
-            (if (b.size > 4) (b[4] * 0.008f).coerceIn(-0.02f, 0.07f) else 0f)      // under way: the bow lifts with speed
-        val roll = ((hs - h0) / (v.beam * 0.5f)) * 0.5f + 0.012f * sin(time * 1.3f + ph * 1.7f) * light
-        val yaw = b[2] + 0.012f * sin(time * 0.21f + ph)
+        val under = b.size > 4
+        // under way: a planing hull lifts its bow as it speeds up and rides up highest flat out; a work boat
+        // (displacement hull) only squats a little. No swinging at the lines, a steadier ride
+        var lift = 0f; var rise = 0f
+        if (under) {
+            val sp = b[4]; val top = NpcBoats.top(v.base)
+            val planing = top > 8f
+            val f = (sp / top).coerceIn(0f, 1.2f)
+            // 10 deg (taxi) .. 13 deg flat out, pivoting on the transom (the centre rises so the stern stays at the water)
+            // taxis (heavy, 10 m) top out at 10 deg, the lighter planing hulls at ~13
+            val maxLift = if (v.base == "taxi") 0.145f else 0.20f
+            lift = if (planing) 0.03f * smoothstep(0.1f, 0.35f, f) + maxLift * smoothstep(0.5f, 1f, f) else 0.025f * f
+            rise = if (planing) 0.08f * smoothstep(0.4f, 1f, f) + sin(lift) * v.len * 0.38f else 0f
+        }
+        // under way a hull is long next to the short chop: it rides the average of the water along its length, and only
+        // part of that (heavy, fast hulls don't bounce on every ripple)
+        val hz = if (under) {
+            var acc = 0f
+            for (k in -2..2) acc += Waves.height(x + cos(b[2]) * v.len * 0.2f * k, y + sin(b[2]) * v.len * 0.2f * k, time, amp)
+            acc / 5f * 0.55f
+        } else h0
+        val z = hz + rise + (if (under) 0f else 0.012f * sin(time * 1.1f + ph))
+        val pitch = ((hb - h0) / (v.len * 0.4f)) * (if (under) 0.12f else 0.6f) + (if (under) 0f else 0.004f * sin(time * 0.9f + ph) * light) + lift
+        val roll = ((hs - h0) / (v.beam * 0.5f)) * (if (under) 0.14f else 0.5f) + (if (under) 0f else 0.012f * sin(time * 1.3f + ph * 1.7f) * light)
+        val yaw = b[2] + (if (under) 0f else 0.012f * sin(time * 0.21f + ph))
         val cy = cos(yaw); val sy = sin(yaw); val cp = cos(pitch); val sp = -sin(pitch); val cr = cos(roll); val sr = sin(roll)
         // R = Rz(yaw) * Ry(-pitch) * Rx(roll): bow up for positive pitch, port side up for positive roll
         val m00 = cp; val m01 = sp * sr; val m02 = sp * cr

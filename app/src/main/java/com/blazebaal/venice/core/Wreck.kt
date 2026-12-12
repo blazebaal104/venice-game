@@ -23,7 +23,7 @@ class Damage {
 
     /** how hard a hit is: m/s into it, softened for a glancing blow and for soft things (a moored boat) */
     fun severity(speed: Float, kind: Int, headOn: Float): Float {
-        val hardness = when (kind) { 5, 6, 7, 8 -> 0.55f; 4 -> 0.85f; 2 -> 0.9f; 3 -> 1.15f; else -> 1f }
+        val hardness = when (kind) { 5, 6, 7, 8 -> 0.55f; 15, 16, 17, 18 -> 0.7f; 4 -> 0.85f; 2 -> 0.9f; 3 -> 1.15f; else -> 1f }       // a boat under way hits back harder
         return speed * hardness * (0.5f + 0.5f * headOn.coerceIn(0f, 1f))
     }
     /** true when this hit counted (a real crash: about 25 km/h square into stone, more at an angle or into a soft

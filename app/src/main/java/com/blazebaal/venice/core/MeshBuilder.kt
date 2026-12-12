@@ -18,7 +18,8 @@ class MeshBuilder(initial: Int = 4096) {
     fun floats() = data.copyOf(count * STRIDE)
 
     fun v(px: Float, py: Float, pz: Float, nx: Float, ny: Float, nz: Float, u: Float, w: Float, a: Float, b: Float, c: Float, d: Float) {
-        if ((count + 1) * STRIDE > data.size) data = data.copyOf(data.size * 2)
+        // grows by half (not double): the big city tiles reached arrays of ~30 MB, hard to find in a busy heap
+        if ((count + 1) * STRIDE > data.size) data = data.copyOf(data.size + max(data.size / 2, STRIDE * 1024))
         var o = count * STRIDE
         data[o++] = px; data[o++] = py; data[o++] = pz; data[o++] = nx; data[o++] = ny; data[o++] = nz
         data[o++] = u; data[o++] = w; data[o++] = a; data[o++] = b; data[o++] = c; data[o] = d

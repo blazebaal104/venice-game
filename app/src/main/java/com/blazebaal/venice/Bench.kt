@@ -34,8 +34,6 @@ object Bench {
     private var phases = intArrayOf(60, 600)
     /** Settings the run changed, put back before they are saved */
     private var savedDamage = true
-    private var savedSimpleKnown = false
-    private var savedSimple = false
 
     /** draw calls / vertices this frame (counted by the Mesh helpers) */
     @JvmField var draws = 0
@@ -77,8 +75,11 @@ object Bench {
     }
 
     fun init(ctx: Context, i: Intent?) {
-        if (i == null || !i.hasExtra("bench_perf") && !i.hasExtra("bench_mode") && !i.hasExtra("bench_start")) return
+        SelfTest.on = i?.getBooleanExtra("bench_selftest", false) ?: false
+        SelfTest.background = i?.getBooleanExtra("bench_background", false) ?: false
+        if (i == null || !SelfTest.on && !i.hasExtra("bench_perf") && !i.hasExtra("bench_mode") && !i.hasExtra("bench_start")) return
         active = true
+        savedDamage = Settings.damage
         perf = i.getBooleanExtra("bench_perf", false)
         autostart = i.getBooleanExtra("bench_start", false)
         drive = i.getBooleanExtra("bench_drive", false)
@@ -102,13 +103,38 @@ object Bench {
         if (!active) return
         savedDamage = Settings.damage
         // a crash sequence (WASTED, respawn) would spoil the timing: no damage while the bench drives
-        if (drive) Settings.damage = false
+        if (drive) Settings.damage = false          // (SelfTest switches it on for its crashes)
         if ((mode == "simple" || mode == "real") && Settings.simple != (mode == "simple")) Settings.applyMode(mode == "simple")
         if (!hour.isNaN()) GameState.hourOverride = hour
     }
     /** Settings.save calls this first: the player's own damage setting is what gets saved */
-    fun beforeSave() { if (active && drive) Settings.damage = savedDamage }
-    fun afterSave() { if (active && drive) Settings.damage = false }
+    fun beforeSave() { if (drive && !SelfTest.on) { driveDamage = Settings.damage; Settings.damage = savedDamage } }
+    fun afterSave() { if (drive && !SelfTest.on) Settings.damage = driveDamage }
+    private var driveDamage = false
+
+    // ------------------------------------------------------------------ the player's own test ("Prova prestazioni")
+    /** a run started from the settings: 10 s to settle, 60 s measured, then the result goes to `phoneDone` (GL thread) */
+    @Volatile var phone = false; private set
+    private var phoneDone: ((org.json.JSONObject) -> Unit)? = null
+    private var last: org.json.JSONObject? = null
+
+    /** on the GL thread */
+    fun startPhone(ctx: Context, done: (org.json.JSONObject) -> Unit) {
+        if (active || phone) return
+        appCtx = ctx.applicationContext; phoneDone = done; last = null
+        savedDamage = Settings.damage; Settings.damage = false
+        phases = intArrayOf(10, 60); phIdx = 0; inGame = false; dlHead = 0; dlCount = 0; dropUntil = 0L
+        lastFrameEnd = 0L; secStart = 0L; secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secDraws = 0; secVerts = 0
+        tpDone = false; tries = 0; stillT = 0f; reverseT = 0f; steer = 0f; thr = 0f
+        GameState.clearWaypoint()
+        phone = true; drive = true; perf = true
+    }
+    /** finished, or the player opened a page: everything back as it was */
+    fun stopPhone() {
+        if (!phone) return
+        phone = false; perf = false; drive = false; phoneDone = null
+        Settings.damage = savedDamage; GameState.clearWaypoint(); Controls.lever = 0f
+    }
 
     // ------------------------------------------------------------------ autopilot (GL thread)
     private var legToAccademia = true
@@ -341,7 +367,10 @@ object Bench {
             Log.i(TAG, "  kverts/cat " + CATS.indices.joinToString(" ") { "${CATS[it]}=${catVerts[it] / ff / 1000}" })
             catVerts.fill(0)
             secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secVerts = 0; secStart = end
-            if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) { commit(Long.MAX_VALUE); summary(end); phIdx++; startPhase(end) }
+            if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) {
+                commit(Long.MAX_VALUE); summary(end); phIdx++; startPhase(end)
+                if (phone && phIdx >= phases.size) { val r = last; val f = phoneDone; stopPhone(); if (r != null) f?.invoke(r) }
+            }
         }
     }
     // ---- delay line (frames of the last 3 s, not yet in the phase statistics)
@@ -388,6 +417,9 @@ object Bench {
         var acc = 0L; var p99 = 100.0; val lim = (phN * 0.99).toLong()
         for (b in hist.indices) { acc += hist[b]; if (acc >= lim) { p99 = (b + 1) / 4.0; break } }
         val secs = (now - phStart) / 1e9
+        last = org.json.JSONObject().put("secs", secs.roundToInt()).put("fps", (phN * 10000.0 / max(1.0, phInt)).roundToInt() / 10.0).put("low1", (10000.0 / p99).roundToInt() / 10.0)
+            .put("cpuMs", (phCpu / phN * 100).roundToInt() / 100.0).put("hitches", hitchUp + hitchRt + hitchOther).put("hitchUpload", hitchUp).put("hitchRetarget", hitchRt)
+            .put("tempFrom", phT0Temp.toDouble()).put("tempTo", temp().toDouble()).put("thermal", thermal()).put("fpsTarget", Settings.fpsTarget).put("recoveries", phRecoveries)
         Log.i(TAG, String.format(java.util.Locale.US,
             "SUMMARY phase=%d secs=%.0f frames=%d avgfps=%.1f low1=%.1f p99=%.2fms cpu=%.2fms gpu=%s simple=%b temp=%.1f->%.1f therm=%d",
             phIdx, secs, phN, if (phInt > 0) phN * 1000.0 / phInt else 0.0, 1000.0 / p99, p99, phCpu / phN,

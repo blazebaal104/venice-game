@@ -25,6 +25,10 @@ object DayCycle {
     var dusk = 0f; private set
     /** share of the windows lit from inside (0 by day) */
     var windows = 0f; private set
+    /** share of the ground floors lit (shops, bars): all lit while they're open, a few bars late, almost none at 4 */
+    var shops = 0f; private set
+    /** a different choice of lit windows every night (the date) */
+    var nightSeed = 0f; private set
     /** 0..1 stars visible */
     var stars = 0f; private set
     /** exposure boost (the eye adapts to the dark) */
@@ -91,16 +95,33 @@ object DayCycle {
         dusk = ss(-9f, -1f, e) * (1f - ss(2f, 14f, e))
         stars = 1f - ss(-13f, -5f, e)
         exposure = 1f + 1.1f * night
-        // windows: lit as the light goes; most in the evening, few after midnight, some again before dawn
+        // windows: lit as the light goes. Most in the evening (people home, dinner), fewer after 23 as people go to bed,
+        // a handful still up at 1-2, almost none at 4 (night workers, insomniacs), then the early risers from ~5:30.
+        // The share falls smoothly, so windows go out one by one through the night (each has its own bedtime)
         val h = hour
+        fun lerpH(a: Float, b: Float, va: Float, vb: Float, x: Float) = va + (vb - va) * ss(a, b, x)
         val share = when {
-            h >= 17f && h < 23f -> 0.55f
-            h >= 23f || h < 1f -> 0.42f
-            h < 5f -> 0.12f
-            h < 7.5f -> 0.3f
-            else -> 0.45f
+            h >= 12f && h < 20f -> 0.55f
+            h >= 20f -> lerpH(20f, 24f, 0.58f, 0.36f, h)
+            h < 1f -> lerpH(0f, 1f, 0.36f, 0.24f, h)
+            h < 3f -> lerpH(1f, 3f, 0.24f, 0.08f, h)
+            h < 5f -> lerpH(3f, 5f, 0.08f, 0.05f, h)
+            h < 7f -> lerpH(5f, 7f, 0.05f, 0.3f, h)
+            else -> 0.35f
         }
         windows = share * (1f - ss(-2f, 5f, e))
+        // ground floors: shops lit until they close (~19:30-20), restaurants and bars until ~23-24, a few after
+        val shop = when {
+            h >= 7f && h < 19.5f -> 0.7f
+            h >= 19.5f -> lerpH(19.5f, 24f, 0.6f, 0.12f, h)
+            h < 1f -> lerpH(0f, 1f, 0.12f, 0.05f, h)
+            h < 5f -> 0.03f
+            else -> lerpH(5f, 7f, 0.03f, 0.25f, h)
+        }
+        shops = shop * (1f - ss(-2f, 5f, e))
+        // the date (before 6 the night still belongs to the evening before)
+        val c2 = Calendar.getInstance(); if (h < 6f) c2.add(Calendar.DAY_OF_YEAR, -1)
+        nightSeed = (c2.get(Calendar.DAY_OF_YEAR) * 0.618f) % 1f * 97f
     }
 
     fun isDay() = sunElev > -3f

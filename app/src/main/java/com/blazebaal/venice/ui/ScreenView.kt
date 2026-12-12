@@ -9,6 +9,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import com.blazebaal.venice.core.Boat
 import com.blazebaal.venice.core.Places
 import com.blazebaal.venice.live.Weather
 import java.util.Calendar
@@ -21,6 +22,7 @@ interface GameActions {
     fun cachedTiles(): Int
     fun totalTiles(): Int
     fun quit()
+    fun phoneTest()
 }
 
 class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
@@ -48,8 +50,18 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
 
     init {
         gui.onFeedback = { if (Settings.vibration) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); com.blazebaal.venice.audio.Audio.ui() }
-        // 60 fps while a page scrolls or glides (the GL view is frozen meanwhile, so this is the only work), 30 otherwise
-        val tick = object : Runnable { override fun run() { if (Controls.screen != Screen.NONE) invalidate(); postDelayed(this, if (Controls.screen == Screen.SETTINGS || gui.gliding) 16 else 33) } }
+        // 60 fps while a page scrolls, glides or a finger is down (the GL view is frozen
+        // meanwhile, so this is the only work), 30 otherwise. A static settings page used
+        // to redraw its whole text layout at 60 fps forever: 4 fps there is plenty for the
+        // progress/status lines, and touch invalidates immediately anyway.
+        val tick = object : Runnable { override fun run() {
+            if (Controls.screen != Screen.NONE) invalidate()
+            postDelayed(this, when {
+                gui.gliding || gui.pressed -> 16L
+                Controls.screen == Screen.SETTINGS -> 250L
+                else -> 33L
+            })
+        } }
         post(tick)
     }
 
@@ -194,105 +206,120 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private val cardPath = Path()
 
     private val version: String by lazy { try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" } }
+    private val tips = arrayOf(
+        "TRIM 40–60: la barca va più veloce. Sopra 85 comincia a saltare sull'acqua.",
+        "Vaporetti e taxi hanno la precedenza: nei canali stretti rallenta.",
+        "Sotto i 5 km/h in fondamenta non fai onde: i residenti ringraziano.",
+        "Di notte ogni barca accende le sue luci: rosso a sinistra, verde a destra.",
+        "A trim alto il motore alza una colonna d'acqua. Più sali, più la colonna cresce.",
+        "Dalla pausa puoi teletrasportarti dove vuoi e riportare la barca in acqua.",
+        "Fuori dai canali la laguna è mossa: più vento, più onde.",
+    )
     private fun drawMenu() {
-        // gentle darkening behind the title column and the bottom line, never over the boat window
-        ink.fill.shader = LinearGradient(W * 0.5f, 0f, W, 0f, intArrayOf(Color.argb(0, 6, 9, 14), Color.argb(170, 6, 9, 14)), null, Shader.TileMode.CLAMP)
-        c.drawRect(W * 0.5f, 0f, W, H, ink.fill); ink.fill.shader = null
+        // darkness behind the text on the left, a little at the bottom; the city stays clear on the right
+        ink.fill.shader = LinearGradient(0f, 0f, W * 0.62f, 0f, intArrayOf(Color.argb(205, 5, 8, 13), Color.argb(120, 5, 8, 13), Color.argb(0, 5, 8, 13)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, W * 0.62f, H, ink.fill)
+        ink.fill.shader = LinearGradient(0f, H * 0.72f, 0f, H, Color.argb(0, 5, 8, 13), Color.argb(150, 5, 8, 13), Shader.TileMode.CLAMP)
+        c.drawRect(0f, H * 0.72f, W, H, ink.fill); ink.fill.shader = null
 
-        // ---- boat card (left): one full-height panel - name, the 3D model floating in the middle, the specs
-        val cardW = min(470 * dp, W * 0.42f)
-        val x0 = m; val x1 = m + cardW
-        val card = RectF(x0, m, x1, H - m)
-        val headH = 74 * dp
-        val specsH = min(150 * dp, card.height() * 0.36f)
-        val header = RectF(x0, card.top, x1, card.top + headH)
-        val specs = RectF(x0, card.bottom - specsH, x1, card.bottom)
-        // glass top and bottom; the middle is dimmed by the renderer behind the model, so the card reads as one piece
-        val rr = 18 * dp
-        cardPath.reset(); cardPath.addRoundRect(header, floatArrayOf(rr, rr, rr, rr, 0f, 0f, 0f, 0f), Path.Direction.CW)
-        cardPath.addRoundRect(specs, floatArrayOf(0f, 0f, 0f, 0f, rr, rr, rr, rr), Path.Direction.CW)
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.GLASS; c.drawPath(cardPath, ink.fill)
-        boatWin.set(x0, header.bottom, x1, specs.top)
-        Controls.menuBoatRect = if (boatWin.height() > 60 * dp) intArrayOf(boatWin.left.toInt(), boatWin.top.toInt(), boatWin.right.toInt(), boatWin.bottom.toInt()) else IntArray(4)
-        ink.stroke.color = Theme.EDGE; ink.stroke.strokeWidth = 1.2f * dp
-        c.drawRoundRect(card, 18 * dp, 18 * dp, ink.stroke)
-        ink.label("LA TUA BARCA", header.left + 22 * dp, header.top + 26 * dp, 10f, Theme.YELLOW, spacing = 0.22f)
-        ink.label("LAMPO 5.4", header.left + 21 * dp, header.top + 58 * dp, 28f, Theme.TEXT, face = Theme.black, spacing = 0.01f)
-        // three spec tiles: big figure, unit, label, a 10-segment rating
-        val stats = arrayOf(
-            arrayOf("140", "KM/H", "VELOCITÀ MAX", "9"),
-            arrayOf("9,0", "S", "0-100 KM/H", "7"),
-            arrayOf("115", "CV", "FUORIBORDO", "8"))
-        val pad = 22 * dp; val gap = 12 * dp
-        val tw = (specs.width() - 2 * pad - 2 * gap) / 3
-        for ((i, st) in stats.withIndex()) {
-            val tx = specs.left + pad + i * (tw + gap)
-            val base = specs.top + specs.height() * 0.42f
-            var fs = 34f; while (fs > 18f && ink.width(st[0], fs, Theme.black) + ink.width(st[1], 11f) + 4 * dp > tw) fs -= 1f
-            ink.label(st[0], tx, base, fs, Theme.TEXT, face = Theme.black)
-            ink.label(st[1], tx + ink.width(st[0], fs, Theme.black) + 4 * dp, base, 11f, Theme.YELLOW, spacing = 0.08f)
-            ink.label(st[2], tx, base + 20 * dp, 9f, Theme.TEXT_DIM, spacing = 0.14f)
-            val segs = 10; val sg = 2.5f * dp; val sw = (tw - (segs - 1) * sg) / segs
-            val by = base + 32 * dp
-            for (k in 0 until segs) {
-                ink.fill.style = Paint.Style.FILL
-                ink.fill.color = if (k < st[3].toInt()) Theme.YELLOW else Color.argb(45, 255, 255, 255)
-                c.drawRoundRect(RectF(tx + k * (sw + sg), by, tx + k * (sw + sg) + sw, by + 5 * dp), 1.5f * dp, 1.5f * dp, ink.fill)
-            }
-        }
-        // thin separators between the tiles
-        ink.fill.color = Color.argb(30, 255, 255, 255)
-        for (i in 1..2) { val sx = specs.left + pad + i * (tw + gap) - gap / 2; c.drawRect(sx, specs.top + 14 * dp, sx + 1 * dp, specs.bottom - 16 * dp, ink.fill) }
-
-        // ---- title + buttons (right), sized to fit the height
-        val colW = min(330 * dp, W * 0.34f)
+        val colW = min(330 * dp, W * 0.36f)
         val cx0 = W - m - colW
-        val titleSize = min(60f, colW / dp / 4.3f)
-        val bh = min(54 * dp, (H - 2 * m - 150 * dp) / 3.4f)
-        val blockH = 40 * dp + titleSize * dp + 22 * dp + bh * 2.7f + 24 * dp
-        var y = max(m, (H - blockH) / 2f - 10 * dp)
-        ink.stripes(RectF(cx0, y, cx0 + colW, y + 8 * dp), 7f)
-        y += 14 * dp + titleSize * dp
-        ink.text.setShadowLayer(8 * dp, 0f, 2 * dp, Color.argb(160, 0, 0, 0))
-        ink.label("GTACTV", cx0 - 2 * dp, y, titleSize, Theme.TEXT, face = Theme.black, spacing = -0.01f)
-        ink.label("VENEZIA · LAGUNA · SCALA 1:1", cx0, y + 20 * dp, 10.5f, Theme.YELLOW, spacing = 0.2f)
-        // which build this is (so it's obvious when a new APK is really installed)
-        ink.label("versione $version", W - m - 4 * dp, H - m + 4 * dp, 10f, Theme.TEXT_DIM, Paint.Align.RIGHT, spacing = 0.1f)
+
+        // ================= left: the name, the water outside right now, a hint
+        val lx = m + 6 * dp
+        val titleSize = min(84f, H / dp * 0.2f)
+        var y = max(m + 18 * dp, H * 0.2f) + titleSize * dp * 0.72f
+        // the line badge ("1") and the stripe: the pontoon sign
+        ink.stripes(RectF(lx, y - titleSize * dp * 0.72f - 22 * dp, lx + 96 * dp, y - titleSize * dp * 0.72f - 12 * dp), 7f)
+        ink.text.setShadowLayer(10 * dp, 0f, 3 * dp, Color.argb(190, 0, 0, 0))
+        ink.label("GTACTV", lx - 3 * dp, y, titleSize, Theme.TEXT, face = Theme.black, spacing = -0.02f)
         ink.text.clearShadowLayer()
-        y += 40 * dp
+        y += 26 * dp
+        ink.label("VENEZIA  ·  LAGUNA  ·  SCALA 1:1", lx, y, 11f, Theme.YELLOW, spacing = 0.24f)
+        // loading bar (only while the city is coming in)
         val loaded = !GameState.loading
-        val sub = if (loaded) "Venezia è pronta" else "Caricamento ${(100f * GameState.tilesLoaded / max(1, min(4, GameState.tilesWanted))).roundToInt().coerceAtMost(99)}%"
-        if (gui.button(RectF(cx0, y, cx0 + colW, y + bh), "GIOCA", 1, "play", sub)) open(Screen.NONE)
-        y += bh + 10 * dp
+        if (!loaded) {
+            val pct = (GameState.tilesLoaded.toFloat() / max(1, min(4, GameState.tilesWanted))).coerceIn(0f, 1f)
+            val bw = min(300 * dp, W * 0.4f)
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(50, 255, 255, 255)
+            c.drawRoundRect(RectF(lx, y + 14 * dp, lx + bw, y + 18 * dp), 2 * dp, 2 * dp, ink.fill)
+            ink.fill.color = Theme.YELLOW
+            c.drawRoundRect(RectF(lx, y + 14 * dp, lx + bw * pct, y + 18 * dp), 2 * dp, 2 * dp, ink.fill)
+            ink.label("Carico Venezia ${(pct * 100f).roundToInt().coerceAtMost(99)}%", lx, y + 34 * dp, 10f, Theme.TEXT_DIM, face = Theme.condensed, spacing = 0.06f)
+        }
+
+        // the water right now, from the real weather: time, temperature, sky, wind, how the lagoon looks
+        val panelW = min(400 * dp, cx0 - lx - 24 * dp)
+        val panelH = 74 * dp
+        val py = max(y + 56 * dp, H - m - panelH - 56 * dp)
+        val panel = RectF(lx, py, lx + panelW, py + panelH)
+        ink.glass(panel, 14 * dp, Theme.GLASS)
+        val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Rome"))
+        val hhmm = "%02d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+        ink.label("VENEZIA ADESSO", panel.left + 16 * dp, panel.top + 20 * dp, 9f, Theme.YELLOW, spacing = 0.22f)
+        ink.label(hhmm, panel.left + 16 * dp, panel.bottom - 14 * dp, 34f, Theme.TEXT, face = Theme.black)
+        val tx = panel.left + 16 * dp + ink.width(hhmm, 34f, Theme.black) + 22 * dp
+        val wk = Weather.windKmh
+        val sea = when { wk < 10f -> "LAGUNA CALMA"; wk < 22f -> "LAGUNA MOSSA"; else -> "LAGUNA AGITATA" }
+        ink.weatherIcon(Weather.icon(), tx + 8 * dp, panel.top + 44 * dp, Theme.TEXT, 0.9f)
+        ink.label("${Weather.temperature.roundToInt()}°  ${Weather.label().uppercase()}", tx + 26 * dp, panel.top + 48 * dp, 15f, Theme.TEXT, spacing = 0.04f)
+        ink.label("VENTO ${wk.roundToInt()} KM/H ${compass(Weather.windDirDeg)}  ·  $sea" + (if (Weather.live) "" else "  ·  METEO NON AGGIORNATO"), tx, panel.bottom - 14 * dp, 9f, Theme.TEXT_DIM, face = Theme.condensed, spacing = 0.1f)
+
+        // a hint, changing every few seconds
+        val slot = 6500L; val now = System.currentTimeMillis()
+        val ph = (now % slot).toFloat() / slot
+        val al = (min(1f, min(ph * 6f, (1f - ph) * 6f)) * 255f).toInt().coerceIn(0, 255)
+        val tip = tips[((now / slot) % tips.size).toInt()]
+        ink.label("CONSIGLIO", lx, H - m - 16 * dp, 8.5f, Theme.YELLOW, spacing = 0.24f)
+        var ts = 11.5f; while (ts > 8f && ink.width(tip, ts, Theme.condensed, 0.03f) > cx0 - lx - 24 * dp) ts -= 0.5f
+        ink.label(tip, lx, H - m + 2 * dp, ts, Color.argb(al, 242, 244, 247), face = Theme.condensed, spacing = 0.03f)
+
+        // ================= right: the boat on a display, then play
+        val bh = min(54 * dp, (H - 2 * m) / 6.5f)
+        val buttons = bh + 10 * dp + bh * 0.82f
+        val headH = 46 * dp
+        val winTop = m + headH
+        val winBottom = H - m - buttons - 14 * dp
+        boatWin.set(cx0, winTop, cx0 + colW, winBottom)
+        Controls.menuBoatRect = if (boatWin.height() > 60 * dp) intArrayOf(boatWin.left.toInt(), boatWin.top.toInt(), boatWin.right.toInt(), boatWin.bottom.toInt()) else IntArray(4)
+        // header: the boat's name and the three numbers that matter in play
+        ink.label("LA TUA BARCA", cx0, m + 12 * dp, 8.5f, Theme.YELLOW, spacing = 0.24f)
+        ink.label("LAMPO 4.3", cx0 - 1 * dp, m + 38 * dp, 26f, Theme.TEXT, face = Theme.black, spacing = 0.01f)
+        val spec = "YAMAHA F115  ·  140 KM/H"
+        ink.label(spec, cx0 + colW, m + 38 * dp, 11f, Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensedBold, spacing = 0.08f)
+        if (boatWin.height() > 60 * dp) {
+            ink.stroke.color = Color.argb(110, 255, 199, 44); ink.stroke.strokeWidth = 1.4f * dp
+            val tk = 14 * dp; val wi = RectF(boatWin)
+            for (q in arrayOf(floatArrayOf(wi.left, wi.top, 1f, 1f), floatArrayOf(wi.right, wi.top, -1f, 1f), floatArrayOf(wi.left, wi.bottom, 1f, -1f), floatArrayOf(wi.right, wi.bottom, -1f, -1f))) {
+                c.drawLine(q[0], q[1], q[0] + q[2] * tk, q[1], ink.stroke); c.drawLine(q[0], q[1], q[0], q[1] + q[3] * tk, ink.stroke)
+            }
+            ink.label("TRASCINA PER RUOTARE", wi.centerX(), wi.bottom - 6 * dp, 8f, Color.argb(120, 255, 255, 255), Paint.Align.CENTER, Theme.condensed, spacing = 0.2f)
+        }
+        var by = H - m - buttons
+        ink.text.setShadowLayer(8 * dp, 0f, 2 * dp, Color.argb(160, 0, 0, 0))
+        ink.label("versione $version", W - m - 2 * dp, H - 4 * dp, 8.5f, Theme.TEXT_FAINT, Paint.Align.RIGHT, spacing = 0.1f)
+        ink.text.clearShadowLayer()
+        if (gui.button(RectF(cx0, by, cx0 + colW, by + bh), "GIOCA", 1, "play", if (loaded) "Venezia è pronta" else null)) open(Screen.NONE)
+        by += bh + 10 * dp
         val half = (colW - 10 * dp) / 2
-        if (gui.button(RectF(cx0, y, cx0 + half, y + bh * 0.85f), "IMPOSTAZIONI", 0, "gear")) open(Screen.SETTINGS)
-        if (gui.button(RectF(cx0 + half + 10 * dp, y, cx0 + colW, y + bh * 0.85f), "CREDITI", 0, "info")) open(Screen.CREDITS)
+        if (gui.button(RectF(cx0, by, cx0 + half, by + bh * 0.82f), "IMPOSTAZIONI", 0, "gear")) open(Screen.SETTINGS)
+        if (gui.button(RectF(cx0 + half + 10 * dp, by, cx0 + colW, by + bh * 0.82f), "CREDITI", 0, "info")) open(Screen.CREDITS)
 
         // ---- the previous session crashed: show what happened, once, so it can be reported (screenshot)
         if (GameState.lastCrash.isNotEmpty()) {
             val msg = "ULTIMO CRASH · " + GameState.lastCrash
-            var cs = 9f; while (cs > 6.5f && ink.width(msg, cs, Theme.condensed) > W - x1 - colW - 4 * m) cs -= 0.5f
-            val cx = (x1 + cx0) / 2
+            val cs = 8f
             ink.text.setShadowLayer(4 * dp, 0f, 1 * dp, Color.BLACK)
-            // wrapped over up to 3 lines
             val words = msg.split(' '); var line = ""; var ly = m + 12 * dp; var lines = 0
-            val maxW = cx0 - x1 - 24 * dp
+            val maxW = cx0 - lx - 30 * dp
+            val cx = lx
             for (w in words) {
                 val t = if (line.isEmpty()) w else "$line $w"
-                if (ink.width(t, cs, Theme.condensed) > maxW && line.isNotEmpty()) { ink.label(line, cx, ly, cs, Theme.RED, Paint.Align.CENTER, Theme.condensed); line = w; ly += 13 * dp; if (++lines >= 3) break } else line = t
+                if (ink.width(t, cs, Theme.condensed) > maxW && line.isNotEmpty()) { ink.label(line, cx, ly, cs, Theme.RED, Paint.Align.LEFT, Theme.condensed); line = w; ly += 12 * dp; if (++lines >= 3) break } else line = t
             }
-            if (lines < 3 && line.isNotEmpty()) ink.label(line, cx, ly, cs, Theme.RED, Paint.Align.CENTER, Theme.condensed)
+            if (lines < 3 && line.isNotEmpty()) ink.label(line, cx, ly, cs, Theme.RED, Paint.Align.LEFT, Theme.condensed)
             ink.text.clearShadowLayer()
         }
-
-        // ---- bottom right: live Venice weather + vaporetti status
-        val wtxt = if (Weather.live) "VENEZIA ORA · ${Weather.temperature.roundToInt()}° · ${Weather.label()} · VENTO ${Weather.windKmh.roundToInt()} KM/H ${compass(Weather.windDirDeg)}"
-                   else "VENEZIA · ${Weather.temperature.roundToInt()}° · METEO REALE IN ATTESA DI CONNESSIONE"
-        var ws = 10f; while (ws > 7.5f && ink.width(wtxt, ws, spacing = 0.06f) > colW - 24 * dp) ws -= 0.5f
-        ink.text.setShadowLayer(4 * dp, 0f, 1 * dp, Color.BLACK)
-        ink.weatherIcon(Weather.icon(), cx0 + 8 * dp, H - m - 5 * dp, Theme.TEXT, 0.8f)
-        ink.label(wtxt, cx0 + 24 * dp, H - m - 1 * dp, ws, Theme.TEXT_DIM, spacing = 0.06f)
-        ink.text.clearShadowLayer()
     }
 
     /** drag on the boat window spins the boat: the finger sets its angular speed (gently), released it keeps turning
@@ -551,6 +578,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         com.blazebaal.venice.live.Vaporetti.enabled = Settings.liveVaporetti
         ink.label(com.blazebaal.venice.live.Vaporetti.status, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 26 * dp
         ink.label("Dati: ACTV S.p.A., open data GTFS / GTFS-Realtime (Comune di Venezia), aggiornati ogni 15 secondi.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed)
+        y += 34 * dp
+        y = section(x, y, "ONLINE · IN PROVA")
+        Settings.online = gui.toggle(row(x, y, w, "Gioca online", "Nella stessa Venezia degli altri giocatori, come ${Settings.playerName}"), Settings.online); y += ROW
+        ink.label(com.blazebaal.venice.core.net.Online.status, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 26 * dp
         return y + 34 * dp
     }
 
@@ -568,7 +599,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         y += 48 * dp
         val r2 = row(x, y, w, "Svuota la cache", "Libera spazio; i chunk verranno ricostruiti")
         if (gui.button(r2, "SVUOTA", 2)) actions.clearCache()
-        return y + 60 * dp
+        y += ROW
+        y = section(x, y, "PROVE ED ERRORI")
+        if (gui.button(row(x, y, w, "Prova prestazioni", "La barca guida da sola per 70 secondi e misura gli FPS del tuo telefono"), "INIZIA", 1)) actions.phoneTest()
+        y += ROW
+        Settings.reports = gui.segmented(row(x, y, w, "Invia gli errori", "Se il gioco si chiude male: errore, modello e versione. Niente dati personali"), listOf("Chiedi", "Sempre", "Mai"), Settings.reports); y += ROW
+        return y
     }
 
     private val creditLines = listOf(

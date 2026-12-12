@@ -52,8 +52,9 @@ class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
 
         /** Reorders `src` (non-indexed triangles, `stride` floats a vertex, chunk-local positions first) by
          *  sub-cell of each triangle's centre; returns the new buffer and its cells. Runs on the builder threads. */
-        fun split(src: FloatBuffer?, stride: Int = STRIDE): Pair<FloatBuffer, SubCells>? {
-            if (src == null) return null
+        fun split(src0: FloatBuffer?, stride: Int = STRIDE): Pair<FloatBuffer, SubCells>? {
+            if (src0 == null) return null
+            val src = if (!src0.isReadOnly) src0 else FloatBuffer.wrap(FloatArray(src0.capacity())).also { src0.position(0); it.put(src0); it.position(0); src0.position(0) }
             val tf = stride * 3
             val tris = src.capacity() / tf
             if (tris == 0) return null
@@ -75,15 +76,27 @@ class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
             val first = IntArray(N * N)
             for (i in 1 until N * N) first[i] = first[i - 1] + count[i - 1]
             val at = first.copyOf()
-            val dst = ByteBuffer.allocateDirect(tris * tf * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-            val tmp = FloatArray(tf)
-            for (t in 0 until tris) {
-                src.position(t * tf); src.get(tmp)
-                val i = cell[t].toInt()
-                dst.position(at[i] * stride); dst.put(tmp); at[i] += 3
+            // reordered in place (following the permutation's cycles): a second buffer the size of the mesh (up to
+            // ~19 MB, a non-movable array on Android) could fail to find room in a fragmented heap
+            val dest = IntArray(tris)
+            for (t in 0 until tris) { val i = cell[t].toInt(); dest[t] = at[i] / 3; at[i] += 3 }
+            val done = java.util.BitSet(tris)
+            var a = FloatArray(tf); var b = FloatArray(tf)
+            for (st in 0 until tris) {
+                if (done.get(st)) continue
+                if (dest[st] == st) { done.set(st); continue }
+                src.position(st * tf); src.get(a)
+                var cur = st
+                while (true) {
+                    val d = dest[cur]
+                    src.position(d * tf); src.get(b)
+                    src.position(d * tf); src.put(a); done.set(d)
+                    if (d == st) break
+                    val t2 = a; a = b; b = t2; cur = d
+                }
             }
-            src.position(0); dst.position(0)
-            return Pair(dst, SubCells(first, count, box))
+            src.position(0)
+            return Pair(src, SubCells(first, count, box))
         }
     }
 }
@@ -105,6 +118,13 @@ class TileCache(root: File, key: String, private val assets: android.content.res
     /** the APK's pre-baked copy of a tile (deflated, little-endian); null if the build didn't bake it */
     private fun readBaked(tx: Int, ty: Int): Array<Any?>? {
         val am = assets ?: return null
+        // the column format (GTC3) is read straight from the inflater into the final buffer, a piece at a time: no
+        // copy of the whole tile on the heap (the biggest tiles inflate to ~30 MB, and that one array could fail
+        // to fit in a busy heap)
+        try {
+            val r = java.util.zip.InflaterInputStream(am.open("tiles/${tx}_$ty.gtc"), java.util.zip.Inflater(), 1 shl 16).use { readColumns(it) }
+            if (r != null) return r
+        } catch (e: java.io.IOException) { return null }
         return try {
             val bytes = java.util.zip.InflaterInputStream(am.open("tiles/${tx}_$ty.gtc"), java.util.zip.Inflater(), 1 shl 16).use { it.readBytes() }
             val head = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -146,6 +166,51 @@ class TileCache(root: File, key: String, private val assets: android.content.res
         } catch (e: java.io.IOException) { null }
     }
 
+    /** GTC3 straight from the stream (see readBaked); null if the tile is in another format (read the old way) */
+    private fun readColumns(inp: java.io.InputStream): Array<Any?>? {
+        val chunk = ByteArray(1 shl 16)
+        fun fill(n: Int): ByteBuffer {
+            var o = 0
+            while (o < n) { val k = inp.read(chunk, o, n - o); if (k < 0) throw java.io.EOFException(); o += k }
+            return ByteBuffer.wrap(chunk, 0, n).order(ByteOrder.LITTLE_ENDIAN)
+        }
+        val head = fill(40)
+        if (head.getInt(0) != MAGIC3) return null
+        val n = IntArray(4) { head.getInt(8 + it * 4) }
+        val sfs = IntArray(4) { head.getInt(24 + it * 4) }
+        // one direct buffer per mesh, not one for the whole tile: on Android a direct buffer is a non-movable array
+        // in the Java heap, and one of ~30 MB can fail to find room (OutOfMemoryError) while smaller ones fit
+        val out = arrayOfNulls<Any>(5); out[0] = head.getInt(4) == 1
+        for (k in 0 until 4) {
+            val s = sfs[k] and 0xff; val qz = sfs[k] and 0x100 != 0
+            if (n[k] == 0 || s == 0) continue
+            val fb = directFloats(n[k])
+            val verts = n[k] / s
+            for (c in 0 until s) {
+                val w = when { c < 3 && qz -> 2; c in 3..5 -> 1; else -> 4 }
+                val per = chunk.size / w
+                var v = 0
+                while (v < verts) {
+                    val m = minOf(per, verts - v)
+                    val b = fill(m * w)
+                    for (i in 0 until m) {
+                        val f = when (w) { 2 -> b.getShort(i * 2) / 100f; 1 -> chunk[i] / 127f; else -> b.getFloat(i * 4) }
+                        fb.put((v + i) * s + c, f)
+                    }
+                    v += m
+                }
+            }
+            out[k + 1] = fb
+        }
+        return out
+    }
+
+    /** a tile mesh's floats: a plain array wrapped as a buffer, NOT a direct buffer. On Android a direct buffer is a
+     *  non-movable array in a small part of the heap that is never compacted; the city's 8-18 MB meshes stopped fitting
+     *  there ("failed due to fragmentation") once it was full of holes. A plain big array goes to the large-object space
+     *  (no fragmentation), and the GL calls take it as it is. */
+    private fun directFloats(n: Int): java.nio.FloatBuffer = java.nio.FloatBuffer.wrap(FloatArray(n))
+
     private fun parse(buf: ByteBuffer, order: ByteOrder): Array<Any?>? {
         if (buf.int != MAGIC) return null
         val hasMarsh = buf.int == 1
@@ -171,19 +236,28 @@ class TileCache(root: File, key: String, private val assets: android.content.res
         return try {
             RandomAccessFile(f, "r").use { raf ->
                 val ch = raf.channel
-                val buf = ByteBuffer.allocateDirect(ch.size().toInt()).order(ByteOrder.nativeOrder())
-                while (buf.hasRemaining()) if (ch.read(buf) < 0) break
-                buf.flip()
-                if (buf.int != MAGIC) return null
-                val hasMarsh = buf.int == 1
-                val n = IntArray(4) { buf.int }
-                var pos = buf.position()
+                // header, then each mesh straight into its own direct buffer (see readColumns: no single huge one)
+                val head = ByteBuffer.allocate(24).order(ByteOrder.nativeOrder())
+                while (head.hasRemaining()) if (ch.read(head) < 0) return null
+                head.flip()
+                if (head.int != MAGIC) return null
+                val hasMarsh = head.int == 1
+                val n = IntArray(4) { head.int }
                 val out = arrayOfNulls<Any>(5); out[0] = hasMarsh
                 for (i in 0 until 4) {
-                    if (n[i] == 0) { out[i + 1] = null; continue }
-                    buf.position(pos); buf.limit(pos + n[i] * 4)
-                    out[i + 1] = buf.slice().order(ByteOrder.nativeOrder()).asFloatBuffer()
-                    buf.limit(buf.capacity()); pos += n[i] * 4
+                    if (n[i] == 0) continue
+                    val fb = directFloats(n[i])
+                    val bb = ByteBuffer.allocate(1 shl 16).order(ByteOrder.nativeOrder())
+                    var done = 0
+                    while (done < n[i]) {
+                        bb.clear(); bb.limit(minOf(bb.capacity(), (n[i] - done) * 4))
+                        while (bb.hasRemaining()) if (ch.read(bb) < 0) return null
+                        bb.flip()
+                        val fv = bb.asFloatBuffer(); val m = fv.remaining()
+                        for (j in 0 until m) fb.put(done + j, fv.get(j))
+                        done += m
+                    }
+                    out[i + 1] = fb
                 }
                 out
             }
@@ -221,6 +295,18 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     val tiles = HashMap<Int, GpuTile>()
     /** bumped whenever a tile is added or removed (the cached city shadow map uses it) */
     @Volatile var version = 0
+    /** union of the centres of tiles changed since the shadow map last looked: a tile
+     *  streaming in 600 m away used to force a full 2048^2 shadow redraw anyway */
+    var dirtyMinX = Float.MAX_VALUE; var dirtyMinY = Float.MAX_VALUE
+    var dirtyMaxX = -Float.MAX_VALUE; var dirtyMaxY = -Float.MAX_VALUE
+    fun noteChanged(cx: Float, cy: Float) {
+        if (cx < dirtyMinX) dirtyMinX = cx; if (cx > dirtyMaxX) dirtyMaxX = cx
+        if (cy < dirtyMinY) dirtyMinY = cy; if (cy > dirtyMaxY) dirtyMaxY = cy
+    }
+    fun clearDirty() {
+        dirtyMinX = Float.MAX_VALUE; dirtyMinY = Float.MAX_VALUE
+        dirtyMaxX = -Float.MAX_VALUE; dirtyMaxY = -Float.MAX_VALUE
+    }
     /** how many tiles the current radius wants (for the loading bar) */
     var wanted = 1; private set
     private val pending = HashSet<Int>()
@@ -231,7 +317,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     private val map = world.map
     @Volatile private var prebuildThread: Thread? = null
 
-    private fun direct(a: FloatArray) = if (a.isEmpty()) null else floatBuffer(a)
+    private fun direct(a: FloatArray) = if (a.isEmpty()) null else java.nio.FloatBuffer.wrap(a)      // see directFloats
 
     private val failures = java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
@@ -334,8 +420,8 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val e = it.next(); val t = e.value
             val d = hypot(t.cx - cx, t.cy - cy)
             if (inHold(t.cx, t.cy)) continue
-            if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++; com.blazebaal.venice.Bench.uploads++ }
-            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++; com.blazebaal.venice.Bench.uploads++ }
+            if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
+            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
         }
         if (hold == null) world.evictFar(cx, cy, rt + 2)
     }
@@ -389,7 +475,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             tiles[k]?.release()
             tiles[k] = upload(b)
             com.blazebaal.venice.Bench.uploads++
-            version++
+            version++; noteChanged(b.t.ox + TILE_SIZE / 2f, b.t.oy + TILE_SIZE / 2f)
             n++
         }
     }

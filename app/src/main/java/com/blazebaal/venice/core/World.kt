@@ -34,15 +34,15 @@ class WorldMap(val map: MapData) {
 
     /** 0 = open water, 1 = solid (quay, island, barena, building). Outside the map counts as open water. */
     fun solid(x: Float, y: Float): Float {
-        val (tx, ty) = tileCoords(x, y)
-        val t = tile(tx, ty) ?: return 0f
+        // inlined tileCoords: this runs thousands of times a second (collision, sensing,
+        // planning) and the Pair + boxed Ints were pure garbage on every call
+        val t = tile(floor((x - map.minX) / TILE_SIZE).toInt(), floor((y - map.minY) / TILE_SIZE).toInt()) ?: return 0f
         return t.solidAt(x - t.ox, y - t.oy)
     }
 
     /** 0..1 barena (marsh vegetation) coverage */
     fun marsh(x: Float, y: Float): Float {
-        val (tx, ty) = tileCoords(x, y)
-        val t = tile(tx, ty) ?: return 0f
+        val t = tile(floor((x - map.minX) / TILE_SIZE).toInt(), floor((y - map.minY) / TILE_SIZE).toInt()) ?: return 0f
         return t.marshAt(x - t.ox, y - t.oy)
     }
 

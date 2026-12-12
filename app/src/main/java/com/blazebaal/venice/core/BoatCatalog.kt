@@ -9,7 +9,7 @@ import kotlin.math.*
 class BoatCatalog(lines: List<String>) {
     class Part(val name: String, val x: Float, val y: Float, val z: Float, val yaw: Float, val pitch: Float)
     class Variant(val id: Int, val base: String, val len: Float, val beam: Float, val material: String, val propulsion: String,
-                  val hp: Float, val paint: FloatArray, val parts: List<Part>) {
+                  val hp: Float, val paint: FloatArray, val parts: List<Part>, val model: String = base) {
         val covered = parts.any { it.name.startsWith("cover_") }
         /** what you hear when you hit it (Audio impact kinds) */
         val hitKind get() = when (material) { "plastic" -> 5; "wood" -> 6; "rubber" -> 7; else -> 8 }
@@ -32,7 +32,9 @@ class BoatCatalog(lines: List<String>) {
                 val (n, t) = p.split("@"); val v = t.split(",").map { it.toFloat() }
                 Part(n, v[0], v[1], v[2], v[3], v[4])
             }
-            out.add(Variant(h[0].toInt(), h[1], h[2].toFloat(), h[3].toFloat(), h[4], h[5], h[6].toFloat(), paints.toFloatArray(), parts))
+            // the base may name a model of its family ("taxi/idroambulanza"): the family drives it, the model is drawn
+            val fam = h[1].substringBefore('/'); val model = h[1].substringAfter('/', fam)
+            out.add(Variant(h[0].toInt(), fam, h[2].toFloat(), h[3].toFloat(), h[4], h[5], h[6].toFloat(), paints.toFloatArray(), parts, model))
         }
         variants = out
         byBase = out.groupBy { it.base }
@@ -140,7 +142,8 @@ object Moorings {
             "gondola" to (if (gz) 45f else 2f), "sandolo" to 13f, "sciopon" to 4f, "dinghy" to 5f, "barchino" to 22f,
             "topa" to 16f, "motoscafo" to (if (width > 18f) 6f else 2f), "rib" to 7f,
             "cruiser" to (if (width > 24f) 5f else 0f), "barge" to (if (width > 20f) 6f else 0.5f),
-            "puparin" to 5f, "caorlina" to 4f, "bragozzo" to (if (width > 14f) 3f else 0.3f), "lancia" to 6f, "passera" to 8f)
+            "puparin" to 5f, "caorlina" to 4f, "bragozzo" to (if (width > 14f) 3f else 0.3f), "lancia" to 6f, "passera" to 8f,
+            "mototopo" to (if (width > 16f) 7f else 1f), "taxi" to (if (width > 14f) 4f else 0f))
         val tot = w.values.sum()
         var r = rnd(seed, 7) * tot
         var base = "barchino"
@@ -161,9 +164,9 @@ object Moorings {
         return 40f
     }
 
-    /** the fraction of berths that get a boat (0.908 of what the checks allow = 15 % fewer boats than the first version,
+    /** the fraction of berths that get a boat (0.93 of what the checks allow = 15 % fewer boats than the first version,
      *  measured over the whole map with the same placement run in tools/procedural/moor_check.py) */
-    private const val KEEP = 0.908f
+    private const val KEEP = 0.93f
     /** room kept free past the bow and the stern and on the water side of the hull (m) */
     private const val PAD = 0.15f
 

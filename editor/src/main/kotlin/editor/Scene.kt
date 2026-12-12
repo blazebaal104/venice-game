@@ -6,6 +6,7 @@ package editor
 import android.content.Context
 import android.opengl.GLES30.*
 import com.blazebaal.venice.core.*
+import com.blazebaal.venice.core.hypot
 import com.blazebaal.venice.render.*
 import java.io.DataInputStream
 import java.util.zip.InflaterInputStream

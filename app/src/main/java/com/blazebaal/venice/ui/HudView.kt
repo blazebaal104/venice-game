@@ -26,6 +26,7 @@ class HudView(ctx: Context) : View(ctx) {
     private var camLx = 0f; private var camLy = 0f
     private var lastLeverTap = 0L; private var lastNeutral = true
     private var placeName = ""; private var placeAt = 0L
+    private var clockMinute = -1; private var clockText = ""
     // trim buttons: tap = 1 step, hold = repeats, slowly at first and then faster
     private var trimId = -1; private var trimDir = 0; private var trimHoldStart = 0L; private var trimAcc = 0f
 
@@ -33,7 +34,10 @@ class HudView(ctx: Context) : View(ctx) {
         MapLayer.load(ctx) { postInvalidate() }
         val tick = object : Runnable { override fun run() {
             if (trimDir != 0) holdTrim()
-            if (Controls.screen == Screen.NONE || Controls.screen == Screen.PAUSE) invalidate()
+            // not PAUSE: behind the pause page the game is frozen, so the blurred HUD is a
+            // still picture -- redrawing it (full-screen blur + every canvas op) 30x/s was
+            // pure heat. MainActivity invalidates once when the overlay opens/closes.
+            if (Controls.screen == Screen.NONE) invalidate()
             postDelayed(this, 33)
         } }
         post(tick)
@@ -385,8 +389,14 @@ class HudView(ctx: Context) : View(ctx) {
         val r = RectF(cx - w / 2, margin, cx + w / 2, margin + 48 * s)
         ink.glass(r, 14 * s)
         ink.label(placeName, cx, r.top + 16 * s, 10f, Theme.YELLOW, Paint.Align.CENTER, spacing = 0.12f)
-        val cal = Calendar.getInstance()
-        val t = String.format("%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+        // the clock changes once a minute; Calendar + String.format 30x/s for it was waste
+        val minute = (now / 60000L).toInt()
+        if (minute != clockMinute) {
+            clockMinute = minute
+            val cal = Calendar.getInstance()
+            clockText = String.format("%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+        }
+        val t = clockText
         val temp = "${Weather.temperature.roundToInt()}°"
         ink.weatherIcon(Weather.icon(), cx - 52 * s, r.top + 32 * s, Theme.TEXT, 0.85f)
         ink.label(temp, cx - 38 * s, r.top + 38 * s, 17f, Theme.TEXT)
@@ -479,11 +489,13 @@ class HudView(ctx: Context) : View(ctx) {
         val mid = (up.y + dn.y) / 2
         val tp = Controls.trimPct
         ink.label("TRIM", e.x, mid - 12 * s, 8.5f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.12f)
-        ink.label("$tp", e.x, mid + 8 * s, 17f, if (tp >= 78) Theme.RED else Theme.TEXT, Paint.Align.CENTER, Theme.black)
+        ink.label("$tp", e.x, mid + 8 * s, 17f, if (tp >= 85) Theme.RED else if (tp >= 60) Theme.YELLOW else Theme.TEXT, Paint.Align.CENTER, Theme.black)
         val bar = RectF(e.x - 17 * s, mid + 15 * s, e.x + 17 * s, mid + 19 * s)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(bar, 2 * s, 2 * s, ink.fill)
-        ink.fill.color = Color.argb(150, 46, 196, 182); c.drawRect(bar.left + bar.width() * 0.58f, bar.top, bar.left + bar.width() * 0.74f, bar.bottom, ink.fill)
-        ink.fill.color = Color.argb(150, 255, 90, 78); c.drawRect(bar.left + bar.width() * 0.78f, bar.top, bar.right, bar.bottom, ink.fill)
+        // green = top speed (40-60), yellow = the tall column of water (60-80), red = porpoising (85-100)
+        ink.fill.color = Color.argb(150, 46, 196, 112); c.drawRect(bar.left + bar.width() * 0.40f, bar.top, bar.left + bar.width() * 0.60f, bar.bottom, ink.fill)
+        ink.fill.color = Color.argb(150, 255, 196, 40); c.drawRect(bar.left + bar.width() * 0.60f, bar.top, bar.left + bar.width() * 0.80f, bar.bottom, ink.fill)
+        ink.fill.color = Color.argb(150, 255, 90, 78); c.drawRect(bar.left + bar.width() * 0.85f, bar.top, bar.right, bar.bottom, ink.fill)
         ink.fill.color = Theme.TEXT; val kx = bar.left + bar.width() * tp / 100f; c.drawRect(kx - 1.5f * s, bar.top - 3 * s, kx + 1.5f * s, bar.bottom + 3 * s, ink.fill)
 
         // throttle lever

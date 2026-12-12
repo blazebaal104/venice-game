@@ -1,0 +1,223 @@
+// The game's logic tests: the real physics, damage, collisions and route planner (app/.../core) on the real map, with
+// no phone and no graphics. Runs in seconds:  ./gradlew :baker:logicTests   or   tools/logic_tests/run.sh
+// Every bug fixed in core/ gets a test here first (it must fail before the fix), so it can't come back unnoticed.
+package baker
+
+import com.blazebaal.venice.core.*
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+private class Failed(m: String) : Exception(m)
+private fun check(ok: Boolean, m: () -> String) { if (!ok) throw Failed(m()) }
+
+/** where the boat starts and comes back after WASTED: GameRenderer.SPAWN_X / SPAWN_Y */
+private const val SPAWN_X = -330f
+private const val SPAWN_Y = 380f
+
+private class Suite(assets: File) {
+    val assets = assets
+    val world = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
+    val tests = ArrayList<Pair<String, () -> String>>()
+    fun test(name: String, body: () -> String) { tests.add(name to body) }
+
+    fun place(name: String): FloatArray {
+        val n = Places.NAMED.first { it.name == name }
+        return Places.project(n.lat, n.lon, world.map.lat0, world.map.lon0)
+    }
+    /** the nearest open water to a place, `room` metres clear all round */
+    fun water(x: Float, y: Float, room: Float): FloatArray {
+        for (r in 0..400 step 2) for (k in 0 until 24) {
+            val a = k * PI.toFloat() / 12; val px = x + cos(a) * r; val py = y + sin(a) * r
+            if ((0 until 8).all { val b = it * PI.toFloat() / 4; world.solid(px + cos(b) * room, py + sin(b) * room) < 0.05f } && world.solid(px, py) < 0.05f) return floatArrayOf(px, py)
+        }
+        throw Failed("no open water near %.0f, %.0f".format(x, y))
+    }
+    fun finite(b: Boat) = listOf(b.x, b.y, b.z, b.heading, b.surge, b.sway, b.yawRate, b.pitch, b.roll, b.vz).all { it.isFinite() }
+    /** one game frame: the renderer runs three physics steps in it */
+    fun frame(b: Boat, dt: Float, thr: Float, steer: Float) { for (k in 0 until 3) b.update(dt / 3, thr, steer, world) }
+}
+
+private fun Suite.define() {
+    // ---------------------------------------------------------------- the boat
+    test("full throttle reaches top speed and never passes it") {
+        val w = WorldMap(world.map)
+        val b = Boat(-60000f, -60000f, 0f)             // outside the map: open water without end
+        b.trim = Boat.TRIM_OPT
+        var top = 0f
+        for (i in 0 until 60 * 60) { for (k in 0 until 3) b.update(1f / 180, 1f, 0f, w); top = max(top, b.speedKmh()) }
+        check(finite(b)) { "not finite" }
+        check(top in 130f..146f) { "top speed $top km/h, expected about 140" }
+        "%.0f km/h".format(top)
+    }
+    test("the same trip at 20, 30, 60 and 120 fps") {
+        val d = listOf(20, 30, 60, 120).map { fps ->
+            val b = Boat(-60000f, -60000f, 0f)
+            for (i in 0 until fps * 15) frame(b, 1f / fps, 1f, 0f)
+            b.x + 60000f
+        }
+        check((d.max() - d.min()) / d.max() < 0.04f) { "metres in 15 s by frame rate: $d" }
+        d.joinToString(" / ") { "%.0f m".format(it) }
+    }
+    test("left is left, right is right, astern goes back, neutral stops") {
+        val l = Boat(-60000f, -60000f, 0f); val r = Boat(-60000f, -60000f, 0f); val a = Boat(-60000f, -60000f, 0f)
+        for (i in 0 until 180) { frame(l, 1f / 60, 0.6f, 1f); frame(r, 1f / 60, 0.6f, -1f); frame(a, 1f / 60, -1f, 0f) }
+        check(l.heading > 0.5f && r.heading < -0.5f) { "headings ${l.heading} / ${r.heading}" }
+        check(abs(l.heading + r.heading) < 0.1f) { "turns left and right differ: ${l.heading} / ${r.heading}" }
+        check(a.x < -60001f) { "astern moved ${a.x + 60000f} m" }
+        for (i in 0 until 60 * 120) frame(l, 1f / 60, 0f, 0f)
+        check(l.speedKmh() < 2f) { "still doing ${l.speedKmh()} km/h after 2 minutes in neutral" }
+        "ok"
+    }
+    test("respawn leaves no motion behind") {
+        val b = Boat(-60000f, -60000f, 0f); b.trim = 1f
+        for (i in 0 until 900) frame(b, 1f / 60, 1f, 0.7f)
+        b.bump = 4f; b.splash = 4f; b.wallHit = 4f; b.impact = 12f; b.entangle = 0.8f      // straight out of a crash
+        b.resetMotion()
+        check(listOf(b.surge, b.sway, b.yawRate, b.vz, b.pitchRate, b.rollRate, b.bump, b.splash, b.wallHit, b.impact, b.entangle, b.porpoise).all { it == 0f }) { "something left moving" }
+        "ok"
+    }
+    // ---------------------------------------------------------------- crashes
+    test("a boat never goes through a quay") {
+        // full speed at the walls round ten places, in 16 directions, at the slowest frame the game simulates and at 60
+        var runs = 0; var hits = 0; var worst = 0f
+        for (n in listOf("Ponte di Rialto", "Ponte dell'Accademia", "Ca' d'Oro", "Punta della Dogana", "Ferrovia · Santa Lucia", "Fondamente Nove", "San Giorgio Maggiore", "Il Redentore", "Arsenale", "Piazzale Roma"))
+            for (dt in floatArrayOf(0.05f, 1f / 60)) for (k in 0 until 16) {
+                val p = place(n); val s = water(p[0], p[1], 6f)
+                val b = Boat(s[0], s[1], k * PI.toFloat() / 8); b.surge = Boat.TOP_SPEED
+                runs++; var hit = false
+                for (i in 0 until (6f / dt).toInt()) {
+                    frame(b, dt, 1f, 0f)
+                    check(finite(b)) { "$n direction $k: position is not a number" }
+                    if (b.contact != 0) hit = true
+                    val inland = world.solid(b.x, b.y)
+                    worst = max(worst, inland)
+                    check(inland < 0.95f) { "$n direction $k at ${(1 / dt).toInt()} fps: the boat's centre is on land at %.0f, %.0f".format(b.x, b.y) }
+                }
+                if (hit) hits++
+            }
+        check(hits > runs / 3) { "only $hits of $runs runs touched anything: the test isn't testing" }
+        "$runs runs, $hits crashes, deepest %.2f".format(worst)
+    }
+    test("five real crashes blow the boat up, in the right order") {
+        val d = Damage(); var t = 0.0
+        val seen = ArrayList<String>()
+        for (h in 1..5) {
+            t += 2.0
+            check(d.hit(15f, 1, 1f, t)) { "crash $h didn't count" }
+            check(!d.hit(15f, 1, 1f, t + 0.5)) { "the bounce after crash $h counted twice" }
+            check(d.hits == h) { "hits ${d.hits} after $h" }
+            check(d.glassBroken == (h >= 3)) { "windscreen at hit $h: ${d.glassBroken}" }
+            check(d.cowlLost == (h >= 4)) { "engine cover at hit $h: ${d.cowlLost}" }
+            check(d.dead == (h == 5)) { "dead at hit $h: ${d.dead}" }
+            seen.add("$h")
+        }
+        check(!d.hit(30f, 1, 1f, t + 10)) { "a wreck took another hit" }
+        d.reset()
+        check(d.hits == 0 && !d.dead && !d.glassBroken && !d.cowlLost && d.power() == 1f) { "reset left damage" }
+        check(d.hit(15f, 1, 1f, 0.0)) { "the first crash after a respawn didn't count" }
+        "ok"
+    }
+    test("a nudge is not a crash") {
+        val d = Damage()
+        check(!d.hit(3f, 1, 1f, 10.0)) { "11 km/h into a quay counted" }
+        check(!d.hit(9f, 5, 0f, 20.0)) { "a glancing blow on a moored boat counted" }
+        check(d.hits == 0) { "hits ${d.hits}" }
+        "ok"
+    }
+    test("a head-on crash into a real wall counts once") {
+        val s = water(SPAWN_X, SPAWN_Y, 6f)
+        var best = -1; var bd = 1e9f
+        for (k in 0 until 32) { val a = k * PI.toFloat() / 16; var r = 0f; while (r < 200f && world.solid(s[0] + cos(a) * r, s[1] + sin(a) * r) < 0.5f) r += 1f; if (r < bd) { bd = r; best = k } }
+        val b = Boat(s[0], s[1], best * PI.toFloat() / 16); b.surge = 18f
+        val d = Damage(); var t = 0.0; var counted = 0
+        for (i in 0 until 60 * 3) { frame(b, 1f / 60, 0f, 0f); t += 1.0 / 60; if (b.impact > 0f) { if (d.hit(b.impact, b.impactKind, b.impactHeadOn, t)) counted++; b.impact = 0f } }
+        check(counted == 1) { "counted $counted times" }
+        "wall %.0f m away".format(bd)
+    }
+    // ---------------------------------------------------------------- the map and the navigator
+    test("the start by Rialto is on open water") {
+        val s = water(SPAWN_X, SPAWN_Y, 6f); val off = hypot(s[0] - SPAWN_X, s[1] - SPAWN_Y)
+        check(off < 25f) { "the nearest open water is %.0f m from the start".format(off) }
+        "%.0f m off".format(off)
+    }
+    val planner = RoutePlanner(world)
+    for ((a, b) in listOf("Ponte di Rialto" to "Ponte dell'Accademia", "Ponte di Rialto" to "Il Redentore", "Ponte di Rialto" to "MURANO", "Piazzale Roma" to "LIDO", "Arsenale" to "Ferrovia · Santa Lucia"))
+        test("route $a -> $b stays on the water") {
+            val p = place(a); val q = place(b); val s = water(p[0], p[1], 5f); val e = water(q[0], q[1], 5f)
+            val r = planner.plan(s[0], s[1], e[0], e[1]) ?: throw Failed("no route")
+            var len = 0f; var land = 0f
+            for (i in 0 until r.size / 2 - 1) {
+                val dx = r[i * 2 + 2] - r[i * 2]; val dy = r[i * 2 + 3] - r[i * 2 + 1]; val l = hypot(dx, dy); len += l
+                var m = 0f; while (m < l) { if (world.solid(r[i * 2] + dx * m / l, r[i * 2 + 1] + dy * m / l) > 0.6f) land += 1f; m += 1f }
+            }
+            check(land <= 2f) { "%.0f m of %.0f m over land".format(land, len) }
+            val straight = hypot(e[0] - s[0], e[1] - s[1])
+            check(len < straight * 4f + 400f) { "%.0f m for a place %.0f m away".format(len, straight) }
+            "%.0f m".format(len)
+        }
+    test("a simple driver can follow the Canal Grande route") {
+        val p = place("Ponte di Rialto"); val q = place("Ponte dell'Accademia"); val s = water(p[0] - 60f, p[1] - 80f, 6f); val e = water(q[0], q[1], 6f)
+        val r = planner.plan(s[0], s[1], e[0], e[1]) ?: throw Failed("no route")
+        val b = Boat(s[0], s[1], atan2(r[3] - r[1], r[2] - r[0])); var seg = 1; var t = 0f; var bumps = 0
+        while (t < 400f) {
+            while (seg < r.size / 2 - 1 && hypot(r[seg * 2] - b.x, r[seg * 2 + 1] - b.y) < 18f) seg++
+            if (hypot(e[0] - b.x, e[1] - b.y) < 40f) break
+            val w = FleetPlan.wrap(atan2(r[seg * 2 + 1] - b.y, r[seg * 2] - b.x) - b.heading)
+            frame(b, 1f / 30, 0.35f * (1f - 0.5f * min(1f, abs(w))), (w * 2f).coerceIn(-1f, 1f)); t += 1f / 30
+            if (b.impact > 0f) { bumps++; b.impact = 0f }
+        }
+        check(t < 400f) { "still %.0f m away after 400 s, at %.0f, %.0f".format(hypot(e[0] - b.x, e[1] - b.y), b.x, b.y) }
+        "%.0f s, $bumps bumps".format(t)
+    }
+    test("every tile of the map loads") {
+        var n = 0
+        for (k in world.map.tileKeys()) { world.map.load(k % world.map.tilesX, k / world.map.tilesX) ?: throw Failed("tile $k"); n++ }
+        check(n > 100) { "only $n tiles" }
+        "$n tiles"
+    }
+    test("the editor's map edits can all be read") {
+        val f = File(assets, "map_edits.txt")
+        if (!f.exists()) "no edits yet" else {
+            val lines = f.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            val bad = lines.filter { ObjEdit.parse(it) == null }
+            check(bad.isEmpty()) { "${bad.size} unreadable, first: ${bad[0].take(120)}" }
+            "${lines.size} edits"
+        }
+    }
+    // ---------------------------------------------------------------- vaporetti and maths
+    test("a timetable day survives being packed and read back") {
+        val d = GtfsPack.Day(20261210, listOf(GtfsPack.Stop("1", "Rialto", 45.438, 12.3359), GtfsPack.Stop("2", "Accademia", 45.4319, 12.3289)),
+            listOf(GtfsPack.Trip("t1", "1", "Lido", "r1", intArrayOf(0, 1), intArrayOf(3600, 4000), intArrayOf(3620, 4020))), mapOf("r1" to "1"))
+        val o = ByteArrayOutputStream(); GtfsPack.write(d, o)
+        val r = GtfsPack.read(ByteArrayInputStream(o.toByteArray())) ?: throw Failed("unreadable")
+        check(r.date == d.date && r.trips.size == 1 && r.trips[0].line == "1" && r.stops[r.trips[0].stops[1]].name == "Accademia" && r.trips[0].dep[1] == 4020) { "came back different" }
+        "ok"
+    }
+    test("the fast distance is right at map size") {
+        var worst = 0.0
+        for (i in 0 until 20000) { val x = ((i * 7919) % 20000 - 10000) * 1.013f; val y = ((i * 104729) % 20000 - 10000) * 0.977f
+            worst = max(worst, abs(hypot(x, y) - kotlin.math.hypot(x.toDouble(), y.toDouble()))) }
+        check(worst < 0.005) { "off by $worst m" }
+        "within %.4f m".format(worst)
+    }
+}
+
+fun main(args: Array<String>) {
+    val s = Suite(File(args[0])); s.define()
+    var bad = 0; val t0 = System.currentTimeMillis()
+    for ((name, body) in s.tests) {
+        val t = System.currentTimeMillis()
+        try { val r = body(); println("ok    %-62s %s (%d ms)".format(name, r, System.currentTimeMillis() - t)) }
+        catch (e: Throwable) { bad++; println("FAIL  $name\n      ${if (e is Failed) e.message else e.stackTraceToString().lines().take(6).joinToString("\n      ")}") }
+    }
+    println("${s.tests.size - bad} of ${s.tests.size} passed in ${(System.currentTimeMillis() - t0) / 1000} s")
+    System.exit(if (bad == 0) 0 else 1)
+}
