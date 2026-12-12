@@ -750,6 +750,21 @@ def decals(path, regs):
     for key, txt, bg, fg in fleet50.LETTERING:
         x, y = next_cell()
         d.rectangle([x, y, x + CW - 1, y + CH - 1], fill=tuple(int(c ** (1 / 2.2) * 255) for c in bg))
+        if txt == '*':
+            # the Star of Life: three blue bars crossing at 60 degrees with a thin white edge, the rod of Asclepius
+            # in white down the middle; it uses only the square in the middle of its cell
+            cxp, cyp, R, hw_ = x + CW / 2, y + CH / 2, 29, 9
+            fg_ = tuple(int(c ** (1 / 2.2) * 255) for c in fg)
+            for edge, ww, colr in ((2, hw_ + 2, (250, 250, 250)), (0, hw_, fg_)):
+                for k in range(3):
+                    th = math.pi / 2 + k * math.pi / 3; ca, sa = math.cos(th), math.sin(th)
+                    pts = [(cxp + ca * R * sg + (-sa) * ww * sw, cyp - (sa * R * sg + ca * ww * sw)) for sg, sw in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
+                    d.polygon(pts, fill=colr)
+            d.line([cxp, cyp - 20, cxp, cyp + 20], fill=(250, 250, 250), width=3)
+            for k in range(4):
+                d.arc([cxp - 6, cyp - 16 + k * 8, cxp + 6, cyp - 8 + k * 8], 90 if k % 2 else 270, 270 if k % 2 else 90, fill=(250, 250, 250), width=2)
+            cells[('txt', key)] = ((x + CW / 2 - CH / 2) / W, y / H, (x + CW / 2 + CH / 2) / W, (y + CH) / H)
+            continue
         sz = 46
         while sz > 12 and d.textlength(txt, font=ImageFont.truetype(cond, sz)) > CW - 12: sz -= 1
         f = ImageFont.truetype(cond, sz); tw = d.textlength(txt, font=f)
