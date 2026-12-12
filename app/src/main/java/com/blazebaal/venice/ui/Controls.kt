@@ -5,7 +5,7 @@ import android.content.Context
 import kotlin.math.*
 
 /** Which full-screen page is showing over the game (NONE = playing). */
-enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS }
+enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE }
 
 object Controls {
     // touch: throttle lever (stays where you leave it, like a real one: -1 full reverse .. 0 neutral .. 1 full ahead)
@@ -178,6 +178,9 @@ object Settings {
     /** multiplayer (test): play in the shared room, see the others, the NPC boats from the room's host */
     @Volatile var online = false
     @Volatile var playerName = ""
+    /** your own friend code (made once on this phone) and your friends: "CODE=Name;CODE=Name" */
+    @Volatile var friendCode = ""
+    @Volatile var friends = ""
     /** send errors to the game's makers (Reports): 0 ask, 1 always, 2 never */
     @Volatile var reports = 0
     @Volatile var language = 0           // 0 italiano, 1 english
@@ -251,7 +254,10 @@ object Settings {
         liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); language = p.getInt("language", 0)
         liveVaporetti = p.getBoolean("liveVaporetti", true); reports = p.getInt("reports", 0); navLights = p.getBoolean("navLights", true)
         spawnCustom = p.getBoolean("spawnCustom", false); spawnX = p.getFloat("spawnX", -330f); spawnY = p.getFloat("spawnY", 380f); spawnH = p.getFloat("spawnH", 0.72f); spawnName = p.getString("spawnName", null) ?: ""
-        online = p.getBoolean("online", false)
+        online = false                              // you go online from the menu each time (GIOCA ONLINE)
+        friendCode = p.getString("friendCode", null) ?: ""
+        if (!com.blazebaal.venice.core.net.Lobby.validCode(friendCode)) { friendCode = com.blazebaal.venice.core.net.Lobby.newCode(); p.edit().putString("friendCode", friendCode).apply() }
+        friends = p.getString("friends", null) ?: ""
         playerName = p.getString("playerName", null) ?: ("Giocatore " + (100 + java.util.Random().nextInt(900)))
         simple = p.getBoolean("simple", false)
         dayNight = p.getInt("dayNight", 0)
@@ -270,7 +276,7 @@ object Settings {
             .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity)
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
-            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("playerName", playerName).putInt("reports", reports).putInt("language", language)
+            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putString("playerName", playerName).putInt("reports", reports).putInt("language", language)
             .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).apply()
         com.blazebaal.venice.Bench.afterSave()
     }

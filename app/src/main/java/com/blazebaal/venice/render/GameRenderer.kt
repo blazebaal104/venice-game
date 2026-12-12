@@ -315,6 +315,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val npcPoses = ArrayList<FloatArray>(); private val npcIds = ArrayList<Int>(); private val npcSizes = ArrayList<FloatArray>()
     // ---- multiplayer (core/net, tools/play): the link, the other players as they are drawn this frame
     private var net: com.blazebaal.venice.core.net.NetSession? = null
+    private var netRoom = ""
     private val remotes = ArrayList<Pair<Int, FloatArray>>()
     private val netNpcs = ArrayList<Pair<Int, FloatArray>>()
     private val remoteModel = FloatArray(16)
@@ -1427,7 +1428,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var flatWater: Mesh? = null
     // ---- frozen background while a page is open: the last frame, blurred, and no more rendering
     private var frozen = false; private var frzTex = 0; private var frzW = 0; private var frzH = 0
-    private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP
+    private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE
 
     /** copies the frame just drawn, blurs it (quarter resolution, 3 widening passes) and shows it darkened */
     private fun freezeFrame() {
@@ -2426,11 +2427,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  as in single player and sends them up. */
     private fun updateNet() {
         val Online = com.blazebaal.venice.core.net.Online
-        if (Settings.online && net == null) net = com.blazebaal.venice.core.net.NetSession(ONLINE_URL, Settings.playerName).also { it.start() }
-        if (!Settings.online && net != null) { net?.stop(); net = null; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento" }
+        val want = if (Settings.online && Online.room.isNotEmpty()) Online.room else ""
+        // a different room (or none): leave this one first
+        if (net != null && want != netRoom) { net?.stop(); net = null; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento"; Online.players = 0 }
+        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.core.net.Lobby.wsUrl(want), Settings.playerName.ifBlank { "Marinaio" }).also { it.start() }; netRoom = want }
         val n = net ?: return
+        Online.players = if (n.online) n.names.size else 0
         Online.status = when {
-            n.online -> "Online · ${n.names.size} in Venezia" + (if (n.isHost) " · le barche le muove il tuo telefono" else "") + " · ${n.rttMs.roundToInt()} ms"
+            n.online -> Online.label() + " · ${n.names.size} in Venezia" + (if (n.isHost) " · le barche le muove il tuo telefono" else "") + " · ${n.rttMs.roundToInt()} ms"
             n.status.startsWith("connecting") -> "Mi collego..."
             else -> "Non raggiungibile, riprovo (${n.status.removePrefix("offline: ").take(40)})"
         }

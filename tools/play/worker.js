@@ -1,20 +1,62 @@
-// GTACTV multiplayer rooms (Cloudflare Worker + Durable Object, one object per room).
+// GTACTV multiplayer (Cloudflare Worker + Durable Objects, free plan).
 //   /room/<name>/ws        a player's WebSocket (binary, see room.js and app/.../core/net/Protocol.kt)
 //   /room/<name>/status    how many are in the room, JSON
-// Deploy: in this folder, `npx wrangler deploy` (needs the Cloudflare account the other workers use). Free plan is
-// enough for testing: Durable Objects with SQLite storage, WebSockets.
+//   /public                which public lagoon to join: the fullest of laguna-1..8 that still has a seat, JSON {room}
+//   /create                a new private room: {code, room} - the 6-letter code is the invitation
+//   /presence  POST {code, name, room}   "I'm online, here" (every 30 s while playing online)
+//   /friends?c=CODE,CODE   for each friend code: name, online, room
+// Rooms: public ones are laguna-N, private ones p-<code>. A friend code is the player's own (made on the phone, kept
+// in its settings); friends are a list of codes kept on the phone - the server only knows who is online right now.
+// Deploy: in this folder, "npx wrangler deploy", or through the Cloudflare API (both modules, the two DO classes).
+// No template literals (the deploy may embed this file in another script).
 import { RoomCore, TICK_MS } from "./room.js";
+
+const PUBLIC = 8;                       // public lagoons
+const SEATS = 16;                       // keep in step with room.js MAX_PLAYERS
+const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // no 0/O, 1/I: easy to read out
+const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+function newCode() {
+  const b = new Uint8Array(6); crypto.getRandomValues(b);
+  let s = ""; for (const x of b) s += CODE_ABC[x % CODE_ABC.length];
+  return s;
+}
+async function seats(env, room) {
+  const r = await env.PLAY.get(env.PLAY.idFromName(room)).fetch("https://room/room/" + room + "/status");
+  return (await r.json()).players | 0;
+}
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const parts = url.pathname.split("/").filter(Boolean);
-    if (parts[0] === "room" && parts.length >= 3 && /^[a-z0-9-]{1,32}$/.test(parts[1])) {
-      const stub = env.PLAY.get(env.PLAY.idFromName(parts[1]));
-      return stub.fetch(req);
+    try {
+      if (parts[0] === "room" && parts.length >= 3 && /^[a-z0-9-]{1,32}$/.test(parts[1])) {
+        const stub = env.PLAY.get(env.PLAY.idFromName(parts[1]));
+        return stub.fetch(req);
+      }
+      if (parts[0] === "public") {
+        // fill one lagoon before opening the next, so players meet each other
+        let pick = "laguna-1", best = -1;
+        const counts = await Promise.all(Array.from({ length: PUBLIC }, (_, i) => seats(env, "laguna-" + (i + 1))));
+        counts.forEach((n, i) => { if (n < SEATS && n > best) { best = n; pick = "laguna-" + (i + 1); } });
+        return json({ room: pick, players: Math.max(0, best), lagoons: counts });
+      }
+      if (parts[0] === "create") {
+        for (let k = 0; k < 5; k++) {
+          const code = newCode(), room = "p-" + code.toLowerCase();
+          if (await seats(env, room) === 0) return json({ code: code, room: room });
+        }
+        return json({ error: "busy" }, 503);
+      }
+      if (parts[0] === "presence" || parts[0] === "friends") {
+        return env.PRESENCE.get(env.PRESENCE.idFromName("all")).fetch(req);
+      }
+      if (parts.length === 0) return new Response("GTACTV multiplayer");
+      return new Response("not found", { status: 404 });
+    } catch (e) {
+      return json({ error: String(e) }, 502);
     }
-    if (parts.length === 0) return new Response("GTACTV multiplayer rooms");
-    return new Response("not found", { status: 404 });
   },
 };
 
@@ -26,7 +68,7 @@ export class PlayRoom {
   }
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname.endsWith("/status")) return new Response(JSON.stringify({ players: this.core.peers.size, host: this.core.host }), { headers: { "content-type": "application/json" } });
+    if (url.pathname.endsWith("/status")) return json({ players: this.core.peers.size, host: this.core.host });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("WebSocket only", { status: 426 });
     const pair = new WebSocketPair();
     const ws = pair[1];
@@ -40,5 +82,28 @@ export class PlayRoom {
       if (!this.timer) this.timer = setInterval(function () { core.tick(); }, TICK_MS);
     }
     return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+}
+
+// who is online and where: kept in memory only (a heartbeat every 30 s; gone after 75 s without one)
+export class Presence {
+  constructor(state, env) { this.seen = new Map(); }
+  async fetch(req) {
+    const url = new URL(req.url), now = Date.now();
+    for (const [k, v] of this.seen) if (now - v.at > 75000) this.seen.delete(k);
+    if (url.pathname.endsWith("/presence") && req.method === "POST") {
+      const b = await req.json().catch(function () { return {}; });
+      const code = String(b.code || "").toUpperCase();
+      if (!/^[A-Z2-9]{6}$/.test(code)) return json({ error: "code" }, 400);
+      if (b.offline) { this.seen.delete(code); return json({ ok: true }); }
+      const room = /^[a-z0-9-]{1,32}$/.test(String(b.room || "")) ? String(b.room) : "";
+      this.seen.set(code, { name: String(b.name || "").slice(0, 24), room: room, at: now });
+      return json({ ok: true });
+    }
+    if (url.pathname.endsWith("/friends")) {
+      const codes = String(url.searchParams.get("c") || "").toUpperCase().split(",").filter(function (c) { return /^[A-Z2-9]{6}$/.test(c); }).slice(0, 50);
+      return json(codes.map((c) => { const v = this.seen.get(c); return v ? { code: c, name: v.name, online: true, room: v.room } : { code: c, online: false }; }));
+    }
+    return new Response("not found", { status: 404 });
   }
 }

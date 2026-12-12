@@ -2,6 +2,7 @@ package com.blazebaal.venice
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import kotlin.math.min
@@ -103,7 +104,7 @@ class MainActivity : Activity(), GameActions {
                 if (SelfTest.on && Controls.screen == Screen.PAUSE && hasWindowFocus()) screens.open(Screen.NONE)
                 // the player's performance test ends as soon as they open a page
                 if (Bench.phone && Controls.screen != Screen.NONE) glView.queueEvent { Bench.stopPhone() }
-                val overlay = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP
+                val overlay = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 if (overlay != lastOverlay) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
                 if (glView.renderMode != want) glView.renderMode = want
@@ -141,6 +142,21 @@ class MainActivity : Activity(), GameActions {
     override fun quit() { finish() }
 
     /** "Prova prestazioni": the boat drives itself for 70 s, then the result, and a button to send it */
+    override fun askText(title: String, message: String, hint: String, initial: String, done: (String) -> Unit) {
+        runOnUiThread {
+            val input = android.widget.EditText(this).apply { this.hint = hint; setSingleLine(); setText(initial); setPadding(48, 32, 48, 32) }
+            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(title).setMessage(message).setView(input)
+                .setPositiveButton("OK") { _, _ -> done(input.text.toString()) }
+                .setNegativeButton("Annulla", null).show()
+        }
+    }
+    override fun share(text: String) {
+        runOnUiThread {
+            try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Invita")) } catch (_: Exception) { }
+        }
+    }
+
     override fun askAddress() {
         val input = android.widget.EditText(this).apply {
             hint = "Es. Cannaregio 3500 · Campo Santa Margherita"; setSingleLine(); setText(Settings.spawnName)

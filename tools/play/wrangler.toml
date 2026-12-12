@@ -1,4 +1,5 @@
-# GTACTV multiplayer rooms: deploy as "venice-play" (the game connects to venice-play.<account>.workers.dev)
+# GTACTV multiplayer: rooms and the friends' presence, deployed as "venice-play"
+# (the game connects to venice-play.<account>.workers.dev; core/net/Lobby.kt)
 name = "venice-play"
 main = "worker.js"
 compatibility_date = "2025-01-01"
@@ -7,6 +8,10 @@ compatibility_date = "2025-01-01"
 name = "PLAY"
 class_name = "PlayRoom"
 
+[[durable_objects.bindings]]
+name = "PRESENCE"
+class_name = "Presence"
+
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["PlayRoom"]
+new_sqlite_classes = ["PlayRoom", "Presence"]

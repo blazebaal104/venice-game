@@ -25,6 +25,10 @@ interface GameActions {
     fun phoneTest()
     /** ask for an address, find it and make the nearest berth the start point */
     fun askAddress()
+    /** a one-line text box in a dialog; done() runs on the UI thread with what was typed */
+    fun askText(title: String, message: String, hint: String, initial: String, done: (String) -> Unit)
+    /** the system share sheet (WhatsApp, messages...) with this text */
+    fun share(text: String)
 }
 
 class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
@@ -95,6 +99,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.SETTINGS -> { Settings.save(context); open(settingsReturn) }
             Screen.CREDITS -> open(creditsReturn)
             Screen.MAP -> open(mapReturn)
+            Screen.ONLINE -> open(Screen.MENU)
         }
         return true
     }
@@ -184,6 +189,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.SETTINGS -> drawSettings()
             Screen.CREDITS -> drawCredits()
             Screen.MAP -> drawMap()
+            Screen.ONLINE -> drawOnline()
             else -> {}
         }
         gui.endFrame()
@@ -301,7 +307,14 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.text.setShadowLayer(8 * dp, 0f, 2 * dp, Color.argb(160, 0, 0, 0))
         ink.label("versione $version", W - m - 2 * dp, H - 4 * dp, 8.5f, Theme.TEXT_FAINT, Paint.Align.RIGHT, spacing = 0.1f)
         ink.text.clearShadowLayer()
-        if (gui.button(RectF(cx0, by, cx0 + colW, by + bh), "GIOCA", 1, "play", if (loaded) "Venezia è pronta" else null)) open(Screen.NONE)
+        // GIOCA (on your own) and, smaller, GIOCA ONLINE (public lagoon, private rooms, friends)
+        val playW = colW * 0.62f
+        if (gui.button(RectF(cx0, by, cx0 + playW, by + bh), "GIOCA", 1, "play", if (loaded) "Venezia è pronta" else null)) {
+            if (Settings.online) leaveRoom()
+            open(Screen.NONE)
+        }
+        val onl = com.blazebaal.venice.core.net.Online
+        if (gui.button(RectF(cx0 + playW + 10 * dp, by, cx0 + colW, by + bh), "GIOCA ONLINE", 0, null, if (Settings.online && onl.room.isNotEmpty()) onl.label() else "Amici e laguna")) { scrollY = 0f; open(Screen.ONLINE) }
         by += bh + 10 * dp
         val half = (colW - 10 * dp) / 2
         if (gui.button(RectF(cx0, by, cx0 + half, by + bh * 0.82f), "IMPOSTAZIONI", 0, "gear")) open(Screen.SETTINGS)
@@ -590,7 +603,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.label("Dati: ACTV S.p.A., open data GTFS / GTFS-Realtime (Comune di Venezia), aggiornati ogni 15 secondi.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed)
         y += 34 * dp
         y = section(x, y, "ONLINE · IN PROVA")
-        Settings.online = gui.toggle(row(x, y, w, "Gioca online", "Nella stessa Venezia degli altri giocatori, come ${Settings.playerName}"), Settings.online); y += ROW
+        if (gui.button(row(x, y, w, "Gioca online", "Laguna pubblica, stanze private con codice, amici"), if (Settings.online) "GESTISCI" else "APRI", 1)) { scrollY = 0f; open(Screen.ONLINE); return y }; y += ROW
         ink.label(com.blazebaal.venice.core.net.Online.status, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 26 * dp
         return y + 34 * dp
     }
@@ -664,6 +677,102 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val start = panel.top + 10 * dp + scrollY
         contentH = info(panel.left + 24 * dp, start, panel.width() - 48 * dp) - start
         c.restoreToCount(save)
+    }
+
+
+    // ================================================================ GIOCA ONLINE
+    private fun drawOnline() {
+        drawMenuBackdrop()
+        if (gui.iconButton(m + 22 * dp, m + 22 * dp, 22 * dp, "back")) { open(Screen.MENU); return }
+        title("GIOCA ONLINE", m + 58 * dp, m + 32 * dp, 24f)
+        val panel = RectF(m, m + 60 * dp, W - m, H - m)
+        ink.glass(panel, 16 * dp)
+        scrollY = (scrollY + gui.consumeScroll()).coerceIn(min(0f, panel.height() - contentH - 20 * dp), 0f)
+        val save = c.save(); c.clipRect(panel)
+        val start = panel.top + 10 * dp + scrollY
+        contentH = online(panel.left + 24 * dp, start, panel.width() - 48 * dp) - start
+        c.restoreToCount(save)
+    }
+
+    private var friendsAsked = 0L
+    private fun friendCodes() = Settings.friends.split(';').mapNotNull { it.substringBefore('=').takeIf { c -> com.blazebaal.venice.core.net.Lobby.validCode(c) } }
+    private fun friendName(code: String) = Settings.friends.split(';').firstOrNull { it.startsWith("$code=") }?.substringAfter('=') ?: ""
+    private fun setFriends(list: List<Pair<String, String>>) { Settings.friends = list.joinToString(";") { "${it.first}=${it.second.replace(";", "").replace("=", "")}" }; Settings.save(context) }
+
+    /** into a room: the game connects on its next frame, friends see you there */
+    private fun joinRoom(room: String) {
+        val L = com.blazebaal.venice.core.net.Lobby; val O = com.blazebaal.venice.core.net.Online
+        O.room = room; Settings.online = true
+        L.heartbeat({ Settings.friendCode }, { Settings.playerName.ifBlank { "Marinaio" } }, { if (Settings.online) O.room else "" })
+        open(Screen.NONE)
+    }
+    private fun leaveRoom() {
+        val O = com.blazebaal.venice.core.net.Online
+        if (O.room.isNotEmpty()) com.blazebaal.venice.core.net.Lobby.leaving(Settings.friendCode)
+        O.room = ""; Settings.online = false
+    }
+    private fun invite(code: String) = actions.share("Vieni a giocare con me a GTACTV, nella Venezia vera! Apri GIOCA ONLINE › ENTRA CON UN CODICE e scrivi: $code")
+
+    private fun online(x: Float, y0: Float, w: Float): Float {
+        val L = com.blazebaal.venice.core.net.Lobby; val O = com.blazebaal.venice.core.net.Online
+        val now = System.currentTimeMillis()
+        if (now - friendsAsked > 10_000L) { friendsAsked = now; L.refreshFriends(friendCodes()) }
+        var y = y0
+        if (O.room.isNotEmpty() && Settings.online) {
+            y = section(x, y, "SEI ONLINE")
+            if (gui.button(row(x, y, w, O.label(), O.status), "ESCI", 0)) leaveRoom(); y += ROW
+            if (O.isPrivate) { if (gui.button(row(x, y, w, "Codice della stanza: ${L.codeOf(O.room)}", "Mandalo a chi vuoi far entrare"), "INVITA", 1)) invite(L.codeOf(O.room)); y += ROW }
+            if (gui.button(row(x, y, w, "Torna a giocare", null), "GIOCA", 1)) { open(Screen.NONE); return y }; y += ROW
+        }
+        y = section(x, y, "IL TUO NOME")
+        if (gui.button(row(x, y, w, Settings.playerName.ifBlank { "Marinaio" }, "Così ti vedono gli altri, sopra la tua barca"), "CAMBIA", 0))
+            actions.askText("Il tuo nome", "Così ti vedono gli altri giocatori", "Nome", Settings.playerName) { Settings.playerName = it.trim().take(20); Settings.save(context) }
+        y += ROW
+        y = section(x, y, "LAGUNA PUBBLICA")
+        if (gui.button(row(x, y, w, "Entra nella laguna pubblica", "Tutti nella stessa Venezia, fino a 16 per laguna: ti metto in quella con più gente"), "ENTRA", 1))
+            L.publicRoom { r -> if (r != null) post { joinRoom(r) } }
+        y += ROW
+        y = section(x, y, "STANZA PRIVATA")
+        if (gui.button(row(x, y, w, "Crea una stanza", "Solo chi ha il codice di 6 lettere può entrare: te lo faccio mandare agli amici"), "CREA", 1))
+            L.createRoom { code -> if (code != null) post { joinRoom(L.roomOf(code)); invite(code) } }
+        y += ROW
+        if (gui.button(row(x, y, w, "Entra con un codice", "Il codice che ti ha mandato un amico"), "CODICE", 0))
+            actions.askText("Codice della stanza", "Le 6 lettere che ti hanno mandato", "ABC123", "") { t ->
+                val code = t.trim().uppercase().replace(" ", "")
+                if (L.validCode(code)) joinRoom(L.roomOf(code)) else L.note = "\"$t\" non è un codice valido (6 lettere e numeri)"
+            }
+        y += ROW
+        y = section(x, y, "AMICI")
+        if (gui.button(row(x, y, w, "Il tuo codice amico: ${Settings.friendCode}", "Dallo agli amici: ti vedono online e ti raggiungono"), "CONDIVIDI", 0))
+            actions.share("Aggiungimi come amico su GTACTV: il mio codice è ${Settings.friendCode}")
+        y += ROW
+        if (gui.button(row(x, y, w, "Aggiungi un amico", "Scrivi il suo codice amico"), "AGGIUNGI", 0))
+            actions.askText("Codice amico", "Il codice amico di 6 lettere", "ABC123", "") { t ->
+                val code = t.trim().uppercase().replace(" ", "")
+                if (!L.validCode(code) || code == Settings.friendCode) L.note = "\"$t\" non è un codice amico valido"
+                else if (code !in friendCodes()) { setFriends(friendCodes().map { it to friendName(it) } + (code to "")); friendsAsked = 0L }
+            }
+        y += ROW
+        val seen = L.friends.associateBy { it.code }
+        for (code in friendCodes()) {
+            val f = seen[code]
+            val name = f?.name?.takeIf { it.isNotBlank() } ?: friendName(code).ifBlank { code }
+            if (f != null && f.name.isNotBlank() && f.name != friendName(code)) setFriends(friendCodes().map { it to (if (it == code) f.name else friendName(it)) })
+            val where = when {
+                f == null -> "…"
+                !f.online -> "Offline"
+                f.room.isEmpty() -> "Online, non in una stanza"
+                f.room.startsWith("p-") -> "In una stanza privata"
+                else -> "Nella laguna pubblica " + f.room.removePrefix("laguna-")
+            }
+            val r = row(x, y, w, name, "$where · $code")
+            if (f != null && f.online && f.room.isNotEmpty()) { if (gui.button(r, "RAGGIUNGI", 1)) joinRoom(f.room) }
+            else if (gui.button(r, "RIMUOVI", 0)) setFriends(friendCodes().filter { it != code }.map { it to friendName(it) })
+            y += ROW
+        }
+        if (friendCodes().isEmpty()) { ink.label("Nessun amico ancora: aggiungi il loro codice amico.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed); y += 30 * dp }
+        if (L.note.isNotEmpty()) { ink.label(L.note, x, y + 18 * dp, 12f, Theme.YELLOW, face = Theme.condensed); y += 30 * dp }
+        return y + 20 * dp
     }
 
     // ================================================================ FULL-SCREEN MAP

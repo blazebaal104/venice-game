@@ -171,4 +171,10 @@ class Interp(private val fixedLen: Int) {
 /** what the settings page shows about the multiplayer link */
 object Online {
     @Volatile var status = "Spento"
+    /** the room you play in: laguna-N (public), p-<code> (private), "" offline */
+    @Volatile var room = ""
+    /** how many are in the room with you (names known to the room), for the menus */
+    @Volatile var players = 0
+    val isPrivate get() = room.startsWith("p-")
+    fun label() = when { room.isEmpty() -> "Offline"; isPrivate -> "Stanza " + Lobby.codeOf(room); else -> "Laguna pubblica " + room.removePrefix("laguna-") }
 }
