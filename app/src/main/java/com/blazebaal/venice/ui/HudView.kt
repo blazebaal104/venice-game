@@ -44,6 +44,7 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     private fun stepTrim(d: Int) {
+        if (com.blazebaal.venice.Bench.active) return          // the performance test drives at a fixed trim
         val v = (Controls.trimPct + d).coerceIn(0, 100)
         if (v != Controls.trimPct) { Controls.trimPct = v; if (v % 5 == 0 || v == 0 || v == 100) haptic() }
     }

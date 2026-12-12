@@ -59,7 +59,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         val pool = java.util.concurrent.Executors.newFixedThreadPool(threads.coerceAtLeast(1))
         val done = java.util.concurrent.atomic.AtomicInteger()
         for (k in todo) pool.execute {
-            try { legs[k] = build((k ushr 32).toInt(), (k and 0xffffffffL).toInt()) } catch (_: Throwable) { }
+            legs[k] = buildOrDirect(k)
             progress?.invoke(done.incrementAndGet(), todo.size)
         }
         pool.shutdown(); pool.awaitTermination(1, java.util.concurrent.TimeUnit.HOURS)
@@ -79,7 +79,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
             var since = 0
             for (k in order) {
                 if (Thread.currentThread().isInterrupted) return@Thread
-                if (!legs.containsKey(k)) try { legs[k] = build((k ushr 32).toInt(), (k and 0xffffffffL).toInt()) } catch (_: Throwable) { }
+                if (!legs.containsKey(k)) legs[k] = buildOrDirect(k)
                 pending--
                 if (++since >= 40) { since = 0; saveCache() }
                 try { Thread.sleep(40) } catch (_: InterruptedException) { return@Thread }
@@ -330,6 +330,18 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
     fun legLength(a: Int, b: Int): Float = legs[key(a, b)]?.len ?: (hypot(berths[a].x - berths[b].x, berths[a].y - berths[b].y) * 1.2f)
 
     // ---------------------------------------------------------------- planning one leg
+    /** a leg planned through the water, or - when the search fails (the long lagoon crossings of the motonavi, out
+     *  past the edge of the map's water) - the straight line between the two stops, so the trip still exists: the boat
+     *  is on the water and on the map instead of missing for good (and the failed search isn't tried on every update) */
+    private fun buildOrDirect(k: Long): Leg {
+        val a = (k ushr 32).toInt(); val b = (k and 0xffffffffL).toInt()
+        try { return build(a, b) } catch (_: Throwable) { }
+        val A = berths[a]; val B = berths[b]
+        val r = resample(floatArrayOf(A.x, A.y, A.x + A.nx * 10f, A.y + A.ny * 10f, B.x + B.nx * 10f, B.y + B.ny * 10f, B.x, B.y))
+        val h = atan2(B.y - A.y, B.x - A.x)
+        return mkLeg(r, h, h)
+    }
+
     private fun build(a: Int, b: Int): Leg {
         val A = berths[a]; val B = berths[b]
         val aax = cos(A.axis); val aay = sin(A.axis)

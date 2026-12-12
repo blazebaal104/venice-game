@@ -69,7 +69,11 @@ object Weather {
         c.setRequestProperty("User-Agent", "GTACTV/1.0 (Android game)")
         try {
             if (c.responseCode != 200) return
-            val arr = org.json.JSONArray(c.inputStream.bufferedReader().readText())
+            readMetar(org.json.JSONArray(c.inputStream.bufferedReader().readText()))
+        } finally { c.disconnect() }
+    }
+    private fun readMetar(arr: org.json.JSONArray) {
+        run {
             if (arr.length() == 0) return
             val m = arr.getJSONObject(0)
             val obs = m.optLong("obsTime", 0L) * 1000L
@@ -84,7 +88,22 @@ object Weather {
             metarCloud = cov
             metarTemp = if (m.has("temp")) m.optDouble("temp").toFloat() else Float.NaN
             metarAt = obs
-        } finally { c.disconnect() }
+        }
+    }
+    /** The game server's /weather: the same two reports fetched once every 10 minutes for every player (so everyone
+     *  in a room has the same sky, and the weather services see one request instead of one per phone).
+     *  False when the server can't be reached: then the phone asks the services itself. */
+    private fun fetchShared(): Boolean {
+        val c = URL(com.blazebaal.venice.live.Vaporetti.SERVER + "/weather").openConnection() as HttpURLConnection
+        c.connectTimeout = 6000; c.readTimeout = 6000
+        try {
+            if (c.responseCode != 200) return false
+            val o = JSONObject(c.inputStream.bufferedReader().readText())
+            o.optJSONArray("metar")?.let { try { readMetar(it) } catch (_: Exception) { } }
+            val cur = o.optJSONObject("om")?.optJSONObject("current") ?: return false
+            readCurrent(cur)
+            return true
+        } catch (_: Exception) { return false } finally { c.disconnect() }
     }
     private fun metarFresh() = System.currentTimeMillis() - metarAt < 2 * 3600_000L
 
@@ -93,6 +112,10 @@ object Weather {
         try { fetchMain() } finally { if (!wasLive && live) snap = true }
     }
     private fun fetchMain() {
+        if (!fetchShared()) fetchDirect()
+        stationOverrides()
+    }
+    private fun fetchDirect() {
         try { fetchMetar() } catch (_: Exception) { }
         val url = URL("https://api.open-meteo.com/v1/forecast?latitude=$LAT&longitude=$LON" +
             "&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,visibility,is_day" +
@@ -102,7 +125,11 @@ object Weather {
         c.setRequestProperty("User-Agent", "GTACTV/1.0 (Android game)")
         try {
             if (c.responseCode != 200) return
-            val cur = JSONObject(c.inputStream.bufferedReader().readText()).getJSONObject("current")
+            readCurrent(JSONObject(c.inputStream.bufferedReader().readText()).getJSONObject("current"))
+        } finally { c.disconnect() }
+    }
+    private fun readCurrent(cur: JSONObject) {
+        run {
             temperature = cur.optDouble("temperature_2m", temperature.toDouble()).toFloat()
             code = cur.optInt("weather_code", code)
             cloudCover = (cur.optDouble("cloud_cover", cloudCover * 100.0) / 100.0).toFloat().coerceIn(0f, 1f)
@@ -114,7 +141,9 @@ object Weather {
             isDay = cur.optInt("is_day", 1) == 1
             updatedAt = System.currentTimeMillis()
             live = true
-        } finally { c.disconnect() }
+        }
+    }
+    private fun stationOverrides() {
         // the station overrides the model on what it can see
         if (metarFresh()) {
             if (metarVisM > 0f) visibilityM = metarVisM

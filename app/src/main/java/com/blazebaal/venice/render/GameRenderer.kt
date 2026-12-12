@@ -198,7 +198,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         },
         "Metto in acqua" to {
-            boat = Boat(-330f, 380f, Math.toRadians(41.0).toFloat())
+            boat = Boat(SPAWN_X, SPAWN_Y, SPAWN_H)
             Obstacles.stops = stopBoxes
             findWater()
             camX = boat.x - 9f; camY = boat.y; camZ = 3.2f
@@ -496,7 +496,32 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var wreckT = -1f              // seconds (real time) since the fatal crash; -1 none
     private var exploded = false; private var blastFlash = 0f; private var blackIn = 0f
     private val solidFn: (Float, Float) -> Float = { x, y -> world.solid(x, y) }
-    private val SPAWN_X = -330f; private val SPAWN_Y = 380f
+    private val SPAWN_X get() = if (Settings.spawnCustom) Settings.spawnX else -330f
+    private val SPAWN_Y get() = if (Settings.spawnCustom) Settings.spawnY else 380f
+    private val SPAWN_H get() = if (Settings.spawnCustom) Settings.spawnH else Math.toRadians(41.0).toFloat()
+    /** open water near (x0, y0) where a boat fits (6 m clear all round), searched in widening rings, and the heading
+     *  along the canal there (the direction with the longest run of water). Null if there is none within 500 m. */
+    fun waterNear(x0: Float, y0: Float): FloatArray? {
+        val w = world
+        fun clear(x: Float, y: Float) = w.solid(x, y) < 0.05f && w.solid(x + 6f, y) < 0.05f && w.solid(x - 6f, y) < 0.05f && w.solid(x, y + 6f) < 0.05f && w.solid(x, y - 6f) < 0.05f
+        var r = 0f
+        while (r < 500f) {
+            val n = if (r == 0f) 1 else 24
+            for (k in 0 until n) {
+                val a = k * 2f * PI.toFloat() / n; val x = x0 + cos(a) * r; val y = y0 + sin(a) * r
+                if (!clear(x, y)) continue
+                var bestA = 0f; var bestD = -1f
+                for (j in 0 until 16) {
+                    val h = j * PI.toFloat() / 8; var d = 0f
+                    while (d < 150f && w.solid(x + cos(h) * d, y + sin(h) * d) < 0.3f) d += 3f
+                    if (d > bestD) { bestD = d; bestA = h }
+                }
+                return floatArrayOf(x, y, bestA)
+            }
+            r += 3f
+        }
+        return null
+    }
     private var respawnHold = 0f          // black, waiting for the start to be loaded
     private var subjX = 0f; private var subjY = 0f; private var subjZ = 0f
     private var lookX = 0f; private var lookY = 0f; private var lookZ = 0f
@@ -968,7 +993,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun respawn() {
         wreckT = -1f; exploded = false
-        boat.x = SPAWN_X; boat.y = SPAWN_Y; boat.heading = Math.toRadians(41.0).toFloat()
+        boat.x = SPAWN_X; boat.y = SPAWN_Y; boat.heading = SPAWN_H
         boat.resetMotion()
         findWater(true)
         restoreBoat()
@@ -1534,6 +1559,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return Mat4.mul(m, Mat4.translation(-Boat.MESH_CX, 0f, 0f))
     }
     private var visPitch = 0f
+    private var lastSplash = 0f
 
 
     override fun onDrawFrame(gl: GL10?) {
@@ -1632,6 +1658,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Controls.teleportX = Float.NaN; Controls.teleportY = Float.NaN
             if (!Bench.teleportHeading.isNaN()) { boat.heading = Bench.teleportHeading; Bench.teleportHeading = Float.NaN; boat.yawRate = 0f }
             findWater(true); camX = boat.x - 9f; camY = boat.y
+            // the navigator stays on: the route is planned again from here
+            if (GameState.hasWaypoint()) { GameState.route = null; GameState.routeDraw = null; replanT = 0f; routeSeg = 0 }
+        }
+        if (!Controls.setSpawnX.isNaN()) {
+            val sx = Controls.setSpawnX; val sy = Controls.setSpawnY; val nm = Controls.setSpawnName
+            Controls.setSpawnX = Float.NaN; Controls.setSpawnY = Float.NaN
+            val p = waterNear(sx, sy)
+            if (p == null) Events.post("NESSUN POSTO BARCA VICINO", Events.WARN, nm)
+            else {
+                Settings.spawnX = p[0]; Settings.spawnY = p[1]; Settings.spawnH = p[2]; Settings.spawnName = nm; Settings.spawnCustom = true
+                Settings.save(ctx)
+                Events.post("PARTENZA IMPOSTATA", Events.GOOD, nm)
+            }
         }
         updateAtmosphere(dt)
 
@@ -2451,11 +2490,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var glowMesh: DynMesh? = null
     /** navigation lights on every boat under way after dark (render/NavLights), one additive draw */
     private fun drawNavLights(vp: FloatArray) {
+        if (!com.blazebaal.venice.ui.Settings.navLights) return
         val k = ((DayCycle.night - 0.25f) / 0.5f).coerceIn(0f, 1f).let { if (com.blazebaal.venice.ui.Settings.dayNight == 1) 0f else it }
         if (k <= 0f) return
         if (glowP == null) { glowP = try { Program(Shaders.GLOW_VS, Shaders.GLOW_FS, "glow") } catch (e: Throwable) { null }; glowMesh = DynMesh(NavLights.F, intArrayOf(3, 2, 3, 1), NavLights.MAX * NavLights.F) }
         val p = glowP ?: return; val mesh = glowMesh ?: return
-        nav.begin()
+        nav.begin(camX, camY)
         val cat = moored?.catalog
         // the NPC boats and the other players
         for (i in npcPoses.indices) {
@@ -2469,7 +2509,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the vaporetti (masthead lights high up on the wheelhouse)
         for (o in Obstacles.boats) if (hypot(o[0] - camX, o[1] - camY) < drawDist) nav.boat(o[0], o[1], 0f, o[2], o[3], o[4], 2.6f, 3.6f, k, true)
         // ours
-        if (!exploded) nav.boat(boat.x, boat.y, boat.z, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, 0.75f * Boat.SCALE, 1.3f * Boat.SCALE, k)
+        if (!exploded) nav.ownBoat(boatModel(), k)
         if (nav.n == 0) return
         mesh.upload(nav.data, nav.n * NavLights.F)
         glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(false)
@@ -2511,8 +2551,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val kmh = boat.speedKmh(); val tr = Controls.trimPct / 100f
             // porpoising: the column collapses while the hull is in the air and every slap throws spray out at the bow
             val col = playerColumn(kmh, tr) * (if (boat.porpoise > 0.1f && boat.slam < 0.2f) 0.55f else 1f)
-            decals.throwUp(-1, boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, col, max(playerBow(kmh, tr), boat.slam), camX, camY, boat.time)
+            decals.throwUp(-1, boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, col, playerBow(kmh, tr), camX, camY, boat.time)
+            // a slam (porpoising, or landing from a jump): a burst of spray left on the water where the hull hit
+            if (boat.splash > lastSplash + 0.4f && boat.splash > 0.9f && boat.speedKmh() > 12f)
+                decals.slam(boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, boat.splash / 2.6f, boat.time)
+            lastSplash = boat.splash
         }
+        decals.bursts(boat.time)
         // the vaporetti: the water at their hulls always, their whole wake from the decal in Semplice (Realistica draws
         // it as its own trail)
         for (w in live.wakes) {

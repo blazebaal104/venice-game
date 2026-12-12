@@ -7,6 +7,8 @@
 // say which vessel sails it and how early/late. Each vessel claims at most one trip and each trip one vessel,
 // best matches first, so two boats near each other (a 5.2 and a 1 passing) can't both become the same line.
 // /live is computed at most once every 15 s for everyone (edge cache), only while someone is playing.
+//   /weather   Venice's weather for every player at once (multiplayer: the same sky in a room): Open-Meteo's
+//              current conditions and the airport's METAR (LIPZ), fetched at most every 10 minutes
 
 const DATA = "https://github.com/blazebaal104/venice-game/releases/download/data/";
 const RT = "https://tpl.actv.it/nav/GTFSRT/vehiclePositions";
@@ -28,6 +30,16 @@ export default {
         if (hit) return hit;
         const body = JSON.stringify(await live());
         const res = new Response(body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=15" } });
+        ctx.waitUntil(cache.put(key, res.clone()));
+        return res;
+      }
+      if (url.pathname === "/weather") {
+        // shared world state for multiplayer: one weather for everyone, fetched at most every 10 minutes
+        const cache = caches.default, key = new Request("https://cache.local/weather");
+        const hit = await cache.match(key);
+        if (hit) return hit;
+        const body = JSON.stringify(await weather());
+        const res = new Response(body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=600" } });
         ctx.waitUntil(cache.put(key, res.clone()));
         return res;
       }
@@ -188,4 +200,17 @@ async function live() {
   pairs.sort((a, b) => a[0] - b[0]);
   for (const [, v, t, bt] of pairs) if (!used.has(v) && !taken.has(t)) assign(t, v, bt, "time");
   return { t: unix, ymd, now, vessels: vs.length, matched: out.length, a: out };
+}
+
+// ------------------------------------------------------------------ the weather, shared
+async function weather() {
+  const om = "https://api.open-meteo.com/v1/forecast?latitude=45.4371&longitude=12.3326" +
+    "&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,visibility,is_day" +
+    "&timezone=Europe%2FRome";
+  const ua = { headers: { "User-Agent": "GTACTV-server/1.0" } };
+  const [a, b] = await Promise.allSettled([
+    fetch(om, ua).then(r => r.ok ? r.json() : null),
+    fetch("https://aviationweather.gov/api/data/metar?ids=LIPZ&format=json", ua).then(r => r.ok ? r.json() : null),
+  ]);
+  return { at: Date.now(), om: a.status === "fulfilled" ? a.value : null, metar: b.status === "fulfilled" ? b.value : null };
 }

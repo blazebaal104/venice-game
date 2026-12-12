@@ -141,6 +141,41 @@ class MainActivity : Activity(), GameActions {
     override fun quit() { finish() }
 
     /** "Prova prestazioni": the boat drives itself for 70 s, then the result, and a button to send it */
+    override fun askAddress() {
+        val input = android.widget.EditText(this).apply {
+            hint = "Es. Cannaregio 3500 · Campo Santa Margherita"; setSingleLine(); setText(Settings.spawnName)
+            setPadding(48, 32, 48, 32)
+        }
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Il tuo punto di partenza")
+            .setMessage("Scrivi un indirizzo o un posto di Venezia: partirai dal posto barca più vicino.")
+            .setView(input)
+            .setPositiveButton("Cerca") { _, _ -> findAddress(input.text.toString().trim()) }
+            .setNegativeButton("Annulla", null).show()
+    }
+    /** OpenStreetMap's Nominatim (no key; one request, with the app's name, as its rules ask), limited to the lagoon */
+    private fun findAddress(q: String) {
+        if (q.isEmpty()) return
+        Thread {
+            val msg = try {
+                val url = java.net.URL("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=it&bounded=1" +
+                    "&viewbox=12.15,45.58,12.55,45.20&q=" + java.net.URLEncoder.encode("$q, Venezia", "UTF-8"))
+                val c = url.openConnection() as java.net.HttpURLConnection
+                c.setRequestProperty("User-Agent", "GTACTV-Venezia/1.0 (github.com/blazebaal104/venice-game)")
+                c.connectTimeout = 8000; c.readTimeout = 8000
+                val arr = org.json.JSONArray(c.inputStream.bufferedReader().readText())
+                if (arr.length() == 0) "Non ho trovato \"$q\" a Venezia"
+                else {
+                    val o = arr.getJSONObject(0)
+                    val p = com.blazebaal.venice.core.Places.project(o.getString("lat").toDouble(), o.getString("lon").toDouble(), GameState.lat0, GameState.lon0)
+                    Controls.setSpawnX = p[0]; Controls.setSpawnY = p[1]; Controls.setSpawnName = q
+                    null
+                }
+            } catch (e: Exception) { "Nessuna connessione: riprova" }
+            if (msg != null) runOnUiThread { android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show() }
+        }.start()
+    }
+
     override fun phoneTest() {
         if (!renderer.ready || Bench.active) return
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)

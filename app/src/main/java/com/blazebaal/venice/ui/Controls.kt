@@ -28,6 +28,8 @@ object Controls {
     /** one-shot requests from the UI to the GL thread */
     @Volatile var requestRespawn = false
     @Volatile var teleportX = Float.NaN; @Volatile var teleportY = Float.NaN
+    /** a start point to snap to the nearest water and save (set from the map; the renderer does it, it knows the water) */
+    @Volatile var setSpawnX = Float.NaN; @Volatile var setSpawnY = Float.NaN; @Volatile var setSpawnName = ""
 
     @Volatile var screen = Screen.MENU
     /** title screen: where the boat preview is drawn (screen px: left, top, right, bottom) and how it is turned */
@@ -167,6 +169,12 @@ object Settings {
     /** boat damage, smoke, explosion and WASTED (experimental: can be turned off) */
     @Volatile var damage = true
     @Volatile var liveVaporetti = true
+    /** the boats' navigation lights after dark */
+    @Volatile var navLights = true
+    /** where you start and come back after a wreck: false the Rialto, true the place picked on the map or by address */
+    @Volatile var spawnCustom = false
+    @Volatile var spawnX = -330f; @Volatile var spawnY = 380f; @Volatile var spawnH = 0.72f
+    @Volatile var spawnName = ""
     /** multiplayer (test): play in the shared room, see the others, the NPC boats from the room's host */
     @Volatile var online = false
     @Volatile var playerName = ""
@@ -183,7 +191,8 @@ object Settings {
     /** texture detail: 0 low (half-size textures, for weak GPUs), 1 full. Applied at the next start. */
     @Volatile var texQuality = 1
     /** radius (m) of the fully detailed city around you; past it, out to the render distance, the light far version */
-    fun detailRadius() = if (simple) 256f else when (quality) { PERFORMANCE -> 300f; BALANCED -> 420f; QUALITY -> 560f; else -> 700f }
+    // (Ultra used to keep the full city out to 700 m: that much detailed geometry ran every phone out of memory)
+    fun detailRadius() = (if (simple) 256f else when (quality) { PERFORMANCE -> 300f; BALANCED -> 420f; QUALITY -> 500f; else -> 560f }).coerceAtMost(renderDistance)
     /** a phone whose GPU or memory can't carry the realistic look: true for entry-level Mali, PowerVR, older Adreno */
     fun lowEnd(gpu: String, ramMb: Long): Boolean {
         val g = gpu.lowercase()
@@ -216,7 +225,7 @@ object Settings {
             PERFORMANCE -> { renderDistance = 384f; vegetationDistance = 110f; detailDistance = 160f; shadows = false; reflections = true; bloom = false }
             BALANCED -> { renderDistance = 512f; vegetationDistance = 180f; detailDistance = 240f; shadows = true; reflections = true; bloom = true }
             QUALITY -> { renderDistance = 768f; vegetationDistance = 260f; detailDistance = 330f; shadows = true; reflections = true; bloom = true }
-            else -> { renderDistance = 1024f; vegetationDistance = 380f; detailDistance = 420f; shadows = true; reflections = true; bloom = true }
+            else -> { renderDistance = 896f; vegetationDistance = 300f; detailDistance = 380f; shadows = true; reflections = true; bloom = true }
         }
     }
 
@@ -228,7 +237,7 @@ object Settings {
     fun load(ctx: Context) {
         val p = ctx.getSharedPreferences("venice", Context.MODE_PRIVATE)
         quality = p.getInt("quality", BALANCED)
-        renderDistance = p.getFloat("renderDistance", 512f); vegetationDistance = p.getFloat("vegDistance", 180f); detailDistance = p.getFloat("detailDistance", 240f)
+        renderDistance = p.getFloat("renderDistance", 512f).coerceAtMost(1024f); vegetationDistance = p.getFloat("vegDistance", 180f); detailDistance = p.getFloat("detailDistance", 240f)
         resolution = p.getInt("resolution", 0)
         // the old default of 120 FPS pushed the dynamic resolution down to 50 % on most phones
         fpsTarget = if (p.getInt("settingsVersion", 1) < 2) 60 else p.getInt("fps", 60)
@@ -240,7 +249,8 @@ object Settings {
         minimapNorthUp = p.getBoolean("northUp", false)
         volMaster = p.getFloat("volMaster", 0.8f); volEngine = p.getFloat("volEngine", 0.8f); volAmbience = p.getFloat("volAmbience", 0.6f)
         liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); language = p.getInt("language", 0)
-        liveVaporetti = p.getBoolean("liveVaporetti", true); reports = p.getInt("reports", 0)
+        liveVaporetti = p.getBoolean("liveVaporetti", true); reports = p.getInt("reports", 0); navLights = p.getBoolean("navLights", true)
+        spawnCustom = p.getBoolean("spawnCustom", false); spawnX = p.getFloat("spawnX", -330f); spawnY = p.getFloat("spawnY", 380f); spawnH = p.getFloat("spawnH", 0.72f); spawnName = p.getString("spawnName", null) ?: ""
         online = p.getBoolean("online", false)
         playerName = p.getString("playerName", null) ?: ("Giocatore " + (100 + java.util.Random().nextInt(900)))
         simple = p.getBoolean("simple", false)
@@ -260,7 +270,7 @@ object Settings {
             .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity)
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
-            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putBoolean("online", online).putString("playerName", playerName).putInt("reports", reports).putInt("language", language)
+            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("playerName", playerName).putInt("reports", reports).putInt("language", language)
             .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).apply()
         com.blazebaal.venice.Bench.afterSave()
     }

@@ -195,6 +195,39 @@ class WakeDecals {
         }
     }
 
+    /** The spray a slam throws: when the hull slaps back down (porpoising, or landing from a jump) the water under it
+     *  is thrown out sideways in sheets along the hull, up to a couple of metres high. They stay where the hull hit
+     *  (the boat runs on out of them): shoot up in a fifth of a second, spread out, fall back and thin away in about
+     *  a second. A few per side, staggered along the hull and in time, so it never looks like one stamped sprite. */
+    private class Burst(val x: Float, val y: Float, val heading: Float, val halfLen: Float, val halfBeam: Float, val power: Float, val t0: Float, val seed: Int)
+    private val bursts = ArrayList<Burst>()
+    fun slam(x: Float, y: Float, heading: Float, halfLen: Float, halfBeam: Float, power: Float, time: Float) {
+        if (bursts.size > 6) bursts.removeAt(0)
+        bursts.add(Burst(x, y, heading, halfLen, halfBeam, power.coerceIn(0.2f, 1.3f), time, (time * 1000f).toInt()))
+    }
+    fun bursts(time: Float) {
+        bursts.removeAll { time - it.t0 > 1.3f }
+        for (b in bursts) {
+            val c = cos(b.heading); val s = sin(b.heading)
+            for (sd in intArrayOf(-1, 1)) for (k in 0 until 3) {
+                val tt = time - b.t0 - k * 0.05f - (if (sd > 0) 0.02f else 0f)
+                if (tt <= 0f) continue
+                val jit = ((b.seed * 7 + k * 13 + sd * 5) and 15) / 15f        // 0..1, fixed per sheet
+                val along = b.halfLen * (0.45f - 0.4f * k)                    // bow, amidships, aft of amidships
+                val rise = (tt / 0.18f).coerceIn(0f, 1f).let { 1f - (1f - it) * (1f - it) }
+                val hMax = b.power * (1.1f + 1.3f * (1f - k * 0.3f)) * (0.8f + 0.4f * jit)
+                val h = hMax * rise
+                val z0 = -0.05f - max(0f, tt - 0.35f).let { it * it } * 5f        // the sheet falls back
+                val a = b.power * (1f - tt / 1.2f).coerceIn(0f, 1f) * (if (k == 0) 1f else 0.85f)
+                if (a < 0.03f || h + z0 < 0.05f) continue
+                val l = 0.8f + tt * (2.6f + jit) * b.power                     // spreading outward
+                val ox = b.x + c * along - s * b.halfBeam * sd; val oy = b.y + s * along + c * b.halfBeam * sd
+                val ex = ox - s * l * sd - c * l * 0.35f; val ey = oy + c * l * sd - s * l * 0.35f
+                quad(ox, oy, ex, ey, z0, h, (b.seed + k * 3 + sd) and 7, 1, min(1f, a))
+            }
+        }
+    }
+
     private fun quad(ax: Float, ay: Float, bx: Float, by: Float, z0: Float, h: Float, frame: Int, row: Int, alpha: Float) {
         if (sprayN + 6 > SPRAY_V) return
         val u0 = frame / 8f; val u1 = (frame + 1) / 8f

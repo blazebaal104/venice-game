@@ -34,6 +34,7 @@ object Bench {
     private var phases = intArrayOf(60, 600)
     /** Settings the run changed, put back before they are saved */
     private var savedDamage = true
+    private var savedTrim = 30
 
     /** draw calls / vertices this frame (counted by the Mesh helpers) */
     @JvmField var draws = 0
@@ -123,6 +124,8 @@ object Bench {
         if (active || phone) return
         appCtx = ctx.applicationContext; phoneDone = done; last = null
         savedDamage = Settings.damage; Settings.damage = false
+        // the same trim for every phone's run (and it can't be touched while the test drives)
+        savedTrim = Controls.trimPct; Controls.trimPct = 30
         phases = intArrayOf(10, 60); phIdx = 0; inGame = false; dlHead = 0; dlCount = 0; dropUntil = 0L
         lastFrameEnd = 0L; secStart = 0L; secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secDraws = 0; secVerts = 0
         tpDone = false; tries = 0; stillT = 0f; reverseT = 0f; steer = 0f; thr = 0f
@@ -133,7 +136,7 @@ object Bench {
     fun stopPhone() {
         if (!phone) return
         phone = false; perf = false; drive = false; phoneDone = null
-        Settings.damage = savedDamage; GameState.clearWaypoint(); Controls.lever = 0f
+        Settings.damage = savedDamage; GameState.clearWaypoint(); Controls.lever = 0f; Controls.trimPct = savedTrim
     }
 
     // ------------------------------------------------------------------ autopilot (GL thread)

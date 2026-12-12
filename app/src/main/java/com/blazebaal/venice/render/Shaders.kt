@@ -201,7 +201,11 @@ void main() {
                 float wid = floor(u / max(bayW, 0.5)) * 7.0 + fl * 3.1 + seed * 17.0;
                 alb = mix(lin(vec3(0.05, 0.05, 0.05)), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid));
                 if (hash11(wid * 1.9) < 0.3 && fl > 0.5) alb = lin(vec3(0.20, 0.30, 0.22));      // shutters closed
-                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (fl < 0.5 ? uShopLit : uWinLit)) emit = vec3(1.0, 0.66, 0.34) * (fl < 0.5 ? 2.0 : 1.6);
+                // as many lit, as bright, as the full city shows close up (else the far blocks glow and fade as you
+                // come near): only some ground floors are shops (the rest lit half as often), curtains and the lamp's
+                // fall-off across the glass make the near windows dimmer on average than one flat glow
+                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (fl < 0.5 ? uShopLit * 0.62 : uWinLit))
+                    emit = (hash11(wid * 2.9) > 0.8 ? vec3(0.95, 0.88, 0.75) : vec3(1.0, 0.64, 0.33)) * (fl < 0.5 ? 1.7 : 1.25) * (0.75 + 0.5 * hash11(wid * 8.1));
                 ao = 0.8;
             }
         }
@@ -1356,7 +1360,7 @@ void main() {
     float d = distance(aC, uCam);
     float sz = abs(aSize);
     // never smaller than ~3 pixels: a light is seen far beyond the size of its lens
-    sz = max(sz * 2.4, d * uPix * 3.0);
+    sz = max(sz * 2.4, d * uPix * 2.5);
     vec3 p;
     if (aSize < 0.0) {
         // the reflection: a vertical-ish streak on the water, stretched towards the camera's down direction
@@ -1374,12 +1378,19 @@ uniform float uTime;
 out vec4 o;
 void main() {
     float r = length(vQ * (vStreak > 0.5 ? vec2(1.0, 0.45) : vec2(1.0)));
-    float core = exp(-r * r * 30.0) * 3.0;
-    float halo = exp(-r * r * 4.0) * 0.55;
-    float a = core + halo;
-    if (vStreak > 0.5) a = (halo * 0.9 + core * 0.3) * (0.6 + 0.4 * sin(vQ.y * 14.0 + uTime * 3.0));
+    // a lamp at night: a small white-hot centre, its colour around it, then a faint wide glow in the damp air
+    float core = exp(-r * r * 60.0) * 3.5;
+    float mid = exp(-r * r * 14.0) * 0.9;
+    float halo = exp(-r * r * 3.0) * 0.18;
+    vec3 c = vCol * (mid + halo) + mix(vCol, vec3(length(vCol) * 0.6), 0.55) * core;
+    if (vStreak > 0.5) {
+        // broken up by the ripples: brighter crests sliding along the streak
+        float w = 0.55 + 0.45 * sin(vQ.y * 17.0 + uTime * 3.3) * sin(vQ.y * 6.0 - uTime * 1.7 + vQ.x * 3.0);
+        c = vCol * (exp(-r * r * 3.0) * 0.8) * w;
+    }
+    float a = max(c.r, max(c.g, c.b));
     if (a < 0.004) discard;
-    o = vec4(vCol * a, 1.0);
+    o = vec4(c, 1.0);
 }
 """
 

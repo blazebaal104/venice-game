@@ -203,8 +203,10 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val tgtP: Float; val tgtZ: Float
         if (porpoise > 0f) {
             val ph = sin(porpPhase) + 0.22f * sin(2f * porpPhase + 0.8f)
-            tgtP = porpoise * (0.07f * ph + 0.03f)               // +- 4 deg about a bow-up mean
-            tgtZ = porpoise * (0.085f * (0.5f + 0.5f * sin(porpPhase - 0.9f)) - 0.02f)
+            tgtP = porpoise * (0.095f * ph + 0.035f)             // +- 5.5 deg about a bow-up mean
+            // the hop: the hull comes clear of the water (up to ~35 cm at full trim) and drops back quicker than it rose
+            val hop = max(0f, sin(porpPhase - 0.9f)).let { it.pow(1.4f) }
+            tgtZ = porpoise * (0.36f * hop - 0.03f)
         } else { tgtP = 0f; tgtZ = 0f }
         porpPitch += (tgtP - porpPitch) * min(1f, dt * 12f)
         porpZ += (tgtZ - porpZ) * min(1f, dt * 12f)
