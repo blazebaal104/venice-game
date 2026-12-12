@@ -2,7 +2,7 @@
 // code, or a friend's room - and who of your friends is online. Every call runs on its own short thread and answers
 // on that thread; the screens read the @Volatile fields. While you play online a heartbeat tells the server where
 // you are every 30 s, so your friends see you.
-package com.blazebaal.venice.core.net
+package com.blazebaal.venice.online
 
 import org.json.JSONArray
 import org.json.JSONObject

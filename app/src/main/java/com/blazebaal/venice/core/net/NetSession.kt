@@ -176,5 +176,5 @@ object Online {
     /** how many are in the room with you (names known to the room), for the menus */
     @Volatile var players = 0
     val isPrivate get() = room.startsWith("p-")
-    fun label() = when { room.isEmpty() -> "Offline"; isPrivate -> "Stanza " + Lobby.codeOf(room); else -> "Laguna pubblica " + room.removePrefix("laguna-") }
+    fun label() = when { room.isEmpty() -> "Offline"; isPrivate -> "Stanza " + room.removePrefix("p-").uppercase(); else -> "Laguna pubblica " + room.removePrefix("laguna-") }
 }

@@ -415,7 +415,7 @@ class HudView(ctx: Context) : View(ctx) {
     private fun drawOnlineChip() {
         val O = com.blazebaal.venice.core.net.Online
         if (!Settings.online || O.room.isEmpty()) return
-        val code = com.blazebaal.venice.core.net.Lobby.codeOf(O.room)
+        val code = com.blazebaal.venice.online.Lobby.codeOf(O.room)
         val txt = (if (O.isPrivate) "STANZA $code" else "LAGUNA PUBBLICA " + O.room.removePrefix("laguna-")) + "  ·  " +
             (if (O.players > 0) "${O.players} ${if (O.players == 1) "GIOCATORE" else "GIOCATORI"}" else "MI COLLEGO…")
         val w = ink.width(txt, 9f, spacing = 0.1f) + 34 * s

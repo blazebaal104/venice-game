@@ -2432,7 +2432,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val want = if (Settings.online && Online.room.isNotEmpty()) Online.room else ""
         // a different room (or none): leave this one first
         if (net != null && want != netRoom) { net?.stop(); net = null; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento"; Online.players = 0; GameState.players = emptyList(); GameState.tags = emptyList() }
-        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.core.net.Lobby.wsUrl(want), Settings.playerName.ifBlank { "Marinaio" }).also { it.start() }; netRoom = want }
+        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), Settings.playerName.ifBlank { "Marinaio" }).also { it.start() }; netRoom = want }
         val n = net ?: return
         Online.players = if (n.online) n.names.size else 0
         if (n.online) {

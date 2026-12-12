@@ -700,26 +700,26 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private var friendsAsked = 0L
     private var onlineReturn = Screen.MENU
     private var nameAsked = false
-    private fun friendCodes() = Settings.friends.split(';').mapNotNull { it.substringBefore('=').takeIf { c -> com.blazebaal.venice.core.net.Lobby.validCode(c) } }
+    private fun friendCodes() = Settings.friends.split(';').mapNotNull { it.substringBefore('=').takeIf { c -> com.blazebaal.venice.online.Lobby.validCode(c) } }
     private fun friendName(code: String) = Settings.friends.split(';').firstOrNull { it.startsWith("$code=") }?.substringAfter('=') ?: ""
     private fun setFriends(list: List<Pair<String, String>>) { Settings.friends = list.joinToString(";") { "${it.first}=${it.second.replace(";", "").replace("=", "")}" }; Settings.save(context) }
 
     /** into a room: the game connects on its next frame, friends see you there */
     private fun joinRoom(room: String) {
-        val L = com.blazebaal.venice.core.net.Lobby; val O = com.blazebaal.venice.core.net.Online
+        val L = com.blazebaal.venice.online.Lobby; val O = com.blazebaal.venice.core.net.Online
         O.room = room; Settings.online = true
         L.heartbeat({ Settings.friendCode }, { Settings.playerName.ifBlank { "Marinaio" } }, { if (Settings.online) O.room else "" })
         open(Screen.NONE)
     }
     private fun leaveRoom() {
         val O = com.blazebaal.venice.core.net.Online
-        if (O.room.isNotEmpty()) com.blazebaal.venice.core.net.Lobby.leaving(Settings.friendCode)
+        if (O.room.isNotEmpty()) com.blazebaal.venice.online.Lobby.leaving(Settings.friendCode)
         O.room = ""; Settings.online = false
     }
     private fun invite(code: String) = actions.share("Vieni a giocare con me a GTACTV, nella Venezia vera! Apri GIOCA ONLINE › ENTRA CON UN CODICE e scrivi: $code")
 
     private fun online(x: Float, y0: Float, w: Float): Float {
-        val L = com.blazebaal.venice.core.net.Lobby; val O = com.blazebaal.venice.core.net.Online
+        val L = com.blazebaal.venice.online.Lobby; val O = com.blazebaal.venice.core.net.Online
         val now = System.currentTimeMillis()
         if (now - friendsAsked > 10_000L) { friendsAsked = now; L.refreshFriends(friendCodes()) }
         if (Settings.playerName.isBlank() && !nameAsked) {

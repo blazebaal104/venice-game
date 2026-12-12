@@ -262,7 +262,7 @@ object Settings {
         spawnCustom = p.getBoolean("spawnCustom", false); spawnX = p.getFloat("spawnX", -330f); spawnY = p.getFloat("spawnY", 380f); spawnH = p.getFloat("spawnH", 0.72f); spawnName = p.getString("spawnName", null) ?: ""
         online = false                              // you go online from the menu each time (GIOCA ONLINE)
         friendCode = p.getString("friendCode", null) ?: ""
-        if (!com.blazebaal.venice.core.net.Lobby.validCode(friendCode)) { friendCode = com.blazebaal.venice.core.net.Lobby.newCode(); p.edit().putString("friendCode", friendCode).apply() }
+        if (!com.blazebaal.venice.online.Lobby.validCode(friendCode)) { friendCode = com.blazebaal.venice.online.Lobby.newCode(); p.edit().putString("friendCode", friendCode).apply() }
         friends = p.getString("friends", null) ?: ""
         playerName = p.getString("playerName", null) ?: ("Giocatore " + (100 + java.util.Random().nextInt(900)))
         simple = p.getBoolean("simple", false)
