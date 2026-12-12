@@ -60,8 +60,8 @@ class NavLights {
         }
     }
 
-    /** the player's boat (and the others in the room): the lights fixed to the hull through its model matrix, so they
-     *  rise, pitch and roll with it. Positions in the boat model's own coordinates. */
+    /** the player's boat (and the others in the room): red and green fixed to the hull through its model matrix, so
+     *  they rise, pitch and roll with it. Positions in the boat model's own coordinates. */
     fun ownBoat(m: FloatArray, k: Float) = hull(m, k)
     /** a boat with the player's model (yours, the other players'): lights fixed to the hull through its matrix */
     fun hull(m: FloatArray, k: Float) {
@@ -70,11 +70,10 @@ class NavLights {
         val fx = m[0]; val fy = m[1]                                      // the bow's direction
         val h = atan2(fy, fx)
         val pa = h + Math.toRadians(56.25).toFloat(); val sa = h - Math.toRadians(56.25).toFloat()
-        val p = w(6.3f, 0.62f, 0.97f); val s = w(6.3f, -0.62f, 0.97f)    // on the bow deck, each side
-        lit(p[0], p[1], p[2], RED, k * seen(p[0], p[1], cos(pa), sin(pa), SIDE_ARC), 0.09f)
-        lit(s[0], s[1], s[2], GREEN, k * seen(s[0], s[1], cos(sa), sin(sa), SIDE_ARC), 0.09f)
-        val t = w(0.75f, 0.85f, 1.85f)                                     // the all-round white on its stern pole
-        lit(t[0], t[1], t[2], WHITE, k, 0.1f)
+        // set into the topsides under the gunwale, forward, each on its own side (not on the bow rail); no white light
+        val p = w(5.4f, 0.94f, 0.46f); val s = w(5.4f, -0.94f, 0.46f)
+        lit(p[0], p[1], p[2], RED, k * seen(p[0], p[1], cos(pa), sin(pa), SIDE_ARC), 0.08f)
+        lit(s[0], s[1], s[2], GREEN, k * seen(s[0], s[1], cos(sa), sin(sa), SIDE_ARC), 0.08f)
     }
 
     private fun lit(x: Float, y: Float, z: Float, c: FloatArray, k: Float, size: Float) {

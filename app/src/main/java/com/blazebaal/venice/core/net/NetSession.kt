@@ -10,7 +10,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
     companion object {
         const val SEND_HZ = 15; const val NPC_HZ = 10
         /** how far in the past the others are drawn (ms): two snapshots at 15 Hz plus some jitter */
-        const val INTERP_MS = 160.0
+        const val INTERP_MS = 140.0
     }
 
     @Volatile var status = "offline"; private set
@@ -23,14 +23,16 @@ class NetSession(private val url: String, @Volatile var name: String) {
     @Volatile var rttMs = 0.0; private set
     @Volatile private var offsetMs = 0.0
     private var offsetN = 0
+    private var minRtt = 0.0
 
     @Volatile private var ws: WsClient? = null
     @Volatile private var running = false
     private val myState = FloatArray(Protocol.STATE_F)
     @Volatile private var myStateSet = false
+    private var myStamp = 0.0
     @Volatile private var npcOut: Pair<List<Int>, List<FloatArray>>? = null
 
-    val players = Interp(Protocol.STATE_F)
+    val players = Interp(Protocol.STATE_F).apply { extrapolate = true }
     val npcs = Interp(0).apply { angleAt = 2 }
 
     fun start() {
@@ -48,6 +50,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
         synchronized(myState) {
             myState[0] = x; myState[1] = y; myState[2] = z; myState[3] = heading; myState[4] = pitch; myState[5] = roll
             myState[6] = speed; myState[7] = trim; myState[8] = throttle; myState[9] = flags.toFloat()
+            myStamp = serverNow()                       // when the boat was here, on the room's clock
         }
         myStateSet = true
     }
@@ -68,18 +71,20 @@ class NetSession(private val url: String, @Volatile var name: String) {
                 var nextState = 0L; var nextNpc = 0L; var nextPing = 0L; var sentName = name
                 while (running && c.open) {
                     val now = System.nanoTime()
-                    if (now >= nextPing) { nextPing = now + (if (offsetN < 5) 300_000_000L else 2_000_000_000L); c.send(Protocol.ping(now / 1e6)) }
+                    if (now >= nextPing) { nextPing = now + (if (offsetN < 8) 250_000_000L else 1_500_000_000L); c.send(Protocol.ping(now / 1e6)) }
                     if (myId >= 0 && myStateSet && now >= nextState) {
-                        nextState = now + 1_000_000_000L / SEND_HZ
-                        val s = synchronized(myState) { myState.copyOf() }
-                        c.send(Protocol.state(s))
+                        // on a steady beat (not "66 ms after whenever the last one went": that drifted with the sleeps)
+                        nextState = if (now - nextState > 200_000_000L) now + 1_000_000_000L / SEND_HZ else nextState + 1_000_000_000L / SEND_HZ
+                        var st = 0.0
+                        val s = synchronized(myState) { st = myStamp; myState.copyOf() }
+                        c.send(Protocol.state(s, st))
                     }
                     if (isHost && now >= nextNpc) {
                         nextNpc = now + 1_000_000_000L / NPC_HZ
                         npcOut?.let { (ids, ps) -> c.send(Protocol.npcs(ids, ps)) }
                     }
                     if (name != sentName) { sentName = name; c.send(Protocol.name(name)) }
-                    Thread.sleep(5)
+                    Thread.sleep(3)
                 }
             } catch (e: InterruptedException) { break } catch (e: Exception) { status = "offline: ${e.message}" }
             myId = -1; ws?.close(); ws = null
@@ -96,11 +101,15 @@ class NetSession(private val url: String, @Volatile var name: String) {
                 val now = System.nanoTime() / 1e6
                 val rtt = now - m.clientMs
                 rttMs = if (rttMs == 0.0) rtt else rttMs * 0.8 + rtt * 0.2
-                adjustClock(m.serverMs + rtt / 2, now)
+                // only the quick round trips set the clock (a slow one's half-way guess is off by its delay, and every
+                // shift of the clock makes the other boats speed up or slow down for a moment)
+                minRtt = if (minRtt <= 0.0) rtt else min(minRtt * 1.002 + 0.05, rtt)
+                if (rtt <= minRtt * 1.25 + 4.0 || offsetN < 3) adjustClock(m.serverMs + rtt / 2, now)
             }
             is Protocol.Msg.Snap -> {
-                for (i in m.ids.indices) if (m.ids[i] != myId) players.push(m.ids[i], m.serverMs, m.states[i])
-                players.keepOnly(m.ids.toSet(), m.serverMs)
+                // each boat at the time it was there (its own stamp), not when the room happened to send it on
+                for (i in m.ids.indices) if (m.ids[i] != myId) players.push(m.ids[i], m.stamps[i], m.states[i])
+                players.keepOnly(emptySet(), m.serverMs)
             }
             is Protocol.Msg.Npcs -> if (!isHost) { for (i in m.ids.indices) npcs.push(m.ids[i], m.serverMs, m.poses[i]); npcs.keepOnly(m.ids.toSet(), m.serverMs) }
             is Protocol.Msg.Host -> { hostId = m.id; npcs.clear() }
@@ -116,7 +125,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
         val local = if (localMs == 0.0) System.nanoTime() / 1e6 else localMs
         val off = serverMs - local
         offsetN++
-        offsetMs = if (offsetN <= 1) off else offsetMs + (off - offsetMs) * (if (offsetN < 6) 0.5 else 0.1)
+        offsetMs = if (offsetN <= 1) off else offsetMs + (off - offsetMs) * (if (offsetN < 6) 0.5 else 0.05)
     }
 
     /** where the others are to be drawn now */
@@ -130,6 +139,8 @@ class Interp(private val fixedLen: Int) {
     private val ents = HashMap<Int, E>()
     /** which float of a sample is a heading (blended the short way round) */
     var angleAt = 3
+    /** carry the last sample on along heading [3] at speed [6] when nothing newer has come yet (the players) */
+    var extrapolate = false
 
     @Synchronized fun push(id: Int, t: Double, v: FloatArray) {
         val e = ents.getOrPut(id) { E() }
@@ -153,7 +164,18 @@ class Interp(private val fixedLen: Int) {
             }
             val r: FloatArray = when {
                 a < 0 -> e.v[(e.head - e.n + 16) % 8]!!.copyOf()                       // all newer than t: the oldest
-                b < 0 -> { if (t - e.t[a] > 1000.0) continue; e.v[a]!!.copyOf() }      // nothing newer: hold the last (up to 1 s)
+                b < 0 -> {
+                    // nothing newer yet: carry it on along its heading at its speed for a moment (dead reckoning;
+                    // holding it still and then jumping was the rubber band), then hold; gone after 1 s
+                    val age = t - e.t[a]
+                    if (age > 1000.0) continue
+                    val v = e.v[a]!!.copyOf()
+                    if (extrapolate && v.size > 6) {
+                        val dt = (min(age, 350.0) / 1000.0).toFloat()
+                        v[0] += cos(v[3]) * v[6] * dt; v[1] += sin(v[3]) * v[6] * dt
+                    }
+                    v
+                }
                 else -> {
                     val va = e.v[a]!!; val vb = e.v[b]!!
                     val f = ((t - e.t[a]) / max(e.t[b] - e.t[a], 1e-3)).toFloat().coerceIn(0f, 1f)

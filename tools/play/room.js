@@ -3,7 +3,7 @@
 // No template literals (the deploy may embed this file in another script).
 
 export const P = { HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17 };
-export const VERSION = 1;
+export const VERSION = 2;
 const STATE_F = 10;
 const MAX_PLAYERS = 16;
 const SNAP_MS = 66;                  // 15 snapshots a second
@@ -31,7 +31,7 @@ export class RoomCore {
   join(send, close) {
     if (this.peers.size >= MAX_PLAYERS) { send(new Uint8Array([P.FULL])); close(); return -1; }
     const id = this.freeId();
-    this.peers.set(id, { send: send, close: close, name: "", state: null, stamp: 0, hello: false, budget: MAX_PER_SEC, budgetAt: this.now() });
+    this.peers.set(id, { send: send, close: close, name: "", state: null, stamp: 0, seen: 0, fresh: false, hello: false, v: VERSION, budget: MAX_PER_SEC, budgetAt: this.now() });
     return id;
   }
 
@@ -63,7 +63,8 @@ export class RoomCore {
     try {
       switch (bytes[0]) {
         case P.HELLO: {
-          if (bytes[1] !== VERSION) { p.close(); return; }
+          if (bytes[1] !== VERSION && bytes[1] !== 1) { p.close(); return; }
+          p.v = bytes[1];                                   // 1: build 138 (no stamps), still welcome while phones update
           p.name = readUtf(dv, 2).s; p.hello = true;
           const w = new DataView(new ArrayBuffer(11));
           w.setUint8(0, P.WELCOME); w.setUint8(1, id);
@@ -80,10 +81,15 @@ export class RoomCore {
           break;
         }
         case P.STATE: {
-          if (bytes.length !== 1 + STATE_F * 4) return;
-          const s = new Float32Array(STATE_F);
-          for (let i = 0; i < STATE_F; i++) { const v = dv.getFloat32(1 + i * 4); s[i] = Number.isFinite(v) ? v : 0; }
-          p.state = s; p.stamp = t;
+          // f64 stamp (when the boat was there, on this room's clock, as the phone keeps it) + the boat
+          const v1 = bytes.length === 1 + STATE_F * 4;
+          if (!v1 && bytes.length !== 9 + STATE_F * 4) return;
+          let st = v1 ? t : dv.getFloat64(1);
+          if (!Number.isFinite(st) || Math.abs(st - t) > 3000) st = t;     // a phone whose clock is off: when it came
+          if (p.state && st <= p.stamp) return;                               // late or repeated
+          const s = p.state || new Float32Array(STATE_F);
+          for (let i = 0; i < STATE_F; i++) { const v = dv.getFloat32((v1 ? 1 : 9) + i * 4); s[i] = Number.isFinite(v) ? v : 0; }
+          p.state = s; p.stamp = st; p.seen = t; p.fresh = true;
           break;
         }
         case P.NPCS: {
@@ -99,14 +105,28 @@ export class RoomCore {
   /** every SNAP_MS: everyone's latest boat to everyone, the NPCs to everyone but the host, the names when they change */
   tick() {
     const t = this.now();
-    const list = [];
-    for (const [id, p] of this.peers) if (p.state && t - p.stamp < 3000) list.push([id, p.state]);
-    if (list.length > 0) {
-      const w = new DataView(new ArrayBuffer(1 + 8 + 1 + list.length * (1 + STATE_F * 4)));
-      w.setUint8(0, P.SNAP); w.setFloat64(1, t); w.setUint8(9, list.length);
+    // only the boats that moved on since the last snapshot, each with its own stamp (resending an old state with a
+    // new time made the others stop and jump); nothing at all to send when nobody sent anything
+    let n = 0;
+    for (const [, p] of this.peers) if (p.fresh && t - p.seen < 3000) n++;
+    if (n > 0) {
+      const w = new DataView(new ArrayBuffer(1 + 8 + 1 + n * (1 + 8 + STATE_F * 4)));
+      w.setUint8(0, P.SNAP); w.setFloat64(1, t); w.setUint8(9, n);
       let o = 10;
-      for (const [id, s] of list) { w.setUint8(o, id); o++; for (let i = 0; i < STATE_F; i++) { w.setFloat32(o, s[i]); o += 4; } }
-      this.broadcast(new Uint8Array(w.buffer));
+      let old = false;
+      for (const [, q] of this.peers) if (q.hello && q.v === 1) old = true;
+      const w1 = old ? new DataView(new ArrayBuffer(1 + 8 + 1 + n * (1 + STATE_F * 4))) : null;
+      if (w1) { w1.setUint8(0, P.SNAP); w1.setFloat64(1, t); w1.setUint8(9, n); }
+      let o1 = 10;
+      for (const [id, p] of this.peers) {
+        if (!p.fresh || t - p.seen >= 3000) continue;
+        p.fresh = false;
+        w.setUint8(o, id); w.setFloat64(o + 1, p.stamp); o += 9;
+        for (let i = 0; i < STATE_F; i++) { w.setFloat32(o, p.state[i]); o += 4; }
+        if (w1) { w1.setUint8(o1, id); o1++; for (let i = 0; i < STATE_F; i++) { w1.setFloat32(o1, p.state[i]); o1 += 4; } }
+      }
+      const b2 = new Uint8Array(w.buffer), b1 = w1 ? new Uint8Array(w1.buffer) : null;
+      for (const [, q] of this.peers) if (q.hello) { try { q.send(q.v === 1 ? b1 : b2); } catch (e) { } }
     }
     if (this.npcFresh && this.npcBlob) {
       this.npcFresh = false;

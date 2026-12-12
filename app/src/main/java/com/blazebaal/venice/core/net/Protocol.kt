@@ -10,7 +10,8 @@
 // client -> server                                   server -> client
 //  1 HELLO   u8 version, utf name                     10 WELCOME u8 your id, u8 host id, f64 server ms
 //  2 PING    f64 client ms                            11 PONG    f64 client ms, f64 server ms
-//  3 STATE   f32 x STATE_F (see PlayerState)          12 SNAP    f64 server ms, u8 n, n x (u8 id, f32 x STATE_F)
+//  3 STATE   f64 stamp, f32 x STATE_F (PlayerState)   12 SNAP    f64 server ms, u8 n, n x (u8 id, f64 stamp, f32 x STATE_F)
+//            (stamp: when the boat was there, on the server's clock; a SNAP carries only states new since the last one)
 //  4 NPCS    npc blob (host only, see encodeNpcs)     13 NPCS    f64 server ms, npc blob
 //  5 NAME    utf name                                 14 HOST    u8 id         15 LEFT u8 id
 //                                                     16 FULL    (the room has no seat left)  17 NAMES u8 n, (u8 id, utf)
@@ -21,7 +22,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 
 object Protocol {
-    const val VERSION = 1
+    const val VERSION = 2
     const val HELLO = 1; const val PING = 2; const val STATE = 3; const val NPCS = 4; const val NAME = 5
     const val WELCOME = 10; const val PONG = 11; const val SNAP = 12; const val NPCS_OUT = 13; const val HOST = 14; const val LEFT = 15
     const val FULL = 16; const val NAMES = 17
@@ -35,7 +36,7 @@ object Protocol {
     fun hello(name: String) = build { writeByte(HELLO); writeByte(VERSION); writeUTF(name.take(24)) }
     fun ping(clientMs: Double) = build { writeByte(PING); writeDouble(clientMs) }
     fun name(name: String) = build { writeByte(NAME); writeUTF(name.take(24)) }
-    fun state(s: FloatArray) = build { writeByte(STATE); for (i in 0 until STATE_F) writeFloat(s.getOrElse(i) { 0f }) }
+    fun state(s: FloatArray, stamp: Double) = build { writeByte(STATE); writeDouble(stamp); for (i in 0 until STATE_F) writeFloat(s.getOrElse(i) { 0f }) }
 
     /** the host's NPC boats: u8 count, then per boat u16 id, u8 float count, the floats (NpcBoats pose layout) */
     fun npcs(ids: List<Int>, poses: List<FloatArray>) = build {
@@ -52,7 +53,7 @@ object Protocol {
     sealed class Msg {
         class Welcome(val id: Int, val host: Int, val serverMs: Double) : Msg()
         class Pong(val clientMs: Double, val serverMs: Double) : Msg()
-        class Snap(val serverMs: Double, val ids: IntArray, val states: Array<FloatArray>) : Msg()
+        class Snap(val serverMs: Double, val ids: IntArray, val stamps: DoubleArray, val states: Array<FloatArray>) : Msg()
         class Npcs(val serverMs: Double, val ids: IntArray, val poses: Array<FloatArray>) : Msg()
         class Host(val id: Int) : Msg()
         class Left(val id: Int) : Msg()
@@ -67,9 +68,9 @@ object Protocol {
             PONG -> Msg.Pong(d.readDouble(), d.readDouble())
             SNAP -> {
                 val t = d.readDouble(); val n = d.readUnsignedByte()
-                val ids = IntArray(n); val st = Array(n) { FloatArray(STATE_F) }
-                for (i in 0 until n) { ids[i] = d.readUnsignedByte(); for (j in 0 until STATE_F) st[i][j] = d.readFloat() }
-                Msg.Snap(t, ids, st)
+                val ids = IntArray(n); val ts = DoubleArray(n); val st = Array(n) { FloatArray(STATE_F) }
+                for (i in 0 until n) { ids[i] = d.readUnsignedByte(); ts[i] = d.readDouble(); for (j in 0 until STATE_F) st[i][j] = d.readFloat() }
+                Msg.Snap(t, ids, ts, st)
             }
             NPCS_OUT -> {
                 val t = d.readDouble(); d.readUnsignedByte()      // the NPCS type byte of the host's blob, relayed as is
