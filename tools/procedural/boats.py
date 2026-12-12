@@ -750,6 +750,24 @@ def decals(path, regs):
     for key, txt, bg, fg in fleet50.LETTERING:
         x, y = next_cell()
         d.rectangle([x, y, x + CW - 1, y + CH - 1], fill=tuple(int(c ** (1 / 2.2) * 255) for c in bg))
+        if txt.startswith('#'):
+            # chequers: '#' alone fills the cell with two rows of squares (bg / fg); '#TEXT' draws a 4 x 2 block of
+            # red and bg squares on the left and the text on the right
+            red = tuple(int(c ** (1 / 2.2) * 255) for c in (0.72, 0.07, 0.03)); fgc = tuple(int(c ** (1 / 2.2) * 255) for c in fg)
+            if txt == '#':
+                q = CH // 2
+                for r_ in range(2):
+                    for c_ in range(CW // q):
+                        if (r_ + c_) % 2: d.rectangle([x + c_ * q, y + r_ * q, x + c_ * q + q - 1, y + r_ * q + q - 1], fill=fgc)
+            else:
+                q = 26; ox, oy = x + 8, y + (CH - 2 * q) // 2
+                for r_ in range(2):
+                    for c_ in range(4):
+                        if (r_ + c_) % 2 == 0: d.rectangle([ox + c_ * q, oy + r_ * q, ox + c_ * q + q - 1, oy + r_ * q + q - 1], fill=red)
+                f = ImageFont.truetype(bold, 40); t_ = txt[1:]; tw = d.textlength(t_, font=f)
+                d.text((x + 8 + 4 * q + (CW - 16 - 4 * q - tw) / 2, y + 8), t_, font=f, fill=fgc)
+            cells[('txt', key)] = (x / W, y / H, (x + CW) / W, (y + CH) / H)
+            continue
         if txt == '*':
             # the Star of Life: three blue bars crossing at 60 degrees with a thin white edge, the rod of Asclepius
             # in white down the middle; it uses only the square in the middle of its cell

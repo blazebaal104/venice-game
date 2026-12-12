@@ -42,8 +42,11 @@ def surface(m, P, nu, nv, at, closed_u=True, flip=False):
         for j in range(nv):
             v0, v1 = vs[j], vs[j + 1]
             a = at(i, j) if callable(at) else at
-            ps = [P(u0 % 1.0, v0), P(u1 % 1.0 if u1 < 1 else 0.0, v0), P(u1 % 1.0 if u1 < 1 else 0.0, v1), P(u0 % 1.0, v1)]
-            ns = [N(u0 % 1.0, v0), N(u1 % 1.0 if u1 < 1 else 0.0, v0), N(u1 % 1.0 if u1 < 1 else 0.0, v1), N(u0 % 1.0, v1)]
+            # an open surface ends at u = 1; only a closed one wraps its last column back to u = 0 (an open one used
+            # to, which drew long slivers from one end of every band, windscreen and canopy to the other)
+            ue = (u1 % 1.0 if u1 < 1 else 0.0) if closed_u else u1
+            ps = [P(u0 % 1.0 if closed_u else u0, v0), P(ue, v0), P(ue, v1), P(u0 % 1.0 if closed_u else u0, v1)]
+            ns = [N(u0 % 1.0 if closed_u else u0, v0), N(ue, v0), N(ue, v1), N(u0 % 1.0 if closed_u else u0, v1)]
             m.squad(ps, ns, a)
 
 def outline(u, x0, x1, hw0, hw1, n=5.0):
@@ -1096,7 +1099,7 @@ def build(out_parts_save, regs, start_id, cover_fn, deck_fn):
 # ====================================================================== round 2 (the critic's notes)
 # the lettering on the service boats' sides: key, text, background (the livery there), text colour
 LETTERING = [
-    ('ambulanza', 'AMBULANZA', (0.95, 0.4, 0.05), (0.97, 0.97, 0.95)),
+    ('ambulanza', 'AMBULANZA', (0.72, 0.07, 0.03), (0.97, 0.97, 0.95)),
     ('polizia', 'POLIZIA', (0.92, 0.93, 0.94), (0.06, 0.16, 0.38)),
     ('polizia_locale', 'POLIZIA LOCALE', (0.1, 0.38, 0.25), (0.97, 0.97, 0.95)),
     ('carabinieri', 'CARABINIERI', (0.04, 0.07, 0.16), (0.97, 0.97, 0.95)),
@@ -1109,8 +1112,9 @@ LETTERING = [
     ('hotel', 'HOTEL DANIELI', (0.9, 0.88, 0.82), (0.12, 0.2, 0.42)),
     ('frigo', 'TRASPORTI REFRIGERATI', (0.95, 0.95, 0.94), (0.1, 0.35, 0.6)),
     # the water ambulance's emergency number on its orange band, and the blue Star of Life on white (drawn as an emblem)
-    ('118', '118', (0.95, 0.4, 0.05), (0.97, 0.97, 0.95)),
-    ('star', '*', (0.93, 0.93, 0.91), (0.05, 0.2, 0.62)),
+    ('118', '118', (0.95, 0.68, 0.02), (0.72, 0.07, 0.03)),
+    ('suem', '#SUEM', (0.95, 0.68, 0.02), (0.02, 0.02, 0.02)),         # red/yellow chequers and SUEM (drawn specially)
+    ('chk', '#', (0.72, 0.07, 0.03), (0.97, 0.97, 0.95)),              # red/white chequer strip (drawn specially)
 ]
 
 def hull_text(m, h, key, fc, t0, t1, length):
@@ -1181,81 +1185,109 @@ def wheelhouse(m, x, y, w, l, z, h_, at, roof=None, lod=False, n=8.0):
           n=n, roof=roof or SC(0.4), roof_over=0.06, pillars=(0.0, 0.25, 0.5, 0.75), lod=lod, yoff=y)
 
 # ---------------------------------------------------------------- service boats, each its own
-@model('idroambulanza', 'taxi', 'plastic', 'inboard', [], [L((0.93, 0.93, 0.91), (0.95, 0.4, 0.05), D=(0.08, 0.1, 0.18))], count=3)
+YELLOW_AMB = (0.95, 0.68, 0.02); RED_AMB = (0.72, 0.07, 0.03)
+class RakedHull(Hull):
+    """a fast launch's hull: the keel sweeps up over the forward third into a straight, raked stem (the standard hull
+    turns up late, in a short hook)"""
+    def zk(self, f):
+        z = -self.T * (1 - 0.15 * abs(f) ** 2)
+        if f > 0: z = lerp(z, self.zs(f) * 0.62, sstep(0.25, 1.0, f) ** 1.1)
+        return z
+@model('idroambulanza', 'taxi', 'plastic', 'inboard', [], [L(YELLOW_AMB, RED_AMB, C=(0.9, 0.9, 0.88), D=(0.06, 0.06, 0.07), E=(0.88, 0.87, 0.82), F=(0.15, 0.16, 0.18), gA=0.7)], count=3)
 def idroambulanza(lod=False):
-    """Venice's water ambulance (SUEM 118): a long, low enclosed cabin almost to the stern, white with a broad orange
-    band, AMBULANZA on the hull and 118 on the cabin. The cabin has a row of real windows: the wrap-round windscreen,
-    the pilot's side window, a sliding side door for the stretcher with its own window, the cabin windows and the
-    back doors; blue light bars front and back, a roof hatch with grab rails, a stern step and bow fittings."""
-    h = std_v(11.0, 2.8, 1.0, 0.5, rise=(0.35, 0.05))
-    m = hull_only(h, lod); foredeck(m, h, 0.4, SA(0.7))
-    X0, X1, HW0, HW1, Z0, Z1, RAKE, TUMB = -4.9, 2.3, 1.2, 1.0, 0.95, 2.4, 0.6, 0.08
-    ORANGE = col(0.95, 0.4, 0.05, 0.6)
-    WIN = [(0.45, 1.45), (-0.55, 0.25), (-1.8, -0.95), (-3.2, -2.25), (-4.45, -3.45)]      # along both sides
+    """Venice's SUEM 118 water ambulance as it runs the Grand Canal: a fast deep-V hull painted yellow, a red band under
+    the sheer with AMBULANZA in white and a red/white chequer strip at the bow; a white foredeck and an open pilot
+    station forward under a white canvas hood with a wrap-round windscreen; aft, the boxy yellow patient cabin with
+    a sliding side door, small windows, the red chequers and SUEM on its sides, a radar bar and an Italian flag."""
+    h = RakedHull(9.8, 2.65, 0.8, 0.5, 'v', ('point', 'transom'), (0.22, 0.03), sw=0.88, fine=2.0)
+    # slot B: the red band under the sheer - painted on the hull cells in the light model, a smooth band in the full one
+    m = hull_only(h, lod, stripe=(-0.3, 0.06) if lod else None)
+    L2 = h.L / 2
+    foredeck(m, h, 0.46, SC(0.5))
+    zf = 0.42                                                      # cockpit and cabin floor
+    # the pilot station: wrap-round windscreen and the white canvas hood over it, open at the back
+    sx = 2.2; sz = h.zs(sx / L2) + 0.02; sh = 0.48
+    screen(m, sx, 1.08, sz, sh, rake=0.55, wrap=0.75, at=GLASS, frame=STAINLESS, segs=16)
+    zb = sz + sh; hx0, hx1 = 0.35, sx - 0.55 * sh - 0.02; hw_ = 1.0; hh = 0.5
+    def hood(u, v):
+        th = math.pi * u; y = hw_ * math.cos(th)
+        z = zb + hh * math.sin(th) ** 0.55 * min(1.0, v / 0.28) ** 0.6       # the front comes down onto the windscreen
+        # the front follows the windscreen's top rail back round the sides; the back edge sags a little at the sides
+        x = lerp(hx1 - 0.75 * math.cos(th) ** 2, hx0, v) - 0.08 * v * v * (1 - math.sin(th))
+        return (x, y, z)
+    surface(m, hood, 18 if not lod else 6, 8 if not lod else 2, SE(0.1), closed_u=False)
+    # the patient cabin aft: a yellow box with rounded corners, a crowned roof, glass only where the windows are
+    X0, X1, Z0, Z1 = -4.45, -0.25, zf, 1.98
     def glass(x, y):
-        if x > X1 - RAKE * (2.1 - Z0) - 0.35: return abs(y) < 0.95                            # the wrap-round windscreen
-        if x < X0 + 0.12: return abs(y) < 0.55 and abs(y) > 0.05                               # the back doors' windows
-        return any(a <= x <= b for a, b in WIN)
-    house(m, X0, X1, HW0, HW1, Z0, Z1, [(1.35, ORANGE), (1.5, SA(0.7)), (2.12, DARKGLASS), (Z1, SA(0.7))],
-          rake=RAKE, aft_rake=0.0, tumble=TUMB, roof=col(0.92, 0.92, 0.9, 0.5), roof_over=0.06, segs=96, even=True,
-          glass=glass, lod=lod)
+        if x > X1 - 0.12: return 0.12 < abs(y) < 0.8                                     # two windows facing forward
+        if x < X0 + 0.1: return 0.1 < abs(y) < 0.7                                       # the back doors' windows
+        return -1.95 <= x <= -1.45 or -1.15 <= x <= -0.55                                # side window, door window
+    house(m, X0, X1, 1.13, 1.1, Z0, Z1, [(1.4, SA(0.7)), (1.72, DARKGLASS), (Z1, SA(0.7))], rake=0.08, aft_rake=0.0,
+          tumble=0.04, crown=0.05, roof=SA(0.7), roof_over=0.03, segs=96, n=7.0, even=True, glass=glass, lod=lod)
     if lod: return m, h, {}
     def wall_y(x, z):
-        """the cabin side's half width at x and height z (the house outline there, sampled)"""
-        t = (z - Z0) / (Z1 - Z0); a = X0; b = X1 - RAKE * t * (Z1 - Z0); c = HW0 * (1 - TUMB * t); d = HW1 * (1 - TUMB * t)
+        t = (z - Z0) / (Z1 - Z0); a = X0; b = X1 - 0.08 * t * (Z1 - Z0); c = 1.13 * (1 - 0.04 * t); d = 1.1 * (1 - 0.04 * t)
         best = None
         for i in range(400):
-            q = outline(i / 800, a, b, c, d, 5.0)
+            q = outline(i / 800, a, b, c, d, 7.0)
             if q[1] > 0 and (best is None or abs(q[0] - x) < abs(best[0] - x)): best = q
         return best[1]
     def side_box(x, z, hx, hz, at, out=0.012, th=0.008):
         for sg in (1, -1): m.box((x, sg * (wall_y(x, z) + out), z), (hx, th, hz), at)
-    # the sliding side door (both sides): its seams, a handle, the runner above it
-    dx0, dx1 = -1.95, -0.8
-    for xx in (dx0, dx1): side_box(xx, 1.62, 0.012, 0.64, DARK)
-    side_box((dx0 + dx1) / 2, 2.27, (dx1 - dx0) / 2, 0.012, DARK)
-    side_box((dx0 + dx1) / 2, 2.3, (dx1 - dx0) / 2 + 0.3, 0.015, STAINLESS, out=0.025, th=0.015)
-    side_box(dx1 - 0.12, 1.42, 0.05, 0.015, STAINLESS, out=0.03, th=0.015)
-    # 118 on the orange cabin band towards the stern, the Star of Life between the rear windows
-    cabin_text(m, '118', -4.6, -3.3, wall_y(-3.9, 1.15) + 0.012, 1.0, 1.32)
-    cabin_text(m, 'star', -3.42, -3.22, wall_y(-3.3, 1.8) + 0.012, 1.7, 1.9)
-    # windscreen wipers, parked upright
-    for yy in (-0.38, 0.38):
-        zc = 1.83; xc = X1 - RAKE * (zc - Z0) + 0.02
-        m.box((xc, yy, zc), (0.008, 0.008, 0.24), BLACK, pitch=-math.atan(RAKE))
-    # the back doors: the split, two handles; a teak step across the transom and a grab rail each side
-    m.box((-4.92, 0, 1.75), (0.012, 0.012, 0.78), DARK)
-    for sg in (1, -1): m.cyl((-4.95, sg * 0.12, 1.45), (-4.95, sg * 0.12, 1.65), 0.015, STAINLESS, segs=6)
-    ts = h.section(-1.0, 1)
-    m.box((ts[0] - 0.22, 0, ts[2] - 0.32), (0.22, h.B * 0.33, 0.035), TEAK)
+    # the sliding side door at the front of the cabin: seams, handle, runner
+    for xx in (-1.25, -0.42): side_box(xx, 1.3, 0.012, 0.62, DARK)
+    side_box(-0.835, 1.92, 0.42, 0.012, DARK)
+    side_box(-0.9, 1.95, 0.65, 0.012, STAINLESS, out=0.025, th=0.012)
+    side_box(-0.55, 1.28, 0.05, 0.015, BLACK, out=0.03, th=0.015)
+    # the red chequers with SUEM, and 118 towards the stern
+    cabin_text(m, 'suem', -3.95, -2.25, wall_y(-3.1, 1.25) + 0.012, 1.0, 1.42)
+    cabin_text(m, '118', -4.3, -3.98, wall_y(-4.1, 1.6) + 0.012, 1.48, 1.68)
+    # the back doors: the split and handles; a small aft deck, a cleat each side and the Italian flag
+    m.box((X0 - 0.012, 0, 1.2), (0.01, 0.01, 0.72), DARK)
+    for sg in (1, -1): m.cyl((X0 - 0.04, sg * 0.1, 1.2), (X0 - 0.04, sg * 0.1, 1.4), 0.014, STAINLESS, segs=6)
+    floor(m, h, zf, -0.99, X0 / L2, SC(0.3))
+    for sg in (1, -1): m.box((-4.7, sg * 1.05, h.zs(-0.96) + 0.03), (0.08, 0.015, 0.02), STAINLESS)
+    fx, fy = -4.78, -0.95; fz = h.zs(-0.97)
+    m.cyl((fx, fy, fz), (fx, fy, fz + 1.05), 0.012, STAINLESS, segs=5)
+    for k, c in enumerate(((0.05, 0.45, 0.15), (0.95, 0.95, 0.93), (0.75, 0.06, 0.05))):
+        xa = fx - 0.02 - 0.14 * k
+        m.quad((xa, fy, fz + 1.02), (xa - 0.14, fy, fz + 1.02), (xa - 0.14, fy, fz + 0.8), (xa, fy, fz + 0.8), col(*c, 0.05))
+    # roof: blue lights front and back, the open-array radar on its post, a white dome, antennas, a grab rail
+    lightbar(m, X1 - 0.35, Z1 + 0.03, 1.0)
+    for sg in (1, -1): dome(m, (X0 + 0.25, sg * 0.85, Z1 + 0.04), 0.08, 0.1, BLUE_LAMP)
+    m.cyl((X0 + 0.45, 0, Z1 + 0.03), (X0 + 0.45, 0, Z1 + 0.32), 0.07, col(0.92, 0.92, 0.9, 0.5), segs=10)
+    m.box((X0 + 0.45, 0, Z1 + 0.37), (0.08, 0.6, 0.05), col(0.95, 0.95, 0.93, 0.5))
+    m.cyl((X0 + 1.1, 0.55, Z1 + 0.03), (X0 + 1.1, 0.55, Z1 + 0.13), 0.12, col(0.95, 0.95, 0.93, 0.5), segs=10)
+    dome(m, (X0 + 1.1, 0.55, Z1 + 0.13), 0.12, 0.08, col(0.95, 0.95, 0.93, 0.5), segs=10)
+    for yy in (-0.6, -0.3): m.cyl((X0 + 0.9, yy, Z1 + 0.03), (X0 + 0.85, yy, Z1 + 0.9), 0.008, BLACK, segs=4)
+    for sg in (1, -1): rail(m, [(x, sg * 0.9, Z1 + 0.04) for x in (-3.8, -2.4, -1.0)], 0.06, r=0.012, every=1.3)
+    # the pilot station: helm, two seats, a hand rail along the back of the hood
+    floor(m, h, zf, X1 / L2, (sx - 0.3) / L2, SC(0.3))
+    helm(m, 1.55, zf, w=0.75, h=0.62)
+    for yy in (-0.45, 0.45):
+        m.box((0.95, yy, zf + 0.3), (0.25, 0.22, 0.3), SF(0.2)); m.box((0.72, yy, zf + 0.75), (0.04, 0.22, 0.22), SF(0.2))
+    m.cyl((hx0, -hw_, zb - 0.05), (hx0, hw_, zb - 0.05), 0.015, STAINLESS, segs=5)
+    for sg in (1, -1): m.cyl((hx0, sg * hw_, zb - 0.05), (hx0 + 0.05, sg * hw_ * 1.02, sz - 0.05), 0.015, STAINLESS, segs=5)
+    # bow: a cleat, the stem plate and blue flashers in the hull sides
+    bx, _, bz = h.section(0.97, 1)
+    m.box((bx - 0.1, 0, bz + 0.02), (0.12, 0.04, 0.012), STAINLESS)
+    m.box((bx - 0.9, 0, bz - 0.02), (0.09, 0.02, 0.025), STAINLESS)
     for sg in (1, -1):
-        m.tube([(X0 + 0.01, sg * 0.66, 1.2), (X0 - 0.07, sg * 0.66, 1.28), (X0 - 0.07, sg * 0.66, 1.88), (X0 + 0.01, sg * 0.66, 1.96)], 0.018, STAINLESS, segs=5, caps=False)
-    # roof: the stretcher hatch, grab rails along both edges, the light bars, a siren horn, the radar mast, antennas
-    m.box((-2.2, 0, Z1 + 0.1), (0.75, 0.55, 0.035), col(0.92, 0.92, 0.9, 0.5))
-    m.box((-2.2, 0, Z1 + 0.085), (0.77, 0.57, 0.02), DARK)
-    for sg in (1, -1):
-        pts = [(x, sg * (wall_y(x, Z1) - 0.15), Z1 + 0.07) for x in (-4.3, -3.0, -1.6, -0.2, 0.9)]
-        rail(m, pts, 0.07, r=0.014, every=1.3)
-    lightbar(m, 1.25, Z1 + 0.04, 1.75); lightbar(m, -4.45, Z1 + 0.04, 1.6)
-    m.box((0.55, 0, Z1 + 0.14), (0.14, 0.16, 0.1), DARK)                                         # siren speaker
-    m.box((0.7, 0, Z1 + 0.14), (0.01, 0.13, 0.08), col(0.25, 0.25, 0.27, 0.4))
-    mast(m, -0.55, Z1 + 0.05, 0.85, radar=True)
-    for yy in (-0.6, 0.6): m.cyl((-3.9, yy, Z1 + 0.05), (-3.95, yy, Z1 + 1.05), 0.008, BLACK, segs=4)
-    # running lights on the cabin front corners, blue flashers in the bow
-    for sg, lc in ((1, RED), (-1, GREEN)):
-        m.box((X1 - RAKE * 0.25 - 0.1, sg * (wall_y(X1 - RAKE * 0.25 - 0.1, 1.2) + 0.02), 1.2), (0.06, 0.02, 0.04), col(*lc[1:], 0.95))
-    for f in (0.8,):
-        x, y, z = h.section(f, 0.9)
-        for sg in (1, -1): m.box((x, sg * (y + 0.01), z), (0.1, 0.012, 0.035), BLUE_LAMP)
-    # bow: a stainless stem plate, a bitt and two cleats on the foredeck
-    bx, _, bz = h.section(0.98, 1)
-    m.box((bx - 0.1, 0, bz + 0.02), (0.14, 0.05, 0.015), STAINLESS)
-    m.cyl((bx - 0.55, 0, bz - 0.02), (bx - 0.55, 0, bz + 0.16), 0.045, STAINLESS, segs=8)
-    for sg in (1, -1): m.box((bx - 1.3, sg * 0.55, bz + 0.0), (0.09, 0.02, 0.025), STAINLESS)
-    hull_band(m, h, -0.97, 0.9, 0.55, 0.8, ORANGE)
-    hull_text(m, h, 'ambulanza', -0.05, 0.58, 0.77, 3.6)
-    rubrail(m, h, RUBBER, r=0.06, dz=-0.06)
-    return m, h, {'reg': (0.72, 0.6), 'cleats': (0.8, -0.85)}
+        x, y, z = h.section(0.55, 0.97); m.box((x, sg * (y + 0.012), z), (0.08, 0.01, 0.03), BLUE_LAMP)
+    # the livery: a thin black line under the red band, the white AMBULANZA, the chequers at the bow
+    def tz(f, dz):
+        zt = h.zs(f) + dz; lo, hi = 0.42, 1.0
+        for _ in range(30):
+            mid = (lo + hi) / 2
+            if h.section(f, mid)[2] < zt: lo = mid
+            else: hi = mid
+        return (lo + hi) / 2
+    hull_band(m, h, -0.995, 0.96, tz(0.0, -0.3), 0.95, SB(0.7), nf=40)
+    hull_band(m, h, -0.995, 0.97, tz(0.0, -0.34), tz(0.0, -0.3), BLACK, nf=40)
+    hull_text(m, h, 'ambulanza', -0.12, tz(0.0, -0.26), tz(0.0, -0.04), 2.9)
+    hull_text(m, h, 'chk', 0.62, tz(0.62, -0.24), tz(0.62, -0.06), 1.3)
+    rubrail(m, h, RUBBER, r=0.05, dz=-0.04)
+    return m, h, {'reg': (-0.82, 0.5), 'cleats': (0.8, -0.85)}
 
 @model('polizia_locale', 'lancia', 'plastic', 'inboard', [], [L((0.92, 0.93, 0.94), (0.1, 0.38, 0.25), D=(0.05, 0.08, 0.15))], count=3)
 def polizia_locale(lod=False):
