@@ -133,7 +133,8 @@ def hull_band(m, h, f0, f1, t0, t1, at, slant=0.0, nf=16, off=0.012):
             n = norm(cross(sub(c, d), sub(a, b)))
             if n[1] < 0: n = mul(n, -1)                          # always outward (the bow and the bottom fooled it)
             return (x + n[0] * off, side * (y + n[1] * off + 0.004) + h.yoff(f), z + n[2] * off)
-        surface(m, P, nf, 2, at, closed_u=False, flip=side < 0)
+        # enough rows to follow the hull's curve across the girth (two rows' straight chords cut inside a round hull)
+        surface(m, P, nf, max(2, int(abs(t1 - t0) * 16)), at, closed_u=False, flip=side < 0)
 
 def lightbar(m, x, z, w, at=BLUE_LAMP, base=DARK):
     """a roof light bar: a black base and a long blue lens, a dome at each end"""
@@ -282,7 +283,10 @@ def lug_sail(m, x, z, mast_h=5.0, at=col(0.78, 0.35, 0.1, 0.05)):
 MODELS = []
 def model(name, family, material, prop, hps, liveries, count=3, cover=False):
     def deco(fn):
-        d = dict(name=name, family=family, fn=fn, material=material, prop=prop, hps=hps, liveries=liveries, count=count, cover=cover)
+        lv = liveries
+        if lv is globals().get('WHITE_L'):                     # the white leisure boats: each model leads with a different livery
+            k = sum(ord(c) for c in name) % len(lv); lv = lv[k:] + lv[:k]
+        d = dict(name=name, family=family, fn=fn, material=material, prop=prop, hps=hps, liveries=lv, count=count, cover=cover)
         for i, o in enumerate(MODELS):
             if o['name'] == name: MODELS[i] = d; break          # a later version of the same model replaces it
         else: MODELS.append(d)
@@ -609,8 +613,10 @@ def runabout_mogano(lod=False):
     return m, h, {'reg': (0.55, 0.5), 'cleats': (0.82, -0.85)}
 
 # ---------------------------------------------------------------- leisure, outboard (lancia / barchino families)
-WHITE_L = [L((0.93, 0.93, 0.91), (0.1, 0.2, 0.45)), L((0.93, 0.93, 0.91), (0.6, 0.08, 0.06)), L((0.12, 0.2, 0.38), (0.9, 0.9, 0.88)),
-           L((0.93, 0.93, 0.91), (0.55, 0.57, 0.6)), L((0.85, 0.82, 0.72), (0.15, 0.3, 0.25))]
+WHITE_L = [L((0.93, 0.93, 0.91), (0.1, 0.2, 0.45)), L((0.93, 0.93, 0.91), (0.6, 0.08, 0.06), F=(0.12, 0.2, 0.4)), L((0.12, 0.2, 0.38), (0.9, 0.9, 0.88)),
+           L((0.93, 0.93, 0.91), (0.55, 0.57, 0.6), F=(0.5, 0.1, 0.08)), L((0.85, 0.82, 0.72), (0.15, 0.3, 0.25), F=(0.15, 0.3, 0.25)),
+           L((0.62, 0.78, 0.86), (0.93, 0.93, 0.91)), L((0.1, 0.28, 0.2), (0.85, 0.82, 0.72), F=(0.85, 0.82, 0.72)), L((0.93, 0.93, 0.91), (0.05, 0.05, 0.05), F=(0.1, 0.1, 0.1)),
+           L((0.88, 0.85, 0.78), (0.6, 0.08, 0.06), F=(0.6, 0.08, 0.06))]
 
 def open_boat(h, lod, console_f=0.05, bow_seat=True, rails=True, tower=False, bimini_=False, fish=False, deck_z=None):
     m = hull_only(h, lod)
@@ -2361,3 +2367,175 @@ def pescatore_laguna(lod=False):
     tyres(m, h, [0.3, -0.4], zdrop=0.15, r=0.16)
     rubrail(m, h, wood(0.45, 0.32, 0.18), r=0.035)
     return m, h, ob_ex(h)
+
+# ====================================================================== round 5 (the critic's fourth notes)
+LANE_DARK = [L(c, (0.06, 0.06, 0.07), C=(0.7, 0.55, 0.36), D=c, gA=0.6) for c in LANE]
+
+def both_forcole(m, h, fs, h_=0.55):
+    for i, f in enumerate(fs):
+        x, y, z = h.section(f, 1)
+        for s in (1, -1): forcola2(m, x, s * (y - 0.02) + h.yoff(f), z + 0.02, s, h_=h_)
+
+@model('gondolino', 'sciopon', 'wood', 'row', [], LANE_DARK[:6], count=6)
+def gondolino(lod=False):
+    """the racing gondolino: slim, asymmetric and curved, in its lane colour; decked fore and aft, a short open well for
+    the two rowers; a thin regatta ferro on the bow"""
+    m, h = row3(10.5, 1.15, 0.4, (0.9, 1.05), lod, curve=0.08, fine=1.5, deck_f=0.35, aft_deck=-0.4)
+    if not lod:
+        both_forcole(m, h, (0.28, -0.38))
+        x, y, z = h.section(1.0, 1)
+        m.plate([(x - 0.04, z - 0.25), (x + 0.08, z - 0.25), (x + 0.12, z + 0.1), (x + 0.08, z + 0.38), (x + 0.02, z + 0.4), (x - 0.02, z + 0.1)], -0.008, 0.008, STEEL, y=h.yoff(1.0))
+    return m, h, {'reg': (0.5, 0.3), 'cleats': (0.8, -0.8)}
+
+@model('pupparino_regata', 'sciopon', 'wood', 'row', [], LANE_DARK[3:9], count=6)
+def pupparino_regata(lod=False):
+    """the pupparino: a fuller stern that sweeps up with volume to a small stern deck, a low bow, two forcole, a dark
+    cap rail on the lane colour"""
+    m, h = row3(8.5, 1.3, 0.45, (0.25, 1.1), lod, curve=0.05, fine=1.9, flare=0.22, deck_f=0.82, aft_deck=-0.62)
+    if not lod: both_forcole(m, h, (0.2, -0.55))
+    return m, h, {'reg': (0.5, 0.3), 'cleats': (0.8, -0.8)}
+
+@model('sandolo_regata', 'sandolo', 'wood', 'row', [], [L(None, (0.85, 0.1, 0.08), C=(0.7, 0.55, 0.36), D=(0.5, 0.3, 0.15), gA=0.8), L(None, (0.1, 0.3, 0.7), C=(0.7, 0.55, 0.36), D=(0.5, 0.3, 0.15), gA=0.8), L(None, (0.1, 0.5, 0.2), C=(0.7, 0.55, 0.36), D=(0.5, 0.3, 0.15), gA=0.8)], count=3)
+def sandolo_regata(lod=False):
+    """the racing sandolo: flat and low, small raised points at both ends with short end decks, a coloured cap rail"""
+    m, h = row3(8.6, 1.4, 0.38, (0.3, 0.35), lod, fine=1.8, flare=0.3, seats=(-0.1,), deck_f=0.78, aft_deck=-0.8)
+    if not lod:
+        both_forcole(m, h, (0.35, -0.55))
+        hull_band(m, h, -0.95, 0.95, 0.86, 0.95, SB(0.7))
+    return m, h, {'reg': (0.5, 0.3), 'cleats': (0.8, -0.8)}
+
+@model('caorlina_regata', 'sciopon', 'wood', 'row', [], LANE_DARK[:6], count=6)
+def caorlina_regata(lod=False):
+    """the regatta caorlina: long and low, both ends alike, rising into pointed upswept tips, six forcole, a dark cap
+    rail and band on the lane colour"""
+    m, h = row3(10.2, 1.8, 0.42, (0.75, 0.75), lod, fine=1.4, seats=(0.5, 0.25, 0.0, -0.25, -0.5), deck_f=0.82)
+    if not lod:
+        both_forcole(m, h, (0.62, 0.36, 0.1, -0.16, -0.42, -0.66))
+        hull_band(m, h, -0.95, 0.95, 0.84, 0.95, SB(0.7))
+    return m, h, {'reg': (0.5, 0.35), 'cleats': (0.8, -0.8)}
+
+@model('batela', 'sandolo', 'wood', 'row', [], [L(None, (0.75, 0.12, 0.08), C=(0.62, 0.48, 0.3), D=(0.35, 0.22, 0.12), gA=0.7), L((0.2, 0.45, 0.65), (0.95, 0.85, 0.3), C=(0.62, 0.48, 0.3), D=(0.15, 0.3, 0.45)), L((0.95, 0.85, 0.3), (0.1, 0.3, 0.55), C=(0.62, 0.48, 0.3), D=(0.6, 0.5, 0.15))], count=3)
+def batela(lod=False):
+    """the batela a coa de gambero: a low fine bow; the stern rising in a gentle curve to a narrow, splayed 'shrimp
+    tail' with a small poop deck; varnished or brightly painted, a contrasting rail; two forcole"""
+    m, h = row3(7.4, 1.6, 0.48, (0.25, 0.75), lod, fine=1.8, flare=0.3, seats=(0.1, -0.3), deck_f=0.85, aft_deck=-0.8)
+    if not lod:
+        both_forcole(m, h, (0.3, -0.5))
+        x, y, z = h.section(-1.0, 1)
+        for s in (1, -1):                                          # the splayed tail: two little fins flaring out
+            m.box((x + 0.12, s * 0.12, z - 0.05), (0.14, 0.08, 0.025), SB(0.7), yaw=s * 0.6, pitch=-0.25)
+    return m, h, {'reg': (0.5, 0.35), 'cleats': (0.8, -0.8)}
+
+def barrel(m, x, y, z, r=0.3, hh=0.8):
+    def P(u, v):
+        a_ = 2 * math.pi * u; rr = r * (0.85 + 0.15 * math.sin(math.pi * v))
+        return (x + rr * math.cos(a_), y + rr * math.sin(a_), z + hh * v)
+    surface(m, P, 12, 4, wood(0.55, 0.4, 0.24))
+    for k in (0.15, 0.5, 0.85):
+        rr = r * (0.85 + 0.15 * math.sin(math.pi * k)) + 0.008
+        m.tube([(x + rr * math.cos(2 * math.pi * j / 12), y + rr * math.sin(2 * math.pi * j / 12), z + hh * k) for j in range(13)], 0.012, DARK, segs=3, caps=False)
+
+@model('peata', 'barge', 'wood', 'inboard', [], [L((0.05, 0.045, 0.04), (0.55, 0.42, 0.25), C=(0.45, 0.36, 0.26), D=(0.04, 0.035, 0.03), gA=0.25)], count=2)
+def peata(lod=False):
+    """the peata: very beamy and heavy, straight sides, a flat bottom, a high blunt bow, tarred; hooped barrels and
+    sacks; a canvas felze on hoops aft; forcole for the sweeps, a stern rudder"""
+    h = Hull(15.0, 4.6, 1.25, 0.6, 'flat', ('point', 'point'), (1.0, 0.6), sw=0.92, fine=5.0, flare=0.06)
+    m = hull_only(h, lod, stripe=(-0.1, -0.03), interior=col(0.32, 0.24, 0.16, 0.2))
+    if lod: return m, h, {}
+    floor(m, h, 0.3, -0.88, 0.88, wood(0.45, 0.36, 0.25), inset=0.12)
+    frames(m, h, every=0.9)
+    gunwale_cap(m, h, wood(0.35, 0.26, 0.17), w=0.12)
+    def T(u, v):
+        x = lerp(-6.4, -4.0, v); a_ = math.pi * u
+        return (x, 1.7 * math.cos(a_), 1.25 + 1.05 * math.sin(a_))
+    surface(m, T, 14, 3, col(0.6, 0.55, 0.42, 0.05), closed_u=False)
+    surface(m, T, 14, 3, col(0.6, 0.55, 0.42, 0.05), closed_u=False, flip=True)
+    for k in range(4):
+        x = -6.4 + k * 0.8
+        m.tube([(x, 1.72 * math.cos(math.pi * j / 10), 1.25 + 1.07 * math.sin(math.pi * j / 10)) for j in range(11)], 0.025, wood(0.4, 0.3, 0.2), segs=4, caps=False)
+    for k in range(4): barrel(m, -2.4 + k * 1.0, 0.8, 0.32)
+    for k in range(4): m.box((-2.4 + k * 1.0, -0.9, 0.55), (0.42, 0.32, 0.24), col(0.75, 0.68, 0.52, 0.05), yaw=0.1 * k)
+    for k in range(3): m.box((2.0 + k * 0.9, 0, 0.6), (0.4, 1.2, 0.3), wood(0.6, 0.48, 0.3))
+    both_forcole(m, h, (0.5, -0.45), h_=0.7)
+    x, y, z = h.section(-1.0, 1)
+    m.box((x - 0.35, 0, z - 0.8), (0.4, 0.04, 0.75), wood(0.35, 0.25, 0.15))
+    m.cyl((x - 0.1, 0, z + 0.1), (x + 1.3, 0, z + 0.3), 0.04, wood(0.5, 0.36, 0.2), segs=5)
+    return m, h, {'reg': (0.7, 0.85), 'cleats': (0.8, -0.8)}
+
+@model('cantiere', 'barge', 'steel', 'inboard', [], [L((0.85, 0.62, 0.1), (0.15, 0.15, 0.15), D=(0.35, 0.12, 0.08), gA=0.2)], count=2)
+def cantiere(lod=False):
+    """a builder's pontoon: yellow, a raked bow, a full-width wheelhouse right aft, and a big hydraulic knuckle-boom
+    crane (box-section booms, rams, pedestal, hook) amidships; rubble and timber"""
+    h = Hull(14.0, 4.2, 1.0, 0.6, 'flat', ('point', 'transom'), (0.4, 0.08), sw=0.95, fine=1.25, flare=0.05)
+    m = hull_only(h, lod, stripe=(-0.12, -0.04))
+    house(m, -6.8, -5.0, 1.8, 1.8, 1.0, 3.2, [(2.2, col(0.92, 0.92, 0.9, 0.4)), (2.95, GLASS), (3.2, col(0.92, 0.92, 0.9, 0.4))], rake=0.05, tumble=0.0, n=8.0, roof=col(0.85, 0.62, 0.1, 0.4), roof_over=0.08, pillars=(0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875), lod=lod)
+    if lod: return m, h, {}
+    floor(m, h, 0.85, -0.7, 0.8, col(0.35, 0.33, 0.3, 0.1))
+    Y = col(0.95, 0.72, 0.1, 0.5)
+    m.cyl((-2.8, 0, 0.9), (-2.8, 0, 1.3), 0.6, DARK, segs=16)                         # pedestal and slewing ring
+    m.cyl((-2.8, 0, 1.3), (-2.8, 0, 2.3), 0.32, Y, segs=14)
+    m.box((-2.8, 0, 2.5), (0.35, 0.3, 0.3), Y)
+    m.box((-1.6, 0, 3.7), (0.18, 0.16, 1.5), Y, pitch=-0.75)                          # main boom, box section
+    m.box((0.6, 0, 4.0), (1.6, 0.13, 0.13), Y, pitch=0.25)                            # outer boom
+    m.cyl((-2.6, 0.2, 2.3), (-1.4, 0.2, 3.6), 0.07, CHROME, segs=6); m.cyl((-2.6, -0.2, 2.3), (-1.4, -0.2, 3.6), 0.07, CHROME, segs=6)   # rams
+    m.cyl((2.15, 0, 3.6), (2.15, 0, 2.0), 0.01, BLACK, segs=3)
+    m.box((2.15, 0, 1.92), (0.12, 0.08, 0.12), Y)
+    m.tube([(2.15, 0, 1.75), (2.23, 0, 1.65), (2.15, 0, 1.57), (2.08, 0, 1.65)], 0.02, STEEL, segs=4, caps=False)
+    def P(u, v):
+        x, y = outline(u, 0.6, 4.6, 1.4, 1.3, 4.0); r = 1 - v
+        return (2.6 + (x - 2.6) * r, y * r, 0.9 + 0.75 * math.sin(v * math.pi / 2) ** 0.7)
+    surface(m, P, 18, 3, col(0.6, 0.55, 0.47, 0.05))
+    for k in range(6): m.box((-1.0, -1.55, 1.0 + k * 0.08), (1.6, 0.25, 0.04), wood(0.62, 0.5, 0.32))
+    tyres(m, h, [0.7, 0.2, -0.3], zdrop=0.1, r=0.25)
+    return m, h, {'reg': (0.7, 0.7), 'cleats': (0.85, -0.85)}
+
+@model('bowrider_60', 'lancia', 'plastic', 'outboard', [115, 150], WHITE_L, count=3)
+def bowrider_60(lod=False):
+    """a bowrider: a continuous wraparound framed windscreen, cushioned U lounge in the bow in its own colour, twin
+    consoles, a rear bench"""
+    h = std_v(6.0, 2.35, 0.78, 0.35, rise=(0.18, 0.03))
+    m = hull_only(h, lod)
+    if lod: return m, h, {}
+    dz = 0.2; floor(m, h, dz, -0.92, 0.9, SC(0.15))
+    for s in (-1, 1):
+        for k in range(5):
+            f = 0.4 + k * 0.11; x = f * h.L / 2; w = h.hb(f) * 0.75
+            m.box((x, s * max(w - 0.18, 0.1), dz + 0.22), (0.16, 0.17, 0.18), SC(0.3))
+            m.box((x, s * max(w - 0.18, 0.1), dz + 0.43), (0.15, 0.16, 0.05), SF())
+            m.box((x, s * max(w - 0.04, 0.1), dz + 0.55), (0.15, 0.04, 0.12), SF())
+        m.box((0.25, s * 0.62, dz + 0.45), (0.3, 0.3, 0.45), WHITE)
+    screen(m, 0.65, 1.05, dz + 0.9, 0.32, 0.45, 0.35, at=TINT)
+    helm(m, 0.25, dz, 0.45, 0.8)
+    m.box((-1.9, 0, dz + 0.25), (0.35, 0.95, 0.15), SF()); m.box((-2.15, 0, dz + 0.55), (0.08, 0.95, 0.22), SF())
+    rubrail(m, h, SB(0.5), r=0.03)
+    for s in (1, -1): rail(m, sheer_pts(h, 0.55, 0.96, s, 4, dz=0.03), 0.25)
+    return m, h, ob_ex(h)
+
+@model('sanpierota', 'topa', 'wood', 'outboard', [4, 6], [L((0.06, 0.06, 0.07), (0.85, 0.65, 0.15), C=(0.62, 0.48, 0.3), gA=0.4), L((0.55, 0.12, 0.06), (0.9, 0.85, 0.7), C=(0.62, 0.48, 0.3), gA=0.4), L((0.15, 0.3, 0.45), (0.9, 0.85, 0.7), C=(0.62, 0.48, 0.3), gA=0.4)], count=3)
+def sanpierota(lod=False):
+    """the sanpierota: the lug sail on one side of the mast, the mast a third of the way back from its luff, the yard
+    raked up towards the stern, ochre with a red sun; the deep rudder; a small outboard"""
+    h = Hull(7.2, 1.9, 0.6, 0.22, 'flat', ('point', 'transom'), (0.45, 0.08), sw=0.6, fine=1.7, flare=0.2)
+    m = hull_only(h, lod, stripe=(-0.08, -0.03), interior=col(0.36, 0.25, 0.15, 0.25))
+    foredeck(m, h, 0.72, wood(0.55, 0.42, 0.26))
+    if lod: return m, h, {}
+    floor(m, h, 0.06, -0.9, 0.7, wood(0.6, 0.47, 0.3), inset=0.1)
+    frames(m, h); gunwale_cap(m, h, SB(0.6))
+    thwart(m, h, 0.3, 0.34, TEAK); thwart(m, h, -0.45, 0.34, TEAK)
+    mx = 1.4
+    m.cyl((mx, 0, 0.06), (mx, 0, 4.2), 0.05, wood(0.6, 0.45, 0.28), segs=8)
+    sail = col(0.86, 0.5, 0.1, 0.05); sy = 0.09                                   # hung on the starboard side of the mast
+    a = (mx + 0.9, 0, 3.25); b = (mx - 1.7, 0, 4.45); c = (mx - 2.0, 0, 0.95); d = (mx + 0.8, 0, 0.9)
+    for s, q in ((sy + 0.008, (a, b, c, d)), (sy - 0.008, (d, c, b, a))):
+        m.quad(*[(p[0], s, p[2]) for p in q], sail)
+    m.cyl((mx + 1.0, sy + 0.03, 3.2), (mx - 1.8, sy + 0.03, 4.5), 0.03, wood(0.6, 0.45, 0.28), segs=5)
+    m.cyl((mx + 0.85, sy + 0.03, 0.9), (mx - 2.05, sy + 0.03, 0.95), 0.03, wood(0.6, 0.45, 0.28), segs=5)
+    for s in (1, -1):
+        def P(u, v, s=s):
+            a_ = 2 * math.pi * u; r = 0.33 * v
+            return (mx - 0.5 + r * math.cos(a_), sy + s * 0.012, 2.5 + r * math.sin(a_))
+        surface(m, P, 16, 1, col(0.72, 0.1, 0.06, 0.05), flip=s < 0)
+    x, y, z = h.section(-1.0, 1)
+    m.box((x - 0.3, 0, z - 0.55), (0.32, 0.03, 0.62), wood(0.4, 0.28, 0.16))
+    m.cyl((x - 0.05, 0, z + 0.05), (x + 0.9, 0, z + 0.25), 0.025, wood(0.6, 0.45, 0.28), segs=5)
+    ex = ob_ex(h); ex['motor'] = (-h.L / 2, 0.6); return m, h, ex

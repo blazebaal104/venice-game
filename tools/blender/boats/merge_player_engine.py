@@ -46,7 +46,7 @@ for i in range(len(ob)):
 print('pre-compensated vertices nudged:', moved)
 # the cowl shell (the part the game can tear off): the Yamaha-grey top cowl; the loader knows it by that colour
 tri = ob.reshape(-1, 3, 12)
-cowl = np.all(np.abs(tri[:, :, 9] - 0.62) < 0.004, axis=1) & np.all(np.abs(tri[:, :, 11] - 0.625) < 0.004, axis=1)
+cowl = np.all(np.abs(tri[:, :, 9] - 0.44) < 0.004, axis=1) & np.all(np.abs(tri[:, :, 11] - 0.48) < 0.004, axis=1)
 ob = tri.reshape(-1, 12)
 out = np.concatenate([base, ob])
 wr(os.path.join(ASSETS, 'boat.mesh'), out)
