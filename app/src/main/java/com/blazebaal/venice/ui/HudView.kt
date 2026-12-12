@@ -26,6 +26,7 @@ class HudView(ctx: Context) : View(ctx) {
     private var camLx = 0f; private var camLy = 0f
     private var lastLeverTap = 0L; private var lastNeutral = true
     private var placeName = ""; private var placeAt = 0L
+    private var clockMinute = -1; private var clockText = ""
     // trim buttons: tap = 1 step, hold = repeats, slowly at first and then faster
     private var trimId = -1; private var trimDir = 0; private var trimHoldStart = 0L; private var trimAcc = 0f
 
@@ -33,7 +34,10 @@ class HudView(ctx: Context) : View(ctx) {
         MapLayer.load(ctx) { postInvalidate() }
         val tick = object : Runnable { override fun run() {
             if (trimDir != 0) holdTrim()
-            if (Controls.screen == Screen.NONE || Controls.screen == Screen.PAUSE) invalidate()
+            // not PAUSE: behind the pause page the game is frozen, so the blurred HUD is a
+            // still picture -- redrawing it (full-screen blur + every canvas op) 30x/s was
+            // pure heat. MainActivity invalidates once when the overlay opens/closes.
+            if (Controls.screen == Screen.NONE) invalidate()
             postDelayed(this, 33)
         } }
         post(tick)
@@ -385,8 +389,14 @@ class HudView(ctx: Context) : View(ctx) {
         val r = RectF(cx - w / 2, margin, cx + w / 2, margin + 48 * s)
         ink.glass(r, 14 * s)
         ink.label(placeName, cx, r.top + 16 * s, 10f, Theme.YELLOW, Paint.Align.CENTER, spacing = 0.12f)
-        val cal = Calendar.getInstance()
-        val t = String.format("%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+        // the clock changes once a minute; Calendar + String.format 30x/s for it was waste
+        val minute = (now / 60000L).toInt()
+        if (minute != clockMinute) {
+            clockMinute = minute
+            val cal = Calendar.getInstance()
+            clockText = String.format("%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+        }
+        val t = clockText
         val temp = "${Weather.temperature.roundToInt()}°"
         ink.weatherIcon(Weather.icon(), cx - 52 * s, r.top + 32 * s, Theme.TEXT, 0.85f)
         ink.label(temp, cx - 38 * s, r.top + 38 * s, 17f, Theme.TEXT)

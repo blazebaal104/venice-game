@@ -31,6 +31,12 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             floatArrayOf(2.25f, 0f), floatArrayOf(1.7f, 0.6f), floatArrayOf(1.7f, -0.6f), floatArrayOf(0.6f, 0.92f), floatArrayOf(0.6f, -0.92f),
             floatArrayOf(-0.8f, 0.92f), floatArrayOf(-0.8f, -0.92f), floatArrayOf(-2.2f, 0.85f), floatArrayOf(-2.2f, -0.85f), floatArrayOf(-2.6f, 0f),
         ).map { floatArrayOf(it[0] * SCALE * KX, it[1] * SCALE * KY) }
+        // open-water probe directions (28 m ring, then 70 m ring turned by 0.3 rad): the same
+        // 16 angles every substep, so their cos/sin are constants, not 32 trig calls a substep
+        val PROBE = FloatArray(32) { i ->
+            val a = (i / 2) * PI.toFloat() / 4 + if (i >= 16) 0.3f else 0f
+            if (i % 2 == 0) cos(a) else sin(a)
+        }
     }
 
     var surge = 0f; var sway = 0f; var yawRate = 0f
@@ -88,6 +94,11 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     var time = 0f
     private val posts = ArrayList<FloatArray>()
     private val pierBoxes = ArrayList<FloatArray>(); private val pierPolys = ArrayList<FloatArray>()
+    // collision scratch, reused every substep (180x/s): rotated hull offsets, the obstacle
+    // list table, and pier-polygon bounding boxes (minX, minY, maxX, maxY per polygon)
+    private val hullOff = FloatArray(HULL.size * 2)
+    private val obstacleLists = arrayOfNulls<List<FloatArray>>(7)
+    private var pierBox4 = FloatArray(64)
 
     fun speedKmh() = abs(surge) * 3.6f
 
@@ -133,8 +144,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
 
         // ---- wave amplitude follows how open the water is around the boat (canals calm, lagoon choppy)
         var open = 0f
-        for (k in 0 until 8) { val a = k * PI.toFloat() / 4; if (world.solid(x + cos(a) * 28f, y + sin(a) * 28f) < 0.5f) open += 1f }
-        for (k in 0 until 8) { val a = k * PI.toFloat() / 4 + 0.3f; if (world.solid(x + cos(a) * 70f, y + sin(a) * 70f) < 0.5f) open += 1f }
+        for (k in 0 until 8) if (world.solid(x + PROBE[k * 2] * 28f, y + PROBE[k * 2 + 1] * 28f) < 0.5f) open += 1f
+        for (k in 8 until 16) if (world.solid(x + PROBE[k * 2] * 70f, y + PROBE[k * 2 + 1] * 70f) < 0.5f) open += 1f
         val openK = ((open / 16f - 0.35f) / 0.65f).coerceIn(0f, 1f)
         val targetAmp = 0.035f + 0.075f * openK * weatherWaves
         waveAmp += (targetAmp - waveAmp) * min(1f, dt * 0.5f)
@@ -189,9 +200,12 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             }
             if (porpPhase > 1000f * cyc) porpPhase -= 1000f * cyc
         }
-        val ph = sin(porpPhase) + 0.22f * sin(2f * porpPhase + 0.8f)
-        val tgtP = porpoise * (0.07f * ph + 0.03f)               // +- 4 deg about a bow-up mean
-        val tgtZ = porpoise * (0.085f * (0.5f + 0.5f * sin(porpPhase - 0.9f)) - 0.02f)
+        val tgtP: Float; val tgtZ: Float
+        if (porpoise > 0f) {
+            val ph = sin(porpPhase) + 0.22f * sin(2f * porpPhase + 0.8f)
+            tgtP = porpoise * (0.07f * ph + 0.03f)               // +- 4 deg about a bow-up mean
+            tgtZ = porpoise * (0.085f * (0.5f + 0.5f * sin(porpPhase - 0.9f)) - 0.02f)
+        } else { tgtP = 0f; tgtZ = 0f }
         porpPitch += (tgtP - porpPitch) * min(1f, dt * 12f)
         porpZ += (tgtZ - porpZ) * min(1f, dt * 12f)
         slam *= exp(-dt * 7f)
@@ -215,11 +229,28 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         impactCooldown -= dt
         world.posts(x, y, 8f, posts)
         world.piers(x, y, pierBoxes, pierPolys)
+        // heading is fixed for the whole collide (only x/y get pushed), so rotate the hull
+        // points once instead of in each of the four loops below, up to 6 iterations each
+        for (i in HULL.indices) { val p = HULL[i]; hullOff[i * 2] = p[0] * c - p[1] * s; hullOff[i * 2 + 1] = p[0] * s + p[1] * c }
+        // pier polygons had no bounding-box reject at all: every polygon x 10 hull points x
+        // edges, every iteration. One bbox scan per polygon here pays for itself immediately.
+        if (pierBox4.size < pierPolys.size * 4) pierBox4 = FloatArray(pierPolys.size * 4)
+        for (pi in pierPolys.indices) {
+            val poly = pierPolys[pi]; var mnx = Float.MAX_VALUE; var mny = Float.MAX_VALUE; var mxx = -Float.MAX_VALUE; var mxy = -Float.MAX_VALUE
+            var vi = 0
+            while (vi < poly.size) {
+                if (poly[vi] < mnx) mnx = poly[vi]; if (poly[vi] > mxx) mxx = poly[vi]
+                if (poly[vi + 1] < mny) mny = poly[vi + 1]; if (poly[vi + 1] > mxy) mxy = poly[vi + 1]
+                vi += 2
+            }
+            pierBox4[pi * 4] = mnx; pierBox4[pi * 4 + 1] = mny; pierBox4[pi * 4 + 2] = mxx; pierBox4[pi * 4 + 3] = mxy
+        }
         for (iter in 0 until 6) {
             var iterKind = 0
             var pushX = 0f; var pushY = 0f; var deepest = 0f
-            for (p in HULL) {
-                val wx = x + p[0] * c - p[1] * s; val wy = y + p[0] * s + p[1] * c
+            for (hi in HULL.indices) {
+                val p = HULL[hi]
+                val wx = x + hullOff[hi * 2]; val wy = y + hullOff[hi * 2 + 1]
                 val sol = world.solid(wx, wy)
                 if (sol > 0.5f) {
                     var (gx, gy) = world.toWater(wx, wy)
@@ -230,22 +261,27 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     if (depth > deepest) { deepest = depth; iterKind = 1; deepLX = p[0]; deepLY = p[1] }
                 }
             }
-            for (pp in posts) for (p in HULL) {
-                val wx = x + p[0] * c - p[1] * s; val wy = y + p[0] * s + p[1] * c
+            for (pp in posts) for (hi in HULL.indices) {
+                val p = HULL[hi]
+                val wx = x + hullOff[hi * 2]; val wy = y + hullOff[hi * 2 + 1]
                 val dx = wx - pp[0]; val dy = wy - pp[1]; val d = hypot(dx, dy)
                 if (d < 0.75f && d > 1e-4f) { pushX += dx / d * (0.75f - d); pushY += dy / d * (0.75f - d); if (0.75f - d > deepest) { deepest = 0.75f - d; iterKind = 4; deepLX = p[0]; deepLY = p[1] } }      // 4: a pole in the water (bricola / palina)
             }
             // oriented boxes: vaporetto pontoons and gangways, then line piers
             val npcList = Obstacles.npc
-            for (list in arrayOf(Obstacles.stops, pierBoxes, Obstacles.boats, Obstacles.moored, npcList, Obstacles.bridges, Obstacles.landmarkBridges)) for (o in list) {
+            obstacleLists[0] = Obstacles.stops; obstacleLists[1] = pierBoxes; obstacleLists[2] = Obstacles.boats
+            obstacleLists[3] = Obstacles.moored; obstacleLists[4] = npcList; obstacleLists[5] = Obstacles.bridges
+            obstacleLists[6] = Obstacles.landmarkBridges
+            for (list in obstacleLists) for (o in list!!) {
+                // oriented box: x, y, rotation, half length, half width (reject before anything else)
+                if (abs(o[0] - x) > o[3] + 9f || abs(o[1] - y) > o[3] + 9f) continue
                 // bridge abutments and the low ends of the arches (the Rialto's too) are stone
                 // a boat under way (NPC or another player): its material + 10, so the game can tell it from a moored one
                 val lk = if (list === Obstacles.boats) 3 else if (list === npcList) o[5].toInt() + 10 else if (list === Obstacles.moored) o[5].toInt() else if (list === Obstacles.bridges || list === Obstacles.landmarkBridges) 1 else 2
-                // oriented box: x, y, rotation, half length, half width
-                if (abs(o[0] - x) > o[3] + 9f || abs(o[1] - y) > o[3] + 9f) continue
                 val oc = cos(o[2]); val os = sin(o[2])
-                for (p in HULL) {
-                    val wx = x + p[0] * c - p[1] * s; val wy = y + p[0] * s + p[1] * c
+                for (hi in HULL.indices) {
+                    val p = HULL[hi]
+                    val wx = x + hullOff[hi * 2]; val wy = y + hullOff[hi * 2 + 1]
                     val dx = wx - o[0]; val dy = wy - o[1]
                     val lx = dx * oc + dy * os; val ly = -dx * os + dy * oc
                     val px = o[3] - abs(lx); val py = o[4] - abs(ly)
@@ -255,10 +291,13 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                 }
             }
             // wooden docks drawn as areas: hull points inside the outline are pushed out through the nearest edge
-            for (poly in pierPolys) {
+            for (pi in pierPolys.indices) {
+                val poly = pierPolys[pi]
+                // whole polygon out of hull reach (9 m covers the longest hull offset): skip it
+                if (x + 9f < pierBox4[pi * 4] || x - 9f > pierBox4[pi * 4 + 2] || y + 9f < pierBox4[pi * 4 + 1] || y - 9f > pierBox4[pi * 4 + 3]) continue
                 val n = poly.size / 2
-                for (p in HULL) {
-                    val wx = x + p[0] * c - p[1] * s; val wy = y + p[0] * s + p[1] * c
+                for (hi in HULL.indices) {
+                    val wx = x + hullOff[hi * 2]; val wy = y + hullOff[hi * 2 + 1]
                     var inside = false; var j = n - 1
                     for (i in 0 until n) {
                         val xi = poly[i * 2]; val yi = poly[i * 2 + 1]; val xj = poly[j * 2]; val yj = poly[j * 2 + 1]

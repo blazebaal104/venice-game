@@ -50,8 +50,18 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
 
     init {
         gui.onFeedback = { if (Settings.vibration) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); com.blazebaal.venice.audio.Audio.ui() }
-        // 60 fps while a page scrolls or glides (the GL view is frozen meanwhile, so this is the only work), 30 otherwise
-        val tick = object : Runnable { override fun run() { if (Controls.screen != Screen.NONE) invalidate(); postDelayed(this, if (Controls.screen == Screen.SETTINGS || gui.gliding) 16 else 33) } }
+        // 60 fps while a page scrolls, glides or a finger is down (the GL view is frozen
+        // meanwhile, so this is the only work), 30 otherwise. A static settings page used
+        // to redraw its whole text layout at 60 fps forever: 4 fps there is plenty for the
+        // progress/status lines, and touch invalidates immediately anyway.
+        val tick = object : Runnable { override fun run() {
+            if (Controls.screen != Screen.NONE) invalidate()
+            postDelayed(this, when {
+                gui.gliding || gui.pressed -> 16L
+                Controls.screen == Screen.SETTINGS -> 250L
+                else -> 33L
+            })
+        } }
         post(tick)
     }
 

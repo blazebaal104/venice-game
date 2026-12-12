@@ -318,6 +318,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val remotes = ArrayList<Pair<Int, FloatArray>>()
     private val netNpcs = ArrayList<Pair<Int, FloatArray>>()
     private val remoteModel = FloatArray(16)
+    private val windScratch = FloatArray(2)
     private var npcHour = 12; private var npcHourT = 0f
     private lateinit var live: LiveBoats
     private val fleetMeshes = arrayOfNulls<Mesh>(4); private val fleetLod = arrayOfNulls<Mesh>(4)
@@ -1179,7 +1180,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Audio.pontoonX = pxN; Audio.pontoonY = pyN; Audio.pontoonD = pd
         val wx = (Settings.liveWeather && Weather.live) || Weather.override > 0
         Audio.rain = if (wx) Weather.rainIntensity() else 0f
-        Audio.wind = if (wx) (hypot(Weather.windVec()[0], Weather.windVec()[1]) * 3.6f / 45f).coerceIn(0f, 1f) else 0.1f
+        Audio.wind = if (wx) { val w = Weather.windVecInto(windScratch); (hypot(w[0], w[1]) * 3.6f / 45f).coerceIn(0f, 1f) } else 0.1f
         Audio.lx = camX; Audio.ly = camY; Audio.lyaw = boat.heading + camYawOff
         Audio.boats = LiveBoats.audio
         while (true) {
@@ -1637,7 +1638,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 if (!exploded) blast.engineSmoke(sdt, e[0], e[1], e[2], boat.surge * c - boat.sway * sn, boat.surge * sn + boat.sway * c, damage.smokeHealth)
             }
             if (blast.active) {
-                val wv = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVec() else floatArrayOf(2.5f, 1.2f)
+                val wv = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }
                 blast.update(sdt, wv[0], wv[1], solidFn)
                 for (sp in blast.splashes) { fx.burst(sp[0], sp[1], sp[2]); Audio.event(Audio.EV_SPLASH, 1f + sp[2] * 2f) }
                 blast.splashes.clear()
@@ -1667,12 +1668,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored)
             if (boat.impact > 1f) nb.rammed(boat.x, boat.y)
             nb.sample(System.nanoTime(), npcPoses, npcIds, npcSizes)
-            moored?.damageOn = Settings.damage; moored?.trafficIds = ArrayList(npcIds); moored?.traffic = ArrayList(npcPoses)
+            moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = nb.boxes()
         }
         updateNet()
         gulls?.let { gl ->
-            val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVec() else floatArrayOf(2.5f, 1.2f)
+            val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }
             gl.update(if (paused) 0f else dt, camX, camY, boat.x, boat.y, abs(boat.surge), ((0.11f - boat.waveAmp) / 0.075f).coerceIn(0f, 1f), w[0], w[1], LiveBoats.audio)
             for (c in gl.calls) Audio.event(if (c.size > 3 && c[3] > 0.5f) Audio.EV_SWALLOW else Audio.EV_GULL, c[2], c[0], c[1])
             gl.calls.clear()
@@ -1833,7 +1834,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.on("fx")) { drawTrails(vp); drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
         drawNavLights(vp)
         drawBlast(vp)
-        if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVec(); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
+        if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVecInto(windScratch); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
         sc.dropDepth()
 
         // ---- post
@@ -1895,7 +1896,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         sky.f("uStars", stars); sky.f("uDusk", dusk); sky.vec3("uTrueSun", DayCycle.trueSun)
         sky.f("uCloudCover", if (Settings.liveWeather || Weather.override > 0) Weather.clouds() else 0.55f)
         sky.f("uHazeH", (34f / drawDist).coerceIn(0.02f, 0.25f))
-        if ((Settings.liveWeather && Weather.live) || Weather.override > 0) { val w = Weather.windVec(); sky.vec2("uWind", w[0] * 0.4f, w[1] * 0.4f) } else sky.vec2("uWind", 1f, 0.375f)
+        if ((Settings.liveWeather && Weather.live) || Weather.override > 0) { val w = Weather.windVecInto(windScratch); sky.vec2("uWind", w[0] * 0.4f, w[1] * 0.4f) } else sky.vec2("uWind", 1f, 0.375f)
         skyTri?.draw()
         glDepthMask(true)
     }
@@ -2285,7 +2286,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawGrass(vp: FloatArray) {
         grass.radius = grassRadius(); grass.update(camX, camY)
         grassP.use(); common(grassP, vp, ident, -1000f, false)
-        val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVec() else floatArrayOf(2.5f, 1.2f)
+        val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }
         grassP.vec2("uWind", w[0], w[1]); grassP.f("uRadius", grass.radius)
         grass.draw()
     }
@@ -2396,7 +2397,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 npcPoses.add(p); npcIds.add(100000 + id); npcSizes.add(floatArrayOf(v.len / 2, v.beam))
                 if (abs(p[0] - boat.x) < 150f && abs(p[1] - boat.y) < 150f) boxes.add(floatArrayOf(p[0], p[1], p[2], v.len / 2 * 0.94f, v.beam / 2, v.hitKind.toFloat()))
             }
-            moored?.damageOn = Settings.damage; moored?.trafficIds = ArrayList(npcIds); moored?.traffic = ArrayList(npcPoses)
+            moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = boxes
         }
         // the other players' boats are solid too
@@ -2530,6 +2531,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun foam(p: Program) { glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, foamT); p.i("uFoamT", 11) }
 
     private fun drawSmoke(vp: FloatArray) {
+        if (Settings.simple) return   // Semplice has no smoke: don't build/upload it every frame either
         val src = live.smokeP; var n = 0
         for (i in 0 until live.smokeN) {
             val o = i * 9; val t = src[o + 5] / src[o + 6]
@@ -2541,11 +2543,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             n++
         }
         if (n == 0) return
-        smokeMesh.upload(smokeData, n)
-        // (checked BEFORE touching GL state: returning in between left depth writes off - nothing cleared the depth
-        // buffer from then on and the whole static scene failed the depth test: the black picture)
-        if (Settings.simple) return
         val sp = smokeP ?: return
+        smokeMesh.upload(smokeData, n)
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
         sp.use(); common(sp, vp, ident, -1000f, false); foam(sp)
         smokeMesh.draw()
@@ -2567,9 +2566,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun renderCityShadow(cx: Float, cy: Float) {
         if (cityShadow.tex == 0) return
         val sx = floor(cx / 64f) * 64f + 32f; val sy = floor(cy / 64f) * 64f + 32f
-        if (sx == shadowCx && sy == shadowCy && streamer.version == shadowVersion) return
-        shadowCx = sx; shadowCy = sy; shadowVersion = streamer.version
         val half = 230f
+        if (sx == shadowCx && sy == shadowCy) {
+            if (streamer.version == shadowVersion) return
+            // tiles changed, but did any of them land in (or near) the shadow square?
+            // The draw below takes tiles whose centre is within half+200 of the square's
+            // centre, so changes beyond that cannot alter a single shadow texel.
+            val reach = half + 200f
+            if (streamer.dirtyMaxX < sx - reach || streamer.dirtyMinX > sx + reach ||
+                streamer.dirtyMaxY < sy - reach || streamer.dirtyMinY > sy + reach) {
+                shadowVersion = streamer.version; streamer.clearDirty(); return
+            }
+        }
+        shadowCx = sx; shadowCy = sy; shadowVersion = streamer.version; streamer.clearDirty()
         val dist = 400f
         val view = Mat4.lookAt(sx + sunDir[0] * dist, sy + sunDir[1] * dist, sunDir[2] * dist, sx, sy, 0f, 0f, 0f, 1f)
         lightVP = Mat4.mul(Mat4.ortho(-half, half, -half, half, 1f, dist * 2f), view)

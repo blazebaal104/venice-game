@@ -295,6 +295,18 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     val tiles = HashMap<Int, GpuTile>()
     /** bumped whenever a tile is added or removed (the cached city shadow map uses it) */
     @Volatile var version = 0
+    /** union of the centres of tiles changed since the shadow map last looked: a tile
+     *  streaming in 600 m away used to force a full 2048^2 shadow redraw anyway */
+    var dirtyMinX = Float.MAX_VALUE; var dirtyMinY = Float.MAX_VALUE
+    var dirtyMaxX = -Float.MAX_VALUE; var dirtyMaxY = -Float.MAX_VALUE
+    fun noteChanged(cx: Float, cy: Float) {
+        if (cx < dirtyMinX) dirtyMinX = cx; if (cx > dirtyMaxX) dirtyMaxX = cx
+        if (cy < dirtyMinY) dirtyMinY = cy; if (cy > dirtyMaxY) dirtyMaxY = cy
+    }
+    fun clearDirty() {
+        dirtyMinX = Float.MAX_VALUE; dirtyMinY = Float.MAX_VALUE
+        dirtyMaxX = -Float.MAX_VALUE; dirtyMaxY = -Float.MAX_VALUE
+    }
     /** how many tiles the current radius wants (for the loading bar) */
     var wanted = 1; private set
     private val pending = HashSet<Int>()
@@ -408,8 +420,8 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val e = it.next(); val t = e.value
             val d = hypot(t.cx - cx, t.cy - cy)
             if (inHold(t.cx, t.cy)) continue
-            if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++; com.blazebaal.venice.Bench.uploads++ }
-            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++; com.blazebaal.venice.Bench.uploads++ }
+            if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
+            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
         }
         if (hold == null) world.evictFar(cx, cy, rt + 2)
     }
@@ -461,7 +473,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             tiles[k]?.release()
             tiles[k] = upload(b)
             com.blazebaal.venice.Bench.uploads++
-            version++
+            version++; noteChanged(b.t.ox + TILE_SIZE / 2f, b.t.oy + TILE_SIZE / 2f)
             n++
         }
     }

@@ -226,8 +226,11 @@ class LiveBoats(private val world: WorldMap) {
         return out
     }
 
+    // one Calendar per thread, reused: getInstance() allocates timezone machinery and
+    // this is asked every frame (update) as well as from the matching worker
+    private val calLocal = ThreadLocal.withInitial { Calendar.getInstance() }
     private fun secsNow(): Float {
-        val c = Calendar.getInstance()
+        val c = calLocal.get(); c.timeInMillis = System.currentTimeMillis()
         return c.get(Calendar.HOUR_OF_DAY) * 3600 + c.get(Calendar.MINUTE) * 60 + c.get(Calendar.SECOND) + c.get(Calendar.MILLISECOND) / 1000f
     }
 
