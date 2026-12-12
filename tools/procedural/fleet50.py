@@ -1193,13 +1193,21 @@ class RakedHull(Hull):
         z = -self.T * (1 - 0.15 * abs(f) ** 2)
         if f > 0: z = lerp(z, self.zs(f) * 0.62, sstep(0.25, 1.0, f) ** 1.1)
         return z
+    def section(self, f, t):
+        """forward, the bottom of the V narrows into a knife-edge stem while the topsides flare out to a full,
+        rounded deck line (scaling the whole section evenly made the bow a cone, like a sharpened pencil)"""
+        x, y, z = Hull.section(self, f, t)
+        if f > 0.3:
+            kf = lerp(1.0, 0.5, sstep(0.3, 1.0, f))                    # how much narrower the bottom gets
+            y *= lerp(kf, 1.0, sstep(0.0, 1.0, t))
+        return (x, y, z)
 @model('idroambulanza', 'taxi', 'plastic', 'inboard', [], [L(YELLOW_AMB, RED_AMB, C=(0.9, 0.9, 0.88), D=(0.06, 0.06, 0.07), E=(0.88, 0.87, 0.82), F=(0.15, 0.16, 0.18), gA=0.7)], count=3)
 def idroambulanza(lod=False):
     """Venice's SUEM 118 water ambulance as it runs the Grand Canal: a fast deep-V hull painted yellow, a red band under
     the sheer with AMBULANZA in white and a red/white chequer strip at the bow; a white foredeck and an open pilot
     station forward under a white canvas hood with a wrap-round windscreen; aft, the boxy yellow patient cabin with
     a sliding side door, small windows, the red chequers and SUEM on its sides, a radar bar and an Italian flag."""
-    h = RakedHull(9.8, 2.6, 0.72, 0.5, 'v', ('point', 'transom'), (0.13, 0.02), sw=0.8, fine=1.7)
+    h = RakedHull(9.8, 2.6, 0.72, 0.5, 'v', ('point', 'transom'), (0.13, 0.02), sw=0.8, fine=2.6)
     # slot B: the red band under the sheer - painted on the hull cells in the light model, a smooth band in the full one
     m = hull_only(h, lod, stripe=(-0.3, 0.06) if lod else None)
     L2 = h.L / 2
