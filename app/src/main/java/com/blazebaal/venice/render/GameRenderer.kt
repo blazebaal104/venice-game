@@ -1691,6 +1691,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             updateAtmosphere(dt)
             drawMenu(dt)
             SelfTest.gl("menu", "")
+            if (SelfTest.on && Controls.screen == Screen.MENU) SelfTest.frame(dt, boat, world)
             return
         }
         adaptResolution(rawDt.coerceAtMost(0.1f))
