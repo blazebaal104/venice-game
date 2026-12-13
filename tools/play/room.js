@@ -16,7 +16,7 @@ function readUtf(dv, off) {          // Java DataOutputStream.writeUTF: u16 leng
   return { s: new TextDecoder().decode(bytes), next: off + 2 + n };
 }
 // a name is 24 characters at most; after \x1f it may carry the player's character code (the game's core/Look)
-function clip(s) { const i = s.indexOf("\x1f"); return i < 0 ? s.slice(0, 24) : s.slice(0, Math.min(i, 24)) + s.slice(i, i + 121); }
+function clip(s) { const i = s.indexOf(String.fromCharCode(31)); return i < 0 ? s.slice(0, 24) : s.slice(0, Math.min(i, 24)) + s.slice(i, i + 121); }
 function utf(s) { const b = new TextEncoder().encode(clip(s)); const o = new Uint8Array(2 + b.length); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; }
 
 export class RoomCore {
