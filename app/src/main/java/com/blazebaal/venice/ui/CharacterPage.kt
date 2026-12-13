@@ -109,8 +109,9 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         // the name, a hint, and the two actions under the person
         val sx = stage.centerX()
         ink.text.setShadowLayer(8 * dp, 0f, 2 * dp, Color.argb(170, 0, 0, 0))
-        ink.label(p.name.uppercase(), sx, m + 30 * dp, 22f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
-        ink.label(if (p.metahuman) "METAHUMAN · TUTTO PERSONALIZZABILE" else "ROCKETBOX · PELLE, CAPELLI E CORPO", sx, m + 48 * dp, 8.5f, Theme.YELLOW, Paint.Align.CENTER, spacing = 0.2f)
+        // the name in the top corner, clear of the head
+        ink.label(p.name.uppercase(), W - m, m + 30 * dp, 22f, Theme.TEXT, Paint.Align.RIGHT, Theme.black)
+        ink.label(if (p.metahuman) "METAHUMAN" else "ROCKETBOX", W - m, m + 48 * dp, 8.5f, Theme.YELLOW, Paint.Align.RIGHT, spacing = 0.2f)
         if (GameState.studioError.isNotEmpty()) ink.label("IL MODELLO 3D NON PARTE SU QUESTO TELEFONO", sx, H / 2f, 11f, Theme.RED, Paint.Align.CENTER, spacing = 0.1f)
         ink.label(if (Controls.charLoading) "ARRIVA..." else "TRASCINA PER RUOTARE", sx, H - m - 70 * dp, 8f, Color.argb(130, 255, 255, 255), Paint.Align.CENTER, Theme.condensed, spacing = 0.2f)
         ink.text.clearShadowLayer()

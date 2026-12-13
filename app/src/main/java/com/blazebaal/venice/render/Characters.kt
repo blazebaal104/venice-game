@@ -272,10 +272,11 @@ class CharacterStudio(private val ctx: Context) {
         if (m.headJoint >= 0) m.jointPos(m.headJoint, head) else { head[2] = m.data.bbox[5] - 0.12f }
         val fovY = Math.toRadians(28.0).toFloat()
         val bodyTop = m.data.bbox[5] * h
-        val tz = (bodyTop * 0.5f) + (head[2] * h + 0.03f - bodyTop * 0.5f) * focus
-        val half = (bodyTop * 0.5f + 0.12f) + (0.19f - (bodyTop * 0.5f + 0.12f)) * focus
+        // whole body: feet just above the buttons, the top of the head under the name; face: head and shoulders
+        val tz = (bodyTop * 0.5f) + (head[2] * h + 0.01f - bodyTop * 0.5f) * focus
+        val half = (bodyTop * 0.7f) + (0.27f - bodyTop * 0.7f) * focus
         val dist = half / tan(fovY / 2f)
-        val camZ = tz + 0.15f * (1f - focus) + 0.015f
+        val camZ = tz + 0.1f * (1f - focus) + 0.015f
         val aspect = vw.toFloat() / max(1, vh)
         val proj = Mat4.perspective(fovY, aspect, 0.05f, 30f)
         // shift the picture sideways: the person stands where the panel leaves room (cx01)
