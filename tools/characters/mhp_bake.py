@@ -174,6 +174,9 @@ def main():
         # the optimized head picture has the hair painted on: the top of the scalp gives the groom's colour
         h = np.asarray(Image.open(os.path.join(tex, 'T_Head_LOD5to7_BC_VT.png')).convert('RGB').resize((256, 256))).astype(np.float32) / 255
         top = h[5:26, 80:176].reshape(-1, 3); hair_rgb = tuple(np.median(top, 0) * 0.9)
+        # a bald-ish scalp shows skin, not hair: then a plain dark brown (the creator recolours it anyway)
+        mid = h[64:192, 64:192].reshape(-1, 3)
+        if np.linalg.norm(np.array(hair_rgb) - np.median(mid, 0) * 0.9) < 0.13: hair_rgb = (0.20, 0.13, 0.08)
     os.makedirs(os.path.join(out, 'tex'), exist_ok=True); os.makedirs(os.path.join(out, 'thumbs'), exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ob_body = imp(os.path.join(exp, 'body.fbx')); arm = next(o for o in ob_body if o.type == 'ARMATURE')

@@ -232,7 +232,7 @@ object ChrDraw {
     fun isHead(kind: Int) = kind == ChrData.SKIN_FACE || kind == ChrData.TEETH || kind == ChrData.EYE || kind == ChrData.LASH ||
         kind == ChrData.HAIR || kind == ChrData.RB_HEAD || kind == ChrData.RB_HAIR
 
-    fun parts(skin: Program, m: ChrModel, look: Look, noHead: Boolean) {
+    fun parts(skin: Program, m: ChrModel, look: Look, noHead: Boolean, hairWind: FloatArray? = null) {
         skin.i("uTex", 0); skin.i("uTex2", 1); skin.i("uMask", 2)
         val skinOn = look.skin >= 0f
         val target = if (skinOn) LookPalette.skinAt(look.skin) else floatArrayOf(0f, 0f, 0f)
@@ -253,6 +253,8 @@ object ChrDraw {
             }
             if (col != null) glUniform4f(skin.loc("uTint"), col[0], col[1], col[2], 1f) else glUniform4f(skin.loc("uTint"), 0f, 0f, 0f, 0f)
             glUniform4f(skin.loc("uBase2"), p.params[4], p.params[5], p.params[6], 0f)
+            if ((p.kind == ChrData.HAIR || p.kind == ChrData.RB_HAIR) && hairWind != null) glUniform4f(skin.loc("uHairWind"), hairWind[0], hairWind[1], hairWind[2], hairWind[3])
+            else glUniform4f(skin.loc("uHairWind"), 0f, 0f, 0f, 0f)
             if (p.kind == ChrData.RB_HEAD && look.hair >= 0) { val h = LookPalette.rgb(LookPalette.hair[look.hair]); glUniform4f(skin.loc("uTint2"), h[0], h[1], h[2], 1f) }
             else glUniform4f(skin.loc("uTint2"), 0f, 0f, 0f, 0f)
             if (p.twoSided) glDisable(GL_CULL_FACE) else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK) }
@@ -344,7 +346,7 @@ class Driver(private val ctx: Context) {
      * the wheel's turn (radians, + = anticlockwise as the driver sees it); [lookYaw] / [lookPitch] where the camera
      * looks relative to the bow (radians; pitch + = down).
      */
-    fun update(frame: FloatArray, wheel: Float, lookYaw: Float, lookPitch: Float, dt: Float) {
+    fun update(frame: FloatArray, wheel: Float, lookYaw: Float, lookPitch: Float, dt: Float, speed: Float = 0f) {
         poll()
         val m = model ?: return; val ps = poser ?: return
         if (!ps.ok) return
@@ -375,9 +377,17 @@ class Driver(private val ctx: Context) {
         // the eyes: a little in front of and above the head joint, along the face
         val ex = ps.headPos[0] + ps.headFwd[0] * 0.09f; val ey = ps.headPos[1] + ps.headFwd[1] * 0.09f; val ez = ps.headPos[2] + 0.07f
         eye[0] = mm[0] * ex + mm[4] * ey + mm[8] * ez + mm[12]; eye[1] = mm[1] * ex + mm[5] * ey + mm[9] * ez + mm[13]; eye[2] = mm[2] * ex + mm[6] * ey + mm[10] * ez + mm[14]
+        // the air over the boat: the ends of long hair stream back (model space: +Y is aft), more the faster
+        time += dt
+        val sp = (abs(speed) / 30f).coerceIn(0f, 1f)
+        windS += (sp - windS) * (1f - exp(-dt * 2f))
+        hairWind[0] = 0f; hairWind[1] = 0.04f + 0.30f * windS; hairWind[2] = 0f; hairWind[3] = time
+        hairTop = ps.headPos[2] + 0.1f
         posed = true
     }
     private var posed = false
+    private var time = 0f; private var windS = 0f
+    private val hairWind = FloatArray(4); private var hairTop = 0f
 
     /** draws the pose of update() lit by the sun. [noHead]: the helm view, the camera is inside the head */
     fun draw(vp: FloatArray, noHead: Boolean, sunDir: FloatArray, sunCol: FloatArray, skyAmb: FloatArray, cam: FloatArray, k: Float) {
@@ -392,7 +402,8 @@ class Driver(private val ctx: Context) {
         skin.f("uBuild", if (look.build >= 0f) look.build * 0.028f else look.build * 0.014f)
         skin.f("uK", k); skin.f("uWorld", 1f)
         skin.vec3("uSunDir", sunDir); skin.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); skin.vec3("uSkyAmb", skyAmb[0], skyAmb[1], skyAmb[2])
-        ChrDraw.parts(skin, m, look, noHead)
+        skin.f("uHairTop", hairTop)
+        ChrDraw.parts(skin, m, look, noHead, hairWind)
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0)
     }
 

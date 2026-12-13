@@ -44,6 +44,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private var scrollY = 0f; private var contentH = 0f
     private var teleportOpen = false
     private var lastScreen = Screen.MENU
+    private var tickScreen = Screen.MENU
     private val charPage by lazy { CharacterPage(context, ink, gui) }
 
     // map state
@@ -62,7 +63,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // to redraw its whole text layout at 60 fps forever: 4 fps there is plenty for the
         // progress/status lines, and touch invalidates immediately anyway.
         val tick = object : Runnable { override fun run() {
-            if (Controls.screen != Screen.NONE) invalidate()
+            // (also once when a page was closed from elsewhere, so it doesn't stay painted over the game)
+            if (Controls.screen != Screen.NONE || tickScreen != Screen.NONE) invalidate()
+            tickScreen = Controls.screen
             postDelayed(this, when {
                 gui.gliding || gui.pressed -> 16L
                 Controls.screen == Screen.SETTINGS -> 250L

@@ -46,6 +46,8 @@ def posed(c, frame=0, weights=None, build=0.0):
         out.append((p, Q, Nn))
     return out
 
+K_OVERRIDE = None
+
 def render(c, path, frame=0, weights=None, texdir=None, size=900, yaw=0.0, focus=None, build=0.0):
     parts = posed(c, frame, weights, build)
     allq = np.concatenate([q for _, q, _ in parts])
@@ -60,7 +62,7 @@ def render(c, path, frame=0, weights=None, texdir=None, size=900, yaw=0.0, focus
         x = (Q[:, 0] - cx[0]) * cy - (Q[:, 1] - cx[1]) * sy; dpt = (Q[:, 0] - cx[0]) * sy + (Q[:, 1] - cx[1]) * cy
         nx = N[:, 0] * cy - N[:, 1] * sy; nd = N[:, 0] * sy + N[:, 1] * cy
         # dense: sample each triangle's points (barycentric grid) so the splats close up
-        tri = p["idx"].reshape(-1, 3); k = 4 if len(tri) > 20000 else 9
+        tri = p["idx"].reshape(-1, 3); k = K_OVERRIDE or (4 if len(tri) > 20000 else 9)
         bw = np.array([(i / k, j / k, 1 - i / k - j / k) for i in range(k + 1) for j in range(k + 1 - i)])
         def interp(a): return np.einsum('bk,tkd->tbd', bw, a[tri]).reshape(-1, a.shape[1])
         X = interp(np.c_[x, Q[:, 2], dpt, nx, N[:, 2], nd, p['v']['uv']])

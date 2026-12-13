@@ -317,6 +317,8 @@ layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNrm; layout(locatio
 layout(location=3) in uvec4 aJ; layout(location=4) in vec4 aW;
 uniform highp sampler2D uBones;
 uniform mat4 uVP; uniform mat4 uModel; uniform float uBuild;
+// hair in the wind (the boat at the helm): xyz = how far the ends stream (model space), w = time; uHairTop = the scalp's height
+uniform vec4 uHairWind; uniform float uHairTop;
 out vec3 vN; out vec3 vP; out vec2 vUv;
 void main() {
     vec3 n = aNrm.xyz;
@@ -329,6 +331,13 @@ void main() {
         vec4 r0 = texelFetch(uBones, ivec2(j, 0), 0), r1 = texelFetch(uBones, ivec2(j + 1, 0), 0), r2 = texelFetch(uBones, ivec2(j + 2, 0), 0);
         sp += w * vec3(dot(r0, p), dot(r1, p), dot(r2, p));
         sn += w * vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n));
+    }
+    if (dot(uHairWind.xyz, uHairWind.xyz) > 1e-8) {
+        // the further below the scalp, the more a strand streams out (long hair flies back at speed), and flutters
+        float f = clamp((uHairTop - sp.z) / 0.38, 0.0, 1.0); f = f * sqrt(f);
+        float s = length(uHairWind.xyz);
+        float fl = sin(uHairWind.w * 11.0 + sp.z * 23.0 + sp.x * 17.0) * 0.5 + sin(uHairWind.w * 17.0 + sp.y * 29.0) * 0.5;
+        sp += uHairWind.xyz * f + vec3(0.0, 0.0, 0.35 * s * f) + normalize(uHairWind.xyz + vec3(1e-4)).zxy * fl * 0.06 * s * f;
     }
     vec4 wp = uModel * vec4(sp, 1.0);
     vP = wp.xyz; vN = mat3(uModel) * sn; vUv = aUv;

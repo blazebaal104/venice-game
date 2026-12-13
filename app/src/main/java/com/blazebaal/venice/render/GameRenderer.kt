@@ -1856,7 +1856,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (drv != null) {
             drv.want(Settings.character)
             val lookDown = if (Controls.cameraMode == 2) atan2(0.6f + camPitch * 4f, 10f) else 0.12f
-            try { drv.update(boatFrame(), wheelAng, camYawOff, lookDown, dt) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
+            try { drv.update(boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
         } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
         camPitch = (camPitch + Controls.camPitchDelta * Settings.cameraSensitivity).coerceIn(0.04f, 0.9f); Controls.camPitchDelta = 0f
         if (time - camTouchT > 5f) camYawOff *= exp(-dt * 0.9f)
