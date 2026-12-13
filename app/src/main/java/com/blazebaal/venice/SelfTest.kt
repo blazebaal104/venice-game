@@ -71,6 +71,10 @@ object SelfTest {
         val looks = listOf("personaggio-mh" to Look("rb_m01"),
             "personaggio-mh-mod" to Look("rb_m01", skin = 0.8f, hair = 8, height = 1.05f, build = 0.6f),
             "personaggio-rb" to Look("rb_f17", hair = 12))
+        l += Step("menu", 40f, { Controls.screen = Screen.MENU; shotAt = 0L }) {
+            if (frames == 40) { shotAt = System.nanoTime(); shot("menu") }
+            shotAt != 0L && System.nanoTime() - shotAt > 3_000_000_000L
+        }
         for ((n, look) in looks) l += Step(n, 90f, { Controls.charLook = look; Controls.charFocus = 0f; Controls.screen = Screen.CHARACTER; shotAt = 0L; charReady = 0 }) {
             if (frames > 3 && !Controls.charLoading) charReady++
             if (charReady == 10) { shotAt = System.nanoTime(); shot(n) }
