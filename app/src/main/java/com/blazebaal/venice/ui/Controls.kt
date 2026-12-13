@@ -78,6 +78,8 @@ object Controls {
 }
 
 object GameState {
+    /** the character studio could not start on this phone (shown on the PERSONAGGIO page) */
+    @Volatile var studioError = ""
     /** the other players' names on the screen this frame (x, y as 0..1 of the view), drawn by the HUD */
     class Tag(val x: Float, val y: Float, val name: String, val dist: Float, val wrecked: Boolean)
     @Volatile var tags: List<Tag> = emptyList()

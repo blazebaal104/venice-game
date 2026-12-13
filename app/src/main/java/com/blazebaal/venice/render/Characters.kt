@@ -196,7 +196,9 @@ class CharacterStudio(private val ctx: Context) {
     private val skin = Program(VS, FS, "character")
     private val back = Program(Shaders.POST_VS, BACK_FS, "studio backdrop")
     private val floor = Program(FLOOR_VS, FLOOR_FS, "studio floor")
-    private val ubo: Int
+    /** the bones of this frame, 3 texels (rows of a 3x4) per joint: a float texture read by the vertex shader (a
+     *  uniform array that big is over the vertex uniform limit of many phones) */
+    private val boneTex: Int
     private val boneBuf: FloatBuffer = ByteBuffer.allocateDirect(MAXJ * 48).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val floorMesh = Mesh(floatArrayOf(-1f, -1f, 1f, -1f, 1f, 1f, -1f, -1f, 1f, 1f, -1f, 1f), 2, intArrayOf(2))
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "characters").apply { priority = Thread.NORM_PRIORITY - 1 } }
@@ -210,9 +212,12 @@ class CharacterStudio(private val ctx: Context) {
     private var yaw = 0f
 
     init {
-        val a = IntArray(1); glGenBuffers(1, a, 0); ubo = a[0]
-        glBindBuffer(GL_UNIFORM_BUFFER, ubo); glBufferData(GL_UNIFORM_BUFFER, MAXJ * 48, null, GL_DYNAMIC_DRAW); glBindBuffer(GL_UNIFORM_BUFFER, 0)
-        val bi = glGetUniformBlockIndex(skin.id, "Bones"); if (bi >= 0) glUniformBlockBinding(skin.id, bi, 0)
+        val a = IntArray(1); glGenTextures(1, a, 0); boneTex = a[0]
+        glBindTexture(GL_TEXTURE_2D, boneTex)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, MAXJ * 3, 1, 0, GL_RGBA, GL_FLOAT, null)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        glBindTexture(GL_TEXTURE_2D, 0)
     }
 
     val busy get() = loading != null || model == null
@@ -288,9 +293,9 @@ class CharacterStudio(private val ctx: Context) {
         glDisable(GL_BLEND); glDepthMask(true)
         // ---- the bones of this frame
         boneBuf.clear(); boneBuf.put(m.pose, 0, min(m.pose.size, MAXJ * 12)); boneBuf.flip()
-        glBindBuffer(GL_UNIFORM_BUFFER, ubo); glBufferSubData(GL_UNIFORM_BUFFER, 0, boneBuf.limit() * 4, boneBuf)
-        glBindBufferBase(GL_UNIFORM_BUFFER, 0, ubo)
-        skin.use()
+        glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, boneTex)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, boneBuf.limit() / 4, 1, GL_RGBA, GL_FLOAT, boneBuf)
+        skin.use(); skin.i("uBones", 3)
         skin.mat4("uVP", vp); skin.mat4("uModel", model4)
         skin.vec3("uCam", 0f, camY, camZ)
         // the yaw turns the person: the lights stay with the studio, so pass the camera in model terms is not needed
@@ -330,7 +335,8 @@ class CharacterStudio(private val ctx: Context) {
         for (gp in m.parts) if (gp.p.blend) { bindPart(gp); skin.f("uCut", 0.02f); skin.f("uPass", if (gp.p.alphaTest) 1f else 0f); drawPart(gp) }
         glDepthMask(true); glDisable(GL_BLEND); glDisable(GL_CULL_FACE)
         glBindVertexArray(0)
-        for (u in 0..2) { glActiveTexture(GL_TEXTURE0 + u); glBindTexture(GL_TEXTURE_2D, 0) }
+        for (u in 0..3) { glActiveTexture(GL_TEXTURE0 + u); glBindTexture(GL_TEXTURE_2D, 0) }
+        glActiveTexture(GL_TEXTURE0)
     }
 
     lateinit var skyTri: Mesh
@@ -342,7 +348,7 @@ class CharacterStudio(private val ctx: Context) {
 precision highp float;
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNrm; layout(location=2) in vec2 aUv;
 layout(location=3) in uvec4 aJ; layout(location=4) in vec4 aW;
-layout(std140) uniform Bones { vec4 uB[288]; };
+uniform highp sampler2D uBones;
 uniform mat4 uVP; uniform mat4 uModel; uniform float uBuild;
 out vec3 vN; out vec3 vP; out vec2 vUv;
 void main() {
@@ -353,7 +359,7 @@ void main() {
         float w = aW[k];
         if (w <= 0.0) continue;
         int j = int(aJ[k]) * 3;
-        vec4 r0 = uB[j], r1 = uB[j + 1], r2 = uB[j + 2];
+        vec4 r0 = texelFetch(uBones, ivec2(j, 0), 0), r1 = texelFetch(uBones, ivec2(j + 1, 0), 0), r2 = texelFetch(uBones, ivec2(j + 2, 0), 0);
         sp += w * vec3(dot(r0, p), dot(r1, p), dot(r2, p));
         sn += w * vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n));
     }

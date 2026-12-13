@@ -1554,7 +1554,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ensureTargets()
         resetState()
         val sc = scene!!
-        val st = studio ?: CharacterStudio(ctx).also { it.skyTri = skyTri!!; studio = it }
+        if (studioBroken) { Controls.charLoading = false; sc.bind(); glClearColor(0.03f, 0.035f, 0.045f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); composeStudio(sc); return }
+        val st = try { studio ?: CharacterStudio(ctx).also { it.skyTri = skyTri!!; studio = it } }
+            catch (e: Throwable) { android.util.Log.e("Venice", "character studio", e); GameState.studioError = "${e.javaClass.simpleName}: ${e.message}"; studioBroken = true; return }
         val look = Controls.charLook
         st.want(look.preset, Settings.texQuality == 0)
         Controls.charLoading = st.busy
@@ -1564,7 +1566,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Controls.charYaw += Controls.charSpin * dt
         sc.bind()
         glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
-        st.draw(dt, look, sc.w, sc.h, Controls.charCentre, Controls.charFocus, Controls.charYaw, if (sc.isHdr) 1f else 0.5f)
+        try { st.draw(dt, look, sc.w, sc.h, Controls.charCentre, Controls.charFocus, Controls.charYaw, if (sc.isHdr) 1f else 0.5f) }
+        catch (e: Throwable) { android.util.Log.e("Venice", "character studio", e); GameState.studioError = "${e.javaClass.simpleName}: ${e.message}"; studioBroken = true; resetState() }
+        composeStudio(sc)
+    }
+    private var studioBroken = false
+    private fun composeStudio(sc: Target) {
         glDisable(GL_DEPTH_TEST)
         glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height)
         compP.use()
