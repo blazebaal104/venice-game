@@ -35,7 +35,7 @@ object Presets {
 }
 
 /** Swatches (sRGB 0..255). Index -1 everywhere means "as the preset was made". */
-object Palette {
+object LookPalette {
     /** a light-to-deep skin ramp; the slider moves continuously along it */
     val skin = intArrayOf(0xF6D7C3.toInt(), 0xEDC3A6.toInt(), 0xE0AC8A.toInt(), 0xD39A76.toInt(), 0xC08562.toInt(),
         0xA86F4F.toInt(), 0x8D5A3E.toInt(), 0x744831.toInt(), 0x5A3626.toInt(), 0x43281D.toInt())
@@ -91,8 +91,8 @@ data class Look(
                 val id = Presets.byId(t[1]).id
                 val fa = t.getOrElse(9) { "" }.let { x -> if (Presets.faces.any { it.id == x }) x else "" }
                 val fb = t.getOrElse(10) { "" }.let { x -> if (Presets.faces.any { it.id == x }) x else "" }
-                Look(id, f(2).coerceIn(-1f, 1f), t[3].toInt().coerceIn(-1, Palette.hair.size - 1), t[4].toInt().coerceIn(-1, Palette.eyes.size - 1),
-                    t[5].toInt().coerceIn(-1, Palette.cloth.size - 1), t[6].toInt().coerceIn(-1, Palette.cloth.size - 1),
+                Look(id, f(2).coerceIn(-1f, 1f), t[3].toInt().coerceIn(-1, LookPalette.hair.size - 1), t[4].toInt().coerceIn(-1, LookPalette.eyes.size - 1),
+                    t[5].toInt().coerceIn(-1, LookPalette.cloth.size - 1), t[6].toInt().coerceIn(-1, LookPalette.cloth.size - 1),
                     f(7).coerceIn(0.92f, 1.08f), f(8).coerceIn(-1f, 1f), fa, fb, f(11).coerceIn(0f, 1f))
             } catch (e: Exception) { Look() }
         }
@@ -103,9 +103,9 @@ data class Look(
             return Look(p.id,
                 skin = if (r.nextFloat() < 0.4f) -1f else r.nextFloat(),
                 hair = if (r.nextFloat() < 0.35f) -1 else r.nextInt(12),
-                eyes = if (!p.canEyes || r.nextFloat() < 0.3f) -1 else r.nextInt(Palette.eyes.size),
-                top = if (!p.canClothes) -1 else r.nextInt(Palette.cloth.size),
-                bottom = if (!p.canClothes) -1 else r.nextInt(Palette.cloth.size),
+                eyes = if (!p.canEyes || r.nextFloat() < 0.3f) -1 else r.nextInt(LookPalette.eyes.size),
+                top = if (!p.canClothes) -1 else r.nextInt(LookPalette.cloth.size),
+                bottom = if (!p.canClothes) -1 else r.nextInt(LookPalette.cloth.size),
                 height = 0.95f + r.nextFloat() * 0.1f, build = (r.nextFloat() - 0.5f) * 1.2f,
                 faceA = if (p.metahuman) faces[r.nextInt(faces.size)].id else "",
                 faceB = if (p.metahuman) faces[r.nextInt(faces.size)].id else "",

@@ -10,7 +10,7 @@ import android.opengl.GLES30.*
 import android.opengl.GLUtils
 import com.blazebaal.venice.core.Look
 import com.blazebaal.venice.core.Mat4
-import com.blazebaal.venice.core.Palette
+import com.blazebaal.venice.core.LookPalette
 import java.io.DataInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -298,7 +298,7 @@ class CharacterStudio(private val ctx: Context) {
         skin.f("uK", outK * (0.25f + 0.75f * fade))
         skin.i("uTex", 0); skin.i("uTex2", 1); skin.i("uMask", 2)
         val skinOn = look.skin >= 0f
-        val target = if (skinOn) Palette.skinAt(look.skin) else floatArrayOf(0f, 0f, 0f)
+        val target = if (skinOn) LookPalette.skinAt(look.skin) else floatArrayOf(0f, 0f, 0f)
         fun bindPart(gp: ChrModel.GpuPart) {
             val p = gp.p
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, m.tex(p.tex))
@@ -309,10 +309,10 @@ class CharacterStudio(private val ctx: Context) {
             // what to recolour this part to (rgb, on/off)
             val col: FloatArray?; when (p.kind) {
                 ChrData.SKIN_FACE, ChrData.SKIN_BODY, ChrData.RB_BODY, ChrData.RB_HEAD -> col = if (skinOn) target else null
-                ChrData.HAIR, ChrData.RB_HAIR -> col = if (look.hair >= 0) Palette.rgb(Palette.hair[look.hair]) else null
-                ChrData.EYE -> col = if (look.eyes >= 0) Palette.rgb(Palette.eyes[look.eyes]) else null
-                ChrData.TOP -> col = if (look.top >= 0) Palette.rgb(Palette.cloth[look.top]) else null
-                ChrData.BOTTOM -> col = if (look.bottom >= 0) Palette.rgb(Palette.cloth[look.bottom]) else null
+                ChrData.HAIR, ChrData.RB_HAIR -> col = if (look.hair >= 0) LookPalette.rgb(LookPalette.hair[look.hair]) else null
+                ChrData.EYE -> col = if (look.eyes >= 0) LookPalette.rgb(LookPalette.eyes[look.eyes]) else null
+                ChrData.TOP -> col = if (look.top >= 0) LookPalette.rgb(LookPalette.cloth[look.top]) else null
+                ChrData.BOTTOM -> col = if (look.bottom >= 0) LookPalette.rgb(LookPalette.cloth[look.bottom]) else null
                 else -> col = null
             }
             if (col != null) glUniform4f(skin.loc("uTint"), col[0], col[1], col[2], 1f) else glUniform4f(skin.loc("uTint"), 0f, 0f, 0f, 0f)

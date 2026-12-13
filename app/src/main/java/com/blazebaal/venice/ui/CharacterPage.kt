@@ -6,7 +6,7 @@ import android.content.Context
 import android.graphics.*
 import android.view.MotionEvent
 import com.blazebaal.venice.core.Look
-import com.blazebaal.venice.core.Palette
+import com.blazebaal.venice.core.LookPalette
 import com.blazebaal.venice.core.Presets
 import kotlin.math.*
 
@@ -98,8 +98,8 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
             "MODELLO" -> models(c, px, y, pw)
             "VOLTO" -> faces(c, px, y, pw)
             "PELLE" -> skin(c, px, y, pw)
-            "CAPELLI" -> { y = head(px, y, "COLORE DEI CAPELLI"); swatchRow(c, px, y, pw, Palette.hair, look().hair) { set(look().copy(hair = it)) } }
-            "OCCHI" -> { y = head(px, y, "COLORE DEGLI OCCHI"); swatchRow(c, px, y, pw, Palette.eyes, look().eyes) { set(look().copy(eyes = it)) } }
+            "CAPELLI" -> { y = head(px, y, "COLORE DEI CAPELLI"); swatchRow(c, px, y, pw, LookPalette.hair, look().hair) { set(look().copy(hair = it)) } }
+            "OCCHI" -> { y = head(px, y, "COLORE DEGLI OCCHI"); swatchRow(c, px, y, pw, LookPalette.eyes, look().eyes) { set(look().copy(eyes = it)) } }
             "VESTITI" -> clothes(c, px, y, pw)
             else -> body(c, px, y, pw)
         }
@@ -178,8 +178,8 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     private fun skin(c: Canvas, x: Float, y0: Float, w: Float): Float {
         val l = look()
         var y = head(x, y0, "CARNAGIONE")
-        y = swatchRow(c, x, y, w, Palette.skin, if (l.skin < 0f) -1 else (l.skin * (Palette.skin.size - 1)).roundToInt().takeIf { abs(l.skin * (Palette.skin.size - 1) - it) < 0.02f } ?: -2) {
-            set(look().copy(skin = if (it < 0) -1f else it / (Palette.skin.size - 1f)))
+        y = swatchRow(c, x, y, w, LookPalette.skin, if (l.skin < 0f) -1 else (l.skin * (LookPalette.skin.size - 1)).roundToInt().takeIf { abs(l.skin * (LookPalette.skin.size - 1) - it) < 0.02f } ?: -2) {
+            set(look().copy(skin = if (it < 0) -1f else it / (LookPalette.skin.size - 1f)))
         }
         y = head(x, y, "TONALITÀ")
         val v = gui.slider("skin", RectF(x, y, x + w, y + 40 * dp), if (l.skin < 0f) 0.35f else l.skin, 0f, 1f)
@@ -192,9 +192,9 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     // ---------------------------------------------------------------- VESTITI (MetaHumans)
     private fun clothes(c: Canvas, x: Float, y0: Float, w: Float): Float {
         var y = head(x, y0, "MAGLIA")
-        y = swatchRow(c, x, y, w, Palette.cloth, look().top) { set(look().copy(top = it)) }
+        y = swatchRow(c, x, y, w, LookPalette.cloth, look().top) { set(look().copy(top = it)) }
         y = head(x, y, "PANTALONI")
-        y = swatchRow(c, x, y, w, Palette.cloth, look().bottom) { set(look().copy(bottom = it)) }
+        y = swatchRow(c, x, y, w, LookPalette.cloth, look().bottom) { set(look().copy(bottom = it)) }
         y = note(x, y + 4 * dp, "Altri capi in arrivo")
         return y + 10 * dp
     }
