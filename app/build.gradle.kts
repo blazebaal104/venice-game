@@ -34,7 +34,7 @@ android {
     }
 
     // keep the map/mesh assets uncompressed-friendly
-    androidResources { noCompress += listOf("map", "mesh", "gtc", "etc") }
+    androidResources { noCompress += listOf("map", "mesh", "gtc", "etc", "chr") }
 
     // the pre-baked city (see baker/): generated into build/, packaged as assets/tiles/*.gtc
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/baked"))

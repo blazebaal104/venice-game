@@ -210,6 +210,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
+        studio?.dropContext(); studio = null
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
         Reports.setGpu(ctx, glGetString(GL_RENDERER) ?: "")
@@ -1547,6 +1548,34 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glEnable(GL_DEPTH_TEST)
     }
 
+    private var studio: CharacterStudio? = null
+    private fun drawStudio(dt: Float) {
+        adaptResolution(dt.coerceAtMost(0.1f))
+        ensureTargets()
+        resetState()
+        val sc = scene!!
+        val st = studio ?: CharacterStudio(ctx).also { it.skyTri = skyTri!!; studio = it }
+        val look = Controls.charLook
+        st.want(look.preset, Settings.texQuality == 0)
+        Controls.charLoading = st.busy
+        // the finger turns the person; let go, the turn coasts to a stop
+        if (!Controls.charDragging) Controls.charSpin *= exp(-dt * 3.5f)
+        else if ((System.nanoTime() - Controls.charTouchT) / 1e9f > 0.08f) Controls.charSpin *= exp(-dt * 10f)
+        Controls.charYaw += Controls.charSpin * dt
+        sc.bind()
+        glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        st.draw(dt, look, sc.w, sc.h, Controls.charCentre, Controls.charFocus, Controls.charYaw, if (sc.isHdr) 1f else 0.5f)
+        glDisable(GL_DEPTH_TEST)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height)
+        compP.use()
+        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
+        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, bloomA!!.tex); compP.i("uBloom", 1)
+        glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", if (sc.isHdr) 1.0f else 2.0f)
+        compP.f("uSharpen", Settings.sharpen * 0.5f); compP.f("uBloomK", 0f); compP.f("uWasted", 0f); compP.f("uBlack", 0f)
+        skyTri?.draw()
+        glEnable(GL_DEPTH_TEST)
+    }
+
     private fun boatModel(): FloatArray {
         // flat out the bow rides high, ~15 deg in all: the physics gives the planing attitude (~5 deg) and this adds
         // the rest about the transom (the stern stays in the water, the bow climbs), from 75 % of top speed up
@@ -1634,6 +1663,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         drawDist = if (Settings.liveWeather || Weather.override > 0) min(Settings.renderDistance, Weather.renderCap()) else Settings.renderDistance
         streamer.radius = drawDist
         streamer.nearRadius = Settings.detailRadius()
+        if (Controls.screen == Screen.CHARACTER) {
+            // the character creator: a photo studio instead of the city (which keeps streaming in behind it)
+            streamer.update(boat.x, boat.y, cos(boat.heading), sin(boat.heading), 2)
+            GameState.tilesLoaded = streamer.tiles.size; GameState.tilesWanted = streamer.wanted
+            GameState.loading = streamer.tiles.size < min(4, streamer.wanted)
+            Audio.menu = true
+            drawStudio(dt)
+            SelfTest.gl("studio", Controls.charLook.preset)
+            if (SelfTest.on) SelfTest.frame(dt, boat, world)
+            return
+        } else if (studio?.holding == true) studio?.release()     // its pictures are big: let them go
         if (Controls.screen == Screen.MENU || (Controls.menuContext && Controls.screen != Screen.NONE)) {
             // title screen: an orbiting flyover of the whole city (light model, no streaming work for it) while the
             // chunks around the start position stream in, so "Gioca" drops you straight into a loaded Venice
@@ -2779,5 +2819,5 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return !(allLeft || allRight || allBelow || allAbove || allBehind)
     }
 
-    fun shutdown() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown() }
+    fun shutdown() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); studio?.shutdown(); studio = null }
 }

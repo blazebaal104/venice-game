@@ -5,7 +5,7 @@ import android.content.Context
 import kotlin.math.*
 
 /** Which full-screen page is showing over the game (NONE = playing). */
-enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE }
+enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER }
 
 object Controls {
     // touch: throttle lever (stays where you leave it, like a real one: -1 full reverse .. 0 neutral .. 1 full ahead)
@@ -38,6 +38,18 @@ object Controls {
     @Volatile var menuBoatYaw = 2.55f
     /** rad/s, set by the finger, integrated and damped by the renderer */
     @Volatile var menuBoatSpin = 0f
+    // ---- the character creator: the person being made (shown live), where to stand them, the camera, the turn
+    @Volatile var charLook = com.blazebaal.venice.core.Look()
+    /** 0..1 across the screen: where the person stands (the panels take the rest) */
+    @Volatile var charCentre = 0.7f
+    /** 0 whole body, 1 close on the face */
+    @Volatile var charFocus = 0f
+    @Volatile var charYaw = 0f
+    @Volatile var charSpin = 0f
+    @Volatile var charDragging = false
+    @Volatile var charTouchT = 0L
+    /** a person is still coming in (the page shows it) */
+    @Volatile var charLoading = false
     /** true while the player is in the title-screen flow (menu, and settings/credits opened from it) */
     @Volatile var menuContext = true
     @Volatile var menuBoatTouchT = 0L
@@ -184,6 +196,8 @@ object Settings {
     /** multiplayer (test): play in the shared room, see the others, the NPC boats from the room's host */
     @Volatile var online = false
     @Volatile var playerName = ""
+    /** the player's character (core/Look code); empty until one is made in PERSONAGGIO */
+    @Volatile var character = ""
     /** the player has typed a name (else it's the made-up "Giocatore 123" and we ask before going online) */
     @Volatile var nameChosen = false
     /** your own friend code (made once on this phone) and your friends: "CODE=Name;CODE=Name" */
@@ -267,6 +281,7 @@ object Settings {
         if (!com.blazebaal.venice.online.Lobby.validCode(friendCode)) { friendCode = com.blazebaal.venice.online.Lobby.newCode(); p.edit().putString("friendCode", friendCode).apply() }
         friends = p.getString("friends", null) ?: ""
         playerName = p.getString("playerName", null) ?: ("Giocatore " + (100 + java.util.Random().nextInt(900)))
+        character = p.getString("character", null) ?: ""
         nameChosen = p.getBoolean("nameChosen", false)
         simple = p.getBoolean("simple", false)
         dayNight = p.getInt("dayNight", 0)
@@ -285,7 +300,7 @@ object Settings {
             .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity)
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
-            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putInt("reports", reports).putInt("language", language)
+            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putString("character", character).putInt("reports", reports).putInt("language", language)
             .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).apply()
         com.blazebaal.venice.Bench.afterSave()
     }

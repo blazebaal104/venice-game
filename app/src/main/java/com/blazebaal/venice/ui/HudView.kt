@@ -187,7 +187,7 @@ class HudView(ctx: Context) : View(ctx) {
     // ---------------------------------------------------------------- drawing
     private var hudBlurred = false
     override fun onDraw(canvas: Canvas) {
-        if (Controls.screen == Screen.MENU) return
+        if (Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER) return
         // a page is open over the game: the HUD is blurred with everything else (dimmed too), not drawn sharp on top
         val overlay = Controls.screen != Screen.NONE
         if (android.os.Build.VERSION.SDK_INT >= 31) {
