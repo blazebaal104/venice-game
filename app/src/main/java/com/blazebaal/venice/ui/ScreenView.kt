@@ -44,6 +44,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private var scrollY = 0f; private var contentH = 0f
     private var teleportOpen = false
     private var lastScreen = Screen.MENU
+    private val charPage by lazy { CharacterPage(context, ink, gui) }
 
     // map state
     private var mapCx = 0f; private var mapCy = 0f; private var mapScale = 0.4f    // screen px per metre
@@ -79,6 +80,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.CREDITS -> creditsReturn = if (from == Screen.CREDITS) creditsReturn else from
             Screen.ONLINE -> onlineReturn = if (from == Screen.ONLINE) onlineReturn else from
             Screen.MAP -> { mapReturn = if (from == Screen.MAP) mapReturn else from; centreMapOnBoat(); selX = Float.NaN }
+            Screen.CHARACTER -> if (from != Screen.CHARACTER) charPage.begin()
             else -> {}
         }
         if (s != Screen.MAP) MapLayer.dropRegion()
@@ -101,6 +103,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.CREDITS -> open(creditsReturn)
             Screen.MAP -> { pickingSpawn = false; open(mapReturn) }
             Screen.ONLINE -> open(onlineReturn)
+            Screen.CHARACTER -> { charPage.cancel(); open(Screen.MENU) }
         }
         return true
     }
@@ -121,6 +124,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             }
         }
         if (Controls.screen == Screen.MENU && menuTouch(e)) { invalidate(); return true }
+        if (Controls.screen == Screen.CHARACTER && charPage.touch(e)) { invalidate(); return true }
         gui.touch(e)
         invalidate()
         return true
@@ -191,6 +195,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.CREDITS -> drawCredits()
             Screen.MAP -> drawMap()
             Screen.ONLINE -> drawOnline()
+            Screen.CHARACTER -> charPage.draw(c, W, H) { open(Screen.MENU) }
             else -> {}
         }
         gui.endFrame()
@@ -317,9 +322,11 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val onl = com.blazebaal.venice.core.net.Online
         if (gui.button(RectF(cx0 + playW + 10 * dp, by, cx0 + colW, by + bh), "GIOCA ONLINE", 0, null, if (Settings.online && onl.room.isNotEmpty()) onl.label() else "Amici e laguna")) { scrollY = 0f; open(Screen.ONLINE) }
         by += bh + 10 * dp
-        val half = (colW - 10 * dp) / 2
-        if (gui.button(RectF(cx0, by, cx0 + half, by + bh * 0.82f), "IMPOSTAZIONI", 0, "gear")) open(Screen.SETTINGS)
-        if (gui.button(RectF(cx0 + half + 10 * dp, by, cx0 + colW, by + bh * 0.82f), "CREDITI", 0, "info")) open(Screen.CREDITS)
+        // PERSONAGGIO (the character creator), IMPOSTAZIONI, CREDITI
+        val third = (colW - 20 * dp) / 3
+        if (gui.button(RectF(cx0, by, cx0 + third, by + bh * 0.82f), "PERSONAGGIO")) open(Screen.CHARACTER)
+        if (gui.button(RectF(cx0 + third + 10 * dp, by, cx0 + 2 * third + 10 * dp, by + bh * 0.82f), "IMPOSTAZIONI")) open(Screen.SETTINGS)
+        if (gui.button(RectF(cx0 + 2 * third + 20 * dp, by, cx0 + colW, by + bh * 0.82f), "CREDITI")) open(Screen.CREDITS)
 
         // ---- the previous session crashed: show what happened, once, so it can be reported (screenshot)
         if (GameState.lastCrash.isNotEmpty()) {
@@ -647,6 +654,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         "Posizioni e orari dei vaporetti: ACTV S.p.A., open data (GTFS e GTFS-Realtime) secondo le regole open data del Comune di Venezia." to 2,
         "MODELLI" to 1,
         "Barca, ponti, pontili ACTV e monumenti modellati in Blender via script." to 2,
+        "PERSONAGGI" to 1,
+        "Persone MetaHuman create in Unreal Engine (Epic Games), usate secondo la licenza MetaHuman." to 2,
+        "Microsoft Rocketbox Avatar Library · © Microsoft Corporation · licenza MIT." to 2,
+        "Animazioni di attesa: Mixamo (Adobe) e Microsoft Rocketbox." to 2,
     )
     private fun info(x: Float, y0: Float, w: Float): Float {
         var y = y0

@@ -16,6 +16,8 @@ import com.blazebaal.venice.core.WorldMap
 import com.blazebaal.venice.ui.Controls
 import com.blazebaal.venice.ui.GameState
 import com.blazebaal.venice.ui.Settings
+import com.blazebaal.venice.ui.Screen
+import com.blazebaal.venice.core.Look
 import kotlin.math.*
 
 object SelfTest {
@@ -64,6 +66,21 @@ object SelfTest {
 
     private fun script(): List<Step> {
         val l = ArrayList<Step>()
+        // the character creator: a MetaHuman as made, one changed everywhere (face blend, skin, hair, clothes, body),
+        // a Rocketbox avatar; each photographed once it has arrived
+        val looks = listOf("personaggio-mh" to Look("mh_giulia"),
+            "personaggio-mh-mod" to Look("mh_marco", skin = 0.8f, hair = 5, top = 6, bottom = 3, eyes = 5, height = 1.05f, build = 0.6f, faceA = "mh_marco", faceB = "mh_giulia", faceMix = 0.5f),
+            "personaggio-rb" to Look("rb_f04", skin = 0.2f, hair = 8))
+        for ((n, look) in looks) l += Step(n, 90f, { Controls.charLook = look; Controls.charFocus = 0f; Controls.screen = Screen.CHARACTER; shotAt = 0L; charReady = 0 }) {
+            if (frames > 3 && !Controls.charLoading) charReady++
+            if (charReady == 10) { shotAt = System.nanoTime(); shot(n) }
+            shotAt != 0L && System.nanoTime() - shotAt > 4_000_000_000L
+        }
+        l += Step("personaggio-volto", 60f, { Controls.charFocus = 1f; shotAt = 0L }) {
+            if (frames == 30) { shotAt = System.nanoTime(); shot("personaggio-volto") }
+            shotAt != 0L && System.nanoTime() - shotAt > 4_000_000_000L
+        }
+        l += Step("personaggio-chiudi", 10f, { Controls.screen = Screen.NONE }) { frames > 3 }
         l += Step("canal-grande", 120f, { Settings.damage = false; sailed = 0f }) {
             Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
             if (frames == 25) shot("canal-grande")
@@ -131,6 +148,7 @@ object SelfTest {
         wake("realistica")
         return l
     }
+    private var charReady = 0
     private var shotAt = 0L; private var wastedShot = false; private var resumed0 = 0; private var back = 0
     private var dt = 0f
 

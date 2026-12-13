@@ -14,7 +14,7 @@ sourceSets {
         kotlin.srcDir("$shared/core")
         kotlin.srcDir("$shared/render")
         kotlin.srcDir("$shared/live")
-        kotlin.exclude("**/GameRenderer.kt", "**/MenuScene.kt", "**/Gulls.kt", "**/Rain.kt", "**/MarshGrass.kt", "**/WakeGpu.kt")
+        kotlin.exclude("**/GameRenderer.kt", "**/Characters.kt", "**/MenuScene.kt", "**/Gulls.kt", "**/Rain.kt", "**/MarshGrass.kt", "**/WakeGpu.kt")
     }
 }
 
