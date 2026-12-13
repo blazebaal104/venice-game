@@ -212,6 +212,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ready = false; bootStep = 0; routesThread = null
         studio?.dropContext(); studio = null
         driver?.dropContext(); driver = null; wheelMesh = null
+        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
         Reports.setGpu(ctx, glGetString(GL_RENDERER) ?: "")
@@ -2000,6 +2001,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             resetState()
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
         }
+        if (!driverBroken && remotes.isNotEmpty()) {
+            try { drawRemoteDrivers(vp, dt) } catch (e: Throwable) { android.util.Log.e("Venice", "remote drivers", e); driverBroken = true }
+            resetState()
+            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
+        }
         Bench.cat(0)
         Bench.sec(3)
         if (Bench.on("grass")) drawGrass(vp)
@@ -2556,9 +2562,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val want = if (Settings.online && Online.room.isNotEmpty()) Online.room else ""
         // a different room (or none): leave this one first
         if (net != null && want != netRoom) { net?.stop(); net = null; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento"; Online.players = 0; GameState.players = emptyList(); GameState.tags = emptyList() }
-        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), Settings.playerName.ifBlank { "Marinaio" }).also { it.start() }; netRoom = want }
+        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), wireName()).also { it.start() }; netRoom = want }
         val n = net ?: return
-        if (n.name != Settings.playerName && Settings.playerName.isNotBlank()) n.name = Settings.playerName   // renamed: the room hears it
+        if (n.name != wireName()) n.name = wireName()   // renamed, or a new character: the room hears it
         Online.players = if (n.online) n.names.size else 0
         if (n.online) {
             val now = n.names
@@ -2622,6 +2628,31 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     /** another player's boat: the same pose matrix as ours (boatModel), from what the room sent */
+    /** the name the room gets: the player's name and their character (others see who is at your helm) */
+    private fun wireName() = Settings.playerName.ifBlank { "Marinaio" } + (if (Settings.character.isNotEmpty()) com.blazebaal.venice.core.net.Protocol.LOOK_SEP + Settings.character else "")
+    /** the other players' characters at their helms: the nearest few, loaded as they come close */
+    private val remoteDrivers = HashMap<Int, Driver>()
+    private fun drawRemoteDrivers(vp: FloatArray, dt: Float) {
+        val n = net
+        if (n == null || !n.online || remotes.isEmpty() || driverBroken) { if (remoteDrivers.isNotEmpty()) { remoteDrivers.values.forEach { it.shutdown() }; remoteDrivers.clear() }; return }
+        val looks = n.looks
+        // who: within 60 m, in view, at most 4 (each is a few MB and a few thousand triangles)
+        val near = remotes.filter { (id, s) -> s[9] < 0.5f && looks[id] != null && hypot(s[0] - camX, s[1] - camY) < 60f }
+            .sortedBy { (_, s) -> hypot(s[0] - camX, s[1] - camY) }.take(4)
+        val keep = near.map { it.first }.toSet()
+        val gone = remoteDrivers.keys.filter { it !in keep }
+        for (id in gone) { remoteDrivers.remove(id)?.shutdown() }
+        val k = lowK()
+        for ((id, s) in near) {
+            val d = remoteDrivers.getOrPut(id) { Driver(ctx) }
+            d.want(looks[id] ?: "")
+            var f = Mat4.translation(s[0], s[1], s[2])
+            f = Mat4.mul(f, Mat4.rotZ(s[3])); f = Mat4.mul(f, Mat4.rotY(-s[4])); f = Mat4.mul(f, Mat4.rotX(s[5]))
+            d.update(f, 0f, 0f, 0.12f, dt)
+            if (d.ready && sphereVisible(s[0], s[1], 1f, 3f))
+                d.draw(vp, false, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
+        }
+    }
     private fun remoteMatrix(s: FloatArray, out: FloatArray = FloatArray(16)): FloatArray {
         var m = Mat4.translation(s[0], s[1], s[2])
         m = Mat4.mul(m, Mat4.rotZ(s[3])); m = Mat4.mul(m, Mat4.rotY(-s[4])); m = Mat4.mul(m, Mat4.rotX(s[5]))
