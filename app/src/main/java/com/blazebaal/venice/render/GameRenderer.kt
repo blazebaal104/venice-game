@@ -211,6 +211,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
         studio?.dropContext(); studio = null
+        driver?.dropContext(); driver = null; wheelMesh = null
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
         Reports.setGpu(ctx, glGetString(GL_RENDERER) ?: "")
@@ -559,14 +560,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val nt = d.size / tri
         // pass 1: which part each triangle belongs to (-1 glass, -2 the engine cover, 0..15 a hull section);
         // straight into float arrays (boxed lists of ~2.5 M floats used to take seconds and ~100 MB of garbage)
-        val part = IntArray(nt); val cnt = IntArray(18)
+        val part = IntArray(nt); val cnt = IntArray(19)
         for (k in 0 until nt) {
             val t = k * tri
             // the windscreen: the tinted glass (dark blue-grey); the outboard's cover: the near-black shell behind
             // (attribute layout: 8 = material code, 9 10 11 = colour)
             val gl = abs(d[t + 9] - 0.1f) < 0.01f && abs(d[t + 10] - 0.12f) < 0.01f && abs(d[t + 11] - 0.13f) < 0.01f
             val cw = ((abs(d[t + 9] - 0.05f) < 0.01f && abs(d[t + 11] - 0.06f) < 0.01f) || (abs(d[t + 9] - 0.44f) < 0.004f && abs(d[t + 11] - 0.48f) < 0.004f)) && d[t] < 0f   // the old black cowl, or the Yamaha-grey one
-            val pi = if (gl) 16 else if (cw) 17 else {
+            // the steering wheel (rim, spokes, hub, knob): its own mesh, turned with the steering
+            val wh = run {
+                val cx = (d[t] + d[t + STRIDE] + d[t + 2 * STRIDE]) / 3f / Boat.KX - Driver.WHEEL_X; val cy = (d[t + 1] + d[t + STRIDE + 1] + d[t + 2 * STRIDE + 1]) / 3f / Boat.KY - Driver.WHEEL_Y
+                val cz = (d[t + 2] + d[t + STRIDE + 2] + d[t + 2 * STRIDE + 2]) / 3f - Driver.WHEEL_Z
+                val along = cx * Driver.NX + cz * Driver.NZ
+                val rx = cx - along * Driver.NX; val rz = cz - along * Driver.NZ
+                d[t] > 0f && along > -0.035f && along < 0.09f && sqrt(rx * rx + cy * cy + rz * rz) < 0.205f
+            }
+            val pi = if (gl) 16 else if (cw) 17 else if (wh) 18 else {
                 val cx = (d[t] + d[t + STRIDE] + d[t + 2 * STRIDE]) / 3f; val cy = (d[t + 1] + d[t + STRIDE + 1] + d[t + 2 * STRIDE + 1]) / 3f
                 val cz = (d[t + 2] + d[t + STRIDE + 2] + d[t + 2 * STRIDE + 2]) / 3f
                 val ix = ((cx + 0.6f) / (0.6f + 4.47f * Boat.KX) * 4f).toInt().coerceIn(0, 3); val iy = if (cy < 0f) 0 else 1; val iz = if (cz < 0.45f) 0 else 1
@@ -579,14 +588,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val slot = IntArray(18) { -1 }
         val off = IntArray(18); var bodyTris = 0
         for (ci in 0 until 16) if (cnt[ci] > 0) { slot[ci] = chunkFirst.size; off[ci] = bodyTris; chunkFirst.add(bodyTris * 3); chunkCount.add(cnt[ci] * 3); chunkBin.add(intArrayOf(ci / 4, (ci / 2) % 2, ci % 2)); bodyTris += cnt[ci] }
-        val body = FloatArray(bodyTris * tri); val glass = FloatArray(cnt[16] * tri); val cowl = FloatArray(cnt[17] * tri)
-        var gi = 0; var wi = 0
+        val body = FloatArray(bodyTris * tri); val glass = FloatArray(cnt[16] * tri); val cowl = FloatArray(cnt[17] * tri); val wheel = FloatArray(cnt[18] * tri)
+        var gi = 0; var wi = 0; var hi = 0
         val sums = Array(16) { FloatArray(3) }
         for (k in 0 until nt) {
             val t = k * tri; val pi = part[k]
             when (pi) {
                 16 -> { System.arraycopy(d, t, glass, gi, tri); gi += tri }
                 17 -> { System.arraycopy(d, t, cowl, wi, tri); wi += tri }
+                18 -> { System.arraycopy(d, t, wheel, hi, tri); hi += tri }
                 else -> {
                     System.arraycopy(d, t, body, off[pi] * tri, tri); off[pi]++
                     val sm = sums[pi]; for (v in 0 until 3) { sm[0] += d[t + v * STRIDE]; sm[1] += d[t + v * STRIDE + 1]; sm[2] += d[t + v * STRIDE + 2] }
@@ -596,6 +606,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for (ci in 0 until 16) if (cnt[ci] > 0) { val n = cnt[ci] * 3f; chunkCentres.add(floatArrayOf(sums[ci][0] / n, sums[ci][1] / n, sums[ci][2] / n)) }
         if (glass.isNotEmpty()) { glassOrig = glass; glassMesh = Mesh(glass) }
         if (cowl.isNotEmpty()) cowlMesh = Mesh(cowl)
+        wheelMesh = if (wheel.isNotEmpty()) Mesh(wheel) else null
         engineMesh = Mesh(engineBlock())
         bodyOrig = body; bodyData = body.copyOf()
         bodyMesh = Mesh(bodyData!!)
@@ -629,6 +640,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawBoatBody() {
         boatMesh?.draw()
         drawBodyRanges()
+        wheelMesh?.draw()
         if (!damage.cowlLost) cowlMesh?.draw()
         glassMesh?.draw()
     }
@@ -1600,6 +1612,33 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private var visPitch = 0f
     private var lastSplash = 0f
+    /** the boat's frame in the world (metres, x to the bow), as boatModel() places the hull, without its mesh scale */
+    private fun boatFrame(): FloatArray {
+        var m = Mat4.translation(boat.x, boat.y, boat.z + boat.porpZ)
+        m = Mat4.mul(m, Mat4.rotZ(boat.heading)); m = Mat4.mul(m, Mat4.rotY(-(boat.pitch + boat.porpPitch))); m = Mat4.mul(m, Mat4.rotX(boat.roll))
+        val px = -Boat.HALF_LEN * 0.85f
+        m = Mat4.mul(m, Mat4.translation(px, 0f, 0f)); m = Mat4.mul(m, Mat4.rotY(-visPitch)); m = Mat4.mul(m, Mat4.translation(-px, 0f, 0f))
+        return m
+    }
+    // ---- the player's character at the helm (render/Driver.kt)
+    private var driver: Driver? = null
+    private var driverBroken = false
+    /** the wheel's turn (radians, + = anticlockwise for the driver), eased towards the steering */
+    private var wheelAng = 0f
+    /** the steering wheel's own triangles (turned about its shaft); see loadBoat */
+    private var wheelMesh: Mesh? = null
+    private fun wheelModel(bm: FloatArray): FloatArray {
+        // the wheel turns about its shaft in the mesh's own (unstretched) units: stretched, that is S R S^-1
+        val cx = Driver.WHEEL_X * Boat.KX; val cy = Driver.WHEEL_Y * Boat.KY; val cz = Driver.WHEEL_Z
+        val r = Mat4.identity()
+        val ax = Driver.NX; val az = Driver.NZ; val c = cos(wheelAng); val sn = sin(wheelAng); val t = 1f - c
+        // rotation about (ax, 0, az), column-major
+        val m3 = floatArrayOf(t * ax * ax + c, az * sn, t * ax * az, -az * sn, c, ax * sn, t * ax * az, -ax * sn, t * az * az + c)
+        val k = floatArrayOf(Boat.KX, Boat.KY, 1f)
+        for (col in 0..2) for (row in 0..2) r[col * 4 + row] = m3[col * 3 + row] * k[row] / k[col]
+        var m = Mat4.mul(bm, Mat4.translation(cx, cy, cz)); m = Mat4.mul(m, r)
+        return Mat4.mul(m, Mat4.translation(-cx, -cy, -cz))
+    }
 
 
     override fun onDrawFrame(gl: GL10?) {
@@ -1808,6 +1847,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Controls.camYawDelta != 0f || Controls.camPitchDelta != 0f || Controls.camHeld) camTouchT = time
         camYawOff += Controls.camYawDelta * Settings.cameraSensitivity; Controls.camYawDelta = 0f
         camYawOff = LiveBoats.wrap(camYawOff)
+        // from the helm a person can turn their head a long way, not all the way round
+        if (Controls.cameraMode == 2) camYawOff = camYawOff.coerceIn(-2.0f, 2.0f)
+        // ---- the player at the helm: posed now, so the helm view sits exactly in their eyes this frame
+        wheelAng += (st * 1.7f - wheelAng) * (1f - exp(-dt * 7f))
+        val drv = if (driverBroken || Settings.character.isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
+        if (drv != null) {
+            drv.want(Settings.character)
+            val lookDown = if (Controls.cameraMode == 2) atan2(0.6f + camPitch * 4f, 10f) else 0.12f
+            try { drv.update(boatFrame(), wheelAng, camYawOff, lookDown, dt) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
+        } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
         camPitch = (camPitch + Controls.camPitchDelta * Settings.cameraSensitivity).coerceIn(0.04f, 0.9f); Controls.camPitchDelta = 0f
         if (time - camTouchT > 5f) camYawOff *= exp(-dt * 0.9f)
         val yaw = boat.heading + camYawOff
@@ -1825,6 +1874,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // helm view: standing at the console, looking over the bow
             val c = cos(boat.heading); val s = sin(boat.heading)
             camX = boat.x - c * 0.9f * Boat.SCALE; camY = boat.y - s * 0.9f * Boat.SCALE; camZ = boat.z + 1.75f * Boat.SCALE
+            // with a character at the helm: their eyes
+            driver?.let { d -> if (d.ready && !d.eye[0].isNaN() && !driverBroken) { camX = d.eye[0]; camY = d.eye[1]; camZ = d.eye[2] } }
             view = Mat4.lookAt(camX, camY, camZ, camX + cos(yaw) * 10f, camY + sin(yaw) * 10f, camZ - 0.6f - camPitch * 4f + boat.pitch * 6f, 0f, 0f, 1f)
         } else {
             val pitch = (camPitch + (if (mode == 1) 0.25f else 0f) - spS * 0.11f).coerceIn(0.03f, 1.0f)
@@ -1895,7 +1946,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camFov = if (shot == 0) 46f else 54f
         }
         val sc = scene!!
-        val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, 0.3f, max(700f, drawDist * 1.6f))
+        val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2) 0.1f else 0.3f, max(700f, drawDist * 1.6f))
         val vp = Mat4.mul(proj, view)
         publishTags(vp)
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
@@ -1941,6 +1992,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         sc.bind()
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawOpaque(vp, ident, -1000f, drawDist, bm, false)
+        if (!exploded && !driverBroken) driver?.let { d ->
+            if (d.ready) try {
+                val k = lowK()
+                d.draw(vp, Controls.cameraMode == 2, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
+            } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true }
+            resetState()
+            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
+        }
         Bench.cat(0)
         Bench.sec(3)
         if (Bench.on("grass")) drawGrass(vp)
@@ -2168,6 +2227,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             dentUniforms(bm)
             drawBodyRanges()
             dentUniforms(null)
+            wheelMesh?.let { wm -> generic.mat4("uModel", wheelModel(bm)); wm.draw(); generic.mat4("uModel", bm) }
             if (!damage.cowlLost) cowlMesh?.draw()
             else engineMesh?.let { em ->
                 // the bare engine shaking on its mounts
@@ -2575,7 +2635,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             remoteMatrix(s, remoteModel)
             generic.mat4("uModel", remoteModel)
             glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + s[7] * 0.4f, 1f)
-            bodyMesh?.draw(); cowlMesh?.draw(); glassMesh?.draw()
+            bodyMesh?.draw(); wheelMesh?.draw(); cowlMesh?.draw(); glassMesh?.draw()
         }
         glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
     }
@@ -2827,5 +2887,5 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return !(allLeft || allRight || allBelow || allAbove || allBehind)
     }
 
-    fun shutdown() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); studio?.shutdown(); studio = null }
+    fun shutdown() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }
 }

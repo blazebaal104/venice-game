@@ -1,0 +1,406 @@
+// The player's character at the helm: seated on the helm seat, both hands on the wheel (turning it with the
+// steering), the head turning where the camera looks (not all the way round). In the helm view the camera is
+// their eyes. Posed procedurally from the .chr's bind pose, so every preset (MetaHuman or Rocketbox) sits the same.
+package com.blazebaal.venice.render
+
+import android.content.Context
+import android.opengl.GLES30.*
+import com.blazebaal.venice.core.Boat
+import com.blazebaal.venice.core.Look
+import com.blazebaal.venice.core.LookPalette
+import com.blazebaal.venice.core.Mat4
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import kotlin.math.*
+
+/** Small 3x3 (row-major) and vector helpers for the poser. */
+private object M3 {
+    fun id() = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+    fun mul(a: FloatArray, b: FloatArray): FloatArray {
+        val o = FloatArray(9)
+        for (r in 0..2) for (c in 0..2) o[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]
+        return o
+    }
+    fun apply(m: FloatArray, x: Float, y: Float, z: Float, out: FloatArray) {
+        out[0] = m[0] * x + m[1] * y + m[2] * z; out[1] = m[3] * x + m[4] * y + m[5] * z; out[2] = m[6] * x + m[7] * y + m[8] * z
+    }
+    /** rotation by angle [a] about the unit axis (x, y, z) */
+    fun axis(x: Float, y: Float, z: Float, a: Float): FloatArray {
+        val c = cos(a); val s = sin(a); val t = 1f - c
+        return floatArrayOf(t * x * x + c, t * x * y - s * z, t * x * z + s * y,
+                            t * x * y + s * z, t * y * y + c, t * y * z - s * x,
+                            t * x * z - s * y, t * y * z + s * x, t * z * z + c)
+    }
+    /** the shortest turn taking direction v0 onto v1 */
+    fun swing(v0: FloatArray, v1: FloatArray): FloatArray {
+        val l0 = len(v0); val l1 = len(v1)
+        if (l0 < 1e-6f || l1 < 1e-6f) return id()
+        val ax = v0[1] * v1[2] - v0[2] * v1[1]; val ay = v0[2] * v1[0] - v0[0] * v1[2]; val az = v0[0] * v1[1] - v0[1] * v1[0]
+        val s = sqrt(ax * ax + ay * ay + az * az) / (l0 * l1); val c = (v0[0] * v1[0] + v0[1] * v1[1] + v0[2] * v1[2]) / (l0 * l1)
+        if (s < 1e-5f) return id()
+        val al = sqrt(ax * ax + ay * ay + az * az)
+        return axis(ax / al, ay / al, az / al, atan2(s, c))
+    }
+    fun len(v: FloatArray) = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+}
+
+/**
+ * Poses a character procedurally. Every joint gets a turn away from its bind pose (world space, D) and a place
+ * (P): a child's place follows its parent's turn, a child's turn is its parent's plus its own extra turn. The skin
+ * matrix of a joint is then [D | P - D * rest position].
+ */
+class Poser(private val d: ChrData) {
+    private val n = d.joints.size
+    private val rp = FloatArray(n * 3)
+    private val D = Array(n) { M3.id() }
+    private val P = FloatArray(n * 3)
+    private val kids = Array(n) { ArrayList<Int>() }
+    private fun j(vararg names: String): Int { for (s in names) { val i = d.joint(s); if (i >= 0) return i }; return -1 }
+
+    private val pelvis = j("pelvis", "Bip01 Pelvis")
+    private val head = j("head", "Bip01 Head")
+    private val necks = listOfNotNull(j("neck_01", "Bip01 Neck").takeIf { it >= 0 }, j("neck_02").takeIf { it >= 0 })
+    class Limb(val a: Int, val b: Int, val c: Int, val end: Int)
+    private val arms = listOf("l" to "L", "r" to "R").map { (s, S) -> Limb(j("upperarm_$s", "Bip01 $S UpperArm"), j("lowerarm_$s", "Bip01 $S Forearm"), j("hand_$s", "Bip01 $S Hand"), -1) }
+    private val legs = listOf("l" to "L", "r" to "R").map { (s, S) -> Limb(j("thigh_$s", "Bip01 $S Thigh"), j("calf_$s", "Bip01 $S Calf"), j("foot_$s", "Bip01 $S Foot"), j("ball_$s", "Bip01 $S Toe0")) }
+    /** the spine joints that can lean and twist: not those the legs hang from (Rocketbox's thighs hang off Spine) */
+    private val spine: List<Int>
+    private val fingers = HashSet<Int>(); private val thumbs = HashSet<Int>()
+    val ok: Boolean
+    /** posed, model space (before the height scale) */
+    val headPos = FloatArray(3)
+    /** the direction the face looks, model space */
+    val headFwd = FloatArray(3)
+
+    init {
+        for (i in 0 until n) {
+            val r = d.joints[i].rest; rp[i * 3] = r[12]; rp[i * 3 + 1] = r[13]; rp[i * 3 + 2] = r[14]
+            val p = d.joints[i].parent; if (p >= 0) kids[p].add(i)
+        }
+        val legAnc = HashSet<Int>()
+        for (l in legs) { var k = if (l.a >= 0) d.joints[l.a].parent else -1; while (k >= 0) { legAnc.add(k); k = d.joints[k].parent } }
+        val sp = ArrayList<Int>()
+        for (i in 0 until n) {
+            val nm = d.joints[i].name
+            if ((nm.startsWith("spine_") || nm.startsWith("Bip01 Spine")) && i !in legAnc) sp.add(i)
+        }
+        spine = sp
+        for (a in arms) if (a.c >= 0) for (k in kids[a.c]) {
+            val nm = d.joints[k].name
+            val thumb = nm.startsWith("thumb") || nm.endsWith("Finger0")
+            val set = if (thumb) thumbs else fingers
+            fun walk(x: Int) { set.add(x); for (y in kids[x]) walk(y) }
+            walk(k)
+        }
+        ok = pelvis >= 0 && head >= 0 && arms.all { it.a >= 0 && it.b >= 0 && it.c >= 0 } && legs.all { it.a >= 0 && it.b >= 0 && it.c >= 0 }
+    }
+
+    private val t0 = FloatArray(3); private val t1 = FloatArray(3); private val t2 = FloatArray(3)
+
+    /** a child's place from its parent's turn */
+    private fun place(i: Int) {
+        val p = d.joints[i].parent
+        if (p < 0) return
+        M3.apply(D[p], rp[i * 3] - rp[p * 3], rp[i * 3 + 1] - rp[p * 3 + 1], rp[i * 3 + 2] - rp[p * 3 + 2], t0)
+        P[i * 3] = P[p * 3] + t0[0]; P[i * 3 + 1] = P[p * 3 + 1] + t0[1]; P[i * 3 + 2] = P[p * 3 + 2] + t0[2]
+    }
+    private fun bone(a: Int, b: Int, m: FloatArray) = floatArrayOf(rp[b * 3] - rp[a * 3], rp[b * 3 + 1] - rp[a * 3 + 1], rp[b * 3 + 2] - rp[a * 3 + 2]).also { M3.apply(m, it[0], it[1], it[2], it) }
+    private fun len(a: Int, b: Int) = sqrt((rp[b * 3] - rp[a * 3]).pow(2) + (rp[b * 3 + 1] - rp[a * 3 + 1]).pow(2) + (rp[b * 3 + 2] - rp[a * 3 + 2]).pow(2))
+
+    /** two-bone IK: where the middle joint goes, given the root, the target and the side it bends to */
+    private fun ik(s: FloatArray, t: FloatArray, la: Float, lb: Float, pole: FloatArray): FloatArray {
+        val dx = t[0] - s[0]; val dy = t[1] - s[1]; val dz = t[2] - s[2]
+        val dl = sqrt(dx * dx + dy * dy + dz * dz).coerceIn(abs(la - lb) + 1e-3f, la + lb - 1e-3f)
+        val l = max(1e-5f, sqrt(dx * dx + dy * dy + dz * dz))
+        val ux = dx / l; val uy = dy / l; val uz = dz / l
+        val pd = pole[0] * ux + pole[1] * uy + pole[2] * uz
+        var wx = pole[0] - pd * ux; var wy = pole[1] - pd * uy; var wz = pole[2] - pd * uz
+        val wl = max(1e-5f, sqrt(wx * wx + wy * wy + wz * wz)); wx /= wl; wy /= wl; wz /= wl
+        val ca = ((la * la + dl * dl - lb * lb) / (2f * la * dl)).coerceIn(-1f, 1f); val sa = sqrt(1f - ca * ca)
+        return floatArrayOf(s[0] + (ux * ca + wx * sa) * la, s[1] + (uy * ca + wy * sa) * la, s[2] + (uz * ca + wz * sa) * la)
+    }
+
+    /**
+     * Seated at the helm. Targets are model space: [seat] where the pelvis sits, [grips] the two wrists (the +X one
+     * first), [feet] the two ankles (+X first); [yaw] / [pitch] the head's turn (radians, already limited).
+     */
+    fun seated(seat: FloatArray, grips: Array<FloatArray>, feet: Array<FloatArray>, yaw: Float, pitch: Float, lean: Float, curl: Float, out: FloatArray) {
+        if (!ok) return
+        for (i in 0 until n) { D[i] = M3.id() }
+        // the root(s) and the pelvis: moved so the pelvis is on the seat
+        val ox = seat[0] - rp[pelvis * 3]; val oy = seat[1] - rp[pelvis * 3 + 1]; val oz = seat[2] - rp[pelvis * 3 + 2]
+        for (i in 0 until n) {
+            val p = d.joints[i].parent
+            if (p < 0) { P[i * 3] = rp[i * 3] + ox; P[i * 3 + 1] = rp[i * 3 + 1] + oy; P[i * 3 + 2] = rp[i * 3 + 2] + oz; D[i] = M3.id(); continue }
+            place(i)
+            var m = D[p]
+            if (i in spine) {
+                // lean towards the wheel and a share of the head's turn
+                val k = 1f / spine.size
+                m = M3.mul(M3.axis(1f, 0f, 0f, lean * k), m)
+                m = M3.mul(M3.axis(0f, 0f, 1f, yaw * 0.25f * k), m)
+            } else if (i in necks || i == head) {
+                // the turn: a quarter in the back, the rest in the neck and head; the nod about the turned side axis
+                val share = if (i == head) 0.45f else 0.3f / necks.size
+                m = M3.mul(M3.axis(0f, 0f, 1f, yaw * share), m)
+                val c = cos(yaw); val s = sin(yaw)
+                m = M3.mul(M3.axis(c, s, 0f, pitch * (if (i == head) 0.6f else 0.4f / necks.size)), m)
+            }
+            D[i] = m
+            // limbs: aimed by IK from here
+            for (l in legs) {
+                if (i == l.a) {
+                    val s = floatArrayOf(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])
+                    val side = sign(rp[i * 3]).let { if (it == 0f) 1f else it }
+                    val f = if (side > 0) feet[0] else feet[1]
+                    val knee = ik(s, f, len(l.a, l.b), len(l.b, l.c), floatArrayOf(side * 0.15f, -1f, 0.6f))
+                    D[i] = M3.mul(M3.swing(bone(l.a, l.b, D[p]), floatArrayOf(knee[0] - s[0], knee[1] - s[1], knee[2] - s[2])), D[p])
+                } else if (i == l.b) {
+                    val side = sign(rp[l.a * 3]).let { if (it == 0f) 1f else it }
+                    val f = if (side > 0) feet[0] else feet[1]
+                    D[i] = M3.mul(M3.swing(bone(l.b, l.c, D[p]), floatArrayOf(f[0] - P[i * 3], f[1] - P[i * 3 + 1], f[2] - P[i * 3 + 2])), D[p])
+                } else if (i == l.c && l.end >= 0) {
+                    // the foot flat on the deck, pointing forward
+                    val b = bone(l.c, l.end, D[p]); val hl = sqrt(b[0] * b[0] + b[1] * b[1])
+                    D[i] = M3.mul(M3.swing(b, floatArrayOf(b[0] * 0.3f, -max(hl, 0.08f), -0.02f)), D[p])
+                }
+            }
+            for (a in arms) {
+                if (i == a.a) {
+                    val s = floatArrayOf(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])
+                    val side = sign(rp[i * 3]).let { if (it == 0f) 1f else it }
+                    val g = if (side > 0) grips[0] else grips[1]
+                    val el = ik(s, g, len(a.a, a.b), len(a.b, a.c), floatArrayOf(side * 0.8f, 0.2f, -1f))
+                    D[i] = M3.mul(M3.swing(bone(a.a, a.b, D[p]), floatArrayOf(el[0] - s[0], el[1] - s[1], el[2] - s[2])), D[p])
+                } else if (i == a.b) {
+                    val side = sign(rp[a.a * 3]).let { if (it == 0f) 1f else it }
+                    val g = if (side > 0) grips[0] else grips[1]
+                    D[i] = M3.mul(M3.swing(bone(a.b, a.c, D[p]), floatArrayOf(g[0] - P[i * 3], g[1] - P[i * 3 + 1], g[2] - P[i * 3 + 2])), D[p])
+                } else if (i == a.c) {
+                    // the wrist bent a little down onto the rim
+                    D[i] = M3.mul(M3.axis(1f, 0f, 0f, 0.15f), D[p])
+                }
+            }
+            if (i in fingers || i in thumbs) {
+                // curl round the rim: about the knuckles' line, towards the palm (the thumb's side)
+                val hand = arms.firstOrNull { a -> var k = i; var hit = false; while (k >= 0) { if (k == a.c) { hit = true; break }; k = d.joints[k].parent }; hit }
+                if (hand != null) {
+                    val ax = handAxis(hand.c)
+                    if (ax != null) m = M3.mul(M3.axis(ax[0], ax[1], ax[2], curl * (if (i in thumbs) 0.5f else 1f)), D[p])
+                    D[i] = m
+                }
+            }
+        }
+        // the skin matrices
+        for (i in 0 until min(n, out.size / 12)) {
+            val m = D[i]; val o = i * 12
+            M3.apply(m, rp[i * 3], rp[i * 3 + 1], rp[i * 3 + 2], t1)
+            out[o] = m[0]; out[o + 1] = m[1]; out[o + 2] = m[2]; out[o + 3] = P[i * 3] - t1[0]
+            out[o + 4] = m[3]; out[o + 5] = m[4]; out[o + 6] = m[5]; out[o + 7] = P[i * 3 + 1] - t1[1]
+            out[o + 8] = m[6]; out[o + 9] = m[7]; out[o + 10] = m[8]; out[o + 11] = P[i * 3 + 2] - t1[2]
+        }
+        headPos[0] = P[head * 3]; headPos[1] = P[head * 3 + 1]; headPos[2] = P[head * 3 + 2]
+        M3.apply(D[head], 0f, -1f, 0f, headFwd)
+    }
+
+    /** the axis the fingers of this hand curl about (posed), signed so a positive turn closes them towards the palm */
+    private fun handAxis(hand: Int): FloatArray? {
+        val fk = kids[hand].filter { it in fingers }
+        val th = kids[hand].firstOrNull { it in thumbs } ?: return null
+        if (fk.size < 2) return null
+        val a = fk.first(); val b = fk.last()
+        val dh = D[hand]
+        val across = bone(a, b, dh)                                       // index -> pinky knuckles
+        val mid = fk[fk.size / 2]
+        val along = bone(hand, mid, dh)                                   // wrist -> middle knuckle
+        val toThumb = bone(hand, th, dh)
+        val al = M3.len(across); if (al < 1e-5f) return null
+        val ax = floatArrayOf(across[0] / al, across[1] / al, across[2] / al)
+        // palm normal: along x across; the thumb sits on the palm side
+        val nx = along[1] * ax[2] - along[2] * ax[1]; val ny = along[2] * ax[0] - along[0] * ax[2]; val nz = along[0] * ax[1] - along[1] * ax[0]
+        val s = sign(nx * toThumb[0] + ny * toThumb[1] + nz * toThumb[2])
+        // a positive turn about ax moves 'along' towards -(along x ax): flip so it moves towards the palm (+s n)
+        return if (s > 0) floatArrayOf(-ax[0], -ax[1], -ax[2]) else ax
+    }
+}
+
+/** Draws a character's parts with the character program (bones already bound). Shared by the studio and the boat. */
+object ChrDraw {
+    fun isHead(kind: Int) = kind == ChrData.SKIN_FACE || kind == ChrData.TEETH || kind == ChrData.EYE || kind == ChrData.LASH ||
+        kind == ChrData.HAIR || kind == ChrData.RB_HEAD || kind == ChrData.RB_HAIR
+
+    fun parts(skin: Program, m: ChrModel, look: Look, noHead: Boolean) {
+        skin.i("uTex", 0); skin.i("uTex2", 1); skin.i("uMask", 2)
+        val skinOn = look.skin >= 0f
+        val target = if (skinOn) LookPalette.skinAt(look.skin) else floatArrayOf(0f, 0f, 0f)
+        fun bindPart(gp: ChrModel.GpuPart) {
+            val p = gp.p
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, m.tex(p.tex))
+            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, if (p.tex2.isNotEmpty()) m.tex(p.tex2) else 0)
+            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, if (p.mask.isNotEmpty()) m.tex(p.mask) else 0)
+            skin.i("uKind", p.kind); skin.f("uHasOrm", if (p.tex2.isNotEmpty()) 1f else 0f); skin.f("uHasMask", if (p.mask.isNotEmpty()) 1f else 0f)
+            glUniform4f(skin.loc("uBase"), p.params[0], p.params[1], p.params[2], p.params[3])
+            val col: FloatArray? = when (p.kind) {
+                ChrData.SKIN_FACE, ChrData.SKIN_BODY, ChrData.RB_BODY, ChrData.RB_HEAD -> if (skinOn) target else null
+                ChrData.HAIR, ChrData.RB_HAIR -> if (look.hair >= 0) LookPalette.rgb(LookPalette.hair[look.hair]) else null
+                ChrData.EYE -> if (look.eyes >= 0) LookPalette.rgb(LookPalette.eyes[look.eyes]) else null
+                ChrData.TOP -> if (look.top >= 0) LookPalette.rgb(LookPalette.cloth[look.top]) else null
+                ChrData.BOTTOM -> if (look.bottom >= 0) LookPalette.rgb(LookPalette.cloth[look.bottom]) else null
+                else -> null
+            }
+            if (col != null) glUniform4f(skin.loc("uTint"), col[0], col[1], col[2], 1f) else glUniform4f(skin.loc("uTint"), 0f, 0f, 0f, 0f)
+            glUniform4f(skin.loc("uBase2"), p.params[4], p.params[5], p.params[6], 0f)
+            if (p.kind == ChrData.RB_HEAD && look.hair >= 0) { val h = LookPalette.rgb(LookPalette.hair[look.hair]); glUniform4f(skin.loc("uTint2"), h[0], h[1], h[2], 1f) }
+            else glUniform4f(skin.loc("uTint2"), 0f, 0f, 0f, 0f)
+            if (p.twoSided) glDisable(GL_CULL_FACE) else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK) }
+            glBindVertexArray(gp.vao)
+        }
+        fun drawPart(gp: ChrModel.GpuPart) = glDrawElements(GL_TRIANGLES, gp.p.nIdx, if (gp.p.idx32) GL_UNSIGNED_INT else GL_UNSIGNED_SHORT, 0)
+        fun shown(gp: ChrModel.GpuPart) = !(noHead && isHead(gp.p.kind))
+        glFrontFace(GL_CCW)
+        skin.f("uCut", 0f); skin.f("uPass", 0f)
+        for (gp in m.parts) if (shown(gp) && !gp.p.blend && !gp.p.alphaTest) { bindPart(gp); drawPart(gp) }
+        for (gp in m.parts) if (shown(gp) && gp.p.alphaTest) { bindPart(gp); skin.f("uCut", 0.5f); skin.f("uPass", 0f); drawPart(gp) }
+        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
+        for (gp in m.parts) if (shown(gp) && gp.p.blend) { bindPart(gp); skin.f("uCut", 0.02f); skin.f("uPass", if (gp.p.alphaTest) 1f else 0f); drawPart(gp) }
+        glDepthMask(true); glDisable(GL_BLEND); glDisable(GL_CULL_FACE)
+        glBindVertexArray(0)
+        for (u in 0..3) { glActiveTexture(GL_TEXTURE0 + u); glBindTexture(GL_TEXTURE_2D, 0) }
+        glActiveTexture(GL_TEXTURE0)
+    }
+}
+
+/**
+ * The player's character on their boat. Loads the saved look's preset on a worker thread (half-size pictures: it
+ * is never seen closer than the helm), poses it at the helm every frame and draws it lit by the sun.
+ */
+class Driver(private val ctx: Context) {
+    private val skin = Program(CharacterStudio.VS, CharacterStudio.FS, "driver")
+    private val boneTex: Int
+    private val boneBuf: FloatBuffer = ByteBuffer.allocateDirect(CharacterStudio.MAXJ * 48).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "driver").apply { priority = Thread.NORM_PRIORITY - 1 } }
+    private var loading: Future<ChrData>? = null; private var loadingId = ""
+    private var model: ChrModel? = null
+    private var poser: Poser? = null
+    private var pose = FloatArray(0)
+    var look = Look(); private set
+    /** the eyes this frame (world), for the helm view; NaN when there is no one */
+    val eye = floatArrayOf(Float.NaN, 0f, 0f)
+    private var yawS = 0f; private var pitchS = 0f
+
+    init {
+        val a = IntArray(1); glGenTextures(1, a, 0); boneTex = a[0]
+        glBindTexture(GL_TEXTURE_2D, boneTex)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, CharacterStudio.MAXJ * 3, 1, 0, GL_RGBA, GL_FLOAT, null)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        glBindTexture(GL_TEXTURE_2D, 0)
+    }
+
+    val ready get() = model != null && poser?.ok == true
+
+    /** the look to show (a saved code); empty = nobody at the helm */
+    fun want(code: String) {
+        val l = if (code.isEmpty()) null else Look.decode(code)
+        if (l == null) { release(); return }
+        look = l
+        if (model?.data?.id == l.preset && loading == null) return
+        if (loadingId == l.preset) return
+        loading?.cancel(false); loadingId = l.preset
+        loading = worker.submit<ChrData> { ChrData.load(ctx, l.preset, true) }
+    }
+
+    private fun poll() {
+        val f = loading ?: return
+        if (!f.isDone) return
+        loading = null; loadingId = ""
+        val d = try { f.get() } catch (e: Exception) { android.util.Log.e("Venice", "driver load", e); return }
+        model?.release()
+        model = ChrModel(d); poser = Poser(d); pose = FloatArray(d.joints.size * 12)
+    }
+
+    fun release() { loading?.cancel(true); loading = null; loadingId = ""; model?.release(); model = null; poser = null; eye[0] = Float.NaN; posed = false }
+    fun shutdown() { release(); worker.shutdownNow() }
+    fun dropContext() { loading?.cancel(true); worker.shutdownNow() }
+
+    // ---- the helm, in the boat's own frame (metres; x forward, y to port, z up), from tools/blender/build_boat.py:
+    // mesh (x, y, z) -> ((x * KX - MESH_CX) * SCALE, y * KY * SCALE, z * SCALE) for x > 0
+    private fun bx(x: Float) = (x * Boat.KX - Boat.MESH_CX) * Boat.SCALE
+    private fun by(y: Float) = y * Boat.KY * Boat.SCALE
+    private fun bz(z: Float) = z * Boat.SCALE
+    /** where the person sits: the front half of the helm cushion, in line with the wheel */
+    private val seatB = floatArrayOf(bx(1.36f), by(WHEEL_Y), bz(0.49f))
+
+    /** a point of the boat (its frame) into this character's model space (it faces the bow: -Y is forward) */
+    private fun toModel(b: FloatArray, h: Float) = floatArrayOf((b[1] - seatB[1]) / h, -(b[0] - seatB[0]) / h, (b[2] - seatB[2]) / h)
+
+    private val model4 = FloatArray(16)
+
+    /**
+     * Poses (call before the camera is placed). [frame] the boat's frame (world from boat, no mesh scale); [wheel]
+     * the wheel's turn (radians, + = anticlockwise as the driver sees it); [lookYaw] / [lookPitch] where the camera
+     * looks relative to the bow (radians; pitch + = down).
+     */
+    fun update(frame: FloatArray, wheel: Float, lookYaw: Float, lookPitch: Float, dt: Float) {
+        poll()
+        val m = model ?: return; val ps = poser ?: return
+        if (!ps.ok) return
+        if (m.data.id == look.preset) m.applyFace(look.faceWeights())
+        val h = look.height
+        // the head follows the camera, but a person can't look straight behind: about 115 deg each way at most
+        val yawT = lookYaw.coerceIn(-2.0f, 2.0f); val pitchT = lookPitch.coerceIn(-0.5f, 0.6f)
+        val kk = 1f - exp(-dt * 12f)
+        yawS += (yawT - yawS) * kk; pitchS += (pitchT - pitchS) * kk
+        // the wheel's grips (10 and 2 o'clock, turned with the wheel), the wrists just off the rim towards the driver
+        val grips = Array(2) { gi ->
+            val side = if (gi == 0) 1f else -1f                    // +X in model space = to port
+            val a = Math.toRadians(60.0).toFloat() * side + wheel
+            val px = WHEEL_X + WHEEL_R * cos(a) * DASH_X + NX * 0.05f
+            val py = WHEEL_Y + WHEEL_R * sin(a) * 1.05f
+            val pz = WHEEL_Z + WHEEL_R * cos(a) * DASH_Z + NZ * 0.05f
+            toModel(floatArrayOf(bx(px), by(py), bz(pz)), h)
+        }
+        val feet = arrayOf(toModel(floatArrayOf(bx(1.62f), by(WHEEL_Y + 0.12f), bz(0.17f)), h), toModel(floatArrayOf(bx(1.62f), by(WHEEL_Y - 0.12f), bz(0.17f)), h))
+        val seat = floatArrayOf(0f, 0f, 0.095f / h)
+        ps.seated(seat, grips, feet, yawS, pitchS, 0.32f, 1.15f, pose)
+        // ---- model: the boat's frame, to the seat, turned to face the bow, the person's height
+        var mm = Mat4.mul(frame, Mat4.translation(seatB[0], seatB[1], seatB[2]))
+        mm = Mat4.mul(mm, Mat4.rotZ(PI.toFloat() / 2f))
+        val s = Mat4.identity(); s[0] = h; s[5] = h; s[10] = h
+        mm = Mat4.mul(mm, s)
+        mm.copyInto(model4)
+        // the eyes: a little in front of and above the head joint, along the face
+        val ex = ps.headPos[0] + ps.headFwd[0] * 0.09f; val ey = ps.headPos[1] + ps.headFwd[1] * 0.09f; val ez = ps.headPos[2] + 0.07f
+        eye[0] = mm[0] * ex + mm[4] * ey + mm[8] * ez + mm[12]; eye[1] = mm[1] * ex + mm[5] * ey + mm[9] * ez + mm[13]; eye[2] = mm[2] * ex + mm[6] * ey + mm[10] * ez + mm[14]
+        posed = true
+    }
+    private var posed = false
+
+    /** draws the pose of update() lit by the sun. [noHead]: the helm view, the camera is inside the head */
+    fun draw(vp: FloatArray, noHead: Boolean, sunDir: FloatArray, sunCol: FloatArray, skyAmb: FloatArray, cam: FloatArray, k: Float) {
+        val m = model ?: return
+        if (!posed) return
+        boneBuf.clear(); boneBuf.put(pose, 0, min(pose.size, CharacterStudio.MAXJ * 12)); boneBuf.flip()
+        glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, boneTex)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, boneBuf.limit() / 4, 1, GL_RGBA, GL_FLOAT, boneBuf)
+        skin.use(); skin.i("uBones", 3)
+        skin.mat4("uVP", vp); skin.mat4("uModel", model4)
+        skin.vec3("uCam", cam[0], cam[1], cam[2])
+        skin.f("uBuild", if (look.build >= 0f) look.build * 0.028f else look.build * 0.014f)
+        skin.f("uK", k); skin.f("uWorld", 1f)
+        skin.vec3("uSunDir", sunDir); skin.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); skin.vec3("uSkyAmb", skyAmb[0], skyAmb[1], skyAmb[2])
+        ChrDraw.parts(skin, m, look, noHead)
+        glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0)
+    }
+
+    companion object {
+        // the wheel (mesh units, before the hull stretch): see build_console() in build_boat.py
+        const val DASH_X = 0.8480f; const val DASH_Z = 0.5300f          // the dash's slope = the wheel's 'up'
+        const val NX = -0.5300f; const val NZ = 0.8480f                 // the wheel's axis, towards the driver
+        const val WHEEL_X = 1.8010f; const val WHEEL_Y = -0.13f; const val WHEEL_Z = 0.9785f
+        const val WHEEL_R = 0.170f
+    }
+}
