@@ -302,46 +302,8 @@ class CharacterStudio(private val ctx: Context) {
         // the yaw turns the person: the lights stay with the studio, so pass the camera in model terms is not needed
         skin.f("uBuild", if (look.build >= 0f) look.build * 0.028f else look.build * 0.014f)
         skin.f("uK", outK * (0.25f + 0.75f * fade))
-        skin.i("uTex", 0); skin.i("uTex2", 1); skin.i("uMask", 2)
-        val skinOn = look.skin >= 0f
-        val target = if (skinOn) LookPalette.skinAt(look.skin) else floatArrayOf(0f, 0f, 0f)
-        fun bindPart(gp: ChrModel.GpuPart) {
-            val p = gp.p
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, m.tex(p.tex))
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, if (p.tex2.isNotEmpty()) m.tex(p.tex2) else 0)
-            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, if (p.mask.isNotEmpty()) m.tex(p.mask) else 0)
-            skin.i("uKind", p.kind); skin.f("uHasOrm", if (p.tex2.isNotEmpty()) 1f else 0f); skin.f("uHasMask", if (p.mask.isNotEmpty()) 1f else 0f)
-            glUniform4f(skin.loc("uBase"), p.params[0], p.params[1], p.params[2], p.params[3])
-            // what to recolour this part to (rgb, on/off)
-            val col: FloatArray?; when (p.kind) {
-                ChrData.SKIN_FACE, ChrData.SKIN_BODY, ChrData.RB_BODY, ChrData.RB_HEAD -> col = if (skinOn) target else null
-                ChrData.HAIR, ChrData.RB_HAIR -> col = if (look.hair >= 0) LookPalette.rgb(LookPalette.hair[look.hair]) else null
-                ChrData.EYE -> col = if (look.eyes >= 0) LookPalette.rgb(LookPalette.eyes[look.eyes]) else null
-                ChrData.TOP -> col = if (look.top >= 0) LookPalette.rgb(LookPalette.cloth[look.top]) else null
-                ChrData.BOTTOM -> col = if (look.bottom >= 0) LookPalette.rgb(LookPalette.cloth[look.bottom]) else null
-                else -> col = null
-            }
-            if (col != null) glUniform4f(skin.loc("uTint"), col[0], col[1], col[2], 1f) else glUniform4f(skin.loc("uTint"), 0f, 0f, 0f, 0f)
-            // Rocketbox heads carry their hair painted in: the mask's green says where, the hair swatch recolours it
-            glUniform4f(skin.loc("uBase2"), p.params[4], p.params[5], p.params[6], 0f)
-            if (p.kind == ChrData.RB_HEAD && look.hair >= 0) { val h = LookPalette.rgb(LookPalette.hair[look.hair]); glUniform4f(skin.loc("uTint2"), h[0], h[1], h[2], 1f) }
-            else glUniform4f(skin.loc("uTint2"), 0f, 0f, 0f, 0f)
-            if (p.twoSided) glDisable(GL_CULL_FACE) else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK) }
-            glBindVertexArray(gp.vao)
-        }
-        fun drawPart(gp: ChrModel.GpuPart) = glDrawElements(GL_TRIANGLES, gp.p.nIdx, if (gp.p.idx32) GL_UNSIGNED_INT else GL_UNSIGNED_SHORT, 0)
-        glFrontFace(GL_CCW)
-        // opaque first
-        skin.f("uCut", 0f); skin.f("uPass", 0f)
-        for (gp in m.parts) if (!gp.p.blend && !gp.p.alphaTest) { bindPart(gp); drawPart(gp) }
-        // hair: the solid core (alpha tested, writes depth), then its soft edges blended on top
-        for (gp in m.parts) if (gp.p.alphaTest) { bindPart(gp); skin.f("uCut", 0.5f); skin.f("uPass", 0f); drawPart(gp) }
-        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
-        for (gp in m.parts) if (gp.p.blend) { bindPart(gp); skin.f("uCut", 0.02f); skin.f("uPass", if (gp.p.alphaTest) 1f else 0f); drawPart(gp) }
-        glDepthMask(true); glDisable(GL_BLEND); glDisable(GL_CULL_FACE)
-        glBindVertexArray(0)
-        for (u in 0..3) { glActiveTexture(GL_TEXTURE0 + u); glBindTexture(GL_TEXTURE_2D, 0) }
-        glActiveTexture(GL_TEXTURE0)
+        skin.f("uWorld", 0f)
+        ChrDraw.parts(skin, m, look, false)
     }
 
     lateinit var skyTri: Mesh
@@ -355,6 +317,8 @@ layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNrm; layout(locatio
 layout(location=3) in uvec4 aJ; layout(location=4) in vec4 aW;
 uniform highp sampler2D uBones;
 uniform mat4 uVP; uniform mat4 uModel; uniform float uBuild;
+// hair in the wind (the boat at the helm): xyz = how far the ends stream (model space), w = time; uHairTop = the scalp's height
+uniform vec4 uHairWind; uniform float uHairTop;
 out vec3 vN; out vec3 vP; out vec2 vUv;
 void main() {
     vec3 n = aNrm.xyz;
@@ -368,6 +332,13 @@ void main() {
         sp += w * vec3(dot(r0, p), dot(r1, p), dot(r2, p));
         sn += w * vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n));
     }
+    if (dot(uHairWind.xyz, uHairWind.xyz) > 1e-8) {
+        // the further below the scalp, the more a strand streams out (long hair flies back at speed), and flutters
+        float f = clamp((uHairTop - sp.z) / 0.38, 0.0, 1.0); f = f * sqrt(f);
+        float s = length(uHairWind.xyz);
+        float fl = sin(uHairWind.w * 11.0 + sp.z * 23.0 + sp.x * 17.0) * 0.5 + sin(uHairWind.w * 17.0 + sp.y * 29.0) * 0.5;
+        sp += uHairWind.xyz * f + vec3(0.0, 0.0, 0.35 * s * f) + normalize(uHairWind.xyz + vec3(1e-4)).zxy * fl * 0.06 * s * f;
+    }
     vec4 wp = uModel * vec4(sp, 1.0);
     vP = wp.xyz; vN = mat3(uModel) * sn; vUv = aUv;
     gl_Position = uVP * wp;
@@ -380,6 +351,7 @@ in vec3 vN; in vec3 vP; in vec2 vUv;
 uniform sampler2D uTex; uniform sampler2D uTex2; uniform sampler2D uMask;
 uniform int uKind; uniform float uHasOrm; uniform float uHasMask;
 uniform vec4 uBase; uniform vec4 uTint; uniform vec4 uBase2; uniform vec4 uTint2; uniform float uCut; uniform float uPass; uniform vec3 uCam; uniform float uK;
+uniform float uWorld; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyAmb;
 out vec4 o;
 const float PI = 3.14159265;
 vec3 lin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
@@ -439,6 +411,12 @@ void main() {
     vec3 L1 = normalize(vec3(-0.55, -0.75, 0.62)); vec3 C1 = vec3(2.15, 2.0, 1.86);   // key, warm, front left high
     vec3 L2 = normalize(vec3(0.8, -0.5, 0.15));   vec3 C2 = vec3(0.5, 0.58, 0.7);    // fill, cool, right
     vec3 L3 = normalize(vec3(0.3, 0.9, 0.55));    vec3 C3 = vec3(1.5, 1.42, 1.3);    // rim, from behind
+    vec3 amb = mix(vec3(0.09, 0.08, 0.075), vec3(0.16, 0.18, 0.22), n.z * 0.5 + 0.5);
+    if (uWorld > 0.5) {
+        // out on the water: the sun, the sky's light from above, the water's bounce from below (world space)
+        L1 = normalize(uSunDir); C1 = uSunCol; L2 = vec3(0.0, 0.0, 1.0); C2 = uSkyAmb * 0.35; L3 = vec3(0.0, 0.0, -1.0); C3 = uSkyAmb * 0.12;
+        amb = uSkyAmb * mix(0.35, 0.8, n.z * 0.5 + 0.5);
+    }
     float w = skin ? 0.35 : (hair ? 0.25 : 0.1);
     vec3 dif = vec3(0.0), spec = vec3(0.0);
     vec3 Ls[3] = vec3[3](L1, L2, L3); vec3 Cs[3] = vec3[3](C1, C2, C3);
@@ -452,11 +430,10 @@ void main() {
         if (hair) { vec3 hv = normalize(v + Ls[i]); sp = 0.5 * pow(1.0 - abs(dot(n, hv)), 6.0) * max(nl, 0.0) + sp * 0.5; }
         spec += Cs[i] * sp;
     }
-    vec3 amb = mix(vec3(0.09, 0.08, 0.075), vec3(0.16, 0.18, 0.22), n.z * 0.5 + 0.5);
     vec3 col = alb * (dif + amb) * ao + spec * (uKind == 4 ? 2.5 : 1.0) * mix(ao, 1.0, 0.5);
     // a bright edge where the rim light grazes (more on skin and hair)
     float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-    col += fr * (skin || hair ? 0.18 : 0.08) * C3 * alb * 2.0;
+    col += fr * (skin || hair ? 0.18 : 0.08) * C3 * alb * (uWorld > 0.5 ? 0.0 : 2.0);
     o = vec4(col * uK, a);
 }
 """

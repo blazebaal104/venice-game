@@ -33,9 +33,12 @@ object Protocol {
 
     private inline fun build(f: DataOutputStream.() -> Unit): ByteArray { val b = ByteArrayOutputStream(64); DataOutputStream(b).f(); return b.toByteArray() }
 
-    fun hello(name: String) = build { writeByte(HELLO); writeByte(VERSION); writeUTF(name.take(24)) }
+    fun hello(name: String) = build { writeByte(HELLO); writeByte(VERSION); writeUTF(wire(name)) }
     fun ping(clientMs: Double) = build { writeByte(PING); writeDouble(clientMs) }
-    fun name(name: String) = build { writeByte(NAME); writeUTF(name.take(24)) }
+    fun name(name: String) = build { writeByte(NAME); writeUTF(wire(name)) }
+    /** the name (24 characters at most) and, after LOOK_SEP, the player's character code (core/Look) */
+    const val LOOK_SEP = '\u001f'
+    fun wire(n: String) = if (LOOK_SEP in n) n.substringBefore(LOOK_SEP).take(24) + LOOK_SEP + n.substringAfter(LOOK_SEP).take(120) else n.take(24)
     fun state(s: FloatArray, stamp: Double) = build { writeByte(STATE); writeDouble(stamp); for (i in 0 until STATE_F) writeFloat(s.getOrElse(i) { 0f }) }
 
     /** the host's NPC boats: u8 count, then per boat u16 id, u8 float count, the floats (NpcBoats pose layout) */

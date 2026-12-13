@@ -19,6 +19,8 @@ class NetSession(private val url: String, @Volatile var name: String) {
     val isHost get() = myId >= 0 && myId == hostId
     val online get() = myId >= 0 && ws?.open == true
     @Volatile var names: Map<Int, String> = emptyMap(); private set
+    /** the players' characters (core/Look codes), by id, for those who made one */
+    @Volatile var looks: Map<Int, String> = emptyMap(); private set
     /** round trip to the server (ms), and server clock = local clock + offset */
     @Volatile var rttMs = 0.0; private set
     @Volatile private var offsetMs = 0.0
@@ -152,7 +154,10 @@ class NetSession(private val url: String, @Volatile var name: String) {
             }
             is Protocol.Msg.Host -> { hostId = m.id; npcs.clear() }
             is Protocol.Msg.Left -> players.remove(m.id)
-            is Protocol.Msg.Names -> names = m.names
+            is Protocol.Msg.Names -> {
+                looks = m.names.filterValues { Protocol.LOOK_SEP in it }.mapValues { it.value.substringAfter(Protocol.LOOK_SEP) }
+                names = m.names.mapValues { it.value.substringBefore(Protocol.LOOK_SEP) }
+            }
             Protocol.Msg.Full -> { status = "room full"; ws?.close() }
             else -> {}   // NPCS come on their own channel (npcLoop)
         }

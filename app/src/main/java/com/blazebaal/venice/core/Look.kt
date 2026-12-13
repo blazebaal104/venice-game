@@ -8,14 +8,44 @@ class Preset(
     /** MetaHumans: full customisation, faces that blend; Rocketbox: skin, hair, height and build */
     val metahuman: Boolean,
     val hasHair: Boolean = true,
+    /** carries the other faces as blend shapes (the VOLTO tab) */
+    val morphs: Boolean = false,
 ) {
-    val canFace get() = metahuman
+    val canFace get() = metahuman && morphs
     val canEyes get() = metahuman
     val canClothes get() = metahuman
 }
 
 object Presets {
     val all = listOf(
+        Preset("mhp_ada", "ada", true, true),
+        Preset("mhp_aera", "aera", true, true),
+        Preset("mhp_aoi", "aoi", true, true),
+        Preset("mhp_asha", "asha", true, true),
+        Preset("mhp_bo", "bo", true, true),
+        Preset("mhp_bruce", "bruce", false, true),
+        Preset("mhp_cameron", "cameron", false, true),
+        Preset("mhp_celeste", "celeste", true, true),
+        Preset("mhp_dominic", "dominic", false, true),
+        Preset("mhp_etta", "etta", true, true),
+        Preset("mhp_grace", "grace", true, true),
+        Preset("mhp_isaiah", "isaiah", false, true),
+        Preset("mhp_jelena", "jelena", true, true),
+        Preset("mhp_jorge", "jorge", false, true),
+        Preset("mhp_kelvin", "kelvin", false, true),
+        Preset("mhp_lani", "lani", true, true),
+        Preset("mhp_lorenzo", "lorenzo", false, true),
+        Preset("mhp_mateo", "mateo", false, true),
+        Preset("mhp_mikel", "mikel", false, true),
+        Preset("mhp_omari", "omari", false, true),
+        Preset("mhp_orlando", "orlando", false, true),
+        Preset("mhp_sookja", "sookja", true, true),
+        Preset("mhp_sunita", "sunita", true, true),
+        Preset("mhp_trey", "trey", false, true),
+        Preset("mhp_tuya", "tuya", true, true),
+        Preset("mhp_victor", "victor", false, true),
+        Preset("mhp_vivian", "vivian", true, true),
+        Preset("mhp_walter", "walter", false, true),
         Preset("rb_f01", "f01", true, false), Preset("rb_m01", "m01", false, false),
         Preset("rb_f04", "f04", true, false), Preset("rb_m04", "m04", false, false),
         Preset("rb_f08", "f08", true, false), Preset("rb_m06", "m06", false, false),

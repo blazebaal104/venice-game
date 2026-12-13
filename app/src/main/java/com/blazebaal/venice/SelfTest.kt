@@ -86,6 +86,24 @@ object SelfTest {
             shotAt != 0L && System.nanoTime() - shotAt > 4_000_000_000L
         }
         l += Step("personaggio-chiudi", 10f, { Controls.screen = Screen.NONE }) { frames > 3 }
+        // the character at the helm: from the side (the wheel turned), then their own eyes, then looking left
+        var savedChar = ""
+        fun turnCam(r: Float) { Controls.camYawDelta += r / max(0.05f, Settings.cameraSensitivity) }
+        l += Step("pilota-lato", 90f, { savedChar = Settings.character; Settings.character = Look("rb_m01").encode(); Controls.cameraMode = 0; helm(0f, 0.8f); shotAt = 0L; turnCam(1.4f) }) {
+            if (frames % 20 == 0 && frames < 70) Controls.camHeld = true
+            if (frames == 70) { shotAt = System.nanoTime(); shot("pilota-lato") }
+            shotAt != 0L && System.nanoTime() - shotAt > 3_000_000_000L
+        }
+        l += Step("pilota-cabina", 60f, { Controls.camHeld = false; turnCam(-1.4f); Controls.cameraMode = 2; helm(0f, -0.6f); shotAt = 0L }) {
+            if (frames == 45) { shotAt = System.nanoTime(); shot("pilota-cabina") }
+            shotAt != 0L && System.nanoTime() - shotAt > 3_000_000_000L
+        }
+        l += Step("pilota-sguardo", 60f, { turnCam(1.2f); shotAt = 0L }) {
+            Controls.camHeld = true
+            if (frames == 30) { shotAt = System.nanoTime(); shot("pilota-sguardo") }
+            shotAt != 0L && System.nanoTime() - shotAt > 3_000_000_000L
+        }
+        l += Step("pilota-fine", 10f, { Controls.camHeld = false; turnCam(-1.2f); Controls.cameraMode = 0; helm(0f, 0f); Settings.character = savedChar }) { frames > 3 }
         l += Step("canal-grande", 120f, { Settings.damage = false; sailed = 0f }) {
             Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
             if (frames == 25) shot("canal-grande")
