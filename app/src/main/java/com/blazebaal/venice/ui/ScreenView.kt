@@ -290,7 +290,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
 
         // ================= right: the boat on a display, then play
         val bh = min(54 * dp, (H - 2 * m) / 6.5f)
-        val buttons = bh + 10 * dp + bh * 0.82f
+        val tileH = min(70 * dp, bh * 1.3f)
+        val buttons = bh + 10 * dp + tileH
         val headH = 46 * dp
         val winTop = m + headH
         val winBottom = H - m - buttons - 14 * dp
@@ -320,13 +321,14 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             open(Screen.NONE)
         }
         val onl = com.blazebaal.venice.core.net.Online
-        if (gui.button(RectF(cx0 + playW + 10 * dp, by, cx0 + colW, by + bh), "GIOCA ONLINE", 0, null, if (Settings.online && onl.room.isNotEmpty()) onl.label() else "Amici e laguna")) { scrollY = 0f; open(Screen.ONLINE) }
+        if (gui.button(RectF(cx0 + playW + 10 * dp, by, cx0 + colW, by + bh), "ONLINE", 0, "globe", if (Settings.online && onl.room.isNotEmpty()) onl.label() else "Amici")) { scrollY = 0f; open(Screen.ONLINE) }
         by += bh + 10 * dp
-        // PERSONAGGIO (the character creator), IMPOSTAZIONI, CREDITI
+        // three tiles: your character (its portrait once made), settings, credits
         val third = (colW - 20 * dp) / 3
-        if (gui.button(RectF(cx0, by, cx0 + third, by + bh * 0.82f), "PERSONAGGIO")) open(Screen.CHARACTER)
-        if (gui.button(RectF(cx0 + third + 10 * dp, by, cx0 + 2 * third + 10 * dp, by + bh * 0.82f), "IMPOSTAZIONI")) open(Screen.SETTINGS)
-        if (gui.button(RectF(cx0 + 2 * third + 20 * dp, by, cx0 + colW, by + bh * 0.82f), "CREDITI")) open(Screen.CREDITS)
+        val made = Settings.character.isNotEmpty()
+        if (gui.tile(RectF(cx0, by, cx0 + third, by + tileH), "PERSONAGGIO", "person", if (made) myPortrait() else null, if (made) null else "NUOVO")) open(Screen.CHARACTER)
+        if (gui.tile(RectF(cx0 + third + 10 * dp, by, cx0 + 2 * third + 10 * dp, by + tileH), "IMPOSTAZIONI", "cog")) open(Screen.SETTINGS)
+        if (gui.tile(RectF(cx0 + 2 * third + 20 * dp, by, cx0 + colW, by + tileH), "CREDITI", "star")) open(Screen.CREDITS)
 
         // ---- the previous session crashed: show what happened, once, so it can be reported (screenshot)
         if (GameState.lastCrash.isNotEmpty()) {
@@ -483,6 +485,17 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     }
 
     private fun drawMenuBackdrop() { dim(60) }
+
+    /** the saved character's portrait, for the menu tile (loaded once per change) */
+    private var portraitId = ""; private var portrait: android.graphics.Bitmap? = null
+    private fun myPortrait(): android.graphics.Bitmap? {
+        val id = com.blazebaal.venice.core.Look.decode(Settings.character).preset
+        if (id != portraitId) {
+            portraitId = id
+            portrait = try { context.assets.open("characters/thumbs/$id.jpg").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
+        }
+        return portrait
+    }
 
     private val ROW get() = 68 * dp
     private var tabScroll = 0f

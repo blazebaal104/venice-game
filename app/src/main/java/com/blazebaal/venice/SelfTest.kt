@@ -68,9 +68,14 @@ object SelfTest {
         val l = ArrayList<Step>()
         // the character creator: a MetaHuman as made, one changed everywhere (face blend, skin, hair, clothes, body),
         // a Rocketbox avatar; each photographed once it has arrived
-        val looks = listOf("personaggio-mh" to Look("mh_giulia"),
-            "personaggio-mh-mod" to Look("mh_marco", skin = 0.8f, hair = 5, top = 6, bottom = 3, eyes = 5, height = 1.05f, build = 0.6f, faceA = "mh_marco", faceB = "mh_giulia", faceMix = 0.5f),
-            "personaggio-rb" to Look("rb_f04", skin = 0.2f, hair = 8))
+        val looks = listOf("personaggio-mh" to Look("rb_m01"),
+            "personaggio-mh-mod" to Look("rb_m01", skin = 0.8f, hair = 8, height = 1.05f, build = 0.6f),
+            "personaggio-rb" to Look("rb_f17", hair = 12))
+        l += Step("menu", 40f, { Controls.screen = Screen.MENU; shotAt = 0L }) {
+            if (Controls.screen != Screen.MENU) Controls.screen = Screen.MENU      // the bench's autostart may have left it
+            if (frames == 40) { shotAt = System.nanoTime(); shot("menu") }
+            shotAt != 0L && System.nanoTime() - shotAt > 3_000_000_000L
+        }
         for ((n, look) in looks) l += Step(n, 90f, { Controls.charLook = look; Controls.charFocus = 0f; Controls.screen = Screen.CHARACTER; shotAt = 0L; charReady = 0 }) {
             if (frames > 3 && !Controls.charLoading) charReady++
             if (charReady == 10) { shotAt = System.nanoTime(); shot(n) }
