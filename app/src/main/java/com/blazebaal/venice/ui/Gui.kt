@@ -86,6 +86,39 @@ class Gui(val ink: Ink) {
         return tapped(r)
     }
 
+    /** A square-ish tile: a big icon (or a round picture) over a short label; [badge] is a small yellow tag on top. */
+    fun tile(r: RectF, label: String, icon: String, picture: android.graphics.Bitmap? = null, badge: String? = null): Boolean {
+        val c = ink.c; val h = held(r)
+        val rad = 14 * dp
+        ink.glass(r, rad, if (h) Theme.GLASS_HI else Theme.GLASS)
+        // a thin yellow line along the top edge: the menu's accent
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(if (h) 255 else 170, 255, 199, 44)
+        c.drawRoundRect(RectF(r.left + rad, r.top, r.right - rad, r.top + 2.5f * dp), 1.2f * dp, 1.2f * dp, ink.fill)
+        val iconY = r.top + r.height() * 0.42f
+        val s = (r.height() / dp / 46f).coerceIn(0.9f, 1.5f)
+        if (picture != null) {
+            val rr = 15 * dp * s
+            val sv = c.save()
+            val clip = Path().apply { addCircle(r.centerX(), iconY, rr, Path.Direction.CW) }
+            c.clipPath(clip)
+            val pw = picture.width.toFloat(); val ph = picture.height.toFloat()
+            val src = Rect(0, 0, picture.width, (min(pw, ph)).toInt())
+            c.drawBitmap(picture, src, RectF(r.centerX() - rr, iconY - rr, r.centerX() + rr, iconY + rr), ink.bmp)
+            c.restoreToCount(sv)
+            ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 2 * dp; c.drawCircle(r.centerX(), iconY, rr, ink.stroke)
+        } else ink.icon(icon, r.centerX(), iconY, Theme.TEXT, s)
+        var ls = 11.5f
+        while (ls > 8f && ink.width(label, ls, Theme.condensedBold, 0.12f) > r.width() - 12 * dp) ls -= 0.5f
+        ink.label(label, r.centerX(), r.bottom - 10 * dp, ls, Theme.TEXT, Paint.Align.CENTER, Theme.condensedBold, spacing = 0.12f)
+        if (badge != null) {
+            val bw = ink.width(badge, 8f, Theme.condensedBold, 0.12f) + 12 * dp
+            val br = RectF(r.right - bw - 6 * dp, r.top + 7 * dp, r.right - 6 * dp, r.top + 23 * dp)
+            ink.fill.color = Theme.YELLOW; c.drawRoundRect(br, 8 * dp, 8 * dp, ink.fill)
+            ink.label(badge, br.centerX(), br.bottom - 5 * dp, 8f, Theme.INK, Paint.Align.CENTER, Theme.condensedBold, spacing = 0.12f)
+        }
+        return tapped(r)
+    }
+
     fun iconButton(cx: Float, cy: Float, radius: Float, icon: String, active: Boolean = false): Boolean {
         val r = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
         val h = held(r)

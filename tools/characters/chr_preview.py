@@ -9,13 +9,13 @@ def read(path):
         nonlocal o; v = struct.unpack_from('<' + fmt, b, o); o += struct.calcsize('<' + fmt); return v
     def st():
         n, = u('H'); nonlocal o; t = b[o:o+n].decode(); o += n; return t
-    assert b[:4] == b'CHR1'; o = 6
+    assert b[:4] == b'CHR1'; ver = struct.unpack_from('<H', b, 4)[0]; o = 6
     bb = u('6f'); nj, = u('H'); joints = []
     for _ in range(nj):
         nm = st(); par, = u('h'); m = np.array(u('16f')).reshape(4, 4).T; joints.append((nm, par, m))
     np_, = u('H'); parts = []
     for _ in range(np_):
-        kind, flags = u('BB'); t1, t2, t3 = st(), st(), st(); params = u('4f'); nv, ni = u('II')
+        kind, flags = u('BB'); t1, t2, t3 = st(), st(), st(); params = u('8f' if ver >= 2 else '4f'); nv, ni = u('II')
         v = np.frombuffer(b, dtype=[('p', '<f4', 3), ('n', 'i1', 4), ('uv', '<f4', 2), ('j', 'u1', 4), ('w', 'u1', 4)], count=nv, offset=o).copy(); o += nv * 32
         isz = 4 if flags & 1 else 2; idx = np.frombuffer(b, '<u4' if isz == 4 else '<u2', count=ni, offset=o).astype(np.int64); o += ni * isz
         parts.append(dict(kind=kind, flags=flags, tex=t1, tex2=t2, params=params, v=v, idx=idx))
@@ -60,7 +60,7 @@ def render(c, path, frame=0, weights=None, texdir=None, size=900, yaw=0.0, focus
         x = (Q[:, 0] - cx[0]) * cy - (Q[:, 1] - cx[1]) * sy; dpt = (Q[:, 0] - cx[0]) * sy + (Q[:, 1] - cx[1]) * cy
         nx = N[:, 0] * cy - N[:, 1] * sy; nd = N[:, 0] * sy + N[:, 1] * cy
         # dense: sample each triangle's points (barycentric grid) so the splats close up
-        tri = p['idx'].reshape(-1, 3); k = 4
+        tri = p["idx"].reshape(-1, 3); k = 4 if len(tri) > 20000 else 9
         bw = np.array([(i / k, j / k, 1 - i / k - j / k) for i in range(k + 1) for j in range(k + 1 - i)])
         def interp(a): return np.einsum('bk,tkd->tbd', bw, a[tri]).reshape(-1, a.shape[1])
         X = interp(np.c_[x, Q[:, 2], dpt, nx, N[:, 2], nd, p['v']['uv']])

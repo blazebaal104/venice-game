@@ -103,6 +103,30 @@ class Ink(ctx: Context) {
             "home" -> { path.reset(); path.moveTo(x - 8 * u, y - 1 * u); path.lineTo(x, y - 8 * u); path.lineTo(x + 8 * u, y - 1 * u); c.drawPath(path, stroke); rect.set(x - 6 * u, y - 2 * u, x + 6 * u, y + 8 * u); c.drawRect(rect, stroke) }
             "water" -> for (k in 0..2) { val yy = y - 5 * u + k * 5 * u; path.reset(); path.moveTo(x - 9 * u, yy); path.quadTo(x - 4.5f * u, yy - 3 * u, x, yy); path.quadTo(x + 4.5f * u, yy + 3 * u, x + 9 * u, yy); c.drawPath(path, stroke) }
             "teleport" -> { c.drawCircle(x, y - 2 * u, 5 * u, stroke); path.reset(); path.moveTo(x - 9 * u, y + 7 * u); path.quadTo(x, y + 2 * u, x + 9 * u, y + 7 * u); c.drawPath(path, stroke) }
+            // a head and shoulders
+            "person" -> {
+                c.drawCircle(x, y - 4.5f * u, 4.2f * u, stroke)
+                rect.set(x - 9 * u, y + 2.5f * u, x + 9 * u, y + 17 * u); c.drawArc(rect, 180f, 180f, false, stroke)
+            }
+            // a globe: outline, equator, a meridian
+            "globe" -> {
+                c.drawCircle(x, y, 9 * u, stroke); c.drawLine(x - 9 * u, y, x + 9 * u, y, stroke)
+                rect.set(x - 4 * u, y - 9 * u, x + 4 * u, y + 9 * u); c.drawOval(rect, stroke)
+                c.drawLine(x - 7.8f * u, y - 4.5f * u, x + 7.8f * u, y - 4.5f * u, stroke); c.drawLine(x - 7.8f * u, y + 4.5f * u, x + 7.8f * u, y + 4.5f * u, stroke)
+            }
+            // a cog with square teeth
+            "cog" -> {
+                c.drawCircle(x, y, 6.2f * u, stroke); c.drawCircle(x, y, 2.4f * u, stroke)
+                val sw = stroke.strokeWidth; stroke.strokeWidth = 3.2f * u
+                for (k in 0 until 8) { val a = k * PI / 4; c.drawLine(x + cos(a).toFloat() * 6.5f * u, y + sin(a).toFloat() * 6.5f * u, x + cos(a).toFloat() * 9.6f * u, y + sin(a).toFloat() * 9.6f * u, stroke) }
+                stroke.strokeWidth = sw
+            }
+            // a star (credits)
+            "star" -> {
+                path.reset()
+                for (k in 0 until 10) { val a = -PI / 2 + k * PI / 5; val rr = if (k % 2 == 0) 9.5f * u else 4f * u; val px = x + cos(a).toFloat() * rr; val py = y + 1 * u + sin(a).toFloat() * rr; if (k == 0) path.moveTo(px, py) else path.lineTo(px, py) }
+                path.close(); c.drawPath(path, stroke)
+            }
             "play" -> { path.reset(); path.moveTo(x - 5 * u, y - 8 * u); path.lineTo(x + 8 * u, y); path.lineTo(x - 5 * u, y + 8 * u); path.close(); c.drawPath(path, fill) }
         }
     }

@@ -109,9 +109,6 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         // the name, a hint, and the two actions under the person
         val sx = stage.centerX()
         ink.text.setShadowLayer(8 * dp, 0f, 2 * dp, Color.argb(170, 0, 0, 0))
-        // the name in the top corner, clear of the head
-        ink.label(p.name.uppercase(), W - m, m + 30 * dp, 22f, Theme.TEXT, Paint.Align.RIGHT, Theme.black)
-        ink.label(if (p.metahuman) "METAHUMAN" else "ROCKETBOX", W - m, m + 48 * dp, 8.5f, Theme.YELLOW, Paint.Align.RIGHT, spacing = 0.2f)
         if (GameState.studioError.isNotEmpty()) ink.label("IL MODELLO 3D NON PARTE SU QUESTO TELEFONO", sx, H / 2f, 11f, Theme.RED, Paint.Align.CENTER, spacing = 0.1f)
         ink.label(if (Controls.charLoading) "ARRIVA..." else "TRASCINA PER RUOTARE", sx, H - m - 70 * dp, 8f, Color.argb(130, 255, 255, 255), Paint.Align.CENTER, Theme.condensed, spacing = 0.2f)
         ink.text.clearShadowLayer()
@@ -129,18 +126,14 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
 
     // ---------------------------------------------------------------- MODELLO: the ready-made people
     private fun models(c: Canvas, x: Float, y0: Float, w: Float): Float {
-        var y = head(x, y0, "METAHUMAN")
-        y = note(x, y, "Volto, pelle, capelli, occhi, vestiti e corpo")
-        y = grid(c, x, y, w, Presets.all.filter { it.metahuman }.map { it.id }) { id -> if (id != look().preset) set(Look.fresh(id)) }
-        y = head(x, y + 6 * dp, "ROCKETBOX")
-        y = note(x, y, "Pelle, capelli e corpo")
-        y = grid(c, x, y, w, Presets.all.filter { !it.metahuman }.map { it.id }) { id -> if (id != look().preset) set(Look.fresh(id)) }
+        var y = head(x, y0, "SCEGLI UN VOLTO")
+        y = grid(c, x, y, w, Presets.all.map { it.id }) { id -> if (id != look().preset) set(Look.fresh(id)) }
         return y + 10 * dp
     }
 
     /** cards with the person's portrait and name; the selected one framed in yellow */
     private fun grid(c: Canvas, x: Float, y0: Float, w: Float, ids: List<String>, selected: String = look().preset, pick: (String) -> Unit): Float {
-        val cols = 3; val gap = 8 * dp; val cw = (w - gap * (cols - 1)) / cols; val ch = cw * 1.25f + 20 * dp
+        val cols = 3; val gap = 8 * dp; val cw = (w - gap * (cols - 1)) / cols; val ch = cw * 1.25f
         var y = y0
         for ((i, id) in ids.withIndex()) {
             val cx = x + (i % cols) * (cw + gap); val cy = y0 + (i / cols) * (ch + gap)
@@ -154,7 +147,6 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
             c.restoreToCount(sv)
             val on = id == selected
             if (on) { ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 3 * dp; c.drawRoundRect(img, 10 * dp, 10 * dp, ink.stroke) }
-            ink.label(Presets.byId(id).name, r.centerX(), r.bottom - 4 * dp, 11.5f, if (on) Theme.YELLOW else Theme.TEXT, Paint.Align.CENTER)
             if (gui.tapped(r)) pick(id)
             y = max(y, r.bottom + gap)
         }

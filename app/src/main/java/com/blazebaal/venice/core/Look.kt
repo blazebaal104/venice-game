@@ -16,19 +16,11 @@ class Preset(
 
 object Presets {
     val all = listOf(
-        Preset("mh_marco", "Marco", false, true),
-        Preset("mh_giulia", "Giulia", true, true),
-        Preset("mh_sara", "Sara", true, true),
-        Preset("rb_m01", "Luca", false, false),
-        Preset("rb_m04", "Samuel", false, false),
-        Preset("rb_m06", "Matteo", false, false),
-        Preset("rb_m12", "Kofi", false, false, hasHair = false),
-        Preset("rb_m16", "Erik", false, false, hasHair = false),
-        Preset("rb_f01", "Chiara", true, false),
-        Preset("rb_f04", "Elisa", true, false),
-        Preset("rb_f08", "Martina", true, false),
-        Preset("rb_f12", "Alice", true, false),
-        Preset("rb_f17", "Anna", true, false),
+        Preset("rb_f01", "f01", true, false), Preset("rb_m01", "m01", false, false),
+        Preset("rb_f04", "f04", true, false), Preset("rb_m04", "m04", false, false),
+        Preset("rb_f08", "f08", true, false), Preset("rb_m06", "m06", false, false),
+        Preset("rb_f12", "f12", true, false), Preset("rb_m12", "m12", false, false),
+        Preset("rb_f17", "f17", true, false), Preset("rb_m16", "m16", false, false),
     )
     val faces get() = all.filter { it.metahuman }
     fun byId(id: String) = all.firstOrNull { it.id == id } ?: all[0]

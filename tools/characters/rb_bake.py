@@ -6,6 +6,7 @@ import bpy
 from mathutils import Matrix
 from chr_writer import write, F_ATEST, F_BLEND, F_2SIDED
 from PIL import Image, ImageFilter
+from hairmask import hair_mask
 
 FPS = 20.0
 BULK = {'Pelvis': 1, 'Spine': 1, 'Spine1': 1, 'Spine2': 1, 'L Clavicle': .8, 'R Clavicle': .8, 'L UpperArm': 1, 'R UpperArm': 1,
@@ -69,6 +70,9 @@ def main():
     body_c, head_c, opa = tga('body_color'), tga('head_color'), tga('opacity_color')
     mask, ref = skin_mask(body_c, head_c)
     hmask, _ = skin_mask(head_c, head_c)
+    hairm, hair_base = hair_mask(head_c, hmask)
+    # the head's mask: R where it is skin, G where it is hair (both painted into the one picture)
+    head_mask = Image.merge('RGB', (hmask.convert('L').resize((512, 512)), hairm.convert('L').resize((512, 512)), Image.new('L', (512, 512), 0)))
     for mi, mat in enumerate(me.materials):
         tris = [t for t in me.loop_triangles if t.material_index == mi]
         if not tris: continue
@@ -88,13 +92,16 @@ def main():
             tex = f'{pid}_hair.png'; opa.convert('RGBA').resize((1024, 1024), Image.LANCZOS).save(os.path.join(out, 'tex', tex))
             a = np.asarray(opa.convert('RGBA').resize((256, 256)), np.float32) / 255; m = a[..., 3] > 0.6
             params = (*a[..., :3][m].mean(0), 0.0); flags = F_ATEST | F_BLEND | F_2SIDED; msk = ''
+            if (np.asarray(params[:3]) @ [0.3, 0.59, 0.11]) < 0.05: params = (*hair_base, 0.0)
         else:
             src = head_c if kd == 'rb_head' else body_c; tag = 'head' if kd == 'rb_head' else 'body'
             tex = f'{pid}_{tag}.jpg'; src.convert('RGB').resize((1024, 1024), Image.LANCZOS).save(os.path.join(out, 'tex', tex), quality=88)
-            msk = f'{pid}_{tag}_skin.png'; (hmask if kd == 'rb_head' else mask).resize((256, 256), Image.LANCZOS).save(os.path.join(out, 'tex', msk))
+            msk = f'{pid}_{tag}_skin.png'
+            if kd == 'rb_head': head_mask.resize((256, 256), Image.LANCZOS).save(os.path.join(out, 'tex', msk))
+            else: mask.convert('RGB').resize((256, 256), Image.LANCZOS).save(os.path.join(out, 'tex', msk))
             rgb = np.asarray(head_c.convert('RGB').resize((256, 256)), np.float32)[64:192, 64:192].reshape(-1, 3) / 255
             Lm = rgb @ [0.3, 0.59, 0.11]; lo, hi = np.percentile(Lm, [35, 85])
-            params = (*np.median(rgb[(Lm > lo) & (Lm < hi)], 0), 0.0); flags = 0
+            params = (*np.median(rgb[(Lm > lo) & (Lm < hi)], 0), 0.0, *hair_base, 0.0); flags = 0
         parts.append(dict(kind=kd, flags=flags, tex=tex, tex2='', mask=msk, params=params, pos=P, nrm=np.array(N), uv=np.array(UV, np.float32),
                           joints=JJ, weights=WW, bulk=bulk, idx=np.array(idx, np.uint32)))
     # the hair/lash card material is drawn after the skin: keep it last

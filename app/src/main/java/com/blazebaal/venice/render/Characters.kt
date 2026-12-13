@@ -52,14 +52,14 @@ class ChrData(val id: String) {
             val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             fun str(): String { val n = b.short.toInt() and 0xffff; val a = ByteArray(n); b.get(a); return String(a, Charsets.UTF_8) }
             require(bytes[0] == 'C'.code.toByte() && bytes[1] == 'H'.code.toByte() && bytes[2] == 'R'.code.toByte()) { "not a character file" }
-            b.position(6)
+            b.position(4); val version = b.short.toInt()
             for (i in 0 until 6) c.bbox[i] = b.float
             val nj = b.short.toInt() and 0xffff
             repeat(nj) { val n = str(); val par = b.short.toInt(); val m = FloatArray(16) { b.float }; c.joints.add(Joint(n, par, m)) }
             val np = b.short.toInt() and 0xffff
             repeat(np) {
                 val kind = b.get().toInt() and 255; val flags = b.get().toInt() and 255
-                val t1 = str(); val t2 = str(); val t3 = str(); val prm = FloatArray(4) { b.float }
+                val t1 = str(); val t2 = str(); val t3 = str(); val prm = FloatArray(8); for (k in 0 until (if (version >= 2) 8 else 4)) prm[k] = b.float
                 val nv = b.int; val ni = b.int
                 val vb = ByteBuffer.allocateDirect(nv * 32).order(ByteOrder.nativeOrder())
                 val sl = b.slice().order(ByteOrder.LITTLE_ENDIAN); sl.limit(nv * 32); vb.put(sl); vb.flip(); b.position(b.position() + nv * 32)
@@ -322,6 +322,10 @@ class CharacterStudio(private val ctx: Context) {
                 else -> col = null
             }
             if (col != null) glUniform4f(skin.loc("uTint"), col[0], col[1], col[2], 1f) else glUniform4f(skin.loc("uTint"), 0f, 0f, 0f, 0f)
+            // Rocketbox heads carry their hair painted in: the mask's green says where, the hair swatch recolours it
+            glUniform4f(skin.loc("uBase2"), p.params[4], p.params[5], p.params[6], 0f)
+            if (p.kind == ChrData.RB_HEAD && look.hair >= 0) { val h = LookPalette.rgb(LookPalette.hair[look.hair]); glUniform4f(skin.loc("uTint2"), h[0], h[1], h[2], 1f) }
+            else glUniform4f(skin.loc("uTint2"), 0f, 0f, 0f, 0f)
             if (p.twoSided) glDisable(GL_CULL_FACE) else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK) }
             glBindVertexArray(gp.vao)
         }
@@ -375,7 +379,7 @@ precision highp float;
 in vec3 vN; in vec3 vP; in vec2 vUv;
 uniform sampler2D uTex; uniform sampler2D uTex2; uniform sampler2D uMask;
 uniform int uKind; uniform float uHasOrm; uniform float uHasMask;
-uniform vec4 uBase; uniform vec4 uTint; uniform float uCut; uniform float uPass; uniform vec3 uCam; uniform float uK;
+uniform vec4 uBase; uniform vec4 uTint; uniform vec4 uBase2; uniform vec4 uTint2; uniform float uCut; uniform float uPass; uniform vec3 uCam; uniform float uK;
 out vec4 o;
 const float PI = 3.14159265;
 vec3 lin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
@@ -416,6 +420,11 @@ void main() {
             vec3 c = tg * clamp(hair ? l : mix(1.0, l, 0.85), 0.0, 3.0);
             alb = mix(alb, c, 1.0);
         }
+    }
+    if (uTint2.a > 0.5 && uHasMask > 0.5) {
+        float hm = texture(uMask, vUv).g;
+        float l = lum(alb) / max(lum(lin(uBase2.rgb)), 0.006);
+        alb = mix(alb, lin(uTint2.rgb) * clamp(l, 0.0, 3.0), hm);
     }
     vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
     vec3 v = normalize(uCam - vP);
