@@ -72,6 +72,7 @@ object SelfTest {
             "personaggio-mh-mod" to Look("rb_m01", skin = 0.8f, hair = 8, height = 1.05f, build = 0.6f),
             "personaggio-rb" to Look("rb_f17", hair = 12))
         l += Step("menu", 40f, { Controls.screen = Screen.MENU; shotAt = 0L }) {
+            if (Controls.screen != Screen.MENU) Controls.screen = Screen.MENU      // the bench's autostart may have left it
             if (frames == 40) { shotAt = System.nanoTime(); shot("menu") }
             shotAt != 0L && System.nanoTime() - shotAt > 3_000_000_000L
         }
