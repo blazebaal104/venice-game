@@ -116,6 +116,7 @@ uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uTime
 uniform highp float uFogStart; uniform highp float uFogEnd;
 uniform mediump float uWet; uniform mediump float uWinLit; uniform highp float uClipZ;
 uniform mediump float uShopLit; uniform highp float uNightSeed;
+uniform mediump float uEmisK;     // light given off (windows): scaled like the sun and sky ("Semplice" draws everything dimmer, see lowK)
 uniform mediump sampler2DArray uAlb;
 float hash11(highp float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 vec3 lin(vec3 c) { return c * c; }                              // gamma 2.0: close enough, much cheaper than pow
@@ -219,7 +220,7 @@ void main() {
             }
         }
     }
-    o = vec4(fogLow(lightLow(alb, n, ao) + emit, vW), 1.0);
+    o = vec4(fogLow(lightLow(alb, n, ao) + emit * uEmisK, vW), 1.0);
 }
 """
     val GENERIC_LOW_FS = """#version 300 es
@@ -1562,8 +1563,18 @@ void main() {
     vec3 col = mix(deep, shallow, clamp(0.45 + pat * 0.7, 0.0, 1.0));
     vec3 sky = mix(uFogCol, uSkyZenith, 0.45);
     vec3 refl = sky;
-    if (uReflOn > 0.5) refl = mix(sky, texture(uRefl, gl_FragCoord.xy / uScreen + r * 0.05).rgb, 0.85);
-    col = mix(col, refl, clamp(fres, 0.0, 0.42));
+    if (uReflOn > 0.5) {
+        // the mirror image pulled into vertical streaks, as lights on a canal look at night (the ripples move it up
+        // and down a lot, sideways a little): one even sheet of reflection over all the water, not blots of it where
+        // a big sideways shift happened to land on a lit window
+        vec2 uv = gl_FragCoord.xy / uScreen + vec2(r.x * 0.010, r.y * 0.022);
+        float st = 0.006 + 0.010 * fx;
+        vec3 m = texture(uRefl, uv).rgb * 0.4 + texture(uRefl, uv + vec2(0.0, st)).rgb * 0.3 + texture(uRefl, uv - vec2(0.0, st)).rgb * 0.3;
+        refl = mix(sky, m, 0.85);
+    }
+    // a floor under the Fresnel term: the water near the boat reflects a little too, so there's no line where the
+    // reflection starts
+    col = mix(col, refl, clamp(0.10 + fres, 0.0, 0.45));
     // the sun on the wave faces
     vec3 h = normalize(uSunDir + v);
     float sp = pow(max(dot(n, h), 0.0), 180.0) * 2.5 + pow(max(dot(n, h), 0.0), 30.0) * 0.08;

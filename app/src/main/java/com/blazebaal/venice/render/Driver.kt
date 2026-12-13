@@ -69,6 +69,10 @@ class Poser(private val d: ChrData) {
     /** the spine joints that can lean and twist: not those the legs hang from (Rocketbox's thighs hang off Spine) */
     private val spine: List<Int>
     private val fingers = HashSet<Int>(); private val thumbs = HashSet<Int>()
+    /** each finger (and the thumb) below each hand: its joints, parents first */
+    private val fingerChains = HashMap<Int, List<IntArray>>()
+    /** each finger's curl last frame (by its first joint) */
+    private val fingerBest = HashMap<Int, Float>()
     val ok: Boolean
     /** posed, model space (before the height scale) */
     val headPos = FloatArray(3)
@@ -95,6 +99,8 @@ class Poser(private val d: ChrData) {
             fun walk(x: Int) { set.add(x); for (y in kids[x]) walk(y) }
             walk(k)
         }
+        for (a in arms) if (a.c >= 0) fingerChains[a.c] = kids[a.c].filter { it in fingers || it in thumbs }.map { root ->
+            val l = ArrayList<Int>(); fun walk(x: Int) { l.add(x); for (y in kids[x]) walk(y) }; walk(root); l.sorted().toIntArray() }
         ok = pelvis >= 0 && head >= 0 && arms.all { it.a >= 0 && it.b >= 0 && it.c >= 0 } && legs.all { it.a >= 0 && it.b >= 0 && it.c >= 0 }
     }
 
@@ -127,7 +133,8 @@ class Poser(private val d: ChrData) {
      * Seated at the helm. Targets are model space: [seat] where the pelvis sits, [grips] the two wrists (the +X one
      * first), [feet] the two ankles (+X first); [yaw] / [pitch] the head's turn (radians, already limited).
      */
-    fun seated(seat: FloatArray, grips: Array<FloatArray>, feet: Array<FloatArray>, yaw: Float, pitch: Float, lean: Float, curl: Float, out: FloatArray) {
+    fun seated(seat: FloatArray, grips: Array<FloatArray>, feet: Array<FloatArray>, yaw: Float, pitch: Float, lean: Float, curl: Float, out: FloatArray,
+               knuckles: Array<FloatArray>? = null, palms: Array<FloatArray>? = null, rimGap: ((Float, Float, Float) -> Float)? = null) {
         if (!ok) return
         for (i in 0 until n) { D[i] = M3.id() }
         // the root(s) and the pelvis: moved so the pelvis is on the seat
@@ -180,8 +187,26 @@ class Poser(private val d: ChrData) {
                     val g = if (side > 0) grips[0] else grips[1]
                     D[i] = M3.mul(M3.swing(bone(a.b, a.c, D[p]), floatArrayOf(g[0] - P[i * 3], g[1] - P[i * 3 + 1], g[2] - P[i * 3 + 2])), D[p])
                 } else if (i == a.c) {
-                    // the wrist bent a little down onto the rim
-                    D[i] = M3.mul(M3.axis(1f, 0f, 0f, 0.15f), D[p])
+                    val side = sign(rp[a.a * 3]).let { if (it == 0f) 1f else it }
+                    val gi = if (side > 0) 0 else 1
+                    val mid = midKnuckle(i)
+                    if (knuckles != null && palms != null && mid >= 0) {
+                        // a grip: the hand aimed from the wrist (behind the rim) at the knuckles (just past it), then
+                        // turned about itself so the palm faces the rim - the fingers then close round it
+                        val k = knuckles[gi]
+                        var m2 = M3.mul(M3.swing(bone(i, mid, D[p]), floatArrayOf(k[0] - P[i * 3], k[1] - P[i * 3 + 1], k[2] - P[i * 3 + 2])), D[p])
+                        val nrm = palmNormal(i, m2)
+                        if (nrm != null) {
+                            val al = bone(i, mid, m2); val all = M3.len(al)
+                            val ax = floatArrayOf(al[0] / all, al[1] / all, al[2] / all)
+                            fun perp(v: FloatArray): FloatArray { val dd = v[0] * ax[0] + v[1] * ax[1] + v[2] * ax[2]; return floatArrayOf(v[0] - dd * ax[0], v[1] - dd * ax[1], v[2] - dd * ax[2]) }
+                            val a0 = perp(nrm); val a1 = perp(palms[gi])
+                            val cx = a0[1] * a1[2] - a0[2] * a1[1]; val cy = a0[2] * a1[0] - a0[0] * a1[2]; val cz = a0[0] * a1[1] - a0[1] * a1[0]
+                            val ang = atan2(cx * ax[0] + cy * ax[1] + cz * ax[2], a0[0] * a1[0] + a0[1] * a1[1] + a0[2] * a1[2])
+                            m2 = M3.mul(M3.axis(ax[0], ax[1], ax[2], ang), m2)
+                        }
+                        D[i] = m2
+                    } else D[i] = M3.mul(M3.axis(1f, 0f, 0f, 0.15f), D[p])     // the wrist bent a little down onto the rim
                 }
             }
             if (i in fingers || i in thumbs) {
@@ -194,6 +219,41 @@ class Poser(private val d: ChrData) {
                 }
             }
         }
+        // each hand closes its fingers round the rim as far as they go without passing into it (hands differ in size:
+        // one curl for all left some fingers through the wheel and others in the air)
+        if (rimGap != null) for (a in arms) {
+            val ax = handAxis(a.c) ?: continue
+            // finger by finger (a short arm leaves the hand further back: its little finger wants less than its index)
+            for (chain in fingerChains[a.c] ?: continue) {
+                val thumb = chain[0] in thumbs
+                fun curlTo(c: Float) {
+                    for (j in chain) { val p = d.joints[j].parent; place(j); D[j] = M3.mul(M3.axis(ax[0], ax[1], ax[2], c * (if (thumb) 0.5f else 1f)), D[p]) }
+                }
+                // near last frame's answer (fine steps) plus a coarse pass over the whole range, so it can't get stuck
+                // as the wheel turns: 13 tries instead of 35
+                val prev = fingerBest[chain[0]]
+                var best = curl; var bestS = Float.MAX_VALUE
+                fun score(c: Float): Float {
+                    curlTo(c)
+                    var s = 0f
+                    for (j in chain) {
+                        val g = rimGap(P[j * 3], P[j * 3 + 1], P[j * 3 + 2])
+                        if (g < 0.03f) s += (0.03f - g) * (0.03f - g) * 400f       // into the rim: the worst
+                        else s += (g - 0.03f) * (g - 0.03f) * 0.5f                 // in the air: a little less closed than it could be
+                    }
+                    return s
+                }
+                fun tryC(c: Float) { val sc = score(c); if (sc < bestS) { bestS = sc; best = c } }
+                if (prev == null) { var c = 0.1f; while (c <= 1.8f + 1e-4f) { tryC(c); c += 0.05f } }
+                else {
+                    var c = 0.1f; while (c <= 1.8f + 1e-4f) { tryC(c); c += 0.3f }
+                    for (k in -3..3) tryC((prev + k * 0.05f).coerceIn(0.1f, 1.8f))
+                    val mid = best; for (k in -2..2) if (k != 0) tryC((mid + k * 0.05f).coerceIn(0.1f, 1.8f))
+                }
+                curlTo(best)
+                fingerBest[chain[0]] = best
+            }
+        }
         // the skin matrices
         for (i in 0 until min(n, out.size / 12)) {
             val m = D[i]; val o = i * 12
@@ -204,6 +264,25 @@ class Poser(private val d: ChrData) {
         }
         headPos[0] = P[head * 3]; headPos[1] = P[head * 3 + 1]; headPos[2] = P[head * 3 + 2]
         M3.apply(D[head], 0f, -1f, 0f, headFwd)
+    }
+
+    /** the middle finger's first joint below this hand (its knuckle), or -1 */
+    private fun midKnuckle(hand: Int): Int {
+        val fk = kids[hand].filter { it in fingers }
+        if (fk.isEmpty()) return -1
+        return fk.firstOrNull { d.joints[it].name.contains("middle") || d.joints[it].name.endsWith("Finger2") } ?: fk[fk.size / 2]
+    }
+    /** which way the palm faces with the hand turned by [m] (unit), or null if the hand has no fingers to tell */
+    private fun palmNormal(hand: Int, m: FloatArray): FloatArray? {
+        val fk = kids[hand].filter { it in fingers }
+        val th = kids[hand].firstOrNull { it in thumbs } ?: return null
+        if (fk.size < 2) return null
+        val across = bone(fk.first(), fk.last(), m); val along = bone(hand, midKnuckle(hand), m); val toThumb = bone(hand, th, m)
+        var nx = along[1] * across[2] - along[2] * across[1]; var ny = along[2] * across[0] - along[0] * across[2]; var nz = along[0] * across[1] - along[1] * across[0]
+        // the thumb's root sits a little on the palm's side: that tells which way the normal points
+        if (nx * toThumb[0] + ny * toThumb[1] + nz * toThumb[2] < 0f) { nx = -nx; ny = -ny; nz = -nz }
+        val l = sqrt(nx * nx + ny * ny + nz * nz); if (l < 1e-6f) return null
+        return floatArrayOf(nx / l, ny / l, nz / l)
     }
 
     /** the axis the fingers of this hand curl about (posed), signed so a positive turn closes them towards the palm */
@@ -340,34 +419,54 @@ class Driver(private val ctx: Context) {
     private fun toModel(b: FloatArray, h: Float) = floatArrayOf((b[1] - seatB[1]) / h, -(b[0] - seatB[0]) / h, (b[2] - seatB[2]) / h)
 
     private val model4 = FloatArray(16)
+    /** how far a point (this character's model space) is from the middle of the wheel's rim tube, in metres-ish
+     *  (the wheel's own units; it is stretched a little with the hull) */
+    private var gapH = 1f
+    private val gap: (Float, Float, Float) -> Float = { x, y, z ->
+        val h = gapH
+        val bX = seatB[0] - h * y; val bY = seatB[1] + h * x; val bZ = seatB[2] + h * z
+        val mx = (bX / Boat.SCALE + Boat.MESH_CX) / Boat.KX - WHEEL_X; val my = bY / (Boat.SCALE * Boat.KY) - WHEEL_Y; val mz = bZ / Boat.SCALE - WHEEL_Z
+        val al = mx * NX + mz * NZ
+        val rx = mx - al * NX; val rz = mz - al * NZ
+        // the rim turns with the wheel, but it is a circle: turning doesn't move it
+        hypot(al, sqrt(rx * rx + my * my + rz * rz) - WHEEL_R)
+    }
 
     /**
      * Poses (call before the camera is placed). [frame] the boat's frame (world from boat, no mesh scale); [wheel]
      * the wheel's turn (radians, + = anticlockwise as the driver sees it); [lookYaw] / [lookPitch] where the camera
      * looks relative to the bow (radians; pitch + = down).
      */
-    fun update(frame: FloatArray, wheel: Float, lookYaw: Float, lookPitch: Float, dt: Float, speed: Float = 0f) {
+    fun update(frame: FloatArray, wheel: Float, lookYaw: Float, lookPitch: Float, dt: Float, speed: Float = 0f, visible: Boolean = true) {
         poll()
+        if (!visible) return                       // out of view: keep the last pose, skip the work
         val m = model ?: return; val ps = poser ?: return
         if (!ps.ok) return
         if (m.data.id == look.preset) m.applyFace(look.faceWeights())
-        val h = look.height
+        val h = look.height; gapH = h
         // the head follows the camera, but a person can't look straight behind: about 115 deg each way at most
         val yawT = lookYaw.coerceIn(-2.0f, 2.0f); val pitchT = lookPitch.coerceIn(-0.5f, 0.6f)
         val kk = 1f - exp(-dt * 12f)
         yawS += (yawT - yawS) * kk; pitchS += (pitchT - pitchS) * kk
         // the wheel's grips (10 and 2 o'clock, turned with the wheel), the wrists just off the rim towards the driver
-        val grips = Array(2) { gi ->
+        // the rim point at 10 and 2 o'clock (turned with the wheel), its outward direction, and the wheel's axis
+        // towards the driver (all in the wheel's own, unstretched units, then through the boat's stretch)
+        fun rim(gi: Int, out: Float, toward: Float): FloatArray {
             val side = if (gi == 0) 1f else -1f                    // +X in model space = to port
-            val a = Math.toRadians(60.0).toFloat() * side + wheel
-            val px = WHEEL_X + WHEEL_R * cos(a) * DASH_X + NX * 0.05f
-            val py = WHEEL_Y + WHEEL_R * sin(a) * 1.05f
-            val pz = WHEEL_Z + WHEEL_R * cos(a) * DASH_Z + NZ * 0.05f
-            toModel(floatArrayOf(bx(px), by(py), bz(pz)), h)
+            val a = Math.toRadians(58.0).toFloat() * side + wheel
+            val r = WHEEL_R + out
+            return toModel(floatArrayOf(bx(WHEEL_X + r * cos(a) * DASH_X + NX * toward), by(WHEEL_Y + r * sin(a)), bz(WHEEL_Z + r * cos(a) * DASH_Z + NZ * toward)), h)
+        }
+        val grips = Array(2) { gi -> rim(gi, 0.045f, 0.06f) }                      // the wrist: behind and outside the rim
+        val knuck = Array(2) { gi -> rim(gi, 0.035f, -0.02f) }                     // the knuckles: just past the rim
+        val palms = Array(2) { gi ->                                               // the palm faces the hub
+            val o = rim(gi, 0f, 0f); val c = rim(gi, -WHEEL_R, 0f)
+            val v = floatArrayOf(c[0] - o[0], c[1] - o[1], c[2] - o[2]); val l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+            floatArrayOf(v[0] / l, v[1] / l, v[2] / l)
         }
         val feet = arrayOf(toModel(floatArrayOf(bx(1.62f), by(WHEEL_Y + 0.12f), bz(0.17f)), h), toModel(floatArrayOf(bx(1.62f), by(WHEEL_Y - 0.12f), bz(0.17f)), h))
         val seat = floatArrayOf(0f, 0f, 0.095f / h)
-        ps.seated(seat, grips, feet, yawS, pitchS, 0.32f, 1.15f, pose)
+        ps.seated(seat, grips, feet, yawS, pitchS, 0.32f, 1.0f, pose, knuck, palms, gap)
         // ---- model: the boat's frame, to the seat, turned to face the bow, the person's height
         var mm = Mat4.mul(frame, Mat4.translation(seatB[0], seatB[1], seatB[2]))
         mm = Mat4.mul(mm, Mat4.rotZ(PI.toFloat() / 2f))
@@ -411,7 +510,9 @@ class Driver(private val ctx: Context) {
         // the wheel (mesh units, before the hull stretch): see build_console() in build_boat.py
         const val DASH_X = 0.8480f; const val DASH_Z = 0.5300f          // the dash's slope = the wheel's 'up'
         const val NX = -0.5300f; const val NZ = 0.8480f                 // the wheel's axis, towards the driver
-        const val WHEEL_X = 1.8010f; const val WHEEL_Y = -0.13f; const val WHEEL_Z = 0.9785f
+        // the boat file has the wheel 13 cm to starboard of the console; it is moved to the console's middle (and the
+        // driver with it) when the boat loads - WHEEL_Y_FILE finds it, WHEEL_Y is where it is drawn and held
+        const val WHEEL_X = 1.8010f; const val WHEEL_Y = 0f; const val WHEEL_Y_FILE = -0.13f; const val WHEEL_Z = 0.9785f
         const val WHEEL_R = 0.170f
     }
 }

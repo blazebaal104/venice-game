@@ -14,7 +14,10 @@ object WakeWaves {
     private const val EVERY = 0.2f
     private const val LAMBDA = 2.6f              // wavelength of the crests (m)
 
-    private class Track { val x = FloatArray(N); val y = FloatArray(N); val t = FloatArray(N); val v = FloatArray(N); var head = 0; var n = 0; var seen = 0f }
+    private class Track { val x = FloatArray(N); val y = FloatArray(N); val t = FloatArray(N); val v = FloatArray(N); var head = 0; var n = 0; var seen = 0f
+        // the box round the remembered track, widened by how far its waves can have spread (cheap reject)
+        var x0 = 0f; var x1 = 0f; var y0 = 0f; var y1 = 0f
+    }
     private val tracks = HashMap<Int, Track>()
     @Volatile var enabled = true
 
@@ -30,6 +33,10 @@ object WakeWaves {
         }
         tr.x[tr.head] = x; tr.y[tr.head] = y; tr.t[tr.head] = time; tr.v[tr.head] = abs(speed)
         tr.head = (tr.head + 1) % N; tr.n = min(N, tr.n + 1)
+        var a = Float.MAX_VALUE; var b = -Float.MAX_VALUE; var c = Float.MAX_VALUE; var e = -Float.MAX_VALUE; var vmax = 0f
+        for (k in 0 until tr.n) { val i = (tr.head + N - 1 - k) % N; a = min(a, tr.x[i]); b = max(b, tr.x[i]); c = min(c, tr.y[i]); e = max(e, tr.y[i]); vmax = max(vmax, tr.v[i]) }
+        val reach = max(1.2f, vmax / 3f) * 10f + 4f * LAMBDA
+        tr.x0 = a - reach; tr.x1 = b + reach; tr.y0 = c - reach; tr.y1 = e + reach
     }
 
     /** forget boats not seen for a few seconds (gone, out of range) */
@@ -42,9 +49,8 @@ object WakeWaves {
         var best = 0f
         for (tr in tracks.values) {
             if (tr.n < 3) continue
-            val newest = (tr.head + N - 1) % N
-            // quick reject: the whole wake lies within ~speed x 10 s of the boat
-            if (abs(px - tr.x[newest]) > 160f || abs(py - tr.y[newest]) > 160f) continue
+            // quick reject: outside the box its waves can have reached
+            if (px < tr.x0 || px > tr.x1 || py < tr.y0 || py > tr.y1) continue
             // the nearest point of its track (projected on the segments between the remembered points): the ring sent
             // from there has reached r = cw x age, and that ring's edge is where the arm of the V passes us
             var bestR = 1e9f; var bestAge = 0f; var bestV = 0f

@@ -570,11 +570,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val cw = ((abs(d[t + 9] - 0.05f) < 0.01f && abs(d[t + 11] - 0.06f) < 0.01f) || (abs(d[t + 9] - 0.44f) < 0.004f && abs(d[t + 11] - 0.48f) < 0.004f)) && d[t] < 0f   // the old black cowl, or the Yamaha-grey one
             // the steering wheel (rim, spokes, hub, knob): its own mesh, turned with the steering
             val wh = run {
-                val cx = (d[t] + d[t + STRIDE] + d[t + 2 * STRIDE]) / 3f / Boat.KX - Driver.WHEEL_X; val cy = (d[t + 1] + d[t + STRIDE + 1] + d[t + 2 * STRIDE + 1]) / 3f / Boat.KY - Driver.WHEEL_Y
+                val cx = (d[t] + d[t + STRIDE] + d[t + 2 * STRIDE]) / 3f / Boat.KX - Driver.WHEEL_X; val cy = (d[t + 1] + d[t + STRIDE + 1] + d[t + 2 * STRIDE + 1]) / 3f / Boat.KY - Driver.WHEEL_Y_FILE
                 val cz = (d[t + 2] + d[t + STRIDE + 2] + d[t + 2 * STRIDE + 2]) / 3f - Driver.WHEEL_Z
                 val along = cx * Driver.NX + cz * Driver.NZ
                 val rx = cx - along * Driver.NX; val rz = cz - along * Driver.NZ
-                d[t] > 0f && along > -0.035f && along < 0.09f && sqrt(rx * rx + cy * cy + rz * rz) < 0.205f
+                val rr = sqrt(rx * rx + cy * cy + rz * rz)
+                // the rim, spokes and hub; and the shaft and its bezel down to the dash (they move with it)
+                d[t] > 0f && ((along > -0.035f && along < 0.09f && rr < 0.205f) || (along > -0.13f && along <= -0.035f && rr < 0.062f))
             }
             val pi = if (gl) 16 else if (cw) 17 else if (wh) 18 else {
                 val cx = (d[t] + d[t + STRIDE] + d[t + 2 * STRIDE]) / 3f; val cy = (d[t + 1] + d[t + STRIDE + 1] + d[t + 2 * STRIDE + 1]) / 3f
@@ -597,7 +599,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             when (pi) {
                 16 -> { System.arraycopy(d, t, glass, gi, tri); gi += tri }
                 17 -> { System.arraycopy(d, t, cowl, wi, tri); wi += tri }
-                18 -> { System.arraycopy(d, t, wheel, hi, tri); hi += tri }
+                18 -> {
+                    System.arraycopy(d, t, wheel, hi, tri)
+                    // to the middle of the console (Driver.WHEEL_Y)
+                    for (v in 0 until 3) wheel[hi + v * STRIDE + 1] += (Driver.WHEEL_Y - Driver.WHEEL_Y_FILE) * Boat.KY
+                    hi += tri
+                }
                 else -> {
                     System.arraycopy(d, t, body, off[pi] * tri, tri); off[pi]++
                     val sm = sums[pi]; for (v in 0 until 3) { sm[0] += d[t + v * STRIDE]; sm[1] += d[t + v * STRIDE + 1]; sm[2] += d[t + v * STRIDE + 2] }
@@ -1971,7 +1978,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // "Semplice": a tiny mirror image of the facades only (cheap shader, no ground, props or boats), every
             // third frame or when the camera moves - enough to see the houses in the canal
             val rl = reflLowTarget()
-            if (Bench.on("refl") && (camMove > 0.8f || turn > 0.03f || reflAge >= 4 || !reflValid)) {
+            if (Bench.on("refl") && (camMove > 0.5f || turn > 0.02f || reflAge >= 2 || !reflValid)) {
                 rl.bind(); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
                 drawFacadeMirror(vp, min(140f, drawDist))
                 drawSky(vp, true)
@@ -2098,7 +2105,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         p.vec3("uSunDir", sunDir); p.vec3("uSunCol", sunCol[0] * k, sunCol[1] * k, sunCol[2] * k); p.vec3("uSkyAmb", skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k)
         p.vec3("uGroundAmb", groundAmb[0] * k, groundAmb[1] * k, groundAmb[2] * k)
         p.vec3("uFogCol", fogCol[0] * k, fogCol[1] * k, fogCol[2] * k); p.vec3("uSkyZenith", zenith[0] * k, zenith[1] * k, zenith[2] * k); p.f("uFogDens", fogDens); p.f("uFogStart", fogStart); p.f("uFogEnd", fogEnd); p.f("uWet", wet); p.vec3("uCam", camX, camY, camZ); p.f("uTime", boat.time)
-        p.f("uClipZ", clipZ); p.f("uWinLit", winLit); p.f("uShopLit", if (winLit > 0f) DayCycle.shops else 0f); p.f("uNightSeed", DayCycle.nightSeed)
+        p.f("uClipZ", clipZ); p.f("uEmisK", k); p.f("uWinLit", winLit); p.f("uShopLit", if (winLit > 0f) DayCycle.shops else 0f); p.f("uNightSeed", DayCycle.nightSeed)
         glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); p.i("uShadow", 2)
         glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, boatShadow.tex); p.i("uShadowB", 9)
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[0]); p.i("uAlb", 3)
@@ -2648,8 +2655,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             d.want(looks[id] ?: "")
             var f = Mat4.translation(s[0], s[1], s[2])
             f = Mat4.mul(f, Mat4.rotZ(s[3])); f = Mat4.mul(f, Mat4.rotY(-s[4])); f = Mat4.mul(f, Mat4.rotX(s[5]))
-            d.update(f, 0f, 0f, 0.12f, dt)
-            if (d.ready && sphereVisible(s[0], s[1], 1f, 3f))
+            val seen = sphereVisible(s[0], s[1], 1f, 3f)
+            d.update(f, 0f, 0f, 0.12f, dt, visible = seen)
+            if (d.ready && seen)
                 d.draw(vp, false, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
         }
     }

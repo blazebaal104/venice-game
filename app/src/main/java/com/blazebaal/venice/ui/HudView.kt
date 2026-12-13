@@ -412,19 +412,28 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     /** online: which room, how many, the code to invite more (private rooms) - under the place and clock */
+    /** online: a small square to the right of the place/weather box - two figures, how many are in the room, a dot
+     *  (green connected, yellow connecting). The room's name and code are in the pause menu (ONLINE · INVITA) */
     private fun drawOnlineChip() {
         val O = com.blazebaal.venice.core.net.Online
         if (!Settings.online || O.room.isEmpty()) return
-        val code = com.blazebaal.venice.online.Lobby.codeOf(O.room)
-        val txt = (if (O.isPrivate) "STANZA $code" else "LAGUNA PUBBLICA " + O.room.removePrefix("laguna-")) + "  ·  " +
-            (if (O.players > 0) "${O.players} ${if (O.players == 1) "GIOCATORE" else "GIOCATORI"}" else "MI COLLEGO…")
-        val w = ink.width(txt, 9f, spacing = 0.1f) + 34 * s
-        val cx = width / 2f; val top = margin + 54 * s
-        val r = RectF(cx - w / 2, top, cx + w / 2, top + 22 * s)
-        ink.glass(r, 11 * s)
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = if (O.players > 0) Color.rgb(80, 220, 120) else Theme.YELLOW
-        c.drawCircle(r.left + 12 * s, r.centerY(), 3.5f * s, ink.fill)
-        ink.label(txt, r.left + 22 * s, r.top + 15 * s, 9f, Theme.TEXT, spacing = 0.1f)
+        val cx = width / 2f
+        val w = max(190 * s, ink.width(placeName, 10f, spacing = 0.12f) + 40 * s)
+        val left = cx + w / 2 + 8 * s
+        val r = RectF(left, margin, left + 48 * s, margin + 48 * s)
+        ink.glass(r, 14 * s)
+        val on = O.players > 0
+        // two figures, the one behind a little smaller and dimmer
+        ink.fill.style = Paint.Style.FILL
+        ink.fill.color = Color.argb(150, Color.red(Theme.TEXT), Color.green(Theme.TEXT), Color.blue(Theme.TEXT))
+        c.drawCircle(r.centerX() + 6 * s, r.top + 13 * s, 3.6f * s, ink.fill)
+        c.drawArc(RectF(r.centerX() + 0.5f * s, r.top + 18 * s, r.centerX() + 11.5f * s, r.top + 30 * s), 180f, 180f, true, ink.fill)
+        ink.fill.color = Theme.TEXT
+        c.drawCircle(r.centerX() - 3 * s, r.top + 14 * s, 4.4f * s, ink.fill)
+        c.drawArc(RectF(r.centerX() - 10 * s, r.top + 20 * s, r.centerX() + 4 * s, r.top + 33 * s), 180f, 180f, true, ink.fill)
+        ink.label(if (on) "${O.players}" else "…", r.centerX(), r.top + 43 * s, 10f, Theme.TEXT, Paint.Align.CENTER, face = Theme.black)
+        ink.fill.color = if (on) Color.rgb(80, 220, 120) else Theme.YELLOW
+        c.drawCircle(r.right - 8 * s, r.top + 8 * s, 3.2f * s, ink.fill)
     }
 
     private val PLAYER = Color.rgb(64, 214, 255)
