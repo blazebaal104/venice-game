@@ -237,10 +237,13 @@ class ChrData(val id: String) {
                             ((neck[2] - pelvis[2]) / max(0.1f, dNeck[2] - dPelvis[2])).coerceIn(0.85f, 1.2f))
                     }
                     val moved = transplant(c, donor, p, floatArrayOf(0f, 0f, anchor),
-                        floatArrayOf(0f, 0f, dAnchor), floatArrayOf(sx, sx, sz))
+                        floatArrayOf(0f, 0f, dAnchor),
+                        if (p.kind == SHOES) floatArrayOf(1f, 1f, 1f) else floatArrayOf(sx, sx, sz))
                     moved.garment = true
+                    if (p.kind == SHOES && skinBody != null) fitShoesToFeet(c, skinBody, moved)
+                    if (p.kind == TOP) lengthenTop(c, moved, pelvis[2])
                     // slot layering: tops sit outside bottoms at the waist
-                    body?.conform(c, moved, when (p.kind) { SHOES -> 0.009f; BOTTOM -> 0.015f; TOP -> 0.032f; else -> 0.026f }, neck[2])
+                    body?.conform(c, moved, when (p.kind) { SHOES -> 0.012f; BOTTOM -> 0.024f; TOP -> 0.028f; else -> 0.026f }, neck[2])
                     c.parts.add(moved); copyBitmaps(donor, c, moved)
                     worn.add(moved)
                 }
@@ -251,10 +254,15 @@ class ChrData(val id: String) {
             // waist layering: drop bottom-garment triangles a top covers, else hems and
             // waistbands intersect in jagged patches
             val tops = worn.filter { it.kind == TOP }
+            // only the waistband's top band may drop: deeper cuts a hole in the jeans
+            // front that shows the top behind it as a centre flap (round-4 audit)
             if (tops.isNotEmpty()) for (b in worn.filter { it.kind == BOTTOM })
-                hideCoveredSkin(c, b, tops, neck[2], pelvis[2] - 0.05f)
+                hideCoveredSkin(c, b, tops, neck[2], pelvis[2] + 0.08f)
             if (body != null && skinBody != null && worn.isNotEmpty()) {
-                hideCoveredSkin(c, skinBody, worn, neck[2])
+                // closed shoes hide the whole foot, else toes poke through the toe box
+                val closedShoe = shoeGarment != null &&
+                    shoeGarment.id !in listOf("fab_flipflops", "fab_flats")
+                hideCoveredSkin(c, skinBody, worn, neck[2], hideFeet = closedShoe)
                 // the face part extends over neck/upper chest/shoulders: unhidden, it put a
                 // skin trapezoid through every top's chest
                 c.parts.firstOrNull { it.kind == SKIN_FACE }?.let { hideCoveredSkin(c, it, worn, neck[2]) }
@@ -268,6 +276,77 @@ class ChrData(val id: String) {
             val a = restPos(base, joint); val b = restPos(donor, joint)
             if (a == null || b == null || abs(b[0]) < 0.03f) return 1f
             return (abs(a[0]) / abs(b[0])).coerceIn(0.8f, 1.25f)
+        }
+
+        /** Scale each shoe to the wearer's foot (width about the foot centre, length about
+         *  the heel, a little toe room). Donor shoes were short on longer-footed presets:
+         *  toes poked through almost every closed shoe (round-4 audit). */
+        private fun fitShoesToFeet(c: ChrData, skin: Part, shoe: Part) {
+            for (side in listOf("_l", "_r")) {
+                var fx0 = Float.MAX_VALUE; var fx1 = -Float.MAX_VALUE
+                var fy0 = Float.MAX_VALUE; var fy1 = -Float.MAX_VALUE
+                for (v in 0 until skin.nVerts) {
+                    val jn = c.joints[dominantJoint(skin, v)].name
+                    if (!jn.endsWith(side) || ("foot" !in jn && "ball" !in jn)) continue
+                    val o = v * 32
+                    fx0 = min(fx0, skin.verts.getFloat(o)); fx1 = max(fx1, skin.verts.getFloat(o))
+                    fy0 = min(fy0, skin.verts.getFloat(o + 4)); fy1 = max(fy1, skin.verts.getFloat(o + 4))
+                }
+                if (fx1 <= fx0) continue
+                val neg = fx0 + fx1 < 0f
+                var sx0 = Float.MAX_VALUE; var sx1 = -Float.MAX_VALUE
+                var sy0 = Float.MAX_VALUE; var sy1 = -Float.MAX_VALUE
+                for (v in 0 until shoe.nVerts) {
+                    val o = v * 32; val x = shoe.verts.getFloat(o)
+                    if ((x < 0f) != neg) continue
+                    sx0 = min(sx0, x); sx1 = max(sx1, x)
+                    sy0 = min(sy0, shoe.verts.getFloat(o + 4)); sy1 = max(sy1, shoe.verts.getFloat(o + 4))
+                }
+                if (sx1 <= sx0) continue
+                val kx = ((fx1 - fx0 + 0.024f) / max(0.01f, sx1 - sx0)).coerceIn(0.85f, 1.35f)
+                val ky = ((fy1 - fy0 + 0.03f) / max(0.01f, sy1 - sy0)).coerceIn(0.85f, 1.4f)
+                for (v in 0 until shoe.nVerts) {
+                    val o = v * 32; val x = shoe.verts.getFloat(o)
+                    if ((x < 0f) != neg) continue
+                    shoe.verts.putFloat(o, (fx0 + fx1) / 2 + (x - (sx0 + sx1) / 2) * kx)
+                    shoe.verts.putFloat(o + 4, fy1 + 0.008f + (shoe.verts.getFloat(o + 4) - sy1) * ky)
+                }
+            }
+        }
+
+        /** Long-torso presets left top hems above the waistband (grey/white bands, pointed
+         *  centre flap): stretch the lower top so the hem reaches below the pelvis, level
+         *  it, and pin hem verts to the pelvis joint so thigh weights can't drag it down. */
+        private fun lengthenTop(c: ChrData, p: Part, pelvisZ: Float) {
+            val zs = ArrayList<Float>()
+            for (v in 0 until p.nVerts)
+                if (regionOf(c.joints[dominantJoint(p, v)].name) == REG_TORSO)
+                    zs.add(p.verts.getFloat(v * 32 + 8))
+            if (zs.isEmpty()) return
+            zs.sort()
+            val hem = zs[(zs.size * 0.04f).toInt().coerceIn(0, zs.size - 1)]
+            val target = pelvisZ - 0.045f
+            val ext = if (hem > target) min(0.13f, hem - target) else 0f
+            val ramp0 = pelvisZ + 0.18f
+            val pelvisIdx = c.joint("pelvis")
+            for (v in 0 until p.nVerts) {
+                val o = v * 32
+                var z = p.verts.getFloat(o + 8)
+                if (ext > 0f) {
+                    val f = ((ramp0 - z) / max(0.05f, ramp0 - hem)).coerceIn(0f, 1f)
+                    z -= ext * f
+                }
+                if (abs(p.verts.getFloat(o)) < 0.26f) {
+                    z = max(z, pelvisZ - 0.02f)
+                    if (pelvisIdx >= 0 && z < pelvisZ + 0.06f) {
+                        for (k in 0 until 4) {
+                            p.verts.put(o + 24 + k, pelvisIdx.toByte())
+                            p.verts.put(o + 28 + k, if (k == 0) 255.toByte() else 0)
+                        }
+                    }
+                }
+                p.verts.putFloat(o + 8, z)
+            }
         }
 
         // body regions for garment conforming / skin hiding: a sleeve answers to its arm, a trouser
@@ -371,6 +450,41 @@ class ChrData(val id: String) {
                     p.verts.putFloat(o + 4, p.verts.getFloat(o + 4) + push[v * 3 + 1])
                     p.verts.putFloat(o + 8, p.verts.getFloat(o + 8) + push[v * 3 + 2])
                 }
+                // level hem/cuff edges: boundary verts sawtooth in z after decimation +
+                // conform ("ripped" edges). Boundary z only — full smoothing shrinks cloth.
+                if (p.kind != SHOES) {
+                    val edgeCount = HashMap<Long, Int>()
+                    var t = 0
+                    while (t + 2 < idx.size) {
+                        for (k in 0 until 3) {
+                            val a = idx[t + k]; val b = idx[t + (k + 1) % 3]
+                            val key = (min(a, b).toLong() shl 32) or max(a, b).toLong()
+                            edgeCount[key] = (edgeCount[key] ?: 0) + 1
+                        }
+                        t += 3
+                    }
+                    val boundary = BooleanArray(p.nVerts)
+                    for ((key, n) in edgeCount) if (n == 1) {
+                        boundary[(key shr 32).toInt()] = true
+                        boundary[(key and 0xffffffffL).toInt()] = true
+                    }
+                    val acc = FloatArray(p.nVerts); val cnt = IntArray(p.nVerts)
+                    t = 0
+                    while (t + 2 < idx.size) {
+                        for (k in 0 until 3) {
+                            val a = idx[t + k]
+                            for (m in 0 until 3) if (m != k) {
+                                acc[a] += p.verts.getFloat(idx[t + m] * 32 + 8); cnt[a]++
+                            }
+                        }
+                        t += 3
+                    }
+                    for (v in 0 until p.nVerts) if (boundary[v] && cnt[v] > 0) {
+                        val o = v * 32 + 8
+                        p.verts.putFloat(o, p.verts.getFloat(o) +
+                            (acc[v] / cnt[v] - p.verts.getFloat(o)) * 0.25f)
+                    }
+                }
             }
             companion object { const val CELL = 0.05f }
         }
@@ -382,7 +496,8 @@ class ChrData(val id: String) {
          *  at garment edges. Hands are never hidden; feet only by shoes; on the face part
          *  head/neck_02 verts are protected (its spine_04/clavicle chest/shoulder verts
          *  must hide). Mirrors tools/characters/look_preview.assemble_fixed. */
-        fun hideCoveredSkin(c: ChrData, skin: Part, garments: List<Part>, neckZ: Float, minZ: Float = -1f) {
+        fun hideCoveredSkin(c: ChrData, skin: Part, garments: List<Part>, neckZ: Float, minZ: Float = -1f,
+                            hideFeet: Boolean = false) {
             // garment triangles, gridded by centroid
             val cell = 0.10f
             fun key(x: Float, y: Float, z: Float): Long {
@@ -454,12 +569,14 @@ class ChrData(val id: String) {
                 if ("hand" in jn || "thumb" in jn || "index" in jn || "middle" in jn ||
                     "ring" in jn || "pinky" in jn) continue
                 if (skin.kind == SKIN_FACE && (jn == "head" || jn == "neck_02")) continue
-                hidden[v] = pos[v * 3 + 2] >= minZ && covered(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], nx, ny, nz, footV[v], tMin)
+                hidden[v] = (hideFeet && footV[v]) || (pos[v * 3 + 2] >= minZ &&
+                    covered(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], nx, ny, nz, footV[v], tMin))
             }
             val idx = skin.indexList()
-            // erode the hidden set: keep a margin band of skin under garment edges,
-            // else dropped triangles leave sawtooth/ripped hems and cuffs
-            repeat(2) {
+            // erode the hidden set one ring: keep a margin band of skin under garment
+            // edges, else dropped triangles leave sawtooth/ripped hems and cuffs.
+            // (Two rings left skin bands/specks poking out at hems and shins.)
+            repeat(1) {
                 val frac = FloatArray(skin.nVerts); val cnt = IntArray(skin.nVerts)
                 var tt2 = 0
                 while (tt2 + 2 < idx.size) {
@@ -469,7 +586,7 @@ class ChrData(val id: String) {
                     tt2 += 3
                 }
                 for (v in 0 until skin.nVerts)
-                    if (hidden[v] && frac[v] / max(1, cnt[v]) <= 0.65f) hidden[v] = false
+                    if (hidden[v] && frac[v] / max(1, cnt[v]) <= 0.5f) hidden[v] = false
             }
             val kept = ArrayList<Int>(idx.size)
             var t = 0

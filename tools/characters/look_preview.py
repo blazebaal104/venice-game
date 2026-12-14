@@ -82,6 +82,14 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
     sjnt = [c['joints'][i][0] for i in skin['v']['j'][np.arange(len(spos)), np.argmax(skin['v']['w'], axis=1)]]
     sreg = np.array([region_of(j) for j in sjnt])
     trees = {r: (np.where(sreg == r)[0], cKDTree(spos[sreg == r])) for r in set(sreg)}
+    # wearer foot extents per side, for scaling shoes to the foot that is actually in them
+    # (donor shoes were short on Celeste/Walter: toes poked through almost every closed shoe)
+    foot_ext = {}
+    for side in ('_l', '_r'):
+        sel = np.array([('foot' in j or 'ball' in j) and j.endswith(side) for j in sjnt])
+        if sel.any():
+            fp = spos[sel]
+            foot_ext[side] = (fp[:, 0].min(), fp[:, 0].max(), fp[:, 1].min(), fp[:, 1].max())
     cover_parts = []
     for gid, d in donors:
         dpelvis, dneck = rest(d, 'pelvis'), rest(d, 'neck_01')
@@ -93,7 +101,21 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             joint = 'thigh_l' if p['kind'] == BOTTOM else 'upperarm_l'
             a, b = rest(c, joint), rest(d, joint)
             sx = float(np.clip(abs(a[0]) / abs(b[0]), 0.85 if p['kind'] in (TOP, OUTFIT) else 0.9, 1.3)) if b is not None and abs(b[0]) > 0.03 else 1.0
-            pos[:, 0] *= sx; pos[:, 1] *= sx
+            if p['kind'] == SHOES and foot_ext:
+                # scale each shoe to the wearer's foot: width about the foot centre,
+                # length about the heel, with a little toe room
+                for side, (fx0, fx1, fy0, fy1) in foot_ext.items():
+                    sel = (pos[:, 0] < 0) if (fx0 + fx1) < 0 else (pos[:, 0] >= 0)
+                    if not sel.any(): continue
+                    sp = pos[sel]
+                    sw = max(0.01, sp[:, 0].max() - sp[:, 0].min())
+                    sl = max(0.01, sp[:, 1].max() - sp[:, 1].min())
+                    kx = float(np.clip((fx1 - fx0 + 0.024) / sw, 0.85, 1.35))
+                    ky = float(np.clip((fy1 - fy0 + 0.03) / sl, 0.85, 1.4))
+                    pos[sel, 0] = (fx0 + fx1) / 2 + (sp[:, 0] - (sp[:, 0].min() + sp[:, 0].max()) / 2) * kx
+                    pos[sel, 1] = fy1 + 0.008 + (sp[:, 1] - sp[:, 1].max()) * ky
+            else:
+                pos[:, 0] *= sx; pos[:, 1] *= sx
             # anchored z: tops hang from the neck, bottoms from the pelvis, shoes stay on the ground
             if p['kind'] == TOP or (p['kind'] == OUTFIT):
                 sz = float(np.clip((neck[2] - pelvis[2]) / max(0.1, dneck[2] - dpelvis[2]), 0.85, 1.2))
@@ -101,13 +123,39 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             elif p['kind'] == BOTTOM:
                 sz = float(np.clip(pelvis[2] / max(0.1, dpelvis[2]), 0.85, 1.2))
                 pos[:, 2] = pelvis[2] + (pos[:, 2] - dpelvis[2]) * sz
+            if p['kind'] == TOP:
+                # long-torso presets left the hem above the waistband, showing grey/white
+                # waistband bands and a pointed hem flap: stretch the lower top so its hem
+                # always reaches below the pelvis, ramping from mid-torso
+                gj0 = [d['joints'][i][0] for i in p['v']['j'][np.arange(len(pos)), np.argmax(p['v']['w'], axis=1)]]
+                torso = np.array([region_of(j) == 'torso' for j in gj0])
+                if torso.any():
+                    hem = np.percentile(pos[torso, 2], 4)
+                    target_hem = pelvis[2] - 0.045
+                    if hem > target_hem:
+                        ext = min(0.13, hem - target_hem)
+                        ramp0 = pelvis[2] + 0.18
+                        f = np.clip((ramp0 - pos[:, 2]) / max(0.05, ramp0 - hem), 0, 1)
+                        pos[:, 2] -= ext * f
+                    # level the hem: donor hems dip in a point at front centre while the
+                    # sides tuck behind the waistband, leaving a loincloth flap
+                    hem_band = np.abs(pos[:, 0]) < 0.26
+                    pos[hem_band, 2] = np.maximum(pos[hem_band, 2], pelvis[2] - 0.02)
+                    # hem verts weighted to the thighs get dragged down in pose into a
+                    # centre flap; pin the hem band to the pelvis joint
+                    pelvis_idx = [i for i, (nm, _, _) in enumerate(d['joints']) if nm == 'pelvis']
+                    if pelvis_idx:
+                        pin = hem_band & (pos[:, 2] < pelvis[2] + 0.06)
+                        p['v']['j'][pin] = pelvis_idx[0]
+                        p['v']['w'][pin] = 0
+                        p['v']['w'][pin, 0] = 255
             # conform: push verts out to a clearance shell around the wearer's body
             gnrm = p['v']['n'][:, :3].astype(np.float64) / 127.0
             gjnt = [d['joints'][i][0] for i in p['v']['j'][np.arange(len(pos)), np.argmax(p['v']['w'], axis=1)]]
             greg = np.array([region_of(j) for j in gjnt])
             # slot layering: tops sit OUTSIDE bottoms at the waist (same clearance made
             # shirt hems and waistbands intersect in jagged patches)
-            target = {SHOES: 0.009, BOTTOM: 0.015, TOP: 0.032}.get(p['kind'], 0.026)
+            target = {SHOES: 0.012, BOTTOM: 0.024, TOP: 0.028}.get(p['kind'], 0.026)
             pushv = np.zeros_like(pos)
             for r, (idx_all, tree) in trees.items():
                 sel = np.where(greg == r)[0]
@@ -133,6 +181,27 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                             np.add.at(acc, tri[:, k], pushv[tri[:, m]]); np.add.at(cnt, tri[:, k], 1)
                 pushv = pushv * 0.5 + (acc / np.maximum(cnt, 1)[:, None]) * 0.5
             pos = pos + pushv
+            # Level hem/cuff edges: decimation + conform left boundary verts sawtoothed
+            # in z ("ripped" edges, round-3 audit). Smooth ONLY boundary z toward the
+            # neighbour average — full Laplacian shrank the garment onto the skin.
+            if p['kind'] != SHOES:
+                edges = {}
+                for t_ in tri:
+                    for k in range(3):
+                        e = tuple(sorted((int(t_[k]), int(t_[(k + 1) % 3]))))
+                        edges[e] = edges.get(e, 0) + 1
+                boundary = np.zeros(len(pos), bool)
+                for (u_, v_), n_ in edges.items():
+                    if n_ == 1:
+                        boundary[u_] = boundary[v_] = True
+                for _ in range(1):
+                    acc = np.zeros(len(pos)); cnt = np.zeros(len(pos))
+                    for k in range(3):
+                        for m in range(3):
+                            if m != k:
+                                np.add.at(acc, tri[:, k], pos[tri[:, m], 2]); np.add.at(cnt, tri[:, k], 1)
+                    avg = acc / np.maximum(cnt, 1)
+                    pos[boundary, 2] += (avg[boundary] - pos[boundary, 2]) * 0.25
             p['v']['p'] = pos.astype(np.float32)
             p['garment'] = gid
             c['parts'].append(p)
@@ -153,7 +222,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             cand = tree.query_ball_point(cent, 0.10)
             drop = np.zeros(len(tri), bool)
             for i, js in enumerate(cand):
-                if not js or cent[i, 2] < pelvis[2] - 0.05: continue
+                if not js or cent[i, 2] < pelvis[2] + 0.08: continue
                 tri_t = tt[js]; e1 = tri_t[:,1]-tri_t[:,0]; e2 = tri_t[:,2]-tri_t[:,0]
                 pv = np.cross(cn[i], e2); det = np.einsum('ij,ij->i', e1, pv)
                 ok = np.abs(det) > 1e-9
@@ -221,20 +290,27 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             extremity = np.array([any(t in j for t in ('hand', 'finger', 'thumb', 'index', 'middle', 'ring', 'pinky')) for j in jnames])
             foot = np.array([any(t in j for t in ('foot', 'ball')) for j in jnames])
             hidden = covered(spos2, snrm2, foot, -0.05 if skin_part['kind'] == 1 else -0.02) & ~extremity
+            # closed shoes: hide the whole foot, else toes poke through the toe box on
+            # longer-footed presets no matter the clearance. Open shoes keep their toes.
+            closed_shoe = any(q['kind'] == SHOES and q.get('garment') not in
+                              ('fab_flipflops', 'fab_flats') for q in cover_parts)
+            if closed_shoe:
+                hidden |= foot
             if skin_part['kind'] == 1:
                 # face part also carries chest/shoulders (spine_04/clavicle verts):
                 # those must hide under tops; only head/neck_02 verts are protected
                 hidden &= ~np.isin(jnames, ['head', 'neck_02'])
             tri = skin_part['idx'].reshape(-1, 3)
             # erode the hidden set one ring: keep a margin band of skin under garment
-            # edges, else dropped triangles leave sawtooth/ripped hems and cuffs
-            for _ in range(2):
+            # edges, else dropped triangles leave sawtooth/ripped hems and cuffs.
+            # (Two rings left skin bands/specks poking out at hems and shins.)
+            for _ in range(1):
                 hn = hidden[tri].sum(axis=1)
                 frac = np.zeros(len(hidden)); cnt = np.zeros(len(hidden))
                 for k in range(3):
                     np.add.at(frac, tri[:, k], hn - hidden[tri[:, k]])
                     np.add.at(cnt, tri[:, k], 2)
-                hidden = hidden & (frac / np.maximum(cnt, 1) > 0.65)
+                hidden = hidden & (frac / np.maximum(cnt, 1) > 0.5)
             cent = spos2[tri].mean(axis=1)
             cnrm = snrm2[tri].mean(axis=1)
             cnrm /= np.maximum(1e-6, np.linalg.norm(cnrm, axis=1, keepdims=True))

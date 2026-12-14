@@ -48,9 +48,9 @@ def main():
         if slot == 'top':
             kw = dict(top=gid, bottom='fab_jeans')
         elif slot == 'bottom':
-            kw = dict(top='fab_hoodie', bottom=gid)
+            kw = dict(top='fab_crewneck', bottom=gid)
         elif slot == 'shoes':
-            kw = dict(top='fab_hoodie', bottom='fab_jeans', shoes=gid)
+            kw = dict(top='fab_crewneck', bottom='fab_jeans', shoes=gid)
         else:
             kw = dict(top=gid)
         shot(gid, preset, slot, **kw)
@@ -61,18 +61,18 @@ def main():
                 shot('%s_%s' % (kind, tex[:-4]), donor, 'head')
     # procedural styles: a representative real garment of that type
     for i, gid in enumerate(['fab_crewneck', 'fab_tank_khaos', 'fab_tshirt_lngcuf',
-                             'fab_hoodie', 'fab_shirt_02', 'fab_shirt_03']):
+                             'fab_tshirt_lngcuf', 'fab_shirt_02', 'fab_shirt_03']):
         shot('style_top_%d' % i, 'mhp_walter', 'top', top=gid, bottom='fab_jeans')
     for i, gid in enumerate(['fab_shorts', 'fab_arcj_shorts', 'fab_jeans',
                              'fab_yoga_full', 'fab_casual_f']):
         if i == 4:
             shot('style_bottom_4', 'mhp_celeste', 'bottom', top='fab_casual_f')
         else:
-            shot('style_bottom_%d' % i, 'mhp_walter', 'bottom', top='fab_hoodie', bottom=gid)
+            shot('style_bottom_%d' % i, 'mhp_walter', 'bottom', top='fab_crewneck', bottom=gid)
     for i, gid in enumerate(['fab_sneakers_casual', 'fab_oxfords', 'fab_boots', 'fab_flipflops']):
         shot('style_shoes_%d' % i, 'mhp_walter', 'shoes',
-             top='fab_hoodie', bottom='fab_jeans', shoes=gid)
-    shot('style_shoes_4', 'mhp_walter', 'shoes', top='fab_hoodie', bottom='fab_jeans')
+             top='fab_crewneck', bottom='fab_jeans', shoes=gid)
+    shot('style_shoes_4', 'mhp_walter', 'shoes', top='fab_crewneck', bottom='fab_jeans')
 
 
 if __name__ == '__main__':
