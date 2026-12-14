@@ -210,7 +210,10 @@ class ChrData(val id: String) {
                 if (g == null) return
                 val donor = cached(ctx, "${g.asset}|$halfTextures", "characters/${g.asset}", g.id, halfTextures)
                 val sx = widthRatio(c, donor, if (g.slot == "bottom") "thigh_l" else "upperarm_l")
-                val sz = if (donor.bbox[5] > 0.5f) (c.bbox[5] / donor.bbox[5]).coerceIn(0.8f, 1.25f) else 1f
+                // height fit from the skeleton (head joint), not the garment bbox: a top's bbox
+                // tops out at the neck and a bottom's at the waist, so bbox ratio would stretch both
+                val donorHead = restPos(donor, "head")?.get(2) ?: 0f
+                val sz = if (donorHead > 0.5f) (head[2] / donorHead).coerceIn(0.8f, 1.25f) else 1f
                 for (p in donor.parts) {
                     if (p.kind != TOP && p.kind != BOTTOM && p.kind != SHOES && p.kind != OUTFIT) continue
                     val moved = transplant(c, donor, p, floatArrayOf(0f, 0f, 0f), floatArrayOf(0f, 0f, 0f), floatArrayOf(sx, sx, sz))

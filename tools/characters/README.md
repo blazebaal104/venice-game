@@ -28,3 +28,10 @@ People for the game (character creator now, the boat's driver and NPCs next), as
 
 The sources (Rocketbox library, MetaHuman exports, free clothing packs) live outside the repo, on the W: drive
 (`W:\GTACTV_Characters`).
+- `fab_export/` - the Fab MetaHuman clothing packs in MyProject 5.9: `export_fab.py` runs headless in
+  UnrealEditor-Cmd (`-EnablePlugins="PythonScriptPlugin,GLTFExporter"`, no project changes) and exports
+  each garment mesh (unskinned static meshes in body space; the CombinedSkelMesh assets are body-only)
+  plus material parameters and AO/mask/diffuse textures; `skin_garments.py` then skins them VM-side by
+  region-aware weight transfer from the matching body mesh and composes diffuse textures from the
+  material mask/colour parameters. 48 garments baked 2026-12-14, each modelled on one medium body
+  shape (mostly m_med_nrw; crop/yoga/flats/casual_f on f_med_nrw) and fitted at load time.

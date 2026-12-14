@@ -1,0 +1,685 @@
+[
+ {
+  "id": "fab_arcj_shorts",
+  "label": "Shorts ARCJ · Fab",
+  "slot": "bottom",
+  "asset": "wardrobe/fab_arcj_shorts.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/ARCJ_SHORTS/Materials/ARCJ_SHORTS.ARCJ_SHORTS"
+  ],
+  "skipped": [],
+  "verts": 6032,
+  "bytes": 169223
+ },
+ {
+  "id": "fab_boots",
+  "label": "Stivali · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_boots.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Boots/Materials/Boots/M_shs_boots.M_shs_boots"
+  ],
+  "skipped": [],
+  "verts": 2389,
+  "bytes": 63709
+ },
+ {
+  "id": "fab_cargo",
+  "label": "Pantaloni cargo · Fab",
+  "slot": "bottom",
+  "asset": "wardrobe/fab_cargo.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Cargopants/Materials/Cargopants/M_btm_cargopants.M_btm_cargopants"
+  ],
+  "skipped": [],
+  "verts": 1790,
+  "bytes": 50757
+ },
+ {
+  "id": "fab_casual_f",
+  "label": "Outfit casual donna · Fab",
+  "slot": "outfit",
+  "asset": "wardrobe/fab_casual_f.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Casual_F_Outfit/Materials/MI_F_Casual_Shirt.MI_F_Casual_Shirt",
+   "/Game/Fab/MetaHuman/Casual_F_Outfit/Materials/MI_F_Casual_Pant.MI_F_Casual_Pant"
+  ],
+  "skipped": [],
+  "verts": 12270,
+  "bytes": 355649
+ },
+ {
+  "id": "fab_casual_m",
+  "label": "Outfit casual uomo · Fab",
+  "slot": "outfit",
+  "asset": "wardrobe/fab_casual_m.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Casual_M_Outfit/Materials/MI_M_Casual_Shirt.MI_M_Casual_Shirt",
+   "/Game/Fab/MetaHuman/Casual_M_Outfit/Materials/MI_M_Casual_Pant.MI_M_Casual_Pant"
+  ],
+  "skipped": [],
+  "verts": 16333,
+  "bytes": 476011
+ },
+ {
+  "id": "fab_crew_tee",
+  "label": "T-shirt girocollo · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_crew_tee.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Crew_Neck_T-Shirt/Material/MI_Fabric_valvet_01.MI_Fabric_valvet_01"
+  ],
+  "skipped": [],
+  "verts": 5919,
+  "bytes": 173711
+ },
+ {
+  "id": "fab_crewneck",
+  "label": "Maglietta girocollo · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_crewneck.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_Crewneckt/Materials/Crewneckt/Male/M_m_top_crewneckt_nrm.M_m_top_crewneckt_nrm"
+  ],
+  "skipped": [],
+  "verts": 1225,
+  "bytes": 38382
+ },
+ {
+  "id": "fab_crewneck_tk",
+  "label": "Maglietta girocollo spessa · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_crewneck_tk.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_CrewnecktTk/Materials/CrewnecktT/Male/M_m_top_crewnecktT_nrm.M_m_top_crewnecktT_nrm"
+  ],
+  "skipped": [],
+  "verts": 1023,
+  "bytes": 32490
+ },
+ {
+  "id": "fab_crop_3q",
+  "label": "Crop 3/4 · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_crop_3q.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TCrop3QSlv/Materials/M_f_TCrop3QSlv.M_f_TCrop3QSlv"
+  ],
+  "skipped": [],
+  "verts": 874,
+  "bytes": 26854
+ },
+ {
+  "id": "fab_crop_lng",
+  "label": "Crop lungo · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_crop_lng.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TCropLngSlv/Materials/M_f_TCropLngSlv.M_f_TCropLngSlv"
+  ],
+  "skipped": [],
+  "verts": 921,
+  "bytes": 28730
+ },
+ {
+  "id": "fab_crop_lngcuf",
+  "label": "Crop maniche lunghe · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_crop_lngcuf.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TCropLngCufSlv/Materials/M_f_TCropLngCufSlv.M_f_TCropLngCufSlv"
+  ],
+  "skipped": [],
+  "verts": 1032,
+  "bytes": 31830
+ },
+ {
+  "id": "fab_crop_pushcuf",
+  "label": "Crop manica arricciata · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_crop_pushcuf.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TCropPushCufSlv/Materials/M_f_TCropPushCufSlv.M_f_TCropPushCufSlv"
+  ],
+  "skipped": [],
+  "verts": 1154,
+  "bytes": 35233
+ },
+ {
+  "id": "fab_flats",
+  "label": "Ballerine · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_flats.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Flats/Materials/Flats/M_shs_flats.M_shs_flats"
+  ],
+  "skipped": [],
+  "verts": 1054,
+  "bytes": 30347
+ },
+ {
+  "id": "fab_flipflops",
+  "label": "Infradito · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_flipflops.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Flipflops/Materials/Flipflops/M_shs_flipflops.M_shs_flipflops"
+  ],
+  "skipped": [],
+  "verts": 713,
+  "bytes": 21717
+ },
+ {
+  "id": "fab_half_outfit",
+  "label": "Maglietta e jeans · Fab",
+  "slot": "outfit",
+  "asset": "wardrobe/fab_half_outfit.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Half_TshirtAndJean/Materials/MI_Half_TShirtORM.MI_Half_TShirtORM",
+   "/Game/Fab/MetaHuman/Half_TshirtAndJean/Materials/MI_HJeanORM.MI_HJeanORM"
+  ],
+  "skipped": [],
+  "verts": 19264,
+  "bytes": 501572
+ },
+ {
+  "id": "fab_hightop",
+  "label": "Sneakers alte · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_hightop.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Hightop/Materials/Hightops/M_shs_hightops.M_shs_hightops"
+  ],
+  "skipped": [],
+  "verts": 2634,
+  "bytes": 70382
+ },
+ {
+  "id": "fab_hoodie",
+  "label": "Felpa con cappuccio · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_hoodie.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Hoodie/Materials/Hoodie/M_top_hoodie.M_top_hoodie"
+  ],
+  "skipped": [],
+  "verts": 1666,
+  "bytes": 52512
+ },
+ {
+  "id": "fab_jeans",
+  "label": "Jeans · Fab",
+  "slot": "bottom",
+  "asset": "wardrobe/fab_jeans.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Jeans/Materials/Jeans/M_btm_jeans_nrm.M_btm_jeans_nrm"
+  ],
+  "skipped": [],
+  "verts": 1390,
+  "bytes": 40791
+ },
+ {
+  "id": "fab_jeans_akn",
+  "label": "Jeans AKN · Fab",
+  "slot": "bottom",
+  "asset": "wardrobe/fab_jeans_akn.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Jeansakn/Materials/Jeans_slm/mth_akn_mcf/M_btm_jeansmth_slm_custom.M_btm_jeansmth_slm_custom"
+  ],
+  "skipped": [],
+  "verts": 1165,
+  "bytes": 34373
+ },
+ {
+  "id": "fab_jeans_mcf",
+  "label": "Jeans MCF · Fab",
+  "slot": "bottom",
+  "asset": "wardrobe/fab_jeans_mcf.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Jeansmcf/Materials/Jeans_slm/mth_akn_mcf/mcf/M_m_nrw_btm_jeansmcf_slm_custom.M_m_nrw_btm_jeansmcf_slm_custom"
+  ],
+  "skipped": [],
+  "verts": 1264,
+  "bytes": 35854
+ },
+ {
+  "id": "fab_jeans_slim",
+  "label": "Jeans slim · Fab",
+  "slot": "bottom",
+  "asset": "wardrobe/fab_jeans_slim.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Jeans_slm/Materials/Jeans_slm/M_btm_jeans_slm_custom.M_btm_jeans_slm_custom"
+  ],
+  "skipped": [],
+  "verts": 1190,
+  "bytes": 34391
+ },
+ {
+  "id": "fab_khaos_mdf255",
+  "label": "Outfit Khaos · Fab",
+  "slot": "outfit",
+  "asset": "wardrobe/fab_khaos_mdf255.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/KhaosMDF255/Materials/MI_KhaosMDF255_Size6.MI_KhaosMDF255_Size6"
+  ],
+  "skipped": [],
+  "verts": 8016,
+  "bytes": 306570
+ },
+ {
+  "id": "fab_loafers",
+  "label": "Mocassini · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_loafers.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Loafers/Materials/Loafers/M_shs_loafers.M_shs_loafers"
+  ],
+  "skipped": [],
+  "verts": 1098,
+  "bytes": 27259
+ },
+ {
+  "id": "fab_oxfords",
+  "label": "Scarpe Oxford · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_oxfords.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Oxfords/Materials/Oxfords/M_shs_oxfords.M_shs_oxfords"
+  ],
+  "skipped": [],
+  "verts": 1535,
+  "bytes": 38994
+ },
+ {
+  "id": "fab_running",
+  "label": "Scarpe da corsa · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_running.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Runningshoes/Materials/RunningShoes/M_shs_runningshoes.M_shs_runningshoes"
+  ],
+  "skipped": [],
+  "verts": 2250,
+  "bytes": 59457
+ },
+ {
+  "id": "fab_shirt_02",
+  "label": "Camicia 02 · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_shirt_02.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Shirt_02/Materials/MI_Shirt_02.MI_Shirt_02"
+  ],
+  "skipped": [],
+  "verts": 1260,
+  "bytes": 38647
+ },
+ {
+  "id": "fab_shirt_03",
+  "label": "Camicia 03 · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_shirt_03.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Shirt_03/Materials/MI_Shirt_03.MI_Shirt_03"
+  ],
+  "skipped": [],
+  "verts": 1439,
+  "bytes": 47473
+ },
+ {
+  "id": "fab_shirt_05",
+  "label": "Camicia 05 · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_shirt_05.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Shirt_05/Materials/MI_Shirt_05.MI_Shirt_05"
+  ],
+  "skipped": [],
+  "verts": 1193,
+  "bytes": 36309
+ },
+ {
+  "id": "fab_shorts",
+  "label": "Pantaloncini · Fab",
+  "slot": "bottom",
+  "asset": "wardrobe/fab_shorts.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Shorts/Materials/Shorts/M_btm_shorts.M_btm_shorts"
+  ],
+  "skipped": [],
+  "verts": 1237,
+  "bytes": 35457
+ },
+ {
+  "id": "fab_sneakers_casual",
+  "label": "Sneakers casual · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_sneakers_casual.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/CasualSneakers/Materials/CasualSneakers/M_shs_casualsneakers.M_shs_casualsneakers"
+  ],
+  "skipped": [],
+  "verts": 2810,
+  "bytes": 74411
+ },
+ {
+  "id": "fab_sneakers_custom",
+  "label": "Sneakers custom · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_sneakers_custom.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Custom_Sneakers/Materials/MI_Custom_Sneakers.MI_Custom_Sneakers"
+  ],
+  "skipped": [],
+  "verts": 4684,
+  "bytes": 104654
+ },
+ {
+  "id": "fab_street01",
+  "label": "Streetwear 01 · Fab",
+  "slot": "outfit",
+  "asset": "wardrobe/fab_street01.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Street_Wear_01/Materials/MI_Street_Wear_Shoes.MI_Street_Wear_Shoes",
+   "/Game/Fab/MetaHuman/Street_Wear_01/Materials/MI_Street_Wear_Bomber_Jacket.MI_Street_Wear_Bomber_Jacket",
+   "/Game/Fab/MetaHuman/Street_Wear_01/Materials/MI_Street_Wear_Bag.MI_Street_Wear_Bag",
+   "/Game/Fab/MetaHuman/Street_Wear_01/Materials/MI_Street_Wear_Sport_Shirt.MI_Street_Wear_Sport_Shirt",
+   "/Game/Fab/MetaHuman/Street_Wear_01/Materials/MI_Street_Wear_Modern_Formal_Pants.MI_Street_Wear_Modern_Formal_Pants"
+  ],
+  "skipped": [
+   "/game/fab/metahuman/street_wear_01/materials/mi_street_wear_bag.mi_street_wear_bag"
+  ],
+  "verts": 28894,
+  "bytes": 888309
+ },
+ {
+  "id": "fab_street12",
+  "label": "Streetwear 12 · Fab",
+  "slot": "outfit",
+  "asset": "wardrobe/fab_street12.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Street_Wear_12/Materials/MI_Hoodie_Street_Wear_12.MI_Hoodie_Street_Wear_12",
+   "/Game/Fab/MetaHuman/Street_Wear_12/Materials/MI_Short_Street_Wear_12.MI_Short_Street_Wear_12"
+  ],
+  "skipped": [],
+  "verts": 10258,
+  "bytes": 305437
+ },
+ {
+  "id": "fab_street12_shoes",
+  "label": "Scarpe streetwear · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_street12_shoes.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Street_Wear_12/Materials/MI_Shoes_Street_Wear_12.MI_Shoes_Street_Wear_12"
+  ],
+  "skipped": [],
+  "verts": 5406,
+  "bytes": 167030
+ },
+ {
+  "id": "fab_sweater",
+  "label": "Maglione · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_sweater.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Sweater/Materials/Sweater/M_top_sweater.M_top_sweater"
+  ],
+  "skipped": [],
+  "verts": 1008,
+  "bytes": 32477
+ },
+ {
+  "id": "fab_tank_khaos",
+  "label": "Canotta Khaos · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_tank_khaos.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/KhaosTankTopA/Materials/MI_KhaosTankTopA_Size2.MI_KhaosTankTopA_Size2"
+  ],
+  "skipped": [],
+  "verts": 5767,
+  "bytes": 171928
+ },
+ {
+  "id": "fab_techwear",
+  "label": "Techwear · Fab",
+  "slot": "outfit",
+  "asset": "wardrobe/fab_techwear.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/techwearOutfit/Materials/M_techwear_bodyShapeG_MH_Jacket.M_techwear_bodyShapeG_MH_Jacket",
+   "/Game/Fab/MetaHuman/techwearOutfit/Materials/M_Tecwear_MH_Pants.M_Tecwear_MH_Pants"
+  ],
+  "skipped": [],
+  "verts": 2073,
+  "bytes": 60854
+ },
+ {
+  "id": "fab_techwear_shoes",
+  "label": "Scarpe techwear · Fab",
+  "slot": "shoes",
+  "asset": "wardrobe/fab_techwear_shoes.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/techwearOutfit/Materials/M_Tecwear_MH_Shoes.M_Tecwear_MH_Shoes"
+  ],
+  "skipped": [],
+  "verts": 1726,
+  "bytes": 42588
+ },
+ {
+  "id": "fab_tshirt_3q",
+  "label": "Maglietta 3/4 · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_tshirt_3q.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_Tshirt3QSlv/Materials/M_bod01_crewtee.M_bod01_crewtee"
+  ],
+  "skipped": [],
+  "verts": 1253,
+  "bytes": 38752
+ },
+ {
+  "id": "fab_tshirt_lng",
+  "label": "Maglietta lunga · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_tshirt_lng.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TshirtLngSlv/Materials/M_slv01_casuallng.M_slv01_casuallng"
+  ],
+  "skipped": [],
+  "verts": 1216,
+  "bytes": 40285
+ },
+ {
+  "id": "fab_tshirt_lngcuf",
+  "label": "Maglietta maniche lunghe · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_tshirt_lngcuf.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TshirtLngCufSlv/Materials/M_bod01_crewtee.M_bod01_crewtee"
+  ],
+  "skipped": [],
+  "verts": 1300,
+  "bytes": 40199
+ },
+ {
+  "id": "fab_tshirt_pushcuf",
+  "label": "Maglietta manica arricciata · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_tshirt_pushcuf.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TshirtPushCufSlv/Materials/M_bod01_crewtee.M_bod01_crewtee"
+  ],
+  "skipped": [],
+  "verts": 1501,
+  "bytes": 45427
+ },
+ {
+  "id": "fab_tshirt_tk_3q",
+  "label": "Maglietta spessa 3/4 · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_tshirt_tk_3q.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TshirtTk3QSlv/Materials/M_bod01_crewteetk.M_bod01_crewteetk"
+  ],
+  "skipped": [],
+  "verts": 1046,
+  "bytes": 33006
+ },
+ {
+  "id": "fab_tshirt_tk_lng",
+  "label": "Maglietta spessa manica lunga · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_tshirt_tk_lng.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TshirtTkLngSlv/Materials/M_bod01_crewteetk.M_bod01_crewteetk"
+  ],
+  "skipped": [],
+  "verts": 1042,
+  "bytes": 33329
+ },
+ {
+  "id": "fab_tshirt_tk_lngcuf",
+  "label": "Maglietta spessa lunga · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_tshirt_tk_lngcuf.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TshirtTkLngCufSlv/Materials/M_bod01_crewteetk.M_bod01_crewteetk"
+  ],
+  "skipped": [],
+  "verts": 1101,
+  "bytes": 34681
+ },
+ {
+  "id": "fab_tshirt_tk_pushcuf",
+  "label": "Maglietta spessa arricciata · Fab",
+  "slot": "top",
+  "asset": "wardrobe/fab_tshirt_tk_pushcuf.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/OA_TshirtTkPushCufSlv/Materials/M_bod01_crewteetk.M_bod01_crewteetk"
+  ],
+  "skipped": [],
+  "verts": 1337,
+  "bytes": 41203
+ },
+ {
+  "id": "fab_yoga_akn",
+  "label": "Leggings yoga AKN · Fab",
+  "slot": "bottom",
+  "asset": "wardrobe/fab_yoga_akn.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Yogaakn/Materials/Yogapants/F_nrw_btm_yogaPants_akn.F_nrw_btm_yogaPants_akn"
+  ],
+  "skipped": [],
+  "verts": 582,
+  "bytes": 19131
+ },
+ {
+  "id": "fab_yoga_full",
+  "label": "Leggings yoga · Fab",
+  "slot": "bottom",
+  "asset": "wardrobe/fab_yoga_full.chr",
+  "source": "Fab free MetaHuman clothing packs (MyProject 5.9 Content/Fab/MetaHuman)",
+  "licence": "unknown per-pack licence (Fab free packs; verify before publishing)",
+  "materials": [
+   "/Game/Fab/MetaHuman/Yogaful/Materials/Yogapants/F_unw_btm_yogaPants_full.F_unw_btm_yogaPants_full"
+  ],
+  "skipped": [],
+  "verts": 579,
+  "bytes": 19549
+ }
+]
