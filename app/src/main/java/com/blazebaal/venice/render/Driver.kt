@@ -365,6 +365,7 @@ object ChrDraw {
                 pass == 2 -> if (look.bottomStyle == 3) 0.0035f else 0.009f
                 pass == 3 -> 0f
                 p.kind == ChrData.TOP && !p.garment -> when (look.topStyle) { 3 -> 0.014f; 4 -> 0.012f; 5 -> 0.004f; else -> 0f }
+                p.garment -> if (p.kind == ChrData.SHOES) 0.002f else 0.004f   // conformed at load; this is motion headroom
                 else -> 0f
             })
             if (p.twoSided) glDisable(GL_CULL_FACE) else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK) }

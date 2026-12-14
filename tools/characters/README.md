@@ -35,3 +35,14 @@ The sources (Rocketbox library, MetaHuman exports, free clothing packs) live out
   region-aware weight transfer from the matching body mesh and composes diffuse textures from the
   material mask/colour parameters. 48 garments baked 2026-12-14, each modelled on one medium body
   shape (mostly m_med_nrw; crop/yoga/flats/casual_f on f_med_nrw) and fitted at load time.
+
+## Wardrobe fit fix (build 164 follow-up)
+Garments modelled tight on one medium body clipped through broader presets.
+`ChrData.loadLook` now: anchored scaling (tops from neck, bottoms from pelvis,
+shoes grounded), per-vertex conforming to a clearance shell around the wearer
+(region-aware), and covered body triangles dropped. Top-garment leg weights
+(hems/cuffs following thighs) repaired in the .chr files by
+`fix_garment_weights.py`; `skin_garments.py` region rule fixed for future bakes.
+Preview any look: `python3 -I look_preview.py out.png preset=mhp_bruce top=fab_hoodie bottom=fab_jeans shoes=fab_boots fix=1`
+(omit fix=1 for the old build-164 assembly). Creator thumbnails:
+`python3 -I make_thumbs.py` -> assets/characters/thumbs/*.webp.

@@ -1,6 +1,22 @@
 // PERSONAGGIO: the character creator. Pick a ready-made person, then change their face (MetaHumans), skin, hair
-// style and colour, beard and moustache, eyes, clothes (style, pattern, colour, shoes) and body; the 3D studio
-// (render/Characters.kt) shows it live on the right.
+// style and colour, beard and moustache, eyes, clothes (garments, style, pattern, colour, shoes) and body; the
+// 3D studio (render/Characters.kt) shows it live on the right. Every choice is a picture tile with its name under
+// it, like a wardrobe screen: you see what you are about to wear before you tap it.
+//
+// THUMBNAILS: assets/characters/thumbs/<id>.webp (a .jpg of the same id is accepted too, so the older preset
+// portraits keep working). The id of every tile is deterministic:
+//   preset / face        the preset id                    mhp_ada.webp, rb_f01.webp
+//   garment              the garment id                   fab_hoodie.webp, fab_jeans_slim.webp
+//   hair                 hair_<tex stem>                  hair_mhp_ada_hair_s_coil.webp
+//   beard                beard_<tex stem>                 beard_mhp_bruce_beard_m_muttonchops.webp
+//   moustache            mustache_<tex stem>              mustache_mhp_trey_mustache_s_full.webp
+//   procedural style     style_top_<i> / style_bottom_<i> / style_shoes_<i>   (i = index into ClothStyles)
+//   pattern              pattern_<i>                      (optional: without a file the pattern is drawn)
+//   "Nessuno"            none.webp                        (optional: without a file a ✕ icon is drawn)
+//   "Del modello"        no file: the current preset's own portrait is shown
+// <tex stem> is the HairPart texture name without ".png" (it already carries the donor, e.g. mhp_ada_hair_s_coil).
+// Pictures are centre-cropped into the tile, so any aspect works; square-ish (garments, hair) and 4:5 portrait
+// (presets) fit best. A missing file never breaks the page: the tile falls back to initials on a muted colour.
 package com.blazebaal.venice.ui
 
 import android.content.Context
@@ -8,6 +24,7 @@ import android.graphics.*
 import android.view.MotionEvent
 import com.blazebaal.venice.core.ClothStyles
 import com.blazebaal.venice.core.HairCatalogue
+import com.blazebaal.venice.core.HairPart
 import com.blazebaal.venice.core.Look
 import com.blazebaal.venice.core.LookPalette
 import com.blazebaal.venice.core.Presets
@@ -20,7 +37,15 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     private var focusTab = ""
     private var original = Look()
     private var scrollY = 0f; private var contentH = 0f
-    private val thumbs = HashMap<String, Bitmap?>()
+    private var panelTop = 0f; private var panelBottom = 0f
+    /** decoded thumbnails by id (null = no such file, remembered so we never retry); access-ordered, capped */
+    private val thumbs = java.util.LinkedHashMap<String, Bitmap?>(64, 0.75f, true)
+    /** new thumbnails decoded per frame: a fresh tab fills in over a few frames instead of hitching once */
+    private var decodeLeft = 0
+    /** wrapped captions by text+width, so the draw loop never re-wraps */
+    private val capCache = HashMap<String, List<String>>()
+    // scratch, reused every tile: the draw loop allocates nothing per tile
+    private val tileR = RectF(); private val imgR = RectF(); private val srcR = Rect()
     /** the area the person stands in (touches there turn them) */
     private val stage = RectF()
     private var drag = false; private var lastX = 0f; private var lastT = 0L
@@ -37,8 +62,28 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     private fun look() = Controls.charLook
     private fun set(l: Look) { Controls.charLook = l }
 
-    private fun thumb(id: String): Bitmap? = thumbs.getOrPut(id) {
-        try { ctx.assets.open("characters/thumbs/$id.jpg").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
+    /** the thumbnail for [id], decoded lazily and downsampled; null while it is still queued or has no file */
+    private fun thumb(id: String): Bitmap? {
+        if (thumbs.containsKey(id)) return thumbs[id]
+        if (decodeLeft <= 0) return null
+        decodeLeft--
+        var bmp: Bitmap? = null
+        for (ext in arrayOf("webp", "jpg")) {
+            try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                ctx.assets.open("characters/thumbs/$id.$ext").use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0) continue
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= 160 && bounds.outHeight / (sample * 2) >= 160) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+                bmp = ctx.assets.open("characters/thumbs/$id.$ext").use { BitmapFactory.decodeStream(it, null, opts) }
+                if (bmp != null) break
+            } catch (e: Exception) { /* no such file: try the other extension, then the fallback tile */ }
+        }
+        thumbs[id] = bmp
+        // keep the cache bounded; the eldest entries are the ones not drawn for longest (access order)
+        if (thumbs.size > 120) { val iter = thumbs.entries.iterator(); repeat(thumbs.size - 110) { if (iter.hasNext()) { iter.next(); iter.remove() } } }
+        return bmp
     }
 
     /** turning the person with a finger (before the widget kit sees the touch) */
@@ -59,6 +104,7 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
 
     /** true when the page wants to close: done (saved) or cancelled */
     fun draw(c: Canvas, W: Float, H: Float, done: (save: Boolean) -> Unit) {
+        decodeLeft = 6
         val m = 20 * dp
         val p = look().p
         val tabs = buildList {
@@ -78,13 +124,13 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         if (required) ink.label("PRIMA DI GIOCARE: CREA IL TUO PERSONAGGIO E SCEGLI IL NOME", x0 + 40 * dp + ink.width("PERSONAGGIO", 24f, Theme.black) + 16 * dp, m + 26 * dp, 9f, Theme.YELLOW, face = Theme.condensedBold, spacing = 0.12f)
         if (gui.iconButton(x0 + 14 * dp, m + 22 * dp, 20 * dp, "back")) { set(original); done(false); return }
         val top = m + 54 * dp
-        val tabW = min(128 * dp, W * 0.15f)
+        val tabW = min(118 * dp, W * 0.14f)
         val bh = min(44 * dp, (H - top - m) / tabs.size - 7 * dp)
         for ((i, t) in tabs.withIndex()) {
             val r = RectF(x0, top + i * (bh + 7 * dp), x0 + tabW, top + i * (bh + 7 * dp) + bh)
             if (gui.button(r, t, if (t == tab) 1 else 0) && t != tab) { tab = t; scrollY = 0f; gui.stopFling() }
         }
-        val panelW = min(330 * dp, W * 0.34f)
+        val panelW = min(356 * dp, W * 0.37f)
         val panel = RectF(x0 + tabW + 12 * dp, top, x0 + tabW + 12 * dp + panelW, H - m)
         ink.glass(panel, 16 * dp)
         // the person stands in the middle of what's left
@@ -97,8 +143,9 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
             val lo = min(0f, panel.height() - contentH - 24 * dp)
             scrollY = (scrollY + d).coerceIn(lo, 0f); if (scrollY <= lo || scrollY >= 0f) gui.stopFling()
         }
+        panelTop = panel.top; panelBottom = panel.bottom
         val save = c.save(); c.clipRect(panel)
-        val px = panel.left + 18 * dp; val pw = panel.width() - 36 * dp
+        val px = panel.left + 14 * dp; val pw = panel.width() - 28 * dp
         var y = panel.top + 14 * dp + scrollY; val start = y
         y = when (tab) {
             "MODELLO" -> models(c, px, y, pw)
@@ -112,6 +159,15 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         }
         contentH = y - start
         c.restoreToCount(save)
+        // a slim scrollbar so a long wardrobe reads as scrollable
+        if (contentH > panel.height()) {
+            val trackH = panel.height() - 24 * dp
+            val thumbH = max(36 * dp, trackH * panel.height() / contentH)
+            val frac = if (contentH > panel.height()) -scrollY / (contentH - panel.height() + 24 * dp) else 0f
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(70, 255, 255, 255)
+            c.drawRoundRect(panel.right - 7 * dp, panel.top + 12 * dp + (trackH - thumbH) * frac.coerceIn(0f, 1f),
+                panel.right - 4 * dp, panel.top + 12 * dp + (trackH - thumbH) * frac.coerceIn(0f, 1f) + thumbH, 2 * dp, 2 * dp, ink.fill)
+        }
 
         // the name, a hint, and the two actions under the person
         val sx = stage.centerX()
@@ -133,42 +189,191 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     private fun head(x: Float, y: Float, t: String): Float { ink.label(t, x, y + 22 * dp, 10.5f, Theme.YELLOW, spacing = 0.18f); return y + 34 * dp }
     private fun note(x: Float, y: Float, t: String): Float { ink.label(t, x, y + 14 * dp, 10.5f, Theme.TEXT_DIM, face = Theme.condensed); return y + 22 * dp }
 
+    // ---------------------------------------------------------------- picture tiles
+    /** One choosable picture: [thumb] is the thumbnail id (see the mapping at the top of the file), [caption]
+     *  the Italian name under it, [sub] a dim second line, [badge] a small tag on the picture ("STILE",
+     *  "OUTFIT"). Without a thumbnail file the tile shows [icon], a drawn [pattern], or the caption's initials;
+     *  [own] shows the current preset's portrait ("Del modello"). */
+    private class Tile(val thumb: String?, val caption: String, val sub: String? = null, val badge: String? = null,
+                       val icon: String? = null, val pattern: Int = -1, val own: Boolean = false)
+
+    private fun capLines(text: String, maxW: Float): List<String> {
+        val key = text + "|" + (maxW / 4).toInt()
+        capCache[key]?.let { return it }
+        val words = text.split(' ')
+        val lines = ArrayList<String>(2)
+        var cur = ""
+        for (word in words) {
+            val next = if (cur.isEmpty()) word else "$cur $word"
+            if (cur.isNotEmpty() && ink.width(next, 10.5f) > maxW) { lines.add(cur); cur = word; if (lines.size == 2) break } else cur = next
+        }
+        if (lines.size < 2 && cur.isNotEmpty()) lines.add(cur)
+        // whatever did not fit (or a single word too wide for the tile) ends in an ellipsis
+        val truncated = lines.joinToString(" ").length < text.length
+        for (i in lines.indices) {
+            var line = lines[i]
+            if (ink.width(line, 10.5f) > maxW || (truncated && i == lines.lastIndex)) {
+                while (line.length > 1 && ink.width("$line…", 10.5f) > maxW) line = line.dropLast(1)
+                lines[i] = "$line…"
+            }
+        }
+        capCache[key] = lines
+        return lines
+    }
+
+    private val fallbackTones = intArrayOf(
+        Color.rgb(38, 52, 66), Color.rgb(52, 44, 62), Color.rgb(34, 58, 54), Color.rgb(62, 48, 38),
+        Color.rgb(44, 40, 58), Color.rgb(58, 38, 44), Color.rgb(36, 56, 44), Color.rgb(50, 54, 40))
+
+    /** a grid of picture tiles; [picAspect] is picture height/width, [sel] the chosen index, [tint] colours the
+     *  drawn pattern fallback. Returns the y under the grid. */
+    private fun tileGrid(c: Canvas, x: Float, y0: Float, w: Float, tiles: List<Tile>, cols: Int, picAspect: Float,
+                         sel: Int, tint: Int = 0, pick: (Int) -> Unit): Float {
+        val gap = 8 * dp; val capH = 32 * dp
+        val tw = (w - gap * (cols - 1)) / cols; val th = tw * picAspect + capH
+        for ((i, tile) in tiles.withIndex()) {
+            val tx = x + (i % cols) * (tw + gap); val ty = y0 + (i / cols) * (th + gap)
+            if (ty + th < panelTop || ty > panelBottom) continue // scrolled out of the panel: no draw, no decode, no tap
+            tileR.set(tx, ty, tx + tw, ty + th)
+            drawTile(c, tile, i == sel, capH, tint)
+            if (gui.tapped(tileR) && i != sel) pick(i)
+        }
+        val rows = (tiles.size + cols - 1) / cols
+        return y0 + rows * (th + gap)
+    }
+
+    private fun drawTile(c: Canvas, tile: Tile, on: Boolean, capH: Float, tint: Int) {
+        val r = tileR; val rad = 12 * dp
+        imgR.set(r.left, r.top, r.right, r.bottom - capH)
+        val bmp = when {
+            tile.own -> thumb(look().preset)
+            tile.thumb != null -> thumb(tile.thumb)
+            else -> null
+        }
+        val sv = c.save()
+        ink.path.reset(); ink.path.addRoundRect(r, rad, rad, Path.Direction.CW); c.clipPath(ink.path)
+        ink.fill.style = Paint.Style.FILL
+        when {
+            bmp != null -> {
+                // centre-crop the picture into the tile
+                val scale = max(imgR.width() / bmp.width, imgR.height() / bmp.height)
+                val sw = imgR.width() / scale; val sh = imgR.height() / scale
+                srcR.set(((bmp.width - sw) / 2).toInt(), ((bmp.height - sh) / 2).toInt(),
+                    ((bmp.width + sw) / 2).toInt(), ((bmp.height + sh) / 2).toInt())
+                c.drawBitmap(bmp, srcR, imgR, ink.bmp)
+            }
+            tile.pattern >= 0 -> drawPattern(c, tile.pattern, tint)
+            tile.icon != null || tile.own -> {
+                ink.fill.color = Color.argb(46, 255, 255, 255); c.drawRect(imgR, ink.fill)
+                ink.icon(tile.icon ?: "person", imgR.centerX(), imgR.centerY(), Theme.TEXT_DIM, 1.7f)
+            }
+            else -> {
+                ink.fill.color = fallbackTones[abs(tile.caption.hashCode()) % fallbackTones.size]; c.drawRect(imgR, ink.fill)
+                val initials = tile.caption.split(' ').filter { it.isNotEmpty() }.take(2)
+                    .joinToString("") { it.first().uppercaseChar().toString() }
+                ink.label(initials, imgR.centerX(), imgR.centerY() + 8 * dp, 22f, Color.argb(190, 255, 199, 44), Paint.Align.CENTER, Theme.black)
+            }
+        }
+        // the name bar under the picture
+        ink.fill.color = Color.argb(238, 10, 14, 22); c.drawRect(r.left, r.bottom - capH, r.right, r.bottom, ink.fill)
+        if (on) { ink.fill.color = Color.argb(46, 255, 199, 44); c.drawRect(r.left, r.bottom - capH, r.right, r.bottom, ink.fill) }
+        val lines = capLines(tile.caption, r.width() - 16 * dp)
+        val capX = r.left + 8 * dp; val capY = r.bottom - capH
+        ink.label(lines[0], capX, capY + 15 * dp, 10.5f, if (on) Theme.YELLOW else Theme.TEXT)
+        if (lines.size > 1) ink.label(lines[1], capX, capY + 28 * dp, 10.5f, if (on) Theme.YELLOW else Theme.TEXT)
+        else if (tile.sub != null) ink.label(tile.sub, capX, capY + 28 * dp, 9.5f, Theme.TEXT_DIM, face = Theme.condensed)
+        // a finger held on the tile lights it up
+        if (gui.pressed && r.contains(gui.downX, gui.downY) && r.contains(gui.curX, gui.curY)) {
+            ink.fill.color = Color.argb(44, 255, 255, 255); c.drawRect(r, ink.fill)
+        }
+        c.restoreToCount(sv)
+        if (tile.badge != null) {
+            val bw = ink.width(tile.badge, 7.5f, spacing = 0.14f) + 12 * dp
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(205, 10, 14, 22)
+            c.drawRoundRect(r.left + 6 * dp, r.top + 6 * dp, r.left + 6 * dp + bw, r.top + 21 * dp, 7 * dp, 7 * dp, ink.fill)
+            ink.label(tile.badge, r.left + 6 * dp + bw / 2, r.top + 17 * dp, 7.5f, Theme.YELLOW, Paint.Align.CENTER, spacing = 0.14f)
+        }
+        if (on) {
+            ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 3 * dp
+            c.drawRoundRect(r.left + 1.5f * dp, r.top + 1.5f * dp, r.right - 1.5f * dp, r.bottom - 1.5f * dp, rad, rad, ink.stroke)
+            // the check badge: worn now
+            val cx = r.right - 15 * dp; val cy = r.top + 15 * dp
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW; c.drawCircle(cx, cy, 10 * dp, ink.fill)
+            ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 2.4f * dp
+            ink.path.reset(); ink.path.moveTo(cx - 4.5f * dp, cy + 0.5f * dp); ink.path.lineTo(cx - 1.2f * dp, cy + 3.8f * dp); ink.path.lineTo(cx + 5 * dp, cy - 3.5f * dp)
+            c.drawPath(ink.path, ink.stroke)
+        } else {
+            ink.stroke.color = Theme.EDGE; ink.stroke.strokeWidth = 1f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
+        }
+    }
+
+    /** the pattern fallback, drawn in the cloth colour the player picked: righe, quadri, pois */
+    private fun drawPattern(c: Canvas, pattern: Int, tint: Int) {
+        val base = if (tint != 0) tint or 0xFF000000.toInt() else Color.rgb(59, 91, 146)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = base; c.drawRect(imgR, ink.fill)
+        if (pattern == 0) return
+        val lum = (Color.red(base) * 299 + Color.green(base) * 587 + Color.blue(base) * 114) / 1000
+        ink.fill.color = if (lum > 150) Color.argb(150, 12, 16, 24) else Color.argb(185, 255, 255, 255)
+        when (pattern) {
+            1 -> { var yy = imgR.top + 6 * dp; while (yy < imgR.bottom) { c.drawRect(imgR.left, yy, imgR.right, yy + 4 * dp, ink.fill); yy += 11 * dp } }
+            2 -> {
+                var xx = imgR.left + 7 * dp; while (xx < imgR.right) { c.drawRect(xx, imgR.top, xx + 3 * dp, imgR.bottom, ink.fill); xx += 13 * dp }
+                var yy = imgR.top + 7 * dp; while (yy < imgR.bottom) { c.drawRect(imgR.left, yy, imgR.right, yy + 3 * dp, ink.fill); yy += 13 * dp }
+            }
+            else -> {
+                var row = 0; var yy = imgR.top + 8 * dp
+                while (yy < imgR.bottom) {
+                    var xx = imgR.left + (if (row % 2 == 0) 8 * dp else 15 * dp)
+                    while (xx < imgR.right) { c.drawCircle(xx, yy, 3 * dp, ink.fill); xx += 14 * dp }
+                    yy += 12 * dp; row++
+                }
+            }
+        }
+    }
+
+    // the tile lists are built once: the catalogues never change while the page lives
+    private fun presetTile(id: String, name: String, metahuman: Boolean) =
+        Tile(id, name.replaceFirstChar { it.uppercaseChar() }, if (metahuman) "MetaHuman" else "Classico")
+    private val presetTiles by lazy { Presets.all.map { presetTile(it.id, it.name, it.metahuman) } }
+    private val faceTiles by lazy { Presets.faces.map { presetTile(it.id, it.name, true) } }
+    private fun partTiles(prefix: String, catalogue: List<HairPart>): List<Tile> =
+        listOf(Tile(null, "Del modello", own = true), Tile("none", "Nessuno", icon = "close")) + catalogue.map { part ->
+            val bits = part.label.split(" · ")
+            Tile(prefix + part.tex.removeSuffix(".png"), bits[0], bits.getOrNull(1))
+        }
+    private val hairTiles by lazy { partTiles("hair_", HairCatalogue.hair) }
+    private val beardTiles by lazy { partTiles("beard_", HairCatalogue.beard) }
+    private val mustacheTiles by lazy { partTiles("mustache_", HairCatalogue.mustache) }
+    /** one clothing slot: the real garments first (outfits tagged), then the simple recolourable styles */
+    private fun slotTiles(garments: List<com.blazebaal.venice.core.Garment>, styles: List<String>, stylePrefix: String): List<Tile> =
+        garments.map { Tile(it.id, it.label.removeSuffix(" · Fab"), badge = if (it.slot == "outfit") "OUTFIT" else null) } +
+            styles.mapIndexed { i, label -> Tile(stylePrefix + i, label, badge = "STILE") }
+    private val topTiles by lazy { slotTiles(Wardrobe.top, ClothStyles.top, "style_top_") }
+    private val bottomTiles by lazy { slotTiles(Wardrobe.bottom, ClothStyles.bottom, "style_bottom_") }
+    private val shoeTiles by lazy { slotTiles(Wardrobe.shoes, ClothStyles.shoes, "style_shoes_") }
+    private val patternTiles by lazy { ClothStyles.pattern.mapIndexed { i, label -> Tile("pattern_$i", label, pattern = i) } }
+
     // ---------------------------------------------------------------- MODELLO: the ready-made people
     private fun models(c: Canvas, x: Float, y0: Float, w: Float): Float {
         var y = head(x, y0, "SCEGLI UN VOLTO")
-        y = grid(c, x, y, w, Presets.all.map { it.id }) { id -> if (id != look().preset) set(Look.fresh(id)) }
-        return y + 10 * dp
-    }
-
-    /** cards with the person's portrait and name; the selected one framed in yellow */
-    private fun grid(c: Canvas, x: Float, y0: Float, w: Float, ids: List<String>, selected: String = look().preset, pick: (String) -> Unit): Float {
-        val cols = 3; val gap = 8 * dp; val cw = (w - gap * (cols - 1)) / cols; val ch = cw * 1.25f
-        var y = y0
-        for ((i, id) in ids.withIndex()) {
-            val cx = x + (i % cols) * (cw + gap); val cy = y0 + (i / cols) * (ch + gap)
-            val r = RectF(cx, cy, cx + cw, cy + ch)
-            val img = RectF(cx, cy, cx + cw, cy + cw * 1.25f)
-            val bmp = thumb(id)
-            val sv = c.save()
-            val path = Path().apply { addRoundRect(img, 10 * dp, 10 * dp, Path.Direction.CW) }
-            c.clipPath(path)
-            if (bmp != null) c.drawBitmap(bmp, null, img, ink.bmp) else { ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRect(img, ink.fill) }
-            c.restoreToCount(sv)
-            val on = id == selected
-            if (on) { ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 3 * dp; c.drawRoundRect(img, 10 * dp, 10 * dp, ink.stroke) }
-            if (gui.tapped(r)) pick(id)
-            y = max(y, r.bottom + gap)
+        val sel = Presets.all.indexOfFirst { it.id == look().preset }
+        y = tileGrid(c, x, y, w, presetTiles, 3, 1.25f, sel) { i ->
+            val id = Presets.all[i].id; if (id != look().preset) set(Look.fresh(id))
         }
-        return y
+        return y + 10 * dp
     }
 
     // ---------------------------------------------------------------- VOLTO: two faces and how much of each
     private fun faces(c: Canvas, x: Float, y0: Float, w: Float): Float {
-        val l = look(); val ids = Presets.faces.map { it.id }
+        val l = look()
         var y = head(x, y0, "PRIMO VOLTO")
-        y = grid(c, x, y, w, ids, l.faceA.ifEmpty { l.preset }) { set(look().copy(faceA = it)) }
+        y = tileGrid(c, x, y, w, faceTiles, 3, 1.25f, Presets.faces.indexOfFirst { it.id == l.faceA.ifEmpty { l.preset } }) {
+            set(look().copy(faceA = Presets.faces[it].id))
+        }
         y = head(x, y, "SECONDO VOLTO")
-        y = grid(c, x, y, w, ids, l.faceB.ifEmpty { l.faceA.ifEmpty { l.preset } }) { set(look().copy(faceB = it)) }
+        y = tileGrid(c, x, y, w, faceTiles, 3, 1.25f, Presets.faces.indexOfFirst { it.id == l.faceB.ifEmpty { l.faceA.ifEmpty { l.preset } } }) {
+            set(look().copy(faceB = Presets.faces[it].id))
+        }
         y = head(x, y, "SOMIGLIANZA")
         val v = gui.slider("fmix", RectF(x, y, x + w, y + 40 * dp), l.faceMix, 0f, 1f)
         if (v != l.faceMix) set(look().copy(faceMix = v))
@@ -193,28 +398,12 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     }
 
     // ---------------------------------------------------------------- CAPELLI / BARBA
-    /** style chips two to a row; [sel] is the chosen index, labels carry their own meaning */
-    private fun chips(c: Canvas, x: Float, y0: Float, w: Float, labels: List<String>, sel: Int, pick: (Int) -> Unit): Float {
-        val gap = 8 * dp; val cw = (w - gap) / 2; val ch = 38 * dp
-        var y = y0
-        for ((i, label) in labels.withIndex()) {
-            val r = RectF(x + (i % 2) * (cw + gap), y0 + (i / 2) * (ch + gap), x + (i % 2) * (cw + gap) + cw, y0 + (i / 2) * (ch + gap) + ch)
-            if (gui.button(r, label, if (i == sel) 1 else 0) && i != sel) pick(i)
-            y = max(y, r.bottom + gap)
-        }
-        return y + 4 * dp
-    }
-    /** a borrowed-part picker: del modello / nessuno / every catalogue style (Look indices -1, 0, 1..) */
-    private fun styleChips(c: Canvas, x: Float, y: Float, w: Float, catalogue: List<com.blazebaal.venice.core.HairPart>, sel: Int, pick: (Int) -> Unit): Float {
-        val labels = listOf("Del modello", "Nessuno") + catalogue.map { it.label }
-        return chips(c, x, y, w, labels, sel + 1) { pick(it - 1) }
-    }
-
     private fun hairTab(c: Canvas, x: Float, y0: Float, w: Float): Float {
         var y = y0
         if (look().p.canHairStyle) {
             y = head(x, y, "TAGLIO")
-            y = styleChips(c, x, y, w, HairCatalogue.hair, look().hairStyle) { set(look().copy(hairStyle = it)) }
+            // Look indices -1 (del modello), 0 (nessuno), 1.. (catalogue) are tile indices 0, 1, 2..
+            y = tileGrid(c, x, y, w, hairTiles, 3, 1f, look().hairStyle + 1) { set(look().copy(hairStyle = it - 1)) }
         }
         y = head(x, y, "COLORE DEI CAPELLI")
         y = swatchRow(c, x, y, w, LookPalette.hair, look().hair) { set(look().copy(hair = it)) }
@@ -223,9 +412,9 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
 
     private fun beardTab(c: Canvas, x: Float, y0: Float, w: Float): Float {
         var y = head(x, y0, "BARBA")
-        y = styleChips(c, x, y, w, HairCatalogue.beard, look().beardStyle) { set(look().copy(beardStyle = it)) }
+        y = tileGrid(c, x, y, w, beardTiles, 3, 1f, look().beardStyle + 1) { set(look().copy(beardStyle = it - 1)) }
         y = head(x, y, "BAFFI")
-        y = styleChips(c, x, y, w, HairCatalogue.mustache, look().mustacheStyle) { set(look().copy(mustacheStyle = it)) }
+        y = tileGrid(c, x, y, w, mustacheTiles, 3, 1f, look().mustacheStyle + 1) { set(look().copy(mustacheStyle = it - 1)) }
         y = head(x, y, "COLORE DI BARBA E BAFFI")
         y = swatchRow(c, x, y, w, LookPalette.hair, look().beardColour) { set(look().copy(beardColour = it)) }
         y = note(x, y, "Senza scelta seguono il colore dei capelli")
@@ -233,32 +422,36 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     }
 
     // ---------------------------------------------------------------- VESTITI (MetaHumans)
+    /** a clothing slot grid: tapping a garment wears it, tapping a STILE tile goes back to the simple style */
+    private fun slotGrid(c: Canvas, x: Float, y: Float, w: Float, tiles: List<Tile>, garmentCount: Int,
+                         garment: Int, style: Int, wear: (garment: Int, style: Int) -> Unit): Float {
+        val sel = if (garment > 0) garment - 1 else garmentCount + style
+        return tileGrid(c, x, y, w, tiles, 3, 1f, sel) { i ->
+            if (i < garmentCount) wear(i + 1, style) else wear(0, i - garmentCount)
+        }
+    }
+
     private fun clothes(c: Canvas, x: Float, y0: Float, w: Float): Float {
+        val l = look()
         var y = head(x, y0, "MAGLIA")
-        if (Wardrobe.top.isNotEmpty()) {
-            y = chips(c, x, y, w, listOf("Stile qui sotto") + Wardrobe.top.map { it.label }, look().topGarment) { set(look().copy(topGarment = it)) }
-        }
-        y = chips(c, x, y, w, ClothStyles.top, look().topStyle) { set(look().copy(topStyle = it, topGarment = 0)) }
+        y = slotGrid(c, x, y, w, topTiles, Wardrobe.top.size, l.topGarment, l.topStyle) { g, s -> set(look().copy(topGarment = g, topStyle = s)) }
+        if (Wardrobe.top.isNotEmpty()) y = note(x, y, "Gli stili semplici cambiano colore e fantasia qui sotto")
         y = head(x, y, "FANTASIA MAGLIA")
-        y = chips(c, x, y, w, ClothStyles.pattern, look().topPattern) { set(look().copy(topPattern = it)) }
+        y = tileGrid(c, x, y, w, patternTiles, 4, 0.72f, l.topPattern,
+            tint = if (l.top >= 0) LookPalette.cloth[l.top] else 0) { set(look().copy(topPattern = it)) }
         y = head(x, y, "COLORE MAGLIA")
-        y = swatchRow(c, x, y, w, LookPalette.cloth, look().top) { set(look().copy(top = it)) }
+        y = swatchRow(c, x, y, w, LookPalette.cloth, l.top) { set(look().copy(top = it)) }
         y = head(x, y, "PANTALONI")
-        if (Wardrobe.bottom.isNotEmpty()) {
-            y = chips(c, x, y, w, listOf("Stile qui sotto") + Wardrobe.bottom.map { it.label }, look().bottomGarment) { set(look().copy(bottomGarment = it)) }
-        }
-        y = chips(c, x, y, w, ClothStyles.bottom, look().bottomStyle) { set(look().copy(bottomStyle = it, bottomGarment = 0)) }
+        y = slotGrid(c, x, y, w, bottomTiles, Wardrobe.bottom.size, l.bottomGarment, l.bottomStyle) { g, s -> set(look().copy(bottomGarment = g, bottomStyle = s)) }
         y = head(x, y, "FANTASIA PANTALONI")
-        y = chips(c, x, y, w, ClothStyles.pattern, look().bottomPattern) { set(look().copy(bottomPattern = it)) }
+        y = tileGrid(c, x, y, w, patternTiles, 4, 0.72f, l.bottomPattern,
+            tint = if (l.bottom >= 0) LookPalette.cloth[l.bottom] else 0) { set(look().copy(bottomPattern = it)) }
         y = head(x, y, "COLORE PANTALONI")
-        y = swatchRow(c, x, y, w, LookPalette.cloth, look().bottom) { set(look().copy(bottom = it)) }
+        y = swatchRow(c, x, y, w, LookPalette.cloth, l.bottom) { set(look().copy(bottom = it)) }
         y = head(x, y, "SCARPE")
-        if (Wardrobe.shoes.isNotEmpty()) {
-            y = chips(c, x, y, w, listOf("Stile qui sotto") + Wardrobe.shoes.map { it.label }, look().shoeGarment) { set(look().copy(shoeGarment = it)) }
-        }
-        y = chips(c, x, y, w, ClothStyles.shoes, look().shoeStyle) { set(look().copy(shoeStyle = it, shoeGarment = 0)) }
+        y = slotGrid(c, x, y, w, shoeTiles, Wardrobe.shoes.size, l.shoeGarment, l.shoeStyle) { g, s -> set(look().copy(shoeGarment = g, shoeStyle = s)) }
         y = head(x, y, "COLORE SCARPE")
-        y = swatchRow(c, x, y, w, LookPalette.cloth, look().shoeColour) { set(look().copy(shoeColour = it)) }
+        y = swatchRow(c, x, y, w, LookPalette.cloth, l.shoeColour) { set(look().copy(shoeColour = it)) }
         return y + 10 * dp
     }
 
