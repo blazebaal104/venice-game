@@ -176,7 +176,7 @@ void main() {
     if (vW.z < uClipZ) discard;
     if (uLodSplit > 0.0 && length(vW - uCam) <= lodThreshold()) discard;
     vec3 n = normalize(vN);
-    float kind = vA.z; float seed = vA.y;
+    float kind = vA.z; highp float seed = vA.y;
     bool lod = vS.z < -0.5;
     vec3 alb; float ao = 1.0; vec3 emit = vec3(0.0);
     if (kind > 0.5 && kind < 1.5) {
@@ -200,40 +200,71 @@ void main() {
             vec4 a = texture(uAlb, vec3(vUv / 2.6, layer));
             alb *= mix(a.rgb, a.rgb * 2.0, a.a) * 0.5 + 0.5;
         }
-        float u = vUv.x; float rel = vUv.y - 1.1;
-        float groundH, floorH, bayC, bayW, winW, winH;
-        if (lod) { groundH = 3.6; floorH = 3.2; bayW = 3.3; bayC = (floor(u / bayW) + 0.5) * bayW; winW = 1.05; winH = 1.7; }
-        else {
-            int c2 = int(vS.w + 0.5);
-            groundH = max(vS.x, 2.5); floorH = max(vS.y, 2.6); bayC = vA.x; bayW = vA.w;
-            winW = float(c2 & 255) / 100.0; winH = float((c2 >> 8) & 255) * 0.02;
-            if (((int(vS.z + 0.5) >> 7) & 3) == 2) winW = 0.0;                     // blank bay
+        // the windows: the same ones the full facade shader draws when you come near - same place, same ground floor
+        // (shop, door, grated window or nothing), same shutters and the same lamp on or off - so nothing changes as
+        // the house loads in. A near wall says it per bay; a far wall (core/CityLod) packs up to 8 bays in its code.
+        highp float u = vUv.x; float rel = vUv.y - 1.1;
+        highp int c2b = int(vS.w + 0.5);
+        float groundH = max(vS.x, 2.5), floorH = max(vS.y, 2.6);
+        float bayC, bayW = vA.w, winW, winH;
+        int gKind, jseed, shut; bool blank, pn, poly;
+        float fl = rel < groundH ? 0.0 : 1.0;
+        float fz = rel, flH = groundH;
+        if (lod) {
+            highp int mask = int(-vS.z) - 1;                 // (a whole number: adding 0.5 would round big ones up)
+            int k = int(floor(u / max(bayW, 0.05)));
+            k = clamp(k, 0, 7);
+            bayC = (float(k) + 0.5) * bayW;
+            gKind = (mask >> (3 * k)) & 7;
+            blank = gKind == 5;
+            jseed = ((c2b & 15) + (((c2b >> 4) & 63) + k) * 7) & 15;
+            pn = ((c2b >> 10) & 1) == 1; shut = (c2b >> 11) & 3;
+            winW = 0.70 + 0.05 * float((c2b >> 13) & 15); winH = 1.30 + 0.08 * float((c2b >> 17) & 15);
+        } else {
+            highp int c1 = int(vS.z + 0.5);
+            bayC = vA.x;
+            gKind = (c1 >> 9) & 7;
+            blank = ((c1 >> 7) & 3) == 2;
+            jseed = (c2b >> 16) & 15;
+            pn = ((c1 >> 12) & 1) == 1; shut = (c1 >> 3) & 3;
+            winW = float(c2b & 255) / 100.0; winH = float((c2b >> 8) & 255) * 0.02;
         }
-        float fl = rel < groundH ? 0.0 : 1.0 + floor((rel - groundH) / floorH);
-        float fz = rel < groundH ? rel : mod(rel - groundH, floorH);
+        if (rel >= groundH) {
+            float r2 = rel - groundH, h1 = floorH * (pn ? 1.22 : 1.0);
+            if (r2 < h1) { fz = r2; flH = h1; }
+            else { float r3 = r2 - h1; fl = 2.0 + floor(r3 / floorH); fz = mod(r3, floorH); flH = floorH; }
+        }
+        int ifl = int(fl + 0.5);
+        int balBits = lod ? (c2b >> 21) & 3 : (((int(vS.z + 0.5) >> 7) & 3) == 1 ? (c2b >> 20) & 15 : 0);
+        poly = ifl >= 1 && ifl <= 4 && ((balBits >> (ifl - 1)) & 1) == 1;
+        float hw, y0, y1;
+        bool door = ifl == 0 && (gKind == 1 || gKind == 3), shop = ifl == 0 && gKind == 2;
+        if (ifl >= 1) {
+            float sill = (ifl == 1 && pn) ? 0.75 : 0.9;
+            hw = min(winW, bayW - 0.4) * 0.5; y0 = sill; y1 = min(flH - 0.45, sill + winH * (flH / floorH));
+            if (poly) { hw = (bayW - 0.24) * 0.5; y0 = 0.5; y1 = min(flH - 0.5, 0.5 + winH * 1.1); }
+        }
+        else if (gKind == 0) { hw = min(winW, bayW - 0.5) * 0.5; y0 = 1.25; y1 = min(groundH - 0.4, 2.55); }
+        else if (gKind == 1) { hw = min(bayW - 0.5, 1.25) * 0.5; y0 = 0.0; y1 = min(groundH - 0.45, 2.6); }
+        else if (gKind == 2) { hw = (bayW - 0.55) * 0.5; y0 = 0.05; y1 = min(groundH - 0.6, 2.75); }
+        else if (gKind == 3) { hw = min(bayW - 0.5, 2.4) * 0.5; y0 = -2.0; y1 = min(groundH - 0.55, 3.1); }
+        else { hw = 0.0; y0 = 0.0; y1 = 0.0; }
+        if (blank || y1 - y0 < 0.6) hw = 0.0;
         float lx = abs(u - bayC);
-        float y0 = fl < 0.5 ? 0.0 : 0.9; float y1 = fl < 0.5 ? min(groundH - 0.5, 2.5) : min(floorH - 0.45, 0.9 + winH);
-        float hw = fl < 0.5 ? min(1.3, bayW * 0.35) : min(winW, bayW - 0.4) * 0.5;
         if (hw > 0.15) {
             float inside = step(lx, hw) * step(y0, fz) * step(fz, y1);
             float frame = step(lx, hw + 0.1) * step(y0 - 0.08, fz) * step(fz, y1 + 0.1) - inside;
             alb = mix(alb, lin(vec3(0.86, 0.84, 0.78)), frame * 0.8);
             if (inside > 0.5) {
-                // the same window as the full facade shader draws when you come near: same number (the bay's own
-                // seed from its codes), same shutters, same lamp on or off, same colour and about the same brightness
-                // (its pool of light and curtains averaged) - so nothing switches on or off as the house loads in
-                int c1 = int(vS.z + 0.5), c2b = int(vS.w + 0.5);
-                int jseed = (c2b >> 16) & 15;
-                bool shop = !lod && fl < 0.5 && ((c1 >> 9) & 7) == 2;
-                float wid = lod ? floor(u / max(bayW, 0.5)) * 7.0 + fl * 3.1 + seed * 17.0 : float(jseed) + fl * 3.1 + seed * 17.0;
-                int ifl = int(fl + 0.5);
-                bool closed = lod ? (hash11(wid * 1.9) < 0.3 && fl > 0.5) : (ifl >= 1 && ((c1 >> 3) & 3) != 0 && (jseed * 5 + ifl * 11) % 7 < 2);
+                highp float wid = float(jseed) + fl * 3.1 + seed * 17.0;
+                bool closed = !poly && ifl >= 1 && shut != 0 && (jseed * 5 + ifl * 11) % 7 < 2;
                 alb = mix(lin(vec3(0.05, 0.05, 0.05)), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid));
-                if (closed) alb = lin(vec3(0.20, 0.30, 0.22));
-                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (fl < 0.5 ? uShopLit * (lod ? 0.62 : (shop ? 1.2 : 0.5)) : uWinLit)) {
+                if (closed) alb = shut == 1 ? lin(vec3(0.15, 0.30, 0.20)) : (shut == 2 ? lin(vec3(0.36, 0.25, 0.18)) : lin(vec3(0.62, 0.62, 0.58)));
+                else if (door) alb = lin(vec3(0.20, 0.16, 0.11));
+                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (ifl == 0 ? uShopLit * (shop ? 1.2 : 0.5) : uWinLit)) {
                     float tint = hash11(wid * 2.9);
                     vec3 lamp = tint > 0.8 ? vec3(0.95, 0.88, 0.75) : (tint > 0.35 ? vec3(1.0, 0.68, 0.36) : vec3(1.0, 0.58, 0.28));
-                    emit = lamp * (shop ? 2.6 : (fl < 0.5 ? 1.7 : 1.55)) * (0.7 + 0.6 * hash11(wid * 8.1));
+                    emit = lamp * (shop ? 2.6 : (ifl == 0 ? 0.9 : 1.55)) * (0.7 + 0.6 * hash11(wid * 8.1));
                     if (!shop && hash11(wid * 1.7) > 0.55) emit *= 0.75;                  // through the curtains
                 }
                 ao = 0.8;
