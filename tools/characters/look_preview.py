@@ -92,7 +92,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             # girth-aware xy scale: joint ratio, floored so broad presets get room
             joint = 'thigh_l' if p['kind'] == BOTTOM else 'upperarm_l'
             a, b = rest(c, joint), rest(d, joint)
-            sx = float(np.clip(abs(a[0]) / abs(b[0]), 0.85, 1.3)) if b is not None and abs(b[0]) > 0.03 else 1.0
+            sx = float(np.clip(abs(a[0]) / abs(b[0]), 0.95 if p['kind'] in (TOP, OUTFIT) else 0.9, 1.3)) if b is not None and abs(b[0]) > 0.03 else 1.0
             pos[:, 0] *= sx; pos[:, 1] *= sx
             # anchored z: tops hang from the neck, bottoms from the pelvis, shoes stay on the ground
             if p['kind'] == TOP or (p['kind'] == OUTFIT):
@@ -105,7 +105,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             gnrm = p['v']['n'][:, :3].astype(np.float64) / 127.0
             gjnt = [d['joints'][i][0] for i in p['v']['j'][np.arange(len(pos)), np.argmax(p['v']['w'], axis=1)]]
             greg = np.array([region_of(j) for j in gjnt])
-            target = 0.009 if p['kind'] == SHOES else 0.016
+            target = 0.009 if p['kind'] == SHOES else 0.024
             pushv = np.zeros_like(pos)
             for r, (idx_all, tree) in trees.items():
                 sel = np.where(greg == r)[0]
@@ -114,7 +114,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                 bp = spos[idx_all[idx]]; bn = snrm[idx_all[idx]]
                 clear = np.einsum('ij,ij->i', pos[sel] - bp, bn)
                 align = np.einsum('ij,ij->i', gnrm[sel], bn)
-                push = np.clip(target - clear, 0, 0.045)
+                push = np.clip(target - clear, 0, 0.07)
                 ok = (dist < 0.10) & (align > 0.0) & (push > 0) & (clear > -0.06)
                 pushv[sel[ok]] = gnrm[sel[ok]] * push[ok, None]
             tri = p['idx'].reshape(-1, 3)
@@ -131,24 +131,75 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             c['parts'].append(p)
             cover_parts.append(p)
     # hide covered skin: a skin vertex behind a garment surface (proximity, not z-bands:
-    # z-bands hid forearms below short sleeves and left floating hands)
+    # z-bands hid forearms below short sleeves and left floating hands). BOTH skin parts:
+    # the face part (kind 1) extends down over the neck/upper chest/shoulders, and leaving
+    # it unhidden put a skin trapezoid through every top's chest (solid renders, build 164+).
+    # Face verts above the neck joint are never hidden.
     if cover_parts:
+        # A skin vertex is covered iff a ray along its outward normal hits a garment
+        # triangle within 6 cm. Proximity-to-garment-vertex hiding (the first attempt)
+        # jagged at every hem/cuff and still left chest/elbow/knee patches.
         from scipy.spatial import cKDTree
-        gp = np.concatenate([q['v']['p'].astype(np.float64) for q in cover_parts])
-        gn = np.concatenate([q['v']['n'][:, :3].astype(np.float64) / 127.0 for q in cover_parts])
-        gk = np.concatenate([np.full(len(q['v']), q['kind']) for q in cover_parts])
-        tree = cKDTree(gp)
-        v = skin['v']; spos2 = v['p'].astype(np.float64)
-        dist, idx = tree.query(spos2)
-        behind = np.einsum('ij,ij->i', spos2 - gp[idx], gn[idx])
-        dom = v['j'][np.arange(len(v)), np.argmax(v['w'], axis=1)]
-        jnames = np.array([c['joints'][i][0] for i in dom])
-        extremity = np.array([any(t in j for t in ('hand', 'finger', 'thumb', 'index', 'middle', 'ring', 'pinky')) for j in jnames])
-        foot = np.array([any(t in j for t in ('foot', 'ball')) for j in jnames])
-        hidden = (dist < 0.07) & (behind < 0.025) & ~extremity & ~(foot & (gk[idx] != SHOES))
-        tri = skin['idx'].reshape(-1, 3)
-        keep = ~hidden[tri].all(axis=1)
-        skin['idx'] = tri[keep].reshape(-1)
+        gtris, gkind = [], []
+        for q in cover_parts:
+            t = q['idx'].reshape(-1, 3)
+            gtris.append(q['v']['p'].astype(np.float64)[t])
+            gkind.append(np.full(len(t), q['kind']))
+        gtris = np.concatenate(gtris); gkind = np.concatenate(gkind)
+        gcent = gtris.mean(axis=1)
+        tree = cKDTree(gcent)
+
+        def covered(pts, nrms, is_foot, t_min=-0.02):
+            out = np.zeros(len(pts), bool)
+            cand = tree.query_ball_point(pts, 0.10)
+            counts = np.array([len(js) for js in cand])
+            if counts.sum() == 0:
+                return out
+            pi = np.repeat(np.arange(len(pts)), counts)
+            ti = np.concatenate([np.array(js, dtype=int) for js in cand if js])
+            along = np.einsum('ij,ij->i', gcent[ti] - pts[pi], nrms[pi])
+            ok = (~is_foot[pi] | (gkind[ti] == SHOES)) & (along > t_min - 0.03) & (along < 0.09)
+            pi, ti = pi[ok], ti[ok]
+            tri = gtris[ti]
+            e1 = tri[:, 1] - tri[:, 0]; e2 = tri[:, 2] - tri[:, 0]
+            d = nrms[pi]
+            pv = np.cross(d, e2)
+            det = np.einsum('ij,ij->i', e1, pv)
+            ok = np.abs(det) > 1e-9
+            pi, tri, e1, e2, d, pv, det = pi[ok], tri[ok], e1[ok], e2[ok], d[ok], pv[ok], det[ok]
+            inv = 1.0 / det
+            tv = pts[pi] - tri[:, 0]
+            u = np.einsum('ij,ij->i', tv, pv) * inv
+            qv = np.cross(tv, e1)
+            v_ = np.einsum('ij,ij->i', d, qv) * inv
+            t_ = np.einsum('ij,ij->i', e2, qv) * inv
+            hit = (u >= -0.02) & (v_ >= -0.02) & (u + v_ <= 1.02) & (t_ > t_min) & (t_ < 0.06)
+            out[pi[hit]] = True
+            return out
+
+        for skin_part in [p for p in c['parts'] if p['kind'] in (1, SKIN_BODY)]:
+            v = skin_part['v']; spos2 = v['p'].astype(np.float64)
+            snrm2 = v['n'][:, :3].astype(np.float64) / 127.0
+            snrm2 /= np.maximum(1e-6, np.linalg.norm(snrm2, axis=1, keepdims=True))
+            dom = v['j'][np.arange(len(v)), np.argmax(v['w'], axis=1)]
+            jnames = np.array([c['joints'][i][0] for i in dom])
+            extremity = np.array([any(t in j for t in ('hand', 'finger', 'thumb', 'index', 'middle', 'ring', 'pinky')) for j in jnames])
+            foot = np.array([any(t in j for t in ('foot', 'ball')) for j in jnames])
+            hidden = covered(spos2, snrm2, foot, -0.05 if skin_part['kind'] == 1 else -0.02) & ~extremity
+            if skin_part['kind'] == 1:
+                # face part also carries chest/shoulders (spine_04/clavicle verts):
+                # those must hide under tops; only head/neck_02 verts are protected
+                hidden &= ~np.isin(jnames, ['head', 'neck_02'])
+            tri = skin_part['idx'].reshape(-1, 3)
+            cent = spos2[tri].mean(axis=1)
+            cnrm = snrm2[tri].mean(axis=1)
+            cnrm /= np.maximum(1e-6, np.linalg.norm(cnrm, axis=1, keepdims=True))
+            cent_covered = covered(cent, cnrm, foot[tri].any(axis=1), -0.05 if skin_part['kind'] == 1 else -0.02)
+            if skin_part['kind'] == 1:
+                cent_covered &= cent[:, 2] < neck[2] + 0.06
+            n_hidden = hidden[tri].sum(axis=1)
+            keep = ~((n_hidden == 3) | ((n_hidden >= 2) & cent_covered))
+            skin_part['idx'] = tri[keep].reshape(-1)
     return c
 
 

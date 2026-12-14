@@ -1,14 +1,18 @@
 """Wardrobe thumbnails for the character creator picture grid.
 
 Renders every selectable item with look_preview's fitted assembly (the same fit
-the game now uses), cropped to the slot, as 320px webp in assets/characters/thumbs/.
-Filenames match ui/CharacterPage.kt's mapping. Preset portraits already exist.
+the game now uses) as SOLID shaded triangles (solid_render, offscreen GL), cropped
+to the slot, as 320px webp in assets/characters/thumbs/. The old point-splat
+thumbnails looked like models made of dots. Filenames match ui/CharacterPage.kt's
+mapping. Preset portraits already exist.
 
-usage: python3 -I make_thumbs.py
+usage: xvfb-run -a ~/workspace/tools/render-venv/bin/python make_thumbs.py
+(see solid_render.py for the venv setup)
 """
 import sys, os, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from look_preview import assemble_fixed, render, ROOT
+from look_preview import assemble_fixed, ROOT
+from solid_render import render_solid as render
 from PIL import Image
 
 OUT = os.path.join(ROOT, 'thumbs')

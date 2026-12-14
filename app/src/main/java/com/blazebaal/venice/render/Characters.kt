@@ -225,8 +225,10 @@ class ChrData(val id: String) {
                 val dNeck = restPos(donor, "neck_01") ?: return
                 for (p in donor.parts) {
                     if (p.kind != TOP && p.kind != BOTTOM && p.kind != SHOES && p.kind != OUTFIT) continue
+                    // scale floors stay near 1: shrinking a top to a narrow preset pulled its
+                    // shoulder seams in and left skin shoulders exposed (solid-render audit)
                     val sx = widthRatio(c, donor, if (p.kind == BOTTOM) "thigh_l" else "upperarm_l")
-                        .coerceIn(0.85f, 1.3f)
+                        .coerceIn(if (p.kind == TOP || p.kind == OUTFIT) 0.95f else 0.9f, 1.3f)
                     val (anchor, dAnchor, sz) = when (p.kind) {
                         BOTTOM -> Triple(pelvis[2], dPelvis[2],
                             (pelvis[2] / max(0.1f, dPelvis[2])).coerceIn(0.85f, 1.2f))
@@ -237,7 +239,7 @@ class ChrData(val id: String) {
                     val moved = transplant(c, donor, p, floatArrayOf(0f, 0f, anchor),
                         floatArrayOf(0f, 0f, dAnchor), floatArrayOf(sx, sx, sz))
                     moved.garment = true
-                    body?.conform(c, moved, if (p.kind == SHOES) 0.009f else 0.016f)
+                    body?.conform(c, moved, if (p.kind == SHOES) 0.009f else 0.024f)
                     c.parts.add(moved); copyBitmaps(donor, c, moved)
                     worn.add(moved)
                 }
@@ -245,7 +247,12 @@ class ChrData(val id: String) {
             if (topGarment != null || outfit) c.parts.removeAll { it.kind == TOP }
             if (bottomGarment != null || outfit) c.parts.removeAll { it.kind == BOTTOM }
             wear(topGarment); if (!outfit) wear(bottomGarment); wear(shoeGarment)
-            if (body != null && skinBody != null && worn.isNotEmpty()) hideCoveredSkin(c, skinBody, worn)
+            if (body != null && skinBody != null && worn.isNotEmpty()) {
+                hideCoveredSkin(c, skinBody, worn, neck[2])
+                // the face part extends over neck/upper chest/shoulders: unhidden, it put a
+                // skin trapezoid through every top's chest
+                c.parts.firstOrNull { it.kind == SKIN_FACE }?.let { hideCoveredSkin(c, it, worn, neck[2]) }
+            }
             // ---- generated geometry for the procedural styles that need some
             if (shoeGarment == null && look.shoeStyle != ClothStyles.SHOE_NONE) makeShoes(c, look.shoeStyle)?.let { c.parts.add(it) }
             if (bottomGarment == null && !outfit && look.bottomStyle == 4) makeSkirt(c)?.let { c.parts.add(it) }
@@ -325,7 +332,7 @@ class ChrData(val id: String) {
                     val clear = (x - pos[best * 3]) * bx + (y - pos[best * 3 + 1]) * by + (z - pos[best * 3 + 2]) * bz
                     val align = gx * bx + gy * by + gz * bz
                     if (align <= 0f || clear < -0.06f) continue
-                    val amt = (clearance - clear).coerceIn(0f, 0.045f)
+                    val amt = (clearance - clear).coerceIn(0f, 0.07f)
                     if (amt <= 0f) continue
                     push[v * 3] = gx * amt; push[v * 3 + 1] = gy * amt; push[v * 3 + 2] = gz * amt
                 }
@@ -358,57 +365,107 @@ class ChrData(val id: String) {
             companion object { const val CELL = 0.05f }
         }
 
-        /** Drop body triangles a garment covers: a skin vertex behind a garment surface (proximity,
-         *  not z-bands — z-bands hid forearms below short sleeves and left floating hands). Hands are
-         *  never hidden; feet only by shoes. */
-        fun hideCoveredSkin(c: ChrData, skin: Part, garments: List<Part>) {
-            val cell = 0.07f
+        /** Drop skin triangles a garment covers. A skin vertex is covered iff a ray along
+         *  its outward normal hits a garment triangle within 6 cm (a little behind counts:
+         *  chest skin protrudes through top front panels). Proximity-to-garment-vertex
+         *  hiding jagged at every hem/cuff and still left patches; ray coverage is exact
+         *  at garment edges. Hands are never hidden; feet only by shoes; on the face part
+         *  head/neck_02 verts are protected (its spine_04/clavicle chest/shoulder verts
+         *  must hide). Mirrors tools/characters/look_preview.assemble_fixed. */
+        fun hideCoveredSkin(c: ChrData, skin: Part, garments: List<Part>, neckZ: Float) {
+            // garment triangles, gridded by centroid
+            val cell = 0.10f
             fun key(x: Float, y: Float, z: Float): Long {
                 val cx = floor(x / cell).toLong() + 512; val cy = floor(y / cell).toLong() + 512
                 val cz = floor(z / cell).toLong() + 512
                 return (cx shl 42) or (cy shl 21) or cz
             }
-            // garment vertices: pos, normal, isShoes
+            val tris = ArrayList<FloatArray>()   // 9 floats per triangle
+            val triShoe = ArrayList<Boolean>()
             val grid = HashMap<Long, MutableList<Int>>()
-            val gp = ArrayList<Float>(); val gn = ArrayList<Float>(); val gShoe = ArrayList<Boolean>()
-            for (g in garments) for (v in 0 until g.nVerts) {
-                val o = v * 32
-                val x = g.verts.getFloat(o); val y = g.verts.getFloat(o + 4); val z = g.verts.getFloat(o + 8)
-                grid.getOrPut(key(x, y, z)) { ArrayList() }.add(gp.size / 3)
-                gp.add(x); gp.add(y); gp.add(z)
-                gn.add(g.verts.get(o + 12) / 127f); gn.add(g.verts.get(o + 13) / 127f); gn.add(g.verts.get(o + 14) / 127f)
-                gShoe.add(g.kind == SHOES)
+            for (g in garments) {
+                val idx = g.indexList()
+                var t = 0
+                while (t + 2 < idx.size) {
+                    val tri = FloatArray(9)
+                    for (k in 0 until 3) {
+                        val o = idx[t + k] * 32
+                        tri[k * 3] = g.verts.getFloat(o); tri[k * 3 + 1] = g.verts.getFloat(o + 4)
+                        tri[k * 3 + 2] = g.verts.getFloat(o + 8)
+                    }
+                    grid.getOrPut(key((tri[0] + tri[3] + tri[6]) / 3, (tri[1] + tri[4] + tri[7]) / 3,
+                        (tri[2] + tri[5] + tri[8]) / 3)) { ArrayList() }.add(tris.size)
+                    tris.add(tri); triShoe.add(g.kind == SHOES)
+                    t += 3
+                }
             }
-            val hidden = BooleanArray(skin.nVerts)
-            for (v in 0 until skin.nVerts) {
-                val jn = c.joints[dominantJoint(skin, v)].name
-                if ("hand" in jn || "thumb" in jn || "index" in jn || "middle" in jn || "ring" in jn || "pinky" in jn) continue
-                val foot = "foot" in jn || "ball" in jn
-                val o = v * 32
-                val x = skin.verts.getFloat(o); val y = skin.verts.getFloat(o + 4); val z = skin.verts.getFloat(o + 8)
-                var bestD = 0.07f; var best = -1
-                val cx = floor(x / cell).toInt(); val cy = floor(y / cell).toInt(); val cz = floor(z / cell).toInt()
-                for (dx in -1..1) for (dy in -1..1) for (dz in -1..1) {
-                    val lst = grid[key((cx + dx) * cell, (cy + dy) * cell, (cz + dz) * cell)] ?: continue
-                    for (gv in lst) {
-                        if (foot && !gShoe[gv]) continue
-                        val ddx = x - gp[gv * 3]; val ddy = y - gp[gv * 3 + 1]; val ddz = z - gp[gv * 3 + 2]
-                        val d = sqrt(ddx * ddx + ddy * ddy + ddz * ddz)
-                        if (d < bestD) { bestD = d; best = gv }
+            if (tris.isEmpty()) return
+            fun covered(px: Float, py: Float, pz: Float, dx: Float, dy: Float, dz: Float,
+                        foot: Boolean, tMin: Float): Boolean {
+                val cx = floor(px / cell).toInt(); val cy = floor(py / cell).toInt(); val cz = floor(pz / cell).toInt()
+                for (gx in -1..1) for (gy in -1..1) for (gz in -1..1) {
+                    val lst = grid[key((cx + gx) * cell, (cy + gy) * cell, (cz + gz) * cell)] ?: continue
+                    for (ti in lst) {
+                        if (foot && !triShoe[ti]) continue
+                        val tr = tris[ti]
+                        val e1x = tr[3] - tr[0]; val e1y = tr[4] - tr[1]; val e1z = tr[5] - tr[2]
+                        val e2x = tr[6] - tr[0]; val e2y = tr[7] - tr[1]; val e2z = tr[8] - tr[2]
+                        val pvx = dy * e2z - dz * e2y; val pvy = dz * e2x - dx * e2z; val pvz = dx * e2y - dy * e2x
+                        val det = e1x * pvx + e1y * pvy + e1z * pvz
+                        if (abs(det) < 1e-9f) continue
+                        val inv = 1f / det
+                        val tvx = px - tr[0]; val tvy = py - tr[1]; val tvz = pz - tr[2]
+                        val u = (tvx * pvx + tvy * pvy + tvz * pvz) * inv
+                        if (u < -0.02f || u > 1.02f) continue
+                        val qx = tvy * e1z - tvz * e1y; val qy = tvz * e1x - tvx * e1z; val qz = tvx * e1y - tvy * e1x
+                        val v = (dx * qx + dy * qy + dz * qz) * inv
+                        if (v < -0.02f || u + v > 1.02f) continue
+                        val tt = (e2x * qx + e2y * qy + e2z * qz) * inv
+                        if (tt > tMin && tt < 0.06f) return true
                     }
                 }
-                if (best < 0) continue
-                val behind = (x - gp[best * 3]) * gn[best * 3] + (y - gp[best * 3 + 1]) * gn[best * 3 + 1] +
-                    (z - gp[best * 3 + 2]) * gn[best * 3 + 2]
-                if (behind < 0.025f) hidden[v] = true
+                return false
+            }
+            val tMin = if (skin.kind == SKIN_FACE) -0.05f else -0.02f
+            val hidden = BooleanArray(skin.nVerts)
+            val pos = FloatArray(skin.nVerts * 3); val nrm = FloatArray(skin.nVerts * 3)
+            val footV = BooleanArray(skin.nVerts)
+            for (v in 0 until skin.nVerts) {
+                val o = v * 32
+                pos[v * 3] = skin.verts.getFloat(o); pos[v * 3 + 1] = skin.verts.getFloat(o + 4)
+                pos[v * 3 + 2] = skin.verts.getFloat(o + 8)
+                var nx = skin.verts.get(o + 12) / 127f; var ny = skin.verts.get(o + 13) / 127f
+                var nz = skin.verts.get(o + 14) / 127f
+                val nl = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
+                nx /= nl; ny /= nl; nz /= nl
+                nrm[v * 3] = nx; nrm[v * 3 + 1] = ny; nrm[v * 3 + 2] = nz
+                val jn = c.joints[dominantJoint(skin, v)].name
+                footV[v] = "foot" in jn || "ball" in jn
+                if ("hand" in jn || "thumb" in jn || "index" in jn || "middle" in jn ||
+                    "ring" in jn || "pinky" in jn) continue
+                if (skin.kind == SKIN_FACE && (jn == "head" || jn == "neck_02")) continue
+                hidden[v] = covered(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], nx, ny, nz, footV[v], tMin)
             }
             val idx = skin.indexList()
             val kept = ArrayList<Int>(idx.size)
             var t = 0
             while (t + 2 < idx.size) {
-                if (!(hidden[idx[t]] && hidden[idx[t + 1]] && hidden[idx[t + 2]])) {
-                    kept.add(idx[t]); kept.add(idx[t + 1]); kept.add(idx[t + 2])
+                val a = idx[t]; val b = idx[t + 1]; val d = idx[t + 2]
+                val nHidden = (if (hidden[a]) 1 else 0) + (if (hidden[b]) 1 else 0) + (if (hidden[d]) 1 else 0)
+                var drop = nHidden == 3
+                if (!drop && nHidden >= 2) {
+                    val cxp = (pos[a * 3] + pos[b * 3] + pos[d * 3]) / 3
+                    val cyp = (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[d * 3 + 1]) / 3
+                    val czp = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[d * 3 + 2]) / 3
+                    var nx = nrm[a * 3] + nrm[b * 3] + nrm[d * 3]
+                    var ny = nrm[a * 3 + 1] + nrm[b * 3 + 1] + nrm[d * 3 + 1]
+                    var nz = nrm[a * 3 + 2] + nrm[b * 3 + 2] + nrm[d * 3 + 2]
+                    val nl = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
+                    nx /= nl; ny /= nl; nz /= nl
+                    drop = covered(cxp, cyp, czp, nx, ny, nz, footV[a] || footV[b] || footV[d], tMin) &&
+                        (skin.kind != SKIN_FACE || czp < neckZ + 0.06f)
                 }
+                if (!drop) { kept.add(a); kept.add(b); kept.add(d) }
                 t += 3
             }
             if (kept.size == idx.size) return
@@ -418,7 +475,7 @@ class ChrData(val id: String) {
             ib.flip()
             val at = c.parts.indexOf(skin)
             c.parts[at] = Part(skin.kind, skin.flags, skin.tex, skin.tex2, skin.mask, skin.params,
-                skin.nVerts, skin.verts, ib, kept.size).also { it.role = skin.role }
+                skin.nVerts, skin.verts, ib, kept.size).also { it.role = skin.role; it.garment = skin.garment }
         }
 
         /** Builds a part from raw triangles: positions, normals, uvs, joint indices and weights per vertex. */

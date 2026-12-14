@@ -195,7 +195,7 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
      *  "OUTFIT"). Without a thumbnail file the tile shows [icon], a drawn [pattern], or the caption's initials;
      *  [own] shows the current preset's portrait ("Del modello"). */
     private class Tile(val thumb: String?, val caption: String, val sub: String? = null, val badge: String? = null,
-                       val icon: String? = null, val pattern: Int = -1, val own: Boolean = false)
+                       val icon: String? = null, val pattern: Int = -1, val own: Boolean = false, val value: Int = 0)
 
     private fun capLines(text: String, maxW: Float): List<String> {
         val key = text + "|" + (maxW / 4).toInt()
@@ -345,9 +345,12 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     private val beardTiles by lazy { partTiles("beard_", HairCatalogue.beard) }
     private val mustacheTiles by lazy { partTiles("mustache_", HairCatalogue.mustache) }
     /** one clothing slot: the real garments first (outfits tagged), then the simple recolourable styles */
+    // tile value: garment index+1 (hidden garments keep their index, just no tile), or -(style+1)
     private fun slotTiles(garments: List<com.blazebaal.venice.core.Garment>, styles: List<String>, stylePrefix: String): List<Tile> =
-        garments.map { Tile(it.id, it.label.removeSuffix(" · Fab"), badge = if (it.slot == "outfit") "OUTFIT" else null) } +
-            styles.mapIndexed { i, label -> Tile(stylePrefix + i, label, badge = "STILE") }
+        garments.mapIndexedNotNull { i, g ->
+            if (g.hidden) null
+            else Tile(g.id, g.label.removeSuffix(" · Fab"), badge = if (g.slot == "outfit") "OUTFIT" else null, value = i + 1)
+        } + styles.mapIndexed { i, label -> Tile(stylePrefix + i, label, badge = "STILE", value = -(i + 1)) }
     private val topTiles by lazy { slotTiles(Wardrobe.top, ClothStyles.top, "style_top_") }
     private val bottomTiles by lazy { slotTiles(Wardrobe.bottom, ClothStyles.bottom, "style_bottom_") }
     private val shoeTiles by lazy { slotTiles(Wardrobe.shoes, ClothStyles.shoes, "style_shoes_") }
@@ -423,18 +426,19 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
 
     // ---------------------------------------------------------------- VESTITI (MetaHumans)
     /** a clothing slot grid: tapping a garment wears it, tapping a STILE tile goes back to the simple style */
-    private fun slotGrid(c: Canvas, x: Float, y: Float, w: Float, tiles: List<Tile>, garmentCount: Int,
+    private fun slotGrid(c: Canvas, x: Float, y: Float, w: Float, tiles: List<Tile>,
                          garment: Int, style: Int, wear: (garment: Int, style: Int) -> Unit): Float {
-        val sel = if (garment > 0) garment - 1 else garmentCount + style
+        val sel = tiles.indexOfFirst { it.value == if (garment > 0) garment else -(style + 1) }
         return tileGrid(c, x, y, w, tiles, 3, 1f, sel) { i ->
-            if (i < garmentCount) wear(i + 1, style) else wear(0, i - garmentCount)
+            val v = tiles[i].value
+            if (v > 0) wear(v, style) else wear(0, -v - 1)
         }
     }
 
     private fun clothes(c: Canvas, x: Float, y0: Float, w: Float): Float {
         val l = look()
         var y = head(x, y0, "MAGLIA")
-        y = slotGrid(c, x, y, w, topTiles, Wardrobe.top.size, l.topGarment, l.topStyle) { g, s -> set(look().copy(topGarment = g, topStyle = s)) }
+        y = slotGrid(c, x, y, w, topTiles, l.topGarment, l.topStyle) { g, s -> set(look().copy(topGarment = g, topStyle = s)) }
         if (Wardrobe.top.isNotEmpty()) y = note(x, y, "Gli stili semplici cambiano colore e fantasia qui sotto")
         y = head(x, y, "FANTASIA MAGLIA")
         y = tileGrid(c, x, y, w, patternTiles, 4, 0.72f, l.topPattern,
@@ -442,14 +446,14 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         y = head(x, y, "COLORE MAGLIA")
         y = swatchRow(c, x, y, w, LookPalette.cloth, l.top) { set(look().copy(top = it)) }
         y = head(x, y, "PANTALONI")
-        y = slotGrid(c, x, y, w, bottomTiles, Wardrobe.bottom.size, l.bottomGarment, l.bottomStyle) { g, s -> set(look().copy(bottomGarment = g, bottomStyle = s)) }
+        y = slotGrid(c, x, y, w, bottomTiles, l.bottomGarment, l.bottomStyle) { g, s -> set(look().copy(bottomGarment = g, bottomStyle = s)) }
         y = head(x, y, "FANTASIA PANTALONI")
         y = tileGrid(c, x, y, w, patternTiles, 4, 0.72f, l.bottomPattern,
             tint = if (l.bottom >= 0) LookPalette.cloth[l.bottom] else 0) { set(look().copy(bottomPattern = it)) }
         y = head(x, y, "COLORE PANTALONI")
         y = swatchRow(c, x, y, w, LookPalette.cloth, l.bottom) { set(look().copy(bottom = it)) }
         y = head(x, y, "SCARPE")
-        y = slotGrid(c, x, y, w, shoeTiles, Wardrobe.shoes.size, l.shoeGarment, l.shoeStyle) { g, s -> set(look().copy(shoeGarment = g, shoeStyle = s)) }
+        y = slotGrid(c, x, y, w, shoeTiles, l.shoeGarment, l.shoeStyle) { g, s -> set(look().copy(shoeGarment = g, shoeStyle = s)) }
         y = head(x, y, "COLORE SCARPE")
         y = swatchRow(c, x, y, w, LookPalette.cloth, l.shoeColour) { set(look().copy(shoeColour = it)) }
         return y + 10 * dp
