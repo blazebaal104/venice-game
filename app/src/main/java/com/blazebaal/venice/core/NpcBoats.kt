@@ -82,6 +82,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     /** the player's hull: half length, half beam */
     var playerHalfLen = 3.24f; var playerHalfBeam = 1.32f
     private var playerH = 0f
+    @Volatile private var playerX = 0f; @Volatile private var playerY = 0f; @Volatile private var playerV = 0f
     private val rnd = Random(20261210L)
     private var nextId = 0
     private var spawnT = 0f
@@ -97,7 +98,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     /** hour: local hour of the day; player: position, heading, speed (m/s, forward); moored: the moored boats' boxes */
     fun update(dt: Float, px: Float, py: Float, pHeading: Float, pSpeed: Float, hour: Int, moored: List<FloatArray>) {
         if (dt <= 0f) return
-        playerH = pHeading
+        playerH = pHeading; playerX = px; playerY = py; playerV = abs(pSpeed)
         npcs.removeAll { (it.state != PLANNING && hypot(it.x - px, it.y - py) > DROP) || (it.state == ARRIVED && it.timer > 8f) || (it.state == PLANNING && it.timer > 20f) }
         // the solid things around (pontoons, piers, vaporetti, moored boats) twice a second
         solidsT -= dt
@@ -149,6 +150,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         for (tries in 0 until 30) {
             val a = rnd.nextFloat() * 2f * PI.toFloat(); val d = lo + rnd.nextFloat() * (hi - lo)
             sx = px + cos(a) * d; sy = py + sin(a) * d
+            if (onYourWay(sx, sy, px, py, warm)) continue
             if (roomy(sx, sy, 7f) && npcs.none { hypot(it.x - sx, it.y - sy) < 30f } && solids.none { inBox(it, sx, sy, 6f) }) { ok = true; break }
         }
         if (!ok) return
@@ -170,7 +172,10 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         exec.execute {
             // a small search area round the trip (220 m): a few MB of grid, not tens
             val r = try { RoutePlanner(world).plan(sx, sy, dest.x, dest.y, 1.2f, blocked, 220f) } catch (e: Throwable) { null }
-            if (r != null && r.size >= 4) {
+            // the route took a while: if the player has come up on it meanwhile, it never appears (no boat out of nowhere
+            // right in front of you)
+            if (r != null && r.size >= 4 && onYourWay(sx, sy, playerX, playerY, warm)) { n.state = ARRIVED; n.timer = 99f }
+            else if (r != null && r.size >= 4) {
                 val sm = smooth(r)
                 n.route = sm; n.seg = 0
                 n.heading = atan2(sm[3] - sm[1], sm[2] - sm[0])
@@ -179,6 +184,16 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
             }
             pending.decrementAndGet()
         }
+    }
+
+    /** would a boat appearing here pop up in front of the player? Never closer than 60 m; and nothing in the cone ahead
+     *  (±75°) closer than ~15 s at the player's speed (at least 220 m, 120 m just after the start) */
+    private fun onYourWay(sx: Float, sy: Float, px: Float, py: Float, warm: Boolean): Boolean {
+        val dx = sx - px; val dy = sy - py; val d = hypot(dx, dy)
+        if (d < 60f) return true
+        val ahead = cos(atan2(dy, dx) - playerH) > 0.26f
+        val reach = max(if (warm) 120f else 220f, playerV * 15f)
+        return ahead && d < reach
     }
 
     /** who is aboard and where: the driver at the helm of that kind of boat, and the company some people keep */

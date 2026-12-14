@@ -2590,6 +2590,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!n.online) { remotes.clear(); npcBoats?.paused = false; GameState.players = emptyList(); if (::wake.isInitialized) wake.players = emptyList(); return }
         val rt = n.renderTime()
         n.players.sample(rt, remotes)
+        smoothRemotes()
         val nm = n.names
         GameState.players = remotes.map { (id, s) -> GameState.Player(s[0], s[1], s[3], nm[id] ?: "Giocatore") }
         if (::wake.isInitialized) wake.players = remotes.map { it.second }
@@ -2613,6 +2614,27 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         // the other players' boats are solid too
         if (remotes.isNotEmpty()) Obstacles.npc = Obstacles.npc + remotes.map { (_, s) -> floatArrayOf(s[0], s[1], s[3], Boat.HALF_LEN, Boat.HALF_BEAM, 5f) }
+    }
+
+    /** the others' boats come 15 times a second with the bob of THEIR phone's waves: height, pitch and roll blended
+     *  between packets that way shook the boat. They are eased here (a fraction of a second), and a boat that jumped
+     *  (respawn, teleport) is taken as it is. Position and heading stay exact. */
+    private val remoteEase = HashMap<Int, FloatArray>()
+    private var remoteEaseT = 0L
+    private fun smoothRemotes() {
+        val now = System.nanoTime(); val dt = ((now - remoteEaseT) / 1e9f).coerceIn(0f, 0.1f); remoteEaseT = now
+        val k = 1f - exp(-dt / 0.18f)
+        val seen = HashSet<Int>()
+        for (i in remotes.indices) {
+            val (id, s) = remotes[i]; seen.add(id)
+            val e = remoteEase[id]
+            if (e == null || hypot(s[0] - e[0], s[1] - e[1]) > 30f) { remoteEase[id] = floatArrayOf(s[0], s[1], s[2], s[4], s[5]); continue }
+            e[0] = s[0]; e[1] = s[1]
+            e[2] += (s[2] - e[2]) * k; e[3] += (s[4] - e[3]) * k; e[4] += (s[5] - e[4]) * k
+            val c = s.copyOf(); c[2] = e[2]; c[4] = e[3]; c[5] = e[4]
+            remotes[i] = id to c
+        }
+        remoteEase.keys.retainAll(seen)
     }
 
     /** the other players' boats: the same model as ours, its outboard tilted by their trim */
@@ -2739,7 +2761,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val top = NpcBoats.top(base); val planing = top > 8f
             decals.boat(npcIds[i], q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing, boat.time)
             val dNpc = hypot(q[0] - camX, q[1] - camY)
-            if (dNpc < 160f) decals.nearField(q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing, if (dNpc < 40f) 0.9f else if (dNpc < 90f) 1.4f else 2.2f)
+            if (dNpc < 160f) decals.nearField(q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing, if (dNpc < 40f) 0.9f else if (dNpc < 90f) 1.4f else 2.2f, npcIds[i])
             if (planing) {
                 // the prop wash: a low column once it is moving (taxis in the canal too), tall flat out; the bow sheets over the hump
                 val f = q[4] / top
@@ -2749,13 +2771,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 350f) {
             decals.boat(200000 + id, q[0], q[1], q[3], q[6], Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, boat.time)
-            decals.nearField(q[0], q[1], q[3], q[6], Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true)
+            decals.nearField(q[0], q[1], q[3], q[6], Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, id = 200000 + id)
             decals.throwUp(200000 + id, q[0], q[1], q[3], Boat.HALF_LEN, Boat.HALF_BEAM, playerColumn(q[6] * 3.6f, q[7]), playerBow(q[6] * 3.6f, q[7]), camX, camY, boat.time)
         }
         if (!exploded) {
             // our own wake as a decal only in Semplice (Realistica simulates it); the water we throw up in both
             if (Settings.simple) decals.boat(-1, boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, boat.time)
-            decals.nearField(boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true)
+            decals.nearField(boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, id = -1)
             val kmh = boat.speedKmh(); val tr = Controls.trimPct / 100f
             // porpoising: the column collapses while the hull is in the air and every slap throws spray out at the bow
             val col = playerColumn(kmh, tr) * (if (boat.porpoise > 0.1f && boat.slam < 0.2f) 0.55f else 1f)
@@ -2771,7 +2793,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for (w in live.wakes) {
             if (hypot(w[0] - camX, w[1] - camY) > 350f) continue
             if (Settings.simple) decals.boat(300000 + w[6].toInt(), w[0], w[1], w[2], w[3], w[4], w[5], 6f, false, boat.time)
-            if (hypot(w[0] - camX, w[1] - camY) < 180f) decals.nearField(w[0], w[1], w[2], w[3], w[4], w[5], 6f, false)
+            if (hypot(w[0] - camX, w[1] - camY) < 180f) decals.nearField(w[0], w[1], w[2], w[3], w[4], w[5], 6f, false, id = 300000 + w[6].toInt())
         }
         decals.end(boat.time)
         if (decals.wakeN == 0 && decals.sprayN == 0 && decals.nearN == 0) return

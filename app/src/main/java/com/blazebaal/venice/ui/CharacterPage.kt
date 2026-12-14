@@ -70,6 +70,7 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
 
         val x0 = m + 6 * dp
         ink.label("PERSONAGGIO", x0 + 40 * dp, m + 30 * dp, 24f, Theme.TEXT, face = Theme.black)
+        if (required) ink.label("PRIMA DI GIOCARE: CREA IL TUO PERSONAGGIO E SCEGLI IL NOME", x0 + 40 * dp + ink.width("PERSONAGGIO", 24f, Theme.black) + 16 * dp, m + 26 * dp, 9f, Theme.YELLOW, face = Theme.condensedBold, spacing = 0.12f)
         if (gui.iconButton(x0 + 14 * dp, m + 22 * dp, 20 * dp, "back")) { set(original); done(false); return }
         val top = m + 54 * dp
         val tabW = min(128 * dp, W * 0.15f)
@@ -114,12 +115,14 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         ink.text.clearShadowLayer()
         val bw = min(170 * dp, (W - panel.right - 3 * m) / 2f); val bY = H - m - 50 * dp
         if (gui.button(RectF(sx - bw - 5 * dp, bY, sx - 5 * dp, bY + 50 * dp), "CASUALE")) set(Look.random(rnd))
-        if (gui.button(RectF(sx + 5 * dp, bY, sx + bw + 5 * dp, bY + 50 * dp), "CONFERMA", 1)) {
+        if (gui.button(RectF(sx + 5 * dp, bY, sx + bw + 5 * dp, bY + 50 * dp), if (required) "AVANTI" else "CONFERMA", 1)) {
             Settings.character = look().encode(); Settings.save(ctx); done(true)
         }
     }
 
     fun cancel() { set(original) }
+    /** the first time: the game waits for a character (the page says so) */
+    @Volatile var required = false
 
     private fun head(x: Float, y: Float, t: String): Float { ink.label(t, x, y + 22 * dp, 10.5f, Theme.YELLOW, spacing = 0.18f); return y + 34 * dp }
     private fun note(x: Float, y: Float, t: String): Float { ink.label(t, x, y + 14 * dp, 10.5f, Theme.TEXT_DIM, face = Theme.condensed); return y + 22 * dp }

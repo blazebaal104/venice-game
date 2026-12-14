@@ -144,11 +144,33 @@ class MainActivity : Activity(), GameActions {
     /** "Prova prestazioni": the boat drives itself for 70 s, then the result, and a button to send it */
     override fun askText(title: String, message: String, hint: String, initial: String, done: (String) -> Unit) {
         runOnUiThread {
-            val input = android.widget.EditText(this).apply { this.hint = hint; setSingleLine(); setText(initial); setPadding(48, 32, 48, 32) }
-            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(title).setMessage(message).setView(input)
+            // a compact dark card at the top of the screen; the keyboard stays a keyboard (landscape phones otherwise
+            // put up the full-screen text editor: a white box and the keys over the whole game)
+            val dp = resources.displayMetrics.density
+            val input = android.widget.EditText(this).apply {
+                this.hint = hint; setSingleLine(); setText(initial); setSelection(text.length)
+                setTextColor(android.graphics.Color.WHITE); setHintTextColor(android.graphics.Color.argb(120, 255, 255, 255)); textSize = 18f
+                imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN or android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(android.graphics.Color.argb(255, 28, 34, 44)); cornerRadius = 12 * dp; setStroke((1.5f * dp).toInt(), android.graphics.Color.rgb(255, 199, 44)) }
+                setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
+                filters = arrayOf(android.text.InputFilter.LengthFilter(20))
+            }
+            val box = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL; setPadding((24 * dp).toInt(), (10 * dp).toInt(), (24 * dp).toInt(), 0)
+                addView(android.widget.TextView(this@MainActivity).apply { text = message; setTextColor(android.graphics.Color.argb(180, 255, 255, 255)); textSize = 13f; setPadding(0, 0, 0, (10 * dp).toInt()) })
+                addView(input)
+            }
+            val dlg = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(title).setView(box)
                 .setPositiveButton("OK") { _, _ -> done(input.text.toString()) }
-                .setNegativeButton("Annulla", null).show()
+                .setNegativeButton("Annulla", null).create()
+            input.setOnEditorActionListener { _, a, _ -> if (a == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) { done(input.text.toString()); dlg.dismiss(); true } else false }
+            dlg.window?.let { w ->
+                w.setGravity(android.view.Gravity.TOP); w.attributes = w.attributes.apply { y = (12 * dp).toInt() }
+                w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+                w.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply { setColor(android.graphics.Color.argb(245, 12, 16, 22)); cornerRadius = 16 * dp })
+            }
+            dlg.show(); input.requestFocus()
         }
     }
     override fun share(text: String) {
@@ -259,7 +281,7 @@ class MainActivity : Activity(), GameActions {
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideSystemUi() }
-    override fun onResume() { super.onResume(); glView.onResume(); SelfTest.resumes++; if (!Bench.active) Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
+    override fun onResume() { super.onResume(); glView.onResume(); com.blazebaal.venice.core.net.NetSession.wakeups++; SelfTest.resumes++; if (!Bench.active) Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
     override fun onPause() {
         super.onPause(); glView.onPause(); Settings.save(this); Weather.stop(); Vaporetti.stop(); Audio.stop()
         // leaving the app mid-run opens the pause menu, so you don't come back to a boat already moving

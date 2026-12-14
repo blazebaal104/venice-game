@@ -198,7 +198,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.CREDITS -> drawCredits()
             Screen.MAP -> drawMap()
             Screen.ONLINE -> drawOnline()
-            Screen.CHARACTER -> charPage.draw(c, W, H) { open(Screen.MENU) }
+            Screen.CHARACTER -> charPage.draw(c, W, H) { saved ->
+                if (!saved) { afterCharacter = null; open(Screen.MENU) }
+                // a name too, the first time (it goes over your boat online); then on to what you were doing
+                else if (!Settings.nameChosen) askName { post { if (Settings.nameChosen) finishCharacter() } }
+                else finishCharacter()
+            }
             else -> {}
         }
         gui.endFrame()
@@ -321,7 +326,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val playW = colW * 0.62f
         if (gui.button(RectF(cx0, by, cx0 + playW, by + bh), "GIOCA", 1, "play", if (loaded) "Venezia è pronta" else null)) {
             if (Settings.online) leaveRoom()
-            open(Screen.NONE)
+            if (needsCharacter()) { afterCharacter = { open(Screen.NONE) }; charPage.required = true; open(Screen.CHARACTER) }
+            else open(Screen.NONE)
         }
         val onl = com.blazebaal.venice.core.net.Online
         if (gui.button(RectF(cx0 + playW + 10 * dp, by, cx0 + colW, by + bh), "ONLINE", 0, "globe", if (Settings.online && onl.room.isNotEmpty()) onl.label() else "Amici")) { scrollY = 0f; open(Screen.ONLINE) }
@@ -730,6 +736,14 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private var pickingSpawn = false
     private var onlineReturn = Screen.MENU
     private var nameAsked = false
+    /** nobody plays without a character and a name: made the first time, before the game (or the room) starts */
+    private fun needsCharacter() = Settings.character.isEmpty() || !Settings.nameChosen
+    private var afterCharacter: (() -> Unit)? = null
+    private fun finishCharacter() {
+        charPage.required = false
+        val a = afterCharacter; afterCharacter = null
+        if (a != null) a() else open(Screen.MENU)
+    }
     private fun friendCodes() = Settings.friends.split(';').mapNotNull { it.substringBefore('=').takeIf { c -> com.blazebaal.venice.online.Lobby.validCode(c) } }
     private fun friendName(code: String) = Settings.friends.split(';').firstOrNull { it.startsWith("$code=") }?.substringAfter('=') ?: ""
     private fun setFriends(list: List<Pair<String, String>>) { Settings.friends = list.joinToString(";") { "${it.first}=${it.second.replace(";", "").replace("=", "")}" }; Settings.save(context) }
@@ -743,7 +757,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             then?.invoke()
         }
     private fun joinRoom(room: String) {
-        if (!Settings.nameChosen) { askName { post { joinRoom(room) } }; return }    // a name first, then in
+        // the first time: your character and your name first, then into the room
+        if (needsCharacter()) { afterCharacter = { joinRoom(room) }; charPage.required = true; open(Screen.CHARACTER); return }
         val L = com.blazebaal.venice.online.Lobby; val O = com.blazebaal.venice.core.net.Online
         O.room = room; Settings.online = true
         L.heartbeat({ Settings.friendCode }, { Settings.playerName.ifBlank { "Marinaio" } }, { if (Settings.online) O.room else "" })

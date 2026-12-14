@@ -11,6 +11,11 @@ class NetSession(private val url: String, @Volatile var name: String) {
         const val SEND_HZ = 15; const val NPC_HZ = 10
         /** how far in the past the others are drawn (ms) to begin with; then it follows the measured jitter (renderTime) */
         const val INTERP_MS = 140.0
+        /** a link that has heard nothing for this long is dead (the phone slept, the network changed): drop it and dial
+         *  again at once, instead of waiting minutes for the system to notice */
+        const val SILENT_MS = 4000L
+        /** bumped by the app when it comes back to the foreground: every session reconnects straight away */
+        @Volatile var wakeups = 0
     }
 
     @Volatile var status = "offline"; private set
@@ -61,19 +66,22 @@ class NetSession(private val url: String, @Volatile var name: String) {
                 c.connect(); npcWs = c
                 c.send(Protocol.hello(name)); backoff = 1000L
                 var next = 0L
+                val wake0 = wakeups
                 while (running && c.open) {
                     val now = System.nanoTime()
                     if (isHost && now >= next) {
-                        next = now + 1_000_000_000L / NPC_HZ
-                        npcOut?.let { (ids, ps) -> c.send(Protocol.npcs(ids, ps)) }
+                        next = if (now - next > 200_000_000L) now + 1_000_000_000L / NPC_HZ else next + 1_000_000_000L / NPC_HZ
+                        npcOut?.let { (ids, ps) -> c.send(Protocol.npcs(ids, ps, npcStamp)) }
                     }
-                    Thread.sleep(10)
+                    // (the NPC room is quiet for the host itself: only a wake-up ends it, not silence)
+                    if (wakeups != wake0 || (!isHost && now - c.lastRx > SILENT_MS * 2_000_000L)) break
+                    Thread.sleep(5)
                 }
             } catch (e: InterruptedException) { break } catch (_: Exception) { }
             npcWs?.close(); npcWs = null
             if (!running) break
             try { Thread.sleep(backoff) } catch (_: InterruptedException) { break }
-            backoff = min(backoff * 2, 30_000L)
+            backoff = min(backoff * 2, 5_000L)
         }
     }
     private fun onNpcMessage(b: ByteArray) {
@@ -95,7 +103,8 @@ class NetSession(private val url: String, @Volatile var name: String) {
     }
 
     /** the host's NPC boats (ids and NpcBoats poses), from the render thread */
-    fun npcsOut(ids: List<Int>, poses: List<FloatArray>) { npcOut = ArrayList(ids) to poses.map { it.copyOf() } }
+    fun npcsOut(ids: List<Int>, poses: List<FloatArray>) { npcOut = ArrayList(ids) to poses.map { it.copyOf() }; npcStamp = serverNow() }
+    @Volatile private var npcStamp = 0.0
 
     private fun loop() {
         var backoff = 1000L
@@ -108,7 +117,10 @@ class NetSession(private val url: String, @Volatile var name: String) {
                 c.send(Protocol.hello(name))
                 backoff = 1000L
                 var nextState = 0L; var nextNpc = 0L; var nextPing = 0L; var sentName = name
+                val wake0 = wakeups
                 while (running && c.open) {
+                    // dead link (pongs come every 1.5 s) or back from the background: dial again now
+                    if (wakeups != wake0 || System.nanoTime() - c.lastRx > SILENT_MS * 1_000_000L) { status = "offline: riconnessione"; break }
                     val now = System.nanoTime()
                     if (now >= nextPing) { nextPing = now + (if (offsetN < 8) 250_000_000L else 1_500_000_000L); c.send(Protocol.ping(now / 1e6)) }
                     if (myId >= 0 && myStateSet && now >= nextState) {
@@ -124,8 +136,11 @@ class NetSession(private val url: String, @Volatile var name: String) {
             } catch (e: InterruptedException) { break } catch (e: Exception) { status = "offline: ${e.message}" }
             myId = -1; ws?.close(); ws = null
             if (!running) break
-            try { Thread.sleep(backoff) } catch (_: InterruptedException) { break }
-            backoff = min(backoff * 2, 30_000L)
+            // wait before the next try, but wake at once if the app comes back (it was the 30 s cap plus a dead socket
+            // that took minutes to notice: coming back to the game took ~5 minutes)
+            val w0 = wakeups; val until = System.nanoTime() + backoff * 1_000_000L
+            try { while (System.nanoTime() < until && wakeups == w0 && running) Thread.sleep(50) } catch (_: InterruptedException) { break }
+            backoff = if (wakeups != w0) 250L else min(backoff * 2, 5_000L)
         }
     }
 

@@ -107,7 +107,13 @@ class WakeDecals {
      *  Cut in small cells (`cell` metres) so the foam lies on the waves instead of cutting through them. Everything
      *  fades in from a standstill. Vertex: x, y, 0, u (0 at the hull .. 1 outer edge), v (0 forward .. 1 aft), strength,
      *  kind (0 boil, 1 side) */
-    fun nearField(x: Float, y: Float, heading: Float, speed: Float, halfLen: Float, beam: Float, top: Float, planing: Boolean, cell: Float = 1.1f) {
+    /** where each boat's transom has been in the last few seconds (one point every ~0.8 m): the boil behind it follows
+     *  this, so in a turn the foam bends with the boat instead of standing out straight behind it like a board */
+    private class Path { val x = FloatArray(40); val y = FloatArray(40); var head = 0; var count = 0; var seen = 0f }
+    private val paths = HashMap<Int, Path>()
+    private var pathTime = 0f
+
+    fun nearField(x: Float, y: Float, heading: Float, speed: Float, halfLen: Float, beam: Float, top: Float, planing: Boolean, cell: Float = 1.1f, id: Int = Int.MIN_VALUE) {
         val sp = abs(speed); val vis = smooth(0.3f, 4.5f, sp)
         if (vis < 0.02f || nearN + 400 > NEAR_V) return
         val f = (sp / max(top, 1f)).coerceIn(0f, 1.2f)
@@ -134,9 +140,59 @@ class WakeDecals {
         // shorter on the plane than over the hump (the hull is lifted, the wash is thrown up into the column)
         val hump = if (planing) smooth(0.1f, 0.28f, f) * (1f - smooth(0.4f, 0.6f, f)) else 0f
         val boilA = (if (planing) 0.15f + 0.85f * smooth(0.1f, 0.7f, f) else 0.25f + 0.5f * smooth(0.3f, 1f, f)).coerceAtMost(1f) * vis
-        val bl = (1.2f + sp * (if (planing) 0.3f else 0.8f)) * (1f + 0.4f * hump)
-        val rows = ceil(bl / cell).toInt().coerceIn(2, 12)
-        patch(-halfLen, -hb * 0.9f, -halfLen, hb * 0.9f, -halfLen - bl, hb * 1.4f, -halfLen - bl, -hb * 1.4f, 0f, 1f, 0f, 1f, boilA, 0f, 3, rows)
+        val bl = (1.2f + sp * (if (planing) 0.22f else 0.8f)) * (1f + 0.4f * hump)
+        val tx = x - c * halfLen; val ty = y - s * halfLen
+        // the path behind the transom: this boat's own recent track, or straight back if it has none yet
+        val pts = ArrayList<FloatArray>(16); pts.add(floatArrayOf(tx, ty))
+        if (id != Int.MIN_VALUE) {
+            val pa = paths.getOrPut(id) { Path() }
+            if (pa.count == 0 || hypot(tx - pa.x[pa.head], ty - pa.y[pa.head]) > 6f) { pa.count = 1; pa.head = 0; pa.x[0] = tx; pa.y[0] = ty }
+            else if (hypot(tx - pa.x[pa.head], ty - pa.y[pa.head]) > 0.8f) { pa.head = (pa.head + 1) % 40; pa.x[pa.head] = tx; pa.y[pa.head] = ty; pa.count = min(40, pa.count + 1) }
+            pa.seen = pathTime
+            var acc = 0f; var px = tx; var py = ty
+            for (k in 0 until pa.count) {
+                val i = (pa.head - k + 40) % 40
+                val d = hypot(pa.x[i] - px, pa.y[i] - py)
+                if (d < 0.3f) continue
+                if (acc + d >= bl) { val f = (bl - acc) / d; pts.add(floatArrayOf(px + (pa.x[i] - px) * f, py + (pa.y[i] - py) * f)); acc = bl; break }
+                pts.add(floatArrayOf(pa.x[i], pa.y[i])); acc += d; px = pa.x[i]; py = pa.y[i]
+            }
+            if (acc < bl - 0.05f) pts.add(floatArrayOf(px - c * (bl - acc), py - s * (bl - acc)))
+        } else pts.add(floatArrayOf(tx - c * bl, ty - s * bl))
+        // the strip: cells about `cell` long, three across, widening aft; u 0..1 across, v 0..1 down the length
+        var total = 0f; for (k in 1 until pts.size) total += hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])
+        if (total > 0.05f && nearN + pts.size * 30 < NEAR_V) {
+            var vAcc = 0f
+            fun side(k: Int): FloatArray {                      // the across-direction at point k (perpendicular to the path)
+                val a0 = pts[max(0, k - 1)]; val a1 = pts[min(pts.size - 1, k + 1)]
+                var dx = a0[0] - a1[0]; var dy = a0[1] - a1[1]
+                if (k == 0) { dx = c; dy = s }
+                val l = max(hypot(dx, dy), 1e-4f); return floatArrayOf(-dy / l, dx / l)
+            }
+            var prevS = side(0)
+            for (k in 1 until pts.size) {
+                val segL = hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])
+                val sub = max(1, ceil(segL / cell).toInt())
+                val sk = side(k)
+                for (q in 0 until sub) {
+                    val f0 = q / sub.toFloat(); val f1 = (q + 1) / sub.toFloat()
+                    val v0 = (vAcc + segL * f0) / total; val v1 = (vAcc + segL * f1) / total
+                    fun at(f: Float, v: Float, u: Float): FloatArray {
+                        val cx = pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f; val cy = pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f
+                        val nx = prevS[0] + (sk[0] - prevS[0]) * f; val ny = prevS[1] + (sk[1] - prevS[1]) * f
+                        val w = hb * (0.9f + 0.5f * v) * (u * 2f - 1f)
+                        return floatArrayOf(cx + nx * w, cy + ny * w)
+                    }
+                    for (j in 0 until 3) {
+                        val u0 = j / 3f; val u1 = (j + 1) / 3f
+                        val a0 = at(f0, v0, u0); val a1 = at(f0, v0, u1); val b1 = at(f1, v1, u1); val b0 = at(f1, v1, u0)
+                        fun W(p: FloatArray, u: Float, v: Float) { val o = nearN * F; near[o] = p[0]; near[o + 1] = p[1]; near[o + 2] = 0f; near[o + 3] = u; near[o + 4] = v; near[o + 5] = boilA; near[o + 6] = 0f; nearN++ }
+                        W(a0, u0, v0); W(a1, u1, v0); W(b1, u1, v1); W(a0, u0, v0); W(b1, u1, v1); W(b0, u0, v1)
+                    }
+                }
+                vAcc += segL; prevS = sk
+            }
+        }
         // the side wash: the bow wave breaking along the hull. Strongest while the hull pushes water (the hump), it
         // thins to lines at the chines as the boat comes up on the plane, and is almost gone flat out
         val sideA = if (planing) 0.7f * hump * smooth(0.08f, 0.2f, f) else 0.35f * smooth(0.2f, 1f, f)
@@ -154,7 +210,7 @@ class WakeDecals {
     }
 
     /** forget the tracks of boats not seen for a while */
-    fun end(time: Float) { if (tracks.size > 40) tracks.entries.removeAll { time - it.value.seen > 5f } }
+    fun end(time: Float) { pathTime = time; if (tracks.size > 40) tracks.entries.removeAll { time - it.value.seen > 5f }; if (paths.size > 40) paths.entries.removeAll { time - it.value.seen > 5f } }
 
     /** The water a planing boat throws up: the rooster tail behind the propeller (column 0..1: how big) and the spray
      *  sheets along the bow (bow 0..1). Sprites turned to the camera about the vertical; an 8-frame loop. */

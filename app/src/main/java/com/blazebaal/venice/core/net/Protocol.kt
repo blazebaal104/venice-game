@@ -17,6 +17,8 @@
 //                                                     16 FULL    (the room has no seat left)  17 NAMES u8 n, (u8 id, utf)
 package com.blazebaal.venice.core.net
 
+import kotlin.math.abs
+
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -42,7 +44,7 @@ object Protocol {
     fun state(s: FloatArray, stamp: Double) = build { writeByte(STATE); writeDouble(stamp); for (i in 0 until STATE_F) writeFloat(s.getOrElse(i) { 0f }) }
 
     /** the host's NPC boats: u8 count, then per boat u16 id, u8 float count, the floats (NpcBoats pose layout) */
-    fun npcs(ids: List<Int>, poses: List<FloatArray>) = build {
+    fun npcs(ids: List<Int>, poses: List<FloatArray>, stamp: Double = 0.0) = build {
         writeByte(NPCS)
         val n = minOf(ids.size, MAX_NPCS)
         writeByte(n)
@@ -50,6 +52,10 @@ object Protocol {
             val p = poses[i]; val k = minOf(p.size, MAX_NPC_F)
             writeShort(ids[i] and 0xffff); writeByte(k); for (j in 0 until k) writeFloat(p[j])
         }
+        // when the host made them, on the room's clock, at the END of the blob (the server relays the blob as it is;
+        // older readers stop before it). Stamping them with the server's arrival time put the host's uplink jitter
+        // straight into every NPC's position.
+        if (stamp > 0.0) writeDouble(stamp)
     }
 
     // ---------------------------------------------------------------- reading what the server sends
@@ -80,8 +86,9 @@ object Protocol {
                 val n = d.readUnsignedByte()
                 val ids = IntArray(n); val ps = arrayOfNulls<FloatArray>(n)
                 for (i in 0 until n) { ids[i] = d.readUnsignedShort(); val k = d.readUnsignedByte(); ps[i] = FloatArray(k) { d.readFloat() } }
+                val made = if (d.available() >= 8) d.readDouble() else 0.0          // the host's own stamp, if it sent one
                 @Suppress("UNCHECKED_CAST")
-                Msg.Npcs(t, ids, ps as Array<FloatArray>)
+                Msg.Npcs(if (made > 0.0 && abs(made - t) < 5000.0) made else t, ids, ps as Array<FloatArray>)
             }
             HOST -> Msg.Host(d.readUnsignedByte())
             LEFT -> Msg.Left(d.readUnsignedByte())

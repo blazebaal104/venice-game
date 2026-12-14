@@ -21,6 +21,8 @@ class WsClient(private val url: String, private val onMessage: (ByteArray) -> Un
     private val sendLock = Any()
     private val rnd = SecureRandom()
     @Volatile var open = false; private set
+    /** when the last frame came in (System.nanoTime): a link that went silent is dead even if the socket says open */
+    @Volatile var lastRx = System.nanoTime(); private set
 
     /** connects (blocking, up to 8 s) and starts the reading thread */
     fun connect() {
@@ -45,7 +47,7 @@ class WsClient(private val url: String, private val onMessage: (ByteArray) -> Un
         while (true) { val l = readLine(inp); if (l.isEmpty()) break; if (l.lowercase().startsWith("sec-websocket-accept:")) accept = l.substring(21).trim() }
         val want = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
         if (accept != want) { s.close(); throw IOException("bad handshake") }
-        socket = s; out = o; open = true
+        socket = s; out = o; open = true; lastRx = System.nanoTime()
         Thread({ readLoop(inp) }, "ws-read").apply { isDaemon = true; start() }
     }
 
@@ -66,6 +68,7 @@ class WsClient(private val url: String, private val onMessage: (ByteArray) -> Un
         try {
             while (open) {
                 val b0 = i.readUnsignedByte(); val b1 = i.readUnsignedByte()
+                lastRx = System.nanoTime()
                 val fin = b0 and 0x80 != 0; val op = b0 and 0x0f
                 var len = (b1 and 0x7f).toLong()
                 if (len == 126L) len = i.readUnsignedShort().toLong() else if (len == 127L) len = i.readLong()

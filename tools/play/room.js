@@ -6,9 +6,12 @@ export const P = { HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, WELCOME: 10, P
 export const VERSION = 2;
 const STATE_F = 10;
 const MAX_PLAYERS = 16;
-const SNAP_MS = 66;                  // 15 snapshots a second
+const SNAP_MS = 33;                  // checked 30 times a second (each boat still goes out once per state it sent:
+                                     // a 66 ms tick added up to 66 ms of uneven delay to every boat)
 const MAX_MSG = 4096;
-const MAX_PER_SEC = 60;              // messages a player may send in a second (15 states + 10 npcs + pings...)
+const MAX_PER_SEC = 60; 
+const SILENT_MS = 6000;              // a player heard nothing from for this long is gone (phones ping every 1.5 s):
+                                     // a phone that slept left a ghost boat for minutes             // messages a player may send in a second (15 states + 10 npcs + pings...)
 
 function readUtf(dv, off) {          // Java DataOutputStream.writeUTF: u16 length + (modified) UTF-8
   const n = dv.getUint16(off);
@@ -35,7 +38,7 @@ export class RoomCore {
   join(send, close) {
     if (this.peers.size >= MAX_PLAYERS) { send(new Uint8Array([P.FULL])); close(); return -1; }
     const id = this.freeId();
-    this.peers.set(id, { send: send, close: close, name: "", state: null, stamp: 0, seen: 0, fresh: false, hello: false, v: VERSION, budget: MAX_PER_SEC, budgetAt: this.now() });
+    this.peers.set(id, { send: send, close: close, lastMsg: this.now(), name: "", state: null, stamp: 0, seen: 0, fresh: false, hello: false, v: VERSION, budget: MAX_PER_SEC, budgetAt: this.now() });
     return id;
   }
 
@@ -61,6 +64,7 @@ export class RoomCore {
     if (bytes.length < 1 || bytes.length > MAX_MSG) return;
     // a simple budget: a player flooding the room is ignored for the rest of that second
     const t = this.now();
+    p.lastMsg = t;
     if (t - p.budgetAt > 1000) { p.budget = MAX_PER_SEC; p.budgetAt = t; }
     if (--p.budget < 0) return;
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -98,7 +102,9 @@ export class RoomCore {
         }
         case P.NPCS: {
           if (!this.relayAny && id !== this.host) return;   // only the host runs the NPC boats
-          this.npcBlob = bytes.slice(); this.npcFresh = true; this.npcFrom = id;
+          this.npcBlob = bytes.slice(); this.npcFrom = id;
+          // straight on to the others (waiting for the next tick added up to a tick of uneven delay to every NPC)
+          this.relayNpcs(t);
           break;
         }
         case P.NAME: { p.name = readUtf(dv, 1).s; this.namesDirty = true; break; }
@@ -132,13 +138,8 @@ export class RoomCore {
       const b2 = new Uint8Array(w.buffer), b1 = w1 ? new Uint8Array(w1.buffer) : null;
       for (const [, q] of this.peers) if (q.hello) { try { q.send(q.v === 1 ? b1 : b2); } catch (e) { } }
     }
-    if (this.npcFresh && this.npcBlob) {
-      this.npcFresh = false;
-      const out = new Uint8Array(9 + this.npcBlob.length);
-      const w = new DataView(out.buffer); w.setUint8(0, P.NPCS_OUT); w.setFloat64(1, t); out.set(this.npcBlob, 9);
-      const from = this.relayAny ? this.npcFrom : this.host;
-      for (const [id, p] of this.peers) if (id !== from && p.hello) p.send(out);
-    }
+    // the silent ones are gone
+    for (const [id, p] of this.peers) if (p.lastMsg && t - p.lastMsg > SILENT_MS) { try { p.close(); } catch (e) { } this.leave(id); }
     if (this.namesDirty) {
       this.namesDirty = false;
       const parts = [new Uint8Array([P.NAMES, 0])]; let n = 0;
@@ -148,6 +149,14 @@ export class RoomCore {
       const out = new Uint8Array(len); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; }
       this.broadcast(out);
     }
+  }
+
+  relayNpcs(t) {
+    if (!this.npcBlob) return;
+    const out = new Uint8Array(9 + this.npcBlob.length);
+    const w = new DataView(out.buffer); w.setUint8(0, P.NPCS_OUT); w.setFloat64(1, t); out.set(this.npcBlob, 9);
+    const from = this.relayAny ? this.npcFrom : this.host;
+    for (const [id, p] of this.peers) if (id !== from && p.hello) { try { p.send(out); } catch (e) { } }
   }
 
   broadcast(b) { for (const [, p] of this.peers) if (p.hello) { try { p.send(b); } catch (e) { } } }
