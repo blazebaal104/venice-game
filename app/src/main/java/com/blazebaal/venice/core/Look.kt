@@ -298,16 +298,18 @@ data class Look(
             val mustache = if (!p.metahuman) -1 else if (p.female) (if (r.nextFloat() < 0.95f) 0 else 1 + r.nextInt(HairCatalogue.mustache.size))
                 else style(HairCatalogue.mustache.size, 0.3f, 0.35f)
             fun pattern() = if (r.nextFloat() < 0.7f) 0 else 1 + r.nextInt(ClothStyles.pattern.size - 1)
+            // floats are saved to 3 decimals in the code, so a random look is born at that precision
+            fun q3(v: Float) = Math.round(v * 1000f) / 1000f
             return Look(p.id,
-                skin = if (r.nextFloat() < 0.4f) -1f else r.nextFloat(),
+                skin = if (r.nextFloat() < 0.4f) -1f else q3(r.nextFloat()),
                 hair = if (r.nextFloat() < 0.35f) -1 else r.nextInt(12),
                 eyes = if (!p.canEyes || r.nextFloat() < 0.3f) -1 else r.nextInt(LookPalette.eyes.size),
                 top = if (!p.canClothes) -1 else r.nextInt(LookPalette.cloth.size),
                 bottom = if (!p.canClothes) -1 else r.nextInt(LookPalette.cloth.size),
-                height = 0.95f + r.nextFloat() * 0.1f, build = (r.nextFloat() - 0.5f) * 1.2f,
+                height = q3(0.95f + r.nextFloat() * 0.1f), build = q3((r.nextFloat() - 0.5f) * 1.2f),
                 faceA = if (p.metahuman) faces[r.nextInt(faces.size)].id else "",
                 faceB = if (p.metahuman) faces[r.nextInt(faces.size)].id else "",
-                faceMix = if (p.metahuman) r.nextFloat() else 0f,
+                faceMix = if (p.metahuman) q3(r.nextFloat()) else 0f,
                 hairStyle = if (!p.metahuman) -1 else style(HairCatalogue.hair.size, 0.55f, 0.05f),
                 beardStyle = beard, mustacheStyle = mustache,
                 beardColour = if (r.nextFloat() < 0.75f) -1 else r.nextInt(12),
