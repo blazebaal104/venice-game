@@ -319,10 +319,10 @@ class ChrData(val id: String) {
                     shoeGarment.id !in listOf("fab_flipflops", "fab_flats")
                 smoothBoundary(skinBody)
                 c.parts.firstOrNull { it.kind == SKIN_FACE }?.let { smoothBoundary(it) }
-                hideCoveredSkin(c, skinBody, worn, neck[2], hideFeet = closedShoe)
+                hideCoveredSkin(c, skinBody, worn, neck?.get(2) ?: 1.5f, hideFeet = closedShoe)
                 // the face part extends over neck/upper chest/shoulders: unhidden, it put a
                 // skin trapezoid through every top's chest
-                c.parts.firstOrNull { it.kind == SKIN_FACE }?.let { hideCoveredSkin(c, it, worn, neck[2]) }
+                c.parts.firstOrNull { it.kind == SKIN_FACE }?.let { hideCoveredSkin(c, it, worn, neck?.get(2) ?: 1.5f) }
             }
             // ---- generated geometry for the procedural styles that need some
             if (shoeGarment == null && look.shoeStyle != ClothStyles.SHOE_NONE) makeShoes(c, look.shoeStyle)?.let { c.parts.add(it) }
