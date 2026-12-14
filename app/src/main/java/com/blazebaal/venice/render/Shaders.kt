@@ -15,6 +15,7 @@ uniform float uShopLit; uniform float uNightSeed;    // ground floors lit (shops
 uniform highp sampler2DShadow uShadow; uniform mat4 uLightVP; uniform float uShadowOn;
 uniform highp sampler2DShadow uShadowB; uniform mat4 uLightVPB;      // boat-only shadow, re-rendered every frame
 uniform float uClipZ;
+uniform float uLamp;                                 // quay lamps: 0 by day
 uniform mediump sampler2DArray uAlb;   // rgb albedo (sRGB), a = paintable mask
 uniform mediump sampler2DArray uNrm;   // rg normal (GL), b = roughness
 const float PI = 3.14159265;
@@ -87,6 +88,15 @@ vec3 light(vec3 alb, vec3 n, vec3 wpos, float rough, float ao, float f0) {
     float ax = clamp(1.0 - nv, 0.0, 1.0); float Fa = f0 + (1.0 - f0) * ax * ax * ax * ax * ax;
     return clamp(diff + spec + env * Fa * clamp(1.0 - rough, 0.0, 1.0) * ao * 0.9, vec3(0.0), vec3(500.0));
 }
+// after dark the public lamps wash the foot of the city: warm light in pools along the quays, fading with height.
+// No real lamp positions - a fixed pattern, a few instructions per pixel; nothing on the water itself
+vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
+    if (uLamp <= 0.0) return vec3(0.0);
+    highp vec2 q = wpos.xy * 0.37;
+    float pool = 0.5 + 0.5 * sin(q.x + 1.7 * sin(q.y * 0.53)) * sin(q.y + 1.3 * sin(q.x * 0.47));
+    float h = exp(-max(wpos.z - 1.6, 0.0) * fade) * smoothstep(-0.1, 0.9, wpos.z);
+    return alb * vec3(1.0, 0.62, 0.30) * (uLamp * h * (0.18 + 0.82 * pool * pool));
+}
 vec3 fog(vec3 c, vec3 wpos) {
     c *= 1.0 - 0.22 * uWet * step(0.05, wpos.z);
     float d = length(wpos - uCam);
@@ -116,6 +126,7 @@ uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uTime
 uniform highp float uFogStart; uniform highp float uFogEnd;
 uniform mediump float uWet; uniform mediump float uWinLit; uniform highp float uClipZ;
 uniform mediump float uShopLit; uniform highp float uNightSeed;
+uniform mediump float uLamp;
 uniform mediump float uEmisK;     // light given off (windows): scaled like the sun and sky ("Semplice" draws everything dimmer, see lowK)
 uniform mediump sampler2DArray uAlb;
 float hash11(highp float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -124,6 +135,15 @@ vec3 lightLow(vec3 alb, vec3 n, float ao) {
     float nl = max(dot(n, uSunDir), 0.0);
     vec3 hemi = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5);
     return alb * (uSunCol * nl * 0.92 + hemi * ao * 1.08);
+}
+// after dark the public lamps wash the foot of the city: warm light in pools along the quays, fading with height.
+// No real lamp positions - a fixed pattern, a few instructions per pixel; nothing on the water itself
+vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
+    if (uLamp <= 0.0) return vec3(0.0);
+    highp vec2 q = wpos.xy * 0.37;
+    float pool = 0.5 + 0.5 * sin(q.x + 1.7 * sin(q.y * 0.53)) * sin(q.y + 1.3 * sin(q.x * 0.47));
+    float h = exp(-max(wpos.z - 1.6, 0.0) * fade) * smoothstep(-0.1, 0.9, wpos.z);
+    return alb * vec3(1.0, 0.62, 0.30) * (uLamp * h * (0.18 + 0.82 * pool * pool));
 }
 vec3 fogLow(vec3 c, highp vec3 wpos) {
     highp float d = length(wpos - uCam);
@@ -220,7 +240,7 @@ void main() {
             }
         }
     }
-    o = vec4(fogLow(lightLow(alb, n, ao) + emit * uEmisK, vW), 1.0);
+    o = vec4(fogLow(lightLow(alb, n, ao) + lampGlow(alb, vW, 0.32) + emit * uEmisK, vW), 1.0);
 }
 """
     val GENERIC_LOW_FS = """#version 300 es
@@ -268,7 +288,10 @@ void main() {
     } else alb = A.yzw;
     float wet = clamp((0.5 - vW.z) / 0.55, 0.0, 1.0);
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet);
-    o = vec4(fogLow(lightLow(alb, n, 1.0), vW), 1.0);
+    // the glass of the street lamps (core/CityMesher) shines after dark
+    bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
+    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : (bulb ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) : vec3(0.0));
+    o = vec4(fogLow(lightLow(alb, n, 1.0) + glow, vW), 1.0);
 }
 """
     val GROUND_LOW_FS = """#version 300 es
@@ -290,7 +313,7 @@ void main() {
     vec4 a = texture(uAlb, vec3(vW.xy / 2.6, layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
     if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
-    o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95), vW), 1.0);
+    o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) : vec3(0.0)), vW), 1.0);
 }
 """
     const val SKY_LOW_FS = """#version 300 es
@@ -462,7 +485,10 @@ void main() {
     float wet = smoothstep(0.5, -0.05, vW.z);
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet); rough = mix(rough, 0.25, wet);
     float ao = mix(0.7, 1.0, smoothstep(0.0, 1.6, vW.z));
-    o = vec4(fog(light(alb, n, vW, rough, ao, f0), vW), 1.0);
+    // the glass of the street lamps (core/CityMesher) shines after dark
+    bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
+    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : (bulb ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) : vec3(0.0));
+    o = vec4(fog(light(alb, n, vW, rough, ao, f0) + glow, vW), 1.0);
 }
 """
 
@@ -756,7 +782,7 @@ void main() {
         ao = min(ao, mix(0.65, 1.0, smoothstep(0.5, 7.0, rel)));
     }
     n = perturb(n, t, b, tn, 0.9);
-    o = vec4(fog(light(alb, n, vW, rough, ao, f0), vW), 1.0);
+    o = vec4(fog(light(alb, n, vW, rough, ao, f0) + lampGlow(alb, vW, 0.32), vW), 1.0);
 }
 """
 
@@ -811,7 +837,7 @@ void main() {
         }
     }
     vec3 n = perturb(vec3(0, 0, 1), vec3(1, 0, 0), vec3(0, 1, 0), tn, 0.9);
-    o = vec4(fog(light(alb, n, vW, rough, 0.95, 0.04), vW), 1.0);
+    o = vec4(fog(light(alb, n, vW, rough, 0.95, 0.04) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) : vec3(0.0)), vW), 1.0);
 }
 """
 
@@ -1482,7 +1508,8 @@ void main() {
         float ci = smoothstep(0.55, 0.85, fbm5(cq + 11.0)) * 0.35;
         if (den > 0.001 || ci > 0.001) {
             // self-shadowing: density a little way towards the sun darkens the cloud; thin edges glow (silver lining)
-            float toward = cumulus(q + normalize(uSunDir.xy + 1e-4) * 0.06);
+            // (not in the water's mirror image, where the ripples hide it: a second, costly sample of the cloud field)
+            float toward = uMirrorSky > 0.5 || den <= 0.001 ? den : cumulus(q + normalize(uSunDir.xy + 1e-4) * 0.06);
             float lit = clamp(1.0 - toward * 0.85, 0.0, 1.0);
             vec3 sunLit = uSunCol * (0.55 + 0.45 * lit) * 0.42;
             vec3 shade = mix(uSkyZenith * 0.9, uFogCol * 0.85, 0.5) * 0.85;

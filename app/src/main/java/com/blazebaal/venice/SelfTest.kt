@@ -64,6 +64,15 @@ object SelfTest {
         go(SPAWN_X, SPAWN_Y, dirs[(tries * 7) % dirs.size]); tries++; tryT = 0f
     }
 
+    /** the nearest open water to a point (a photo spot given by eye may fall on the pavement) */
+    private fun water(x: Float, y: Float): FloatArray {
+        for (r in 0..60) for (k in 0 until 24) {
+            val a = k * PI.toFloat() / 12f; val px = x + cos(a) * r * 3f; val py = y + sin(a) * r * 3f
+            if ((0..7).all { world.solid(px + cos(it * 0.785f) * 4f, py + sin(it * 0.785f) * 4f) < 0.2f }) return floatArrayOf(px, py)
+        }
+        return floatArrayOf(x, y)
+    }
+
     private fun script(): List<Step> {
         val l = ArrayList<Step>()
         // the character creator: a MetaHuman as made, one changed everywhere (face blend, skin, hair, clothes, body),
@@ -169,6 +178,18 @@ object SelfTest {
             frames > 32
         }
         wake("realistica")
+        // the same places at fixed hours (the clock of the machine building the app is whatever it is)
+        val south = -Math.PI.toFloat() / 2f
+        for ((n, hour, where) in listOf(
+                Triple("ora-alba-rialto", 8.6f, floatArrayOf(SPAWN_X, SPAWN_Y, Math.toRadians(41.0).toFloat())),
+                Triple("ora-alba-giudecca", 8.6f, at(45.42800, 12.32500) + south * -0.3f),
+                Triple("ora-giorno-accademia", 13f, at(45.43150, 12.32900) + 1.2f),
+                Triple("ora-notte-rialto", 21f, floatArrayOf(SPAWN_X, SPAWN_Y, Math.toRadians(41.0).toFloat()))))
+            l += Step(n, 200f, { GameState.hourOverride = hour; GameState.clearWaypoint(); helm(0f, 0f); shotAt = 0L; val w = water(where[0], where[1]); go(w[0], w[1], where[2]) }) {
+                if (shotAt == 0L && frames > 40 && !GameState.loading) { shotAt = System.nanoTime(); shot(n) }
+                shotAt != 0L && System.nanoTime() - shotAt > 5_000_000_000L
+            }
+        l += Step("ora-fine", 10f, { GameState.hourOverride = Float.NaN }) { frames > 3 }
         return l
     }
     private var charReady = 0

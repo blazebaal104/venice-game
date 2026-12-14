@@ -5,7 +5,7 @@ import base64, io, os, sys
 from PIL import Image
 d = sys.argv[1]
 for n in sorted(os.listdir(d)):
-    if not n.endswith('.png') or not (n.startswith(('scia-', 'menu', 'personaggio', 'pilota')) or n in ('canal-grande.png', 'realistic.png')): continue
+    if not n.endswith('.png') or not (n.startswith(('scia-', 'menu', 'personaggio', 'pilota', 'ora-')) or n in ('canal-grande.png', 'realistic.png')): continue
     im = Image.open(os.path.join(d, n)).convert('RGB')
     b = io.BytesIO(); im.save(b, 'JPEG', quality=84)
     s = base64.b64encode(b.getvalue()).decode(); name = n[:-4] + '.jpg'

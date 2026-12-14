@@ -267,6 +267,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val BOX_MARGIN = 24f
         /** Realistica: the full facade shader within this distance (m), the light one beyond */
         const val FACADE_LOD_M = 70f
+        const val LAMP_POWER = 0.55f      // strength of the quay lamps' light at full night
         /** light scale in "Semplice" (8-bit scene): keeps a sunlit facade well under 1.0 */
         const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
@@ -1329,7 +1330,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             afternoonSun.copyInto(sunDir)
             floatArrayOf(3.3f, 2.95f, 2.45f).copyInto(sunClear); floatArrayOf(0.62f, 0.68f, 0.76f).copyInto(fogClear); floatArrayOf(0.16f, 0.30f, 0.62f).copyInto(zenithClear)
             floatArrayOf(0.34f, 0.42f, 0.56f).copyInto(skyAmb); floatArrayOf(0.20f, 0.18f, 0.15f).copyInto(groundAmb)
-            winLit = 0f; stars = 0f; dusk = 0f; nightExposure = 1f
+            winLit = 0f; lampLit = 0f; stars = 0f; dusk = 0f; nightExposure = 1f
             for (i in 0..2) { fogGrey[i] = fogGreyDay[i]; zenithGrey[i] = zenithGreyDay[i] }
             return
         }
@@ -1339,7 +1340,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // overcast at night is dark too: the grey targets scale with how much light there is
         val lum = (fogClear[0] * 0.3f + fogClear[1] * 0.59f + fogClear[2] * 0.11f) / 0.67f
         for (i in 0..2) { fogGrey[i] = fogGreyDay[i] * min(1f, lum); zenithGrey[i] = zenithGreyDay[i] * min(1f, lum) }
-        winLit = DayCycle.windows; stars = if (Settings.simple) 0f else DayCycle.stars; dusk = if (Settings.simple) 0f else DayCycle.dusk
+        winLit = DayCycle.windows; lampLit = DayCycle.night; stars = if (Settings.simple) 0f else DayCycle.stars; dusk = if (Settings.simple) 0f else DayCycle.dusk
         // at night the light you see by is the city's: among the houses the windows, lamps and the glow on the
         // clouds; out on the lagoon almost nothing - the stars if it's clear, darker still under cloud. The eye adapts
         // less where there is nothing to adapt to
@@ -1367,7 +1368,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val target = (land / n / 0.35f).coerceIn(0f, 1f)        // a third of the ring on land = fully in town
         urban += (target - urban) * 0.25f
     }
-    private var winLit = 0f; private var stars = 0f; private var dusk = 0f; private var nightExposure = 1f
+    private var winLit = 0f; private var lampLit = 0f; private var stars = 0f; private var dusk = 0f; private var nightExposure = 1f
     private var dayClock = 0f
 
     private fun updateAtmosphere(dt: Float) {
@@ -2105,7 +2106,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         p.vec3("uSunDir", sunDir); p.vec3("uSunCol", sunCol[0] * k, sunCol[1] * k, sunCol[2] * k); p.vec3("uSkyAmb", skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k)
         p.vec3("uGroundAmb", groundAmb[0] * k, groundAmb[1] * k, groundAmb[2] * k)
         p.vec3("uFogCol", fogCol[0] * k, fogCol[1] * k, fogCol[2] * k); p.vec3("uSkyZenith", zenith[0] * k, zenith[1] * k, zenith[2] * k); p.f("uFogDens", fogDens); p.f("uFogStart", fogStart); p.f("uFogEnd", fogEnd); p.f("uWet", wet); p.vec3("uCam", camX, camY, camZ); p.f("uTime", boat.time)
-        p.f("uClipZ", clipZ); p.f("uEmisK", k); p.f("uWinLit", winLit); p.f("uShopLit", if (winLit > 0f) DayCycle.shops else 0f); p.f("uNightSeed", DayCycle.nightSeed)
+        p.f("uClipZ", clipZ); p.f("uEmisK", k); p.f("uLamp", lampLit * LAMP_POWER * k); p.f("uWinLit", winLit); p.f("uShopLit", if (winLit > 0f) DayCycle.shops else 0f); p.f("uNightSeed", DayCycle.nightSeed)
         glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); p.i("uShadow", 2)
         glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, boatShadow.tex); p.i("uShadowB", 9)
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[0]); p.i("uAlb", 3)
