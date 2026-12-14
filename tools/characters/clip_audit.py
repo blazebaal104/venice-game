@@ -26,9 +26,9 @@ from look_preview import assemble_fixed
 from solid_render import render_solid
 
 PRESETS = ['mhp_bruce', 'mhp_celeste', 'mhp_walter', 'mhp_aoi', 'mhp_jorge', 'mhp_grace']
-TOPS = ['fab_crewneck', 'fab_shirt_02',
+TOPS = ['fab_crewneck', 'fab_shirt_02', 'fab_hoodie',
         'fab_tshirt_3q', 'fab_tshirt_lngcuf']
-BOTTOMS = ['fab_cargo', 'fab_jeans', 'fab_jeans_slim']
+BOTTOMS = ['fab_cargo', 'fab_jeans', 'fab_jeans_slim', 'fab_yoga_full']
 SHOES = ['fab_boots', 'fab_flats', 'fab_flipflops', 'fab_hightop', 'fab_loafers',
          'fab_oxfords', 'fab_running', 'fab_sneakers_custom', 'fab_street12_shoes',
          'fab_techwear_shoes']

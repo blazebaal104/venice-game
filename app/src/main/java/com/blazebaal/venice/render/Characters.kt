@@ -308,7 +308,13 @@ class ChrData(val id: String) {
             }
             if (topGarment != null || outfit) c.parts.removeAll { it.kind == TOP }
             if (bottomGarment != null || outfit) c.parts.removeAll { it.kind == BOTTOM }
-            wear(topGarment); if (!outfit) wear(bottomGarment); wear(shoeGarment)
+            // an outfit may be picked from the MAGLIA or the PANTALONI grid: wear
+            // whichever slot carries it (build 169 wore neither from PANTALONI,
+            // so the outfit simply never changed)
+            if (topGarment?.slot == "outfit") wear(topGarment)
+            else if (bottomGarment?.slot == "outfit") wear(bottomGarment)
+            else { wear(topGarment); wear(bottomGarment) }
+            wear(shoeGarment)
             if (pelvis != null) layerWaist(c, worn, pelvis, topGarment?.id)
             // NO waist-layering triangle drop (round 6): it cut waistbands off the
             // pants (floating ring + black side gaps). Tucked hem + waistband pull-in
@@ -1498,6 +1504,10 @@ class CharacterStudio(private val ctx: Context) {
     private val floorMesh = Mesh(floatArrayOf(-1f, -1f, 1f, -1f, 1f, 1f, -1f, -1f, 1f, 1f, -1f, 1f), 2, intArrayOf(2))
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "characters").apply { priority = Thread.NORM_PRIORITY - 1 } }
     private var loading: Future<ChrData>? = null; private var loadingId = ""
+    /** latest look wanted while a load is running: coalesced, never queued behind stale loads
+     *  (build 169: every tap queued a full assembly on the single worker, so outfit changes
+     *  arrived many seconds late or seemed lost entirely) */
+    private var queued: Pair<Look, Boolean>? = null
     var model: ChrModel? = null; private set
     /** a different person is coming in: the old one fades out, the new one in */
     private var fade = 0f
@@ -1521,9 +1531,8 @@ class CharacterStudio(private val ctx: Context) {
     /** start bringing in this look (if it isn't the one shown); colours and sliders never reload it */
     fun want(look: Look, halfTextures: Boolean) {
         val key = look.modelKey()
-        if (model?.data?.key == key && loading == null) return
-        if (loadingId == key) return
-        loading?.cancel(false)
+        if (loading != null) { if (loadingId != key) queued = look to halfTextures; return }
+        if (model?.data?.key == key) { queued = null; return }
         loadingId = key
         loading = worker.submit<ChrData> { ChrData.loadLook(ctx, look, halfTextures) }
     }
@@ -1533,12 +1542,13 @@ class CharacterStudio(private val ctx: Context) {
         val f = loading ?: return
         if (!f.isDone) return
         loading = null; loadingId = ""
-        val d = try { f.get() } catch (e: Exception) { android.util.Log.e("Venice", "character load", e); return }
-        model?.release()
-        model = ChrModel(d); fade = 0f
+        val d = try { f.get() } catch (e: Exception) { android.util.Log.e("Venice", "character load", e); null }
+        if (d != null) { model?.release(); model = ChrModel(d); fade = 0f }
+        val q = queued; queued = null
+        if (q != null && model?.data?.key != q.first.modelKey()) want(q.first, q.second)
     }
 
-    fun release() { loading?.cancel(true); loading = null; loadingId = ""; model?.release(); model = null }
+    fun release() { loading?.cancel(true); loading = null; loadingId = ""; queued = null; model?.release(); model = null }
     fun shutdown() { release(); worker.shutdownNow() }
     /** the GL context is gone (its objects with it): only stop the worker */
     fun dropContext() { loading?.cancel(true); worker.shutdownNow() }
@@ -1715,7 +1725,10 @@ void main() {
             alb = mix(alb, tg * (lum(alb) / max(lum(base), 0.01)), m);
         } else {
             float l = lum(alb) / max(lum(base), 0.006);
-            vec3 c = tg * clamp(hair ? l : mix(1.0, l, 0.85), 0.0, 3.0);
+            // garments: full hue replacement at the texture's own shading, so a
+            // chosen colour is unmistakable even on dark denim (Bhoom: colours
+            // "aren't really customizable"); detail rides in l
+            vec3 c = tg * clamp(hair ? l : (uGarment > 0.5 ? mix(0.55, l, 0.9) : mix(1.0, l, 0.85)), 0.0, 3.0);
             alb = mix(alb, c, 1.0);
         }
     }

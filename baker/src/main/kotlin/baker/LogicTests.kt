@@ -240,6 +240,31 @@ private fun Suite.define() {
         }
         "code ${code.length} chars"
     }
+    test("every wardrobe tile maps to a distinct reloadable garment") {
+        // tile value = index+1 into the slot list (hidden keep their index);
+        // wearing any visible garment must change the model key and round-trip
+        val base = Look("mhp_celeste")
+        val keys = HashSet<String>()
+        for ((i, g) in Wardrobe.top.withIndex()) if (!g.hidden) {
+            val l = base.copy(topGarment = i + 1)
+            check(Wardrobe.top[l.topGarment - 1] == g) { "top tile ${g.id} maps elsewhere" }
+            check(keys.add(l.modelKey())) { "top ${g.id} would not reload the model" }
+            check(Look.decode(l.encode()) == l) { "top ${g.id} does not round-trip" }
+        }
+        for ((i, g) in Wardrobe.bottom.withIndex()) if (!g.hidden) {
+            val l = base.copy(bottomGarment = i + 1)
+            check(Wardrobe.bottom[l.bottomGarment - 1] == g) { "bottom tile ${g.id} maps elsewhere" }
+            check(keys.add(l.modelKey())) { "bottom ${g.id} would not reload the model" }
+            check(Look.decode(l.encode()) == l) { "bottom ${g.id} does not round-trip" }
+        }
+        for ((i, g) in Wardrobe.shoes.withIndex()) if (!g.hidden) {
+            val l = base.copy(shoeGarment = i + 1)
+            check(Wardrobe.shoes[l.shoeGarment - 1] == g) { "shoe tile ${g.id} maps elsewhere" }
+            check(keys.add(l.modelKey())) { "shoe ${g.id} would not reload the model" }
+            check(Look.decode(l.encode()) == l) { "shoe ${g.id} does not round-trip" }
+        }
+        "${keys.size} visible garments, all distinct"
+    }
     test("hair catalogue donors and textures exist in the assets") {
         val tex = File(assets, "characters/tex")
         for (part in HairCatalogue.hair + HairCatalogue.beard + HairCatalogue.mustache) {

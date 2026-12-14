@@ -142,7 +142,8 @@ object Wardrobe {
     // crew_tee/sweater, arcj_shorts, jeans_akn/yoga_akn, sneakers_casual, the near-duplicate
     // "tk" variants, and in round 4 shorts (jagged white trim), jeans_mcf (ragged cropped hem),
     // tshirt_lng/pushcuf (elbow skin patches) and yoga_full (waistband flap) cannot be made to
-    // look right. 19 garments remain visible (hoodie hidden too: hem-band holes on narrow presets); quality over count.
+    // look right. Round 9 re-enabled hoodie, yoga_full and street12 (jacket outfit) after
+    // solid renders on Bruce/Celeste/Walter + magenta detector 0 for hoodie/yoga combos.
     val all = listOf(
         Garment("fab_arcj_shorts", "Shorts ARCJ · Fab", "bottom", "wardrobe/fab_arcj_shorts.chr", hidden = true),
         Garment("fab_boots", "Stivali · Fab", "shoes", "wardrobe/fab_boots.chr"),
@@ -160,7 +161,7 @@ object Wardrobe {
         Garment("fab_flipflops", "Infradito · Fab", "shoes", "wardrobe/fab_flipflops.chr"),
         Garment("fab_half_outfit", "Maglietta e jeans · Fab", "outfit", "wardrobe/fab_half_outfit.chr", hidden = true),
         Garment("fab_hightop", "Sneakers alte · Fab", "shoes", "wardrobe/fab_hightop.chr"),
-        Garment("fab_hoodie", "Felpa con cappuccio · Fab", "top", "wardrobe/fab_hoodie.chr", hidden = true),
+        Garment("fab_hoodie", "Felpa con cappuccio · Fab", "top", "wardrobe/fab_hoodie.chr"),
         Garment("fab_jeans", "Jeans · Fab", "bottom", "wardrobe/fab_jeans.chr"),
         Garment("fab_jeans_akn", "Jeans AKN · Fab", "bottom", "wardrobe/fab_jeans_akn.chr", hidden = true),
         Garment("fab_jeans_mcf", "Jeans MCF · Fab", "bottom", "wardrobe/fab_jeans_mcf.chr", hidden = true),
@@ -176,7 +177,7 @@ object Wardrobe {
         Garment("fab_sneakers_casual", "Sneakers casual · Fab", "shoes", "wardrobe/fab_sneakers_casual.chr", hidden = true),
         Garment("fab_sneakers_custom", "Sneakers custom · Fab", "shoes", "wardrobe/fab_sneakers_custom.chr"),
         Garment("fab_street01", "Streetwear 01 · Fab", "outfit", "wardrobe/fab_street01.chr", hidden = true),
-        Garment("fab_street12", "Streetwear 12 · Fab", "outfit", "wardrobe/fab_street12.chr", hidden = true),
+        Garment("fab_street12", "Streetwear 12 · Fab", "outfit", "wardrobe/fab_street12.chr"),
         Garment("fab_street12_shoes", "Scarpe streetwear · Fab", "shoes", "wardrobe/fab_street12_shoes.chr"),
         Garment("fab_sweater", "Maglione · Fab", "top", "wardrobe/fab_sweater.chr", hidden = true),
         Garment("fab_tank_khaos", "Canotta Khaos · Fab", "top", "wardrobe/fab_tank_khaos.chr", hidden = true),
@@ -191,7 +192,7 @@ object Wardrobe {
         Garment("fab_tshirt_tk_lngcuf", "Maglietta spessa lunga · Fab", "top", "wardrobe/fab_tshirt_tk_lngcuf.chr", hidden = true),
         Garment("fab_tshirt_tk_pushcuf", "Maglietta spessa arricciata · Fab", "top", "wardrobe/fab_tshirt_tk_pushcuf.chr", hidden = true),
         Garment("fab_yoga_akn", "Leggings yoga AKN · Fab", "bottom", "wardrobe/fab_yoga_akn.chr", hidden = true),
-        Garment("fab_yoga_full", "Leggings yoga · Fab", "bottom", "wardrobe/fab_yoga_full.chr", hidden = true),
+        Garment("fab_yoga_full", "Leggings yoga · Fab", "bottom", "wardrobe/fab_yoga_full.chr"),
     )
     val top get() = all.filter { it.slot == "top" || it.slot == "outfit" }
     val bottom get() = all.filter { it.slot == "bottom" || it.slot == "outfit" }
