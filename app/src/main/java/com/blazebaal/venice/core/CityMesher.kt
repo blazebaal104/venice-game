@@ -84,7 +84,7 @@ class CityMesher {
     private fun pick(r: Float, vararg w: Float): Int { var acc = 0f; val tot = w.sum(); for ((i, x) in w.withIndex()) { acc += x / tot; if (r < acc) return i }; return w.size - 1 }
 
     // ------------------------------------------------------------------ which building covers each square metre
-    private fun rasterOccupancy(t: TileData) {
+    fun rasterOccupancy(t: TileData) {
         occ.fill(0)
         val xs = FloatArray(256)
         for ((bi, b) in t.buildings.withIndex()) {
@@ -155,15 +155,9 @@ class CityMesher {
         ((st.winW * 100).roundToInt().coerceIn(30, 255) + 256 * (st.winH * 50).roundToInt().coerceIn(30, 255) + 65536 * bay.jseed + 1048576 * bay.bal).toFloat()
 
     // ------------------------------------------------------------------ buildings
-    private fun building(b: BuildingData, bi: Int, t: TileData) {
-        if (Exclusions.zones.isNotEmpty()) {
-            var sx = 0f; var sy = 0f; val n = b.ringSizes[0]
-            for (i in 0 until n) { sx += b.xy[i * 2]; sy += b.xy[i * 2 + 1] }
-            if (n > 0 && Exclusions.inside(t.ox + sx / n, t.oy + sy / n)) return      // replaced by a landmark
-        }
-        if (b.kind == 6) { tower(b); return }
-        val top = Z.GROUND + b.height
-        val seed01 = (b.seed and 0xffff) / 65535f
+    private class Survey(val cls: IntArray, val st: Style, val main: Int)
+
+    private fun survey(b: BuildingData, bi: Int, t: TileData): Survey {
         val n0 = b.ringSizes[0]
         // classify the outer walls: against another building (party wall), on the water, or on a street
         val cls = IntArray(n0); var longest = 0f; var waterFront = false
@@ -192,6 +186,20 @@ class CityMesher {
             val score = len + if (cls[i] == 2) 100f else 0f
             if (len >= 8.5f && score > mainLen) { mainLen = score; main = i }
         }
+        return Survey(cls, st, main)
+    }
+
+    private fun building(b: BuildingData, bi: Int, t: TileData) {
+        if (Exclusions.zones.isNotEmpty()) {
+            var sx = 0f; var sy = 0f; val n = b.ringSizes[0]
+            for (i in 0 until n) { sx += b.xy[i * 2]; sy += b.xy[i * 2 + 1] }
+            if (n > 0 && Exclusions.inside(t.ox + sx / n, t.oy + sy / n)) return      // replaced by a landmark
+        }
+        if (b.kind == 6) { tower(b); return }
+        val top = Z.GROUND + b.height
+        val seed01 = (b.seed and 0xffff) / 65535f
+        val sv = survey(b, bi, t)
+        val cls = sv.cls; val st = sv.st; val main = sv.main
         val roofFn = roof(b, st, top, seed01)
         var start = 0
         for ((ri, n) in b.ringSizes.withIndex()) {
@@ -208,16 +216,15 @@ class CityMesher {
         roofProps(b, st, top, roofFn)
     }
 
-    /** One wall: split into bays (each a quad carrying its opening codes), plus its 3D details. */
-    private fun wall(b: BuildingData, st: Style, ax: Float, ay: Float, bx: Float, by: Float, top: Float, seed01: Float,
-                     cls: Int, main: Boolean, court: Boolean, roofFn: (Float, Float) -> Float) {
-        val dx = bx - ax; val dy = by - ay; val len = sqrt(dx * dx + dy * dy)
-        if (len < 0.05f) return
-        val tx = dx / len; val ty = dy / len
-        val nx = ty; val ny = -tx // outward (outer ring is CCW, holes CW)
-        val z0 = Z.WALL_BOTTOM; val z1 = top - 0.32f
-        val es = b.seed * 31 + (ax * 7.3f + ay * 3.1f).toInt()
+    private fun wallSeed(b: BuildingData, ax: Float, ay: Float) = b.seed * 31 + (ax * 7.3f + ay * 3.1f).toInt()
+    private fun wallShade(es: Int) = (rnd(es, 200) * 16).toInt() and 15
+
+    private fun bays(b: BuildingData, st: Style, es: Int, len: Float, cls: Int, main: Boolean, court: Boolean): ArrayList<Bay> {
+        // the bay's own little number (shutters, doors, which window has its lamp on): a plain sum from the wall's
+        // and the bay's place in it, so that the far version and its shader can work out the very same one
+        val ws = wallShade(es)
         val bays = ArrayList<Bay>()
+        fun js() = (ws + bays.size * 7) and 15
         val water = cls == 2
         if (cls == 1 || len < 1.8f) bays.add(Bay(len / 2, len, 2, 4, 0, 0))
         else if (main && len >= 8.5f) {
@@ -230,12 +237,12 @@ class CityMesher {
             val sw = side / ns
             val balFloors = 1 or (if (rnd(es, 4) < 0.55f) 2 else 0)
             var u = 0f
-            for (k in 0 until ns) { bays.add(Bay(u + sw / 2, sw, 0, if (water) 0 else if (rnd(es, 10 + k) < 0.5f) 0 else 4, (rnd(es, 20 + k) * 16).toInt(), 0)); u += sw }
+            for (k in 0 until ns) { bays.add(Bay(u + sw / 2, sw, 0, if (water) 0 else if (rnd(es, 10 + k) < 0.5f) 0 else 4, js(), 0)); u += sw }
             for (k in 0 until nL) {
                 val gk = if (water) (if (k == nL / 2 || (nL % 2 == 0 && k == nL / 2 - 1)) 3 else 4) else (if (k == nL / 2) 1 else 4)
-                bays.add(Bay(u + lightW / 2, lightW, 1, gk, (rnd(es, 40 + k) * 16).toInt(), balFloors)); u += lightW
+                bays.add(Bay(u + lightW / 2, lightW, 1, gk, js(), balFloors)); u += lightW
             }
-            for (k in 0 until ns) { bays.add(Bay(u + sw / 2, sw, 0, if (water) 0 else if (rnd(es, 30 + k) < 0.5f) 0 else 4, (rnd(es, 50 + k) * 16).toInt(), 0)); u += sw }
+            for (k in 0 until ns) { bays.add(Bay(u + sw / 2, sw, 0, if (water) 0 else if (rnd(es, 30 + k) < 0.5f) 0 else 4, js(), 0)); u += sw }
         } else {
             val target = when (st.type) { 0 -> 2.6f + rnd(b.seed, 7) * 0.8f; 4 -> 2.9f + rnd(b.seed, 7) * 0.5f; else -> 3.2f + rnd(b.seed, 7) * 0.6f }
             val nb = max(1, (len / target).toInt())
@@ -266,10 +273,75 @@ class CityMesher {
                         else -> if (r2 < 0.65f) 1 else if (r2 < 0.85f) 3 else 2
                     }
                 }
-                bays.add(Bay(u + bw / 2, bw, if (blank) 2 else 0, ground, (rnd(es, 100 + k) * 16).toInt(), bal))
+                bays.add(Bay(u + bw / 2, bw, if (blank) 2 else 0, ground, js(), bal))
                 u += bw
             }
         }
+        return bays
+    }
+
+    // ------------------------------------------------------------------ the same building seen from far away
+    /** Walls only, one quad for up to 8 bays, carrying what the light facade shader needs to draw the very windows
+     *  the full mesh has (core/CityLod):
+     *  vS = (ground floor height, floor height, -(1 + 3 bits per bay: ground opening, 5 = blank),
+     *        wall shade + 16*first bay + 1024*piano nobile + 2048*shutter + 8192*winW + 131072*winH + 2097152*polifora),
+     *  vA.w = bay width, u = metres from the first bay of the quad. */
+    fun farWalls(f: FacadeBuilder, b: BuildingData, bi: Int, t: TileData) {
+        val top = Z.GROUND + b.height
+        val seed01 = (b.seed and 0xffff) / 65535f
+        val sv = if (b.kind == 6) null else survey(b, bi, t)
+        var start = 0
+        for ((ri, n) in b.ringSizes.withIndex()) {
+            for (i in 0 until n) {
+                val p = start + i; val q = start + (i + 1) % n
+                val ax = b.xy[p * 2]; val ay = b.xy[p * 2 + 1]; val bx = b.xy[q * 2]; val by = b.xy[q * 2 + 1]
+                val len = hypot(bx - ax, by - ay); if (len < 0.05f) continue
+                val tx = (bx - ax) / len; val ty = (by - ay) / len
+                val nx = ty; val ny = -tx
+                fun quad(u0: Float, u1: Float, bayW: Float) {
+                    val pax = ax + tx * u0; val pay = ay + ty * u0; val pbx = ax + tx * u1; val pby = ay + ty * u1
+                    fun v(x: Float, y: Float, z: Float, u: Float) = f.v(x, y, z, nx, ny, 0f, u, z, 0f, seed01, Kind.WALL, bayW)
+                    v(pax, pay, 0f, 0f); v(pbx, pby, 0f, u1 - u0); v(pbx, pby, top, u1 - u0)
+                    v(pax, pay, 0f, 0f); v(pbx, pby, top, u1 - u0); v(pax, pay, top, 0f)
+                }
+                if (sv == null) { f.style(3f, 3f, -(1f + 5f), 0f); quad(0f, len, len); continue }     // a bell tower: no windows
+                val st = sv.st
+                val es = wallSeed(b, ax, ay)
+                val bays = bays(b, st, es, len, if (ri == 0) sv.cls[i] else 0, ri == 0 && i == sv.main, ri > 0)
+                var k = 0
+                while (k < bays.size) {
+                    val lights = bays[k].kind == 1
+                    var end = k; var mask = 0; var poly = 0
+                    while (end < bays.size && end - k < 8 && (bays[end].kind == 1) == lights) {
+                        val bay = bays[end]
+                        mask = mask or ((if (bay.kind == 2) 5 else bay.ground) shl (3 * (end - k)))
+                        if (lights) poly = bay.bal and 3
+                        end++
+                    }
+                    val u0 = bays[k].c - bays[k].w / 2; val u1 = bays[end - 1].c + bays[end - 1].w / 2
+                    val wq = ((st.winW - 0.70f) / 0.05f).roundToInt().coerceIn(0, 15)
+                    val hq = ((st.winH - 1.30f) / 0.08f).roundToInt().coerceIn(0, 15)
+                    val code = wallShade(es) + 16 * (k and 63) + 1024 * (if (st.pn) 1 else 0) + 2048 * st.shutter + 8192 * wq + 131072 * hq + 2097152 * poly
+                    f.style(st.groundH, st.floorH, -(1f + mask), code.toFloat())
+                    quad(u0, u1, (u1 - u0) / (end - k))
+                    k = end
+                }
+            }
+            start += n
+        }
+    }
+
+    /** One wall: split into bays (each a quad carrying its opening codes), plus its 3D details. */
+    private fun wall(b: BuildingData, st: Style, ax: Float, ay: Float, bx: Float, by: Float, top: Float, seed01: Float,
+                     cls: Int, main: Boolean, court: Boolean, roofFn: (Float, Float) -> Float) {
+        val dx = bx - ax; val dy = by - ay; val len = sqrt(dx * dx + dy * dy)
+        if (len < 0.05f) return
+        val tx = dx / len; val ty = dy / len
+        val nx = ty; val ny = -tx // outward (outer ring is CCW, holes CW)
+        val z0 = Z.WALL_BOTTOM; val z1 = top - 0.32f
+        val es = wallSeed(b, ax, ay)
+        val water = cls == 2
+        val bays = bays(b, st, es, len, cls, main, court)
         // ---- the wall quads, one per bay
         for (bay in bays) {
             fac.style(st.groundH, st.floorH, code1(st, bay), code2(st, bay))

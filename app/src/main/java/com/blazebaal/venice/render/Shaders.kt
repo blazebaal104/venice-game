@@ -15,6 +15,7 @@ uniform float uShopLit; uniform float uNightSeed;    // ground floors lit (shops
 uniform highp sampler2DShadow uShadow; uniform mat4 uLightVP; uniform float uShadowOn;
 uniform highp sampler2DShadow uShadowB; uniform mat4 uLightVPB;      // boat-only shadow, re-rendered every frame
 uniform float uClipZ;
+uniform float uLamp;                                 // quay lamps: 0 by day
 uniform mediump sampler2DArray uAlb;   // rgb albedo (sRGB), a = paintable mask
 uniform mediump sampler2DArray uNrm;   // rg normal (GL), b = roughness
 const float PI = 3.14159265;
@@ -87,6 +88,15 @@ vec3 light(vec3 alb, vec3 n, vec3 wpos, float rough, float ao, float f0) {
     float ax = clamp(1.0 - nv, 0.0, 1.0); float Fa = f0 + (1.0 - f0) * ax * ax * ax * ax * ax;
     return clamp(diff + spec + env * Fa * clamp(1.0 - rough, 0.0, 1.0) * ao * 0.9, vec3(0.0), vec3(500.0));
 }
+// after dark the public lamps wash the foot of the city: warm light in pools along the quays, fading with height.
+// No real lamp positions - a fixed pattern, a few instructions per pixel; nothing on the water itself
+vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
+    if (uLamp <= 0.0) return vec3(0.0);
+    highp vec2 q = wpos.xy * 0.37;
+    float pool = 0.5 + 0.5 * sin(q.x + 1.7 * sin(q.y * 0.53)) * sin(q.y + 1.3 * sin(q.x * 0.47));
+    float h = exp(-max(wpos.z - 1.6, 0.0) * fade) * smoothstep(-0.1, 0.9, wpos.z);
+    return alb * vec3(1.0, 0.62, 0.30) * (uLamp * h * (0.18 + 0.82 * pool * pool));
+}
 vec3 fog(vec3 c, vec3 wpos) {
     c *= 1.0 - 0.22 * uWet * step(0.05, wpos.z);
     float d = length(wpos - uCam);
@@ -116,6 +126,7 @@ uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uTime
 uniform highp float uFogStart; uniform highp float uFogEnd;
 uniform mediump float uWet; uniform mediump float uWinLit; uniform highp float uClipZ;
 uniform mediump float uShopLit; uniform highp float uNightSeed;
+uniform mediump float uLamp;
 uniform mediump float uEmisK;     // light given off (windows): scaled like the sun and sky ("Semplice" draws everything dimmer, see lowK)
 uniform mediump sampler2DArray uAlb;
 float hash11(highp float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -124,6 +135,15 @@ vec3 lightLow(vec3 alb, vec3 n, float ao) {
     float nl = max(dot(n, uSunDir), 0.0);
     vec3 hemi = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5);
     return alb * (uSunCol * nl * 0.92 + hemi * ao * 1.08);
+}
+// after dark the public lamps wash the foot of the city: warm light in pools along the quays, fading with height.
+// No real lamp positions - a fixed pattern, a few instructions per pixel; nothing on the water itself
+vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
+    if (uLamp <= 0.0) return vec3(0.0);
+    highp vec2 q = wpos.xy * 0.37;
+    float pool = 0.5 + 0.5 * sin(q.x + 1.7 * sin(q.y * 0.53)) * sin(q.y + 1.3 * sin(q.x * 0.47));
+    float h = exp(-max(wpos.z - 1.6, 0.0) * fade) * smoothstep(-0.1, 0.9, wpos.z);
+    return alb * vec3(1.0, 0.62, 0.30) * (uLamp * h * (0.18 + 0.82 * pool * pool));
 }
 vec3 fogLow(vec3 c, highp vec3 wpos) {
     highp float d = length(wpos - uCam);
@@ -156,7 +176,7 @@ void main() {
     if (vW.z < uClipZ) discard;
     if (uLodSplit > 0.0 && length(vW - uCam) <= lodThreshold()) discard;
     vec3 n = normalize(vN);
-    float kind = vA.z; float seed = vA.y;
+    float kind = vA.z; highp float seed = vA.y;
     bool lod = vS.z < -0.5;
     vec3 alb; float ao = 1.0; vec3 emit = vec3(0.0);
     if (kind > 0.5 && kind < 1.5) {
@@ -180,47 +200,78 @@ void main() {
             vec4 a = texture(uAlb, vec3(vUv / 2.6, layer));
             alb *= mix(a.rgb, a.rgb * 2.0, a.a) * 0.5 + 0.5;
         }
-        float u = vUv.x; float rel = vUv.y - 1.1;
-        float groundH, floorH, bayC, bayW, winW, winH;
-        if (lod) { groundH = 3.6; floorH = 3.2; bayW = 3.3; bayC = (floor(u / bayW) + 0.5) * bayW; winW = 1.05; winH = 1.7; }
-        else {
-            int c2 = int(vS.w + 0.5);
-            groundH = max(vS.x, 2.5); floorH = max(vS.y, 2.6); bayC = vA.x; bayW = vA.w;
-            winW = float(c2 & 255) / 100.0; winH = float((c2 >> 8) & 255) * 0.02;
-            if (((int(vS.z + 0.5) >> 7) & 3) == 2) winW = 0.0;                     // blank bay
+        // the windows: the same ones the full facade shader draws when you come near - same place, same ground floor
+        // (shop, door, grated window or nothing), same shutters and the same lamp on or off - so nothing changes as
+        // the house loads in. A near wall says it per bay; a far wall (core/CityLod) packs up to 8 bays in its code.
+        highp float u = vUv.x; float rel = vUv.y - 1.1;
+        highp int c2b = int(vS.w + 0.5);
+        float groundH = max(vS.x, 2.5), floorH = max(vS.y, 2.6);
+        float bayC, bayW = vA.w, winW, winH;
+        int gKind, jseed, shut; bool blank, pn, poly;
+        float fl = rel < groundH ? 0.0 : 1.0;
+        float fz = rel, flH = groundH;
+        if (lod) {
+            highp int mask = int(-vS.z) - 1;                 // (a whole number: adding 0.5 would round big ones up)
+            int k = int(floor(u / max(bayW, 0.05)));
+            k = clamp(k, 0, 7);
+            bayC = (float(k) + 0.5) * bayW;
+            gKind = (mask >> (3 * k)) & 7;
+            blank = gKind == 5;
+            jseed = ((c2b & 15) + (((c2b >> 4) & 63) + k) * 7) & 15;
+            pn = ((c2b >> 10) & 1) == 1; shut = (c2b >> 11) & 3;
+            winW = 0.70 + 0.05 * float((c2b >> 13) & 15); winH = 1.30 + 0.08 * float((c2b >> 17) & 15);
+        } else {
+            highp int c1 = int(vS.z + 0.5);
+            bayC = vA.x;
+            gKind = (c1 >> 9) & 7;
+            blank = ((c1 >> 7) & 3) == 2;
+            jseed = (c2b >> 16) & 15;
+            pn = ((c1 >> 12) & 1) == 1; shut = (c1 >> 3) & 3;
+            winW = float(c2b & 255) / 100.0; winH = float((c2b >> 8) & 255) * 0.02;
         }
-        float fl = rel < groundH ? 0.0 : 1.0 + floor((rel - groundH) / floorH);
-        float fz = rel < groundH ? rel : mod(rel - groundH, floorH);
+        if (rel >= groundH) {
+            float r2 = rel - groundH, h1 = floorH * (pn ? 1.22 : 1.0);
+            if (r2 < h1) { fz = r2; flH = h1; }
+            else { float r3 = r2 - h1; fl = 2.0 + floor(r3 / floorH); fz = mod(r3, floorH); flH = floorH; }
+        }
+        int ifl = int(fl + 0.5);
+        int balBits = lod ? (c2b >> 21) & 3 : (((int(vS.z + 0.5) >> 7) & 3) == 1 ? (c2b >> 20) & 15 : 0);
+        poly = ifl >= 1 && ifl <= 4 && ((balBits >> (ifl - 1)) & 1) == 1;
+        float hw, y0, y1;
+        bool door = ifl == 0 && (gKind == 1 || gKind == 3), shop = ifl == 0 && gKind == 2;
+        if (ifl >= 1) {
+            float sill = (ifl == 1 && pn) ? 0.75 : 0.9;
+            hw = min(winW, bayW - 0.4) * 0.5; y0 = sill; y1 = min(flH - 0.45, sill + winH * (flH / floorH));
+            if (poly) { hw = (bayW - 0.24) * 0.5; y0 = 0.5; y1 = min(flH - 0.5, 0.5 + winH * 1.1); }
+        }
+        else if (gKind == 0) { hw = min(winW, bayW - 0.5) * 0.5; y0 = 1.25; y1 = min(groundH - 0.4, 2.55); }
+        else if (gKind == 1) { hw = min(bayW - 0.5, 1.25) * 0.5; y0 = 0.0; y1 = min(groundH - 0.45, 2.6); }
+        else if (gKind == 2) { hw = (bayW - 0.55) * 0.5; y0 = 0.05; y1 = min(groundH - 0.6, 2.75); }
+        else if (gKind == 3) { hw = min(bayW - 0.5, 2.4) * 0.5; y0 = -2.0; y1 = min(groundH - 0.55, 3.1); }
+        else { hw = 0.0; y0 = 0.0; y1 = 0.0; }
+        if (blank || y1 - y0 < 0.6) hw = 0.0;
         float lx = abs(u - bayC);
-        float y0 = fl < 0.5 ? 0.0 : 0.9; float y1 = fl < 0.5 ? min(groundH - 0.5, 2.5) : min(floorH - 0.45, 0.9 + winH);
-        float hw = fl < 0.5 ? min(1.3, bayW * 0.35) : min(winW, bayW - 0.4) * 0.5;
         if (hw > 0.15) {
             float inside = step(lx, hw) * step(y0, fz) * step(fz, y1);
             float frame = step(lx, hw + 0.1) * step(y0 - 0.08, fz) * step(fz, y1 + 0.1) - inside;
             alb = mix(alb, lin(vec3(0.86, 0.84, 0.78)), frame * 0.8);
             if (inside > 0.5) {
-                // the same window as the full facade shader draws when you come near: same number (the bay's own
-                // seed from its codes), same shutters, same lamp on or off, same colour and about the same brightness
-                // (its pool of light and curtains averaged) - so nothing switches on or off as the house loads in
-                int c1 = int(vS.z + 0.5), c2b = int(vS.w + 0.5);
-                int jseed = (c2b >> 16) & 15;
-                bool shop = !lod && fl < 0.5 && ((c1 >> 9) & 7) == 2;
-                float wid = lod ? floor(u / max(bayW, 0.5)) * 7.0 + fl * 3.1 + seed * 17.0 : float(jseed) + fl * 3.1 + seed * 17.0;
-                int ifl = int(fl + 0.5);
-                bool closed = lod ? (hash11(wid * 1.9) < 0.3 && fl > 0.5) : (ifl >= 1 && ((c1 >> 3) & 3) != 0 && (jseed * 5 + ifl * 11) % 7 < 2);
+                highp float wid = float(jseed) + fl * 3.1 + seed * 17.0;
+                bool closed = !poly && ifl >= 1 && shut != 0 && (jseed * 5 + ifl * 11) % 7 < 2;
                 alb = mix(lin(vec3(0.05, 0.05, 0.05)), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid));
-                if (closed) alb = lin(vec3(0.20, 0.30, 0.22));
-                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (fl < 0.5 ? uShopLit * (lod ? 0.62 : (shop ? 1.2 : 0.5)) : uWinLit)) {
+                if (closed) alb = shut == 1 ? lin(vec3(0.15, 0.30, 0.20)) : (shut == 2 ? lin(vec3(0.36, 0.25, 0.18)) : lin(vec3(0.62, 0.62, 0.58)));
+                else if (door) alb = lin(vec3(0.20, 0.16, 0.11));
+                else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (ifl == 0 ? uShopLit * (shop ? 1.2 : 0.5) : uWinLit)) {
                     float tint = hash11(wid * 2.9);
                     vec3 lamp = tint > 0.8 ? vec3(0.95, 0.88, 0.75) : (tint > 0.35 ? vec3(1.0, 0.68, 0.36) : vec3(1.0, 0.58, 0.28));
-                    emit = lamp * (shop ? 2.6 : (fl < 0.5 ? 1.7 : 1.55)) * (0.7 + 0.6 * hash11(wid * 8.1));
+                    emit = lamp * (shop ? 2.6 : (ifl == 0 ? 0.9 : 1.55)) * (0.7 + 0.6 * hash11(wid * 8.1));
                     if (!shop && hash11(wid * 1.7) > 0.55) emit *= 0.75;                  // through the curtains
                 }
                 ao = 0.8;
             }
         }
     }
-    o = vec4(fogLow(lightLow(alb, n, ao) + emit * uEmisK, vW), 1.0);
+    o = vec4(fogLow(lightLow(alb, n, ao) + lampGlow(alb, vW, 0.32) + emit * uEmisK, vW), 1.0);
 }
 """
     val GENERIC_LOW_FS = """#version 300 es
@@ -268,7 +319,10 @@ void main() {
     } else alb = A.yzw;
     float wet = clamp((0.5 - vW.z) / 0.55, 0.0, 1.0);
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet);
-    o = vec4(fogLow(lightLow(alb, n, 1.0), vW), 1.0);
+    // the glass of the street lamps (core/CityMesher) shines after dark
+    bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
+    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : (bulb ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) : vec3(0.0));
+    o = vec4(fogLow(lightLow(alb, n, 1.0) + glow, vW), 1.0);
 }
 """
     val GROUND_LOW_FS = """#version 300 es
@@ -290,7 +344,7 @@ void main() {
     vec4 a = texture(uAlb, vec3(vW.xy / 2.6, layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
     if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
-    o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95), vW), 1.0);
+    o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) : vec3(0.0)), vW), 1.0);
 }
 """
     const val SKY_LOW_FS = """#version 300 es
@@ -462,7 +516,10 @@ void main() {
     float wet = smoothstep(0.5, -0.05, vW.z);
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet); rough = mix(rough, 0.25, wet);
     float ao = mix(0.7, 1.0, smoothstep(0.0, 1.6, vW.z));
-    o = vec4(fog(light(alb, n, vW, rough, ao, f0), vW), 1.0);
+    // the glass of the street lamps (core/CityMesher) shines after dark
+    bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
+    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : (bulb ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) : vec3(0.0));
+    o = vec4(fog(light(alb, n, vW, rough, ao, f0) + glow, vW), 1.0);
 }
 """
 
@@ -756,7 +813,7 @@ void main() {
         ao = min(ao, mix(0.65, 1.0, smoothstep(0.5, 7.0, rel)));
     }
     n = perturb(n, t, b, tn, 0.9);
-    o = vec4(fog(light(alb, n, vW, rough, ao, f0), vW), 1.0);
+    o = vec4(fog(light(alb, n, vW, rough, ao, f0) + lampGlow(alb, vW, 0.32), vW), 1.0);
 }
 """
 
@@ -811,7 +868,7 @@ void main() {
         }
     }
     vec3 n = perturb(vec3(0, 0, 1), vec3(1, 0, 0), vec3(0, 1, 0), tn, 0.9);
-    o = vec4(fog(light(alb, n, vW, rough, 0.95, 0.04), vW), 1.0);
+    o = vec4(fog(light(alb, n, vW, rough, 0.95, 0.04) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) : vec3(0.0)), vW), 1.0);
 }
 """
 
@@ -1482,7 +1539,8 @@ void main() {
         float ci = smoothstep(0.55, 0.85, fbm5(cq + 11.0)) * 0.35;
         if (den > 0.001 || ci > 0.001) {
             // self-shadowing: density a little way towards the sun darkens the cloud; thin edges glow (silver lining)
-            float toward = cumulus(q + normalize(uSunDir.xy + 1e-4) * 0.06);
+            // (not in the water's mirror image, where the ripples hide it: a second, costly sample of the cloud field)
+            float toward = uMirrorSky > 0.5 || den <= 0.001 ? den : cumulus(q + normalize(uSunDir.xy + 1e-4) * 0.06);
             float lit = clamp(1.0 - toward * 0.85, 0.0, 1.0);
             vec3 sunLit = uSunCol * (0.55 + 0.45 * lit) * 0.42;
             vec3 shade = mix(uSkyZenith * 0.9, uFogCol * 0.85, 0.5) * 0.85;
