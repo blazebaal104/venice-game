@@ -19,6 +19,9 @@ VISIBLE = [
     ('fab_shirt_02', 'Camicia 02', 'top'),
     ('fab_tshirt_3q', 'Maglietta 3/4', 'top'),
     ('fab_tshirt_lngcuf', 'Maglietta maniche lunghe', 'top'),
+    ('fab_hoodie', 'Felpa con cappuccio', 'top'),
+    ('fab_street12', 'Streetwear 12', 'outfit'),
+    ('fab_yoga_full', 'Leggings yoga', 'bottom'),
     ('fab_cargo', 'Pantaloni cargo', 'bottom'),
     ('fab_jeans', 'Jeans', 'bottom'),
     ('fab_jeans_slim', 'Jeans slim', 'bottom'),
@@ -36,6 +39,8 @@ VISIBLE = [
 
 
 def combo(gid, slot):
+    if slot == 'outfit':
+        return dict(top=gid, shoes='fab_boots')
     if slot == 'top':
         return dict(top=gid, bottom='fab_jeans', shoes='fab_boots')
     if slot == 'bottom':

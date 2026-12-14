@@ -250,7 +250,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                 # guarantees the top sits outside it.
                 over = pos[:, 2] > pelvis[2] + 0.03
                 pos[over, 2] = pelvis[2] + 0.03 + (pos[over, 2] - pelvis[2] - 0.03) * 0.30
-            if p['kind'] == TOP:
+            if p['kind'] in (TOP, OUTFIT):
                 # extend cuffs 4 cm so they cover the skin mesh boundary edge
                 # (jagged forearm top edge below the cuff, Walter round 6)
                 gj0 = np.array([d['joints'][i][0] for i in p['v']['j'][np.arange(len(pos)), np.argmax(p['v']['w'], axis=1)]])
@@ -264,7 +264,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                     idxs = np.where(sel)[0]
                     ext = np.clip((s - (send - 0.08)) / 0.08, 0, 1) * 0.04
                     pos[idxs] += tang * ext[:, None]
-            if p['kind'] == TOP:
+            if p['kind'] in (TOP, OUTFIT):
                 # centre sleeve rings on the PIECEWISE arm axis (round 8: centring
                 # on the ua->ha chord pulled cuffs ~6 cm medial/forward of the
                 # forearm — elbow is 8 cm off-chord — so forearm skin emerged
@@ -276,12 +276,14 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                     if sel.sum() < 10: continue
                     idxs = np.where(sel)[0]
                     s, _, _ = arm_s(pos[idxs], ua, la, ha)
-                    for lo in np.arange(0.03, 0.75, 0.03):
+                    for lo in np.arange(0.0, 0.75, 0.03):
                         ring = (s >= lo) & (s < lo + 0.03)
                         if ring.sum() < 6: continue
                         cent = pos[idxs[ring]].mean(axis=0)
                         target_c, tang = arm_point(lo + 0.015, ua, la, ha)
-                        shift = (target_c - cent) * 0.9
+                        # shoulder cap (round 10): gentler centring, cap must stay
+                        # draped over the deltoid, not snapped onto the axis
+                        shift = (target_c - cent) * (0.45 if lo < 0.09 else 0.9)
                         shift -= tang * (shift @ tang)
                         pos[idxs[ring]] += shift
             # conform TWO-WAY (round 6): push out to a clearance shell AND pull in
@@ -315,9 +317,18 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                     # and a blue gap shows at the pocket scoop (round 6)
                     hem = pos[sel, 2] < pelvis[2] + 0.10
                     tgt[hem] = 0.030; pull_frac[hem] = 0.65  # untucked: hem drapes OVER waistband, hiding its torn shells
-                if p['kind'] == TOP:
+                if p['kind'] in (TOP, OUTFIT):
                     armv = greg[sel] != 'torso'
                     tgt[armv] = np.maximum(tgt[armv], 0.024)
+                    # shoulder cap (round 10, Bhoom: "clipping in the shoulders"):
+                    # torso-panel verts over the deltoid conformed to the torso
+                    # shell (no deltoid surface) and pull-in shrank the cap onto
+                    # the shoulder point; sleeve cap then intersected the panel
+                    # in pose, opening black seam holes. Cap gets real clearance
+                    # and is never pulled in.
+                    shoulder = (pos[sel, 2] > neck[2] - 0.20) & (np.abs(pos[sel, 0]) > 0.10)
+                    tgt[shoulder] = np.maximum(tgt[shoulder], 0.026)
+                    pull_frac[shoulder] = 0.0
                 amt = np.clip(tgt - clear, 0, 0.055)
                 excess = clear - (tgt + 0.010)  # deadband: natural folds stay
                 pull = np.where((excess > 0) & ((excess < 0.05) | (pull_frac >= 1.0)),
@@ -328,7 +339,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                 pv = gnrm[sel[ok]] * amt[ok, None]
                 if p['kind'] != SHOES: pv[:, 2] = 0  # horizontal only: z push sawtoothed hems
                 # collar: barely move near the neck, else the collar sinks/spreads
-                collar = (greg[sel[ok]] == 'torso') & (pos[sel[ok], 2] > neck[2] - 0.15)
+                collar = (greg[sel[ok]] == 'torso') & (pos[sel[ok], 2] > neck[2] - 0.15) & (np.abs(pos[sel[ok], 0]) < 0.12)
                 pv[collar] *= 0.25
                 pushv[sel[ok]] = pv
             tri = p['idx'].reshape(-1, 3)
@@ -383,7 +394,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                         np.add.at(acc, be[:, 1], pos[be[:, 0]]); np.add.at(cnt, be[:, 1], 1)
                         near = cnt > 0
                         pos[near] += (acc[near] / cnt[near, None] - pos[near]) * bf[near, None]
-            if p['kind'] == TOP:
+            if p['kind'] in (TOP, OUTFIT):
                 # Round 8 sleeve finish: conform/boundary smoothing can still leave
                 # the sleeve tube off-axis or skin-tight at the hem (crewneck skin
                 # slits at the short-sleeve edge). Re-centre rings on the piecewise
@@ -396,12 +407,12 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                     if sel.sum() < 10: continue
                     idxs = np.where(sel)[0]
                     s, _, _ = arm_s(pos[idxs], ua, la, ha)
-                    for lo in np.arange(0.03, 0.75, 0.03):
+                    for lo in np.arange(0.0, 0.75, 0.03):
                         ring = (s >= lo) & (s < lo + 0.03)
                         if ring.sum() < 6: continue
                         cent = pos[idxs[ring]].mean(axis=0)
                         target_c, tang = arm_point(lo + 0.015, ua, la, ha)
-                        shift = (target_c - cent) * 0.6
+                        shift = (target_c - cent) * (0.35 if lo < 0.09 else 0.6)
                         shift -= tang * (shift @ tang)
                         pos[idxs[ring]] += shift
                     # wearer arm radius per bin from the body shell
@@ -413,11 +424,13 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                     radial = pos[idxs] - close
                     radial -= tang * np.einsum('ij,ij->i', radial, tang)[:, None]
                     dist = np.linalg.norm(radial, axis=1)
-                    for lo in np.arange(0.06, 0.75, 0.03):
+                    for lo in np.arange(0.0, 0.75, 0.03):
                         ring = (s >= lo) & (s < lo + 0.03)
                         shell_ring = (ss >= lo - 0.015) & (ss < lo + 0.045)
                         if ring.sum() < 4 or shell_ring.sum() < 4: continue
-                        want = np.percentile(srad[shell_ring], 92) + 0.012
+                        # cap bins get extra room so the sleeve cap clears the
+                        # deltoid + torso panel seam in pose (round 10)
+                        want = np.percentile(srad[shell_ring], 92) + 0.012 + (0.012 if lo < 0.12 else 0.0)
                         grow = ring & (dist < want) & (dist > 1e-4)
                         if grow.any():
                             push_amt = np.minimum(want - dist[grow], 0.035) * 0.9
@@ -470,6 +483,25 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             W = np.zeros((len(pos), nj))
             for k in range(4):
                 np.add.at(W, (np.arange(len(pos)), p['v']['j'][:, k]), p['v']['w'][:, k] / 255.0)
+            if p['kind'] in (TOP, OUTFIT):
+                # shoulder seam blend (round 10): sleeve cap was 100% upperarm,
+                # torso panel spine/clavicle — in idle pose the upperarm rotates
+                # away from the panel and the seam opens into black holes / skin
+                # specks at the deltoid (Jorge crewneck zoom). Blend cap verts
+                # toward the clavicle by arc length so cap and panel move
+                # together; fully upperarm again by s=0.18.
+                for side in ('_l', '_r'):
+                    if 'clavicle' + side not in jidx: continue
+                    ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
+                    sel = np.isin(gj2, ['upperarm' + side, 'clavicle' + side, 'spine_04']) & \
+                        (np.abs(pos[:, 0]) > 0.08) & (pos[:, 2] > neck[2] - 0.25) & \
+                        ((pos[:, 0] < 0) == (ua[0] < 0))
+                    if sel.sum() < 5: continue
+                    sv, _, _ = arm_s(pos[sel], ua, la, ha)
+                    wc = 0.55 * np.clip((0.18 - sv) / 0.18, 0, 1)
+                    idxs = np.where(sel)[0]
+                    W[idxs] *= (1 - wc)[:, None]
+                    W[idxs, jidx['clavicle' + side]] += wc
             from scipy.spatial import cKDTree as _WT
             wpairs = _WT(pos).query_pairs(0.04, output_type='ndarray')
             if len(wpairs):
@@ -664,9 +696,11 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                     if sel.any() and send > 0:
                         s, _, _ = arm_s(spos2[sel], ua, la, ha)
                         idxs = np.where(sel)[0]
-                        hidden[idxs[s < send - 0.06]] = True  # wrist bridge: skin continues well into cuff
-                if skin_part['kind'] == 1:
-                    hidden |= np.isin(jnames, ['spine_04', 'clavicle_l', 'clavicle_r'])
+                        bridge = 0.06 if send > 0.30 else 0.025  # short sleeve: 6cm bridge left deltoid skin in the cap seam
+                        hidden[idxs[s < send - bridge]] = True
+                # both skin parts: body skin also carries clavicle/spine_04
+                # shoulder verts that specked through the cap seam (round 10)
+                hidden |= np.isin(jnames, ['spine_04', 'clavicle_l', 'clavicle_r'])
             if bot_parts:
                 hem_z = min(np.percentile(q['v']['p'][:, 2], 2) for q in bot_parts)
                 leg = np.array([any(t in j for t in ('thigh', 'calf')) for j in jnames])
@@ -688,7 +722,8 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                     if sel.any() and send > 0:
                         sv, _, _ = arm_s(spos2[sel], ua, la, ha)
                         idxs = np.where(sel)[0]
-                        hidden[idxs[sv > send - 0.06]] = False
+                        bridge = 0.06 if send > 0.30 else 0.025
+                        hidden[idxs[sv > send - bridge]] = False
             # closed shoes: hide the whole foot, else toes poke through the toe box on
             # longer-footed presets no matter the clearance. Open shoes keep their toes.
             closed_shoe = any(q['kind'] == SHOES and q.get('garment') not in

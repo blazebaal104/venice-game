@@ -27,7 +27,7 @@ from solid_render import render_solid
 
 PRESETS = ['mhp_bruce', 'mhp_celeste', 'mhp_walter', 'mhp_aoi', 'mhp_jorge', 'mhp_grace']
 TOPS = ['fab_crewneck', 'fab_shirt_02', 'fab_hoodie',
-        'fab_tshirt_3q', 'fab_tshirt_lngcuf']
+        'fab_tshirt_3q', 'fab_tshirt_lngcuf', 'fab_street12']  # round 10: outfit shoulders too
 BOTTOMS = ['fab_cargo', 'fab_jeans', 'fab_jeans_slim', 'fab_yoga_full']
 SHOES = ['fab_boots', 'fab_flats', 'fab_flipflops', 'fab_hightop', 'fab_loafers',
          'fab_oxfords', 'fab_running', 'fab_sneakers_custom', 'fab_street12_shoes',
@@ -75,7 +75,7 @@ def paint(c, shoes):
             legit = np.isin(jn, ['head', 'neck_01', 'neck_02']) \
                 | np.array([any(t in j for t in ('hand', 'thumb', 'index', 'middle', 'ring', 'pinky')) for j in jn]) \
                 | ((np.array([j.startswith('calf') for j in jn])) & (z < 0.30)) \
-                | (np.isin(jn, ['spine_04', 'clavicle_l', 'clavicle_r']) & (z > neck_z - 0.05))
+                | (np.isin(jn, ['spine_04', 'clavicle_l', 'clavicle_r']) & (z > neck_z - 0.02) & (np.abs(p['v']['p'][:, 0]) < 0.09))  # collar only: wider legit masked shoulder clipping (round 10)
             # arm skin beyond the sleeve hem is bare arm, not clipping
             for side, (send, ua, la, ha) in sleeves.items():
                 sel = np.isin(jn, ['upperarm' + side, 'lowerarm' + side])
@@ -83,7 +83,8 @@ def paint(c, shoes):
                     from look_preview import arm_s
                     s = arm_s(p['v']['p'][sel].astype(np.float64), ua, la, ha)[0]
                     idx = np.where(sel)[0]
-                    legit[idx[s > send - 0.07]] = True  # skin inside cuff opening / wrist bridge
+                    bridge = 0.07 if send > 0.30 else 0.03
+                    legit[idx[s > send - bridge]] = True  # skin inside cuff opening / wrist bridge; short-sleeve deltoid skin is NOT legit
             # ankle/instep above a shoe opening is bare skin; toes (ball, low foot) are not
             legit |= np.array([j.startswith('foot') for j in jn]) & (z > 0.035)
             if shoes in OPEN_SHOES:
