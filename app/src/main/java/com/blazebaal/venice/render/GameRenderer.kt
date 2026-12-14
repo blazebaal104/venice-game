@@ -272,7 +272,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
-        const val MESHER_VERSION = 10
+        const val MESHER_VERSION = 11
     }
 
     private fun loadMesh(asset: String): Mesh? = try {
@@ -577,7 +577,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val rx = cx - along * Driver.NX; val rz = cz - along * Driver.NZ
                 val rr = sqrt(rx * rx + cy * cy + rz * rz)
                 // the rim, spokes and hub; and the shaft and its bezel down to the dash (they move with it)
-                d[t] > 0f && ((along > -0.035f && along < 0.09f && rr < 0.205f) || (along > -0.13f && along <= -0.035f && rr < 0.062f))
+                // ... and only if every corner is as close to the shaft as the rim: the dash's big triangles have their middle
+                // right behind the wheel, and taken with it they turned with it (a black wedge inside the wheel)
+                fun small(v: Int): Boolean {
+                    val o = t + v * STRIDE
+                    val vx = d[o] / Boat.KX - Driver.WHEEL_X; val vy = d[o + 1] / Boat.KY - Driver.WHEEL_Y_FILE; val vz = d[o + 2] - Driver.WHEEL_Z
+                    val al = vx * Driver.NX + vz * Driver.NZ
+                    val px = vx - al * Driver.NX; val pz = vz - al * Driver.NZ
+                    return px * px + vy * vy + pz * pz < 0.21f * 0.21f
+                }
+                d[t] > 0f && ((along > -0.035f && along < 0.09f && rr < 0.205f) || (along > -0.13f && along <= -0.035f && rr < 0.062f)) && small(0) && small(1) && small(2)
             }
             val pi = if (gl) 16 else if (cw) 17 else if (wh) 18 else {
                 val cx = (d[t] + d[t + STRIDE] + d[t + 2 * STRIDE]) / 3f; val cy = (d[t + 1] + d[t + STRIDE + 1] + d[t + 2 * STRIDE + 1]) / 3f
