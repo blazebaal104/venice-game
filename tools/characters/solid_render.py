@@ -21,26 +21,28 @@ _tex_cache = {}
 
 VERT = """
 #version 330
-in vec3 pos; in vec3 nrm; in vec2 uv;
-out vec3 vN; out vec2 vUv;
+in vec3 pos; in vec3 nrm; in vec2 uv; in vec3 col;
+out vec3 vN; out vec2 vUv; out vec3 vCol;
 uniform vec4 frame;   // cx, cz, span, yaw
 void main() {
     float cy = cos(frame.w), sy = sin(frame.w);
     float x = (pos.x - frame.x) * cy - pos.y * sy;
     float d = (pos.x - frame.x) * sy + pos.y * cy;
     vN = vec3(nrm.x * cy - nrm.y * sy, nrm.z, nrm.x * sy + nrm.y * cy);
-    vUv = uv;
+    vUv = uv; vCol = col;
     gl_Position = vec4(x / frame.z * 2.0, (pos.z - frame.y) / frame.z * 2.0, d * 0.5, 1.0);
 }
 """
 FRAG = """
 #version 330
-in vec3 vN; in vec2 vUv;
+in vec3 vN; in vec2 vUv; in vec3 vCol;
 out vec4 frag;
 uniform sampler2D tex;
 uniform vec3 tint;
 uniform float useTex;
+uniform float flatCol;
 void main() {
+    if (flatCol > 0.5) { frag = vec4(vCol, 1.0); return; }
     vec4 c = useTex > 0.5 ? texture(tex, fract(vUv)) : vec4(0.72, 0.72, 0.72, 1.0);
     if (c.a < 0.45) discard;
     vec3 N = normalize(vN);
@@ -72,7 +74,7 @@ def _texture(ctx, texdir, name):
 
 
 def render_solid(c, path=None, size=700, yaw=0.0, build=0.0, frame=30, focus=None,
-                 texdir=None, tint=None):
+                 texdir=None, tint=None, flat=False):
     """Render an assembled character dict (look_preview.assemble*) as solid triangles.
 
     focus: (x0, z0, x1, z1) in metres, same convention as look_preview.render.
@@ -100,15 +102,19 @@ def render_solid(c, path=None, size=700, yaw=0.0, build=0.0, frame=30, focus=Non
     ctx.enable(ctx.DEPTH_TEST)
     prog['frame'].value = (float(cx), float(cz), float(span), float(yaw))
     prog['tint'].value = tint or (1.0, 1.0, 1.0)
+    prog['flatCol'].value = 1.0 if flat else 0.0
     for p, Q, N in parts:
         idx = p['idx'].astype(np.int32)
         if len(idx) == 0:
             continue
+        col = p.get('col')
+        if col is None:
+            col = np.full((len(Q), 3), 0.72, np.float32)
         data = np.hstack([Q.astype(np.float32), N.astype(np.float32),
-                          p['v']['uv'].astype(np.float32)]).tobytes()
+                          p['v']['uv'].astype(np.float32), col.astype(np.float32)]).tobytes()
         vbo = ctx.buffer(data)
         ibo = ctx.buffer(idx.tobytes())
-        vao = ctx.vertex_array(prog, [(vbo, '3f 3f 2f', 'pos', 'nrm', 'uv')], ibo)
+        vao = ctx.vertex_array(prog, [(vbo, '3f 3f 2f 3f', 'pos', 'nrm', 'uv', 'col')], ibo)
         if p['tex']:
             _texture(ctx, texdir, p['tex']).use(0)
             prog['useTex'].value = 1.0

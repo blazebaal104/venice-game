@@ -141,6 +141,10 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                     # sides tuck behind the waistband, leaving a loincloth flap
                     hem_band = np.abs(pos[:, 0]) < 0.26
                     pos[hem_band, 2] = np.maximum(pos[hem_band, 2], pelvis[2] - 0.02)
+                    # level the centre point to the hem line (crewneck loincloth point)
+                    hem_level = np.percentile(pos[torso, 2], 20)
+                    point = hem_band & (pos[:, 2] < hem_level)
+                    pos[point, 2] = hem_level
                     # hem verts weighted to the thighs get dragged down in pose into a
                     # centre flap; pin the hem band to the pelvis joint
                     pelvis_idx = [i for i, (nm, _, _) in enumerate(d['joints']) if nm == 'pelvis']
@@ -149,13 +153,30 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                         p['v']['j'][pin] = pelvis_idx[0]
                         p['v']['w'][pin] = 0
                         p['v']['w'][pin, 0] = 255
+            if gid == 'fab_tshirt_lngcuf':
+                # long-cuff tee: donor sleeves end mid-forearm on longer-armed presets
+                # (magenta band in clip_audit); stretch sleeve past the elbow to the wrist
+                gj1 = [d['joints'][i][0] for i in p['v']['j'][np.arange(len(pos)), np.argmax(p['v']['w'], axis=1)]]
+                for side in ('_l', '_r'):
+                    ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
+                    axis = (ha - ua) / np.linalg.norm(ha - ua)
+                    s_elbow = float((la - ua) @ axis); s_wrist = float((ha - ua) @ axis)
+                    sel = np.isin(gj1, ['upperarm' + side, 'lowerarm' + side])
+                    if sel.sum() < 10: continue
+                    s = (pos[sel] - ua) @ axis
+                    s_end = np.percentile(s, 98)
+                    if s_end > s_elbow + 0.03 and s_end < s_wrist - 0.05:
+                        k = (s_wrist - 0.04 - s_elbow) / (s_end - s_elbow)
+                        idxs = np.where(sel)[0]
+                        stretch = s > s_elbow
+                        pos[idxs[stretch]] += np.outer((s[stretch] - s_elbow) * (k - 1), axis)
             # conform: push verts out to a clearance shell around the wearer's body
             gnrm = p['v']['n'][:, :3].astype(np.float64) / 127.0
             gjnt = [d['joints'][i][0] for i in p['v']['j'][np.arange(len(pos)), np.argmax(p['v']['w'], axis=1)]]
             greg = np.array([region_of(j) for j in gjnt])
             # slot layering: tops sit OUTSIDE bottoms at the waist (same clearance made
             # shirt hems and waistbands intersect in jagged patches)
-            target = {SHOES: 0.012, BOTTOM: 0.024, TOP: 0.028}.get(p['kind'], 0.026)
+            target = {SHOES: 0.012, BOTTOM: 0.032, TOP: 0.028}.get(p['kind'], 0.026)
             pushv = np.zeros_like(pos)
             for r, (idx_all, tree) in trees.items():
                 sel = np.where(greg == r)[0]
@@ -203,6 +224,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                     avg = acc / np.maximum(cnt, 1)
                     pos[boundary, 2] += (avg[boundary] - pos[boundary, 2]) * 0.25
             p['v']['p'] = pos.astype(np.float32)
+            p['flags'] |= 8  # two-sided: sleeve/hem interiors were black holes
             p['garment'] = gid
             c['parts'].append(p)
             cover_parts.append(p)
@@ -290,21 +312,67 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             extremity = np.array([any(t in j for t in ('hand', 'finger', 'thumb', 'index', 'middle', 'ring', 'pinky')) for j in jnames])
             foot = np.array([any(t in j for t in ('foot', 'ball')) for j in jnames])
             hidden = covered(spos2, snrm2, foot, -0.05 if skin_part['kind'] == 1 else -0.02) & ~extremity
+            # Region-full hiding (round 5, clip_audit zero-defect): ray coverage + erosion
+            # still left specks/lines (calf through jeans inner shin, elbow patches).
+            # Skin that a worn garment's extent covers is hidden unconditionally:
+            # arm skin under the sleeve hem, leg skin above the pant hem, face chest.
+            top_parts = [q for q in cover_parts if q['kind'] in (TOP, OUTFIT)]
+            bot_parts = [q for q in cover_parts if q['kind'] in (BOTTOM, OUTFIT)]
+            if top_parts:
+                for side in ('_l', '_r'):
+                    ua, ha = rest(c, 'upperarm' + side), rest(c, 'hand' + side)
+                    axis = (ha - ua) / np.linalg.norm(ha - ua)
+                    send = 0.0
+                    for q in top_parts:
+                        qj = [c['joints'][i][0] for i in q['v']['j'][np.arange(len(q['v'])), np.argmax(q['v']['w'], axis=1)]]
+                        sel = np.isin(qj, ['upperarm' + side, 'lowerarm' + side])
+                        if sel.sum() > 10:
+                            send = max(send, np.percentile((q['v']['p'][sel].astype(np.float64) - ua) @ axis, 98))
+                    sel = np.isin(jnames, ['upperarm' + side, 'lowerarm' + side])
+                    if sel.any() and send > 0:
+                        s = (spos2[sel] - ua) @ axis
+                        idxs = np.where(sel)[0]
+                        hidden[idxs[s < send - 0.03]] = True  # skin continues into cuff: no black hole
+                if skin_part['kind'] == 1:
+                    hidden |= np.isin(jnames, ['spine_04', 'clavicle_l', 'clavicle_r']) & (spos2[:, 2] <= neck[2] - 0.01)
+            if bot_parts:
+                hem_z = min(np.percentile(q['v']['p'][:, 2], 2) for q in bot_parts)
+                leg = np.array([any(t in j for t in ('thigh', 'calf')) for j in jnames])
+                hidden |= leg & (spos2[:, 2] > max(hem_z + 0.02, min(0.15, hem_z + 0.06)))  # ankle skin continues into pant leg
+            hidden &= ~extremity
+            # ankle/cuff skin must survive ray hiding too, else sawtooth teeth at hems
+            leg2 = np.array([any(t in j for t in ('thigh', 'calf')) for j in jnames])
+            hidden[leg2 & (spos2[:, 2] < 0.15)] = False
+            if top_parts:
+                for side in ('_l', '_r'):
+                    ua, ha = rest(c, 'upperarm' + side), rest(c, 'hand' + side)
+                    axis = (ha - ua) / np.linalg.norm(ha - ua)
+                    send = 0.0
+                    for q in top_parts:
+                        qj = [c['joints'][i][0] for i in q['v']['j'][np.arange(len(q['v'])), np.argmax(q['v']['w'], axis=1)]]
+                        sel = np.isin(qj, ['upperarm' + side, 'lowerarm' + side])
+                        if sel.sum() > 10:
+                            send = max(send, np.percentile((q['v']['p'][sel].astype(np.float64) - ua) @ axis, 98))
+                    sel = np.isin(jnames, ['upperarm' + side, 'lowerarm' + side])
+                    if sel.any() and send > 0:
+                        sv = (spos2[sel] - ua) @ axis
+                        idxs = np.where(sel)[0]
+                        hidden[idxs[sv > send - 0.03]] = False
             # closed shoes: hide the whole foot, else toes poke through the toe box on
             # longer-footed presets no matter the clearance. Open shoes keep their toes.
             closed_shoe = any(q['kind'] == SHOES and q.get('garment') not in
                               ('fab_flipflops', 'fab_flats') for q in cover_parts)
             if closed_shoe:
-                hidden |= foot
+                # toes only: hiding ankle verts (z>0.045) sawtoothed above low shoes
+                hidden |= foot & (spos2[:, 2] <= 0.045)
             if skin_part['kind'] == 1:
                 # face part also carries chest/shoulders (spine_04/clavicle verts):
                 # those must hide under tops; only head/neck_02 verts are protected
                 hidden &= ~np.isin(jnames, ['head', 'neck_02'])
             tri = skin_part['idx'].reshape(-1, 3)
-            # erode the hidden set one ring: keep a margin band of skin under garment
-            # edges, else dropped triangles leave sawtooth/ripped hems and cuffs.
-            # (Two rings left skin bands/specks poking out at hems and shins.)
-            for _ in range(1):
+            # No erosion (round 5): eroding left the specks clip_audit counts. The
+            # region-full hidden set ends under garment hems/cuffs, which cover the edge.
+            for _ in range(0):
                 hn = hidden[tri].sum(axis=1)
                 frac = np.zeros(len(hidden)); cnt = np.zeros(len(hidden))
                 for k in range(3):
@@ -318,7 +386,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             if skin_part['kind'] == 1:
                 cent_covered &= cent[:, 2] < neck[2] + 0.06
             n_hidden = hidden[tri].sum(axis=1)
-            keep = ~((n_hidden == 3) | ((n_hidden >= 2) & cent_covered))
+            keep = ~(n_hidden >= 2)
             skin_part['idx'] = tri[keep].reshape(-1)
     return c
 
