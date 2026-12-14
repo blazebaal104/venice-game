@@ -228,7 +228,7 @@ class ChrData(val id: String) {
                     // scale floors stay near 1: shrinking a top to a narrow preset pulled its
                     // shoulder seams in and left skin shoulders exposed (solid-render audit)
                     val sx = widthRatio(c, donor, if (p.kind == BOTTOM) "thigh_l" else "upperarm_l")
-                        .coerceIn(if (p.kind == TOP || p.kind == OUTFIT) 0.95f else 0.9f, 1.3f)
+                        .coerceIn(if (p.kind == TOP || p.kind == OUTFIT) 0.85f else 0.9f, 1.3f)
                     val (anchor, dAnchor, sz) = when (p.kind) {
                         BOTTOM -> Triple(pelvis[2], dPelvis[2],
                             (pelvis[2] / max(0.1f, dPelvis[2])).coerceIn(0.85f, 1.2f))
@@ -239,7 +239,8 @@ class ChrData(val id: String) {
                     val moved = transplant(c, donor, p, floatArrayOf(0f, 0f, anchor),
                         floatArrayOf(0f, 0f, dAnchor), floatArrayOf(sx, sx, sz))
                     moved.garment = true
-                    body?.conform(c, moved, if (p.kind == SHOES) 0.009f else 0.024f)
+                    // slot layering: tops sit outside bottoms at the waist
+                    body?.conform(c, moved, when (p.kind) { SHOES -> 0.009f; BOTTOM -> 0.015f; TOP -> 0.032f; else -> 0.026f }, neck[2])
                     c.parts.add(moved); copyBitmaps(donor, c, moved)
                     worn.add(moved)
                 }
@@ -247,6 +248,11 @@ class ChrData(val id: String) {
             if (topGarment != null || outfit) c.parts.removeAll { it.kind == TOP }
             if (bottomGarment != null || outfit) c.parts.removeAll { it.kind == BOTTOM }
             wear(topGarment); if (!outfit) wear(bottomGarment); wear(shoeGarment)
+            // waist layering: drop bottom-garment triangles a top covers, else hems and
+            // waistbands intersect in jagged patches
+            val tops = worn.filter { it.kind == TOP }
+            if (tops.isNotEmpty()) for (b in worn.filter { it.kind == BOTTOM })
+                hideCoveredSkin(c, b, tops, neck[2], pelvis[2] - 0.05f)
             if (body != null && skinBody != null && worn.isNotEmpty()) {
                 hideCoveredSkin(c, skinBody, worn, neck[2])
                 // the face part extends over neck/upper chest/shoulders: unhidden, it put a
@@ -310,16 +316,16 @@ class ChrData(val id: String) {
             }
             /** push [p]'s vertices out to [clearance] metres from the body, smoothed over the mesh so
              *  one bad nearest-neighbour can't spike a cuff (the crop-top wings of the first attempt) */
-            fun conform(c: ChrData, p: Part, clearance: Float) {
+            fun conform(c: ChrData, p: Part, clearance: Float, neckZ: Float) {
                 val push = FloatArray(p.nVerts * 3)
                 for (v in 0 until p.nVerts) {
                     val o = v * 32
                     val x = p.verts.getFloat(o); val y = p.verts.getFloat(o + 4); val z = p.verts.getFloat(o + 8)
                     val gx = p.verts.get(o + 12) / 127f; val gy = p.verts.get(o + 13) / 127f; val gz = p.verts.get(o + 14) / 127f
                     val grid = grids[regionOf(c.joints[dominantJoint(p, v)].name)]
-                    var bestD = 0.10f; var best = -1
+                    var bestD = 0.16f; var best = -1
                     val cx = floor(x / CELL).toInt(); val cy = floor(y / CELL).toInt(); val cz = floor(z / CELL).toInt()
-                    for (dx in -2..2) for (dy in -2..2) for (dz in -2..2) {
+                    for (dx in -3..3) for (dy in -3..3) for (dz in -3..3) {
                         val cell = grid[cellKey((cx + dx) * CELL, (cy + dy) * CELL, (cz + dz) * CELL)] ?: continue
                         for (bv in cell) {
                             val ddx = x - pos[bv * 3]; val ddy = y - pos[bv * 3 + 1]; val ddz = z - pos[bv * 3 + 2]
@@ -331,14 +337,18 @@ class ChrData(val id: String) {
                     val bx = nrm[best * 3]; val by = nrm[best * 3 + 1]; val bz = nrm[best * 3 + 2]
                     val clear = (x - pos[best * 3]) * bx + (y - pos[best * 3 + 1]) * by + (z - pos[best * 3 + 2]) * bz
                     val align = gx * bx + gy * by + gz * bz
-                    if (align <= 0f || clear < -0.06f) continue
-                    val amt = (clearance - clear).coerceIn(0f, 0.07f)
+                    if (align <= 0f || clear < -0.15f) continue
+                    var amt = (clearance - clear).coerceIn(0f, 0.13f)
                     if (amt <= 0f) continue
-                    push[v * 3] = gx * amt; push[v * 3 + 1] = gy * amt; push[v * 3 + 2] = gz * amt
+                    // collar barely pushes (else it sinks/spreads round the neck);
+                    // horizontal only off shoes: z push sawtoothed every hem
+                    if (regionOf(c.joints[dominantJoint(p, v)].name) == REG_TORSO && z > neckZ - 0.15f) amt *= 0.25f
+                    push[v * 3] = gx * amt; push[v * 3 + 1] = gy * amt
+                    push[v * 3 + 2] = if (p.kind == SHOES) gz * amt else 0f
                 }
-                // smooth the push field over mesh neighbours, twice
+                // smooth the push field over mesh neighbours
                 val idx = p.indexList()
-                repeat(2) {
+                repeat(4) {
                     val acc = FloatArray(push.size); val cnt = IntArray(p.nVerts)
                     var t = 0
                     while (t + 2 < idx.size) {
@@ -372,7 +382,7 @@ class ChrData(val id: String) {
          *  at garment edges. Hands are never hidden; feet only by shoes; on the face part
          *  head/neck_02 verts are protected (its spine_04/clavicle chest/shoulder verts
          *  must hide). Mirrors tools/characters/look_preview.assemble_fixed. */
-        fun hideCoveredSkin(c: ChrData, skin: Part, garments: List<Part>, neckZ: Float) {
+        fun hideCoveredSkin(c: ChrData, skin: Part, garments: List<Part>, neckZ: Float, minZ: Float = -1f) {
             // garment triangles, gridded by centroid
             val cell = 0.10f
             fun key(x: Float, y: Float, z: Float): Long {
@@ -444,9 +454,23 @@ class ChrData(val id: String) {
                 if ("hand" in jn || "thumb" in jn || "index" in jn || "middle" in jn ||
                     "ring" in jn || "pinky" in jn) continue
                 if (skin.kind == SKIN_FACE && (jn == "head" || jn == "neck_02")) continue
-                hidden[v] = covered(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], nx, ny, nz, footV[v], tMin)
+                hidden[v] = pos[v * 3 + 2] >= minZ && covered(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], nx, ny, nz, footV[v], tMin)
             }
             val idx = skin.indexList()
+            // erode the hidden set: keep a margin band of skin under garment edges,
+            // else dropped triangles leave sawtooth/ripped hems and cuffs
+            repeat(2) {
+                val frac = FloatArray(skin.nVerts); val cnt = IntArray(skin.nVerts)
+                var tt2 = 0
+                while (tt2 + 2 < idx.size) {
+                    val hn = (if (hidden[idx[tt2]]) 1 else 0) + (if (hidden[idx[tt2 + 1]]) 1 else 0) +
+                        (if (hidden[idx[tt2 + 2]]) 1 else 0)
+                    for (k in 0 until 3) { val a = idx[tt2 + k]; frac[a] += hn - (if (hidden[a]) 1 else 0); cnt[a] += 2 }
+                    tt2 += 3
+                }
+                for (v in 0 until skin.nVerts)
+                    if (hidden[v] && frac[v] / max(1, cnt[v]) <= 0.65f) hidden[v] = false
+            }
             val kept = ArrayList<Int>(idx.size)
             var t = 0
             while (t + 2 < idx.size) {

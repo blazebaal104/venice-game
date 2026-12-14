@@ -92,7 +92,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             # girth-aware xy scale: joint ratio, floored so broad presets get room
             joint = 'thigh_l' if p['kind'] == BOTTOM else 'upperarm_l'
             a, b = rest(c, joint), rest(d, joint)
-            sx = float(np.clip(abs(a[0]) / abs(b[0]), 0.95 if p['kind'] in (TOP, OUTFIT) else 0.9, 1.3)) if b is not None and abs(b[0]) > 0.03 else 1.0
+            sx = float(np.clip(abs(a[0]) / abs(b[0]), 0.85 if p['kind'] in (TOP, OUTFIT) else 0.9, 1.3)) if b is not None and abs(b[0]) > 0.03 else 1.0
             pos[:, 0] *= sx; pos[:, 1] *= sx
             # anchored z: tops hang from the neck, bottoms from the pelvis, shoes stay on the ground
             if p['kind'] == TOP or (p['kind'] == OUTFIT):
@@ -105,7 +105,9 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             gnrm = p['v']['n'][:, :3].astype(np.float64) / 127.0
             gjnt = [d['joints'][i][0] for i in p['v']['j'][np.arange(len(pos)), np.argmax(p['v']['w'], axis=1)]]
             greg = np.array([region_of(j) for j in gjnt])
-            target = 0.009 if p['kind'] == SHOES else 0.024
+            # slot layering: tops sit OUTSIDE bottoms at the waist (same clearance made
+            # shirt hems and waistbands intersect in jagged patches)
+            target = {SHOES: 0.009, BOTTOM: 0.015, TOP: 0.032}.get(p['kind'], 0.026)
             pushv = np.zeros_like(pos)
             for r, (idx_all, tree) in trees.items():
                 sel = np.where(greg == r)[0]
@@ -114,11 +116,16 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                 bp = spos[idx_all[idx]]; bn = snrm[idx_all[idx]]
                 clear = np.einsum('ij,ij->i', pos[sel] - bp, bn)
                 align = np.einsum('ij,ij->i', gnrm[sel], bn)
-                push = np.clip(target - clear, 0, 0.07)
-                ok = (dist < 0.10) & (align > 0.0) & (push > 0) & (clear > -0.06)
-                pushv[sel[ok]] = gnrm[sel[ok]] * push[ok, None]
+                push = np.clip(target - clear, 0, 0.13)
+                ok = (dist < 0.16) & (align > 0.0) & (push > 0) & (clear > -0.15)
+                pv = gnrm[sel[ok]] * push[ok, None]
+                if p['kind'] != SHOES: pv[:, 2] = 0  # horizontal only: z push sawtoothed hems
+                # collar: barely push near the neck, else the collar sinks/spreads
+                collar = (greg[sel[ok]] == 'torso') & (pos[sel[ok], 2] > neck[2] - 0.15)
+                pv[collar] *= 0.25
+                pushv[sel[ok]] = pv
             tri = p['idx'].reshape(-1, 3)
-            for _ in range(2):
+            for _ in range(4):
                 acc = np.zeros_like(pushv); cnt = np.zeros(len(pos))
                 for k in range(3):
                     for m in range(3):
@@ -130,6 +137,34 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             p['garment'] = gid
             c['parts'].append(p)
             cover_parts.append(p)
+    # waist layering: drop bottom-garment triangles a top covers, else shirt hems and
+    # waistbands (both conformed to the same body shell) intersect in jagged patches
+    tops = [q for q in cover_parts if q['kind'] == TOP]
+    bots = [q for q in cover_parts if q['kind'] == BOTTOM]
+    if tops and bots:
+        from scipy.spatial import cKDTree as _T
+        tt = np.concatenate([q['v']['p'].astype(np.float64)[q['idx'].reshape(-1,3)] for q in tops])
+        tree = _T(tt.mean(axis=1))
+        for q in bots:
+            tri = q['idx'].reshape(-1, 3); pos = q['v']['p'].astype(np.float64)
+            cent = pos[tri].mean(axis=1)
+            nrm = q['v']['n'][:, :3].astype(np.float64) / 127.0
+            cn = nrm[tri].mean(axis=1); cn /= np.maximum(1e-6, np.linalg.norm(cn, axis=1, keepdims=True))
+            cand = tree.query_ball_point(cent, 0.10)
+            drop = np.zeros(len(tri), bool)
+            for i, js in enumerate(cand):
+                if not js or cent[i, 2] < pelvis[2] - 0.05: continue
+                tri_t = tt[js]; e1 = tri_t[:,1]-tri_t[:,0]; e2 = tri_t[:,2]-tri_t[:,0]
+                pv = np.cross(cn[i], e2); det = np.einsum('ij,ij->i', e1, pv)
+                ok = np.abs(det) > 1e-9
+                if not ok.any(): continue
+                tri_t, e1, e2, pv, det = tri_t[ok], e1[ok], e2[ok], pv[ok], det[ok]
+                inv = 1.0/det; tv = cent[i] - tri_t[:,0]
+                u = np.einsum('ij,ij->i', tv, pv)*inv
+                qv = np.cross(tv, e1); v_ = np.einsum('j,ij->i', cn[i], qv)*inv
+                t_ = np.einsum('ij,ij->i', e2, qv)*inv
+                if ((u>=-0.02)&(v_>=-0.02)&(u+v_<=1.02)&(t_>-0.01)&(t_<0.07)).any(): drop[i] = True
+            q['idx'] = tri[~drop].reshape(-1)
     # hide covered skin: a skin vertex behind a garment surface (proximity, not z-bands:
     # z-bands hid forearms below short sleeves and left floating hands). BOTH skin parts:
     # the face part (kind 1) extends down over the neck/upper chest/shoulders, and leaving
@@ -191,6 +226,15 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                 # those must hide under tops; only head/neck_02 verts are protected
                 hidden &= ~np.isin(jnames, ['head', 'neck_02'])
             tri = skin_part['idx'].reshape(-1, 3)
+            # erode the hidden set one ring: keep a margin band of skin under garment
+            # edges, else dropped triangles leave sawtooth/ripped hems and cuffs
+            for _ in range(2):
+                hn = hidden[tri].sum(axis=1)
+                frac = np.zeros(len(hidden)); cnt = np.zeros(len(hidden))
+                for k in range(3):
+                    np.add.at(frac, tri[:, k], hn - hidden[tri[:, k]])
+                    np.add.at(cnt, tri[:, k], 2)
+                hidden = hidden & (frac / np.maximum(cnt, 1) > 0.65)
             cent = spos2[tri].mean(axis=1)
             cnrm = snrm2[tri].mean(axis=1)
             cnrm /= np.maximum(1e-6, np.linalg.norm(cnrm, axis=1, keepdims=True))

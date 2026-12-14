@@ -50,6 +50,16 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     private val stage = RectF()
     private var drag = false; private var lastX = 0f; private var lastT = 0L
     private val rnd = java.util.Random()
+    // ---- clothing-swap animation (Fortnite skin-switch style): the tapped tile's picture
+    // flies to the character, the look changes on arrival under a flash/ring/particle burst.
+    // Rapid taps: latest wins, the flight restarts from the new tile, UI never blocks.
+    private var flyBmp: Bitmap? = null
+    private var flyCaption = ""
+    private val flyFrom = RectF()
+    private var flyStart = 0L
+    private var pendingPick: (() -> Unit)? = null
+    private var burstStart = 0L
+    private var burstSeed = 0
 
     /** opening the page: the saved character (or the first preset) */
     fun begin() {
@@ -57,6 +67,7 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         Controls.charLook = original
         Controls.charYaw = 0f; Controls.charSpin = 0f
         tab = "MODELLO"; scrollY = 0f; focusTab = ""
+        pendingPick = null; flyBmp = null; burstStart = 0L
     }
 
     private fun look() = Controls.charLook
@@ -180,6 +191,82 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         if (gui.button(RectF(sx + 5 * dp, bY, sx + bw + 5 * dp, bY + 50 * dp), if (required) "AVANTI" else "CONFERMA", 1)) {
             Settings.character = look().encode(); Settings.save(ctx); done(true)
         }
+        drawSwapFx(c, W, H)
+    }
+
+    /** the flying tile picture (400 ms ease-out arc to the character) and the arrival
+     *  burst (450 ms: flash, expanding rings, particles, caption pop). Time-based, so it
+     *  runs at display rate and never blocks taps. */
+    private fun drawSwapFx(c: Canvas, W: Float, H: Float) {
+        val now = System.nanoTime()
+        val tx = stage.centerX(); val ty = H * 0.44f
+        val pending = pendingPick
+        if (pending != null) {
+            val t = ((now - flyStart) / 400_000_000f).coerceIn(0f, 1f)
+            if (t >= 1f) {
+                pendingPick = null; pending()
+                burstStart = now; burstSeed = flyCaption.hashCode()
+            } else {
+                val e = 1f - (1f - t) * (1f - t) * (1f - t)   // ease-out cubic
+                val x0 = flyFrom.centerX(); val y0 = flyFrom.centerY()
+                val cx = (x0 + tx) / 2f; val cy = min(y0, ty) - 90 * dp   // arc apex
+                val u = 1f - e
+                val x = u * u * x0 + 2f * u * e * cx + e * e * tx
+                val y = u * u * y0 + 2f * u * e * cy + e * e * ty
+                val size = (flyFrom.width() * (1f - e) + 54 * dp * e) * (1f + 0.18f * sin(t * PI.toFloat()))
+                val r = RectF(x - size / 2, y - size / 2, x + size / 2, y + size / 2)
+                ink.fill.style = Paint.Style.FILL
+                ink.fill.color = Color.argb((70 * (1f - t)).toInt(), 255, 199, 44)
+                c.drawCircle(x, y, size * 0.72f, ink.fill)   // glow
+                val bmp = flyBmp
+                val sv = c.save()
+                ink.path.reset(); ink.path.addRoundRect(r, 14 * dp, 14 * dp, Path.Direction.CW); c.clipPath(ink.path)
+                if (bmp != null) {
+                    val scale = max(r.width() / bmp.width, r.height() / bmp.height)
+                    val sw = r.width() / scale; val sh = r.height() / scale
+                    srcR.set(((bmp.width - sw) / 2).toInt(), ((bmp.height - sh) / 2).toInt(),
+                        ((bmp.width + sw) / 2).toInt(), ((bmp.height + sh) / 2).toInt())
+                    c.drawBitmap(bmp, srcR, r, ink.bmp)
+                } else {
+                    ink.fill.color = Color.argb(235, 24, 32, 46); c.drawRect(r, ink.fill)
+                    ink.label(flyCaption.take(2).uppercase(), x, y + 8 * dp, 20f, Theme.YELLOW, Paint.Align.CENTER, Theme.black)
+                }
+                c.restoreToCount(sv)
+                ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 2.5f * dp
+                c.drawRoundRect(r, 14 * dp, 14 * dp, ink.stroke)
+            }
+        }
+        if (burstStart != 0L) {
+            val t = (now - burstStart) / 450_000_000f
+            if (t >= 1f) { burstStart = 0L; return }
+            val e = 1f - (1f - t) * (1f - t)
+            ink.fill.style = Paint.Style.FILL
+            ink.fill.color = Color.argb((90 * (1f - t) * (1f - t)).toInt(), 255, 240, 200)
+            c.drawCircle(tx, ty, (40f + 150f * e) * dp, ink.fill)   // flash
+            ink.stroke.color = Color.argb((220 * (1f - t)).toInt(), 255, 199, 44)
+            ink.stroke.strokeWidth = (5f * (1f - t) + 1f) * dp
+            c.drawCircle(tx, ty, (30f + 190f * e) * dp, ink.stroke)   // main ring
+            ink.stroke.color = Color.argb((150 * (1f - t)).toInt(), 255, 255, 255)
+            ink.stroke.strokeWidth = 2f * dp
+            c.drawCircle(tx, ty, (18f + 130f * e) * dp, ink.stroke)   // inner ring
+            // particles: deterministic directions from the caption seed
+            val pr = java.util.Random(burstSeed.toLong())
+            for (i in 0 until 26) {
+                val ang = pr.nextFloat() * 2f * PI.toFloat()
+                val spd = (90f + pr.nextFloat() * 170f) * dp
+                val px = tx + cos(ang) * spd * e
+                val py = ty + sin(ang) * spd * e * 0.82f + 46f * dp * t * t   // slight gravity
+                val rad = (2.2f + pr.nextFloat() * 3.4f) * dp * (1f - t * 0.6f)
+                ink.fill.color = if (i % 3 == 0) Color.argb((230 * (1f - t)).toInt(), 255, 255, 255)
+                    else Color.argb((230 * (1f - t)).toInt(), 255, 199, 44)
+                c.drawCircle(px, py, rad, ink.fill)
+            }
+            // caption pop under the character
+            val pop = 1f + 0.25f * (1f - e)
+            ink.text.setShadowLayer(8 * dp, 0f, 2 * dp, Color.argb(190, 0, 0, 0))
+            ink.label(flyCaption.uppercase(), tx, ty + 205 * dp, 15f * pop, Theme.YELLOW, Paint.Align.CENTER, Theme.black, spacing = 0.08f)
+            ink.text.clearShadowLayer()
+        }
     }
 
     fun cancel() { set(original) }
@@ -236,7 +323,15 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
             if (ty + th < panelTop || ty > panelBottom) continue // scrolled out of the panel: no draw, no decode, no tap
             tileR.set(tx, ty, tx + tw, ty + th)
             drawTile(c, tile, i == sel, capH, tint)
-            if (gui.tapped(tileR) && i != sel) pick(i)
+            if (gui.tapped(tileR) && i != sel) {
+                // fly the tile picture to the character; the pick lands on arrival
+                flyBmp = when { tile.own -> thumb(look().preset); tile.thumb != null -> thumb(tile.thumb); else -> null }
+                flyCaption = tile.caption
+                flyFrom.set(tileR.left, tileR.top, tileR.right, tileR.bottom - capH)
+                flyStart = System.nanoTime()
+                val action = { pick(i) }
+                pendingPick = action
+            }
         }
         val rows = (tiles.size + cols - 1) / cols
         return y0 + rows * (th + gap)
