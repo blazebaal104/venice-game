@@ -208,6 +208,48 @@ private fun Suite.define() {
         check(worst < 0.005) { "off by $worst m" }
         "within %.4f m".format(worst)
     }
+    // ---------------------------------------------------------------- the character look code
+    test("look code round-trips, L1 saves keep their look, and it fits the wire cap") {
+        val full = Look("mhp_cameron", skin = 1f, hair = 13, eyes = 7, top = 13, bottom = 13, height = 1.08f, build = -1f,
+            faceA = "mhp_cameron", faceB = "mhp_cameron", faceMix = 1f,
+            hairStyle = HairCatalogue.hair.size, beardStyle = HairCatalogue.beard.size, mustacheStyle = HairCatalogue.mustache.size,
+            beardColour = 13, topStyle = ClothStyles.top.size - 1, topPattern = 3, bottomStyle = ClothStyles.bottom.size - 1,
+            bottomPattern = 3, shoeStyle = ClothStyles.SHOE_NONE, shoeColour = 13,
+            topGarment = Wardrobe.top.size, bottomGarment = Wardrobe.bottom.size, shoeGarment = Wardrobe.shoes.size)
+        val code = full.encode()
+        check(code.length <= 120) { "look code is ${code.length} chars, over the 120 wire cap: $code" }
+        check(Look.decode(code) == full) { "round trip changed the look: $code -> ${Look.decode(code)}" }
+        // every catalogue style index survives, and the model key only moves when the model must reload
+        for (i in -1..HairCatalogue.hair.size) check(Look.decode(Look(hairStyle = i).encode()).hairStyle == i) { "hairStyle $i" }
+        check(Look(hair = 3).modelKey() == Look(hair = 5, topPattern = 2).modelKey()) { "a colour/pattern change would reload the model" }
+        check(Look(hairStyle = 1).modelKey() != Look(hairStyle = 2).modelKey()) { "a hair change would not reload the model" }
+        // an L1 code from an old save / older client: own hair and beard, plain clothes, bare feet
+        val old = Look.decode("L1.mhp_bruce.500.2.1.3.4.1050.-250.mhp_ada.mhp_bo.250")
+        check(old.preset == "mhp_bruce" && old.skin == 0.5f && old.hair == 2 && old.height == 1.05f && old.faceMix == 0.25f) { "L1 fields moved: $old" }
+        check(old.hairStyle == -1 && old.beardStyle == -1 && old.mustacheStyle == -1 && old.topStyle == 0 && old.bottomStyle == 0 &&
+            old.shoeStyle == ClothStyles.SHOE_NONE) { "L1 look changed: $old" }
+        // garbage and a newer client's extra fields degrade, never crash
+        check(Look.decode("nonsense") == Look()) { "garbage code" }
+        check(Look.decode(code + ".99.99").hairStyle == full.hairStyle) { "extra fields broke decoding" }
+        check(Look.decode("L2.mhp_ada.-1000.-1.-1.-1.-1.1000.0...0.99.99.99.99.9.9.9.9.9.99.99.99.99").hairStyle == HairCatalogue.hair.size) { "out-of-range styles not clamped" }
+        // random people always encode inside the cap and decode to themselves
+        val r = java.util.Random(42)
+        repeat(500) {
+            val l = Look.random(r); val c = l.encode()
+            check(c.length <= 120 && Look.decode(c) == l) { "random look $c" }
+        }
+        "code ${code.length} chars"
+    }
+    test("hair catalogue donors and textures exist in the assets") {
+        val tex = File(assets, "characters/tex")
+        for (part in HairCatalogue.hair + HairCatalogue.beard + HairCatalogue.mustache) {
+            check(File(assets, "characters/${part.donor}.chr").isFile) { "donor ${part.donor} missing" }
+            check(File(tex, part.tex).isFile) { "texture ${part.tex} missing" }
+        }
+        for (g in Wardrobe.all) check(File(assets, "characters/${g.asset}").isFile) { "garment ${g.asset} missing" }
+        "${HairCatalogue.hair.size} hair, ${HairCatalogue.beard.size} beard, ${HairCatalogue.mustache.size} moustache, ${Wardrobe.all.size} garments"
+    }
+
 }
 
 fun main(args: Array<String>) {

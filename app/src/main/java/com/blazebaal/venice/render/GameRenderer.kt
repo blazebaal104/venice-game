@@ -1578,7 +1578,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val st = try { studio ?: CharacterStudio(ctx).also { it.skyTri = skyTri!!; studio = it } }
             catch (e: Throwable) { android.util.Log.e("Venice", "character studio", e); GameState.studioError = "${e.javaClass.simpleName}: ${e.message}"; studioBroken = true; return }
         val look = Controls.charLook
-        st.want(look.preset, Settings.texQuality == 0)
+        st.want(look, Settings.texQuality == 0)
         Controls.charLoading = st.busy
         // the finger turns the person; let go, the turn coasts to a stop
         if (!Controls.charDragging) Controls.charSpin *= exp(-dt * 3.5f)

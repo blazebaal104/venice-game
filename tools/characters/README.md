@@ -11,6 +11,19 @@ People for the game (character creator now, the boat's driver and NPCs next), as
 - `rb_bake.py` - Microsoft Rocketbox avatars (MIT) with a Rocketbox idle, through Blender as the `bpy` module. It also
   makes the skin mask (where the body picture is skin) so the skin tone can change without touching the clothes.
   `python3 -I rb_bake.py OUT rb_m01 .../Avatars/Adults/Male_Adult_01 .../m_idle_breathe_01.max.fbx`
+- `wardrobe_bake.py` - clothing-pack garments -> wardrobe parts: each garment baked once as an independent
+  skinned `.chr` in `app/src/main/assets/characters/wardrobe/` (+ textures in `tex/`, `manifest.json`,
+  `catalogue.kt.txt`), combined with any MetaHuman at load time. Never bake character x outfit combinations.
+  Runs on Windows with plain python3 (`py -3 -m pip install numpy pillow` once):
+  `py -3 wardrobe_bake.py ..\..\app\src\main\assets\characters --batch "W:\GTACTV_Characters\packs\some pack" --source "Pack name / URL" --licence "CC0"`
+  or one garment: `py -3 wardrobe_bake.py OUT pack_jacket="W:\...\jacket.glb" --label "Giacca" --slot top`.
+  The `.glb` must be skinned to the MetaHuman skeleton (export the garment worn by a MetaHuman from Unreal,
+  or bind it to a MetaHuman armature in Blender; glTF Binary, skins + textures embedded). Material names
+  decide the slot (`Jacket_Top`, `Jeans_Bottom`, `Sneaker_Shoes`, dress/skirt/hoodie/boot...; see `kind_of`
+  in the script), body/skin/hair materials are skipped, textures are downscaled to 1024 (512 for shoes).
+  Then paste the `Garment(...)` lines from `catalogue.kt.txt` into `Wardrobe.all` in `core/Look.kt`
+  (append only) and record the pack in `wardrobe/LICENSES.txt`. Check a bake with
+  `py -3 wardrobe_bake.py --self-test` (synthetic garment, no pack needed).
 - `chr_preview.py` - reads a `.chr` like the game does and draws it posed, to check a bake without a phone.
 
 The sources (Rocketbox library, MetaHuman exports, free clothing packs) live outside the repo, on the W: drive

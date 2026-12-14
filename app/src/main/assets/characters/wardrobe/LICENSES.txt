@@ -1,0 +1,6 @@
+Wardrobe garments (clothing packs baked by tools/characters/wardrobe_bake.py)
+
+Record every pack here when its garments are added: pack name, where it came from (URL/store),
+licence terms (can it ship in a published game? attribution required?), and the garment ids baked from it.
+
+(none yet)

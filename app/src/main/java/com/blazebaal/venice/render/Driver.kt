@@ -313,29 +313,60 @@ object ChrDraw {
 
     fun parts(skin: Program, m: ChrModel, look: Look, noHead: Boolean, hairWind: FloatArray? = null) {
         skin.i("uTex", 0); skin.i("uTex2", 1); skin.i("uMask", 2)
+        val mh = look.p.metahuman
         val skinOn = look.skin >= 0f
         val target = if (skinOn) LookPalette.skinAt(look.skin) else floatArrayOf(0f, 0f, 0f)
-        fun bindPart(gp: ChrModel.GpuPart) {
+        fun cloth(idx: Int) = if (idx >= 0) LookPalette.rgb(LookPalette.cloth[idx]) else null
+        fun hairCol(idx: Int) = if (idx >= 0) LookPalette.rgb(LookPalette.hair[idx]) else null
+        // beard and moustache follow the hair colour until the player gives them their own
+        val beardCol = hairCol(if (look.beardColour >= 0) look.beardColour else look.hair)
+        val shoeDefault = when (look.shoeStyle) { 1 -> 0x6B4A35; 2 -> 0x2A1D16; 3 -> 0xC8B08A; else -> 0xF1F1EE }
+        val shoeCol = cloth(look.shoeColour) ?: LookPalette.rgb(shoeDefault)
+        val outfit = look.topGarment > 0 && com.blazebaal.venice.core.Wardrobe.top.getOrNull(look.topGarment - 1)?.slot == "outfit" ||
+            look.bottomGarment > 0 && com.blazebaal.venice.core.Wardrobe.bottom.getOrNull(look.bottomGarment - 1)?.slot == "outfit"
+        /** pass: 0 the part itself, 1 sleeves redrawn from the body, 2 trouser legs from the body, 3 a jacket's inner shirt */
+        fun bindPart(gp: ChrModel.GpuPart, pass: Int = 0) {
             val p = gp.p
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, m.tex(p.tex))
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, if (p.tex2.isNotEmpty()) m.tex(p.tex2) else 0)
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, if (p.mask.isNotEmpty()) m.tex(p.mask) else 0)
-            skin.i("uKind", p.kind); skin.f("uHasOrm", if (p.tex2.isNotEmpty()) 1f else 0f); skin.f("uHasMask", if (p.mask.isNotEmpty()) 1f else 0f)
+            val kind = when (pass) { 1, 3 -> ChrData.TOP; 2 -> ChrData.BOTTOM; else -> p.kind }
+            skin.i("uKind", kind); skin.f("uHasOrm", if (p.tex2.isNotEmpty()) 1f else 0f); skin.f("uHasMask", if (p.mask.isNotEmpty()) 1f else 0f)
             glUniform4f(skin.loc("uBase"), p.params[0], p.params[1], p.params[2], p.params[3])
-            val col: FloatArray? = when (p.kind) {
-                ChrData.SKIN_FACE, ChrData.SKIN_BODY, ChrData.RB_BODY, ChrData.RB_HEAD -> if (skinOn) target else null
-                ChrData.HAIR, ChrData.RB_HAIR -> if (look.hair >= 0) LookPalette.rgb(LookPalette.hair[look.hair]) else null
-                ChrData.EYE -> if (look.eyes >= 0) LookPalette.rgb(LookPalette.eyes[look.eyes]) else null
-                ChrData.TOP -> if (look.top >= 0) LookPalette.rgb(LookPalette.cloth[look.top]) else null
-                ChrData.BOTTOM -> if (look.bottom >= 0) LookPalette.rgb(LookPalette.cloth[look.bottom]) else null
+            val col: FloatArray? = when {
+                pass == 1 -> cloth(look.top)
+                pass == 2 -> cloth(look.bottom)
+                pass == 3 -> LookPalette.rgb(LookPalette.cloth[1])          // the shirt under an open jacket
+                p.kind == ChrData.SKIN_FACE || p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY || p.kind == ChrData.RB_HEAD ->
+                    if (skinOn) target else null
+                p.kind == ChrData.HAIR -> if (p.role == ChrData.ROLE_HAIR) hairCol(look.hair) else beardCol
+                p.kind == ChrData.RB_HAIR -> hairCol(look.hair)
+                p.kind == ChrData.EYE -> if (look.eyes >= 0) LookPalette.rgb(LookPalette.eyes[look.eyes]) else null
+                p.kind == ChrData.TOP || p.kind == ChrData.OUTFIT -> cloth(look.top)
+                p.kind == ChrData.BOTTOM -> cloth(look.bottom)
+                p.kind == ChrData.SHOES -> if (p.garment && look.shoeColour < 0) null else shoeCol
                 else -> null
             }
             if (col != null) glUniform4f(skin.loc("uTint"), col[0], col[1], col[2], 1f) else glUniform4f(skin.loc("uTint"), 0f, 0f, 0f, 0f)
             glUniform4f(skin.loc("uBase2"), p.params[4], p.params[5], p.params[6], 0f)
-            if ((p.kind == ChrData.HAIR || p.kind == ChrData.RB_HAIR) && hairWind != null) glUniform4f(skin.loc("uHairWind"), hairWind[0], hairWind[1], hairWind[2], hairWind[3])
+            if ((p.kind == ChrData.HAIR || p.kind == ChrData.RB_HAIR) && p.role != ChrData.ROLE_BEARD && p.role != ChrData.ROLE_MUSTACHE && hairWind != null)
+                glUniform4f(skin.loc("uHairWind"), hairWind[0], hairWind[1], hairWind[2], hairWind[3])
             else glUniform4f(skin.loc("uHairWind"), 0f, 0f, 0f, 0f)
             if (p.kind == ChrData.RB_HEAD && look.hair >= 0) { val h = LookPalette.rgb(LookPalette.hair[look.hair]); glUniform4f(skin.loc("uTint2"), h[0], h[1], h[2], 1f) }
             else glUniform4f(skin.loc("uTint2"), 0f, 0f, 0f, 0f)
+            // the clothing styles, for the shader's cuts and patterns (off for Rocketbox and pack garments)
+            if (mh) glUniform4f(skin.loc("uStyle"), look.topStyle.toFloat(), look.bottomStyle.toFloat(), look.topPattern.toFloat(), look.bottomPattern.toFloat())
+            else glUniform4f(skin.loc("uStyle"), -1f, -1f, 0f, 0f)
+            skin.f("uClothPass", pass.toFloat()); skin.f("uNoCut", if (p.role == 4) 1f else 0f); skin.f("uGarment", if (p.garment) 1f else 0f)
+            skin.f("uShoeStyle", look.shoeStyle.toFloat())
+            glUniform4f(skin.loc("uMetrics"), m.metrics[0], m.metrics[1], m.metrics[2], m.metrics[3])
+            skin.f("uInflate", when {
+                pass == 1 -> if (look.topStyle == 3) 0.012f else 0.007f
+                pass == 2 -> if (look.bottomStyle == 3) 0.0035f else 0.009f
+                pass == 3 -> 0f
+                p.kind == ChrData.TOP && !p.garment -> when (look.topStyle) { 3 -> 0.014f; 4 -> 0.012f; 5 -> 0.004f; else -> 0f }
+                else -> 0f
+            })
             if (p.twoSided) glDisable(GL_CULL_FACE) else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK) }
             glBindVertexArray(gp.vao)
         }
@@ -343,7 +374,17 @@ object ChrDraw {
         fun shown(gp: ChrModel.GpuPart) = !(noHead && isHead(gp.p.kind))
         glFrontFace(GL_CCW)
         skin.f("uCut", 0f); skin.f("uPass", 0f)
+        // a jacket's inner shirt first, then everything opaque, then the cloth redrawn over arms and legs
+        if (mh && look.topStyle == 4 && look.topGarment == 0)
+            for (gp in m.parts) if (shown(gp) && gp.p.kind == ChrData.TOP && !gp.p.garment) { bindPart(gp, 3); drawPart(gp) }
         for (gp in m.parts) if (shown(gp) && !gp.p.blend && !gp.p.alphaTest) { bindPart(gp); drawPart(gp) }
+        if (mh) {
+            val body = m.parts.firstOrNull { it.p.kind == ChrData.SKIN_BODY }
+            if (body != null && shown(body)) {
+                if (look.topStyle >= 2 && look.topGarment == 0 && !outfit) { bindPart(body, 1); drawPart(body) }
+                if (look.bottomStyle in 1..3 && look.bottomGarment == 0 && !outfit) { bindPart(body, 2); drawPart(body) }
+            }
+        }
         for (gp in m.parts) if (shown(gp) && gp.p.alphaTest) { bindPart(gp); skin.f("uCut", 0.5f); skin.f("uPass", 0f); drawPart(gp) }
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
         for (gp in m.parts) if (shown(gp) && gp.p.blend) { bindPart(gp); skin.f("uCut", 0.02f); skin.f("uPass", if (gp.p.alphaTest) 1f else 0f); drawPart(gp) }
@@ -388,10 +429,11 @@ class Driver(private val ctx: Context) {
         val l = if (code.isEmpty()) null else Look.decode(code)
         if (l == null) { release(); return }
         look = l
-        if (model?.data?.id == l.preset && loading == null) return
-        if (loadingId == l.preset) return
-        loading?.cancel(false); loadingId = l.preset
-        loading = worker.submit<ChrData> { ChrData.load(ctx, l.preset, true) }
+        val key = l.modelKey()
+        if (model?.data?.key == key && loading == null) return
+        if (loadingId == key) return
+        loading?.cancel(false); loadingId = key
+        loading = worker.submit<ChrData> { ChrData.loadLook(ctx, l, true) }
     }
 
     private fun poll() {

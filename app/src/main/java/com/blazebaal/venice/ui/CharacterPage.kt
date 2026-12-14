@@ -1,13 +1,17 @@
-// PERSONAGGIO: the character creator. Pick a ready-made person, then change their face (MetaHumans), skin, hair,
-// eyes, clothes and body with swatches and sliders; the 3D studio (render/Characters.kt) shows it live on the right.
+// PERSONAGGIO: the character creator. Pick a ready-made person, then change their face (MetaHumans), skin, hair
+// style and colour, beard and moustache, eyes, clothes (style, pattern, colour, shoes) and body; the 3D studio
+// (render/Characters.kt) shows it live on the right.
 package com.blazebaal.venice.ui
 
 import android.content.Context
 import android.graphics.*
 import android.view.MotionEvent
+import com.blazebaal.venice.core.ClothStyles
+import com.blazebaal.venice.core.HairCatalogue
 import com.blazebaal.venice.core.Look
 import com.blazebaal.venice.core.LookPalette
 import com.blazebaal.venice.core.Presets
+import com.blazebaal.venice.core.Wardrobe
 import kotlin.math.*
 
 class CharacterPage(private val ctx: Context, private val ink: Ink, private val gui: Gui) {
@@ -58,11 +62,12 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         val m = 20 * dp
         val p = look().p
         val tabs = buildList {
-            add("MODELLO"); if (p.canFace) add("VOLTO"); add("PELLE"); if (p.hasHair) add("CAPELLI")
+            add("MODELLO"); if (p.canFace) add("VOLTO"); add("PELLE"); if (p.hasHair || p.canHairStyle) add("CAPELLI")
+            if (p.canBeard) add("BARBA")
             if (p.canEyes) add("OCCHI"); if (p.canClothes) add("VESTITI"); add("CORPO")
         }
         if (tab !in tabs) tab = "MODELLO"
-        if (tab != focusTab) { focusTab = tab; Controls.charFocus = when (tab) { "VOLTO", "OCCHI", "CAPELLI" -> 1f; "PELLE" -> 0.55f; else -> 0f } }
+        if (tab != focusTab) { focusTab = tab; Controls.charFocus = when (tab) { "VOLTO", "OCCHI", "CAPELLI", "BARBA" -> 1f; "PELLE" -> 0.55f; else -> 0f } }
 
         // a dark band behind the panels on the left, the studio clear on the right
         ink.fill.shader = LinearGradient(0f, 0f, W * 0.62f, 0f, intArrayOf(Color.argb(170, 5, 8, 13), Color.argb(90, 5, 8, 13), Color.argb(0, 5, 8, 13)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
@@ -99,7 +104,8 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
             "MODELLO" -> models(c, px, y, pw)
             "VOLTO" -> faces(c, px, y, pw)
             "PELLE" -> skin(c, px, y, pw)
-            "CAPELLI" -> { y = head(px, y, "COLORE DEI CAPELLI"); swatchRow(c, px, y, pw, LookPalette.hair, look().hair) { set(look().copy(hair = it)) } }
+            "CAPELLI" -> hairTab(c, px, y, pw)
+            "BARBA" -> beardTab(c, px, y, pw)
             "OCCHI" -> { y = head(px, y, "COLORE DEGLI OCCHI"); swatchRow(c, px, y, pw, LookPalette.eyes, look().eyes) { set(look().copy(eyes = it)) } }
             "VESTITI" -> clothes(c, px, y, pw)
             else -> body(c, px, y, pw)
@@ -186,13 +192,73 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         return y + 10 * dp
     }
 
+    // ---------------------------------------------------------------- CAPELLI / BARBA
+    /** style chips two to a row; [sel] is the chosen index, labels carry their own meaning */
+    private fun chips(c: Canvas, x: Float, y0: Float, w: Float, labels: List<String>, sel: Int, pick: (Int) -> Unit): Float {
+        val gap = 8 * dp; val cw = (w - gap) / 2; val ch = 38 * dp
+        var y = y0
+        for ((i, label) in labels.withIndex()) {
+            val r = RectF(x + (i % 2) * (cw + gap), y0 + (i / 2) * (ch + gap), x + (i % 2) * (cw + gap) + cw, y0 + (i / 2) * (ch + gap) + ch)
+            if (gui.button(r, label, if (i == sel) 1 else 0) && i != sel) pick(i)
+            y = max(y, r.bottom + gap)
+        }
+        return y + 4 * dp
+    }
+    /** a borrowed-part picker: del modello / nessuno / every catalogue style (Look indices -1, 0, 1..) */
+    private fun styleChips(c: Canvas, x: Float, y: Float, w: Float, catalogue: List<com.blazebaal.venice.core.HairPart>, sel: Int, pick: (Int) -> Unit): Float {
+        val labels = listOf("Del modello", "Nessuno") + catalogue.map { it.label }
+        return chips(c, x, y, w, labels, sel + 1) { pick(it - 1) }
+    }
+
+    private fun hairTab(c: Canvas, x: Float, y0: Float, w: Float): Float {
+        var y = y0
+        if (look().p.canHairStyle) {
+            y = head(x, y, "TAGLIO")
+            y = styleChips(c, x, y, w, HairCatalogue.hair, look().hairStyle) { set(look().copy(hairStyle = it)) }
+        }
+        y = head(x, y, "COLORE DEI CAPELLI")
+        y = swatchRow(c, x, y, w, LookPalette.hair, look().hair) { set(look().copy(hair = it)) }
+        return y + 10 * dp
+    }
+
+    private fun beardTab(c: Canvas, x: Float, y0: Float, w: Float): Float {
+        var y = head(x, y0, "BARBA")
+        y = styleChips(c, x, y, w, HairCatalogue.beard, look().beardStyle) { set(look().copy(beardStyle = it)) }
+        y = head(x, y, "BAFFI")
+        y = styleChips(c, x, y, w, HairCatalogue.mustache, look().mustacheStyle) { set(look().copy(mustacheStyle = it)) }
+        y = head(x, y, "COLORE DI BARBA E BAFFI")
+        y = swatchRow(c, x, y, w, LookPalette.hair, look().beardColour) { set(look().copy(beardColour = it)) }
+        y = note(x, y, "Senza scelta seguono il colore dei capelli")
+        return y + 10 * dp
+    }
+
     // ---------------------------------------------------------------- VESTITI (MetaHumans)
     private fun clothes(c: Canvas, x: Float, y0: Float, w: Float): Float {
         var y = head(x, y0, "MAGLIA")
+        if (Wardrobe.top.isNotEmpty()) {
+            y = chips(c, x, y, w, listOf("Stile qui sotto") + Wardrobe.top.map { it.label }, look().topGarment) { set(look().copy(topGarment = it)) }
+        }
+        y = chips(c, x, y, w, ClothStyles.top, look().topStyle) { set(look().copy(topStyle = it, topGarment = 0)) }
+        y = head(x, y, "FANTASIA MAGLIA")
+        y = chips(c, x, y, w, ClothStyles.pattern, look().topPattern) { set(look().copy(topPattern = it)) }
+        y = head(x, y, "COLORE MAGLIA")
         y = swatchRow(c, x, y, w, LookPalette.cloth, look().top) { set(look().copy(top = it)) }
         y = head(x, y, "PANTALONI")
+        if (Wardrobe.bottom.isNotEmpty()) {
+            y = chips(c, x, y, w, listOf("Stile qui sotto") + Wardrobe.bottom.map { it.label }, look().bottomGarment) { set(look().copy(bottomGarment = it)) }
+        }
+        y = chips(c, x, y, w, ClothStyles.bottom, look().bottomStyle) { set(look().copy(bottomStyle = it, bottomGarment = 0)) }
+        y = head(x, y, "FANTASIA PANTALONI")
+        y = chips(c, x, y, w, ClothStyles.pattern, look().bottomPattern) { set(look().copy(bottomPattern = it)) }
+        y = head(x, y, "COLORE PANTALONI")
         y = swatchRow(c, x, y, w, LookPalette.cloth, look().bottom) { set(look().copy(bottom = it)) }
-        y = note(x, y + 4 * dp, "Altri capi in arrivo")
+        y = head(x, y, "SCARPE")
+        if (Wardrobe.shoes.isNotEmpty()) {
+            y = chips(c, x, y, w, listOf("Stile qui sotto") + Wardrobe.shoes.map { it.label }, look().shoeGarment) { set(look().copy(shoeGarment = it)) }
+        }
+        y = chips(c, x, y, w, ClothStyles.shoes, look().shoeStyle) { set(look().copy(shoeStyle = it, shoeGarment = 0)) }
+        y = head(x, y, "COLORE SCARPE")
+        y = swatchRow(c, x, y, w, LookPalette.cloth, look().shoeColour) { set(look().copy(shoeColour = it)) }
         return y + 10 * dp
     }
 

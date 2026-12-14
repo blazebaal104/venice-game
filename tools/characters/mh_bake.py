@@ -71,9 +71,11 @@ def kind_of(mat):
     if 'teeth' in n: return 'teeth'
     if 'eyel' in n or 'eyer' in n: return 'eye'
     if 'lash' in n: return 'lash'
-    if 'shirt' in n or 'top' in n: return 'top'
-    if 'short' in n or 'pant' in n or 'trouser' in n: return 'bottom'
-    if 'shoe' in n: return 'shoes'
+    if any(k in n for k in ('shoe', 'boot', 'sneaker', 'sandal', 'trainer', 'heel', 'footwear')): return 'shoes'
+    if any(k in n for k in ('dress', 'gown', 'outfit', 'overall', 'jumpsuit', 'romper', 'suit')): return 'outfit'
+    if any(k in n for k in ('skirt', 'pant', 'trouser', 'short', 'jean', 'legging', 'bottom', 'bermuda')): return 'bottom'
+    if any(k in n for k in ('shirt', 'top', 'jacket', 'hoodie', 'coat', 'sweater', 'vest', 'blouse',
+                            'cardigan', 'sweatshirt', 'tshirt', 't-shirt', 'tank', 'blazer')): return 'top'
     return 'outfit'
 
 def img(g, mat, key):

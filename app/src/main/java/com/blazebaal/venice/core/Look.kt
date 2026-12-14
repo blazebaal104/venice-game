@@ -14,6 +14,9 @@ class Preset(
     val canFace get() = metahuman && morphs
     val canEyes get() = metahuman
     val canClothes get() = metahuman
+    /** MetaHumans can borrow every other MetaHuman's hair, beard and moustache (they share one skeleton) */
+    val canHairStyle get() = metahuman
+    val canBeard get() = metahuman
 }
 
 object Presets {
@@ -56,6 +59,90 @@ object Presets {
     fun byId(id: String) = all.firstOrNull { it.id == id } ?: all[0]
 }
 
+
+/** A borrowable hair/beard/moustache part: which preset it comes from, its texture in assets/characters/tex
+ *  (the part is found by that name in the donor's .chr) and its Italian label in the creator. */
+class HairPart(val donor: String, val tex: String, val label: String)
+
+/** Every MetaHuman hair, beard and moustache in the assets. A style index in [Look] is 1-based into these lists;
+ *  -1 keeps the preset's own part and 0 removes it. The lists only ever grow at the end, so saved codes keep
+ *  meaning the same style. */
+object HairCatalogue {
+    val hair = listOf(
+        HairPart("mhp_ada", "mhp_ada_hair_s_coil.png", "Ricci corti · Ada"),
+        HairPart("mhp_aera", "mhp_aera_hair_m_bobmessy.png", "Bob spettinato · Aera"),
+        HairPart("mhp_aoi", "mhp_aoi_hair_s_updobuns.png", "Chignon doppi · Aoi"),
+        HairPart("mhp_asha", "mhp_asha_hair_s_cornrows.png", "Treccine aderenti · Asha"),
+        HairPart("mhp_bo", "mhp_bo_hair_s_sidesweptfringe.png", "Frangia di lato · Bo"),
+        HairPart("mhp_bruce", "mhp_bruce_hair_s_casual.png", "Corto casual · Bruce"),
+        HairPart("mhp_cameron", "mhp_cameron_hair_m_twistedbraids.png", "Trecce ritorte · Cameron"),
+        HairPart("mhp_celeste", "mhp_celeste_hair_l_straightbangs.png", "Lunghi lisci · Celeste"),
+        HairPart("mhp_dominic", "mhp_dominic_hair_s_pulledback.png", "Tirati indietro · Dominic"),
+        HairPart("mhp_grace", "mhp_grace_hair_s_boblayered.png", "Bob scalato · Grace"),
+        HairPart("mhp_jelena", "mhp_jelena_hair_s_updobraids.png", "Trecce raccolte · Jelena"),
+        HairPart("mhp_jorge", "mhp_jorge_hair_s_hairloss.png", "Diradati · Jorge"),
+        HairPart("mhp_kelvin", "mhp_kelvin_hair_s_curlyfade.png", "Ricci sfumati · Kelvin"),
+        HairPart("mhp_lani", "mhp_lani_hair_s_pixie.png", "Pixie · Lani"),
+        HairPart("mhp_lorenzo", "mhp_lorenzo_hair_m_layered.png", "Scalati medi · Lorenzo"),
+        HairPart("mhp_mateo", "mhp_mateo_hair_m_sidesweptfringe.png", "Frangia media · Mateo"),
+        HairPart("mhp_omari", "mhp_omari_hair_s_curlyfade.png", "Ricci sfumati · Omari"),
+        HairPart("mhp_orlando", "mhp_orlando_hair_s_sweptup.png", "Spazzolati su · Orlando"),
+        HairPart("mhp_sunita", "mhp_sunita_hair_s_lowponytail.png", "Coda bassa · Sunita"),
+        HairPart("mhp_trey", "mhp_trey_hair_s_afrofade.png", "Afro sfumato · Trey"),
+        HairPart("mhp_tuya", "mhp_tuya_hair_m_bobcurly.png", "Bob riccio · Tuya"),
+        HairPart("mhp_victor", "mhp_victor_hair_s_brushcut.png", "A spazzola · Victor"),
+        HairPart("mhp_vivian", "mhp_vivian_hair_s_boblayered.png", "Bob scalato · Vivian"),
+        HairPart("mhp_walter", "mhp_walter_hair_s_boblayered.png", "Bob scalato · Walter"),
+    )
+    val beard = listOf(
+        HairPart("mhp_aoi", "mhp_aoi_beard_l_full.png", "Barba lunga · Aoi"),
+        HairPart("mhp_bruce", "mhp_bruce_beard_m_muttonchops.png", "Favoriti · Bruce"),
+        HairPart("mhp_isaiah", "mhp_isaiah_beard_s_curly.png", "Barba corta riccia · Isaiah"),
+        HairPart("mhp_lorenzo", "mhp_lorenzo_goatee_s_soulpatchstrip.png", "Pizzetto a striscia · Lorenzo"),
+        HairPart("mhp_victor", "mhp_victor_goatee_m_soulpatch.png", "Pizzetto · Victor"),
+        HairPart("mhp_walter", "mhp_walter_goatee_l_wavy.png", "Pizzetto lungo · Walter"),
+    )
+    val mustache = listOf(
+        HairPart("mhp_aoi", "mhp_aoi_mustache_l_full.png", "Baffi lunghi · Aoi"),
+        HairPart("mhp_isaiah", "mhp_isaiah_mustache_s_curly.png", "Baffi corti ricci · Isaiah"),
+        HairPart("mhp_kelvin", "mhp_kelvin_mustache_s_curly.png", "Baffi corti ricci · Kelvin"),
+        HairPart("mhp_lorenzo", "mhp_lorenzo_mustache_m_gunslinger.png", "Baffi da pistolero · Lorenzo"),
+        HairPart("mhp_omari", "mhp_omari_mustache_s_curly.png", "Baffi corti ricci · Omari"),
+        HairPart("mhp_orlando", "mhp_orlando_mustache_m_curly.png", "Baffi medi ricci · Orlando"),
+        HairPart("mhp_trey", "mhp_trey_mustache_s_full.png", "Baffi pieni · Trey"),
+        HairPart("mhp_victor", "mhp_victor_mustache_m_curly.png", "Baffi medi ricci · Victor"),
+    )
+}
+
+/** Clothing and shoe styles (derived in the character shader / generated geometry; see render/Characters.kt).
+ *  The index is what [Look] saves, so these lists only ever grow at the end. */
+object ClothStyles {
+    val top = listOf("Maglietta", "Canotta", "Maniche lunghe", "Felpa", "Giacca aperta", "Camicia")
+    val bottom = listOf("Pantaloncini", "Bermuda", "Pantaloni lunghi", "Leggings", "Gonna")
+    val pattern = listOf("Tinta unita", "Righe", "Quadri", "Pois")
+    val shoes = listOf("Sneakers", "Scarpe eleganti", "Stivali", "Sandali", "Nessuna")
+    const val SHOE_NONE = 4
+}
+
+
+/** A real garment baked once from a clothing pack (tools/characters/wardrobe_bake.py) as its own skinned
+ *  .chr in assets/characters/wardrobe/, combined with any MetaHuman at load time — never baked per character.
+ *  [slot] is "top", "bottom", "shoes" or "outfit" (top+bottom together). Adding a pack garment is one entry
+ *  here plus its baked file and textures; no other code changes. Indices in [Look] are 1-based into the
+ *  per-slot lists below (0 = the procedural style instead), and entries only ever append, so saved codes
+ *  keep their meaning. Record each pack's source and licence in assets/characters/wardrobe/LICENSES.txt. */
+class Garment(val id: String, val label: String, val slot: String, val asset: String)
+
+object Wardrobe {
+    // No pack garments are in the repo yet (the packs live outside it): the procedural ClothStyles ship now,
+    // and baked pack garments slot in here when their files arrive, e.g.
+    // Garment("pack_hoodie_red", "Felpa rossa · Pack", "top", "wardrobe/pack_hoodie_red.chr")
+    val all = listOf<Garment>()
+    val top get() = all.filter { it.slot == "top" || it.slot == "outfit" }
+    val bottom get() = all.filter { it.slot == "bottom" || it.slot == "outfit" }
+    val shoes get() = all.filter { it.slot == "shoes" }
+}
+
 /** Swatches (sRGB 0..255). Index -1 everywhere means "as the preset was made". */
 object LookPalette {
     /** a light-to-deep skin ramp; the slider moves continuously along it */
@@ -88,8 +175,23 @@ data class Look(
     val build: Float = 0f,
     /** MetaHumans: two faces and how much of the second one (0 = all the first) */
     val faceA: String = "", val faceB: String = "", val faceMix: Float = 0f,
+    /** hair/beard/moustache style: -1 the preset's own, 0 none, else 1-based into HairCatalogue */
+    val hairStyle: Int = -1, val beardStyle: Int = -1, val mustacheStyle: Int = -1,
+    /** beard+moustache colour (LookPalette.hair index); -1 follows the hair colour */
+    val beardColour: Int = -1,
+    /** clothing style/pattern indices into ClothStyles; shoeColour -1 is the style's own colour */
+    val topStyle: Int = 0, val topPattern: Int = 0, val bottomStyle: Int = 0, val bottomPattern: Int = 0,
+    val shoeStyle: Int = 0, val shoeColour: Int = -1,
+    /** baked pack garment per slot: 0 the procedural style above, else 1-based into Wardrobe's slot list */
+    val topGarment: Int = 0, val bottomGarment: Int = 0, val shoeGarment: Int = 0,
 ) {
-    fun encode(): String = listOf("L1", preset, q(skin), hair, eyes, top, bottom, q(height), q(build), faceA, faceB, q(faceMix)).joinToString(".")
+    /** L2: the L1 fields, then the style indices. Compact on purpose: the whole code rides in the player's
+     *  wire name, capped at 120 characters (core/net/Protocol), so everything after the faces is a small index. */
+    fun encode(): String = listOf("L2", preset, q(skin), hair, eyes, top, bottom, q(height), q(build), faceA, faceB, q(faceMix),
+        hairStyle, beardStyle, mustacheStyle, beardColour, topStyle, topPattern, bottomStyle, bottomPattern,
+        shoeStyle, shoeColour, topGarment, bottomGarment, shoeGarment).joinToString(".")
+    /** what the loaded model depends on: changing anything else (colours, sliders, patterns) never reloads it */
+    fun modelKey(): String = "$preset|$hairStyle|$beardStyle|$mustacheStyle|$shoeStyle|$bottomStyle|$topGarment|$bottomGarment|$shoeGarment"
     val p get() = Presets.byId(preset)
     /** the face weights to apply (morph name -> weight); empty for a preset's own face */
     fun faceWeights(): Map<String, Float> {
@@ -108,20 +210,46 @@ data class Look(
             if (s.isNullOrEmpty()) return Look()
             return try {
                 val t = s.split('.')
-                if (t[0] != "L1") return Look()
+                if (t[0] != "L1" && t[0] != "L2") return Look()
                 fun f(i: Int) = t[i].toInt() / 1000f
+                fun idx(i: Int, lo: Int, hi: Int, dflt: Int) = t.getOrNull(i)?.toIntOrNull()?.coerceIn(lo, hi) ?: dflt
                 val id = Presets.byId(t[1]).id
                 val fa = t.getOrElse(9) { "" }.let { x -> if (Presets.faces.any { it.id == x }) x else "" }
                 val fb = t.getOrElse(10) { "" }.let { x -> if (Presets.faces.any { it.id == x }) x else "" }
+                // an L1 code (an old save, an older client) keeps exactly the look it had: own hair/beard,
+                // the plain t-shirt and shorts, bare feet. Unknown extra fields are ignored, so a newer
+                // client's code degrades to the closest look this build knows instead of crashing.
                 Look(id, f(2).coerceIn(-1f, 1f), t[3].toInt().coerceIn(-1, LookPalette.hair.size - 1), t[4].toInt().coerceIn(-1, LookPalette.eyes.size - 1),
                     t[5].toInt().coerceIn(-1, LookPalette.cloth.size - 1), t[6].toInt().coerceIn(-1, LookPalette.cloth.size - 1),
-                    f(7).coerceIn(0.92f, 1.08f), f(8).coerceIn(-1f, 1f), fa, fb, f(11).coerceIn(0f, 1f))
+                    f(7).coerceIn(0.92f, 1.08f), f(8).coerceIn(-1f, 1f), fa, fb, f(11).coerceIn(0f, 1f),
+                    hairStyle = idx(12, -1, HairCatalogue.hair.size, -1),
+                    beardStyle = idx(13, -1, HairCatalogue.beard.size, -1),
+                    mustacheStyle = idx(14, -1, HairCatalogue.mustache.size, -1),
+                    beardColour = idx(15, -1, LookPalette.hair.size - 1, -1),
+                    topStyle = idx(16, 0, ClothStyles.top.size - 1, 0),
+                    topPattern = idx(17, 0, ClothStyles.pattern.size - 1, 0),
+                    bottomStyle = idx(18, 0, ClothStyles.bottom.size - 1, 0),
+                    bottomPattern = idx(19, 0, ClothStyles.pattern.size - 1, 0),
+                    shoeStyle = idx(20, 0, ClothStyles.shoes.size - 1, ClothStyles.SHOE_NONE),
+                    shoeColour = idx(21, -1, LookPalette.cloth.size - 1, -1),
+                    topGarment = idx(22, 0, Wardrobe.top.size, 0),
+                    bottomGarment = idx(23, 0, Wardrobe.bottom.size, 0),
+                    shoeGarment = idx(24, 0, Wardrobe.shoes.size, 0))
             } catch (e: Exception) { Look() }
         }
         /** a believable random person */
         fun random(r: java.util.Random): Look {
             val p = Presets.all[r.nextInt(Presets.all.size)]
             val faces = Presets.faces
+            fun style(n: Int, own: Float, none: Float): Int {
+                val x = r.nextFloat(); return if (x < own) -1 else if (x < own + none) 0 else 1 + r.nextInt(n)
+            }
+            // facial hair is the player's choice for anyone in the creator; a random person stays believable
+            val beard = if (!p.metahuman) -1 else if (p.female) (if (r.nextFloat() < 0.92f) 0 else 1 + r.nextInt(HairCatalogue.beard.size))
+                else style(HairCatalogue.beard.size, 0.35f, 0.3f)
+            val mustache = if (!p.metahuman) -1 else if (p.female) (if (r.nextFloat() < 0.95f) 0 else 1 + r.nextInt(HairCatalogue.mustache.size))
+                else style(HairCatalogue.mustache.size, 0.3f, 0.35f)
+            fun pattern() = if (r.nextFloat() < 0.7f) 0 else 1 + r.nextInt(ClothStyles.pattern.size - 1)
             return Look(p.id,
                 skin = if (r.nextFloat() < 0.4f) -1f else r.nextFloat(),
                 hair = if (r.nextFloat() < 0.35f) -1 else r.nextInt(12),
@@ -131,7 +259,16 @@ data class Look(
                 height = 0.95f + r.nextFloat() * 0.1f, build = (r.nextFloat() - 0.5f) * 1.2f,
                 faceA = if (p.metahuman) faces[r.nextInt(faces.size)].id else "",
                 faceB = if (p.metahuman) faces[r.nextInt(faces.size)].id else "",
-                faceMix = if (p.metahuman) r.nextFloat() else 0f)
+                faceMix = if (p.metahuman) r.nextFloat() else 0f,
+                hairStyle = if (!p.metahuman) -1 else style(HairCatalogue.hair.size, 0.55f, 0.05f),
+                beardStyle = beard, mustacheStyle = mustache,
+                beardColour = if (r.nextFloat() < 0.75f) -1 else r.nextInt(12),
+                topStyle = if (!p.canClothes) 0 else r.nextInt(ClothStyles.top.size),
+                topPattern = if (!p.canClothes) 0 else pattern(),
+                bottomStyle = if (!p.canClothes) 0 else r.nextInt(ClothStyles.bottom.size),
+                bottomPattern = if (!p.canClothes) 0 else pattern(),
+                shoeStyle = if (!p.canClothes) ClothStyles.SHOE_NONE else when (r.nextInt(10)) { 0, 1, 2, 3, 4 -> 0; 5, 6 -> 1; 7 -> 2; 8 -> 3; else -> ClothStyles.SHOE_NONE },
+                shoeColour = if (r.nextFloat() < 0.5f) -1 else r.nextInt(LookPalette.cloth.size))
         }
     }
 }
