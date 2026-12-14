@@ -1,0 +1,10 @@
+Wardrobe garments (clothing packs baked by tools/characters/wardrobe_bake.py and
+tools/characters/fab_export/)
+
+Fab free MetaHuman clothing packs, installed in MyProject 5.9 Content/Fab/MetaHuman
+(exported 2026-12-14 with tools/characters/fab_export/export_fab.py, skinned by
+weight transfer in skin_garments.py). Garment ids: every fab_* entry in
+manifest.json (48 garments: tops, bottoms, shoes and outfits).
+LICENCE: exact per-pack licence names/terms are UNKNOWN - these were free packs
+downloaded from Fab; verify each pack's licence (redistribution in a published
+game, attribution) before publishing a build that ships them.

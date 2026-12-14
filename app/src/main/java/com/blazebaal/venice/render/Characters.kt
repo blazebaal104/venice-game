@@ -8,9 +8,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.opengl.GLES30.*
 import android.opengl.GLUtils
+import com.blazebaal.venice.core.ClothStyles
+import com.blazebaal.venice.core.HairCatalogue
+import com.blazebaal.venice.core.HairPart
 import com.blazebaal.venice.core.Look
 import com.blazebaal.venice.core.Mat4
 import com.blazebaal.venice.core.LookPalette
+import com.blazebaal.venice.core.Wardrobe
 import java.io.DataInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -22,6 +26,8 @@ import kotlin.math.*
 
 /** A character file read into memory (worker thread): no GL here. */
 class ChrData(val id: String) {
+    /** the Look.modelKey() this was assembled for (preset + swapped parts), so reloads happen only then */
+    var key = id
     class Joint(val name: String, val parent: Int, val rest: FloatArray)
     class Part(val kind: Int, val flags: Int, val tex: String, val tex2: String, val mask: String, val params: FloatArray,
                val nVerts: Int, val verts: ByteBuffer, val idx: ByteBuffer, val nIdx: Int) {
@@ -29,6 +35,12 @@ class ChrData(val id: String) {
         val alphaTest get() = flags and 2 != 0
         val blend get() = flags and 4 != 0
         val twoSided get() = flags and 8 != 0
+        /** kind HAIR only: which facial-hair slot this part fills (ROLE_*), so beard and moustache get their
+         *  own colour and can be swapped separately from the hair */
+        var role = 0
+        /** a baked wardrobe garment: its own texture colours stand unless the player picks a colour, and the
+         *  procedural style cuts/patterns never touch it */
+        var garment = false
         /** the untouched positions and normals, when a face blend changes this part */
         var basePos: FloatArray? = null; var baseNrm: ByteArray? = null
     }
@@ -45,10 +57,13 @@ class ChrData(val id: String) {
     companion object {
         const val SKIN_FACE = 1; const val SKIN_BODY = 2; const val TEETH = 3; const val EYE = 4; const val LASH = 5; const val HAIR = 6
         const val TOP = 7; const val BOTTOM = 8; const val SHOES = 9; const val OUTFIT = 10; const val RB_BODY = 11; const val RB_HEAD = 12; const val RB_HAIR = 13
+        const val ROLE_HAIR = 1; const val ROLE_BEARD = 2; const val ROLE_MUSTACHE = 3
 
-        fun load(ctx: Context, id: String, halfTextures: Boolean): ChrData {
+        fun load(ctx: Context, id: String, halfTextures: Boolean): ChrData = loadPath(ctx, "characters/$id.chr", id, halfTextures)
+
+        private fun loadPath(ctx: Context, path: String, id: String, halfTextures: Boolean): ChrData {
             val c = ChrData(id)
-            val bytes = InflaterInputStream(ctx.assets.open("characters/$id.chr"), java.util.zip.Inflater(), 1 shl 16).use { it.readBytes() }
+            val bytes = InflaterInputStream(ctx.assets.open(path), java.util.zip.Inflater(), 1 shl 16).use { it.readBytes() }
             val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             fun str(): String { val n = b.short.toInt() and 0xffff; val a = ByteArray(n); b.get(a); return String(a, Charsets.UTF_8) }
             require(bytes[0] == 'C'.code.toByte() && bytes[1] == 'H'.code.toByte() && bytes[2] == 'R'.code.toByte()) { "not a character file" }
@@ -67,6 +82,11 @@ class ChrData(val id: String) {
                 val ib = ByteBuffer.allocateDirect(ni * isz).order(ByteOrder.nativeOrder())
                 val sl2 = b.slice().order(ByteOrder.LITTLE_ENDIAN); sl2.limit(ni * isz); ib.put(sl2); ib.flip(); b.position(b.position() + ni * isz)
                 c.parts.add(Part(kind, flags, t1, t2, t3, prm, nv, vb, ib, ni))
+            }
+            for (p in c.parts) if (p.kind == HAIR) p.role = when {
+                "_beard_" in p.tex || "_goatee_" in p.tex -> ROLE_BEARD
+                "_mustache_" in p.tex -> ROLE_MUSTACHE
+                else -> ROLE_HAIR
             }
             val nc = b.short.toInt() and 0xffff
             repeat(nc) {
@@ -99,6 +119,279 @@ class ChrData(val id: String) {
             }
             return c
         }
+
+        // ---------------------------------------------------------------- assembling a Look
+        // Donor presets and baked garments, parsed once and shared by the studio, the local driver and every
+        // remote driver (worker threads only; the bitmaps in here are copied out, never uploaded directly,
+        // because uploading recycles them). Small on purpose: a few hair textures, not whole people twice.
+        private val donorCache = object : LinkedHashMap<String, ChrData>(8, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ChrData>?): Boolean = size > 6
+        }
+        private fun cached(ctx: Context, cacheKey: String, path: String, id: String, half: Boolean): ChrData =
+            synchronized(donorCache) {
+                donorCache.getOrPut(cacheKey) { loadPath(ctx, path, id, half) }
+            }
+
+        private fun restPos(c: ChrData, joint: String): FloatArray? {
+            val j = c.joints.firstOrNull { it.name == joint } ?: return null
+            return floatArrayOf(j.rest[12], j.rest[13], j.rest[14])
+        }
+        /** how wide a part is (its vertices' x span), for fitting a borrowed part onto a different body */
+        private fun partWidth(p: Part): Float {
+            var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE
+            for (v in 0 until p.nVerts) { val x = p.verts.getFloat(v * 32); if (x < lo) lo = x; if (x > hi) hi = x }
+            return if (hi > lo) hi - lo else 0f
+        }
+        private fun copyBitmaps(from: ChrData, into: ChrData, p: Part) {
+            for (t in listOf(p.tex, p.tex2, p.mask)) if (t.isNotEmpty() && t !in into.bitmaps) {
+                from.bitmaps[t]?.let { bmp -> bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, false)?.let { into.bitmaps[t] = it } }
+            }
+        }
+        /** a donor part copied onto [base]: joints remapped by name (every MetaHuman shares the skeleton, but
+         *  the remap keeps that an assumption we check, not one we bake in), positions moved/scaled by
+         *  [anchor] + (pos - [donorAnchor]) * [scale] so it sits on this body instead of the donor's */
+        private fun transplant(base: ChrData, donor: ChrData, p: Part, anchor: FloatArray, donorAnchor: FloatArray, scale: FloatArray): Part {
+            val remap = IntArray(donor.joints.size) { base.joint(donor.joints[it].name).coerceAtLeast(0) }
+            val vb = ByteBuffer.allocateDirect(p.nVerts * 32).order(ByteOrder.nativeOrder())
+            val src = p.verts.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+            for (v in 0 until p.nVerts) {
+                val o = v * 32
+                vb.putFloat(o, anchor[0] + (src.getFloat(o) - donorAnchor[0]) * scale[0])
+                vb.putFloat(o + 4, anchor[1] + (src.getFloat(o + 4) - donorAnchor[1]) * scale[1])
+                vb.putFloat(o + 8, anchor[2] + (src.getFloat(o + 8) - donorAnchor[2]) * scale[2])
+                for (k in 12 until 24) vb.put(o + k, src.get(o + k))                 // normal, bulk, uv
+                for (k in 0 until 4) vb.put(o + 24 + k, remap[src.get(o + 24 + k).toInt() and 255].toByte())
+                for (k in 0 until 4) vb.put(o + 28 + k, src.get(o + 28 + k))         // weights
+            }
+            val ib = ByteBuffer.allocateDirect(p.idx.capacity()).order(ByteOrder.nativeOrder())
+            val isrc = p.idx.duplicate(); isrc.position(0); ib.put(isrc); ib.flip()
+            return Part(p.kind, p.flags, p.tex, p.tex2, p.mask, p.params.copyOf(), p.nVerts, vb, ib, p.nIdx)
+                .also { it.role = p.role; it.garment = p.garment }
+        }
+
+        /**
+         * The person a [look] describes, assembled on a worker thread: the preset, with its hair/beard/moustache
+         * swapped for borrowed ones, baked wardrobe garments in place of the procedural clothes, and generated
+         * shoes/skirt when those styles are picked. Colour-only changes never come through here (ChrDraw tints).
+         */
+        fun loadLook(ctx: Context, look: Look, halfTextures: Boolean): ChrData {
+            val c = load(ctx, look.preset, halfTextures)
+            c.key = look.modelKey()
+            if (!look.p.metahuman) return c
+            // ---- hair, beard, moustache: every such part is rigid on the head joint, so a borrowed one only
+            // needs moving to this head and scaling by the face-width ratio
+            val head = restPos(c, "head") ?: return c
+            val faceW = c.parts.firstOrNull { it.kind == SKIN_FACE }?.let { partWidth(it) } ?: 0f
+            fun swap(style: Int, catalogue: List<HairPart>, role: Int) {
+                if (style < 0) return                                    // the preset's own
+                val entry = catalogue.getOrNull(style - 1)
+                if (entry != null && entry.donor == look.preset) return  // already wearing it
+                c.parts.removeAll { it.kind == HAIR && it.role == role }
+                if (entry == null) return                                // none (or a style we don't know)
+                val donor = cached(ctx, "${entry.donor}|$halfTextures", "characters/${entry.donor}.chr", entry.donor, halfTextures)
+                val part = donor.parts.firstOrNull { it.tex == entry.tex } ?: return
+                val dHead = restPos(donor, "head") ?: return
+                val dFaceW = donor.parts.firstOrNull { it.kind == SKIN_FACE }?.let { partWidth(it) } ?: 0f
+                val k = if (faceW > 0f && dFaceW > 0f) (faceW / dFaceW).coerceIn(0.88f, 1.12f) else 1f
+                val moved = transplant(c, donor, part, head, dHead, floatArrayOf(k, k, k))
+                moved.role = role
+                c.parts.add(moved); copyBitmaps(donor, c, moved)
+            }
+            swap(look.hairStyle, HairCatalogue.hair, ROLE_HAIR)
+            swap(look.beardStyle, HairCatalogue.beard, ROLE_BEARD)
+            swap(look.mustacheStyle, HairCatalogue.mustache, ROLE_MUSTACHE)
+            // ---- baked wardrobe garments (clothing packs): one skinned part set per garment, fitted to this
+            // body by shoulder/hip width and height, in place of the procedural clothes for that slot
+            val topGarment = Wardrobe.top.getOrNull(look.topGarment - 1)
+            val bottomGarment = Wardrobe.bottom.getOrNull(look.bottomGarment - 1)
+            val shoeGarment = Wardrobe.shoes.getOrNull(look.shoeGarment - 1)
+            val outfit = topGarment?.slot == "outfit" || bottomGarment?.slot == "outfit"
+            fun wear(g: com.blazebaal.venice.core.Garment?) {
+                if (g == null) return
+                val donor = cached(ctx, "${g.asset}|$halfTextures", "characters/${g.asset}", g.id, halfTextures)
+                val sx = widthRatio(c, donor, if (g.slot == "bottom") "thigh_l" else "upperarm_l")
+                // height fit from the skeleton (head joint), not the garment bbox: a top's bbox
+                // tops out at the neck and a bottom's at the waist, so bbox ratio would stretch both
+                val donorHead = restPos(donor, "head")?.get(2) ?: 0f
+                val sz = if (donorHead > 0.5f) (head[2] / donorHead).coerceIn(0.8f, 1.25f) else 1f
+                for (p in donor.parts) {
+                    if (p.kind != TOP && p.kind != BOTTOM && p.kind != SHOES && p.kind != OUTFIT) continue
+                    val moved = transplant(c, donor, p, floatArrayOf(0f, 0f, 0f), floatArrayOf(0f, 0f, 0f), floatArrayOf(sx, sx, sz))
+                    moved.garment = true
+                    c.parts.add(moved); copyBitmaps(donor, c, moved)
+                }
+            }
+            if (topGarment != null || outfit) c.parts.removeAll { it.kind == TOP }
+            if (bottomGarment != null || outfit) c.parts.removeAll { it.kind == BOTTOM }
+            wear(topGarment); if (!outfit) wear(bottomGarment); wear(shoeGarment)
+            // ---- generated geometry for the procedural styles that need some
+            if (shoeGarment == null && look.shoeStyle != ClothStyles.SHOE_NONE) makeShoes(c, look.shoeStyle)?.let { c.parts.add(it) }
+            if (bottomGarment == null && !outfit && look.bottomStyle == 4) makeSkirt(c)?.let { c.parts.add(it) }
+            return c
+        }
+        private fun widthRatio(base: ChrData, donor: ChrData, joint: String): Float {
+            val a = restPos(base, joint); val b = restPos(donor, joint)
+            if (a == null || b == null || abs(b[0]) < 0.03f) return 1f
+            return (abs(a[0]) / abs(b[0])).coerceIn(0.8f, 1.25f)
+        }
+
+        /** Builds a part from raw triangles: positions, normals, uvs, joint indices and weights per vertex. */
+        private class PartBuilder(val kind: Int, val flags: Int) {
+            val pos = ArrayList<Float>(); val nrm = ArrayList<Float>(); val uv = ArrayList<Float>()
+            val jnt = ArrayList<Int>(); val wgt = ArrayList<Int>(); val idx = ArrayList<Int>()
+            fun vert(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, u: Float, v: Float, joints: IntArray, weights: IntArray): Int {
+                pos.add(x); pos.add(y); pos.add(z); nrm.add(nx); nrm.add(ny); nrm.add(nz); uv.add(u); uv.add(v)
+                for (k in 0 until 4) { jnt.add(joints.getOrElse(k) { joints[0] }); wgt.add(weights.getOrElse(k) { 0 }) }
+                return pos.size / 3 - 1
+            }
+            fun tri(a: Int, b: Int, c: Int) { idx.add(a); idx.add(b); idx.add(c) }
+            fun quad(a: Int, b: Int, c: Int, d: Int) { tri(a, b, c); tri(a, c, d) }
+            fun build(tex: String): Part {
+                val nv = pos.size / 3
+                val vb = ByteBuffer.allocateDirect(nv * 32).order(ByteOrder.nativeOrder())
+                for (v in 0 until nv) {
+                    val o = v * 32
+                    vb.putFloat(o, pos[v * 3]); vb.putFloat(o + 4, pos[v * 3 + 1]); vb.putFloat(o + 8, pos[v * 3 + 2])
+                    val nx = nrm[v * 3]; val ny = nrm[v * 3 + 1]; val nz = nrm[v * 3 + 2]
+                    val l = max(1e-6f, sqrt(nx * nx + ny * ny + nz * nz))
+                    vb.put(o + 12, (nx / l * 127f).roundToInt().toByte()); vb.put(o + 13, (ny / l * 127f).roundToInt().toByte()); vb.put(o + 14, (nz / l * 127f).roundToInt().toByte())
+                    vb.put(o + 15, 0)                                            // no build-slider bulk
+                    vb.putFloat(o + 16, uv[v * 2]); vb.putFloat(o + 20, uv[v * 2 + 1])
+                    for (k in 0 until 4) { vb.put(o + 24 + k, jnt[v * 4 + k].toByte()); vb.put(o + 28 + k, wgt[v * 4 + k].toByte()) }
+                }
+                val ib = ByteBuffer.allocateDirect(idx.size * 2).order(ByteOrder.nativeOrder())
+                for (i in idx) ib.putShort(i.toShort()); ib.flip()
+                return Part(kind, flags, tex, "", "", floatArrayOf(0.55f, 0.55f, 0.55f, 0f, 0f, 0f, 0f, 0f), nv, vb, ib, idx.size)
+            }
+        }
+
+        /**
+         * Shoes with no source mesh: a lofted shell round each foot (heel to toe, half-ellipse sections),
+         * skinned foot->ball, sized from this preset's own foot/ball joints. uv.x runs heel(0)->toe(1) and
+         * uv.y sole(0)->top(1), which is how the shader paints the sole and the sneaker laces.
+         * Styles: 0 sneakers, 1 scarpe eleganti (low, pointed, a heel), 2 stivali (plus a shaft up the calf),
+         * 3 sandali (a sole slab and two straps).
+         */
+        private fun makeShoes(c: ChrData, style: Int): Part? {
+            val b = PartBuilder(SHOES, 0)
+            for (side in listOf("l", "r")) {
+                val foot = c.joint("foot_$side"); val ball = c.joint("ball_$side"); val calf = c.joint("calf_$side")
+                if (foot < 0 || ball < 0) return null
+                val f = restPos(c, "foot_$side")!!; val t = restPos(c, "ball_$side")!!
+                // centred between ankle and ball (the foot itself sits outboard of the ankle joint)
+                val cx = (f[0] + t[0]) / 2f; val heelY = f[1] + 0.055f; val toeY = t[1] - 0.09f
+                val halfW = 0.06f * (c.bbox[5] / 1.75f).coerceIn(0.85f, 1.15f)
+                val sole = when (style) { 1 -> 0.012f; 3 -> 0.016f; else -> 0.024f }
+                fun topH(u: Float): Float = when (style) {
+                    1 -> 0.052f - 0.03f * u
+                    3 -> 0.004f
+                    else -> (0.07f - 0.038f * u * u).coerceAtLeast(0.03f)
+                }
+                fun width(u: Float): Float = halfW * when {
+                    style == 1 -> (1f - 0.45f * max(0f, u - 0.55f) / 0.45f) * (0.92f + 0.08f * sin(u * PI.toFloat()))
+                    else -> 0.9f + 0.14f * sin(min(1f, u * 1.15f) * PI.toFloat())
+                }
+                fun weights(u: Float): Pair<IntArray, IntArray> {
+                    val wBall = ((u - 0.5f) / 0.35f).coerceIn(0f, 1f)
+                    val wb = (wBall * 255f).roundToInt()
+                    return intArrayOf(foot, ball) to intArrayOf(255 - wb, wb)
+                }
+                // the shell: sections heel->toe, each a half-ellipse from one sole edge over the top to the other
+                val secs = 9; val arc = 9; val grid = Array(secs) { IntArray(arc) }
+                for (si in 0 until secs) {
+                    val u = si / (secs - 1f); val y = heelY + (toeY - heelY) * u
+                    val heelLift = if (style == 1) 0.03f * max(0f, 1f - u / 0.4f) else 0f   // the elegant heel
+                    val (joints, wts) = weights(u)
+                    for (ai in 0 until arc) {
+                        val a = ai / (arc - 1f) * PI.toFloat()
+                        val x = cx + cos(a) * width(u); val z = heelLift + sole + sin(a) * topH(u)
+                        grid[si][ai] = b.vert(x, y, z, cos(a), if (u > 0.85f) -0.7f else 0f, sin(a), u, (z - heelLift) / (sole + topH(0f)), joints, wts)
+                    }
+                }
+                for (si in 0 until secs - 1) for (ai in 0 until arc - 1)
+                    b.quad(grid[si][ai], grid[si + 1][ai], grid[si + 1][ai + 1], grid[si][ai + 1])
+                // the sole underneath, and caps at heel and toe
+                val soleL = IntArray(secs); val soleR = IntArray(secs)
+                for (si in 0 until secs) {
+                    val u = si / (secs - 1f); val y = heelY + (toeY - heelY) * u
+                    val heelLift = if (style == 1) 0.03f * max(0f, 1f - u / 0.4f) else 0f
+                    val (joints, wts) = weights(u)
+                    soleL[si] = b.vert(cx - width(u), y, heelLift, 0f, 0f, -1f, u, 0f, joints, wts)
+                    soleR[si] = b.vert(cx + width(u), y, heelLift, 0f, 0f, -1f, u, 0f, joints, wts)
+                }
+                for (si in 0 until secs - 1) {
+                    b.quad(soleL[si], soleR[si], soleR[si + 1], soleL[si + 1])
+                    b.quad(grid[si][arc - 1], soleL[si], soleL[si + 1], grid[si + 1][arc - 1])
+                    b.quad(soleR[si], grid[si][0], grid[si + 1][0], soleR[si + 1])
+                }
+                for ((si, flip) in listOf(0 to false, secs - 1 to true)) {
+                    val u = si / (secs - 1f); val y = heelY + (toeY - heelY) * u
+                    val (joints, wts) = weights(u)
+                    val centre = b.vert(cx, y, sole + topH(u) * 0.4f, 0f, if (flip) -1f else 1f, 0f, u, 0.4f, joints, wts)
+                    for (ai in 0 until arc - 1) if (flip) b.tri(centre, grid[si][ai + 1], grid[si][ai]) else b.tri(centre, grid[si][ai], grid[si][ai + 1])
+                }
+                if (style == 2 && calf >= 0) {
+                    // the boot shaft: rings round the ankle rising up the calf, foot->calf weights
+                    val rings = 4; val seg = 12; val shaft = Array(rings) { IntArray(seg) }
+                    for (ri in 0 until rings) {
+                        val v = ri / (rings - 1f); val z = 0.05f + v * 0.24f
+                        val rx = halfW * 0.95f + v * 0.006f; val ry = 0.06f + v * 0.008f
+                        val wc = (v * 200f).roundToInt()
+                        for (ai in 0 until seg) {
+                            val a = ai / seg.toFloat() * 2f * PI.toFloat()
+                            shaft[ri][ai] = b.vert(cx + cos(a) * rx, f[1] + 0.005f + sin(a) * ry, z, cos(a), sin(a), 0f,
+                                0.15f, 0.35f + v * 0.6f, intArrayOf(foot, calf), intArrayOf(255 - wc, wc))
+                        }
+                    }
+                    for (ri in 0 until rings - 1) for (ai in 0 until seg) {
+                        val aj = (ai + 1) % seg
+                        b.quad(shaft[ri][ai], shaft[ri][aj], shaft[ri + 1][aj], shaft[ri + 1][ai])
+                    }
+                }
+                if (style == 3) {
+                    // sandal straps: two arched bands across the foot
+                    for (u in listOf(0.38f, 0.68f)) {
+                        val y = heelY + (toeY - heelY) * u; val (joints, wts) = weights(u)
+                        val band = Array(2) { IntArray(arc) }
+                        for (bi in 0 until 2) for (ai in 0 until arc) {
+                            val a = ai / (arc - 1f) * PI.toFloat()
+                            band[bi][ai] = b.vert(cx + cos(a) * width(u), y + (bi - 0.5f) * 0.028f, sole + sin(a) * 0.042f,
+                                cos(a), 0f, sin(a), u, 0.9f, joints, wts)
+                        }
+                        for (ai in 0 until arc - 1) b.quad(band[0][ai], band[1][ai], band[1][ai + 1], band[0][ai + 1])
+                    }
+                }
+            }
+            return b.build("fabric.jpg")
+        }
+
+        /** A skirt with no source mesh: flared rings from the waist, the lower rings weighted to the thighs so
+         *  it follows the legs when seated instead of cutting through them. */
+        private fun makeSkirt(c: ChrData): Part? {
+            val pelvis = c.joint("pelvis"); val thighL = c.joint("thigh_l"); val thighR = c.joint("thigh_r")
+            if (pelvis < 0 || thighL < 0 || thighR < 0) return null
+            val p = restPos(c, "pelvis")!!; val hipX = abs(restPos(c, "thigh_l")!![0])
+            val b = PartBuilder(BOTTOM, 8)   // double sided: the inside shows when seated
+            val rings = 5; val seg = 24; val grid = Array(rings) { IntArray(seg) }
+            for (ri in 0 until rings) {
+                val v = ri / (rings - 1f)
+                val z = p[2] + 0.07f - v * 0.4f * (c.bbox[5] / 1.75f).coerceIn(0.85f, 1.15f)
+                val rx = hipX + 0.085f + v * 0.1f; val ry = 0.135f + v * 0.085f
+                for (ai in 0 until seg) {
+                    val a = ai / seg.toFloat() * 2f * PI.toFloat()
+                    val side = cos(a)                                   // +1 over the left thigh, -1 over the right
+                    val wThigh = (v * v * 190f).roundToInt()
+                    val wL = (wThigh * max(0f, side)).roundToInt(); val wR = (wThigh * max(0f, -side)).roundToInt()
+                    grid[ri][ai] = b.vert(cos(a) * rx, p[1] + sin(a) * ry, z, cos(a), sin(a), 0.25f,
+                        ai / seg.toFloat(), v, intArrayOf(pelvis, thighL, thighR), intArrayOf(255 - wL - wR, wL, wR))
+                }
+            }
+            for (ri in 0 until rings - 1) for (ai in 0 until seg) {
+                val aj = (ai + 1) % seg
+                b.quad(grid[ri][ai], grid[ri][aj], grid[ri + 1][aj], grid[ri + 1][ai])
+            }
+            return b.build("fabric.jpg").also { it.role = 4 }   // generated: the gonna cut must not eat the skirt itself
+        }
     }
 }
 
@@ -112,6 +405,16 @@ class ChrModel(val data: ChrData) {
     /** 3 rows of 4 per joint, this frame */
     val pose = FloatArray(nJoints * 12)
     val headJoint = data.joints.indexOfFirst { it.name == "head" || it.name == "Bip01 Head" }
+    /** rest-pose measures the clothing shader cuts by (height, shoulder x, pelvis z, knee z), so the same
+     *  style lands in the same place on a 1.57 m preset and a 1.97 m one */
+    val metrics = FloatArray(4).also { m ->
+        fun rest(name: String, i: Int, dflt: Float): Float {
+            val j = data.joints.firstOrNull { it.name == name } ?: return dflt
+            return j.rest[12 + i]
+        }
+        m[0] = if (data.bbox[5] > 0.5f) data.bbox[5] else 1.75f
+        m[1] = abs(rest("upperarm_l", 0, 0.16f)); m[2] = rest("pelvis", 2, m[0] * 0.53f); m[3] = rest("calf_l", 2, m[0] * 0.28f)
+    }
 
     init {
         for (p in data.parts) {
@@ -223,13 +526,14 @@ class CharacterStudio(private val ctx: Context) {
     val busy get() = loading != null || model == null
     val holding get() = loading != null || model != null
 
-    /** start bringing in this preset (if it isn't the one shown) */
-    fun want(id: String, halfTextures: Boolean) {
-        if (model?.data?.id == id && loading == null) return
-        if (loadingId == id) return
+    /** start bringing in this look (if it isn't the one shown); colours and sliders never reload it */
+    fun want(look: Look, halfTextures: Boolean) {
+        val key = look.modelKey()
+        if (model?.data?.key == key && loading == null) return
+        if (loadingId == key) return
         loading?.cancel(false)
-        loadingId = id
-        loading = worker.submit<ChrData> { ChrData.load(ctx, id, halfTextures) }
+        loadingId = key
+        loading = worker.submit<ChrData> { ChrData.loadLook(ctx, look, halfTextures) }
     }
 
     /** GL thread, once a frame: a finished load is uploaded and replaces the shown person */
@@ -319,10 +623,16 @@ uniform highp sampler2D uBones;
 uniform mat4 uVP; uniform mat4 uModel; uniform float uBuild;
 // hair in the wind (the boat at the helm): xyz = how far the ends stream (model space), w = time; uHairTop = the scalp's height
 uniform vec4 uHairWind; uniform float uHairTop;
-out vec3 vN; out vec3 vP; out vec2 vUv;
+uniform float uInflate;   // cloth thickness for this part/pass (a felpa sits prouder than a maglietta)
+out vec3 vN; out vec3 vP; out vec2 vUv; out vec3 vModel; flat out int vJoint;
 void main() {
     vec3 n = aNrm.xyz;
-    vec4 p = vec4(aPos + n * (aNrm.w * uBuild), 1.0);
+    vec4 p = vec4(aPos + n * (aNrm.w * uBuild + uInflate), 1.0);
+    vModel = aPos;
+    vJoint = int(aJ.x); float bw = aW.x;
+    if (aW.y > bw) { bw = aW.y; vJoint = int(aJ.y); }
+    if (aW.z > bw) { bw = aW.z; vJoint = int(aJ.z); }
+    if (aW.w > bw) { vJoint = int(aJ.w); }
     vec3 sp = vec3(0.0); vec3 sn = vec3(0.0);
     for (int k = 0; k < 4; k++) {
         float w = aW[k];
@@ -347,9 +657,14 @@ void main() {
 
         const val FS = """#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vP; in vec2 vUv;
+in vec3 vN; in vec3 vP; in vec2 vUv; in vec3 vModel; flat in int vJoint;
 uniform sampler2D uTex; uniform sampler2D uTex2; uniform sampler2D uMask;
 uniform int uKind; uniform float uHasOrm; uniform float uHasMask;
+// clothing styles (core ClothStyles): x top style, y bottom style, z top pattern, w bottom pattern;
+// uClothPass 0 the part itself, 1 sleeves redrawn from the body, 2 legs redrawn from the body, 3 a jacket's
+// inner shirt. uMetrics: height, shoulder x, pelvis z, knee z (rest pose). uGarment: a baked pack garment,
+// which the procedural cuts and patterns never touch. All -1/0 for Rocketbox and plain looks.
+uniform vec4 uStyle; uniform float uClothPass; uniform float uNoCut; uniform vec4 uMetrics; uniform float uShoeStyle; uniform float uGarment;
 uniform vec4 uBase; uniform vec4 uTint; uniform vec4 uBase2; uniform vec4 uTint2; uniform float uCut; uniform float uPass; uniform vec3 uCam; uniform float uK;
 uniform float uWorld; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyAmb;
 out vec4 o;
@@ -370,6 +685,25 @@ void main() {
     if (uCut > 0.0) {
         if (uPass > 0.5) { if (a >= 0.5 || a < uCut) discard; }      // hair's soft fringe only
         else if (a < uCut) discard;
+    }
+    // ---- clothing style cuts, in rest-pose model space (MetaHuman joint numbers; see core/Look)
+    if (uStyle.x >= 0.0 && uGarment < 0.5 && uNoCut < 0.5) {
+        bool upperArm = vJoint == 11 || vJoint == 15;
+        bool arm = upperArm || vJoint == 12 || vJoint == 16;
+        bool leg = vJoint == 18 || vJoint == 22 || vJoint == 19 || vJoint == 23;
+        if (uClothPass > 0.5 && uClothPass < 1.5 && !arm) discard;              // sleeves: arms only
+        if (uClothPass > 1.5 && uClothPass < 2.5) {                             // trouser legs: legs only
+            if (!leg) discard;
+            if (uStyle.y < 1.5 && vModel.z < uMetrics.w + 0.02) discard;        // bermuda end above the knee
+        }
+        if (uClothPass < 0.5 && uKind == 7) {
+            if (uStyle.x > 0.5 && uStyle.x < 1.5 && upperArm) discard;          // canotta: no sleeves
+            if (uStyle.x > 3.5 && uStyle.x < 4.5 && vModel.y < -0.03) {        // giacca aperta: the front opening
+                float open = 0.028 + 0.05 * clamp((uMetrics.z + 0.32 * uMetrics.x - vModel.z) / (0.35 * uMetrics.x), 0.0, 1.0);
+                if (abs(vModel.x) < open) discard;
+            }
+        }
+        if (uClothPass < 0.5 && uKind == 8 && uStyle.y > 3.5 && vModel.z < uMetrics.z - 0.03) discard;   // gonna: waistband only
     }
     vec3 alb = lin(t.rgb);
     bool skin = uKind == 1 || uKind == 2 || uKind == 11 || uKind == 12;
@@ -397,6 +731,27 @@ void main() {
         float hm = texture(uMask, vUv).g;
         float l = lum(alb) / max(lum(lin(uBase2.rgb)), 0.006);
         alb = mix(alb, lin(uTint2.rgb) * clamp(l, 0.0, 3.0), hm);
+    }
+    // ---- fabric patterns and the little painted details, in rest-pose space so they follow the cloth
+    if (uStyle.x >= 0.0 && uGarment < 0.5 && uClothPass < 2.5 && (uKind == 7 || uKind == 8 || uKind == 10)) {
+        float pat = uKind == 8 ? uStyle.w : uStyle.z;
+        if (pat > 0.5) {
+            float f = 24.0 / max(uMetrics.x, 0.5);
+            bool on = false;
+            if (pat < 1.5) on = fract(vModel.z * f) < 0.5;                                            // righe
+            else if (pat < 2.5) on = mod(floor(vModel.x * f) + floor(vModel.z * f), 2.0) < 1.0;      // quadri
+            else { vec2 cell = fract(vec2(vModel.x, vModel.z) * f * 0.72) - 0.5; on = dot(cell, cell) < 0.045; }   // pois
+            if (on) alb = lum(alb) > 0.22 ? alb * 0.52 : alb * 1.9 + 0.05;
+        }
+        if (uKind == 7 && uStyle.x > 4.5 && uClothPass < 0.5 && vModel.y < -0.06 && abs(vModel.x) < 0.011) {
+            alb *= 0.55;                                                                              // camicia: the button strip
+            if (fract(vModel.z * 16.0 / max(uMetrics.x, 0.5)) < 0.22) alb *= 0.45;                   // and its buttons
+        }
+    }
+    if (uKind == 9 && uGarment < 0.5) {
+        if (vUv.y < 0.24) alb = uShoeStyle < 0.5 ? vec3(0.72) : vec3(0.035);                          // the sole
+        else if (uShoeStyle < 0.5 && vUv.y > 0.45 && vUv.x > 0.32 && vUv.x < 0.82 && fract(vUv.x * 7.0) < 0.38)
+            alb = mix(alb, vec3(0.75), 0.75);                                                         // sneaker laces
     }
     vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
     vec3 v = normalize(uCam - vP);
