@@ -28,7 +28,8 @@ from solid_render import render_solid
 PRESETS = ['mhp_bruce', 'mhp_celeste', 'mhp_walter', 'mhp_aoi', 'mhp_jorge', 'mhp_grace']
 TOPS = ['fab_crewneck', 'fab_shirt_02', 'fab_hoodie',
         'fab_tshirt_3q', 'fab_tshirt_lngcuf', 'fab_street12']  # round 10: outfit shoulders too
-BOTTOMS = ['fab_cargo', 'fab_jeans', 'fab_jeans_slim', 'fab_yoga_full']
+BOTTOMS = ['fab_cargo', 'fab_jeans', 'fab_jeans_slim', 'fab_yoga_full',
+           'fab_street12']  # outfit shorts piece, mixed with every top
 SHOES = ['fab_boots', 'fab_flats', 'fab_flipflops', 'fab_hightop', 'fab_loafers',
          'fab_oxfords', 'fab_running', 'fab_sneakers_custom', 'fab_street12_shoes',
          'fab_techwear_shoes']
@@ -85,6 +86,12 @@ def paint(c, shoes):
                     idx = np.where(sel)[0]
                     bridge = 0.07 if send > 0.30 else 0.03
                     legit[idx[s > send - bridge]] = True  # skin inside cuff opening / wrist bridge; short-sleeve deltoid skin is NOT legit
+            # leg skin below the bottom garment's hem is bare leg (shorts piece);
+            # long pants hem near the ankle, so this changes nothing for them
+            hems = [q['v']['p'][:, 2].min() for q in c['parts'] if q['kind'] == 8]
+            if hems:
+                # +5 cm: skin bridge inside the hem opening, like the cuff bridge
+                legit |= np.array([any(t in j for t in ('thigh', 'calf')) for j in jn]) & (z < min(hems) + 0.05)
             # ankle/instep above a shoe opening is bare skin; toes (ball, low foot) are not
             legit |= np.array([j.startswith('foot') for j in jn]) & (z > 0.035)
             if shoes in OPEN_SHOES:

@@ -103,19 +103,20 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
     from scipy.spatial import cKDTree
     c = read(os.path.join(ROOT, preset + '.chr')); c = copy.deepcopy(c)
     pelvis = rest(c, 'pelvis'); neck = rest(c, 'neck_01')
-    outfit = False; donors = []
-    for gid in (top, bottom, shoes):
+    donors = []
+    # piece by piece: each slot takes only its own kind from the donor, so an
+    # outfit garment (separate TOP+BOTTOM parts) mixes freely with other slots
+    for gid, only in ((top, TOP), (bottom, BOTTOM), (shoes, SHOES)):
         if not gid: continue
         d = read(os.path.join(ROOT, 'wardrobe', gid + '.chr'))
-        if OUTFIT in {p['kind'] for p in d['parts']}: outfit = True
-        donors.append((gid, d))
+        donors.append((gid, d, only))
     # Body shell (round 6): skin has NO torso/hip surface (no chest/abdomen/pelvis
     # verts under the default clothes), so chest/waist conform had nothing to fit
     # to. The preset's OWN top/bottom parts are fitted to this body — use them as
     # the torso/hip proxy shell (they sit ~1 cm over skin, hence small clearances).
     shell_parts = [p for p in c['parts'] if p['kind'] in (SKIN_BODY, TOP, BOTTOM)]
-    if top or outfit: c['parts'] = [p for p in c['parts'] if p['kind'] != TOP]
-    if bottom or outfit: c['parts'] = [p for p in c['parts'] if p['kind'] != BOTTOM]
+    if top: c['parts'] = [p for p in c['parts'] if p['kind'] != TOP]
+    if bottom: c['parts'] = [p for p in c['parts'] if p['kind'] != BOTTOM]
     skin = [p for p in c['parts'] if p['kind'] == SKIN_BODY][0]
     # smooth skin mesh boundary loops (forearm top edge was jagged teeth where
     # the default sleeve used to cover it, Walter round 6)
@@ -158,10 +159,11 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             fp = spos[sel]
             foot_ext[side] = (fp[:, 0].min(), fp[:, 0].max(), fp[:, 1].min(), fp[:, 1].max())
     cover_parts = []
-    for gid, d in donors:
+    for gid, d, only in donors:
         dpelvis, dneck = rest(d, 'pelvis'), rest(d, 'neck_01')
         for p in d['parts']:
             if p['kind'] not in (TOP, BOTTOM, SHOES, OUTFIT): continue
+            if p['kind'] != only and p['kind'] != OUTFIT: continue
             p = copy.deepcopy(p)
             pos = p['v']['p'].astype(np.float64)
             # girth-aware xy scale: joint ratio, floored so broad presets get room

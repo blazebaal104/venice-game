@@ -258,7 +258,6 @@ class ChrData(val id: String) {
             val topGarment = Wardrobe.top.getOrNull(look.topGarment - 1)
             val bottomGarment = Wardrobe.bottom.getOrNull(look.bottomGarment - 1)
             val shoeGarment = Wardrobe.shoes.getOrNull(look.shoeGarment - 1)
-            val outfit = topGarment?.slot == "outfit" || bottomGarment?.slot == "outfit"
             val pelvis = restPos(c, "pelvis"); val neck = restPos(c, "neck_01")
             val skinBody = c.parts.firstOrNull { it.kind == SKIN_BODY }
             // Body shell (round 6): skin has NO torso/hip surface (no chest/abdomen/
@@ -269,13 +268,17 @@ class ChrData(val id: String) {
             val body = if (skinBody != null && (topGarment != null || bottomGarment != null || shoeGarment != null))
                 BodyShell(c, shellParts) else null
             val worn = ArrayList<Part>()   // fitted garment parts, for covered-skin hiding
-            fun wear(g: com.blazebaal.venice.core.Garment?) {
+            // piece by piece (Bhoom): an outfit garment's .chr already carries separate
+            // TOP and BOTTOM parts, so wearing it in one slot takes only that slot's
+            // piece — jacket with any pants, shorts with any top. onlyKind 0 = all parts.
+            fun wear(g: com.blazebaal.venice.core.Garment?, onlyKind: Int = 0) {
                 if (g == null || pelvis == null || neck == null) return
                 val donor = cached(ctx, "${g.asset}|$halfTextures", "characters/${g.asset}", g.id, halfTextures)
                 val dPelvis = restPos(donor, "pelvis") ?: return
                 val dNeck = restPos(donor, "neck_01") ?: return
                 for (p in donor.parts) {
                     if (p.kind != TOP && p.kind != BOTTOM && p.kind != SHOES && p.kind != OUTFIT) continue
+                    if (onlyKind != 0 && p.kind != onlyKind && p.kind != OUTFIT) continue
                     // scale floors stay near 1: shrinking a top to a narrow preset pulled its
                     // shoulder seams in and left skin shoulders exposed (solid-render audit)
                     val sx = widthRatio(c, donor, if (p.kind == BOTTOM) "thigh_l" else "upperarm_l")
@@ -306,14 +309,13 @@ class ChrData(val id: String) {
                     worn.add(moved)
                 }
             }
-            if (topGarment != null || outfit) c.parts.removeAll { it.kind == TOP }
-            if (bottomGarment != null || outfit) c.parts.removeAll { it.kind == BOTTOM }
-            // an outfit may be picked from the MAGLIA or the PANTALONI grid: wear
-            // whichever slot carries it (build 169 wore neither from PANTALONI,
-            // so the outfit simply never changed)
-            if (topGarment?.slot == "outfit") wear(topGarment)
-            else if (bottomGarment?.slot == "outfit") wear(bottomGarment)
-            else { wear(topGarment); wear(bottomGarment) }
+            if (topGarment != null) c.parts.removeAll { it.kind == TOP }
+            if (bottomGarment != null) c.parts.removeAll { it.kind == BOTTOM }
+            // every slot is independent: an outfit garment contributes only the
+            // piece for the slot it was picked in, the other slot keeps its own
+            // choice (pick it in both grids for the full outfit)
+            wear(topGarment, if (topGarment?.slot == "outfit") TOP else 0)
+            wear(bottomGarment, if (bottomGarment?.slot == "outfit") BOTTOM else 0)
             wear(shoeGarment)
             if (pelvis != null) layerWaist(c, worn, pelvis, topGarment?.id)
             // NO waist-layering triangle drop (round 6): it cut waistbands off the
@@ -332,7 +334,7 @@ class ChrData(val id: String) {
             }
             // ---- generated geometry for the procedural styles that need some
             if (shoeGarment == null && look.shoeStyle != ClothStyles.SHOE_NONE) makeShoes(c, look.shoeStyle)?.let { c.parts.add(it) }
-            if (bottomGarment == null && !outfit && look.bottomStyle == 4) makeSkirt(c)?.let { c.parts.add(it) }
+            if (bottomGarment == null && look.bottomStyle == 4) makeSkirt(c)?.let { c.parts.add(it) }
             return c
         }
         private fun widthRatio(base: ChrData, donor: ChrData, joint: String): Float {

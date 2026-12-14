@@ -444,13 +444,15 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     private val mustacheTiles by lazy { partTiles("mustache_", HairCatalogue.mustache) }
     /** one clothing slot: the real garments first (outfits tagged), then the simple recolourable styles */
     // tile value: garment index+1 (hidden garments keep their index, just no tile), or -(style+1)
-    private fun slotTiles(garments: List<com.blazebaal.venice.core.Garment>, styles: List<String>, stylePrefix: String): List<Tile> =
+    // piece by piece: an outfit garment shows in both grids, but each grid's tile
+    // is only that slot's piece (jacket in MAGLIA, shorts in PANTALONI), mixable freely
+    private fun slotTiles(garments: List<com.blazebaal.venice.core.Garment>, styles: List<String>, stylePrefix: String, piece: String = ""): List<Tile> =
         garments.mapIndexedNotNull { i, g ->
             if (g.hidden) null
-            else Tile(g.id, g.label.removeSuffix(" · Fab"), badge = if (g.slot == "outfit") "OUTFIT" else null, value = i + 1)
+            else Tile(g.id, g.label.removeSuffix(" · Fab") + if (g.slot == "outfit") piece else "", value = i + 1)
         } + styles.mapIndexed { i, label -> Tile(stylePrefix + i, label, badge = "STILE", value = -(i + 1)) }
-    private val topTiles by lazy { slotTiles(Wardrobe.top, ClothStyles.top, "style_top_") }
-    private val bottomTiles by lazy { slotTiles(Wardrobe.bottom, ClothStyles.bottom, "style_bottom_") }
+    private val topTiles by lazy { slotTiles(Wardrobe.top, ClothStyles.top, "style_top_", " · giacca") }
+    private val bottomTiles by lazy { slotTiles(Wardrobe.bottom, ClothStyles.bottom, "style_bottom_", " · pantaloni") }
     private val shoeTiles by lazy { slotTiles(Wardrobe.shoes, ClothStyles.shoes, "style_shoes_") }
     private val patternTiles by lazy { ClothStyles.pattern.mapIndexed { i, label -> Tile("pattern_$i", label, pattern = i) } }
 
