@@ -170,8 +170,8 @@ object Wardrobe {
         Garment("fab_oxfords", "Scarpe Oxford · Fab", "shoes", "wardrobe/fab_oxfords.chr"),
         Garment("fab_running", "Scarpe da corsa · Fab", "shoes", "wardrobe/fab_running.chr"),
         Garment("fab_shirt_02", "Camicia 02 · Fab", "top", "wardrobe/fab_shirt_02.chr"),
-        Garment("fab_shirt_03", "Camicia 03 · Fab", "top", "wardrobe/fab_shirt_03.chr"),
-        Garment("fab_shirt_05", "Camicia 05 · Fab", "top", "wardrobe/fab_shirt_05.chr"),
+        Garment("fab_shirt_03", "Camicia 03 · Fab", "top", "wardrobe/fab_shirt_03.chr", hidden = true),  // round 6: hem teeth,
+        Garment("fab_shirt_05", "Camicia 05 · Fab", "top", "wardrobe/fab_shirt_05.chr", hidden = true),  // round 6: cuff-roll tear + blotchy texture
         Garment("fab_shorts", "Pantaloncini · Fab", "bottom", "wardrobe/fab_shorts.chr", hidden = true),
         Garment("fab_sneakers_casual", "Sneakers casual · Fab", "shoes", "wardrobe/fab_sneakers_casual.chr", hidden = true),
         Garment("fab_sneakers_custom", "Sneakers custom · Fab", "shoes", "wardrobe/fab_sneakers_custom.chr"),

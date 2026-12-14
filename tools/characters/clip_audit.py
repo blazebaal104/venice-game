@@ -26,7 +26,7 @@ from look_preview import assemble_fixed
 from solid_render import render_solid
 
 PRESETS = ['mhp_bruce', 'mhp_celeste', 'mhp_walter', 'mhp_aoi', 'mhp_jorge', 'mhp_grace']
-TOPS = ['fab_crewneck', 'fab_shirt_02', 'fab_shirt_03', 'fab_shirt_05',
+TOPS = ['fab_crewneck', 'fab_shirt_02',
         'fab_tshirt_3q', 'fab_tshirt_lngcuf']
 BOTTOMS = ['fab_cargo', 'fab_jeans', 'fab_jeans_slim']
 SHOES = ['fab_boots', 'fab_flats', 'fab_flipflops', 'fab_hightop', 'fab_loafers',
@@ -83,7 +83,7 @@ def paint(c, shoes):
                 if sel.any():
                     s = (p['v']['p'][sel].astype(np.float64) - ua) @ axis
                     idx = np.where(sel)[0]
-                    legit[idx[s > send - 0.07]] = True
+                    legit[idx[s > send - 0.07]] = True  # skin inside cuff opening / wrist bridge
             # ankle/instep above a shoe opening is bare skin; toes (ball, low foot) are not
             legit |= np.array([j.startswith('foot') for j in jn]) & (z > 0.035)
             if shoes in OPEN_SHOES:
