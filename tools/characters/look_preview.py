@@ -173,17 +173,16 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                         ramp0 = pelvis[2] + 0.18
                         f = np.clip((ramp0 - pos[:, 2]) / max(0.05, ramp0 - hem), 0, 1)
                         pos[:, 2] -= ext * f
-                    # level the hem: donor hems dip in a point at front centre while the
-                    # sides tuck behind the waistband, leaving a loincloth flap
+                    # Level the hem (round 7): round 6 flattened EVERY torso vert
+                    # below pelvis+0.02 onto one z plane; the collapsed band then
+                    # boundary-smoothed into a V-notch at front centre and the jeans
+                    # fly showed through it as a spike in every sheet tile. Soft-
+                    # compress the band toward the hem line instead (ordering kept,
+                    # centre point clamped to the line, no degenerate ring).
                     hem_band = np.abs(pos[:, 0]) < 0.26
-                    pos[hem_band, 2] = np.maximum(pos[hem_band, 2], pelvis[2] - 0.065)
-                    # level the centre point to the hem line (crewneck loincloth point)
-                    hem_level = min(np.percentile(pos[torso, 2], 20), pelvis[2] - 0.05)
-                    point = hem_band & (pos[:, 2] < hem_level)
-                    pos[point, 2] = hem_level
-                    # flat hem ring (round 6): hem teeth/spikes at the waist
-                    ring = torso & (pos[:, 2] < pelvis[2] + 0.02)
-                    pos[ring, 2] = pelvis[2] - 0.04
+                    hem_z = pelvis[2] - 0.045
+                    band = torso & (pos[:, 2] < pelvis[2] + 0.03)
+                    pos[band, 2] = hem_z + np.maximum(pos[band, 2] - hem_z, 0.0) * 0.35
                     # hem verts weighted to the thighs get dragged down in pose into a
                     # centre flap; pin the hem band to the pelvis joint
                     pelvis_idx = [i for i, (nm, _, _) in enumerate(d['joints']) if nm == 'pelvis']
@@ -210,13 +209,14 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                         stretch = s > s_elbow
                         pos[idxs[stretch]] += np.outer((s[stretch] - s_elbow) * (k - 1), axis)
             if p['kind'] == BOTTOM:
-                # front panel top edge sits below the waistband shell (blue gap at
-                # the fly/pocket scoop): stretch the panel up into the waistband
-                band = (pos[:, 2] > pelvis[2] - 0.04) & (pos[:, 2] < pelvis[2] + 0.07)
-                f = np.clip((pos[band, 2] - (pelvis[2] - 0.04)) / 0.11, 0, 1)
-                pos[band, 2] += 0.07 * f * (1 - f) + 0.035 * f
-                centre = band & (np.abs(pos[:, 0]) < 0.07)
-                pos[centre, 2] += 0.05 * np.clip((pos[centre, 2] - (pelvis[2] - 0.04)) / 0.11, 0, 1)
+                # Waistband height cap (round 7): donor waistbands reach pelvis+0.15
+                # and the old upward front-panel stretch pushed the fly panel in
+                # FRONT of the top's recessed waist — the green centre spike through
+                # every hem. Soft-compress above pelvis+0.03 so the band tops out
+                # near pelvis+0.065, under the draped hem; layering pass below then
+                # guarantees the top sits outside it.
+                over = pos[:, 2] > pelvis[2] + 0.03
+                pos[over, 2] = pelvis[2] + 0.03 + (pos[over, 2] - pelvis[2] - 0.03) * 0.30
             if p['kind'] == TOP:
                 # extend cuffs 4 cm so they cover the skin mesh boundary edge
                 # (jagged forearm top edge below the cuff, Walter round 6)
@@ -337,16 +337,20 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                 for (u_, v_), n_ in edges.items():
                     if n_ == 1:
                         boundary[u_] = boundary[v_] = True
-                # round 6: all axes, 2 passes — z-only left cuff/collar teeth in xy
+                # round 7: 6 passes x 0.35 shrank boundary loops into scallops
+                # (collar teeth, sleeve-hem notches in r6 zoom). Gentler, and the
+                # collar barely moves.
                 bedges = [(u_, v_) for (u_, v_), n_ in edges.items() if n_ == 1]
                 if bedges:
                     be = np.array(bedges)
-                    for _ in range(6):
+                    bf = np.full(len(pos), 0.22)
+                    bf[pos[:, 2] > neck[2] - 0.12] = 0.08  # collar
+                    for _ in range(4):
                         acc = np.zeros_like(pos); cnt = np.zeros(len(pos))
                         np.add.at(acc, be[:, 0], pos[be[:, 1]]); np.add.at(cnt, be[:, 0], 1)
                         np.add.at(acc, be[:, 1], pos[be[:, 0]]); np.add.at(cnt, be[:, 1], 1)
                         near = cnt > 0
-                        pos[near] += (acc[near] / cnt[near, None] - pos[near]) * 0.35
+                        pos[near] += (acc[near] / cnt[near, None] - pos[near]) * bf[near, None]
             # pose tears (round 6 "strappi"): shells weighted to different joints
             # (waistband=spine vs pants=pelvis, cuff roll=lowerarm vs sleeve=
             # upperarm) separate in animation. Pin the waist to the pelvis and
@@ -413,18 +417,107 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             if p['kind'] == BOTTOM:
                 # waistband shells (belt loops, band panels) tear apart under
                 # conform and spike above the hem (round 6 zoom): drop triangles
-                # entirely above the pelvis; the top hem drapes over the gap
+                # entirely above the capped waistband top (round 7: the old
+                # pelvis+0.005 cut sawtoothed the cargo top edge under the hem)
                 tri = p['idx'].reshape(-1, 3)
-                keep = ~(pos[tri, 2] > pelvis[2] + 0.005).all(axis=1)
+                keep = ~(pos[tri, 2] > pelvis[2] + 0.07).all(axis=1)
                 p['idx'] = tri[keep].reshape(-1).astype(p['idx'].dtype)
             p['v']['p'] = pos.astype(np.float32)
             p['flags'] |= 8  # two-sided: sleeve/hem interiors were black holes
             p['garment'] = gid
             c['parts'].append(p)
             cover_parts.append(p)
-    # NO waist-layering triangle drop (round 6): it cut waistbands off the pants
-    # (floating ring + black side gaps). Top clearance > bottom clearance now keeps
-    # the hem outside the waistband without intersecting it.
+    # Waist layering (round 7): conform alone left the top's waist recessed
+    # INSIDE the bottom's fly/waistband at front centre (jeans front y -0.156 vs
+    # crewneck -0.138 on Celeste), so the fly poked through the hem as a spike.
+    # Guarantee radial order in the overlap band: every top torso vert must sit
+    # >= 1 cm outside the bottom surface at the same angle/z bin. Push is
+    # neighbour-smoothed so the drape stays cloth-like, no triangle dropping.
+    _tops = [q for q in cover_parts if q['kind'] == TOP]
+    _bots = [q for q in cover_parts if q['kind'] == BOTTOM]
+    if _tops and _bots:
+        yc = float(pelvis[1])
+        NB, ZB = 48, 0.02
+        z0 = pelvis[2] - 0.08
+        bpos = np.concatenate([q['v']['p'].astype(np.float64) for q in _bots])
+        bang = np.arctan2(bpos[:, 1] - yc, bpos[:, 0])
+        brad = np.hypot(bpos[:, 0], bpos[:, 1] - yc)
+        bbin = ((bang + np.pi) / (2 * np.pi) * NB).astype(int) % NB
+        bz = np.clip(((bpos[:, 2] - z0) / ZB).astype(int), 0, 11)
+        surf = np.zeros((12, NB))
+        np.maximum.at(surf, (bz, bbin), brad)
+        # fill empty angle bins from same-z neighbours only: propagating upward
+        # pushed the top out above the waistband and creased a shelf across it
+        for _ in range(3):
+            surf = np.maximum(surf, np.maximum(np.roll(surf, 1, 1), np.roll(surf, -1, 1)) * 0.995)
+        # bottom surface within +-4 cm in z counts: hip/pocket corners below the
+        # hem line still poked out at the sides of the drape
+        surf = np.maximum.reduce([np.roll(surf, dz, 0) for dz in (-2, -1, 0, 1, 2)])
+        surf[:2] = surf[2]; surf[-2:] = surf[-3]
+        for q in _tops:
+            pos = q['v']['p'].astype(np.float64)
+            qj = [c['joints'][i][0] for i in q['v']['j'][np.arange(len(pos)), np.argmax(q['v']['w'], axis=1)]]
+            torso = np.array([region_of(j) == 'torso' for j in qj])
+            # side hem verts can carry arm weights; include the waist band by position
+            sel = (torso | ((np.abs(pos[:, 0]) < 0.34) & (pos[:, 2] < pelvis[2] + 0.02))) & \
+                  (pos[:, 2] > z0) & (pos[:, 2] < pelvis[2] + 0.09)
+            if not sel.any():
+                continue
+            ang = np.arctan2(pos[sel, 1] - yc, pos[sel, 0])
+            rad = np.hypot(pos[sel, 0], pos[sel, 1] - yc)
+            abin = ((ang + np.pi) / (2 * np.pi) * NB).astype(int) % NB
+            zbin = np.clip(((pos[sel, 2] - z0) / ZB).astype(int), 0, 11)
+            # fade the guarantee out above the waistband so the chest is untouched
+            fade = np.clip((pelvis[2] + 0.09 - pos[sel, 2]) / 0.04, 0, 1)
+            need = (surf[zbin, abin] + 0.016 - rad) * fade
+            push = np.zeros_like(pos)
+            idxs = np.where(sel)[0]
+            ok = need > 0
+            if ok.any():
+                dirv = np.c_[pos[idxs[ok], 0], pos[idxs[ok], 1] - yc]
+                dirv /= np.maximum(1e-6, np.linalg.norm(dirv, axis=1, keepdims=True))
+                push[idxs[ok], 0] = dirv[:, 0] * need[ok]
+                push[idxs[ok], 1] = dirv[:, 1] * need[ok]
+                tri = q['idx'].reshape(-1, 3)
+                for _ in range(3):
+                    acc = np.zeros_like(push); cnt = np.zeros(len(pos))
+                    for k in range(3):
+                        for m in range(3):
+                            if m != k:
+                                np.add.at(acc, tri[:, k], push[tri[:, m]]); np.add.at(cnt, tri[:, k], 1)
+                    push = push * 0.5 + (acc / np.maximum(cnt, 1)[:, None]) * 0.5
+                # smoothing dilutes the push; restore the guarantee at full strength
+                pos = pos + push
+                rad2 = np.hypot(pos[idxs[ok], 0], pos[idxs[ok], 1] - yc)
+                need2 = (surf[zbin[ok], abin[ok]] + 0.016 - rad2) * fade[ok]
+                fix = need2 > 0
+                if fix.any():
+                    ii = idxs[ok][fix]
+                    dirv = np.c_[pos[ii, 0], pos[ii, 1] - yc]
+                    dirv /= np.maximum(1e-6, np.linalg.norm(dirv, axis=1, keepdims=True))
+                    pos[ii, 0] += dirv[:, 0] * need2[fix]
+                    pos[ii, 1] += dirv[:, 1] * need2[fix]
+                q['v']['p'] = pos.astype(np.float32)
+    # Tee hem edge levelling (round 7): boundary verts still waved +-1 cm after
+    # conform/smoothing, reading as teeth over the waistband at zoom. Pull the
+    # boundary loop itself to the hem line; interior drape untouched.
+    for q in _tops if _bots else []:
+        if q.get('garment') not in ('fab_crewneck', 'fab_tshirt_3q', 'fab_tshirt_lngcuf'):
+            continue
+        pos = q['v']['p'].astype(np.float64)
+        tri = q['idx'].reshape(-1, 3)
+        edges = {}
+        for t_ in tri:
+            for k in range(3):
+                e = tuple(sorted((int(t_[k]), int(t_[(k + 1) % 3]))))
+                edges[e] = edges.get(e, 0) + 1
+        boundary = np.zeros(len(pos), bool)
+        for (u_, v_), n_ in edges.items():
+            if n_ == 1:
+                boundary[u_] = boundary[v_] = True
+        hem_edge = boundary & (pos[:, 2] < pelvis[2] - 0.01) & (np.abs(pos[:, 0]) < 0.36)
+        pos[hem_edge, 2] += (pelvis[2] - 0.045 - pos[hem_edge, 2]) * 0.8
+        q['v']['p'] = pos.astype(np.float32)
     # hide covered skin: a skin vertex behind a garment surface (proximity, not z-bands:
     # z-bands hid forearms below short sleeves and left floating hands). BOTH skin parts:
     # the face part (kind 1) extends down over the neck/upper chest/shoulders, and leaving

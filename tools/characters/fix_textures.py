@@ -90,3 +90,11 @@ l = lum(a)
 black = l < 0.13
 a[black] = 0.30 + 0.5 * l[black][:, None]
 save('fab_cargo_bottom.jpg', a)
+
+# round 7: cargo pocket patches still read as dark blobs on light-grey legs;
+# lift everything well below the flat 0.49 base grey toward it
+a = load('fab_cargo_bottom.jpg')
+l = lum(a)
+dark = l < 0.38
+a[dark] = (0.40 + 0.25 * l[dark])[:, None]
+save('fab_cargo_bottom.jpg', a)

@@ -264,6 +264,7 @@ class ChrData(val id: String) {
             if (topGarment != null || outfit) c.parts.removeAll { it.kind == TOP }
             if (bottomGarment != null || outfit) c.parts.removeAll { it.kind == BOTTOM }
             wear(topGarment); if (!outfit) wear(bottomGarment); wear(shoeGarment)
+            if (pelvis != null) layerWaist(c, worn, pelvis, topGarment?.id)
             // NO waist-layering triangle drop (round 6): it cut waistbands off the
             // pants (floating ring + black side gaps). Tucked hem + waistband pull-in
             // layer cleanly without dropping cloth.
@@ -325,6 +326,119 @@ class ChrData(val id: String) {
             }
         }
 
+
+        /** Waist layering (round 7, mirrors look_preview): conform alone left the
+         *  top's waist recessed INSIDE the bottom's fly/waistband at front centre
+         *  (jeans front -0.156 vs crewneck -0.138 on Celeste), so the fly poked
+         *  through the hem as a spike. Guarantee radial order in the overlap band:
+         *  top verts sit >= 1 cm outside the bottom surface at the same angle/z
+         *  bin (bottom within +-4 cm in z counts, for hip/pocket corners). Push is
+         *  neighbour-smoothed, then the guarantee restored. Tee hem boundary loops
+         *  are levelled to the hem line (they waved +-1 cm = teeth at zoom). */
+        private fun layerWaist(c: ChrData, worn: List<Part>, pelvis: FloatArray, topId: String?) {
+            val tops = worn.filter { it.kind == TOP }
+            val bots = worn.filter { it.kind == BOTTOM }
+            if (tops.isEmpty() || bots.isEmpty()) return
+            val pelvisZ = pelvis[2]; val yc = pelvis[1]
+            val nb = 48; val z0 = pelvisZ - 0.08f
+            fun px(p: Part, v: Int) = p.verts.getFloat(v * 32)
+            fun py(p: Part, v: Int) = p.verts.getFloat(v * 32 + 4)
+            fun pz(p: Part, v: Int) = p.verts.getFloat(v * 32 + 8)
+            fun abin(x: Float, y: Float): Int {
+                var a = ((atan2(y - yc, x) + PI.toFloat()) / (2f * PI.toFloat()) * nb).toInt() % nb
+                if (a < 0) a += nb
+                return a
+            }
+            fun zbin(z: Float) = ((z - z0) / 0.02f).toInt().coerceIn(0, 11)
+            var surf = Array(12) { FloatArray(nb) }
+            for (b in bots) for (v in 0 until b.nVerts) {
+                val r = hypot(px(b, v), py(b, v) - yc)
+                val zb = zbin(pz(b, v)); val ab = abin(px(b, v), py(b, v))
+                if (r > surf[zb][ab]) surf[zb][ab] = r
+            }
+            repeat(3) {  // fill empty angle bins from same-z neighbours only
+                val prev = surf
+                surf = Array(12) { z -> FloatArray(nb) { a ->
+                    max(prev[z][a], max(prev[z][(a + 1) % nb], prev[z][(a + nb - 1) % nb]) * 0.995f)
+                } }
+            }
+            run {  // bottom within +-4 cm in z counts
+                val prev = surf
+                surf = Array(12) { z -> FloatArray(nb) { a ->
+                    var m = 0f
+                    for (dz in -2..2) m = max(m, prev[(z + dz).coerceIn(0, 11)][a])
+                    m
+                } }
+            }
+            for (q in tops) {
+                val push = FloatArray(q.nVerts * 2)
+                val need = FloatArray(q.nVerts); val fade = FloatArray(q.nVerts)
+                val sel = BooleanArray(q.nVerts)
+                for (v in 0 until q.nVerts) {
+                    val z = pz(q, v)
+                    val torso = regionOf(c.joints[dominantJoint(q, v)].name) == REG_TORSO
+                    if (!((torso || (abs(px(q, v)) < 0.34f && z < pelvisZ + 0.02f)) &&
+                            z > z0 && z < pelvisZ + 0.09f)) continue
+                    sel[v] = true
+                    fade[v] = ((pelvisZ + 0.09f - z) / 0.04f).coerceIn(0f, 1f)
+                    val r = hypot(px(q, v), py(q, v) - yc)
+                    need[v] = (surf[zbin(z)][abin(px(q, v), py(q, v))] + 0.016f - r) * fade[v]
+                    if (need[v] > 0f && r > 1e-6f) {
+                        push[v * 2] = px(q, v) / r * need[v]
+                        push[v * 2 + 1] = (py(q, v) - yc) / r * need[v]
+                    }
+                }
+                val idx = q.indexList()
+                repeat(3) {
+                    val acc = FloatArray(push.size); val cnt = IntArray(q.nVerts)
+                    var t = 0
+                    while (t + 2 < idx.size) {
+                        for (k in 0 until 3) for (m in 0 until 3) if (m != k) {
+                            val a = idx[t + k]; val b = idx[t + m]
+                            acc[a * 2] += push[b * 2]; acc[a * 2 + 1] += push[b * 2 + 1]
+                        }
+                        for (k in 0 until 3) cnt[idx[t + k]] += 2
+                        t += 3
+                    }
+                    for (v in 0 until q.nVerts) if (cnt[v] > 0) for (k in 0 until 2)
+                        push[v * 2 + k] = push[v * 2 + k] * 0.5f + acc[v * 2 + k] / cnt[v] * 0.5f
+                }
+                for (v in 0 until q.nVerts) {
+                    q.verts.putFloat(v * 32, px(q, v) + push[v * 2])
+                    q.verts.putFloat(v * 32 + 4, py(q, v) + push[v * 2 + 1])
+                }
+                // smoothing dilutes the push; restore the guarantee
+                for (v in 0 until q.nVerts) if (sel[v] && need[v] > 0f) {
+                    val r = hypot(px(q, v), py(q, v) - yc)
+                    val need2 = (surf[zbin(pz(q, v))][abin(px(q, v), py(q, v))] + 0.016f - r) * fade[v]
+                    if (need2 > 0f && r > 1e-6f) {
+                        q.verts.putFloat(v * 32, px(q, v) + px(q, v) / r * need2)
+                        q.verts.putFloat(v * 32 + 4, py(q, v) + (py(q, v) - yc) / r * need2)
+                    }
+                }
+                if (topId in listOf("fab_crewneck", "fab_tshirt_3q", "fab_tshirt_lngcuf")) {
+                    val edgeCount = HashMap<Long, Int>()
+                    var t = 0
+                    while (t + 2 < idx.size) {
+                        for (k in 0 until 3) {
+                            val a = idx[t + k]; val b = idx[t + (k + 1) % 3]
+                            val key = (min(a, b).toLong() shl 32) or max(a, b).toLong()
+                            edgeCount[key] = (edgeCount[key] ?: 0) + 1
+                        }
+                        t += 3
+                    }
+                    val boundary = BooleanArray(q.nVerts)
+                    for ((key, n) in edgeCount) if (n == 1) {
+                        boundary[(key shr 32).toInt()] = true
+                        boundary[(key and 0xffffffffL).toInt()] = true
+                    }
+                    for (v in 0 until q.nVerts)
+                        if (boundary[v] && pz(q, v) < pelvisZ - 0.01f && abs(px(q, v)) < 0.36f)
+                            q.verts.putFloat(v * 32 + 8, pz(q, v) + (pelvisZ - 0.045f - pz(q, v)) * 0.8f)
+                }
+            }
+        }
+
         /** Long-torso presets left top hems above the waistband (grey/white bands, pointed
          *  centre flap): stretch the lower top so the hem reaches below the pelvis, level
          *  it, and pin hem verts to the pelvis joint so thigh weights can't drag it down. */
@@ -336,7 +450,6 @@ class ChrData(val id: String) {
             if (zs.isEmpty()) return
             zs.sort()
             val hem = zs[(zs.size * 0.04f).toInt().coerceIn(0, zs.size - 1)]
-            val hemLevel = min(zs[(zs.size * 0.20f).toInt().coerceIn(0, zs.size - 1)], pelvisZ - 0.05f)
             val target = pelvisZ - 0.06f
             val ext = if (hem > target) min(0.13f, hem - target) else 0f
             val ramp0 = pelvisZ + 0.18f
@@ -348,11 +461,15 @@ class ChrData(val id: String) {
                     val f = ((ramp0 - z) / max(0.05f, ramp0 - hem)).coerceIn(0f, 1f)
                     z -= ext * f
                 }
-                if (regionOf(c.joints[dominantJoint(p, v)].name) == REG_TORSO && z < pelvisZ + 0.02f)
-                    z = pelvisZ - 0.04f  // flat hem ring: no teeth/spikes at the waist (round 6)
+                // round 7: soft-compress the hem band toward the hem line.
+                // Round 6 flattened every torso vert below pelvis+0.02 onto one
+                // plane; the collapsed band boundary-smoothed into a V-notch at
+                // front centre and the jeans fly spiked through it in every tile.
+                if (regionOf(c.joints[dominantJoint(p, v)].name) == REG_TORSO && z < pelvisZ + 0.03f) {
+                    val hemZ = pelvisZ - 0.045f
+                    z = hemZ + max(z - hemZ, 0f) * 0.35f
+                }
                 if (abs(p.verts.getFloat(o)) < 0.26f) {
-                    z = max(z, pelvisZ - 0.065f)
-                    if (z < hemLevel) z = hemLevel  // level the centre point to the hem line
                     if (pelvisIdx >= 0 && z < pelvisZ + 0.06f) {
                         for (k in 0 until 4) {
                             p.verts.put(o + 24 + k, pelvisIdx.toByte())
@@ -467,7 +584,7 @@ class ChrData(val id: String) {
 
         /** Smooth a part's boundary loops (skin forearm top edge was jagged teeth
          *  where the default sleeve used to cover it; garment hems/cuffs likewise). */
-        fun smoothBoundary(p: Part, iterations: Int = 3, blend: Float = 0.25f) {
+        fun smoothBoundary(p: Part, iterations: Int = 3, blend: Float = 0.25f, collarZ: Float = Float.MAX_VALUE) {
             val idx = p.indexList()
             val edgeCount = HashMap<Long, Int>()
             var t = 0
@@ -497,9 +614,11 @@ class ChrData(val id: String) {
                 }
                 for (v in 0 until p.nVerts) if (cnt[v] > 0) {
                     val o = v * 32
+                    // collar barely moves: full blend scalloped it into teeth (round 7)
+                    val bf = if (p.verts.getFloat(o + 8) > collarZ) min(blend, 0.08f) else blend
                     for (k in 0 until 3) {
                         val cur = p.verts.getFloat(o + k * 4)
-                        p.verts.putFloat(o + k * 4, cur + (acc[v * 3 + k] / cnt[v] - cur) * blend)
+                        p.verts.putFloat(o + k * 4, cur + (acc[v * 3 + k] / cnt[v] - cur) * bf)
                     }
                 }
             }
@@ -551,16 +670,15 @@ class ChrData(val id: String) {
                 }
                 fun jname(v: Int) = c.joints[dominantJoint(p, v)].name
                 if (p.kind == BOTTOM) {
-                    // front panel top edge sits below the waistband shell (blue gap
-                    // at the fly/pocket scoop): stretch the panel up into it
+                    // Waistband height cap (round 7): donor waistbands reach
+                    // pelvis+0.15 and the old upward front-panel stretch pushed
+                    // the fly in FRONT of the top's recessed waist — the centre
+                    // spike through every hem. Soft-compress above pelvis+0.03
+                    // (band tops out near pelvis+0.065, under the draped hem).
                     for (v in 0 until p.nVerts) {
                         val z = pz(v)
-                        if (z > pelvisZ - 0.04f && z < pelvisZ + 0.07f) {
-                            val f = ((z - (pelvisZ - 0.04f)) / 0.11f).coerceIn(0f, 1f)
-                            var dz = 0.07f * f * (1 - f) + 0.035f * f
-                            if (abs(px(v)) < 0.07f) dz += 0.05f * f
-                            setP(v, px(v), py(v), z + dz)
-                        }
+                        if (z > pelvisZ + 0.03f)
+                            setP(v, px(v), py(v), pelvisZ + 0.03f + (z - pelvisZ - 0.03f) * 0.30f)
                     }
                 }
                 if (p.kind == TOP) {
@@ -680,7 +798,7 @@ class ChrData(val id: String) {
                         push[v * 3 + k] = push[v * 3 + k] * 0.5f + acc[v * 3 + k] / cnt[v] * 0.5f
                 }
                 for (v in 0 until p.nVerts) setP(v, px(v) + push[v * 3], py(v) + push[v * 3 + 1], pz(v) + push[v * 3 + 2])
-                if (p.kind != SHOES) smoothBoundary(p, 6, 0.35f)
+                if (p.kind != SHOES) smoothBoundary(p, 4, 0.22f, neckZ - 0.12f)  // round 7: 6x0.35 scalloped collar/cuffs
                 // pose tears: waistband=spine vs pants=pelvis separated in animation
                 if (p.kind == BOTTOM) {
                     val pelvisIdx = c.joint("pelvis")
@@ -774,13 +892,14 @@ class ChrData(val id: String) {
                 }
                 if (p.kind == BOTTOM) {
                     // waistband shells tear/spike above the hem (round 6 zoom):
-                    // degenerate triangles entirely above the pelvis
+                    // degenerate triangles entirely above the capped waistband
+                    // top (round 7: pelvis+0.005 sawtoothed the cargo top edge)
                     val idx = p.indexList()
                     val b = p.idx.duplicate().order(ByteOrder.LITTLE_ENDIAN)
                     var t = 0
                     while (t + 2 < idx.size) {
                         val a = idx[t]; val bb = idx[t + 1]; val cc = idx[t + 2]
-                        if (pz(a) > pelvisZ + 0.005f && pz(bb) > pelvisZ + 0.005f && pz(cc) > pelvisZ + 0.005f) {
+                        if (pz(a) > pelvisZ + 0.07f && pz(bb) > pelvisZ + 0.07f && pz(cc) > pelvisZ + 0.07f) {
                             if (p.idx32) { b.putInt(t * 4, a); b.putInt((t + 1) * 4, a); b.putInt((t + 2) * 4, a) }
                             else { b.putShort(t * 2, a.toShort()); b.putShort((t + 1) * 2, a.toShort()); b.putShort((t + 2) * 2, a.toShort()) }
                         }
