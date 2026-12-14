@@ -131,60 +131,67 @@ object ClothStyles {
  *  here plus its baked file and textures; no other code changes. Indices in [Look] are 1-based into the
  *  per-slot lists below (0 = the procedural style instead), and entries only ever append, so saved codes
  *  keep their meaning. Record each pack's source and licence in assets/characters/wardrobe/LICENSES.txt. */
-class Garment(val id: String, val label: String, val slot: String, val asset: String)
+class Garment(val id: String, val label: String, val slot: String, val asset: String, val hidden: Boolean = false)
 
 object Wardrobe {
     // Baked from the free Fab MetaHuman clothing packs (tools/characters/fab_export); each garment was
     // modelled on one medium body shape and is fitted to the wearer at load time. Append only.
+    // hidden = kept for saved-look indices but not offered in the picker: solid-render audits
+    // (tools/characters/solid_render.py, every garment x Bruce/Celeste/Walter, tile by tile)
+    // showed casual_f/m, khaos/street01/tank, the four crops, street12/techwear/half_outfit,
+    // crew_tee/sweater, arcj_shorts, jeans_akn/yoga_akn, sneakers_casual, the near-duplicate
+    // "tk" variants, and in round 4 shorts (jagged white trim), jeans_mcf (ragged cropped hem),
+    // tshirt_lng/pushcuf (elbow skin patches) and yoga_full (waistband flap) cannot be made to
+    // look right. 19 garments remain visible (hoodie hidden too: hem-band holes on narrow presets); quality over count.
     val all = listOf(
-        Garment("fab_arcj_shorts", "Shorts ARCJ · Fab", "bottom", "wardrobe/fab_arcj_shorts.chr"),
+        Garment("fab_arcj_shorts", "Shorts ARCJ · Fab", "bottom", "wardrobe/fab_arcj_shorts.chr", hidden = true),
         Garment("fab_boots", "Stivali · Fab", "shoes", "wardrobe/fab_boots.chr"),
         Garment("fab_cargo", "Pantaloni cargo · Fab", "bottom", "wardrobe/fab_cargo.chr"),
-        Garment("fab_casual_f", "Outfit casual donna · Fab", "outfit", "wardrobe/fab_casual_f.chr"),
-        Garment("fab_casual_m", "Outfit casual uomo · Fab", "outfit", "wardrobe/fab_casual_m.chr"),
-        Garment("fab_crew_tee", "T-shirt girocollo · Fab", "top", "wardrobe/fab_crew_tee.chr"),
+        Garment("fab_casual_f", "Outfit casual donna · Fab", "outfit", "wardrobe/fab_casual_f.chr", hidden = true),
+        Garment("fab_casual_m", "Outfit casual uomo · Fab", "outfit", "wardrobe/fab_casual_m.chr", hidden = true),
+        Garment("fab_crew_tee", "T-shirt girocollo · Fab", "top", "wardrobe/fab_crew_tee.chr", hidden = true),
         Garment("fab_crewneck", "Maglietta girocollo · Fab", "top", "wardrobe/fab_crewneck.chr"),
-        Garment("fab_crewneck_tk", "Maglietta girocollo spessa · Fab", "top", "wardrobe/fab_crewneck_tk.chr"),
-        Garment("fab_crop_3q", "Crop 3/4 · Fab", "top", "wardrobe/fab_crop_3q.chr"),
-        Garment("fab_crop_lng", "Crop lungo · Fab", "top", "wardrobe/fab_crop_lng.chr"),
-        Garment("fab_crop_lngcuf", "Crop maniche lunghe · Fab", "top", "wardrobe/fab_crop_lngcuf.chr"),
-        Garment("fab_crop_pushcuf", "Crop manica arricciata · Fab", "top", "wardrobe/fab_crop_pushcuf.chr"),
+        Garment("fab_crewneck_tk", "Maglietta girocollo spessa · Fab", "top", "wardrobe/fab_crewneck_tk.chr", hidden = true),
+        Garment("fab_crop_3q", "Crop 3/4 · Fab", "top", "wardrobe/fab_crop_3q.chr", hidden = true),
+        Garment("fab_crop_lng", "Crop lungo · Fab", "top", "wardrobe/fab_crop_lng.chr", hidden = true),
+        Garment("fab_crop_lngcuf", "Crop maniche lunghe · Fab", "top", "wardrobe/fab_crop_lngcuf.chr", hidden = true),
+        Garment("fab_crop_pushcuf", "Crop manica arricciata · Fab", "top", "wardrobe/fab_crop_pushcuf.chr", hidden = true),
         Garment("fab_flats", "Ballerine · Fab", "shoes", "wardrobe/fab_flats.chr"),
         Garment("fab_flipflops", "Infradito · Fab", "shoes", "wardrobe/fab_flipflops.chr"),
-        Garment("fab_half_outfit", "Maglietta e jeans · Fab", "outfit", "wardrobe/fab_half_outfit.chr"),
+        Garment("fab_half_outfit", "Maglietta e jeans · Fab", "outfit", "wardrobe/fab_half_outfit.chr", hidden = true),
         Garment("fab_hightop", "Sneakers alte · Fab", "shoes", "wardrobe/fab_hightop.chr"),
-        Garment("fab_hoodie", "Felpa con cappuccio · Fab", "top", "wardrobe/fab_hoodie.chr"),
+        Garment("fab_hoodie", "Felpa con cappuccio · Fab", "top", "wardrobe/fab_hoodie.chr", hidden = true),
         Garment("fab_jeans", "Jeans · Fab", "bottom", "wardrobe/fab_jeans.chr"),
-        Garment("fab_jeans_akn", "Jeans AKN · Fab", "bottom", "wardrobe/fab_jeans_akn.chr"),
-        Garment("fab_jeans_mcf", "Jeans MCF · Fab", "bottom", "wardrobe/fab_jeans_mcf.chr"),
+        Garment("fab_jeans_akn", "Jeans AKN · Fab", "bottom", "wardrobe/fab_jeans_akn.chr", hidden = true),
+        Garment("fab_jeans_mcf", "Jeans MCF · Fab", "bottom", "wardrobe/fab_jeans_mcf.chr", hidden = true),
         Garment("fab_jeans_slim", "Jeans slim · Fab", "bottom", "wardrobe/fab_jeans_slim.chr"),
-        Garment("fab_khaos_mdf255", "Outfit Khaos · Fab", "outfit", "wardrobe/fab_khaos_mdf255.chr"),
+        Garment("fab_khaos_mdf255", "Outfit Khaos · Fab", "outfit", "wardrobe/fab_khaos_mdf255.chr", hidden = true),
         Garment("fab_loafers", "Mocassini · Fab", "shoes", "wardrobe/fab_loafers.chr"),
         Garment("fab_oxfords", "Scarpe Oxford · Fab", "shoes", "wardrobe/fab_oxfords.chr"),
         Garment("fab_running", "Scarpe da corsa · Fab", "shoes", "wardrobe/fab_running.chr"),
         Garment("fab_shirt_02", "Camicia 02 · Fab", "top", "wardrobe/fab_shirt_02.chr"),
-        Garment("fab_shirt_03", "Camicia 03 · Fab", "top", "wardrobe/fab_shirt_03.chr"),
-        Garment("fab_shirt_05", "Camicia 05 · Fab", "top", "wardrobe/fab_shirt_05.chr"),
-        Garment("fab_shorts", "Pantaloncini · Fab", "bottom", "wardrobe/fab_shorts.chr"),
-        Garment("fab_sneakers_casual", "Sneakers casual · Fab", "shoes", "wardrobe/fab_sneakers_casual.chr"),
+        Garment("fab_shirt_03", "Camicia 03 · Fab", "top", "wardrobe/fab_shirt_03.chr", hidden = true),  // round 6: hem teeth,
+        Garment("fab_shirt_05", "Camicia 05 · Fab", "top", "wardrobe/fab_shirt_05.chr", hidden = true),  // round 6: cuff-roll tear + blotchy texture
+        Garment("fab_shorts", "Pantaloncini · Fab", "bottom", "wardrobe/fab_shorts.chr", hidden = true),
+        Garment("fab_sneakers_casual", "Sneakers casual · Fab", "shoes", "wardrobe/fab_sneakers_casual.chr", hidden = true),
         Garment("fab_sneakers_custom", "Sneakers custom · Fab", "shoes", "wardrobe/fab_sneakers_custom.chr"),
-        Garment("fab_street01", "Streetwear 01 · Fab", "outfit", "wardrobe/fab_street01.chr"),
-        Garment("fab_street12", "Streetwear 12 · Fab", "outfit", "wardrobe/fab_street12.chr"),
+        Garment("fab_street01", "Streetwear 01 · Fab", "outfit", "wardrobe/fab_street01.chr", hidden = true),
+        Garment("fab_street12", "Streetwear 12 · Fab", "outfit", "wardrobe/fab_street12.chr", hidden = true),
         Garment("fab_street12_shoes", "Scarpe streetwear · Fab", "shoes", "wardrobe/fab_street12_shoes.chr"),
-        Garment("fab_sweater", "Maglione · Fab", "top", "wardrobe/fab_sweater.chr"),
-        Garment("fab_tank_khaos", "Canotta Khaos · Fab", "top", "wardrobe/fab_tank_khaos.chr"),
-        Garment("fab_techwear", "Techwear · Fab", "outfit", "wardrobe/fab_techwear.chr"),
+        Garment("fab_sweater", "Maglione · Fab", "top", "wardrobe/fab_sweater.chr", hidden = true),
+        Garment("fab_tank_khaos", "Canotta Khaos · Fab", "top", "wardrobe/fab_tank_khaos.chr", hidden = true),
+        Garment("fab_techwear", "Techwear · Fab", "outfit", "wardrobe/fab_techwear.chr", hidden = true),
         Garment("fab_techwear_shoes", "Scarpe techwear · Fab", "shoes", "wardrobe/fab_techwear_shoes.chr"),
         Garment("fab_tshirt_3q", "Maglietta 3/4 · Fab", "top", "wardrobe/fab_tshirt_3q.chr"),
-        Garment("fab_tshirt_lng", "Maglietta lunga · Fab", "top", "wardrobe/fab_tshirt_lng.chr"),
+        Garment("fab_tshirt_lng", "Maglietta lunga · Fab", "top", "wardrobe/fab_tshirt_lng.chr", hidden = true),
         Garment("fab_tshirt_lngcuf", "Maglietta maniche lunghe · Fab", "top", "wardrobe/fab_tshirt_lngcuf.chr"),
-        Garment("fab_tshirt_pushcuf", "Maglietta manica arricciata · Fab", "top", "wardrobe/fab_tshirt_pushcuf.chr"),
-        Garment("fab_tshirt_tk_3q", "Maglietta spessa 3/4 · Fab", "top", "wardrobe/fab_tshirt_tk_3q.chr"),
-        Garment("fab_tshirt_tk_lng", "Maglietta spessa manica lunga · Fab", "top", "wardrobe/fab_tshirt_tk_lng.chr"),
-        Garment("fab_tshirt_tk_lngcuf", "Maglietta spessa lunga · Fab", "top", "wardrobe/fab_tshirt_tk_lngcuf.chr"),
-        Garment("fab_tshirt_tk_pushcuf", "Maglietta spessa arricciata · Fab", "top", "wardrobe/fab_tshirt_tk_pushcuf.chr"),
-        Garment("fab_yoga_akn", "Leggings yoga AKN · Fab", "bottom", "wardrobe/fab_yoga_akn.chr"),
-        Garment("fab_yoga_full", "Leggings yoga · Fab", "bottom", "wardrobe/fab_yoga_full.chr"),
+        Garment("fab_tshirt_pushcuf", "Maglietta manica arricciata · Fab", "top", "wardrobe/fab_tshirt_pushcuf.chr", hidden = true),
+        Garment("fab_tshirt_tk_3q", "Maglietta spessa 3/4 · Fab", "top", "wardrobe/fab_tshirt_tk_3q.chr", hidden = true),
+        Garment("fab_tshirt_tk_lng", "Maglietta spessa manica lunga · Fab", "top", "wardrobe/fab_tshirt_tk_lng.chr", hidden = true),
+        Garment("fab_tshirt_tk_lngcuf", "Maglietta spessa lunga · Fab", "top", "wardrobe/fab_tshirt_tk_lngcuf.chr", hidden = true),
+        Garment("fab_tshirt_tk_pushcuf", "Maglietta spessa arricciata · Fab", "top", "wardrobe/fab_tshirt_tk_pushcuf.chr", hidden = true),
+        Garment("fab_yoga_akn", "Leggings yoga AKN · Fab", "bottom", "wardrobe/fab_yoga_akn.chr", hidden = true),
+        Garment("fab_yoga_full", "Leggings yoga · Fab", "bottom", "wardrobe/fab_yoga_full.chr", hidden = true),
     )
     val top get() = all.filter { it.slot == "top" || it.slot == "outfit" }
     val bottom get() = all.filter { it.slot == "bottom" || it.slot == "outfit" }

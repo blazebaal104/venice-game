@@ -210,7 +210,7 @@ class Body:
         region = np.full(len(pos), 'torso', dtype=object)
         arm = (np.abs(x) > 0.24) & (y > 0.78)
         region[arm & (x > 0)] = 'arm_l'; region[arm & (x < 0)] = 'arm_r'
-        leg = (y < 0.92) & (np.abs(x) > 0.04)
+        leg = (y < 0.92) & (np.abs(x) > 0.04) & (np.abs(x) < 0.24)  # cuffs out at |x|>0.24 are arms, not legs
         region[leg & (x > 0)] = 'leg_l'; region[leg & (x < 0)] = 'leg_r'
         dense = np.zeros((len(pos), len(PRESET_JOINTS)))
         for name, (idx_all, tree) in self.groups.items():
