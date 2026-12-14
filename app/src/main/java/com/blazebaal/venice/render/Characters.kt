@@ -136,6 +136,51 @@ class ChrData(val id: String) {
             val j = c.joints.firstOrNull { it.name == joint } ?: return null
             return floatArrayOf(j.rest[12], j.rest[13], j.rest[14])
         }
+
+        /** Arc-length along the PIECEWISE arm axis ua->la->ha (round 8, mirrors
+         *  look_preview.arm_s). The rest elbow sits ~8 cm off the ua->ha chord;
+         *  sleeve centring/extension/weights/hiding on the chord dragged cuffs
+         *  medially/forward off the forearm, so forearm skin emerged BESIDE the
+         *  cuff and hands looked detached (r7 zoom, Bhoom). Returns
+         *  [s, closestX, closestY, closestZ, tangentX, tangentY, tangentZ]. */
+        private fun armS(x: Float, y: Float, z: Float,
+                         ua: FloatArray, la: FloatArray, ha: FloatArray): FloatArray {
+            val d1x = la[0] - ua[0]; val d1y = la[1] - ua[1]; val d1z = la[2] - ua[2]
+            val d2x = ha[0] - la[0]; val d2y = ha[1] - la[1]; val d2z = ha[2] - la[2]
+            val l1 = sqrt(d1x * d1x + d1y * d1y + d1z * d1z).coerceAtLeast(1e-6f)
+            val l2 = sqrt(d2x * d2x + d2y * d2y + d2z * d2z).coerceAtLeast(1e-6f)
+            val t1 = (((x - ua[0]) * d1x + (y - ua[1]) * d1y + (z - ua[2]) * d1z) / (l1 * l1)).coerceIn(0f, 1f)
+            val t2 = (((x - la[0]) * d2x + (y - la[1]) * d2y + (z - la[2]) * d2z) / (l2 * l2)).coerceIn(0f, 1f)
+            val c1x = ua[0] + d1x * t1; val c1y = ua[1] + d1y * t1; val c1z = ua[2] + d1z * t1
+            val c2x = la[0] + d2x * t2; val c2y = la[1] + d2y * t2; val c2z = la[2] + d2z * t2
+            val dist1 = (x - c1x) * (x - c1x) + (y - c1y) * (y - c1y) + (z - c1z) * (z - c1z)
+            val dist2 = (x - c2x) * (x - c2x) + (y - c2y) * (y - c2y) + (z - c2z) * (z - c2z)
+            return if (dist2 < dist1)
+                floatArrayOf(l1 + t2 * l2, c2x, c2y, c2z, d2x / l2, d2y / l2, d2z / l2)
+            else
+                floatArrayOf(t1 * l1, c1x, c1y, c1z, d1x / l1, d1y / l1, d1z / l1)
+        }
+
+        /** Point + tangent on the piecewise arm axis at arc length [s]:
+         *  [x, y, z, tangentX, tangentY, tangentZ]. */
+        private fun armPoint(s: Float, ua: FloatArray, la: FloatArray, ha: FloatArray): FloatArray {
+            val d1x = la[0] - ua[0]; val d1y = la[1] - ua[1]; val d1z = la[2] - ua[2]
+            val d2x = ha[0] - la[0]; val d2y = ha[1] - la[1]; val d2z = ha[2] - la[2]
+            val l1 = sqrt(d1x * d1x + d1y * d1y + d1z * d1z).coerceAtLeast(1e-6f)
+            val l2 = sqrt(d2x * d2x + d2y * d2y + d2z * d2z).coerceAtLeast(1e-6f)
+            return if (s <= l1) {
+                val t = s / l1
+                floatArrayOf(ua[0] + d1x * t, ua[1] + d1y * t, ua[2] + d1z * t, d1x / l1, d1y / l1, d1z / l1)
+            } else {
+                val t = (s - l1) / l2
+                floatArrayOf(la[0] + d2x * t, la[1] + d2y * t, la[2] + d2z * t, d2x / l2, d2y / l2, d2z / l2)
+            }
+        }
+
+        private fun armElbowS(ua: FloatArray, la: FloatArray): Float {
+            val dx = la[0] - ua[0]; val dy = la[1] - ua[1]; val dz = la[2] - ua[2]
+            return sqrt(dx * dx + dy * dy + dz * dz)
+        }
         /** how wide a part is (its vertices' x span), for fitting a borrowed part onto a different body */
         private fun partWidth(p: Part): Float {
             var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE
@@ -489,11 +534,8 @@ class ChrData(val id: String) {
                 val ua = restPos(c, "upperarm$side") ?: continue
                 val la = restPos(c, "lowerarm$side") ?: continue
                 val ha = restPos(c, "hand$side") ?: continue
-                var ax = ha[0] - ua[0]; var ay = ha[1] - ua[1]; var az = ha[2] - ua[2]
-                val al = sqrt(ax * ax + ay * ay + az * az).coerceAtLeast(1e-6f)
-                ax /= al; ay /= al; az /= al
-                fun sOf(x: Float, y: Float, z: Float) = (x - ua[0]) * ax + (y - ua[1]) * ay + (z - ua[2]) * az
-                val sElbow = sOf(la[0], la[1], la[2]); val sWrist = sOf(ha[0], ha[1], ha[2])
+                fun sOf(x: Float, y: Float, z: Float) = armS(x, y, z, ua, la, ha)[0]
+                val sElbow = armElbowS(ua, la); val sWrist = sElbow + armElbowS(la, ha)
                 val ss = ArrayList<Float>()
                 for (v in 0 until p.nVerts) {
                     val jn = c.joints[dominantJoint(p, v)].name
@@ -511,12 +553,13 @@ class ChrData(val id: String) {
                     val jn = c.joints[dominantJoint(p, v)].name
                     if (jn != "upperarm$side" && jn != "lowerarm$side") continue
                     val o = v * 32
-                    val s = sOf(p.verts.getFloat(o), p.verts.getFloat(o + 4), p.verts.getFloat(o + 8))
+                    val a = armS(p.verts.getFloat(o), p.verts.getFloat(o + 4), p.verts.getFloat(o + 8), ua, la, ha)
+                    val s = a[0]
                     if (s <= sElbow) continue
                     val d = (s - sElbow) * (k - 1f)
-                    p.verts.putFloat(o, p.verts.getFloat(o) + ax * d)
-                    p.verts.putFloat(o + 4, p.verts.getFloat(o + 4) + ay * d)
-                    p.verts.putFloat(o + 8, p.verts.getFloat(o + 8) + az * d)
+                    p.verts.putFloat(o, p.verts.getFloat(o) + a[4] * d)
+                    p.verts.putFloat(o + 4, p.verts.getFloat(o + 4) + a[5] * d)
+                    p.verts.putFloat(o + 8, p.verts.getFloat(o + 8) + a[6] * d)
                 }
             }
         }
@@ -686,39 +729,39 @@ class ChrData(val id: String) {
                         val ua = restPos(c, "upperarm$side") ?: continue
                         val la = restPos(c, "lowerarm$side") ?: continue
                         val ha = restPos(c, "hand$side") ?: continue
-                        var ax = ha[0] - ua[0]; var ay = ha[1] - ua[1]; var az = ha[2] - ua[2]
-                        val al = sqrt(ax * ax + ay * ay + az * az).coerceAtLeast(1e-6f)
-                        ax /= al; ay /= al; az /= al
-                        fun sOf(v: Int) = (px(v) - ua[0]) * ax + (py(v) - ua[1]) * ay + (pz(v) - ua[2]) * az
+                        fun sOf(v: Int) = armS(px(v), py(v), pz(v), ua, la, ha)[0]
                         val arm = (0 until p.nVerts).filter {
                             val jn = jname(it); jn == "upperarm$side" || jn == "lowerarm$side"
                         }
                         if (arm.size < 10) continue
                         val ss = arm.map { sOf(it) }.sorted()
                         val sEnd = ss[(ss.size * 0.98f).toInt().coerceIn(0, ss.size - 1)]
-                        val sElbow = (la[0] - ua[0]) * ax + (la[1] - ua[1]) * ay + (la[2] - ua[2]) * az
-                        // extend long cuffs 4 cm over the skin mesh boundary edge
+                        val sElbow = armElbowS(ua, la)
+                        // extend long cuffs 4 cm over the skin mesh boundary edge,
+                        // along the local arm tangent (round 8 piecewise axis)
                         if (sEnd >= sElbow + 0.02f) for (v in arm) {
-                            val ext = ((sOf(v) - (sEnd - 0.08f)) / 0.08f).coerceIn(0f, 1f) * 0.04f
-                            if (ext > 0f) setP(v, px(v) + ax * ext, py(v) + ay * ext, pz(v) + az * ext)
+                            val a = armS(px(v), py(v), pz(v), ua, la, ha)
+                            val ext = ((a[0] - (sEnd - 0.08f)) / 0.08f).coerceIn(0f, 1f) * 0.04f
+                            if (ext > 0f) setP(v, px(v) + a[4] * ext, py(v) + a[5] * ext, pz(v) + a[6] * ext)
                         }
-                        // centre sleeve rings on the arm axis (donor cuffs hang
-                        // medial/back of the forearm, exposing its jagged boundary)
-                        var lo = 0.05f
-                        while (lo < 0.65f) {
-                            val ring = arm.filter { val s = sOf(it); s >= lo && s < lo + 0.04f }
+                        // centre sleeve rings on the PIECEWISE arm axis (round 8:
+                        // the ua->ha chord pulled cuffs off the forearm)
+                        var lo = 0.03f
+                        while (lo < 0.75f) {
+                            val ring = arm.filter { val s = sOf(it); s >= lo && s < lo + 0.03f }
                             if (ring.size >= 6) {
                                 var cxm = 0f; var cym = 0f; var czm = 0f
                                 for (v in ring) { cxm += px(v); cym += py(v); czm += pz(v) }
                                 cxm /= ring.size; cym /= ring.size; czm /= ring.size
-                                var shx = (ua[0] + ax * (lo + 0.02f) - cxm) * 0.75f
-                                var shy = (ua[1] + ay * (lo + 0.02f) - cym) * 0.75f
-                                var shz = (ua[2] + az * (lo + 0.02f) - czm) * 0.75f
-                                val along = shx * ax + shy * ay + shz * az
-                                shx -= ax * along; shy -= ay * along; shz -= az * along
+                                val tc = armPoint(lo + 0.015f, ua, la, ha)
+                                var shx = (tc[0] - cxm) * 0.9f
+                                var shy = (tc[1] - cym) * 0.9f
+                                var shz = (tc[2] - czm) * 0.9f
+                                val along = shx * tc[3] + shy * tc[4] + shz * tc[5]
+                                shx -= tc[3] * along; shy -= tc[4] * along; shz -= tc[5] * along
                                 for (v in ring) setP(v, px(v) + shx, py(v) + shy, pz(v) + shz)
                             }
-                            lo += 0.04f
+                            lo += 0.03f
                         }
                     }
                 }
@@ -799,6 +842,76 @@ class ChrData(val id: String) {
                 }
                 for (v in 0 until p.nVerts) setP(v, px(v) + push[v * 3], py(v) + push[v * 3 + 1], pz(v) + push[v * 3 + 2])
                 if (p.kind != SHOES) smoothBoundary(p, 4, 0.22f, neckZ - 0.12f)  // round 7: 6x0.35 scalloped collar/cuffs
+                if (p.kind == TOP) {
+                    // Round 8 sleeve finish (mirrors look_preview): re-centre rings
+                    // on the piecewise axis after conform, then guarantee sleeve
+                    // radius >= wearer arm radius + 1.2 cm per arc-length bin, so
+                    // forearm skin exits through the cuff centre, not beside it.
+                    for (side in listOf("_l", "_r")) {
+                        val ua = restPos(c, "upperarm$side") ?: continue
+                        val la = restPos(c, "lowerarm$side") ?: continue
+                        val ha = restPos(c, "hand$side") ?: continue
+                        val arm = (0 until p.nVerts).filter {
+                            val jn = jname(it); jn == "upperarm$side" || jn == "lowerarm$side"
+                        }
+                        if (arm.size < 10) continue
+                        fun sOf(v: Int) = armS(px(v), py(v), pz(v), ua, la, ha)[0]
+                        var lo = 0.03f
+                        while (lo < 0.75f) {
+                            val ring = arm.filter { val s = sOf(it); s >= lo && s < lo + 0.03f }
+                            if (ring.size >= 6) {
+                                var cxm = 0f; var cym = 0f; var czm = 0f
+                                for (v in ring) { cxm += px(v); cym += py(v); czm += pz(v) }
+                                cxm /= ring.size; cym /= ring.size; czm /= ring.size
+                                val tc = armPoint(lo + 0.015f, ua, la, ha)
+                                var shx = (tc[0] - cxm) * 0.6f
+                                var shy = (tc[1] - cym) * 0.6f
+                                var shz = (tc[2] - czm) * 0.6f
+                                val along = shx * tc[3] + shy * tc[4] + shz * tc[5]
+                                shx -= tc[3] * along; shy -= tc[4] * along; shz -= tc[5] * along
+                                for (v in ring) setP(v, px(v) + shx, py(v) + shy, pz(v) + shz)
+                            }
+                            lo += 0.03f
+                        }
+                        // wearer arm radius per bin from the body shell
+                        val region = if (side == "_l") REG_ARM_L else REG_ARM_R
+                        val shellIdx = ArrayList<Int>()
+                        for (cell in grids[region].values) shellIdx.addAll(cell)
+                        if (shellIdx.size < 10) continue
+                        val shellS = FloatArray(shellIdx.size)
+                        val shellR = FloatArray(shellIdx.size)
+                        for ((i, bv) in shellIdx.withIndex()) {
+                            val a = armS(pos[bv * 3], pos[bv * 3 + 1], pos[bv * 3 + 2], ua, la, ha)
+                            shellS[i] = a[0]
+                            val dx = pos[bv * 3] - a[1]; val dy = pos[bv * 3 + 1] - a[2]
+                            val dz = pos[bv * 3 + 2] - a[3]
+                            shellR[i] = sqrt(dx * dx + dy * dy + dz * dz)
+                        }
+                        lo = 0.06f
+                        while (lo < 0.75f) {
+                            val radii = ArrayList<Float>()
+                            for (i in shellIdx.indices)
+                                if (shellS[i] >= lo - 0.015f && shellS[i] < lo + 0.045f) radii.add(shellR[i])
+                            val ring = arm.filter { val s = sOf(it); s >= lo && s < lo + 0.03f }
+                            if (radii.size >= 4 && ring.size >= 4) {
+                                radii.sort()
+                                val want = radii[(radii.size * 0.92f).toInt().coerceIn(0, radii.size - 1)] + 0.012f
+                                for (v in ring) {
+                                    val a = armS(px(v), py(v), pz(v), ua, la, ha)
+                                    var rx = px(v) - a[1]; var ry = py(v) - a[2]; var rz = pz(v) - a[3]
+                                    val along = rx * a[4] + ry * a[5] + rz * a[6]
+                                    rx -= a[4] * along; ry -= a[5] * along; rz -= a[6] * along
+                                    val dist = sqrt(rx * rx + ry * ry + rz * rz)
+                                    if (dist > 1e-4f && dist < want) {
+                                        val amt = min(want - dist, 0.035f) * 0.9f / dist
+                                        setP(v, px(v) + rx * amt, py(v) + ry * amt, pz(v) + rz * amt)
+                                    }
+                                }
+                            }
+                            lo += 0.03f
+                        }
+                    }
+                }
                 // pose tears: waistband=spine vs pants=pelvis separated in animation
                 if (p.kind == BOTTOM) {
                     val pelvisIdx = c.joint("pelvis")
@@ -817,15 +930,12 @@ class ChrData(val id: String) {
                     val ha = restPos(c, "hand$side")
                     val iUa = c.joint("upperarm$side"); val iLa = c.joint("lowerarm$side"); val iHa = c.joint("hand$side")
                     if (ua != null && la != null && ha != null && iUa >= 0 && iLa >= 0 && iHa >= 0) {
-                        var ax = ha[0] - ua[0]; var ay = ha[1] - ua[1]; var az = ha[2] - ua[2]
-                        val al = sqrt(ax * ax + ay * ay + az * az).coerceAtLeast(1e-6f)
-                        ax /= al; ay /= al; az /= al
-                        val sEl = (la[0] - ua[0]) * ax + (la[1] - ua[1]) * ay + (la[2] - ua[2]) * az
-                        val sWr = (ha[0] - ua[0]) * ax + (ha[1] - ua[1]) * ay + (ha[2] - ua[2]) * az
+                        val sEl = armElbowS(ua, la)
+                        val sWr = sEl + armElbowS(la, ha)
                         for (v in 0 until p.nVerts) {
                             val jn = jname(v)
                             if (jn != "upperarm$side" && jn != "lowerarm$side" && jn != "hand$side") continue
-                            val s = (px(v) - ua[0]) * ax + (py(v) - ua[1]) * ay + (pz(v) - ua[2]) * az
+                            val s = armS(px(v), py(v), pz(v), ua, la, ha)[0]
                             val wLa = ((s - (sEl - 0.06f)) / 0.12f).coerceIn(0f, 1f)
                             val wHa = ((s - (sWr - 0.02f)) / 0.04f).coerceIn(0f, 1f)
                             val o = v * 32
@@ -990,18 +1100,15 @@ class ChrData(val id: String) {
                     if (g.kind != TOP && g.kind != OUTFIT) continue
                     for (side in listOf("_l", "_r")) {
                         val ua = restPos(c, "upperarm$side") ?: continue
+                        val la = restPos(c, "lowerarm$side") ?: continue
                         val ha = restPos(c, "hand$side") ?: continue
-                        var ax = ha[0] - ua[0]; var ay = ha[1] - ua[1]; var az = ha[2] - ua[2]
-                        val al = sqrt(ax * ax + ay * ay + az * az).coerceAtLeast(1e-6f)
-                        ax /= al; ay /= al; az /= al
                         val ss = ArrayList<Float>()
                         for (v in 0 until g.nVerts) {
                             val jn = c.joints[dominantJoint(g, v)].name
                             if (jn == "upperarm$side" || jn == "lowerarm$side") {
                                 val o = v * 32
-                                ss.add((g.verts.getFloat(o) - ua[0]) * ax +
-                                    (g.verts.getFloat(o + 4) - ua[1]) * ay +
-                                    (g.verts.getFloat(o + 8) - ua[2]) * az)
+                                ss.add(armS(g.verts.getFloat(o), g.verts.getFloat(o + 4),
+                                    g.verts.getFloat(o + 8), ua, la, ha)[0])
                             }
                         }
                         if (ss.size > 10) {
@@ -1040,13 +1147,10 @@ class ChrData(val id: String) {
                     val send = sleeveEnd[side]
                     if (send != null && send > 0f &&
                         (jn.startsWith("upperarm") || jn.startsWith("lowerarm"))) {
-                        val ua = restPos(c, "upperarm$side"); val ha = restPos(c, "hand$side")
-                        if (ua != null && ha != null) {
-                            var ax = ha[0] - ua[0]; var ay = ha[1] - ua[1]; var az = ha[2] - ua[2]
-                            val al = sqrt(ax * ax + ay * ay + az * az).coerceAtLeast(1e-6f)
-                            ax /= al; ay /= al; az /= al
-                            val s = (pos[v * 3] - ua[0]) * ax + (pos[v * 3 + 1] - ua[1]) * ay +
-                                (pos[v * 3 + 2] - ua[2]) * az
+                        val ua = restPos(c, "upperarm$side"); val la = restPos(c, "lowerarm$side")
+                        val ha = restPos(c, "hand$side")
+                        if (ua != null && la != null && ha != null) {
+                            val s = armS(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], ua, la, ha)[0]
                             if (s < send - 0.06f) hidden[v] = true  // wrist bridge: skin continues well into cuff
                         }
                     }
@@ -1061,13 +1165,10 @@ class ChrData(val id: String) {
                     val send2 = sleeveEnd[side]
                     if (send2 != null && send2 > 0f &&
                         (jn.startsWith("upperarm") || jn.startsWith("lowerarm"))) {
-                        val ua = restPos(c, "upperarm$side"); val ha = restPos(c, "hand$side")
-                        if (ua != null && ha != null) {
-                            var ax = ha[0] - ua[0]; var ay = ha[1] - ua[1]; var az = ha[2] - ua[2]
-                            val al = sqrt(ax * ax + ay * ay + az * az).coerceAtLeast(1e-6f)
-                            ax /= al; ay /= al; az /= al
-                            val s = (pos[v * 3] - ua[0]) * ax + (pos[v * 3 + 1] - ua[1]) * ay +
-                                (pos[v * 3 + 2] - ua[2]) * az
+                        val ua = restPos(c, "upperarm$side"); val la = restPos(c, "lowerarm$side")
+                        val ha = restPos(c, "hand$side")
+                        if (ua != null && la != null && ha != null) {
+                            val s = armS(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], ua, la, ha)[0]
                             if (s > send2 - 0.06f) hidden[v] = false
                         }
                     }

@@ -40,10 +40,9 @@ MAGENTA = np.array([255, 0, 255]); GREEN = np.array([0, 200, 0])
 
 def sleeve_end(c, side):
     """Arm-axis parameter of the sleeve hem: skin beyond it is legitimately bare."""
-    from look_preview import rest
+    from look_preview import rest, arm_s
     jn = [n for n, _, _ in c['joints']]
-    ua, ha = rest(c, 'upperarm' + side), rest(c, 'hand' + side)
-    axis = (ha - ua) / np.linalg.norm(ha - ua)
+    ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
     ends = []
     for p in c['parts']:
         if p['kind'] not in (7, 10):
@@ -52,9 +51,9 @@ def sleeve_end(c, side):
         gj = np.array([jn[i] for i in dom])
         sel = np.isin(gj, ['upperarm' + side, 'lowerarm' + side])
         if sel.sum() > 10:
-            s = (p['v']['p'][sel].astype(np.float64) - ua) @ axis
+            s = arm_s(p['v']['p'][sel].astype(np.float64), ua, la, ha)[0]
             ends.append(np.percentile(s, 98))
-    return (max(ends) if ends else 0.0), ua, axis
+    return (max(ends) if ends else 0.0), ua, la, ha
 
 
 def paint(c, shoes):
@@ -78,10 +77,11 @@ def paint(c, shoes):
                 | ((np.array([j.startswith('calf') for j in jn])) & (z < 0.30)) \
                 | (np.isin(jn, ['spine_04', 'clavicle_l', 'clavicle_r']) & (z > neck_z - 0.05))
             # arm skin beyond the sleeve hem is bare arm, not clipping
-            for side, (send, ua, axis) in sleeves.items():
+            for side, (send, ua, la, ha) in sleeves.items():
                 sel = np.isin(jn, ['upperarm' + side, 'lowerarm' + side])
                 if sel.any():
-                    s = (p['v']['p'][sel].astype(np.float64) - ua) @ axis
+                    from look_preview import arm_s
+                    s = arm_s(p['v']['p'][sel].astype(np.float64), ua, la, ha)[0]
                     idx = np.where(sel)[0]
                     legit[idx[s > send - 0.07]] = True  # skin inside cuff opening / wrist bridge
             # ankle/instep above a shoe opening is bare skin; toes (ball, low foot) are not

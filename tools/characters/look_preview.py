@@ -56,6 +56,39 @@ def assemble(preset, top=None, bottom=None, shoes=None):
     return c
 
 
+def arm_s(pos, ua, la, ha):
+    """Arc-length parameter along the PIECEWISE arm axis ua->la->ha (round 8).
+
+    The rest arm is bent: the elbow sits ~8 cm off the ua->ha chord (Walter:
+    la deviates +0.08 in y from the chord). Every sleeve operation that used
+    the chord — ring centring, cuff extension, axis weights, skin hiding —
+    dragged cuffs medially/forward off the forearm, so in pose the forearm
+    skin emerged BESIDE the cuff and hands read as detached (Bhoom, r7 zoom).
+    Returns (s, closest_point_on_axis, tangent) per vertex."""
+    pos = np.atleast_2d(np.asarray(pos, np.float64))
+    ua, la, ha = (np.asarray(v, np.float64) for v in (ua, la, ha))
+    d1, d2 = la - ua, ha - la
+    l1, l2 = np.linalg.norm(d1), np.linalg.norm(d2)
+    t1 = np.clip((pos - ua) @ d1 / (l1 * l1), 0, 1)
+    t2 = np.clip((pos - la) @ d2 / (l2 * l2), 0, 1)
+    c1, c2 = ua + np.outer(t1, d1), la + np.outer(t2, d2)
+    use2 = np.linalg.norm(pos - c2, axis=1) < np.linalg.norm(pos - c1, axis=1)
+    s = np.where(use2, l1 + t2 * l2, t1 * l1)
+    closest = np.where(use2[:, None], c2, c1)
+    tangent = np.where(use2[:, None], d2 / l2, d1 / l1)
+    return s, closest, tangent
+
+
+def arm_point(s, ua, la, ha):
+    """Point + tangent on the piecewise arm axis at arc length s."""
+    ua, la, ha = (np.asarray(v, np.float64) for v in (ua, la, ha))
+    d1, d2 = la - ua, ha - la
+    l1, l2 = np.linalg.norm(d1), np.linalg.norm(d2)
+    if s <= l1:
+        return ua + d1 * (s / l1), d1 / l1
+    return la + d2 * ((s - l1) / l2), d2 / l2
+
+
 def region_of(jname):
     # fingers included (round 6): without them finger verts fell into 'torso' and
     # waistband/chest conform pulled toward the hands
@@ -197,17 +230,17 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                 gj1 = [d['joints'][i][0] for i in p['v']['j'][np.arange(len(pos)), np.argmax(p['v']['w'], axis=1)]]
                 for side in ('_l', '_r'):
                     ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
-                    axis = (ha - ua) / np.linalg.norm(ha - ua)
-                    s_elbow = float((la - ua) @ axis); s_wrist = float((ha - ua) @ axis)
+                    s_elbow = float(np.linalg.norm(la - ua))
+                    s_wrist = s_elbow + float(np.linalg.norm(ha - la))
                     sel = np.isin(gj1, ['upperarm' + side, 'lowerarm' + side])
                     if sel.sum() < 10: continue
-                    s = (pos[sel] - ua) @ axis
+                    s, _, tang = arm_s(pos[sel], ua, la, ha)
                     s_end = np.percentile(s, 98)
                     if s_end > s_elbow + 0.03 and s_end < s_wrist - 0.02:
                         k = (s_wrist - 0.02 - s_elbow) / (s_end - s_elbow)
                         idxs = np.where(sel)[0]
                         stretch = s > s_elbow
-                        pos[idxs[stretch]] += np.outer((s[stretch] - s_elbow) * (k - 1), axis)
+                        pos[idxs[stretch]] += tang[stretch] * ((s[stretch] - s_elbow) * (k - 1))[:, None]
             if p['kind'] == BOTTOM:
                 # Waistband height cap (round 7): donor waistbands reach pelvis+0.15
                 # and the old upward front-panel stretch pushed the fly panel in
@@ -222,35 +255,34 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                 # (jagged forearm top edge below the cuff, Walter round 6)
                 gj0 = np.array([d['joints'][i][0] for i in p['v']['j'][np.arange(len(pos)), np.argmax(p['v']['w'], axis=1)]])
                 for side in ('_l', '_r'):
-                    ua, ha = rest(c, 'upperarm' + side), rest(c, 'hand' + side)
-                    axis = (ha - ua) / np.linalg.norm(ha - ua)
+                    ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
                     sel = np.isin(gj0, ['upperarm' + side, 'lowerarm' + side])
                     if sel.sum() < 10: continue
-                    s = (pos[sel] - ua) @ axis
+                    s, _, tang = arm_s(pos[sel], ua, la, ha)
                     send = np.percentile(s, 98)
-                    la = rest(c, 'lowerarm' + side)
-                    if send < float((la - ua) @ axis) + 0.02: continue
+                    if send < float(np.linalg.norm(la - ua)) + 0.02: continue
                     idxs = np.where(sel)[0]
                     ext = np.clip((s - (send - 0.08)) / 0.08, 0, 1) * 0.04
-                    pos[idxs] += np.outer(ext, axis)
+                    pos[idxs] += tang * ext[:, None]
             if p['kind'] == TOP:
-                # centre sleeve rings on the arm axis (donor cuffs hang medial/back
-                # of the forearm, exposing its jagged skin boundary, Walter r6)
+                # centre sleeve rings on the PIECEWISE arm axis (round 8: centring
+                # on the ua->ha chord pulled cuffs ~6 cm medial/forward of the
+                # forearm — elbow is 8 cm off-chord — so forearm skin emerged
+                # beside the cuff and hands looked detached in the r7 zoom)
                 gj0 = np.array([d['joints'][i][0] for i in p['v']['j'][np.arange(len(pos)), np.argmax(p['v']['w'], axis=1)]])
                 for side in ('_l', '_r'):
                     ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
-                    axis = (ha - ua) / np.linalg.norm(ha - ua)
                     sel = np.isin(gj0, ['upperarm' + side, 'lowerarm' + side])
                     if sel.sum() < 10: continue
                     idxs = np.where(sel)[0]
-                    s = (pos[idxs] - ua) @ axis
-                    for lo in np.arange(0.05, 0.65, 0.04):
-                        ring = (s >= lo) & (s < lo + 0.04)
+                    s, _, _ = arm_s(pos[idxs], ua, la, ha)
+                    for lo in np.arange(0.03, 0.75, 0.03):
+                        ring = (s >= lo) & (s < lo + 0.03)
                         if ring.sum() < 6: continue
                         cent = pos[idxs[ring]].mean(axis=0)
-                        target_c = ua + axis * (lo + 0.02)
-                        shift = (target_c - cent) * 0.75
-                        shift -= axis * (shift @ axis)
+                        target_c, tang = arm_point(lo + 0.015, ua, la, ha)
+                        shift = (target_c - cent) * 0.9
+                        shift -= tang * (shift @ tang)
                         pos[idxs[ring]] += shift
             # conform TWO-WAY (round 6): push out to a clearance shell AND pull in
             # toward it. Push-only left Celeste in enormous pants that looked like
@@ -351,6 +383,45 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                         np.add.at(acc, be[:, 1], pos[be[:, 0]]); np.add.at(cnt, be[:, 1], 1)
                         near = cnt > 0
                         pos[near] += (acc[near] / cnt[near, None] - pos[near]) * bf[near, None]
+            if p['kind'] == TOP:
+                # Round 8 sleeve finish: conform/boundary smoothing can still leave
+                # the sleeve tube off-axis or skin-tight at the hem (crewneck skin
+                # slits at the short-sleeve edge). Re-centre rings on the piecewise
+                # axis, then guarantee sleeve radius >= wearer arm radius + 1.2 cm
+                # per arc-length bin, so forearm skin exits through the cuff centre.
+                gj3 = np.array(gjnt)
+                for side in ('_l', '_r'):
+                    ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
+                    sel = np.isin(gj3, ['upperarm' + side, 'lowerarm' + side])
+                    if sel.sum() < 10: continue
+                    idxs = np.where(sel)[0]
+                    s, _, _ = arm_s(pos[idxs], ua, la, ha)
+                    for lo in np.arange(0.03, 0.75, 0.03):
+                        ring = (s >= lo) & (s < lo + 0.03)
+                        if ring.sum() < 6: continue
+                        cent = pos[idxs[ring]].mean(axis=0)
+                        target_c, tang = arm_point(lo + 0.015, ua, la, ha)
+                        shift = (target_c - cent) * 0.6
+                        shift -= tang * (shift @ tang)
+                        pos[idxs[ring]] += shift
+                    # wearer arm radius per bin from the body shell
+                    arm_shell = spos[sreg == ('arm' + side)]
+                    if len(arm_shell) < 10: continue
+                    ss, sclose, _ = arm_s(arm_shell, ua, la, ha)
+                    srad = np.linalg.norm(arm_shell - sclose, axis=1)
+                    s, close, tang = arm_s(pos[idxs], ua, la, ha)
+                    radial = pos[idxs] - close
+                    radial -= tang * np.einsum('ij,ij->i', radial, tang)[:, None]
+                    dist = np.linalg.norm(radial, axis=1)
+                    for lo in np.arange(0.06, 0.75, 0.03):
+                        ring = (s >= lo) & (s < lo + 0.03)
+                        shell_ring = (ss >= lo - 0.015) & (ss < lo + 0.045)
+                        if ring.sum() < 4 or shell_ring.sum() < 4: continue
+                        want = np.percentile(srad[shell_ring], 92) + 0.012
+                        grow = ring & (dist < want) & (dist > 1e-4)
+                        if grow.any():
+                            push_amt = np.minimum(want - dist[grow], 0.035) * 0.9
+                            pos[idxs[grow]] += radial[grow] / dist[grow, None] * push_amt[:, None]
             # pose tears (round 6 "strappi"): shells weighted to different joints
             # (waistband=spine vs pants=pelvis, cuff roll=lowerarm vs sleeve=
             # upperarm) separate in animation. Pin the waist to the pelvis and
@@ -367,11 +438,11 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             gj2 = np.array(gjnt)
             for side in ('_l', '_r'):
                 ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
-                axis = (ha - ua) / np.linalg.norm(ha - ua)
-                s_el = float((la - ua) @ axis); s_wr = float((ha - ua) @ axis)
+                s_el = float(np.linalg.norm(la - ua))
+                s_wr = s_el + float(np.linalg.norm(ha - la))
                 sel = np.isin(gj2, ['upperarm' + side, 'lowerarm' + side, 'hand' + side])
                 if sel.sum() > 10 and 'upperarm' + side in jidx:
-                    s = (pos[sel] - ua) @ axis
+                    s, _, _ = arm_s(pos[sel], ua, la, ha)
                     w_la = np.clip((s - (s_el - 0.06)) / 0.12, 0, 1)
                     w_ha = np.clip((s - (s_wr - 0.02)) / 0.04, 0, 1)
                     idxs = np.where(sel)[0]
@@ -582,17 +653,16 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             bot_parts = [q for q in cover_parts if q['kind'] in (BOTTOM, OUTFIT)]
             if top_parts:
                 for side in ('_l', '_r'):
-                    ua, ha = rest(c, 'upperarm' + side), rest(c, 'hand' + side)
-                    axis = (ha - ua) / np.linalg.norm(ha - ua)
+                    ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
                     send = 0.0
                     for q in top_parts:
                         qj = [c['joints'][i][0] for i in q['v']['j'][np.arange(len(q['v'])), np.argmax(q['v']['w'], axis=1)]]
                         sel = np.isin(qj, ['upperarm' + side, 'lowerarm' + side])
                         if sel.sum() > 10:
-                            send = max(send, np.percentile((q['v']['p'][sel].astype(np.float64) - ua) @ axis, 98))
+                            send = max(send, np.percentile(arm_s(q['v']['p'][sel].astype(np.float64), ua, la, ha)[0], 98))
                     sel = np.isin(jnames, ['upperarm' + side, 'lowerarm' + side])
                     if sel.any() and send > 0:
-                        s = (spos2[sel] - ua) @ axis
+                        s, _, _ = arm_s(spos2[sel], ua, la, ha)
                         idxs = np.where(sel)[0]
                         hidden[idxs[s < send - 0.06]] = True  # wrist bridge: skin continues well into cuff
                 if skin_part['kind'] == 1:
@@ -607,17 +677,16 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             hidden[leg2 & (spos2[:, 2] < 0.15)] = False
             if top_parts:
                 for side in ('_l', '_r'):
-                    ua, ha = rest(c, 'upperarm' + side), rest(c, 'hand' + side)
-                    axis = (ha - ua) / np.linalg.norm(ha - ua)
+                    ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
                     send = 0.0
                     for q in top_parts:
                         qj = [c['joints'][i][0] for i in q['v']['j'][np.arange(len(q['v'])), np.argmax(q['v']['w'], axis=1)]]
                         sel = np.isin(qj, ['upperarm' + side, 'lowerarm' + side])
                         if sel.sum() > 10:
-                            send = max(send, np.percentile((q['v']['p'][sel].astype(np.float64) - ua) @ axis, 98))
+                            send = max(send, np.percentile(arm_s(q['v']['p'][sel].astype(np.float64), ua, la, ha)[0], 98))
                     sel = np.isin(jnames, ['upperarm' + side, 'lowerarm' + side])
                     if sel.any() and send > 0:
-                        sv = (spos2[sel] - ua) @ axis
+                        sv, _, _ = arm_s(spos2[sel], ua, la, ha)
                         idxs = np.where(sel)[0]
                         hidden[idxs[sv > send - 0.06]] = False
             # closed shoes: hide the whole foot, else toes poke through the toe box on
