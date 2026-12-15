@@ -853,10 +853,14 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             # neck_01 only, and the kept ring is bounded below: protecting
             # spine_04/clavicle too kept chest triangles that poked through
             # the top as skin patches (first r11 attempt, Bruce/Walter/Aoi)
-            protect = (spos2[:, 2] > neck[2] - 0.02) & (np.abs(spos2[:, 0]) < 0.09) & \
+            # tee tops only: hoodie/shirt/jacket collars cover the neck
+            # themselves, and protecting there poked skin specks through
+            # them (clip_audit magenta, round 11 detector run)
+            tee_top = top in ('fab_crewneck', 'fab_tshirt_3q', 'fab_tshirt_lngcuf')
+            protect = tee_top & (spos2[:, 2] > neck[2]) & (np.abs(spos2[:, 0]) < 0.055) & \
                 (jnames == 'neck_01')
             hidden[protect] = False
-            ring_ok = (spos2[:, 2] > neck[2] - 0.04) & (np.abs(spos2[:, 0]) < 0.08)
+            ring_ok = (spos2[:, 2] > neck[2] - 0.015) & (np.abs(spos2[:, 0]) < 0.05)
             tri = skin_part['idx'].reshape(-1, 3)
             # No erosion (round 5): eroding left the specks clip_audit counts. The
             # region-full hidden set ends under garment hems/cuffs, which cover the edge.

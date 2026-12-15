@@ -343,10 +343,13 @@ class ChrData(val id: String) {
                     shoeGarment.id !in listOf("fab_flipflops", "fab_flats")
                 smoothBoundary(skinBody)
                 c.parts.firstOrNull { it.kind == SKIN_FACE }?.let { smoothBoundary(it) }
-                hideCoveredSkin(c, skinBody, worn, neck?.get(2) ?: 1.5f, hideFeet = closedShoe)
+                val teeTop = topGarment?.id in listOf("fab_crewneck", "fab_tshirt_3q", "fab_tshirt_lngcuf")
+                hideCoveredSkin(c, skinBody, worn, neck?.get(2) ?: 1.5f, hideFeet = closedShoe, teeTop = teeTop)
                 // the face part extends over neck/upper chest/shoulders: unhidden, it put a
                 // skin trapezoid through every top's chest
-                c.parts.firstOrNull { it.kind == SKIN_FACE }?.let { hideCoveredSkin(c, it, worn, neck?.get(2) ?: 1.5f) }
+                c.parts.firstOrNull { it.kind == SKIN_FACE }?.let {
+                    hideCoveredSkin(c, it, worn, neck?.get(2) ?: 1.5f, teeTop = teeTop)
+                }
             }
             // ---- generated geometry for the procedural styles that need some
             if (shoeGarment == null && look.shoeStyle != ClothStyles.SHOE_NONE) makeShoes(c, look.shoeStyle)?.let { c.parts.add(it) }
@@ -1222,7 +1225,7 @@ class ChrData(val id: String) {
          *  head/neck_02 verts are protected (its spine_04/clavicle chest/shoulder verts
          *  must hide). Mirrors tools/characters/look_preview.assemble_fixed. */
         fun hideCoveredSkin(c: ChrData, skin: Part, garments: List<Part>, neckZ: Float, minZ: Float = -1f,
-                            hideFeet: Boolean = false) {
+                            hideFeet: Boolean = false, teeTop: Boolean = false) {
             // garment triangles, gridded by centroid
             val cell = 0.10f
             fun key(x: Float, y: Float, z: Float): Long {
@@ -1338,9 +1341,11 @@ class ChrData(val id: String) {
                 // neck_01 only, bounded ring: protecting spine_04/clavicle too
                 // kept chest triangles that poked through the top as skin
                 // patches on broad presets (first r11 attempt)
-                protect[v] = pos[v * 3 + 2] > neckZ - 0.02f && abs(pos[v * 3]) < 0.09f &&
+                // tee tops only: hoodie/shirt/jacket collars cover the neck
+                // themselves; protecting there poked skin specks through them
+                protect[v] = teeTop && pos[v * 3 + 2] > neckZ && abs(pos[v * 3]) < 0.055f &&
                     jn == "neck_01"
-                ringOk[v] = pos[v * 3 + 2] > neckZ - 0.04f && abs(pos[v * 3]) < 0.08f
+                ringOk[v] = pos[v * 3 + 2] > neckZ - 0.015f && abs(pos[v * 3]) < 0.05f
                 if ("hand" in jn || "thumb" in jn || "index" in jn || "middle" in jn ||
                     "ring" in jn || "pinky" in jn) continue
                 if (skin.kind == SKIN_FACE && (jn == "head" || jn == "neck_02")) continue
