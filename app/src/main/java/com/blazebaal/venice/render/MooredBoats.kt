@@ -105,29 +105,11 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         -1.75f, 0.92f, 0.92f, 0.89f, -1.7f, 0.03f, 0.03f, 0.03f, -1.95f, 0.01f, 0.02f, 0.02f)
     /** the hull ladder's fenders hung over the side */
     @Volatile var playerFenders = false
-    private var playerHull: Mesh? = null; private var playerHullTried = false
+    /** the materials of hull_taxi as modelled (code, r, g, b) that take the six colours above (the shader swaps them:
+     *  no second copy of the 18 MB hull in memory) */
+    private val recolorFrom = floatArrayOf(-1.65f, 0.9f, 0.9f, 0.87f, -1.85f, 0.56f, 0.22f, 0.07f, -1.85f, 0.6f, 0.24f, 0.08f,
+        -1.75f, 0.92f, 0.92f, 0.89f, -1.7f, 0.03f, 0.03f, 0.03f, -1.95f, 0.01f, 0.02f, 0.02f)
     private var fenderKit: Mesh? = null; private var fenderTried = false
-    private fun playerHullMesh(): Mesh? {
-        if (playerHullTried) return playerHull
-        playerHullTried = true
-        val d = readPart("hull_taxi") ?: return null
-        // (code, r, g, b) as modelled -> the slot key colour the shader swaps for uPaint[slot]
-        val from = arrayOf(floatArrayOf(-1.65f, 0.9f, 0.9f, 0.87f), floatArrayOf(-1.85f, 0.56f, 0.22f, 0.07f), floatArrayOf(-1.85f, 0.6f, 0.24f, 0.08f),
-            floatArrayOf(-1.75f, 0.92f, 0.92f, 0.89f), floatArrayOf(-1.7f, 0.03f, 0.03f, 0.03f), floatArrayOf(-1.95f, 0.01f, 0.02f, 0.02f))
-        val key = arrayOf(floatArrayOf(1f, 0f, 1f), floatArrayOf(0f, 1f, 1f), floatArrayOf(1f, 1f, 0f), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f))
-        var i = 0
-        while (i + 11 < d.size) {
-            for (k in from.indices) {
-                val f = from[k]
-                if (abs(d[i + 8] - f[0]) < 0.02f && abs(d[i + 9] - f[1]) < 0.007f && abs(d[i + 10] - f[2]) < 0.007f && abs(d[i + 11] - f[3]) < 0.007f) {
-                    d[i + 8] = -1.5f; d[i + 9] = key[k][0]; d[i + 10] = key[k][1]; d[i + 11] = key[k][2]; break
-                }
-            }
-            i += STRIDE
-        }
-        playerHull = Mesh(d)
-        return playerHull
-    }
     private fun fenders(): Mesh? {
         if (fenderTried) return fenderKit
         fenderTried = true
@@ -150,11 +132,12 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         p.f("uPaintOn", 1f)
         p.mat4("uModel", model)
         glUniform1f(p.loc("uDither"), 0f)
-        val ph = playerHullMesh()
-        if (ph != null) { glUniform4fv(p.loc("uPaint"), 6, playerPaint, 0); ph.draw() }
+        // the hull with its six upgradable materials recoloured, then the kit with the variant's own paints
+        glUniform4fv(p.loc("uPaint"), 6, playerPaint, 0); glUniform4fv(p.loc("uRecolorFrom"), 6, recolorFrom, 0); p.f("uRecolor", 1f)
+        hullFor(v.model).full?.draw()
+        p.f("uRecolor", 0f)
         for (i in 0 until 24) paint[i] = v.paint[i]
         glUniform4fv(p.loc("uPaint"), 6, paint, 0)
-        if (ph == null) hullFor(v.model).full?.draw()
         movingKit(v)?.draw()
         if (playerFenders) fenders()?.draw()
         p.f("uPaintOn", 0f)

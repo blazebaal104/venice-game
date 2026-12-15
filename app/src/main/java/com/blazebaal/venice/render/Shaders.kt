@@ -281,6 +281,7 @@ in highp vec3 vW; in vec3 vN; in highp vec2 vUv; in highp vec4 vA;
 uniform mediump sampler2D uAtlas; uniform mediump sampler2D uSign; uniform highp vec4 uSignRect;
 uniform highp float uFadeDist;
 uniform float uPaintOn; uniform vec4 uPaint[6];
+uniform float uRecolor; uniform vec4 uRecolorFrom[6];     // the player's taxi: these modelled materials take uPaint[i]
 uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
 out vec4 o;
 void main() {
@@ -305,6 +306,9 @@ void main() {
         else if (all(lessThan(abs(c - vec3(1.0, 0.0, 0.0)), vec3(0.002)))) slot = 4;
         else if (all(lessThan(abs(c - vec3(0.0, 1.0, 0.0)), vec3(0.002)))) slot = 5;
         if (slot >= 0) A = uPaint[slot];
+        else if (uRecolor > 0.5) {
+            for (int i = 0; i < 6; i++) if (abs(vA.x - uRecolorFrom[i].x) < 0.02 && all(lessThan(abs(vA.yzw - uRecolorFrom[i].yzw), vec3(0.007)))) { A = uPaint[i]; break; }
+        }
     }
     float m = A.x;
     vec3 alb;
@@ -402,6 +406,7 @@ in vec3 vW; in vec3 vN; in vec2 vUv; in vec4 vA;
 uniform sampler2D uAtlas; uniform sampler2D uSign; uniform vec4 uSignRect;
 uniform float uFadeDist;     // > 0: dissolve out (dithered) towards this distance - vegetation and close-up detail
 uniform float uPaintOn; uniform vec4 uPaint[6];
+uniform float uRecolor; uniform vec4 uRecolorFrom[6];     // the player's taxi: these modelled materials take uPaint[i]
 uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
 // the player's boat's damage, per pixel: up to 8 marks in the boat's own coordinates (uDentInv: world -> boat).
 // uDent: centre xyz, crumple radius; uDentB: depth, seed, scratch length, scratch direction (+1 / -1 along x)
@@ -431,6 +436,9 @@ void main() {
         else if (all(lessThan(abs(c - vec3(1.0, 0.0, 0.0)), vec3(0.002)))) slot = 4;
         else if (all(lessThan(abs(c - vec3(0.0, 1.0, 0.0)), vec3(0.002)))) slot = 5;
         if (slot >= 0) A = uPaint[slot];
+        else if (uRecolor > 0.5) {
+            for (int i = 0; i < 6; i++) if (abs(vA.x - uRecolorFrom[i].x) < 0.02 && all(lessThan(abs(vA.yzw - uRecolorFrom[i].yzw), vec3(0.007)))) { A = uPaint[i]; break; }
+        }
     }
     float m = A.x;
     vec3 alb; float rough; float f0 = 0.04;
