@@ -74,6 +74,11 @@ class Poser(private val d: ChrData) {
     /** each finger's curl last frame (by its first joint) */
     private val fingerBest = HashMap<Int, Float>()
     val ok: Boolean
+    /** the bind pose's heights (model space, metres): pelvis, ankles; and how far apart the feet stand */
+    val restPelvisZ get() = rp[pelvis * 3 + 2]
+    val restFootZ get() = rp[legs[0].c * 3 + 2]
+    val restFootX get() = abs(rp[legs[0].c * 3])
+    val restHeadZ get() = rp[head * 3 + 2]
     /** posed, model space (before the height scale) */
     val headPos = FloatArray(3)
     /** the direction the face looks, model space */

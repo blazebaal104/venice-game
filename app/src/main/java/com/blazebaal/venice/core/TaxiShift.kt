@@ -17,6 +17,9 @@ import java.util.Random
 import kotlin.math.*
 
 class CallPoint(val x: Float, val y: Float, val nx: Float, val ny: Float, val kind: Int, val name: String) {
+    /** the middle of the area where the boat must be to moor: out on the water in front of the quay */
+    val cx get() = x + nx * 8f
+    val cy get() = y + ny * 8f
     companion object {
         fun parse(lines: List<String>): List<CallPoint> = lines.mapNotNull { l ->
             if (l.isBlank() || l.startsWith("#")) return@mapNotNull null
@@ -60,7 +63,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     class Auto(val x: Float, val y: Float, val h: Float)
 
     companion object {
-        const val REACH = 48f          // m from the point at which ORMEGGIA appears
+        const val REACH = 26f          // m from the area's middle (the beacon's ring) at which ORMEGGIA appears
         const val MOOR_V = 6f          // m/s: not faster than this to moor
         const val SOLE = 0.25f; const val DECK = 0.8f; const val QUAY = 1.1f
         /** seats: the benches along both sides of the cabin (boat frame) */
@@ -85,6 +88,8 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     var rideSeconds = 0f; private set
     var resultFare = 0f; private set; var resultTip = 0f; private set; var resultStars = 0f; private set; var resultMethod = ""; private set
     var earnedToday = 0f; private set
+    /** the player's own character preset: nobody who boards ever looks like it */
+    var avoidPreset = ""
     var ridesToday = 0; private set
 
     private val rnd = Random(seed)
@@ -175,6 +180,8 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     /** a random person who is not the player: a preset with its face blended with two others, random clothes */
     private fun randomLook(): Look {
         var l = Look.random(rnd)
+        var tries = 0
+        while (l.preset == avoidPreset && tries++ < 20) l = Look.random(rnd)
         // the player's own look never comes up: nobody gets in who is the player's double
         if (l.faceMix < 0.15f && l.metahuman()) l = l.copy(faceMix = 0.3f + rnd.nextFloat() * 0.5f)
         return l
@@ -289,7 +296,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     private fun finalRating() = currentRating()
 
     private fun moorHint(x: Float, y: Float, v: Float, p: CallPoint): String {
-        val d = hypot(p.x - x, p.y - y)
+        val d = hypot(p.cx - x, p.cy - y)
         if (d > REACH) return "Avvicinati al punto"
         if (abs(v) > MOOR_V) return "Rallenta per ormeggiare"
         // the way in: the water between the boat and the spot off the quay must be clear

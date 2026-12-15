@@ -9,6 +9,7 @@ import android.opengl.GLES30.*
 import android.opengl.GLSurfaceView
 import com.blazebaal.venice.audio.Audio
 import com.blazebaal.venice.core.*
+import com.blazebaal.venice.jobs.Jobs
 import com.blazebaal.venice.live.Weather
 import com.blazebaal.venice.ui.Screen
 import com.blazebaal.venice.ui.Events
@@ -1638,6 +1639,107 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         m = Mat4.mul(m, Mat4.translation(px, 0f, 0f)); m = Mat4.mul(m, Mat4.rotY(-visPitch)); m = Mat4.mul(m, Mat4.translation(-px, 0f, 0f))
         return m
     }
+
+    // ---- the taxi shift (core/TaxiShift is the logic; here: the calls of the world, the boat taken over while mooring,
+    // the beacon, the people and the visible upgrades)
+    private var shift: TaxiShift? = null
+    private val beacon = Beacon()
+    private val passengers by lazy { Passengers(ctx) }
+    private val taxiYellow = floatArrayOf(1.0f, 0.62f, 0.05f)
+    private var taxiWpFor: CallPoint? = null; private var taxiWpPhase = TaxiShift.Phase.OFF
+    private val taxiMode get() = shift?.on == true
+    private var taxiGlass: Mesh? = null
+
+    private fun taxiShift(): TaxiShift? {
+        shift?.let { return it }
+        return try {
+            val pts = CallPoint.parse(ctx.assets.open("taxi_points.txt").bufferedReader().readLines())
+            val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() })
+            TaxiShift(world, pts, places, System.nanoTime()).also { shift = it }
+        } catch (e: Throwable) { android.util.Log.e("Venice", "taxi shift", e); null }
+    }
+
+    private fun taxiTick(dt: Float) {
+        val req = GameState.taxiRequest
+        if (req != 0) {
+            GameState.taxiRequest = 0
+            if (req == 1 && !wrecked()) {
+                taxiShift()?.let { sh ->
+                    sh.avoidPreset = try { Look.decode(Settings.character)?.preset ?: "" } catch (e: Exception) { "" }
+                    passengers.clear(); sh.start(boat.x, boat.y, npcHour)
+                    Controls.cameraMode = if (Controls.cameraMode == 2) 0 else Controls.cameraMode
+                    Events.post("TURNO TAXI INIZIATO", Events.GOOD, "segui il punto giallo", cooldownMs = 0)
+                }
+            } else if (req == 2) { shift?.stop(); passengers.clear(); GameState.clearWaypoint(); taxiWpFor = null; taxiWpPhase = TaxiShift.Phase.OFF; Events.post("TURNO TERMINATO", Events.INFO, "", cooldownMs = 0) }
+        }
+        val sh = shift
+        GameState.taxiOn = sh?.on == true
+        if (sh == null || !sh.on) { GameState.taxiPhase = 0; GameState.moorCan = false; return }
+        // the taxi's top speed is what has been paid for (68 km/h, +1 per upgrade)
+        val cap = Jobs.topSpeedKmh() / 3.6f
+        if (abs(boat.surge) > cap) boat.surge = cap * sign(boat.surge)
+        val evs = sh.update(dt, boat.x, boat.y, boat.heading, boat.surge, boat.yawRate, boat.impact, npcHour, Jobs.payMultiplier())
+        // the boat is carried while mooring and held while the people get on or off
+        sh.auto?.let { a ->
+            boat.x = a.x; boat.y = a.y; boat.heading = a.h
+            boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f; boat.contact = 0
+        }
+        for (e in evs) when (e) {
+            is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis() }
+            is TaxiShift.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, "", cooldownMs = 0)
+            is TaxiShift.Ev.Knock -> Events.post(if (e.half >= 3) "URTO FORTE: -1,5 STELLE" else if (e.half == 2) "URTO: -1 STELLA" else "URTO LIEVE", Events.WARN, "il cliente se ne accorge", cooldownMs = 800)
+            is TaxiShift.Ev.Paid -> {
+                Jobs.earn(e.fare + e.tip, e.stars.roundToInt())
+                GameState.taxiResult = "%.2f|%.2f|%.1f|%s|%s".format(java.util.Locale.ROOT, e.fare, e.tip, e.stars, e.method, e.line)
+                GameState.taxiResultAt = System.currentTimeMillis()
+                Events.post("CORSA PAGATA  € %.2f".format(java.util.Locale.ITALY, e.fare + e.tip), Events.GOOD, "${"★".repeat(e.stars.toInt())}${if (e.stars % 1f > 0.4f) "½" else ""}  ·  ${e.method}", cooldownMs = 0)
+            }
+        }
+        GameState.taxiPhase = when (sh.phase) { TaxiShift.Phase.TO_PICKUP -> 1; TaxiShift.Phase.MOOR_IN -> 2; TaxiShift.Phase.BOARD -> 3; TaxiShift.Phase.RIDE -> 4; TaxiShift.Phase.MOOR_OUT -> 5; TaxiShift.Phase.ALIGHT -> 6; TaxiShift.Phase.RESULT -> 7; else -> 0 }
+        GameState.moorCan = sh.canMoor; GameState.moorHint = sh.moorHint; GameState.taxiStars = sh.rating; GameState.taxiDest = sh.destName
+        GameState.taxiEarned = sh.earnedToday; GameState.taxiRides = sh.ridesToday
+        if (GameState.moorRequest) { GameState.moorRequest = false; if (sh.moor(boat.x, boat.y, boat.heading)) { GameState.clearWaypoint(); taxiWpFor = null } }
+        // the navigator follows the job: the call point on the way there, the destination with the people aboard
+        val target = sh.moorTarget
+        if ((target !== taxiWpFor || sh.phase != taxiWpPhase) && target != null && (sh.phase == TaxiShift.Phase.TO_PICKUP || sh.phase == TaxiShift.Phase.RIDE)) {
+            taxiWpFor = target; taxiWpPhase = sh.phase
+            GameState.wpX = target.cx; GameState.wpY = target.cy
+            GameState.wpName = if (sh.phase == TaxiShift.Phase.TO_PICKUP) "Cliente · ${target.name}" else sh.destName
+            GameState.planHook?.invoke(target.cx, target.cy)
+        }
+        if (sh.phase == TaxiShift.Phase.RESULT || sh.phase == TaxiShift.Phase.OFF) { taxiWpFor = null }
+        passengers.update(sh, dt, boat.time)
+    }
+    private fun wrecked() = wreckT >= 0f
+
+    /** the taxi in the main pass: hull and kit (darker wood), the visible fit-out, the people's props */
+    private fun drawTaxiMine(reflection: Boolean) {
+        val mb = moored ?: return
+        mb.drawPlayer(generic, boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
+        generic.mat4("uModel", mb.playerModel)
+        glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
+        generic.f("uPaintOn", 0f)
+        TaxiRig.stage(TaxiRig.stageOf()).draw()
+        TaxiRig.roofSign().draw()
+        if (!reflection) for (it in passengers.items) { generic.mat4("uModel", it.model); it.mesh.draw() }
+    }
+    private val tintP by lazy { try { Program(Shaders.TINT_VS, Shaders.TINT_FS, "tint") } catch (e: Throwable) { null } }
+    /** after the people are drawn: the darkened glass (blended over them) */
+    private fun drawTaxiGlass(vp: FloatArray) {
+        if (TaxiRig.stageOf() < 3) return
+        val mb = moored ?: return; val p = tintP ?: return
+        val g = taxiGlass ?: TaxiRig.glass().also { taxiGlass = it }
+        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
+        p.use(); p.mat4("uVP", vp); p.mat4("uModel", mb.playerModel); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ)
+        g.draw()
+        glDepthMask(true); glDisable(GL_BLEND)
+    }
+    /** the beacon where the shift wants the boat (the call, or the drop-off), and the lamps lit inside */
+    private fun drawTaxiBeacon(vp: FloatArray) {
+        val sh = shift ?: return
+        val b = sh.beacon ?: return
+        beacon.draw(vp, camX, camY, camZ, b.cx, b.cy, time, taxiYellow, if (sh.phase == TaxiShift.Phase.TO_PICKUP || sh.phase == TaxiShift.Phase.RIDE) 1f else 0.45f)
+    }
     // ---- the player's character at the helm (render/Driver.kt)
     private var driver: Driver? = null
     private var driverBroken = false
@@ -1798,7 +1900,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             tripTime += sdt
             val ox = boat.x; val oy = boat.y
             boat.marsh = world.marsh(boat.x, boat.y)
-            if (!wrecked) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
+            if (!wrecked && shift?.auto == null) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
             // the hurt engine smokes from under its cover (or what's left of it)
             if (damage.hits >= 2 && !wrecked) {
                 val bmm = boatModel(); val e = objToWorld(bmm, -0.32f, 0f, if (damage.cowlLost) 0.6f else 1.0f)
@@ -1820,6 +1922,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             weed(sdt)
             advanceRipple(sdt)
             navigate(sdt)
+            taxiTick(sdt)
             if (boat.splash > 1.5f) Audio.event(Audio.EV_SPLASH, boat.splash)
             distance += hypot(boat.x - ox, boat.y - oy)
             fx.update(sdt, boat, if (Controls.engineOn) thr else 0f)
@@ -2010,13 +2113,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         sc.bind()
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawOpaque(vp, ident, -1000f, drawDist, bm, false)
-        if (!exploded && !driverBroken) driver?.let { d ->
+        if (!exploded && !driverBroken && !taxiMode) driver?.let { d ->
             if (d.ready) try {
                 val k = lowK()
                 d.draw(vp, Controls.cameraMode == 2, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
             } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true }
             resetState()
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
+        }
+        if (taxiMode && !exploded) {
+            val k = lowK()
+            passengers.draw(vp, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
+            resetState()
+            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
+            drawTaxiGlass(vp)
         }
         if (!driverBroken && remotes.isNotEmpty()) {
             try { drawRemoteDrivers(vp, dt) } catch (e: Throwable) { android.util.Log.e("Venice", "remote drivers", e); driverBroken = true }
@@ -2033,6 +2143,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(5)
         if (Bench.on("fx")) { drawTrails(vp); drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
         drawNavLights(vp)
+        drawTaxiBeacon(vp)
         drawBlast(vp)
         if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVecInto(windScratch); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
         sc.dropDepth()
@@ -2242,7 +2353,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }
         if (!reflection) Bench.cat(10)
-        if (!exploded) {
+        if (!exploded && taxiMode) drawTaxiMine(reflection)
+        else if (!exploded) {
             generic.mat4("uModel", bm)
             // trim up = the outboard swings up (about -3 deg trimmed in to +20 deg trimmed out)
             glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + Controls.trimPct / 100f * 0.4f, 1f)

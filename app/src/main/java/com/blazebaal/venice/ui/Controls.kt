@@ -126,6 +126,22 @@ object GameState {
     fun hasWaypoint() = !wpX.isNaN()
     /** set by the renderer: plans the route to a pin right now, even while the game is frozen behind a page (the map) */
     @Volatile var planHook: ((Float, Float) -> Unit)? = null
+    // ---- the taxi shift (render/GameRenderer.taxiTick writes, the HUD and the Lavori page read / ask)
+    /** the page asks: 1 = start the shift, 2 = end it */
+    @Volatile var taxiRequest = 0
+    @Volatile var taxiOn = false
+    /** 0 off, 1 going to the call, 2 mooring in, 3 boarding, 4 riding, 5 mooring out, 6 getting off, 7 paid */
+    @Volatile var taxiPhase = 0
+    @Volatile var moorRequest = false
+    @Volatile var moorCan = false
+    @Volatile var moorHint = ""
+    @Volatile var taxiStars = 5f
+    @Volatile var taxiDest = ""
+    @Volatile var taxiSay = ""; @Volatile var taxiSayWho = ""; @Volatile var taxiSayAt = 0L
+    @Volatile var taxiEarned = 0f; @Volatile var taxiRides = 0
+    /** the last fare, shown on the result card: fare, tip, stars, method, comment; the time it came */
+    @Volatile var taxiResult: String = ""; @Volatile var taxiResultAt = 0L
+    @Volatile var taxiPlayerPreset = ""
     fun clearWaypoint() { wpX = Float.NaN; wpY = Float.NaN; wpName = ""; route = null; routeDraw = null }
     /** the navigator's route along the canals (x0, y0, x1, y1...), where to steer now, and the distance left on it */
     @Volatile var route: FloatArray? = null

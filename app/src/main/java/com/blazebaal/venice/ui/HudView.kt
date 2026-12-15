@@ -4,6 +4,7 @@
 // engine and trim controls (right), analog steering pad or arrows (bottom left).
 package com.blazebaal.venice.ui
 
+import com.blazebaal.venice.jobs.Jobs
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.*
@@ -73,6 +74,63 @@ class HudView(ctx: Context) : View(ctx) {
     private fun padRect() = RectF(margin, height - margin - 86 * s, margin + 250 * s, height - margin)
     private fun leftArrow() = RectF(margin + 4 * s, height - margin - 72 * s, margin + 76 * s, height - margin)
     private fun rightArrow() = RectF(margin + 88 * s, height - margin - 72 * s, margin + 160 * s, height - margin)
+    /** ORMEGGIA, bottom centre, while a taxi call or drop-off is in reach */
+    private fun moorRect(): RectF { val w = 190 * s; val h = 58 * s; return RectF(width / 2f - w / 2, height - margin - h - 14 * s, width / 2f + w / 2, height - margin - 14 * s) }
+    private val taxiYellow = Color.rgb(255, 199, 44)
+    private fun drawTaxiHud() {
+        if (!GameState.taxiOn) return
+        val c = ink.c; val ph = GameState.taxiPhase
+        // top centre: the fare's state - stars so far, the place, and what this shift has made
+        val w = 250 * s; val r = RectF(width / 2f - w / 2, margin + 62 * s, width / 2f + w / 2, margin + 112 * s)
+        ink.glass(r, 14 * s)
+        ink.label("TAXI", r.left + 14 * s, r.top + 17 * s, 9.5f, taxiYellow, spacing = 0.14f)
+        val stars = GameState.taxiStars
+        val st = "★".repeat(stars.toInt()) + (if (stars % 1f > 0.4f) "½" else "")
+        if (ph == 4 || ph == 5) ink.label(st, r.right - 14 * s, r.top + 18 * s, 13f, taxiYellow, Paint.Align.RIGHT)
+        val line = when (ph) { 1 -> "In arrivo dal cliente"; 2, 3 -> "Ormeggio e salita"; 4 -> GameState.taxiDest; 5 -> "Ormeggio"; 6 -> "Scendono"; else -> "Prossima chiamata…" }
+        ink.label(line.uppercase().take(26), r.left + 14 * s, r.top + 38 * s, 14f, Theme.TEXT, face = Theme.black)
+        ink.label(Jobs.money((GameState.taxiEarned * 100).toLong()), r.right - 14 * s, r.top + 38 * s, 12f, Theme.TEXT_DIM, Paint.Align.RIGHT)
+        // the button, or what is missing for it
+        if (ph == 1 || ph == 4) {
+            if (GameState.moorCan) {
+                val b = moorRect(); ink.glass(b, 18 * s, taxiYellow)
+                ink.label("ORMEGGIA", b.centerX(), b.centerY() + 6 * s, 20f, Color.rgb(30, 22, 4), Paint.Align.CENTER, Theme.black, 0.1f)
+            } else if (GameState.moorHint.isNotEmpty() && GameState.moorHint != "Avvicinati al punto" && GameState.moorHint != "Avvicinati alla destinazione") {
+                ink.label(GameState.moorHint.uppercase(), width / 2f, height - margin - 30 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f)
+            }
+        }
+        // what the passengers say (6 s)
+        val age = System.currentTimeMillis() - GameState.taxiSayAt
+        if (GameState.taxiSay.isNotEmpty() && age < 7000L) {
+            val a = (1f - ((age - 5800f) / 1200f).coerceIn(0f, 1f))
+            val txt = GameState.taxiSay
+            val bw = min(width - 2 * margin, 460 * s); val bh = 62 * s
+            val b = RectF(width / 2f - bw / 2, height * 0.40f, width / 2f + bw / 2, height * 0.40f + bh)
+            ink.glass(b, 16 * s)
+            ink.label(GameState.taxiSayWho.uppercase(), b.left + 14 * s, b.top + 17 * s, 9.5f, taxiYellow.let { Color.argb((a * 255).toInt(), Color.red(it), Color.green(it), Color.blue(it)) }, spacing = 0.12f)
+            // wrapped on two lines at most
+            val words = txt.split(' '); var l1 = ""; var l2 = ""
+            for (wd in words) { if ((l1 + " " + wd).length <= 44 && l2.isEmpty()) l1 = (l1 + " " + wd).trim() else l2 = (l2 + " " + wd).trim() }
+            val col = Color.argb((a * 255).toInt(), 255, 255, 255)
+            ink.label(l1, b.left + 14 * s, b.top + 37 * s, 13.5f, col)
+            if (l2.isNotEmpty()) ink.label(l2, b.left + 14 * s, b.top + 54 * s, 13.5f, col)
+        }
+        // the result of the ride (10 s)
+        val ra = System.currentTimeMillis() - GameState.taxiResultAt
+        if (GameState.taxiResult.isNotEmpty() && ra < 9000L) {
+            val p = GameState.taxiResult.split('|')
+            if (p.size >= 5) {
+                val bw = 270 * s; val bh = 104 * s
+                val b = RectF(width / 2f - bw / 2, height * 0.5f - bh / 2, width / 2f + bw / 2, height * 0.5f + bh / 2)
+                ink.glass(b, 18 * s)
+                val stv = p[2].replace(',', '.').toFloatOrNull() ?: 5f
+                ink.label("CORSA COMPLETATA", b.centerX(), b.top + 22 * s, 10.5f, taxiYellow, Paint.Align.CENTER, spacing = 0.14f)
+                ink.label("★".repeat(stv.toInt()) + (if (stv % 1f > 0.4f) "½" else ""), b.centerX(), b.top + 50 * s, 22f, taxiYellow, Paint.Align.CENTER)
+                ink.label("TARIFFA € ${p[0]}   MANCIA € ${p[1]}", b.centerX(), b.top + 72 * s, 12.5f, Theme.TEXT, Paint.Align.CENTER)
+                ink.label(p[3].uppercase(), b.centerX(), b.top + 90 * s, 10f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.08f)
+            }
+        }
+    }
     private fun hit(p: PointF, x: Float, y: Float) = hypot(x - p.x, y - p.y) < 26 * s
 
     // ---------------------------------------------------------------- input
@@ -94,6 +152,7 @@ class HudView(ctx: Context) : View(ctx) {
                     Settings.steerMode == 0 && padRect().contains(x, y) -> { padId = id; setPad(x) }
                     Settings.steerMode == 1 && leftArrow().contains(x, y) -> { leftId = id; Controls.leftHeld = true }
                     Settings.steerMode == 1 && rightArrow().contains(x, y) -> { rightId = id; Controls.rightHeld = true }
+                    GameState.taxiOn && GameState.moorCan && (GameState.taxiPhase == 1 || GameState.taxiPhase == 4) && moorRect().contains(x, y) -> { GameState.moorRequest = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     mapRect().contains(x, y) -> { Controls.screen = Screen.MAP; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(pauseBtn(), x, y) -> { Controls.screen = Screen.PAUSE; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(jobsBtn(), x, y) -> { Controls.screen = Screen.JOBS; haptic(); com.blazebaal.venice.audio.Audio.ui() }
@@ -503,6 +562,7 @@ class HudView(ctx: Context) : View(ctx) {
 
     /** Event texts: big coloured words that fade + slide in, hold, and fade out. No boxes. */
     private fun drawEvents() {
+        drawTaxiHud()
         val now = System.currentTimeMillis()
         val (cur, out, outT0) = Events.snapshot(now)
         if (cur == null && out == null) return

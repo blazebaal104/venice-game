@@ -435,13 +435,17 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             "CORSE" to "${Jobs.rides}",
             "VOTO MEDIO" to (if (Jobs.rides == 0) "—" else String.format("%.1f ★", Jobs.averageStars()).replace('.', ',')),
         )
-        val rh = min(40 * dp, (card.height() - 76 * dp) / rows.size)
+        val rh = min(40 * dp, (card.height() - 76 * dp - 66 * dp) / rows.size)
         for ((i, rw) in rows.withIndex()) {
             val y = card.top + 70 * dp + i * rh
             ink.stroke.color = Theme.EDGE; ink.stroke.strokeWidth = 1 * dp; c.drawLine(card.left + 16 * dp, y, card.right - 16 * dp, y, ink.stroke)
             ink.label(rw.first, card.left + 18 * dp, y + rh * 0.42f, 9.5f, Theme.TEXT_DIM, spacing = 0.1f)
             ink.label(rw.second, card.left + 18 * dp, y + rh * 0.82f, 14f, Theme.TEXT, face = Theme.black)
         }
+        // the shift: starts the calls (the boat becomes the taxi), or ends them
+        val sb = RectF(card.left + 14 * dp, card.bottom - 58 * dp, card.right - 14 * dp, card.bottom - 12 * dp)
+        if (!GameState.taxiOn) { if (gui.button(sb, "INIZIA TURNO", 1, "play", "Il taxi ti chiama")) { GameState.taxiRequest = 1; open(Screen.NONE) } }
+        else if (gui.button(sb, "FINISCI TURNO", 2, null, "${GameState.taxiRides} corse · € ${String.format("%.2f", GameState.taxiEarned).replace('.', ',')}")) { GameState.taxiRequest = 2; open(Screen.NONE) }
         // ---- upgrades
         val ux = card.right + 14 * dp
         ink.label("MIGLIORIE", ux + 4 * dp, top + 14 * dp, 11f, Theme.YELLOW, spacing = 0.15f)
