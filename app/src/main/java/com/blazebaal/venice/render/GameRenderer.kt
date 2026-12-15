@@ -1725,14 +1725,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f
         }
         for (e in evs) when (e) {
-            is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis(); com.blazebaal.venice.ui.Events.post("\uD83D\uDCAC  " + e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0L, life = 3600L) }
+            is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis(); com.blazebaal.venice.ui.Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0L, life = (2600L + e.text.length * 45L).coerceAtMost(5200L), speech = true) }
             is TaxiShift.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, "", cooldownMs = 0)
             is TaxiShift.Ev.Knock -> Events.post(if (e.half >= 3) "URTO FORTE: -1,5 STELLE" else if (e.half == 2) "URTO: -1 STELLA" else "URTO LIEVE", Events.WARN, "il cliente se ne accorge", cooldownMs = 800)
             is TaxiShift.Ev.Paid -> {
                 Jobs.earn(e.fare + e.tip, e.stars.roundToInt())
                 GameState.taxiResult = "%.2f|%.2f|%.1f|%s|%s".format(java.util.Locale.ROOT, e.fare, e.tip, e.stars, e.method, e.line)
                 GameState.taxiResultAt = System.currentTimeMillis()
-                Events.post("CORSA PAGATA  € %.2f".format(java.util.Locale.ITALY, e.fare + e.tip), Events.GOOD, "${"★".repeat(e.stars.toInt())}${if (e.stars % 1f > 0.4f) "½" else ""}  ·  ${e.method}", cooldownMs = 0)
+                // the card at the top right shows the stars and the money; what the passenger says as they go is a line
+                if (e.line.isNotEmpty()) Events.post(e.line, android.graphics.Color.WHITE, sh.arch?.label ?: "Cliente", cooldownMs = 0L, life = 3600L, speech = true)
             }
         }
         GameState.taxiPhase = when (sh.phase) { TaxiShift.Phase.TO_PICKUP -> 1; TaxiShift.Phase.MOOR_IN -> 2; TaxiShift.Phase.BOARD -> 3; TaxiShift.Phase.RIDE -> 4; TaxiShift.Phase.MOOR_OUT -> 5; TaxiShift.Phase.ALIGHT -> 6; TaxiShift.Phase.RESULT -> 7; else -> 0 }
