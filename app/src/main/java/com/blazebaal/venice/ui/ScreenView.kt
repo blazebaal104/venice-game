@@ -382,6 +382,52 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
 
     private fun compass(deg: Float): String = arrayOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")[(((deg % 360f) + 360f + 22.5f) / 45f).toInt() % 8]
 
+    // ================================================================ PAGE LAYOUT (every menu page)
+    // The same frame everywhere: night-navy backdrop, the title on the left of the top bar with the wallet and a cyan
+    // "Fine" on the right; a column of categories on the left (each its own colour), the open one's page on the right
+    // under a big coloured banner. Each column scrolls on its own, only under the finger that started on it.
+    private val colL = RectF(); private val colR = RectF()
+    private var leftScroll = 0f; private var leftH = 0f
+    private var pageT0 = 0L
+    /** 0..1 since the page opened: banners and cards slide in with it */
+    private fun pageK(): Float = ((System.nanoTime() - pageT0) / 1e6f / 320f).coerceIn(0f, 1f)
+
+    /** draws the frame; false when "Fine" was tapped (the page should return at once) */
+    private fun frame(title: String, done: String = "Fine", wallet: Boolean = true, backdropAlpha: Int = 245, onDone: () -> Unit): Boolean {
+        ink.backdrop(W, H, backdropAlpha)
+        if (gui.topBar(title, W, m, done, wallet)) { onDone(); return false }
+        val top = m + 50 * dp
+        val lw = min(250 * dp, W * 0.30f)
+        colL.set(m, top, m + lw, H - m); colR.set(m + lw + 14 * dp, top, W - m, H - m)
+        return true
+    }
+
+    /** the left column: [n] rows of [rowH], scrolled on its own; calls [row] with each row's rect */
+    private fun leftList(n: Int, rowH: Float, d: Float, row: (Int, RectF) -> Unit) {
+        val gap = 8 * dp
+        leftH = n * (rowH + gap) - gap
+        if (gui.startedIn(colL)) leftScroll = (leftScroll + d).coerceIn(min(0f, colL.height() - leftH), 0f)
+        else if (leftH <= colL.height()) leftScroll = 0f
+        val sv = c.save(); c.clipRect(colL.left - 4 * dp, colL.top - 4 * dp, colL.right + 4 * dp, colL.bottom + 4 * dp)
+        for (i in 0 until n) {
+            val y = colL.top + leftScroll + i * (rowH + gap)
+            if (y + rowH < colL.top - 4 * dp || y > colL.bottom) continue
+            // each row slides in a moment after the one above it
+            val k = ((pageK() * 1.6f - i * 0.08f)).coerceIn(0f, 1f); val e = 1f - (1f - k) * (1f - k)
+            row(i, RectF(colL.left - (1f - e) * 18 * dp, y, colL.right - (1f - e) * 18 * dp, y + rowH))
+        }
+        c.restoreToCount(sv)
+    }
+
+    /** text that always fits: shrunk down to a floor, then cut with an ellipsis, never into the next thing */
+    private fun fitLabel(t: String, x: Float, y: Float, maxW: Float, size: Float, color: Int, face: android.graphics.Typeface = Theme.condensed, spacing: Float = 0f) {
+        var sz = size
+        while (sz > 9.5f && ink.width(t, sz, face, spacing) > maxW) sz -= 0.5f
+        var s2 = t
+        while (s2.length > 3 && ink.width(s2, sz, face, spacing) > maxW) s2 = s2.dropLast(2).trimEnd() + "…"
+        ink.label(s2, x, y, sz, color, face = face, spacing = spacing)
+    }
+
     // ================================================================ JOBS
     // A list of jobs as big coloured cards across the whole screen (three fit; one job for now: the taxi, in taxi
     // yellow), each with its own vehicle live in 3D on the left - your taxi as it is, fit-out, colours, you at the
