@@ -37,6 +37,7 @@ class MainActivity : Activity(), GameActions {
         Reports.install(this)          // crashes are saved, shown on the next launch's menu and (if allowed) sent
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Settings.load(this)
+        com.blazebaal.venice.core.Jobs.load(this)
         Bench.init(this, intent)
         // the self-test's last part (tools/selftest/run.sh): does a crash get reported
         if (intent?.getBooleanExtra("bench_crash", false) == true) throw IllegalStateException("self-test crash, on purpose")
@@ -104,7 +105,7 @@ class MainActivity : Activity(), GameActions {
                 if (SelfTest.on && Controls.screen == Screen.PAUSE && hasWindowFocus()) screens.open(Screen.NONE)
                 // the player's performance test ends as soon as they open a page
                 if (Bench.phone && Controls.screen != Screen.NONE) glView.queueEvent { Bench.stopPhone() }
-                val overlay = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE
+                val overlay = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE || Controls.screen == Screen.JOBS
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 if (overlay != lastOverlay) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
                 if (glView.renderMode != want) glView.renderMode = want

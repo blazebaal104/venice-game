@@ -69,6 +69,7 @@ class HudView(ctx: Context) : View(ctx) {
     private fun trimDown() = PointF(sideX(), height - margin - 58 * s)
     private fun pauseBtn() = PointF(width - margin - 23 * s, margin + 23 * s)
     private fun camBtn() = PointF(width - margin - 23 * s - 54 * s, margin + 23 * s)
+    private fun jobsBtn() = PointF(width - margin - 23 * s - 108 * s, margin + 23 * s)
     private fun padRect() = RectF(margin, height - margin - 86 * s, margin + 250 * s, height - margin)
     private fun leftArrow() = RectF(margin + 4 * s, height - margin - 72 * s, margin + 76 * s, height - margin)
     private fun rightArrow() = RectF(margin + 88 * s, height - margin - 72 * s, margin + 160 * s, height - margin)
@@ -95,6 +96,7 @@ class HudView(ctx: Context) : View(ctx) {
                     Settings.steerMode == 1 && rightArrow().contains(x, y) -> { rightId = id; Controls.rightHeld = true }
                     mapRect().contains(x, y) -> { Controls.screen = Screen.MAP; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(pauseBtn(), x, y) -> { Controls.screen = Screen.PAUSE; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    hit(jobsBtn(), x, y) -> { Controls.screen = Screen.JOBS; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(camBtn(), x, y) -> { Controls.cameraMode = (Controls.cameraMode + 1) % 3; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(engineBtn(), x, y) -> { Controls.engineOn = !Controls.engineOn; if (!Controls.engineOn) Controls.lever = 0f; haptic() }
                     hit(trimUp(), x, y) -> { trimId = id; trimDir = 1; trimHoldStart = System.currentTimeMillis(); trimAcc = 0f; stepTrim(1); haptic() }
@@ -462,7 +464,7 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     private fun drawTopRight() {
-        for ((p, ic) in listOf(pauseBtn() to "pause", camBtn() to "camera")) { ink.glassCircle(p.x, p.y, 22 * s); ink.icon(ic, p.x, p.y) }
+        for ((p, ic) in listOf(pauseBtn() to "pause", camBtn() to "camera", jobsBtn() to "jobs")) { ink.glassCircle(p.x, p.y, 22 * s); ink.icon(ic, p.x, p.y) }
         val r = RectF(width - margin - 150 * s, margin + 54 * s, width - margin, margin + 100 * s)
         ink.glass(r, 14 * s)
         ink.label("DISTANZA", r.left + 14 * s, r.top + 17 * s, 9.5f, Theme.TEXT_DIM, spacing = 0.12f)

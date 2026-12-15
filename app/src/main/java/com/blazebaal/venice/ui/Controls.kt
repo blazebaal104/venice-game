@@ -5,7 +5,7 @@ import android.content.Context
 import kotlin.math.*
 
 /** Which full-screen page is showing over the game (NONE = playing). */
-enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER }
+enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS }
 
 object Controls {
     // touch: throttle lever (stays where you leave it, like a real one: -1 full reverse .. 0 neutral .. 1 full ahead)
@@ -124,6 +124,8 @@ object GameState {
     @Volatile var wpX = Float.NaN; @Volatile var wpY = Float.NaN
     @Volatile var wpName = ""
     fun hasWaypoint() = !wpX.isNaN()
+    /** set by the renderer: plans the route to a pin right now, even while the game is frozen behind a page (the map) */
+    @Volatile var planHook: ((Float, Float) -> Unit)? = null
     fun clearWaypoint() { wpX = Float.NaN; wpY = Float.NaN; wpName = ""; route = null; routeDraw = null }
     /** the navigator's route along the canals (x0, y0, x1, y1...), where to steer now, and the distance left on it */
     @Volatile var route: FloatArray? = null

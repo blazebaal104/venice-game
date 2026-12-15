@@ -1462,7 +1462,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- frozen background while a page is open: the last frame, blurred, and no more rendering
     private var frozen = false; private var frzTex = 0; private var frzW = 0; private var frzH = 0
     private fun playingOnline() = Settings.online && net?.online == true
-    private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE
+    private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE || Controls.screen == Screen.JOBS
 
     /** copies the frame just drawn, blurs it (quarter resolution, 3 widening passes) and shows it darkened */
     private fun freezeFrame() {
@@ -2399,6 +2399,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         GameState.routeDraw = drawLine(r, best, t, bd, ::ahead)
     }
     @Volatile private var planFails = 0
+
+    /** The route to a pin chosen on the map is planned at once, while the game is still frozen behind the map page
+     *  (navigate() only runs while the game does): the yellow line is there the moment you press NAVIGA. */
+    private fun planFromMap(wx: Float, wy: Float) {
+        plannedX = wx; plannedY = wy; replanT = 2.5f; routeSeg = 0; GameState.route = null; GameState.routeDraw = null
+        val sx = boat.x; val sy = boat.y
+        navExec.execute {
+            val r = try { planner.plan(sx, sy, wx, wy, 1f) } catch (e: Throwable) { null } ?: floatArrayOf(sx, sy, wx, wy)
+            if (GameState.wpX == wx && GameState.wpY == wy) {
+                val s = smoothRoute(r)
+                var len = 0f; for (i in 0 until s.size / 2 - 1) len += hypot(s[i * 2 + 2] - s[i * 2], s[i * 2 + 3] - s[i * 2 + 1])
+                GameState.routeLeft = len; GameState.route = s; GameState.routeDraw = s; routeSeg = 0; planFails = 0
+            }
+        }
+    }
+    init { GameState.planHook = { x, y -> planFromMap(x, y) } }
 
     /** the line the maps show: it starts under the boat's arrow, leaves along the bow and joins the route some way
      *  ahead (further the more off the route the boat is) with a smooth curve, then follows the route to the pin */
