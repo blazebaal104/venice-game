@@ -116,8 +116,8 @@ class HudView(ctx: Context) : View(ctx) {
         if (GameState.taxiSay.isNotEmpty() && age < 7000L) {
             val a = (1f - ((age - 5800f) / 1200f).coerceIn(0f, 1f))
             val txt = GameState.taxiSay
-            val bw = min(width - 2 * margin, 460 * s); val bh = 62 * s
-            val b = RectF(width / 2f - bw / 2, height * 0.40f, width / 2f + bw / 2, height * 0.40f + bh)
+            val bw = min(width - 2 * margin, 380 * s); val bh = 58 * s
+            val b = RectF(width / 2f - bw / 2, height - margin - 96 * s - bh, width / 2f + bw / 2, height - margin - 96 * s)
             ink.glass(b, 16 * s)
             ink.label(GameState.taxiSayWho.uppercase(), b.left + 14 * s, b.top + 17 * s, 9.5f, taxiYellow.let { Color.argb((a * 255).toInt(), Color.red(it), Color.green(it), Color.blue(it)) }, spacing = 0.12f)
             // wrapped on two lines at most
@@ -133,7 +133,7 @@ class HudView(ctx: Context) : View(ctx) {
             val p = GameState.taxiResult.split('|')
             if (p.size >= 5) {
                 val bw = 270 * s; val bh = 104 * s
-                val b = RectF(width / 2f - bw / 2, height * 0.5f - bh / 2, width / 2f + bw / 2, height * 0.5f + bh / 2)
+                val b = RectF(width / 2f - bw / 2, margin + 132 * s, width / 2f + bw / 2, margin + 132 * s + bh)
                 ink.glass(b, 18 * s)
                 val stv = p[2].replace(',', '.').toFloatOrNull() ?: 5f
                 ink.label("CORSA COMPLETATA", b.centerX(), b.top + 22 * s, 10.5f, taxiYellow, Paint.Align.CENTER, spacing = 0.14f)
