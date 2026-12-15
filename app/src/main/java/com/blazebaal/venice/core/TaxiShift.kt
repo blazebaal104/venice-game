@@ -1,0 +1,433 @@
+// A taxi shift, start to finish, as pure logic (no drawing, no Android): where the next call is, the people waiting,
+// mooring alongside, getting in and out on foot, the ride with its star rating, the fare and the tip.
+//
+//   TO_PICKUP  a call point is picked among the ~500 of assets/taxi_points.txt (quay edges on open water and ACTV
+//              landing stages, found by tools/taxi) and shown as a beacon; the group stands there.
+//   MOOR_IN    within reach of the point the ORMEGGIA button appears; the boat is then taken to lie along the quay
+//              (a short eased move: it never ends up in the paving), and the ropes go on.
+//   BOARD      each person walks from the quay over the stern deck into the cabin and sits (paths in boat and world
+//              frames); a pram goes in with its pusher. Then they say where to, and the navigator is set to it.
+//   RIDE       a rating starts at 5 stars and loses half stars for knocks (by how hard), for taking longer than the
+//              person allows (a late businesswoman allows little) and for wild turning at speed.
+//   MOOR_OUT   ORMEGGIA again at the drop-off (the call point nearest to the place they asked for), they get out.
+//   RESULT     fare + tip (rating, how well off they are, the upgrades) go to the wallet; a new call comes.
+package com.blazebaal.venice.core
+
+import java.util.Random
+import kotlin.math.*
+
+class CallPoint(val x: Float, val y: Float, val nx: Float, val ny: Float, val kind: Int, val name: String) {
+    companion object {
+        fun parse(lines: List<String>): List<CallPoint> = lines.mapNotNull { l ->
+            if (l.isBlank() || l.startsWith("#")) return@mapNotNull null
+            val t = l.split(' ', limit = 6); if (t.size < 6) return@mapNotNull null
+            try { CallPoint(t[0].toFloat(), t[1].toFloat(), t[2].toFloat(), t[3].toFloat(), t[4].toInt(), t[5].trim()) } catch (e: NumberFormatException) { null }
+        }
+    }
+}
+
+class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>, private val places: List<Destinations.Place>, seed: Long = 11L) {
+    enum class Phase { OFF, TO_PICKUP, MOOR_IN, BOARD, RIDE, MOOR_OUT, ALIGHT, RESULT }
+    enum class Anim { STAND, WALK, SIT, PHOTO, WAVE }
+
+    /** a step of a person's walk, in the world's frame or the boat's (x forward, y to port, z up from the water) */
+    class Wp(val boat: Boolean, val x: Float, val y: Float, val z: Float, val speed: Float, val pause: Float = 0f, val anim: Anim = Anim.STAND)
+
+    /** one person of the group, as the renderer needs them (position in the world, z up from the water) */
+    class Member(val spec: TaxiTalk.Spec, val look: Look, val scale: Float, val seat: Int) {
+        var x = 0f; var y = 0f; var z = 1.1f; var yaw = 0f
+        var anim = Anim.STAND
+        /** the walking cycle, in steps (one per stride); the renderer swings the legs by it */
+        var gait = 0f
+        var sitSide = 1f
+        /** gone from view (walked away): not drawn */
+        var gone = false
+        internal val route = ArrayList<Wp>()
+        internal var wait = 0f; internal var pause = 0f
+        val walking get() = route.isNotEmpty()
+    }
+    /** the pram: where it is and which way, and whether the baby is in it */
+    class Pram { var x = 0f; var y = 0f; var z = 1.1f; var yaw = 0f; var shown = false }
+
+    sealed class Ev {
+        class Say(val who: String, val text: String) : Ev()
+        class Info(val text: String, val good: Boolean = true) : Ev()
+        class Knock(val half: Int) : Ev()
+        class Paid(val fare: Float, val tip: Float, val stars: Float, val method: String, val line: String) : Ev()
+    }
+
+    /** where the boat is told to be while mooring (the game moves it there) */
+    class Auto(val x: Float, val y: Float, val h: Float)
+
+    companion object {
+        const val REACH = 48f          // m from the point at which ORMEGGIA appears
+        const val MOOR_V = 6f          // m/s: not faster than this to moor
+        const val SOLE = 0.25f; const val DECK = 0.8f; const val QUAY = 1.1f
+        /** seats: the benches along both sides of the cabin (boat frame) */
+        val SEATS = arrayOf(floatArrayOf(-2.7f, 0.62f), floatArrayOf(-1.7f, 0.62f), floatArrayOf(-0.7f, 0.62f),
+            floatArrayOf(-2.7f, -0.62f), floatArrayOf(-1.7f, -0.62f), floatArrayOf(-0.7f, -0.62f))
+        const val SEAT_Z = 0.71f
+        const val STERN_X = -4.2f; const val DOOR_X = -3.3f
+        const val HALF_BEAM = 1.28f
+    }
+
+    var phase = Phase.OFF; private set
+    var group: List<Member> = emptyList(); private set
+    val pram = Pram()
+    var arch: TaxiTalk.Arch? = null; private set
+    var pickup: CallPoint? = null; private set
+    var dropoff: CallPoint? = null; private set
+    var destName = ""; private set
+    var rating = 5f; private set
+    var auto: Auto? = null; private set
+    /** the rope: from the boat (its frame) to a post or the quay (world); progress 0..1 as it is thrown */
+    var ropeX = 0f; var ropeY = 0f; var ropeZ = 1.4f; var ropeT = 0f; var ropeOn = false; private set
+    var rideSeconds = 0f; private set
+    var resultFare = 0f; private set; var resultTip = 0f; private set; var resultStars = 0f; private set; var resultMethod = ""; private set
+    var earnedToday = 0f; private set
+    var ridesToday = 0; private set
+
+    private val rnd = Random(seed)
+    private var t = 0f
+    private var moorT = 0f; private var moorDur = 1f
+    private var sx = 0f; private var sy = 0f; private var sh = 0f; private var ax = 0f; private var ay = 0f
+    private var tx = 0f; private var ty = 0f; private var th = 0f
+    private var side = 1f
+    private var penalties = 0f; private var wildT = 0f; private var knockCool = 0f; private var chatT = 0f
+    private var allowed = 0f; private var distance = 0f
+    private var lastPoint: CallPoint? = null
+    private var payBase = 0f
+    private var tipMood = 1f
+    private var hint = ""
+    /** shown to the player while it can't moor yet ("Avvicinati al punto", ...) */
+    val moorHint get() = hint
+
+    // ------------------------------------------------------------------ shift
+    fun start(bx: Float, by: Float, hour: Int) {
+        phase = Phase.TO_PICKUP; earnedToday = 0f; ridesToday = 0
+        newCall(bx, by, hour)
+    }
+    fun stop() { phase = Phase.OFF; group = emptyList(); pickup = null; dropoff = null; auto = null; ropeOn = false; pram.shown = false }
+    val on get() = phase != Phase.OFF
+
+    /** ORMEGGIA is on offer: near the point, slow enough, the way in clear */
+    val canMoor get() = (phase == Phase.TO_PICKUP || phase == Phase.RIDE) && hint.isEmpty()
+    val moorTarget: CallPoint? get() = if (phase == Phase.TO_PICKUP) pickup else if (phase == Phase.RIDE) dropoff else null
+    /** the beacon: where it stands now, null when there is none */
+    val beacon: CallPoint? get() = when (phase) { Phase.TO_PICKUP, Phase.MOOR_IN, Phase.BOARD -> pickup; Phase.RIDE, Phase.MOOR_OUT -> dropoff; else -> null }
+
+    private fun newCall(bx: Float, by: Float, hour: Int) {
+        // a point 350 m - 1.8 km away, the nearer likelier, never the last one
+        var tot = 0.0; val w = DoubleArray(points.size)
+        for ((i, p) in points.withIndex()) {
+            val d = hypot(p.x - bx, p.y - by)
+            if (d < 350f || d > 2200f || p === lastPoint) continue
+            w[i] = exp(-((d - 700f) / 700f).toDouble().pow(2.0)) + 0.05; tot += w[i]
+        }
+        if (tot <= 0.0) { for (i in points.indices) { w[i] = 1.0; tot += 1.0 } }
+        var r = rnd.nextDouble() * tot; var pick = points[0]
+        for ((i, p) in points.withIndex()) { if (r < w[i]) { pick = p; break }; r -= w[i] }
+        pickup = pick; lastPoint = pick
+        val a = TaxiTalk.pick(hour, rnd); arch = a
+        // where they want to go and where the boat can put them down
+        var dest: Destinations.Place? = null; var drop: CallPoint? = null
+        for (tries in 0 until 12) {
+            val d = Destinations.choose(places, pick.x, pick.y, a.rideMin, a.rideMax, a.dest, rnd) ?: continue
+            val c = points.filter { hypot(it.x - d.x, it.y - d.y) < 260f && hypot(it.x - pick.x, it.y - pick.y) > 150f }.minByOrNull { hypot(it.x - d.x, it.y - d.y) } ?: continue
+            dest = d; drop = c; break
+        }
+        if (dest == null || drop == null) {
+            drop = (points.filter { hypot(it.x - pick.x, it.y - pick.y) in 500f..1600f }.let { if (it.isEmpty()) points else it }).let { it[rnd.nextInt(it.size)] }
+            dest = Destinations.Place(drop.name, drop.x, drop.y, NpcCatalog.DEST_STOP)
+        }
+        dropoff = drop; destName = dest.name
+        distance = hypot(drop.x - pick.x, drop.y - pick.y)
+        allowed = (distance * 1.35f / 8f * a.patience * 1.4f) + 30f
+        payBase = (8f + 4.5f * distance / 1000f) * a.rich
+        tipMood = 0.5f + rnd.nextFloat()
+        rating = 5f; penalties = 0f; rideSeconds = 0f; wildT = 0f; knockCool = 0f; chatT = 20f
+        buildGroup(a, pick)
+        phase = Phase.TO_PICKUP; hint = "Avvicinati al punto di chiamata"
+    }
+
+    private fun buildGroup(a: TaxiTalk.Arch, p: CallPoint) {
+        val specs = a.group(rnd)
+        val tangX = -p.ny; val tangY = p.nx
+        val list = ArrayList<Member>()
+        var seat = 0
+        for ((i, s) in specs.withIndex()) {
+            if (s.kind == TaxiTalk.Kind.BABY) continue
+            val look = randomLook()
+            val scale = when (s.kind) { TaxiTalk.Kind.CHILD -> 0.62f + rnd.nextFloat() * 0.1f; TaxiTalk.Kind.ELDER -> 0.94f; else -> 0.97f + rnd.nextFloat() * 0.08f }
+            val m = Member(s, look, scale, seat++)
+            // they wait on the quay, a little back from its edge and spread along it
+            val back = 2.2f + i * 0.5f; val along = (i - (specs.size - 1) / 2f) * 1.1f
+            m.x = p.x - p.nx * back + tangX * along; m.y = p.y - p.ny * back + tangY * along
+            m.yaw = atan2(p.ny, p.nx)       // facing the water
+            m.anim = Anim.STAND
+            list.add(m)
+        }
+        group = list
+        pram.shown = specs.any { it.carry == TaxiTalk.Carry.STROLLER }
+        if (pram.shown) { val c = list.firstOrNull { it.spec.carry == TaxiTalk.Carry.STROLLER }; if (c != null) { pram.x = c.x + p.nx * 0.6f; pram.y = c.y + p.ny * 0.6f; pram.z = QUAY; pram.yaw = c.yaw } }
+    }
+
+    /** a random person who is not the player: a preset with its face blended with two others, random clothes */
+    private fun randomLook(): Look {
+        var l = Look.random(rnd)
+        // the player's own look never comes up: nobody gets in who is the player's double
+        if (l.faceMix < 0.15f && l.metahuman()) l = l.copy(faceMix = 0.3f + rnd.nextFloat() * 0.5f)
+        return l
+    }
+    private fun Look.metahuman() = Presets.byId(preset).metahuman
+
+    // ------------------------------------------------------------------ the frame
+    private fun cs(h: Float) = cos(h); private fun sn(h: Float) = sin(h)
+    private fun bWorldX(bx: Float, by: Float, bh: Float, lx: Float, ly: Float) = bx + lx * cs(bh) - ly * sn(bh)
+    private fun bWorldY(bx: Float, by: Float, bh: Float, lx: Float, ly: Float) = by + lx * sn(bh) + ly * cs(bh)
+
+    /**
+     * One step. The boat (x, y, heading, forward speed, yaw rate), the biggest knock of this frame (m/s, 0 for none),
+     * the hour, the pay multiplier of the upgrades. Returns what the player should be told.
+     */
+    fun update(dt: Float, x: Float, y: Float, h: Float, v: Float, yawRate: Float, impact: Float, hour: Int, payMult: Float): List<Ev> {
+        val ev = ArrayList<Ev>()
+        if (phase == Phase.OFF) return ev
+        t += dt; knockCool -= dt
+        when (phase) {
+            Phase.TO_PICKUP -> {
+                val p = pickup ?: return ev
+                hint = moorHint(x, y, v, p)
+            }
+            Phase.MOOR_IN, Phase.MOOR_OUT -> {
+                moorT += dt / moorDur
+                val k = moorT.coerceIn(0f, 1f); val e = k * k * (3f - 2f * k)
+                // a curve: from where the boat is, out to a point off the quay, then in alongside
+                val px = (1 - e) * (1 - e) * sx + 2 * (1 - e) * e * ax + e * e * tx
+                val py = (1 - e) * (1 - e) * sy + 2 * (1 - e) * e * ay + e * e * ty
+                var dh = th - sh; while (dh > PI) dh -= 2 * PI.toFloat(); while (dh < -PI) dh += 2 * PI.toFloat()
+                auto = Auto(px, py, sh + dh * e)
+                // the ropes go on in the last part of the move
+                if (ropeOn) ropeT = ((moorT - 0.5f) * 2f).coerceIn(0f, 1f)
+                if (moorT >= 1f) {
+                    if (phase == Phase.MOOR_IN) { phase = Phase.BOARD; startBoarding(); ev.add(Ev.Info("Ormeggiato. I clienti salgono.")) }
+                    else { phase = Phase.ALIGHT; startAlighting() }
+                }
+            }
+            Phase.BOARD -> {
+                if (group.all { !it.walking && it.anim == Anim.SIT }) {
+                    wait(dt).let { if (it > 1.2f) {
+                        phase = Phase.RIDE; waitT = 0f; hint = "Avvicinati alla destinazione"
+                        val a = arch!!
+                        ev.add(Ev.Say(a.label, TaxiTalk.ask(a, rnd, destName)))
+                        ev.add(Ev.Info("Destinazione: $destName"))
+                        ropeOn = false; ropeT = 0f; auto = null
+                    } }
+                }
+            }
+            Phase.RIDE -> {
+                rideSeconds += dt
+                val d = dropoff ?: return ev
+                hint = moorHint(x, y, v, d)
+                // knocks: by how hard, and how touchy these people are
+                if (impact > 1.2f && knockCool <= 0f) {
+                    knockCool = 1.5f
+                    val half = if (impact > 6f) 3 else if (impact > 3f) 2 else 1
+                    val cost = half * 0.5f * arch!!.touchy * (if (half == 1) 0.4f else 1f)
+                    penalties += cost; ev.add(Ev.Knock(half))
+                    ev.add(Ev.Say(arch!!.label, TaxiTalk.line(arch!!.bump, rnd)))
+                }
+                // wild turns at speed
+                if (abs(yawRate * v) > 5f) wildT += dt
+                if (wildT > 4f) { wildT = 0f; penalties += 0.25f * arch!!.touchy; ev.add(Ev.Info("Il cliente soffre le curve strette", false)) }
+                // being late
+                chatT -= dt
+                if (chatT <= 0f) {
+                    chatT = 26f + rnd.nextFloat() * 20f
+                    val a = arch!!
+                    val over = rideSeconds > allowed
+                    val line = if (over && rnd.nextFloat() < 0.7f) TaxiTalk.line(a.slow, rnd) else if (v > 14f && rnd.nextFloat() < 0.5f) TaxiTalk.line(a.fast, rnd) else TaxiTalk.line(a.chatter, rnd)
+                    ev.add(Ev.Say(a.label, line))
+                }
+                rating = currentRating()
+            }
+            Phase.ALIGHT -> {
+                if (group.all { it.gone }) {
+                    phase = Phase.RESULT; waitT = 0f
+                    val a = arch!!
+                    val stars = finalRating()
+                    val km = distance / 1000f
+                    val n = group.size + (if (pram.shown) 1 else 0)
+                    var fare = payBase * payMult * (1f + 0.25f * (n - 1))
+                    if (stars <= 1.5f) fare *= 0.8f
+                    val good = ((stars - 3.5f) / 1.5f).coerceIn(0f, 1f)
+                    val tip = fare * 0.22f * good * a.rich * tipMood
+                    resultFare = round2(fare); resultTip = round2(tip); resultStars = stars
+                    resultMethod = a.pays[rnd.nextInt(a.pays.size)]
+                    earnedToday += resultFare + resultTip; ridesToday++
+                    val line = TaxiTalk.line(if (stars >= 3.5f) a.happy else a.upset, rnd)
+                    ev.add(Ev.Paid(resultFare, resultTip, stars, resultMethod, line))
+                    pram.shown = false; ropeOn = false; auto = null
+                }
+            }
+            Phase.RESULT -> {
+                if (wait(dt) > 7f) { newCall(x, y, hour) }
+            }
+            else -> {}
+        }
+        moveMembers(dt, x, y, h)
+        return ev
+    }
+    private var waitT = 0f
+    private fun wait(dt: Float): Float { waitT += dt; return waitT }
+
+    private fun currentRating(): Float {
+        var p = penalties
+        if (rideSeconds > allowed) p += ((rideSeconds - allowed) / allowed * 1.2f).coerceAtMost(1.6f) * (if (arch!!.patience < 1f) 1.3f else 1f)
+        return ((((5f - p) * 2f).roundToInt()) / 2f).coerceIn(1f, 5f)
+    }
+    private fun finalRating() = currentRating()
+
+    private fun moorHint(x: Float, y: Float, v: Float, p: CallPoint): String {
+        val d = hypot(p.x - x, p.y - y)
+        if (d > REACH) return "Avvicinati al punto"
+        if (abs(v) > MOOR_V) return "Rallenta per ormeggiare"
+        // the way in: the water between the boat and the spot off the quay must be clear
+        val ox = p.x + p.nx * 7f; val oy = p.y + p.ny * 7f
+        val n = max(2, (hypot(ox - x, oy - y) / 2f).toInt())
+        for (i in 0..n) { val f = i.toFloat() / n; if (world.solid(x + (ox - x) * f, y + (oy - y) * f) > 0.4f) return "Troppo vicino alla riva: sposta la barca in acqua libera" }
+        return ""
+    }
+
+    // ------------------------------------------------------------------ mooring
+    /** the player pressed ORMEGGIA */
+    fun moor(x: Float, y: Float, h: Float): Boolean {
+        val p = moorTarget ?: return false
+        if (!canMoor) return false
+        val tangX = -p.ny; val tangY = p.nx
+        // the boat lies along the quay, heading whichever way is nearer to its own
+        val f1 = cs(h) * tangX + sn(h) * tangY
+        val hx = if (f1 >= 0f) tangX else -tangX; val hy = if (f1 >= 0f) tangY else -tangY
+        th = atan2(hy, hx)
+        // its stern deck is at the point; the hull's side 0.2 m off the quay edge
+        tx = p.x + p.nx * (HALF_BEAM + 0.2f) + hx * -STERN_X * -1f
+        ty = p.y + p.ny * (HALF_BEAM + 0.2f) + hy * -STERN_X * -1f
+        // the boat's own origin is 4.2 m ahead of the stern door
+        tx = p.x + p.nx * (HALF_BEAM + 0.2f) + hx * 4.2f; ty = p.y + p.ny * (HALF_BEAM + 0.2f) + hy * 4.2f
+        ax = p.x + p.nx * 7f + hx * 4.2f; ay = p.y + p.ny * 7f + hy * 4.2f
+        sx = x; sy = y; sh = h
+        val len = hypot(ax - sx, ay - sy) + hypot(tx - ax, ty - ay)
+        moorDur = (2.5f + len * 0.12f).coerceIn(3f, 7.5f); moorT = 0f
+        // which side of the boat the quay is on (the left of the heading is y to port)
+        side = if ((-sn(th)) * (-p.nx) + cs(th) * (-p.ny) > 0f) 1f else -1f
+        phase = if (phase == Phase.TO_PICKUP) Phase.MOOR_IN else Phase.MOOR_OUT
+        // ropes: at a landing stage or where there are bricole they go round a post
+        val posts = ArrayList<FloatArray>()
+        world.posts(p.x, p.y, 14f, posts)
+        val post = posts.minByOrNull { hypot(it[0] - p.x, it[1] - p.y) }
+        ropeOn = p.kind == 1 || post != null
+        if (ropeOn) { ropeX = post?.get(0) ?: (p.x + hx * 2.5f); ropeY = post?.get(1) ?: (p.y + hy * 2.5f); ropeZ = if (post != null) 1.4f else QUAY + 0.2f; ropeT = 0f }
+        hint = ""
+        return true
+    }
+
+    // ------------------------------------------------------------------ people on foot
+    private fun startBoarding() {
+        val p = pickup ?: return
+        for ((i, m) in group.withIndex()) {
+            val s = SEATS[m.seat.coerceAtMost(SEATS.size - 1)]
+            val photo = arch?.photos == true && m.spec.carry == TaxiTalk.Carry.CAMERA
+            m.route.clear(); m.wait = 0.6f + i * 2.6f; m.sitSide = if (s[1] > 0) 1f else -1f
+            if (photo) m.route.add(Wp(false, p.x - p.nx * 1.2f, p.y - p.ny * 1.2f, QUAY, 1.2f, 3.5f, Anim.PHOTO))
+            m.route.add(Wp(false, p.x - p.nx * 0.5f, p.y - p.ny * 0.5f, QUAY, 1.3f))
+            m.route.add(Wp(true, STERN_X, side * 1.0f, DECK, 1.0f, 0.25f))
+            m.route.add(Wp(true, DOOR_X + 0.15f, side * 0.35f, DECK, 0.9f))
+            m.route.add(Wp(true, DOOR_X - 0.1f, 0f, SOLE, 0.9f))
+            m.route.add(Wp(true, s[0], s[1] * 0.5f, SOLE, 0.9f))
+            m.route.add(Wp(true, s[0], s[1], SEAT_Z, 0.7f, 0f, Anim.SIT))
+            m.anim = Anim.STAND
+        }
+        // the pram goes in with its pusher (the first to move)
+        waitT = 0f
+    }
+
+    private fun startAlighting() {
+        val p = dropoff ?: return
+        val tangX = -p.ny; val tangY = p.nx
+        for ((i, m) in group.withIndex()) {
+            val s = SEATS[m.seat.coerceAtMost(SEATS.size - 1)]
+            m.route.clear(); m.wait = 0.5f + i * 1.6f; m.gone = false
+            m.route.add(Wp(true, s[0], s[1] * 0.5f, SOLE, 0.9f))
+            m.route.add(Wp(true, DOOR_X - 0.1f, 0f, SOLE, 0.9f))
+            m.route.add(Wp(true, DOOR_X + 0.15f, side * 0.35f, DECK, 0.9f))
+            m.route.add(Wp(true, STERN_X, side * 1.0f, DECK, 1.0f, 0.2f))
+            m.route.add(Wp(false, p.x - p.nx * 0.5f, p.y - p.ny * 0.5f, QUAY, 1.3f))
+            val away = (rnd.nextFloat() - 0.5f) * 8f
+            m.route.add(Wp(false, p.x - p.nx * 7f + tangX * away, p.y - p.ny * 7f + tangY * away, QUAY, 1.5f))
+            m.anim = Anim.SIT
+        }
+        pram.shown = pram.shown
+    }
+
+    private fun moveMembers(dt: Float, bx: Float, by: Float, bh: Float) {
+        // while mooring the boat is moved by the game: the people stand where the boat is told to be
+        val cx = auto?.x ?: bx; val cy = auto?.y ?: by; val ch = auto?.h ?: bh
+        for (m in group) {
+            if (m.gone) continue
+            if (m.wait > 0f) { m.wait -= dt; if (phase == Phase.ALIGHT || phase == Phase.BOARD) { /* standing / sitting until their turn */ }; followSeat(m, cx, cy, ch); continue }
+            if (m.route.isEmpty()) {
+                if (m.anim == Anim.SIT) followSeat(m, cx, cy, ch)
+                continue
+            }
+            if (m.pause > 0f) { m.pause -= dt; continue }
+            val w = m.route[0]
+            val wx = if (w.boat) bWorldX(cx, cy, ch, w.x, w.y) else w.x; val wy = if (w.boat) bWorldY(cx, cy, ch, w.x, w.y) else w.y
+            val wz = w.z
+            val dx = wx - m.x; val dy = wy - m.y; val d = hypot(dx, dy)
+            val step = w.speed * dt
+            if (m.anim == Anim.SIT && phase == Phase.ALIGHT) m.anim = Anim.STAND
+            if (d <= step + 0.02f) {
+                m.x = wx; m.y = wy
+                m.z += (wz - m.z).coerceIn(-9f * dt, 9f * dt)
+                if (abs(wz - m.z) < 0.02f) m.z = wz
+                m.pause = w.pause
+                if (w.anim == Anim.SIT) {
+                    m.anim = Anim.SIT
+                    m.yaw = ch + (if (m.sitSide > 0) -PI.toFloat() / 2f else PI.toFloat() / 2f)
+                } else if (w.anim == Anim.PHOTO) { m.anim = Anim.PHOTO; m.yaw = atan2(-(pickup?.ny ?: 0f), -(pickup?.nx ?: 1f)) * -1f; m.yaw = atan2(pickup?.ny ?: 0f, pickup?.nx ?: 1f) }
+                m.route.removeAt(0)
+                if (m.route.isEmpty() && m.anim != Anim.SIT) {
+                    m.anim = Anim.STAND
+                    if (phase == Phase.ALIGHT) m.gone = true
+                }
+            } else {
+                m.x += dx / d * step; m.y += dy / d * step
+                m.z += (wz - m.z).coerceIn(-1.6f * dt, 1.6f * dt)
+                m.yaw = atan2(dy, dx)
+                m.anim = Anim.WALK; m.gait += step / 0.7f
+            }
+        }
+        // the pram follows its pusher, and is parked in the aisle once they sit
+        if (pram.shown) {
+            val c = group.firstOrNull { it.spec.carry == TaxiTalk.Carry.STROLLER }
+            if (c != null) {
+                if (c.anim == Anim.SIT || (phase == Phase.RIDE)) {
+                    pram.x = bWorldX(cx, cy, ch, -1.7f, 0f); pram.y = bWorldY(cx, cy, ch, -1.7f, 0f); pram.z = SOLE; pram.yaw = ch
+                } else if (!c.gone) {
+                    pram.x = c.x + cs(c.yaw) * 0.6f; pram.y = c.y + sn(c.yaw) * 0.6f; pram.z = c.z; pram.yaw = c.yaw
+                } else pram.shown = false
+            }
+        }
+    }
+    private fun followSeat(m: Member, cx: Float, cy: Float, ch: Float) {
+        if (m.anim != Anim.SIT) {
+            // waiting on the quay for their turn: they turn to the boat as it comes in
+            return
+        }
+        val s = SEATS[m.seat.coerceAtMost(SEATS.size - 1)]
+        m.x = bWorldX(cx, cy, ch, s[0], s[1]); m.y = bWorldY(cx, cy, ch, s[0], s[1]); m.z = SEAT_Z
+        m.yaw = ch + (if (m.sitSide > 0) -PI.toFloat() / 2f else PI.toFloat() / 2f)
+    }
+
+    private fun round2(v: Float) = (v * 100f).roundToInt() / 100f
+}
