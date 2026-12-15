@@ -605,7 +605,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // the ladder
         val area = RectF(m, top + tabH + 14 * dp, W - m, H - m)
         val tr = Jobs.TAXI[upTrack]
-        val rowH = min(154 * dp, max(125 * dp, area.height() / 2.0f)); val rg = 12 * dp
+        val rowH = min(108 * dp, max(88 * dp, area.height() / 2.9f)); val rg = 10 * dp
         val total = tr.items.size * (rowH + rg) - rg
         val d = gui.consumeScroll()
         if (gui.startedIn(area)) upScroll = (upScroll + d).coerceIn(min(0f, area.height() - total), 0f)
@@ -638,9 +638,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             // the words
             val bw = 150 * dp
             val tx = ir.right + 16 * dp; val tw2 = r.right - 14 * dp - bw - 12 * dp - tx
-            fitLabel(it.name, tx, r.top + 34 * dp, tw2, 21f, Theme.TEXT, Theme.black)
-            fitLabel(it.maker, tx, r.top + 54 * dp, tw2, 12.5f, col, Theme.condensedBold)
-            fitLabel(it.desc, tx, r.top + 76 * dp, tw2, 13f, Theme.TEXT_DIM, Theme.condensed)
+            fitLabel(it.name, tx, r.top + 25 * dp, tw2, 18f, Theme.TEXT, Theme.black)
+            fitLabel(it.maker + "  ·  " + it.desc, tx, r.top + 44 * dp, tw2, 11.5f, Theme.TEXT_DIM, Theme.condensed)
             // what it gives, against what is fitted now
             val now = tr.items[have].value
             val gain = when (upTrack) {
@@ -648,13 +647,13 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 1 -> "Mancia piena ${it.value.roundToInt()}% della corsa" + (if (!fitted) "  (+${(it.value - now).roundToInt()} punti)" else "")
                 else -> if (it.value <= 0f) "Gli urti contano per intero" else "Urti: -${it.value.roundToInt()}% danni e spavento"
             }
-            if (r.height() > 96 * dp) {
-                val gy = r.bottom - 16 * dp
+            run {
+                val gy = r.bottom - 14 * dp
                 ink.icon(if (upTrack == 0) "bolt" else if (upTrack == 1) "star" else "shield", tx + 7 * dp, gy - 4 * dp, Theme.YELLOW, 0.55f)
                 fitLabel(gain, tx + 18 * dp, gy, tw2 - 18 * dp, 13.5f, Theme.YELLOW, Theme.condensedBold)
             }
             // the button: fitted / buy the next one / locked behind the one before
-            val br = RectF(r.right - 14 * dp - bw, r.centerY() - 28 * dp, r.right - 14 * dp, r.centerY() + 28 * dp)
+            val br = RectF(r.right - 14 * dp - bw, r.centerY() - 23 * dp, r.right - 14 * dp, r.centerY() + 23 * dp)
             when {
                 current -> {
                     ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 48, 178, 118); c.drawRoundRect(br, 24 * dp, 24 * dp, ink.fill)

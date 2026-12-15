@@ -112,13 +112,13 @@ class Passengers(private val ctx: Context) {
         val sit = m.anim == TaxiShift.Anim.SIT
         var seatPelvis = pz
         val feet = arrayOf(v(fx, 0f, fz), v(-fx, 0f, fz)); val grips = arrayOf(v(0.2f, 0f, pz - 0.08f), v(-0.2f, 0f, pz - 0.08f))
-        var yawH = 0f; var pitchH = 0f; var lean = 0f; var bob = 0f
+        var yawH = 0f; var pitchH = 0f; var lean = 0f; var bob = 0f; var sway = 0f
         val ph = m.gait * PI.toFloat()
         val pushing = m.spec.carry == TaxiTalk.Carry.STROLLER || m.spec.carry == TaxiTalk.Carry.CART
         // bent down: the pelvis lowered (knees bending, the feet stay on the floor), the back leaning forward, the
         // head bowed - under the cabin roof and through its doors. Eased by TaxiShift along each step.
         val cr = m.crouch.coerceIn(0f, 1f)
-        val crouchPelvis = pz * (1f - 0.36f * cr)
+        val crouchPelvis = pz * (1f - 0.5f * cr)
         when {
             sit -> {
                 // pelvis on the seat (0.46 m over the floor, in model units), thighs level, feet flat in front of the
@@ -133,9 +133,14 @@ class Passengers(private val ctx: Context) {
             m.anim == TaxiShift.Anim.WALK -> {
                 val sw = sin(ph); val sw2 = sin(ph + PI.toFloat())
                 val stride = 0.30f / max(0.7f, h) * (1f - 0.4f * cr)
-                feet[0] = v(fx, -sw * stride, fz + max(0f, cos(ph)) * 0.10f); feet[1] = v(-fx, -sw2 * stride, fz + max(0f, cos(ph + PI.toFloat())) * 0.10f)
-                bob = abs(sin(ph)) * 0.018f * (1f - 0.5f * cr)
+                // a foot lifts only while it swings forward (heel up, knee bending, toe clearing the ground) and is
+                // planted flat the rest of the stride; the body is lowest as a heel strikes, highest over the planted
+                // foot, and sways a little over it
+                fun lift(q: Float): Float { val c = cos(q); return if (c > 0f) sin(PI.toFloat() * c.coerceIn(0f, 1f)).let { 0.06f + 0.07f * it } * c else 0f }
+                feet[0] = v(fx, -sw * stride, fz + lift(ph) * (1f - 0.3f * cr)); feet[1] = v(-fx, -sw2 * stride, fz + lift(ph + PI.toFloat()) * (1f - 0.3f * cr))
+                bob = (0.5f - 0.5f * cos(2f * ph)) * 0.022f * (1f - 0.5f * cr)
                 seatPelvis = crouchPelvis
+                sway = sin(ph) * 0.018f * (1f - 0.5f * cr)
                 if (pushing) { grips[0] = v(0.14f, -0.55f, pz + 0.05f); grips[1] = v(-0.14f, -0.55f, pz + 0.05f) }
                 else if (cr > 0.2f) {
                     // ducking along: hands out in front, one towards the roof edge / door frame, the other low for balance
@@ -147,7 +152,7 @@ class Passengers(private val ctx: Context) {
                 // the head: steady over the stride with a small counter-sway, glancing down at the step when ducking
                 yawH = sin(ph) * 0.06f + sin(time * 0.7f + m.seat) * 0.12f * (1f - cr)
                 pitchH = 0.05f + 0.35f * cr
-                lean = (if (pushing) 0.10f else 0.05f) + 0.65f * cr
+                lean = (if (pushing) 0.10f else 0.05f) + 0.85f * cr
             }
             m.anim == TaxiShift.Anim.PHOTO -> {
                 // the camera at the eye, the head back a little; the free weight on one foot
@@ -163,7 +168,7 @@ class Passengers(private val ctx: Context) {
                 bob = sin(time * 0.9f + m.seat) * 0.004f
             }
         }
-        val seat = v(0f, 0f, seatPelvis + bob)
+        val seat = v(sway, 0f, seatPelvis + bob)
         ps.seated(seat, grips, feet, yawH, pitchH, lean, 0.35f, a.pose)
         // model: where the person stands (a seated one: the floor under the seat is 0.46 m below the pelvis)
         val oz = if (sit) m.z - 0.46f else m.z
