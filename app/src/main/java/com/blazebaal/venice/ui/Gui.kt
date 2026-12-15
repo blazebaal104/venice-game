@@ -136,7 +136,7 @@ class Gui(val ink: Ink) {
         if (sub == null) ink.label(label, tx, r.centerY() + ls * 0.36f * dp, ls, Theme.TEXT, face = Theme.black)
         else {
             ink.label(label, tx, r.centerY() - 1 * dp, ls, Theme.TEXT, face = Theme.black)
-            var ss = 10f; var st = sub
+            var ss = 10f; var st: String = sub
             while (ss > 8f && ink.width(st, ss, Theme.condensedBold) > right - tx) ss -= 0.5f
             while (st.length > 4 && ink.width(st, ss, Theme.condensedBold) > right - tx) st = st.dropLast(2).trimEnd() + "…"
             ink.label(st, tx, r.centerY() + 13 * dp, ss, if (selected) Color.argb(220, 230, 245, 255) else Theme.TEXT_DIM, face = Theme.condensedBold)

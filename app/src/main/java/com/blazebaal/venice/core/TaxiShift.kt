@@ -147,6 +147,9 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     private var lastPoint: CallPoint? = null
     private var payBase = 0f
     private var tipMood = 1f
+    /** the taxi's fit-out, set by the game every frame: the full tip as a share of the fare (jobs/Jobs comfort) and
+     *  how much of a knock the passengers feel (jobs/Jobs hull: 1 = all of it) */
+    var tipShare = 0.22f; var knockScale = 1f
     private var hint = ""
     /** shown to the player while it can't moor yet ("Avvicinati al punto", ...) */
     val moorHint get() = hint
@@ -287,7 +290,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
                 if (impact > 4f && knockCool <= 0f) {   // only a serious knock (the damage model's heavy hit), not a graze
                     knockCool = 1.5f
                     val half = if (impact > 9f) 3 else if (impact > 6f) 2 else 1
-                    val cost = half * 0.5f * arch!!.touchy * (if (half == 1) 0.4f else 1f)
+                    val cost = half * 0.5f * arch!!.touchy * (if (half == 1) 0.4f else 1f) * knockScale
                     penalties += cost; ev.add(Ev.Knock(half))
                     ev.add(Ev.Say(arch!!.label, TaxiTalk.line(arch!!.bump, rnd)))
                 }
@@ -315,7 +318,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
                     var fare = payBase * payMult * (1f + 0.25f * (n - 1))
                     if (stars <= 1.5f) fare *= 0.8f
                     val good = ((stars - 3.5f) / 1.5f).coerceIn(0f, 1f)
-                    val tip = fare * 0.22f * good * a.rich * tipMood
+                    val tip = fare * tipShare * good * a.rich * tipMood
                     resultFare = round2(fare); resultTip = round2(tip); resultStars = stars
                     resultMethod = a.pays[rnd.nextInt(a.pays.size)]
                     earnedToday += resultFare + resultTip; ridesToday++

@@ -1718,6 +1718,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the taxi's top speed is what has been paid for (68 km/h, +1 per upgrade)
         val cap = Jobs.topSpeedKmh() / 3.6f
         if (abs(boat.surge) > cap) boat.surge = cap * sign(boat.surge)
+        sh.tipShare = Jobs.tipShare(); sh.knockScale = Jobs.hullTake()
         val evs = sh.update(dt, boat.x, boat.y, boat.heading, boat.surge, boat.yawRate, boat.impact, npcHour, Jobs.payMultiplier())
         // the boat is carried while mooring and held while the people get on or off
         sh.auto?.let { a ->
