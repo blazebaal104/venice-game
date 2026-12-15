@@ -308,6 +308,7 @@ void main() {
         if (slot >= 0) A = uPaint[slot];
         else if (uRecolor > 0.5) {
             for (int i = 0; i < 6; i++) if (abs(vA.x - uRecolorFrom[i].x) < 0.02 && all(lessThan(abs(vA.yzw - uRecolorFrom[i].yzw), vec3(0.007)))) { A = uPaint[i]; break; }
+            if (A.x > 9000.0) discard;      // the player's cabin windows: cut away, the glass panes are drawn over them
         }
     }
     float m = A.x;
@@ -438,6 +439,7 @@ void main() {
         if (slot >= 0) A = uPaint[slot];
         else if (uRecolor > 0.5) {
             for (int i = 0; i < 6; i++) if (abs(vA.x - uRecolorFrom[i].x) < 0.02 && all(lessThan(abs(vA.yzw - uRecolorFrom[i].yzw), vec3(0.007)))) { A = uPaint[i]; break; }
+            if (A.x > 9000.0) discard;      // the player's cabin windows: cut away, the glass panes are drawn over them
         }
     }
     float m = A.x;
@@ -1441,12 +1443,12 @@ void main() {
     const val TINT_FS = """#version 300 es
 precision mediump float;
 in vec3 vN; in vec3 vV;
-uniform vec3 uSky;
+uniform vec3 uSky; uniform float uDark;
 out vec4 o;
 void main() {
     float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
     // one-way glass: dark from outside, a sky sheen across it (the passengers see out, nobody sees in)
-    o = vec4(vec3(0.008, 0.011, 0.016) + uSky * 0.36 * f, 0.84 + 0.14 * f);
+    o = vec4(vec3(0.008, 0.011, 0.016) + uSky * 0.36 * f, mix(0.2, 0.84, uDark) + 0.14 * f);
 }
 """
     const val GLOW_VS = """#version 300 es

@@ -4,7 +4,7 @@
 //
 // The taxi has three ladders of real things to fit, each one dearer than the one before, bought in order within a
 // ladder but in any order across them (all the engines first, or a bit of each):
-//   MOTORE   the inboard diesel: top speed (68 -> 88 km/h). The engine hatch and its trim change colour with it.
+//   MOTORE   the inboard diesel: top speed (85 -> 105 km/h). The engine hatch and its trim change colour with it.
 //   COMFORT  what the passengers sit in and look at: the tip they leave (the full tip 22 % of the fare -> 40 %).
 //   SCAFO    the hull: knocks hurt it less and the passengers notice them less (up to -50 %).
 // Every item also adds 3 % to every fare (a better taxi is a dearer taxi). A whole taxi is about 60 000 EUR: some
@@ -26,12 +26,12 @@ object Jobs {
 
     val TAXI = listOf(
         Track("motore", "Motore", "Più cavalli, più velocità massima.", listOf(
-            Item("Yanmar 4LHA", "Diesel entrobordo · 240 cv", "Il motore di serie: affidabile, robusto, non un fulmine.", 68f, 0, "engine_0"),
-            Item("Volvo Penta D4", "Diesel entrobordo · 300 cv", "Più coppia ai bassi: esce dai rii più svelto e regge il taxi carico.", 72f, 900, "engine_1"),
-            Item("FPT N67", "Diesel entrobordo · 370 cv", "Il cuore di mezza flotta di Venezia: tanta spinta, consumi giusti.", 76f, 2200, "engine_2"),
-            Item("Yanmar 6LY", "Diesel common rail · 440 cv", "Sei cilindri silenziosi: il taxi plana prima e tiene la velocità.", 80f, 4500, "engine_3"),
-            Item("Volvo Penta D6", "Diesel con compressore · 480 cv", "Il compressore fa la differenza: ripresa immediata in ogni canale.", 84f, 8000, "engine_4"),
-            Item("MAN i6 Laguna", "Diesel da corsa · 550 cv", "Il motore dei taxi più veloci del Bacino. Prezzo da collezione.", 88f, 14000, "engine_5"))),
+            Item("Yanmar 4LHA", "Diesel entrobordo · 240 cv", "Il motore di serie: affidabile, robusto, non un fulmine.", 85f, 0, "engine_0"),
+            Item("Volvo Penta D4", "Diesel entrobordo · 300 cv", "Più coppia ai bassi: esce dai rii più svelto e regge il taxi carico.", 89f, 900, "engine_1"),
+            Item("FPT N67", "Diesel entrobordo · 370 cv", "Il cuore di mezza flotta di Venezia: tanta spinta, consumi giusti.", 93f, 2200, "engine_2"),
+            Item("Yanmar 6LY", "Diesel common rail · 440 cv", "Sei cilindri silenziosi: il taxi plana prima e tiene la velocità.", 97f, 4500, "engine_3"),
+            Item("Volvo Penta D6", "Diesel con compressore · 480 cv", "Il compressore fa la differenza: ripresa immediata in ogni canale.", 101f, 8000, "engine_4"),
+            Item("MAN i6 Laguna", "Diesel da corsa · 550 cv", "Il motore dei taxi più veloci del Bacino. Prezzo da collezione.", 105f, 14000, "engine_5"))),
         Track("comfort", "Comfort", "Interni più belli, mance più alte.", listOf(
             Item("Interni di serie", "Similpelle e compensato", "Funziona, ma nessuno lascia la mancia per questo.", 22f, 0, "comfort_0"),
             Item("Pavimento in teak", "Doghe di teak vero, posate a mano", "Il legno vero sotto i piedi: il cliente se ne accorge appena sale.", 25f, 500, "comfort_1"),

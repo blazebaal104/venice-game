@@ -575,7 +575,9 @@ class Driver(private val ctx: Context) {
         const val WHEEL_X = 1.8010f; const val WHEEL_Y = 0f; const val WHEEL_Y_FILE = -0.13f; const val WHEEL_Z = 0.9785f
         const val WHEEL_R = 0.170f
         /** the taxi's helm, boat metres: the seat cushion's top; the wheel's centre and radius */
-        val TAXI_SEAT = floatArrayOf(0.08f, 0f, 0.58f)
-        val TAXI_WHEEL = floatArrayOf(0.72f, 0f, 1.12f, 0.19f)
+        // the helm is in the open cockpit ahead of the cabin, to starboard (tools/blender/boats/taxi_geo.py build_helm:
+        // seat at XW-0.95, wheel at XW-0.55, y -0.48): there the driver sees out over the windscreen
+        val TAXI_SEAT = floatArrayOf(1.0f, -0.48f, 0.87f)
+        val TAXI_WHEEL = floatArrayOf(1.40f, -0.48f, 1.0f, 0.20f)
     }
 }

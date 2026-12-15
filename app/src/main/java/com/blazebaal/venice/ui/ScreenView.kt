@@ -245,9 +245,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     )
     private fun drawMenu() {
         // darkness behind the text on the left, a little at the bottom; the city stays clear on the right
-        ink.fill.shader = LinearGradient(0f, 0f, W * 0.62f, 0f, intArrayOf(Color.argb(205, 5, 8, 13), Color.argb(120, 5, 8, 13), Color.argb(0, 5, 8, 13)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, 0f, W * 0.62f, 0f, intArrayOf(Color.argb(205, 5, 8, 13), Color.argb(120, 5, 8, 13), Color.argb(0, 5, 8, 13)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, W * 0.62f, H, ink.fill)
-        ink.fill.shader = LinearGradient(0f, H * 0.72f, 0f, H, Color.argb(0, 5, 8, 13), Color.argb(150, 5, 8, 13), Shader.TileMode.CLAMP)
+        ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, H * 0.72f, 0f, H, Color.argb(0, 5, 8, 13), Color.argb(150, 5, 8, 13), Shader.TileMode.CLAMP)
         c.drawRect(0f, H * 0.72f, W, H, ink.fill); ink.fill.shader = null
 
         val colW = min(330 * dp, W * 0.36f)
@@ -446,17 +446,18 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private val trackIcons = arrayOf("engine", "seat", "shield")
 
     private fun drawJobs() {
-        Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false
-        if (jobView == 1) { drawUpgrades(); return }
+        // the 3D window is set once a frame, never cleared in between (the GL thread read the empty rect now and then:
+        // the flicker of the taxi)
+        if (jobView == 1) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawUpgrades(); return }
         // the frame, with a hole where the 3D taxi shows through (drawn by the GL view under this one)
         val top = m + 50 * dp; val gap = 12 * dp
-        val cardH = (H - top - m - 2 * gap) / 3f
+        val cardH = (H - top - m - gap) / 2f            // two jobs to a screen
         val card = RectF(m, top, W - m, top + cardH)
         val win = RectF(card.left + 10 * dp, card.top + 10 * dp, card.left + 10 * dp + min(card.width() * 0.36f, cardH * 2.2f), card.bottom - 10 * dp)
         holePath.reset(); holePath.addRoundRect(win, 16 * dp, 16 * dp, Path.Direction.CW)
         val sv0 = c.save(); c.clipOutPath(holePath)
         ink.backdrop(W, H, 245)
-        if (gui.topBar("Lavori", W, m)) { c.restoreToCount(sv0); open(Screen.NONE); return }
+        if (gui.topBar("Lavori", W, m)) { c.restoreToCount(sv0); Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; open(Screen.NONE); return }
         // ---- the taxi's card
         val k = pageK()
         val e = 1f - (1f - k) * (1f - k) * (1f - k)
@@ -470,7 +471,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.label("IL TUO TAXI", win.left + 12 * dp, win.bottom - 10 * dp, 8.5f, Color.argb(220, 255, 220, 120), spacing = 0.2f)
         ink.text.clearShadowLayer()
         // ---- the jobs to come: two quiet cards
-        for (i in 1..2) {
+        for (i in 1..1) {
             val e2 = ((k * 1.6f - i * 0.18f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
             val r = RectF(m, top + i * (cardH + gap) + (1f - e2) * 24 * dp, W - m, top + i * (cardH + gap) + cardH + (1f - e2) * 24 * dp)
             ink.panel(r, 22 * dp, Color.argb(50, 255, 255, 255), Color.argb((150 * e2).toInt(), 16, 40, 70), Color.argb((150 * e2).toInt(), 10, 27, 50))
@@ -500,11 +501,11 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // glow under it, then the yellow: bright at the top left, deep amber at the bottom right
         ink.fill.style = Paint.Style.FILL
         ink.fill.color = Color.argb(70, 255, 170, 20); c.drawRoundRect(RectF(r.left - 3 * dp, r.top + 2 * dp, r.right + 3 * dp, r.bottom + 7 * dp), rad + 3 * dp, rad + 3 * dp, ink.fill)
-        ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, intArrayOf(Color.rgb(255, 222, 92), Color.rgb(250, 182, 30), Color.rgb(222, 120, 8)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        ink.fill.alpha = 255; ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, intArrayOf(Color.rgb(255, 222, 92), Color.rgb(250, 182, 30), Color.rgb(222, 120, 8)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
         val clip = c.save(); ink.path.reset(); ink.path.addRoundRect(r, rad, rad, Path.Direction.CW); c.clipPath(ink.path)
         // soft light from the top left, fine diagonal pinstripes, a sheen across the top
-        ink.fill.shader = RadialGradient(r.left + r.width() * 0.3f, r.top, r.width() * 0.6f, Color.argb(110, 255, 255, 230), Color.argb(0, 255, 255, 230), Shader.TileMode.CLAMP)
+        ink.fill.alpha = 255; ink.fill.shader = RadialGradient(r.left + r.width() * 0.3f, r.top, r.width() * 0.6f, Color.argb(110, 255, 255, 230), Color.argb(0, 255, 255, 230), Shader.TileMode.CLAMP)
         c.drawRect(r, ink.fill); ink.fill.shader = null
         ink.stroke.color = Color.argb(22, 120, 60, 0); ink.stroke.strokeWidth = 6 * dp
         var x = r.left - r.height(); while (x < r.right) { c.drawLine(x, r.bottom, x + r.height(), r.top, ink.stroke); x += 22 * dp }
@@ -512,7 +513,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val ph = (t % 4200f) / 4200f
         if (ph < 0.45f) {
             val bx = r.left - r.height() + (r.width() + 2 * r.height()) * (ph / 0.45f)
-            ink.fill.shader = LinearGradient(bx - 60 * dp, 0f, bx + 60 * dp, 0f, intArrayOf(Color.argb(0, 255, 255, 255), Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
+            ink.fill.alpha = 255; ink.fill.shader = LinearGradient(bx - 60 * dp, 0f, bx + 60 * dp, 0f, intArrayOf(Color.argb(0, 255, 255, 255), Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
             ink.path.reset(); ink.path.moveTo(bx - 60 * dp, r.bottom); ink.path.lineTo(bx + 60 * dp, r.bottom); ink.path.lineTo(bx + 60 * dp + r.height() * 0.5f, r.top); ink.path.lineTo(bx - 60 * dp + r.height() * 0.5f, r.top); ink.path.close()
             c.drawPath(ink.path, ink.fill); ink.fill.shader = null
         }
@@ -589,7 +590,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (sel) {
                 ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(80, Color.red(trackCols[i]), Color.green(trackCols[i]), Color.blue(trackCols[i]))
                 c.drawRoundRect(RectF(r.left - 2 * dp, r.top - 1 * dp, r.right + 2 * dp, r.bottom + 4 * dp), 20 * dp, 20 * dp, ink.fill)
-                ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, Color.rgb(min(255, Color.red(trackCols[i]) + 40), min(255, Color.green(trackCols[i]) + 40), min(255, Color.blue(trackCols[i]) + 40)),
+                ink.fill.alpha = 255; ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, Color.rgb(min(255, Color.red(trackCols[i]) + 40), min(255, Color.green(trackCols[i]) + 40), min(255, Color.blue(trackCols[i]) + 40)),
                     Color.rgb(Color.red(trackCols[i]) * 2 / 3, Color.green(trackCols[i]) * 2 / 3, Color.blue(trackCols[i]) * 2 / 3), Shader.TileMode.CLAMP)
                 c.drawRoundRect(r, 18 * dp, 18 * dp, ink.fill); ink.fill.shader = null
                 ink.stroke.color = Color.argb(160, 255, 255, 255); ink.stroke.strokeWidth = 1.4f * dp; c.drawRoundRect(r, 18 * dp, 18 * dp, ink.stroke)
@@ -604,7 +605,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // the ladder
         val area = RectF(m, top + tabH + 14 * dp, W - m, H - m)
         val tr = Jobs.TAXI[upTrack]
-        val rowH = min(128 * dp, max(104 * dp, area.height() / 2.4f)); val rg = 10 * dp
+        val rowH = min(154 * dp, max(125 * dp, area.height() / 2.0f)); val rg = 12 * dp
         val total = tr.items.size * (rowH + rg) - rg
         val d = gui.consumeScroll()
         if (gui.startedIn(area)) upScroll = (upScroll + d).coerceIn(min(0f, area.height() - total), 0f)
@@ -628,18 +629,18 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 val src = if (sa > da) { val w2 = (bmp.height * da).toInt(); Rect((bmp.width - w2) / 2, 0, (bmp.width + w2) / 2, bmp.height) } else { val h2 = (bmp.width / da).toInt(); Rect(0, (bmp.height - h2) / 2, bmp.width, (bmp.height + h2) / 2) }
                 c.drawBitmap(bmp, src, ir, ink.bmp)
             } else {
-                ink.fill.style = Paint.Style.FILL; ink.fill.shader = LinearGradient(0f, ir.top, 0f, ir.bottom, Color.rgb(24, 52, 90), Color.rgb(8, 20, 40), Shader.TileMode.CLAMP); c.drawRect(ir, ink.fill); ink.fill.shader = null
+                ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, ir.top, 0f, ir.bottom, Color.rgb(24, 52, 90), Color.rgb(8, 20, 40), Shader.TileMode.CLAMP); c.drawRect(ir, ink.fill); ink.fill.shader = null
                 ink.ringBadge(ir.centerX(), ir.centerY(), ir.height() * 0.28f, col, trackIcons[upTrack])
             }
             if (!fitted && !nextOne) { ink.fill.color = Color.argb(120, 6, 14, 28); c.drawRect(ir, ink.fill) }
             c.restoreToCount(s2)
             ink.stroke.color = Color.argb(60, 255, 255, 255); ink.stroke.strokeWidth = 1 * dp; c.drawRoundRect(ir, 14 * dp, 14 * dp, ink.stroke)
             // the words
-            val bw = 132 * dp
+            val bw = 150 * dp
             val tx = ir.right + 16 * dp; val tw2 = r.right - 14 * dp - bw - 12 * dp - tx
-            fitLabel(it.name, tx, r.top + 30 * dp, tw2, 18f, Theme.TEXT, Theme.black)
-            fitLabel(it.maker, tx, r.top + 47 * dp, tw2, 11f, col, Theme.condensedBold)
-            fitLabel(it.desc, tx, r.top + 66 * dp, tw2, 11.5f, Theme.TEXT_DIM, Theme.condensed)
+            fitLabel(it.name, tx, r.top + 34 * dp, tw2, 21f, Theme.TEXT, Theme.black)
+            fitLabel(it.maker, tx, r.top + 54 * dp, tw2, 12.5f, col, Theme.condensedBold)
+            fitLabel(it.desc, tx, r.top + 76 * dp, tw2, 13f, Theme.TEXT_DIM, Theme.condensed)
             // what it gives, against what is fitted now
             val now = tr.items[have].value
             val gain = when (upTrack) {
@@ -650,10 +651,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (r.height() > 96 * dp) {
                 val gy = r.bottom - 16 * dp
                 ink.icon(if (upTrack == 0) "bolt" else if (upTrack == 1) "star" else "shield", tx + 7 * dp, gy - 4 * dp, Theme.YELLOW, 0.55f)
-                fitLabel(gain, tx + 18 * dp, gy, tw2 - 18 * dp, 12f, Theme.YELLOW, Theme.condensedBold)
+                fitLabel(gain, tx + 18 * dp, gy, tw2 - 18 * dp, 13.5f, Theme.YELLOW, Theme.condensedBold)
             }
             // the button: fitted / buy the next one / locked behind the one before
-            val br = RectF(r.right - 12 * dp - bw, r.centerY() - 24 * dp, r.right - 12 * dp, r.centerY() + 24 * dp)
+            val br = RectF(r.right - 14 * dp - bw, r.centerY() - 28 * dp, r.right - 14 * dp, r.centerY() + 28 * dp)
             when {
                 current -> {
                     ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 48, 178, 118); c.drawRoundRect(br, 24 * dp, 24 * dp, ink.fill)

@@ -131,7 +131,7 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         if (tab != focusTab) { focusTab = tab; Controls.charFocus = when (tab) { "VOLTO", "OCCHI", "CAPELLI", "BARBA" -> 1f; "PELLE" -> 0.55f; else -> 0f } }
 
         // a dark band behind the panels on the left, the studio clear on the right
-        ink.fill.shader = LinearGradient(0f, 0f, W * 0.62f, 0f, intArrayOf(Color.argb(170, 5, 8, 13), Color.argb(90, 5, 8, 13), Color.argb(0, 5, 8, 13)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, 0f, W * 0.62f, 0f, intArrayOf(Color.argb(170, 5, 8, 13), Color.argb(90, 5, 8, 13), Color.argb(0, 5, 8, 13)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, W * 0.62f, H, ink.fill); ink.fill.shader = null
 
         val x0 = m + 6 * dp

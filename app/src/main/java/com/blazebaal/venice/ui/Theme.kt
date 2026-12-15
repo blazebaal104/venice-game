@@ -52,7 +52,7 @@ class Ink(ctx: Context) {
         val hi = Color.argb(a, min(255, Color.red(color) + 14), min(255, Color.green(color) + 18), min(255, Color.blue(color) + 28))
         val lo = Color.argb(min(255, a + 14), max(0, Color.red(color) - 4), max(0, Color.green(color) - 6), max(0, Color.blue(color) - 8))
         fill.style = Paint.Style.FILL
-        fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, hi, lo, Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, hi, lo, Shader.TileMode.CLAMP)
         c.drawRoundRect(r, radius, radius, fill); fill.shader = null
         stroke.color = Theme.EDGE; stroke.strokeWidth = 1f * dp; c.drawRoundRect(r, radius, radius, stroke)
         if (r.height() > 24 * dp) {
@@ -63,7 +63,7 @@ class Ink(ctx: Context) {
     /** a coin: gold, with a rim and the euro sign - the game's money everywhere */
     fun coin(cx: Float, cy: Float, r: Float) {
         fill.style = Paint.Style.FILL
-        fill.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.35f, r * 1.4f, Color.rgb(255, 232, 130), Color.rgb(222, 140, 20), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.35f, r * 1.4f, Color.rgb(255, 232, 130), Color.rgb(222, 140, 20), Shader.TileMode.CLAMP)
         c.drawCircle(cx, cy, r, fill); fill.shader = null
         stroke.color = Color.rgb(168, 98, 8); stroke.strokeWidth = max(1f, r * 0.12f); c.drawCircle(cx, cy, r - stroke.strokeWidth / 2, stroke)
         stroke.color = Color.argb(120, 255, 244, 190); stroke.strokeWidth = max(1f, r * 0.08f); c.drawCircle(cx, cy, r * 0.72f, stroke)
@@ -73,7 +73,7 @@ class Ink(ctx: Context) {
     /** a round coloured badge with an icon in it (category lists, upgrade cards) */
     fun badge(cx: Float, cy: Float, r: Float, color: Int, icon: String) {
         fill.style = Paint.Style.FILL
-        fill.shader = LinearGradient(cx, cy - r, cx, cy + r, Color.argb(255, min(255, Color.red(color) + 40), min(255, Color.green(color) + 40), min(255, Color.blue(color) + 40)), color, Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = LinearGradient(cx, cy - r, cx, cy + r, Color.argb(255, min(255, Color.red(color) + 40), min(255, Color.green(color) + 40), min(255, Color.blue(color) + 40)), color, Shader.TileMode.CLAMP)
         c.drawCircle(cx, cy, r, fill); fill.shader = null
         stroke.color = Color.argb(70, 255, 255, 255); stroke.strokeWidth = 1f * dp; c.drawCircle(cx, cy, r, stroke)
         icon(icon, cx, cy, Color.WHITE, r / (14 * dp))
@@ -114,7 +114,7 @@ class Ink(ctx: Context) {
     fun panel(r: RectF, radius: Float = 20 * dp, rim: Int = Theme.EDGE, top: Int = Theme.CARD, bottom: Int = Theme.CARD_LO) {
         fill.style = Paint.Style.FILL; fill.color = Color.argb(70, 0, 0, 0)
         shRect.set(r.left + 1 * dp, r.top + 3 * dp, r.right - 1 * dp, r.bottom + 4 * dp); c.drawRoundRect(shRect, radius, radius, fill)
-        fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, top, bottom, Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, top, bottom, Shader.TileMode.CLAMP)
         c.drawRoundRect(r, radius, radius, fill); fill.shader = null
         stroke.color = rim; stroke.strokeWidth = 1.2f * dp; c.drawRoundRect(r, radius, radius, stroke)
         if (r.height() > 30 * dp) { stroke.color = Color.argb(40, 255, 255, 255); stroke.strokeWidth = 1f * dp; c.drawLine(r.left + radius, r.top + 1.6f * dp, r.right - radius, r.top + 1.6f * dp, stroke) }
@@ -123,21 +123,29 @@ class Ink(ctx: Context) {
     /** the full-screen backdrop of a menu page: night navy, a glow from the top left */
     fun backdrop(w: Float, h: Float, alpha: Int = 245) {
         fill.style = Paint.Style.FILL
-        fill.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(alpha, Color.red(Theme.NAVY_TOP), Color.green(Theme.NAVY_TOP), Color.blue(Theme.NAVY_TOP)),
+        fill.alpha = 255; fill.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(alpha, Color.red(Theme.NAVY_TOP), Color.green(Theme.NAVY_TOP), Color.blue(Theme.NAVY_TOP)),
             Color.argb(alpha, Color.red(Theme.NAVY_BOT), Color.green(Theme.NAVY_BOT), Color.blue(Theme.NAVY_BOT)), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w, h, fill)
-        fill.shader = RadialGradient(w * 0.18f, h * 0.05f, max(w, h) * 0.6f, Color.argb(60, 70, 170, 255), Color.argb(0, 70, 170, 255), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = RadialGradient(w * 0.18f, h * 0.05f, max(w, h) * 0.6f, Color.argb(60, 70, 170, 255), Color.argb(0, 70, 170, 255), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w, h, fill); fill.shader = null
     }
 
     /** a round icon disc with a coloured ring (category rows): the colour of its kind, a lighter centre */
     fun ringBadge(cx: Float, cy: Float, r: Float, color: Int, icon: String) {
-        fill.style = Paint.Style.FILL
-        fill.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.4f, r * 1.5f, lighter(color, 70), darker(color, 0.75f), Shader.TileMode.CLAMP)
+        // a solid, saturated disc with a crisp white icon: readable at a glance on the navy (no pale ring fading into
+        // the background any more); a thin dark rim and a small highlight give it some body
+        val vivid = saturate(color)
+        fill.style = Paint.Style.FILL; fill.color = Color.argb(90, 0, 0, 0); c.drawCircle(cx, cy + r * 0.08f, r * 1.02f, fill)
+        fill.alpha = 255; fill.shader = LinearGradient(cx, cy - r, cx, cy + r, lighter(vivid, 28), darker(vivid, 0.82f), Shader.TileMode.CLAMP)
         c.drawCircle(cx, cy, r, fill); fill.shader = null
-        stroke.color = Color.argb(235, 255, 255, 255); stroke.strokeWidth = 2f * dp; c.drawCircle(cx, cy, r * 0.78f, stroke)
-        stroke.color = lighter(color, 40); stroke.strokeWidth = 2.2f * dp; c.drawCircle(cx, cy, r - 1.1f * dp, stroke)
-        icon(icon, cx, cy, Color.WHITE, r / (17 * dp))
+        fill.color = Color.argb(55, 255, 255, 255); c.drawOval(cx - r * 0.62f, cy - r * 0.86f, cx + r * 0.62f, cy - r * 0.18f, fill)
+        stroke.color = darker(vivid, 0.55f); stroke.strokeWidth = 1.2f * dp; c.drawCircle(cx, cy, r - 0.6f * dp, stroke)
+        icon(icon, cx, cy, Color.WHITE, r / (15 * dp))
+    }
+    private fun saturate(col: Int): Int {
+        val hsv = FloatArray(3); Color.colorToHSV(col, hsv)
+        hsv[1] = min(1f, hsv[1] * 1.15f + 0.05f); hsv[2] = min(1f, max(hsv[2], 0.82f))
+        return Color.HSVToColor(hsv)
     }
 
     /** a stat chip: dark see-through pill with an icon, a bold value and a small label under it. Returns its width. */
@@ -162,13 +170,13 @@ class Ink(ctx: Context) {
         val rad = 20 * dp
         fill.style = Paint.Style.FILL; fill.color = Color.argb(80, 0, 0, 0)
         shRect.set(r.left + 2 * dp, r.top + 4 * dp, r.right - 2 * dp, r.bottom + 5 * dp); c.drawRoundRect(shRect, rad, rad, fill)
-        fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, lighter(color, 30), darker(color, 0.55f), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, lighter(color, 30), darker(color, 0.55f), Shader.TileMode.CLAMP)
         c.drawRoundRect(r, rad, rad, fill); fill.shader = null
         // the faded mark on the right, and a sheen across the top
         val sv = c.save(); path.reset(); path.addRoundRect(r, rad, rad, Path.Direction.CW); c.clipPath(path)
         val ds = r.height() / (24 * dp) * 1.15f
         icon(deco, r.right - r.height() * 0.42f, r.centerY() + r.height() * 0.06f, Color.argb(48, 255, 255, 255), ds)
-        fill.shader = LinearGradient(0f, r.top, 0f, r.top + r.height() * 0.5f, Color.argb(46, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = LinearGradient(0f, r.top, 0f, r.top + r.height() * 0.5f, Color.argb(46, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
         c.drawRect(r.left, r.top, r.right, r.top + r.height() * 0.5f, fill); fill.shader = null
         c.restoreToCount(sv)
         stroke.color = Color.argb(90, 255, 255, 255); stroke.strokeWidth = 1.2f * dp; c.drawRoundRect(r, rad, rad, stroke)

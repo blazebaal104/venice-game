@@ -19,7 +19,9 @@ import kotlin.math.*
 class CallPoint(val x: Float, val y: Float, val nx: Float, val ny: Float, val kind: Int, val name: String,
                 /** ACTV landing stage: half its length (people wait spread along it) and where its gangway meets the
                  *  quay (they walk off that way); NaN for a quay */
-                val half: Float = 0f, val exitX: Float = Float.NaN, val exitY: Float = Float.NaN) {
+                val half: Float = 0f, val exitX: Float = Float.NaN, val exitY: Float = Float.NaN,
+                /** the gangway's foot on the pontoon (people walk there first, then up the gangway) */
+                val midX: Float = Float.NaN, val midY: Float = Float.NaN) {
     /** the middle of the area where the boat must be to moor: out on the water in front of the edge, far enough that
      *  the beacon's ring never reaches the quay or the pontoon */
     val cx get() = x + nx * OUT
@@ -46,7 +48,7 @@ class CallPoint(val x: Float, val y: Float, val nx: Float, val ny: Float, val ki
                 val nx = s; val ny = -c
                 val ex = st.x + nx * PONTOON_HALF_W; val ey = st.y + ny * PONTOON_HALF_W
                 val gx = st.len / 2f - min(5f, st.len * 0.3f) + 1.4f
-                CallPoint(ex, ey, nx, ny, 1, p.name, st.len / 2f, st.x + c * gx - s * 7f, st.y + s * gx + c * 7f)
+                CallPoint(ex, ey, nx, ny, 1, p.name, st.len / 2f, st.x + c * gx - s * 7f, st.y + s * gx + c * 7f, st.x + c * gx - s * 1.6f, st.y + s * gx + c * 1.6f)
             } else {
                 var best = 0f; var bx = 1f; var by = 0f
                 for (k in 0 until 16) {
@@ -102,17 +104,22 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     class Auto(val x: Float, val y: Float, val h: Float)
 
     companion object {
-        const val REACH = 13f          // m from the area's middle (the beacon's ring) at which ORMEGGIA appears
+        const val REACH = 9f          // m from the area's middle (the beacon's ring) at which ORMEGGIA appears
         const val MOOR_V = 6f          // m/s: not faster than this to moor
         const val SOLE = 0.25f; const val DECK = 0.8f; const val QUAY = 1.1f
         /** seats: the benches along both sides of the cabin (boat frame) */
         /** seats, the front ones first: whoever gets in first goes furthest, nobody squeezes past someone seated */
-        val SEATS = arrayOf(floatArrayOf(-0.7f, 0.62f), floatArrayOf(-0.7f, -0.62f), floatArrayOf(-1.7f, 0.62f),
-            floatArrayOf(-1.7f, -0.62f), floatArrayOf(-2.7f, 0.62f), floatArrayOf(-2.7f, -0.62f))
+        val SEATS = arrayOf(floatArrayOf(-1.7f, 0.62f), floatArrayOf(-1.7f, -0.62f), floatArrayOf(-2.7f, 0.62f),
+            floatArrayOf(-2.7f, -0.62f), floatArrayOf(-0.7f, 0.62f), floatArrayOf(-0.7f, -0.62f))
         const val SEAT_Z = 0.71f
         const val STERN_X = -4.2f; const val DOOR_X = -3.3f
         /** the cabin's aft face, where its pair of doors opens onto the aft deck (tools/blender/boats/taxi_geo.py XA) */
         const val AFT_DOOR_X = -3.55f
+        /** the open cockpit at the helm (tools/blender/boats/taxi_geo.py: XF 0.62 .. XW 1.95, floor 0.60) and the
+         *  companion door in the cabin's front that leads down from it: the way in and out */
+        const val COCKPIT_X = 1.25f; const val COCKPIT_Z = 0.60f; const val CABIN_DOOR_X = 0.62f
+        /** at most this many people per ride: a quick boarding, not a queue */
+        const val MAX_GROUP = 2
         const val HALF_BEAM = 1.28f
     }
 
@@ -195,7 +202,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         dropoff = drop; destName = dest.name
         distance = hypot(drop.x - pick.x, drop.y - pick.y)
         allowed = (distance * 1.35f / 8f * a.patience * 1.4f) + 30f
-        payBase = (8f + 4.5f * distance / 1000f) * a.rich
+        payBase = (32f + 18f * distance / 1000f) * a.rich        // a ride pays like a real one (x4 the first version)
         tipMood = 0.5f + rnd.nextFloat()
         rating = 5f; penalties = 0f; rideSeconds = 0f; wildT = 0f; knockCool = 0f; chatT = 20f
         buildGroup(a, pick)
@@ -203,7 +210,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     }
 
     private fun buildGroup(a: TaxiTalk.Arch, p: CallPoint) {
-        val specs = a.group(rnd)
+        val specs = a.group(rnd).filter { it.kind != TaxiTalk.Kind.BABY }.take(MAX_GROUP)
         val tangX = -p.ny; val tangY = p.nx
         val list = ArrayList<Member>()
         var seat = 0
@@ -371,7 +378,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         // where the quay bends or another pontoon is close, the berth slides along the edge (or a little out) until
         // the whole hull is in clear water
         var off = HALF_BEAM + (if (p.kind == 1) 0.3f else 0.45f); var along = 3.3f
-        search@ for (out in floatArrayOf(0f, 0.6f, 1.3f)) for (sl in floatArrayOf(0f, -1.5f, 1.5f, -3f, 3f, -4.5f, 4.5f, -6f, 6f))
+        search@ for (out in floatArrayOf(0f, 0.6f, 1.3f)) for (sl in floatArrayOf(0f, -1.5f, 1.5f, -3f, 3f, -4.5f, 4.5f, -6f, 6f, -8f, 8f, -10f, 10f))
             if (hullClear(p.x + p.nx * (off + out) + hx * (3.3f + sl), p.y + p.ny * (off + out) + hy * (3.3f + sl), hx, hy, p.nx, p.ny)) { off += out; along = 3.3f + sl; break@search }
         tx = p.x + p.nx * off + hx * along; ty = p.y + p.ny * off + hy * along
         ax = p.x + p.nx * (off + 4.5f) + hx * along; ay = p.y + p.ny * (off + 4.5f) + hy * along
@@ -396,6 +403,10 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         for (lx in floatArrayOf(-5f, -2.5f, 0f, 2.5f, 5f)) for (ly in floatArrayOf(-1.25f, 0f, 1.25f)) {
             val px = x + hx * lx + sx * ly; val py = y + hy * lx + sy * ly
             if (world.solid(px, py) > 0.5f) return false
+            for (b in Obstacles.moored) {
+                val dx = px - b[0]; val dy = py - b[1]; val c = cos(b[2]); val sn = sin(b[2])
+                if (abs(dx * c + dy * sn) < b[3] + 0.3f && abs(-dx * sn + dy * c) < b[4] + 0.3f) return false
+            }
             for (b in Obstacles.stops) {
                 val dx = px - b[0]; val dy = py - b[1]; val c = cos(b[2]); val sn = sin(b[2])
                 if (abs(dx * c + dy * sn) < b[3] && abs(-dx * sn + dy * c) < b[4]) return false
@@ -410,17 +421,17 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         for ((i, m) in group.withIndex()) {
             val s = SEATS[m.seat.coerceAtMost(SEATS.size - 1)]
             val photo = arch?.photos == true && m.spec.carry == TaxiTalk.Carry.CAMERA
-            m.route.clear(); m.wait = 0.6f + i * 1.9f; m.sitSide = if (s[1] > 0) 1f else -1f; m.sitT = 0f
+            m.route.clear(); m.wait = 0.3f + i * 1.1f; m.sitSide = if (s[1] > 0) 1f else -1f; m.sitT = 0f
             if (photo) m.route.add(Wp(false, p.x - p.nx * 1.2f, p.y - p.ny * 1.2f, QUAY, 1.2f, 3.5f, Anim.PHOTO))
-            // to the edge, a step down onto the aft deck by the doors (a hand on the boat), across to the doors,
-            // ducking through them and down the step to the cabin sole, bent under the roof along the aisle, and down
-            // into the seat. The way never rises over the cabin: the roof is never crossed.
-            m.route.add(Wp(false, p.x - p.nx * 0.4f, p.y - p.ny * 0.4f, QUAY, 1.2f, 0.25f))
-            m.route.add(Wp(true, DOOR_X - 0.75f, side * 0.85f, DECK, 0.7f, 0.2f, crouch = 0.25f))
-            m.route.add(Wp(true, AFT_DOOR_X - 0.45f, side * 0.1f, DECK, 0.6f, 0.1f, crouch = 0.45f))
-            m.route.add(Wp(true, AFT_DOOR_X + 0.35f, 0f, SOLE, 0.45f, 0f, crouch = 1f))
-            m.route.add(Wp(true, s[0] - 0.35f, s[1] * 0.3f, SOLE, 0.55f, 0f, crouch = 0.85f))
-            m.route.add(Wp(true, s[0], s[1], SOLE, 0.5f, 0f, Anim.SIT, crouch = 0.6f))     // feet on the sole; seated, z is the seat
+            // to the edge, a step down into the open cockpit by the helm (where the taxi's real doors are), through
+            // the companion door in the cabin's front, bent under its frame and the roof, and down into the seat
+            m.route.add(Wp(false, p.x - p.nx * 0.4f, p.y - p.ny * 0.4f, QUAY, 1.5f, 0.1f))
+            m.route.add(Wp(true, COCKPIT_X, side * 0.95f, DECK + 0.15f, 1.0f, 0.05f, crouch = 0.2f))
+            m.route.add(Wp(true, COCKPIT_X - 0.1f, side * 0.25f, COCKPIT_Z, 0.9f, 0f, crouch = 0.25f))
+            m.route.add(Wp(true, CABIN_DOOR_X + 0.25f, 0f, COCKPIT_Z, 0.8f, 0f, crouch = 0.55f))
+            m.route.add(Wp(true, CABIN_DOOR_X - 0.45f, 0f, SOLE, 0.7f, 0f, crouch = 1f))
+            m.route.add(Wp(true, s[0] + 0.35f, s[1] * 0.3f, SOLE, 0.8f, 0f, crouch = 0.85f))
+            m.route.add(Wp(true, s[0], s[1], SOLE, 0.7f, 0f, Anim.SIT, crouch = 0.6f))     // feet on the sole; seated, z is the seat
             m.anim = Anim.STAND
         }
         // the pram goes in with its pusher (the first to move)
@@ -432,14 +443,22 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         val tangX = -p.ny; val tangY = p.nx
         for ((i, m) in group.withIndex()) {
             val s = SEATS[m.seat.coerceAtMost(SEATS.size - 1)]
-            m.route.clear(); m.wait = 0.5f + (group.size - 1 - i) * 1.6f; m.gone = false     // the aftmost get out first
-            m.route.add(Wp(true, s[0] - 0.35f, s[1] * 0.3f, SOLE, 0.5f, 0f, crouch = 0.85f))
-            m.route.add(Wp(true, AFT_DOOR_X + 0.35f, 0f, SOLE, 0.55f, 0f, crouch = 1f))
-            m.route.add(Wp(true, AFT_DOOR_X - 0.45f, side * 0.1f, DECK, 0.45f, 0.1f, crouch = 0.45f))
-            m.route.add(Wp(true, DOOR_X - 0.75f, side * 0.85f, DECK, 0.6f, 0.2f, crouch = 0.25f))
-            m.route.add(Wp(false, p.x - p.nx * 0.5f, p.y - p.ny * 0.5f, QUAY, 0.8f))
-            if (p.kind == 1 && !p.exitX.isNaN()) m.route.add(Wp(false, p.exitX, p.exitY, QUAY, 1.4f))     // off by the gangway
-            else { val away = (rnd.nextFloat() - 0.5f) * 8f; m.route.add(Wp(false, p.x - p.nx * 7f + tangX * away, p.y - p.ny * 7f + tangY * away, QUAY, 1.5f)) }
+            m.route.clear(); m.wait = 0.3f + i * 1.0f; m.gone = false
+            m.route.add(Wp(true, s[0] + 0.35f, s[1] * 0.3f, SOLE, 0.8f, 0f, crouch = 0.85f))
+            m.route.add(Wp(true, CABIN_DOOR_X - 0.45f, 0f, SOLE, 0.8f, 0f, crouch = 1f))
+            m.route.add(Wp(true, CABIN_DOOR_X + 0.25f, 0f, COCKPIT_Z, 0.7f, 0f, crouch = 0.55f))
+            m.route.add(Wp(true, COCKPIT_X - 0.1f, side * 0.25f, COCKPIT_Z, 0.9f, 0f, crouch = 0.2f))
+            m.route.add(Wp(true, COCKPIT_X, side * 0.95f, DECK + 0.15f, 0.9f, 0.05f, crouch = 0.15f))
+            m.route.add(Wp(false, p.x - p.nx * 0.5f, p.y - p.ny * 0.5f, QUAY, 1.2f))
+            if (p.kind == 1 && !p.exitX.isNaN()) {
+                // along the pontoon to its gangway, and up it to the fondamenta
+                m.route.add(Wp(false, p.midX, p.midY, QUAY, 1.3f)); m.route.add(Wp(false, p.exitX, p.exitY, QUAY, 1.3f))
+            } else {
+                // along the quay (never into the wall behind it), then they are gone
+                val dir = if (i % 2 == 0) 1f else -1f
+                m.route.add(Wp(false, p.x - p.nx * 1.6f + tangX * dir * 1.5f, p.y - p.ny * 1.6f + tangY * dir * 1.5f, QUAY, 1.3f))
+                m.route.add(Wp(false, p.x - p.nx * 1.8f + tangX * dir * 7f, p.y - p.ny * 1.8f + tangY * dir * 7f, QUAY, 1.4f))
+            }
             m.anim = Anim.SIT
         }
         pram.shown = pram.shown

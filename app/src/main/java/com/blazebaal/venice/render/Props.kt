@@ -73,8 +73,11 @@ object TaxiRig {
         val b = Boxes()
         // the benches along both sides of the cabin, with backs: grey cloth, and from the first fit-out stage leather
         val lea = s >= 1
-        // the helm seat (the driver sits here) on its pedestal
-        b.box(0.08f, 0f, 0.52f, 0.46f, 0.5f, 0.12f, 0.16f, 0.17f, 0.2f); b.box(0.08f, 0f, 0.38f, 0.12f, 0.12f, 0.28f, 0.3f, 0.3f, 0.32f)
+        // the cabin's back: the hull was modelled with a pair of doors there that led nowhere; a varnished panel closes it,
+        // with a round porthole and a brass ring (people come in from the cockpit at the helm, through the cabin's front)
+        b.box(-3.575f, 0f, 1.07f, 0.03f, 0.92f, 0.9f, 0.46f, 0.17f, 0.06f)
+        for (sd in arrayOf(1f, -1f)) b.box(-3.6f, sd * 0.22f, 1.25f, 0.02f, 0.13f, 0.13f, 0.03f, 0.04f, 0.05f)
+        for (sd in arrayOf(1f, -1f)) b.box(-3.605f, sd * 0.22f, 1.25f, 0.015f, 0.15f, 0.015f, 0.85f, 0.65f, 0.25f)
         for (side in arrayOf(1f, -1f)) {
             // grey cloth-look vinyl; then white leather with tan piping (the Comfort ladder's "Sedili in pelle")
             b.box(-1.7f, side * 0.66f, 0.43f, 3.0f, 0.46f, 0.3f, if (lea) 0.86f else 0.30f, if (lea) 0.83f else 0.33f, if (lea) 0.76f else 0.38f)
@@ -96,9 +99,10 @@ object TaxiRig {
         return b.mesh().also { cache[s] = it }
     }
     /** the tinted glass of stage 3: panels in the window openings of both sides (drawn blended) */
+    /** the cabin's side windows as glass panes (the hull's own window material is cut away on the player's taxi): clear
+     *  enough to see the people sitting inside, mirror-dark with the "Vetri oscurati" upgrade */
     fun glass(): Mesh = tint ?: Boxes().also { b ->
-        for (side in arrayOf(1f, -1f)) b.box(-1.25f, side * 1.04f, 1.2f, 3.3f, 0.012f, 0.5f, 0.02f, 0.025f, 0.03f)
-        b.box(0.7f, 0f, 1.25f, 0.012f, 1.9f, 0.45f, 0.02f, 0.025f, 0.03f)
+        for (side in arrayOf(1f, -1f)) b.box(-1.4f, side * 1.02f, 1.33f, 4.0f, 0.012f, 0.56f, 0.02f, 0.025f, 0.03f)
     }.mesh().also { tint = it }
     private var wheelMesh: Mesh? = null
     /** the steering wheel, built round its own centre; the plane and tilt are those of the helm (render/Driver) */

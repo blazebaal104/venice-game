@@ -71,6 +71,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var fpsAcc = 0f; private var fpsN = 0
     private var frameEma = 1f / 60f; private var badT = 0f; private var goodT = 0f; private var lastDrop = -100f
     private var camX = 0f; private var camY = 0f; private var camZ = 3f
+    private var camOffX = Float.NaN; private var camOffY = 0f; private var camOffZ = 0f
     private var camSYaw = 0f; private var camYawOff = 0f; private var camPitch = 0.2f; private var camDist = 8f; private var camFov = 56f
     private var distance = 0.0
 
@@ -1034,7 +1035,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         restoreBoat()
         // the camera straight to its place behind the boat (it must not glide across the city from the wreck)
         camX = boat.x - cos(boat.heading) * 8f; camY = boat.y - sin(boat.heading) * 8f; camZ = 3.2f
-        camSX = camX; camSY = camY; camSZ = camZ; camSYaw = boat.heading; camArm = 1f; camLift = 0f; camYawOff = 0f
+        camSX = camX; camSY = camY; camSZ = camZ; camSYaw = boat.heading; camOffX = Float.NaN; camArm = 1f; camLift = 0f; camYawOff = 0f
         propX = Float.NaN
         GameState.wasted = 0f; GameState.black = 1f
         respawnHold = 4f
@@ -1104,14 +1105,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (abs(dx) > b.r || abs(dy) > b.r) continue
             val sh = b.shape
             val lx = (dx * b.c + dy * b.s) / b.sx; val ly = (-dx * b.s + dy * b.c) / b.sy
-            if (lx < sh.minX - 0.8f / b.sx || lx > sh.maxX + 0.8f / b.sx || abs(ly) > sh.halfW + 0.9f / b.sy) continue
+            // a generous box round the bridge: the camera starts easing down well before the arch, not at its edge
+            if (lx < sh.minX - 1.5f / b.sx || lx > sh.maxX + 1.5f / b.sx || abs(ly) > sh.halfW + 2.6f / b.sy) continue
             val f = ((lx - sh.minX) / max(sh.maxX - sh.minX, 0.1f) * (NB - 1)).coerceIn(0f, NB - 1f)
             val k = f.toInt().coerceAtMost(NB - 2); val t = f - k
             val lo = b.z0 + b.sz * (sh.lo[k] + (sh.lo[k + 1] - sh.lo[k]) * t)
             val hi = b.z0 + b.sz * (sh.hi[k] + (sh.hi[k + 1] - sh.hi[k]) * t)
             val m = 0.6f
             if (z <= lo - m || z >= hi + m) continue
-            if (camBridge != i) { camBridge = i; camBridgeUp = if (under(b) && lo - m > floor + 0.4f) false else z > (lo + hi) * 0.5f }
+            // under the arch whenever there is room under it (going over and back made the jump after a bridge);
+            // over only a bridge too low to pass under
+            if (camBridge != i) { camBridge = i; camBridgeUp = !(lo - m > floor + 0.4f) }
             camBridgeT = 1.2f
             return if (camBridgeUp || lo - m < floor + 0.2f) hi + m else lo - m
         }
@@ -1595,9 +1599,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the paint and kit of the taxi, with no waves under it and no heading of the world
         taxiLook(mb); mb.drawPlayer(generic, 0f, 0f, yaw, 0f, menuT, 0.02f)
         val pm = mb.playerModel
+        drawGlassWith(bvp, pm, -cos(camA) * camD, 0f, camZ0)
+        generic.use(); common(generic, bvp, ident, -1000f, false); generic.vec3("uCam", -cos(camA) * camD, 0f, camZ0)
         generic.mat4("uModel", pm); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f); generic.f("uPaintOn", 0f)
-        TaxiRig.stage(TaxiRig.stageOf()).draw(); TaxiRig.roofSign().draw()
-        generic.mat4("uModel", TaxiRig.wheelModel(pm, 0f, wheelM)); TaxiRig.wheel().draw()
+        TaxiRig.stage(TaxiRig.stageOf()).draw()
         // you, at the helm
         val drv = if (driverBroken || Settings.character.isEmpty()) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { driverBroken = true; null }
         if (drv != null) {
@@ -1769,10 +1774,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         set(0, bottomCols[h])
         // topsides and cabin: the varnish deepens and shines from "Mogano verniciato" on, mirror-bright at the top
         if (h >= 3) { set(1, floatArrayOf(if (h >= 5) -1.97f else -1.92f, 0.46f, 0.14f, 0.05f)); set(2, floatArrayOf(if (h >= 5) -1.97f else -1.92f, 0.5f, 0.17f, 0.06f)) }
-        else { set(1, floatArrayOf(-1.85f, 0.56f, 0.22f, 0.07f)); set(2, floatArrayOf(-1.85f, 0.6f, 0.24f, 0.08f)) }
+        else { set(1, floatArrayOf(-1.9f, 0.72f, 0.42f, 0.16f)); set(2, floatArrayOf(-1.88f, 0.40f, 0.15f, 0.05f)) }     // yours: honey topsides, dark cabin
         val cf = Jobs.comfortLevel()
         set(3, if (cf >= 1) floatArrayOf(26f, 0.62f, 0.4f, 0.18f) else floatArrayOf(-1.75f, 0.92f, 0.92f, 0.89f))
-        set(5, if (cf >= 4) floatArrayOf(-1.98f, 0.004f, 0.006f, 0.01f) else floatArrayOf(-1.95f, 0.01f, 0.02f, 0.02f))
+        set(5, floatArrayOf(9999f, 0f, 0f, 0f))        // the windows: cut away, glass panes drawn over (drawTaxiGlass)
         mb.playerFenders = h >= 1
     }
 
@@ -1784,9 +1789,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
         generic.f("uPaintOn", 0f)
         TaxiRig.stage(TaxiRig.stageOf()).draw()
-        TaxiRig.roofSign().draw()
-        generic.mat4("uModel", TaxiRig.wheelModel(mb.playerModel, wheelAng, wheelM)); TaxiRig.wheel().draw()
-        generic.mat4("uModel", mb.playerModel)
+        // (the roof sign and the second wheel are gone: the sign glowed oddly, the hull has its own wheel at the helm)
         if (!reflection) for (it in passengers.items) { generic.mat4("uModel", it.model); it.mesh.draw() }
         if (!reflection) drawRope(mb.playerModel)
     }
@@ -1830,12 +1833,21 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private val tintP by lazy { try { Program(Shaders.TINT_VS, Shaders.TINT_FS, "tint") } catch (e: Throwable) { null } }
     /** after the people are drawn: the darkened glass (blended over them) */
+    private fun drawGlassWith(vp: FloatArray, model: FloatArray, cx: Float, cy: Float, cz: Float) {
+        val p = tintP ?: return
+        val g = taxiGlass ?: TaxiRig.glass().also { taxiGlass = it }
+        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
+        p.use(); p.mat4("uVP", vp); p.mat4("uModel", model); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", cx, cy, cz)
+        p.f("uDark", if (Jobs.comfortLevel() >= 4) 1f else 0f)
+        g.draw()
+        glDepthMask(true); glDisable(GL_BLEND)
+    }
     private fun drawTaxiGlass(vp: FloatArray) {
-        if (TaxiRig.stageOf() < 3) return
         val mb = moored ?: return; val p = tintP ?: return
         val g = taxiGlass ?: TaxiRig.glass().also { taxiGlass = it }
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
         p.use(); p.mat4("uVP", vp); p.mat4("uModel", mb.playerModel); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ)
+        p.f("uDark", if (Jobs.comfortLevel() >= 4) 1f else 0f)
         g.draw()
         glDepthMask(true); glDisable(GL_BLEND)
     }
@@ -2083,7 +2095,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val lookDown = if (Controls.cameraMode == 2) atan2(0.6f + camPitch * 4f, 10f) else 0.12f
             try { val pm = moored?.playerModel; drv.taxi = taxiMode && pm != null && pm[15] != 0f; drv.update(if (drv.taxi) pm!! else boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
         } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
-        camPitch = (camPitch + Controls.camPitchDelta * Settings.cameraSensitivity).coerceIn(0.04f, 0.9f); Controls.camPitchDelta = 0f
+        camPitch = (camPitch + Controls.camPitchDelta * Settings.cameraSensitivity).coerceIn(0.04f, 0.72f); Controls.camPitchDelta = 0f
         if (time - camTouchT > 5f) camYawOff *= exp(-dt * 0.9f)
         val yaw = boat.heading + camYawOff
         // speed feel: the camera used to pull far back as you sped up, which made 130 km/h feel like 70. Now it stays
@@ -2092,7 +2104,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val spS = sp * sp * (3f - 2f * sp)
         val mode = Controls.cameraMode
         // the taxi is twice the runabout's length (10.2 m): from the same distance it filled the screen
-        val big = if (taxiMode) 1.55f else 1f
+        // further back than it was for every boat (more of the city in view, the HUD covers less of the boat), and a
+        // good deal more for the 10 m taxi
+        val big = if (taxiMode) 1.3f * 1.4f else 1.3f
         val wantDist = when (mode) { 1 -> (15f + 3f * spS) * Boat.CAM_K * big; 2 -> 0f; else -> (7.2f + 1.8f * spS) * Boat.CAM_K * big }
         val wantFov = when (mode) { 2 -> 70f + 12f * spS; else -> 56f + 26f * spS }
         camDist += (wantDist - camDist) * (1f - exp(-dt * 1.6f))
@@ -2124,10 +2138,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // the arch - whichever side of the bridge it is on - instead of cutting through it
             camBridgeT -= dt; if (camBridgeT <= 0f) camBridge = -1
             val vx = (camSX - prevSX) / max(dt, 1e-3f); val vy = (camSY - prevSY) / max(dt, 1e-3f)
-            val zAhead = bridgeClear(camSX + vx * 0.5f, camSY + vy * 0.5f, camSZ, floor)
+            // where the camera will be in 0.5 and 1.2 s: it has time to ease down under an arch
+            val zAhead = min(bridgeClear(camSX + vx * 0.5f, camSY + vy * 0.5f, camSZ, floor), bridgeClear(camSX + vx * 1.2f, camSY + vy * 1.2f, camSZ, floor))
             val zHere = bridgeClear(camSX, camSY, camSZ + camLift, floor)
             val wantLift = (if (zHere != camSZ + camLift) zHere else zAhead) - camSZ
-            camLift += (wantLift - camLift) * (1f - exp(-dt * 6f))
+            camLift += (wantLift - camLift) * (1f - exp(-dt * (if (wantLift < camLift) 3.5f else 1.8f)))     // down in time, back up slowly
             var ez = max(camSZ + camLift, floor)
             val hardZ = bridgeClear(camSX, camSY, ez, floor); if (hardZ != ez) ez = hardZ     // never inside a deck
             // buildings: the camera can't go inside one - it stops at the wall (the boat keeps going) and comes back
@@ -2156,6 +2171,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     while (camZ > boat.z + 2.5f && insideBridge(camX, camY, camZ, 0.4f)) camZ -= 0.5f }
                 camArm = min(camArm, hypot(camX - boat.x, camY - boat.y) / max(0.1f, hypot(camSX - boat.x, camSY - boat.y)))
             }
+            // the last word: the camera's place relative to the boat is eased, so the rescues above (a wall, a pole, the
+            // boat seen from straight above) can never make it jump from one frame to the next
+            val rx = camX - boat.x; val ry = camY - boat.y; val rz = camZ - boat.z
+            if (camOffX.isNaN() || hypot(rx - camOffX, ry - camOffY) > 40f) { camOffX = rx; camOffY = ry; camOffZ = rz }
+            val ko = 1f - exp(-dt * 8f)
+            camOffX += (rx - camOffX) * ko; camOffY += (ry - camOffY) * ko; camOffZ += (rz - camOffZ) * ko
+            camX = boat.x + camOffX; camY = boat.y + camOffY; camZ = max(boat.z + camOffZ, floor)
             val shake = boat.bump * 0.05f + spS * spS * 0.028f + boat.porpoise * 0.06f
             // swung round to the bow: look at the boat itself; straight above it: a point ahead (never a degenerate view)
             val ahead = max(3f * max(0f, cos(camYawOff)), (1f - armLen / 3f).coerceIn(0f, 1f) * 2.5f)
@@ -2948,7 +2970,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val mb = moored ?: continue
                 mb.drawPlayer(generic, s[0], s[1], s[3], s[6], boat.time, boat.waveAmp)
                 generic.mat4("uModel", mb.playerModel); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
-                TaxiRig.stage((-s[9] - 1f).roundToInt().coerceIn(0, 4)).draw(); TaxiRig.roofSign().draw()
+                TaxiRig.stage((-s[9] - 1f).roundToInt().coerceIn(0, 4)).draw()
                 continue
             }
             remoteMatrix(s, remoteModel)
@@ -3006,13 +3028,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     /** a taxi of ours: the side lights and the stern light as any boat's, a yellow all-round light on the roof sign
      *  (always a little lit), and from stage 2 the warm lamps of the cabin */
+    /** the taxi's lights where the hull has them, carried by the hull's own matrix (they used to stay put in the air
+     *  while the bow rose): red and green sidelights on the cockpit's sides, the cabin's lamps inside. No white
+     *  masthead and no roof sign glow (they floated over the boat). */
     private fun taxiLights(x: Float, y: Float, h: Float, stage: Int, k: Float) {
-        if (k > 0f) nav.boat(x, y, 0f, h, 4.9f, 1.28f, 1.25f, 1.8f, k)
-        val c = cos(h); val sn = sin(h)
-        fun w(lx: Float, ly: Float) = floatArrayOf(x + c * lx - sn * ly, y + sn * lx + c * ly)
-        val r = w(-1.3f, 0f); val ky = 0.35f + 0.65f * k
-        nav.light(r[0], r[1], 1.8f, 1.0f * ky, 0.72f * ky, 0.1f * ky, 0.13f)
-        if (stage >= 2) for (l in TaxiRig.lamps) { val q = w(l[0], l[1]); nav.light(q[0], q[1], l[2], 1.0f * (0.25f + 0.75f * k), 0.78f * (0.25f + 0.75f * k), 0.45f * (0.25f + 0.75f * k), 0.09f) }
+        val m = moored?.playerModel ?: return
+        if (m[15] == 0f) return
+        fun at(lx: Float, ly: Float, lz: Float, r: Float, g: Float, b: Float, size: Float) =
+            nav.light(m[0] * lx + m[4] * ly + m[8] * lz + m[12], m[1] * lx + m[5] * ly + m[9] * lz + m[13], m[2] * lx + m[6] * ly + m[10] * lz + m[14], r, g, b, size)
+        if (k > 0f) { at(1.55f, 0.86f, 0.98f, 1.0f * k, 0.08f * k, 0.06f * k, 0.09f); at(1.55f, -0.86f, 0.98f, 0.08f * k, 0.9f * k, 0.25f * k, 0.09f) }
+        if (stage >= 2) for (l in TaxiRig.lamps) at(l[0], l[1], l[2], 1.0f * (0.25f + 0.75f * k), 0.78f * (0.25f + 0.75f * k), 0.45f * (0.25f + 0.75f * k), 0.09f)
     }
 
     /** pre-baked wakes (render/WakeDecals): every NPC boat, and the player's boat in Semplice with its water column */
