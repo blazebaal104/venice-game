@@ -1660,6 +1660,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun taxiTick(dt: Float) {
+        try { taxiTickInner(dt) } catch (e: Throwable) {
+            // a fault in the shift must never take the game down: it ends, and the game goes on
+            android.util.Log.e("Venice", "taxi shift", e); shift?.stop(); GameState.taxiOn = false; GameState.taxiPhase = 0; GameState.clearWaypoint()
+            SelfTest.fault("taxi: ${e.javaClass.simpleName} ${e.message}")
+        }
+    }
+    private fun taxiTickInner(dt: Float) {
         val req = GameState.taxiRequest
         if (req != 0) {
             GameState.taxiRequest = 0

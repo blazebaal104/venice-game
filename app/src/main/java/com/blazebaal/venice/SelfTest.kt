@@ -31,6 +31,8 @@ object SelfTest {
 
     private val problems = LinkedHashSet<String>()
     private fun problem(m: String) { if (problems.size < 40 && problems.add("$stepName: $m")) Log.e(TAG, "PROBLEM $stepName: $m") }
+    /** a fault caught somewhere in the game that the test has to hear about */
+    fun fault(m: String) { if (on) problem(m) else Log.e(TAG, m) }
     private fun shot(n: String) { Log.i(TAG, "SHOT $n") }
 
     /** an OpenGL error so far? (while loading and in the menu, where the script isn't running yet) */
@@ -189,6 +191,25 @@ object SelfTest {
                 if (shotAt == 0L && frames > 40 && !GameState.loading) { shotAt = System.nanoTime(); shot(n) }
                 shotAt != 0L && System.nanoTime() - shotAt > 5_000_000_000L
             }
+        // a whole taxi shift: the call, mooring, boarding, the ride, mooring again, getting off, the fare
+        var tx = 0
+        l += Step("taxi-turno", 240f, { GameState.hourOverride = 11f; GameState.clearWaypoint(); helm(0f, 0f); tx = 0; GameState.taxiRequest = 1 }) {
+            var fin = false
+            when (GameState.taxiPhase) {
+                1 -> {
+                    if (tx == 0 && GameState.hasWaypoint() && frames > 10) { val w = water(GameState.wpX, GameState.wpY); go(w[0], w[1], 0f); tx = 1; frames = 11 }
+                    if (tx == 1 && frames > 90 && GameState.moorCan) GameState.moorRequest = true
+                }
+                3 -> if (tx == 1) { tx = 2; shot("taxi-salita") }
+                4 -> {
+                    if (tx == 2) { tx = 3; frames = 0; shot("taxi-corsa") }
+                    if (tx == 3 && GameState.hasWaypoint() && frames > 30) { val w = water(GameState.wpX, GameState.wpY); go(w[0], w[1], 0f); tx = 4; frames = 0 }
+                    if (tx == 4 && frames > 90 && GameState.moorCan) GameState.moorRequest = true
+                }
+                7 -> { shot("taxi-pagato"); GameState.taxiRequest = 2; fin = true }
+            }
+            fin
+        }
         l += Step("ora-fine", 10f, { GameState.hourOverride = Float.NaN }) { frames > 3 }
         return l
     }
