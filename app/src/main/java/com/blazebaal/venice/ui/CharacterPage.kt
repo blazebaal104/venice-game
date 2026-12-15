@@ -121,7 +121,7 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         val tabs = buildList {
             add("MODELLO"); if (p.canFace) add("VOLTO"); add("PELLE"); if (p.hasHair || p.canHairStyle) add("CAPELLI")
             if (p.canBeard) add("BARBA")
-            if (p.canEyes) add("OCCHI"); if (p.canClothes) add("VESTITI"); add("CORPO")
+            if (p.canEyes) add("OCCHI"); add("VESTITI"); add("CORPO")  // VESTITI always in the sidebar (Bhoom), even for Classico models
         }
         if (tab !in tabs) tab = "MODELLO"
         if (tab != focusTab) { focusTab = tab; Controls.charFocus = when (tab) { "VOLTO", "OCCHI", "CAPELLI", "BARBA" -> 1f; "PELLE" -> 0.55f; else -> 0f } }
@@ -324,13 +324,16 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
             tileR.set(tx, ty, tx + tw, ty + th)
             drawTile(c, tile, i == sel, capH, tint)
             if (gui.tapped(tileR) && i != sel) {
-                // fly the tile picture to the character; the pick lands on arrival
+                // The pick applies IMMEDIATELY (build 169: deferring it to the
+                // animation's arrival made taps feel lost — a tab switch, a
+                // confirm, or a slow model load swallowed the outfit change).
+                // The flight/burst is now purely the celebration on top.
                 flyBmp = when { tile.own -> thumb(look().preset); tile.thumb != null -> thumb(tile.thumb); else -> null }
                 flyCaption = tile.caption
                 flyFrom.set(tileR.left, tileR.top, tileR.right, tileR.bottom - capH)
                 flyStart = System.nanoTime()
-                val action = { pick(i) }
-                pendingPick = action
+                pendingPick = { }   // flight in progress; pick already applied
+                pick(i)
             }
         }
         val rows = (tiles.size + cols - 1) / cols
@@ -441,13 +444,15 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     private val mustacheTiles by lazy { partTiles("mustache_", HairCatalogue.mustache) }
     /** one clothing slot: the real garments first (outfits tagged), then the simple recolourable styles */
     // tile value: garment index+1 (hidden garments keep their index, just no tile), or -(style+1)
-    private fun slotTiles(garments: List<com.blazebaal.venice.core.Garment>, styles: List<String>, stylePrefix: String): List<Tile> =
+    // piece by piece: an outfit garment shows in both grids, but each grid's tile
+    // is only that slot's piece (jacket in MAGLIA, shorts in PANTALONI), mixable freely
+    private fun slotTiles(garments: List<com.blazebaal.venice.core.Garment>, styles: List<String>, stylePrefix: String, piece: String = ""): List<Tile> =
         garments.mapIndexedNotNull { i, g ->
             if (g.hidden) null
-            else Tile(g.id, g.label.removeSuffix(" · Fab"), badge = if (g.slot == "outfit") "OUTFIT" else null, value = i + 1)
+            else Tile(g.id, g.label.removeSuffix(" · Fab") + if (g.slot == "outfit") piece else "", value = i + 1)
         } + styles.mapIndexed { i, label -> Tile(stylePrefix + i, label, badge = "STILE", value = -(i + 1)) }
-    private val topTiles by lazy { slotTiles(Wardrobe.top, ClothStyles.top, "style_top_") }
-    private val bottomTiles by lazy { slotTiles(Wardrobe.bottom, ClothStyles.bottom, "style_bottom_") }
+    private val topTiles by lazy { slotTiles(Wardrobe.top, ClothStyles.top, "style_top_", " · giacca") }
+    private val bottomTiles by lazy { slotTiles(Wardrobe.bottom, ClothStyles.bottom, "style_bottom_", " · pantaloni") }
     private val shoeTiles by lazy { slotTiles(Wardrobe.shoes, ClothStyles.shoes, "style_shoes_") }
     private val patternTiles by lazy { ClothStyles.pattern.mapIndexed { i, label -> Tile("pattern_$i", label, pattern = i) } }
 
@@ -532,19 +537,33 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
 
     private fun clothes(c: Canvas, x: Float, y0: Float, w: Float): Float {
         val l = look()
+        if (!l.p.canClothes) {
+            var y = head(x, y0, "VESTITI")
+            y = note(x, y, "I vestiti si cambiano sui modelli MetaHuman.")
+            y = note(x, y, "Scegline uno in MODELLO, poi torna qui:")
+            y = note(x, y, "maglie, pantaloni, scarpe e colori sono tuoi.")
+            return y + 10 * dp
+        }
         var y = head(x, y0, "MAGLIA")
         y = slotGrid(c, x, y, w, topTiles, l.topGarment, l.topStyle) { g, s -> set(look().copy(topGarment = g, topStyle = s)) }
-        if (Wardrobe.top.isNotEmpty()) y = note(x, y, "Gli stili semplici cambiano colore e fantasia qui sotto")
-        y = head(x, y, "FANTASIA MAGLIA")
-        y = tileGrid(c, x, y, w, patternTiles, 4, 0.72f, l.topPattern,
-            tint = if (l.top >= 0) LookPalette.cloth[l.top] else 0) { set(look().copy(topPattern = it)) }
+        y = note(x, y, "Il colore qui sotto tinge anche i capi Fab")
+        // pattern (quadri/righe/pois) is a procedural-style thing: showing it
+        // while a Fab garment is worn made squares appear "on the outfit"
+        // when switching back, and tapping it changed nothing visible
+        if (l.topGarment == 0) {
+            y = head(x, y, "FANTASIA MAGLIA")
+            y = tileGrid(c, x, y, w, patternTiles, 4, 0.72f, l.topPattern,
+                tint = if (l.top >= 0) LookPalette.cloth[l.top] else 0) { set(look().copy(topPattern = it)) }
+        }
         y = head(x, y, "COLORE MAGLIA")
         y = swatchRow(c, x, y, w, LookPalette.cloth, l.top) { set(look().copy(top = it)) }
         y = head(x, y, "PANTALONI")
         y = slotGrid(c, x, y, w, bottomTiles, l.bottomGarment, l.bottomStyle) { g, s -> set(look().copy(bottomGarment = g, bottomStyle = s)) }
-        y = head(x, y, "FANTASIA PANTALONI")
-        y = tileGrid(c, x, y, w, patternTiles, 4, 0.72f, l.bottomPattern,
-            tint = if (l.bottom >= 0) LookPalette.cloth[l.bottom] else 0) { set(look().copy(bottomPattern = it)) }
+        if (l.bottomGarment == 0) {
+            y = head(x, y, "FANTASIA PANTALONI")
+            y = tileGrid(c, x, y, w, patternTiles, 4, 0.72f, l.bottomPattern,
+                tint = if (l.bottom >= 0) LookPalette.cloth[l.bottom] else 0) { set(look().copy(bottomPattern = it)) }
+        }
         y = head(x, y, "COLORE PANTALONI")
         y = swatchRow(c, x, y, w, LookPalette.cloth, l.bottom) { set(look().copy(bottom = it)) }
         y = head(x, y, "SCARPE")

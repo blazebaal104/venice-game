@@ -365,7 +365,7 @@ object ChrDraw {
                 pass == 2 -> if (look.bottomStyle == 3) 0.0035f else 0.009f
                 pass == 3 -> 0f
                 p.kind == ChrData.TOP && !p.garment -> when (look.topStyle) { 3 -> 0.014f; 4 -> 0.012f; 5 -> 0.004f; else -> 0f }
-                p.garment -> if (p.kind == ChrData.SHOES) 0.002f else 0.004f   // conformed at load; this is motion headroom
+                p.garment -> when (p.kind) { ChrData.SHOES -> 0.002f; ChrData.TOP, ChrData.OUTFIT -> 0.007f; else -> 0.003f }  // layer separation: tops proud of bottoms, plus motion headroom
                 else -> 0f
             })
             if (p.twoSided) glDisable(GL_CULL_FACE) else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK) }
@@ -406,6 +406,7 @@ class Driver(private val ctx: Context) {
     private val boneBuf: FloatBuffer = ByteBuffer.allocateDirect(CharacterStudio.MAXJ * 48).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "driver").apply { priority = Thread.NORM_PRIORITY - 1 } }
     private var loading: Future<ChrData>? = null; private var loadingId = ""
+    private var queued: Look? = null   // coalesced latest look, never a queue of stale loads
     private var model: ChrModel? = null
     private var poser: Poser? = null
     private var pose = FloatArray(0)
@@ -431,9 +432,9 @@ class Driver(private val ctx: Context) {
         if (l == null) { release(); return }
         look = l
         val key = l.modelKey()
-        if (model?.data?.key == key && loading == null) return
-        if (loadingId == key) return
-        loading?.cancel(false); loadingId = key
+        if (loading != null) { if (loadingId != key) queued = l; return }
+        if (model?.data?.key == key) { queued = null; return }
+        loadingId = key
         loading = worker.submit<ChrData> { ChrData.loadLook(ctx, l, true) }
     }
 
@@ -441,12 +442,13 @@ class Driver(private val ctx: Context) {
         val f = loading ?: return
         if (!f.isDone) return
         loading = null; loadingId = ""
-        val d = try { f.get() } catch (e: Exception) { android.util.Log.e("Venice", "driver load", e); return }
-        model?.release()
-        model = ChrModel(d); poser = Poser(d); pose = FloatArray(d.joints.size * 12)
+        val d = try { f.get() } catch (e: Exception) { android.util.Log.e("Venice", "driver load", e); null }
+        if (d != null) { model?.release(); model = ChrModel(d); poser = Poser(d); pose = FloatArray(d.joints.size * 12) }
+        val q = queued; queued = null
+        if (q != null && model?.data?.key != q.modelKey()) want(q.encode())
     }
 
-    fun release() { loading?.cancel(true); loading = null; loadingId = ""; model?.release(); model = null; poser = null; eye[0] = Float.NaN; posed = false }
+    fun release() { loading?.cancel(true); loading = null; loadingId = ""; queued = null; model?.release(); model = null; poser = null; eye[0] = Float.NaN; posed = false }
     fun shutdown() { release(); worker.shutdownNow() }
     fun dropContext() { loading?.cancel(true); worker.shutdownNow() }
 
