@@ -85,7 +85,7 @@ class Gui(val ink: Ink) {
                 // primary: taxi yellow with a light top and a deeper bottom, a thin highlight and a soft shadow under it
                 ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(70, 0, 0, 0)
                 c.drawRoundRect(RectF(r.left + 2 * dp, r.top + 4 * dp, r.right - 2 * dp, r.bottom + 3 * dp), rad, rad, ink.fill)
-                ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, if (h) Color.rgb(240, 190, 50) else Color.rgb(255, 219, 92), if (h) Color.rgb(214, 150, 14) else Color.rgb(247, 178, 22), Shader.TileMode.CLAMP)
+                ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, if (h) Color.rgb(240, 190, 50) else Color.rgb(255, 219, 92), if (h) Color.rgb(214, 150, 14) else Color.rgb(247, 178, 22), Shader.TileMode.CLAMP)
                 c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
                 ink.stroke.color = Color.argb(150, 255, 244, 190); ink.stroke.strokeWidth = 1f * dp; c.drawLine(r.left + rad, r.top + 1.5f * dp, r.right - rad, r.top + 1.5f * dp, ink.stroke)
                 // a sheen sweeping across every few seconds: the button you're meant to press
@@ -93,7 +93,7 @@ class Gui(val ink: Ink) {
                 if (ph < 0.35f) {
                     val sv = c.save(); sheenPath.reset(); sheenPath.addRoundRect(r, rad, rad, Path.Direction.CW); c.clipPath(sheenPath)
                     val sx = r.left - r.height() + (r.width() + 2 * r.height()) * (ph / 0.35f)
-                    ink.fill.shader = LinearGradient(sx - r.height() * 0.6f, 0f, sx + r.height() * 0.6f, 0f, intArrayOf(Color.argb(0, 255, 255, 255), Color.argb(110, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
+                    ink.fill.alpha = 255; ink.fill.shader = LinearGradient(sx - r.height() * 0.6f, 0f, sx + r.height() * 0.6f, 0f, intArrayOf(Color.argb(0, 255, 255, 255), Color.argb(110, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
                     c.drawRect(r, ink.fill); ink.fill.shader = null
                     c.restoreToCount(sv)
                 }
@@ -122,7 +122,7 @@ class Gui(val ink: Ink) {
         if (selected) {
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(90, 40, 170, 230)
             c.drawRoundRect(RectF(r.left - 1 * dp, r.top - 1 * dp, r.right + 1 * dp, r.bottom + 3 * dp), rad, rad, ink.fill)
-            ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, Color.rgb(40, 150, 205), Color.rgb(18, 88, 140), Shader.TileMode.CLAMP)
+            ink.fill.alpha = 255; ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, Color.rgb(40, 150, 205), Color.rgb(18, 88, 140), Shader.TileMode.CLAMP)
             c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
             ink.stroke.color = Color.argb(230, 150, 230, 255); ink.stroke.strokeWidth = 1.6f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
         } else ink.panel(r, rad, if (h) Color.argb(140, 120, 200, 255) else Theme.EDGE, if (h) Theme.GLASS_HI else Theme.CARD, Theme.CARD_LO)
@@ -153,7 +153,7 @@ class Gui(val ink: Ink) {
     fun donePill(r: RectF, label: String = "Fine"): Boolean {
         val c = ink.c; val h = held(r)
         ink.fill.style = Paint.Style.FILL
-        ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, if (h) Color.rgb(60, 170, 215) else Color.rgb(102, 214, 250), if (h) Color.rgb(20, 110, 160) else Color.rgb(34, 150, 210), Shader.TileMode.CLAMP)
+        ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, if (h) Color.rgb(60, 170, 215) else Color.rgb(102, 214, 250), if (h) Color.rgb(20, 110, 160) else Color.rgb(34, 150, 210), Shader.TileMode.CLAMP)
         c.drawRoundRect(r, r.height() / 2, r.height() / 2, ink.fill); ink.fill.shader = null
         ink.stroke.color = Color.argb(150, 220, 248, 255); ink.stroke.strokeWidth = 1f * dp; c.drawRoundRect(r, r.height() / 2, r.height() / 2, ink.stroke)
         ink.label(label, r.centerX(), r.centerY() + r.height() * 0.17f, r.height() / dp * 0.42f, Color.WHITE, Paint.Align.CENTER, Theme.black)

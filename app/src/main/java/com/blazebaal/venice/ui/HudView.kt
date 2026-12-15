@@ -84,7 +84,9 @@ class HudView(ctx: Context) : View(ctx) {
         // sheen along its foot so it reads as alive; stars appear while a fare is aboard
         val t = (System.nanoTime() / 1e6 % 100000).toFloat()
         val line = when (ph) { 1 -> "In arrivo dal cliente"; 2, 3 -> "Ormeggio e salita"; 4 -> GameState.taxiDest; 5 -> "Ormeggio"; 6 -> "Scendono"; else -> "Prossima chiamata…" }
-        val w = 236 * s; val r = RectF(width / 2f - w / 2, margin + 42 * s, width / 2f + w / 2, margin + 82 * s)
+        // the job's bar sits at the very top, where the place/weather pill used to be (that is gone: the weather is a
+        // small chip under the buttons, the place is on the map)
+        val w = 236 * s; val r = RectF(width / 2f - w / 2, margin, width / 2f + w / 2, margin + 40 * s)
         ink.glass(r, 20 * s)
         val pulse = 0.5f + 0.5f * sin(t / 260f)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((60 + 70 * pulse).toInt(), 255, 199, 44)
@@ -112,7 +114,7 @@ class HudView(ctx: Context) : View(ctx) {
                 c.drawRoundRect(RectF(b.left - ring * 12 * s, b.top - ring * 8 * s, b.right + ring * 12 * s, b.bottom + ring * 8 * s), 18 * s + ring * 8 * s, 18 * s + ring * 8 * s, ink.stroke)
                 val sv = c.save(); c.scale(1f + 0.04f * pk, 1f + 0.04f * pk, b.centerX(), b.centerY())
                 ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(90, 0, 0, 0); c.drawRoundRect(RectF(b.left, b.top + 3 * s, b.right, b.bottom + 3 * s), 18 * s, 18 * s, ink.fill)
-                ink.fill.shader = LinearGradient(0f, b.top, 0f, b.bottom, Color.rgb(255, 222, 100), Color.rgb(240, 168, 18), Shader.TileMode.CLAMP)
+                ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, b.top, 0f, b.bottom, Color.rgb(255, 222, 100), Color.rgb(240, 168, 18), Shader.TileMode.CLAMP)
                 c.drawRoundRect(b, 18 * s, 18 * s, ink.fill); ink.fill.shader = null
                 ink.label("ORMEGGIA", b.centerX(), b.centerY() + 4 * s, 12f, Color.rgb(30, 22, 4), Paint.Align.CENTER, Theme.black, 0.1f)
                 c.restoreToCount(sv)
@@ -131,7 +133,7 @@ class HudView(ctx: Context) : View(ctx) {
                 val stv = p[2].replace(',', '.').toFloatOrNull() ?: 5f
                 val tin = (ra / 380f).coerceIn(0f, 1f); val tout = ((ra - 6400f) / 600f).coerceIn(0f, 1f)
                 val slide = (1f - (1f - tin) * (1f - tin) * (1f - tin)) - tout * tout
-                val bw = 190 * s; val bh = 92 * s
+                val bw = 190 * s; val bh = 78 * s
                 val x1 = width - margin; val x0 = x1 - bw
                 val off = (1f - slide) * (bw + margin + 10 * s)
                 val b = RectF(x0 + off, margin + 54 * s, x1 + off, margin + 54 * s + bh)
@@ -142,7 +144,7 @@ class HudView(ctx: Context) : View(ctx) {
                 for (q in 0 until 5) {
                     val at = 350f + q * 170f; val kq = ((ra - at) / 220f).coerceIn(0f, 1f)
                     val full = q + 1 <= stv; val half = !full && q + 0.5f <= stv
-                    val cx = b.left + 22 * s + q * 21 * s; val cy = b.top + 38 * s
+                    val cx = b.left + 22 * s + q * 21 * s; val cy = b.top + 34 * s
                     val pop = if (kq <= 0f) 0.6f else 1f + 0.35f * sin(PI.toFloat() * kq)
                     starPath(cx, cy, 8.5f * s * pop)
                     ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawPath(ink.path, ink.fill)
@@ -153,19 +155,19 @@ class HudView(ctx: Context) : View(ctx) {
                 }
                 // the money counting up
                 val cnt = ((ra - 1300f) / 900f).coerceIn(0f, 1f).let { 1f - (1f - it) * (1f - it) }
-                ink.coin(b.left + 24 * s, b.top + 66 * s, 9 * s)
-                ink.label("€ " + String.format("%.2f", (fare + tip) * cnt).replace('.', ','), b.left + 40 * s, b.top + 72 * s, 17f, Theme.TEXT, face = Theme.black)
+                ink.coin(b.left + 24 * s, b.top + 59 * s, 9 * s)
+                ink.label("€ " + String.format("%.2f", (fare + tip) * cnt).replace('.', ','), b.left + 40 * s, b.top + 65 * s, 17f, Theme.TEXT, face = Theme.black)
                 val tipT = if (tip > 0.005f) "mancia € " + String.format("%.2f", tip).replace('.', ',') else p[3]
-                ink.label(tipT, b.right - 12 * s, b.top + 71 * s, 9.5f, if (tip > 0.005f) Theme.TEAL else Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensedBold)
-                ink.label(p[3].uppercase(), b.right - 12 * s, b.top + 18 * s, 8f, Theme.TEXT_FAINT, Paint.Align.RIGHT, spacing = 0.1f)
+                var tt = tipT; while (tt.length > 4 && ink.width(tt, 9.5f, Theme.condensedBold) > 80 * s) tt = tt.dropLast(2).trimEnd() + "…"
+                ink.label(tt, b.right - 12 * s, b.top + 64 * s, 9.5f, if (tip > 0.005f) Theme.TEAL else Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensedBold)
                 // coins flying to the shift's money in the chip
                 val fly = ((ra - 2400f) / 900f)
                 if (fly in 0f..1.4f) {
-                    val tx = width / 2f + 236 * s / 2 - 62 * s; val ty = margin + 62 * s
+                    val tx = width / 2f + 236 * s / 2 - 62 * s; val ty = margin + 20 * s
                     for (q in 0 until 6) {
                         val f = ((fly - q * 0.08f) / 1f).coerceIn(0f, 1f); if (f <= 0f || f >= 1f) continue
                         val e = f * f * (3f - 2f * f)
-                        val sx = b.left + 24 * s; val sy = b.top + 66 * s
+                        val sx = b.left + 24 * s; val sy = b.top + 59 * s
                         val qx = sx + (tx - sx) * e; val qy = sy + (ty - sy) * e - sin(PI.toFloat() * e) * 40 * s
                         ink.coin(qx, qy, 6.5f * s * (1f - 0.3f * e))
                     }
@@ -313,7 +315,6 @@ class HudView(ctx: Context) : View(ctx) {
         if (Settings.damage) drawHull()
         drawMinimap()
         drawTags()
-        drawTopCentre()
         drawOnlineChip()
         drawTopRight()
         drawRightColumn()
@@ -564,14 +565,15 @@ class HudView(ctx: Context) : View(ctx) {
 
     private fun drawTopRight() {
         for ((p, ic) in listOf(pauseBtn() to "pause", camBtn() to "camera", jobsBtn() to "jobs")) { ink.glassCircle(p.x, p.y, 22 * s); ink.icon(ic, p.x, p.y) }
-        // the trip's distance: a small pill under the buttons (the ride's result card takes its place while it shows)
+        // the weather, small, under the buttons: its icon and the temperature (the ride's result card takes the place
+        // while it shows)
         if (GameState.taxiResult.isNotEmpty() && System.currentTimeMillis() - GameState.taxiResultAt < 7000L) return
-        val txt = dist(GameState.distanceM)
-        val w = ink.width(txt, 12f, Theme.black) + 36 * s
-        val r = RectF(width - margin - w, margin + 54 * s, width - margin, margin + 80 * s)
-        ink.glass(r, 13 * s)
-        ink.icon("water", r.left + 14 * s, r.centerY(), Theme.TEXT_DIM, 0.6f)
-        ink.label(txt, r.left + 26 * s, r.centerY() + 4.5f * s, 12f, Theme.TEXT, face = Theme.black)
+        val txt = "${Weather.temperature.roundToInt()}°"
+        val w = ink.width(txt, 13f, Theme.black) + 44 * s
+        val r = RectF(width - margin - w, margin + 54 * s, width - margin, margin + 82 * s)
+        ink.glass(r, 14 * s)
+        ink.weatherIcon(Weather.icon(), r.left + 17 * s, r.centerY(), Theme.TEXT, 0.72f)
+        ink.label(txt, r.left + 31 * s, r.centerY() + 5 * s, 13f, Theme.TEXT, face = Theme.black)
     }
 
     /** Floating arrow under the top-centre pill pointing where to steer for the waypoint (relative to the boat). */
@@ -587,7 +589,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (arrowRot.isNaN()) arrowRot = rel
         var d = rel - arrowRot; while (d > 180f) d -= 360f; while (d < -180f) d += 360f
         arrowRot += d * 0.25f
-        val cx = width / 2f; val cy = margin + (if (GameState.taxiOn) 124 else 70) * s
+        val cx = width / 2f; val cy = margin + (if (GameState.taxiOn) 78 else 30) * s
         val bob = sin(System.nanoTime() / 4e8).toFloat() * 2 * s
         val sv = c.save(); c.translate(cx, cy + bob); c.rotate(arrowRot)
         ink.fill.style = Paint.Style.FILL
@@ -610,7 +612,7 @@ class HudView(ctx: Context) : View(ctx) {
         val (cur, out, outT0) = Events.snapshot(now)
         if (cur == null && out == null) return
         // under the navigator's arrow and its distance, never on them
-        val y = if (GameState.hasWaypoint()) max(height * 0.30f, margin + (if (GameState.taxiOn) 196 else 140) * s) else height * 0.30f
+        val y = if (GameState.hasWaypoint()) margin + (if (GameState.taxiOn) 150 else 104) * s else margin + (if (GameState.taxiOn) 84 else 60) * s
         // the one being replaced: lifts up a little, grows and fades out quickly
         if (out != null) {
             val k = ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f)
