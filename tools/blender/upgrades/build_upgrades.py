@@ -325,7 +325,7 @@ def hull(k):
     do = bpy.data.objects.new('deck', dm); bpy.context.scene.collection.objects.link(do)
     do.data.materials.append(wood('deckw', (0.62, 0.40, 0.18), rough=0.5, coat=0.1, scale=40.0))
     box((0.1, 0, 1.25), (1.6, 1.9, 0.6), wood('cab', (0.5, 0.17, 0.06) if k >= 3 else (0.6, 0.24, 0.08)), 0.12)
-    studio((0, 0, 0.35), 1.45, yaw=-62, pitch=-2, floor_z=-0.75)
+    studio((0, -0.3, 0.25), 1.45, yaw=-8, pitch=-6, floor_z=-0.75)
 
 
 JOBS = [('engine_%d' % k, engine, k) for k in range(6)] + [('comfort_%d' % k, comfort, k) for k in range(6)] + [('hull_%d' % k, hull, k) for k in range(6)]
