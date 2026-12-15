@@ -325,6 +325,26 @@ private fun Suite.define() {
             check(keys.add(l.modelKey())) { "hair style $i would not reload the model" }
             check(Look.decode(l.encode()) == l) { "hair style $i does not round-trip" }
         }
+        // same for beard + moustache (r13), including own (-1) and none (0):
+        // every pick reloads, round-trips, and beard/moustache/hair picks never
+        // collide with each other in the model key
+        for (i in -1..HairCatalogue.beard.size) {
+            val l = base.copy(beardStyle = i)
+            check(keys.add(l.modelKey())) { "beard style $i would not reload the model" }
+            check(Look.decode(l.encode()) == l) { "beard style $i does not round-trip" }
+        }
+        for (i in -1..HairCatalogue.mustache.size) {
+            val l = base.copy(mustacheStyle = i)
+            check(keys.add(l.modelKey())) { "moustache style $i would not reload the model" }
+            check(Look.decode(l.encode()) == l) { "moustache style $i does not round-trip" }
+        }
+        // beard colour is a tint, not a reload; follow-hair (-1) round-trips too
+        check(base.copy(beardColour = 3).modelKey() == base.modelKey()) { "beard colour would reload the model" }
+        for (i in -1 until LookPalette.hair.size)
+            check(Look.decode(base.copy(beardColour = i).encode()).beardColour == i) { "beardColour $i" }
+        // catalogue entries are distinct parts (no two tiles wearing the same thing)
+        val parts = HairCatalogue.beard + HairCatalogue.mustache
+        check(parts.map { it.tex }.toSet().size == parts.size) { "duplicate beard/moustache part" }
         "${HairCatalogue.hair.size} hair, ${HairCatalogue.beard.size} beard, ${HairCatalogue.mustache.size} moustache, ${Wardrobe.all.size} garments"
     }
 

@@ -29,7 +29,7 @@ FOCUS = {  # x0, z0, x1, z1 in metres
 def shot(name, preset, focus, **kw):
     c = assemble_fixed(preset, **kw)
     tmp = os.path.join(OUT, name + '.png')
-    render(c, tmp, size=840, focus=FOCUS[focus])
+    render(c, tmp, size=840, focus=FOCUS[focus] if isinstance(focus, str) else focus)
     im = Image.open(tmp).convert('RGB')
     im.thumbnail((320, 320), Image.LANCZOS)
     im.save(os.path.join(OUT, name + '.webp'), quality=82)
@@ -54,11 +54,25 @@ def main():
         else:
             kw = dict(top=gid)
         shot(gid, preset, slot, **kw)
-    # hair / beard / moustache: the donor preset wearing its own part, head crop
-    for kind in ('hair', 'beard', 'mustache'):
+    # hair: the donor preset wearing its own part, head crop
+    for donor, tex in re.findall(r'HairPart\("([^"]+)", "([^"]+)"', look):
+        if '_hair_' in tex:
+            shot('hair_%s' % tex[:-4], donor, 'head')
+    # beard / moustache (r13): tight lower-face crop on the donor with the OTHER
+    # facial role removed — the old whole-torso head crop made the style itself
+    # a few pixels in its own tile, and the donor's own moustache/beard showed
+    # in the beard/moustache tile, so tiles didn't match what tapping applies
+    from chr_preview import read
+    import numpy as np
+    for kind, other in (('beard', 'mustache'), ('mustache', 'beard')):
         for donor, tex in re.findall(r'HairPart\("([^"]+)", "([^"]+)"', look):
             if ('_%s_' % kind) in tex or (kind == 'beard' and '_goatee_' in tex):
-                shot('%s_%s' % (kind, tex[:-4]), donor, 'head')
+                base = read(os.path.join(ROOT, donor + '.chr'))
+                face = next(p for p in base['parts'] if p['kind'] == 1)['v']['p'].astype(float)
+                zlo, zhi = face[:, 2].min(), face[:, 2].max()
+                focus = (-0.19, zlo - 0.06, 0.19, zlo + (zhi - zlo) * 0.72)
+                shot('%s_%s' % (kind, tex[:-4]), donor, focus,
+                     hair=[(None, None, other)])
     # procedural styles: a representative real garment of that type
     for i, gid in enumerate(['fab_crewneck', 'fab_tank_khaos', 'fab_tshirt_lngcuf',
                              'fab_tshirt_lngcuf', 'fab_shirt_02', 'fab_shirt_03']):

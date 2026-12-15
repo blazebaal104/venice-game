@@ -101,9 +101,10 @@ def render_solid(c, path=None, size=700, yaw=0.0, build=0.0, frame=30, focus=Non
     ctx.clear(0.10, 0.11, 0.13, 1.0)
     ctx.enable(ctx.DEPTH_TEST)
     prog['frame'].value = (float(cx), float(cz), float(span), float(yaw))
-    prog['tint'].value = tint or (1.0, 1.0, 1.0)
     prog['flatCol'].value = 1.0 if flat else 0.0
     for p, Q, N in parts:
+        # per-part tint mirrors Driver.bindPart's per-part uTint (hair vs beard colour)
+        prog['tint'].value = p.get('tint') or tint or (1.0, 1.0, 1.0)
         idx = p['idx'].astype(np.int32)
         if len(idx) == 0:
             continue
