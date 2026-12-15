@@ -2558,7 +2558,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val sx = boat.x; val sy = boat.y; val fails = planFails
             navExec.execute {
                 // a failed search is tried again on a coarser grid; in the end the straight line, so a line is always shown
-                val r = try { planner.plan(sx, sy, wx, wy, if (fails == 0) 1f else 2f) } catch (e: Throwable) { null }
+                val r = try { planner.route(sx, sy, wx, wy, if (fails == 0) 1f else 2f) } catch (e: Throwable) { null }
                     ?: if (fails >= 2) floatArrayOf(sx, sy, wx, wy) else null
                 if (GameState.wpX == wx && GameState.wpY == wy) {
                     if (r != null) { GameState.route = smoothRoute(r); routeSeg = 0; planFails = 0 } else planFails++
@@ -2599,7 +2599,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         plannedX = wx; plannedY = wy; replanT = 2.5f; routeSeg = 0; GameState.route = null; GameState.routeDraw = null
         val sx = boat.x; val sy = boat.y
         navExec.execute {
-            val r = try { planner.plan(sx, sy, wx, wy, 1f) } catch (e: Throwable) { null } ?: floatArrayOf(sx, sy, wx, wy)
+            val r = try { planner.route(sx, sy, wx, wy, 1f) } catch (e: Throwable) { null } ?: floatArrayOf(sx, sy, wx, wy)
             if (GameState.wpX == wx && GameState.wpY == wy) {
                 val s = smoothRoute(r)
                 var len = 0f; for (i in 0 until s.size / 2 - 1) len += hypot(s[i * 2 + 2] - s[i * 2], s[i * 2 + 3] - s[i * 2 + 1])
