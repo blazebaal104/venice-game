@@ -42,6 +42,10 @@ class ChrData(val id: String) {
         /** a baked wardrobe garment: its own texture colours stand unless the player picks a colour, and the
          *  procedural style cuts/patterns never touch it */
         var garment = false
+        /** wardrobe garments only: groups of vertices at exactly the same donor
+         *  position (UV-seam splits), welded back together after every fitting
+         *  stage — see weldCoincident */
+        var weldGroups: Array<IntArray>? = null
         /** the untouched positions and normals, when a face blend changes this part */
         var basePos: FloatArray? = null; var baseNrm: ByteArray? = null
     }
@@ -305,9 +309,10 @@ class ChrData(val id: String) {
                         floatArrayOf(0f, 0f, dAnchor),
                         if (p.kind == SHOES) floatArrayOf(1f, 1f, 1f) else floatArrayOf(sx, sx, sz))
                     moved.garment = true
-                    if (p.kind == SHOES && skinBody != null) fitShoesToFeet(c, skinBody, moved)
-                    if (g.id == "fab_tshirt_lngcuf") lengthenSleeves(c, moved)
-                    if (p.kind == TOP) lengthenTop(c, moved, pelvis[2])
+                    moved.weldGroups = coincidentGroups(moved)
+                    if (p.kind == SHOES && skinBody != null) { fitShoesToFeet(c, skinBody, moved); weldCoincident(moved) }
+                    if (g.id == "fab_tshirt_lngcuf") { lengthenSleeves(c, moved); weldCoincident(moved) }
+                    if (p.kind == TOP) { lengthenTop(c, moved, pelvis[2]); weldCoincident(moved) }
                     // clearance vs the clothed proxy shell; tops sit outside bottoms
                     val clearance = when (g.id) {
                         "fab_cargo" -> 0.022f; "fab_jeans" -> 0.008f; "fab_jeans_slim" -> 0.006f
@@ -480,6 +485,7 @@ class ChrData(val id: String) {
                         q.verts.putFloat(v * 32 + 4, py(q, v) + (py(q, v) - yc) / r * need2)
                     }
                 }
+                weldCoincident(q)
                 if (topId in listOf("fab_crewneck", "fab_tshirt_3q", "fab_tshirt_lngcuf")) {
                     val edgeCount = HashMap<Long, Int>()
                     var t = 0
@@ -499,6 +505,7 @@ class ChrData(val id: String) {
                     for (v in 0 until q.nVerts)
                         if (boundary[v] && pz(q, v) < pelvisZ - 0.01f && abs(px(q, v)) < 0.36f)
                             q.verts.putFloat(v * 32 + 8, pz(q, v) + (pelvisZ - 0.045f - pz(q, v)) * 0.8f)
+                    weldCoincident(q)
                 }
             }
         }
@@ -612,6 +619,56 @@ class ChrData(val id: String) {
             return best
         }
 
+        /** Groups of vertices at EXACTLY the same position: UV-seam splits.
+         *  Every fitting stage moves verts by joint/normal/region, so seam
+         *  twins drift apart — measured up to 57 mm at hems, 35 mm at cuffs
+         *  (round 11, look_preview). That separation IS the black inner-elbow
+         *  triangles, the seam lines and the pointed side-hem flaps: holes
+         *  between shells that were coincident in the donor. Capture the
+         *  groups right after transplant (uniform scale keeps twins exact),
+         *  then weldCoincident after every stage. */
+        fun coincidentGroups(p: Part): Array<IntArray> {
+            val seen = HashMap<String, MutableList<Int>>()
+            for (v in 0 until p.nVerts) {
+                val o = v * 32
+                val key = "${p.verts.getFloat(o).toBits()},${p.verts.getFloat(o + 4).toBits()}," +
+                    "${p.verts.getFloat(o + 8).toBits()}"
+                seen.getOrPut(key) { ArrayList() }.add(v)
+            }
+            return seen.values.filter { it.size > 1 }.map { it.toIntArray() }.toTypedArray()
+        }
+
+        /** Average coincident groups' skin-weight rows: seam twins must skin
+         *  identically or they tear apart in pose. */
+        fun weldWeightRows(p: Part, w: FloatArray, nj: Int) {
+            val groups = p.weldGroups ?: return
+            for (g in groups) {
+                for (j in 0 until nj) {
+                    var sum = 0f
+                    for (v in g) sum += w[v * nj + j]
+                    val avg = sum / g.size
+                    for (v in g) w[v * nj + j] = avg
+                }
+            }
+        }
+
+        /** Average each coincident group back to one position. */
+        fun weldCoincident(p: Part) {
+            val groups = p.weldGroups ?: return
+            for (g in groups) {
+                var x = 0f; var y = 0f; var z = 0f
+                for (v in g) {
+                    val o = v * 32
+                    x += p.verts.getFloat(o); y += p.verts.getFloat(o + 4); z += p.verts.getFloat(o + 8)
+                }
+                x /= g.size; y /= g.size; z /= g.size
+                for (v in g) {
+                    val o = v * 32
+                    p.verts.putFloat(o, x); p.verts.putFloat(o + 4, y); p.verts.putFloat(o + 8, z)
+                }
+            }
+        }
+
         /** Pairs of vertices within [radius] metres (spatial smoothing across shells). */
         fun pairsWithin(p: Part, radius: Float): IntArray {
             val grid = HashMap<Long, MutableList<Int>>()
@@ -646,7 +703,8 @@ class ChrData(val id: String) {
 
         /** Smooth a part's boundary loops (skin forearm top edge was jagged teeth
          *  where the default sleeve used to cover it; garment hems/cuffs likewise). */
-        fun smoothBoundary(p: Part, iterations: Int = 3, blend: Float = 0.25f, collarZ: Float = Float.MAX_VALUE) {
+        fun smoothBoundary(p: Part, iterations: Int = 3, blend: Float = 0.25f, collarZ: Float = Float.MAX_VALUE,
+                           gentle: BooleanArray? = null) {
             val idx = p.indexList()
             val edgeCount = HashMap<Long, Int>()
             var t = 0
@@ -676,8 +734,11 @@ class ChrData(val id: String) {
                 }
                 for (v in 0 until p.nVerts) if (cnt[v] > 0) {
                     val o = v * 32
-                    // collar barely moves: full blend scalloped it into teeth (round 7)
-                    val bf = if (p.verts.getFloat(o + 8) > collarZ) min(blend, 0.08f) else blend
+                    // collar barely moves: full blend scalloped it into teeth (round 7);
+                    // sleeve panel edges barely move either (round 11: boundary
+                    // smoothing shrank the underarm edge and opened the elbow hole)
+                    val bf = if (p.verts.getFloat(o + 8) > collarZ || gentle?.get(v) == true)
+                        min(blend, 0.08f) else blend
                     for (k in 0 until 3) {
                         val cur = p.verts.getFloat(o + k * 4)
                         p.verts.putFloat(o + k * 4, cur + (acc[v * 3 + k] / cnt[v] - cur) * bf)
@@ -744,6 +805,7 @@ class ChrData(val id: String) {
                         if (z > pelvisZ + 0.03f)
                             setP(v, px(v), py(v), pelvisZ + 0.03f + (z - pelvisZ - 0.03f) * 0.30f)
                     }
+                    weldCoincident(p)
                 }
                 if (p.kind == TOP || p.kind == OUTFIT) {
                     for (side in listOf("_l", "_r")) {
@@ -772,6 +834,7 @@ class ChrData(val id: String) {
                             val ext = ((a[0] - (sEnd - 0.08f)) / 0.08f).coerceIn(0f, 1f) * 0.04f
                             if (ext > 0f) { setP(v, px(v) + a[4] * ext, py(v) + a[5] * ext, pz(v) + a[6] * ext); sCache[v] = Float.NaN }
                         }
+                        weldCoincident(p); sCache.fill(Float.NaN)
                         // centre sleeve rings on the PIECEWISE arm axis (round 8:
                         // the ua->ha chord pulled cuffs off the forearm); cap bins
                         // from s=0, gentler (round 10 shoulder seam holes)
@@ -793,6 +856,7 @@ class ChrData(val id: String) {
                             }
                             lo += 0.03f
                         }
+                        weldCoincident(p)
                     }
                 }
                 val push = FloatArray(p.nVerts * 3)
@@ -820,7 +884,13 @@ class ChrData(val id: String) {
                     var tgt = clearance; var pullFrac = 0.65f
                     if (p.kind == BOTTOM && z > pelvisZ - 0.02f) { tgt = 0.006f; pullFrac = 1f }  // waistband tight
                     if (p.kind == TOP && z < pelvisZ + 0.10f) { tgt = 0.030f; pullFrac = 0.65f }  // hem drapes OVER waistband
-                    if ((p.kind == TOP || p.kind == OUTFIT) && region != REG_TORSO) tgt = max(tgt, 0.024f)  // sleeve
+                    if ((p.kind == TOP || p.kind == OUTFIT) && region != REG_TORSO) {
+                        tgt = max(tgt, 0.024f)  // sleeve
+                        // sleeves keep donor looseness (round 11): full pull-in
+                        // shrank the sleeve panel edge away from the torso panel,
+                        // opening a black slit at the inner elbow in arms-down pose
+                        pullFrac = min(pullFrac, 0.35f)
+                    }
                     // shoulder cap (round 10): deltoid panel verts conformed to the
                     // torso shell and pull-in shrank the cap onto the shoulder
                     // point; cap intersected the panel in pose (seam holes)
@@ -877,7 +947,12 @@ class ChrData(val id: String) {
                         push[v * 3 + k] = push[v * 3 + k] * 0.5f + acc[v * 3 + k] / cnt[v] * 0.5f
                 }
                 for (v in 0 until p.nVerts) setP(v, px(v) + push[v * 3], py(v) + push[v * 3 + 1], pz(v) + push[v * 3 + 2])
-                if (p.kind != SHOES) smoothBoundary(p, 4, 0.22f, neckZ - 0.12f)  // round 7: 6x0.35 scalloped collar/cuffs
+                weldCoincident(p)
+                if (p.kind != SHOES) {
+                    val gentle = BooleanArray(p.nVerts) { regionOf(jname(it)) != REG_TORSO }
+                    smoothBoundary(p, 4, 0.22f, neckZ - 0.12f, gentle)  // round 7: 6x0.35 scalloped collar/cuffs
+                }
+                weldCoincident(p)
                 if (p.kind == TOP || p.kind == OUTFIT) {
                     // Round 8 sleeve finish (mirrors look_preview): re-centre rings
                     // on the piecewise axis after conform, then guarantee sleeve
@@ -939,8 +1014,12 @@ class ChrData(val id: String) {
                             val ring = arm.filter { val s = sOf(it); s >= lo && s < lo + 0.03f }
                             if (radii.size >= 4 && ring.size >= 4) {
                                 radii.sort()
+                                // cap bins clear deltoid+seam in pose; elbow bins
+                                // too (round 11 inner-elbow panel overlap)
+                                val sElbow = armElbowS(ua, la)
+                                val elbowBonus = 0.012f * exp(-((lo + 0.015f - sElbow) / 0.07f).let { it * it })
                                 val want = radii[(radii.size * 0.92f).toInt().coerceIn(0, radii.size - 1)] + 0.012f +
-                                    (if (lo < 0.12f) 0.012f else 0f)  // cap clears deltoid+seam in pose
+                                    (if (lo < 0.12f) 0.012f else 0f) + elbowBonus
                                 for (v in ring) {
                                     val a = armS(px(v), py(v), pz(v), ua, la, ha)
                                     var rx = px(v) - a[1]; var ry = py(v) - a[2]; var rz = pz(v) - a[3]
@@ -955,7 +1034,45 @@ class ChrData(val id: String) {
                             }
                             lo += 0.03f
                         }
+                        // Medial sleeve expansion (round 11, mirrors look_preview):
+                        // unconditional push of medial sleeve verts toward the
+                        // torso, profiled along the arm, closes the inner-elbow
+                        // slit between sleeve panel edge and torso panel.
+                        for (v in arm) {
+                            val a = armS(px(v), py(v), pz(v), ua, la, ha)
+                            var rx = px(v) - a[1]; var ry = py(v) - a[2]; var rz = pz(v) - a[3]
+                            val along = rx * a[4] + ry * a[5] + rz * a[6]
+                            rx -= a[4] * along; ry -= a[5] * along; rz -= a[6] * along
+                            val dist = sqrt(rx * rx + ry * ry + rz * rz)
+                            val medial = if (ua[0] > 0f) rx < -0.01f else rx > 0.01f
+                            val prof = sin(((a[0] - 0.06f) / 0.42f).coerceIn(0f, 1f) * PI.toFloat())
+                            if (medial && dist > 1e-4f && prof > 0f) {
+                                val amt = 0.018f * prof / dist
+                                setP(v, px(v) + rx * amt, py(v) + ry * amt, pz(v) + rz * amt)
+                            }
+                        }
                     }
+                }
+                weldCoincident(p)
+                if (garmentId in setOf("fab_crewneck", "fab_tshirt_3q", "fab_tshirt_lngcuf")) {
+                    // Collar annulus (round 11, mirrors look_preview): fitted
+                    // collar opening ~3 cm wider than the neck showed garment
+                    // interior as a black crescent front/back. Lift the collar
+                    // band toward the head (graded, chest untouched below) and
+                    // cap its radius mildly so the ribbing meets the neck skin.
+                    val neckY = restPos(c, "neck_01")?.get(1) ?: 0f
+                    for (v in 0 until p.nVerts) {
+                        if (pz(v) <= neckZ - 0.10f || abs(px(v)) >= 0.13f) continue
+                        if (regionOf(jname(v)) != REG_TORSO) continue
+                        val relX = px(v); val relY = py(v) - neckY
+                        val rad = sqrt(relX * relX + relY * relY)
+                        if (rad <= 1e-6f) continue
+                        val fade = ((pz(v) - (neckZ - 0.10f)) / 0.06f).coerceIn(0f, 1f)
+                        val cap = 0.115f - 0.020f * fade
+                        val newRad = rad + (min(rad, cap) - rad) * fade
+                        setP(v, relX / rad * newRad, neckY + relY / rad * newRad, pz(v) + 0.016f * fade)
+                    }
+                    weldCoincident(p)
                 }
                 // pose tears: waistband=spine vs pants=pelvis separated in animation
                 if (p.kind == BOTTOM) {
@@ -1038,6 +1155,7 @@ class ChrData(val id: String) {
                         }
                     }
                 }
+                weldWeightRows(p, w, nj)
                 val wpairs = pairsWithin(p, 0.04f)
                 // smooth only joints this part actually uses (a garment touches
                 // ~15 of ~65 joints; the rest of the matrix is zeros and stays
@@ -1062,6 +1180,7 @@ class ChrData(val id: String) {
                     for (v in 0 until p.nVerts) if (cnt[v] > 0) for (j in usedJoints)
                         w[v * nj + j] = w[v * nj + j] * 0.5f + acc[v * nj + j] / cnt[v] * 0.5f
                 }
+                weldWeightRows(p, w, nj)
                 for (v in 0 until p.nVerts) {
                     var sum = 0f
                     for (j in 0 until nj) sum += w[v * nj + j]
@@ -1195,6 +1314,8 @@ class ChrData(val id: String) {
                 }
             }
             val hidden = BooleanArray(skin.nVerts)
+            val protect = BooleanArray(skin.nVerts)  // collar skin, below
+            val ringOk = BooleanArray(skin.nVerts)
             val pos = FloatArray(skin.nVerts * 3); val nrm = FloatArray(skin.nVerts * 3)
             val footV = BooleanArray(skin.nVerts)
             for (v in 0 until skin.nVerts) {
@@ -1208,6 +1329,18 @@ class ChrData(val id: String) {
                 nrm[v * 3] = nx; nrm[v * 3 + 1] = ny; nrm[v * 3 + 2] = nz
                 val jn = c.joints[dominantJoint(skin, v)].name
                 footV[v] = "foot" in jn || "ball" in jn
+                // Collar skin (round 11): unconditional spine_04/clavicle hiding
+                // + ray hiding also removed the neck skin INSIDE the collar
+                // opening, leaving a black crescent between neck and collar,
+                // front and back. Neck skin above the collar line near the
+                // axis is legitimately visible: protect it and its triangle
+                // ring, like the hand rule. Mirrors look_preview.
+                // neck_01 only, bounded ring: protecting spine_04/clavicle too
+                // kept chest triangles that poked through the top as skin
+                // patches on broad presets (first r11 attempt)
+                protect[v] = pos[v * 3 + 2] > neckZ - 0.02f && abs(pos[v * 3]) < 0.09f &&
+                    jn == "neck_01"
+                ringOk[v] = pos[v * 3 + 2] > neckZ - 0.04f && abs(pos[v * 3]) < 0.08f
                 if ("hand" in jn || "thumb" in jn || "index" in jn || "middle" in jn ||
                     "ring" in jn || "pinky" in jn) continue
                 if (skin.kind == SKIN_FACE && (jn == "head" || jn == "neck_02")) continue
@@ -1252,6 +1385,7 @@ class ChrData(val id: String) {
                     }
                 }
             }
+            for (v in 0 until skin.nVerts) if (protect[v]) hidden[v] = false
             val idx = skin.indexList()
             // No erosion (round 5): eroding left the specks clip_audit counts. The
             // region-full hidden set ends under garment hems/cuffs, which cover the edge.
@@ -1270,6 +1404,8 @@ class ChrData(val id: String) {
                         "hand" in jn || "thumb" in jn || "index" in jn || "middle" in jn ||
                             "ring" in jn || "pinky" in jn
                     }) drop = false
+                if ((protect[a] || protect[b] || protect[d]) && ringOk[a] && ringOk[b] && ringOk[d])
+                    drop = false  // neck ring in collar
                 if (!drop) { kept.add(a); kept.add(b); kept.add(d) }
                 t += 3
             }
