@@ -159,6 +159,28 @@ def arm_point(s, ua, la, ha):
     return la + d2 * ((s - l1) / l2), d2 / l2
 
 
+def _centre_rings(pos, idxs, s, ua, la, ha, cap_f, f):
+    """Centre sleeve rings on the arm axis, shift interpolated along arc
+    length (round 12): per-3cm-bin step shifts tore panel shells apart at
+    bin boundaries — the dark elbow slit sat exactly on a bin edge."""
+    los = np.arange(0.0, 0.75, 0.03)
+    shifts = np.zeros((len(los), 3)); have = np.zeros(len(los), bool)
+    for i, lo in enumerate(los):
+        ring = (s >= lo) & (s < lo + 0.03)
+        if ring.sum() < 6: continue
+        cent = pos[idxs[ring]].mean(axis=0)
+        target_c, tang = arm_point(lo + 0.015, ua, la, ha)
+        shift = (target_c - cent) * (cap_f if lo < 0.09 else f)
+        shifts[i] = shift - tang * (shift @ tang); have[i] = True
+    if not have.any(): return
+    # fill empty bins from nearest filled, then interpolate per vertex
+    for i in range(len(los)):
+        if not have[i]:
+            j = np.argmin(np.abs(np.where(have)[0] - i)); shifts[i] = shifts[np.where(have)[0][j]]
+    for k in range(3):
+        pos[idxs, k] += np.interp(s, los + 0.015, shifts[:, k])
+
+
 _REGION_CACHE = {}
 
 
@@ -253,6 +275,20 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
     if hair:
         swap_hair(c, preset, hair[0], hair[1])
     pelvis = rest(c, 'pelvis'); neck = rest(c, 'neck_01')
+    # wearer neck radius by angle (round 12): collar opening must sit on THIS
+    # neck; a fixed cap left a black annulus at the sides/back on broad
+    # presets and folded the ribbing on narrow ones
+    neck_prof = np.full(24, 0.06)
+    for sp in c['parts']:
+        if sp['kind'] not in (1, SKIN_BODY): continue
+        pp = sp['v']['p'].astype(np.float64)
+        rel = pp[:, :2] - np.array([0.0, neck[1]])
+        rad = np.hypot(rel[:, 0], rel[:, 1])
+        m = (pp[:, 2] > neck[2] - 0.02) & (pp[:, 2] < neck[2] + 0.10) & (rad > 0.02) & (rad < 0.11)
+        if m.any():
+            ab = ((np.arctan2(rel[m, 1], rel[m, 0]) + np.pi) / (2 * np.pi) * 24).astype(int) % 24
+            np.maximum.at(neck_prof, ab, rad[m])
+    neck_prof = np.maximum(neck_prof, np.maximum(np.roll(neck_prof, 1), np.roll(neck_prof, -1)) * 0.92)
     donors = []
     # piece by piece: each slot takes only its own kind from the donor, so an
     # outfit garment (separate TOP+BOTTOM parts) mixes freely with other slots
@@ -292,6 +328,10 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
         _nrm.append((sp['v']['n'][:, :3].astype(np.float64) / 127.0)[keep])
         _jnt += [j for j, k in zip(sj, keep) if k]
     spos = np.concatenate(_pos); snrm = np.concatenate(_nrm); sjnt = _jnt
+    # round 12: hand/finger skin in the arm shell made cuffs conform to the
+    # HAND surface (flared street12/lngcuf cuffs); sleeves answer to the arm
+    _keep = np.array([not any(t in j for t in ('hand', 'thumb', 'index', 'middle', 'ring', 'pinky')) for j in sjnt])
+    spos, snrm = spos[_keep], snrm[_keep]; sjnt = [j for j, k in zip(sjnt, _keep) if k]
     sreg = np.array([region_of(j) for j in sjnt])
     trees = {r: (np.where(sreg == r)[0], cKDTree(spos[sreg == r])) for r in set(sreg)}
     # wearer foot extents per side, for scaling shoes to the foot that is actually in them
@@ -351,8 +391,11 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     target_hem = pelvis[2] - 0.06
                     if hem > target_hem:
                         ext = min(0.13, hem - target_hem)
-                        ramp0 = pelvis[2] + 0.18
-                        f = np.clip((ramp0 - pos[:, 2]) / max(0.05, ramp0 - hem), 0, 1)
+                        # r12: ramp over the whole lower top stretched the hem
+                        # band away from the body panel edge (wide light hoodie
+                        # band, pointed panel flap). Translate the lower top
+                        # uniformly; ramp only across the mid-torso.
+                        f = np.clip((pelvis[2] + 0.30 - pos[:, 2]) / 0.20, 0, 1)
                         pos[:, 2] -= ext * f
                     # Level the hem (round 7): round 6 flattened EVERY torso vert
                     # below pelvis+0.02 onto one z plane; the collapsed band then
@@ -363,7 +406,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     hem_band = np.abs(pos[:, 0]) < 0.26
                     hem_z = pelvis[2] - 0.045
                     band = torso & (pos[:, 2] < pelvis[2] + 0.03)
-                    pos[band, 2] = hem_z + np.maximum(pos[band, 2] - hem_z, 0.0) * 0.35
+                    pos[band, 2] = hem_z + (pos[band, 2] - hem_z) * 0.35  # r12: max(...,0) flattened below-hem verts onto the line = pointed hoodie flap
                     # hem verts weighted to the thighs get dragged down in pose into a
                     # centre flap; pin the hem band to the pelvis joint
                     pelvis_idx = [i for i, (nm, _, _) in enumerate(d['joints']) if nm == 'pelvis']
@@ -411,9 +454,16 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     if sel.sum() < 10: continue
                     s, _, tang = arm_s(pos[sel], ua, la, ha)
                     send = np.percentile(s, 98)
+                    # round 12: extending EVERY long cuff 4 cm stretched the
+                    # cuff ribbing into a wide band (street12 black cuffs on
+                    # every preset) and pushed lngcuf past the wrist. Only a
+                    # cuff ending well short of the wrist gets a small reach;
+                    # skin hiding already covers the skin boundary edge.
+                    s_wrist = float(np.linalg.norm(la - ua) + np.linalg.norm(ha - la))
                     if send < float(np.linalg.norm(la - ua)) + 0.02: continue
+                    if send > s_wrist - 0.07: continue
                     idxs = np.where(sel)[0]
-                    ext = np.clip((s - (send - 0.08)) / 0.08, 0, 1) * 0.04
+                    ext = np.clip((s - (send - 0.08)) / 0.08, 0, 1) * 0.015
                     pos[idxs] += tang * ext[:, None]
             _weld(pos, weld)
             if p['kind'] in (TOP, OUTFIT):
@@ -428,16 +478,9 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     if sel.sum() < 10: continue
                     idxs = np.where(sel)[0]
                     s, _, _ = arm_s(pos[idxs], ua, la, ha)
-                    for lo in np.arange(0.0, 0.75, 0.03):
-                        ring = (s >= lo) & (s < lo + 0.03)
-                        if ring.sum() < 6: continue
-                        cent = pos[idxs[ring]].mean(axis=0)
-                        target_c, tang = arm_point(lo + 0.015, ua, la, ha)
-                        # shoulder cap (round 10): gentler centring, cap must stay
-                        # draped over the deltoid, not snapped onto the axis
-                        shift = (target_c - cent) * (0.45 if lo < 0.09 else 0.9)
-                        shift -= tang * (shift @ tang)
-                        pos[idxs[ring]] += shift
+                    # shoulder cap gentler: cap drapes over deltoid, not snapped
+                    # to axis; r12 factors lower (full centring ballooned tube)
+                    _centre_rings(pos, idxs, s, ua, la, ha, 0.25, 0.55)
             _weld(pos, weld)
             # conform TWO-WAY (round 6): push out to a clearance shell AND pull in
             # toward it. Push-only left Celeste in enormous pants that looked like
@@ -472,7 +515,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     tgt[hem] = 0.030; pull_frac[hem] = 0.65  # untucked: hem drapes OVER waistband, hiding its torn shells
                 if p['kind'] in (TOP, OUTFIT):
                     armv = greg[sel] != 'torso'
-                    tgt[armv] = np.maximum(tgt[armv], 0.024)
+                    tgt[armv] = np.maximum(tgt[armv], 0.011)  # r12: 24 mm over skin made a 95 mm-radius tube that folded at the elbow
                     # sleeves keep donor looseness (round 11): full pull-in
                     # shrank the sleeve panel edge away from the torso panel,
                     # opening a black slit at the inner elbow in arms-down pose
@@ -484,13 +527,22 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     # in pose, opening black seam holes. Cap gets real clearance
                     # and is never pulled in.
                     shoulder = (pos[sel, 2] > neck[2] - 0.20) & (np.abs(pos[sel, 0]) > 0.10)
-                    tgt[shoulder] = np.maximum(tgt[shoulder], 0.026)
+                    tgt[shoulder] = np.maximum(tgt[shoulder], 0.018)  # r12: cap ballooned/bunched on broad presets
                     pull_frac[shoulder] = 0.0
                 amt = np.clip(tgt - clear, 0, 0.055)
                 excess = clear - (tgt + 0.010)  # deadband: natural folds stay
                 pull = np.where((excess > 0) & ((excess < 0.05) | (pull_frac >= 1.0)),
                                 -np.minimum(excess * pull_frac, 0.07), 0.0)
                 amt = np.where(amt > 0, amt, pull)
+                if gid in ('fab_crewneck', 'fab_tshirt_3q', 'fab_tshirt_lngcuf'):
+                    # round 12: collar ribbing must keep its donor shape.
+                    # Conform pushed the flat crew band outward along its
+                    # up-facing normal (z zeroed) and the annulus lift stood
+                    # it up into a wavy mock-neck ring, even on donor-sized
+                    # presets. No conform in the collar band at all.
+                    collar_band = (greg[sel] == 'torso') & (pos[sel, 2] > neck[2] - 0.10) & \
+                        (np.abs(pos[sel, 0]) < 0.14)
+                    amt[collar_band] = 0.0
                 ok = (dist < 0.22) & (clear > -0.06) & (amt != 0) & \
                      np.where(amt > 0, align > 0.0, align > 0.4)
                 pv = gnrm[sel[ok]] * amt[ok, None]
@@ -510,6 +562,10 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
             if len(pairs):
                 A, cnt = _pair_adjacency(len(pos), pairs)
                 pushv = _smooth(pushv, A, cnt, 4)
+            if gid in ('fab_crewneck', 'fab_tshirt_3q', 'fab_tshirt_lngcuf'):
+                # smoothing leaks chest/shoulder push into the collar band
+                pushv[(greg == 'torso') & (pos[:, 2] > neck[2] - 0.10) &
+                      (np.abs(pos[:, 0]) < 0.14)] = 0.0
             pos = _weld(pos + pushv, weld)
             # Level hem/cuff edges: decimation + conform left boundary verts sawtoothed
             # in z ("ripped" edges, round-3 audit). Smooth ONLY boundary z toward the
@@ -544,16 +600,9 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     if sel.sum() < 10: continue
                     idxs = np.where(sel)[0]
                     s, _, _ = arm_s(pos[idxs], ua, la, ha)
-                    for lo in np.arange(0.0, 0.75, 0.03):
-                        ring = (s >= lo) & (s < lo + 0.03)
-                        if ring.sum() < 6: continue
-                        cent = pos[idxs[ring]].mean(axis=0)
-                        target_c, tang = arm_point(lo + 0.015, ua, la, ha)
-                        shift = (target_c - cent) * (0.35 if lo < 0.09 else 0.6)
-                        shift -= tang * (shift @ tang)
-                        pos[idxs[ring]] += shift
+                    _centre_rings(pos, idxs, s, ua, la, ha, 0.2, 0.35)
                     # wearer arm radius per bin from the body shell
-                    arm_shell = spos[sreg == ('arm' + side)]
+                    arm_shell = spos[np.isin(np.array(sjnt), ['upperarm' + side, 'lowerarm' + side])]  # r12: hand/finger shell verts flared every cuff
                     if len(arm_shell) < 10: continue
                     ss, sclose, _ = arm_s(arm_shell, ua, la, ha)
                     srad = np.linalg.norm(arm_shell - sclose, axis=1)
@@ -561,26 +610,32 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     radial = pos[idxs] - close
                     radial -= tang * np.einsum('ij,ij->i', radial, tang)[:, None]
                     dist = np.linalg.norm(radial, axis=1)
-                    for lo in np.arange(0.0, 0.75, 0.03):
-                        ring = (s >= lo) & (s < lo + 0.03)
+                    los = np.arange(0.0, 0.75, 0.03)
+                    wants = np.zeros(len(los)); have_w = np.zeros(len(los), bool)
+                    for i, lo in enumerate(los):
                         shell_ring = (ss >= lo - 0.015) & (ss < lo + 0.045)
-                        if ring.sum() < 4 or shell_ring.sum() < 4: continue
+                        if shell_ring.sum() < 4: continue
                         # cap bins get extra room so the sleeve cap clears the
                         # deltoid + torso panel seam in pose (round 10); elbow
                         # bins too — the inner-elbow panel overlap opens into a
                         # black hole when the arm hangs (round 11)
                         s_elbow = float(np.linalg.norm(la - ua))
-                        elbow_bonus = 0.012 * np.exp(-((lo + 0.015 - s_elbow) / 0.07) ** 2)
-                        want = np.percentile(srad[shell_ring], 92) + 0.012 + \
-                            (0.012 if lo < 0.12 else 0.0) + elbow_bonus
-                        # Medial verts get extra radius (round 11): the slit
-                        # between sleeve panel edge and torso panel at the
-                        # inner elbow closes when the sleeve tube reaches
-                        # toward the torso; lateral radius is unchanged so
-                        # the sleeve does not balloon outward.
-                        grow = ring & (dist < want) & (dist > 1e-4)
+                        # r12: p92 skin radius + 24 mm of bonuses in EVERY
+                        # direction is what folded into dark elbow triangles;
+                        # skin under the sleeve is hidden, 7 mm is enough
+                        elbow_bonus = 0.004 * np.exp(-((lo + 0.015 - s_elbow) / 0.07) ** 2)
+                        wants[i] = np.percentile(srad[shell_ring], 92) + 0.007 + \
+                            (0.006 if lo < 0.12 else 0.0) + elbow_bonus
+                        have_w[i] = True
+                    if have_w.any():
+                        for i in range(len(los)):
+                            if not have_w[i]:
+                                j = np.where(have_w)[0][np.argmin(np.abs(np.where(have_w)[0] - i))]
+                                wants[i] = wants[j]
+                        want_v = np.interp(s, los + 0.015, wants)  # r12: no bin-edge step
+                        grow = (dist < want_v) & (dist > 1e-4)
                         if grow.any():
-                            push_amt = np.minimum(want - dist[grow], 0.035) * 0.9
+                            push_amt = np.minimum(want_v[grow] - dist[grow], 0.035) * 0.9
                             pos[idxs[grow]] += radial[grow] / dist[grow, None] * push_amt[:, None]
                     # Medial sleeve expansion (round 11): unconditional push of
                     # medial sleeve verts toward the torso, profiled along the
@@ -596,7 +651,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     move = medial & (dist > 1e-4) & (prof > 0)
                     if move.any():
                         pos[idxs[move]] += radial[move] / dist[move, None] * \
-                            (0.018 * prof[move])[:, None]
+                            (0.006 * prof[move])[:, None]  # r12: 18 mm medial push kinked the tube
             _weld(pos, weld)
             if gid in ('fab_crewneck', 'fab_tshirt_3q', 'fab_tshirt_lngcuf'):
                 # Collar annulus (round 11): the fitted collar opening is ~3 cm
@@ -617,14 +672,31 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     # the neck skin that survives hiding, closing the annulus
                     # from below instead of shrinking the opening (shrinking
                     # folded the ribbing into a wavy edge, first r11 attempt).
-                    cap = 0.115 - 0.020 * fade
+                    # r12: cap = measured neck radius at this angle + 12 mm,
+                    # loosening below the ribbing so the chest is untouched
+                    ab = ((np.arctan2(rel[:, 1], rel[:, 0]) + np.pi) / (2 * np.pi) * 24).astype(int) % 24
+                    cap = neck_prof[ab] + 0.012 + 0.030 * (1 - fade)
                     target = np.minimum(rad, cap)
                     new_rad = rad + (target - rad) * fade
                     ok = rad > 1e-6
                     pos[sel[ok], 0] = rel[ok, 0] / rad[ok] * new_rad[ok]
                     pos[sel[ok], 1] = neck[1] + rel[ok, 1] / rad[ok] * new_rad[ok]
-                    pos[sel, 2] += 0.016 * fade
+                    pos[sel, 2] += 0.0 * fade  # r12: lift stood the flat ribbing up into a ring
                     _weld(pos, weld)
+                # Round 12: level the collar boundary ring along its own loop.
+                # The annulus lift/shrink is per-vertex by z, so ring verts at
+                # slightly different z moved by different amounts and the back
+                # collar read as a wavy folded edge (Bruce/Jorge/Aoi zoom).
+                be = _boundary_edges(tri)
+                if len(be):
+                    collar_v = (pos[:, 2] > neck[2] - 0.06) & (np.abs(pos[:, 0]) < 0.13)
+                    pairs = be[collar_v[be].all(axis=1)]
+                    if len(pairs):
+                        A, cnt = _pair_adjacency(len(pos), pairs)
+                        near = cnt > 0
+                        for _ in range(8):  # z only: xy Laplacian shrank the ring into a fold
+                            pos[near, 2] += ((A @ pos)[near, 2] / cnt[near] - pos[near, 2]) * 0.30
+                        _weld(pos, weld)
             # pose tears (round 6 "strappi"): shells weighted to different joints
             # (waistband=spine vs pants=pelvis, cuff roll=lowerarm vs sleeve=
             # upperarm) separate in animation. Pin the waist to the pelvis and
@@ -646,7 +718,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                 sel = np.isin(gj2, ['upperarm' + side, 'lowerarm' + side, 'hand' + side])
                 if sel.sum() > 10 and 'upperarm' + side in jidx:
                     s, _, _ = arm_s(pos[sel], ua, la, ha)
-                    w_la = np.clip((s - (s_el - 0.06)) / 0.12, 0, 1)
+                    w_la = np.clip((s - (s_el - 0.09)) / 0.18, 0, 1)  # r12: 12 cm ramp creased the tube into a dark fold triangle; donor blends over ~24 cm
                     w_ha = np.clip((s - (s_wr - 0.02)) / 0.04, 0, 1)
                     idxs = np.where(sel)[0]
                     p['v']['j'][idxs] = jidx['upperarm' + side]
@@ -692,12 +764,47 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     idxs = np.where(sel)[0]
                     W[idxs] *= (1 - wc)[:, None]
                     W[idxs, jidx['clavicle' + side]] += wc
+            if p['kind'] == BOTTOM and 'pelvis' in jidx:
+                # Round 12: pelvis->thigh blend by height. Crotch/waist panel
+                # was pelvis/spine-weighted, leg panels thigh-weighted; in pose
+                # the seam stretched into Grace's pointy shorts flap and pushed
+                # Bruce's cargo front through the tee hem. Redistribute the
+                # pelvis+thigh mass on a z ramp (calf mass untouched).
+                for side in ('_l', '_r'):
+                    if 'thigh' + side not in jidx: continue
+                    sel = ((pos[:, 0] < 0) == (side == '_r')) & (np.abs(pos[:, 0]) > 0.03) & \
+                        (pos[:, 2] < pelvis[2] + 0.04)
+                    if not sel.any(): continue
+                    mass = W[sel, jidx['pelvis']] + W[sel, jidx['thigh' + side]]
+                    w_th = np.clip((pelvis[2] + 0.02 - pos[sel, 2]) / 0.18, 0, 1)
+                    W[sel, jidx['pelvis']] = mass * (1 - w_th)
+                    W[sel, jidx['thigh' + side]] = mass * w_th
+            if p['kind'] in (TOP, OUTFIT) and 'pelvis' in jidx and 'spine_02' in jidx:
+                # Round 12: hem band was pinned 100% pelvis, body above spine;
+                # pose bent the seam into Jorge's pointed hoodie back flap.
+                sel = (np.abs(pos[:, 0]) < 0.30) & (pos[:, 2] > pelvis[2] - 0.10) & \
+                    (pos[:, 2] < pelvis[2] + 0.16)
+                if sel.any():
+                    mass = W[sel, jidx['pelvis']] + W[sel, jidx['spine_02']]
+                    w_sp = np.clip((pos[sel, 2] - (pelvis[2] - 0.06)) / 0.18, 0, 1)
+                    W[sel, jidx['pelvis']] = mass * (1 - w_sp)
+                    W[sel, jidx['spine_02']] = mass * w_sp
             _weld(W, weld)  # seam twins must skin identically or they tear in pose
             from scipy.spatial import cKDTree as _WT
-            wpairs = _WT(pos).query_pairs(0.04, output_type='ndarray')
+            wpairs = _WT(pos).query_pairs(0.06, output_type='ndarray')  # r12: panel shells gap at the elbow in pose; bind wider
             if len(wpairs):
                 A, cnt = _pair_adjacency(len(pos), wpairs)
-                W = _weld(_smooth(W, A, cnt, 2), weld)
+                W = _weld(_smooth(W, A, cnt, 3), weld)  # r12, see above
+                # Round 12: spatial weight smoothing blends across the crotch
+                # (and armpit): inner-shorts verts carried opposite-thigh
+                # weight and posed into a pointy flap. Move cross-side limb
+                # mass back to this side's joint.
+                for base in ('thigh', 'calf', 'foot', 'upperarm', 'lowerarm', 'hand', 'clavicle'):
+                    li, ri = jidx.get(base + '_l'), jidx.get(base + '_r')
+                    if li is None or ri is None: continue
+                    left = pos[:, 0] > 0.005; right = pos[:, 0] < -0.005
+                    W[left, li] += W[left, ri]; W[left, ri] = 0
+                    W[right, ri] += W[right, li]; W[right, li] = 0
                 W /= np.maximum(1e-6, W.sum(axis=1, keepdims=True))
                 top4 = np.argsort(-W, axis=1)[:, :4]
                 w4 = np.take_along_axis(W, top4, axis=1)
@@ -787,14 +894,56 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
     # conform/smoothing, reading as teeth over the waistband at zoom. Pull the
     # boundary loop itself to the hem line; interior drape untouched.
     for q in _tops if _bots else []:
-        if q.get('garment') not in ('fab_crewneck', 'fab_tshirt_3q', 'fab_tshirt_lngcuf'):
+        if q.get('garment') not in ('fab_crewneck', 'fab_tshirt_3q', 'fab_tshirt_lngcuf',
+                                    'fab_hoodie', 'fab_shirt_02', 'fab_street12'):
             continue
         pos = q['v']['p'].astype(np.float64)
         tri = q['idx'].reshape(-1, 3)
         boundary = np.zeros(len(pos), bool)
         boundary[np.unique(_boundary_edges(tri))] = True
         hem_edge = boundary & (pos[:, 2] < pelvis[2] - 0.01) & (np.abs(pos[:, 0]) < 0.36)
-        pos[hem_edge, 2] += (pelvis[2] - 0.045 - pos[hem_edge, 2]) * 0.8
+        if not hem_edge.any(): continue
+        # tees level to the hem line; hoodie/shirt/jacket (r12) level to their
+        # own median hem height — the wide light hoodie band + pointed flap
+        # was boundary verts waving +-2 cm around the band
+        target_z = pelvis[2] - 0.045 if q.get('garment') in \
+            ('fab_crewneck', 'fab_tshirt_3q', 'fab_tshirt_lngcuf') else \
+            float(np.median(pos[hem_edge, 2]))
+        pos[hem_edge, 2] += (target_z - pos[hem_edge, 2]) * 0.8
+        q['v']['p'] = _weld(pos, q.get('_weld', [])).astype(np.float32)
+    # Boots tuck (round 12): jeans/cargo leg surface sat OUTSIDE the boot
+    # shaft at the sides/back — the teal specks on boots were jeans poking
+    # through (boot texture has no teal). Tuck the pant leg inside any tall
+    # shoe, fading out above the shaft top.
+    _shoes = [q for q in cover_parts if q['kind'] == SHOES]
+    if _shoes and _bots:
+        shoe_top = max(float(q['v']['p'][:, 2].max()) for q in _shoes)
+        if shoe_top > 0.14:
+            for q in _bots:
+                pos = q['v']['p'].astype(np.float64)
+                for side in ('_l', '_r'):
+                    calf = rest(c, 'calf' + side)
+                    sel = ((pos[:, 0] < 0) == (calf[0] < 0)) & (pos[:, 2] < shoe_top + 0.10)
+                    if not sel.any(): continue
+                    fade = np.clip((shoe_top + 0.10 - pos[sel, 2]) / 0.08, 0, 1)  # full tuck at shaft top, out by +10 cm
+                    k = 1.0 - 0.40 * fade  # r12: 20% left jeans on the shaft wall
+                    pos[sel, 0] = calf[0] + (pos[sel, 0] - calf[0]) * k
+                    pos[sel, 1] = calf[1] + (pos[sel, 1] - calf[1]) * k
+                q['v']['p'] = _weld(pos, q.get('_weld', [])).astype(np.float32)
+    # Bottom hem loop levelling (round 12): shorts hem boundary waved into a
+    # pointy inner flap on Grace; smooth boundary z along its own loop.
+    for q in _bots:
+        pos = q['v']['p'].astype(np.float64)
+        tri = q['idx'].reshape(-1, 3)
+        be = _boundary_edges(tri)
+        if not len(be): continue
+        low = pos[:, 2] < pelvis[2] - 0.15
+        pairs = be[low[be].all(axis=1)]
+        if not len(pairs): continue
+        A, cnt = _pair_adjacency(len(pos), pairs)
+        near = cnt > 0
+        for _ in range(6):
+            pos[near, 2] += ((A @ pos)[near, 2] / cnt[near] - pos[near, 2]) * 0.30
         q['v']['p'] = _weld(pos, q.get('_weld', [])).astype(np.float32)
     # hide covered skin: a skin vertex behind a garment surface (proximity, not z-bands:
     # z-bands hid forearms below short sleeves and left floating hands). BOTH skin parts:
@@ -896,6 +1045,15 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
             # ankle/cuff skin must survive ray hiding too, else sawtooth teeth at hems
             leg2 = np.array([any(t in j for t in ('thigh', 'calf')) for j in jnames])
             hidden[leg2 & (spos2[:, 2] < 0.15)] = False
+            # round 12: triangles crossing the unhide boundary were dropped
+            # (1-hidden rule), leaving black star holes at the ankle with
+            # flats/flipflops where nothing covers the edge. Protect the ring.
+            _open_shoe = any(q['kind'] == SHOES and q.get('garment') in
+                             ('fab_flipflops', 'fab_flats') for q in cover_parts)
+            ankle_protect = leg2 & (spos2[:, 2] < 0.15) & _open_shoe
+            ankle_ok = spos2[:, 2] < 0.24
+            arm_protect = np.zeros(len(spos2), bool)
+            arm_ok = np.ones(len(spos2), bool)
             if top_parts:
                 for side in ('_l', '_r'):
                     ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
@@ -906,6 +1064,8 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                         idxs = np.where(sel)[0]
                         bridge = 0.06 if send > 0.30 else 0.025
                         hidden[idxs[sv > send - bridge]] = False
+                        arm_protect[idxs[sv > send - bridge]] = True
+                        arm_ok[idxs[sv <= send - bridge - 0.10]] = False
             # closed shoes: hide the whole foot, else toes poke through the toe box on
             # longer-footed presets no matter the clearance. Open shoes keep their toes.
             closed_shoe = any(q['kind'] == SHOES and q.get('garment') not in
@@ -930,10 +1090,10 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
             # themselves, and protecting there poked skin specks through
             # them (clip_audit magenta, round 11 detector run)
             tee_top = top in ('fab_crewneck', 'fab_tshirt_3q', 'fab_tshirt_lngcuf')
-            protect = tee_top & (spos2[:, 2] > neck[2]) & (np.abs(spos2[:, 0]) < 0.055) & \
-                (jnames == 'neck_01')
+            protect = tee_top & (spos2[:, 2] > neck[2]) & (np.abs(spos2[:, 0]) < 0.085) & \
+                (jnames == 'neck_01')  # r12: ring was narrower than collar opening = black annulus
             hidden[protect] = False
-            ring_ok = (spos2[:, 2] > neck[2] - 0.015) & (np.abs(spos2[:, 0]) < 0.05)
+            ring_ok = (spos2[:, 2] > neck[2] - 0.03) & (np.abs(spos2[:, 0]) < 0.08)  # r12, see above
             tri = skin_part['idx'].reshape(-1, 3)
             # No erosion (round 5): eroding left the specks clip_audit counts. The
             # region-full hidden set ends under garment hems/cuffs, which cover the edge.
@@ -943,6 +1103,8 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
             keep = ~(n_hidden >= 1)  # round 6: 1-hidden tris left shoulder specks
             keep |= extremity[tri].any(axis=1)  # never sever the hand from the wrist
             keep |= protect[tri].any(axis=1) & ring_ok[tri].all(axis=1)  # neck ring in collar
+            keep |= ankle_protect[tri].any(axis=1) & ankle_ok[tri].all(axis=1)  # ankle ring (r12)
+            keep |= arm_protect[tri].any(axis=1) & arm_ok[tri].all(axis=1)  # cuff ring (r12)
             skin_part['idx'] = tri[keep].reshape(-1)
     return c
 
