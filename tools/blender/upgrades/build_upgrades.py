@@ -71,6 +71,20 @@ def patterned(name, a, b, kind='checker', scale=30.0, rough=0.35, metal=0.0, coa
     return m
 
 
+def stripes(name, a, b, n):
+    """awning canvas: hard stripes along Y"""
+    m = mat(name, a, rough=0.8); nt = m.node_tree; p = nt.nodes['Principled BSDF']
+    tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+    mul = nt.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = n
+    fr = nt.nodes.new('ShaderNodeMath'); fr.operation = 'FRACT'
+    gt = nt.nodes.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = 0.5
+    mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'
+    mx.inputs[6].default_value = (*lin(a), 1); mx.inputs[7].default_value = (*lin(b), 1)
+    nt.links.new(tc.outputs['Object'], sep.inputs[0]); nt.links.new(sep.outputs[1], mul.inputs[0]); nt.links.new(mul.outputs[0], fr.inputs[0])
+    nt.links.new(fr.outputs[0], gt.inputs[0]); nt.links.new(gt.outputs[0], mx.inputs['Factor']); nt.links.new(mx.outputs[2], p.inputs['Base Color'])
+    return m
+
+
 def obj(o, m, bevel=0.0, smooth=True, seg=3):
     if m is not None:
         o.data.materials.clear(); o.data.materials.append(m)
@@ -142,7 +156,7 @@ ENGINES = [
     ((0.10, 0.24, 0.58), (0.85, 0.86, 0.88), (0.15, 0.16, 0.18), 6, True, False),    # FPT N67
     ((0.92, 0.92, 0.90), (0.80, 0.06, 0.05), (0.25, 0.26, 0.28), 6, True, True),     # Yanmar 6LY
     ((0.05, 0.05, 0.06), (0.75, 0.76, 0.80), (0.10, 0.10, 0.11), 6, True, True),     # Volvo Penta D6
-    ((0.72, 0.74, 0.78), (0.85, 0.10, 0.08), (0.12, 0.12, 0.14), 6, True, True),     # MAN i6
+    ((0.30, 0.31, 0.35), (0.95, 0.62, 0.10), (0.08, 0.08, 0.09), 6, True, True),     # MAN i6: graphite and gold
 ]
 
 
@@ -231,8 +245,7 @@ def comfort(k):
             cyl((x, 0, 0.965), 0.06, 0.02, ml)
             L = bpy.data.lights.new('spot%d' % int(x * 10), 'POINT'); L.energy = 30; L.color = (1.0, 0.75, 0.45); L.shadow_soft_size = 0.05
             o = bpy.data.objects.new('spot', L); bpy.context.scene.collection.objects.link(o); o.location = (x, 0, 0.9)
-        box((0, 0.3, 0.45), (1.9, 0.4, 0.3), mat('seat', (0.86, 0.83, 0.76), rough=0.45), 0.05)
-        studio((0, 0, 0.7), 0.95, pitch=-4, floor_z=0.0); return
+        studio((0, 0, 0.98), 0.95, pitch=-22, floor_z=-0.6); return
     if k == 4:
         # cabin side: varnished frame round a mirror-dark window
         mw = wood('frame', (0.55, 0.22, 0.07))
@@ -248,7 +261,7 @@ def comfort(k):
     if k == 5:
         # the stern canopy on brass posts, a brass rail
         mb = mat('brass', (0.85, 0.62, 0.24), rough=0.15, metal=1.0)
-        mc = patterned('canvas', (0.62, 0.08, 0.08), (0.92, 0.9, 0.84), 'brick', scale=6.0, rough=0.8)
+        mc = stripes('canvas', (0.66, 0.06, 0.07), (0.94, 0.92, 0.86), 7.0)
         mw = wood('deck', (0.6, 0.38, 0.16), rough=0.5, coat=0.1)
         box((0, 0, 0.0), (2.0, 1.4, 0.06), mw, 0.02)
         for x in (-0.85, 0.85):
@@ -300,7 +313,19 @@ def hull(k):
         for x in (-0.8, 0.0, 0.8):
             f = sphere((x, -1.42, 0.55), 0.11, mf, scale=(1, 1, 2.3))
             cyl((x, -1.38, 0.86), 0.008, 0.22, mr)
-    studio((0, -0.6, 0.25), 1.35, yaw=-58, pitch=6, floor_z=-0.6)
+    # the deck over it (so it reads as a boat, not a trough) and the cabin's foot
+    import bmesh as bm2
+    dm = bpy.data.meshes.new('deck'); b2 = bm2.new()
+    top = [bm2_v for bm2_v in []]
+    xs2 = [-1.2 + 2.4 * i / 24 for i in range(25)]
+    left = [b2.verts.new((x, -1.28 * (1.0 - 0.12 * ((x + 1.2) / 2.4) ** 2), 0.95)) for x in xs2]
+    right = [b2.verts.new((x, 1.28 * (1.0 - 0.12 * ((x + 1.2) / 2.4) ** 2), 0.95)) for x in xs2]
+    for i in range(24): b2.faces.new((left[i], left[i + 1], right[i + 1], right[i]))
+    b2.to_mesh(dm); b2.free()
+    do = bpy.data.objects.new('deck', dm); bpy.context.scene.collection.objects.link(do)
+    do.data.materials.append(wood('deckw', (0.62, 0.40, 0.18), rough=0.5, coat=0.1, scale=40.0))
+    box((0.1, 0, 1.25), (1.6, 1.9, 0.6), wood('cab', (0.5, 0.17, 0.06) if k >= 3 else (0.6, 0.24, 0.08)), 0.12)
+    studio((0, 0, 0.35), 1.45, yaw=-62, pitch=-2, floor_z=-0.75)
 
 
 JOBS = [('engine_%d' % k, engine, k) for k in range(6)] + [('comfort_%d' % k, comfort, k) for k in range(6)] + [('hull_%d' % k, hull, k) for k in range(6)]
