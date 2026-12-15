@@ -76,9 +76,10 @@ object TaxiRig {
         // the helm seat (the driver sits here) on its pedestal
         b.box(0.08f, 0f, 0.52f, 0.46f, 0.5f, 0.12f, 0.16f, 0.17f, 0.2f); b.box(0.08f, 0f, 0.38f, 0.12f, 0.12f, 0.28f, 0.3f, 0.3f, 0.32f)
         for (side in arrayOf(1f, -1f)) {
-            b.box(-1.7f, side * 0.66f, 0.43f, 3.0f, 0.46f, 0.3f, if (lea) 0.30f else 0.30f, if (lea) 0.11f else 0.33f, if (lea) 0.07f else 0.38f)
-            b.box(-1.7f, side * 0.92f, 0.78f, 3.0f, 0.07f, 0.55f, if (lea) 0.26f else 0.26f, if (lea) 0.09f else 0.29f, if (lea) 0.06f else 0.34f)
-            if (lea) for (k in 0..2) b.box(-2.7f + k * 1.0f, side * 0.66f, 0.6f, 0.04f, 0.44f, 0.04f, 0.45f, 0.35f, 0.2f)     // piping between the cushions
+            // grey cloth-look vinyl; then white leather with tan piping (the Comfort ladder's "Sedili in pelle")
+            b.box(-1.7f, side * 0.66f, 0.43f, 3.0f, 0.46f, 0.3f, if (lea) 0.86f else 0.30f, if (lea) 0.83f else 0.33f, if (lea) 0.76f else 0.38f)
+            b.box(-1.7f, side * 0.92f, 0.78f, 3.0f, 0.07f, 0.55f, if (lea) 0.80f else 0.26f, if (lea) 0.77f else 0.29f, if (lea) 0.70f else 0.34f)
+            if (lea) for (k in 0..2) b.box(-2.7f + k * 1.0f, side * 0.66f, 0.6f, 0.04f, 0.44f, 0.04f, 0.62f, 0.44f, 0.24f)     // piping between the cushions
         }
         if (s >= 2) {
             // 2: warm lamps in the headlining (and the glow, see lamps()) + a wood-and-brass hand rail

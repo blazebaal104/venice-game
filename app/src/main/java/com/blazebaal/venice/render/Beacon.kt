@@ -8,7 +8,9 @@ import kotlin.math.*
 
 class Beacon {
     companion object {
-        const val RADIUS = 26f           // the area: where ORMEGGIA is on offer (core/TaxiShift.REACH)
+        /** the ring as drawn: a little inside the area where ORMEGGIA is on offer (core/TaxiShift.REACH, 13 m) and a
+         *  clear 2 m short of the quay or pontoon (the beacon stands core/CallPoint.OUT = 10 m out from the edge) */
+        const val RADIUS = 8f
         const val HEIGHT = 260f
         private const val VS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aUv;
@@ -105,7 +107,7 @@ void main() {
         // the ray: a little wider with distance so it never thins out to nothing on screen
         val w = 0.55f + d * 0.0035f
         p.f("uKind", 0f); p.vec3("uAt", x, y, z); p.vec3("uScale", w, w, HEIGHT); column?.draw()
-        p.f("uKind", 1f); p.vec3("uAt", x, y, z); p.vec3("uScale", 4.2f, 4.2f, 1f); foot?.draw()
+        p.f("uKind", 1f); p.vec3("uAt", x, y, z); p.vec3("uScale", 3.2f, 3.2f, 1f); foot?.draw()
         // the ring spreading from the ray to the edge of the area, then again (two at once, half a cycle apart)
         for (k in 0..1) {
             val ph = ((time * 0.33f + k * 0.5f) % 1f)

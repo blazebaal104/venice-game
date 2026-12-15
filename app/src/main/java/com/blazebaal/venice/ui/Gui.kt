@@ -61,6 +61,8 @@ class Gui(val ink: Ink) {
         if (!area.contains(ownX, ownY)) { flingV = 0f; return 0f }
         return d
     }
+    /** did the current (or last) gesture start inside [area]? (two lists on one page: each takes only its own) */
+    fun startedIn(area: RectF) = area.contains(ownX, ownY)
     /** stop a glide (page changed, list hit its end) */
     fun stopFling() { flingV = 0f }
     val gliding get() = abs(flingV) > 20f
@@ -72,6 +74,7 @@ class Gui(val ink: Ink) {
     fun tappedAnywhere(): PointF? = if (tapX >= 0) PointF(tapX, tapY).also { tapX = -1f; tapY = -1f } else null
     private fun held(r: RectF) = pressed && !dragging && r.contains(downX, downY) && r.contains(curX, curY)
 
+    private val sheenPath = Path()
     // ---------------------------------------------------------------- widgets
     /** Big menu button. style 0 = glass, 1 = primary (yellow), 2 = danger outline */
     fun button(r: RectF, label: String, style: Int = 0, icon: String? = null, sub: String? = null): Boolean {
@@ -85,8 +88,17 @@ class Gui(val ink: Ink) {
                 ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, if (h) Color.rgb(240, 190, 50) else Color.rgb(255, 219, 92), if (h) Color.rgb(214, 150, 14) else Color.rgb(247, 178, 22), Shader.TileMode.CLAMP)
                 c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
                 ink.stroke.color = Color.argb(150, 255, 244, 190); ink.stroke.strokeWidth = 1f * dp; c.drawLine(r.left + rad, r.top + 1.5f * dp, r.right - rad, r.top + 1.5f * dp, ink.stroke)
+                // a sheen sweeping across every few seconds: the button you're meant to press
+                val ph = ((System.nanoTime() / 1e6 % 3200.0) / 3200.0).toFloat()
+                if (ph < 0.35f) {
+                    val sv = c.save(); sheenPath.reset(); sheenPath.addRoundRect(r, rad, rad, Path.Direction.CW); c.clipPath(sheenPath)
+                    val sx = r.left - r.height() + (r.width() + 2 * r.height()) * (ph / 0.35f)
+                    ink.fill.shader = LinearGradient(sx - r.height() * 0.6f, 0f, sx + r.height() * 0.6f, 0f, intArrayOf(Color.argb(0, 255, 255, 255), Color.argb(110, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
+                    c.drawRect(r, ink.fill); ink.fill.shader = null
+                    c.restoreToCount(sv)
+                }
             }
-            else -> ink.glass(r, rad, if (h) Theme.GLASS_HI else Theme.GLASS)
+            else -> ink.panel(r, rad, if (style == 2) Color.argb(150, 255, 110, 100) else if (h) Color.argb(150, 120, 200, 255) else Theme.EDGE, if (h) Theme.GLASS_HI else Theme.CARD, Theme.CARD_LO)
         }
         val fg = when (style) { 1 -> Theme.INK; 2 -> Theme.RED; else -> Theme.TEXT }
         var x = r.left + 18 * dp
@@ -102,23 +114,73 @@ class Gui(val ink: Ink) {
         return tapped(r)
     }
 
-    /** A row of a category list: a coloured round icon, the name, and a highlight bar when it is the open one. */
-    fun navItem(r: RectF, label: String, icon: String, color: Int, selected: Boolean): Boolean {
+    /** A row of a category list: a ringed round icon in the category's colour, the name and a line under it;
+     *  the open one filled with lagoon cyan and a bright rim. [count] a small number badge on the right. */
+    fun navItem(r: RectF, label: String, icon: String, color: Int, selected: Boolean, sub: String? = null, count: String? = null): Boolean {
         val c = ink.c; val h = held(r)
         val rad = 16 * dp
         if (selected) {
-            ink.fill.style = Paint.Style.FILL
-            ink.fill.shader = LinearGradient(r.left, 0f, r.right, 0f, Color.argb(235, 70, 54, 14), Color.argb(200, 30, 28, 22), Shader.TileMode.CLAMP)
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(90, 40, 170, 230)
+            c.drawRoundRect(RectF(r.left - 1 * dp, r.top - 1 * dp, r.right + 1 * dp, r.bottom + 3 * dp), rad, rad, ink.fill)
+            ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, Color.rgb(40, 150, 205), Color.rgb(18, 88, 140), Shader.TileMode.CLAMP)
             c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
-            ink.stroke.color = Color.argb(200, 255, 199, 44); ink.stroke.strokeWidth = 1.6f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
-        } else ink.glass(r, rad, if (h) Theme.GLASS_HI else Theme.GLASS)
-        val br = min(r.height() * 0.34f, 19 * dp)
-        ink.badge(r.left + 14 * dp + br, r.centerY(), br, color, icon)
-        var ls = 15f
-        val tx = r.left + 14 * dp + br * 2 + 12 * dp
-        while (ls > 9f && ink.width(label, ls, Theme.condensedBold, 0.06f) > r.right - tx - 10 * dp) ls -= 0.5f
-        ink.label(label, tx, r.centerY() + ls * 0.36f * dp, ls, if (selected) Theme.YELLOW else Theme.TEXT, spacing = 0.06f)
+            ink.stroke.color = Color.argb(230, 150, 230, 255); ink.stroke.strokeWidth = 1.6f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
+        } else ink.panel(r, rad, if (h) Color.argb(140, 120, 200, 255) else Theme.EDGE, if (h) Theme.GLASS_HI else Theme.CARD, Theme.CARD_LO)
+        val br = min(r.height() * 0.36f, 20 * dp)
+        val bx = r.left + 10 * dp + br
+        ink.ringBadge(bx, r.centerY(), br, color, icon)
+        val tx = bx + br + 10 * dp
+        val right = r.right - 10 * dp - (if (count != null) 30 * dp else 0f)
+        var ls = if (sub != null) 14f else 15f
+        while (ls > 9f && ink.width(label, ls, Theme.black) > right - tx) ls -= 0.5f
+        if (sub == null) ink.label(label, tx, r.centerY() + ls * 0.36f * dp, ls, Theme.TEXT, face = Theme.black)
+        else {
+            ink.label(label, tx, r.centerY() - 1 * dp, ls, Theme.TEXT, face = Theme.black)
+            var ss = 10f; var st: String = sub
+            while (ss > 8f && ink.width(st, ss, Theme.condensedBold) > right - tx) ss -= 0.5f
+            while (st.length > 4 && ink.width(st, ss, Theme.condensedBold) > right - tx) st = st.dropLast(2).trimEnd() + "…"
+            ink.label(st, tx, r.centerY() + 13 * dp, ss, if (selected) Color.argb(220, 230, 245, 255) else Theme.TEXT_DIM, face = Theme.condensedBold)
+        }
+        if (count != null) {
+            val cx = r.right - 22 * dp
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW; c.drawCircle(cx, r.centerY(), 10 * dp, ink.fill)
+            ink.label(count, cx, r.centerY() + 3.5f * dp, 10f, Theme.INK, Paint.Align.CENTER, Theme.black)
+        }
         return tapped(r)
+    }
+
+    /** the cyan "Fine" pill that closes a page */
+    fun donePill(r: RectF, label: String = "Fine"): Boolean {
+        val c = ink.c; val h = held(r)
+        ink.fill.style = Paint.Style.FILL
+        ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, if (h) Color.rgb(60, 170, 215) else Color.rgb(102, 214, 250), if (h) Color.rgb(20, 110, 160) else Color.rgb(34, 150, 210), Shader.TileMode.CLAMP)
+        c.drawRoundRect(r, r.height() / 2, r.height() / 2, ink.fill); ink.fill.shader = null
+        ink.stroke.color = Color.argb(150, 220, 248, 255); ink.stroke.strokeWidth = 1f * dp; c.drawRoundRect(r, r.height() / 2, r.height() / 2, ink.stroke)
+        ink.label(label, r.centerX(), r.centerY() + r.height() * 0.17f, r.height() / dp * 0.42f, Color.WHITE, Paint.Align.CENTER, Theme.black)
+        return tapped(r)
+    }
+
+    /** the money shown in the wallet: it rolls to the new amount instead of jumping */
+    private var shownCents = Float.NaN; private var moneyNs = 0L
+    fun rollingMoney(cents: Long): String {
+        val now = System.nanoTime(); val dt = if (moneyNs == 0L) 0f else ((now - moneyNs) / 1e9f).coerceAtMost(0.1f); moneyNs = now
+        if (shownCents.isNaN() || abs(shownCents - cents) < 1f) shownCents = cents.toFloat()
+        else shownCents += (cents - shownCents) * (1f - exp(-dt * 6f))
+        val v = shownCents.roundToLong()
+        return String.format(java.util.Locale.ITALY, "%,d", v / 100) + " €"
+    }
+    val moneyRolling get() = !shownCents.isNaN() && abs(shownCents - com.blazebaal.venice.jobs.Jobs.cents) >= 1f
+
+    /** A page's top bar: its title on the left, the wallet and "Fine" on the right. Returns true when Fine was tapped. */
+    fun topBar(title: String, w: Float, m: Float, done: String = "Fine", wallet: Boolean = true): Boolean {
+        val h = 36 * dp
+        ink.text.setShadowLayer(6 * dp, 0f, 2 * dp, Color.argb(120, 0, 0, 0))
+        ink.label(title, m + 4 * dp, m + h * 0.78f, 26f, Theme.TEXT, face = Theme.black)
+        ink.text.clearShadowLayer()
+        val fw = max(76 * dp, ink.width(done, h / dp * 0.42f, Theme.black) + 32 * dp)
+        val fr = RectF(w - m - fw, m, w - m, m + h)
+        if (wallet) ink.coinPill(fr.left - 10 * dp, m, h, rollingMoney(com.blazebaal.venice.jobs.Jobs.cents))
+        return donePill(fr, done)
     }
 
     /** A square-ish tile: a big icon (or a round picture) over a short label; [badge] is a small yellow tag on top. */
@@ -170,10 +232,10 @@ class Gui(val ink: Ink) {
         val w = r.width() / options.size
         for ((i, o) in options.withIndex()) {
             val cell = RectF(r.left + i * w + 2 * dp, r.top + 2 * dp, r.left + (i + 1) * w - 2 * dp, r.bottom - 2 * dp)
-            if (i == sel) { ink.fill.color = Theme.YELLOW; c.drawRoundRect(cell, 7 * dp, 7 * dp, ink.fill) }
+            if (i == sel) { ink.fill.color = Theme.ACCENT; c.drawRoundRect(cell, 7 * dp, 7 * dp, ink.fill) }
             var sz = 13f
             while (sz > 8.5f && ink.width(o, sz) > cell.width() - 8 * dp) sz -= 0.5f
-            ink.label(o, cell.centerX(), cell.centerY() + sz * 0.35f * dp, sz, if (i == sel) Theme.INK else Theme.TEXT, Paint.Align.CENTER)
+            ink.label(o, cell.centerX(), cell.centerY() + sz * 0.35f * dp, sz, if (i == sel) Color.rgb(4, 30, 52) else Theme.TEXT, Paint.Align.CENTER)
             if (i != sel && tapped(cell)) out = i
         }
         return out
@@ -183,9 +245,9 @@ class Gui(val ink: Ink) {
         val c = ink.c
         val tw = 46 * dp; val th = 26 * dp
         val tr = RectF(r.right - tw, r.centerY() - th / 2, r.right, r.centerY() + th / 2)
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = if (on) Theme.YELLOW else Color.argb(80, 255, 255, 255)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = if (on) Theme.ACCENT else Color.argb(80, 255, 255, 255)
         c.drawRoundRect(tr, th / 2, th / 2, ink.fill)
-        ink.fill.color = if (on) Theme.INK else Theme.TEXT
+        ink.fill.color = Color.WHITE
         c.drawCircle(if (on) tr.right - th / 2 else tr.left + th / 2, tr.centerY(), th / 2 - 4 * dp, ink.fill)
         return if (tapped(r)) !on else on
     }
@@ -212,10 +274,10 @@ class Gui(val ink: Ink) {
         }
         val t = ((value - min) / (max - min)).coerceIn(0f, 1f)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(70, 255, 255, 255); c.drawRoundRect(track, 3 * dp, 3 * dp, ink.fill)
-        ink.fill.color = Theme.YELLOW; c.drawRoundRect(RectF(track.left, track.top, track.left + track.width() * t, track.bottom), 3 * dp, 3 * dp, ink.fill)
+        ink.fill.color = Theme.ACCENT; c.drawRoundRect(RectF(track.left, track.top, track.left + track.width() * t, track.bottom), 3 * dp, 3 * dp, ink.fill)
         val kx = track.left + track.width() * t
         ink.fill.color = Theme.TEXT; c.drawCircle(kx, track.centerY(), 10 * dp, ink.fill)
-        ink.fill.color = Theme.YELLOW; c.drawCircle(kx, track.centerY(), 4 * dp, ink.fill)
+        ink.fill.color = Theme.ACCENT; c.drawCircle(kx, track.centerY(), 4 * dp, ink.fill)
         return value
     }
 
@@ -228,7 +290,7 @@ class Gui(val ink: Ink) {
         c.drawRoundRect(r, 9 * dp, 9 * dp, ink.fill)
         val bw = r.height()
         val left = RectF(r.left, r.top, r.left + bw, r.bottom); val right = RectF(r.right - bw, r.top, r.right, r.bottom)
-        ink.icon("back", left.centerX(), left.centerY(), Theme.YELLOW); ink.icon("next", right.centerX(), right.centerY(), Theme.YELLOW)
+        ink.icon("back", left.centerX(), left.centerY(), Theme.ACCENT); ink.icon("next", right.centerX(), right.centerY(), Theme.ACCENT)
         var sz = 13.5f; val t = options[sel]
         while (sz > 9f && ink.width(t, sz) > r.width() - 2 * bw - 8 * dp) sz -= 0.5f
         ink.label(t, r.centerX(), r.centerY() + sz * 0.35f * dp, sz, Theme.TEXT, Paint.Align.CENTER)

@@ -10,11 +10,28 @@ import kotlin.math.*
 
 class RoutePlanner(private val world: WorldMap) {
     private val baseCell = 5f
+    companion object {
+        /** how much the player's route minds narrow water (1 = the vaporetti, which keep to the big canals) */
+        const val NARROW = 0.55f
+        fun length(r: FloatArray): Float { var l = 0f; for (i in 0 until r.size / 2 - 1) l += hypot(r[i * 2 + 2] - r[i * 2], r[i * 2 + 3] - r[i * 2 + 1]); return l }
+    }
+
+    /** The player's sat-nav: like [plan], but a taxi driver's route rather than a vaporetto's (the rii are taken when
+     *  they save real distance), and never cut short by the search area. Venice's canals bulge well outside the box
+     *  around the two ends (the Canal Grande's bend from the Bacino to Rialto), so a route that is missing or much
+     *  longer than the crow flies is searched again over a much wider area, and the shorter of the two is kept. */
+    fun route(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f): FloatArray? {
+        val straight = hypot(tx - sx, ty - sy)
+        val a = plan(sx, sy, tx, ty, coarse, narrow = NARROW)
+        if (a != null && length(a) < straight * 1.6f + 250f) return a
+        val b = plan(sx, sy, tx, ty, coarse, margin = min(straight * 1.1f + 700f, 2600f), narrow = NARROW)
+        return if (a == null) b else if (b == null) a else if (length(b) < length(a)) b else a
+    }
 
     /** world-space polyline (x0, y0, x1, y1, ...) from (sx, sy) to (tx, ty), or null if unreachable */
     /** blocked: extra solid boxes (x, y, rotation, half length, half width) the route must keep out of, with a margin
      *  (vaporetto pontoons, piers): the NPC boats plan round them */
-    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList(), margin: Float = 550f): FloatArray? {
+    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList(), margin: Float = 550f, narrow: Float = 1f): FloatArray? {
         val x0 = min(sx, tx) - margin; val y0 = min(sy, ty) - margin
         // long trips (the Lido, Murano...) don't fit a 5 m grid: the cell grows so start and goal are always on it
         val ext = max(max(sx, tx) - min(sx, tx), max(sy, ty) - min(sy, ty)) + 2 * margin
@@ -60,10 +77,50 @@ class RoutePlanner(private val world: WorldMap) {
             }
             return -1
         }
-        val s = idx(sx, sy); val t = idx(tx, ty)
+        var s = idx(sx, sy); var t = idx(tx, ty)
         if (s < 0 || t < 0) return null
+        // the two ends must be in the same stretch of water: a pin by the Molo or a boat against a quay can snap to a
+        // pocket of water the grid sees as closed (between a pier and the bank), and then there is no route at all.
+        // The start moves out of a pocket into the open, the end onto the nearest cell the start can reach.
+        val comp = IntArray(n)
+        fun flood(from: Int, id: Int): Int {
+            var h = 0; var tl = 0; q[tl++] = from; comp[from] = id; var size = 0
+            while (h < tl) {
+                val k = q[h++]; size++
+                val i = k % nx; val j = k / nx
+                if (i > 0 && water[k - 1] && comp[k - 1] == 0) { comp[k - 1] = id; q[tl++] = k - 1 }
+                if (i < nx - 1 && water[k + 1] && comp[k + 1] == 0) { comp[k + 1] = id; q[tl++] = k + 1 }
+                if (j > 0 && water[k - nx] && comp[k - nx] == 0) { comp[k - nx] = id; q[tl++] = k - nx }
+                if (j < ny - 1 && water[k + nx] && comp[k + nx] == 0) { comp[k + nx] = id; q[tl++] = k + nx }
+            }
+            return size
+        }
+        fun nearestIn(k0: Int, ok: (Int) -> Boolean): Int {
+            val i = k0 % nx; val j = k0 / nx; var best = -1; var bd = Int.MAX_VALUE
+            for (r in 1..60) {
+                for (dj in -r..r) for (di in -r..r) {
+                    if (max(abs(di), abs(dj)) != r) continue
+                    val ii = i + di; val jj = j + dj
+                    if (ii !in 0 until nx || jj !in 0 until ny) continue
+                    val kk = jj * nx + ii; val dd = di * di + dj * dj
+                    if (water[kk] && ok(kk) && dd < bd) { bd = dd; best = kk }
+                }
+                if (best >= 0) return best
+            }
+            return -1
+        }
+        var id = 1
+        var size = flood(s, id)
+        while (size < 300 && id < 6) {
+            val o = nearestIn(s) { comp[it] == 0 }      // water not yet seen: outside every pocket so far
+            if (o < 0) break
+            s = o; size = flood(s, ++id)
+        }
+        val reach = comp[s]
+        if (comp[t] != reach) t = nearestIn(t) { comp[it] == reach }
+        if (t < 0) return null
         // cost of entering a cell: 1 in open water, rising in narrow canals, a lot right against the walls
-        fun cost(k: Int): Float { val c = min(clear[k].toInt(), 40); return 1f + 2.6f / (0.6f + c) + (if (c <= 1) 1.5f else 0f) }
+        fun cost(k: Int): Float { val c = min(clear[k].toInt(), 40); return 1f + narrow * (2.6f / (0.6f + c) + (if (c <= 1) 1.5f else 0f)) }
         val g = FloatArray(n) { Float.MAX_VALUE }; val from = IntArray(n) { -1 }
         val closed = BooleanArray(n)
         // binary heap of (f, cell)

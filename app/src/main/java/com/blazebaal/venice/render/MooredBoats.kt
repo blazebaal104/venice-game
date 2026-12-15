@@ -97,6 +97,48 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             if (it.name.startsWith("reg_VE_")) BoatCatalog.Part("reg_VE_37737_A", it.x, it.y, it.z, it.yaw, it.pitch) else it }
         return BoatCatalog.Variant(9001, base.base, base.len, base.beam, base.material, base.propulsion, 420f, pt, parts, base.model).also { mine = it }
     }
+    // ---- the upgrades you can see: the player's hull is its own copy of the taxi's, with six of its materials turned
+    // into paint slots the game sets from jobs/Jobs (render can't see Jobs: the map editor builds this file too)
+    /** slot colours (code, r, g, b) x 6: 0 bottom paint, 1 topsides, 2 cabin wood, 3 cabin sole, 4 the drive leg
+     *  under the stern (the engine's colour), 5 the cabin windows. Start as the hull was modelled. */
+    val playerPaint = floatArrayOf(-1.65f, 0.9f, 0.9f, 0.87f, -1.85f, 0.56f, 0.22f, 0.07f, -1.85f, 0.6f, 0.24f, 0.08f,
+        -1.75f, 0.92f, 0.92f, 0.89f, -1.7f, 0.03f, 0.03f, 0.03f, -1.95f, 0.01f, 0.02f, 0.02f)
+    /** the hull ladder's fenders hung over the side */
+    @Volatile var playerFenders = false
+    private var playerHull: Mesh? = null; private var playerHullTried = false
+    private var fenderKit: Mesh? = null; private var fenderTried = false
+    private fun playerHullMesh(): Mesh? {
+        if (playerHullTried) return playerHull
+        playerHullTried = true
+        val d = readPart("hull_taxi") ?: return null
+        // (code, r, g, b) as modelled -> the slot key colour the shader swaps for uPaint[slot]
+        val from = arrayOf(floatArrayOf(-1.65f, 0.9f, 0.9f, 0.87f), floatArrayOf(-1.85f, 0.56f, 0.22f, 0.07f), floatArrayOf(-1.85f, 0.6f, 0.24f, 0.08f),
+            floatArrayOf(-1.75f, 0.92f, 0.92f, 0.89f), floatArrayOf(-1.7f, 0.03f, 0.03f, 0.03f), floatArrayOf(-1.95f, 0.01f, 0.02f, 0.02f))
+        val key = arrayOf(floatArrayOf(1f, 0f, 1f), floatArrayOf(0f, 1f, 1f), floatArrayOf(1f, 1f, 0f), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f))
+        var i = 0
+        while (i + 11 < d.size) {
+            for (k in from.indices) {
+                val f = from[k]
+                if (abs(d[i + 8] - f[0]) < 0.02f && abs(d[i + 9] - f[1]) < 0.007f && abs(d[i + 10] - f[2]) < 0.007f && abs(d[i + 11] - f[3]) < 0.007f) {
+                    d[i + 8] = -1.5f; d[i + 9] = key[k][0]; d[i + 10] = key[k][1]; d[i + 11] = key[k][2]; break
+                }
+            }
+            i += STRIDE
+        }
+        playerHull = Mesh(d)
+        return playerHull
+    }
+    private fun fenders(): Mesh? {
+        if (fenderTried) return fenderKit
+        fenderTried = true
+        val base = catalog.variants.firstOrNull { it.base == "taxi" && it.model == "taxi" } ?: return null
+        val fs = base.parts.filter { it.name.startsWith("fender_") }
+        if (fs.isEmpty()) return null
+        val d = BoatCatalog.mergeParts(BoatCatalog.Variant(9002, base.base, base.len, base.beam, base.material, base.propulsion, base.hp, base.paint, fs, base.model), { data(it) })
+        if (d.isEmpty()) return null
+        fenderKit = Mesh(d); return fenderKit
+    }
+
     /** true once the taxi's meshes are there to draw */
     fun drawPlayer(p: Program, x: Float, y: Float, h: Float, speed: Float, time: Float, amp: Float) {
         val v = mineVariant() ?: return
@@ -106,12 +148,15 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, decals); p.i("uSign", 8)
         glUniform4f(p.loc("uSignRect"), 0f, 0f, 1f, 1f)
         p.f("uPaintOn", 1f)
-        for (i in 0 until 24) paint[i] = v.paint[i]
-        glUniform4fv(p.loc("uPaint"), 6, paint, 0)
         p.mat4("uModel", model)
         glUniform1f(p.loc("uDither"), 0f)
-        hullFor(v.model).full?.draw()
+        val ph = playerHullMesh()
+        if (ph != null) { glUniform4fv(p.loc("uPaint"), 6, playerPaint, 0); ph.draw() }
+        for (i in 0 until 24) paint[i] = v.paint[i]
+        glUniform4fv(p.loc("uPaint"), 6, paint, 0)
+        if (ph == null) hullFor(v.model).full?.draw()
         movingKit(v)?.draw()
+        if (playerFenders) fenders()?.draw()
         p.f("uPaintOn", 0f)
     }
     var decals = 0; private set

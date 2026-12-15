@@ -75,7 +75,7 @@ class HudView(ctx: Context) : View(ctx) {
     private fun leftArrow() = RectF(margin + 4 * s, height - margin - 72 * s, margin + 76 * s, height - margin)
     private fun rightArrow() = RectF(margin + 88 * s, height - margin - 72 * s, margin + 160 * s, height - margin)
     /** ORMEGGIA, bottom centre, while a taxi call or drop-off is in reach */
-    private fun moorRect(): RectF { val w = 190 * s; val h = 58 * s; return RectF(width / 2f - w / 2, height - margin - h - 14 * s, width / 2f + w / 2, height - margin - 14 * s) }
+    private fun moorRect(): RectF { val w = 96 * s; val h = 36 * s; return RectF(width / 2f - w / 2, height - margin - h - 14 * s, width / 2f + w / 2, height - margin - 14 * s) }
     private val taxiYellow = Color.rgb(255, 199, 44)
     private fun drawTaxiHud() {
         if (!GameState.taxiOn) return
@@ -105,43 +105,78 @@ class HudView(ctx: Context) : View(ctx) {
         // the button, or what is missing for it
         if (ph == 1 || ph == 4) {
             if (GameState.moorCan) {
-                val b = moorRect(); ink.glass(b, 18 * s, taxiYellow)
-                ink.label("ORMEGGIA", b.centerX(), b.centerY() + 6 * s, 20f, Color.rgb(30, 22, 4), Paint.Align.CENTER, Theme.black, 0.1f)
+                // a yellow pill that breathes, with a ring spreading from it: hard to miss, small on the screen
+                val b = moorRect(); val pk = 0.5f + 0.5f * sin(t / 220f)
+                val ring = (t / 1100f) % 1f
+                ink.stroke.color = Color.argb(((1f - ring) * 160).toInt(), 255, 199, 44); ink.stroke.strokeWidth = 2 * s
+                c.drawRoundRect(RectF(b.left - ring * 12 * s, b.top - ring * 8 * s, b.right + ring * 12 * s, b.bottom + ring * 8 * s), 18 * s + ring * 8 * s, 18 * s + ring * 8 * s, ink.stroke)
+                val sv = c.save(); c.scale(1f + 0.04f * pk, 1f + 0.04f * pk, b.centerX(), b.centerY())
+                ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(90, 0, 0, 0); c.drawRoundRect(RectF(b.left, b.top + 3 * s, b.right, b.bottom + 3 * s), 18 * s, 18 * s, ink.fill)
+                ink.fill.shader = LinearGradient(0f, b.top, 0f, b.bottom, Color.rgb(255, 222, 100), Color.rgb(240, 168, 18), Shader.TileMode.CLAMP)
+                c.drawRoundRect(b, 18 * s, 18 * s, ink.fill); ink.fill.shader = null
+                ink.label("ORMEGGIA", b.centerX(), b.centerY() + 4 * s, 12f, Color.rgb(30, 22, 4), Paint.Align.CENTER, Theme.black, 0.1f)
+                c.restoreToCount(sv)
             } else if (GameState.moorHint.isNotEmpty() && GameState.moorHint != "Avvicinati al punto" && GameState.moorHint != "Avvicinati alla destinazione") {
                 ink.label(GameState.moorHint.uppercase(), width / 2f, height - margin - 30 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f)
             }
         }
-        // what the passengers say (6 s)
-        val age = System.currentTimeMillis() - GameState.taxiSayAt
-        if (GameState.taxiSay.isNotEmpty() && age < 7000L) {
-            val a = (1f - ((age - 5800f) / 1200f).coerceIn(0f, 1f))
-            val txt = GameState.taxiSay
-            val bw = min(width - 2 * margin, 380 * s); val bh = 58 * s
-            val b = RectF(width / 2f - bw / 2, height - margin - 96 * s - bh, width / 2f + bw / 2, height - margin - 96 * s)
-            ink.glass(b, 16 * s)
-            ink.label(GameState.taxiSayWho.uppercase(), b.left + 14 * s, b.top + 17 * s, 9.5f, taxiYellow.let { Color.argb((a * 255).toInt(), Color.red(it), Color.green(it), Color.blue(it)) }, spacing = 0.12f)
-            // wrapped on two lines at most
-            val words = txt.split(' '); var l1 = ""; var l2 = ""
-            for (wd in words) { if ((l1 + " " + wd).length <= 44 && l2.isEmpty()) l1 = (l1 + " " + wd).trim() else l2 = (l2 + " " + wd).trim() }
-            val col = Color.argb((a * 255).toInt(), 255, 255, 255)
-            ink.label(l1, b.left + 14 * s, b.top + 37 * s, 13.5f, col)
-            if (l2.isNotEmpty()) ink.label(l2, b.left + 14 * s, b.top + 54 * s, 13.5f, col)
-        }
-        // the result of the ride (10 s)
+        // what the passengers say is a white pop-up line with a speech emoji (ui/Events, posted by GameRenderer)
+        // the result of the ride: a small card that slides in at the top right (under the buttons), its stars lighting
+        // one by one, the money counting up; then coins fly off it to the money in the taxi chip, and it slides away
         val ra = System.currentTimeMillis() - GameState.taxiResultAt
-        if (GameState.taxiResult.isNotEmpty() && ra < 9000L) {
+        if (GameState.taxiResult.isNotEmpty() && ra < 7000L) {
             val p = GameState.taxiResult.split('|')
             if (p.size >= 5) {
-                val bw = 270 * s; val bh = 104 * s
-                val b = RectF(width / 2f - bw / 2, margin + 132 * s, width / 2f + bw / 2, margin + 132 * s + bh)
-                ink.glass(b, 18 * s)
+                val fare = p[0].toFloatOrNull() ?: 0f; val tip = p[1].toFloatOrNull() ?: 0f
                 val stv = p[2].replace(',', '.').toFloatOrNull() ?: 5f
-                ink.label("CORSA COMPLETATA", b.centerX(), b.top + 22 * s, 10.5f, taxiYellow, Paint.Align.CENTER, spacing = 0.14f)
-                ink.label("★".repeat(stv.toInt()) + (if (stv % 1f > 0.4f) "½" else ""), b.centerX(), b.top + 50 * s, 22f, taxiYellow, Paint.Align.CENTER)
-                ink.label("TARIFFA € ${p[0]}   MANCIA € ${p[1]}", b.centerX(), b.top + 72 * s, 12.5f, Theme.TEXT, Paint.Align.CENTER)
-                ink.label(p[3].uppercase(), b.centerX(), b.top + 90 * s, 10f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.08f)
+                val tin = (ra / 380f).coerceIn(0f, 1f); val tout = ((ra - 6400f) / 600f).coerceIn(0f, 1f)
+                val slide = (1f - (1f - tin) * (1f - tin) * (1f - tin)) - tout * tout
+                val bw = 190 * s; val bh = 92 * s
+                val x1 = width - margin; val x0 = x1 - bw
+                val off = (1f - slide) * (bw + margin + 10 * s)
+                val b = RectF(x0 + off, margin + 54 * s, x1 + off, margin + 54 * s + bh)
+                ink.glass(b, 18 * s, Color.argb(225, 13, 31, 56))
+                ink.stroke.color = Color.argb(160, 255, 199, 44); ink.stroke.strokeWidth = 1.4f * s; c.drawRoundRect(b, 18 * s, 18 * s, ink.stroke)
+                ink.label("CORSA COMPLETATA", b.left + 14 * s, b.top + 18 * s, 8.5f, taxiYellow, spacing = 0.16f)
+                // the stars, each popping in after the one before
+                for (q in 0 until 5) {
+                    val at = 350f + q * 170f; val kq = ((ra - at) / 220f).coerceIn(0f, 1f)
+                    val full = q + 1 <= stv; val half = !full && q + 0.5f <= stv
+                    val cx = b.left + 22 * s + q * 21 * s; val cy = b.top + 38 * s
+                    val pop = if (kq <= 0f) 0.6f else 1f + 0.35f * sin(PI.toFloat() * kq)
+                    starPath(cx, cy, 8.5f * s * pop)
+                    ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawPath(ink.path, ink.fill)
+                    if (kq > 0f && (full || half)) {
+                        val sv = c.save(); if (half) c.clipRect(cx - 10 * s, cy - 10 * s, cx, cy + 10 * s)
+                        ink.fill.color = Color.argb((kq * 255).toInt(), 255, 199, 44); c.drawPath(ink.path, ink.fill); c.restoreToCount(sv)
+                    }
+                }
+                // the money counting up
+                val cnt = ((ra - 1300f) / 900f).coerceIn(0f, 1f).let { 1f - (1f - it) * (1f - it) }
+                ink.coin(b.left + 24 * s, b.top + 66 * s, 9 * s)
+                ink.label("€ " + String.format("%.2f", (fare + tip) * cnt).replace('.', ','), b.left + 40 * s, b.top + 72 * s, 17f, Theme.TEXT, face = Theme.black)
+                val tipT = if (tip > 0.005f) "mancia € " + String.format("%.2f", tip).replace('.', ',') else p[3]
+                ink.label(tipT, b.right - 12 * s, b.top + 71 * s, 9.5f, if (tip > 0.005f) Theme.TEAL else Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensedBold)
+                ink.label(p[3].uppercase(), b.right - 12 * s, b.top + 18 * s, 8f, Theme.TEXT_FAINT, Paint.Align.RIGHT, spacing = 0.1f)
+                // coins flying to the shift's money in the chip
+                val fly = ((ra - 2400f) / 900f)
+                if (fly in 0f..1.4f) {
+                    val tx = width / 2f + 236 * s / 2 - 62 * s; val ty = margin + 62 * s
+                    for (q in 0 until 6) {
+                        val f = ((fly - q * 0.08f) / 1f).coerceIn(0f, 1f); if (f <= 0f || f >= 1f) continue
+                        val e = f * f * (3f - 2f * f)
+                        val sx = b.left + 24 * s; val sy = b.top + 66 * s
+                        val qx = sx + (tx - sx) * e; val qy = sy + (ty - sy) * e - sin(PI.toFloat() * e) * 40 * s
+                        ink.coin(qx, qy, 6.5f * s * (1f - 0.3f * e))
+                    }
+                }
             }
         }
+    }
+    private fun starPath(cx: Float, cy: Float, r: Float) {
+        ink.path.reset()
+        for (k in 0 until 10) { val a = -PI / 2 + k * PI / 5; val rr = if (k % 2 == 0) r else r * 0.45f; val px = cx + cos(a).toFloat() * rr; val py = cy + sin(a).toFloat() * rr; if (k == 0) ink.path.moveTo(px, py) else ink.path.lineTo(px, py) }
+        ink.path.close()
     }
     private fun hit(p: PointF, x: Float, y: Float) = hypot(x - p.x, y - p.y) < 26 * s
 
@@ -529,11 +564,14 @@ class HudView(ctx: Context) : View(ctx) {
 
     private fun drawTopRight() {
         for ((p, ic) in listOf(pauseBtn() to "pause", camBtn() to "camera", jobsBtn() to "jobs")) { ink.glassCircle(p.x, p.y, 22 * s); ink.icon(ic, p.x, p.y) }
-        val r = RectF(width - margin - 150 * s, margin + 54 * s, width - margin, margin + 100 * s)
-        ink.glass(r, 14 * s)
-        ink.label("DISTANZA", r.left + 14 * s, r.top + 17 * s, 9.5f, Theme.TEXT_DIM, spacing = 0.12f)
-        ink.label(dist(GameState.distanceM), r.left + 14 * s, r.top + 38 * s, 18f, Theme.TEXT, face = Theme.black)
-        ink.icon("water", r.right - 22 * s, r.centerY(), Theme.TEXT_FAINT, 0.9f)
+        // the trip's distance: a small pill under the buttons (the ride's result card takes its place while it shows)
+        if (GameState.taxiResult.isNotEmpty() && System.currentTimeMillis() - GameState.taxiResultAt < 7000L) return
+        val txt = dist(GameState.distanceM)
+        val w = ink.width(txt, 12f, Theme.black) + 36 * s
+        val r = RectF(width - margin - w, margin + 54 * s, width - margin, margin + 80 * s)
+        ink.glass(r, 13 * s)
+        ink.icon("water", r.left + 14 * s, r.centerY(), Theme.TEXT_DIM, 0.6f)
+        ink.label(txt, r.left + 26 * s, r.centerY() + 4.5f * s, 12f, Theme.TEXT, face = Theme.black)
     }
 
     /** Floating arrow under the top-centre pill pointing where to steer for the waypoint (relative to the boat). */
@@ -571,7 +609,8 @@ class HudView(ctx: Context) : View(ctx) {
         val now = System.currentTimeMillis()
         val (cur, out, outT0) = Events.snapshot(now)
         if (cur == null && out == null) return
-        val y = height * 0.30f
+        // under the navigator's arrow and its distance, never on them
+        val y = if (GameState.hasWaypoint()) max(height * 0.30f, margin + (if (GameState.taxiOn) 196 else 140) * s) else height * 0.30f
         // the one being replaced: lifts up a little, grows and fades out quickly
         if (out != null) {
             val k = ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f)
@@ -582,17 +621,48 @@ class HudView(ctx: Context) : View(ctx) {
             // pops in from small to big (ease-out with a slight overshoot), then fades and shrinks a touch at the end
             val inK = (t / 240f).coerceIn(0f, 1f)
             val pop = 1f + 1.7f * (inK - 1f).let { it * it * it } + 0.7f * (inK - 1f).let { it * it }      // easeOutBack
-            val endK = ((t - (Events.LIFE_MS - 320f)) / 320f).coerceIn(0f, 1f)
+            val endK = ((t - (cur.life - 320f)) / 320f).coerceIn(0f, 1f)
             val scale = (0.45f + 0.55f * pop) * (1f - 0.08f * endK)
             val alpha = min(1f, t / 120f) * (1f - endK) * (if (out != null) 0.4f + 0.6f * ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f) else 1f)
             eventText(cur, y, scale, alpha)
         }
     }
 
+    private val emoji = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val lines2 = ArrayList<String>(2)
     private fun eventText(e: Events.E, y: Float, scale: Float, a: Float) {
         if (a <= 0.01f) return
         val c = ink.c
         c.save(); c.scale(scale, scale, width / 2f, y - 5 * s)
+        if (e.speech) {
+            // a passenger speaking: white, sentence case, the system's speech-bubble emoji beside it (Noto Color Emoji,
+            // drawn with the default font: the game's condensed face has no colour glyphs), who it is above in small
+            val maxW = width * 0.56f
+            var sz = 15f
+            lines2.clear()
+            if (ink.width(e.text, sz, Theme.condensedBold) <= maxW) lines2.add(e.text)
+            else {
+                // two lines, split at the word nearest the middle; shrink until both fit
+                val words = e.text.split(' ')
+                var best = 1; var bd = Float.MAX_VALUE
+                for (i in 1 until words.size) { val l = ink.width(words.take(i).joinToString(" "), sz, Theme.condensedBold); val r = ink.width(words.drop(i).joinToString(" "), sz, Theme.condensedBold); if (abs(l - r) < bd) { bd = abs(l - r); best = i } }
+                lines2.add(words.take(best).joinToString(" ")); lines2.add(words.drop(best).joinToString(" "))
+            }
+            while (sz > 10f && lines2.any { ink.width(it, sz, Theme.condensedBold) > maxW }) sz -= 0.5f
+            val lh = sz * 1.22f * s
+            val wMax = lines2.maxOf { ink.width(it, sz, Theme.condensedBold) }
+            val iconW = 26 * s
+            val x0 = width / 2f - (wMax + iconW) / 2 + iconW
+            val top = y - lh * (lines2.size - 1) / 2
+            emoji.textSize = 20 * s; emoji.alpha = (a * 255).toInt()
+            emoji.setShadowLayer(4 * s, 0f, 1 * s, Color.argb((a * 120).toInt(), 0, 0, 0))
+            c.drawText("\uD83D\uDCAC", x0 - iconW / 2 - 2 * s, top + 1 * s, emoji)
+            ink.text.setShadowLayer(6 * s, 0f, 2 * s, Color.argb((a * 200).toInt(), 0, 0, 0))
+            if (e.sub.isNotEmpty()) ink.label(e.sub.uppercase(), x0, top - lh * 0.95f, 8.5f, Color.argb((a * 230).toInt(), 255, 199, 44), spacing = 0.16f)
+            for ((i, l) in lines2.withIndex()) ink.label(l, x0, top + i * lh, sz, Color.argb((a * 255).toInt(), 255, 255, 255), face = Theme.condensedBold)
+            ink.text.clearShadowLayer()
+            c.restore(); return
+        }
         ink.text.textScaleX = 1.18f                     // stretched a little horizontally
         ink.text.setShadowLayer(6 * s, 0f, 2 * s, Color.argb((a * 190).toInt(), 0, 0, 0))
         ink.label(e.text, width / 2f, y, 13.6f, Color.argb((a * 255).toInt(), Color.red(e.color), Color.green(e.color), Color.blue(e.color)), Paint.Align.CENTER, Theme.black, 0.06f)
@@ -624,7 +694,6 @@ class HudView(ctx: Context) : View(ctx) {
 
         // throttle lever
         val r = leverRect()
-        ink.label("MANETTA", r.centerX(), r.top - 9 * s, 9f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.12f)
         ink.glass(r, 16 * s)
         val trackX = r.centerX()
         ink.stroke.color = Color.argb(70, 255, 255, 255); ink.stroke.strokeWidth = 5 * s

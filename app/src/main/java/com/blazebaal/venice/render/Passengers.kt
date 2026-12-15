@@ -115,22 +115,39 @@ class Passengers(private val ctx: Context) {
         var yawH = 0f; var pitchH = 0f; var lean = 0f; var bob = 0f
         val ph = m.gait * PI.toFloat()
         val pushing = m.spec.carry == TaxiTalk.Carry.STROLLER || m.spec.carry == TaxiTalk.Carry.CART
+        // bent down: the pelvis lowered (knees bending, the feet stay on the floor), the back leaning forward, the
+        // head bowed - under the cabin roof and through its doors. Eased by TaxiShift along each step.
+        val cr = m.crouch.coerceIn(0f, 1f)
+        val crouchPelvis = pz * (1f - 0.36f * cr)
         when {
             sit -> {
-                // pelvis on the seat (0.46 m over the floor, in model units), thighs level, feet flat in front of the knees
-                seatPelvis = 0.46f / h
-                feet[0] = v(fx * 0.9f, -0.40f, fz); feet[1] = v(-fx * 0.9f, -0.40f, fz)
+                // pelvis on the seat (0.46 m over the floor, in model units), thighs level, feet flat in front of the
+                // knees: lowered into it over a second from the stoop it arrived in, with a little settle at the end
+                val k = m.sitT.coerceIn(0f, 1f); val e = 1f - (1f - k) * (1f - k) * (1f - k)
+                val settle = sin(PI.toFloat() * ((k - 0.7f) / 0.3f).coerceIn(0f, 1f)) * 0.012f
+                seatPelvis = crouchPelvis + (0.46f / h - crouchPelvis) * e - settle
+                feet[0] = v(fx * 0.9f, -0.40f * e - 0.06f, fz); feet[1] = v(-fx * 0.9f, -0.40f * e - 0.06f, fz)
                 grips[0] = v(0.17f, -0.24f, seatPelvis + 0.10f); grips[1] = v(-0.17f, -0.24f, seatPelvis + 0.10f)
-                yawH = sin(time * 0.35f + m.seat * 2f) * 0.25f; pitchH = 0.04f; lean = 0.05f
+                yawH = sin(time * 0.35f + m.seat * 2f) * 0.25f * e; pitchH = 0.04f + 0.25f * (1f - e) * cr; lean = 0.05f + 0.5f * (1f - e) * cr
             }
             m.anim == TaxiShift.Anim.WALK -> {
                 val sw = sin(ph); val sw2 = sin(ph + PI.toFloat())
-                val stride = 0.30f / max(0.7f, h)
+                val stride = 0.30f / max(0.7f, h) * (1f - 0.4f * cr)
                 feet[0] = v(fx, -sw * stride, fz + max(0f, cos(ph)) * 0.10f); feet[1] = v(-fx, -sw2 * stride, fz + max(0f, cos(ph + PI.toFloat())) * 0.10f)
-                bob = abs(sin(ph)) * 0.018f
+                bob = abs(sin(ph)) * 0.018f * (1f - 0.5f * cr)
+                seatPelvis = crouchPelvis
                 if (pushing) { grips[0] = v(0.14f, -0.55f, pz + 0.05f); grips[1] = v(-0.14f, -0.55f, pz + 0.05f) }
-                else { grips[0] = v(0.22f, sw2 * 0.20f - 0.02f, pz - 0.10f); grips[1] = v(-0.22f, sw * 0.20f - 0.02f, pz - 0.10f) }
-                lean = if (pushing) 0.10f else 0.04f
+                else if (cr > 0.2f) {
+                    // ducking along: hands out in front, one towards the roof edge / door frame, the other low for balance
+                    grips[0] = v(0.24f, -0.30f, crouchPelvis + 0.18f + 0.06f * sw); grips[1] = v(-0.22f, -0.22f, crouchPelvis + 0.02f - 0.05f * sw)
+                } else {
+                    // arms swinging against the legs, a little out and forward on the forward swing
+                    grips[0] = v(0.23f, sw2 * 0.24f - 0.03f, pz - 0.10f + max(0f, -sw2) * 0.03f); grips[1] = v(-0.23f, sw * 0.24f - 0.03f, pz - 0.10f + max(0f, -sw) * 0.03f)
+                }
+                // the head: steady over the stride with a small counter-sway, glancing down at the step when ducking
+                yawH = sin(ph) * 0.06f + sin(time * 0.7f + m.seat) * 0.12f * (1f - cr)
+                pitchH = 0.05f + 0.35f * cr
+                lean = (if (pushing) 0.10f else 0.05f) + 0.65f * cr
             }
             m.anim == TaxiShift.Anim.PHOTO -> {
                 // the camera at the eye, the head back a little; the free weight on one foot
@@ -138,11 +155,15 @@ class Passengers(private val ctx: Context) {
                 feet[0] = v(fx, -0.10f, fz); pitchH = -0.1f; yawH = sin(time * 0.6f) * 0.3f
             }
             else -> {
+                seatPelvis = crouchPelvis
                 if (pushing) { grips[0] = v(0.14f, -0.55f, pz + 0.05f); grips[1] = v(-0.14f, -0.55f, pz + 0.05f); lean = 0.1f }
-                yawH = sin(time * 0.5f + m.seat * 1.7f) * 0.35f
+                // waiting: weight shifting, the head looking about (at the boat coming in, along the quay)
+                yawH = sin(time * 0.5f + m.seat * 1.7f) * 0.35f; pitchH = sin(time * 0.31f + m.seat) * 0.05f
+                lean += 0.6f * cr
+                bob = sin(time * 0.9f + m.seat) * 0.004f
             }
         }
-        val seat = v(0f, 0f, seatPelvis - bob * 0f + bob)
+        val seat = v(0f, 0f, seatPelvis + bob)
         ps.seated(seat, grips, feet, yawH, pitchH, lean, 0.35f, a.pose)
         // model: where the person stands (a seated one: the floor under the seat is 0.46 m below the pelvis)
         val oz = if (sit) m.z - 0.46f else m.z
