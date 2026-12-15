@@ -19,10 +19,12 @@ class Gui(val ink: Ink) {
     var scrollDy = 0f
     private var activeSlider: String? = null
     var onFeedback: (() -> Unit)? = null
+    /** where the last gesture started: a list only scrolls if the finger went down on it */
+    private var ownX = -1f; private var ownY = -1f
 
     fun touch(e: MotionEvent) {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; curX = e.x; curY = e.y; pressed = true; dragging = false; activeSlider = null; axis = 0; flingV = 0f; lastMoveNs = System.nanoTime() }
+            MotionEvent.ACTION_DOWN -> { ownX = e.x; ownY = e.y; downX = e.x; downY = e.y; curX = e.x; curY = e.y; pressed = true; dragging = false; activeSlider = null; axis = 0; flingV = 0f; lastMoveNs = System.nanoTime() }
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging && hypot(e.x - downX, e.y - downY) > 9 * dp) {
                     dragging = true
@@ -52,6 +54,13 @@ class Gui(val ink: Ink) {
         if (!pressed && abs(flingV) > 20f) { scrollDy += flingV * dt; flingV *= exp(-dt * 3.2f) } else if (!pressed) flingV = 0f
         val d = scrollDy; scrollDy = 0f; return d
     }
+    /** like consumeScroll, but only for a gesture that started inside [area]; anything else is thrown away (the column of
+     *  categories must not move the page of options next to it) */
+    fun consumeScrollIn(area: RectF): Float {
+        val d = consumeScroll()
+        if (!area.contains(ownX, ownY)) { flingV = 0f; return 0f }
+        return d
+    }
     /** stop a glide (page changed, list hit its end) */
     fun stopFling() { flingV = 0f }
     val gliding get() = abs(flingV) > 20f
@@ -67,9 +76,16 @@ class Gui(val ink: Ink) {
     /** Big menu button. style 0 = glass, 1 = primary (yellow), 2 = danger outline */
     fun button(r: RectF, label: String, style: Int = 0, icon: String? = null, sub: String? = null): Boolean {
         val c = ink.c; val h = held(r)
-        val rad = 12 * dp
+        val rad = 16 * dp
         when (style) {
-            1 -> { ink.fill.style = Paint.Style.FILL; ink.fill.color = if (h) Color.rgb(230, 175, 30) else Theme.YELLOW; c.drawRoundRect(r, rad, rad, ink.fill) }
+            1 -> {
+                // primary: taxi yellow with a light top and a deeper bottom, a thin highlight and a soft shadow under it
+                ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(70, 0, 0, 0)
+                c.drawRoundRect(RectF(r.left + 2 * dp, r.top + 4 * dp, r.right - 2 * dp, r.bottom + 3 * dp), rad, rad, ink.fill)
+                ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, if (h) Color.rgb(240, 190, 50) else Color.rgb(255, 219, 92), if (h) Color.rgb(214, 150, 14) else Color.rgb(247, 178, 22), Shader.TileMode.CLAMP)
+                c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
+                ink.stroke.color = Color.argb(150, 255, 244, 190); ink.stroke.strokeWidth = 1f * dp; c.drawLine(r.left + rad, r.top + 1.5f * dp, r.right - rad, r.top + 1.5f * dp, ink.stroke)
+            }
             else -> ink.glass(r, rad, if (h) Theme.GLASS_HI else Theme.GLASS)
         }
         val fg = when (style) { 1 -> Theme.INK; 2 -> Theme.RED; else -> Theme.TEXT }
@@ -83,6 +99,25 @@ class Gui(val ink: Ink) {
             ink.label(label, x, r.centerY() - 1 * dp, big * 0.9f, fg, spacing = 0.04f)
             ink.label(sub, x, r.centerY() + 15 * dp, 11f, if (style == 1) Color.argb(170, 12, 16, 24) else Theme.TEXT_DIM, face = Theme.condensed)
         }
+        return tapped(r)
+    }
+
+    /** A row of a category list: a coloured round icon, the name, and a highlight bar when it is the open one. */
+    fun navItem(r: RectF, label: String, icon: String, color: Int, selected: Boolean): Boolean {
+        val c = ink.c; val h = held(r)
+        val rad = 16 * dp
+        if (selected) {
+            ink.fill.style = Paint.Style.FILL
+            ink.fill.shader = LinearGradient(r.left, 0f, r.right, 0f, Color.argb(235, 70, 54, 14), Color.argb(200, 30, 28, 22), Shader.TileMode.CLAMP)
+            c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
+            ink.stroke.color = Color.argb(200, 255, 199, 44); ink.stroke.strokeWidth = 1.6f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
+        } else ink.glass(r, rad, if (h) Theme.GLASS_HI else Theme.GLASS)
+        val br = min(r.height() * 0.34f, 19 * dp)
+        ink.badge(r.left + 14 * dp + br, r.centerY(), br, color, icon)
+        var ls = 15f
+        val tx = r.left + 14 * dp + br * 2 + 12 * dp
+        while (ls > 9f && ink.width(label, ls, Theme.condensedBold, 0.06f) > r.right - tx - 10 * dp) ls -= 0.5f
+        ink.label(label, tx, r.centerY() + ls * 0.36f * dp, ls, if (selected) Theme.YELLOW else Theme.TEXT, spacing = 0.06f)
         return tapped(r)
     }
 

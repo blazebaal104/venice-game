@@ -91,7 +91,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (s != Screen.MAP) MapLayer.dropRegion()
         if (s == Screen.MENU) Controls.menuContext = true
         if (s == Screen.NONE) Controls.menuContext = false
-        if (s != Screen.MENU) Controls.menuBoatRect = IntArray(4)
+        if (s != Screen.MENU && s != Screen.JOBS) Controls.menuBoatRect = IntArray(4)
         teleportOpen = false
         gui.consumeScroll()
         Controls.screen = s
@@ -129,7 +129,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 MotionEvent.ACTION_POINTER_UP -> { scaling = true }
             }
         }
-        if (Controls.screen == Screen.MENU && menuTouch(e)) { invalidate(); return true }
+        if ((Controls.screen == Screen.MENU || (Controls.screen == Screen.JOBS && Controls.menuTaxi)) && menuTouch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.CHARACTER && charPage.touch(e)) { invalidate(); return true }
         gui.touch(e)
         invalidate()
@@ -392,88 +392,105 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         for (k in 0 until 6) { ink.fill.color = if (k % 2 == 0) Theme.YELLOW else Theme.INK; c.drawRect(cx - r * 0.6f + k * r * 0.2f, cy + r * 0.52f, cx - r * 0.4f + k * r * 0.2f, cy + r * 0.62f, ink.fill) }
     }
 
+    /** text that always fits: shrunk down to a floor, then cut with an ellipsis, never into the next thing */
+    private fun fitLabel(t: String, x: Float, y: Float, maxW: Float, size: Float, color: Int, face: android.graphics.Typeface = Theme.condensed, spacing: Float = 0f) {
+        var sz = size
+        while (sz > 9.5f && ink.width(t, sz, face, spacing) > maxW) sz -= 0.5f
+        var s2 = t
+        while (s2.length > 3 && ink.width(s2, sz, face, spacing) > maxW) s2 = s2.dropLast(2).trimEnd() + "…"
+        ink.label(s2, x, y, sz, color, face = face, spacing = spacing)
+    }
+
     private fun drawJobs() {
-        dim(120)
-        val x0 = m + 10 * dp
-        if (gui.iconButton(m + 22 * dp, m + 22 * dp, 22 * dp, "back")) { if (jobOpen >= 0) jobOpen = -1 else open(Screen.NONE); return }
-        title("LAVORI", x0 + 44 * dp, m + 34 * dp, 28f)
-        // the wallet, top right
-        val wr = RectF(W - m - 190 * dp, m, W - m, m + 44 * dp)
-        ink.glass(wr, 14 * dp)
-        ink.label("SALDO", wr.left + 14 * dp, wr.top + 18 * dp, 9.5f, Theme.TEXT_DIM, spacing = 0.12f)
-        ink.label(Jobs.money(), wr.left + 14 * dp, wr.top + 37 * dp, 18f, Theme.YELLOW, face = Theme.black)
-        val top = m + 62 * dp
+        dim(60)
+        if (gui.iconButton(m + 26 * dp, m + 26 * dp, 24 * dp, "back")) { if (jobOpen >= 0) jobOpen = -1 else open(Screen.NONE); return }
+        title("LAVORI", m + 66 * dp, m + 38 * dp, 30f)
+        // the wallet: a coin and the money, top right
+        val wr = RectF(W - m - 230 * dp, m + 2 * dp, W - m, m + 50 * dp)
+        ink.glass(wr, 24 * dp)
+        ink.coin(wr.left + 26 * dp, wr.centerY(), 15 * dp)
+        ink.label("SALDO", wr.left + 52 * dp, wr.top + 19 * dp, 9f, Theme.TEXT_DIM, spacing = 0.14f)
+        ink.label(Jobs.money(), wr.left + 52 * dp, wr.top + 39 * dp, 20f, Theme.YELLOW, face = Theme.black)
+        val top = m + 70 * dp
+        Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false
         if (jobOpen < 0) {
             for ((i, j) in Jobs.JOBS.withIndex()) {
-                val r = RectF(m, top + i * 124 * dp, W - m, top + i * 124 * dp + 112 * dp)
+                val r = RectF(m, top + i * 132 * dp, W - m, top + i * 132 * dp + 120 * dp)
                 if (gui.button(r, "", 0)) jobOpen = i
-                taxiLogo(r.left + 62 * dp, r.centerY(), 38 * dp)
-                ink.label(j.name, r.left + 124 * dp, r.top + 42 * dp, 28f, j.color, face = Theme.black, spacing = 0.04f)
-                ink.label(j.blurb, r.left + 124 * dp, r.top + 66 * dp, 12.5f, Theme.TEXT_DIM, face = Theme.condensed)
+                taxiLogo(r.left + 66 * dp, r.centerY(), 40 * dp)
+                ink.label(j.name, r.left + 130 * dp, r.top + 46 * dp, 30f, j.color, face = Theme.black, spacing = 0.04f)
+                fitLabel(j.blurb, r.left + 130 * dp, r.top + 72 * dp, r.width() - 260 * dp, 13f, Theme.TEXT_DIM)
                 val st = if (Jobs.rides == 0) "Nessuna corsa ancora" else "${Jobs.rides} corse · voto ${String.format("%.1f", Jobs.averageStars()).replace('.', ',')} ★"
-                ink.label(st, r.left + 124 * dp, r.top + 90 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed)
-                ink.label("TAXI · LIV. ${Jobs.totalLevels()}/${Jobs.MAX_LEVEL * Jobs.TAXI.size}", r.right - 22 * dp, r.top + 42 * dp, 12f, Theme.YELLOW, Paint.Align.RIGHT, spacing = 0.1f)
-                ink.icon("play", r.right - 36 * dp, r.top + 76 * dp, Theme.YELLOW, 1.2f)
+                ink.label(st, r.left + 130 * dp, r.top + 98 * dp, 12f, Theme.TEXT_FAINT, face = Theme.condensed)
+                ink.label("LIV. ${Jobs.totalLevels()}/${Jobs.MAX_LEVEL * Jobs.TAXI.size}", r.right - 28 * dp, r.top + 46 * dp, 13f, Theme.YELLOW, Paint.Align.RIGHT, spacing = 0.1f)
+                ink.icon("next", r.right - 40 * dp, r.top + 82 * dp, Theme.YELLOW, 1.3f)
             }
             ink.label("Altri lavori arriveranno presto.", m + 6 * dp, H - m - 6 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed)
             return
         }
-        // ---- the taxi's sheet: the boat's characteristics on the left, the upgrades on the right
-        val lw = min(330 * dp, W * 0.38f)
-        val card = RectF(m, top, m + lw, H - m)
-        ink.glass(card, 16 * dp)
-        taxiLogo(card.left + 34 * dp, card.top + 34 * dp, 22 * dp)
-        ink.label("IL TUO TAXI", card.left + 66 * dp, card.top + 30 * dp, 15f, Theme.YELLOW, face = Theme.black, spacing = 0.06f)
-        ink.label("Scheda tecnica", card.left + 66 * dp, card.top + 48 * dp, 11f, Theme.TEXT_DIM, face = Theme.condensed)
-        val kmh = Jobs.topSpeedKmh()
-        val rows = listOf(
-            "VELOCITÀ MAX" to "${Settings.speed(kmh).roundToInt()} ${Settings.speedLabel().lowercase()}",
-            "MOTORE" to "Liv. ${Jobs.level(0)}/${Jobs.MAX_LEVEL}",
-            "SCAFO" to "-${(100 - (Jobs.hullTake() * 100).roundToInt())}% danni",
-            "ALLESTIMENTO" to (if (Jobs.lookStage() == 0) "Base" else Jobs.LOOK[Jobs.lookStage() - 1]),
-            "PAGA" to "+${(Jobs.totalLevels() * 2)}% sulle corse",
-            "CORSE" to "${Jobs.rides}",
-            "VOTO MEDIO" to (if (Jobs.rides == 0) "—" else String.format("%.1f ★", Jobs.averageStars()).replace('.', ',')),
-        )
-        val rh = min(40 * dp, (card.height() - 76 * dp - 66 * dp) / rows.size)
-        for ((i, rw) in rows.withIndex()) {
-            val y = card.top + 70 * dp + i * rh
-            ink.stroke.color = Theme.EDGE; ink.stroke.strokeWidth = 1 * dp; c.drawLine(card.left + 16 * dp, y, card.right - 16 * dp, y, ink.stroke)
-            ink.label(rw.first, card.left + 18 * dp, y + rh * 0.42f, 9.5f, Theme.TEXT_DIM, spacing = 0.1f)
-            ink.label(rw.second, card.left + 18 * dp, y + rh * 0.82f, 14f, Theme.TEXT, face = Theme.black)
+        // ---- the taxi's page. Left: your taxi, turning, with you at the helm; a few numbers; the shift button.
+        val lw = min(380 * dp, W * 0.40f)
+        val ph = (H - m - top) * 0.50f
+        boatWin.set(m, top, m + lw, top + ph)
+        Controls.menuBoatRect = intArrayOf(boatWin.left.toInt(), boatWin.top.toInt(), boatWin.right.toInt(), boatWin.bottom.toInt()); Controls.menuTaxi = true
+        ink.stroke.color = Color.argb(110, 255, 199, 44); ink.stroke.strokeWidth = 1.4f * dp; c.drawRoundRect(boatWin, 18 * dp, 18 * dp, ink.stroke)
+        ink.label("IL TUO TAXI", boatWin.left + 16 * dp, boatWin.top + 26 * dp, 14f, Theme.YELLOW, face = Theme.black, spacing = 0.08f)
+        val card = RectF(m, boatWin.bottom + 10 * dp, m + lw, H - m)
+        ink.glass(card, 20 * dp)
+        // three numbers, side by side
+        val chips = listOf("VELOCITÀ" to "${Settings.speed(Jobs.topSpeedKmh()).roundToInt()}", "PAGA" to "+${Jobs.totalLevels() * 2}%", "VOTO" to (if (Jobs.rides == 0) "—" else String.format("%.1f", Jobs.averageStars()).replace('.', ',')))
+        val cw = (card.width() - 32 * dp) / 3
+        for ((i, ch) in chips.withIndex()) {
+            val cx = card.left + 16 * dp + i * cw + cw / 2
+            ink.label(ch.second, cx, card.top + 40 * dp, 24f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
+            ink.label(ch.first, cx, card.top + 58 * dp, 9f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.12f)
         }
-        // the shift: starts the calls (the boat becomes the taxi), or ends them
-        val sb = RectF(card.left + 14 * dp, card.bottom - 58 * dp, card.right - 14 * dp, card.bottom - 12 * dp)
+        fitLabel("Allestimento: " + (if (Jobs.lookStage() == 0) "base" else Jobs.LOOK[Jobs.lookStage() - 1]), card.left + 18 * dp, card.top + 86 * dp, card.width() - 36 * dp, 12f, Theme.TEXT_DIM)
+        val sb = RectF(card.left + 14 * dp, card.bottom - 66 * dp, card.right - 14 * dp, card.bottom - 14 * dp)
         if (!GameState.taxiOn) { if (gui.button(sb, "INIZIA TURNO", 1, "play", "Il taxi ti chiama")) { GameState.taxiRequest = 1; open(Screen.NONE) } }
         else if (gui.button(sb, "FINISCI TURNO", 2, null, "${GameState.taxiRides} corse · € ${String.format("%.2f", GameState.taxiEarned).replace('.', ',')}")) { GameState.taxiRequest = 2; open(Screen.NONE) }
-        // ---- upgrades
-        val ux = card.right + 14 * dp
-        ink.label("MIGLIORIE", ux + 4 * dp, top + 14 * dp, 11f, Theme.YELLOW, spacing = 0.15f)
-        val gap = 10 * dp
-        val uh = min(112 * dp, (H - m - top - 26 * dp - gap * 2) / 3)
+        // ---- right: the three upgrades, each its own roomy card
+        val ux = m + lw + 18 * dp
+        ink.label("MIGLIORIE", ux + 4 * dp, top + 12 * dp, 12f, Theme.YELLOW, spacing = 0.18f)
+        val gap = 12 * dp
+        val avail = H - m - top - 28 * dp
+        val uh = ((avail - gap * 2) / 3).coerceAtLeast(88 * dp)
+        val cols = intArrayOf(Color.rgb(232, 120, 36), Color.rgb(146, 84, 214), Color.rgb(64, 150, 230))
+        val icons = arrayOf("engine", "seat", "shield")
         for ((i, t) in Jobs.TAXI.withIndex()) {
-            val r = RectF(ux, top + 26 * dp + i * (uh + gap), W - m, top + 26 * dp + i * (uh + gap) + uh)
-            ink.glass(r, 16 * dp)
+            val r = RectF(ux, top + 28 * dp + i * (uh + gap), W - m, top + 28 * dp + i * (uh + gap) + uh)
+            ink.glass(r, 20 * dp)
             val lv = Jobs.level(i)
-            ink.label(t.name, r.left + 18 * dp, r.top + 28 * dp, 15f, Theme.YELLOW, face = Theme.black, spacing = 0.06f)
-            ink.label(t.blurb, r.left + 18 * dp, r.top + 48 * dp, 11f, Theme.TEXT_DIM, face = Theme.condensed)
+            ink.badge(r.left + 38 * dp, r.top + 38 * dp, 24 * dp, cols[i], icons[i])
+            val btnW = 170 * dp
+            val tx = r.left + 76 * dp; val tw = r.width() - 76 * dp - btnW - 30 * dp
+            ink.label(t.name, tx, r.top + 34 * dp, 20f, Theme.TEXT, face = Theme.black, spacing = 0.05f)
             val now = when (i) {
                 0 -> "${Settings.speed(Jobs.topSpeedKmh()).roundToInt()} → ${Settings.speed(Jobs.topSpeedKmh() + (if (lv < Jobs.MAX_LEVEL) 1f else 0f)).roundToInt()} ${Settings.speedLabel().lowercase()}"
-                1 -> if (lv >= Jobs.MAX_LEVEL) "Tutto montato" else if (lv % 3 == 2) "Prossimo: ${Jobs.LOOK[lv / 3]}" else "${3 - lv % 3} livelli a: ${Jobs.LOOK[lv / 3]}"
+                1 -> if (lv >= Jobs.MAX_LEVEL) "Tutto montato" else "Prossimo: ${Jobs.LOOK[lv / 3]}"
                 else -> "Danni -${lv * 6}% → -${min(lv + 1, Jobs.MAX_LEVEL) * 6}%"
             }
-            ink.label(now, r.left + 18 * dp, r.top + 68 * dp, 12f, Theme.TEXT, face = Theme.condensed)
-            // twelve segments
-            val sw = (r.width() - 36 * dp - 190 * dp - 11 * 3 * dp) / 12
+            fitLabel(now, tx, r.top + 58 * dp, tw, 13.5f, Theme.YELLOW, Theme.condensedBold)
+            // twelve segments along the bottom
+            val sx0 = r.left + 24 * dp; val sw = (r.width() - 48 * dp - btnW - 20 * dp - 11 * 3 * dp) / 12
             for (k in 0 until Jobs.MAX_LEVEL) {
-                val sx = r.left + 18 * dp + k * (sw + 3 * dp)
-                ink.fill.style = Paint.Style.FILL; ink.fill.color = if (k < lv) Theme.YELLOW else Color.argb(50, 255, 255, 255)
-                c.drawRoundRect(RectF(sx, r.bottom - 26 * dp, sx + sw, r.bottom - 16 * dp), 3 * dp, 3 * dp, ink.fill)
+                val sx = sx0 + k * (sw + 3 * dp)
+                ink.fill.style = Paint.Style.FILL; ink.fill.color = if (k < lv) Theme.YELLOW else Color.argb(46, 255, 255, 255)
+                c.drawRoundRect(RectF(sx, r.bottom - 26 * dp, sx + sw, r.bottom - 14 * dp), 4 * dp, 4 * dp, ink.fill)
             }
+            ink.label("LIV. $lv/${Jobs.MAX_LEVEL}", tx, r.bottom - 36 * dp, 10f, Theme.TEXT_DIM, spacing = 0.12f)
             val price = Jobs.price(i)
-            val br = RectF(r.right - 178 * dp, r.top + 18 * dp, r.right - 16 * dp, r.top + 18 * dp + 50 * dp)
-            if (price == null) { ink.label("AL MASSIMO", br.centerX(), br.centerY() + 5 * dp, 13f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.1f) }
-            else if (gui.button(br, "€ $price", if (Jobs.canBuy(i)) 1 else 0, null, if (Jobs.canBuy(i)) "MIGLIORA" else "Servono €")) { if (Jobs.canBuy(i)) { Jobs.buy(i); com.blazebaal.venice.audio.Audio.ui() } }
+            val br = RectF(r.right - btnW - 16 * dp, r.centerY() - 28 * dp, r.right - 16 * dp, r.centerY() + 28 * dp)
+            if (price == null) { ink.glass(br, 16 * dp); ink.label("AL MASSIMO", br.centerX(), br.centerY() + 5 * dp, 13f, Theme.YELLOW, Paint.Align.CENTER, spacing = 0.08f) }
+            else {
+                val can = Jobs.canBuy(i)
+                val tapped = gui.button(br, "", if (can) 1 else 0)
+                val fg = if (can) Theme.INK else Theme.TEXT
+                ink.coin(br.left + 26 * dp, br.centerY() - 8 * dp, 11 * dp)
+                ink.label("$price", br.left + 46 * dp, br.centerY() - 2 * dp, 20f, fg, face = Theme.black)
+                ink.label(if (can) "MIGLIORA" else "SERVONO SOLDI", br.centerX(), br.bottom - 9 * dp, 9.5f, if (can) Color.argb(180, 12, 16, 24) else Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.1f)
+                if (tapped && can) { Jobs.buy(i); com.blazebaal.venice.audio.Audio.ui() }
+            }
         }
     }
 
@@ -564,14 +581,16 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         title("IMPOSTAZIONI", x0, m + 34 * dp, 28f)
         if (gui.iconButton(x0 + colW - 20 * dp, m + 22 * dp, 20 * dp, "back")) { Settings.save(context); open(settingsReturn); return }
         val top = m + 54 * dp; val avail = H - top - m
-        val bh = min(48 * dp, avail / tabs.size - 8 * dp)
+        val bh = min(54 * dp, avail / tabs.size - 8 * dp)
+        val tabIcons = listOf("camera", "boat", "sound", "map", "cloud", "box", "info")
+        val tabCols = listOf(Color.rgb(58, 120, 220), Color.rgb(232, 120, 36), Color.rgb(146, 84, 214), Color.rgb(40, 160, 150), Color.rgb(64, 150, 230), Color.rgb(96, 168, 70), Color.rgb(120, 128, 148))
         for ((i, t) in tabs.withIndex()) {
             val r = RectF(x0, top + i * (bh + 8 * dp), x0 + colW, top + i * (bh + 8 * dp) + bh)
-            if (gui.button(r, t, if (i == tab) 1 else 0) && i != tab) { tab = i; scrollY = 0f; gui.stopFling() }
+            if (gui.navItem(r, t, tabIcons[i], tabCols[i], i == tab) && i != tab) { tab = i; scrollY = 0f; gui.stopFling() }
         }
         val panel = RectF(x0 + colW + 20 * dp, top, W - m, H - m)
-        ink.glass(panel, 16 * dp)
-        val d = gui.consumeScroll()
+        ink.glass(panel, 20 * dp)
+        val d = gui.consumeScrollIn(panel)
         if (!gui.isDraggingSlider) {
             val lo = min(0f, panel.height() - contentH - 24 * dp)
             scrollY = (scrollY + d).coerceIn(lo, 0f)
@@ -810,7 +829,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         title("CREDITI", m + 58 * dp, m + 32 * dp, 24f)
         val panel = RectF(m, m + 60 * dp, W - m, H - m)
         ink.glass(panel, 16 * dp)
-        scrollY = (scrollY + gui.consumeScroll()).coerceIn(min(0f, panel.height() - contentH - 20 * dp), 0f)
+        scrollY = (scrollY + gui.consumeScrollIn(panel)).coerceIn(min(0f, panel.height() - contentH - 20 * dp), 0f)
         val save = c.save(); c.clipRect(panel)
         val start = panel.top + 10 * dp + scrollY
         contentH = info(panel.left + 24 * dp, start, panel.width() - 48 * dp) - start
@@ -825,7 +844,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         title("GIOCA ONLINE", m + 58 * dp, m + 32 * dp, 24f)
         val panel = RectF(m, m + 60 * dp, W - m, H - m)
         ink.glass(panel, 16 * dp)
-        scrollY = (scrollY + gui.consumeScroll()).coerceIn(min(0f, panel.height() - contentH - 20 * dp), 0f)
+        scrollY = (scrollY + gui.consumeScrollIn(panel)).coerceIn(min(0f, panel.height() - contentH - 20 * dp), 0f)
         val save = c.save(); c.clipRect(panel)
         val start = panel.top + 10 * dp + scrollY
         contentH = online(panel.left + 24 * dp, start, panel.width() - 48 * dp) - start

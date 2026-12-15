@@ -1463,7 +1463,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- frozen background while a page is open: the last frame, blurred, and no more rendering
     private var frozen = false; private var frzTex = 0; private var frzW = 0; private var frzH = 0
     private fun playingOnline() = Settings.online && net?.online == true
-    private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE || Controls.screen == Screen.JOBS
+    private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE
 
     /** copies the frame just drawn, blurs it (quarter resolution, 3 widening passes) and shows it darkened */
     private fun freezeFrame() {
@@ -1558,11 +1558,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             generic.use()                      // the dim pass above switched programs
             common(generic, bvp, ident, -1000f, false)
             generic.vec3("uCam", -cos(camA) * camD, 0f, sin(camA) * camD + 0.6f * fit)
+            if (Controls.menuTaxi) { drawTaxiPreview(vw, vh, yaw, dt) } else {
             var m = Mat4.mul(Mat4.translation(0f, 0f, bob), Mat4.rotZ(yaw))
             m = Mat4.mul(m, Mat4.rotY(-0.03f + sin(menuT * 0.9f) * 0.012f))
             val s = Mat4.identity(); s[0] = Boat.SCALE; s[5] = Boat.SCALE; s[10] = Boat.SCALE
             m = Mat4.mul(Mat4.mul(m, s), Mat4.translation(-Boat.MESH_CX, 0f, 0f))
             generic.mat4("uModel", m); drawBoatBody()
+            }
             glDisable(GL_SCISSOR_TEST); glViewport(0, 0, sc.w, sc.h)
         }
         fogStart = saveStart; fogEnd = saveEnd; fogDens = saveDens
@@ -1579,6 +1581,37 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glEnable(GL_DEPTH_TEST)
     }
 
+
+    /** Lavori page: your taxi as it is now (paint, fit-out, the wheel) turning on its stand, you at the helm */
+    private fun drawTaxiPreview(vw: Int, vh: Int, yaw: Float, dt: Float) {
+        val mb = moored ?: return
+        val aspect = vw.toFloat() / max(1, vh); val t15 = tan(Math.toRadians(15.0)).toFloat()
+        val camD = max(11.5f, 6.3f / (t15 * aspect)); val camA = 0.30f
+        val camZ0 = sin(camA) * camD + 0.9f
+        val bvp = Mat4.mul(Mat4.perspective(Math.toRadians(30.0).toFloat(), aspect, 0.5f, 120f),
+            Mat4.lookAt(-cos(camA) * camD, 0f, camZ0, 0f, 0f, 0.95f, 0f, 0f, 1f))
+        generic.use(); common(generic, bvp, ident, -1000f, false)
+        generic.vec3("uCam", -cos(camA) * camD, 0f, camZ0)
+        // the paint and kit of the taxi, with no waves under it and no heading of the world
+        mb.drawPlayer(generic, 0f, 0f, yaw, 0f, menuT, 0.02f)
+        val pm = mb.playerModel
+        generic.mat4("uModel", pm); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f); generic.f("uPaintOn", 0f)
+        TaxiRig.stage(TaxiRig.stageOf()).draw(); TaxiRig.roofSign().draw()
+        generic.mat4("uModel", TaxiRig.wheelModel(pm, 0f, wheelM)); TaxiRig.wheel().draw()
+        // you, at the helm
+        val drv = if (driverBroken || Settings.character.isEmpty()) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { driverBroken = true; null }
+        if (drv != null) {
+            drv.want(Settings.character)
+            try {
+                drv.taxi = true
+                drv.update(pm, 0f, 0f, 0.1f, dt, 0f)
+                if (drv.ready) {
+                    drv.draw(bvp, false, sunDir, floatArrayOf(sunCol[0], sunCol[1], sunCol[2]), floatArrayOf(skyAmb[0], skyAmb[1], skyAmb[2]), floatArrayOf(-cos(camA) * camD, 0f, camZ0), 1f)
+                    resetState(); generic.use(); common(generic, bvp, ident, -1000f, false)
+                }
+            } catch (e: Throwable) { android.util.Log.e("Venice", "taxi preview driver", e); driverBroken = true }
+        }
+    }
     private var studio: CharacterStudio? = null
     private fun drawStudio(dt: Float) {
         adaptResolution(dt.coerceAtMost(0.1f))
@@ -1728,9 +1761,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         generic.f("uPaintOn", 0f)
         TaxiRig.stage(TaxiRig.stageOf()).draw()
         TaxiRig.roofSign().draw()
+        generic.mat4("uModel", TaxiRig.wheelModel(mb.playerModel, wheelAng, wheelM)); TaxiRig.wheel().draw()
+        generic.mat4("uModel", mb.playerModel)
         if (!reflection) for (it in passengers.items) { generic.mat4("uModel", it.model); it.mesh.draw() }
         if (!reflection) drawRope(mb.playerModel)
     }
+    private val wheelM = FloatArray(16)
     private val ropeBox by lazy { Boxes().box(0.5f, 0f, 0f, 1f, 1f, 1f, 0.62f, 0.5f, 0.32f).mesh() }
     private val ropeM = FloatArray(16)
     /** the mooring line: thrown from the boat's stern cleat over the bricola (or the bollard on the quay), then taut with a sag */
@@ -1885,7 +1921,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (SelfTest.on) SelfTest.frame(dt, boat, world)
             return
         } else if (studio?.holding == true) studio?.release()     // its pictures are big: let them go
-        if (Controls.screen == Screen.MENU || (Controls.menuContext && Controls.screen != Screen.NONE)) {
+        if (Controls.screen == Screen.MENU || Controls.screen == Screen.JOBS || (Controls.menuContext && Controls.screen != Screen.NONE)) {
             // title screen: an orbiting flyover of the whole city (light model, no streaming work for it) while the
             // chunks around the start position stream in, so "Gioca" drops you straight into a loaded Venice
             streamer.update(boat.x, boat.y, cos(boat.heading), sin(boat.heading), 2)
@@ -2021,7 +2057,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (drv != null) {
             drv.want(Settings.character)
             val lookDown = if (Controls.cameraMode == 2) atan2(0.6f + camPitch * 4f, 10f) else 0.12f
-            try { drv.update(boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
+            try { val pm = moored?.playerModel; drv.taxi = taxiMode && pm != null && pm[15] != 0f; drv.update(if (drv.taxi) pm!! else boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
         } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
         camPitch = (camPitch + Controls.camPitchDelta * Settings.cameraSensitivity).coerceIn(0.04f, 0.9f); Controls.camPitchDelta = 0f
         if (time - camTouchT > 5f) camYawOff *= exp(-dt * 0.9f)
@@ -2158,7 +2194,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         sc.bind()
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawOpaque(vp, ident, -1000f, drawDist, bm, false)
-        if (!exploded && !driverBroken && !taxiMode) driver?.let { d ->
+        if (!exploded && !driverBroken) driver?.let { d ->
             if (d.ready) try {
                 val k = lowK()
                 d.draw(vp, Controls.cameraMode == 2, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)

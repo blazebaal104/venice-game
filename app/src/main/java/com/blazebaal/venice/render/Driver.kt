@@ -459,11 +459,18 @@ class Driver(private val ctx: Context) {
 
     // ---- the helm, in the boat's own frame (metres; x forward, y to port, z up), from tools/blender/build_boat.py:
     // mesh (x, y, z) -> ((x * KX - MESH_CX) * SCALE, y * KY * SCALE, z * SCALE) for x > 0
-    private fun bx(x: Float) = (x * Boat.KX - Boat.MESH_CX) * Boat.SCALE
-    private fun by(y: Float) = y * Boat.KY * Boat.SCALE
-    private fun bz(z: Float) = z * Boat.SCALE
-    /** where the person sits: the front half of the helm cushion, in line with the wheel */
-    private val seatB = floatArrayOf(bx(1.36f), by(WHEEL_Y), bz(0.49f))
+    /** in a taxi (the Lavori shift and its preview) the helm is the taxi's, in the boat's own metres */
+    var taxi = false
+    private fun bx(x: Float) = if (taxi) x else (x * Boat.KX - Boat.MESH_CX) * Boat.SCALE
+    private fun by(y: Float) = if (taxi) y else y * Boat.KY * Boat.SCALE
+    private fun bz(z: Float) = if (taxi) z else z * Boat.SCALE
+    /** where the person sits: the front half of the helm cushion, in line with the wheel (the taxi: its helm seat) */
+    private val seatRun = floatArrayOf(((1.36f * Boat.KX - Boat.MESH_CX) * Boat.SCALE), WHEEL_Y * Boat.KY * Boat.SCALE, 0.49f * Boat.SCALE)
+    private val seatB get() = if (taxi) TAXI_SEAT else seatRun
+    private val wX get() = if (taxi) TAXI_WHEEL[0] else WHEEL_X
+    private val wY get() = if (taxi) TAXI_WHEEL[1] else WHEEL_Y
+    private val wZ get() = if (taxi) TAXI_WHEEL[2] else WHEEL_Z
+    private val wR get() = if (taxi) TAXI_WHEEL[3] else WHEEL_R
 
     /** a point of the boat (its frame) into this character's model space (it faces the bow: -Y is forward) */
     private fun toModel(b: FloatArray, h: Float) = floatArrayOf((b[1] - seatB[1]) / h, -(b[0] - seatB[0]) / h, (b[2] - seatB[2]) / h)
@@ -475,11 +482,13 @@ class Driver(private val ctx: Context) {
     private val gap: (Float, Float, Float) -> Float = { x, y, z ->
         val h = gapH
         val bX = seatB[0] - h * y; val bY = seatB[1] + h * x; val bZ = seatB[2] + h * z
-        val mx = (bX / Boat.SCALE + Boat.MESH_CX) / Boat.KX - WHEEL_X; val my = bY / (Boat.SCALE * Boat.KY) - WHEEL_Y; val mz = bZ / Boat.SCALE - WHEEL_Z
+        val mx = if (taxi) bX - wX else (bX / Boat.SCALE + Boat.MESH_CX) / Boat.KX - wX
+        val my = if (taxi) bY - wY else bY / (Boat.SCALE * Boat.KY) - wY
+        val mz = if (taxi) bZ - wZ else bZ / Boat.SCALE - wZ
         val al = mx * NX + mz * NZ
         val rx = mx - al * NX; val rz = mz - al * NZ
         // the rim turns with the wheel, but it is a circle: turning doesn't move it
-        hypot(al, sqrt(rx * rx + my * my + rz * rz) - WHEEL_R)
+        hypot(al, sqrt(rx * rx + my * my + rz * rz) - wR)
     }
 
     /**
@@ -504,17 +513,18 @@ class Driver(private val ctx: Context) {
         fun rim(gi: Int, out: Float, toward: Float): FloatArray {
             val side = if (gi == 0) 1f else -1f                    // +X in model space = to port
             val a = Math.toRadians(58.0).toFloat() * side + wheel
-            val r = WHEEL_R + out
-            return toModel(floatArrayOf(bx(WHEEL_X + r * cos(a) * DASH_X + NX * toward), by(WHEEL_Y + r * sin(a)), bz(WHEEL_Z + r * cos(a) * DASH_Z + NZ * toward)), h)
+            val r = wR + out
+            return toModel(floatArrayOf(bx(wX + r * cos(a) * DASH_X + NX * toward), by(wY + r * sin(a)), bz(wZ + r * cos(a) * DASH_Z + NZ * toward)), h)
         }
         val grips = Array(2) { gi -> rim(gi, 0.045f, 0.06f) }                      // the wrist: behind and outside the rim
         val knuck = Array(2) { gi -> rim(gi, 0.035f, -0.02f) }                     // the knuckles: just past the rim
         val palms = Array(2) { gi ->                                               // the palm faces the hub
-            val o = rim(gi, 0f, 0f); val c = rim(gi, -WHEEL_R, 0f)
+            val o = rim(gi, 0f, 0f); val c = rim(gi, -wR, 0f)
             val v = floatArrayOf(c[0] - o[0], c[1] - o[1], c[2] - o[2]); val l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
             floatArrayOf(v[0] / l, v[1] / l, v[2] / l)
         }
-        val feet = arrayOf(toModel(floatArrayOf(bx(1.62f), by(WHEEL_Y + 0.12f), bz(0.17f)), h), toModel(floatArrayOf(bx(1.62f), by(WHEEL_Y - 0.12f), bz(0.17f)), h))
+        val fX = if (taxi) 0.66f else 1.62f; val fZ = if (taxi) 0.32f else 0.17f
+        val feet = arrayOf(toModel(floatArrayOf(bx(fX), by(wY + 0.12f), bz(fZ)), h), toModel(floatArrayOf(bx(fX), by(wY - 0.12f), bz(fZ)), h))
         val seat = floatArrayOf(0f, 0f, 0.095f / h)
         ps.seated(seat, grips, feet, yawS, pitchS, 0.32f, 1.0f, pose, knuck, palms, gap)
         // ---- model: the boat's frame, to the seat, turned to face the bow, the person's height
@@ -564,5 +574,8 @@ class Driver(private val ctx: Context) {
         // driver with it) when the boat loads - WHEEL_Y_FILE finds it, WHEEL_Y is where it is drawn and held
         const val WHEEL_X = 1.8010f; const val WHEEL_Y = 0f; const val WHEEL_Y_FILE = -0.13f; const val WHEEL_Z = 0.9785f
         const val WHEEL_R = 0.170f
+        /** the taxi's helm, boat metres: the seat cushion's top; the wheel's centre and radius */
+        val TAXI_SEAT = floatArrayOf(0.08f, 0f, 0.58f)
+        val TAXI_WHEEL = floatArrayOf(0.72f, 0f, 1.12f, 0.19f)
     }
 }
