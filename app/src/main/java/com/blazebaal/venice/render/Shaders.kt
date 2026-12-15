@@ -1419,6 +1419,27 @@ void main() {
 """
 
     // ------------------------------------------------------------------ navigation lights (render/NavLights)
+    /** the taxi's darkened glass: a dark pane with a faint sky sheen, blended over what is behind it */
+    const val TINT_VS = """#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN;
+uniform mat4 uVP; uniform mat4 uModel; uniform vec3 uCam;
+out vec3 vN; out vec3 vV;
+void main() {
+    vec4 w = uModel * vec4(aP, 1.0);
+    vN = mat3(uModel) * aN; vV = normalize(uCam - w.xyz);
+    gl_Position = uVP * w;
+}
+"""
+    const val TINT_FS = """#version 300 es
+precision mediump float;
+in vec3 vN; in vec3 vV;
+uniform vec3 uSky;
+out vec4 o;
+void main() {
+    float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
+    o = vec4(vec3(0.012, 0.016, 0.02) + uSky * 0.28 * f, 0.62 + 0.25 * f);
+}
+"""
     const val GLOW_VS = """#version 300 es
 layout(location=0) in vec3 aC; layout(location=1) in vec2 aQ; layout(location=2) in vec3 aCol; layout(location=3) in float aSize;
 uniform mat4 uVP; uniform vec3 uCamR; uniform vec3 uCamU; uniform vec3 uCam; uniform float uPix;

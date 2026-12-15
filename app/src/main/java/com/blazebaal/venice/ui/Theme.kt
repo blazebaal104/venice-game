@@ -71,6 +71,11 @@ class Ink(ctx: Context) {
         val u = dp * s
         stroke.color = color; stroke.strokeWidth = 2f * u; fill.color = color; fill.style = Paint.Style.FILL
         when (kind) {
+            "jobs" -> {     // a briefcase
+                c.drawRoundRect(x - 8 * u, y - 4 * u, x + 8 * u, y + 7 * u, 2 * u, 2 * u, stroke)
+                c.drawRoundRect(x - 3 * u, y - 8 * u, x + 3 * u, y - 4 * u, 1.5f * u, 1.5f * u, stroke)
+                c.drawLine(x - 8 * u, y + 0.5f * u, x + 8 * u, y + 0.5f * u, stroke)
+            }
             "pause" -> { c.drawRoundRect(x - 6 * u, y - 7 * u, x - 2 * u, y + 7 * u, 1 * u, 1 * u, fill); c.drawRoundRect(x + 2 * u, y - 7 * u, x + 6 * u, y + 7 * u, 1 * u, 1 * u, fill) }
             "camera" -> {
                 rect.set(x - 9 * u, y - 5 * u, x + 9 * u, y + 7 * u); c.drawRoundRect(rect, 2.5f * u, 2.5f * u, stroke)

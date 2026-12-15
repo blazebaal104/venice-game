@@ -9,6 +9,7 @@ import android.opengl.GLES30.*
 import android.opengl.GLSurfaceView
 import com.blazebaal.venice.audio.Audio
 import com.blazebaal.venice.core.*
+import com.blazebaal.venice.jobs.Jobs
 import com.blazebaal.venice.live.Weather
 import com.blazebaal.venice.ui.Screen
 import com.blazebaal.venice.ui.Events
@@ -1462,7 +1463,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- frozen background while a page is open: the last frame, blurred, and no more rendering
     private var frozen = false; private var frzTex = 0; private var frzW = 0; private var frzH = 0
     private fun playingOnline() = Settings.online && net?.online == true
-    private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE
+    private fun overlayOpen() = Controls.screen == Screen.PAUSE || Controls.screen == Screen.SETTINGS || Controls.screen == Screen.CREDITS || Controls.screen == Screen.MAP || Controls.screen == Screen.ONLINE || Controls.screen == Screen.JOBS
 
     /** copies the frame just drawn, blurs it (quarter resolution, 3 widening passes) and shows it darkened */
     private fun freezeFrame() {
@@ -1638,6 +1639,152 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         m = Mat4.mul(m, Mat4.translation(px, 0f, 0f)); m = Mat4.mul(m, Mat4.rotY(-visPitch)); m = Mat4.mul(m, Mat4.translation(-px, 0f, 0f))
         return m
     }
+
+    // ---- the taxi shift (core/TaxiShift is the logic; here: the calls of the world, the boat taken over while mooring,
+    // the beacon, the people and the visible upgrades)
+    private var shift: TaxiShift? = null
+    private val beacon = Beacon()
+    private val passengers by lazy { Passengers(ctx) }
+    private val taxiYellow = floatArrayOf(1.0f, 0.62f, 0.05f)
+    private var taxiWpFor: CallPoint? = null; private var taxiWpPhase = TaxiShift.Phase.OFF
+    private val taxiMode get() = shift?.on == true
+    private var taxiGlass: Mesh? = null
+
+    private fun taxiShift(): TaxiShift? {
+        shift?.let { return it }
+        return try {
+            val pts = CallPoint.parse(ctx.assets.open("taxi_points.txt").bufferedReader().readLines())
+            val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() })
+            TaxiShift(world, pts, places, System.nanoTime()).also { shift = it }
+        } catch (e: Throwable) { android.util.Log.e("Venice", "taxi shift", e); null }
+    }
+
+    private fun taxiTick(dt: Float) {
+        try { taxiTickInner(dt) } catch (e: Throwable) {
+            // a fault in the shift must never take the game down: it ends, and the game goes on
+            android.util.Log.e("Venice", "taxi shift", e); shift?.stop(); GameState.taxiOn = false; GameState.taxiPhase = 0; GameState.clearWaypoint()
+            SelfTest.fault("taxi: ${e.javaClass.simpleName} ${e.message}")
+        }
+    }
+    private fun taxiTickInner(dt: Float) {
+        val req = GameState.taxiRequest
+        if (req != 0) {
+            GameState.taxiRequest = 0
+            if (req == 1 && !wrecked()) {
+                taxiShift()?.let { sh ->
+                    sh.avoidPreset = try { Look.decode(Settings.character)?.preset ?: "" } catch (e: Exception) { "" }
+                    passengers.clear(); sh.start(boat.x, boat.y, npcHour)
+                    Controls.cameraMode = if (Controls.cameraMode == 2) 0 else Controls.cameraMode
+                    Events.post("TURNO TAXI INIZIATO", Events.GOOD, "segui il punto giallo", cooldownMs = 0)
+                }
+            } else if (req == 2) { shift?.stop(); passengers.clear(); GameState.clearWaypoint(); taxiWpFor = null; taxiWpPhase = TaxiShift.Phase.OFF; Events.post("TURNO TERMINATO", Events.INFO, "", cooldownMs = 0) }
+        }
+        val sh = shift
+        GameState.taxiOn = sh?.on == true
+        if (sh == null || !sh.on) { GameState.taxiPhase = 0; GameState.moorCan = false; return }
+        // the taxi's top speed is what has been paid for (68 km/h, +1 per upgrade)
+        val cap = Jobs.topSpeedKmh() / 3.6f
+        if (abs(boat.surge) > cap) boat.surge = cap * sign(boat.surge)
+        val evs = sh.update(dt, boat.x, boat.y, boat.heading, boat.surge, boat.yawRate, boat.impact, npcHour, Jobs.payMultiplier())
+        // the boat is carried while mooring and held while the people get on or off
+        sh.auto?.let { a ->
+            boat.x = a.x; boat.y = a.y; boat.heading = a.h
+            boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f
+        }
+        for (e in evs) when (e) {
+            is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis() }
+            is TaxiShift.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, "", cooldownMs = 0)
+            is TaxiShift.Ev.Knock -> Events.post(if (e.half >= 3) "URTO FORTE: -1,5 STELLE" else if (e.half == 2) "URTO: -1 STELLA" else "URTO LIEVE", Events.WARN, "il cliente se ne accorge", cooldownMs = 800)
+            is TaxiShift.Ev.Paid -> {
+                Jobs.earn(e.fare + e.tip, e.stars.roundToInt())
+                GameState.taxiResult = "%.2f|%.2f|%.1f|%s|%s".format(java.util.Locale.ROOT, e.fare, e.tip, e.stars, e.method, e.line)
+                GameState.taxiResultAt = System.currentTimeMillis()
+                Events.post("CORSA PAGATA  € %.2f".format(java.util.Locale.ITALY, e.fare + e.tip), Events.GOOD, "${"★".repeat(e.stars.toInt())}${if (e.stars % 1f > 0.4f) "½" else ""}  ·  ${e.method}", cooldownMs = 0)
+            }
+        }
+        GameState.taxiPhase = when (sh.phase) { TaxiShift.Phase.TO_PICKUP -> 1; TaxiShift.Phase.MOOR_IN -> 2; TaxiShift.Phase.BOARD -> 3; TaxiShift.Phase.RIDE -> 4; TaxiShift.Phase.MOOR_OUT -> 5; TaxiShift.Phase.ALIGHT -> 6; TaxiShift.Phase.RESULT -> 7; else -> 0 }
+        GameState.moorCan = sh.canMoor; GameState.moorHint = sh.moorHint; GameState.taxiStars = sh.rating; GameState.taxiDest = sh.destName
+        GameState.taxiEarned = sh.earnedToday; GameState.taxiRides = sh.ridesToday
+        if (GameState.moorRequest) { GameState.moorRequest = false; if (sh.moor(boat.x, boat.y, boat.heading)) { GameState.clearWaypoint(); taxiWpFor = null } }
+        // the navigator follows the job: the call point on the way there, the destination with the people aboard
+        val target = sh.moorTarget
+        if ((target !== taxiWpFor || sh.phase != taxiWpPhase) && target != null && (sh.phase == TaxiShift.Phase.TO_PICKUP || sh.phase == TaxiShift.Phase.RIDE)) {
+            taxiWpFor = target; taxiWpPhase = sh.phase
+            GameState.wpX = target.cx; GameState.wpY = target.cy
+            GameState.wpName = if (sh.phase == TaxiShift.Phase.TO_PICKUP) "Cliente · ${target.name}" else sh.destName
+            GameState.planHook?.invoke(target.cx, target.cy)
+        }
+        if (sh.phase == TaxiShift.Phase.RESULT || sh.phase == TaxiShift.Phase.OFF) { taxiWpFor = null }
+        passengers.update(sh, dt, boat.time)
+    }
+    private fun wrecked() = wreckT >= 0f
+
+    /** the taxi in the main pass: hull and kit (darker wood), the visible fit-out, the people's props */
+    private fun drawTaxiMine(reflection: Boolean) {
+        val mb = moored ?: return
+        mb.drawPlayer(generic, boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
+        generic.mat4("uModel", mb.playerModel)
+        glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
+        generic.f("uPaintOn", 0f)
+        TaxiRig.stage(TaxiRig.stageOf()).draw()
+        TaxiRig.roofSign().draw()
+        if (!reflection) for (it in passengers.items) { generic.mat4("uModel", it.model); it.mesh.draw() }
+        if (!reflection) drawRope(mb.playerModel)
+    }
+    private val ropeBox by lazy { Boxes().box(0.5f, 0f, 0f, 1f, 1f, 1f, 0.62f, 0.5f, 0.32f).mesh() }
+    private val ropeM = FloatArray(16)
+    /** the mooring line: thrown from the boat's stern cleat over the bricola (or the bollard on the quay), then taut with a sag */
+    private fun drawRope(bm: FloatArray) {
+        val sh = shift ?: return
+        if (!sh.ropeOn || sh.ropeT <= 0.01f) return
+        val sd = sh.ropeSide
+        // the cleat, boat frame -> world
+        val lx = -3.6f; val ly = sd * 1.15f; val lz = 0.95f
+        val ax = bm[0] * lx + bm[4] * ly + bm[8] * lz + bm[12]; val ay = bm[1] * lx + bm[5] * ly + bm[9] * lz + bm[13]; val az = bm[2] * lx + bm[6] * ly + bm[10] * lz + bm[14]
+        val t = sh.ropeT
+        val bx = sh.ropeX; val by = sh.ropeY; val bz = sh.ropeZ
+        val n = 10
+        var px = ax; var py = ay; var pz = az
+        for (i in 1..n) {
+            val u = i.toFloat() / n * t
+            val qx = ax + (bx - ax) * u; val qy = ay + (by - ay) * u
+            // the arc of the throw, settling into the sag of a rope under its own weight
+            val arc = sin(PI.toFloat() * u) * (if (t < 1f) 1.6f * (1f - t) + 0.25f else 0.25f)
+            val qz = az + (bz - az) * u + arc - 0.12f * sin(PI.toFloat() * i.toFloat() / n) * t
+            var dx = qx - px; var dy = qy - py; var dz = qz - pz
+            val l = sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-4f) continue
+            dx /= l; dy /= l; dz /= l
+            // y axis perpendicular to the segment (about the up direction), z axis completing the frame, both 4 cm thick
+            var ex = -dy; var ey = dx; var ez = 0f; val el = sqrt(ex * ex + ey * ey)
+            if (el < 1e-3f) { ex = 1f; ey = 0f } else { ex /= el; ey /= el }
+            val fx = dy * ez - dz * ey; val fy = dz * ex - dx * ez; val fz = dx * ey - dy * ex
+            val th = 0.035f
+            ropeM.fill(0f)
+            ropeM[0] = dx * l; ropeM[1] = dy * l; ropeM[2] = dz * l
+            ropeM[4] = ex * th; ropeM[5] = ey * th; ropeM[6] = ez * th
+            ropeM[8] = fx * th; ropeM[9] = fy * th; ropeM[10] = fz * th
+            ropeM[12] = px; ropeM[13] = py; ropeM[14] = pz; ropeM[15] = 1f
+            generic.mat4("uModel", ropeM); ropeBox.draw()
+            px = qx; py = qy; pz = qz
+        }
+    }
+    private val tintP by lazy { try { Program(Shaders.TINT_VS, Shaders.TINT_FS, "tint") } catch (e: Throwable) { null } }
+    /** after the people are drawn: the darkened glass (blended over them) */
+    private fun drawTaxiGlass(vp: FloatArray) {
+        if (TaxiRig.stageOf() < 3) return
+        val mb = moored ?: return; val p = tintP ?: return
+        val g = taxiGlass ?: TaxiRig.glass().also { taxiGlass = it }
+        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
+        p.use(); p.mat4("uVP", vp); p.mat4("uModel", mb.playerModel); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ)
+        g.draw()
+        glDepthMask(true); glDisable(GL_BLEND)
+    }
+    /** the beacon where the shift wants the boat (the call, or the drop-off), and the lamps lit inside */
+    private fun drawTaxiBeacon(vp: FloatArray) {
+        val sh = shift ?: return
+        val b = sh.beacon ?: return
+        beacon.draw(vp, camX, camY, camZ, b.cx, b.cy, time, taxiYellow, if (sh.phase == TaxiShift.Phase.TO_PICKUP || sh.phase == TaxiShift.Phase.RIDE) 1f else 0.45f)
+    }
     // ---- the player's character at the helm (render/Driver.kt)
     private var driver: Driver? = null
     private var driverBroken = false
@@ -1798,7 +1945,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             tripTime += sdt
             val ox = boat.x; val oy = boat.y
             boat.marsh = world.marsh(boat.x, boat.y)
-            if (!wrecked) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
+            if (!wrecked && shift?.auto == null) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
             // the hurt engine smokes from under its cover (or what's left of it)
             if (damage.hits >= 2 && !wrecked) {
                 val bmm = boatModel(); val e = objToWorld(bmm, -0.32f, 0f, if (damage.cowlLost) 0.6f else 1.0f)
@@ -1820,6 +1967,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             weed(sdt)
             advanceRipple(sdt)
             navigate(sdt)
+            taxiTick(sdt)
             if (boat.splash > 1.5f) Audio.event(Audio.EV_SPLASH, boat.splash)
             distance += hypot(boat.x - ox, boat.y - oy)
             fx.update(sdt, boat, if (Controls.engineOn) thr else 0f)
@@ -2010,13 +2158,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         sc.bind()
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawOpaque(vp, ident, -1000f, drawDist, bm, false)
-        if (!exploded && !driverBroken) driver?.let { d ->
+        if (!exploded && !driverBroken && !taxiMode) driver?.let { d ->
             if (d.ready) try {
                 val k = lowK()
                 d.draw(vp, Controls.cameraMode == 2, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
             } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true }
             resetState()
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
+        }
+        if (taxiMode && !exploded) {
+            val k = lowK()
+            passengers.draw(vp, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
+            resetState()
+            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
+            drawTaxiGlass(vp)
         }
         if (!driverBroken && remotes.isNotEmpty()) {
             try { drawRemoteDrivers(vp, dt) } catch (e: Throwable) { android.util.Log.e("Venice", "remote drivers", e); driverBroken = true }
@@ -2033,6 +2188,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(5)
         if (Bench.on("fx")) { drawTrails(vp); drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
         drawNavLights(vp)
+        drawTaxiBeacon(vp)
         drawBlast(vp)
         if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVecInto(windScratch); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
         sc.dropDepth()
@@ -2242,7 +2398,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }
         if (!reflection) Bench.cat(10)
-        if (!exploded) {
+        if (!exploded && taxiMode) drawTaxiMine(reflection)
+        else if (!exploded) {
             generic.mat4("uModel", bm)
             // trim up = the outboard swings up (about -3 deg trimmed in to +20 deg trimmed out)
             glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + Controls.trimPct / 100f * 0.4f, 1f)
@@ -2399,6 +2556,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         GameState.routeDraw = drawLine(r, best, t, bd, ::ahead)
     }
     @Volatile private var planFails = 0
+
+    /** The route to a pin chosen on the map is planned at once, while the game is still frozen behind the map page
+     *  (navigate() only runs while the game does): the yellow line is there the moment you press NAVIGA. */
+    private fun planFromMap(wx: Float, wy: Float) {
+        plannedX = wx; plannedY = wy; replanT = 2.5f; routeSeg = 0; GameState.route = null; GameState.routeDraw = null
+        val sx = boat.x; val sy = boat.y
+        navExec.execute {
+            val r = try { planner.plan(sx, sy, wx, wy, 1f) } catch (e: Throwable) { null } ?: floatArrayOf(sx, sy, wx, wy)
+            if (GameState.wpX == wx && GameState.wpY == wy) {
+                val s = smoothRoute(r)
+                var len = 0f; for (i in 0 until s.size / 2 - 1) len += hypot(s[i * 2 + 2] - s[i * 2], s[i * 2 + 3] - s[i * 2 + 1])
+                GameState.routeLeft = len; GameState.route = s; GameState.routeDraw = s; routeSeg = 0; planFails = 0
+            }
+        }
+    }
+    init { GameState.planHook = { x, y -> planFromMap(x, y) } }
 
     /** the line the maps show: it starts under the boat's arrow, leaves along the bow and joins the route some way
      *  ahead (further the more off the route the boat is) with a smooth curve, then follows the route to the pin */
@@ -2596,7 +2769,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             n.status.startsWith("connecting") -> "Mi collego..."
             else -> "Non raggiungibile, riprovo (${n.status.removePrefix("offline: ").take(40)})"
         }
-        n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else 0)
+        n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else if (taxiMode) -(1 + TaxiRig.stageOf()) else 0)
         if (!n.online) { remotes.clear(); npcBoats?.paused = false; GameState.players = emptyList(); if (::wake.isInitialized) wake.players = emptyList(); return }
         val rt = n.renderTime()
         n.players.sample(rt, remotes)
@@ -2676,7 +2849,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (n == null || !n.online || remotes.isEmpty() || driverBroken) { if (remoteDrivers.isNotEmpty()) { remoteDrivers.values.forEach { it.shutdown() }; remoteDrivers.clear() }; return }
         val looks = n.looks
         // who: within 60 m, in view, at most 4 (each is a few MB and a few thousand triangles)
-        val near = remotes.filter { (id, s) -> s[9] < 0.5f && looks[id] != null && hypot(s[0] - camX, s[1] - camY) < 60f }
+        val near = remotes.filter { (id, s) -> s[9] < 0.5f && s[9] > -0.5f && looks[id] != null && hypot(s[0] - camX, s[1] - camY) < 60f }
             .sortedBy { (_, s) -> hypot(s[0] - camX, s[1] - camY) }.take(4)
         val keep = near.map { it.first }.toSet()
         val gone = remoteDrivers.keys.filter { it !in keep }
@@ -2703,6 +2876,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for ((_, s) in remotes) {
             if (s[9] > 0.5f) continue                               // wrecked: nothing to draw for now
             if (hypot(s[0] - camX, s[1] - camY) > drawDist || !sphereVisible(s[0], s[1], 1f, 6f)) continue
+            if (s[9] < -0.5f) {
+                // another player on a taxi shift: the hull, and the fit-out they have paid for
+                val mb = moored ?: continue
+                mb.drawPlayer(generic, s[0], s[1], s[3], s[6], boat.time, boat.waveAmp)
+                generic.mat4("uModel", mb.playerModel); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
+                TaxiRig.stage((-s[9] - 1f).roundToInt().coerceIn(0, 4)).draw(); TaxiRig.roofSign().draw()
+                continue
+            }
             remoteMatrix(s, remoteModel)
             generic.mat4("uModel", remoteModel)
             glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + s[7] * 0.4f, 1f)
@@ -2725,26 +2906,28 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var glowMesh: DynMesh? = null
     /** navigation lights on every boat under way after dark (render/NavLights), one additive draw */
     private fun drawNavLights(vp: FloatArray) {
-        if (!com.blazebaal.venice.ui.Settings.navLights) return
-        val k = ((DayCycle.night - 0.25f) / 0.5f).coerceIn(0f, 1f).let { if (com.blazebaal.venice.ui.Settings.dayNight == 1) 0f else it }
-        if (k <= 0f) return
+        val lightsOn = com.blazebaal.venice.ui.Settings.navLights
+        val k = if (!lightsOn) 0f else ((DayCycle.night - 0.25f) / 0.5f).coerceIn(0f, 1f).let { if (com.blazebaal.venice.ui.Settings.dayNight == 1) 0f else it }
+        if (k <= 0f && !taxiMode && remotes.none { it.second[9] < -0.5f }) return
         if (glowP == null) { glowP = try { Program(Shaders.GLOW_VS, Shaders.GLOW_FS, "glow") } catch (e: Throwable) { null }; glowMesh = DynMesh(NavLights.F, intArrayOf(3, 2, 3, 1), NavLights.MAX * NavLights.F) }
         val p = glowP ?: return; val mesh = glowMesh ?: return
         nav.begin(camX, camY)
         val cat = moored?.catalog
         // the NPC boats and the other players
-        for (i in npcPoses.indices) {
+        if (k > 0f) for (i in npcPoses.indices) {
             val q = npcPoses[i]
             if (hypot(q[0] - camX, q[1] - camY) > drawDist) continue
             val base = cat?.variants?.getOrNull(q[3].toInt())?.base ?: continue
             val (sideZ, whiteZ) = when (base) { "taxi" -> 1.25f to 2.0f; "mototopo" -> 1.4f to 2.6f; "barge" -> 2.4f to 2.9f; "gondola" -> 0.9f to 1.2f; "sandolo", "sciopon" -> 0.55f to 1.1f; else -> 0.8f to 1.4f }
             nav.boat(q[0], q[1], 0f, q[2], npcSizes[i][0], npcSizes[i][1] / 2, sideZ, whiteZ, k)
         }
-        for ((_, q) in remotes) if (q[9] < 0.5f) nav.hull(remoteMatrix(q), k)
+        if (k > 0f) for ((_, q) in remotes) if (q[9] < 0.5f && q[9] > -0.5f) nav.hull(remoteMatrix(q), k)
         // the vaporetti (masthead lights high up on the wheelhouse)
-        for (o in Obstacles.boats) if (hypot(o[0] - camX, o[1] - camY) < drawDist) nav.boat(o[0], o[1], 0f, o[2], o[3], o[4], 2.6f, 3.6f, k, true)
+        if (k > 0f) for (o in Obstacles.boats) if (hypot(o[0] - camX, o[1] - camY) < drawDist) nav.boat(o[0], o[1], 0f, o[2], o[3], o[4], 2.6f, 3.6f, k, true)
+        // taxis of ours, ours and the other players': yellow roof light, and from the second fit-out stage warm lamps inside
+        for ((_, q) in remotes) if (q[9] < -0.5f && hypot(q[0] - camX, q[1] - camY) < drawDist) taxiLights(q[0], q[1], q[3], (-q[9] - 1f).roundToInt(), k)
         // ours
-        if (!exploded) nav.ownBoat(boatModel(), k)
+        if (!exploded) { if (taxiMode) taxiLights(boat.x, boat.y, boat.heading, TaxiRig.stageOf(), k) else if (k > 0f) nav.ownBoat(boatModel(), k) }
         if (nav.n == 0) return
         mesh.upload(nav.data, nav.n * NavLights.F)
         glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(false)
@@ -2752,6 +2935,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         p.vec3("uCamR", lastView[0], lastView[4], lastView[8]); p.vec3("uCamU", lastView[1], lastView[5], lastView[9])
         mesh.draw(GL_TRIANGLES)
         glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    /** a taxi of ours: the side lights and the stern light as any boat's, a yellow all-round light on the roof sign
+     *  (always a little lit), and from stage 2 the warm lamps of the cabin */
+    private fun taxiLights(x: Float, y: Float, h: Float, stage: Int, k: Float) {
+        if (k > 0f) nav.boat(x, y, 0f, h, 4.9f, 1.28f, 1.25f, 1.8f, k)
+        val c = cos(h); val sn = sin(h)
+        fun w(lx: Float, ly: Float) = floatArrayOf(x + c * lx - sn * ly, y + sn * lx + c * ly)
+        val r = w(-1.3f, 0f); val ky = 0.35f + 0.65f * k
+        nav.light(r[0], r[1], 1.8f, 1.0f * ky, 0.72f * ky, 0.1f * ky, 0.13f)
+        if (stage >= 2) for (l in TaxiRig.lamps) { val q = w(l[0], l[1]); nav.light(q[0], q[1], l[2], 1.0f * (0.25f + 0.75f * k), 0.78f * (0.25f + 0.75f * k), 0.45f * (0.25f + 0.75f * k), 0.09f) }
     }
 
     /** pre-baked wakes (render/WakeDecals): every NPC boat, and the player's boat in Semplice with its water column */

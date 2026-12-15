@@ -80,6 +80,40 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (d.isEmpty()) return null
         return Mesh(d).also { movingKits[v.id] = it }
     }
+    // ---- the player's own taxi during a shift: the NPC taxis' hull and parts, but the wood a good deal darker, a yellow
+    // stripe, its own registration and no fenders. Drawn like a boat under way (core/Jobs gives its upgrades)
+    private var mine: BoatCatalog.Variant? = null
+    /** the model matrix of the taxi as last drawn (boat frame -> world) */
+    val playerModel = FloatArray(16)
+    private val playerPose = FloatArray(6)
+    private fun mineVariant(): BoatCatalog.Variant? {
+        mine?.let { return it }
+        val base = catalog.variants.firstOrNull { it.base == "taxi" && it.model == "taxi" } ?: return null
+        val pt = base.paint.copyOf()
+        // topsides: the same wood, darker; the stripe: taxi yellow; the interior a deep green leather-look
+        pt[1] = 0.24f; pt[2] = 0.105f; pt[3] = 0.04f
+        pt[4] = -1.2f; pt[5] = 0.95f; pt[6] = 0.70f; pt[7] = 0.08f
+        val parts = base.parts.filter { !it.name.startsWith("fender_") }.map {
+            if (it.name.startsWith("reg_VE_")) BoatCatalog.Part("reg_VE_37737_A", it.x, it.y, it.z, it.yaw, it.pitch) else it }
+        return BoatCatalog.Variant(9001, base.base, base.len, base.beam, base.material, base.propulsion, 420f, pt, parts, base.model).also { mine = it }
+    }
+    /** true once the taxi's meshes are there to draw */
+    fun drawPlayer(p: Program, x: Float, y: Float, h: Float, speed: Float, time: Float, amp: Float) {
+        val v = mineVariant() ?: return
+        playerPose[0] = x; playerPose[1] = y; playerPose[2] = h; playerPose[3] = 0f; playerPose[4] = speed; playerPose[5] = 0f
+        pose(playerPose, v, time, amp)
+        System.arraycopy(model, 0, playerModel, 0, 16)
+        glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, decals); p.i("uSign", 8)
+        glUniform4f(p.loc("uSignRect"), 0f, 0f, 1f, 1f)
+        p.f("uPaintOn", 1f)
+        for (i in 0 until 24) paint[i] = v.paint[i]
+        glUniform4fv(p.loc("uPaint"), 6, paint, 0)
+        p.mat4("uModel", model)
+        glUniform1f(p.loc("uDither"), 0f)
+        hullFor(v.model).full?.draw()
+        movingKit(v)?.draw()
+        p.f("uPaintOn", 0f)
+    }
     var decals = 0; private set
     private val people = HashMap<String, Mesh?>()
     private val decks = HashMap<String, Mesh?>()
