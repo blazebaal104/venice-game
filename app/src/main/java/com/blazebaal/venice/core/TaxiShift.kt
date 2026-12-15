@@ -16,16 +16,49 @@ package com.blazebaal.venice.core
 import java.util.Random
 import kotlin.math.*
 
-class CallPoint(val x: Float, val y: Float, val nx: Float, val ny: Float, val kind: Int, val name: String) {
-    /** the middle of the area where the boat must be to moor: out on the water in front of the quay */
-    val cx get() = x + nx * 8f
-    val cy get() = y + ny * 8f
+class CallPoint(val x: Float, val y: Float, val nx: Float, val ny: Float, val kind: Int, val name: String,
+                /** ACTV landing stage: half its length (people wait spread along it) and where its gangway meets the
+                 *  quay (they walk off that way); NaN for a quay */
+                val half: Float = 0f, val exitX: Float = Float.NaN, val exitY: Float = Float.NaN) {
+    /** the middle of the area where the boat must be to moor: out on the water in front of the edge, far enough that
+     *  the beacon's ring never reaches the quay or the pontoon */
+    val cx get() = x + nx * OUT
+    val cy get() = y + ny * OUT
     companion object {
+        /** metres from the edge to the beacon's centre (its ring is render/Beacon.RING wide) */
+        const val OUT = 10f
         fun parse(lines: List<String>): List<CallPoint> = lines.mapNotNull { l ->
             if (l.isBlank() || l.startsWith("#")) return@mapNotNull null
             val t = l.split(' ', limit = 6); if (t.size < 6) return@mapNotNull null
             try { CallPoint(t[0].toFloat(), t[1].toFloat(), t[2].toFloat(), t[3].toFloat(), t[4].toInt(), t[5].trim()) } catch (e: NumberFormatException) { null }
         }
+
+        /** The ACTV stops in taxi_points.txt are just the stop's position (the middle of the pontoon, no direction):
+         *  the boat was taken right into the pontoon. Each one is put on the water edge of its pontoon (the side away
+         *  from the gangway, where the vaporetti come alongside), facing out, with the pontoon's length and the
+         *  gangway's foot. A stop with no pontoon near gets the direction of the most open water. */
+        fun onStops(points: List<CallPoint>, stops: List<StopLayout.Stop>, world: WorldMap): List<CallPoint> = points.map { p ->
+            if (p.kind != 1) return@map p
+            val st = stops.filter { hypot(it.x - p.x, it.y - p.y) < 35f }.minByOrNull { hypot(it.x - p.x, it.y - p.y) }
+            if (st != null) {
+                val c = cos(st.rot); val s = sin(st.rot)
+                // the pontoon's +Y (its gangway) faces the quay: the boats moor on its -Y side
+                val nx = s; val ny = -c
+                val ex = st.x + nx * PONTOON_HALF_W; val ey = st.y + ny * PONTOON_HALF_W
+                val gx = st.len / 2f - min(5f, st.len * 0.3f) + 1.4f
+                CallPoint(ex, ey, nx, ny, 1, p.name, st.len / 2f, st.x + c * gx - s * 7f, st.y + s * gx + c * 7f)
+            } else {
+                var best = 0f; var bx = 1f; var by = 0f
+                for (k in 0 until 16) {
+                    val ux = cos(k * PI.toFloat() / 8f); val uy = sin(k * PI.toFloat() / 8f)
+                    var d = 0f; while (d < 40f && world.solid(p.x + ux * (d + 1f), p.y + uy * (d + 1f)) < 0.3f) d += 1f
+                    if (d > best) { best = d; bx = ux; by = uy }
+                }
+                CallPoint(p.x + bx * 3f, p.y + by * 3f, bx, by, 1, p.name, 5f, p.x - bx * 4f, p.y - by * 4f)
+            }
+        }
+        /** half the width of an ACTV pontoon's deck (core/StopLayout: its solid box is 2.75) */
+        const val PONTOON_HALF_W = 2.75f
     }
 }
 
@@ -167,8 +200,9 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
             val look = randomLook()
             val scale = when (s.kind) { TaxiTalk.Kind.CHILD -> 0.62f + rnd.nextFloat() * 0.1f; TaxiTalk.Kind.ELDER -> 0.94f; else -> 0.97f + rnd.nextFloat() * 0.08f }
             val m = Member(s, look, scale, seat++)
-            // they wait on the quay, a little back from its edge and spread along it
-            val back = 2.2f + i * 0.5f; val along = (i - (specs.size - 1) / 2f) * 1.1f
+            // they wait on the quay, a little back from its edge and spread along it (on a pontoon: on its deck)
+            val back = if (p.kind == 1) 1.0f + (i % 2) * 0.8f else 2.2f + i * 0.5f
+            val along = ((i - (specs.size - 1) / 2f) * 1.1f).let { if (p.kind == 1) it.coerceIn(-(p.half - 1.2f).coerceAtLeast(0f), (p.half - 1.2f).coerceAtLeast(0f)) else it }
             m.x = p.x - p.nx * back + tangX * along; m.y = p.y - p.ny * back + tangY * along
             m.yaw = atan2(p.ny, p.nx)       // facing the water
             m.anim = Anim.STAND
@@ -210,12 +244,14 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
             }
             Phase.MOOR_IN, Phase.MOOR_OUT -> {
                 moorT += dt / moorDur
-                val k = moorT.coerceIn(0f, 1f); val e = k * k * (3f - 2f * k)
+                // the boat comes in already moving: it slows into the berth (ease out), lining up early, and settles
+                val k = moorT.coerceIn(0f, 1f); val e = 1f - (1f - k) * (1f - k) * (1f - k)
+                val eh = (k * 1.35f).coerceAtMost(1f).let { 1f - (1f - it) * (1f - it) }
                 // a curve: from where the boat is, out to a point off the quay, then in alongside
                 val px = (1 - e) * (1 - e) * sx + 2 * (1 - e) * e * ax + e * e * tx
                 val py = (1 - e) * (1 - e) * sy + 2 * (1 - e) * e * ay + e * e * ty
                 var dh = th - sh; while (dh > PI) dh -= 2 * PI.toFloat(); while (dh < -PI) dh += 2 * PI.toFloat()
-                auto = Auto(px, py, sh + dh * e)
+                auto = Auto(px, py, sh + dh * eh)
                 // the ropes go on in the last part of the move
                 if (ropeOn) ropeT = ((moorT - 0.5f) * 2f).coerceIn(0f, 1f)
                 if (moorT >= 1f) {
@@ -318,15 +354,18 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         val f1 = cs(h) * tangX + sn(h) * tangY
         val hx = if (f1 >= 0f) tangX else -tangX; val hy = if (f1 >= 0f) tangY else -tangY
         th = atan2(hy, hx)
-        // its stern deck is at the point; the hull's side 0.2 m off the quay edge
-        tx = p.x + p.nx * (HALF_BEAM + 0.2f) + hx * -STERN_X * -1f
-        ty = p.y + p.ny * (HALF_BEAM + 0.2f) + hy * -STERN_X * -1f
-        // the boat's own origin is 4.2 m ahead of the stern door
-        tx = p.x + p.nx * (HALF_BEAM + 0.2f) + hx * 4.2f; ty = p.y + p.ny * (HALF_BEAM + 0.2f) + hy * 4.2f
-        ax = p.x + p.nx * 7f + hx * 4.2f; ay = p.y + p.ny * 7f + hy * 4.2f
+        // alongside, its side a hand off the edge (never in it: the quay's edge in the land mask is a little ragged, a
+        // pontoon's deck is solid), the door at the point; the way in comes from a spot further out
+        // where the quay bends or another pontoon is close, the berth slides along the edge (or a little out) until
+        // the whole hull is in clear water
+        var off = HALF_BEAM + (if (p.kind == 1) 0.3f else 0.45f); var along = 3.3f
+        search@ for (out in floatArrayOf(0f, 0.6f, 1.3f)) for (sl in floatArrayOf(0f, -1.5f, 1.5f, -3f, 3f, -4.5f, 4.5f, -6f, 6f))
+            if (hullClear(p.x + p.nx * (off + out) + hx * (3.3f + sl), p.y + p.ny * (off + out) + hy * (3.3f + sl), hx, hy, p.nx, p.ny)) { off += out; along = 3.3f + sl; break@search }
+        tx = p.x + p.nx * off + hx * along; ty = p.y + p.ny * off + hy * along
+        ax = p.x + p.nx * (off + 4.5f) + hx * along; ay = p.y + p.ny * (off + 4.5f) + hy * along
         sx = x; sy = y; sh = h
         val len = hypot(ax - sx, ay - sy) + hypot(tx - ax, ty - ay)
-        moorDur = (2.5f + len * 0.12f).coerceIn(3f, 7.5f); moorT = 0f
+        moorDur = (1.3f + len * 0.085f).coerceIn(1.8f, 4f); moorT = 0f
         // which side of the boat the quay is on (the left of the heading is y to port)
         side = if ((-sn(th)) * (-p.nx) + cs(th) * (-p.ny) > 0f) 1f else -1f
         phase = if (phase == Phase.TO_PICKUP) Phase.MOOR_IN else Phase.MOOR_OUT
@@ -337,6 +376,19 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         ropeOn = p.kind == 1 || post != null
         if (ropeOn) { ropeX = post?.get(0) ?: (p.x + hx * 2.5f); ropeY = post?.get(1) ?: (p.y + hy * 2.5f); ropeZ = if (post != null) 1.4f else QUAY + 0.2f; ropeT = 0f }
         hint = ""
+        return true
+    }
+
+    /** the taxi's hull (10.2 m x 2.6 m) at (x, y), heading (hx, hy), clear of the quays and the pontoons */
+    private fun hullClear(x: Float, y: Float, hx: Float, hy: Float, sx: Float, sy: Float): Boolean {
+        for (lx in floatArrayOf(-5f, -2.5f, 0f, 2.5f, 5f)) for (ly in floatArrayOf(-1.25f, 0f, 1.25f)) {
+            val px = x + hx * lx + sx * ly; val py = y + hy * lx + sy * ly
+            if (world.solid(px, py) > 0.5f) return false
+            for (b in Obstacles.stops) {
+                val dx = px - b[0]; val dy = py - b[1]; val c = cos(b[2]); val sn = sin(b[2])
+                if (abs(dx * c + dy * sn) < b[3] && abs(-dx * sn + dy * c) < b[4]) return false
+            }
+        }
         return true
     }
 
@@ -371,8 +423,8 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
             m.route.add(Wp(true, DOOR_X + 0.15f, side * 0.35f, DECK, 0.9f))
             m.route.add(Wp(true, STERN_X, side * 1.0f, DECK, 1.0f, 0.2f))
             m.route.add(Wp(false, p.x - p.nx * 0.5f, p.y - p.ny * 0.5f, QUAY, 1.3f))
-            val away = (rnd.nextFloat() - 0.5f) * 8f
-            m.route.add(Wp(false, p.x - p.nx * 7f + tangX * away, p.y - p.ny * 7f + tangY * away, QUAY, 1.5f))
+            if (p.kind == 1 && !p.exitX.isNaN()) m.route.add(Wp(false, p.exitX, p.exitY, QUAY, 1.4f))     // off by the gangway
+            else { val away = (rnd.nextFloat() - 0.5f) * 8f; m.route.add(Wp(false, p.x - p.nx * 7f + tangX * away, p.y - p.ny * 7f + tangY * away, QUAY, 1.5f)) }
             m.anim = Anim.SIT
         }
         pram.shown = pram.shown

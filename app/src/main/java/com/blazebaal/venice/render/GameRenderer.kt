@@ -1686,7 +1686,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun taxiShift(): TaxiShift? {
         shift?.let { return it }
         return try {
-            val pts = CallPoint.parse(ctx.assets.open("taxi_points.txt").bufferedReader().readLines())
+            val pts = CallPoint.onStops(CallPoint.parse(ctx.assets.open("taxi_points.txt").bufferedReader().readLines()), stopList, world)
             val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() })
             TaxiShift(world, pts, places, System.nanoTime()).also { shift = it }
         } catch (e: Throwable) { android.util.Log.e("Venice", "taxi shift", e); null }
