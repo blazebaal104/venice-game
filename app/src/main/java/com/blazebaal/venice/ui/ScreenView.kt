@@ -281,7 +281,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val panelH = 74 * dp
         val py = max(y + 56 * dp, H - m - panelH - 56 * dp)
         val panel = RectF(lx, py, lx + panelW, py + panelH)
-        ink.glass(panel, 14 * dp, Theme.GLASS)
+        ink.panel(panel, 18 * dp, Theme.EDGE, Color.argb(215, 16, 40, 70), Color.argb(215, 10, 27, 50))
         val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Rome"))
         val hhmm = "%02d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
         ink.label("VENEZIA ADESSO", panel.left + 16 * dp, panel.top + 20 * dp, 9f, Theme.YELLOW, spacing = 0.22f)
@@ -313,9 +313,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Controls.menuBoatRect = if (boatWin.height() > 60 * dp) intArrayOf(boatWin.left.toInt(), boatWin.top.toInt(), boatWin.right.toInt(), boatWin.bottom.toInt()) else IntArray(4)
         // header: the boat's name and the three numbers that matter in play
         ink.label("LA TUA BARCA", cx0, m + 12 * dp, 8.5f, Theme.YELLOW, spacing = 0.24f)
-        ink.label("LAMPO 4.3", cx0 - 1 * dp, m + 38 * dp, 26f, Theme.TEXT, face = Theme.black, spacing = 0.01f)
-        val spec = "YAMAHA F115  ·  140 KM/H"
-        ink.label(spec, cx0 + colW, m + 38 * dp, 11f, Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensedBold, spacing = 0.08f)
+        ink.label("Lampo 4.3", cx0 - 1 * dp, m + 38 * dp, 26f, Theme.TEXT, face = Theme.black, spacing = 0.01f)
+        // the wallet, top right: what the taxi has earned
+        ink.coinPill(cx0 + colW, m + 6 * dp, 32 * dp, gui.rollingMoney(Jobs.cents))
         if (boatWin.height() > 60 * dp) {
             ink.stroke.color = Color.argb(110, 255, 199, 44); ink.stroke.strokeWidth = 1.4f * dp
             val tk = 14 * dp; val wi = RectF(boatWin)

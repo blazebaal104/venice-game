@@ -114,6 +114,10 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     }
 
     /** true when the page wants to close: done (saved) or cancelled */
+    /** each section's icon and colour in the list on the left */
+    private val TAB_LOOK = mapOf("MODELLO" to ("person" to Theme.C_BLUE), "VOLTO" to ("person" to Theme.C_PINK), "PELLE" to ("info" to Theme.C_ORANGE),
+        "CAPELLI" to ("star" to Theme.C_PURPLE), "BARBA" to ("shield" to Theme.C_GREY), "OCCHI" to ("target" to Theme.C_TEAL), "VESTITI" to ("box" to Theme.C_GREEN), "CORPO" to ("bolt" to Theme.C_GOLD))
+
     fun draw(c: Canvas, W: Float, H: Float, done: (save: Boolean) -> Unit) {
         decodeLeft = 6
         val m = 20 * dp
@@ -131,26 +135,29 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         c.drawRect(0f, 0f, W * 0.62f, H, ink.fill); ink.fill.shader = null
 
         val x0 = m + 6 * dp
-        ink.label("PERSONAGGIO", x0 + 40 * dp, m + 30 * dp, 24f, Theme.TEXT, face = Theme.black)
-        if (required) ink.label("PRIMA DI GIOCARE: CREA IL TUO PERSONAGGIO E SCEGLI IL NOME", x0 + 40 * dp + ink.width("PERSONAGGIO", 24f, Theme.black) + 16 * dp, m + 26 * dp, 9f, Theme.YELLOW, face = Theme.condensedBold, spacing = 0.12f)
+        ink.text.setShadowLayer(6 * dp, 0f, 2 * dp, Color.argb(120, 0, 0, 0))
+        ink.label("Personaggio", x0 + 40 * dp, m + 30 * dp, 26f, Theme.TEXT, face = Theme.black)
+        ink.text.clearShadowLayer()
+        if (required) ink.label("PRIMA DI GIOCARE: CREA IL TUO PERSONAGGIO E SCEGLI IL NOME", x0 + 40 * dp + ink.width("Personaggio", 26f, Theme.black) + 16 * dp, m + 26 * dp, 9f, Theme.YELLOW, face = Theme.condensedBold, spacing = 0.12f)
         if (gui.iconButton(x0 + 14 * dp, m + 22 * dp, 20 * dp, "back")) { set(original); done(false); return }
         val top = m + 54 * dp
-        val tabW = min(118 * dp, W * 0.14f)
-        val bh = min(44 * dp, (H - top - m) / tabs.size - 7 * dp)
+        val tabW = min(150 * dp, W * 0.17f)
+        val bh = min(46 * dp, (H - top - m) / tabs.size - 6 * dp)
         for ((i, t) in tabs.withIndex()) {
-            val r = RectF(x0, top + i * (bh + 7 * dp), x0 + tabW, top + i * (bh + 7 * dp) + bh)
-            if (gui.button(r, t, if (t == tab) 1 else 0) && t != tab) { tab = t; scrollY = 0f; gui.stopFling() }
+            val r = RectF(x0, top + i * (bh + 6 * dp), x0 + tabW, top + i * (bh + 6 * dp) + bh)
+            val (ic, col) = TAB_LOOK[t] ?: ("person" to Theme.C_GREY)
+            if (gui.navItem(r, t.lowercase().replaceFirstChar { it.uppercase() }, ic, col, t == tab) && t != tab) { tab = t; scrollY = 0f; gui.stopFling() }
         }
         val panelW = min(356 * dp, W * 0.37f)
         val panel = RectF(x0 + tabW + 12 * dp, top, x0 + tabW + 12 * dp + panelW, H - m)
-        ink.glass(panel, 16 * dp)
+        ink.panel(panel, 20 * dp, Theme.EDGE, Color.argb(225, 16, 40, 70), Color.argb(225, 10, 27, 50))
         // the person stands in the middle of what's left
         stage.set(panel.right + 8 * dp, 0f, W, H - m - 60 * dp)
         Controls.charCentre = ((panel.right + W) / 2f / W).coerceIn(0.5f, 0.85f)
 
         // panel content, scrolling
         val d = gui.consumeScroll()
-        if (!gui.isDraggingSlider) {
+        if (!gui.isDraggingSlider && gui.startedIn(panel)) {
             val lo = min(0f, panel.height() - contentH - 24 * dp)
             scrollY = (scrollY + d).coerceIn(lo, 0f); if (scrollY <= lo || scrollY >= 0f) gui.stopFling()
         }
