@@ -1,3 +1,16 @@
+# AGGIORNAMENTO (15/12 sera): fatto e rilasciato in questa sessione
+- Navigatore: `RoutePlanner.route()` per il giocatore (area di ricerca allargata se il percorso è lungo o manca: la
+  curva del Canal Grande usciva dal riquadro; estremi sempre nella stessa acqua; rii meno penalizzati). Test in `LogicTests`.
+- Ormeggio: gli 84 imbarcaderi di `taxi_points.txt` avevano normale (0,0) → `CallPoint.onStops` li mette sul bordo lato
+  acqua del pontone; `hullClear` sposta la posa finché lo scafo è in acqua libera; beacon a 10 m dal bordo, anello 8 m.
+- Camera: ruota per angolo attorno alla barca (`camSYaw`), più lontana/alta col taxi.
+- Passeggeri: salgono dalle porte di poppa abbassandosi (`Wp.crouch`, `Member.crouch/sitT`), passo che scende, braccia/testa.
+- UI: design system blu notte (`Ink.panel/banner/chip/ringBadge/coinPill/milestones`, `Gui.topBar/donePill/navItem`),
+  Pausa/Impostazioni/Online/Crediti/Personaggio/Mappa rifatte; Lavori = carte a tutta larghezza + pagina migliorie.
+- Migliorie: `Jobs.TAXI` a scaletta (6 motori, 6 comfort, 6 scafo) con foto Blender (`tools/blender/upgrades`,
+  workflow "Blender upgrades" → log base64 → `assets/upgrades/`). Effetti visibili: `MooredBoats.playerPaint` (6 slot sul
+  proprio scafo), parabordi, sedili bianchi, vetri a specchio. Mai visto su un telefono.
+
 # PASSAGGIO DI CONSEGNE: redesign completo della UI + taxi (aggiornato il 15 dicembre 2026, sera)
 
 > **Scusa, nella prima versione di questo file avevo capito male.** Il proprietario NON vuole solo qualche ritocco al
