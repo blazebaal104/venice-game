@@ -637,32 +637,28 @@ class HudView(ctx: Context) : View(ctx) {
         val c = ink.c
         c.save(); c.scale(scale, scale, width / 2f, y - 5 * s)
         if (e.speech) {
-            // a passenger speaking: white, sentence case, the system's speech-bubble emoji beside it (Noto Color Emoji,
-            // drawn with the default font: the game's condensed face has no colour glyphs), who it is above in small
-            val maxW = width * 0.56f
-            var sz = 15f
+            // a passenger speaking: exactly the boat's event words (heavy, stretched, the same pop), in white and in
+            // capitals, wrapped to two lines when long, with the speech emoji beside the first line
+            val txt = e.text.uppercase()
+            val maxW = width * 0.62f / 1.18f
+            val sz0 = 13.6f; var sz = sz0
             lines2.clear()
-            if (ink.width(e.text, sz, Theme.condensedBold) <= maxW) lines2.add(e.text)
+            if (ink.width(txt, sz, Theme.black, 0.06f) <= maxW) lines2.add(txt)
             else {
-                // two lines, split at the word nearest the middle; shrink until both fit
-                val words = e.text.split(' ')
+                val words = txt.split(' ')
                 var best = 1; var bd = Float.MAX_VALUE
-                for (i in 1 until words.size) { val l = ink.width(words.take(i).joinToString(" "), sz, Theme.condensedBold); val r = ink.width(words.drop(i).joinToString(" "), sz, Theme.condensedBold); if (abs(l - r) < bd) { bd = abs(l - r); best = i } }
+                for (i in 1 until words.size) { val l = ink.width(words.take(i).joinToString(" "), sz, Theme.black, 0.06f); val r = ink.width(words.drop(i).joinToString(" "), sz, Theme.black, 0.06f); if (abs(l - r) < bd) { bd = abs(l - r); best = i } }
                 lines2.add(words.take(best).joinToString(" ")); lines2.add(words.drop(best).joinToString(" "))
             }
-            while (sz > 10f && lines2.any { ink.width(it, sz, Theme.condensedBold) > maxW }) sz -= 0.5f
-            val lh = sz * 1.22f * s
-            val wMax = lines2.maxOf { ink.width(it, sz, Theme.condensedBold) }
-            val iconW = 26 * s
-            val x0 = width / 2f - (wMax + iconW) / 2 + iconW
-            val top = y - lh * (lines2.size - 1) / 2
-            emoji.textSize = 20 * s; emoji.alpha = (a * 255).toInt()
-            emoji.setShadowLayer(4 * s, 0f, 1 * s, Color.argb((a * 120).toInt(), 0, 0, 0))
-            c.drawText("\uD83D\uDCAC", x0 - iconW / 2 - 2 * s, top + 1 * s, emoji)
-            ink.text.setShadowLayer(6 * s, 0f, 2 * s, Color.argb((a * 200).toInt(), 0, 0, 0))
-            if (e.sub.isNotEmpty()) ink.label(e.sub.uppercase(), x0, top - lh * 0.95f, 8.5f, Color.argb((a * 230).toInt(), 255, 199, 44), spacing = 0.16f)
-            for ((i, l) in lines2.withIndex()) ink.label(l, x0, top + i * lh, sz, Color.argb((a * 255).toInt(), 255, 255, 255), face = Theme.condensedBold)
-            ink.text.clearShadowLayer()
+            while (sz > 10f && lines2.any { ink.width(it, sz, Theme.black, 0.06f) > maxW }) sz -= 0.5f
+            val lh = sz * 1.25f * s
+            val w0 = ink.width(lines2[0], sz, Theme.black, 0.06f) * 1.18f
+            ink.text.textScaleX = 1.18f
+            ink.text.setShadowLayer(6 * s, 0f, 2 * s, Color.argb((a * 190).toInt(), 0, 0, 0))
+            for ((i, l) in lines2.withIndex()) ink.label(l, width / 2f, y + i * lh, sz, Color.argb((a * 255).toInt(), 255, 255, 255), Paint.Align.CENTER, Theme.black, 0.06f)
+            ink.text.clearShadowLayer(); ink.text.textScaleX = 1f
+            emoji.textSize = sz * 1.35f * s; emoji.alpha = (a * 255).toInt()
+            c.drawText("\uD83D\uDCAC", width / 2f - w0 / 2 - 14 * s, y + 1 * s, emoji)
             c.restore(); return
         }
         ink.text.textScaleX = 1.18f                     // stretched a little horizontally

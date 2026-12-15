@@ -78,6 +78,13 @@ object Moorings {
     // gondola stations: San Marco / the Molo, Rialto
     private val gondolaZones = floatArrayOf(0f, 0f, 700f, -240f, 454f, 350f)
 
+    /** taxi call points (x, y, radius): no boat is moored within the radius (set once at start from taxi_points.txt) */
+    @Volatile var keepClear: FloatArray = FloatArray(0)
+    private fun clearOfCalls(x: Float, y: Float): Boolean {
+        val k = keepClear; var i = 0
+        while (i + 2 < k.size) { val dx = x - k[i]; val dy = y - k[i + 1]; if (dx * dx + dy * dy < k[i + 2] * k[i + 2]) return false; i += 3 }
+        return true
+    }
     fun place(t: TileData, cat: BoatCatalog): List<FloatArray> {
         val out = ArrayList<FloatArray>()
         if (cat.variants.isEmpty()) return out
@@ -124,7 +131,8 @@ object Moorings {
                 // 15 % fewer boats than before: some of the berths that would take one stay empty
                 if (rnd(seed, 11) < KEEP) {
                     // the boat's +Y side (fenders, lines) faces the quay: heading along the wall
-                    out.add(floatArrayOf(t.ox + cx, t.oy + cy, atan2(ty, tx), v.id.toFloat()))
+                    // never in front of a taxi call point: the taxi moors there (and used to sail through these)
+                    if (clearOfCalls(t.ox + cx, t.oy + cy)) out.add(floatArrayOf(t.ox + cx, t.oy + cy, atan2(ty, tx), v.id.toFloat()))
                     placed.add(floatArrayOf(cx, cy, atan2(ty, tx), v.len, v.beam))
                 }
                 u += v.len + 0.6f + rnd(seed, 5) * 2.5f

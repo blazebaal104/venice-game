@@ -118,6 +118,9 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         /** the open cockpit at the helm (tools/blender/boats/taxi_geo.py: XF 0.62 .. XW 1.95, floor 0.60) and the
          *  companion door in the cabin's front that leads down from it: the way in and out */
         const val COCKPIT_X = 1.25f; const val COCKPIT_Z = 0.60f; const val CABIN_DOOR_X = 0.62f
+        /** where people step aboard: the gap between the canvas over the helm (it ends at x 1.65) and the windscreen
+         *  (1.95), so nobody walks through the canopy */
+        const val BOARD_X = 1.8f
         /** at most this many people per ride: a quick boarding, not a queue */
         const val MAX_GROUP = 2
         const val HALF_BEAM = 1.28f
@@ -377,9 +380,9 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         // pontoon's deck is solid), the door at the point; the way in comes from a spot further out
         // where the quay bends or another pontoon is close, the berth slides along the edge (or a little out) until
         // the whole hull is in clear water
-        var off = HALF_BEAM + (if (p.kind == 1) 0.3f else 0.45f); var along = 3.3f
+        var off = HALF_BEAM + (if (p.kind == 1) 0.3f else 0.45f); var along = -BOARD_X     // the boarding gap at the point
         search@ for (out in floatArrayOf(0f, 0.6f, 1.3f)) for (sl in floatArrayOf(0f, -1.5f, 1.5f, -3f, 3f, -4.5f, 4.5f, -6f, 6f, -8f, 8f, -10f, 10f))
-            if (hullClear(p.x + p.nx * (off + out) + hx * (3.3f + sl), p.y + p.ny * (off + out) + hy * (3.3f + sl), hx, hy, p.nx, p.ny)) { off += out; along = 3.3f + sl; break@search }
+            if (hullClear(p.x + p.nx * (off + out) + hx * (-BOARD_X + sl), p.y + p.ny * (off + out) + hy * (-BOARD_X + sl), hx, hy, p.nx, p.ny)) { off += out; along = -BOARD_X + sl; break@search }
         tx = p.x + p.nx * off + hx * along; ty = p.y + p.ny * off + hy * along
         ax = p.x + p.nx * (off + 4.5f) + hx * along; ay = p.y + p.ny * (off + 4.5f) + hy * along
         sx = x; sy = y; sh = h
@@ -426,9 +429,11 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
             // to the edge, a step down into the open cockpit by the helm (where the taxi's real doors are), through
             // the companion door in the cabin's front, bent under its frame and the roof, and down into the seat
             m.route.add(Wp(false, p.x - p.nx * 0.4f, p.y - p.ny * 0.4f, QUAY, 1.5f, 0.1f))
-            m.route.add(Wp(true, COCKPIT_X, side * 0.95f, DECK + 0.15f, 1.0f, 0.05f, crouch = 0.2f))
-            m.route.add(Wp(true, COCKPIT_X - 0.1f, side * 0.25f, COCKPIT_Z, 0.9f, 0f, crouch = 0.25f))
-            m.route.add(Wp(true, CABIN_DOOR_X + 0.25f, 0f, COCKPIT_Z, 0.8f, 0f, crouch = 0.55f))
+            m.route.add(Wp(true, BOARD_X, side * 0.95f, DECK + 0.15f, 1.0f, 0.05f, crouch = 0.1f))
+            m.route.add(Wp(true, BOARD_X - 0.05f, side * 0.3f, COCKPIT_Z, 0.9f, 0f, crouch = 0.4f))
+            // under the canvas (1.86 m over the water, the cockpit floor 0.60): bent right down
+            m.route.add(Wp(true, COCKPIT_X, 0.1f * side, COCKPIT_Z, 0.7f, 0f, crouch = 1f))
+            m.route.add(Wp(true, CABIN_DOOR_X + 0.25f, 0f, COCKPIT_Z, 0.7f, 0f, crouch = 1f))
             m.route.add(Wp(true, CABIN_DOOR_X - 0.45f, 0f, SOLE, 0.7f, 0f, crouch = 1f))
             m.route.add(Wp(true, s[0] + 0.35f, s[1] * 0.3f, SOLE, 0.8f, 0f, crouch = 0.85f))
             m.route.add(Wp(true, s[0], s[1], SOLE, 0.7f, 0f, Anim.SIT, crouch = 0.6f))     // feet on the sole; seated, z is the seat
@@ -446,9 +451,10 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
             m.route.clear(); m.wait = 0.3f + i * 1.0f; m.gone = false
             m.route.add(Wp(true, s[0] + 0.35f, s[1] * 0.3f, SOLE, 0.8f, 0f, crouch = 0.85f))
             m.route.add(Wp(true, CABIN_DOOR_X - 0.45f, 0f, SOLE, 0.8f, 0f, crouch = 1f))
-            m.route.add(Wp(true, CABIN_DOOR_X + 0.25f, 0f, COCKPIT_Z, 0.7f, 0f, crouch = 0.55f))
-            m.route.add(Wp(true, COCKPIT_X - 0.1f, side * 0.25f, COCKPIT_Z, 0.9f, 0f, crouch = 0.2f))
-            m.route.add(Wp(true, COCKPIT_X, side * 0.95f, DECK + 0.15f, 0.9f, 0.05f, crouch = 0.15f))
+            m.route.add(Wp(true, CABIN_DOOR_X + 0.25f, 0f, COCKPIT_Z, 0.7f, 0f, crouch = 1f))
+            m.route.add(Wp(true, COCKPIT_X, 0.1f * side, COCKPIT_Z, 0.7f, 0f, crouch = 1f))
+            m.route.add(Wp(true, BOARD_X - 0.05f, side * 0.3f, COCKPIT_Z, 0.8f, 0f, crouch = 0.4f))
+            m.route.add(Wp(true, BOARD_X, side * 0.95f, DECK + 0.15f, 0.9f, 0.05f, crouch = 0.1f))
             m.route.add(Wp(false, p.x - p.nx * 0.5f, p.y - p.ny * 0.5f, QUAY, 1.2f))
             if (p.kind == 1 && !p.exitX.isNaN()) {
                 // along the pontoon to its gangway, and up it to the fondamenta

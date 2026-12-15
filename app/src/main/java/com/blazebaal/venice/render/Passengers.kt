@@ -118,7 +118,7 @@ class Passengers(private val ctx: Context) {
         // bent down: the pelvis lowered (knees bending, the feet stay on the floor), the back leaning forward, the
         // head bowed - under the cabin roof and through its doors. Eased by TaxiShift along each step.
         val cr = m.crouch.coerceIn(0f, 1f)
-        val crouchPelvis = pz * (1f - 0.36f * cr)
+        val crouchPelvis = pz * (1f - 0.5f * cr)
         when {
             sit -> {
                 // pelvis on the seat (0.46 m over the floor, in model units), thighs level, feet flat in front of the
@@ -147,7 +147,7 @@ class Passengers(private val ctx: Context) {
                 // the head: steady over the stride with a small counter-sway, glancing down at the step when ducking
                 yawH = sin(ph) * 0.06f + sin(time * 0.7f + m.seat) * 0.12f * (1f - cr)
                 pitchH = 0.05f + 0.35f * cr
-                lean = (if (pushing) 0.10f else 0.05f) + 0.65f * cr
+                lean = (if (pushing) 0.10f else 0.05f) + 0.85f * cr
             }
             m.anim == TaxiShift.Anim.PHOTO -> {
                 // the camera at the eye, the head back a little; the free weight on one foot

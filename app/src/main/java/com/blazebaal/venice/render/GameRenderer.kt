@@ -175,6 +175,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "San Marco, Rialto e i monumenti" to { loadLandmarks() },
         "I ponti" to { loadBridges() },
         "Gli imbarcaderi ACTV" to { loadStops() },
+        // the taxi's call points: no boat is ever moored in front of one (the taxi moors there)
+        "I punti dei taxi" to { try {
+            val pts = CallPoint.parse(ctx.assets.open("taxi_points.txt").bufferedReader().readLines())
+            Moorings.keepClear = FloatArray(pts.size * 3).also { k -> for ((i, q) in pts.withIndex()) { k[i * 3] = q.x; k[i * 3 + 1] = q.y; k[i * 3 + 2] = 17f } }
+        } catch (e: Exception) { android.util.Log.e("Venice", "taxi points", e) } },
         "Le barene" to { grassP = Program(Shaders.GRASS_VS, Shaders.GRASS_FS, "grass"); grass = MarshGrass(world) },
         "I gabbiani" to { try { gullP = Program(Shaders.GULL_VS, Shaders.GULL_FS, "gulls"); gulls = Gulls(world) } catch (e: Throwable) { android.util.Log.e("Venice", "gulls", e); gullP = null; gulls = null } },
         "La flotta ACTV" to {
@@ -1731,7 +1736,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f
         }
         for (e in evs) when (e) {
-            is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis(); com.blazebaal.venice.ui.Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0L, life = (2600L + e.text.length * 45L).coerceAtMost(5200L), speech = true) }
+            is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis(); com.blazebaal.venice.ui.Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0L, life = (3400L + e.text.length * 55L).coerceAtMost(6500L), speech = true) }
             is TaxiShift.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, "", cooldownMs = 0)
             is TaxiShift.Ev.Knock -> Events.post(if (e.half >= 3) "URTO FORTE: -1,5 STELLE" else if (e.half == 2) "URTO: -1 STELLA" else "URTO LIEVE", Events.WARN, "il cliente se ne accorge", cooldownMs = 800)
             is TaxiShift.Ev.Paid -> {
@@ -1739,7 +1744,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 GameState.taxiResult = "%.2f|%.2f|%.1f|%s|%s".format(java.util.Locale.ROOT, e.fare, e.tip, e.stars, e.method, e.line)
                 GameState.taxiResultAt = System.currentTimeMillis()
                 // the card at the top right shows the stars and the money; what the passenger says as they go is a line
-                if (e.line.isNotEmpty()) Events.post(e.line, android.graphics.Color.WHITE, sh.arch?.label ?: "Cliente", cooldownMs = 0L, life = 3600L, speech = true)
+                if (e.line.isNotEmpty()) Events.post(e.line, android.graphics.Color.WHITE, sh.arch?.label ?: "Cliente", cooldownMs = 0L, life = 4600L, speech = true)
             }
         }
         GameState.taxiPhase = when (sh.phase) { TaxiShift.Phase.TO_PICKUP -> 1; TaxiShift.Phase.MOOR_IN -> 2; TaxiShift.Phase.BOARD -> 3; TaxiShift.Phase.RIDE -> 4; TaxiShift.Phase.MOOR_OUT -> 5; TaxiShift.Phase.ALIGHT -> 6; TaxiShift.Phase.RESULT -> 7; else -> 0 }
