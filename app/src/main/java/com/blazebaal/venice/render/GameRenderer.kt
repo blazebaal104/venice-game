@@ -1682,7 +1682,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the boat is carried while mooring and held while the people get on or off
         sh.auto?.let { a ->
             boat.x = a.x; boat.y = a.y; boat.heading = a.h
-            boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f; boat.contact = 0
+            boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f
         }
         for (e in evs) when (e) {
             is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis() }
