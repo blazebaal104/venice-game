@@ -215,7 +215,7 @@ private fun Suite.define() {
             hairStyle = HairCatalogue.hair.size, beardStyle = HairCatalogue.beard.size, mustacheStyle = HairCatalogue.mustache.size,
             beardColour = 13, topStyle = ClothStyles.top.size - 1, topPattern = 3, bottomStyle = ClothStyles.bottom.size - 1,
             bottomPattern = 3, shoeStyle = ClothStyles.SHOE_NONE, shoeColour = 13,
-            topGarment = Wardrobe.top.size, bottomGarment = Wardrobe.bottom.size, shoeGarment = Wardrobe.shoes.size)
+            topGarment = Wardrobe.outfitTopIndex(Wardrobe.outfits[0]), bottomGarment = Wardrobe.bottom.size, shoeGarment = Wardrobe.shoes.size)
         val code = full.encode()
         check(code.length <= 120) { "look code is ${code.length} chars, over the 120 wire cap: $code" }
         check(Look.decode(code) == full) { "round trip changed the look: $code -> ${Look.decode(code)}" }
@@ -319,24 +319,21 @@ private fun Suite.define() {
         for (g in Wardrobe.all) check(File(assets, "characters/${g.asset}").isFile) { "garment ${g.asset} missing" }
         // every hair style is a distinct pick that reloads the model (build 176:
         // "only 3 hairs apply" — styles must at least all be selectable/distinct)
-        val base = Look("mhp_bruce"); val keys = HashSet<String>()
-        for (i in 1..HairCatalogue.hair.size) {
-            val l = base.copy(hairStyle = i)
-            check(keys.add(l.modelKey())) { "hair style $i would not reload the model" }
-            check(Look.decode(l.encode()) == l) { "hair style $i does not round-trip" }
-        }
-        // same for beard + moustache (r13), including own (-1) and none (0):
-        // every pick reloads, round-trips, and beard/moustache/hair picks never
-        // collide with each other in the model key
-        for (i in -1..HairCatalogue.beard.size) {
-            val l = base.copy(beardStyle = i)
-            check(keys.add(l.modelKey())) { "beard style $i would not reload the model" }
-            check(Look.decode(l.encode()) == l) { "beard style $i does not round-trip" }
-        }
-        for (i in -1..HairCatalogue.mustache.size) {
-            val l = base.copy(mustacheStyle = i)
-            check(keys.add(l.modelKey())) { "moustache style $i would not reload the model" }
-            check(Look.decode(l.encode()) == l) { "moustache style $i does not round-trip" }
+        // Etta's own parts are not in the catalogues, so every pick is a different model.
+        // Per role: own (-1), none (0) and every catalogue style reload and round-trip.
+        // (The old shared key set also demanded beard-own != moustache-own, which is the
+        // same base look twice; that assertion could never pass.)
+        val base = Look("mhp_etta")
+        for ((role, size, pick) in listOf(
+            Triple("hair", HairCatalogue.hair.size) { i: Int -> base.copy(hairStyle = i) },
+            Triple("beard", HairCatalogue.beard.size) { i: Int -> base.copy(beardStyle = i) },
+            Triple("moustache", HairCatalogue.mustache.size) { i: Int -> base.copy(mustacheStyle = i) })) {
+            val keys = HashSet<String>()
+            for (i in -1..size) {
+                val l = pick(i)
+                check(keys.add(l.modelKey())) { "$role style $i would not reload the model" }
+                check(Look.decode(l.encode()) == l) { "$role style $i does not round-trip" }
+            }
         }
         // beard colour is a tint, not a reload; follow-hair (-1) round-trips too
         check(base.copy(beardColour = 3).modelKey() == base.modelKey()) { "beard colour would reload the model" }
@@ -346,6 +343,132 @@ private fun Suite.define() {
         val parts = HairCatalogue.beard + HairCatalogue.mustache
         check(parts.map { it.tex }.toSet().size == parts.size) { "duplicate beard/moustache part" }
         "${HairCatalogue.hair.size} hair, ${HairCatalogue.beard.size} beard, ${HairCatalogue.mustache.size} moustache, ${Wardrobe.all.size} garments"
+    }
+
+    test("model key only moves for geometry: colours, patterns and shader styles never reload") {
+        val base = Look("mhp_celeste")
+        // per-frame tints/cuts: no reload (colour without reload, r14)
+        for (l in listOf(base.copy(top = 3), base.copy(bottom = 5), base.copy(shoeColour = 2),
+            base.copy(hair = 4), base.copy(beardColour = 4), base.copy(eyes = 1), base.copy(skin = 0.5f),
+            base.copy(topStyle = 3), base.copy(topPattern = 2), base.copy(bottomPattern = 1),
+            base.copy(height = 1.05f), base.copy(build = 0.5f), base.copy(faceMix = 0.5f)))
+            check(l.modelKey() == base.modelKey()) { "a tint/cut change would reload the model: $l" }
+        // bottom styles are shader cuts except the generated skirt (4)
+        for (s in 0..3) check(base.copy(bottomStyle = s).modelKey() == base.modelKey()) { "bottomStyle $s reloads" }
+        check(base.copy(bottomStyle = 4).modelKey() != base.modelKey()) { "the skirt would not load" }
+        // a garment covering the slot makes the procedural geometry irrelevant
+        val jeans = Wardrobe.bottom.indexOfFirst { it.id == "fab_jeans" } + 1
+        check(base.copy(bottomGarment = jeans, bottomStyle = 4).modelKey() ==
+            base.copy(bottomGarment = jeans, bottomStyle = 0).modelKey()) { "skirt style reloads under jeans" }
+        val boots = Wardrobe.shoes.indexOfFirst { it.id == "fab_boots" } + 1
+        check(base.copy(shoeGarment = boots, shoeStyle = 0).modelKey() ==
+            base.copy(shoeGarment = boots, shoeStyle = 3).modelKey()) { "shoe style reloads under boots" }
+        check(base.copy(shoeStyle = 0).modelKey() != base.copy(shoeStyle = 2).modelKey()) { "generated shoes would not load" }
+        // picking the preset's own catalogue part is "Del modello", not a reload
+        val bruceHair = HairCatalogue.hair.indexOfFirst { it.donor == "mhp_bruce" } + 1
+        check(Look("mhp_bruce", hairStyle = bruceHair).modelKey() == Look("mhp_bruce").modelKey()) { "own hair reloads" }
+        val bruceBeard = HairCatalogue.beard.indexOfFirst { it.donor == "mhp_bruce" } + 1
+        check(Look("mhp_bruce", beardStyle = bruceBeard).modelKey() == Look("mhp_bruce").modelKey()) { "own beard reloads" }
+        // outfit piece mixing: jacket + jeans, then jeans alone, are three different models
+        val outfit = Wardrobe.outfits[0]
+        val full = base.copy(topGarment = Wardrobe.outfitTopIndex(outfit), bottomGarment = Wardrobe.outfitBottomIndex(outfit))
+        val mixed = full.copy(bottomGarment = jeans)
+        check(full.modelKey() != mixed.modelKey() && mixed.modelKey() != base.copy(bottomGarment = jeans).modelKey()) {
+            "outfit mixing would not reload" }
+        "geometry-only key ok"
+    }
+    test("truncated and stale look codes degrade piece by piece, never reset the person") {
+        val cut = Look.decode("L2.mhp_bruce.500.2")
+        check(cut.preset == "mhp_bruce" && cut.skin == 0.5f && cut.hair == 2 && cut.height == 1f) { "truncated code: $cut" }
+        check(Look.decode("L2.mhp_bruce").skin == -1f) { "missing skin is not the model's own" }
+        check(Look.decode("L2.mhp_bruce.-500.-1.-1.-1.-1.1000.0...0").skin == -1f) { "negative skin not normalised" }
+        // a garment hidden since the save falls back to the style in that slot (no tile, no broken wear)
+        val hiddenTop = Wardrobe.top.indexOfFirst { it.hidden } + 1
+        val stale = Look("mhp_celeste", topGarment = hiddenTop)
+        check(Look.decode(stale.encode()).topGarment == 0) { "hidden garment still worn from an old code" }
+        val visibleTop = Wardrobe.top.indexOfFirst { !it.hidden && it.slot == "top" } + 1
+        check(Look.decode(Look("mhp_celeste", topGarment = visibleTop).encode()).topGarment == visibleTop) {
+            "visible garment lost in decoding" }
+        "degrades ok"
+    }
+    test("random people wear the visible wardrobe and roll no phantom face blend") {
+        val r = java.util.Random(7)
+        var garments = 0; var outfits = 0; var mh = 0
+        repeat(2000) {
+            val l = Look.random(r)
+            check(Look.decode(l.encode()) == l) { "random look does not round-trip: ${l.encode()}" }
+            if (l.p.canClothes) {
+                mh++
+                for ((v, slot) in listOf(l.topGarment to Wardrobe.top, l.bottomGarment to Wardrobe.bottom, l.shoeGarment to Wardrobe.shoes))
+                    check(v == 0 || !slot[v - 1].hidden) { "random wears a hidden garment: $l" }
+                if (l.topGarment > 0 || l.bottomGarment > 0 || l.shoeGarment > 0) garments++
+                if (Wardrobe.top.getOrNull(l.topGarment - 1)?.slot == "outfit") {
+                    outfits++
+                    check(Wardrobe.bottom.getOrNull(l.bottomGarment - 1)?.slot == "outfit") { "half an outfit: $l" }
+                }
+            } else {
+                check(l.topGarment == 0 && l.bottomGarment == 0 && l.shoeGarment == 0 && l.top == -1 && l.shoeColour == -1) {
+                    "random Classico model got MetaHuman clothes: $l" }
+            }
+            check(l.faceA.isEmpty() && l.faceB.isEmpty() && l.faceWeights().isEmpty()) { "phantom face blend: $l" }
+        }
+        check(garments > mh / 3) { "CASUALE almost never wears a garment ($garments of $mh)" }
+        check(outfits > 0) { "CASUALE never wears a whole outfit" }
+        "$garments garment looks, $outfits outfits of $mh MetaHumans"
+    }
+    test("every selector tile has a picture, and no two tiles in a grid share one") {
+        val thumbs = File(assets, "characters/thumbs")
+        fun thumb(id: String): File {
+            val f = listOf("webp", "jpg").map { File(thumbs, "$id.$it") }.firstOrNull { it.isFile }
+            return f ?: throw Failed("no thumbnail for tile $id")
+        }
+        fun hash(f: File) = java.security.MessageDigest.getInstance("MD5").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        fun grid(name: String, ids: List<String>) {
+            val hashes = ids.map { hash(thumb(it)) }
+            check(hashes.toSet().size == hashes.size) {
+                "$name grid has duplicate pictures: ${ids.filterIndexed { i, _ -> hashes.count { it == hashes[i] } > 1 }}" }
+        }
+        check(Presets.all.map { it.id }.toSet().size == Presets.all.size) { "duplicate preset id" }
+        for (p in Presets.all) check(File(assets, "characters/${p.id}.chr").isFile) { "preset ${p.id} has no .chr" }
+        grid("MODELLO", Presets.all.map { it.id })
+        grid("CAPELLI", HairCatalogue.hair.map { "hair_" + it.tex.removeSuffix(".png") })
+        grid("BARBA", HairCatalogue.beard.map { "beard_" + it.tex.removeSuffix(".png") })
+        grid("BAFFI", HairCatalogue.mustache.map { "mustache_" + it.tex.removeSuffix(".png") })
+        // MAGLIA / PANTALONI / SCARPE: visible garments (pure slots) + the STILE tiles,
+        // all pictures distinct within the grid the player actually sees
+        fun slot(name: String, garments: List<Garment>, kind: String, stylePrefix: String, styles: List<String>) {
+            val visible = garments.filter { !it.hidden && it.slot == kind }
+            check(visible.isNotEmpty()) { "$name grid has no garments" }
+            grid(name, visible.map { it.id } + styles.indices.map { stylePrefix + it })
+        }
+        slot("MAGLIA", Wardrobe.top, "top", "style_top_", ClothStyles.top)
+        slot("PANTALONI", Wardrobe.bottom, "bottom", "style_bottom_", ClothStyles.bottom)
+        slot("SCARPE", Wardrobe.shoes, "shoes", "style_shoes_", ClothStyles.shoes)
+        grid("OUTFIT COMPLETI", Wardrobe.outfits.map { it.id })
+        // catalogue sizes the creator promises (Bhoom r12/r13)
+        check(HairCatalogue.hair.size == 24 && HairCatalogue.beard.size == 6 && HairCatalogue.mustache.size == 8) {
+            "hair/beard/moustache counts moved: ${HairCatalogue.hair.size}/${HairCatalogue.beard.size}/${HairCatalogue.mustache.size}" }
+        "all tiles pictured, grids distinct"
+    }
+    test("no preset carries face morphs yet, so VOLTO stays honestly hidden") {
+        // if a future bake adds morphs, flip Preset.morphs for those presets and
+        // this test is the reminder that the tab, random and faceWeights wake up together
+        check(Presets.all.none { it.canFace }) { "a preset claims face morphs: check its .chr really has them" }
+        check(Look("mhp_ada", faceA = "mhp_bo", faceB = "mhp_ada", faceMix = 0.5f).faceWeights().isEmpty()) {
+            "face weights apply without morphs" }
+        "VOLTO hidden until morphs are baked"
+    }
+    test("load gate: queued value is the latest, reset during a load starts clean") {
+        val g = LoadGate<String>()
+        check(g.want("a", "a1")) { "first should start" }
+        check(!g.want("b", "b1")) { "b queues" }
+        check(!g.want("b", "b2")) { "same key, newer value (colours moved) replaces the queued one" }
+        check(g.finished(true)?.second == "b2") { "stale queued value loaded" }
+        check(g.want("b", "b2")) { "queued look starts" }
+        g.reset()   // page closed / context dropped mid-load: the caller cancels the future
+        check(g.want("b", "b2")) { "after reset the same look must load again, not read as shown" }
+        check(g.finished(true) == null && !g.want("b", "b2")) { "shown look reloads" }
+        "ok"
     }
 
 }
