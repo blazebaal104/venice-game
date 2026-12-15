@@ -10,7 +10,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import com.blazebaal.venice.core.Boat
-import com.blazebaal.venice.core.Jobs
+import com.blazebaal.venice.jobs.Jobs
 import com.blazebaal.venice.core.Places
 import com.blazebaal.venice.live.Weather
 import java.util.Calendar

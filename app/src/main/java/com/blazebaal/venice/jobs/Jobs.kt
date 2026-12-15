@@ -5,7 +5,7 @@
 // Taxi upgrades: three tracks of 12 levels. A level costs the track's base price x 1.25 for every level already
 // bought (rounded to 5 EUR): a whole track is about 6 500 EUR for the engine, and a taxi with everything about 17 000
 // EUR - some 600 good rides. A better taxi is paid better: +2 % on every fare per level bought (up to +72 %).
-package com.blazebaal.venice.core
+package com.blazebaal.venice.jobs
 
 import android.content.Context
 import kotlin.math.*
