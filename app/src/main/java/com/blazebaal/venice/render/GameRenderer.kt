@@ -71,7 +71,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var fpsAcc = 0f; private var fpsN = 0
     private var frameEma = 1f / 60f; private var badT = 0f; private var goodT = 0f; private var lastDrop = -100f
     private var camX = 0f; private var camY = 0f; private var camZ = 3f
-    private var camYawOff = 0f; private var camPitch = 0.2f; private var camDist = 8f; private var camFov = 56f
+    private var camSYaw = 0f; private var camYawOff = 0f; private var camPitch = 0.2f; private var camDist = 8f; private var camFov = 56f
     private var distance = 0.0
 
     // lighting (linear HDR): Venetian late-afternoon sun from the south-west
@@ -1034,7 +1034,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         restoreBoat()
         // the camera straight to its place behind the boat (it must not glide across the city from the wreck)
         camX = boat.x - cos(boat.heading) * 8f; camY = boat.y - sin(boat.heading) * 8f; camZ = 3.2f
-        camSX = camX; camSY = camY; camSZ = camZ; camArm = 1f; camLift = 0f; camYawOff = 0f
+        camSX = camX; camSY = camY; camSZ = camZ; camSYaw = boat.heading; camArm = 1f; camLift = 0f; camYawOff = 0f
         propX = Float.NaN
         GameState.wasted = 0f; GameState.black = 1f
         respawnHold = 4f
@@ -2067,7 +2067,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val sp = (boat.speedKmh() / 140f).coerceIn(0f, 1f)
         val spS = sp * sp * (3f - 2f * sp)
         val mode = Controls.cameraMode
-        val wantDist = when (mode) { 1 -> (15f + 3f * spS) * Boat.CAM_K; 2 -> 0f; else -> (7.2f + 1.8f * spS) * Boat.CAM_K }
+        // the taxi is twice the runabout's length (10.2 m): from the same distance it filled the screen
+        val big = if (taxiMode) 1.55f else 1f
+        val wantDist = when (mode) { 1 -> (15f + 3f * spS) * Boat.CAM_K * big; 2 -> 0f; else -> (7.2f + 1.8f * spS) * Boat.CAM_K * big }
         val wantFov = when (mode) { 2 -> 70f + 12f * spS; else -> 56f + 26f * spS }
         camDist += (wantDist - camDist) * (1f - exp(-dt * 1.6f))
         camFov += (wantFov - camFov) * (1f - exp(-dt * 1.6f))
@@ -2081,18 +2083,23 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             view = Mat4.lookAt(camX, camY, camZ, camX + cos(yaw) * 10f, camY + sin(yaw) * 10f, camZ - 0.6f - camPitch * 4f + boat.pitch * 6f, 0f, 0f, 1f)
         } else {
             val pitch = (camPitch + (if (mode == 1) 0.25f else 0f) - spS * 0.11f).coerceIn(0.03f, 1.0f)
-            val tx = boat.x - cos(yaw) * camDist * cos(pitch); val ty = boat.y - sin(yaw) * camDist * cos(pitch)
-            val tz = 1.6f * Boat.CAM_K + camDist * sin(pitch) + boat.z * 0.6f
             val k = 1f - exp(-dt * (5f + 4f * spS))
             // the free (unobstructed) camera follows smoothly; the obstacles are applied after, so they never feed
-            // back into the smoothing (that was the shaking when near a wall)
-            if (camSX.isNaN() || hypot(camSX - boat.x, camSY - boat.y) > 80f) { camSX = camX; camSY = camY; camSZ = camZ }
-            camSX += (tx - camSX) * k; camSY += (ty - camSY) * k; camSZ += (tz - camSZ) * (1f - exp(-dt * 3f))
+            // back into the smoothing (that was the shaking when near a wall).
+            // It swings ROUND the boat: the angle is eased (the short way round, wrapped), never the position. Easing
+            // the position took the camera straight through the boat when it was swung to the bow, where the
+            // "boxed in" rescue kicked in and the view went mad.
+            if (camSX.isNaN() || hypot(camSX - boat.x, camSY - boat.y) > 80f) { camSX = camX; camSY = camY; camSZ = camZ; camSYaw = yaw }
+            camSYaw = LiveBoats.wrap(camSYaw + LiveBoats.wrap(yaw - camSYaw) * k)
+            val tx = boat.x - cos(camSYaw) * camDist * cos(pitch); val ty = boat.y - sin(camSYaw) * camDist * cos(pitch)
+            val tz = 1.6f * Boat.CAM_K * (if (taxiMode) 1.35f else 1f) + camDist * sin(pitch) + boat.z * 0.6f
+            val prevSX = camSX; val prevSY = camSY
+            camSX = tx; camSY = ty; camSZ += (tz - camSZ) * (1f - exp(-dt * 3f))
             val floor = Waves.height(camSX, camSY, boat.time, boat.waveAmp) + 0.6f
             // bridges: seen coming (where the camera will be in half a second), it eases over the deck or down under
             // the arch - whichever side of the bridge it is on - instead of cutting through it
             camBridgeT -= dt; if (camBridgeT <= 0f) camBridge = -1
-            val vx = (tx - camSX) * k / max(dt, 1e-3f); val vy = (ty - camSY) * k / max(dt, 1e-3f)
+            val vx = (camSX - prevSX) / max(dt, 1e-3f); val vy = (camSY - prevSY) / max(dt, 1e-3f)
             val zAhead = bridgeClear(camSX + vx * 0.5f, camSY + vy * 0.5f, camSZ, floor)
             val zHere = bridgeClear(camSX, camSY, camSZ + camLift, floor)
             val wantLift = (if (zHere != camSZ + camLift) zHere else zAhead) - camSZ
