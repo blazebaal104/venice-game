@@ -75,7 +75,7 @@ class HudView(ctx: Context) : View(ctx) {
     private fun leftArrow() = RectF(margin + 4 * s, height - margin - 72 * s, margin + 76 * s, height - margin)
     private fun rightArrow() = RectF(margin + 88 * s, height - margin - 72 * s, margin + 160 * s, height - margin)
     /** ORMEGGIA, bottom centre, while a taxi call or drop-off is in reach */
-    private fun moorRect(): RectF { val w = 190 * s; val h = 58 * s; return RectF(width / 2f - w / 2, height - margin - h - 14 * s, width / 2f + w / 2, height - margin - 14 * s) }
+    private fun moorRect(): RectF { val w = 96 * s; val h = 36 * s; return RectF(width / 2f - w / 2, height - margin - h - 14 * s, width / 2f + w / 2, height - margin - 14 * s) }
     private val taxiYellow = Color.rgb(255, 199, 44)
     private fun drawTaxiHud() {
         if (!GameState.taxiOn) return
@@ -106,27 +106,12 @@ class HudView(ctx: Context) : View(ctx) {
         if (ph == 1 || ph == 4) {
             if (GameState.moorCan) {
                 val b = moorRect(); ink.glass(b, 18 * s, taxiYellow)
-                ink.label("ORMEGGIA", b.centerX(), b.centerY() + 6 * s, 20f, Color.rgb(30, 22, 4), Paint.Align.CENTER, Theme.black, 0.1f)
+                ink.label("ORMEGGIA", b.centerX(), b.centerY() + 4 * s, 12f, Color.rgb(30, 22, 4), Paint.Align.CENTER, Theme.black, 0.1f)
             } else if (GameState.moorHint.isNotEmpty() && GameState.moorHint != "Avvicinati al punto" && GameState.moorHint != "Avvicinati alla destinazione") {
                 ink.label(GameState.moorHint.uppercase(), width / 2f, height - margin - 30 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f)
             }
         }
-        // what the passengers say (6 s)
-        val age = System.currentTimeMillis() - GameState.taxiSayAt
-        if (GameState.taxiSay.isNotEmpty() && age < 7000L) {
-            val a = (1f - ((age - 5800f) / 1200f).coerceIn(0f, 1f))
-            val txt = GameState.taxiSay
-            val bw = min(width - 2 * margin, 380 * s); val bh = 58 * s
-            val b = RectF(width / 2f - bw / 2, height - margin - 96 * s - bh, width / 2f + bw / 2, height - margin - 96 * s)
-            ink.glass(b, 16 * s)
-            ink.label(GameState.taxiSayWho.uppercase(), b.left + 14 * s, b.top + 17 * s, 9.5f, taxiYellow.let { Color.argb((a * 255).toInt(), Color.red(it), Color.green(it), Color.blue(it)) }, spacing = 0.12f)
-            // wrapped on two lines at most
-            val words = txt.split(' '); var l1 = ""; var l2 = ""
-            for (wd in words) { if ((l1 + " " + wd).length <= 44 && l2.isEmpty()) l1 = (l1 + " " + wd).trim() else l2 = (l2 + " " + wd).trim() }
-            val col = Color.argb((a * 255).toInt(), 255, 255, 255)
-            ink.label(l1, b.left + 14 * s, b.top + 37 * s, 13.5f, col)
-            if (l2.isNotEmpty()) ink.label(l2, b.left + 14 * s, b.top + 54 * s, 13.5f, col)
-        }
+        // what the passengers say is a white pop-up line with a speech emoji (ui/Events, posted by GameRenderer)
         // the result of the ride (10 s)
         val ra = System.currentTimeMillis() - GameState.taxiResultAt
         if (GameState.taxiResult.isNotEmpty() && ra < 9000L) {
@@ -582,7 +567,7 @@ class HudView(ctx: Context) : View(ctx) {
             // pops in from small to big (ease-out with a slight overshoot), then fades and shrinks a touch at the end
             val inK = (t / 240f).coerceIn(0f, 1f)
             val pop = 1f + 1.7f * (inK - 1f).let { it * it * it } + 0.7f * (inK - 1f).let { it * it }      // easeOutBack
-            val endK = ((t - (Events.LIFE_MS - 320f)) / 320f).coerceIn(0f, 1f)
+            val endK = ((t - (cur.life - 320f)) / 320f).coerceIn(0f, 1f)
             val scale = (0.45f + 0.55f * pop) * (1f - 0.08f * endK)
             val alpha = min(1f, t / 120f) * (1f - endK) * (if (out != null) 0.4f + 0.6f * ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f) else 1f)
             eventText(cur, y, scale, alpha)

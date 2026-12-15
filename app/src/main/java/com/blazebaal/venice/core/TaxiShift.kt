@@ -63,7 +63,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     class Auto(val x: Float, val y: Float, val h: Float)
 
     companion object {
-        const val REACH = 26f          // m from the area's middle (the beacon's ring) at which ORMEGGIA appears
+        const val REACH = 13f          // m from the area's middle (the beacon's ring) at which ORMEGGIA appears
         const val MOOR_V = 6f          // m/s: not faster than this to moor
         const val SOLE = 0.25f; const val DECK = 0.8f; const val QUAY = 1.1f
         /** seats: the benches along both sides of the cabin (boat frame) */
@@ -239,9 +239,9 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
                 val d = dropoff ?: return ev
                 hint = moorHint(x, y, v, d)
                 // knocks: by how hard, and how touchy these people are
-                if (impact > 1.2f && knockCool <= 0f) {
+                if (impact > 4f && knockCool <= 0f) {   // only a serious knock (the damage model's heavy hit), not a graze
                     knockCool = 1.5f
-                    val half = if (impact > 6f) 3 else if (impact > 3f) 2 else 1
+                    val half = if (impact > 9f) 3 else if (impact > 6f) 2 else 1
                     val cost = half * 0.5f * arch!!.touchy * (if (half == 1) 0.4f else 1f)
                     penalties += cost; ev.add(Ev.Knock(half))
                     ev.add(Ev.Say(arch!!.label, TaxiTalk.line(arch!!.bump, rnd)))

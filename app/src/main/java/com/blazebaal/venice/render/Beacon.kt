@@ -8,7 +8,7 @@ import kotlin.math.*
 
 class Beacon {
     companion object {
-        const val RADIUS = 26f           // the area: where ORMEGGIA is on offer (core/TaxiShift.REACH)
+        const val RADIUS = 13f           // the area: where ORMEGGIA is on offer (core/TaxiShift.REACH)
         const val HEIGHT = 260f
         private const val VS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aUv;

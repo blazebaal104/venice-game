@@ -1725,7 +1725,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f
         }
         for (e in evs) when (e) {
-            is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis() }
+            is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis(); com.blazebaal.venice.ui.Events.post("\uD83D\uDCAC  " + e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0L, life = 3600L) }
             is TaxiShift.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, "", cooldownMs = 0)
             is TaxiShift.Ev.Knock -> Events.post(if (e.half >= 3) "URTO FORTE: -1,5 STELLE" else if (e.half == 2) "URTO: -1 STELLA" else "URTO LIEVE", Events.WARN, "il cliente se ne accorge", cooldownMs = 800)
             is TaxiShift.Ev.Paid -> {

@@ -511,7 +511,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 1 -> open(Screen.MAP)
                 2 -> open(Screen.SETTINGS)
                 3 -> { Controls.requestRespawn = true; open(Screen.NONE) }
-                4 -> teleportOpen = !teleportOpen
+                4 -> if (GameState.taxiOn) Events.post("NIENTE TELETRASPORTO IN TURNO", Events.WARN) else teleportOpen = !teleportOpen
                 5 -> { scrollY = 0f; open(Screen.ONLINE) }
                 6 -> open(Screen.MENU)
             }
