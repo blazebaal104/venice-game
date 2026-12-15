@@ -98,6 +98,8 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     private var sx = 0f; private var sy = 0f; private var sh = 0f; private var ax = 0f; private var ay = 0f
     private var tx = 0f; private var ty = 0f; private var th = 0f
     private var side = 1f
+    /** which side of the boat the quay is on (+1 port, -1 starboard) */
+    val ropeSide get() = side
     private var penalties = 0f; private var wildT = 0f; private var knockCool = 0f; private var chatT = 0f
     private var allowed = 0f; private var distance = 0f
     private var lastPoint: CallPoint? = null

@@ -1722,6 +1722,44 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         TaxiRig.stage(TaxiRig.stageOf()).draw()
         TaxiRig.roofSign().draw()
         if (!reflection) for (it in passengers.items) { generic.mat4("uModel", it.model); it.mesh.draw() }
+        if (!reflection) drawRope(mb.playerModel)
+    }
+    private val ropeBox by lazy { Boxes().box(0.5f, 0f, 0f, 1f, 1f, 1f, 0.62f, 0.5f, 0.32f).mesh() }
+    private val ropeM = FloatArray(16)
+    /** the mooring line: thrown from the boat's stern cleat over the bricola (or the bollard on the quay), then taut with a sag */
+    private fun drawRope(bm: FloatArray) {
+        val sh = shift ?: return
+        if (!sh.ropeOn || sh.ropeT <= 0.01f) return
+        val sd = sh.ropeSide
+        // the cleat, boat frame -> world
+        val lx = -3.6f; val ly = sd * 1.15f; val lz = 0.95f
+        val ax = bm[0] * lx + bm[4] * ly + bm[8] * lz + bm[12]; val ay = bm[1] * lx + bm[5] * ly + bm[9] * lz + bm[13]; val az = bm[2] * lx + bm[6] * ly + bm[10] * lz + bm[14]
+        val t = sh.ropeT
+        val bx = sh.ropeX; val by = sh.ropeY; val bz = sh.ropeZ
+        val n = 10
+        var px = ax; var py = ay; var pz = az
+        for (i in 1..n) {
+            val u = i.toFloat() / n * t
+            val qx = ax + (bx - ax) * u; val qy = ay + (by - ay) * u
+            // the arc of the throw, settling into the sag of a rope under its own weight
+            val arc = sin(PI.toFloat() * u) * (if (t < 1f) 1.6f * (1f - t) + 0.25f else 0.25f)
+            val qz = az + (bz - az) * u + arc - 0.12f * sin(PI.toFloat() * i.toFloat() / n) * t
+            var dx = qx - px; var dy = qy - py; var dz = qz - pz
+            val l = sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-4f) continue
+            dx /= l; dy /= l; dz /= l
+            // y axis perpendicular to the segment (about the up direction), z axis completing the frame, both 4 cm thick
+            var ex = -dy; var ey = dx; var ez = 0f; val el = sqrt(ex * ex + ey * ey)
+            if (el < 1e-3f) { ex = 1f; ey = 0f } else { ex /= el; ey /= el }
+            val fx = dy * ez - dz * ey; val fy = dz * ex - dx * ez; val fz = dx * ey - dy * ex
+            val th = 0.035f
+            ropeM.fill(0f)
+            ropeM[0] = dx * l; ropeM[1] = dy * l; ropeM[2] = dz * l
+            ropeM[4] = ex * th; ropeM[5] = ey * th; ropeM[6] = ez * th
+            ropeM[8] = fx * th; ropeM[9] = fy * th; ropeM[10] = fz * th
+            ropeM[12] = px; ropeM[13] = py; ropeM[14] = pz; ropeM[15] = 1f
+            generic.mat4("uModel", ropeM); ropeBox.draw()
+            px = qx; py = qy; pz = qz
+        }
     }
     private val tintP by lazy { try { Program(Shaders.TINT_VS, Shaders.TINT_FS, "tint") } catch (e: Throwable) { null } }
     /** after the people are drawn: the darkened glass (blended over them) */
@@ -2724,7 +2762,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             n.status.startsWith("connecting") -> "Mi collego..."
             else -> "Non raggiungibile, riprovo (${n.status.removePrefix("offline: ").take(40)})"
         }
-        n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else 0)
+        n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else if (taxiMode) -(1 + TaxiRig.stageOf()) else 0)
         if (!n.online) { remotes.clear(); npcBoats?.paused = false; GameState.players = emptyList(); if (::wake.isInitialized) wake.players = emptyList(); return }
         val rt = n.renderTime()
         n.players.sample(rt, remotes)
@@ -2804,7 +2842,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (n == null || !n.online || remotes.isEmpty() || driverBroken) { if (remoteDrivers.isNotEmpty()) { remoteDrivers.values.forEach { it.shutdown() }; remoteDrivers.clear() }; return }
         val looks = n.looks
         // who: within 60 m, in view, at most 4 (each is a few MB and a few thousand triangles)
-        val near = remotes.filter { (id, s) -> s[9] < 0.5f && looks[id] != null && hypot(s[0] - camX, s[1] - camY) < 60f }
+        val near = remotes.filter { (id, s) -> s[9] < 0.5f && s[9] > -0.5f && looks[id] != null && hypot(s[0] - camX, s[1] - camY) < 60f }
             .sortedBy { (_, s) -> hypot(s[0] - camX, s[1] - camY) }.take(4)
         val keep = near.map { it.first }.toSet()
         val gone = remoteDrivers.keys.filter { it !in keep }
@@ -2831,6 +2869,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for ((_, s) in remotes) {
             if (s[9] > 0.5f) continue                               // wrecked: nothing to draw for now
             if (hypot(s[0] - camX, s[1] - camY) > drawDist || !sphereVisible(s[0], s[1], 1f, 6f)) continue
+            if (s[9] < -0.5f) {
+                // another player on a taxi shift: the hull, and the fit-out they have paid for
+                val mb = moored ?: continue
+                mb.drawPlayer(generic, s[0], s[1], s[3], s[6], boat.time, boat.waveAmp)
+                generic.mat4("uModel", mb.playerModel); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
+                TaxiRig.stage((-s[9] - 1f).roundToInt().coerceIn(0, 4)).draw(); TaxiRig.roofSign().draw()
+                continue
+            }
             remoteMatrix(s, remoteModel)
             generic.mat4("uModel", remoteModel)
             glUniform4f(generic.loc("uTilt"), -0.08f, 0.55f, -0.05f + s[7] * 0.4f, 1f)
@@ -2853,26 +2899,28 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var glowMesh: DynMesh? = null
     /** navigation lights on every boat under way after dark (render/NavLights), one additive draw */
     private fun drawNavLights(vp: FloatArray) {
-        if (!com.blazebaal.venice.ui.Settings.navLights) return
-        val k = ((DayCycle.night - 0.25f) / 0.5f).coerceIn(0f, 1f).let { if (com.blazebaal.venice.ui.Settings.dayNight == 1) 0f else it }
-        if (k <= 0f) return
+        val lightsOn = com.blazebaal.venice.ui.Settings.navLights
+        val k = if (!lightsOn) 0f else ((DayCycle.night - 0.25f) / 0.5f).coerceIn(0f, 1f).let { if (com.blazebaal.venice.ui.Settings.dayNight == 1) 0f else it }
+        if (k <= 0f && !taxiMode && remotes.none { it.second[9] < -0.5f }) return
         if (glowP == null) { glowP = try { Program(Shaders.GLOW_VS, Shaders.GLOW_FS, "glow") } catch (e: Throwable) { null }; glowMesh = DynMesh(NavLights.F, intArrayOf(3, 2, 3, 1), NavLights.MAX * NavLights.F) }
         val p = glowP ?: return; val mesh = glowMesh ?: return
         nav.begin(camX, camY)
         val cat = moored?.catalog
         // the NPC boats and the other players
-        for (i in npcPoses.indices) {
+        if (k > 0f) for (i in npcPoses.indices) {
             val q = npcPoses[i]
             if (hypot(q[0] - camX, q[1] - camY) > drawDist) continue
             val base = cat?.variants?.getOrNull(q[3].toInt())?.base ?: continue
             val (sideZ, whiteZ) = when (base) { "taxi" -> 1.25f to 2.0f; "mototopo" -> 1.4f to 2.6f; "barge" -> 2.4f to 2.9f; "gondola" -> 0.9f to 1.2f; "sandolo", "sciopon" -> 0.55f to 1.1f; else -> 0.8f to 1.4f }
             nav.boat(q[0], q[1], 0f, q[2], npcSizes[i][0], npcSizes[i][1] / 2, sideZ, whiteZ, k)
         }
-        for ((_, q) in remotes) if (q[9] < 0.5f) nav.hull(remoteMatrix(q), k)
+        if (k > 0f) for ((_, q) in remotes) if (q[9] < 0.5f && q[9] > -0.5f) nav.hull(remoteMatrix(q), k)
         // the vaporetti (masthead lights high up on the wheelhouse)
-        for (o in Obstacles.boats) if (hypot(o[0] - camX, o[1] - camY) < drawDist) nav.boat(o[0], o[1], 0f, o[2], o[3], o[4], 2.6f, 3.6f, k, true)
+        if (k > 0f) for (o in Obstacles.boats) if (hypot(o[0] - camX, o[1] - camY) < drawDist) nav.boat(o[0], o[1], 0f, o[2], o[3], o[4], 2.6f, 3.6f, k, true)
+        // taxis of ours, ours and the other players': yellow roof light, and from the second fit-out stage warm lamps inside
+        for ((_, q) in remotes) if (q[9] < -0.5f && hypot(q[0] - camX, q[1] - camY) < drawDist) taxiLights(q[0], q[1], q[3], (-q[9] - 1f).roundToInt(), k)
         // ours
-        if (!exploded) nav.ownBoat(boatModel(), k)
+        if (!exploded) { if (taxiMode) taxiLights(boat.x, boat.y, boat.heading, TaxiRig.stageOf(), k) else if (k > 0f) nav.ownBoat(boatModel(), k) }
         if (nav.n == 0) return
         mesh.upload(nav.data, nav.n * NavLights.F)
         glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(false)
@@ -2880,6 +2928,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         p.vec3("uCamR", lastView[0], lastView[4], lastView[8]); p.vec3("uCamU", lastView[1], lastView[5], lastView[9])
         mesh.draw(GL_TRIANGLES)
         glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    /** a taxi of ours: the side lights and the stern light as any boat's, a yellow all-round light on the roof sign
+     *  (always a little lit), and from stage 2 the warm lamps of the cabin */
+    private fun taxiLights(x: Float, y: Float, h: Float, stage: Int, k: Float) {
+        if (k > 0f) nav.boat(x, y, 0f, h, 4.9f, 1.28f, 1.25f, 1.8f, k)
+        val c = cos(h); val sn = sin(h)
+        fun w(lx: Float, ly: Float) = floatArrayOf(x + c * lx - sn * ly, y + sn * lx + c * ly)
+        val r = w(-1.3f, 0f); val ky = 0.35f + 0.65f * k
+        nav.light(r[0], r[1], 1.8f, 1.0f * ky, 0.72f * ky, 0.1f * ky, 0.13f)
+        if (stage >= 2) for (l in TaxiRig.lamps) { val q = w(l[0], l[1]); nav.light(q[0], q[1], l[2], 1.0f * (0.25f + 0.75f * k), 0.78f * (0.25f + 0.75f * k), 0.45f * (0.25f + 0.75f * k), 0.09f) }
     }
 
     /** pre-baked wakes (render/WakeDecals): every NPC boat, and the player's boat in Semplice with its water column */
