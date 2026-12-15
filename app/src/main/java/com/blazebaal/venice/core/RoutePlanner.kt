@@ -24,23 +24,38 @@ class RoutePlanner(private val world: WorldMap) {
         val straight = hypot(tx - sx, ty - sy)
         val a = plan(sx, sy, tx, ty, coarse, narrow = NARROW)
         if (a != null && length(a) < straight * 1.6f + 250f) return a
-        val b = plan(sx, sy, tx, ty, coarse, margin = min(straight * 1.1f + 700f, 2600f), narrow = NARROW)
+        // the wide search on a coarser grid (at most ~640 000 cells): the big canals it is for are wide anyway
+        val b = plan(sx, sy, tx, ty, max(coarse, 1.6f), margin = min(straight * 1.1f + 700f, 2600f), narrow = NARROW, maxCells = 800)
         return if (a == null) b else if (b == null) a else if (length(b) < length(a)) b else a
     }
 
     /** world-space polyline (x0, y0, x1, y1, ...) from (sx, sy) to (tx, ty), or null if unreachable */
     /** blocked: extra solid boxes (x, y, rotation, half length, half width) the route must keep out of, with a margin
      *  (vaporetto pontoons, piers): the NPC boats plan round them */
-    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList(), margin: Float = 550f, narrow: Float = 1f): FloatArray? {
+    // the search's arrays, kept between plans: a sat-nav replanning every few seconds no longer churns tens of MB of
+    // garbage through the heap while the city's tiles are being meshed (that was the OutOfMemoryError in the self-test)
+    private var cap = 0
+    private var bWater = BooleanArray(0); private var bClear = ShortArray(0); private var bQ = IntArray(0); private var bComp = ByteArray(0)
+    private var bG = FloatArray(0); private var bFrom = IntArray(0); private var bClosed = BooleanArray(0); private var bHk = IntArray(0); private var bHf = FloatArray(0)
+    private fun ensure(n: Int) {
+        if (n <= cap) return
+        cap = n
+        bWater = BooleanArray(n); bClear = ShortArray(n); bQ = IntArray(n); bComp = ByteArray(n)
+        bG = FloatArray(n); bFrom = IntArray(n); bClosed = BooleanArray(n); bHk = IntArray(n * 2); bHf = FloatArray(n * 2)
+    }
+
+    @Synchronized
+    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList(), margin: Float = 550f, narrow: Float = 1f, maxCells: Int = 1150): FloatArray? {
         val x0 = min(sx, tx) - margin; val y0 = min(sy, ty) - margin
         // long trips (the Lido, Murano...) don't fit a 5 m grid: the cell grows so start and goal are always on it
         val ext = max(max(sx, tx) - min(sx, tx), max(sy, ty) - min(sy, ty)) + 2 * margin
-        val cell = max(baseCell * coarse, ext / 1150f)
+        val cell = max(baseCell * coarse, ext / maxCells)
         val nx = (((max(sx, tx) + margin) - x0) / cell).toInt().coerceIn(8, 1200)
         val ny = (((max(sy, ty) + margin) - y0) / cell).toInt().coerceIn(8, 1200)
         val n = nx * ny
         // water mask
-        val water = BooleanArray(n)
+        ensure(n)
+        val water = bWater
         for (j in 0 until ny) for (i in 0 until nx) {
             val x = x0 + (i + 0.5f) * cell; val y = y0 + (j + 0.5f) * cell
             water[j * nx + i] = world.solid(x, y) < 0.35f && world.marsh(x, y) < 0.5f
@@ -55,8 +70,8 @@ class RoutePlanner(private val world: WorldMap) {
             }
         }
         // distance to the bank in cells (BFS from every land cell), capped
-        val clear = ShortArray(n) { if (water[it]) Short.MAX_VALUE else 0 }
-        val q = IntArray(n); var qh = 0; var qt = 0
+        val clear = bClear; for (k in 0 until n) clear[k] = if (water[k]) Short.MAX_VALUE else 0
+        val q = bQ; var qh = 0; var qt = 0
         for (k in 0 until n) if (!water[k]) q[qt++] = k
         while (qh < qt) {
             val k = q[qh++]; val d = clear[k] + 1
@@ -82,16 +97,17 @@ class RoutePlanner(private val world: WorldMap) {
         // the two ends must be in the same stretch of water: a pin by the Molo or a boat against a quay can snap to a
         // pocket of water the grid sees as closed (between a pier and the bank), and then there is no route at all.
         // The start moves out of a pocket into the open, the end onto the nearest cell the start can reach.
-        val comp = IntArray(n)
-        fun flood(from: Int, id: Int): Int {
+        val comp = bComp; java.util.Arrays.fill(comp, 0, n, 0.toByte())
+        fun flood(from: Int, idI: Int): Int {
+            val id = idI.toByte()
             var h = 0; var tl = 0; q[tl++] = from; comp[from] = id; var size = 0
             while (h < tl) {
                 val k = q[h++]; size++
                 val i = k % nx; val j = k / nx
-                if (i > 0 && water[k - 1] && comp[k - 1] == 0) { comp[k - 1] = id; q[tl++] = k - 1 }
-                if (i < nx - 1 && water[k + 1] && comp[k + 1] == 0) { comp[k + 1] = id; q[tl++] = k + 1 }
-                if (j > 0 && water[k - nx] && comp[k - nx] == 0) { comp[k - nx] = id; q[tl++] = k - nx }
-                if (j < ny - 1 && water[k + nx] && comp[k + nx] == 0) { comp[k + nx] = id; q[tl++] = k + nx }
+                if (i > 0 && water[k - 1] && comp[k - 1] == 0.toByte()) { comp[k - 1] = id; q[tl++] = k - 1 }
+                if (i < nx - 1 && water[k + 1] && comp[k + 1] == 0.toByte()) { comp[k + 1] = id; q[tl++] = k + 1 }
+                if (j > 0 && water[k - nx] && comp[k - nx] == 0.toByte()) { comp[k - nx] = id; q[tl++] = k - nx }
+                if (j < ny - 1 && water[k + nx] && comp[k + nx] == 0.toByte()) { comp[k + nx] = id; q[tl++] = k + nx }
             }
             return size
         }
@@ -112,7 +128,7 @@ class RoutePlanner(private val world: WorldMap) {
         var id = 1
         var size = flood(s, id)
         while (size < 300 && id < 6) {
-            val o = nearestIn(s) { comp[it] == 0 }      // water not yet seen: outside every pocket so far
+            val o = nearestIn(s) { comp[it] == 0.toByte() }      // water not yet seen: outside every pocket so far
             if (o < 0) break
             s = o; size = flood(s, ++id)
         }
@@ -121,10 +137,10 @@ class RoutePlanner(private val world: WorldMap) {
         if (t < 0) return null
         // cost of entering a cell: 1 in open water, rising in narrow canals, a lot right against the walls
         fun cost(k: Int): Float { val c = min(clear[k].toInt(), 40); return 1f + narrow * (2.6f / (0.6f + c) + (if (c <= 1) 1.5f else 0f)) }
-        val g = FloatArray(n) { Float.MAX_VALUE }; val from = IntArray(n) { -1 }
-        val closed = BooleanArray(n)
+        val g = bG; java.util.Arrays.fill(g, 0, n, Float.MAX_VALUE); val from = bFrom; java.util.Arrays.fill(from, 0, n, -1)
+        val closed = bClosed; java.util.Arrays.fill(closed, 0, n, false)
         // binary heap of (f, cell)
-        var hs = 0; val hk = IntArray(n * 2); val hf = FloatArray(hk.size)
+        var hs = 0; val hk = bHk; val hf = bHf
         fun push(k: Int, f: Float) {
             if (hs >= hk.size) return
             var i = hs++; hk[i] = k; hf[i] = f
