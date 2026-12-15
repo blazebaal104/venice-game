@@ -1593,7 +1593,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         generic.use(); common(generic, bvp, ident, -1000f, false)
         generic.vec3("uCam", -cos(camA) * camD, 0f, camZ0)
         // the paint and kit of the taxi, with no waves under it and no heading of the world
-        mb.drawPlayer(generic, 0f, 0f, yaw, 0f, menuT, 0.02f)
+        taxiLook(mb); mb.drawPlayer(generic, 0f, 0f, yaw, 0f, menuT, 0.02f)
         val pm = mb.playerModel
         generic.mat4("uModel", pm); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f); generic.f("uPaintOn", 0f)
         TaxiRig.stage(TaxiRig.stageOf()).draw(); TaxiRig.roofSign().draw()
@@ -1754,10 +1754,32 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private fun wrecked() = wreckT >= 0f
 
+    /** what the upgrades look like on the taxi (jobs/Jobs ladders -> MooredBoats.playerPaint): the drive leg under the
+     *  stern takes the engine's colour, the bottom paint and the varnish follow the hull, the sole turns to teak and
+     *  the windows go mirror-dark with the comfort */
+    private val engineCols = arrayOf(floatArrayOf(-1.7f, 0.03f, 0.03f, 0.03f), floatArrayOf(-1.8f, 0.13f, 0.14f, 0.15f), floatArrayOf(-1.85f, 0.14f, 0.24f, 0.5f),
+        floatArrayOf(-1.85f, 0.36f, 0.37f, 0.4f), floatArrayOf(-1.9f, 0.62f, 0.63f, 0.66f), floatArrayOf(-1.93f, 0.86f, 0.87f, 0.9f))
+    private val bottomCols = arrayOf(floatArrayOf(-1.65f, 0.9f, 0.9f, 0.87f), floatArrayOf(-1.65f, 0.9f, 0.9f, 0.87f), floatArrayOf(-1.7f, 0.62f, 0.64f, 0.68f),
+        floatArrayOf(-1.7f, 0.08f, 0.12f, 0.26f), floatArrayOf(-1.9f, 0.66f, 0.33f, 0.15f), floatArrayOf(-1.95f, 0.76f, 0.4f, 0.19f))
+    private fun taxiLook(mb: MooredBoats) {
+        val p = mb.playerPaint
+        fun set(slot: Int, q: FloatArray) { for (k in 0..3) p[slot * 4 + k] = q[k] }
+        set(4, engineCols[Jobs.engineLevel().coerceIn(0, 5)])
+        val h = Jobs.hullLevel().coerceIn(0, 5)
+        set(0, bottomCols[h])
+        // topsides and cabin: the varnish deepens and shines from "Mogano verniciato" on, mirror-bright at the top
+        if (h >= 3) { set(1, floatArrayOf(if (h >= 5) -1.97f else -1.92f, 0.46f, 0.14f, 0.05f)); set(2, floatArrayOf(if (h >= 5) -1.97f else -1.92f, 0.5f, 0.17f, 0.06f)) }
+        else { set(1, floatArrayOf(-1.85f, 0.56f, 0.22f, 0.07f)); set(2, floatArrayOf(-1.85f, 0.6f, 0.24f, 0.08f)) }
+        val cf = Jobs.comfortLevel()
+        set(3, if (cf >= 1) floatArrayOf(26f, 0.62f, 0.4f, 0.18f) else floatArrayOf(-1.75f, 0.92f, 0.92f, 0.89f))
+        set(5, if (cf >= 4) floatArrayOf(-1.98f, 0.004f, 0.006f, 0.01f) else floatArrayOf(-1.95f, 0.01f, 0.02f, 0.02f))
+        mb.playerFenders = h >= 1
+    }
+
     /** the taxi in the main pass: hull and kit (darker wood), the visible fit-out, the people's props */
     private fun drawTaxiMine(reflection: Boolean) {
         val mb = moored ?: return
-        mb.drawPlayer(generic, boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
+        taxiLook(mb); mb.drawPlayer(generic, boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
         generic.mat4("uModel", mb.playerModel)
         glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
         generic.f("uPaintOn", 0f)

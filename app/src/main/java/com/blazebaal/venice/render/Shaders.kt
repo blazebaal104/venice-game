@@ -1437,7 +1437,8 @@ uniform vec3 uSky;
 out vec4 o;
 void main() {
     float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
-    o = vec4(vec3(0.012, 0.016, 0.02) + uSky * 0.28 * f, 0.62 + 0.25 * f);
+    // one-way glass: dark from outside, a sky sheen across it (the passengers see out, nobody sees in)
+    o = vec4(vec3(0.008, 0.011, 0.016) + uSky * 0.36 * f, 0.84 + 0.14 * f);
 }
 """
     const val GLOW_VS = """#version 300 es
