@@ -89,7 +89,63 @@ def arm_point(s, ua, la, ha):
     return la + d2 * ((s - l1) / l2), d2 / l2
 
 
+_REGION_CACHE = {}
+
+
 def region_of(jname):
+    # called per-vertex (~90k/assembly); joint names repeat, cache the answer
+    r = _REGION_CACHE.get(jname)
+    if r is not None:
+        return r
+    r = _region_of(jname)
+    _REGION_CACHE[jname] = r
+    return r
+
+
+def _adjacency(n, src, dst):
+    """Sparse neighbour-sum matrix (duplicates count, like the old np.add.at
+    loops but ~50x faster: add.at was 2.0s of a 6.6s profile). Returns
+    (matrix, row_counts)."""
+    from scipy.sparse import csr_matrix
+    A = csr_matrix((np.ones(len(src)), (src, dst)), shape=(n, n))
+    return A, np.asarray(A.sum(axis=1)).ravel()
+
+
+def _smooth(field, A, cnt, iters, halve_isolated=False):
+    """field = 0.5*field + 0.5*neighbour_mean, iters times. Same maths as the
+    add.at loops it replaces, including their isolated-vert behaviour:
+    triangle smoothing halved verts in no triangle, spatial smoothing left
+    verts with no neighbour untouched."""
+    near = cnt > 0
+    inv = np.zeros(len(field))
+    inv[near] = 1.0 / cnt[near]
+    for _ in range(iters):
+        avg = (A @ field) * inv[:, None]
+        mixed = field * 0.5 + avg * 0.5
+        field = mixed if halve_isolated else np.where(near[:, None], mixed, field)
+    return field
+
+
+def _tri_adjacency(n, tri):
+    src = np.concatenate([tri[:, k] for k in range(3) for m in range(3) if m != k])
+    dst = np.concatenate([tri[:, m] for k in range(3) for m in range(3) if m != k])
+    return _adjacency(n, src, dst)
+
+
+def _pair_adjacency(n, pairs):
+    return _adjacency(n, np.concatenate([pairs[:, 0], pairs[:, 1]]),
+                      np.concatenate([pairs[:, 1], pairs[:, 0]]))
+
+
+def _boundary_edges(tri):
+    """Edges used by exactly one triangle (was a Python dict loop over tris)."""
+    e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    e = np.sort(e, axis=1)
+    uniq, counts = np.unique(e, axis=0, return_counts=True)
+    return uniq[counts == 1]
+
+
+def _region_of(jname):
     # fingers included (round 6): without them finger verts fell into 'torso' and
     # waistband/chest conform pulled toward the hands
     if jname.endswith('_l') and any(k in jname for k in ('arm','clavicle','hand','thumb','index','middle','ring','pinky')): return 'arm_l'
@@ -123,19 +179,13 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
     for sp in c['parts']:
         if sp['kind'] not in (1, SKIN_BODY): continue
         tri = sp['idx'].reshape(-1, 3); pos = sp['v']['p'].astype(np.float64)
-        edges = {}
-        for t_ in tri:
-            for k in range(3):
-                e = tuple(sorted((int(t_[k]), int(t_[(k + 1) % 3]))))
-                edges[e] = edges.get(e, 0) + 1
-        be = np.array([e for e, n in edges.items() if n == 1])
+        be = _boundary_edges(tri)
         if len(be):
+            A, cnt = _adjacency(len(pos), np.concatenate([be[:, 0], be[:, 1]]),
+                                 np.concatenate([be[:, 1], be[:, 0]]))
+            near = cnt > 0
             for _ in range(3):
-                acc = np.zeros_like(pos); cnt = np.zeros(len(pos))
-                np.add.at(acc, be[:, 0], pos[be[:, 1]]); np.add.at(cnt, be[:, 0], 1)
-                np.add.at(acc, be[:, 1], pos[be[:, 0]]); np.add.at(cnt, be[:, 1], 1)
-                near = cnt > 0
-                pos[near] += (acc[near] / cnt[near, None] - pos[near]) * 0.25
+                pos[near] += ((A @ pos)[near] / cnt[near, None] - pos[near]) * 0.25
             sp['v']['p'] = pos.astype(np.float32)
     _pos, _nrm, _jnt = [], [], []
     for sp in shell_parts:
@@ -345,57 +395,32 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                 pv[collar] *= 0.25
                 pushv[sel[ok]] = pv
             tri = p['idx'].reshape(-1, 3)
-            for _ in range(4):
-                acc = np.zeros_like(pushv); cnt = np.zeros(len(pos))
-                for k in range(3):
-                    for m in range(3):
-                        if m != k:
-                            np.add.at(acc, tri[:, k], pushv[tri[:, m]]); np.add.at(cnt, tri[:, k], 1)
-                pushv = pushv * 0.5 + (acc / np.maximum(cnt, 1)[:, None]) * 0.5
+            A, cnt = _tri_adjacency(len(pos), tri)
+            pushv = _smooth(pushv, A, cnt, 4, halve_isolated=True)
             # spatial smoothing across shells: pocket flaps / cuff rolls are separate
             # shells whose verts got different pushes and tore away from the leg/sleeve
             # ("strappi"). Blend push of verts within 2 cm regardless of connectivity.
             from scipy.spatial import cKDTree as _ST
             pairs = _ST(pos).query_pairs(0.05, output_type='ndarray')
             if len(pairs):
-                acc = np.zeros_like(pushv); cnt = np.zeros(len(pos))
-                np.add.at(acc, pairs[:, 0], pushv[pairs[:, 1]]); np.add.at(cnt, pairs[:, 0], 1)
-                np.add.at(acc, pairs[:, 1], pushv[pairs[:, 0]]); np.add.at(cnt, pairs[:, 1], 1)
-                near = cnt > 0
-                for _ in range(4):
-                    acc = np.zeros_like(pushv); cnt = np.zeros(len(pos))
-                    np.add.at(acc, pairs[:, 0], pushv[pairs[:, 1]]); np.add.at(cnt, pairs[:, 0], 1)
-                    np.add.at(acc, pairs[:, 1], pushv[pairs[:, 0]]); np.add.at(cnt, pairs[:, 1], 1)
-                    near = cnt > 0
-                    pushv[near] = pushv[near] * 0.5 + (acc[near] / cnt[near, None]) * 0.5
+                A, cnt = _pair_adjacency(len(pos), pairs)
+                pushv = _smooth(pushv, A, cnt, 4)
             pos = pos + pushv
             # Level hem/cuff edges: decimation + conform left boundary verts sawtoothed
             # in z ("ripped" edges, round-3 audit). Smooth ONLY boundary z toward the
             # neighbour average — full Laplacian shrank the garment onto the skin.
             if p['kind'] != SHOES:
-                edges = {}
-                for t_ in tri:
-                    for k in range(3):
-                        e = tuple(sorted((int(t_[k]), int(t_[(k + 1) % 3]))))
-                        edges[e] = edges.get(e, 0) + 1
-                boundary = np.zeros(len(pos), bool)
-                for (u_, v_), n_ in edges.items():
-                    if n_ == 1:
-                        boundary[u_] = boundary[v_] = True
                 # round 7: 6 passes x 0.35 shrank boundary loops into scallops
                 # (collar teeth, sleeve-hem notches in r6 zoom). Gentler, and the
                 # collar barely moves.
-                bedges = [(u_, v_) for (u_, v_), n_ in edges.items() if n_ == 1]
-                if bedges:
-                    be = np.array(bedges)
+                be = _boundary_edges(tri)
+                if len(be):
+                    A, cnt = _pair_adjacency(len(pos), be)
                     bf = np.full(len(pos), 0.22)
                     bf[pos[:, 2] > neck[2] - 0.12] = 0.08  # collar
+                    near = cnt > 0
                     for _ in range(4):
-                        acc = np.zeros_like(pos); cnt = np.zeros(len(pos))
-                        np.add.at(acc, be[:, 0], pos[be[:, 1]]); np.add.at(cnt, be[:, 0], 1)
-                        np.add.at(acc, be[:, 1], pos[be[:, 0]]); np.add.at(cnt, be[:, 1], 1)
-                        near = cnt > 0
-                        pos[near] += (acc[near] / cnt[near, None] - pos[near]) * bf[near, None]
+                        pos[near] += ((A @ pos)[near] / cnt[near, None] - pos[near]) * bf[near, None]
             if p['kind'] in (TOP, OUTFIT):
                 # Round 8 sleeve finish: conform/boundary smoothing can still leave
                 # the sleeve tube off-axis or skin-tight at the hem (crewneck skin
@@ -507,12 +532,8 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             from scipy.spatial import cKDTree as _WT
             wpairs = _WT(pos).query_pairs(0.04, output_type='ndarray')
             if len(wpairs):
-                for _ in range(2):
-                    acc = np.zeros_like(W); cnt = np.zeros(len(pos))
-                    np.add.at(acc, wpairs[:, 0], W[wpairs[:, 1]]); np.add.at(cnt, wpairs[:, 0], 1)
-                    np.add.at(acc, wpairs[:, 1], W[wpairs[:, 0]]); np.add.at(cnt, wpairs[:, 1], 1)
-                    near = cnt > 0
-                    W[near] = W[near] * 0.5 + (acc[near] / cnt[near, None]) * 0.5
+                A, cnt = _pair_adjacency(len(pos), wpairs)
+                W = _smooth(W, A, cnt, 2)
                 W /= np.maximum(1e-6, W.sum(axis=1, keepdims=True))
                 top4 = np.argsort(-W, axis=1)[:, :4]
                 w4 = np.take_along_axis(W, top4, axis=1)
@@ -584,13 +605,8 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
                 push[idxs[ok], 0] = dirv[:, 0] * need[ok]
                 push[idxs[ok], 1] = dirv[:, 1] * need[ok]
                 tri = q['idx'].reshape(-1, 3)
-                for _ in range(3):
-                    acc = np.zeros_like(push); cnt = np.zeros(len(pos))
-                    for k in range(3):
-                        for m in range(3):
-                            if m != k:
-                                np.add.at(acc, tri[:, k], push[tri[:, m]]); np.add.at(cnt, tri[:, k], 1)
-                    push = push * 0.5 + (acc / np.maximum(cnt, 1)[:, None]) * 0.5
+                A, cnt = _tri_adjacency(len(pos), tri)
+                push = _smooth(push, A, cnt, 3, halve_isolated=True)
                 # smoothing dilutes the push; restore the guarantee at full strength
                 pos = pos + push
                 rad2 = np.hypot(pos[idxs[ok], 0], pos[idxs[ok], 1] - yc)
@@ -611,15 +627,8 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             continue
         pos = q['v']['p'].astype(np.float64)
         tri = q['idx'].reshape(-1, 3)
-        edges = {}
-        for t_ in tri:
-            for k in range(3):
-                e = tuple(sorted((int(t_[k]), int(t_[(k + 1) % 3]))))
-                edges[e] = edges.get(e, 0) + 1
         boundary = np.zeros(len(pos), bool)
-        for (u_, v_), n_ in edges.items():
-            if n_ == 1:
-                boundary[u_] = boundary[v_] = True
+        boundary[np.unique(_boundary_edges(tri))] = True
         hem_edge = boundary & (pos[:, 2] < pelvis[2] - 0.01) & (np.abs(pos[:, 0]) < 0.36)
         pos[hem_edge, 2] += (pelvis[2] - 0.045 - pos[hem_edge, 2]) * 0.8
         q['v']['p'] = pos.astype(np.float32)
@@ -640,6 +649,10 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             gkind.append(np.full(len(t), q['kind']))
         gtris = np.concatenate(gtris); gkind = np.concatenate(gkind)
         gcent = gtris.mean(axis=1)
+        # triangle edges once, not per candidate ray (covered() was half the
+        # assembly profile; the dead centroid call below was half of that)
+        gt0 = gtris[:, 0]
+        ge1 = gtris[:, 1] - gt0; ge2 = gtris[:, 2] - gt0
         tree = cKDTree(gcent)
 
         def covered(pts, nrms, is_foot, t_min=-0.02):
@@ -653,15 +666,14 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             along = np.einsum('ij,ij->i', gcent[ti] - pts[pi], nrms[pi])
             ok = (~is_foot[pi] | (gkind[ti] == SHOES)) & (along > t_min - 0.03) & (along < 0.09)
             pi, ti = pi[ok], ti[ok]
-            tri = gtris[ti]
-            e1 = tri[:, 1] - tri[:, 0]; e2 = tri[:, 2] - tri[:, 0]
+            e1 = ge1[ti]; e2 = ge2[ti]
             d = nrms[pi]
             pv = np.cross(d, e2)
             det = np.einsum('ij,ij->i', e1, pv)
             ok = np.abs(det) > 1e-9
-            pi, tri, e1, e2, d, pv, det = pi[ok], tri[ok], e1[ok], e2[ok], d[ok], pv[ok], det[ok]
+            pi, ti, e1, e2, d, pv, det = pi[ok], ti[ok], e1[ok], e2[ok], d[ok], pv[ok], det[ok]
             inv = 1.0 / det
-            tv = pts[pi] - tri[:, 0]
+            tv = pts[pi] - gt0[ti]
             u = np.einsum('ij,ij->i', tv, pv) * inv
             qv = np.cross(tv, e1)
             v_ = np.einsum('ij,ij->i', d, qv) * inv
@@ -669,6 +681,20 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             hit = (u >= -0.02) & (v_ >= -0.02) & (u + v_ <= 1.02) & (t_ > t_min) & (t_ < 0.06)
             out[pi[hit]] = True
             return out
+
+        # sleeve hem arc-length per side, once (was recomputed for every skin
+        # part, twice each: hide pass + unhide pass)
+        _top_parts = [q for q in cover_parts if q['kind'] in (TOP, OUTFIT)]
+        sleeve_send = {}
+        for side in ('_l', '_r'):
+            ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
+            send = 0.0
+            for q in _top_parts:
+                qj = [c['joints'][i][0] for i in q['v']['j'][np.arange(len(q['v'])), np.argmax(q['v']['w'], axis=1)]]
+                sel = np.isin(qj, ['upperarm' + side, 'lowerarm' + side])
+                if sel.sum() > 10:
+                    send = max(send, np.percentile(arm_s(q['v']['p'][sel].astype(np.float64), ua, la, ha)[0], 98))
+            sleeve_send[side] = send
 
         for skin_part in [p for p in c['parts'] if p['kind'] in (1, SKIN_BODY)]:
             v = skin_part['v']; spos2 = v['p'].astype(np.float64)
@@ -688,12 +714,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             if top_parts:
                 for side in ('_l', '_r'):
                     ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
-                    send = 0.0
-                    for q in top_parts:
-                        qj = [c['joints'][i][0] for i in q['v']['j'][np.arange(len(q['v'])), np.argmax(q['v']['w'], axis=1)]]
-                        sel = np.isin(qj, ['upperarm' + side, 'lowerarm' + side])
-                        if sel.sum() > 10:
-                            send = max(send, np.percentile(arm_s(q['v']['p'][sel].astype(np.float64), ua, la, ha)[0], 98))
+                    send = sleeve_send[side]
                     sel = np.isin(jnames, ['upperarm' + side, 'lowerarm' + side])
                     if sel.any() and send > 0:
                         s, _, _ = arm_s(spos2[sel], ua, la, ha)
@@ -714,12 +735,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             if top_parts:
                 for side in ('_l', '_r'):
                     ua, la, ha = rest(c, 'upperarm' + side), rest(c, 'lowerarm' + side), rest(c, 'hand' + side)
-                    send = 0.0
-                    for q in top_parts:
-                        qj = [c['joints'][i][0] for i in q['v']['j'][np.arange(len(q['v'])), np.argmax(q['v']['w'], axis=1)]]
-                        sel = np.isin(qj, ['upperarm' + side, 'lowerarm' + side])
-                        if sel.sum() > 10:
-                            send = max(send, np.percentile(arm_s(q['v']['p'][sel].astype(np.float64), ua, la, ha)[0], 98))
+                    send = sleeve_send[side]
                     sel = np.isin(jnames, ['upperarm' + side, 'lowerarm' + side])
                     if sel.any() and send > 0:
                         sv, _, _ = arm_s(spos2[sel], ua, la, ha)
@@ -740,19 +756,8 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None):
             tri = skin_part['idx'].reshape(-1, 3)
             # No erosion (round 5): eroding left the specks clip_audit counts. The
             # region-full hidden set ends under garment hems/cuffs, which cover the edge.
-            for _ in range(0):
-                hn = hidden[tri].sum(axis=1)
-                frac = np.zeros(len(hidden)); cnt = np.zeros(len(hidden))
-                for k in range(3):
-                    np.add.at(frac, tri[:, k], hn - hidden[tri[:, k]])
-                    np.add.at(cnt, tri[:, k], 2)
-                hidden = hidden & (frac / np.maximum(cnt, 1) > 0.5)
-            cent = spos2[tri].mean(axis=1)
-            cnrm = snrm2[tri].mean(axis=1)
-            cnrm /= np.maximum(1e-6, np.linalg.norm(cnrm, axis=1, keepdims=True))
-            cent_covered = covered(cent, cnrm, foot[tri].any(axis=1), -0.05 if skin_part['kind'] == 1 else -0.02)
-            if skin_part['kind'] == 1:
-                cent_covered &= cent[:, 2] < neck[2] + 0.06
+            # (Round 11: the old centroid ray-cast result was never used — dead
+            # work, half of covered()'s cost. Removed; output unchanged.)
             n_hidden = hidden[tri].sum(axis=1)
             keep = ~(n_hidden >= 1)  # round 6: 1-hidden tris left shoulder specks
             keep |= extremity[tri].any(axis=1)  # never sever the hand from the wrist

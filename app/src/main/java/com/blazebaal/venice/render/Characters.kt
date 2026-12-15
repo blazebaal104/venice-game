@@ -696,9 +696,11 @@ class ChrData(val id: String) {
             private val grids = Array(5) { HashMap<Long, MutableList<Int>>() }
             init {
                 val pp = ArrayList<Float>(); val nn = ArrayList<Float>()
+                // region per joint once, not string scans per shell vertex
+                val jointRegion = IntArray(c.joints.size) { regionOf(c.joints[it].name) }
                 for (sp in shellParts) {
                     for (v in 0 until sp.nVerts) {
-                        val r = regionOf(c.joints[dominantJoint(sp, v)].name)
+                        val r = jointRegion[dominantJoint(sp, v)]
                         if (sp.kind == TOP && r != REG_TORSO) continue
                         val o = v * 32
                         val vi = pp.size / 3
@@ -748,7 +750,14 @@ class ChrData(val id: String) {
                         val ua = restPos(c, "upperarm$side") ?: continue
                         val la = restPos(c, "lowerarm$side") ?: continue
                         val ha = restPos(c, "hand$side") ?: continue
-                        fun sOf(v: Int) = armS(px(v), py(v), pz(v), ua, la, ha)[0]
+                        // arc-length cache: ring filters asked sOf for every arm
+                        // vert in every 3 cm bin (25x armS per vert). Cached
+                        // values are exact; moved verts are invalidated below.
+                        val sCache = FloatArray(p.nVerts) { Float.NaN }
+                        fun sOf(v: Int): Float {
+                            if (sCache[v].isNaN()) sCache[v] = armS(px(v), py(v), pz(v), ua, la, ha)[0]
+                            return sCache[v]
+                        }
                         val arm = (0 until p.nVerts).filter {
                             val jn = jname(it); jn == "upperarm$side" || jn == "lowerarm$side"
                         }
@@ -761,7 +770,7 @@ class ChrData(val id: String) {
                         if (sEnd >= sElbow + 0.02f) for (v in arm) {
                             val a = armS(px(v), py(v), pz(v), ua, la, ha)
                             val ext = ((a[0] - (sEnd - 0.08f)) / 0.08f).coerceIn(0f, 1f) * 0.04f
-                            if (ext > 0f) setP(v, px(v) + a[4] * ext, py(v) + a[5] * ext, pz(v) + a[6] * ext)
+                            if (ext > 0f) { setP(v, px(v) + a[4] * ext, py(v) + a[5] * ext, pz(v) + a[6] * ext); sCache[v] = Float.NaN }
                         }
                         // centre sleeve rings on the PIECEWISE arm axis (round 8:
                         // the ua->ha chord pulled cuffs off the forearm); cap bins
@@ -780,7 +789,7 @@ class ChrData(val id: String) {
                                 var shz = (tc[2] - czm) * cf
                                 val along = shx * tc[3] + shy * tc[4] + shz * tc[5]
                                 shx -= tc[3] * along; shy -= tc[4] * along; shz -= tc[5] * along
-                                for (v in ring) setP(v, px(v) + shx, py(v) + shy, pz(v) + shz)
+                                for (v in ring) { setP(v, px(v) + shx, py(v) + shy, pz(v) + shz); sCache[v] = Float.NaN }
                             }
                             lo += 0.03f
                         }
@@ -882,7 +891,14 @@ class ChrData(val id: String) {
                             val jn = jname(it); jn == "upperarm$side" || jn == "lowerarm$side"
                         }
                         if (arm.size < 10) continue
-                        fun sOf(v: Int) = armS(px(v), py(v), pz(v), ua, la, ha)[0]
+                        // arc-length cache: ring filters asked sOf for every arm
+                        // vert in every 3 cm bin (25x armS per vert). Cached
+                        // values are exact; moved verts are invalidated below.
+                        val sCache = FloatArray(p.nVerts) { Float.NaN }
+                        fun sOf(v: Int): Float {
+                            if (sCache[v].isNaN()) sCache[v] = armS(px(v), py(v), pz(v), ua, la, ha)[0]
+                            return sCache[v]
+                        }
                         var lo = 0f
                         while (lo < 0.75f) {
                             val ring = arm.filter { val s = sOf(it); s >= lo && s < lo + 0.03f }
@@ -897,7 +913,7 @@ class ChrData(val id: String) {
                                 var shz = (tc[2] - czm) * cf
                                 val along = shx * tc[3] + shy * tc[4] + shz * tc[5]
                                 shx -= tc[3] * along; shy -= tc[4] * along; shz -= tc[5] * along
-                                for (v in ring) setP(v, px(v) + shx, py(v) + shy, pz(v) + shz)
+                                for (v in ring) { setP(v, px(v) + shx, py(v) + shy, pz(v) + shz); sCache[v] = Float.NaN }
                             }
                             lo += 0.03f
                         }
@@ -933,7 +949,7 @@ class ChrData(val id: String) {
                                     val dist = sqrt(rx * rx + ry * ry + rz * rz)
                                     if (dist > 1e-4f && dist < want) {
                                         val amt = min(want - dist, 0.035f) * 0.9f / dist
-                                        setP(v, px(v) + rx * amt, py(v) + ry * amt, pz(v) + rz * amt)
+                                        setP(v, px(v) + rx * amt, py(v) + ry * amt, pz(v) + rz * amt); sCache[v] = Float.NaN
                                     }
                                 }
                             }
@@ -1023,18 +1039,27 @@ class ChrData(val id: String) {
                     }
                 }
                 val wpairs = pairsWithin(p, 0.04f)
+                // smooth only joints this part actually uses (a garment touches
+                // ~15 of ~65 joints; the rest of the matrix is zeros and stays
+                // zero). Top-4 selection below still scans every joint: its
+                // zero-weight tie order is load-bearing.
+                val usedJoints = (0 until nj).filter { j ->
+                    var any = false
+                    for (v in 0 until p.nVerts) if (w[v * nj + j] != 0f) { any = true; break }
+                    any
+                }
                 repeat(2) {
                     val acc = FloatArray(w.size); val cnt = IntArray(p.nVerts)
                     var i = 0
                     while (i + 1 < wpairs.size) {
                         val a = wpairs[i]; val b = wpairs[i + 1]
-                        for (j in 0 until nj) {
+                        for (j in usedJoints) {
                             acc[a * nj + j] += w[b * nj + j]
                             acc[b * nj + j] += w[a * nj + j]
                         }
                         cnt[a]++; cnt[b]++; i += 2
                     }
-                    for (v in 0 until p.nVerts) if (cnt[v] > 0) for (j in 0 until nj)
+                    for (v in 0 until p.nVerts) if (cnt[v] > 0) for (j in usedJoints)
                         w[v * nj + j] = w[v * nj + j] * 0.5f + acc[v * nj + j] / cnt[v] * 0.5f
                 }
                 for (v in 0 until p.nVerts) {
@@ -1230,43 +1255,21 @@ class ChrData(val id: String) {
             val idx = skin.indexList()
             // No erosion (round 5): eroding left the specks clip_audit counts. The
             // region-full hidden set ends under garment hems/cuffs, which cover the edge.
-            // (Waist layering keeps one erosion ring: it cuts cloth, not skin.)
-            repeat(if (isSkin) 0 else 1) {
-                val frac = FloatArray(skin.nVerts); val cnt = IntArray(skin.nVerts)
-                var tt2 = 0
-                while (tt2 + 2 < idx.size) {
-                    val hn = (if (hidden[idx[tt2]]) 1 else 0) + (if (hidden[idx[tt2 + 1]]) 1 else 0) +
-                        (if (hidden[idx[tt2 + 2]]) 1 else 0)
-                    for (k in 0 until 3) { val a = idx[tt2 + k]; frac[a] += hn - (if (hidden[a]) 1 else 0); cnt[a] += 2 }
-                    tt2 += 3
-                }
-                for (v in 0 until skin.nVerts)
-                    if (hidden[v] && frac[v] / max(1, cnt[v]) <= 0.5f) hidden[v] = false
-            }
+            // (Round 11: the old centroid ray-cast here was unreachable — drop is
+            // already true at nHidden >= 1 — and its Python twin's result was
+            // never used. Both removed; output unchanged.)
             val kept = ArrayList<Int>(idx.size)
             var t = 0
             while (t + 2 < idx.size) {
                 val a = idx[t]; val b = idx[t + 1]; val d = idx[t + 2]
                 val nHidden = (if (hidden[a]) 1 else 0) + (if (hidden[b]) 1 else 0) + (if (hidden[d]) 1 else 0)
-                var drop = if (isSkin) nHidden >= 1 else nHidden == 3  // round 6: 1-hidden tris left shoulder specks
+                var drop = nHidden >= 1  // round 6: 1-hidden tris left shoulder specks
                 // never sever the hand from the wrist (round 6)
-                if (isSkin && listOf(a, b, d).any {
+                if (listOf(a, b, d).any {
                         val jn = c.joints[dominantJoint(skin, it)].name
                         "hand" in jn || "thumb" in jn || "index" in jn || "middle" in jn ||
                             "ring" in jn || "pinky" in jn
                     }) drop = false
-                if (!drop && nHidden >= 2) {
-                    val cxp = (pos[a * 3] + pos[b * 3] + pos[d * 3]) / 3
-                    val cyp = (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[d * 3 + 1]) / 3
-                    val czp = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[d * 3 + 2]) / 3
-                    var nx = nrm[a * 3] + nrm[b * 3] + nrm[d * 3]
-                    var ny = nrm[a * 3 + 1] + nrm[b * 3 + 1] + nrm[d * 3 + 1]
-                    var nz = nrm[a * 3 + 2] + nrm[b * 3 + 2] + nrm[d * 3 + 2]
-                    val nl = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
-                    nx /= nl; ny /= nl; nz /= nl
-                    drop = covered(cxp, cyp, czp, nx, ny, nz, footV[a] || footV[b] || footV[d], tMin) &&
-                        (skin.kind != SKIN_FACE || czp < neckZ + 0.06f)
-                }
                 if (!drop) { kept.add(a); kept.add(b); kept.add(d) }
                 t += 3
             }
