@@ -73,6 +73,8 @@ object TaxiRig {
         val b = Boxes()
         // the benches along both sides of the cabin, with backs: grey cloth, and from the first fit-out stage leather
         val lea = s >= 1
+        // the helm seat (the driver sits here) on its pedestal
+        b.box(0.08f, 0f, 0.52f, 0.46f, 0.5f, 0.12f, 0.16f, 0.17f, 0.2f); b.box(0.08f, 0f, 0.38f, 0.12f, 0.12f, 0.28f, 0.3f, 0.3f, 0.32f)
         for (side in arrayOf(1f, -1f)) {
             b.box(-1.7f, side * 0.66f, 0.43f, 3.0f, 0.46f, 0.3f, if (lea) 0.30f else 0.30f, if (lea) 0.11f else 0.33f, if (lea) 0.07f else 0.38f)
             b.box(-1.7f, side * 0.92f, 0.78f, 3.0f, 0.07f, 0.55f, if (lea) 0.26f else 0.26f, if (lea) 0.09f else 0.29f, if (lea) 0.06f else 0.34f)
@@ -97,6 +99,23 @@ object TaxiRig {
         for (side in arrayOf(1f, -1f)) b.box(-1.25f, side * 1.04f, 1.2f, 3.3f, 0.012f, 0.5f, 0.02f, 0.025f, 0.03f)
         b.box(0.7f, 0f, 1.25f, 0.012f, 1.9f, 0.45f, 0.02f, 0.025f, 0.03f)
     }.mesh().also { tint = it }
+    private var wheelMesh: Mesh? = null
+    /** the steering wheel, built round its own centre; the plane and tilt are those of the helm (render/Driver) */
+    fun wheel(): Mesh = wheelMesh ?: Boxes().also { b ->
+        val r = Driver.TAXI_WHEEL[3]
+        for (k in 0 until 24) { val a = k * 2f * PI.toFloat() / 24f; b.box(r * cos(a) * Driver.DASH_X, r * sin(a), r * cos(a) * Driver.DASH_Z, 0.045f, 0.045f, 0.045f, 0.07f, 0.07f, 0.08f) }
+        b.box(0f, 0f, 0f, 0.08f, 0.08f, 0.08f, 0.05f, 0.05f, 0.06f)
+        for (k in 0 until 3) { val a = k * 2f * PI.toFloat() / 3f; for (q in 1..3) { val rr = r * q / 4.4f; b.box(rr * cos(a) * Driver.DASH_X, rr * sin(a), rr * cos(a) * Driver.DASH_Z, 0.03f, 0.03f, 0.03f, 0.07f, 0.07f, 0.08f) } }
+    }.mesh().also { wheelMesh = it }
+    /** the model matrix of the wheel, turned by [ang] about its shaft */
+    fun wheelModel(bm: FloatArray, ang: Float, out: FloatArray = FloatArray(16)): FloatArray {
+        val c = Driver.TAXI_WHEEL
+        val ax = Driver.NX; val az = Driver.NZ; val cs = cos(ang); val sn = sin(ang); val t = 1f - cs
+        val m3 = floatArrayOf(t * ax * ax + cs, az * sn, t * ax * az, -az * sn, cs, ax * sn, t * ax * az, -ax * sn, t * az * az + cs)
+        val r = com.blazebaal.venice.core.Mat4.identity()
+        for (col in 0..2) for (row in 0..2) r[col * 4 + row] = m3[col * 3 + row]
+        return com.blazebaal.venice.core.Mat4.mul(com.blazebaal.venice.core.Mat4.mul(bm, com.blazebaal.venice.core.Mat4.translation(c[0], c[1], c[2])), r, out)
+    }
     /** the roof sign every taxi of ours carries: yellow, and lit */
     fun roofSign(): Mesh = sign ?: Boxes().box(-1.3f, 0f, 1.7f, 0.5f, 0.2f, 0.12f, YR, YG, YB).box(-1.3f, 0f, 1.62f, 0.14f, 0.1f, 0.06f, 0.1f, 0.1f, 0.1f).mesh().also { sign = it }
     /** warm lamp positions inside, boat frame, for the glow sprites */

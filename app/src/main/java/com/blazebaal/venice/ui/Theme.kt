@@ -36,8 +36,36 @@ class Ink(ctx: Context) {
     val path = Path(); val rect = RectF()
 
     fun glass(r: RectF, radius: Float = 14 * dp, color: Int = Theme.GLASS) {
-        fill.style = Paint.Style.FILL; fill.color = color; c.drawRoundRect(r, radius, radius, fill)
+        // smoked glass with a depth to it: a little lighter at the top, deeper at the bottom, a fine bright rim above
+        val a = Color.alpha(color)
+        val hi = Color.argb(a, min(255, Color.red(color) + 14), min(255, Color.green(color) + 18), min(255, Color.blue(color) + 28))
+        val lo = Color.argb(min(255, a + 14), max(0, Color.red(color) - 4), max(0, Color.green(color) - 6), max(0, Color.blue(color) - 8))
+        fill.style = Paint.Style.FILL
+        fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, hi, lo, Shader.TileMode.CLAMP)
+        c.drawRoundRect(r, radius, radius, fill); fill.shader = null
         stroke.color = Theme.EDGE; stroke.strokeWidth = 1f * dp; c.drawRoundRect(r, radius, radius, stroke)
+        if (r.height() > 24 * dp) {
+            stroke.color = Color.argb(46, 255, 255, 255); stroke.strokeWidth = 1f * dp
+            c.drawLine(r.left + radius * 0.8f, r.top + 1.5f * dp, r.right - radius * 0.8f, r.top + 1.5f * dp, stroke)
+        }
+    }
+    /** a coin: gold, with a rim and the euro sign - the game's money everywhere */
+    fun coin(cx: Float, cy: Float, r: Float) {
+        fill.style = Paint.Style.FILL
+        fill.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.35f, r * 1.4f, Color.rgb(255, 232, 130), Color.rgb(222, 140, 20), Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, r, fill); fill.shader = null
+        stroke.color = Color.rgb(168, 98, 8); stroke.strokeWidth = max(1f, r * 0.12f); c.drawCircle(cx, cy, r - stroke.strokeWidth / 2, stroke)
+        stroke.color = Color.argb(120, 255, 244, 190); stroke.strokeWidth = max(1f, r * 0.08f); c.drawCircle(cx, cy, r * 0.72f, stroke)
+        text.textSize = r * 1.15f; text.color = Color.rgb(142, 78, 4); text.textAlign = Paint.Align.CENTER; text.typeface = Theme.black
+        c.drawText("€", cx, cy + r * 0.4f, text)
+    }
+    /** a round coloured badge with an icon in it (category lists, upgrade cards) */
+    fun badge(cx: Float, cy: Float, r: Float, color: Int, icon: String) {
+        fill.style = Paint.Style.FILL
+        fill.shader = LinearGradient(cx, cy - r, cx, cy + r, Color.argb(255, min(255, Color.red(color) + 40), min(255, Color.green(color) + 40), min(255, Color.blue(color) + 40)), color, Shader.TileMode.CLAMP)
+        c.drawCircle(cx, cy, r, fill); fill.shader = null
+        stroke.color = Color.argb(70, 255, 255, 255); stroke.strokeWidth = 1f * dp; c.drawCircle(cx, cy, r, stroke)
+        icon(icon, cx, cy, Color.WHITE, r / (14 * dp))
     }
     fun glassCircle(x: Float, y: Float, r: Float, color: Int = Theme.GLASS) {
         fill.style = Paint.Style.FILL; fill.color = color; c.drawCircle(x, y, r, fill)
@@ -132,6 +160,13 @@ class Ink(ctx: Context) {
                 for (k in 0 until 10) { val a = -PI / 2 + k * PI / 5; val rr = if (k % 2 == 0) 9.5f * u else 4f * u; val px = x + cos(a).toFloat() * rr; val py = y + 1 * u + sin(a).toFloat() * rr; if (k == 0) path.moveTo(px, py) else path.lineTo(px, py) }
                 path.close(); c.drawPath(path, stroke)
             }
+            "sound" -> { path.reset(); path.moveTo(x - 8 * u, y - 3 * u); path.lineTo(x - 4 * u, y - 3 * u); path.lineTo(x + 1 * u, y - 7 * u); path.lineTo(x + 1 * u, y + 7 * u); path.lineTo(x - 4 * u, y + 3 * u); path.lineTo(x - 8 * u, y + 3 * u); path.close(); c.drawPath(path, fill)
+                rect.set(x - 2 * u, y - 5 * u, x + 6 * u, y + 5 * u); c.drawArc(rect, -50f, 100f, false, stroke); rect.set(x - 3 * u, y - 8 * u, x + 9 * u, y + 8 * u); c.drawArc(rect, -45f, 90f, false, stroke) }
+            "cloud" -> { path.reset(); path.addCircle(x - 4 * u, y + 1 * u, 3.6f * u, Path.Direction.CW); path.addCircle(x + 0.5f * u, y - 2 * u, 5f * u, Path.Direction.CW); path.addCircle(x + 5 * u, y + 1.2f * u, 3.4f * u, Path.Direction.CW); path.addRect(x - 4 * u, y + 1 * u, x + 5 * u, y + 4.6f * u, Path.Direction.CW); c.drawPath(path, fill) }
+            "box" -> { c.drawRoundRect(x - 8 * u, y - 7 * u, x + 8 * u, y - 2 * u, 1.5f * u, 1.5f * u, stroke); c.drawRect(x - 6 * u, y - 2 * u, x + 6 * u, y + 7 * u, stroke); c.drawLine(x - 2 * u, y + 1 * u, x + 2 * u, y + 1 * u, stroke) }
+            "engine" -> { c.drawRoundRect(x - 6 * u, y - 4 * u, x + 6 * u, y + 6 * u, 2 * u, 2 * u, stroke); c.drawLine(x - 3 * u, y - 4 * u, x - 3 * u, y - 7 * u, stroke); c.drawLine(x + 3 * u, y - 4 * u, x + 3 * u, y - 7 * u, stroke); c.drawLine(x - 9 * u, y + 1 * u, x - 6 * u, y + 1 * u, stroke); c.drawLine(x + 6 * u, y + 1 * u, x + 9 * u, y + 1 * u, stroke) }
+            "seat" -> { c.drawRoundRect(x - 5 * u, y - 8 * u, x + 3 * u, y + 2 * u, 3 * u, 3 * u, stroke); c.drawRoundRect(x - 7 * u, y + 2 * u, x + 8 * u, y + 7 * u, 2 * u, 2 * u, stroke) }
+            "shield" -> { path.reset(); path.moveTo(x, y - 8 * u); path.lineTo(x + 7 * u, y - 5 * u); path.lineTo(x + 6 * u, y + 3 * u); path.lineTo(x, y + 8 * u); path.lineTo(x - 6 * u, y + 3 * u); path.lineTo(x - 7 * u, y - 5 * u); path.close(); c.drawPath(path, stroke) }
             "play" -> { path.reset(); path.moveTo(x - 5 * u, y - 8 * u); path.lineTo(x + 8 * u, y); path.lineTo(x - 5 * u, y + 8 * u); path.close(); c.drawPath(path, fill) }
         }
     }

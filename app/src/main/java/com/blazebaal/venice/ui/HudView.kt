@@ -80,16 +80,28 @@ class HudView(ctx: Context) : View(ctx) {
     private fun drawTaxiHud() {
         if (!GameState.taxiOn) return
         val c = ink.c; val ph = GameState.taxiPhase
-        // top centre: the fare's state - stars so far, the place, and what this shift has made
-        val w = 250 * s; val r = RectF(width / 2f - w / 2, margin + 62 * s, width / 2f + w / 2, margin + 112 * s)
-        ink.glass(r, 14 * s)
-        ink.label("TAXI", r.left + 14 * s, r.top + 17 * s, 9.5f, taxiYellow, spacing = 0.14f)
-        val stars = GameState.taxiStars
-        val st = "★".repeat(stars.toInt()) + (if (stars % 1f > 0.4f) "½" else "")
-        if (ph == 4 || ph == 5) ink.label(st, r.right - 14 * s, r.top + 18 * s, 13f, taxiYellow, Paint.Align.RIGHT)
+        // a slim chip under the place pill: a pulsing badge, what is happening, the shift's money - and a moving
+        // sheen along its foot so it reads as alive; stars appear while a fare is aboard
+        val t = (System.nanoTime() / 1e6 % 100000).toFloat()
         val line = when (ph) { 1 -> "In arrivo dal cliente"; 2, 3 -> "Ormeggio e salita"; 4 -> GameState.taxiDest; 5 -> "Ormeggio"; 6 -> "Scendono"; else -> "Prossima chiamata…" }
-        ink.label(line.uppercase().take(26), r.left + 14 * s, r.top + 38 * s, 14f, Theme.TEXT, face = Theme.black)
-        ink.label(Jobs.money((GameState.taxiEarned * 100).toLong()), r.right - 14 * s, r.top + 38 * s, 12f, Theme.TEXT_DIM, Paint.Align.RIGHT)
+        val w = 236 * s; val r = RectF(width / 2f - w / 2, margin + 42 * s, width / 2f + w / 2, margin + 82 * s)
+        ink.glass(r, 20 * s)
+        val pulse = 0.5f + 0.5f * sin(t / 260f)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((60 + 70 * pulse).toInt(), 255, 199, 44)
+        c.drawCircle(r.left + 22 * s, r.centerY(), (17 + 3 * pulse) * s, ink.fill)
+        ink.badge(r.left + 22 * s, r.centerY(), 14 * s, taxiYellow, "jobs")
+        val stars = GameState.taxiStars
+        val st = if (ph == 4 || ph == 5) "★".repeat(stars.toInt()) + (if (stars % 1f > 0.4f) "½" else "") else ""
+        ink.label("TAXI" + (if (st.isNotEmpty()) "  $st" else ""), r.left + 46 * s, r.top + 15 * s, 8.5f, taxiYellow, spacing = 0.14f)
+        val txtW = r.width() - 46 * s - 78 * s
+        var fs = 12f; while (fs > 9f && ink.width(line.uppercase(), fs, Theme.black) > txtW) fs -= 0.5f
+        ink.label(line.uppercase().take(24), r.left + 46 * s, r.top + 31 * s, fs, Theme.TEXT, face = Theme.black)
+        ink.coin(r.right - 62 * s, r.centerY(), 8.5f * s)
+        ink.label(String.format("%.2f", GameState.taxiEarned).replace('.', ','), r.right - 14 * s, r.centerY() + 5 * s, 12.5f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black)
+        // the sheen: a short bright bar sliding along the foot of the chip
+        val sx = r.left + 24 * s + ((t / 1400f) % 1f) * (r.width() - 48 * s)
+        ink.fill.color = Color.argb(150, 255, 214, 90)
+        c.drawRoundRect(RectF(sx - 14 * s, r.bottom - 5 * s, sx + 14 * s, r.bottom - 3 * s), 1 * s, 1 * s, ink.fill)
         // the button, or what is missing for it
         if (ph == 1 || ph == 4) {
             if (GameState.moorCan) {
@@ -104,8 +116,8 @@ class HudView(ctx: Context) : View(ctx) {
         if (GameState.taxiSay.isNotEmpty() && age < 7000L) {
             val a = (1f - ((age - 5800f) / 1200f).coerceIn(0f, 1f))
             val txt = GameState.taxiSay
-            val bw = min(width - 2 * margin, 460 * s); val bh = 62 * s
-            val b = RectF(width / 2f - bw / 2, height * 0.40f, width / 2f + bw / 2, height * 0.40f + bh)
+            val bw = min(width - 2 * margin, 380 * s); val bh = 58 * s
+            val b = RectF(width / 2f - bw / 2, height - margin - 96 * s - bh, width / 2f + bw / 2, height - margin - 96 * s)
             ink.glass(b, 16 * s)
             ink.label(GameState.taxiSayWho.uppercase(), b.left + 14 * s, b.top + 17 * s, 9.5f, taxiYellow.let { Color.argb((a * 255).toInt(), Color.red(it), Color.green(it), Color.blue(it)) }, spacing = 0.12f)
             // wrapped on two lines at most
@@ -121,7 +133,7 @@ class HudView(ctx: Context) : View(ctx) {
             val p = GameState.taxiResult.split('|')
             if (p.size >= 5) {
                 val bw = 270 * s; val bh = 104 * s
-                val b = RectF(width / 2f - bw / 2, height * 0.5f - bh / 2, width / 2f + bw / 2, height * 0.5f + bh / 2)
+                val b = RectF(width / 2f - bw / 2, margin + 132 * s, width / 2f + bw / 2, margin + 132 * s + bh)
                 ink.glass(b, 18 * s)
                 val stv = p[2].replace(',', '.').toFloatOrNull() ?: 5f
                 ink.label("CORSA COMPLETATA", b.centerX(), b.top + 22 * s, 10.5f, taxiYellow, Paint.Align.CENTER, spacing = 0.14f)
@@ -479,9 +491,10 @@ class HudView(ctx: Context) : View(ctx) {
         val O = com.blazebaal.venice.core.net.Online
         if (!Settings.online || O.room.isEmpty()) return
         val cx = width / 2f
-        val w = max(190 * s, ink.width(placeName, 10f, spacing = 0.12f) + 40 * s)
+        val w = topW()
         val left = cx + w / 2 + 8 * s
         val r = RectF(left, margin, left + 48 * s, margin + 48 * s)
+        val kc = c.save(); c.scale(0.75f, 0.75f, left, margin)
         ink.glass(r, 14 * s)
         val on = O.players > 0
         // two figures, the one behind a little smaller and dimmer
@@ -495,31 +508,23 @@ class HudView(ctx: Context) : View(ctx) {
         ink.label(if (on) "${O.players}" else "…", r.centerX(), r.top + 43 * s, 10f, Theme.TEXT, Paint.Align.CENTER, face = Theme.black)
         ink.fill.color = if (on) Color.rgb(80, 220, 120) else Theme.YELLOW
         c.drawCircle(r.right - 8 * s, r.top + 8 * s, 3.2f * s, ink.fill)
+        c.restoreToCount(kc)
     }
 
     private val PLAYER = Color.rgb(64, 214, 255)
 
+    private fun topW() = max(170 * s, ink.width(placeName, 10.5f, spacing = 0.1f) + 92 * s)
+    /** place and weather in one slim pill (the clock is gone: the phone has one) */
     private fun drawTopCentre() {
         val now = System.currentTimeMillis()
         if (now - placeAt > 1000) { placeName = Places.nameAt(GameState.x, GameState.y, GameState.lat0, GameState.lon0).uppercase(); placeAt = now }
-        val cx = width / 2f
-        val w = max(190 * s, ink.width(placeName, 10f, spacing = 0.12f) + 40 * s)
-        val r = RectF(cx - w / 2, margin, cx + w / 2, margin + 48 * s)
-        ink.glass(r, 14 * s)
-        ink.label(placeName, cx, r.top + 16 * s, 10f, Theme.YELLOW, Paint.Align.CENTER, spacing = 0.12f)
-        // the clock changes once a minute; Calendar + String.format 30x/s for it was waste
-        val minute = (now / 60000L).toInt()
-        if (minute != clockMinute) {
-            clockMinute = minute
-            val cal = Calendar.getInstance()
-            clockText = String.format("%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
-        }
-        val t = clockText
-        val temp = "${Weather.temperature.roundToInt()}°"
-        ink.weatherIcon(Weather.icon(), cx - 52 * s, r.top + 32 * s, Theme.TEXT, 0.85f)
-        ink.label(temp, cx - 38 * s, r.top + 38 * s, 17f, Theme.TEXT)
-        ink.stroke.color = Theme.EDGE; ink.stroke.strokeWidth = 1 * s; c.drawLine(cx + 2 * s, r.top + 25 * s, cx + 2 * s, r.top + 41 * s, ink.stroke)
-        ink.label(t, cx + 12 * s, r.top + 39 * s, 19f, Theme.TEXT, face = Theme.black)
+        val cx = width / 2f; val w = topW()
+        val r = RectF(cx - w / 2, margin, cx + w / 2, margin + 36 * s)
+        ink.glass(r, 18 * s)
+        ink.weatherIcon(Weather.icon(), r.left + 24 * s, r.centerY(), Theme.TEXT, 0.8f)
+        ink.label("${Weather.temperature.roundToInt()}°", r.left + 40 * s, r.centerY() + 6 * s, 15f, Theme.TEXT, face = Theme.black)
+        ink.stroke.color = Theme.EDGE; ink.stroke.strokeWidth = 1 * s; c.drawLine(r.left + 74 * s, r.top + 9 * s, r.left + 74 * s, r.bottom - 9 * s, ink.stroke)
+        ink.label(placeName, r.left + 86 * s, r.centerY() + 4 * s, 10.5f, Theme.YELLOW, spacing = 0.1f)
     }
 
     private fun drawTopRight() {
@@ -544,7 +549,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (arrowRot.isNaN()) arrowRot = rel
         var d = rel - arrowRot; while (d > 180f) d -= 360f; while (d < -180f) d += 360f
         arrowRot += d * 0.25f
-        val cx = width / 2f; val cy = margin + 92 * s
+        val cx = width / 2f; val cy = margin + (if (GameState.taxiOn) 124 else 70) * s
         val bob = sin(System.nanoTime() / 4e8).toFloat() * 2 * s
         val sv = c.save(); c.translate(cx, cy + bob); c.rotate(arrowRot)
         ink.fill.style = Paint.Style.FILL

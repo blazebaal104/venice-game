@@ -52,6 +52,8 @@ object Controls {
     @Volatile var charLoading = false
     /** true while the player is in the title-screen flow (menu, and settings/credits opened from it) */
     @Volatile var menuContext = true
+    /** the preview window shows the taxi (Lavori page) instead of the runabout */
+    @Volatile var menuTaxi = false
     @Volatile var menuBoatTouchT = 0L
     @Volatile var menuBoatDragging = false
     val paused get() = screen != Screen.NONE
