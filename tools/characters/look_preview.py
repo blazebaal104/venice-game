@@ -13,7 +13,77 @@ from chr_preview import read, posed
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                     'app', 'src', 'main', 'assets', 'characters')
-TOP, BOTTOM, SHOES, OUTFIT, SKIN_BODY = 7, 8, 9, 10, 2
+TOP, BOTTOM, SHOES, OUTFIT, SKIN_BODY, SKIN_FACE, HAIR = 7, 8, 9, 10, 2, 1, 6
+
+
+def _hair_role(tex):
+    if '_beard_' in tex or '_goatee_' in tex:
+        return 'beard'
+    if '_mustache_' in tex:
+        return 'mustache'
+    return 'hair'
+
+
+def swap_hair(c, preset, donor_id, tex):
+    """Mirror ChrData.loadLook's hair/beard/moustache swap: drop the wearer's part
+    in that role, transplant the donor part anchored on the head joint, scaled by
+    the face-width ratio clamped to 0.88..1.12. tex=None removes the role."""
+    role = _hair_role(tex) if tex else 'hair'
+    if donor_id == preset:
+        return c  # already wearing it (Kotlin early-return)
+    c['parts'] = [p for p in c['parts']
+                  if not (p['kind'] == HAIR and _hair_role(p['tex']) == role)]
+    if not tex:
+        return c
+    d = read(os.path.join(ROOT, donor_id + '.chr'))
+    part = next((p for p in d['parts'] if p['tex'] == tex), None)
+    if part is None:
+        raise ValueError('donor %s has no part %s' % (donor_id, tex))
+    head, dhead = rest(c, 'head'), rest(d, 'head')
+
+    def face_w(ch):
+        f = next((p for p in ch['parts'] if p['kind'] == SKIN_FACE), None)
+        if f is None:
+            return 0.0
+        x = f['v']['p'][:, 0]
+        return float(x.max() - x.min())
+
+    # per-axis face-bbox scale: heads differ mostly in width/depth, barely in
+    # height (Asha->Bruce 1.44 x 1.31 x 1.02). The old uniform face-width ratio
+    # clamped to 1.12 left most styles INSIDE a broad preset's scalp — bald
+    # patches, "only 3 hairs apply" (Bhoom, build 176). Clamp is now just a
+    # sanity rail, wide enough for the real preset range (0.71..1.51).
+    def face_box(ch):
+        f = next((q for q in ch['parts'] if q['kind'] == SKIN_FACE), None)
+        if f is None:
+            return None
+        pos = f['v']['p']
+        return pos.max(0) - pos.min(0)
+
+    fb, dfb = face_box(c), face_box(d)
+    if fb is not None and dfb is not None and (dfb > 0).all():
+        k = np.clip(fb / dfb, 0.65, 1.60)
+    else:
+        k = np.ones(3)
+
+    def face_centre(ch):
+        f = next((q for q in ch['parts'] if q['kind'] == SKIN_FACE), None)
+        if f is None:
+            return None
+        pos = f['v']['p']
+        return (pos.max(0) + pos.min(0)) / 2.0
+
+    # anchor on the face bbox centre, not the head joint: the joint sits at a
+    # different height inside each head (Bruce faceTop-head 0.193 m vs donor
+    # hair tops ~0.18 m over their joint), so joint-anchored hair sank into
+    # tall scalps even at the right width. Bbox-to-bbox maps scalp to scalp.
+    fc, dfc = face_centre(c), face_centre(d)
+    anchor = fc if fc is not None else head
+    danchor = dfc if dfc is not None else dhead
+    p = copy.deepcopy(part)
+    p['v']['p'] = (anchor + (p['v']['p'].astype(np.float64) - danchor) * k).astype(np.float32)
+    c['parts'].append(p)
+    return c
 
 
 def rest(c, name):
@@ -175,10 +245,13 @@ def _region_of(jname):
     if jname.endswith('_r') and any(k in jname for k in ('thigh','calf','foot','ball')): return 'leg_r'
     return 'torso'
 
-def assemble_fixed(preset, top=None, bottom=None, shoes=None):
-    """Anchored fit + conform-to-body clearance + covered-skin hiding (mirrors the Kotlin fix)."""
+def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
+    """Anchored fit + conform-to-body clearance + covered-skin hiding (mirrors the Kotlin fix).
+    hair=(donor_preset, tex) borrows that hair/beard/moustache part, like loadLook."""
     from scipy.spatial import cKDTree
     c = read(os.path.join(ROOT, preset + '.chr')); c = copy.deepcopy(c)
+    if hair:
+        swap_hair(c, preset, hair[0], hair[1])
     pelvis = rest(c, 'pelvis'); neck = rest(c, 'neck_01')
     donors = []
     # piece by piece: each slot takes only its own kind from the donor, so an

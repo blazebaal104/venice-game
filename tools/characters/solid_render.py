@@ -44,7 +44,7 @@ uniform float flatCol;
 void main() {
     if (flatCol > 0.5) { frag = vec4(vCol, 1.0); return; }
     vec4 c = useTex > 0.5 ? texture(tex, fract(vUv)) : vec4(0.72, 0.72, 0.72, 1.0);
-    if (c.a < 0.45) discard;
+    if (c.a < 0.08) discard;  // game: alpha-test cut 0.5 then blend pass cut 0.02; 0.45 here made hair look bald
     vec3 N = normalize(vN);
     if (!gl_FrontFacing) N = -N;
     vec3 L = normalize(vec3(-0.45, 0.62, -0.75));

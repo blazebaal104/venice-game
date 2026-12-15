@@ -291,6 +291,25 @@ private fun Suite.define() {
         check(g.want("e", "e")) { "after reset the look should load again" }
         "coalescing ok"
     }
+    test("picker categories are pure: outfits only in their own grid") {
+        // MAGLIA/PANTALONI grids filter slot == "outfit" out (CharacterPage.slotTiles);
+        // every visible outfit must map to a real top+bottom index pair so the outfit
+        // grid can set both slots and piece-by-piece mixing keeps working after it
+        check(Wardrobe.outfits.isNotEmpty()) { "no visible outfit for the outfit grid" }
+        for (g in Wardrobe.outfits) {
+            check(g.slot == "outfit" && !g.hidden) { "outfit grid holds ${g.id}" }
+            val ti = Wardrobe.outfitTopIndex(g); val bi = Wardrobe.outfitBottomIndex(g)
+            check(ti in 1..Wardrobe.top.size && Wardrobe.top[ti - 1] == g) { "outfit ${g.id} top index" }
+            check(bi in 1..Wardrobe.bottom.size && Wardrobe.bottom[bi - 1] == g) { "outfit ${g.id} bottom index" }
+            val l = Look("mhp_celeste").copy(topGarment = ti, bottomGarment = bi)
+            check(Look.decode(l.encode()) == l) { "outfit ${g.id} does not round-trip" }
+        }
+        // no visible top/bottom tile is a full outfit
+        for (g in Wardrobe.top + Wardrobe.bottom)
+            if (!g.hidden && g.slot == "outfit")
+                check(g in Wardrobe.outfits) { "visible outfit ${g.id} missing from outfit grid" }
+        "${Wardrobe.outfits.size} outfits, slot grids pure"
+    }
     test("hair catalogue donors and textures exist in the assets") {
         val tex = File(assets, "characters/tex")
         for (part in HairCatalogue.hair + HairCatalogue.beard + HairCatalogue.mustache) {
@@ -298,6 +317,14 @@ private fun Suite.define() {
             check(File(tex, part.tex).isFile) { "texture ${part.tex} missing" }
         }
         for (g in Wardrobe.all) check(File(assets, "characters/${g.asset}").isFile) { "garment ${g.asset} missing" }
+        // every hair style is a distinct pick that reloads the model (build 176:
+        // "only 3 hairs apply" — styles must at least all be selectable/distinct)
+        val base = Look("mhp_bruce"); val keys = HashSet<String>()
+        for (i in 1..HairCatalogue.hair.size) {
+            val l = base.copy(hairStyle = i)
+            check(keys.add(l.modelKey())) { "hair style $i would not reload the model" }
+            check(Look.decode(l.encode()) == l) { "hair style $i does not round-trip" }
+        }
         "${HairCatalogue.hair.size} hair, ${HairCatalogue.beard.size} beard, ${HairCatalogue.mustache.size} moustache, ${Wardrobe.all.size} garments"
     }
 

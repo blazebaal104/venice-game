@@ -94,18 +94,29 @@ class ChrData(val id: String) {
                 "_mustache_" in p.tex -> ROLE_MUSTACHE
                 else -> ROLE_HAIR
             }
+            // donors (texKinds set) only give up transplanted parts: don't allocate
+            // their idle clip / face morphs at all, just step over the bytes. Parsing
+            // whole people for every hair tap was the memory churn behind styles
+            // "not applying" on build 176 (donor cache six whole people deep).
+            val donorOnly = texKinds != null
             val nc = b.short.toInt() and 0xffff
             repeat(nc) {
                 val n = str(); val fps = b.float; val nf = b.short.toInt() and 0xffff
-                val m = FloatArray(nf * nj * 12); b.asFloatBuffer().get(m); b.position(b.position() + m.size * 4)
-                c.clips.add(Clip(n, fps, nf, m))
+                if (donorOnly) b.position(b.position() + nf * nj * 48)
+                else {
+                    val m = FloatArray(nf * nj * 12); b.asFloatBuffer().get(m); b.position(b.position() + m.size * 4)
+                    c.clips.add(Clip(n, fps, nf, m))
+                }
             }
             val nm = b.short.toInt() and 0xffff
             repeat(nm) {
                 val n = str(); val pi = b.get().toInt() and 255; val nv = c.parts[pi].nVerts
-                val d = ShortArray(nv * 3); b.asShortBuffer().get(d); b.position(b.position() + nv * 6)
-                val dn = ByteArray(nv * 3); b.get(dn)
-                c.morphs.add(Morph(n, pi, d, dn))
+                if (donorOnly) b.position(b.position() + nv * 9)
+                else {
+                    val d = ShortArray(nv * 3); b.asShortBuffer().get(d); b.position(b.position() + nv * 6)
+                    val dn = ByteArray(nv * 3); b.get(dn)
+                    c.morphs.add(Morph(n, pi, d, dn))
+                }
             }
             // morphed parts keep their base shape for re-blending
             for (pi in c.morphs.map { it.part }.toSet()) {
@@ -143,7 +154,13 @@ class ChrData(val id: String) {
                     // alive, six donors deep, until garment pictures started failing to decode
                     // and garments drew as black silhouettes (build 176)
                     val kinds = if ("/wardrobe/" in path) intArrayOf(TOP, BOTTOM, SHOES, OUTFIT) else intArrayOf(HAIR)
-                    loadPath(ctx, path, id, half, kinds).also { it.clips.clear(); it.morphs.clear() }
+                    loadPath(ctx, path, id, half, kinds).also { d ->
+                        d.clips.clear(); d.morphs.clear()
+                        // keep only what a transplant can take (plus the face part,
+                        // whose bbox sizes borrowed hair); body/cloth geometry of a
+                        // hair donor is dead weight in the cache
+                        d.parts.retainAll { it.kind in kinds || it.kind == SKIN_FACE }
+                    }
                 }
             }
 
@@ -196,11 +213,16 @@ class ChrData(val id: String) {
             val dx = la[0] - ua[0]; val dy = la[1] - ua[1]; val dz = la[2] - ua[2]
             return sqrt(dx * dx + dy * dy + dz * dz)
         }
-        /** how wide a part is (its vertices' x span), for fitting a borrowed part onto a different body */
-        private fun partWidth(p: Part): Float {
-            var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE
-            for (v in 0 until p.nVerts) { val x = p.verts.getFloat(v * 32); if (x < lo) lo = x; if (x > hi) hi = x }
-            return if (hi > lo) hi - lo else 0f
+        /** a part's bbox as [cx, cy, cz, sx, sy, sz], for fitting a borrowed part onto a different body */
+        private fun partBox(p: Part): FloatArray {
+            val lo = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE)
+            val hi = floatArrayOf(-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
+            for (v in 0 until p.nVerts) for (a in 0..2) {
+                val x = p.verts.getFloat(v * 32 + a * 4)
+                if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x
+            }
+            return floatArrayOf((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2,
+                hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])
         }
         private fun copyBitmaps(from: ChrData, into: ChrData, p: Part) {
             for (t in listOf(p.tex, p.tex2, p.mask)) if (t.isNotEmpty() && t !in into.bitmaps) {
@@ -239,10 +261,15 @@ class ChrData(val id: String) {
             val c = load(ctx, look.preset, halfTextures)
             c.key = look.modelKey()
             if (!look.p.metahuman) return c
-            // ---- hair, beard, moustache: every such part is rigid on the head joint, so a borrowed one only
-            // needs moving to this head and scaling by the face-width ratio
+            // ---- hair, beard, moustache: every such part is rigid on the head joint, so a borrowed one
+            // only needs mapping from the donor's face bbox onto this face's bbox, per axis. Heads
+            // differ mostly in width/depth, barely in height (Asha->Bruce 1.44 x 1.31 x 1.02), and
+            // the head joint sits at a different height inside each head: the old uniform face-width
+            // ratio clamped to 1.12, anchored on the joint, left most styles INSIDE a broad preset's
+            // scalp — bald patches, "only 3 hairs apply" (Bhoom, build 176). The clamp is now just a
+            // sanity rail, wide enough for the real preset range (0.71..1.51).
             val head = restPos(c, "head") ?: return c
-            val faceW = c.parts.firstOrNull { it.kind == SKIN_FACE }?.let { partWidth(it) } ?: 0f
+            val faceBox = c.parts.firstOrNull { it.kind == SKIN_FACE }?.let { partBox(it) }
             fun swap(style: Int, catalogue: List<HairPart>, role: Int) {
                 if (style < 0) return                                    // the preset's own
                 val entry = catalogue.getOrNull(style - 1)
@@ -252,9 +279,16 @@ class ChrData(val id: String) {
                 val donor = cached(ctx, "${entry.donor}|$halfTextures", "characters/${entry.donor}.chr", entry.donor, halfTextures)
                 val part = donor.parts.firstOrNull { it.tex == entry.tex } ?: return
                 val dHead = restPos(donor, "head") ?: return
-                val dFaceW = donor.parts.firstOrNull { it.kind == SKIN_FACE }?.let { partWidth(it) } ?: 0f
-                val k = if (faceW > 0f && dFaceW > 0f) (faceW / dFaceW).coerceIn(0.88f, 1.12f) else 1f
-                val moved = transplant(c, donor, part, head, dHead, floatArrayOf(k, k, k))
+                val dFaceBox = donor.parts.firstOrNull { it.kind == SKIN_FACE }?.let { partBox(it) }
+                val moved = if (faceBox != null && dFaceBox != null)
+                    transplant(c, donor, part,
+                        floatArrayOf(faceBox[0], faceBox[1], faceBox[2]),
+                        floatArrayOf(dFaceBox[0], dFaceBox[1], dFaceBox[2]),
+                        floatArrayOf(
+                            (faceBox[3] / max(0.01f, dFaceBox[3])).coerceIn(0.65f, 1.60f),
+                            (faceBox[4] / max(0.01f, dFaceBox[4])).coerceIn(0.65f, 1.60f),
+                            (faceBox[5] / max(0.01f, dFaceBox[5])).coerceIn(0.65f, 1.60f)))
+                else transplant(c, donor, part, head, dHead, floatArrayOf(1f, 1f, 1f))
                 moved.role = role
                 c.parts.add(moved); copyBitmaps(donor, c, moved)
             }

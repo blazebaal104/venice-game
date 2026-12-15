@@ -194,9 +194,17 @@ object Wardrobe {
         Garment("fab_yoga_akn", "Leggings yoga AKN · Fab", "bottom", "wardrobe/fab_yoga_akn.chr", hidden = true),
         Garment("fab_yoga_full", "Leggings yoga · Fab", "bottom", "wardrobe/fab_yoga_full.chr"),
     )
+    // top/bottom include outfits because Look indices are into these lists and saved
+    // codes must keep their meaning; the PICKER keeps categories pure instead: MAGLIA
+    // shows only tops, PANTALONI only bottoms, outfits live in their own grid and
+    // set both slots at once (then either piece can be swapped on its own).
     val top get() = all.filter { it.slot == "top" || it.slot == "outfit" }
     val bottom get() = all.filter { it.slot == "bottom" || it.slot == "outfit" }
     val shoes get() = all.filter { it.slot == "shoes" }
+    val outfits get() = all.filter { it.slot == "outfit" && !it.hidden }
+    /** 1-based index of an outfit garment in the top/bottom list (its jacket/shorts piece) */
+    fun outfitTopIndex(g: Garment) = top.indexOf(g) + 1
+    fun outfitBottomIndex(g: Garment) = bottom.indexOf(g) + 1
 }
 
 /** Swatches (sRGB 0..255). Index -1 everywhere means "as the preset was made". */
