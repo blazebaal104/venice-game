@@ -665,8 +665,12 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                         # direction is what folded into dark elbow triangles;
                         # skin under the sleeve is hidden, 7 mm is enough
                         elbow_bonus = 0.004 * np.exp(-((lo + 0.015 - s_elbow) / 0.07) ** 2)
+                        # r14: crewneck cap bins +12 mm — deltoid skin slit
+                        # through the cap seam on every preset (detector
+                        # 9-46 px, Bruce shoulder slits); long sleeves clean
+                        _capb = 0.012 if gid == 'fab_crewneck' else 0.006
                         wants[i] = np.percentile(srad[shell_ring], 92) + 0.007 + \
-                            (0.006 if lo < 0.12 else 0.0) + elbow_bonus
+                            (_capb if lo < 0.12 else 0.0) + elbow_bonus
                         have_w[i] = True
                     if have_w.any():
                         for i in range(len(los)):
@@ -784,6 +788,60 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                         for _ in range(6):
                             pos[near] += ((A @ pos)[near] / cnt[near, None] - pos[near]) * 0.20
                         _weld(pos, weld)
+                # r14: shoulder-slope z conform. Conform push is horizontal
+                # only, so the tee's collar/shoulder slope kept the DONOR's
+                # neck-to-shoulder drop: on Aoi/Walter the slope sat 1-3 cm
+                # below the wearer's trapezius and skin trapezoids showed
+                # above the panel (wide scoop, detector magenta); on Jorge
+                # the band side points stood above his slope as wings.
+                # Move up-facing collar/slope verts in z toward the wearer's
+                # own-top shell surface at the same xy (+12 mm), capped both
+                # ways, feathered out down the chest / past the shoulder.
+                _pct, _clear, _cap, _drop = 92, 0.012, 0.045, 0.016
+                _sh = spos[(sreg == 'torso') & (spos[:, 2] > neck[2] - 0.20) &
+                           (spos[:, 2] < neck[2] + 0.07) & (np.abs(spos[:, 0]) < 0.24)]
+                if len(_sh) > 20:
+                    from scipy.spatial import cKDTree as _ZT
+                    _tree = _ZT(_sh[:, :2])
+                    _bnd = np.zeros(len(pos), bool)
+                    _bnd[np.unique(_boundary_edges(tri))] = True
+                    _rel = pos[:, :2] - np.array([0.0, neck[1]])
+                    _rad = np.hypot(_rel[:, 0], _rel[:, 1])
+                    # torso panel only: lifting arm-region cap verts too
+                    # opened a skin slot at the panel/cap seam on Grace
+                    _sel = np.where((greg == 'torso') & (pos[:, 2] > neck[2] - 0.17) &
+                                    (pos[:, 2] < neck[2] + 0.03) & (_rad < 0.21) &
+                                    ((gnrm[:, 2] > 0.20) | _bnd))[0]
+                    if len(_sel):
+                        _d, _i = _tree.query(pos[_sel, :2], k=16)
+                        _dz = np.zeros(len(pos))
+                        for _n, _v in enumerate(_sel):
+                            _ok = _d[_n] < 0.045
+                            if _ok.sum() < 4: continue
+                            _top = np.percentile(_sh[_i[_n][_ok], 2], _pct)
+                            _feather = np.clip((0.21 - _rad[_v]) / 0.06, 0, 1) * \
+                                np.clip((pos[_v, 2] - (neck[2] - 0.17)) / 0.07, 0, 1)
+                            _dz[_v] = np.clip(_top + _clear - pos[_v, 2], -_drop, _cap) * _feather
+                        A, cnt = _tri_adjacency(len(pos), tri)
+                        _raw = _dz.copy()
+                        _dz = _smooth(_dz[:, None], A, cnt, 2, halve_isolated=True)[:, 0]
+                        # smoothing dilutes the lift below the trapezius
+                        # (skin slot at the slope seam); restore most of it
+                        _dz[_sel] = np.maximum(_dz[_sel], _raw[_sel] * 0.85)
+                        pos[:, 2] += _dz
+                        _weld(pos, weld)
+                        # lift peaks at the ring side points (shell there is
+                        # neck skin): level the collar loop z along itself
+                        _be = _boundary_edges(tri)
+                        _cv = (pos[:, 2] > neck[2] - 0.08) & (np.abs(pos[:, 0]) < 0.17)
+                        _pairs = _be[_cv[_be].all(axis=1)]
+                        if len(_pairs):
+                            A, cnt = _pair_adjacency(len(pos), _pairs)
+                            _near = cnt > 0
+                            for _ in range(4):
+                                pos[_near, 2] += ((A @ pos)[_near, 2] / cnt[_near] -
+                                                  pos[_near, 2]) * 0.25
+                            _weld(pos, weld)
             # pose tears (round 6 "strappi"): shells weighted to different joints
             # (waistband=spine vs pants=pelvis, cuff roll=lowerarm vs sleeve=
             # upperarm) separate in animation. Pin the waist to the pelvis and
@@ -1045,7 +1103,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     rel = pos[idxs, :2] - calf[:2]
                     rad = np.hypot(rel[:, 0], rel[:, 1])
                     ab = ((np.arctan2(rel[:, 1], rel[:, 0]) + np.pi) / (2 * np.pi) * 24).astype(int) % 24
-                    cap = prof[ab] - 0.007
+                    cap = prof[ab] - 0.018  # r14: 7mm left a teal triangle on Celeste inner boot q3
                     cap_fade = np.clip((shoe_top + 0.06 - pos[idxs, 2]) / 0.06, 0, 1)
                     over = (rad > cap) & (rad > 1e-6)
                     if over.any():
@@ -1171,7 +1229,7 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     if sel.any() and send > 0:
                         s, _, _ = arm_s(spos2[sel], ua, la, ha)
                         idxs = np.where(sel)[0]
-                        bridge = 0.06 if send > 0.30 else 0.025  # short sleeve: 6cm bridge left deltoid skin in the cap seam
+                        bridge = 0.06 if send > 0.30 else 0.012  # r14: 25mm bridge kept deltoid triangles slitting the crewneck cap seam
                         hidden[idxs[s < send - bridge]] = True
                 # both skin parts: body skin also carries clavicle/spine_04
                 # shoulder verts that specked through the cap seam (round 10)
@@ -1228,10 +1286,10 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
                     if sel.any() and send > 0:
                         sv, _, _ = arm_s(spos2[sel], ua, la, ha)
                         idxs = np.where(sel)[0]
-                        bridge = 0.06 if send > 0.30 else 0.025
+                        bridge = 0.06 if send > 0.30 else 0.012
                         hidden[idxs[sv > send - bridge]] = False
                         arm_protect[idxs[sv > send - bridge]] = True
-                        arm_ok[idxs[sv <= send - bridge - 0.10]] = False
+                        arm_ok[idxs[sv <= send - bridge - (0.10 if send > 0.30 else 0.07)]] = False
             # closed shoes: hide the whole foot, else toes poke through the toe box on
             # longer-footed presets no matter the clearance. Open shoes keep their toes.
             closed_shoe = any(q['kind'] == SHOES and q.get('garment') not in
@@ -1277,14 +1335,27 @@ def assemble_fixed(preset, top=None, bottom=None, shoes=None, hair=None):
             # front sector tighter: chest skin sits above the panel slope
             # and patches through it (Aoi); side/back trapezius skin is
             # legitimately inside the opening
-            _front = _rel[:, 1] < -0.03
-            protect = tee_top & (np.abs(spos2[:, 0]) < 0.12) & \
-                np.where(_front, (spos2[:, 2] > neck[2] - 0.01) & (_e < 0.85),
-                         (spos2[:, 2] > neck[2] - 0.02) & (_e < 0.88))
+            # r14: front-SIDE sector counts as front — the loose side bounds
+            # kept trapezius triangles that slotted through the slope seam
+            _front = (_rel[:, 1] < -0.03) | ((_rel[:, 1] < 0.01) & (np.abs(spos2[:, 0]) > 0.05))
+            # r14: tighter ellipse — slope now z-conforms to the trapezius,
+            # so kept skin only needs to fill the neck opening itself; the
+            # r13 bounds kept slope triangles that slotted through the
+            # panel/cap seam (Aoi/Walter) and dripped below the back band
+            protect = tee_top & (np.abs(spos2[:, 0]) < 0.10) & \
+                np.where(_front, (spos2[:, 2] > neck[2] - 0.01) & (_e < 0.78),
+                         (spos2[:, 2] > neck[2] - 0.02) & (_e < 0.82))
+            # r14: clavicle slope triangles outside the opening slot
+            # through the panel/cap seam even after z-conform (Aoi/Walter);
+            # drop them — the panel behind covers the hole on clean presets
+            _slot = tee_top & (np.abs(spos2[:, 0]) > 0.075) & \
+                (spos2[:, 2] < neck[2] + 0.005) & (spos2[:, 2] > neck[2] - 0.12)  # any y: back slope too; z bound or it eats leg skin
+            protect &= ~_slot
             hidden[protect] = False
-            ring_ok = (np.abs(spos2[:, 0]) < 0.14) & \
-                np.where(_front, (spos2[:, 2] > neck[2] - 0.025) & (_e < 0.95),
-                         (spos2[:, 2] > neck[2] - 0.05) & (_e < 1.02))
+            hidden[_slot] = True
+            ring_ok = (np.abs(spos2[:, 0]) < 0.12) & \
+                np.where(_front, (spos2[:, 2] > neck[2] - 0.018) & (_e < 0.88),
+                         (spos2[:, 2] > neck[2] - 0.035) & (_e < 0.94)) & ~_slot
             tri = skin_part['idx'].reshape(-1, 3)
             # No erosion (round 5): eroding left the specks clip_audit counts. The
             # region-full hidden set ends under garment hems/cuffs, which cover the edge.

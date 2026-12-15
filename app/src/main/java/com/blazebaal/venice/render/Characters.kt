@@ -794,7 +794,7 @@ class ChrData(val id: String) {
                             if (rad <= 1e-6f) continue
                             var ab = ((atan2(relY, relX) + PI.toFloat()) / (2f * PI.toFloat()) * 24).toInt() % 24
                             if (ab < 0) ab += 24
-                            val cap = prof[ab] - 0.007f
+                            val cap = prof[ab] - 0.018f  // r14: teal speck inner boot
                             if (rad <= cap) continue
                             val capFade = ((shoeTop + 0.06f - z) / 0.06f).coerceIn(0f, 1f)
                             val newRad = rad + (cap - rad) * capFade
@@ -1385,8 +1385,10 @@ class ChrData(val id: String) {
                             radii.sort()
                             val sElbow = armElbowS(ua, la)
                             val elbowBonus = 0.004f * exp(-((lo + 0.015f - sElbow) / 0.07f).let { it * it })
+                            // r14: crewneck cap bins +12 mm (deltoid slit, mirrors look_preview)
+                            val capB = if (garmentId == "fab_crewneck") 0.012f else 0.006f
                             wants[i] = radii[(radii.size * 0.92f).toInt().coerceIn(0, radii.size - 1)] + 0.007f +
-                                (if (lo < 0.12f) 0.006f else 0f) + elbowBonus
+                                (if (lo < 0.12f) capB else 0f) + elbowBonus
                         }
                         if (wants.any { !it.isNaN() }) {
                             for (i in 0 until 25) if (wants[i].isNaN()) {
@@ -1554,6 +1556,110 @@ class ChrData(val id: String) {
                                     pz(v) + (acc[v * 3 + 2] / cnt[v] - pz(v)) * 0.20f)
                         }
                         weldCoincident(p)
+                    }
+                    // r14 shoulder-slope z conform (mirrors look_preview):
+                    // conform push is horizontal only, so the tee kept the
+                    // donor's neck-to-shoulder drop — on Aoi/Walter the slope
+                    // sat below the trapezius (skin trapezoids, wide scoop),
+                    // on Jorge the band side points stood up as wings. Move
+                    // up-facing collar/slope verts in z toward the wearer's
+                    // own-top shell surface at the same xy (+12 mm, p92 of
+                    // the 16 nearest shell verts), capped both ways.
+                    val shellZone = ArrayList<Int>()
+                    for (i in shellJoint.indices) {
+                        if (regionOf(shellJoint[i]) != REG_TORSO) continue
+                        val sz = pos[i * 3 + 2]
+                        if (sz > neckZ - 0.20f && sz < neckZ + 0.07f && abs(pos[i * 3]) < 0.24f)
+                            shellZone.add(i)
+                    }
+                    if (shellZone.size > 20) {
+                        val bnd = BooleanArray(p.nVerts)
+                        val be2 = boundaryPairs(p)
+                        var bi2 = 0
+                        while (bi2 + 1 < be2.size) { bnd[be2[bi2]] = true; bnd[be2[bi2 + 1]] = true; bi2 += 2 }
+                        val dz = FloatArray(p.nVerts)
+                        val sel = ArrayList<Int>()
+                        for (v in 0 until p.nVerts) {
+                            if (regionOf(jname(v)) != REG_TORSO) continue
+                            val z = pz(v)
+                            if (z <= neckZ - 0.17f || z >= neckZ + 0.03f) continue
+                            val relX = px(v); val relY = py(v) - neckY
+                            val rad = hypot(relX, relY)
+                            if (rad >= 0.21f) continue
+                            if (p.verts.get(v * 32 + 14) / 127f <= 0.20f && !bnd[v]) continue
+                            // 16 nearest shell verts in xy (insertion, no allocs)
+                            val nd = FloatArray(16) { Float.MAX_VALUE }
+                            val nz2 = FloatArray(16)
+                            var nNear = 0
+                            for (i in shellZone) {
+                                val dx = pos[i * 3] - px(v); val dy = pos[i * 3 + 1] - py(v)
+                                val d2 = dx * dx + dy * dy
+                                if (d2 >= nd[15]) continue
+                                var k = 15
+                                while (k > 0 && nd[k - 1] > d2) {
+                                    nd[k] = nd[k - 1]; nz2[k] = nz2[k - 1]; k--
+                                }
+                                nd[k] = d2; nz2[k] = pos[i * 3 + 2]
+                                if (nNear < 16) nNear++
+                            }
+                            var nOk = 0
+                            while (nOk < nNear && nd[nOk] < 0.045f * 0.045f) nOk++
+                            if (nOk < 4) continue
+                            val zs = nz2.copyOf(nOk).sorted()
+                            val fp = (zs.size - 1) * 0.92f
+                            val lo = fp.toInt()
+                            val top = zs[lo] + (zs[min(lo + 1, zs.size - 1)] - zs[lo]) * (fp - lo)
+                            val feather = ((0.21f - rad) / 0.06f).coerceIn(0f, 1f) *
+                                ((z - (neckZ - 0.17f)) / 0.07f).coerceIn(0f, 1f)
+                            dz[v] = (top + 0.012f - z).coerceIn(-0.016f, 0.045f) * feather
+                            sel.add(v)
+                        }
+                        if (sel.isNotEmpty()) {
+                            val raw = dz.copyOf()
+                            val idx2 = p.indexList()
+                            repeat(2) {
+                                val acc = FloatArray(p.nVerts); val cnt = IntArray(p.nVerts)
+                                var t = 0
+                                while (t + 2 < idx2.size) {
+                                    for (k in 0 until 3) for (m in 0 until 3) if (m != k) {
+                                        acc[idx2[t + k]] += dz[idx2[t + m]]; cnt[idx2[t + k]]++
+                                    }
+                                    t += 3
+                                }
+                                for (v in 0 until p.nVerts)
+                                    dz[v] = if (cnt[v] > 0) dz[v] * 0.5f + acc[v] / cnt[v] * 0.5f
+                                            else dz[v] * 0.5f
+                            }
+                            // smoothing dilutes the lift below the trapezius
+                            for (v in sel) dz[v] = max(dz[v], raw[v] * 0.85f)
+                            for (v in 0 until p.nVerts) if (dz[v] != 0f)
+                                setP(v, px(v), py(v), pz(v) + dz[v])
+                            weldCoincident(p)
+                            // level the collar loop z along itself (lift peaks
+                            // at the ring side points, shell there is neck skin)
+                            val be3 = boundaryPairs(p)
+                            val cp3 = ArrayList<Int>()
+                            var bi3 = 0
+                            while (bi3 + 1 < be3.size) {
+                                val a = be3[bi3]; val b = be3[bi3 + 1]
+                                if (pz(a) > neckZ - 0.08f && pz(b) > neckZ - 0.08f &&
+                                    abs(px(a)) < 0.17f && abs(px(b)) < 0.17f) { cp3.add(a); cp3.add(b) }
+                                bi3 += 2
+                            }
+                            if (cp3.isNotEmpty()) {
+                                repeat(4) {
+                                    val acc = FloatArray(p.nVerts); val cnt = IntArray(p.nVerts)
+                                    var j = 0
+                                    while (j + 1 < cp3.size) {
+                                        val a = cp3[j]; val b = cp3[j + 1]
+                                        acc[a] += pz(b); acc[b] += pz(a); cnt[a]++; cnt[b]++; j += 2
+                                    }
+                                    for (v in 0 until p.nVerts) if (cnt[v] > 0)
+                                        setP(v, px(v), py(v), pz(v) + (acc[v] / cnt[v] - pz(v)) * 0.25f)
+                                }
+                                weldCoincident(p)
+                            }
+                        }
                     }
                 }
                 // pose tears: waistband=spine vs pants=pelvis separated in animation
@@ -1848,6 +1954,7 @@ class ChrData(val id: String) {
             val hemZ = if (botHemZ < Float.MAX_VALUE) botHemZ else 0.15f
             val hidden = BooleanArray(skin.nVerts)
             val protect = BooleanArray(skin.nVerts)  // collar skin, below
+            val slotV = BooleanArray(skin.nVerts)  // r14 collar slot drop
             val ringOk = BooleanArray(skin.nVerts)
             // r12 ring protects: skin triangles crossing the unhide boundary
             // were dropped by the 1-hidden-vert rule, leaving black star
@@ -1888,13 +1995,23 @@ class ChrData(val id: String) {
                 val ax = max(neckProf[0], neckProf[12]) + 0.028f
                 val ay = if (relY < 0f) neckProf[6] - 0.012f else neckProf[18] + 0.002f
                 val e = sqrt((relX / ax) * (relX / ax) + (relY / ay) * (relY / ay))
-                val front = relY < -0.03f
-                protect[v] = teeTop && abs(pos[v * 3]) < 0.12f &&
-                    if (front) pos[v * 3 + 2] > neckZ - 0.01f && e < 0.85f
-                    else pos[v * 3 + 2] > neckZ - 0.02f && e < 0.88f
-                ringOk[v] = abs(pos[v * 3]) < 0.14f &&
-                    if (front) pos[v * 3 + 2] > neckZ - 0.025f && e < 0.95f
-                    else pos[v * 3 + 2] > neckZ - 0.05f && e < 1.02f
+                // r14: front-SIDE counts as front, tighter ellipse — the
+                // slope now z-conforms to the trapezius, so kept skin only
+                // fills the neck opening; r13 bounds kept slope triangles
+                // that slotted through the panel/cap seam (Aoi/Walter)
+                val front = relY < -0.03f || (relY < 0.01f && abs(pos[v * 3]) > 0.05f)
+                // clavicle slope triangles outside the opening slot through
+                // the seam even after z-conform: drop them, the panel
+                // behind covers the hole on clean presets
+                val slot = teeTop && abs(pos[v * 3]) > 0.075f &&
+                    pos[v * 3 + 2] < neckZ + 0.005f && pos[v * 3 + 2] > neckZ - 0.12f  // any y; z bound or it eats leg skin
+                slotV[v] = slot
+                protect[v] = !slot && teeTop && abs(pos[v * 3]) < 0.10f &&
+                    if (front) pos[v * 3 + 2] > neckZ - 0.01f && e < 0.78f
+                    else pos[v * 3 + 2] > neckZ - 0.02f && e < 0.82f
+                ringOk[v] = !slot && abs(pos[v * 3]) < 0.12f &&
+                    if (front) pos[v * 3 + 2] > neckZ - 0.018f && e < 0.88f
+                    else pos[v * 3 + 2] > neckZ - 0.035f && e < 0.94f
                 // r13 ankle ring: foot verts too, any shoe below the hem
                 // (cargo+hightop black gap), bounds tight — skin triangles
                 // are big and a loose ring patched through yoga/shoes
@@ -1923,7 +2040,7 @@ class ChrData(val id: String) {
                         val ha = restPos(c, "hand$side")
                         if (ua != null && la != null && ha != null) {
                             val s = armS(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], ua, la, ha)[0]
-                            val bridge = if (send > 0.30f) 0.06f else 0.025f  // short sleeve: deltoid skin in cap seam
+                            val bridge = if (send > 0.30f) 0.06f else 0.012f  // r14: deltoid slit at crewneck cap seam
                             if (s < send - bridge) hidden[v] = true
                         }
                     }
@@ -1954,14 +2071,15 @@ class ChrData(val id: String) {
                         val ha = restPos(c, "hand$side")
                         if (ua != null && la != null && ha != null) {
                             val s = armS(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], ua, la, ha)[0]
-                            val bridge = if (send2 > 0.30f) 0.06f else 0.025f
+                            val bridge = if (send2 > 0.30f) 0.06f else 0.012f
                             if (s > send2 - bridge) { hidden[v] = false; armProtect[v] = true }
-                            if (s <= send2 - bridge - 0.10f) armOk[v] = false
+                            if (s <= send2 - bridge - (if (send2 > 0.30f) 0.10f else 0.07f)) armOk[v] = false
                         }
                     }
                 }
             }
             for (v in 0 until skin.nVerts) if (protect[v]) hidden[v] = false
+            for (v in 0 until skin.nVerts) if (slotV[v]) hidden[v] = true
             val idx = skin.indexList()
             // No erosion (round 5): eroding left the specks clip_audit counts. The
             // region-full hidden set ends under garment hems/cuffs, which cover the edge.
