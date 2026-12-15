@@ -265,6 +265,32 @@ private fun Suite.define() {
         }
         "${keys.size} visible garments, all distinct"
     }
+    test("character load gate: latest tap wins, stale queue dropped, failures not retried") {
+        val g = LoadGate<String>()
+        check(g.want("a", "a")) { "first look should start loading" }
+        check(!g.want("a", "a")) { "in-flight look restarted" }
+        check(!g.want("b", "b")) { "second tap should queue, not start" }
+        check(!g.want("c", "c")) { "third tap should replace the queue" }
+        check(g.finished(true)?.first == "c") { "only the latest queued look should load next" }
+        check(g.want("c", "c")) { "queued look should start after the in-flight one" }
+        // re-tapping the in-flight look drops whatever was queued behind it (build 176:
+        // B loading, C queued, B tapped again -> C loaded anyway and the outfit reverted)
+        check(!g.want("d", "d")) { "tap during load should queue" }
+        check(!g.want("c", "c")) { "re-tap of in-flight look should not restart it" }
+        check(g.finished(true) == null) { "stale queued look survived a re-tap of the in-flight one" }
+        check(!g.want("c", "c")) { "shown look reloaded" }
+        // a failed load is not resubmitted by the every-frame want(), but a different
+        // look loads, and coming back to the failed one after that retries it once
+        check(g.want("e", "e")) { "new look should load" }
+        check(g.finished(false) == null) { "nothing was queued" }
+        repeat(5) { check(!g.want("e", "e")) { "failed look retried every frame" } }
+        check(g.want("f", "f")) { "a different look should still load after a failure" }
+        g.finished(true)
+        check(g.want("e", "e")) { "failed look should retry after another look was wanted" }
+        g.reset()
+        check(g.want("e", "e")) { "after reset the look should load again" }
+        "coalescing ok"
+    }
     test("hair catalogue donors and textures exist in the assets") {
         val tex = File(assets, "characters/tex")
         for (part in HairCatalogue.hair + HairCatalogue.beard + HairCatalogue.mustache) {

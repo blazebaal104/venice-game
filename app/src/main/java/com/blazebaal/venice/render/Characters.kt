@@ -11,6 +11,7 @@ import android.opengl.GLUtils
 import com.blazebaal.venice.core.ClothStyles
 import com.blazebaal.venice.core.HairCatalogue
 import com.blazebaal.venice.core.HairPart
+import com.blazebaal.venice.core.LoadGate
 import com.blazebaal.venice.core.Look
 import com.blazebaal.venice.core.Mat4
 import com.blazebaal.venice.core.LookPalette
@@ -61,7 +62,8 @@ class ChrData(val id: String) {
 
         fun load(ctx: Context, id: String, halfTextures: Boolean): ChrData = loadPath(ctx, "characters/$id.chr", id, halfTextures)
 
-        private fun loadPath(ctx: Context, path: String, id: String, halfTextures: Boolean): ChrData {
+        /** [texKinds]: when set (donor files, see cached), only those parts' pictures are decoded */
+        private fun loadPath(ctx: Context, path: String, id: String, halfTextures: Boolean, texKinds: IntArray? = null): ChrData {
             val c = ChrData(id)
             val bytes = InflaterInputStream(ctx.assets.open(path), java.util.zip.Inflater(), 1 shl 16).use { it.readBytes() }
             val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -113,10 +115,11 @@ class ChrData(val id: String) {
             }
             // pictures
             val opts = BitmapFactory.Options().apply { inPremultiplied = false; inScaled = false; if (halfTextures) inSampleSize = 2 }
-            for (p in c.parts) for (t in listOf(p.tex, p.tex2, p.mask)) if (t.isNotEmpty() && t !in c.bitmaps) {
-                try { ctx.assets.open("characters/tex/$t").use { s -> BitmapFactory.decodeStream(s, null, opts)?.let { c.bitmaps[t] = it } } }
-                catch (e: Exception) { android.util.Log.e("Venice", "character texture $t", e) }
-            }
+            for (p in c.parts) if (texKinds == null || p.kind in texKinds)
+                for (t in listOf(p.tex, p.tex2, p.mask)) if (t.isNotEmpty() && t !in c.bitmaps) {
+                    try { ctx.assets.open("characters/tex/$t").use { s -> BitmapFactory.decodeStream(s, null, opts)?.let { c.bitmaps[t] = it } } }
+                    catch (e: Exception) { android.util.Log.e("Venice", "character texture $t", e) }
+                }
             return c
         }
 
@@ -129,7 +132,15 @@ class ChrData(val id: String) {
         }
         private fun cached(ctx: Context, cacheKey: String, path: String, id: String, half: Boolean): ChrData =
             synchronized(donorCache) {
-                donorCache.getOrPut(cacheKey) { loadPath(ctx, path, id, half) }
+                donorCache.getOrPut(cacheKey) {
+                    // a donor only ever gives up transplanted parts (hair from a preset, cloth
+                    // from a garment file): decoding and retaining the whole person — every
+                    // texture, the idle clip, the face morphs — kept ~30 MB per cached donor
+                    // alive, six donors deep, until garment pictures started failing to decode
+                    // and garments drew as black silhouettes (build 176)
+                    val kinds = if ("/wardrobe/" in path) intArrayOf(TOP, BOTTOM, SHOES, OUTFIT) else intArrayOf(HAIR)
+                    loadPath(ctx, path, id, half, kinds).also { it.clips.clear(); it.morphs.clear() }
+                }
             }
 
         private fun restPos(c: ChrData, joint: String): FloatArray? {
@@ -1434,6 +1445,9 @@ class ChrModel(val data: ChrData) {
     class GpuPart(val p: ChrData.Part, val vao: Int, val vbo: Int, val ibo: Int)
     val parts = ArrayList<GpuPart>()
     private val textures = HashMap<String, Int>()
+    /** 1x1 white, bound when a part's picture failed to decode: binding texture 0 sampled
+     *  black, so the garment drew as a dark shadow-silhouette of itself (build 176) */
+    private var whiteTex = 0
     private var morphKey = ""
     val nJoints = data.joints.size
     /** 3 rows of 4 per joint, this frame */
@@ -1473,9 +1487,16 @@ class ChrModel(val data: ChrData) {
             textures[name] = t[0]; bmp.recycle()
         }
         data.bitmaps.clear()
+        val w = IntArray(1); glGenTextures(1, w, 0); whiteTex = w[0]
+        glBindTexture(GL_TEXTURE_2D, whiteTex)
+        val px = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).put(byteArrayOf(-1, -1, -1, -1))
+        px.position(0)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, px)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glBindTexture(GL_TEXTURE_2D, 0)
     }
 
-    fun tex(name: String) = textures[name] ?: 0
+    fun tex(name: String) = textures[name] ?: whiteTex
 
     /** blend the faces (MetaHumans): the changed parts are rebuilt from their base shape and sent again */
     fun applyFace(weights: Map<String, Float>) {
@@ -1524,6 +1545,7 @@ class ChrModel(val data: ChrData) {
     fun release() {
         for (gp in parts) { glDeleteVertexArrays(1, intArrayOf(gp.vao), 0); glDeleteBuffers(2, intArrayOf(gp.vbo, gp.ibo), 0) }
         if (textures.isNotEmpty()) glDeleteTextures(textures.size, textures.values.toIntArray(), 0)
+        if (whiteTex != 0) glDeleteTextures(1, intArrayOf(whiteTex), 0)
         parts.clear(); textures.clear()
     }
 }
@@ -1539,11 +1561,11 @@ class CharacterStudio(private val ctx: Context) {
     private val boneBuf: FloatBuffer = ByteBuffer.allocateDirect(MAXJ * 48).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val floorMesh = Mesh(floatArrayOf(-1f, -1f, 1f, -1f, 1f, 1f, -1f, -1f, 1f, 1f, -1f, 1f), 2, intArrayOf(2))
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "characters").apply { priority = Thread.NORM_PRIORITY - 1 } }
-    private var loading: Future<ChrData>? = null; private var loadingId = ""
-    /** latest look wanted while a load is running: coalesced, never queued behind stale loads
-     *  (build 169: every tap queued a full assembly on the single worker, so outfit changes
-     *  arrived many seconds late or seemed lost entirely) */
-    private var queued: Pair<Look, Boolean>? = null
+    private var loading: Future<ChrData>? = null
+    /** coalesces taps while a load runs (core/LoadGate): only the latest wanted look waits,
+     *  re-tapping the in-flight look drops the queue, and a failed load is not retried
+     *  every frame (build 176: outfit taps on many characters seemed lost entirely) */
+    private val gate = LoadGate<Pair<Look, Boolean>>()
     var model: ChrModel? = null; private set
     /** a different person is coming in: the old one fades out, the new one in */
     private var fade = 0f
@@ -1561,30 +1583,29 @@ class CharacterStudio(private val ctx: Context) {
         glBindTexture(GL_TEXTURE_2D, 0)
     }
 
-    val busy get() = loading != null || model == null
+    val busy get() = loading != null || (model == null && !gate.failed)
     val holding get() = loading != null || model != null
 
     /** start bringing in this look (if it isn't the one shown); colours and sliders never reload it */
     fun want(look: Look, halfTextures: Boolean) {
-        val key = look.modelKey()
-        if (loading != null) { if (loadingId != key) queued = look to halfTextures; return }
-        if (model?.data?.key == key) { queued = null; return }
-        loadingId = key
-        loading = worker.submit<ChrData> { ChrData.loadLook(ctx, look, halfTextures) }
+        if (gate.want(look.modelKey(), look to halfTextures))
+            loading = worker.submit<ChrData> { ChrData.loadLook(ctx, look, halfTextures) }
     }
 
     /** GL thread, once a frame: a finished load is uploaded and replaces the shown person */
     private fun poll() {
         val f = loading ?: return
         if (!f.isDone) return
-        loading = null; loadingId = ""
+        loading = null
+        // OOM is an Error, not an Exception: uncaught it killed the whole studio for the
+        // session; caught, the old person stays up and the gate stops retrying this look
         val d = try { f.get() } catch (e: Exception) { android.util.Log.e("Venice", "character load", e); null }
+            catch (e: OutOfMemoryError) { android.util.Log.e("Venice", "character load OOM", e); null }
         if (d != null) { model?.release(); model = ChrModel(d); fade = 0f }
-        val q = queued; queued = null
-        if (q != null && model?.data?.key != q.first.modelKey()) want(q.first, q.second)
+        gate.finished(d != null)?.let { (_, q) -> want(q.first, q.second) }
     }
 
-    fun release() { loading?.cancel(true); loading = null; loadingId = ""; queued = null; model?.release(); model = null }
+    fun release() { loading?.cancel(true); loading = null; gate.reset(); model?.release(); model = null }
     fun shutdown() { release(); worker.shutdownNow() }
     /** the GL context is gone (its objects with it): only stop the worker */
     fun dropContext() { loading?.cancel(true); worker.shutdownNow() }
