@@ -2058,7 +2058,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val c = cos(boat.heading); val sn = sin(boat.heading)
                 if (!exploded) blast.engineSmoke(sdt, e[0], e[1], e[2], boat.surge * c - boat.sway * sn, boat.surge * sn + boat.sway * c, damage.smokeHealth)
             }
-            blast.quality = if (Settings.simple) 0.45f else 1f; remoteBlast.quality = blast.quality; fx.quality = blast.quality   // spray/rooster droplets scale with the blast puffs in Semplice
+            blast.quality = if (Settings.simple) 0.45f else 1f; remoteBlast.quality = blast.quality; fx.quality = blast.quality; live.simple = Settings.simple; decals.simple = Settings.simple   // spray/rooster droplets scale with the blast puffs in Semplice
             if (blast.active || remoteBlast.active) {
                 val wv = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }
                 if (blast.active) blast.update(sdt, wv[0], wv[1], solidFn)

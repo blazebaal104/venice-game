@@ -28,8 +28,9 @@ class WakeDecals {
     private val nfX = FloatArray(48); private val nfY = FloatArray(48)
     private val colU = FloatArray(COLS + 1)
     private var sideX = 0f; private var sideY = 0f
-    /** "Semplice": coarser wake mesh (fewer rows/columns/cells), same texture and shape */
-    private val simple get() = com.blazebaal.venice.ui.Settings.simple
+    /** "Semplice": coarser wake mesh (fewer rows/columns/cells), same texture and shape.
+     *  Set by GameRenderer (the map editor shares this file and has no ui.Settings) */
+    var simple = false
 
     fun begin() { wakeN = 0; sprayN = 0; nearN = 0 }
 

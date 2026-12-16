@@ -23,6 +23,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.*
 
 class LiveBoats(private val world: WorldMap) {
+    /** "Semplice" graphics: set by GameRenderer (the map editor shares this file, no ui.Settings there) */
+    var simple = false
     /** sizes match assets/live/fleet.txt (models: tools/blender/boats/vap_geo.py + build_vap.py, exported at 0.9 scale);
      *  ex* = exhaust outlet in boat space; accel = full-throttle acceleration from rest (m/s2) */
     enum class Kind(val len: Float, val beam: Float, val maxSpeed: Float, val yawRate: Float, val accel: Float,
@@ -524,7 +526,7 @@ class LiveBoats(private val world: WorldMap) {
     private fun smoke(dt: Float, camX: Float, camY: Float) {
         // "Semplice" never draws the exhaust smoke (GameRenderer.drawSmoke returns there):
         // don't simulate it either -- it was up to MAX_SMOKE particles a frame for nothing
-        if (com.blazebaal.venice.ui.Settings.simple) { smokeN = 0; return }
+        if (simple) { smokeN = 0; return }
         // age and drift (wind from the weather, slow rise, growing puffs)
         val w = com.blazebaal.venice.live.Weather.windVecInto(windScratch)
         val drag = exp(-dt * 0.6f); val wx = w[0] * 0.25f * (1f - drag); val wy = w[1] * 0.25f * (1f - drag)
@@ -578,7 +580,7 @@ class LiveBoats(private val world: WorldMap) {
         val sx = b.px - c * b.kind.len * 0.5f; val sy = b.py - s * b.kind.len * 0.5f
         // in "Semplice" the trail ribbon isn't drawn (the wake is the decal); the points only feed
         // wakeHits, whose segment interpolation is fine with coarser points
-        val step = if (com.blazebaal.venice.ui.Settings.simple) 3.6f else 2.2f
+        val step = if (simple) 3.6f else 2.2f
         val tdx = sx - b.trailX; val tdy = sy - b.trailY
         if (b.trailCount > 0 && tdx * tdx + tdy * tdy < step * step) return
         b.trailX = sx; b.trailY = sy
