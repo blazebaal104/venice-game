@@ -82,6 +82,9 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     /** the player's hull: half length, half beam */
     var playerHalfLen = 3.24f; var playerHalfBeam = 1.32f
     private var playerH = 0f
+    /** where the host's camera looks (not the hull): a boat spawning astern of the hull can still be right in
+     *  front of the eyes when looking round, which is exactly the pop-in people report */
+    private var camH = Float.NaN
     @Volatile private var playerX = 0f; @Volatile private var playerY = 0f; @Volatile private var playerV = 0f
     /** the other players in the room when this phone is the host: x, y, heading, vx, vy each. The NPCs are the
      *  room's, not the host's: they spawn round everyone, keep clear of everyone, and only go when far from
@@ -101,11 +104,15 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     private var solidsT = 0f
 
     /** hour: local hour of the day; player: position, heading, speed (m/s, forward); moored: the moored boats' boxes */
-    fun update(dt: Float, px: Float, py: Float, pHeading: Float, pSpeed: Float, hour: Int, moored: List<FloatArray>, others: List<FloatArray> = emptyList()) {
+    fun update(dt: Float, px: Float, py: Float, pHeading: Float, pSpeed: Float, hour: Int, moored: List<FloatArray>, others: List<FloatArray> = emptyList(), camHeading: Float = Float.NaN) {
         this.others = others
         if (dt <= 0f) return
-        playerH = pHeading; playerX = px; playerY = py; playerV = abs(pSpeed)
-        npcs.removeAll { (it.state != PLANNING && hypot(it.x - px, it.y - py) > DROP && others.none { o -> hypot(it.x - o[0], it.y - o[1]) <= DROP }) || (it.state == ARRIVED && it.timer > 8f) || (it.state == PLANNING && it.timer > 20f) }
+        playerH = pHeading; playerX = px; playerY = py; playerV = abs(pSpeed); camH = camHeading
+        // an arrived boat only goes once nobody is watching it (it used to vanish 8 s after tying up, in plain
+        // sight of whoever was looking at it); far from everyone, or after a good while, it can go
+        npcs.removeAll { (it.state != PLANNING && hypot(it.x - px, it.y - py) > DROP && others.none { o -> hypot(it.x - o[0], it.y - o[1]) <= DROP }) ||
+            (it.state == ARRIVED && it.timer > 8f && (it.timer > 90f || (hypot(it.x - px, it.y - py) > 350f && others.none { o -> hypot(it.x - o[0], it.y - o[1]) <= 350f }))) ||
+            (it.state == PLANNING && it.timer > 20f) }
         // the solid things around (pontoons, piers, vaporetti, moored boats) twice a second
         solidsT -= dt
         if (solidsT <= 0f) {
@@ -129,6 +136,13 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         for (n in npcs) {
             n.timer += dt
             if (n.state == PLANNING) continue
+            if (n.route == null) {
+                // adopted on a host change, route still planning: coast on and slow down, never freeze or vanish
+                val nx = n.x + cos(n.heading) * n.speed * dt; val ny = n.y + sin(n.heading) * n.speed * dt
+                if (world.solid(nx + cos(n.heading) * n.halfLen, ny + sin(n.heading) * n.halfLen) < 0.45f) { n.x = nx; n.y = ny } else n.speed = 0f
+                n.speed *= exp(-dt * 0.4f)
+                continue
+            }
             drive(n, dt, px, py, pvx, pvy)
         }
         poses.clear(); boxes.clear()
@@ -158,7 +172,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     // ---------------------------------------------------------------- spawning
     private fun spawn(px: Float, py: Float, hour: Int, warm: Boolean = false) {
         var sx = 0f; var sy = 0f; var ok = false
-        val lo = if (warm) 35f else SPAWN_MIN; val hi = if (warm) 260f else SPAWN_MAX
+        val lo = if (warm) 90f else SPAWN_MIN; val hi = if (warm) 320f else SPAWN_MAX
         for (tries in 0 until 30) {
             val a = rnd.nextFloat() * 2f * PI.toFloat(); val d = lo + rnd.nextFloat() * (hi - lo)
             sx = px + cos(a) * d; sy = py + sin(a) * d
@@ -179,37 +193,80 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         n.dest = dest
         seat(n, rowing)
         npcs.add(n)
+        planRoute(n, dest, warm, hideIfSeen = true)
+    }
+
+    /** plan n's route to dest on the worker; a fresh spawn that someone has come up on meanwhile never appears,
+     *  an adopted boat (already on everyone's screen) keeps its heading and just takes the route when it lands */
+    private fun planRoute(n: Npc, dest: Destinations.Place, warm: Boolean, hideIfSeen: Boolean) {
+        val sx = n.x; val sy = n.y
         pending.incrementAndGet()
         val blocked = ArrayList(solids.filter { it.size < 6 })          // pontoons, piers and vaporetti, not the moored boats
         exec.execute {
             // a small search area round the trip (220 m): a few MB of grid, not tens
             val r = try { RoutePlanner(world).plan(sx, sy, dest.x, dest.y, 1.2f, blocked, 220f) } catch (e: Throwable) { null }
-            // the route took a while: if the player has come up on it meanwhile, it never appears (no boat out of nowhere
-            // right in front of you)
-            if (r != null && r.size >= 4 && onYourWay(sx, sy, playerX, playerY, warm)) { n.state = ARRIVED; n.timer = 99f }
+            if (r != null && r.size >= 4 && hideIfSeen && onYourWay(sx, sy, playerX, playerY, warm)) { n.state = ARRIVED; n.timer = 99f }
             else if (r != null && r.size >= 4) {
                 val sm = smooth(r)
                 n.route = sm; n.seg = 0
-                n.heading = atan2(sm[3] - sm[1], sm[2] - sm[0])
+                if (hideIfSeen) n.heading = atan2(sm[3] - sm[1], sm[2] - sm[0])
                 n.timer = 0f
                 n.state = CRUISING
-            }
+            } else if (!hideIfSeen) { n.state = ARRIVED; n.timer = 0f }   // no route from here: it ties up and goes unseen
             pending.decrementAndGet()
         }
+    }
+
+    /** This phone just became the room's host (the old host left): take over the boats everyone already sees,
+     *  exactly where they are, same ids, hulls, riders and colours, and plan each a fresh trip from there.
+     *  Without this the whole traffic vanished on every host change and trickled back over the next minute.
+     *  poses: (id, pose) as received on the NPC channel. Returns how many were taken over. */
+    fun adopt(poses: List<Pair<Int, FloatArray>>, hour: Int): Int {
+        var taken = 0
+        for ((id, p) in poses) {
+            if (p.size < 6 || npcs.any { it.id == id || hypot(it.x - p[0], it.y - p[1]) < 12f }) continue
+            val variant = catalog.variants.getOrNull(p[3].toInt()) ?: continue
+            if (variant.covered || variant.base !in SPEED) continue
+            val type = NpcCatalog.pick(hour, rnd)
+            val dest = Destinations.choose(places, p[0], p[1], 250f, 1500f, type.role.dest, rnd) ?: continue
+            val n = Npc(id, type, variant, p[0], p[1], p[2])
+            if (id >= nextId) nextId = id + 1
+            n.rowing = variant.propulsion == "row" && variant.hp <= 0f && variant.base != "gondola"
+            n.pace = 0.85f + 0.25f * rnd.nextFloat(); n.flatOut = rnd.nextFloat() < 0.7f
+            n.style = rnd.nextFloat().let { if (it < 0.25f) 0 else if (it < 0.75f) 1 else 2 }
+            n.cruise = speedFor(n, 40f); n.dest = dest
+            n.speed = p[4]
+            // the riders as they were (pose order: shirt, trousers, skin, hair)
+            val nr = p[5].toInt()
+            for (k in 0 until nr) {
+                val o = 6 + k * RIDER_F
+                if (o + RIDER_F > p.size) break
+                val t = NpcCatalog.Type(type.id, type.role, type.name, p[o + 5].toInt(), p[o + 6].toInt(), p[o + 8].toInt(), p[o + 7].toInt(),
+                    type.thing, type.height, type.patienceMul, type.tipMul, type.speedMul)
+                n.riders.add(Rider(p[o] > 0.5f, p[o + 1], p[o + 2], p[o + 3], p[o + 4], t))
+            }
+            if (n.riders.isEmpty()) seat(n, n.rowing)
+            n.state = CRUISING          // drawn and collided with at once; it coasts until its route lands
+            npcs.add(n); taken++
+            planRoute(n, dest, warm = false, hideIfSeen = false)
+        }
+        return taken
     }
 
     /** would a boat appearing here pop up in front of the player? Never closer than 60 m; and nothing in the cone ahead
      *  (±75°) closer than ~15 s at the player's speed (at least 220 m, 120 m just after the start) */
     private fun onYourWay(sx: Float, sy: Float, px: Float, py: Float, warm: Boolean): Boolean {
         if (inTheWay(sx, sy, px, py, playerH, playerV, warm)) return true
+        // and not in front of the host's eyes either, wherever the hull points (looking astern counts)
+        if (!camH.isNaN() && inTheWay(sx, sy, playerX, playerY, camH, playerV, warm)) return true
         for (o in others) if (inTheWay(sx, sy, o[0], o[1], o[2], hypot(o[3], o[4]), warm)) return true
         return false
     }
     private fun inTheWay(sx: Float, sy: Float, px: Float, py: Float, heading: Float, speed: Float, warm: Boolean): Boolean {
         val dx = sx - px; val dy = sy - py; val d = hypot(dx, dy)
-        if (d < 60f) return true
+        if (d < 80f) return true
         val ahead = cos(atan2(dy, dx) - heading) > 0.26f
-        val reach = max(if (warm) 120f else 220f, speed * 15f)
+        val reach = max(if (warm) 180f else 240f, speed * 15f)
         return ahead && d < reach
     }
 

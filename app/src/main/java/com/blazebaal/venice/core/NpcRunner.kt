@@ -14,6 +14,9 @@ class NpcRunner(private val boats: NpcBoats) {
 
     // ---- in (written by the render thread)
     @Volatile private var px = 0f; @Volatile private var py = 0f; @Volatile private var ph = 0f; @Volatile private var pv = 0f
+    @Volatile private var camH = Float.NaN
+    /** boats to take over on becoming host (id, pose), applied by the worker before the next step */
+    @Volatile private var adoptQ: List<Pair<Int, FloatArray>>? = null
     @Volatile private var hour = 12
     @Volatile var paused = false
     @Volatile var target = 12
@@ -37,10 +40,12 @@ class NpcRunner(private val boats: NpcBoats) {
     fun stop() { running = false; thread?.interrupt(); thread = null }
 
     /** the render thread, every frame: where the player is */
-    fun input(x: Float, y: Float, heading: Float, speed: Float, hour: Int, moored: List<FloatArray>, others: List<FloatArray> = emptyList()) {
-        px = x; py = y; ph = heading; pv = speed; this.hour = hour; this.moored = moored; this.others = others
+    fun input(x: Float, y: Float, heading: Float, speed: Float, hour: Int, moored: List<FloatArray>, others: List<FloatArray> = emptyList(), camHeading: Float = Float.NaN) {
+        px = x; py = y; ph = heading; pv = speed; this.hour = hour; this.moored = moored; this.others = others; camH = camHeading
         lastInput = System.nanoTime()
     }
+    /** this phone just became the room's host: keep the traffic everyone already sees (see NpcBoats.adopt) */
+    fun adopt(poses: List<Pair<Int, FloatArray>>) { adoptQ = poses.map { it.first to it.second.copyOf() } }
     /** when the render thread last spoke: if it stops (app in the background, a page open), the worker rests */
     @Volatile private var lastInput = 0L
     /** the player hit a boat near (x, y) */
@@ -56,7 +61,8 @@ class NpcRunner(private val boats: NpcBoats) {
                 boats.target = target
                 val rx = ramX
                 if (!rx.isNaN()) { boats.rammed(rx, ramY); ramX = Float.NaN }
-                if (!paused) boats.update(dt, px, py, ph, pv, hour, moored, others)
+                adoptQ?.let { adoptQ = null; boats.adopt(it, hour) }
+                if (!paused) boats.update(dt, px, py, ph, pv, hour, moored, others, camH)
                 publish(System.nanoTime())
             } catch (e: Throwable) { /* never take the game down: skip this step */ }
             val sleep = STEP_NS - (System.nanoTime() - now)

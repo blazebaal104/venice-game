@@ -170,7 +170,9 @@ class NetSession(private val url: String, @Volatile var name: String) {
                 }
                 players.keepOnly(emptySet(), m.serverMs)
             }
-            is Protocol.Msg.Host -> { hostId = m.id; npcs.clear() }
+            // a new host: keep the boats on screen (the new host adopts them, same ids; clearing here made the
+            // whole traffic vanish for everyone on every host change, public lagoon included)
+            is Protocol.Msg.Host -> { hostId = m.id }
             is Protocol.Msg.Left -> players.remove(m.id)
             is Protocol.Msg.Names -> {
                 looks = m.names.filterValues { Protocol.LOOK_SEP in it }.mapValues { it.value.substringAfter(Protocol.LOOK_SEP) }

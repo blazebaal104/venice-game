@@ -332,6 +332,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- multiplayer (core/net, tools/play): the link, the other players as they are drawn this frame
     private var net: com.blazebaal.venice.core.net.NetSession? = null
     private var netRoom = ""
+    private var wasHost = false
     private var knownNames: Map<Int, String> = emptyMap()
     private val remotes = ArrayList<Pair<Int, FloatArray>>()
     private val netNpcs = ArrayList<Pair<Int, FloatArray>>()
@@ -2089,7 +2090,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (npcHourT <= 0f) { npcHourT = 30f; npcHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
             nb.target = (if (Settings.simple) 7 else 12) + if (net?.isHost == true) min(12, 5 * max(0, remotes.size)) else 0   // the room's traffic, round everyone
             nb.paused = paused || (net?.let { it.online && !it.isHost } ?: false)     // online, not the host: the room's NPCs
-            nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored, if (net?.isHost == true) remotes.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList())
+            nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored, if (net?.isHost == true) remotes.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList(), boat.heading + camYawOff)
             // pressed by a boat for more than a moment (it came on slowly, no bang): it stops all the same, and as
             // long as we touch it keeps stopping - an NPC never shoves us along the canal
             npcPress = if (boat.contact >= 10) npcPress + dt else max(0f, npcPress - dt * 0.5f)
@@ -2509,21 +2510,31 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         run {
             val vd = if (reflection) 160f else maxDist + 30f
             if (!reflection) Bench.cat(8)
+            // dissolve in/out at the draw edge instead of a whole vaporetto appearing out of the haze
+            generic.f("uFadeDist", vd)
+            val ditherLoc = generic.loc("uDither")
             for (b in live.visibleBoats) {
                 if (!Bench.on("boats")) break
                 val d = hypot(b.px - camX, b.py - camY)
                 if (d > vd || !sphereVisible(b.px, b.py, 2f, b.kind.len * 0.6f)) continue
-                // full detail only up close; the reflection and anything past ~70 m get the 8x lighter model
-                // 'Semplice' graphics: always the simple model; 'Realistica': the detailed one up close
-                val vm = (if (Settings.simple || reflection || d > 70f) fleetLod[b.kind.ordinal] else null) ?: fleetMeshes[b.kind.ordinal] ?: continue
                 live.model(b, boat.time, boat.waveAmp, boatModel)
-                generic.mat4("uModel", boatModel); vm.draw()
+                generic.mat4("uModel", boatModel)
+                // full detail only up close; the reflection and anything past ~70 m get the 8x lighter model,
+                // crossfaded on complementary pixels over 55-85 m so the swap itself never pops
+                // 'Semplice' graphics: always the simple model; 'Realistica': the detailed one up close
+                val full = fleetMeshes[b.kind.ordinal]; val lod = fleetLod[b.kind.ordinal]
+                val f = if (Settings.simple || reflection) 0f else ((85f - d) / 30f).coerceIn(0f, 1f)
+                if (f > 0f && full != null) { glUniform1f(ditherLoc, if (f < 1f) f else 0f); full.draw() }
+                if ((f < 1f || full == null) && lod != null) { glUniform1f(ditherLoc, if (f > 0f && full != null) -f else 0f); lod.draw() }
             }
+            glUniform1f(ditherLoc, 0f)
+            generic.f("uFadeDist", 0f)
         }
         // boats moored along the quays: full detail up close, the light hull further out and in the reflection
         if (!reflection) Bench.cat(9)
         if (Bench.on("moored")) moored?.let { mb ->
-            mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (reflection) 90f else mooredDist(), if (Settings.simple) 22f else 55f, reflection) { x, y, r -> sphereVisible(x, y, 1.5f, r) }
+            mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (reflection) 90f else mooredDist(), if (Settings.simple) 22f else 55f, reflection,
+                if (reflection) 90f else min(maxDist, if (Settings.simple) 260f else 430f)) { x, y, r -> sphereVisible(x, y, 1.5f, r) }
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }
         if (!reflection) Bench.cat(10)
@@ -2880,7 +2891,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val Online = com.blazebaal.venice.core.net.Online
         val want = if (Settings.online && Online.room.isNotEmpty()) Online.room else ""
         // a different room (or none): leave this one first
-        if (net != null && want != netRoom) { net?.stop(); net = null; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento"; Online.players = 0; GameState.players = emptyList(); GameState.tags = emptyList() }
+        if (net != null && want != netRoom) { net?.stop(); net = null; wasHost = false; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento"; Online.players = 0; GameState.players = emptyList(); GameState.tags = emptyList() }
         if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), wireName()).also { it.start() }; netRoom = want }
         val n = net ?: return
         if (n.name != wireName()) n.name = wireName()   // renamed, or a new character: the room hears it
@@ -2908,9 +2919,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (::wake.isInitialized) wake.players = remotes.map { it.second }
         val cat = moored?.catalog
         if (n.isHost) {
+            // just became host (the old one left): take over the traffic everyone already sees instead of
+            // starting from an empty lagoon (netNpcs still holds the last poses received as a guest)
+            if (!wasHost && netNpcs.isNotEmpty()) npcBoats?.adopt(netNpcs)
+            wasHost = true
             npcBoats?.paused = false
             n.npcsOut(npcIds, npcPoses)
         } else {
+            wasHost = false
             // the NPCs are the host's: ours rest, the room's are drawn and collided with
             n.npcs.sample(rt, netNpcs)
             npcPoses.clear(); npcIds.clear(); npcSizes.clear()

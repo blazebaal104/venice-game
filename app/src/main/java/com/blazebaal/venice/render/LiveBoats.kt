@@ -310,7 +310,9 @@ class LiveBoats(private val world: WorldMap) {
             val v = if (live && !server) liveOf[r.id] else null
             val existing = boats[r.id]
             val tGuess = existing?.tEff ?: (now - (sl[r.id]?.first ?: 0f))
-            if (tGuess < r.start - 60 || tGuess > r.end + 60) continue
+            // docked at the terminus well before departure and after arrival: at +-60 s a vaporetto simply
+            // appeared at the pontoon a minute before leaving, in front of whoever was watching it
+            if (tGuess < r.start - 600 || tGuess > r.end + 600) continue
             if (!p.ready(r)) continue
             alive.add(r.id)
             val b = existing ?: Boat(r.id).also { it.trip = r; it.kind = kindFor(r.line); it.line = r.line; it.head = r.head; it.seen = System.currentTimeMillis(); boats[r.id] = it

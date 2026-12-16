@@ -96,7 +96,7 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
      *  Returns DOCKED, UNDERWAY, or -1 when t is outside the trip or its route isn't planned yet. */
     fun pose(t: Trip, time: Float, out: FloatArray): Int {
         val n = t.berth.size
-        if (time < t.dep[0] - 90 || time > t.arr[n - 1] + 90) return -1
+        if (time < t.dep[0] - 600 || time > t.arr[n - 1] + 600) return -1
         var i = 0
         while (i < n - 1 && time >= t.arr[i + 1]) i++
         if (time <= t.dep[i] || i == n - 1) {

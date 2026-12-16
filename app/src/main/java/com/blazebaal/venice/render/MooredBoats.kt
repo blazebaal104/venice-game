@@ -248,6 +248,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
 
     /** generic program bound and common uniforms set by the caller; camera at (cx, cy) */
     fun draw(p: Program, cx: Float, cy: Float, time: Float, waveAmp: Float, maxDist: Float, lodDist: Float, reflection: Boolean,
+             trafficDist: Float = maxDist,
              visible: (Float, Float, Float) -> Boolean) {
         val moving = traffic
         trafficIdsNow = trafficIds
@@ -260,14 +261,19 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val band = lodDist * 0.35f                 // the detail fades in over this distance instead of popping
         var built = 0
         var lastPaint: FloatArray? = null
-        val maxD2 = maxDist * maxDist
+        val fadeLoc = p.loc("uFadeDist")
+        var lastFade = -1f
         if (!reflection) lidN = 0
         for (bi in 0 until near.size + moving.size) {
             val b = if (bi < near.size) near[bi] else moving[bi - near.size]
             val under = b.size > 4                     // under way (NPC traffic), not tied up
             val ddx = b[0] - cx; val ddy = b[1] - cy
             val d2 = ddx * ddx + ddy * ddy
-            if (d2 > maxD2) continue
+            // traffic is drawn much further than the moored rows and dissolves in/out at its edge (uFadeDist):
+            // at the old hard 230 m cutoff a boat under way simply appeared, whole, in front of you
+            val limit = if (under) trafficDist else maxDist
+            if (d2 > limit * limit) continue
+            if (limit != lastFade) { glUniform1f(fadeLoc, limit); lastFade = limit }
             val v = catalog.variants.getOrNull(b[3].toInt()) ?: continue
             val d = sqrt(d2)
             // the full detail is made ready a little before it is needed (one boat a frame), not when it pops in
@@ -309,9 +315,11 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                 if (lidN == lidModels.size) { lidModels.add(FloatArray(16)); lidBases.add("") }
                 System.arraycopy(model, 0, lidModels[lidN], 0, 16); lidBases[lidN] = v.model; lidN++
             }
-            // the people aboard a boat under way (simple bodies; paint slots A shirt, B trousers, C skin, D hair)
-            if (under && b.size > 6 && d < lodDist * 2.2f) {
+            // the people aboard a boat under way (simple bodies; paint slots A shirt, B trousers, C skin, D hair),
+            // dissolving in at their own distance instead of appearing on deck whole
+            if (under && b.size > 6 && d < 180f) {
                 glUniform1f(ditherLoc, 0f)
+                glUniform1f(fadeLoc, 180f); lastFade = 180f
                 val nr = b[5].toInt()
                 for (k in 0 until nr) {
                     val o = 6 + k * NpcBoats.RIDER_F
@@ -333,6 +341,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             }
         }
         glUniform1f(ditherLoc, 0f)
+        glUniform1f(fadeLoc, 0f)
         p.f("uPaintOn", 0f)
         if (dentSet) { p.i("uDentN", 0); dentSet = false }
     }
