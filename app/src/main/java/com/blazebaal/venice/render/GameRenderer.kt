@@ -148,6 +148,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             dimP = Program(Shaders.POST_VS, Shaders.DIM_FS, "dim")
             copyP = Program(Shaders.POST_VS, Shaders.COPY_FS, "copy")
             smokeP = try { Program(Shaders.SMOKE_VS, Shaders.SMOKE_FS, "smoke") } catch (e: Throwable) { android.util.Log.e("Venice", "smoke off", e); null }
+            blastP = try { Program(Shaders.BLAST_VS, Shaders.BLAST_FS, "blast") } catch (e: Throwable) { android.util.Log.e("Venice", "blast off", e); null }
+            blastT = loadAtlasBitmap("fx/blast_atlas.png")
             trailP = try { Program(Shaders.TRAIL_VS, Shaders.TRAIL_FS, "trail") } catch (e: Throwable) { android.util.Log.e("Venice", "trails off", e); null }
             trailRealP = try { Program(Shaders.TRAIL_VS, Shaders.TRAIL_REAL_FS, "trail-real") } catch (e: Throwable) { android.util.Log.e("Venice", "real trails off", e); null }
         },
@@ -337,7 +339,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var live: LiveBoats
     private val fleetMeshes = arrayOfNulls<Mesh>(4); private val fleetLod = arrayOfNulls<Mesh>(4)
     private val boatModel = FloatArray(16)
-    private var smokeP: Program? = null; private var trailP: Program? = null; private var trailRealP: Program? = null
+    private var smokeP: Program? = null; private var blastP: Program? = null; private var blastT = 0; private var trailP: Program? = null; private var trailRealP: Program? = null
     private var decalP: Program? = null; private var kelvinT = 0; private var sprayT = 0
     private lateinit var decalMesh: DynMesh; private lateinit var sprayDecalMesh: DynMesh; private lateinit var nearMesh: DynMesh
     private val decals = WakeDecals()
@@ -523,7 +525,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val chunkBin = ArrayList<IntArray>()            // ix (0 stern .. 3 bow), iy, iz
     private var attached = BooleanArray(0); private var allAttached = true
     private val dirtyChunk = HashSet<Int>()
-    private var blastMesh: InstMesh? = null; private val blastData = FloatArray(Blast.MAX * 6)
+    private var blastMesh: InstMesh? = null; private val blastData = FloatArray(Blast.MAX * Blast.OUT)
     private var wreckT = -1f              // seconds (real time) since the fatal crash; -1 none
     private var exploded = false; private var blastFlash = 0f; private var blackIn = 0f
     private val solidFn: (Float, Float) -> Float = { x, y -> world.solid(x, y) }
@@ -654,7 +656,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         bodyMesh = Mesh(bodyData!!)
         attached = BooleanArray(chunkFirst.size) { true }; allAttached = true
         boatMesh = null
-        blastMesh = InstMesh(6, intArrayOf(3, 3), Blast.MAX)
+        blastMesh = InstMesh(Blast.OUT, intArrayOf(3, 3, 3), Blast.MAX)
     }
 
     /** what's under the outboard's cover: the block, the flywheel, the carburettors, plugs and a red cap - seen
@@ -1082,13 +1084,18 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 }
             }
         }
-        val n = src.build(blastData)
-        if (n == 0) return
-        bmh.upload(blastData, n)
-        val sp = smokeP ?: return
-        glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
-        sp.use(); common(sp, vp, ident, -1000f, false); foam(sp); sp.f("uEmisK", lowK())
-        bmh.draw()
+        val sp = blastP ?: return
+        if (blastT == 0) return
+        glEnable(GL_BLEND); glDepthMask(false)
+        sp.use(); common(sp, vp, ident, -1000f, false); sp.f("uEmisK", lowK())
+        glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, blastT); sp.i("uBlastT", 11)
+        // smoke/shockwave/debris normal-blended far-to-near, then fire/embers additive on top
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        var n = src.build(blastData, camX, camY, camZ, false)
+        if (n > 0) { bmh.upload(blastData, n); bmh.draw() }
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE)
+        n = src.build(blastData, camX, camY, camZ, true)
+        if (n > 0) { bmh.upload(blastData, n); bmh.draw() }
         glDepthMask(true); glDisable(GL_BLEND)
     }
 
@@ -2046,6 +2053,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val c = cos(boat.heading); val sn = sin(boat.heading)
                 if (!exploded) blast.engineSmoke(sdt, e[0], e[1], e[2], boat.surge * c - boat.sway * sn, boat.surge * sn + boat.sway * c, damage.smokeHealth)
             }
+            blast.quality = if (Settings.simple) 0.45f else 1f; remoteBlast.quality = blast.quality
             if (blast.active || remoteBlast.active) {
                 val wv = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }
                 if (blast.active) blast.update(sdt, wv[0], wv[1], solidFn)

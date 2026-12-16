@@ -1253,6 +1253,65 @@ void main() {
 }
 """
 
+    // ------------------------------------------------------------------ explosion puffs (baked atlas, tools/fx)
+    // Instanced billboards sampling fx/blast_atlas.png (R density, G erosion, B baked top-light, A shape).
+    // Rows: 0-1 smoke variants, 2 fire, 3 flame licks. Alpha erodes with age so smoke thins and evaporates
+    // instead of just fading as a disc; fire is coloured from density x heat and drawn additive.
+    const val BLAST_VS = """#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aInfo; layout(location=2) in vec3 aSeed; layout(location=3) in vec2 aCorner;
+uniform mat4 uVP; uniform vec3 uCam;
+out vec3 vW; out vec2 vUv; out float vA; out float vDark; out float vT; out float vKind;
+void main() {
+    float dist = distance(aPos, uCam);
+    float a = aInfo.y * smoothstep(2.5, 8.0, dist);
+    if (a < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vUv = vec2(0.0); vW = aPos; vA = 0.0; vDark = 0.0; vT = 0.0; vKind = 0.0; return; }
+    vec3 view = (aPos - uCam) / dist;
+    vec3 side = normalize(cross(view, vec3(0.0, 0.0, 1.0)));
+    vec3 up = cross(side, view);
+    float c = cos(aSeed.y), sn = sin(aSeed.y);
+    vec2 corner = mat2(c, -sn, sn, c) * aCorner;
+    vec3 p = aPos + (side * corner.x + up * corner.y) * aInfo.x;
+    float kind = floor(aSeed.z / 10.0 + 0.5);
+    float cell = kind < 0.5 ? 8.0 + floor(aSeed.x * 3.99) : kind < 1.5 ? floor(aSeed.x * 7.99) : kind < 2.5 ? 12.0 + floor(aSeed.x * 3.99) : floor(aSeed.x * 7.99);
+    vec2 cellXY = vec2(mod(cell, 4.0), floor(cell / 4.0));
+    vUv = (cellXY + aCorner * 0.5 + 0.5) * 0.25;
+    vW = p; vA = a; vDark = aInfo.z; vT = fract(aSeed.z); vKind = kind;
+    gl_Position = uVP * vec4(p, 1.0);
+}
+"""
+    val BLAST_FS = """#version 300 es
+precision highp float;
+$COMMON
+uniform sampler2D uBlastT; uniform float uEmisK;
+in vec3 vW; in vec2 vUv; in float vA; in float vDark; in float vT; in float vKind;
+out vec4 o;
+void main() {
+    vec4 tx = texture(uBlastT, vUv);
+    // erosion: as the puff ages the thin parts eat away first, so it breaks up and evaporates
+    float erode = vT * vT * 0.85;
+    float shape = smoothstep(erode, erode + 0.45, tx.a * (0.35 + 0.85 * tx.g));
+    float a = shape * vA;
+    if (a < 0.004) discard;
+    if (vDark < 0.0) {
+        float heat = -vDark;
+        float core = tx.r * heat * (0.92 - vT * 0.42);
+        vec3 c1 = mix(vec3(0.42, 0.03, 0.005), vec3(1.0, 0.32, 0.03), smoothstep(0.08, 0.5, core));
+        vec3 fc = mix(c1, vec3(1.0, 0.82, 0.42), smoothstep(0.62, 1.0, core));
+        fc = mix(fc, vec3(1.0, 0.97, 0.88), smoothstep(0.9, 1.25, core));
+        float soot = smoothstep(0.5, 0.95, 1.0 - tx.r) * (1.0 - heat);
+        vec3 col = mix(fc * (0.9 + 3.2 * heat * heat) * uEmisK, vec3(0.04, 0.035, 0.03), soot * 0.8);
+        o = vec4(fog(col, vW), a * (0.3 + 0.32 * heat));
+        return;
+    }
+    // smoke: baked top-light shading modulated by the scene sun/sky, warm underlight while young
+    vec3 base = mix(vec3(0.58, 0.59, 0.60), vec3(0.09, 0.09, 0.10), vDark);
+    float shade = 0.45 + 0.85 * tx.b;
+    vec3 col = base * shade * (uSunCol * 0.5 + uSkyAmb * 1.25);
+    col += vec3(1.0, 0.42, 0.12) * (1.0 - smoothstep(0.0, 0.35, vT)) * (1.0 - tx.b) * 0.55 * uEmisK;
+    o = vec4(fog(col, vW), a * (0.35 + 0.65 * tx.r));
+}
+"""
+
     // ------------------------------------------------------------------ foam trails behind the ACTV boats
     val TRAIL_VS = """#version 300 es
 layout(location=0) in vec2 aPos; layout(location=1) in vec3 aInfo;
