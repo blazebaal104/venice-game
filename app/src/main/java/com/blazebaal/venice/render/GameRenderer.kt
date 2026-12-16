@@ -279,7 +279,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
-        const val MESHER_VERSION = 11
+        const val MESHER_VERSION = 12
     }
 
     private fun loadMesh(asset: String): Mesh? = try {
@@ -459,6 +459,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz) + lift, sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
             BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift, blocks) { px, py -> world.solid(px, py) < 0.3f }
         }
+        // the Arsenale's water gate: the wall the hung walkway is on, with its arch (render/ArsenaleGate)
+        try {
+            landmarks.add(Landmark(ArsenaleGate.mesh(), ArsenaleGate.model(), ArsenaleGate.cx, ArsenaleGate.cy, atlas, r = ArsenaleGate.HALF_LEN + 4f))
+            ArsenaleGate.blocks(blocks)
+        } catch (e: Throwable) { android.util.Log.e("Venice", "arsenale gate", e) }
         Obstacles.bridges = blocks
     }
 
