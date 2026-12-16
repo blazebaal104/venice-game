@@ -154,8 +154,10 @@ class Gulls(private val world: WorldMap) {
             birds.removeAll { hypot(it.x - camX, it.y - camY) > 190f }
             spots(camX, camY, sp)
             var perched = birds.count { it.state == PERCH }
+            // "Semplice": about half the flock (the cap only stops new birds joining, none vanish)
+            val perchedCap = if (com.blazebaal.venice.ui.Settings.simple) 18 else 40
             for (s in sp) {
-                if (perched >= 40 || birds.size >= maxN - 30) break
+                if (perched >= perchedCap || birds.size >= maxN - 30) break
                 val k = key(s[0], s[1])
                 if (!free(k) || hypot(s[0] - boatX, s[1] - boatY) < 25f) continue
                 birds.add(G(s[0], s[1], s[2], hash(s[1], s[0]) * 6.283f).also { it.spot = k; it.callT = rr(20f, 90f); it.post = s[3] == 1f; it.floating = s[3] == 2f })
@@ -163,7 +165,7 @@ class Gulls(private val world: WorldMap) {
             }
             val flying = birds.count { it.state != PERCH }
             // more of them about: over the city, and out over the lagoon too
-            val want = ((6 + 8 * cityness + 4 * (1f - cityness)) * active).toInt()
+            val want = ((6 + 8 * cityness + 4 * (1f - cityness)) * active * (if (com.blazebaal.venice.ui.Settings.simple) 0.5f else 1f)).toInt()
             if (flying < want && birds.size < maxN - 30) {
                 val a = rr(0f, 6.283f); val d = rr(50f, 120f)
                 val g = G(camX + cos(a) * d, camY + sin(a) * d, rr(16f, 36f), rr(0f, 6.283f))
@@ -188,7 +190,10 @@ class Gulls(private val world: WorldMap) {
                     g.fold = 1f; g.amp = 0f
                     val near = hypot(g.x - boatX, g.y - boatY)
                     var scare = near < 13f || (near < 26f && boatSpeed > 8f)
-                    for (b in boats) if (hypot(b[0] - g.x, b[1] - g.y) < 14f) scare = true
+                    if (!scare) for (b in boats) {
+                        val bdx = b[0] - g.x; val bdy = b[1] - g.y
+                        if (abs(bdx) < 14f && abs(bdy) < 14f && bdx * bdx + bdy * bdy < 196f) { scare = true; break }
+                    }
                     if (scare || rnd.nextFloat() < dt / 240f * active) takeOff(g, boatX, boatY)
                     // the long call: throws its head back and laughs ("ha-ha-ha-haaa"), more of it at dawn, none at night
                     g.callT -= dt * active * (1f + 2f * dawn)

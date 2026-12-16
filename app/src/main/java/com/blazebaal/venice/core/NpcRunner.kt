@@ -83,6 +83,10 @@ class NpcRunner(private val boats: NpcBoats) {
     /** The boats as they are at time `ns` (System.nanoTime of the render frame): the two latest steps blended (the
      *  render shows the world one step, 33 ms, behind the simulation, so there is always a step on each side).
      *  out: poses to draw; ids/halfLen/beam in the same order (for the wakes). Returns the count. */
+    // pooled sample arrays, refilled every frame: the caller uses them within the frame
+    // (the net layer copies what it sends), so a fresh copyOf + size array per boat per
+    // render frame -- up to 120 a second -- was pure garbage
+    private val posePool = ArrayList<FloatArray>(); private val sizePool = ArrayList<FloatArray>()
     fun sample(ns: Long, out: ArrayList<FloatArray>, ids: ArrayList<Int>, sizes: ArrayList<FloatArray>): Int {
         out.clear(); ids.clear(); sizes.clear()
         val b = cur ?: return 0
@@ -90,15 +94,20 @@ class NpcRunner(private val boats: NpcBoats) {
         val t = if (a == null || b.ns <= a.ns) 1f else ((ns - STEP_NS - a.ns).toFloat() / (b.ns - a.ns)).coerceIn(0f, 1f)
         for (i in b.ids.indices) {
             val pb = b.poses[i]
-            val ia = a?.ids?.indexOf(b.ids[i]) ?: -1
-            val p = pb.copyOf()
+            // the two frames almost always hold the same boats in the same order
+            val ia = if (a != null && i < a.ids.size && a.ids[i] == b.ids[i]) i else a?.ids?.indexOf(b.ids[i]) ?: -1
+            while (posePool.size <= i) { posePool.add(FloatArray(0)); sizePool.add(FloatArray(2)) }
+            var p = posePool[i]
+            if (p.size != pb.size) { p = FloatArray(pb.size); posePool[i] = p }
+            pb.copyInto(p)
             if (ia >= 0) {
                 val pa = a!!.poses[ia]
                 p[0] = pa[0] + (pb[0] - pa[0]) * t; p[1] = pa[1] + (pb[1] - pa[1]) * t
                 var dh = pb[2] - pa[2]; while (dh > PI) dh -= (2 * PI).toFloat(); while (dh < -PI) dh += (2 * PI).toFloat()
                 p[2] = pa[2] + dh * t; p[4] = pa[4] + (pb[4] - pa[4]) * t
             }
-            out.add(p); ids.add(b.ids[i]); sizes.add(floatArrayOf(b.halfLen[i], b.beam[i]))
+            val sz = sizePool[i]; sz[0] = b.halfLen[i]; sz[1] = b.beam[i]
+            out.add(p); ids.add(b.ids[i]); sizes.add(sz)
         }
         return out.size
     }

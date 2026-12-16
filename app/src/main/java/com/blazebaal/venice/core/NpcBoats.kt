@@ -51,6 +51,11 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         val riders = ArrayList<Rider>()
         val halfLen get() = variant.len / 2
         val halfBeam get() = variant.beam / 2
+        /** this hull's speeds, looked up once (drive() asked the string map every step) */
+        val speeds = SPEED[variant.base] ?: Speeds(1.5f, 3f, 5f)
+        val topSpeed = speeds.lagoon
+        /** collision box, reused (was a fresh FloatArray per boat per step) */
+        val box = FloatArray(6)
         /** what the renderer and the collisions use: x, y, heading, variant, speed, rider count, riders (RIDER_F each) */
         var pose = FloatArray(6)
     }
@@ -100,6 +105,9 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "npc-boats").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
     private val pending = java.util.concurrent.atomic.AtomicInteger()
     private val usable: Map<String, List<BoatCatalog.Variant>> = catalog.variants.filter { !it.covered && it.base in SPEED }.groupBy { it.base }
+    // pointAhead scratch (drive runs on the one NpcRunner thread)
+    private val aheadScratch = FloatArray(2); private val probeScratch = FloatArray(2)
+    private val aimScratch = FloatArray(2); private val farScratch = FloatArray(2)
     /** solid things in the water near the player, refreshed twice a second: x, y, rotation, half length, half width */
     private val solids = ArrayList<FloatArray>()
     private val pierPolys = ArrayList<FloatArray>()
@@ -160,7 +168,11 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
                 o[b + 5] = r.type.shirt.toFloat(); o[b + 6] = r.type.trousers.toFloat(); o[b + 7] = r.type.skin.toFloat(); o[b + 8] = r.type.hair.toFloat()
             }
             poses.add(o)
-            if (hypot(n.x - px, n.y - py) < 150f) boxes.add(floatArrayOf(n.x, n.y, n.heading, n.halfLen * 0.94f, n.halfBeam, n.variant.hitKind.toFloat()))
+            val bdx = n.x - px; val bdy = n.y - py
+            if (bdx * bdx + bdy * bdy < 22500f) {
+                val bx = n.box; bx[0] = n.x; bx[1] = n.y; bx[2] = n.heading; bx[3] = n.halfLen * 0.94f; bx[4] = n.halfBeam; bx[5] = n.variant.hitKind.toFloat()
+                boxes.add(bx)
+            }
         }
     }
 
@@ -301,7 +313,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
 
     /** the speed this boat wants for water `width` m wide (rio / canal / lagoon, blended in between) */
     private fun speedFor(n: Npc, width: Float): Float {
-        val sp = SPEED[n.variant.base] ?: Speeds(1.5f, 3f, 5f)
+        val sp = n.speeds
         if (n.rowing) return 1.3f * n.pace
         val lagoon = if (n.flatOut) sp.lagoon else sp.lagoon * 0.55f + sp.canal * 0.45f
         // in town the driver's style shows: the calm ones dawdle, the ones in a hurry push it (still slow in the rii)
@@ -380,9 +392,10 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         if (n.openT <= 0f) {
             n.openT = 0.5f
             n.width = free(n.x, n.y, rx, ry, 60f) + free(n.x, n.y, -rx, -ry, 60f)
-            val ahead = pointAhead(r, n.seg, n.x, n.y, 25f + n.speed * n.speed / 3f)
-            val ta = atan2(pointAhead(r, n.seg, n.x, n.y, 30f + n.speed * n.speed / 3f)[1] - ahead[1], pointAhead(r, n.seg, n.x, n.y, 30f + n.speed * n.speed / 3f)[0] - ahead[0])
-            n.widthAhead = free(ahead[0], ahead[1], sin(ta), -cos(ta), 60f) + free(ahead[0], ahead[1], -sin(ta), cos(ta), 60f)
+            pointAhead(r, n.seg, n.x, n.y, 25f + n.speed * n.speed / 3f, aheadScratch)
+            pointAhead(r, n.seg, n.x, n.y, 30f + n.speed * n.speed / 3f, probeScratch)
+            val ta = atan2(probeScratch[1] - aheadScratch[1], probeScratch[0] - aheadScratch[0])
+            n.widthAhead = free(aheadScratch[0], aheadScratch[1], sin(ta), -cos(ta), 60f) + free(aheadScratch[0], aheadScratch[1], -sin(ta), cos(ta), 60f)
         }
         // ---- sensing, 8 times a second: the banks either side, the lane, obstacles right ahead
         n.senseT -= dt
@@ -412,9 +425,10 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         if (n.dodgeT <= 0f) n.dodge *= max(0f, 1f - dt * 0.5f)
         // the helm looks further ahead the faster it goes: at 70 km/h ~70 m, straight as an arrow
         val look = max(16f, 3.2f * abs(n.speed) + n.variant.len)
-        val aim = pointAhead(r, n.seg, n.x, n.y, look)
-        val far = pointAhead(r, n.seg, n.x, n.y, look * 2f)
-        val bend = abs(angleDiff(atan2(far[1] - aim[1], far[0] - aim[0]), atan2(aim[1] - n.y, aim[0] - n.x)))
+        pointAhead(r, n.seg, n.x, n.y, look, aimScratch); val aim = aimScratch
+        pointAhead(r, n.seg, n.x, n.y, look * 2f, farScratch); val far = farScratch
+        val routeDir = atan2(far[1] - aim[1], far[0] - aim[0])
+        val bend = abs(angleDiff(routeDir, atan2(aim[1] - n.y, aim[0] - n.x)))
         // speed: the zone's, slowed in time for narrower water ahead (braking ~2.5 m/s2) and for the bend ahead
         // (a turn of radius R at most sqrt(2.5 R): planing boats lean into it, they don't skid)
         val dAhead = 25f + n.speed * n.speed / 5f
@@ -437,6 +451,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
             val qx = if (pi < 0) px else others[pi][0]; val qy = if (pi < 0) py else others[pi][1]
             val qvx = if (pi < 0) pvx else others[pi][3]; val qvy = if (pi < 0) pvy else others[pi][4]
             val relx = qx - n.x; val rely = qy - n.y
+            if (abs(relx) >= 150f || abs(rely) >= 150f) continue
             val qdist = hypot(relx, rely)
             if (qdist >= 150f) continue
             val rvx = qvx - vx; val rvy = qvy - vy
@@ -468,6 +483,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         for (o in npcs) {
             if (o === n || o.state == PLANNING) continue
             val ox = o.x - n.x; val oy = o.y - n.y
+            if (abs(ox) > 70f || abs(oy) > 70f) continue
             val d = hypot(ox, oy); if (d > 70f) continue
             val ovx = cos(o.heading) * o.speed - vx; val ovy = sin(o.heading) * o.speed - vy
             val v2 = ovx * ovx + ovy * ovy
@@ -517,8 +533,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         val laneTarget = (n.laneWant + laneShift + n.dodge).coerceIn(-n.wl + n.halfBeam + 1f, max(-n.wl + n.halfBeam + 1f, n.wr - n.halfBeam - 1f))
         n.lane += (laneTarget - n.lane) * min(1f, dt * (if (laneShift != 0f || n.dodge != 0f) 0.9f else 0.25f))
         // the aim point moved over to the lane (sideways to the route there, not to the boat)
-        val ta = atan2(far[1] - aim[1], far[0] - aim[0])
-        val ax = aim[0] + sin(ta) * n.lane; val ay = aim[1] - cos(ta) * n.lane
+        val ax = aim[0] + sin(routeDir) * n.lane; val ay = aim[1] - cos(routeDir) * n.lane
         var course = if (!flee.isNaN()) flee else atan2(ay - n.y, ax - n.x)
         if (!flee.isNaN()) vWant = max(vWant, min(n.cruise * 1.3f, 6f).coerceAtLeast(2.5f)) else vWant *= speedMul
         // stuck against something: back off for a while, then try again; dropped out of sight
@@ -541,7 +556,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         n.heading += n.yawRate * dt
         // big turns slow it down; throttle gentle, brakes firmer
         if (abs(err) > 0.6f) vWant = min(vWant, max(1.2f, n.cruise * 0.45f))
-        val acc = if (vWant > n.speed) 0.6f + top(n.variant.base) * 0.07f + (if (!flee.isNaN()) 1.5f else 0f) else 2.5f
+        val acc = if (vWant > n.speed) 0.6f + n.topSpeed * 0.07f + (if (!flee.isNaN()) 1.5f else 0f) else 2.5f
         n.speed += (vWant - n.speed).coerceIn(-acc * dt, acc * dt)
         val nx = n.x + cos(n.heading) * n.speed * dt; val ny = n.y + sin(n.heading) * n.speed * dt
         val end = if (n.speed >= 0f) n.halfLen else -n.halfLen
@@ -578,8 +593,9 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         return false
     }
 
-    /** a point `ahead` metres further along the route, measured from the boat's place on its current segment */
-    private fun pointAhead(r: FloatArray, seg: Int, x: Float, y: Float, ahead: Float): FloatArray {
+    /** a point `ahead` metres further along the route, measured from the boat's place on its current
+     *  segment, written into out[0..1] (it used to allocate a FloatArray per call, several per boat per step) */
+    private fun pointAhead(r: FloatArray, seg: Int, x: Float, y: Float, ahead: Float, out: FloatArray) {
         var i = seg; var left = ahead
         val n = r.size / 2
         val sax = r[i * 2]; val say = r[i * 2 + 1]; val sbx = r[i * 2 + 2]; val sby = r[i * 2 + 3]
@@ -589,10 +605,10 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         while (i < n - 1) {
             val bx = r[i * 2 + 2]; val by = r[i * 2 + 3]
             val d = hypot(bx - cx, by - cy)
-            if (d >= left && d > 1e-4f) return floatArrayOf(cx + (bx - cx) / d * left, cy + (by - cy) / d * left)
+            if (d >= left && d > 1e-4f) { out[0] = cx + (bx - cx) / d * left; out[1] = cy + (by - cy) / d * left; return }
             left -= d; cx = bx; cy = by; i++
         }
-        return floatArrayOf(r[r.size - 2], r[r.size - 1])
+        out[0] = r[r.size - 2]; out[1] = r[r.size - 1]
     }
 
     /** open water from (x, y) along (ux, uy), up to `max` metres */

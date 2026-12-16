@@ -10,6 +10,10 @@ class Effects {
     // ---- droplets: x y z vx vy vz life maxLife size
     val p = FloatArray(MAX_P * 9)
     var count = 0
+    /** particle budget scale ("Semplice" phones, set by the renderer like Blast.quality):
+     *  fewer, bigger droplets, same read; 1 = Realistica, unchanged */
+    var quality = 1f
+    private val sizeK get() = 1f + (1f - quality) * 0.6f
     private val rnd = Random(7)
     private var sprayAcc = 0f; private var roosterAcc = 0f; private var mistAcc = 0f
 
@@ -23,12 +27,12 @@ class Effects {
 
     /** something heavy landing in the water at x, y (0..1 how hard): a crown of droplets and a puff of mist */
     fun burst(x: Float, y: Float, strength: Float) {
-        val n = (30 + 90 * strength).toInt()
+        val n = max(4, ((30 + 90 * strength) * quality).toInt())
         repeat(n) {
-            val a = r() * 6.283f; val sp = 1f + r() * (2f + 5f * strength)
-            emit(x + cos(a) * 0.3f, y + sin(a) * 0.3f, 0.05f, cos(a) * sp, sin(a) * sp, 2f + r() * (3f + 6f * strength), 0.6f + r() * 0.8f, 0.03f + r() * 0.05f)
+            val a = r() * 6.283f; val sp = 1f + r() * (2f + 5f * strength); val ca = cos(a); val sa = sin(a)
+            emit(x + ca * 0.3f, y + sa * 0.3f, 0.05f, ca * sp, sa * sp, 2f + r() * (3f + 6f * strength), 0.6f + r() * 0.8f, (0.03f + r() * 0.05f) * sizeK)
         }
-        repeat((4 + 8 * strength).toInt()) { emit(x, y, 0.2f, r() - 0.5f, r() - 0.5f, 1f + r() * 2f, 1.2f + r(), 0.3f + r() * 0.3f) }
+        repeat(max(2, ((4 + 8 * strength) * quality).toInt())) { emit(x, y, 0.2f, r() - 0.5f, r() - 0.5f, 1f + r() * 2f, 1.2f + r(), (0.3f + r() * 0.3f) * sizeK) }
     }
 
     fun update(dt: Float, b: Boat, throttle: Float) {
@@ -42,9 +46,9 @@ class Effects {
         if (!b.airborne && spd > 1.5f) {
             // bow spray: water peels off both chines, thrown out, up and back in thin sheets. Trimmed in, the bow is
             // buried and throws a lot of spray far forward; trimmed out, only the aft part of the hull is wet.
-            sprayAcc += dt * ((spd - 1.5f) / 5f).coerceIn(0f, 1f) * min(spd * 12f + abs(b.vz) * 40f, 350f) * (1.35f - 0.7f * tOut) * (1f - 0.8f * ((spd - 16f) / 14f).coerceIn(0f, 1f))   // flat out the bow is clear of the water: little spray
+            sprayAcc += dt * quality * ((spd - 1.5f) / 5f).coerceIn(0f, 1f) * min(spd * 12f + abs(b.vz) * 40f, 350f) * (1.35f - 0.7f * tOut) * (1f - 0.8f * ((spd - 16f) / 14f).coerceIn(0f, 1f))   // flat out the bow is clear of the water: little spray
             // porpoising: every time the bow slams back down it throws a burst of white water
-            if (b.porpoise > 0.25f) sprayAcc += dt * 1400f * b.porpoise * b.slam
+            if (b.porpoise > 0.25f) sprayAcc += dt * quality * 1400f * b.porpoise * b.slam
             while (sprayAcc > 1f) {
                 sprayAcc -= 1f
                 val side = if (rnd.nextBoolean()) 1f else -1f
@@ -54,8 +58,8 @@ class Effects {
                 val outV = 0.6f + min(spd, 10f) * (0.06f + 0.08f * r())        // two thin sheets close along the hull (at most ~1 beam out), not a snow of drops
                 val back = 0.35f + 0.35f * r()
                 val up = 0.8f + min(spd, 24f) * (0.08f + 0.12f * r())
-                emit(wx, wy, b.z + 0.05f, vx * back + nx * outV, vy * back + ny * outV, up * 0.7f, 0.3f + r() * 0.3f, 0.04f + r() * 0.05f)   // fewer, bigger drops that fall back within ~0.5 s
-                if (r() < 0.10f) emit(wx, wy, b.z + 0.2f, vx * 0.3f + nx * outV * 0.5f, vy * 0.3f + ny * outV * 0.5f, up * 0.5f, 1.0f + r(), 0.28f + r() * 0.2f)
+                emit(wx, wy, b.z + 0.05f, vx * back + nx * outV, vy * back + ny * outV, up * 0.7f, 0.3f + r() * 0.3f, (0.04f + r() * 0.05f) * sizeK)   // fewer, bigger drops that fall back within ~0.5 s
+                if (r() < 0.10f) emit(wx, wy, b.z + 0.2f, vx * 0.3f + nx * outV * 0.5f, vy * 0.3f + ny * outV * 0.5f, up * 0.5f, 1.0f + r(), (0.28f + r() * 0.2f) * sizeK)
             }
         }
         // rooster tail: the outboard's lower unit throws a column of water up and back; it arcs over and falls into
@@ -68,7 +72,7 @@ class Effects {
             val wide = 1.45f - 0.85f * tOut
             val lx = -Boat.HALF_LEN - 0.35f * Boat.SCALE
             val bx = b.x + lx * c; val by = b.y + lx * s
-            roosterAcc += dt * (110f + 520f * k) * (0.5f + 0.5f * thr) * (0.65f + 0.6f * tOut)
+            roosterAcc += dt * quality * (110f + 520f * k) * (0.5f + 0.5f * thr) * (0.65f + 0.6f * tOut)
             while (roosterAcc > 1f) {
                 roosterAcc -= 1f
                 val lat = (r() - 0.5f) * (0.25f + 0.35f * k) * wide
@@ -79,33 +83,33 @@ class Effects {
                 val side = (r() - 0.5f) * (0.5f + 1.2f * k) * wide
                 emit(bx - s * lat, by + c * lat, b.z - 0.05f,
                     vx * keep - s * side, vy * keep + c * side, vz,
-                    0.45f + 0.5f * r() * (0.5f + k), 0.04f + r() * (0.06f + 0.08f * k))
+                    0.45f + 0.5f * r() * (0.5f + k), (0.04f + r() * (0.06f + 0.08f * k)) * sizeK)
             }
             // the thick white base of the column and a veil of mist drifting off the top
-            mistAcc += dt * (10f + 45f * k)
+            mistAcc += dt * quality * (10f + 45f * k)
             while (mistAcc > 1f) {
                 mistAcc -= 1f
                 val keep = 0.85f - 0.1f * k
                 emit(bx + (r() - 0.5f) * 0.4f * wide, by + (r() - 0.5f) * 0.4f * wide, b.z + 0.1f,
                     vx * keep, vy * keep, (0.8f + 3.5f * k) * (0.6f + 0.6f * r()) * (0.6f + 0.4f * tall),
-                    0.7f + r() * 0.6f, 0.32f + r() * (0.25f + 0.3f * k))
+                    0.7f + r() * 0.6f, (0.32f + r() * (0.25f + 0.3f * k)) * sizeK)
             }
         }
         // landing splash
         if (b.splash > 1.5f) {
-            val n = (b.splash * 40).toInt().coerceAtMost(260)
+            val n = (b.splash * 40 * quality).toInt().coerceAtMost(260)
             for (i in 0 until n) {
-                val a = r() * 6.283f; val rr = Boat.HALF_BEAM * (0.6f + r() * 0.8f)
-                val ox = cos(a) * rr; val oy = sin(a) * rr * 1.8f
-                emit(b.x + ox * c - oy * s, b.y + ox * s + oy * c, b.z, vx * 0.4f + cos(a) * 2.5f, vy * 0.4f + sin(a) * 2.5f, 2f + r() * b.splash * 0.9f, 0.7f + r() * 0.7f, 0.2f + r() * 0.25f)
+                val a = r() * 6.283f; val rr = Boat.HALF_BEAM * (0.6f + r() * 0.8f); val ca = cos(a); val sa = sin(a)
+                val ox = ca * rr; val oy = sa * rr * 1.8f
+                emit(b.x + ox * c - oy * s, b.y + ox * s + oy * c, b.z, vx * 0.4f + ca * 2.5f, vy * 0.4f + sa * 2.5f, 2f + r() * b.splash * 0.9f, 0.7f + r() * 0.7f, (0.2f + r() * 0.25f) * sizeK)
             }
             b.splash = 0f
         }
         // wall impact spray
         if (b.wallHit > 2f) {
-            for (i in 0 until (b.wallHit * 20).toInt().coerceAtMost(160)) {
+            for (i in 0 until (b.wallHit * 20 * quality).toInt().coerceAtMost(160)) {
                 val lx = Boat.HALF_LEN * 0.9f
-                emit(b.x + lx * c, b.y + lx * s, b.z + 0.3f, -vx * 0.2f + (r() - 0.5f) * 4f, -vy * 0.2f + (r() - 0.5f) * 4f, 1.5f + r() * 3f, 0.6f + r() * 0.5f, 0.15f + r() * 0.2f)
+                emit(b.x + lx * c, b.y + lx * s, b.z + 0.3f, -vx * 0.2f + (r() - 0.5f) * 4f, -vy * 0.2f + (r() - 0.5f) * 4f, 1.5f + r() * 3f, 0.6f + r() * 0.5f, (0.15f + r() * 0.2f) * sizeK)
             }
             b.wallHit = 0f
         }
