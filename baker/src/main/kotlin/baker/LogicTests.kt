@@ -163,6 +163,18 @@ private fun Suite.define() {
             check(len < straight * 4f + 400f) { "%.0f m for a place %.0f m away".format(len, straight) }
             "%.0f m".format(len)
         }
+    // the taxi sat-nav (RoutePlanner.route): a call just behind the boat is a short turn, not a tour of the city;
+    // the way to Rialto from the Bacino goes up the Canal Grande even though its bend runs outside the box round
+    // the two ends; a pin by the Molo is reachable
+    for ((name, q) in listOf(Triple("San Zaccaria -> Danieli behind the boat", floatArrayOf(330f, -90f, 227f, -83f), 260f),
+                             Triple("San Zaccaria -> Rialto", floatArrayOf(330f, -90f, -282f, 375f), 2700f),
+                             Triple("Bacino -> Molo (Piazza San Marco)", floatArrayOf(330f, -90f, -125f, -104f), 650f)).map { it.first to it })
+        test("sat-nav: $name") {
+            val r = planner.route(q.second[0], q.second[1], q.second[2], q.second[3]) ?: throw Failed("no route")
+            val len = RoutePlanner.length(r)
+            check(len < q.third) { "%.0f m (at most %.0f)".format(len, q.third) }
+            "%.0f m".format(len)
+        }
     test("a simple driver can follow the Canal Grande route") {
         val p = place("Ponte di Rialto"); val q = place("Ponte dell'Accademia"); val s = water(p[0] - 60f, p[1] - 80f, 6f); val e = water(q[0], q[1], 6f)
         val r = planner.plan(s[0], s[1], e[0], e[1]) ?: throw Failed("no route")

@@ -5,7 +5,7 @@ import android.content.Context
 import kotlin.math.*
 
 /** Which full-screen page is showing over the game (NONE = playing). */
-enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER }
+enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS }
 
 object Controls {
     // touch: throttle lever (stays where you leave it, like a real one: -1 full reverse .. 0 neutral .. 1 full ahead)
@@ -52,6 +52,8 @@ object Controls {
     @Volatile var charLoading = false
     /** true while the player is in the title-screen flow (menu, and settings/credits opened from it) */
     @Volatile var menuContext = true
+    /** the preview window shows the taxi (Lavori page) instead of the runabout */
+    @Volatile var menuTaxi = false
     @Volatile var menuBoatTouchT = 0L
     @Volatile var menuBoatDragging = false
     val paused get() = screen != Screen.NONE
@@ -124,6 +126,24 @@ object GameState {
     @Volatile var wpX = Float.NaN; @Volatile var wpY = Float.NaN
     @Volatile var wpName = ""
     fun hasWaypoint() = !wpX.isNaN()
+    /** set by the renderer: plans the route to a pin right now, even while the game is frozen behind a page (the map) */
+    @Volatile var planHook: ((Float, Float) -> Unit)? = null
+    // ---- the taxi shift (render/GameRenderer.taxiTick writes, the HUD and the Lavori page read / ask)
+    /** the page asks: 1 = start the shift, 2 = end it */
+    @Volatile var taxiRequest = 0
+    @Volatile var taxiOn = false
+    /** 0 off, 1 going to the call, 2 mooring in, 3 boarding, 4 riding, 5 mooring out, 6 getting off, 7 paid */
+    @Volatile var taxiPhase = 0
+    @Volatile var moorRequest = false
+    @Volatile var moorCan = false
+    @Volatile var moorHint = ""
+    @Volatile var taxiStars = 5f
+    @Volatile var taxiDest = ""
+    @Volatile var taxiSay = ""; @Volatile var taxiSayWho = ""; @Volatile var taxiSayAt = 0L
+    @Volatile var taxiEarned = 0f; @Volatile var taxiRides = 0
+    /** the last fare, shown on the result card: fare, tip, stars, method, comment; the time it came */
+    @Volatile var taxiResult: String = ""; @Volatile var taxiResultAt = 0L
+    @Volatile var taxiPlayerPreset = ""
     fun clearWaypoint() { wpX = Float.NaN; wpY = Float.NaN; wpName = ""; route = null; routeDraw = null }
     /** the navigator's route along the canals (x0, y0, x1, y1...), where to steer now, and the distance left on it */
     @Volatile var route: FloatArray? = null

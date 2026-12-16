@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import com.blazebaal.venice.core.Boat
+import com.blazebaal.venice.jobs.Jobs
 import com.blazebaal.venice.core.Places
 import com.blazebaal.venice.live.Weather
 import java.util.Calendar
@@ -43,6 +44,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private var tab = 0
     private var scrollY = 0f; private var contentH = 0f
     private var teleportOpen = false
+    private var jobOpen = -1
     private var lastScreen = Screen.MENU
     private var tickScreen = Screen.MENU
     private val charPage by lazy { CharacterPage(context, ink, gui) }
@@ -67,7 +69,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (Controls.screen != Screen.NONE || tickScreen != Screen.NONE) invalidate()
             tickScreen = Controls.screen
             postDelayed(this, when {
-                gui.gliding || gui.pressed -> 16L
+                gui.gliding || gui.pressed || pageK() < 1f || gui.moneyRolling -> 16L
+                Controls.screen == Screen.JOBS || Controls.screen == Screen.PAUSE -> 33L
                 Controls.screen == Screen.SETTINGS -> 250L
                 else -> 33L
             })
@@ -89,7 +92,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (s != Screen.MAP) MapLayer.dropRegion()
         if (s == Screen.MENU) Controls.menuContext = true
         if (s == Screen.NONE) Controls.menuContext = false
-        if (s != Screen.MENU) Controls.menuBoatRect = IntArray(4)
+        if (s != Screen.MENU && s != Screen.JOBS) Controls.menuBoatRect = IntArray(4)
         teleportOpen = false
         gui.consumeScroll()
         Controls.screen = s
@@ -107,6 +110,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.MAP -> { pickingSpawn = false; open(mapReturn) }
             Screen.ONLINE -> open(onlineReturn)
             Screen.CHARACTER -> { charPage.cancel(); open(Screen.MENU) }
+            Screen.JOBS -> if (jobView == 1) { jobView = 0; pageT0 = System.nanoTime() } else open(Screen.NONE)
         }
         return true
     }
@@ -126,7 +130,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 MotionEvent.ACTION_POINTER_UP -> { scaling = true }
             }
         }
-        if (Controls.screen == Screen.MENU && menuTouch(e)) { invalidate(); return true }
+        if ((Controls.screen == Screen.MENU || (Controls.screen == Screen.JOBS && Controls.menuTaxi)) && menuTouch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.CHARACTER && charPage.touch(e)) { invalidate(); return true }
         gui.touch(e)
         invalidate()
@@ -188,6 +192,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (sc == Screen.MAP) { if (lastScreen == Screen.NONE) mapReturn = Screen.NONE; centreMapOnBoat(); selX = Float.NaN }
             if (sc == Screen.PAUSE) teleportOpen = false
             gui.consumeScroll(); lastScreen = sc
+            pageT0 = System.nanoTime(); leftScroll = 0f; rightScroll = 0f; upScroll = 0f; if (sc == Screen.JOBS) jobView = 0
         }
         if (sc == Screen.NONE) return
         c = canvas; ink.c = canvas
@@ -198,6 +203,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.CREDITS -> drawCredits()
             Screen.MAP -> drawMap()
             Screen.ONLINE -> drawOnline()
+            Screen.JOBS -> drawJobs()
             Screen.CHARACTER -> charPage.draw(c, W, H) { saved ->
                 if (!saved) { afterCharacter = null; open(Screen.MENU) }
                 // a name too, the first time (it goes over your boat online); then on to what you were doing
@@ -239,9 +245,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     )
     private fun drawMenu() {
         // darkness behind the text on the left, a little at the bottom; the city stays clear on the right
-        ink.fill.shader = LinearGradient(0f, 0f, W * 0.62f, 0f, intArrayOf(Color.argb(205, 5, 8, 13), Color.argb(120, 5, 8, 13), Color.argb(0, 5, 8, 13)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, 0f, W * 0.62f, 0f, intArrayOf(Color.argb(205, 5, 8, 13), Color.argb(120, 5, 8, 13), Color.argb(0, 5, 8, 13)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, W * 0.62f, H, ink.fill)
-        ink.fill.shader = LinearGradient(0f, H * 0.72f, 0f, H, Color.argb(0, 5, 8, 13), Color.argb(150, 5, 8, 13), Shader.TileMode.CLAMP)
+        ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, H * 0.72f, 0f, H, Color.argb(0, 5, 8, 13), Color.argb(150, 5, 8, 13), Shader.TileMode.CLAMP)
         c.drawRect(0f, H * 0.72f, W, H, ink.fill); ink.fill.shader = null
 
         val colW = min(330 * dp, W * 0.36f)
@@ -275,7 +281,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val panelH = 74 * dp
         val py = max(y + 56 * dp, H - m - panelH - 56 * dp)
         val panel = RectF(lx, py, lx + panelW, py + panelH)
-        ink.glass(panel, 14 * dp, Theme.GLASS)
+        ink.panel(panel, 18 * dp, Theme.EDGE, Color.argb(215, 16, 40, 70), Color.argb(215, 10, 27, 50))
         val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Rome"))
         val hhmm = "%02d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
         ink.label("VENEZIA ADESSO", panel.left + 16 * dp, panel.top + 20 * dp, 9f, Theme.YELLOW, spacing = 0.22f)
@@ -307,9 +313,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Controls.menuBoatRect = if (boatWin.height() > 60 * dp) intArrayOf(boatWin.left.toInt(), boatWin.top.toInt(), boatWin.right.toInt(), boatWin.bottom.toInt()) else IntArray(4)
         // header: the boat's name and the three numbers that matter in play
         ink.label("LA TUA BARCA", cx0, m + 12 * dp, 8.5f, Theme.YELLOW, spacing = 0.24f)
-        ink.label("LAMPO 4.3", cx0 - 1 * dp, m + 38 * dp, 26f, Theme.TEXT, face = Theme.black, spacing = 0.01f)
-        val spec = "YAMAHA F115  ·  140 KM/H"
-        ink.label(spec, cx0 + colW, m + 38 * dp, 11f, Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensedBold, spacing = 0.08f)
+        ink.label("Lampo 4.3", cx0 - 1 * dp, m + 38 * dp, 26f, Theme.TEXT, face = Theme.black, spacing = 0.01f)
+        // the wallet, top right: what the taxi has earned
+        ink.coinPill(cx0 + colW, m + 6 * dp, 32 * dp, gui.rollingMoney(Jobs.cents))
         if (boatWin.height() > 60 * dp) {
             ink.stroke.color = Color.argb(110, 255, 199, 44); ink.stroke.strokeWidth = 1.4f * dp
             val tk = 14 * dp; val wi = RectF(boatWin)
@@ -376,109 +382,426 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
 
     private fun compass(deg: Float): String = arrayOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")[(((deg % 360f) + 360f + 22.5f) / 45f).toInt() % 8]
 
-    // ================================================================ PAUSE
-    private fun drawPause() {
-        dim(80)
-        val colW = min(300 * dp, W * 0.36f)
-        val x0 = m + 10 * dp
-        title("PAUSA", x0, m + 34 * dp, 28f)
-        val items = listOf("RIPRENDI" to "play", "MAPPA" to "map", "IMPOSTAZIONI" to "gear", "RIPORTA IN ACQUA" to "water", "TELETRASPORTO" to "teleport",
-            (if (Settings.online) "ONLINE · INVITA" else "GIOCA ONLINE") to "info", "MENU PRINCIPALE" to "home")
-        val top = m + 54 * dp; val avail = H - top - m
-        val bh = min(48 * dp, avail / items.size - 8 * dp)
-        for ((i, it) in items.withIndex()) {
-            val r = RectF(x0, top + i * (bh + 8 * dp), x0 + colW, top + i * (bh + 8 * dp) + bh)
-            if (gui.button(r, it.first, if (i == 0) 1 else 0, it.second)) when (i) {
-                0 -> open(Screen.NONE)
-                1 -> open(Screen.MAP)
-                2 -> open(Screen.SETTINGS)
-                3 -> { Controls.requestRespawn = true; open(Screen.NONE) }
-                4 -> teleportOpen = !teleportOpen
-                5 -> { scrollY = 0f; open(Screen.ONLINE) }
-                6 -> open(Screen.MENU)
+    // ================================================================ PAGE LAYOUT (every menu page)
+    // The same frame everywhere: night-navy backdrop, the title on the left of the top bar with the wallet and a cyan
+    // "Fine" on the right; a column of categories on the left (each its own colour), the open one's page on the right
+    // under a big coloured banner. Each column scrolls on its own, only under the finger that started on it.
+    private val colL = RectF(); private val colR = RectF()
+    private var leftScroll = 0f; private var leftH = 0f
+    private var pageT0 = 0L
+    /** 0..1 since the page opened: banners and cards slide in with it */
+    private fun pageK(): Float = ((System.nanoTime() - pageT0) / 1e6f / 320f).coerceIn(0f, 1f)
+
+    /** draws the frame; false when "Fine" was tapped (the page should return at once) */
+    private fun frame(title: String, done: String = "Fine", wallet: Boolean = true, backdropAlpha: Int = 245, onDone: () -> Unit): Boolean {
+        ink.backdrop(W, H, backdropAlpha)
+        if (gui.topBar(title, W, m, done, wallet)) { onDone(); return false }
+        val top = m + 50 * dp
+        val lw = min(250 * dp, W * 0.30f)
+        colL.set(m, top, m + lw, H - m); colR.set(m + lw + 14 * dp, top, W - m, H - m)
+        return true
+    }
+
+    /** the left column: [n] rows of [rowH], scrolled on its own; calls [row] with each row's rect */
+    private fun leftList(n: Int, rowH: Float, d: Float, row: (Int, RectF) -> Unit) {
+        val gap = 8 * dp
+        leftH = n * (rowH + gap) - gap
+        if (gui.startedIn(colL)) leftScroll = (leftScroll + d).coerceIn(min(0f, colL.height() - leftH), 0f)
+        else if (leftH <= colL.height()) leftScroll = 0f
+        val sv = c.save(); c.clipRect(colL.left - 4 * dp, colL.top - 4 * dp, colL.right + 4 * dp, colL.bottom + 4 * dp)
+        for (i in 0 until n) {
+            val y = colL.top + leftScroll + i * (rowH + gap)
+            if (y + rowH < colL.top - 4 * dp || y > colL.bottom) continue
+            // each row slides in a moment after the one above it
+            val k = ((pageK() * 1.6f - i * 0.08f)).coerceIn(0f, 1f); val e = 1f - (1f - k) * (1f - k)
+            row(i, RectF(colL.left - (1f - e) * 18 * dp, y, colL.right - (1f - e) * 18 * dp, y + rowH))
+        }
+        c.restoreToCount(sv)
+    }
+
+    /** text that always fits: shrunk down to a floor, then cut with an ellipsis, never into the next thing */
+    private fun fitLabel(t: String, x: Float, y: Float, maxW: Float, size: Float, color: Int, face: android.graphics.Typeface = Theme.condensed, spacing: Float = 0f) {
+        var sz = size
+        while (sz > 9.5f && ink.width(t, sz, face, spacing) > maxW) sz -= 0.5f
+        var s2 = t
+        while (s2.length > 3 && ink.width(s2, sz, face, spacing) > maxW) s2 = s2.dropLast(2).trimEnd() + "…"
+        ink.label(s2, x, y, sz, color, face = face, spacing = spacing)
+    }
+
+    // ================================================================ JOBS
+    // A list of jobs as big coloured cards across the whole screen (three fit; one job for now: the taxi, in taxi
+    // yellow), each with its own vehicle live in 3D on the left - your taxi as it is, fit-out, colours, you at the
+    // wheel - and its upgrades on the right. Tap the card: the upgrades page, a ladder per part with the pictures.
+    private fun stars(v: Float) = if (Jobs.rides == 0) "—" else String.format("%.1f", v).replace('.', ',')
+    private var jobView = 0          // 0 the list of jobs, 1 the taxi's upgrades
+    private var upTrack = 0
+    private var upScroll = 0f
+    private var bought = -1; private var boughtT = 0L
+    private val holePath = Path()
+    private val upImages = HashMap<String, Bitmap?>()
+    private fun upImage(name: String): Bitmap? = upImages.getOrPut(name) {
+        try { context.assets.open("upgrades/$name.jpg").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
+    }
+    private val trackCols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE)
+    private val trackIcons = arrayOf("engine", "seat", "shield")
+
+    private fun drawJobs() {
+        // the 3D window is set once a frame, never cleared in between (the GL thread read the empty rect now and then:
+        // the flicker of the taxi)
+        if (jobView == 1) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawUpgrades(); return }
+        // the frame, with a hole where the 3D taxi shows through (drawn by the GL view under this one)
+        val top = m + 50 * dp; val gap = 12 * dp
+        val cardH = (H - top - m - gap) / 2f            // two jobs to a screen
+        val card = RectF(m, top, W - m, top + cardH)
+        val win = RectF(card.left + 10 * dp, card.top + 10 * dp, card.left + 10 * dp + min(card.width() * 0.36f, cardH * 2.2f), card.bottom - 10 * dp)
+        holePath.reset(); holePath.addRoundRect(win, 16 * dp, 16 * dp, Path.Direction.CW)
+        val sv0 = c.save(); c.clipOutPath(holePath)
+        ink.backdrop(W, H, 245)
+        if (gui.topBar("Lavori", W, m)) { c.restoreToCount(sv0); Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; open(Screen.NONE); return }
+        // ---- the taxi's card
+        val k = pageK()
+        val e = 1f - (1f - k) * (1f - k) * (1f - k)
+        jobCard(card, e)
+        c.restoreToCount(sv0)
+        boatWin.set(win)
+        Controls.menuBoatRect = intArrayOf(win.left.toInt(), win.top.toInt(), win.right.toInt(), win.bottom.toInt()); Controls.menuTaxi = true
+        // a warm rim round the picture of the taxi, and its name under it
+        ink.stroke.color = Color.argb(200, 255, 236, 170); ink.stroke.strokeWidth = 2 * dp; c.drawRoundRect(win, 16 * dp, 16 * dp, ink.stroke)
+        ink.text.setShadowLayer(4 * dp, 0f, 1 * dp, Color.BLACK)
+        ink.label("IL TUO TAXI", win.left + 12 * dp, win.bottom - 10 * dp, 8.5f, Color.argb(220, 255, 220, 120), spacing = 0.2f)
+        ink.text.clearShadowLayer()
+        // ---- the jobs to come: two quiet cards
+        for (i in 1..1) {
+            val e2 = ((k * 1.6f - i * 0.18f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
+            val r = RectF(m, top + i * (cardH + gap) + (1f - e2) * 24 * dp, W - m, top + i * (cardH + gap) + cardH + (1f - e2) * 24 * dp)
+            ink.panel(r, 22 * dp, Color.argb(50, 255, 255, 255), Color.argb((150 * e2).toInt(), 16, 40, 70), Color.argb((150 * e2).toInt(), 10, 27, 50))
+            ink.stroke.color = Color.argb((60 * e2).toInt(), 255, 255, 255); ink.stroke.strokeWidth = 1.5f * dp
+            ink.stroke.pathEffect = DashPathEffect(floatArrayOf(8 * dp, 7 * dp), 0f)
+            c.drawRoundRect(RectF(r.left + 6 * dp, r.top + 6 * dp, r.right - 6 * dp, r.bottom - 6 * dp), 18 * dp, 18 * dp, ink.stroke); ink.stroke.pathEffect = null
+            padlock(r.left + 34 * dp + r.height() * 0.2f, r.centerY(), r.height() * 0.2f)
+            ink.label("Prossimamente", r.left + 56 * dp + r.height() * 0.4f, r.centerY() - 2 * dp, 17f, Color.argb((200 * e2).toInt(), 230, 240, 250), face = Theme.black)
+            ink.label("Un nuovo lavoro arriverà con un aggiornamento", r.left + 56 * dp + r.height() * 0.4f, r.centerY() + 16 * dp, 11f, Color.argb((140 * e2).toInt(), 214, 228, 244), face = Theme.condensed)
+        }
+    }
+
+    private fun padlock(cx: Float, cy: Float, r: Float) {
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(70, 255, 255, 255); c.drawCircle(cx, cy, r, ink.fill)
+        ink.stroke.color = Color.argb(200, 230, 240, 250); ink.stroke.strokeWidth = r * 0.12f
+        val b = RectF(cx - r * 0.42f, cy - r * 0.05f, cx + r * 0.42f, cy + r * 0.5f)
+        ink.fill.color = Color.argb(200, 230, 240, 250); c.drawRoundRect(b, r * 0.08f, r * 0.08f, ink.fill)
+        c.drawArc(RectF(cx - r * 0.28f, cy - r * 0.48f, cx + r * 0.28f, cy + r * 0.12f), 180f, 180f, false, ink.stroke)
+        ink.fill.color = Color.argb(160, 16, 40, 70); c.drawCircle(cx, cy + r * 0.2f, r * 0.08f, ink.fill)
+    }
+
+    /** the taxi's yellow card: light sweeping over it, sparkles, the three parts you can upgrade, the shift button */
+    private fun jobCard(r: RectF, e: Float) {
+        val rad = 24 * dp
+        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
+        val sv = c.save(); c.translate(0f, (1f - e) * 30 * dp)
+        // glow under it, then the yellow: bright at the top left, deep amber at the bottom right
+        ink.fill.style = Paint.Style.FILL
+        ink.fill.color = Color.argb(70, 255, 170, 20); c.drawRoundRect(RectF(r.left - 3 * dp, r.top + 2 * dp, r.right + 3 * dp, r.bottom + 7 * dp), rad + 3 * dp, rad + 3 * dp, ink.fill)
+        ink.fill.alpha = 255; ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, intArrayOf(Color.rgb(255, 222, 92), Color.rgb(250, 182, 30), Color.rgb(222, 120, 8)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
+        val clip = c.save(); ink.path.reset(); ink.path.addRoundRect(r, rad, rad, Path.Direction.CW); c.clipPath(ink.path)
+        // soft light from the top left, fine diagonal pinstripes, a sheen across the top
+        ink.fill.alpha = 255; ink.fill.shader = RadialGradient(r.left + r.width() * 0.3f, r.top, r.width() * 0.6f, Color.argb(110, 255, 255, 230), Color.argb(0, 255, 255, 230), Shader.TileMode.CLAMP)
+        c.drawRect(r, ink.fill); ink.fill.shader = null
+        ink.stroke.color = Color.argb(22, 120, 60, 0); ink.stroke.strokeWidth = 6 * dp
+        var x = r.left - r.height(); while (x < r.right) { c.drawLine(x, r.bottom, x + r.height(), r.top, ink.stroke); x += 22 * dp }
+        // a beam of light sweeping across every few seconds
+        val ph = (t % 4200f) / 4200f
+        if (ph < 0.45f) {
+            val bx = r.left - r.height() + (r.width() + 2 * r.height()) * (ph / 0.45f)
+            ink.fill.alpha = 255; ink.fill.shader = LinearGradient(bx - 60 * dp, 0f, bx + 60 * dp, 0f, intArrayOf(Color.argb(0, 255, 255, 255), Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
+            ink.path.reset(); ink.path.moveTo(bx - 60 * dp, r.bottom); ink.path.lineTo(bx + 60 * dp, r.bottom); ink.path.lineTo(bx + 60 * dp + r.height() * 0.5f, r.top); ink.path.lineTo(bx - 60 * dp + r.height() * 0.5f, r.top); ink.path.close()
+            c.drawPath(ink.path, ink.fill); ink.fill.shader = null
+        }
+        // the big faded taxi sign in the corner
+        ink.icon("jobs", r.right - r.height() * 0.35f, r.top + r.height() * 0.42f, Color.argb(34, 120, 60, 0), r.height() / (24 * dp) * 0.9f)
+        // twinkles
+        for (q in 0 until 7) {
+            val sx = r.left + r.width() * (0.42f + 0.55f * ((q * 0.618f) % 1f)); val sy = r.top + r.height() * (0.15f + 0.7f * ((q * 0.382f + 0.2f) % 1f))
+            val tw = (0.5f + 0.5f * sin(t / 340f + q * 1.9f)).let { it * it * it }
+            if (tw < 0.05f) continue
+            val rr = (2.5f + 3.5f * tw) * dp
+            ink.fill.color = Color.argb((tw * 230).toInt(), 255, 255, 240)
+            ink.path.reset(); ink.path.moveTo(sx, sy - rr); ink.path.quadTo(sx, sy, sx + rr, sy); ink.path.quadTo(sx, sy, sx, sy + rr); ink.path.quadTo(sx, sy, sx - rr, sy); ink.path.quadTo(sx, sy, sx, sy - rr); ink.path.close()
+            c.drawPath(ink.path, ink.fill)
+        }
+        c.restoreToCount(clip)
+        ink.stroke.color = Color.argb(150, 255, 248, 215); ink.stroke.strokeWidth = 1.5f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
+        // ---- the words, dark on yellow
+        val winW = min(r.width() * 0.36f, r.height() * 2.2f) + 10 * dp
+        val tx = r.left + winW + 22 * dp
+        val dark = Color.rgb(46, 26, 2)
+        // the shift: a dark pill top right
+        val shiftW = 150 * dp
+        val sb = RectF(r.right - 14 * dp - shiftW, r.top + 14 * dp, r.right - 14 * dp, r.top + 52 * dp)
+        val title = "Taxi d'acqua"
+        var ts = min(26f, r.height() / dp * 0.2f); while (ts > 15f && ink.width(title, ts, Theme.black) > sb.left - tx - 10 * dp) ts -= 1f
+        ink.label(title, tx, r.top + 14 * dp + ts * dp * 0.9f, ts, dark, face = Theme.black)
+        val sub = if (Jobs.rides == 0) "Porta i passeggeri dove devono andare" else "${Jobs.rides} corse · voto ${stars(Jobs.averageStars())} ★ · paga +${Jobs.totalLevels() * 3}%"
+        fitLabel(sub, tx, r.top + 14 * dp + ts * dp * 0.9f + 17 * dp, sb.left - tx - 10 * dp, 11.5f, Color.argb(200, 70, 40, 4), Theme.condensedBold)
+        val held = gui.pressed && sb.contains(gui.downX, gui.downY)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = if (held) Color.rgb(20, 14, 4) else Color.rgb(36, 24, 6)
+        c.drawRoundRect(sb, sb.height() / 2, sb.height() / 2, ink.fill)
+        val on = GameState.taxiOn
+        ink.icon(if (on) "close" else "play", sb.left + 20 * dp, sb.centerY(), Theme.YELLOW, 0.75f)
+        ink.label(if (on) "FINISCI TURNO" else "INIZIA TURNO", sb.left + 36 * dp, sb.centerY() + 4.5f * dp, 12.5f, Theme.YELLOW, face = Theme.black, spacing = 0.04f)
+        if (gui.tapped(sb)) { GameState.taxiRequest = if (on) 2 else 1; open(Screen.NONE); c.restoreToCount(sv); return }
+        // the three parts, each a little dark tile: its badge, what is fitted, how far up its ladder
+        val ty = r.top + 14 * dp + ts * dp * 0.9f + 28 * dp
+        val tilesH = r.bottom - 12 * dp - ty
+        if (tilesH > 34 * dp) {
+            val tw = (r.right - 14 * dp - tx - 2 * 8 * dp) / 3
+            for (i in 0 until 3) {
+                val q = RectF(tx + i * (tw + 8 * dp), ty, tx + i * (tw + 8 * dp) + tw, ty + tilesH)
+                ink.fill.color = Color.argb(70, 60, 30, 0); c.drawRoundRect(q, 14 * dp, 14 * dp, ink.fill)
+                ink.stroke.color = Color.argb(70, 255, 255, 230); ink.stroke.strokeWidth = 1 * dp; c.drawRoundRect(q, 14 * dp, 14 * dp, ink.stroke)
+                val br = min(q.height() * 0.32f, 16 * dp)
+                ink.ringBadge(q.left + 8 * dp + br, q.top + q.height() / 2, br, trackCols[i], trackIcons[i])
+                val lx = q.left + 16 * dp + br * 2; val lw = q.right - 8 * dp - lx
+                fitLabel(Jobs.TAXI[i].name, lx, q.centerY() - 4 * dp, lw, 13f, Color.WHITE, Theme.black)
+                fitLabel(Jobs.item(i).name, lx, q.centerY() + 10 * dp, lw, 10f, Color.argb(220, 255, 236, 190), Theme.condensedBold)
+                // the ladder as dots
+                val n = Jobs.TAXI[i].items.size - 1
+                for (d in 0 until n) { ink.fill.color = if (d < Jobs.level(i)) Color.WHITE else Color.argb(70, 255, 255, 255); c.drawCircle(lx + 3 * dp + d * 9 * dp, q.centerY() + 19 * dp, 2.6f * dp, ink.fill) }
             }
         }
-        val rx = x0 + colW + 20 * dp; val rw = W - rx - m
-        if (teleportOpen) drawTeleport(RectF(rx, top, rx + rw, H - m)) else drawTripCard(RectF(rx, top, rx + rw, H - m))
+        c.restoreToCount(sv)
+        // the rest of the card opens the upgrades
+        if (gui.tapped(r)) { jobView = 1; upScroll = 0f; pageT0 = System.nanoTime() }
     }
+
+    /** the upgrades: the three parts as tabs, and the chosen part's ladder - a picture of each thing, what it is,
+     *  what it gives you, and the button for the next one */
+    private fun drawUpgrades() {
+        ink.backdrop(W, H, 245)
+        if (gui.topBar("Taxi d'acqua", W, m, "Indietro")) { jobView = 0; pageT0 = System.nanoTime(); return }
+        val k = pageK()
+        val top = m + 50 * dp
+        // the tabs: one per part, its colour when open
+        val tabH = 54 * dp; val gap = 10 * dp
+        val tw = (W - 2 * m - 2 * gap) / 3
+        for (i in 0 until 3) {
+            val r = RectF(m + i * (tw + gap), top, m + i * (tw + gap) + tw, top + tabH)
+            val sel = i == upTrack
+            if (sel) {
+                ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(80, Color.red(trackCols[i]), Color.green(trackCols[i]), Color.blue(trackCols[i]))
+                c.drawRoundRect(RectF(r.left - 2 * dp, r.top - 1 * dp, r.right + 2 * dp, r.bottom + 4 * dp), 20 * dp, 20 * dp, ink.fill)
+                ink.fill.alpha = 255; ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, Color.rgb(min(255, Color.red(trackCols[i]) + 40), min(255, Color.green(trackCols[i]) + 40), min(255, Color.blue(trackCols[i]) + 40)),
+                    Color.rgb(Color.red(trackCols[i]) * 2 / 3, Color.green(trackCols[i]) * 2 / 3, Color.blue(trackCols[i]) * 2 / 3), Shader.TileMode.CLAMP)
+                c.drawRoundRect(r, 18 * dp, 18 * dp, ink.fill); ink.fill.shader = null
+                ink.stroke.color = Color.argb(160, 255, 255, 255); ink.stroke.strokeWidth = 1.4f * dp; c.drawRoundRect(r, 18 * dp, 18 * dp, ink.stroke)
+            } else ink.panel(r, 18 * dp)
+            ink.ringBadge(r.left + 12 * dp + 17 * dp, r.centerY(), 17 * dp, trackCols[i], trackIcons[i])
+            val lx = r.left + 56 * dp; val lw = r.right - 12 * dp - lx - 36 * dp
+            fitLabel(Jobs.TAXI[i].name, lx, r.centerY() - 1 * dp, lw, 15f, Color.WHITE, Theme.black)
+            fitLabel(Jobs.item(i).name, lx, r.centerY() + 15 * dp, lw, 10.5f, if (sel) Color.argb(230, 255, 255, 255) else Theme.TEXT_DIM, Theme.condensedBold)
+            ink.label("${Jobs.level(i)}/${Jobs.maxLevel(i)}", r.right - 14 * dp, r.centerY() + 5 * dp, 13f, Color.WHITE, Paint.Align.RIGHT, Theme.black)
+            if (gui.tapped(r) && !sel) { upTrack = i; upScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() - 100_000_000L }
+        }
+        // the ladder
+        val area = RectF(m, top + tabH + 14 * dp, W - m, H - m)
+        val tr = Jobs.TAXI[upTrack]
+        val rowH = min(108 * dp, max(88 * dp, area.height() / 2.9f)); val rg = 10 * dp
+        val total = tr.items.size * (rowH + rg) - rg
+        val d = gui.consumeScroll()
+        if (gui.startedIn(area)) upScroll = (upScroll + d).coerceIn(min(0f, area.height() - total), 0f)
+        val sv = c.save(); c.clipRect(area.left - 4 * dp, area.top, area.right + 4 * dp, area.bottom + 4 * dp)
+        val have = Jobs.level(upTrack)
+        for ((i, it) in tr.items.withIndex()) {
+            val e = ((k * 1.7f - i * 0.12f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
+            val y = area.top + upScroll + i * (rowH + rg) + (1f - e) * 26 * dp
+            if (y + rowH < area.top || y > area.bottom) continue
+            val r = RectF(area.left, y, area.right, y + rowH)
+            val fitted = i <= have; val nextOne = i == have + 1; val current = i == have
+            val col = trackCols[upTrack]
+            ink.panel(r, 20 * dp, if (current) Color.argb(200, Color.red(col), Color.green(col), Color.blue(col)) else if (nextOne) Color.argb(140, 255, 214, 90) else Theme.EDGE)
+            // the picture
+            val iw = rowH * 1.33f - 20 * dp
+            val ir = RectF(r.left + 10 * dp, r.top + 10 * dp, r.left + 10 * dp + iw, r.bottom - 10 * dp)
+            val bmp = upImage(it.image)
+            val s2 = c.save(); ink.path.reset(); ink.path.addRoundRect(ir, 14 * dp, 14 * dp, Path.Direction.CW); c.clipPath(ink.path)
+            if (bmp != null) {
+                val sa = bmp.width.toFloat() / bmp.height; val da = ir.width() / ir.height()
+                val src = if (sa > da) { val w2 = (bmp.height * da).toInt(); Rect((bmp.width - w2) / 2, 0, (bmp.width + w2) / 2, bmp.height) } else { val h2 = (bmp.width / da).toInt(); Rect(0, (bmp.height - h2) / 2, bmp.width, (bmp.height + h2) / 2) }
+                c.drawBitmap(bmp, src, ir, ink.bmp)
+            } else {
+                ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, ir.top, 0f, ir.bottom, Color.rgb(24, 52, 90), Color.rgb(8, 20, 40), Shader.TileMode.CLAMP); c.drawRect(ir, ink.fill); ink.fill.shader = null
+                ink.ringBadge(ir.centerX(), ir.centerY(), ir.height() * 0.28f, col, trackIcons[upTrack])
+            }
+            if (!fitted && !nextOne) { ink.fill.color = Color.argb(120, 6, 14, 28); c.drawRect(ir, ink.fill) }
+            c.restoreToCount(s2)
+            ink.stroke.color = Color.argb(60, 255, 255, 255); ink.stroke.strokeWidth = 1 * dp; c.drawRoundRect(ir, 14 * dp, 14 * dp, ink.stroke)
+            // the words
+            val bw = 150 * dp
+            val tx = ir.right + 16 * dp; val tw2 = r.right - 14 * dp - bw - 12 * dp - tx
+            fitLabel(it.name, tx, r.top + 25 * dp, tw2, 18f, Theme.TEXT, Theme.black)
+            fitLabel(it.maker + "  ·  " + it.desc, tx, r.top + 44 * dp, tw2, 11.5f, Theme.TEXT_DIM, Theme.condensed)
+            // what it gives, against what is fitted now
+            val now = tr.items[have].value
+            val gain = when (upTrack) {
+                0 -> "Velocità massima ${Settings.speed(it.value).roundToInt()} ${Settings.speedLabel().lowercase()}" + (if (!fitted) "  (+${Settings.speed(it.value - now).roundToInt()})" else "")
+                1 -> "Mancia piena ${it.value.roundToInt()}% della corsa" + (if (!fitted) "  (+${(it.value - now).roundToInt()} punti)" else "")
+                else -> if (it.value <= 0f) "Gli urti contano per intero" else "Urti: -${it.value.roundToInt()}% danni e spavento"
+            }
+            run {
+                val gy = r.bottom - 14 * dp
+                ink.icon(if (upTrack == 0) "bolt" else if (upTrack == 1) "star" else "shield", tx + 7 * dp, gy - 4 * dp, Theme.YELLOW, 0.55f)
+                fitLabel(gain, tx + 18 * dp, gy, tw2 - 18 * dp, 13.5f, Theme.YELLOW, Theme.condensedBold)
+            }
+            // the button: fitted / buy the next one / locked behind the one before
+            val br = RectF(r.right - 14 * dp - bw, r.centerY() - 23 * dp, r.right - 14 * dp, r.centerY() + 23 * dp)
+            when {
+                current -> {
+                    ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 48, 178, 118); c.drawRoundRect(br, 24 * dp, 24 * dp, ink.fill)
+                    ink.stroke.color = Color.rgb(80, 210, 150); ink.stroke.strokeWidth = 1.4f * dp; c.drawRoundRect(br, 24 * dp, 24 * dp, ink.stroke)
+                    ink.label("✓  MONTATO", br.centerX(), br.centerY() + 4.5f * dp, 12f, Color.rgb(120, 230, 170), Paint.Align.CENTER, Theme.black, 0.04f)
+                }
+                fitted -> ink.label("SUPERATO", br.centerX(), br.centerY() + 4 * dp, 10.5f, Theme.TEXT_FAINT, Paint.Align.CENTER, spacing = 0.12f)
+                nextOne -> {
+                    val can = Jobs.canBuy(upTrack)
+                    val tapped = gui.button(br, "", if (can) 1 else 0)
+                    val pt = String.format(java.util.Locale.ITALY, "%,d", it.price)
+                    val pw = ink.width(pt, 17f, Theme.black)
+                    val cx0 = br.centerX() - (pw + 24 * dp) / 2
+                    ink.coin(cx0 + 9 * dp, br.centerY() - 6 * dp, 9 * dp)
+                    ink.label(pt, cx0 + 24 * dp, br.centerY(), 17f, if (can) Theme.INK else Theme.TEXT_DIM, face = Theme.black)
+                    ink.label(if (can) "COMPRA" else "SERVONO SOLDI", br.centerX(), br.bottom - 9 * dp, 8.5f, if (can) Color.argb(180, 12, 16, 24) else Theme.TEXT_FAINT, Paint.Align.CENTER, spacing = 0.1f)
+                    if (tapped && can) { Jobs.buy(upTrack); com.blazebaal.venice.audio.Audio.ui(); bought = i; boughtT = System.nanoTime() }
+                    else if (tapped) Events.post("SERVONO ALTRI € ${String.format(java.util.Locale.ITALY, "%,d", it.price - (Jobs.cents / 100).toInt())}", Events.WARN)
+                }
+                else -> {
+                    ink.panel(br, 24 * dp, Color.argb(40, 255, 255, 255), Color.argb(120, 16, 40, 70), Color.argb(120, 10, 27, 50))
+                    padlock(br.left + 22 * dp, br.centerY(), 12 * dp)
+                    val pt = String.format(java.util.Locale.ITALY, "%,d", it.price)
+                    ink.coin(br.left + 46 * dp, br.centerY(), 7 * dp)
+                    ink.label(pt, br.left + 58 * dp, br.centerY() + 5 * dp, 13f, Theme.TEXT_FAINT, face = Theme.black)
+                }
+            }
+            // just bought: sparks round the picture and a flash
+            if (bought == i) {
+                val bt = (System.nanoTime() - boughtT) / 1e9f
+                if (bt < 1.0f) {
+                    ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(((1f - bt) * 120).toInt(), 255, 236, 160); c.drawRoundRect(r, 20 * dp, 20 * dp, ink.fill)
+                    for (q in 0 until 16) {
+                        val a = q * PI.toFloat() / 8f + 0.2f; val rr = (30 + 90 * bt) * dp
+                        ink.fill.color = Color.argb(((1f - bt) * 255).toInt(), 255, 214, 90)
+                        c.drawCircle(ir.centerX() + cos(a) * rr, ir.centerY() + sin(a) * rr * 0.6f, (3.6f - 2.4f * bt) * dp, ink.fill)
+                    }
+                } else bought = -1
+            }
+        }
+        c.restoreToCount(sv)
+    }
+
+    // ================================================================ PAUSE
+    private var pauseSel = -1
+    private fun drawPause() {
+        if (!frame("Pausa", "Riprendi", backdropAlpha = 215) { open(Screen.NONE) }) return
+        val d = gui.consumeScroll()
+        class Item(val label: String, val sub: String, val icon: String, val color: Int)
+        val taxi = GameState.taxiOn
+        val items = listOf(
+            Item("Mappa", "Scegli dove andare", "map", Theme.C_GREEN),
+            Item("Lavori", if (taxi) "Turno taxi in corso" else "Taxi d'acqua", "jobs", Theme.C_GOLD),
+            Item("Riporta in acqua", "Se ti sei incastrato", "water", Theme.C_TEAL),
+            Item("Teletrasporto", if (taxi) "Non durante il turno" else "In un attimo altrove", "teleport", Theme.C_PURPLE),
+            Item("Impostazioni", "Grafica, comandi, audio", "cog", Theme.C_BLUE),
+            Item(if (Settings.online) "Online · invita" else "Gioca online", "Laguna pubblica e amici", "globe", Theme.C_PINK),
+            Item("Crediti", "Chi ha fatto il gioco", "star", Theme.C_ORANGE),
+            Item("Menu principale", "Esci dal giro", "exit", Theme.C_GREY))
+        leftList(items.size, 54 * dp, d) { i, r ->
+            val it = items[i]
+            if (gui.navItem(r, it.label, it.icon, it.color, pauseSel == i || (i == 3 && teleportOpen), it.sub)) when (i) {
+                0 -> open(Screen.MAP)
+                1 -> open(Screen.JOBS)
+                2 -> { Controls.requestRespawn = true; open(Screen.NONE) }
+                3 -> if (taxi) Events.post("NIENTE TELETRASPORTO IN TURNO", Events.WARN) else { teleportOpen = !teleportOpen; rightScroll = 0f }
+                4 -> open(Screen.SETTINGS)
+                5 -> { scrollY = 0f; open(Screen.ONLINE) }
+                6 -> open(Screen.CREDITS)
+                7 -> open(Screen.MENU)
+            }
+        }
+        if (teleportOpen) drawTeleport(colR, d) else drawTripCard(colR)
+    }
+    private var rightScroll = 0f
 
     private fun drawTripCard(r: RectF) {
-        val card = RectF(r.left, r.top, r.right, min(r.bottom, r.top + 220 * dp))
-        ink.glass(card, 16 * dp)
-        ink.label("IL TUO GIRO", card.left + 18 * dp, card.top + 26 * dp, 11f, Theme.YELLOW, spacing = 0.15f)
-        ink.label(Places.nameAt(GameState.x, GameState.y, GameState.lat0, GameState.lon0), card.left + 18 * dp, card.top + 52 * dp, 20f, Theme.TEXT, face = Theme.black)
-        val d = GameState.distanceM
-        val st = listOf(
-            "DISTANZA" to (if (d < 1000f) "${d.roundToInt()} m" else String.format("%.1f km", d / 1000f)),
-            "VELOCITÀ MAX" to "${Settings.speed(GameState.topSpeedKmh).roundToInt()} ${Settings.speedLabel().lowercase()}",
-            "TEMPO" to String.format("%d:%02d", (GameState.tripSeconds / 60).toInt(), (GameState.tripSeconds % 60).toInt()),
-        )
-        val cw = (card.width() - 36 * dp) / 3
-        for ((i, s) in st.withIndex()) {
-            val x = card.left + 18 * dp + i * cw
-            ink.label(s.first, x, card.top + 86 * dp, 9.5f, Theme.TEXT_DIM, spacing = 0.12f)
-            ink.label(s.second, x, card.top + 110 * dp, 20f, Theme.TEXT, face = Theme.black)
+        val k = pageK()
+        val bh = min(124 * dp, r.height() * 0.4f)
+        val dd = GameState.distanceM
+        ink.banner(RectF(r.left, r.top, r.right, r.top + bh), Theme.C_TEAL, "Il tuo giro", Places.nameAt(GameState.x, GameState.y, GameState.lat0, GameState.lon0),
+            if (GameState.taxiOn) "Turno taxi: ${GameState.taxiRides} corse, € ${String.format("%.2f", GameState.taxiEarned).replace('.', ',')}" else "Venezia, in scala 1:1",
+            listOf(Triple("water", if (dd < 1000f) "${dd.roundToInt()} m" else String.format("%.1f km", dd / 1000f).replace('.', ','), "distanza"),
+                Triple("bolt", "${Settings.speed(GameState.topSpeedKmh).roundToInt()} ${Settings.speedLabel().lowercase()}", "vel. max"),
+                Triple("play", String.format("%d:%02d", (GameState.tripSeconds / 60).toInt(), (GameState.tripSeconds % 60).toInt()), "tempo")), "boat", k)
+        var y = r.top + bh + 12 * dp
+        // the weather, now, in Venice
+        val wc = RectF(r.left, y, r.right, y + 66 * dp)
+        if (wc.bottom <= r.bottom) {
+            ink.panel(wc, 18 * dp)
+            ink.ringBadge(wc.left + 34 * dp, wc.centerY(), 20 * dp, Theme.C_BLUE, "cloud")
+            ink.label("${Weather.temperature.roundToInt()}° · ${Weather.label()}", wc.left + 64 * dp, wc.top + 30 * dp, 16f, Theme.TEXT, face = Theme.black)
+            fitLabel(if (Weather.live) "Meteo reale · vento ${Weather.windKmh.roundToInt()} km/h da ${compass(Weather.windDirDeg)}" else "Meteo reale: in attesa di connessione",
+                wc.left + 64 * dp, wc.top + 50 * dp, wc.width() - 80 * dp, 11f, Theme.TEXT_DIM)
+            y = wc.bottom + 10 * dp
         }
-        ink.stroke.color = Theme.EDGE; ink.stroke.strokeWidth = 1 * dp; c.drawLine(card.left + 18 * dp, card.top + 130 * dp, card.right - 18 * dp, card.top + 130 * dp, ink.stroke)
-        ink.weatherIcon(Weather.icon(), card.left + 30 * dp, card.top + 160 * dp, Theme.TEXT, 1.1f)
-        ink.label("${Weather.temperature.roundToInt()}° · ${Weather.label()}", card.left + 52 * dp, card.top + 158 * dp, 14f, Theme.TEXT)
-        ink.label(if (Weather.live) "Meteo reale di Venezia · vento ${Weather.windKmh.roundToInt()} km/h da ${compass(Weather.windDirDeg)}" else "Meteo reale: in attesa di connessione",
-            card.left + 52 * dp, card.top + 176 * dp, 10.5f, Theme.TEXT_DIM, face = Theme.condensed)
-        // trim tip
-        if (r.bottom - card.bottom > 70 * dp) {
-            val tip = RectF(r.left, card.bottom + 12 * dp, r.right, card.bottom + 76 * dp)
-            ink.glass(tip, 14 * dp)
-            ink.label("CONSIGLIO · TRIM", tip.left + 16 * dp, tip.top + 22 * dp, 10f, Theme.TEAL, spacing = 0.12f)
-            ink.label("Trim giù per partire e virare stretto, poi alzalo fino alla banda verde per la massima velocità.", tip.left + 16 * dp, tip.top + 42 * dp, 11f, Theme.TEXT_DIM, face = Theme.condensed)
-            ink.label("Troppo alto e la prua inizia a saltellare (porpoising).", tip.left + 16 * dp, tip.top + 57 * dp, 11f, Theme.TEXT_DIM, face = Theme.condensed)
+        val tip = RectF(r.left, y, r.right, y + 66 * dp)
+        if (tip.bottom <= r.bottom) {
+            ink.panel(tip, 18 * dp)
+            ink.ringBadge(tip.left + 34 * dp, tip.centerY(), 20 * dp, Theme.C_GREEN, "info")
+            ink.label("Trim", tip.left + 64 * dp, tip.top + 28 * dp, 15f, Theme.TEXT, face = Theme.black)
+            fitLabel("Giù per partire e virare stretto, poi alzalo fino alla banda verde: massima velocità.", tip.left + 64 * dp, tip.top + 48 * dp, tip.width() - 80 * dp, 11f, Theme.TEXT_DIM)
         }
     }
 
-    private fun drawTeleport(r: RectF) {
-        ink.glass(r, 16 * dp)
-        ink.label("TELETRASPORTO", r.left + 18 * dp, r.top + 26 * dp, 11f, Theme.YELLOW, spacing = 0.15f)
+    private fun drawTeleport(r: RectF, d: Float) {
+        val bh = min(96 * dp, r.height() * 0.3f)
+        ink.banner(RectF(r.left, r.top, r.right, r.top + bh), Theme.C_PURPLE, "Teletrasporto", "Dove vuoi andare?", "La barca riparte in acqua accanto al luogo scelto.", emptyList(), "teleport", pageK())
+        val area = RectF(r.left, r.top + bh + 12 * dp, r.right, r.bottom)
         val list = MapLayer.named().filter { it.kind == 1 }
         val cols = 2; val gap = 8 * dp
-        val bw = (r.width() - 36 * dp - gap) / cols; val bh = 34 * dp
-        val rows = (list.size + 1) / 2
-        val maxRows = ((r.height() - 46 * dp) / (bh + gap)).toInt().coerceAtLeast(1)
+        val bw = (area.width() - gap) / cols; val rowH = 44 * dp
+        val total = ((list.size + 1) / 2) * (rowH + gap)
+        if (gui.startedIn(area)) rightScroll = (rightScroll + d).coerceIn(min(0f, area.height() - total), 0f)
+        val sv = c.save(); c.clipRect(area)
         for ((i, p) in list.withIndex()) {
-            val row = i / cols; if (row >= maxRows) break
-            val x = r.left + 18 * dp + (i % cols) * (bw + gap); val y = r.top + 40 * dp + row * (bh + gap)
-            if (gui.button(RectF(x, y, x + bw, y + bh), p.name.uppercase())) {
-                Controls.teleportX = p.x; Controls.teleportY = p.y; open(Screen.NONE)
-            }
+            val x = area.left + (i % cols) * (bw + gap); val y = area.top + rightScroll + (i / cols) * (rowH + gap)
+            if (y + rowH < area.top || y > area.bottom) continue
+            if (gui.button(RectF(x, y, x + bw, y + rowH), p.name.uppercase(), 0, "pin")) { Controls.teleportX = p.x; Controls.teleportY = p.y; open(Screen.NONE) }
         }
-        if (rows > maxRows) ink.label("…", r.right - 18 * dp, r.bottom - 10 * dp, 14f, Theme.TEXT_DIM, Paint.Align.RIGHT)
+        c.restoreToCount(sv)
     }
 
     // ================================================================ SETTINGS
-    private val tabs = listOf("GRAFICA", "CONTROLLI", "AUDIO", "HUD E MAPPA", "METEO E MONDO", "ARCHIVIO", "INFO")
+    private val tabs = listOf("Grafica", "Controlli", "Audio", "HUD e mappa", "Meteo e mondo", "Archivio", "Info")
+    private val tabSubs = listOf("Qualità, distanza, risoluzione", "Timone, camera, tasti", "Volumi e suoni", "Cosa vedi mentre guidi", "Meteo reale, ora, vaporetti", "Città salvata sul telefono", "Versione e crediti")
+    private val tabIcons = listOf("camera", "boat", "sound", "map", "cloud", "box", "info")
+    private val tabCols = listOf(Theme.C_BLUE, Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_GREEN, Theme.C_TEAL, Theme.C_GOLD, Theme.C_GREY)
 
     private fun drawSettings() {
-        if (settingsReturn == Screen.MENU) { drawMenuBackdrop() } else dim(70)
-        // same layout as the pause page: title, a column of compact buttons (the sections), a glass panel on the right
-        val colW = min(300 * dp, W * 0.36f)
-        val x0 = m + 10 * dp
-        title("IMPOSTAZIONI", x0, m + 34 * dp, 28f)
-        if (gui.iconButton(x0 + colW - 20 * dp, m + 22 * dp, 20 * dp, "back")) { Settings.save(context); open(settingsReturn); return }
-        val top = m + 54 * dp; val avail = H - top - m
-        val bh = min(48 * dp, avail / tabs.size - 8 * dp)
-        for ((i, t) in tabs.withIndex()) {
-            val r = RectF(x0, top + i * (bh + 8 * dp), x0 + colW, top + i * (bh + 8 * dp) + bh)
-            if (gui.button(r, t, if (i == tab) 1 else 0) && i != tab) { tab = i; scrollY = 0f; gui.stopFling() }
+        if (!frame("Impostazioni", wallet = false, backdropAlpha = if (settingsReturn == Screen.MENU) 235 else 215) { Settings.save(context); open(settingsReturn) }) return
+        val dsc = gui.consumeScroll()
+        leftList(tabs.size, 54 * dp, dsc) { i, r ->
+            if (gui.navItem(r, tabs[i], tabIcons[i], tabCols[i], i == tab, tabSubs[i]) && i != tab) { tab = i; scrollY = 0f; gui.stopFling(); pageT0 = System.nanoTime() - 120_000_000L }
         }
-        val panel = RectF(x0 + colW + 20 * dp, top, W - m, H - m)
-        ink.glass(panel, 16 * dp)
-        val d = gui.consumeScroll()
-        if (!gui.isDraggingSlider) {
+        // the open section: its banner, then the options in a card that scrolls by itself
+        val bh = min(86 * dp, colR.height() * 0.26f)
+        ink.banner(RectF(colR.left, colR.top, colR.right, colR.top + bh), tabCols[tab], "Impostazioni", tabs[tab], tabSubs[tab], emptyList(), tabIcons[tab], pageK())
+        val panel = RectF(colR.left, colR.top + bh + 12 * dp, colR.right, colR.bottom)
+        ink.panel(panel, 20 * dp)
+        if (!gui.isDraggingSlider && gui.startedIn(panel)) {
             val lo = min(0f, panel.height() - contentH - 24 * dp)
-            scrollY = (scrollY + d).coerceIn(lo, 0f)
+            scrollY = (scrollY + dsc).coerceIn(lo, 0f)
             if (scrollY <= lo || scrollY >= 0f) gui.stopFling()
         }
         val save = c.save(); c.clipRect(panel)
-        var y = panel.top + 18 * dp + scrollY
-        val x = panel.left + 22 * dp; val w = panel.width() - 44 * dp
+        var y = panel.top + 6 * dp + scrollY
+        val x = panel.left + 20 * dp; val w = panel.width() - 40 * dp
         val start = y
         y = when (tab) {
             0 -> graphics(x, y, w)
@@ -530,7 +853,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.stroke.color = Theme.EDGE; ink.stroke.strokeWidth = 1 * dp; c.drawLine(x, y + h * dp, x + w, y + h * dp, ink.stroke)
         return RectF(x + w - cw, y + (h * dp - 40 * dp) / 2, x + w, y + (h * dp + 40 * dp) / 2)
     }
-    private fun section(x: Float, y: Float, t: String): Float { ink.label(t, x, y + 30 * dp, 10.5f, Theme.YELLOW, spacing = 0.18f); return y + 40 * dp }
+    private fun section(x: Float, y: Float, t: String): Float {
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.ACCENT; c.drawRoundRect(RectF(x, y + 21 * dp, x + 3 * dp, y + 32 * dp), 1.5f * dp, 1.5f * dp, ink.fill)
+        ink.label(t, x + 10 * dp, y + 31 * dp, 10.5f, Theme.ACCENT, spacing = 0.18f); return y + 40 * dp
+    }
 
     private fun graphics(x: Float, y0: Float, w: Float): Float {
         var y = section(x, y0, "QUALITÀ")
@@ -704,30 +1030,31 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
 
     // ================================================================ CREDITS (full page)
     private fun drawCredits() {
-        drawMenuBackdrop()
-        if (gui.iconButton(m + 22 * dp, m + 22 * dp, 22 * dp, "back")) { open(creditsReturn); return }
-        title("CREDITI", m + 58 * dp, m + 32 * dp, 24f)
-        val panel = RectF(m, m + 60 * dp, W - m, H - m)
-        ink.glass(panel, 16 * dp)
-        scrollY = (scrollY + gui.consumeScroll()).coerceIn(min(0f, panel.height() - contentH - 20 * dp), 0f)
+        if (!frame("Crediti", wallet = false) { open(creditsReturn) }) return
+        val panel = RectF(m, colL.top, W - m, H - m)
+        ink.panel(panel, 20 * dp)
+        scrollY = (scrollY + gui.consumeScrollIn(panel)).coerceIn(min(0f, panel.height() - contentH - 20 * dp), 0f)
         val save = c.save(); c.clipRect(panel)
         val start = panel.top + 10 * dp + scrollY
         contentH = info(panel.left + 24 * dp, start, panel.width() - 48 * dp) - start
         c.restoreToCount(save)
     }
 
-
     // ================================================================ GIOCA ONLINE
     private fun drawOnline() {
-        drawMenuBackdrop()
-        if (gui.iconButton(m + 22 * dp, m + 22 * dp, 22 * dp, "back")) { open(onlineReturn); return }
-        title("GIOCA ONLINE", m + 58 * dp, m + 32 * dp, 24f)
-        val panel = RectF(m, m + 60 * dp, W - m, H - m)
-        ink.glass(panel, 16 * dp)
-        scrollY = (scrollY + gui.consumeScroll()).coerceIn(min(0f, panel.height() - contentH - 20 * dp), 0f)
+        if (!frame("Gioca online", wallet = false) { open(onlineReturn) }) return
+        val O = com.blazebaal.venice.core.net.Online
+        val here = O.room.isNotEmpty() && Settings.online
+        val bh = 92 * dp
+        ink.banner(RectF(m, colL.top, W - m, colL.top + bh), Theme.C_PINK, if (here) "Sei online" else "Multigiocatore", if (here) O.label() else "Venezia con gli amici",
+            if (here) O.status else "Laguna pubblica fino a 16 barche, o una stanza privata con un codice.",
+            listOf(Triple("person", if (Settings.nameChosen) Settings.playerName else "—", "nome"), Triple("globe", "${GameState.players.size + (if (here) 1 else 0)}", "in laguna"), Triple("star", Settings.friendCode, "codice amico")), "globe", pageK())
+        val panel = RectF(m, colL.top + bh + 12 * dp, W - m, H - m)
+        ink.panel(panel, 20 * dp)
+        scrollY = (scrollY + gui.consumeScrollIn(panel)).coerceIn(min(0f, panel.height() - contentH - 20 * dp), 0f)
         val save = c.save(); c.clipRect(panel)
-        val start = panel.top + 10 * dp + scrollY
-        contentH = online(panel.left + 24 * dp, start, panel.width() - 48 * dp) - start
+        val start = panel.top + 4 * dp + scrollY
+        contentH = online(panel.left + 22 * dp, start, panel.width() - 44 * dp) - start
         c.restoreToCount(save)
     }
 
@@ -920,15 +1247,24 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         c.restoreToCount(save)
 
         // ---- chrome
-        if (gui.iconButton(m + 22 * dp, m + 22 * dp, 22 * dp, "back")) { pickingSpawn = false; open(mapReturn); return }
-        ink.glass(RectF(m + 54 * dp, m, m + 260 * dp, m + 44 * dp), 14 * dp)
-        ink.label("MAPPA DI VENEZIA", m + 70 * dp, m + 20 * dp, 12f, Theme.YELLOW, spacing = 0.12f)
-        ink.label("Tocca per scegliere una destinazione", m + 70 * dp, m + 36 * dp, 10.5f, Theme.TEXT_DIM, face = Theme.condensed)
+        // a compact bar: back, the title pill, the live-vaporetti chip - each measured, side by side, nothing on top of
+        // anything (the place names under them stay readable)
+        if (gui.iconButton(m + 20 * dp, m + 20 * dp, 20 * dp, "back")) { pickingSpawn = false; open(mapReturn); return }
+        val tt = if (pickingSpawn) "Scegli la partenza" else "Mappa di Venezia"
+        val tw = ink.width(tt, 15f, Theme.black) + 28 * dp
+        val tp = RectF(m + 48 * dp, m, m + 48 * dp + tw, m + 40 * dp)
+        ink.panel(tp, 20 * dp, Theme.EDGE, Color.argb(235, 16, 40, 70), Color.argb(235, 10, 27, 50))
+        ink.label(tt, tp.left + 14 * dp, tp.centerY() + 5.5f * dp, 15f, Theme.TEXT, face = Theme.black)
         if (Settings.liveVaporetti) {
-            ink.glass(RectF(m + 268 * dp, m, m + 430 * dp, m + 44 * dp), 14 * dp)
-            ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW; c.drawCircle(m + 286 * dp, m + 22 * dp, 6 * dp, ink.fill)
-            ink.label("${fleetNow.size} VAPORETTI", m + 300 * dp, m + 20 * dp, 12f, Theme.TEXT, spacing = 0.1f)
-            ink.label(if (com.blazebaal.venice.live.Vaporetti.isLive()) "posizioni ACTV dal vivo" else "secondo l'orario ACTV", m + 300 * dp, m + 36 * dp, 10.5f, Theme.TEXT_DIM, face = Theme.condensed)
+            val vt = "${fleetNow.size} vaporetti"; val vw = ink.width(vt, 12f, Theme.black) + 42 * dp
+            val vp = RectF(tp.right + 8 * dp, m + 4 * dp, tp.right + 8 * dp + vw, m + 36 * dp)
+            if (vp.right < W - m - 60 * dp) {
+                ink.panel(vp, 16 * dp, Color.argb(120, 255, 199, 44), Color.argb(235, 16, 40, 70), Color.argb(235, 10, 27, 50))
+                val live = com.blazebaal.venice.live.Vaporetti.isLive()
+                val pulse = if (live) 0.5f + 0.5f * sin(System.nanoTime() / 3e8).toFloat() else 1f
+                ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((120 + 135 * pulse).toInt(), 255, 199, 44); c.drawCircle(vp.left + 16 * dp, vp.centerY(), 5 * dp, ink.fill)
+                ink.label(vt, vp.left + 28 * dp, vp.centerY() + 4.5f * dp, 12f, Theme.TEXT, face = Theme.black)
+            }
         }
         val bx = W - m - 22 * dp
         if (gui.iconButton(bx, H / 2 - 56 * dp, 22 * dp, "plus")) zoomAt(1.6f, W / 2, H / 2)
@@ -943,30 +1279,38 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.label(if (metres >= 1000f) "${(metres / 1000).roundToInt()} km" else "${metres.roundToInt()} m", sx, sy - 9 * dp, 11f, Theme.TEXT)
         ink.text.clearShadowLayer()
 
-        // ---- selection / waypoint card
-        val cardW = min(360 * dp, W - 2 * m - 300 * dp).coerceAtLeast(260 * dp)
-        val card = RectF(W / 2 - cardW / 2, H - m - 64 * dp, W / 2 + cardW / 2, H - m)
+        // ---- selection / waypoint card: the text gets the room left of the buttons, fitted, never under them
+        val cardW = min(440 * dp, W - 2 * m - 130 * dp)
+        val card = RectF(W / 2 - cardW / 2, H - m - 60 * dp, W / 2 + cardW / 2, H - m)
         if (!selX.isNaN()) {
-            ink.glass(card, 16 * dp)
+            ink.panel(card, 20 * dp)
             val d = hypot(selX - GameState.x, selY - GameState.y)
-            ink.label(selName.uppercase(), card.left + 16 * dp, card.top + 26 * dp, 12f, Theme.YELLOW, spacing = 0.08f)
-            ink.label(if (d < 1000f) "${d.roundToInt()} m da te" else String.format("%.1f km da te", d / 1000f).replace('.', ','), card.left + 16 * dp, card.top + 46 * dp, 12f, Theme.TEXT_DIM, face = Theme.condensed)
-            val b1 = RectF(card.right - 236 * dp, card.top + 12 * dp, card.right - 126 * dp, card.bottom - 12 * dp)
+            val btns = if (pickingSpawn) 150 * dp else 212 * dp
+            val textW = card.width() - btns - 30 * dp
+            ink.ringBadge(card.left + 28 * dp, card.centerY(), 16 * dp, Theme.C_GREEN, "pin")
+            fitLabel(selName, card.left + 52 * dp, card.top + 27 * dp, textW - 36 * dp, 14f, Theme.TEXT, Theme.black)
+            ink.label(if (d < 1000f) "${d.roundToInt()} m da te" else String.format("%.1f km da te", d / 1000f).replace('.', ','), card.left + 52 * dp, card.top + 45 * dp, 11f, Theme.TEXT_DIM, face = Theme.condensed)
             if (pickingSpawn) {
-                // opened from Impostazioni > Sulla mappa: the one button is "start here"
-                val bp = RectF(card.right - 236 * dp, card.top + 12 * dp, card.right - 12 * dp, card.bottom - 12 * dp)
+                val bp = RectF(card.right - btns, card.top + 10 * dp, card.right - 10 * dp, card.bottom - 10 * dp)
                 if (gui.button(bp, "PARTENZA QUI", 1)) { Controls.setSpawnX = selX; Controls.setSpawnY = selY; Controls.setSpawnName = selName; selX = Float.NaN; pickingSpawn = false; open(mapReturn); return }
             } else {
-                val b2 = RectF(card.right - 118 * dp, card.top + 12 * dp, card.right - 12 * dp, card.bottom - 12 * dp)
-                if (gui.button(b1, "VAI QUI", 0)) { Controls.teleportX = selX; Controls.teleportY = selY; selX = Float.NaN; open(Screen.NONE); return }
-                if (gui.button(b2, "NAVIGA", 1)) { GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; selX = Float.NaN }
+                val b1 = RectF(card.right - btns, card.top + 10 * dp, card.right - btns + 96 * dp, card.bottom - 10 * dp)
+                val b2 = RectF(card.right - btns + 104 * dp, card.top + 10 * dp, card.right - 10 * dp, card.bottom - 10 * dp)
+                if (gui.button(b1, "VAI QUI", 0)) {
+                    if (GameState.taxiOn) Events.post("NIENTE TELETRASPORTO IN TURNO", Events.WARN)
+                    else { Controls.teleportX = selX; Controls.teleportY = selY; selX = Float.NaN; open(Screen.NONE); return }
+                }
+                if (gui.button(b2, "NAVIGA", 1)) { GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; GameState.planHook?.invoke(selX, selY); selX = Float.NaN }
             }
         } else if (GameState.hasWaypoint()) {
-            ink.glass(card, 16 * dp)
-            ink.label("DESTINAZIONE · ${GameState.wpName.uppercase()}", card.left + 16 * dp, card.top + 26 * dp, 12f, Theme.YELLOW, spacing = 0.08f)
+            ink.panel(card, 20 * dp)
+            val bw = 112 * dp
+            ink.ringBadge(card.left + 28 * dp, card.centerY(), 16 * dp, Theme.C_GOLD, "flag")
+            ink.label("DESTINAZIONE", card.left + 52 * dp, card.top + 22 * dp, 8.5f, Theme.YELLOW, spacing = 0.18f)
             val d = GameState.waypointDistance()
-            ink.label(if (d < 1000f) "${d.roundToInt()} m" else String.format("%.1f km", d / 1000f).replace('.', ','), card.left + 16 * dp, card.top + 46 * dp, 12f, Theme.TEXT_DIM, face = Theme.condensed)
-            if (gui.button(RectF(card.right - 130 * dp, card.top + 12 * dp, card.right - 12 * dp, card.bottom - 12 * dp), "RIMUOVI", 2)) GameState.clearWaypoint()
+            fitLabel(GameState.wpName + "  ·  " + (if (d < 1000f) "${d.roundToInt()} m" else String.format("%.1f km", d / 1000f).replace('.', ',')),
+                card.left + 52 * dp, card.top + 43 * dp, card.width() - 52 * dp - bw - 24 * dp, 14f, Theme.TEXT, Theme.black)
+            if (gui.button(RectF(card.right - bw - 10 * dp, card.top + 10 * dp, card.right - 10 * dp, card.bottom - 10 * dp), "RIMUOVI", 2)) GameState.clearWaypoint()
         }
         // a tap that no button took selects a point on the map
         gui.tappedAnywhere()?.let { p ->

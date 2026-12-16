@@ -80,6 +80,91 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (d.isEmpty()) return null
         return Mesh(d).also { movingKits[v.id] = it }
     }
+    // ---- the player's own taxi during a shift: the NPC taxis' hull and parts, but the wood a good deal darker, a yellow
+    // stripe, its own registration and no fenders. Drawn like a boat under way (core/Jobs gives its upgrades)
+    private var mine: BoatCatalog.Variant? = null
+    /** the model matrix of the taxi as last drawn (boat frame -> world) */
+    val playerModel = FloatArray(16)
+    private val playerPose = FloatArray(6)
+    private fun mineVariant(): BoatCatalog.Variant? {
+        mine?.let { return it }
+        val base = catalog.variants.firstOrNull { it.base == "taxi" && it.model == "taxi" } ?: return null
+        val pt = base.paint.copyOf()
+        // topsides: the same wood, darker; the stripe: taxi yellow; the interior a deep green leather-look
+        pt[1] = 0.24f; pt[2] = 0.105f; pt[3] = 0.04f
+        pt[4] = -1.2f; pt[5] = 0.95f; pt[6] = 0.70f; pt[7] = 0.08f
+        val parts = base.parts.filter { !it.name.startsWith("fender_") }.map {
+            if (it.name.startsWith("reg_VE_")) BoatCatalog.Part("reg_VE_37737_A", it.x, it.y, it.z, it.yaw, it.pitch) else it }
+        return BoatCatalog.Variant(9001, base.base, base.len, base.beam, base.material, base.propulsion, 420f, pt, parts, base.model).also { mine = it }
+    }
+    // ---- the upgrades you can see: the player's hull is its own copy of the taxi's, with six of its materials turned
+    // into paint slots the game sets from jobs/Jobs (render can't see Jobs: the map editor builds this file too)
+    /** slot colours (code, r, g, b) x 6: 0 bottom paint, 1 topsides, 2 cabin wood, 3 cabin sole, 4 the drive leg
+     *  under the stern (the engine's colour), 5 the cabin windows. Start as the hull was modelled. */
+    val playerPaint = floatArrayOf(-1.65f, 0.9f, 0.9f, 0.87f, -1.85f, 0.56f, 0.22f, 0.07f, -1.85f, 0.6f, 0.24f, 0.08f,
+        -1.75f, 0.92f, 0.92f, 0.89f, -1.7f, 0.03f, 0.03f, 0.03f, -1.95f, 0.01f, 0.02f, 0.02f)
+    /** the hull ladder's fenders hung over the side */
+    @Volatile var playerFenders = false
+    /** the materials of hull_taxi as modelled (code, r, g, b) that take the six colours above (the shader swaps them:
+     *  no second copy of the 18 MB hull in memory) */
+    private val recolorFrom = floatArrayOf(-1.65f, 0.9f, 0.9f, 0.87f, -1.85f, 0.56f, 0.22f, 0.07f, -1.85f, 0.6f, 0.24f, 0.08f,
+        -1.75f, 0.92f, 0.92f, 0.89f, -1.7f, 0.03f, 0.03f, 0.03f, -1.95f, 0.01f, 0.02f, 0.02f)
+    private var fenderKit: Mesh? = null; private var fenderTried = false
+    // ---- the city's taxis, each its own: the hull's woods, varnish, bottom paint, engine leg and cabin sole picked per
+    // boat (seeded by its variant), and its length stretched a few per cent either way
+    private val taxiPalettes = HashMap<Int, FloatArray>()
+    private fun taxiStretch(id: Int): Float = 0.93f + 0.13f * (((id * 2654435761L) ushr 7) % 1000L).toFloat() / 1000f
+    private fun taxiRecolor(p: Program, id: Int, on: Boolean) {
+        if (!on) { p.f("uRecolor", 0f); return }
+        if (taxiPalettes.size > 3000) taxiPalettes.clear()
+        val pal = taxiPalettes.getOrPut(id) {
+            val r = java.util.Random(id * 7919L + 17L)
+            val woods = arrayOf(floatArrayOf(0.56f, 0.22f, 0.07f), floatArrayOf(0.66f, 0.33f, 0.12f), floatArrayOf(0.45f, 0.16f, 0.06f),
+                floatArrayOf(0.72f, 0.46f, 0.22f), floatArrayOf(0.38f, 0.13f, 0.05f), floatArrayOf(0.62f, 0.28f, 0.10f), floatArrayOf(0.52f, 0.30f, 0.16f))
+            val bottoms = arrayOf(floatArrayOf(-1.65f, 0.9f, 0.9f, 0.87f), floatArrayOf(-1.7f, 0.08f, 0.12f, 0.26f), floatArrayOf(-1.7f, 0.5f, 0.07f, 0.06f),
+                floatArrayOf(-1.7f, 0.05f, 0.28f, 0.14f), floatArrayOf(-1.65f, 0.05f, 0.05f, 0.06f), floatArrayOf(-1.65f, 0.9f, 0.9f, 0.87f))
+            val legs = arrayOf(floatArrayOf(-1.7f, 0.03f, 0.03f, 0.03f), floatArrayOf(-1.8f, 0.36f, 0.37f, 0.4f), floatArrayOf(-1.85f, 0.85f, 0.86f, 0.88f), floatArrayOf(-1.8f, 0.5f, 0.07f, 0.06f))
+            val fin = floatArrayOf(-1.8f, -1.86f, -1.92f, -1.96f)[r.nextInt(4)]
+            val top = woods[r.nextInt(woods.size)]; val cab = if (r.nextInt(3) == 0) top else woods[r.nextInt(woods.size)]
+            val b = bottoms[r.nextInt(bottoms.size)]; val l = legs[r.nextInt(legs.size)]
+            val sole = if (r.nextBoolean()) floatArrayOf(26f, 0.62f, 0.40f, 0.18f) else floatArrayOf(-1.75f, 0.92f, 0.92f, 0.89f)
+            floatArrayOf(b[0], b[1], b[2], b[3], fin, top[0], top[1], top[2], fin, cab[0], cab[1], cab[2],
+                sole[0], sole[1], sole[2], sole[3], l[0], l[1], l[2], l[3], -1.95f, 0.01f, 0.02f, 0.02f)
+        }
+        glUniform4fv(p.loc("uPaint"), 6, pal, 0); glUniform4fv(p.loc("uRecolorFrom"), 6, recolorFrom, 0); p.f("uRecolor", 1f)
+    }
+    private fun fenders(): Mesh? {
+        if (fenderTried) return fenderKit
+        fenderTried = true
+        val base = catalog.variants.firstOrNull { it.base == "taxi" && it.model == "taxi" } ?: return null
+        val fs = base.parts.filter { it.name.startsWith("fender_") }
+        if (fs.isEmpty()) return null
+        val d = BoatCatalog.mergeParts(BoatCatalog.Variant(9002, base.base, base.len, base.beam, base.material, base.propulsion, base.hp, base.paint, fs, base.model), { data(it) })
+        if (d.isEmpty()) return null
+        fenderKit = Mesh(d); return fenderKit
+    }
+
+    /** true once the taxi's meshes are there to draw */
+    fun drawPlayer(p: Program, x: Float, y: Float, h: Float, speed: Float, time: Float, amp: Float) {
+        val v = mineVariant() ?: return
+        playerPose[0] = x; playerPose[1] = y; playerPose[2] = h; playerPose[3] = 0f; playerPose[4] = speed; playerPose[5] = 0f
+        pose(playerPose, v, time, amp)
+        System.arraycopy(model, 0, playerModel, 0, 16)
+        glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, decals); p.i("uSign", 8)
+        glUniform4f(p.loc("uSignRect"), 0f, 0f, 1f, 1f)
+        p.f("uPaintOn", 1f)
+        p.mat4("uModel", model)
+        glUniform1f(p.loc("uDither"), 0f)
+        // the hull with its six upgradable materials recoloured, then the kit with the variant's own paints
+        glUniform4fv(p.loc("uPaint"), 6, playerPaint, 0); glUniform4fv(p.loc("uRecolorFrom"), 6, recolorFrom, 0); p.f("uRecolor", 1f)
+        hullFor(v.model).full?.draw()
+        p.f("uRecolor", 0f)
+        for (i in 0 until 24) paint[i] = v.paint[i]
+        glUniform4fv(p.loc("uPaint"), 6, paint, 0)
+        movingKit(v)?.draw()
+        if (playerFenders) fenders()?.draw()
+        p.f("uPaintOn", 0f)
+    }
     var decals = 0; private set
     private val people = HashMap<String, Mesh?>()
     private val decks = HashMap<String, Mesh?>()
@@ -189,6 +274,14 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             if (!reflection && d < lodDist + band * 2.5f && built < 1 && !(if (under) movingKits.containsKey(v.id) else kits.containsKey(v.id))) { if (under) movingKit(v) else kit(v); built++ }
             if (!visible(b[0], b[1], v.len * 0.6f)) continue
             pose(b, v, time, waveAmp)
+            val isTaxi = v.model == "taxi"
+            // which taxi this is: a boat under way by its traffic id, a moored one by where it is tied up
+            val tseed = if (!isTaxi) 0 else if (under) trafficIdsNow.getOrElse(bi - near.size) { bi } * 131 + v.id else (b[0] * 0.5f).toInt() * 73856093 xor (b[1] * 0.5f).toInt() * 19349663
+            if (isTaxi) {
+                // no two taxis alike: each one a little longer or shorter (the model's length axis stretched)
+                val st = taxiStretch(tseed)
+                model[0] *= st; model[1] *= st; model[2] *= st
+            }
             if (lastPaint !== v.paint) { for (i in 0 until 24) paint[i] = v.paint[i]; glUniform4fv(loc, 6, paint, 0); lastPaint = v.paint }
             p.mat4("uModel", model)
             if (!reflection) dentUniforms(p, b, if (under) trafficIdsNow.getOrElse(bi - near.size) { -1 } else -1)
@@ -199,6 +292,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                 val full = hh.full
                 if (full != null) {
                     glUniform1f(ditherLoc, if (f < 1f) f else 0f)
+                    if (isTaxi) { taxiRecolor(p, tseed, true); full.draw(); taxiRecolor(p, tseed, false); glUniform4fv(loc, 6, paint, 0) } else
                     full.draw()
                     (if (under) (movingKits[v.id] ?: if (f >= 1f) movingKit(v) else null) else (kits[v.id] ?: if (f >= 1f) kit(v) else null))?.draw()
                 }
@@ -206,6 +300,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             if (f < 1f) {
                 glUniform1f(ditherLoc, if (f > 0f) -f else 0f)
                 val hh = hullFor(v.model)
+                if (isTaxi) { taxiRecolor(p, tseed, true); hh.lod?.draw(); taxiRecolor(p, tseed, false); glUniform4fv(loc, 6, paint, 0) } else
                 hh.lod?.draw()
                 if (v.covered && !under) hh.cover?.draw()
             }

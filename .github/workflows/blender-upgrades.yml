@@ -1,0 +1,38 @@
+name: Blender upgrades
+
+# the pictures of the taxi's upgrades (tools/blender/upgrades): rendered here, printed into the log as base64
+on:
+  push:
+    branches: [ wip/taxi-ui-handoff ]
+    paths: [ 'tools/blender/upgrades/**', '.github/workflows/blender-upgrades.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/blender
+          key: blender-4.2.3-linux-x64
+
+      - name: Get Blender 4.2 LTS
+        run: |
+          if [ ! -x ~/blender/blender ]; then
+            curl -sSfL https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz -o /tmp/blender.tar.xz
+            mkdir -p ~/blender && tar -xf /tmp/blender.tar.xz -C ~/blender --strip-components=1
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libgl1 libegl1 > /dev/null
+
+      - name: Model and render the upgrades
+        run: ~/blender/blender -b --factory-startup -noaudio --python tools/blender/upgrades/build_upgrades.py -- out 2>&1 | grep -vE "^Fra:|Sample [0-9]+/" | tail -80
+
+      - name: Pictures into the log
+        run: python3 tools/blender/boats/dump_b64.py out
