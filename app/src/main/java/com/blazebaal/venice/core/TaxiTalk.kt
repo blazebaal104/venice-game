@@ -37,7 +37,7 @@ object TaxiTalk {
     val arches: List<Arch> get() = all
     private val all: List<Arch> by lazy { base.map { a -> val m = TaxiTalkMore.byId[a.id] ?: TaxiTalkMore.More()
         Arch(a.id, a.label, a.weight, a.from, a.to, a.group, a.rideMin, a.rideMax, a.dest, a.patience, a.rich, a.touchy, a.photos,
-            a.ask + m.ask, a.chatter + m.chatter + TaxiTalkMore.common, a.fast + m.fast, a.slow + m.slow, a.bump + m.bump, a.happy + m.happy, a.upset + m.upset, a.pays) } }
+            a.ask + m.ask, toDriver[a.id] ?: toDriver.getValue("residente"), a.fast + m.fast, a.slow + m.slow, a.bump + m.bump, a.happy + m.happy, a.upset + m.upset, a.pays) } }
     private val base: List<Arch> = listOf(
         Arch("nonna", "Signora anziana col carrello", 9f, 7, 13, { r -> listOf(Spec(Kind.ELDER, true, Carry.CART)) },
             250f, 900f, floatArrayOf(0.2f, 0f, 0f, 1f), 1.6f, 0.9f, 1.3f, false,
@@ -115,7 +115,7 @@ object TaxiTalk {
             400f, 1800f, floatArrayOf(0.5f, 0.1f, 0.3f, 0.1f), 1.3f, 1.0f, 1.3f, false,
             listOf("Buongiorno, mi porta a {d}? C'è mia figlia con me.", "Ci porti a {d}, grazie. La piccola vuole vedere le barche."),
             listOf("Papà, guarda il leone!", "Ci sono i gabbiani, papà!", "Posso guidare io?"),
-            listOf("Che velocità! Ahahah!"), listOf("Quanto manca, papà?"),
+            listOf("Che velocità! Ahahah!"), listOf("Manca tanto? La piccola è stanca."),
             listOf("Papààà!", "Fai piano!"),
             listOf("Grazie, la piccola si è divertita tantissimo!", "Ottimo, ecco la mancia."), listOf("Mia figlia si è spaventata."),
             listOf("contanti, banconota da 20", "carta di credito")),
@@ -127,6 +127,22 @@ object TaxiTalk {
             listOf("Oddio!", "Mi si ferma il cuore!"),
             listOf("Grazie caro, è stato un piacere.", "Che bravo ragazzo."), listOf("Ci ha fatto prendere un colpo."),
             listOf("contanti, tutte monete", "contanti, banconota da 20")),
+    )
+
+    /** What they say during the ride: only now and then, and only to you, the driver - never to each other. Short
+     *  things a real fare says to a taxi driver on the way, nothing that needs an answer. */
+    private val toDriver: Map<String, List<String>> = mapOf(
+        "nonna" to listOf("Grazie, sa, con il carrello non ce la facevo più.", "Che bella giornata, oggi.", "Lei è proprio gentile.", "Si sta bene in barca, eh."),
+        "famiglia" to listOf("Grazie, con il passeggino era un'impresa.", "Che bella vista da qui!", "Il piccolo si è calmato, guardi.", "Perfetto, così arriviamo in tempo."),
+        "lavoro" to listOf("Ottimo, così ce la faccio.", "Grazie, mi ha salvato la giornata.", "Va benissimo questo passo."),
+        "turista_foto" to listOf("Ah, grazie!", "Guarda che bello!", "Perfetto per la foto!", "Wow... che vista!", "Grazie, è bellissimo da qui."),
+        "coppia" to listOf("Grazie, è bellissimo.", "Che vista, complimenti per il giro!", "Perfetto per una foto insieme!"),
+        "amici" to listOf("Grande, capo!", "Che figata il taxi!", "Questa sì che è Venezia!", "Bella vista da qui, eh!"),
+        "studente" to listOf("Grazie, mi salva.", "Che lusso, oggi.", "Bella vista, almeno."),
+        "signora" to listOf("Molto bene, grazie.", "Un incanto, Venezia dall'acqua.", "Guida con garbo, lei."),
+        "residente" to listOf("Grazie, va bene così.", "Bella giornata, almeno.", "Meglio del vaporetto, eh."),
+        "pellegrini" to listOf("Grazie, le piacciono tanto le barche.", "Guarda che bello, eh?", "Grazie, ci voleva."),
+        "anziano" to listOf("Grazie, ragazzo.", "Che bella giornata.", "Si va benissimo così."),
     )
 
     private val openers = listOf("Buongiorno!", "Salve.", "Ciao!", "Eccomi.", "Ehi, finalmente.", "")

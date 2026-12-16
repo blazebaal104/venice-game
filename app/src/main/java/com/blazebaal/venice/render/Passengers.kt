@@ -151,7 +151,7 @@ class Passengers(private val ctx: Context) {
                 }
                 // the head: steady over the stride with a small counter-sway, glancing down at the step when ducking
                 yawH = sin(ph) * 0.06f + sin(time * 0.7f + m.seat) * 0.12f * (1f - cr)
-                pitchH = 0.05f + 0.35f * cr
+                pitchH = 0.05f + 0.5f * cr
                 lean = (if (pushing) 0.10f else 0.05f) + 0.85f * cr
             }
             m.anim == TaxiShift.Anim.PHOTO -> {

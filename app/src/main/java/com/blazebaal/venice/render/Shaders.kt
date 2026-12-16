@@ -282,10 +282,16 @@ uniform mediump sampler2D uAtlas; uniform mediump sampler2D uSign; uniform highp
 uniform highp float uFadeDist;
 uniform float uPaintOn; uniform vec4 uPaint[6];
 uniform float uRecolor; uniform vec4 uRecolorFrom[6];     // the player's taxi: these modelled materials take uPaint[i]
+uniform float uCut; uniform highp mat4 uCutInv;     // the player's taxi: its cabin's side windows cut out (world -> boat)
 uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
 out vec4 o;
 void main() {
     if (vW.z < uClipZ) discard;
+    if (uCut > 0.5) {
+        // the side windows, outer glass and inner lining both: open, the glass panes are drawn over them
+        highp vec3 L = (uCutInv * vec4(vW, 1.0)).xyz;
+        if (L.x > -2.95 && L.x < 0.0 && L.z > 1.07 && L.z < 1.32 && abs(L.y) > 0.78) discard;
+    }
     if (uDither != 0.0) {
         float bd = fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403)));      // a fine, even pixel pattern
         if (uDither > 0.0 ? bd >= uDither : bd < -uDither) discard;
@@ -408,6 +414,7 @@ uniform sampler2D uAtlas; uniform sampler2D uSign; uniform vec4 uSignRect;
 uniform float uFadeDist;     // > 0: dissolve out (dithered) towards this distance - vegetation and close-up detail
 uniform float uPaintOn; uniform vec4 uPaint[6];
 uniform float uRecolor; uniform vec4 uRecolorFrom[6];     // the player's taxi: these modelled materials take uPaint[i]
+uniform float uCut; uniform highp mat4 uCutInv;     // the player's taxi: its cabin's side windows cut out (world -> boat)
 uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
 // the player's boat's damage, per pixel: up to 8 marks in the boat's own coordinates (uDentInv: world -> boat).
 // uDent: centre xyz, crumple radius; uDentB: depth, seed, scratch length, scratch direction (+1 / -1 along x)
@@ -415,6 +422,11 @@ uniform int uDentN; uniform vec4 uDent[8]; uniform vec4 uDentB[8]; uniform mat4 
 out vec4 o;
 void main() {
     if (vW.z < uClipZ) discard;
+    if (uCut > 0.5) {
+        // the side windows, outer glass and inner lining both: open, the glass panes are drawn over them
+        highp vec3 L = (uCutInv * vec4(vW, 1.0)).xyz;
+        if (L.x > -2.95 && L.x < 0.0 && L.z > 1.07 && L.z < 1.32 && abs(L.y) > 0.78) discard;
+    }
     if (uDither != 0.0) {
         float bd = fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403)));      // a fine, even pixel pattern
         if (uDither > 0.0 ? bd >= uDither : bd < -uDither) discard;

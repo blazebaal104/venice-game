@@ -99,7 +99,8 @@ object TaxiRig {
     /** the cabin's side windows as glass panes (the hull's own window material is cut away on the player's taxi): clear
      *  enough to see the people sitting inside, mirror-dark with the "Vetri oscurati" upgrade */
     fun glass(): Mesh = tint ?: Boxes().also { b ->
-        for (side in arrayOf(1f, -1f)) b.box(-1.4f, side * 1.02f, 1.33f, 4.0f, 0.012f, 0.56f, 0.02f, 0.025f, 0.03f)
+        // the window strip on each side (hull_taxi: x -2.99 .. 0.04, z 1.05 .. 1.34, the cabin side at |y| 1.0)
+        for (side in arrayOf(1f, -1f)) b.box(-1.475f, side * 1.03f, 1.195f, 2.95f, 0.012f, 0.27f, 0.02f, 0.025f, 0.03f)
     }.mesh().also { tint = it }
     private var wheelMesh: Mesh? = null
     /** the steering wheel, built round its own centre; the plane and tilt are those of the helm (render/Driver) */

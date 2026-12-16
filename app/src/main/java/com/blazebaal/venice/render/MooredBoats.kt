@@ -144,12 +144,26 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         fenderKit = Mesh(d); return fenderKit
     }
 
-    /** true once the taxi's meshes are there to draw */
-    fun drawPlayer(p: Program, x: Float, y: Float, h: Float, speed: Float, time: Float, amp: Float) {
+    /** Where the player's own taxi is this frame (its matrix in [playerModel]). Called before the camera, so the
+     *  driver and the first-person eye ride the hull of THIS frame - they used to read last frame's and judder. */
+    fun posePlayer(x: Float, y: Float, h: Float, speed: Float, time: Float, amp: Float) {
         val v = mineVariant() ?: return
         playerPose[0] = x; playerPose[1] = y; playerPose[2] = h; playerPose[3] = 0f; playerPose[4] = speed; playerPose[5] = 0f
         pose(playerPose, v, time, amp)
         System.arraycopy(model, 0, playerModel, 0, 16)
+    }
+    /** another player's taxi: its own matrix, never the player's (drawing one into [playerModel] once put your
+     *  first-person eye in your friend's taxi) */
+    val otherModel = FloatArray(16)
+    private val otherPose = FloatArray(6)
+
+    /** draws a taxi: yours ([mine], into [playerModel]) or another player's (into [otherModel]) */
+    fun drawPlayer(p: Program, x: Float, y: Float, h: Float, speed: Float, time: Float, amp: Float, mine: Boolean = true) {
+        val v = mineVariant() ?: return
+        val pp = if (mine) playerPose else otherPose
+        pp[0] = x; pp[1] = y; pp[2] = h; pp[3] = 0f; pp[4] = speed; pp[5] = 0f
+        pose(pp, v, time, amp)
+        System.arraycopy(model, 0, if (mine) playerModel else otherModel, 0, 16)
         glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, decals); p.i("uSign", 8)
         glUniform4f(p.loc("uSignRect"), 0f, 0f, 1f, 1f)
         p.f("uPaintOn", 1f)
@@ -157,8 +171,10 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         glUniform1f(p.loc("uDither"), 0f)
         // the hull with its six upgradable materials recoloured, then the kit with the variant's own paints
         glUniform4fv(p.loc("uPaint"), 6, playerPaint, 0); glUniform4fv(p.loc("uRecolorFrom"), 6, recolorFrom, 0); p.f("uRecolor", 1f)
+        // your own taxi: the cabin's side windows open (outer glass and inner lining), the panes drawn over them
+        if (mine) { p.mat4("uCutInv", Mat4.invert(model)); p.f("uCut", 1f) }
         hullFor(v.model).full?.draw()
-        p.f("uRecolor", 0f)
+        p.f("uRecolor", 0f); p.f("uCut", 0f)
         for (i in 0 until 24) paint[i] = v.paint[i]
         glUniform4fv(p.loc("uPaint"), 6, paint, 0)
         movingKit(v)?.draw()
