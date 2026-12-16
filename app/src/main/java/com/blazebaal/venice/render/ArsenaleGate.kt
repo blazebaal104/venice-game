@@ -13,7 +13,7 @@ object ArsenaleGate {
     val ROT = Math.toRadians(-13.85).toFloat()
     /** the wall stands on the base's side of the walkway, its middle this far from the walkway's axis */
     const val OFF = -1.9f
-    const val HALF_LEN = 31.5f
+    const val HALF_LEN = 38f          // into the quays at both ends (land starts ~33 m out)
     const val THICK = 1.2f
     const val TOP = 6.6f
     /** the arch: half its span at the water, its crown */
@@ -22,6 +22,14 @@ object ArsenaleGate {
     private val ZC = CROWN - R
     /** the underside of the arch at x (the water's level where it meets the piers) */
     fun arch(x: Float): Float = if (abs(x) >= SPAN) -1f else ZC + sqrt(R * R - x * x)
+
+    /** the hung walkway, in this frame: its axis (the wall is OFF from it), its width, its deck at the ends */
+    private const val WALK_Y = -OFF; private const val WALK_W = 2.5f
+    private const val DECK = 5.4f; private const val QUAY = 1.1f
+    private const val RISE = 0.18f; private const val TREAD = 0.3f
+    private val STEPS = ((DECK - QUAY) / RISE).toInt()
+    /** where the stairs start, along the wall: the walkway's end */
+    private const val STAIR_X0 = 31.2f
 
     val cx get() = X + sin(ROT) * -OFF          // the wall's middle (normal = (-sin, cos))
     val cy get() = Y - cos(ROT) * -OFF
@@ -66,6 +74,19 @@ object ArsenaleGate {
         b.box(0f, 0f, TOP + 0.12f, HALF_LEN * 2, THICK + 0.24f, 0.24f, stone[0], stone[1], stone[2])
         var mxp = -HALF_LEN + 0.6f
         while (mxp < HALF_LEN - 0.5f) { val col = brick(); b.box(mxp, 0f, TOP + 0.24f + 0.45f, 1.0f, THICK - 0.2f, 0.9f, col[0], col[1], col[2]); mxp += 2.0f }
+        // the walkway's ends come down to the quays: brick stairs against the wall, Istrian stone treads
+        for (sd in arrayOf(-1f, 1f)) {
+            for (k in 0 until STEPS) {
+                val x0 = STAIR_X0 + k * TREAD; val top = DECK - (k + 1) * RISE
+                val col = brick()
+                b.box(sd * (x0 + TREAD / 2), WALK_Y, (top - 0.6f) / 2, TREAD, WALK_W, top + 0.6f, col[0], col[1], col[2])
+                b.box(sd * (x0 + TREAD / 2), WALK_Y, top + 0.04f, TREAD + 0.04f, WALK_W + 0.06f, 0.08f, stone[0], stone[1], stone[2])
+            }
+            // a landing where the walkway ends, and a stone parapet on the stairs' open side
+            b.box(sd * (STAIR_X0 - 0.4f), WALK_Y, (DECK - 0.6f) / 2, 0.8f, WALK_W, DECK + 0.6f, 0.60f, 0.29f, 0.20f)
+            val run = STEPS * TREAD
+            b.box(sd * (STAIR_X0 + run / 2), WALK_Y + WALK_W / 2 + 0.12f, (DECK + QUAY) / 2 + 0.5f, run, 0.24f, DECK - QUAY + 1.0f, stone[0], stone[1], stone[2])
+        }
         return b.mesh()
     }
 
@@ -77,6 +98,9 @@ object ArsenaleGate {
         for (sd in arrayOf(-1f, 1f)) {
             val mid = sd * (free + HALF_LEN) / 2
             out.add(floatArrayOf(ox + c * mid, oy + s * mid, ROT, (HALF_LEN - free) / 2, THICK / 2 + 0.4f))
+            // the stairs (on the walkway's line, off the wall)
+            val run = STEPS * TREAD; val sm = sd * (STAIR_X0 + run / 2)
+            out.add(floatArrayOf(ox + c * sm - s * WALK_Y, oy + s * sm + c * WALK_Y, ROT, run / 2 + 0.4f, WALK_W / 2 + 0.3f))
         }
     }
 }
