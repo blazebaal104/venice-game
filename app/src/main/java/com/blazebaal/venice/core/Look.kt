@@ -254,12 +254,25 @@ data class Look(
     fun encode(): String = listOf("L2", preset, q(skin), hair, eyes, top, bottom, q(height), q(build), faceA, faceB, q(faceMix),
         hairStyle, beardStyle, mustacheStyle, beardColour, topStyle, topPattern, bottomStyle, bottomPattern,
         shoeStyle, shoeColour, topGarment, bottomGarment, shoeGarment).joinToString(".")
-    /** what the loaded model depends on: changing anything else (colours, sliders, patterns) never reloads it */
-    fun modelKey(): String = "$preset|$hairStyle|$beardStyle|$mustacheStyle|$shoeStyle|$bottomStyle|$topGarment|$bottomGarment|$shoeGarment"
+    /** What the loaded model depends on: changing anything else (colours, sliders, patterns,
+     *  shader-cut styles) never reloads it. Only geometry counts: the generated shoes, and
+     *  the generated skirt (bottomStyle 4) when no garment covers that slot; the other
+     *  bottom/shoe styles are shader cuts and tints applied per frame. Picking the preset's
+     *  own hair/beard/moustache from the catalogue is the same model as "Del modello"
+     *  (loadLook's swap early-returns), so it keys the same and does not reload. */
+    fun modelKey(): String {
+        fun part(style: Int, catalogue: List<HairPart>) =
+            if (style > 0 && catalogue.getOrNull(style - 1)?.donor == preset) -1 else style
+        val shoes = if (shoeGarment == 0) shoeStyle else -1
+        val skirt = if (bottomGarment == 0 && bottomStyle == 4) 1 else 0
+        return "$preset|${part(hairStyle, HairCatalogue.hair)}|${part(beardStyle, HairCatalogue.beard)}|" +
+            "${part(mustacheStyle, HairCatalogue.mustache)}|$shoes|$skirt|$topGarment|$bottomGarment|$shoeGarment"
+    }
     val p get() = Presets.byId(preset)
-    /** the face weights to apply (morph name -> weight); empty for a preset's own face */
+    /** the face weights to apply (morph name -> weight); empty for a preset's own face, and
+     *  empty while no preset carries face morphs (canFace false: the VOLTO tab stays hidden) */
     fun faceWeights(): Map<String, Float> {
-        if (!p.metahuman) return emptyMap()
+        if (!p.canFace) return emptyMap()
         val a = faceA.ifEmpty { preset }; val b = faceB.ifEmpty { a }
         val m = HashMap<String, Float>()
         fun add(id: String, w: Float) { if (w > 0f && id != preset) m["face:$id"] = (m["face:$id"] ?: 0f) + w }
@@ -275,17 +288,26 @@ data class Look(
             return try {
                 val t = s.split('.')
                 if (t[0] != "L1" && t[0] != "L2") return Look()
-                fun f(i: Int) = t[i].toInt() / 1000f
+                // a truncated code (cut wire name, half-written save) keeps the fields it
+                // has instead of resetting the whole person to the first preset
+                fun f(i: Int, dflt: Int = 0) = (t.getOrNull(i)?.toIntOrNull() ?: dflt) / 1000f
                 fun idx(i: Int, lo: Int, hi: Int, dflt: Int) = t.getOrNull(i)?.toIntOrNull()?.coerceIn(lo, hi) ?: dflt
+                // a garment hidden since the code was saved cannot be worn cleanly and has
+                // no tile to show as selected: fall back to the procedural style in that slot
+                fun garment(i: Int, slot: List<Garment>): Int {
+                    val v = idx(i, 0, slot.size, 0)
+                    return if (v > 0 && slot[v - 1].hidden) 0 else v
+                }
                 val id = Presets.byId(t[1]).id
                 val fa = t.getOrElse(9) { "" }.let { x -> if (Presets.faces.any { it.id == x }) x else "" }
                 val fb = t.getOrElse(10) { "" }.let { x -> if (Presets.faces.any { it.id == x }) x else "" }
                 // an L1 code (an old save, an older client) keeps exactly the look it had: own hair/beard,
                 // the plain t-shirt and shorts, bare feet. Unknown extra fields are ignored, so a newer
                 // client's code degrades to the closest look this build knows instead of crashing.
-                Look(id, f(2).coerceIn(-1f, 1f), t[3].toInt().coerceIn(-1, LookPalette.hair.size - 1), t[4].toInt().coerceIn(-1, LookPalette.eyes.size - 1),
-                    t[5].toInt().coerceIn(-1, LookPalette.cloth.size - 1), t[6].toInt().coerceIn(-1, LookPalette.cloth.size - 1),
-                    f(7).coerceIn(0.92f, 1.08f), f(8).coerceIn(-1f, 1f), fa, fb, f(11).coerceIn(0f, 1f),
+                Look(id, f(2, -1000).let { if (it < 0f) -1f else it.coerceAtMost(1f) },
+                    idx(3, -1, LookPalette.hair.size - 1, -1), idx(4, -1, LookPalette.eyes.size - 1, -1),
+                    idx(5, -1, LookPalette.cloth.size - 1, -1), idx(6, -1, LookPalette.cloth.size - 1, -1),
+                    f(7, 1000).coerceIn(0.92f, 1.08f), f(8).coerceIn(-1f, 1f), fa, fb, f(11).coerceIn(0f, 1f),
                     hairStyle = idx(12, -1, HairCatalogue.hair.size, -1),
                     beardStyle = idx(13, -1, HairCatalogue.beard.size, -1),
                     mustacheStyle = idx(14, -1, HairCatalogue.mustache.size, -1),
@@ -296,9 +318,9 @@ data class Look(
                     bottomPattern = idx(19, 0, ClothStyles.pattern.size - 1, 0),
                     shoeStyle = idx(20, 0, ClothStyles.shoes.size - 1, ClothStyles.SHOE_NONE),
                     shoeColour = idx(21, -1, LookPalette.cloth.size - 1, -1),
-                    topGarment = idx(22, 0, Wardrobe.top.size, 0),
-                    bottomGarment = idx(23, 0, Wardrobe.bottom.size, 0),
-                    shoeGarment = idx(24, 0, Wardrobe.shoes.size, 0))
+                    topGarment = garment(22, Wardrobe.top),
+                    bottomGarment = garment(23, Wardrobe.bottom),
+                    shoeGarment = garment(24, Wardrobe.shoes))
             } catch (e: Exception) { Look() }
         }
         /** a believable random person */
@@ -314,27 +336,47 @@ data class Look(
             val mustache = if (!p.metahuman) -1 else if (p.female) (if (r.nextFloat() < 0.95f) 0 else 1 + r.nextInt(HairCatalogue.mustache.size))
                 else style(HairCatalogue.mustache.size, 0.3f, 0.35f)
             fun pattern() = if (r.nextFloat() < 0.7f) 0 else 1 + r.nextInt(ClothStyles.pattern.size - 1)
+            // CASUALE wears the real wardrobe too (it used to roll procedural styles only,
+            // so the Fab garments/outfit never showed up): visible pieces only, sometimes
+            // a whole outfit, otherwise top/bottom/shoes rolled independently so mixing shows
+            fun worn(slot: List<Garment>, kind: String, chance: Float): Int {
+                if (!p.canClothes || r.nextFloat() >= chance) return 0
+                val visible = slot.withIndex().filter { !it.value.hidden && it.value.slot == kind }
+                return if (visible.isEmpty()) 0 else visible[r.nextInt(visible.size)].index + 1
+            }
+            var topGarment = worn(Wardrobe.top, "top", 0.45f)
+            var bottomGarment = worn(Wardrobe.bottom, "bottom", 0.45f)
+            val shoeGarment = worn(Wardrobe.shoes, "shoes", 0.5f)
+            if (p.canClothes && Wardrobe.outfits.isNotEmpty() && r.nextFloat() < 0.15f) {
+                val outfit = Wardrobe.outfits[r.nextInt(Wardrobe.outfits.size)]
+                topGarment = Wardrobe.outfitTopIndex(outfit); bottomGarment = Wardrobe.outfitBottomIndex(outfit)
+            }
+            // mostly natural hair colours, the two dyed swatches (12, 13) now and then
+            fun hairColour() = if (r.nextFloat() < 0.08f) 12 + r.nextInt(2) else r.nextInt(12)
             // floats are saved to 3 decimals in the code, so a random look is born at that precision
             fun q3(v: Float) = Math.round(v * 1000f) / 1000f
             return Look(p.id,
                 skin = if (r.nextFloat() < 0.4f) -1f else q3(r.nextFloat()),
-                hair = if (r.nextFloat() < 0.35f) -1 else r.nextInt(12),
+                hair = if (r.nextFloat() < 0.35f) -1 else hairColour(),
                 eyes = if (!p.canEyes || r.nextFloat() < 0.3f) -1 else r.nextInt(LookPalette.eyes.size),
                 top = if (!p.canClothes) -1 else r.nextInt(LookPalette.cloth.size),
                 bottom = if (!p.canClothes) -1 else r.nextInt(LookPalette.cloth.size),
                 height = q3(0.95f + r.nextFloat() * 0.1f), build = q3((r.nextFloat() - 0.5f) * 1.2f),
-                faceA = if (p.metahuman) faces[r.nextInt(faces.size)].id else "",
-                faceB = if (p.metahuman) faces[r.nextInt(faces.size)].id else "",
-                faceMix = if (p.metahuman) q3(r.nextFloat()) else 0f,
+                // no face blend is rolled while no preset carries morphs: it changed
+                // nothing on screen and only lengthened the saved code
+                faceA = if (p.canFace) faces[r.nextInt(faces.size)].id else "",
+                faceB = if (p.canFace) faces[r.nextInt(faces.size)].id else "",
+                faceMix = if (p.canFace) q3(r.nextFloat()) else 0f,
                 hairStyle = if (!p.metahuman) -1 else style(HairCatalogue.hair.size, 0.55f, 0.05f),
                 beardStyle = beard, mustacheStyle = mustache,
-                beardColour = if (r.nextFloat() < 0.75f) -1 else r.nextInt(12),
+                beardColour = if (r.nextFloat() < 0.75f) -1 else hairColour(),
                 topStyle = if (!p.canClothes) 0 else r.nextInt(ClothStyles.top.size),
                 topPattern = if (!p.canClothes) 0 else pattern(),
                 bottomStyle = if (!p.canClothes) 0 else r.nextInt(ClothStyles.bottom.size),
                 bottomPattern = if (!p.canClothes) 0 else pattern(),
                 shoeStyle = if (!p.canClothes) ClothStyles.SHOE_NONE else when (r.nextInt(10)) { 0, 1, 2, 3, 4 -> 0; 5, 6 -> 1; 7 -> 2; 8 -> 3; else -> ClothStyles.SHOE_NONE },
-                shoeColour = if (r.nextFloat() < 0.5f) -1 else r.nextInt(LookPalette.cloth.size))
+                shoeColour = if (!p.canClothes || r.nextFloat() < 0.5f) -1 else r.nextInt(LookPalette.cloth.size),
+                topGarment = topGarment, bottomGarment = bottomGarment, shoeGarment = shoeGarment)
         }
     }
 }

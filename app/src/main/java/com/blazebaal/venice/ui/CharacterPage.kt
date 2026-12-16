@@ -1,5 +1,6 @@
-// PERSONAGGIO: the character creator. Pick a ready-made person, then change their face (MetaHumans), skin, hair
+// PERSONAGGIO: the character creator. Pick a ready-made person, then change their skin, hair
 // style and colour, beard and moustache, eyes, clothes (garments, style, pattern, colour, shoes) and body; the
+// VOLTO face-blend tab only appears for a preset that carries face morphs (none baked yet, so it stays hidden); the
 // 3D studio (render/Characters.kt) shows it live on the right. Every choice is a picture tile with its name under
 // it, like a wardrobe screen: you see what you are about to wear before you tap it.
 //
@@ -569,6 +570,7 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
     // ---------------------------------------------------------------- MODELLO: the ready-made people
     private fun models(c: Canvas, x: Float, y0: Float, w: Float): Float {
         var y = head(x, y0, "SCEGLI UN VOLTO")
+        y = note(x, y, "Cambiare modello ricomincia da capo")
         val sel = Presets.all.indexOfFirst { it.id == look().preset }
         y = tileGrid(c, x, y, w, presetTiles, 3, 1.25f, sel) { i ->
             val id = Presets.all[i].id; if (id != look().preset) set(Look.fresh(id))
@@ -617,6 +619,8 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
             y = head(x, y, "TAGLIO")
             // Look indices -1 (del modello), 0 (nessuno), 1.. (catalogue) are tile indices 0, 1, 2..
             y = tileGrid(c, x, y, w, hairTiles, 3, 1f, look().hairStyle + 1) { set(look().copy(hairStyle = it - 1)) }
+        } else {
+            y = note(x, y, "Il taglio è quello del modello: puoi tingerlo")
         }
         y = head(x, y, "COLORE DEI CAPELLI")
         y = swatchRow(c, x, y, w, LookPalette.hair, look().hair) { set(look().copy(hair = it)) }
@@ -669,7 +673,11 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         }
         y = head(x, y, "MAGLIA")
         y = slotGrid(c, x, y, w, topTiles, l.topGarment, l.topStyle) { g, s -> set(look().copy(topGarment = g, topStyle = s)) }
-        y = note(x, y, "Il colore qui sotto tinge anche i capi Fab")
+        // an outfit's top piece has no tile in this pure grid, so nothing here looks
+        // selected: say what is worn instead of leaving the grid apparently empty
+        if (Wardrobe.top.getOrNull(l.topGarment - 1)?.slot == "outfit")
+            y = note(x, y, "Sopra: pezzo dell'outfit (tocca una maglia per cambiarla)")
+        y = note(x, y, "Il colore tinge anche i capi Fab (✕ = originale)")
         // pattern (quadri/righe/pois) is a procedural-style thing: it must not look
         // applicable to a Fab garment (squares "on the outfit"), but hiding the whole
         // section made COLORE and everything under it jump ~130dp on every garment/style
@@ -683,6 +691,8 @@ class CharacterPage(private val ctx: Context, private val ink: Ink, private val 
         y = swatchRow(c, x, y, w, LookPalette.cloth, l.top) { set(look().copy(top = it)) }
         y = head(x, y, "PANTALONI")
         y = slotGrid(c, x, y, w, bottomTiles, l.bottomGarment, l.bottomStyle) { g, s -> set(look().copy(bottomGarment = g, bottomStyle = s)) }
+        if (Wardrobe.bottom.getOrNull(l.bottomGarment - 1)?.slot == "outfit")
+            y = note(x, y, "Sotto: pezzo dell'outfit (tocca un pantalone per cambiarlo)")
         y = head(x, y, "FANTASIA PANTALONI")
         y = note(x, y, "Solo con gli STILE semplici")
         y = tileGrid(c, x, y, w, patternTiles, 4, 0.72f, l.bottomPattern,
