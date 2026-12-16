@@ -23,6 +23,13 @@ class WakeDecals {
     /** the water right at the hull: the boil behind the transom and the wash peeling off the sides */
     val near = FloatArray(NEAR_V * F); var nearN = 0; private set
     private val ptsX = FloatArray(80); private val ptsY = FloatArray(80); private val ptsD = FloatArray(80)
+    // nearField scratch (was: an ArrayList + a FloatArray per path point, per side and per cell
+    // corner, for every boat every frame) and the strip's u coordinates, computed once per boat
+    private val nfX = FloatArray(48); private val nfY = FloatArray(48)
+    private val colU = FloatArray(COLS + 1)
+    private var sideX = 0f; private var sideY = 0f
+    /** "Semplice": coarser wake mesh (fewer rows/columns/cells), same texture and shape */
+    private val simple get() = com.blazebaal.venice.ui.Settings.simple
 
     fun begin() { wakeN = 0; sprayN = 0; nearN = 0 }
 
@@ -31,12 +38,14 @@ class WakeDecals {
     /** a boat's wake: id (stable per boat), centre, heading, speed m/s, half length, beam, its top speed (m/s), and
      *  whether it planes (light, fast hulls) */
     fun boat(id: Int, x: Float, y: Float, heading: Float, speed: Float, halfLen: Float, beam: Float, top: Float, planing: Boolean, time: Float) {
-        val sx = x - cos(heading) * halfLen; val sy = y - sin(heading) * halfLen
+        val ch = cos(heading); val sh = sin(heading)
+        val sx = x - ch * halfLen; val sy = y - sh * halfLen
         val t = tracks.getOrPut(id) { Track() }
         val dtT = (time - t.seen).coerceIn(0f, 0.5f)
         t.seen = time
-        if (t.count == 0 || hypot(sx - t.px[t.head], sy - t.py[t.head]) > 40f) { t.count = 1; t.head = 0; t.px[0] = sx; t.py[0] = sy }
-        else if (hypot(sx - t.px[t.head], sy - t.py[t.head]) > STEP) { t.head = (t.head + 1) % N; t.px[t.head] = sx; t.py[t.head] = sy; t.count = min(N, t.count + 1) }
+        val tdx = sx - t.px[t.head]; val tdy = sy - t.py[t.head]; val td2 = tdx * tdx + tdy * tdy
+        if (t.count == 0 || td2 > 1600f) { t.count = 1; t.head = 0; t.px[0] = sx; t.py[0] = sy }
+        else if (td2 > STEP * STEP) { t.head = (t.head + 1) % N; t.px[t.head] = sx; t.py[t.head] = sy; t.count = min(N, t.count + 1) }
         t.energy = max(t.energy * exp(-dtT / 5f), abs(speed))
         val sp = max(abs(speed), t.energy * 0.55f)
         // fades in from a standstill (a hard cut at some tiny speed made the whole wake blink on and off)
@@ -56,9 +65,12 @@ class WakeDecals {
         val tanK = 0.354f * (1f - 0.55f * smooth(0.45f, 1f, f) * min(foam, 1f)) * (1f + 0.55f * hump) * (0.94f + 0.12f * rnd)
         // the path back from the stern: the track's points, newest first, then straight on past its end, in pieces
         // of at most 3 m
+        // "Semplice": pieces of 4.5 m and 4 columns instead of 3 m / 6 -- over half the vertices
+        val piece = if (simple) 4.5f else 3f; val cols = if (simple) 4 else COLS
+        for (c in 0..cols) colU[c] = c.toFloat() / cols
         ptsX[0] = sx; ptsY[0] = sy; ptsD[0] = 0f
         var n = 1
-        var k = 0; var dirx = -cos(heading); var diry = -sin(heading)
+        var k = 0; var dirx = -ch; var diry = -sh
         var guard = 0
         while (ptsD[n - 1] < len - 0.01f && n < ptsX.size && guard++ < 400) {
             val ax = ptsX[n - 1]; val ay = ptsY[n - 1]
@@ -66,26 +78,27 @@ class WakeDecals {
             if (k < t.count) {
                 val i = (t.head - k + N) % N
                 bx = t.px[i]; by = t.py[i]
-                if (hypot(bx - ax, by - ay) < 0.5f) { k++; continue }
-            } else { bx = ax + dirx * 3f; by = ay + diry * 3f }
+                val ddx = bx - ax; val ddy = by - ay
+                if (ddx * ddx + ddy * ddy < 0.25f) { k++; continue }
+            } else { bx = ax + dirx * piece; by = ay + diry * piece }
             val el = hypot(bx - ax, by - ay)
             dirx = (bx - ax) / el; diry = (by - ay) / el
-            val step = min(el, 3f)
+            val step = min(el, piece)
             ptsX[n] = ax + dirx * step; ptsY[n] = ay + diry * step; ptsD[n] = ptsD[n - 1] + step
             if (k < t.count && step >= el - 1e-3f) k++              // reached that track point: on to the next
             n++
         }
         // the strip: COLS columns across, every piece a row of quads
         for (i in 0 until n - 1) {
-            if (wakeN + COLS * 6 > MAX_V) return
+            if (wakeN + cols * 6 > MAX_V) return
             val ax = ptsX[i]; val ay = ptsY[i]; val bx = ptsX[i + 1]; val by = ptsY[i + 1]
             val ex = bx - ax; val ey = by - ay; val el = max(hypot(ex, ey), 1e-3f)
             val nx = -ey / el; val ny = ex / el
             val d0 = ptsD[i]; val d1 = min(ptsD[i + 1], len)
             val w0 = (beam * 0.5f + d0 * tanK) / 0.94f; val w1 = (beam * 0.5f + d1 * tanK) / 0.94f
             val v0 = d0 / len; val v1 = d1 / len
-            for (c in 0 until COLS) {
-                val u0 = c.toFloat() / COLS; val u1 = (c + 1f) / COLS
+            for (c in 0 until cols) {
+                val u0 = colU[c]; val u1 = colU[c + 1]
                 val s0 = u0 * 2f - 1f; val s1 = u1 * 2f - 1f
                 val x00 = ax + nx * w0 * s0; val y00 = ay + ny * w0 * s0
                 val x10 = ax + nx * w0 * s1; val y10 = ay + ny * w0 * s1
@@ -113,29 +126,49 @@ class WakeDecals {
     private val paths = HashMap<Int, Path>()
     private var pathTime = 0f
 
+    /** one near-field vertex from boat-local (lx, ly): no local fun capturing nearN (that allocated) */
+    private fun putNear(x: Float, y: Float, c: Float, s: Float, lx: Float, ly: Float, u: Float, v: Float, a: Float, k: Float) {
+        val o = nearN * F; near[o] = x + c * lx - s * ly; near[o + 1] = y + s * lx + c * ly; near[o + 2] = 0f
+        near[o + 3] = u; near[o + 4] = v; near[o + 5] = a; near[o + 6] = k; nearN++
+    }
+    /** a patch between four local points (hull side a-b at u 0..1 across, v 0 at a-d..1 at b-c), cut into cells */
+    private fun patch(x: Float, y: Float, c: Float, s: Float, x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float,
+                      u0: Float, u1: Float, v0: Float, v1: Float, a: Float, k: Float, nu: Int, nv: Int) {
+        // corners: 0 = (u0, v0), 1 = (u1, v0), 2 = (u1, v1), 3 = (u0, v1)
+        for (i in 0 until nv) for (j in 0 until nu) {
+            val fu0 = j / nu.toFloat(); val fu1 = (j + 1) / nu.toFloat(); val fv0 = i / nv.toFloat(); val fv1 = (i + 1) / nv.toFloat()
+            val uu0 = u0 + (u1 - u0) * fu0; val uu1 = u0 + (u1 - u0) * fu1
+            val vv0 = v0 + (v1 - v0) * fv0; val vv1 = v0 + (v1 - v0) * fv1
+            putNear(x, y, c, s, (x0 * (1 - fu0) + x1 * fu0) * (1 - fv0) + (x3 * (1 - fu0) + x2 * fu0) * fv0,
+                (y0 * (1 - fu0) + y1 * fu0) * (1 - fv0) + (y3 * (1 - fu0) + y2 * fu0) * fv0, uu0, vv0, a, k)
+            putNear(x, y, c, s, (x0 * (1 - fu1) + x1 * fu1) * (1 - fv0) + (x3 * (1 - fu1) + x2 * fu1) * fv0,
+                (y0 * (1 - fu1) + y1 * fu1) * (1 - fv0) + (y3 * (1 - fu1) + y2 * fu1) * fv0, uu1, vv0, a, k)
+            putNear(x, y, c, s, (x0 * (1 - fu1) + x1 * fu1) * (1 - fv1) + (x3 * (1 - fu1) + x2 * fu1) * fv1,
+                (y0 * (1 - fu1) + y1 * fu1) * (1 - fv1) + (y3 * (1 - fu1) + y2 * fu1) * fv1, uu1, vv1, a, k)
+            putNear(x, y, c, s, (x0 * (1 - fu0) + x1 * fu0) * (1 - fv0) + (x3 * (1 - fu0) + x2 * fu0) * fv0,
+                (y0 * (1 - fu0) + y1 * fu0) * (1 - fv0) + (y3 * (1 - fu0) + y2 * fu0) * fv0, uu0, vv0, a, k)
+            putNear(x, y, c, s, (x0 * (1 - fu1) + x1 * fu1) * (1 - fv1) + (x3 * (1 - fu1) + x2 * fu1) * fv1,
+                (y0 * (1 - fu1) + y1 * fu1) * (1 - fv1) + (y3 * (1 - fu1) + y2 * fu1) * fv1, uu1, vv1, a, k)
+            putNear(x, y, c, s, (x0 * (1 - fu0) + x1 * fu0) * (1 - fv1) + (x3 * (1 - fu0) + x2 * fu0) * fv1,
+                (y0 * (1 - fu0) + y1 * fu0) * (1 - fv1) + (y3 * (1 - fu0) + y2 * fu0) * fv1, uu0, vv1, a, k)
+        }
+    }
+    /** the across-direction at path point k (perpendicular to the path), into sideX/sideY */
+    private fun sideInto(nPts: Int, k: Int, c: Float, s: Float) {
+        val a0 = max(0, k - 1); val a1 = min(nPts - 1, k + 1)
+        var dx = nfX[a0] - nfX[a1]; var dy = nfY[a0] - nfY[a1]
+        if (k == 0) { dx = c; dy = s }
+        val l = max(hypot(dx, dy), 1e-4f); sideX = -dy / l; sideY = dx / l
+    }
+
     fun nearField(x: Float, y: Float, heading: Float, speed: Float, halfLen: Float, beam: Float, top: Float, planing: Boolean, cell: Float = 1.1f, id: Int = Int.MIN_VALUE) {
         val sp = abs(speed); val vis = smooth(0.3f, 4.5f, sp)
         if (vis < 0.02f || nearN + 400 > NEAR_V) return
+        // "Semplice": bigger cells and 2 across instead of 3 (the foam texture is soft; it reads the same)
+        val cellEff = if (simple) cell * 1.6f else cell; val across = if (simple) 2 else 3
         val f = (sp / max(top, 1f)).coerceIn(0f, 1.2f)
         val c = cos(heading); val s = sin(heading)
         val hb = beam * 0.5f
-        fun P(lx: Float, ly: Float, u: Float, v: Float, a: Float, k: Float) {
-            val o = nearN * F; near[o] = x + c * lx - s * ly; near[o + 1] = y + s * lx + c * ly; near[o + 2] = 0f
-            near[o + 3] = u; near[o + 4] = v; near[o + 5] = a; near[o + 6] = k; nearN++
-        }
-        // a patch between four local points (hull side a-b at u 0..1 across, v 0 at a-d..1 at b-c), cut into cells
-        fun patch(x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float, u0: Float, u1: Float, v0: Float, v1: Float, a: Float, k: Float, nu: Int, nv: Int) {
-            // corners: 0 = (u0, v0), 1 = (u1, v0), 2 = (u1, v1), 3 = (u0, v1)
-            for (i in 0 until nv) for (j in 0 until nu) {
-                val fu0 = j / nu.toFloat(); val fu1 = (j + 1) / nu.toFloat(); val fv0 = i / nv.toFloat(); val fv1 = (i + 1) / nv.toFloat()
-                fun lx(fu: Float, fv: Float) = (x0 * (1 - fu) + x1 * fu) * (1 - fv) + (x3 * (1 - fu) + x2 * fu) * fv
-                fun ly(fu: Float, fv: Float) = (y0 * (1 - fu) + y1 * fu) * (1 - fv) + (y3 * (1 - fu) + y2 * fu) * fv
-                fun uu(fu: Float) = u0 + (u1 - u0) * fu
-                fun vv(fv: Float) = v0 + (v1 - v0) * fv
-                P(lx(fu0, fv0), ly(fu0, fv0), uu(fu0), vv(fv0), a, k); P(lx(fu1, fv0), ly(fu1, fv0), uu(fu1), vv(fv0), a, k); P(lx(fu1, fv1), ly(fu1, fv1), uu(fu1), vv(fv1), a, k)
-                P(lx(fu0, fv0), ly(fu0, fv0), uu(fu0), vv(fv0), a, k); P(lx(fu1, fv1), ly(fu1, fv1), uu(fu1), vv(fv1), a, k); P(lx(fu0, fv1), ly(fu0, fv1), uu(fu0), vv(fv1), a, k)
-            }
-        }
         // the boil: from the transom back, a little wider than the boat; it grows with the push of the prop and is
         // shorter on the plane than over the hump (the hull is lifted, the wash is thrown up into the column)
         val hump = if (planing) smooth(0.1f, 0.28f, f) * (1f - smooth(0.4f, 0.6f, f)) else 0f
@@ -143,54 +176,55 @@ class WakeDecals {
         val bl = (1.2f + sp * (if (planing) 0.22f else 0.8f)) * (1f + 0.4f * hump)
         val tx = x - c * halfLen; val ty = y - s * halfLen
         // the path behind the transom: this boat's own recent track, or straight back if it has none yet
-        val pts = ArrayList<FloatArray>(16); pts.add(floatArrayOf(tx, ty))
+        // (into scratch arrays: this used to allocate a list and a FloatArray per point, per boat, per frame)
+        var nPts = 0; nfX[nPts] = tx; nfY[nPts] = ty; nPts++
         if (id != Int.MIN_VALUE) {
             val pa = paths.getOrPut(id) { Path() }
-            if (pa.count == 0 || hypot(tx - pa.x[pa.head], ty - pa.y[pa.head]) > 6f) { pa.count = 1; pa.head = 0; pa.x[0] = tx; pa.y[0] = ty }
-            else if (hypot(tx - pa.x[pa.head], ty - pa.y[pa.head]) > 0.8f) { pa.head = (pa.head + 1) % 40; pa.x[pa.head] = tx; pa.y[pa.head] = ty; pa.count = min(40, pa.count + 1) }
+            val pdx = tx - pa.x[pa.head]; val pdy = ty - pa.y[pa.head]; val pd2 = pdx * pdx + pdy * pdy
+            if (pa.count == 0 || pd2 > 36f) { pa.count = 1; pa.head = 0; pa.x[0] = tx; pa.y[0] = ty }
+            else if (pd2 > 0.64f) { pa.head = (pa.head + 1) % 40; pa.x[pa.head] = tx; pa.y[pa.head] = ty; pa.count = min(40, pa.count + 1) }
             pa.seen = pathTime
             var acc = 0f; var px = tx; var py = ty
             for (k in 0 until pa.count) {
                 val i = (pa.head - k + 40) % 40
                 val d = hypot(pa.x[i] - px, pa.y[i] - py)
                 if (d < 0.3f) continue
-                if (acc + d >= bl) { val f = (bl - acc) / d; pts.add(floatArrayOf(px + (pa.x[i] - px) * f, py + (pa.y[i] - py) * f)); acc = bl; break }
-                pts.add(floatArrayOf(pa.x[i], pa.y[i])); acc += d; px = pa.x[i]; py = pa.y[i]
+                if (acc + d >= bl) { val ff = (bl - acc) / d; nfX[nPts] = px + (pa.x[i] - px) * ff; nfY[nPts] = py + (pa.y[i] - py) * ff; nPts++; acc = bl; break }
+                nfX[nPts] = pa.x[i]; nfY[nPts] = pa.y[i]; nPts++; acc += d; px = pa.x[i]; py = pa.y[i]
             }
-            if (acc < bl - 0.05f) pts.add(floatArrayOf(px - c * (bl - acc), py - s * (bl - acc)))
-        } else pts.add(floatArrayOf(tx - c * bl, ty - s * bl))
-        // the strip: cells about `cell` long, three across, widening aft; u 0..1 across, v 0..1 down the length
-        var total = 0f; for (k in 1 until pts.size) total += hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])
-        if (total > 0.05f && nearN + pts.size * 30 < NEAR_V) {
+            if (acc < bl - 0.05f) { nfX[nPts] = px - c * (bl - acc); nfY[nPts] = py - s * (bl - acc); nPts++ }
+        } else { nfX[nPts] = tx - c * bl; nfY[nPts] = ty - s * bl; nPts++ }
+        // the strip: cells about `cell` long, three across (two in Semplice), widening aft; u 0..1 across, v 0..1 down the length
+        var total = 0f; for (k in 1 until nPts) total += hypot(nfX[k] - nfX[k - 1], nfY[k] - nfY[k - 1])
+        if (total > 0.05f && nearN + nPts * 30 < NEAR_V) {
             var vAcc = 0f
-            fun side(k: Int): FloatArray {                      // the across-direction at point k (perpendicular to the path)
-                val a0 = pts[max(0, k - 1)]; val a1 = pts[min(pts.size - 1, k + 1)]
-                var dx = a0[0] - a1[0]; var dy = a0[1] - a1[1]
-                if (k == 0) { dx = c; dy = s }
-                val l = max(hypot(dx, dy), 1e-4f); return floatArrayOf(-dy / l, dx / l)
-            }
-            var prevS = side(0)
-            for (k in 1 until pts.size) {
-                val segL = hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])
-                val sub = max(1, ceil(segL / cell).toInt())
-                val sk = side(k)
+            sideInto(nPts, 0, c, s); var prevSx = sideX; var prevSy = sideY
+            for (k in 1 until nPts) {
+                val segL = hypot(nfX[k] - nfX[k - 1], nfY[k] - nfY[k - 1])
+                val sub = max(1, ceil(segL / cellEff).toInt())
+                sideInto(nPts, k, c, s); val skx = sideX; val sky = sideY
                 for (q in 0 until sub) {
                     val f0 = q / sub.toFloat(); val f1 = (q + 1) / sub.toFloat()
                     val v0 = (vAcc + segL * f0) / total; val v1 = (vAcc + segL * f1) / total
-                    fun at(f: Float, v: Float, u: Float): FloatArray {
-                        val cx = pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f; val cy = pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f
-                        val nx = prevS[0] + (sk[0] - prevS[0]) * f; val ny = prevS[1] + (sk[1] - prevS[1]) * f
-                        val w = hb * (0.9f + 0.5f * v) * (u * 2f - 1f)
-                        return floatArrayOf(cx + nx * w, cy + ny * w)
-                    }
-                    for (j in 0 until 3) {
-                        val u0 = j / 3f; val u1 = (j + 1) / 3f
-                        val a0 = at(f0, v0, u0); val a1 = at(f0, v0, u1); val b1 = at(f1, v1, u1); val b0 = at(f1, v1, u0)
-                        fun W(p: FloatArray, u: Float, v: Float) { val o = nearN * F; near[o] = p[0]; near[o + 1] = p[1]; near[o + 2] = 0f; near[o + 3] = u; near[o + 4] = v; near[o + 5] = boilA; near[o + 6] = 0f; nearN++ }
-                        W(a0, u0, v0); W(a1, u1, v0); W(b1, u1, v1); W(a0, u0, v0); W(b1, u1, v1); W(b0, u0, v1)
+                    val cx0 = nfX[k - 1] + (nfX[k] - nfX[k - 1]) * f0; val cy0 = nfY[k - 1] + (nfY[k] - nfY[k - 1]) * f0
+                    val cx1 = nfX[k - 1] + (nfX[k] - nfX[k - 1]) * f1; val cy1 = nfY[k - 1] + (nfY[k] - nfY[k - 1]) * f1
+                    val nx0 = prevSx + (skx - prevSx) * f0; val ny0 = prevSy + (sky - prevSy) * f0
+                    val nx1 = prevSx + (skx - prevSx) * f1; val ny1 = prevSy + (sky - prevSy) * f1
+                    for (j in 0 until across) {
+                        val u0 = j / across.toFloat(); val u1 = (j + 1) / across.toFloat()
+                        val w00 = hb * (0.9f + 0.5f * v0) * (u0 * 2f - 1f); val w01 = hb * (0.9f + 0.5f * v0) * (u1 * 2f - 1f)
+                        val w10 = hb * (0.9f + 0.5f * v1) * (u0 * 2f - 1f); val w11 = hb * (0.9f + 0.5f * v1) * (u1 * 2f - 1f)
+                        var o = nearN * F
+                        near[o] = cx0 + nx0 * w00; near[o + 1] = cy0 + ny0 * w00; near[o + 2] = 0f; near[o + 3] = u0; near[o + 4] = v0; near[o + 5] = boilA; near[o + 6] = 0f; o += F
+                        near[o] = cx0 + nx0 * w01; near[o + 1] = cy0 + ny0 * w01; near[o + 2] = 0f; near[o + 3] = u1; near[o + 4] = v0; near[o + 5] = boilA; near[o + 6] = 0f; o += F
+                        near[o] = cx1 + nx1 * w11; near[o + 1] = cy1 + ny1 * w11; near[o + 2] = 0f; near[o + 3] = u1; near[o + 4] = v1; near[o + 5] = boilA; near[o + 6] = 0f; o += F
+                        near[o] = cx0 + nx0 * w00; near[o + 1] = cy0 + ny0 * w00; near[o + 2] = 0f; near[o + 3] = u0; near[o + 4] = v0; near[o + 5] = boilA; near[o + 6] = 0f; o += F
+                        near[o] = cx1 + nx1 * w11; near[o + 1] = cy1 + ny1 * w11; near[o + 2] = 0f; near[o + 3] = u1; near[o + 4] = v1; near[o + 5] = boilA; near[o + 6] = 0f; o += F
+                        near[o] = cx1 + nx1 * w10; near[o + 1] = cy1 + ny1 * w10; near[o + 2] = 0f; near[o + 3] = u0; near[o + 4] = v1; near[o + 5] = boilA; near[o + 6] = 0f
+                        nearN += 6
                     }
                 }
-                vAcc += segL; prevS = sk
+                vAcc += segL; prevSx = skx; prevSy = sky
             }
         }
         // the side wash: the bow wave breaking along the hull. Strongest while the hull pushes water (the hump), it
@@ -198,13 +232,18 @@ class WakeDecals {
         val sideA = if (planing) 0.7f * hump * smooth(0.08f, 0.2f, f) else 0.35f * smooth(0.2f, 1f, f)
         if (sideA * vis > 0.03f) {
             val out = (0.35f + sp * 0.05f) * (1f - 0.55f * smooth(0.5f, 1f, f))
-            val xs = floatArrayOf(halfLen * 0.45f, halfLen * 0.1f, -halfLen * 0.35f, -halfLen * 0.75f, -halfLen * 1.05f)
-            for (sd in intArrayOf(-1, 1)) for (i in 0 until xs.size - 1) {
-                val v0 = i / (xs.size - 1f); val v1 = (i + 1) / (xs.size - 1f)
-                val h0 = hb * (0.75f + 0.25f * v0); val h1 = hb * (0.75f + 0.25f * v1)
-                val o0 = out * (0.4f + 0.6f * v0); val o1 = out * (0.4f + 0.6f * v1)
-                val nvv = ceil(abs(xs[i + 1] - xs[i]) / cell).toInt().coerceIn(1, 4)
-                patch(xs[i], sd * h0, xs[i], sd * (h0 + o0), xs[i + 1], sd * (h1 + o1), xs[i + 1], sd * h1, 0f, 1f, v0, v1, sideA * vis, 1f, 2, nvv)
+            var sd = -1
+            while (sd <= 1) {
+                for (i in 0 until 4) {
+                    val xa = when (i) { 0 -> halfLen * 0.45f; 1 -> halfLen * 0.1f; 2 -> -halfLen * 0.35f; else -> -halfLen * 0.75f }
+                    val xb = when (i) { 0 -> halfLen * 0.1f; 1 -> -halfLen * 0.35f; 2 -> -halfLen * 0.75f; else -> -halfLen * 1.05f }
+                    val v0 = i / 4f; val v1 = (i + 1) / 4f
+                    val h0 = hb * (0.75f + 0.25f * v0); val h1 = hb * (0.75f + 0.25f * v1)
+                    val o0 = out * (0.4f + 0.6f * v0); val o1 = out * (0.4f + 0.6f * v1)
+                    val nvv = ceil(abs(xb - xa) / cellEff).toInt().coerceIn(1, 4)
+                    patch(x, y, c, s, xa, sd * h0, xa, sd * (h0 + o0), xb, sd * (h1 + o1), xb, sd * h1, 0f, 1f, v0, v1, sideA * vis, 1f, if (simple) 1 else 2, nvv)
+                }
+                sd += 2
             }
         }
     }
@@ -235,18 +274,19 @@ class WakeDecals {
             quad(ax, ay, ex, ey, -0.15f, h, frame, 0, min(1f, column * 1.6f))
         }
         if (bow > 0.05f) {
-            for (sd in intArrayOf(-1, 1)) {
+            var sd = -1; while (sd <= 1) {
                 // a sheet of spray comes and goes (the hull meets a wave, lets go of it): irregular bursts per side,
                 // never a fixed wing
                 val ph = time * (1.7f + 0.37f * sd) + id * 1.3f + sd * 2.1f
                 val pulse = (0.5f + 0.5f * sin(ph) * sin(ph * 0.61f + 1.7f) + 0.25f * sin(ph * 2.3f)).coerceIn(0f, 1f)
                 val bb = bow * pulse * pulse
-                if (bb < 0.05f) continue
+                if (bb < 0.05f) { sd += 2; continue }
                 val h = 0.25f + bb * 0.8f; val l = 1.0f + bb * 2.0f
                 // from a third of the hull back from the stem, outward and aft
                 val ox = x + c * halfLen * 0.4f - s * halfBeam * sd; val oy = y + s * halfLen * 0.4f + c * halfBeam * sd
                 val ex = ox - c * l * 0.85f - s * l * 0.5f * sd; val ey = oy - s * l * 0.85f + c * l * 0.5f * sd
                 quad(ox, oy, ex, ey, -0.05f, h, (frame + 4 * (sd + 1) / 2) and 7, 1, min(1f, bb * 1.3f))
+                sd += 2
             }
         }
     }
@@ -265,7 +305,7 @@ class WakeDecals {
         bursts.removeAll { time - it.t0 > 1.3f }
         for (b in bursts) {
             val c = cos(b.heading); val s = sin(b.heading)
-            for (sd in intArrayOf(-1, 1)) for (k in 0 until 3) {
+            var sd = -1; while (sd <= 1) { for (k in 0 until 3) {
                 val tt = time - b.t0 - k * 0.05f - (if (sd > 0) 0.02f else 0f)
                 if (tt <= 0f) continue
                 val jit = ((b.seed * 7 + k * 13 + sd * 5) and 15) / 15f        // 0..1, fixed per sheet
@@ -280,7 +320,7 @@ class WakeDecals {
                 val ox = b.x + c * along - s * b.halfBeam * sd; val oy = b.y + s * along + c * b.halfBeam * sd
                 val ex = ox - s * l * sd - c * l * 0.35f; val ey = oy + c * l * sd - s * l * 0.35f
                 quad(ox, oy, ex, ey, z0, h, (b.seed + k * 3 + sd) and 7, 1, min(1f, a))
-            }
+            }; sd += 2 }
         }
     }
 
@@ -288,8 +328,13 @@ class WakeDecals {
         if (sprayN + 6 > SPRAY_V) return
         val u0 = frame / 8f; val u1 = (frame + 1) / 8f
         val vTop = row * 0.5f; val vBot = row * 0.5f + 0.5f
-        fun v(x: Float, y: Float, z: Float, u: Float, vv: Float) { val o = sprayN * F; spray[o] = x; spray[o + 1] = y; spray[o + 2] = z; spray[o + 3] = u; spray[o + 4] = vv; spray[o + 5] = alpha; spray[o + 6] = 0f; sprayN++ }
-        v(ax, ay, z0, u0, vBot); v(bx, by, z0, u1, vBot); v(bx, by, z0 + h, u1, vTop)
-        v(ax, ay, z0, u0, vBot); v(bx, by, z0 + h, u1, vTop); v(ax, ay, z0 + h, u0, vTop)
+        var o = sprayN * F
+        spray[o] = ax; spray[o + 1] = ay; spray[o + 2] = z0; spray[o + 3] = u0; spray[o + 4] = vBot; spray[o + 5] = alpha; spray[o + 6] = 0f; o += F
+        spray[o] = bx; spray[o + 1] = by; spray[o + 2] = z0; spray[o + 3] = u1; spray[o + 4] = vBot; spray[o + 5] = alpha; spray[o + 6] = 0f; o += F
+        spray[o] = bx; spray[o + 1] = by; spray[o + 2] = z0 + h; spray[o + 3] = u1; spray[o + 4] = vTop; spray[o + 5] = alpha; spray[o + 6] = 0f; o += F
+        spray[o] = ax; spray[o + 1] = ay; spray[o + 2] = z0; spray[o + 3] = u0; spray[o + 4] = vBot; spray[o + 5] = alpha; spray[o + 6] = 0f; o += F
+        spray[o] = bx; spray[o + 1] = by; spray[o + 2] = z0 + h; spray[o + 3] = u1; spray[o + 4] = vTop; spray[o + 5] = alpha; spray[o + 6] = 0f; o += F
+        spray[o] = ax; spray[o + 1] = ay; spray[o + 2] = z0 + h; spray[o + 3] = u0; spray[o + 4] = vTop; spray[o + 5] = alpha; spray[o + 6] = 0f
+        sprayN += 6
     }
 }

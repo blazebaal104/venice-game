@@ -53,15 +53,16 @@ object WakeWaves {
             if (px < tr.x0 || px > tr.x1 || py < tr.y0 || py > tr.y1) continue
             // the nearest point of its track (projected on the segments between the remembered points): the ring sent
             // from there has reached r = cw x age, and that ring's edge is where the arm of the V passes us
-            var bestR = 1e9f; var bestAge = 0f; var bestV = 0f
+            var bestR2 = 1e18f; var bestAge = 0f; var bestV = 0f
             for (k in 0 until tr.n - 1) {
                 val i = (tr.head + N - 1 - k) % N; val j = (tr.head + N - 2 - k) % N
                 val ax = tr.x[i]; val ay = tr.y[i]; val sx = tr.x[j] - ax; val sy = tr.y[j] - ay
                 val l2 = sx * sx + sy * sy
                 val f = if (l2 < 1e-6f) 0f else (((px - ax) * sx + (py - ay) * sy) / l2).coerceIn(0f, 1f)
-                val r = hypot(px - ax - sx * f, py - ay - sy * f)
-                if (r < bestR) { bestR = r; bestAge = time - (tr.t[i] + (tr.t[j] - tr.t[i]) * f); bestV = tr.v[i] + (tr.v[j] - tr.v[i]) * f }
+                val rdx = px - ax - sx * f; val rdy = py - ay - sy * f; val r2 = rdx * rdx + rdy * rdy
+                if (r2 < bestR2) { bestR2 = r2; bestAge = time - (tr.t[i] + (tr.t[j] - tr.t[i]) * f); bestV = tr.v[i] + (tr.v[j] - tr.v[i]) * f }
             }
+            val bestR = sqrt(bestR2)
             if (bestV < 2.5f || bestAge < 0.3f || bestAge > 10f) continue
             val cw = max(1.2f, bestV / 3f)
             val u = (bestR - cw * bestAge) / LAMBDA          // 0 at the arm, the train of crests just outside it

@@ -238,10 +238,11 @@ class LiveBoats(private val world: WorldMap) {
     // one Calendar per thread, reused: getInstance() allocates timezone machinery and
     // this is asked every frame (update) as well as from the matching worker
     private val calLocal = ThreadLocal.withInitial { Calendar.getInstance() }
+    private val romeTz = java.util.TimeZone.getTimeZone("Europe/Rome")
     private fun secsNow(): Float {
         // Rome time on the server-synced clock: the timetable is Rome time, and friends in another
         // timezone (or with a skewed phone clock) must see the same vaporetto in the same place
-        val c = calLocal.get(); c.timeZone = java.util.TimeZone.getTimeZone("Europe/Rome")
+        val c = calLocal.get(); if (c.timeZone !== romeTz) c.timeZone = romeTz
         c.timeInMillis = Vaporetti.syncedNowMs()
         return c.get(Calendar.HOUR_OF_DAY) * 3600 + c.get(Calendar.MINUTE) * 60 + c.get(Calendar.SECOND) + c.get(Calendar.MILLISECOND) / 1000f
     }
@@ -426,9 +427,10 @@ class LiveBoats(private val world: WorldMap) {
         for (o in prev) {
             if (o === b || !o.visible || o.far) continue
             if (o.docked && o.berthIdx == b.berthIdx) continue          // its own pontoon: slots() puts it behind
+            val dx = o.px - b.x; val dy = o.py - b.y
+            if (abs(dx) > 115f || abs(dy) > 115f) continue               // corridor is 110 m: no trig for boats beyond it
             val oc = cos(o.h); val os = sin(o.h)
             val head = oc * c + os * s
-            val dx = o.px - b.x; val dy = o.py - b.y
             val fwd = dx * c + dy * s; val side = -dx * s + dy * c
             val gap = o.kind.beam / 2f + b.kind.beam / 2f + 3f
             if (fwd > 0f && fwd < 110f && abs(side) < gap + 6f && !o.docked) {
@@ -460,9 +462,10 @@ class LiveBoats(private val world: WorldMap) {
     }
 
     /** two boats alongside the same pontoon: the later one lies just behind the first */
+    private val slotFirst = HashMap<Int, Boat>()
     private fun slots(dt: Float) {
         val k = 1f - exp(-dt * 0.5f)
-        val first = HashMap<Int, Boat>()
+        val first = slotFirst; first.clear()
         for (b in list) if (b.docked) { val o = first[b.berthIdx]; if (o == null || o.stateT < b.stateT) first[b.berthIdx] = b }
         for (b in list) {
             var tx = 0f; var ty = 0f
@@ -517,9 +520,14 @@ class LiveBoats(private val world: WorldMap) {
     /** smoke particles: x, y, z, vx, vy, age, life, size0, dark (9 floats) */
     val smokeP = FloatArray(MAX_SMOKE * 9); var smokeN = 0
 
+    private val windScratch = FloatArray(2)
     private fun smoke(dt: Float, camX: Float, camY: Float) {
+        // "Semplice" never draws the exhaust smoke (GameRenderer.drawSmoke returns there):
+        // don't simulate it either -- it was up to MAX_SMOKE particles a frame for nothing
+        if (com.blazebaal.venice.ui.Settings.simple) { smokeN = 0; return }
         // age and drift (wind from the weather, slow rise, growing puffs)
-        val w = com.blazebaal.venice.live.Weather.windVec()
+        val w = com.blazebaal.venice.live.Weather.windVecInto(windScratch)
+        val drag = exp(-dt * 0.6f); val wx = w[0] * 0.25f * (1f - drag); val wy = w[1] * 0.25f * (1f - drag)
         var i = 0
         while (i < smokeN) {
             val o = i * 9
@@ -529,9 +537,8 @@ class LiveBoats(private val world: WorldMap) {
                 if (o != last) smokeP.copyInto(smokeP, o, last, last + 9)
                 smokeN--; continue
             }
-            val drag = exp(-dt * 0.6f)
-            smokeP[o + 3] = smokeP[o + 3] * drag + w[0] * 0.25f * (1f - drag)
-            smokeP[o + 4] = smokeP[o + 4] * drag + w[1] * 0.25f * (1f - drag)
+            smokeP[o + 3] = smokeP[o + 3] * drag + wx
+            smokeP[o + 4] = smokeP[o + 4] * drag + wy
             smokeP[o] += smokeP[o + 3] * dt; smokeP[o + 1] += smokeP[o + 4] * dt
             smokeP[o + 2] += (0.55f / (1f + smokeP[o + 5])) * dt
             i++
@@ -543,9 +550,9 @@ class LiveBoats(private val world: WorldMap) {
             val load = min(1f, b.rpmRise * 4f)
             val astern = if (b.cmd < -0.1f && b.speed > 0.3f) b.rpm else 0f
             b.smokeAcc += dt * (0.6f + 3.5f * b.rpm + 12f * load + 18f * astern)
+            var c = 0f; var s = 0f; if (b.smokeAcc >= 1f) { c = cos(b.h); s = sin(b.h) }   // once per boat, not per puff
             while (b.smokeAcc >= 1f && smokeN < MAX_SMOKE) {
                 b.smokeAcc -= 1f
-                val c = cos(b.h); val s = sin(b.h)
                 val o = smokeN * 9
                 val j = rnd()
                 smokeP[o] = b.px + c * b.kind.exX - s * b.kind.exY + (j - 0.5f) * 0.2f
@@ -569,7 +576,11 @@ class LiveBoats(private val world: WorldMap) {
         if (dx * dx + dy * dy > 700f * 700f) { b.trailCount = 0; return }
         val c = cos(b.h); val s = sin(b.h)
         val sx = b.px - c * b.kind.len * 0.5f; val sy = b.py - s * b.kind.len * 0.5f
-        if (b.trailCount > 0 && hypot(sx - b.trailX, sy - b.trailY) < 2.2f) return
+        // in "Semplice" the trail ribbon isn't drawn (the wake is the decal); the points only feed
+        // wakeHits, whose segment interpolation is fine with coarser points
+        val step = if (com.blazebaal.venice.ui.Settings.simple) 3.6f else 2.2f
+        val tdx = sx - b.trailX; val tdy = sy - b.trailY
+        if (b.trailCount > 0 && tdx * tdx + tdy * tdy < step * step) return
         b.trailX = sx; b.trailY = sy
         val o = b.trailHead * 4
         b.trail[o] = sx; b.trail[o + 1] = sy; b.trail[o + 2] = time
@@ -590,6 +601,7 @@ class LiveBoats(private val world: WorldMap) {
             // newest point = the stern now, then back through the history
             var prevX = b.px - cos(b.h) * b.kind.len * 0.5f; var prevY = b.py - sin(b.h) * b.kind.len * 0.5f
             var prevAge = 0f; var prevStr = b.trail[((b.trailHead - 1 + TRAIL_N) % TRAIL_N) * 4 + 3]
+            val beamK = b.kind.beam * 0.35f
             for (k in 1..b.trailCount) {
                 val o = ((b.trailHead - k + TRAIL_N * 2) % TRAIL_N) * 4
                 val x = b.trail[o]; val y = b.trail[o + 1]; val age = time - b.trail[o + 2]; val str = b.trail[o + 3]
@@ -597,11 +609,17 @@ class LiveBoats(private val world: WorldMap) {
                 if (n + 6 > out.size / 5) return n
                 val ex = x - prevX; val ey = y - prevY; val l = max(hypot(ex, ey), 1e-3f)
                 val nx = -ey / l; val ny = ex / l
-                val w0 = b.kind.beam * 0.35f + prevAge * 0.35f; val w1 = b.kind.beam * 0.35f + age * 0.35f
+                val w0 = beamK + prevAge * 0.35f; val w1 = beamK + age * 0.35f
                 val a0 = prevAge / TRAIL_LIFE; val a1 = age / TRAIL_LIFE
-                fun v(px: Float, py: Float, a: Float, side: Float, st: Float) { val q = n * 5; out[q] = px; out[q + 1] = py; out[q + 2] = a; out[q + 3] = side; out[q + 4] = st; n++ }
-                v(prevX - nx * w0, prevY - ny * w0, a0, -1f, prevStr); v(prevX + nx * w0, prevY + ny * w0, a0, 1f, prevStr); v(x + nx * w1, y + ny * w1, a1, 1f, str)
-                v(prevX - nx * w0, prevY - ny * w0, a0, -1f, prevStr); v(x + nx * w1, y + ny * w1, a1, 1f, str); v(x - nx * w1, y - ny * w1, a1, -1f, str)
+                // the six vertices written out (a local fun capturing n allocates a Ref per boat)
+                var q = n * 5
+                out[q] = prevX - nx * w0; out[q + 1] = prevY - ny * w0; out[q + 2] = a0; out[q + 3] = -1f; out[q + 4] = prevStr; q += 5
+                out[q] = prevX + nx * w0; out[q + 1] = prevY + ny * w0; out[q + 2] = a0; out[q + 3] = 1f; out[q + 4] = prevStr; q += 5
+                out[q] = x + nx * w1; out[q + 1] = y + ny * w1; out[q + 2] = a1; out[q + 3] = 1f; out[q + 4] = str; q += 5
+                out[q] = prevX - nx * w0; out[q + 1] = prevY - ny * w0; out[q + 2] = a0; out[q + 3] = -1f; out[q + 4] = prevStr; q += 5
+                out[q] = x + nx * w1; out[q + 1] = y + ny * w1; out[q + 2] = a1; out[q + 3] = 1f; out[q + 4] = str; q += 5
+                out[q] = x - nx * w1; out[q + 1] = y - ny * w1; out[q + 2] = a1; out[q + 3] = -1f; out[q + 4] = str
+                n += 6
                 prevX = x; prevY = y; prevAge = age; prevStr = str
             }
         }
@@ -652,7 +670,7 @@ class LiveBoats(private val world: WorldMap) {
     /** Moving boats that overlap (only possible through bad data) slide apart; docked ones stay put. */
     private val near = ArrayList<Boat>()
     private fun separate(dt: Float) {
-        for (b in list) { b.offX *= exp(-dt * 0.3f); b.offY *= exp(-dt * 0.3f) }
+        val decay = exp(-dt * 0.3f); for (b in list) { b.offX *= decay; b.offY *= decay }
         near.clear(); for (b in list) if (!b.far) near.add(b)            // only where anyone could see it
         for (i in near.indices) for (j in i + 1 until near.size) {
             val a = near[i]; val b = near[j]
