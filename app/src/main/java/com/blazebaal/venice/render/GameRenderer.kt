@@ -3076,16 +3076,18 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             decals.throwUp(200000 + id, q[0], q[1], q[3], Boat.HALF_LEN, Boat.HALF_BEAM, playerColumn(q[6] * 3.6f, q[7]), playerBow(q[6] * 3.6f, q[7]), camX, camY, boat.time)
         }
         if (!exploded) {
+            // the taxi is longer than the runabout: its transom (and the propeller's water) is at its stern, not inside it
+            val hl = if (taxiMode) -TaxiShift.STERN_X + 0.2f else Boat.HALF_LEN; val hb = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
             // our own wake as a decal only in Semplice (Realistica simulates it); the water we throw up in both
-            if (Settings.simple) decals.boat(-1, boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, boat.time)
-            decals.nearField(boat.x, boat.y, boat.heading, boat.surge, Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, id = -1)
+            if (Settings.simple) decals.boat(-1, boat.x, boat.y, boat.heading, boat.surge, hl, hb * 2f, Boat.TOP_SPEED, true, boat.time)
+            decals.nearField(boat.x, boat.y, boat.heading, boat.surge, hl, hb * 2f, Boat.TOP_SPEED, true, id = -1)
             val kmh = boat.speedKmh(); val tr = Controls.trimPct / 100f
             // porpoising: the column collapses while the hull is in the air and every slap throws spray out at the bow
             val col = playerColumn(kmh, tr) * (if (boat.porpoise > 0.1f && boat.slam < 0.2f) 0.55f else 1f)
-            decals.throwUp(-1, boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, col, playerBow(kmh, tr), camX, camY, boat.time)
+            decals.throwUp(-1, boat.x, boat.y, boat.heading, hl, hb, col, playerBow(kmh, tr), camX, camY, boat.time)
             // a slam (porpoising, or landing from a jump): a burst of spray left on the water where the hull hit
             if (boat.splash > lastSplash + 0.4f && boat.splash > 0.9f && boat.speedKmh() > 12f)
-                decals.slam(boat.x, boat.y, boat.heading, Boat.HALF_LEN, Boat.HALF_BEAM, boat.splash / 2.6f, boat.time)
+                decals.slam(boat.x, boat.y, boat.heading, hl, hb, boat.splash / 2.6f, boat.time)
             lastSplash = boat.splash
         }
         decals.bursts(boat.time)

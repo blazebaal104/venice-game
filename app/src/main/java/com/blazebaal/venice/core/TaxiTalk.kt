@@ -34,7 +34,11 @@ object TaxiTalk {
 
     private fun adult(f: Boolean, c: Carry = Carry.NONE) = Spec(Kind.ADULT, f, c)
 
-    val arches: List<Arch> = listOf(
+    val arches: List<Arch> get() = all
+    private val all: List<Arch> by lazy { base.map { a -> val m = TaxiTalkMore.byId[a.id] ?: TaxiTalkMore.More()
+        Arch(a.id, a.label, a.weight, a.from, a.to, a.group, a.rideMin, a.rideMax, a.dest, a.patience, a.rich, a.touchy, a.photos,
+            a.ask + m.ask, a.chatter + m.chatter + TaxiTalkMore.common, a.fast + m.fast, a.slow + m.slow, a.bump + m.bump, a.happy + m.happy, a.upset + m.upset, a.pays) } }
+    private val base: List<Arch> = listOf(
         Arch("nonna", "Signora anziana col carrello", 9f, 7, 13, { r -> listOf(Spec(Kind.ELDER, true, Carry.CART)) },
             250f, 900f, floatArrayOf(0.2f, 0f, 0f, 1f), 1.6f, 0.9f, 1.3f, false,
             listOf("Buongiorno giovanotto, mi porta a {d}? Ho il carretto pieno.", "Oh, finalmente un taxi! Mi porta a {d}, per favore?", "Mi dia una mano col carrello, grazie. Si va a {d}."),

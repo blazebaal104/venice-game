@@ -315,7 +315,6 @@ class HudView(ctx: Context) : View(ctx) {
         if (Settings.damage) drawHull()
         drawMinimap()
         drawTags()
-        drawOnlineChip()
         drawTopRight()
         drawRightColumn()
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
@@ -523,28 +522,26 @@ class HudView(ctx: Context) : View(ctx) {
     /** online: which room, how many, the code to invite more (private rooms) - under the place and clock */
     /** online: a small square to the right of the place/weather box - two figures, how many are in the room, a dot
      *  (green connected, yellow connecting). The room's name and code are in the pause menu (ONLINE · INVITA) */
-    private fun drawOnlineChip() {
+    /** online: a small pill ending at [right] - two figures, how many are in the room, a dot (green connected, yellow
+     *  connecting). The room's name and code are in the pause menu (ONLINE · INVITA) */
+    private fun drawOnlineChip(right: Float, top: Float, bottom: Float) {
         val O = com.blazebaal.venice.core.net.Online
         if (!Settings.online || O.room.isEmpty()) return
-        val cx = width / 2f
-        val w = topW()
-        val left = cx + w / 2 + 8 * s
-        val r = RectF(left, margin, left + 48 * s, margin + 48 * s)
-        val kc = c.save(); c.scale(0.75f, 0.75f, left, margin)
-        ink.glass(r, 14 * s)
         val on = O.players > 0
-        // two figures, the one behind a little smaller and dimmer
+        val t = if (on) "${O.players}" else "…"
+        val r = RectF(right - (ink.width(t, 13f, Theme.black) + 46 * s), top, right, bottom)
+        ink.glass(r, 14 * s)
+        val fx = r.left + 17 * s; val fy = r.centerY()
         ink.fill.style = Paint.Style.FILL
         ink.fill.color = Color.argb(150, Color.red(Theme.TEXT), Color.green(Theme.TEXT), Color.blue(Theme.TEXT))
-        c.drawCircle(r.centerX() + 6 * s, r.top + 13 * s, 3.6f * s, ink.fill)
-        c.drawArc(RectF(r.centerX() + 0.5f * s, r.top + 18 * s, r.centerX() + 11.5f * s, r.top + 30 * s), 180f, 180f, true, ink.fill)
+        c.drawCircle(fx + 4 * s, fy - 4.5f * s, 2.8f * s, ink.fill)
+        c.drawArc(RectF(fx, fy - 0.5f * s, fx + 8.5f * s, fy + 8.5f * s), 180f, 180f, true, ink.fill)
         ink.fill.color = Theme.TEXT
-        c.drawCircle(r.centerX() - 3 * s, r.top + 14 * s, 4.4f * s, ink.fill)
-        c.drawArc(RectF(r.centerX() - 10 * s, r.top + 20 * s, r.centerX() + 4 * s, r.top + 33 * s), 180f, 180f, true, ink.fill)
-        ink.label(if (on) "${O.players}" else "…", r.centerX(), r.top + 43 * s, 10f, Theme.TEXT, Paint.Align.CENTER, face = Theme.black)
+        c.drawCircle(fx - 2.5f * s, fy - 4 * s, 3.4f * s, ink.fill)
+        c.drawArc(RectF(fx - 8 * s, fy + 0.5f * s, fx + 3 * s, fy + 10 * s), 180f, 180f, true, ink.fill)
+        ink.label(t, r.left + 30 * s, fy + 5 * s, 13f, Theme.TEXT, face = Theme.black)
         ink.fill.color = if (on) Color.rgb(80, 220, 120) else Theme.YELLOW
-        c.drawCircle(r.right - 8 * s, r.top + 8 * s, 3.2f * s, ink.fill)
-        c.restoreToCount(kc)
+        c.drawCircle(r.right - 7 * s, r.top + 7 * s, 2.6f * s, ink.fill)
     }
 
     private val PLAYER = Color.rgb(64, 214, 255)
@@ -568,13 +565,27 @@ class HudView(ctx: Context) : View(ctx) {
         // the weather, small, under the buttons: its icon and the temperature (the ride's result card takes the place
         // while it shows)
         if (GameState.taxiResult.isNotEmpty() && System.currentTimeMillis() - GameState.taxiResultAt < 7000L) return
+        // one row under the buttons, right to left: the weather, the bank account (all the money you have, counting
+        // up to a new total when a fare is paid), and the online room's players
         val txt = "${Weather.temperature.roundToInt()}°"
         val w = ink.width(txt, 13f, Theme.black) + 44 * s
         val r = RectF(width - margin - w, margin + 54 * s, width - margin, margin + 82 * s)
         ink.glass(r, 14 * s)
         ink.weatherIcon(Weather.icon(), r.left + 17 * s, r.centerY(), Theme.TEXT, 0.72f)
         ink.label(txt, r.left + 31 * s, r.centerY() + 5 * s, 13f, Theme.TEXT, face = Theme.black)
+        val target = com.blazebaal.venice.jobs.Jobs.cents.toFloat()
+        if (shownCents < 0f || abs(target - shownCents) < 1f) shownCents = target else { shownCents += (target - shownCents) * 0.08f; postInvalidateOnAnimation() }
+        val up = target > shownCents + 1f
+        val mt = com.blazebaal.venice.jobs.Jobs.money(shownCents.roundToLong()).removePrefix("€ ")
+        val mw = ink.width(mt, 13f, Theme.black) + 42 * s
+        val wr = RectF(r.left - 8 * s - mw, r.top, r.left - 8 * s, r.bottom)
+        ink.glass(wr, 14 * s)
+        if (up) { ink.stroke.color = Color.argb(170, 255, 199, 44); ink.stroke.strokeWidth = 1.5f * s; c.drawRoundRect(wr, 14 * s, 14 * s, ink.stroke) }
+        ink.coin(wr.left + 15 * s, wr.centerY(), 8.5f * s)
+        ink.label(mt, wr.left + 29 * s, wr.centerY() + 5 * s, 13f, Theme.YELLOW, face = Theme.black)
+        drawOnlineChip(wr.left - 8 * s, wr.top, wr.bottom)
     }
+    private var shownCents = -1f
 
     /** Floating arrow under the top-centre pill pointing where to steer for the waypoint (relative to the boat). */
     private var arrowRot = Float.NaN
