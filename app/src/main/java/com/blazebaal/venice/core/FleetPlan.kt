@@ -178,6 +178,11 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         /** sideways offset from the route (m, + to port) the traffic logic asks for: keeping right of an oncoming
          *  boat, overtaking a slower one on its left; `lat` follows it smoothly */
         var latWant = 0f; var lat = 0f
+        /** what is capping the speed: 0 nothing, 1 a boat ahead going the same way (queue: wait for it to move),
+         *  2 head-on / crossing / docked / the player (deadlock watchdog applies: the schedule wins) */
+        var clearKind = 0
+        /** seconds held up before the watchdog creeps: the priority winner goes first, the yielder waits longer */
+        var waitLimit = 7f
     }
     private val tmp = FloatArray(2); private val ref = FloatArray(9)
 
@@ -262,16 +267,24 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         }
         if (d.astern == 1 && (sb > 20f || rem < 30f)) d.astern = 2
         val L = (7f + abs(d.v) * 1.5f).coerceIn(7f, 17f)
-        // the sideways offset traffic asks for, never wider than the water allows, and none near the pontoons
+        // the sideways offset traffic asks for, never wider than the water allows, less near the pontoons.
+        // It fades out at low speed and while the deadlock watchdog is creeping: steering at a point 8 m to
+        // the side while stopped is what swung two battelli broadside across the Canal Grande, each turning
+        // on the spot towards its offset and never getting there because the other capped its speed at zero
         val roomHere = min(room(t, li, sb + L), room(t, li, sb + L * 2f))
-        val latMax = max(0f, roomHere - 4.5f) * if (sb < 25f || rem < 35f) 0f else 1f
-        val lw = d.latWant.coerceIn(-latMax, latMax)
+        val latMax = max(0f, roomHere - 2.4f) * if (sb < 25f || rem < 35f) 0.4f else 1f
+        val lw = d.latWant.coerceIn(-latMax, latMax) * (abs(d.v) / 2f).coerceIn(0.25f, 1f)
         d.lat += (lw - d.lat).coerceIn(-1.2f * dt, 1.2f * dt)
         point(t, li, sb + L + 2f, o); val fx = o[0]; val fy = o[1]
         point(t, li, sb + L, o)
+        val routeDir = atan2(fy - o[1], fx - o[0])
         if (d.lat != 0f) { var nx = fx - o[0]; var ny = fy - o[1]; val nl = max(hypot(nx, ny), 1e-3f); nx /= nl; ny /= nl; o[0] += -ny * d.lat; o[1] += nx * d.lat }
         var hd = atan2(o[1] - d.y, o[0] - d.x)
         if (hypot(o[0] - d.x, o[1] - d.y) < 1.5f) hd = d.h
+        // never aim more than ~37 degrees off the route direction (the pontoon line-up below still applies):
+        // a vaporetto has no business ending up perpendicular to its canal, and if it somehow is, this is
+        // what swings the bow back onto the route instead of holding it broadside
+        if (d.astern != 1 && rem >= 20f) hd = routeDir + FleetPlan.wrap(hd - routeDir).coerceIn(-0.65f, 0.65f)
         if (d.astern == 1) {
             // backing out: the stern leads along the route, the bow swings slowly the other way
             hd = FleetPlan.wrap(hd + PI.toFloat())
@@ -288,13 +301,13 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         if (!eh.isNaN() && rem < 20f) { val w = 1f - rem / 20f; hd += FleetPlan.wrap(eh - hd) * w * w }
         val dh = FleetPlan.wrap(hd - d.h)
         // rate of turn: rudder authority grows with speed; a big swing is made slowly, nearly on the spot
-        val big = abs(dh) > 1.1f
+        val big = abs(dh) > 1.1f || abs(FleetPlan.wrap(d.h - routeDir)) > 0.65f   // incl. broadside across the canal: swing back at full yaw, creeping
         val maxYaw = yawRate * if (big) 0.9f else (0.45f + 0.55f * min(1f, abs(d.v) / 2.5f))
         val want = (dh * 1.5f).coerceIn(-maxYaw, maxYaw)
         d.yawV += (want - d.yawV) * (1f - exp(-dt * 2.2f))
         d.h = FleetPlan.wrap(d.h + d.yawV * dt)
         var vt = refV + (behind * 0.3f).coerceIn(-2.5f, 2.5f)
-        if (big) vt = min(vt, 0.9f)
+        if (big) vt = if (rem > 12f) max(min(vt, 0.9f), 0.8f) else min(vt, 0.9f)   // broadside recovery: creep while swinging back, even if ahead of the timetable
         // slow for the bends ahead: a hull turns at most yawRate, so a bend of radius R allows yawRate * R
         val span = (12f + abs(d.v) * 5f).coerceAtMost(45f)
         point(t, li, sb + 1f, o); var qx = o[0]; var qy = o[1]
@@ -308,8 +321,18 @@ class FleetPlan(private val nav: Navigator, private val berths: List<Berth>, pri
         vt = min(vt, 2.2f + room * 0.45f)
         // braking into the stop: at a rate the hull can manage
         vt = min(vt, sqrt(2f * 0.35f * max(0f, rem - 1f)) + 0.3f)
-        // traffic: it waits (and sounds its horn) as long as it takes - it never drives through another boat
-        if (clear < vt) { d.waitT += dt; vt = clear } else d.waitT = max(0f, d.waitT - dt)
+        // under way between stops it never just stops (ahead of the timetable it dawdles, it doesn't park
+        // mid-canal); only traffic below may hold it, and the watchdog bounds that too
+        if (rem > 25f) vt = max(vt, 0.7f)
+        // traffic: it slows and waits a while - but the timetable is authoritative, so a boat held up by
+        // anything but a same-direction queue (head-on, crossing, docked in the way, the player sitting on
+        // its route) creeps forward after 7 s and keeps creeping faster until it is past: two battelli
+        // capping each other at zero, and the queue behind them, used to block a canal for good. A follower
+        // in a queue never creeps into its leader; it resumes when the leader's own watchdog moves it
+        if (clear < vt) {
+            d.waitT += dt; vt = clear
+            if (d.clearKind == 2 && d.waitT > d.waitLimit && rem > 12f) vt = max(vt, min(1.6f, 0.4f + (d.waitT - d.waitLimit) * 0.25f))
+        } else d.waitT = max(0f, d.waitT - dt * 2f)
         vt = vt.coerceIn(0f, vmax * 1.12f)
         val acc = if (vt > d.v) accel * 1.8f else 1.2f
         d.v += (vt - d.v).coerceIn(-acc * dt, acc * dt)

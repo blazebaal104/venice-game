@@ -482,6 +482,68 @@ private fun Suite.define() {
         check(g.finished(true) == null && !g.want("b", "b2")) { "shown look reloads" }
         "ok"
     }
+    test("vaporetti head-on in a narrow canal pass each other, even starting broadside") {
+        // two battelli on opposite trips of one straight 400 m leg, 6 m of room: symmetric speed capping
+        // used to freeze them facing each other (and steering at the keep-right offset while stopped swung
+        // them broadside across the canal). The traffic cap here mirrors LiveBoats.clearAhead.
+        fun legs(): ByteArray {
+            var sig = FleetPlan.LEG_VERSION.toLong()
+            for ((x, y) in listOf(0f to 0f, 400f to 0f)) sig = sig * 31 + kotlin.math.round(x).toLong() * 7 + kotlin.math.round(y).toLong()
+            val baos = ByteArrayOutputStream()
+            java.io.DataOutputStream(java.util.zip.DeflaterOutputStream(baos)).use { d ->
+                d.writeInt(0x464c4732); d.writeLong(sig); d.writeInt(2)
+                for ((a, b) in listOf(0 to 1, 1 to 0)) {
+                    d.writeLong(FleetPlan.key(a, b))
+                    val h = if (a == 0) 0f else PI.toFloat()
+                    d.writeFloat(h); d.writeFloat(h); d.writeInt(201)
+                    d.writeFloat(if (a == 0) 0f else 400f); d.writeFloat(0f)
+                    for (i in 1..200) { d.writeShort(if (a == 0) 200 else -200); d.writeShort(0) }
+                    d.write(ByteArray(201) { 12 })
+                }
+            }
+            return baos.toByteArray()
+        }
+        fun scenario(perp: Boolean): Float {
+            val berths = listOf(Berth(0f, 0f, 0f, "A", "a", 0f, 1f), Berth(400f, 0f, 0f, "B", "b", 0f, 1f))
+            val plan = FleetPlan(Navigator(world), berths, null, null)
+            plan.addLegs(ByteArrayInputStream(legs()))
+            val t1 = FleetPlan.Trip("trip-aaa", "2", "B", intArrayOf(0, 1), intArrayOf(-60, 300), intArrayOf(0, 360))
+            val t2 = FleetPlan.Trip("trip-zzz", "2", "A", intArrayOf(1, 0), intArrayOf(-60, 300), intArrayOf(0, 360))
+            check(plan.ready(t1) && plan.ready(t2)) { "synthetic legs did not load" }
+            val d1 = FleetPlan.Drive(); val d2 = FleetPlan.Drive()
+            d1.trip = t1; d1.leg = 0; d1.astern = 2
+            if (perp) { d1.s = 150f; d1.x = 150f; d1.h = (PI / 2).toFloat(); d1.v = 0f }
+            else { d1.s = 100f; d1.x = 100f; d1.h = 0f; d1.v = 3f }
+            d2.trip = t2; d2.leg = 0; d2.astern = 2; d2.h = PI.toFloat(); d2.v = 3f
+            if (perp) { d2.s = 200f; d2.x = 200f } else { d2.s = 100f; d2.x = 300f }
+            fun clear(me: FleetPlan.Drive, myId: String, o: FleetPlan.Drive, oId: String): Float {
+                val c = cos(me.h); val s = sin(me.h)
+                val dx = o.x - me.x; val dy = o.y - me.y
+                val fwd = dx * c + dy * s; val side = -dx * s + dy * c
+                me.latWant = if (fwd > 0f && fwd < 110f && abs(side) < 12.78f) -7.78f else 0f
+                me.waitLimit = 7f
+                if (fwd <= 0f || fwd > 55f || abs(side) > 5.78f) { me.clearKind = 0; return Float.MAX_VALUE }
+                me.clearKind = 2
+                var lim = max(0f, (fwd - 10.75f - 8.6f - 5f) * 0.3f)
+                if (myId.hashCode() < oId.hashCode()) lim = max(lim, if (fwd > 24.5f) 1.4f else 0.7f) else me.waitLimit = 16f
+                return lim
+            }
+            var time = 90f; var bothStopped = 0f; var worst = 0f; var done = false
+            for (step in 0 until 6000) {
+                val c1 = clear(d1, t1.id, d2, t2.id); val c2 = clear(d2, t2.id, d1, t1.id)
+                plan.drive(d1, t1, time, 0.1f, 0.20f, 0.30f, 6.0f, c1, canSnap = false)
+                plan.drive(d2, t2, time, 0.1f, 0.20f, 0.30f, 6.0f, c2, canSnap = false)
+                time += 0.1f
+                if (abs(d1.v) < 0.15f && abs(d2.v) < 0.15f && d1.leg >= 0 && d2.leg >= 0) { bothStopped += 0.1f; worst = max(worst, bothStopped) } else bothStopped = 0f
+                if (d1.leg < 0 && d1.stop == 1 && d2.leg < 0 && d2.stop == 1) { done = true; break }
+            }
+            check(done) { "vaporetti never got past each other (perp=$perp), ends (${d1.x},${d1.y}) (${d2.x},${d2.y})" }
+            return worst
+        }
+        val a = scenario(false); val b = scenario(true)
+        check(a < 3f && b < 3f) { "both battelli stopped together for ${max(a, b)} s" }
+        "passed head-on and from broadside, worst both-stopped %.1f s".format(max(a, b))
+    }
 
 }
 

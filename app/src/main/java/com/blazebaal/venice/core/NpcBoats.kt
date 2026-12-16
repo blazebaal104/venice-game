@@ -45,6 +45,8 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         /** sensing (8 Hz): canal width either side, the width-limited speed, the avoidance offset and how long it holds */
         var senseT = 0f; var wr = 10f; var wl = 10f; var limit = 5f; var dodge = 0f; var dodgeT = 0f
         var stuck = 0f
+        /** seconds spent frozen in a vaporetto's path: past a few, it reverses out - the battello never waits */
+        var vapWait = 0f
         var dest: Destinations.Place? = null
         val riders = ArrayList<Rider>()
         val halfLen get() = variant.len / 2
@@ -482,8 +484,12 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
                 else if (abs(b) < 0.5f && o.speed < n.speed) { laneShift = min(laneShift, -4f * u); speedMul = min(speedMul, (o.speed / max(n.speed, 0.1f)).coerceIn(0.3f, 1f)) }
             }
         }
-        // ---- the vaporetti (they move, so read live every frame, not from the half-second list): keep a gap behind one
-        // going the same way, wait for one coming head on, and move away from its side
+        // ---- the vaporetti (they move, so read live every frame, not from the half-second list): the NPC
+        // always yields - keep a gap behind one going the same way, move aside for one coming head on, and
+        // if it ends up frozen in one's path, reverse out of the corridor. It used to just stop there:
+        // speedMul hit zero, so vWant hit zero, so the stuck detector (which needs vWant > 0) never fired,
+        // and the battello arrived at a boat that would not move for ever
+        var vapBlock = false
         for (o in Obstacles.boats) {
             val ox = o[0] - n.x; val oy = o[1] - n.y
             if (abs(ox) > 90f || abs(oy) > 90f) continue
@@ -498,8 +504,13 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
             val gapNow = (hitAt - n.halfLen - 1.5f).coerceAtLeast(0f)
             speedMul = min(speedMul, (gapNow / max(reachAll * 0.6f, 6f)).coerceIn(0f, 1f))
             val b = angleDiff(atan2(oy, ox), n.heading)
-            laneShift = if (b >= 0f) min(laneShift, -(3.5f + n.halfBeam)) else max(laneShift, 3.5f + n.halfBeam)
+            laneShift = if (b >= 0f) min(laneShift, -(5f + n.halfBeam)) else max(laneShift, 5f + n.halfBeam)
+            // is it coming at us (not one we're following)? o[5] is its speed when the publisher provides it
+            val vapSpeed = if (o.size > 5) o[5] else 0f
+            val rel = abs(angleDiff(o[2], n.heading))
+            if (rel > 1.2f && (vapSpeed > 0.4f || gapNow < 8f)) vapBlock = true
         }
+        if (vapBlock && abs(n.speed) < 0.6f) n.vapWait += dt else n.vapWait = max(0f, n.vapWait - dt * 2f)
         if (n.state == ANGRY) { speedMul = 0f; if (n.timer > 6f) n.state = CRUISING }
 
         // ---- the lane: moves over slowly (a few seconds), never past the bank
@@ -514,6 +525,9 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         if (abs(n.speed) < 0.3f && n.state == CRUISING && vWant > 0.5f) n.stuck += dt else if (n.stuck < 5f) n.stuck = 0f
         if (n.stuck > 5f) { vWant = -1f; course = n.heading + 0.5f; if (n.stuck > 8f) { n.stuck = 0f; n.dodge = -n.dodge + 4f; n.dodgeT = 4f } else n.stuck += dt }
         if (backOff) vWant = -0.8f
+        // frozen in a vaporetto's corridor for a few seconds: back out of it (the lane shift keeps pulling
+        // it sideways meanwhile); once clear, vapWait decays and it goes on its way
+        if (n.vapWait > 3f) vWant = -1.2f
         if (n.stuck > 0f && dist > 140f && n.timer > 40f && abs(n.speed) < 0.3f) { n.state = ARRIVED; n.timer = 7f }
         n.yielding += ((1f - speedMul).coerceIn(0f, 1f) - n.yielding) * min(1f, dt * 2f)
 

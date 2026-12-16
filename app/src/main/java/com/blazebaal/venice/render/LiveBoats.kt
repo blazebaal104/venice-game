@@ -411,14 +411,17 @@ class LiveBoats(private val world: WorldMap) {
      *  to port to overtake a slower one - only where the water is wide enough (FleetPlan.steer checks the room). */
     private fun clearAhead(b: Boat): Float {
         var lim = Float.MAX_VALUE
+        var kind = 0
+        b.drv.waitLimit = 7f
         val c = cos(b.h); val s = sin(b.h)
         val half = b.kind.len / 2f
         var want = 0f
-        fun obstacle(ox: Float, oy: Float, r: Float, beam: Float) {
+        fun cap(v: Float, k: Int) { if (v < lim) { lim = v; kind = k } }
+        fun obstacle(ox: Float, oy: Float, r: Float, beam: Float, k: Int): Float {
             val dx = ox - b.x; val dy = oy - b.y
-            val fwd = dx * c + dy * s; if (fwd <= 0f || fwd > 55f) return
-            if (abs(-dx * s + dy * c) > beam / 2f + b.kind.beam / 2f + 2f) return
-            lim = min(lim, max(0f, (fwd - half - r - 5f) * 0.3f))
+            val fwd = dx * c + dy * s; if (fwd <= 0f || fwd > 55f) return Float.MAX_VALUE
+            if (abs(-dx * s + dy * c) > beam / 2f + b.kind.beam / 2f + 2f) return Float.MAX_VALUE
+            val v = max(0f, (fwd - half - r - 5f) * 0.3f); cap(v, k); return v
         }
         for (o in prev) {
             if (o === b || !o.visible || o.far) continue
@@ -433,11 +436,26 @@ class LiveBoats(private val world: WorldMap) {
                 else if (head > 0.7f && o.speed < b.speed - 0.4f && fwd < 70f) want = max(want, gap + 2f)   // overtake on the left
             }
             // a boat going the same way and faster isn't in the way; one crossing, coming or slower is
-            if (head > 0.7f && o.speed >= b.speed) continue
-            obstacle(o.px, o.py, o.kind.len * 0.4f, o.kind.beam)
+            if (head > 0.7f && o.speed >= b.speed && !o.docked) continue
+            val sameWay = head > 0.7f && !o.docked
+            val v = obstacle(o.px, o.py, o.kind.len * 0.4f, o.kind.beam, if (sameWay) 1 else 2)
+            // head-on / crossing: deterministic priority (both boats compute the same winner from the trip
+            // ids) - the winner keeps creeping and passes on its right, the other waits offset to its own
+            // right. Symmetric capping is what froze pairs of battelli facing each other forever
+            if (!sameWay && !o.docked && v != Float.MAX_VALUE && kind == 2) {
+                if (b.id.hashCode() < o.id.hashCode()) lim = max(lim, if (fwd > half + o.kind.len / 2f + 3f) 1.4f else 0.7f)
+                else b.drv.waitLimit = 16f        // the yielder lets the winner pass before its own watchdog creeps
+            }
         }
-        if (!GameState.x.isNaN()) obstacle(GameState.x, GameState.y, 3f, 3f)
+        // NPC boats: the vaporetto slows for one right ahead but never stops for it - the NPC yields
+        // (NpcBoats backs/moves aside), the timetable does not wait on a barchino
+        for (o in Obstacles.npc) {
+            val v = obstacle(o[0], o[1], o[3], o[4] * 2f, 2)
+            if (v != Float.MAX_VALUE && kind == 2) lim = max(lim, 1.2f)
+        }
+        if (!GameState.x.isNaN()) obstacle(GameState.x, GameState.y, 3f, 3f, 2)
         b.drv.latWant = want
+        b.drv.clearKind = kind
         return lim
     }
 
@@ -670,7 +688,7 @@ class LiveBoats(private val world: WorldMap) {
 
     private fun publish() {
         while (cues.size > 40) cues.poll()
-        Obstacles.boats = list.map { floatArrayOf(it.px, it.py, it.h, it.kind.len / 2f, it.kind.beam / 2f) }
+        Obstacles.boats = list.map { floatArrayOf(it.px, it.py, it.h, it.kind.len / 2f, it.kind.beam / 2f, it.speed) }
         // for the pre-baked wakes: x, y, heading, speed, half length, beam, a stable id
         wakes = list.map { floatArrayOf(it.px, it.py, it.h, it.speed, it.kind.len / 2f, it.kind.beam, (it.id.hashCode() and 0xffff).toFloat()) }
         markers = list.map { Marker(it.px, it.py, it.h, it.line, it.head) }
