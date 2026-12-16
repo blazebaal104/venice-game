@@ -84,6 +84,13 @@ class Blast {
     /** burning fuel on the water: x, y, time left */
     private val pools = ArrayList<FloatArray>()
     fun clear() { n = 0; pieces.clear(); splashes.clear(); pools.clear() }
+    /** take over another Blast's particles, pieces and fuel pools (our own wreck at respawn: the burning
+     *  debris stays in the world for us to come back to, instead of being cleared with the boat) */
+    fun absorb(o: Blast) {
+        val room = min(o.n, MAX - n)
+        if (room > 0) { System.arraycopy(o.p, 0, p, n * S, room * S); n += room }
+        pieces.addAll(o.pieces); pools.addAll(o.pools)
+    }
     /** anything to move or draw at all (most of the time: nothing) */
     val active get() = n > 0 || pieces.isNotEmpty() || pools.isNotEmpty()
 

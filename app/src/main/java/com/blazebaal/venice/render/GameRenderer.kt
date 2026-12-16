@@ -514,9 +514,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** another player's death, seen from here: its own Blast so it never fights ours (engine smoke, our wreck) */
     private val remoteBlast = Blast()
     private var remoteShake = 0f
-    /** id -> (state at the fatal crash, with the explosion time in seconds appended): he crashes for a second
-     *  (as on his screen), then blows up; remoteExploded ids are gone (no boat, no tag) until respawn */
-    private val remoteWreck = HashMap<Int, FloatArray>()
+    /** remoteExploded ids are gone (no boat, no tag) until respawn: from outside there is no crash second,
+     *  the fireball is instant at the impact (the slow motion is only on the dying player's screen) */
     private val remoteExploded = HashSet<Int>()
     private val remoteWasAlive = HashSet<Int>()
     private var glassMesh: Mesh? = null; private var cowlMesh: Mesh? = null; private var engineMesh: Mesh? = null
@@ -1059,6 +1058,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         boat.x = SPAWN_X; boat.y = SPAWN_Y; boat.heading = SPAWN_H
         boat.resetMotion()
         findWater(true)
+        remoteBlast.absorb(blast)   // our burning debris stays afloat in the world, visible when we return
         restoreBoat()
         // the camera straight to its place behind the boat (it must not glide across the city from the wreck)
         camX = boat.x - cos(boat.heading) * 8f; camY = boat.y - sin(boat.heading) * 8f; camZ = 3.2f
@@ -2062,7 +2062,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (blast.active || remoteBlast.active) {
                 val wv = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }
                 if (blast.active) blast.update(sdt, wv[0], wv[1], solidFn)
-                if (remoteBlast.active) remoteBlast.update(sdt, wv[0], wv[1], solidFn)
+                if (remoteBlast.active) remoteBlast.update(dt, wv[0], wv[1], solidFn)   // real time: our slow motion is ours alone
                 for (sp in blast.splashes) { fx.burst(sp[0], sp[1], sp[2]); Audio.event(Audio.EV_SPLASH, 1f + sp[2] * 2f) }
                 blast.splashes.clear()
                 for (sp in remoteBlast.splashes) { fx.burst(sp[0], sp[1], sp[2]); Audio.event(Audio.EV_SPLASH, 1f + sp[2] * 2f) }
@@ -2952,29 +2952,21 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     /** Another player dying, seen from here. His flags go to 1 at the fatal crash and stay until respawn (the
-     *  same signal old clients use to hide him). We keep drawing his boat through the crash second his own
-     *  WASTED sequence takes, then blow it up in front of us: fireball, shockwave, the hull in pieces, his tag
-     *  gone. Joining mid-wreck (never seen alive) does not replay an explosion that already happened. */
+     *  same signal old clients use to hide him). From outside the boat blows up INSTANTLY at the impact:
+     *  fireball, shockwave, the hull in burning pieces that float and sink, his tag gone. The crash second
+     *  and its slow motion exist only on his own WASTED screen. Joining mid-wreck (never seen alive) does
+     *  not replay an explosion that already happened. */
     private fun watchRemoteDeaths() {
-        val now = System.nanoTime() / 1e9
         val seen = HashSet<Int>()
         for ((id, s) in remotes) {
             seen.add(id)
             if (s[9] > 0.5f) {
-                if (id in remoteWasAlive && id !in remoteWreck && id !in remoteExploded) {
-                    val rec = FloatArray(11); System.arraycopy(s, 0, rec, 0, 10); rec[10] = (now + 1.0).toFloat()
-                    remoteWreck[id] = rec
-                }
-                val rec = remoteWreck[id]
-                if (rec != null) {
-                    System.arraycopy(s, 0, rec, 0, 10)          // follow the hulk through the crash second
-                    if (now >= rec[10]) { remoteWreck.remove(id); remoteExploded.add(id); spawnRemoteExplosion(s) }
-                }
+                if (id in remoteWasAlive && id !in remoteExploded) { remoteExploded.add(id); spawnRemoteExplosion(s) }
             } else {
-                remoteWasAlive.add(id); remoteWreck.remove(id); remoteExploded.remove(id)
+                remoteWasAlive.add(id); remoteExploded.remove(id)
             }
         }
-        remoteWasAlive.retainAll(seen); remoteWreck.keys.retainAll(seen); remoteExploded.retainAll(seen)
+        remoteWasAlive.retainAll(seen); remoteExploded.retainAll(seen)
     }
 
     private fun spawnRemoteExplosion(s: FloatArray) {
@@ -3080,7 +3072,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawRemotes() {
         for ((id, s) in remotes) {
             if (id in remoteExploded) continue                     // blown up: pieces and smoke, no boat
-            // wrecked but not yet exploded: his boat through the crash second, tumbling as his phone sends it
             if (hypot(s[0] - camX, s[1] - camY) > drawDist || !sphereVisible(s[0], s[1], 1f, 6f)) continue
             if (s[9] < -0.5f) {
                 // another player on a taxi shift: the hull, and the fit-out they have paid for

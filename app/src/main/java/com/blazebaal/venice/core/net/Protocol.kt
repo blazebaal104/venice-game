@@ -6,8 +6,8 @@
 // stamped with when the boat was there. The NPC boats are simulated by ONE player, the host (the first in the room,
 // the next one when the host leaves), with the same code as single player (core/NpcRunner), and relayed the same way.
 // Clients draw everything that isn't theirs close to now, dead-reckoned forward from the last samples (core/net/Interp).
-// A wrecked player is flags=1 from the fatal crash until respawn; observers play the crash for a second, then the
-// explosion (the dying player's own WASTED sequence is unchanged). No new message: old clients just hide the boat.
+// A wrecked player is flags=1 from the fatal crash until respawn; observers explode him instantly at the impact
+// (the dying player's own slow-motion WASTED sequence is unchanged). No new message: old clients just hide the boat.
 //
 // client -> server                                   server -> client
 //  1 HELLO   u8 version, utf name                     10 WELCOME u8 your id, u8 host id, f64 server ms
