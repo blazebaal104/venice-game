@@ -2912,7 +2912,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else if (taxiMode) -(1 + TaxiRig.stageOf()) else 0)
         if (!n.online) { remotes.clear(); npcBoats?.paused = false; GameState.players = emptyList(); if (::wake.isInitialized) wake.players = emptyList(); return }
         val rt = n.renderTime()
-        n.players.sample(rt, remotes)
+        n.players.sample(n.serverNow(), remotes)   // per-peer delay inside Interp
         smoothRemotes()
         val nm = n.names
         GameState.players = remotes.map { (id, s) -> GameState.Player(s[0], s[1], s[3], nm[id] ?: "Giocatore") }

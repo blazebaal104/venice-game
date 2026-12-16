@@ -4,6 +4,7 @@
 package baker
 
 import com.blazebaal.venice.core.*
+import com.blazebaal.venice.core.net.Interp
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -481,6 +482,51 @@ private fun Suite.define() {
         check(g.want("b", "b2")) { "after reset the same look must load again, not read as shown" }
         check(g.finished(true) == null && !g.want("b", "b2")) { "shown look reloads" }
         "ok"
+    }
+
+    test("remote boat from a bursty 15 fps phone is drawn smooth, good peer stays low-latency") {
+        // truth: 12 m/s S-curves; sender frames hitch (66/150/33 ms), network lag jitters 40-160 ms in bursts
+        fun run(bursty: Boolean): Triple<Double, Double, Double> {
+            val it = Interp(10).apply { extrapolate = true }
+            var seed = 1234567L; fun rnd(): Double { seed = seed * 6364136223846793005L + 1442695040888963407L; return ((seed ushr 33) % 10000) / 10000.0 }
+            // integrated truth: 12 m/s along a heading that S-curves, so speed and velocity agree like a real boat
+            val path = ArrayList<FloatArray>(); var px0 = 0.0; var py0 = 0.0
+            for (ms in 0..21000) { val h = 0.55 * sin(ms / 2600.0); path.add(floatArrayOf(px0.toFloat(), py0.toFloat(), 0f, h.toFloat(), 0f, 0f, 12f, 0.5f, 0.8f, 0f)); px0 += 12.0 * cos(h) / 1000.0; py0 += 12.0 * sin(h) / 1000.0 }
+            fun truth(t: Double): FloatArray = path[t.toInt().coerceIn(0, 21000)]
+            val sends = ArrayList<Pair<Double, Double>>()   // stamp, arrival
+            var st = 0.0
+            while (st < 20000.0) {
+                val lag = if (bursty) 40.0 + rnd() * 50.0 + (if (rnd() < 0.18) 90.0 else 0.0) else 45.0 + rnd() * 12.0
+                sends.add(st to st + lag)
+                st += if (bursty) when { rnd() < 0.55 -> 66.0; rnd() < 0.6 -> 150.0; rnd() < 0.5 -> 33.0; else -> 100.0 } else 33.0
+            }
+            var si = 0; var px = 0f; var py = 0f; var pvx = 0f; var pvy = 0f; var ph = 0f
+            var maxJerk = 0.0; var maxYaw = 0.0; var n = 0
+            val out = ArrayList<Pair<Int, FloatArray>>()
+            var t = 0.0
+            while (t < 20000.0) {
+                while (si < sends.size && sends[si].second <= t) { it.push(7, sends[si].first, truth(sends[si].first), sends[si].second); si++ }
+                it.sample(t, out)
+                if (out.isNotEmpty() && t > 3000.0) {
+                    val s = out[0].second; val dt = 1.0 / 60.0
+                    val vx = (s[0] - px) / dt; val vy = (s[1] - py) / dt
+                    if (n > 1) {
+                        maxJerk = max(maxJerk, hypot((vx - pvx).toFloat(), (vy - pvy).toFloat()).toDouble())
+                        var dh = (s[3] - ph).toDouble(); while (dh > PI) dh -= 2 * PI; while (dh < -PI) dh += 2 * PI
+                        maxYaw = max(maxYaw, abs(dh / dt))
+                    }
+                    px = s[0]; py = s[1]; pvx = vx.toFloat(); pvy = vy.toFloat(); ph = s[3]; n++
+                }
+                t += 1000.0 / 60.0
+            }
+            return Triple(maxJerk, maxYaw, it.delayOf(7))
+        }
+        val bad = run(true); val good = run(false)
+        check(bad.first < 2.5) { "bursty peer drawn velocity jumps ${bad.first} m/s in one frame" }
+        check(bad.second < 1.3) { "bursty peer heading rate ${bad.second} rad/s" }
+        check(bad.third > 110.0) { "bursty peer delay only ${bad.third} ms, not covering his rhythm" }
+        check(good.third < 85.0) { "good peer delay ${good.third} ms, latency sacrificed for everyone" }
+        "bursty jerk %.1f m/s/frame yaw %.2f rad/s delay %.0f ms; good delay %.0f ms".format(bad.first, bad.second, bad.third, good.third)
     }
 
 }
