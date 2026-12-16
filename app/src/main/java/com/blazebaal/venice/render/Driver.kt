@@ -502,7 +502,7 @@ class Driver(private val ctx: Context) {
         if (m.data.id == look.preset) m.applyFace(look.faceWeights())
         val h = look.height; gapH = h
         // the head follows the camera, but a person can't look straight behind: about 115 deg each way at most
-        val yawT = lookYaw.coerceIn(-2.0f, 2.0f); val pitchT = lookPitch.coerceIn(-0.5f, 0.6f)
+        val yawT = lookYaw.coerceIn(-2.0f, 2.0f); val pitchT = lookPitch.coerceIn(-0.75f, 0.75f)
         val kk = 1f - exp(-dt * 12f)
         yawS += (yawT - yawS) * kk; pitchS += (pitchT - pitchS) * kk
         // the wheel's grips (10 and 2 o'clock, turned with the wheel), the wrists just off the rim towards the driver
