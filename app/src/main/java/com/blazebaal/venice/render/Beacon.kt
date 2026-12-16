@@ -10,7 +10,7 @@ class Beacon {
     companion object {
         /** the ring as drawn: a little inside the area where ORMEGGIA is on offer (core/TaxiShift.REACH, 13 m) and a
          *  clear 2 m short of the quay or pontoon (the beacon stands core/CallPoint.OUT = 10 m out from the edge) */
-        const val RADIUS = 8f
+        const val RADIUS = 5.5f
         const val HEIGHT = 260f
         private const val VS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aUv;

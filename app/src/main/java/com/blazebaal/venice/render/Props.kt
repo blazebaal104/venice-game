@@ -73,11 +73,8 @@ object TaxiRig {
         val b = Boxes()
         // the benches along both sides of the cabin, with backs: grey cloth, and from the first fit-out stage leather
         val lea = s >= 1
-        // the cabin's back: the hull was modelled with a pair of doors there that led nowhere; a varnished panel closes it,
-        // with a round porthole and a brass ring (people come in from the cockpit at the helm, through the cabin's front)
-        b.box(-3.575f, 0f, 1.07f, 0.03f, 0.92f, 0.9f, 0.46f, 0.17f, 0.06f)
-        for (sd in arrayOf(1f, -1f)) b.box(-3.6f, sd * 0.22f, 1.25f, 0.02f, 0.13f, 0.13f, 0.03f, 0.04f, 0.05f)
-        for (sd in arrayOf(1f, -1f)) b.box(-3.605f, sd * 0.22f, 1.25f, 0.015f, 0.15f, 0.015f, 0.85f, 0.65f, 0.25f)
+        // (the varnished panel that covered the hull's own aft doors is gone: it stood off the cabin and looked like a
+        // second pair of doors floating behind the real ones)
         for (side in arrayOf(1f, -1f)) {
             // grey cloth-look vinyl; then white leather with tan piping (the Comfort ladder's "Sedili in pelle")
             b.box(-1.7f, side * 0.66f, 0.43f, 3.0f, 0.46f, 0.3f, if (lea) 0.86f else 0.30f, if (lea) 0.83f else 0.33f, if (lea) 0.76f else 0.38f)

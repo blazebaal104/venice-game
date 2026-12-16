@@ -8,6 +8,12 @@ import java.util.Random
 import kotlin.math.*
 
 fun dist(a: Float, b: Float): Float = sqrt(a * a + b * b)
+fun inPoly(xy: FloatArray, n: Int, x: Float, y: Float): Boolean {
+    var c = false; var j = n - 1
+    for (i in 0 until n) { val xi = xy[i * 2]; val yi = xy[i * 2 + 1]; val xj = xy[j * 2]; val yj = xy[j * 2 + 1]
+        if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; j = i }
+    return c
+}
 
 fun main(args: Array<String>) {
     val map = MapData(File(args[0]).inputStream().buffered(1 shl 16)); val world = WorldMap(map)
@@ -23,6 +29,15 @@ fun main(args: Array<String>) {
         out.add(P(x, y, 0f, 0f, 1, t[0].replace("\"", "")))
     }
     val stops = out.size
+    // the buildings in world metres (tile-local in the map), for "the people wait on a quay, not inside a palazzo"
+    val blds = ArrayList<Pair<FloatArray, Int>>()
+    for (ty in 0 until map.tilesY) for (tx in 0 until map.tilesX) { val t = map.load(tx, ty) ?: continue
+        for (b in t.buildings) if (b.ringSizes.isNotEmpty()) blds.add(Pair(FloatArray(b.xy.size) { if (it % 2 == 0) b.xy[it] + t.ox else b.xy[it] + t.oy }, b.ringSizes[0])) }
+    val grid = HashMap<Long, ArrayList<Int>>()
+    for ((i, b) in blds.withIndex()) { var x0 = 1e9f; var y0 = 1e9f; var x1 = -1e9f; var y1 = -1e9f
+        for (k in 0 until b.second) { x0 = min(x0, b.first[k * 2]); x1 = max(x1, b.first[k * 2]); y0 = min(y0, b.first[k * 2 + 1]); y1 = max(y1, b.first[k * 2 + 1]) }
+        for (gx in floor(x0 / 32f).toInt()..floor(x1 / 32f).toInt()) for (gy in floor(y0 / 32f).toInt()..floor(y1 / 32f).toInt()) grid.getOrPut(gx.toLong() * 100000 + gy) { ArrayList() }.add(i) }
+    fun inBld(x: Float, y: Float): Boolean { val l = grid[floor(x / 32f).toInt().toLong() * 100000 + floor(y / 32f).toInt()] ?: return false; return l.any { inPoly(blds[it].first, blds[it].second, x, y) } }
     // ---- quay edges with open water in front
     val cand = ArrayList<P>()
     var gx = -3000f
@@ -54,6 +69,10 @@ fun main(args: Array<String>) {
             var free = true
             for (s in intArrayOf(-8, 8)) if (world.solid(bx + px * s + wx * 4f, by + py * s + wy * 4f) > 0.2f) free = false
             if (!free) continue
+            // the ground behind the edge, where the people wait and walk off, is open quay: not a building's wall
+            var wall = false
+            for (d in floatArrayOf(0.6f, 1.2f, 2f, 3f)) for (sd in floatArrayOf(-1.5f, 0f, 1.5f)) if (inBld(bx - wx * d + px * sd, by - wy * d + py * sd)) wall = true
+            if (wall) continue
             cand.add(P(bx + wx * 0.4f, by + wy * 0.4f, wx, wy, 0, ""))
         }
         gx += 5f

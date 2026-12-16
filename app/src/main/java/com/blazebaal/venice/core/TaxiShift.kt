@@ -28,7 +28,7 @@ class CallPoint(val x: Float, val y: Float, val nx: Float, val ny: Float, val ki
     val cy get() = y + ny * OUT
     companion object {
         /** metres from the edge to the beacon's centre (its ring is render/Beacon.RING wide) */
-        const val OUT = 10f
+        const val OUT = 3.6f          // the ray stands about where the taxi moors, a little out from its side
         fun parse(lines: List<String>): List<CallPoint> = lines.mapNotNull { l ->
             if (l.isBlank() || l.startsWith("#")) return@mapNotNull null
             val t = l.split(' ', limit = 6); if (t.size < 6) return@mapNotNull null
@@ -189,7 +189,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         if (tot <= 0.0) { for (i in points.indices) { w[i] = 1.0; tot += 1.0 } }
         var r = rnd.nextDouble() * tot; var pick = points[0]
         for ((i, p) in points.withIndex()) { if (r < w[i]) { pick = p; break }; r -= w[i] }
-        pickup = pick; lastPoint = pick
+        pickup = if (pick.kind == 0) trueEdge(pick) else pick; lastPoint = pick
         val a = TaxiTalk.pick(hour, rnd); arch = a
         // where they want to go and where the boat can put them down
         var dest: Destinations.Place? = null; var drop: CallPoint? = null
@@ -202,13 +202,13 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
             drop = (points.filter { hypot(it.x - pick.x, it.y - pick.y) in 500f..1600f }.let { if (it.isEmpty()) points else it }).let { it[rnd.nextInt(it.size)] }
             dest = Destinations.Place(drop.name, drop.x, drop.y, NpcCatalog.DEST_STOP)
         }
-        dropoff = drop; destName = dest.name
+        dropoff = if (drop.kind == 0) trueEdge(drop) else drop; destName = dest.name
         distance = hypot(drop.x - pick.x, drop.y - pick.y)
         allowed = (distance * 1.35f / 8f * a.patience * 1.4f) + 30f
-        payBase = (32f + 18f * distance / 1000f) * a.rich        // a ride pays like a real one (x4 the first version)
+        payBase = (40f + 23f * distance / 1000f) * a.rich        // a ride pays like a real one (x4 the first version)
         tipMood = 0.5f + rnd.nextFloat()
         rating = 5f; penalties = 0f; rideSeconds = 0f; wildT = 0f; knockCool = 0f; chatT = 20f
-        buildGroup(a, pick)
+        buildGroup(a, pickup!!)
         phase = Phase.TO_PICKUP; hint = "Avvicinati al punto di chiamata"
     }
 
@@ -223,7 +223,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
             val scale = when (s.kind) { TaxiTalk.Kind.CHILD -> 0.62f + rnd.nextFloat() * 0.1f; TaxiTalk.Kind.ELDER -> 0.94f; else -> 0.97f + rnd.nextFloat() * 0.08f }
             val m = Member(s, look, scale, seat++)
             // they wait on the quay, a little back from its edge and spread along it (on a pontoon: on its deck)
-            val back = if (p.kind == 1) 1.0f + (i % 2) * 0.8f else 2.2f + i * 0.5f
+            val back = if (p.kind == 1) 1.0f + (i % 2) * 0.8f else 1.6f + (i % 2) * 0.6f
             val along = ((i - (specs.size - 1) / 2f) * 1.1f).let { if (p.kind == 1) it.coerceIn(-(p.half - 1.2f).coerceAtLeast(0f), (p.half - 1.2f).coerceAtLeast(0f)) else it }
             m.x = p.x - p.nx * back + tangX * along; m.y = p.y - p.ny * back + tangY * along
             m.yaw = atan2(p.ny, p.nx)       // facing the water
@@ -242,7 +242,20 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         while (l.preset == avoidPreset && tries++ < 20) l = Look.random(rnd)
         // the player's own look never comes up: nobody gets in who is the player's double
         if (l.faceMix < 0.15f && l.metahuman()) l = l.copy(faceMix = 0.3f + rnd.nextFloat() * 0.5f)
-        return l
+        return dress(l)
+    }
+    /** real clothes for the fares (the random look alone is a t-shirt and shorts, often barefoot: they all looked the
+     *  same): a baked garment from the wardrobe for the top, the bottom and the feet, now and then the plain style */
+    private fun dress(l: Look): Look {
+        if (!Presets.byId(l.preset).canClothes) return l
+        fun pick(list: List<Garment>, chance: Float): Int {
+            if (rnd.nextFloat() > chance) return 0
+            val ok = list.indices.filter { !list[it].hidden && list[it].slot != "outfit" }
+            return if (ok.isEmpty()) 0 else ok[rnd.nextInt(ok.size)] + 1
+        }
+        return l.copy(topGarment = pick(Wardrobe.top, 0.7f), bottomGarment = pick(Wardrobe.bottom, 0.75f), shoeGarment = pick(Wardrobe.shoes, 0.9f),
+            shoeStyle = if (l.shoeStyle == ClothStyles.SHOE_NONE) 0 else l.shoeStyle,
+            height = (0.93f + rnd.nextFloat() * 0.14f).let { Math.round(it * 1000f) / 1000f })
     }
     private fun Look.metahuman() = Presets.byId(preset).metahuman
 
@@ -304,13 +317,11 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
                     penalties += cost; ev.add(Ev.Knock(half))
                     ev.add(Ev.Say(arch!!.label, TaxiTalk.line(arch!!.bump, rnd)))
                 }
-                // wild turns at speed
-                if (abs(yawRate * v) > 5f) wildT += dt
-                if (wildT > 4f) { wildT = 0f; penalties += 0.25f * arch!!.touchy; ev.add(Ev.Info("Il cliente soffre le curve strette", false)) }
+                // (turns and speed cost no stars any more - not even with a child aboard: only knocks and lateness do)
                 // being late
                 chatT -= dt
                 if (chatT <= 0f) {
-                    chatT = 26f + rnd.nextFloat() * 20f
+                    chatT = 16f + rnd.nextFloat() * 14f
                     val a = arch!!
                     val over = rideSeconds > allowed
                     val line = if (over && rnd.nextFloat() < 0.7f) TaxiTalk.line(a.slow, rnd) else if (v > 14f && rnd.nextFloat() < 0.5f) TaxiTalk.line(a.fast, rnd) else TaxiTalk.line(a.chatter, rnd)
@@ -369,8 +380,11 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     // ------------------------------------------------------------------ mooring
     /** the player pressed ORMEGGIA */
     fun moor(x: Float, y: Float, h: Float): Boolean {
-        val p = moorTarget ?: return false
+        val p0 = moorTarget ?: return false
         if (!canMoor) return false
+        // the points' directions are coarse (16 ways): the quay's real line is measured here, so the boat lies
+        // parallel to it and not at a slight angle
+        val p = p0
         val tangX = -p.ny; val tangY = p.nx
         // the boat lies along the quay, heading whichever way is nearer to its own
         val f1 = cs(h) * tangX + sn(h) * tangY
@@ -399,6 +413,29 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         if (ropeOn) { ropeX = post?.get(0) ?: (p.x + hx * 2.5f); ropeY = post?.get(1) ?: (p.y + hy * 2.5f); ropeZ = if (post != null) 1.4f else QUAY + 0.2f; ropeT = 0f }
         hint = ""
         return true
+    }
+
+    /** the quay edge at a point, measured: where land starts along the normal, at offsets along the quay, fitted
+     *  with a straight line; the point keeps its place, its normal becomes the line's (pointing to the water) */
+    private fun trueEdge(p: CallPoint): CallPoint {
+        val tx = -p.ny; val ty = p.nx
+        var n = 0; var sa = 0f; var sd = 0f; var saa = 0f; var sad = 0f
+        for (k in -6..6) {
+            val a = k * 1.0f
+            // from 6 m out on the water inwards, the first solid metre
+            var d = 6f; var hit = false
+            while (d > -4f) { if (world.solid(p.x + tx * a + p.nx * d, p.y + ty * a + p.ny * d) > 0.5f) { hit = true; break }; d -= 0.25f }
+            if (!hit) continue
+            n++; sa += a; sd += d; saa += a * a; sad += a * d
+        }
+        if (n < 5) return p
+        val den = n * saa - sa * sa; if (abs(den) < 1e-3f) return p
+        val slope = (n * sad - sa * sd) / den                  // d(edge offset along n) / d(along)
+        if (abs(slope) > 0.6f) return p                       // a corner or a ragged edge: keep the point's own
+        // the edge runs along (t + slope n): its normal to the water is n - slope t, normalised
+        var nx = p.nx - slope * tx; var ny = p.ny - slope * ty; val l = hypot(nx, ny); nx /= l; ny /= l
+        val d0 = (sd - slope * sa) / n                         // the edge's offset at the point
+        return CallPoint(p.x + p.nx * (d0 + 0.25f), p.y + p.ny * (d0 + 0.25f), nx, ny, p.kind, p.name, p.half, p.exitX, p.exitY, p.midX, p.midY)
     }
 
     /** the taxi's hull (10.2 m x 2.6 m) at (x, y), heading (hx, hy), clear of the quays and the pontoons */
