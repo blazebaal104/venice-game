@@ -98,3 +98,14 @@ l = lum(a)
 dark = l < 0.38
 a[dark] = (0.40 + 0.25 * l[dark])[:, None]
 save('fab_cargo_bottom.jpg', a)
+
+# r13: the three s_curly moustaches (Isaiah/Kelvin/Omari) are near-invisible
+# even on their donors — strand alpha tops out ~0.64 with only ~8% of texels
+# over the blend cut, vs ~35% for the m_curly styles. Boost alpha so the
+# style reads when selected; RGB untouched. (Applied r13; not idempotent.)
+for name in ('mhp_isaiah_mustache_s_curly.png', 'mhp_kelvin_mustache_s_curly.png',
+             'mhp_omari_mustache_s_curly.png'):
+    im = np.asarray(Image.open(os.path.join(TEX, name)).convert('RGBA'), np.float64)
+    im[:, :, 3] = np.clip(im[:, :, 3] * 2.4, 0, 255)
+    Image.fromarray(im.astype(np.uint8)).save(os.path.join(TEX, name))
+    print(name)

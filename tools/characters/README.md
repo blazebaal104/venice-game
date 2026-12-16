@@ -5,8 +5,10 @@ People for the game (character creator now, the boat's driver and NPCs next), as
 
 - `chr_writer.py` - the file format (documented at the top), shared by both bakers.
 - `mh_bake.py` - MetaHumans, from the glb files of the-hosts-selection pipeline (Unreal export -> Blender -> glb).
-  All MetaHumans are baked together: every face is carried onto every other one (matched through the shared UV
-  layout) as a face blend, which is what the creator's VOLTO page mixes.
+  It can bake every face onto every other one (matched through the shared UV layout) as a face blend for the
+  creator's VOLTO page, but the shipped `.chr` files carry NO morphs (checked r14: 0 morphs in all 38 presets),
+  so `Preset.morphs` is false everywhere and the VOLTO tab stays hidden. Baking morphs means flipping that
+  flag for the presets that really carry them; a LogicTests test fails as the reminder.
   `python3 -I mh_bake.py OUT mh_marco=host_01.glb mh_giulia=host_02.glb mh_sara=host_03.glb`
 - `rb_bake.py` - Microsoft Rocketbox avatars (MIT) with a Rocketbox idle, through Blender as the `bpy` module. It also
   makes the skin mask (where the body picture is skin) so the skin tone can change without touching the clothes.
@@ -44,5 +46,12 @@ shoes grounded), per-vertex conforming to a clearance shell around the wearer
 (hems/cuffs following thighs) repaired in the .chr files by
 `fix_garment_weights.py`; `skin_garments.py` region rule fixed for future bakes.
 Preview any look: `python3 -I look_preview.py out.png preset=mhp_bruce top=fab_hoodie bottom=fab_jeans shoes=fab_boots fix=1`
-(omit fix=1 for the old build-164 assembly). Creator thumbnails:
-`python3 -I make_thumbs.py` -> assets/characters/thumbs/*.webp.
+(omit fix=1 for the old build-164 assembly). Creator thumbnails (solid renders, cropped per slot):
+`xvfb-run -a ~/workspace/tools/render-venv/bin/python -I make_thumbs.py [visible|garments|hair|beard|styles]`
+-> assets/characters/thumbs/*.webp. Regenerate the affected subset after any fitting change, or tiles stop
+matching what tapping applies. Hidden garments keep stale thumbs on purpose (no tile); re-enabling one means
+regenerating its thumb too. LogicTests checks every selector tile has a picture and no grid repeats one
+(style tiles use hidden-garment representatives, never a copy of a visible garment's tile), and a saved
+look code that names a since-hidden garment decodes to the procedural style in that slot.
+Shader link audit (includes the character/studio programs):
+`cd app/src/main/java/com/blazebaal/venice && python3 ../../../../../tools/audit/shader_link_check.py`.

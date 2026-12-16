@@ -6,6 +6,7 @@ package com.blazebaal.venice.render
 import android.content.Context
 import android.opengl.GLES30.*
 import com.blazebaal.venice.core.Boat
+import com.blazebaal.venice.core.LoadGate
 import com.blazebaal.venice.core.Look
 import com.blazebaal.venice.core.LookPalette
 import com.blazebaal.venice.core.Mat4
@@ -410,8 +411,8 @@ class Driver(private val ctx: Context) {
     private val boneTex: Int
     private val boneBuf: FloatBuffer = ByteBuffer.allocateDirect(CharacterStudio.MAXJ * 48).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "driver").apply { priority = Thread.NORM_PRIORITY - 1 } }
-    private var loading: Future<ChrData>? = null; private var loadingId = ""
-    private var queued: Look? = null   // coalesced latest look, never a queue of stale loads
+    private var loading: Future<ChrData>? = null
+    private val gate = LoadGate<Look>()   // coalesced latest look, no stale queue, no failed-load retry loop
     private var model: ChrModel? = null
     private var poser: Poser? = null
     private var pose = FloatArray(0)
@@ -436,24 +437,21 @@ class Driver(private val ctx: Context) {
         val l = if (code.isEmpty()) null else Look.decode(code)
         if (l == null) { release(); return }
         look = l
-        val key = l.modelKey()
-        if (loading != null) { if (loadingId != key) queued = l; return }
-        if (model?.data?.key == key) { queued = null; return }
-        loadingId = key
-        loading = worker.submit<ChrData> { ChrData.loadLook(ctx, l, true) }
+        if (gate.want(l.modelKey(), l))
+            loading = worker.submit<ChrData> { ChrData.loadLook(ctx, l, true) }
     }
 
     private fun poll() {
         val f = loading ?: return
         if (!f.isDone) return
-        loading = null; loadingId = ""
+        loading = null
         val d = try { f.get() } catch (e: Exception) { android.util.Log.e("Venice", "driver load", e); null }
+            catch (e: OutOfMemoryError) { android.util.Log.e("Venice", "driver load OOM", e); null }
         if (d != null) { model?.release(); model = ChrModel(d); poser = Poser(d); pose = FloatArray(d.joints.size * 12) }
-        val q = queued; queued = null
-        if (q != null && model?.data?.key != q.modelKey()) want(q.encode())
+        gate.finished(d != null)?.let { (_, q) -> want(q.encode()) }
     }
 
-    fun release() { loading?.cancel(true); loading = null; loadingId = ""; queued = null; model?.release(); model = null; poser = null; eye[0] = Float.NaN; posed = false }
+    fun release() { loading?.cancel(true); loading = null; gate.reset(); model?.release(); model = null; poser = null; eye[0] = Float.NaN; posed = false }
     fun shutdown() { release(); worker.shutdownNow() }
     fun dropContext() { loading?.cancel(true); worker.shutdownNow() }
 
