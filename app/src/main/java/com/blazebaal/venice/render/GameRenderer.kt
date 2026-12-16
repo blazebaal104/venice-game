@@ -1723,7 +1723,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun taxiShift(): TaxiShift? {
         shift?.let { return it }
         return try {
+            // only the points the taxi can really reach (not in a landmark, behind a walkway or in a corner)
             val pts = CallPoint.onStops(CallPoint.parse(ctx.assets.open("taxi_points.txt").bufferedReader().readLines()), stopList, world)
+                .filter { p -> CallPoint.usable(p, world) { x, y -> lmHeights.any { it.top(x, y) > 1.6f } } }
             val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() })
             TaxiShift(world, pts, places, System.nanoTime()).also { shift = it }
         } catch (e: Throwable) { android.util.Log.e("Venice", "taxi shift", e); null }
@@ -2130,6 +2132,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (drv != null) {
             drv.want(Settings.character)
             val lookDown = if (Controls.cameraMode == 2) helmPitch else 0.12f
+            // the taxi's matrix for this very frame, before the driver and the eye are placed in it
+            if (taxiMode) moored?.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
             try { val pm = moored?.playerModel; drv.taxi = taxiMode && pm != null && pm[15] != 0f; drv.update(if (drv.taxi) pm!! else boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
         } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
         // from the helm: up to 60 deg up and 48 deg down (outside, the camera's height over the boat as before)
@@ -3081,8 +3085,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (s[9] < -0.5f) {
                 // another player on a taxi shift: the hull, and the fit-out they have paid for
                 val mb = moored ?: continue
-                mb.drawPlayer(generic, s[0], s[1], s[3], s[6], boat.time, boat.waveAmp)
-                generic.mat4("uModel", mb.playerModel); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
+                mb.drawPlayer(generic, s[0], s[1], s[3], s[6], boat.time, boat.waveAmp, mine = false)
+                generic.mat4("uModel", mb.otherModel); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
                 TaxiRig.stage((-s[9] - 1f).roundToInt().coerceIn(0, 4)).draw()
                 continue
             }

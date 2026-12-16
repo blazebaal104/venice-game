@@ -59,6 +59,64 @@ class CallPoint(val x: Float, val y: Float, val nx: Float, val ny: Float, val ki
                 CallPoint(p.x + bx * 3f, p.y + by * 3f, bx, by, 1, p.name, 5f, p.x - bx * 4f, p.y - by * 4f)
             }
         }
+        /** A call point the taxi can really use: the point itself on the edge (not inside a building or a square),
+         *  open water in front of it, a straight bank for the length of the taxi (no corners, where it moored
+         *  diagonally), and nothing in the way of the berth or the beacon - no jetty, walkway or pontoon. The 500
+         *  points were generated from the land mask alone, which knows nothing of the piers. */
+        fun usable(p: CallPoint, world: WorldMap, built: (Float, Float) -> Boolean = { _, _ -> false }): Boolean {
+            val tx = -p.ny; val ty = p.nx
+            fun solid(x: Float, y: Float) = world.solid(x, y)
+            if (solid(p.cx, p.cy) > 0.3f) return false
+            // inside a hand-built landmark (San Marco, the Palazzo Ducale...): the mask has water or a quay there
+            for (o in floatArrayOf(-1f, 0.5f, 1.8f, OUT)) if (built(p.x + p.nx * o, p.y + p.ny * o)) return false
+            var gaps = 0; var blocked = 0
+            for (t in floatArrayOf(-5f, -2.5f, 0f, 2.5f, 5f)) {
+                // the water side: the hull's width, along the berth (a bank that turns into the water = a corner)
+                for (o in floatArrayOf(1.2f, 2.4f, 3.6f)) if (solid(p.x + p.nx * o + tx * t, p.y + p.ny * o + ty * t) > 0.5f) blocked++
+                // the bank behind it (a quay): there all along, or this is a corner / the end of a fondamenta
+                if (p.kind == 0 && solid(p.x - p.nx * 1.5f + tx * t, p.y - p.ny * 1.5f + ty * t) < 0.5f) gaps++
+            }
+            if (blocked > 1 || gaps > 1) return false
+            // jetties and walkways (map piers) near the berth or across the way to the beacon
+            val (ti, tj) = world.tileCoords(p.x, p.y)
+            for (j in tj - 1..tj + 1) for (i in ti - 1..ti + 1) {
+                val t = world.tile(i, j) ?: continue
+                fun near(px: Float, py: Float, w: Float): Boolean {
+                    for (k in 0 until 9) {
+                        val f = k / 8f
+                        // samples on the berth and out to the beacon
+                        for (q in 0..2) {
+                            val o = when (q) { 0 -> 1.8f; 1 -> 5f; else -> OUT }
+                            val bx = p.x + p.nx * o + tx * (f * 12f - 6f) * (if (q == 2) 0.5f else 1f) - t.ox
+                            val by = p.y + p.ny * o + ty * (f * 12f - 6f) * (if (q == 2) 0.5f else 1f) - t.oy
+                            if (hypot(bx - px, by - py) < w) return true
+                        }
+                    }
+                    return false
+                }
+                for (l in t.piers) {
+                    val xy = l.xy; val w = l.width / 2f + 1.3f
+                    for (m in 0 until xy.size / 2 - 1) {
+                        val ax = xy[m * 2]; val ay = xy[m * 2 + 1]; val bx = xy[m * 2 + 2]; val by = xy[m * 2 + 3]
+                        val len = hypot(bx - ax, by - ay); val n = max(1, (len / 1.5f).toInt())
+                        for (k in 0..n) if (near(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, w)) return false
+                    }
+                }
+                for (pp in t.pierPolys) { val q = pp.xy; for (m in 0 until q.size / 2) if (near(q[m * 2], q[m * 2 + 1], 2.5f)) return false }
+            }
+            // other pontoons than its own (an ACTV stop's point is on its own pontoon's edge)
+            for (b in Obstacles.stops) {
+                val dx0 = p.x - b[0]; val dy0 = p.y - b[1]
+                if (p.kind == 1 && dx0 * dx0 + dy0 * dy0 < 60f * 60f && abs(dx0 * cos(b[2]) + dy0 * sin(b[2])) < b[3] + 0.5f && abs(-dx0 * sin(b[2]) + dy0 * cos(b[2])) < b[4] + 0.5f) continue
+                for (o in floatArrayOf(2.0f, 5f, OUT)) for (t in floatArrayOf(-5f, 0f, 5f)) {
+                    val x = p.x + p.nx * o + tx * t; val y = p.y + p.ny * o + ty * t
+                    val dx = x - b[0]; val dy = y - b[1]; val c = cos(b[2]); val sn = sin(b[2])
+                    if (abs(dx * c + dy * sn) < b[3] + 0.6f && abs(-dx * sn + dy * c) < b[4] + 0.6f) return false
+                }
+            }
+            return true
+        }
+
         /** half the width of an ACTV pontoon's deck (core/StopLayout: its solid box is 2.75) */
         const val PONTOON_HALF_W = 2.75f
     }
@@ -207,7 +265,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         allowed = (distance * 1.35f / 8f * a.patience * 1.4f) + 30f
         payBase = (40f + 23f * distance / 1000f) * a.rich        // a ride pays like a real one (x4 the first version)
         tipMood = 0.5f + rnd.nextFloat()
-        rating = 5f; penalties = 0f; rideSeconds = 0f; wildT = 0f; knockCool = 0f; chatT = 20f
+        rating = 5f; penalties = 0f; rideSeconds = 0f; wildT = 0f; knockCool = 0f; chatT = 25f
         buildGroup(a, pickup!!)
         phase = Phase.TO_PICKUP; hint = "Avvicinati al punto di chiamata"
     }
@@ -321,7 +379,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
                 // being late
                 chatT -= dt
                 if (chatT <= 0f) {
-                    chatT = 16f + rnd.nextFloat() * 14f
+                    chatT = 30f + rnd.nextFloat() * 25f      // now and then, not all the time
                     val a = arch!!
                     val over = rideSeconds > allowed
                     val line = if (over && rnd.nextFloat() < 0.7f) TaxiTalk.line(a.slow, rnd) else if (v > 14f && rnd.nextFloat() < 0.5f) TaxiTalk.line(a.fast, rnd) else TaxiTalk.line(a.chatter, rnd)

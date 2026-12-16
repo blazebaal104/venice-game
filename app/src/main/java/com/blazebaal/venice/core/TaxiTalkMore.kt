@@ -28,7 +28,7 @@ object TaxiTalkMore {
         "famiglia" to More(
             ask = listOf("A {d}, grazie! Il passeggino entra, vero?", "Salve, {d}. Siamo stanchi morti, ma felici.", "Ci porta a {d}? Abbiamo camminato tutto il giorno."),
             chatter = listOf("Amore, hai preso il ciuccio?", "Domani andiamo a Murano a vedere il vetro.", "Il piccolo ha dormito tutto il viaggio in treno.", "Guarda, la barca dei pompieri!", "Abbiamo mangiato il gelato più buono del mondo.", "Ci hanno detto di vedere il Ponte dei Sospiri."),
-            fast = listOf("Si è svegliato, uffa.", "Tienilo stretto, amore!"), slow = listOf("Tranquillo, il bimbo dorme."),
+            fast = listOf("Piano, per favore, si è appena addormentato."), slow = listOf("Va bene così, il bimbo dorme."),
             bump = listOf("Ha pianto! Ma cosa fa?", "Il passeggino!"),
             happy = listOf("Il bimbo rideva tutto il tempo, grazie!", "Lo diremo a tutti, che bravo!"), upset = listOf("Il piccolo adesso piange, grazie tante.")),
         "lavoro" to More(
@@ -76,9 +76,9 @@ object TaxiTalkMore {
         "pellegrini" to More(
             ask = listOf("Ciao! Mi porti a {d}? Il mio papà dice che è bellissimo.", "{d}, grazie. Le prometto che la piccola sta seduta."),
             chatter = listOf("Papà, possiamo comprare un leoncino di peluche?", "Perché le case non affondano?", "Io da grande faccio il taxista!", "Guarda quanti piccioni!", "Il mare qui è verde, papà.", "Possiamo tornare domani?"),
-            fast = listOf("Ancora, ancora!"), slow = listOf("Papà, mi annoio."),
-            bump = listOf("Ahia, mi sono fatta male!", "Papà, ho paura!"),
-            happy = listOf("È stato il giorno più bello!", "Grazie signor taxista!"), upset = listOf("Voglio scendere, papà.")),
+            fast = listOf("Ancora, ancora!"), slow = listOf("Arriviamo presto?"),
+            bump = listOf("Ahia, mi sono fatta male!", "Ho avuto paura!"),
+            happy = listOf("È stato il giorno più bello!", "Grazie signor taxista!"), upset = listOf("Un po' troppi scossoni...")),
         "anziano" to More(
             ask = listOf("Ci porti a {d}, figliolo, con delicatezza.", "Buongiorno. A {d}, abbiamo il dottore."),
             chatter = listOf("Cinquant'anni di matrimonio, sa?", "Ci siamo conosciuti proprio su un vaporetto.", "Venezia è cambiata, ma resta la più bella.", "Hai preso le medicine, cara?", "Nostro figlio vive in America.", "Una volta andavamo a ballare al Lido."),
