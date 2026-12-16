@@ -72,6 +72,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var frameEma = 1f / 60f; private var badT = 0f; private var goodT = 0f; private var lastDrop = -100f
     private var camX = 0f; private var camY = 0f; private var camZ = 3f
     private var camOffX = Float.NaN; private var camOffY = 0f; private var camOffZ = 0f
+    /** the helm view's pitch: + looking down, - up (radians) */
+    private var helmPitch = 0.1f
     private var camSYaw = 0f; private var camYawOff = 0f; private var camPitch = 0.2f; private var camDist = 8f; private var camFov = 56f
     private var distance = 0.0
 
@@ -2119,17 +2121,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Controls.camYawDelta != 0f || Controls.camPitchDelta != 0f || Controls.camHeld) camTouchT = time
         camYawOff += Controls.camYawDelta * Settings.cameraSensitivity; Controls.camYawDelta = 0f
         camYawOff = LiveBoats.wrap(camYawOff)
-        // from the helm a person can turn their head a long way, not all the way round
-        if (Controls.cameraMode == 2) camYawOff = camYawOff.coerceIn(-2.0f, 2.0f)
+        // from the helm too the view goes all the way round, like outside: the head turns with it up to its limit and,
+        // past straight behind, swings over to look over the other shoulder (the same wrap as the outside camera)
         // ---- the player at the helm: posed now, so the helm view sits exactly in their eyes this frame
         wheelAng += (st * 1.7f - wheelAng) * (1f - exp(-dt * 7f))
         val drv = if (driverBroken || Settings.character.isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
         if (drv != null) {
             drv.want(Settings.character)
-            val lookDown = if (Controls.cameraMode == 2) atan2(0.6f + camPitch * 4f, 10f) else 0.12f
+            val lookDown = if (Controls.cameraMode == 2) helmPitch else 0.12f
             try { val pm = moored?.playerModel; drv.taxi = taxiMode && pm != null && pm[15] != 0f; drv.update(if (drv.taxi) pm!! else boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
         } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
-        camPitch = (camPitch + Controls.camPitchDelta * Settings.cameraSensitivity).coerceIn(0.04f, 0.72f); Controls.camPitchDelta = 0f
+        // from the helm: up to 60 deg up and 48 deg down (outside, the camera's height over the boat as before)
+        if (Controls.cameraMode == 2) helmPitch = (helmPitch + Controls.camPitchDelta * Settings.cameraSensitivity * 1.4f).coerceIn(-1.05f, 0.84f)
+        else camPitch = (camPitch + Controls.camPitchDelta * Settings.cameraSensitivity).coerceIn(0.04f, 0.72f)
+        Controls.camPitchDelta = 0f
         if (time - camTouchT > 5f) camYawOff *= exp(-dt * 0.9f)
         val yaw = boat.heading + camYawOff
         // speed feel: the camera used to pull far back as you sped up, which made 130 km/h feel like 70. Now it stays
@@ -2152,7 +2157,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camX = boat.x - c * 0.9f * Boat.SCALE; camY = boat.y - s * 0.9f * Boat.SCALE; camZ = boat.z + 1.75f * Boat.SCALE
             // with a character at the helm: their eyes
             driver?.let { d -> if (d.ready && !d.eye[0].isNaN() && !driverBroken) { camX = d.eye[0]; camY = d.eye[1]; camZ = d.eye[2] } }
-            view = Mat4.lookAt(camX, camY, camZ, camX + cos(yaw) * 10f, camY + sin(yaw) * 10f, camZ - 0.6f - camPitch * 4f + boat.pitch * 6f, 0f, 0f, 1f)
+            val hp = (helmPitch - boat.pitch * 0.6f).coerceIn(-1.2f, 1.0f)
+            view = Mat4.lookAt(camX, camY, camZ, camX + cos(yaw) * cos(hp) * 10f, camY + sin(yaw) * cos(hp) * 10f, camZ - sin(hp) * 10f, 0f, 0f, 1f)
         } else {
             val pitch = (camPitch + (if (mode == 1) 0.25f else 0f) - spS * 0.11f).coerceIn(0.03f, 1.0f)
             val k = 1f - exp(-dt * (5f + 4f * spS))
