@@ -46,6 +46,15 @@ class LiveBoats(private val world: WorldMap) {
         var visible = false
         // schedule following: the boat's "effective timetable time" (seconds since midnight) and how late it runs
         var tEff = Float.NaN; var delay = 0f; var delayKnown = false; var fixTime = 0L; var matricola = ""
+        // delay transitions run on the server sample's clock (delayAt = Rome secs when the server computed
+        // it), so every phone eases from the same delay to the same delay over the same 20 s window,
+        // whenever it happened to poll. No per-phone EMA history.
+        var delayFrom = 0f; var delayAt = Float.NaN
+        fun delayEff(now: Float): Float {
+            if (delayAt.isNaN()) return delay
+            val k = ((now - delayAt) / 20f).coerceIn(0f, 1f)
+            return delayFrom + (delay - delayFrom) * (k * k * (3f - 2f * k))
+        }
         // engine
         var cmd = 0f; var rpm = 0f; var rpmRise = 0f
         var seen = 0L
@@ -118,7 +127,7 @@ class LiveBoats(private val world: WorldMap) {
         val now = secsNow()
         for (b in boats.values) {
             if (b.tEff.isNaN()) continue
-            val target = now - b.delay
+            val target = now - b.delayEff(now)
             b.tEff = target - gapAfter(target - b.tEff, wdt)
         }
         simClock -= wdt
@@ -230,7 +239,10 @@ class LiveBoats(private val world: WorldMap) {
     // this is asked every frame (update) as well as from the matching worker
     private val calLocal = ThreadLocal.withInitial { Calendar.getInstance() }
     private fun secsNow(): Float {
-        val c = calLocal.get(); c.timeInMillis = System.currentTimeMillis()
+        // Rome time on the server-synced clock: the timetable is Rome time, and friends in another
+        // timezone (or with a skewed phone clock) must see the same vaporetto in the same place
+        val c = calLocal.get(); c.timeZone = java.util.TimeZone.getTimeZone("Europe/Rome")
+        c.timeInMillis = Vaporetti.syncedNowMs()
         return c.get(Calendar.HOUR_OF_DAY) * 3600 + c.get(Calendar.MINUTE) * 60 + c.get(Calendar.SECOND) + c.get(Calendar.MILLISECOND) / 1000f
     }
 
@@ -301,7 +313,9 @@ class LiveBoats(private val world: WorldMap) {
             matchedAt = Vaporetti.serverAt
             for ((id, dl) in sl) boats[id]?.let { b ->
                 b.matricola = dl.second; b.seen = System.currentTimeMillis()
-                b.delay = if (!b.delayKnown) dl.first else b.delay * 0.4f + dl.first * 0.6f
+                val at = Vaporetti.serverSampleSecs
+                if (!b.delayKnown || at.isNaN()) { b.delay = dl.first; b.delayFrom = dl.first; b.delayAt = Float.NaN }
+                else if (at != b.delayAt) { b.delayFrom = b.delayEff(at); b.delay = dl.first; b.delayAt = at }
                 b.delayKnown = true
             }
         }
@@ -333,7 +347,7 @@ class LiveBoats(private val world: WorldMap) {
                     }
                 }
             }
-            if (b.tEff.isNaN()) b.tEff = now - b.delay
+            if (b.tEff.isNaN()) b.tEff = now - b.delayEff(now)
         }
         boats.values.removeAll { it.id !in alive }
     }
@@ -476,7 +490,7 @@ class LiveBoats(private val world: WorldMap) {
             if (b.tEff.isNaN()) continue
             val t = ownTime(b)
             if (p.pose(tr, t, pose) < 0) continue
-            out.add(MapBoat(tr, t, now - b.delay, b.px - pose[0], b.py - pose[1], b.line, b.head))
+            out.add(MapBoat(tr, t, now - b.delayEff(now), b.px - pose[0], b.py - pose[1], b.line, b.head))
         }
         mapSnap = MapSnap(p, out, System.nanoTime())
     }
@@ -752,7 +766,7 @@ class LiveBoats(private val world: WorldMap) {
         for (b in boats.values) {
             b.trailCount = 0; b.lastH = Float.NaN
             if (b.tEff.isNaN()) continue
-            val target = now - b.delay
+            val target = now - b.delayEff(now)
             val own = ownTime(b)                            // where it really was when the game stopped
             b.tEff = target - gapAfter(target - gap - own, gap)
             // near boats too (they used to sail flat out from where they had stopped): straight onto their route at

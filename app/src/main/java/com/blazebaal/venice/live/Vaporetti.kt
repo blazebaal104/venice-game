@@ -61,6 +61,12 @@ object Vaporetti {
     /** from the server: trip id -> (delay s, boat number); empty when the server isn't reachable */
     @Volatile var serverLive: Map<String, Pair<Float, String>> = emptyMap(); private set
     @Volatile var serverAt = 0L; private set
+    /** server clock minus phone clock (ms), from /live's own timestamp: every phone then sails the fleet on
+     *  the same clock, whatever its timezone or clock skew. 0 until the first server answer. */
+    @Volatile var clockOffsetMs = 0L; private set
+    /** Rome seconds-of-day when the server computed the current /live sample (edge-cached up to 15 s) */
+    @Volatile var serverSampleSecs = Float.NaN; private set
+    fun syncedNowMs() = System.currentTimeMillis() + clockOffsetMs
     @Volatile private var dayYmd = 0
 
     fun start(ctx: Context) {
@@ -86,7 +92,10 @@ object Vaporetti {
     fun isLive() = enabled && (vessels.isNotEmpty() || serverLive.isNotEmpty()) && System.currentTimeMillis() - updatedAt < 120_000
     fun serverFresh() = enabled && serverLive.isNotEmpty() && System.currentTimeMillis() - serverAt < 120_000
 
-    private fun ymdNow() = GtfsPack.ymdOf(java.util.Calendar.getInstance())
+    private fun ymdNow(): Int {
+        val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Rome"))
+        c.timeInMillis = syncedNowMs(); return GtfsPack.ymdOf(c)
+    }
 
     // ---------------------------------------------------------------- the timetable of the day
     /** today's service day: the pack saved on the phone, or from the server, or built here from ACTV's zip */
@@ -130,6 +139,7 @@ object Vaporetti {
 
     /** the server's matching: which trip each boat ACTV reports is sailing, and its delay */
     private fun pollServer(): Boolean {
+        val t0 = System.currentTimeMillis()
         val c = open("$SERVER/live")
         try {
             if (c.responseCode != 200) return false
@@ -137,7 +147,18 @@ object Vaporetti {
             val a = o.optJSONArray("a") ?: return false
             val m = HashMap<String, Pair<Float, String>>()
             for (i in 0 until a.length()) { val r = a.getJSONArray(i); m[r.getString(0)] = Pair(r.getDouble(1).toFloat(), r.optString(2)) }
-            serverLive = m; serverAt = System.currentTimeMillis(); updatedAt = serverAt
+            val t1 = System.currentTimeMillis()
+            // the sample's own server time: offset by the request midpoint (edge cache age is in the sample
+            // time itself, so this stays honest), smoothed a little against network jitter
+            // Date header = the edge's clock when it served this (the body's own t is when the cached
+            // sample was computed, up to 15 s earlier - using it would skew every phone differently)
+            val st = c.getHeaderFieldDate("Date", 0L)
+            if (st > 0) {
+                val off = st - (t0 + t1) / 2
+                clockOffsetMs = if (clockOffsetMs == 0L) off else (clockOffsetMs * 3 + off) / 4
+            }
+            serverSampleSecs = o.optDouble("now", Double.NaN).toFloat()
+            serverLive = m; serverAt = t1; updatedAt = serverAt
             vessels = emptyList()
             val n = o.optInt("vessels")
             status = if (n == 0) "Nessun battello in servizio · simulazione orari" else "$n battelli in servizio (dal vivo)"
