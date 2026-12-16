@@ -2087,9 +2087,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         npcBoats?.let { nb ->
             npcHourT -= dt
             if (npcHourT <= 0f) { npcHourT = 30f; npcHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
-            nb.target = if (Settings.simple) 7 else 12
+            nb.target = (if (Settings.simple) 7 else 12) + if (net?.isHost == true) min(12, 5 * max(0, remotes.size)) else 0   // the room's traffic, round everyone
             nb.paused = paused || (net?.let { it.online && !it.isHost } ?: false)     // online, not the host: the room's NPCs
-            nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored)
+            nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored, if (net?.isHost == true) remotes.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList())
             // pressed by a boat for more than a moment (it came on slowly, no bang): it stops all the same, and as
             // long as we touch it keeps stopping - an NPC never shoves us along the canal
             npcPress = if (boat.contact >= 10) npcPress + dt else max(0f, npcPress - dt * 0.5f)

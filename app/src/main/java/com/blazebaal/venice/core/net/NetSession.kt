@@ -41,7 +41,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
     @Volatile private var npcOut: Pair<List<Int>, List<FloatArray>>? = null
 
     val players = Interp(Protocol.STATE_F).apply { extrapolate = true }
-    val npcs = Interp(0).apply { angleAt = 2 }
+    val npcs = Interp(0).apply { angleAt = 2; speedAt = 4; extrapolate = true; staleMs = 3000.0; smooth = false }   // dead-reckoned like the players, held through a hiccup
     /** the NPC boats travel on their own connection and room ("<room>-n"): one host's big NPC messages never queue in
      *  front of the players' small ones on a phone link (that was a cause of the others' hiccups) */
     private val npcUrl = url.replaceFirst(Regex("/room/([^/]+)/ws$"), "/room/$1-n/ws")
@@ -66,7 +66,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
                 val c = WsClient(npcUrl, ::onNpcMessage) { }
                 c.connect(); npcWs = c
                 c.send(Protocol.hello(name)); backoff = 1000L
-                var next = 0L
+                var next = 0L; var nextPing = 0L
                 val wake0 = wakeups
                 while (running && c.open) {
                     val now = System.nanoTime()
@@ -74,8 +74,10 @@ class NetSession(private val url: String, @Volatile var name: String) {
                         next = if (now - next > 200_000_000L) now + 1_000_000_000L / NPC_HZ else next + 1_000_000_000L / NPC_HZ
                         npcOut?.let { (ids, ps) -> c.send(Protocol.npcs(ids, ps, npcStamp)) }
                     }
-                    // (the NPC room is quiet for the host itself: only a wake-up ends it, not silence)
-                    if (wakeups != wake0 || (!isHost && now - c.lastRx > SILENT_MS * 2_000_000L)) break
+                    if (now >= nextPing) { nextPing = now + 1_500_000_000L; c.send(Protocol.ping(now / 1e6)) }
+                    // silence ends it for the host too: its socket could die open and it sent the NPCs into the
+                    // void for ever while everyone else saw an empty lagoon (the pongs prove the channel)
+                    if (wakeups != wake0 || now - c.lastRx > SILENT_MS * 2_000_000L) break
                     Thread.sleep(5)
                 }
             } catch (e: InterruptedException) { break } catch (_: Exception) { }
@@ -87,7 +89,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
     }
     private fun onNpcMessage(b: ByteArray) {
         val m = Protocol.read(b)
-        if (m is Protocol.Msg.Npcs && !isHost) { for (i in m.ids.indices) npcs.push(m.ids[i], m.serverMs, m.poses[i]); npcs.keepOnly(m.ids.toSet(), m.serverMs) }
+        if (m is Protocol.Msg.Npcs && !isHost) { for (i in m.ids.indices) npcs.push(m.ids[i], m.serverMs, m.poses[i]); npcs.keepOnly(m.ids.toSet(), m.serverMs, 3000.0) }
     }
 
     /** the server's clock now (ms) */
@@ -213,8 +215,15 @@ class Interp(private val fixedLen: Int) {
     private val ents = HashMap<Int, E>()
     /** which float of a sample is a heading (blended the short way round) */
     var angleAt = 3
-    /** carry the last sample on along heading [3] at speed [6] when nothing newer has come yet (the players) */
+    /** carry the last sample on along its heading at its speed when nothing newer has come yet */
     var extrapolate = false
+    /** which float is the speed (players 6, NPC poses 4) */
+    var speedAt = 6
+    /** gone after this much silence (NPCs held longer: vanishing mid-hiccup while the host still collides
+     *  with them is a friend crashing into air) */
+    var staleMs = 1000.0
+    /** correction smoothing (the players; NPCs are slow and dense, raw truth reads better) */
+    var smooth = true
 
     @Synchronized fun push(id: Int, t: Double, v: FloatArray) {
         val e = ents.getOrPut(id) { E() }
@@ -228,7 +237,7 @@ class Interp(private val fixedLen: Int) {
     }
     @Synchronized fun remove(id: Int) { ents.remove(id) }
     @Synchronized fun clear() { ents.clear() }
-    @Synchronized fun keepOnly(ids: Set<Int>, t: Double) { ents.keys.retainAll { it in ids || t - (ents[it]?.lastSeen ?: 0.0) < 1500.0 } }
+    @Synchronized fun keepOnly(ids: Set<Int>, t: Double, retainMs: Double = 1500.0) { ents.keys.retainAll { it in ids || t - (ents[it]?.lastSeen ?: 0.0) < retainMs } }
 
     /** every entity as it was at time t: out gets (id, values) */
     @Synchronized fun sample(t: Double, out: MutableList<Pair<Int, FloatArray>>) {
@@ -249,9 +258,9 @@ class Interp(private val fixedLen: Int) {
                     // all clamped to what a boat can do; past 300 ms the guess stops growing instead of sailing
                     // on through a quay. Gone after 1 s of silence.
                     val age = t - e.t[a]
-                    if (age > 1000.0) continue
+                    if (age > staleMs) continue
                     val v = e.v[a]!!.copyOf()
-                    if (extrapolate && v.size > 6 && e.n > 1) {
+                    if (extrapolate && v.size > speedAt && e.n > 1) {
                         val pi = (e.head - 2 + 16) % 8; val pv = e.v[pi]!!
                         val sdt = ((e.t[a] - e.t[pi]) / 1000.0).toFloat().coerceIn(0.01f, 0.5f)
                         var vx = (v[0] - pv[0]) / sdt; var vy = (v[1] - pv[1]) / sdt
@@ -265,7 +274,7 @@ class Interp(private val fixedLen: Int) {
                             val psp = hypot(pv[0] - qv[0], pv[1] - qv[1]) / qdt
                             acc = ((sp - psp) / sdt).coerceIn(-6f, 3f)
                         }
-                        var dh = v[3] - pv[3]; while (dh > PI) dh -= (2 * PI).toFloat(); while (dh < -PI) dh += (2 * PI).toFloat()
+                        var dh = v[angleAt] - pv[angleAt]; while (dh > PI) dh -= (2 * PI).toFloat(); while (dh < -PI) dh += (2 * PI).toFloat()
                         val yaw = (dh / sdt).coerceIn(-1.1f, 1.1f)
                         val dt = (min(age, 300.0) / 1000.0).toFloat()
                         // turn the velocity with the boat (arc, not a straight line off the side of a turn)
@@ -273,13 +282,13 @@ class Interp(private val fixedLen: Int) {
                         val rx = vx * ct - vy * st; val ry = vx * st + vy * ct
                         val along = if (sp > 0.5f) acc * dt * dt * 0.5f / sp else 0f
                         v[0] += (vx + rx) * 0.5f * dt + vx * along; v[1] += (vy + ry) * 0.5f * dt + vy * along
-                        v[3] += turn
-                        v[6] = (v[6] + acc * dt).coerceIn(-8f, 45f)
-                        // pitch and roll settle instead of freezing mid-bob
-                        val settle = exp(-dt * 3f); v[4] *= settle; v[5] *= settle
-                    } else if (extrapolate && v.size > 6) {
+                        v[angleAt] += turn
+                        v[speedAt] = (v[speedAt] + acc * dt).coerceIn(-8f, 45f)
+                        // pitch and roll settle instead of freezing mid-bob (players only: NPC [4] is speed)
+                        if (speedAt == 6) { val settle = exp(-dt * 3f); v[4] *= settle; v[5] *= settle }
+                    } else if (extrapolate && v.size > speedAt) {
                         val dt = (min(age, 300.0) / 1000.0).toFloat()
-                        v[0] += cos(v[3]) * v[6] * dt; v[1] += sin(v[3]) * v[6] * dt
+                        v[0] += cos(v[angleAt]) * v[speedAt] * dt; v[1] += sin(v[angleAt]) * v[speedAt] * dt
                     }
                     v
                 }
@@ -296,7 +305,7 @@ class Interp(private val fixedLen: Int) {
             // and taking the new truth in one frame is the snap/rubber-band. Ease the drawn position toward it
             // over ~50 ms instead, carrying the drawn boat forward at its own velocity meanwhile, so steady
             // motion gains no lag and only the error is spread out. A teleport still lands at once.
-            if (extrapolate && r.size > 6) {
+            if (smooth && extrapolate && r.size > 6) {
                 val frameDt = ((t - e.dAt) / 1000.0).toFloat()
                 if (!e.drawn || frameDt <= 0f || frameDt > 0.25f || hypot(r[0] - e.dx, r[1] - e.dy) > 25f) {
                     e.dx = r[0]; e.dy = r[1]; e.dh = r[3]

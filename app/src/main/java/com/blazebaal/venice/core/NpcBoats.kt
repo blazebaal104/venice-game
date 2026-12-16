@@ -83,6 +83,11 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     var playerHalfLen = 3.24f; var playerHalfBeam = 1.32f
     private var playerH = 0f
     @Volatile private var playerX = 0f; @Volatile private var playerY = 0f; @Volatile private var playerV = 0f
+    /** the other players in the room when this phone is the host: x, y, heading, vx, vy each. The NPCs are the
+     *  room's, not the host's: they spawn round everyone, keep clear of everyone, and only go when far from
+     *  everyone (they used to live round the host alone, so a friend across the lagoon sailed an empty world
+     *  and crashed into boats that had been dropped for being far from the host, invisible to everyone else) */
+    @Volatile var others: List<FloatArray> = emptyList()
     private val rnd = Random(20261210L)
     private var nextId = 0
     private var spawnT = 0f
@@ -96,10 +101,11 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     private var solidsT = 0f
 
     /** hour: local hour of the day; player: position, heading, speed (m/s, forward); moored: the moored boats' boxes */
-    fun update(dt: Float, px: Float, py: Float, pHeading: Float, pSpeed: Float, hour: Int, moored: List<FloatArray>) {
+    fun update(dt: Float, px: Float, py: Float, pHeading: Float, pSpeed: Float, hour: Int, moored: List<FloatArray>, others: List<FloatArray> = emptyList()) {
+        this.others = others
         if (dt <= 0f) return
         playerH = pHeading; playerX = px; playerY = py; playerV = abs(pSpeed)
-        npcs.removeAll { (it.state != PLANNING && hypot(it.x - px, it.y - py) > DROP) || (it.state == ARRIVED && it.timer > 8f) || (it.state == PLANNING && it.timer > 20f) }
+        npcs.removeAll { (it.state != PLANNING && hypot(it.x - px, it.y - py) > DROP && others.none { o -> hypot(it.x - o[0], it.y - o[1]) <= DROP }) || (it.state == ARRIVED && it.timer > 8f) || (it.state == PLANNING && it.timer > 20f) }
         // the solid things around (pontoons, piers, vaporetti, moored boats) twice a second
         solidsT -= dt
         if (solidsT <= 0f) {
@@ -112,7 +118,13 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         warmT += dt
         // just after the start the first boats come in close (some pass right by you); afterwards out of sight
         val warm = warmT < 6f
-        if (spawnT <= 0f && npcs.size < target && pending.get() < (if (warm) 4 else 2)) { spawnT = if (warm) 0.15f else 1.2f; spawn(px, py, hour, warm) }
+        if (spawnT <= 0f && npcs.size < target && pending.get() < (if (warm) 4 else 2)) {
+            spawnT = if (warm) 0.15f else 1.2f
+            // spawn round whoever has the emptiest water round them (the host counts as one of the room)
+            var ax = px; var ay = py; var emptiest = npcs.count { hypot(it.x - px, it.y - py) < SPAWN_MAX }
+            for (o in others) { val c = npcs.count { hypot(it.x - o[0], it.y - o[1]) < SPAWN_MAX }; if (c < emptiest) { emptiest = c; ax = o[0]; ay = o[1] } }
+            spawn(ax, ay, hour, warm && ax == px && ay == py)
+        }
         val pvx = cos(pHeading) * pSpeed; val pvy = sin(pHeading) * pSpeed
         for (n in npcs) {
             n.timer += dt
@@ -189,10 +201,15 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     /** would a boat appearing here pop up in front of the player? Never closer than 60 m; and nothing in the cone ahead
      *  (±75°) closer than ~15 s at the player's speed (at least 220 m, 120 m just after the start) */
     private fun onYourWay(sx: Float, sy: Float, px: Float, py: Float, warm: Boolean): Boolean {
+        if (inTheWay(sx, sy, px, py, playerH, playerV, warm)) return true
+        for (o in others) if (inTheWay(sx, sy, o[0], o[1], o[2], hypot(o[3], o[4]), warm)) return true
+        return false
+    }
+    private fun inTheWay(sx: Float, sy: Float, px: Float, py: Float, heading: Float, speed: Float, warm: Boolean): Boolean {
         val dx = sx - px; val dy = sy - py; val d = hypot(dx, dy)
         if (d < 60f) return true
-        val ahead = cos(atan2(dy, dx) - playerH) > 0.26f
-        val reach = max(if (warm) 120f else 220f, playerV * 15f)
+        val ahead = cos(atan2(dy, dx) - heading) > 0.26f
+        val reach = max(if (warm) 120f else 220f, speed * 15f)
         return ahead && d < reach
     }
 
@@ -348,32 +365,43 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         if (n.state == ARRIVED || toEnd < 30f) vWant = min(vWant, max(0.3f, toEnd * 0.12f))
         if (toEnd < 30f + n.speed * n.speed / 5f) vWant = min(vWant, max(2f, sqrt(2f * 2.5f * toEnd)))
 
-        // ---- the player: when and how close will we pass, and what the rules say
-        var laneShift = 0f; var speedMul = 1f; var flee = Float.NaN
+        // ---- the players (the host and everyone else in the room): when and how close will we pass, and what
+        // the rules say. Every player counts, not just the host: an NPC that only kept clear of the host drove
+        // straight through his friends, who then crashed into a boat that never reacted to them
+        var laneShift = 0f; var speedMul = 1f; var flee = Float.NaN; var fleeDist = Float.MAX_VALUE
         val vx = dx * n.speed; val vy = dy * n.speed
-        val relx = px - n.x; val rely = py - n.y
-        val dist = hypot(relx, rely)
         val safe = n.halfLen + 8f
-        if (dist < 150f) {
-            val rvx = pvx - vx; val rvy = pvy - vy
+        var dist = hypot(px - n.x, py - n.y)
+        for (pl in others) dist = min(dist, hypot(pl[0] - n.x, pl[1] - n.y))
+        // host first (index -1), then the others: x, y, vx, vy
+        for (pi in -1 until others.size) {
+            val qx = if (pi < 0) px else others[pi][0]; val qy = if (pi < 0) py else others[pi][1]
+            val qvx = if (pi < 0) pvx else others[pi][3]; val qvy = if (pi < 0) pvy else others[pi][4]
+            val relx = qx - n.x; val rely = qy - n.y
+            val qdist = hypot(relx, rely)
+            if (qdist >= 150f) continue
+            val rvx = qvx - vx; val rvy = qvy - vy
             val rv2 = rvx * rvx + rvy * rvy
             val tcpa = if (rv2 < 1e-3f) 0f else (-(relx * rvx + rely * rvy) / rv2).coerceIn(0f, 30f)
             val dcpa = hypot(relx + rvx * tcpa, rely + rvy * tcpa)
             val bearing = angleDiff(atan2(rely, relx), n.heading)
-            val pSpeed = hypot(pvx, pvy)
-            val rel = abs(angleDiff(atan2(pvy, pvx), n.heading))
-            val closing = if (dist > 0.1f) -(relx * rvx + rely * rvy) / dist else 0f
-            if (dist < safe && (closing > 0.3f || dist < n.halfLen + 4f)) {
-                flee = atan2(-rely, -relx); speedMul = 1.3f                // on top of us: out of the way
+            val pSpeed = hypot(qvx, qvy)
+            val rel = abs(angleDiff(atan2(qvy, qvx), n.heading))
+            val closing = if (qdist > 0.1f) -(relx * rvx + rely * rvy) / qdist else 0f
+            if (qdist < safe && (closing > 0.3f || qdist < n.halfLen + 4f)) {
+                if (qdist < fleeDist) { fleeDist = qdist; flee = atan2(-rely, -relx) }   // on top of us: out of the way
+                speedMul = max(speedMul, 1.3f)
             } else if (tcpa < 14f && dcpa < safe + 6f) {
                 val u = ((safe + 6f - dcpa) / (safe + 6f)).coerceIn(0f, 1f) * (1f - tcpa / 16f).coerceIn(0.25f, 1f)
-                when {
-                    pSpeed < 1f -> { laneShift = if (bearing > 0f) 6f * u else -6f * u; speedMul = 1f - 0.4f * u }   // he's stopped in the way: round him
-                    rel > 2.4f -> { laneShift = 7f * u; speedMul = 1f - 0.35f * u }                                   // head on: over to starboard
-                    abs(bearing) > 2.2f -> { laneShift = 5f * u; speedMul = 1f - 0.2f * u }                           // overtaken: move right
-                    bearing < 0f -> { laneShift = 3f * u; speedMul = 1f - 0.85f * u }                                 // from our right: give way
-                    else -> { if (u > 0.5f) laneShift = 6f * u; speedMul = 1f - 0.3f * u }                            // from our left: stand on, carefully
+                val (shift, mul) = when {
+                    pSpeed < 1f -> (if (bearing > 0f) 6f * u else -6f * u) to 1f - 0.4f * u   // he's stopped in the way: round him
+                    rel > 2.4f -> 7f * u to 1f - 0.35f * u                                   // head on: over to starboard
+                    abs(bearing) > 2.2f -> 5f * u to 1f - 0.2f * u                           // overtaken: move right
+                    bearing < 0f -> 3f * u to 1f - 0.85f * u                                 // from our right: give way
+                    else -> (if (u > 0.5f) 6f * u else 0f) to 1f - 0.3f * u                  // from our left: stand on, carefully
                 }
+                if (abs(shift) > abs(laneShift)) laneShift = shift
+                speedMul = min(speedMul, mul)
             }
         }
         // ---- the other NPC boats: the one that has the other on its right (or meets it head on) gives way
@@ -523,13 +551,19 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     private fun intrudes(n: Npc, h0: Float, nx: Float, ny: Float, px: Float, py: Float): Boolean {
         fun gap(x: Float, y: Float, h: Float, l: Float, b: Float, ox: Float, oy: Float, oh: Float, ol: Float, ob: Float) =
             segGap(x, y, h, max(0f, l - b), ox, oy, oh, max(0f, ol - ob)) - b - ob
-        val gNow = gap(n.x, n.y, h0, n.halfLen, n.halfBeam, px, py, playerH, playerHalfLen, playerHalfBeam)
-        val gNew = gap(nx, ny, n.heading, n.halfLen, n.halfBeam, px, py, playerH, playerHalfLen, playerHalfBeam)
-        // 1.5 m: the capsules are rounder than the boxes the player's hull collides with (their corners stick out)
-        if (gNew < 1.5f && gNew < gNow) return true
-        // already overlapping (the gap is stuck at its floor): any step that doesn't take it away from us is refused,
-        // or it would keep going through us and push us across the map
-        if (gNew <= 0.2f && hypot(nx - px, ny - py) <= hypot(n.x - px, n.y - py) + 0.01f) return true
+        // every player in the room, not just the host (see drive)
+        for (pi in -1 until others.size) {
+            val qx = if (pi < 0) px else others[pi][0]; val qy = if (pi < 0) py else others[pi][1]
+            val qh = if (pi < 0) playerH else others[pi][2]
+            if (abs(qx - nx) > 40f || abs(qy - ny) > 40f) continue
+            val gNow = gap(n.x, n.y, h0, n.halfLen, n.halfBeam, qx, qy, qh, playerHalfLen, playerHalfBeam)
+            val gNew = gap(nx, ny, n.heading, n.halfLen, n.halfBeam, qx, qy, qh, playerHalfLen, playerHalfBeam)
+            // 1.5 m: the capsules are rounder than the boxes the player's hull collides with (their corners stick out)
+            if (gNew < 1.5f && gNew < gNow) return true
+            // already overlapping (the gap is stuck at its floor): any step that doesn't take it away from us is
+            // refused, or it would keep going through us and push us across the map
+            if (gNew <= 0.2f && hypot(nx - qx, ny - qy) <= hypot(n.x - qx, n.y - qy) + 0.01f) return true
+        }
         for (o in Obstacles.boats) {
             if (abs(o[0] - nx) > 40f || abs(o[1] - ny) > 40f) continue
             val a = gap(n.x, n.y, h0, n.halfLen, n.halfBeam, o[0], o[1], o[2], o[3], o[4])
