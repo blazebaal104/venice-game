@@ -9,6 +9,19 @@ object BridgeBlocks {
     const val HEADROOM = 1.7f
     private const val NB = 48
 
+    /** a bridge mesh without the triangles that reach down towards the water (its piles): a walkway hung high over a
+     *  water gate (bridges.txt's 8th field lifts it) */
+    fun withoutPiles(d: FloatArray): FloatArray {
+        val n = d.size / STRIDE; if (n % 3 != 0) return d
+        val out = FloatArray(d.size); var o = 0
+        for (t in 0 until n / 3) {
+            val b = t * 3 * STRIDE
+            if (min(d[b + 2], min(d[b + STRIDE + 2], d[b + 2 * STRIDE + 2])) < 0.3f) continue
+            System.arraycopy(d, b, out, o, 3 * STRIDE); o += 3 * STRIDE
+        }
+        return out.copyOf(o)
+    }
+
     /** d: the bridge mesh (STRIDE floats a vertex), placed at x, y, rotation rot, stretched sx, sy, sz with the vertical
      *  offset z0; boxes (x, y, rotation, half length, half width) appended to out */
     fun blocks(d: FloatArray, x: Float, y: Float, rot: Float, sx: Float, sy: Float, sz: Float, z0: Float, out: MutableList<FloatArray>, water: (Float, Float) -> Boolean = { _, _ -> true }) {

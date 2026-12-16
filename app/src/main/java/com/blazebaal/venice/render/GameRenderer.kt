@@ -442,18 +442,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for ((li, line) in lines.withIndex()) {
             if (line.isBlank() || line.startsWith("#")) continue
             val p = line.trim().split(Regex("\\s+")); if (p.size < 7) continue
-            val ms = meshes.getOrPut(p[0]) { loadMeshData("bridges/${p[0]}.mesh")?.let { Triple(Mesh(it), bridgeShape(it), it) } } ?: continue
+            // an 8th field lifts the bridge by that many metres and drops its piles: a walkway hung high over a water
+            // gate (the Arsenale's), boats pass under it
+            val lift = p.getOrNull(7)?.toFloatOrNull() ?: 0f
+            val key = if (lift != 0f) p[0] + "#hung" else p[0]
+            val ms = meshes.getOrPut(key) { loadMeshData("bridges/${p[0]}.mesh")?.let { if (lift != 0f) BridgeBlocks.withoutPiles(it) else it }?.let { Triple(Mesh(it), bridgeShape(it), it) } } ?: continue
             val mesh = ms.first
             // map editor: moved / turned / stretched or removed (hb:<line>)
             val ed = mapEdits.adjust("hb:$li", p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), p[4].toFloat(), p[5].toFloat(), p[6].toFloat()) ?: continue
             val x = ed[0]; val y = ed[1]; val rot = ed[2]
             val sx = ed[3]; val sy = ed[4]; val sz = ed[5]
             val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz) }
-            val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6]), Mat4.rotZ(rot)), sc)
+            val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6] + lift), Mat4.rotZ(rot)), sc)
             landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz)))
             val sh = ms.second
-            bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz), sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
-            BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz), blocks) { px, py -> world.solid(px, py) < 0.3f }
+            bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz) + lift, sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
+            BridgeBlocks.blocks(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift, blocks) { px, py -> world.solid(px, py) < 0.3f }
         }
         Obstacles.bridges = blocks
     }

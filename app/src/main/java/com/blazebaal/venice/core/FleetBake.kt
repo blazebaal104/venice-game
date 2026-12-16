@@ -46,9 +46,10 @@ object FleetBake {
         for (line in lines) {
             if (line.isBlank() || line.startsWith("#")) continue
             val p = line.trim().split(Regex("\\s+")); if (p.size < 7) continue
-            val d = cache.getOrPut(p[0]) { mesh(p[0]) } ?: continue
+            val lift = p.getOrNull(7)?.toFloatOrNull() ?: 0f
+            val d = cache.getOrPut(if (lift != 0f) p[0] + "#hung" else p[0]) { mesh(p[0])?.let { if (lift != 0f) BridgeBlocks.withoutPiles(it) else it } } ?: continue
             val sz = p[6].toFloat()
-            BridgeBlocks.blocks(d, p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), p[4].toFloat(), p[5].toFloat(), sz, g * (1f - sz), out) { px, py -> world.solid(px, py) < 0.3f }
+            BridgeBlocks.blocks(d, p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), p[4].toFloat(), p[5].toFloat(), sz, g * (1f - sz) + lift, out) { px, py -> world.solid(px, py) < 0.3f }
         }
         return out
     }
