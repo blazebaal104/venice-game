@@ -44,7 +44,7 @@ class Damage {
 
 class Blast {
     companion object { const val MAX = 1600; private const val S = 12; private const val HEAT_K = 1.15f }
-    // x y z vx vy vz age life s0 s1 heat0 kind (0 fire turning to smoke, 1 smoke, 2 ember / glass, 3 bits of hull)
+    // x y z vx vy vz age life s0 s1 heat0 kind (0 fire turning to smoke, 1 smoke, 2 ember / glass, 3 bits of hull, 4 shockwave ring)
     private val p = FloatArray(MAX * S)
     var n = 0; private set
     private val rnd = Random(4)
@@ -107,11 +107,21 @@ class Blast {
      *  a thick column of black smoke; a handful of dull burning bits, no sparks. */
     fun explode(x: Float, y: Float, z: Float, bvx: Float, bvy: Float) {
         // the flash: a few big hot puffs, gone in a third of a second
-        repeat(4) { add(x + rr(-0.4f, 0.4f), y + rr(-0.4f, 0.4f), z + rr(0.2f, 0.8f), 0f, 0f, rr(0.5f, 1.5f), 0f, rr(0.28f, 0.4f), 2.5f, rr(7f, 9f), 1f, 0) }
+        repeat(6) { add(x + rr(-0.4f, 0.4f), y + rr(-0.4f, 0.4f), z + rr(0.2f, 0.8f), 0f, 0f, rr(0.5f, 1.5f), 0f, rr(0.28f, 0.4f), 2.5f, rr(8f, 11f), 1f, 0) }
+        // the shockwave: a ring racing out low over the water, flattening as it goes (kind 4, drawn pale)
+        repeat(28) {
+            val a = it * 6.283f / 28f + rr(-0.05f, 0.05f); val sp = rr(16f, 22f)
+            add(x + cos(a) * 1.2f, y + sin(a) * 1.2f, 0.35f, cos(a) * sp, sin(a) * sp, 0.4f, 0f, rr(0.7f, 1.0f), rr(0.9f, 1.5f), rr(2.4f, 3.4f), 0f, 4)
+        }
+        // a fountain of water and spray thrown up round the hull
+        repeat(36) {
+            val a = rr(0f, 6.283f); val sp = rr(3f, 9f)
+            add(x + cos(a) * rr(0.5f, 2.2f), y + sin(a) * rr(0.5f, 2.2f), 0.1f, cos(a) * sp, sin(a) * sp, rr(5f, 11f), rr(0f, 0.08f), rr(0.9f, 1.6f), rr(0.3f, 0.7f), rr(1.2f, 2.2f), -1f, 2)
+        }
         // the fireball: two pulses (the fuel, then the tank), thrown out slowly and mostly upward
         for (wave in 0 until 2) {
             val delay = wave * 0.18f
-            repeat(if (wave == 0) 34 else 20) {
+            repeat(if (wave == 0) 46 else 26) {
                 val a = rr(0f, 6.283f); val up = rr(0.35f, 1f); val k = sqrt(1f - up * up)
                 val sp = rr(2.5f, 7f) * (if (wave == 0) 1f else 0.7f)
                 add(x + rr(-1f, 1f), y + rr(-1f, 1f), z + rr(0f, 1.2f), cos(a) * k * sp + bvx * 0.25f, sin(a) * k * sp + bvy * 0.25f, up * sp + 1.5f,
@@ -121,13 +131,17 @@ class Blast {
         // fuel burning on the water where it came down
         pools.add(floatArrayOf(x, y, rr(7f, 11f)))
         // the black column that rolls up out of the fire and hangs there
-        repeat(46) {
+        repeat(58) {
             add(x + rr(-1.5f, 1.5f), y + rr(-1.5f, 1.5f), z + rr(1f, 3.5f), rr(-0.6f, 0.6f), rr(-0.6f, 0.6f), rr(1.2f, 3.2f), rr(0.35f, 2.2f), rr(6f, 11f), rr(2.5f, 4f), rr(9f, 14f), 0.9f, 1)
         }
-        // a few burning bits arcing out, trailing nothing bright
-        repeat(12) {
-            val a = rr(0f, 6.283f); val up = rr(0.3f, 1f); val k = sqrt(1f - up * up); val sp = rr(5f, 12f)
-            add(x, y, z + 0.6f, cos(a) * k * sp + bvx * 0.3f, sin(a) * k * sp + bvy * 0.3f, up * sp, rr(0f, 0.1f), rr(1f, 2f), rr(0.12f, 0.2f), 0.12f, 0.55f, 2)
+        // burning bits and hull debris arcing out in every direction
+        repeat(30) {
+            val a = rr(0f, 6.283f); val up = rr(0.3f, 1f); val k = sqrt(1f - up * up); val sp = rr(5f, 14f)
+            add(x, y, z + 0.6f, cos(a) * k * sp + bvx * 0.3f, sin(a) * k * sp + bvy * 0.3f, up * sp, rr(0f, 0.1f), rr(1f, 2.2f), rr(0.12f, 0.22f), 0.12f, 0.7f, 2)
+        }
+        repeat(44) {
+            val a = rr(0f, 6.283f); val up = rr(0.15f, 0.95f); val k = sqrt(1f - up * up); val sp = rr(4f, 15f)
+            add(x + rr(-1.5f, 1.5f), y + rr(-1.5f, 1.5f), z + rr(0f, 0.8f), cos(a) * k * sp + bvx * 0.35f, sin(a) * k * sp + bvy * 0.35f, up * sp, 0f, rr(1.4f, 2.8f), rr(0.08f, 0.3f), 0.08f, 0f, 3)
         }
     }
 
@@ -172,6 +186,9 @@ class Blast {
                 1 -> {      // smoke: rises, slows, spreads with the wind
                     val dr = exp(-dt * 0.7f); p[o + 3] = p[o + 3] * dr + windX * 0.45f * dt; p[o + 4] = p[o + 4] * dr + windY * 0.45f * dt
                     p[o + 5] = p[o + 5] * exp(-dt * 0.35f) + dt * 0.3f
+                }
+                4 -> {      // shockwave: races out, drags hard, hugs the water
+                    val dr = exp(-dt * 2.6f); p[o + 3] *= dr; p[o + 4] *= dr; p[o + 5] *= exp(-dt * 4f)
                 }
                 else -> {   // embers, shards, bits of hull: ballistic, gone in the water
                     p[o + 5] -= 9.8f * dt; p[o + 3] *= exp(-dt * 0.2f); p[o + 4] *= exp(-dt * 0.2f)
@@ -245,6 +262,7 @@ class Blast {
                 }
                 1 -> { out[q + 4] = 0.55f * min(1f, age * 2f) * (1f - t); out[q + 5] = p[o + 10] }
                 3 -> { out[q + 4] = 1f; out[q + 5] = 0.75f }                          // bits of hull: dark specks
+                4 -> { out[q + 4] = 0.22f * (1f - t) * min(1f, age * 9f); out[q + 5] = 0.05f }   // shockwave: pale spray ring
                 // glass: small pale-grey flakes; burning bits: a dull glow that dies
                 else -> if (p[o + 10] < 0f) { out[q + 4] = 0.7f * (1f - t); out[q + 5] = 0.35f } else { out[q + 4] = 1f - t * t; out[q + 5] = -(p[o + 10] * (1f - 0.7f * t)) }
             }

@@ -1,16 +1,17 @@
 // One player's link to a multiplayer room (tools/play/worker.js): connects and reconnects, keeps a clock in step with
-// the server, sends this player's boat 15 times a second (and, when this phone is the host, the NPC boats 10 times a
-// second), and keeps what the others send in interpolation buffers, drawn INTERP_MS in the past so there is always a
-// snapshot on either side. Its own thread; the render thread calls state() / npcs() / remote() / sample().
+// the server, sends this player's boat 30 times a second (and, when this phone is the host, the NPC boats 10 times a
+// second), and keeps what the others send in interpolation buffers. The others are drawn only a little in the past
+// (renderTime) and dead-reckoned forward from their last samples to there, so a friend is where he is now, not where
+// he was 200 ms ago. Its own thread; the render thread calls state() / npcs() / remote() / sample().
 package com.blazebaal.venice.core.net
 
 import kotlin.math.*
 
 class NetSession(private val url: String, @Volatile var name: String) {
     companion object {
-        const val SEND_HZ = 15; const val NPC_HZ = 10
+        const val SEND_HZ = 30; const val NPC_HZ = 10
         /** how far in the past the others are drawn (ms) to begin with; then it follows the measured jitter (renderTime) */
-        const val INTERP_MS = 140.0
+        const val INTERP_MS = 55.0
         /** a link that has heard nothing for this long is dead (the phone slept, the network changed): drop it and dial
          *  again at once, instead of waiting minutes for the system to notice */
         const val SILENT_MS = 4000L
@@ -188,9 +189,14 @@ class NetSession(private val url: String, @Volatile var name: String) {
 
     /** where the others are to be drawn now */
     fun renderTime(): Double {
-        // just enough delay that a newer position is nearly always there (good link: ~100 ms; a jittery one: more),
-        // moved slowly so the others never visibly speed up or slow down when it changes
-        val target = (lagMean + 3.0 * lagDev + 1000.0 / SEND_HZ).coerceIn(95.0, 400.0)
+        // Drawn close to now and dead-reckoned forward to here (Interp extrapolates with velocity, turn rate and
+        // acceleration), instead of the old lagMean + 3*dev + one send interval behind a snapshot on either side:
+        // that stacked the uplink, the room's tick and the downlink into ~190 ms of visible delay on a good link,
+        // so a friend who had already passed you still looked in front of you. Now the delay is a fraction of the
+        // measured lag (good link ~25-50 ms, a jittery one more, capped), and prediction covers the rest; the
+        // correction smoothing in Interp keeps a wrong guess from snapping. Moved slowly so the others never
+        // visibly speed up or slow down when it changes.
+        val target = (lagMean * 0.35 + lagDev * 1.2).coerceIn(25.0, 85.0)
         delayMs += (target - delayMs) * (if (target > delayMs) 0.05 else 0.01)
         return serverNow() - delayMs
     }
@@ -199,7 +205,11 @@ class NetSession(private val url: String, @Volatile var name: String) {
 /** Snapshot interpolation: per entity id, the last few timed samples; sample(t) blends the two around t (angles at
  *  index 2 or 3, see angleAt, the short way round), holds the newest a little past it, then drops stale ones. */
 class Interp(private val fixedLen: Int) {
-    private class E { val t = DoubleArray(8); val v = arrayOfNulls<FloatArray>(8); var n = 0; var head = 0; var lastSeen = 0.0 }
+    private class E {
+        val t = DoubleArray(8); val v = arrayOfNulls<FloatArray>(8); var n = 0; var head = 0; var lastSeen = 0.0
+        // where this entity was last drawn (x, y, heading) and when, for correction smoothing
+        var dx = 0f; var dy = 0f; var dh = 0f; var dAt = 0.0; var drawn = false
+    }
     private val ents = HashMap<Int, E>()
     /** which float of a sample is a heading (blended the short way round) */
     var angleAt = 3
@@ -234,13 +244,41 @@ class Interp(private val fixedLen: Int) {
             val r: FloatArray = when {
                 a < 0 -> e.v[(e.head - e.n + 16) % 8]!!.copyOf()                       // all newer than t: the oldest
                 b < 0 -> {
-                    // nothing newer yet: carry it on along its heading at its speed for a moment (dead reckoning;
-                    // holding it still and then jumping was the rubber band), then hold; gone after 1 s
+                    // nothing newer yet: dead-reckon it forward to t. Velocity from the last two samples (that
+                    // includes sway, which speed-along-heading misses), acceleration and turn rate from them too,
+                    // all clamped to what a boat can do; past 300 ms the guess stops growing instead of sailing
+                    // on through a quay. Gone after 1 s of silence.
                     val age = t - e.t[a]
                     if (age > 1000.0) continue
                     val v = e.v[a]!!.copyOf()
-                    if (extrapolate && v.size > 6) {
-                        val dt = (min(age, 350.0) / 1000.0).toFloat()
+                    if (extrapolate && v.size > 6 && e.n > 1) {
+                        val pi = (e.head - 2 + 16) % 8; val pv = e.v[pi]!!
+                        val sdt = ((e.t[a] - e.t[pi]) / 1000.0).toFloat().coerceIn(0.01f, 0.5f)
+                        var vx = (v[0] - pv[0]) / sdt; var vy = (v[1] - pv[1]) / sdt
+                        val sp = hypot(vx, vy); if (sp > 45f) { vx *= 45f / sp; vy *= 45f / sp }
+                        // acceleration along the motion, damped: a boat gaining way keeps gaining a little, one
+                        // that just hit something does not keep accelerating through it in our guess
+                        var acc = 0f
+                        if (e.n > 2) {
+                            val qi = (e.head - 3 + 16) % 8; val qv = e.v[qi]!!
+                            val qdt = ((e.t[pi] - e.t[qi]) / 1000.0).toFloat().coerceIn(0.01f, 0.5f)
+                            val psp = hypot(pv[0] - qv[0], pv[1] - qv[1]) / qdt
+                            acc = ((sp - psp) / sdt).coerceIn(-6f, 3f)
+                        }
+                        var dh = v[3] - pv[3]; while (dh > PI) dh -= (2 * PI).toFloat(); while (dh < -PI) dh += (2 * PI).toFloat()
+                        val yaw = (dh / sdt).coerceIn(-1.1f, 1.1f)
+                        val dt = (min(age, 300.0) / 1000.0).toFloat()
+                        // turn the velocity with the boat (arc, not a straight line off the side of a turn)
+                        val turn = yaw * dt; val ct = cos(turn); val st = sin(turn)
+                        val rx = vx * ct - vy * st; val ry = vx * st + vy * ct
+                        val along = if (sp > 0.5f) acc * dt * dt * 0.5f / sp else 0f
+                        v[0] += (vx + rx) * 0.5f * dt + vx * along; v[1] += (vy + ry) * 0.5f * dt + vy * along
+                        v[3] += turn
+                        v[6] = (v[6] + acc * dt).coerceIn(-8f, 45f)
+                        // pitch and roll settle instead of freezing mid-bob
+                        val settle = exp(-dt * 3f); v[4] *= settle; v[5] *= settle
+                    } else if (extrapolate && v.size > 6) {
+                        val dt = (min(age, 300.0) / 1000.0).toFloat()
                         v[0] += cos(v[3]) * v[6] * dt; v[1] += sin(v[3]) * v[6] * dt
                     }
                     v
@@ -253,6 +291,24 @@ class Interp(private val fixedLen: Int) {
                         else va[k] + (vb[k] - va[k]) * f
                     }
                 }
+            }
+            // Correction smoothing (players only): prediction is sometimes wrong (he turned, he hit something),
+            // and taking the new truth in one frame is the snap/rubber-band. Ease the drawn position toward it
+            // over ~50 ms instead, carrying the drawn boat forward at its own velocity meanwhile, so steady
+            // motion gains no lag and only the error is spread out. A teleport still lands at once.
+            if (extrapolate && r.size > 6) {
+                val frameDt = ((t - e.dAt) / 1000.0).toFloat()
+                if (!e.drawn || frameDt <= 0f || frameDt > 0.25f || hypot(r[0] - e.dx, r[1] - e.dy) > 25f) {
+                    e.dx = r[0]; e.dy = r[1]; e.dh = r[3]
+                } else {
+                    val ex = e.dx + cos(e.dh) * r[6] * frameDt; val ey = e.dy + sin(e.dh) * r[6] * frameDt
+                    val k = 1f - exp(-frameDt / 0.05f)
+                    e.dx = ex + (r[0] - ex) * k; e.dy = ey + (r[1] - ey) * k
+                    var dh = r[3] - e.dh; while (dh > PI) dh -= (2 * PI).toFloat(); while (dh < -PI) dh += (2 * PI).toFloat()
+                    e.dh += dh * k
+                    r[0] = e.dx; r[1] = e.dy; r[3] = e.dh
+                }
+                e.dAt = t; e.drawn = true
             }
             out.add(id to r)
         }

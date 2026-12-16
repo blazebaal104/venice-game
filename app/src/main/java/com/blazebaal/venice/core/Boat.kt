@@ -253,6 +253,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         for (iter in 0 until 6) {
             var iterKind = 0
             var pushX = 0f; var pushY = 0f; var deepest = 0f
+            var deepVx = 0f; var deepVy = 0f   // velocity of the deepest box, if it is a boat under way (o[6], o[7])
             for (hi in HULL.indices) {
                 val p = HULL[hi]
                 val wx = x + hullOff[hi * 2]; val wy = y + hullOff[hi * 2 + 1]
@@ -291,8 +292,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     val lx = dx * oc + dy * os; val ly = -dx * os + dy * oc
                     val px = o[3] - abs(lx); val py = o[4] - abs(ly)
                     if (px <= 0f || py <= 0f) continue
-                    if (px < py) { val sgn = if (lx >= 0) 1f else -1f; pushX += oc * sgn * px; pushY += os * sgn * px; if (px > deepest) { deepest = px; iterKind = lk; deepLX = p[0]; deepLY = p[1] } }
-                    else { val sgn = if (ly >= 0) 1f else -1f; pushX += -os * sgn * py; pushY += oc * sgn * py; if (py > deepest) { deepest = py; iterKind = lk; deepLX = p[0]; deepLY = p[1] } }
+                    if (px < py) { val sgn = if (lx >= 0) 1f else -1f; pushX += oc * sgn * px; pushY += os * sgn * px; if (px > deepest) { deepest = px; iterKind = lk; deepLX = p[0]; deepLY = p[1]; deepVx = if (o.size > 7) o[6] else 0f; deepVy = if (o.size > 7) o[7] else 0f } }
+                    else { val sgn = if (ly >= 0) 1f else -1f; pushX += -os * sgn * py; pushY += oc * sgn * py; if (py > deepest) { deepest = py; iterKind = lk; deepLX = p[0]; deepLY = p[1]; deepVx = if (o.size > 7) o[6] else 0f; deepVy = if (o.size > 7) o[7] else 0f } }
                 }
             }
             // wooden docks drawn as areas: hull points inside the outline are pushed out through the nearest edge
@@ -329,25 +330,36 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             x += nx * min(deepest, 0.5f); y += ny * min(deepest, 0.5f)
             val vx = surge * c - sway * s; val vy = surge * s + sway * c
             val vn = vx * nx + vy * ny
-            if (vn < 0) {
-                if (-vn > hit) {
+            // closing speed against the other boat, not just ours into a wall: a friend ramming a stationary
+            // boat used to impart nothing (vn was 0) and shove through by push-out alone, so the two phones
+            // disagreed about whether a hit happened. The impact and the knock now go by relative velocity.
+            val vnRel = vn - (deepVx * nx + deepVy * ny)
+            if (vnRel < 0) {
+                if (-vnRel > hit) {
                     hitNx = nx; hitNy = ny; hitLX = deepLX; hitLY = deepLY
                     // how square the bow met it; a hard hit square-on throws the hull up the wall (bow already up:
                     // it climbs; bow down: it digs in and the stern kicks up)
                     val headOn = (-(nx * c + ny * s)).coerceIn(0f, 1f)
                     lastHeadOn = headOn
-                    if (-vn > 4f && headOn > 0.45f && iter == 0) {
-                        val kick = (-vn - 4f) * headOn
+                    if (-vnRel > 4f && headOn > 0.45f && iter == 0) {
+                        val kick = (-vnRel - 4f) * headOn
                         if (pitch >= -0.03f) { pitchRate += 0.11f * kick; vz += 0.16f * kick } else { pitchRate -= 0.09f * kick; vz += 0.06f * kick }
                     }
                     // a blow on the side rolls it away from the wall
                     val side = nx * (-s) + ny * c
-                    if (-vn > 3f) rollRate += side * (-vn) * 0.06f
+                    if (-vnRel > 3f) rollRate += side * (-vnRel) * 0.06f
                 }
-                hit = max(hit, -vn)
-                val rvx = vx - 1.35f * vn * nx; val rvy = vy - 1.35f * vn * ny
-                surge = (rvx * c + rvy * s) * 0.75f; sway = (-rvx * s + rvy * c) * 0.75f
-                yawRate += (nx * s - ny * c) * vn * 0.08f
+                hit = max(hit, -vnRel)
+                if (vn < 0) {
+                    val rvx = vx - 1.35f * vn * nx; val rvy = vy - 1.35f * vn * ny
+                    surge = (rvx * c + rvy * s) * 0.75f; sway = (-rvx * s + rvy * c) * 0.75f
+                } else {
+                    // he hit us: knocked away along the blow, so his screen and ours tell the same story
+                    val knock = -vnRel * 0.55f
+                    val kvx = vx + nx * knock; val kvy = vy + ny * knock
+                    surge = kvx * c + kvy * s; sway = -kvx * s + kvy * c
+                }
+                yawRate += (nx * s - ny * c) * vnRel * 0.08f
             }
         }
         contact = if (touching > 0) kind else 0

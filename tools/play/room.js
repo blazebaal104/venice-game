@@ -9,7 +9,7 @@ const MAX_PLAYERS = 16;
 const SNAP_MS = 33;                  // checked 30 times a second (each boat still goes out once per state it sent:
                                      // a 66 ms tick added up to 66 ms of uneven delay to every boat)
 const MAX_MSG = 4096;
-const MAX_PER_SEC = 60; 
+const MAX_PER_SEC = 140; 
 const SILENT_MS = 6000;              // a player heard nothing from for this long is gone (phones ping every 1.5 s):
                                      // a phone that slept left a ghost boat for minutes             // messages a player may send in a second (15 states + 10 npcs + pings...)
 
@@ -98,6 +98,9 @@ export class RoomCore {
           const s = p.state || new Float32Array(STATE_F);
           for (let i = 0; i < STATE_F; i++) { const v = dv.getFloat32((v1 ? 1 : 9) + i * 4); s[i] = Number.isFinite(v) ? v : 0; }
           p.state = s; p.stamp = st; p.seen = t; p.fresh = true;
+          // straight on to the others, like the NPCs: waiting for the 33 ms tick added up to a tick of uneven
+          // delay to every boat, on top of the send interval and the interpolation delay (the ~200 ms behind)
+          this.relayState(id, t);
           break;
         }
         case P.NPCS: {
@@ -115,29 +118,7 @@ export class RoomCore {
   /** every SNAP_MS: everyone's latest boat to everyone, the NPCs to everyone but the host, the names when they change */
   tick() {
     const t = this.now();
-    // only the boats that moved on since the last snapshot, each with its own stamp (resending an old state with a
-    // new time made the others stop and jump); nothing at all to send when nobody sent anything
-    let n = 0;
-    for (const [, p] of this.peers) if (p.fresh && t - p.seen < 3000) n++;
-    if (n > 0) {
-      const w = new DataView(new ArrayBuffer(1 + 8 + 1 + n * (1 + 8 + STATE_F * 4)));
-      w.setUint8(0, P.SNAP); w.setFloat64(1, t); w.setUint8(9, n);
-      let o = 10;
-      let old = false;
-      for (const [, q] of this.peers) if (q.hello && q.v === 1) old = true;
-      const w1 = old ? new DataView(new ArrayBuffer(1 + 8 + 1 + n * (1 + STATE_F * 4))) : null;
-      if (w1) { w1.setUint8(0, P.SNAP); w1.setFloat64(1, t); w1.setUint8(9, n); }
-      let o1 = 10;
-      for (const [id, p] of this.peers) {
-        if (!p.fresh || t - p.seen >= 3000) continue;
-        p.fresh = false;
-        w.setUint8(o, id); w.setFloat64(o + 1, p.stamp); o += 9;
-        for (let i = 0; i < STATE_F; i++) { w.setFloat32(o, p.state[i]); o += 4; }
-        if (w1) { w1.setUint8(o1, id); o1++; for (let i = 0; i < STATE_F; i++) { w1.setFloat32(o1, p.state[i]); o1 += 4; } }
-      }
-      const b2 = new Uint8Array(w.buffer), b1 = w1 ? new Uint8Array(w1.buffer) : null;
-      for (const [, q] of this.peers) if (q.hello) { try { q.send(q.v === 1 ? b1 : b2); } catch (e) { } }
-    }
+    // boats go out the moment they arrive (relayState); the tick only reaps the silent and sends names
     // the silent ones are gone
     for (const [id, p] of this.peers) if (p.lastMsg && t - p.lastMsg > SILENT_MS) { try { p.close(); } catch (e) { } this.leave(id); }
     if (this.namesDirty) {
@@ -148,6 +129,31 @@ export class RoomCore {
       let len = 0; for (const x of parts) len += x.length;
       const out = new Uint8Array(len); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; }
       this.broadcast(out);
+    }
+  }
+
+  /** one player's boat to everyone else at once, in each reader's format (v2 with its stamp, v1 without) */
+  relayState(id, t) {
+    const p = this.peers.get(id); if (!p || !p.state) return;
+    p.fresh = false;
+    const w = new DataView(new ArrayBuffer(1 + 8 + 1 + 1 + 8 + STATE_F * 4));
+    w.setUint8(0, P.SNAP); w.setFloat64(1, t); w.setUint8(9, 1); w.setUint8(10, id); w.setFloat64(11, p.stamp);
+    for (let i = 0; i < STATE_F; i++) w.setFloat32(19 + i * 4, p.state[i]);
+    const b2 = new Uint8Array(w.buffer);
+    let b1 = null;
+    for (const [qid, q] of this.peers) {
+      if (qid === id || !q.hello) continue;
+      try {
+        if (q.v === 1) {
+          if (!b1) {
+            const w1 = new DataView(new ArrayBuffer(1 + 8 + 1 + 1 + STATE_F * 4));
+            w1.setUint8(0, P.SNAP); w1.setFloat64(1, t); w1.setUint8(9, 1); w1.setUint8(10, id);
+            for (let i = 0; i < STATE_F; i++) w1.setFloat32(11 + i * 4, p.state[i]);
+            b1 = new Uint8Array(w1.buffer);
+          }
+          q.send(b1);
+        } else q.send(b2);
+      } catch (e) { }
     }
   }
 

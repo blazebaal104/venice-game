@@ -506,6 +506,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---------------------------------------------------------------- damage, the wreck, the WASTED sequence
     private val damage = Damage()
     private val blast = Blast()
+    /** another player's death, seen from here: its own Blast so it never fights ours (engine smoke, our wreck) */
+    private val remoteBlast = Blast()
+    private var remoteShake = 0f
+    /** id -> (state at the fatal crash, with the explosion time in seconds appended): he crashes for a second
+     *  (as on his screen), then blows up; remoteExploded ids are gone (no boat, no tag) until respawn */
+    private val remoteWreck = HashMap<Int, FloatArray>()
+    private val remoteExploded = HashSet<Int>()
+    private val remoteWasAlive = HashSet<Int>()
     private var glassMesh: Mesh? = null; private var cowlMesh: Mesh? = null; private var engineMesh: Mesh? = null
     private var glassOrig: FloatArray? = null
     /** the boat in 16 sections (4 along, 2 across, low / high), each a range of the one body buffer */
@@ -1062,11 +1070,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glassOrig?.let { if (damageGlassShown) { glassMesh?.release(); glassMesh = Mesh(it); damageGlassShown = false } }
     }
 
-    private fun drawBlast(vp: FloatArray) {
+    private fun drawBlast(vp: FloatArray, src: Blast = blast) {
         val bmh = blastMesh ?: return
-        if (blast.pieces.isNotEmpty()) {
+        if (src.pieces.isNotEmpty()) {
             generic.use()
-            for (pc in blast.pieces) {
+            for (pc in src.pieces) {
                 generic.mat4("uModel", pc.model())
                 when (pc.mesh) {
                     -1 -> cowlMesh?.draw(); -2 -> engineMesh?.draw()
@@ -1074,7 +1082,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 }
             }
         }
-        val n = blast.build(blastData)
+        val n = src.build(blastData)
         if (n == 0) return
         bmh.upload(blastData, n)
         val sp = smokeP ?: return
@@ -2038,12 +2046,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val c = cos(boat.heading); val sn = sin(boat.heading)
                 if (!exploded) blast.engineSmoke(sdt, e[0], e[1], e[2], boat.surge * c - boat.sway * sn, boat.surge * sn + boat.sway * c, damage.smokeHealth)
             }
-            if (blast.active) {
+            if (blast.active || remoteBlast.active) {
                 val wv = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }
-                blast.update(sdt, wv[0], wv[1], solidFn)
+                if (blast.active) blast.update(sdt, wv[0], wv[1], solidFn)
+                if (remoteBlast.active) remoteBlast.update(sdt, wv[0], wv[1], solidFn)
                 for (sp in blast.splashes) { fx.burst(sp[0], sp[1], sp[2]); Audio.event(Audio.EV_SPLASH, 1f + sp[2] * 2f) }
                 blast.splashes.clear()
+                for (sp in remoteBlast.splashes) { fx.burst(sp[0], sp[1], sp[2]); Audio.event(Audio.EV_SPLASH, 1f + sp[2] * 2f) }
+                remoteBlast.splashes.clear()
             }
+            remoteShake = max(0f, remoteShake - sdt * 1.4f)
             // damage switched off in the settings: the boat is whole again, nothing smokes
             if (!Settings.damage && wreckT < 0f && (damage.hits > 0 || !allAttached || damageGlassShown || dentedAny || dentN > 0)) restoreBoat()
             bodyData?.let { bd -> for (ci in dirtyChunk) bodyMesh?.updateRange(bd, chunkFirst[ci], chunkCount[ci]) }
@@ -2192,7 +2204,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val ko = 1f - exp(-dt * 8f)
             camOffX += (rx - camOffX) * ko; camOffY += (ry - camOffY) * ko; camOffZ += (rz - camOffZ) * ko
             camX = boat.x + camOffX; camY = boat.y + camOffY; camZ = max(boat.z + camOffZ, floor)
-            val shake = boat.bump * 0.05f + spS * spS * 0.028f + boat.porpoise * 0.06f
+            val shake = boat.bump * 0.05f + spS * spS * 0.028f + boat.porpoise * 0.06f + remoteShake * 0.14f
             // swung round to the bow: look at the boat itself; straight above it: a point ahead (never a degenerate view)
             val ahead = max(3f * max(0f, cos(camYawOff)), (1f - armLen / 3f).coerceIn(0f, 1f) * 2.5f)
             view = Mat4.lookAt(camX + sin(time * 40) * shake, camY, camZ + cos(time * 37) * shake, boat.x + cos(boat.heading) * ahead, boat.y + sin(boat.heading) * ahead, 1.2f + boat.z * 0.7f, 0f, 0f, 1f)
@@ -2292,7 +2304,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.on("fx")) { drawTrails(vp); drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
         drawNavLights(vp)
         drawTaxiBeacon(vp)
-        drawBlast(vp)
+        drawBlast(vp); drawBlast(vp, remoteBlast)
         if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVecInto(windScratch); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
         sc.dropDepth()
 
@@ -2898,11 +2910,66 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = boxes
         }
-        // the other players' boats are solid too
-        if (remotes.isNotEmpty()) Obstacles.npc = Obstacles.npc + remotes.map { (_, s) -> floatArrayOf(s[0], s[1], s[3], Boat.HALF_LEN, Boat.HALF_BEAM, 5f) }
+        // the other players' boats are solid too, with their velocity (a ram imparts its knock: Boat.collide);
+        // a wrecked one is not (it used to stay solid while invisible)
+        if (remotes.isNotEmpty()) Obstacles.npc = Obstacles.npc + remotes.filter { it.second[9] <= 0.5f }
+            .map { (_, s) -> floatArrayOf(s[0], s[1], s[3], Boat.HALF_LEN, Boat.HALF_BEAM, 5f, cos(s[3]) * s[6], sin(s[3]) * s[6]) }
+        watchRemoteDeaths()
     }
 
-    /** the others' boats come 15 times a second with the bob of THEIR phone's waves: height, pitch and roll blended
+    /** Another player dying, seen from here. His flags go to 1 at the fatal crash and stay until respawn (the
+     *  same signal old clients use to hide him). We keep drawing his boat through the crash second his own
+     *  WASTED sequence takes, then blow it up in front of us: fireball, shockwave, the hull in pieces, his tag
+     *  gone. Joining mid-wreck (never seen alive) does not replay an explosion that already happened. */
+    private fun watchRemoteDeaths() {
+        val now = System.nanoTime() / 1e9
+        val seen = HashSet<Int>()
+        for ((id, s) in remotes) {
+            seen.add(id)
+            if (s[9] > 0.5f) {
+                if (id in remoteWasAlive && id !in remoteWreck && id !in remoteExploded) {
+                    val rec = FloatArray(11); System.arraycopy(s, 0, rec, 0, 10); rec[10] = (now + 1.0).toFloat()
+                    remoteWreck[id] = rec
+                }
+                val rec = remoteWreck[id]
+                if (rec != null) {
+                    System.arraycopy(s, 0, rec, 0, 10)          // follow the hulk through the crash second
+                    if (now >= rec[10]) { remoteWreck.remove(id); remoteExploded.add(id); spawnRemoteExplosion(s) }
+                }
+            } else {
+                remoteWasAlive.add(id); remoteWreck.remove(id); remoteExploded.remove(id)
+            }
+        }
+        remoteWasAlive.retainAll(seen); remoteWreck.keys.retainAll(seen); remoteExploded.retainAll(seen)
+    }
+
+    private fun spawnRemoteExplosion(s: FloatArray) {
+        val d = hypot(s[0] - boat.x, s[1] - boat.y)
+        if (d > 700f) return
+        val vx = cos(s[3]) * s[6]; val vy = sin(s[3]) * s[6]
+        remoteBlast.explode(s[0], s[1], max(0.3f, s[2] + 0.7f), vx, vy)
+        val bm = remoteMatrix(s)
+        val rnd = java.util.Random()
+        // the whole hull in pieces, thrown out from the centre and up, burning as they fly and float
+        for (ci in chunkBin.indices) {
+            val cc = chunkCentres[ci]; val w = objToWorld(bm, cc[0], cc[1], cc[2])
+            val ox = w[0] - s[0]; val oy = w[1] - s[1]; val ol = max(0.3f, hypot(ox, oy))
+            val sp = 5f + rnd.nextFloat() * 10f
+            remoteBlast.fling(Blast.Piece(ci, bm, w[0], w[1], w[2]), vx * 0.5f + ox / ol * sp, vy * 0.5f + oy / ol * sp,
+                5f + rnd.nextFloat() * 11f, 2f + rnd.nextFloat() * 9f, if (rnd.nextFloat() < 0.6f) 3f + rnd.nextFloat() * 5f else 0f)
+        }
+        val cw = objToWorld(bm, -0.32f, 0f, 0.72f); remoteBlast.fling(Blast.Piece(-1, bm, cw[0], cw[1], cw[2]), vx * 0.3f, vy * 0.3f, 13f, 8f, 4f)
+        val ew = objToWorld(bm, -0.3f, 0f, 0.6f); remoteBlast.fling(Blast.Piece(-2, bm, ew[0], ew[1], ew[2]), vx * 0.3f - cos(s[3]) * 4f, vy * 0.3f - sin(s[3]) * 4f, 10f, 5f, 6f)
+        val g = objToWorld(bm, 2.0f, 0f, 1.1f); remoteBlast.shards(g[0], g[1], g[2], vx, vy)
+        fx.burst(s[0], s[1], 1f)
+        // flash and shake by distance: blinding across the rio, a flicker across the lagoon
+        val k = (1f - d / 160f).coerceIn(0f, 1f)
+        blastFlash = max(blastFlash, k * k)
+        remoteShake = max(remoteShake, k * k)
+        Audio.event(Audio.EV_EXPLODE, 1f, s[0], s[1])
+    }
+
+    /** the others' boats come 30 times a second with the bob of THEIR phone's waves: height, pitch and roll blended
      *  between packets that way shook the boat. They are eased here (a fraction of a second), and a boat that jumped
      *  (respawn, teleport) is taken as it is. Position and heading stay exact. */
     private val remoteEase = HashMap<Int, FloatArray>()
@@ -2930,6 +2997,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (n == null || remotes.isEmpty()) { if (GameState.tags.isNotEmpty()) GameState.tags = emptyList(); return }
         val names = n.names; val out = ArrayList<GameState.Tag>(remotes.size)
         for ((id, s) in remotes) {
+            if (id in remoteExploded) continue                     // his tag vanishes with the boat
             val d = hypot(s[0] - boat.x, s[1] - boat.y)
             if (d > 900f) continue
             val x = s[0]; val y = s[1]; val z = s[2] + 2.6f
@@ -2976,8 +3044,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         m = Mat4.mul(m, sc); return Mat4.mul(m, Mat4.translation(-Boat.MESH_CX, 0f, 0f), out)
     }
     private fun drawRemotes() {
-        for ((_, s) in remotes) {
-            if (s[9] > 0.5f) continue                               // wrecked: nothing to draw for now
+        for ((id, s) in remotes) {
+            if (id in remoteExploded) continue                     // blown up: pieces and smoke, no boat
+            // wrecked but not yet exploded: his boat through the crash second, tumbling as his phone sends it
             if (hypot(s[0] - camX, s[1] - camY) > drawDist || !sphereVisible(s[0], s[1], 1f, 6f)) continue
             if (s[9] < -0.5f) {
                 // another player on a taxi shift: the hull, and the fit-out they have paid for

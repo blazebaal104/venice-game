@@ -1,11 +1,13 @@
 // The multiplayer wire format, shared by the game (core/net) and the room server (tools/play/room.js, which must be
 // kept in step with this file). Binary WebSocket messages, big-endian, the first byte says what it is.
 //
-// Model: the room server is the referee and the clock. Every player sends its own boat 15 times a second (its own
-// physics stays on its phone: no lag on the helm); the room relays everyone's latest state in one snapshot 15 times a
-// second, stamped with the server's time. The NPC boats are simulated by ONE player, the host (the first in the room,
+// Model: the room server is the referee and the clock. Every player sends its own boat 30 times a second (its own
+// physics stays on its phone: no lag on the helm); the room relays each state to the others the moment it arrives,
+// stamped with when the boat was there. The NPC boats are simulated by ONE player, the host (the first in the room,
 // the next one when the host leaves), with the same code as single player (core/NpcRunner), and relayed the same way.
-// Clients draw everything that isn't theirs ~150 ms in the past, interpolated between snapshots (core/net/Interp).
+// Clients draw everything that isn't theirs close to now, dead-reckoned forward from the last samples (core/net/Interp).
+// A wrecked player is flags=1 from the fatal crash until respawn; observers play the crash for a second, then the
+// explosion (the dying player's own WASTED sequence is unchanged). No new message: old clients just hide the boat.
 //
 // client -> server                                   server -> client
 //  1 HELLO   u8 version, utf name                     10 WELCOME u8 your id, u8 host id, f64 server ms
