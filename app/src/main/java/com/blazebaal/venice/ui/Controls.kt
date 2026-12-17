@@ -88,6 +88,9 @@ object GameState {
     /** the other players for the minimap and the map: x, y, heading, name */
     class Player(val x: Float, val y: Float, val h: Float, val name: String)
     @Volatile var players: List<Player> = emptyList()
+    /** the emergency boats on the water for the map: x, y, heading (rad), kind (MapIcons.AMBULANCE/POLICE/FIRE) */
+    class Emerg(val x: Float, val y: Float, val h: Float, val kind: Int)
+    @Volatile var emergency: List<Emerg> = emptyList()
     /** testing: show this local hour instead of the clock (NaN: real time) */
     @Volatile var hourOverride = Float.NaN
     /** the previous session's crash, shown once on the menu (empty: none) */

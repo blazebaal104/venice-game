@@ -1280,6 +1280,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 else -> vaporettoMark(g.x, g.y, v.h, v.line, true)
             }
         }
+        // ambulance / police / fire boats: round service badges
+        for (e in GameState.emergency) {
+            val q = sp(e.x, e.y)
+            if (abs(q.x) > W / 2 + 30 * dp || abs(q.y) > H / 2 + 30 * dp) continue
+            MapIcons.emergency(ink, q.x, q.y, e.kind, 10 * dp, -Math.toDegrees(e.h.toDouble()).toFloat() + 90f)
+        }
         // the other players online: a cyan arrow and their name
         for (p in GameState.players) {
             val q = sp(p.x, p.y)
