@@ -22,8 +22,9 @@ class GpuTile(
     val facade: Mesh?, val generic: Mesh?, val detail: Mesh?, val vegetation: Mesh?,
     val maskTex: Int, val classTex: Int, val hasMarsh: Boolean,
     val lod: Mesh?, val full: Boolean,
-    /** the generic and detail meshes' triangles sorted into 64 m sub-cells (null: draw the whole mesh) */
+    /** Mesh triangles sorted into 64 m sub-cells (null: draw the whole mesh). */
     val genCells: SubCells? = null, val detCells: SubCells? = null,
+    val facCells: SubCells? = null, val vegCells: SubCells? = null,
 ) {
     val model = Mat4.translation(ox, oy, 0f)
     val groundModel = Mat4.translation(ox, oy, Z.GROUND)
@@ -39,7 +40,8 @@ class GpuTile(
 }
 
 private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer?, val gen: FloatBuffer?, val det: FloatBuffer?, val veg: FloatBuffer?,
-                    val lod: FloatBuffer?, val full: Boolean, val genCells: SubCells? = null, val detCells: SubCells? = null)
+                    val lod: FloatBuffer?, val full: Boolean, val genCells: SubCells? = null, val detCells: SubCells? = null,
+                    val facCells: SubCells? = null, val vegCells: SubCells? = null)
 
 /** A chunk mesh's triangles grouped by 64 m sub-cell (4 x 4 per chunk): cell i is vertices first[i] until
  *  first[i] + count[i], and box[i * 6 ..] its exact bounds (min x, y, z, max x, y, z, chunk-local) - the bounds
@@ -333,13 +335,15 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         val minimal = (failures[k] ?: 0) >= 2
         if (!minimal) cache?.read(tx, ty)?.let { c ->
             val g = SubCells.split(c[2] as FloatBuffer?); val d = SubCells.split(c[3] as FloatBuffer?)
-            return Built(t, c[0] as Boolean, c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, c[4] as FloatBuffer?, lod, true, g?.second, d?.second)
+            val f = SubCells.split(c[1] as FloatBuffer?, FSTRIDE); val v = SubCells.split(c[4] as FloatBuffer?)
+            return Built(t, c[0] as Boolean, f?.first ?: c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, v?.first ?: c[4] as FloatBuffer?, lod, true, g?.second, d?.second, f?.second, v?.second)
         }
         val m = meshers.get()!!.build(t, minimal)
         if (!minimal) cache?.write(tx, ty, m)
         // vertex data copied into direct buffers here, off the GL thread
         val g = SubCells.split(direct(m.generic)); val d = SubCells.split(direct(m.detail))
-        return Built(t, m.hasMarsh, direct(m.facade), g?.first, d?.first, direct(m.vegetation), lod, true, g?.second, d?.second)
+        val f = SubCells.split(direct(m.facade), FSTRIDE); val v = SubCells.split(direct(m.vegetation))
+        return Built(t, m.hasMarsh, f?.first, g?.first, d?.first, v?.first, lod, true, g?.second, d?.second, f?.second, v?.second)
     }
 
     /** Call on the GL thread each frame. */
@@ -498,7 +502,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             b.veg?.let { Mesh(it, it.capacity() / STRIDE) },
             mask, cls, b.hasMarsh,
             b.lod?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3, 3, 2, 4, 4)) }, b.full,
-            b.genCells, b.detCells,
+            b.genCells, b.detCells, b.facCells, b.vegCells,
         )
     }
 

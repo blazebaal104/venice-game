@@ -2403,7 +2403,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for (t in streamer.tiles.values) {
             if (hypot(t.cx - camX, t.cy - camY) > maxDist + 182 || !inFrustum(pv, t.ox, t.oy)) continue
             val m = (if (t.full) t.facade else t.lod) ?: continue
-            facadeLow.mat4("uModel", t.model); m.draw()
+            facadeLow.mat4("uModel", t.model); drawCityCells(m, if (t.full) t.facCells else null, t)
         }
     }
 
@@ -2479,15 +2479,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection) Bench.cat(2)
         if (Bench.on("facade")) for (t in visible) {
             val m = t.facade ?: continue
-            if (split > 0f && boxDist(t) > split + 8f + BOX_MARGIN) continue
-            facade.mat4("uModel", t.model); m.draw()
+            if (split > 0f && (!Bench.on("citycells") || t.facCells == null) && boxDist(t) > split + 8f + BOX_MARGIN) continue
+            facade.mat4("uModel", t.model)
+            drawCityCells(m, t.facCells, t, lodMax = if (split > 0f) split + 8f else Float.MAX_VALUE)
         }
         if (split > 0f && Bench.on("facade")) {
             facadeLow.use(); common(facadeLow, vp, mir, clipZ, false); facadeLow.f("uLodSplit", split)
             for (t in visible) {
                 val m = t.facade ?: continue
-                if (farDist(t) < split - 8f) continue
-                facadeLow.mat4("uModel", t.model); m.draw()
+                if ((!Bench.on("citycells") || t.facCells == null) && farDist(t) < split - 8f) continue
+                facadeLow.mat4("uModel", t.model)
+                drawCityCells(m, t.facCells, t, lodMin = split - 8f)
             }
         }
         facadeLow.use(); facadeLow.f("uLodSplit", 0f)
@@ -2520,7 +2522,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val vd = if (reflection) min(90f, Settings.vegetationDistance) else min(Settings.vegetationDistance, maxDist)
         generic.f("uFadeDist", vd)
         if (!reflection) Bench.cat(6)
-        if (Bench.on("veg")) for (t in visible) if (t.full && boxDist(t) < vd + BOX_MARGIN) t.vegetation?.let { v -> generic.mat4("uModel", t.model); v.draw() }
+        if (Bench.on("veg")) for (t in visible) if (t.full && boxDist(t) < vd + BOX_MARGIN) t.vegetation?.let { v -> generic.mat4("uModel", t.model); drawCityCells(v, t.vegCells, t, fadeDist = vd) }
         generic.f("uFadeDist", 0f)
         if (!reflection) Bench.cat(7)
         stopExtras?.let { generic.mat4("uModel", ident); it.draw() }
@@ -2607,7 +2609,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  exact bounds: a triangle past it is dithered out entirely by the shader, one outside the view is clipped
      *  anyway), so nothing visible changes. Neighbouring cells are merged into one draw. Uses the planes of the
      *  current setPlanes(). */
-    private fun drawCells(m: Mesh, c: SubCells?, t: GpuTile, fadeDist: Float) {
+    private fun drawCityCells(m: Mesh, c: SubCells?, t: GpuTile, fadeDist: Float = Float.MAX_VALUE, lodMin: Float = 0f, lodMax: Float = Float.MAX_VALUE) {
+        if (!Bench.on("citycells")) { m.draw(); return }
+        drawCells(m, c, t, fadeDist, lodMin, lodMax)
+    }
+    private fun drawCells(m: Mesh, c: SubCells?, t: GpuTile, fadeDist: Float, lodMin: Float = 0f, lodMax: Float = Float.MAX_VALUE) {
         if (c == null || !Bench.on("cells")) { m.draw(); return }
         var runFirst = 0; var runCount = 0
         for (i in 0 until SubCells.N * SubCells.N) {
@@ -2619,6 +2625,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (fadeDist < Float.MAX_VALUE) {
                 val dx = max(0f, max(x0 - camX, camX - x1)); val dy = max(0f, max(y0 - camY, camY - y1))
                 show = dx * dx + dy * dy < (fadeDist + 1f) * (fadeDist + 1f)
+            }
+            // Facade shaders use 3D distance and a complementary +/-7.5 m dither band.
+            // Cull only cells completely outside a shader pass, using their actual geometry bounds.
+            if (show && lodMax < Float.MAX_VALUE) {
+                val dx = max(0f, max(x0 - camX, camX - x1)); val dy = max(0f, max(y0 - camY, camY - y1)); val dz = max(0f, max(z0 - camZ, camZ - z1))
+                show = dx * dx + dy * dy + dz * dz <= lodMax * lodMax
+            }
+            if (show && lodMin > 0f) {
+                val dx = max(abs(x0 - camX), abs(x1 - camX)); val dy = max(abs(y0 - camY), abs(y1 - camY)); val dz = max(abs(z0 - camZ), abs(z1 - camZ))
+                show = dx * dx + dy * dy + dz * dz >= lodMin * lodMin
             }
             if (show) {
                 val hx = (x1 - x0) * 0.5f; val hy = (y1 - y0) * 0.5f; val hz = (z1 - z0) * 0.5f
@@ -3320,10 +3336,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glClear(GL_DEPTH_BUFFER_BIT)
         glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.6f, 2.5f)
         depth.use(); depth.mat4("uLightVP", lightVP)
+        setPlanes(lightVP) // the shadow camera, never the player camera: off-screen shadow casters still count
         for (t in streamer.tiles.values) {
             if (abs(t.ox + 128 - sx) > half + 200 || abs(t.oy + 128 - sy) > half + 200) continue
-            depth.mat4("uModel", t.model); t.facade?.draw(); t.generic?.draw(); t.detail?.draw()
-            if (hypot(t.cx - camX, t.cy - camY) < Settings.vegetationDistance + 182) t.vegetation?.draw()
+            depth.mat4("uModel", t.model)
+            t.facade?.let { drawCityCells(it, t.facCells, t) }
+            t.generic?.let { drawCityCells(it, t.genCells, t) }
+            t.detail?.let { drawCityCells(it, t.detCells, t) }
+            if (hypot(t.cx - camX, t.cy - camY) < Settings.vegetationDistance + 182) t.vegetation?.let { drawCityCells(it, t.vegCells, t) }
         }
         for (l in landmarks) if (abs(l.x - sx) < half + 80 && abs(l.y - sy) < half + 80) { depth.mat4("uModel", l.model); l.mesh.draw() }
         glDisable(GL_POLYGON_OFFSET_FILL)
