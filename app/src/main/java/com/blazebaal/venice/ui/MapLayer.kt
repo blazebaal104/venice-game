@@ -121,10 +121,76 @@ object MapLayer {
     private var westMover: Path? = null
     private var westMoverShadow: Path? = null
 
+
+    // ------------------------------------------------------------------ offline raster base (assets/minimap.png)
+    /** The pre-drawn Venice map (3 m/px, from the same OSM data as the world): one bitmap blit per
+     *  frame instead of thousands of vector paths, so panning/zooming stays smooth on a phone and
+     *  it works with no network. Overview from a half-size copy, sharp region decoded on demand. */
+    private object Raster {
+        const val MPP = 3f
+        @Volatile var half: Bitmap? = null
+        @Volatile var region: Bitmap? = null
+        @Volatile var regionRect = Rect()
+        @Volatile var fullW = 0; @Volatile var fullH = 0
+        private var decoder: BitmapRegionDecoder? = null
+        @Volatile private var busy = false
+        val ready get() = half != null && fullH > 0
+
+        fun load(ctx: Context) {
+            try {
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                ctx.assets.open("minimap.png").use { BitmapFactory.decodeStream(it, null, o) }
+                fullW = o.outWidth; fullH = o.outHeight
+                val opts = BitmapFactory.Options().apply { inSampleSize = 2; inPreferredConfig = Bitmap.Config.RGB_565 }
+                half = ctx.assets.open("minimap.png").use { BitmapFactory.decodeStream(it, null, opts) }
+                @Suppress("DEPRECATION")
+                decoder = try { ctx.assets.open("minimap.png").use { BitmapRegionDecoder.newInstance(it, false) } } catch (_: Exception) { null }
+            } catch (_: Exception) { }
+        }
+
+        private fun px(x: Float) = (x - GameState.minX) / MPP
+        private fun py(y: Float) = fullH - (y - GameState.minY) / MPP
+
+        /** Canvas must already map world (x, y) to path space (x, -y) (scale + translate(-cx, cy)). */
+        fun drawWorld(ink: Ink, c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float) {
+            val h = half ?: return
+            val save = c.save()
+            c.translate(GameState.minX, -(fullH * MPP + GameState.minY))
+            c.scale(MPP, MPP)
+            c.save(); c.scale(2f, 2f); ink.bmp.isFilterBitmap = true; c.drawBitmap(h, 0f, 0f, ink.bmp); c.restore()
+            val rg = region
+            if (rg != null && !rg.isRecycled) c.drawBitmap(rg, regionRect.left.toFloat(), regionRect.top.toFloat(), ink.bmp)
+            c.restoreToCount(save)
+        }
+
+        fun request(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
+            val d = decoder ?: return
+            if (busy || pxPerM * MPP < 0.9f) return      // overview is enough when zoomed out
+            val r = Rect(max(0, px(x0).toInt()), max(0, py(y1).toInt()), min(fullW, px(x1).toInt()), min(fullH, py(y0).toInt()))
+            if (r.width() <= 0 || r.height() <= 0) return
+            if (region != null && regionRect.contains(r)) return
+            val mx = r.width() / 2; val my = r.height() / 2
+            val big = Rect(max(0, r.left - mx), max(0, r.top - my), min(fullW, r.right + mx), min(fullH, r.bottom + my))
+            if (big.width().toLong() * big.height() > 9_000_000L) return
+            busy = true
+            pool.execute {
+                try {
+                    val b = d.decodeRegion(big, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })
+                    val old = region; region = b; regionRect = big; old?.recycle()
+                } catch (_: Exception) { }
+                busy = false
+                dataVersion++
+                done()
+            }
+        }
+    }
+
     fun load(ctx: Context, onReady: () -> Unit) {
+        Satellite.dir = java.io.File(ctx.cacheDir, "sat").also { it.mkdirs() }
         if (ready) { onReady(); return }
         pool.execute {
             try {
+                Raster.load(ctx)
                 if (map == null) map = ctx.assets.open("venice.map").use { MapData(it) }
                 val m = map!!
                 GameState.minX = m.minX; GameState.minY = m.minY
@@ -273,6 +339,7 @@ object MapLayer {
                 }
             }
         }
+        Raster.request(x0, y0, x1, y1, pxPerM, done)
         if (Settings.mapSatellite) Satellite.prefetch(x0, y0, x1, y1, pxPerM, done)
     }
 
@@ -304,6 +371,13 @@ object MapLayer {
              viewHalfHM: Float = viewHalfM) {
         val c = ink.c
         val sat = Settings.mapSatellite
+        if (!sat && Raster.ready) {
+            val sv = c.save()
+            c.rotate(rotDeg); c.scale(pxPerM, pxPerM); c.translate(-cx, cy)
+            Raster.drawWorld(ink, c, cx - viewHalfM * 1.6f, cy - viewHalfHM * 1.6f, cx + viewHalfM * 1.6f, cy + viewHalfHM * 1.6f)
+            c.restoreToCount(sv)
+            return
+        }
         val now = System.nanoTime()
         if (cx != lastCx || cy != lastCy || pxPerM != lastScale) {
             lastCx = cx; lastCy = cy; lastScale = pxPerM; paramsChangedAt = now
@@ -373,7 +447,7 @@ object MapLayer {
         val x0 = cx - viewHalfM * 1.45f; val x1 = cx + viewHalfM * 1.45f
         val y0 = cy - viewHalfM * 1.45f; val y1 = cy + viewHalfM * 1.45f
 
-        if (sat) Satellite.draw(ink, x0, y0, x1, y1, pxPerM)
+        if (sat) { Raster.drawWorld(ink, c, x0, y0, x1, y1); Satellite.draw(ink, x0, y0, x1, y1, pxPerM) }
 
         val m = map
         val tiles = ArrayList<TilePaths>()
@@ -408,11 +482,13 @@ object MapLayer {
             for (t in tiles) c.drawPath(t.pierFill, ink.fill)
         }
 
-        drawWestPolys(ink, x0, y0, x1, y1, sat)
-        drawOsmLines(ink, pxPerM, fine, sat)
-        drawWestLines(ink, pxPerM, fine, sat)
+        if (!sat) {
+            drawWestPolys(ink, x0, y0, x1, y1, sat)
+            drawOsmLines(ink, pxPerM, fine, sat)
+            drawWestLines(ink, pxPerM, fine, sat)
+        }
 
-        if (detail) {
+        if (detail && !sat) {
             for (pass in 0..1) {
                 ink.stroke.color = if (pass == 0) MapPalette.BRIDGE_CASING else MapPalette.BRIDGE
                 for (t in tiles) for (br in t.vec.bridges) {
@@ -443,13 +519,9 @@ object MapLayer {
                 ink.stroke.strokeWidth = max(0.18f, 0.8f / pxPerM)
                 for (t in tiles) c.drawPath(t.buildingOutline, ink.stroke)
             }
-        } else if (detail && sat) {
-            ink.stroke.color = Color.argb(150, 255, 255, 255)
-            ink.stroke.strokeWidth = max(0.25f, 1.0f / pxPerM)
-            for (t in tiles) c.drawPath(t.buildingOutline, ink.stroke)
         }
 
-        drawHeroFootprints(ink, pxPerM, sat)
+        if (!sat) drawHeroFootprints(ink, pxPerM, sat)
 
         if (pxPerM > 1.5f && !sat) {
             ink.fill.color = MapPalette.TREE
@@ -622,7 +694,7 @@ object MapLayer {
     private object Satellite {
         private val cache = object : LinkedHashMap<Long, Bitmap>(64, 0.75f, true) {
             override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>): Boolean {
-                if (size > 96) { e.value.recycle(); return true }; return false
+                if (size > 160) { e.value.recycle(); return true }; return false
             }
         }
         private val busy = HashSet<Long>()
@@ -633,6 +705,18 @@ object MapLayer {
 
         private fun zoomFor(pxPerM: Float): Int =
             (ln(pxPerM * 110000f) / ln(2f)).roundToInt().coerceIn(12, 19)
+
+        /** Sharpest zoom whose tile count for this view stays loadable: a wide view asks for a
+         *  coarser level instead of giving up (the old caps left the map empty at 500 m scale). */
+        private fun fitZoom(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float): Int {
+            var z = zoomFor(pxPerM)
+            while (z > 11) {
+                val r = tileRange(x0, y0, x1, y1, z)
+                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) <= 60) break
+                z--
+            }
+            return z
+        }
 
         private fun tileRange(x0: Float, y0: Float, x1: Float, y1: Float, z: Int): IntArray {
             val nw = latLon(x0, y1); val se = latLon(x1, y0)
@@ -664,50 +748,79 @@ object MapLayer {
             return floatArrayOf(nw[0], se[1], se[0], nw[1])
         }
 
-        fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
-            val z = zoomFor(pxPerM)
-            val r = tileRange(x0, y0, x1, y1, z)
-            if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 64) return
-            val now = System.currentTimeMillis()
-            for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) {
-                val k = (z.toLong() shl 42) or (tx.toLong() shl 21) or ty.toLong()
-                val want = synchronized(cache) {
-                    if (cache.containsKey(k) || busy.contains(k)) false
-                    else if (now - (failedAt[k] ?: 0L) < 60_000L) false
-                    else { busy.add(k); true }
-                }
-                if (!want) continue
-                pool.execute {
-                    try {
+        /** Disk cache of already downloaded tiles (set when the map loads): re-opening the map or
+         *  panning back never downloads again, and visited areas keep working with no network. */
+        @Volatile var dir: java.io.File? = null
+
+        private fun key(z: Int, tx: Int, ty: Int) = (z.toLong() shl 42) or (tx.toLong() shl 21) or ty.toLong()
+
+        private fun fetch(z: Int, tx: Int, ty: Int, done: () -> Unit) {
+            val k = key(z, tx, ty)
+            val want = synchronized(cache) {
+                if (cache.containsKey(k) || busy.contains(k)) false
+                else if (System.currentTimeMillis() - (failedAt[k] ?: 0L) < 60_000L) false
+                else { busy.add(k); true }
+            }
+            if (!want) return
+            pool.execute {
+                try {
+                    val f = dir?.let { java.io.File(it, "sat_${z}_${tx}_$ty.jpg") }
+                    var bmp: Bitmap? = if (f != null && f.length() > 0) BitmapFactory.decodeFile(f.path) else null
+                    if (bmp == null) {
                         val url = URL("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$ty/$tx")
                         val conn = url.openConnection() as HttpURLConnection
                         conn.connectTimeout = 6000; conn.readTimeout = 8000
                         conn.setRequestProperty("User-Agent", "GTACTV/1.0 (Venice boat game; github.com/blazebaal104/venice-game)")
-                        val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                        if (bmp != null) { synchronized(cache) { cache[k] = bmp }; dataVersion++ }
-                        else synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
-                    } catch (_: Exception) {
-                        synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
-                    } finally {
-                        synchronized(cache) { busy.remove(k) }
-                        done()
+                        val bytes = conn.inputStream.use { it.readBytes() }
+                        bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (bmp != null && f != null) try { f.writeBytes(bytes) } catch (_: Exception) {}
                     }
+                    if (bmp != null) { synchronized(cache) { cache[k] = bmp }; dataVersion++ }
+                    else synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
+                } catch (_: Exception) {
+                    synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
+                } finally {
+                    synchronized(cache) { busy.remove(k) }
+                    done()
                 }
             }
         }
 
+        /** Loads the tiles for the zoom the screen needs, plus a coarser level two steps up that
+         *  stays on screen while the sharp tiles arrive (so zooming never shows a hole). */
+        fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
+            val z = fitZoom(x0, y0, x1, y1, pxPerM)
+            for (zz in intArrayOf(maxOf(11, z - 2), z)) {
+                val r = tileRange(x0, y0, x1, y1, zz)
+                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 64) continue
+                for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) fetch(zz, tx, ty, done)
+            }
+        }
+
         fun draw(ink: Ink, x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float) {
-            val z = zoomFor(pxPerM)
+            val z = fitZoom(x0, y0, x1, y1, pxPerM)
             val r = tileRange(x0, y0, x1, y1, z)
-            if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 96) return
-            val dst = RectF()
+            val dst = RectF(); val src = Rect()
             for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) {
-                val k = (z.toLong() shl 42) or (tx.toLong() shl 21) or ty.toLong()
-                val bmp = synchronized(cache) { cache[k] } ?: continue
-                if (bmp.isRecycled) continue
                 val tr = tileRect(z, tx, ty)
                 dst.set(tr[0], -tr[3], tr[2], -tr[1])
-                ink.c.drawBitmap(bmp, null, dst, ink.bmp)
+                var drawn = false
+                // exact tile, otherwise a blurrier parent tile (up to 3 levels coarser)
+                for (d in 0..3) {
+                    val zz = z - d; if (zz < 11) break
+                    val bmp = synchronized(cache) { cache[key(zz, tx shr d, ty shr d)] } ?: continue
+                    if (bmp.isRecycled) continue
+                    if (d == 0) ink.c.drawBitmap(bmp, null, dst, ink.bmp)
+                    else {
+                        val w = bmp.width shr d; val h = bmp.height shr d
+                        if (w < 1 || h < 1) continue
+                        val sx = (tx and ((1 shl d) - 1)) * w; val sy = (ty and ((1 shl d) - 1)) * h
+                        src.set(sx, sy, sx + w, sy + h)
+                        ink.c.drawBitmap(bmp, src, dst, ink.bmp)
+                    }
+                    drawn = true; break
+                }
+                if (!drawn) continue
             }
         }
     }

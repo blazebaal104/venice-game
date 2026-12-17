@@ -201,7 +201,7 @@ object Settings {
     @Volatile var hudScale = 1f
     @Volatile var minimapNorthUp = false
     /** satellite underlay on the map/minimap (online Esri tiles; off = bundled vector map only) */
-    @Volatile var mapSatellite = false
+    @Volatile var mapSatellite = true
     // ---- audio (mixer levels for the audio system to come)
     @Volatile var volMaster = 0.8f
     @Volatile var volEngine = 0.8f
@@ -298,7 +298,7 @@ object Settings {
         showFps = if (p.getInt("settingsVersion", 1) < 4) false else p.getBoolean("showFps", false)
         analogSteering = p.getBoolean("analog", true); steerMode = p.getInt("steerMode", if (analogSteering) 0 else 1); steerSensitivity = p.getFloat("steerSens", 1f); cameraSensitivity = p.getFloat("camSens", 1f)
         vibration = p.getBoolean("vibration", true); speedUnit = p.getInt("speedUnit", 0); hudScale = p.getFloat("hudScale", 1f)
-        minimapNorthUp = p.getBoolean("northUp", false); mapSatellite = p.getBoolean("mapSatellite", false)
+        minimapNorthUp = p.getBoolean("northUp", false); mapSatellite = p.getBoolean("mapSatellite", true)
         volMaster = p.getFloat("volMaster", 0.8f); volEngine = p.getFloat("volEngine", 0.8f); volAmbience = p.getFloat("volAmbience", 0.6f)
         liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); language = p.getInt("language", 0)
         liveVaporetti = p.getBoolean("liveVaporetti", true); reports = p.getInt("reports", 0); navLights = p.getBoolean("navLights", true)
