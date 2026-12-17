@@ -130,6 +130,7 @@ uniform mediump float uLamp;
 uniform mediump float uEmisK;     // light given off (windows): scaled like the sun and sky ("Semplice" draws everything dimmer, see lowK)
 uniform mediump sampler2DArray uAlb;
 float hash11(highp float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float hash21(highp vec2 p) { highp vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 vec3 lin(vec3 c) { return c * c; }                              // gamma 2.0: close enough, much cheaper than pow
 vec3 lightLow(vec3 alb, vec3 n, float ao) {
     float nl = max(dot(n, uSunDir), 0.0);
@@ -178,10 +179,12 @@ vec3 paintWest(float s, float wx) {
     if (wx > -1400.0) return paint(s);
     int i = int(floor(s * 10.0)) % 10;
     vec3 c = paint(s);
-    if (i == 2 || i == 9) c = lin(vec3(0.62, 0.34, 0.26) * (0.92 + 0.16 * hash11(s * 91.7)));       // pink -> weathered red
-    else if (i == 3) c = lin(vec3(0.72, 0.47, 0.30) * (0.92 + 0.16 * hash11(s * 91.7)));              // salmon -> ochre
-    else if (i == 7) c = lin(vec3(0.68, 0.44, 0.28) * (0.92 + 0.16 * hash11(s * 91.7)));              // orange hut -> desaturated sienna
+    if (i == 2 || i == 9) c = lin(vec3(0.56, 0.36, 0.29) * (0.92 + 0.16 * hash11(s * 91.7)));       // pink -> weathered red (QA3 no orange houses)
+    else if (i == 3) c = lin(vec3(0.64, 0.48, 0.35) * (0.92 + 0.16 * hash11(s * 91.7)));              // salmon -> muted ochre
+    else if (i == 7) c = lin(vec3(0.60, 0.44, 0.33) * (0.92 + 0.16 * hash11(s * 91.7)));              // orange hut -> desaturated sienna
+    else if (i == 0) c = lin(vec3(0.58, 0.38, 0.30) * (0.92 + 0.16 * hash11(s * 91.7)));              // rosso -> weathered
     else if (i == 5) c = lin(vec3(0.78, 0.75, 0.68) * (0.92 + 0.16 * hash11(s * 91.7)));              // white -> weathered cream
+    c = mix(c, vec3(dot(c, vec3(0.333))), 0.28);                                                       // west frontage overall desaturated
     return c;
 }
 void main() {
@@ -194,7 +197,7 @@ void main() {
     if (kind > 0.5 && kind < 1.5) {
         if (vS.x < -0.5) {
             int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
-            alb = ind == 4 ? lin(vec3(0.40, 0.40, 0.38)) : (ind == 3 && variant >= 5 ? lin(vec3(0.52, 0.28, 0.19)) : lin(vec3(0.42, 0.42, 0.40)));
+            alb = ind == 4 ? lin(vec3(0.40, 0.40, 0.38)) : (ind == 3 && variant >= 5 ? lin(vec3(0.46, 0.33, 0.27)) : lin(vec3(0.42, 0.42, 0.40)));
             vec2 seam = abs(fract(vUv / 7.0) - 0.5) * 7.0;
             alb *= 1.0 - 0.30 * step(min(seam.x, seam.y), 0.07);   // membrane seams / deck bay lines
             alb *= 0.88 + 0.24 * hash11(floor(vUv.x / 9.0) * 3.1 + floor(vUv.y / 9.0) * 7.7 + seed * 13.0);
@@ -202,6 +205,7 @@ void main() {
         // roof: terracotta, a little variation per house and a hint of the tile courses
         float h = hash11(seed * 3.3);
         alb = lin(mix(vec3(0.55, 0.28, 0.19), vec3(0.46, 0.31, 0.24), h)) * (0.84 + 0.16 * step(0.5, fract(vUv.x * 2.4)));
+        if (vW.x < -1400.0) alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(1.02, 0.94, 0.88), 0.55);  // QA3 west roofs not orange
         }
     } else if (kind > 1.5 && kind < 2.5) {
         // quay wall: brick, the Istrian stone course, the green tide line
@@ -417,7 +421,10 @@ void main() {
         : (c > 5.5 && c < 6.5 ? vec3(0.30, 0.29, 0.27) : (c > 6.5 ? vec3(0.56, 0.56, 0.58) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
     vec4 a = texture(uAlb, vec3(vW.xy / 2.6, layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
-    if (c > 5.5 && c < 6.5) alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.88) * 0.72;   // ballast: crushed stone, not yellow gravel
+    if (c > 5.5 && c < 6.5) {   // ballast: dark crushed stone with speckle, never a blank slab (QA3 Semplice throat)
+        alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.90) * 0.46;
+        alb *= 0.72 + 0.55 * hash21(floor(vW.xy * 5.5)) + 0.25 * hash21(floor(vW.xy * 23.0));
+    }
     if (uMarshPass < 0.5 && c > 1.5 && c < 3.5 && vW.x < -1400.0)
         alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.42, 0.62, 0.34), 0.80);   // west lawns: deep olive, not pale neon
     if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
@@ -661,10 +668,12 @@ vec3 paintWest(float s, float wx) {
     if (wx > -1400.0) return paint(s);
     int i = int(floor(s * 10.0)) % 10;
     vec3 c = paint(s);
-    if (i == 2 || i == 9) c = lin(vec3(0.62, 0.34, 0.26) * (0.92 + 0.16 * hash11(s * 91.7)));       // pink -> weathered red
-    else if (i == 3) c = lin(vec3(0.72, 0.47, 0.30) * (0.92 + 0.16 * hash11(s * 91.7)));              // salmon -> ochre
-    else if (i == 7) c = lin(vec3(0.68, 0.44, 0.28) * (0.92 + 0.16 * hash11(s * 91.7)));              // orange hut -> desaturated sienna
+    if (i == 2 || i == 9) c = lin(vec3(0.56, 0.36, 0.29) * (0.92 + 0.16 * hash11(s * 91.7)));       // pink -> weathered red (QA3 no orange houses)
+    else if (i == 3) c = lin(vec3(0.64, 0.48, 0.35) * (0.92 + 0.16 * hash11(s * 91.7)));              // salmon -> muted ochre
+    else if (i == 7) c = lin(vec3(0.60, 0.44, 0.33) * (0.92 + 0.16 * hash11(s * 91.7)));              // orange hut -> desaturated sienna
+    else if (i == 0) c = lin(vec3(0.58, 0.38, 0.30) * (0.92 + 0.16 * hash11(s * 91.7)));              // rosso -> weathered
     else if (i == 5) c = lin(vec3(0.78, 0.75, 0.68) * (0.92 + 0.16 * hash11(s * 91.7)));              // white -> weathered cream
+    c = mix(c, vec3(dot(c, vec3(0.333))), 0.28);                                                       // west frontage overall desaturated
     return c;
 }
 
@@ -708,6 +717,7 @@ void main() {
         vec4 m = matSample(q / layerScale(layer), layer, vec3(1.0), tn);
         alb = m.rgb * (0.8 + 0.35 * fbm(vUv * 0.12 + seed * 9.0));
         alb = mix(alb, lin(vec3(0.42, 0.40, 0.33)), smoothstep(0.62, 0.82, fbm(vUv * 0.35 + 7.0)) * 0.45);
+        if (vW.x < -1400.0) alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(1.02, 0.94, 0.88), 0.50);  // QA3 west roofs not orange
         rough = m.a;
     } else if (kind > 1.5 && kind < 2.5) {
         // ---- quay wall: brick with an Istrian stone course, algae and the tide line
@@ -850,7 +860,7 @@ void main() {
             }
             if (ind == 2) {
                 // terminal signage stripe
-                vec3 stripe = variant % 3 == 0 ? lin(vec3(0.04, 0.30, 0.34)) : (variant % 3 == 1 ? lin(vec3(0.06, 0.20, 0.42)) : lin(vec3(0.45, 0.12, 0.09)));
+                vec3 stripe = variant % 2 == 0 ? lin(vec3(0.16, 0.26, 0.28)) : lin(vec3(0.20, 0.24, 0.30));   // QA3 neutral terminals
                 alb = mix(alb, stripe, step(abs(rel - (groundH + 2.05)), 0.30));
             }
             if (ind == 3 && variant >= 5) {

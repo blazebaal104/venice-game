@@ -73,7 +73,12 @@ object WestOverlay {
         floatArrayOf(-2065f, 330f, 56f, 37f, 13f),    // Santa Marta car rows
         floatArrayOf(-2230f, 494f, 56f, 38f, 12f),    // cruise coach rows
         floatArrayOf(-2490f, 150f, 56f, 24f, 16f),    // cruise container stack yard
-        floatArrayOf(-2435f, 295f, 56f, 18f, 14f))    // cruise container stack yard
+        floatArrayOf(-2435f, 295f, 56f, 18f, 14f),    // cruise container stack yard
+        floatArrayOf(-2708f, 902f, 55f, 40f, 16f),    // Tronchetto west-lot fill rows (QA3)
+        floatArrayOf(-2672f, 828f, 55f, 38f, 16f),
+        floatArrayOf(-2350f, 655f, 56f, 42f, 16f),    // cruise apron fill rows (QA3)
+        floatArrayOf(-1995f, 470f, 56f, 34f, 14f),
+        floatArrayOf(-2240f, 285f, 56f, 38f, 14f))
     /** the hero chunks' hand-placed lighting masts; no second grid mast within 20 m of one */
     private val HERO_MASTS = arrayOf(
         floatArrayOf(-2450f, 895f), floatArrayOf(-2320f, 885f), floatArrayOf(-2200f, 870f),
@@ -222,7 +227,7 @@ object WestOverlay {
             floatArrayOf(-2595f, 795f, 12f, 46f, 18f, CLS_PARKING.toFloat()),
             floatArrayOf(-2305f, 380f, 56f, 58f, 18f, CLS_PARKING.toFloat()),
             floatArrayOf(-2185f, 605f, 56f, 48f, 18f, CLS_PARKING.toFloat()),
-            floatArrayOf(-1655f, 915f, -39f, 210f, 72f, CLS_BALLAST.toFloat()))   // Santa Lucia throat fan
+            floatArrayOf(-1641f, 929f, -39f, 205f, 40f, CLS_BALLAST.toFloat()))   // Santa Lucia throat fan (QA3: was a 144 m blank slab)
         for (r in rects) {
             val a = Math.toRadians(r[2].toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
             for (j in 0 until MASK_N) for (i in 0 until MASK_N) {

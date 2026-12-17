@@ -72,8 +72,8 @@ class CityMesher {
         if (!minimal) {
             // moored boats are drawn by render/MooredBoats (shared hull models, not baked into the tile)
             // bridges are hand-built models placed by GameRenderer.loadBridges (assets/bridges), nothing generic is meshed here
-            for (p in t.piers) safe("pier") { linePier(p) }
-            for (p in t.pierPolys) safe("pier polygon") { polyPier(p) }
+            for (p in t.piers) safe("pier") { if (!inMarina(t, p.xy)) linePier(p) }
+            for (p in t.pierPolys) safe("pier polygon") { if (!inMarina(t, p.xy)) polyPier(p) }
             for (p in t.points) safe("prop") { prop(p, t) }
             safe("west overlay") { WestOverlay.buildDetail(t, genMain, det, veg) { x, y -> occAt(x, y) != 0 } }
             safe("parks") { parkTrees(t) }
@@ -130,7 +130,8 @@ class CityMesher {
             // the Questura only (courtyard block at -1740,709): brick, punched windows, red pitched
             // roofs round the courtyard. Other big slabs keep the modern cladding variants.
             val questura = ind == WestOverlay.B_SLAB && hypot(cx + 1740f, cy - 709f) < 95f
-            val variant = if (questura) 5 else (rnd(s, 31) * 5).toInt().coerceAtMost(4)
+            val variant = if (questura) 5 else if (ind == WestOverlay.B_TERMINAL) (if (rnd(s, 31) < 0.5f) 0 else 4)  // QA3 neutral terminals
+                else (rnd(s, 31) * 5).toInt().coerceAtMost(4)
             return when (ind) {
                 WestOverlay.B_TERMINAL -> Style(12, 4.6f, 3.6f, false, 0, 0, 3, 3.0f, 1.6f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
                 WestOverlay.B_SLAB -> Style(13, 3.6f, 3.1f, false, 0, 0, 3, 1.8f, 1.5f, 0, 0, false, if (questura) 0 else 2, if (questura) 0.42f else 0f, 0f, 0f, ind, variant)
@@ -969,9 +970,9 @@ class CityMesher {
                 while (u < best / 2 - 9f) {
                     val x = cx + ca * u - sa * off; val y = cy + sa * u + ca * off
                     if (inside(x, y) && inside(x + ca * 5f, y + sa * 5f) && inside(x - ca * 5f, y - sa * 5f)) {
-                        gen.color(0.34f, 0.35f, 0.34f, 0.4f)   // pale kerb frame
+                        gen.color(0.30f, 0.30f, 0.29f, 0.4f)   // neutral kerb frame (QA3)
                         gen.box(x, y, top + 0.16f, 5.15f, 1.20f, 0.16f, ang)
-                        gen.color(0.010f, 0.022f, 0.038f, 0.85f)   // dark glass: reads against the membrane
+                        gen.color(0.045f, 0.052f, 0.058f, 0.7f)   // neutral grey skylight, no blue diamonds (QA3)
                         gen.box(x, y, top + 0.38f, 5f, 1.05f, 0.22f, ang)
                         gen.color(0.30f, 0.31f, 0.32f, 0.5f)   // centre ridge bar
                         gen.box(x, y, top + 0.62f, 5f, 0.09f, 0.05f, ang)
@@ -980,7 +981,7 @@ class CityMesher {
                 }
             }
         }
-        if (st.ind == WestOverlay.B_DECK || st.ind == WestOverlay.B_TERMINAL) {
+        if (st.ind == WestOverlay.B_DECK) {   // QA3: terminals get neutral skylights/HVAC only, no rooftop cars/canopies
             // Rooftop parking + solar canopies in the building's own frame (longest wall), as
             // deterministic ROWS over the whole roof: full car rows with narrow canopy strips
             // between them. QA2: the old random either/or grid hit its 160 cap in the first
@@ -1007,7 +1008,7 @@ class CityMesher {
             var cars = 0; var panels = 0; var row = 0
             var v = v0 + 4.5f
             while (v < v1 - 4f) {
-                val canopyRow = st.ind == WestOverlay.B_TERMINAL || row % 3 == 1
+                val canopyRow = row % 3 == 1
                 if (canopyRow) {
                     var u = u0 + 8f
                     while (u < u1 - 7f && panels < 220) {
@@ -1019,13 +1020,13 @@ class CityMesher {
                                 gen.frustum(px, py, top, 0.07f, 0.07f, if (dv < 0) 1.9f else 2.5f, 5)
                             }
                             fun pt(du: Float, dv: Float, z: Float) = Vec3(gx + ca * du - sa * dv, gy + sa * du + ca * dv, z)
-                            gen.color(0.038f, 0.048f, 0.058f, 0.45f)   // desaturated grey-blue, not a blue slab
-                            gen.quad(pt(-6.4f, -1.45f, top + 1.95f), pt(6.4f, -1.45f, top + 1.95f),
-                                     pt(6.4f, 1.45f, top + 2.55f), pt(-6.4f, 1.45f, top + 2.55f))
-                            gen.quad(pt(6.4f, -1.45f, top + 1.95f), pt(-6.4f, -1.45f, top + 1.95f),
-                                     pt(-6.4f, 1.45f, top + 2.55f), pt(6.4f, 1.45f, top + 2.55f))
+                            gen.color(0.022f, 0.034f, 0.052f, 0.55f)   // QA3 readable solar canopy rows
+                            gen.quad(pt(-6.4f, -2.2f, top + 1.85f), pt(6.4f, -2.2f, top + 1.85f),
+                                     pt(6.4f, 2.2f, top + 2.75f), pt(-6.4f, 2.2f, top + 2.75f))
+                            gen.quad(pt(6.4f, -2.2f, top + 1.85f), pt(-6.4f, -2.2f, top + 1.85f),
+                                     pt(-6.4f, 2.2f, top + 2.75f), pt(6.4f, 2.2f, top + 2.75f))
                             gen.color(0.16f, 0.17f, 0.18f, 0.4f)       // frame rails, both edges + seam
-                            for ((dv, dz) in arrayOf(-1.45f to 1.93f, 0f to 2.25f, 1.45f to 2.57f))
+                            for ((dv, dz) in arrayOf(-2.2f to 1.83f, -0.73f to 2.13f, 0.73f to 2.43f, 2.2f to 2.77f))
                                 gen.box(gx - sa * dv, gy + ca * dv, top + dz, 6.4f, 0.06f, 0.05f, ang)
                             panels++
                         }
@@ -1048,7 +1049,44 @@ class CityMesher {
                         u += 3.1f
                     }
                 }
-                v += if (st.ind == WestOverlay.B_TERMINAL) 13f else 6.4f; row++
+                v += 6.4f; row++
+            }
+            // QA3 Autorimessa ramp: a sloped ramp along the roof edge with cars on it, in the
+            // generic mesh so it reads in Semplice too (detail mesh is near-only)
+            run {
+                val ru0 = u0 + 7f; val ru1 = u1 - 7f; val rv = v0 + 3.4f
+                if (ru1 - ru0 > 26f) {
+                    fun rp(u: Float, dv: Float, z: Float) = Vec3(cx + ca * u - sa * (rv + dv), cy + sa * u + ca * (rv + dv), z)
+                    val zTop = top - 0.15f; val zBot = max(Z.GROUND + 0.4f, top - 7.5f)
+                    if (corner(cx + ca * ru0 - sa * rv, cy + sa * ru0 + ca * rv, 0f, -2.6f) &&
+                        corner(cx + ca * ru1 - sa * rv, cy + sa * ru1 + ca * rv, 0f, 2.6f)) {
+                        gen.color(0.075f, 0.078f, 0.085f, 0.05f)   // asphalt ramp
+                        gen.quad(rp(ru0, -2.6f, zBot), rp(ru1, -2.6f, zTop), rp(ru1, 2.6f, zTop), rp(ru0, 2.6f, zBot))
+                        gen.color(0.30f, 0.30f, 0.29f, 0.05f)      // parapets
+                        for (dv in floatArrayOf(-2.6f, 2.6f)) {
+                            gen.quad(rp(ru0, dv, zBot), rp(ru1, dv, zTop), rp(ru1, dv, zTop + 0.85f), rp(ru0, dv, zBot + 0.85f))
+                            gen.quad(rp(ru1, dv, zTop), rp(ru0, dv, zBot), rp(ru0, dv, zBot + 0.85f), rp(ru1, dv, zTop + 0.85f))
+                        }
+                        gen.color(0.55f, 0.55f, 0.53f, 0.1f)       // centre line dashes on the ramp
+                        var du = ru0 + 3f
+                        while (du < ru1 - 3f) {
+                            val f0 = (du - ru0) / (ru1 - ru0); val f1 = (du + 2.4f - ru0) / (ru1 - ru0)
+                            gen.quad(rp(du, -0.09f, zBot + (zTop - zBot) * f0 + 0.03f), rp(du + 2.4f, -0.09f, zBot + (zTop - zBot) * f1 + 0.03f),
+                                     rp(du + 2.4f, 0.09f, zBot + (zTop - zBot) * f1 + 0.03f), rp(du, 0.09f, zBot + (zTop - zBot) * f0 + 0.03f))
+                            du += 6f
+                        }
+                        var cu = ru0 + 6f; var ci = 0
+                        while (cu < ru1 - 5f) {   // cars climbing the ramp
+                            val f = (cu - ru0) / (ru1 - ru0); val cz = zBot + (zTop - zBot) * f
+                            val gx = cx + ca * cu - sa * rv; val gy = cy + sa * cu + ca * rv
+                            val c = cols[(ci * 3 + 1) % cols.size]
+                            gen.color(c[0], c[1], c[2], 0.55f); gen.box(gx, gy, cz + 0.48f, 2.15f, 0.88f, 0.30f, ang)
+                            gen.color(0.006f, 0.014f, 0.026f, 0.85f); gen.box(gx, gy, cz + 0.98f, 1.05f, 0.78f, 0.24f, ang)
+                            gen.color(c[0], c[1], c[2], 0.55f); gen.box(gx, gy, cz + 1.24f, 0.95f, 0.74f, 0.045f, ang)
+                            cu += 11f; ci++
+                        }
+                    }
+                }
             }
         }
     }
@@ -1187,6 +1225,16 @@ class CityMesher {
     }
 
     // ------------------------------------------------------------------ piers / docks
+    /** NW Tronchetto marina: the map's pier outline is a floating rectangular frame; the hero
+     *  chunk builds real finger piers + boats there instead (QA3 no frame) */
+    private fun inMarina(t: TileData, xy: FloatArray): Boolean {
+        if (xy.isEmpty()) return false
+        var cx = 0f; var cy = 0f; val n = xy.size / 2
+        for (i in 0 until n) { cx += xy[i * 2]; cy += xy[i * 2 + 1] }
+        val wx = t.ox + cx / n; val wy = t.oy + cy / n
+        return wx in -2700f..-2400f && wy in 1075f..1290f
+    }
+
     private fun linePier(p: LineData) {
         val n = p.xy.size / 2
         val hw = (p.width / 2).coerceIn(0.95f, 4f)
