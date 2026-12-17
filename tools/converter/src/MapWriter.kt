@@ -231,7 +231,8 @@ object MapWriter {
         val g = w.grid
         val iw = (g.w / mPerPx).toInt(); val ih = (g.h / mPerPx).toInt()
         val img = BufferedImage(iw, ih, BufferedImage.TYPE_INT_RGB)
-        val col = intArrayOf(0x1d4f57, 0xd8cdb8, 0x7d9a5c, 0xe6d6a4, 0x6f8762)
+        // water, land, green, sand, marsh, asphalt, concrete, ballast, parking (west classes)
+        val col = intArrayOf(0x1d4f57, 0xd8cdb8, 0x7d9a5c, 0xe6d6a4, 0x6f8762, 0x4a4d52, 0xb9b4a8, 0x8a7f72, 0x6a6e73)
         for (py in 0 until ih) for (px in 0 until iw) img.setRGB(px, py, col[g.atWorld(g.minX + (px + 0.5) * mPerPx, g.minY + g.h - (py + 0.5) * mPerPx)])
         val gr = img.createGraphics()
         gr.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
@@ -243,6 +244,11 @@ object MapWriter {
             for (i in 1 until r.n) p.lineTo((r.x[i] - g.minX) / mPerPx, ih - (r.y[i] - g.minY) / mPerPx)
             p.closePath(); gr.fill(p)
         }
+        gr.stroke = java.awt.BasicStroke(max(1f, (3.0 / mPerPx).toFloat()))
+        gr.color = Color(0xe8, 0xdf, 0xc8)
+        for (br in w.bridges) for (i in 0 until br.xs.size - 1)
+            gr.drawLine(((br.xs[i] - g.minX) / mPerPx).toInt(), (ih - (br.ys[i] - g.minY) / mPerPx).toInt(),
+                ((br.xs[i + 1] - g.minX) / mPerPx).toInt(), (ih - (br.ys[i + 1] - g.minY) / mPerPx).toInt())
         gr.dispose()
         ImageIO.write(img, "png", f)
         log("minimap ${f.name} ${iw}x$ih ${f.length() / 1024} KB")

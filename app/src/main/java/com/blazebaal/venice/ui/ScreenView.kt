@@ -930,6 +930,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.hudScale = gui.slider("hs", row(x, y, w, "Dimensione HUD", "${(Settings.hudScale * 100).roundToInt()}%"), Settings.hudScale, 0.8f, 1.25f, 0.05f); y += ROW
         y = section(x, y, "MINIMAPPA")
         Settings.minimapNorthUp = gui.segmented(row(x, y, w, "Orientamento"), listOf("Ruota con la barca", "Nord in alto"), if (Settings.minimapNorthUp) 1 else 0) == 1; y += ROW
+        Settings.mapSatellite = gui.toggle(row(x, y, w, "Satellite sulla mappa", "Immagini Esri online sotto la mappa vettoriale; senza rete resta la mappa vettoriale (OpenStreetMap, offline)"), Settings.mapSatellite); y += ROW
         return y
     }
 
@@ -994,6 +995,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         "Un gioco di barche in una Venezia 1:1, scritto da zero in Kotlin su OpenGL ES." to 2,
         "DATI DELLA MAPPA" to 1,
         "© OpenStreetMap contributors · Open Database License (ODbL). Il database derivato venice.map è disponibile sotto ODbL." to 2,
+        "Mappa vettoriale: estratto OpenStreetMap di Venezia incluso nel gioco (strade, ferrovie, edifici, uso del suolo), disegnato a ogni zoom, offline." to 2,
+        "Satellite (opzionale, online): Powered by Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community." to 2,
         "Edifici: Regione del Veneto – L.R. n. 28/76 – Formazione della Carta Tecnica Regionale · IODL 2.0" to 2,
         "Altezze: Copernicus Land Monitoring Service, Urban Atlas Building Block Height 2021 (Unione Europea)" to 2,
         "METEO" to 1,
@@ -1166,7 +1169,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
 
     private fun zoomAt(f: Float, fx: Float, fy: Float) {
         val old = mapScale
-        mapScale = (mapScale * f).coerceIn(0.03f * dp, 3f * dp)
+        mapScale = (mapScale * f).coerceIn(0.03f * dp, 8f * dp)   // vector: zooming in adds detail, never blur
         // keep the point under the fingers fixed
         val wx = mapCx + (fx - W / 2) / old; val wy = mapCy - (fy - H / 2) / old
         mapCx = wx - (fx - W / 2) / mapScale; mapCy = wy + (fy - H / 2) / mapScale
@@ -1174,15 +1177,11 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
 
     private fun drawMap() {
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb(29, 78, 86); c.drawRect(0f, 0f, W, H, ink.fill)
-        // sharp tiles when zoomed in past the half-resolution copy (6 m/px)
-        val sharp = mapScale * 6f > 1.05f
-        if (sharp) {
-            val halfW = W / 2 / mapScale; val halfH = H / 2 / mapScale
-            val want = Rect(MapLayer.px(mapCx - halfW).toInt(), MapLayer.py(mapCy + halfH).toInt(), MapLayer.px(mapCx + halfW).toInt(), MapLayer.py(mapCy - halfH).toInt())
-            MapLayer.requestRegion(want) { postInvalidate() }
-        }
+        // vector map: geometry is drawn at the current zoom, so it stays crisp however far in you go
+        val halfW = W / 2 / mapScale; val halfH = H / 2 / mapScale
+        MapLayer.prefetch(mapCx - halfW, mapCy - halfH, mapCx + halfW, mapCy + halfH, mapScale) { postInvalidate() }
         val save = c.save(); c.translate(W / 2, H / 2)
-        MapLayer.draw(ink, mapCx, mapCy, mapScale, 0f, sharp)
+        MapLayer.draw(ink, mapCx, mapCy, mapScale, 0f, max(halfW, halfH))
         fun sp(x: Float, y: Float) = MapLayer.toScreen(x, y, mapCx, mapCy, mapScale, 0f)
         // labels
         val z = mapScale / dp
@@ -1272,6 +1271,17 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (gui.iconButton(bx, H / 2 - 56 * dp, 22 * dp, "plus")) zoomAt(1.6f, W / 2, H / 2)
         if (gui.iconButton(bx, H / 2, 22 * dp, "minus")) zoomAt(1 / 1.6f, W / 2, H / 2)
         if (gui.iconButton(bx, H / 2 + 56 * dp, 22 * dp, "target")) { mapCx = GameState.x; mapCy = GameState.y }
+        // vector map (bundled OSM, offline) <-> satellite underlay (online Esri tiles)
+        val satLabel = if (Settings.mapSatellite) "MAPPA" else "SATELLITE"
+        val satW = ink.width(satLabel, 11f, Theme.black) + 26 * dp
+        if (gui.button(RectF(bx - satW + 22 * dp, H / 2 + 88 * dp, bx + 22 * dp, H / 2 + 122 * dp), satLabel, if (Settings.mapSatellite) 1 else 0)) {
+            Settings.mapSatellite = !Settings.mapSatellite; Settings.save(context)
+        }
+        // attribution, always visible on the map (OSM for the vector data, Esri when satellite is on)
+        val attr = if (Settings.mapSatellite) MapLayer.SATELLITE_ATTRIBUTION else MapLayer.OSM_ATTRIBUTION
+        ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK)
+        ink.label(attr, W - m, H - m - 68 * dp, 9f, Color.argb(220, 255, 255, 255), Paint.Align.RIGHT)
+        ink.text.clearShadowLayer()
         // scale bar
         val metres = listOf(50f, 100f, 200f, 500f, 1000f, 2000f, 5000f).lastOrNull { it * mapScale < 120 * dp } ?: 50f
         val sx = m; val sy = H - m - 6 * dp

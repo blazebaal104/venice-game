@@ -70,7 +70,8 @@ object WestOverlay {
     // the base concrete shows instead; the road inland (west of the polygon) is untouched.
     private val STUB = floatArrayOf(-1680f,572f, -1638f,652f, -1592f,630f, -1545f,520f, -1520f,430f, -1600f,390f, -1660f,430f, -1665f,528f)
     private fun inStub(x: Float, y: Float) = inPoly(STUB, x, y)
-    private fun roadSuppressed(x: Float, y: Float, dx: Float, dy: Float) =
+    /** map rendering shares the 3D suppressions (stub / People Mover corridor) */
+    fun roadSuppressed(x: Float, y: Float, dx: Float, dy: Float) =
         inStub(x, y) || moverRibbon(x, y, dx, dy)
     /** the Liberta causeway corridor, Venice end to beyond the map edge */
     fun inCauseway(x: Float, y: Float): Boolean {
@@ -159,7 +160,7 @@ object WestOverlay {
         inThroat(t.ox + 128f, t.oy + 128f) || inThroat(t.ox, t.oy) || inThroat(t.ox + 256f, t.oy + 256f)
 
     // ------------------------------------------------------------------ packed data
-    private class Rec(val kind: Int, val width: Float, val xy: FloatArray) {
+    class Rec(val kind: Int, val width: Float, val xy: FloatArray) {
         var minX = 1e9f; var minY = 1e9f; var maxX = -1e9f; var maxY = -1e9f
         init { var i = 0; while (i < xy.size) { minX = min(minX, xy[i]); maxX = max(maxX, xy[i]); minY = min(minY, xy[i + 1]); maxY = max(maxY, xy[i + 1]); i += 2 } }
         fun hits(x0: Float, y0: Float, x1: Float, y1: Float) = maxX >= x0 && minX <= x1 && maxY >= y0 && minY <= y1
@@ -183,8 +184,10 @@ object WestOverlay {
         }
         return out
     }
-    private val lines: List<Rec> by lazy { decodeGeom(WestData.LINES) }   // 0 road 1 rail 2 tram 3 people mover 4 path
-    private val polys: List<Rec> by lazy { decodeGeom(WestData.POLYS) }   // 0 parking 1 concrete 2 ballast 3 asphalt
+    /** OSM centrelines for the vector map: 0 road 1 rail 2 tram 3 people mover 4 path */
+    val lines: List<Rec> by lazy { decodeGeom(WestData.LINES) }   // 0 road 1 rail 2 tram 3 people mover 4 path
+    /** OSM area polygons for the vector map: 0 parking 1 concrete 2 ballast 3 asphalt */
+    val polys: List<Rec> by lazy { decodeGeom(WestData.POLYS) }   // 0 parking 1 concrete 2 ballast 3 asphalt
     private val specials: IntArray by lazy { decodeInts(WestData.SPECIALS) } // kind, cx, cy, r (dm)
 
     private fun rnd(seed: Int, k: Int): Float { var h = seed * 374761393 + k * 668265263; h = (h xor (h ushr 13)) * 1274126177; return ((h xor (h ushr 16)) and 0xffff) / 65535f }
