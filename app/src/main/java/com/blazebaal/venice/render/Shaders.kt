@@ -465,7 +465,7 @@ void main() {
     float layer = uMarshPass > 0.5 ? 29.0 : (c > 1.5 && c < 2.5 ? 29.0 : (west ? 5.0 : (c > 2.5 ? 30.0 : 22.0)));
     vec3 tint = uMarshPass > 0.5 ? vec3(0.62, 0.58, 0.40)
         : (c > 3.5 && c < 4.5 ? vec3(0.096, 0.096, 0.102) : (c > 4.5 && c < 5.5 ? vec3(0.145, 0.140, 0.128)
-        : (c > 5.5 && c < 6.5 ? vec3(0.30, 0.29, 0.27) : (c > 6.5 ? vec3(0.112, 0.112, 0.116) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
+        : (c > 5.5 && c < 6.5 ? vec3(0.34, 0.20, 0.12) : (c > 6.5 ? vec3(0.112, 0.112, 0.116) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
     vec4 a = texture(uAlb, vec3(vW.xy / (west ? 5.0 : 2.6), layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
     if (west) {
@@ -475,8 +475,8 @@ void main() {
             alb *= 1.0 - 0.05 * smoothstep(0.09, 0.03, min(j.x, j.y));
         }
     }
-    if (c > 5.5 && c < 6.5) {   // ballast: pale crushed stone with speckle (QA4: was black slab)
-        alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.90) * 0.92;
+    if (c > 5.5 && c < 6.5) {   // ballast: rusty-orange crushed stone with speckle (Santa Lucia)
+        alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.35) * 0.92;
         alb *= 0.72 + 0.55 * hash21(floor(vW.xy * 5.5)) + 0.25 * hash21(floor(vW.xy * 23.0));
     }
     if (uMarshPass < 0.5 && c > 1.5 && c < 3.5 && vW.x < -1400.0)
@@ -1189,9 +1189,9 @@ void main() {
             vec2 j = abs(fract(jq / 12.0) - 0.5) * 12.0;
             albConcrete *= 1.0 - 0.05 * smoothstep(0.09, 0.03, min(j.x, j.y));
             albConcrete *= 1.0 - 0.16 * smoothstep(0.6, 0.85, fbm(q * 0.07 + 9.0));   // tyre-polished stains
-            vec3 tnB; vec4 bal = matSample(q / 3.0, 30.0, lin(vec3(0.52, 0.50, 0.47)), tnB);
+            vec3 tnB; vec4 bal = matSample(q / 3.0, 30.0, lin(vec3(0.56, 0.38, 0.25)), tnB);   // rusty ballast
             vec3 albBallast = bal.rgb * (0.62 + 0.68 * hash21(floor(q * 5.5))) * (0.8 + 0.4 * fbm(q * 0.2));
-            albBallast = mix(albBallast, vec3(dot(albBallast, vec3(0.333))), 0.8);
+            albBallast = mix(albBallast, vec3(dot(albBallast, vec3(0.333))), 0.30);
             // class weights from the mask at +-0.55 / +-1.65 m, centre heaviest: a ~3 m worn blend
             vec4 wgt = vec4(0.0);
             for (int k = 0; k < 9; k++) {

@@ -112,7 +112,9 @@ object WestOverlay {
         floatArrayOf(-1980f, 520f, 56f, 36f, 16f),
         floatArrayOf(-2520f, 120f, 56f, 40f, 20f),   // cruise container yards (QA4 denser)
         floatArrayOf(-2465f, 268f, 56f, 34f, 18f),
-        floatArrayOf(-2500f, 430f, 56f, 34f, 18f))
+        floatArrayOf(-2500f, 430f, 56f, 34f, 18f),
+        floatArrayOf(-1545.6f, 847.9f, -33.7f, 115f, 89f),   // Santa Lucia platform field: no overlay cars/masts
+        floatArrayOf(-1674.6f, 976.7f, -36.9f, 85f, 65f))    // Santa Lucia throat fan
     /** the hero chunks' hand-placed lighting masts; no second grid mast within 20 m of one */
     private val HERO_MASTS = arrayOf(
         floatArrayOf(-2450f, 895f), floatArrayOf(-2320f, 885f), floatArrayOf(-2200f, 870f),
@@ -129,12 +131,23 @@ object WestOverlay {
         }
         return false
     }
-    /** the Santa Lucia throat fan the hero chunk builds (ballast, 11 tracks, portals, trains):
-     *  the overlay's ground-level OSM rails/sleepers/catenary would duplicate it and poke through */
+    /** the Santa Lucia station + throat the hero chunk builds (25 tracks, platforms, sawtooth
+     *  canopies, trains, buffers, Sala Blu wing): the overlay's ground-level OSM
+     *  rails/sleepers/catenary would duplicate it and poke through. Three oriented rects
+     *  (cx, cy, rotDeg, halfLen, halfWidth) mirrored from tools/procedural/west_hero.py
+     *  rail_throat: platform field, throat fan, east yard sidings. The throat rect stops
+     *  short of the Santa Croce buildings SW of the fan. */
+    private val THROAT_RECTS = arrayOf(
+        floatArrayOf(-1545.6f, 847.9f, -33.7f, 115f, 89f),   // platform field s240..470, off -98..80
+        floatArrayOf(-1674.6f, 976.7f, -36.9f, 85f, 65f),    // throat fan s90..260, off -48..82
+        floatArrayOf(-1601.9f, 1020.8f, -37.9f, 85f, 20f))   // east yard sidings s120..290, off 76..116
     fun inThroat(x: Float, y: Float): Boolean {
-        val a = Math.toRadians(-39.0); val c = cos(a).toFloat(); val sn = sin(a).toFloat()
-        val dx = x + 1641f; val dy = y - 929f
-        return abs(dx * c + dy * sn) <= 215f && abs(-dx * sn + dy * c) <= 48f
+        for (r in THROAT_RECTS) {
+            val a = Math.toRadians(r[2].toDouble()); val c = cos(a).toFloat(); val sn = sin(a).toFloat()
+            val dx = x - r[0]; val dy = y - r[1]
+            if (abs(dx * c + dy * sn) <= r[3] && abs(-dx * sn + dy * c) <= r[4]) return true
+        }
+        return false
     }
     private fun tileInWest(t: TileData) =
         inWest(t.ox + 128f, t.oy + 128f) || inWest(t.ox, t.oy) || inWest(t.ox + 256f, t.oy) ||
@@ -263,7 +276,9 @@ object WestOverlay {
             floatArrayOf(-2595f, 795f, 12f, 46f, 18f, CLS_PARKING.toFloat()),
             floatArrayOf(-2305f, 380f, 56f, 58f, 18f, CLS_PARKING.toFloat()),
             floatArrayOf(-2185f, 605f, 56f, 48f, 18f, CLS_PARKING.toFloat()),
-            floatArrayOf(-1641f, 929f, -39f, 205f, 34f, CLS_BALLAST.toFloat()))   // Santa Lucia throat fan (QA4: hugs track envelope)
+            floatArrayOf(-1545.6f, 847.9f, -33.7f, 112f, 87f, CLS_BALLAST.toFloat()),  // Santa Lucia platform field
+            floatArrayOf(-1674.6f, 976.7f, -36.9f, 85f, 62f, CLS_BALLAST.toFloat()),   // Santa Lucia throat fan
+            floatArrayOf(-1601.9f, 1020.8f, -37.9f, 80f, 19f, CLS_BALLAST.toFloat()))  // east yard sidings
         for (r in rects) {
             val a = Math.toRadians(r[2].toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
             for (j in 0 until MASK_N) for (i in 0 until MASK_N) {
