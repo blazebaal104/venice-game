@@ -973,6 +973,12 @@ def people_mover(w, s0, s1, stations=(), vehicle_s=None):
     if len(seg) < 2: return
     # guideway: plain-concrete beam (not overscaled ashlar), running rails, solid parapets
     w.deck(seg, 4.9, mover_z(0), 1.35, top_mat=lambda: w.concrete_dark(), side_mat=lambda: w.col(0.36, 0.36, 0.34, 0.05), step=13.0)  # QA4 deep edge girders, not a slab
+    # ACTV red band along both guideway faces: Bhoom 2026-12-17 could see NO difference
+    # from his boat -- grey slab + hairline walkway read as the old road ribbon. The red
+    # stripe + chunky pale walkway below are what make the double bridge read at distance.
+    for off in (-2.47, 2.47):
+        w.deck(offset(seg, off), 0.10, mover_z(0) - 0.15, 0.55, top_mat=lambda: w.col(0.34, 0.045, 0.040, 0.35),
+               side_mat=lambda: w.col(0.34, 0.045, 0.040, 0.35), step=13.0)
     w.steel_dark()
     for off in (-1.05, 1.05): w.strip(seg, off, 0.34, mover_z(0) + 0.07, step=13.0)
     for off in (-2.32, 2.32):
@@ -984,29 +990,33 @@ def people_mover(w, s0, s1, stations=(), vehicle_s=None):
     walk_z = mover_z(0) - 2.75   # deck top 4.85, underside 4.67: clear of a boat's cabin
     # QA: 3.3 m wide with chunky pale edge beams -- at 2.7 m dark steel the lower deck
     # vanished against the guideway shadow in boat-level renders (single-deck read).
-    w.deck(seg, 3.3, walk_z, 0.22, top_mat=lambda: w.col(0.16, 0.17, 0.18, 0.35),
-           side_mat=lambda: w.steel(), step=13.0)
-    for off in (-1.58, 1.58):   # grating edge beams + pale nosing line so the layer reads at distance
-        w.deck(offset(seg, off), 0.24, walk_z + 0.12, 0.42, top_mat=lambda: w.col(0.42, 0.44, 0.45, 0.4), step=13.0)
-    w.steel()
-    for off in (-1.62, 1.62):   # railing top + mid rails (open, not a solid parapet)
-        w.strip(seg, off, 0.09, walk_z + 1.08, step=13.0)
-        w.strip(seg, off, 0.06, walk_z + 0.58, step=13.0)
+    w.deck(seg, 4.4, walk_z, 0.38, top_mat=lambda: w.col(0.16, 0.17, 0.18, 0.35),
+           side_mat=lambda: w.col(0.42, 0.44, 0.45, 0.4), step=13.0)
+    for off in (-2.12, 2.12):   # deep pale edge girders: the lower deck's silhouette from a boat
+        w.deck(offset(seg, off), 0.30, walk_z + 0.10, 0.80, top_mat=lambda: w.col(0.50, 0.52, 0.53, 0.4),
+               side_mat=lambda: w.col(0.50, 0.52, 0.53, 0.4), step=13.0)
+    for off in (-2.16, 2.16):   # solid mesh railing band (hairline rails vanished on phone)
+        w.deck(offset(seg, off), 0.08, walk_z + 1.15, 1.05, top_mat=lambda: w.col(0.28, 0.30, 0.32, 0.5),
+               side_mat=lambda: w.col(0.28, 0.30, 0.32, 0.5), step=13.0)
+    w.col(0.55, 0.56, 0.57, 0.5)
+    for off in (-2.16, 2.16):   # pale handrail cap on top of the band
+        w.strip(seg, off, 0.16, walk_z + 1.18, step=13.0)
     s = math.ceil(s0 / 12.0) * 12.0
     while s < s1:
         p, t, n = at_s(MOVER, s); rot = math.atan2(t[1], t[0])
         # cross beam under the walkway, protruding past both edges
         w.steel_dark()
-        w.beam((p[0] - n[0] * 1.85, p[1] - n[1] * 1.85, walk_z - 0.30),
-               (p[0] + n[0] * 1.85, p[1] + n[1] * 1.85, walk_z - 0.30), 0.26, 0.28)
+        w.beam((p[0] - n[0] * 2.45, p[1] - n[1] * 2.45, walk_z - 0.42),
+               (p[0] + n[0] * 2.45, p[1] + n[1] * 2.45, walk_z - 0.42), 0.34, 0.40)
         for side in (-1, 1):
             # diagonal hanger: guideway edge girder -> walkway edge
             w.steel()
+            w.col(0.42, 0.44, 0.45, 0.5)
             w.beam((p[0] + n[0] * 2.30 * side, p[1] + n[1] * 2.30 * side, mover_z(0) - 1.15),
-                   (p[0] + n[0] * 1.58 * side, p[1] + n[1] * 1.58 * side, walk_z + 0.05), 0.14, 0.14)
+                   (p[0] + n[0] * 2.12 * side, p[1] + n[1] * 2.12 * side, walk_z + 0.05), 0.26, 0.26)
             if not w.lod:   # railing posts
-                px, py = p[0] + n[0] * 1.62 * side, p[1] + n[1] * 1.62 * side
-                w.steel_dark(); w.box(px, py, walk_z + 0.54, 0.06, 0.06, 0.54, rot)
+                px, py = p[0] + n[0] * 2.16 * side, p[1] + n[1] * 2.16 * side
+                w.steel_dark(); w.box(px, py, walk_z + 0.54, 0.09, 0.09, 0.54, rot)
         s += 12.0 if not w.lod else 24.0
     s = math.ceil(s0 / 36.0) * 36.0
     while s < s1:
@@ -1061,7 +1071,8 @@ def people_mover(w, s0, s1, stations=(), vehicle_s=None):
         # with dark gangway gaps, glass band and red skirt, readable from the water
         for k in range(4):
             p, t, n = at_s(MOVER, vehicle_s + (k - 1.5) * 7.4); rot = math.atan2(t[1], t[0])
-            w.col(0.55, 0.56, 0.57, 0.6); w.box(p[0], p[1], mover_z(0) + 1.55, 3.45, 1.65, 1.35, rot)
+            w.col(0.34, 0.045, 0.040, 0.45); w.box(p[0], p[1], mover_z(0) + 1.55, 3.45, 1.65, 1.35, rot)
+            w.white(); w.box(p[0], p[1], mover_z(0) + 2.62, 3.45, 1.66, 0.30, rot)  # white upper band
             w.glass(); w.box(p[0], p[1], mover_z(0) + 2.05, 3.15, 1.68, 0.62, rot)
             w.col(0.34, 0.045, 0.040, 0.4); w.box(p[0], p[1], mover_z(0) + 0.72, 3.50, 1.67, 0.42, rot)
             w.box(p[0], p[1], mover_z(0) + 2.78, 3.50, 1.67, 0.16, rot)   # red roof band
@@ -1100,7 +1111,7 @@ def tronchetto():
                         p, t, n = at_s(TRON_BRIDGE, s + rng.uniform(-6, 6))
                         car(w, p[0] + n[0] * lane, p[1] + n[1] * lane, math.atan2(t[1] * direc, t[0] * direc), zfn(s) + 0.02)
         # --- people mover north half + Tronchetto station
-        people_mover(w, 0, 300, stations=[(26, 'Tronchetto')], vehicle_s=205 if not lod else None)
+        people_mover(w, 0, 300, stations=[(26, 'Tronchetto')], vehicle_s=205)
         # --- parking garage: open decks replacing the generic shed (exclusion zone in landmarks.txt)
         gx, gy, grot = -2239, 952, math.radians(-31)  # map footprint: 140x53 m, corners (-2165,938)..(-2313,966)
         gc, gs = math.cos(grot), math.sin(grot)
@@ -1325,7 +1336,7 @@ def ple_roma():
                 deck_segments(ramp, width, 0, 1.3, zfn=zfn)
         # people mover south half + Marittima / P.le Roma stations + vehicle
         people_mover(w, 285, plen(MOVER), stations=[(360, 'Marittima'), (plen(MOVER) - 30, 'P.le Roma')],
-                     vehicle_s=plen(MOVER) - 78 if not lod else None)
+                     vehicle_s=plen(MOVER) - 78)
         # bus/coach apron (QA3): coaches in painted bays on one aligned grid -- bay lines,
         # bay end bars and a perimeter fence, not a diagonal scatter
         placed = 0
