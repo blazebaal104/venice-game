@@ -622,7 +622,7 @@ object MapLayer {
     private object Satellite {
         private val cache = object : LinkedHashMap<Long, Bitmap>(64, 0.75f, true) {
             override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>): Boolean {
-                if (size > 320) { e.value.recycle(); return true }; return false
+                if (size > 150) { e.value.recycle(); return true }; return false
             }
         }
         private val busy = HashSet<Long>()
@@ -734,6 +734,9 @@ object MapLayer {
             return lit < 6
         }
 
+        /** 16-bit pixels: a 512 px tile is 0.5 MB instead of 1 MB (the phone ran out of memory with ~300 of them) */
+        private fun SAT_OPTS() = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
+
         private fun key(z: Int, tx: Int, ty: Int) = (z.toLong() shl 42) or (tx.toLong() shl 21) or ty.toLong()
 
         private fun fetch(z: Int, tx: Int, ty: Int, done: () -> Unit) {
@@ -751,14 +754,14 @@ object MapLayer {
                     val mk = com.blazebaal.venice.BuildConfig.MAPTILER_KEY
                     if (mk.isNotEmpty() && !mtDead) {
                         val fm = dir?.let { java.io.File(it, "mt_${z}_${tx}_$ty.jpg") }
-                        bmp = if (fm != null && fm.length() > 0) BitmapFactory.decodeFile(fm.path) else null
+                        bmp = if (fm != null && fm.length() > 0) BitmapFactory.decodeFile(fm.path, SAT_OPTS()) else null
                         if (bmp == null) {
                             try {
                                 val c = URL("https://api.maptiler.com/tiles/satellite-v2/$z/$tx/$ty.jpg?key=$mk").openConnection() as HttpURLConnection
                                 c.connectTimeout = 6000; c.readTimeout = 8000
                                 if (c.responseCode == 200) {
                                     val bytes = c.inputStream.use { it.readBytes() }
-                                    bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, SAT_OPTS())
                                     if (bmp != null && fm != null) try { fm.writeBytes(bytes) } catch (_: Exception) {}
                                     mtFails = 0
                                 } else if (c.responseCode == 401 || c.responseCode == 403 || c.responseCode == 429) { if (++mtFails >= 3) mtDead = true }
@@ -768,11 +771,11 @@ object MapLayer {
                     // 1) Italian national orthophotos (Geoportale Nazionale / AGEA): real aerial photos, no clouds
                     if (bmp == null && !pcnDead && com.blazebaal.venice.BuildConfig.MAPTILER_KEY.isEmpty()) {
                         val fp = dir?.let { java.io.File(it, "pcn_${z}_${tx}_$ty.jpg") }
-                        bmp = if (fp != null && fp.length() > 0) BitmapFactory.decodeFile(fp.path) else null
+                        bmp = if (fp != null && fp.length() > 0) BitmapFactory.decodeFile(fp.path, SAT_OPTS()) else null
                         if (bmp == null) {
                             val bytes = pcnTile(z, tx, ty)
                             if (bytes != null) {
-                                bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, SAT_OPTS())
                                 if (bmp != null && fp != null) try { fp.writeBytes(bytes) } catch (_: Exception) {}
                             }
                             if (bmp != null && blank(bmp)) { bmp = null; fp?.delete() }   // outside the survey: white/empty
@@ -782,20 +785,20 @@ object MapLayer {
                     // 2) Esri World Imagery as fallback
                     if (bmp == null) {
                         val f = dir?.let { java.io.File(it, "sat_${z}_${tx}_$ty.jpg") }
-                        bmp = if (f != null && f.length() > 0) BitmapFactory.decodeFile(f.path) else null
+                        bmp = if (f != null && f.length() > 0) BitmapFactory.decodeFile(f.path, SAT_OPTS()) else null
                         if (bmp == null) {
                             val url = URL("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$ty/$tx")
                             val conn = url.openConnection() as HttpURLConnection
                             conn.connectTimeout = 6000; conn.readTimeout = 8000
                             conn.setRequestProperty("User-Agent", "GTACTV/1.0 (Venice boat game; github.com/blazebaal104/venice-game)")
                             val bytes = conn.inputStream.use { it.readBytes() }
-                            bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, SAT_OPTS())
                             if (bmp != null && f != null) try { f.writeBytes(bytes) } catch (_: Exception) {}
                         }
                     }
                     if (bmp != null) { synchronized(cache) { cache[k] = bmp }; dataVersion++ }
                     else synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                     synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
                 } finally {
                     synchronized(cache) { busy.remove(k) }
