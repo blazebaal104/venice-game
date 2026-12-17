@@ -21,7 +21,7 @@ object Palette {
     val WOOD_POLE = floatArrayOf(0.9f, 0.85f, 0.8f, 100f + L.POLE)
     val WOOD_DECK = floatArrayOf(1f, 1f, 1f, 100f + L.PLANKS)
     val IRON = floatArrayOf(0.08f, 0.10f, 0.09f, 0.4f)
-    val LEAF = arrayOf(floatArrayOf(0.20f, 0.32f, 0.13f), floatArrayOf(0.25f, 0.36f, 0.15f), floatArrayOf(0.17f, 0.28f, 0.12f))
+    val LEAF = arrayOf(floatArrayOf(0.13f, 0.21f, 0.085f), floatArrayOf(0.16f, 0.24f, 0.10f), floatArrayOf(0.11f, 0.19f, 0.08f))
     val TRUNK = floatArrayOf(0.30f, 0.24f, 0.18f, 0f)
     val CHIMNEY = arrayOf(floatArrayOf(0.62f, 0.33f, 0.25f), floatArrayOf(0.78f, 0.72f, 0.64f), floatArrayOf(0.70f, 0.45f, 0.33f))
     val ACTV_YELLOW = floatArrayOf(0.95f, 0.75f, 0.10f, 0.2f)
@@ -122,18 +122,18 @@ class CityMesher {
     }
 
     // ------------------------------------------------------------------ style
-    private fun styleFor(b: BuildingData, longest: Float, waterFront: Boolean, ind: Int = 0, area: Float = 0f): Style {
+    private fun styleFor(b: BuildingData, longest: Float, waterFront: Boolean, ind: Int = 0, area: Float = 0f, cx: Float = 0f, cy: Float = 0f): Style {
         val s = b.seed
         if (ind != 0) {
             // west industrial quarter: cladding, strip windows, roller doors, open parking decks.
             // groundH/floorH/winW/winH are read by the industrial branch of the facade shader.
-            val variant = when {
-                ind == WestOverlay.B_SLAB && area > 2500f && b.height > 13f -> 5 + (rnd(s, 31) * 2).toInt()  // Questura-like: brick, red roof
-                else -> (rnd(s, 31) * 5).toInt().coerceAtMost(4)
-            }
+            // the Questura only (courtyard block at -1740,709): brick, punched windows, red pitched
+            // roofs round the courtyard. Other big slabs keep the modern cladding variants.
+            val questura = ind == WestOverlay.B_SLAB && hypot(cx + 1740f, cy - 709f) < 95f
+            val variant = if (questura) 5 else (rnd(s, 31) * 5).toInt().coerceAtMost(4)
             return when (ind) {
                 WestOverlay.B_TERMINAL -> Style(12, 4.6f, 3.6f, false, 0, 0, 3, 3.0f, 1.6f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
-                WestOverlay.B_SLAB -> Style(13, 3.6f, 3.1f, false, 0, 0, 3, 1.8f, 1.5f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
+                WestOverlay.B_SLAB -> Style(13, 3.6f, 3.1f, false, 0, 0, 3, 1.8f, 1.5f, 0, 0, false, if (questura) 0 else 2, if (questura) 0.42f else 0f, 0f, 0f, ind, variant)
                 WestOverlay.B_DECK -> Style(14, 3.0f, 3.0f, false, 0, 0, 3, 2.4f, 1.2f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
                 WestOverlay.B_STATION -> Style(15, 5.5f, 3.6f, false, 0, 0, 3, 3.0f, 1.6f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
                 else -> Style(11, 3.2f, 3.4f, false, 0, 0, 3, 2.4f, 1.1f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
@@ -198,7 +198,7 @@ class CityMesher {
         for (i in 0 until n0) { val j = (i + 1) % n0; area2 += b.xy[i * 2] * b.xy[j * 2 + 1] - b.xy[j * 2] * b.xy[i * 2 + 1]; ccx += b.xy[i * 2]; ccy += b.xy[i * 2 + 1] }
         val area = abs(area2) / 2; val wcx = t.ox + ccx / max(n0, 1); val wcy = t.oy + ccy / max(n0, 1)
         val ind = if (b.kind == 6) 0 else WestOverlay.classify(wcx, wcy, area, b.height)
-        val st = styleFor(b, longest, waterFront, ind, area)
+        val st = styleFor(b, longest, waterFront, ind, area, wcx, wcy)
         // the main facade (polifora + balconies) of a palazzo: its longest canal front, else its longest street front
         var main = -1; var mainLen = 0f
         if (st.type in 1..3) for (i in 0 until n0) {
@@ -430,17 +430,17 @@ class CityMesher {
             if (bay.ground == 6) {
                 // dock canopy on brackets over the roller door, bollards either side
                 val hw = min(bay.w / 2 - 0.4f, 2.6f); val zt = Z.GROUND + 4.1f
-                det.color(0.42f, 0.45f, 0.47f, 0.45f)
+                det.color(0.20f, 0.22f, 0.24f, 0.45f)
                 det.quad(Vec3(wx(bay.c - hw, 0.05f), wy(bay.c - hw, 0.05f), zt), Vec3(wx(bay.c + hw, 0.05f), wy(bay.c + hw, 0.05f), zt),
                     Vec3(wx(bay.c + hw, 1.7f), wy(bay.c + hw, 1.7f), zt - 0.35f), Vec3(wx(bay.c - hw, 1.7f), wy(bay.c - hw, 1.7f), zt - 0.35f))
                 for (side in intArrayOf(-1, 1)) {
-                    det.color(0.85f, 0.65f, 0.10f, 0.3f)
+                    det.color(0.42f, 0.28f, 0.035f, 0.3f)
                     det.frustum(wx(bay.c + side * (hw - 0.2f), 0.55f), wy(bay.c + side * (hw - 0.2f), 0.55f), Z.GROUND, 0.09f, 0.09f, 0.85f, 6)
                 }
             }
             if (bay.ground == 7 && (st.ind == WestOverlay.B_SLAB || st.ind == WestOverlay.B_STATION || st.ind == WestOverlay.B_TERMINAL)) {
                 val hw = min(bay.w / 2 + 0.6f, 3.2f); val zt = Z.GROUND + 3.4f
-                det.color(0.30f, 0.33f, 0.36f, 0.5f)
+                det.color(0.14f, 0.16f, 0.18f, 0.5f)
                 det.box(wx(bay.c, 0.95f), wy(bay.c, 0.95f), zt, hw, 0.95f, 0.07f, rot)
                 for (side in intArrayOf(-1, 1)) det.frustum(wx(bay.c + side * (hw - 0.25f), 1.75f), wy(bay.c + side * (hw - 0.25f), 1.75f), Z.GROUND, 0.06f, 0.06f, 3.4f, 6)
             }
@@ -448,19 +448,19 @@ class CityMesher {
         if (st.ind == WestOverlay.B_DECK && len > 18f) {
             // the blue P sign on the longest fronts
             val u = len / 2; val zt = top - 1.6f
-            det.color(0.05f, 0.25f, 0.75f, 0.25f)
+            det.color(0.020f, 0.10f, 0.42f, 0.25f)
             det.box(wx(u, 0.18f), wy(u, 0.18f), zt, 1.15f, 0.10f, 1.15f, rot)
-            det.color(0.95f, 0.95f, 0.95f, 0.1f)
+            det.color(0.62f, 0.62f, 0.60f, 0.1f)
             det.box(wx(u - 0.28f, 0.30f), wy(u - 0.28f, 0.30f), zt, 0.13f, 0.03f, 0.72f, rot)          // P stem
             det.box(wx(u + 0.08f, 0.30f), wy(u + 0.08f, 0.30f), zt + 0.42f, 0.42f, 0.03f, 0.30f, rot) // P bowl
         }
         if (st.ind == WestOverlay.B_TERMINAL && len > 25f) {
             // continuous passenger canopy along the long terminal fronts
             val zt = Z.GROUND + 4.4f
-            det.color(0.78f, 0.80f, 0.82f, 0.4f)
+            det.color(0.34f, 0.36f, 0.38f, 0.4f)
             det.box(wx(len / 2, 1.15f), wy(len / 2, 1.15f), zt, len / 2 - 1f, 1.15f, 0.08f, rot)
             var u = 4f
-            while (u < len - 3f) { det.color(0.40f, 0.43f, 0.45f, 0.5f); det.frustum(wx(u, 2.1f), wy(u, 2.1f), Z.GROUND, 0.07f, 0.07f, 4.4f, 6); u += 9f }
+            while (u < len - 3f) { det.color(0.18f, 0.20f, 0.22f, 0.5f); det.frustum(wx(u, 2.1f), wy(u, 2.1f), Z.GROUND, 0.07f, 0.07f, 4.4f, 6); u += 9f }
         }
     }
 
@@ -501,8 +501,8 @@ class CityMesher {
                 val saved = gen; gen = veg
                 for (side in intArrayOf(-1, 1)) {
                     val u = bay.c + side * (min(bay.w, 1.6f) / 2 + 0.3f)
-                    gen.color(0.50f, 0.28f, 0.18f, 0.05f); gen.frustum(wx(u, 0.35f), wy(u, 0.35f), Z.GROUND, 0.2f, 0.26f, 0.5f, 6)
-                    gen.color(0.18f, 0.34f + rnd(es, 14) * 0.08f, 0.13f, 0f)
+                    gen.color(0.16f, 0.075f, 0.045f, 0.05f); gen.frustum(wx(u, 0.35f), wy(u, 0.35f), Z.GROUND, 0.2f, 0.26f, 0.5f, 6)
+                    gen.color(0.045f, 0.10f + rnd(es, 14) * 0.03f, 0.035f, 0f)
                     gen.frustum(wx(u, 0.35f), wy(u, 0.35f), Z.GROUND + 0.5f, 0.32f, 0.12f, 0.9f + rnd(es + bay.jseed, 15) * 0.6f, 7)
                 }
                 gen = saved
@@ -515,7 +515,7 @@ class CityMesher {
                     val u = bay.c + (rnd(es + k, 18) - 0.5f) * bay.w * 0.9f
                     val z0 = Z.GROUND + rnd(es + k, 19) * hgt * 0.7f
                     val sz = 0.5f + rnd(es + k, 20) * 0.7f
-                    gen.color(0.16f + rnd(es + k, 21) * 0.06f, 0.30f + rnd(es + k, 22) * 0.1f, 0.12f, 0.05f)
+                    gen.color(0.035f + rnd(es + k, 21) * 0.02f, 0.085f + rnd(es + k, 22) * 0.035f, 0.030f, 0.05f)
                     gen.quad(Vec3(wx(u - sz, 0.06f), wy(u - sz, 0.06f), z0), Vec3(wx(u + sz, 0.06f), wy(u + sz, 0.06f), z0),
                         Vec3(wx(u + sz * 0.7f, 0.1f), wy(u + sz * 0.7f, 0.1f), z0 + sz * 1.6f), Vec3(wx(u - sz * 0.7f, 0.1f), wy(u - sz * 0.7f, 0.1f), z0 + sz * 1.6f))
                 }
@@ -767,7 +767,7 @@ class CityMesher {
         }
         val ex = cos(ang); val ey = sin(ang)
         val A = hA; val B = hB
-        val type = if (st.ind != 0 || b.height < 5f) 2 else st.roof
+        val type = if ((st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant >= 5)) || b.height < 5f) 2 else st.roof
         if (st.ind != 0) fac.style(-st.ind - st.variant * 0.1f, 0f, 0f, 0f)   // flat industrial roof (facade shader)
         val s = st.slope
         val cap = if (type == 2) 0f else min(B, 3.0f / s)
@@ -942,12 +942,12 @@ class CityMesher {
             val y = minY + (0.12f + 0.76f * rnd(b.seed, 340 + k)) * (maxY - minY)
             if (!inside(x, y)) continue
             if (rnd(b.seed, 380 + k) < 0.65f) {
-                gen.color(0.62f, 0.64f, 0.66f, 0.4f)
+                gen.color(0.30f, 0.31f, 0.33f, 0.4f)
                 gen.box(x, y, top + 0.55f, 1.1f + rnd(b.seed, 390 + k) * 1.4f, 0.8f, 0.55f, rnd(b.seed, 395 + k) * 1.57f)
-                gen.color(0.30f, 0.32f, 0.34f, 0.4f)
+                gen.color(0.14f, 0.15f, 0.16f, 0.4f)
                 gen.frustum(x, y, top + 1.1f, 0.32f, 0.32f, 0.25f, 8)
             } else {
-                gen.color(0.55f, 0.57f, 0.59f, 0.45f)
+                gen.color(0.28f, 0.29f, 0.30f, 0.45f)
                 gen.frustum(x, y, top, 0.22f, 0.18f, 1.5f, 7)
                 gen.frustum(x, y, top + 1.5f, 0.42f, 0.10f, 0.35f, 7)
             }
@@ -965,11 +965,15 @@ class CityMesher {
             val rows = ((min(maxX - minX, maxY - minY)) / 16f).toInt().coerceIn(1, 4)
             for (r in 0 until rows) {
                 val off = (r - (rows - 1) / 2f) * 13f
-                val x = cx - sa * off; val y = cy + ca * off
-                val half = min(best * 0.34f, 55f)
-                if (!inside(x, y) || !inside(x + ca * half, y + sa * half) || !inside(x - ca * half, y - sa * half)) continue
-                gen.color(0.50f, 0.62f, 0.70f, 0.85f)
-                gen.box(x, y, top + 0.30f, half, 1.1f, 0.30f, ang)
+                var u = -best / 2 + 10f
+                while (u < best / 2 - 9f) {
+                    val x = cx + ca * u - sa * off; val y = cy + sa * u + ca * off
+                    if (inside(x, y) && inside(x + ca * 5f, y + sa * 5f) && inside(x - ca * 5f, y - sa * 5f)) {
+                        gen.color(0.16f, 0.22f, 0.27f, 0.7f)
+                        gen.box(x, y, top + 0.28f, 5f, 1.05f, 0.28f, ang)
+                    }
+                    u += 17f
+                }
             }
         }
         if (st.ind == WestOverlay.B_DECK || st.ind == WestOverlay.B_TERMINAL) {
@@ -993,26 +997,27 @@ class CityMesher {
                     fun corner(du: Float, dv: Float) = inside(gx + ca * du - sa * dv, gy + sa * du + ca * dv)
                     if (corner(3.2f, 2.2f) && corner(-3.2f, 2.2f) && corner(3.2f, -2.2f) && corner(-3.2f, -2.2f)) {
                         val seed = b.seed + (u * 7f).toInt() * 31 + (v * 11f).toInt()
-                        if (st.ind == WestOverlay.B_DECK && rnd(seed, 1) < 0.45f) {
+                        if (st.ind == WestOverlay.B_DECK && rnd(seed, 1) < 0.82f) {
                             // a parked car on the roof deck, nose-in to the row
-                            val cols = arrayOf(floatArrayOf(0.42f,0.43f,0.45f), floatArrayOf(0.045f,0.05f,0.065f),
-                                               floatArrayOf(0.26f,0.04f,0.04f), floatArrayOf(0.045f,0.10f,0.24f), floatArrayOf(0.55f,0.55f,0.53f))
+                            val cols = arrayOf(floatArrayOf(0.52f,0.52f,0.51f), floatArrayOf(0.34f,0.35f,0.37f),
+                                               floatArrayOf(0.035f,0.038f,0.045f), floatArrayOf(0.16f,0.028f,0.025f),
+                                               floatArrayOf(0.020f,0.045f,0.13f), floatArrayOf(0.20f,0.21f,0.23f))
                             val c = cols[(rnd(seed, 2) * cols.size).toInt().coerceAtMost(cols.size - 1)]
                             val rot = ang + PI.toFloat() / 2
                             gen.color(0.04f, 0.04f, 0.04f, 0f); gen.box(gx, gy, top + 0.05f, 2.25f, 0.98f, 0.05f, rot)
                             gen.color(c[0], c[1], c[2], 0.55f); gen.box(gx, gy, top + 0.42f, 2.15f, 0.88f, 0.30f, rot)
-                            gen.color(0.10f, 0.14f, 0.18f, 0.8f); gen.box(gx, gy, top + 0.92f, 1.05f, 0.78f, 0.24f, rot)
+                            gen.color(0.012f, 0.025f, 0.040f, 0.8f); gen.box(gx, gy, top + 0.92f, 1.05f, 0.78f, 0.24f, rot)
                             count++
-                        } else if (rnd(seed, 3) < 0.62f) {
+                        } else if (rnd(seed, 3) < if (st.ind == WestOverlay.B_TERMINAL) 0.42f else 0.30f) {
                             // one rectangular panel table per bay, tilted across the row, dark blue-grey
-                            gen.color(0.16f, 0.17f, 0.18f, 0.4f)
+                            gen.color(0.07f, 0.075f, 0.08f, 0.4f)
                             for (du in floatArrayOf(-2.4f, 2.4f)) for (dv in floatArrayOf(-1.1f, 1.1f)) {
                                 val px = gx + ca * du - sa * dv; val py = gy + sa * du + ca * dv
                                 gen.frustum(px, py, top, 0.06f, 0.06f, if (dv < 0) 1.05f else 1.65f, 5)
                             }
                             fun pt(du: Float, dv: Float, z: Float) =
                                 Vec3(gx + ca * du - sa * dv, gy + sa * du + ca * dv, z)
-                            gen.color(0.030f, 0.045f, 0.075f, 0.5f)
+                            gen.color(0.014f, 0.024f, 0.042f, 0.45f)
                             gen.quad(pt(-2.9f, -1.35f, top + 1.08f), pt(2.9f, -1.35f, top + 1.08f),
                                      pt(2.9f, 1.35f, top + 1.68f), pt(-2.9f, 1.35f, top + 1.68f))
                             gen.color(0.10f, 0.11f, 0.12f, 0.4f)   // frame lip on the low edge
@@ -1069,7 +1074,7 @@ class CityMesher {
     private fun cornice(b: BuildingData, start: Int, n: Int, top: Float, seed01: Float, st: Style?) {
         if (st != null && st.ind != 0) {
             // flat-roof parapet: a plain upstand band round the edge, no stone cornice
-            val tint = when (st.ind) { WestOverlay.B_DECK -> 0.88f; WestOverlay.B_SLAB -> 0.80f; else -> 0.72f }
+            val tint = when (st.ind) { WestOverlay.B_DECK -> 0.62f; WestOverlay.B_SLAB -> 0.58f; else -> 0.52f }
             gen.mat(L.ISTRIAN_WORN, tint, tint, tint * 0.98f)
             for (i in 0 until n) {
                 val j = (i + 1) % n
@@ -1163,7 +1168,7 @@ class CityMesher {
     // ------------------------------------------------------------------ piers / docks
     private fun linePier(p: LineData) {
         val n = p.xy.size / 2
-        val hw = (p.width / 2).coerceIn(0.6f, 4f)
+        val hw = (p.width / 2).coerceIn(0.95f, 4f)
         val z = 0.85f
         for (i in 0 until n - 1) {
             val ax = p.xy[i * 2]; val ay = p.xy[i * 2 + 1]; val bx = p.xy[i * 2 + 2]; val by = p.xy[i * 2 + 3]
@@ -1172,8 +1177,8 @@ class CityMesher {
             gen.mat(L.PLANKS, 0.85f, 0.78f, 0.70f)
             gen.quad(Vec3(ax - nx * hw, ay - ny * hw, z), Vec3(bx - nx * hw, by - ny * hw, z), Vec3(bx + nx * hw, by + ny * hw, z), Vec3(ax + nx * hw, ay + ny * hw, z))
             gen.color(Palette.WOOD_DARK)
-            gen.quad(Vec3(ax - nx * hw, ay - ny * hw, z - 0.2f), Vec3(bx - nx * hw, by - ny * hw, z - 0.2f), Vec3(bx - nx * hw, by - ny * hw, z), Vec3(ax - nx * hw, ay - ny * hw, z))
-            gen.quad(Vec3(bx + nx * hw, by + ny * hw, z - 0.2f), Vec3(ax + nx * hw, ay + ny * hw, z - 0.2f), Vec3(ax + nx * hw, ay + ny * hw, z), Vec3(bx + nx * hw, by + ny * hw, z))
+            gen.quad(Vec3(ax - nx * hw, ay - ny * hw, -0.25f), Vec3(bx - nx * hw, by - ny * hw, -0.25f), Vec3(bx - nx * hw, by - ny * hw, z), Vec3(ax - nx * hw, ay - ny * hw, z))
+            gen.quad(Vec3(bx + nx * hw, by + ny * hw, -0.25f), Vec3(ax + nx * hw, ay + ny * hw, -0.25f), Vec3(ax + nx * hw, ay + ny * hw, z), Vec3(bx + nx * hw, by + ny * hw, z))
             val posts = max(1, (len / 2.4f).toInt())
             for (k in 0..posts) {
                 val f = k.toFloat() / posts
@@ -1200,8 +1205,23 @@ class CityMesher {
             gen.tri(p.xy[a * 2], p.xy[a * 2 + 1], z, bx, by, z, cx, cy, z)
         }
         val n = p.xy.size / 2
+        gen.color(Palette.WOOD_DARK)
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val ax = p.xy[i * 2]; val ay = p.xy[i * 2 + 1]; val bx = p.xy[j * 2]; val by = p.xy[j * 2 + 1]
+            gen.quad(Vec3(ax, ay, -0.25f), Vec3(bx, by, -0.25f), Vec3(bx, by, z), Vec3(ax, ay, z))
+            gen.quad(Vec3(bx, by, -0.25f), Vec3(ax, ay, -0.25f), Vec3(ax, ay, z), Vec3(bx, by, z))
+        }
         gen.color(Palette.WOOD_POLE)
-        for (i in 0 until n) gen.frustum(p.xy[i * 2], p.xy[i * 2 + 1], Z.WALL_BOTTOM, 0.12f, 0.11f, 1.3f - Z.WALL_BOTTOM, 6)
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val ax = p.xy[i * 2]; val ay = p.xy[i * 2 + 1]; val bx = p.xy[j * 2]; val by = p.xy[j * 2 + 1]
+            val len = hypot(bx - ax, by - ay); val posts = max(1, (len / 3.2f).toInt())
+            for (k in 0 until posts) {
+                val f = k.toFloat() / posts
+                gen.frustum(ax + (bx - ax) * f, ay + (by - ay) * f, Z.WALL_BOTTOM, 0.13f, 0.12f, 1.45f - Z.WALL_BOTTOM, 6)
+            }
+        }
     }
 
     // ------------------------------------------------------------------ trees
@@ -1286,7 +1306,7 @@ class CityMesher {
                     gen.frustum(tx, ty, tz, 0.16f, 0.08f, h * 0.14f, 5, cos(a) * crown * 0.35f / (h * 0.14f), sin(a) * crown * 0.35f / (h * 0.14f))
                 }
                 val c = floatArrayOf(0.13f, 0.21f, 0.09f)
-                gen.mat(L.GRASS, c[0] * 2.3f, c[1] * 2.1f, c[2] * 2.3f)
+                gen.mat(L.GRASS, c[0] * 1.5f, c[1] * 1.4f, c[2] * 1.5f)
                 gen.blob(tx, ty, gz + h * 0.93f, crown * 0.55f, 0.42f, s)
                 val nb = 6 + (r(5) * 3).toInt()
                 for (k in 0 until nb) {
@@ -1300,7 +1320,7 @@ class CityMesher {
                 gen.color(0.36f, 0.30f, 0.24f, 0f)
                 gen.frustum(x, y, gz, 0.13f, 0.09f, h * 0.55f, 6)
                 val c = Palette.LEAF[(r(2) * 3).toInt().coerceAtMost(2)]
-                gen.mat(L.GRASS, c[0] * 2.2f, c[1] * 2.0f, c[2] * 2.2f)
+                gen.mat(L.GRASS, c[0] * 1.45f, c[1] * 1.35f, c[2] * 1.45f)
                 gen.blob(x, y, gz + h * 0.72f, 1.3f + r(3) * 0.6f, 0.9f, s)
                 gen.blob(x + 0.6f, y + 0.3f, gz + h * 0.62f, 1.0f, 0.85f, s + 1)
             }
@@ -1312,7 +1332,7 @@ class CityMesher {
                 for (k in 0 until 2) { val a = r(10 + k) * 6.283f; gen.frustum(x, y, gz + h * 0.42f, 0.16f, 0.09f, h * 0.25f, 5, cos(a) * 0.5f, sin(a) * 0.5f) }
                 val c = Palette.LEAF[(r(2) * 3).toInt().coerceAtMost(2)]
                 val crown = 2.6f + r(4) * 1.6f
-                gen.mat(L.GRASS, c[0] * 2.4f, c[1] * 2.2f, c[2] * 2.3f)
+                gen.mat(L.GRASS, c[0] * 1.55f, c[1] * 1.45f, c[2] * 1.5f)
                 gen.blob(x, y, gz + h * 0.74f, crown, 0.85f, s)
                 for (k in 0 until 5) {
                     val a = k * 1.257f + r(20 + k) * 0.5f; val d = crown * 0.6f

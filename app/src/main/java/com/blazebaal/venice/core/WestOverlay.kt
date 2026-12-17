@@ -56,23 +56,28 @@ object WestOverlay {
     // coach / container placements). Inside these the hero mesh already has the cars, bay lines
     // and masts, so the overlay must not scatter a second set through them.
     private val HERO_LOTS = arrayOf(
-        floatArrayOf(-2380f, 862f, -14f, 64f, 16f),   // Tronchetto south surface lot
-        floatArrayOf(-2165f, 888f, -30f, 32f, 13f),   // Tronchetto east lot
-        floatArrayOf(-2610f, 930f, 55f, 35f, 13f),    // Tronchetto west lot
+        floatArrayOf(-2355f, 892f, -10f, 62f, 16f),   // Tronchetto south surface lot
+        floatArrayOf(-2595f, 795f, 12f, 42f, 16f),    // Tronchetto south-west arm lot
+        floatArrayOf(-2165f, 888f, -30f, 34f, 16f),   // Tronchetto east lot
+        floatArrayOf(-2610f, 935f, 55f, 37f, 16f),    // Tronchetto west lot
+        floatArrayOf(-2455f, 1030f, -25f, 40f, 13f),  // Tronchetto north apron rows
         floatArrayOf(-2239f, 952f, -31f, 78f, 32f),   // Tronchetto garage (also a landmarks.txt exclusion)
-        floatArrayOf(-2607f, 976f, 103f, 40f, 8f),    // Tronchetto west-quay containers + crane
+        floatArrayOf(-2635f, 1005f, 103f, 24f, 16f),  // Tronchetto west-quay container stack
         floatArrayOf(-1880f, 611f, 0f, 42f, 26f),     // P.le Roma coach apron
-        floatArrayOf(-1888f, 545f, 8f, 43f, 13f),     // P.le Roma south car rows
-        floatArrayOf(-1888f, 700f, 82f, 27f, 10f),    // P.le Roma north car rows
-        floatArrayOf(-2305f, 380f, 56f, 48f, 13f),    // cruise east-apron car rows
-        floatArrayOf(-2380f, 220f, 56f, 38f, 13f),    // cruise south car rows
-        floatArrayOf(-2185f, 605f, 56f, 38f, 13f),    // Marittima car rows
-        floatArrayOf(-2230f, 494f, 56f, 38f, 10f),    // cruise coach line
-        floatArrayOf(-2258f, 270f, 56f, 62f, 9f))     // cruise basin-quay containers
+        floatArrayOf(-1888f, 545f, 8f, 50f, 16f),     // P.le Roma south car rows
+        floatArrayOf(-1888f, 700f, 82f, 32f, 13f),    // P.le Roma north car rows
+        floatArrayOf(-1965f, 610f, 80f, 28f, 13f),    // P.le Roma west car rows
+        floatArrayOf(-2305f, 380f, 56f, 55f, 16f),    // cruise east-apron car rows
+        floatArrayOf(-2380f, 220f, 56f, 45f, 16f),    // cruise south car rows
+        floatArrayOf(-2185f, 605f, 56f, 45f, 16f),    // Marittima car rows
+        floatArrayOf(-2065f, 330f, 56f, 37f, 13f),    // Santa Marta car rows
+        floatArrayOf(-2230f, 494f, 56f, 38f, 12f),    // cruise coach rows
+        floatArrayOf(-2490f, 150f, 56f, 24f, 16f),    // cruise container stack yard
+        floatArrayOf(-2435f, 295f, 56f, 18f, 14f))    // cruise container stack yard
     /** the hero chunks' hand-placed lighting masts; no second grid mast within 20 m of one */
     private val HERO_MASTS = arrayOf(
-        floatArrayOf(-2450f, 880f), floatArrayOf(-2320f, 845f), floatArrayOf(-2200f, 870f),
-        floatArrayOf(-2560f, 990f), floatArrayOf(-2420f, 1020f), floatArrayOf(-1875f, 640f),
+        floatArrayOf(-2450f, 895f), floatArrayOf(-2320f, 885f), floatArrayOf(-2200f, 870f),
+        floatArrayOf(-2560f, 990f), floatArrayOf(-2420f, 1020f), floatArrayOf(-2620f, 820f), floatArrayOf(-1875f, 640f),
         floatArrayOf(-1800f, 600f), floatArrayOf(-1735f, 620f), floatArrayOf(-1895f, 745f),
         floatArrayOf(-2285f, 360f), floatArrayOf(-2205f, 520f), floatArrayOf(-2360f, 235f),
         floatArrayOf(-2135f, 635f), floatArrayOf(-2405f, 145f))
@@ -228,10 +233,12 @@ object WestOverlay {
         ribbon(g, ax + nx * off, ay + ny * off, bx + nx * off, by + ny * off, hw, z)
     }
 
+    // linear colours weighted like a real car park: mostly white/silver/grey/black, muted colour cars
     private val CAR_COLS = arrayOf(
-        floatArrayOf(0.42f,0.43f,0.45f), floatArrayOf(0.035f,0.04f,0.055f), floatArrayOf(0.28f,0.035f,0.035f),
-        floatArrayOf(0.035f,0.09f,0.24f), floatArrayOf(0.55f,0.55f,0.53f), floatArrayOf(0.10f,0.13f,0.15f),
-        floatArrayOf(0.22f,0.26f,0.30f), floatArrayOf(0.03f,0.14f,0.12f), floatArrayOf(0.36f,0.19f,0.05f))
+        floatArrayOf(0.52f,0.52f,0.51f), floatArrayOf(0.52f,0.52f,0.51f), floatArrayOf(0.34f,0.35f,0.37f),
+        floatArrayOf(0.34f,0.35f,0.37f), floatArrayOf(0.20f,0.21f,0.23f), floatArrayOf(0.035f,0.038f,0.045f),
+        floatArrayOf(0.10f,0.11f,0.13f), floatArrayOf(0.16f,0.028f,0.025f), floatArrayOf(0.020f,0.045f,0.13f),
+        floatArrayOf(0.030f,0.085f,0.11f), floatArrayOf(0.15f,0.085f,0.030f), floatArrayOf(0.045f,0.095f,0.045f))
     private fun car(g: MeshBuilder, x: Float, y: Float, rot: Float, seed: Int) {
         val c = CAR_COLS[(rnd(seed, 1) * CAR_COLS.size).toInt().coerceAtMost(CAR_COLS.size - 1)]
         g.color(0.05f, 0.05f, 0.05f, 0f); g.box(x, y, Z.GROUND + 0.06f, 2.2f, 0.95f, 0.06f, rot)          // shadow / tyres
@@ -239,13 +246,13 @@ object WestOverlay {
         g.color(0.025f, 0.04f, 0.06f, 0.7f); g.box(x - cos(rot) * 0.15f, y - sin(rot) * 0.15f, Z.GROUND + 0.92f, 1.05f, 0.78f, 0.24f, rot) // glasshouse
     }
     private fun bus(g: MeshBuilder, x: Float, y: Float, rot: Float, seed: Int) {
-        val cols = arrayOf(floatArrayOf(0.58f,0.58f,0.56f), floatArrayOf(0.04f,0.14f,0.32f),
-                           floatArrayOf(0.02f,0.20f,0.20f), floatArrayOf(0.38f,0.08f,0.06f))
+        val cols = arrayOf(floatArrayOf(0.48f,0.48f,0.47f), floatArrayOf(0.020f,0.055f,0.16f),
+                           floatArrayOf(0.015f,0.11f,0.09f), floatArrayOf(0.17f,0.035f,0.028f), floatArrayOf(0.52f,0.52f,0.51f))
         val c = cols[(rnd(seed, 2) * cols.size).toInt().coerceAtMost(cols.size - 1)]
         g.color(0.05f, 0.05f, 0.05f, 0f); g.box(x, y, Z.GROUND + 0.10f, 5.6f, 1.32f, 0.10f, rot)
         g.color(c[0], c[1], c[2], 0.35f); g.box(x, y, Z.GROUND + 1.45f, 5.5f, 1.27f, 1.25f, rot)
         g.color(0.08f, 0.12f, 0.16f, 0.8f); g.box(x, y, Z.GROUND + 2.05f, 5.52f, 1.29f, 0.42f, rot)        // window band
-        g.color(0.92f, 0.92f, 0.90f, 0.2f); g.box(x, y, Z.GROUND + 2.78f, 5.3f, 1.18f, 0.09f, rot)         // roof
+        g.color(0.55f, 0.55f, 0.53f, 0.2f); g.box(x, y, Z.GROUND + 2.78f, 5.3f, 1.18f, 0.09f, rot)         // roof
     }
 
     /**
@@ -369,8 +376,8 @@ object WestOverlay {
                     val lx = wx - ox; val ly = wy - oy
                     if (lx in 2f..254f && ly in 2f..254f && inPoly(p.xy, wx, wy) && clsAt(lx, ly) == CLS_PARKING && !occupied(lx, ly) && !inHeroLot(wx, wy)) {
                         val seed = (wx * 13.7f + wy * 7.1f).toInt()
-                        if (busPark && buses < 20 && rnd(seed, 5) < 0.5f) { bus(gen, lx, ly, ang, seed); buses++ }
-                        else if (!busPark && cars < 260 && rnd(seed, 5) < 0.55f) { car(gen, lx, ly, ang + PI.toFloat() / 2, seed); cars++ }
+                        if (busPark && buses < 26 && rnd(seed, 5) < 0.78f) { bus(gen, lx, ly, ang, seed); buses++ }
+                        else if (!busPark && cars < 320 && rnd(seed, 5) < 0.88f) { car(gen, lx, ly, ang + PI.toFloat() / 2, seed); cars++ }
                         // stall divider line
                         det.color(0.85f, 0.85f, 0.82f, 0.05f)
                         val du = if (busPark) 6f else 2.5f
@@ -397,17 +404,18 @@ object WestOverlay {
             }
         }
         // ---- containers on the port aprons (hand clusters from the satellite refs)
+        // stack yards only, clear of the parking rows (QA round 1 / Bhoom: no container
+        // line crossing parking); the hero chunks own the other yards (HERO_LOTS)
         val clusters = arrayOf(
-            floatArrayOf(-2620f, 150f, 0.62f), floatArrayOf(-2560f, 205f, 0.62f), floatArrayOf(-2310f, 455f, 0.62f),
-            floatArrayOf(-2140f, 590f, 0.62f), floatArrayOf(-2780f, 720f, 0.62f), floatArrayOf(-2050f, 820f, 0.1f))
+            floatArrayOf(-2560f, 205f, 0.98f), floatArrayOf(-2700f, 760f, 0.21f))
         // weathered freight colours, dark enough not to read pastel in linear light
-        val contCols = arrayOf(floatArrayOf(0.17f,0.05f,0.035f), floatArrayOf(0.035f,0.075f,0.14f),
-                               floatArrayOf(0.045f,0.12f,0.075f), floatArrayOf(0.19f,0.11f,0.04f), floatArrayOf(0.14f,0.15f,0.16f))
+        val contCols = arrayOf(floatArrayOf(0.13f,0.035f,0.022f), floatArrayOf(0.025f,0.060f,0.13f),
+                               floatArrayOf(0.030f,0.095f,0.055f), floatArrayOf(0.16f,0.085f,0.028f), floatArrayOf(0.11f,0.12f,0.13f))
         for ((ci, cl) in clusters.withIndex()) {
             if (cl[0] < ox - 60 || cl[0] > ox + 316 || cl[1] < oy - 60 || cl[1] > oy + 316) continue
             for (r in 0 until 3) for (k in 0 until 5) {
                 val seed = ci * 100 + r * 17 + k * 31
-                if (rnd(seed, 1) < 0.3f) continue
+                if (rnd(seed, 1) < 0.12f) continue
                 val wx = cl[0] + cos(cl[2]) * (k - 2) * 13f - sin(cl[2]) * r * 3.2f
                 val wy = cl[1] + sin(cl[2]) * (k - 2) * 13f + cos(cl[2]) * r * 3.2f
                 val lx = wx - ox; val ly = wy - oy
@@ -449,10 +457,15 @@ object WestOverlay {
                 val lx = wx - ox; val ly = wy - oy
                 if (lx !in 1f..255f || ly !in 1f..255f || t.solidAt(lx, ly) < 0.6f || occupied(lx, ly) || inHeroLot(wx, wy)) continue
                 val seed = (wx * 3.1f + wy).toInt()
-                veg.color(0.38f, 0.32f, 0.26f, 0f); veg.frustum(lx, ly, Z.GROUND, 0.16f, 0.11f, 3.2f, 6)
-                veg.mat(L.GRASS, 0.45f, 0.62f, 0.30f)
-                veg.blob(lx, ly, Z.GROUND + 4.6f, 2.1f + rnd(seed, 1) * 0.7f, 0.85f, seed)
-                veg.blob(lx + 0.8f, ly + 0.4f, Z.GROUND + 3.9f, 1.4f, 0.8f, seed + 1)
+                // quay plane tree: thicker trunk, forked limbs, wide multi-clump crown (not a lollipop)
+                veg.color(0.16f, 0.13f, 0.10f, 0f); veg.frustum(lx, ly, Z.GROUND, 0.24f, 0.15f, 3.4f, 7)
+                veg.frustum(lx, ly, Z.GROUND + 3.0f, 0.11f, 0.06f, 1.6f, 5, 0.45f, 0.2f)
+                veg.frustum(lx, ly, Z.GROUND + 3.0f, 0.11f, 0.06f, 1.6f, 5, -0.4f, -0.25f)
+                veg.mat(L.GRASS, 0.30f, 0.42f, 0.20f)
+                veg.blob(lx, ly, Z.GROUND + 5.2f, 2.3f + rnd(seed, 1) * 0.7f, 0.78f, seed)
+                veg.blob(lx + 1.5f, ly + 0.7f, Z.GROUND + 4.4f, 1.6f, 0.75f, seed + 1)
+                veg.blob(lx - 1.4f, ly - 0.6f, Z.GROUND + 4.6f, 1.5f, 0.75f, seed + 2)
+                veg.blob(lx + 0.3f, ly - 1.3f, Z.GROUND + 4.2f, 1.3f, 0.72f, seed + 3)
             }
         }
     }

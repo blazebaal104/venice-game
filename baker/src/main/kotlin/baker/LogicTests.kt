@@ -694,7 +694,7 @@ private fun Suite.define() {
     test("west overlay does not duplicate the hero chunks' props, throat or causeway") {
         // integrated west Venice: hero landmarks own the Liberta decks, People Mover, throat fan
         // and the hand-placed parking rows; the OSM overlay fills only what they do not cover
-        for ((x, y) in listOf(-2380f to 862f, -2239f to 952f, -1880f to 611f, -2305f to 380f, -2185f to 605f))
+        for ((x, y) in listOf(-2355f to 892f, -2595f to 795f, -2239f to 952f, -1880f to 611f, -2305f to 380f, -2185f to 605f, -2490f to 150f))
             check(WestOverlay.inHeroLot(x, y)) { "hero lot at $x,$y not suppressed in the overlay" }
         check(!WestOverlay.inHeroLot(-200f, 500f)) { "Rialto wrongly inside a hero lot" }
         check(WestOverlay.inThroat(-1680f, 1000f)) { "throat fan not suppressed in the overlay" }

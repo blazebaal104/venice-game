@@ -182,7 +182,7 @@ void main() {
     if (kind > 0.5 && kind < 1.5) {
         if (vS.x < -0.5) {
             int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
-            alb = ind == 4 ? lin(vec3(0.54, 0.54, 0.56)) : (ind == 3 && variant >= 5 ? lin(vec3(0.52, 0.28, 0.19)) : lin(vec3(0.58, 0.58, 0.56)));
+            alb = ind == 4 ? lin(vec3(0.50, 0.50, 0.48)) : (ind == 3 && variant >= 5 ? lin(vec3(0.52, 0.28, 0.19)) : lin(vec3(0.54, 0.54, 0.52)));
         } else {
         // roof: terracotta, a little variation per house and a hint of the tile courses
         float h = hash11(seed * 3.3);
@@ -209,13 +209,15 @@ void main() {
             float floorH = max(vS.y, 2.6);
             vec3 cladC = vec3(0.78, 0.79, 0.78);
             if (variant == 1) cladC = vec3(0.82, 0.76, 0.66); else if (variant == 2) cladC = vec3(0.62, 0.68, 0.62);
-            else if (variant == 3) cladC = vec3(0.66, 0.42, 0.34); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
+            else if (variant == 3) cladC = vec3(0.58, 0.38, 0.31); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
             else if (variant == 5) cladC = vec3(0.62, 0.36, 0.28); else if (variant == 6) cladC = vec3(0.85, 0.80, 0.72);
             alb = lin(cladC) * (0.90 + 0.10 * sin(u * 22.4));
             if (rel < 0.9) alb = lin(vec3(0.68, 0.67, 0.64));
             float band = 0.0;
             if (ind == 1) band = step(3.2, rel) * step(rel, 4.35);
             else if (ind == 2) band = max(step(4.6, rel) * step(rel, 6.2), step(8.2, rel) * step(rel, 9.8));
+            else if (ind == 3 && variant >= 5) { float fz = mod(rel, floorH);
+                band = step(0.95, fz) * step(fz, 2.50) * step(0.4, rel) * step(abs(fract(u / 3.4) - 0.5) * 3.4, 0.58); }
             else if (ind == 3) { float fz = mod(rel, floorH); band = step(0.85, fz) * step(fz, 2.55) * step(0.4, rel); }
             else if (ind == 5) band = step(0.15, rel) * step(rel, 4.9);
             if (band > 0.5) {
@@ -226,7 +228,7 @@ void main() {
             }
             if (ind == 4) {
                 float fz = mod(rel, floorH);
-                alb = mix(lin(vec3(0.18, 0.19, 0.21)), lin(vec3(0.76, 0.75, 0.72)), step(fz, 0.58));
+                alb = mix(lin(vec3(0.32, 0.33, 0.35)), lin(vec3(0.70, 0.69, 0.66)), step(fz, 0.58));
                 alb = mix(alb, lin(vec3(0.68, 0.67, 0.64)), step(abs(fract(u / 4.0) - 0.5) * 4.0, 0.22));
             }
             if (ind == 3 && variant >= 5 && band < 0.5) alb = lin(vec3(0.58, 0.34, 0.26));
@@ -395,6 +397,8 @@ void main() {
         : (c > 5.5 && c < 6.5 ? vec3(0.46, 0.45, 0.43) : (c > 6.5 ? vec3(0.84, 0.84, 0.86) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
     vec4 a = texture(uAlb, vec3(vW.xy / 2.6, layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
+    if (uMarshPass < 0.5 && c > 1.5 && c < 3.5 && vW.x < -1400.0)
+        alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.92, 1.02, 0.76), 0.5);   // west lawns: olive, not neon
     if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
     o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) : vec3(0.0)), vW), 1.0);
 }
@@ -646,20 +650,22 @@ void main() {
         int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
         vec2 q = vW.xy;
         if (ind == 4) {
-            vec4 g = matSample(q / 2.6, 25.0, lin(vec3(1.22, 1.22, 1.25)), tn);
-            alb = g.rgb * (0.92 + 0.3 * fbm(q * 0.05)); rough = 0.92;
-            float bay = step(abs(fract(q.x / 2.6) - 0.5) * 2.6, 0.06) + step(abs(fract(q.y / 11.0) - 0.5) * 11.0, 0.07);
-            alb = mix(alb, lin(vec3(0.85, 0.85, 0.82)), clamp(bay, 0.0, 1.0) * 0.35);
+            // parking-deck roof: weathered concrete, bay lines in the building's own frame
+            vec4 g = matSample(q / 1.8, 15.0, lin(vec3(0.60, 0.60, 0.58)), tn);
+            alb = g.rgb * (0.88 + 0.26 * fbm(q * 0.05)); rough = 0.92;
+            float bay = step(abs(fract(vUv.x / 2.6) - 0.5) * 2.6, 0.055) + step(abs(fract(vUv.y / 6.5) - 0.5) * 6.5, 0.06);
+            alb = mix(alb, lin(vec3(0.78, 0.78, 0.75)), clamp(bay, 0.0, 1.0) * 0.30);
+            alb *= 1.0 - 0.22 * smoothstep(0.55, 0.85, fbm(q * 0.09 + 2.0));   // oil stains
         } else if (ind == 3 && variant >= 5) {
             float layer = 18.0 + floor(hash11(seed * 3.3) * 4.0);
             vec4 m = matSample(vUv.yx / layerScale(layer), layer, vec3(1.0), tn);
-            alb = m.rgb * 0.92; rough = m.a;
+            alb = m.rgb * (0.88 + 0.2 * fbm(vUv * 0.12)); rough = m.a;
         } else {
-            vec4 g = matSample(q / 1.8, 15.0, lin(vec3(0.66, 0.66, 0.64)), tn);
-            alb = g.rgb * (0.82 + 0.32 * fbm(q * 0.04 + seed * 5.0));
-            vec2 j = abs(fract(q / 7.0) - 0.5) * 7.0;
-            alb *= 1.0 - 0.4 * smoothstep(0.06, 0.02, min(j.x, j.y));       // membrane seams
-            alb *= 1.0 - 0.30 * smoothstep(0.6, 0.85, fbm(q * 0.08 + 3.0)); // ponding stains
+            vec4 g = matSample(q / 1.8, 15.0, lin(vec3(0.62, 0.62, 0.60)), tn);
+            alb = g.rgb * (0.86 + 0.26 * fbm(q * 0.04 + seed * 5.0));
+            vec2 j = abs(fract(vUv / 7.0) - 0.5) * 7.0;
+            alb *= 1.0 - 0.28 * smoothstep(0.06, 0.02, min(j.x, j.y));      // membrane seams, building frame
+            alb *= 1.0 - 0.22 * smoothstep(0.6, 0.85, fbm(q * 0.08 + 3.0)); // ponding stains
             rough = 0.88;
         }
     } else if (kind > 0.5 && kind < 1.5) {
@@ -739,7 +745,7 @@ void main() {
             float groundH = max(vS.x, 2.5), floorH = max(vS.y, 2.6);
             vec3 cladC = vec3(0.78, 0.79, 0.78);
             if (variant == 1) cladC = vec3(0.82, 0.76, 0.66); else if (variant == 2) cladC = vec3(0.62, 0.68, 0.62);
-            else if (variant == 3) cladC = vec3(0.66, 0.42, 0.34); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
+            else if (variant == 3) cladC = vec3(0.58, 0.38, 0.31); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
             else if (variant == 5) cladC = vec3(0.62, 0.36, 0.28); else if (variant == 6) cladC = vec3(0.85, 0.80, 0.72);
             vec3 base = lin(cladC * (0.92 + 0.14 * hash11(seed * 13.7)));
             float rib = 0.86 + 0.14 * sin(u * 22.4);                       // vertical cladding ribs, 28 cm pitch
@@ -757,6 +763,8 @@ void main() {
             if (ind == 1) band = step(groundH, rel) * step(rel, groundH + 1.15);
             else if (ind == 2) band = max(step(groundH, rel) * step(rel, groundH + 1.6),
                                            step(groundH + floorH, rel) * step(rel, groundH + floorH + 1.6));
+            else if (ind == 3 && variant >= 5) { float fz = mod(rel, floorH);   // Questura: punched windows, brick piers between
+                band = step(0.95, fz) * step(fz, 2.50) * step(0.4, rel) * step(abs(lu), 0.58); }
             else if (ind == 3) { float fz = mod(rel, floorH); band = step(0.85, fz) * step(fz, 2.55) * step(0.4, rel); }
             else if (ind == 5) band = step(0.15, rel) * step(rel, 4.9);
             float mull = max(step(abs(fract(u / 1.5) - 0.5) * 1.5, 0.035), step(abs(fract(rel / 1.55) - 0.5) * 1.55, 0.03));
@@ -772,15 +780,15 @@ void main() {
                 // open parking deck: concrete slab edges, dark recessed levels, columns, guardrail lines
                 float fz = mod(rel, floorH);
                 float slab = step(fz, 0.58);
-                alb = mix(lin(vec3(0.17, 0.18, 0.20)) * (0.7 + 0.6 * fbm(vec2(u * 0.4, rel))), conc.rgb * 1.12, slab);
+                alb = mix(lin(vec3(0.30, 0.31, 0.33)) * (0.75 + 0.5 * fbm(vec2(u * 0.4, rel))), conc.rgb * 1.05, slab);
                 float col = step(abs(fract(u / 4.0) - 0.5) * 4.0, 0.22);
                 alb = mix(alb, conc.rgb, col * (1.0 - slab));
                 float rail = max(step(abs(fz - 1.05), 0.045), step(abs(fz - 1.55), 0.04));
                 alb = mix(alb, lin(vec3(0.55, 0.58, 0.60)), rail * (1.0 - slab) * (1.0 - col));
                 // parked-car silhouettes in the gloom
-                float car = step(0.62, fz) * step(fz, 1.85) * step(hash11(floor(u / 2.6) * 7.3 + floor(rel / floorH) * 13.7 + seed * 31.0), 0.55)
+                float car = step(0.62, fz) * step(fz, 1.85) * step(hash11(floor(u / 2.6) * 7.3 + floor(rel / floorH) * 13.7 + seed * 31.0), 0.82)
                           * step(abs(fract(u / 2.6) - 0.5) * 2.6, 0.95);
-                alb = mix(alb, lin(vec3(0.30, 0.32, 0.36)) * (0.6 + 0.8 * hash11(floor(u / 2.6) + seed)), car * (1.0 - slab));
+                alb = mix(alb, lin(vec3(0.42, 0.44, 0.48)) * (0.55 + 0.9 * hash11(floor(u / 2.6) + seed)), car * (1.0 - slab));
                 rough = slab > 0.5 ? 0.85 : 0.6; tn = tnI2;
                 if (rel < 0.35) alb = conc.rgb * 0.9;
             }
@@ -809,16 +817,16 @@ void main() {
             }
             if (ind == 2) {
                 // terminal signage stripe
-                vec3 stripe = variant % 3 == 0 ? lin(vec3(0.05, 0.45, 0.50)) : (variant % 3 == 1 ? lin(vec3(0.08, 0.30, 0.62)) : lin(vec3(0.65, 0.16, 0.12)));
+                vec3 stripe = variant % 3 == 0 ? lin(vec3(0.04, 0.30, 0.34)) : (variant % 3 == 1 ? lin(vec3(0.06, 0.20, 0.42)) : lin(vec3(0.45, 0.12, 0.09)));
                 alb = mix(alb, stripe, step(abs(rel - (groundH + 2.05)), 0.30));
             }
             if (ind == 3 && variant >= 5) {
-                // Questura-like slab: brick panels with white string courses
+                // the Questura: brick courtyard block, cream string courses and bay piers
                 vec4 br = matSample(vec2(u, z) / 1.5, 11.0 + floor(hash11(seed * 5.0) * 4.0), vec3(1.0), tn);
                 float fz = mod(rel, floorH);
-                alb = mix(br.rgb * (0.9 + 0.2 * fbm(vec2(u, rel) * 0.2)), conc.rgb, step(fz, 0.22));
+                alb = br.rgb * (0.9 + 0.2 * fbm(vec2(u, rel) * 0.2));
+                alb = mix(alb, conc.rgb, max(step(fz, 0.22), step(bayW * 0.5 - 0.20, abs(lu))));
                 rough = 0.8;
-                if (band > 0.5) { /* strip windows already returned above */ }
             }
             float tide = 0.2 + 0.15 * noise(vec2(u * 0.6, 1.0));
             alb = mix(alb, lin(vec3(0.10, 0.14, 0.08)), smoothstep(tide + 0.25, tide - 0.05, z));
@@ -1032,25 +1040,26 @@ void main() {
             vec3 tn2; vec4 gr = matSample(q / 3.0, 30.0, vec3(1.0), tn2);
             float f = smoothstep(0.4, 0.6, fbm(q * 0.2));
             alb = mix(gr.rgb, g.rgb, f); rough = g.a;
+            if (q.x < -1400.0) alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.88, 1.0, 0.72), 0.65);  // west lawns: olive, not neon
         } else if (c > 2.5 && c < 3.5) {
-            vec4 g = matSample(q / 3.0, 30.0, lin(vec3(1.25, 1.12, 0.85)), tn); alb = g.rgb; rough = 0.9;
+            vec4 g = matSample(q / 3.0, 30.0, lin(q.x < -1400.0 ? vec3(0.80, 0.78, 0.68) : vec3(1.25, 1.12, 0.85)), tn); alb = g.rgb; rough = 0.9;
         } else if (c > 3.5) {
             // west Venice (core/WestOverlay): 4 asphalt, 5 concrete apron, 6 rail ballast, 7 parking
             float speck = hash21(floor(q * 14.0)) * 0.5 + hash21(floor(q * 47.0)) * 0.5;
             if (c < 4.5 || c > 6.5) {
                 vec4 g = matSample(q / 2.6, 25.0, lin(vec3(0.86, 0.86, 0.89)), tn);
-                alb = g.rgb * (0.82 + 0.45 * fbm(q * 0.045)) * (0.86 + 0.32 * speck);
+                alb = g.rgb * (0.86 + 0.36 * fbm(q * 0.045)) * (0.91 + 0.19 * speck);
                 // patched trenches and tar seams
                 float seam = smoothstep(0.03, 0.0, abs(fract(q.x / 9.0 + fbm(q * 0.02)) - 0.5) * 9.0 - 4.42);
                 alb *= 1.0 - 0.35 * seam;
-                if (c > 6.5) alb *= 1.22 - 0.32 * smoothstep(0.55, 0.8, fbm(q * 0.11 + 4.0));   // oil-stained parking, kept readable
+                if (c > 6.5) alb *= 1.10 - 0.26 * smoothstep(0.55, 0.8, fbm(q * 0.11 + 4.0));   // oil-stained parking, kept readable
                 rough = 0.92;
             } else if (c < 5.5) {
                 vec4 g = matSample(q / 1.8, 15.0, lin(vec3(0.78, 0.77, 0.74)), tn);
                 alb = g.rgb * (0.82 + 0.30 * fbm(q * 0.03)) * (0.92 + 0.16 * speck);
                 vec2 j = abs(fract(q / 6.0) - 0.5) * 6.0;                    // expansion joints, 6 m slabs
                 float joint = smoothstep(0.055, 0.02, min(j.x, j.y));
-                alb *= 1.0 - 0.45 * joint;
+                alb *= 1.0 - 0.32 * joint;
                 alb *= 1.0 - 0.28 * smoothstep(0.6, 0.85, fbm(q * 0.07 + 9.0));   // tyre-polished stains
                 rough = 0.85;
             } else {

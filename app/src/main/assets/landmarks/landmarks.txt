@@ -36,3 +36,4 @@ west_cruise -2150 380 0
 # OSM building=roof canopy on the Canal Grande bank south of the Questura, meshed as a 10 m solid
 # slab bridging over the water: suppress it (quay stays)
 z_west_canal_roof -1580 537 -35 18 6
+z_west_canal_hut -1671 568 0 9 7
