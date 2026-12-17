@@ -121,11 +121,76 @@ object MapLayer {
     private var westMover: Path? = null
     private var westMoverShadow: Path? = null
 
+
+    // ------------------------------------------------------------------ offline raster base (assets/minimap.png)
+    /** The pre-drawn Venice map (3 m/px, from the same OSM data as the world): one bitmap blit per
+     *  frame instead of thousands of vector paths, so panning/zooming stays smooth on a phone and
+     *  it works with no network. Overview from a half-size copy, sharp region decoded on demand. */
+    private object Raster {
+        const val MPP = 3f
+        @Volatile var half: Bitmap? = null
+        @Volatile var region: Bitmap? = null
+        @Volatile var regionRect = Rect()
+        @Volatile var fullW = 0; @Volatile var fullH = 0
+        private var decoder: BitmapRegionDecoder? = null
+        @Volatile private var busy = false
+        val ready get() = half != null && fullH > 0
+
+        fun load(ctx: Context) {
+            try {
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                ctx.assets.open("minimap.png").use { BitmapFactory.decodeStream(it, null, o) }
+                fullW = o.outWidth; fullH = o.outHeight
+                val opts = BitmapFactory.Options().apply { inSampleSize = 2; inPreferredConfig = Bitmap.Config.RGB_565 }
+                half = ctx.assets.open("minimap.png").use { BitmapFactory.decodeStream(it, null, opts) }
+                @Suppress("DEPRECATION")
+                decoder = try { ctx.assets.open("minimap.png").use { BitmapRegionDecoder.newInstance(it, false) } } catch (_: Exception) { null }
+            } catch (_: Exception) { }
+        }
+
+        private fun px(x: Float) = (x - GameState.minX) / MPP
+        private fun py(y: Float) = fullH - (y - GameState.minY) / MPP
+
+        /** Canvas must already map world (x, y) to path space (x, -y) (scale + translate(-cx, cy)). */
+        fun drawWorld(ink: Ink, c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float) {
+            val h = half ?: return
+            val save = c.save()
+            c.translate(GameState.minX, -(fullH * MPP + GameState.minY))
+            c.scale(MPP, MPP)
+            c.save(); c.scale(2f, 2f); ink.bmp.isFilterBitmap = true; c.drawBitmap(h, 0f, 0f, ink.bmp); c.restore()
+            val rg = region
+            if (rg != null && !rg.isRecycled) c.drawBitmap(rg, regionRect.left.toFloat(), regionRect.top.toFloat(), ink.bmp)
+            c.restoreToCount(save)
+        }
+
+        fun request(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
+            val d = decoder ?: return
+            if (busy || pxPerM * MPP < 0.9f) return      // overview is enough when zoomed out
+            val r = Rect(max(0, px(x0).toInt()), max(0, py(y1).toInt()), min(fullW, px(x1).toInt()), min(fullH, py(y0).toInt()))
+            if (r.width() <= 0 || r.height() <= 0) return
+            if (region != null && regionRect.contains(r)) return
+            val mx = r.width() / 2; val my = r.height() / 2
+            val big = Rect(max(0, r.left - mx), max(0, r.top - my), min(fullW, r.right + mx), min(fullH, r.bottom + my))
+            if (big.width().toLong() * big.height() > 9_000_000L) return
+            busy = true
+            pool.execute {
+                try {
+                    val b = d.decodeRegion(big, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })
+                    val old = region; region = b; regionRect = big; old?.recycle()
+                } catch (_: Exception) { }
+                busy = false
+                dataVersion++
+                done()
+            }
+        }
+    }
+
     fun load(ctx: Context, onReady: () -> Unit) {
         Satellite.dir = java.io.File(ctx.cacheDir, "sat").also { it.mkdirs() }
         if (ready) { onReady(); return }
         pool.execute {
             try {
+                Raster.load(ctx)
                 if (map == null) map = ctx.assets.open("venice.map").use { MapData(it) }
                 val m = map!!
                 GameState.minX = m.minX; GameState.minY = m.minY
@@ -274,6 +339,7 @@ object MapLayer {
                 }
             }
         }
+        Raster.request(x0, y0, x1, y1, pxPerM, done)
         if (Settings.mapSatellite) Satellite.prefetch(x0, y0, x1, y1, pxPerM, done)
     }
 
@@ -305,6 +371,13 @@ object MapLayer {
              viewHalfHM: Float = viewHalfM) {
         val c = ink.c
         val sat = Settings.mapSatellite
+        if (!sat && Raster.ready) {
+            val sv = c.save()
+            c.rotate(rotDeg); c.scale(pxPerM, pxPerM); c.translate(-cx, cy)
+            Raster.drawWorld(ink, c, cx - viewHalfM * 1.6f, cy - viewHalfHM * 1.6f, cx + viewHalfM * 1.6f, cy + viewHalfHM * 1.6f)
+            c.restoreToCount(sv)
+            return
+        }
         val now = System.nanoTime()
         if (cx != lastCx || cy != lastCy || pxPerM != lastScale) {
             lastCx = cx; lastCy = cy; lastScale = pxPerM; paramsChangedAt = now
@@ -374,7 +447,7 @@ object MapLayer {
         val x0 = cx - viewHalfM * 1.45f; val x1 = cx + viewHalfM * 1.45f
         val y0 = cy - viewHalfM * 1.45f; val y1 = cy + viewHalfM * 1.45f
 
-        if (sat) Satellite.draw(ink, x0, y0, x1, y1, pxPerM)
+        if (sat) { Raster.drawWorld(ink, c, x0, y0, x1, y1); Satellite.draw(ink, x0, y0, x1, y1, pxPerM) }
 
         val m = map
         val tiles = ArrayList<TilePaths>()
