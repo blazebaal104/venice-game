@@ -888,6 +888,35 @@ def people_mover(w, s0, s1, stations=(), vehicle_s=None):
     for off in (-1.05, 1.05): w.strip(seg, off, 0.34, mover_z(0) + 0.07, step=13.0)
     for off in (-2.32, 2.32):
         w.deck(offset(seg, off), 0.30, mover_z(0) + 0.85, 0.85, top_mat=lambda: w.concrete(), step=13.0)
+    # Lower suspended pedestrian / emergency walkway (the real structure carries a bolted-on
+    # evacuation passerella under the guideway; from a boat this is a DOUBLE bridge, not a road
+    # ribbon on the pavement): steel grating deck hung from the guideway edge girders on
+    # diagonal hangers, open railings both sides, cross beams underneath.
+    walk_z = mover_z(0) - 2.75   # deck top 4.85, underside 4.67: clear of a boat's cabin
+    w.deck(seg, 2.7, walk_z, 0.18, top_mat=lambda: w.col(0.10, 0.11, 0.12, 0.35),
+           side_mat=lambda: w.steel_dark(), step=13.0)
+    for off in (-1.28, 1.28):   # grating edge beams + pale nosing line so the layer reads at distance
+        w.deck(offset(seg, off), 0.16, walk_z + 0.10, 0.30, top_mat=lambda: w.steel(), step=13.0)
+    w.steel()
+    for off in (-1.32, 1.32):   # railing top + mid rails (open, not a solid parapet)
+        w.strip(seg, off, 0.07, walk_z + 1.08, step=13.0)
+        w.strip(seg, off, 0.05, walk_z + 0.58, step=13.0)
+    s = math.ceil(s0 / 12.0) * 12.0
+    while s < s1:
+        p, t, n = at_s(MOVER, s); rot = math.atan2(t[1], t[0])
+        # cross beam under the walkway, protruding past both edges
+        w.steel_dark()
+        w.beam((p[0] - n[0] * 1.55, p[1] - n[1] * 1.55, walk_z - 0.28),
+               (p[0] + n[0] * 1.55, p[1] + n[1] * 1.55, walk_z - 0.28), 0.22, 0.24)
+        for side in (-1, 1):
+            # diagonal hanger: guideway edge girder -> walkway edge
+            w.steel()
+            w.beam((p[0] + n[0] * 2.30 * side, p[1] + n[1] * 2.30 * side, mover_z(0) - 1.15),
+                   (p[0] + n[0] * 1.30 * side, p[1] + n[1] * 1.30 * side, walk_z + 0.05), 0.11, 0.11)
+            if not w.lod:   # railing posts
+                px, py = p[0] + n[0] * 1.32 * side, p[1] + n[1] * 1.32 * side
+                w.steel_dark(); w.box(px, py, walk_z + 0.54, 0.045, 0.045, 0.54, rot)
+        s += 12.0 if not w.lod else 24.0
     s = math.ceil(s0 / 36.0) * 36.0
     while s < s1:
         p, t, n = at_s(MOVER, s)
@@ -937,11 +966,19 @@ def people_mover(w, s0, s1, stations=(), vehicle_s=None):
                 w.col(0.34, 0.045, 0.040, 0.35); w.box(px + t[0] * (0.12 if dx > 0 else -0.12), py + t[1] * (0.12 if dx > 0 else -0.12),
                                                        mover_z(0) + 2.25, 0.05, 2.2, 0.35, rot)
     if vehicle_s is not None:
-        p, t, n = at_s(MOVER, vehicle_s); rot = math.atan2(t[1], t[0])
-        w.col(0.55, 0.56, 0.57, 0.6); w.box(p[0], p[1], mover_z(0) + 1.55, 6.4, 1.65, 1.35, rot)
-        w.glass(); w.box(p[0], p[1], mover_z(0) + 2.05, 6.0, 1.68, 0.62, rot)
-        w.col(0.34, 0.045, 0.040, 0.4); w.box(p[0], p[1], mover_z(0) + 0.72, 6.45, 1.67, 0.30, rot)
-        w.col(0.26, 0.28, 0.30, 0.4); w.box(p[0], p[1], mover_z(0) + 3.02, 5.6, 1.45, 0.14, rot)
+        # four-car cable-hauled convoy, red/white (the real vehicles are red): segmented cars
+        # with dark gangway gaps, glass band and red skirt, readable from the water
+        for k in range(4):
+            p, t, n = at_s(MOVER, vehicle_s + (k - 1.5) * 7.4); rot = math.atan2(t[1], t[0])
+            w.col(0.55, 0.56, 0.57, 0.6); w.box(p[0], p[1], mover_z(0) + 1.55, 3.45, 1.65, 1.35, rot)
+            w.glass(); w.box(p[0], p[1], mover_z(0) + 2.05, 3.15, 1.68, 0.62, rot)
+            w.col(0.34, 0.045, 0.040, 0.4); w.box(p[0], p[1], mover_z(0) + 0.72, 3.50, 1.67, 0.42, rot)
+            w.box(p[0], p[1], mover_z(0) + 2.78, 3.50, 1.67, 0.16, rot)   # red roof band
+            w.col(0.26, 0.28, 0.30, 0.4); w.box(p[0], p[1], mover_z(0) + 3.02, 3.0, 1.45, 0.14, rot)
+            if k < 3:   # gangway bellows between cars
+                q, qt, qn = at_s(MOVER, vehicle_s + (k - 1.0) * 7.4)
+                w.col(0.05, 0.05, 0.055, 0.2)
+                w.box(q[0], q[1], mover_z(0) + 1.55, 0.42, 1.45, 1.20, math.atan2(qt[1], qt[0]))
 
 # ---------------------------------------------------------------- Tronchetto
 TRON_BRIDGE = [(-2272, 892), (-2180, 823), (-2096, 758)]
@@ -1164,7 +1201,7 @@ def tronchetto():
                 w.mat(PLANKS, 0.50, 0.44, 0.37); w.box(x, y, G + 0.55, 0.7, 0.7, 0.55, w.rng.uniform(0, 3))
         w.write()
     deck_segments(TRON_BRIDGE, 16.5, 0, 1.6, zfn=lambda s: 4.6 + 1.5 * math.sin(math.pi * min(1.0, s / plen(TRON_BRIDGE))))
-    deck_segments(subline(MOVER, 0, 300), 4.9, mover_z(0), 0.85)
+    deck_segments(subline(MOVER, 0, 300), 4.9, mover_z(0), 2.93)  # underside = suspended walkway
 
 # ---------------------------------------------------------------- P.le Roma
 RAMP_W = [(-1854, 905), (-1848, 835), (-1838, 762), (-1824, 700), (-1808, 648), (-1792, 612)]
@@ -1261,7 +1298,7 @@ def ple_roma():
                 if VMAP.solid(x, y) < 0.55 or VMAP.in_building(x, y): continue
                 w.mat(PLANKS, 0.50, 0.44, 0.37); w.box(x, y, G + 0.55, 0.7, 0.7, 0.55, w.rng.uniform(0, 3))
         w.write()
-    deck_segments(subline(MOVER, 285, plen(MOVER)), 4.9, mover_z(0), 0.85)
+    deck_segments(subline(MOVER, 285, plen(MOVER)), 4.9, mover_z(0), 2.93)
 
 # ---------------------------------------------------------------- Santa Lucia rail throat
 def rail_throat():
@@ -1452,6 +1489,16 @@ def rail_throat():
                     w.col(0.24, 0.26, 0.24, 0.3); w.box(x, y, 2.70, 1.4, 0.5, 0.65, math.atan2(t[1], t[0]))
         fence(w, [(-1736, 964), (-1656, 904), (-1571, 839), (-1501, 789)], z=1.6, h=1.9)
         fence(w, [(-1796, 990), (-1700, 920), (-1600, 845), (-1520, 790)], z=1.6, h=1.9)  # south yard fence
+        # Ferrovia fondamenta (station side, facing Tronchetto across the canal): the plain
+        # striped slabs get a worked waterfront -- quay furniture, ACTV-style shelters and
+        # lamps on the pavement in front of the station wings, all land/building validated
+        quay_detail(w, [(-1482, 552), (-1452, 602), (-1428, 662), (-1408, 722), (-1392, 772)], water_side=-1)
+        for (sx, sy, sr) in [(-1465, 540, 2.25), (-1405, 730, 2.25), (-1380, 770, 2.25)]:
+            if VMAP.solid(sx, sy) > 0.55 and not VMAP.in_building(sx, sy):
+                shelter(w, sx, sy, sr, length=11)
+        for (lx, ly, lr) in [(-1478, 565, -0.9), (-1448, 622, -0.9), (-1422, 682, -0.9), (-1398, 742, -0.9)]:
+            if VMAP.solid(lx, ly) > 0.55 and not VMAP.in_building(lx, ly):
+                lamp_post(w, lx, ly, lr)
         w.write()
 
 # ---------------------------------------------------------------- cruise / port aprons
