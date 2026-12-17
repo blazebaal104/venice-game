@@ -886,7 +886,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.resolution = resOpts[ri]
         y += ROW
         val fpsOpts = listOf(30, 60, 90, 120)
-        Settings.fpsTarget = fpsOpts[gui.segmented(row(x, y, w, "Fotogrammi al secondo", "Più alto = meno risoluzione dinamica"), fpsOpts.map { "$it" }, fpsOpts.indexOf(Settings.fpsTarget).coerceAtLeast(1))]
+        Settings.fpsTarget = fpsOpts[gui.segmented(row(x, y, w, "Fotogrammi al secondo", "Più alto = meno risoluzione dinamica"), fpsOpts.map { "$it" }, fpsOpts.indexOf(Settings.fpsTarget).let { if (it < 0) 1 else it })]
         y += ROW
         Settings.sharpen = gui.slider("sh", row(x, y, w, "Nitidezza", "${(Settings.sharpen * 100).roundToInt()}%"), Settings.sharpen, 0f, 1f, 0.05f)
         y += ROW

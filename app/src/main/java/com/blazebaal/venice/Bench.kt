@@ -251,6 +251,7 @@ object Bench {
     private var secN = 0; private var secInt = 0.0; private var secWorst = 0.0; private var secCpu = 0.0
     private var secGpu = 0.0; private var secGpuN = 0; private var secDraws = 0L; private var secVerts = 0L; private var secStart = 0L
     // the current phase: histogram of frame intervals in 0.25 ms bins up to 100 ms
+    private var over20ms = 0
     private val hist = IntArray(401); private var phN = 0L; private var phInt = 0.0; private var phCpu = 0.0
     private var phGpu = 0.0; private var phGpuN = 0L; private var phStart = 0L; private var phIdx = 0
     private var phT0Temp = 0f
@@ -395,6 +396,7 @@ object Bench {
             if (dlDrop[dlHead]) droppedFrames++
             else {
                 val interval = dlInt[dlHead]
+                if (interval > 20.0) over20ms++
                 phN++; phInt += interval; phCpu += dlCpu[dlHead]
                 hist[min(400, (interval * 4).toInt())]++
                 when (dlCls[dlHead]) { 1 -> hitchUp++; 2 -> hitchRt++; 3 -> hitchOther++ }
@@ -412,6 +414,7 @@ object Bench {
 
     private fun startPhase(now: Long) {
         hitchUp = 0; hitchRt = 0; hitchOther = 0; droppedFrames = 0; phRecoveries = 0
+        over20ms = 0
         hist.fill(0); phN = 0; phInt = 0.0; phCpu = 0.0; phGpu = 0.0; phGpuN = 0; phStart = now; phT0Temp = temp()
     }
     private fun summary(now: Long) {
@@ -421,7 +424,7 @@ object Bench {
         for (b in hist.indices) { acc += hist[b]; if (acc >= lim) { p99 = (b + 1) / 4.0; break } }
         val secs = (now - phStart) / 1e9
         last = org.json.JSONObject().put("secs", secs.roundToInt()).put("fps", (phN * 10000.0 / max(1.0, phInt)).roundToInt() / 10.0).put("low1", (10000.0 / p99).roundToInt() / 10.0)
-            .put("cpuMs", (phCpu / phN * 100).roundToInt() / 100.0).put("hitches", hitchUp + hitchRt + hitchOther).put("hitchUpload", hitchUp).put("hitchRetarget", hitchRt)
+            .put("over20ms", over20ms).put("cpuMs", (phCpu / phN * 100).roundToInt() / 100.0).put("hitches", hitchUp + hitchRt + hitchOther).put("hitchUpload", hitchUp).put("hitchRetarget", hitchRt)
             .put("tempFrom", phT0Temp.toDouble()).put("tempTo", temp().toDouble()).put("thermal", thermal()).put("fpsTarget", Settings.fpsTarget).put("recoveries", phRecoveries)
         Log.i(TAG, String.format(java.util.Locale.US,
             "SUMMARY phase=%d secs=%.0f frames=%d avgfps=%.1f low1=%.1f p99=%.2fms cpu=%.2fms gpu=%s simple=%b temp=%.1f->%.1f therm=%d",

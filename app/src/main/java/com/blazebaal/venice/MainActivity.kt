@@ -77,6 +77,7 @@ class MainActivity : Activity(), GameActions {
         val h = android.os.Handler(mainLooper)
         var lastOverlay = false
         var fixedFor = ""
+        var requestedRate = -1
         var benchBootT = 0L; var benchApplied = false
         h.post(object : Runnable {
             override fun run() {
@@ -85,6 +86,13 @@ class MainActivity : Activity(), GameActions {
                 // and menus are separate views and stay sharp)
                 val vw = glView.width; val vh = glView.height
                 if (vw > 0 && vh > 0) {
+                    val rate = Thermal.fps()
+                    if (android.os.Build.VERSION.SDK_INT >= 30 && requestedRate != rate && glView.holder.surface.isValid) {
+                        try {
+                            glView.holder.surface.setFrameRate(rate.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+                            requestedRate = rate
+                        } catch (_: Exception) { requestedRate = rate }
+                    }
                     GameState.viewW = vw; GameState.viewH = vh
                     val maxH = if (Settings.simple) 720 else 1440
                     val key = "$vw/$vh/$maxH"
@@ -252,7 +260,7 @@ class MainActivity : Activity(), GameActions {
         val mode = if (Settings.simple) "Semplice" else "Realistica"
         val fps = r.optDouble("fps"); val low = r.optDouble("low1")
         Controls.screen = Screen.PAUSE
-        val numbers = "Nei momenti peggiori: $low FPS\nScatti: ${r.optInt("hitches")}\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°"
+        val numbers = "Obiettivo: ${r.optInt("fpsTarget")} FPS · Frame oltre 20 ms: ${r.optInt("over20ms")}\nNei momenti peggiori: $low FPS\nScatti: ${r.optInt("hitches")} (caricamento: ${r.optInt("hitchUpload")}, risoluzione: ${r.optInt("hitchRetarget")})\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°"
         val report = Reports.base(this, "bench").put("title", "$fps fps, 1% low $low").put("body", r.toString())
         fun dialog(text: String) = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("$fps FPS di media · $mode").setMessage("$numbers\n\n$text")
         fun ask(text: String) {

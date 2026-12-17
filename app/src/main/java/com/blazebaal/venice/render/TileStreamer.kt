@@ -22,8 +22,9 @@ class GpuTile(
     val facade: Mesh?, val generic: Mesh?, val detail: Mesh?, val vegetation: Mesh?,
     val maskTex: Int, val classTex: Int, val hasMarsh: Boolean,
     val lod: Mesh?, val full: Boolean,
-    /** the generic and detail meshes' triangles sorted into 64 m sub-cells (null: draw the whole mesh) */
+    /** Mesh triangles sorted into 64 m sub-cells (null: draw the whole mesh). */
     val genCells: SubCells? = null, val detCells: SubCells? = null,
+    val facCells: SubCells? = null, val vegCells: SubCells? = null,
 ) {
     val model = Mat4.translation(ox, oy, 0f)
     val groundModel = Mat4.translation(ox, oy, Z.GROUND)
@@ -39,7 +40,16 @@ class GpuTile(
 }
 
 private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer?, val gen: FloatBuffer?, val det: FloatBuffer?, val veg: FloatBuffer?,
-                    val lod: FloatBuffer?, val full: Boolean, val genCells: SubCells? = null, val detCells: SubCells? = null)
+                    val lod: FloatBuffer?, val full: Boolean, val genCells: SubCells? = null, val detCells: SubCells? = null,
+                    val facCells: SubCells? = null, val vegCells: SubCells? = null) {
+    // Pack the two channels on the builder, outside the render thread's frame budget.
+    val packedMask = t.hard?.let { hard ->
+        val marsh = requireNotNull(t.marsh)
+        ByteArray(MASK_N * MASK_N * 2).also { rg ->
+            for (i in 0 until MASK_N * MASK_N) { rg[i * 2] = hard[i]; rg[i * 2 + 1] = marsh[i] }
+        }
+    }
+}
 
 /** A chunk mesh's triangles grouped by 64 m sub-cell (4 x 4 per chunk): cell i is vertices first[i] until
  *  first[i] + count[i], and box[i * 6 ..] its exact bounds (min x, y, z, max x, y, z, chunk-local) - the bounds
@@ -333,13 +343,15 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         val minimal = (failures[k] ?: 0) >= 2
         if (!minimal) cache?.read(tx, ty)?.let { c ->
             val g = SubCells.split(c[2] as FloatBuffer?); val d = SubCells.split(c[3] as FloatBuffer?)
-            return Built(t, c[0] as Boolean, c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, c[4] as FloatBuffer?, lod, true, g?.second, d?.second)
+            val f = SubCells.split(c[1] as FloatBuffer?, FSTRIDE); val v = SubCells.split(c[4] as FloatBuffer?)
+            return Built(t, c[0] as Boolean, f?.first ?: c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, v?.first ?: c[4] as FloatBuffer?, lod, true, g?.second, d?.second, f?.second, v?.second)
         }
         val m = meshers.get()!!.build(t, minimal)
         if (!minimal) cache?.write(tx, ty, m)
         // vertex data copied into direct buffers here, off the GL thread
         val g = SubCells.split(direct(m.generic)); val d = SubCells.split(direct(m.detail))
-        return Built(t, m.hasMarsh, direct(m.facade), g?.first, d?.first, direct(m.vegetation), lod, true, g?.second, d?.second)
+        val f = SubCells.split(direct(m.facade), FSTRIDE); val v = SubCells.split(direct(m.vegetation))
+        return Built(t, m.hasMarsh, f?.first, g?.first, d?.first, v?.first, lod, true, g?.second, d?.second, f?.second, v?.second)
     }
 
     /** Call on the GL thread each frame. */
@@ -395,13 +407,13 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             }
         }
         want.sortBy { it.second }
-        for ((k, _) in want.take(6)) {
+        for ((k, _) in want.take((8 - pending.size).coerceIn(0, 6))) {
             pending.add(k)
             val tx = k % map.tilesX; val ty = k / map.tilesX
             val (ox, oy) = map.tileOrigin(tx, ty)
             val full = hypot(ox + TILE_SIZE / 2f - cx, oy + TILE_SIZE / 2f - cy) < near + TILE_SIZE * 0.71f || holdFull.contains(k)
             pool.execute {
-                try { val b = buildTile(tx, ty, full); if (b != null) ready.add(b) }      // null = no data there (open lagoon): done
+                try { val b = buildTile(tx, ty, full); if (b != null) ready.add(b) else retry.add(k) }
                 catch (e: Throwable) {
                     // never leave a hole: retry, and after two failures build it with ground and quays only
                     android.util.Log.e("Venice", "tile $tx,$ty failed", e)
@@ -464,42 +476,60 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         return true
     }
 
-    private fun uploads(maxUploads: Int) {
-        var n = 0
-        val t0 = System.nanoTime()
-        // one chunk always; a second one only if the first went quickly - two big chunks in one frame were a hitch
-        while (n < maxUploads && (n == 0 || System.nanoTime() - t0 < 2_500_000L)) {
-            val b = ready.poll() ?: break
-            val k = b.t.ty * map.tilesX + b.t.tx
-            pending.remove(k)
-            tiles[k]?.release()
-            tiles[k] = upload(b)
-            com.blazebaal.venice.Bench.uploads++
-            version++; noteChanged(b.t.ox + TILE_SIZE / 2f, b.t.oy + TILE_SIZE / 2f)
-            n++
+    /** Keep the old tile visible until every part of the replacement is resident.
+     *  Yield between GL calls if the current frame has spent its streaming budget. */
+    private class Upload(val b: Built) {
+        private var part = 0
+        private var mask = 0; private var cls = 0
+        private var fac: Mesh? = null; private var gen: Mesh? = null
+        private var det: Mesh? = null; private var veg: Mesh? = null; private var lod: Mesh? = null
+
+        fun advance(deadline: Long): GpuTile? {
+            val t = b.t
+            do {
+                when (part++) {
+                    0 -> b.packedMask?.let { mask = Tex.create(MASK_N, MASK_N, GL_RG, it, true, GL_RG8) }
+                    1 -> if (b.packedMask != null) cls = Tex.create(MASK_N, MASK_N, GL_RED, t.cls!!, false, GL_R8)
+                    2 -> fac = b.fac?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3,3,2,4,4)) }
+                    3 -> gen = b.gen?.let { Mesh(it, it.capacity() / STRIDE) }
+                    4 -> det = b.det?.let { Mesh(it, it.capacity() / STRIDE) }
+                    5 -> veg = b.veg?.let { Mesh(it, it.capacity() / STRIDE) }
+                    6 -> lod = b.lod?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3,3,2,4,4)) }
+                }
+            } while (part < 7 && System.nanoTime() < deadline)
+            if (part < 7) return null
+            return GpuTile(t.tx, t.ty, t.ox, t.oy, fac, gen, det, veg, mask, cls, b.hasMarsh, lod, b.full,
+                b.genCells, b.detCells, b.facCells, b.vegCells)
+        }
+
+        fun discard() {
+            fac?.release(); gen?.release(); det?.release(); veg?.release(); lod?.release()
+            if (mask != 0) Tex.release(mask)
+            if (cls != 0) Tex.release(cls)
         }
     }
 
-    private fun upload(b: Built): GpuTile {
-        val t = b.t
-        var mask = 0; var cls = 0
-        if (t.hard != null) {
-            val n = MASK_N
-            val rg = ByteArray(n * n * 2)
-            for (i in 0 until n * n) { rg[i * 2] = t.hard[i]; rg[i * 2 + 1] = t.marsh!![i] }
-            mask = Tex.create(n, n, GL_RG, rg, true, GL_RG8)
-            cls = Tex.create(n, n, GL_RED, t.cls!!, false, GL_R8)
+    private var uploading: Upload? = null
+    private fun uploads(maxUploads: Int) {
+        var n = 0
+        val deadline = System.nanoTime() + 1_500_000L
+        while (n < maxUploads && (n == 0 || System.nanoTime() < deadline)) {
+            val job = uploading ?: Upload(ready.poll() ?: break).also { uploading = it }
+            val b = job.b
+            val k = b.t.ty * map.tilesX + b.t.tx
+            val x = b.t.ox + TILE_SIZE / 2f
+            val y = b.t.oy + TILE_SIZE / 2f
+            if (hypot(x - scanX, y - scanY) > radius + TILE_SIZE * 1.1f && !inHold(x, y)) {
+                job.discard(); pending.remove(k); uploading = null
+                continue
+            }
+            com.blazebaal.venice.Bench.uploads++
+            val replacement = job.advance(deadline) ?: return
+            tiles.put(k, replacement)?.release()
+            uploading = null; pending.remove(k)
+            version++; noteChanged(x, y)
+            n++
         }
-        return GpuTile(
-            t.tx, t.ty, t.ox, t.oy,
-            b.fac?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3, 3, 2, 4, 4)) },
-            b.gen?.let { Mesh(it, it.capacity() / STRIDE) },
-            b.det?.let { Mesh(it, it.capacity() / STRIDE) },
-            b.veg?.let { Mesh(it, it.capacity() / STRIDE) },
-            mask, cls, b.hasMarsh,
-            b.lod?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3, 3, 2, 4, 4)) }, b.full,
-            b.genCells, b.detCells,
-        )
     }
 
     /** Mesh every tile of the map into the storage cache on a background thread (progress 0..1 via callback). */

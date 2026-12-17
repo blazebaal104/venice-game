@@ -49,32 +49,29 @@ class WakeGpu(private val tri: Mesh) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }
 
+    private val shiftCells = IntArray(2)
     private fun refreshSolid(world: WorldMap, i0: Int, i1: Int, j0: Int, j1: Int) {
-        for (j in j0 until j1) for (i in i0 until i1)
-            solid[j * n + i] = if (world.solid(ox + (i + 0.5f) * cell, oy + (j + 0.5f) * cell) > 0.5f) -1 else 0
+        world.sampleLand(solid, n, ox, oy, cell, i0, i1, j0, j1)
     }
 
     /** Returns the shift (cells) the next step must apply when the window moved. */
     private fun recentre(b: Boat, world: WorldMap): IntArray {
         // most of the window behind the boat: the trail lasts much longer than the water ahead matters
+        shiftCells[0] = 0; shiftCells[1] = 0
         val bx = b.x - dirX * 45f; val by = b.y - dirY * 45f
         val nx = floor((bx - size / 2) / cell) * cell; val ny = floor((by - size / 2) / cell) * cell
         if (!started) {
-            started = true; ox = nx; oy = ny; refreshSolid(world, 0, n, 0, n); uploadSolid(); return intArrayOf(0, 0)
+            started = true; ox = nx; oy = ny; refreshSolid(world, 0, n, 0, n); uploadSolid(); return shiftCells
         }
         val dx = ((nx - ox) / cell).roundToInt(); val dy = ((ny - oy) / cell).roundToInt()
-        if (abs(dx) < 32 && abs(dy) < 32) return intArrayOf(0, 0)
-        if (abs(dx) >= n || abs(dy) >= n) { ox = nx; oy = ny; refreshSolid(world, 0, n, 0, n); uploadSolid(); return intArrayOf(n, n) }
+        if (abs(dx) < 32 && abs(dy) < 32) return shiftCells
+        if (abs(dx) >= n || abs(dy) >= n) { ox = nx; oy = ny; refreshSolid(world, 0, n, 0, n); uploadSolid(); shiftCells.fill(n); return shiftCells }
         // shift the land mask on the CPU, only compute the new strips
-        val t = ByteArray(n * n)
-        for (j in 0 until n) { val sj = j + dy; if (sj < 0 || sj >= n) continue
-            for (i in 0 until n) { val si = i + dx; if (si in 0 until n) t[j * n + i] = solid[sj * n + si] } }
-        t.copyInto(solid)
         ox += dx * cell; oy += dy * cell
-        if (dx > 0) refreshSolid(world, n - dx, n, 0, n) else if (dx < 0) refreshSolid(world, 0, -dx, 0, n)
-        if (dy > 0) refreshSolid(world, 0, n, n - dy, n) else if (dy < 0) refreshSolid(world, 0, n, 0, -dy)
+        world.moveLand(solid, n, ox, oy, cell, dx, dy)
         uploadSolid()
-        return intArrayOf(dx, dy)
+        shiftCells[0] = dx; shiftCells[1] = dy
+        return shiftCells
     }
 
     private fun uploadSolid() {

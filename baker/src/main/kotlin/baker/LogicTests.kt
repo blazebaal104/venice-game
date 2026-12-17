@@ -48,6 +48,67 @@ private class Suite(assets: File) {
 
 private fun Suite.define() {
     // ---------------------------------------------------------------- the boat
+    test("wake mask matches point queries across tiles and after overlapping moves") {
+        val n = 256
+        val mask = ByteArray(n*n)
+        var x = -420f; var y = 285f
+        world.sampleLand(mask, n, x, y, 0.75f, 0, n, 0, n)
+        for ((dx,dy) in listOf(0 to 0, 32 to 0, 0 to -47, -58 to 33, 39 to -42, -46 to -35, 255 to 255)) {
+            x += dx * 0.75f; y += dy * 0.75f
+            world.moveLand(mask, n, x, y, 0.75f, dx, dy)
+            for (j in 0 until n) for (i in 0 until n) {
+                val land = world.solid(x + (i+0.5f)*0.75f, y + (j+0.5f)*0.75f) > 0.5f
+                check((mask[j*n+i].toInt() != 0) == land) { "wake mask mismatch at $i,$j after $dx,$dy" }
+            }
+        }
+        "all samples matched"
+    }
+
+    test("frame clock restarts on resume and target changes without catching up") {
+        val b = 16_666_666L
+        check(FrameTiming.deadline(0L, b, b+100, b, 0L) == 2*b) { "startup" }
+        check(FrameTiming.deadline(b, b+100, b+500, b, b) == 2*b) { "jitter" }
+        check(FrameTiming.deadline(b, 10*b, 10*b+1, b, b) == 11*b) { "pause" }
+        check(FrameTiming.deadline(b, b, b+1, 2*b, b) == 3*b) { "cap change" }
+        check(FrameTiming.deadline(b, b, 4*b, b, b) == 4*b) { "hitch" }
+        "clock stable"
+    }
+
+    test("water rings retain every quad, winding and visible block range") {
+        fun verify(half: Float, step: Float, hole: Float, blocks: Int) {
+            val grid = LagoonGrid(half, step, hole, blocks)
+            val n = (2 * half / step).toInt()
+            val row = n + 1
+            val seen = BooleanArray(n * n)
+            var cursor = 0
+            for (b in grid.first.indices) {
+                check(grid.first[b] == cursor && grid.count[b] % 6 == 0) { "bad draw range" }
+                repeat(grid.count[b] / 6) {
+                    val a = grid.indices[cursor].toInt() and 65535
+                    val i = a % row
+                    val j = a / row
+                    check(i < n && j < n && !seen[j * n + i]) { "duplicate or invalid quad" }
+                    seen[j * n + i] = true
+                    for (v in intArrayOf(a, a+1, a+row+1, a, a+row+1, a+row)) {
+                        check((grid.indices[cursor++].toInt() and 65535) == v) { "wrong diagonal" }
+                        val x = grid.positions[3*v]
+                        val y = grid.positions[3*v+1]
+                        check(x in grid.box[4*b]..grid.box[4*b+2] && y in grid.box[4*b+1]..grid.box[4*b+3]) { "bad bounds" }
+                    }
+                }
+            }
+            check(cursor == grid.used) { "missing indices" }
+            for (j in 0 until n) for (i in 0 until n) {
+                val outside = max(abs(-half + (i + 0.5f)*step), abs(-half + (j + 0.5f)*step)) >= hole
+                check(seen[j*n+i] == outside) { "ring gap or overlap" }
+            }
+        }
+        verify(56f, 0.5f, 0f, 8)
+        verify(160f, 2f, 56f, 8)
+        verify(1000f, 40f, 160f, 1)
+        "all three water grids"
+    }
+
     test("full throttle reaches top speed and never passes it") {
         val w = WorldMap(world.map)
         val b = Boat(-60000f, -60000f, 0f)             // outside the map: open water without end
