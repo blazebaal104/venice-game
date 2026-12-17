@@ -973,35 +973,56 @@ class CityMesher {
             }
         }
         if (st.ind == WestOverlay.B_DECK || st.ind == WestOverlay.B_TERMINAL) {
-            // solar-panel canopy rows (Tronchetto rooftop) / rooftop parking on the decks
-            var gx = minX + 8f; var count = 0
-            while (gx < maxX - 7f && count < 160) {
-                var gy = minY + 8f
-                while (gy < maxY - 7f && count < 160) {
-                    if (inside(gx, gy) && inside(gx + 3f, gy + 3f) && inside(gx - 3f, gy - 3f)) {
-                        val seed = b.seed + (gx * 7f).toInt() * 31 + (gy * 11f).toInt()
+            // Solar canopy rows / rooftop parking, in the building's own frame (longest wall):
+            // an axis-aligned world grid read as blue diamonds on these rotated roofs.
+            var ang = 0f; var best = 0f
+            for (i in 0 until n0) {
+                val j = (i + 1) % n0
+                val dx = b.xy[j * 2] - b.xy[i * 2]; val dy = b.xy[j * 2 + 1] - b.xy[i * 2 + 1]
+                val l = hypot(dx, dy); if (l > best) { best = l; ang = atan2(dy, dx) }
+            }
+            val ca = cos(ang); val sa = sin(ang)
+            val cx = (minX + maxX) / 2; val cy = (minY + maxY) / 2
+            var count = 0
+            var u = -best / 2 + 7f
+            while (u < best / 2 - 6f && count < 160) {
+                var v = -42f
+                while (v <= 42f && count < 160) {
+                    val gx = cx + ca * u - sa * v; val gy = cy + sa * u + ca * v
+                    // whole panel/car footprint inside the roof, corners included
+                    fun corner(du: Float, dv: Float) = inside(gx + ca * du - sa * dv, gy + sa * du + ca * dv)
+                    if (corner(3.2f, 2.2f) && corner(-3.2f, 2.2f) && corner(3.2f, -2.2f) && corner(-3.2f, -2.2f)) {
+                        val seed = b.seed + (u * 7f).toInt() * 31 + (v * 11f).toInt()
                         if (st.ind == WestOverlay.B_DECK && rnd(seed, 1) < 0.45f) {
-                            // a parked car on the roof deck
-                            val cols = arrayOf(floatArrayOf(0.75f,0.76f,0.78f), floatArrayOf(0.14f,0.15f,0.18f),
-                                               floatArrayOf(0.50f,0.10f,0.10f), floatArrayOf(0.12f,0.22f,0.45f), floatArrayOf(0.85f,0.85f,0.84f))
+                            // a parked car on the roof deck, nose-in to the row
+                            val cols = arrayOf(floatArrayOf(0.42f,0.43f,0.45f), floatArrayOf(0.045f,0.05f,0.065f),
+                                               floatArrayOf(0.26f,0.04f,0.04f), floatArrayOf(0.045f,0.10f,0.24f), floatArrayOf(0.55f,0.55f,0.53f))
                             val c = cols[(rnd(seed, 2) * cols.size).toInt().coerceAtMost(cols.size - 1)]
-                            gen.color(c[0], c[1], c[2], 0.55f); gen.box(gx, gy, top + 0.42f, 2.15f, 0.88f, 0.30f, 0.62f)
-                            gen.color(0.10f, 0.14f, 0.18f, 0.8f); gen.box(gx, gy, top + 0.92f, 1.05f, 0.78f, 0.24f, 0.62f)
+                            val rot = ang + PI.toFloat() / 2
+                            gen.color(0.04f, 0.04f, 0.04f, 0f); gen.box(gx, gy, top + 0.05f, 2.25f, 0.98f, 0.05f, rot)
+                            gen.color(c[0], c[1], c[2], 0.55f); gen.box(gx, gy, top + 0.42f, 2.15f, 0.88f, 0.30f, rot)
+                            gen.color(0.10f, 0.14f, 0.18f, 0.8f); gen.box(gx, gy, top + 0.92f, 1.05f, 0.78f, 0.24f, rot)
                             count++
-                        } else if (rnd(seed, 3) < 0.5f) {
-                            // tilted solar panel on posts
-                            gen.color(0.40f, 0.42f, 0.44f, 0.5f)
-                            gen.frustum(gx - 1.6f, gy, top, 0.06f, 0.06f, 1.4f, 5)
-                            gen.frustum(gx + 1.6f, gy, top, 0.06f, 0.06f, 2.1f, 5)
-                            gen.color(0.05f, 0.09f, 0.20f, 0.9f)
-                            gen.quad(Vec3(gx - 2.1f, gy - 1.9f, top + 1.45f), Vec3(gx + 2.1f, gy - 1.9f, top + 2.15f),
-                                     Vec3(gx + 2.1f, gy + 1.9f, top + 2.15f), Vec3(gx - 2.1f, gy + 1.9f, top + 1.45f))
+                        } else if (rnd(seed, 3) < 0.62f) {
+                            // one rectangular panel table per bay, tilted across the row, dark blue-grey
+                            gen.color(0.16f, 0.17f, 0.18f, 0.4f)
+                            for (du in floatArrayOf(-2.4f, 2.4f)) for (dv in floatArrayOf(-1.1f, 1.1f)) {
+                                val px = gx + ca * du - sa * dv; val py = gy + sa * du + ca * dv
+                                gen.frustum(px, py, top, 0.06f, 0.06f, if (dv < 0) 1.05f else 1.65f, 5)
+                            }
+                            fun pt(du: Float, dv: Float, z: Float) =
+                                Vec3(gx + ca * du - sa * dv, gy + sa * du + ca * dv, z)
+                            gen.color(0.030f, 0.045f, 0.075f, 0.5f)
+                            gen.quad(pt(-2.9f, -1.35f, top + 1.08f), pt(2.9f, -1.35f, top + 1.08f),
+                                     pt(2.9f, 1.35f, top + 1.68f), pt(-2.9f, 1.35f, top + 1.68f))
+                            gen.color(0.10f, 0.11f, 0.12f, 0.4f)   // frame lip on the low edge
+                            gen.box(gx + sa * 1.35f, gy - ca * 1.35f, top + 1.04f, 2.9f, 0.05f, 0.05f, ang)
                             count++
                         }
                     }
-                    gy += 11f
+                    v += 6.5f
                 }
-                gx += 11f
+                u += 7.5f
             }
         }
     }

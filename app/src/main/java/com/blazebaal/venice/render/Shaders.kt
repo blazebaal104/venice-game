@@ -182,7 +182,7 @@ void main() {
     if (kind > 0.5 && kind < 1.5) {
         if (vS.x < -0.5) {
             int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
-            alb = ind == 4 ? lin(vec3(0.30, 0.30, 0.32)) : (ind == 3 && variant >= 5 ? lin(vec3(0.52, 0.28, 0.19)) : lin(vec3(0.58, 0.58, 0.56)));
+            alb = ind == 4 ? lin(vec3(0.54, 0.54, 0.56)) : (ind == 3 && variant >= 5 ? lin(vec3(0.52, 0.28, 0.19)) : lin(vec3(0.58, 0.58, 0.56)));
         } else {
         // roof: terracotta, a little variation per house and a hint of the tile courses
         float h = hash11(seed * 3.3);
@@ -391,8 +391,8 @@ void main() {
     // west classes: 4 asphalt, 5 concrete, 6 ballast, 7 parking (core/WestOverlay)
     float layer = uMarshPass > 0.5 ? 29.0 : (c > 1.5 && c < 2.5 ? 29.0 : (c > 3.5 && c < 4.5 ? 25.0 : (c > 4.5 && c < 5.5 ? 15.0 : (c > 6.5 ? 25.0 : (c > 2.5 ? 30.0 : 22.0)))));
     vec3 tint = uMarshPass > 0.5 ? vec3(0.62, 0.58, 0.40)
-        : (c > 3.5 && c < 4.5 ? vec3(0.60, 0.60, 0.62) : (c > 4.5 && c < 5.5 ? vec3(0.78, 0.77, 0.74)
-        : (c > 5.5 && c < 6.5 ? vec3(0.46, 0.45, 0.43) : (c > 6.5 ? vec3(0.62, 0.62, 0.64) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
+        : (c > 3.5 && c < 4.5 ? vec3(0.80, 0.80, 0.82) : (c > 4.5 && c < 5.5 ? vec3(0.78, 0.77, 0.74)
+        : (c > 5.5 && c < 6.5 ? vec3(0.46, 0.45, 0.43) : (c > 6.5 ? vec3(0.84, 0.84, 0.86) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
     vec4 a = texture(uAlb, vec3(vW.xy / 2.6, layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
     if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
@@ -646,10 +646,10 @@ void main() {
         int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
         vec2 q = vW.xy;
         if (ind == 4) {
-            vec4 g = matSample(q / 2.6, 25.0, lin(vec3(0.74, 0.74, 0.76)), tn);
-            alb = g.rgb * (0.85 + 0.3 * fbm(q * 0.05)); rough = 0.92;
+            vec4 g = matSample(q / 2.6, 25.0, lin(vec3(1.22, 1.22, 1.25)), tn);
+            alb = g.rgb * (0.92 + 0.3 * fbm(q * 0.05)); rough = 0.92;
             float bay = step(abs(fract(q.x / 2.6) - 0.5) * 2.6, 0.06) + step(abs(fract(q.y / 11.0) - 0.5) * 11.0, 0.07);
-            alb = mix(alb, lin(vec3(0.85, 0.85, 0.82)), clamp(bay, 0.0, 1.0) * 0.8);
+            alb = mix(alb, lin(vec3(0.85, 0.85, 0.82)), clamp(bay, 0.0, 1.0) * 0.35);
         } else if (ind == 3 && variant >= 5) {
             float layer = 18.0 + floor(hash11(seed * 3.3) * 4.0);
             vec4 m = matSample(vUv.yx / layerScale(layer), layer, vec3(1.0), tn);
@@ -1038,12 +1038,12 @@ void main() {
             // west Venice (core/WestOverlay): 4 asphalt, 5 concrete apron, 6 rail ballast, 7 parking
             float speck = hash21(floor(q * 14.0)) * 0.5 + hash21(floor(q * 47.0)) * 0.5;
             if (c < 4.5 || c > 6.5) {
-                vec4 g = matSample(q / 2.6, 25.0, lin(vec3(0.60, 0.60, 0.62)), tn);
-                alb = g.rgb * (0.75 + 0.45 * fbm(q * 0.045)) * (0.82 + 0.36 * speck);
+                vec4 g = matSample(q / 2.6, 25.0, lin(vec3(0.86, 0.86, 0.89)), tn);
+                alb = g.rgb * (0.82 + 0.45 * fbm(q * 0.045)) * (0.86 + 0.32 * speck);
                 // patched trenches and tar seams
                 float seam = smoothstep(0.03, 0.0, abs(fract(q.x / 9.0 + fbm(q * 0.02)) - 0.5) * 9.0 - 4.42);
                 alb *= 1.0 - 0.35 * seam;
-                if (c > 6.5) alb *= 1.12 - 0.5 * smoothstep(0.55, 0.8, fbm(q * 0.11 + 4.0));   // oil-stained parking
+                if (c > 6.5) alb *= 1.22 - 0.32 * smoothstep(0.55, 0.8, fbm(q * 0.11 + 4.0));   // oil-stained parking, kept readable
                 rough = 0.92;
             } else if (c < 5.5) {
                 vec4 g = matSample(q / 1.8, 15.0, lin(vec3(0.78, 0.77, 0.74)), tn);

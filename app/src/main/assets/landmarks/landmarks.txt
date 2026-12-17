@@ -33,3 +33,6 @@ west_ple_roma -1820 680 0
 west_rail_throat -1680 1000 0
 z_west_throat -1680 1000 -18 175 46
 west_cruise -2150 380 0
+# OSM building=roof canopy on the Canal Grande bank south of the Questura, meshed as a 10 m solid
+# slab bridging over the water: suppress it (quay stays)
+z_west_canal_roof -1580 537 -35 18 6

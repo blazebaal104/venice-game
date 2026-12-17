@@ -7,11 +7,16 @@
 // is untouched:
 //  - applyGround: new ground classes rasterised into the tile's class mask
 //    (4 asphalt, 5 concrete apron, 6 rail ballast, 7 parking) - shaded in Shaders GROUND_FS
-//  - buildDetail: road markings, rails + sleepers, parking bays and parked cars/buses, the People
-//    Mover guideway, catenary and lighting masts, containers, quay trees (generic/detail/veg meshes)
+//  - buildDetail: road markings, rails + sleepers, parking bays and parked cars/buses, catenary
+//    and lighting masts, containers, quay trees (generic/detail/veg meshes)
 //  - classify: which buildings are warehouses / terminals / modern slabs / parking decks / the
 //    station, for CityMesher's industrial facades (Phase C)
-//  - causewayMesh: the Ponte della Liberta decks NW of Tronchetto, where the map has no tiles at all
+// The hero structures are NOT built here: Ponte della Liberta road+rail decks, the People Mover
+// guideway/stations, the Tronchetto garage, P.le Roma ramps, the Santa Lucia throat fan and the
+// cruise aprons are hand-built landmark chunks (tools/procedural/west_hero.py -> landmarks/west_*).
+// This overlay only paints the ground under them and fills the lots they do not cover; where the
+// two overlap, buildDetail suppresses its own copy (see HERO_LOTS / inThroat / inCauseway below)
+// so nothing is drawn twice.
 // Pure Kotlin, like CityMesher: the baker, the game, the editor and the preview all share it.
 package com.blazebaal.venice.core
 
@@ -45,6 +50,47 @@ object WestOverlay {
         val ax = -1860f; val ay = 1145f; val dx = -2440f; val dy = 2035f
         val t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
         return hypot(x - (ax + dx * t), y - (ay + dy * t)) < 95f
+    }
+    // Footprints of the hero chunks' own parked rows / coach aprons / container lines
+    // (cx, cy, rotDeg, halfLen, halfWidth, mirrored from tools/procedural/west_hero.py car_rows /
+    // coach / container placements). Inside these the hero mesh already has the cars, bay lines
+    // and masts, so the overlay must not scatter a second set through them.
+    private val HERO_LOTS = arrayOf(
+        floatArrayOf(-2380f, 862f, -14f, 64f, 16f),   // Tronchetto south surface lot
+        floatArrayOf(-2165f, 888f, -30f, 32f, 13f),   // Tronchetto east lot
+        floatArrayOf(-2610f, 930f, 55f, 35f, 13f),    // Tronchetto west lot
+        floatArrayOf(-2239f, 952f, -31f, 78f, 32f),   // Tronchetto garage (also a landmarks.txt exclusion)
+        floatArrayOf(-2607f, 976f, 103f, 40f, 8f),    // Tronchetto west-quay containers + crane
+        floatArrayOf(-1880f, 611f, 0f, 42f, 26f),     // P.le Roma coach apron
+        floatArrayOf(-1888f, 545f, 8f, 43f, 13f),     // P.le Roma south car rows
+        floatArrayOf(-1888f, 700f, 82f, 27f, 10f),    // P.le Roma north car rows
+        floatArrayOf(-2305f, 380f, 56f, 48f, 13f),    // cruise east-apron car rows
+        floatArrayOf(-2380f, 220f, 56f, 38f, 13f),    // cruise south car rows
+        floatArrayOf(-2185f, 605f, 56f, 38f, 13f),    // Marittima car rows
+        floatArrayOf(-2230f, 494f, 56f, 38f, 10f),    // cruise coach line
+        floatArrayOf(-2258f, 270f, 56f, 62f, 9f))     // cruise basin-quay containers
+    /** the hero chunks' hand-placed lighting masts; no second grid mast within 20 m of one */
+    private val HERO_MASTS = arrayOf(
+        floatArrayOf(-2450f, 880f), floatArrayOf(-2320f, 845f), floatArrayOf(-2200f, 870f),
+        floatArrayOf(-2560f, 990f), floatArrayOf(-2420f, 1020f), floatArrayOf(-1875f, 640f),
+        floatArrayOf(-1800f, 600f), floatArrayOf(-1735f, 620f), floatArrayOf(-1895f, 745f),
+        floatArrayOf(-2285f, 360f), floatArrayOf(-2205f, 520f), floatArrayOf(-2360f, 235f),
+        floatArrayOf(-2135f, 635f), floatArrayOf(-2405f, 145f))
+    /** inside a hero chunk's own parking/props footprint (world metres) */
+    fun inHeroLot(x: Float, y: Float): Boolean {
+        for (r in HERO_LOTS) {
+            val a = Math.toRadians(r[2].toDouble()); val c = cos(a).toFloat(); val sn = sin(a).toFloat()
+            val dx = x - r[0]; val dy = y - r[1]
+            if (abs(dx * c + dy * sn) <= r[3] && abs(-dx * sn + dy * c) <= r[4]) return true
+        }
+        return false
+    }
+    /** the Santa Lucia throat fan the hero chunk builds (ballast, 11 tracks, portals, trains):
+     *  the overlay's ground-level OSM rails/sleepers/catenary would duplicate it and poke through */
+    fun inThroat(x: Float, y: Float): Boolean {
+        val a = Math.toRadians(-17.9); val c = cos(a).toFloat(); val sn = sin(a).toFloat()
+        val dx = x + 1670f; val dy = y - 980f
+        return abs(dx * c + dy * sn) <= 210f && abs(-dx * sn + dy * c) <= 48f
     }
     private fun tileInWest(t: TileData) =
         inWest(t.ox + 128f, t.oy + 128f) || inWest(t.ox, t.oy) || inWest(t.ox + 256f, t.oy) ||
@@ -183,18 +229,18 @@ object WestOverlay {
     }
 
     private val CAR_COLS = arrayOf(
-        floatArrayOf(0.75f,0.76f,0.78f), floatArrayOf(0.12f,0.13f,0.16f), floatArrayOf(0.55f,0.08f,0.08f),
-        floatArrayOf(0.10f,0.20f,0.45f), floatArrayOf(0.85f,0.85f,0.84f), floatArrayOf(0.25f,0.30f,0.33f),
-        floatArrayOf(0.45f,0.50f,0.55f), floatArrayOf(0.08f,0.30f,0.28f), floatArrayOf(0.70f,0.45f,0.15f))
+        floatArrayOf(0.42f,0.43f,0.45f), floatArrayOf(0.035f,0.04f,0.055f), floatArrayOf(0.28f,0.035f,0.035f),
+        floatArrayOf(0.035f,0.09f,0.24f), floatArrayOf(0.55f,0.55f,0.53f), floatArrayOf(0.10f,0.13f,0.15f),
+        floatArrayOf(0.22f,0.26f,0.30f), floatArrayOf(0.03f,0.14f,0.12f), floatArrayOf(0.36f,0.19f,0.05f))
     private fun car(g: MeshBuilder, x: Float, y: Float, rot: Float, seed: Int) {
         val c = CAR_COLS[(rnd(seed, 1) * CAR_COLS.size).toInt().coerceAtMost(CAR_COLS.size - 1)]
         g.color(0.05f, 0.05f, 0.05f, 0f); g.box(x, y, Z.GROUND + 0.06f, 2.2f, 0.95f, 0.06f, rot)          // shadow / tyres
         g.color(c[0], c[1], c[2], 0.55f); g.box(x, y, Z.GROUND + 0.42f, 2.15f, 0.88f, 0.30f, rot)          // body
-        g.color(0.10f, 0.14f, 0.18f, 0.8f); g.box(x - cos(rot) * 0.15f, y - sin(rot) * 0.15f, Z.GROUND + 0.92f, 1.05f, 0.78f, 0.24f, rot) // glasshouse
+        g.color(0.025f, 0.04f, 0.06f, 0.7f); g.box(x - cos(rot) * 0.15f, y - sin(rot) * 0.15f, Z.GROUND + 0.92f, 1.05f, 0.78f, 0.24f, rot) // glasshouse
     }
     private fun bus(g: MeshBuilder, x: Float, y: Float, rot: Float, seed: Int) {
-        val cols = arrayOf(floatArrayOf(0.88f,0.88f,0.86f), floatArrayOf(0.10f,0.35f,0.65f),
-                           floatArrayOf(0.05f,0.45f,0.45f), floatArrayOf(0.75f,0.20f,0.15f))
+        val cols = arrayOf(floatArrayOf(0.58f,0.58f,0.56f), floatArrayOf(0.04f,0.14f,0.32f),
+                           floatArrayOf(0.02f,0.20f,0.20f), floatArrayOf(0.38f,0.08f,0.06f))
         val c = cols[(rnd(seed, 2) * cols.size).toInt().coerceAtMost(cols.size - 1)]
         g.color(0.05f, 0.05f, 0.05f, 0f); g.box(x, y, Z.GROUND + 0.10f, 5.6f, 1.32f, 0.10f, rot)
         g.color(c[0], c[1], c[2], 0.35f); g.box(x, y, Z.GROUND + 1.45f, 5.5f, 1.27f, 1.25f, rot)
@@ -247,7 +293,10 @@ object WestOverlay {
                                     d = (floor(d / 7.5f) + 1) * 7.5f
                                 }
                             }
-                            1, 2 -> if (solid) {
+                            // rail: not in the hero throat fan or under the Liberta rail deck, which
+                            // carry their own tracks + catenary (ground masts would pierce the decks)
+                            1, 2 -> if (solid && (l.kind == 2 || (!inThroat((ax + bx) / 2, (ay + by) / 2) &&
+                                    !inCauseway((ax + bx) / 2, (ay + by) / 2)))) {
                                 val tram = l.kind == 2
                                 if (!tram) {
                                     det.color(0.16f, 0.13f, 0.10f, 0f)
@@ -284,28 +333,8 @@ object WestOverlay {
                                     }
                                 }
                             }
-                            3 -> { // People Mover: elevated concrete guideway on pillars
-                                val ang = atan2(by - ay, bx - ax)
-                                val mx = (lx0 + lx1) / 2; val my = (ly0 + ly1) / 2
-                                val len = hypot(lx1 - lx0, ly1 - ly0)
-                                if (len > 0.1f) {
-                                    gen.mat(L.ISTRIAN_WORN, 0.82f, 0.82f, 0.80f)
-                                    gen.box(mx, my, 6.55f, len / 2 + 0.1f, 1.45f, 0.45f, ang)
-                                    gen.color(0.55f, 0.58f, 0.60f, 0.4f)
-                                    gen.box(mx - sin(ang) * 1.38f, my + cos(ang) * 1.38f, 7.35f, len / 2 + 0.1f, 0.07f, 0.38f, ang)
-                                    gen.box(mx + sin(ang) * 1.38f, my - cos(ang) * 1.38f, 7.35f, len / 2 + 0.1f, 0.07f, 0.38f, ang)
-                                    var d = ceil((arc + cl[4] * segLen) / 24f) * 24f
-                                    while (d < arc + cl[5] * segLen) {
-                                        val f = (d - arc) / segLen
-                                        val px = ax - ox + (bx - ax) * f; val py = ay - oy + (by - ay) * f
-                                        if (px in 0f..256f && py in 0f..256f) {
-                                            gen.mat(L.ISTRIAN_WORN, 0.78f, 0.78f, 0.76f)
-                                            gen.frustum(px, py, -1.2f, 0.62f, 0.52f, 7.3f, 8)
-                                        }
-                                        d += 24f
-                                    }
-                                }
-                            }
+                            // 3 (People Mover) is not drawn here: the hero chunks carry the
+                            // guideway, stations and vehicle on the same line
                         }
                     }
                 }
@@ -338,7 +367,7 @@ object WestOverlay {
                 while (u < u1 - 3f) {
                     val wx = u * ca - v * sa; val wy = u * sa + v * ca
                     val lx = wx - ox; val ly = wy - oy
-                    if (lx in 2f..254f && ly in 2f..254f && inPoly(p.xy, wx, wy) && clsAt(lx, ly) == CLS_PARKING && !occupied(lx, ly)) {
+                    if (lx in 2f..254f && ly in 2f..254f && inPoly(p.xy, wx, wy) && clsAt(lx, ly) == CLS_PARKING && !occupied(lx, ly) && !inHeroLot(wx, wy)) {
                         val seed = (wx * 13.7f + wy * 7.1f).toInt()
                         if (busPark && buses < 20 && rnd(seed, 5) < 0.5f) { bus(gen, lx, ly, ang, seed); buses++ }
                         else if (!busPark && cars < 260 && rnd(seed, 5) < 0.55f) { car(gen, lx, ly, ang + PI.toFloat() / 2, seed); cars++ }
@@ -357,7 +386,8 @@ object WestOverlay {
                 var gy = floor(p.minY / 55f) * 55f
                 while (gy < p.maxY) {
                     val lx = gx - ox; val ly = gy - oy
-                    if (lx in 1f..255f && ly in 1f..255f && inPoly(p.xy, gx, gy) && clsAt(lx, ly) == CLS_PARKING && !occupied(lx, ly)) {
+                    if (lx in 1f..255f && ly in 1f..255f && inPoly(p.xy, gx, gy) && clsAt(lx, ly) == CLS_PARKING && !occupied(lx, ly) && !inHeroLot(gx, gy) &&
+                            HERO_MASTS.none { hypot(it[0] - gx, it[1] - gy) < 20f }) {
                         gen.color(0.40f, 0.43f, 0.45f, 0.5f); gen.frustum(lx, ly, Z.GROUND, 0.16f, 0.09f, 15f, 6)
                         gen.color(0.9f, 0.85f, 0.6f, 0.6f); gen.box(lx, ly, Z.GROUND + 15.1f, 0.9f, 0.25f, 0.12f, ang)
                     }
@@ -370,8 +400,9 @@ object WestOverlay {
         val clusters = arrayOf(
             floatArrayOf(-2620f, 150f, 0.62f), floatArrayOf(-2560f, 205f, 0.62f), floatArrayOf(-2310f, 455f, 0.62f),
             floatArrayOf(-2140f, 590f, 0.62f), floatArrayOf(-2780f, 720f, 0.62f), floatArrayOf(-2050f, 820f, 0.1f))
-        val contCols = arrayOf(floatArrayOf(0.42f,0.16f,0.11f), floatArrayOf(0.11f,0.22f,0.38f),
-                               floatArrayOf(0.13f,0.32f,0.24f), floatArrayOf(0.50f,0.36f,0.14f), floatArrayOf(0.38f,0.40f,0.43f))
+        // weathered freight colours, dark enough not to read pastel in linear light
+        val contCols = arrayOf(floatArrayOf(0.17f,0.05f,0.035f), floatArrayOf(0.035f,0.075f,0.14f),
+                               floatArrayOf(0.045f,0.12f,0.075f), floatArrayOf(0.19f,0.11f,0.04f), floatArrayOf(0.14f,0.15f,0.16f))
         for ((ci, cl) in clusters.withIndex()) {
             if (cl[0] < ox - 60 || cl[0] > ox + 316 || cl[1] < oy - 60 || cl[1] > oy + 316) continue
             for (r in 0 until 3) for (k in 0 until 5) {
@@ -380,12 +411,29 @@ object WestOverlay {
                 val wx = cl[0] + cos(cl[2]) * (k - 2) * 13f - sin(cl[2]) * r * 3.2f
                 val wy = cl[1] + sin(cl[2]) * (k - 2) * 13f + cos(cl[2]) * r * 3.2f
                 val lx = wx - ox; val ly = wy - oy
-                if (lx !in 4f..252f || ly !in 4f..252f || occupied(lx, ly) || t.solidAt(lx, ly) < 0.6f || clsAt(lx, ly) == CLS_PARKING) continue
+                if (lx !in 4f..252f || ly !in 4f..252f || occupied(lx, ly) || t.solidAt(lx, ly) < 0.6f || clsAt(lx, ly) == CLS_PARKING || inHeroLot(wx, wy)) continue
                 val stack = 1 + (rnd(seed, 2) * 2.4f).toInt()
+                // contact shadow / grime plinth so the stack sits on the apron, not floats over it
+                gen.color(0.035f, 0.035f, 0.035f, 0f)
+                gen.box(lx, ly, Z.GROUND + 0.035f, 6.35f, 1.48f, 0.035f, cl[2])
                 for (s2 in 0 until stack) {
                     val c = contCols[(rnd(seed + s2, 3) * contCols.size).toInt().coerceAtMost(contCols.size - 1)]
-                    gen.color(c[0], c[1], c[2], 0.25f)
-                    gen.box(lx, ly, Z.GROUND + 1.3f + s2 * 2.6f, 6.05f, 1.22f, 1.3f, cl[2])
+                    val cz = Z.GROUND + 1.3f + s2 * 2.6f
+                    gen.color(c[0], c[1], c[2], 0.12f)
+                    gen.box(lx, ly, cz, 6.05f, 1.22f, 1.3f, cl[2])
+                    // corrugated sides + darker roof skin + corner posts
+                    gen.color(c[0] * 0.62f, c[1] * 0.62f, c[2] * 0.62f, 0.1f)
+                    for (k in -5..5) for (sy in intArrayOf(-1, 1)) {
+                        val rx = lx + cos(cl[2]) * k * 1.05f - sin(cl[2]) * sy * 1.24f
+                        val ry = ly + sin(cl[2]) * k * 1.05f + cos(cl[2]) * sy * 1.24f
+                        gen.box(rx, ry, cz, 0.09f, 0.03f, 1.22f, cl[2])
+                    }
+                    gen.box(lx, ly, cz + 1.31f, 6.0f, 1.18f, 0.035f, cl[2])
+                    for (sx in intArrayOf(-1, 1)) for (sy in intArrayOf(-1, 1)) {
+                        val rx = lx + cos(cl[2]) * sx * 6.02f - sin(cl[2]) * sy * 1.20f
+                        val ry = ly + sin(cl[2]) * sx * 6.02f + cos(cl[2]) * sy * 1.20f
+                        gen.box(rx, ry, cz, 0.07f, 0.07f, 1.3f, cl[2])
+                    }
                 }
             }
         }
@@ -399,7 +447,7 @@ object WestOverlay {
                 val f = k.toFloat() / max(n, 1)
                 val wx = tl[0] + (tl[2] - tl[0]) * f; val wy = tl[1] + (tl[3] - tl[1]) * f
                 val lx = wx - ox; val ly = wy - oy
-                if (lx !in 1f..255f || ly !in 1f..255f || t.solidAt(lx, ly) < 0.6f || occupied(lx, ly)) continue
+                if (lx !in 1f..255f || ly !in 1f..255f || t.solidAt(lx, ly) < 0.6f || occupied(lx, ly) || inHeroLot(wx, wy)) continue
                 val seed = (wx * 3.1f + wy).toInt()
                 veg.color(0.38f, 0.32f, 0.26f, 0f); veg.frustum(lx, ly, Z.GROUND, 0.16f, 0.11f, 3.2f, 6)
                 veg.mat(L.GRASS, 0.45f, 0.62f, 0.30f)
@@ -409,138 +457,4 @@ object WestOverlay {
         }
     }
 
-    // ------------------------------------------------------------------ Ponte della Liberta causeway
-    /** Deck height of the causeway: ramps up from the Venice end to the lagoon crossing. */
-    private fun deckZ(x: Float): Float {
-        val f = ((-1920f - x) / 650f).coerceIn(0f, 1f)
-        return 2.0f + 4.2f * f * f * (3 - 2 * f)
-    }
-    /**
-     * The road + rail + tram decks NW of Tronchetto as one world-space generic mesh (the map has no
-     * tiles out there, so this is drawn like a landmark). Piers every ~38 m, guardrails, lamp posts.
-     * Also returns the pier collision boxes (x, y, rot, halfL, halfW) via [causewayBlocks].
-     */
-    fun causewayMesh(): FloatArray {
-        val g = MeshBuilder(8192)
-        for (l in lines) {
-            if (l.kind > 2) continue
-            var arc = 0f
-            for (s in 0 until l.xy.size / 2 - 1) {
-                val ax = l.xy[s * 2]; val ay = l.xy[s * 2 + 1]; val bx = l.xy[s * 2 + 2]; val by = l.xy[s * 2 + 3]
-                val segLen = hypot(bx - ax, by - ay)
-                val mx = (ax + bx) / 2; val my = (ay + by) / 2
-                // only the lagoon crossing: east of here the ramps land on real tiles / bridge models
-                if (inCauseway(mx, my) && mx < -1900f && segLen > 0.05f) {
-                    val ang = atan2(by - ay, bx - ax)
-                    val zA = deckZ(ax); val zB = deckZ(bx)
-                    val steps = max(1, ceil(segLen / 19f).toInt())
-                    for (q in 0 until steps) {
-                        val f0 = q.toFloat() / steps; val f1 = (q + 1).toFloat() / steps
-                        val x0 = ax + (bx - ax) * f0; val y0 = ay + (by - ay) * f0
-                        val x1 = ax + (bx - ax) * f1; val y1 = ay + (by - ay) * f1
-                        val zz0 = zA + (zB - zA) * f0; val zz1 = zA + (zB - zA) * f1
-                        val hw = when (l.kind) { 0 -> l.width / 2; 1 -> 2.6f; else -> 3.9f }
-                        // deck slab: top, fascia sides, soffit
-                        when (l.kind) {
-                            0 -> g.mat(L.TRACHYTE_DARK, 0.62f, 0.62f, 0.64f)
-                            1 -> g.mat(L.TRACHYTE_DARK, 0.55f, 0.54f, 0.52f)
-                            else -> g.mat(L.TRACHYTE_DARK, 0.78f, 0.78f, 0.78f)
-                        }
-                        val nx = -sin(ang); val ny = cos(ang)
-                        g.quad(Vec3(x0 - nx * hw, y0 - ny * hw, zz0), Vec3(x1 - nx * hw, y1 - ny * hw, zz1),
-                               Vec3(x1 + nx * hw, y1 + ny * hw, zz1), Vec3(x0 + nx * hw, y0 + ny * hw, zz0))
-                        g.mat(L.ISTRIAN_WORN, 0.70f, 0.69f, 0.66f)
-                        for (side in intArrayOf(-1, 1)) {
-                            g.quad(Vec3(x0 + nx * hw * side, y0 + ny * hw * side, zz0 - 1.1f),
-                                   Vec3(x1 + nx * hw * side, y1 + ny * hw * side, zz1 - 1.1f),
-                                   Vec3(x1 + nx * hw * side, y1 + ny * hw * side, zz1),
-                                   Vec3(x0 + nx * hw * side, y0 + ny * hw * side, zz0))
-                        }
-                        if (l.kind == 0) {
-                            // edge lines + guardrails both sides
-                            g.color(0.88f, 0.88f, 0.84f, 0.05f)
-                            ribbonOff(g, x0, y0, x1, y1, hw - 0.4f, 0.08f, zz0 + 0.03f)
-                            ribbonOff(g, x0, y0, x1, y1, -(hw - 0.4f), 0.08f, zz0 + 0.03f)
-                            g.color(0.62f, 0.65f, 0.68f, 0.7f)
-                            for (side in intArrayOf(-1, 1)) {
-                                val ex0 = x0 + nx * (hw - 0.15f) * side; val ey0 = y0 + ny * (hw - 0.15f) * side
-                                val ex1 = x1 + nx * (hw - 0.15f) * side; val ey1 = y1 + ny * (hw - 0.15f) * side
-                                g.quad(Vec3(ex0, ey0, zz0 + 0.55f), Vec3(ex1, ey1, zz1 + 0.55f),
-                                       Vec3(ex1, ey1, zz1 + 0.85f), Vec3(ex0, ey0, zz0 + 0.85f))
-                            }
-                        }
-                        if (l.kind == 1 || l.kind == 2) {
-                            g.color(0.62f, 0.64f, 0.66f, 0.9f)
-                            ribbonOff(g, x0, y0, x1, y1, 0.7175f, 0.035f, zz0 + 0.10f)
-                            ribbonOff(g, x0, y0, x1, y1, -0.7175f, 0.035f, zz0 + 0.10f)
-                            if (l.kind == 1) {
-                                g.color(0.16f, 0.13f, 0.10f, 0f)
-                                var d = ceil((arc + segLen * f0) / 2.7f) * 2.7f
-                                while (d < arc + segLen * f1) {
-                                    val f = (d - arc) / segLen
-                                    g.box(ax + (bx - ax) * f, ay + (by - ay) * f, deckZ(ax + (bx - ax) * f) + 0.04f, 0.14f, 1.25f, 0.04f, ang)
-                                    d += 2.7f
-                                }
-                            }
-                        }
-                    }
-                    // piers + lamps on the road decks
-                    if (l.kind == 0) {
-                        var d = ceil(arc / 38f) * 38f
-                        while (d < arc + segLen) {
-                            val f = (d - arc) / segLen
-                            val px = ax + (bx - ax) * f; val py = ay + (by - ay) * f
-                            val zz = deckZ(px)
-                            g.mat(L.ISTRIAN_WORN, 0.72f, 0.71f, 0.68f)
-                            for (side in intArrayOf(-1, 1))
-                                g.frustum(px - sin(ang) * 3.4f * side, py + cos(ang) * 3.4f * side, -1.6f, 1.05f, 0.95f, zz - 0.4f, 8)
-                            g.box(px, py, zz - 0.85f, 0.8f, 4.6f, 0.45f, ang)
-                            if ((d / 38f).toInt() % 2 == 0) {
-                                g.color(0.40f, 0.43f, 0.45f, 0.5f)
-                                g.frustum(px - sin(ang) * 5.2f, py + cos(ang) * 5.2f, zz, 0.11f, 0.07f, 8.5f, 6)
-                                g.color(0.9f, 0.85f, 0.6f, 0.6f)
-                                g.box(px - sin(ang) * 4.4f, py + cos(ang) * 4.4f, zz + 8.5f, 0.25f, 0.9f, 0.10f, ang)
-                            }
-                            d += 38f
-                        }
-                    }
-                    if (l.kind == 1) {
-                        var d = ceil(arc / 38f) * 38f
-                        while (d < arc + segLen) {
-                            val f = (d - arc) / segLen
-                            val px = ax + (bx - ax) * f; val py = ay + (by - ay) * f
-                            g.mat(L.ISTRIAN_WORN, 0.68f, 0.67f, 0.64f)
-                            g.frustum(px, py, -1.6f, 1.15f, 1.05f, deckZ(px) - 1.9f, 8)
-                            d += 38f
-                        }
-                    }
-                }
-                arc += segLen
-            }
-        }
-        return g.floats()
-    }
-    /** pier collision boxes for the causeway, same format as Obstacles.bridges */
-    fun causewayBlocks(): List<FloatArray> {
-        val out = ArrayList<FloatArray>()
-        for (l in lines) {
-            if (l.kind > 1) continue
-            var arc = 0f
-            for (s in 0 until l.xy.size / 2 - 1) {
-                val ax = l.xy[s * 2]; val ay = l.xy[s * 2 + 1]; val bx = l.xy[s * 2 + 2]; val by = l.xy[s * 2 + 3]
-                val segLen = hypot(bx - ax, by - ay); val mx = (ax + bx) / 2; val my = (ay + by) / 2
-                if (inCauseway(mx, my) && mx < -1900f && segLen > 0.05f) {
-                    val ang = atan2(by - ay, bx - ax)
-                    var d = ceil(arc / 38f) * 38f
-                    while (d < arc + segLen) {
-                        val f = (d - arc) / segLen
-                        out.add(floatArrayOf(ax + (bx - ax) * f, ay + (by - ay) * f, ang, 1.3f, if (l.kind == 0) 4.6f else 1.4f))
-                        d += 38f
-                    }
-                }
-                arc += segLen
-            }
-        }
-        return out
-    }
 }

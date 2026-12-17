@@ -170,7 +170,7 @@ class W:
     def steel(self): self.col(0.42, 0.45, 0.48, 0.55)
     def steel_dark(self): self.col(0.20, 0.22, 0.24, 0.5)
     def white(self): self.col(0.92, 0.92, 0.90, 0.1)
-    def glass(self): self.col(0.10, 0.16, 0.20, 0.92)
+    def glass(self): self.col(0.025, 0.045, 0.065, 0.85)
     def P(self, x, y, z): return (x - self.ox, y - self.oy, z)
     def quad(self, a, b, c, d): self.m.quad(self.P(*a), self.P(*b), self.P(*c), self.P(*d))
     def tri(self, a, b, c): self.m.tri(self.P(*a), self.P(*b), self.P(*c))
@@ -284,9 +284,9 @@ def deck_segments(pts, width, ztop, thick, step=46.0, zfn=None):
         s += step
 
 # ---------------------------------------------------------------- props
-CAR_COLOURS = [(0.85,0.86,0.88),(0.75,0.76,0.78),(0.55,0.57,0.60),(0.16,0.17,0.19),(0.10,0.11,0.13),
-               (0.65,0.12,0.10),(0.12,0.25,0.55),(0.15,0.35,0.45),(0.80,0.55,0.15),(0.25,0.45,0.25),
-               (0.45,0.20,0.35),(0.90,0.75,0.20),(0.35,0.55,0.70),(0.60,0.30,0.15)]
+CAR_COLOURS = [(0.55,0.56,0.58),(0.42,0.43,0.45),(0.26,0.27,0.29),(0.05,0.055,0.065),(0.03,0.035,0.045),
+               (0.34,0.05,0.04),(0.045,0.10,0.26),(0.06,0.16,0.22),(0.42,0.24,0.06),(0.10,0.22,0.10),
+               (0.20,0.08,0.15),(0.50,0.36,0.07),(0.14,0.27,0.40),(0.30,0.13,0.06)]
 def car(w, x, y, rot, z=G, colour=None, van=False):
     c = colour or w.rng.choice(CAR_COLOURS)
     L, Wd = (5.0, 2.0) if van else (4.3, 1.82)
@@ -313,7 +313,7 @@ def car(w, x, y, rot, z=G, colour=None, van=False):
             w.box(hx, hy, z + 0.58, 0.03, 0.20, 0.09, rot)
 
 def coach(w, x, y, rot, z=G, colour=None):
-    c = colour or w.rng.choice([(0.12,0.30,0.60),(0.85,0.86,0.88),(0.10,0.45,0.40),(0.75,0.20,0.15),(0.20,0.22,0.25),(0.90,0.60,0.10)])
+    c = colour or w.rng.choice([(0.05,0.13,0.32),(0.55,0.56,0.58),(0.04,0.22,0.19),(0.38,0.08,0.06),(0.08,0.09,0.11),(0.48,0.28,0.04)])
     L, Wd, H = 12.0, 2.55, 3.1
     w.col(*c, gloss=0.6); w.box(x, y, z + H / 2 + 0.25, L / 2, Wd / 2, H / 2, rot)
     w.glass()
@@ -330,20 +330,32 @@ def coach(w, x, y, rot, z=G, colour=None):
                 wy = y + math.sin(rot) * sx * L + math.cos(rot) * sy * Wd * 0.5
                 w.box(wx, wy, z + 0.48, 0.48, 0.14, 0.48, rot)
 
+CONT_COLOURS = [(0.30,0.08,0.05),(0.06,0.14,0.26),(0.07,0.20,0.12),(0.34,0.18,0.06),(0.22,0.23,0.25),(0.24,0.07,0.15)]
 def container(w, x, y, rot, z=G, colour=None, levels=1):
-    c = colour or w.rng.choice([(0.65,0.20,0.12),(0.12,0.35,0.55),(0.15,0.45,0.30),(0.80,0.45,0.10),(0.45,0.48,0.52),(0.55,0.15,0.35)])
+    c = colour or w.rng.choice(CONT_COLOURS)
+    # contact shadow / grime plinth: the stack sits on the apron instead of floating over it
+    w.col(0.035, 0.035, 0.035, 0.0); w.box(x, y, z + 0.035, 6.35, 1.48, 0.035, rot)
     for lv in range(levels):
-        cc = c if lv == 0 else w.rng.choice([(0.65,0.20,0.12),(0.12,0.35,0.55),(0.15,0.45,0.30),(0.80,0.45,0.10),(0.45,0.48,0.52)])
-        w.col(*cc, gloss=0.25); w.box(x, y, z + 1.3 + lv * 2.6, 6.05, 1.22, 1.3, rot)
+        cc = c if lv == 0 else w.rng.choice(CONT_COLOURS)
+        cz = z + 1.3 + lv * 2.6
+        w.col(*cc, gloss=0.12); w.box(x, y, cz, 6.05, 1.22, 1.3, rot)
         if not w.lod:
-            w.col(cc[0] * 0.75, cc[1] * 0.75, cc[2] * 0.75, 0.2)
+            w.col(cc[0] * 0.6, cc[1] * 0.6, cc[2] * 0.6, 0.1)
             for k in range(-5, 6):
                 for sy in (-1, 1):
                     rx = x + math.cos(rot) * k * 1.05 - math.sin(rot) * sy * 1.24
                     ry = y + math.sin(rot) * k * 1.05 + math.cos(rot) * sy * 1.24
-                    w.box(rx, ry, z + 1.3 + lv * 2.6, 0.09, 0.03, 1.22, rot)
+                    w.box(rx, ry, cz, 0.09, 0.03, 1.22, rot)
+            w.box(x, y, cz + 1.31, 6.0, 1.18, 0.035, rot)          # darker roof skin
+            for sx in (-1, 1):                                       # end door frame + corner posts
+                ex = x + math.cos(rot) * sx * 6.06; ey = y + math.sin(rot) * sx * 6.06
+                w.box(ex, ey, cz, 0.04, 1.16, 1.24, rot)
+                for sy in (-1, 1):
+                    rx = x + math.cos(rot) * sx * 6.02 - math.sin(rot) * sy * 1.20
+                    ry = y + math.sin(rot) * sx * 6.02 + math.cos(rot) * sy * 1.20
+                    w.box(rx, ry, cz, 0.07, 0.07, 1.3, rot)
 
-def crane(w, x, y, rot, z=G, colour=(0.85, 0.55, 0.12)):
+def crane(w, x, y, rot, z=G, colour=(0.36, 0.19, 0.045)):
     """portal harbour crane: 4 legs, top beam, boom over the water, cab, spreader"""
     c, s = math.cos(rot), math.sin(rot)
     def L2W(lx, ly): return (x + lx * c - ly * s, y + lx * s + ly * c)
@@ -493,7 +505,7 @@ def catenary_portal(w, p, t, n, half_w, z):
 
 def track(w, pts, z, zfn=None, sleepers=True):
     """ballast bed + twin rails (+ sleeper bands) along a line; z = rail-top base height fn"""
-    w.col(0.38, 0.34, 0.30, 0.0)  # ballast brown-grey
+    w.col(0.12, 0.105, 0.09, 0.0)  # ballast brown-grey
     w.strip(pts, 0, 4.6, z, zfn, step=16.0)
     if sleepers and not w.lod:
         w.col(0.30, 0.26, 0.22, 0.0)
@@ -516,7 +528,7 @@ def liberta_chunk(name, origin, s0, s1):
         cyc = offset(road, -13.2)
         w.deck(cyc, 3.4, 0, 0.9, top_mat=lambda: w.col(0.55, 0.42, 0.38, 0.05), zfn=lambda s: rz(s) - 0.25, step=16.0)
         # rail deck: ballasted slab 11.5 m, two tracks
-        w.deck(rail, 11.5, 0, 1.7, top_mat=lambda: w.col(0.40, 0.36, 0.32, 0.0), zfn=lz, step=16.0)
+        w.deck(rail, 11.5, 0, 1.7, top_mat=lambda: w.col(0.13, 0.115, 0.10, 0.0), zfn=lz, step=16.0)
         for off in (-2.7, 2.7):
             track(w, offset(rail, off), 0, zfn=lambda s: lz(s) + 0.06, sleepers=not lod)
         # markings + guardrails
@@ -681,17 +693,18 @@ def tronchetto():
         levels, lh = 4, 3.1
         for lv in range(levels + 1):
             z = G + lv * lh
-            w.concrete(); w.box(gx, gy, z, 70, 26.5, 0.28, grot)
-            w.asphalt(); w.box(gx, gy, z + 0.30, 69, 25.5, 0.05, grot)
+            w.col(0.30, 0.31, 0.32, 0.05); w.box(gx, gy, z, 70, 26.5, 0.28, grot)
+            # pale worn-concrete deck skin (not near-black asphalt): parked cars stay readable
+            w.col(0.34, 0.35, 0.37, 0.05); w.box(gx, gy, z + 0.30, 69, 25.5, 0.05, grot)
             # edge upstands with the garage's striped banding
             for sy in (-1, 1):
                 ex, ey = GP(0, sy * 26.5)
-                w.col(0.82, 0.83, 0.84, 0.25); w.box(ex, ey, z + 0.85, 70, 0.22, 0.55, grot)
+                w.col(0.55, 0.56, 0.57, 0.25); w.box(ex, ey, z + 0.85, 70, 0.22, 0.55, grot)
                 w.col(0.20, 0.35, 0.60, 0.3); w.box(ex, ey, z + 1.18, 70, 0.24, 0.16, grot)
             for sx in (-1, 1):
                 ex, ey = GP(sx * 70, 0)
                 w.col(0.82, 0.83, 0.84, 0.25); w.box(ex, ey, z + 0.85, 0.22, 26.5, 0.55, grot)
-        w.concrete()
+        w.col(0.30, 0.31, 0.32, 0.05)
         for lx in range(-64, 65, 16):
             for ly in (-23, -8, 8, 23):
                 px, py = GP(lx, ly); w.box(px, py, G + levels * lh / 2, 0.42, 0.42, levels * lh / 2, grot)
@@ -701,7 +714,7 @@ def tronchetto():
             for lx in range(-60, 61, 14):
                 px, py = GP(lx, ly)
                 w.steel_dark(); w.cyl(px, py, topz + 0.3, topz + 2.6, 0.09, 5)
-                w.col(0.16, 0.24, 0.42, 0.9); w.box(px, py, topz + 2.75, 5.0, 3.2, 0.09, grot)
+                w.col(0.030, 0.045, 0.075, 0.5); w.box(px, py, topz + 2.75, 5.0, 3.2, 0.09, grot)
         # cars on the top deck + one open level
         for lv, zz in ((levels, topz + 0.36),):
             for ly in (-20, -11, 11, 20):
@@ -711,7 +724,7 @@ def tronchetto():
                     car(w, px, py, grot + math.pi / 2 + (math.pi if ly > 0 else 0), zz)
         # cylindrical helical ramp at the west end
         rx, ry = GP(-86, 0); R = 15.0
-        w.concrete(); w.cyl(rx, ry, G, topz + 1.2, 3.2, 14)
+        w.col(0.30, 0.31, 0.32, 0.05); w.cyl(rx, ry, G, topz + 1.2, 3.2, 14)
         turns, segs = 3.0, 72 if not lod else 36
         for i in range(segs):
             a0 = i / segs * turns * 2 * math.pi; a1 = (i + 1) / segs * turns * 2 * math.pi
@@ -720,12 +733,12 @@ def tronchetto():
             i0 = (rx + math.cos(a0) * (R - 5.2), ry + math.sin(a0) * (R - 5.2))
             i1 = (rx + math.cos(a1) * (R - 5.2), ry + math.sin(a1) * (R - 5.2))
             w.asphalt(); w.quad((i0[0], i0[1], z0), (i1[0], i1[1], z1), (p1[0], p1[1], z1), (p0[0], p0[1], z0))
-            w.concrete()
+            w.col(0.30, 0.31, 0.32, 0.05)
             w.quad((p0[0], p0[1], z0 - 0.5), (p1[0], p1[1], z1 - 0.5), (p1[0], p1[1], z1 + 0.85), (p0[0], p0[1], z0 + 0.85))
             w.quad((i1[0], i1[1], z1 - 0.5), (i0[0], i0[1], z0 - 0.5), (i0[0], i0[1], z0 + 0.85), (i1[0], i1[1], z1 + 0.85))
         for k in range(10):
             a = k / 10 * 2 * math.pi
-            w.concrete(); w.cyl(rx + math.cos(a) * R, ry + math.sin(a) * R, G, topz + 0.6, 0.45, 7)
+            w.col(0.30, 0.31, 0.32, 0.05); w.cyl(rx + math.cos(a) * R, ry + math.sin(a) * R, G, topz + 0.6, 0.45, 7)
         w.col(0.15, 0.35, 0.75, 0.3)  # blue P sign band on the ramp
         w.box(rx + R + 0.4, ry, G + 7.5, 0.25, 3.2, 2.2, 0)
         w.white(); w.box(rx + R + 0.68, ry, G + 7.5, 0.06, 1.5, 1.5, 0)
@@ -805,11 +818,11 @@ def rail_throat():
         fr = frames(resample(axis, 20.0))
         # ballast fan: trapezoid widening towards the station
         pts = resample(axis, 20.0); L = plen(axis)
-        for i in range(len(pts) - 1):
+        for i in range(2, len(pts) - 1):  # fan starts east of the inlet; girder bridges carry the tracks over it
             s0 = i * 20.0
             hw0 = 13 + 30 * min(1.0, s0 / L); hw1 = 13 + 30 * min(1.0, (s0 + 20) / L)
             (p0, t0, n0), (p1, t1, n1) = fr[i], fr[i + 1]
-            w.col(0.40, 0.36, 0.32, 0.0)
+            w.col(0.13, 0.115, 0.10, 0.0)
             w.quad((p0[0] - n0[0] * hw0, p0[1] - n0[1] * hw0, 2.05), (p1[0] - n1[0] * hw1, p1[1] - n1[1] * hw1, 2.05),
                    (p1[0] + n1[0] * hw1, p1[1] + n1[1] * hw1, 2.05), (p0[0] + n0[0] * hw0, p0[1] + n0[1] * hw0, 2.05))
             w.concrete_dark()
@@ -853,7 +866,7 @@ def rail_throat():
         # girder bridges at the west end over the inlet: three parallel spans into the causeway rail deck
         for off in (-7.5, 0, 7.5):
             line = [(-1908 + off * 0.35, 1085 + off), (-1862 + off * 0.35, 1042 + off), (-1828 + off * 0.35, 1018 + off)]
-            w.deck(line, 6.4, 6.9, 1.5, top_mat=lambda: w.col(0.40, 0.36, 0.32, 0.0),
+            w.deck(line, 6.4, 6.9, 1.5, top_mat=lambda: w.col(0.13, 0.115, 0.10, 0.0),
                    side_mat=lambda: w.col(0.30, 0.38, 0.36, 0.45), step=12.0)  # green-grey steel girders
             track(w, line, 6.96, sleepers=False)
             for s2 in (26, 58):
@@ -903,7 +916,7 @@ def cruise():
             if VMAP.solid(x, y) > 0.55 and not VMAP.in_building(x, y):
                 container(w, x, y, math.radians(56), levels=1 + (k % 3 == 2) + (k % 4 == 3))
         for (cx, cy) in [(-2335, 300), (-2260, 460), (-2135, 655)]:
-            if VMAP.solid(cx, cy) > 0.4: crane(w, cx, cy, math.radians(-56), colour=(0.25, 0.45, 0.65))
+            if VMAP.solid(cx, cy) > 0.4: crane(w, cx, cy, math.radians(-56), colour=(0.09, 0.19, 0.32))
         for (mx, my) in [(-2285, 360), (-2205, 520), (-2360, 235), (-2135, 635), (-2405, 145)]:
             if VMAP.solid(mx, my) > 0.55 and not VMAP.in_building(mx, my): mast(w, mx, my, h=20)
         fence(w, [(-2295, 150), (-2225, 310), (-2155, 470), (-2095, 590)])
