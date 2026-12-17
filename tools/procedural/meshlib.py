@@ -6,6 +6,7 @@ import math, struct, zlib
 # texture layers (app/src/main/java/.../core/Layers.kt)
 PLASTER0, BRICK0, ISTRIAN, ISTRIAN_WORN, ASHLAR = 0, 11, 15, 16, 17
 MASEGNI, TRACHYTE_DARK, PLANKS, LEAD, RUST = 22, 25, 26, 31, 33
+FINE_GRAIN = 5  # plaster_aged/Concrete012 neutral detail: asphalt & concrete without checker slabs
 
 class Mesh:
     def __init__(self):
