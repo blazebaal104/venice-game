@@ -409,11 +409,13 @@ object MapLayer {
             for (t in tiles) c.drawPath(t.pierFill, ink.fill)
         }
 
-        drawWestPolys(ink, x0, y0, x1, y1, sat)
-        drawOsmLines(ink, pxPerM, fine, sat)
-        drawWestLines(ink, pxPerM, fine, sat)
+        if (!sat) {
+            drawWestPolys(ink, x0, y0, x1, y1, sat)
+            drawOsmLines(ink, pxPerM, fine, sat)
+            drawWestLines(ink, pxPerM, fine, sat)
+        }
 
-        if (detail) {
+        if (detail && !sat) {
             for (pass in 0..1) {
                 ink.stroke.color = if (pass == 0) MapPalette.BRIDGE_CASING else MapPalette.BRIDGE
                 for (t in tiles) for (br in t.vec.bridges) {
@@ -444,13 +446,9 @@ object MapLayer {
                 ink.stroke.strokeWidth = max(0.18f, 0.8f / pxPerM)
                 for (t in tiles) c.drawPath(t.buildingOutline, ink.stroke)
             }
-        } else if (detail && sat) {
-            ink.stroke.color = Color.argb(150, 255, 255, 255)
-            ink.stroke.strokeWidth = max(0.25f, 1.0f / pxPerM)
-            for (t in tiles) c.drawPath(t.buildingOutline, ink.stroke)
         }
 
-        drawHeroFootprints(ink, pxPerM, sat)
+        if (!sat) drawHeroFootprints(ink, pxPerM, sat)
 
         if (pxPerM > 1.5f && !sat) {
             ink.fill.color = MapPalette.TREE
@@ -635,6 +633,18 @@ object MapLayer {
         private fun zoomFor(pxPerM: Float): Int =
             (ln(pxPerM * 110000f) / ln(2f)).roundToInt().coerceIn(12, 19)
 
+        /** Sharpest zoom whose tile count for this view stays loadable: a wide view asks for a
+         *  coarser level instead of giving up (the old caps left the map empty at 500 m scale). */
+        private fun fitZoom(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float): Int {
+            var z = zoomFor(pxPerM)
+            while (z > 11) {
+                val r = tileRange(x0, y0, x1, y1, z)
+                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) <= 60) break
+                z--
+            }
+            return z
+        }
+
         private fun tileRange(x0: Float, y0: Float, x1: Float, y1: Float, z: Int): IntArray {
             val nw = latLon(x0, y1); val se = latLon(x1, y0)
             val n = (1 shl z).toDouble()
@@ -706,8 +716,8 @@ object MapLayer {
         /** Loads the tiles for the zoom the screen needs, plus a coarser level two steps up that
          *  stays on screen while the sharp tiles arrive (so zooming never shows a hole). */
         fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
-            val z = zoomFor(pxPerM)
-            for (zz in intArrayOf(maxOf(12, z - 2), z)) {
+            val z = fitZoom(x0, y0, x1, y1, pxPerM)
+            for (zz in intArrayOf(maxOf(11, z - 2), z)) {
                 val r = tileRange(x0, y0, x1, y1, zz)
                 if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 64) continue
                 for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) fetch(zz, tx, ty, done)
@@ -715,9 +725,8 @@ object MapLayer {
         }
 
         fun draw(ink: Ink, x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float) {
-            val z = zoomFor(pxPerM)
+            val z = fitZoom(x0, y0, x1, y1, pxPerM)
             val r = tileRange(x0, y0, x1, y1, z)
-            if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 96) return
             val dst = RectF(); val src = Rect()
             for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) {
                 val tr = tileRect(z, tx, ty)
@@ -725,7 +734,7 @@ object MapLayer {
                 var drawn = false
                 // exact tile, otherwise a blurrier parent tile (up to 3 levels coarser)
                 for (d in 0..3) {
-                    val zz = z - d; if (zz < 12) break
+                    val zz = z - d; if (zz < 11) break
                     val bmp = synchronized(cache) { cache[key(zz, tx shr d, ty shr d)] } ?: continue
                     if (bmp.isRecycled) continue
                     if (d == 0) ink.c.drawBitmap(bmp, null, dst, ink.bmp)
