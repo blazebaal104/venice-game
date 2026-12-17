@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Geoportale Nazionale orthophoto WMS is served over plain http -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">wms.pcn.minambiente.it</domain>
+    </domain-config>
+</network-security-config>
