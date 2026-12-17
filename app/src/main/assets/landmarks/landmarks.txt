@@ -39,3 +39,10 @@ west_cruise -2150 380 0
 # slab bridging over the water: suppress it (quay stays)
 z_west_canal_roof -1580 537 -35 18 6
 z_west_canal_hut -1671 568 0 9 7
+# Section B Ferrovia west wedge (tools/procedural/west_hero.py ferrovia_b): HZ Goggles green
+# pitched shed + DLF red-tile courtyard hand-built; suppress the generic OSM slabs under them
+z_west_hz_shed -1751 945 90 47 19
+z_west_dlf -1798 978 0 44 42
+z_west_hz_annex -1732 950 90 17 6
+z_west_torate_hut -1711 912 0 12 12
+z_west_dlf_south -1696 883 -38 10 8

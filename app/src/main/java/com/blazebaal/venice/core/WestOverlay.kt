@@ -114,7 +114,11 @@ object WestOverlay {
         floatArrayOf(-2465f, 268f, 56f, 34f, 18f),
         floatArrayOf(-2500f, 430f, 56f, 34f, 18f),
         floatArrayOf(-1545.6f, 847.9f, -33.7f, 115f, 89f),   // Santa Lucia platform field: no overlay cars/masts
-        floatArrayOf(-1674.6f, 976.7f, -36.9f, 85f, 65f))    // Santa Lucia throat fan
+        floatArrayOf(-1674.6f, 976.7f, -36.9f, 85f, 65f),    // Santa Lucia throat fan
+        floatArrayOf(-1723f, 945f, 90f, 42f, 7f),     // Ferrovia B: HZ shed east-quay parking row
+        floatArrayOf(-1777f, 972f, 90f, 14f, 9f),     // Ferrovia B: DLF courtyard rows
+        floatArrayOf(-1800f, 902f, 0f, 18f, 9f),      // Ferrovia B: DLF south lot
+        floatArrayOf(-1718f, 896f, 0f, 15f, 7f))      // Ferrovia B: Rio Torate north-bank row
     /** the hero chunks' hand-placed lighting masts; no second grid mast within 20 m of one */
     private val HERO_MASTS = arrayOf(
         floatArrayOf(-2450f, 895f), floatArrayOf(-2320f, 885f), floatArrayOf(-2200f, 870f),
@@ -278,7 +282,10 @@ object WestOverlay {
             floatArrayOf(-2185f, 605f, 56f, 48f, 18f, CLS_PARKING.toFloat()),
             floatArrayOf(-1545.6f, 847.9f, -33.7f, 112f, 87f, CLS_BALLAST.toFloat()),  // Santa Lucia platform field
             floatArrayOf(-1674.6f, 976.7f, -36.9f, 85f, 62f, CLS_BALLAST.toFloat()),   // Santa Lucia throat fan
-            floatArrayOf(-1601.9f, 1020.8f, -37.9f, 80f, 19f, CLS_BALLAST.toFloat()))  // east yard sidings
+            floatArrayOf(-1601.9f, 1020.8f, -37.9f, 80f, 19f, CLS_BALLAST.toFloat()),  // east yard sidings
+            floatArrayOf(-1723f, 945f, 90f, 44f, 7f, CLS_PARKING.toFloat()),     // Ferrovia B east-quay row
+            floatArrayOf(-1785f, 950f, 0f, 26f, 34f, CLS_CONCRETE.toFloat()),    // Ferrovia B DLF courtyard apron
+            floatArrayOf(-1800f, 902f, 0f, 20f, 9f, CLS_PARKING.toFloat()))      // Ferrovia B south lot
         for (r in rects) {
             val a = Math.toRadians(r[2].toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
             for (j in 0 until MASK_N) for (i in 0 until MASK_N) {

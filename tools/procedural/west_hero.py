@@ -1862,8 +1862,185 @@ def rail_throat():
         for (lx, ly, lr) in [(-1478, 565, -0.9), (-1448, 622, -0.9), (-1422, 682, -0.9), (-1398, 742, -0.9)]:
             if VMAP.solid(lx, ly) > 0.55 and not VMAP.in_building(lx, ly):
                 lamp_post(w, lx, ly, lr)
+        ferrovia_b(w)
         w.write()
 
+# ---------------------------------------------------------------- Ferrovia west wedge (Section B)
+def _pitched(w, cx, cy, hx, hy, rot, eave_z, ridge_z, roof_col, gable_col=None):
+    """pitched roof prism, ridge along local x; overhang 0.45"""
+    c, s = math.cos(rot), math.sin(rot)
+    def P(lx, ly, z): return (cx + lx * c - ly * s, cy + lx * s + ly * c, z)
+    hx += 0.45; hy += 0.45
+    w.col(*roof_col, gloss=0.18)
+    w.quad(P(-hx, -hy, eave_z), P(hx, -hy, eave_z), P(hx, 0, ridge_z), P(-hx, 0, ridge_z))
+    w.quad(P(hx, hy, eave_z), P(-hx, hy, eave_z), P(-hx, 0, ridge_z), P(hx, 0, ridge_z))
+    w.col(*(gable_col or roof_col), gloss=0.05)
+    w.tri(P(-hx, -hy, eave_z), P(-hx, 0, ridge_z), P(-hx, hy, eave_z))
+    w.tri(P(hx, hy, eave_z), P(hx, 0, ridge_z), P(hx, -hy, eave_z))
+    if not w.lod:  # ridge cap + tile/metal seams across the slopes
+        w.col(roof_col[0] * 0.62, roof_col[1] * 0.62, roof_col[2] * 0.62, 0.2)
+        w.box(cx, cy, ridge_z + 0.06, hx, 0.22, 0.07, rot)
+        n = max(3, int(hx * 2 / 6))
+        for k in range(n + 1):
+            lx = -hx + 2 * hx * k / n
+            for sy in (-1, 1):
+                a = P(lx, sy * hy, eave_z + 0.03); b = P(lx, 0, ridge_z + 0.03)
+                w.beam(a, b, 0.09, 0.05)
+
+def _block(w, cx, cy, hx, hy, rot, h, wall, roof, ridge_h=2.6, windows=True):
+    """red-tile DLF-style block: plaster/brick walls, pitched roof, punched windows, door"""
+    c, s = math.cos(rot), math.sin(rot)
+    def P(lx, ly): return (cx + lx * c - ly * s, cy + lx * s + ly * c)
+    w.mat(PLASTER0, *wall); w.box(cx, cy, G + h / 2, hx, hy, h / 2, rot)
+    w.col(0.14, 0.11, 0.09, 0.05); w.box(cx, cy, G + 0.35, hx + 0.12, hy + 0.12, 0.35, rot)  # plinth
+    _pitched(w, cx, cy, hx, hy, rot, G + h, G + h + ridge_h, roof, wall)
+    if windows and not w.lod:
+        for sy in (-1, 1):
+            n = max(2, int(hx * 2 / 4.2))
+            for k in range(n):
+                lx = -hx + (k + 0.5) * 2 * hx / n
+                for fz in (G + h * 0.38, G + h * 0.74) if h > 5.2 else (G + h * 0.55,):
+                    px, py = P(lx, sy * (hy + 0.04))
+                    w.col(0.30, 0.28, 0.24, 0.1); w.box(px, py, fz, 0.62, 0.05, 0.85, rot)
+                    w.glass(); w.box(px, py, fz, 0.50, 0.07, 0.72, rot)
+                    w.col(0.10, 0.16, 0.12, 0.1)  # green shutters, DLF/railway housing read
+                    for sx in (-1, 1):
+                        qx, qy = P(lx + sx * 0.82, sy * (hy + 0.05))
+                        w.box(qx, qy, fz, 0.26, 0.05, 0.78, rot)
+        px, py = P(0, hy + 0.05)
+        w.col(0.09, 0.06, 0.04, 0.1); w.box(px, py, G + 1.15, 0.65, 0.06, 1.15, rot)
+        w.col(0.16, 0.05, 0.035, 0.15); w.box(px, py, G + 2.55, min(hx, 4.5), 0.55, 0.06, rot)  # bar awning
+
+def _tree(w, x, y, r=2.6, h=5.2):
+    if VMAP.solid(x, y) < 0.5 or VMAP.in_building(x, y): return
+    w.col(0.09, 0.07, 0.05, 0.0); w.cyl(x, y, G, G + h * 0.55, 0.20, 7)
+    w.col(0.055, 0.10, 0.040, 0.0)
+    w.box(x, y, G + h, r, r * 0.85, r * 0.42, w.rng.uniform(0, 3))
+    if not w.lod:
+        w.col(0.070, 0.125, 0.048, 0.0)
+        w.box(x + r * 0.45, y + r * 0.3, G + h - r * 0.35, r * 0.62, r * 0.55, r * 0.34, w.rng.uniform(0, 3))
+        w.box(x - r * 0.45, y - r * 0.3, G + h - r * 0.2, r * 0.58, r * 0.5, r * 0.32, w.rng.uniform(0, 3))
+
+def ferrovia_b(w):
+    """Section B hand detail (Bhoom satellite 2026-12-17, cc/8d): HZ Goggles green pitched-roof
+    shed, DLF red-tile courtyard complex + bocce, east-quay parking, Rio de la Torate moored
+    workboats, Forte della stazione south bank, rail-throat west yard edge. Footprints are the
+    OSM buildings in venice.map; generic copies are suppressed by landmarks.txt z_west_hz/dlf.
+    Note: Ponte Valeria Solesin itself is the 2017 steel pedestrian arch over Rio della Crea
+    EAST of Santa Lucia (San Giobbe campus link); the Google label in Bhoom's cc screenshot sits
+    on the rail causeway here, so no footbridge is invented in this wedge -- the Rio crossing
+    detail is the rail abutment/quay furniture + moorings below."""
+    TILE = (0.128, 0.044, 0.027); TILE2 = (0.112, 0.039, 0.024)
+    # ---- HZ Goggles shed: 35 x 91 m, three longitudinal olive pitched bays (satellite: green
+    # multi-ridge roof, brown annex bay at the north end, big doors to the east quay road)
+    sx, sy, shx, shy, wall_h = -1751.5, 945.0, 17.5, 45.0, 7.4
+    w.mat(BRICK0, 0.52, 0.44, 0.38); w.box(sx, sy, G + wall_h / 2, shx, shy, wall_h / 2, 0)
+    w.col(0.13, 0.11, 0.09, 0.05); w.box(sx, sy, G + 0.4, shx + 0.15, shy + 0.15, 0.4, 0)
+    bay_w = shx * 2 / 3
+    for b in range(3):
+        bx = sx - shx + bay_w * (b + 0.5)
+        olive = (0.072, 0.092, 0.042) if b % 2 == 0 else (0.060, 0.080, 0.037)
+        _pitched(w, bx, sy, shy, bay_w / 2, math.pi / 2, G + wall_h, G + wall_h + 2.7, olive,
+                 (0.30, 0.24, 0.19))
+        if not w.lod:  # skylight strip down each bay, as the pale line in the satellite
+            w.col(0.19, 0.21, 0.17, 0.55); w.box(bx - bay_w * 0.22, sy, G + wall_h + 1.55, 0.55, shy - 3, 0.05, 0)
+    # brown-roof annex bay across the north end (satellite top of the shed)
+    _pitched(w, sx - 4, sy + shy - 6.5, 13.5, 6.5, 0, G + wall_h + 0.15, G + wall_h + 2.5,
+             (0.150, 0.068, 0.045), (0.30, 0.24, 0.19))
+    if not w.lod:
+        for side in (-1, 1):  # pilasters + high window band + sliding doors, both long faces
+            fx = sx + side * (shx + 0.06)
+            for k in range(11):
+                yy = sy - shy + 4.5 + k * 8.6
+                w.mat(BRICK0, 0.42, 0.35, 0.30); w.box(fx, yy, G + wall_h / 2, 0.16, 0.55, wall_h / 2, 0)
+                if k < 10:
+                    w.glass(); w.box(fx, yy + 4.3, G + 5.9, 0.06, 3.1, 0.75, 0)
+                    w.col(0.20, 0.22, 0.20, 0.35); w.box(fx, yy + 4.3, G + 2.2, 0.07, 2.6, 2.2, 0)  # sliding door
+                    w.col(0.10, 0.11, 0.10, 0.3)
+                    for dz in (1.1, 2.2, 3.3): w.box(fx + side * 0.03, yy + 4.3, G + dz, 0.05, 2.6, 0.05, 0)
+        for sy2 in (-1, 1):  # gable-end doors + vents
+            fy = sy + sy2 * (shy + 0.06)
+            for dx in (-10, 0, 10):
+                w.col(0.20, 0.22, 0.20, 0.35); w.box(sx + dx, fy, G + 2.4, 3.0, 0.07, 2.4, 0)
+                w.glass(); w.box(sx + dx, fy, G + 6.2, 1.6, 0.06, 0.7, 0)
+    # narrow east annex (OSM -1732,950): red-tile cap so it stops reading as a slab
+    _block(w, -1732, 950, 3.6, 15.5, math.pi / 2, 4.6, (0.55, 0.47, 0.38), TILE2, ridge_h=1.7)
+    # ---- DLF red-tile complex west of the shed (Bar Bocciofila DLF): courtyard blocks
+    _block(w, -1789, 955, 19, 10.5, math.radians(-38), 6.4, (0.58, 0.46, 0.34), TILE, ridge_h=3.0)
+    _block(w, -1809, 996, 10.5, 13, math.radians(6), 5.6, (0.54, 0.43, 0.33), TILE2, ridge_h=2.6)
+    _block(w, -1802, 1017, 16, 7.5, math.radians(-4), 5.2, (0.56, 0.45, 0.35), TILE, ridge_h=2.4)
+    _block(w, -1781, 1037, 12, 9, math.radians(-42), 5.4, (0.52, 0.42, 0.32), TILE2, ridge_h=2.5)
+    _block(w, -1830, 978, 8.5, 4.5, math.radians(-8), 4.2, (0.50, 0.41, 0.32), TILE, ridge_h=1.9)
+    _block(w, -1696, 883, 7, 5, math.radians(-38), 4.4, (0.55, 0.45, 0.34), TILE2, ridge_h=2.0)  # south hut
+    # courtyard: bocce court (pale gravel lane + timber edging + end boards), tables, trees
+    if VMAP.solid(-1776, 928) > 0.5:
+        w.col(0.34, 0.29, 0.21, 0.0); w.box(-1776, 928, G + 0.06, 2.1, 13.5, 0.06, 0)
+        w.col(0.16, 0.12, 0.08, 0.1)
+        for dx in (-2.25, 2.25): w.box(-1776 + dx, 928, G + 0.22, 0.14, 13.5, 0.22, 0)
+        for dy in (-13.6, 13.6): w.box(-1776, 928 + dy, G + 0.35, 2.3, 0.16, 0.35, 0)
+    for (tx, ty, tr) in [(-1774, 962, 3.2), (-1798, 932, 2.6), (-1722, 978, 3.4), (-1724, 918, 2.4),
+                         (-1816, 1028, 2.8), (-1762, 892, 2.5), (-1708, 872, 2.7)]:
+        _tree(w, tx, ty, tr)
+    if not w.lod:  # bar terrace: umbrellas + tables in the courtyard
+        for (ux, uy) in [(-1782, 945), (-1778, 938), (-1786, 952)]:
+            if VMAP.solid(ux, uy) < 0.5: continue
+            w.steel_dark(); w.cyl(ux, uy, G, G + 2.5, 0.05, 6)
+            w.col(0.40, 0.38, 0.34, 0.15); w.box(ux, uy, G + 2.55, 1.7, 1.7, 0.09, 0.4)
+            w.white(); w.cyl(ux, uy, G, G + 0.75, 0.45, 8)
+    # ---- parking: east quay row along the shed, DLF courtyard rows, south lot (satellite density)
+    if not w.lod: parking_bays(w, -1723, 945, math.pi / 2, 1, 30)
+    car_rows(w, -1723, 945, math.pi / 2, 1, 30, fill=0.92, vans=0.10)
+    car_rows(w, -1777, 972, math.pi / 2, 2, 9, fill=0.88)
+    car_rows(w, -1800, 902, 0.0, 2, 12, fill=0.85, vans=0.12)
+    car_rows(w, -1718, 896, 0.0, 1, 10, fill=0.85)
+    # ---- Rio de la Torate: moored workboats/barges in the south channel + north inlet,
+    # timber jetties and piles (satellite: clustered workboats along both banks)
+    for (bx, by, br, sc) in [(-1822, 874, 0.06, 1.15), (-1788, 869, -0.05, 1.0), (-1752, 874, 0.10, 1.25),
+                             (-1716, 878, -0.08, 1.0), (-1686, 884, 0.35, 0.9),
+                             (-1888, 1006, 1.25, 1.1), (-1898, 1046, 1.35, 1.2), (-1878, 1076, 1.15, 1.0),
+                             (-1906, 976, 1.05, 0.95)]:
+        if VMAP.solid(bx, by) < 0.35:
+            moored_boat(w, bx, by, br, w.rng.choice([(0.20, 0.22, 0.24), (0.16, 0.10, 0.07),
+                                                     (0.10, 0.16, 0.14), (0.30, 0.28, 0.25)]), scale=sc)
+    for jx in (-1805, -1768, -1732, -1698):  # short timber jetties off the north bank
+        if VMAP.solid(jx, 888) > 0.5 and VMAP.solid(jx, 878) < 0.4:
+            w.mat(PLANKS, 0.42, 0.36, 0.29); w.box(jx, 881, 0.85, 0.9, 4.2, 0.14, 0)
+            w.col(0.08, 0.065, 0.05, 0.1)
+            for dy in (-3.6, 0.0, 3.6):
+                for dx in (-0.8, 0.8): w.cyl(jx + dx, 881 + dy, -1.6, 1.15, 0.13, 7)
+    quay_detail(w, [(-1846, 892), (-1790, 890), (-1730, 892), (-1680, 898)], water_side=1)
+    # ---- Forte della stazione south bank: low brick rampart wall, grass cap, trees, lamps
+    for k in range(18):
+        fx = -1848 + k * 10.0; fy = 850 + 14 * math.sin(k / 17 * math.pi * 0.7)
+        if VMAP.solid(fx, fy) < 0.82 or VMAP.solid(fx, fy - 7) > 0.45: continue
+        w.mat(BRICK0, 0.46, 0.38, 0.32); w.box(fx, fy, G + 0.55, 5.1, 1.15, 0.85, 0.12)
+        w.col(0.075, 0.125, 0.050, 0.0); w.box(fx, fy, G + 1.45, 5.1, 1.45, 0.12, 0.12)
+        w.col(0.085, 0.11, 0.085, 0.1); w.box(fx, fy - 1.25, 0.05, 5.1, 0.16, 0.45, 0.12)  # algae waterline
+    for (tx, ty) in [(-1836, 856), (-1796, 862), (-1756, 866), (-1716, 870), (-1682, 876)]:
+        _tree(w, tx, ty, 2.9, 5.8)
+    # ---- rail-throat west yard edge: fence, gravel apron, sleeper/rail stacks, cabinets, crates
+    fence(w, [(-1773, 896), (-1773, 994)], z=G, h=2.1)
+    fence(w, [(-1842, 930), (-1832, 1000), (-1812, 1052)], z=G, h=2.1)
+    if not w.lod:
+        for k in range(9):  # stacked sleepers + spare rails in the yard west of the shed
+            x, y = -1780 + (k % 3) * 3.2, 1002 + (k // 3) * 4.0
+            if VMAP.solid(x, y) < 0.55 or VMAP.in_building(x, y): continue
+            w.col(0.10, 0.08, 0.06, 0.05)
+            for lv in range(4): w.box(x, y, G + 0.18 + lv * 0.24, 1.25, 0.16, 0.11, 0.08 * lv)
+        for k in range(4):
+            x, y = -1768, 1006 + k * 1.1
+            if VMAP.solid(x, y) > 0.55:
+                w.col(0.42, 0.44, 0.46, 0.8); w.box(x, y, G + 0.22, 6.0, 0.09, 0.14, 0.05)
+        for (cx2, cy2) in [(-1778, 906), (-1840, 962), (-1720, 1002)]:
+            if VMAP.solid(cx2, cy2) > 0.55 and not VMAP.in_building(cx2, cy2):
+                w.col(0.22, 0.24, 0.22, 0.3); w.box(cx2, cy2, G + 0.65, 1.3, 0.5, 0.65, 0.3)
+        for k in range(10):
+            x, y = -1726 + w.rng.uniform(-3, 3), 902 + w.rng.uniform(-4, 4)
+            if VMAP.solid(x, y) < 0.55 or VMAP.in_building(x, y): continue
+            w.mat(PLANKS, 0.48, 0.42, 0.35); w.box(x, y, G + 0.5, 0.65, 0.65, 0.5, w.rng.uniform(0, 3))
+    for (lx, ly, lr) in [(-1720, 910, -1.57), (-1720, 950, -1.57), (-1720, 990, -1.57),
+                         (-1780, 895, 3.14), (-1830, 895, 3.14)]:
+        if VMAP.solid(lx, ly) > 0.55 and not VMAP.in_building(lx, ly): lamp_post(w, lx, ly, lr)
 
 # ---------------------------------------------------------------- cruise / port aprons
 def cruise():
