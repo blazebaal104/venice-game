@@ -687,6 +687,8 @@ object MapLayer {
         @Volatile var dir: java.io.File? = null
 
 
+        @Volatile private var mtDead = false
+        @Volatile private var mtFails = 0
         @Volatile private var pcnDead = false
         @Volatile private var pcnFails = 0
         @Volatile private var pcnLayer: String? = null
@@ -745,8 +747,26 @@ object MapLayer {
             pool.execute {
                 try {
                     var bmp: Bitmap? = null
+                    // 0) MapTiler satellite (sharp, current imagery) when a key was built in
+                    val mk = com.blazebaal.venice.BuildConfig.MAPTILER_KEY
+                    if (mk.isNotEmpty() && !mtDead) {
+                        val fm = dir?.let { java.io.File(it, "mt_${z}_${tx}_$ty.jpg") }
+                        bmp = if (fm != null && fm.length() > 0) BitmapFactory.decodeFile(fm.path) else null
+                        if (bmp == null) {
+                            try {
+                                val c = URL("https://api.maptiler.com/tiles/satellite-v2/$z/$tx/$ty.jpg?key=$mk").openConnection() as HttpURLConnection
+                                c.connectTimeout = 6000; c.readTimeout = 8000
+                                if (c.responseCode == 200) {
+                                    val bytes = c.inputStream.use { it.readBytes() }
+                                    bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    if (bmp != null && fm != null) try { fm.writeBytes(bytes) } catch (_: Exception) {}
+                                    mtFails = 0
+                                } else if (c.responseCode == 401 || c.responseCode == 403 || c.responseCode == 429) { if (++mtFails >= 3) mtDead = true }
+                            } catch (_: Exception) { }
+                        }
+                    }
                     // 1) Italian national orthophotos (Geoportale Nazionale / AGEA): real aerial photos, no clouds
-                    if (!pcnDead) {
+                    if (bmp == null && !pcnDead && com.blazebaal.venice.BuildConfig.MAPTILER_KEY.isEmpty()) {
                         val fp = dir?.let { java.io.File(it, "pcn_${z}_${tx}_$ty.jpg") }
                         bmp = if (fp != null && fp.length() > 0) BitmapFactory.decodeFile(fp.path) else null
                         if (bmp == null) {
