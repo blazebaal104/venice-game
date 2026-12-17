@@ -11,8 +11,10 @@ satellite/street references (reference board 2026-12-17):
   * Tronchetto bridge + People Mover elevated guideway (Tronchetto - Marittima - P.le Roma)
     with pylons, station canopies and a vehicle.
   * P.le Roma: curved elevated ramps, bus/coach apron with shelters and coach rows.
-  * Santa Lucia rail throat: ballast fan of converging tracks, sleepers, catenary, signals,
-    a stationary train, girder bridges at the west end.
+  * Santa Lucia station + rail throat: 25 buffer-end tracks fanning to the causeway pair,
+    open west platforms and sawtooth canopies over the centre/east islands, trains at the
+    platforms (blue regional / silver / red-white high-speed), buffer stops, catenary
+    portals and platform cantilevers, the Sala Blu station wing, concourse, rusty ballast.
   * Tronchetto parking: open-deck garage with cylindrical helical ramp, solar roof strips,
     instanced-style parked car rows (merged, varied colours) on decks and surface lots.
   * Cruise/port aprons: car rows, containers, portal cranes, lighting masts, fences, shelters.
@@ -499,6 +501,83 @@ def train(w, pts, s0, cars=4, z=7.0):
             w.beam(a, top, 0.07, 0.07); w.beam(b, top, 0.07, 0.07)
             w.box(p[0], p[1], z + 5.68, 0.06, 0.95, 0.05, rot)
 
+def panel(w, cx, cy, cz, hx, hz, rot, side=1):
+    """one flat vertical panel facing +/- the left normal of rot (doors, window bands, signs):
+    6 verts instead of a thin box's 30, for dense station detail"""
+    c, s = math.cos(rot), math.sin(rot)
+    def P(lx, lz): return (cx + lx * c, cy + lx * s, cz + lz)
+    if side > 0: w.quad(P(-hx, -hz), P(hx, -hz), P(hx, hz), P(-hx, hz))
+    else: w.quad(P(hx, -hz), P(-hx, -hz), P(-hx, hz), P(hx, hz))
+
+# Santa Lucia liveries (linear, muted): blue Trenitalia Regionale, silver Frecciargento/regional,
+# red-white Frecciarossa. body, stripe, door, roof, nose
+LIVERIES = {
+    'blue':   ((0.020, 0.085, 0.230), (0.55, 0.56, 0.55), (0.05, 0.16, 0.34), (0.30, 0.31, 0.32), (0.020, 0.085, 0.230)),
+    'silver': ((0.42, 0.44, 0.46), (0.30, 0.04, 0.035), (0.34, 0.36, 0.38), (0.28, 0.29, 0.30), (0.36, 0.38, 0.40)),
+    'hs':     ((0.55, 0.54, 0.52), (0.36, 0.030, 0.028), (0.48, 0.47, 0.45), (0.34, 0.34, 0.35), (0.36, 0.030, 0.028)),
+}
+def train2(w, pts, s0, cars, livery, z=2.24, cab_end=1):
+    """station train at a platform: cab car with tapered nose at the cab_end (+1 = buffer end),
+    roof AC pods, window band with pillars, doors, stripe, bogies, pantographs"""
+    body, stripe, door, roof, nose = LIVERIES[livery]
+    for k in range(cars):
+        s = s0 + k * 26.5
+        p, t, n = at_s(pts, s + 13)
+        rot = math.atan2(t[1], t[0])
+        is_cab = (k == cars - 1 if cab_end > 0 else k == 0)
+        # body shell (cab car shortened for the nose prism), skirt, roof
+        bl = 11.2 if is_cab else 12.85
+        bcx, bcy = p[0] - t[0] * cab_end * (12.85 - bl) * (1 if is_cab else 0), p[1] - t[1] * cab_end * (12.85 - bl) * (1 if is_cab else 0)
+        w.col(*body, gloss=0.55); w.box(bcx, bcy, z + 2.02, bl, 1.45, 1.52, rot)
+        w.col(0.055, 0.055, 0.06, 0.2); w.box(p[0], p[1], z + 0.48, 12.6, 1.38, 0.48, rot)   # skirt / underframe
+        w.col(*roof, gloss=0.4); w.box(bcx, bcy, z + 3.66, bl - 0.3, 1.28, 0.15, rot)
+        if not w.lod:
+            w.col(roof[0] * 0.65, roof[1] * 0.65, roof[2] * 0.65, 0.3)
+            for dx in (-6.5, 0.0, 6.5):
+                w.box(p[0] + t[0] * dx, p[1] + t[1] * dx, z + 3.88, 1.8, 0.75, 0.08, rot)  # AC pods
+        for sy in (-1, 1):
+            gx, gy = bcx + n[0] * sy * 1.46, bcy + n[1] * sy * 1.46
+            w.glass(); panel(w, gx, gy, z + 2.62, bl - 0.7, 0.52, rot, sy)                    # window band
+            w.col(*stripe, gloss=0.5); panel(w, gx, gy, z + 1.28, bl - 0.4, 0.30, rot, sy)    # livery stripe
+            if not w.lod:
+                w.col(*body, gloss=0.55)
+                for dx in (-9.6, -6.4, -3.2, 0.0, 3.2, 6.4, 9.6):                             # window pillars
+                    panel(w, gx + t[0] * dx, gy + t[1] * dx, z + 2.62, 0.14, 0.54, rot, sy)
+                w.col(*door, gloss=0.5)
+                for dx in (-10.8, 10.8):                                                      # plug doors
+                    if abs(dx) < bl - 0.6:
+                        panel(w, gx + t[0] * dx, gy + t[1] * dx, z + 1.85, 0.72, 1.05, rot, sy)
+                        w.glass(); panel(w, gx + t[0] * dx, gy + t[1] * dx, z + 2.45, 0.55, 0.42, rot, sy)
+        w.col(0.03, 0.03, 0.035, 0.2)
+        for dx in (-9.5, 9.5):
+            w.box(p[0] + t[0] * dx, p[1] + t[1] * dx, z + 0.32, 1.7, 1.22, 0.32, rot)        # bogies
+        if k in (1, cars - 2) and cars > 3:
+            w.steel_dark()
+            a = (p[0] - t[0] * 2.2, p[1] - t[1] * 2.2, z + 3.85); b = (p[0] + t[0] * 2.2, p[1] + t[1] * 2.2, z + 3.85)
+            top = (p[0], p[1], z + 5.28)
+            w.beam(a, top, 0.07, 0.07); w.beam(b, top, 0.07, 0.07)
+            w.box(p[0], p[1], z + 5.34, 0.06, 0.95, 0.05, rot)                               # pantograph head at wire
+        if is_cab:
+            # tapered nose prism from the body end to a lower, narrower cab front
+            ex, ey = p[0] + t[0] * cab_end * 9.55, p[1] + t[1] * cab_end * 9.55
+            fx, fy = p[0] + t[0] * cab_end * 13.1, p[1] + t[1] * cab_end * 13.1
+            def Q(along, across, zz):
+                bx, by = (ex, ey) if along == 0 else (fx, fy)
+                return (bx + n[0] * across, by + n[1] * across, zz)
+            w.col(*nose, gloss=0.6)
+            for sy in (-1, 1):
+                w.quad(Q(0, sy * 1.45, z + 0.55), Q(1, sy * 1.18, z + 0.55), Q(1, sy * 1.18, z + 2.5), Q(0, sy * 1.45, z + 3.5)) \
+                    if sy * cab_end > 0 else w.quad(Q(1, sy * 1.18, z + 0.55), Q(0, sy * 1.45, z + 0.55), Q(0, sy * 1.45, z + 3.5), Q(1, sy * 1.18, z + 2.5))
+            w.quad(Q(0, -1.45, z + 3.5), Q(0, 1.45, z + 3.5), Q(1, 1.18, z + 2.5), Q(1, -1.18, z + 2.5)) \
+                if cab_end > 0 else w.quad(Q(0, 1.45, z + 3.5), Q(0, -1.45, z + 3.5), Q(1, -1.18, z + 2.5), Q(1, 1.18, z + 2.5))
+            w.glass()                                                                          # windshield
+            w.quad(Q(1, -1.05, z + 1.95), Q(1, 1.05, z + 1.95), Q(1, 1.05, z + 2.48), Q(1, -1.05, z + 2.48)) \
+                if cab_end > 0 else w.quad(Q(1, 1.05, z + 1.95), Q(1, -1.05, z + 1.95), Q(1, -1.05, z + 2.48), Q(1, 1.05, z + 2.48))
+            w.col(0.62, 0.60, 0.50, 0.7)                                                      # headlights
+            for sy in (-1, 1):
+                hx, hy = fx + n[0] * sy * 0.85, fy + n[1] * sy * 0.85
+                w.box(hx, hy, z + 1.15, 0.10, 0.22, 0.16, rot)
+
 def quay_detail(w, pts, water_side=1):
     """QA4 boat-level quay furniture along a quay polyline: bollards, fender piles on the
     water face, a pale edge line, ladders and lamps. Each item is land/water validated."""
@@ -647,18 +726,28 @@ def catenary_portal(w, p, t, n, half_w, z):
             x, y = p[0] + n[0] * off, p[1] + n[1] * off
             w.beam((x, y, z + 6.4), (x, y, z + 5.75), 0.05, 0.05)
 
-def track(w, pts, z, zfn=None, sleepers=True):
+def track(w, pts, z, zfn=None, sleepers=True, bed=True, rusty=False, flat_sleepers=False):
     """ballast bed + twin rails (+ sleeper bands) along a line; z = rail-top base height fn"""
     # QA4: ballast is pale crushed stone, sleepers dark against it, rail heads bright --
     # the old near-black bed swallowed sleepers/rails and the whole throat read as a slab.
-    w.col(0.088, 0.082, 0.074, 0.0)
-    w.strip(pts, 0, 5.4 if w.lod else 4.9, z, zfn, step=16.0)
+    # Santa Lucia station tracks sit on rusty-orange ballast (Bhoom satellite 2026-12-17).
+    if bed:
+        if rusty: w.col(0.115, 0.062, 0.038, 0.0)
+        else: w.col(0.088, 0.082, 0.074, 0.0)
+        w.strip(pts, 0, 5.4 if w.lod else 4.9, z, zfn, step=16.0)
     if sleepers:
-        w.col(0.038, 0.032, 0.027, 0.0)
+        w.col(0.038, 0.030, 0.024, 0.0) if rusty else w.col(0.038, 0.032, 0.027, 0.0)
         L = plen(pts); s = 0.0
         while s < L:
             p, t, n = at_s(pts, s); zz = zfn(s) if zfn else z
-            w.box(p[0], p[1], zz + 0.03, 0.30, 1.58, 0.05, math.atan2(t[1], t[0])); s += 7.2 if w.lod else 4.6
+            if flat_sleepers:
+                # top face only (6 verts): 25 station tracks cannot afford sleeper boxes
+                rot = math.atan2(t[1], t[0]); c, sn = math.cos(rot), math.sin(rot)
+                def SP(lx, ly): return (p[0] + lx * c - ly * sn, p[1] + lx * sn + ly * c, zz + 0.055)
+                w.quad(SP(-0.30, -1.58), SP(0.30, -1.58), SP(0.30, 1.58), SP(-0.30, 1.58))
+                s += 6.8 if w.lod else 3.4
+            else:
+                w.box(p[0], p[1], zz + 0.03, 0.30, 1.58, 0.05, math.atan2(t[1], t[0])); s += 7.2 if w.lod else 4.6
     w.col(0.55, 0.57, 0.59, 0.85)  # shiny rail heads, wide enough to survive at aerial range
     for off in (-0.72, 0.72):
         w.strip(pts, off, 0.20 if w.lod else 0.14, z + 0.15, (lambda s: zfn(s) + 0.15) if zfn else None, step=16.0)
@@ -1302,12 +1391,53 @@ def ple_roma():
         w.write()
     deck_segments(subline(MOVER, 285, plen(MOVER)), 4.9, mover_z(0), 2.93)
 
-# ---------------------------------------------------------------- Santa Lucia rail throat
+# ---------------------------------------------------------------- Santa Lucia station + rail throat
+# Layout from OSM rail centrelines (WestData) + Bhoom satellite screenshots 2026-12-17:
+# 25 buffer-end tracks, offsets in metres from the station axis (negative = SW/west side
+# towards the Canal Grande, positive = NE/east side towards Cannaregio). West group of 8
+# tracks in 4 pairs with OPEN platforms on rusty ballast; then the station wing (Sala Blu)
+# in the gap; centre/east 17 tracks in pairs/triples under sawtooth canopies. Buffer ends
+# stagger s=452 (west) to s=465 (east) along the axis, concourse behind them.
+ST_TRACKS = [-92.7, -88.6, -80.0, -76.1, -67.8, -63.8, -55.1, -51.2,      # west, open
+             -25.6, -22.1, -11.5, -8.3, 3.3, 6.3, 9.3, 20.0, 23.5, 26.9,  # centre, canopies
+             37.7, 41.2, 44.8, 55.1, 58.5, 69.1, 72.7]                    # east, canopies
+# island/side platforms: centre offset, width, s_start, s_end, sawtooth canopy?
+ST_PLATFORMS = [
+    (-96.8, 4.2, 300, 452, False), (-84.3, 5.6, 285, 452, False),
+    (-71.9, 5.6, 285, 452, False), (-59.5, 5.6, 285, 452, False),
+    (-47.2, 3.6, 320, 452, False),
+    (-16.8, 6.2, 275, 456, True), (-2.5, 6.4, 275, 456, True),
+    (14.7, 6.4, 275, 457, True), (32.3, 6.4, 275, 458, True),
+    (50.0, 6.2, 275, 459, True), (63.8, 6.2, 275, 460, True),
+    (76.6, 4.4, 290, 460, True),
+]
 def rail_throat():
     name, origin = 'west_rail_throat', (-1680, 1000)
-    # throat axis: fanning east into Santa Lucia (station end at the east, fan opening west)
-    axis = [(-1836, 1049), (-1746, 1009), (-1666, 949), (-1576, 879), (-1486, 819)]   # OSM rail convergence -> platforms
+    # station axis: throat convergence (NW) to the concourse behind the buffer stops (SE)
+    axis = [(-1836, 1049), (-1746, 1009), (-1666, 949), (-1576, 879), (-1486, 819), (-1436, 791)]
     L = plen(axis)
+    def P(s, off, z):
+        p, t, n = at_s(axis, s)
+        return (p[0] + n[0] * off, p[1] + n[1] * off, z)
+    def frame(s, off):
+        p, t, n = at_s(axis, s)
+        return (p[0] + n[0] * off, p[1] + n[1] * off), t, n, math.atan2(t[1], t[0])
+    def end_s(off): return 452.0 + max(0.0, off + 93.0) * 0.072
+    def off_at(off, s):
+        """track offset at axis distance s: fan profile, east tracks spread early (near-straight
+        continuation), west tracks curve late; exponent varies continuously with offset so
+        neighbouring tracks never cross (checked: min gap > 0 at every s)"""
+        start = max(-4.5, min(4.5, (2.7 if off > 0 else -2.7 if off < 0 else 0.0) + off * 0.03))
+        u = min(1.0, max(0.0, (s - 60.0) / 290.0)); u = u * u * (3 - 2 * u)
+        e = max(0.55, min(1.45, 1.12 - off * 0.007))
+        return start + (off - start) * (u ** e)
+    def track_line(off, s0=62.0, s1=None):
+        s1 = end_s(off) if s1 is None else s1
+        pts = []; s = s0
+        while s < s1:
+            pts.append(P(s, off_at(off, s), 0)[:2]); s += 16.0
+        pts.append(P(s1, off_at(off, s1), 0)[:2])
+        return pts
     # main pair: a continuous curve off the Liberta rail deck (tangent N-S at the landfall,
     # turning east) into the middle of the fan. QA2: the old straight girder deck cut diagonally
     # across the fan tracks and the ballast fan spilled over the inlet; both are gone -- the
@@ -1315,7 +1445,6 @@ def rail_throat():
     # fan track branches out of it (outer tracks diverge later), like a real throat.
     bp, bt, bn = at_s(RAIL, 150)
     ep, et, en = at_s(axis, 135)
-    # cubic bezier: leave the rail deck along its tangent, arrive along the axis tangent
     c1 = (bp[0] - bt[0] * 95, bp[1] - bt[1] * 95)
     c2 = (ep[0] - et[0] * 95, ep[1] - et[1] * 95)
     main = []
@@ -1326,42 +1455,47 @@ def rail_throat():
         main.append((x, y))
     mainL = plen(main)
     main_z = lambda ss: rail_z(150) + (2.18 - rail_z(150)) * min(1.0, ss / mainL) ** 1.15
+    RAIL_Z = 2.10          # ballast top in the station; rail head +0.15, platform top 2.92
+    PLAT_Z = 2.92
     for lod in (False, True):
         w = W(name, origin, lod)
-        # ballast fan clipped hard to land: fine strips, a strip is emitted only when its whole
-        # quad is on solid ground -- no ballast slab over the water in either mode (QA2 P0).
-        # The fan also starts east of the inlet (s>=95) where the land wedge is solid.
-        step = 8.0
-        s = 20.0
-        while s < L - step:
-            p0, t0, n0 = at_s(axis, s); p1, t1, n1 = at_s(axis, s + step)
-            # QA4 fan hugs the track envelope (was a wide black slab, empty to the south)
-            # and the ballast is pale crushed stone with per-strip shade variation
-            hw0 = 5 + 32 * (s / L) ** 1.25; hw1 = 5 + 32 * ((s + step) / L) ** 1.25
-            strips = 14
-            for k in range(strips):
-                f0, f1 = -1 + 2 * k / strips, -1 + 2 * (k + 1) / strips
-                a = (p0[0] + n0[0] * hw0 * f0, p0[1] + n0[1] * hw0 * f0)
-                b = (p1[0] + n1[0] * hw1 * f0, p1[1] + n1[1] * hw1 * f0)
-                c = (p1[0] + n1[0] * hw1 * f1, p1[1] + n1[1] * hw1 * f1)
-                d = (p0[0] + n0[0] * hw0 * f1, p0[1] + n0[1] * hw0 * f1)
-                if min(VMAP.solid(*a), VMAP.solid(*b), VMAP.solid(*c), VMAP.solid(*d)) < 0.5: continue
-                sh = 0.082 + 0.030 * ((k * 7 + int(s) // 8 * 3) % 5) / 4.0
-                w.col(sh, sh * 0.94, sh * 0.86, 0.0)
-                w.quad((a[0], a[1], 2.02), (b[0], b[1], 2.02), (c[0], c[1], 2.02), (d[0], d[1], 2.02))
-                # embankment skirts: the fan was a flat sheet at z=2.02 floating 0.9 m over
-                # the ground; every strip edge now drops to below ground (interior skirts
-                # are buried inside the neighbouring strip, clipped edges read as embankment)
-                w.col(sh * 0.72, sh * 0.68, sh * 0.60, 0.0)
-                zb = G - 0.45
-                w.quad((b[0], b[1], 2.02), (a[0], a[1], 2.02), (a[0], a[1], zb), (b[0], b[1], zb))
-                w.quad((c[0], c[1], 2.02), (d[0], d[1], 2.02), (d[0], d[1], zb), (c[0], c[1], zb))
-                w.quad((a[0], a[1], 2.02), (d[0], d[1], 2.02), (d[0], d[1], zb), (a[0], a[1], zb))
-                w.quad((b[0], b[1], 2.02), (c[0], c[1], 2.02), (c[0], c[1], zb), (b[0], b[1], zb))
+        # ---- rusty ballast fan, clipped hard to land and out of buildings: fine strips,
+        # a strip is emitted only when its whole quad is on solid ground -- no ballast slab
+        # over the water in either mode (QA2 P0). Rusty-orange crushed stone with per-strip
+        # shade variation (satellite: the whole field reads rust-brown, not grey).
+        RUST = [(0.150, 0.082, 0.047), (0.165, 0.092, 0.052), (0.138, 0.076, 0.045),
+                (0.178, 0.100, 0.056), (0.128, 0.070, 0.042), (0.158, 0.088, 0.050)]
+        step = 12.0 if lod else 8.0
+        s = 52.0
+        while s < 466:
+            lo = off_at(ST_TRACKS[0], s) - 6.5
+            hi = off_at(ST_TRACKS[-1], s) + 7.0
+            if 120 < s < 285:   # east yard sidings field, tapering back to the platform field
+                hi = max(hi, 76 + 38 * min(1.0, (s - 120) / 60.0) * min(1.0, (285 - s) / 45.0))
+            width = 10.0 if lod else 7.0
+            off = lo
+            while off < hi:
+                o1 = min(hi, off + width)
+                a, b = P(s, off, 2.02), P(s + step, off, 2.02)
+                c, d = P(s + step, o1, 2.02), P(s, o1, 2.02)
+                if min(VMAP.solid(a[0], a[1]), VMAP.solid(b[0], b[1]),
+                       VMAP.solid(c[0], c[1]), VMAP.solid(d[0], d[1])) >= 0.5 and \
+                   not any(VMAP.in_building(q[0], q[1]) for q in (a, b, c, d)):
+                    sh = RUST[(int(off // width) * 7 + int(s // step) * 3) % len(RUST)]
+                    w.col(*sh); w.quad(a, b, c, d)
+                    # embankment skirts at the fan edges only (interior strips share edges)
+                    if off <= lo + 0.1 or o1 >= hi - 0.1:
+                        w.col(sh[0] * 0.7, sh[1] * 0.7, sh[2] * 0.7)
+                        zb = G - 0.45
+                        if off <= lo + 0.1:
+                            w.quad(b, a, (a[0], a[1], zb), (b[0], b[1], zb))
+                        if o1 >= hi - 0.1:
+                            w.quad(c, d, (d[0], d[1], zb), (c[0], c[1], zb))
+                off = o1
             s += step
-        # main pair on its curve (QA3): TAPERED bed 11.5 m at the Libertà rail bridge
+        # ---- main pair on its curve (QA3): TAPERED bed 11.5 m at the Liberta rail bridge
         # narrowing to 7 m where it merges into the fan -- no slab, no square cut, no gap
-        w.deck_taper(main, 11.5, 7.0, main_z, 1.35, top_mat=lambda: w.col(0.095, 0.089, 0.081, 0.0),  # QA4 pale ballast bed, not black slab
+        w.deck_taper(main, 11.5, 7.0, main_z, 1.35, top_mat=lambda: w.col(0.125, 0.072, 0.045, 0.0),
                      side_mat=lambda: w.col(0.085, 0.115, 0.105, 0.45), step=10.0)
         for off in (-2.7, 2.7):
             track(w, offset(main, off), 0, zfn=lambda ss: main_z(ss) + 0.06, sleepers=True)
@@ -1392,7 +1526,7 @@ def rail_throat():
                     return (q[0] + qn[0] * hw * sgn, q[1] + qn[1] * hw * sgn)
                 ea, eb = EP(ss), EP(ss2)
                 if VMAP.solid(*ea) > 0.5 and VMAP.solid(*eb) > 0.5:
-                    w.col(0.075, 0.080, 0.072, 0.0)
+                    w.col(0.085, 0.055, 0.040, 0.0)
                     za, zb2 = main_z(ss) - 1.30, main_z(ss2) - 1.30
                     if sgn > 0:
                         w.quad((eb[0], eb[1], zb2), (ea[0], ea[1], za), (ea[0], ea[1], G - 0.45), (eb[0], eb[1], G - 0.45))
@@ -1401,68 +1535,315 @@ def rail_throat():
             ss = ss2
         if not lod:
             deck_segments(main, 11.0, 0, 1.35, zfn=main_z)
-        # fan tracks branching from the main pair into Santa Lucia: each track starts beside
-        # the pair at its divergence point and spreads to its platform road -- continuous rails
-        # from the causeway to the station, no track ends floating over the inlet (QA2 P0)
-        ntracks = 11
-        for k in range(ntracks):
-            f = (k - (ntracks - 1) / 2) / ((ntracks - 1) / 2)
-            # QA3 continuous convergence: EVERY road starts beside the main pair at the west
-            # merge and spreads smoothly over the whole throat to its platform offset --
-            # no track begins mid-fan, none ends floating, rails run causeway -> station
-            line = []
-            s = 70.0   # QA4 roads diverge from the main pair far west: no empty south fan
-            while s <= L:
-                p, t, n = at_s(axis, s)
-                u = min(1.0, max(0.0, (s - 70.0) / (L - 70.0)))
-                uu = u ** 0.58; spread = uu * uu * (3 - 2 * uu)  # QA5 outer roads diverge early: fills the south wedge
-                start_off = (2.7 if f > 0 else -2.7 if f < 0 else 0.0) + f * 1.8
-                off = start_off * (1 - spread) + f * 34.0 * spread
-                line.append((p[0] + n[0] * off, p[1] + n[1] * off)); s += 18.0
-            if len(line) < 2: continue
-            track(w, line, 2.10, sleepers=True)
-            w.steel_dark()   # contact wire over every fan road (catenary read, QA4)
-            w.strip(line, 0, 0.055, 7.85, step=22.0)
-            if k == 2:
-                train(w, line, 120, cars=4, z=2.24)
-            if k == 5:
-                train(w, line, 210, cars=4, z=2.24)
-            if k == 8:
-                train(w, line, 150, cars=3, z=2.24)
-            if k == 9 and not lod:
-                train(w, line, 260, cars=3, z=2.24)
-        # platform strips between the outer roads, east half (station throat read)
-        for off in (-23.8, -10.2, 10.2, 23.8):  # centred between roads
+        # ---- the 25 station tracks: rails + sleepers on the rusty fan, contact wire over
+        # every road, buffer stop at the concourse end of each
+        lines = {}
+        for off in ST_TRACKS:
+            line = track_line(off)
+            lines[off] = line
+            track(w, line, RAIL_Z, bed=False, rusty=True, flat_sleepers=True)
+            w.steel_dark()   # contact wire (catenary read)
+            w.strip(line, 0, 0.055, 7.55, step=22.0)
+            if off < -30 and not lod:   # messenger wire over the open west roads
+                w.strip(line, 0, 0.04, 8.55, step=22.0)
+            # buffer stop: concrete block, inclined steel struts, red/white beam, red lamp
+            bs = end_s(off) + 0.9
+            (bx, by), bt2, bn2, brot = frame(bs, off)
+            w.col(0.31, 0.30, 0.28, 0.05); w.box(bx, by, 2.68, 1.05, 1.55, 0.68, brot)
+            if not lod:
+                w.steel_dark()
+                for sy in (-1, 1):
+                    a = P(bs - 3.4, off + sy * 0.72, 2.30); b = P(bs - 0.7, off + sy * 0.72, 3.45)
+                    w.beam(a, b, 0.22, 0.30)
+                for k in range(4):   # red/white chevron beam facing the arriving train
+                    cx2, cy2 = P(bs - 0.85, off - 1.2 + k * 0.8, 0)[:2]
+                    w.col(0.42, 0.05, 0.04, 0.3) if k % 2 == 0 else w.col(0.52, 0.51, 0.49, 0.3)
+                    w.box(cx2, cy2, 3.32, 0.16, 0.40, 0.22, brot)
+                w.col(0.50, 0.04, 0.03, 0.7); w.box(bx, by, 3.85, 0.16, 0.16, 0.16, brot)
+        # ---- east yard sidings (3 roads along the Rio di San Giobbe side) + stabled set
+        for soff in (92.0, 100.5, 109.0):
+            pts = []
+            s = 128.0
+            while s <= 272:
+                u = min(1.0, max(0.0, (s - 128.0) / 85.0)); u = u * u * (3 - 2 * u)
+                pts.append(P(s, off_at(72.7, s) + (soff - 72.7) * u, 0)[:2]); s += 16.0
+            track(w, pts, RAIL_Z, bed=False, rusty=True, flat_sleepers=True)
+            w.steel_dark(); w.strip(pts, 0, 0.05, 7.55, step=22.0)
+            if soff == 100.5:
+                train2(w, pts, 55, 3, 'silver', z=2.24, cab_end=-1)
+            if soff == 109.0:
+                train2(w, pts, 62, 3, 'blue', z=2.24, cab_end=1)
+            if soff == 92.0 and not lod:
+                for fs in (48, 73, 98):
+                    p2, t2, n2 = at_s(pts, fs)
+                    rot2 = math.atan2(t2[1], t2[0])
+                    w.col(0.05, 0.05, 0.055, 0.2); w.box(p2[0], p2[1], 2.75, 7.5, 1.35, 0.55, rot2)
+                    container(w, p2[0], p2[1], rot2, 3.30, levels=1)
+        # ---- platforms: slab to the ballast (not a floating strip), yellow + white edge
+        # lines, end ramp, furniture. West platforms stay OPEN (shelters/lamps only).
+        for (poff, pw, ps0, ps1, canopy) in ST_PLATFORMS:
             seg = []
-            ss3 = 300.0
-            while ss3 <= L:
-                p, t, n = at_s(axis, ss3)
-                seg.append((p[0] + n[0] * off, p[1] + n[1] * off)); ss3 += 18.0
-            w.deck(seg, 3.4, 2.42, 0.45, top_mat=lambda: w.col(0.34, 0.33, 0.31, 0.05),
-                   side_mat=lambda: w.col(0.22, 0.21, 0.20, 0.05), step=18.0)  # slab sides to the ballast, not a floating strip
-            w.col(0.42, 0.34, 0.06, 0.1); w.strip(seg, -1.45, 0.35, 2.46, step=18.0)
-        # south sidings with freight wagons: the fan's south side is a working yard, not void
-        for off in (-41.0, -46.5):
-            seg = []
-            ss3 = 150.0
-            while ss3 <= L - 30:
-                p, t, n = at_s(axis, ss3)
-                seg.append((p[0] + n[0] * off, p[1] + n[1] * off)); ss3 += 18.0
-            if all(VMAP.solid(*q) > 0.5 for q in seg[::3]):
-                track(w, seg, 2.08, sleepers=True)
-                if off == -41.0:
-                    for fs in (190, 215, 240, 290, 315):
-                        p, t, n = at_s(seg, fs - 150)
-                        rot = math.atan2(t[1], t[0])
-                        w.col(0.05, 0.05, 0.055, 0.2); w.box(p[0], p[1], 2.75, 7.5, 1.35, 0.55, rot)   # wagon frame/bogies
-                        container(w, p[0], p[1], rot, 3.30, levels=1)
-        # catenary portals across the fan + signal gantry + wires over the main pair
-        s = 92.0
-        while s < L - 20:
-            p, t, n = at_s(axis, s)
-            hw = 6 + 31 * (s / L) ** 1.25
-            catenary_portal(w, p, t, n, hw, 2.05)
-            s += 46.0
+            s = float(ps0)
+            while s <= ps1:
+                seg.append(P(s, poff, 0)[:2]); s += 18.0
+            if seg[-1] != P(ps1, poff, 0)[:2]: seg.append(P(ps1, poff, 0)[:2])
+            w.deck(seg, pw, PLAT_Z, PLAT_Z - 2.02,
+                   top_mat=lambda: w.col(0.335, 0.320, 0.295, 0.05),
+                   side_mat=lambda: w.col(0.20, 0.19, 0.175, 0.05), step=18.0)
+            for sy in (-1, 1):
+                if pw < 4.0 and sy < 0 and poff < -40: continue   # wing-side platform: one edge
+                w.col(0.46, 0.36, 0.05, 0.1); w.strip(seg, sy * (pw / 2 - 0.48), 0.38, PLAT_Z + 0.02, step=18.0)
+                if not lod:
+                    w.col(0.58, 0.57, 0.54, 0.05); w.strip(seg, sy * (pw / 2 - 1.02), 0.13, PLAT_Z + 0.02, step=18.0)
+            # west-end access ramp wedge down to the ballast
+            a0, a1 = P(ps0, poff - pw / 2, PLAT_Z), P(ps0, poff + pw / 2, PLAT_Z)
+            b0, b1 = P(ps0 - 9, poff - pw / 2, 2.10), P(ps0 - 9, poff + pw / 2, 2.10)
+            w.col(0.30, 0.29, 0.27, 0.05); w.quad(b0, b1, a1, a0)
+            w.col(0.20, 0.19, 0.175, 0.05)
+            w.quad(a0, b0, (b0[0], b0[1], 2.02), (a0[0], a0[1], 2.02))
+            w.quad(b1, a1, (a1[0], a1[1], 2.02), (b1[0], b1[1], 2.02))
+            if lod: continue
+            # furniture: benches, departure totems, bins; lamps + shelters on open platforms
+            s = ps0 + 26.0
+            while s < ps1 - 14:
+                (px, py), pt, pn, prot = frame(s, poff)
+                w.mat(PLANKS, 0.42, 0.34, 0.26)
+                w.box(px, py, PLAT_Z + 0.46, 1.15, 0.30, 0.06, prot)          # bench seat
+                w.box(px - pn[0] * 0.28, py - pn[1] * 0.28, PLAT_Z + 0.78, 1.15, 0.05, 0.30, prot)
+                w.steel_dark()
+                for dx in (-0.95, 0.95):
+                    w.box(px + pt[0] * dx, py + pt[1] * dx, PLAT_Z + 0.22, 0.06, 0.26, 0.22, prot)
+                s += 38.0
+            s = ps0 + 48.0
+            while s < ps1 - 20:
+                (px, py), pt, pn, prot = frame(s, poff + (pw / 2 - 1.1) * (1 if poff > -30 else -1))
+                w.steel_dark(); w.cyl(px, py, PLAT_Z, PLAT_Z + 2.9, 0.07, 6)
+                w.col(0.015, 0.02, 0.035, 0.6); w.box(px, py, PLAT_Z + 2.55, 0.95, 0.09, 0.42, prot)  # departure board
+                w.col(0.55, 0.42, 0.08, 0.4); panel(w, px - pn[0] * 0.06, py - pn[1] * 0.06, PLAT_Z + 2.55, 0.80, 0.10, prot, -1)
+                s += 76.0
+            if not canopy:
+                s = ps0 + 20.0
+                while s < ps1 - 10:
+                    (px, py), pt, pn, prot = frame(s, poff)
+                    w.steel_dark(); w.cyl(px, py, PLAT_Z, PLAT_Z + 6.2, 0.11, 7)
+                    for sy in (-1, 1):   # double-arm platform lamp over both tracks
+                        ax, ay = px + pn[0] * sy * 2.6, py + pn[1] * sy * 2.6
+                        w.beam((px, py, PLAT_Z + 6.2), (ax, ay, PLAT_Z + 6.45), 0.09, 0.09)
+                        w.col(0.62, 0.60, 0.50, 0.5); w.box(ax, ay, PLAT_Z + 6.38, 0.42, 0.18, 0.08, prot)
+                    s += 44.0
+                for s in (ps0 + 62, ps0 + 128):
+                    if s < ps1 - 24:
+                        (px, py), pt, pn, prot = frame(s, poff)
+                        shelter(w, px, py, prot, z=PLAT_Z, length=10)
+        # ---- sawtooth canopies over the centre/east island platforms: repeated sloped
+        # panels with vertical glazed drops (north-light teeth), dark blue-grey, pale
+        # underside, light end bay at the concourse (satellite), columns on the platform
+        for (poff, pw, ps0, ps1, canopy) in ST_PLATFORMS:
+            if not canopy: continue
+            cw = pw + (3.4 if pw < 5 else 5.4)          # canopy width: platform + adjacent tracks
+            cs0, cs1 = ps0 - 6, ps1 - 3
+            pitch = 14.0 if lod else 7.0
+            strips = 3 if lod else 5
+            s = float(cs0)
+            tooth = 0
+            while s < cs1:
+                s_end = min(cs1, s + pitch)
+                s_ridge = s + (s_end - s) * 0.78
+                light_end = s > cs1 - 16
+                for k in range(strips):
+                    f0 = -0.5 + k / strips; f1 = -0.5 + (k + 1) / strips
+                    def CZ(f, base): return base + 0.30 * (1 - (2 * f) ** 2)
+                    # sloped panel (top) + pale underside
+                    a = P(s, poff + f0 * cw, CZ(f0, 8.05)); b = P(s, poff + f1 * cw, CZ(f1, 8.05))
+                    c = P(s_ridge, poff + f1 * cw, CZ(f1, 9.02)); d = P(s_ridge, poff + f0 * cw, CZ(f0, 9.02))
+                    if light_end: w.col(0.44, 0.45, 0.44, 0.25)
+                    elif tooth % 2: w.col(0.068, 0.088, 0.108, 0.35)
+                    else: w.col(0.088, 0.108, 0.130, 0.35)
+                    w.quad(a, b, c, d)
+                    w.col(0.30, 0.31, 0.30, 0.05)
+                    w.quad(b, a, (d[0], d[1], d[2] - 0.14), (c[0], c[1], c[2] - 0.14))
+                    # vertical glazed drop + flat valley panel to the next tooth
+                    w.col(0.055, 0.085, 0.115, 0.85)
+                    e = P(s_ridge, poff + f0 * cw, CZ(f0, 8.05)); f = P(s_ridge, poff + f1 * cw, CZ(f1, 8.05))
+                    w.quad(d, c, f, e)
+                    g = P(s_end, poff + f0 * cw, CZ(f0, 8.05)); h = P(s_end, poff + f1 * cw, CZ(f1, 8.05))
+                    w.col(0.075, 0.095, 0.115, 0.35); w.quad(e, f, h, g)
+                s = s_end; tooth += 1
+            # eaves fascia beams + end fascia (concourse end, pale)
+            for sy in (-1, 1):
+                pts = [P(ss, poff + sy * cw / 2, 0)[:2] for ss in range(int(cs0), int(cs1) + 1, 18)]
+                w.steel_dark(); w.strip(pts, 0, 0.18, 8.02, step=18.0)
+                pp = resample(pts, 18.0)
+                for a, b in zip(pp, pp[1:]):
+                    w.beam((a[0], a[1], 7.72), (b[0], b[1], 7.72), 0.16, 0.62)
+            (ex, ey), et2, en2, erot = frame(cs1, poff)
+            w.col(0.46, 0.47, 0.45, 0.2); w.box(ex, ey, 8.55, 0.22, cw / 2, 0.85, erot)
+            (ex, ey), et2, en2, erot = frame(cs0, poff)
+            w.steel_dark(); w.box(ex, ey, 8.45, 0.22, cw / 2, 0.75, erot)
+            # columns on the platform centreline + cross beams + hanging signs
+            s = cs0 + 10.0
+            while s < cs1 - 6:
+                (px, py), pt, pn, prot = frame(s, poff)
+                w.steel(); w.cyl(px, py, PLAT_Z, 8.35, 0.24, 8)
+                w.box(px, py, PLAT_Z + 0.25, 0.55, 0.55, 0.25, prot)
+                a = P(s, poff - cw / 2 + 0.4, 8.18); b = P(s, poff + cw / 2 - 0.4, 8.18)
+                w.steel_dark(); w.beam(a, b, 0.22, 0.34)
+                if not lod:
+                    for sy in (-1, 1):   # diagonal braces column -> eaves
+                        w.beam((px, py, 6.4), P(s, poff + sy * (cw / 2 - 1.2), 8.05), 0.09, 0.09)
+                    if int(s) % 42 < 15:   # hanging platform sign
+                        sx2, sy2 = P(s, poff + pw / 2 - 0.8, 0)[:2]
+                        w.col(0.015, 0.025, 0.05, 0.5); w.box(sx2, sy2, 6.55, 1.35, 0.08, 0.42, prot)
+                        w.col(0.58, 0.57, 0.54, 0.3); panel(w, sx2 - pn[0] * 0.05, sy2 - pn[1] * 0.05, 6.55, 1.15, 0.13, prot, -1)
+                s += 28.0 if lod else 14.0
+        # ---- station wing in the gap between west and centre tracks, with Sala Blu at the
+        # concourse end: cream stone walls, rusty roof with skylights/AC, window bands,
+        # blue Sala Blu sign band + entrance canopy facing the open west platforms
+        def wing(s0, s1, o0, o1, top_z, sala=False):
+            oc = (o0 + o1) / 2; hw2 = (o1 - o0) / 2
+            s = float(s0)
+            while s < s1:
+                sm = min(s + 26, s1); mid = (s + sm) / 2
+                (px, py), pt, pn, prot = frame(mid, oc)
+                w.mat(ISTRIAN_WORN, 0.88, 0.84, 0.76)
+                w.box(px, py, (1.6 + top_z) / 2, (sm - s) / 2 + 0.05, hw2, (top_z - 1.6) / 2, prot)
+                w.col(0.16, 0.15, 0.14, 0.05)   # plinth
+                w.box(px, py, 2.25, (sm - s) / 2 + 0.08, hw2 + 0.06, 0.65, prot)
+                w.col(0.145, 0.075, 0.045, 0.05)   # rusty roof slab + parapet
+                w.box(px, py, top_z + 0.22, (sm - s) / 2 + 0.25, hw2 + 0.25, 0.22, prot)
+                for sy in (-1, 1):
+                    gx, gy = px + pn[0] * sy * (hw2 + 0.03), py + pn[1] * sy * (hw2 + 0.03)
+                    w.glass(); panel(w, gx, gy, top_z - 1.55, (sm - s) / 2 - 1.2, 0.62, prot, sy)
+                    if not lod:
+                        w.glass(); panel(w, gx, gy, top_z - 4.1, (sm - s) / 2 - 1.2, 0.55, prot, sy)
+                        w.col(0.50, 0.47, 0.41, 0.2)
+                        dx = -(sm - s) / 2 + 2.0
+                        while dx < (sm - s) / 2 - 1.0:   # stone piers between windows
+                            panel(w, gx + pt[0] * dx, gy + pt[1] * dx, top_z - 1.55, 0.42, 0.64, prot, sy)
+                            dx += 3.4
+                if not lod:
+                    w.col(0.14, 0.19, 0.24, 0.6)   # skylight strip
+                    w.box(px, py, top_z + 0.52, (sm - s) / 2 - 3.0, 1.1, 0.10, prot)
+                    w.col(0.26, 0.27, 0.26, 0.3)   # roof AC units
+                    for dx in (-7.0, 5.0):
+                        w.box(px + pt[0] * dx + pn[0] * 3.4, py + pt[1] * dx + pn[1] * 3.4,
+                              top_z + 0.85, 1.5, 1.1, 0.45, prot)
+                s = sm
+            if sala:
+                # Sala Blu: blue sign bands both faces, entrance canopy + glass doors west
+                for sy, oo in ((-1, o0 - 0.06), (1, o1 + 0.06)):
+                    (px, py), pt, pn, prot = frame(433, oo)
+                    w.col(0.015, 0.075, 0.30, 0.45)
+                    panel(w, px, py, top_z - 2.95, 22.0, 0.62, prot, sy)
+                    w.col(0.45, 0.48, 0.52, 0.3)   # sign lettering blocks
+                    dx = -19.0
+                    while dx < 19.0:
+                        panel(w, px + pt[0] * dx, py + pt[1] * dx, top_z - 2.95, 0.45, 0.26, prot, sy)
+                        dx += 2.6 if int(dx) % 3 else 4.2
+                (px, py), pt, pn, prot = frame(433, o0 - 1.9)
+                w.col(0.05, 0.09, 0.16, 0.5); w.box(px, py, 6.05, 13.0, 1.95, 0.14, prot)  # entrance canopy
+                w.steel()
+                for dx in (-11.5, -4.0, 4.0, 11.5):
+                    cx2, cy2 = px + pt[0] * dx - pn[0] * 1.55, py + pt[1] * dx - pn[1] * 1.55
+                    w.cyl(cx2, cy2, PLAT_Z, 6.0, 0.09, 6)
+                w.glass()
+                gx, gy = frame(433, o0 - 0.05)[0]
+                panel(w, gx, gy, 4.35, 11.0, 1.45, prot, -1)   # glazed entrance
+        wing(310, 342, -38.5, -30.5, 7.6)          # lower annex in the throat gap
+        wing(342, 458, -45.0, -30.5, 10.3, sala=True)
+        # ---- concourse behind the buffers: paved slab at platform level, clipped out of
+        # the station building footprint, departure board + clock + ticket gates
+        s = 454.0
+        while s < 469:
+            off = -99.0
+            while off < 79:
+                o1 = min(79.0, off + 9.0)
+                a, b = P(s, off, PLAT_Z), P(s + 5, off, PLAT_Z)
+                c, d = P(s + 5, o1, PLAT_Z), P(s, o1, PLAT_Z)
+                if min(VMAP.solid(a[0], a[1]), VMAP.solid(b[0], b[1]),
+                       VMAP.solid(c[0], c[1]), VMAP.solid(d[0], d[1])) >= 0.5 and \
+                   not any(VMAP.in_building(q[0], q[1]) for q in (a, b, c, d)):
+                    w.col(0.36, 0.34, 0.30, 0.05); w.quad(a, b, c, d)
+                    w.col(0.22, 0.21, 0.19, 0.05)
+                    w.quad(b, a, (a[0], a[1], 2.02), (b[0], b[1], 2.02))
+                off = o1
+            s += 5.0
+        if not lod:
+            (px, py), pt, pn, prot = frame(463, 8)
+            w.steel_dark()
+            for dx in (-5.5, 5.5):
+                w.cyl(px + pt[0] * dx, py + pt[1] * dx, PLAT_Z, PLAT_Z + 4.6, 0.14, 7)
+            w.col(0.012, 0.018, 0.032, 0.6); w.box(px, py, PLAT_Z + 3.9, 6.4, 0.16, 0.95, prot)  # departures
+            w.col(0.55, 0.42, 0.08, 0.4)
+            for k in range(4):
+                panel(w, px - pn[0] * 0.09, py - pn[1] * 0.09, PLAT_Z + 4.45 - k * 0.42, 5.6, 0.09, prot, -1)
+            w.col(0.60, 0.60, 0.58, 0.3); w.cyl(px, py, PLAT_Z + 5.15, PLAT_Z + 5.45, 0.55, 12)  # clock drum
+        # ---- trains at the platforms (nose at the buffers): blue regional west, silver
+        # and red-white high-speed centre/east, as in the satellite
+        for (off, livery, cars) in [(-88.6, 'blue', 6), (-63.8, 'silver', 5), (-51.2, 'blue', 4),
+                                    (-11.5, 'blue', 5), (6.3, 'silver', 6), (23.5, 'hs', 8),
+                                    (41.2, 'silver', 7), (58.5, 'blue', 5), (72.7, 'silver', 4)]:
+            s0 = end_s(off) - cars * 26.5 - 4.5 - 62.0   # line arc starts at axis s=62
+            train2(w, lines[off], s0, cars, livery, z=2.24, cab_end=1)
+        # ---- catenary portals in the throat (sectional spans, legs clear of the roads)
+        # + platform cantilevers on the open west islands + signal gantry
+        for s in (112.0, 158.0, 204.0, 248.0):
+            lo = off_at(ST_TRACKS[0], s) - 5.0; hi = off_at(ST_TRACKS[-1], s) + 5.5
+            spans = [(lo, -14.0), (-14.0, 30.0), (30.0, hi)]
+            for (o0, o1) in spans:
+                if o1 - o0 < 12: continue
+                for oo in (o0, o1):
+                    (px, py), pt, pn, prot = frame(s, oo)
+                    if VMAP.solid(px, py) < 0.5: continue
+                    w.steel_dark(); w.cyl(px, py, 2.02, 9.15, 0.24, 7)
+                a, b = P(s, o0, 9.15), P(s, o1, 9.15)
+                w.steel_dark(); w.beam(a, b, 0.34, 0.42)
+                if not lod:
+                    a2, b2 = P(s, o0, 8.35), P(s, o1, 8.35)
+                    w.beam(a2, b2, 0.16, 0.16)
+                    oo = o0 + 6.0
+                    while oo < o1 - 3:
+                        w.beam(P(s, oo, 8.35), P(s, oo + 6.0, 9.15), 0.07, 0.07)
+                        oo += 6.0
+                    for off in ST_TRACKS:   # droppers to each road's contact wire
+                        oo = off_at(off, s)
+                        if o0 + 2 < oo < o1 - 2:
+                            w.beam(P(s, oo, 8.35), P(s, oo, 7.60), 0.045, 0.045)
+        if not lod:
+            for (poff, pw, ps0, ps1, canopy) in ST_PLATFORMS:
+                if canopy: continue
+                s = ps0 + 42.0
+                while s < ps1 - 12:
+                    (px, py), pt, pn, prot = frame(s, poff)
+                    w.steel_dark(); w.cyl(px, py, PLAT_Z, 8.9, 0.16, 7)
+                    for sy in (-1, 1):
+                        w.beam((px, py, 8.75), P(s, poff + sy * (pw / 2 + 2.9), 8.15), 0.09, 0.09)
+                        w.beam(P(s, poff + sy * (pw / 2 + 2.9), 8.15), P(s, poff + sy * (pw / 2 + 2.9), 7.60), 0.05, 0.05)
+                    s += 44.0
+        # signal gantry across the centre roads + dwarf signals in the throat
+        s = 232.0
+        for oo in (-34.0, 38.0):
+            (px, py), pt, pn, prot = frame(s, oo)
+            w.steel_dark(); w.cyl(px, py, 2.02, 8.9, 0.22, 7)
+        w.steel_dark(); w.beam(P(s, -34, 8.9), P(s, 38, 8.9), 0.4, 0.7)
+        for off in (-22.1, -8.3, 9.3, 26.9):
+            oo = off_at(off, s)
+            (px, py), pt, pn, prot = frame(s, oo)
+            w.col(0.03, 0.03, 0.035, 0.2); w.box(px, py, 7.9, 0.30, 0.30, 0.80, prot)
+            w.col(0.05, 0.42, 0.12, 0.6); w.box(px - pt[0] * 0.32, py - pt[1] * 0.32, 8.18, 0.11, 0.11, 0.11, prot)
+            w.col(0.45, 0.05, 0.04, 0.6); w.box(px - pt[0] * 0.32, py - pt[1] * 0.32, 7.68, 0.11, 0.11, 0.11, prot)
+        if not lod:
+            for (s, off) in [(186, -30), (214, 16), (262, -44), (262, 34), (300, -38), (330, 80)]:
+                (px, py), pt, pn, prot = frame(s, off)
+                if VMAP.solid(px, py) < 0.55 or VMAP.in_building(px, py): continue
+                w.col(0.24, 0.26, 0.24, 0.3); w.box(px, py, 2.72, 1.5, 0.55, 0.70, prot)   # relay cabinets
+            # cable troughing along both edges of the field + boundary fences
+            for oo in (-100.5, 81.5):
+                pts = [P(ss, oo, 0)[:2] for ss in range(270, 461, 18)]
+                w.col(0.32, 0.31, 0.29, 0.05); w.strip(pts, 0, 0.55, 2.16, step=18.0)
+            fence(w, [P(ss, -102, 0)[:2] for ss in range(285, 461, 22)], z=1.7, h=2.0)
+            fence(w, [P(ss, 83, 0)[:2] for ss in range(300, 461, 22)], z=1.7, h=2.0)
+        # catenary portals + wires over the main pair
         ss = 30.0
         while ss < mainL:
             pp, tt, nn = at_s(main, ss)
@@ -1471,26 +1852,6 @@ def rail_throat():
         w.steel_dark()
         for off in (-2.7, 2.7):
             w.strip(offset(main, off), 0, 0.05, 0, zfn=lambda ss: main_z(ss) + 5.75, step=20.0)
-        p, t, n = at_s(axis, 210)
-        w.steel_dark()
-        for side in (-1, 1):
-            x, y = p[0] + n[0] * 20 * side, p[1] + n[1] * 20 * side
-            w.cyl(x, y, 2.05, 8.6, 0.18, 7)
-        w.beam((p[0] - n[0] * 20, p[1] - n[1] * 20, 8.6), (p[0] + n[0] * 20, p[1] + n[1] * 20, 8.6), 0.4, 0.7)
-        for off in (-14, -5, 5, 14):
-            x, y = p[0] + n[0] * off, p[1] + n[1] * off
-            w.col(0.03, 0.03, 0.035, 0.2); w.box(x, y, 7.7, 0.28, 0.28, 0.75, math.atan2(t[1], t[0]))
-            w.col(0.05, 0.42, 0.12, 0.6); w.box(x - t[0] * 0.3, y - t[1] * 0.3, 7.95, 0.10, 0.10, 0.10, 0)
-            w.col(0.45, 0.05, 0.04, 0.6); w.box(x - t[0] * 0.3, y - t[1] * 0.3, 7.45, 0.10, 0.10, 0.10, 0)
-        # lineside cabinets + fencing along the canal side (land-validated, open mesh)
-        if not lod:
-            for s in (150, 220, 300, 365):
-                p, t, n = at_s(axis, s)
-                x, y = p[0] - n[0] * (14 + 24 * s / L), p[1] - n[1] * (14 + 24 * s / L)
-                if VMAP.solid(x, y) > 0.55 and not VMAP.in_building(x, y):
-                    w.col(0.24, 0.26, 0.24, 0.3); w.box(x, y, 2.70, 1.4, 0.5, 0.65, math.atan2(t[1], t[0]))
-        fence(w, [(-1736, 964), (-1656, 904), (-1571, 839), (-1501, 789)], z=1.6, h=1.9)
-        fence(w, [(-1796, 990), (-1700, 920), (-1600, 845), (-1520, 790)], z=1.6, h=1.9)  # south yard fence
         # Ferrovia fondamenta (station side, facing Tronchetto across the canal): the plain
         # striped slabs get a worked waterfront -- quay furniture, ACTV-style shelters and
         # lamps on the pavement in front of the station wings, all land/building validated
@@ -1502,6 +1863,7 @@ def rail_throat():
             if VMAP.solid(lx, ly) > 0.55 and not VMAP.in_building(lx, ly):
                 lamp_post(w, lx, ly, lr)
         w.write()
+
 
 # ---------------------------------------------------------------- cruise / port aprons
 def cruise():
