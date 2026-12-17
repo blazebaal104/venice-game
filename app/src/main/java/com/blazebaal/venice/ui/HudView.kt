@@ -460,6 +460,11 @@ class HudView(ctx: Context) : View(ctx) {
                 ink.label(txt, g.x, g.y + 2.8f * s, if (txt.length > 2) 6f else 7.5f, Theme.INK, Paint.Align.CENTER)
             }
         }
+        for (e in GameState.emergency) {
+            val q = MapLayer.toScreen(e.x, e.y, GameState.x, GameState.y, pxPerM, rot)
+            if (abs(q.x) > r.width() / 2 || abs(q.y) > r.height() / 2) continue
+            MapIcons.emergency(ink, q.x, q.y, e.kind, 6.5f * s)
+        }
         // the other players: a cyan dot with their initial
         for (p in GameState.players) {
             val q = MapLayer.toScreen(p.x, p.y, GameState.x, GameState.y, pxPerM, rot)

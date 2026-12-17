@@ -328,6 +328,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var moored: MooredBoats? = null
     /** the NPC boats, simulated on their own thread at 30 Hz (core/NpcRunner); this frame's interpolated view */
     private var npcBoats: NpcRunner? = null
+    private var emergAt = 0L
     private val npcPoses = ArrayList<FloatArray>(); private val npcIds = ArrayList<Int>(); private val npcSizes = ArrayList<FloatArray>()
     // ---- multiplayer (core/net, tools/play): the link, the other players as they are drawn this frame
     private var net: com.blazebaal.venice.core.net.NetSession? = null
@@ -2116,6 +2117,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // second and a half of being pushed, our hull lets moving boats through until they've passed
             if (npcPress > 1.5f) boat.ghostMoving = true else if (npcPress < 0.6f) boat.ghostMoving = false
             nb.sample(System.nanoTime(), npcPoses, npcIds, npcSizes)
+            run {   // ambulance / police / fire boats for the map badges, 4 times a second
+                val nowNs = System.nanoTime()
+                if (nowNs - emergAt > 250_000_000L) {
+                    emergAt = nowNs
+                    val vs = moored?.catalog?.variants
+                    val out = ArrayList<GameState.Emerg>()
+                    if (vs != null) for (p in npcPoses) {
+                        val v = vs.getOrNull(p[3].toInt()) ?: continue
+                        val k = com.blazebaal.venice.ui.MapIcons.kindOf(v.model)
+                        if (k >= 0) out.add(GameState.Emerg(p[0], p[1], p[2], k))
+                    }
+                    GameState.emergency = out
+                }
+            }
             moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = nb.boxes()
         }
