@@ -73,6 +73,7 @@ class CityMesher {
             for (p in t.piers) safe("pier") { linePier(p) }
             for (p in t.pierPolys) safe("pier polygon") { polyPier(p) }
             for (p in t.points) safe("prop") { prop(p, t) }
+            safe("west overlay") { WestOverlay.buildDetail(t, genMain, det, veg) { x, y -> occAt(x, y) != 0 } }
             safe("parks") { parkTrees(t) }
             safe("courtyards") { courtyardTrees(t) }
         }

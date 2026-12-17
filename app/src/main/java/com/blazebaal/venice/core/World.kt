@@ -16,7 +16,7 @@ class WorldMap(val map: MapData) {
         val k = ty * map.tilesX + tx
         synchronized(lock) { if (tiles.containsKey(k)) return tiles[k] }
         val raw = map.load(tx, ty)
-        val t = raw?.let { r -> MapFixes.applyTo(edits?.applyTo(r) ?: r) }
+        val t = raw?.let { r -> MapFixes.applyTo(edits?.applyTo(r) ?: r).also { WestOverlay.applyGround(it) } }
         synchronized(lock) { tiles[k] = t }
         return t
     }

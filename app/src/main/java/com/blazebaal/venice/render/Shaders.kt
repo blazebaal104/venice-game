@@ -350,8 +350,11 @@ void main() {
     if (cov < 0.5) discard;
     if (uMarshPass > 0.5 && distance(vW.xy, uCam.xy) < uGrassR) discard;
     float c = texture(uClass, uv).r * 255.0;
-    float layer = uMarshPass > 0.5 ? 29.0 : (c > 1.5 && c < 2.5 ? 29.0 : (c > 2.5 ? 30.0 : 22.0));
-    vec3 tint = uMarshPass > 0.5 ? vec3(0.62, 0.58, 0.40) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0));
+    // west classes: 4 asphalt, 5 concrete, 6 ballast, 7 parking (core/WestOverlay)
+    float layer = uMarshPass > 0.5 ? 29.0 : (c > 1.5 && c < 2.5 ? 29.0 : (c > 3.5 && c < 4.5 ? 25.0 : (c > 4.5 && c < 5.5 ? 15.0 : (c > 2.5 ? 30.0 : 22.0))));
+    vec3 tint = uMarshPass > 0.5 ? vec3(0.62, 0.58, 0.40)
+        : (c > 3.5 && c < 4.5 ? vec3(0.60, 0.60, 0.62) : (c > 4.5 && c < 5.5 ? vec3(0.78, 0.77, 0.74)
+        : (c > 5.5 && c < 6.5 ? vec3(0.52, 0.48, 0.44) : (c > 6.5 ? vec3(0.65, 0.65, 0.67) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
     vec4 a = texture(uAlb, vec3(vW.xy / 2.6, layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
     if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
@@ -877,8 +880,35 @@ void main() {
             vec3 tn2; vec4 gr = matSample(q / 3.0, 30.0, vec3(1.0), tn2);
             float f = smoothstep(0.4, 0.6, fbm(q * 0.2));
             alb = mix(gr.rgb, g.rgb, f); rough = g.a;
-        } else if (c > 2.5) {
+        } else if (c > 2.5 && c < 3.5) {
             vec4 g = matSample(q / 3.0, 30.0, lin(vec3(1.25, 1.12, 0.85)), tn); alb = g.rgb; rough = 0.9;
+        } else if (c > 3.5) {
+            // west Venice (core/WestOverlay): 4 asphalt, 5 concrete apron, 6 rail ballast, 7 parking
+            float speck = hash21(floor(q * 14.0)) * 0.5 + hash21(floor(q * 47.0)) * 0.5;
+            if (c < 4.5 || c > 6.5) {
+                vec4 g = matSample(q / 2.6, 25.0, lin(vec3(0.60, 0.60, 0.62)), tn);
+                alb = g.rgb * (0.75 + 0.45 * fbm(q * 0.045)) * (0.82 + 0.36 * speck);
+                // patched trenches and tar seams
+                float seam = smoothstep(0.03, 0.0, abs(fract(q.x / 9.0 + fbm(q * 0.02)) - 0.5) * 9.0 - 4.42);
+                alb *= 1.0 - 0.35 * seam;
+                if (c > 6.5) alb *= 1.12 - 0.5 * smoothstep(0.55, 0.8, fbm(q * 0.11 + 4.0));   // oil-stained parking
+                rough = 0.92;
+            } else if (c < 5.5) {
+                vec4 g = matSample(q / 1.8, 15.0, lin(vec3(0.78, 0.77, 0.74)), tn);
+                alb = g.rgb * (0.82 + 0.30 * fbm(q * 0.03)) * (0.92 + 0.16 * speck);
+                vec2 j = abs(fract(q / 6.0) - 0.5) * 6.0;                    // expansion joints, 6 m slabs
+                float joint = smoothstep(0.055, 0.02, min(j.x, j.y));
+                alb *= 1.0 - 0.45 * joint;
+                alb *= 1.0 - 0.28 * smoothstep(0.6, 0.85, fbm(q * 0.07 + 9.0));   // tyre-polished stains
+                rough = 0.85;
+            } else {
+                vec4 g = matSample(q / 3.0, 30.0, lin(vec3(0.52, 0.48, 0.44)), tn);
+                float stone = hash21(floor(q * 5.5));
+                alb = g.rgb * (0.55 + 0.75 * stone) * (0.8 + 0.4 * fbm(q * 0.2));
+                rough = 1.0;
+            }
+            float wet = smoothstep(0.8, 0.55, cov);
+            alb = mix(alb, alb * 0.55, wet); rough = mix(rough, 0.18, wet);
         } else {
             // paving: trachyte masegni with zones of herring-bone and old brick (campi), worn by footfall
             float z1 = fbm(q * 0.006 + 3.1), z2 = fbm(q * 0.011 + 8.7);

@@ -283,7 +283,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
-        const val MESHER_VERSION = 12
+        const val MESHER_VERSION = 13   // 13: west Venice overlay (ground classes, tracks, markings)
     }
 
     private fun loadMesh(asset: String): Mesh? = try {
@@ -469,6 +469,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             landmarks.add(Landmark(ArsenaleGate.mesh(), ArsenaleGate.model(), ArsenaleGate.cx, ArsenaleGate.cy, atlas, r = ArsenaleGate.HALF_LEN + 4f))
             ArsenaleGate.blocks(blocks)
         } catch (e: Throwable) { android.util.Log.e("Venice", "arsenale gate", e) }
+        // the Ponte della Liberta decks NW of Tronchetto (no map tiles out there): one world-space mesh
+        try {
+            val cw = com.blazebaal.venice.core.WestOverlay.causewayMesh()
+            if (cw.isNotEmpty()) landmarks.add(Landmark(Mesh(cw), Mat4.identity(), -3000f, 1900f, atlas, r = 1750f))
+            blocks.addAll(com.blazebaal.venice.core.WestOverlay.causewayBlocks())
+        } catch (e: Throwable) { android.util.Log.e("Venice", "causeway", e) }
         Obstacles.bridges = blocks
     }
 

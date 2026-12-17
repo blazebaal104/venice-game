@@ -46,7 +46,7 @@ fun main(args: Array<String>) {
         val tx = key % map.tilesX; val ty = key / map.tilesX
         val (ox, oy) = map.tileOrigin(tx, ty)
         if (hypot(ox + 128 - cx, oy + 128 - cy) > (System.getenv("RADIUS")?.toFloat() ?: 950f)) continue
-        val tile = map.load(tx, ty) ?: continue
+        val tile = world.tile(tx, ty) ?: continue
         val far = hypot(ox + 128 - cx, oy + 128 - cy) > (System.getenv("NEAR")?.toFloat() ?: 1e9f)
         val m = if (far) TileMeshes(CityLod.build(tile), FloatArray(0), FloatArray(0), FloatArray(0), true, false) else mesher.build(tile)
         val id = "${tx}_$ty"
