@@ -112,7 +112,11 @@ object WestOverlay {
         floatArrayOf(-1980f, 520f, 56f, 36f, 16f),
         floatArrayOf(-2520f, 120f, 56f, 40f, 20f),   // cruise container yards (QA4 denser)
         floatArrayOf(-2465f, 268f, 56f, 34f, 18f),
-        floatArrayOf(-2500f, 430f, 56f, 34f, 18f))
+        floatArrayOf(-2500f, 430f, 56f, 34f, 18f),
+        floatArrayOf(-1723f, 945f, 90f, 42f, 7f),     // Ferrovia B: HZ shed east-quay parking row
+        floatArrayOf(-1777f, 972f, 90f, 14f, 9f),     // Ferrovia B: DLF courtyard rows
+        floatArrayOf(-1800f, 902f, 0f, 18f, 9f),      // Ferrovia B: DLF south lot
+        floatArrayOf(-1718f, 896f, 0f, 15f, 7f))      // Ferrovia B: Rio Torate north-bank row
     /** the hero chunks' hand-placed lighting masts; no second grid mast within 20 m of one */
     private val HERO_MASTS = arrayOf(
         floatArrayOf(-2450f, 895f), floatArrayOf(-2320f, 885f), floatArrayOf(-2200f, 870f),
@@ -263,7 +267,10 @@ object WestOverlay {
             floatArrayOf(-2595f, 795f, 12f, 46f, 18f, CLS_PARKING.toFloat()),
             floatArrayOf(-2305f, 380f, 56f, 58f, 18f, CLS_PARKING.toFloat()),
             floatArrayOf(-2185f, 605f, 56f, 48f, 18f, CLS_PARKING.toFloat()),
-            floatArrayOf(-1641f, 929f, -39f, 205f, 34f, CLS_BALLAST.toFloat()))   // Santa Lucia throat fan (QA4: hugs track envelope)
+            floatArrayOf(-1641f, 929f, -39f, 205f, 34f, CLS_BALLAST.toFloat()),  // Santa Lucia throat fan (QA4: hugs track envelope)
+            floatArrayOf(-1723f, 945f, 90f, 44f, 7f, CLS_PARKING.toFloat()),     // Ferrovia B east-quay row
+            floatArrayOf(-1785f, 950f, 0f, 26f, 34f, CLS_CONCRETE.toFloat()),    // Ferrovia B DLF courtyard apron
+            floatArrayOf(-1800f, 902f, 0f, 20f, 9f, CLS_PARKING.toFloat()))      // Ferrovia B south lot
         for (r in rects) {
             val a = Math.toRadians(r[2].toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
             for (j in 0 until MASK_N) for (i in 0 until MASK_N) {
