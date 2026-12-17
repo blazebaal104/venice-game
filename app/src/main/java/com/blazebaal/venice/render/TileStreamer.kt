@@ -41,7 +41,15 @@ class GpuTile(
 
 private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer?, val gen: FloatBuffer?, val det: FloatBuffer?, val veg: FloatBuffer?,
                     val lod: FloatBuffer?, val full: Boolean, val genCells: SubCells? = null, val detCells: SubCells? = null,
-                    val facCells: SubCells? = null, val vegCells: SubCells? = null)
+                    val facCells: SubCells? = null, val vegCells: SubCells? = null) {
+    // Pack the two channels on the builder, outside the render thread's frame budget.
+    val packedMask = t.hard?.let { hard ->
+        val marsh = requireNotNull(t.marsh)
+        ByteArray(MASK_N * MASK_N * 2).also { rg ->
+            for (i in 0 until MASK_N * MASK_N) { rg[i * 2] = hard[i]; rg[i * 2 + 1] = marsh[i] }
+        }
+    }
+}
 
 /** A chunk mesh's triangles grouped by 64 m sub-cell (4 x 4 per chunk): cell i is vertices first[i] until
  *  first[i] + count[i], and box[i * 6 ..] its exact bounds (min x, y, z, max x, y, z, chunk-local) - the bounds
@@ -399,13 +407,13 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             }
         }
         want.sortBy { it.second }
-        for ((k, _) in want.take(6)) {
+        for ((k, _) in want.take((8 - pending.size).coerceIn(0, 6))) {
             pending.add(k)
             val tx = k % map.tilesX; val ty = k / map.tilesX
             val (ox, oy) = map.tileOrigin(tx, ty)
             val full = hypot(ox + TILE_SIZE / 2f - cx, oy + TILE_SIZE / 2f - cy) < near + TILE_SIZE * 0.71f || holdFull.contains(k)
             pool.execute {
-                try { val b = buildTile(tx, ty, full); if (b != null) ready.add(b) }      // null = no data there (open lagoon): done
+                try { val b = buildTile(tx, ty, full); if (b != null) ready.add(b) else retry.add(k) }
                 catch (e: Throwable) {
                     // never leave a hole: retry, and after two failures build it with ground and quays only
                     android.util.Log.e("Venice", "tile $tx,$ty failed", e)
@@ -476,8 +484,11 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val b = ready.poll() ?: break
             val k = b.t.ty * map.tilesX + b.t.tx
             pending.remove(k)
-            tiles[k]?.release()
-            tiles[k] = upload(b)
+            val x = b.t.ox + TILE_SIZE / 2f
+            val y = b.t.oy + TILE_SIZE / 2f
+            if (hypot(x - scanX, y - scanY) > radius + TILE_SIZE * 1.1f && !inHold(x, y)) continue
+            val replacement = upload(b)
+            tiles.put(k, replacement)?.release()
             com.blazebaal.venice.Bench.uploads++
             version++; noteChanged(b.t.ox + TILE_SIZE / 2f, b.t.oy + TILE_SIZE / 2f)
             n++
@@ -487,11 +498,9 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     private fun upload(b: Built): GpuTile {
         val t = b.t
         var mask = 0; var cls = 0
-        if (t.hard != null) {
+        if (b.packedMask != null) {
             val n = MASK_N
-            val rg = ByteArray(n * n * 2)
-            for (i in 0 until n * n) { rg[i * 2] = t.hard[i]; rg[i * 2 + 1] = t.marsh!![i] }
-            mask = Tex.create(n, n, GL_RG, rg, true, GL_RG8)
+            mask = Tex.create(n, n, GL_RG, b.packedMask, true, GL_RG8)
             cls = Tex.create(n, n, GL_RED, t.cls!!, false, GL_R8)
         }
         return GpuTile(

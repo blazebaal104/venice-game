@@ -86,7 +86,7 @@ class MainActivity : Activity(), GameActions {
                 val vw = glView.width; val vh = glView.height
                 if (vw > 0 && vh > 0) {
                     GameState.viewW = vw; GameState.viewH = vh
-                    val maxH = if (Settings.simple) 720 else 1440
+                    val maxH = if (Settings.simple || Settings.fastReal()) 720 else 1440
                     val key = "$vw/$vh/$maxH"
                     if (key != fixedFor) {
                         fixedFor = key

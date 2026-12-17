@@ -48,6 +48,41 @@ private class Suite(assets: File) {
 
 private fun Suite.define() {
     // ---------------------------------------------------------------- the boat
+    test("water rings retain every quad, winding and visible block range") {
+        fun verify(half: Float, step: Float, hole: Float, blocks: Int) {
+            val grid = LagoonGrid(half, step, hole, blocks)
+            val n = (2 * half / step).toInt()
+            val row = n + 1
+            val seen = BooleanArray(n * n)
+            var cursor = 0
+            for (b in grid.first.indices) {
+                check(grid.first[b] == cursor && grid.count[b] % 6 == 0) { "bad draw range" }
+                repeat(grid.count[b] / 6) {
+                    val a = grid.indices[cursor].toInt() and 65535
+                    val i = a % row
+                    val j = a / row
+                    check(i < n && j < n && !seen[j * n + i]) { "duplicate or invalid quad" }
+                    seen[j * n + i] = true
+                    for (v in intArrayOf(a, a+1, a+row+1, a, a+row+1, a+row)) {
+                        check((grid.indices[cursor++].toInt() and 65535) == v) { "wrong diagonal" }
+                        val x = grid.positions[3*v]
+                        val y = grid.positions[3*v+1]
+                        check(x in grid.box[4*b]..grid.box[4*b+2] && y in grid.box[4*b+1]..grid.box[4*b+3]) { "bad bounds" }
+                    }
+                }
+            }
+            check(cursor == grid.used) { "missing indices" }
+            for (j in 0 until n) for (i in 0 until n) {
+                val outside = max(abs(-half + (i + 0.5f)*step), abs(-half + (j + 0.5f)*step)) >= hole
+                check(seen[j*n+i] == outside) { "ring gap or overlap" }
+            }
+        }
+        verify(56f, 0.5f, 0f, 8)
+        verify(160f, 2f, 56f, 8)
+        verify(1000f, 40f, 160f, 1)
+        "all three water grids"
+    }
+
     test("full throttle reaches top speed and never passes it") {
         val w = WorldMap(world.map)
         val b = Boat(-60000f, -60000f, 0f)             // outside the map: open water without end

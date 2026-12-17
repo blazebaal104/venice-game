@@ -881,12 +881,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         y += ROW
         y = section(x, y, "IMMAGINE")
         val resOpts = listOf(0, 70, 85, 100)
-        val ri = gui.segmented(row(x, y, w, "Risoluzione", if (Settings.resolution == 0) "Dinamica: scende (mai sotto il ${(Settings.minScale() * 100).roundToInt()}%) solo se servono FPS" else "Fissa al ${Settings.resolution}%"),
+        val ri = gui.segmented(row(x, y, w, "Risoluzione", if (Settings.fastReal()) "Dinamica · 720p max · 68–100% · interfaccia nativa" else if (Settings.resolution == 0) "Dinamica: scende (mai sotto il ${(Settings.minScale() * 100).roundToInt()}%) solo se servono FPS" else "Fissa al ${Settings.resolution}%"),
             listOf("Dinamica", "70%", "85%", "100%"), resOpts.indexOf(Settings.resolution).coerceAtLeast(0))
         Settings.resolution = resOpts[ri]
         y += ROW
         val fpsOpts = listOf(30, 60, 90, 120)
-        Settings.fpsTarget = fpsOpts[gui.segmented(row(x, y, w, "Fotogrammi al secondo", "Più alto = meno risoluzione dinamica"), fpsOpts.map { "$it" }, fpsOpts.indexOf(Settings.fpsTarget).coerceAtLeast(1))]
+        Settings.fpsTarget = fpsOpts[gui.segmented(row(x, y, w, "Fotogrammi al secondo", "Più alto = meno risoluzione dinamica"), fpsOpts.map { "$it" }, fpsOpts.indexOf(Settings.fpsTarget).let { if (it < 0) 1 else it })]
         y += ROW
         Settings.sharpen = gui.slider("sh", row(x, y, w, "Nitidezza", "${(Settings.sharpen * 100).roundToInt()}%"), Settings.sharpen, 0f, 1f, 0.05f)
         y += ROW

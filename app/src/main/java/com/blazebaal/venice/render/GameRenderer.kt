@@ -45,7 +45,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var water: Program; private lateinit var sky: Program; private lateinit var depth: Program
     private lateinit var sprayP: Program
     private lateinit var brightP: Program; private lateinit var blurP: Program; private lateinit var compP: Program
-    private var groundQuad: Mesh? = null; private var waterNear: Mesh? = null; private var waterMid: Mesh? = null; private var waterFar: Mesh? = null
+    private var groundQuad: Mesh? = null; private var waterNear: WaterMesh? = null; private var waterMid: WaterMesh? = null; private var waterFar: WaterMesh? = null
     private var skyTri: Mesh? = null; private var boatMesh: Mesh? = null
     private val landmarks = ArrayList<Landmark>()
     private var texArr = IntArray(2)
@@ -58,7 +58,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var waterN = 0; private var foamT = 0
 
     private var width = 1; private var height = 1
-    private var scale = 0.85f; private var targetsScale = -1f; private var targetsSimple = false
+    private var scale = 0.85f; private var targetsScale = -1f; private var targetsSimple = false; private var targetsFast = false
     private var scene: Target? = null; private var refl: Target? = null; private var bloomA: Target? = null; private var bloomB: Target? = null
     private lateinit var cityShadow: ShadowMap; private lateinit var boatShadow: ShadowMap
     private var lightVP = Mat4.identity(); private var lightVPB = Mat4.identity()
@@ -161,9 +161,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             groundQuad = Mesh(floatArrayOf(0f, 0f, 0f, 256f, 0f, 0f, 256f, 256f, 0f, 0f, 0f, 0f, 256f, 256f, 0f, 0f, 256f, 0f), 3, intArrayOf(3))
             skyTri = Mesh(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f), 2, intArrayOf(2))
             // fine grid around the camera so the wake's mound, hollow and V crests are real geometry, coarser rings outside
-            waterNear = Mesh(waterGrid(56f, 0.5f, 0f, 8).also { nearBlocks = lastBlocks }, 3, intArrayOf(3))
-            waterMid = Mesh(waterGrid(160f, 2f, 56f, 8).also { midBlocks = lastBlocks }, 3, intArrayOf(3))
-            waterFar = Mesh(waterGrid(1000f, 40f, 160f), 3, intArrayOf(3))
+            waterNear = WaterMesh(LagoonGrid(56f, 0.5f, 0f, 8)).also { nearBlocks = it.blocks }
+            waterMid = WaterMesh(LagoonGrid(160f, 2f, 56f, 8)).also { midBlocks = it.blocks }
+            waterFar = WaterMesh(LagoonGrid(1000f, 40f, 160f, 1))
             sprayMesh = InstMesh(8, intArrayOf(3, 3, 2), Effects.MAX_P)
             wake = WakeGpu(skyTri!!)
             waterN = WaterNormals.create()
@@ -221,6 +221,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
+        // GL names from the lost context must never be deleted in the replacement context.
+        scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null
+        targetsScale = -1f; reflValid = false; shadowCx = Float.NaN
+        frameDue = System.nanoTime(); frameStartNs = frameDue
         studio?.dropContext(); studio = null
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear()
@@ -228,10 +232,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
         Reports.setGpu(ctx, glGetString(GL_RENDERER) ?: "")
         // first start, or the update that brought the far city: choose the look this phone can actually carry
-        if (Settings.needsTune) {
+        run {
             val gpu = (glGetString(GL_RENDERER) ?: "") + " " + (glGetString(GL_VENDOR) ?: "")
             val mi = android.app.ActivityManager.MemoryInfo()
             (ctx.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(mi)
+            Settings.budgetGpu = Settings.lowEnd(gpu, mi.totalMem / (1024L * 1024L))
+            if (!Settings.needsTune || Bench.active) return@run
             Settings.autoTune(gpu, mi.totalMem / (1024L * 1024L))
             Settings.needsTune = false
             Settings.save(ctx)
@@ -1216,33 +1222,34 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val CAM_R = 0.75f
     private var camArm = 1f; private var camLift = 0f; private var camTouchT = -100f
 
-    /** The quads of a water grid, written block by block (`blocks` x `blocks` blocks) so the blocks outside the
-     *  view can be skipped (drawGrid); lastBlocks gets each block's first vertex, vertex count and bounds. */
-    private fun waterGrid(half: Float, step: Float, hole: Float, blocks: Int = 1): FloatArray {
-        val n = (2 * half / step).toInt()
-        val out = FloatArray(n * n * 18); var o = 0
-        val first = IntArray(blocks * blocks); val count = IntArray(blocks * blocks); val box = FloatArray(blocks * blocks * 4)
-        val per = (n + blocks - 1) / blocks
-        for (bj in 0 until blocks) for (bi in 0 until blocks) {
-            val b = bj * blocks + bi
-            first[b] = o / 3
-            for (j in bj * per until min(n, (bj + 1) * per)) for (i in bi * per until min(n, (bi + 1) * per)) {
-                val x0 = -half + i * step; val y0 = -half + j * step; val x1 = x0 + step; val y1 = y0 + step
-                if (hole > 0 && x0 >= -hole && x1 <= hole && y0 >= -hole && y1 <= hole) continue
-                for (v in floatArrayOf(x0, y0, x1, y0, x1, y1, x0, y0, x1, y1, x0, y1).toList().chunked(2)) { out[o++] = v[0]; out[o++] = v[1]; out[o++] = 0f }
-            }
-            count[b] = o / 3 - first[b]
-            box[b * 4] = -half + bi * per * step; box[b * 4 + 1] = -half + bj * per * step
-            box[b * 4 + 2] = min(half, -half + (bi + 1) * per * step); box[b * 4 + 3] = min(half, -half + (bj + 1) * per * step)
+    private class WaterMesh(grid: LagoonGrid) {
+        private val mesh = Mesh(grid.positions, 3, intArrayOf(3))
+        private val size = grid.used
+        val blocks = SubCells(grid.first, grid.count, grid.box)
+        init {
+            val data = java.nio.ByteBuffer.allocateDirect(size * 2).order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
+            data.put(grid.indices, 0, size)
+            data.position(0)
+            val id = IntArray(1)
+            glGenBuffers(1, id, 0)
+            glBindVertexArray(mesh.vao)
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, id[0])
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, size * 2, data, GL_STATIC_DRAW)
+            glBindVertexArray(0)
         }
-        lastBlocks = SubCells(first, count, box)
-        return out.copyOf(o)
+        fun draw() = drawRange(0, size)
+        fun drawRange(first: Int, n: Int) {
+            glBindVertexArray(mesh.vao)
+            glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_SHORT, first * 2)
+            Bench.draws++
+            Bench.verts += n
+            Bench.catVerts[Bench.cat] += n.toLong()
+        }
     }
-    private var lastBlocks: SubCells? = null
     private var nearBlocks: SubCells? = null; private var midBlocks: SubCells? = null
     /** a water grid, only the blocks in view (bounds +-4 m in height for the waves and the wake, 1 m sideways for
      *  the chop): the blocks behind and beside the camera were vertex-shaded (waves, 5 wake reads) for nothing */
-    private fun drawGrid(m: Mesh?, c: SubCells?, cx: Float, cy: Float) {
+    private fun drawGrid(m: WaterMesh?, c: SubCells?, cx: Float, cy: Float) {
         m ?: return
         if (c == null || !Bench.on("wcull")) { m.draw(); return }
         var runFirst = 0; var runCount = 0
@@ -1482,15 +1489,31 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun ensureTargets() {
-        if (abs(targetsScale - scale) < 0.001f && targetsSimple == Settings.simple) return
-        targetsScale = scale; targetsSimple = Settings.simple
-        Bench.retargets++
+        val fast = Settings.fastReal()
+        val simple = Settings.simple
+        if (abs(targetsScale - scale) < 0.001f && targetsSimple == simple && targetsFast == fast) return
         val w = max(64, (width * scale).toInt()); val h = max(64, (height * scale).toInt())
+        // Keep auxiliary buffers stable across dynamic scale changes on smaller GPUs.
+        val rw = max(32, if (fast) width / 4 else (w * 0.42f).toInt())
+        val rh = max(32, if (fast) height / 4 else (h * 0.42f).toInt())
+        val bw = max(16, if (fast) width / 6 else w / 4)
+        val bh = max(16, if (fast) height / 6 else h / 4)
         Bench.drain()
-        scene?.release(); refl?.release(); bloomA?.release(); bloomB?.release()
-        scene = Target(w, h, !Settings.simple, true)          // "Semplice": 8-bit colour, half the memory traffic of HDR
-        refl = Target(max(32, (w * 0.42f).toInt()), max(32, (h * 0.42f).toInt()), true, true); reflValid = false
-        bloomA = Target(w / 4, h / 4, true, false); bloomB = Target(w / 4, h / 4, true, false)
+        Bench.retargets++
+        if (scene?.w != w || scene?.h != h || targetsSimple != simple) {
+            scene?.release()
+            scene = Target(w, h, !simple, true)
+        }
+        if (refl?.w != rw || refl?.h != rh) {
+            refl?.release()
+            refl = Target(rw, rh, true, true)
+        }
+        if (bloomA?.w != bw || bloomA?.h != bh) {
+            bloomA?.release(); bloomB?.release()
+            bloomA = Target(bw, bh, true, false); bloomB = Target(bw, bh, true, false)
+        }
+        reflValid = false
+        targetsScale = scale; targetsSimple = simple; targetsFast = fast
         GameState.renderScale = scale
     }
 
@@ -1502,8 +1525,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val maxS = Settings.maxScale(); val minS = Settings.minScale()
         if (scale < minS - 0.01f) scale = minS
         if (scale > maxS + 0.01f) scale = maxS
-        if (badT > 0.7f && scale > minS + 0.01f) { scale = max(minS, scale - 0.08f); badT = 0f; goodT = 0f; lastDrop = time }
-        else if (goodT > 5f && scale < maxS - 0.01f && time - lastDrop > 12f) { scale = min(maxS, scale + 0.05f); goodT = 0f }
+        val fast = Settings.fastReal()
+        if (badT > (if (fast) 0.4f else 0.7f) && scale > minS + 0.01f) { scale = max(minS, scale - (if (fast && frameEma > target * 1.45f) 0.16f else 0.08f)); badT = 0f; goodT = 0f; lastDrop = time }
+        else if (goodT > (if (fast) 9f else 5f) && scale < maxS - 0.01f && time - lastDrop > (if (fast) 25f else 12f)) { scale = min(maxS, scale + 0.05f); goodT = 0f }
     }
 
     private var menuScene: MenuScene? = null; private var menuT = 0f; 
@@ -2281,7 +2305,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         publishTags(vp)
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
-        streamer.update(camX, camY, cos(yaw), sin(yaw), if (boat.speedKmh() > 60f) 2 else 1)
+        streamer.update(camX, camY, cos(yaw), sin(yaw), if (!targetsFast && boat.speedKmh() > 60f) 2 else 1)
         GameState.tilesLoaded = streamer.tiles.size; GameState.tilesWanted = streamer.wanted
         GameState.loading = streamer.tiles.size < min(4, streamer.wanted)
 
@@ -2308,7 +2332,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; reflAge = 0; reflValid = true
             } else reflAge++
         }
-        else if (camMove > 0.35f || turn > 0.012f || reflAge >= 2 || !reflValid) {
+        else if (camMove > (if (targetsFast) 0.9f else 0.35f) || turn > 0.012f || reflAge >= 2 || !reflValid) {
             r.bind()
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             if (Settings.reflections && Bench.on("refl")) drawOpaque(vp, mirror, -0.05f, min(260f, drawDist), bm, true)
@@ -2445,7 +2469,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun drawOpaque(vp: FloatArray, mir: FloatArray, clipZ: Float, maxDist: Float, bm: FloatArray, reflection: Boolean) {
         // bench: what the light facade shader everywhere would give (bench_skip=faclow)
-        val facade = if (!Bench.on("faclow")) facadeLow else this.facade
+        val facade = if ((reflection && targetsFast) || !Bench.on("faclow")) facadeLow else this.facade
         val pv = Mat4.mul(vp, mir)
         setPlanes(pv)
         visible.clear()
@@ -2462,8 +2486,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 var started = false
                 for (t in visible) {
                     if (t.maskTex == 0) continue
-                    if (pass == 0 && !t.full && ground !== groundLow) continue
-                    if (pass == 1 && t.full) continue
+                    val fullGround = t.full && (!targetsFast || boxDist(t) < 120f)
+                    if (pass == 0 && !fullGround && ground !== groundLow) continue
+                    if (pass == 1 && fullGround) continue
                     if (!started) { started = true; gp.use(); common(gp, vp, mir, clipZ); gp.i("uMask", 0); gp.i("uClass", 1) }
                     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t.maskTex)
                     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, t.classTex)
@@ -2799,10 +2824,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
             if (!dry) break
         }
-        val out = ArrayList<Float>(64)
-        for (v in curve) out.add(v)
-        for (i in ji + 1 until n) { out.add(r[i * 2]); out.add(r[i * 2 + 1]) }
-        return out.toFloatArray()
+        val tail = (ji + 1) * 2
+        val out = curve.copyOf(curve.size + r.size - tail)
+        r.copyInto(out, curve.size, tail)
+        return out
     }
 
     /** a straight stretch stays on water with ~3 m to spare either side */
