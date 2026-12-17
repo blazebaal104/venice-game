@@ -293,7 +293,7 @@ object WestOverlay {
             val a = Math.toRadians(r[2].toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
             for (j in 0 until MASK_N) for (i in 0 until MASK_N) {
                 val k = cell(i, j); val c = cls[k].toInt()
-                if (c == 3 || ((hard[k].toInt() and 0xff) < 100 && r[5].toInt() != CLS_BALLAST)) continue
+                if (c == 3 || (hard[k].toInt() and 0xff) < 100) continue   // QA int: ballast rects must not paint water (spill NW of throat)
                 val x = t.ox + i - 0.5f; val y = t.oy + j - 0.5f
                 val dx = x - r[0]; val dy = y - r[1]
                 if (abs(dx * ca + dy * sa) <= r[3] && abs(-dx * sa + dy * ca) <= r[4]) cls[k] = r[5].toInt().toByte()
