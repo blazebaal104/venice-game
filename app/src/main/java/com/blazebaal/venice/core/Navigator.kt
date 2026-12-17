@@ -127,8 +127,24 @@ class Navigator(private val world: WorldMap) {
         return floatArrayOf(x, y)
     }
 
+    /** Metres of the polyline that run over solid land. The search cells are water, but the exact ends are
+     *  appended unsnapped, so a search box that clips a basin's only mouth can hand back a last segment straight
+     *  over the quay; that is not a route and must be searched again wider, never sailed or drawn as one. */
+    private fun landCrossing(p: FloatArray): Float {
+        var land = 0f
+        for (i in 0 until p.size / 2 - 1) {
+            val dx = p[i * 2 + 2] - p[i * 2]; val dy = p[i * 2 + 3] - p[i * 2 + 1]; val l = hypot(dx, dy)
+            var m = 0f
+            while (m < l) { if (world.solid(p[i * 2] + dx * m / l, p[i * 2 + 1] + dy * m / l) > 0.6f) land += 2f; m += 2f }
+            if (land > 30f) return land
+        }
+        return land
+    }
+
     /** Polyline (x0, y0, x1, y1, ...) from a to b through water, keeping to the middle of the canals and clear of
-     *  quays, landing stages, moored boats and bridge abutments. Falls back to the straight line. */
+     *  quays, landing stages, moored boats and bridge abutments. Only when every search fails does it fall back
+     *  to the straight line, so a vaporetto leg past the edge of the map's water still exists (FleetPlan checks
+     *  for that case); a plan that crosses land is rejected and searched again wider, like a failed search. */
     fun path(ax: Float, ay: Float, bx: Float, by: Float): FloatArray {
         if (clearLine(ax, ay, bx, by, 8f)) return floatArrayOf(ax, ay, bx, by)
         val key = (((ax / 6).roundToInt().toLong() and 0xffff) shl 48) or (((ay / 6).roundToInt().toLong() and 0xffff) shl 32) or
@@ -136,7 +152,10 @@ class Navigator(private val world: WorldMap) {
         synchronized(cache) { cache[key]?.let { p -> return floatArrayOf(ax, ay) + p.copyOfRange(2, p.size - 2) + floatArrayOf(bx, by) } }
         // a rio so lined with landing stages that nothing fits: the same search ignoring them, before a straight line
         // (and a wider search area first: the way round an island can run well outside the box around the two ends)
-        val p = plan(ax, ay, bx, by) ?: plan(ax, ay, bx, by, 1500f) ?: try { ignorePiers.set(true); plan(ax, ay, bx, by, 1500f) } finally { ignorePiers.set(false) } ?: return floatArrayOf(ax, ay, bx, by)
+        fun honest(p: FloatArray?) = p?.takeIf { landCrossing(it) <= 30f }
+        val p = honest(plan(ax, ay, bx, by)) ?: honest(plan(ax, ay, bx, by, 1500f))
+            ?: honest(try { ignorePiers.set(true); plan(ax, ay, bx, by, 1500f) } finally { ignorePiers.set(false) })
+            ?: return floatArrayOf(ax, ay, bx, by)
         synchronized(cache) { cache[key] = p }
         return p
     }

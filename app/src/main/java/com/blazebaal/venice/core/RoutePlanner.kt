@@ -24,8 +24,11 @@ class RoutePlanner(private val world: WorldMap) {
         val straight = hypot(tx - sx, ty - sy)
         val a = plan(sx, sy, tx, ty, coarse, narrow = NARROW)
         if (a != null && length(a) < straight * 1.6f + 250f) return a
-        // the wide search on a coarser grid (at most ~640 000 cells): the big canals it is for are wide anyway
-        val b = plan(sx, sy, tx, ty, max(coarse, 1.6f), margin = min(straight * 1.1f + 700f, 2600f), narrow = NARROW, maxCells = 800)
+        // the wide search on a coarser grid (at most ~640 000 cells): the big canals it is for are wide anyway.
+        // The margin has to clear a basin whose only mouth lies well outside the box round the two ends (the
+        // Marittima dock basin west of Santa Croce opens only at its south end, ~800 m from a pin across the
+        // terminal), or the search sees that basin as sealed and there is no honest route in the box at all
+        val b = plan(sx, sy, tx, ty, max(coarse, 1.6f), margin = min(straight * 1.1f + 1100f, 3200f), narrow = NARROW, maxCells = 800)
         return if (a == null) b else if (b == null) a else if (length(b) < length(a)) b else a
     }
 
@@ -200,6 +203,33 @@ class RoutePlanner(private val world: WorldMap) {
         out[0] = sx; out[1] = sy
         for ((m, c) in keep.withIndex()) { if (m == 0) continue; out[m * 2] = x0 + (c % nx + 0.5f) * cell; out[m * 2 + 1] = y0 + (c / nx + 0.5f) * cell }
         out[keep.size * 2] = tx; out[keep.size * 2 + 1] = ty
-        return out
+        // The A* cells are all water, but the exact ends are not cells: when the pin (or the boat) snapped into a
+        // stretch of water this search box cannot reach -- the box clips the basin's only mouth, so the target
+        // was moved to the nearest reachable cell -- the last straight segment to the pin crosses the land
+        // between, and the sat-nav drew a confident line over the terminal. A route that runs over land is no
+        // route: say so, and the caller searches wider (route()) or shows no solid line. A pin on a fondamenta
+        // or a boat against a quay only crosses a few metres of quay, which stays allowed.
+        fun landOf(p: FloatArray): Float {
+            var land = 0f
+            for (i in 0 until p.size / 2 - 1) {
+                val dx = p[i * 2 + 2] - p[i * 2]; val dy = p[i * 2 + 3] - p[i * 2 + 1]; val l = hypot(dx, dy)
+                var m = 0f
+                while (m < l) { if (world.solid(p[i * 2] + dx * m / l, p[i * 2 + 1] + dy * m / l) > 0.6f) land += 2f; m += 2f }
+                if (land > 30f) return land
+            }
+            return land
+        }
+        if (landOf(out) <= 30f) return out
+        // a pin dropped on land (the station, a fondamenta): the route to the nearest water the search reached
+        // is still the right course, it just must not draw its last metres over the houses to the exact pin.
+        // Only when that water is near the pin, though -- a reachable cell hundreds of metres away on the other
+        // side of a terminal is the sealed-basin case above, and that stays no route.
+        val trimmed = out.copyOf()
+        trimmed[0] = x0 + (keep[0] % nx + 0.5f) * cell; trimmed[1] = y0 + (keep[0] / nx + 0.5f) * cell
+        trimmed[trimmed.size - 2] = x0 + (keep[keep.size - 1] % nx + 0.5f) * cell
+        trimmed[trimmed.size - 1] = y0 + (keep[keep.size - 1] / nx + 0.5f) * cell
+        val nearEnds = hypot(trimmed[0] - sx, trimmed[1] - sy) <= 120f &&
+            hypot(trimmed[trimmed.size - 2] - tx, trimmed[trimmed.size - 1] - ty) <= 120f
+        return if (nearEnds && landOf(trimmed) <= 30f) trimmed else null
     }
 }

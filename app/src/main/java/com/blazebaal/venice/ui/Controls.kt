@@ -144,9 +144,12 @@ object GameState {
     /** the last fare, shown on the result card: fare, tip, stars, method, comment; the time it came */
     @Volatile var taxiResult: String = ""; @Volatile var taxiResultAt = 0L
     @Volatile var taxiPlayerPreset = ""
-    fun clearWaypoint() { wpX = Float.NaN; wpY = Float.NaN; wpName = ""; route = null; routeDraw = null }
+    fun clearWaypoint() { wpX = Float.NaN; wpY = Float.NaN; wpName = ""; route = null; routeDraw = null; routeDashed = false }
     /** the navigator's route along the canals (x0, y0, x1, y1...), where to steer now, and the distance left on it */
     @Volatile var route: FloatArray? = null
+    /** true when no route through the water was found and [route] is only the straight line to the pin: the maps
+     *  draw it dashed, so it reads as a direction, never as a course through the canals (it may cross land) */
+    @Volatile var routeDashed = false
     /** what the maps draw: from the boat itself, a smooth curve from its bow into the route ahead, then the rest of
      *  the route; the part already sailed is gone (rebuilt every frame) */
     @Volatile var routeDraw: FloatArray? = null

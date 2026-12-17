@@ -2654,22 +2654,24 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             for (sg in intArrayOf(-1, 1)) { var d = 2f; while (d < 350f && world.solid(boat.x + px * d * sg, boat.y + py * d * sg) < 0.5f) d += if (d < 40f) 2f else 6f; w += d }
             GameState.canalWidth = w
         }
-        if (!GameState.hasWaypoint()) { GameState.route = null; GameState.routeDraw = null; plannedX = Float.NaN; return }
+        if (!GameState.hasWaypoint()) { GameState.route = null; GameState.routeDraw = null; GameState.routeDashed = false; plannedX = Float.NaN; return }
         val wx = GameState.wpX; val wy = GameState.wpY
         replanT -= dt
         val route = GameState.route
         val newPin = wx != plannedX || wy != plannedY
-        // plan again: a new pin, the boat well off the line, or no route at all (the last search failed: retry)
-        if (!planning && (newPin || replanT <= 0f && (route == null || offRoute(route) > 30f))) {
+        // plan again: a new pin, the boat well off the line, no route at all, or only the dashed straight line
+        // (the last search failed: keep retrying, a real route may open up as the boat moves)
+        if (!planning && (newPin || replanT <= 0f && (route == null || GameState.routeDashed || offRoute(route) > 30f))) {
             planning = true; plannedX = wx; plannedY = wy; replanT = 2.5f
-            if (newPin) { planFails = 0; GameState.route = null; routeSeg = 0 }
+            if (newPin) { planFails = 0; GameState.route = null; GameState.routeDashed = false; routeSeg = 0 }
             val sx = boat.x; val sy = boat.y; val fails = planFails
             navExec.execute {
-                // a failed search is tried again on a coarser grid; in the end the straight line, so a line is always shown
-                val r = try { planner.route(sx, sy, wx, wy, if (fails == 0) 1f else 2f) } catch (e: Throwable) { null }
-                    ?: if (fails >= 2) floatArrayOf(sx, sy, wx, wy) else null
+                // a failed search is tried again on a coarser grid; in the end the straight line to the pin, but
+                // dashed (GameState.routeDashed): a solid line is a course through the water, and this is not one
+                val real = try { planner.route(sx, sy, wx, wy, if (fails == 0) 1f else 2f) } catch (e: Throwable) { null }
+                val r = real ?: if (fails >= 2) floatArrayOf(sx, sy, wx, wy) else null
                 if (GameState.wpX == wx && GameState.wpY == wy) {
-                    if (r != null) { GameState.route = smoothRoute(r); routeSeg = 0; planFails = 0 } else planFails++
+                    if (r != null) { GameState.route = smoothRoute(r); GameState.routeDashed = real == null; routeSeg = 0; if (real != null) planFails = 0 else planFails++ } else planFails++
                 }
                 planning = false
             }
@@ -2704,14 +2706,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** The route to a pin chosen on the map is planned at once, while the game is still frozen behind the map page
      *  (navigate() only runs while the game does): the yellow line is there the moment you press NAVIGA. */
     private fun planFromMap(wx: Float, wy: Float) {
-        plannedX = wx; plannedY = wy; replanT = 2.5f; routeSeg = 0; GameState.route = null; GameState.routeDraw = null
+        plannedX = wx; plannedY = wy; replanT = 2.5f; routeSeg = 0; GameState.route = null; GameState.routeDraw = null; GameState.routeDashed = false
         val sx = boat.x; val sy = boat.y
         navExec.execute {
-            val r = try { planner.route(sx, sy, wx, wy, 1f) } catch (e: Throwable) { null } ?: floatArrayOf(sx, sy, wx, wy)
+            // no route through the water: the straight line to the pin, dashed like navigate()'s fallback, and
+            // navigate() keeps retrying for a real one (routeDashed) instead of settling for it
+            val real = try { planner.route(sx, sy, wx, wy, 1f) } catch (e: Throwable) { null }
+            val r = real ?: floatArrayOf(sx, sy, wx, wy)
             if (GameState.wpX == wx && GameState.wpY == wy) {
                 val s = smoothRoute(r)
                 var len = 0f; for (i in 0 until s.size / 2 - 1) len += hypot(s[i * 2 + 2] - s[i * 2], s[i * 2 + 3] - s[i * 2 + 1])
-                GameState.routeLeft = len; GameState.route = s; GameState.routeDraw = s; routeSeg = 0; planFails = 0
+                GameState.routeLeft = len; GameState.route = s; GameState.routeDraw = s; GameState.routeDashed = real == null; routeSeg = 0; planFails = if (real == null) 2 else 0
             }
         }
     }

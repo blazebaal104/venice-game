@@ -176,6 +176,73 @@ private fun Suite.define() {
             check(len < q.third) { "%.0f m (at most %.0f)".format(len, q.third) }
             "%.0f m".format(len)
         }
+    // west Venice (2026-12-17): the Marittima dock basin between the cruise terminal and Santa Croce opens only
+    // at its south end. A pin across the terminal used to get a confident solid line straight over the land:
+    // the planner's search box clipped the basin's mouth, the target was moved to the nearest reachable cell,
+    // and the exact pin was appended across the terminal (238 m over land, short enough to skip the wide
+    // search). The mask itself is open there -- south mouth, west mouth past Tronchetto's south tip and the
+    // canal east under the Tronchetto bridge -- so this is a planner honesty test, not a map test.
+    fun landOf(r: FloatArray): Float {
+        var land = 0f
+        for (i in 0 until r.size / 2 - 1) {
+            val dx = r[i * 2 + 2] - r[i * 2]; val dy = r[i * 2 + 3] - r[i * 2 + 1]; val l = hypot(dx, dy)
+            var m = 0f; while (m < l) { if (world.solid(r[i * 2] + dx * m / l, r[i * 2 + 1] + dy * m / l) > 0.6f) land += 1f; m += 1f }
+        }
+        return land
+    }
+    // flood fill on a 4 m grid: are these points in one stretch of water?
+    fun connected(x0: Float, y0: Float, x1: Float, y1: Float, pts: List<FloatArray>): Boolean {
+        val cell = 4f; val nx = ((x1 - x0) / cell).toInt(); val ny = ((y1 - y0) / cell).toInt()
+        val seen = BooleanArray(nx * ny); val q = IntArray(nx * ny); var qh = 0; var qt = 0
+        fun water(i: Int, j: Int) = i in 0 until nx && j in 0 until ny &&
+            world.solid(x0 + (i + 0.5f) * cell, y0 + (j + 0.5f) * cell) < 0.35f && world.marsh(x0 + (i + 0.5f) * cell, y0 + (j + 0.5f) * cell) < 0.5f
+        val s = ((pts[0][1] - y0) / cell).toInt() * nx + ((pts[0][0] - x0) / cell).toInt()
+        seen[s] = true; q[qt++] = s
+        while (qh < qt) {
+            val k = q[qh++]; val i = k % nx; val j = k / nx
+            for ((di, dj) in listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
+                val ii = i + di; val jj = j + dj
+                if (water(ii, jj) && !seen[jj * nx + ii]) { seen[jj * nx + ii] = true; q[qt++] = jj * nx + ii }
+            }
+        }
+        return pts.all { seen[((it[1] - y0) / cell).toInt() * nx + ((it[0] - x0) / cell).toInt()] }
+    }
+    test("west basin, Tronchetto and the lagoon are one stretch of water") {
+        check(connected(-3000f, -800f, -1400f, 1200f, listOf(
+            floatArrayOf(-2200f, 500f),      // Marittima dock basin, north end
+            floatArrayOf(-2250f, 200f),      // ... and its middle
+            floatArrayOf(-2557f, 678f),      // Tronchetto ACTV stop
+            floatArrayOf(-2600f, -600f),     // open lagoon south
+            floatArrayOf(-3200f + 400f, 300f)))) { "the west basin is sealed in the mask" }
+        "connected"
+    }
+    test("sat-nav out of the Marittima basin goes round by water, not over the terminal") {
+        val r = planner.route(-2200f, 500f, -2557f, 678f) ?: throw Failed("no route Tronchetto basin -> Tronchetto stop")
+        check(landOf(r) <= 30f) { "%.0f m over land".format(landOf(r)) }
+        check(RoutePlanner.length(r) > 800f) { "only %.0f m: it cut across the terminal".format(RoutePlanner.length(r)) }
+        val back = planner.route(-2557f, 678f, -2600f, -600f) ?: throw Failed("no route Tronchetto -> lagoon")
+        check(landOf(back) <= 30f) { "Tronchetto -> lagoon: %.0f m over land".format(landOf(back)) }
+        "%.0f m out, %.0f m to the lagoon".format(RoutePlanner.length(r), RoutePlanner.length(back))
+    }
+    test("a search box that clips the basin mouth returns no route, not a line over land") {
+        val p = planner.plan(-2200f, 500f, -2557f, 678f)      // the default 550 m box cuts the south mouth off
+        check(p == null || landOf(p) <= 30f) { "plan handed back %.0f m over land".format(landOf(p!!)) }
+        val nav = Navigator(world).path(-2200f, 500f, -2557f, 678f)
+        check(landOf(nav) <= 30f) { "Navigator: %.0f m over land".format(landOf(nav)) }
+        if (p == null) "honest null, Navigator %.0f m".format(RoutePlanner.length(nav)) else "%.0f m".format(RoutePlanner.length(p))
+    }
+    test("a pin dropped on land still routes to the nearest water, without drawing over the houses") {
+        val r = planner.route(-330f, 380f, -1400f, 800f) ?: throw Failed("no route to a land pin by Ferrovia")
+        check(landOf(r) <= 30f) { "%.0f m over land".format(landOf(r)) }
+        "%.0f m, ends %.0f m from the pin".format(RoutePlanner.length(r), hypot(r[r.size - 2] + 1400f, r[r.size - 1] - 800f))
+    }
+    test("the Arsenale east dock basin is reachable (its gate is cut in MapFixes)") {
+        check(connected(1500f, 150f, 2150f, 850f, listOf(floatArrayOf(1788f, 560f), floatArrayOf(1800f, 300f)))) {
+            "the dock basin is sealed: its taxi points are unreachable" }
+        val r = planner.route(1788f, 560f, 1800f, 300f) ?: throw Failed("no route out of the dock basin")
+        check(landOf(r) <= 30f) { "%.0f m over land".format(landOf(r)) }
+        "%.0f m".format(RoutePlanner.length(r))
+    }
     test("a simple driver can follow the Canal Grande route") {
         val p = place("Ponte di Rialto"); val q = place("Ponte dell'Accademia"); val s = water(p[0] - 60f, p[1] - 80f, 6f); val e = water(q[0], q[1], 6f)
         val r = planner.plan(s[0], s[1], e[0], e[1]) ?: throw Failed("no route")

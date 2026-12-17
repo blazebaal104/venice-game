@@ -11,6 +11,15 @@ object MapFixes {
         // the Arsenale's water gate towards the Bacini: OSM's walkway piles were drawn as a row of quay blocks
         // across the whole channel (a barrier); the gate is now the wall with its arch (render/ArsenaleGate)
         floatArrayOf(997.1f, 509.0f, Math.toRadians(-13.85).toFloat(), 31f, 2.2f),
+        // the gate of the Arsenale's east dock basin (the long basin inside the east wall, x 1744..1832,
+        // y 453..699): the mask seals it with a ~6 m strip of land at its south end, so the taxi call points
+        // on its quays were in water no route could reach -- the only sealed component in the whole mask that
+        // contains taxi or vaporetto points (flood-fill audit, 2026-12-17). A boat-width cut along the
+        // basin's axis through that strip. (The Marittima basin west of Santa Croce needs no cut: its south
+        // mouth, the west mouth past Tronchetto's south tip and the canal east under the Tronchetto bridge
+        // are all wide open in the mask and on satellite; routes there failed in the planner's search box,
+        // not in the mask -- see RoutePlanner.)
+        floatArrayOf(1802f, 450f, Math.toRadians(-81.0).toFloat(), 14f, 6f),
     )
 
     private fun inside(z: FloatArray, x: Float, y: Float): Boolean {

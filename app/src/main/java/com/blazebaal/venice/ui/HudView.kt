@@ -463,8 +463,11 @@ class HudView(ctx: Context) : View(ctx) {
         Canals.draw(ink, 7.5f, 0f, 70 * s, { x, y -> MapLayer.toScreen(x, y, GameState.x, GameState.y, pxPerM, rot) }, { q -> abs(q.x) < r.width() / 2 + 20 * s && abs(q.y) < r.height() / 2 + 10 * s })
         // waypoint: the navigator's route along the canals (no straight line through the houses) + pin
         if (GameState.hasWaypoint()) {
-            GameState.routeDraw?.let { rt -> routePath(rt, pxPerM, rot); ink.stroke.color = Color.argb(200, 10, 30, 50); ink.stroke.strokeWidth = 5.5f * s; c.drawPath(ink.path, ink.stroke)
-                ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 3 * s; c.drawPath(ink.path, ink.stroke) }
+            GameState.routeDraw?.let { rt -> routePath(rt, pxPerM, rot)
+                // dashed = no route through the water was found, only the direction of the pin (may cross land)
+                if (GameState.routeDashed) ink.stroke.pathEffect = DashPathEffect(floatArrayOf(7 * s, 6 * s), 0f)
+                ink.stroke.color = Color.argb(200, 10, 30, 50); ink.stroke.strokeWidth = 5.5f * s; c.drawPath(ink.path, ink.stroke)
+                ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 3 * s; c.drawPath(ink.path, ink.stroke); ink.stroke.pathEffect = null }
             val p = MapLayer.toScreen(GameState.wpX, GameState.wpY, GameState.x, GameState.y, pxPerM, rot)
             val lim = r.width() / 2 - 12 * s
             val d = hypot(p.x, p.y); val k = if (d > lim) lim / d else 1f
