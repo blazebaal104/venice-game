@@ -48,6 +48,22 @@ private class Suite(assets: File) {
 
 private fun Suite.define() {
     // ---------------------------------------------------------------- the boat
+    test("wake mask matches point queries across tiles and after overlapping moves") {
+        val n = 256
+        val mask = ByteArray(n*n)
+        var x = -420f; var y = 285f
+        world.sampleLand(mask, n, x, y, 0.75f, 0, n, 0, n)
+        for ((dx,dy) in listOf(0 to 0, 32 to 0, 0 to -47, -58 to 33, 39 to -42, -46 to -35, 255 to 255)) {
+            x += dx * 0.75f; y += dy * 0.75f
+            world.moveLand(mask, n, x, y, 0.75f, dx, dy)
+            for (j in 0 until n) for (i in 0 until n) {
+                val land = world.solid(x + (i+0.5f)*0.75f, y + (j+0.5f)*0.75f) > 0.5f
+                check((mask[j*n+i].toInt() != 0) == land) { "wake mask mismatch at $i,$j after $dx,$dy" }
+            }
+        }
+        "all samples matched"
+    }
+
     test("frame clock restarts on resume and target changes without catching up") {
         val b = 16_666_666L
         check(FrameTiming.deadline(0L, b, b+100, b, 0L) == 2*b) { "startup" }

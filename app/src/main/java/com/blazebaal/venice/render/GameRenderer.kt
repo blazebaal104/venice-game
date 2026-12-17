@@ -1256,7 +1256,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val n = c.count[i]; if (n == 0) continue
             val hx = (c.box[i * 4 + 2] - c.box[i * 4]) * 0.5f + 1f; val hy = (c.box[i * 4 + 3] - c.box[i * 4 + 1]) * 0.5f + 1f
             val x = cx + c.box[i * 4] + hx - 1f; val y = cy + c.box[i * 4 + 1] + hy - 1f
-            if (!sphereVisible(x, y, 0f, sqrt(hx * hx + hy * hy + 16f))) continue
+            if (!boxVisible(x - hx, y - hy, -4f, x + hx, y + hy, 4f)) continue
             if (runCount > 0 && runFirst + runCount == c.first[i]) runCount += n
             else { if (runCount > 0) m.drawRange(runFirst, runCount); runFirst = c.first[i]; runCount = n }
         }
@@ -2646,8 +2646,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 show = dx * dx + dy * dy + dz * dz >= lodMin * lodMin
             }
             if (show) {
-                val hx = (x1 - x0) * 0.5f; val hy = (y1 - y0) * 0.5f; val hz = (z1 - z0) * 0.5f
-                show = sphereVisible(x0 + hx, y0 + hy, z0 + hz, sqrt(hx * hx + hy * hy + hz * hz) + 0.5f)
+                show = boxVisible(x0, y0, z0, x1, y1, z1)
             }
             if (!show) continue
             if (runCount > 0 && runFirst + runCount == c.first[i]) runCount += n
@@ -3397,6 +3396,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             planes[k * 4] = a / l; planes[k * 4 + 1] = b / l; planes[k * 4 + 2] = c / l; planes[k * 4 + 3] = d / l
         }
     }
+    // Reject only if even the box corner furthest inside a plane is outside it.
+    private fun boxVisible(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float): Boolean {
+        var i = 0
+        while (i < planes.size) {
+            val a = planes[i]; val b = planes[i + 1]; val c = planes[i + 2]
+            val x = if (a >= 0f) x1 else x0
+            val y = if (b >= 0f) y1 else y0
+            val z = if (c >= 0f) z1 else z0
+            if (a*x + b*y + c*z + planes[i + 3] < -0.5f) return false
+            i += 4
+        }
+        return true
+    }
+
     private fun sphereVisible(x: Float, y: Float, z: Float, r: Float): Boolean {
         for (k in 0 until 5) if (planes[k * 4] * x + planes[k * 4 + 1] * y + planes[k * 4 + 2] * z + planes[k * 4 + 3] < -r) return false
         return true

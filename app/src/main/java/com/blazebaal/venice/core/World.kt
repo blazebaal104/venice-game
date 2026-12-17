@@ -40,6 +40,37 @@ class WorldMap(val map: MapData) {
         return t.solidAt(x - t.ox, y - t.oy)
     }
 
+    /** Exact solid() sample coordinates, one synchronized tile lookup per horizontal span. */
+    fun sampleLand(dst: ByteArray, n: Int, ox: Float, oy: Float, cell: Float,
+                   i0: Int, i1: Int, j0: Int, j1: Int) {
+        for (j in j0 until j1) {
+            val y = oy + (j + 0.5f) * cell
+            val ty = floor((y - map.minY) / TILE_SIZE).toInt()
+            var last = Int.MIN_VALUE
+            var tileData: TileData? = null
+            for (i in i0 until i1) {
+                val x = ox + (i + 0.5f) * cell
+                val tx = floor((x - map.minX) / TILE_SIZE).toInt()
+                if (tx != last) { last = tx; tileData = tile(tx, ty) }
+                val t = tileData
+                dst[j * n + i] = if (t != null && t.solidAt(x - t.ox, y - t.oy) > 0.5f) -1 else 0
+            }
+        }
+    }
+
+    /** Move overlapping rows in place and sample only newly exposed strips at the new origin. */
+    fun moveLand(dst: ByteArray, n: Int, ox: Float, oy: Float, cell: Float, dx: Int, dy: Int) {
+        require(abs(dx) < n && abs(dy) < n)
+        val x0 = max(0, -dx); val x1 = min(n, n - dx)
+        val y0 = max(0, -dy); val y1 = min(n, n - dy)
+        for (k in y0 until y1) {
+            val j = if (dy < 0) y1 - 1 - (k - y0) else k
+            System.arraycopy(dst, (j + dy) * n + x0 + dx, dst, j * n + x0, x1 - x0)
+        }
+        if (dx != 0) sampleLand(dst, n, ox, oy, cell, if (dx > 0) x1 else 0, if (dx > 0) n else x0, y0, y1)
+        if (dy != 0) sampleLand(dst, n, ox, oy, cell, 0, n, if (dy > 0) y1 else 0, if (dy > 0) n else y0)
+    }
+
     /** 0..1 barena (marsh vegetation) coverage */
     fun marsh(x: Float, y: Float): Float {
         val t = tile(floor((x - map.minX) / TILE_SIZE).toInt(), floor((y - map.minY) / TILE_SIZE).toInt()) ?: return 0f
