@@ -13,7 +13,11 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+        // MapTiler satellite key (free account), set as the GitHub secret MAPTILER_KEY; empty = Esri fallback
+        buildConfigField("String", "MAPTILER_KEY", "\"${System.getenv("MAPTILER_KEY") ?: ""}\"")
     }
+
+    buildFeatures { buildConfig = true }
 
     // Fixed key committed to the repo so every build can be installed over the previous one.
     signingConfigs {
