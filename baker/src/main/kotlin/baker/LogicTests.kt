@@ -71,7 +71,9 @@ private fun Suite.define() {
         }
         val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), emptyList())
         var people = 0
-        for (seed in 1L..8L) {
+        val groups = listOf("nonna","famiglia","lavoro","turista_foto","coppia","studente","pellegrini","anziano")
+        for (id in groups) {
+            val seed = (1L..2048L).map { it * 7919L }.first { TaxiTalk.pick(12,java.util.Random(it)).id == id }
             val sh = TaxiShift(world, points, places, seed)
             sh.start(points[0].cx,points[0].cy,12,points[0])
             var x = 0f; var y = 0f; var h = 0f
@@ -91,10 +93,12 @@ private fun Suite.define() {
             repeat(700) { if (sh.phase != TaxiShift.Phase.RIDE) tick() }
             check(sh.auto == null && sh.moorTarget === sh.dropoff && sh.dropoff != null && announced == 1) { "destination not set" }
             check(sh.group.any { it.walking }) { "test missed early departure" }
+            if (id == "famiglia") check(sh.group.size == 2 && sh.pram.shown) { "family not loaded" }
             people += sh.group.size
             repeat(180) {
                 h += 0.035f; x += cos(h)*0.95f; y += sin(h)*0.95f
                 tick(19f)
+                if (sh.pram.shown) check(kotlin.math.hypot(sh.pram.x-x,sh.pram.y-y) < 2f) { "stroller detached" }
                 for (m in sh.group) check(m.aboard && kotlin.math.hypot(m.x-x,m.y-y) < 3.2f) { "left behind: $seed" }
             }
             for (m in sh.group) {

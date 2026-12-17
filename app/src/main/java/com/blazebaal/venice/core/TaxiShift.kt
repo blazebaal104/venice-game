@@ -5,7 +5,7 @@
 //              landing stages, found by tools/taxi) and shown as a beacon; the group stands there.
 //   MOOR_IN    within reach of the point the ORMEGGIA button appears; the boat is then taken to lie along the quay
 //              (a short eased move: it never ends up in the paving), and the ropes go on.
-//   BOARD      each person walks from the quay over the stern deck into the cabin and sits (paths in boat and world
+//   BOARD      each person walks from the quay through the cockpit into the cabin and sits (paths in boat and world
 //              frames); a pram goes in with its pusher. Then they say where to, and the navigator is set to it.
 //   RIDE       a rating starts at 5 stars and loses half stars for knocks (by how hard), for taking longer than the
 //              person allows (a late businesswoman allows little) and for wild turning at speed.
@@ -234,7 +234,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
      *  can mean a long detour by water. Check the actual beacon after fitting the quay. */
     fun firstPickup(bx: Float, by: Float, planner: RoutePlanner): CallPoint? {
         val nearby = points.filter { hypot(it.cx - bx, it.cy - by) <= 1510f }.toMutableList()
-        java.util.Collections.shuffle(nearby)
+        java.util.Collections.shuffle(nearby, rnd)
         // Vary calls within each neighbourhood, favour short approaches.
         nearby.sortBy { (hypot(it.cx - bx, it.cy - by) / 400f).toInt() }
         for (p in nearby) {
