@@ -328,17 +328,25 @@ object WestOverlay {
 
     // linear colours weighted like a real car park: mostly white/silver/grey/black, muted colour cars
     // QA4 desaturated (toy cars)
+    // lifted palette: the old near-black weighting read as dark slabs at night (Bhoom 2026-12-17)
     private val CAR_COLS = arrayOf(
-        floatArrayOf(0.40f,0.40f,0.39f), floatArrayOf(0.40f,0.40f,0.39f), floatArrayOf(0.27f,0.28f,0.29f),
-        floatArrayOf(0.27f,0.28f,0.29f), floatArrayOf(0.16f,0.17f,0.18f), floatArrayOf(0.030f,0.032f,0.038f),
-        floatArrayOf(0.085f,0.09f,0.10f), floatArrayOf(0.105f,0.038f,0.035f), floatArrayOf(0.038f,0.055f,0.090f),
-        floatArrayOf(0.042f,0.072f,0.082f), floatArrayOf(0.105f,0.068f,0.038f), floatArrayOf(0.050f,0.078f,0.052f))
+        floatArrayOf(0.47f,0.47f,0.46f), floatArrayOf(0.47f,0.47f,0.46f), floatArrayOf(0.34f,0.35f,0.36f),
+        floatArrayOf(0.34f,0.35f,0.36f), floatArrayOf(0.22f,0.23f,0.24f), floatArrayOf(0.075f,0.080f,0.095f),
+        floatArrayOf(0.14f,0.15f,0.16f), floatArrayOf(0.19f,0.070f,0.065f), floatArrayOf(0.075f,0.10f,0.16f),
+        floatArrayOf(0.080f,0.13f,0.15f), floatArrayOf(0.19f,0.12f,0.070f), floatArrayOf(0.095f,0.14f,0.095f))
     private fun car(g: MeshBuilder, x: Float, y: Float, rot: Float, seed: Int) {
         val c = CAR_COLS[(rnd(seed, 1) * CAR_COLS.size).toInt().coerceAtMost(CAR_COLS.size - 1)]
         g.color(0.05f, 0.05f, 0.05f, 0f); g.box(x, y, Z.GROUND + 0.06f, 2.2f, 0.95f, 0.06f, rot)          // shadow / tyres
         g.color(c[0], c[1], c[2], 0.55f); g.box(x, y, Z.GROUND + 0.42f, 2.15f, 0.88f, 0.30f, rot)          // body
-        g.color(0.006f, 0.014f, 0.026f, 0.85f); g.box(x - cos(rot) * 0.15f, y - sin(rot) * 0.15f, Z.GROUND + 0.92f, 1.05f, 0.78f, 0.24f, rot) // glasshouse
+        g.color(0.045f, 0.085f, 0.13f, 0.85f); g.box(x - cos(rot) * 0.15f, y - sin(rot) * 0.15f, Z.GROUND + 0.92f, 1.05f, 0.78f, 0.24f, rot) // glass band, blue-grey not black
         g.color(c[0], c[1], c[2], 0.55f); g.box(x - cos(rot) * 0.20f, y - sin(rot) * 0.20f, Z.GROUND + 1.18f, 0.95f, 0.74f, 0.045f, rot) // roof panel: cabin reads
+        // pale side trim + head/tail lights so the silhouette reads as a car after dark
+        g.color(0.55f, 0.56f, 0.55f, 0.4f)
+        for (sy in intArrayOf(-1, 1)) g.box(x - sin(rot) * sy * 0.90f, y + cos(rot) * sy * 0.90f, Z.GROUND + 0.62f, 1.9f, 0.025f, 0.05f, rot)
+        g.color(0.85f, 0.80f, 0.62f, 0.5f)
+        for (sy in intArrayOf(-1, 1)) g.box(x + cos(rot) * 2.16f - sin(rot) * sy * 0.58f, y + sin(rot) * 2.16f + cos(rot) * sy * 0.58f, Z.GROUND + 0.52f, 0.03f, 0.20f, 0.11f, rot)
+        g.color(0.55f, 0.06f, 0.05f, 0.5f)
+        for (sy in intArrayOf(-1, 1)) g.box(x - cos(rot) * 2.16f - sin(rot) * sy * 0.58f, y - sin(rot) * 2.16f + cos(rot) * sy * 0.58f, Z.GROUND + 0.58f, 0.03f, 0.20f, 0.10f, rot)
     }
     private fun bus(g: MeshBuilder, x: Float, y: Float, rot: Float, seed: Int) {
         val cols = arrayOf(floatArrayOf(0.40f,0.40f,0.39f), floatArrayOf(0.040f,0.065f,0.115f),
@@ -511,8 +519,9 @@ object WestOverlay {
         // hand clusters sat in parking rows / road forks and are removed (QA2)
         // ---- quay trees: Tronchetto south front and the Piazzale Roma planters
         val treeLines = arrayOf(
-            floatArrayOf(-2820f, 560f, -2380f, 350f), floatArrayOf(-2380f, 350f, -2050f, 480f),
-            floatArrayOf(-1820f, 545f, -1600f, 575f))
+            floatArrayOf(-2820f, 560f, -2380f, 350f), floatArrayOf(-2380f, 350f, -2050f, 480f))
+            // P.le Roma planter line removed: crowns intersected coach roofs and
+            // stood in the tram carriageway (QA 2026-12-17)
         for (tl in treeLines) {
             val len = hypot(tl[2] - tl[0], tl[3] - tl[1]); val n = (len / 14f).toInt()
             for (k in 0..n) {
@@ -522,14 +531,16 @@ object WestOverlay {
                 if (lx !in 1f..255f || ly !in 1f..255f || t.solidAt(lx, ly) < 0.6f || occupied(lx, ly) || inHeroLot(wx, wy)) continue
                 val seed = (wx * 3.1f + wy).toInt()
                 // quay plane tree: thicker trunk, forked limbs, wide multi-clump crown (not a lollipop)
-                veg.color(0.16f, 0.13f, 0.10f, 0f); veg.frustum(lx, ly, Z.GROUND, 0.24f, 0.15f, 3.4f, 7)
-                veg.frustum(lx, ly, Z.GROUND + 3.0f, 0.11f, 0.06f, 1.6f, 5, 0.45f, 0.2f)
-                veg.frustum(lx, ly, Z.GROUND + 3.0f, 0.11f, 0.06f, 1.6f, 5, -0.4f, -0.25f)
-                veg.mat(L.GRASS, 0.30f, 0.42f, 0.20f)
-                veg.blob(lx, ly, Z.GROUND + 5.2f, 2.7f + rnd(seed, 1) * 0.7f, 0.62f, seed)  // QA4 wide flat crown
-                veg.blob(lx + 1.5f, ly + 0.7f, Z.GROUND + 4.4f, 1.6f, 0.75f, seed + 1)
-                veg.blob(lx - 1.4f, ly - 0.6f, Z.GROUND + 4.6f, 1.5f, 0.75f, seed + 2)
-                veg.blob(lx + 0.3f, ly - 1.3f, Z.GROUND + 4.2f, 1.3f, 0.72f, seed + 3)
+                // lighter bark + olive crown, smaller: dark blobs on hairline
+                // trunks after dark (Bhoom 2026-12-17 bus-station photo)
+                veg.color(0.30f, 0.24f, 0.18f, 0f); veg.frustum(lx, ly, Z.GROUND, 0.34f, 0.20f, 3.4f, 7)
+                veg.frustum(lx, ly, Z.GROUND + 3.0f, 0.15f, 0.08f, 1.6f, 5, 0.45f, 0.2f)
+                veg.frustum(lx, ly, Z.GROUND + 3.0f, 0.15f, 0.08f, 1.6f, 5, -0.4f, -0.25f)
+                veg.mat(L.GRASS, 0.38f, 0.52f, 0.26f)
+                veg.blob(lx, ly, Z.GROUND + 5.2f, 2.3f + rnd(seed, 1) * 0.6f, 0.62f, seed)
+                veg.blob(lx + 1.3f, ly + 0.6f, Z.GROUND + 4.4f, 1.35f, 0.75f, seed + 1)
+                veg.blob(lx - 1.2f, ly - 0.5f, Z.GROUND + 4.6f, 1.3f, 0.75f, seed + 2)
+                veg.blob(lx + 0.3f, ly - 1.1f, Z.GROUND + 4.2f, 1.1f, 0.72f, seed + 3)
             }
         }
     }

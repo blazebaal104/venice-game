@@ -733,12 +733,15 @@ class CityMesher {
     /** Striped mooring pole (palina) in front of a palazzo's water door. */
     /** a plain timber mooring pole: weathered wood, green slime band at the waterline, dark top */
     private fun woodPole(x: Float, y: Float, seed: Int) {
+        // thicker, paler timber + a cream reflective band near the top: plain dark poles were
+        // invisible at night and boats hit them unseen (Bhoom 2026-12-17)
         val z0 = Z.WALL_BOTTOM; val top = 3.2f + rnd(seed, 1) * 1.4f
-        val r = 0.11f + rnd(seed, 2) * 0.04f
-        det.color(0.16f, 0.19f, 0.11f, 0.35f); det.frustum(x, y, z0, r, r * 0.98f, 0.55f - z0, 7)
-        val w = 0.26f + rnd(seed, 3) * 0.1f
-        det.color(w, w * 0.8f, w * 0.6f, 0.05f); det.frustum(x, y, 0.55f, r * 0.98f, r * 0.85f, top - 0.55f, 7)
-        det.color(0.12f, 0.10f, 0.08f, 0.05f); det.frustum(x, y, top, r * 0.85f, r * 0.4f, 0.12f, 7, capTop = true)
+        val r = 0.15f + rnd(seed, 2) * 0.04f
+        det.color(0.20f, 0.24f, 0.15f, 0.35f); det.frustum(x, y, z0, r, r * 0.98f, 0.55f - z0, 7)
+        val w = 0.40f + rnd(seed, 3) * 0.12f
+        det.color(w, w * 0.82f, w * 0.62f, 0.05f); det.frustum(x, y, 0.55f, r * 0.98f, r * 0.85f, top - 0.55f, 7)
+        det.color(0.88f, 0.86f, 0.78f, 0.35f); det.frustum(x, y, top - 0.62f, r * 0.92f, r * 0.88f, 0.34f, 7)  // pale band
+        det.color(0.55f, 0.48f, 0.38f, 0.05f); det.frustum(x, y, top, r * 0.85f, r * 0.4f, 0.12f, 7, capTop = true)
     }
 
     private fun palina(x: Float, y: Float, col: FloatArray) {
@@ -1357,6 +1360,7 @@ class CityMesher {
     private fun treeKind(wx: Float, wy: Float, s: Int): Int = when {
         Places.inside(Places.santElena, wx, wy) -> if (rnd(s, 9) < 0.85f) 1 else 0     // umbrella pines
         Places.inside(Places.giardini, wx, wy) || Places.inside(Places.napoleonici, wx, wy) -> if (rnd(s, 9) < 0.12f) 1 else 0
+        WestOverlay.inWest(wx, wy) -> 3   // Tronchetto/port: small quay plane trees, not park blobs (Bhoom)
         else -> if (rnd(s, 9) < 0.3f) 2 else 0
     }
 
@@ -1435,7 +1439,7 @@ class CityMesher {
                     gen.frustum(tx, ty, tz, 0.16f, 0.08f, h * 0.14f, 5, cos(a) * crown * 0.35f / (h * 0.14f), sin(a) * crown * 0.35f / (h * 0.14f))
                 }
                 val c = floatArrayOf(0.13f, 0.21f, 0.09f)
-                gen.mat(L.GRASS, c[0] * 1.5f, c[1] * 1.4f, c[2] * 1.5f)
+                gen.mat(L.GRASS, c[0] * 3.4f, c[1] * 3.0f, c[2] * 3.2f)
                 gen.blob(tx, ty, gz + h * 0.93f, crown * 0.55f, 0.42f, s)
                 val nb = 6 + (r(5) * 3).toInt()
                 for (k in 0 until nb) {
@@ -1450,10 +1454,25 @@ class CityMesher {
                 gen.frustum(x, y, gz, 0.17f, 0.11f, h * 0.52f, 6)
                 for (k in 0 until 3) { val a = r(10 + k) * 6.283f; gen.frustum(x, y, gz + h * 0.46f, 0.08f, 0.045f, h * 0.24f, 5, cos(a) * 0.65f, sin(a) * 0.65f) }
                 val c = Palette.LEAF[(r(2) * 3).toInt().coerceAtMost(2)]
-                gen.mat(L.GRASS, c[0] * 1.45f, c[1] * 1.35f, c[2] * 1.45f)
-                gen.blob(x, y, gz + h * 0.74f, 1.55f + r(3) * 0.6f, 0.72f, s)   // QA4 wide flat crown, not a lollipop ball
+                gen.mat(L.GRASS, c[0] * 3.3f, c[1] * 2.95f, c[2] * 3.1f)
+                gen.blob(x, y, gz + h * 0.74f, 1.15f + r(3) * 0.45f, 0.72f, s)   // QA4 wide flat crown, not a lollipop ball
                 gen.blob(x + 0.95f, y + 0.45f, gz + h * 0.63f, 1.05f, 0.70f, s + 1)
                 gen.blob(x - 0.9f, y - 0.4f, gz + h * 0.66f, 0.95f, 0.70f, s + 2)
+            }
+            3 -> {
+                // west quay plane tree (QA-246: still a lollipop): short thick trunk,
+                // three visible forked limbs, wide irregular flattened olive crown of
+                // offset clumps at varied heights, smaller overall
+                gen.color(0.40f, 0.34f, 0.26f, 0f); gen.frustum(x, y, gz, 0.42f, 0.26f, 2.5f, 7)
+                gen.frustum(x, y, gz + 2.2f, 0.20f, 0.10f, 1.7f, 5, 0.75f, 0.30f)
+                gen.frustum(x, y, gz + 2.2f, 0.20f, 0.10f, 1.7f, 5, -0.70f, -0.40f)
+                gen.frustum(x, y, gz + 2.3f, 0.17f, 0.09f, 1.5f, 5, 0.10f, -0.85f)
+                gen.mat(L.GRASS, 0.40f, 0.54f, 0.27f)
+                gen.blob(x, y, gz + 4.5f, 1.95f + r(1) * 0.5f, 0.48f, s)
+                gen.blob(x + 1.75f, y + 0.7f, gz + 3.9f, 1.30f, 0.55f, s + 1)
+                gen.blob(x - 1.65f, y - 0.8f, gz + 4.15f, 1.25f, 0.55f, s + 2)
+                gen.blob(x + 0.4f, y - 1.55f, gz + 3.7f, 1.10f, 0.52f, s + 3)
+                gen.blob(x - 0.5f, y + 1.35f, gz + 4.8f, 1.05f, 0.50f, s + 4)
             }
             else -> {
                 // broad-leaved park tree (plane, lime, horse chestnut): trunk, a fork, a full rounded crown of clumps
@@ -1462,8 +1481,8 @@ class CityMesher {
                 gen.frustum(x, y, gz, 0.3f, 0.2f, h * 0.45f, 7)
                 for (k in 0 until 2) { val a = r(10 + k) * 6.283f; gen.frustum(x, y, gz + h * 0.42f, 0.16f, 0.09f, h * 0.25f, 5, cos(a) * 0.5f, sin(a) * 0.5f) }
                 val c = Palette.LEAF[(r(2) * 3).toInt().coerceAtMost(2)]
-                val crown = 2.6f + r(4) * 1.6f
-                gen.mat(L.GRASS, c[0] * 1.55f, c[1] * 1.45f, c[2] * 1.5f)
+                val crown = 1.55f + r(4) * 0.9f
+                gen.mat(L.GRASS, c[0] * 3.5f, c[1] * 3.1f, c[2] * 3.3f)
                 gen.blob(x, y, gz + h * 0.74f, crown * 1.12f, 0.70f, s)
                 for (k in 0 until 5) {
                     val a = k * 1.257f + r(20 + k) * 0.5f; val d = crown * 0.6f
@@ -1512,15 +1531,20 @@ class CityMesher {
                 if (t.solidAt(p.x, p.y) > 0.25f) return
                 // three tarred oak piles leaning together, lashed at the top
                 val lean = 0.06f
-                val baseR = 0.35f
+                val baseR = 0.38f
                 gen.color(Palette.WOOD_POLE)
                 for (k in 0 until 3) {
                     val a = dir + k * 2.094f
                     val bx = p.x + cos(a) * baseR; val by = p.y + sin(a) * baseR
-                    gen.frustum(bx, by, Z.WALL_BOTTOM, 0.17f, 0.14f, 3.6f - Z.WALL_BOTTOM, 7, -cos(a) * lean, -sin(a) * lean)
+                    gen.frustum(bx, by, Z.WALL_BOTTOM, 0.21f, 0.17f, 3.6f - Z.WALL_BOTTOM, 7, -cos(a) * lean, -sin(a) * lean)
                 }
-                gen.color(0.12f, 0.12f, 0.12f, 0.1f)
-                gen.frustum(p.x, p.y, 2.75f, 0.40f, 0.36f, 0.25f, 8, capTop = false)
+                // pale reflective band + lighter lashing: bricole were pitch black at night (Bhoom)
+                gen.color(0.88f, 0.86f, 0.78f, 0.35f)
+                gen.frustum(p.x, p.y, 2.28f, 0.46f, 0.43f, 0.36f, 8, capTop = false)
+                gen.color(0.38f, 0.34f, 0.28f, 0.1f)
+                gen.frustum(p.x, p.y, 2.75f, 0.42f, 0.38f, 0.25f, 8, capTop = false)
+                gen.color(0.72f, 0.68f, 0.60f, 0.2f)
+                gen.frustum(p.x, p.y, 3.45f, 0.30f, 0.12f, 0.18f, 8, capTop = true)  // pale cap
                 gen.color(0.20f, 0.30f, 0.22f, 0f) // algae ring at the waterline
                 gen.frustum(p.x, p.y, -0.05f, 0.58f, 0.56f, 0.35f, 8, capTop = false)
             }

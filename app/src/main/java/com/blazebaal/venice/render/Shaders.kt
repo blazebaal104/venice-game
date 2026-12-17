@@ -227,7 +227,7 @@ void main() {
             highp float u = vUv.x; float rel = vUv.y - 1.1;
             float floorH = max(vS.y, 2.6);
             vec3 cladC = vec3(0.78, 0.79, 0.78);
-            if (variant == 1) cladC = vec3(0.82, 0.76, 0.66); else if (variant == 2) cladC = vec3(0.62, 0.68, 0.62);
+            if (variant == 1) cladC = vec3(0.82, 0.76, 0.66); else if (variant == 2) cladC = vec3(0.66, 0.71, 0.69);  // sage-grey, not yellow-green (Bhoom hollow box)
             else if (variant == 3) cladC = vec3(0.54, 0.40, 0.34); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
             else if (variant == 5) cladC = vec3(0.62, 0.36, 0.28); else if (variant == 6) cladC = vec3(0.76, 0.72, 0.66);
             alb = lin(cladC) * (0.96 + 0.04 * sin(u * 7.85));       // 0.8 m cladding ribs, as the full shader
@@ -245,8 +245,11 @@ void main() {
             }
             float lu = u - bayC;
             float band = 0.0;
-            if (ind == 1) band = step(5.4, rel) * step(rel, 7.2);
-            else if (ind == 2) band = max(step(4.6, rel) * step(rel, 6.6), step(8.2, rel) * step(rel, 10.2));
+            // punched windows with piers between, not a continuous glowing strip (Bhoom 2026-12-17):
+            // 3 m cells, 1.9 m glass; warehouses also get a low office row so low sheds are not blank
+            float cell = step(abs(fract(u / 3.0) - 0.5) * 3.0, 0.95);
+            if (ind == 1) band = cell * max(max(step(5.6, rel) * step(rel, 6.9), step(7.55, rel) * step(rel, 8.6)), step(2.45, rel) * step(rel, 3.65));
+            else if (ind == 2) band = cell * max(step(4.8, rel) * step(rel, 6.4), step(8.4, rel) * step(rel, 10.0));
             else if (variant == 6) { float fz = mod(rel, floorH);   // Ferrovia: punched windows in stone piers
                 band = step(0.95, fz) * step(fz, 2.55) * step(0.4, rel) * step(abs(fract(u / 3.6) - 0.5) * 3.6, 0.62); }
             else if (ind == 3 && variant == 5) { float fz = mod(rel, floorH);
@@ -257,8 +260,9 @@ void main() {
             if (band > 0.5) {
                 float mull = step(abs(fract(u / 3.0) - 0.5) * 3.0, 0.06);
                 alb = mix(lin(vec3(0.10, 0.15, 0.20)) + uSkyZenith * 0.25, lin(vec3(0.18, 0.20, 0.22)), mull);
-                if (uWinLit > 0.001 && hash11(floor(u / 3.0) * 3.7 + floor(rel / floorH) * 9.1 + seed * 41.0 + uNightSeed) < uWinLit * 0.8)
-                    emit = vec3(1.0, 0.66, 0.34) * 1.2 * (1.0 - mull);
+                float litK = ind == 1 ? 0.30 : (ind == 2 ? 0.55 : 1.15);   // warehouses mostly dark at night
+                if (uWinLit > 0.001 && hash11(floor(u / 3.0) * 3.7 + floor(rel / floorH) * 9.1 + seed * 41.0 + uNightSeed) < uWinLit * litK)
+                    emit = vec3(1.0, 0.66, 0.34) * (ind == 1 ? 0.42 : (ind == 2 ? 0.62 : 0.95)) * (1.0 - mull);
             }
             // roller doors / glazed entrance in their bays: they no longer vanish beyond the LOD split
             {
@@ -278,14 +282,26 @@ void main() {
                     alb = mix(alb, mix(lin(vec3(0.10, 0.15, 0.20)) + uSkyZenith * 0.25, lin(vec3(0.18, 0.20, 0.22)), mull2), door);
                 }
             }
+            if (ind == 1 || ind == 2) {
+                // bay pilasters + a muted signage fascia under the strip windows
+                alb = mix(alb, lin(vec3(0.42, 0.43, 0.42)), step(bayW * 0.5 - 0.28, abs(lu)) * step(0.9, rel));
+                float fascia = ind == 1 ? step(abs(rel - 5.08), 0.26) : step(abs(rel - 4.35), 0.24);
+                alb = mix(alb, lin(variant % 2 == 0 ? vec3(0.15, 0.27, 0.30) : vec3(0.40, 0.16, 0.12)), fascia);
+                if (gKind == 4 && rel < 2.6) {   // personnel door in blank/water-front bays: no hollow boxes
+                    float door = step(abs(lu + bayW * 0.22), 0.58) * step(0.02, rel);
+                    alb = mix(alb, lin(vec3(0.20, 0.27, 0.32)), door);
+                    alb = mix(alb, lin(vec3(0.55, 0.56, 0.54)), step(abs(lu + bayW * 0.22), 0.72) * step(2.6, rel) * step(rel, 2.78));
+                }
+            }
             if (ind == 4) {
                 float fz = mod(rel, floorH);
-                alb = mix(lin(vec3(0.26, 0.27, 0.29)), lin(vec3(0.50, 0.49, 0.46)), step(fz, 0.58));
+                alb = mix(lin(vec3(0.38, 0.39, 0.41)), lin(vec3(0.56, 0.55, 0.52)), step(fz, 0.58));
                 float car = step(0.62, fz) * step(fz, 1.90) * step(hash11(floor(u / 5.2) * 7.3 + floor(rel / floorH) * 13.7 + seed * 31.0), 0.85)
                           * step(abs(fract(u / 5.2) - 0.5) * 5.2, 1.05);
                 alb = mix(alb, lin(vec3(0.46, 0.48, 0.52)) * (0.60 + 0.8 * hash11(floor(u / 5.2) + seed)), car * step(0.58, fz));
                 alb = mix(alb, lin(vec3(0.60, 0.61, 0.62)), step(abs(fz - 1.55), 0.06) * step(0.58, fz));
-                alb = mix(alb, lin(vec3(0.50, 0.49, 0.46)), step(abs(fract(u / 8.0) - 0.5) * 8.0, 0.35));
+                alb = mix(alb, lin(vec3(0.56, 0.55, 0.52)), step(abs(fract(u / 8.0) - 0.5) * 8.0, 0.35));
+                if (uWinLit > 0.001) emit = vec3(0.95, 0.82, 0.60) * 0.55 * step(abs(fz - (floorH - 0.28)), 0.07);
             }
             if (ind == 3 && variant == 5 && band < 0.5) alb = lin(vec3(0.58, 0.34, 0.26));
             if (variant == 6 && band < 0.5) {   // Ferrovia low: travertine panels, brick piers, arcade, signage
@@ -367,7 +383,7 @@ void main() {
                 else if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (ifl == 0 ? uShopLit * (shop ? 1.2 : 0.5) : uWinLit)) {
                     float tint = hash11(wid * 2.9);
                     vec3 lamp = tint > 0.8 ? vec3(0.95, 0.88, 0.75) : (tint > 0.35 ? vec3(1.0, 0.68, 0.36) : vec3(1.0, 0.58, 0.28));
-                    emit = lamp * (shop ? 2.6 : (ifl == 0 ? 0.9 : 1.55)) * (0.7 + 0.6 * hash11(wid * 8.1));
+                    emit = lamp * (shop ? 1.55 : (ifl == 0 ? 0.9 : 1.55)) * (0.7 + 0.6 * hash11(wid * 8.1));
                     if (!shop && hash11(wid * 1.7) > 0.55) emit *= 0.75;                  // through the curtains
                 }
                 ao = 0.8;
@@ -846,7 +862,7 @@ void main() {
             // No shutters, no balconies: cladding ribs, strip windows, roller doors, open decks.
             float groundH = max(vS.x, 2.5), floorH = max(vS.y, 2.6);
             vec3 cladC = vec3(0.78, 0.79, 0.78);
-            if (variant == 1) cladC = vec3(0.82, 0.76, 0.66); else if (variant == 2) cladC = vec3(0.62, 0.68, 0.62);
+            if (variant == 1) cladC = vec3(0.82, 0.76, 0.66); else if (variant == 2) cladC = vec3(0.66, 0.71, 0.69);  // sage-grey, not yellow-green (Bhoom hollow box)
             else if (variant == 3) cladC = vec3(0.54, 0.40, 0.34); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
             else if (variant == 5) cladC = vec3(0.62, 0.36, 0.28); else if (variant == 6) cladC = vec3(0.76, 0.72, 0.66);
             vec3 base = lin(cladC * (0.92 + 0.14 * hash11(seed * 13.7)));
@@ -865,9 +881,14 @@ void main() {
             float gx = clamp(1.0 - dot(n, vdir), 0.0, 1.0); float fres = 0.10 + 0.90 * gx * gx * gx * gx;
             // strip-window bands: warehouse/terminal high bands, slab every floor, station curtain
             float band = 0.0;
-            if (ind == 1) band = step(5.4, rel) * step(rel, 7.2);          // high strip over the big doors
-            else if (ind == 2) band = max(step(groundH, rel) * step(rel, groundH + 2.0),
-                                           step(groundH + floorH, rel) * step(rel, groundH + floorH + 2.0));
+            // punched windows with cladding piers between, not a continuous glowing strip
+            // (Bhoom 2026-12-17): 3 m cells, 1.9 m glass; warehouses get a low office row too,
+            // so a low shed on the water is never a blank hollow box
+            float cell = step(abs(fract(u / 3.0) - 0.5) * 3.0, 0.95);
+            if (ind == 1) band = cell * max(max(step(5.6, rel) * step(rel, 6.9), step(7.55, rel) * step(rel, 8.6)),
+                                           step(2.45, rel) * step(rel, 3.65) * step(3.35, abs(lu)));  // low row flanks the roller door
+            else if (ind == 2) band = cell * max(step(groundH + 0.2, rel) * step(rel, groundH + 1.8),
+                                           step(groundH + floorH + 0.2, rel) * step(rel, groundH + floorH + 1.8));
             else if (variant == 6) { float fz = mod(rel, floorH);   // Ferrovia: punched windows, stone piers between
                 band = step(0.95, fz) * step(fz, 2.55) * step(0.4, rel) * step(abs(lu), 0.62); }
             else if (ind == 3 && variant == 5) { float fz = mod(rel, floorH);   // Questura: punched windows, brick piers between
@@ -880,10 +901,11 @@ void main() {
             if (ind == 5) mull = max(step(abs(fract(u / 2.4) - 0.5) * 2.4, 0.06),
                                      step(abs(fract(rel / 2.4) - 0.5) * 2.4, 0.05));
             if (band > 0.5 && bayKind != 2) {
-                float lit = step(hash11(floor(u / 3.0) * 3.7 + floor(rel / floorH) * 9.1 + seed * 41.0 + uNightSeed), uWinLit * 0.8);
+                float litK = ind == 1 ? 0.30 : (ind == 2 ? 0.55 : 0.8);   // warehouses mostly dark at night
+                float lit = step(hash11(floor(u / 3.0) * 3.7 + floor(rel / floorH) * 9.1 + seed * 41.0 + uNightSeed), uWinLit * litK);
                 vec3 glass = lin(vec3(0.07, 0.10, 0.13)) + env * fres * 0.85
                     + uSunCol * pow(max(dot(reflect(-uSunDir, n), vdir), 0.0), 300.0) * sunShadow(vW, n) * 3.0
-                    + vec3(1.0, 0.66, 0.34) * lit * 1.5;
+                    + vec3(1.0, 0.66, 0.34) * lit * (ind == 1 ? 0.55 : (ind == 2 ? 0.85 : 1.5));
                 alb = mix(glass, lin(vec3(0.16, 0.18, 0.20)), mull); rough = 0.12; f0 = 0.06;
                 o = vec4(fog(glass * (1.0 - mull) + alb * mull, vW), 1.0); return;
             }
@@ -928,10 +950,18 @@ void main() {
                 alb = mix(alb, mix(glass, lin(vec3(0.18, 0.20, 0.22)), mull2), door);
                 rough = door > 0.5 ? 0.12 : rough;
             }
-            if (ind == 2) {
-                // terminal signage stripe
-                vec3 stripe = variant % 2 == 0 ? lin(vec3(0.16, 0.26, 0.28)) : lin(vec3(0.20, 0.24, 0.30));   // QA3 neutral terminals
-                alb = mix(alb, stripe, step(abs(rel - (groundH + 2.05)), 0.30));
+            if (ind == 1 || ind == 2) {
+                // bay pilasters + muted signage fascia; personnel door in blank/water-front bays
+                alb = mix(alb, conc.rgb * 0.92, step(bayW * 0.5 - 0.28, abs(lu)) * step(0.9, rel));
+                float fascia = ind == 1 ? step(abs(rel - 5.08), 0.26) : step(abs(rel - (groundH - 0.25)), 0.24);
+                alb = mix(alb, lin(variant % 2 == 0 ? vec3(0.15, 0.27, 0.30) : vec3(0.40, 0.16, 0.12)), fascia);
+                if (gKind == 4 && rel < 2.6) {
+                    float door = step(abs(lu + bayW * 0.22), 0.58) * step(0.02, rel);
+                    vec3 dg = lin(vec3(0.16, 0.22, 0.27)) + env * fres * 0.6
+                        + vec3(1.0, 0.68, 0.36) * step(hash11(seed * 43.0 + bayC + uNightSeed), uShopLit * 0.5) * 0.7 * step(1.7, rel);
+                    alb = mix(alb, dg, door); rough = door > 0.5 ? 0.2 : rough;
+                    alb = mix(alb, conc.rgb, step(abs(lu + bayW * 0.22), 0.72) * step(2.6, rel) * step(rel, 2.78));  // lintel
+                }
             }
             if (variant == 6) {
                 // Ferrovia station-side: travertine panel field, brick bay piers, cream string
@@ -1096,7 +1126,7 @@ void main() {
                         float tint = hash11(wid * 2.9);
                         vec3 lamp = tint > 0.8 ? vec3(0.95, 0.88, 0.75) : (tint > 0.35 ? vec3(1.0, 0.68, 0.36) : vec3(1.0, 0.58, 0.28));
                         float pool = 0.55 + 0.45 * smoothstep(-0.2, 0.9, q.y - (y1 - y0) * 0.35) * (1.0 - 0.5 * abs(lx) / max(hw, 0.1));
-                        vec3 emit = lamp * (shop ? 3.2 : 1.9) * pool * (0.7 + 0.6 * hash11(wid * 8.1));
+                        vec3 emit = lamp * (shop ? 1.9 : 1.9) * pool * (0.7 + 0.6 * hash11(wid * 8.1));
                         if (!shop && hash11(wid * 1.7) > 0.55) emit *= 0.75;           // through the curtains
                         glass += emit * (1.0 - mull) * (grille ? 0.55 : 1.0);
                     }
