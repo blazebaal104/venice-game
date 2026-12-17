@@ -1353,7 +1353,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // Settings > credits, not drawn on the map
         if (Settings.mapSatellite) {
             ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK)
-            ink.label(MapLayer.SATELLITE_ATTRIBUTION, W - m, H - m - 68 * dp, 9f, Color.argb(220, 255, 255, 255), Paint.Align.RIGHT)
+            ink.label("© Esri, Maxar", W - m, H - m - 68 * dp, 7f, Color.argb(150, 255, 255, 255), Paint.Align.RIGHT)
             ink.text.clearShadowLayer()
         }
         // scale bar

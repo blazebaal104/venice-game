@@ -694,12 +694,12 @@ object MapLayer {
     private object Satellite {
         private val cache = object : LinkedHashMap<Long, Bitmap>(64, 0.75f, true) {
             override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>): Boolean {
-                if (size > 160) { e.value.recycle(); return true }; return false
+                if (size > 320) { e.value.recycle(); return true }; return false
             }
         }
         private val busy = HashSet<Long>()
         private val failedAt = HashMap<Long, Long>()
-        private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r, "map-satellite").apply { isDaemon = true } }
+        private val pool = Executors.newFixedThreadPool(8) { r -> Thread(r, "map-satellite").apply { isDaemon = true } }
 
         fun clear() { synchronized(cache) { for (b in cache.values) b.recycle(); cache.clear() } }
 
@@ -708,11 +708,14 @@ object MapLayer {
 
         /** Sharpest zoom whose tile count for this view stays loadable: a wide view asks for a
          *  coarser level instead of giving up (the old caps left the map empty at 500 m scale). */
+        /** The view rect comes with a 1.45x pan margin; satellite only needs the screen plus a little. */
+        private fun tight(v: Float, lo: Float, hi: Float) = (lo + hi) / 2f + (v - (lo + hi) / 2f) * 0.78f
+
         private fun fitZoom(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float): Int {
             var z = zoomFor(pxPerM)
             while (z > 11) {
-                val r = tileRange(x0, y0, x1, y1, z)
-                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) <= 60) break
+                val r = tileRange(tight(x0, x0, x1), tight(y0, y0, y1), tight(x1, x0, x1), tight(y1, y0, y1), z)
+                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) <= 150) break
                 z--
             }
             return z
@@ -791,15 +794,15 @@ object MapLayer {
         fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
             val z = fitZoom(x0, y0, x1, y1, pxPerM)
             for (zz in intArrayOf(maxOf(11, z - 2), z)) {
-                val r = tileRange(x0, y0, x1, y1, zz)
-                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 64) continue
+                val r = tileRange(tight(x0, x0, x1), tight(y0, y0, y1), tight(x1, x0, x1), tight(y1, y0, y1), zz)
+                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 170) continue
                 for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) fetch(zz, tx, ty, done)
             }
         }
 
         fun draw(ink: Ink, x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float) {
             val z = fitZoom(x0, y0, x1, y1, pxPerM)
-            val r = tileRange(x0, y0, x1, y1, z)
+            val r = tileRange(tight(x0, x0, x1), tight(y0, y0, y1), tight(x1, x0, x1), tight(y1, y0, y1), z)
             val dst = RectF(); val src = Rect()
             for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) {
                 val tr = tileRect(z, tx, ty)
