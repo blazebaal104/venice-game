@@ -464,7 +464,7 @@ void main() {
     bool west = uMarshPass < 0.5 && c > 3.5 && !(c > 5.5 && c < 6.5);
     float layer = uMarshPass > 0.5 ? 29.0 : (c > 1.5 && c < 2.5 ? 29.0 : (west ? 5.0 : (c > 2.5 ? 30.0 : 22.0)));
     vec3 tint = uMarshPass > 0.5 ? vec3(0.62, 0.58, 0.40)
-        : (c > 3.5 && c < 4.5 ? vec3(0.096, 0.096, 0.102) : (c > 4.5 && c < 5.5 ? vec3(0.198, 0.190, 0.172)
+        : (c > 3.5 && c < 4.5 ? vec3(0.096, 0.096, 0.102) : (c > 4.5 && c < 5.5 ? vec3(0.145, 0.140, 0.128)
         : (c > 5.5 && c < 6.5 ? vec3(0.30, 0.29, 0.27) : (c > 6.5 ? vec3(0.112, 0.112, 0.116) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
     vec4 a = texture(uAlb, vec3(vW.xy / (west ? 5.0 : 2.6), layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
@@ -472,7 +472,7 @@ void main() {
         alb *= 0.94 + 0.12 * a.r;                                        // grain weathering, no slab checker
         if (c > 4.5 && c < 5.5) {                                       // concrete joints: 12 m, barely there
             vec2 j = abs(fract(vW.xy / 12.0) - 0.5) * 12.0;
-            alb *= 1.0 - 0.10 * smoothstep(0.09, 0.03, min(j.x, j.y));
+            alb *= 1.0 - 0.05 * smoothstep(0.09, 0.03, min(j.x, j.y));
         }
     }
     if (c > 5.5 && c < 6.5) {   // ballast: pale crushed stone with speckle (QA4: was black slab)
@@ -1184,9 +1184,10 @@ void main() {
             albAsphalt *= 1.0 - 0.16 * seam;                                // tar seams, faint
             vec3 albParking = lin(vec3(0.370, 0.370, 0.375)) * grain.rgb * weather * (0.94 + 0.12 * speck);
             albParking *= 1.06 - 0.18 * smoothstep(0.55, 0.8, fbm(q * 0.11 + 4.0));   // oil stains
-            vec3 albConcrete = lin(vec3(0.480, 0.470, 0.445)) * grain.rgb * (0.92 + 0.16 * fbm(q * 0.03)) * (0.95 + 0.10 * speck);
-            vec2 j = abs(fract(q / 12.0) - 0.5) * 12.0;                     // expansion joints, 12 m slabs
-            albConcrete *= 1.0 - 0.11 * smoothstep(0.09, 0.03, min(j.x, j.y));
+            vec3 albConcrete = lin(vec3(0.405, 0.395, 0.365)) * grain.rgb * (0.84 + 0.30 * fbm(q * 0.03)) * (0.90 + 0.20 * fbm(q * 0.13 + 7.0)) * (0.95 + 0.10 * speck); // QA: mid warm concrete, not pale square slabs
+            vec2 jq = q + vec2(fbm(q * 0.02 + 3.0), fbm(q * 0.02 + 11.0)) * 3.0; // warped joints: no perfect square grid
+            vec2 j = abs(fract(jq / 12.0) - 0.5) * 12.0;
+            albConcrete *= 1.0 - 0.05 * smoothstep(0.09, 0.03, min(j.x, j.y));
             albConcrete *= 1.0 - 0.16 * smoothstep(0.6, 0.85, fbm(q * 0.07 + 9.0));   // tyre-polished stains
             vec3 tnB; vec4 bal = matSample(q / 3.0, 30.0, lin(vec3(0.52, 0.50, 0.47)), tnB);
             vec3 albBallast = bal.rgb * (0.62 + 0.68 * hash21(floor(q * 5.5))) * (0.8 + 0.4 * fbm(q * 0.2));

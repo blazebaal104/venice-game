@@ -893,29 +893,31 @@ def people_mover(w, s0, s1, stations=(), vehicle_s=None):
     # ribbon on the pavement): steel grating deck hung from the guideway edge girders on
     # diagonal hangers, open railings both sides, cross beams underneath.
     walk_z = mover_z(0) - 2.75   # deck top 4.85, underside 4.67: clear of a boat's cabin
-    w.deck(seg, 2.7, walk_z, 0.18, top_mat=lambda: w.col(0.10, 0.11, 0.12, 0.35),
-           side_mat=lambda: w.steel_dark(), step=13.0)
-    for off in (-1.28, 1.28):   # grating edge beams + pale nosing line so the layer reads at distance
-        w.deck(offset(seg, off), 0.16, walk_z + 0.10, 0.30, top_mat=lambda: w.steel(), step=13.0)
+    # QA: 3.3 m wide with chunky pale edge beams -- at 2.7 m dark steel the lower deck
+    # vanished against the guideway shadow in boat-level renders (single-deck read).
+    w.deck(seg, 3.3, walk_z, 0.22, top_mat=lambda: w.col(0.16, 0.17, 0.18, 0.35),
+           side_mat=lambda: w.steel(), step=13.0)
+    for off in (-1.58, 1.58):   # grating edge beams + pale nosing line so the layer reads at distance
+        w.deck(offset(seg, off), 0.24, walk_z + 0.12, 0.42, top_mat=lambda: w.col(0.42, 0.44, 0.45, 0.4), step=13.0)
     w.steel()
-    for off in (-1.32, 1.32):   # railing top + mid rails (open, not a solid parapet)
-        w.strip(seg, off, 0.07, walk_z + 1.08, step=13.0)
-        w.strip(seg, off, 0.05, walk_z + 0.58, step=13.0)
+    for off in (-1.62, 1.62):   # railing top + mid rails (open, not a solid parapet)
+        w.strip(seg, off, 0.09, walk_z + 1.08, step=13.0)
+        w.strip(seg, off, 0.06, walk_z + 0.58, step=13.0)
     s = math.ceil(s0 / 12.0) * 12.0
     while s < s1:
         p, t, n = at_s(MOVER, s); rot = math.atan2(t[1], t[0])
         # cross beam under the walkway, protruding past both edges
         w.steel_dark()
-        w.beam((p[0] - n[0] * 1.55, p[1] - n[1] * 1.55, walk_z - 0.28),
-               (p[0] + n[0] * 1.55, p[1] + n[1] * 1.55, walk_z - 0.28), 0.22, 0.24)
+        w.beam((p[0] - n[0] * 1.85, p[1] - n[1] * 1.85, walk_z - 0.30),
+               (p[0] + n[0] * 1.85, p[1] + n[1] * 1.85, walk_z - 0.30), 0.26, 0.28)
         for side in (-1, 1):
             # diagonal hanger: guideway edge girder -> walkway edge
             w.steel()
             w.beam((p[0] + n[0] * 2.30 * side, p[1] + n[1] * 2.30 * side, mover_z(0) - 1.15),
-                   (p[0] + n[0] * 1.30 * side, p[1] + n[1] * 1.30 * side, walk_z + 0.05), 0.11, 0.11)
+                   (p[0] + n[0] * 1.58 * side, p[1] + n[1] * 1.58 * side, walk_z + 0.05), 0.14, 0.14)
             if not w.lod:   # railing posts
-                px, py = p[0] + n[0] * 1.32 * side, p[1] + n[1] * 1.32 * side
-                w.steel_dark(); w.box(px, py, walk_z + 0.54, 0.045, 0.045, 0.54, rot)
+                px, py = p[0] + n[0] * 1.62 * side, p[1] + n[1] * 1.62 * side
+                w.steel_dark(); w.box(px, py, walk_z + 0.54, 0.06, 0.06, 0.54, rot)
         s += 12.0 if not w.lod else 24.0
     s = math.ceil(s0 / 36.0) * 36.0
     while s < s1:
