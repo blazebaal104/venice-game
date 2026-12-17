@@ -47,6 +47,72 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("taxi first call is within 1500 m by water, with no distant fallback") {
+        val points = CallPoint.parse(File(assets, "taxi_points.txt").readLines())
+            .filter { it.kind == 0 && CallPoint.usable(it, world) }
+        val start = water(SPAWN_X, SPAWN_Y, 5f)
+        val planner = RoutePlanner(world)
+        val sh = TaxiShift(world, points, Destinations.build(Places.named(world.map.lat0, world.map.lon0), emptyList()))
+        val p = sh.firstPickup(start[0], start[1], planner)
+        sh.start(start[0], start[1], 12, p)
+        val b = sh.beacon ?: throw Failed("no pickup near Rialto")
+        val route = planner.route(start[0], start[1], b.cx, b.cy) ?: throw Failed("unreachable first call")
+        val length = RoutePlanner.length(route)
+        check(length <= 1500f) { "first trip to pickup is $length m" }
+        sh.start(50000f, 50000f, 12)
+        check(!sh.on && sh.beacon == null && sh.auto == null) { "distant fallback" }
+        "Rialto pickup ${length.toInt()} m, no out-of-range fallback"
+    }
+
+    test("taxi passengers stay inside during immediate acceleration, turn, payment and next call") {
+        val points = listOf(-1200f,0f,1200f).mapIndexed { i, x ->
+            val w = water(x, -1100f, 12f)
+            CallPoint(w[0], w[1], 1f, 0f, 1, "Pontile $i", 10f)
+        }
+        val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), emptyList())
+        var people = 0
+        val groups = listOf("nonna","famiglia","lavoro","turista_foto","coppia","studente","pellegrini","anziano")
+        for (id in groups) {
+            val seed = (1L..2048L).map { it * 7919L }.first { TaxiTalk.pick(12,java.util.Random(it)).id == id }
+            val sh = TaxiShift(world, points, places, seed)
+            sh.start(points[0].cx,points[0].cy,12,points[0])
+            var x = 0f; var y = 0f; var h = 0f
+            var paid = 0; var announced = 0
+            fun tick(speed: Float = 0f) {
+                val ev = sh.update(0.05f,x,y,h,speed,0f,0f,12,1f)
+                paid += ev.count { it is TaxiShift.Ev.Paid }
+                announced += ev.count { it is TaxiShift.Ev.Info && it.text.startsWith("Destinazione:") }
+                sh.auto?.let { x = it.x; y = it.y; h = it.h }
+            }
+            fun dock() {
+                val b = sh.moorTarget ?: throw Failed("missing target in ${sh.phase}")
+                x = b.cx; y = b.cy; tick()
+                check(sh.moor(x,y,h)) { "cannot moor at ${b.name}" }
+            }
+            dock()
+            repeat(700) { if (sh.phase != TaxiShift.Phase.RIDE) tick() }
+            check(sh.auto == null && sh.moorTarget === sh.dropoff && sh.dropoff != null && announced == 1) { "destination not set" }
+            check(sh.group.any { it.walking }) { "test missed early departure" }
+            if (id == "famiglia") check(sh.group.size == 2 && sh.pram.shown) { "family not loaded" }
+            people += sh.group.size
+            repeat(180) {
+                h += 0.035f; x += cos(h)*0.95f; y += sin(h)*0.95f
+                tick(19f)
+                if (sh.pram.shown) check(kotlin.math.hypot(sh.pram.x-x,sh.pram.y-y) < 2f) { "stroller detached" }
+                for (m in sh.group) check(m.aboard && kotlin.math.hypot(m.x-x,m.y-y) < 3.2f) { "left behind: $seed" }
+            }
+            for (m in sh.group) {
+                val seat = TaxiShift.SEATS[m.seat]
+                check(m.anim == TaxiShift.Anim.SIT && abs(m.x-x-seat[0]*cos(h)+seat[1]*sin(h)) < 0.002f &&
+                    abs(m.y-y-seat[0]*sin(h)-seat[1]*cos(h)) < 0.002f) { "missed seat" }
+            }
+            dock()
+            repeat(900) { if (sh.phase != TaxiShift.Phase.TO_PICKUP) tick() }
+            check(paid == 1 && sh.ridesToday == 1 && sh.phase == TaxiShift.Phase.TO_PICKUP) { "blocked after payment: ${sh.phase}" }
+        }
+        "$people passengers across eight shifts"
+    }
+
     test("wake joins, resets and crowded canals in both modes") {
         val d = com.blazebaal.venice.render.WakeDecals()
         for (simple in listOf(false, true)) {

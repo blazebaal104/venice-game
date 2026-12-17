@@ -1385,7 +1385,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (lv < -0.05f && lastLever >= -0.05f) Events.post("RETROMARCIA", Events.GOOD, cooldownMs = 2000)
         lastLever = lv
         // waypoint reached: it disappears
-        if (GameState.hasWaypoint() && hypot(GameState.wpX - boat.x, GameState.wpY - boat.y) < 28f) {
+        // Taxi guidance stays visible all the way to ORMEGGIA (9 m), even after a missed approach.
+        if (GameState.hasWaypoint() && !(taxiMode && taxiWpFor?.let { it.cx == GameState.wpX && it.cy == GameState.wpY } == true)
+            && hypot(GameState.wpX - boat.x, GameState.wpY - boat.y) < 28f) {
             Events.post("ARRIVATO", Events.WATER, GameState.wpName.uppercase(), cooldownMs = 500)
             GameState.clearWaypoint()
         }
@@ -1741,6 +1743,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var taxiWpFor: CallPoint? = null; private var taxiWpPhase = TaxiShift.Phase.OFF
     private val taxiMode get() = shift?.on == true
     private var taxiGlass: Mesh? = null
+    private var firstCall: java.util.concurrent.Future<CallPoint?>? = null
+    private var shiftX = 0f; private var shiftY = 0f
 
     private fun taxiShift(): TaxiShift? {
         shift?.let { return it }
@@ -1764,16 +1768,32 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val req = GameState.taxiRequest
         if (req != 0) {
             GameState.taxiRequest = 0
-            if (req == 1 && !wrecked()) {
+            firstCall?.cancel(true); firstCall = null
+            if (req == 1 && !wrecked() && !taxiMode) {
                 taxiShift()?.let { sh ->
                     sh.avoidPreset = try { Look.decode(Settings.character)?.preset ?: "" } catch (e: Exception) { "" }
-                    passengers.clear(); sh.start(boat.x, boat.y, npcHour)
-                    Controls.cameraMode = if (Controls.cameraMode == 2) 0 else Controls.cameraMode
-                    Events.post("TURNO TAXI INIZIATO", Events.GOOD, "segui il punto giallo", cooldownMs = 0)
+                    val x = boat.x; val y = boat.y
+                    shiftX = x; shiftY = y
+                    firstCall = navExec.submit<CallPoint?> { sh.firstPickup(x, y, planner) }
+                    Events.post("CERCO CLIENTI", Events.INFO, "entro 1,5 km di navigazione", cooldownMs = 0)
                 }
             } else if (req == 2) { shift?.stop(); passengers.clear(); GameState.clearWaypoint(); taxiWpFor = null; taxiWpPhase = TaxiShift.Phase.OFF; Events.post("TURNO TERMINATO", Events.INFO, "", cooldownMs = 0) }
         }
         val sh = shift
+        firstCall?.let { pending ->
+            if (wrecked()) { pending.cancel(true); firstCall = null }
+            else if (pending.isDone && sh != null) {
+                firstCall = null
+                val point = pending.get()
+                passengers.clear()
+                sh.start(shiftX, shiftY, npcHour, point)
+                if (sh.on) {
+                    taxiWpFor = null
+                    if (Controls.cameraMode == 2) Controls.cameraMode = 0
+                    Events.post("TURNO TAXI INIZIATO", Events.GOOD, "segui il punto giallo", cooldownMs = 0)
+                } else Events.post("NESSUN CLIENTE ENTRO 1,5 KM", Events.WARN, "avvicinati a una zona abitata e riprova", cooldownMs = 0)
+            }
+        }
         GameState.taxiOn = sh?.on == true
         if (sh == null || !sh.on) { GameState.taxiPhase = 0; GameState.moorCan = false; return }
         // the taxi's top speed is what has been paid for (68 km/h, +1 per upgrade)
@@ -1846,7 +1866,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         generic.f("uPaintOn", 0f)
         TaxiRig.stage(TaxiRig.stageOf()).draw()
         // (the roof sign and the second wheel are gone: the sign glowed oddly, the hull has its own wheel at the helm)
-        if (!reflection) for (it in passengers.items) { generic.mat4("uModel", it.model); it.mesh.draw() }
+        if (!reflection) {
+            passengers.hullFrame(mb.playerModel, boat.x, boat.y, boat.heading)
+            for (it in passengers.items) {
+                generic.mat4("uModel", passengers.modelFor(it.model, it.aboard))
+                it.mesh.draw()
+            }
+        }
         if (!reflection) drawRope(mb.playerModel)
     }
     private val wheelM = FloatArray(16)

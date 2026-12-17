@@ -77,9 +77,16 @@ object TaxiRig {
         // second pair of doors floating behind the real ones)
         for (side in arrayOf(1f, -1f)) {
             // grey cloth-look vinyl; then white leather with tan piping (the Comfort ladder's "Sedili in pelle")
-            b.box(-1.7f, side * 0.66f, 0.43f, 3.0f, 0.46f, 0.3f, if (lea) 0.86f else 0.30f, if (lea) 0.83f else 0.33f, if (lea) 0.76f else 0.38f)
-            b.box(-1.7f, side * 0.92f, 0.78f, 3.0f, 0.07f, 0.55f, if (lea) 0.80f else 0.26f, if (lea) 0.77f else 0.29f, if (lea) 0.70f else 0.34f)
-            if (lea) for (k in 0..2) b.box(-2.7f + k * 1.0f, side * 0.66f, 0.6f, 0.04f, 0.44f, 0.04f, 0.62f, 0.44f, 0.24f)     // piping between the cushions
+            // The plinth meets the sole. Six separate cushions share the actual seat anchors.
+            b.box(-1.7f, side * 0.66f, 0.37f, 3f, 0.42f, 0.24f, 0.35f, 0.19f, 0.10f)
+            for (seat in com.blazebaal.venice.core.TaxiShift.SEATS) {
+                if (seat[1] * side < 0f) continue
+                b.box(seat[0], side * 0.66f, 0.54f, 0.985f, 0.46f, 0.10f,
+                    if (lea) 0.86f else 0.30f, if (lea) 0.83f else 0.33f, if (lea) 0.76f else 0.38f)
+                b.box(seat[0], side * 0.92f, 0.81f, 0.985f, 0.07f, 0.48f,
+                    if (lea) 0.80f else 0.26f, if (lea) 0.77f else 0.29f, if (lea) 0.70f else 0.34f)
+                if (lea) b.box(seat[0], side * 0.426f, 0.57f, 0.98f, 0.012f, 0.015f, 0.62f, 0.44f, 0.24f)
+            }
         }
         if (s >= 2) {
             // 2: warm lamps in the headlining (and the glow, see lamps()) + a wood-and-brass hand rail

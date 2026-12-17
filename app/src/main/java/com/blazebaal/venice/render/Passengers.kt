@@ -32,7 +32,7 @@ class Passengers(private val ctx: Context) {
     private var broken = false
 
     /** a prop to draw this frame: mesh and its model matrix */
-    class Item(val mesh: Mesh, val model: FloatArray)
+    class Item(val mesh: Mesh, val model: FloatArray, val aboard: Boolean)
     val items = ArrayList<Item>()
     private val pool = ArrayList<FloatArray>()
     private fun mat(): FloatArray = if (pool.isEmpty()) FloatArray(16) else pool.removeAt(pool.size - 1)
@@ -47,7 +47,41 @@ class Passengers(private val ctx: Context) {
         glBindTexture(GL_TEXTURE_2D, 0)
     }
 
-    fun clear() { for (a in actors) { a.load?.cancel(true); a.model?.release() }; actors.clear() }
+    private fun clearItems() {
+        for (item in items) pool.add(item.model)
+        items.clear()
+    }
+
+    fun clear() { for (a in actors) { a.load?.cancel(true); a.model?.release() }; actors.clear(); clearItems() }
+
+    // Walking logic knows yaw and horizontal position. Apply the hull's remaining
+    // pitch, roll and heave at draw time, without compounding transforms on pause.
+    private val frame = FloatArray(16)
+    private val drawModel = FloatArray(16)
+    private var originX = 0f; private var originY = 0f
+    fun hullFrame(hull: FloatArray, x: Float, y: Float, heading: Float) {
+        originX = x; originY = y
+        val c = cos(heading); val s = sin(heading)
+        for (i in 0..2) {
+            frame[i] = hull[i]*c - hull[4+i]*s
+            frame[4+i] = hull[i]*s + hull[4+i]*c
+            frame[8+i] = hull[8+i]
+            frame[12+i] = hull[12+i]
+        }
+        frame[15] = hull[15]
+    }
+
+    fun modelFor(src: FloatArray, aboard: Boolean): FloatArray {
+        if (!aboard || frame[15] == 0f) return src
+        for (j in 0..12 step 4) {
+            val x = if (j == 12) src[j]-originX else src[j]
+            val y = if (j == 12) src[j+1]-originY else src[j+1]
+            for (i in 0..2) drawModel[j+i] = frame[i]*x + frame[4+i]*y + frame[8+i]*src[j+2] +
+                (if (j == 12) frame[12+i] else 0f)
+        }
+        drawModel[15] = 1f
+        return drawModel
+    }
     fun release() { clear(); items.clear() }
     fun dropContext() { for (a in actors) a.load?.cancel(true); worker.shutdownNow() }
 
@@ -60,7 +94,7 @@ class Passengers(private val ctx: Context) {
             clear()
             for (m in group) actors.add(Actor(m))
         }
-        items.clear()
+        clearItems()
         for (a in actors) {
             if (a.load == null && a.model == null) { val look = a.m.look; a.load = worker.submit<ChrData> { ChrData.loadLook(ctx, look, true) } }
             val f = a.load
@@ -75,7 +109,7 @@ class Passengers(private val ctx: Context) {
         }
         // the pram and the other things held
         val pr = shift.pram
-        if (pr.shown) { val m = mat(); place(m, pr.x, pr.y, pr.z, pr.yaw, 1f); items.add(Item(props.pram, m)) }
+        if (pr.shown) { val m = mat(); place(m, pr.x, pr.y, pr.z, pr.yaw, 1f); items.add(Item(props.pram, m, group.any { it.spec.carry == TaxiTalk.Carry.STROLLER && it.aboard })) }
         for (a in actors) {
             val m = a.m; if (m.gone) continue
             when (m.spec.carry) {
@@ -85,14 +119,14 @@ class Passengers(private val ctx: Context) {
                     val fx = cos(m.yaw); val fy = sin(m.yaw)
                     val mm = mat()
                     if (sit) place(mm, m.x + fx * 0.5f, m.y + fy * 0.5f, m.z - 0.46f, m.yaw, 1f) else place(mm, m.x + fx * 0.62f, m.y + fy * 0.62f, m.z, m.yaw, 1f)
-                    items.add(Item(props.cart, mm))
+                    items.add(Item(props.cart, mm, m.aboard))
                 }
                 TaxiTalk.Carry.CAMERA -> if (m.anim == TaxiShift.Anim.PHOTO) {
-                    val mm = mat(); place(mm, m.x + cos(m.yaw) * 0.32f, m.y + sin(m.yaw) * 0.32f, m.z + 1.5f * m.scale, m.yaw, 1f); items.add(Item(props.camera, mm))
+                    val mm = mat(); place(mm, m.x + cos(m.yaw) * 0.32f, m.y + sin(m.yaw) * 0.32f, m.z + 1.5f * m.scale, m.yaw, 1f); items.add(Item(props.camera, mm, m.aboard))
                 }
                 TaxiTalk.Carry.BAG -> {
                     val mm = mat(); val px = -sin(m.yaw) * 0.26f; val py = cos(m.yaw) * 0.26f
-                    place(mm, m.x + px, m.y + py, m.z + (if (m.anim == TaxiShift.Anim.SIT) 0.1f else 0.85f * m.scale), m.yaw, 1f); items.add(Item(props.bag, mm))
+                    place(mm, m.x + px, m.y + py, m.z + (if (m.anim == TaxiShift.Anim.SIT) 0.1f else 0.85f * m.scale), m.yaw, 1f); items.add(Item(props.bag, mm, m.aboard))
                 }
                 else -> {}
             }
@@ -198,7 +232,7 @@ class Passengers(private val ctx: Context) {
                 boneBuf.clear(); boneBuf.put(a.pose, 0, min(a.pose.size, CharacterStudio.MAXJ * 12)); boneBuf.flip()
                 glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, boneTex)
                 glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, boneBuf.limit() / 4, 1, GL_RGBA, GL_FLOAT, boneBuf)
-                skin.mat4("uModel", a.model4)
+                skin.mat4("uModel", modelFor(a.model4, a.m.aboard))
                 skin.f("uBuild", if (look.build >= 0f) look.build * 0.028f else look.build * 0.014f)
                 skin.f("uHairTop", a.hairTop)
                 ChrDraw.parts(skin, mdl, look, false, null)
