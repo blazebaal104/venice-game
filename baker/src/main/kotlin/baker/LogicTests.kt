@@ -48,6 +48,16 @@ private class Suite(assets: File) {
 
 private fun Suite.define() {
     // ---------------------------------------------------------------- the boat
+    test("frame clock restarts on resume and target changes without catching up") {
+        val b = 16_666_666L
+        check(FrameTiming.deadline(0L, b, b+100, b, 0L) == 2*b) { "startup" }
+        check(FrameTiming.deadline(b, b+100, b+500, b, b) == 2*b) { "jitter" }
+        check(FrameTiming.deadline(b, 10*b, 10*b+1, b, b) == 11*b) { "pause" }
+        check(FrameTiming.deadline(b, b, b+1, 2*b, b) == 3*b) { "cap change" }
+        check(FrameTiming.deadline(b, b, 4*b, b, b) == 4*b) { "hitch" }
+        "clock stable"
+    }
+
     test("water rings retain every quad, winding and visible block range") {
         fun verify(half: Float, step: Float, hole: Float, blocks: Int) {
             val grid = LagoonGrid(half, step, hole, blocks)

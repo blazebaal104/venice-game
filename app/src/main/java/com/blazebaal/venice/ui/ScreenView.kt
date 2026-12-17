@@ -881,7 +881,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         y += ROW
         y = section(x, y, "IMMAGINE")
         val resOpts = listOf(0, 70, 85, 100)
-        val ri = gui.segmented(row(x, y, w, "Risoluzione", if (Settings.fastReal()) "Dinamica · 720p max · 68–100% · interfaccia nativa" else if (Settings.resolution == 0) "Dinamica: scende (mai sotto il ${(Settings.minScale() * 100).roundToInt()}%) solo se servono FPS" else "Fissa al ${Settings.resolution}%"),
+        val ri = gui.segmented(row(x, y, w, "Risoluzione", if (Settings.resolution == 0) "Dinamica: scende (mai sotto il ${(Settings.minScale() * 100).roundToInt()}%) solo se servono FPS" else "Fissa al ${Settings.resolution}%"),
             listOf("Dinamica", "70%", "85%", "100%"), resOpts.indexOf(Settings.resolution).coerceAtLeast(0))
         Settings.resolution = resOpts[ri]
         y += ROW

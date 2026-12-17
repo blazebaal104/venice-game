@@ -58,7 +58,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var waterN = 0; private var foamT = 0
 
     private var width = 1; private var height = 1
-    private var scale = 0.85f; private var targetsScale = -1f; private var targetsSimple = false; private var targetsFast = false
+    private var scale = 0.85f; private var targetsScale = -1f; private var targetsSimple = false
     private var scene: Target? = null; private var refl: Target? = null; private var bloomA: Target? = null; private var bloomB: Target? = null
     private lateinit var cityShadow: ShadowMap; private lateinit var boatShadow: ShadowMap
     private var lightVP = Mat4.identity(); private var lightVPB = Mat4.identity()
@@ -224,7 +224,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // GL names from the lost context must never be deleted in the replacement context.
         scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null
         targetsScale = -1f; reflValid = false; shadowCx = Float.NaN
-        frameDue = System.nanoTime(); frameStartNs = frameDue
+        frzTex = 0; frozen = false; GameState.frozen = false
+        frameDue = 0L
         studio?.dropContext(); studio = null
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear()
@@ -232,12 +233,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
         Reports.setGpu(ctx, glGetString(GL_RENDERER) ?: "")
         // first start, or the update that brought the far city: choose the look this phone can actually carry
-        run {
+        if (Settings.needsTune) {
             val gpu = (glGetString(GL_RENDERER) ?: "") + " " + (glGetString(GL_VENDOR) ?: "")
             val mi = android.app.ActivityManager.MemoryInfo()
             (ctx.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(mi)
-            Settings.budgetGpu = Settings.lowEnd(gpu, mi.totalMem / (1024L * 1024L))
-            if (!Settings.needsTune || Bench.active) return@run
             Settings.autoTune(gpu, mi.totalMem / (1024L * 1024L))
             Settings.needsTune = false
             Settings.save(ctx)
@@ -1489,31 +1488,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun ensureTargets() {
-        val fast = Settings.fastReal()
-        val simple = Settings.simple
-        if (abs(targetsScale - scale) < 0.001f && targetsSimple == simple && targetsFast == fast) return
-        val w = max(64, (width * scale).toInt()); val h = max(64, (height * scale).toInt())
-        // Keep auxiliary buffers stable across dynamic scale changes on smaller GPUs.
-        val rw = max(32, if (fast) width / 4 else (w * 0.42f).toInt())
-        val rh = max(32, if (fast) height / 4 else (h * 0.42f).toInt())
-        val bw = max(16, if (fast) width / 6 else w / 4)
-        val bh = max(16, if (fast) height / 6 else h / 4)
-        Bench.drain()
+        if (abs(targetsScale - scale) < 0.001f && targetsSimple == Settings.simple) return
+        targetsScale = scale; targetsSimple = Settings.simple
         Bench.retargets++
-        if (scene?.w != w || scene?.h != h || targetsSimple != simple) {
-            scene?.release()
-            scene = Target(w, h, !simple, true)
-        }
-        if (refl?.w != rw || refl?.h != rh) {
-            refl?.release()
-            refl = Target(rw, rh, true, true)
-        }
-        if (bloomA?.w != bw || bloomA?.h != bh) {
-            bloomA?.release(); bloomB?.release()
-            bloomA = Target(bw, bh, true, false); bloomB = Target(bw, bh, true, false)
-        }
-        reflValid = false
-        targetsScale = scale; targetsSimple = simple; targetsFast = fast
+        val w = max(64, (width * scale).toInt()); val h = max(64, (height * scale).toInt())
+        Bench.drain()
+        scene?.release(); refl?.release(); bloomA?.release(); bloomB?.release()
+        scene = Target(w, h, !Settings.simple, true)          // "Semplice": 8-bit colour, half the memory traffic of HDR
+        refl = Target(max(32, (w * 0.42f).toInt()), max(32, (h * 0.42f).toInt()), true, true); reflValid = false
+        bloomA = Target(w / 4, h / 4, true, false); bloomB = Target(w / 4, h / 4, true, false)
         GameState.renderScale = scale
     }
 
@@ -1525,9 +1508,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val maxS = Settings.maxScale(); val minS = Settings.minScale()
         if (scale < minS - 0.01f) scale = minS
         if (scale > maxS + 0.01f) scale = maxS
-        val fast = Settings.fastReal()
-        if (badT > (if (fast) 0.4f else 0.7f) && scale > minS + 0.01f) { scale = max(minS, scale - (if (fast && frameEma > target * 1.45f) 0.16f else 0.08f)); badT = 0f; goodT = 0f; lastDrop = time }
-        else if (goodT > (if (fast) 9f else 5f) && scale < maxS - 0.01f && time - lastDrop > (if (fast) 25f else 12f)) { scale = min(maxS, scale + 0.05f); goodT = 0f }
+        if (badT > 0.7f && scale > minS + 0.01f) { scale = max(minS, scale - 0.08f); badT = 0f; goodT = 0f; lastDrop = time }
+        else if (goodT > 5f && scale < maxS - 0.01f && time - lastDrop > 12f) { scale = min(maxS, scale + 0.05f); goodT = 0f }
     }
 
     private var menuScene: MenuScene? = null; private var menuT = 0f; 
@@ -1570,6 +1552,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         copyP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, bloomA!!.tex); copyP.i("uTex", 0); copyP.vec3("uTint", 0.72f, 0.72f, 0.75f); skyTri?.draw()
         glEnable(GL_DEPTH_TEST)
     }
+    private var mirrorPitch = 0f; private var mirrorFov = 0f
     private var reflCamX = 0f; private var reflCamY = 0f; private var reflCamZ = 0f; private var reflYaw = 0f; private var reflAge = 0; private var reflValid = false
 
     private fun drawMenu(dt: Float) {
@@ -1963,11 +1946,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // online the world can't stop for your menu: no frozen frame, the game runs on behind it
         val overlay = overlayOpen() && !playingOnline()
         if (frozen && !overlay) {
-            frozen = false; GameState.frozen = false
+            frozen = false; GameState.frozen = false; frameDue = 0L
             lastNs = System.nanoTime()
             // the fleet catches up by itself (LiveBoats measures the real time that went by)
         }
         if (frozen) { drawFrozen(); return }
+        val workStart = System.nanoTime()
         Bench.frameBegin()
         frameBody()
         Bench.frameEnd(Controls.screen == Screen.NONE, scale, streamer.tiles.size)
@@ -1980,15 +1964,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // The target comes from Thermal (lower when the phone is hot), which also gets the frame's own work time.
         val budget = 1_000_000_000L / max(20, com.blazebaal.venice.Thermal.fps())
         val now = System.nanoTime()
-        com.blazebaal.venice.Thermal.frame(now - frameStartNs)
-        frameDue += budget
-        if (frameDue < now - budget / 2 || frameDue > now + budget * 2) frameDue = now
+        com.blazebaal.venice.Thermal.frame(now - workStart)
+        frameDue = FrameTiming.deadline(frameDue, workStart, now, budget, lastBudget)
+        lastBudget = budget
         val wait = frameDue - now - 700_000L         // leave a little for the buffer swap
         if (!Bench.uncap && wait > 300_000L) java.util.concurrent.locks.LockSupport.parkNanos(wait)
-        frameStartNs = System.nanoTime()
     }
-    private var frameDue = System.nanoTime()
-    private var frameStartNs = System.nanoTime()
+    private var frameDue = 0L
+    private var lastBudget = 0L
     private var dtSmooth = 1f / 60f; private var dtDebt = 0f
 
     /** a known GL state at the start of every frame: whatever a pass left behind can't carry over */
@@ -2305,7 +2288,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         publishTags(vp)
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
-        streamer.update(camX, camY, cos(yaw), sin(yaw), if (!targetsFast && boat.speedKmh() > 60f) 2 else 1)
+        streamer.update(camX, camY, cos(yaw), sin(yaw), if (boat.speedKmh() > 60f) 2 else 1)
         GameState.tilesLoaded = streamer.tiles.size; GameState.tilesWanted = streamer.wanted
         GameState.loading = streamer.tiles.size < min(4, streamer.wanted)
 
@@ -2320,6 +2303,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val r = refl!!
         val camMove = hypot(camX - reflCamX, camY - reflCamY) + abs(camZ - reflCamZ)
         val turn = abs(LiveBoats.wrap(yaw - reflYaw))
+        // In helm mode the player can tilt in place without moving the boat.
+        if (abs(view[10] - mirrorPitch) > 0.012f || abs(camFov - mirrorFov) > 0.5f) reflValid = false
         if (Settings.simple) {
             // "Semplice": a tiny mirror image of the facades only (cheap shader, no ground, props or boats), every
             // third frame or when the camera moves - enough to see the houses in the canal
@@ -2329,16 +2314,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 drawFacadeMirror(vp, min(140f, drawDist))
                 drawSky(vp, true)
                 rl.dropDepth()
-                reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; reflAge = 0; reflValid = true
+                reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; mirrorPitch = view[10]; mirrorFov = camFov; reflAge = 0; reflValid = true
             } else reflAge++
         }
-        else if (camMove > (if (targetsFast) 0.9f else 0.35f) || turn > 0.012f || reflAge >= 2 || !reflValid) {
+        else if (camMove > 0.35f || turn > 0.012f || reflAge >= 2 || !reflValid) {
             r.bind()
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             if (Settings.reflections && Bench.on("refl")) drawOpaque(vp, mirror, -0.05f, min(260f, drawDist), bm, true)
             drawSky(vp, true)                // after the city: only the sky pixels that are actually visible get shaded
             r.dropDepth()
-            reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; reflAge = 0; reflValid = true
+            reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; mirrorPitch = view[10]; mirrorFov = camFov; reflAge = 0; reflValid = true
         } else reflAge++
 
         // ---- main HDR scene: opaque first, then the sky only where nothing covers it (early depth rejection)
@@ -2469,7 +2454,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun drawOpaque(vp: FloatArray, mir: FloatArray, clipZ: Float, maxDist: Float, bm: FloatArray, reflection: Boolean) {
         // bench: what the light facade shader everywhere would give (bench_skip=faclow)
-        val facade = if ((reflection && targetsFast) || !Bench.on("faclow")) facadeLow else this.facade
+        val facade = if (!Bench.on("faclow")) facadeLow else this.facade
         val pv = Mat4.mul(vp, mir)
         setPlanes(pv)
         visible.clear()
@@ -2486,9 +2471,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 var started = false
                 for (t in visible) {
                     if (t.maskTex == 0) continue
-                    val fullGround = t.full && (!targetsFast || boxDist(t) < 120f)
-                    if (pass == 0 && !fullGround && ground !== groundLow) continue
-                    if (pass == 1 && fullGround) continue
+                    if (pass == 0 && !t.full && ground !== groundLow) continue
+                    if (pass == 1 && t.full) continue
                     if (!started) { started = true; gp.use(); common(gp, vp, mir, clipZ); gp.i("uMask", 0); gp.i("uClass", 1) }
                     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t.maskTex)
                     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, t.classTex)

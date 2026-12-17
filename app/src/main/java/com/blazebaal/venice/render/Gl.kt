@@ -31,12 +31,12 @@ class Program(vs: String, fs: String, name: String) {
 
     fun use() = glUseProgram(id)
     fun loc(n: String) = locs.getOrPut(n) { glGetUniformLocation(id, n) }
-    fun mat4(n: String, m: FloatArray) = glUniformMatrix4fv(loc(n), 1, false, m, 0)
-    fun vec2(n: String, x: Float, y: Float) = glUniform2f(loc(n), x, y)
-    fun vec3(n: String, x: Float, y: Float, z: Float) = glUniform3f(loc(n), x, y, z)
-    fun vec3(n: String, v: FloatArray) = glUniform3f(loc(n), v[0], v[1], v[2])
-    fun f(n: String, v: Float) = glUniform1f(loc(n), v)
-    fun i(n: String, v: Int) = glUniform1i(loc(n), v)
+    fun mat4(n: String, m: FloatArray) { val location = loc(n); if (location >= 0) glUniformMatrix4fv(location, 1, false, m, 0) }
+    fun vec2(n: String, x: Float, y: Float) { val location = loc(n); if (location >= 0) glUniform2f(location, x, y) }
+    fun vec3(n: String, x: Float, y: Float, z: Float) { val location = loc(n); if (location >= 0) glUniform3f(location, x, y, z) }
+    fun vec3(n: String, v: FloatArray) { val location = loc(n); if (location >= 0) glUniform3f(location, v[0], v[1], v[2]) }
+    fun f(n: String, v: Float) { val location = loc(n); if (location >= 0) glUniform1f(location, v) }
+    fun i(n: String, v: Int) { val location = loc(n); if (location >= 0) glUniform1i(location, v) }
 }
 
 fun floatBuffer(a: FloatArray): FloatBuffer =

@@ -179,9 +179,6 @@ object Settings {
     @Volatile var quality = BALANCED
     /** "Semplice" graphics for low-end phones: simple water, no planar reflection, no wake simulation, no HDR/bloom/shadows */
     @Volatile var simple = false
-    @Volatile var budgetGpu = false
-    // Use the device profile only in automatic resolution. Explicit choices retain their existing path.
-    fun fastReal() = budgetGpu && !simple && resolution == 0 && quality <= BALANCED
     /** radius (m) of the loaded world: everything past it is unloaded and hidden in the fog. 256 m = one chunk (map tile). */
     @Volatile var renderDistance = 512f
     @Volatile var vegetationDistance = 180f
@@ -262,13 +259,13 @@ object Settings {
     }
     /** first start (or the update that brought the far city): pick the look the phone can carry */
     fun autoTune(gpu: String, ramMb: Long) {
-        if (lowEnd(gpu, ramMb)) { applyMode(false); texQuality = 0; fpsTarget = 60 }
+        if (lowEnd(gpu, ramMb)) { applyMode(true); texQuality = 0; renderDistance = 512f; fpsTarget = 30 }
         else applyMode(false)
     }
     /** lowest it may drop to: never below 70 % any more, that is what made the city look like 144p */
     // Realistica: the dynamic resolution may go down to 75 % of the chosen one to hold the frame rate (a fixed
     // "Risoluzione" used to pin it: on an S21 Ultra that meant 100 % at 15-20 fps)
-    fun minScale() = if (resolution > 0) resolution / 100f * (if (simple) 1f else 0.75f) else if (simple) 0.5f else if (fastReal()) 0.68f else when (quality) { PERFORMANCE -> 0.65f; BALANCED -> 0.75f; else -> 0.75f }
+    fun minScale() = if (resolution > 0) resolution / 100f * (if (simple) 1f else 0.75f) else if (simple) 0.5f else when (quality) { PERFORMANCE -> 0.65f; BALANCED -> 0.75f; else -> 0.75f }
     /** the two looks: realistic (everything) or simple (playable on an A15) */
     fun applyMode(simpleMode: Boolean) {
         simple = simpleMode
