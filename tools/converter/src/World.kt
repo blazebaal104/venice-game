@@ -106,7 +106,40 @@ class World(val osm: OsmData, val grid: Grid) {
             carveLine(ln.first, ln.second, width / 2) { Cell.WATER }; carved++
         }
         log("carved line canals: $carved")
+        buildWestSurfaces()
         removeSlivers()
+    }
+
+    /** West industrial quarter (Tronchetto / Piazzale Roma / Santa Lucia): roads, rails, parking and
+     *  aprons, which the historic-centre classes never had. Gated west of x=-1250 m so the calli of
+     *  Santa Croce stay paving. Mirrors the runtime overlay (core/WestOverlay) for a future regen. */
+    private fun buildWestSurfaces() {
+        fun west(rings: List<Ring>) = rings.all { r -> (0 until r.n).all { r.x[it] < -1250.0 } }
+        val concrete = areaPolys { it["landuse"] in setOf("industrial", "commercial", "port") || it["man_made"] == "pier" }
+        for (p in concrete) if (west(p.rings())) op(p.rings()) { old -> if (old == Cell.LAND) Cell.CONCRETE else -1 }
+        val parking = areaPolys { it["amenity"] == "parking" && it["parking"] != "multi-storey" }
+        for (p in parking) if (west(p.rings())) op(p.rings()) { old -> if (old == Cell.LAND || old == Cell.GREEN || old == Cell.CONCRETE) Cell.PARKING else -1 }
+        val railLand = areaPolys { it["landuse"] == "railway" }
+        for (p in railLand) if (west(p.rings())) op(p.rings()) { old -> if (old == Cell.LAND || old == Cell.GREEN) Cell.BALLAST else -1 }
+        val roadW = mapOf("trunk" to 11.0, "trunk_link" to 7.0, "primary" to 9.0, "primary_link" to 7.0,
+            "secondary" to 8.0, "tertiary" to 7.0, "unclassified" to 6.0, "residential" to 6.0, "service" to 5.5)
+        var roads = 0; var rails = 0
+        for (w in osm.ways.values) {
+            val ln = Assemble.line(osm, w.nodes) ?: continue
+            if (ln.first.any { it >= -1250.0 }) continue
+            val hw = w.tags["highway"]; val rw = w.tags["railway"]
+            when {
+                rw == "rail" -> { carveLine(ln.first, ln.second, 2.3) { old -> if (old == Cell.LAND || old == Cell.GREEN || old == Cell.CONCRETE) Cell.BALLAST else -1 }; rails++ }
+                rw == "tram" -> { carveLine(ln.first, ln.second, 1.7) { old -> if (old == Cell.LAND) Cell.ASPHALT else -1 }; rails++ }
+                hw in roadW -> {
+                    var width = roadW[hw]!!
+                    w.tags["lanes"]?.toIntOrNull()?.let { width = max(width, it * 3.4 + 1.0) }
+                    carveLine(ln.first, ln.second, width / 2) { old -> if (old == Cell.LAND || old == Cell.GREEN || old == Cell.CONCRETE) Cell.ASPHALT else -1 }
+                    roads++
+                }
+            }
+        }
+        log("west surfaces: concrete ${concrete.size} parking ${parking.size} rail-land ${railLand.size} roads $roads rails $rails")
     }
 
     /** Water polygons mapped in pieces (split at bridges) leave 1-2 m strips of "land" across canals: drop them. */

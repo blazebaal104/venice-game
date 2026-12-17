@@ -9,7 +9,9 @@ import kotlin.math.*
 const val LON_MIN = 12.285; const val LON_MAX = 12.430
 const val LAT_MIN = 45.360; const val LAT_MAX = 45.475
 
-object Cell { const val WATER = 0; const val LAND = 1; const val GREEN = 2; const val SAND = 3; const val MARSH = 4 }
+object Cell { const val WATER = 0; const val LAND = 1; const val GREEN = 2; const val SAND = 3; const val MARSH = 4
+    // west industrial quarter (written to the map as cls 4/5/6/7, see MapWriter.coverage)
+    const val ASPHALT = 5; const val CONCRETE = 6; const val BALLAST = 7; const val PARKING = 8 }
 
 fun log(s: String) = println("[${"%6.1f".format((System.nanoTime() - T0) / 1e9)}s] $s")
 val T0 = System.nanoTime()

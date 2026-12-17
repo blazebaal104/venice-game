@@ -25,7 +25,11 @@ object CityLod {
             val seed01 = (b.seed and 0xffff) / 65535f
             // the walls carry the house's real windows (CityMesher.farWalls): the same ones, lit the same, as up close
             mesher.farWalls(f, b, bi, t)
-            f.style(3.6f, 3.2f, -1f, 0f)
+            // industrial flat roof marker (-class.variant), same as the near mesher
+            var area2 = 0f; var ccx = 0f; var ccy = 0f
+            for (i in 0 until n0) { val j = (i + 1) % n0; area2 += b.xy[i * 2] * b.xy[j * 2 + 1] - b.xy[j * 2] * b.xy[i * 2 + 1]; ccx += b.xy[i * 2]; ccy += b.xy[i * 2 + 1] }
+            val ind = WestOverlay.classify(t.ox + ccx / max(n0, 1), t.oy + ccy / max(n0, 1), abs(area2) / 2, b.height)
+            if (ind != 0) f.style(-ind - 0.2f, 0f, -1f, 0f) else f.style(3.6f, 3.2f, -1f, 0f)
             val tris = b.roofTris
             for (k in 0 until tris.size / 3) for (q in 0..2) {
                 val i = tris[k * 3 + q].toInt()

@@ -139,14 +139,18 @@ object MapWriter {
             sub.fill(op.rings, op.fn)
         }
         val hard = ByteArray(MASK * MASK); val marsh = ByteArray(MASK * MASK); val cls = ByteArray(MASK * MASK)
-        val cnt = IntArray(5)
+        val cnt = IntArray(9)
         for (j in 0 until MASK) for (i in 0 until MASK) {
             cnt.fill(0)
             for (sj in 0 until ss) for (si in 0 until ss) cnt[sub.a[(j * ss + sj) * sub.w + i * ss + si].toInt()]++
-            val h = cnt[1] + cnt[2] + cnt[3]
+            val h = cnt[1] + cnt[2] + cnt[3] + cnt[5] + cnt[6] + cnt[7] + cnt[8]
             hard[j * MASK + i] = (h * 255 / (ss * ss)).toByte()
             marsh[j * MASK + i] = (cnt[4] * 255 / (ss * ss)).toByte()
-            cls[j * MASK + i] = when { h == 0 -> 0; cnt[2] >= cnt[1] && cnt[2] >= cnt[3] -> 2; cnt[3] > cnt[1] -> 3; else -> 1 }.toByte()
+            cls[j * MASK + i] = when {
+                h == 0 -> 0
+                cnt[7] >= 4 -> 6; cnt[8] >= 4 -> 7; cnt[5] >= 4 -> 4; cnt[6] >= 4 -> 5
+                cnt[2] >= cnt[1] && cnt[2] >= cnt[3] -> 2; cnt[3] > cnt[1] -> 3; else -> 1
+            }.toByte()
         }
         return Triple(hard, marsh, cls)
     }
