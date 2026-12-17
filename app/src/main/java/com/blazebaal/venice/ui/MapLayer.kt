@@ -364,7 +364,7 @@ object MapLayer {
     // ------------------------------------------------------------------ vector drawing (into the cache bitmap)
     private fun renderVector(ink: Ink, cx: Float, cy: Float, pxPerM: Float, viewHalfM: Float, sat: Boolean) {
         val c = ink.c
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = MapPalette.WATER
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = if (sat) Color.rgb(24, 70, 74) else MapPalette.WATER
         ink.fill.alpha = 255; ink.fill.shader = null
         val vr = viewHalfM * pxPerM * 1.5f + 64f
         c.drawRect(-vr, -vr, vr, vr, ink.fill)
@@ -635,18 +635,18 @@ object MapLayer {
         fun clear() { synchronized(cache) { for (b in cache.values) b.recycle(); cache.clear() } }
 
         private fun zoomFor(pxPerM: Float): Int =
-            (ln(pxPerM * 110000f) / ln(2f)).roundToInt().coerceIn(12, 19)
+            (ln(pxPerM * 110000f) / ln(2f) + 0.45f).roundToInt().coerceIn(12, 19)
 
         /** Sharpest zoom whose tile count for this view stays loadable: a wide view asks for a
          *  coarser level instead of giving up (the old caps left the map empty at 500 m scale). */
         /** The view rect comes with a 1.45x pan margin; satellite only needs the screen plus a little. */
-        private fun tight(v: Float, lo: Float, hi: Float) = (lo + hi) / 2f + (v - (lo + hi) / 2f) * 0.78f
+        private fun tight(v: Float, lo: Float, hi: Float) = (lo + hi) / 2f + (v - (lo + hi) / 2f) * 0.95f
 
         private fun fitZoom(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float): Int {
             var z = zoomFor(pxPerM)
             while (z > 11) {
                 val r = tileRange(tight(x0, x0, x1), tight(y0, y0, y1), tight(x1, x0, x1), tight(y1, y0, y1), z)
-                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) <= 150) break
+                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) <= 210) break
                 z--
             }
             return z
@@ -686,6 +686,52 @@ object MapLayer {
          *  panning back never downloads again, and visited areas keep working with no network. */
         @Volatile var dir: java.io.File? = null
 
+
+        @Volatile private var pcnDead = false
+        @Volatile private var pcnFails = 0
+        @Volatile private var pcnLayer: String? = null
+        private const val PCN = "http://wms.pcn.minambiente.it/ogc?map=/ms_ogc/WMS_v1.3/raster/ortofoto_colore_12.map"
+
+        /** Layer name of the 2012 colour orthophoto for Venice (UTM 33), read from the service itself. */
+        private fun pcnLayerName(): String {
+            pcnLayer?.let { return it }
+            var name = "OI.ORTOIMMAGINI.2012.33"
+            try {
+                val c = URL("$PCN&SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1").openConnection() as HttpURLConnection
+                c.connectTimeout = 6000; c.readTimeout = 8000
+                val xml = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+                val names = Regex("<Name>([^<]+)</Name>").findAll(xml).map { it.groupValues[1] }.toList()
+                names.firstOrNull { it.contains("2012") && it.endsWith("33") }?.let { name = it }
+            } catch (_: Exception) { }
+            pcnLayer = name; return name
+        }
+
+        /** One 512 px tile of the Web-Mercator grid asked of the WMS in plain lat/lon (tiles are tiny, so no visible skew). */
+        private fun pcnTile(z: Int, tx: Int, ty: Int): ByteArray? {
+            return try {
+                val n = (1 shl z).toDouble()
+                fun lon(t: Int) = t / n * 360.0 - 180.0
+                fun lat(t: Int) = Math.toDegrees(atan(sinh(PI * (1.0 - 2.0 * t / n))))
+                val bbox = "${lon(tx)},${lat(ty + 1)},${lon(tx + 1)},${lat(ty)}"
+                val url = URL("$PCN&SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=${pcnLayerName()}&STYLES=&SRS=EPSG:4326&BBOX=$bbox&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg")
+                val c = url.openConnection() as HttpURLConnection
+                c.connectTimeout = 6000; c.readTimeout = 10000
+                if (c.responseCode != 200 || c.contentType?.startsWith("image") != true) return null
+                c.inputStream.use { it.readBytes() }
+            } catch (_: Exception) { null }
+        }
+
+        /** True for an empty tile (all white / all black / transparent), i.e. no survey there. */
+        private fun blank(b: Bitmap): Boolean {
+            var lit = 0
+            for (i in 0 until 8) for (j in 0 until 8) {
+                val px = b.getPixel((b.width - 1) * i / 7, (b.height - 1) * j / 7)
+                val a = Color.alpha(px); val sum = Color.red(px) + Color.green(px) + Color.blue(px)
+                if (a > 200 && sum in 30..720) lit++
+            }
+            return lit < 6
+        }
+
         private fun key(z: Int, tx: Int, ty: Int) = (z.toLong() shl 42) or (tx.toLong() shl 21) or ty.toLong()
 
         private fun fetch(z: Int, tx: Int, ty: Int, done: () -> Unit) {
@@ -698,16 +744,34 @@ object MapLayer {
             if (!want) return
             pool.execute {
                 try {
-                    val f = dir?.let { java.io.File(it, "sat_${z}_${tx}_$ty.jpg") }
-                    var bmp: Bitmap? = if (f != null && f.length() > 0) BitmapFactory.decodeFile(f.path) else null
+                    var bmp: Bitmap? = null
+                    // 1) Italian national orthophotos (Geoportale Nazionale / AGEA): real aerial photos, no clouds
+                    if (!pcnDead) {
+                        val fp = dir?.let { java.io.File(it, "pcn_${z}_${tx}_$ty.jpg") }
+                        bmp = if (fp != null && fp.length() > 0) BitmapFactory.decodeFile(fp.path) else null
+                        if (bmp == null) {
+                            val bytes = pcnTile(z, tx, ty)
+                            if (bytes != null) {
+                                bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                if (bmp != null && fp != null) try { fp.writeBytes(bytes) } catch (_: Exception) {}
+                            }
+                            if (bmp != null && blank(bmp)) { bmp = null; fp?.delete() }   // outside the survey: white/empty
+                            if (bmp != null) pcnFails = 0 else if (bytes == null && ++pcnFails >= 4) pcnDead = true
+                        }
+                    }
+                    // 2) Esri World Imagery as fallback
                     if (bmp == null) {
-                        val url = URL("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$ty/$tx")
-                        val conn = url.openConnection() as HttpURLConnection
-                        conn.connectTimeout = 6000; conn.readTimeout = 8000
-                        conn.setRequestProperty("User-Agent", "GTACTV/1.0 (Venice boat game; github.com/blazebaal104/venice-game)")
-                        val bytes = conn.inputStream.use { it.readBytes() }
-                        bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        if (bmp != null && f != null) try { f.writeBytes(bytes) } catch (_: Exception) {}
+                        val f = dir?.let { java.io.File(it, "sat_${z}_${tx}_$ty.jpg") }
+                        bmp = if (f != null && f.length() > 0) BitmapFactory.decodeFile(f.path) else null
+                        if (bmp == null) {
+                            val url = URL("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$ty/$tx")
+                            val conn = url.openConnection() as HttpURLConnection
+                            conn.connectTimeout = 6000; conn.readTimeout = 8000
+                            conn.setRequestProperty("User-Agent", "GTACTV/1.0 (Venice boat game; github.com/blazebaal104/venice-game)")
+                            val bytes = conn.inputStream.use { it.readBytes() }
+                            bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            if (bmp != null && f != null) try { f.writeBytes(bytes) } catch (_: Exception) {}
+                        }
                     }
                     if (bmp != null) { synchronized(cache) { cache[k] = bmp }; dataVersion++ }
                     else synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
@@ -726,7 +790,7 @@ object MapLayer {
             val z = fitZoom(x0, y0, x1, y1, pxPerM)
             for (zz in intArrayOf(maxOf(11, z - 2), z)) {
                 val r = tileRange(tight(x0, x0, x1), tight(y0, y0, y1), tight(x1, x0, x1), tight(y1, y0, y1), zz)
-                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 170) continue
+                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 230) continue
                 for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) fetch(zz, tx, ty, done)
             }
         }
