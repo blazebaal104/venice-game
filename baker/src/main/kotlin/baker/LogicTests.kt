@@ -743,9 +743,18 @@ private fun Suite.define() {
         }
         val blocks = FleetBake.westHeroBlocks(File(assets, "landmarks/west_blocks.txt").readLines())
         check(blocks.size > 100) { "only ${blocks.size} west pier blocks" }
-        check(blocks.all { it[3] in 0.5f..4f && it[4] in 0.5f..12f }) { "a west pier block has implausible half extents" }
-        val clearances = File(assets, "landmarks/west_blocks.txt").readLines()
-            .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.trim().split(Regex("\\s+"))[5].toFloat() }
+        // two classes share the file, told apart by the clearance field: deck supports, whose
+        // deck clears boats (clearance above headroom, pier-like extents), and solid masses at
+        // the water edge (abutments, fondamenta noses, quay props; clearance ~0.4, larger boxes)
+        val raw = File(assets, "landmarks/west_blocks.txt").readLines()
+            .filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.trim().split(Regex("\\s+")).map { f -> f.toFloat() } }
+        val deckBlocks = raw.filter { it[5] > BridgeBlocks.HEADROOM }
+        val solidBlocks = raw.filter { it[5] <= BridgeBlocks.HEADROOM }
+        check(deckBlocks.size > 100) { "only ${deckBlocks.size} west deck pier blocks" }
+        check(deckBlocks.all { it[3] in 0.5f..4f && it[4] in 0.5f..12f }) { "a west pier block has implausible half extents" }
+        check(solidBlocks.all { it[3] in 0.5f..8f && it[4] in 0.5f..20f && it[5] < 1f }) { "a west solid block has implausible half extents or clearance" }
+        val clearances = deckBlocks.map { it[5] }
         check(clearances.min() > BridgeBlocks.HEADROOM) { "a west deck clears only ${clearances.min()} m, boats would be blocked" }
         val decks = File(assets, "landmarks/west_decks.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
         check(decks.size > 100) { "only ${decks.size} west camera deck segments" }
