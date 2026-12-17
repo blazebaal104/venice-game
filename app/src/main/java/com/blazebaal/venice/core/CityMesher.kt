@@ -130,7 +130,12 @@ class CityMesher {
             // the Questura only (courtyard block at -1740,709): brick, punched windows, red pitched
             // roofs round the courtyard. Other big slabs keep the modern cladding variants.
             val questura = ind == WestOverlay.B_SLAB && hypot(cx + 1740f, cy - 709f) < 95f
-            val variant = if (questura) 5 else if (ind == WestOverlay.B_TERMINAL) (if (rnd(s, 31) < 0.5f) 0 else 4)  // QA3 neutral terminals
+            // Ferrovia station-side slabs (east bank, Calatrava -> Santa Lucia): travertine/
+            // brick rationalist facades with punched windows, not plain striped cladding
+            val ferrovia = (ind == WestOverlay.B_SLAB || ind == WestOverlay.B_STATION) &&
+                cx in -1560f..-1240f && cy in 520f..920f
+            val variant = if (questura) 5 else if (ferrovia) 6
+                else if (ind == WestOverlay.B_TERMINAL) (if (rnd(s, 31) < 0.5f) 0 else 4)  // QA3 neutral terminals
                 else (rnd(s, 31) * 5).toInt().coerceAtMost(4)
             return when (ind) {
                 WestOverlay.B_TERMINAL -> Style(12, 4.6f, 3.6f, false, 0, 0, 3, 3.0f, 1.6f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
@@ -768,10 +773,10 @@ class CityMesher {
         }
         val ex = cos(ang); val ey = sin(ang)
         val A = hA; val B = hB
-        val type = if ((st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant >= 5)) || b.height < 5f) 2 else st.roof
+        val type = if ((st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant == 5)) || b.height < 5f) 2 else st.roof
         if (st.ind != 0) fac.style(-st.ind - st.variant * 0.1f, 0f, 0f, 0f)   // flat industrial roof (facade shader)
         val s = st.slope
-        val cap = if (type == 2) 0f else min(B, (if (st.ind == WestOverlay.B_SLAB && st.variant >= 5) 5.6f else 3.0f) / s)  // QA4 Questura: real pitched ridge, not a flat slab
+        val cap = if (type == 2) 0f else min(B, (if (st.ind == WestOverlay.B_SLAB && st.variant == 5) 5.6f else 3.0f) / s)  // QA4 Questura: real pitched ridge, not a flat slab
         val lx = { x: Float, y: Float -> (x - cxB) * ex + (y - cyB) * ey }
         val ly = { x: Float, y: Float -> -(x - cxB) * ey + (y - cyB) * ex }
         val hFn: (Float, Float) -> Float = when (type) {
@@ -936,7 +941,7 @@ class CityMesher {
             return ins
         }
         val area = (maxX - minX) * (maxY - minY)
-        if (st.ind == WestOverlay.B_SLAB && st.variant >= 5) {
+        if (st.ind == WestOverlay.B_SLAB && st.variant == 5) {
             // QA5 Questura: pitched terracotta roof ring round the courtyard (outer slope,
             // ridge, inner slope) + chimneys -- the bbox-facet roof read as a flat slab
             // oriented frame from the longest outer wall (the axis-aligned bbox of this
@@ -1178,7 +1183,7 @@ class CityMesher {
     }
 
     private fun cornice(b: BuildingData, start: Int, n: Int, top: Float, seed01: Float, st: Style?) {
-        if (st != null && st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant >= 5)) {
+        if (st != null && st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant == 5)) {
             // flat-roof parapet (Questura keeps its stone cornice under the pitched roof): a plain upstand band round the edge, no stone cornice
             val tint = when (st.ind) { WestOverlay.B_DECK -> 0.62f; WestOverlay.B_SLAB -> 0.58f; else -> 0.52f }
             gen.mat(L.ISTRIAN_WORN, tint, tint, tint * 0.98f)

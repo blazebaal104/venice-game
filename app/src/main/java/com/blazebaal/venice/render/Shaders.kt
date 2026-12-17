@@ -197,7 +197,7 @@ void main() {
     if (kind > 0.5 && kind < 1.5) {
         if (vS.x < -0.5) {
             int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
-            alb = ind == 4 ? lin(vec3(0.40, 0.40, 0.38)) : (ind == 3 && variant >= 5 ? lin(vec3(0.46, 0.33, 0.27)) : lin(vec3(0.42, 0.42, 0.40)));
+            alb = ind == 4 ? lin(vec3(0.40, 0.40, 0.38)) : (ind == 3 && variant == 5 ? lin(vec3(0.46, 0.33, 0.27)) : lin(vec3(0.42, 0.42, 0.40)));
             vec2 seam = abs(fract(vUv / 7.0) - 0.5) * 7.0;
             alb *= 1.0 - 0.30 * step(min(seam.x, seam.y), 0.07);   // membrane seams / deck bay lines
             alb *= 0.88 + 0.24 * hash11(floor(vUv.x / 9.0) * 3.1 + floor(vUv.y / 9.0) * 7.7 + seed * 13.0);
@@ -235,7 +235,9 @@ void main() {
             float band = 0.0;
             if (ind == 1) band = step(3.2, rel) * step(rel, 4.35);
             else if (ind == 2) band = max(step(4.6, rel) * step(rel, 6.2), step(8.2, rel) * step(rel, 9.8));
-            else if (ind == 3 && variant >= 5) { float fz = mod(rel, floorH);
+            else if (variant == 6) { float fz = mod(rel, floorH);   // Ferrovia: punched windows in stone piers
+                band = step(0.95, fz) * step(fz, 2.55) * step(0.4, rel) * step(abs(fract(u / 3.6) - 0.5) * 3.6, 0.62); }
+            else if (ind == 3 && variant == 5) { float fz = mod(rel, floorH);
                 band = step(0.95, fz) * step(fz, 2.50) * step(0.4, rel) * step(abs(fract(u / 3.4) - 0.5) * 3.4, 0.58); }
             else if (ind == 3) { float fz = mod(rel, floorH); band = step(0.85, fz) * step(fz, 2.55) * step(0.4, rel); }
             else if (ind == 5) band = step(0.15, rel) * step(rel, 4.9);
@@ -254,7 +256,15 @@ void main() {
                 alb = mix(alb, lin(vec3(0.60, 0.61, 0.62)), step(abs(fz - 1.55), 0.04) * step(0.58, fz));
                 alb = mix(alb, lin(vec3(0.62, 0.61, 0.58)), step(abs(fract(u / 4.0) - 0.5) * 4.0, 0.22));
             }
-            if (ind == 3 && variant >= 5 && band < 0.5) alb = lin(vec3(0.58, 0.34, 0.26));
+            if (ind == 3 && variant == 5 && band < 0.5) alb = lin(vec3(0.58, 0.34, 0.26));
+            if (variant == 6 && band < 0.5) {   // Ferrovia low: travertine panels, brick piers, arcade, signage
+                float fz = mod(rel, floorH);
+                alb = lin(vec3(0.76, 0.72, 0.64));
+                alb = mix(alb, lin(vec3(0.58, 0.38, 0.30)), step(abs(fract(u / 3.6) - 0.5) * 3.6, 1.05) * step(0.62, abs(fract(u / 3.6) - 0.5) * 3.6));
+                alb = mix(alb, lin(vec3(0.82, 0.79, 0.71)), max(step(fz, 0.22), step(rel, 0.9)));
+                alb = mix(alb, lin(vec3(0.16, 0.17, 0.18)), step(rel, 2.9) * step(abs(fract(u / 3.6) - 0.5) * 3.6, 1.05) * step(0.35, rel));
+                alb = mix(alb, lin(vec3(0.42, 0.10, 0.08)), step(abs(rel - 3.35), 0.16));
+            }
             ao = 0.9;
         } else {
         if (!lod) {
@@ -698,7 +708,7 @@ void main() {
             float bay = step(abs(fract(vUv.x / 2.6) - 0.5) * 2.6, 0.055) + step(abs(fract(vUv.y / 6.5) - 0.5) * 6.5, 0.06);
             alb = mix(alb, lin(vec3(0.78, 0.78, 0.75)), clamp(bay, 0.0, 1.0) * 0.30);
             alb *= 1.0 - 0.22 * smoothstep(0.55, 0.85, fbm(q * 0.09 + 2.0));   // oil stains
-        } else if (ind == 3 && variant >= 5) {
+        } else if (ind == 3 && variant == 5) {
             float layer = 18.0 + floor(hash11(seed * 3.3) * 4.0);
             vec4 m = matSample(vUv.yx / layerScale(layer), layer, vec3(1.0), tn);
             alb = m.rgb * (0.88 + 0.2 * fbm(vUv * 0.12)); rough = m.a;
@@ -806,7 +816,9 @@ void main() {
             if (ind == 1) band = step(groundH, rel) * step(rel, groundH + 1.15);
             else if (ind == 2) band = max(step(groundH, rel) * step(rel, groundH + 1.6),
                                            step(groundH + floorH, rel) * step(rel, groundH + floorH + 1.6));
-            else if (ind == 3 && variant >= 5) { float fz = mod(rel, floorH);   // Questura: punched windows, brick piers between
+            else if (variant == 6) { float fz = mod(rel, floorH);   // Ferrovia: punched windows, stone piers between
+                band = step(0.95, fz) * step(fz, 2.55) * step(0.4, rel) * step(abs(lu), 0.62); }
+            else if (ind == 3 && variant == 5) { float fz = mod(rel, floorH);   // Questura: punched windows, brick piers between
                 band = step(0.95, fz) * step(fz, 2.50) * step(0.4, rel) * step(abs(lu), 0.58); }
             else if (ind == 3) { float fz = mod(rel, floorH); band = step(0.85, fz) * step(fz, 2.55) * step(0.4, rel); }
             else if (ind == 5) band = step(0.15, rel) * step(rel, 4.9);
@@ -863,7 +875,20 @@ void main() {
                 vec3 stripe = variant % 2 == 0 ? lin(vec3(0.16, 0.26, 0.28)) : lin(vec3(0.20, 0.24, 0.30));   // QA3 neutral terminals
                 alb = mix(alb, stripe, step(abs(rel - (groundH + 2.05)), 0.30));
             }
-            if (ind == 3 && variant >= 5) {
+            if (variant == 6) {
+                // Ferrovia station-side: travertine panel field, brick bay piers, cream string
+                // courses, dark ground arcade and a station-red signage band (readable from a boat)
+                vec4 br = matSample(vec2(u, z) / 1.5, 11.0 + floor(hash11(seed * 5.0) * 4.0), vec3(1.0), tn);
+                float fz = mod(rel, floorH);
+                alb = lin(vec3(0.78, 0.74, 0.66)) * (0.90 + 0.16 * fbm(vec2(u, rel) * 0.2));
+                alb = mix(alb, br.rgb * 0.92, step(bayW * 0.5 - 0.42, abs(lu)) * step(0.9, rel));
+                alb = mix(alb, lin(vec3(0.84, 0.81, 0.74)), max(step(fz, 0.22), step(rel, 0.9)));
+                float arcade = step(rel, 2.9) * step(0.35, rel) * step(abs(lu), bayW * 0.5 - 0.55);
+                alb = mix(alb, lin(vec3(0.13, 0.15, 0.17)), arcade);
+                alb = mix(alb, lin(vec3(0.42, 0.10, 0.08)), step(abs(rel - 3.35), 0.16));
+                rough = 0.78;
+            }
+            if (ind == 3 && variant == 5) {
                 // the Questura: brick courtyard block, cream string courses and bay piers
                 vec4 br = matSample(vec2(u, z) / 1.5, 11.0 + floor(hash11(seed * 5.0) * 4.0), vec3(1.0), tn);
                 float fz = mod(rel, floorH);
