@@ -439,10 +439,10 @@ class HudView(ctx: Context) : View(ctx) {
         val pxPerM = r.width() / across
         val rot = if (Settings.minimapNorthUp) 0f else Math.toDegrees(GameState.heading.toDouble()).toFloat() - 90f
         c.translate(cx, cy)
-        // sharp: decode the full-resolution map around the boat (the half-resolution copy looked blurry)
+        // vector map around the boat: tiles are built in the background, drawn crisp at this zoom
         val halfM = across * 0.75f
-        MapLayer.requestRegion(Rect(MapLayer.px(GameState.x - halfM).toInt(), MapLayer.py(GameState.y + halfM).toInt(), MapLayer.px(GameState.x + halfM).toInt(), MapLayer.py(GameState.y - halfM).toInt())) { postInvalidate() }
-        MapLayer.draw(ink, GameState.x, GameState.y, pxPerM, rot, true)
+        MapLayer.prefetch(GameState.x - halfM, GameState.y - halfM, GameState.x + halfM, GameState.y + halfM, pxPerM) { postInvalidate() }
+        MapLayer.draw(ink, GameState.x, GameState.y, pxPerM, rot, halfM)
         // live vaporetti on the minimap
         if (Settings.liveVaporetti) for (v in com.blazebaal.venice.render.LiveBoats.markers) {
             val q = MapLayer.toScreen(v.x, v.y, GameState.x, GameState.y, pxPerM, rot)
@@ -488,6 +488,7 @@ class HudView(ctx: Context) : View(ctx) {
         ink.glassCircle(nx, ny, 8 * s, Theme.INK)
         ink.label("N", nx, ny + 3.5f * s, 10f, Theme.YELLOW, Paint.Align.CENTER)
         // expand hint
+        if (Settings.mapSatellite) ink.label("Powered by Esri", r.left + 7 * s, r.bottom - 7 * s, 7f, Theme.TEXT_DIM)
         ink.label("MAPPA", r.right - 8 * s, r.bottom - 7 * s, 8f, Theme.TEXT_DIM, Paint.Align.RIGHT, spacing = 0.1f)
     }
 

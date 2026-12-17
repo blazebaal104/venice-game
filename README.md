@@ -12,7 +12,7 @@ Every pull request is also built: open its *Checks → Build APK → Artifacts* 
   double-tap it for neutral. ⏻ turns the engine off.
 - **Trim + / −:** outboard trim. Trimmed in (−) = best hole shot and grip in turns but more drag; trim out (+) once on
   the plane for more speed (green band = sweet spot, 140 km/h); too far out and the bow starts porpoising.
-- **Minimap:** tap it for the full-screen map: pinch/drag, tap a spot → *NAVIGA* (waypoint) or *VAI QUI* (teleport).
+- **Minimap:** tap it for the full-screen map: pinch/drag, tap a spot → *NAVIGA* (waypoint) or *VAI QUI* (teleport). The map is vector geometry (bundled OpenStreetMap extract + the game world), drawn at any zoom offline — zooming in adds detail (tracks, sleepers, calli), never blur. Optional online satellite underlay (Esri) in Settings → HUD; see `docs/minimap-vector.md`.
 - **Camera:** drag anywhere else; the camera button cycles chase / high / helm views.
 - **Keyboard:** W/S throttle and brake/reverse, A/D steer (arrow keys work too).
 

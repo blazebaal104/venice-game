@@ -386,7 +386,7 @@ class World(val osm: OsmData, val grid: Grid) {
     fun preview(f: File, mPerPx: Double, x0: Double = grid.minX, y0: Double = grid.minY, x1: Double = grid.minX + grid.w, y1: Double = grid.minY + grid.h) {
         val iw = ((x1 - x0) / mPerPx).toInt(); val ih = ((y1 - y0) / mPerPx).toInt()
         val img = BufferedImage(iw, ih, BufferedImage.TYPE_INT_RGB)
-        val col = intArrayOf(0x2f6a6a, 0xc9bfae, 0x6f8f4f, 0xe2d3a0, 0x8a9a6a)
+        val col = intArrayOf(0x2f6a6a, 0xc9bfae, 0x6f8f4f, 0xe2d3a0, 0x8a9a6a, 0x4a4d52, 0xb9b4a8, 0x8a7f72, 0x6a6e73)
         for (py in 0 until ih) for (px in 0 until iw) {
             val v = grid.atWorld(x0 + (px + 0.5) * mPerPx, y1 - (py + 0.5) * mPerPx)
             img.setRGB(px, py, col[v])
