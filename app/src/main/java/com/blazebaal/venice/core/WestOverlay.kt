@@ -45,6 +45,33 @@ object WestOverlay {
         return inside
     }
     fun inWest(x: Float, y: Float) = inPoly(ZONE_A, x, y) || inPoly(ZONE_B, x, y)
+    // People Mover guideway centreline (mirrored from tools/procedural/west_hero.py MOVER):
+    // the asphalt road ribbon painted along/under it read as a road on the pavement from a
+    // boat -- it is an elevated double bridge (guideway + suspended walkway), so parallel
+    // road asphalt/markings in its corridor are suppressed (cross streets keep theirs).
+    private val MOVER = floatArrayOf(-2168f,928f, -2135f,878f, -2112f,838f, -2092f,782f, -2035f,722f,
+                                     -1962f,662f, -1898f,608f, -1856f,566f, -1842f,538f)
+    private fun moverRibbon(x: Float, y: Float, dx: Float, dy: Float): Boolean {
+        val dl = hypot(dx, dy); if (dl < 0.01f) return false
+        var i = 0
+        while (i + 3 < MOVER.size) {
+            val ax = MOVER[i]; val ay = MOVER[i + 1]; val bx = MOVER[i + 2]; val by = MOVER[i + 3]
+            val ex = bx - ax; val ey = by - ay; val el2 = ex * ex + ey * ey
+            val u = if (el2 < 1e-6f) 0f else (((x - ax) * ex + (y - ay) * ey) / el2).coerceIn(0f, 1f)
+            if (hypot(ax + ex * u - x, ay + ey * u - y) < 8f &&
+                abs((dx * ex + dy * ey) / (dl * sqrt(el2))) > 0.65f) return true
+            i += 2
+        }
+        return false
+    }
+    // Leftover road stub east of P.le Roma: the diagonal road/tram apron ran as asphalt
+    // right to (and over) the canal quay south of the Questura. That end is fondamenta
+    // pavement in reality, so road/tram asphalt + markings are suppressed inside it and
+    // the base concrete shows instead; the road inland (west of the polygon) is untouched.
+    private val STUB = floatArrayOf(-1680f,572f, -1638f,652f, -1592f,630f, -1545f,520f, -1520f,430f, -1600f,390f, -1660f,430f, -1665f,528f)
+    private fun inStub(x: Float, y: Float) = inPoly(STUB, x, y)
+    private fun roadSuppressed(x: Float, y: Float, dx: Float, dy: Float) =
+        inStub(x, y) || moverRibbon(x, y, dx, dy)
     /** the Liberta causeway corridor, Venice end to beyond the map edge */
     fun inCauseway(x: Float, y: Float): Boolean {
         val ax = -1860f; val ay = 1145f; val dx = -2440f; val dy = 2035f
@@ -191,6 +218,7 @@ object WestOverlay {
                 val k = cell(i, j); val c = cls[k].toInt()
                 if ((hard[k].toInt() and 0xff) < 100 || c == 3 || (c == 2 && !overGreen)) continue
                 val x = t.ox + i - 0.5f; val y = t.oy + j - 0.5f
+                if (value == CLS_ASPHALT && inStub(x, y)) continue
                 if (inWest(x, y) && inPoly(rec.xy, x, y)) cls[k] = value.toByte()
             }
         }
@@ -199,6 +227,7 @@ object WestOverlay {
             for (s in 0 until rec.xy.size / 2 - 1) {
                 val ax = rec.xy[s * 2]; val ay = rec.xy[s * 2 + 1]; val bx = rec.xy[s * 2 + 2]; val by = rec.xy[s * 2 + 3]
                 if (!inWest((ax + bx) / 2, (ay + by) / 2) && !inCauseway((ax + bx) / 2, (ay + by) / 2)) continue
+                if (value == CLS_ASPHALT && roadSuppressed((ax + bx) / 2, (ay + by) / 2, bx - ax, by - ay)) continue
                 val i0 = max(0, floor(min(ax, bx) - hw - t.ox).toInt()); val i1 = min(MASK_N - 1, ceil(max(ax, bx) + hw - t.ox).toInt() + 1)
                 val j0 = max(0, floor(min(ay, by) - hw - t.oy).toInt()); val j1 = min(MASK_N - 1, ceil(max(ay, by) + hw - t.oy).toInt() + 1)
                 val dx = bx - ax; val dy = by - ay; val l2 = dx * dx + dy * dy
@@ -331,7 +360,8 @@ object WestOverlay {
                         val (lx0, ly0, lx1, ly1) = floatArrayOf(cl[0], cl[1], cl[2], cl[3])
                         val solid = t.solidAt((lx0 + lx1) / 2, (ly0 + ly1) / 2) > 0.5f
                         when (l.kind) {
-                            0 -> if (solid && l.width >= 6.5f) {
+                            0 -> if (solid && l.width >= 6.5f &&
+                                    !roadSuppressed((ax + bx) / 2, (ay + by) / 2, bx - ax, by - ay)) {
                                 det.color(0.88f, 0.88f, 0.84f, 0.05f)
                                 ribbonOff(det, lx0, ly0, lx1, ly1, l.width / 2 - 0.4f, 0.08f, Z.GROUND + 0.035f)
                                 ribbonOff(det, lx0, ly0, lx1, ly1, -(l.width / 2 - 0.4f), 0.08f, Z.GROUND + 0.035f)
@@ -350,7 +380,8 @@ object WestOverlay {
                             }
                             // rail: not in the hero throat fan or under the Liberta rail deck, which
                             // carry their own tracks + catenary (ground masts would pierce the decks)
-                            1, 2 -> if (solid && (l.kind == 2 || (!inThroat((ax + bx) / 2, (ay + by) / 2) &&
+                            1, 2 -> if (solid && !(l.kind == 2 && inStub((ax + bx) / 2, (ay + by) / 2)) &&
+                                    (l.kind == 2 || (!inThroat((ax + bx) / 2, (ay + by) / 2) &&
                                     !inCauseway((ax + bx) / 2, (ay + by) / 2)))) {
                                 val tram = l.kind == 2
                                 if (!tram) {
@@ -380,8 +411,8 @@ object WestOverlay {
                                         val mx = px - sin(ang) * 3.4f * side; val my = py + cos(ang) * 3.4f * side
                                         if (mx in 0f..256f && my in 0f..256f && t.solidAt(mx, my) > 0.5f && !occupied(mx, my)) {
                                             det.color(0.35f, 0.38f, 0.40f, 0.5f)
-                                            det.frustum(mx, my, Z.GROUND, 0.14f, 0.09f, 6.4f, 6)
-                                            det.box(mx - sin(ang) * -1.7f * side, my + cos(ang) * -1.7f * side, Z.GROUND + 6.1f, 0.05f, 1.75f, 0.05f, ang)
+                                            det.frustum(mx, my, Z.GROUND, 0.20f, 0.13f, 6.4f, 6)
+                                            det.box(mx - sin(ang) * -1.7f * side, my + cos(ang) * -1.7f * side, Z.GROUND + 6.1f, 0.08f, 1.75f, 0.08f, ang)
                                             masts++
                                         }
                                         d += 48f
@@ -443,8 +474,8 @@ object WestOverlay {
                     val lx = gx - ox; val ly = gy - oy
                     if (lx in 1f..255f && ly in 1f..255f && inPoly(p.xy, gx, gy) && clsAt(lx, ly) == CLS_PARKING && !occupied(lx, ly) && !inHeroLot(gx, gy) &&
                             HERO_MASTS.none { hypot(it[0] - gx, it[1] - gy) < 20f }) {
-                        gen.color(0.40f, 0.43f, 0.45f, 0.5f); gen.frustum(lx, ly, Z.GROUND, 0.16f, 0.09f, 15f, 6)
-                        gen.color(0.9f, 0.85f, 0.6f, 0.6f); gen.box(lx, ly, Z.GROUND + 15.1f, 0.9f, 0.25f, 0.12f, ang)
+                        gen.color(0.40f, 0.43f, 0.45f, 0.5f); gen.frustum(lx, ly, Z.GROUND, 0.24f, 0.14f, 15f, 6)
+                        gen.color(0.9f, 0.85f, 0.6f, 0.6f); gen.box(lx, ly, Z.GROUND + 15.1f, 1.2f, 0.32f, 0.16f, ang)
                     }
                     gy += 55f
                 }

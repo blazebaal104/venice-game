@@ -130,7 +130,12 @@ class CityMesher {
             // the Questura only (courtyard block at -1740,709): brick, punched windows, red pitched
             // roofs round the courtyard. Other big slabs keep the modern cladding variants.
             val questura = ind == WestOverlay.B_SLAB && hypot(cx + 1740f, cy - 709f) < 95f
-            val variant = if (questura) 5 else if (ind == WestOverlay.B_TERMINAL) (if (rnd(s, 31) < 0.5f) 0 else 4)  // QA3 neutral terminals
+            // Ferrovia station-side slabs (east bank, Calatrava -> Santa Lucia): travertine/
+            // brick rationalist facades with punched windows, not plain striped cladding
+            val ferrovia = (ind == WestOverlay.B_SLAB || ind == WestOverlay.B_STATION) &&
+                cx in -1560f..-1240f && cy in 520f..920f
+            val variant = if (questura) 5 else if (ferrovia) 6
+                else if (ind == WestOverlay.B_TERMINAL) (if (rnd(s, 31) < 0.5f) 0 else 4)  // QA3 neutral terminals
                 else (rnd(s, 31) * 5).toInt().coerceAtMost(4)
             return when (ind) {
                 WestOverlay.B_TERMINAL -> Style(12, 4.6f, 3.6f, false, 0, 0, 3, 3.0f, 1.6f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
@@ -251,12 +256,15 @@ class CityMesher {
         val water = cls == 2
         if (st.ind != 0) {
             if (cls == 1 || len < 2.5f) { bays.add(Bay(len / 2, len, 2, 4, 0, 0)); return bays }
-            val target = when (st.ind) { WestOverlay.B_TERMINAL -> 7.5f; WestOverlay.B_DECK -> 8f; WestOverlay.B_SLAB -> 3.6f; else -> 6f }
+            // boat-scale bays: one big roller door / entrance per bay, far apart (was 6 m warehouse
+            // bays = a row of small doors shoulder to shoulder from across the basin)
+            val target = when (st.ind) { WestOverlay.B_WAREHOUSE -> 12f; WestOverlay.B_TERMINAL -> 10f;
+                WestOverlay.B_DECK -> 9.6f; WestOverlay.B_SLAB -> 4.8f; else -> 9.6f }
             val nb = max(1, (len / target).roundToInt()); val bw = len / nb
             for (k in 0 until nb) {
                 val ground = when (st.ind) {
                     WestOverlay.B_WAREHOUSE, WestOverlay.B_TERMINAL ->
-                        if (!water && !court && rnd(es, 40 + k) < 0.72f) 6 else 4   // roller door / blank
+                        if (!water && !court && rnd(es, 40 + k) < 0.62f) 6 else 4   // roller door / blank
                     WestOverlay.B_SLAB, WestOverlay.B_STATION ->
                         if (!court && k == nb / 2) 7 else 0                          // glass entrance / strip window
                     else -> 4                                                        // open deck
@@ -430,20 +438,20 @@ class CityMesher {
         for (bay in bays) {
             if (bay.ground == 6) {
                 // dock canopy on brackets over the roller door, bollards either side
-                val hw = min(bay.w / 2 - 0.4f, 2.6f); val zt = Z.GROUND + 4.1f
+                val hw = min(bay.w / 2 - 0.4f, 3.6f); val zt = Z.GROUND + 5.3f
                 det.color(0.20f, 0.22f, 0.24f, 0.45f)
                 det.quad(Vec3(wx(bay.c - hw, 0.05f), wy(bay.c - hw, 0.05f), zt), Vec3(wx(bay.c + hw, 0.05f), wy(bay.c + hw, 0.05f), zt),
-                    Vec3(wx(bay.c + hw, 1.7f), wy(bay.c + hw, 1.7f), zt - 0.35f), Vec3(wx(bay.c - hw, 1.7f), wy(bay.c - hw, 1.7f), zt - 0.35f))
+                    Vec3(wx(bay.c + hw, 2.2f), wy(bay.c + hw, 2.2f), zt - 0.4f), Vec3(wx(bay.c - hw, 2.2f), wy(bay.c - hw, 2.2f), zt - 0.4f))
                 for (side in intArrayOf(-1, 1)) {
                     det.color(0.42f, 0.28f, 0.035f, 0.3f)
-                    det.frustum(wx(bay.c + side * (hw - 0.2f), 0.55f), wy(bay.c + side * (hw - 0.2f), 0.55f), Z.GROUND, 0.09f, 0.09f, 0.85f, 6)
+                    det.frustum(wx(bay.c + side * (hw - 0.2f), 0.65f), wy(bay.c + side * (hw - 0.2f), 0.65f), Z.GROUND, 0.13f, 0.13f, 1.0f, 6)
                 }
             }
             if (bay.ground == 7 && (st.ind == WestOverlay.B_SLAB || st.ind == WestOverlay.B_STATION || st.ind == WestOverlay.B_TERMINAL)) {
-                val hw = min(bay.w / 2 + 0.6f, 3.2f); val zt = Z.GROUND + 3.4f
+                val hw = min(bay.w / 2 + 0.6f, 3.8f); val zt = Z.GROUND + 3.8f
                 det.color(0.14f, 0.16f, 0.18f, 0.5f)
-                det.box(wx(bay.c, 0.95f), wy(bay.c, 0.95f), zt, hw, 0.95f, 0.07f, rot)
-                for (side in intArrayOf(-1, 1)) det.frustum(wx(bay.c + side * (hw - 0.25f), 1.75f), wy(bay.c + side * (hw - 0.25f), 1.75f), Z.GROUND, 0.06f, 0.06f, 3.4f, 6)
+                det.box(wx(bay.c, 1.1f), wy(bay.c, 1.1f), zt, hw, 1.1f, 0.09f, rot)
+                for (side in intArrayOf(-1, 1)) det.frustum(wx(bay.c + side * (hw - 0.25f), 2.0f), wy(bay.c + side * (hw - 0.25f), 2.0f), Z.GROUND, 0.10f, 0.10f, 3.8f, 6)
             }
         }
         if (st.ind == WestOverlay.B_DECK && len > 18f) {
@@ -460,8 +468,8 @@ class CityMesher {
             val zt = Z.GROUND + 4.4f
             det.color(0.34f, 0.36f, 0.38f, 0.4f)
             det.box(wx(len / 2, 1.15f), wy(len / 2, 1.15f), zt, len / 2 - 1f, 1.15f, 0.08f, rot)
-            var u = 4f
-            while (u < len - 3f) { det.color(0.18f, 0.20f, 0.22f, 0.5f); det.frustum(wx(u, 2.1f), wy(u, 2.1f), Z.GROUND, 0.07f, 0.07f, 4.4f, 6); u += 9f }
+            var u = 6f
+            while (u < len - 3f) { det.color(0.18f, 0.20f, 0.22f, 0.5f); det.frustum(wx(u, 2.1f), wy(u, 2.1f), Z.GROUND, 0.11f, 0.11f, 4.4f, 6); u += 13.5f }
         }
     }
 
@@ -768,10 +776,10 @@ class CityMesher {
         }
         val ex = cos(ang); val ey = sin(ang)
         val A = hA; val B = hB
-        val type = if ((st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant >= 5)) || b.height < 5f) 2 else st.roof
+        val type = if ((st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant == 5)) || b.height < 5f) 2 else st.roof
         if (st.ind != 0) fac.style(-st.ind - st.variant * 0.1f, 0f, 0f, 0f)   // flat industrial roof (facade shader)
         val s = st.slope
-        val cap = if (type == 2) 0f else min(B, (if (st.ind == WestOverlay.B_SLAB && st.variant >= 5) 5.6f else 3.0f) / s)  // QA4 Questura: real pitched ridge, not a flat slab
+        val cap = if (type == 2) 0f else min(B, (if (st.ind == WestOverlay.B_SLAB && st.variant == 5) 5.6f else 3.0f) / s)  // QA4 Questura: real pitched ridge, not a flat slab
         val lx = { x: Float, y: Float -> (x - cxB) * ex + (y - cyB) * ey }
         val ly = { x: Float, y: Float -> -(x - cxB) * ey + (y - cyB) * ex }
         val hFn: (Float, Float) -> Float = when (type) {
@@ -936,7 +944,7 @@ class CityMesher {
             return ins
         }
         val area = (maxX - minX) * (maxY - minY)
-        if (st.ind == WestOverlay.B_SLAB && st.variant >= 5) {
+        if (st.ind == WestOverlay.B_SLAB && st.variant == 5) {
             // QA5 Questura: pitched terracotta roof ring round the courtyard (outer slope,
             // ridge, inner slope) + chimneys -- the bbox-facet roof read as a flat slab
             // oriented frame from the longest outer wall (the axis-aligned bbox of this
@@ -1178,7 +1186,7 @@ class CityMesher {
     }
 
     private fun cornice(b: BuildingData, start: Int, n: Int, top: Float, seed01: Float, st: Style?) {
-        if (st != null && st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant >= 5)) {
+        if (st != null && st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant == 5)) {
             // flat-roof parapet (Questura keeps its stone cornice under the pitched roof): a plain upstand band round the edge, no stone cornice
             val tint = when (st.ind) { WestOverlay.B_DECK -> 0.62f; WestOverlay.B_SLAB -> 0.58f; else -> 0.52f }
             gen.mat(L.ISTRIAN_WORN, tint, tint, tint * 0.98f)
