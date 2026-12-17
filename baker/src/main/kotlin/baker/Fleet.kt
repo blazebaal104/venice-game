@@ -27,9 +27,10 @@ fun bakeLegs(assets: File, gtfs: ByteArray, out: File): Boolean {
             File(assets, "landmarks/$m.mesh").takeIf { it.exists() }?.inputStream()?.let { FleetBake.readMesh(it) } }, world)
         val cat = BoatCatalog(File(assets, "boats/catalog.txt").readLines())
         if (cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat)
-        val nav = Navigator(world); nav.setBlockers(lay.boxes + bridges + lmBridges)
+        val westBlocks = File(assets, "landmarks/west_blocks.txt").takeIf { it.exists() }?.let { FleetBake.westHeroBlocks(it.readLines()) } ?: emptyList()
+        val nav = Navigator(world); nav.setBlockers(lay.boxes + bridges + lmBridges + westBlocks)
         val keys = FleetBake.legsOf(gtfs.inputStream(), berths, world.map.lat0, world.map.lon0)
-        println("fleet: ${berths.size} berths, ${bridges.size} + ${lmBridges.size} bridge blocks, ${keys.size} legs in the timetable")
+        println("fleet: ${berths.size} berths, ${bridges.size} + ${lmBridges.size} + ${westBlocks.size} bridge blocks, ${keys.size} legs in the timetable")
         val plan = FleetPlan(nav, berths, null)
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
         var last = 0L

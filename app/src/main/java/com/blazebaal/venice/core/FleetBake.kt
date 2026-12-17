@@ -67,6 +67,20 @@ object FleetBake {
         return out
     }
 
+    /** the west hero structures' collision boxes (assets/landmarks/west_blocks.txt, written by
+     *  tools/procedural/west_hero.py): piers, abutments and pylons in the water, as oriented boxes.
+     *  The decks themselves clear the boats (clearance is the file's 6th field), so only the
+     *  supports block a route. Lines: x y rotDeg halfLen halfWidth clearance. */
+    fun westHeroBlocks(lines: List<String>): List<FloatArray> {
+        val out = ArrayList<FloatArray>()
+        for (line in lines) {
+            if (line.isBlank() || line.startsWith("#")) continue
+            val p = line.trim().split(Regex("\\s+")); if (p.size < 5) continue
+            out.add(floatArrayOf(p[0].toFloat(), p[1].toFloat(), Math.toRadians(p[2].toDouble()).toFloat(), p[3].toFloat(), p[4].toFloat()))
+        }
+        return out
+    }
+
     /** every leg (berth pair, as FleetPlan.key) that some trip of the GTFS timetable sails */
     fun legsOf(gtfsZip: InputStream, berths: List<Berth>, lat0: Double, lon0: Double): Set<Long> {
         val stopXY = HashMap<String, Int>()

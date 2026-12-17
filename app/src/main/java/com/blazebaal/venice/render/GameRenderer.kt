@@ -429,8 +429,21 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val sh = bridgeShape(data)
                 bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), 1f, 1f, 1f, 0f, sh, hypot(max(abs(sh.minX), abs(sh.maxX)), sh.halfW) + 3f))
                 BridgeBlocks.blocks(data, x, y, rot, 1f, 1f, 1f, 0f, lmBlocks) { px, py -> world.solid(px, py) < 0.3f }
-            } else lmHeights.add(LmGrid.of(data, x, y, rot))
+            } else if (!p[0].startsWith("west_")) lmHeights.add(LmGrid.of(data, x, y, rot))
+            // west hero chunks (landmarks/west_*): no height grid (the camera sails under their decks);
+            // their piers and camera deck segments come from the generator's sidecar files below
         }
+        try {
+            lmBlocks.addAll(FleetBake.westHeroBlocks(ctx.assets.open("landmarks/west_blocks.txt").bufferedReader().readLines()))
+            for (line in ctx.assets.open("landmarks/west_decks.txt").bufferedReader().readLines()) {
+                if (line.isBlank() || line.startsWith("#")) continue
+                val p = line.trim().split(Regex("\\s+")); if (p.size < 7) continue
+                val hl = p[3].toFloat(); val hw = p[4].toFloat(); val lo = p[5].toFloat(); val hi = p[6].toFloat()
+                val rot = Math.toRadians(p[2].toDouble()).toFloat()
+                val sh = BridgeShape(-hl, hl, hw, FloatArray(NB) { lo }, FloatArray(NB) { hi })
+                bridgeCol.add(BridgeInst(p[0].toFloat(), p[1].toFloat(), cos(rot), sin(rot), 1f, 1f, 1f, 0f, sh, hypot(hl, hw) + 3f))
+            }
+        } catch (e: Exception) { android.util.Log.e("Venice", "west hero blocks/decks", e) }
         Obstacles.landmarkBridges = lmBlocks
         Exclusions.zones = zones
     }

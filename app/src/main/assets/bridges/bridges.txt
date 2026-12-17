@@ -42,8 +42,8 @@ bridge_castiron -1513.19 -804.09 -19.21 1.0429 1.0000 0.9492
 bridge_balustrade_l -1607.82 -694.74 70.68 0.8889 1.0000 0.9318
 # removed by the map audit (vaporetto gangway tagged as a bridge in OSM): bridge_noparapet -2161.56 -39.27 142.59 0.9445 1.0000 0.9663
 bridge_castiron -1471.80 228.27 104.15 0.9055 1.0000 0.9422
-bridge_ribbon_a -1815.19 523.92 -37.68 0.9804 0.7812 1.0000
-bridge_ribbon_z -1829.16 534.70 -37.68 0.9804 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_a -1815.19 523.92 -37.68 0.9804 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_z -1829.16 534.70 -37.68 0.9804 0.7812 1.0000
 bridge_costituzione -1531.67 541.32 52.17 1.0000 1.0000 1.0000
 bridge_balustrade_l -1481.87 93.50 -56.20 0.8757 1.0000 0.9235
 bridge_balustrade_l -1524.24 72.87 103.06 0.9115 1.0000 0.9459
@@ -70,10 +70,10 @@ bridge_timber_z -1488.08 431.28 -168.52 1.1139 0.8000 1.0000
 bridge_balustrade_l -1499.00 515.01 -174.68 1.2247 1.0000 1.1293
 bridge_balustrade_l -1477.66 -75.73 129.08 0.7898 1.0000 0.8680
 bridge_castiron -1627.49 130.57 15.63 0.8160 1.0000 0.8852
-bridge_girder_a -1910.74 428.76 -91.69 0.8506 1.2020 1.0000
-bridge_girder_m -1910.74 428.76 -91.69 0.8506 1.2020 1.0000
-bridge_girder_m -1911.34 408.36 -91.69 0.8506 1.2020 1.0000
-bridge_girder_z -1911.34 408.36 -91.69 0.8506 1.2020 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_a -1910.74 428.76 -91.69 0.8506 1.2020 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -1910.74 428.76 -91.69 0.8506 1.2020 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -1911.34 408.36 -91.69 0.8506 1.2020 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_z -1911.34 408.36 -91.69 0.8506 1.2020 1.0000
 bridge_brick_l -1450.74 161.96 -166.12 0.9350 0.7143 0.9605
 bridge_castiron -1510.76 353.44 82.99 0.8382 1.0000 0.8995
 bridge_noparapet -1728.32 275.53 -72.62 1.3101 1.0000 1.1759
@@ -101,12 +101,12 @@ bridge_noparapet -1728.32 275.53 -72.62 1.3101 1.0000 1.1759
 # merged into the bridge on line 106 (parallel OSM way of the same bridge): bridge_ribbon_z -1832.85 670.75 68.57 1.0021 0.6250 1.0000
 # merged into the bridge on line 103 (parallel OSM way of the same bridge): bridge_liberta_a -1738.42 629.31 129.37 1.2043 0.3636 1.0000
 # merged into the bridge on line 103 (parallel OSM way of the same bridge): bridge_liberta_z -1729.26 618.13 129.37 1.2043 0.3636 1.0000
-bridge_liberta_a -1732.61 615.41 -50.00 1.2215 0.7637 1.0000
-bridge_liberta_z -1742.03 626.63 -50.00 1.2215 0.7637 1.0000
-bridge_irongate_l -1713.46 640.15 115.54 1.1130 1.0000 1.0339
-bridge_girder_a -1826.91 676.82 -110.38 0.7953 1.1741 1.0000
-bridge_girder_m -1826.91 676.82 -110.38 0.7953 1.1741 1.0000
-bridge_girder_z -1826.91 676.82 -110.38 0.7953 1.1741 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_a -1732.61 615.41 -50.00 1.2215 0.7637 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_z -1742.03 626.63 -50.00 1.2215 0.7637 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_irongate_l -1713.46 640.15 115.54 1.1130 1.0000 1.0339
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_a -1826.91 676.82 -110.38 0.7953 1.1741 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -1826.91 676.82 -110.38 0.7953 1.1741 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_z -1826.91 676.82 -110.38 0.7953 1.1741 1.0000
 # removed, bridge inside another bridge (runs inside the Libertà ramps (lines 101-105)): bridge_irongate_l -1731.45 625.60 -49.42 1.3957 1.0000 1.1980
 bridge_irongate_l -1257.36 -896.52 -18.63 0.7849 1.0000 0.8647
 bridge_brick_l -1028.64 -1048.41 153.93 1.2801 1.0000 1.1597
@@ -448,211 +448,211 @@ bridge_stucco_s 2982.93 -1076.09 161.06 1.2311 1.0000 1.1328
 bridge_stucco_s 2985.94 -1068.61 157.42 1.2268 1.0000 1.1305
 bridge_irongate_l 3179.31 -736.77 62.39 1.2907 1.0000 1.1655
 bridge_stucco_m 2822.88 654.64 4.79 0.8119 1.0000 0.8825
-bridge_ribbon_a -1891.04 895.27 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -1891.04 895.27 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -1904.38 907.30 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -1917.72 919.34 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -1931.05 931.37 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -1944.39 943.40 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -1957.73 955.43 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -1971.07 967.47 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -1984.41 979.50 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -1997.75 991.53 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2011.09 1003.57 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2024.43 1015.60 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2037.77 1027.63 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2051.11 1039.67 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2064.45 1051.70 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2077.79 1063.73 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2091.13 1075.77 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2104.47 1087.80 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2117.81 1099.83 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2131.15 1111.87 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2144.48 1123.90 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2157.82 1135.93 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2171.16 1147.97 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2184.50 1160.00 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2197.84 1172.03 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2211.18 1184.07 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2224.52 1196.10 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2237.86 1208.13 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2251.20 1220.17 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2264.54 1232.20 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2277.88 1244.23 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2291.22 1256.27 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2304.56 1268.30 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2317.90 1280.33 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2331.24 1292.37 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2344.58 1304.40 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2357.91 1316.43 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2371.25 1328.47 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2384.59 1340.50 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2397.93 1352.53 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2411.27 1364.57 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2424.61 1376.60 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2437.95 1388.63 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2451.29 1400.66 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2464.63 1412.70 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2477.97 1424.73 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2491.31 1436.76 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2504.65 1448.80 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2517.99 1460.83 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2531.33 1472.86 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2544.67 1484.90 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2558.01 1496.93 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2571.34 1508.96 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2584.68 1521.00 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2598.02 1533.03 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2611.36 1545.06 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2624.70 1557.10 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2638.04 1569.13 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2651.38 1581.16 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2664.72 1593.20 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2678.06 1605.23 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2691.40 1617.26 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2704.74 1629.30 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2718.08 1641.33 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2731.42 1653.36 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2744.76 1665.40 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2758.10 1677.43 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2771.44 1689.46 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2784.77 1701.50 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2798.11 1713.53 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2811.45 1725.56 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2824.79 1737.60 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2838.13 1749.63 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2851.47 1761.66 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2864.81 1773.70 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2878.15 1785.73 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2891.49 1797.76 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2904.83 1809.79 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2918.17 1821.83 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2931.51 1833.86 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2944.85 1845.89 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2958.19 1857.93 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2971.53 1869.96 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2984.87 1881.99 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -2998.20 1894.03 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3011.54 1906.06 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3024.88 1918.09 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3038.22 1930.13 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3051.56 1942.16 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3064.90 1954.19 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3078.24 1966.23 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3091.58 1978.26 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3104.92 1990.29 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3118.26 2002.33 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3131.60 2014.36 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3144.94 2026.39 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3158.28 2038.43 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3171.62 2050.46 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3184.96 2062.49 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3198.30 2074.53 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3211.63 2086.56 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3224.97 2098.59 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3238.31 2110.63 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3251.65 2122.66 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3264.99 2134.69 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3278.33 2146.73 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3291.67 2158.76 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3305.01 2170.79 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3318.35 2182.83 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3331.69 2194.86 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3345.03 2206.89 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3358.37 2218.92 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3371.71 2230.96 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3385.05 2242.99 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3398.39 2255.02 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3411.73 2267.06 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3425.06 2279.09 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3438.40 2291.12 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3451.74 2303.16 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3465.08 2315.19 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3478.42 2327.22 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3491.76 2339.26 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3505.10 2351.29 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3518.44 2363.32 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3531.78 2375.36 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3545.12 2387.39 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3558.46 2399.42 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3571.80 2411.46 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3585.14 2423.49 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3598.48 2435.52 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3611.82 2447.56 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3625.16 2459.59 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3638.49 2471.62 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3651.83 2483.66 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3665.17 2495.69 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3678.51 2507.72 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3691.85 2519.76 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3705.19 2531.79 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3718.53 2543.82 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3731.87 2555.86 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3745.21 2567.89 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3758.55 2579.92 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3771.89 2591.96 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3785.23 2603.99 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3798.57 2616.02 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3811.91 2628.05 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3825.25 2640.09 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3838.59 2652.12 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3851.92 2664.15 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3865.26 2676.19 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3878.60 2688.22 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3891.94 2700.25 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3905.28 2712.29 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3918.62 2724.32 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3931.96 2736.35 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3945.30 2748.39 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3958.64 2760.42 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3971.98 2772.45 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3985.32 2784.49 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -3998.66 2796.52 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4012.00 2808.55 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4025.34 2820.59 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4038.68 2832.62 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4052.02 2844.65 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4065.35 2856.69 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4078.69 2868.72 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4092.03 2880.75 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4105.37 2892.79 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4118.71 2904.82 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4132.05 2916.85 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4145.39 2928.89 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4158.73 2940.92 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4172.07 2952.95 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4185.41 2964.99 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4198.75 2977.02 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4212.09 2989.05 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4225.43 3001.09 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4238.77 3013.12 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4252.11 3025.15 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4265.45 3037.19 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4278.78 3049.22 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4292.12 3061.25 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4305.46 3073.28 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4318.80 3085.32 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4332.14 3097.35 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4345.48 3109.38 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4358.82 3121.42 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4372.16 3133.45 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4385.50 3145.48 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4398.84 3157.52 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4412.18 3169.55 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4425.52 3181.58 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4438.86 3193.62 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4452.20 3205.65 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4465.54 3217.68 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4478.88 3229.72 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4492.21 3241.75 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4505.55 3253.78 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4518.89 3265.82 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4532.23 3277.85 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4545.57 3289.88 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4558.91 3301.92 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4572.25 3313.95 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_m -4585.59 3325.98 137.95 0.9981 0.7812 1.0000
-bridge_ribbon_z -4585.59 3325.98 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_a -1891.04 895.27 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -1891.04 895.27 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -1904.38 907.30 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -1917.72 919.34 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -1931.05 931.37 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -1944.39 943.40 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -1957.73 955.43 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -1971.07 967.47 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -1984.41 979.50 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -1997.75 991.53 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2011.09 1003.57 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2024.43 1015.60 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2037.77 1027.63 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2051.11 1039.67 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2064.45 1051.70 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2077.79 1063.73 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2091.13 1075.77 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2104.47 1087.80 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2117.81 1099.83 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2131.15 1111.87 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2144.48 1123.90 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2157.82 1135.93 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2171.16 1147.97 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2184.50 1160.00 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2197.84 1172.03 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2211.18 1184.07 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2224.52 1196.10 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2237.86 1208.13 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2251.20 1220.17 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2264.54 1232.20 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2277.88 1244.23 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2291.22 1256.27 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2304.56 1268.30 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2317.90 1280.33 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2331.24 1292.37 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2344.58 1304.40 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2357.91 1316.43 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2371.25 1328.47 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2384.59 1340.50 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2397.93 1352.53 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2411.27 1364.57 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2424.61 1376.60 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2437.95 1388.63 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2451.29 1400.66 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2464.63 1412.70 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2477.97 1424.73 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2491.31 1436.76 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2504.65 1448.80 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2517.99 1460.83 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2531.33 1472.86 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2544.67 1484.90 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2558.01 1496.93 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2571.34 1508.96 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2584.68 1521.00 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2598.02 1533.03 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2611.36 1545.06 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2624.70 1557.10 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2638.04 1569.13 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2651.38 1581.16 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2664.72 1593.20 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2678.06 1605.23 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2691.40 1617.26 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2704.74 1629.30 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2718.08 1641.33 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2731.42 1653.36 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2744.76 1665.40 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2758.10 1677.43 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2771.44 1689.46 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2784.77 1701.50 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2798.11 1713.53 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2811.45 1725.56 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2824.79 1737.60 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2838.13 1749.63 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2851.47 1761.66 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2864.81 1773.70 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2878.15 1785.73 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2891.49 1797.76 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2904.83 1809.79 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2918.17 1821.83 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2931.51 1833.86 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2944.85 1845.89 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2958.19 1857.93 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2971.53 1869.96 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2984.87 1881.99 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2998.20 1894.03 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3011.54 1906.06 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3024.88 1918.09 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3038.22 1930.13 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3051.56 1942.16 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3064.90 1954.19 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3078.24 1966.23 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3091.58 1978.26 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3104.92 1990.29 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3118.26 2002.33 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3131.60 2014.36 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3144.94 2026.39 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3158.28 2038.43 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3171.62 2050.46 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3184.96 2062.49 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3198.30 2074.53 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3211.63 2086.56 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3224.97 2098.59 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3238.31 2110.63 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3251.65 2122.66 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3264.99 2134.69 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3278.33 2146.73 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3291.67 2158.76 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3305.01 2170.79 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3318.35 2182.83 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3331.69 2194.86 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3345.03 2206.89 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3358.37 2218.92 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3371.71 2230.96 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3385.05 2242.99 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3398.39 2255.02 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3411.73 2267.06 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3425.06 2279.09 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3438.40 2291.12 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3451.74 2303.16 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3465.08 2315.19 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3478.42 2327.22 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3491.76 2339.26 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3505.10 2351.29 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3518.44 2363.32 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3531.78 2375.36 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3545.12 2387.39 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3558.46 2399.42 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3571.80 2411.46 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3585.14 2423.49 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3598.48 2435.52 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3611.82 2447.56 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3625.16 2459.59 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3638.49 2471.62 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3651.83 2483.66 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3665.17 2495.69 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3678.51 2507.72 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3691.85 2519.76 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3705.19 2531.79 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3718.53 2543.82 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3731.87 2555.86 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3745.21 2567.89 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3758.55 2579.92 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3771.89 2591.96 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3785.23 2603.99 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3798.57 2616.02 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3811.91 2628.05 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3825.25 2640.09 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3838.59 2652.12 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3851.92 2664.15 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3865.26 2676.19 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3878.60 2688.22 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3891.94 2700.25 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3905.28 2712.29 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3918.62 2724.32 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3931.96 2736.35 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3945.30 2748.39 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3958.64 2760.42 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3971.98 2772.45 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3985.32 2784.49 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -3998.66 2796.52 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4012.00 2808.55 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4025.34 2820.59 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4038.68 2832.62 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4052.02 2844.65 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4065.35 2856.69 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4078.69 2868.72 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4092.03 2880.75 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4105.37 2892.79 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4118.71 2904.82 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4132.05 2916.85 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4145.39 2928.89 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4158.73 2940.92 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4172.07 2952.95 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4185.41 2964.99 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4198.75 2977.02 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4212.09 2989.05 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4225.43 3001.09 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4238.77 3013.12 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4252.11 3025.15 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4265.45 3037.19 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4278.78 3049.22 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4292.12 3061.25 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4305.46 3073.28 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4318.80 3085.32 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4332.14 3097.35 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4345.48 3109.38 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4358.82 3121.42 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4372.16 3133.45 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4385.50 3145.48 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4398.84 3157.52 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4412.18 3169.55 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4425.52 3181.58 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4438.86 3193.62 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4452.20 3205.65 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4465.54 3217.68 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4478.88 3229.72 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4492.21 3241.75 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4505.55 3253.78 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4518.89 3265.82 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4532.23 3277.85 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4545.57 3289.88 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4558.91 3301.92 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4572.25 3313.95 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -4585.59 3325.98 137.95 0.9981 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_z -4585.59 3325.98 137.95 0.9981 0.7812 1.0000
 bridge_irongate_l -1430.56 1289.02 44.64 1.3739 1.0000 1.0618
 bridge_brick_l -1425.88 1080.61 -31.37 1.1129 1.0000 1.0663
 # merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_a -2122.07 783.30 142.12 0.9765 0.7778 1.0000
@@ -664,15 +664,15 @@ bridge_brick_l -1425.88 1080.61 -31.37 1.1129 1.0000 1.0663
 # merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_m -2214.55 855.25 142.12 0.9765 0.7778 1.0000
 # merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_m -2233.05 869.64 142.12 0.9765 0.7778 1.0000
 # merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_girder_z -2233.05 869.64 142.12 0.9765 0.7778 1.0000
-bridge_girder_a -2235.78 866.33 -37.98 0.9765 1.4000 1.0000
-bridge_girder_m -2235.78 866.33 -37.98 0.9765 1.4000 1.0000
-bridge_girder_m -2217.31 851.90 -37.98 0.9765 1.4000 1.0000
-bridge_girder_m -2198.83 837.48 -37.98 0.9765 1.4000 1.0000
-bridge_girder_m -2180.36 823.06 -37.98 0.9765 1.4000 1.0000
-bridge_girder_m -2161.89 808.64 -37.98 0.9765 1.4000 1.0000
-bridge_girder_m -2143.42 794.21 -37.98 0.9765 1.4000 1.0000
-bridge_girder_m -2124.95 779.79 -37.98 0.9765 1.4000 1.0000
-bridge_girder_z -2124.95 779.79 -37.98 0.9765 1.4000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_a -2235.78 866.33 -37.98 0.9765 1.4000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -2235.78 866.33 -37.98 0.9765 1.4000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -2217.31 851.90 -37.98 0.9765 1.4000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -2198.83 837.48 -37.98 0.9765 1.4000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -2180.36 823.06 -37.98 0.9765 1.4000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -2161.89 808.64 -37.98 0.9765 1.4000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -2143.42 794.21 -37.98 0.9765 1.4000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -2124.95 779.79 -37.98 0.9765 1.4000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_z -2124.95 779.79 -37.98 0.9765 1.4000 1.0000
 # merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_a -2238.02 855.94 -37.94 1.0416 0.6250 1.0000
 # merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2238.02 855.94 -37.94 1.0416 0.6250 1.0000
 # merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2223.23 844.41 -37.94 1.0416 0.6250 1.0000
@@ -693,26 +693,26 @@ bridge_girder_z -2124.95 779.79 -37.98 0.9765 1.4000 1.0000
 # merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2211.50 859.07 142.06 1.0416 0.7812 1.0000
 # merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_m -2226.29 870.60 142.06 1.0416 0.7812 1.0000
 # merged into the bridge on line 666 (parallel OSM way of the same bridge): bridge_ribbon_z -2226.29 870.60 142.06 1.0416 0.7812 1.0000
-bridge_ribbon_a -2108.64 816.62 102.52 1.0344 0.7812 1.0000
-bridge_ribbon_m -2108.64 816.62 102.52 1.0344 0.7812 1.0000
-bridge_ribbon_m -2112.67 834.79 102.52 1.0344 0.7812 1.0000
-bridge_ribbon_z -2112.67 834.79 102.52 1.0344 0.7812 1.0000
-bridge_girder_a -2442.87 1136.65 -83.91 1.0753 0.7778 1.0000
-bridge_girder_m -2442.87 1136.65 -83.91 1.0753 0.7778 1.0000
-bridge_girder_z -2442.87 1136.65 -83.91 1.0753 0.7778 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_a -2108.64 816.62 102.52 1.0344 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2108.64 816.62 102.52 1.0344 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_m -2112.67 834.79 102.52 1.0344 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_ribbon_z -2112.67 834.79 102.52 1.0344 0.7812 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_a -2442.87 1136.65 -83.91 1.0753 0.7778 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -2442.87 1136.65 -83.91 1.0753 0.7778 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_z -2442.87 1136.65 -83.91 1.0753 0.7778 1.0000
 # removed by the map audit (no water under it): bridge_brick_l -1943.89 754.22 -82.77 1.0027 1.0000 1.0016
-bridge_liberta_a -1823.71 751.77 -77.63 1.0919 0.3000 1.0000
-bridge_liberta_m -1823.71 751.77 -77.63 1.0919 0.3000 1.0000
-bridge_liberta_m -1820.90 738.97 -77.63 1.0919 0.3000 1.0000
-bridge_liberta_z -1820.90 738.97 -77.63 1.0919 0.3000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_a -1823.71 751.77 -77.63 1.0919 0.3000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_m -1823.71 751.77 -77.63 1.0919 0.3000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_m -1820.90 738.97 -77.63 1.0919 0.3000 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_z -1820.90 738.97 -77.63 1.0919 0.3000 1.0000
 bridge_brick_l -1452.89 1291.59 133.16 1.0580 1.0000 1.0344
 bridge_irongate -1482.62 1004.22 -35.43 1.0083 1.0000 0.9193
-bridge_girder_a -1842.39 937.08 -80.72 0.9365 0.7778 1.0000
-bridge_girder_m -1842.39 937.08 -80.72 0.9365 0.7778 1.0000
-bridge_girder_m -1838.77 914.90 -80.72 0.9365 0.7778 1.0000
-bridge_girder_m -1835.14 892.72 -80.72 0.9365 0.7778 1.0000
-bridge_girder_m -1831.52 870.54 -80.72 0.9365 0.7778 1.0000
-bridge_girder_z -1831.52 870.54 -80.72 0.9365 0.7778 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_a -1842.39 937.08 -80.72 0.9365 0.7778 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -1842.39 937.08 -80.72 0.9365 0.7778 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -1838.77 914.90 -80.72 0.9365 0.7778 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -1835.14 892.72 -80.72 0.9365 0.7778 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_m -1831.52 870.54 -80.72 0.9365 0.7778 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_girder_z -1831.52 870.54 -80.72 0.9365 0.7778 1.0000
 bridge_castiron -1508.27 1232.63 138.51 1.0677 1.0000 1.0401
 # merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_bowstring -1867.85 912.59 -87.32 1.5807 0.7000 1.0000
 # merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_a -1863.61 936.42 -87.19 1.0100 0.3636 1.0000
@@ -722,13 +722,13 @@ bridge_castiron -1508.27 1232.63 138.51 1.0677 1.0000 1.0401
 # merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_m -1861.82 900.10 -87.19 1.0100 0.3636 1.0000
 # merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_m -1861.23 887.99 -87.19 1.0100 0.3636 1.0000
 # merged into the bridge on line 724 (parallel OSM way of the same bridge): bridge_liberta_z -1861.23 887.99 -87.19 1.0100 0.3636 1.0000
-bridge_liberta_a -1858.57 888.73 93.79 1.0561 0.8888 1.0000
-bridge_liberta_m -1858.57 888.73 93.79 1.0561 0.8888 1.0000
-bridge_liberta_m -1859.41 901.37 93.79 1.0561 0.8888 1.0000
-bridge_liberta_m -1860.25 914.02 93.79 1.0561 0.8888 1.0000
-bridge_liberta_m -1861.08 926.66 93.79 1.0561 0.8888 1.0000
-bridge_liberta_m -1861.92 939.31 93.79 1.0561 0.8888 1.0000
-bridge_liberta_z -1861.92 939.31 93.79 1.0561 0.8888 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_a -1858.57 888.73 93.79 1.0561 0.8888 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_m -1858.57 888.73 93.79 1.0561 0.8888 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_m -1859.41 901.37 93.79 1.0561 0.8888 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_m -1860.25 914.02 93.79 1.0561 0.8888 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_m -1861.08 926.66 93.79 1.0561 0.8888 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_m -1861.92 939.31 93.79 1.0561 0.8888 1.0000
+# replaced by west hero structures (landmarks/west_*, tools/procedural/west_hero.py): bridge_liberta_z -1861.92 939.31 93.79 1.0561 0.8888 1.0000
 bridge_noparapet -1537.94 993.66 57.79 1.5750 1.0000 1.2334
 bridge_irongate_l -1716.34 1163.03 -91.70 1.4826 1.0000 1.1982
 bridge_stucco_s -1616.20 1111.35 -44.44 1.2473 1.0000 1.1418
