@@ -380,8 +380,8 @@ object WestOverlay {
                                         val mx = px - sin(ang) * 3.4f * side; val my = py + cos(ang) * 3.4f * side
                                         if (mx in 0f..256f && my in 0f..256f && t.solidAt(mx, my) > 0.5f && !occupied(mx, my)) {
                                             det.color(0.35f, 0.38f, 0.40f, 0.5f)
-                                            det.frustum(mx, my, Z.GROUND, 0.14f, 0.09f, 6.4f, 6)
-                                            det.box(mx - sin(ang) * -1.7f * side, my + cos(ang) * -1.7f * side, Z.GROUND + 6.1f, 0.05f, 1.75f, 0.05f, ang)
+                                            det.frustum(mx, my, Z.GROUND, 0.20f, 0.13f, 6.4f, 6)
+                                            det.box(mx - sin(ang) * -1.7f * side, my + cos(ang) * -1.7f * side, Z.GROUND + 6.1f, 0.08f, 1.75f, 0.08f, ang)
                                             masts++
                                         }
                                         d += 48f
@@ -443,8 +443,8 @@ object WestOverlay {
                     val lx = gx - ox; val ly = gy - oy
                     if (lx in 1f..255f && ly in 1f..255f && inPoly(p.xy, gx, gy) && clsAt(lx, ly) == CLS_PARKING && !occupied(lx, ly) && !inHeroLot(gx, gy) &&
                             HERO_MASTS.none { hypot(it[0] - gx, it[1] - gy) < 20f }) {
-                        gen.color(0.40f, 0.43f, 0.45f, 0.5f); gen.frustum(lx, ly, Z.GROUND, 0.16f, 0.09f, 15f, 6)
-                        gen.color(0.9f, 0.85f, 0.6f, 0.6f); gen.box(lx, ly, Z.GROUND + 15.1f, 0.9f, 0.25f, 0.12f, ang)
+                        gen.color(0.40f, 0.43f, 0.45f, 0.5f); gen.frustum(lx, ly, Z.GROUND, 0.24f, 0.14f, 15f, 6)
+                        gen.color(0.9f, 0.85f, 0.6f, 0.6f); gen.box(lx, ly, Z.GROUND + 15.1f, 1.2f, 0.32f, 0.16f, ang)
                     }
                     gy += 55f
                 }

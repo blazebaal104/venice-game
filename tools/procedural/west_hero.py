@@ -27,7 +27,7 @@ Run: python3 tools/procedural/west_hero.py
 """
 import math, os, random, struct, sys, zlib
 sys.path.insert(0, os.path.dirname(__file__))
-from meshlib import Mesh, PLASTER0, BRICK0, ISTRIAN, ISTRIAN_WORN, ASHLAR, MASEGNI, TRACHYTE_DARK, PLANKS, LEAD, RUST
+from meshlib import Mesh, PLASTER0, BRICK0, ISTRIAN, ISTRIAN_WORN, ASHLAR, MASEGNI, TRACHYTE_DARK, PLANKS, LEAD, RUST, FINE_GRAIN
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 ASSETS = os.path.join(ROOT, 'app/src/main/assets')
@@ -164,7 +164,7 @@ class W:
     # toy-saturated in Realistica and blow out to white in Semplice (QA round 1).
     def col(self, r, g, b, gloss=0.0): self.m.color(r, g, b, gloss)
     def mat(self, layer, r=1, g=1, b=1): self.m.mat(layer, r, g, b)
-    def asphalt(self): self.mat(TRACHYTE_DARK, 0.40, 0.41, 0.44)
+    def asphalt(self): self.mat(FINE_GRAIN, 0.112, 0.115, 0.123)  # linear tint on fine grain; trachyte read as checker slabs (shader remaps old meshes)
     def concrete(self): self.col(0.30, 0.30, 0.29, 0.05)        # plain: ASHLAR blocks read overscaled on piers/girders
     def concrete_dark(self): self.col(0.16, 0.16, 0.155, 0.05)
     def brick(self): self.mat(BRICK0, 0.80, 0.74, 0.69)
