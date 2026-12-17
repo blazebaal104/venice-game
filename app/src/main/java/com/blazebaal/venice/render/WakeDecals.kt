@@ -22,6 +22,7 @@ class WakeDecals {
     val spray = FloatArray(SPRAY_V * F); var sprayN = 0; private set
     /** the water right at the hull: the boil behind the transom and the wash peeling off the sides */
     val near = FloatArray(NEAR_V * F); var nearN = 0; private set
+    private val normX = FloatArray(80); private val normY = FloatArray(80)
     private val ptsX = FloatArray(80); private val ptsY = FloatArray(80); private val ptsD = FloatArray(80)
     // nearField scratch (was: an ArrayList + a FloatArray per path point, per side and per cell
     // corner, for every boat every frame) and the strip's u coordinates, computed once per boat
@@ -42,16 +43,19 @@ class WakeDecals {
         val ch = cos(heading); val sh = sin(heading)
         val sx = x - ch * halfLen; val sy = y - sh * halfLen
         val t = tracks.getOrPut(id) { Track() }
-        val dtT = (time - t.seen).coerceIn(0f, 0.5f)
+        val elapsed = time - t.seen
+        val dtT = elapsed.coerceIn(0f, 0.5f)
         t.seen = time
         val tdx = sx - t.px[t.head]; val tdy = sy - t.py[t.head]; val td2 = tdx * tdx + tdy * tdy
-        if (t.count == 0 || td2 > 1600f) { t.count = 1; t.head = 0; t.px[0] = sx; t.py[0] = sy }
+        if (t.count == 0 || td2 > 1600f || elapsed !in 0f..2f) {
+            t.count = 1; t.head = 0; t.px[0] = sx; t.py[0] = sy; t.energy = 0f
+        }
         else if (td2 > STEP * STEP) { t.head = (t.head + 1) % N; t.px[t.head] = sx; t.py[t.head] = sy; t.count = min(N, t.count + 1) }
         t.energy = max(t.energy * exp(-dtT / 5f), abs(speed))
         val sp = max(abs(speed), t.energy * 0.55f)
         // fades in from a standstill (a hard cut at some tiny speed made the whole wake blink on and off)
-        val vis = smooth(0.3f, 4.5f, sp) * smooth(0.0f, 1f, sp / 4.5f)       // builds up over the first ~15 km/h, never switches on
-        if (vis < 0.02f) return
+        val vis = smooth(0.25f, 3.2f, sp)
+        if (vis < 0.02f || wakeN + 6 * COLS > MAX_V) return
         val f = (sp / max(top, 1f)).coerceIn(0f, 1.2f)
         // each hull its own: a little wider or narrower, a little more or less lively
         val rnd = ((id * 2654435761L.toInt()) ushr 8 and 255) / 255f
@@ -62,7 +66,7 @@ class WakeDecals {
         val hump = if (planing) smooth(0.12f, 0.3f, f) * (1f - smooth(0.42f, 0.62f, f)) else smooth(0.35f, 0.7f, f) * (1f - smooth(0.85f, 1.1f, f)) * 0.6f
         val foam = (if (planing) smooth(0.35f, 0.95f, f) * 0.9f + 0.3f * hump else 0.25f * smooth(0.6f, 1f, f)).coerceAtMost(1f) * vis
         val amp = ((sp / 4f).coerceIn(0.15f, 1f) * (1f + 0.45f * hump) * vary).coerceAtMost(1.25f) * vis
-        val len = if (planing && foam > 0f) (8f + sp * 3f + foam * sp * 2.5f).coerceAtMost(110f) * (1f - 0.25f * hump) else (6f + sp * 3.5f).coerceAtMost(30f)
+        val len = if (planing && foam > 0f) (8f + sp * 3f + foam * sp * 2.5f).coerceAtMost(110f) * (1f - 0.25f * hump) else (6f + sp * 5f).coerceAtMost(46f)
         val tanK = 0.354f * (1f - 0.55f * smooth(0.45f, 1f, f) * min(foam, 1f)) * (1f + 0.55f * hump) * (0.94f + 0.12f * rnd)
         // the path back from the stern: the track's points, newest first, then straight on past its end, in pieces
         // of at most 3 m
@@ -84,17 +88,30 @@ class WakeDecals {
             } else { bx = ax + dirx * piece; by = ay + diry * piece }
             val el = hypot(bx - ax, by - ay)
             dirx = (bx - ax) / el; diry = (by - ay) / el
-            val step = min(el, piece)
+            val step = min(min(el, piece), len - ptsD[n - 1])
             ptsX[n] = ax + dirx * step; ptsY[n] = ay + diry * step; ptsD[n] = ptsD[n - 1] + step
             if (k < t.count && step >= el - 1e-3f) k++              // reached that track point: on to the next
             n++
         }
-        // the strip: COLS columns across, every piece a row of quads
+        // Adjacent rows share their cross-section even when a boat turns.
+        for (i in 0 until n) {
+            val lo = max(i-1, 0)
+            val hi = min(i+1, n-1)
+            val dx = ptsX[hi] - ptsX[lo]
+            val dy = ptsY[hi] - ptsY[lo]
+            val d = sqrt(dx*dx + dy*dy)
+            if (i > 0 && (d < 0.001f || dx*normY[i-1] - dy*normX[i-1] < 0f)) {
+                n = i
+                break
+            }
+            normX[i] = -dy / max(0.001f,d)
+            normY[i] = dx / max(0.001f,d)
+        }
         for (i in 0 until n - 1) {
             if (wakeN + cols * 6 > MAX_V) return
             val ax = ptsX[i]; val ay = ptsY[i]; val bx = ptsX[i + 1]; val by = ptsY[i + 1]
-            val ex = bx - ax; val ey = by - ay; val el = max(hypot(ex, ey), 1e-3f)
-            val nx = -ey / el; val ny = ex / el
+            val nx = normX[i]; val ny = normY[i]
+            val endX = normX[i+1]; val endY = normY[i+1]
             val d0 = ptsD[i]; val d1 = min(ptsD[i + 1], len)
             val w0 = (beam * 0.5f + d0 * tanK) / 0.94f; val w1 = (beam * 0.5f + d1 * tanK) / 0.94f
             val v0 = d0 / len; val v1 = d1 / len
@@ -103,8 +120,8 @@ class WakeDecals {
                 val s0 = u0 * 2f - 1f; val s1 = u1 * 2f - 1f
                 val x00 = ax + nx * w0 * s0; val y00 = ay + ny * w0 * s0
                 val x10 = ax + nx * w0 * s1; val y10 = ay + ny * w0 * s1
-                val x11 = bx + nx * w1 * s1; val y11 = by + ny * w1 * s1
-                val x01 = bx + nx * w1 * s0; val y01 = by + ny * w1 * s0
+                val x11 = bx + endX * w1 * s1; val y11 = by + endY * w1 * s1
+                val x01 = bx + endX * w1 * s0; val y01 = by + endY * w1 * s0
                 put(x00, y00, 0f, u0, v0, amp, foam); put(x10, y10, 0f, u1, v0, amp, foam); put(x11, y11, 0f, u1, v1, amp, foam)
                 put(x00, y00, 0f, u0, v0, amp, foam); put(x11, y11, 0f, u1, v1, amp, foam); put(x01, y01, 0f, u0, v1, amp, foam)
             }
@@ -135,6 +152,7 @@ class WakeDecals {
     /** a patch between four local points (hull side a-b at u 0..1 across, v 0 at a-d..1 at b-c), cut into cells */
     private fun patch(x: Float, y: Float, c: Float, s: Float, x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float,
                       u0: Float, u1: Float, v0: Float, v1: Float, a: Float, k: Float, nu: Int, nv: Int) {
+        if (nearN + nu * nv * 6 > NEAR_V) return
         // corners: 0 = (u0, v0), 1 = (u1, v0), 2 = (u1, v1), 3 = (u0, v1)
         for (i in 0 until nv) for (j in 0 until nu) {
             val fu0 = j / nu.toFloat(); val fu1 = (j + 1) / nu.toFloat(); val fv0 = i / nv.toFloat(); val fv1 = (i + 1) / nv.toFloat()
@@ -182,7 +200,7 @@ class WakeDecals {
         if (id != Int.MIN_VALUE) {
             val pa = paths.getOrPut(id) { Path() }
             val pdx = tx - pa.x[pa.head]; val pdy = ty - pa.y[pa.head]; val pd2 = pdx * pdx + pdy * pdy
-            if (pa.count == 0 || pd2 > 36f) { pa.count = 1; pa.head = 0; pa.x[0] = tx; pa.y[0] = ty }
+            if (pa.count == 0 || pd2 > 36f || pathTime - pa.seen !in 0f..2f) { pa.count = 1; pa.head = 0; pa.x[0] = tx; pa.y[0] = ty }
             else if (pd2 > 0.64f) { pa.head = (pa.head + 1) % 40; pa.x[pa.head] = tx; pa.y[pa.head] = ty; pa.count = min(40, pa.count + 1) }
             pa.seen = pathTime
             var acc = 0f; var px = tx; var py = ty
@@ -205,6 +223,7 @@ class WakeDecals {
                 val sub = max(1, ceil(segL / cellEff).toInt())
                 sideInto(nPts, k, c, s); val skx = sideX; val sky = sideY
                 for (q in 0 until sub) {
+                    if (nearN + across * 6 > NEAR_V) return
                     val f0 = q / sub.toFloat(); val f1 = (q + 1) / sub.toFloat()
                     val v0 = (vAcc + segL * f0) / total; val v1 = (vAcc + segL * f1) / total
                     val cx0 = nfX[k - 1] + (nfX[k] - nfX[k - 1]) * f0; val cy0 = nfY[k - 1] + (nfY[k] - nfY[k - 1]) * f0

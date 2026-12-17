@@ -468,7 +468,7 @@ out vec4 o;
 void main() {
     if (vW.z < uClipZ) discard;
     vec2 uv = (vL + 1.0) / 258.0;
-    vec2 mk = texture(uMask, uv).rg;
+    vec3 mk = texture(uMask, uv).rgb;
     float cov = uMarshPass > 0.5 ? mk.g : mk.r;
     if (cov < 0.5) discard;
     if (uMarshPass > 0.5 && distance(vW.xy, uCam.xy) < uGrassR) discard;
@@ -498,7 +498,7 @@ void main() {
     if (uMarshPass < 0.5 && c > 1.5 && c < 3.5 && vW.x < -1400.0)
         alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.42, 0.62, 0.34), 0.80);   // west lawns: deep olive, not pale neon
     if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
-    o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) : vec3(0.0)), vW), 1.0);
+    o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18)) * 2.4 : vec3(0.0)), vW), 1.0);
 }
 """
     const val SKY_LOW_FS = """#version 300 es
@@ -1174,7 +1174,7 @@ out vec4 o;
 void main() {
     if (vW.z < uClipZ) discard;
     vec2 uv = (vL + 1.0) / 258.0;
-    vec2 mk = texture(uMask, uv).rg;
+    vec3 mk = texture(uMask, uv).rgb;
     float cov = uMarshPass > 0.5 ? mk.g : mk.r;
     if (cov < 0.5) discard;
     if (uMarshPass > 0.5) {
@@ -1249,7 +1249,7 @@ void main() {
         }
     }
     vec3 n = perturb(vec3(0, 0, 1), vec3(1, 0, 0), vec3(0, 1, 0), tn, 0.9);
-    o = vec4(fog(light(alb, n, vW, rough, 0.95, 0.04) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) : vec3(0.0)), vW), 1.0);
+    o = vec4(fog(light(alb, n, vW, rough, 0.95, 0.04) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18)) * 2.4 : vec3(0.0)), vW), 1.0);
 }
 """
 
@@ -1257,7 +1257,7 @@ void main() {
     val WATER_VS = """#version 300 es
 layout(location=0) in vec3 aPos;
 uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uGridHalf;
-uniform sampler2D uWake; uniform vec3 uWakeO;   // xy = world corner of the wake grid, z = its size in metres
+
 uniform vec4 uBoat; uniform vec2 uHull;          // the player's hull: x, y, heading, speed ; half length, half beam
 out vec3 vW; out float vFade;
 ${Waves.glsl()}
@@ -1265,25 +1265,7 @@ void main() {
     vec3 w = aPos + vec3(uCenter.xy, 0.0);
     float edge = max(abs(aPos.x), abs(aPos.y)) / uGridHalf;
     vFade = 1.0 - smoothstep(0.7, 1.0, edge);
-    vec2 wuv = (w.xy - uWakeO.xy) / uWakeO.z;
-    float wk = 0.0;
-    if (wuv.x > 0.0 && wuv.y > 0.0 && wuv.x < 1.0 && wuv.y < 1.0) {
-        wk = textureLod(uWake, wuv, 0.0).r;
-        float e = 1.0 / float(textureSize(uWake, 0).x); float cellM = uWakeO.z * e;
-        vec2 gr = vec2(textureLod(uWake, wuv + vec2(e, 0.0), 0.0).r - textureLod(uWake, wuv - vec2(e, 0.0), 0.0).r,
-                       textureLod(uWake, wuv + vec2(0.0, e), 0.0).r - textureLod(uWake, wuv - vec2(0.0, e), 0.0).r) / (2.0 * cellM);
-        // a bad value from the simulation must never move the mesh (NaN/inf would throw it up into walls)
-        if (isnan(wk) || isinf(wk)) wk = 0.0;
-        if (any(isnan(gr)) || any(isinf(gr))) gr = vec2(0.0);
-        wk = clamp(wk, -0.8, 0.8);
-        // the hull's own bow/stern wave never climbs the hull: right at the player's boat the wake can only dip
-        vec2 bd = w.xy - uBoat.xy; float bc = cos(uBoat.z), bs = sin(uBoat.z);
-        vec2 bl = vec2(bd.x * bc + bd.y * bs, -bd.x * bs + bd.y * bc);
-        float hullIn = 1.0 - smoothstep(0.0, 1.5, max(abs(bl.x) - uHull.x, abs(bl.y) - uHull.y));
-        wk = mix(wk, min(wk, 0.0), hullIn);
-        w.xy -= clamp(gr, -0.4, 0.4) * 0.5 * (1.0 - hullIn);        // choppy: crests pinch, troughs widen
-    }
-    w.z = waveH(w.xy, uTime, uWaveAmp) * vFade + wk;
+    w.z = waveH(w.xy, uTime, uWaveAmp) * vFade;
     vW = w; gl_Position = uVP * vec4(w, 1.0);
 }
 """
@@ -1293,35 +1275,16 @@ $COMMON
 ${Waves.glsl()}
 in vec3 vW; in float vFade;
 uniform sampler2D uRefl; uniform vec2 uScreen; uniform float uWaveAmp;
-uniform sampler2D uWake; uniform vec3 uWakeO; uniform vec2 uWakeDir; uniform vec2 uRipOff;   // wake state: r height, g previous height, b foam, a aeration
+
 uniform sampler2D uWaterN;                       // tileable ripple slopes (rg), baked once at start-up
-uniform sampler2D uFoamT;                        // baked foam: r lace, g froth, b blotches (assets/water/foam.png)
+
 uniform vec4 uBoat; uniform vec2 uHull;          // x, y, heading, speed ; half length, half beam
 out vec4 o;
 vec2 ripple(vec2 uv) { return texture(uWaterN, uv).rg * 2.0 - 1.0; }
 void main() {
     vec2 p = vW.xy;
     vec2 g = waveG(p, uTime, uWaveAmp) * max(vFade, 0.35);
-    // simulated wake: slope from the heightfield, foam / aeration from its other channels
-    vec2 wuv = (p - uWakeO.xy) / uWakeO.z;
-    float foam = 0.0; float wakeE = 0.0; float milkA = 0.0; vec2 wakeSlope = vec2(0.0); float hcF = 0.0;
-    if (wuv.x > 0.004 && wuv.y > 0.004 && wuv.x < 0.996 && wuv.y < 0.996) {
-        float wn = float(textureSize(uWake, 0).x); float e = 1.0 / wn; float cellM = uWakeO.z / wn;
-        vec4 wt = texture(uWake, wuv);
-        float hE = texture(uWake, wuv + vec2(e, 0.0)).r, hW = texture(uWake, wuv - vec2(e, 0.0)).r;
-        float hN = texture(uWake, wuv + vec2(0.0, e)).r, hS = texture(uWake, wuv - vec2(0.0, e)).r;
-        float border = smoothstep(0.0, 0.06, min(min(wuv.x, wuv.y), min(1.0 - wuv.x, 1.0 - wuv.y)));
-        vec2 wg = vec2(hE - hW, hN - hS) / (2.0 * cellM) * border;
-        if (any(isnan(wt)) || any(isinf(wt))) wt = vec4(0.0);
-        if (isnan(hE + hW + hN + hS) || isinf(hE + hW + hN + hS)) { hE = 0.0; hW = 0.0; hN = 0.0; hS = 0.0; }
-        hE = clamp(hE, -0.8, 0.8); hW = clamp(hW, -0.8, 0.8); hN = clamp(hN, -0.8, 0.8); hS = clamp(hS, -0.8, 0.8); wt.r = clamp(wt.r, -0.8, 0.8);
-        float hc = wt.r; hcF = hc;
-        float lapW = (hE + hW + hN + hS - 4.0 * hc) / (cellM * cellM);
-        wakeE = clamp((abs(hc) * 2.5 + length(wg) * 3.0 + clamp(-lapW * 8.0, 0.0, 1.0)) * border, 0.0, 1.5);   // capillary chop on crests
-        foam = wt.b * border; milkA = wt.a * border;
-        g += wg * mix(5.0, 1.5, smoothstep(0.3, 0.8, foam)); wakeSlope = wg;    // strong slope on the clean arms, not on the wash
-        wakeE += max(hc, 0.0) * 4.0;                                           // churn on the stern mound
-    }
+    float wakeE = 0.0;
     // churned water right next to a moving hull (no mirror beside a boat at speed)
     {
         vec2 d = p - uBoat.xy; float ch = cos(uBoat.z), sh = sin(uBoat.z);
@@ -1329,29 +1292,17 @@ void main() {
         float outD = max(abs(l.x) - uHull.x, abs(l.y) - uHull.y);
         wakeE = max(wakeE, (1.0 - clamp(outD / 3.0, 0.0, 1.0)) * clamp(uBoat.w / 8.0, 0.0, 1.0) * 1.3);
     }
-    // frame aligned with the wash: along / across the boat's track
-    vec2 al = uWakeDir, ac = vec2(-uWakeDir.y, uWakeDir.x);
-    // measured from the boat (not from the world origin, hundreds of metres away: turning the boat used to swing the
-    // whole pattern round that far point, so it slid across the water like a cloud of particles)
-    vec2 pr = p - uBoat.xy;
-    vec2 pw = vec2(dot(pr, al) * 0.2, dot(pr, ac));      // stretched along the track -> long turbulent streaks
-    // the boil: churned, bulging water where the wash is fresh (just behind the outboard)
-    if (foam > 0.35) {
-        float bs = smoothstep(0.35, 0.9, foam);
-        g += ripple(p * 0.42 + uRipOff) * 0.55 * bs;      // scroll accumulated frame by frame (was direction * total time)
-        wakeE = max(wakeE, bs * 1.5);
-    }
+
     // wake waves carry short, steep wavelets: much rougher surface where the wake energy is
     if (wakeE > 0.01) g += (ripple(p * 0.55 + vec2(uTime * 0.13, -uTime * 0.09)) * 0.16 + ripple(p * 1.1 - vec2(uTime * 0.11, uTime * 0.16)) * 0.09) * wakeE;
-    // ambient ripples (two scrolling layers of the baked slope texture); the turbulent track is a slick that kills them
-    float slick = 1.0 - 0.75 * clamp(milkA * 2.0, 0.0, 1.0) * (1.0 - clamp(foam * 2.0, 0.0, 1.0));
-    g += (ripple(p * 0.085 + vec2(uTime * 0.021, uTime * 0.012)) * 0.075 + ripple(p * 0.23 - vec2(uTime * 0.017, -uTime * 0.03)) * 0.045) * slick;
+
+    g += (ripple(p * 0.085 + vec2(uTime * 0.021, uTime * 0.012)) * 0.075 + ripple(p * 0.23 - vec2(uTime * 0.017, -uTime * 0.03)) * 0.045);
     vec3 n = normalize(vec3(-g, 1.0));
     vec3 v = normalize(uCam - vW);
     float nv = max(dot(n, v), 0.0);
     float wx5 = clamp(1.0 - nv, 0.0, 1.0); float fres = 0.02 + 0.98 * wx5 * wx5 * wx5 * wx5 * wx5;
-    vec2 roff = clamp(n.xy * 0.05 * wakeE * 2.5 + wakeSlope * 0.12, -0.03, 0.03)
-              * (1.0 - clamp(foam, 0.0, 1.0)) * (1.0 - smoothstep(60.0, 200.0, length(uCam - vW)));
+    vec2 roff = clamp(n.xy * 0.125 * wakeE, -0.03, 0.03)
+              * (1.0 - smoothstep(60.0, 200.0, length(uCam - vW)));
     vec2 suv = gl_FragCoord.xy / uScreen + n.xy * 0.035 + roff;
     vec3 refl = texture(uRefl, suv).rgb;
     float sh = sunShadow(vW, vec3(0, 0, 1));
@@ -1368,33 +1319,7 @@ void main() {
     float sk = 1.0 / (1.0 + 900.0 * nvar);
     float p1 = max(600.0 * sk, 30.0);
     float spec = pow(nh, p1) * 40.0 * (p1 / 600.0) + pow(nh, max(80.0 * sk, 12.0)) * 0.6 * max(sk, 0.35);
-    col += uSunCol * spec * sh * fres * 4.0 * (1.0 - 0.6 * clamp(milkA, 0.0, 1.0));
-    float aerT = clamp(milkA * 0.9 + foam * 0.4, 0.0, 1.0);
-    // the hollow behind the mound: water drops away and you see deeper into it - darker, glassier
-    if (milkA > 0.15) col *= 1.0 - clamp(-hcF * 3.0, 0.0, 0.35) * (1.0 - clamp(foam * 1.5, 0.0, 1.0));
-    if (aerT > 0.005) {
-        vec3 milk = mix(vec3(0.045, 0.075, 0.06), vec3(0.06, 0.15, 0.13), smoothstep(0.08, 0.6, milkA)) * (uSkyAmb * 1.2 + uSunCol * 0.4 * sh);
-        col = mix(col, milk, aerT * 0.45);
-    }
-    if (foam > 0.01) {
-        // lace streaked along the track: torn patches x bubble rafts x fine froth, slowly boiling
-        vec2 q = pw + n.xy * 0.4 + vec2(0.0, milkA * pw.x * 0.25);
-        // two scrolling samples of the baked lace at unrelated scales (no visible tiling) + fine froth
-        float lace = texture(uFoamT, q * 0.1 + uTime * 0.006).r * 0.58 + texture(uFoamT, q * 0.37 - vec2(uTime * 0.019, uTime * 0.011)).r * 0.42
-                   + (texture(uFoamT, q * 1.1 + uTime * 0.03).g - 0.5) * 0.18;
-        float thr = 1.0 - clamp(foam, 0.0, 1.0) * mix(0.64, 0.86, smoothstep(0.6, 0.95, foam));
-        float fw = smoothstep(thr - 0.06, thr + 0.06, lace);
-        vec2 sb = ripple(q * 0.9 + uTime * 0.02);
-        vec3 nf = normalize(vec3(-g * 0.6 - sb * 0.5, 1.0));
-        float alb = 0.62 + 0.28 * clamp(sb.x * 0.5 + 0.5, 0.0, 1.0) * (0.7 + 0.3 * texture(uFoamT, p * 0.21).g);
-        float dif = max(dot(nf, uSunDir), 0.0);
-        vec3 white = vec3(alb, alb * 1.03, alb * 1.02) * (uSunCol * 0.6 * dif * sh + uSkyAmb * (1.1 + 0.4 * nf.z));
-        float sub = smoothstep(thr - 0.3, thr - 0.1, lace) * (1.0 - fw);
-        col = mix(col, vec3(0.25, 0.50, 0.45) * (uSkyAmb * 1.1 + uSunCol * 0.35 * sh), sub * 0.45);
-        float fringe = smoothstep(thr - 0.22, thr - 0.04, lace) * (1.0 - fw);
-        col = mix(col, vec3(0.20, 0.42, 0.38) * (uSkyAmb * 1.2 + uSunCol * 0.45 * sh), fringe * 0.5);
-        col = mix(col, white, fw * 0.95);
-    }
+    col += uSunCol * spec * sh * fres * 4.0;
     o = vec4(fog(col, vW), 1.0);
 }
 """
@@ -1768,28 +1693,22 @@ void main() {
     val DECAL_VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aInfo;
 uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn;
-uniform sampler2D uWake; uniform vec3 uWakeO;
+
 out vec3 vW; out vec4 vInfo; out float vLight;
 ${Waves.glsl()}
 void main() {
     vLight = 0.5;
-    // on the water exactly as the water mesh puts it (the same waves, faded the same way, the player's simulated
-    // wake added) and a little above, so the swell never rolls over it; flat water in Semplice
+    // Match the ambient swell, estimating cell clearance from the lighting gradient.
     float wz = 0.0;
     if (uWaveOn > 0.5) {
         vec2 d = abs(aPos.xy - uCenter.xy); float e = max(d.x, d.y);
         float fade = e < 56.0 ? 1.0 : 1.0 - smoothstep(0.7, 1.0, e / 160.0);
-        float wk = 0.0;
-        vec2 wuv = (aPos.xy - uWakeO.xy) / uWakeO.z;
-        if (wuv.x > 0.0 && wuv.y > 0.0 && wuv.x < 1.0 && wuv.y < 1.0) { wk = textureLod(uWake, wuv, 0.0).r; if (isnan(wk) || isinf(wk)) wk = 0.0; wk = clamp(wk, -0.8, 0.8); }
-        // the highest the water gets within a cell's reach of this point (the water mesh is straight between its own
-        // vertices, so the surface can be higher between ours than at them): the foam rides above that
+
         vec2 q = aPos.xy;
         float hw = waveH(q, uTime, uWaveAmp);
-        hw = max(max(hw, waveH(q + vec2(0.7, 0.0), uTime, uWaveAmp)), max(waveH(q - vec2(0.7, 0.0), uTime, uWaveAmp), max(waveH(q + vec2(0.0, 0.7), uTime, uWaveAmp), waveH(q - vec2(0.0, 0.7), uTime, uWaveAmp))));
-        wz = hw * fade + max(wk, 0.0) + 0.06 + 0.35 * uWaveAmp * fade;
         vec2 g = waveG(q, uTime, uWaveAmp) * fade;
-        vLight = 0.5 + 2.5 * dot(normalize(vec3(-g, 1.0)).xy, vec2(0.45, -0.55)) + 4.0 * waveH(q, uTime, uWaveAmp) * fade;
+        wz = hw * fade + 0.7 * max(abs(g.x), abs(g.y)) + 0.06 + 0.35 * uWaveAmp * fade;
+        vLight = 0.5 + 2.5 * dot(normalize(vec3(-g, 1.0)).xy, vec2(0.45, -0.55)) + 4.0 * hw * fade;
     } else wz = 0.05;
     vW = vec3(aPos.xy, aPos.z + wz); vInfo = aInfo; gl_Position = uVP * vec4(vW, 1.0);
 }
@@ -1820,12 +1739,26 @@ void main() {
         // erodes with age down the wake: torn, lacy edges, ~0.85 at the transom falling to ~0.2
         float age = vInfo.y;
         float foam = t.r * fast * smoothstep(0.15 + 0.55 * age, 0.45 + 0.4 * age, streak) * (0.85 * exp(-2.2 * age) + 0.12);
-        float slick = t.b * (0.35 + 0.65 * fast) * amp;
+        // Two broken ridges and their shaded inner faces share the existing noise samples.
+        float across = abs(vInfo.x * 2.0 - 1.0);
+        float r = across + (crestNoise - 0.5) * 0.075;
+        float edge = 1.0 - smoothstep(0.012, 0.088, abs(r - 0.85));
+        float echo = 1.0 - smoothstep(0.01, 0.065, abs(r - 0.62));
+        float trough = 1.0 - smoothstep(0.015, 0.085, abs(r - 0.742));
+        float reach = amp * (1.0 - smoothstep(0.38, 1.0, age));
+        float broken = 0.35 + 0.65 * smoothstep(0.18, 0.8, streak);
+        crest = max(crest, (edge + 0.55 * echo) * reach * broken);
+        float wash = 1.0 - smoothstep(0.025, 0.055 + 0.20 / (1.0 + age * 10.0), across);
+        foam = max(foam, wash * reach * broken * (0.32 + 0.56 * fast));
+        float slick = max(t.b * (0.35 + 0.65 * fast) * amp, trough * reach * 1.35);
+        foam *= 1.0 - smoothstep(0.74, 1.0, age);
+        slick *= 1.0 - smoothstep(0.74, 1.0, age);
+        crest *= 1.0 - smoothstep(0.74, 1.0, age);
         vec3 crestCol = vec3(0.60, 0.72, 0.76) * (uSkyAmb * 1.5 + uSunCol * 0.5);
         vec3 slickCol = vec3(0.02, 0.05, 0.07) * (uSkyAmb * 2.0 + uSunCol * 0.1);
-        float a = max(max(foam * 0.8, crest * 0.32), slick * 0.2);
+        float a = max(max(foam * 0.8, crest * 0.55), slick * 0.2);
         if (a < 0.01) discard;
-        vec3 col = mix(slickCol, crestCol, clamp(crest * 0.32 / max(a, 1e-3), 0.0, 1.0));
+        vec3 col = mix(slickCol, crestCol, clamp(crest * 0.55 / max(a, 1e-3), 0.0, 1.0));
         // the foam lit by the waves it lies on: brighter on the crests, greyer in the troughs; off-white
         float lit = 0.85 + 0.3 * clamp(waveLight, 0.0, 1.0);
         col = mix(col, white * vec3(0.95, 0.97, 0.97) * lit, clamp(foam * 0.8 / max(a, 1e-3), 0.0, 1.0));

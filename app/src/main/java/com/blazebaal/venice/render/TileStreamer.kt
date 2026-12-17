@@ -25,12 +25,13 @@ class GpuTile(
     /** Mesh triangles sorted into 64 m sub-cells (null: draw the whole mesh). */
     val genCells: SubCells? = null, val detCells: SubCells? = null,
     val facCells: SubCells? = null, val vegCells: SubCells? = null,
+    val frontage: Mesh? = null,
 ) {
     val model = Mat4.translation(ox, oy, 0f)
     val groundModel = Mat4.translation(ox, oy, Z.GROUND)
     val marshModel = Mat4.translation(ox, oy, Z.MARSH)
     val cx = ox + TILE_SIZE / 2f; val cy = oy + TILE_SIZE / 2f
-    fun releaseDetail() { facade?.release(); generic?.release(); detail?.release(); vegetation?.release() }
+    fun releaseDetail() { facade?.release(); generic?.release(); detail?.release(); vegetation?.release(); frontage?.release() }
     fun release() {
         releaseDetail(); lod?.release()
         if (maskTex != 0) Tex.release(maskTex); if (classTex != 0) Tex.release(classTex)
@@ -41,12 +42,18 @@ class GpuTile(
 
 private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer?, val gen: FloatBuffer?, val det: FloatBuffer?, val veg: FloatBuffer?,
                     val lod: FloatBuffer?, val full: Boolean, val genCells: SubCells? = null, val detCells: SubCells? = null,
-                    val facCells: SubCells? = null, val vegCells: SubCells? = null) {
-    // Pack the two channels on the builder, outside the render thread's frame budget.
+                    val facCells: SubCells? = null, val vegCells: SubCells? = null, val front: CityMesher.Waterfront? = null) {
+    // Pack warm lamp pools into the existing ground lookup on the worker.
     val packedMask = t.hard?.let { hard ->
         val marsh = requireNotNull(t.marsh)
-        ByteArray(MASK_N * MASK_N * 2).also { rg ->
-            for (i in 0 until MASK_N * MASK_N) { rg[i * 2] = hard[i]; rg[i * 2 + 1] = marsh[i] }
+        val stride = if (front == null) 2 else 4
+        ByteArray(MASK_N * MASK_N * stride).also { rg ->
+            for (i in 0 until MASK_N * MASK_N) {
+                val j = i * stride
+                rg[j] = hard[i]
+                rg[j+1] = marsh[i]
+                if (front != null) rg[j+2] = front.light[i]
+            }
         }
     }
 }
@@ -341,17 +348,18 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             return Built(t, marsh, null, null, null, null, lod, false)
         }
         val minimal = (failures[k] ?: 0) >= 2
+        val front = if (minimal) null else meshers.get()!!.waterfront(t)
         if (!minimal) cache?.read(tx, ty)?.let { c ->
             val g = SubCells.split(c[2] as FloatBuffer?); val d = SubCells.split(c[3] as FloatBuffer?)
             val f = SubCells.split(c[1] as FloatBuffer?, FSTRIDE); val v = SubCells.split(c[4] as FloatBuffer?)
-            return Built(t, c[0] as Boolean, f?.first ?: c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, v?.first ?: c[4] as FloatBuffer?, lod, true, g?.second, d?.second, f?.second, v?.second)
+            return Built(t, c[0] as Boolean, f?.first ?: c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, v?.first ?: c[4] as FloatBuffer?, lod, true, g?.second, d?.second, f?.second, v?.second, front)
         }
         val m = meshers.get()!!.build(t, minimal)
         if (!minimal) cache?.write(tx, ty, m)
         // vertex data copied into direct buffers here, off the GL thread
         val g = SubCells.split(direct(m.generic)); val d = SubCells.split(direct(m.detail))
         val f = SubCells.split(direct(m.facade), FSTRIDE); val v = SubCells.split(direct(m.vegetation))
-        return Built(t, m.hasMarsh, f?.first, g?.first, d?.first, v?.first, lod, true, g?.second, d?.second, f?.second, v?.second)
+        return Built(t, m.hasMarsh, f?.first, g?.first, d?.first, v?.first, lod, true, g?.second, d?.second, f?.second, v?.second, front)
     }
 
     /** Call on the GL thread each frame. */
@@ -480,6 +488,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
      *  Yield between GL calls if the current frame has spent its streaming budget. */
     private class Upload(val b: Built) {
         private var part = 0
+        private var frontage: Mesh? = null
         private var mask = 0; private var cls = 0
         private var fac: Mesh? = null; private var gen: Mesh? = null
         private var det: Mesh? = null; private var veg: Mesh? = null; private var lod: Mesh? = null
@@ -488,22 +497,26 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val t = b.t
             do {
                 when (part++) {
-                    0 -> b.packedMask?.let { mask = Tex.create(MASK_N, MASK_N, GL_RG, it, true, GL_RG8) }
+                    0 -> b.packedMask?.let {
+                        mask = if (b.front == null) Tex.create(MASK_N, MASK_N, GL_RG, it, true, GL_RG8)
+                            else Tex.create(MASK_N, MASK_N, GL_RGBA, it, true, GL_RGBA8)
+                    }
                     1 -> if (b.packedMask != null) cls = Tex.create(MASK_N, MASK_N, GL_RED, t.cls!!, false, GL_R8)
                     2 -> fac = b.fac?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3,3,2,4,4)) }
                     3 -> gen = b.gen?.let { Mesh(it, it.capacity() / STRIDE) }
                     4 -> det = b.det?.let { Mesh(it, it.capacity() / STRIDE) }
                     5 -> veg = b.veg?.let { Mesh(it, it.capacity() / STRIDE) }
                     6 -> lod = b.lod?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3,3,2,4,4)) }
+                    7 -> frontage = b.front?.vertices?.takeIf { it.isNotEmpty() }?.let { Mesh(it) }
                 }
-            } while (part < 7 && System.nanoTime() < deadline)
-            if (part < 7) return null
+            } while (part < 8 && System.nanoTime() < deadline)
+            if (part < 8) return null
             return GpuTile(t.tx, t.ty, t.ox, t.oy, fac, gen, det, veg, mask, cls, b.hasMarsh, lod, b.full,
-                b.genCells, b.detCells, b.facCells, b.vegCells)
+                b.genCells, b.detCells, b.facCells, b.vegCells, frontage)
         }
 
         fun discard() {
-            fac?.release(); gen?.release(); det?.release(); veg?.release(); lod?.release()
+            fac?.release(); gen?.release(); det?.release(); veg?.release(); frontage?.release(); lod?.release()
             if (mask != 0) Tex.release(mask)
             if (cls != 0) Tex.release(cls)
         }

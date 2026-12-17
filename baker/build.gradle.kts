@@ -7,6 +7,11 @@ kotlin { jvmToolchain(17) }
 
 sourceSets { main { kotlin.srcDir("../app/src/main/java/com/blazebaal/venice/core") } }
 
+// The wake geometry builder has no Android or OpenGL dependency.
+tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileKotlin") {
+    source("../app/src/main/java/com/blazebaal/venice/render/WakeDecals.kt")
+}
+
 val bakeTiles by tasks.registering(JavaExec::class) {
     group = "build"
     description = "Meshes every map tile and writes app/build/generated/baked/tiles/*.gtc"

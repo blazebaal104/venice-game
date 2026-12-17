@@ -47,6 +47,51 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("wake joins, resets and crowded canals in both modes") {
+        val d = com.blazebaal.venice.render.WakeDecals()
+        for (simple in listOf(false, true)) {
+            d.simple = simple
+            val row = (if (simple) 4 else 6) * 6
+            for (i in 0..15) {
+                d.begin()
+                d.boat(7,i*3f,i*i*0.06f,0f,9f,2f,2f,15f,true,i*0.3f)
+            }
+            check(d.wakeN >= row*2) { "missing wake" }
+            for (j in row until d.wakeN step row) for (a in 0..1)
+                check(d.wake[(j-row+5)*7+a] == d.wake[j*7+a]) { "gap on bend" }
+            d.begin()
+            d.boat(7,500f,0f,0f,0f,2f,2f,15f,true,5f)
+            check(d.wakeN == 0) { "old foam after teleport" }
+            for (i in 1..220) {
+                d.boat(i,0f,0f,0f,6f,14f,5f,6f,false,6f)
+                d.nearField(0f,0f,0f,6f,14f,5f,6f,false,0.5f,i)
+            }
+            check(d.wakeN > 0 && d.nearN > 0 && d.wake.all { it.isFinite() } && d.near.all { it.isFinite() }) { "invalid wake" }
+        }
+        "continuous turns, no stale energy, 220 hulls"
+    }
+    test("waterfront lighting is deterministic, bounded and on the quay") {
+        val mesher = CityMesher()
+        val (cx,cy) = world.tileCoords(SPAWN_X, SPAWN_Y)
+        var lamps = 0
+        var trees = 0
+        for (x in cx-2..cx+2) for (y in cy-2..cy+2) {
+            val t = world.tile(x,y) ?: continue
+            val a = mesher.waterfront(t) ?: continue
+            val b = requireNotNull(mesher.waterfront(t))
+            check(a.vertices.contentEquals(b.vertices) && a.light.contentEquals(b.light)) { "unstable tile $x,$y" }
+            check(a.lamps <= 16 && a.trees <= 4 && a.light.size == MASK_N*MASK_N) { "tile budget" }
+            check(a.vertices.all { it.isFinite() }) { "invalid vertices" }
+            if (a.lamps > 0) check(a.light.any { (it.toInt() and 255) > 225 }) { "missing light" }
+            for (i in a.vertices.indices step STRIDE) if (a.vertices[i+2] <= Z.GROUND + 0.01f) {
+                check(t.solidAt(a.vertices[i],a.vertices[i+1]) > 0.5f) { "floating base $x,$y" }
+            }
+            lamps += a.lamps
+            trees += a.trees
+        }
+        check(lamps > 0 && trees > 0) { "missing waterfront: $lamps lamps, $trees trees" }
+        "$lamps lamps, $trees trees across spawn neighbourhood"
+    }
     // ---------------------------------------------------------------- the boat
     test("wake mask matches point queries across tiles and after overlapping moves") {
         val n = 256

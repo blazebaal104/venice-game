@@ -56,6 +56,114 @@ class CityMesher {
     private val veg = MeshBuilder(16384)
     private var gen = genMain
     private val det = MeshBuilder(32768)
+    // Generated alongside cached and freshly built tiles alike. One batch per quay tile.
+    class Waterfront(val vertices: FloatArray, val light: ByteArray, val lamps: Int, val trees: Int)
+    private val quay = MeshBuilder(4096)
+
+    fun waterfront(t: TileData): Waterfront? {
+        val cls = t.cls ?: return null
+        if (t.hard == null || t.walls.isEmpty() || t.buildings.isEmpty()) return null
+        rasterOccupancy(t)
+        quay.clear()
+        val m = quay
+        val z = Z.GROUND
+        val xs = FloatArray(20)
+        val ys = FloatArray(20)
+        var lamps = 0
+        var trees = 0
+        var light: ByteArray? = null
+        fun pool(x: Float, y: Float) {
+            val a = light ?: ByteArray(MASK_N * MASK_N).also { light = it }
+            for (j in max(0, y.toInt()-5)..min(MASK_N-1, y.toInt()+6))
+                for (i in max(0, x.toInt()-5)..min(MASK_N-1, x.toInt()+6)) {
+                    val dx = i - 0.5f - x
+                    val dy = j - 0.5f - y
+                    val k = j * MASK_N + i
+                    val fall = max(0f, 1f - (dx*dx + dy*dy) / 30f)
+                    a[k] = max(a[k].toInt() and 255, (255f * fall * fall).toInt()).toByte()
+                }
+        }
+        for (p in t.points) if (p.type == Feature.LAMP) pool(p.x, p.y)
+        fun clear(x: Float, y: Float, tree: Boolean): Boolean {
+            if (x !in 6f..250f || y !in 6f..250f || cls[(y.toInt()+1)*MASK_N+x.toInt()+1].toInt() !in 0..2) return false
+            fun near(a: Float, b: Float, r: Float) = (a-x)*(a-x)+(b-y)*(b-y) < r*r
+            for (i in 0 until lamps+trees) if (near(xs[i],ys[i],if (tree) 6f else 19f)) return false
+            val radius = if (tree) 2.6f else 0.85f
+            for (i in -1..1) for (j in -1..1) {
+                val a = x + radius*i
+                val b = y + radius*j
+                if (occAt(a,b) != 0 || t.solidAt(a,b) < 0.78f) return false
+            }
+            for (p in t.points) if (near(p.x,p.y,if (!tree && p.type == Feature.LAMP) 17f else radius+2f)) return false
+            fun blocked(a: FloatArray, w: Float): Boolean {
+                for (i in 2 until a.size step 2) {
+                    val dx = a[i]-a[i-2]
+                    val dy = a[i+1]-a[i-1]
+                    val u = (((x-a[i-2])*dx+(y-a[i-1])*dy)/max(0.001f,dx*dx+dy*dy)).coerceIn(0f,1f)
+                    if (near(a[i-2]+dx*u,a[i-1]+dy*u,radius+w+2f)) return true
+                }
+                return false
+            }
+            return t.bridges.none { blocked(it.xy,it.width/2) } && t.piers.none { blocked(it.xy,it.width/2) } &&
+                t.pierPolys.none { blocked(it.xy,2f) }
+        }
+        fun place(x: Float, y: Float, tree: Boolean) {
+            xs[lamps+trees] = x
+            ys[lamps+trees] = y
+            if (tree) {
+                trees++
+                val seed = (x*97+y*71).toInt()
+                val h = 2.8f + (seed and 7)*0.14f
+                m.color(0.55f,0.28f,0.16f,0.1f)
+                m.frustum(x,y,z,0.54f,0.7f,0.54f,8,capTop=true)
+                m.color(0.22f,0.12f,0.06f,0.1f)
+                m.frustum(x,y,z+0.5f,0.17f,0.09f,h,6)
+                m.color(0.12f,0.27f,0.075f,0.05f)
+                m.blob(x-0.64f,y,z+h,1.22f,0.91f,seed)
+                m.color(0.18f,0.34f,0.09f,0.05f)
+                m.blob(x+0.71f,y+0.2f,z+h+0.3f,1.25f,0.94f,seed+1)
+                m.color(0.22f,0.38f,0.11f,0.05f)
+                m.blob(x,y-0.25f,z+h+1.1f,1.34f,0.92f,seed+2)
+            } else {
+                lamps++
+                pool(x,y)
+                m.color(Palette.IRON)
+                m.frustum(x,y,z,0.21f,0.12f,0.55f,6)
+                m.frustum(x,y,z+0.55f,0.10f,0.055f,2.68f,6)
+                m.frustum(x,y,z+3.23f,0.07f,0.2f,0.17f,6)
+                m.color(0.9f,0.85f,0.6f,0.6f)
+                m.frustum(x,y,z+3.4f,0.17f,0.24f,0.48f,6)
+                m.color(Palette.IRON)
+                m.frustum(x,y,z+3.88f,0.32f,0.055f,0.24f,6)
+                m.frustum(x,y,z+4.12f,0.055f,0.01f,0.16f,5)
+            }
+        }
+        outer@ for (a in t.walls) for (i in 2 until a.size step 2) {
+            val dx = a[i]-a[i-2]
+            val dy = a[i+1]-a[i-1]
+            val len = hypot(dx,dy)
+            if (len < 1f) continue
+            val count = max(1,(len/23f).roundToInt())
+            for (k in 0 until count) {
+                if (lamps >= 16) break@outer
+                val x = a[i-2]+dx*((k+0.5f)/count)
+                val y = a[i-1]+dy*((k+0.5f)/count)
+                val sign = if (t.solidAt(x-dy/len*2,y+dx/len*2) > 0.8f) 1f else -1f
+                val nx = -dy/len*sign
+                val ny = dx/len*sign
+                if (t.solidAt(x-nx*1.5f,y-ny*1.5f) > 0.2f) continue
+                val lx = x+nx*1.85f
+                val ly = y+ny*1.85f
+                if (!clear(lx,ly,false)) continue
+                place(lx,ly,false)
+                val tx = x+nx*4.8f+dx/len*9f
+                val ty = y+ny*4.8f+dy/len*9f
+                if (trees < 4 && clear(tx,ty,true)) place(tx,ty,true)
+            }
+        }
+        return light?.let { Waterfront(m.floats(),it,lamps,trees) }
+    }
+
     private val occ = ShortArray(TILE_SIZE * TILE_SIZE)
 
     /** Every item is built on its own: if one building, boat or prop fails (bad data, a bug), only that item is
