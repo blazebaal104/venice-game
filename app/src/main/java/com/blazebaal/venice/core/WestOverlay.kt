@@ -78,7 +78,14 @@ object WestOverlay {
         floatArrayOf(-2672f, 828f, 55f, 38f, 16f),
         floatArrayOf(-2350f, 655f, 56f, 42f, 16f),    // cruise apron fill rows (QA3)
         floatArrayOf(-1995f, 470f, 56f, 34f, 14f),
-        floatArrayOf(-2240f, 285f, 56f, 38f, 14f))
+        floatArrayOf(-2240f, 285f, 56f, 38f, 14f),
+        floatArrayOf(-2720f, 800f, 55f, 34f, 16f),   // Tronchetto south-lot fill (QA4)
+        floatArrayOf(-2700f, 760f, 55f, 30f, 16f),
+        floatArrayOf(-2050f, 620f, 56f, 38f, 16f),   // cruise east-apron fill (QA4)
+        floatArrayOf(-1980f, 520f, 56f, 36f, 16f),
+        floatArrayOf(-2520f, 120f, 56f, 40f, 20f),   // cruise container yards (QA4 denser)
+        floatArrayOf(-2465f, 268f, 56f, 34f, 18f),
+        floatArrayOf(-2500f, 430f, 56f, 34f, 18f))
     /** the hero chunks' hand-placed lighting masts; no second grid mast within 20 m of one */
     private val HERO_MASTS = arrayOf(
         floatArrayOf(-2450f, 895f), floatArrayOf(-2320f, 885f), floatArrayOf(-2200f, 870f),
@@ -227,7 +234,7 @@ object WestOverlay {
             floatArrayOf(-2595f, 795f, 12f, 46f, 18f, CLS_PARKING.toFloat()),
             floatArrayOf(-2305f, 380f, 56f, 58f, 18f, CLS_PARKING.toFloat()),
             floatArrayOf(-2185f, 605f, 56f, 48f, 18f, CLS_PARKING.toFloat()),
-            floatArrayOf(-1641f, 929f, -39f, 205f, 40f, CLS_BALLAST.toFloat()))   // Santa Lucia throat fan (QA3: was a 144 m blank slab)
+            floatArrayOf(-1641f, 929f, -39f, 205f, 34f, CLS_BALLAST.toFloat()))   // Santa Lucia throat fan (QA4: hugs track envelope)
         for (r in rects) {
             val a = Math.toRadians(r[2].toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
             for (j in 0 until MASK_N) for (i in 0 until MASK_N) {
@@ -266,11 +273,12 @@ object WestOverlay {
     }
 
     // linear colours weighted like a real car park: mostly white/silver/grey/black, muted colour cars
+    // QA4 desaturated (toy cars)
     private val CAR_COLS = arrayOf(
-        floatArrayOf(0.52f,0.52f,0.51f), floatArrayOf(0.52f,0.52f,0.51f), floatArrayOf(0.34f,0.35f,0.37f),
-        floatArrayOf(0.34f,0.35f,0.37f), floatArrayOf(0.20f,0.21f,0.23f), floatArrayOf(0.035f,0.038f,0.045f),
-        floatArrayOf(0.10f,0.11f,0.13f), floatArrayOf(0.16f,0.028f,0.025f), floatArrayOf(0.020f,0.045f,0.13f),
-        floatArrayOf(0.030f,0.085f,0.11f), floatArrayOf(0.15f,0.085f,0.030f), floatArrayOf(0.045f,0.095f,0.045f))
+        floatArrayOf(0.40f,0.40f,0.39f), floatArrayOf(0.40f,0.40f,0.39f), floatArrayOf(0.27f,0.28f,0.29f),
+        floatArrayOf(0.27f,0.28f,0.29f), floatArrayOf(0.16f,0.17f,0.18f), floatArrayOf(0.030f,0.032f,0.038f),
+        floatArrayOf(0.085f,0.09f,0.10f), floatArrayOf(0.105f,0.038f,0.035f), floatArrayOf(0.038f,0.055f,0.090f),
+        floatArrayOf(0.042f,0.072f,0.082f), floatArrayOf(0.105f,0.068f,0.038f), floatArrayOf(0.050f,0.078f,0.052f))
     private fun car(g: MeshBuilder, x: Float, y: Float, rot: Float, seed: Int) {
         val c = CAR_COLS[(rnd(seed, 1) * CAR_COLS.size).toInt().coerceAtMost(CAR_COLS.size - 1)]
         g.color(0.05f, 0.05f, 0.05f, 0f); g.box(x, y, Z.GROUND + 0.06f, 2.2f, 0.95f, 0.06f, rot)          // shadow / tyres
@@ -279,8 +287,8 @@ object WestOverlay {
         g.color(c[0], c[1], c[2], 0.55f); g.box(x - cos(rot) * 0.20f, y - sin(rot) * 0.20f, Z.GROUND + 1.18f, 0.95f, 0.74f, 0.045f, rot) // roof panel: cabin reads
     }
     private fun bus(g: MeshBuilder, x: Float, y: Float, rot: Float, seed: Int) {
-        val cols = arrayOf(floatArrayOf(0.48f,0.48f,0.47f), floatArrayOf(0.020f,0.055f,0.16f),
-                           floatArrayOf(0.015f,0.11f,0.09f), floatArrayOf(0.17f,0.035f,0.028f), floatArrayOf(0.52f,0.52f,0.51f))
+        val cols = arrayOf(floatArrayOf(0.40f,0.40f,0.39f), floatArrayOf(0.040f,0.065f,0.115f),
+                           floatArrayOf(0.035f,0.085f,0.072f), floatArrayOf(0.115f,0.045f,0.040f), floatArrayOf(0.42f,0.42f,0.41f))
         val c = cols[(rnd(seed, 2) * cols.size).toInt().coerceAtMost(cols.size - 1)]
         g.color(0.05f, 0.05f, 0.05f, 0f); g.box(x, y, Z.GROUND + 0.10f, 5.6f, 1.32f, 0.10f, rot)
         g.color(c[0], c[1], c[2], 0.35f); g.box(x, y, Z.GROUND + 1.45f, 5.5f, 1.27f, 1.25f, rot)
@@ -405,7 +413,7 @@ object WestOverlay {
                 u0 = min(u0, u); u1 = max(u1, u); v0 = min(v0, v); v1 = max(v1, v)
             }
             val pcx = (p.minX + p.maxX) / 2; val pcy = (p.minY + p.maxY) / 2
-            val busPark = hypot(pcx + 1700f, pcy - 620f) < 320f || hypot(pcx + 2690f, pcy - 630f) < 180f
+            val busPark = false  // QA4: overlay buses spawned diagonal to the aprons; hero chunks own aligned coaches
             val rowStep = if (busPark) 15f else 11f
             var row = 0
             var v = v0 + rowStep / 2
@@ -462,7 +470,7 @@ object WestOverlay {
                 veg.frustum(lx, ly, Z.GROUND + 3.0f, 0.11f, 0.06f, 1.6f, 5, 0.45f, 0.2f)
                 veg.frustum(lx, ly, Z.GROUND + 3.0f, 0.11f, 0.06f, 1.6f, 5, -0.4f, -0.25f)
                 veg.mat(L.GRASS, 0.30f, 0.42f, 0.20f)
-                veg.blob(lx, ly, Z.GROUND + 5.2f, 2.3f + rnd(seed, 1) * 0.7f, 0.78f, seed)
+                veg.blob(lx, ly, Z.GROUND + 5.2f, 2.7f + rnd(seed, 1) * 0.7f, 0.62f, seed)  // QA4 wide flat crown
                 veg.blob(lx + 1.5f, ly + 0.7f, Z.GROUND + 4.4f, 1.6f, 0.75f, seed + 1)
                 veg.blob(lx - 1.4f, ly - 0.6f, Z.GROUND + 4.6f, 1.5f, 0.75f, seed + 2)
                 veg.blob(lx + 0.3f, ly - 1.3f, Z.GROUND + 4.2f, 1.3f, 0.72f, seed + 3)

@@ -134,7 +134,7 @@ class CityMesher {
                 else (rnd(s, 31) * 5).toInt().coerceAtMost(4)
             return when (ind) {
                 WestOverlay.B_TERMINAL -> Style(12, 4.6f, 3.6f, false, 0, 0, 3, 3.0f, 1.6f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
-                WestOverlay.B_SLAB -> Style(13, 3.6f, 3.1f, false, 0, 0, 3, 1.8f, 1.5f, 0, 0, false, if (questura) 0 else 2, if (questura) 0.42f else 0f, 0f, 0f, ind, variant)
+                WestOverlay.B_SLAB -> Style(13, 3.6f, 3.1f, false, 0, 0, 3, 1.8f, 1.5f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)  // Questura pitched ring: indRoofProps
                 WestOverlay.B_DECK -> Style(14, 3.0f, 3.0f, false, 0, 0, 3, 2.4f, 1.2f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
                 WestOverlay.B_STATION -> Style(15, 5.5f, 3.6f, false, 0, 0, 3, 3.0f, 1.6f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
                 else -> Style(11, 3.2f, 3.4f, false, 0, 0, 3, 2.4f, 1.1f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
@@ -218,7 +218,7 @@ class CityMesher {
             for (i in 0 until n) { sx += b.xy[i * 2]; sy += b.xy[i * 2 + 1] }
             if (n > 0 && Exclusions.inside(t.ox + sx / n, t.oy + sy / n)) return      // replaced by a landmark
         }
-        if (b.kind == 6) { tower(b); return }
+        if (b.kind == 6) { tower(b, t.ox); return }
         val top = Z.GROUND + b.height
         val seed01 = (b.seed and 0xffff) / 65535f
         val sv = survey(b, bi, t)
@@ -771,7 +771,7 @@ class CityMesher {
         val type = if ((st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant >= 5)) || b.height < 5f) 2 else st.roof
         if (st.ind != 0) fac.style(-st.ind - st.variant * 0.1f, 0f, 0f, 0f)   // flat industrial roof (facade shader)
         val s = st.slope
-        val cap = if (type == 2) 0f else min(B, 3.0f / s)
+        val cap = if (type == 2) 0f else min(B, (if (st.ind == WestOverlay.B_SLAB && st.variant >= 5) 5.6f else 3.0f) / s)  // QA4 Questura: real pitched ridge, not a flat slab
         val lx = { x: Float, y: Float -> (x - cxB) * ex + (y - cyB) * ey }
         val ly = { x: Float, y: Float -> -(x - cxB) * ey + (y - cyB) * ex }
         val hFn: (Float, Float) -> Float = when (type) {
@@ -936,6 +936,51 @@ class CityMesher {
             return ins
         }
         val area = (maxX - minX) * (maxY - minY)
+        if (st.ind == WestOverlay.B_SLAB && st.variant >= 5) {
+            // QA5 Questura: pitched terracotta roof ring round the courtyard (outer slope,
+            // ridge, inner slope) + chimneys -- the bbox-facet roof read as a flat slab
+            // oriented frame from the longest outer wall (the axis-aligned bbox of this
+            // rotated block overhangs the footprint by tens of metres)
+            var ang = 0f; var bestL = 0f
+            for (i in 0 until n0) {
+                val j = (i + 1) % n0
+                val dx = b.xy[j * 2] - b.xy[i * 2]; val dy = b.xy[j * 2 + 1] - b.xy[i * 2 + 1]
+                val l = hypot(dx, dy); if (l > bestL) { bestL = l; ang = atan2(dy, dx) }
+            }
+            val ca = cos(ang); val sa = sin(ang)
+            val bcx = (minX + maxX) / 2; val bcy = (minY + maxY) / 2
+            var u0 = 1e9f; var u1 = -1e9f; var v0 = 1e9f; var v1 = -1e9f
+            for (i in 0 until n0) {
+                val dx = b.xy[i * 2] - bcx; val dy = b.xy[i * 2 + 1] - bcy
+                val u = dx * ca + dy * sa; val v = -dx * sa + dy * ca
+                u0 = min(u0, u); u1 = max(u1, u); v0 = min(v0, v); v1 = max(v1, v)
+            }
+            val insetO = 0.4f; val insetR = 7.5f; val insetI = 14.5f
+            fun pt(u: Float, v: Float, z: Float) = Vec3(bcx + ca * u - sa * v, bcy + sa * u + ca * v, z)
+            fun rect(inset: Float, z: Float) = arrayOf(
+                pt(u0 + inset, v0 + inset, z), pt(u1 - inset, v0 + inset, z),
+                pt(u1 - inset, v1 - inset, z), pt(u0 + inset, v1 - inset, z))
+            val o = rect(insetO, top + 0.15f); val r = rect(insetR, top + 3.6f); val i2 = rect(insetI, top + 0.55f)
+            gen.mat(L.ROOF0, 0.82f, 0.76f, 0.70f)
+            for (k in 0..3) {
+                val j = (k + 1) % 4
+                gen.quad(o[k], o[j], r[j], r[k])          // outer slope
+                gen.quad(r[k], r[j], i2[j], i2[k])        // inner (courtyard) slope
+            }
+            gen.color(0.30f, 0.16f, 0.11f, 0.1f)          // ridge caps
+            for (k in 0..3) {
+                val j = (k + 1) % 4
+                gen.box((r[k].x + r[j].x) / 2, (r[k].y + r[j].y) / 2, top + 3.68f,
+                    hypot(r[j].x - r[k].x, r[j].y - r[k].y) / 2, 0.22f, 0.10f, atan2(r[j].y - r[k].y, r[j].x - r[k].x))
+            }
+            gen.mat(L.PLASTER0 + 2, 0.72f, 0.55f, 0.46f)  // chimneys on the ridge
+            for (f in floatArrayOf(0.22f, 0.5f, 0.78f)) for (side in 0..1) {
+                val p = pt(u0 + insetR + f * (u1 - u0 - 2 * insetR), if (side == 0) v0 + insetR else v1 - insetR, top)
+                gen.box(p.x, p.y, top + 4.15f, 0.42f, 0.42f, 0.85f, ang)
+                gen.frustum(p.x, p.y, top + 5.0f, 0.34f, 0.62f, 0.55f, 8)
+            }
+            return
+        }
         // HVAC boxes and vent stacks, scattered but kept off the parapet
         val plant = (area / 900f).toInt().coerceIn(1, 14)
         for (k in 0 until plant) {
@@ -1002,9 +1047,10 @@ class CityMesher {
                 u0 = min(u0, u); u1 = max(u1, u); v0 = min(v0, v); v1 = max(v1, v)
             }
             fun corner(gx: Float, gy: Float, du: Float, dv: Float) = inside(gx + ca * du - sa * dv, gy + sa * du + ca * dv)
-            val cols = arrayOf(floatArrayOf(0.52f,0.52f,0.51f), floatArrayOf(0.52f,0.52f,0.51f), floatArrayOf(0.34f,0.35f,0.37f),
-                               floatArrayOf(0.20f,0.21f,0.23f), floatArrayOf(0.035f,0.038f,0.045f), floatArrayOf(0.16f,0.028f,0.025f),
-                               floatArrayOf(0.020f,0.045f,0.13f), floatArrayOf(0.10f,0.11f,0.13f))
+            // QA4 desaturated roof cars (saturated primaries + near-white read as toys from above)
+            val cols = arrayOf(floatArrayOf(0.40f,0.40f,0.39f), floatArrayOf(0.40f,0.40f,0.39f), floatArrayOf(0.27f,0.28f,0.29f),
+                               floatArrayOf(0.16f,0.17f,0.18f), floatArrayOf(0.030f,0.032f,0.038f), floatArrayOf(0.105f,0.038f,0.035f),
+                               floatArrayOf(0.038f,0.055f,0.090f), floatArrayOf(0.085f,0.09f,0.10f))
             var cars = 0; var panels = 0; var row = 0
             var v = v0 + 4.5f
             while (v < v1 - 4f) {
@@ -1020,7 +1066,7 @@ class CityMesher {
                                 gen.frustum(px, py, top, 0.07f, 0.07f, if (dv < 0) 1.9f else 2.5f, 5)
                             }
                             fun pt(du: Float, dv: Float, z: Float) = Vec3(gx + ca * du - sa * dv, gy + sa * du + ca * dv, z)
-                            gen.color(0.022f, 0.034f, 0.052f, 0.55f)   // QA3 readable solar canopy rows
+                            gen.color(0.040f, 0.050f, 0.060f, 0.35f)   // QA4 solar grey-blue desaturated (navy lanes)
                             gen.quad(pt(-6.4f, -2.2f, top + 1.85f), pt(6.4f, -2.2f, top + 1.85f),
                                      pt(6.4f, 2.2f, top + 2.75f), pt(-6.4f, 2.2f, top + 2.75f))
                             gen.quad(pt(6.4f, -2.2f, top + 1.85f), pt(-6.4f, -2.2f, top + 1.85f),
@@ -1092,7 +1138,7 @@ class CityMesher {
     }
 
     /** Campanile: brick shaft (facade shader draws lesene and the belfry arcade), stone cornice, spire. */
-    private fun tower(b: BuildingData) {
+    private fun tower(b: BuildingData, tileOx: Float = 0f) {
         val n = b.ringSizes[0]
         val total = Z.GROUND + b.height
         val r = rnd(b.seed, 5)
@@ -1118,7 +1164,8 @@ class CityMesher {
         var cx = 0f; var cy = 0f
         for (i in 0 until n) { cx += b.xy[i * 2]; cy += b.xy[i * 2 + 1] }
         cx /= n; cy /= n
-        when { r < 0.35f -> gen.mat(L.LEAD, 0.55f, 0.82f, 0.70f); r < 0.7f -> gen.mat(L.BRICK0, 0.95f, 0.85f, 0.8f); else -> gen.mat(L.LEAD, 0.9f, 0.9f, 0.92f) }
+        when { cx + tileOx < -1400f -> gen.mat(L.LEAD, 0.62f, 0.66f, 0.64f)  // QA4 west spires: muted lead, no orange cone
+            r < 0.35f -> gen.mat(L.LEAD, 0.55f, 0.82f, 0.70f); r < 0.7f -> gen.mat(L.BRICK0, 0.95f, 0.85f, 0.8f); else -> gen.mat(L.LEAD, 0.9f, 0.9f, 0.92f) }
         val apex = total
         for (i in 0 until n) {
             val j = (i + 1) % n
@@ -1131,8 +1178,8 @@ class CityMesher {
     }
 
     private fun cornice(b: BuildingData, start: Int, n: Int, top: Float, seed01: Float, st: Style?) {
-        if (st != null && st.ind != 0) {
-            // flat-roof parapet: a plain upstand band round the edge, no stone cornice
+        if (st != null && st.ind != 0 && !(st.ind == WestOverlay.B_SLAB && st.variant >= 5)) {
+            // flat-roof parapet (Questura keeps its stone cornice under the pitched roof): a plain upstand band round the edge, no stone cornice
             val tint = when (st.ind) { WestOverlay.B_DECK -> 0.62f; WestOverlay.B_SLAB -> 0.58f; else -> 0.52f }
             gen.mat(L.ISTRIAN_WORN, tint, tint, tint * 0.98f)
             for (i in 0 until n) {
@@ -1204,7 +1251,7 @@ class CityMesher {
             }
         }
         var u = 0f
-        val o = 0.05f; val wdt = 0.34f; val zt = Z.GROUND + 0.05f
+        val o = 0.08f; val wdt = 0.58f; val zt = Z.GROUND + 0.07f  // QA4 wider coping: quay edge reads continuous, not jagged
         for (i in 0 until n - 1) {
             val ax = p[i * 2]; val ay = p[i * 2 + 1]; val bx = p[i * 2 + 2]; val by = p[i * 2 + 3]
             val dx = bx - ax; val dy = by - ay; val len = sqrt(dx * dx + dy * dy)
@@ -1220,6 +1267,11 @@ class CityMesher {
             gen.quad(Vec3(aox, aoy, zt), Vec3(box, boy, zt), Vec3(bix, biy, zt), Vec3(aix, aiy, zt))
             gen.quad(Vec3(aox, aoy, Z.GROUND - 0.22f), Vec3(box, boy, Z.GROUND - 0.22f), Vec3(box, boy, zt), Vec3(aox, aoy, zt))
             gen.quad(Vec3(ax, ay, Z.GROUND - 0.22f), Vec3(bx, by, Z.GROUND - 0.22f), Vec3(box, boy, Z.GROUND - 0.22f), Vec3(aox, aoy, Z.GROUND - 0.22f))
+            // tidal step projecting over the water below the coping (boat-level quay detail)
+            gen.mat(L.ISTRIAN_WORN, 0.82f, 0.82f, 0.80f)
+            val sox = ax + mx[i] * 0.30f; val soy = ay + my[i] * 0.30f; val sbx = bx + mx[i + 1] * 0.30f; val sby = by + my[i + 1] * 0.30f
+            gen.quad(Vec3(sox, soy, Z.GROUND - 0.62f), Vec3(sbx, sby, Z.GROUND - 0.62f), Vec3(bx, by, Z.GROUND - 0.62f), Vec3(ax, ay, Z.GROUND - 0.62f))
+            gen.quad(Vec3(sox, soy, Z.GROUND - 0.88f), Vec3(sbx, sby, Z.GROUND - 0.88f), Vec3(sbx, sby, Z.GROUND - 0.62f), Vec3(sox, soy, Z.GROUND - 0.62f))
             u += len
         }
     }
@@ -1387,11 +1439,13 @@ class CityMesher {
                 // small ornamental tree
                 val h = 4f + r(1) * 2.5f
                 gen.color(0.36f, 0.30f, 0.24f, 0f)
-                gen.frustum(x, y, gz, 0.13f, 0.09f, h * 0.55f, 6)
+                gen.frustum(x, y, gz, 0.17f, 0.11f, h * 0.52f, 6)
+                for (k in 0 until 3) { val a = r(10 + k) * 6.283f; gen.frustum(x, y, gz + h * 0.46f, 0.08f, 0.045f, h * 0.24f, 5, cos(a) * 0.65f, sin(a) * 0.65f) }
                 val c = Palette.LEAF[(r(2) * 3).toInt().coerceAtMost(2)]
                 gen.mat(L.GRASS, c[0] * 1.45f, c[1] * 1.35f, c[2] * 1.45f)
-                gen.blob(x, y, gz + h * 0.72f, 1.3f + r(3) * 0.6f, 0.9f, s)
-                gen.blob(x + 0.6f, y + 0.3f, gz + h * 0.62f, 1.0f, 0.85f, s + 1)
+                gen.blob(x, y, gz + h * 0.74f, 1.55f + r(3) * 0.6f, 0.72f, s)   // QA4 wide flat crown, not a lollipop ball
+                gen.blob(x + 0.95f, y + 0.45f, gz + h * 0.63f, 1.05f, 0.70f, s + 1)
+                gen.blob(x - 0.9f, y - 0.4f, gz + h * 0.66f, 0.95f, 0.70f, s + 2)
             }
             else -> {
                 // broad-leaved park tree (plane, lime, horse chestnut): trunk, a fork, a full rounded crown of clumps
@@ -1402,7 +1456,7 @@ class CityMesher {
                 val c = Palette.LEAF[(r(2) * 3).toInt().coerceAtMost(2)]
                 val crown = 2.6f + r(4) * 1.6f
                 gen.mat(L.GRASS, c[0] * 1.55f, c[1] * 1.45f, c[2] * 1.5f)
-                gen.blob(x, y, gz + h * 0.74f, crown, 0.85f, s)
+                gen.blob(x, y, gz + h * 0.74f, crown * 1.12f, 0.70f, s)
                 for (k in 0 until 5) {
                     val a = k * 1.257f + r(20 + k) * 0.5f; val d = crown * 0.6f
                     gen.blob(x + cos(a) * d, y + sin(a) * d, gz + h * (0.6f + 0.18f * r(30 + k)), crown * (0.55f + 0.2f * r(40 + k)), 0.8f, s + k)

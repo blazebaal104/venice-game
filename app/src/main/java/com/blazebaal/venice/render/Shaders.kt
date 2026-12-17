@@ -421,8 +421,8 @@ void main() {
         : (c > 5.5 && c < 6.5 ? vec3(0.30, 0.29, 0.27) : (c > 6.5 ? vec3(0.56, 0.56, 0.58) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
     vec4 a = texture(uAlb, vec3(vW.xy / 2.6, layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
-    if (c > 5.5 && c < 6.5) {   // ballast: dark crushed stone with speckle, never a blank slab (QA3 Semplice throat)
-        alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.90) * 0.46;
+    if (c > 5.5 && c < 6.5) {   // ballast: pale crushed stone with speckle (QA4: was black slab)
+        alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.90) * 0.92;
         alb *= 0.72 + 0.55 * hash21(floor(vW.xy * 5.5)) + 0.25 * hash21(floor(vW.xy * 23.0));
     }
     if (uMarshPass < 0.5 && c > 1.5 && c < 3.5 && vW.x < -1400.0)
@@ -1106,9 +1106,9 @@ void main() {
                 alb *= 1.0 - 0.28 * smoothstep(0.6, 0.85, fbm(q * 0.07 + 9.0));   // tyre-polished stains
                 rough = 0.85;
             } else {
-                vec4 g = matSample(q / 3.0, 30.0, lin(vec3(0.34, 0.33, 0.31)), tn);
+                vec4 g = matSample(q / 3.0, 30.0, lin(vec3(0.52, 0.50, 0.47)), tn);  // QA4 pale ballast
                 float stone = hash21(floor(q * 5.5));
-                alb = g.rgb * (0.55 + 0.75 * stone) * (0.8 + 0.4 * fbm(q * 0.2));
+                alb = g.rgb * (0.62 + 0.68 * stone) * (0.8 + 0.4 * fbm(q * 0.2));
                 alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.8);          // crushed stone, not gravel-green
                 rough = 1.0;
             }

@@ -283,7 +283,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
-        const val MESHER_VERSION = 18   // 18: QA3 west fixes (tapered throat, dense marina, landfall, neutral terminals, Autorimessa ramp)
+        const val MESHER_VERSION = 19   // 19: QA4 west fixes (pale ballast/trains, cranes, desat cars/solar, Questura roof, quay detail)
     }
 
     private fun loadMesh(asset: String): Mesh? = try {
