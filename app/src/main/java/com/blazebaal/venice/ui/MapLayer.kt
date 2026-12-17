@@ -122,6 +122,7 @@ object MapLayer {
     private var westMoverShadow: Path? = null
 
     fun load(ctx: Context, onReady: () -> Unit) {
+        Satellite.dir = java.io.File(ctx.cacheDir, "sat").also { it.mkdirs() }
         if (ready) { onReady(); return }
         pool.execute {
             try {
@@ -622,7 +623,7 @@ object MapLayer {
     private object Satellite {
         private val cache = object : LinkedHashMap<Long, Bitmap>(64, 0.75f, true) {
             override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>): Boolean {
-                if (size > 96) { e.value.recycle(); return true }; return false
+                if (size > 160) { e.value.recycle(); return true }; return false
             }
         }
         private val busy = HashSet<Long>()
@@ -664,35 +665,52 @@ object MapLayer {
             return floatArrayOf(nw[0], se[1], se[0], nw[1])
         }
 
-        fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
-            val z = zoomFor(pxPerM)
-            val r = tileRange(x0, y0, x1, y1, z)
-            if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 64) return
-            val now = System.currentTimeMillis()
-            for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) {
-                val k = (z.toLong() shl 42) or (tx.toLong() shl 21) or ty.toLong()
-                val want = synchronized(cache) {
-                    if (cache.containsKey(k) || busy.contains(k)) false
-                    else if (now - (failedAt[k] ?: 0L) < 60_000L) false
-                    else { busy.add(k); true }
-                }
-                if (!want) continue
-                pool.execute {
-                    try {
+        /** Disk cache of already downloaded tiles (set when the map loads): re-opening the map or
+         *  panning back never downloads again, and visited areas keep working with no network. */
+        @Volatile var dir: java.io.File? = null
+
+        private fun key(z: Int, tx: Int, ty: Int) = (z.toLong() shl 42) or (tx.toLong() shl 21) or ty.toLong()
+
+        private fun fetch(z: Int, tx: Int, ty: Int, done: () -> Unit) {
+            val k = key(z, tx, ty)
+            val want = synchronized(cache) {
+                if (cache.containsKey(k) || busy.contains(k)) false
+                else if (System.currentTimeMillis() - (failedAt[k] ?: 0L) < 60_000L) false
+                else { busy.add(k); true }
+            }
+            if (!want) return
+            pool.execute {
+                try {
+                    val f = dir?.let { java.io.File(it, "sat_${z}_${tx}_$ty.jpg") }
+                    var bmp: Bitmap? = if (f != null && f.length() > 0) BitmapFactory.decodeFile(f.path) else null
+                    if (bmp == null) {
                         val url = URL("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$ty/$tx")
                         val conn = url.openConnection() as HttpURLConnection
                         conn.connectTimeout = 6000; conn.readTimeout = 8000
                         conn.setRequestProperty("User-Agent", "GTACTV/1.0 (Venice boat game; github.com/blazebaal104/venice-game)")
-                        val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                        if (bmp != null) { synchronized(cache) { cache[k] = bmp }; dataVersion++ }
-                        else synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
-                    } catch (_: Exception) {
-                        synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
-                    } finally {
-                        synchronized(cache) { busy.remove(k) }
-                        done()
+                        val bytes = conn.inputStream.use { it.readBytes() }
+                        bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (bmp != null && f != null) try { f.writeBytes(bytes) } catch (_: Exception) {}
                     }
+                    if (bmp != null) { synchronized(cache) { cache[k] = bmp }; dataVersion++ }
+                    else synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
+                } catch (_: Exception) {
+                    synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
+                } finally {
+                    synchronized(cache) { busy.remove(k) }
+                    done()
                 }
+            }
+        }
+
+        /** Loads the tiles for the zoom the screen needs, plus a coarser level two steps up that
+         *  stays on screen while the sharp tiles arrive (so zooming never shows a hole). */
+        fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
+            val z = zoomFor(pxPerM)
+            for (zz in intArrayOf(maxOf(12, z - 2), z)) {
+                val r = tileRange(x0, y0, x1, y1, zz)
+                if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 64) continue
+                for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) fetch(zz, tx, ty, done)
             }
         }
 
@@ -700,14 +718,27 @@ object MapLayer {
             val z = zoomFor(pxPerM)
             val r = tileRange(x0, y0, x1, y1, z)
             if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 96) return
-            val dst = RectF()
+            val dst = RectF(); val src = Rect()
             for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) {
-                val k = (z.toLong() shl 42) or (tx.toLong() shl 21) or ty.toLong()
-                val bmp = synchronized(cache) { cache[k] } ?: continue
-                if (bmp.isRecycled) continue
                 val tr = tileRect(z, tx, ty)
                 dst.set(tr[0], -tr[3], tr[2], -tr[1])
-                ink.c.drawBitmap(bmp, null, dst, ink.bmp)
+                var drawn = false
+                // exact tile, otherwise a blurrier parent tile (up to 3 levels coarser)
+                for (d in 0..3) {
+                    val zz = z - d; if (zz < 12) break
+                    val bmp = synchronized(cache) { cache[key(zz, tx shr d, ty shr d)] } ?: continue
+                    if (bmp.isRecycled) continue
+                    if (d == 0) ink.c.drawBitmap(bmp, null, dst, ink.bmp)
+                    else {
+                        val w = bmp.width shr d; val h = bmp.height shr d
+                        if (w < 1 || h < 1) continue
+                        val sx = (tx and ((1 shl d) - 1)) * w; val sy = (ty and ((1 shl d) - 1)) * h
+                        src.set(sx, sy, sx + w, sy + h)
+                        ink.c.drawBitmap(bmp, src, dst, ink.bmp)
+                    }
+                    drawn = true; break
+                }
+                if (!drawn) continue
             }
         }
     }
