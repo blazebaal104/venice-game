@@ -6,18 +6,25 @@
 //     on; attribution is drawn by the screens - see SATELLITE_ATTRIBUTION). Offline or on any
 //     failure the vector map below is simply what you see: graceful fallback, no holes.
 //  2. the game's own world as vectors (core/MapVector): ground classes incl. west asphalt /
-//     concrete / rail ballast / parking, coastline, building footprints with height shadows,
-//     bridges, piers, trees - the same venice.map + WestOverlay data the 3D world is built from,
-//     so the map matches the world 1:1 (Ferrovia throat, Tronchetto, Piazzale Roma included).
-//  3. the bundled OpenStreetMap extract (core/OsmMap, ODbL, (c) OpenStreetMap contributors):
-//     every road/calle, railway, landuse/park/water area and extra building in Venice, packed
-//     into the APK and aligned to world metres with the converter's projection. Offline, free.
-//  4. linework that must stay crisp over everything: roads with markings, rail tracks (ballast,
-//     sleepers, steel rails), tram, People Mover guideway + stations, hero footprints (Santa
-//     Lucia station, Tronchetto garage).
+//     concrete / rail ballast / parking, coastline, building footprints, bridges, piers, trees -
+//     the same venice.map + WestOverlay data the 3D world is built from, so the map matches the
+//     world 1:1 (Ferrovia throat, Tronchetto, Piazzale Roma included).
+//  3. the bundled OpenStreetMap extract (core/OsmMap, ODbL; credit in Settings > credits, not
+//     drawn on the map): every road/calle, railway, landuse/park/water area and extra building
+//     in Venice, packed into the APK and aligned to world metres. Offline, free.
+//  4. linework that must stay crisp over everything: roads, rail tracks (ballast, sleepers,
+//     steel rails), tram, People Mover guideway, hero building footprints (Santa Lucia station,
+//     Tronchetto garage - both real buildings). Nothing invented is drawn: no parked-car rows,
+//     no prop footprints, no fake markings - only real OSM/world geometry.
 // Labels, stops, vaporetti, players, route and the boat arrow are drawn by HudView/ScreenView on
-// top, in screen space. Tile vector paths are cached (LRU) and built on a background thread;
-// missing tiles are requested and appear when ready.
+// top, in screen space, decluttered by core/MapDeclutter.
+//
+// Performance: the static vector layer is rendered into an offscreen bitmap covering the view
+// plus a pan margin, keyed by centre/scale/satellite/data version. Pan/zoom gestures just
+// transform that bitmap (smooth, no per-frame vector redraw); when the gesture settles, or the
+// view leaves the margin, or new tiles arrive, it re-renders vector-crisp at the exact scale.
+// Linework paths are precomputed once, grouped by kind/width, instead of stroking thousands of
+// segments per frame.
 package com.blazebaal.venice.ui
 
 import android.content.Context
@@ -34,7 +41,9 @@ object MapLayer {
 
     private var map: MapData? = null
     @Volatile private var ready = false
-    private val pool = Executors.newFixedThreadPool(3) { r -> Thread(r, "map-vector").apply { isDaemon = true } }
+    private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r, "map-vector").apply { isDaemon = true } }
+    /** bumped whenever new static geometry arrives (tile / OSM paths / satellite tile) */
+    @Volatile private var dataVersion = 0
 
     // ---- vector tile path cache (world-metre coordinates, y flipped to screen-style so the draw
     // transform is a plain rotate+scale+translate; canvas does the zoom, paths never blur)
@@ -56,7 +65,7 @@ object MapLayer {
                 val p = buildingsByRoof.getOrPut(b.roof()) { Path().apply { fillType = Path.FillType.EVEN_ODD } }
                 var o = 0
                 for (size in b.ringSizes) { ring(p, b.xy, o, size, 0f, 0f); ring(buildingOutline, b.xy, o, size, 0f, 0f); o += size }
-                val sh = min(b.height * 0.45f, 14f)
+                val sh = min(b.height * 0.35f, 9f)
                 o = 0
                 for (size in b.ringSizes) { ring(buildingShadow, b.xy, o, size, sh * 0.7f, -sh); o += size }
             }
@@ -76,18 +85,41 @@ object MapLayer {
                 p.moveTo(xy[0] + dx, -(xy[1] + dy))
                 for (i in 1 until xy.size / 2) p.lineTo(xy[i * 2] + dx, -(xy[i * 2 + 1] + dy))
             }
+            fun seg(p: Path, ax: Float, ay: Float, bx: Float, by: Float) {
+                p.moveTo(ax, -ay); p.lineTo(bx, -by)
+            }
         }
     }
-    private val tileCache = object : LinkedHashMap<Int, TilePaths>(96, 0.75f, true) {
-        override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, TilePaths>) = size > 160
+    // Whole Venice at once is ~200 data tiles (256 m each); the old 160 cap evicted the south
+    // while the north was on screen, and prefetch used to request nothing at all for views over
+    // 400 tiles - together they left San Marco/Dorsoduro/Giudecca as outline-only linework over
+    // water. 640 holds the whole lagoon extract with room to spare.
+    private val tileCache = object : LinkedHashMap<Int, TilePaths>(256, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, TilePaths>) = size > 640
     }
     private val tileBusy = HashSet<Int>()
     @Volatile private var invalidate: (() -> Unit)? = null
 
-    // ---- bundled OSM extract paths (built once, lazily, on the pool)
+    // ---- bundled OSM extract + west linework paths (built once, lazily, on the pool).
+    // Grouped by (kind, width bucket) so a frame strokes a few dozen paths, not every segment.
     @Volatile private var osmReady = false
     private val osmAreaPaths = HashMap<Int, Path>()
     private val osmBuildingPaths = HashMap<Int, Path>()
+    private class LineGroup(val kind: Int, val width: Float, val path: Path)
+    private var osmCasing: List<LineGroup> = emptyList()
+    private var osmFill: List<LineGroup> = emptyList()
+    private var osmMark: Path? = null
+    private var osmRails: Path? = null
+    private var westCasing: List<LineGroup> = emptyList()
+    private var westFill: List<LineGroup> = emptyList()
+    private var westMark: Path? = null
+    private var westPaths: List<LineGroup> = emptyList()   // kind 4 footpaths
+    private var westRailBed: List<LineGroup> = emptyList()
+    private var westTramBed: List<LineGroup> = emptyList()
+    private var westRails: Path? = null
+    private var westSleepers: Path? = null
+    private var westMover: Path? = null
+    private var westMoverShadow: Path? = null
 
     fun load(ctx: Context, onReady: () -> Unit) {
         if (ready) { onReady(); return }
@@ -102,13 +134,13 @@ object MapLayer {
                     }.distinctBy { it.name }
                 } catch (_: Exception) { emptyList() }
                 ready = true
-                buildOsmPaths()
+                buildLinePaths()
             } catch (_: Exception) { }
             onReady()
         }
     }
 
-    private fun buildOsmPaths() {
+    private fun buildLinePaths() {
         if (osmReady) return
         try {
             for (a in OsmMap.areas) {
@@ -119,12 +151,91 @@ object MapLayer {
                 val p = osmBuildingPaths.getOrPut(b.roof) { Path().apply { fillType = Path.FillType.EVEN_ODD } }
                 TilePaths.ring(p, b.xy, 0f, 0f)
             }
+            fun groups(): HashMap<Long, LineGroup> = HashMap()
+            fun grp(map: HashMap<Long, LineGroup>, kind: Int, width: Float): Path {
+                val wb = (width * 2).roundToInt()
+                return map.getOrPut(kind * 100000L + wb) { LineGroup(kind, wb / 2f, Path()) }.path
+            }
+            fun railsInto(p: Path, xy: FloatArray, skip: ((Float, Float, Float, Float) -> Boolean)? = null) {
+                var i = 0
+                while (i + 3 < xy.size) {
+                    val ax = xy[i]; val ay = xy[i + 1]; val bx = xy[i + 2]; val by = xy[i + 3]
+                    val dx = bx - ax; val dy = by - ay; val len = kotlin.math.hypot(dx, dy)
+                    if (len > 0.05f && skip?.invoke(ax, ay, bx, by) != true) {
+                        val nx = -dy / len * 0.72f; val ny = dx / len * 0.72f
+                        TilePaths.seg(p, ax + nx, ay + ny, bx + nx, by + ny)
+                        TilePaths.seg(p, ax - nx, ay - ny, bx - nx, by - ny)
+                    }
+                    i += 2
+                }
+            }
+            val casing = groups(); val fill = groups(); val mark = Path(); val rails = Path()
+            for (l in OsmMap.lines) {
+                if (l.westOwned) continue
+                if (l.kind < OsmMap.L_PATH) TilePaths.line(grp(casing, l.kind, l.width), l.xy, 0f, 0f)
+                TilePaths.line(grp(fill, l.kind, l.width), l.xy, 0f, 0f)
+                if (l.kind == OsmMap.L_ROAD && l.width >= 6.5f) TilePaths.line(mark, l.xy, 0f, 0f)
+                if (l.kind == OsmMap.L_RAIL) railsInto(rails, l.xy)
+            }
+            osmCasing = casing.values.toList(); osmFill = fill.values.toList(); osmMark = mark; osmRails = rails
+
+            val wCasing = groups(); val wFill = groups(); val wMark = Path(); val wPaths = groups()
+            val wRail = groups(); val wTram = groups(); val wRails = Path(); val wSleep = Path()
+            val mover = Path(); val moverSh = Path()
+            for (l in WestOverlay.lines) {
+                when (l.kind) {
+                    0 -> {   // roads, with the 3D world's suppressions applied per segment
+                        var i = 0
+                        while (i + 3 < l.xy.size) {
+                            val ax = l.xy[i]; val ay = l.xy[i + 1]; val bx = l.xy[i + 2]; val by = l.xy[i + 3]
+                            if (!WestOverlay.roadSuppressed((ax + bx) / 2, (ay + by) / 2, bx - ax, by - ay)) {
+                                TilePaths.seg(grp(wCasing, 0, l.width), ax, ay, bx, by)
+                                TilePaths.seg(grp(wFill, 0, l.width), ax, ay, bx, by)
+                                if (l.width >= 6.5f) TilePaths.seg(wMark, ax, ay, bx, by)
+                            }
+                            i += 2
+                        }
+                    }
+                    4 -> TilePaths.line(grp(wPaths, 4, l.width), l.xy, 0f, 0f)
+                    1, 2 -> {
+                        val tram = l.kind == 2
+                        TilePaths.line(grp(if (tram) wTram else wRail, l.kind, l.width), l.xy, 0f, 0f)
+                        railsInto(wRails, l.xy) { ax, ay, bx, by ->
+                            tram && WestOverlay.roadSuppressed((ax + bx) / 2, (ay + by) / 2, bx - ax, by - ay)
+                        }
+                        if (!tram) {
+                            var i = 0
+                            while (i + 3 < l.xy.size) {
+                                val ax = l.xy[i]; val ay = l.xy[i + 1]; val bx = l.xy[i + 2]; val by = l.xy[i + 3]
+                                val dx = bx - ax; val dy = by - ay; val len = kotlin.math.hypot(dx, dy)
+                                if (len > 0.05f) {
+                                    val nx = -dy / len; val ny = dx / len
+                                    var d = 0.7f
+                                    while (d < len) {
+                                        val px = ax + dx * d / len; val py = ay + dy * d / len
+                                        TilePaths.seg(wSleep, px - nx * 1.25f, py - ny * 1.25f, px + nx * 1.25f, py + ny * 1.25f)
+                                        d += 1.35f
+                                    }
+                                }
+                                i += 2
+                            }
+                        }
+                    }
+                    3 -> { TilePaths.line(mover, l.xy, 0f, 0f); TilePaths.line(moverSh, l.xy, 3f, -4f) }
+                }
+            }
+            westCasing = wCasing.values.toList(); westFill = wFill.values.toList(); westMark = wMark
+            westPaths = wPaths.values.toList(); westRailBed = wRail.values.toList(); westTramBed = wTram.values.toList()
+            westRails = wRails; westSleepers = wSleep; westMover = mover; westMoverShadow = moverSh
             osmReady = true
+            dataVersion++
             invalidate?.invoke()
         } catch (_: Exception) { }
     }
 
-    /** Ask for the vector tiles (and satellite tiles, if on) covering a world-metre rect. */
+    /** Ask for the vector tiles (and satellite tiles, if on) covering a world-metre rect.
+     *  Centre-out, no tile-count cap that could starve a zoomed-out view: the nearest tiles
+     *  land first, the rest stream in behind them. */
     fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
         invalidate = done
         val m = map ?: return
@@ -132,22 +243,33 @@ object MapLayer {
         val tx1 = floor((x1 - m.minX) / TILE_SIZE).toInt() + 1
         val ty0 = floor((y0 - m.minY) / TILE_SIZE).toInt() - 1
         val ty1 = floor((y1 - m.minY) / TILE_SIZE).toInt() + 1
-        if ((tx1 - tx0 + 1).toLong() * (ty1 - ty0 + 1) <= 400) {
+        val ccx = (x0 + x1) / 2; val ccy = (y0 + y1) / 2
+        val want = ArrayList<IntArray>()   // tx, ty, dist2 (tile units)
+        synchronized(tileCache) {
             for (ty in ty0..ty1) for (tx in tx0..tx1) {
                 if (!m.hasTile(tx, ty)) continue
                 val k = ty * m.tilesX + tx
-                val want = synchronized(tileCache) { !tileCache.containsKey(k) && tileBusy.add(k) }
-                if (!want) continue
-                pool.execute {
-                    try {
-                        MapVector.tile(m, tx, ty)?.let { v ->
-                            val tp = TilePaths(v)
-                            synchronized(tileCache) { tileCache[k] = tp }
-                        }
-                    } catch (_: Exception) { } finally {
-                        synchronized(tileCache) { tileBusy.remove(k) }
-                        done()
+                if (tileCache.containsKey(k) || k in tileBusy) continue
+                val dx = m.minX + (tx + 0.5f) * TILE_SIZE - ccx
+                val dy = m.minY + (ty + 0.5f) * TILE_SIZE - ccy
+                want.add(intArrayOf(tx, ty, ((dx * dx + dy * dy) / 65536f).toInt()))
+            }
+        }
+        want.sortBy { it[2] }
+        for (w in want.take(2500)) {
+            val tx = w[0]; val ty = w[1]; val k = ty * m.tilesX + tx
+            val go = synchronized(tileCache) { !tileCache.containsKey(k) && tileBusy.add(k) }
+            if (!go) continue
+            pool.execute {
+                try {
+                    MapVector.tile(m, tx, ty)?.let { v ->
+                        val tp = TilePaths(v)
+                        synchronized(tileCache) { tileCache[k] = tp }
+                        dataVersion++
                     }
+                } catch (_: Exception) { } finally {
+                    synchronized(tileCache) { tileBusy.remove(k) }
+                    done()
                 }
             }
         }
@@ -155,7 +277,7 @@ object MapLayer {
     }
 
     /** Leaving the full-screen map: satellite bitmaps go, vector paths stay (they are the minimap). */
-    fun dropRegion() { Satellite.clear() }
+    fun dropRegion() { Satellite.clear(); dataVersion++ }
 
     fun named() = Places.named(GameState.lat0, GameState.lon0)
 
@@ -166,19 +288,86 @@ object MapLayer {
         return PointF((dx * cos(a) - dy * sin(a)).toFloat(), (dx * sin(a) + dy * cos(a)).toFloat())
     }
 
-    // ------------------------------------------------------------------ drawing
+    // ------------------------------------------------------------------ static-layer bitmap cache
+    private var bmp: Bitmap? = null
+    private var bmpCx = 0f; private var bmpCy = 0f; private var bmpScale = 0f
+    private var bmpHalfW = 0f; private var bmpHalfH = 0f   // metres covered, each side of centre
+    private var bmpSat = false; private var bmpVersion = -1; private var bmpAt = 0L
+    private var lastCx = Float.NaN; private var lastCy = Float.NaN; private var lastScale = 0f
+    private var paramsChangedAt = 0L
+
     /** Draws the map so world point (cx, cy) is at the canvas origin, `pxPerM` screen pixels per
-     *  metre, rotated by `rotDeg` (0 = north up). Call inside a clipped canvas. `viewHalfM` is
-     *  roughly half the visible width in metres, for culling. */
-    fun draw(ink: Ink, cx: Float, cy: Float, pxPerM: Float, rotDeg: Float, viewHalfM: Float) {
+     *  metre, rotated by `rotDeg` (0 = north up). Call inside a clipped canvas. `viewHalfM` /
+     *  `viewHalfHM` are half the visible width/height in metres. The static layer comes from the
+     *  bitmap cache: gestures transform it, settle re-renders it vector-crisp. */
+    fun draw(ink: Ink, cx: Float, cy: Float, pxPerM: Float, rotDeg: Float, viewHalfM: Float,
+             viewHalfHM: Float = viewHalfM) {
         val c = ink.c
         val sat = Settings.mapSatellite
+        val now = System.nanoTime()
+        if (cx != lastCx || cy != lastCy || pxPerM != lastScale) {
+            lastCx = cx; lastCy = cy; lastScale = pxPerM; paramsChangedAt = now
+        }
+        val settled = now - paramsChangedAt > 140_000_000L
+        val b = bmp
+        val ratio = if (b != null && bmpScale > 0f) pxPerM / bmpScale else 0f
+        val covers = b != null && if (rotDeg == 0f)
+            abs(cx - bmpCx) + viewHalfM <= bmpHalfW && abs(cy - bmpCy) + viewHalfHM <= bmpHalfH
+        else {
+            val r = kotlin.math.hypot(viewHalfM, viewHalfHM)
+            abs(cx - bmpCx) + r <= bmpHalfW && abs(cy - bmpCy) + r <= bmpHalfH
+        }
+        val stale = bmpVersion != dataVersion && (settled || now - bmpAt > 300_000_000L)
+        if (b == null || sat != bmpSat || !covers || ratio < 0.72f || ratio > 1.38f || stale ||
+            (settled && abs(ratio - 1f) > 0.03f)) {
+            renderBitmap(ink, cx, cy, pxPerM, rotDeg, viewHalfM, viewHalfHM, sat)
+        }
+        val bb = bmp ?: return
+        val save = c.save()
+        c.rotate(rotDeg)
+        c.scale(pxPerM / bmpScale, pxPerM / bmpScale)
+        c.translate(bmpScale * (bmpCx - cx) - bb.width / 2f, -bmpScale * (bmpCy - cy) - bb.height / 2f)
+        ink.bmp.isFilterBitmap = true
+        c.drawBitmap(bb, 0f, 0f, ink.bmp)
+        c.restoreToCount(save)
+    }
+
+    private fun renderBitmap(ink: Ink, cx: Float, cy: Float, pxPerM: Float, rotDeg: Float,
+                             viewHalfM: Float, viewHalfHM: Float, sat: Boolean) {
+        val margin = 1.35f
+        val coverW: Float; val coverH: Float
+        if (rotDeg == 0f) { coverW = viewHalfM * margin; coverH = viewHalfHM * margin }
+        else { val r = kotlin.math.hypot(viewHalfM, viewHalfHM) * 1.3f; coverW = r; coverH = r }
+        var scale = pxPerM
+        val maxDim = 2600f; val maxPx = 5_000_000f
+        scale = min(scale, maxDim / (2 * coverW)); scale = min(scale, maxDim / (2 * coverH))
+        val px = (2 * coverW * scale) * (2 * coverH * scale)
+        if (px > maxPx) scale *= sqrt(maxPx / px)
+        val w = max(64, (2 * coverW * scale).roundToInt()); val h = max(64, (2 * coverH * scale).roundToInt())
+        val old = bmp
+        val nb = if (old != null && old.width == w && old.height == h && !old.isRecycled) old
+            else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val bc = Canvas(nb)
+        val realCanvas = ink.c
+        ink.c = bc
+        bc.translate(w / 2f, h / 2f)
+        renderVector(ink, cx, cy, scale, kotlin.math.hypot(coverW, coverH), sat)
+        ink.c = realCanvas
+        if (nb !== old) old?.recycle()
+        bmp = nb; bmpCx = cx; bmpCy = cy; bmpScale = scale
+        bmpHalfW = w / 2f / scale; bmpHalfH = h / 2f / scale
+        bmpSat = sat; bmpVersion = dataVersion; bmpAt = System.nanoTime()
+    }
+
+    // ------------------------------------------------------------------ vector drawing (into the cache bitmap)
+    private fun renderVector(ink: Ink, cx: Float, cy: Float, pxPerM: Float, viewHalfM: Float, sat: Boolean) {
+        val c = ink.c
         ink.fill.style = Paint.Style.FILL; ink.fill.color = MapPalette.WATER
+        ink.fill.alpha = 255; ink.fill.shader = null
         val vr = viewHalfM * pxPerM * 1.5f + 64f
         c.drawRect(-vr, -vr, vr, vr, ink.fill)
 
         val save = c.save()
-        c.rotate(rotDeg)
         c.scale(pxPerM, pxPerM)
         c.translate(-cx, cy)   // paths store y flipped: world (x, y) is path (x, -y)
         val x0 = cx - viewHalfM * 1.45f; val x1 = cx + viewHalfM * 1.45f
@@ -195,16 +384,19 @@ object MapLayer {
                 for (ty in ty0..ty1) for (tx in tx0..tx1) tileCache[ty * m.tilesX + tx]?.let { tiles.add(it) }
             }
         }
-        val detail = pxPerM > 0.16f
+        // pxPerM here is raw screen px: whole Venice ~0.3, lagoon ~0.08. Buildings fill at every
+        // zoom the city is recognisable at; only shadows/trees/markings wait for close zoom.
+        val detail = pxPerM > 0.045f
         val fine = pxPerM > 0.55f
-        val finer = pxPerM > 1.6f
+        val finer = pxPerM > 1.4f
 
         if (!sat) {
             for (cls in intArrayOf(8, 1, 2, 3, 5, 7, 4, 6)) {
                 ink.fill.color = MapPalette.GROUND[cls]
                 for (t in tiles) t.ground[cls]?.let { c.drawPath(it, ink.fill) }
             }
-            if (osmReady) for ((kind, p) in osmAreaPaths) {
+            if (osmReady) for (kind in OsmMap.AREA_ORDER) {
+                val p = osmAreaPaths[kind] ?: continue
                 ink.fill.color = OsmMap.areaColor(kind)
                 c.drawPath(p, ink.fill)
             }
@@ -217,8 +409,8 @@ object MapLayer {
         }
 
         drawWestPolys(ink, x0, y0, x1, y1, sat)
-        drawOsmLines(ink, x0, y0, x1, y1, pxPerM, fine, sat)
-        drawWestLines(ink, x0, y0, x1, y1, pxPerM, fine, sat)
+        drawOsmLines(ink, pxPerM, fine, sat)
+        drawWestLines(ink, pxPerM, fine, sat)
 
         if (detail) {
             for (pass in 0..1) {
@@ -236,8 +428,10 @@ object MapLayer {
         }
 
         if (detail && !sat) {
-            ink.fill.color = MapPalette.SHADOW
-            for (t in tiles) c.drawPath(t.buildingShadow, ink.fill)
+            if (fine) {
+                ink.fill.color = MapPalette.SHADOW
+                for (t in tiles) c.drawPath(t.buildingShadow, ink.fill)
+            }
             for (t in tiles) for ((roof, p) in t.buildingsByRoof) {
                 ink.fill.color = roof; c.drawPath(p, ink.fill)
             }
@@ -255,9 +449,9 @@ object MapLayer {
             for (t in tiles) c.drawPath(t.buildingOutline, ink.stroke)
         }
 
-        drawHeroFootprints(ink, pxPerM, fine, sat)
+        drawHeroFootprints(ink, pxPerM, sat)
 
-        if (fine && !sat) {
+        if (pxPerM > 1.5f && !sat) {
             ink.fill.color = MapPalette.TREE
             for (t in tiles) {
                 val tr = t.vec.trees
@@ -276,7 +470,6 @@ object MapLayer {
         TilePaths.line(p, xy, dx, dy)
         ink.c.drawPath(p, ink.stroke)
     }
-    private fun strokeWorld(ink: Ink, xy: FloatArray) = strokeLine(ink, xy, 0f, 0f)
 
     private fun fillWorld(ink: Ink, xy: FloatArray) {
         val p = ink.path; p.reset(); p.fillType = Path.FillType.EVEN_ODD
@@ -298,242 +491,126 @@ object MapLayer {
         }
     }
 
-    /** Bundled OSM roads/paths/rail/waterways. West road/rail/tram/mover records are skipped
-     *  (drawWestLines draws them with markings and the 3D suppressions); the calli network and
-     *  the rest of Venice come from here. */
-    private fun drawOsmLines(ink: Ink, x0: Float, y0: Float, x1: Float, y1: Float,
-                             pxPerM: Float, fine: Boolean, sat: Boolean) {
+    /** Bundled OSM roads/paths/rail/waterways from the precomputed grouped paths. West
+     *  road/rail/tram/mover records are excluded (drawWestLines draws them with the 3D
+     *  suppressions); the calli network and the rest of Venice come from here. */
+    private fun drawOsmLines(ink: Ink, pxPerM: Float, fine: Boolean, sat: Boolean) {
         if (!osmReady) return
-        for (pass in 0..2) {
-            if (pass == 2 && !fine) break
-            for (l in OsmMap.lines) {
-                if (l.westOwned || !l.hits(x0, y0, x1, y1)) continue
-                when (pass) {
-                    0 -> {
-                        if (l.kind >= OsmMap.L_PATH) continue
-                        ink.stroke.color = if (sat) Color.argb(160, 20, 24, 28) else MapPalette.ROAD_CASING
-                        ink.stroke.strokeWidth = l.width + max(0.8f, 1.4f / pxPerM)
-                        ink.stroke.pathEffect = null
-                    }
-                    1 -> {
-                        ink.stroke.color = when {
-                            l.kind == OsmMap.L_WATERWAY -> MapPalette.WATER
-                            l.kind >= OsmMap.L_PATH -> if (sat) Color.argb(170, 240, 236, 220) else 0xFFEFE6D2.toInt()
-                            l.kind == OsmMap.L_RAIL -> MapPalette.RAIL_BED
-                            else -> if (sat) Color.argb(200, 245, 240, 225) else MapPalette.ROAD
-                        }
-                        ink.stroke.strokeWidth = if (l.kind >= OsmMap.L_PATH) max(l.width, 1.0f / pxPerM) else l.width
-                        ink.stroke.pathEffect = null
-                    }
-                    else -> {
-                        if (l.kind != OsmMap.L_ROAD || l.width < 6.5f) continue
-                        ink.stroke.color = MapPalette.ROAD_MARK
-                        ink.stroke.strokeWidth = max(0.16f, 0.9f / pxPerM)
-                        ink.stroke.pathEffect = DashPathEffect(floatArrayOf(3f, 4.5f), 0f)
-                    }
-                }
-                strokeWorld(ink, l.xy)
-                if (pass == 1 && l.kind == OsmMap.L_RAIL) {
-                    // twin steel rails over the bed, same as the west tracks
-                    ink.stroke.color = MapPalette.RAIL_STEEL
-                    ink.stroke.strokeWidth = max(0.14f, 0.9f / pxPerM)
-                    var i = 0
-                    while (i + 3 < l.xy.size) {
-                        val ax = l.xy[i]; val ay = l.xy[i + 1]; val bx = l.xy[i + 2]; val by = l.xy[i + 3]
-                        val dx = bx - ax; val dy = by - ay; val len = kotlin.math.hypot(dx, dy)
-                        if (len > 0.05f) {
-                            val nx = -dy / len * 0.72f; val ny = dx / len * 0.72f
-                            ink.c.drawLine(ax + nx, -(ay + ny), bx + nx, -(by + ny), ink.stroke)
-                            ink.c.drawLine(ax - nx, -(ay - ny), bx - nx, -(by - ny), ink.stroke)
-                        }
-                        i += 2
-                    }
-                }
-            }
-        }
+        val c = ink.c
+        val casingExtra = min(2.2f, max(0.7f, 1.4f / pxPerM))
         ink.stroke.pathEffect = null
+        ink.stroke.color = if (sat) Color.argb(160, 20, 24, 28) else MapPalette.ROAD_CASING
+        for (g in osmCasing) {
+            ink.stroke.strokeWidth = g.width + casingExtra
+            c.drawPath(g.path, ink.stroke)
+        }
+        for (g in osmFill) {
+            ink.stroke.color = when {
+                g.kind == OsmMap.L_WATERWAY -> MapPalette.WATER
+                g.kind >= OsmMap.L_PATH -> if (sat) Color.argb(170, 240, 236, 220) else MapPalette.PATH
+                g.kind == OsmMap.L_RAIL -> MapPalette.RAIL_BED
+                else -> if (sat) Color.argb(200, 245, 240, 225) else MapPalette.ROAD
+            }
+            ink.stroke.strokeWidth = if (g.kind >= OsmMap.L_PATH)
+                min(3f, max(g.width, 0.9f / pxPerM)) else g.width
+            c.drawPath(g.path, ink.stroke)
+        }
+        osmRails?.let {
+            ink.stroke.color = MapPalette.RAIL_STEEL
+            ink.stroke.strokeWidth = max(0.14f, 0.9f / pxPerM)
+            c.drawPath(it, ink.stroke)
+        }
+        if (fine) osmMark?.let {
+            ink.stroke.color = MapPalette.ROAD_MARK
+            ink.stroke.strokeWidth = max(0.16f, 0.9f / pxPerM)
+            ink.stroke.pathEffect = DashPathEffect(floatArrayOf(3f, 4.5f), 0f)
+            c.drawPath(it, ink.stroke)
+            ink.stroke.pathEffect = null
+        }
     }
 
     /** West linework with the same suppressions as the 3D world: roads + markings, rail tracks
-     *  (ballast bed, sleepers, twin steel rails), tram, People Mover guideway. Per segment, so
-     *  stub/mover-corridor suppression matches WestOverlay exactly. */
-    private fun drawWestLines(ink: Ink, x0: Float, y0: Float, x1: Float, y1: Float,
-                              pxPerM: Float, fine: Boolean, sat: Boolean) {
+     *  (ballast bed, sleepers, twin steel rails), tram, People Mover guideway. All from the
+     *  precomputed grouped paths; suppression was applied when they were built. */
+    private fun drawWestLines(ink: Ink, pxPerM: Float, fine: Boolean, sat: Boolean) {
+        if (!osmReady) return
         val c = ink.c
-        fun seg(ax: Float, ay: Float, bx: Float, by: Float) = c.drawLine(ax, -ay, bx, -by, ink.stroke)
-        for (pass in 0..2) {
-            if (pass == 2 && !fine) break
-            for (l in WestOverlay.lines) {
-                if (l.kind != 0 || !l.hits(x0, y0, x1, y1)) continue
-                when (pass) {
-                    0 -> { ink.stroke.color = MapPalette.ROAD_CASING; ink.stroke.strokeWidth = l.width + max(0.9f, 1.6f / pxPerM); ink.stroke.pathEffect = null }
-                    1 -> { ink.stroke.color = if (sat) Color.argb(215, 70, 73, 78) else MapPalette.ROAD; ink.stroke.strokeWidth = l.width; ink.stroke.pathEffect = null }
-                    else -> {
-                        if (l.width < 6.5f) continue
-                        ink.stroke.color = MapPalette.ROAD_MARK; ink.stroke.strokeWidth = max(0.16f, 0.9f / pxPerM)
-                        ink.stroke.pathEffect = DashPathEffect(floatArrayOf(3f, 4.5f), 0f)
-                    }
-                }
-                var i = 0
-                while (i + 3 < l.xy.size) {
-                    val ax = l.xy[i]; val ay = l.xy[i + 1]; val bx = l.xy[i + 2]; val by = l.xy[i + 3]
-                    if (!WestOverlay.roadSuppressed((ax + bx) / 2, (ay + by) / 2, bx - ax, by - ay)) seg(ax, ay, bx, by)
-                    i += 2
-                }
-            }
-        }
         ink.stroke.pathEffect = null
-        ink.stroke.color = if (sat) Color.argb(170, 240, 236, 220) else MapPalette.GROUND[5]
-        for (l in WestOverlay.lines) {
-            if (l.kind != 4 || !l.hits(x0, y0, x1, y1)) continue
-            ink.stroke.strokeWidth = max(l.width, 1.0f / pxPerM)
-            strokeWorld(ink, l.xy)
+        ink.stroke.color = MapPalette.ROAD_CASING
+        val casingExtra = min(2.4f, max(0.9f, 1.6f / pxPerM))
+        for (g in westCasing) {
+            ink.stroke.strokeWidth = g.width + casingExtra
+            c.drawPath(g.path, ink.stroke)
         }
-        for (l in WestOverlay.lines) {
-            if ((l.kind != 1 && l.kind != 2) || !l.hits(x0, y0, x1, y1)) continue
-            val tram = l.kind == 2
-            if (!sat) {
-                ink.stroke.color = if (tram) MapPalette.GROUND[4] else MapPalette.RAIL_BED
-                ink.stroke.strokeWidth = if (tram) l.width else max(l.width, 2.2f / pxPerM)
-                strokeWorld(ink, l.xy)
-            }
-            var i = 0
-            while (i + 3 < l.xy.size) {
-                val ax = l.xy[i]; val ay = l.xy[i + 1]; val bx = l.xy[i + 2]; val by = l.xy[i + 3]
-                val dx = bx - ax; val dy = by - ay; val len = kotlin.math.hypot(dx, dy)
-                if (len > 0.05f && !(tram && WestOverlay.roadSuppressed((ax + bx) / 2, (ay + by) / 2, dx, dy))) {
-                    val nx = -dy / len; val ny = dx / len
-                    if (pxPerM > 0.9f && !tram) {   // sleepers: thousands of ticks, only when they read
-                        ink.stroke.color = MapPalette.SLEEPER
-                        ink.stroke.strokeWidth = max(0.28f, 1.0f / pxPerM)
-                        var d = 0.7f
-                        while (d < len) {
-                            val px = ax + dx * d / len; val py = ay + dy * d / len
-                            seg(px - nx * 1.25f, py - ny * 1.25f, px + nx * 1.25f, py + ny * 1.25f)
-                            d += 1.35f
-                        }
-                    }
-                    ink.stroke.color = MapPalette.RAIL_STEEL
-                    ink.stroke.strokeWidth = max(0.14f, 0.9f / pxPerM)
-                    seg(ax + nx * 0.72f, ay + ny * 0.72f, bx + nx * 0.72f, by + ny * 0.72f)
-                    seg(ax - nx * 0.72f, ay - ny * 0.72f, bx - nx * 0.72f, by - ny * 0.72f)
-                }
-                i += 2
-            }
+        ink.stroke.color = if (sat) Color.argb(215, 70, 73, 78) else MapPalette.ROAD
+        for (g in westFill) {
+            ink.stroke.strokeWidth = g.width
+            c.drawPath(g.path, ink.stroke)
         }
-        for (l in WestOverlay.lines) {
-            if (l.kind != 3 || !l.hits(x0, y0, x1, y1)) continue
-            ink.stroke.color = MapPalette.SHADOW; ink.stroke.strokeWidth = 4.6f
-            val p = ink.path; p.reset(); TilePaths.line(p, l.xy, 3f, -4f); c.drawPath(p, ink.stroke)
-            ink.stroke.color = MapPalette.MOVER_DECK; ink.stroke.strokeWidth = 4.6f
-            strokeWorld(ink, l.xy)
-            ink.stroke.color = MapPalette.MOVER_LINE; ink.stroke.strokeWidth = max(0.3f, 1.0f / pxPerM)
-            strokeWorld(ink, l.xy)
+        if (fine) westMark?.let {
+            ink.stroke.color = MapPalette.ROAD_MARK
+            ink.stroke.strokeWidth = max(0.16f, 0.9f / pxPerM)
+            ink.stroke.pathEffect = DashPathEffect(floatArrayOf(3f, 4.5f), 0f)
+            c.drawPath(it, ink.stroke)
+            ink.stroke.pathEffect = null
         }
-        if (fine) for (st in MapVector.MOVER_STATIONS) {
-            if (st[0] !in x0..x1 || st[1] !in y0..y1) continue
-            ink.fill.color = MapPalette.MOVER_DECK
-            fillWorld(ink, rect(st[0], st[1], st[2], 19.5f, 2.9f))
+        ink.stroke.color = if (sat) Color.argb(170, 240, 236, 220) else MapPalette.PATH
+        for (g in westPaths) {
+            ink.stroke.strokeWidth = min(3f, max(g.width, 1.0f / pxPerM))
+            c.drawPath(g.path, ink.stroke)
         }
-        if (pxPerM > 0.8f && !sat) drawParkedCars(ink, x0, y0, x1, y1)
-    }
-
-    private fun rect(cx: Float, cy: Float, rotDeg: Float, halfL: Float, halfW: Float): FloatArray {
-        val a = Math.toRadians(rotDeg.toDouble()); val c = cos(a).toFloat(); val s = sin(a).toFloat()
-        val out = FloatArray(8)
-        val corners = arrayOf(floatArrayOf(-halfL, -halfW), floatArrayOf(halfL, -halfW),
-            floatArrayOf(halfL, halfW), floatArrayOf(-halfL, halfW))
-        for ((i, p) in corners.withIndex()) {
-            out[i * 2] = cx + p[0] * c - p[1] * s; out[i * 2 + 1] = cy + p[0] * s + p[1] * c
-        }
-        return out
-    }
-
-    /** Deterministic parked-car rows in west lots, like the 3D overlay: satellite feel, vector. */
-    private fun drawParkedCars(ink: Ink, x0: Float, y0: Float, x1: Float, y1: Float) {
-        val cols = intArrayOf(0xFFE8E8E6.toInt(), 0xFFC9CCCE.toInt(), 0xFF3A3E42.toInt(),
-            0xFF7A2E2A.toInt(), 0xFF2E4A6B.toInt(), 0xFF5A6B5E.toInt())
-        var drawn = 0
-        for (p in WestOverlay.polys) {
-            if (p.kind != 0 || !p.hits(x0, y0, x1, y1) || drawn > 900) continue
-            var ang = 0f; var best = 0f
-            val n = p.xy.size / 2
-            for (s in 0 until n) {
-                val q = (s + 1) % n
-                val dx = p.xy[q * 2] - p.xy[s * 2]; val dy = p.xy[q * 2 + 1] - p.xy[s * 2 + 1]
-                val l = kotlin.math.hypot(dx, dy); if (l > best) { best = l; ang = atan2(dy, dx) }
-            }
-            val ca = cos(ang); val sa = sin(ang)
-            var u0 = 1e9f; var u1 = -1e9f; var v0 = 1e9f; var v1 = -1e9f
-            for (s in 0 until n) {
-                val u = p.xy[s * 2] * ca + p.xy[s * 2 + 1] * sa
-                val v = -p.xy[s * 2] * sa + p.xy[s * 2 + 1] * ca
-                u0 = min(u0, u); u1 = max(u1, u); v0 = min(v0, v); v1 = max(v1, v)
-            }
-            var v = v0 + 5.5f
-            while (v < v1 - 2f && drawn <= 900) {
-                var u = u0 + 3f
-                while (u < u1 - 3f && drawn <= 900) {
-                    val wx = u * ca - v * sa; val wy = u * sa + v * ca
-                    if (wx in x0..x1 && wy in y0..y1 && inPoly(p.xy, wx, wy)) {
-                        val seed = (wx * 13.7f + wy * 7.1f).toInt()
-                        if (rnd(seed, 5) < 0.82f) {
-                            ink.fill.color = cols[(rnd(seed, 1) * cols.size).toInt().coerceAtMost(cols.size - 1)]
-                            fillWorld(ink, rect(wx, wy, Math.toDegrees((ang + PI / 2).toDouble()).toFloat(), 2.15f, 0.88f))
-                            drawn++
-                        }
-                    }
-                    u += 2.6f
-                }
-                v += 11f
-            }
-        }
-    }
-
-    private fun inPoly(xy: FloatArray, x: Float, y: Float): Boolean {
-        var inside = false; var j = xy.size / 2 - 1
-        for (i in 0 until xy.size / 2) {
-            val xi = xy[i * 2]; val yi = xy[i * 2 + 1]; val xj = xy[j * 2]; val yj = xy[j * 2 + 1]
-            if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside
-            j = i
-        }
-        return inside
-    }
-    private fun rnd(seed: Int, k: Int): Float {
-        var h = seed * 374761393 + k * 668265263; h = (h xor (h ushr 13)) * 1274126177
-        return ((h xor (h ushr 16)) and 0xffff) / 65535f
-    }
-
-    /** Hero-mesh footprints that replace generic buildings: Santa Lucia station, Tronchetto garage. */
-    private fun drawHeroFootprints(ink: Ink, pxPerM: Float, fine: Boolean, sat: Boolean) {
-        if (pxPerM <= 0.16f) return
         if (!sat) {
-            ink.fill.color = MapPalette.SHADOW
-            fillWorld(ink, MapVector.STATION.mapIndexed { i, v -> v + if (i % 2 == 0) 5f else -7f }.toFloatArray())
-            fillWorld(ink, MapVector.GARAGE.mapIndexed { i, v -> v + if (i % 2 == 0) 6f else -8f }.toFloatArray())
+            ink.stroke.color = MapPalette.RAIL_BED
+            for (g in westRailBed) {
+                ink.stroke.strokeWidth = max(g.width, min(4f, 2.2f / pxPerM))
+                c.drawPath(g.path, ink.stroke)
+            }
+            ink.stroke.color = MapPalette.GROUND[4]
+            for (g in westTramBed) {
+                ink.stroke.strokeWidth = g.width
+                c.drawPath(g.path, ink.stroke)
+            }
+        }
+        if (fine && pxPerM > 0.9f) westSleepers?.let {
+            ink.stroke.color = MapPalette.SLEEPER
+            ink.stroke.strokeWidth = max(0.28f, 1.0f / pxPerM)
+            c.drawPath(it, ink.stroke)
+        }
+        westRails?.let {
+            ink.stroke.color = MapPalette.RAIL_STEEL
+            ink.stroke.strokeWidth = max(0.14f, 0.9f / pxPerM)
+            c.drawPath(it, ink.stroke)
+        }
+        westMoverShadow?.let {
+            ink.stroke.color = MapPalette.SHADOW; ink.stroke.strokeWidth = 4.6f
+            c.drawPath(it, ink.stroke)
+        }
+        westMover?.let {
+            ink.stroke.color = MapPalette.MOVER_DECK; ink.stroke.strokeWidth = 4.6f
+            c.drawPath(it, ink.stroke)
+            ink.stroke.color = MapPalette.MOVER_LINE
+            ink.stroke.strokeWidth = max(0.3f, 1.0f / pxPerM)
+            c.drawPath(it, ink.stroke)
+        }
+    }
+
+    /** Hero-mesh footprints that replace generic buildings: Santa Lucia station, Tronchetto
+     *  garage. Both are real buildings with real OSM-derived outlines - no invented detail
+     *  (deck stripes / parked cars) is drawn on them any more. */
+    private fun drawHeroFootprints(ink: Ink, pxPerM: Float, sat: Boolean) {
+        if (pxPerM <= 0.045f) return
+        if (!sat) {
             ink.fill.color = MapPalette.STATION_ROOF; fillWorld(ink, MapVector.STATION)
             ink.fill.color = MapPalette.GARAGE_DECK; fillWorld(ink, MapVector.GARAGE)
-            if (fine) {
-                ink.stroke.color = Color.argb(120, 40, 52, 64); ink.stroke.strokeWidth = 3.6f
-                val a = Math.toRadians(MapVector.GARAGE_ROT.toDouble())
-                val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
-                for (ly in floatArrayOf(-21f, -9f, 3f, 15f)) {
-                    fun gp(lx: Float) = floatArrayOf(-2239f + lx * ca - ly * sa, 952f + lx * sa + ly * ca)
-                    val p0 = gp(-66f); val p1 = gp(66f)
-                    ink.c.drawLine(p0[0], -p0[1], p1[0], -p1[1], ink.stroke)
-                }
-                ink.stroke.color = Color.argb(160, 90, 110, 120); ink.stroke.strokeWidth = 2.2f
-                ink.c.drawLine(-1418.3f, -756.2f, -1360.1f, -828.9f, ink.stroke)
-            }
         }
         ink.stroke.color = MapPalette.ROOF_OUTLINE; ink.stroke.strokeWidth = max(0.25f, 1.0f / pxPerM)
-        strokeWorld(ink, MapVector.STATION + floatArrayOf(MapVector.STATION[0], MapVector.STATION[1]))
-        strokeWorld(ink, MapVector.GARAGE + floatArrayOf(MapVector.GARAGE[0], MapVector.GARAGE[1]))
+        strokeLine(ink, MapVector.STATION + floatArrayOf(MapVector.STATION[0], MapVector.STATION[1]), 0f, 0f)
+        strokeLine(ink, MapVector.GARAGE + floatArrayOf(MapVector.GARAGE[0], MapVector.GARAGE[1]), 0f, 0f)
     }
 
     const val SATELLITE_ATTRIBUTION =
         "Powered by Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
-    const val OSM_ATTRIBUTION = "© OpenStreetMap contributors"
+    // OSM credit lives in Settings > credits (ScreenView.creditLines), not drawn on the map.
 
     // ------------------------------------------------------------------ satellite underlay
     /** Optional Esri World Imagery tiles, fetched only for the visible area while the player has
@@ -607,7 +684,7 @@ object MapLayer {
                         conn.connectTimeout = 6000; conn.readTimeout = 8000
                         conn.setRequestProperty("User-Agent", "GTACTV/1.0 (Venice boat game; github.com/blazebaal104/venice-game)")
                         val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                        if (bmp != null) synchronized(cache) { cache[k] = bmp }
+                        if (bmp != null) { synchronized(cache) { cache[k] = bmp }; dataVersion++ }
                         else synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
                     } catch (_: Exception) {
                         synchronized(cache) { failedAt[k] = System.currentTimeMillis() }

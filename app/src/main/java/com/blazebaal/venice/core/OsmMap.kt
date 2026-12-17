@@ -60,21 +60,26 @@ object OsmMap {
     /** roof colours for extra OSM buildings: 0-7 terracotta family, 8 church, 9 industrial/shed,
      *  10 station/terminal, 11 public, 12 commercial/hotel (indices from the baker) */
     val ROOFS = intArrayOf(
-        0xFFC06A44.toInt(), 0xFFB55F3C.toInt(), 0xFFCC7750.toInt(), 0xFFA85538.toInt(),
-        0xFFC97B55.toInt(), 0xFFB96848.toInt(), 0xFFD0835C.toInt(), 0xFF9E5A40.toInt(),
-        0xFF8E7B68.toInt(), 0xFFC4C8CA.toInt(), 0xFFE3DCCB.toInt(), 0xFFB09A7C.toInt(), 0xFFCBB9A4.toInt())
+        0xFFE0AC82.toInt(), 0xFFD99F74.toInt(), 0xFFE5B58D.toInt(), 0xFFD4956C.toInt(),
+        0xFFE2A87E.toInt(), 0xFFDBA077.toInt(), 0xFFE8BC96.toInt(), 0xFFD08F66.toInt(),
+        0xFFCBB69E.toInt(), 0xFFD6D9DB.toInt(), 0xFFECE5D6.toInt(), 0xFFDEC7A8.toInt(), 0xFFDEC9B2.toInt())
 
     fun areaColor(kind: Int): Int = when (kind) {
-        A_GREEN -> 0xFF7D9A5C.toInt()
-        A_PITCH -> 0xFF8FAE6B.toInt()
+        A_GREEN -> MapPalette.GROUND[2]
+        A_PITCH -> 0xFFA5D68F.toInt()
         A_INDUSTRIAL -> MapPalette.GROUND[5]
         A_BALLAST -> MapPalette.GROUND[6]
         A_PARKING -> MapPalette.GROUND[7]
         A_WATER -> MapPalette.WATER
         A_SAND -> MapPalette.GROUND[3]
-        A_BUILTUP -> 0xFFDCD2BE.toInt()
+        A_BUILTUP -> MapPalette.GROUND[1]
         A_PIER -> MapPalette.GROUND[5]
-        A_BROWNFIELD -> 0xFFB8A88E.toInt()
+        A_BROWNFIELD -> 0xFFE3D5BC.toInt()
         else -> MapPalette.GROUND[1]
     }
+
+    /** deterministic paint order for areas (was HashMap order: water could paint over land
+     *  unpredictably): land first, green/sand next, water last, buildings/roads draw after. */
+    val AREA_ORDER = intArrayOf(A_BUILTUP, A_INDUSTRIAL, A_BROWNFIELD, A_PARKING, A_BALLAST,
+        A_PIER, A_SAND, A_GREEN, A_PITCH, A_WATER)
 }

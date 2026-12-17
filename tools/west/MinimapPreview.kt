@@ -18,7 +18,7 @@ import kotlin.math.*
 
 private fun col(argb: Int) = Color(argb, true)
 
-class Renderer(val map: MapData) {
+class Renderer(val map: MapData, val stops: List<Triple<String, Float, Float>> = emptyList()) {
     private val tileCache = HashMap<Int, MapVector.TileVec?>()
     fun tile(tx: Int, ty: Int): MapVector.TileVec? {
         val k = ty * map.tilesX + tx
@@ -57,13 +57,13 @@ class Renderer(val map: MapData) {
         val tx0 = floor((x0 - map.minX) / TILE_SIZE).toInt(); val tx1 = floor((x1 - map.minX) / TILE_SIZE).toInt()
         val ty0 = floor((y0 - map.minY) / TILE_SIZE).toInt(); val ty1 = floor((y1 - map.minY) / TILE_SIZE).toInt()
         for (ty in ty0..ty1) for (tx in tx0..tx1) tile(tx, ty)?.let { tiles.add(it) }
-        val detail = pxPerM > 0.16f; val fine = pxPerM > 0.55f; val finer = pxPerM > 1.6f
+        val detail = pxPerM > 0.045f; val fine = pxPerM > 0.55f; val finer = pxPerM > 1.4f
 
         for (cls in intArrayOf(8, 1, 2, 3, 5, 7, 4, 6)) {
             g.color = col(MapPalette.GROUND[cls])
             for (t in tiles) for (r in t.ground[cls]) g.fill(path(r))
         }
-        for (a in OsmMap.areas) if (a.hits(x0, y0, x1, y1)) fill(a.xy, OsmMap.areaColor(a.kind))
+        for (kind in OsmMap.AREA_ORDER) for (a in OsmMap.areas) if (a.kind == kind && a.hits(x0, y0, x1, y1)) fill(a.xy, OsmMap.areaColor(a.kind))
         for (t in tiles) for (wl in t.walls) stroke(wl, max(0.7f, 1.1f / pxPerM), MapPalette.COAST, t.ox, t.oy)
         for (t in tiles) for (pp in t.pierPolys) fill(pp, MapPalette.PIER)
         for (p in WestOverlay.polys) if (p.hits(x0, y0, x1, y1)) fill(p.xy, when (p.kind) {
@@ -74,11 +74,11 @@ class Renderer(val map: MapData) {
             for (l in OsmMap.lines) {
                 if (l.westOwned || !l.hits(x0, y0, x1, y1)) continue
                 when (pass) {
-                    0 -> if (l.kind < OsmMap.L_PATH) stroke(l.xy, l.width + max(0.8f, 1.4f / pxPerM), MapPalette.ROAD_CASING)
+                    0 -> if (l.kind < OsmMap.L_PATH) stroke(l.xy, l.width + min(2.2f, max(0.7f, 1.4f / pxPerM)), MapPalette.ROAD_CASING)
                     1 -> {
-                        stroke(l.xy, if (l.kind >= OsmMap.L_PATH) max(l.width, 1f / pxPerM) else l.width, when {
+                        stroke(l.xy, if (l.kind >= OsmMap.L_PATH) min(3f, max(l.width, 0.9f / pxPerM)) else l.width, when {
                             l.kind == OsmMap.L_WATERWAY -> MapPalette.WATER
-                            l.kind >= OsmMap.L_PATH -> 0xFFEFE6D2.toInt()
+                            l.kind >= OsmMap.L_PATH -> MapPalette.PATH
                             l.kind == OsmMap.L_RAIL -> MapPalette.RAIL_BED
                             else -> MapPalette.ROAD })
                         if (l.kind == OsmMap.L_RAIL) rails(g, l.xy, pxPerM)
@@ -94,7 +94,7 @@ class Renderer(val map: MapData) {
             for (l in WestOverlay.lines) {
                 if (l.kind != 0 || !l.hits(x0, y0, x1, y1)) continue
                 val (wdt, cc, dash) = when (pass) {
-                    0 -> Triple(l.width + max(0.9f, 1.6f / pxPerM), MapPalette.ROAD_CASING, null)
+                    0 -> Triple(l.width + min(2.4f, max(0.9f, 1.6f / pxPerM)), MapPalette.ROAD_CASING, null)
                     1 -> Triple(l.width, MapPalette.ROAD, null)
                     else -> Triple(max(0.16f, 0.9f / pxPerM), MapPalette.ROAD_MARK, floatArrayOf(3f, 4.5f))
                 }
@@ -111,7 +111,7 @@ class Renderer(val map: MapData) {
         for (l in WestOverlay.lines) {
             if (!l.hits(x0, y0, x1, y1)) continue
             when (l.kind) {
-                4 -> stroke(l.xy, max(l.width, 1f / pxPerM), MapPalette.GROUND[5])
+                4 -> stroke(l.xy, min(3f, max(l.width, 1f / pxPerM)), MapPalette.PATH)
                 1, 2 -> {
                     stroke(l.xy, if (l.kind == 2) l.width else max(l.width, 2.2f / pxPerM),
                         if (l.kind == 2) MapPalette.GROUND[4] else MapPalette.RAIL_BED)
@@ -125,14 +125,13 @@ class Renderer(val map: MapData) {
                 }
             }
         }
-        if (fine) for (st in MapVector.MOVER_STATIONS) fill(rect(st[0], st[1], st[2], 19.5f, 2.9f), MapPalette.MOVER_DECK)
         if (detail) {
             for (pass in 0..1) for (t in tiles) for (br in t.bridges)
                 stroke(br.xy, br.width + if (pass == 0) 1f else 0f,
                     if (pass == 0) MapPalette.BRIDGE_CASING else MapPalette.BRIDGE, t.ox, t.oy)
             for (t in tiles) for (p in t.piers) stroke(p.xy, max(p.width, 1.2f), MapPalette.PIER, t.ox, t.oy)
-            for (t in tiles) for (b in t.buildings) {
-                val sh = min(b.height * 0.45f, 14f)
+            if (fine) for (t in tiles) for (b in t.buildings) {
+                val sh = min(b.height * 0.35f, 9f)
                 var o = 0
                 for (size in b.ringSizes) { fill(b.xy.copyOfRange(o * 2, (o + size) * 2), MapPalette.SHADOW, sh * 0.7f, -sh); o += size }
             }
@@ -146,21 +145,12 @@ class Renderer(val map: MapData) {
                 for (size in b.ringSizes) { stroke(b.xy.copyOfRange(o * 2, (o + size) * 2) +
                     floatArrayOf(b.xy[o * 2], b.xy[o * 2 + 1]), max(0.18f, 0.8f / pxPerM), MapPalette.ROOF_OUTLINE); o += size }
             }
-            // hero footprints
-            fill(MapVector.STATION, MapPalette.SHADOW, 5f, -7f); fill(MapVector.GARAGE, MapPalette.SHADOW, 6f, -8f)
+            // hero footprints (real buildings only, no invented deck detail)
             fill(MapVector.STATION, MapPalette.STATION_ROOF); fill(MapVector.GARAGE, MapPalette.GARAGE_DECK)
-            if (fine) {
-                val a = Math.toRadians(MapVector.GARAGE_ROT.toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
-                for (ly in floatArrayOf(-21f, -9f, 3f, 15f)) {
-                    fun gp(lx: Float) = floatArrayOf(-2239f + lx * ca - ly * sa, 952f + lx * sa + ly * ca)
-                    val p0 = gp(-66f); val p1 = gp(66f)
-                    stroke(floatArrayOf(p0[0], p0[1], p1[0], p1[1]), 3.6f, 0x78283440.toInt())
-                }
-            }
             stroke(MapVector.STATION + floatArrayOf(MapVector.STATION[0], MapVector.STATION[1]), max(0.25f, 1f / pxPerM), MapPalette.ROOF_OUTLINE)
             stroke(MapVector.GARAGE + floatArrayOf(MapVector.GARAGE[0], MapVector.GARAGE[1]), max(0.25f, 1f / pxPerM), MapPalette.ROOF_OUTLINE)
         }
-        if (fine) {
+        if (pxPerM > 1.5f) {
             g.color = col(MapPalette.TREE)
             for (t in tiles) {
                 var i = 0
@@ -171,24 +161,73 @@ class Renderer(val map: MapData) {
                 }
             }
         }
-        // chrome: label, scale bar, attribution (screen space)
+        drawLabels(g, cx, cy, pxPerM, w, h)
+        // chrome: label + scale bar (screen space; no on-map attribution, credit is in Settings)
         g.setTransform(java.awt.geom.AffineTransform())
         g.font = Font("SansSerif", Font.BOLD, 22)
         g.color = Color(10, 27, 50, 220); g.fillRoundRect(14, 14, g.fontMetrics.stringWidth(label) + 28, 40, 20, 20)
         g.color = Color.WHITE; g.drawString(label, 28, 42)
         val metres = listOf(20f, 50f, 100f, 200f, 500f, 1000f).lastOrNull { it * pxPerM < 220 } ?: 20f
-        g.stroke = BasicStroke(3f); g.color = Color.WHITE
+        g.stroke = BasicStroke(3f); g.color = Color(60, 64, 67)
         val sy = h - 26
         g.drawLine(20, sy, 20 + (metres * pxPerM).toInt(), sy)
         g.font = Font("SansSerif", Font.BOLD, 18)
         g.drawString(if (metres >= 1000) "${(metres / 1000).toInt()} km" else "${metres.toInt()} m", 20, sy - 10)
-        val attr = "© OpenStreetMap contributors"
-        g.font = Font("SansSerif", Font.PLAIN, 16)
-        g.drawString(attr, w - g.fontMetrics.stringWidth(attr) - 16, h - 14)
         g.dispose()
         return img
     }
 
+
+    /** Same declutter as the phone (core/MapDeclutter): zoom gates, fades, collision-free.
+     *  Preview pxPerM mimics phone px (z dp/m x 2.75 density), so font px = size x 2.75. */
+    private fun drawLabels(g: Graphics2D, cx: Float, cy: Float, pxPerM: Float, w: Int, h: Int) {
+        g.setTransform(java.awt.geom.AffineTransform())
+        val z = pxPerM / 2.75f
+        fun sx(x: Float) = w / 2f + (x - cx) * pxPerM
+        fun sy(y: Float) = h / 2f - (y - cy) * pxPerM
+        class Lab(val txt: String, val x: Float, val y: Float, val size: Float, val col: Color, val centre: Boolean)
+        val labs = ArrayList<Lab>(); val cands = ArrayList<MapDeclutter.Cand>()
+        fun add(txt: String, x: Float, y: Float, sizeDp: Float, col: Color, prio: Int, centre: Boolean = true) {
+            if (x < -160 || x > w + 160 || y < -40 || y > h + 40) return
+            val size = sizeDp * 2.75f
+            g.font = Font("SansSerif", Font.BOLD, size.toInt())
+            val tw = g.fontMetrics.stringWidth(txt).toFloat()
+            labs.add(Lab(txt, x, y, size, col, centre))
+            cands.add(MapDeclutter.Cand(labs.size - 1, if (centre) x else x + tw / 2, y - size * 0.35f, tw, size * 1.25f, prio))
+        }
+        fun withAlpha(c: Color, a: Float) = Color(c.red, c.green, c.blue, (255 * a).toInt().coerceIn(0, 255))
+        val inkCol = Color(60, 64, 67)
+        val dA = MapDeclutter.districtAlpha(z); val wA = MapDeclutter.waterAlpha(z); val lA = MapDeclutter.landmarkAlpha(z)
+        for (p in Places.named(map.lat0, map.lon0)) {
+            when (p.kind) {
+                0 -> if (dA > 0.02f) add(p.name, sx(p.x), sy(p.y), MapDeclutter.districtSize(z), withAlpha(inkCol, 0.92f * dA), 90)
+                2 -> if (wA > 0.02f) add(p.name, sx(p.x), sy(p.y), 11.5f, withAlpha(Color(43, 108, 140), wA), 70)
+                1 -> if (lA > 0.02f) add(p.name, sx(p.x) + 19, sy(p.y) + 11, 11.5f, withAlpha(inkCol, lA), 60, centre = false)
+            }
+        }
+        val sA = MapDeclutter.stopAlpha(z); val snA = MapDeclutter.stopNameAlpha(z)
+        if (sA > 0.02f) for ((name, x, y) in stops) {
+            val qx = sx(x); val qy = sy(y)
+            if (qx < -40 || qx > w + 40 || qy < -40 || qy > h + 40) continue
+            g.color = withAlpha(Color(255, 199, 44), sA)
+            g.fillRoundRect((qx - 10).toInt(), (qy - 10).toInt(), 20, 20, 4, 4)
+            g.color = withAlpha(Color(20, 24, 28), sA); g.stroke = BasicStroke(2.5f)
+            g.drawRoundRect((qx - 10).toInt(), (qy - 10).toInt(), 20, 20, 4, 4)
+            if (snA > 0.02f) add(name, qx + 19, qy - 8, 10.5f, withAlpha(Color(146, 96, 0), snA), 40, centre = false)
+        }
+        val kept = MapDeclutter.place(cands, 14f)
+        for (i in labs.indices) {
+            if (i !in kept) continue
+            val l = labs[i]
+            g.font = Font("SansSerif", Font.BOLD, l.size.toInt())
+            val tw = g.fontMetrics.stringWidth(l.txt)
+            val tx = if (l.centre) l.x - tw / 2 else l.x
+            g.color = Color(255, 255, 255, (l.col.alpha * 0.85f).toInt())
+            for (o in arrayOf(intArrayOf(-2, 0), intArrayOf(2, 0), intArrayOf(0, -2), intArrayOf(0, 2)))
+                g.drawString(l.txt, tx + o[0], l.y + o[1])
+            g.color = l.col; g.drawString(l.txt, tx, l.y)
+        }
+    }
     private fun rails(g: Graphics2D, xy: FloatArray, pxPerM: Float) {
         g.color = col(MapPalette.RAIL_STEEL)
         g.stroke = BasicStroke(max(0.14f, 0.9f / pxPerM), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
@@ -236,22 +275,28 @@ class Renderer(val map: MapData) {
 fun main(args: Array<String>) {
     val assets = File(args[0]); val outDir = File(args[1]); outDir.mkdirs()
     val map = File(assets, "venice.map").inputStream().use { MapData(it) }
-    val r = Renderer(map)
+    val stops = try {
+        File(assets, "landmarks/actv.txt").readLines().mapNotNull { l ->
+            val p = l.split('\t'); if (p.size < 3) null else Triple(p[0], p[1].toFloat(), p[2].toFloat())
+        }.distinctBy { it.first }
+    } catch (_: Exception) { emptyList() }
+    val r = Renderer(map, stops)
     println("OSM extract: ${OsmMap.lines.size} lines, ${OsmMap.areas.size} areas, ${OsmMap.extraBuildings.size} extra buildings")
     println("WestData: ${WestOverlay.lines.size} lines, ${WestOverlay.polys.size} polys")
     // name, cx, cy, pxPerM, w, h, label
+    fun at(lat: Double, lon: Double) = Places.project(lat, lon, map.lat0, map.lon0)
+    val venice = at(45.4385, 12.3310); val sanMarco = at(45.4345, 12.3370)
+    val tronch = at(45.4400, 12.3080); val ferrovia = at(45.4415, 12.3190); val mid = at(45.4370, 12.3300)
+    // name, cx, cy, pxPerM (phone px: z dp/m x 2.75), w, h, label
     val shots = listOf(
-        arrayOf("ferrovia-z1-overview", -1650f, 850f, 0.55f, 1500, 1000, "Ferrovia — vector map (overview)"),
-        arrayOf("ferrovia-z2-throat", -1620f, 880f, 1.4f, 1500, 1000, "Ferrovia throat — tracks/platforms"),
-        arrayOf("ferrovia-z3-station", -1450f, 800f, 3.2f, 1500, 1000, "Santa Lucia station — zoomed in"),
-        arrayOf("ferrovia-z4-maxzoom", -1560f, 870f, 7.0f, 1500, 1000, "Max zoom — sleepers/rails crisp"),
-        arrayOf("tronchetto", -2320f, 900f, 1.1f, 1500, 1000, "Tronchetto — garage, lots, People Mover"),
-        arrayOf("ple-roma", -1750f, 620f, 1.4f, 1500, 1000, "Piazzale Roma — roads, tram, aprons"),
-        arrayOf("liberta-causeway", -2350f, 1400f, 0.8f, 1500, 1000, "Ponte della Libertà — road + rail decks"),
-        arrayOf("centro-calli", -500f, 500f, 1.6f, 1500, 1000, "Santa Croce / Canal Grande — calli network"),
-        arrayOf("west-wide", -2000f, 750f, 0.32f, 1600, 1100, "West Venice wide"),
-        arrayOf("minimap-ferrovia", -1500f, 780f, 1.15f, 520, 520, "Minimap size"),
-    )
+        arrayOf("mapfix-whole-venice", venice[0], venice[1], 0.30f, 1800, 1200, "Venezia intera — z 0.11"),
+        arrayOf("mapfix-mid", mid[0], mid[1], 1.1f, 1800, 1200, "Centro — z 0.40"),
+        arrayOf("mapfix-san-marco", sanMarco[0], sanMarco[1], 2.4f, 1800, 1200, "San Marco — z 0.87"),
+        arrayOf("mapfix-san-marco-close", sanMarco[0], sanMarco[1], 5.5f, 1800, 1200, "San Marco vicino — z 2.0"),
+        arrayOf("mapfix-tronchetto", tronch[0], tronch[1], 2.2f, 1800, 1200, "Tronchetto — z 0.80"),
+        arrayOf("mapfix-ferrovia", ferrovia[0], ferrovia[1], 1.8f, 1800, 1200, "Ferrovia — z 0.65"),
+        arrayOf("mapfix-lagoon", venice[0], venice[1], 0.10f, 1800, 1200, "Laguna — z 0.04"),
+        )
     for (s in shots) {
         val img = r.render(s[1] as Float, s[2] as Float, s[3] as Float, s[4] as Int, s[5] as Int, s[6] as String)
         val f = File(outDir, "${s[0]}.png")

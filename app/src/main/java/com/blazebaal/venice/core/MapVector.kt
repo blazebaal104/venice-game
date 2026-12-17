@@ -23,43 +23,46 @@ package com.blazebaal.venice.core
 
 import kotlin.math.*
 
-/** ARGB palette shared by the Android canvas and the JVM preview. Satellite-ish, but map-legible. */
+/** ARGB palette shared by the Android canvas and the JVM preview. Light, map-legible scheme in
+ *  the spirit of a road map (pale land, blue water, warm buildings, white roads) - our own
+ *  colours, no copied assets. Dark labels read on it; see ui/ScreenView drawMap. */
 object MapPalette {
-    const val WATER = 0xFF1D4F57.toInt()
-    const val WATER_DEEP = 0xFF17424B.toInt()
+    const val WATER = 0xFF8FC8DC.toInt()
+    const val WATER_DEEP = 0xFF7FBCD2.toInt()
     // ground classes: 1 paving, 2 green, 3 sand, 4 asphalt, 5 concrete, 6 ballast, 7 parking, 8 marsh
     val GROUND = intArrayOf(
-        0, 0xFFD8CDB8.toInt(), 0xFF7D9A5C.toInt(), 0xFFE6D6A4.toInt(), 0xFF4A4D52.toInt(),
-        0xFFB9B4A8.toInt(), 0xFF8A7F72.toInt(), 0xFF6A6E73.toInt(), 0xFF6F8762.toInt())
-    const val COAST = 0xFF8A7A5F.toInt()
-    const val ROAD_CASING = 0xFF2E3136.toInt()
-    const val ROAD = 0xFF55585E.toInt()
-    const val ROAD_MARK = 0xFFF2EFE4.toInt()
-    const val RAIL_BED = 0xFF7D7264.toInt()
-    const val SLEEPER = 0xFF4C4238.toInt()
-    const val RAIL_STEEL = 0xFFD8DEE2.toInt()
-    const val MOVER_DECK = 0xFFCFD4D8.toInt()
-    const val MOVER_LINE = 0xFF7E8891.toInt()
-    const val BRIDGE = 0xFFE8DFC8.toInt()
-    const val BRIDGE_CASING = 0xFF9A8B6D.toInt()
-    const val PIER = 0xFFA08B6E.toInt()
-    const val TREE = 0xFF4E7340.toInt()
-    const val SHADOW = 0x55000000
-    // historic roofs (terracotta family, varied by building seed) + special kinds
+        0, 0xFFF1EDE3.toInt(), 0xFFB9DCA9.toInt(), 0xFFF3E5B8.toInt(), 0xFFDADCE0.toInt(),
+        0xFFE4E1D8.toInt(), 0xFFCFC4B2.toInt(), 0xFFD8DBDE.toInt(), 0xFFA9C69B.toInt())
+    const val COAST = 0xFFB7A98C.toInt()
+    const val ROAD_CASING = 0xFFC9CDD2.toInt()
+    const val ROAD = 0xFFFFFFFF.toInt()
+    const val ROAD_MARK = 0xFFF6C453.toInt()
+    const val PATH = 0xFFFFFFFF.toInt()
+    const val RAIL_BED = 0xFFD8CFC0.toInt()
+    const val SLEEPER = 0xFF9A8B78.toInt()
+    const val RAIL_STEEL = 0xFF6E6257.toInt()
+    const val MOVER_DECK = 0xFFD5DCE2.toInt()
+    const val MOVER_LINE = 0xFF7E97A8.toInt()
+    const val BRIDGE = 0xFFFFFFFF.toInt()
+    const val BRIDGE_CASING = 0xFFB9BFC6.toInt()
+    const val PIER = 0xFFD9CBB2.toInt()
+    const val TREE = 0xFF7FB069.toInt()
+    const val SHADOW = 0x22000000
+    // historic roofs: one warm family, gently varied by building seed, uniform across the city
     val ROOFS = intArrayOf(
-        0xFFC06A44.toInt(), 0xFFB55F3C.toInt(), 0xFFCC7750.toInt(), 0xFFA85538.toInt(),
-        0xFFC97B55.toInt(), 0xFFB96848.toInt(), 0xFFD0835C.toInt(), 0xFF9E5A40.toInt())
-    const val ROOF_CHURCH = 0xFF8E7B68.toInt()      // kind 2
-    const val ROOF_PUBLIC = 0xFFB09A7C.toInt()      // kind 3
-    const val ROOF_SHED = 0xFF9AA0A2.toInt()        // kind 4 (thin / industrial in the converter)
-    const val ROOF_PONTOON = 0xFF7E8B8F.toInt()     // kind 5
-    const val ROOF_TOWER = 0xFFA66A4A.toInt()       // kind 6 campanile
-    const val ROOF_OUTLINE = 0xFF7A4630.toInt()
+        0xFFE0AC82.toInt(), 0xFFD99F74.toInt(), 0xFFE5B58D.toInt(), 0xFFD4956C.toInt(),
+        0xFFE2A87E.toInt(), 0xFFDBA077.toInt(), 0xFFE8BC96.toInt(), 0xFFD08F66.toInt())
+    const val ROOF_CHURCH = 0xFFCBB69E.toInt()      // kind 2
+    const val ROOF_PUBLIC = 0xFFDEC7A8.toInt()      // kind 3
+    const val ROOF_SHED = 0xFFC9CDD0.toInt()        // kind 4 (thin / industrial in the converter)
+    const val ROOF_PONTOON = 0xFFB9C4C8.toInt()     // kind 5
+    const val ROOF_TOWER = 0xFFD29A70.toInt()       // kind 6 campanile
+    const val ROOF_OUTLINE = 0xFFB98A68.toInt()
     // west industrial classes (WestOverlay.B_*)
     val WEST_ROOFS = intArrayOf(
-        0, 0xFFC4C8CA.toInt(), 0xFFD8D2C4.toInt(), 0xFFCBB9A4.toInt(), 0xFF8F959A.toInt(), 0xFFE3DCCB.toInt())
-    const val STATION_ROOF = 0xFFE3DCCB.toInt()
-    const val GARAGE_DECK = 0xFF8F959A.toInt()
+        0, 0xFFD6D9DB.toInt(), 0xFFE6DFD2.toInt(), 0xFFDEC9B2.toInt(), 0xFFB9BFC4.toInt(), 0xFFECE5D6.toInt())
+    const val STATION_ROOF = 0xFFECE5D6.toInt()
+    const val GARAGE_DECK = 0xFFC3C9CD.toInt()
 }
 
 object MapVector {
@@ -255,10 +258,4 @@ object MapVector {
         }
         out
     }
-    const val GARAGE_ROT = -31f
-
-    /** People Mover station canopies (39 x 5.8 m slabs, west_hero.py people_mover stations):
-     *  Tronchetto, Marittima, Piazzale Roma - centres on the guideway line. */
-    val MOVER_STATIONS = arrayOf(
-        floatArrayOf(-2154f, 906f, -57f), floatArrayOf(-1949f, 651f, -40f), floatArrayOf(-1855f, 565f, -63f))
 }

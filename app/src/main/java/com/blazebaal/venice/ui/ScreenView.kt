@@ -11,6 +11,8 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import com.blazebaal.venice.core.Boat
 import com.blazebaal.venice.jobs.Jobs
+import com.blazebaal.venice.core.MapDeclutter
+import com.blazebaal.venice.core.MapPalette
 import com.blazebaal.venice.core.Places
 import com.blazebaal.venice.live.Weather
 import java.util.Calendar
@@ -1176,37 +1178,107 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     }
 
     private fun drawMap() {
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb(29, 78, 86); c.drawRect(0f, 0f, W, H, ink.fill)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = MapPalette.WATER; c.drawRect(0f, 0f, W, H, ink.fill)
         // vector map: geometry is drawn at the current zoom, so it stays crisp however far in you go
         val halfW = W / 2 / mapScale; val halfH = H / 2 / mapScale
         MapLayer.prefetch(mapCx - halfW, mapCy - halfH, mapCx + halfW, mapCy + halfH, mapScale) { postInvalidate() }
         val save = c.save(); c.translate(W / 2, H / 2)
-        MapLayer.draw(ink, mapCx, mapCy, mapScale, 0f, max(halfW, halfH))
+        MapLayer.draw(ink, mapCx, mapCy, mapScale, 0f, halfW, halfH)
         fun sp(x: Float, y: Float) = MapLayer.toScreen(x, y, mapCx, mapCy, mapScale, 0f)
-        // labels
-        val z = mapScale / dp
+        val z = mapScale / dp   // dp per metre: whole Venice ~0.1, sestiere ~0.45, calle ~2
+        val sat = Settings.mapSatellite
+        // ---- labels, decluttered: zoom-gated with fades (core/MapDeclutter) and collision-free.
+        // District names own the mid zoom, landmarks/water/stops take over close in; nothing is
+        // drawn at every zoom and no two labels overlap. Dark text + pale halo on the light map
+        // (white + dark halo over satellite).
+        fun haloFor(col: Int): Int {   // halo fades with the label, never a white ghost of it
+            val a = (Color.alpha(col) * 0.85f).toInt()
+            return if (sat) Color.argb(a, 0, 0, 0) else Color.argb(a, 255, 255, 255)
+        }
+        fun lab(txt: String, x: Float, y: Float, size: Float, col: Int, align: Paint.Align = Paint.Align.CENTER,
+                face: Typeface = Theme.condensedBold, spacing: Float = 0f) {
+            ink.text.setShadowLayer(3 * dp, 0f, 0f, haloFor(col))
+            ink.label(txt, x, y, size, col, align, face, spacing)
+            ink.text.clearShadowLayer()
+        }
+        fun alphaCol(base: Int, a: Float) = Color.argb((255 * a).toInt().coerceIn(0, 255),
+            Color.red(base), Color.green(base), Color.blue(base))
+        val inkCol = if (sat) Color.WHITE else Color.rgb(60, 64, 67)
+        class Lab(val txt: String, val x: Float, val y: Float, val size: Float, val col: Int,
+                  val align: Paint.Align, val face: Typeface, val spacing: Float, val dot: Boolean)
+        val labs = ArrayList<Lab>(); val cands = ArrayList<MapDeclutter.Cand>()
+        fun addLab(txt: String, x: Float, y: Float, size: Float, col: Int, prio: Int,
+                   align: Paint.Align = Paint.Align.CENTER, face: Typeface = Theme.condensedBold,
+                   spacing: Float = 0f, dot: Boolean = false) {
+            if (abs(x) > W / 2 + 90 * dp || abs(y) > H / 2 + 30 * dp) return
+            val w = ink.width(txt, size, face, spacing)
+            val cxr = if (align == Paint.Align.CENTER) x else x + w / 2
+            labs.add(Lab(txt, x, y, size, col, align, face, spacing, dot))
+            cands.add(MapDeclutter.Cand(labs.size - 1, cxr, y - size * dp * 0.35f, w, size * dp * 1.25f, prio))
+        }
+        val dA = MapDeclutter.districtAlpha(z); val wA = MapDeclutter.waterAlpha(z); val lA = MapDeclutter.landmarkAlpha(z)
         for (p in MapLayer.named()) {
             val q = sp(p.x, p.y)
-            if (abs(q.x) > W / 2 + 100 * dp || abs(q.y) > H / 2 + 40 * dp) continue
-            when {
-                p.kind == 0 && z < 0.9f -> { ink.text.setShadowLayer(4 * dp, 0f, 1 * dp, Color.BLACK); ink.label(p.name, q.x, q.y, if (z < 0.25f) 12f else 15f, Color.argb(220, 255, 255, 255), Paint.Align.CENTER, spacing = 0.2f); ink.text.clearShadowLayer() }
-                p.kind == 1 && z > 0.18f -> { ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.TEXT; c.drawCircle(q.x, q.y, 3 * dp, ink.fill); ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK); ink.label(p.name, q.x + 6 * dp, q.y + 4 * dp, 11f, Theme.TEXT); ink.text.clearShadowLayer() }
-                p.kind == 2 && z > 0.3f && z < 1.6f -> { ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK); ink.label(p.name, q.x, q.y, 11f, Color.argb(200, 160, 230, 240), Paint.Align.CENTER, Theme.condensed, 0.15f); ink.text.clearShadowLayer() }
+            when (p.kind) {
+                0 -> if (dA > 0.02f) addLab(p.name, q.x, q.y, MapDeclutter.districtSize(z),
+                    alphaCol(inkCol, 0.92f * dA), 90, spacing = 0.18f)
+                2 -> if (wA > 0.02f) addLab(p.name, q.x, q.y, 11.5f,
+                    alphaCol(if (sat) Color.rgb(170, 225, 245) else Color.rgb(43, 108, 140), wA), 70,
+                    face = Theme.condensed, spacing = 0.12f)
+                1 -> if (lA > 0.02f) addLab(p.name, q.x + 7 * dp, q.y + 4 * dp, 11.5f,
+                    alphaCol(inkCol, lA), 60, Paint.Align.LEFT, dot = true)
             }
         }
-        if (z > 0.55f) for (st in MapLayer.stops) {
+        val sA = MapDeclutter.stopAlpha(z); val snA = MapDeclutter.stopNameAlpha(z)
+        if (sA > 0.02f) for (st in MapLayer.stops) {
             val q = sp(st.x, st.y)
-            if (abs(q.x) > W / 2 + 60 * dp || abs(q.y) > H / 2 + 20 * dp) continue
-            ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW; c.drawRoundRect(q.x - 3.5f * dp, q.y - 3.5f * dp, q.x + 3.5f * dp, q.y + 3.5f * dp, 1 * dp, 1 * dp, ink.fill)
-            if (z > 1.1f) { ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK); ink.label(st.name, q.x + 6 * dp, q.y - 4 * dp, 10f, Theme.YELLOW, face = Theme.condensed); ink.text.clearShadowLayer() }
+            if (abs(q.x) > W / 2 + 40 * dp || abs(q.y) > H / 2 + 20 * dp) continue
+            ink.fill.style = Paint.Style.FILL
+            ink.fill.color = alphaCol(Theme.YELLOW, sA)
+            c.drawRoundRect(q.x - 3.5f * dp, q.y - 3.5f * dp, q.x + 3.5f * dp, q.y + 3.5f * dp, 1 * dp, 1 * dp, ink.fill)
+            ink.stroke.color = alphaCol(Theme.INK, sA); ink.stroke.strokeWidth = 1f * dp
+            c.drawRoundRect(q.x - 3.5f * dp, q.y - 3.5f * dp, q.x + 3.5f * dp, q.y + 3.5f * dp, 1 * dp, 1 * dp, ink.stroke)
+            if (snA > 0.02f) addLab(st.name, q.x + 7 * dp, q.y - 3 * dp, 10.5f,
+                alphaCol(if (sat) Theme.YELLOW else Color.rgb(146, 96, 0), snA), 40, Paint.Align.LEFT, Theme.condensed)
         }
-        // live vaporetti: arrow + line number
-        // (every trip on its planned route, moving in real time even though the game is frozen behind the map)
+        val kept = MapDeclutter.place(cands, 5 * dp)
+        for (i in labs.indices) {
+            if (i !in kept) continue
+            val l = labs[i]
+            if (l.dot) {
+                ink.fill.style = Paint.Style.FILL; ink.fill.color = l.col
+                c.drawCircle(l.x - 7 * dp, l.y - 4 * dp, 3 * dp, ink.fill)
+            }
+            lab(l.txt, l.x, l.y, l.size, l.col, l.align, l.face, l.spacing)
+        }
+        // live vaporetti, decluttered by zoom: cluster badges zoomed out (count, no numbers),
+        // small dots mid zoom, numbered chips close in. Boats on top of each other merge.
         val fleetNow = if (Settings.liveVaporetti) com.blazebaal.venice.render.LiveBoats.mapMarkers() else emptyList()
-        for (v in fleetNow) {
+        val style = MapDeclutter.markerStyle(z)
+        val marks = ArrayList<MapDeclutter.Mark>()
+        for ((i, v) in fleetNow.withIndex()) {
             val q = sp(v.x, v.y)
             if (abs(q.x) > W / 2 + 30 * dp || abs(q.y) > H / 2 + 30 * dp) continue
-            vaporettoMark(q.x, q.y, v.h, v.line, true)
+            marks.add(MapDeclutter.Mark(i, q.x, q.y))
+        }
+        for (g in MapDeclutter.cluster(marks, MapDeclutter.markerCellDp(z) * dp)) {
+            val v = fleetNow[g.firstId]
+            when {
+                g.count > 1 -> {
+                    ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW
+                    c.drawCircle(g.x, g.y, 11 * dp, ink.fill)
+                    ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.5f * dp
+                    c.drawCircle(g.x, g.y, 11 * dp, ink.stroke)
+                    ink.label("${g.count}", g.x, g.y + 4 * dp, 10f, Theme.INK, Paint.Align.CENTER, Theme.black)
+                }
+                style == 1 -> {
+                    ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW
+                    c.drawCircle(g.x, g.y, 4.5f * dp, ink.fill)
+                    ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.2f * dp
+                    c.drawCircle(g.x, g.y, 4.5f * dp, ink.stroke)
+                }
+                else -> vaporettoMark(g.x, g.y, v.h, v.line, true)
+            }
         }
         // the other players online: a cyan arrow and their name
         for (p in GameState.players) {
@@ -1220,8 +1292,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             ink.label(p.name, q.x + 11 * dp, q.y + 4 * dp, 11f, Color.rgb(64, 214, 255), face = Theme.condensedBold)
             ink.text.clearShadowLayer()
         }
-        // canal names
-        Canals.draw(ink, 11f, 0f, 160 * dp, { x, y -> sp(x, y) }, { q -> abs(q.x) < W / 2 + 60 * dp && abs(q.y) < H / 2 + 30 * dp })
+        // canal names, only in their zoom band
+        if (MapDeclutter.canalAlpha(z) > 0.02f) Canals.draw(ink, 11f, 0f, 200 * dp, { x, y -> sp(x, y) }, { q -> abs(q.x) < W / 2 + 60 * dp && abs(q.y) < H / 2 + 30 * dp })
         // waypoint + the navigator's route along the canals
         if (GameState.hasWaypoint()) {
             val w = sp(GameState.wpX, GameState.wpY)
@@ -1277,18 +1349,21 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (gui.button(RectF(bx - satW + 22 * dp, H / 2 + 88 * dp, bx + 22 * dp, H / 2 + 122 * dp), satLabel, if (Settings.mapSatellite) 1 else 0)) {
             Settings.mapSatellite = !Settings.mapSatellite; Settings.save(context)
         }
-        // attribution, always visible on the map (OSM for the vector data, Esri when satellite is on)
-        val attr = if (Settings.mapSatellite) MapLayer.SATELLITE_ATTRIBUTION else MapLayer.OSM_ATTRIBUTION
-        ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK)
-        ink.label(attr, W - m, H - m - 68 * dp, 9f, Color.argb(220, 255, 255, 255), Paint.Align.RIGHT)
-        ink.text.clearShadowLayer()
+        // satellite attribution only when satellite is on; the OSM credit lives in
+        // Settings > credits, not drawn on the map
+        if (Settings.mapSatellite) {
+            ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK)
+            ink.label(MapLayer.SATELLITE_ATTRIBUTION, W - m, H - m - 68 * dp, 9f, Color.argb(220, 255, 255, 255), Paint.Align.RIGHT)
+            ink.text.clearShadowLayer()
+        }
         // scale bar
         val metres = listOf(50f, 100f, 200f, 500f, 1000f, 2000f, 5000f).lastOrNull { it * mapScale < 120 * dp } ?: 50f
         val sx = m; val sy = H - m - 6 * dp
-        ink.stroke.color = Theme.TEXT; ink.stroke.strokeWidth = 2 * dp
+        val scaleCol = if (Settings.mapSatellite) Theme.TEXT else Color.rgb(60, 64, 67)
+        ink.stroke.color = scaleCol; ink.stroke.strokeWidth = 2 * dp
         c.drawLine(sx, sy, sx + metres * mapScale, sy, ink.stroke); c.drawLine(sx, sy - 5 * dp, sx, sy, ink.stroke); c.drawLine(sx + metres * mapScale, sy - 5 * dp, sx + metres * mapScale, sy, ink.stroke)
-        ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK)
-        ink.label(if (metres >= 1000f) "${(metres / 1000).roundToInt()} km" else "${metres.roundToInt()} m", sx, sy - 9 * dp, 11f, Theme.TEXT)
+        ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, if (Settings.mapSatellite) Color.BLACK else Color.argb(210, 255, 255, 255))
+        ink.label(if (metres >= 1000f) "${(metres / 1000).roundToInt()} km" else "${metres.roundToInt()} m", sx, sy - 9 * dp, 11f, scaleCol)
         ink.text.clearShadowLayer()
 
         // ---- selection / waypoint card: the text gets the room left of the buttons, fitted, never under them

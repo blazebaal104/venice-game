@@ -704,6 +704,45 @@ private fun Suite.define() {
         "hero lots, throat and corridor suppression in place"
     }
 
+    test("map labels never overlap and districts own only the mid zoom") {
+        // every named place on screen at once, whole-Venice spacing: placement is collision-free
+        val named = Places.named(world.map.lat0, world.map.lon0)
+        for (z in listOf(0.08f, 0.15f, 0.4f, 0.8f, 1.5f, 3f)) {
+            val px = z * 2.75f
+            val cands = named.mapIndexed { i, p ->
+                val prio = when (p.kind) { 0 -> 90; 2 -> 70; else -> 60 }
+                MapDeclutter.Cand(i, p.x * px, -p.y * px, p.name.length * 22f, 36f, prio)
+            }
+            val kept = MapDeclutter.place(cands, 14f)
+            val rects = cands.filter { it.id in kept }
+            for (a in rects) for (b in rects) if (a.id < b.id)
+                check(abs(a.x - b.x) * 2 >= a.w + b.w + 28f || abs(a.y - b.y) * 2 >= a.h + b.h + 28f) {
+                    "labels ${named[a.id].name} / ${named[b.id].name} overlap at z=$z" }
+        }
+        check(MapDeclutter.districtAlpha(0.04f) == 0f) { "districts drawn at lagoon zoom" }
+        check(MapDeclutter.districtAlpha(0.4f) == 1f) { "districts not full at mid zoom" }
+        check(MapDeclutter.districtAlpha(2f) == 0f) { "districts still drawn close in" }
+        check(MapDeclutter.landmarkAlpha(0.1f) == 0f && MapDeclutter.landmarkAlpha(0.6f) == 1f) { "landmark gate wrong" }
+        check(MapDeclutter.stopAlpha(0.4f) == 0f && MapDeclutter.stopNameAlpha(1f) == 0f) { "stops drawn too far out" }
+        "collision-free at 6 zooms, gates sane"
+    }
+
+    test("69 vaporetti cluster zoomed out and keep their chips close in") {
+        // 69 boats strung along the Canal Grande / Giudecca at whole-Venice scale
+        val marks = (0 until 69).map { i ->
+            MapDeclutter.Mark(i, (i % 23) * 38f + (i / 23) * 9f, (i / 23) * 55f)
+        }
+        val out = MapDeclutter.cluster(marks, MapDeclutter.markerCellDp(0.11f) * 2.75f)
+        check(out.sumOf { it.count } == 69) { "cluster lost boats: ${out.sumOf { it.count }}" }
+        check(out.size < 25) { "whole-Venice still shows ${out.size} markers for 69 boats" }
+        check(MapDeclutter.markerStyle(0.11f) == 0 && MapDeclutter.markerStyle(0.4f) == 1 &&
+            MapDeclutter.markerStyle(1f) == 2) { "marker styles by zoom wrong" }
+        val close = MapDeclutter.cluster(marks.map { MapDeclutter.Mark(it.id, it.x * 20, it.y * 20) },
+            MapDeclutter.markerCellDp(2f) * 2.75f)
+        check(close.size == 69 && close.all { it.count == 1 }) { "close zoom merged separate boats" }
+        "${out.size} badges for 69 boats zoomed out, 69 chips close in"
+    }
+
 }
 
 fun main(args: Array<String>) {

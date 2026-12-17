@@ -11,6 +11,7 @@ import android.graphics.*
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import com.blazebaal.venice.core.MapDeclutter
 import com.blazebaal.venice.core.Places
 import com.blazebaal.venice.live.Weather
 import java.util.Calendar
@@ -443,13 +444,21 @@ class HudView(ctx: Context) : View(ctx) {
         val halfM = across * 0.75f
         MapLayer.prefetch(GameState.x - halfM, GameState.y - halfM, GameState.x + halfM, GameState.y + halfM, pxPerM) { postInvalidate() }
         MapLayer.draw(ink, GameState.x, GameState.y, pxPerM, rot, halfM)
-        // live vaporetti on the minimap
-        if (Settings.liveVaporetti) for (v in com.blazebaal.venice.render.LiveBoats.markers) {
-            val q = MapLayer.toScreen(v.x, v.y, GameState.x, GameState.y, pxPerM, rot)
-            if (abs(q.x) > r.width() / 2 || abs(q.y) > r.height() / 2) continue
-            ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW; c.drawCircle(q.x, q.y, 6.5f * s, ink.fill)
-            ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.2f * s; c.drawCircle(q.x, q.y, 6.5f * s, ink.stroke)
-            ink.label(v.line, q.x, q.y + 2.8f * s, if (v.line.length > 2) 6f else 7.5f, Theme.INK, Paint.Align.CENTER)
+        // live vaporetti on the minimap, clustered so chips never pile up unreadably
+        if (Settings.liveVaporetti) {
+            val fleet = com.blazebaal.venice.render.LiveBoats.markers
+            val marks = ArrayList<MapDeclutter.Mark>()
+            for ((i, v) in fleet.withIndex()) {
+                val q = MapLayer.toScreen(v.x, v.y, GameState.x, GameState.y, pxPerM, rot)
+                if (abs(q.x) > r.width() / 2 || abs(q.y) > r.height() / 2) continue
+                marks.add(MapDeclutter.Mark(i, q.x, q.y))
+            }
+            for (g in MapDeclutter.cluster(marks, 17f * s)) {
+                ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW; c.drawCircle(g.x, g.y, 6.5f * s, ink.fill)
+                ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.2f * s; c.drawCircle(g.x, g.y, 6.5f * s, ink.stroke)
+                val txt = if (g.count > 1) "${g.count}" else fleet[g.firstId].line
+                ink.label(txt, g.x, g.y + 2.8f * s, if (txt.length > 2) 6f else 7.5f, Theme.INK, Paint.Align.CENTER)
+            }
         }
         // the other players: a cyan dot with their initial
         for (p in GameState.players) {

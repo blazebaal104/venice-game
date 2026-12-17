@@ -22,11 +22,12 @@ geometry at the current zoom (`ui/MapLayer` + `core/MapVector` + `core/OsmMap`):
   converter projection. West road/rail/tram/People-Mover segments are drawn from `WestData`
   with the 3D suppressions/markings instead, never twice.
 - Linework: road casings + centre dashes, rail ballast + sleepers + twin steel rails, tram,
-  People Mover guideway/stations, parked-car rows, hero footprints (Santa Lucia station,
-  Tronchetto garage) that replace generic buildings.
+  People Mover guideway, hero building footprints (Santa Lucia station, Tronchetto garage).
+  Only real OSM/world geometry is drawn - no invented parked cars, prop footprints or markings.
 - Zoom: full-screen map now zooms to 8 dp/m (was 3); detail layers switch on with zoom
   (markings/sleepers/trees, then roof outlines). No image is ever scaled, so no blur at any zoom.
-- Attribution "© OpenStreetMap contributors" is drawn on the map; full ODbL credit in Settings.
+- OSM attribution lives in Settings > credits (full ODbL credit there), not drawn on the map;
+  only the Esri satellite attribution is drawn, and only while satellite is on.
 - The two map pictures are deleted (−2.7 MB APK); the OSM extract packs to well under that.
 
 **Optional satellite underlay (off by default).** Settings → HUD, or the SATELLITE button on the
@@ -76,6 +77,29 @@ stays on top, crisp at any zoom; the imagery itself is raster and softens past i
 ### Recommendation
 Ship the bundled OSM vector map as the map (done). Keep satellite as an opt-in extra only if
 Bhoom registers the free ArcGIS account; otherwise drop the toggle before release. No Google.
+
+## Map clarity pass (2026-12-17, after Bhoom's video)
+
+Defects: south Venice (San Marco/Dorsoduro/Giudecca/Castello) dark teal with outline-only
+buildings while the north was red-filled; district labels overlapping at every zoom; 69 yellow
+vaporetto chips illegible zoomed out; invented parked-car rectangles on Tronchetto; on-map
+"© OpenStreetMap contributors".
+
+Root cause of the south/north split was tile starvation, not data: `MapLayer.prefetch`
+requested **nothing** when the view spanned over 400 tiles (any whole-Venice zoom), and the
+tile-path LRU held only 160 tiles (whole Venice is ~200 data tiles at 256 m), so southern
+tiles were evicted/never loaded and only the global OSM linework drew over water. Fix:
+centre-out prefetch with no starvation cap, 640-tile cache, buildings fill at every
+recognisable zoom, deterministic OSM area paint order (was HashMap order).
+
+Restyle to a light road-map scheme (own colours): pale land, blue-teal water, uniform warm
+building fill + subtle outline city-wide, white roads with grey casings, green parks, distinct
+rail. Labels/markers decluttered by zoom via pure `core/MapDeclutter` (district names mid-zoom
+only with fades, landmarks/water/stops take over close in, greedy collision-free placement;
+vaporetti cluster into count badges zoomed out, dots mid zoom, numbered chips close in).
+Static layer now renders to an offscreen bitmap (view + pan margin): gestures transform the
+bitmap, settle re-renders vector-crisp; OSM/west linework paths are precomputed grouped by
+kind/width instead of stroking every segment per frame.
 
 ## Verification
 `tools/west/MinimapPreview.kt` renders the exact core geometry/palette/order the phone draws to

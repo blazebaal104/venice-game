@@ -1,4 +1,4 @@
-// Canal names drawn on the water of the minimap and the big map, like a road map: light blue, along the canal.
+// Canal names drawn on the water of the minimap and the big map, like a road map: blue, along the canal.
 // Anchor points are in game metres, checked against the map's water (tools: snapped to the middle of the canal).
 package com.blazebaal.venice.ui
 
@@ -18,7 +18,8 @@ object Canals {
         Canal("Canale di San Pietro", floatArrayOf(1210f, 173f, 1489f, 56f)),
         Canal("Rio della Misericordia", floatArrayOf(-662f, 1205f, -407f, 1220f)),
     )
-    val COLOR = Color.rgb(150, 214, 255)
+    val COLOR = Color.rgb(43, 108, 140)
+    val COLOR_SAT = Color.rgb(170, 225, 245)
 
     /** draws the names: toScreen maps world metres to the canvas; labels further apart than minGapPx on screen */
     fun draw(ink: Ink, size: Float, rotDeg: Float, minGapPx: Float, toScreen: (Float, Float) -> PointF, inView: (PointF) -> Boolean) {
@@ -36,8 +37,8 @@ object Canals {
                 var ang = Math.toDegrees(atan2((pb.y - pa.y).toDouble(), (pb.x - pa.x).toDouble())).toFloat()
                 if (ang > 90f) ang -= 180f; if (ang < -90f) ang += 180f          // never upside down
                 c.save(); c.rotate(ang, p.x, p.y)
-                ink.text.setShadowLayer(3f * ink.dp, 0f, 0f, Color.argb(200, 10, 40, 60))
-                ink.label(cn.name, p.x, p.y + size * 0.35f * ink.dp, size, COLOR, Paint.Align.CENTER, Theme.condensedBold, 0.06f)
+                ink.text.setShadowLayer(3f * ink.dp, 0f, 0f, if (Settings.mapSatellite) Color.argb(200, 10, 40, 60) else Color.argb(190, 255, 255, 255))
+                ink.label(cn.name, p.x, p.y + size * 0.35f * ink.dp, size, if (Settings.mapSatellite) COLOR_SAT else COLOR, Paint.Align.CENTER, Theme.condensedBold, 0.06f)
                 ink.text.clearShadowLayer()
                 c.restore()
                 lastX = p.x; lastY = p.y
