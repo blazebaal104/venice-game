@@ -180,9 +180,14 @@ void main() {
     bool lod = vS.z < -0.5;
     vec3 alb; float ao = 1.0; vec3 emit = vec3(0.0);
     if (kind > 0.5 && kind < 1.5) {
+        if (vS.x < -0.5) {
+            int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
+            alb = ind == 4 ? lin(vec3(0.30, 0.30, 0.32)) : (ind == 3 && variant >= 5 ? lin(vec3(0.52, 0.28, 0.19)) : lin(vec3(0.58, 0.58, 0.56)));
+        } else {
         // roof: terracotta, a little variation per house and a hint of the tile courses
         float h = hash11(seed * 3.3);
         alb = lin(mix(vec3(0.55, 0.28, 0.19), vec3(0.46, 0.31, 0.24), h)) * (0.84 + 0.16 * step(0.5, fract(vUv.x * 2.4)));
+        }
     } else if (kind > 1.5 && kind < 2.5) {
         // quay wall: brick, the Istrian stone course, the green tide line
         alb = lin(vec3(0.52, 0.30, 0.22));
@@ -195,6 +200,38 @@ void main() {
     } else {
         // wall: the house colour, plaster grain from one texture read (not at a distance), and its windows
         alb = paint(seed);
+        int ind = 0; int variant = 0;
+        if (lod && vS.x < -0.5) { ind = int(floor(-vS.x)); variant = int(fract(-vS.x) * 10.0 + 0.5); }
+        else if (!lod) { highp int c1i = int(vS.z + 0.5); ind = (c1i >> 18) & 7; variant = (c1i >> 21) & 7; }
+        if (ind > 0) {
+            // west industrial, light version: same bands and colours as the full shader
+            highp float u = vUv.x; float rel = vUv.y - 1.1;
+            float floorH = max(vS.y, 2.6);
+            vec3 cladC = vec3(0.78, 0.79, 0.78);
+            if (variant == 1) cladC = vec3(0.82, 0.76, 0.66); else if (variant == 2) cladC = vec3(0.62, 0.68, 0.62);
+            else if (variant == 3) cladC = vec3(0.66, 0.42, 0.34); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
+            else if (variant == 5) cladC = vec3(0.62, 0.36, 0.28); else if (variant == 6) cladC = vec3(0.85, 0.80, 0.72);
+            alb = lin(cladC) * (0.90 + 0.10 * sin(u * 22.4));
+            if (rel < 0.9) alb = lin(vec3(0.68, 0.67, 0.64));
+            float band = 0.0;
+            if (ind == 1) band = step(3.2, rel) * step(rel, 4.35);
+            else if (ind == 2) band = max(step(4.6, rel) * step(rel, 6.2), step(8.2, rel) * step(rel, 9.8));
+            else if (ind == 3) { float fz = mod(rel, floorH); band = step(0.85, fz) * step(fz, 2.55) * step(0.4, rel); }
+            else if (ind == 5) band = step(0.15, rel) * step(rel, 4.9);
+            if (band > 0.5) {
+                float mull = step(abs(fract(u / 1.5) - 0.5) * 1.5, 0.04);
+                alb = mix(lin(vec3(0.10, 0.15, 0.20)) + uSkyZenith * 0.25, lin(vec3(0.18, 0.20, 0.22)), mull);
+                if (uWinLit > 0.001 && hash11(floor(u / 1.5) * 3.7 + floor(rel / floorH) * 9.1 + seed * 41.0 + uNightSeed) < uWinLit * 0.8)
+                    emit = vec3(1.0, 0.66, 0.34) * 1.2 * (1.0 - mull);
+            }
+            if (ind == 4) {
+                float fz = mod(rel, floorH);
+                alb = mix(lin(vec3(0.18, 0.19, 0.21)), lin(vec3(0.76, 0.75, 0.72)), step(fz, 0.58));
+                alb = mix(alb, lin(vec3(0.68, 0.67, 0.64)), step(abs(fract(u / 4.0) - 0.5) * 4.0, 0.22));
+            }
+            if (ind == 3 && variant >= 5 && band < 0.5) alb = lin(vec3(0.58, 0.34, 0.26));
+            ao = 0.9;
+        } else {
         if (!lod) {
             float layer = floor(hash11(seed * 5.77) * 6.0);
             vec4 a = texture(uAlb, vec3(vUv / 2.6, layer));
@@ -269,6 +306,7 @@ void main() {
                 }
                 ao = 0.8;
             }
+        }
         }
     }
     o = vec4(fogLow(lightLow(alb, n, ao) + lampGlow(alb, vW, 0.32) + emit * uEmisK, vW), 1.0);
@@ -351,10 +389,10 @@ void main() {
     if (uMarshPass > 0.5 && distance(vW.xy, uCam.xy) < uGrassR) discard;
     float c = texture(uClass, uv).r * 255.0;
     // west classes: 4 asphalt, 5 concrete, 6 ballast, 7 parking (core/WestOverlay)
-    float layer = uMarshPass > 0.5 ? 29.0 : (c > 1.5 && c < 2.5 ? 29.0 : (c > 3.5 && c < 4.5 ? 25.0 : (c > 4.5 && c < 5.5 ? 15.0 : (c > 2.5 ? 30.0 : 22.0))));
+    float layer = uMarshPass > 0.5 ? 29.0 : (c > 1.5 && c < 2.5 ? 29.0 : (c > 3.5 && c < 4.5 ? 25.0 : (c > 4.5 && c < 5.5 ? 15.0 : (c > 6.5 ? 25.0 : (c > 2.5 ? 30.0 : 22.0)))));
     vec3 tint = uMarshPass > 0.5 ? vec3(0.62, 0.58, 0.40)
         : (c > 3.5 && c < 4.5 ? vec3(0.60, 0.60, 0.62) : (c > 4.5 && c < 5.5 ? vec3(0.78, 0.77, 0.74)
-        : (c > 5.5 && c < 6.5 ? vec3(0.52, 0.48, 0.44) : (c > 6.5 ? vec3(0.65, 0.65, 0.67) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
+        : (c > 5.5 && c < 6.5 ? vec3(0.46, 0.45, 0.43) : (c > 6.5 ? vec3(0.62, 0.62, 0.64) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
     vec4 a = texture(uAlb, vec3(vW.xy / 2.6, layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
     if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
@@ -603,7 +641,28 @@ void main() {
     vec3 t = abs(n.z) > 0.9 ? vec3(1, 0, 0) : normalize(vec3(-n.y, n.x, 0.0));
     vec3 b = cross(n, t);
 
-    if (kind > 0.5 && kind < 1.5) {
+    if (kind > 0.5 && kind < 1.5 && vS.x < -0.5) {
+        // ---- flat industrial roof (-class.variant in vS.x): membrane, seams, skylights; deck = asphalt
+        int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
+        vec2 q = vW.xy;
+        if (ind == 4) {
+            vec4 g = matSample(q / 2.6, 25.0, lin(vec3(0.74, 0.74, 0.76)), tn);
+            alb = g.rgb * (0.85 + 0.3 * fbm(q * 0.05)); rough = 0.92;
+            float bay = step(abs(fract(q.x / 2.6) - 0.5) * 2.6, 0.06) + step(abs(fract(q.y / 11.0) - 0.5) * 11.0, 0.07);
+            alb = mix(alb, lin(vec3(0.85, 0.85, 0.82)), clamp(bay, 0.0, 1.0) * 0.8);
+        } else if (ind == 3 && variant >= 5) {
+            float layer = 18.0 + floor(hash11(seed * 3.3) * 4.0);
+            vec4 m = matSample(vUv.yx / layerScale(layer), layer, vec3(1.0), tn);
+            alb = m.rgb * 0.92; rough = m.a;
+        } else {
+            vec4 g = matSample(q / 1.8, 15.0, lin(vec3(0.66, 0.66, 0.64)), tn);
+            alb = g.rgb * (0.82 + 0.32 * fbm(q * 0.04 + seed * 5.0));
+            vec2 j = abs(fract(q / 7.0) - 0.5) * 7.0;
+            alb *= 1.0 - 0.4 * smoothstep(0.06, 0.02, min(j.x, j.y));       // membrane seams
+            alb *= 1.0 - 0.30 * smoothstep(0.6, 0.85, fbm(q * 0.08 + 3.0)); // ponding stains
+            rough = 0.88;
+        }
+    } else if (kind > 0.5 && kind < 1.5) {
         // ---- roof: coppi in courses, 4 tile families, aged
         float layer = 18.0 + floor(hash11(seed * 3.3) * 4.0);
         vec2 q = vUv.yx;
@@ -671,8 +730,100 @@ void main() {
         bool pn = ((c1 >> 12) & 1) == 1; int matC = (c1 >> 13) & 3; int strC = (c1 >> 15) & 3; bool rust = ((c1 >> 17) & 1) == 1;
         float winW = float(c2 & 255) / 100.0, winH = float((c2 >> 8) & 255) * 0.02;
         int jseed = (c2 >> 16) & 15; int balMask = (c2 >> 20) & 15;
+        int ind = (c1 >> 18) & 7; int variant = (c1 >> 21) & 7;
         float u = vUv.x; float z = vUv.y; float rel = z - 1.1;
         float bayC = vA.x, bayW = vA.w; float lu = u - bayC;
+        if (ind > 0) {
+            // ---- west industrial: warehouse / terminal / modern slab / parking deck / station.
+            // No shutters, no balconies: cladding ribs, strip windows, roller doors, open decks.
+            float groundH = max(vS.x, 2.5), floorH = max(vS.y, 2.6);
+            vec3 cladC = vec3(0.78, 0.79, 0.78);
+            if (variant == 1) cladC = vec3(0.82, 0.76, 0.66); else if (variant == 2) cladC = vec3(0.62, 0.68, 0.62);
+            else if (variant == 3) cladC = vec3(0.66, 0.42, 0.34); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
+            else if (variant == 5) cladC = vec3(0.62, 0.36, 0.28); else if (variant == 6) cladC = vec3(0.85, 0.80, 0.72);
+            vec3 base = lin(cladC * (0.92 + 0.14 * hash11(seed * 13.7)));
+            float rib = 0.86 + 0.14 * sin(u * 22.4);                       // vertical cladding ribs, 28 cm pitch
+            float seam = smoothstep(0.03, 0.0, abs(fract(rel / 1.2) - 0.5) * 1.2 - 0.57);
+            alb = base * rib * (1.0 - 0.18 * seam) * (0.90 + 0.18 * fbm(vec2(u, rel) * 0.16 + seed * 7.0));
+            rough = 0.48; f0 = 0.06;
+            vec3 tnI2; vec4 conc = matSample(vec2(u, z) / 1.8, 15.0, lin(vec3(0.72, 0.71, 0.68)), tnI2);
+            if (rel < 0.9) { alb = conc.rgb; rough = 0.85; tn = tnI2; }    // concrete plinth
+            vec3 vdir = normalize(uCam - vW);
+            vec3 r = reflect(-vdir, n);
+            vec3 env = mix(uFogCol, uSkyZenith, clamp(r.z * 1.4 + 0.2, 0.0, 1.0));
+            float gx = clamp(1.0 - dot(n, vdir), 0.0, 1.0); float fres = 0.10 + 0.90 * gx * gx * gx * gx;
+            // strip-window bands: warehouse/terminal high bands, slab every floor, station curtain
+            float band = 0.0;
+            if (ind == 1) band = step(groundH, rel) * step(rel, groundH + 1.15);
+            else if (ind == 2) band = max(step(groundH, rel) * step(rel, groundH + 1.6),
+                                           step(groundH + floorH, rel) * step(rel, groundH + floorH + 1.6));
+            else if (ind == 3) { float fz = mod(rel, floorH); band = step(0.85, fz) * step(fz, 2.55) * step(0.4, rel); }
+            else if (ind == 5) band = step(0.15, rel) * step(rel, 4.9);
+            float mull = max(step(abs(fract(u / 1.5) - 0.5) * 1.5, 0.035), step(abs(fract(rel / 1.55) - 0.5) * 1.55, 0.03));
+            if (band > 0.5 && bayKind != 2) {
+                float lit = step(hash11(floor(u / 1.5) * 3.7 + floor(rel / floorH) * 9.1 + seed * 41.0 + uNightSeed), uWinLit * 0.8);
+                vec3 glass = lin(vec3(0.07, 0.10, 0.13)) + env * fres * 0.85
+                    + uSunCol * pow(max(dot(reflect(-uSunDir, n), vdir), 0.0), 300.0) * sunShadow(vW, n) * 3.0
+                    + vec3(1.0, 0.66, 0.34) * lit * 1.5;
+                alb = mix(glass, lin(vec3(0.16, 0.18, 0.20)), mull); rough = 0.12; f0 = 0.06;
+                o = vec4(fog(glass * (1.0 - mull) + alb * mull, vW), 1.0); return;
+            }
+            if (ind == 4) {
+                // open parking deck: concrete slab edges, dark recessed levels, columns, guardrail lines
+                float fz = mod(rel, floorH);
+                float slab = step(fz, 0.58);
+                alb = mix(lin(vec3(0.17, 0.18, 0.20)) * (0.7 + 0.6 * fbm(vec2(u * 0.4, rel))), conc.rgb * 1.12, slab);
+                float col = step(abs(fract(u / 4.0) - 0.5) * 4.0, 0.22);
+                alb = mix(alb, conc.rgb, col * (1.0 - slab));
+                float rail = max(step(abs(fz - 1.05), 0.045), step(abs(fz - 1.55), 0.04));
+                alb = mix(alb, lin(vec3(0.55, 0.58, 0.60)), rail * (1.0 - slab) * (1.0 - col));
+                // parked-car silhouettes in the gloom
+                float car = step(0.62, fz) * step(fz, 1.85) * step(hash11(floor(u / 2.6) * 7.3 + floor(rel / floorH) * 13.7 + seed * 31.0), 0.55)
+                          * step(abs(fract(u / 2.6) - 0.5) * 2.6, 0.95);
+                alb = mix(alb, lin(vec3(0.30, 0.32, 0.36)) * (0.6 + 0.8 * hash11(floor(u / 2.6) + seed)), car * (1.0 - slab));
+                rough = slab > 0.5 ? 0.85 : 0.6; tn = tnI2;
+                if (rel < 0.35) alb = conc.rgb * 0.9;
+            }
+            if (gKind == 6 && rel < 3.75) {
+                // roller shutter door: horizontal slats, frame, a row of small windows
+                float hw = min(bayW * 0.5 - 0.55, 2.1);
+                float door = step(abs(lu), hw) * step(0.02, rel);
+                float slat = 0.82 + 0.18 * sin(rel * 44.0);
+                vec3 dc = lin(vec3(0.58, 0.60, 0.62)) * slat;
+                float win = step(abs(rel - 2.9), 0.22) * step(abs(fract(lu / 0.62) - 0.5) * 0.62, 0.20) * step(abs(lu), hw - 0.25);
+                dc = mix(dc, lin(vec3(0.08, 0.11, 0.14)) + env * fres * 0.5, win);
+                float frame = step(abs(lu), hw + 0.14) - door;
+                alb = mix(alb, dc, door); alb = mix(alb, conc.rgb * 0.85, frame * step(rel, 3.85));
+                rough = door > 0.5 ? 0.42 : rough;
+                if (rel < 0.12 && door > 0.5) alb *= 0.55;                  // worn threshold
+            }
+            if (gKind == 7 && rel < 3.3) {
+                // glazed entrance
+                float hw = min(bayW * 0.5 - 0.2, 2.6);
+                float door = step(abs(lu), hw) * step(0.02, rel);
+                float mull2 = max(step(abs(fract(lu / 1.05) - 0.5) * 1.05, 0.03), step(abs(rel - 2.45), 0.04));
+                vec3 glass = lin(vec3(0.10, 0.14, 0.17)) + env * fres * 0.8
+                    + vec3(1.0, 0.68, 0.36) * step(hash11(seed * 51.0 + uNightSeed), uShopLit) * 1.6;
+                alb = mix(alb, mix(glass, lin(vec3(0.18, 0.20, 0.22)), mull2), door);
+                rough = door > 0.5 ? 0.12 : rough;
+            }
+            if (ind == 2) {
+                // terminal signage stripe
+                vec3 stripe = variant % 3 == 0 ? lin(vec3(0.05, 0.45, 0.50)) : (variant % 3 == 1 ? lin(vec3(0.08, 0.30, 0.62)) : lin(vec3(0.65, 0.16, 0.12)));
+                alb = mix(alb, stripe, step(abs(rel - (groundH + 2.05)), 0.30));
+            }
+            if (ind == 3 && variant >= 5) {
+                // Questura-like slab: brick panels with white string courses
+                vec4 br = matSample(vec2(u, z) / 1.5, 11.0 + floor(hash11(seed * 5.0) * 4.0), vec3(1.0), tn);
+                float fz = mod(rel, floorH);
+                alb = mix(br.rgb * (0.9 + 0.2 * fbm(vec2(u, rel) * 0.2)), conc.rgb, step(fz, 0.22));
+                rough = 0.8;
+                if (band > 0.5) { /* strip windows already returned above */ }
+            }
+            float tide = 0.2 + 0.15 * noise(vec2(u * 0.6, 1.0));
+            alb = mix(alb, lin(vec3(0.10, 0.14, 0.08)), smoothstep(tide + 0.25, tide - 0.05, z));
+            ao = mix(0.72, 1.0, smoothstep(0.4, 5.0, rel));
+        } else {
         float groundH = max(vS.x, 2.5), floorH = max(vS.y, 2.6);
         vec2 uv = vec2(u, z);
         vec3 tint = paint(seed);
@@ -836,6 +987,7 @@ void main() {
         float salt = smoothstep(1.1 + 1.6, 1.1 + 0.4, z) * smoothstep(0.45, 0.7, fbm(uv * vec2(1.3, 2.2) + seed * 7.0)) * step(0.5, z);
         alb = mix(alb, lin(vec3(0.82, 0.80, 0.74)), salt * 0.45);
         ao = min(ao, mix(0.65, 1.0, smoothstep(0.5, 7.0, rel)));
+        }
     }
     n = perturb(n, t, b, tn, 0.9);
     o = vec4(fog(light(alb, n, vW, rough, ao, f0) + lampGlow(alb, vW, 0.32), vW), 1.0);
@@ -902,9 +1054,10 @@ void main() {
                 alb *= 1.0 - 0.28 * smoothstep(0.6, 0.85, fbm(q * 0.07 + 9.0));   // tyre-polished stains
                 rough = 0.85;
             } else {
-                vec4 g = matSample(q / 3.0, 30.0, lin(vec3(0.52, 0.48, 0.44)), tn);
+                vec4 g = matSample(q / 3.0, 30.0, lin(vec3(0.46, 0.45, 0.43)), tn);
                 float stone = hash21(floor(q * 5.5));
                 alb = g.rgb * (0.55 + 0.75 * stone) * (0.8 + 0.4 * fbm(q * 0.2));
+                alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.8);          // crushed stone, not gravel-green
                 rough = 1.0;
             }
             float wet = smoothstep(0.8, 0.55, cov);

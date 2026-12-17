@@ -50,7 +50,7 @@ def in_poly(poly, x, y):
 def in_zone(x, y, margin=0):
     if in_poly(ZONE_A, x, y) or in_poly(ZONE_B, x, y): return True
     # Liberta causeway corridor
-    ax, ay, bx, by = -1860, 940, -4300, 3200
+    ax, ay, bx, by = -1860, 1145, -4300, 3180
     dx, dy = bx - ax, by - ay
     t = max(0.0, min(1.0, ((x-ax)*dx + (y-ay)*dy) / (dx*dx + dy*dy)))
     return math.hypot(x-(ax+dx*t), y-(ay+dy*t)) < 95 + margin

@@ -283,7 +283,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
-        const val MESHER_VERSION = 13   // 13: west Venice overlay (ground classes, tracks, markings)
+        const val MESHER_VERSION = 14   // 14: west industrial facades (warehouse/terminal/slab/deck/station)
     }
 
     private fun loadMesh(asset: String): Mesh? = try {

@@ -43,6 +43,8 @@ private class Style(
     val winType: Int, val shutter: Int, val frame: Int, val winW: Float, val winH: Float,
     val mat: Int, val string: Int, val rust: Boolean,
     val roof: Int, val slope: Float, val shopP: Float, val balP: Float,
+    val ind: Int = 0,             // west industrial class (WestOverlay.B_*): warehouse/terminal/slab/deck/station
+    val variant: Int = 0,         // cladding / colour variant of an industrial building
 )
 
 private class Bay(val c: Float, val w: Float, val kind: Int, val ground: Int, val jseed: Int, val bal: Int)
@@ -120,8 +122,23 @@ class CityMesher {
     }
 
     // ------------------------------------------------------------------ style
-    private fun styleFor(b: BuildingData, longest: Float, waterFront: Boolean): Style {
+    private fun styleFor(b: BuildingData, longest: Float, waterFront: Boolean, ind: Int = 0, area: Float = 0f): Style {
         val s = b.seed
+        if (ind != 0) {
+            // west industrial quarter: cladding, strip windows, roller doors, open parking decks.
+            // groundH/floorH/winW/winH are read by the industrial branch of the facade shader.
+            val variant = when {
+                ind == WestOverlay.B_SLAB && area > 2500f && b.height > 13f -> 5 + (rnd(s, 31) * 2).toInt()  // Questura-like: brick, red roof
+                else -> (rnd(s, 31) * 5).toInt().coerceAtMost(4)
+            }
+            return when (ind) {
+                WestOverlay.B_TERMINAL -> Style(12, 4.6f, 3.6f, false, 0, 0, 3, 3.0f, 1.6f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
+                WestOverlay.B_SLAB -> Style(13, 3.6f, 3.1f, false, 0, 0, 3, 1.8f, 1.5f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
+                WestOverlay.B_DECK -> Style(14, 3.0f, 3.0f, false, 0, 0, 3, 2.4f, 1.2f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
+                WestOverlay.B_STATION -> Style(15, 5.5f, 3.6f, false, 0, 0, 3, 3.0f, 1.6f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
+                else -> Style(11, 3.2f, 3.4f, false, 0, 0, 3, 2.4f, 1.1f, 0, 0, false, 2, 0f, 0f, 0f, ind, variant)
+            }
+        }
         val big = longest > 13f && b.height > 12f
         // canal fronts are lined with palazzi (gothic above all); the inner calli with plain houses
         val type = if (waterFront && b.height > 11f && longest > 9f) pick(rnd(s, 1), 0.14f, 0.44f, 0.14f, 0.12f, 0.16f)
@@ -151,12 +168,12 @@ class CityMesher {
 
     private fun code1(st: Style, bay: Bay): Float =
         (st.winType + 8 * st.shutter + 32 * st.frame + 128 * bay.kind + 512 * bay.ground + 4096 * (if (st.pn) 1 else 0) +
-            8192 * st.mat + 32768 * st.string + 131072 * (if (st.rust) 1 else 0)).toFloat()
+            8192 * st.mat + 32768 * st.string + 131072 * (if (st.rust) 1 else 0) + 262144 * st.ind + 2097152 * st.variant).toFloat()
     private fun code2(st: Style, bay: Bay): Float =
         ((st.winW * 100).roundToInt().coerceIn(30, 255) + 256 * (st.winH * 50).roundToInt().coerceIn(30, 255) + 65536 * bay.jseed + 1048576 * bay.bal).toFloat()
 
     // ------------------------------------------------------------------ buildings
-    private class Survey(val cls: IntArray, val st: Style, val main: Int)
+    private class Survey(val cls: IntArray, val st: Style, val main: Int, val area: Float, val cx: Float, val cy: Float)
 
     private fun survey(b: BuildingData, bi: Int, t: TileData): Survey {
         val n0 = b.ringSizes[0]
@@ -177,7 +194,11 @@ class CityMesher {
             if (cls[i] == 2) waterFront = true
             if (cls[i] != 1) longest = max(longest, len)
         }
-        val st = styleFor(b, longest, waterFront)
+        var area2 = 0f; var ccx = 0f; var ccy = 0f
+        for (i in 0 until n0) { val j = (i + 1) % n0; area2 += b.xy[i * 2] * b.xy[j * 2 + 1] - b.xy[j * 2] * b.xy[i * 2 + 1]; ccx += b.xy[i * 2]; ccy += b.xy[i * 2 + 1] }
+        val area = abs(area2) / 2; val wcx = t.ox + ccx / max(n0, 1); val wcy = t.oy + ccy / max(n0, 1)
+        val ind = if (b.kind == 6) 0 else WestOverlay.classify(wcx, wcy, area, b.height)
+        val st = styleFor(b, longest, waterFront, ind, area)
         // the main facade (polifora + balconies) of a palazzo: its longest canal front, else its longest street front
         var main = -1; var mainLen = 0f
         if (st.type in 1..3) for (i in 0 until n0) {
@@ -187,7 +208,7 @@ class CityMesher {
             val score = len + if (cls[i] == 2) 100f else 0f
             if (len >= 8.5f && score > mainLen) { mainLen = score; main = i }
         }
-        return Survey(cls, st, main)
+        return Survey(cls, st, main, area, wcx, wcy)
     }
 
     private fun building(b: BuildingData, bi: Int, t: TileData) {
@@ -227,6 +248,22 @@ class CityMesher {
         val bays = ArrayList<Bay>()
         fun js() = (ws + bays.size * 7) and 15
         val water = cls == 2
+        if (st.ind != 0) {
+            if (cls == 1 || len < 2.5f) { bays.add(Bay(len / 2, len, 2, 4, 0, 0)); return bays }
+            val target = when (st.ind) { WestOverlay.B_TERMINAL -> 7.5f; WestOverlay.B_DECK -> 8f; WestOverlay.B_SLAB -> 3.6f; else -> 6f }
+            val nb = max(1, (len / target).roundToInt()); val bw = len / nb
+            for (k in 0 until nb) {
+                val ground = when (st.ind) {
+                    WestOverlay.B_WAREHOUSE, WestOverlay.B_TERMINAL ->
+                        if (!water && !court && rnd(es, 40 + k) < 0.72f) 6 else 4   // roller door / blank
+                    WestOverlay.B_SLAB, WestOverlay.B_STATION ->
+                        if (!court && k == nb / 2) 7 else 0                          // glass entrance / strip window
+                    else -> 4                                                        // open deck
+                }
+                bays.add(Bay(bw * (k + 0.5f), bw, 0, ground, js(), 0))
+            }
+            return bays
+        }
         if (cls == 1 || len < 1.8f) bays.add(Bay(len / 2, len, 2, 4, 0, 0))
         else if (main && len >= 8.5f) {
             // tripartite palazzo front: side windows, a central polifora of 3..7 lights over balconies
@@ -323,7 +360,8 @@ class CityMesher {
                     val wq = ((st.winW - 0.70f) / 0.05f).roundToInt().coerceIn(0, 15)
                     val hq = ((st.winH - 1.30f) / 0.08f).roundToInt().coerceIn(0, 15)
                     val code = wallShade(es) + 16 * (k and 63) + 1024 * (if (st.pn) 1 else 0) + 2048 * st.shutter + 8192 * wq + 131072 * hq + 2097152 * poly
-                    f.style(st.groundH, st.floorH, -(1f + mask), code.toFloat())
+                    if (st.ind != 0) f.style(-st.ind - st.variant * 0.1f, st.floorH, -(1f + mask), code.toFloat())   // -class.variant
+                    else f.style(st.groundH, st.floorH, -(1f + mask), code.toFloat())
                     quad(u0, u1, (u1 - u0) / (end - k))
                     k = end
                 }
@@ -355,6 +393,10 @@ class CityMesher {
             fac.v(pbx, pby, z1, nx, ny, 0f, u1, z1, bay.c, seed01, Kind.WALL, bay.w)
             fac.v(pax, pay, z1, nx, ny, 0f, u0, z1, bay.c, seed01, Kind.WALL, bay.w)
         }
+        if (st.ind != 0) {
+            if (cls != 1 && !court && det.count <= DET_MAX) indDetails(b, st, bays, ax, ay, tx, ty, nx, ny, top, es, len)
+            return
+        }
         // ---- gable / infill wall up to the roof surface along this edge (where the roof does not come down to it)
         val blankBay = Bay(len / 2, len, 2, 4, 0, 0)
         fac.style(st.groundH, st.floorH, code1(st, blankBay), code2(st, blankBay))
@@ -376,6 +418,50 @@ class CityMesher {
         // instead of growing one mesh to hundreds of MB (that ran the app out of memory)
         if (det.count > DET_MAX || veg.count > VEG_MAX) return
         details(b, st, bays, ax, ay, tx, ty, nx, ny, top, water, es, len)
+    }
+
+    /** Industrial wall furniture: loading-dock canopies and bollards, entrance canopies, the blue P. */
+    private fun indDetails(b: BuildingData, st: Style, bays: List<Bay>, ax: Float, ay: Float, tx: Float, ty: Float,
+                           nx: Float, ny: Float, top: Float, es: Int, len: Float) {
+        val rot = atan2(ty, tx)
+        fun wx(u: Float, off: Float) = ax + tx * u + nx * off
+        fun wy(u: Float, off: Float) = ay + ty * u + ny * off
+        for (bay in bays) {
+            if (bay.ground == 6) {
+                // dock canopy on brackets over the roller door, bollards either side
+                val hw = min(bay.w / 2 - 0.4f, 2.6f); val zt = Z.GROUND + 4.1f
+                det.color(0.42f, 0.45f, 0.47f, 0.45f)
+                det.quad(Vec3(wx(bay.c - hw, 0.05f), wy(bay.c - hw, 0.05f), zt), Vec3(wx(bay.c + hw, 0.05f), wy(bay.c + hw, 0.05f), zt),
+                    Vec3(wx(bay.c + hw, 1.7f), wy(bay.c + hw, 1.7f), zt - 0.35f), Vec3(wx(bay.c - hw, 1.7f), wy(bay.c - hw, 1.7f), zt - 0.35f))
+                for (side in intArrayOf(-1, 1)) {
+                    det.color(0.85f, 0.65f, 0.10f, 0.3f)
+                    det.frustum(wx(bay.c + side * (hw - 0.2f), 0.55f), wy(bay.c + side * (hw - 0.2f), 0.55f), Z.GROUND, 0.09f, 0.09f, 0.85f, 6)
+                }
+            }
+            if (bay.ground == 7 && (st.ind == WestOverlay.B_SLAB || st.ind == WestOverlay.B_STATION || st.ind == WestOverlay.B_TERMINAL)) {
+                val hw = min(bay.w / 2 + 0.6f, 3.2f); val zt = Z.GROUND + 3.4f
+                det.color(0.30f, 0.33f, 0.36f, 0.5f)
+                det.box(wx(bay.c, 0.95f), wy(bay.c, 0.95f), zt, hw, 0.95f, 0.07f, rot)
+                for (side in intArrayOf(-1, 1)) det.frustum(wx(bay.c + side * (hw - 0.25f), 1.75f), wy(bay.c + side * (hw - 0.25f), 1.75f), Z.GROUND, 0.06f, 0.06f, 3.4f, 6)
+            }
+        }
+        if (st.ind == WestOverlay.B_DECK && len > 18f) {
+            // the blue P sign on the longest fronts
+            val u = len / 2; val zt = top - 1.6f
+            det.color(0.05f, 0.25f, 0.75f, 0.25f)
+            det.box(wx(u, 0.18f), wy(u, 0.18f), zt, 1.15f, 0.10f, 1.15f, rot)
+            det.color(0.95f, 0.95f, 0.95f, 0.1f)
+            det.box(wx(u - 0.28f, 0.30f), wy(u - 0.28f, 0.30f), zt, 0.13f, 0.03f, 0.72f, rot)          // P stem
+            det.box(wx(u + 0.08f, 0.30f), wy(u + 0.08f, 0.30f), zt + 0.42f, 0.42f, 0.03f, 0.30f, rot) // P bowl
+        }
+        if (st.ind == WestOverlay.B_TERMINAL && len > 25f) {
+            // continuous passenger canopy along the long terminal fronts
+            val zt = Z.GROUND + 4.4f
+            det.color(0.78f, 0.80f, 0.82f, 0.4f)
+            det.box(wx(len / 2, 1.15f), wy(len / 2, 1.15f), zt, len / 2 - 1f, 1.15f, 0.08f, rot)
+            var u = 4f
+            while (u < len - 3f) { det.color(0.40f, 0.43f, 0.45f, 0.5f); det.frustum(wx(u, 2.1f), wy(u, 2.1f), Z.GROUND, 0.07f, 0.07f, 4.4f, 6); u += 9f }
+        }
     }
 
     // ------------------------------------------------------------------ 3D details on a wall (near-LOD mesh)
@@ -681,7 +767,8 @@ class CityMesher {
         }
         val ex = cos(ang); val ey = sin(ang)
         val A = hA; val B = hB
-        val type = if (b.height < 5f) 2 else st.roof
+        val type = if (st.ind != 0 || b.height < 5f) 2 else st.roof
+        if (st.ind != 0) fac.style(-st.ind - st.variant * 0.1f, 0f, 0f, 0f)   // flat industrial roof (facade shader)
         val s = st.slope
         val cap = if (type == 2) 0f else min(B, 3.0f / s)
         val lx = { x: Float, y: Float -> (x - cxB) * ex + (y - cyB) * ey }
@@ -770,7 +857,9 @@ class CityMesher {
     // ------------------------------------------------------------------ roof furniture: chimneys, altane, antennas
     private fun roofProps(b: BuildingData, st: Style, top: Float, roofH: (Float, Float) -> Float) {
         val n = b.roofTris.size / 3
-        if (n == 0 || b.height < 6f) return
+        if (n == 0) return
+        if (st.ind != 0) { indRoofProps(b, st, top); return }
+        if (b.height < 6f) return
         var area = 0f
         for (k in 0 until n) area += triArea(b, k)
         fun randomPoint(k0: Int): FloatArray {
@@ -831,6 +920,92 @@ class CityMesher {
         }
     }
 
+    /** Flat industrial roofs: HVAC plant, vents, skylight ridges, solar rows, rooftop parking. */
+    private fun indRoofProps(b: BuildingData, st: Style, top: Float) {
+        val n0 = b.ringSizes[0]
+        var minX = 1e9f; var maxX = -1e9f; var minY = 1e9f; var maxY = -1e9f
+        for (i in 0 until n0) { minX = min(minX, b.xy[i * 2]); maxX = max(maxX, b.xy[i * 2]); minY = min(minY, b.xy[i * 2 + 1]); maxY = max(maxY, b.xy[i * 2 + 1]) }
+        fun inside(x: Float, y: Float): Boolean {
+            var ins = false; var j = n0 - 1
+            for (i in 0 until n0) {
+                val xi = b.xy[i * 2]; val yi = b.xy[i * 2 + 1]; val xj = b.xy[j * 2]; val yj = b.xy[j * 2 + 1]
+                if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins
+                j = i
+            }
+            return ins
+        }
+        val area = (maxX - minX) * (maxY - minY)
+        // HVAC boxes and vent stacks, scattered but kept off the parapet
+        val plant = (area / 900f).toInt().coerceIn(1, 14)
+        for (k in 0 until plant) {
+            val x = minX + (0.12f + 0.76f * rnd(b.seed, 300 + k)) * (maxX - minX)
+            val y = minY + (0.12f + 0.76f * rnd(b.seed, 340 + k)) * (maxY - minY)
+            if (!inside(x, y)) continue
+            if (rnd(b.seed, 380 + k) < 0.65f) {
+                gen.color(0.62f, 0.64f, 0.66f, 0.4f)
+                gen.box(x, y, top + 0.55f, 1.1f + rnd(b.seed, 390 + k) * 1.4f, 0.8f, 0.55f, rnd(b.seed, 395 + k) * 1.57f)
+                gen.color(0.30f, 0.32f, 0.34f, 0.4f)
+                gen.frustum(x, y, top + 1.1f, 0.32f, 0.32f, 0.25f, 8)
+            } else {
+                gen.color(0.55f, 0.57f, 0.59f, 0.45f)
+                gen.frustum(x, y, top, 0.22f, 0.18f, 1.5f, 7)
+                gen.frustum(x, y, top + 1.5f, 0.42f, 0.10f, 0.35f, 7)
+            }
+        }
+        if (st.ind == WestOverlay.B_WAREHOUSE || st.ind == WestOverlay.B_TERMINAL) {
+            // skylight ridges along the building's long axis (its longest wall), kept inside the footprint
+            var ang = 0f; var best = 0f
+            for (i in 0 until n0) {
+                val j = (i + 1) % n0
+                val dx = b.xy[j * 2] - b.xy[i * 2]; val dy = b.xy[j * 2 + 1] - b.xy[i * 2 + 1]
+                val l = hypot(dx, dy); if (l > best) { best = l; ang = atan2(dy, dx) }
+            }
+            val ca = cos(ang); val sa = sin(ang)
+            val cx = (minX + maxX) / 2; val cy = (minY + maxY) / 2
+            val rows = ((min(maxX - minX, maxY - minY)) / 16f).toInt().coerceIn(1, 4)
+            for (r in 0 until rows) {
+                val off = (r - (rows - 1) / 2f) * 13f
+                val x = cx - sa * off; val y = cy + ca * off
+                val half = min(best * 0.34f, 55f)
+                if (!inside(x, y) || !inside(x + ca * half, y + sa * half) || !inside(x - ca * half, y - sa * half)) continue
+                gen.color(0.50f, 0.62f, 0.70f, 0.85f)
+                gen.box(x, y, top + 0.30f, half, 1.1f, 0.30f, ang)
+            }
+        }
+        if (st.ind == WestOverlay.B_DECK || st.ind == WestOverlay.B_TERMINAL) {
+            // solar-panel canopy rows (Tronchetto rooftop) / rooftop parking on the decks
+            var gx = minX + 8f; var count = 0
+            while (gx < maxX - 7f && count < 160) {
+                var gy = minY + 8f
+                while (gy < maxY - 7f && count < 160) {
+                    if (inside(gx, gy) && inside(gx + 3f, gy + 3f) && inside(gx - 3f, gy - 3f)) {
+                        val seed = b.seed + (gx * 7f).toInt() * 31 + (gy * 11f).toInt()
+                        if (st.ind == WestOverlay.B_DECK && rnd(seed, 1) < 0.45f) {
+                            // a parked car on the roof deck
+                            val cols = arrayOf(floatArrayOf(0.75f,0.76f,0.78f), floatArrayOf(0.14f,0.15f,0.18f),
+                                               floatArrayOf(0.50f,0.10f,0.10f), floatArrayOf(0.12f,0.22f,0.45f), floatArrayOf(0.85f,0.85f,0.84f))
+                            val c = cols[(rnd(seed, 2) * cols.size).toInt().coerceAtMost(cols.size - 1)]
+                            gen.color(c[0], c[1], c[2], 0.55f); gen.box(gx, gy, top + 0.42f, 2.15f, 0.88f, 0.30f, 0.62f)
+                            gen.color(0.10f, 0.14f, 0.18f, 0.8f); gen.box(gx, gy, top + 0.92f, 1.05f, 0.78f, 0.24f, 0.62f)
+                            count++
+                        } else if (rnd(seed, 3) < 0.5f) {
+                            // tilted solar panel on posts
+                            gen.color(0.40f, 0.42f, 0.44f, 0.5f)
+                            gen.frustum(gx - 1.6f, gy, top, 0.06f, 0.06f, 1.4f, 5)
+                            gen.frustum(gx + 1.6f, gy, top, 0.06f, 0.06f, 2.1f, 5)
+                            gen.color(0.05f, 0.09f, 0.20f, 0.9f)
+                            gen.quad(Vec3(gx - 2.1f, gy - 1.9f, top + 1.45f), Vec3(gx + 2.1f, gy - 1.9f, top + 2.15f),
+                                     Vec3(gx + 2.1f, gy + 1.9f, top + 2.15f), Vec3(gx - 2.1f, gy + 1.9f, top + 1.45f))
+                            count++
+                        }
+                    }
+                    gy += 11f
+                }
+                gx += 11f
+            }
+        }
+    }
+
     /** Campanile: brick shaft (facade shader draws lesene and the belfry arcade), stone cornice, spire. */
     private fun tower(b: BuildingData) {
         val n = b.ringSizes[0]
@@ -871,6 +1046,19 @@ class CityMesher {
     }
 
     private fun cornice(b: BuildingData, start: Int, n: Int, top: Float, seed01: Float, st: Style?) {
+        if (st != null && st.ind != 0) {
+            // flat-roof parapet: a plain upstand band round the edge, no stone cornice
+            val tint = when (st.ind) { WestOverlay.B_DECK -> 0.88f; WestOverlay.B_SLAB -> 0.80f; else -> 0.72f }
+            gen.mat(L.ISTRIAN_WORN, tint, tint, tint * 0.98f)
+            for (i in 0 until n) {
+                val j = (i + 1) % n
+                val ax = b.xy[(start + i) * 2]; val ay = b.xy[(start + i) * 2 + 1]
+                val bx = b.xy[(start + j) * 2]; val by = b.xy[(start + j) * 2 + 1]
+                val len = hypot(bx - ax, by - ay); if (len < 0.1f) continue
+                gen.box((ax + bx) / 2, (ay + by) / 2, top + 0.24f, len / 2 + 0.12f, 0.15f, 0.30f, atan2(by - ay, bx - ax))
+            }
+            return
+        }
         // palazzi: deep dentilled stone cornice; plain houses: a slim eave
         val over = when (st?.type) { null -> 0.28f; 0 -> 0.22f + rnd(b.seed, 77) * 0.1f; 4 -> 0.32f; else -> 0.42f }
         fac.style(0f, 0f, 0f, 0f)

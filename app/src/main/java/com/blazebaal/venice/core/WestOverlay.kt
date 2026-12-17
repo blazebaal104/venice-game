@@ -42,7 +42,7 @@ object WestOverlay {
     fun inWest(x: Float, y: Float) = inPoly(ZONE_A, x, y) || inPoly(ZONE_B, x, y)
     /** the Liberta causeway corridor, Venice end to beyond the map edge */
     fun inCauseway(x: Float, y: Float): Boolean {
-        val ax = -1860f; val ay = 940f; val dx = -2440f; val dy = 2260f
+        val ax = -1860f; val ay = 1145f; val dx = -2440f; val dy = 2035f
         val t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)).coerceIn(0f, 1f)
         return hypot(x - (ax + dx * t), y - (ay + dy * t)) < 95f
     }
@@ -370,8 +370,8 @@ object WestOverlay {
         val clusters = arrayOf(
             floatArrayOf(-2620f, 150f, 0.62f), floatArrayOf(-2560f, 205f, 0.62f), floatArrayOf(-2310f, 455f, 0.62f),
             floatArrayOf(-2140f, 590f, 0.62f), floatArrayOf(-2780f, 720f, 0.62f), floatArrayOf(-2050f, 820f, 0.1f))
-        val contCols = arrayOf(floatArrayOf(0.55f,0.18f,0.12f), floatArrayOf(0.12f,0.28f,0.50f),
-                               floatArrayOf(0.15f,0.42f,0.30f), floatArrayOf(0.65f,0.45f,0.15f), floatArrayOf(0.45f,0.47f,0.50f))
+        val contCols = arrayOf(floatArrayOf(0.42f,0.16f,0.11f), floatArrayOf(0.11f,0.22f,0.38f),
+                               floatArrayOf(0.13f,0.32f,0.24f), floatArrayOf(0.50f,0.36f,0.14f), floatArrayOf(0.38f,0.40f,0.43f))
         for ((ci, cl) in clusters.withIndex()) {
             if (cl[0] < ox - 60 || cl[0] > ox + 316 || cl[1] < oy - 60 || cl[1] > oy + 316) continue
             for (r in 0 until 3) for (k in 0 until 5) {
@@ -443,7 +443,7 @@ object WestOverlay {
                         // deck slab: top, fascia sides, soffit
                         when (l.kind) {
                             0 -> g.mat(L.TRACHYTE_DARK, 0.62f, 0.62f, 0.64f)
-                            1 -> g.mat(L.GROUND, 0.52f, 0.48f, 0.44f)
+                            1 -> g.mat(L.TRACHYTE_DARK, 0.55f, 0.54f, 0.52f)
                             else -> g.mat(L.TRACHYTE_DARK, 0.78f, 0.78f, 0.78f)
                         }
                         val nx = -sin(ang); val ny = cos(ang)
