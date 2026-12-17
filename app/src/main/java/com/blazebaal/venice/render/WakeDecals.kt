@@ -152,6 +152,7 @@ class WakeDecals {
     /** a patch between four local points (hull side a-b at u 0..1 across, v 0 at a-d..1 at b-c), cut into cells */
     private fun patch(x: Float, y: Float, c: Float, s: Float, x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float,
                       u0: Float, u1: Float, v0: Float, v1: Float, a: Float, k: Float, nu: Int, nv: Int) {
+        if (nearN + nu * nv * 6 > NEAR_V) return
         // corners: 0 = (u0, v0), 1 = (u1, v0), 2 = (u1, v1), 3 = (u0, v1)
         for (i in 0 until nv) for (j in 0 until nu) {
             val fu0 = j / nu.toFloat(); val fu1 = (j + 1) / nu.toFloat(); val fv0 = i / nv.toFloat(); val fv1 = (i + 1) / nv.toFloat()
@@ -199,7 +200,7 @@ class WakeDecals {
         if (id != Int.MIN_VALUE) {
             val pa = paths.getOrPut(id) { Path() }
             val pdx = tx - pa.x[pa.head]; val pdy = ty - pa.y[pa.head]; val pd2 = pdx * pdx + pdy * pdy
-            if (pa.count == 0 || pd2 > 36f) { pa.count = 1; pa.head = 0; pa.x[0] = tx; pa.y[0] = ty }
+            if (pa.count == 0 || pd2 > 36f || pathTime - pa.seen !in 0f..2f) { pa.count = 1; pa.head = 0; pa.x[0] = tx; pa.y[0] = ty }
             else if (pd2 > 0.64f) { pa.head = (pa.head + 1) % 40; pa.x[pa.head] = tx; pa.y[pa.head] = ty; pa.count = min(40, pa.count + 1) }
             pa.seen = pathTime
             var acc = 0f; var px = tx; var py = ty
@@ -222,6 +223,7 @@ class WakeDecals {
                 val sub = max(1, ceil(segL / cellEff).toInt())
                 sideInto(nPts, k, c, s); val skx = sideX; val sky = sideY
                 for (q in 0 until sub) {
+                    if (nearN + across * 6 > NEAR_V) return
                     val f0 = q / sub.toFloat(); val f1 = (q + 1) / sub.toFloat()
                     val v0 = (vAcc + segL * f0) / total; val v1 = (vAcc + segL * f1) / total
                     val cx0 = nfX[k - 1] + (nfX[k] - nfX[k - 1]) * f0; val cy0 = nfY[k - 1] + (nfY[k] - nfY[k - 1]) * f0
