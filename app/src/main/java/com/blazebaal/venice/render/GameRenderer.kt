@@ -283,7 +283,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val LOW_K = 0.4f
         const val PT_N = 48; const val PT_LIFE = 22f
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
-        const val MESHER_VERSION = 16   // 16: QA round-1 west fixes (Questura/Autorimessa identity, denser muted parking, pontoon skirts)
+        const val MESHER_VERSION = 17   // 17: QA2 west fixes (throat curve, marina, full roof/west-lot rows, Autorimessa deck, Semplice roofs/ground)
     }
 
     private fun loadMesh(asset: String): Mesh? = try {

@@ -172,6 +172,18 @@ vec3 paint(float s) {
     int i = int(floor(s * 10.0)) % 10;
     return lin(p[i] * (0.92 + 0.16 * hash11(s * 91.7)));
 }
+// west Venice canal fronts (QA2): pink/salmon/orange intonaco reads toy-like on the industrial
+// quarter -- weathered red / ochre / sienna instead, same seed so near/far agree
+vec3 paintWest(float s, float wx) {
+    if (wx > -1400.0) return paint(s);
+    int i = int(floor(s * 10.0)) % 10;
+    vec3 c = paint(s);
+    if (i == 2 || i == 9) c = lin(vec3(0.62, 0.34, 0.26) * (0.92 + 0.16 * hash11(s * 91.7)));       // pink -> weathered red
+    else if (i == 3) c = lin(vec3(0.72, 0.47, 0.30) * (0.92 + 0.16 * hash11(s * 91.7)));              // salmon -> ochre
+    else if (i == 7) c = lin(vec3(0.68, 0.44, 0.28) * (0.92 + 0.16 * hash11(s * 91.7)));              // orange hut -> desaturated sienna
+    else if (i == 5) c = lin(vec3(0.78, 0.75, 0.68) * (0.92 + 0.16 * hash11(s * 91.7)));              // white -> weathered cream
+    return c;
+}
 void main() {
     if (vW.z < uClipZ) discard;
     if (uLodSplit > 0.0 && length(vW - uCam) <= lodThreshold()) discard;
@@ -182,7 +194,10 @@ void main() {
     if (kind > 0.5 && kind < 1.5) {
         if (vS.x < -0.5) {
             int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
-            alb = ind == 4 ? lin(vec3(0.50, 0.50, 0.48)) : (ind == 3 && variant >= 5 ? lin(vec3(0.52, 0.28, 0.19)) : lin(vec3(0.54, 0.54, 0.52)));
+            alb = ind == 4 ? lin(vec3(0.40, 0.40, 0.38)) : (ind == 3 && variant >= 5 ? lin(vec3(0.52, 0.28, 0.19)) : lin(vec3(0.42, 0.42, 0.40)));
+            vec2 seam = abs(fract(vUv / 7.0) - 0.5) * 7.0;
+            alb *= 1.0 - 0.30 * step(min(seam.x, seam.y), 0.07);   // membrane seams / deck bay lines
+            alb *= 0.88 + 0.24 * hash11(floor(vUv.x / 9.0) * 3.1 + floor(vUv.y / 9.0) * 7.7 + seed * 13.0);
         } else {
         // roof: terracotta, a little variation per house and a hint of the tile courses
         float h = hash11(seed * 3.3);
@@ -199,7 +214,7 @@ void main() {
         alb = lin(vec3(0.80, 0.78, 0.72)) * (n.z < -0.2 ? 0.7 : 1.0);
     } else {
         // wall: the house colour, plaster grain from one texture read (not at a distance), and its windows
-        alb = paint(seed);
+        alb = paintWest(seed, vW.x);
         int ind = 0; int variant = 0;
         if (lod && vS.x < -0.5) { ind = int(floor(-vS.x)); variant = int(fract(-vS.x) * 10.0 + 0.5); }
         else if (!lod) { highp int c1i = int(vS.z + 0.5); ind = (c1i >> 18) & 7; variant = (c1i >> 21) & 7; }
@@ -209,8 +224,8 @@ void main() {
             float floorH = max(vS.y, 2.6);
             vec3 cladC = vec3(0.78, 0.79, 0.78);
             if (variant == 1) cladC = vec3(0.82, 0.76, 0.66); else if (variant == 2) cladC = vec3(0.62, 0.68, 0.62);
-            else if (variant == 3) cladC = vec3(0.58, 0.38, 0.31); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
-            else if (variant == 5) cladC = vec3(0.62, 0.36, 0.28); else if (variant == 6) cladC = vec3(0.85, 0.80, 0.72);
+            else if (variant == 3) cladC = vec3(0.54, 0.40, 0.34); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
+            else if (variant == 5) cladC = vec3(0.62, 0.36, 0.28); else if (variant == 6) cladC = vec3(0.76, 0.72, 0.66);
             alb = lin(cladC) * (0.90 + 0.10 * sin(u * 22.4));
             if (rel < 0.9) alb = lin(vec3(0.68, 0.67, 0.64));
             float band = 0.0;
@@ -228,8 +243,12 @@ void main() {
             }
             if (ind == 4) {
                 float fz = mod(rel, floorH);
-                alb = mix(lin(vec3(0.32, 0.33, 0.35)), lin(vec3(0.70, 0.69, 0.66)), step(fz, 0.58));
-                alb = mix(alb, lin(vec3(0.68, 0.67, 0.64)), step(abs(fract(u / 4.0) - 0.5) * 4.0, 0.22));
+                alb = mix(lin(vec3(0.24, 0.25, 0.27)), lin(vec3(0.62, 0.61, 0.58)), step(fz, 0.58));
+                float car = step(0.62, fz) * step(fz, 1.85) * step(hash11(floor(u / 2.6) * 7.3 + floor(rel / floorH) * 13.7 + seed * 31.0), 0.82)
+                          * step(abs(fract(u / 2.6) - 0.5) * 2.6, 0.95);
+                alb = mix(alb, lin(vec3(0.46, 0.48, 0.52)) * (0.55 + 0.9 * hash11(floor(u / 2.6) + seed)), car * step(0.58, fz));
+                alb = mix(alb, lin(vec3(0.60, 0.61, 0.62)), step(abs(fz - 1.55), 0.04) * step(0.58, fz));
+                alb = mix(alb, lin(vec3(0.62, 0.61, 0.58)), step(abs(fract(u / 4.0) - 0.5) * 4.0, 0.22));
             }
             if (ind == 3 && variant >= 5 && band < 0.5) alb = lin(vec3(0.58, 0.34, 0.26));
             ao = 0.9;
@@ -390,15 +409,17 @@ void main() {
     if (cov < 0.5) discard;
     if (uMarshPass > 0.5 && distance(vW.xy, uCam.xy) < uGrassR) discard;
     float c = texture(uClass, uv).r * 255.0;
+    if (uMarshPass > 0.5 && c > 3.5) discard;   // marsh never blankets west aprons/ballast (QA2 Semplice throat)
     // west classes: 4 asphalt, 5 concrete, 6 ballast, 7 parking (core/WestOverlay)
     float layer = uMarshPass > 0.5 ? 29.0 : (c > 1.5 && c < 2.5 ? 29.0 : (c > 3.5 && c < 4.5 ? 25.0 : (c > 4.5 && c < 5.5 ? 15.0 : (c > 6.5 ? 25.0 : (c > 2.5 ? 30.0 : 22.0)))));
     vec3 tint = uMarshPass > 0.5 ? vec3(0.62, 0.58, 0.40)
-        : (c > 3.5 && c < 4.5 ? vec3(0.80, 0.80, 0.82) : (c > 4.5 && c < 5.5 ? vec3(0.78, 0.77, 0.74)
-        : (c > 5.5 && c < 6.5 ? vec3(0.46, 0.45, 0.43) : (c > 6.5 ? vec3(0.84, 0.84, 0.86) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
+        : (c > 3.5 && c < 4.5 ? vec3(0.52, 0.52, 0.55) : (c > 4.5 && c < 5.5 ? vec3(0.58, 0.57, 0.54)
+        : (c > 5.5 && c < 6.5 ? vec3(0.30, 0.29, 0.27) : (c > 6.5 ? vec3(0.56, 0.56, 0.58) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
     vec4 a = texture(uAlb, vec3(vW.xy / 2.6, layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
+    if (c > 5.5 && c < 6.5) alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.88) * 0.72;   // ballast: crushed stone, not yellow gravel
     if (uMarshPass < 0.5 && c > 1.5 && c < 3.5 && vW.x < -1400.0)
-        alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.92, 1.02, 0.76), 0.5);   // west lawns: olive, not neon
+        alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.42, 0.62, 0.34), 0.80);   // west lawns: deep olive, not pale neon
     if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
     o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) : vec3(0.0)), vW), 1.0);
 }
@@ -634,6 +655,18 @@ vec3 paint(float s) {
     int i = int(floor(s * 10.0)) % 10;
     return lin(p[i] * (0.92 + 0.16 * hash11(s * 91.7)));
 }
+// west Venice canal fronts (QA2): pink/salmon/orange intonaco reads toy-like on the industrial
+// quarter -- weathered red / ochre / sienna instead, same seed so near/far agree
+vec3 paintWest(float s, float wx) {
+    if (wx > -1400.0) return paint(s);
+    int i = int(floor(s * 10.0)) % 10;
+    vec3 c = paint(s);
+    if (i == 2 || i == 9) c = lin(vec3(0.62, 0.34, 0.26) * (0.92 + 0.16 * hash11(s * 91.7)));       // pink -> weathered red
+    else if (i == 3) c = lin(vec3(0.72, 0.47, 0.30) * (0.92 + 0.16 * hash11(s * 91.7)));              // salmon -> ochre
+    else if (i == 7) c = lin(vec3(0.68, 0.44, 0.28) * (0.92 + 0.16 * hash11(s * 91.7)));              // orange hut -> desaturated sienna
+    else if (i == 5) c = lin(vec3(0.78, 0.75, 0.68) * (0.92 + 0.16 * hash11(s * 91.7)));              // white -> weathered cream
+    return c;
+}
 
 void main() {
     if (vW.z < uClipZ) discard;
@@ -745,8 +778,8 @@ void main() {
             float groundH = max(vS.x, 2.5), floorH = max(vS.y, 2.6);
             vec3 cladC = vec3(0.78, 0.79, 0.78);
             if (variant == 1) cladC = vec3(0.82, 0.76, 0.66); else if (variant == 2) cladC = vec3(0.62, 0.68, 0.62);
-            else if (variant == 3) cladC = vec3(0.58, 0.38, 0.31); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
-            else if (variant == 5) cladC = vec3(0.62, 0.36, 0.28); else if (variant == 6) cladC = vec3(0.85, 0.80, 0.72);
+            else if (variant == 3) cladC = vec3(0.54, 0.40, 0.34); else if (variant == 4) cladC = vec3(0.70, 0.74, 0.78);
+            else if (variant == 5) cladC = vec3(0.62, 0.36, 0.28); else if (variant == 6) cladC = vec3(0.76, 0.72, 0.66);
             vec3 base = lin(cladC * (0.92 + 0.14 * hash11(seed * 13.7)));
             float rib = 0.86 + 0.14 * sin(u * 22.4);                       // vertical cladding ribs, 28 cm pitch
             float seam = smoothstep(0.03, 0.0, abs(fract(rel / 1.2) - 0.5) * 1.2 - 0.57);
@@ -780,7 +813,7 @@ void main() {
                 // open parking deck: concrete slab edges, dark recessed levels, columns, guardrail lines
                 float fz = mod(rel, floorH);
                 float slab = step(fz, 0.58);
-                alb = mix(lin(vec3(0.30, 0.31, 0.33)) * (0.75 + 0.5 * fbm(vec2(u * 0.4, rel))), conc.rgb * 1.05, slab);
+                alb = mix(lin(vec3(0.22, 0.23, 0.25)) * (0.75 + 0.5 * fbm(vec2(u * 0.4, rel))), conc.rgb * 1.05, slab);
                 float col = step(abs(fract(u / 4.0) - 0.5) * 4.0, 0.22);
                 alb = mix(alb, conc.rgb, col * (1.0 - slab));
                 float rail = max(step(abs(fz - 1.05), 0.045), step(abs(fz - 1.55), 0.04));
@@ -788,7 +821,7 @@ void main() {
                 // parked-car silhouettes in the gloom
                 float car = step(0.62, fz) * step(fz, 1.85) * step(hash11(floor(u / 2.6) * 7.3 + floor(rel / floorH) * 13.7 + seed * 31.0), 0.82)
                           * step(abs(fract(u / 2.6) - 0.5) * 2.6, 0.95);
-                alb = mix(alb, lin(vec3(0.42, 0.44, 0.48)) * (0.55 + 0.9 * hash11(floor(u / 2.6) + seed)), car * (1.0 - slab));
+                alb = mix(alb, lin(vec3(0.50, 0.52, 0.56)) * (0.55 + 0.9 * hash11(floor(u / 2.6) + seed)), car * (1.0 - slab));
                 rough = slab > 0.5 ? 0.85 : 0.6; tn = tnI2;
                 if (rel < 0.35) alb = conc.rgb * 0.9;
             }
@@ -834,7 +867,7 @@ void main() {
         } else {
         float groundH = max(vS.x, 2.5), floorH = max(vS.y, 2.6);
         vec2 uv = vec2(u, z);
-        vec3 tint = paint(seed);
+        vec3 tint = paintWest(seed, vW.x);
         float lsel = hash11(seed * 5.77);
         float layer = matC == 0 ? floor(lsel * 6.0) : (matC == 1 ? 6.0 + floor(lsel * 5.0) : (matC == 2 ? 11.0 + floor(lsel * 4.0) : 15.0));
         vec4 m = matSample(uv / layerScale(layer), layer, tint, tn);
@@ -1040,7 +1073,7 @@ void main() {
             vec3 tn2; vec4 gr = matSample(q / 3.0, 30.0, vec3(1.0), tn2);
             float f = smoothstep(0.4, 0.6, fbm(q * 0.2));
             alb = mix(gr.rgb, g.rgb, f); rough = g.a;
-            if (q.x < -1400.0) alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.88, 1.0, 0.72), 0.65);  // west lawns: olive, not neon
+            if (q.x < -1400.0) alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.40, 0.60, 0.32), 0.85);  // west lawns: deep olive, not pale neon
         } else if (c > 2.5 && c < 3.5) {
             vec4 g = matSample(q / 3.0, 30.0, lin(q.x < -1400.0 ? vec3(0.80, 0.78, 0.68) : vec3(1.25, 1.12, 0.85)), tn); alb = g.rgb; rough = 0.9;
         } else if (c > 3.5) {
@@ -1063,7 +1096,7 @@ void main() {
                 alb *= 1.0 - 0.28 * smoothstep(0.6, 0.85, fbm(q * 0.07 + 9.0));   // tyre-polished stains
                 rough = 0.85;
             } else {
-                vec4 g = matSample(q / 3.0, 30.0, lin(vec3(0.46, 0.45, 0.43)), tn);
+                vec4 g = matSample(q / 3.0, 30.0, lin(vec3(0.34, 0.33, 0.31)), tn);
                 float stone = hash21(floor(q * 5.5));
                 alb = g.rgb * (0.55 + 0.75 * stone) * (0.8 + 0.4 * fbm(q * 0.2));
                 alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.8);          // crushed stone, not gravel-green

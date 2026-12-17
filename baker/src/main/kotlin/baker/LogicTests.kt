@@ -672,7 +672,7 @@ private fun Suite.define() {
         check(slabs.isEmpty()) { "${slabs.size} generic slabs still placed in the west zone: ${slabs.firstOrNull()}" }
         val lm = File(assets, "landmarks/landmarks.txt").readLines()
             .filter { it.startsWith("west_") }.map { it.trim().split(Regex("\\s+"))[0] }
-        check(lm.size == 10) { "expected 10 west hero chunks in landmarks.txt, found ${lm.size}: $lm" }
+        check(lm.size == 11) { "expected 11 west hero chunks in landmarks.txt, found ${lm.size}: $lm" }
         for (name in lm) {
             val mesh = File(assets, "landmarks/$name.mesh"); val lod = File(assets, "landmarks/${name}_lod.mesh")
             check(mesh.exists() && mesh.length() > 10000) { "$name.mesh missing or tiny" }

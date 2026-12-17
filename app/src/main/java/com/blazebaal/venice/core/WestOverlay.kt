@@ -59,7 +59,7 @@ object WestOverlay {
         floatArrayOf(-2355f, 892f, -10f, 62f, 16f),   // Tronchetto south surface lot
         floatArrayOf(-2595f, 795f, 12f, 42f, 16f),    // Tronchetto south-west arm lot
         floatArrayOf(-2165f, 888f, -30f, 34f, 16f),   // Tronchetto east lot
-        floatArrayOf(-2610f, 935f, 55f, 37f, 16f),    // Tronchetto west lot
+        floatArrayOf(-2610f, 935f, 55f, 95f, 18f),    // Tronchetto west lot, full length incl. south blocks
         floatArrayOf(-2455f, 1030f, -25f, 40f, 13f),  // Tronchetto north apron rows
         floatArrayOf(-2239f, 952f, -31f, 78f, 32f),   // Tronchetto garage (also a landmarks.txt exclusion)
         floatArrayOf(-2635f, 1005f, 103f, 24f, 16f),  // Tronchetto west-quay container stack
@@ -93,13 +93,14 @@ object WestOverlay {
     /** the Santa Lucia throat fan the hero chunk builds (ballast, 11 tracks, portals, trains):
      *  the overlay's ground-level OSM rails/sleepers/catenary would duplicate it and poke through */
     fun inThroat(x: Float, y: Float): Boolean {
-        val a = Math.toRadians(-17.9); val c = cos(a).toFloat(); val sn = sin(a).toFloat()
-        val dx = x + 1670f; val dy = y - 980f
-        return abs(dx * c + dy * sn) <= 210f && abs(-dx * sn + dy * c) <= 48f
+        val a = Math.toRadians(-39.0); val c = cos(a).toFloat(); val sn = sin(a).toFloat()
+        val dx = x + 1641f; val dy = y - 929f
+        return abs(dx * c + dy * sn) <= 215f && abs(-dx * sn + dy * c) <= 48f
     }
     private fun tileInWest(t: TileData) =
         inWest(t.ox + 128f, t.oy + 128f) || inWest(t.ox, t.oy) || inWest(t.ox + 256f, t.oy) ||
-        inWest(t.ox, t.oy + 256f) || inWest(t.ox + 256f, t.oy + 256f)
+        inWest(t.ox, t.oy + 256f) || inWest(t.ox + 256f, t.oy + 256f) ||
+        inThroat(t.ox + 128f, t.oy + 128f) || inThroat(t.ox, t.oy) || inThroat(t.ox + 256f, t.oy + 256f)
 
     // ------------------------------------------------------------------ packed data
     private class Rec(val kind: Int, val width: Float, val xy: FloatArray) {
@@ -147,6 +148,9 @@ object WestOverlay {
             i += 4
         }
         if (best == 9) return B_HISTORIC                       // a church in the zone (Sant'Andrea, Nome di Gesu)
+        // Autorimessa Comunale and its P.le Roma annexes: one parking-deck identity. The annex
+        // slabs classified B_SLAB read zebra-black / salmon next to the deck (QA2).
+        if (cx in -1900f..-1600f && cy in 380f..700f && area >= 240f) return B_DECK
         if (best != 0 && (best != B_SLAB || area >= 500f)) return best
         return if (inPoly(ZONE_A, cx, cy)) {
             when { area >= 450f -> B_WAREHOUSE; area >= 40f -> B_WAREHOUSE; else -> B_HISTORIC }
@@ -206,6 +210,29 @@ object WestOverlay {
                 1 -> stroke(l, CLS_BALLAST, true)
             }
         }
+        // hand fills over (win over OSM polys) under the hero aprons: P.le Roma coach/car aprons are asphalt, not pale
+        // concrete; Tronchetto/cruise lots are parking; the throat fan is ballast (QA2)
+        val rects = arrayOf(
+            floatArrayOf(-1880f, 611f, 0f, 48f, 30f, CLS_ASPHALT.toFloat()),     // P.le Roma coach apron
+            floatArrayOf(-1888f, 545f, 8f, 54f, 18f, CLS_PARKING.toFloat()),
+            floatArrayOf(-1888f, 700f, 82f, 36f, 15f, CLS_PARKING.toFloat()),
+            floatArrayOf(-1965f, 610f, 80f, 32f, 15f, CLS_PARKING.toFloat()),
+            floatArrayOf(-2610f, 935f, 55f, 95f, 20f, CLS_PARKING.toFloat()),    // Tronchetto west lot, full length
+            floatArrayOf(-2355f, 892f, -10f, 66f, 18f, CLS_PARKING.toFloat()),
+            floatArrayOf(-2595f, 795f, 12f, 46f, 18f, CLS_PARKING.toFloat()),
+            floatArrayOf(-2305f, 380f, 56f, 58f, 18f, CLS_PARKING.toFloat()),
+            floatArrayOf(-2185f, 605f, 56f, 48f, 18f, CLS_PARKING.toFloat()),
+            floatArrayOf(-1655f, 915f, -39f, 210f, 72f, CLS_BALLAST.toFloat()))   // Santa Lucia throat fan
+        for (r in rects) {
+            val a = Math.toRadians(r[2].toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+            for (j in 0 until MASK_N) for (i in 0 until MASK_N) {
+                val k = cell(i, j); val c = cls[k].toInt()
+                if (c == 3 || ((hard[k].toInt() and 0xff) < 100 && r[5].toInt() != CLS_BALLAST)) continue
+                val x = t.ox + i - 0.5f; val y = t.oy + j - 0.5f
+                val dx = x - r[0]; val dy = y - r[1]
+                if (abs(dx * ca + dy * sa) <= r[3] && abs(-dx * sa + dy * ca) <= r[4]) cls[k] = r[5].toInt().toByte()
+            }
+        }
     }
 
     // ------------------------------------------------------------------ ribbons and props in a tile
@@ -243,7 +270,8 @@ object WestOverlay {
         val c = CAR_COLS[(rnd(seed, 1) * CAR_COLS.size).toInt().coerceAtMost(CAR_COLS.size - 1)]
         g.color(0.05f, 0.05f, 0.05f, 0f); g.box(x, y, Z.GROUND + 0.06f, 2.2f, 0.95f, 0.06f, rot)          // shadow / tyres
         g.color(c[0], c[1], c[2], 0.55f); g.box(x, y, Z.GROUND + 0.42f, 2.15f, 0.88f, 0.30f, rot)          // body
-        g.color(0.025f, 0.04f, 0.06f, 0.7f); g.box(x - cos(rot) * 0.15f, y - sin(rot) * 0.15f, Z.GROUND + 0.92f, 1.05f, 0.78f, 0.24f, rot) // glasshouse
+        g.color(0.006f, 0.014f, 0.026f, 0.85f); g.box(x - cos(rot) * 0.15f, y - sin(rot) * 0.15f, Z.GROUND + 0.92f, 1.05f, 0.78f, 0.24f, rot) // glasshouse
+        g.color(c[0], c[1], c[2], 0.55f); g.box(x - cos(rot) * 0.20f, y - sin(rot) * 0.20f, Z.GROUND + 1.18f, 0.95f, 0.74f, 0.045f, rot) // roof panel: cabin reads
     }
     private fun bus(g: MeshBuilder, x: Float, y: Float, rot: Float, seed: Int) {
         val cols = arrayOf(floatArrayOf(0.48f,0.48f,0.47f), floatArrayOf(0.020f,0.055f,0.16f),
@@ -251,8 +279,15 @@ object WestOverlay {
         val c = cols[(rnd(seed, 2) * cols.size).toInt().coerceAtMost(cols.size - 1)]
         g.color(0.05f, 0.05f, 0.05f, 0f); g.box(x, y, Z.GROUND + 0.10f, 5.6f, 1.32f, 0.10f, rot)
         g.color(c[0], c[1], c[2], 0.35f); g.box(x, y, Z.GROUND + 1.45f, 5.5f, 1.27f, 1.25f, rot)
-        g.color(0.08f, 0.12f, 0.16f, 0.8f); g.box(x, y, Z.GROUND + 2.05f, 5.52f, 1.29f, 0.42f, rot)        // window band
-        g.color(0.55f, 0.55f, 0.53f, 0.2f); g.box(x, y, Z.GROUND + 2.78f, 5.3f, 1.18f, 0.09f, rot)         // roof
+        g.color(0.006f, 0.014f, 0.026f, 0.85f); g.box(x, y, Z.GROUND + 2.05f, 5.52f, 1.29f, 0.42f, rot)   // window band
+        g.color(c[0], c[1], c[2], 0.35f)                                                                     // window pillars
+        for (dx in floatArrayOf(-4.4f, -2.9f, -1.45f, 0f, 1.45f, 2.9f, 4.4f)) for (sy in intArrayOf(-1, 1))
+            g.box(x + cos(rot) * dx - sin(rot) * sy * 1.31f, y + sin(rot) * dx + cos(rot) * sy * 1.31f, Z.GROUND + 2.05f, 0.11f, 0.035f, 0.44f, rot)
+        g.color(0.030f, 0.030f, 0.032f, 0.2f); g.box(x, y, Z.GROUND + 0.42f, 5.42f, 1.30f, 0.30f, rot)    // skirt
+        g.color(0.012f, 0.012f, 0.014f, 0.1f)                                                                // wheels
+        for (sx in floatArrayOf(-3.9f, 3.9f)) for (sy in intArrayOf(-1, 1))
+            g.box(x + cos(rot) * sx - sin(rot) * sy * 1.30f, y + sin(rot) * sx + cos(rot) * sy * 1.30f, Z.GROUND + 0.50f, 0.52f, 0.16f, 0.50f, rot)
+        g.color(0.42f, 0.42f, 0.40f, 0.2f); g.box(x, y, Z.GROUND + 2.78f, 5.3f, 1.18f, 0.09f, rot)         // weathered roof
     }
 
     /**
@@ -403,48 +438,8 @@ object WestOverlay {
                 gx += 55f
             }
         }
-        // ---- containers on the port aprons (hand clusters from the satellite refs)
-        // stack yards only, clear of the parking rows (QA round 1 / Bhoom: no container
-        // line crossing parking); the hero chunks own the other yards (HERO_LOTS)
-        val clusters = arrayOf(
-            floatArrayOf(-2560f, 205f, 0.98f), floatArrayOf(-2700f, 760f, 0.21f))
-        // weathered freight colours, dark enough not to read pastel in linear light
-        val contCols = arrayOf(floatArrayOf(0.13f,0.035f,0.022f), floatArrayOf(0.025f,0.060f,0.13f),
-                               floatArrayOf(0.030f,0.095f,0.055f), floatArrayOf(0.16f,0.085f,0.028f), floatArrayOf(0.11f,0.12f,0.13f))
-        for ((ci, cl) in clusters.withIndex()) {
-            if (cl[0] < ox - 60 || cl[0] > ox + 316 || cl[1] < oy - 60 || cl[1] > oy + 316) continue
-            for (r in 0 until 3) for (k in 0 until 5) {
-                val seed = ci * 100 + r * 17 + k * 31
-                if (rnd(seed, 1) < 0.12f) continue
-                val wx = cl[0] + cos(cl[2]) * (k - 2) * 13f - sin(cl[2]) * r * 3.2f
-                val wy = cl[1] + sin(cl[2]) * (k - 2) * 13f + cos(cl[2]) * r * 3.2f
-                val lx = wx - ox; val ly = wy - oy
-                if (lx !in 4f..252f || ly !in 4f..252f || occupied(lx, ly) || t.solidAt(lx, ly) < 0.6f || clsAt(lx, ly) == CLS_PARKING || inHeroLot(wx, wy)) continue
-                val stack = 1 + (rnd(seed, 2) * 2.4f).toInt()
-                // contact shadow / grime plinth so the stack sits on the apron, not floats over it
-                gen.color(0.035f, 0.035f, 0.035f, 0f)
-                gen.box(lx, ly, Z.GROUND + 0.035f, 6.35f, 1.48f, 0.035f, cl[2])
-                for (s2 in 0 until stack) {
-                    val c = contCols[(rnd(seed + s2, 3) * contCols.size).toInt().coerceAtMost(contCols.size - 1)]
-                    val cz = Z.GROUND + 1.3f + s2 * 2.6f
-                    gen.color(c[0], c[1], c[2], 0.12f)
-                    gen.box(lx, ly, cz, 6.05f, 1.22f, 1.3f, cl[2])
-                    // corrugated sides + darker roof skin + corner posts
-                    gen.color(c[0] * 0.62f, c[1] * 0.62f, c[2] * 0.62f, 0.1f)
-                    for (k in -5..5) for (sy in intArrayOf(-1, 1)) {
-                        val rx = lx + cos(cl[2]) * k * 1.05f - sin(cl[2]) * sy * 1.24f
-                        val ry = ly + sin(cl[2]) * k * 1.05f + cos(cl[2]) * sy * 1.24f
-                        gen.box(rx, ry, cz, 0.09f, 0.03f, 1.22f, cl[2])
-                    }
-                    gen.box(lx, ly, cz + 1.31f, 6.0f, 1.18f, 0.035f, cl[2])
-                    for (sx in intArrayOf(-1, 1)) for (sy in intArrayOf(-1, 1)) {
-                        val rx = lx + cos(cl[2]) * sx * 6.02f - sin(cl[2]) * sy * 1.20f
-                        val ry = ly + sin(cl[2]) * sx * 6.02f + cos(cl[2]) * sy * 1.20f
-                        gen.box(rx, ry, cz, 0.07f, 0.07f, 1.3f, cl[2])
-                    }
-                }
-            }
-        }
+        // containers: hero chunks own the aligned stack yards on the aprons; the overlay's old
+        // hand clusters sat in parking rows / road forks and are removed (QA2)
         // ---- quay trees: Tronchetto south front and the Piazzale Roma planters
         val treeLines = arrayOf(
             floatArrayOf(-2820f, 560f, -2380f, 350f), floatArrayOf(-2380f, 350f, -2050f, 480f),

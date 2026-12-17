@@ -27,11 +27,12 @@ west_liberta_2 -2580 1630 0
 west_liberta_3 -2980 1960 0
 west_liberta_4 -3450 2330 0
 west_liberta_5 -4000 2780 0
+west_liberta_6 -4450 3200 0
 west_tronchetto -2320 900 0
 z_west_garage -2239 952 -31 75 32
 west_ple_roma -1820 680 0
 west_rail_throat -1680 1000 0
-z_west_throat -1680 1000 -18 175 46
+z_west_throat -1641 929 -39 195 46
 west_cruise -2150 380 0
 # OSM building=roof canopy on the Canal Grande bank south of the Questura, meshed as a 10 m solid
 # slab bridging over the water: suppress it (quay stays)

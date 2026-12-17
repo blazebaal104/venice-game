@@ -171,7 +171,7 @@ class W:
     def steel(self): self.col(0.20, 0.22, 0.24, 0.55)
     def steel_dark(self): self.col(0.07, 0.08, 0.09, 0.5)
     def white(self): self.col(0.62, 0.62, 0.60, 0.1)
-    def glass(self): self.col(0.012, 0.025, 0.040, 0.85)
+    def glass(self): self.col(0.006, 0.014, 0.026, 0.85)   # near-black blue: cabin reads against every body colour
     def P(self, x, y, z): return (x - self.ox, y - self.oy, z)
     def quad(self, a, b, c, d): self.m.quad(self.P(*a), self.P(*b), self.P(*c), self.P(*d))
     def tri(self, a, b, c): self.m.tri(self.P(*a), self.P(*b), self.P(*c))
@@ -254,17 +254,18 @@ class W:
                 self.box(p[0] + n[0] * off, p[1] + n[1] * off, zz + 0.33, 0.05, 0.05, 0.33, math.atan2(t[1], t[0]))
                 s += 12.0
     def pier_pair(self, p, t, n, spread, ztop, r=1.05, block=True, clearance=None):
+        r += 0.38   # QA2: piers must read from a boat on both decks, not hairlines in the water
         for side in (-1, 1):
             x, y = p[0] + n[0] * spread * side, p[1] + n[1] * spread * side
-            self.concrete(); self.cyl(x, y, -1.8, ztop - 0.9, r, 10)
+            self.col(0.36, 0.36, 0.34, 0.05); self.cyl(x, y, -1.8, ztop - 0.9, r, 10)
             self.col(0.10, 0.13, 0.10, 0.1); self.cyl(x, y, -0.35, 0.55, r + 0.04, 10)  # algae waterline band
-            self.concrete_dark()
-            self.box(x, y, -0.15, r + 0.45, r + 0.45, 0.45, math.atan2(t[1], t[0]))  # pile cap, mostly submerged
+            self.col(0.24, 0.24, 0.23, 0.05)
+            self.box(x, y, 0.30, r + 0.55, r + 0.55, 0.55, math.atan2(t[1], t[0]))  # pile cap clear of the water
         # crossbeam under deck, bearing on the pier heads
-        self.concrete()
+        self.col(0.33, 0.33, 0.31, 0.05)
         a = (p[0] - n[0] * (spread + 1.2), p[1] - n[1] * (spread + 1.2), ztop - 0.75)
         b = (p[0] + n[0] * (spread + 1.2), p[1] + n[1] * (spread + 1.2), ztop - 0.75)
-        self.beam(a, b, 1.5, 1.5)
+        self.beam(a, b, 1.9, 1.7)
         if block and VMAP.solid(p[0], p[1]) < 0.3:
             BLOCKS.append((p[0], p[1], math.degrees(math.atan2(t[1], t[0])), 1.6, spread + r + 0.4, clearance if clearance is not None else ztop - 1.5))
     def write(self):
@@ -304,8 +305,8 @@ def car(w, x, y, rot, z=G, colour=None, van=False):
         w.glass(); w.box(x + math.cos(rot) * L * 0.34, y + math.sin(rot) * L * 0.34, z + 1.02, 0.35, Wd * 0.44, 0.34, rot)
     else:
         w.glass(); w.box(x - math.cos(rot) * 0.18, y - math.sin(rot) * 0.18, z + 0.98, L * 0.27, Wd * 0.44, 0.26, rot)  # glasshouse
-        if not w.lod:
-            w.col(*c, gloss=0.55); w.box(x - math.cos(rot) * 0.22, y - math.sin(rot) * 0.22, z + 1.26, L * 0.24, Wd * 0.42, 0.045, rot)  # roof
+        if not w.lod:   # roof panel; in Semplice the dark glasshouse top itself reads as the cabin
+            w.col(*c, gloss=0.55); w.box(x - math.cos(rot) * 0.22, y - math.sin(rot) * 0.22, z + 1.26, L * 0.24, Wd * 0.42, 0.045, rot)
     if not w.lod:
         w.col(0.015, 0.015, 0.017, 0.1)
         for sy in (-1, 1):  # wheel/trim strips (one box a side: denser rows, same vertex budget)
@@ -321,16 +322,25 @@ def coach(w, x, y, rot, z=G, colour=None):
         gx = x - math.sin(rot) * sy * (Wd / 2 + 0.02); gy = y + math.cos(rot) * sy * (Wd / 2 + 0.02)
         w.box(gx, gy, z + 2.35, L * 0.44, 0.03, 0.55, rot)
     w.box(x + math.cos(rot) * (L / 2 + 0.02), y + math.sin(rot) * (L / 2 + 0.02), z + 2.15, 0.03, Wd * 0.44, 0.75, rot)
-    w.col(0.55, 0.55, 0.53, 0.3); w.box(x, y, z + H + 0.30, L * 0.46, Wd * 0.46, 0.07, rot)  # roof / AC pod
-    if not w.lod:
-        w.col(0.015, 0.015, 0.017, 0.1)
-        for sx in (-0.36, 0.36):
-            for sy in (-1, 1):
-                wx = x + math.cos(rot) * sx * L - math.sin(rot) * sy * Wd * 0.5
-                wy = y + math.sin(rot) * sx * L + math.cos(rot) * sy * Wd * 0.5
-                w.box(wx, wy, z + 0.48, 0.48, 0.14, 0.48, rot)
+    w.col(0.42, 0.42, 0.40, 0.3); w.box(x, y, z + H + 0.30, L * 0.46, Wd * 0.46, 0.07, rot)  # roof / AC pod, weathered not white
+    w.col(0.030, 0.030, 0.032, 0.2); w.box(x, y, z + 0.42, L * 0.49, Wd * 0.51, 0.30, rot)      # dark skirt / wheel-arch band
+    # window pillars + destination box: the glass band reads as windows, not a slab stripe
+    w.col(*c, gloss=0.6)
+    for dx in ((-4.8, -1.6, 1.6, 4.8) if w.lod else (-4.8, -3.2, -1.6, 0.0, 1.6, 3.2, 4.8)):
+        for sy in (-1, 1):
+            gx = x + math.cos(rot) * dx - math.sin(rot) * sy * (Wd / 2 + 0.045)
+            gy = y + math.sin(rot) * dx + math.cos(rot) * sy * (Wd / 2 + 0.045)
+            w.box(gx, gy, z + 2.35, 0.11, 0.035, 0.57, rot)
+    w.col(0.40, 0.26, 0.03, 0.4)
+    w.box(x + math.cos(rot) * (L / 2 + 0.05), y + math.sin(rot) * (L / 2 + 0.05), z + 3.02, 0.04, Wd * 0.34, 0.17, rot)
+    w.col(0.012, 0.012, 0.014, 0.1)
+    for sx in (-0.36, 0.36):
+        for sy in (-1, 1):
+            wx = x + math.cos(rot) * sx * L - math.sin(rot) * sy * Wd * 0.51
+            wy = y + math.sin(rot) * sx * L + math.cos(rot) * sy * Wd * 0.51
+            w.box(wx, wy, z + 0.50, 0.52, 0.16, 0.50, rot)   # wheels, both modes
 
-CONT_COLOURS = [(0.13,0.035,0.022),(0.025,0.060,0.13),(0.030,0.095,0.055),(0.16,0.085,0.028),(0.11,0.12,0.13),(0.10,0.032,0.065)]
+CONT_COLOURS = [(0.105,0.045,0.032),(0.038,0.058,0.095),(0.045,0.085,0.058),(0.125,0.082,0.042),(0.105,0.11,0.115),(0.085,0.062,0.048)]  # weathered freight, no pink/pastel
 def container(w, x, y, rot, z=G, colour=None, levels=1):
     c = colour or w.rng.choice(CONT_COLOURS)
     # contact shadow / grime plinth: the stack sits on the apron instead of floating over it
@@ -399,14 +409,12 @@ def fence(w, pts, z=G, h=2.2):
         if VMAP.solid(*a) < 0.55 or VMAP.solid(*b) < 0.55 or VMAP.solid(*mid) < 0.55: continue
         if VMAP.in_building(*mid): continue
         kept.append((a, b))
-        w.col(0.16, 0.18, 0.19, 0.4)   # mesh panel, dark enough not to read as a pale outline
-        w.quad((a[0], a[1], z + 0.25), (b[0], b[1], z + 0.25), (b[0], b[1], z + h), (a[0], a[1], z + h))
-        w.quad((b[0], b[1], z + 0.25), (a[0], a[1], z + 0.25), (a[0], a[1], z + h), (b[0], b[1], z + h))
+        # open mesh fence: rails only (a solid panel read as a wall across P.le Roma, QA2)
         w.steel_dark(); w.beam((a[0], a[1], z + h), (b[0], b[1], z + h), 0.06, 0.06)
+        w.beam((a[0], a[1], z + h * 0.55), (b[0], b[1], z + h * 0.55), 0.04, 0.04)
         w.beam((a[0], a[1], z + 0.28), (b[0], b[1], z + 0.28), 0.05, 0.05)
-    if not w.lod:
-        w.steel_dark()
-        for a, b in kept: w.cyl(a[0], a[1], z, z + h + 0.15, 0.05, 5)
+    w.steel_dark()
+    for a, b in kept: w.cyl(a[0], a[1], z, z + h + 0.15, 0.05, 5)
 
 
 def shelter(w, x, y, rot, z=G, length=9.0):
@@ -449,7 +457,7 @@ def train(w, pts, s0, cars=4, z=7.0):
             w.beam(a, top, 0.07, 0.07); w.beam(b, top, 0.07, 0.07)
             w.box(p[0], p[1], z + 5.68, 0.06, 0.95, 0.05, rot)
 
-def container_stack(w, cx, cy, rot, cols, rows, z=G, fill=0.92):
+def container_stack(w, cx, cy, rot, cols, rows, z=G, fill=0.92, avoid=()):
     """a port container yard: aligned stacks in a grid, only where the whole box is on land
     and outside buildings (QA/Bhoom: stacks in the port yard, never a line crossing parking)"""
     c, s = math.cos(rot), math.sin(rot); placed = 0
@@ -462,6 +470,10 @@ def container_stack(w, cx, cy, rot, cols, rows, z=G, fill=0.92):
             for dx, dy in ((-5.5, -1.1), (5.5, -1.1), (-5.5, 1.1), (5.5, 1.1), (0, 0)):
                 px, py = x + dx * c - dy * s, y + dx * s + dy * c
                 if VMAP.solid(px, py) < 0.6 or VMAP.in_building(px, py): ok = False; break
+                for (ax, ay, arot, ahl, ahw) in avoid:   # never in a parking lot or on a road fork
+                    ac, asn = math.cos(arot), math.sin(arot)
+                    if abs((px - ax) * ac + (py - ay) * asn) <= ahl and abs(-(px - ax) * asn + (py - ay) * ac) <= ahw: ok = False; break
+                if not ok: break
             if not ok: continue
             container(w, x, y, rot, z, levels=1 + (w.rng.random() < 0.55) + (w.rng.random() < 0.22)); placed += 1
     return placed
@@ -491,7 +503,7 @@ def moored_boat(w, x, y, rot, colour=(0.42, 0.42, 0.40), cabin=True):
 def car_rows(w, cx, cy, rot, rows, per_row, z=G, row_gap=6.2, car_gap=2.65, fill=0.94, validate=True, vans=0.06):
     """parked rows: cars nose-in perpendicular to the row axis; skipped where not on land / inside a building.
     Semplice (LOD chunks) caps the fill so denser rows stay inside the vertex budget."""
-    if w.lod: fill = min(fill, 0.86)
+    if w.lod: fill = min(fill, 0.78)   # Semplice vertex budget (QA2 rows are denser)
     c, s = math.cos(rot), math.sin(rot); placed = 0
     for r in range(rows):
         oy = (r - (rows - 1) / 2) * row_gap
@@ -499,7 +511,9 @@ def car_rows(w, cx, cy, rot, rows, per_row, z=G, row_gap=6.2, car_gap=2.65, fill
             ox = (k - (per_row - 1) / 2) * car_gap
             if w.rng.random() > fill: continue
             x = cx + ox * c - oy * s; y = cy + ox * s + oy * c
-            if validate and (VMAP.solid(x, y) < 0.55 or VMAP.in_building(x, y)): continue
+            if validate == 'land':
+                if VMAP.solid(x, y) < 0.55: continue
+            elif validate and (VMAP.solid(x, y) < 0.55 or VMAP.in_building(x, y)): continue
             facing = rot + math.pi / 2 + (math.pi if (r % 2 and w.rng.random() < 0.7) else 0) + w.rng.uniform(-0.03, 0.03)
             car(w, x, y, facing, z, van=w.rng.random() < vans); placed += 1
     return placed
@@ -553,14 +567,14 @@ def catenary_portal(w, p, t, n, half_w, z):
 
 def track(w, pts, z, zfn=None, sleepers=True):
     """ballast bed + twin rails (+ sleeper bands) along a line; z = rail-top base height fn"""
-    w.col(0.052, 0.047, 0.042, 0.0)  # ballast brown-grey (linear)
+    w.col(0.034, 0.031, 0.028, 0.0)  # ballast brown-grey (linear), dark in both modes (QA2 pale throat)
     w.strip(pts, 0, 4.6, z, zfn, step=16.0)
-    if sleepers and not w.lod:
-        w.col(0.11, 0.09, 0.075, 0.0)
+    if sleepers:
+        w.col(0.085, 0.070, 0.058, 0.0)
         L = plen(pts); s = 0.0
         while s < L:
             p, t, n = at_s(pts, s); zz = zfn(s) if zfn else z
-            w.box(p[0], p[1], zz + 0.03, 0.16, 1.35, 0.035, math.atan2(t[1], t[0])); s += 5.6
+            w.box(p[0], p[1], zz + 0.03, 0.20, 1.35, 0.035, math.atan2(t[1], t[0])); s += 16.8 if w.lod else 5.6
     w.col(0.38, 0.40, 0.42, 0.85)  # shiny rail heads
     for off in (-0.72, 0.72):
         w.strip(pts, off, 0.09, z + 0.14, (lambda s: zfn(s) + 0.14) if zfn else None, step=16.0)
@@ -579,7 +593,7 @@ def liberta_chunk(name, origin, s0, s1):
         # rail deck: ballasted slab 11.5 m, two tracks
         w.deck(rail, 11.5, 0, 1.7, top_mat=lambda: w.col(0.055, 0.050, 0.045, 0.0), zfn=lz, step=16.0)
         for off in (-2.7, 2.7):
-            track(w, offset(rail, off), 0, zfn=lambda s: lz(s) + 0.06, sleepers=not lod)
+            track(w, offset(rail, off), 0, zfn=lambda s: lz(s) + 0.06, sleepers=True)
         # markings + guardrails
         w.white()
         for off in (-9.2, 9.2): w.strip(road, off, 0.18, 0, zfn=lambda s: rz(s) + 0.03, step=16.0)
@@ -781,25 +795,44 @@ def tronchetto():
             w.white()
             sx_, sy_ = GP(-0.55, sy * 27.22); w.box(sx_, sy_, topz - 1.4, 0.34, 0.08, 1.55, grot)
             sx_, sy_ = GP(0.25, sy * 27.22); w.box(sx_, sy_, topz - 0.75, 0.85, 0.08, 0.62, grot)
-        # solar canopy over the top deck: continuous tilted tables aligned with the garage
-        # (rectangular, muted blue-grey; not separated dark diamonds), cars parked between rows
-        for ly in (-18, -6, 6, 18):
-            for lx in range(-62, 63, 13):
+        # solar canopy over the top deck: narrow tilted strips BETWEEN full car rows across the
+        # whole roof (N/middle/S thirds all parked), desaturated grey-blue with frame rails --
+        # not solid blue slabs covering the cars (QA2)
+        for ly in (-21, -9, 3, 15):
+            for lx in range(-63, 64, 14):
                 px, py = GP(lx, ly)
-                for dx, dy in ((-5.6, -1.9), (5.6, -1.9), (-5.6, 1.9), (5.6, 1.9)):
+                for dx, dy in ((-6.4, -1.15), (6.4, -1.15), (-6.4, 1.15), (6.4, 1.15)):
                     qx, qy = GP(lx + dx, ly + dy)
-                    w.steel_dark(); w.cyl(qx, qy, topz + 0.35, topz + (2.35 if dy < 0 else 3.05), 0.08, 5)
-                def SP(dx, dy, dz):
+                    w.steel_dark(); w.cyl(qx, qy, topz + 0.35, topz + (2.15 if dy < 0 else 2.75), 0.08, 5)
+                def SP(dx, dy, dz, lx=lx, ly=ly):
                     qx, qy = GP(lx + dx, ly + dy); return (qx, qy, topz + dz)
-                w.col(0.014, 0.024, 0.042, 0.45)
-                w.quad(SP(-6.2, -2.3, 2.42), SP(6.2, -2.3, 2.42), SP(6.2, 2.3, 3.12), SP(-6.2, 2.3, 3.12))
-                w.quad(SP(6.2, -2.3, 2.42), SP(-6.2, -2.3, 2.42), SP(-6.2, 2.3, 3.12), SP(6.2, 2.3, 3.12))
-        # rooftop cars, full rows between the solar tables (Semplice fill capped)
-        for ly in (-23, -12, 0, 12, 23):
-            for lx in range(-66, 67, 3):
-                if w.rng.random() > (0.86 if lod else 0.95): continue
-                px, py = GP(lx + w.rng.uniform(-0.3, 0.3), ly)
-                car(w, px, py, grot + math.pi / 2 + (math.pi if ly > 0 else 0), topz + 0.36)
+                w.col(0.038, 0.048, 0.058, 0.45)   # desaturated blue-grey panels
+                w.quad(SP(-6.8, -1.45, 2.22), SP(6.8, -1.45, 2.22), SP(6.8, 1.45, 2.82), SP(-6.8, 1.45, 2.82))
+                w.quad(SP(6.8, -1.45, 2.22), SP(-6.8, -1.45, 2.22), SP(-6.8, 1.45, 2.82), SP(6.8, 1.45, 2.82))
+                w.col(0.16, 0.17, 0.18, 0.4)       # frame rails along both long edges + centre seam
+                for dy, dz in ((-1.45, 2.20), (0.0, 2.52), (1.45, 2.84)):
+                    a = SP(-6.8, dy, dz); b = SP(6.8, dy, dz); w.beam(a, b, 0.10, 0.08)
+        # rooftop cars: full rows in every third of the deck, between the canopy strips
+        for ly in (-24.5, -15, -3, 9, 21, 24.5):
+            lx = -66.0
+            while lx <= 66.0:
+                if w.rng.random() <= (0.80 if lod else 0.96):
+                    px, py = GP(lx + w.rng.uniform(-0.25, 0.25), ly)
+                    car(w, px, py, grot + math.pi / 2 + (math.pi if ly > 0 else 0), topz + 0.36)
+                lx += 2.7
+        # interior car silhouettes on every open deck level, noses to both facades (QA2 P2):
+        # muted dark bodies with a glass band, seen through the open sides over the upstand
+        for lv in range(levels):
+            z = G + lv * lh + 0.36
+            for ly in (-22.5, 22.5):
+                lx = -64.0
+                while lx <= 64.0:
+                    if w.rng.random() <= (0.50 if lod else 0.82):
+                        px, py = GP(lx, ly)
+                        c = w.rng.choice([(0.20,0.20,0.20),(0.10,0.10,0.11),(0.28,0.28,0.27),(0.05,0.05,0.06),(0.09,0.06,0.05)])
+                        w.col(*c, gloss=0.3); w.box(px, py, z + 0.48, 2.15, 0.91, 0.30, grot + math.pi / 2)
+                        w.glass(); w.box(px, py, z + 0.98, 1.16, 0.80, 0.26, grot + math.pi / 2)
+                    lx += 8.1 if lod else 4.05
         # cylindrical helical ramp at the west end
         rx, ry = GP(-86, 0); R = 15.0
         w.concrete_dark(); w.cyl(rx, ry, G, topz + 1.2, 3.2, 14)
@@ -830,17 +863,62 @@ def tronchetto():
         car_rows(w, -2355, 892, math.radians(-10), 4, 44, fill=0.95)
         car_rows(w, -2595, 795, math.radians(12), 4, 30, fill=0.95)
         car_rows(w, -2165, 888, math.radians(-30), 4, 24, fill=0.94)
-        car_rows(w, -2610, 935, math.radians(55), 4, 26, fill=0.94)
+        car_rows(w, -2610, 935, math.radians(55), 4, 26, fill=0.94, validate='land')
+        # west lot south half (QA2: it stood empty): two more row blocks down the lot axis,
+        # clear of the container yard at its south-west corner
+        if not lod:
+            parking_bays(w, -2662, 862, math.radians(55), 4, 24)
+            parking_bays(w, -2628, 898, math.radians(55), 4, 24)
+        car_rows(w, -2662, 862, math.radians(55), 4, 24, fill=0.94, validate='land')
+        car_rows(w, -2628, 898, math.radians(55), 4, 24, fill=0.94, validate='land')
+        car_rows(w, -2572, 975, math.radians(55), 4, 24, fill=0.93, validate='land')
+        car_rows(w, -2695, 845, math.radians(55), 4, 22, fill=0.94, validate='land')
+        car_rows(w, -2640, 828, math.radians(55), 4, 22, fill=0.94, validate='land')
         car_rows(w, -2455, 1030, math.radians(-25), 3, 28, fill=0.92)
         for (mx, my) in [(-2450, 895), (-2320, 885), (-2200, 870), (-2560, 990), (-2420, 1020), (-2620, 820)]:
             if VMAP.solid(mx, my) > 0.55 and not VMAP.in_building(mx, my): mast(w, mx, my, h=16)
         fence(w, [(-2620, 880), (-2500, 876), (-2380, 873), (-2260, 876)])
-        # container stack yard on the west quay (no portal crane at Tronchetto, QA round 1)
-        container_stack(w, -2635, 1005, math.radians(103), 3, 7)
-        container_stack(w, -2565, 1060, math.radians(103), 2, 6)
+        # container stack yard on the west quay (no portal crane at Tronchetto, QA round 1):
+        # aligned stacks on the apron edge, kept fully out of the west/south parking lots
+        lot_avoid = [(-2610, 935, math.radians(55), 42, 18), (-2662, 862, math.radians(55), 40, 18),
+                     (-2628, 898, math.radians(55), 40, 18), (-2355, 892, math.radians(-10), 66, 18),
+                     (-2595, 795, math.radians(12), 46, 18)]
+        # (no container yard at Tronchetto: the stacks read isolated on the marina quay, QA2)
+        # marina NW of Tronchetto: the map's pier outline (x -2660..-2440, y 1100..1258) stood
+        # floating and empty (QA2). Finger docks from the east shore, boats moored both sides,
+        # pile rows at the finger ends, and a gangway connecting the outline to the quay.
+        def dock(x0, y0, x1, y1, width=2.2):
+            L = math.hypot(x1 - x0, y1 - y0); rot = math.atan2(y1 - y0, x1 - x0)
+            mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+            w.mat(PLANKS, 0.62, 0.56, 0.48); w.box(mx, my, 0.72, L / 2, width / 2, 0.16, rot)
+            w.col(0.10, 0.085, 0.07, 0.1)
+            n = max(2, int(L / 9))
+            for k in range(n + 1):
+                fx, fy = x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n
+                for sy in (-1, 1):
+                    px = fx - math.sin(rot) * sy * (width / 2 + 0.25); py = fy + math.cos(rot) * sy * (width / 2 + 0.25)
+                    w.cyl(px, py, -0.8, 1.55, 0.13, 7)
+        dock(-2442, 1112, -2438, 1168, 2.6)          # gangway: outline east side to the shore quay
+        for fy, fx0 in ((1142, -2618), (1176, -2626), (1210, -2610)):
+            dock(-2452, fy, fx0, fy + 6)
+            bx = -2472.0
+            while bx > fx0 + 14:
+                for sy in (-1, 1):
+                    if w.rng.random() <= (0.35 if lod else 0.85):
+                        by = fy + 6.0 * (bx + 2452) / (fx0 + 2452) + sy * 5.2
+                        if VMAP.solid(bx, by) < 0.3:
+                            moored_boat(w, bx, by, math.pi / 2 + w.rng.uniform(-0.05, 0.05),
+                                        w.rng.choice([(0.40,0.40,0.38),(0.30,0.32,0.34),(0.16,0.10,0.08),(0.36,0.34,0.30)]))
+                bx -= 17.0
         # moored boats in the marina basin south of the garage
-        for (bx, by, br) in [(-2450, 845, -0.18), (-2380, 838, -0.12), (-2420, 828, -0.15)]:
+        for (bx, by, br) in [(-2450, 845, -0.18), (-2380, 838, -0.12), (-2420, 828, -0.15),
+                             (-2310, 832, -0.10), (-2520, 852, -0.20)]:
             if VMAP.solid(bx, by) < 0.3: moored_boat(w, bx, by, br)
+        if not lod:   # apron props: crate stacks + barriers by the garage ramps
+            for k in range(10):
+                x, y = -2320 + w.rng.uniform(-26, 26), 905 + w.rng.uniform(-18, 18)
+                if VMAP.solid(x, y) < 0.55 or VMAP.in_building(x, y): continue
+                w.mat(PLANKS, 0.50, 0.44, 0.37); w.box(x, y, G + 0.55, 0.7, 0.7, 0.55, w.rng.uniform(0, 3))
         w.write()
     deck_segments(TRON_BRIDGE, 16.5, 0, 1.6, zfn=lambda s: 4.6 + 1.5 * math.sin(math.pi * min(1.0, s / plen(TRON_BRIDGE))))
     deck_segments(subline(MOVER, 0, 300), 4.9, mover_z(0), 0.85)
@@ -876,11 +954,11 @@ def ple_roma():
                      vehicle_s=plen(MOVER) - 78 if not lod else None)
         # bus/coach apron: aligned coach rows at satellite density, shelters, car rows
         placed = 0
-        for r in range(4):
-            for k in range(6):
+        for r in range(5):
+            for k in range(7):
                 x = -1918 + k * 15.0 + r * 3.0; y = 632 - r * 16.5
                 if VMAP.solid(x, y) < 0.55 or VMAP.in_building(x, y): continue
-                if lod and (r * 6 + k) % 5 == 4: continue   # Semplice cap
+                if lod and (r * 7 + k) % 5 == 4: continue   # Semplice cap
                 coach(w, x, y, math.radians(80)); placed += 1
         for k in range(4):
             x, y = -1892 + k * 17.0, 662
@@ -900,100 +978,134 @@ def ple_roma():
         for (lx, ly, lr) in [(-1835, 735, 2.6), (-1812, 668, 2.2), (-1768, 668, -0.7)]:
             if VMAP.solid(lx, ly) > 0.55: lamp_post(w, lx, ly, lr)
         fence(w, [(-1915, 660), (-1905, 590), (-1885, 535)])
+        if not lod:   # apron props: barriers, crate stacks, a second shelter row
+            for k in range(9):
+                x, y = -1932 + k * 6.5, 578 - k * 1.5
+                if VMAP.solid(x, y) < 0.55 or VMAP.in_building(x, y): continue
+                w.col(0.40, 0.15, 0.025, 0.3); w.box(x, y, G + 0.5, 1.1, 0.28, 0.5, math.radians(8))
+                w.white(); w.box(x, y, G + 0.78, 1.12, 0.30, 0.12, math.radians(8))
+            for k in range(8):
+                x, y = -1855 + w.rng.uniform(-16, 16), 655 + w.rng.uniform(-12, 12)
+                if VMAP.solid(x, y) < 0.55 or VMAP.in_building(x, y): continue
+                w.mat(PLANKS, 0.50, 0.44, 0.37); w.box(x, y, G + 0.55, 0.7, 0.7, 0.55, w.rng.uniform(0, 3))
         w.write()
     deck_segments(subline(MOVER, 285, plen(MOVER)), 4.9, mover_z(0), 0.85)
 
 # ---------------------------------------------------------------- Santa Lucia rail throat
 def rail_throat():
     name, origin = 'west_rail_throat', (-1680, 1000)
-    # throat axis: from the rail-bridge landfall (west) fanning SE into the station
-    axis = [(-1862, 1042), (-1760, 1006), (-1655, 972), (-1552, 940), (-1478, 918)]
+    # throat axis: fanning east into Santa Lucia (station end at the east, fan opening west)
+    axis = [(-1836, 1049), (-1746, 1009), (-1666, 949), (-1576, 879), (-1486, 819)]   # OSM rail convergence -> platforms
     L = plen(axis)
+    # main pair: a continuous curve off the Liberta rail deck (tangent N-S at the landfall,
+    # turning east) into the middle of the fan. QA2: the old straight girder deck cut diagonally
+    # across the fan tracks and the ballast fan spilled over the inlet; both are gone -- the
+    # pair rides a narrow ballasted bed on piers only where it crosses water, and every other
+    # fan track branches out of it (outer tracks diverge later), like a real throat.
+    bp, bt, bn = at_s(RAIL, 150)
+    ep, et, en = at_s(axis, 135)
+    # cubic bezier: leave the rail deck along its tangent, arrive along the axis tangent
+    c1 = (bp[0] - bt[0] * 95, bp[1] - bt[1] * 95)
+    c2 = (ep[0] - et[0] * 95, ep[1] - et[1] * 95)
+    main = []
+    for k in range(25):
+        t = k / 24
+        x = (1-t)**3*bp[0] + 3*(1-t)**2*t*c1[0] + 3*(1-t)*t*t*c2[0] + t**3*ep[0]
+        y = (1-t)**3*bp[1] + 3*(1-t)**2*t*c1[1] + 3*(1-t)*t*t*c2[1] + t**3*ep[1]
+        main.append((x, y))
+    mainL = plen(main)
+    main_z = lambda ss: rail_z(150) + (2.18 - rail_z(150)) * min(1.0, ss / mainL) ** 1.15
     for lod in (False, True):
         w = W(name, origin, lod)
-        # ballast fan clipped to land in strips: no dark slab into the lagoon (QA round 1).
-        # The west end is in the inlet; only strips whose centre is on land are emitted.
-        step = 10.0 if not lod else 20.0
-        s = 30.0
+        # ballast fan clipped hard to land: fine strips, a strip is emitted only when its whole
+        # quad is on solid ground -- no ballast slab over the water in either mode (QA2 P0).
+        # The fan also starts east of the inlet (s>=95) where the land wedge is solid.
+        step = 8.0
+        s = 110.0
         while s < L - step:
             p0, t0, n0 = at_s(axis, s); p1, t1, n1 = at_s(axis, s + step)
-            hw0 = 13 + 30 * min(1.0, s / L); hw1 = 13 + 30 * min(1.0, (s + step) / L)
-            strips = 8
+            hw0 = 9 + 29 * min(1.0, s / L); hw1 = 9 + 29 * min(1.0, (s + step) / L)
+            strips = 14
             for k in range(strips):
                 f0, f1 = -1 + 2 * k / strips, -1 + 2 * (k + 1) / strips
                 a = (p0[0] + n0[0] * hw0 * f0, p0[1] + n0[1] * hw0 * f0)
                 b = (p1[0] + n1[0] * hw1 * f0, p1[1] + n1[1] * hw1 * f0)
                 c = (p1[0] + n1[0] * hw1 * f1, p1[1] + n1[1] * hw1 * f1)
                 d = (p0[0] + n0[0] * hw0 * f1, p0[1] + n0[1] * hw0 * f1)
-                mid = ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)
-                if VMAP.solid(*mid) < 0.45: continue
-                w.col(0.052, 0.047, 0.042, 0.0)
-                w.quad((a[0], a[1], 2.05), (b[0], b[1], 2.05), (c[0], c[1], 2.05), (d[0], d[1], 2.05))
-                if k == 0 or k == strips - 1:  # retaining edge down to quay level
-                    e0, e1 = (a, b) if k == 0 else (d, c)
-                    w.concrete_dark()
-                    w.quad((e0[0], e0[1], 1.1), (e1[0], e1[1], 1.1), (e1[0], e1[1], 2.05), (e0[0], e0[1], 2.05))
-                    w.quad((e1[0], e1[1], 1.1), (e0[0], e0[1], 1.1), (e0[0], e0[1], 2.05), (e1[0], e1[1], 2.05))
+                if min(VMAP.solid(*a), VMAP.solid(*b), VMAP.solid(*c), VMAP.solid(*d)) < 0.5: continue
+                w.col(0.034, 0.031, 0.028, 0.0)
+                w.quad((a[0], a[1], 2.02), (b[0], b[1], 2.02), (c[0], c[1], 2.02), (d[0], d[1], 2.02))
             s += step
-        # converging tracks: paired at the bridge landfall, spread at the station; the west
-        # ends ride the bridge gradient down to fan level instead of floating over the inlet
+        # main pair on its curve: ballast bed + twin tracks + steel side girders, piers in water
+        w.deck(main, 11.0, 0, 1.35, top_mat=lambda: w.col(0.034, 0.031, 0.028, 0.0),
+               side_mat=lambda: w.col(0.085, 0.115, 0.105, 0.45), zfn=main_z, step=10.0)
+        for off in (-2.7, 2.7):
+            track(w, offset(main, off), 0, zfn=lambda ss: main_z(ss) + 0.06, sleepers=True)
+        for off in (-5.3, 5.3):   # parapet upstands so the bed edge reads as a bridge, not a slab
+            w.deck(offset(main, off), 0.36, 0, 0.55, top_mat=lambda: w.concrete(),
+                   zfn=lambda ss: main_z(ss) + 0.55, step=10.0)
+        ss = 26.0
+        while ss < mainL - 18:
+            pp, tt, nn = at_s(main, ss)
+            if VMAP.solid(pp[0], pp[1]) < 0.55:
+                w.pier_pair(pp, tt, nn, 4.2, main_z(ss) - 1.35, r=0.95, block=not lod, clearance=main_z(ss) - 1.35)
+            ss += 34.0
+        if not lod:
+            deck_segments(main, 11.0, 0, 1.35, zfn=main_z)
+        # fan tracks branching from the main pair into Santa Lucia: each track starts beside
+        # the pair at its divergence point and spreads to its platform road -- continuous rails
+        # from the causeway to the station, no track ends floating over the inlet (QA2 P0)
         ntracks = 11
         for k in range(ntracks):
             f = (k - (ntracks - 1) / 2) / ((ntracks - 1) / 2)
+            s_start = 200.0 if f == 0 else 105.0 + 145.0 * abs(f)   # outer roads diverge further east
             line = []
-            s = 30.0
+            s = s_start
             while s <= L:
                 p, t, n = at_s(axis, s)
-                off = f * (6.5 + 31.0 * min(1.0, (s / L) ** 1.35))
-                line.append((p[0] + n[0] * off, p[1] + n[1] * off)); s += 26.0
-            track(w, line, 0, zfn=lambda ss: 2.12 + 2.5 * max(0.0, 1.0 - ss / 95.0) ** 1.4, sleepers=not lod)
+                spread = min(1.0, max(0.0, (s - s_start) / 130.0)) ** 1.3
+                off = (2.7 if f > 0 else -2.7 if f < 0 else 0.0) * (1 - spread) + f * 34.0 * spread
+                line.append((p[0] + n[0] * off, p[1] + n[1] * off)); s += 22.0
+            if len(line) < 2: continue
+            track(w, line, 2.10, sleepers=True)
             if k == 3:
-                train(w, line, 150, cars=4, z=2.26)
+                train(w, line, 60, cars=4, z=2.24)
             if k == 8 and not lod:
-                train(w, line, 250, cars=3, z=2.26)
-        # two-track rail bridge from the causeway rail deck (NE of the road) to the fan:
-        # aligned with both, no diagonal slab over the tracks or the road (QA round 1)
-        bp, bt, bn = at_s(RAIL, 125)
-        ep, et, en = at_s(axis, 78)
-        bridge = [bp, ((bp[0] + ep[0]) / 2, (bp[1] + ep[1]) / 2 + 4), ep]
-        bl = plen(bridge)
-        bz = lambda ss: rail_z(125) + (2.35 - rail_z(125)) * min(1.0, ss / bl)
-        w.deck(bridge, 13.0, 0, 1.5, top_mat=lambda: w.col(0.052, 0.047, 0.042, 0.0),
-               side_mat=lambda: w.col(0.10, 0.14, 0.13, 0.45), zfn=bz, step=10.0)  # green-grey steel girders
-        for off in (-2.7, 2.7):
-            track(w, offset(bridge, off), 0, zfn=lambda ss: bz(ss) + 0.06, sleepers=False)
-        for s2 in (14, 34):
-            pp, tt, nn = at_s(bridge, s2)
-            if VMAP.solid(pp[0], pp[1]) < 0.55:
-                w.pier_pair(pp, tt, nn, 4.4, bz(s2) - 1.5, r=0.95, block=not lod, clearance=bz(s2) - 1.5)
-        if not lod:
-            deck_segments(bridge, 13.0, 0, 1.5, zfn=bz)
-        # catenary portals across the fan + signal gantry
-        s = 95.0
+                train(w, line, 40, cars=3, z=2.24)
+        # catenary portals across the fan + signal gantry + wires over the main pair
+        s = 130.0
         while s < L - 20:
             p, t, n = at_s(axis, s)
-            hw = 12 + 30 * min(1.0, s / L)
-            catenary_portal(w, p, t, n, hw, 2.1)
+            hw = 9 + 27 * min(1.0, s / L)
+            catenary_portal(w, p, t, n, hw, 2.05)
             s += 62.0
-        p, t, n = at_s(axis, 150)
+        ss = 30.0
+        while ss < mainL:
+            pp, tt, nn = at_s(main, ss)
+            catenary_portal(w, pp, tt, nn, 5.2, main_z(ss))
+            ss += 52.0
+        w.steel_dark()
+        for off in (-2.7, 2.7):
+            w.strip(offset(main, off), 0, 0.05, 0, zfn=lambda ss: main_z(ss) + 5.75, step=20.0)
+        p, t, n = at_s(axis, 210)
         w.steel_dark()
         for side in (-1, 1):
             x, y = p[0] + n[0] * 20 * side, p[1] + n[1] * 20 * side
-            w.cyl(x, y, 2.1, 8.6, 0.18, 7)
+            w.cyl(x, y, 2.05, 8.6, 0.18, 7)
         w.beam((p[0] - n[0] * 20, p[1] - n[1] * 20, 8.6), (p[0] + n[0] * 20, p[1] + n[1] * 20, 8.6), 0.4, 0.7)
         for off in (-14, -5, 5, 14):
             x, y = p[0] + n[0] * off, p[1] + n[1] * off
             w.col(0.03, 0.03, 0.035, 0.2); w.box(x, y, 7.7, 0.28, 0.28, 0.75, math.atan2(t[1], t[0]))
             w.col(0.05, 0.42, 0.12, 0.6); w.box(x - t[0] * 0.3, y - t[1] * 0.3, 7.95, 0.10, 0.10, 0.10, 0)
             w.col(0.45, 0.05, 0.04, 0.6); w.box(x - t[0] * 0.3, y - t[1] * 0.3, 7.45, 0.10, 0.10, 0.10, 0)
-        # lineside cabinets + fencing along the canal side (land-validated)
+        # lineside cabinets + fencing along the canal side (land-validated, open mesh)
         if not lod:
-            for s in (110, 190, 270, 345):
+            for s in (150, 220, 300, 365):
                 p, t, n = at_s(axis, s)
-                x, y = p[0] - n[0] * (16 + 26 * s / L), p[1] - n[1] * (16 + 26 * s / L)
+                x, y = p[0] - n[0] * (14 + 24 * s / L), p[1] - n[1] * (14 + 24 * s / L)
                 if VMAP.solid(x, y) > 0.55 and not VMAP.in_building(x, y):
-                    w.col(0.24, 0.26, 0.24, 0.3); w.box(x, y, 2.75, 1.4, 0.5, 0.65, math.atan2(t[1], t[0]))
-        fence(w, [(-1800, 975), (-1740, 948), (-1640, 915), (-1555, 888)], z=1.6, h=1.9)
+                    w.col(0.24, 0.26, 0.24, 0.3); w.box(x, y, 2.70, 1.4, 0.5, 0.65, math.atan2(t[1], t[0]))
+        fence(w, [(-1736, 964), (-1656, 904), (-1571, 839), (-1501, 789)], z=1.6, h=1.9)
         w.write()
 
 # ---------------------------------------------------------------- cruise / port aprons
@@ -1032,12 +1144,18 @@ def cruise():
             if VMAP.solid(x, y) > 0.55 and not VMAP.in_building(x, y): shelter(w, x, y, math.radians(56), length=10)
         # container stack yards on the port aprons only: no crane/fence/container line
         # crossing the cruise basin or the parking rows (QA round 1, Bhoom zoom)
-        container_stack(w, -2490, 150, math.radians(56), 3, 8)
-        container_stack(w, -2435, 295, math.radians(56), 2, 7)
-        for (mx, my) in [(-2285, 360), (-2205, 520), (-2360, 235), (-2135, 635), (-2405, 145)]:
+        cruise_avoid = [(-2305, 380, math.radians(56), 58, 18), (-2380, 220, math.radians(56), 48, 18),
+                        (-2185, 605, math.radians(56), 48, 18), (-2065, 330, math.radians(56), 40, 16),
+                        (-2230, 494, math.radians(56), 42, 15)]
+        container_stack(w, -2520, 120, math.radians(56), 3, 7, avoid=cruise_avoid)
+        container_stack(w, -2465, 268, math.radians(56), 2, 6, avoid=cruise_avoid)
+        container_stack(w, -2115, 640, math.radians(56), 2, 5, avoid=cruise_avoid)
+        for (mx, my) in [(-2285, 360), (-2205, 520), (-2360, 235), (-2135, 635), (-2405, 145),
+                         (-2335, 455), (-2160, 420), (-2420, 330), (-2260, 585)]:
             if VMAP.solid(mx, my) > 0.55 and not VMAP.in_building(mx, my): mast(w, mx, my, h=20)
         # moored workboats along the basin quay
-        for (bx, by, br) in [(-2320, 250, 0.98), (-2245, 395, 0.98)]:
+        for (bx, by, br) in [(-2320, 250, 0.98), (-2245, 395, 0.98), (-2385, 150, 0.98),
+                             (-2175, 520, 0.98), (-2095, 645, 0.98)]:
             if VMAP.solid(bx, by) < 0.35: moored_boat(w, bx, by, br, (0.20, 0.22, 0.24))
         # stacked pallets / crates / barriers near the terminal doors
         if not lod:
@@ -1045,8 +1163,8 @@ def cruise():
                 x, y = -2265 + w.rng.uniform(-18, 18), 455 + w.rng.uniform(-28, 28)
                 if VMAP.solid(x, y) < 0.55 or VMAP.in_building(x, y): continue
                 w.mat(PLANKS, 0.55, 0.48, 0.40); w.box(x, y, G + 0.55, 0.7, 0.7, 0.55, w.rng.uniform(0, 3))
-            for k in range(8):
-                x, y = -2258 + k * 6.0, 440 + k * 9.0
+            for k in range(14):
+                x, y = -2282 + k * 6.0, 404 + k * 9.0
                 if VMAP.solid(x, y) < 0.55: continue
                 w.col(0.42, 0.16, 0.025, 0.3); w.box(x, y, G + 0.5, 1.1, 0.28, 0.5, math.radians(56))
                 w.white(); w.box(x, y, G + 0.78, 1.12, 0.30, 0.12, math.radians(56))
@@ -1062,6 +1180,7 @@ CHUNKS = [
     ('west_liberta_3', (-2980, 1960), 1450, 2000),
     ('west_liberta_4', (-3450, 2330), 2000, 2650),
     ('west_liberta_5', (-4000, 2780), 2650, 3400),
+    ('west_liberta_6', (-4450, 3200), 3400, 3900),
 ]
 def main():
     for name, origin, s0, s1 in CHUNKS:
