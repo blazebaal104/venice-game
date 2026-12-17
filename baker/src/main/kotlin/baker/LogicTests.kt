@@ -658,6 +658,39 @@ private fun Suite.define() {
         "bursty jerk %.1f m/s/frame yaw %.2f rad/s delay %.0f ms; good delay %.0f ms".format(bad.first, bad.second, bad.third, good.third)
     }
 
+    test("west hero structures replace the generic slabs, with pier blocks and clear decks") {
+        // the old failure: a straight ribbon chord across the lagoon + masonry kit on road bridges,
+        // and no railway at all (tools/place_bridges.py only saw highway ways)
+        val bridgeLines = File(assets, "bridges/bridges.txt").readLines()
+        val slabs = bridgeLines.filter { line ->
+            if (line.isBlank() || line.startsWith("#")) false else {
+                val p = line.trim().split(Regex("\\s+"))
+                p.size >= 7 && p[1].toFloat() in -4700f..-1600f && p[2].toFloat() in 300f..3400f &&
+                    (p[0].contains("ribbon") || p[0].contains("liberta") || p[0].contains("girder"))
+            }
+        }
+        check(slabs.isEmpty()) { "${slabs.size} generic slabs still placed in the west zone: ${slabs.firstOrNull()}" }
+        val lm = File(assets, "landmarks/landmarks.txt").readLines()
+            .filter { it.startsWith("west_") }.map { it.trim().split(Regex("\\s+"))[0] }
+        check(lm.size == 10) { "expected 10 west hero chunks in landmarks.txt, found ${lm.size}: $lm" }
+        for (name in lm) {
+            val mesh = File(assets, "landmarks/$name.mesh"); val lod = File(assets, "landmarks/${name}_lod.mesh")
+            check(mesh.exists() && mesh.length() > 10000) { "$name.mesh missing or tiny" }
+            check(lod.exists() && lod.length() in 5000 until mesh.length()) { "$name LOD missing or not lighter than detailed" }
+            val d = FleetBake.readMesh(mesh.inputStream())
+            check(d.isNotEmpty() && d.all { it.isFinite() }) { "$name.mesh has non-finite vertices" }
+        }
+        val blocks = FleetBake.westHeroBlocks(File(assets, "landmarks/west_blocks.txt").readLines())
+        check(blocks.size > 100) { "only ${blocks.size} west pier blocks" }
+        check(blocks.all { it[3] in 0.5f..4f && it[4] in 0.5f..12f }) { "a west pier block has implausible half extents" }
+        val clearances = File(assets, "landmarks/west_blocks.txt").readLines()
+            .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.trim().split(Regex("\\s+"))[5].toFloat() }
+        check(clearances.min() > BridgeBlocks.HEADROOM) { "a west deck clears only ${clearances.min()} m, boats would be blocked" }
+        val decks = File(assets, "landmarks/west_decks.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+        check(decks.size > 100) { "only ${decks.size} west camera deck segments" }
+        "${lm.size} chunks, ${blocks.size} pier blocks, min clearance %.1f m, ${decks.size} deck segments".format(clearances.min())
+    }
+
 }
 
 fun main(args: Array<String>) {

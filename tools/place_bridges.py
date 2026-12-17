@@ -133,6 +133,12 @@ def width_of(ids):
     return max(ws) if ws else None
 
 SPECIAL = {"Ponte degli Scalzi": "scalzi", "Ponte delle Guglie": "guglie", "Ponte della Costituzione": "costituzione"}
+# West Venice (Tronchetto / P.le Roma / Santa Croce / Liberta causeway) is hand-built hero geometry
+# (tools/procedural/west_hero.py -> landmarks/west_*): the generic kit put masonry footbridges on road
+# bridges there, never saw the railway at all (highway-only selection above), and collapsed the
+# branching Santa Croce interchange component to its diameter chord - a straight slab across the lagoon.
+WEST = (-4700.0, -1600.0, 300.0, 3400.0)   # xmin, xmax, ymin, ymax
+def in_west(x, y): return WEST[0] <= x <= WEST[1] and WEST[2] <= y <= WEST[3]
 dropped = collections.Counter()
 for c, ids in comp.items():
     names = set(br[i][1].get("name", "") for i in ids)
@@ -153,6 +159,13 @@ for c, ids in comp.items():
         else: dropped["accademia (no model)"] += 1
         continue
     if in_zone(*mid) or in_zone((pts[0][0] + pts[-1][0]) / 2, (pts[0][1] + pts[-1][1]) / 2): dropped["landmark zone"] += 1; continue
+    if in_west(*mid) and (classify(ids) != "foot" or math.dist(pts[0], pts[-1]) > 45):
+        # road/rail/cycle structures and the People Mover are hero geometry; short Santa Croce
+        # canal footbridges keep the masonry kit
+        dropped["west hero zone (hand-built)"] += 1; continue
+    if path is None and math.dist(pts[0], pts[-1]) > 60:
+        # branching component (interchange): the diameter chord is not a bridge - never slab it
+        dropped["branching component, no chord slab"] += 1; continue
     a, b = pts[0], pts[-1]; chord = math.dist(a, b)
     if chord < 1.2: dropped["tiny"] += 1; continue
     sp = next((SPECIAL[n] for n in names if n in SPECIAL and SPECIAL[n] in types), None)
@@ -166,7 +179,8 @@ for c, ids in comp.items():
     for (p, q) in segs:
         if not (MINX <= (p[0] + q[0]) / 2 < MAXX and MINY <= (p[1] + q[1]) / 2 < MAXY): dropped["outside"] += 1; continue
         L = math.dist(p, q)
-        if L < 33.5 and cls not in ("bigroad",) or L < 20:
+        if L < 20 or (L < 33.5 and cls == "foot"):
+            # masonry kit is for footbridges only: road/cycle bridges keep their modular decks at any length
             place_masonry(p, q, width if cls != "bigroad" else None); continue
         if cls == "bigroad" and "liberta" in types: place_modular("liberta", p, q, min(1.0, max(0.3, (width or 8.0) / types["liberta"]["W"])))
         elif cls == "cycle" and "ribbon" in types: place_modular("ribbon", p, q, min(1.4, max(0.6, (width or 2.5) / types["ribbon"]["W"])))
