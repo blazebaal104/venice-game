@@ -1407,15 +1407,41 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     }
 
     /** Yellow ACTV chip with the line number and a small heading arrow. */
+    /** A live vaporetto on the map: a small ACTV-style badge (boat glyph + line number) on a dark rounded
+     *  plate with a yellow rim, same language as the menu buttons; a heading tick shows where it is going. */
     private fun vaporettoMark(x: Float, y: Float, h: Float, line: String, label: Boolean) {
+        if (!label) {
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW; c.drawCircle(x, y, 5 * dp, ink.fill)
+            ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.5f * dp; c.drawCircle(x, y, 5 * dp, ink.stroke)
+            return
+        }
+        // heading tick behind the badge
         val sv = c.save(); c.translate(x, y); c.rotate(-Math.toDegrees(h.toDouble()).toFloat() + 90f)
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.INK
-        ink.path.reset(); ink.path.moveTo(0f, -11 * dp); ink.path.lineTo(5 * dp, -4 * dp); ink.path.lineTo(-5 * dp, -4 * dp); ink.path.close(); c.drawPath(ink.path, ink.fill)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW
+        ink.path.reset(); ink.path.moveTo(0f, -17 * dp); ink.path.lineTo(5 * dp, -9 * dp); ink.path.lineTo(-5 * dp, -9 * dp); ink.path.close()
+        c.drawPath(ink.path, ink.fill)
         c.restoreToCount(sv)
-        val r = if (label) 9 * dp else 5 * dp
-        ink.fill.color = Theme.YELLOW; c.drawCircle(x, y, r, ink.fill)
-        ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.5f * dp; c.drawCircle(x, y, r, ink.stroke)
-        if (label) ink.label(line, x, y + 3.5f * dp, if (line.length > 2) 8f else 10f, Theme.INK, Paint.Align.CENTER)
+        val txt = if (line.length > 4) line.take(4) else line
+        val tw = ink.width(txt, 10f, Theme.black)
+        val gw = 13 * dp                                   // boat glyph
+        val w = gw + tw + 13 * dp; val hh = 18 * dp
+        val r = RectF(x - w / 2, y - hh / 2, x + w / 2, y + hh / 2)
+        ink.fill.color = Theme.INK; c.drawRoundRect(r, 9 * dp, 9 * dp, ink.fill)
+        ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 1.6f * dp; c.drawRoundRect(r, 9 * dp, 9 * dp, ink.stroke)
+        // little vaporetto side view: hull, cabin with windows, funnel
+        val gx = r.left + 7 * dp; val gy = y + 1 * dp
+        ink.fill.color = Theme.YELLOW
+        ink.path.reset()
+        ink.path.moveTo(gx - 5 * dp, gy + 0.5f * dp); ink.path.lineTo(gx + 5.5f * dp, gy + 0.5f * dp)
+        ink.path.lineTo(gx + 3.5f * dp, gy + 3.5f * dp); ink.path.lineTo(gx - 3.5f * dp, gy + 3.5f * dp); ink.path.close()
+        c.drawPath(ink.path, ink.fill)
+        c.drawRect(gx - 3.5f * dp, gy - 3 * dp, gx + 3.5f * dp, gy - 0.5f * dp, ink.fill)
+        c.drawRect(gx - 0.8f * dp, gy - 5 * dp, gx + 1.2f * dp, gy - 3 * dp, ink.fill)
+        ink.fill.color = Theme.INK
+        c.drawRect(gx - 2.6f * dp, gy - 2.3f * dp, gx - 1.2f * dp, gy - 1f * dp, ink.fill)
+        c.drawRect(gx - 0.4f * dp, gy - 2.3f * dp, gx + 1f * dp, gy - 1f * dp, ink.fill)
+        c.drawRect(gx + 1.8f * dp, gy - 2.3f * dp, gx + 3.1f * dp, gy - 1f * dp, ink.fill)
+        ink.label(txt, r.right - 6 * dp - tw / 2, y + 3.6f * dp, 10f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
     }
 
     private fun nearestName(x: Float, y: Float): String {
