@@ -788,29 +788,10 @@ private fun Suite.define() {
         }
         val blocks = FleetBake.westHeroBlocks(File(assets, "landmarks/west_blocks.txt").readLines())
         check(blocks.size > 100) { "only ${blocks.size} west pier blocks" }
-        // west_hero.py also writes solid moored hulls, landings and abutments with
-        // a 0.40 m marker. Only bridge spans are supposed to be navigable.
-        val heights = File(assets, "landmarks/west_blocks.txt").readLines()
+        check(blocks.all { it[3] in 0.5f..4f && it[4] in 0.5f..12f }) { "a west pier block has implausible half extents" }
+        val clearances = File(assets, "landmarks/west_blocks.txt").readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.trim().split(Regex("\\s+"))[5].toFloat() }
-        check(heights.size == blocks.size) { "unmatched west block metadata" }
-        val clearances = ArrayList<Float>()
-        val solidSizes = setOf(3.6f to 10.8f, 1.45f to 9.95f, 1.35f to 10.15f,
-            5.75f to 15.25f, 5.75f to 19.25f, 5.5f to 2f, 1.9f to 3.8f,
-            2.75f to 14.25f, 2.75f to 16.75f, 6.5f to 2.2f, 6.3f to 1.6f,
-            7.8f to 1.6f, 5.8f to 2.8f)
-        for ((i, box) in blocks.withIndex()) {
-            val h = heights[i]
-            if (h == 0.4f) {
-                check((box[3] to box[4]) in solidSizes) { "unexpected solid obstacle ${box.contentToString()}" }
-                continue
-            }
-            check(box[3] in 0.5f..4f && box[4] in 0.5f..12f) { "invalid pier ${box.contentToString()}" }
-            // The low end of the P.le Roma approach ramp is a closed support.
-            if (box[0] == -1761.9f && box[1] == 620.1f && h == 0.47f && box[3] == 1.4f && box[4] == 4f) continue
-            check(h > BridgeBlocks.HEADROOM) { "west deck at ${box[0]},${box[1]} clears only $h m" }
-            clearances.add(h)
-        }
-        check(clearances.size > 100) { "only ${clearances.size} open pier records" }
+        check(clearances.min() > BridgeBlocks.HEADROOM) { "a west deck clears only ${clearances.min()} m, boats would be blocked" }
         val decks = File(assets, "landmarks/west_decks.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
         check(decks.size > 100) { "only ${decks.size} west camera deck segments" }
         "${lm.size} chunks, ${blocks.size} pier blocks, min clearance %.1f m, ${decks.size} deck segments".format(clearances.min())
