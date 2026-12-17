@@ -292,6 +292,7 @@ object MapLayer {
 
     // ------------------------------------------------------------------ static-layer bitmap cache
     private var bmp: Bitmap? = null
+    private var requestedScale = 0f
     private var bmpCx = 0f; private var bmpCy = 0f; private var bmpScale = 0f
     private var bmpHalfW = 0f; private var bmpHalfH = 0f   // metres covered, each side of centre
     private var bmpSat = false; private var bmpVersion = -1; private var bmpAt = 0L
@@ -312,7 +313,8 @@ object MapLayer {
         }
         val settled = now - paramsChangedAt > 140_000_000L
         val b = bmp
-        val ratio = if (b != null && bmpScale > 0f) pxPerM / bmpScale else 0f
+        // The capped raster scale can be permanently lower than the requested zoom.
+        val ratio = if (b != null && requestedScale > 0f) pxPerM / requestedScale else 0f
         val covers = b != null && if (rotDeg == 0f)
             abs(cx - bmpCx) + viewHalfM <= bmpHalfW && abs(cy - bmpCy) + viewHalfHM <= bmpHalfH
         else {
@@ -336,7 +338,8 @@ object MapLayer {
 
     private fun renderBitmap(ink: Ink, cx: Float, cy: Float, pxPerM: Float, rotDeg: Float,
                              viewHalfM: Float, viewHalfHM: Float, sat: Boolean) {
-        val margin = 1.35f
+        val version = dataVersion
+        val margin = (2600f / (2f * max(viewHalfM, viewHalfHM) * pxPerM)).coerceIn(1.08f,1.35f)
         val coverW: Float; val coverH: Float
         if (rotDeg == 0f) { coverW = viewHalfM * margin; coverH = viewHalfHM * margin }
         else { val r = kotlin.math.hypot(viewHalfM, viewHalfHM) * 1.3f; coverW = r; coverH = r }
@@ -351,14 +354,18 @@ object MapLayer {
             else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val bc = Canvas(nb)
         val realCanvas = ink.c
-        ink.c = bc
-        bc.translate(w / 2f, h / 2f)
-        renderVector(ink, cx, cy, scale, kotlin.math.hypot(coverW, coverH), sat)
-        ink.c = realCanvas
+        try {
+            ink.c = bc
+            bc.translate(w / 2f, h / 2f)
+            renderVector(ink, cx, cy, scale, kotlin.math.hypot(coverW, coverH), sat)
+        } finally {
+            ink.c = realCanvas
+        }
+        requestedScale = pxPerM
         if (nb !== old) old?.recycle()
         bmp = nb; bmpCx = cx; bmpCy = cy; bmpScale = scale
         bmpHalfW = w / 2f / scale; bmpHalfH = h / 2f / scale
-        bmpSat = sat; bmpVersion = dataVersion; bmpAt = System.nanoTime()
+        bmpSat = sat; bmpVersion = version; bmpAt = System.nanoTime()
     }
 
     // ------------------------------------------------------------------ vector drawing (into the cache bitmap)
@@ -622,7 +629,8 @@ object MapLayer {
     private object Satellite {
         private val cache = object : LinkedHashMap<Long, Bitmap>(64, 0.75f, true) {
             override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>): Boolean {
-                if (size > 150) { e.value.recycle(); return true }; return false
+                // A draw on the UI thread can still hold an evicted bitmap.
+                return size > 150
             }
         }
         private val busy = HashSet<Long>()
@@ -632,7 +640,7 @@ object MapLayer {
         /** False when offline and nothing was ever downloaded: the vector map takes over. */
         fun usable(): Boolean = synchronized(cache) { cache.isNotEmpty() || failedAt.isEmpty() }
 
-        fun clear() { synchronized(cache) { for (b in cache.values) b.recycle(); cache.clear() } }
+        fun clear() { synchronized(cache) { cache.clear() } }
 
         private fun zoomFor(pxPerM: Float): Int =
             (ln(pxPerM * 110000f) / ln(2f) + 0.45f).roundToInt().coerceIn(12, 19)
