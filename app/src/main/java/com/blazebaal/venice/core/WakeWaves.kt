@@ -134,7 +134,12 @@ object WakeWaves {
         val nearExposure = 0.46f + 0.54f*src.openness
         val farExposure = 0.045f + 0.955f*src.openness
         val strength = nearExposure * gain * moving
-        if (fine) stern((x-ox)/CELL-0.5f,(y-oy)/CELL-0.5f,dx/d,dy/d,power,strength)
+        if (fine) {
+            // At canal speeds the wash still pulls the water down just aft of
+            // the lower unit. Blend this out before the planing-speed dip takes over.
+            val lowSpeedDip = if (kelvinTrack) 0f else 0.076f*underway*(1f-ease(4f,11f,v))
+            stern((x-ox)/CELL-0.5f,(y-oy)/CELL-0.5f,dx/d,dy/d,power,strength,lowSpeedDip)
+        }
         // Kelvin track: a sample every half metre sailed, carrying speed and strength at that moment
         val hx = dx/d; val hy = dy/d
         if (kelvinTrack) {
@@ -186,7 +191,7 @@ object WakeWaves {
         return t*t*(3f-2f*t)
     }
 
-    private fun stern(x: Float,y: Float,c: Float,s: Float,power: Float,strength: Float) {
+    private fun stern(x: Float,y: Float,c: Float,s: Float,power: Float,strength: Float,lowSpeedDip: Float) {
         val depth = (if (kelvinTrack) min(0.40f,0.35f*power) else min(0.30f,0.28f*power))*strength
         val length = if (kelvinTrack) 1.4f+power*1.25f else 1.13f+power*0.39f
         val launchLength = 4.65f+power*0.4f
@@ -210,7 +215,7 @@ object WakeWaves {
                         val taper=1f-a*a
                         val shoulder = if (kelvinTrack) 0.56f else 0.12f
                         val dip = if (kelvinTrack) 1f else 0.84f
-                        forced = (if (kelvinTrack) 3.1f else 2.9f)*depth*taper*taper*(shoulder*lip*lip-dip*core*core)
+                        forced = (if (kelvinTrack) 3.1f else 2.9f)*taper*taper*(depth*shoulder*lip*lip-(depth+lowSpeedDip*strength)*dip*core*core)
                     }
                 }
                 if (!kelvinTrack && aft> -0.35f && aft<launchLength && side<4.2f) {

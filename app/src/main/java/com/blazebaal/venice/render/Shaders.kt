@@ -1434,9 +1434,9 @@ void main() {
     float breaking = max(0.63*ridge*smoothstep(0.045,0.23,wakeSlope),0.62*crown)*fineDetail;
     vec2 flecks = ripple(p*0.65+vec2(uTime*0.025,-uTime*0.043));
     float lace = smoothstep(-0.14,0.68,flecks.x*0.59+flecks.y*0.41);
-    float air = max(smoothstep(0.025,0.68,vField.w),0.26*smoothstep(0.012,0.18,vField.w));
+    float air = max(smoothstep(0.025,0.68,vField.w),0.39*smoothstep(0.009,0.18,vField.w));
     float foam = breaking*(0.064+0.34*lace) + air*(0.22+0.32*lace);
-    col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*0.72, foam);
+    col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*(0.72+0.12*air), foam);
     o = vec4(fog(col, vW), 1.0);
 }
 """
@@ -2162,9 +2162,9 @@ void main() {
     col += light*0.074*crown;
     float breaking = max(0.63*smoothstep(0.048,0.24,vField.z)*smoothstep(0.050,0.26,length(vField.xy)),0.62*crown);
     float lace = smoothstep(-0.08,0.35,r2.x*0.68+r2.y*0.32);
-    float air = max(smoothstep(0.025,0.68,vField.w),0.26*smoothstep(0.012,0.18,vField.w));
+    float air = max(smoothstep(0.025,0.68,vField.w),0.39*smoothstep(0.009,0.18,vField.w));
     float foam = breaking*(0.064+0.34*lace) + air*(0.22+0.32*lace);
-    col = mix(col,light*0.72,foam);
+    col = mix(col,light*(0.72+0.12*air),foam);
     o = vec4(fogLow(col, vW), 1.0);
 }
 """

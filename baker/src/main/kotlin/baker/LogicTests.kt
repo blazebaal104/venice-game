@@ -290,6 +290,9 @@ private fun Suite.define() {
         val crest = (-12..-3).maxOf { a ->
             listOf(-1f, 1f).maxOf { b -> w.sample(px(a/4f,b),py(a/4f,b)) }
         }
+        fun height(a: Float) = w.sample(px(a,0f),py(a,0f))
+        val pit = (-6..-2).minOf { height(it/5f) }
+        check(pit in -0.06f..-0.018f && height(-2.8f)-pit > 0.014f) { "dip behind prop: $pit m, 2.8 m aft: ${height(-2.8f)} m" }
         w.pack(pixels)
         val trail = (-6..-2).map { foam(it.toFloat(),0f) }
         check(crest > 0.018f && crest < 0.10f) { "canal crest $crest m" }
@@ -299,7 +302,7 @@ private fun Suite.define() {
         w.pack(pixels)
         check(foam(-2f,0f) <= 1) { "moored boat keeps its trail" }
         w.clear()
-        "crest $crest m, trail aeration bytes $trail"
+        "crest $crest m, prop dip $pit m, trail aeration bytes $trail"
     }
 
     test("wake roots start beside the propeller and widen aft on either side") {
