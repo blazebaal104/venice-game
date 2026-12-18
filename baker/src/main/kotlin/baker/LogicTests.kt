@@ -47,6 +47,30 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("Ferrovia KFC courtyard is unique, on land and in the city mesh") {
+        val (tx,ty) = world.tileCoords(-1523f,619f)
+        val t = requireNotNull(world.tile(tx,ty))
+        val building = t.buildings.single { FerroviaCourt.matches(it,t) }
+        val front = MeshBuilder(); val detail = MeshBuilder(); val trees = MeshBuilder()
+        FerroviaCourt.build(building,t,front,detail,trees)
+        val count = front.count + detail.count + trees.count
+        check(count in 1000..45000 && detail.count > 0 && trees.count > 0) { "court geometry $count" }
+        for (mesh in listOf(front,detail,trees)) {
+            val a = mesh.floats()
+            check(a.all { it.isFinite() }) { "invalid courtyard vertices" }
+            for (i in a.indices step STRIDE) {
+                val x = a[i]; val y = a[i+1]
+                check(t.solidAt(x,y) > 0.5f) { "court over canal at ${x+t.ox},${y+t.oy}" }
+            }
+        }
+        fun letters(a: FloatArray) = (a.indices step STRIDE).count {
+            a[it+9] == 1f && a[it+10] == 0.018f && a[it+11] == 0.022f
+        }
+        val red = letters(front.floats())
+        check(red > 300 && letters(CityMesher().build(t).generic) == red) { "missing or duplicated shop signs" }
+        "tile $tx,$ty, $count vertices, $red lettering vertices"
+    }
+
     test("taxi first call is within 1500 m by water, with no distant fallback") {
         val points = CallPoint.parse(File(assets, "taxi_points.txt").readLines())
             .filter { it.kind == 0 && CallPoint.usable(it, world) }
