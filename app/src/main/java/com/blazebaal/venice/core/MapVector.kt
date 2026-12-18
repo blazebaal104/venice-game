@@ -27,13 +27,13 @@ import kotlin.math.*
  *  the spirit of a road map (pale land, blue water, warm buildings, white roads) - our own
  *  colours, no copied assets. Dark labels read on it; see ui/ScreenView drawMap. */
 object MapPalette {
-    const val WATER = 0xFF8FC8DC.toInt()
-    const val WATER_DEEP = 0xFF7FBCD2.toInt()
-    // ground classes: 1 paving, 2 green, 3 sand, 4 asphalt, 5 concrete, 6 ballast, 7 parking, 8 marsh
+    const val WATER = 0xFF9ACDDD.toInt()
+    const val WATER_DEEP = 0xFF8DBFD2.toInt()
+    // ground classes: 1 paving, 2 green, 3 sand, 4 asphalt, 5 concrete, 6 ballast, 7 parking, 8 marsh (legacy contour preview)
     val GROUND = intArrayOf(
-        0, 0xFFF1EDE3.toInt(), 0xFFB9DCA9.toInt(), 0xFFF3E5B8.toInt(), 0xFFDADCE0.toInt(),
-        0xFFE4E1D8.toInt(), 0xFFCFC4B2.toInt(), 0xFFD8DBDE.toInt(), 0xFFA9C69B.toInt())
-    const val COAST = 0xFFB7A98C.toInt()
+        0, 0xFFF2EFE7.toInt(), 0xFFBCD5B2.toInt(), 0xFFF0E1BB.toInt(), 0xFFDADCE0.toInt(),
+        0xFFE4E1D8.toInt(), 0xFFCFC4B2.toInt(), 0xFFD8DBDE.toInt(), 0xFFA8C5A3.toInt())
+    const val COAST = 0xFFB2B4A8.toInt()
     const val ROAD_CASING = 0xFFC9CDD2.toInt()
     const val ROAD = 0xFFFFFFFF.toInt()
     const val ROAD_MARK = 0xFFF6C453.toInt()
@@ -46,18 +46,18 @@ object MapPalette {
     const val BRIDGE = 0xFFFFFFFF.toInt()
     const val BRIDGE_CASING = 0xFFB9BFC6.toInt()
     const val PIER = 0xFFD9CBB2.toInt()
-    const val TREE = 0xFF7FB069.toInt()
+    const val TREE = 0xFF8DAF83.toInt()
     const val SHADOW = 0x22000000
     // historic roofs: one warm family, gently varied by building seed, uniform across the city
     val ROOFS = intArrayOf(
-        0xFFE0AC82.toInt(), 0xFFD99F74.toInt(), 0xFFE5B58D.toInt(), 0xFFD4956C.toInt(),
-        0xFFE2A87E.toInt(), 0xFFDBA077.toInt(), 0xFFE8BC96.toInt(), 0xFFD08F66.toInt())
+        0xFFD8B29A.toInt(), 0xFFD1A58C.toInt(), 0xFFDEBCA5.toInt(), 0xFFCFA087.toInt(),
+        0xFFD9AD95.toInt(), 0xFFD4A48B.toInt(), 0xFFE0BEA6.toInt(), 0xFFCB9B82.toInt())
     const val ROOF_CHURCH = 0xFFCBB69E.toInt()      // kind 2
     const val ROOF_PUBLIC = 0xFFDEC7A8.toInt()      // kind 3
     const val ROOF_SHED = 0xFFC9CDD0.toInt()        // kind 4 (thin / industrial in the converter)
     const val ROOF_PONTOON = 0xFFB9C4C8.toInt()     // kind 5
     const val ROOF_TOWER = 0xFFD29A70.toInt()       // kind 6 campanile
-    const val ROOF_OUTLINE = 0xFFB98A68.toInt()
+    const val ROOF_OUTLINE = 0xFFB28C78.toInt()
     // west industrial classes (WestOverlay.B_*)
     val WEST_ROOFS = intArrayOf(
         0, 0xFFD6D9DB.toInt(), 0xFFE6DFD2.toInt(), 0xFFDEC9B2.toInt(), 0xFFB9BFC4.toInt(), 0xFFECE5D6.toInt())

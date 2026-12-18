@@ -885,6 +885,51 @@ private fun Suite.define() {
         "hero lots, throat and corridor suppression in place"
     }
 
+    test("map tiles cover both the rotated minimap and fullscreen viewport") {
+        val bounds=MapTiles.viewport(-1547f,875f,360f,104f,43f)
+        // Each rotated corner has a tile, and keys deduplicate without truncating at negative x/y.
+        val keys=MapTiles.keys(bounds,1)
+        check(keys.isNotEmpty() && keys.toSet().size==keys.size) { "duplicate or missing tiles" }
+        val a=43.0*PI/180
+        for (dx in listOf(-360f,360f)) for (dy in listOf(-104f,104f)) {
+            val x=-1547f+(dx*cos(a)+dy*sin(a)).toFloat()
+            val y=-875f+(-dx*sin(a)+dy*cos(a)).toFloat()
+            check(keys.any { val b=it.bounds(); x>=b.left-0.01f && x<=b.right+0.01f && y>=b.top-0.01f && y<=b.bottom+0.01f }) { "rotated corner uncovered" }
+        }
+        val k=MapTiles.Key(2,-3,-5); val pp=k.parent()
+        check(pp.x == -2 && pp.y == -3 && pp.child(1,1)==k) { "negative parent misaligned" }
+        val crop=MapTiles.crop(k.x,k.y,1,256)
+        check(crop.x==128 && crop.y==128 && crop.size==128) { "parent crop wrong" }
+        var level=MapTiles.offlineLevel(0.99f,null)
+        for (zoom in listOf(1.02f,0.98f,1.04f,0.97f)) {
+            val next=MapTiles.offlineLevel(zoom,level)
+            check(next==level) { "LOD thrash at threshold" }; level=next
+        }
+        check(MapTiles.offlineLevel(2.2f,level)>level) { "LOD fails to sharpen" }
+        val full=MapTiles.viewport(0f,0f,8500f,4200f,0f)
+        check(MapTiles.keys(full,MapTiles.offlineLevel(0.08f,null)).size in 1..100) { "overview requests unbounded" }
+        val clamped=MapTiles.clampCenter(Float.POSITIVE_INFINITY,-10000f,-5000f,-3000f,3000f,5000f)
+        check(clamped.first==-1000f && clamped.second==-3000f) { "bad map centre clamp" }
+        "world tile coverage, negative coordinates, stable zoom and map bounds"
+    }
+    test("satellite projection and tile budget agree at heading-up zoom") {
+        val geo=MapTiles.Mercator(45.434,12.338)
+        val view=MapTiles.viewport(-1000f,750f,120f,120f,45f)
+        val z=geo.zoom(view,2.1f,null,16)
+        val tiles=geo.keys(view,z)
+        check(tiles.size in 1..16) { "satellite minimap exceeded budget" }
+        for (x in listOf(view.left,view.cx,view.right)) for(y in listOf(view.top,view.cy,view.bottom)) {
+            check(tiles.any { val b=geo.bounds(it); x>=b.left-0.01f && x<=b.right+0.01f && y>=b.top-0.01f && y<=b.bottom+0.01f }) { "satellite hole" }
+        }
+        val k=tiles.first()
+        val p=geo.bounds(k.parent()); val c=geo.bounds(k)
+        check(c.left>=p.left-0.01f && c.right<=p.right+0.01f && c.top>=p.top-0.01f && c.bottom<=p.bottom+0.01f) { "parent satellite not aligned" }
+        val full=MapTiles.viewport(0f,0f,2500f,1400f,0f)
+        val zz=geo.zoom(full,0.25f,null,48)
+        check(geo.keys(full,zz).size in 1..48) { "fullscreen satellite exceeded cache budget" }
+        "heading-up and fullscreen bounds, parent coverage"
+    }
+
     test("map labels never overlap and districts own only the mid zoom") {
         // every named place on screen at once, whole-Venice spacing: placement is collision-free
         val named = Places.named(world.map.lat0, world.map.lon0)

@@ -438,18 +438,21 @@ class HudView(ctx: Context) : View(ctx) {
         miniAcross += (want - miniAcross) * 0.06f
         val across = miniAcross
         val pxPerM = r.width() / across
-        val rot = if (Settings.minimapNorthUp) 0f else Math.toDegrees(GameState.heading.toDouble()).toFloat() - 90f
+        val northUp=Settings.minimapNorthUp; val heading=GameState.heading
+        val rot = if (northUp) 0f else Math.toDegrees(heading.toDouble()).toFloat() - 90f
         c.translate(cx, cy)
-        // vector map around the boat: tiles are built in the background, drawn crisp at this zoom
-        val halfM = across * 0.75f
-        MapLayer.prefetch(GameState.x - halfM, GameState.y - halfM, GameState.x + halfM, GameState.y + halfM, pxPerM) { postInvalidate() }
-        MapLayer.draw(ink, GameState.x, GameState.y, pxPerM, rot, halfM)
+        // Actual visible extents (the tile engine accounts for rotation itself).
+        val halfW = r.width() / (2f * pxPerM)
+        val halfH = r.height() / (2f * pxPerM)
+        val mapX = GameState.x; val mapY = GameState.y
+        val backdrop = MapLayer.draw(ink, mapX, mapY, pxPerM, rot, halfW, halfH,
+            minimap = true, active = Controls.screen == Screen.NONE) { postInvalidateOnAnimation() }
         // live vaporetti on the minimap, clustered so chips never pile up unreadably
         if (Settings.liveVaporetti) {
             val fleet = com.blazebaal.venice.render.LiveBoats.markers
             val marks = ArrayList<MapDeclutter.Mark>()
             for ((i, v) in fleet.withIndex()) {
-                val q = MapLayer.toScreen(v.x, v.y, GameState.x, GameState.y, pxPerM, rot)
+                val q = MapLayer.toScreen(v.x, v.y, mapX, mapY, pxPerM, rot)
                 if (abs(q.x) > r.width() / 2 || abs(q.y) > r.height() / 2) continue
                 marks.add(MapDeclutter.Mark(i, q.x, q.y))
             }
@@ -461,35 +464,35 @@ class HudView(ctx: Context) : View(ctx) {
             }
         }
         for (e in GameState.emergency) {
-            val q = MapLayer.toScreen(e.x, e.y, GameState.x, GameState.y, pxPerM, rot)
+            val q = MapLayer.toScreen(e.x, e.y, mapX, mapY, pxPerM, rot)
             if (abs(q.x) > r.width() / 2 || abs(q.y) > r.height() / 2) continue
             MapIcons.emergency(ink, q.x, q.y, e.kind, 6.5f * s)
         }
         // the other players: a cyan dot with their initial
         for (p in GameState.players) {
-            val q = MapLayer.toScreen(p.x, p.y, GameState.x, GameState.y, pxPerM, rot)
+            val q = MapLayer.toScreen(p.x, p.y, mapX, mapY, pxPerM, rot)
             if (abs(q.x) > r.width() / 2 || abs(q.y) > r.height() / 2) continue
             ink.fill.style = Paint.Style.FILL; ink.fill.color = PLAYER; c.drawCircle(q.x, q.y, 7f * s, ink.fill)
             ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.2f * s; c.drawCircle(q.x, q.y, 7f * s, ink.stroke)
             ink.label(p.name.take(1).uppercase(), q.x, q.y + 3f * s, 8f, Theme.INK, Paint.Align.CENTER, Theme.black)
         }
         // canal names on the water
-        Canals.draw(ink, 7.5f, 0f, 70 * s, { x, y -> MapLayer.toScreen(x, y, GameState.x, GameState.y, pxPerM, rot) }, { q -> abs(q.x) < r.width() / 2 + 20 * s && abs(q.y) < r.height() / 2 + 10 * s })
+        Canals.draw(ink, 7.5f, 0f, 70 * s, { x, y -> MapLayer.toScreen(x, y, mapX, mapY, pxPerM, rot) }, { q -> abs(q.x) < r.width() / 2 + 20 * s && abs(q.y) < r.height() / 2 + 10 * s }, satellite = backdrop.satellite)
         // waypoint: the navigator's route along the canals (no straight line through the houses) + pin
         if (GameState.hasWaypoint()) {
-            GameState.routeDraw?.let { rt -> routePath(rt, pxPerM, rot)
+            GameState.routeDraw?.let { rt -> routePath(rt, pxPerM, rot, mapX, mapY)
                 // dashed = no route through the water was found, only the direction of the pin (may cross land)
                 if (GameState.routeDashed) ink.stroke.pathEffect = DashPathEffect(floatArrayOf(7 * s, 6 * s), 0f)
                 ink.stroke.color = Color.argb(200, 10, 30, 50); ink.stroke.strokeWidth = 5.5f * s; c.drawPath(ink.path, ink.stroke)
                 ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 3 * s; c.drawPath(ink.path, ink.stroke); ink.stroke.pathEffect = null }
-            val p = MapLayer.toScreen(GameState.wpX, GameState.wpY, GameState.x, GameState.y, pxPerM, rot)
+            val p = MapLayer.toScreen(GameState.wpX, GameState.wpY, mapX, mapY, pxPerM, rot)
             val lim = r.width() / 2 - 12 * s
             val d = hypot(p.x, p.y); val k = if (d > lim) lim / d else 1f
             ink.icon("pin", p.x * k, p.y * k - 6 * s, Theme.YELLOW, 0.9f)
         }
         c.restoreToCount(save)
         // boat arrow (heading-up: always pointing up)
-        val ha = if (Settings.minimapNorthUp) -Math.toDegrees(GameState.heading.toDouble()).toFloat() + 90f else 0f
+        val ha = if (northUp) -Math.toDegrees(heading.toDouble()).toFloat() + 90f else 0f
         val sv = c.save(); c.translate(cx, cy); c.rotate(ha)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.YELLOW
         ink.path.reset(); ink.path.moveTo(0f, -9 * s); ink.path.lineTo(6.5f * s, 7 * s); ink.path.lineTo(0f, 3 * s); ink.path.lineTo(-6.5f * s, 7 * s); ink.path.close()
@@ -497,23 +500,29 @@ class HudView(ctx: Context) : View(ctx) {
         ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.2f * s; c.drawPath(ink.path, ink.stroke)
         c.restoreToCount(sv)
         // north marker on the rim
-        val na = if (Settings.minimapNorthUp) -PI.toFloat() / 2 else GameState.heading - PI.toFloat()
+        val na = if (northUp) -PI.toFloat() / 2 else heading - PI.toFloat()
         val nx = (cx + cos(na) * 48 * s).coerceIn(r.left + 10 * s, r.right - 10 * s); val ny = (cy + sin(na) * 48 * s).coerceIn(r.top + 10 * s, r.bottom - 10 * s)
         ink.glassCircle(nx, ny, 8 * s, Theme.INK)
         ink.label("N", nx, ny + 3.5f * s, 10f, Theme.YELLOW, Paint.Align.CENTER)
         // expand hint
-        if (Settings.mapSatellite) ink.label("Powered by Esri", r.left + 7 * s, r.bottom - 7 * s, 7f, Theme.TEXT_DIM)
+        if (backdrop.sources != 0) {
+            val credit = backdrop.credit()
+            ink.text.setShadowLayer(2 * s, 0f, 0f, Color.BLACK)
+            val fs = min(7f, 7f * (r.width() - 34*s) / max(1f, ink.width(credit,7f)))
+            ink.label(credit,r.left+7*s,r.bottom-7*s,fs.coerceAtLeast(4f),Color.WHITE)
+            ink.text.clearShadowLayer()
+        }
         ink.label("MAPPA", r.right - 8 * s, r.bottom - 7 * s, 8f, Theme.TEXT_DIM, Paint.Align.RIGHT, spacing = 0.1f)
     }
 
     private var miniAcross = 250f
     /** the route as a path in minimap space (into ink.path) */
-    private fun routePath(rt: FloatArray, pxPerM: Float, rot: Float) {
+    private fun routePath(rt: FloatArray, pxPerM: Float, rot: Float, mapX: Float, mapY: Float) {
         ink.path.reset()
         ink.stroke.strokeJoin = Paint.Join.ROUND; ink.stroke.strokeCap = Paint.Cap.ROUND
         for (i in 0 until rt.size / 2) {
             // the first point is the boat: where it is now, under the arrow, not where it was when the line was built
-            val q = if (i == 0) MapLayer.toScreen(GameState.x, GameState.y, GameState.x, GameState.y, pxPerM, rot) else MapLayer.toScreen(rt[i * 2], rt[i * 2 + 1], GameState.x, GameState.y, pxPerM, rot)
+            val q = if (i == 0) MapLayer.toScreen(mapX, mapY, mapX, mapY, pxPerM, rot) else MapLayer.toScreen(rt[i * 2], rt[i * 2 + 1], mapX, mapY, pxPerM, rot)
             if (i == 0) ink.path.moveTo(q.x, q.y) else ink.path.lineTo(q.x, q.y)
         }
     }

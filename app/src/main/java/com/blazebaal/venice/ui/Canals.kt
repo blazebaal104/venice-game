@@ -22,7 +22,7 @@ object Canals {
     val COLOR_SAT = Color.rgb(170, 225, 245)
 
     /** draws the names: toScreen maps world metres to the canvas; labels further apart than minGapPx on screen */
-    fun draw(ink: Ink, size: Float, rotDeg: Float, minGapPx: Float, toScreen: (Float, Float) -> PointF, inView: (PointF) -> Boolean) {
+    fun draw(ink: Ink, size: Float, rotDeg: Float, minGapPx: Float, toScreen: (Float, Float) -> PointF, inView: (PointF) -> Boolean, satellite: Boolean = Settings.mapSatellite) {
         val c = ink.c
         for (cn in all) {
             val n = cn.pts.size / 2
@@ -37,8 +37,8 @@ object Canals {
                 var ang = Math.toDegrees(atan2((pb.y - pa.y).toDouble(), (pb.x - pa.x).toDouble())).toFloat()
                 if (ang > 90f) ang -= 180f; if (ang < -90f) ang += 180f          // never upside down
                 c.save(); c.rotate(ang, p.x, p.y)
-                ink.text.setShadowLayer(3f * ink.dp, 0f, 0f, if (Settings.mapSatellite) Color.argb(200, 10, 40, 60) else Color.argb(190, 255, 255, 255))
-                ink.label(cn.name, p.x, p.y + size * 0.35f * ink.dp, size, if (Settings.mapSatellite) COLOR_SAT else COLOR, Paint.Align.CENTER, Theme.condensedBold, 0.06f)
+                ink.text.setShadowLayer(3f * ink.dp, 0f, 0f, if (satellite) Color.argb(200, 10, 40, 60) else Color.argb(190, 255, 255, 255))
+                ink.label(cn.name, p.x, p.y + size * 0.35f * ink.dp, size, if (satellite) COLOR_SAT else COLOR, Paint.Align.CENTER, Theme.condensedBold, 0.06f)
                 ink.text.clearShadowLayer()
                 c.restore()
                 lastX = p.x; lastY = p.y
