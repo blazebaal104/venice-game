@@ -756,39 +756,24 @@ class LiveBoats(private val world: WorldMap) {
         }
     }
 
-    /** a boat's wake reaching the player: the diverging crest (the edge of the foam trail, which widens with age)
-     *  passing under the hull - one cue per boat per crossing, stronger for big boats under power */
+    private var wakeCooldown = 0f
     private fun wakeHits() {
-        val px = playerX; val py = playerY
-        if (px.isNaN()) return
-        for (b in list) {
-            b.wakeCd -= 0.05f
-            if (b.trailCount < 2 || b.wakeCd > 0f) continue
-            if (abs(b.px - px) > 160f || abs(b.py - py) > 160f) continue
-            var prevX = b.px - cos(b.h) * b.kind.len * 0.5f; var prevY = b.py - sin(b.h) * b.kind.len * 0.5f; var prevAge = 0f
-            for (k in 1..b.trailCount) {
-                val o = ((b.trailHead - k + TRAIL_N * 2) % TRAIL_N) * 4
-                val x = b.trail[o]; val y = b.trail[o + 1]; val age = time - b.trail[o + 2]; val str = b.trail[o + 3]
-                if (age > 30f) break
-                val ex = x - prevX; val ey = y - prevY; val l2 = ex * ex + ey * ey
-                val t = if (l2 > 1e-4f) (((px - prevX) * ex + (py - prevY) * ey) / l2).coerceIn(0f, 1f) else 0f
-                val a = prevAge + (age - prevAge) * t
-                val dist = hypot(px - (prevX + ex * t), py - (prevY + ey * t))
-                val crest = b.kind.beam * 0.35f + a * 0.35f
-                if (a > 1.5f && abs(dist - crest) < 1.6f) {
-                    val st = str * (1f - a / 30f) * (b.kind.len / 20f)
-                    if (st > 0.05f) { cues.add(floatArrayOf(CUE_WAKE, px, py, st, 0f)); b.wakeCd = 4f }
-                    break
-                }
-                prevX = x; prevY = y; prevAge = age
-            }
+        wakeCooldown -= 0.05f
+        val crest = WakeWaves.sample(playerX, playerY)
+        if (wakeCooldown <= 0f && crest > 0.065f) {
+            cues.add(floatArrayOf(CUE_WAKE, playerX, playerY, min(1f, crest*3f), 0f))
+            wakeCooldown = 0.85f
         }
     }
 
     /** model matrix (translation * rotZ(heading) * rotY(squat)) written into out, no allocation */
     fun model(b: Boat, time: Float, waveAmp: Float, out: FloatArray) {
-        val z = Waves.height(b.px, b.py, time, waveAmp) * 0.5f
-        val pitch = -0.012f * b.rpm * min(1f, b.speed / 3f)      // squats by the stern under power
+        val l = b.kind.len * 0.4f
+        val dx = cos(b.h)*l; val dy = sin(b.h)*l
+        val bow = WakeWaves.sample(b.px+dx,b.py+dy)
+        val aft = WakeWaves.sample(b.px-dx,b.py-dy)
+        val z = (bow+aft+WakeWaves.sample(b.px,b.py))*0.22f + Waves.height(b.px, b.py, time, waveAmp) * 0.5f
+        val pitch = (aft-bow)*0.35f/l - 0.012f * b.rpm * min(1f, b.speed / 3f)      // squats by the stern under power
         val ch = cos(b.h); val sh = sin(b.h); val cp = cos(pitch); val sp = sin(pitch)
         out[0] = ch * cp; out[1] = sh * cp; out[2] = -sp; out[3] = 0f
         out[4] = -sh; out[5] = ch; out[6] = 0f; out[7] = 0f

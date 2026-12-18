@@ -136,8 +136,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "Compilo acqua e cielo" to {
             water = Program(Shaders.WATER_VS, Shaders.WATER_FS, "water")
             waterSimple = Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FLAT_FS, "water-flat")
-            // one big flat quad around the camera (the simple water needs no grid: nothing is displaced)
-            flatWater = Mesh(floatArrayOf(-3000f, -3000f, 0f, 3000f, -3000f, 0f, 3000f, 3000f, 0f, -3000f, -3000f, 0f, 3000f, 3000f, 0f, -3000f, 3000f, 0f), 3, intArrayOf(3))
             skyFull = Program(Shaders.SKY_VS, Shaders.SKY_FS, "sky"); sky = skyFull
             skyLow = Program(Shaders.SKY_VS, Shaders.SKY_LOW_FS, "sky-low")
             depth = Program(Shaders.DEPTH_VS, Shaders.DEPTH_FS, "depth")
@@ -167,12 +165,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
             waterN = WaterNormals.create()
             foamT = loadData("water/foam.png")
-            kelvinT = loadData("water/kelvin.png"); sprayT = loadData("water/spray.png")
-            for (t in intArrayOf(kelvinT, sprayT)) if (t != 0) { glBindTexture(GL_TEXTURE_2D, t); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE) }
+            initWakeTexture(); sprayT = loadData("water/spray.png")
+            for (t in intArrayOf(sprayT)) if (t != 0) { glBindTexture(GL_TEXTURE_2D, t); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE) }
             decalP = try { Program(Shaders.DECAL_VS, Shaders.DECAL_FS, "decal") } catch (e: Throwable) { android.util.Log.e("Venice", "wake decals off", e); null }
-            decalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 4), WakeDecals.MAX_V * WakeDecals.F)
             sprayDecalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 4), WakeDecals.SPRAY_V * WakeDecals.F)
-            nearMesh = DynMesh(WakeDecals.F, intArrayOf(3, 4), WakeDecals.NEAR_V * WakeDecals.F)
         },
         "Varo la tua barca" to { loadBoat() },
         "San Marco, Rialto e i monumenti" to { loadLandmarks() },
@@ -348,8 +344,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val fleetMeshes = arrayOfNulls<Mesh>(4); private val fleetLod = arrayOfNulls<Mesh>(4)
     private val boatModel = FloatArray(16)
     private var smokeP: Program? = null; private var blastP: Program? = null; private var blastT = 0
-    private var decalP: Program? = null; private var kelvinT = 0; private var sprayT = 0
-    private lateinit var decalMesh: DynMesh; private lateinit var sprayDecalMesh: DynMesh; private lateinit var nearMesh: DynMesh
+    private var decalP: Program? = null; private var sprayT = 0
+    private lateinit var sprayDecalMesh: DynMesh
     private val decals = WakeDecals()
     private lateinit var smokeMesh: InstMesh
     private val smokeData = FloatArray(LiveBoats.MAX_SMOKE * 6)
@@ -1518,7 +1514,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var grassP: Program; private lateinit var grass: MarshGrass
     private var gullP: Program? = null; private var gulls: Gulls? = null
     private var towT = 0f; private var weedWarned = false
-    private var flatWater: Mesh? = null
+
     // ---- frozen background while a page is open: the last frame, blurred, and no more rendering
     private var frozen = false; private var frzTex = 0; private var frzW = 0; private var frzH = 0
     private fun playingOnline() = Settings.online && net?.online == true
@@ -1805,6 +1801,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         sh.auto?.let { a ->
             boat.x = a.x; boat.y = a.y; boat.heading = a.h
             boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f
+            boat.vz = 0f; boat.pitchRate = 0f; boat.rollRate = 0f
+            boat.z = 0f; boat.pitch = 0f; boat.roll = 0f; boat.airborne = false
+            boat.splash = 0f; boat.slam = 0f; boat.porpZ = 0f; boat.porpPitch = 0f
         }
         for (e in evs) when (e) {
             is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis(); com.blazebaal.venice.ui.Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0L, life = (3400L + e.text.length * 55L).coerceAtMost(6500L), speech = true) }
@@ -2099,7 +2098,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             tripTime += sdt
             val ox = boat.x; val oy = boat.y
             boat.marsh = world.marsh(boat.x, boat.y)
+            boat.taxiHull = taxiMode
             if (!wrecked && shift?.auto == null) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
+            else { boat.time += sdt; boat.resetWakeContact() }
             // the hurt engine smokes from under its cover (or what's left of it)
             if (damage.hits >= 2 && !wrecked) {
                 val bmm = boatModel(); val e = objToWorld(bmm, -0.32f, 0f, if (damage.cowlLost) 0.6f else 1.0f)
@@ -2129,7 +2130,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             taxiTick(sdt)
             if (boat.splash > 1.5f) Audio.event(Audio.EV_SPLASH, boat.splash)
             distance += hypot(boat.x - ox, boat.y - oy)
-            fx.update(sdt, boat, if (Controls.engineOn) thr else 0f)
+            fx.update(sdt, boat, if (Controls.engineOn && shift?.auto == null) thr else 0f, playerProp)
 
         }
         LiveBoats.playerX = boat.x; LiveBoats.playerY = boat.y
@@ -2173,7 +2174,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             for (c in gl.calls) Audio.event(if (c.size > 3 && c[3] > 0.5f) Audio.EV_SWALLOW else Audio.EV_GULL, c[2], c[0], c[1])
             gl.calls.clear()
         }
-        if (!paused) watchEvents(sdt)
+        if (!paused) { advanceWakes(sdt); watchEvents(sdt) }
+        moored?.taxiPhysics = if (taxiMode && shift?.auto == null) boat else null
         feedAudio(paused)
         GameState.x = boat.x; GameState.y = boat.y; GameState.heading = boat.heading; GameState.speedKmh = boat.speedKmh()
         GameState.distanceM = distance.toFloat()
@@ -2686,31 +2688,91 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun farDist(t: GpuTile): Float = hypot(abs(camX - t.cx) + TILE_SIZE / 2f, abs(camY - t.cy) + TILE_SIZE / 2f)
     private fun mooredDist() = min(Settings.detailDistance, if (Settings.simple) 90f else 230f)
 
+    private val playerProp get() = if (taxiMode) WakeWaves.TAXI else WakeWaves.RUNABOUT
+    private var wakeDebt = 0f
+    private var wakeTexture = 0
+    private var uploaded = -1
+    private val wakePixels = java.nio.ByteBuffer.allocateDirect(WakeWaves.N*WakeWaves.N*2)
+    private fun initWakeTexture() {
+        WakeWaves.clear(); uploaded = -1; wakeDebt = 0f
+        val ids = IntArray(1)
+        glGenTextures(1, ids, 0); wakeTexture = ids[0]
+        glBindTexture(GL_TEXTURE_2D, wakeTexture)
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RG8, WakeWaves.N, WakeWaves.N)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+    }
+
+    private fun bindWakes(p: Program) {
+        glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, wakeTexture)
+        if (uploaded != WakeWaves.revision) {
+            WakeWaves.pack(wakePixels)
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WakeWaves.N, WakeWaves.N, GL_RG, GL_UNSIGNED_BYTE, wakePixels)
+            uploaded = WakeWaves.revision
+        }
+        p.i("uField", 11)
+        if (WakeWaves.ox.isFinite() && WakeWaves.enabled)
+            p.vec3("uFieldBox", WakeWaves.ox, WakeWaves.oy, 1f/(WakeWaves.N*WakeWaves.CELL))
+        else p.vec3("uFieldBox", 0f, 0f, 0f)
+    }
+
+    private fun source(id: Int, x: Float, y: Float, angle: Float, speed: Float, prop: Float) {
+        if (abs(x-boat.x)>75f || abs(y-boat.y)>75f) return
+        val d = prop + speed*wakeDebt
+        val px = x-cos(angle)*d; val py = y-sin(angle)*d
+        WakeWaves.emit(id, px, py, speed, world)
+    }
+
+    private fun advanceWakes(dt: Float) {
+        wakeDebt = min(0.14f, wakeDebt+dt)
+        while (wakeDebt >= WakeWaves.STEP) {
+            wakeDebt -= WakeWaves.STEP
+            WakeWaves.begin(boat.x,boat.y,world)
+            if (!exploded && shift?.auto == null && !boat.airborne)
+                source(-1,boat.x,boat.y,boat.heading,boat.surge,playerProp)
+            for ((id,q) in remotes) if (id !in remoteExploded)
+                source(200000+id,q[0],q[1],q[3],q[6],if (q[9] < -0.5f) WakeWaves.TAXI else WakeWaves.RUNABOUT)
+            val mb = moored
+            if (mb != null) for (i in npcPoses.indices) {
+                val q = npcPoses[i]
+                val variant = mb.catalog.variants.getOrNull(q[3].toInt()) ?: continue
+                source(npcIds[i],q[0],q[1],q[2],q[4],mb.propDistance(variant,npcIds[i]))
+            }
+            for (w in live.wakes) source(300000+w[6].toInt(),w[0],w[1],w[2],w[3],w[4])
+            WakeWaves.step()
+        }
+    }
+
     private fun drawWater(vp: FloatArray, r: Target) {
         if (!Bench.on("water")) return
         // lids over the open moored and passing boats, depth only: the water can't show inside their hulls
         moored?.let { mb -> generic.use(); common(generic, vp, ident, -1000f); mb.drawLids(generic) }
+        // Keep the entire height field in the fine grid, including when the camera turns.
+        val cx = floor(boat.x / 4f)*4f; val cy = floor(boat.y / 4f)*4f
         if (Settings.simple) {
-            // one water for every mode: flat, baked ripples, the sky projected on it, a sun glint - nothing simulated,
-            // no reflection pass, no shadow map
             val w = waterSimple
             w.use(); common(w, vp, ident, -1000f, false)
-            w.vec3("uCenter", floor(camX / 40f) * 40f, floor(camY / 40f) * 40f, 0f); w.f("uWaveAmp", boat.waveAmp)
+            bindWakes(w); w.vec3("uCenter", cx, cy, 0f); w.f("uWaveAmp", boat.waveAmp)
             glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, waterN); w.i("uWaterN", 10)
             val rl = reflLow
             w.f("uReflOn", if (rl != null && reflValid) 1f else 0f)
             if (rl != null) { glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, rl.tex); w.i("uRefl", 5); glUniform2f(w.loc("uScreen"), scene!!.w.toFloat(), scene!!.h.toFloat()) }
-            flatWater?.draw()
+            setPlanes(vp)
+            drawGrid(waterNear, nearBlocks, cx, cy)
+            drawGrid(waterMid, midBlocks, cx, cy)
+            waterFar?.draw()
             return
         }
         water.use(); common(water, vp, ident, -1000f)
-        val cx = floor(camX / 40f) * 40f; val cy = floor(camY / 40f) * 40f
+        bindWakes(water)
         water.vec3("uCenter", cx, cy, 0f); water.f("uWaveAmp", boat.waveAmp)
         glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, r.tex); water.i("uRefl", 5)
 
         glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, waterN); water.i("uWaterN", 10)
 
-        glUniform4f(water.loc("uBoat"), boat.x, boat.y, boat.heading, abs(boat.surge)); glUniform2f(water.loc("uHull"), Boat.HALF_LEN, Boat.HALF_BEAM)
+        glUniform4f(water.loc("uBoat"), boat.x, boat.y, boat.heading, abs(boat.surge)); glUniform2f(water.loc("uHull"), playerProp, if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM)
         glUniform2f(water.loc("uScreen"), scene!!.w.toFloat(), scene!!.h.toFloat())
         setPlanes(vp)
         water.f("uGridHalf", 1e6f); drawGrid(waterNear, nearBlocks, cx, cy)
@@ -3183,26 +3245,18 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (stage >= 2) for (l in TaxiRig.lamps) at(l[0], l[1], l[2], 1.0f * (0.25f + 0.75f * k), 0.78f * (0.25f + 0.75f * k), 0.45f * (0.25f + 0.75f * k), 0.09f)
     }
 
-    /** pre-baked wakes (render/WakeDecals): every NPC boat, and the player's boat in Semplice with its water column */
+    /** Only airborne spray. Surface displacement and turbulence are in the water itself. */
     private fun drawWakeDecals(vp: FloatArray) {
         val p = decalP ?: return
         decals.begin()
         val cat = moored?.catalog
-        // every moving boat's V of waves, felt by our hull when we cross it (core/WakeWaves)
-        for (i in npcPoses.indices) { val q = npcPoses[i]; if (abs(q[0] - boat.x) < 300f && abs(q[1] - boat.y) < 300f) WakeWaves.record(npcIds[i], q[0], q[1], q[4], boat.time) }
-        for ((id, q) in remotes) WakeWaves.record(200000 + id, q[0], q[1], q[6], boat.time)
-        for (w in live.wakes) if (abs(w[0] - boat.x) < 300f && abs(w[1] - boat.y) < 300f) WakeWaves.record(300000 + w[6].toInt(), w[0], w[1], w[3], boat.time)
-        WakeWaves.prune(boat.time)
-        // Reserve room in the shared buffers for our boat and other players first.
-        if (!exploded) {
-            // the taxi is longer than the runabout: its transom (and the propeller's water) is at its stern, not inside it
-            val hl = if (taxiMode) -TaxiShift.STERN_X + 0.2f else Boat.HALF_LEN; val hb = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
-            decals.boat(-1, boat.x, boat.y, boat.heading, boat.surge, hl, hb * 2f, Boat.TOP_SPEED, true, boat.time)
-            decals.nearField(boat.x, boat.y, boat.heading, boat.surge, hl, hb * 2f, Boat.TOP_SPEED, true, id = -1)
+        if (!exploded && shift?.auto == null && abs(boat.surge)>0.65f) {
+            val hl = if (taxiMode) 5.1f else Boat.HALF_LEN
+            val hb = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
             val kmh = boat.speedKmh(); val tr = Controls.trimPct / 100f
             // porpoising: the column collapses while the hull is in the air and every slap throws spray out at the bow
             val col = playerColumn(kmh, tr) * (if (boat.porpoise > 0.1f && boat.slam < 0.2f) 0.55f else 1f)
-            decals.throwUp(-1, boat.x, boat.y, boat.heading, hl, hb, col, playerBow(kmh, tr), camX, camY, boat.time)
+            decals.throwUp(-1, boat.x, boat.y, boat.heading, hl, hb, col, playerBow(kmh, tr), camX, camY, boat.time, playerProp)
             // a slam (porpoising, or landing from a jump): a burst of spray left on the water where the hull hit
             if (boat.splash > lastSplash + 0.4f && boat.splash > 0.9f && boat.speedKmh() > 12f)
                 decals.slam(boat.x, boat.y, boat.heading, hl, hb, boat.splash / 2.6f, boat.time)
@@ -3210,32 +3264,26 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         decals.bursts(boat.time)
         for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 350f) {
-            decals.boat(200000 + id, q[0], q[1], q[3], q[6], Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, boat.time)
-            decals.nearField(q[0], q[1], q[3], q[6], Boat.HALF_LEN, Boat.HALF_BEAM * 2f, Boat.TOP_SPEED, true, id = 200000 + id)
-            decals.throwUp(200000 + id, q[0], q[1], q[3], Boat.HALF_LEN, Boat.HALF_BEAM, playerColumn(q[6] * 3.6f, q[7]), playerBow(q[6] * 3.6f, q[7]), camX, camY, boat.time)
+            if (id in remoteExploded || abs(q[6]) < 0.65f) continue
+            val taxi = q[9] < -0.5f
+            val prop = if (taxi) WakeWaves.TAXI else WakeWaves.RUNABOUT
+            decals.throwUp(200000 + id, q[0], q[1], q[3], if (taxi) 5.1f else Boat.HALF_LEN, if (taxi) TaxiShift.HALF_BEAM else Boat.HALF_BEAM, playerColumn(q[6] * 3.6f, q[7]), playerBow(q[6] * 3.6f, q[7]), camX, camY, boat.time, prop)
         }
         for (i in npcPoses.indices) {
             val q = npcPoses[i]
             val dNpc = hypot(q[0] - camX, q[1] - camY)
             if (dNpc > 350f) continue
-            val base = cat?.variants?.getOrNull(q[3].toInt())?.base ?: continue
-            val top = NpcBoats.top(base); val planing = top > 8f
-            decals.boat(npcIds[i], q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing, boat.time)
-            if (dNpc < 160f) decals.nearField(q[0], q[1], q[2], q[4], npcSizes[i][0], npcSizes[i][1], top, planing, if (dNpc < 40f) 0.9f else if (dNpc < 90f) 1.4f else 2.2f, npcIds[i])
+            val variant = cat?.variants?.getOrNull(q[3].toInt()) ?: continue
+            val top = NpcBoats.top(variant.base); val planing = top > 8f
+            val prop = moored?.propDistance(variant,npcIds[i]) ?: continue
             if (planing) {
                 // the prop wash: a low column once it is moving (taxis in the canal too), tall flat out; the bow sheets over the hump
                 val f = q[4] / top
                 val col = (0.22f * smoothstep(0.08f, 0.3f, f) + 0.5f * smoothstep(0.6f, 1f, f)) * smoothstep(0.5f, 2f, q[4])
-                decals.throwUp(npcIds[i], q[0], q[1], q[2], npcSizes[i][0], npcSizes[i][1] / 2, col, 0.8f * smoothstep(0.1f, 0.3f, f) * (1f - smoothstep(0.4f, 0.65f, f)), camX, camY, boat.time)
+                decals.throwUp(npcIds[i], q[0], q[1], q[2], npcSizes[i][0], npcSizes[i][1] / 2, col, 0.8f * smoothstep(0.1f, 0.3f, f) * (1f - smoothstep(0.4f, 0.65f, f)), camX, camY, boat.time, prop)
             }
         }
-        for (w in live.wakes) {
-            if (hypot(w[0] - camX, w[1] - camY) > 350f) continue
-            decals.boat(300000 + w[6].toInt(), w[0], w[1], w[2], w[3], w[4], w[5], 6f, false, boat.time)
-            if (hypot(w[0] - camX, w[1] - camY) < 180f) decals.nearField(w[0], w[1], w[2], w[3], w[4], w[5], 6f, false, id = 300000 + w[6].toInt())
-        }
-        decals.end(boat.time)
-        if (decals.wakeN == 0 && decals.sprayN == 0 && decals.nearN == 0) return
+        if (decals.sprayN == 0) return
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
         p.use(); common(p, vp, ident, -1000f, false)
         p.f("uWaveOn", if (Settings.simple) 0f else 1f); p.f("uWaveAmp", boat.waveAmp)
@@ -3243,15 +3291,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
         glActiveTexture(GL_TEXTURE7); p.i("uTex", 7)
         glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, foamT); p.i("uFoamT", 11); glActiveTexture(GL_TEXTURE7)
-        if (decals.wakeN > 0) {
-            glBindTexture(GL_TEXTURE_2D, kelvinT); p.f("uMode", 0f)
-            decalMesh.upload(decals.wake, decals.wakeN * WakeDecals.F); decalMesh.draw(GL_TRIANGLES)
-        }
-        if (decals.nearN > 0) {
-            glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, foamT); p.i("uFoamT", 11); glActiveTexture(GL_TEXTURE7)
-            p.f("uMode", 2f)
-            nearMesh.upload(decals.near, decals.nearN * WakeDecals.F); nearMesh.draw(GL_TRIANGLES)
-        }
         if (decals.sprayN > 0) {
             glBindTexture(GL_TEXTURE_2D, sprayT); p.f("uMode", 1f)
             sprayDecalMesh.upload(decals.spray, decals.sprayN * WakeDecals.F); sprayDecalMesh.draw(GL_TRIANGLES)
