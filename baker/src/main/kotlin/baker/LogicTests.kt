@@ -292,17 +292,21 @@ private fun Suite.define() {
         }
         fun height(a: Float) = w.sample(px(a,0f),py(a,0f))
         val pit = (-6..-2).minOf { height(it/5f) }
-        check(pit in -0.06f..-0.018f && height(-2.8f)-pit > 0.014f) { "dip behind prop: $pit m, 2.8 m aft: ${height(-2.8f)} m" }
+        check(pit in -0.075f..-0.044f && height(-2.8f)-pit > 0.03f && height(0.8f)-pit > 0.03f) { "dip behind prop: $pit m, 2.8 m aft: ${height(-2.8f)} m" }
         w.pack(pixels)
         val trail = (-6..-2).map { foam(it.toFloat(),0f) }
         check(crest > 0.018f && crest < 0.10f) { "canal crest $crest m" }
         check(trail.min() >= 16) { "no continuous white trail: $trail" }
+        val trace = listOf(-1f, 1f).map { side ->
+            (-5..-2).map { a -> listOf(0.90f,1.10f,1.30f).maxOf { b -> foam(a.toFloat(),b*side) } }.average()
+        }
+        check(trace.all { it in 4.0..(trail.drop(1).average()*0.72) }) { "faint traces $trace vs central $trail" }
         check(foam(-2f,6f) == 0 && foam(-2f,-6f) == 0) { "foam on banks" }
         repeat(210) { w.emit(-1,x,y,speed,world); w.step() } // Stale speed while stationary.
         w.pack(pixels)
         check(foam(-2f,0f) <= 1) { "moored boat keeps its trail" }
         w.clear()
-        "crest $crest m, prop dip $pit m, trail aeration bytes $trail"
+        "crest $crest m, prop dip $pit m, trail aeration bytes $trail, side traces $trace"
     }
 
     test("wake roots start beside the propeller and widen aft on either side") {

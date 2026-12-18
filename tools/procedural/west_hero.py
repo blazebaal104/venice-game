@@ -605,7 +605,9 @@ def shelter(w, x, y, rot, z=G, length=9.0):
     c, s = math.cos(rot), math.sin(rot)
     bx, by = x + s * 0.8, y - c * 0.8          # back panel line
     # plinth the whole shelter stands on (grounded, not floating over the quay)
-    w.concrete(); w.box(x, y, z + 0.07, length / 2 + 0.25, 1.05, 0.07, rot)
+    # 2026-12-18 (Bhoom: 'bus station floating'): plinth sunk 0.9 m so it meets the pavement
+    # wherever it really is, and the glazing runs down to it (no see-through gap under the panels)
+    w.concrete(); w.box(x, y, z - 0.38, length / 2 + 0.25, 1.05, 0.52, rot)
     w.col(0.42, 0.42, 0.40, 0.05); w.box(x, y, z + 0.15, length / 2 + 0.25, 1.05, 0.015, rot)
     # posts: back line + front canopy posts, chunky pale steel
     w.col(0.30, 0.32, 0.34, 0.5)
@@ -619,9 +621,9 @@ def shelter(w, x, y, rot, z=G, length=9.0):
     for k in range(seg):
         sx = -length / 2 + (k + 0.5) * length / seg
         w.col(0.13, 0.19, 0.24, 0.75)
-        w.box(bx + sx * c, by + sx * s, z + 1.32, length / seg / 2 - 0.07, 0.025, 0.92, rot)
+        w.box(bx + sx * c, by + sx * s, z + 1.22, length / seg / 2 - 0.07, 0.025, 1.04, rot)
     w.col(0.30, 0.32, 0.34, 0.5)
-    w.box(bx, by, z + 0.34, length / 2 - 0.1, 0.05, 0.10, rot)    # bottom rail
+    w.box(bx, by, z + 0.24, length / 2 - 0.1, 0.05, 0.12, rot)    # bottom rail
     w.box(bx, by, z + 2.30, length / 2 - 0.1, 0.05, 0.08, rot)    # top rail
     for k in range(seg + 1):                                        # mullions
         sx = -length / 2 + k * length / seg
@@ -1564,7 +1566,7 @@ def liberta_chunk(name, origin, s0, s1):
 MOVER = [(-2400, 897), (-2337, 860), (-2306, 846), (-2176, 792), (-2168, 788), (-2161, 782), (-2074, 698),
          (-2058, 678), (-2040, 661), (-2016, 643), (-2000, 629), (-1987, 620), (-1976, 614), (-1898, 587),
          (-1885, 580), (-1715, 446)]
-def mover_z(s): return 7.6
+def mover_z(s): return 9.0   # 2026-12-18 raised from 7.6 (Bhoom: the line sat too low vs the real one)
 def _water_spans(line, step=1.0, max_len=45.0):
     """(s_in, s_out) stretches of open water along a line no longer than max_len (canals, not lagoon)"""
     L = plen(line); out = []; s = 0.0; start = None
@@ -1700,6 +1702,52 @@ def people_mover(w, s0, s1, stations=(), vehicle_s=None):
         _mover_core(w, p0, p1, [st for st in stations if p0 <= st[0] <= p1],
                     vehicle_s if vehicle_s is not None and p0 + 15 <= vehicle_s <= p1 - 15 else None)
 
+TRUSS_WHITE = (0.84, 0.83, 0.78, 0.35)
+
+def truss_span(w, s0, s1):
+    """The People Mover's real structure, whole line (Bhoom's photos 2026-12-18): guideway deck with a
+    plain white railing on a white tubular space truss - two top chords under the deck edges, one
+    big bottom tube, zigzag diagonals and transverse struts (inverted triangle section)."""
+    seg = subline(MOVER, s0, s1)
+    if len(seg) < 2: return
+    zt = mover_z(0); zd = zt - 0.45; zbt = zd - 2.25
+    def P(s, off, z):
+        p, t, n = at_s(MOVER, s); return (p[0] + n[0] * off, p[1] + n[1] * off, z)
+    w.deck(seg, 5.0, zt, 0.45, top_mat=lambda: w.concrete_dark(), side_mat=lambda: w.col(*TRUSS_WHITE), step=6.0)
+    w.steel_dark()
+    for off in (-1.05, 1.05): w.strip(seg, off, 0.34, zt + 0.07, step=6.0)
+    rstep = 6.0 if not w.lod else 12.0
+    k = s0
+    while k < s1 - 0.01:
+        k2 = min(s1, k + rstep)
+        for off in (-2.3, 2.3):                                  # chords follow the curve piecewise
+            w.col(*TRUSS_WHITE)
+            w.beam(P(k, off, zd), P(k2, off, zd), 0.26, 0.26)
+            w.beam(P(k, off * 1.065, zt + 1.1), P(k2, off * 1.065, zt + 1.1), 0.09, 0.09)    # handrail
+            if not w.lod: w.beam(P(k, off * 1.065, zt + 0.55), P(k2, off * 1.065, zt + 0.55), 0.05, 0.05)
+        w.col(*TRUSS_WHITE); w.beam(P(k, 0, zbt), P(k2, 0, zbt), 0.62, 0.62)                # bottom tube
+        k = k2
+    if not w.lod:
+        k = s0
+        while k <= s1 + 0.01:
+            for off in (-2.45, 2.45):
+                q = P(k, off, zt); w.col(*TRUSS_WHITE); w.cyl(q[0], q[1], zt, zt + 1.1, 0.045, 5)
+            k += 2.4
+    bay = 3.0 if not w.lod else 6.0
+    L = s1 - s0
+    nb = max(1, int(round(L / bay))); bay = L / nb
+    for k in range(nb + 1):
+        sk = s0 + k * bay
+        w.col(*TRUSS_WHITE)
+        w.beam(P(sk, -2.3, zd), P(sk, 2.3, zd), 0.16, 0.16)
+        if k < nb:
+            sm = sk + bay / 2
+            for off in (-2.3, 2.3):
+                w.beam(P(sk, 0, zbt), P(sm, off, zd), 0.17, 0.17)
+                w.beam(P(sm, off, zd), P(sk + bay, 0, zbt), 0.17, 0.17)
+        if not w.lod:
+            for off in (-2.3, 2.3): w.beam(P(sk, off, zd), P(sk, 0, zbt), 0.12, 0.12)
+
 def canal_truss(w, s0, s1, wa, wb):
     """People Mover over the canal at P.le Roma, after Bhoom's street-level photos (2026-12-18):
     a white tubular space truss - inverted triangle: two top chords under the deck edges, one big
@@ -1714,54 +1762,28 @@ def canal_truss(w, s0, s1, wa, wb):
     WHITE = (0.84, 0.83, 0.78, 0.35); GREY = (0.50, 0.53, 0.55, 0.45)
     def P(s, off, z):
         p, t, n = at_s(MOVER, s); return (p[0] + n[0] * off, p[1] + n[1] * off, z)
-    seg = subline(MOVER, s0, s1)
-    # deck + guide rails + white railing on top
-    w.deck(seg, 5.0, zt, 0.45, top_mat=lambda: w.concrete_dark(), side_mat=lambda: w.col(*WHITE), step=6.0)
-    w.steel_dark()
-    for off in (-1.05, 1.05): w.strip(seg, off, 0.34, zt + 0.07, step=6.0)
-    for off in (-2.45, 2.45):
-        w.col(*WHITE)
-        w.beam(P(s0, off, zt + 1.1), P(s1, off, zt + 1.1), 0.09, 0.09)
-        w.beam(P(s0, off, zt + 0.55), P(s1, off, zt + 0.55), 0.05, 0.05)
-        k = s0
-        while k <= s1 + 0.01:
-            q = P(k, off, zt); w.cyl(q[0], q[1], zt, zt + 1.1, 0.045, 5); k += 2.4
-    # space truss
-    w.col(*WHITE)
-    for off in (-2.3, 2.3): w.beam(P(s0, off, zd), P(s1, off, zd), 0.26, 0.26)          # top chords
-    w.beam(P(s0, 0, zbt), P(s1, 0, zbt), 0.62, 0.62)                                       # bottom tube
-    bay = 3.0 if not w.lod else 6.0
-    nb = max(2, int(round(L / bay))); bay = L / nb
-    for k in range(nb + 1):
-        sk = s0 + k * bay
-        w.col(*WHITE)
-        w.beam(P(sk, -2.3, zd), P(sk, 2.3, zd), 0.16, 0.16)                               # transverse strut
-        if k < nb:
-            sm = sk + bay / 2
-            for off in (-2.3, 2.3):                                                       # zigzag diagonals
-                w.beam(P(sk, 0, zbt), P(sm, off, zd), 0.17, 0.17)
-                w.beam(P(sm, off, zd), P(sk + bay, 0, zbt), 0.17, 0.17)
-        if not w.lod:                                                                     # cross frame
-            for off in (-2.3, 2.3): w.beam(P(sk, off, zd), P(sk, 0, zbt), 0.12, 0.12)
-    # stone piers on the banks, struts splaying up to the truss
-    for sp in (wa - 3.5, wb + 3.5):
+    truss_span(w, s0, s1)
+    # a pair of square Istrian-stone piers on each bank, either side of the footbridge stairs,
+    # splayed white struts up to the truss chords (as in the photos)
+    for sp in (wa - 3.0, wb + 3.0):
         p, t, n = at_s(MOVER, sp); rot = math.atan2(t[1], t[0])
-        top = zbt - 0.8
-        w.mat(ISTRIAN, 0.86, 0.84, 0.78)
-        w.box(p[0], p[1], (top + 0.2) / 2, 1.35, 1.6, (top - 0.2) / 2 + 0.2, rot)
-        w.mat(ISTRIAN_WORN, 0.62, 0.62, 0.58)
-        for jz in range(1, int(top / 0.9)):                                               # stone courses
-            w.box(p[0], p[1], jz * 0.9, 1.37, 1.62, 0.025, rot)
-        w.col(0.10, 0.13, 0.10, 0.1); w.box(p[0], p[1], 0.15, 1.42, 1.67, 0.35, rot)      # waterline
-        w.col(*WHITE)
+        top = zbt - 0.6
         for side in (-1, 1):
-            for dd in (-1.6, 1.6):
-                w.beam(P(sp, 0.0, top), P(sp + dd, 2.3 * side, zd), 0.22, 0.22)
-        w.beam(P(sp, 0, top), P(sp, 0, zbt), 0.5, 0.5)
-        if not w.lod:
-            BLOCKS.append((p[0], p[1], math.degrees(rot), 1.5, 1.8, 0.0))
+            q = P(sp, 3.3 * side, 0)
+            w.mat(ISTRIAN, 0.86, 0.84, 0.78)
+            w.box(q[0], q[1], (top - 0.3) / 2, 1.25, 1.25, (top + 0.3) / 2, rot)
+            w.mat(ISTRIAN_WORN, 0.62, 0.62, 0.58)
+            for jz in range(1, int(top / 0.9)):
+                w.box(q[0], q[1], jz * 0.9, 1.27, 1.27, 0.025, rot)
+            w.col(0.86, 0.85, 0.80, 0.2); w.box(q[0], q[1], top + 0.08, 1.35, 1.35, 0.08, rot)   # cap
+            w.col(*WHITE)
+            for dd in (-1.4, 1.4):
+                w.beam(P(sp, 3.3 * side, top + 0.16), P(sp + dd, 2.3 * side, zd), 0.22, 0.22)
+            w.beam(P(sp, 3.3 * side, top + 0.16), P(sp, 0, zbt), 0.24, 0.24)
+            if not w.lod:
+                BLOCKS.append((q[0], q[1], math.degrees(rot), 1.3, 1.3, 0.0))
     # lower footbridge: grey steel X-lattice truss on its own lower stone piers
-    fz = 2.75                                   # deck top: clear gap under the truss, as in the photos
+    fz = 3.6                                    # deck top
     fa, fb = wa - 1.5, wb + 1.5
     fseg = subline(MOVER, fa, fb)
     w.deck(fseg, 3.2, fz, 0.35, top_mat=lambda: w.col(0.56, 0.57, 0.56, 0.2), side_mat=lambda: w.col(*GREY), step=4.0)
@@ -1786,8 +1808,12 @@ def canal_truss(w, s0, s1, wa, wb):
         w.mat(ISTRIAN, 0.84, 0.82, 0.76)
         w.box(q[0] + n[0] * 2.4, q[1] + n[1] * 2.4, (fz - 0.35) / 2, 1.1, 0.7, (fz - 0.35) / 2 + 0.05, rot)   # stone abutment cheeks
         w.box(q[0] - n[0] * 2.4, q[1] - n[1] * 2.4, (fz - 0.35) / 2, 1.1, 0.7, (fz - 0.35) / 2 + 0.05, rot)
-        # stairs down to the quay along the line, gate at the top
+        # stairs down to the quay along the line, between the two stone piers, gate at the top
         n_st = int((fz - G) / 0.17)
+        for side in (-1, 1):   # stair stringers / side walls in stone
+            a0 = P(sp + sgn * 1.4, 1.65 * side, fz); a1 = P(sp + sgn * (1.6 + n_st * 0.30), 1.65 * side, G + 0.5)
+            w.mat(ISTRIAN, 0.80, 0.78, 0.72); w.beam(a0, a1, 0.3, 0.9)
+            w.col(0.30, 0.32, 0.34, 0.5); w.beam((a0[0], a0[1], fz + 1.0), (a1[0], a1[1], G + 1.4), 0.06, 0.06)   # handrail
         for j in range(n_st):
             d = sgn * (1.6 + j * 0.30)
             zz = fz - (j + 1) * 0.17
@@ -1809,61 +1835,10 @@ def canal_truss(w, s0, s1, wa, wb):
 def _mover_core(w, s0, s1, stations=(), vehicle_s=None):
     seg = subline(MOVER, s0, s1)
     if len(seg) < 2: return
-    # guideway: plain-concrete beam (not overscaled ashlar), running rails, solid parapets.
-    # Night round (Bhoom emulator photos): pale side girder + taller brighter red
-    # band with white pinstripes -- the 244 band vanished after dark and the whole
-    # structure stacked into one black angular mass from boat level.
-    w.deck(seg, 4.9, mover_z(0), 1.35, top_mat=lambda: w.concrete_dark(), side_mat=lambda: w.col(0.46, 0.46, 0.44, 0.05), step=13.0)  # QA4 deep edge girders, not a slab
-    for off in (-2.47, 2.47):
-        w.deck(offset(seg, off), 0.10, mover_z(0) - 0.05, 0.85, top_mat=lambda: w.col(0.46, 0.060, 0.052, 0.35),
-               side_mat=lambda: w.col(0.46, 0.060, 0.052, 0.35), step=13.0)
-        w.deck(offset(seg, off), 0.10, mover_z(0) + 0.02, 0.10, top_mat=lambda: w.white(),
-               side_mat=lambda: w.white(), step=13.0)
-        w.deck(offset(seg, off), 0.10, mover_z(0) - 0.98, 0.10, top_mat=lambda: w.white(),
-               side_mat=lambda: w.white(), step=13.0)
-    w.steel_dark()
-    for off in (-1.05, 1.05): w.strip(seg, off, 0.34, mover_z(0) + 0.07, step=13.0)
-    for off in (-2.32, 2.32):
-        w.deck(offset(seg, off), 0.30, mover_z(0) + 0.85, 0.85, top_mat=lambda: w.concrete(), step=13.0)
-    # Lower suspended pedestrian / emergency walkway (the real structure carries a bolted-on
-    # evacuation passerella under the guideway; from a boat this is a DOUBLE bridge, not a road
-    # ribbon on the pavement): steel grating deck hung from the guideway edge girders on
-    # diagonal hangers, open railings both sides, cross beams underneath.
-    walk_z = mover_z(0) - 2.75   # deck top 4.85, underside 4.67: clear of a boat's cabin
-    # QA: 3.3 m wide with chunky pale edge beams -- at 2.7 m dark steel the lower deck
-    # vanished against the guideway shadow in boat-level renders (single-deck read).
-    w.deck(seg, 4.4, walk_z, 0.38, top_mat=lambda: w.col(0.16, 0.17, 0.18, 0.35),
-           side_mat=lambda: w.col(0.42, 0.44, 0.45, 0.4), step=13.0)
-    for off in (-2.12, 2.12):   # deep pale edge girders: the lower deck's silhouette from a boat
-        w.deck(offset(seg, off), 0.30, walk_z + 0.10, 0.80, top_mat=lambda: w.col(0.54, 0.56, 0.57, 0.4),
-               side_mat=lambda: w.col(0.54, 0.56, 0.57, 0.4), step=13.0)
-        # warm light strip along the walkway edge: after dark this line is what
-        # separates the lower deck from the guideway above it
-        w.deck(offset(seg, off * 1.06), 0.07, walk_z - 0.18, 0.12, top_mat=lambda: w.col(0.85, 0.64, 0.34, 0.3),
-               side_mat=lambda: w.col(0.85, 0.64, 0.34, 0.3), step=13.0)
-    for off in (-2.16, 2.16):   # solid mesh railing band (hairline rails vanished on phone)
-        w.deck(offset(seg, off), 0.08, walk_z + 1.15, 1.05, top_mat=lambda: w.col(0.36, 0.38, 0.40, 0.5),
-               side_mat=lambda: w.col(0.36, 0.38, 0.40, 0.5), step=13.0)
-    w.col(0.55, 0.56, 0.57, 0.5)
-    for off in (-2.16, 2.16):   # pale handrail cap on top of the band
-        w.strip(seg, off, 0.16, walk_z + 1.18, step=13.0)
-    s = math.ceil(s0 / 12.0) * 12.0
-    while s < s1:
-        p, t, n = at_s(MOVER, s); rot = math.atan2(t[1], t[0])
-        # cross beam under the walkway, protruding past both edges
-        w.steel_dark()
-        w.beam((p[0] - n[0] * 2.45, p[1] - n[1] * 2.45, walk_z - 0.42),
-               (p[0] + n[0] * 2.45, p[1] + n[1] * 2.45, walk_z - 0.42), 0.34, 0.40)
-        for side in (-1, 1):
-            # diagonal hanger: guideway edge girder -> walkway edge
-            w.steel()
-            w.col(0.42, 0.44, 0.45, 0.5)
-            w.beam((p[0] + n[0] * 2.30 * side, p[1] + n[1] * 2.30 * side, mover_z(0) - 1.15),
-                   (p[0] + n[0] * 2.12 * side, p[1] + n[1] * 2.12 * side, walk_z + 0.05), 0.26, 0.26)
-            if not w.lod:   # railing posts
-                px, py = p[0] + n[0] * 2.16 * side, p[1] + n[1] * 2.16 * side
-                w.steel_dark(); w.box(px, py, walk_z + 0.54, 0.09, 0.09, 0.54, rot)
-        s += 12.0 if not w.lod else 24.0
+    # 2026-12-18: the whole line is the white tubular truss of the real People Mover (Bhoom: the
+    # canal span looked right, the concrete box + red band + hung walkway elsewhere did not)
+    truss_span(w, s0, s1)
+    zbt = mover_z(0) - 2.7
     global MOVER_CANALS
     if MOVER_CANALS is None: MOVER_CANALS = _water_spans(MOVER)
     piers = []
@@ -1876,26 +1851,25 @@ def _mover_core(w, s0, s1, stations=(), vehicle_s=None):
     for s in sorted(stops):
         p, t, n = at_s(MOVER, s)
         in_water = VMAP.solid(p[0], p[1]) < 0.3
-        # chunky pale pylon + capital: r=1.0 dark concrete vanished at night,
-        # so the guideway read as floating slabs with nothing under it
-        w.col(0.46, 0.46, 0.44, 0.05); w.cyl(p[0], p[1], -1.8 if in_water else G, mover_z(0) - 0.9, 1.30, 12)
-        w.col(0.52, 0.52, 0.50, 0.05); w.cyl(p[0], p[1], mover_z(0) - 1.55, mover_z(0) - 0.95, 1.55, 12)
+        # supports as on the real line: on land a white tube column opening into a Y under the
+        # truss; in the lagoon a square stone pier on a sunk footing with the same white Y on top
+        rot = math.atan2(t[1], t[0])
+        yz = zbt - 1.6
         if in_water:
-            w.concrete(); w.box(p[0], p[1], -0.55, 2.3, 2.3, 1.15, math.atan2(t[1], t[0]))   # sunk footing
-            w.col(0.10, 0.13, 0.10, 0.1); w.box(p[0], p[1], 0.05, 2.38, 2.38, 0.45, math.atan2(t[1], t[0]))
-            w.col(0.42, 0.42, 0.40, 0.05); w.box(p[0], p[1], 0.72, 2.45, 2.45, 0.16, math.atan2(t[1], t[0]))
-            for side in ():   # timber fender dolphins flanking the pylon (removed 2026-12-18: no collision)
-                fx, fy = p[0] + n[0] * 3.6 * side, p[1] + n[1] * 3.6 * side
-                w.col(0.075, 0.058, 0.042, 0.1); w.cyl(fx, fy, -2.2, 2.0, 0.45, 7)
-                w.col(0.16, 0.13, 0.10, 0.1); w.box(fx, fy, 2.08, 0.55, 0.55, 0.10, math.atan2(t[1], t[0]))
+            w.concrete(); w.box(p[0], p[1], -0.55, 2.0, 2.0, 1.15, rot)
+            w.col(0.10, 0.13, 0.10, 0.1); w.box(p[0], p[1], 0.05, 1.55, 1.55, 0.45, rot)
+            w.mat(ISTRIAN, 0.86, 0.84, 0.78); w.box(p[0], p[1], (yz - 0.2) / 2, 1.45, 1.45, (yz + 0.2) / 2, rot)
+            w.mat(ISTRIAN_WORN, 0.62, 0.62, 0.58)
+            for jz in range(1, int(yz / 0.9)):
+                w.box(p[0], p[1], jz * 0.9, 1.47, 1.47, 0.025, rot)
         else:
-            w.concrete(); w.box(p[0], p[1], G + 0.25, 1.9, 1.9, 0.25, math.atan2(t[1], t[0]))  # plinth on land
-        w.col(0.46, 0.46, 0.44, 0.05)
-        a = (p[0] - n[0] * 2.6, p[1] - n[1] * 2.6, mover_z(0) - 1.05); b = (p[0] + n[0] * 2.6, p[1] + n[1] * 2.6, mover_z(0) - 1.05)
-        w.beam(a, b, 1.5, 1.1)
-        # crosshead under the walkway too: the lower deck is carried, not hung in air
-        a = (p[0] - n[0] * 2.5, p[1] - n[1] * 2.5, walk_z - 0.55); b = (p[0] + n[0] * 2.5, p[1] + n[1] * 2.5, walk_z - 0.55)
-        w.beam(a, b, 0.9, 0.7)
+            w.concrete(); w.box(p[0], p[1], G + 0.2, 0.9, 0.9, 0.2, rot)
+            w.col(*TRUSS_WHITE); w.cyl(p[0], p[1], G + 0.4, yz, 0.48, 10)
+        w.col(*TRUSS_WHITE)
+        for side in (-1, 1):
+            for dd in (-1.2, 1.2):
+                w.beam((p[0], p[1], yz), (p[0] + n[0] * 2.3 * side + t[0] * dd, p[1] + n[1] * 2.3 * side + t[1] * dd, mover_z(0) - 0.45), 0.24, 0.24)
+        w.beam((p[0], p[1], yz), (p[0], p[1], zbt), 0.5, 0.5)
         if not w.lod and in_water:
             BLOCKS.append((p[0], p[1], math.degrees(math.atan2(t[1], t[0])), 1.5, 1.5, mover_z(0) - 0.95))
     for ss, label in stations:
@@ -2212,7 +2186,7 @@ RAMP_W = [(-1854, 905), (-1848, 835), (-1838, 762), (-1824, 700), (-1808, 648), 
 # Roma internal ramp; RAMP_W remains the road's exit connection.
 RAMP_E = [(-1831, 848), (-1826, 798), (-1802, 742), (-1768, 696), (-1754, 656), (-1760, 622), (-1784, 598)]
 
-def wooden_arch(w, lod, cx, cy, ang, half, width=5.6, foot=2.55, crown=11.8, rib0=1.05, rib1=3.05, noses=False, step0=1.62):
+def wooden_arch(w, lod, cx, cy, ang, half, width=5.6, foot=2.55, crown=11.8, rib0=1.05, rib1=3.05, noses=False, step0=1.62, feet=True):
     """Dark timber pedestrian arch with steel rails (was hard-wired into the Cannaregio crossing)."""
     # ---- dark wooden pedestrian arch, east of the road bridge along the canal
     # Round 4 radical shortening (QA3 P1: total span ~10x crown, long shallow
@@ -2365,6 +2339,7 @@ def wooden_arch(w, lod, cx, cy, ang, half, width=5.6, foot=2.55, crown=11.8, rib
                     moored_boat(w, bx, by, ang + (0 if off > 0 else math.pi),
                                 (0.15, 0.10, 0.07), scale=1.05)
                     break
+        if not feet: continue      # caller builds the ends (landings matched to the site)
         # stone abutment foot where the timber lands + steps to the fondamenta
         ex, ey = WP(sgn * (half + 0.6), 0, 0)[:2]
         w.mat(ISTRIAN_WORN, 0.50, 0.52, 0.48)
@@ -2489,37 +2464,53 @@ def santa_chiara_bridges(w, lod):
         w.col(0.30, 0.32, 0.34, 0.5); w.cyl(px, py, santa_chiara_z(85.0), santa_chiara_z(85.0) + 5.2, 0.11, 7)
         w.beam((px, py, santa_chiara_z(85.0) + 4.95),
                (p[0] + n[0] * 1.7 * side, p[1] + n[1] * 1.7 * side, santa_chiara_z(85.0) + 4.7), 0.08, 0.08)
-    # wooden pedestrian arch beside the road bridge, lagoon side (moved here from the
-    # old 'Cannaregio crossing' 280 m north, where there is no such bridge): parallel
-    # to the road deck, ~6 m off its parapet, feet on the quays both sides
-    wooden_arch(w, lod, -1753.5, 613.0, math.radians(146.0), 17.0, width=4.6, foot=1.75,
-                crown=5.6, rib0=0.55, rib1=1.05, step0=G + 0.06)
-    # Questura footbridge, slim iron deck NE of the road bridge
-    fb = [(-1705, 622), (-1713, 640), (-1724, 658)]; FL = plen(fb)   # ends on quay, clear of facades (QA)
-    def fb_z(s): return 1.30 + 2.10 * math.sin(math.pi * min(1.0, max(0.0, s / FL))) ** 1.1
-    w.deck(fb, 3.4, 0, 0.45, zfn=fb_z, top_mat=lambda: w.mat(PLANKS, 0.55, 0.50, 0.45),
-           side_mat=w.steel_dark, step=5.0)
-    # open iron railing (guardrail()'s solid band read as a grey wall from a boat)
-    for off in (-1.55, 1.55):
-        for hh in (1.05, 0.62, 0.25):
-            w.steel_dark()
-            w.strip(fb, off, 0.07, 0, zfn=lambda s, hh=hh: fb_z(s) + hh, step=5.0)
-        if not lod:
-            s = 2.0
-            while s < FL - 1:
-                p, t, n = at_s(fb, s)
-                w.steel_dark()
-                w.cyl(p[0] + n[0] * off, p[1] + n[1] * off, fb_z(s), fb_z(s) + 1.08, 0.04, 5)
-                s += 3.2
-    for s, sgn in ((1.5, -1), (FL - 1.5, 1)):
-        p, t, n = at_s(fb, s); rot = math.atan2(t[1], t[0])
-        w.abutment(p, t, n, 2.0, fb_z(s) - 0.25)
-        # stone landing platform + two steps down to the quay at each end
-        lx, ly = p[0] + t[0] * 2.6 * sgn, p[1] + t[1] * 2.6 * sgn
-        w.mat(ISTRIAN, 0.66, 0.63, 0.57); w.box(lx, ly, 1.02, 2.4, 2.1, 0.22, rot)
-        w.box(lx + t[0] * 2.2 * sgn, ly + t[1] * 2.2 * sgn, 0.86, 1.1, 2.1, 0.14, rot)
-    p, t, n = at_s(fb, FL / 2)
-    lamp_post(w, p[0] + n[0] * 1.3, p[1] + n[1] * 1.3, math.atan2(-n[1], -n[0]), z=fb_z(FL / 2), h=4.2)
+    # The wooden arch (Bhoom 2026-12-18 + Street View refs): it is the footbridge NE of the road
+    # bridge, where the slim iron "Questura" deck was (removed). Square to the canal, steep timber
+    # arch with steel tube rails; the SW foot lands on the fondamenta with stone steps, the NE foot
+    # on a small timber landing on piles against the building, with a gate - as in the photos.
+    # (The copy SW of the road bridge, whose foot stuck out under the brick arch, is gone.)
+    ang = math.radians(132.0); ux, uy = math.cos(ang), math.sin(ang); vx, vy = -uy, ux
+    c0 = (-1714.5, 640.0)
+    half = 12.5; width = 3.6; foot = 1.6
+    acx, acy = c0[0] - ux * 1.5, c0[1] - uy * 1.5
+    wooden_arch(w, lod, acx, acy, ang, half, width=width, foot=foot, crown=5.4,
+                rib0=0.5, rib1=0.95, feet=False)
+    def AP(d, off, z=0.0): return (acx + ux * d + vx * off, acy + uy * d + vy * off, z)
+    # SW end: stone foot + steps down the fondamenta
+    q = AP(-half - 0.5, 0)
+    w.mat(ISTRIAN_WORN, 0.50, 0.52, 0.48); w.box(q[0], q[1], (foot - 0.1 - 0.9) / 2, 1.2, width / 2 + 0.5, (foot - 0.1 + 0.9) / 2, ang)
+    w.mat(ISTRIAN, 0.86, 0.82, 0.73); w.box(q[0], q[1], foot - 0.06, 1.3, width / 2 + 0.6, 0.08, ang)
+    for j in range(3):
+        q = AP(-half - 2.0 - j * 0.45, 0)
+        w.mat(ISTRIAN, 0.82, 0.78, 0.70); w.box(q[0], q[1], (G + foot - 0.12 * (j + 1)) / 2 - 0.2, 0.23, width / 2 + 0.2, (foot - 0.12 * (j + 1) - G) / 2 + 0.2, ang)
+    # NE end: timber landing on piles against the building, side rails + gate
+    lz = foot - 0.04
+    q = AP(half + 0.9, 0)
+    w.mat(PLANKS, 0.42, 0.33, 0.24); w.box(q[0], q[1], lz - 0.08, 1.1, width / 2 + 0.9, 0.08, ang)
+    w.col(0.20, 0.15, 0.10, 0.1); w.box(q[0], q[1], lz - 0.32, 1.1, width / 2 + 0.9, 0.16, ang)
+    for dd in (-0.8, 0.8):
+        for off in (-(width / 2 + 0.7), 0.0, width / 2 + 0.7):
+            pp = AP(half + 0.9 + dd, off)
+            w.col(0.16, 0.12, 0.09, 0.1); w.cyl(pp[0], pp[1], -1.6, lz - 0.2, 0.17, 6)
+    for side in (-1, 1):
+        a0 = AP(half, (width / 2 + 0.85) * side, lz); a1 = AP(half + 1.9, (width / 2 + 0.85) * side, lz)
+        w.col(0.30, 0.32, 0.34, 0.5)
+        for h in (0.5, 1.05): w.beam((a0[0], a0[1], lz + h), (a1[0], a1[1], lz + h), 0.06, 0.06)
+        for pp in (a0, a1): w.cyl(pp[0], pp[1], lz, lz + 1.1, 0.05, 5)
+    if not lod:
+        g0 = AP(half + 1.85, 0)
+        w.col(0.26, 0.28, 0.30, 0.5); w.box(g0[0], g0[1], lz + 0.55, 0.04, width / 2, 0.5, ang)   # gate
+        q = AP(half + 0.9, 0)
+        BLOCKS.append((q[0], q[1], math.degrees(ang), 1.2, width / 2 + 1.0, 0.0))
+    # bricole at both feet (three tied piles, pale bands) - with collision this time
+    for d in (-half + 1.2, half - 1.0):
+        for side in (-1, 1):
+            bq = AP(d, (width / 2 + 1.6) * side)
+            if VMAP.solid(bq[0], bq[1]) > 0.3: continue
+            for k, (dx, dy) in enumerate(((0, 0), (0.32, 0.18), (-0.1, 0.36))):
+                w.col(0.20, 0.15, 0.10, 0.1); w.cyl(bq[0] + dx, bq[1] + dy, -1.8, 2.9 - 0.25 * k, 0.17, 6)
+            w.col(0.86, 0.84, 0.78, 0.3); w.cyl(bq[0] + 0.1, bq[1] + 0.18, 1.6, 1.9, 0.45, 7)
+            if not lod: BLOCKS.append((bq[0] + 0.1, bq[1] + 0.18, 0.0, 0.5, 0.5, 0.0))
 
 def ple_roma():
     name, origin = 'west_ple_roma', (-1820, 680)
