@@ -1280,19 +1280,58 @@ void main() {
     // ------------------------------------------------------------------ water (shared wave field + planar reflection)
     private const val FIELD = """
 uniform highp sampler2D uField;
+uniform highp sampler2D uFarField;
 uniform vec3 uFieldBox;
+uniform vec3 uFarFieldBox;
+uniform vec2 uFieldBlend;
 out mediump vec4 vField;
-float wakeAt(vec2 uv) { return (textureLod(uField,uv,0.0).r*255.0-128.0)/192.0; }
+out mediump float vBroadWake;
+out mediump float vWakeCrown;
+float wakeAt(highp sampler2D tex,vec2 uv) { return (textureLod(tex,uv,0.0).r*255.0-128.0)/192.0; }
+vec4 broadWake(vec2 p) {
+    if (uFarFieldBox.z <= 0.0) return vec4(0.0);
+    vec2 uv = (p-uFarFieldBox.xy)*uFarFieldBox.z;
+    vec2 d = abs(uv-0.5);
+    float edge = max(d.x,d.y);
+    if (edge >= 0.5) return vec4(0.0);
+    vec2 cell = vec2(2.0*uFarFieldBox.z,0.0);
+    // Four metres between samples, so use a quarter of the difference
+    // to produce the same physical slope units as the close field.
+    float r = wakeAt(uFarField,uv+cell), l = wakeAt(uFarField,uv-cell);
+    float t = wakeAt(uFarField,uv+cell.yx), b = wakeAt(uFarField,uv-cell.yx);
+    float h = wakeAt(uFarField,uv);
+    vec2 g = 0.25*vec2(r-l,t-b);
+    float taper = 1.0-smoothstep(0.5-15.0*uFarFieldBox.z,0.5,edge);
+    return vec4(g,h,0.25*(4.0*h-r-l-t-b))*taper;
+}
 float displace(vec2 p) {
-    vec2 uv = (p-uFieldBox.xy)*uFieldBox.z;
     vField = vec4(0.0);
-    if (uFieldBox.z <= 0.0 || any(greaterThanEqual(abs(uv-0.5),vec2(0.5)))) return 0.0;
-    vec2 cell = vec2(0.5*uFieldBox.z,0.0);
-    vec2 hw = textureLod(uField,uv,0.0).rg;
-    float h = (hw.r*255.0-128.0)/192.0;
-    // Central differences across two 0.5 m cells.
-    vField = vec4(wakeAt(uv+cell)-wakeAt(uv-cell),wakeAt(uv+cell.yx)-wakeAt(uv-cell.yx),h,hw.g);
-    return h;
+    vBroadWake = 0.0;
+    vWakeCrown = 0.0;
+    if (uFieldBox.z <= 0.0) return 0.0;
+    vec4 result = vec4(0.0);
+    float crown = 0.0;
+    vec2 uv = (p-uFieldBox.xy)*uFieldBox.z;
+    vec2 d = abs(uv-0.5);
+    float outer = uFarFieldBox.z > 0.0 ? smoothstep(uFieldBlend.x,uFieldBlend.y,max(d.x,d.y)/uFieldBox.z) : 0.0;
+    if (outer < 1.0 && all(lessThan(d,vec2(0.5)))) {
+        vec2 cell = vec2(0.5*uFieldBox.z,0.0);
+        vec2 hw = textureLod(uField,uv,0.0).rg;
+        float h = (hw.r*255.0-128.0)/192.0;
+        float r = wakeAt(uField,uv+cell), l = wakeAt(uField,uv-cell);
+        float t = wakeAt(uField,uv+cell.yx), b = wakeAt(uField,uv-cell.yx);
+        result = vec4(r-l,t-b,h,hw.g);
+        crown = (4.0*h-r-l-t-b)*4.0;
+    }
+    if (outer > 0.0) {
+        vec4 far = broadWake(p);
+        result = mix(result,vec4(far.xyz,0.0),outer);
+        crown = mix(crown,far.w,outer);
+    }
+    vWakeCrown = crown;
+    vBroadWake = outer;
+    vField = result;
+    return result.z;
 }
 """
     val WATER_VS = """#version 300 es
@@ -1317,6 +1356,8 @@ $COMMON
 ${Waves.glsl()}
 in vec3 vW; in float vFade;
 in mediump vec4 vField;
+in mediump float vBroadWake;
+in mediump float vWakeCrown;
 uniform sampler2D uRefl; uniform vec2 uScreen; uniform float uWaveAmp;
 
 uniform sampler2D uWaterN;                       // tileable ripple slopes (rg), baked once at start-up
@@ -1326,8 +1367,11 @@ out vec4 o;
 vec2 ripple(vec2 uv) { return texture(uWaterN, uv).rg * 2.0 - 1.0; }
 void main() {
     vec2 p = vW.xy;
-    vec2 g = waveG(p, uTime, uWaveAmp) * max(vFade, 0.35);
-    g += vField.xy;
+    float wakeSlope = length(vField.xy);
+    float face = smoothstep(0.04,0.26,wakeSlope);
+    float broadFace = vBroadWake * smoothstep(0.012,0.085,wakeSlope);
+    vec2 g = waveG(p, uTime, uWaveAmp) * max(vFade, 0.35) * (1.0-0.62*face) * (1.0-0.64*broadFace);
+    g += vField.xy * mix(1.30,1.90,vBroadWake);
     float wakeE = clamp(length(vField.xy)*2.5 + vField.w,0.0,1.0);
     // churned water right next to a moving hull (no mirror beside a boat at speed)
     {
@@ -1365,14 +1409,34 @@ void main() {
     float spec = pow(nh, p1) * 40.0 * (p1 / 600.0) + pow(nh, max(80.0 * sk, 12.0)) * 0.6 * max(sk, 0.35);
     col += uSunCol * spec * sh * fres * 4.0;
     // Shade the displaced faces even in overcast light. Broken foam is limited to crests.
-    float ridge = smoothstep(0.045,0.25,vField.z);
-    float hollow = smoothstep(0.035,0.35,-vField.z);
-    col *= 1.0 - 0.32*hollow;
-    col += vec3(0.045,0.10,0.105)*ridge*(0.45+0.55*sh);
-    float breaking = ridge * smoothstep(0.035,0.22,length(g));
-    float foam = clamp(vField.w*0.28 + breaking*0.68,0.0,0.85);
-    if (foam>0.005) col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*0.68,
-        foam * smoothstep(-0.65,0.55,ripple(p*0.43+uTime*0.05).x+foam*0.42));
+    float ridge = smoothstep(0.044,0.225,vField.z);
+    float hollow = smoothstep(0.09,0.38,-vField.z);
+    col *= 1.0 - 0.13*hollow;
+    // Shade the sloping water faces even in soft light, without turning
+    // this extra contour into a band of crest foam.
+    float slopeShade = clamp(dot(vField.xy, -uSunDir.xy)*2.1,-0.5,0.5);
+    col *= 1.0 + 0.44*slopeShade*max(face,broadFace);
+    // Reflected light reveals the fine crests even when they don't break.
+    float litFace = clamp(dot(n.xy, -uSunDir.xy)*2.1 + 0.48,0.1,1.0);
+    col += vec3(0.064,0.093,0.108)*ridge*(0.47+0.53*litFace)*(0.65+0.35*sh);
+    // Keep broad crests visible in the reflections without extending foam
+    // or the short ripple pattern into the low-resolution field.
+    float broadRidge = vBroadWake * smoothstep(0.018,0.165,vField.z);
+    col += vec3(0.052,0.081,0.094)*broadRidge*(0.40+0.60*litFace)*(0.65+0.35*sh);
+    // The finer foam stops resolving before the large swells. Fade it by
+    // distance instead of making the far crests flicker as white lines.
+    float fineDetail = 1.0-smoothstep(44.0,105.0,length(uCam-vW));
+    float outsideWash = 1.0-smoothstep(0.11,0.43,vField.w);
+    float crown = smoothstep(0.045,0.31,vWakeCrown)*smoothstep(0.025,0.19,vField.z)*outsideWash;
+    float saddle = smoothstep(0.035,0.29,-vWakeCrown)*smoothstep(0.025,0.18,-vField.z)*outsideWash;
+    col *= 1.0 - 0.15*saddle;
+    col += vec3(0.057,0.078,0.090)*crown*(0.48+0.52*litFace);
+    float breaking = max(0.63*ridge*smoothstep(0.045,0.23,wakeSlope),0.62*crown)*fineDetail;
+    vec2 flecks = ripple(p*0.65+vec2(uTime*0.025,-uTime*0.043));
+    float lace = smoothstep(-0.14,0.68,flecks.x*0.59+flecks.y*0.41);
+    float air = smoothstep(0.07,0.94,vField.w);
+    float foam = breaking*(0.064+0.34*lace) + air*(0.18+0.35*lace);
+    col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*0.72, foam);
     o = vec4(fog(col, vW), 1.0);
 }
 """
@@ -2050,6 +2114,8 @@ precision mediump float;
 $COMMON_LOW
 in highp vec3 vW;
 in mediump vec4 vField;
+in mediump float vBroadWake;
+in mediump float vWakeCrown;
 uniform mediump sampler2D uWaterN; uniform float uWaveAmp;
 uniform mediump sampler2D uRefl; uniform highp vec2 uScreen; uniform float uReflOn;
 out vec4 o;
@@ -2062,7 +2128,9 @@ void main() {
     vec2 r2 = texture(uWaterN, p * 0.083 + vec2(-uTime * 0.017, uTime * 0.013)).rg - 0.5;
     vec2 r = r1 * 0.65 + r2 * 0.45;
     float amp = 0.6 + uWaveAmp * 6.0;
-    vec3 n = normalize(vec3(-r * amp * 0.9 - vField.xy, 1.0));
+    float broadFace = vBroadWake*smoothstep(0.012,0.085,length(vField.xy));
+    float wakeFace = smoothstep(0.04,0.27,length(vField.xy));
+    vec3 n = normalize(vec3(-r * amp * (0.9-0.45*max(broadFace,wakeFace)) - vField.xy*mix(1.16,1.78,vBroadWake), 1.0));
     vec3 v = normalize(uCam - vW);
     float fx = clamp(1.0 - max(dot(v, n), 0.0), 0.0, 1.0); float fres = 0.025 + 0.55 * fx * fx * fx * fx;
     vec3 light = uSkyAmb * 1.05 + uSunCol * 0.20;
@@ -2088,9 +2156,15 @@ void main() {
     vec3 h = normalize(uSunDir + v);
     float sp = pow(max(dot(n, h), 0.0), 180.0) * 2.5 + pow(max(dot(n, h), 0.0), 30.0) * 0.08;
     col += uSunCol * sp * max(uSunDir.z, 0.0);
-    col *= 1.0 - 0.30*smoothstep(0.035,0.35,-vField.z);
-    float foam = vField.w*0.24 + smoothstep(0.055,0.26,vField.z)*0.56;
-    col = mix(col,light*0.72,foam*smoothstep(-0.4,0.24,r2.x+foam*0.23));
+    col *= 1.0 - 0.15*smoothstep(0.085,0.40,-vField.z);
+    col += light*0.075*vBroadWake*smoothstep(0.018,0.165,vField.z);
+    float crown = smoothstep(0.045,0.31,vWakeCrown)*smoothstep(0.025,0.19,vField.z)*(1.0-smoothstep(0.11,0.43,vField.w));
+    col += light*0.074*crown;
+    float breaking = max(0.63*smoothstep(0.048,0.24,vField.z)*smoothstep(0.050,0.26,length(vField.xy)),0.62*crown);
+    float lace = smoothstep(-0.08,0.35,r2.x*0.68+r2.y*0.32);
+    float air = smoothstep(0.07,0.94,vField.w);
+    float foam = breaking*(0.064+0.34*lace) + air*(0.18+0.35*lace);
+    col = mix(col,light*0.72,foam);
     o = vec4(fogLow(col, vW), 1.0);
 }
 """
