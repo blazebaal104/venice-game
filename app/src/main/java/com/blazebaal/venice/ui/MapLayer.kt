@@ -125,6 +125,7 @@ object MapLayer {
     fun load(ctx: Context, onReady: () -> Unit) {
         Satellite.dir = java.io.File(ctx.cacheDir, "sat").also { it.mkdirs() }
         if (ready) { onReady(); return }
+        pool.execute { MapRaster.load(ctx); invalidate?.invoke() }
         pool.execute {
             try {
                 if (map == null) map = ctx.assets.open("venice.map").use { MapData(it) }
@@ -238,8 +239,11 @@ object MapLayer {
     /** Ask for the vector tiles (and satellite tiles, if on) covering a world-metre rect.
      *  Centre-out, no tile-count cap that could starve a zoomed-out view: the nearest tiles
      *  land first, the rest stream in behind them. */
-    fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
+    fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, pin: Boolean = false, done: () -> Unit) {
         invalidate = done
+        if (Settings.mapSatellite) Satellite.prefetch(x0, y0, x1, y1, pxPerM, pin, done)
+        MapRaster.request(x0, y0, x1, y1, pxPerM, done)
+        if (MapRaster.ready) return          // the raster pyramid replaces the live vector map
         val m = map ?: return
         val tx0 = floor((x0 - m.minX) / TILE_SIZE).toInt() - 1
         val tx1 = floor((x1 - m.minX) / TILE_SIZE).toInt() + 1
@@ -275,11 +279,10 @@ object MapLayer {
                 }
             }
         }
-        if (Settings.mapSatellite) Satellite.prefetch(x0, y0, x1, y1, pxPerM, done)
     }
 
     /** Leaving the full-screen map: satellite bitmaps go, vector paths stay (they are the minimap). */
-    fun dropRegion() { Satellite.clear(); dataVersion++ }
+    fun dropRegion() { dataVersion++ }   // satellite tiles stay: the minimap needs them the moment the map closes
 
     fun named() = Places.named(GameState.lat0, GameState.lon0)
 
@@ -307,6 +310,21 @@ object MapLayer {
              viewHalfHM: Float = viewHalfM) {
         val c = ink.c
         val sat = Settings.mapSatellite && Satellite.usable()
+        if (MapRaster.ready) {
+            // straight to screen, no cached re-render: raster tiles (+ satellite on top) are just
+            // bitmap blits, so pan/zoom/rotate cost nothing and nothing re-renders on settle
+            val r = kotlin.math.hypot(viewHalfM, viewHalfHM)
+            val vr = r * pxPerM + 8f
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = MapPalette.WATER; ink.fill.alpha = 255; ink.fill.shader = null
+            c.drawRect(-vr, -vr, vr, vr, ink.fill)
+            val save = c.save()
+            c.rotate(rotDeg); c.scale(pxPerM, pxPerM); c.translate(-cx, cy)
+            val hx = if (rotDeg == 0f) viewHalfM else r; val hy = if (rotDeg == 0f) viewHalfHM else r
+            MapRaster.draw(ink, cx - hx, cy - hy, cx + hx, cy + hy, pxPerM)
+            if (sat) Satellite.draw(ink, cx - hx, cy - hy, cx + hx, cy + hy, pxPerM)
+            c.restoreToCount(save)
+            return
+        }
         val now = System.nanoTime()
         if (cx != lastCx || cy != lastCy || pxPerM != lastScale) {
             lastCx = cx; lastCy = cy; lastScale = pxPerM; paramsChangedAt = now
@@ -627,15 +645,39 @@ object MapLayer {
      *  whenever this layer is on. See docs/minimap-vector.md before shipping commercially:
      *  current ArcGIS Location Platform terms want an account/API key for basemap services. */
     private object Satellite {
-        private val cache = object : LinkedHashMap<Long, Bitmap>(64, 0.75f, true) {
-            override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>): Boolean {
-                // A draw on the UI thread can still hold an evicted bitmap.
-                return size > 150
-            }
-        }
+        private val cache = LinkedHashMap<Long, Bitmap>(64, 0.75f, true)
+        private const val CAP = 110
+        /** minimap tiles stay in memory while the full map is open (closing it showed them reloading) */
+        private val pinnedUntil = HashMap<Long, Long>()
+        /** when each tile was last on screen: a queued download nobody looks at any more is dropped */
+        private val wantedAt = HashMap<Long, Long>()
         private val busy = HashSet<Long>()
         private val failedAt = HashMap<Long, Long>()
-        private val pool = Executors.newFixedThreadPool(8) { r -> Thread(r, "map-satellite").apply { isDaemon = true } }
+        /** newest request first: while zooming/panning the tiles for where you are now load before
+         *  the backlog of where you were (a FIFO pool made the full map crawl) */
+        private val pool = java.util.concurrent.ThreadPoolExecutor(8, 8, 30L, java.util.concurrent.TimeUnit.SECONDS,
+            object : java.util.concurrent.LinkedBlockingDeque<Runnable>() {
+                override fun offer(e: Runnable) = offerFirst(e)
+                override fun add(e: Runnable): Boolean { addFirst(e); return true }
+            }) { r -> Thread(r, "map-satellite").apply { isDaemon = true } }
+        /** MapTiler serves 512 px tiles: one zoom level less gives the same sharpness with 4x fewer tiles */
+        @Volatile private var bigTiles = false
+
+        private fun put(k: Long, b: Bitmap) {
+            synchronized(cache) {
+                cache[k] = b
+                if (cache.size > CAP) {
+                    val now = System.currentTimeMillis()
+                    val it = cache.entries.iterator()
+                    while (it.hasNext() && cache.size > CAP) {
+                        val e = it.next()
+                        if ((pinnedUntil[e.key] ?: 0L) > now) continue
+                        it.remove()                       // not recycled: a UI draw may still hold it
+                    }
+                    if (cache.size > CAP + 40) { val i2 = cache.entries.iterator(); while (i2.hasNext() && cache.size > CAP) { i2.next(); i2.remove() } }
+                }
+            }
+        }
 
         /** False when offline and nothing was ever downloaded: the vector map takes over. */
         fun usable(): Boolean = synchronized(cache) { cache.isNotEmpty() || failedAt.isEmpty() }
@@ -643,7 +685,7 @@ object MapLayer {
         fun clear() { synchronized(cache) { cache.clear() } }
 
         private fun zoomFor(pxPerM: Float): Int =
-            (ln(pxPerM * 110000f) / ln(2f) + 0.45f).roundToInt().coerceIn(12, 19)
+            (ln(pxPerM * 110000f) / ln(2f) + 0.45f - (if (bigTiles) 1f else 0f)).roundToInt().coerceIn(12, 19)
 
         /** Sharpest zoom whose tile count for this view stays loadable: a wide view asks for a
          *  coarser level instead of giving up (the old caps left the map empty at 500 m scale). */
@@ -757,6 +799,9 @@ object MapLayer {
             if (!want) return
             pool.execute {
                 try {
+                    val now0 = System.currentTimeMillis()
+                    val stale = synchronized(cache) { now0 - (wantedAt[k] ?: 0L) > 2500L && (pinnedUntil[k] ?: 0L) < now0 }
+                    if (stale) return@execute        // scrolled away before its turn: skip (finally frees it)
                     var bmp: Bitmap? = null
                     // 0) MapTiler satellite (sharp, current imagery) when a key was built in
                     val mk = com.blazebaal.venice.BuildConfig.MAPTILER_KEY
@@ -804,7 +849,7 @@ object MapLayer {
                             if (bmp != null && f != null) try { f.writeBytes(bytes) } catch (_: Exception) {}
                         }
                     }
-                    if (bmp != null) { synchronized(cache) { cache[k] = bmp }; dataVersion++ }
+                    if (bmp != null) { if (bmp.width >= 512) bigTiles = true; put(k, bmp); dataVersion++ }
                     else synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
                 } catch (_: Throwable) {
                     synchronized(cache) { failedAt[k] = System.currentTimeMillis() }
@@ -817,13 +862,27 @@ object MapLayer {
 
         /** Loads the tiles for the zoom the screen needs, plus a coarser level two steps up that
          *  stays on screen while the sharp tiles arrive (so zooming never shows a hole). */
-        fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, done: () -> Unit) {
+        fun prefetch(x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float, pin: Boolean, done: () -> Unit) {
             val z = fitZoom(x0, y0, x1, y1, pxPerM)
-            for (zz in intArrayOf(maxOf(11, z - 2), z)) {
+            val now = System.currentTimeMillis()
+            val cx = (x0 + x1) / 2; val cy = (y0 + y1) / 2
+            // LIFO pool: submit the sharp level far-to-near, then the coarse one, so the coarse
+            // backdrop lands first and the sharp tiles fill in from the centre outwards
+            for (zz in intArrayOf(z, maxOf(11, z - 2))) {
                 val r = tileRange(tight(x0, x0, x1), tight(y0, y0, y1), tight(x1, x0, x1), tight(y1, y0, y1), zz)
                 if ((r[2] - r[0] + 1).toLong() * (r[3] - r[1] + 1) > 230) continue
-                for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) fetch(zz, tx, ty, done)
+                val list = ArrayList<IntArray>()
+                for (ty in r[1]..r[3]) for (tx in r[0]..r[2]) {
+                    val k = key(zz, tx, ty)
+                    synchronized(cache) { wantedAt[k] = now; if (pin) pinnedUntil[k] = now + 120_000L }
+                    val tr = tileRect(zz, tx, ty)
+                    val dx = (tr[0] + tr[2]) / 2 - cx; val dy = (tr[1] + tr[3]) / 2 - cy
+                    list.add(intArrayOf(tx, ty, (dx * dx + dy * dy).toInt()))
+                }
+                list.sortByDescending { it[2] }
+                for (t in list) fetch(zz, t[0], t[1], done)
             }
+            if (wantedAt.size > 4000) synchronized(cache) { wantedAt.entries.removeIf { now - it.value > 10_000L }; pinnedUntil.entries.removeIf { it.value < now } }
         }
 
         fun draw(ink: Ink, x0: Float, y0: Float, x1: Float, y1: Float, pxPerM: Float) {
