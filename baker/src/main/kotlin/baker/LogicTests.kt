@@ -113,6 +113,50 @@ private fun Suite.define() {
         "$people passengers across eight shifts"
     }
 
+    test("travelling wake, speed, sheltered water, grid motion and stopped taxi") {
+        val w = WakeWaves
+        fun crossing(speed: Float, gain: Float): Float {
+            w.clear()
+            var peak = 0f
+            for (i in 0..165) {
+                w.begin(0f,0f)
+                val x = (i-60)*speed*WakeWaves.STEP
+                if (x < 32f) w.emit(7,x,0f,speed,gain=gain)
+                w.step()
+                if (i > 60) peak = max(peak,w.sample(0f,10f))
+            }
+            return peak
+        }
+        val slow = crossing(8f,1f)
+        val quick = crossing(24f,1f)
+        val canal = crossing(24f,0.045f)
+        check(quick > 0.09f && quick > slow*2f && canal < quick*0.1f) { "wake peaks $quick $slow $canal" }
+        w.clear()
+        for (i in 0..30) {
+            w.begin(0f,0f)
+            w.emit(-1,(i-30)*0.7f,0f,21f)
+            w.step()
+        }
+        val before = w.sample(-1f,0f)
+        w.begin(6f,-5f)
+        check(abs(before)>0.01f && abs(before-w.sample(-1f,0f))<0.0001f) { "field moved with camera" }
+        var crest = 0f; var trough = 0f
+        repeat(420) {
+            w.begin(6f,-5f)
+            w.emit(-1,0f,0f,21f) // stale speed at a stationary berth
+            w.step()
+            crest = max(crest,w.sample(-8f,9f))
+            trough = min(trough,w.sample(-8f,9f))
+        }
+        check(crest>0.04f && trough < -0.04f) { "wave stopped at berth: $crest $trough" }
+        check(abs(w.sample(-1f,0f))<0.005f) { "berth keeps emitting" }
+        w.clear(); w.begin(0f,0f)
+        w.emit(3,-30f,0f,20f); w.step(); w.emit(3,30f,0f,20f); w.step()
+        check(w.sample(30f,0f)==0f && w.sample(0f,0f)==0f) { "teleport generated a wake" }
+        w.clear()
+        "lagoon peaks $slow / $quick m, sheltered $canal m"
+    }
+
     test("wake joins, resets and crowded canals in both modes") {
         val d = com.blazebaal.venice.render.WakeDecals()
         for (simple in listOf(false, true)) {

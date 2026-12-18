@@ -18,10 +18,10 @@ class WakeDecals {
     }
     companion object { const val N = 48; const val STEP = 2.5f; const val F = 7; const val MAX_V = 24000; const val COLS = 6; const val SPRAY_V = 1200; const val NEAR_V = 20000 }
     private val tracks = HashMap<Int, Track>()
-    val wake = FloatArray(MAX_V * F); var wakeN = 0; private set
+    val wake by lazy { FloatArray(MAX_V * F) }; var wakeN = 0; private set
     val spray = FloatArray(SPRAY_V * F); var sprayN = 0; private set
     /** the water right at the hull: the boil behind the transom and the wash peeling off the sides */
-    val near = FloatArray(NEAR_V * F); var nearN = 0; private set
+    val near by lazy { FloatArray(NEAR_V * F) }; var nearN = 0; private set
     private val normX = FloatArray(80); private val normY = FloatArray(80)
     private val ptsX = FloatArray(80); private val ptsY = FloatArray(80); private val ptsD = FloatArray(80)
     // nearField scratch (was: an ArrayList + a FloatArray per path point, per side and per cell
@@ -273,7 +273,7 @@ class WakeDecals {
 
     /** The water a planing boat throws up: the rooster tail behind the propeller (column 0..1: how big) and the spray
      *  sheets along the bow (bow 0..1). Sprites turned to the camera about the vertical; an 8-frame loop. */
-    fun throwUp(id: Int, x: Float, y: Float, heading: Float, halfLen: Float, halfBeam: Float, column: Float, bow: Float, camX: Float, camY: Float, time: Float) {
+    fun throwUp(id: Int, x: Float, y: Float, heading: Float, halfLen: Float, halfBeam: Float, column: Float, bow: Float, camX: Float, camY: Float, time: Float, prop: Float = halfLen + 0.3f) {
         val c = cos(heading); val s = sin(heading)
         val frame = ((time * 14f).toInt() + id * 3) and 7
         if (column > 0.03f) {
@@ -281,7 +281,7 @@ class WakeDecals {
             var h = 0.4f + column * 1.7f; val w = h * 1.9f
             run { val vx = camX - x; val vy = camY - y; val vl = max(hypot(vx, vy), 1e-3f); val side = abs((vx * -s + vy * c) / vl); h *= 0.5f + 0.5f * side }
             // the column starts at the propeller and leans back: its base a little astern of the transom
-            val bx = x - c * (halfLen + 0.3f); val by = y - s * (halfLen + 0.3f)
+            val bx = x - c * prop; val by = y - s * prop
             var fx = camX - bx; var fy = camY - by; val fl = max(hypot(fx, fy), 1e-3f); fx /= fl; fy /= fl
             // screen-right on the sprite = astern: whether astern is to the right as seen from the camera
             val astRight = (-c) * (-fy) + (-s) * fx > 0f

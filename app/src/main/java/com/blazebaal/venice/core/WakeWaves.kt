@@ -1,78 +1,154 @@
-// The V of waves every moving boat leaves behind (NPCs, vaporetti, the other players), simple enough to run on the
-// CPU for the four points where our hull meets the water, strong enough to feel: you cross a fast boat's wake and the
-// bow lifts and drops over 3-4 crests, each weaker than the one before.
-// How: each source boat's track is remembered (a point every 0.2 s for 10 s). Every track point sends out a ring of
-// waves at cw = 1/3 of the speed the boat had there - rings spreading slower than the boat that made them line up
-// into a V behind it (the Kelvin-like cone, sin(half angle) = cw / v ~ 19.5 deg). At a point we take the strongest
-// ring that is passing, as a short train of crests (cos x gaussian), weaker with age and with the boat's speed lower.
 package com.blazebaal.venice.core
 
 import kotlin.math.*
 
+/** Local damped wave equation, in world metres. Updated on the game thread, never by a draw pass.
+ * Each propeller deposits a moving pressure pulse. Fronts keep travelling after the source stops.
+ * No GL readback: buoyancy and both water shaders sample this same grid. */
 object WakeWaves {
-    private const val N = 50                     // track points per boat (10 s at 0.2 s)
-    private const val EVERY = 0.2f
-    private const val LAMBDA = 2.6f              // wavelength of the crests (m)
-
-    private class Track { val x = FloatArray(N); val y = FloatArray(N); val t = FloatArray(N); val v = FloatArray(N); var head = 0; var n = 0; var seen = 0f
-        // the box round the remembered track, widened by how far its waves can have spread (cheap reject)
-        var x0 = 0f; var x1 = 0f; var y0 = 0f; var y1 = 0f
+    const val N = 224
+    const val CELL = 0.5f
+    const val STEP = 1f / 30f
+    // taxi_geo.py: hub_x = XT - .06 - .52, scaled in boats.py
+    const val TAXI = (5f + 0.06f + 0.52f) * 0.95f
+    const val RUNABOUT = Boat.HALF_LEN + 0.35f * Boat.SCALE
+    private val h = FloatArray(N*N)
+    private val velocity = FloatArray(N*N)
+    private val wash = FloatArray(N*N)
+    private val land = ByteArray(N*N)
+    private val decay = FloatArray(N*N) {
+        val x = it % N; val y = it / N
+        val edge = min(min(x, N-1-x), min(y, N-1-y))
+        val t = max(0f, 1f - edge/16f)
+        0.991f - 0.44f*t*t
     }
-    private val tracks = HashMap<Int, Track>()
+    var ox = Float.NaN; private set
+    var oy = Float.NaN; private set
+    var revision = 0; private set
     @Volatile var enabled = true
-
-    /** where boat [id] is now and how fast it goes (m/s); call every frame (cheap: a point every 0.2 s) */
-    fun record(id: Int, x: Float, y: Float, speed: Float, time: Float) {
-        val tr = tracks.getOrPut(id) { Track() }
-        tr.seen = time
-        if (tr.n > 0) {
-            val last = (tr.head + N - 1) % N
-            if (time - tr.t[last] < EVERY) return
-            // a jump (teleport, respawn): a new track, no wave line drawn across the city
-            if (hypot(x - tr.x[last], y - tr.y[last]) > 40f) { tr.n = 0; tr.head = 0 }
+    private class Source(var x: Float, var y: Float, var tick: Int) {
+        var nextProbe = 0
+        var openness = 0f
+    }
+    // Count unobstructed rays at canal and lagoon scales. Cache per source, not per viewer.
+    private val rayX = FloatArray(16) { cos(it*PI/8).toFloat() }
+    private val rayY = FloatArray(16) { sin(it*PI/8).toFloat() }
+    private fun exposure(world: WorldMap, x: Float, y: Float): Float {
+        var open = 0
+        for (i in rayX.indices) {
+            if (world.solid(x+rayX[i]*40f,y+rayY[i]*40f)>0.5f) continue
+            if (world.solid(x+rayX[i]*80f,y+rayY[i]*80f)>0.5f) continue
+            open++
         }
-        tr.x[tr.head] = x; tr.y[tr.head] = y; tr.t[tr.head] = time; tr.v[tr.head] = abs(speed)
-        tr.head = (tr.head + 1) % N; tr.n = min(N, tr.n + 1)
-        var a = Float.MAX_VALUE; var b = -Float.MAX_VALUE; var c = Float.MAX_VALUE; var e = -Float.MAX_VALUE; var vmax = 0f
-        for (k in 0 until tr.n) { val i = (tr.head + N - 1 - k) % N; a = min(a, tr.x[i]); b = max(b, tr.x[i]); c = min(c, tr.y[i]); e = max(e, tr.y[i]); vmax = max(vmax, tr.v[i]) }
-        val reach = max(1.2f, vmax / 3f) * 10f + 4f * LAMBDA
-        tr.x0 = a - reach; tr.x1 = b + reach; tr.y0 = c - reach; tr.y1 = e + reach
+        val f = ((open-8)/6f).coerceIn(0f,1f)
+        return 0.045f + 0.955f*f*f*(3f-2f*f)
+    }
+    private val sources = HashMap<Int, Source>()
+    fun clear() {
+        h.fill(0f); velocity.fill(0f); wash.fill(0f); land.fill(0)
+        sources.clear(); ox = Float.NaN; oy = Float.NaN; revision++
     }
 
-    /** forget boats not seen for a few seconds (gone, out of range) */
-    fun prune(time: Float) { tracks.values.removeAll { time - it.seen > 4f } }
-    fun clear() = tracks.clear()
-
-    /** the wake waves' height (m, + up) at (px, py) now */
-    fun height(px: Float, py: Float, time: Float): Float {
-        if (!enabled || tracks.isEmpty()) return 0f
-        var best = 0f
-        for (tr in tracks.values) {
-            if (tr.n < 3) continue
-            // quick reject: outside the box its waves can have reached
-            if (px < tr.x0 || px > tr.x1 || py < tr.y0 || py > tr.y1) continue
-            // the nearest point of its track (projected on the segments between the remembered points): the ring sent
-            // from there has reached r = cw x age, and that ring's edge is where the arm of the V passes us
-            var bestR2 = 1e18f; var bestAge = 0f; var bestV = 0f
-            for (k in 0 until tr.n - 1) {
-                val i = (tr.head + N - 1 - k) % N; val j = (tr.head + N - 2 - k) % N
-                val ax = tr.x[i]; val ay = tr.y[i]; val sx = tr.x[j] - ax; val sy = tr.y[j] - ay
-                val l2 = sx * sx + sy * sy
-                val f = if (l2 < 1e-6f) 0f else (((px - ax) * sx + (py - ay) * sy) / l2).coerceIn(0f, 1f)
-                val rdx = px - ax - sx * f; val rdy = py - ay - sy * f; val r2 = rdx * rdx + rdy * rdy
-                if (r2 < bestR2) { bestR2 = r2; bestAge = time - (tr.t[i] + (tr.t[j] - tr.t[i]) * f); bestV = tr.v[i] + (tr.v[j] - tr.v[i]) * f }
+    private fun shift(a: FloatArray, dx: Int, dy: Int) {
+        val left = max(0, -dx); val right = min(N, N-dx)
+        for (row in 0 until N) {
+            val y = if (dy < 0) N-1-row else row
+            val i = y*N
+            if (y+dy !in 0 until N) a.fill(0f, i, i+N)
+            else {
+                val src = i + dy*N + dx
+                a.copyInto(a, i+left, src+left, src+right)
+                a.fill(0f, i, i+left); a.fill(0f, i+right, i+N)
             }
-            val bestR = sqrt(bestR2)
-            if (bestV < 2.5f || bestAge < 0.3f || bestAge > 10f) continue
-            val cw = max(1.2f, bestV / 3f)
-            val u = (bestR - cw * bestAge) / LAMBDA          // 0 at the arm, the train of crests just outside it
-            if (u < -0.6f || u > 3.6f) continue
-            // 3-4 crests, the first the biggest; height grows with speed (a fast taxi ~30 cm), fades with age
-            val sv = ((bestV - 2.5f) / 11.5f).coerceIn(0f, 1f)
-            val amp = 0.3f * sv * sv * (3f - 2f * sv) / (1f + 0.35f * bestAge)
-            val w = amp * cos(2f * PI.toFloat() * u) * exp(-u * u / 4.5f)
-            if (abs(w) > abs(best)) best = w
         }
-        return best
+    }
+
+    fun begin(x: Float, y: Float, world: WorldMap? = null) {
+        val nx = floor(x/4f)*4f - N*CELL/2
+        val ny = floor(y/4f)*4f - N*CELL/2
+        if (!ox.isFinite() || abs(nx-ox) >= N*CELL || abs(ny-oy) >= N*CELL) {
+            clear()
+            world?.sampleLand(land, N, nx, ny, CELL, 0, N, 0, N)
+        } else if (nx != ox || ny != oy) {
+            val dx = ((nx-ox)/CELL).toInt(); val dy = ((ny-oy)/CELL).toInt()
+            shift(h, dx, dy); shift(velocity, dx, dy); shift(wash, dx, dy)
+            world?.moveLand(land, N, nx, ny, CELL, dx, dy)
+        }
+        ox = nx; oy = ny
+        if (revision % 90 == 0) sources.values.removeAll { revision - it.tick > 90 }
+    }
+
+    // Sample the actual swept distance, so stationary boats, snapped positions and stale network
+    // speeds cannot pump water. A missing tick starts a fresh track.
+    fun emit(id: Int, x: Float, y: Float, speed: Float, world: WorldMap? = null, gain: Float = 1f) {
+        if (!enabled || !x.isFinite() || !y.isFinite() || !speed.isFinite() ||
+            x < ox || y < oy || x >= ox+N*CELL || y >= oy+N*CELL) return
+        val src = sources.getOrPut(id) { Source(x,y,revision) }
+        val dx = x-src.x; val dy = y-src.y
+        val continuous = src.tick == revision-1
+        src.x = x; src.y = y; src.tick = revision
+        val d = sqrt(dx*dx+dy*dy)
+        val v = abs(speed)
+        if (!continuous || v < 0.65f || d < 0.002f || d > 0.65f + v*STEP*2.5f) return
+        val power = ((v-0.65f)/23f).coerceIn(0f,1.35f)
+        val steps = ceil(d/0.32f).toInt()
+        if (revision >= src.nextProbe) {
+            src.openness = if (world == null) 1f else exposure(world,x,y)
+            src.nextProbe = revision + 10
+        }
+        val energy = power * src.openness * gain * min(d, v*STEP*1.5f) / steps
+        for (j in 0 until steps) {
+            val f = (j+0.5f)/steps
+            pulse((x-f*dx-ox)/CELL-0.5f, (y-f*dy-oy)/CELL-0.5f, energy, power)
+        }
+    }
+
+    private fun pulse(x: Float, y: Float, energy: Float, power: Float) {
+        // Compact zero-integral pressure impulse: a depression surrounded by displaced water.
+        val radius = 3.6f + power*1.5f
+        for (j in max(1,y.toInt()-6)..min(N-2,y.toInt()+6)) {
+            for (i in max(1,x.toInt()-6)..min(N-2,x.toInt()+6)) {
+                val k = j*N+i
+                val q = ((x-i)*(x-i)+(y-j)*(y-j))/(radius*radius)
+                if (q >= 1f || land[k].toInt()!=0) continue
+                val t = 1f-q
+                velocity[k] += energy*(0.24f-0.085f*power)*t*t*(4f*q-1f)
+                wash[k] = min(1f, wash[k]+energy*t*t*t*t)
+            }
+        }
+    }
+
+    fun step() {
+        // c = 5.4 m/s, Courant number 0.36 (< 1/sqrt(2)). Sponge at the grid edge.
+        for (i in N until N*N-N) {
+            if (land[i].toInt()!=0 || i%N==0 || i%N==N-1) {
+                velocity[i] = 0f; h[i] = 0f; wash[i] = 0f
+                continue
+            }
+            val lap = h[i-1]+h[i+1]+h[i-N]+h[i+N]-4f*h[i]
+            velocity[i] = (velocity[i]+0.1296f*lap)*decay[i]
+        }
+        for (i in h.indices) {
+            h[i] = ((h[i]+velocity[i])*decay[i]).coerceIn(-0.65f,0.65f)
+            wash[i] *= 0.95f*decay[i]
+        }
+        revision++
+    }
+
+    fun sample(px: Float, py: Float): Float {
+        val x = (px-ox)/CELL-0.5f; val y = (py-oy)/CELL-0.5f
+        if (!enabled || !(x>=0f && y>=0f && x<N-1 && y<N-1)) return 0f
+        val i = y.toInt()*N+x.toInt()
+        val a = x-x.toInt(); val b = y-y.toInt()
+        return (h[i]*(1f-a)+h[i+1]*a)*(1f-b)+(h[i+N]*(1f-a)+h[i+N+1]*a)*b
+    }
+
+    fun pack(out: java.nio.ByteBuffer) {
+        out.clear()
+        for (i in h.indices) {
+            out.put((128.5f + h[i]*192f).toInt().toByte())
+            out.put((wash[i]*255f).toInt().toByte())
+        }
+        out.flip()
     }
 }

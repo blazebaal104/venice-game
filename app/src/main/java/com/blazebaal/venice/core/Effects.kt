@@ -35,7 +35,7 @@ class Effects {
         repeat(max(2, ((4 + 8 * strength) * quality).toInt())) { emit(x, y, 0.2f, r() - 0.5f, r() - 0.5f, 1f + r() * 2f, 1.2f + r(), (0.3f + r() * 0.3f) * sizeK) }
     }
 
-    fun update(dt: Float, b: Boat, throttle: Float) {
+    fun update(dt: Float, b: Boat, throttle: Float, prop: Float = WakeWaves.RUNABOUT) {
         if (dt <= 0f) return
         val c = cos(b.heading); val s = sin(b.heading)
         val spd = abs(b.surge)
@@ -70,7 +70,7 @@ class Effects {
             val k = ((spd - 5f) / 34f).coerceIn(0f, 1f)           // 0 at 18 km/h .. 1 at 140 km/h
             val tall = 0.5f + 1.0f * tOut * tOut + 0.25f * tOut    // 0.5x trimmed in .. 1.75x trimmed out
             val wide = 1.45f - 0.85f * tOut
-            val lx = -Boat.HALF_LEN - 0.35f * Boat.SCALE
+            val lx = -prop
             val bx = b.x + lx * c; val by = b.y + lx * s
             roosterAcc += dt * quality * (110f + 520f * k) * (0.5f + 0.5f * thr) * (0.65f + 0.6f * tOut)
             while (roosterAcc > 1f) {

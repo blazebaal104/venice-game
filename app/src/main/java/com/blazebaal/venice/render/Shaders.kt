@@ -1278,18 +1278,36 @@ void main() {
 """
 
     // ------------------------------------------------------------------ water (shared wave field + planar reflection)
+    private const val FIELD = """
+uniform highp sampler2D uField;
+uniform vec3 uFieldBox;
+out mediump vec4 vField;
+float wakeAt(vec2 uv) { return (textureLod(uField,uv,0.0).r*255.0-128.0)/192.0; }
+float displace(vec2 p) {
+    vec2 uv = (p-uFieldBox.xy)*uFieldBox.z;
+    vField = vec4(0.0);
+    if (uFieldBox.z <= 0.0 || any(greaterThanEqual(abs(uv-0.5),vec2(0.5)))) return 0.0;
+    vec2 cell = vec2(0.5*uFieldBox.z,0.0);
+    vec2 hw = textureLod(uField,uv,0.0).rg;
+    float h = (hw.r*255.0-128.0)/192.0;
+    // Central differences across two 0.5 m cells.
+    vField = vec4(wakeAt(uv+cell)-wakeAt(uv-cell),wakeAt(uv+cell.yx)-wakeAt(uv-cell.yx),h,hw.g);
+    return h;
+}
+"""
     val WATER_VS = """#version 300 es
 layout(location=0) in vec3 aPos;
 uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uGridHalf;
 
 uniform vec4 uBoat; uniform vec2 uHull;          // the player's hull: x, y, heading, speed ; half length, half beam
 out vec3 vW; out float vFade;
+$FIELD
 ${Waves.glsl()}
 void main() {
     vec3 w = aPos + vec3(uCenter.xy, 0.0);
     float edge = max(abs(aPos.x), abs(aPos.y)) / uGridHalf;
     vFade = 1.0 - smoothstep(0.7, 1.0, edge);
-    w.z = waveH(w.xy, uTime, uWaveAmp) * vFade;
+    w.z = waveH(w.xy, uTime, uWaveAmp) * vFade + displace(w.xy);
     vW = w; gl_Position = uVP * vec4(w, 1.0);
 }
 """
@@ -1298,6 +1316,7 @@ precision highp float;
 $COMMON
 ${Waves.glsl()}
 in vec3 vW; in float vFade;
+in mediump vec4 vField;
 uniform sampler2D uRefl; uniform vec2 uScreen; uniform float uWaveAmp;
 
 uniform sampler2D uWaterN;                       // tileable ripple slopes (rg), baked once at start-up
@@ -1308,7 +1327,8 @@ vec2 ripple(vec2 uv) { return texture(uWaterN, uv).rg * 2.0 - 1.0; }
 void main() {
     vec2 p = vW.xy;
     vec2 g = waveG(p, uTime, uWaveAmp) * max(vFade, 0.35);
-    float wakeE = 0.0;
+    g += vField.xy;
+    float wakeE = clamp(length(vField.xy)*2.5 + vField.w,0.0,1.0);
     // churned water right next to a moving hull (no mirror beside a boat at speed)
     {
         vec2 d = p - uBoat.xy; float ch = cos(uBoat.z), sh = sin(uBoat.z);
@@ -1344,6 +1364,10 @@ void main() {
     float p1 = max(600.0 * sk, 30.0);
     float spec = pow(nh, p1) * 40.0 * (p1 / 600.0) + pow(nh, max(80.0 * sk, 12.0)) * 0.6 * max(sk, 0.35);
     col += uSunCol * spec * sh * fres * 4.0;
+    float breaking = smoothstep(0.13,0.32,vField.z) * smoothstep(0.05,0.28,length(g));
+    float foam = clamp(vField.w*0.68 + breaking*0.45,0.0,0.85);
+    if (foam>0.005) col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*0.68,
+        foam * smoothstep(-0.65,0.55,ripple(p*0.43+uTime*0.05).x+foam*0.42));
     o = vec4(fog(col, vW), 1.0);
 }
 """
@@ -2005,19 +2029,22 @@ void main() {
 }
 """
     // ------------------------------------------------------------------ "Semplice" water (low-end phones)
-    // Self-contained on purpose: a flat plane at sea level (no wave displacement, nothing read from the wake
-    // simulation or the reflection pass, which don't run in this mode). Two lookups of the baked ripple map, the sky
-    // projected by the ripple normal (a gradient, not a second render of the city), an anti-aliased sun glint, fog.
-    const val WATER_FLAT_VS = """#version 300 es
+    val WATER_FLAT_VS = """#version 300 es
 layout(location=0) in vec3 aPos;
 uniform mat4 uVP; uniform vec3 uCenter;
 out vec3 vW;
-void main() { vW = vec3(aPos.xy + uCenter.xy, 0.0); gl_Position = uVP * vec4(vW, 1.0); }
+$FIELD
+void main() {
+    vec2 p = aPos.xy + uCenter.xy;
+    vW = vec3(p,displace(p));
+    gl_Position = uVP * vec4(vW,1.0);
+}
 """
     val WATER_FLAT_FS = """#version 300 es
 precision mediump float;
 $COMMON_LOW
 in highp vec3 vW;
+in mediump vec4 vField;
 uniform mediump sampler2D uWaterN; uniform float uWaveAmp;
 uniform mediump sampler2D uRefl; uniform highp vec2 uScreen; uniform float uReflOn;
 out vec4 o;
@@ -2030,7 +2057,7 @@ void main() {
     vec2 r2 = texture(uWaterN, p * 0.083 + vec2(-uTime * 0.017, uTime * 0.013)).rg - 0.5;
     vec2 r = r1 * 0.65 + r2 * 0.45;
     float amp = 0.6 + uWaveAmp * 6.0;
-    vec3 n = normalize(vec3(-r * amp * 0.9, 1.0));
+    vec3 n = normalize(vec3(-r * amp * 0.9 - vField.xy, 1.0));
     vec3 v = normalize(uCam - vW);
     float fx = clamp(1.0 - max(dot(v, n), 0.0), 0.0, 1.0); float fres = 0.025 + 0.55 * fx * fx * fx * fx;
     vec3 light = uSkyAmb * 1.05 + uSunCol * 0.20;
@@ -2044,7 +2071,7 @@ void main() {
         // the mirror image pulled into vertical streaks, as lights on a canal look at night (the ripples move it up
         // and down a lot, sideways a little): one even sheet of reflection over all the water, not blots of it where
         // a big sideways shift happened to land on a lit window
-        vec2 uv = gl_FragCoord.xy / uScreen + vec2(r.x * 0.010, r.y * 0.022);
+        vec2 uv = gl_FragCoord.xy / uScreen + vec2(r.x * 0.010, r.y * 0.022) + n.xy * 0.035;
         float st = 0.006 + 0.010 * fx;
         vec3 m = texture(uRefl, uv).rgb * 0.4 + texture(uRefl, uv + vec2(0.0, st)).rgb * 0.3 + texture(uRefl, uv - vec2(0.0, st)).rgb * 0.3;
         refl = mix(sky, m, 0.85);
@@ -2056,6 +2083,8 @@ void main() {
     vec3 h = normalize(uSunDir + v);
     float sp = pow(max(dot(n, h), 0.0), 180.0) * 2.5 + pow(max(dot(n, h), 0.0), 30.0) * 0.08;
     col += uSunCol * sp * max(uSunDir.z, 0.0);
+    float foam = vField.w*0.65 + smoothstep(0.15,0.35,vField.z)*0.32;
+    col = mix(col,light*0.72,foam*smoothstep(-0.4,0.24,r2.x+foam*0.23));
     o = vec4(fogLow(col, vW), 1.0);
 }
 """
