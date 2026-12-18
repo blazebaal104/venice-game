@@ -17,3 +17,11 @@ Several AI agents may be modifying this repository concurrently. Preserve their 
 - Follow the maintainer's explicit testing preferences, including when to skip the Android emulator. A successful build alone does not establish visual quality, runtime behavior, or frame rate on a device.
 - Official APKs and in-game updates should be built from the integrated `main` branch through the repository's existing release workflow. Do not publish APKs built from stale or unmerged branches as official updates.
 - Report the commit or pull request, test outcome, and any known limitations clearly.
+
+## Hard rules learned the hard way (2026-12-18)
+
+- **A task is done only when it is merged into `main` and released.** Work left in an open pull request is not in the game: the in-game updater only ever gets builds of `main`. Never leave a finished PR open and never hand the maintainer an APK built from a branch or PR artifact as "the update" — the next official update will not contain it and it will look deleted.
+- `main` is protected: changes go in only through a pull request whose `tests` and `build` checks pass **on a branch that is up to date with `main`**. If GitHub says the branch is behind, merge `origin/main` into it, resolve conflicts keeping both sides' intent, push, and wait for green checks again. No direct pushes, no force-pushes, no admin bypass.
+- Release = merge the PR, then run `Build APK` on `main`. The publish step refuses to release anything but the current tip of `main` and lists open PRs that are NOT in the release: if your PR shows there, it is not shipped.
+- One system, one agent: before starting, check open PRs (`gh pr list`) for work on the same files/feature. If another agent already rebuilds it, build on their branch or coordinate through the maintainer instead of writing a second implementation.
+- When two implementations collide anyway, keep both features working; if only one engine can stay, wire the other's independent improvements into it, keep its files, and write in the PR exactly what was kept, adapted or left unwired.
