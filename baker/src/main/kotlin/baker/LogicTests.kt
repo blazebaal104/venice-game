@@ -123,9 +123,9 @@ private fun Suite.define() {
             w.step()
         }
         val pit = w.sample(-1f,0f)
-        val left = w.sample(-1f,1.75f)
-        val right = w.sample(-1f,-1.75f)
-        check(pit < -0.25f && left > 0.18f && right > 0.18f) { "stern $pit, shoulders $left $right" }
+        val left = w.sample(-1f,1.10f)
+        val right = w.sample(-1f,-1.10f)
+        check(pit < -0.25f && left > 0.12f && right > 0.12f) { "stern $pit, shoulders $left $right" }
         val data = java.nio.ByteBuffer.allocate(w.N*w.N*2)
         w.pack(data)
         var gpu = 0f
@@ -140,29 +140,85 @@ private fun Suite.define() {
             high=max(high,w.sample(0f,10f))
             low=min(low,w.sample(0f,10f))
         }
-        // Kelvin wake (2026-12-18): the stopped boat's wedge keeps spreading; 10 m abeam of the stop point it
-        // arrives already spread out, so the crossing is a few cm (it was a non-dispersive Mach front before)
-        check(high>0.03f && low < -0.03f) { "front failed to propagate $low $high" }
+        // A crossing must still lift and lower the hull. Judge its full excursion;
+        // shorter crests change the crest-to-trough ratio at a single point.
+        check(high>0.08f && low < -0.02f && high-low>0.14f) { "front failed to propagate $low $high" }
         w.clear()
         "propeller $pit m, shoulder $left m, crossing $low to $high m"
     }
 
     test("Kelvin wake: a V of crests inside the 19.5 degree wedge, calm outside it") {
         val w = WakeWaves
+        w.kelvinTrack = true
+        try {
+            w.clear()
+            val speed = 15f
+            for (t in 0..120) { w.begin(0f,0f); w.emit(9,(t-120)*speed*w.STEP,0f,speed); w.step() }
+            // 30 m behind the boat (at x=0): energy inside |y| <= 30 tan(19.5) ~ 10.6 m, nothing at 2x that
+            var inside = 0f; var outside = 0f
+            var y = -20f
+            while (y <= 20f) {
+                val h = abs(w.sample(-30f,y))
+                if (abs(y) < 11f) inside = max(inside,h) else if (abs(y) > 15f) outside = max(outside,h)
+                y += 0.25f
+            }
+            check(inside > 0.05f && outside < inside*0.15f) { "kelvin wedge inside $inside outside $outside" }
+            w.clear()
+            "crest ${"%.2f".format(inside)} m inside the wedge, ${"%.3f".format(outside)} m outside"
+        } finally { w.kelvinTrack = false }
+    }
+
+    test("Astra wake keeps several narrow crests and a short stern dip") {
+        val w = WakeWaves
         w.clear()
-        val speed = 15f
-        for (t in 0..120) { w.begin(0f,0f); w.emit(9,(t-120)*speed*w.STEP,0f,speed); w.step() }
-        // 30 m behind the boat (at x=0): energy inside |y| <= 30 tan(19.5) ~ 10.6 m, nothing at 2x that
-        var inside = 0f; var outside = 0f
-        var y = -20f
-        while (y <= 20f) {
-            val h = abs(w.sample(-30f,y))
-            if (abs(y) < 11f) inside = max(inside,h) else if (abs(y) > 15f) outside = max(outside,h)
-            y += 0.25f
+        val speed = 114f/3.6f
+        repeat(91) { t ->
+            w.begin(0f,0f)
+            w.emit(11,(t-90)*speed*w.STEP,0f,speed)
+            w.step()
         }
-        check(inside > 0.05f && outside < inside*0.15f) { "kelvin wedge inside $inside outside $outside" }
+        val slice = (0..32).map { w.sample(-31f,0.25f+it*0.5f) }
+        val crests = (1 until slice.lastIndex).filter {
+            slice[it] > 0.095f && slice[it] >= slice[it-1] && slice[it] > slice[it+1]
+        }
+        check(crests.size >= 4 && crests.last()-crests.first() >= 8) { "crests not separated: $slice" }
+        val distinct = crests.zipWithNext().count { (a,b) -> slice.subList(a,b+1).min() < min(slice[a],slice[b])-0.045f }
+        check(distinct >= 3) { "crests blended into one wide ridge: $slice" }
+        check(slice.drop(5).max() > 0.42f) { "outer wake lacks a defined crest: $slice" }
+        val centre = (5..22).map { w.sample(-it.toFloat(),0f) }
+        val trailDip = centre.min()
+        check(trailDip > -0.42f && centre.max() < 0.37f) { "centre became a trench or a raised stripe: $centre" }
         w.clear()
-        "crest ${"%.2f".format(inside)} m inside the wedge, ${"%.3f".format(outside)} m outside"
+        "crests at ${crests.map { 0.25f+it*0.5f }} m abeam, centre dip $trailDip m"
+    }
+
+    test("distant wake carries swells beyond the close grid and agrees with packed heights") {
+        val w = WakeWaves
+        w.clear()
+        val speed = 140f/3.6f
+        repeat(91) { t ->
+            w.begin(0f,0f)
+            w.emit(11,(t-90)*speed*w.STEP,0f,speed)
+            w.step()
+        }
+        // Outside the 56 m close grid, the large outer crest must still move the surface.
+        val slice = (6..25).map { w.sample(-75f,it.toFloat()) }
+        val high = slice.max()
+        val low = slice.min()
+        check(high > 0.18f && high-low > 0.20f) { "distant crest lost its height: $slice" }
+        val pixel = java.nio.ByteBuffer.allocate(FarWake.N*FarWake.N)
+        FarWake.pack(pixel)
+        val y = slice.indexOf(high)+6
+        val i = ((-75f-FarWake.ox)/FarWake.CELL).toInt()
+        val j = ((y-FarWake.oy)/FarWake.CELL).toInt()
+        val packed = ((pixel.get(j*FarWake.N+i).toInt() and 255)-128)/192f
+        val cell = w.sample(FarWake.ox+(i+0.5f)*FarWake.CELL,FarWake.oy+(j+0.5f)*FarWake.CELL)
+        check(abs(cell-packed)<0.004f) { "distant hull and GPU disagree: $cell/$packed" }
+        w.begin(4f,-4f)
+        check(abs(w.sample(-75f,y.toFloat())-high)<0.004f) { "distant wake shifted with viewer" }
+        check(w.sample(125f,0f)==0f)
+        w.clear()
+        "at 75 m: $low to $high m"
     }
 
     test("travelling wake, speed, sheltered water, grid motion and stopped taxi") {
@@ -200,13 +256,46 @@ private fun Suite.define() {
             crest = max(crest,w.sample(-8f,9f))
             trough = min(trough,w.sample(-8f,9f))
         }
-        check(crest>0.04f && trough < -0.04f) { "wave stopped at berth: $crest $trough" }
+        check(crest>0.04f && trough < -0.025f && crest-trough > 0.10f) { "wave stopped at berth: $crest $trough" }
         check(abs(w.sample(-1f,0f))<0.005f) { "berth keeps emitting" }
         w.clear(); w.begin(0f,0f)
         w.emit(3,-30f,0f,20f); w.step(); w.emit(3,30f,0f,20f); w.step()
         check(w.sample(30f,0f)==0f && w.sample(0f,0f)==0f) { "teleport generated a wake" }
         w.clear()
         "lagoon peaks $slow / $quick m, sheltered $canal m"
+    }
+
+    test("wake roots start beside the propeller and widen aft on either side") {
+        val w = WakeWaves
+        for (heading in floatArrayOf(0f,0.70f)) {
+            w.clear()
+            val speed = 114f/3.6f
+            val c = cos(heading); val s = sin(heading)
+            repeat(91) { t ->
+                val time = (t-90)*w.STEP
+                val rate = if (heading==0f) 0f else 0.30f
+                val angle = heading+rate*time
+                val x = if (rate==0f) time*speed*c else speed/rate*(sin(angle)-s)
+                val y = if (rate==0f) time*speed*s else speed/rate*(c-cos(angle))
+                w.begin(0f,0f)
+                w.emit(11,x,y,speed)
+                w.step()
+            }
+            fun cross(aft: Float, y: Float) = w.sample(-aft*c-y*s,-aft*s+y*c)
+            for (sign in floatArrayOf(-1f,1f)) {
+                val near = (1..5).map { cross(1f,sign*it*0.25f) }
+                val wide = (7..11).map { cross(1f,sign*it*0.25f) }
+                val root = near.max()
+                check(root in 0.12f..0.42f && root-wide.max() > 0.025f) {
+                    "detached or overgrown stern crest: heading $heading side $sign near $near wide $wide"
+                }
+                check((7..16).maxOf { cross(8.5f,sign*it*0.25f) } > 0.16f) {
+                    "crest doesn't open into the main wake: heading $heading side $sign"
+                }
+            }
+        }
+        w.clear()
+        "paired roots within 1.25 m, developed crests farther aft"
     }
 
     test("wake joins, resets and crowded canals in both modes") {

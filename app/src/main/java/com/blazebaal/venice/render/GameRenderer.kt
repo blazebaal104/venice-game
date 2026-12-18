@@ -2691,35 +2691,57 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val playerProp get() = if (taxiMode) WakeWaves.TAXI else WakeWaves.RUNABOUT
     private var wakeDebt = 0f
     private var wakeTexture = 0
+    private var farWakeTexture = 0
     private var uploaded = -1
     private val wakePixels = java.nio.ByteBuffer.allocateDirect(WakeWaves.N*WakeWaves.N*2)
-    private fun initWakeTexture() {
-        WakeWaves.clear(); uploaded = -1; wakeDebt = 0f
+    private val farWakePixels = java.nio.ByteBuffer.allocateDirect(FarWake.N*FarWake.N)
+
+    private fun makeWakeTexture(n: Int, format: Int): Int {
         val ids = IntArray(1)
-        glGenTextures(1, ids, 0); wakeTexture = ids[0]
-        glBindTexture(GL_TEXTURE_2D, wakeTexture)
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RG8, WakeWaves.N, WakeWaves.N)
+        glGenTextures(1, ids, 0)
+        glBindTexture(GL_TEXTURE_2D, ids[0])
+        glTexStorage2D(GL_TEXTURE_2D, 1, format, n, n)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        return ids[0]
+    }
+
+    private fun initWakeTexture() {
+        WakeWaves.clear(); uploaded = -1; wakeDebt = 0f
+        wakeTexture = makeWakeTexture(WakeWaves.N,GL_RG8)
+        farWakeTexture = makeWakeTexture(FarWake.N,GL_R8)
     }
 
     private fun bindWakes(p: Program) {
+        val dirty = uploaded != WakeWaves.revision
         glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, wakeTexture)
-        if (uploaded != WakeWaves.revision) {
+        if (dirty) {
             WakeWaves.pack(wakePixels)
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WakeWaves.N, WakeWaves.N, GL_RG, GL_UNSIGNED_BYTE, wakePixels)
-            uploaded = WakeWaves.revision
         }
         p.i("uField", 11)
         if (WakeWaves.ox.isFinite() && WakeWaves.enabled)
             p.vec3("uFieldBox", WakeWaves.ox, WakeWaves.oy, 1f/(WakeWaves.N*WakeWaves.CELL))
         else p.vec3("uFieldBox", 0f, 0f, 0f)
+
+        glActiveTexture(GL_TEXTURE12); glBindTexture(GL_TEXTURE_2D, farWakeTexture)
+        val farOn = FarWake.ready && !WakeWaves.kelvinTrack && WakeWaves.enabled
+        if (dirty && farOn) {
+            FarWake.pack(farWakePixels)
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, FarWake.N, FarWake.N, GL_RED, GL_UNSIGNED_BYTE, farWakePixels)
+        }
+        p.i("uFarField", 12)
+        glUniform2f(p.loc("uFieldBlend"),FarWake.BLEND_IN,FarWake.BLEND_OUT)
+        if (farOn) p.vec3("uFarFieldBox",FarWake.ox,FarWake.oy,1f/FarWake.SIZE)
+        else p.vec3("uFarFieldBox",0f,0f,0f)
+        if (dirty) uploaded = WakeWaves.revision
     }
 
     private fun source(id: Int, x: Float, y: Float, angle: Float, speed: Float, prop: Float) {
-        if (abs(x-boat.x)>75f || abs(y-boat.y)>75f) return
+        val reach = if (WakeWaves.kelvinTrack) 75f else FarWake.SIZE*0.5f-5f
+        if (abs(x-boat.x)>reach || abs(y-boat.y)>reach) return
         val d = prop + speed*wakeDebt
         val px = x-cos(angle)*d; val py = y-sin(angle)*d
         WakeWaves.emit(id, px, py, speed, world)
@@ -3254,9 +3276,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val hl = if (taxiMode) 5.1f else Boat.HALF_LEN
             val hb = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
             val kmh = boat.speedKmh(); val tr = Controls.trimPct / 100f
-            // porpoising: the column collapses while the hull is in the air and every slap throws spray out at the bow
-            val col = playerColumn(kmh, tr) * (if (boat.porpoise > 0.1f && boat.slam < 0.2f) 0.55f else 1f)
-            decals.throwUp(-1, boat.x, boat.y, boat.heading, hl, hb, col, playerBow(kmh, tr), camX, camY, boat.time, playerProp)
+            // Effects handles local prop spray; the baked layer is only for
+            // bow sheets and impact spray here, not a second stern column.
+            val bow = if (boat.airborne) 0f else playerBow(kmh, tr)
+            decals.throwUp(-1, boat.x, boat.y, boat.heading, hl, hb, 0f, bow, camX, camY, boat.time, playerProp)
             // a slam (porpoising, or landing from a jump): a burst of spray left on the water where the hull hit
             if (boat.splash > lastSplash + 0.4f && boat.splash > 0.9f && boat.speedKmh() > 12f)
                 decals.slam(boat.x, boat.y, boat.heading, hl, hb, boat.splash / 2.6f, boat.time)
