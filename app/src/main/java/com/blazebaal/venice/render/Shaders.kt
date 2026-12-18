@@ -1434,9 +1434,9 @@ void main() {
     float breaking = max(0.63*ridge*smoothstep(0.045,0.23,wakeSlope),0.62*crown)*fineDetail;
     vec2 flecks = ripple(p*0.65+vec2(uTime*0.025,-uTime*0.043));
     float lace = smoothstep(-0.14,0.68,flecks.x*0.59+flecks.y*0.41);
-    float air = smoothstep(0.07,0.94,vField.w);
-    float foam = breaking*(0.064+0.34*lace) + air*(0.18+0.35*lace);
-    col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*0.72, foam);
+    float air = max(smoothstep(0.025,0.68,vField.w),0.39*smoothstep(0.009,0.18,vField.w));
+    float foam = breaking*(0.064+0.34*lace) + air*(0.22+0.32*lace);
+    col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*(0.72+0.12*air), foam);
     o = vec4(fog(col, vW), 1.0);
 }
 """
@@ -1809,12 +1809,24 @@ void main() {
     // ------------------------------------------------------------------ pre-baked wakes and water columns (render/WakeDecals)
     val DECAL_VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aInfo;
-uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn;
+uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn; uniform float uMode;
 
 out vec3 vW; out vec4 vInfo; out float vLight;
+$FIELD
 ${Waves.glsl()}
 void main() {
     vLight = 0.5;
+    if (uMode > 2.5) {
+        vec2 d = abs(aPos.xy-uCenter.xy);
+        float fade = 1.0-smoothstep(56.0,160.0,max(d.x,d.y));
+        float hw = displace(aPos.xy);
+        float ambient = uWaveOn > 0.5 ? waveH(aPos.xy,uTime,uWaveAmp)*fade : 0.0;
+        // A small clearance follows the real hollow rather than bridging above it.
+        vW = vec3(aPos.xy,hw+ambient+0.022);
+        vInfo = aInfo;
+        gl_Position = uVP * vec4(vW,1.0);
+        return;
+    }
     // Match the ambient swell, estimating cell clearance from the lighting gradient.
     float wz = 0.0;
     if (uWaveOn > 0.5) {
@@ -1835,8 +1847,42 @@ precision highp float;
 $COMMON
 uniform sampler2D uTex; uniform float uMode; uniform sampler2D uFoamT;
 in vec3 vW; in vec4 vInfo; in float vLight;
+in mediump vec4 vField; in mediump float vWakeCrown;
 out vec4 o;
 void main() {
+    if (uMode > 2.5) {
+        // A path gives the aerated water its direction; the wave field gives
+        // it light, depth and continuity with the water underneath.
+        float side = vInfo.x*2.0-1.0, age = vInfo.y, run = vInfo.w;
+        vec2 flow = vec2(run*0.31-uTime*0.037,side*0.83+0.13);
+        float streak = texture(uFoamT,flow).r;
+        vec2 lace = texture(uFoamT,vW.xy*0.19+vec2(0.31,0.70)).gb;
+        float fine = texture(uFoamT,vW.xy*0.68+vec2(uTime*0.021,-uTime*0.026)).r;
+        // A twisting, interrupted transition into clear water, not parallel rails.
+        float bend = (lace.x-0.5)*0.27+(streak-0.5)*0.20;
+        float across = abs(side+bend)+(lace.y-0.5)*0.27;
+        float core = 1.0-smoothstep(0.06,0.77,across);
+        float clusters = smoothstep(0.27+0.19*age,0.79,streak*0.48+lace.x*0.34+fine*0.18);
+        float edgeD = (across-(0.71+0.11*(streak-0.5)))/0.14;
+        float laceGate = smoothstep(0.41,0.77,fine*0.44+lace.y*0.26+streak*0.30);
+        float edge = exp(-edgeD*edgeD)*laceGate;
+        float height = vField.z;
+        float crown = smoothstep(0.045,0.24,vWakeCrown)*smoothstep(0.008,0.10,height);
+        float hollow = (1.0-smoothstep(-0.15,-0.020,height))*(1.0-smoothstep(0.8,3.8,run));
+        float face = clamp(0.49+dot(vField.xy,-uSunDir.xy)*2.1,0.12,0.88);
+        float fade = (1.0-smoothstep(0.22,1.0,age))*(1.0-smoothstep(0.76,1.0,abs(side)));
+        float vent = mix(0.28,1.0,smoothstep(0.20,2.4,run))*(1.0-0.56*hollow);
+        float existing = 1.0-0.34*smoothstep(0.04,0.68,vField.w);
+        float foam = (core*(0.39+0.65*clusters)+edge*(0.39+0.28*crown))*vInfo.z*fade*vent*existing;
+        float whiteA = foam*0.77;
+        float slick = core*(0.068+0.11*hollow)*vInfo.z*fade;
+        float alpha = max(whiteA,slick);
+        if (alpha < 0.008) discard;
+        vec3 white = vec3(0.85,0.91,0.92)*(uSunCol*(0.30+0.23*face)+uSkyAmb*(1.08+0.14*crown));
+        vec3 dark = vec3(0.036,0.078,0.087)*(uSkyAmb*1.85+uSunCol*0.12);
+        o = vec4(fog(mix(dark,white,whiteA/max(alpha,1e-4)),vW),min(alpha,0.60));
+        return;
+    }
     vec4 t = texture(uTex, vInfo.xy);
     float waveLight = vLight;
     vec3 white = vec3(0.92, 0.95, 0.96) * (uSunCol * 0.6 + uSkyAmb * 1.3);
@@ -2162,9 +2208,9 @@ void main() {
     col += light*0.074*crown;
     float breaking = max(0.63*smoothstep(0.048,0.24,vField.z)*smoothstep(0.050,0.26,length(vField.xy)),0.62*crown);
     float lace = smoothstep(-0.08,0.35,r2.x*0.68+r2.y*0.32);
-    float air = smoothstep(0.07,0.94,vField.w);
-    float foam = breaking*(0.064+0.34*lace) + air*(0.18+0.35*lace);
-    col = mix(col,light*0.72,foam);
+    float air = max(smoothstep(0.025,0.68,vField.w),0.39*smoothstep(0.009,0.18,vField.w));
+    float foam = breaking*(0.064+0.34*lace) + air*(0.22+0.32*lace);
+    col = mix(col,light*(0.72+0.12*air),foam);
     o = vec4(fogLow(col, vW), 1.0);
 }
 """

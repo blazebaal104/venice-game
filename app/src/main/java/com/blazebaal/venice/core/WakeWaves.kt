@@ -66,7 +66,7 @@ object WakeWaves {
             open++
         }
         val f = ((open-8)/6f).coerceIn(0f,1f)
-        return 0.045f + 0.955f*f*f*(3f-2f*f)
+        return f*f*(3f-2f*f)
     }
     private val sources = HashMap<Int, Source>()
     fun clear() {
@@ -117,8 +117,10 @@ object WakeWaves {
         src.x = x; src.y = y; src.tick = revision
         val d = sqrt(dx*dx+dy*dy)
         val v = abs(speed)
-        if (!continuous || v < 0.65f || d < 0.002f || d > 0.65f + v*STEP*2.5f) return
-        val power = ((v-0.65f)/23f).coerceIn(0f,1.35f)
+        if (!continuous || v < 0.18f || d < 0.002f || d > 0.65f + v*STEP*2.5f) return
+        val speedPower = ((v-0.65f)/23f).coerceIn(0f,1.35f)
+        val underway = ease(0.18f,2.4f,v)
+        val power = if (kelvinTrack) speedPower else max(speedPower,0.19f*underway)
         val steps = ceil(d/0.32f).toInt()
         if (revision >= src.nextProbe) {
             src.openness = if (world == null) 1f else exposure(world,x,y)
@@ -127,8 +129,17 @@ object WakeWaves {
         // Local forced surface under the propeller. Its displaced volume rises on both
         // shoulders. The separate wave equation carries the free waves after passage.
         val moving = min(1f,d/(v*STEP))
-        val strength = src.openness * gain * moving
-        if (fine) stern((x-ox)/CELL-0.5f,(y-oy)/CELL-0.5f,dx/d,dy/d,power,strength)
+        // Shelter still limits height, but the banks themselves contain the
+        // close waves. Only the long-range continuation should nearly disappear.
+        val nearExposure = 0.63f + 0.37f*src.openness
+        val farExposure = 0.045f + 0.955f*src.openness
+        val strength = nearExposure * gain * moving
+        if (fine) {
+            // At canal speeds the wash still pulls the water down just aft of
+            // the lower unit. Blend this out before the planing-speed dip takes over.
+            val lowSpeedDip = if (kelvinTrack) 0f else 0.215f*underway*(1f-ease(4f,11f,v))
+            stern((x-ox)/CELL-0.5f,(y-oy)/CELL-0.5f,dx/d,dy/d,power,strength,lowSpeedDip)
+        }
         // Kelvin track: a sample every half metre sailed, carrying speed and strength at that moment
         val hx = dx/d; val hy = dy/d
         if (kelvinTrack) {
@@ -149,7 +160,11 @@ object WakeWaves {
                 val group = 1f + 0.09f*sin(revision*0.109f + (id%23)*0.43f)
                 (0.975f + 0.24f*sin(p) + 0.12f*sin(p*1.57f+0.9f))*group
             }
-        val energy = beat * 1.33f * power * src.openness * gain * min(d, v*STEP*1.5f) / steps
+        val travel = gain * min(d, v*STEP*1.5f) / steps
+        val energy = beat * 1.33f * power * nearExposure * travel
+        // Propeller aeration follows distance sailed, not exposure to open water.
+        // Keep a narrow, decaying trail visible even below planing speed.
+        val washEnergy = if (kelvinTrack) energy else max(energy,0.66f*underway*travel)
         var inner = 1f; var middle = 1f; var outer = 1f
         if (!kelvinTrack) {
             // The stern drives groups along its *sailed distance*. Stagger the
@@ -163,11 +178,11 @@ object WakeWaves {
             inner = 0.60f + 1.08f*sh*sh
             middle = 0.52f + 1.26f*m*m
             outer = 0.59f + 1.16f*l*l
-            FarWake.emit(x-0.5f*dx,y-0.5f*dy,energy*steps*(0.78f+0.22f*outer),power,hx,hy)
+            FarWake.emit(x-0.5f*dx,y-0.5f*dy,beat*1.33f*speedPower*farExposure*travel*steps*(0.78f+0.22f*outer),speedPower,hx,hy)
         }
         if (fine) for (j in 0 until steps) {
             val f = (j+0.5f)/steps
-            pulse((x-f*dx-ox)/CELL-0.5f, (y-f*dy-oy)/CELL-0.5f, energy, power, hx, hy, inner, middle, outer)
+            pulse((x-f*dx-ox)/CELL-0.5f, (y-f*dy-oy)/CELL-0.5f, energy, washEnergy, power, hx, hy, inner, middle, outer)
         }
     }
 
@@ -176,7 +191,7 @@ object WakeWaves {
         return t*t*(3f-2f*t)
     }
 
-    private fun stern(x: Float,y: Float,c: Float,s: Float,power: Float,strength: Float) {
+    private fun stern(x: Float,y: Float,c: Float,s: Float,power: Float,strength: Float,lowSpeedDip: Float) {
         val depth = (if (kelvinTrack) min(0.40f,0.35f*power) else min(0.30f,0.28f*power))*strength
         val length = if (kelvinTrack) 1.4f+power*1.25f else 1.13f+power*0.39f
         val launchLength = 4.65f+power*0.4f
@@ -200,7 +215,7 @@ object WakeWaves {
                         val taper=1f-a*a
                         val shoulder = if (kelvinTrack) 0.56f else 0.12f
                         val dip = if (kelvinTrack) 1f else 0.84f
-                        forced = (if (kelvinTrack) 3.1f else 2.9f)*depth*taper*taper*(shoulder*lip*lip-dip*core*core)
+                        forced = (if (kelvinTrack) 3.1f else 2.9f)*taper*taper*(depth*shoulder*lip*lip-(depth+lowSpeedDip*strength)*dip*core*core)
                     }
                 }
                 if (!kelvinTrack && aft> -0.35f && aft<launchLength && side<4.2f) {
@@ -229,7 +244,7 @@ object WakeWaves {
         }
     }
 
-    private fun pulse(x: Float, y: Float, energy: Float, power: Float, hx: Float, hy: Float,
+    private fun pulse(x: Float, y: Float, energy: Float, washEnergy: Float, power: Float, hx: Float, hy: Float,
                       inner: Float, middle: Float, outer: Float) {
         // Narrower pressure footprints yield shorter, tighter crests. An
         // intermediate band rolls through the gap between the two larger wakes.
@@ -252,15 +267,15 @@ object WakeWaves {
                 val qw = d2*washR2
                 if (qw < 1f) {
                     val t = 1f-qw
-                    wash[k] = min(1f,wash[k]+energy*t*t*(if (kelvinTrack) 0.32f*t*t else 0.46f))
+                    wash[k] = min(1f,wash[k]+washEnergy*t*t*(if (kelvinTrack) 0.32f*t*t else 0.46f))
                 }
+                val side = dx*hy-dy*hx
                 if (kelvinTrack || d2*outerR2 >= 1f) continue
                 val qi = d2*innerR2
                 if (qi < 1f) {
                     val t = 1f-qi
                     velocity[k] += energy*inner*0.102f*t*t*(4f*qi-1f)
                 }
-                val side = dx*hy-dy*hx
                 val qm = d2*midR2
                 if (qm < 1f) {
                     val t = 1f-qm
@@ -370,7 +385,7 @@ object WakeWaves {
                 longV[i] = (longV[i]+0.3364f*longLap)*damping
             }
         }
-        val aerationDecay = if (kelvinTrack) 0.92f else 0.975f
+        val aerationDecay = if (kelvinTrack) 0.92f else 0.984f
         for (i in h.indices) {
             if (!kelvinTrack) {
                 h[i] = breaking((h[i]+velocity[i])*decay[i],0.15f,0.14f)

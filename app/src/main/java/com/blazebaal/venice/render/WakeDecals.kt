@@ -9,14 +9,16 @@
 package com.blazebaal.venice.render
 
 import kotlin.math.*
+import com.blazebaal.venice.core.WorldMap
 
 class WakeDecals {
     private class Track {
         val px = FloatArray(N); val py = FloatArray(N); var head = 0; var count = 0; var seen = 0f
         /** the speed the wake still carries: it decays over ~10 s after the boat slows, so the old wake fades out */
         var energy = 0f
+        var distance = 0f
     }
-    companion object { const val N = 48; const val STEP = 2.5f; const val F = 7; const val MAX_V = 24000; const val COLS = 6; const val SPRAY_V = 1200; const val NEAR_V = 20000 }
+    companion object { const val N = 48; const val STEP = 2.5f; const val F = 7; const val MAX_V = 24000; const val TRAIL_V = 9600; const val COLS = 6; const val SPRAY_V = 1200; const val NEAR_V = 20000 }
     private val tracks = HashMap<Int, Track>()
     val wake by lazy { FloatArray(MAX_V * F) }; var wakeN = 0; private set
     val spray = FloatArray(SPRAY_V * F); var sprayN = 0; private set
@@ -39,7 +41,7 @@ class WakeDecals {
 
     /** a boat's wake: id (stable per boat), centre, heading, speed m/s, half length, beam, its top speed (m/s), and
      *  whether it planes (light, fast hulls) */
-    fun boat(id: Int, x: Float, y: Float, heading: Float, speed: Float, halfLen: Float, beam: Float, top: Float, planing: Boolean, time: Float) {
+    fun boat(id: Int, x: Float, y: Float, heading: Float, speed: Float, halfLen: Float, beam: Float, top: Float, planing: Boolean, time: Float, foamOnly: Boolean = false, world: WorldMap? = null) {
         val ch = cos(heading); val sh = sin(heading)
         val sx = x - ch * halfLen; val sy = y - sh * halfLen
         val t = tracks.getOrPut(id) { Track() }
@@ -47,15 +49,20 @@ class WakeDecals {
         val dtT = elapsed.coerceIn(0f, 0.5f)
         t.seen = time
         val tdx = sx - t.px[t.head]; val tdy = sy - t.py[t.head]; val td2 = tdx * tdx + tdy * tdy
-        if (t.count == 0 || td2 > 1600f || elapsed !in 0f..2f) {
-            t.count = 1; t.head = 0; t.px[0] = sx; t.py[0] = sy; t.energy = 0f
+        val spacing = if (foamOnly) 0.78f else STEP
+        if (t.count == 0 || td2 > (if (foamOnly) 81f else 1600f) || elapsed !in 0f..2f) {
+            t.count = 1; t.head = 0; t.px[0] = sx; t.py[0] = sy; t.energy = 0f; t.distance = 0f
         }
-        else if (td2 > STEP * STEP) { t.head = (t.head + 1) % N; t.px[t.head] = sx; t.py[t.head] = sy; t.count = min(N, t.count + 1) }
+        else if (td2 > spacing * spacing) {
+            t.head = (t.head + 1) % N; t.px[t.head] = sx; t.py[t.head] = sy; t.count = min(N, t.count + 1)
+            t.distance = min(110f,t.distance+sqrt(td2))
+        }
         t.energy = max(t.energy * exp(-dtT / 5f), abs(speed))
         val sp = max(abs(speed), t.energy * 0.55f)
         // fades in from a standstill (a hard cut at some tiny speed made the whole wake blink on and off)
         val vis = smooth(0.25f, 3.2f, sp)
-        if (vis < 0.02f || wakeN + 6 * COLS > MAX_V) return
+        val budget = if (foamOnly) TRAIL_V else MAX_V
+        if (vis < 0.02f || wakeN + 6 * COLS > budget) return
         val f = (sp / max(top, 1f)).coerceIn(0f, 1.2f)
         // each hull its own: a little wider or narrower, a little more or less lively
         val rnd = ((id * 2654435761L.toInt()) ushr 8 and 255) / 255f
@@ -66,12 +73,16 @@ class WakeDecals {
         val hump = if (planing) smooth(0.12f, 0.3f, f) * (1f - smooth(0.42f, 0.62f, f)) else smooth(0.35f, 0.7f, f) * (1f - smooth(0.85f, 1.1f, f)) * 0.6f
         val foam = (if (planing) smooth(0.35f, 0.95f, f) * 0.9f + 0.3f * hump else 0.25f * smooth(0.6f, 1f, f)).coerceAtMost(1f) * vis
         val amp = ((sp / 4f).coerceIn(0.15f, 1f) * (1f + 0.45f * hump) * vary).coerceAtMost(1.25f) * vis
-        val len = if (planing && foam > 0f) (8f + sp * 3f + foam * sp * 2.5f).coerceAtMost(110f) * (1f - 0.25f * hump) else (6f + sp * 5f).coerceAtMost(46f)
+        val len = if (foamOnly) min(t.distance,(8f+4.4f*sp).coerceIn(8f,52f))
+            else if (planing && foam > 0f) (8f + sp * 3f + foam * sp * 2.5f).coerceAtMost(110f) * (1f - 0.25f * hump) else (6f + sp * 5f).coerceAtMost(46f)
         val tanK = 0.354f * (1f - 0.55f * smooth(0.45f, 1f, f) * min(foam, 1f)) * (1f + 0.55f * hump) * (0.94f + 0.12f * rnd)
         // the path back from the stern: the track's points, newest first, then straight on past its end, in pieces
         // of at most 3 m
         // "Semplice": pieces of 4.5 m and 4 columns instead of 3 m / 6 -- over half the vertices
-        val piece = if (simple) 4.5f else 3f; val cols = if (simple) 4 else COLS
+        val piece = if (simple) 4.5f else 3f
+        val cols = if (foamOnly) 4 else if (simple) 4 else COLS
+        if (foamOnly && len < 0.78f) return
+        val trailStrength = if (foamOnly) (0.44f+0.38f*smooth(0.7f,8f,sp))*smooth(0.22f,2.1f,sp) else amp
         for (c in 0..cols) colU[c] = c.toFloat() / cols
         ptsX[0] = sx; ptsY[0] = sy; ptsD[0] = 0f
         var n = 1
@@ -85,10 +96,14 @@ class WakeDecals {
                 bx = t.px[i]; by = t.py[i]
                 val ddx = bx - ax; val ddy = by - ay
                 if (ddx * ddx + ddy * ddy < 0.25f) { k++; continue }
-            } else { bx = ax + dirx * piece; by = ay + diry * piece }
+            } else {
+                if (foamOnly) break // no foam on water the prop has not crossed
+                bx = ax + dirx * piece; by = ay + diry * piece
+            }
             val el = hypot(bx - ax, by - ay)
             dirx = (bx - ax) / el; diry = (by - ay) / el
-            val step = min(min(el, piece), len - ptsD[n - 1])
+            val spacingHere = if (foamOnly && ptsD[n-1] < 4f) 0.50f else piece
+            val step = min(min(el, spacingHere), len - ptsD[n - 1])
             ptsX[n] = ax + dirx * step; ptsY[n] = ay + diry * step; ptsD[n] = ptsD[n - 1] + step
             if (k < t.count && step >= el - 1e-3f) k++              // reached that track point: on to the next
             n++
@@ -108,13 +123,18 @@ class WakeDecals {
             normY[i] = dx / max(0.001f,d)
         }
         for (i in 0 until n - 1) {
-            if (wakeN + cols * 6 > MAX_V) return
+            if (wakeN + cols * 6 > budget) return
             val ax = ptsX[i]; val ay = ptsY[i]; val bx = ptsX[i + 1]; val by = ptsY[i + 1]
+            if (foamOnly && world != null && world.solid((ax+bx)*0.5f,(ay+by)*0.5f)>0.5f) continue
             val nx = normX[i]; val ny = normY[i]
             val endX = normX[i+1]; val endY = normY[i+1]
             val d0 = ptsD[i]; val d1 = min(ptsD[i + 1], len)
-            val w0 = (beam * 0.5f + d0 * tanK) / 0.94f; val w1 = (beam * 0.5f + d1 * tanK) / 0.94f
-            val v0 = d0 / len; val v1 = d1 / len
+            val base = (beam*0.47f).coerceIn(0.64f,1.42f)
+            val w0 = if (foamOnly) base+0.57f*smooth(0f,9f,d0) else (beam*0.5f+d0*tanK)/0.94f
+            val w1 = if (foamOnly) base+0.57f*smooth(0f,9f,d1) else (beam*0.5f+d1*tanK)/0.94f
+            val reach = if (foamOnly) max(0.8f,ptsD[n-1]) else len
+            val v0 = d0/reach; val v1 = d1/reach
+            val info0 = if (foamOnly) d0 else foam; val info1 = if (foamOnly) d1 else foam
             for (c in 0 until cols) {
                 val u0 = colU[c]; val u1 = colU[c + 1]
                 val s0 = u0 * 2f - 1f; val s1 = u1 * 2f - 1f
@@ -122,8 +142,8 @@ class WakeDecals {
                 val x10 = ax + nx * w0 * s1; val y10 = ay + ny * w0 * s1
                 val x11 = bx + endX * w1 * s1; val y11 = by + endY * w1 * s1
                 val x01 = bx + endX * w1 * s0; val y01 = by + endY * w1 * s0
-                put(x00, y00, 0f, u0, v0, amp, foam); put(x10, y10, 0f, u1, v0, amp, foam); put(x11, y11, 0f, u1, v1, amp, foam)
-                put(x00, y00, 0f, u0, v0, amp, foam); put(x11, y11, 0f, u1, v1, amp, foam); put(x01, y01, 0f, u0, v1, amp, foam)
+                put(x00, y00, 0f, u0, v0, trailStrength, info0); put(x10, y10, 0f, u1, v0, trailStrength, info0); put(x11, y11, 0f, u1, v1, trailStrength, info1)
+                put(x00, y00, 0f, u0, v0, trailStrength, info0); put(x11, y11, 0f, u1, v1, trailStrength, info1); put(x01, y01, 0f, u0, v1, trailStrength, info1)
             }
         }
     }

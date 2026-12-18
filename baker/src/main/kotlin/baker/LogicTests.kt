@@ -289,6 +289,46 @@ private fun Suite.define() {
         "lagoon peaks $slow / $quick m, sheltered $canal m"
     }
 
+    test("slow boat leaves physical ripples and foam in a narrow Venice canal") {
+        val w = WakeWaves
+        // Short straight stretch on the actual map; both banks within six metres.
+        val x = -900f; val y = 336f; val heading = 6f*PI.toFloat()/8f
+        val hx = cos(heading); val hy = sin(heading)
+        fun px(a: Float, b: Float) = x+a*hx-b*hy
+        fun py(a: Float, b: Float) = y+a*hy+b*hx
+        val pixels = java.nio.ByteBuffer.allocate(w.N*w.N*2)
+        fun foam(a: Float, b: Float): Int {
+            val i = ((px(a,b)-w.ox)/w.CELL).toInt()
+            val j = ((py(a,b)-w.oy)/w.CELL).toInt()
+            return pixels.get(2*(j*w.N+i)+1).toInt() and 255
+        }
+        w.clear()
+        val speed = 3f // ~11 km/h
+        for (i in 0..90) {
+            val aft = (i-90)*speed*w.STEP
+            check(world.solid(px(aft,0f),py(aft,0f)) < 0.5f) { "test route hits land" }
+            w.begin(x,y,world)
+            w.emit(-1,px(aft,0f),py(aft,0f),speed,world)
+            w.step()
+        }
+        val crest = (-12..-3).maxOf { a ->
+            listOf(-1f, 1f).maxOf { b -> w.sample(px(a/4f,b),py(a/4f,b)) }
+        }
+        fun height(a: Float) = w.sample(px(a,0f),py(a,0f))
+        val pit = (-6..-2).minOf { height(it/5f) }
+        check(pit in -0.17f..-0.080f && height(-2.8f)-pit > 0.065f && height(0.8f)-pit > 0.065f) { "dip behind prop: $pit m, 2.8 m aft: ${height(-2.8f)} m" }
+        w.pack(pixels)
+        val trail = (-6..-2).map { foam(it.toFloat(),0f) }
+        check(crest > 0.043f && crest < 0.14f) { "canal crest $crest m" }
+        check(trail.min() >= 16) { "no continuous white trail: $trail" }
+        check(foam(-2f,6f) == 0 && foam(-2f,-6f) == 0) { "foam on banks" }
+        repeat(210) { w.emit(-1,x,y,speed,world); w.step() } // Stale speed while stationary.
+        w.pack(pixels)
+        check(foam(-2f,0f) <= 1) { "moored boat keeps its trail" }
+        w.clear()
+        "crest $crest m, prop dip $pit m, trail aeration bytes $trail"
+    }
+
     test("wake roots start beside the propeller and widen aft on either side") {
         val w = WakeWaves
         for (heading in floatArrayOf(0f,0.70f)) {
@@ -320,6 +360,28 @@ private fun Suite.define() {
         }
         w.clear()
         "paired roots within 1.25 m, developed crests farther aft"
+    }
+
+    test("restored foam trail follows the propeller path and never draws on untravelled water") {
+        val d = com.blazebaal.venice.render.WakeDecals()
+        val f = com.blazebaal.venice.render.WakeDecals.F
+        fun frame(x: Float, y: Float, heading: Float, speed: Float, t: Float) {
+            d.begin()
+            d.boat(-1,x,y,heading,speed,0f,1.8f,40f,true,t,foamOnly=true)
+        }
+        frame(0f,0f,0f,3f,0f)
+        check(d.wakeN==0) { "untouched water has a trail" }
+        for (i in 1..96) {
+            val a=i*0.023f
+            frame(6f*sin(a),6f*(1f-cos(a)),a,3f,i*0.046f)
+        }
+        check(d.wakeN in 300..1200) { "missing or excessive trail geometry: ${d.wakeN}" }
+        val vertices = (0 until d.wakeN).map { it*f }
+        check(vertices.maxOf { d.wake[it+6] } > 7f) { "trail vanishes too close to the motor" }
+        check(vertices.any { d.wake[it+1] < 2f } && vertices.any { d.wake[it+1] > 6f }) { "trail cuts across the turn" }
+        frame(38f,8f,0f,3f,4.48f)
+        check(d.wakeN==0) { "trail bridges a teleport" }
+        "bounded mesh follows a real bend, with no projected or teleported trail"
     }
 
     test("wake joins, resets and crowded canals in both modes") {
