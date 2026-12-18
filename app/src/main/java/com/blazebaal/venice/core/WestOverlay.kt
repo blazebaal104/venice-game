@@ -50,8 +50,9 @@ object WestOverlay {
     // the asphalt road ribbon painted along/under it read as a road on the pavement from a
     // boat -- it is an elevated double bridge (guideway + suspended walkway), so parallel
     // road asphalt/markings in its corridor are suppressed (cross streets keep theirs).
-    private val MOVER = floatArrayOf(-2168f,928f, -2135f,878f, -2112f,838f, -2092f,782f, -2035f,722f,
-                                     -1962f,662f, -1898f,608f, -1856f,566f, -1842f,538f)
+    private val MOVER = floatArrayOf(-2400f,897f, -2337f,860f, -2306f,846f, -2176f,792f, -2168f,788f, -2161f,782f, -2074f,698f,
+                                     -2058f,678f, -2040f,661f, -2016f,643f, -2000f,629f, -1987f,620f, -1976f,614f,
+                                     -1898f,587f, -1885f,580f, -1715f,446f)
     private fun moverRibbon(x: Float, y: Float, dx: Float, dy: Float): Boolean {
         val dl = hypot(dx, dy); if (dl < 0.01f) return false
         var i = 0
