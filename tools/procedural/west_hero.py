@@ -1554,12 +1554,14 @@ def liberta_chunk(name, origin, s0, s1):
     deck_segments(subline(RAIL, max(s0, 105), s1), 11.5, 0, 1.7, zfn=lambda s: rail_z(max(s0, 105) + s))
 
 # ---------------------------------------------------------------- People Mover guideway
-MOVER = [(-2168, 928), (-2135, 878), (-2112, 838), (-2092, 782), (-2035, 722), (-1962, 662),
-         (-1898, 608), (-1872, 581), (-1845, 556), (-1790, 512), (-1748, 478), (-1724, 458)]
-# The tail used to stop at (-1842,538) on the Marittima bank of the Canale Santa Chiara.
-# The real line (OSM railway=monorail) crosses the canal and ends at the P.le Roma
-# terminus on the Santa Croce side: rerouted along it, so the canal span sits where
-# the guideway really crosses and the station is on the piazzale.
+# Centreline from OpenStreetMap (railway=monorail, the real People Mover) and checked against
+# Bhoom's Apple Maps aerials 2026-12-18: Tronchetto terminus -> long lagoon crossing beside the
+# road bridge -> Marittima station over the roundabout -> straight over the canal at P.le Roma
+# (the double-deck span: guideway + suspended walkway) -> terminus by the Garage Comunale.
+# (Muse's hand trace ran up to 80 m north of this and stopped short of the canal.)
+MOVER = [(-2400, 897), (-2337, 860), (-2306, 846), (-2176, 792), (-2168, 788), (-2161, 782), (-2074, 698),
+         (-2058, 678), (-2040, 661), (-2016, 643), (-2000, 629), (-1987, 620), (-1976, 614), (-1898, 587),
+         (-1885, 580), (-1715, 446)]
 def mover_z(s): return 7.6
 def _water_spans(line, step=1.0, max_len=45.0):
     """(s_in, s_out) stretches of open water along a line no longer than max_len (canals, not lagoon)"""
@@ -1574,6 +1576,111 @@ def _water_spans(line, step=1.0, max_len=45.0):
         s += step
     return out
 MOVER_CANALS = None
+
+def _dq(w, a, b, c, d):
+    """double-sided quad (glass and thin shells are seen from both sides)"""
+    w.quad(a, b, c, d); w.quad(d, c, b, a)
+
+def mover_station_hall(w, p, t, n, label):
+    """The real People Mover stations (Bhoom's photos + aerials 2026-12-18), around the platforms:
+    Tronchetto: a barrel-vaulted glass tube with white arched ribs over the track, joined to a big
+    leaning glass 'sail' hall of three stepped wings; Marittima: a flat white-roofed box straddling
+    the guideway over the roundabout; P.le Roma: a glazed pitched shed by the Garage Comunale."""
+    rot = math.atan2(t[1], t[0])
+    def P(d, off, z): return (p[0] + t[0] * d + n[0] * off, p[1] + t[1] * d + n[1] * off, z)
+    GL = (0.50, 0.66, 0.68, 0.85)          # pale green-cyan glazing
+    ST = (0.86, 0.88, 0.88, 0.45)          # white-painted steel
+    zc = mover_z(0) - 1.2                  # vault springing line
+    if label == 'Tronchetto':
+        R, half = 7.4, 26.0
+        nseg = 8 if w.lod else 14
+        # glass skin of the tube + vertical glass sides down to the quay
+        for k in range(nseg):
+            a0 = math.pi * k / nseg; a1 = math.pi * (k + 1) / nseg
+            o0, z0 = -math.cos(a0) * R, zc + math.sin(a0) * R
+            o1, z1 = -math.cos(a1) * R, zc + math.sin(a1) * R
+            w.col(*GL); _dq(w, P(-half, o0, z0), P(half, o0, z0), P(half, o1, z1), P(-half, o1, z1))
+        for side in (-1, 1):
+            w.col(*GL); _dq(w, P(-half, R * side, G), P(half, R * side, G), P(half, R * side, zc), P(-half, R * side, zc))
+        # white arched ribs every 3 m, standing proud of the glass, plus longitudinal purlins
+        d = -half
+        while d <= half + 0.01:
+            for k in range(nseg):
+                a0 = math.pi * k / nseg; a1 = math.pi * (k + 1) / nseg
+                w.col(*ST); w.beam(P(d, -math.cos(a0) * (R + 0.15), zc + math.sin(a0) * (R + 0.15)),
+                                   P(d, -math.cos(a1) * (R + 0.15), zc + math.sin(a1) * (R + 0.15)), 0.22, 0.22)
+            for side in (-1, 1):
+                w.col(*ST); w.beam(P(d, (R + 0.15) * side, G), P(d, (R + 0.15) * side, zc), 0.22, 0.22)
+            d += 3.0 if not w.lod else 6.0
+        for k in range(0, nseg + 1, 2):
+            a = math.pi * k / nseg
+            w.col(*ST); w.beam(P(-half, -math.cos(a) * (R + 0.2), zc + math.sin(a) * (R + 0.2)),
+                               P(half, -math.cos(a) * (R + 0.2), zc + math.sin(a) * (R + 0.2)), 0.12, 0.12)
+        # the sail hall beyond the tube's end (terminus side): three wings stepping up away from
+        # the tube, the water-facing glass facades leaning out over the quay, roofs falling back
+        wings = ((-half - 13.0, -half + 1.0, 15.0), (-half - 27.0, -half - 13.0, 18.5), (-half - 42.0, -half - 27.0, 22.0))
+        ob, ot, oback = -(R + 1.0), -(R + 7.5), 20.0      # water side base, leaning top, land side
+        for d0, d1, h in wings:
+            hb = h - 6.0
+            w.col(*GL)
+            _dq(w, P(d0, ob, G), P(d1, ob, G), P(d1, ot, h + 1.2), P(d0, ot, h))          # leaning facade
+            _dq(w, P(d0, ot, h), P(d1, ot, h + 1.2), P(d1, oback, hb + 1.2), P(d0, oback, hb))   # roof
+            _dq(w, P(d0, oback, G), P(d1, oback, G), P(d1, oback, hb + 1.2), P(d0, oback, hb))   # back wall
+            for dd, hh in ((d0, 0.0), (d1, 1.2)):                                          # sail end walls
+                _dq(w, P(dd, ob, G), P(dd, oback, G), P(dd, oback, hb + hh), P(dd, ot, h + hh))
+            m = d0
+            while m <= d1 + 0.01:
+                f = (m - d0) / (d1 - d0)
+                w.col(*ST); w.beam(P(m, ob - 0.1, G), P(m, ot - 0.1, h + 1.2 * f), 0.16, 0.16)
+                m += 2.8 if not w.lod else 5.6
+            for k in range(1, 6):
+                f = k / 6.0
+                w.col(*ST); w.beam(P(d0, ob + (ot - ob) * f - 0.1, G + (h - G) * f),
+                                   P(d1, ob + (ot - ob) * f - 0.1, G + (h + 1.2 - G) * f), 0.10, 0.10)
+            w.col(*ST); w.beam(P(d0, ot - 0.1, h), P(d1, ot - 0.1, h + 1.2), 0.3, 0.3)     # sharp top edge
+            if not w.lod:   # white X-props under the leaning face
+                for m in (d0 + 3.0, d1 - 3.0):
+                    w.col(*ST); w.beam(P(m, ob + 3.0, G), P(m, ob - 3.2, G + (h - G) * 0.55), 0.25, 0.25)
+                    w.col(*ST); w.beam(P(m, ob - 3.2, G), P(m, ob + 1.0, G + (h - G) * 0.45), 0.2, 0.2)
+        # collision: the hall is a building
+        if not w.lod:
+            q = P(-half - 21.0, (ob + oback) / 2, 0)
+            BLOCKS.append((q[0], q[1], math.degrees(rot), 21.5, (oback - ot) / 2, 0.0))
+    elif label == 'Marittima':
+        hl, hw, z0, z1 = 22.0, 11.0, mover_z(0) - 1.0, mover_z(0) + 4.6
+        w.col(0.88, 0.89, 0.88, 0.3); w.box(*P(0, 0, 0)[:2], z1 + 0.25, hl + 1.0, hw + 1.0, 0.25, rot)   # white roof slab
+        w.col(0.70, 0.72, 0.72, 0.3); w.box(*P(0, 0, 0)[:2], z1 - 0.45, hl + 1.0, hw + 1.0, 0.45, rot)   # fascia
+        for side in (-1, 1):   # glazed long sides with white mullions
+            w.col(*GL); _dq(w, P(-hl, hw * side, z0), P(hl, hw * side, z0), P(hl, hw * side, z1 - 0.9), P(-hl, hw * side, z1 - 0.9))
+            m = -hl
+            while m <= hl + 0.01:
+                w.col(*ST); w.beam(P(m, (hw + 0.08) * side, z0), P(m, (hw + 0.08) * side, z1 - 0.9), 0.14, 0.14)
+                m += 2.75 if not w.lod else 5.5
+            w.col(0.62, 0.63, 0.62, 0.2); w.box(*P(0, hw * side, 0)[:2], z0 - 0.4, hl, 0.4, 0.4, rot)   # floor edge
+        for dx in (-hl, -hl / 3, hl / 3, hl):   # columns down to the roundabout
+            for side in (-1, 1):
+                q = P(dx, (hw - 0.6) * side, 0)
+                w.col(0.80, 0.81, 0.80, 0.3); w.cyl(q[0], q[1], G, z0, 0.45, 10)
+    elif label == 'P.le Roma':
+        hl, hw, z0, ze, zr = 24.0, 9.5, mover_z(0) - 1.0, mover_z(0) + 4.0, mover_z(0) + 7.0
+        w.col(*GL)
+        for side in (-1, 1):
+            _dq(w, P(-hl, hw * side, z0), P(hl, hw * side, z0), P(hl, hw * side, ze), P(-hl, hw * side, ze))
+            _dq(w, P(-hl, hw * side, ze), P(hl, hw * side, ze), P(hl, 0, zr), P(-hl, 0, zr))          # glazed pitched roof
+        for dd in (-hl, hl):
+            w.col(*GL); _dq(w, P(dd, -hw, ze), P(dd, hw, ze), P(dd, 0, zr), P(dd, 0, zr))
+        m = -hl
+        while m <= hl + 0.01:
+            for side in (-1, 1):
+                w.col(*ST); w.beam(P(m, (hw + 0.08) * side, z0), P(m, (hw + 0.08) * side, ze), 0.18, 0.18)
+                w.col(*ST); w.beam(P(m, (hw + 0.08) * side, ze), P(m, 0, zr + 0.1), 0.18, 0.18)
+            m += 3.0 if not w.lod else 6.0
+        w.col(*ST); w.beam(P(-hl, 0, zr + 0.1), P(hl, 0, zr + 0.1), 0.3, 0.3)
+        for dx in (-hl, 0.0, hl):
+            for side in (-1, 1):
+                q = P(dx, (hw - 0.5) * side, 0)
+                w.col(0.62, 0.63, 0.62, 0.2); w.cyl(q[0], q[1], G, z0, 0.5, 10)
+
 def people_mover(w, s0, s1, stations=(), vehicle_s=None):
     seg = subline(MOVER, s0, s1)
     if len(seg) < 2: return
@@ -1752,6 +1859,9 @@ def people_mover(w, s0, s1, stations=(), vehicle_s=None):
                 w.white(); w.box(px, py, mover_z(0) + 1.6, 0.10, 2.2, 1.15, rot)
                 w.col(0.34, 0.045, 0.040, 0.35); w.box(px + t[0] * (0.12 if dx > 0 else -0.12), py + t[1] * (0.12 if dx > 0 else -0.12),
                                                        mover_z(0) + 2.25, 0.05, 2.2, 0.35, rot)
+    for ss, label in stations:
+        p, t, n = at_s(MOVER, ss)
+        mover_station_hall(w, p, t, n, label)
     if vehicle_s is not None:
         # four-car cable-hauled convoy, red/white (the real vehicles are red): segmented cars
         # with dark gangway gaps, glass band and red skirt, readable from the water
@@ -1797,7 +1907,7 @@ def tronchetto():
                         p, t, n = at_s(TRON_BRIDGE, s + rng.uniform(-6, 6))
                         car(w, p[0] + n[0] * lane, p[1] + n[1] * lane, math.atan2(t[1] * direc, t[0] * direc), zfn(s) + 0.02)
         # --- people mover north half + Tronchetto station
-        people_mover(w, 0, 300, stations=[(26, 'Tronchetto')], vehicle_s=205)
+        people_mover(w, 0, 300, stations=[(28, 'Tronchetto')], vehicle_s=205)
         # --- parking garage: open decks replacing the generic shed (exclusion zone in landmarks.txt)
         gx, gy, grot = -2239, 952, math.radians(-31)  # map footprint: 140x53 m, corners (-2165,938)..(-2313,966)
         gc, gs = math.cos(grot), math.sin(grot)
@@ -2395,7 +2505,7 @@ def ple_roma():
                     lamp_post(w, lx, ly, math.atan2(-n[1], -n[0]), z=zfn(s))
                 deck_segments(ramp, width, 0, 1.3, zfn=zfn)
         # people mover south half + Marittima / P.le Roma stations + vehicle
-        people_mover(w, 285, plen(MOVER), stations=[(360, 'Marittima'), (plen(MOVER) - 30, 'P.le Roma')],
+        people_mover(w, 285, plen(MOVER), stations=[(425, 'Marittima'), (plen(MOVER) - 22, 'P.le Roma')],
                      vehicle_s=plen(MOVER) - 58)
         # bus/coach apron (QA3): coaches in painted bays on one aligned grid -- bay lines,
         # bay end bars and a perimeter fence, not a diagonal scatter
