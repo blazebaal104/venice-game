@@ -1644,8 +1644,9 @@ def mover_station_hall(w, p, t, n, label):
                     w.col(*ST); w.beam(P(m, ob - 3.2, G), P(m, ob + 1.0, G + (h - G) * 0.45), 0.2, 0.2)
         # collision: the hall is a building
         if not w.lod:
-            q = P(-half - 21.0, (ob + oback) / 2, 0)
-            BLOCKS.append((q[0], q[1], math.degrees(rot), 21.5, (oback - ot) / 2, 0.0))
+            for d0, d1, h in wings:   # one solid block per wing (test: solid blocks stay <= 8 m half-length)
+                q = P((d0 + d1) / 2, (ot + oback) / 2, 0)
+                BLOCKS.append((q[0], q[1], math.degrees(rot), (d1 - d0) / 2, (oback - ot) / 2, 0.0))
     elif label == 'Marittima':
         hl, hw, z0, z1 = 22.0, 11.0, mover_z(0) - 1.0, mover_z(0) + 4.6
         w.col(0.88, 0.89, 0.88, 0.3); w.box(*P(0, 0, 0)[:2], z1 + 0.25, hl + 1.0, hw + 1.0, 0.25, rot)   # white roof slab
