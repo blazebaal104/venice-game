@@ -265,6 +265,43 @@ private fun Suite.define() {
         "lagoon peaks $slow / $quick m, sheltered $canal m"
     }
 
+    test("slow boat leaves physical ripples and foam in a narrow Venice canal") {
+        val w = WakeWaves
+        // Short straight stretch on the actual map; both banks within six metres.
+        val x = -900f; val y = 336f; val heading = 6f*PI.toFloat()/8f
+        val hx = cos(heading); val hy = sin(heading)
+        fun px(a: Float, b: Float) = x+a*hx-b*hy
+        fun py(a: Float, b: Float) = y+a*hy+b*hx
+        val pixels = java.nio.ByteBuffer.allocate(w.N*w.N*2)
+        fun foam(a: Float, b: Float): Int {
+            val i = ((px(a,b)-w.ox)/w.CELL).toInt()
+            val j = ((py(a,b)-w.oy)/w.CELL).toInt()
+            return pixels.get(2*(j*w.N+i)+1).toInt() and 255
+        }
+        w.clear()
+        val speed = 3f // ~11 km/h
+        for (i in 0..90) {
+            val aft = (i-90)*speed*w.STEP
+            check(world.solid(px(aft,0f),py(aft,0f)) < 0.5f) { "test route hits land" }
+            w.begin(x,y,world)
+            w.emit(-1,px(aft,0f),py(aft,0f),speed,world)
+            w.step()
+        }
+        val crest = (-12..-3).maxOf { a ->
+            listOf(-1f, 1f).maxOf { b -> w.sample(px(a/4f,b),py(a/4f,b)) }
+        }
+        w.pack(pixels)
+        val trail = (-6..-2).map { foam(it.toFloat(),0f) }
+        check(crest > 0.018f && crest < 0.10f) { "canal crest $crest m" }
+        check(trail.min() >= 16) { "no continuous white trail: $trail" }
+        check(foam(-2f,6f) == 0 && foam(-2f,-6f) == 0) { "foam on banks" }
+        repeat(210) { w.emit(-1,x,y,speed,world); w.step() } // Stale speed while stationary.
+        w.pack(pixels)
+        check(foam(-2f,0f) <= 1) { "moored boat keeps its trail" }
+        w.clear()
+        "crest $crest m, trail aeration bytes $trail"
+    }
+
     test("wake roots start beside the propeller and widen aft on either side") {
         val w = WakeWaves
         for (heading in floatArrayOf(0f,0.70f)) {
