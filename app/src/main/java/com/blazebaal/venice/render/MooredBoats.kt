@@ -84,6 +84,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     // stripe, its own registration and no fenders. Drawn like a boat under way (core/Jobs gives its upgrades)
     private var mine: BoatCatalog.Variant? = null
     /** the model matrix of the taxi as last drawn (boat frame -> world) */
+    var taxiPhysics: Boat? = null
     val playerModel = FloatArray(16)
     private val playerPose = FloatArray(6)
     private fun mineVariant(): BoatCatalog.Variant? {
@@ -113,6 +114,14 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     // ---- the city's taxis, each its own: the hull's woods, varnish, bottom paint, engine leg and cabin sole picked per
     // boat (seeded by its variant), and its length stretched a few per cent either way
     private val taxiPalettes = HashMap<Int, FloatArray>()
+    // Match the visible drive, including the individual taxi stretch and lowered outboard.
+    fun propDistance(v: BoatCatalog.Variant, id: Int): Float {
+        if (v.model == "taxi") return WakeWaves.TAXI * taxiStretch(id * 131 + v.id)
+        val motor = v.parts.firstOrNull { it.name.startsWith("ob_") } ?: return v.len * 0.5f
+        val scale = 0.55f + 0.45f * min(1f, ln(1f + v.hp/2.5f) / ln(81f))
+        return -motor.x + 0.68f * scale - 0.05f
+    }
+
     private fun taxiStretch(id: Int): Float = 0.93f + 0.13f * (((id * 2654435761L) ushr 7) % 1000L).toFloat() / 1000f
     private fun taxiRecolor(p: Program, id: Int, on: Boolean) {
         if (!on) { p.f("uRecolor", 0f); return }
@@ -407,9 +416,25 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             for (k in -2..2) acc += Waves.height(x + cos(b[2]) * v.len * 0.2f * k, y + sin(b[2]) * v.len * 0.2f * k, time, amp)
             acc / 5f * 0.55f
         } else h0
-        val z = hz + rise + (if (under) 0f else 0.012f * sin(time * 1.1f + ph))
-        val pitch = ((hb - h0) / (v.len * 0.4f)) * (if (under) 0.12f else 0.6f) + (if (under) 0f else 0.004f * sin(time * 0.9f + ph) * light) + lift
-        val roll = ((hs - h0) / (v.beam * 0.5f)) * (if (under) 0.14f else 0.5f) + (if (under) 0f else 0.012f * sin(time * 1.3f + ph * 1.7f) * light)
+        // Resolve both ends and both sides of the hull on the same field as the water mesh.
+        val dx = cos(b[2]); val dy = sin(b[2])
+        val l = v.len*0.4f; val w = v.beam*0.45f
+        val bow = WakeWaves.sample(x+dx*l, y+dy*l)
+        val aft = WakeWaves.sample(x-dx*l, y-dy*l)
+        val port = WakeWaves.sample(x-dy*w, y+dx*w)
+        val star = WakeWaves.sample(x+dy*w, y-dx*w)
+        val ride = 0.25f*(bow+aft+port+star)
+        var z = ride + hz + rise + (if (under) 0f else 0.012f * sin(time * 1.1f + ph))
+        var pitch = ((bow-aft)/(2f*l)).coerceIn(-0.15f,0.15f) + ((hb - h0) / (v.len * 0.4f)) * (if (under) 0.12f else 0.6f) + (if (under) 0f else 0.004f * sin(time * 0.9f + ph) * light) + lift
+        var roll = ((port-star)/(2f*w)).coerceIn(-0.21f,0.21f) + ((hs - h0) / (v.beam * 0.5f)) * (if (under) 0.14f else 0.5f) + (if (under) 0f else 0.012f * sin(time * 1.3f + ph * 1.7f) * light)
+        // For the driven taxi use the integrated buoyancy, including momentum on landing.
+        // Keep its trim about the transom, subtract the planing offset already included by Boat.
+        if (b === playerPose) taxiPhysics?.let { hull ->
+            val plane = (hull.surge/9f).coerceIn(0f,1f)
+            z = rise + hull.z - plane*(0.16f+0.06f*hull.trim) + hull.porpZ
+            pitch = lift + hull.pitch + hull.porpPitch
+            roll = hull.roll
+        }
         val yaw = b[2] + (if (under) 0f else 0.012f * sin(time * 0.21f + ph))
         val cy = cos(yaw); val sy = sin(yaw); val cp = cos(pitch); val sp = -sin(pitch); val cr = cos(roll); val sr = sin(roll)
         // R = Rz(yaw) * Ry(-pitch) * Rx(roll): bow up for positive pitch, port side up for positive roll

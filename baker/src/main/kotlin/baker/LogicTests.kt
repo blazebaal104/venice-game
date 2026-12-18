@@ -113,6 +113,82 @@ private fun Suite.define() {
         "$people passengers across eight shifts"
     }
 
+    test("propeller hollow, shoulders and GPU displacement at 136 km/h") {
+        val w = WakeWaves
+        w.clear()
+        val speed = 136f / 3.6f
+        for (tick in 0..60) {
+            w.begin(0f,0f)
+            w.emit(7,(tick-60)*speed*w.STEP,0f,speed)
+            w.step()
+        }
+        val pit = w.sample(-1f,0f)
+        val left = w.sample(-1f,1.75f)
+        val right = w.sample(-1f,-1.75f)
+        check(pit < -0.25f && left > 0.18f && right > 0.18f) { "stern $pit, shoulders $left $right" }
+        val data = java.nio.ByteBuffer.allocate(w.N*w.N*2)
+        w.pack(data)
+        var gpu = 0f
+        for (j in 111..112) for (i in 109..110)
+            gpu += ((data.get(2*(j*w.N+i)).toInt() and 255)-128)/(4f*192f)
+        check(abs(gpu-pit)<0.004f) { "shader height $gpu vs hull $pit" }
+        var high=0f
+        var low=0f
+        repeat(100) {
+            w.begin(0f,0f)
+            w.step()
+            high=max(high,w.sample(0f,10f))
+            low=min(low,w.sample(0f,10f))
+        }
+        check(high>0.065f && low < -0.05f) { "front failed to propagate $low $high" }
+        w.clear()
+        "propeller $pit m, shoulder $left m, crossing $low to $high m"
+    }
+
+    test("travelling wake, speed, sheltered water, grid motion and stopped taxi") {
+        val w = WakeWaves
+        fun crossing(speed: Float, gain: Float): Float {
+            w.clear()
+            var peak = 0f
+            for (i in 0..165) {
+                w.begin(0f,0f)
+                val x = (i-60)*speed*WakeWaves.STEP
+                if (x < 32f) w.emit(7,x,0f,speed,gain=gain)
+                w.step()
+                if (i > 60) peak = max(peak,w.sample(0f,10f))
+            }
+            return peak
+        }
+        val slow = crossing(8f,1f)
+        val quick = crossing(24f,1f)
+        val canal = crossing(24f,0.045f)
+        check(quick > 0.09f && quick > slow*2f && canal < quick*0.1f) { "wake peaks $quick $slow $canal" }
+        w.clear()
+        for (i in 0..30) {
+            w.begin(0f,0f)
+            w.emit(-1,(i-30)*0.7f,0f,21f)
+            w.step()
+        }
+        val before = w.sample(-1f,0f)
+        w.begin(6f,-5f)
+        check(abs(before)>0.01f && abs(before-w.sample(-1f,0f))<0.0001f) { "field moved with camera" }
+        var crest = 0f; var trough = 0f
+        repeat(420) {
+            w.begin(6f,-5f)
+            w.emit(-1,0f,0f,21f) // stale speed at a stationary berth
+            w.step()
+            crest = max(crest,w.sample(-8f,9f))
+            trough = min(trough,w.sample(-8f,9f))
+        }
+        check(crest>0.04f && trough < -0.04f) { "wave stopped at berth: $crest $trough" }
+        check(abs(w.sample(-1f,0f))<0.005f) { "berth keeps emitting" }
+        w.clear(); w.begin(0f,0f)
+        w.emit(3,-30f,0f,20f); w.step(); w.emit(3,30f,0f,20f); w.step()
+        check(w.sample(30f,0f)==0f && w.sample(0f,0f)==0f) { "teleport generated a wake" }
+        w.clear()
+        "lagoon peaks $slow / $quick m, sheltered $canal m"
+    }
+
     test("wake joins, resets and crowded canals in both modes") {
         val d = com.blazebaal.venice.render.WakeDecals()
         for (simple in listOf(false, true)) {
@@ -883,6 +959,51 @@ private fun Suite.define() {
         check(WestOverlay.inCauseway(-2600f, 1750f)) { "causeway corridor lost" }
         check(WestOverlay.inWest(-2400f, 900f) && !WestOverlay.inWest(-200f, 500f)) { "west zones moved" }
         "hero lots, throat and corridor suppression in place"
+    }
+
+    test("map tiles cover both the rotated minimap and fullscreen viewport") {
+        val bounds=MapTiles.viewport(-1547f,875f,360f,104f,43f)
+        // Each rotated corner has a tile, and keys deduplicate without truncating at negative x/y.
+        val keys=MapTiles.keys(bounds,1)
+        check(keys.isNotEmpty() && keys.toSet().size==keys.size) { "duplicate or missing tiles" }
+        val a=43.0*PI/180
+        for (dx in listOf(-360f,360f)) for (dy in listOf(-104f,104f)) {
+            val x=-1547f+(dx*cos(a)+dy*sin(a)).toFloat()
+            val y=-875f+(-dx*sin(a)+dy*cos(a)).toFloat()
+            check(keys.any { val b=it.bounds(); x>=b.left-0.01f && x<=b.right+0.01f && y>=b.top-0.01f && y<=b.bottom+0.01f }) { "rotated corner uncovered" }
+        }
+        val k=MapTiles.Key(2,-3,-5); val pp=k.parent()
+        check(pp.x == -2 && pp.y == -3 && pp.child(1,1)==k) { "negative parent misaligned" }
+        val crop=MapTiles.crop(k.x,k.y,1,256)
+        check(crop.x==128 && crop.y==128 && crop.size==128) { "parent crop wrong" }
+        var level=MapTiles.offlineLevel(0.99f,null)
+        for (zoom in listOf(1.02f,0.98f,1.04f,0.97f)) {
+            val next=MapTiles.offlineLevel(zoom,level)
+            check(next==level) { "LOD thrash at threshold" }; level=next
+        }
+        check(MapTiles.offlineLevel(2.2f,level)>level) { "LOD fails to sharpen" }
+        val full=MapTiles.viewport(0f,0f,8500f,4200f,0f)
+        check(MapTiles.keys(full,MapTiles.offlineLevel(0.08f,null)).size in 1..100) { "overview requests unbounded" }
+        val clamped=MapTiles.clampCenter(Float.POSITIVE_INFINITY,-10000f,-5000f,-3000f,3000f,5000f)
+        check(clamped.first==-1000f && clamped.second==-3000f) { "bad map centre clamp" }
+        "world tile coverage, negative coordinates, stable zoom and map bounds"
+    }
+    test("satellite projection and tile budget agree at heading-up zoom") {
+        val geo=MapTiles.Mercator(45.434,12.338)
+        val view=MapTiles.viewport(-1000f,750f,120f,120f,45f)
+        val z=geo.zoom(view,2.1f,null,16)
+        val tiles=geo.keys(view,z)
+        check(tiles.size in 1..16) { "satellite minimap exceeded budget" }
+        for (x in listOf(view.left,view.cx,view.right)) for(y in listOf(view.top,view.cy,view.bottom)) {
+            check(tiles.any { val b=geo.bounds(it); x>=b.left-0.01f && x<=b.right+0.01f && y>=b.top-0.01f && y<=b.bottom+0.01f }) { "satellite hole" }
+        }
+        val k=tiles.first()
+        val p=geo.bounds(k.parent()); val c=geo.bounds(k)
+        check(c.left>=p.left-0.01f && c.right<=p.right+0.01f && c.top>=p.top-0.01f && c.bottom<=p.bottom+0.01f) { "parent satellite not aligned" }
+        val full=MapTiles.viewport(0f,0f,2500f,1400f,0f)
+        val zz=geo.zoom(full,0.25f,null,48)
+        check(geo.keys(full,zz).size in 1..48) { "fullscreen satellite exceeded cache budget" }
+        "heading-up and fullscreen bounds, parent coverage"
     }
 
     test("map labels never overlap and districts own only the mid zoom") {

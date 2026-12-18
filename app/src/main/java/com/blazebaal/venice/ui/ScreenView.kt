@@ -54,11 +54,18 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     // map state
     private var mapCx = 0f; private var mapCy = 0f; private var mapScale = 0.4f    // screen px per metre
     private var selX = Float.NaN; private var selY = Float.NaN; private var selName = ""
-    private var lastPx = 0f; private var lastPy = 0f; private var scaling = false
+    private var lastPx = 0f; private var lastPy = 0f; private var mapGesture = false
+    private var focusX = 0f; private var focusY = 0f
     private val scaleDet = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-        override fun onScaleBegin(d: ScaleGestureDetector): Boolean { scaling = true; return true }
-        override fun onScale(d: ScaleGestureDetector): Boolean { zoomAt(d.scaleFactor, d.focusX, d.focusY); return true }
-    })
+        override fun onScaleBegin(d: ScaleGestureDetector): Boolean {
+            focusX=d.focusX; focusY=d.focusY; return true
+        }
+        override fun onScale(d: ScaleGestureDetector): Boolean {
+            mapCx -= (d.focusX-focusX)/mapScale; mapCy += (d.focusY-focusY)/mapScale
+            zoomAt(d.scaleFactor,d.focusX,d.focusY)
+            focusX=d.focusX; focusY=d.focusY; return true
+        }
+    }).apply { isQuickScaleEnabled=false }
 
     init {
         gui.onFeedback = { if (Settings.vibration) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); com.blazebaal.venice.audio.Audio.ui() }
@@ -122,15 +129,37 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (!GameState.booted) return true
         if (Controls.screen == Screen.NONE) return false
         if (Controls.screen == Screen.MAP) {
-            scaleDet.onTouchEvent(e)
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { lastPx = e.x; lastPy = e.y; scaling = false }
-                MotionEvent.ACTION_MOVE -> if (!scaling && e.pointerCount == 1) {
-                    mapCx -= (e.x - lastPx) / mapScale; mapCy += (e.y - lastPy) / mapScale
-                    lastPx = e.x; lastPy = e.y
-                }
-                MotionEvent.ACTION_POINTER_UP -> { scaling = true }
+            fun ownGesture() {
+                if (mapGesture) return
+                mapGesture=true
+                val cancel=MotionEvent.obtain(e)
+                cancel.action=MotionEvent.ACTION_CANCEL
+                gui.touch(cancel); cancel.recycle()
+                gui.endFrame(); gui.stopFling()
             }
+            scaleDet.onTouchEvent(e)
+            when(e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { lastPx=e.x; lastPy=e.y; mapGesture=false; gui.touch(e) }
+                MotionEvent.ACTION_POINTER_DOWN -> ownGesture()
+                MotionEvent.ACTION_MOVE -> if (e.pointerCount==1 && !scaleDet.isInProgress) {
+                    if (mapGesture || hypot(e.x-lastPx,e.y-lastPy)>9*dp) {
+                        ownGesture()
+                        mapCx-=(e.x-lastPx)/mapScale; mapCy+=(e.y-lastPy)/mapScale
+                        lastPx=e.x; lastPy=e.y; clampMap()
+                    } else gui.touch(e)
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    ownGesture()
+                    val i=if(e.actionIndex==0) 1 else 0
+                    lastPx=e.getX(i); lastPy=e.getY(i)
+                }
+                MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
+                    if (!mapGesture) gui.touch(e)
+                    mapGesture=false
+                }
+            }
+            invalidate()
+            return true
         }
         if ((Controls.screen == Screen.MENU || (Controls.screen == Screen.JOBS && Controls.menuTaxi)) && menuTouch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.CHARACTER && charPage.touch(e)) { invalidate(); return true }
@@ -932,7 +961,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.hudScale = gui.slider("hs", row(x, y, w, "Dimensione HUD", "${(Settings.hudScale * 100).roundToInt()}%"), Settings.hudScale, 0.8f, 1.25f, 0.05f); y += ROW
         y = section(x, y, "MINIMAPPA")
         Settings.minimapNorthUp = gui.segmented(row(x, y, w, "Orientamento"), listOf("Ruota con la barca", "Nord in alto"), if (Settings.minimapNorthUp) 1 else 0) == 1; y += ROW
-        Settings.mapSatellite = gui.toggle(row(x, y, w, "Satellite sulla mappa", "Immagini Esri online sotto la mappa vettoriale; senza rete resta la mappa vettoriale (OpenStreetMap, offline)"), Settings.mapSatellite); y += ROW
+        Settings.mapSatellite = gui.toggle(row(x, y, w, "Satellite sulla mappa", "Foto aeree online; se una tessera manca resta visibile la mappa offline"), Settings.mapSatellite); y += ROW
         return y
     }
 
@@ -1169,24 +1198,27 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     // ================================================================ FULL-SCREEN MAP
     private fun centreMapOnBoat() { mapCx = GameState.x; mapCy = GameState.y; mapScale = 0.45f * dp }
 
+    private fun clampMap() {
+        val p=MapLayer.clampCenter(mapCx,mapCy); mapCx=p.first; mapCy=p.second
+    }
+
     private fun zoomAt(f: Float, fx: Float, fy: Float) {
+        if (!f.isFinite() || f<=0f) return
         val old = mapScale
         mapScale = (mapScale * f).coerceIn(0.03f * dp, 8f * dp)   // vector: zooming in adds detail, never blur
         // keep the point under the fingers fixed
         val wx = mapCx + (fx - W / 2) / old; val wy = mapCy - (fy - H / 2) / old
-        mapCx = wx - (fx - W / 2) / mapScale; mapCy = wy + (fy - H / 2) / mapScale
+        mapCx = wx - (fx - W / 2) / mapScale; mapCy = wy + (fy - H / 2) / mapScale; clampMap()
     }
 
     private fun drawMap() {
         ink.fill.style = Paint.Style.FILL; ink.fill.color = MapPalette.WATER; c.drawRect(0f, 0f, W, H, ink.fill)
-        // vector map: geometry is drawn at the current zoom, so it stays crisp however far in you go
         val halfW = W / 2 / mapScale; val halfH = H / 2 / mapScale
-        MapLayer.prefetch(mapCx - halfW, mapCy - halfH, mapCx + halfW, mapCy + halfH, mapScale) { postInvalidate() }
         val save = c.save(); c.translate(W / 2, H / 2)
-        MapLayer.draw(ink, mapCx, mapCy, mapScale, 0f, halfW, halfH)
+        val backdrop = MapLayer.draw(ink, mapCx, mapCy, mapScale, 0f, halfW, halfH) { postInvalidateOnAnimation() }
         fun sp(x: Float, y: Float) = MapLayer.toScreen(x, y, mapCx, mapCy, mapScale, 0f)
         val z = mapScale / dp   // dp per metre: whole Venice ~0.1, sestiere ~0.45, calle ~2
-        val sat = Settings.mapSatellite
+        val sat = backdrop.satellite
         // ---- labels, decluttered: zoom-gated with fades (core/MapDeclutter) and collision-free.
         // District names own the mid zoom, landmarks/water/stops take over close in; nothing is
         // drawn at every zoom and no two labels overlap. Dark text + pale halo on the light map
@@ -1299,7 +1331,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             ink.text.clearShadowLayer()
         }
         // canal names, only in their zoom band
-        if (MapDeclutter.canalAlpha(z) > 0.02f) Canals.draw(ink, 11f, 0f, 200 * dp, { x, y -> sp(x, y) }, { q -> abs(q.x) < W / 2 + 60 * dp && abs(q.y) < H / 2 + 30 * dp })
+        if (MapDeclutter.canalAlpha(z) > 0.02f) Canals.draw(ink, 11f, 0f, 200 * dp, { x, y -> sp(x, y) }, { q -> abs(q.x) < W / 2 + 60 * dp && abs(q.y) < H / 2 + 30 * dp }, satellite = sat)
         // waypoint + the navigator's route along the canals
         if (GameState.hasWaypoint()) {
             val w = sp(GameState.wpX, GameState.wpY)
@@ -1355,20 +1387,19 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (gui.button(RectF(bx - satW + 22 * dp, H / 2 + 88 * dp, bx + 22 * dp, H / 2 + 122 * dp), satLabel, if (Settings.mapSatellite) 1 else 0)) {
             Settings.mapSatellite = !Settings.mapSatellite; Settings.save(context)
         }
-        // satellite attribution only when satellite is on; the OSM credit lives in
-        // Settings > credits, not drawn on the map
-        if (Settings.mapSatellite) {
+        // Credit the imagery actually in view, including the fallback provider.
+        if (backdrop.sources != 0) {
             ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK)
-            ink.label(if (com.blazebaal.venice.BuildConfig.MAPTILER_KEY.isNotEmpty()) "© MapTiler, Maxar" else "© Esri, Maxar", W - m, H - m - 68 * dp, 7f, Color.argb(150, 255, 255, 255), Paint.Align.RIGHT)
+            ink.label(backdrop.credit(), W - m, H - m - 68 * dp, 8f, Color.WHITE, Paint.Align.RIGHT)
             ink.text.clearShadowLayer()
         }
         // scale bar
-        val metres = listOf(50f, 100f, 200f, 500f, 1000f, 2000f, 5000f).lastOrNull { it * mapScale < 120 * dp } ?: 50f
+        val metres = listOf(2f, 5f, 10f, 20f, 50f, 100f, 200f, 500f, 1000f, 2000f, 5000f).lastOrNull { it * mapScale < 120 * dp } ?: 2f
         val sx = m; val sy = H - m - 6 * dp
-        val scaleCol = if (Settings.mapSatellite) Theme.TEXT else Color.rgb(60, 64, 67)
+        val scaleCol = if (sat) Theme.TEXT else Color.rgb(60, 64, 67)
         ink.stroke.color = scaleCol; ink.stroke.strokeWidth = 2 * dp
         c.drawLine(sx, sy, sx + metres * mapScale, sy, ink.stroke); c.drawLine(sx, sy - 5 * dp, sx, sy, ink.stroke); c.drawLine(sx + metres * mapScale, sy - 5 * dp, sx + metres * mapScale, sy, ink.stroke)
-        ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, if (Settings.mapSatellite) Color.BLACK else Color.argb(210, 255, 255, 255))
+        ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, if (sat) Color.BLACK else Color.argb(210, 255, 255, 255))
         ink.label(if (metres >= 1000f) "${(metres / 1000).roundToInt()} km" else "${metres.roundToInt()} m", sx, sy - 9 * dp, 11f, scaleCol)
         ink.text.clearShadowLayer()
 

@@ -281,6 +281,31 @@ object MapLayer {
         }
     }
 
+    /** Keep the full-screen map centre over the map's extent (plus a tile of lagoon). */
+    fun clampCenter(x: Float, y: Float): Pair<Float, Float> {
+        val m = map ?: return x to y
+        return MapTiles.clampCenter(x, y, m.minX - 256f, m.minY - 256f,
+            m.minX + m.tilesX * TILE_SIZE + 256f, m.minY + m.tilesY * TILE_SIZE + 256f)
+    }
+
+    /** What the last draw composited: satellite on/off and the imagery credit to show. */
+    data class DrawResult(val sources: Int = 0, val satellite: Boolean = false) {
+        fun credit(): String = if (sources == 0) "" else
+            if (com.blazebaal.venice.BuildConfig.MAPTILER_KEY.isNotEmpty()) "© MapTiler, Maxar" else "© Esri, Maxar"
+    }
+
+    /** prefetch + draw in one call (full-screen map and minimap): the view's tiles are asked
+     *  for, newest first, and the frame is drawn from whatever is already in memory. */
+    fun draw(ink: Ink, cx: Float, cy: Float, pxPerM: Float, rotDeg: Float, halfW: Float, halfH: Float,
+             minimap: Boolean = false, active: Boolean = true, invalidate: () -> Unit): DrawResult {
+        val r = if (rotDeg == 0f) 0f else kotlin.math.hypot(halfW, halfH)
+        val hx = if (rotDeg == 0f) halfW else r; val hy = if (rotDeg == 0f) halfH else r
+        if (active) prefetch(cx - hx, cy - hy, cx + hx, cy + hy, pxPerM, pin = minimap, done = invalidate)
+        draw(ink, cx, cy, pxPerM, rotDeg, halfW, halfH)
+        val sat = Settings.mapSatellite && Satellite.usable()
+        return DrawResult(if (sat) 1 else 0, sat)
+    }
+
     /** Leaving the full-screen map: satellite bitmaps go, vector paths stay (they are the minimap). */
     fun dropRegion() { dataVersion++ }   // satellite tiles stay: the minimap needs them the moment the map closes
 

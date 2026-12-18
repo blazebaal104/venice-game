@@ -40,18 +40,18 @@ object OsmMap {
         }
         return out.copyOf(n)
     }
-    private fun decodeGeom(s: String): List<Rec> {
+    private fun decodeGeom(s: String, lineFlags: Boolean = false): List<Rec> {
         val v = decodeInts(s); val out = ArrayList<Rec>(v[0]); var i = 1
         repeat(v[0]) {
             val rawKind = v[i]; val w = v[i + 1] / 10f; val n = v[i + 2]; i += 3
             val xy = FloatArray(n * 2); var x = 0; var y = 0
             for (k in 0 until n) { x += v[i]; y += v[i + 1]; i += 2; xy[k * 2] = x / 10f; xy[k * 2 + 1] = y / 10f }
-            out.add(Rec(rawKind % 8, w, rawKind >= 8, xy))
+            out.add(Rec(if (lineFlags) rawKind % 8 else rawKind, w, lineFlags && rawKind >= 8, xy))
         }
         return out
     }
 
-    val lines: List<Rec> by lazy { decodeGeom(OsmMapData.LINES) }
+    val lines: List<Rec> by lazy { decodeGeom(OsmMapData.LINES, true) }
     val areas: List<Rec> by lazy { decodeGeom(OsmMapData.AREAS) }
     val extraBuildings: List<Building> by lazy {
         decodeGeom(OsmMapData.BUILDINGS).map { Building(ROOFS[it.kind.coerceIn(0, ROOFS.size - 1)], it.xy) }
