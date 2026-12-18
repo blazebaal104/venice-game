@@ -3254,9 +3254,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val hl = if (taxiMode) 5.1f else Boat.HALF_LEN
             val hb = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
             val kmh = boat.speedKmh(); val tr = Controls.trimPct / 100f
-            // porpoising: the column collapses while the hull is in the air and every slap throws spray out at the bow
-            val col = playerColumn(kmh, tr) * (if (boat.porpoise > 0.1f && boat.slam < 0.2f) 0.55f else 1f)
-            decals.throwUp(-1, boat.x, boat.y, boat.heading, hl, hb, col, playerBow(kmh, tr), camX, camY, boat.time, playerProp)
+            // Effects already emits close-up prop droplets. Don't overlay a baked
+            // white column on them; this pass keeps bow sheets and landing splashes.
+            val bow = if (boat.airborne) 0f else playerBow(kmh, tr)
+            decals.throwUp(-1, boat.x, boat.y, boat.heading, hl, hb, 0f, bow, camX, camY, boat.time, playerProp)
             // a slam (porpoising, or landing from a jump): a burst of spray left on the water where the hull hit
             if (boat.splash > lastSplash + 0.4f && boat.splash > 0.9f && boat.speedKmh() > 12f)
                 decals.slam(boat.x, boat.y, boat.heading, hl, hb, boat.splash / 2.6f, boat.time)

@@ -62,37 +62,33 @@ class Effects {
                 if (r() < 0.10f) emit(wx, wy, b.z + 0.2f, vx * 0.3f + nx * outV * 0.5f, vy * 0.3f + ny * outV * 0.5f, up * 0.5f, 1.0f + r(), (0.28f + r() * 0.2f) * sizeK)
             }
         }
-        // rooster tail: the outboard's lower unit throws a column of water up and back; it arcs over and falls into
-        // the wash behind the boat. Taller, longer and denser the faster you go (and the harder the throttle), and
-        // shaped by the trim: trimmed in it is a low, wide, flat fan of white water; trimmed out the prop runs close
-        // to the surface and throws a tall, narrow column (the "big rooster tail" of a boat trimmed too high).
-        if (!b.airborne && spd > 5f && thr > 0.2f) {
-            val k = ((spd - 5f) / 34f).coerceIn(0f, 1f)           // 0 at 18 km/h .. 1 at 140 km/h
-            val tall = 0.5f + 1.0f * tOut * tOut + 0.25f * tOut    // 0.5x trimmed in .. 1.75x trimmed out
-            val wide = 1.45f - 0.85f * tOut
-            val lx = -prop
-            val bx = b.x + lx * c; val by = b.y + lx * s
-            roosterAcc += dt * quality * (110f + 520f * k) * (0.5f + 0.5f * thr) * (0.65f + 0.6f * tOut)
+        // A short, broken fan at the prop. The surface field, not airborne
+        // particles, carries the long wake. Strong spray is reserved for high trim.
+        if (!b.airborne && b.surge > 5f && throttle > 0.2f) {
+            val k = ((spd - 5f) / 34f).coerceIn(0f, 1f)
+            val highTrim = ((tOut - 0.62f) / 0.38f).coerceIn(0f, 1f)
+            val tall = 0.70f + 0.65f * highTrim * highTrim
+            val wide = 1.25f - 0.40f * highTrim
+            val bx = b.x - prop * c; val by = b.y - prop * s
+            val pulse = 0.76f + 0.18f * sin(b.time * 17f) + 0.06f * sin(b.time * 31f)
+            roosterAcc += dt * quality * (38f + 145f * k) * (0.5f + 0.5f * thr) * (1f + 0.4f * highTrim) * pulse
             while (roosterAcc > 1f) {
                 roosterAcc -= 1f
-                val lat = (r() - 0.5f) * (0.25f + 0.35f * k) * wide
-                // the jet leaves the lower unit backwards relative to the boat, so in the world it keeps most of the
-                // boat's speed: the arc trails 3..9 m behind the motor and falls back into the wash
-                val keep = 0.93f - 0.13f * k - 0.05f * r()
-                val vz = (1.2f + 5.0f * k) * (0.7f + 0.45f * r()) * (0.6f + 0.4f * thr) * tall
-                val side = (r() - 0.5f) * (0.5f + 1.2f * k) * wide
-                emit(bx - s * lat, by + c * lat, b.z - 0.05f,
+                val lat = (r() - 0.5f) * (0.45f + 0.40f * k) * wide
+                val keep = 0.92f + 0.07f * r()
+                val vz = (1.0f + 3.8f * k) * (0.50f + 0.70f * r()) * tall
+                val side = (r() - 0.5f) * (1.4f + 2.3f * k) * wide
+                emit(bx - s * lat, by + c * lat, b.z - 0.04f,
                     vx * keep - s * side, vy * keep + c * side, vz,
-                    0.45f + 0.5f * r() * (0.5f + k), (0.04f + r() * (0.06f + 0.08f * k)) * sizeK)
+                    0.16f + r() * (0.19f + 0.23f * highTrim), (0.028f + r() * (0.04f + 0.04f * k)) * sizeK)
             }
-            // the thick white base of the column and a veil of mist drifting off the top
-            mistAcc += dt * quality * (10f + 45f * k)
+            mistAcc += dt * quality * k * (3f + 9f * highTrim) * pulse
             while (mistAcc > 1f) {
                 mistAcc -= 1f
-                val keep = 0.85f - 0.1f * k
-                emit(bx + (r() - 0.5f) * 0.4f * wide, by + (r() - 0.5f) * 0.4f * wide, b.z + 0.1f,
-                    vx * keep, vy * keep, (0.8f + 3.5f * k) * (0.6f + 0.6f * r()) * (0.6f + 0.4f * tall),
-                    0.7f + r() * 0.6f, (0.32f + r() * (0.25f + 0.3f * k)) * sizeK)
+                val lat = (r() - 0.5f) * 0.75f * wide
+                emit(bx - s * lat, by + c * lat, b.z + 0.08f,
+                    vx * 0.94f, vy * 0.94f, (0.6f + 1.6f * k) * (0.6f + 0.6f * r()) * tall,
+                    0.22f + r() * 0.22f, (0.26f + r() * 0.18f) * sizeK)
             }
         }
         // landing splash
