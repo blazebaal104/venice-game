@@ -16,6 +16,8 @@ object WakeWaves {
     private val pressure = FloatArray(N*N)
     private val velocity = FloatArray(N*N)
     private val wash = FloatArray(N*N)
+    /** Kelvin wake, recomputed every step from each boat's recent track (see kelvin()) */
+    private val kel = FloatArray(N*N)
     private val land = ByteArray(N*N)
     private val decay = FloatArray(N*N) {
         val x = it % N; val y = it / N
@@ -30,7 +32,18 @@ object WakeWaves {
     private class Source(var x: Float, var y: Float, var tick: Int) {
         var nextProbe = 0
         var openness = 0f
+        // track: one sample every TRAIL_DS metres sailed: x, y, heading x, heading y, speed, tick, amplitude
+        val trail = FloatArray(TRAIL_MAX*7); var head = 0; var count = 0
+        var carry = 0f
+        fun push(px: Float, py: Float, hx: Float, hy: Float, v: Float, t: Int, amp: Float) {
+            val o = head*7
+            trail[o]=px; trail[o+1]=py; trail[o+2]=hx; trail[o+3]=hy; trail[o+4]=v; trail[o+5]=t.toFloat(); trail[o+6]=amp
+            head = (head+1)%TRAIL_MAX; if (count < TRAIL_MAX) count++
+        }
     }
+    private const val TRAIL_DS = 0.5f
+    private const val TRAIL_MAX = 300
+    private const val KELVIN_AGE = 14f
     // Count unobstructed rays at canal and lagoon scales. Cache per source, not per viewer.
     private val rayX = FloatArray(16) { cos(it*PI/8).toFloat() }
     private val rayY = FloatArray(16) { sin(it*PI/8).toFloat() }
@@ -46,7 +59,7 @@ object WakeWaves {
     }
     private val sources = HashMap<Int, Source>()
     fun clear() {
-        h.fill(0f); pressure.fill(0f); velocity.fill(0f); wash.fill(0f); land.fill(0)
+        h.fill(0f); pressure.fill(0f); velocity.fill(0f); wash.fill(0f); kel.fill(0f); land.fill(0)
         sources.clear(); ox = Float.NaN; oy = Float.NaN; revision++
     }
 
@@ -72,11 +85,11 @@ object WakeWaves {
             world?.sampleLand(land, N, nx, ny, CELL, 0, N, 0, N)
         } else if (nx != ox || ny != oy) {
             val dx = ((nx-ox)/CELL).toInt(); val dy = ((ny-oy)/CELL).toInt()
-            shift(pressure, dx, dy); shift(h, dx, dy); shift(velocity, dx, dy); shift(wash, dx, dy)
+            shift(pressure, dx, dy); shift(h, dx, dy); shift(velocity, dx, dy); shift(wash, dx, dy); shift(kel, dx, dy)
             world?.moveLand(land, N, nx, ny, CELL, dx, dy)
         }
         ox = nx; oy = ny
-        if (revision % 90 == 0) sources.values.removeAll { revision - it.tick > 90 }
+        if (revision % 90 == 0) sources.values.removeAll { revision - it.tick > (KELVIN_AGE/STEP).toInt() + 30 }
     }
 
     // Sample the actual swept distance, so stationary boats, snapped positions and stale network
@@ -102,6 +115,16 @@ object WakeWaves {
         val moving = min(1f,d/(v*STEP))
         val strength = src.openness * gain * moving
         stern((x-ox)/CELL-0.5f,(y-oy)/CELL-0.5f,dx/d,dy/d,power,strength)
+        // Kelvin track: a sample every half metre sailed, carrying speed and strength at that moment
+        val hx = dx/d; val hy = dy/d
+        val amp = 0.32f*((v-1f)/20f).coerceIn(0f,1f).pow(1.3f)*strength
+        var along = TRAIL_DS - src.carry
+        while (along <= d) {
+            val f = along/d
+            src.push(x-dx+dx*f, y-dy+dy*f, hx, hy, v, revision, amp)
+            along += TRAIL_DS
+        }
+        src.carry = d - (along - TRAIL_DS)
         val beat = 1f + 0.18f*sin(revision*0.39f + (id%37)) + 0.09f*sin(revision*0.71f)
         val energy = beat * 1.33f * power * src.openness * gain * min(d, v*STEP*1.5f) / steps
         for (j in 0 until steps) {
@@ -140,13 +163,84 @@ object WakeWaves {
                 val q = ((x-i)*(x-i)+(y-j)*(y-j))/(radius*radius)
                 if (q >= 1f || land[k].toInt()!=0) continue
                 val t = 1f-q
-                velocity[k] += energy*(0.24f-0.085f*power)*t*t*(4f*q-1f)
                 wash[k] = min(1f, wash[k]+0.32f*energy*t*t*t*t)
             }
         }
     }
 
+    /** Kelvin ship wake (deep-water dispersion), stamped from each source's track: for a point a metres
+     *  behind where the boat was (a = speed x age, so the pattern keeps spreading after the boat
+     *  stops or turns) and b metres to the side, the two stationary-phase wave systems - transverse
+     *  and divergent - inside the 19.47 deg Kelvin wedge, with the cusp caustic on its edge. That is
+     *  the V of oblique crests behind a real boat. The wedge narrows a little at planing speed and the
+     *  wavelengths are those of a hull a few metres long, so the crests read at game scale. */
+    private fun kelvin() {
+        kel.fill(0f)
+        var budget = 45_000                                   // cell writes per step, all boats
+        for (src in sources.values) {
+            if (src.count == 0) continue
+            var n = 0
+            while (n < src.count && budget > 0) {
+                val o = ((src.head-1-n+TRAIL_MAX*2)%TRAIL_MAX)*7
+                n++
+                val age = (revision - src.trail[o+5])*STEP + STEP
+                if (age > KELVIN_AGE) break
+                val v = src.trail[o+4]; val a = v*age
+                if (a < 1.2f || a > 140f) continue
+                // far down the wake the crests are long: every 2nd / 3rd half-metre sample is enough
+                val stride = if (a < 40f) 1 else if (a < 90f) 2 else 3
+                if ((n - 1) % stride != 0) continue
+                val fr = v/7f                                     // length Froude number, ~5 m hull
+                val squeeze = 1f - 0.3f*((fr-1.5f)/3f).coerceIn(0f,1f)
+                val tanW = 0.35355f*squeeze
+                val ve = (v*0.5f).coerceIn(3f,6.5f); val k0 = 9.81f/(ve*ve)
+                val ramp = min(1f,(a/7f)*(a/7f))
+                val amp = src.trail[o+6]*ramp*exp(-age/9f)/sqrt(1f+a/12f)
+                if (amp < 0.004f) continue
+                val wT = 0.45f*(1f - 0.6f*((fr-1f)/3f).coerceIn(0f,1f))
+                val hx = src.trail[o+2]; val hy = src.trail[o+3]
+                val px = src.trail[o]; val py = src.trail[o+1]
+                val wB = a*tanW + 1.5f
+                var b = -wB
+                while (b <= wB) {
+                    budget--
+                    val bk = abs(b)/squeeze
+                    var ta = bk/a
+                    var edge = 1f
+                    if (ta > 0.3535f) { val e = (bk - 0.3535f*a)/1.2f; edge = exp(-e*e); ta = 0.3535f }
+                    val z: Float
+                    if (ta < 1e-3f) {
+                        z = wT*cos(k0*a)
+                    } else {
+                        val q = sqrt(max(0f,1f-8f*ta*ta))
+                        val t1 = (1f-q)/(4f*ta); val t2 = min(6f,(1f+q)/(4f*ta))
+                        val p1 = k0*(a+bk*t1)*sqrt(1f+t1*t1)
+                        val p2 = k0*(a+bk*t2)*sqrt(1f+t2*t2)
+                        val lam2 = 6.2832f/(k0*(1f+t2*t2))
+                        val fD = ((lam2-1.4f)/1.4f).coerceIn(0f,1f)*(0.55f + 0.45f*ta/0.3536f)*1.25f
+                        val cd = (0.3536f-ta)/0.05f
+                        val cusp = 1f + 1.3f*exp(-cd*cd)
+                        z = (wT*cos(p1) + fD*cos(p2))*cusp
+                    }
+                    val zz = 0.6f*amp*edge*z
+                    val wx = px - hy*b; val wy = py + hx*b
+                    for (along in 0 until 2*stride) {
+                        val gx = ((wx - hx*along*0.25f - ox)/CELL - 0.5f).roundToInt()
+                        val gy = ((wy - hy*along*0.25f - oy)/CELL - 0.5f).roundToInt()
+                        if (gx < 1 || gy < 1 || gx >= N-1 || gy >= N-1) continue
+                        val k = gy*N+gx
+                        if (land[k].toInt()!=0) continue
+                        if (abs(zz) > abs(kel[k])) kel[k] = zz
+                    }
+                    b += CELL
+                }
+            }
+        }
+        for (i in kel.indices) kel[i] *= decay[i]   // the same sponge at the grid edge
+    }
+
     fun step() {
+        kelvin()
         // c = 5.4 m/s, Courant number 0.36 (< 1/sqrt(2)). Sponge at the grid edge.
         for (i in N until N*N-N) {
             if (land[i].toInt()!=0 || i%N==0 || i%N==N-1) {
@@ -165,7 +259,7 @@ object WakeWaves {
         revision++
     }
 
-    private fun surface(i: Int) = (h[i]+pressure[i]).coerceIn(-0.65f,0.65f)
+    private fun surface(i: Int) = (h[i]+pressure[i]+kel[i]).coerceIn(-0.65f,0.65f)
 
     fun sample(px: Float, py: Float): Float {
         val x = (px-ox)/CELL-0.5f; val y = (py-oy)/CELL-0.5f
