@@ -337,12 +337,15 @@ class CityMesher {
         val sv = survey(b, bi, t)
         val cls = sv.cls; val st = sv.st; val main = sv.main
         val roofFn = roof(b, st, top, seed01)
+        val court = FerroviaCourt.matches(b, t)
+        if (court) FerroviaCourt.build(b, t, genMain, det, veg)
         var start = 0
         for ((ri, n) in b.ringSizes.withIndex()) {
             for (i in 0 until n) {
                 val j = (i + 1) % n
                 val ax = b.xy[(start + i) * 2]; val ay = b.xy[(start + i) * 2 + 1]
                 val bx = b.xy[(start + j) * 2]; val by = b.xy[(start + j) * 2 + 1]
+                if (court && ri == 0 && i in 22..27) continue
                 val c = if (ri == 0) cls[i] else 0
                 wall(b, st, ax, ay, bx, by, top, seed01, c, ri == 0 && i == main, ri > 0, roofFn)
             }
