@@ -1847,29 +1847,40 @@ precision highp float;
 $COMMON
 uniform sampler2D uTex; uniform float uMode; uniform sampler2D uFoamT;
 in vec3 vW; in vec4 vInfo; in float vLight;
+in mediump vec4 vField; in mediump float vWakeCrown;
 out vec4 o;
 void main() {
     if (uMode > 2.5) {
-        // The build-239 trail: flow-aligned streaks, torn foam edges and a
-        // quieter slick, not its baked crest shading. The mesh follows the new waves.
+        // A path gives the aerated water its direction; the wave field gives
+        // it light, depth and continuity with the water underneath.
         float side = vInfo.x*2.0-1.0, age = vInfo.y, run = vInfo.w;
-        float streak = texture(uFoamT,vec2(run*0.37,side*0.75+0.13)).r;
-        float lace = texture(uFoamT,vW.xy*0.21+vec2(0.31,0.7)).g;
-        float fine = texture(uFoamT,vW.xy*0.73).r;
-        float across = abs(side)+(lace-0.5)*0.20+(streak-0.5)*0.14;
-        float core = 1.0-smoothstep(0.16,0.70,across);
-        float breakup = smoothstep(0.22+0.23*age,0.72,streak*0.64+lace*0.36);
-        float edgeD = (across-0.79)/0.095;
-        float edge = exp(-edgeD*edgeD)*(0.30+0.70*smoothstep(0.28,0.76,fine*0.46+streak*0.54));
-        float fade = (1.0-smoothstep(0.30,1.0,age))*(1.0-smoothstep(0.84,1.0,abs(side)));
-        float vent = mix(0.30,1.0,smoothstep(0.25,1.85,run));
-        float foam = (core*(0.43+0.57*breakup)+0.48*edge)*vInfo.z*fade*vent;
-        float slick = core*0.11*vInfo.z*fade;
-        float alpha = max(foam*0.82,slick);
-        if (alpha < 0.009) discard;
-        vec3 white = vec3(0.92,0.95,0.96)*(uSunCol*0.55+uSkyAmb*1.3);
-        vec3 dark = vec3(0.02,0.05,0.06)*(uSkyAmb*2.2+uSunCol*0.1);
-        o = vec4(fog(mix(dark,white,foam*0.82/max(alpha,1e-4)),vW),min(alpha,0.66));
+        vec2 flow = vec2(run*0.31-uTime*0.037,side*0.83+0.13);
+        float streak = texture(uFoamT,flow).r;
+        vec2 lace = texture(uFoamT,vW.xy*0.19+vec2(0.31,0.70)).gb;
+        float fine = texture(uFoamT,vW.xy*0.68+vec2(uTime*0.021,-uTime*0.026)).r;
+        // A twisting, interrupted transition into clear water, not parallel rails.
+        float bend = (lace.x-0.5)*0.27+(streak-0.5)*0.20;
+        float across = abs(side+bend)+(lace.y-0.5)*0.27;
+        float core = 1.0-smoothstep(0.06,0.77,across);
+        float clusters = smoothstep(0.27+0.19*age,0.79,streak*0.48+lace.x*0.34+fine*0.18);
+        float edgeD = (across-(0.71+0.11*(streak-0.5)))/0.14;
+        float laceGate = smoothstep(0.41,0.77,fine*0.44+lace.y*0.26+streak*0.30);
+        float edge = exp(-edgeD*edgeD)*laceGate;
+        float height = vField.z;
+        float crown = smoothstep(0.045,0.24,vWakeCrown)*smoothstep(0.008,0.10,height);
+        float hollow = (1.0-smoothstep(-0.15,-0.020,height))*(1.0-smoothstep(0.8,3.8,run));
+        float face = clamp(0.49+dot(vField.xy,-uSunDir.xy)*2.1,0.12,0.88);
+        float fade = (1.0-smoothstep(0.22,1.0,age))*(1.0-smoothstep(0.76,1.0,abs(side)));
+        float vent = mix(0.28,1.0,smoothstep(0.20,2.4,run))*(1.0-0.56*hollow);
+        float existing = 1.0-0.34*smoothstep(0.04,0.68,vField.w);
+        float foam = (core*(0.39+0.65*clusters)+edge*(0.39+0.28*crown))*vInfo.z*fade*vent*existing;
+        float whiteA = foam*0.77;
+        float slick = core*(0.068+0.11*hollow)*vInfo.z*fade;
+        float alpha = max(whiteA,slick);
+        if (alpha < 0.008) discard;
+        vec3 white = vec3(0.85,0.91,0.92)*(uSunCol*(0.30+0.23*face)+uSkyAmb*(1.08+0.14*crown));
+        vec3 dark = vec3(0.036,0.078,0.087)*(uSkyAmb*1.85+uSunCol*0.12);
+        o = vec4(fog(mix(dark,white,whiteA/max(alpha,1e-4)),vW),min(alpha,0.60));
         return;
     }
     vec4 t = texture(uTex, vInfo.xy);
