@@ -113,6 +113,82 @@ private fun Suite.define() {
         "$people passengers across eight shifts"
     }
 
+    test("propeller hollow, shoulders and GPU displacement at 136 km/h") {
+        val w = WakeWaves
+        w.clear()
+        val speed = 136f / 3.6f
+        for (tick in 0..60) {
+            w.begin(0f,0f)
+            w.emit(7,(tick-60)*speed*w.STEP,0f,speed)
+            w.step()
+        }
+        val pit = w.sample(-1f,0f)
+        val left = w.sample(-1f,1.75f)
+        val right = w.sample(-1f,-1.75f)
+        check(pit < -0.25f && left > 0.18f && right > 0.18f) { "stern $pit, shoulders $left $right" }
+        val data = java.nio.ByteBuffer.allocate(w.N*w.N*2)
+        w.pack(data)
+        var gpu = 0f
+        for (j in 111..112) for (i in 109..110)
+            gpu += ((data.get(2*(j*w.N+i)).toInt() and 255)-128)/(4f*192f)
+        check(abs(gpu-pit)<0.004f) { "shader height $gpu vs hull $pit" }
+        var high=0f
+        var low=0f
+        repeat(100) {
+            w.begin(0f,0f)
+            w.step()
+            high=max(high,w.sample(0f,10f))
+            low=min(low,w.sample(0f,10f))
+        }
+        check(high>0.065f && low < -0.05f) { "front failed to propagate $low $high" }
+        w.clear()
+        "propeller $pit m, shoulder $left m, crossing $low to $high m"
+    }
+
+    test("travelling wake, speed, sheltered water, grid motion and stopped taxi") {
+        val w = WakeWaves
+        fun crossing(speed: Float, gain: Float): Float {
+            w.clear()
+            var peak = 0f
+            for (i in 0..165) {
+                w.begin(0f,0f)
+                val x = (i-60)*speed*WakeWaves.STEP
+                if (x < 32f) w.emit(7,x,0f,speed,gain=gain)
+                w.step()
+                if (i > 60) peak = max(peak,w.sample(0f,10f))
+            }
+            return peak
+        }
+        val slow = crossing(8f,1f)
+        val quick = crossing(24f,1f)
+        val canal = crossing(24f,0.045f)
+        check(quick > 0.09f && quick > slow*2f && canal < quick*0.1f) { "wake peaks $quick $slow $canal" }
+        w.clear()
+        for (i in 0..30) {
+            w.begin(0f,0f)
+            w.emit(-1,(i-30)*0.7f,0f,21f)
+            w.step()
+        }
+        val before = w.sample(-1f,0f)
+        w.begin(6f,-5f)
+        check(abs(before)>0.01f && abs(before-w.sample(-1f,0f))<0.0001f) { "field moved with camera" }
+        var crest = 0f; var trough = 0f
+        repeat(420) {
+            w.begin(6f,-5f)
+            w.emit(-1,0f,0f,21f) // stale speed at a stationary berth
+            w.step()
+            crest = max(crest,w.sample(-8f,9f))
+            trough = min(trough,w.sample(-8f,9f))
+        }
+        check(crest>0.04f && trough < -0.04f) { "wave stopped at berth: $crest $trough" }
+        check(abs(w.sample(-1f,0f))<0.005f) { "berth keeps emitting" }
+        w.clear(); w.begin(0f,0f)
+        w.emit(3,-30f,0f,20f); w.step(); w.emit(3,30f,0f,20f); w.step()
+        check(w.sample(30f,0f)==0f && w.sample(0f,0f)==0f) { "teleport generated a wake" }
+        w.clear()
+        "lagoon peaks $slow / $quick m, sheltered $canal m"
+    }
+
     test("wake joins, resets and crowded canals in both modes") {
         val d = com.blazebaal.venice.render.WakeDecals()
         for (simple in listOf(false, true)) {

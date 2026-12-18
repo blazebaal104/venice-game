@@ -63,6 +63,9 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     var pitch = 0f; var pitchRate = 0f      // positive = bow up
     var roll = 0f; var rollRate = 0f        // positive = port side up
     var airborne = false
+    private var lastWake = Float.NaN
+    fun resetWakeContact() { lastWake = Float.NaN }
+    var taxiHull = false
     var waveAmp = 0.08f
     /** live-weather multiplier on open-water chop (wind) */
     var weatherWaves = 1f
@@ -89,6 +92,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     /** a brand-new boat at rest (respawn): every bit of motion and every leftover effect cleared - a leftover bump
      *  from the crash was what shook the camera for a second after coming back */
     fun resetMotion() {
+        resetWakeContact()
         surge = 0f; sway = 0f; yawRate = 0f; entangle = 0f; marsh = 0f; porpoise = 0f; porpPhase = 0f; porpPitch = 0f; porpZ = 0f; slam = 0f
         z = 0f; vz = 0f; pitch = 0f; pitchRate = 0f; roll = 0f; rollRate = 0f; airborne = false
         bump = 0f; splash = 0f; wallHit = 0f; contact = 0; impact = 0f; impactKind = 0; impactHeadOn = 0f
@@ -154,10 +158,13 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         waveAmp += (targetAmp - waveAmp) * min(1f, dt * 0.5f)
 
         // ---- buoyancy on four hull points (bow, stern, port, starboard)
-        val L = HALF_LEN * 0.8f; val B = HALF_BEAM * 0.85f
+        val L = if (taxiHull) 4.08f else HALF_LEN * 0.8f; val B = (if (taxiHull) TaxiShift.HALF_BEAM else HALF_BEAM) * 0.85f
+        var wakeSum = 0f
         fun wh(lx: Float, ly: Float): Float {
             val px = x + lx * c - ly * s; val py = y + lx * s + ly * c
-            return Waves.height(px, py, time, waveAmp) + WakeWaves.height(px, py, time)   // + the other boats' wakes
+            val wave = WakeWaves.sample(px, py)
+            wakeSum += wave
+            return Waves.height(px, py, time, waveAmp) + wave
         }
         val hb = wh(L, 0f); val hs = wh(-L, 0f); val hp = wh(0f, B); val hst = wh(0f, -B)
         // only going ahead: astern a hull doesn't plane and its bow doesn't climb (that sank the transom under the
@@ -177,6 +184,12 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val wet = (if (db > 0) 1 else 0) + (if (ds > 0) 1 else 0) + (if (dp > 0) 1 else 0) + (if (dst > 0) 1 else 0)
         val wasAir = airborne
         airborne = wet == 0
+        // Damping is relative to the moving surface. Integrate the change in sampled height
+        // directly, keeping the impulse independent of how many substeps read the same grid.
+        val wake = 0.25f*wakeSum
+        if (wet > 0 && lastWake.isFinite() && dt > 0f)
+            vz += damp * (wake-lastWake).coerceIn(-0.15f,0.15f) * (wet*0.25f)
+        lastWake = wake
         val fz = (fb + fs + fp + fst) / 4f - 9.81f - (if (wet > 0) damp * vz else 0f)
         vz += fz * dt
         z += vz * dt
