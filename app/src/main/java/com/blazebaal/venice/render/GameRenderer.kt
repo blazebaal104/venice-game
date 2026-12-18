@@ -169,6 +169,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             for (t in intArrayOf(sprayT)) if (t != 0) { glBindTexture(GL_TEXTURE_2D, t); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE) }
             decalP = try { Program(Shaders.DECAL_VS, Shaders.DECAL_FS, "decal") } catch (e: Throwable) { android.util.Log.e("Venice", "wake decals off", e); null }
             sprayDecalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 4), WakeDecals.SPRAY_V * WakeDecals.F)
+            trailDecalMesh = DynMesh(WakeDecals.F, intArrayOf(3, 4), WakeDecals.TRAIL_V * WakeDecals.F)
         },
         "Varo la tua barca" to { loadBoat() },
         "San Marco, Rialto e i monumenti" to { loadLandmarks() },
@@ -346,6 +347,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var smokeP: Program? = null; private var blastP: Program? = null; private var blastT = 0
     private var decalP: Program? = null; private var sprayT = 0
     private lateinit var sprayDecalMesh: DynMesh
+    private lateinit var trailDecalMesh: DynMesh
     private val decals = WakeDecals()
     private lateinit var smokeMesh: InstMesh
     private val smokeData = FloatArray(LiveBoats.MAX_SMOKE * 6)
@@ -3267,11 +3269,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (stage >= 2) for (l in TaxiRig.lamps) at(l[0], l[1], l[2], 1.0f * (0.25f + 0.75f * k), 0.78f * (0.25f + 0.75f * k), 0.45f * (0.25f + 0.75f * k), 0.09f)
     }
 
-    /** Only airborne spray. Surface displacement and turbulence are in the water itself. */
+    /** Airborne spray and the older, textured propeller trail, draped over the new water field. */
     private fun drawWakeDecals(vp: FloatArray) {
         val p = decalP ?: return
         decals.begin()
+        decals.simple = Settings.simple
         val cat = moored?.catalog
+        if (!exploded && shift?.auto == null) {
+            val beam = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
+            decals.boat(-1,boat.x,boat.y,boat.heading,if (boat.airborne) 0f else boat.surge,
+                playerProp,2f*beam,Boat.TOP_SPEED,true,boat.time,foamOnly=true,world=world)
+        }
         if (!exploded && shift?.auto == null && abs(boat.surge)>0.65f) {
             val hl = if (taxiMode) 5.1f else Boat.HALF_LEN
             val hb = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
@@ -3287,9 +3295,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         decals.bursts(boat.time)
         for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 350f) {
-            if (id in remoteExploded || abs(q[6]) < 0.65f) continue
+            if (id in remoteExploded) continue
             val taxi = q[9] < -0.5f
             val prop = if (taxi) WakeWaves.TAXI else WakeWaves.RUNABOUT
+            val beam = if (taxi) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
+            if (hypot(q[0]-camX,q[1]-camY)<125f) decals.boat(200000+id,q[0],q[1],q[3],q[6],
+                prop,2f*beam,Boat.TOP_SPEED,true,boat.time,foamOnly=true,world=world)
+            if (abs(q[6])<0.65f) continue
             decals.throwUp(200000 + id, q[0], q[1], q[3], if (taxi) 5.1f else Boat.HALF_LEN, if (taxi) TaxiShift.HALF_BEAM else Boat.HALF_BEAM, playerColumn(q[6] * 3.6f, q[7]), playerBow(q[6] * 3.6f, q[7]), camX, camY, boat.time, prop)
         }
         for (i in npcPoses.indices) {
@@ -3299,6 +3311,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val variant = cat?.variants?.getOrNull(q[3].toInt()) ?: continue
             val top = NpcBoats.top(variant.base); val planing = top > 8f
             val prop = moored?.propDistance(variant,npcIds[i]) ?: continue
+            if (dNpc < 78f) decals.boat(npcIds[i],q[0],q[1],q[2],q[4],prop,npcSizes[i][1],top,
+                planing,boat.time,foamOnly=true,world=world)
             if (planing) {
                 // the prop wash: a low column once it is moving (taxis in the canal too), tall flat out; the bow sheets over the hump
                 val f = q[4] / top
@@ -3306,16 +3320,23 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 decals.throwUp(npcIds[i], q[0], q[1], q[2], npcSizes[i][0], npcSizes[i][1] / 2, col, 0.8f * smoothstep(0.1f, 0.3f, f) * (1f - smoothstep(0.4f, 0.65f, f)), camX, camY, boat.time, prop)
             }
         }
-        if (decals.sprayN == 0) return
+        for (w in live.wakes) if (hypot(w[0]-camX,w[1]-camY)<112f)
+            decals.boat(300000+w[6].toInt(),w[0],w[1],w[2],w[3],w[4],w[5],6f,false,boat.time,foamOnly=true,world=world)
+        decals.end(boat.time)
+        if (decals.sprayN == 0 && decals.wakeN == 0) return
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
         p.use(); common(p, vp, ident, -1000f, false)
         p.f("uWaveOn", if (Settings.simple) 0f else 1f); p.f("uWaveAmp", boat.waveAmp)
-        p.vec3("uCenter", floor(camX / 40f) * 40f, floor(camY / 40f) * 40f, 0f)
-
-        glActiveTexture(GL_TEXTURE7); p.i("uTex", 7)
-        glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, foamT); p.i("uFoamT", 11); glActiveTexture(GL_TEXTURE7)
+        p.i("uTex", 7); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, foamT); p.i("uFoamT", 6)
+        if (decals.wakeN > 0) {
+            bindWakes(p)
+            p.vec3("uCenter",floor(boat.x/4f)*4f,floor(boat.y/4f)*4f,0f)
+            p.f("uMode",3f)
+            trailDecalMesh.upload(decals.wake,decals.wakeN*WakeDecals.F); trailDecalMesh.draw(GL_TRIANGLES)
+        }
         if (decals.sprayN > 0) {
-            glBindTexture(GL_TEXTURE_2D, sprayT); p.f("uMode", 1f)
+            p.vec3("uCenter",floor(camX/40f)*40f,floor(camY/40f)*40f,0f)
+            glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, sprayT); p.f("uMode", 1f)
             sprayDecalMesh.upload(decals.spray, decals.sprayN * WakeDecals.F); sprayDecalMesh.draw(GL_TRIANGLES)
         }
         glDepthMask(true); glDisable(GL_BLEND)

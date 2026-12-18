@@ -47,6 +47,30 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("Ferrovia KFC courtyard is unique, on land and in the city mesh") {
+        val (tx,ty) = world.tileCoords(-1523f,619f)
+        val t = requireNotNull(world.tile(tx,ty))
+        val building = t.buildings.single { FerroviaCourt.matches(it,t) }
+        val front = MeshBuilder(); val detail = MeshBuilder(); val trees = MeshBuilder()
+        FerroviaCourt.build(building,t,front,detail,trees)
+        val count = front.count + detail.count + trees.count
+        check(count in 1000..45000 && detail.count > 0 && trees.count > 0) { "court geometry $count" }
+        for (mesh in listOf(front,detail,trees)) {
+            val a = mesh.floats()
+            check(a.all { it.isFinite() }) { "invalid courtyard vertices" }
+            for (i in a.indices step STRIDE) {
+                val x = a[i]; val y = a[i+1]
+                check(t.solidAt(x,y) > 0.5f) { "court over canal at ${x+t.ox},${y+t.oy}" }
+            }
+        }
+        fun letters(a: FloatArray) = (a.indices step STRIDE).count {
+            a[it+9] == 1f && a[it+10] == 0.018f && a[it+11] == 0.022f
+        }
+        val red = letters(front.floats())
+        check(red > 300 && letters(CityMesher().build(t).generic) == red) { "missing or duplicated shop signs" }
+        "tile $tx,$ty, $count vertices, $red lettering vertices"
+    }
+
     test("taxi first call is within 1500 m by water, with no distant fallback") {
         val points = CallPoint.parse(File(assets, "taxi_points.txt").readLines())
             .filter { it.kind == 0 && CallPoint.usable(it, world) }
@@ -292,21 +316,17 @@ private fun Suite.define() {
         }
         fun height(a: Float) = w.sample(px(a,0f),py(a,0f))
         val pit = (-6..-2).minOf { height(it/5f) }
-        check(pit in -0.075f..-0.044f && height(-2.8f)-pit > 0.03f && height(0.8f)-pit > 0.03f) { "dip behind prop: $pit m, 2.8 m aft: ${height(-2.8f)} m" }
+        check(pit in -0.17f..-0.080f && height(-2.8f)-pit > 0.065f && height(0.8f)-pit > 0.065f) { "dip behind prop: $pit m, 2.8 m aft: ${height(-2.8f)} m" }
         w.pack(pixels)
         val trail = (-6..-2).map { foam(it.toFloat(),0f) }
-        check(crest > 0.018f && crest < 0.10f) { "canal crest $crest m" }
+        check(crest > 0.043f && crest < 0.14f) { "canal crest $crest m" }
         check(trail.min() >= 16) { "no continuous white trail: $trail" }
-        val trace = listOf(-1f, 1f).map { side ->
-            (-5..-2).map { a -> listOf(0.90f,1.10f,1.30f).maxOf { b -> foam(a.toFloat(),b*side) } }.average()
-        }
-        check(trace.all { it in 4.0..(trail.drop(1).average()*0.72) }) { "faint traces $trace vs central $trail" }
         check(foam(-2f,6f) == 0 && foam(-2f,-6f) == 0) { "foam on banks" }
         repeat(210) { w.emit(-1,x,y,speed,world); w.step() } // Stale speed while stationary.
         w.pack(pixels)
         check(foam(-2f,0f) <= 1) { "moored boat keeps its trail" }
         w.clear()
-        "crest $crest m, prop dip $pit m, trail aeration bytes $trail, side traces $trace"
+        "crest $crest m, prop dip $pit m, trail aeration bytes $trail"
     }
 
     test("wake roots start beside the propeller and widen aft on either side") {
@@ -340,6 +360,28 @@ private fun Suite.define() {
         }
         w.clear()
         "paired roots within 1.25 m, developed crests farther aft"
+    }
+
+    test("restored foam trail follows the propeller path and never draws on untravelled water") {
+        val d = com.blazebaal.venice.render.WakeDecals()
+        val f = com.blazebaal.venice.render.WakeDecals.F
+        fun frame(x: Float, y: Float, heading: Float, speed: Float, t: Float) {
+            d.begin()
+            d.boat(-1,x,y,heading,speed,0f,1.8f,40f,true,t,foamOnly=true)
+        }
+        frame(0f,0f,0f,3f,0f)
+        check(d.wakeN==0) { "untouched water has a trail" }
+        for (i in 1..96) {
+            val a=i*0.023f
+            frame(6f*sin(a),6f*(1f-cos(a)),a,3f,i*0.046f)
+        }
+        check(d.wakeN in 300..1200) { "missing or excessive trail geometry: ${d.wakeN}" }
+        val vertices = (0 until d.wakeN).map { it*f }
+        check(vertices.maxOf { d.wake[it+6] } > 7f) { "trail vanishes too close to the motor" }
+        check(vertices.any { d.wake[it+1] < 2f } && vertices.any { d.wake[it+1] > 6f }) { "trail cuts across the turn" }
+        frame(38f,8f,0f,3f,4.48f)
+        check(d.wakeN==0) { "trail bridges a teleport" }
+        "bounded mesh follows a real bend, with no projected or teleported trail"
     }
 
     test("wake joins, resets and crowded canals in both modes") {

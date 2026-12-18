@@ -1809,12 +1809,24 @@ void main() {
     // ------------------------------------------------------------------ pre-baked wakes and water columns (render/WakeDecals)
     val DECAL_VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aInfo;
-uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn;
+uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn; uniform float uMode;
 
 out vec3 vW; out vec4 vInfo; out float vLight;
+$FIELD
 ${Waves.glsl()}
 void main() {
     vLight = 0.5;
+    if (uMode > 2.5) {
+        vec2 d = abs(aPos.xy-uCenter.xy);
+        float fade = 1.0-smoothstep(56.0,160.0,max(d.x,d.y));
+        float hw = displace(aPos.xy);
+        float ambient = uWaveOn > 0.5 ? waveH(aPos.xy,uTime,uWaveAmp)*fade : 0.0;
+        // A small clearance follows the real hollow rather than bridging above it.
+        vW = vec3(aPos.xy,hw+ambient+0.022);
+        vInfo = aInfo;
+        gl_Position = uVP * vec4(vW,1.0);
+        return;
+    }
     // Match the ambient swell, estimating cell clearance from the lighting gradient.
     float wz = 0.0;
     if (uWaveOn > 0.5) {
@@ -1837,6 +1849,29 @@ uniform sampler2D uTex; uniform float uMode; uniform sampler2D uFoamT;
 in vec3 vW; in vec4 vInfo; in float vLight;
 out vec4 o;
 void main() {
+    if (uMode > 2.5) {
+        // The build-239 trail: flow-aligned streaks, torn foam edges and a
+        // quieter slick, not its baked crest shading. The mesh follows the new waves.
+        float side = vInfo.x*2.0-1.0, age = vInfo.y, run = vInfo.w;
+        float streak = texture(uFoamT,vec2(run*0.37,side*0.75+0.13)).r;
+        float lace = texture(uFoamT,vW.xy*0.21+vec2(0.31,0.7)).g;
+        float fine = texture(uFoamT,vW.xy*0.73).r;
+        float across = abs(side)+(lace-0.5)*0.20+(streak-0.5)*0.14;
+        float core = 1.0-smoothstep(0.16,0.70,across);
+        float breakup = smoothstep(0.22+0.23*age,0.72,streak*0.64+lace*0.36);
+        float edgeD = (across-0.79)/0.095;
+        float edge = exp(-edgeD*edgeD)*(0.30+0.70*smoothstep(0.28,0.76,fine*0.46+streak*0.54));
+        float fade = (1.0-smoothstep(0.30,1.0,age))*(1.0-smoothstep(0.84,1.0,abs(side)));
+        float vent = mix(0.30,1.0,smoothstep(0.25,1.85,run));
+        float foam = (core*(0.43+0.57*breakup)+0.48*edge)*vInfo.z*fade*vent;
+        float slick = core*0.11*vInfo.z*fade;
+        float alpha = max(foam*0.82,slick);
+        if (alpha < 0.009) discard;
+        vec3 white = vec3(0.92,0.95,0.96)*(uSunCol*0.55+uSkyAmb*1.3);
+        vec3 dark = vec3(0.02,0.05,0.06)*(uSkyAmb*2.2+uSunCol*0.1);
+        o = vec4(fog(mix(dark,white,foam*0.82/max(alpha,1e-4)),vW),min(alpha,0.66));
+        return;
+    }
     vec4 t = texture(uTex, vInfo.xy);
     float waveLight = vLight;
     vec3 white = vec3(0.92, 0.95, 0.96) * (uSunCol * 0.6 + uSkyAmb * 1.3);

@@ -120,7 +120,7 @@ object WakeWaves {
         if (!continuous || v < 0.18f || d < 0.002f || d > 0.65f + v*STEP*2.5f) return
         val speedPower = ((v-0.65f)/23f).coerceIn(0f,1.35f)
         val underway = ease(0.18f,2.4f,v)
-        val power = if (kelvinTrack) speedPower else max(speedPower,0.12f*underway)
+        val power = if (kelvinTrack) speedPower else max(speedPower,0.19f*underway)
         val steps = ceil(d/0.32f).toInt()
         if (revision >= src.nextProbe) {
             src.openness = if (world == null) 1f else exposure(world,x,y)
@@ -131,13 +131,13 @@ object WakeWaves {
         val moving = min(1f,d/(v*STEP))
         // Shelter still limits height, but the banks themselves contain the
         // close waves. Only the long-range continuation should nearly disappear.
-        val nearExposure = 0.46f + 0.54f*src.openness
+        val nearExposure = 0.63f + 0.37f*src.openness
         val farExposure = 0.045f + 0.955f*src.openness
         val strength = nearExposure * gain * moving
         if (fine) {
             // At canal speeds the wash still pulls the water down just aft of
             // the lower unit. Blend this out before the planing-speed dip takes over.
-            val lowSpeedDip = if (kelvinTrack) 0f else 0.11f*underway*(1f-ease(4f,11f,v))
+            val lowSpeedDip = if (kelvinTrack) 0f else 0.215f*underway*(1f-ease(4f,11f,v))
             stern((x-ox)/CELL-0.5f,(y-oy)/CELL-0.5f,dx/d,dy/d,power,strength,lowSpeedDip)
         }
         // Kelvin track: a sample every half metre sailed, carrying speed and strength at that moment
@@ -165,9 +165,6 @@ object WakeWaves {
         // Propeller aeration follows distance sailed, not exposure to open water.
         // Keep a narrow, decaying trail visible even below planing speed.
         val washEnergy = if (kelvinTrack) energy else max(energy,0.66f*underway*travel)
-        // Two lighter strings of aeration stay on the travelled path, not on
-        // the raised crests. Keep them much weaker than the central prop wash.
-        val traceEnergy = if (kelvinTrack) 0f else 0.16f*underway*travel*(1f-0.58f*ease(8f,24f,v))
         var inner = 1f; var middle = 1f; var outer = 1f
         if (!kelvinTrack) {
             // The stern drives groups along its *sailed distance*. Stagger the
@@ -185,7 +182,7 @@ object WakeWaves {
         }
         if (fine) for (j in 0 until steps) {
             val f = (j+0.5f)/steps
-            pulse((x-f*dx-ox)/CELL-0.5f, (y-f*dy-oy)/CELL-0.5f, energy, washEnergy, traceEnergy, power, hx, hy, inner, middle, outer)
+            pulse((x-f*dx-ox)/CELL-0.5f, (y-f*dy-oy)/CELL-0.5f, energy, washEnergy, power, hx, hy, inner, middle, outer)
         }
     }
 
@@ -247,7 +244,7 @@ object WakeWaves {
         }
     }
 
-    private fun pulse(x: Float, y: Float, energy: Float, washEnergy: Float, traceEnergy: Float, power: Float, hx: Float, hy: Float,
+    private fun pulse(x: Float, y: Float, energy: Float, washEnergy: Float, power: Float, hx: Float, hy: Float,
                       inner: Float, middle: Float, outer: Float) {
         // Narrower pressure footprints yield shorter, tighter crests. An
         // intermediate band rolls through the gap between the two larger wakes.
@@ -261,8 +258,6 @@ object WakeWaves {
         val washR = if (kelvinTrack) 3.6f+power*1.5f else 1.85f+0.48f*power
         val washR2 = 1f/(washR*washR)
         val lateral = ((power-0.18f)/1.07f).coerceIn(0f,1f)
-        val traceOffset = 2.22f+0.46f*power // cell units
-        val traceWidthInv = 1f/(0.92f+0.12f*power)
         for (j in max(1,y.toInt()-6)..min(N-2,y.toInt()+6)) {
             for (i in max(1,x.toInt()-6)..min(N-2,x.toInt()+6)) {
                 val k = j*N+i
@@ -275,12 +270,6 @@ object WakeWaves {
                     wash[k] = min(1f,wash[k]+washEnergy*t*t*(if (kelvinTrack) 0.32f*t*t else 0.46f))
                 }
                 val side = dx*hy-dy*hx
-                if (traceEnergy > 0f && d2 < 20f) {
-                    val across = (abs(side)-traceOffset)*traceWidthInv
-                    val along = (dx*hx+dy*hy)*0.43f
-                    val taper = 1f-across*across-along*along
-                    if (taper > 0f) wash[k] = min(1f,wash[k]+traceEnergy*taper*taper)
-                }
                 if (kelvinTrack || d2*outerR2 >= 1f) continue
                 val qi = d2*innerR2
                 if (qi < 1f) {
