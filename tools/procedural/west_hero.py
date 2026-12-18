@@ -1426,177 +1426,6 @@ def cannaregio_bridges(w, lod):
             w.beam((lx, ly, z + 4.6), tip, 0.07, 0.07)
             w.col(0.9, 0.85, 0.6, 0.6); w.box(tip[0], tip[1], tip[2] - 0.12, 0.42, 0.24, 0.14,   # bulb glass, enlarged
                                                math.atan2(t[1], t[0]))
-    # ---- dark wooden pedestrian arch, east of the road bridge along the canal
-    # Round 4 radical shortening (QA3 P1: total span ~10x crown, long shallow
-    # fascia, brick causeway platforms widening it, near-black at night).
-    # The game canal is ~80 m wide along this axis (SW bank d~-32, NE bank
-    # d~+48), so the TIMBER structure is cut to 64 m total (half=32) with an
-    # 11.8 m crown -- span:crown 5.4:1 -- and the NE foot lands on a low
-    # stone fondamenta nose extended from the NE bank (quay level, wide along
-    # the canal, bollards/lamps/crates/moored boats), not a tall brick
-    # causeway platform. SW foot lands on a small matching nose at its bank.
-    cx, cy, ang = -1792.0, 872.0, math.radians(56.0)
-    ux, uy = math.cos(ang), math.sin(ang)          # along bridge (SW -> NE)
-    vx, vy = -uy, ux                               # across (towards canal mouth)
-    half, width = 32.0, 5.6
-    def deck_z(d):
-        u = d / half
-        # round5 feet grounded: deck ends at 2.55 on the stone foot (top 2.4),
-        # crown unchanged 11.8 -- feet no longer sink into the nose/water
-        return 2.55 + 9.25 * math.cos(u * math.pi / 2) ** 1.35   # crown 11.8
-    def rib_depth(d):
-        u = d / half
-        return 1.05 + 3.05 * max(0.0, 1.0 - u * u)   # rib bottom at feet = nose top; soffit crown ~7.7
-    def WP(d, off, z):
-        return (cx + ux * d + vx * off, cy + uy * d + vy * off, z)
-    nseg = 24 if lod else 44
-    for k in range(nseg):
-        d0 = -half + 2 * half * k / nseg; d1 = -half + 2 * half * (k + 1) / nseg
-        z0, z1 = deck_z(d0), deck_z(d1)
-        # stepped timber deck: tread boxes + pale nosing on each step edge
-        if not lod:
-            w.mat(PLANKS, 0.34, 0.26, 0.19)  # build273: lifted treads -- near-black in rain (round5 too dark)
-            mid = (d0 + d1) / 2
-            w.box(cx + ux * mid, cy + uy * mid, max(z0, z1) - 0.10,
-                  (d1 - d0) / 2 + 0.06, width / 2, 0.10, ang)
-            ne = d0 if abs(d0) > abs(d1) else d1     # downhill edge of the tread
-            w.col(0.12, 0.09, 0.07, 0.1)   # nosing toned dark, not white stripe
-            w.box(cx + ux * ne, cy + uy * ne, deck_z(ne) + 0.04, 0.18, width / 2 + 0.14, 0.08, ang)
-            w.col(0.035, 0.026, 0.019, 0.0)          # riser shadow under nosing
-            w.box(cx + ux * ne, cy + uy * ne, deck_z(ne) - 0.18, 0.11, width / 2 + 0.06, 0.14, ang)
-        else:
-            w.mat(PLANKS, 0.34, 0.26, 0.19)  # build273: lifted treads -- near-black in rain (round5 too dark)
-            w.quad(WP(d0, -width / 2, z0), WP(d1, -width / 2, z1),
-                   WP(d1, width / 2, z1), WP(d0, width / 2, z0))
-        for side in (-1, 1):
-            # deep dark timber arch rib (the solid curved fascia in the photo),
-            # lifted off near-black so it reads brown at night
-            oo, oi = (width / 2 + 0.22) * side, (width / 2 - 0.55) * side
-            ob0, ob1 = WP(d0, oo, z0 - rib_depth(d0)), WP(d1, oo, z1 - rib_depth(d1))
-            ot0, ot1 = WP(d0, oo, z0 + 0.05), WP(d1, oo, z1 + 0.05)
-            ib0, ib1 = WP(d0, oi, z0 - rib_depth(d0)), WP(d1, oi, z1 - rib_depth(d1))
-            it0, it1 = WP(d0, oi, z0 + 0.05), WP(d1, oi, z1 + 0.05)
-            w.col(0.13, 0.09, 0.06, 0.05)   # build273: dark timber rib lifted 3x -- round5 near-black vanished in rain/fog
-            if side > 0:
-                w.quad(ob1, ob0, ot0, ot1); w.quad(ib0, ib1, it1, it0)
-            else:
-                w.quad(ob0, ob1, ot1, ot0); w.quad(ib1, ib0, it0, it1)
-            w.col(0.15, 0.11, 0.075, 0.0)          # rib underside / soffit edge
-            if side > 0: w.quad(ob0, ob1, ib1, ib0)
-            else: w.quad(ob1, ob0, ib0, ib1)
-            if not lod:
-                # plank lines following the arch, breaking the fascia band
-                for fr in (0.34, 0.66):
-                    w.col(0.022, 0.015, 0.010, 0.0)   # plank lines darker than rib
-                    w.beam(WP(d0, oo + 0.03 * side, z0 - rib_depth(d0) * fr),
-                           WP(d1, oo + 0.03 * side, z1 - rib_depth(d1) * fr), 0.09, 0.09)
-                # round5: rib glow dashes REMOVED (white-hot runway dashes day
-                # and night, QA4 P1). Dark silhouette + pale rails + three
-                # small warm points under the crown only.
-                # step teeth: dark timber tread ends on the rib face
-                w.col(0.038, 0.026, 0.018, 0.1)
-                tp = WP((d0 + d1) / 2, oo + 0.07 * side, max(z0, z1) - 0.02)
-                w.box(tp[0], tp[1], tp[2], (d1 - d0) / 2, 0.10, 0.18, ang)
-                # pale bolt heads in two rows on the rib face (d5d38ade)
-                if k % 2 == 0:
-                    w.col(0.18, 0.17, 0.15, 0.4)   # bolts subtle pale, not white polka dots
-                    for fr in (0.22, 0.50):
-                        bp = WP(d0, oo + 0.04 * side, z0 - rib_depth(d0) * fr)
-                        w.box(bp[0], bp[1], bp[2], 0.09, 0.05, 0.09, ang)
-            # steel railing: three pale rails following the arch + posts
-            for h, th in ((1.22, 0.15), (0.80, 0.10), (0.40, 0.09)):
-                w.col(0.72, 0.74, 0.76, 0.55)   # pale steel rails carry the night/rain silhouette (build273 brighter)
-                w.beam(WP(d0, oo, z0 + h), WP(d1, oo, z1 + h), th, th)
-            pp = WP(d0, oo, z0)
-            w.col(0.30, 0.32, 0.34, 0.5); w.cyl(pp[0], pp[1], z0, z0 + 1.26, 0.09, 6)
-        # soffit between the ribs + warm glow strip under the crown
-        w.col(0.15, 0.11, 0.075, 0.0)
-        w.quad(WP(d1, -width / 2 + 0.55, z1 - rib_depth(d1)), WP(d0, -width / 2 + 0.55, z0 - rib_depth(d0)),
-               WP(d0, width / 2 - 0.55, z0 - rib_depth(d0)), WP(d1, width / 2 - 0.55, z1 - rib_depth(d1)))
-    # warm glow line along both rib lower edges (night silhouette of the arch
-    # curve at approach distance; bulb encoding, both LODs)
-    for side in (-1, 1):
-        oo = width / 2 + 0.16
-        for k in range(16):
-            d0 = -half + 2 * half * k / 16; d1 = -half + 2 * half * (k + 1) / 16
-            w.col(0.9, 0.85, 0.6, 0.6)
-            w.beam(WP(d0, oo * side, deck_z(d0) - rib_depth(d0) + 0.10),
-                   WP(d1, oo * side, deck_z(d1) - rib_depth(d1) + 0.10), 0.13, 0.13)
-    # round5: rail lamp globes REMOVED (white squares, QA4). Three small warm
-    # lamp points tucked UNDER the crown soffit only: hidden by day from a
-    # boat, warm points at night. Dark end caps close the rib feet.
-    for d in (-14.0, -7.0, 0.0, 7.0, 14.0):   # build273: both LODs, five points
-            lp = WP(d, 0, deck_z(d) - rib_depth(d) - 0.10)
-            w.col(0.05, 0.05, 0.05, 0.3); w.box(lp[0], lp[1], lp[2] + 0.10, 0.22, 0.22, 0.08, ang)
-            w.col(0.9, 0.85, 0.6, 0.6)  # exact bulb encoding (shader test is exact); w.box(lp[0], lp[1], lp[2], 0.22, 0.22, 0.10, ang)
-    for sgn in (-1, 1):
-        d = sgn * half
-        w.col(0.034, 0.023, 0.016, 0.05)
-        w.quad(WP(d, -width / 2 - 0.22, deck_z(d) - rib_depth(d)), WP(d, width / 2 + 0.22, deck_z(d) - rib_depth(d)),
-               WP(d, width / 2 + 0.22, deck_z(d) + 0.05), WP(d, -width / 2 - 0.22, deck_z(d) + 0.05))
-    # ---- stone fondamenta noses: low quay-level promontories from both banks
-    # narrowing the canal locally; the timber feet land on them. Wide along
-    # the canal, stone paving + coping, waterline band, bollards, lamps,
-    # crates and moored boats so they read as fondamenta, not bridge platforms.
-    for sgn, d_in, d_out, hw_in, hw_out in ((1, 29.0, 51.0, 15.0, 19.0),
-                                            (-1, 29.0, 39.0, 14.0, 16.5)):
-        for da, db, hw in ((d_in, (d_in + d_out) / 2, hw_in), ((d_in + d_out) / 2, d_out, hw_out)):
-            dm = sgn * (da + db) / 2
-            px, py = cx + ux * dm, cy + uy * dm
-            w.mat(ASHLAR, 0.52, 0.50, 0.46)           # stone quay wall
-            w.box(px, py, -0.35, (db - da) / 2 + 0.10, hw, 1.90, ang)      # top z=1.55
-            w.mat(MASEGNI, 0.58, 0.56, 0.52)          # stone paving cap
-            w.box(px, py, 1.58, (db - da) / 2 + 0.22, hw + 0.22, 0.09, ang)
-            w.col(0.085, 0.11, 0.085, 0.1)            # algae/waterline band
-            w.box(px, py, 0.02, (db - da) / 2 + 0.16, hw + 0.16, 0.42, ang)
-            if not lod:
-                BLOCKS.append((px, py, math.degrees(ang), (db - da) / 2 + 0.25, hw + 0.25, 0.4))
-        if True:   # build273: both LODs -- bare LOD nose read as an empty slab
-            # bollards + lamps along the nose edges, crates by the bridge foot
-            for off in (-hw_in + 1.2, hw_in - 1.2):
-                for dd in (d_in + 2.5, (d_in + d_out) / 2, d_out - 3.0):
-                    bp = WP(sgn * dd, off, 1.62)
-                    w.col(0.16, 0.17, 0.18, 0.4); w.cyl(bp[0], bp[1], 1.62, 2.34, 0.19, 8)
-                    w.col(0.66, 0.66, 0.62, 0.3); w.box(bp[0], bp[1], 2.38, 0.22, 0.22, 0.08, ang)
-            for off in (-hw_in + 2.0, hw_in - 2.0):
-                lp = WP(sgn * (d_in + 4.0), off, 1.62)
-                lamp_post(w, lp[0], lp[1], math.atan2(-vx * (1 if off > 0 else -1),
-                                                     -vy * (1 if off > 0 else -1)), z=1.62, h=5.2)
-            for j, off in enumerate((-7.5, 7.5)):
-                cp = WP(sgn * (d_in + 5.5), off, 1.62)
-                w.mat(PLANKS, 0.60, 0.51, 0.42)
-                w.box(cp[0], cp[1], 2.45, 1.05, 1.05, 0.82, ang + 0.15 * j)
-                w.box(cp[0], cp[1], 3.85, 0.88, 0.88, 0.62, ang - 0.2)
-            # bricole guarding the nose front corners, pale bands (PASS item)
-            for off in (-hw_in - 1.8, hw_in + 1.8):
-                bx, by = WP(sgn * (d_in - 2.0), off, 0)[:2]
-                if VMAP.solid(bx, by) < 0.3:
-                    w.col(0.075, 0.058, 0.042, 0.1); w.cyl(bx, by, -2.2, 2.3, 0.40, 7)
-                    w.col(0.88, 0.86, 0.78, 0.35); w.cyl(bx, by, 1.45, 1.85, 0.42, 7)
-                    w.col(0.16, 0.13, 0.10, 0.1); w.box(bx, by, 2.38, 0.50, 0.50, 0.10, ang)
-            # moored workboat along the canal-facing side of the nose
-            for off in (-hw_in - 2.4, hw_in + 2.4):   # tight against the bank (was mid-channel slab)
-                bx, by = WP(sgn * ((d_in + d_out) / 2), off, 0)[:2]
-                if VMAP.solid(bx, by) < 0.3:
-                    moored_boat(w, bx, by, ang + (0 if off > 0 else math.pi),
-                                (0.15, 0.10, 0.07), scale=1.05)
-                    if not lod: BLOCKS.append((bx, by, math.degrees(ang), 5.5, 2.0, 0.4))
-                    break
-        # stone abutment foot where the timber lands + steps to the fondamenta
-        ex, ey = WP(sgn * (half + 0.6), 0, 0)[:2]
-        w.mat(ISTRIAN_WORN, 0.50, 0.52, 0.48)
-        w.box(ex, ey, 0.85, 1.7, width / 2 + 0.75, 1.55, ang)       # top z=2.4
-        w.mat(ISTRIAN, 0.86, 0.82, 0.73)
-        w.box(ex, ey, 2.46, 1.85, width / 2 + 0.90, 0.12, ang)
-        if not lod:
-            BLOCKS.append((ex, ey, math.degrees(ang), 1.9, width / 2 + 1.0, 0.4))
-            for j in range(3):   # pale steps down beside the foot
-                for side in (-1, 1):
-                    sp = WP(sgn * (half + 2.6 + j * 0.85), side * (width / 2 + 1.7), 0)
-                    w.mat(ISTRIAN, 0.82, 0.78, 0.70)
-                    w.box(sp[0], sp[1], 1.62 + (2 - j) * 0.24, 0.42, 0.85, 0.12 + (2 - j) * 0.12, ang)
-    if not lod:
-        DECKS.append((cx, cy, math.degrees(ang), half, width / 2, deck_z(0) - 4.1, deck_z(0) + 1.3))
 
 def liberta_chunk(name, origin, s0, s1):
     for lod in (False, True):
@@ -1726,8 +1555,25 @@ def liberta_chunk(name, origin, s0, s1):
 
 # ---------------------------------------------------------------- People Mover guideway
 MOVER = [(-2168, 928), (-2135, 878), (-2112, 838), (-2092, 782), (-2035, 722), (-1962, 662),
-         (-1898, 608), (-1856, 566), (-1842, 538)]
+         (-1898, 608), (-1872, 581), (-1845, 556), (-1790, 512), (-1748, 478), (-1724, 458)]
+# The tail used to stop at (-1842,538) on the Marittima bank of the Canale Santa Chiara.
+# The real line (OSM railway=monorail) crosses the canal and ends at the P.le Roma
+# terminus on the Santa Croce side: rerouted along it, so the canal span sits where
+# the guideway really crosses and the station is on the piazzale.
 def mover_z(s): return 7.6
+def _water_spans(line, step=1.0, max_len=45.0):
+    """(s_in, s_out) stretches of open water along a line no longer than max_len (canals, not lagoon)"""
+    L = plen(line); out = []; s = 0.0; start = None
+    while s <= L:
+        p, t, n = at_s(line, s)
+        wet = VMAP.solid(p[0], p[1]) < 0.3
+        if wet and start is None: start = s
+        if not wet and start is not None:
+            if s - start <= max_len: out.append((start, s))
+            start = None
+        s += step
+    return out
+MOVER_CANALS = None
 def people_mover(w, s0, s1, stations=(), vehicle_s=None):
     seg = subline(MOVER, s0, s1)
     if len(seg) < 2: return
@@ -1786,8 +1632,53 @@ def people_mover(w, s0, s1, stations=(), vehicle_s=None):
                 px, py = p[0] + n[0] * 2.16 * side, p[1] + n[1] * 2.16 * side
                 w.steel_dark(); w.box(px, py, walk_z + 0.54, 0.09, 0.09, 0.54, rot)
         s += 12.0 if not w.lod else 24.0
+    global MOVER_CANALS
+    if MOVER_CANALS is None: MOVER_CANALS = _water_spans(MOVER)
+    # canal spans: no pylon in the fairway, a pair of bank pylons and a haunched
+    # steel box girder under the guideway instead (vaporetti use the Santa Chiara)
+    piers = []
+    for a, b in MOVER_CANALS:
+        if b < s0 or a > s1: continue
+        mid, half = (a + b) / 2, (b - a) / 2 + 3.0
+        piers += [a - 3.0, b + 3.0]
+        nseg = 10 if w.lod else 20
+        top = mover_z(0) + 0.25
+        def bot(ss): return mover_z(0) - 3.25 - 1.2 * (abs(ss - mid) / half) ** 2   # haunched: deeper over the piers
+        for k in range(nseg):
+            sa = mid - half + 2 * half * k / nseg; sb = mid - half + 2 * half * (k + 1) / nseg
+            pa, ta, na = at_s(MOVER, sa); pb, tb, nb = at_s(MOVER, sb)
+            for side in (-1, 1):
+                for o, col in ((2.75 * side, (0.50, 0.52, 0.54)), (2.62 * side, (0.30, 0.31, 0.33))):   # outer face, inner face
+                    q = lambda pp, nn, z: (pp[0] + nn[0] * o, pp[1] + nn[1] * o, z)
+                    w.col(col[0], col[1], col[2], 0.35)
+                    if (side > 0) == (abs(o) > 2.7):
+                        w.quad(q(pb, nb, bot(sb)), q(pa, na, bot(sa)), q(pa, na, top), q(pb, nb, top))
+                    else:
+                        w.quad(q(pa, na, bot(sa)), q(pb, nb, bot(sb)), q(pb, nb, top), q(pa, na, top))
+                # red top band + white pinstripe, same livery as the guideway
+                w.col(0.46, 0.060, 0.052, 0.35)
+                w.beam((pa[0] + na[0] * 2.79 * side, pa[1] + na[1] * 2.79 * side, top - 0.45),
+                       (pb[0] + nb[0] * 2.79 * side, pb[1] + nb[1] * 2.79 * side, top - 0.45), 0.08, 0.70)
+                w.white()
+                w.beam((pa[0] + na[0] * 2.80 * side, pa[1] + na[1] * 2.80 * side, top - 0.86),
+                       (pb[0] + nb[0] * 2.80 * side, pb[1] + nb[1] * 2.80 * side, top - 0.86), 0.06, 0.07)
+                # bottom flange edge
+                w.col(0.24, 0.25, 0.27, 0.3)
+                w.beam((pa[0] + na[0] * 2.70 * side, pa[1] + na[1] * 2.70 * side, bot(sa) + 0.12),
+                       (pb[0] + nb[0] * 2.70 * side, pb[1] + nb[1] * 2.70 * side, bot(sb) + 0.12), 0.40, 0.24)
+                if not w.lod and k % 2 == 0:   # vertical stiffeners on the outer web
+                    sp = (pa[0] + na[0] * 2.80 * side, pa[1] + na[1] * 2.80 * side)
+                    w.col(0.58, 0.60, 0.62, 0.4)
+                    w.box(sp[0], sp[1], (top - 0.9 + bot(sa)) / 2, 0.07, 0.05, (top - 0.9 - bot(sa)) / 2, math.atan2(ta[1], ta[0]))
+            if not w.lod and k == nseg // 2:   # navigation light under the span centre
+                w.col(0.9, 0.85, 0.6, 0.6); w.box(pa[0], pa[1], bot(sa) - 0.1, 0.18, 0.18, 0.1, 0)
     s = math.ceil(s0 / 30.0) * 30.0
+    stops = []
     while s < s1:
+        stops.append(s); s += 30.0
+    stops = [x for x in stops if not any(a - 6.0 < x < b + 6.0 for a, b in MOVER_CANALS)]
+    stops += [x for x in piers if s0 <= x <= s1]
+    for s in sorted(stops):
         p, t, n = at_s(MOVER, s)
         in_water = VMAP.solid(p[0], p[1]) < 0.3
         # chunky pale pylon + capital: r=1.0 dark concrete vanished at night,
@@ -1812,7 +1703,6 @@ def people_mover(w, s0, s1, stations=(), vehicle_s=None):
         w.beam(a, b, 0.9, 0.7)
         if not w.lod and in_water:
             BLOCKS.append((p[0], p[1], math.degrees(math.atan2(t[1], t[0])), 1.5, 1.5, mover_z(0) - 0.95))
-        s += 30.0
     for ss, label in stations:
         p, t, n = at_s(MOVER, ss); rot = math.atan2(t[1], t[0])
         # station: platform slabs on columns, glass screen, canopy on paired columns with a
@@ -2124,6 +2014,176 @@ RAMP_W = [(-1854, 905), (-1848, 835), (-1838, 762), (-1824, 700), (-1808, 648), 
 # Roma internal ramp; RAMP_W remains the road's exit connection.
 RAMP_E = [(-1831, 848), (-1826, 798), (-1802, 742), (-1768, 696), (-1754, 656), (-1760, 622), (-1784, 598)]
 
+def wooden_arch(w, lod, cx, cy, ang, half, width=5.6, foot=2.55, crown=11.8, rib0=1.05, rib1=3.05, noses=False, step0=1.62):
+    """Dark timber pedestrian arch with steel rails (was hard-wired into the Cannaregio crossing)."""
+    # ---- dark wooden pedestrian arch, east of the road bridge along the canal
+    # Round 4 radical shortening (QA3 P1: total span ~10x crown, long shallow
+    # fascia, brick causeway platforms widening it, near-black at night).
+    # The game canal is ~80 m wide along this axis (SW bank d~-32, NE bank
+    # d~+48), so the TIMBER structure is cut to 64 m total (half=32) with an
+    # 11.8 m crown -- span:crown 5.4:1 -- and the NE foot lands on a low
+    # stone fondamenta nose extended from the NE bank (quay level, wide along
+    # the canal, bollards/lamps/crates/moored boats), not a tall brick
+    # causeway platform. SW foot lands on a small matching nose at its bank.
+    ux, uy = math.cos(ang), math.sin(ang)          # along bridge
+    vx, vy = -uy, ux                               # across
+    def deck_z(d):
+        u = max(-1.0, min(1.0, d / half))
+        return foot + (crown - foot) * math.cos(u * math.pi / 2) ** 1.35
+    def rib_depth(d):
+        u = d / half
+        return rib0 + rib1 * max(0.0, 1.0 - u * u)
+    def WP(d, off, z):
+        return (cx + ux * d + vx * off, cy + uy * d + vy * off, z)
+    nseg = 24 if lod else 44
+    for k in range(nseg):
+        d0 = -half + 2 * half * k / nseg; d1 = -half + 2 * half * (k + 1) / nseg
+        z0, z1 = deck_z(d0), deck_z(d1)
+        # stepped timber deck: tread boxes + pale nosing on each step edge
+        if not lod:
+            w.mat(PLANKS, 0.34, 0.26, 0.19)  # build273: lifted treads -- near-black in rain (round5 too dark)
+            mid = (d0 + d1) / 2
+            w.box(cx + ux * mid, cy + uy * mid, max(z0, z1) - 0.10,
+                  (d1 - d0) / 2 + 0.06, width / 2, 0.10, ang)
+            ne = d0 if abs(d0) > abs(d1) else d1     # downhill edge of the tread
+            w.col(0.12, 0.09, 0.07, 0.1)   # nosing toned dark, not white stripe
+            w.box(cx + ux * ne, cy + uy * ne, deck_z(ne) + 0.04, 0.18, width / 2 + 0.14, 0.08, ang)
+            w.col(0.035, 0.026, 0.019, 0.0)          # riser shadow under nosing
+            w.box(cx + ux * ne, cy + uy * ne, deck_z(ne) - 0.18, 0.11, width / 2 + 0.06, 0.14, ang)
+        else:
+            w.mat(PLANKS, 0.34, 0.26, 0.19)  # build273: lifted treads -- near-black in rain (round5 too dark)
+            w.quad(WP(d0, -width / 2, z0), WP(d1, -width / 2, z1),
+                   WP(d1, width / 2, z1), WP(d0, width / 2, z0))
+        for side in (-1, 1):
+            # deep dark timber arch rib (the solid curved fascia in the photo),
+            # lifted off near-black so it reads brown at night
+            oo, oi = (width / 2 + 0.22) * side, (width / 2 - 0.55) * side
+            ob0, ob1 = WP(d0, oo, z0 - rib_depth(d0)), WP(d1, oo, z1 - rib_depth(d1))
+            ot0, ot1 = WP(d0, oo, z0 + 0.05), WP(d1, oo, z1 + 0.05)
+            ib0, ib1 = WP(d0, oi, z0 - rib_depth(d0)), WP(d1, oi, z1 - rib_depth(d1))
+            it0, it1 = WP(d0, oi, z0 + 0.05), WP(d1, oi, z1 + 0.05)
+            w.col(0.13, 0.09, 0.06, 0.05)   # build273: dark timber rib lifted 3x -- round5 near-black vanished in rain/fog
+            if side > 0:
+                w.quad(ob1, ob0, ot0, ot1); w.quad(ib0, ib1, it1, it0)
+            else:
+                w.quad(ob0, ob1, ot1, ot0); w.quad(ib1, ib0, it0, it1)
+            w.col(0.15, 0.11, 0.075, 0.0)          # rib underside / soffit edge
+            if side > 0: w.quad(ob0, ob1, ib1, ib0)
+            else: w.quad(ob1, ob0, ib0, ib1)
+            if not lod:
+                # plank lines following the arch, breaking the fascia band
+                for fr in (0.34, 0.66):
+                    w.col(0.022, 0.015, 0.010, 0.0)   # plank lines darker than rib
+                    w.beam(WP(d0, oo + 0.03 * side, z0 - rib_depth(d0) * fr),
+                           WP(d1, oo + 0.03 * side, z1 - rib_depth(d1) * fr), 0.09, 0.09)
+                # round5: rib glow dashes REMOVED (white-hot runway dashes day
+                # and night, QA4 P1). Dark silhouette + pale rails + three
+                # small warm points under the crown only.
+                # step teeth: dark timber tread ends on the rib face
+                w.col(0.038, 0.026, 0.018, 0.1)
+                tp = WP((d0 + d1) / 2, oo + 0.07 * side, max(z0, z1) - 0.02)
+                w.box(tp[0], tp[1], tp[2], (d1 - d0) / 2, 0.10, 0.18, ang)
+                # pale bolt heads in two rows on the rib face (d5d38ade)
+                if k % 2 == 0:
+                    w.col(0.18, 0.17, 0.15, 0.4)   # bolts subtle pale, not white polka dots
+                    for fr in (0.22, 0.50):
+                        bp = WP(d0, oo + 0.04 * side, z0 - rib_depth(d0) * fr)
+                        w.box(bp[0], bp[1], bp[2], 0.09, 0.05, 0.09, ang)
+            # steel railing: three pale rails following the arch + posts
+            for h, th in ((1.22, 0.15), (0.80, 0.10), (0.40, 0.09)):
+                w.col(0.72, 0.74, 0.76, 0.55)   # pale steel rails carry the night/rain silhouette (build273 brighter)
+                w.beam(WP(d0, oo, z0 + h), WP(d1, oo, z1 + h), th, th)
+            pp = WP(d0, oo, z0)
+            w.col(0.30, 0.32, 0.34, 0.5); w.cyl(pp[0], pp[1], z0, z0 + 1.26, 0.09, 6)
+        # soffit between the ribs + warm glow strip under the crown
+        w.col(0.15, 0.11, 0.075, 0.0)
+        w.quad(WP(d1, -width / 2 + 0.55, z1 - rib_depth(d1)), WP(d0, -width / 2 + 0.55, z0 - rib_depth(d0)),
+               WP(d0, width / 2 - 0.55, z0 - rib_depth(d0)), WP(d1, width / 2 - 0.55, z1 - rib_depth(d1)))
+    # warm glow line along both rib lower edges (night silhouette of the arch
+    # curve at approach distance; bulb encoding, both LODs)
+    for side in (-1, 1):
+        oo = width / 2 + 0.16
+        for k in range(16):
+            d0 = -half + 2 * half * k / 16; d1 = -half + 2 * half * (k + 1) / 16
+            w.col(0.9, 0.85, 0.6, 0.6)
+            w.beam(WP(d0, oo * side, deck_z(d0) - rib_depth(d0) + 0.10),
+                   WP(d1, oo * side, deck_z(d1) - rib_depth(d1) + 0.10), 0.13, 0.13)
+    # round5: rail lamp globes REMOVED (white squares, QA4). Three small warm
+    # lamp points tucked UNDER the crown soffit only: hidden by day from a
+    # boat, warm points at night. Dark end caps close the rib feet.
+    for d in (-0.44 * half, -0.22 * half, 0.0, 0.22 * half, 0.44 * half):   # five warm points under the soffit
+            lp = WP(d, 0, deck_z(d) - rib_depth(d) - 0.10)
+            w.col(0.05, 0.05, 0.05, 0.3); w.box(lp[0], lp[1], lp[2] + 0.10, 0.22, 0.22, 0.08, ang)
+            w.col(0.9, 0.85, 0.6, 0.6)  # exact bulb encoding (shader test is exact); w.box(lp[0], lp[1], lp[2], 0.22, 0.22, 0.10, ang)
+    for sgn in (-1, 1):
+        d = sgn * half
+        w.col(0.034, 0.023, 0.016, 0.05)
+        w.quad(WP(d, -width / 2 - 0.22, deck_z(d) - rib_depth(d)), WP(d, width / 2 + 0.22, deck_z(d) - rib_depth(d)),
+               WP(d, width / 2 + 0.22, deck_z(d) + 0.05), WP(d, -width / 2 - 0.22, deck_z(d) + 0.05))
+    # ---- stone fondamenta noses: low quay-level promontories from both banks
+    # narrowing the canal locally; the timber feet land on them. Wide along
+    # the canal, stone paving + coping, waterline band, bollards, lamps,
+    # crates and moored boats so they read as fondamenta, not bridge platforms.
+    for sgn, d_in, d_out, hw_in, hw_out in (((1, 29.0, 51.0, 15.0, 19.0),
+                                             (-1, 29.0, 39.0, 14.0, 16.5)) if noses else ((1, 0, 0, 0, 0), (-1, 0, 0, 0, 0))):
+        for da, db, hw in (((d_in, (d_in + d_out) / 2, hw_in), ((d_in + d_out) / 2, d_out, hw_out)) if noses else ()):
+            dm = sgn * (da + db) / 2
+            px, py = cx + ux * dm, cy + uy * dm
+            w.mat(ASHLAR, 0.52, 0.50, 0.46)           # stone quay wall
+            w.box(px, py, -0.35, (db - da) / 2 + 0.10, hw, 1.90, ang)      # top z=1.55
+            w.mat(MASEGNI, 0.58, 0.56, 0.52)          # stone paving cap
+            w.box(px, py, 1.58, (db - da) / 2 + 0.22, hw + 0.22, 0.09, ang)
+            w.col(0.085, 0.11, 0.085, 0.1)            # algae/waterline band
+            w.box(px, py, 0.02, (db - da) / 2 + 0.16, hw + 0.16, 0.42, ang)
+            if not lod:
+                BLOCKS.append((px, py, math.degrees(ang), (db - da) / 2 + 0.25, hw + 0.25, 0.4))
+        if noses:   # build273: both LODs -- bare LOD nose read as an empty slab
+            # bollards + lamps along the nose edges, crates by the bridge foot
+            for off in (-hw_in + 1.2, hw_in - 1.2):
+                for dd in (d_in + 2.5, (d_in + d_out) / 2, d_out - 3.0):
+                    bp = WP(sgn * dd, off, 1.62)
+                    w.col(0.16, 0.17, 0.18, 0.4); w.cyl(bp[0], bp[1], 1.62, 2.34, 0.19, 8)
+                    w.col(0.66, 0.66, 0.62, 0.3); w.box(bp[0], bp[1], 2.38, 0.22, 0.22, 0.08, ang)
+            for off in (-hw_in + 2.0, hw_in - 2.0):
+                lp = WP(sgn * (d_in + 4.0), off, 1.62)
+                lamp_post(w, lp[0], lp[1], math.atan2(-vx * (1 if off > 0 else -1),
+                                                     -vy * (1 if off > 0 else -1)), z=1.62, h=5.2)
+            for j, off in enumerate((-7.5, 7.5)):
+                cp = WP(sgn * (d_in + 5.5), off, 1.62)
+                w.mat(PLANKS, 0.60, 0.51, 0.42)
+                w.box(cp[0], cp[1], 2.45, 1.05, 1.05, 0.82, ang + 0.15 * j)
+                w.box(cp[0], cp[1], 3.85, 0.88, 0.88, 0.62, ang - 0.2)
+            # bricole guarding the nose front corners, pale bands (PASS item)
+            for off in (-hw_in - 1.8, hw_in + 1.8):
+                bx, by = WP(sgn * (d_in - 2.0), off, 0)[:2]
+                if VMAP.solid(bx, by) < 0.3:
+                    w.col(0.075, 0.058, 0.042, 0.1); w.cyl(bx, by, -2.2, 2.3, 0.40, 7)
+                    w.col(0.88, 0.86, 0.78, 0.35); w.cyl(bx, by, 1.45, 1.85, 0.42, 7)
+                    w.col(0.16, 0.13, 0.10, 0.1); w.box(bx, by, 2.38, 0.50, 0.50, 0.10, ang)
+            # moored workboat along the canal-facing side of the nose
+            for off in (-hw_in - 2.4, hw_in + 2.4):   # tight against the bank (was mid-channel slab)
+                bx, by = WP(sgn * ((d_in + d_out) / 2), off, 0)[:2]
+                if VMAP.solid(bx, by) < 0.3:
+                    moored_boat(w, bx, by, ang + (0 if off > 0 else math.pi),
+                                (0.15, 0.10, 0.07), scale=1.05)
+                    if not lod: BLOCKS.append((bx, by, math.degrees(ang), 5.5, 2.0, 0.4))
+                    break
+        # stone abutment foot where the timber lands + steps to the fondamenta
+        ex, ey = WP(sgn * (half + 0.6), 0, 0)[:2]
+        w.mat(ISTRIAN_WORN, 0.50, 0.52, 0.48)
+        w.box(ex, ey, (foot - 0.15 - 0.7) / 2, 1.7, width / 2 + 0.75, (foot - 0.15 + 0.7) / 2, ang)   # top just under the deck foot
+        w.mat(ISTRIAN, 0.86, 0.82, 0.73)
+        w.box(ex, ey, foot - 0.09, 1.85, width / 2 + 0.90, 0.12, ang)
+        if not lod:
+            BLOCKS.append((ex, ey, math.degrees(ang), 1.9, width / 2 + 1.0, 0.4))
+            for j in range(3):   # pale steps down beside the foot
+                for side in (-1, 1):
+                    sp = WP(sgn * (half + 2.6 + j * 0.85), side * (width / 2 + 1.7), 0)
+                    w.mat(ISTRIAN, 0.82, 0.78, 0.70)
+                    w.box(sp[0], sp[1], step0 + (2 - j) * 0.24, 0.42, 0.85, 0.12 + (2 - j) * 0.12, ang)
+    if not lod:
+        DECKS.append((cx, cy, math.degrees(ang), half, width / 2, deck_z(0) - rib_depth(0) - 0.3, deck_z(0) + 1.3))
+
 # Canale Santa Chiara crossing, west entrance of P.le Roma (Bhoom 2026-12-18:
 # "this is where the bridges should be and this is what i see when i go there").
 # The generic OSM bridges here (bridge_liberta_a/z, bridge_irongate_l) were
@@ -2232,6 +2292,11 @@ def santa_chiara_bridges(w, lod):
         w.col(0.30, 0.32, 0.34, 0.5); w.cyl(px, py, santa_chiara_z(85.0), santa_chiara_z(85.0) + 5.2, 0.11, 7)
         w.beam((px, py, santa_chiara_z(85.0) + 4.95),
                (p[0] + n[0] * 1.7 * side, p[1] + n[1] * 1.7 * side, santa_chiara_z(85.0) + 4.7), 0.08, 0.08)
+    # wooden pedestrian arch beside the road bridge, lagoon side (moved here from the
+    # old 'Cannaregio crossing' 280 m north, where there is no such bridge): parallel
+    # to the road deck, ~6 m off its parapet, feet on the quays both sides
+    wooden_arch(w, lod, -1753.5, 613.0, math.radians(146.0), 17.0, width=4.6, foot=1.75,
+                crown=5.6, rib0=0.55, rib1=1.05, step0=G + 0.06)
     # Questura footbridge, slim iron deck NE of the road bridge
     fb = [(-1705, 622), (-1713, 640), (-1724, 658)]; FL = plen(fb)   # ends on quay, clear of facades (QA)
     def fb_z(s): return 1.30 + 2.10 * math.sin(math.pi * min(1.0, max(0.0, s / FL))) ** 1.1
