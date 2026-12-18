@@ -72,27 +72,27 @@ class Effects {
             val wide = 1.45f - 0.85f * tOut
             val lx = -prop
             val bx = b.x + lx * c; val by = b.y + lx * s
-            roosterAcc += dt * quality * (110f + 520f * k) * (0.5f + 0.5f * thr) * (0.65f + 0.6f * tOut)
+            roosterAcc += dt * quality * (66f + 220f * k) * (0.5f + 0.5f * thr) * (0.65f + 0.6f * tOut)
             while (roosterAcc > 1f) {
                 roosterAcc -= 1f
                 val lat = (r() - 0.5f) * (0.25f + 0.35f * k) * wide
                 // the jet leaves the lower unit backwards relative to the boat, so in the world it keeps most of the
                 // boat's speed: the arc trails 3..9 m behind the motor and falls back into the wash
-                val keep = 0.93f - 0.13f * k - 0.05f * r()
-                val vz = (1.2f + 5.0f * k) * (0.7f + 0.45f * r()) * (0.6f + 0.4f * thr) * tall
+                val keep = 0.94f - 0.06f * k - 0.03f * r()
+                val vz = (1.15f + 3.7f * k) * (0.7f + 0.45f * r()) * (0.6f + 0.4f * thr) * tall
                 val side = (r() - 0.5f) * (0.5f + 1.2f * k) * wide
                 emit(bx - s * lat, by + c * lat, b.z - 0.05f,
                     vx * keep - s * side, vy * keep + c * side, vz,
-                    0.45f + 0.5f * r() * (0.5f + k), (0.04f + r() * (0.06f + 0.08f * k)) * sizeK)
+                    0.23f + 0.32f * r() * (0.5f + k), (0.04f + r() * (0.04f + 0.05f * k)) * sizeK)
             }
             // the thick white base of the column and a veil of mist drifting off the top
-            mistAcc += dt * quality * (10f + 45f * k)
+            mistAcc += dt * quality * (4f + 12f * k)
             while (mistAcc > 1f) {
                 mistAcc -= 1f
-                val keep = 0.85f - 0.1f * k
+                val keep = 0.92f - 0.04f * k
                 emit(bx + (r() - 0.5f) * 0.4f * wide, by + (r() - 0.5f) * 0.4f * wide, b.z + 0.1f,
                     vx * keep, vy * keep, (0.8f + 3.5f * k) * (0.6f + 0.6f * r()) * (0.6f + 0.4f * tall),
-                    0.7f + r() * 0.6f, (0.32f + r() * (0.25f + 0.3f * k)) * sizeK)
+                    0.30f + r() * 0.30f, (0.26f + r() * (0.14f + 0.13f * k)) * sizeK)
             }
         }
         // landing splash
