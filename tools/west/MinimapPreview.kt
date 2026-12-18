@@ -27,7 +27,7 @@ class Renderer(val map: MapData, val stops: List<Triple<String, Float, Float>> =
     }
 
     /** Render centre (cx, cy) world metres at pxPerM into a w x h image. Same layer order as MapLayer. */
-    fun render(cx: Float, cy: Float, pxPerM: Float, w: Int, h: Int, label: String): BufferedImage {
+    fun render(cx: Float, cy: Float, pxPerM: Float, w: Int, h: Int, label: String, bare: Boolean = false): BufferedImage {
         val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
         val g = img.createGraphics()
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -161,6 +161,7 @@ class Renderer(val map: MapData, val stops: List<Triple<String, Float, Float>> =
                 }
             }
         }
+        if (bare) { g.dispose(); return img }   // map tiles for the shipped raster: no labels, no chrome
         drawLabels(g, cx, cy, pxPerM, w, h)
         // chrome: label + scale bar (screen space; no on-map attribution, credit is in Settings)
         g.setTransform(java.awt.geom.AffineTransform())

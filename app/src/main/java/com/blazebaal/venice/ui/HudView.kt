@@ -442,7 +442,7 @@ class HudView(ctx: Context) : View(ctx) {
         c.translate(cx, cy)
         // vector map around the boat: tiles are built in the background, drawn crisp at this zoom
         val halfM = across * 0.75f
-        MapLayer.prefetch(GameState.x - halfM, GameState.y - halfM, GameState.x + halfM, GameState.y + halfM, pxPerM) { postInvalidate() }
+        MapLayer.prefetch(GameState.x - halfM, GameState.y - halfM, GameState.x + halfM, GameState.y + halfM, pxPerM, pin = true) { postInvalidate() }
         MapLayer.draw(ink, GameState.x, GameState.y, pxPerM, rot, halfM)
         // live vaporetti on the minimap, clustered so chips never pile up unreadably
         if (Settings.liveVaporetti) {
