@@ -1364,15 +1364,16 @@ void main() {
     float p1 = max(600.0 * sk, 30.0);
     float spec = pow(nh, p1) * 40.0 * (p1 / 600.0) + pow(nh, max(80.0 * sk, 12.0)) * 0.6 * max(sk, 0.35);
     col += uSunCol * spec * sh * fres * 4.0;
-    // Shade the displaced faces even in overcast light. Broken foam is limited to crests.
-    float ridge = smoothstep(0.045,0.25,vField.z);
-    float hollow = smoothstep(0.035,0.35,-vField.z);
-    col *= 1.0 - 0.32*hollow;
-    col += vec3(0.045,0.10,0.105)*ridge*(0.45+0.55*sh);
-    float breaking = ridge * smoothstep(0.035,0.22,length(g));
-    float foam = clamp(vField.w*0.28 + breaking*0.68,0.0,0.85);
-    if (foam>0.005) col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*0.68,
-        foam * smoothstep(-0.65,0.55,ripple(p*0.43+uTime*0.05).x+foam*0.42));
+    // Reflections reveal the displaced faces. Foam is patchy and only builds
+    // on turbulent crests; don't paint the faces white or darken the entire trough.
+    float ridge = smoothstep(0.075,0.30,vField.z);
+    float breaking = ridge * smoothstep(0.07,0.25,length(vField.xy));
+    float foam = vField.w*0.20 + breaking*0.35;
+    if (foam>0.005) {
+        vec2 foamNoise = ripple(p*0.39 + vec2(uTime*0.040,-uTime*0.027));
+        float lace = smoothstep(-0.15,0.65,foamNoise.x*0.65 + foamNoise.y*0.35 + vField.w*0.22);
+        col = mix(col, (uSkyAmb+0.33*uSunCol*sh)*0.63, foam*lace);
+    }
     o = vec4(fog(col, vW), 1.0);
 }
 """
@@ -2088,9 +2089,10 @@ void main() {
     vec3 h = normalize(uSunDir + v);
     float sp = pow(max(dot(n, h), 0.0), 180.0) * 2.5 + pow(max(dot(n, h), 0.0), 30.0) * 0.08;
     col += uSunCol * sp * max(uSunDir.z, 0.0);
-    col *= 1.0 - 0.30*smoothstep(0.035,0.35,-vField.z);
-    float foam = vField.w*0.24 + smoothstep(0.055,0.26,vField.z)*0.56;
-    col = mix(col,light*0.72,foam*smoothstep(-0.4,0.24,r2.x+foam*0.23));
+    float breaking = smoothstep(0.075,0.30,vField.z) * smoothstep(0.07,0.25,length(vField.xy));
+    float foam = vField.w*0.20 + breaking*0.35;
+    float lace = smoothstep(-0.09,0.32,r2.x*0.70 + r2.y*0.30 + vField.w*0.11);
+    col = mix(col,light*0.66,foam*lace);
     o = vec4(fogLow(col, vW), 1.0);
 }
 """

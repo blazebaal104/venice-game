@@ -113,7 +113,7 @@ private fun Suite.define() {
         "$people passengers across eight shifts"
     }
 
-    test("propeller hollow, shoulders and GPU displacement at 136 km/h") {
+    test("shallow propeller dip, separate wave fronts and GPU displacement at 136 km/h") {
         val w = WakeWaves
         w.clear()
         val speed = 136f / 3.6f
@@ -125,7 +125,9 @@ private fun Suite.define() {
         val pit = w.sample(-1f,0f)
         val left = w.sample(-1f,1.75f)
         val right = w.sample(-1f,-1.75f)
-        check(pit < -0.25f && left > 0.18f && right > 0.18f) { "stern $pit, shoulders $left $right" }
+        check(pit in -0.26f..-0.09f && left > 0.05f && right > 0.05f) { "stern $pit, shoulders $left $right" }
+        val tail = (3..15).map { w.sample(-it.toFloat(),0f) }
+        check(tail.min() > -0.27f) { "trench behind the boat: $tail" }
         val data = java.nio.ByteBuffer.allocate(w.N*w.N*2)
         w.pack(data)
         var gpu = 0f
@@ -140,7 +142,7 @@ private fun Suite.define() {
             high=max(high,w.sample(0f,10f))
             low=min(low,w.sample(0f,10f))
         }
-        check(high>0.065f && low < -0.05f) { "front failed to propagate $low $high" }
+        check(high>0.055f && low < -0.03f && high-low > 0.09f) { "front failed to propagate $low $high" }
         w.clear()
         "propeller $pit m, shoulder $left m, crossing $low to $high m"
     }
@@ -162,7 +164,7 @@ private fun Suite.define() {
         val slow = crossing(8f,1f)
         val quick = crossing(24f,1f)
         val canal = crossing(24f,0.045f)
-        check(quick > 0.09f && quick > slow*2f && canal < quick*0.1f) { "wake peaks $quick $slow $canal" }
+        check(quick > 0.08f && quick > slow*1.6f && canal < quick*0.13f) { "wake peaks $quick $slow $canal" }
         w.clear()
         for (i in 0..30) {
             w.begin(0f,0f)
@@ -180,13 +182,31 @@ private fun Suite.define() {
             crest = max(crest,w.sample(-8f,9f))
             trough = min(trough,w.sample(-8f,9f))
         }
-        check(crest>0.04f && trough < -0.04f) { "wave stopped at berth: $crest $trough" }
+        check(crest>0.04f && trough < -0.015f && crest-trough > 0.06f) { "wave stopped at berth: $crest $trough" }
         check(abs(w.sample(-1f,0f))<0.005f) { "berth keeps emitting" }
         w.clear(); w.begin(0f,0f)
         w.emit(3,-30f,0f,20f); w.step(); w.emit(3,30f,0f,20f); w.step()
         check(w.sample(30f,0f)==0f && w.sample(0f,0f)==0f) { "teleport generated a wake" }
         w.clear()
         "lagoon peaks $slow / $quick m, sheltered $canal m"
+    }
+
+    test("normal-trim prop spray stays short and clears after throttle lift") {
+        val boat = Boat(0f,0f,0f).apply { surge = Boat.TOP_SPEED }
+        val fx = Effects()
+        val dt = 1f/60f
+        var peak = 0
+        repeat(120) {
+            boat.time += dt
+            boat.x += boat.surge*dt
+            fx.update(dt,boat,1f)
+            peak = max(peak,fx.count)
+        }
+        check(peak in 10..110) { "normal-trim spray count $peak" }
+        boat.surge = 0f
+        repeat(150) { fx.update(dt,boat,0f) }
+        check(fx.count == 0) { "stale spray after stopping: ${fx.count}" }
+        "$peak particles at top speed"
     }
 
     test("wake joins, resets and crowded canals in both modes") {

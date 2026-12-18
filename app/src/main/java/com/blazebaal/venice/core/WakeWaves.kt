@@ -102,45 +102,60 @@ object WakeWaves {
         val moving = min(1f,d/(v*STEP))
         val strength = src.openness * gain * moving
         stern((x-ox)/CELL-0.5f,(y-oy)/CELL-0.5f,dx/d,dy/d,power,strength)
-        val beat = 1f + 0.18f*sin(revision*0.39f + (id%37)) + 0.09f*sin(revision*0.71f)
+        // Vary the strength of the travelling packets, not the height of the stern dip.
+        // Overlapping groups propagate away instead of feeding a uniform pair of crests.
+        val phase = revision*0.24f + id%37
+        val beat = 1f + 0.33f*sin(phase) + 0.13f*sin(phase*1.73f + 1.4f)
         val energy = beat * 1.33f * power * src.openness * gain * min(d, v*STEP*1.5f) / steps
         for (j in 0 until steps) {
             val f = (j+0.5f)/steps
-            pulse((x-f*dx-ox)/CELL-0.5f, (y-f*dy-oy)/CELL-0.5f, energy, power)
+            pulse((x-f*dx-ox)/CELL-0.5f, (y-f*dy-oy)/CELL-0.5f, energy, power, dx/d, dy/d)
         }
     }
 
     private fun stern(x: Float,y: Float,c: Float,s: Float,power: Float,strength: Float) {
-        val depth = min(0.40f,0.35f*power)*strength
-        val length = 1.4f+power*1.25f
+        // This is the short, forced dip at the prop only. The wave solver below
+        // carries the rest of the wake; don't extend the forced dip into a trench.
+        val depth = min(0.17f,0.15f*power)*strength
+        val length = 1.05f+power*0.30f
         for (j in max(1,y.toInt()-11)..min(N-2,y.toInt()+11))
             for (i in max(1,x.toInt()-11)..min(N-2,x.toInt()+11)) {
                 val k=j*N+i
                 if (land[k].toInt()!=0) continue
                 val aft=((x-i)*c+(y-j)*s)*CELL
-                val a=(aft-0.85f)/length
+                val a=(aft-0.9f)/length
                 if (abs(a)>=1f) continue
                 val side=abs((x-i)*s-(y-j)*c)*CELL
-                val r=side/(0.86f+0.20f*power+0.18f*max(0f,aft))
+                val r=side/(1.05f+0.17f*power+0.09f*max(0f,aft))
                 if (r>=2.6f) continue
                 val core=max(0f,1f-r*r)
                 val u=(r-1.42f)*1.13f
                 val lip=max(0f,1f-u*u)
                 val taper=1f-a*a
-                pressure[k]+=3.1f*depth*taper*taper*(0.56f*lip*lip-core*core)
+                pressure[k]+=2.8f*depth*taper*taper*(0.31f*lip*lip-core*core)
             }
     }
 
-    private fun pulse(x: Float, y: Float, energy: Float, power: Float) {
+    private fun pulse(x: Float, y: Float, energy: Float, power: Float, c: Float, s: Float) {
         // Compact zero-integral pressure impulse: a depression surrounded by displaced water.
         val radius = 3.6f + power*1.5f
+        val invR2 = 1f/(radius*radius)
+        val planing = ((power-0.75f)/0.59f).coerceIn(0f,1f)
+        val impulse = energy*(0.24f-0.085f*power)
         for (j in max(1,y.toInt()-6)..min(N-2,y.toInt()+6)) {
             for (i in max(1,x.toInt()-6)..min(N-2,x.toInt()+6)) {
                 val k = j*N+i
-                val q = ((x-i)*(x-i)+(y-j)*(y-j))/(radius*radius)
+                val dx = x-i; val dy = y-j
+                val q = (dx*dx+dy*dy)*invR2
                 if (q >= 1f || land[k].toInt()!=0) continue
                 val t = 1f-q
-                velocity[k] += energy*(0.24f-0.085f*power)*t*t*(4f*q-1f)
+                // On the plane the free waves come mainly off the sides of
+                // the narrow churn. A radial depression at every sample digs
+                // a continuous ditch at speed. Both kernels integrate to zero.
+                val side = dx*s-dy*c
+                val radial = 4f*q-1f
+                val shoulders = 7.5f*side*side*invR2*(2.5f*q-1f)
+                velocity[k] += impulse*t*t*(radial + planing*(shoulders-radial))
                 wash[k] = min(1f, wash[k]+0.32f*energy*t*t*t*t)
             }
         }
@@ -157,8 +172,15 @@ object WakeWaves {
             velocity[i] = (velocity[i]+0.1296f*lap)*decay[i]
         }
         for (i in h.indices) {
-            h[i] = ((h[i]+velocity[i])*decay[i]).coerceIn(-0.65f,0.65f)
-
+            val next = (h[i]+velocity[i])*decay[i]
+            val excess = max(0f,abs(next)-0.13f)
+            if (excess > 0f) {
+                // Steep wakes break and lose energy. Soft dissipation prevents
+                // repeated forcing from carving a flat, clipped channel.
+                val spill = (excess*3.1f).coerceAtMost(0.82f)
+                h[i] = (next-sign(next)*excess*spill).coerceIn(-0.65f,0.65f)
+                velocity[i] *= 1f-0.30f*spill
+            } else h[i] = next
             pressure[i] *= 0.26f
             wash[i] *= 0.92f*decay[i]
         }
