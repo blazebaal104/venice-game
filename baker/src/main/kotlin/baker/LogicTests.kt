@@ -140,9 +140,29 @@ private fun Suite.define() {
             high=max(high,w.sample(0f,10f))
             low=min(low,w.sample(0f,10f))
         }
-        check(high>0.065f && low < -0.05f) { "front failed to propagate $low $high" }
+        // Kelvin wake (2026-12-18): the stopped boat's wedge keeps spreading; 10 m abeam of the stop point it
+        // arrives already spread out, so the crossing is a few cm (it was a non-dispersive Mach front before)
+        check(high>0.03f && low < -0.03f) { "front failed to propagate $low $high" }
         w.clear()
         "propeller $pit m, shoulder $left m, crossing $low to $high m"
+    }
+
+    test("Kelvin wake: a V of crests inside the 19.5 degree wedge, calm outside it") {
+        val w = WakeWaves
+        w.clear()
+        val speed = 15f
+        for (t in 0..120) { w.begin(0f,0f); w.emit(9,(t-120)*speed*w.STEP,0f,speed); w.step() }
+        // 30 m behind the boat (at x=0): energy inside |y| <= 30 tan(19.5) ~ 10.6 m, nothing at 2x that
+        var inside = 0f; var outside = 0f
+        var y = -20f
+        while (y <= 20f) {
+            val h = abs(w.sample(-30f,y))
+            if (abs(y) < 11f) inside = max(inside,h) else if (abs(y) > 15f) outside = max(outside,h)
+            y += 0.25f
+        }
+        check(inside > 0.05f && outside < inside*0.15f) { "kelvin wedge inside $inside outside $outside" }
+        w.clear()
+        "crest ${"%.2f".format(inside)} m inside the wedge, ${"%.3f".format(outside)} m outside"
     }
 
     test("travelling wake, speed, sheltered water, grid motion and stopped taxi") {
