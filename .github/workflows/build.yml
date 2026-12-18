@@ -117,6 +117,7 @@ jobs:
     concurrency: { group: publish-latest, cancel-in-progress: false }
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -125,6 +126,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # only the CURRENT main is ever released: a build of an older commit (main moved on while
+          # it compiled) must not overwrite the update players get - the newer commit's build will
+          tip=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$tip" != "${{ github.sha }}" ]; then
+            echo "::warning::main is now at $tip, this build is ${{ github.sha }}: not publishing (release main's tip instead)"
+            exit 0
+          fi
+          # work still sitting in open pull requests is NOT in this update: say so loudly
+          open=$(gh pr list --state open --json number,title,headRefName --jq '.[] | "#\(.number) \(.headRefName): \(.title)"' || true)
+          if [ -n "$open" ]; then
+            echo "::warning::Open pull requests NOT included in this release (merge them into main first):"
+            echo "$open" | while read -r l; do echo "::warning::$l"; done
+            { echo "### Not in this release (open PRs)"; echo "$open" | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
           live=$(gh release view latest --json name -q .name 2>/dev/null | grep -oE 'build [0-9]+' | tr -dc 0-9 || true)
           if [ -n "$live" ] && [ "$live" -gt "${{ github.run_number }}" ]; then echo "build $live is already out"; exit 0; fi
           cp GTACTV.apk Venezia.apk
