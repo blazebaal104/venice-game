@@ -21,10 +21,16 @@ internal class OfflineMapTiles(private val map: MapData) {
     }
     val bounds = Bounds(map.minX, -(map.minY + map.tilesY * TILE_SIZE), map.minX + map.tilesX * TILE_SIZE, -map.minY)
     val cache = MapTileCache<Key, Bitmap>(32 * 1024 * 1024, ::bitmapBytes)
+    @Volatile private var wanted = emptySet<Key>()
     private val work = LatestMapWork(2, "offline-map", cache::contains) { key ->
-        cache.put(key, render(key)); true
+        val image = render(key)
+        if (image != null) { cache.put(key, image); true } else false
     }
-    fun request(keys: List<Key>, done: () -> Unit) = work.request(keys.filter { it.bounds().intersects(bounds) }, done)
+    fun request(keys: List<Key>, done: () -> Unit) {
+        val visible = keys.filter { it.bounds().intersects(bounds) }
+        wanted = visible.toSet()
+        work.request(visible, done)
+    }
 
     // World geometry is bucketed in 256 m cells. The index is immutable once published.
     private class Index<T : Any>(private val items: List<T>, private val box: (T) -> Bounds) {
@@ -130,6 +136,7 @@ internal class OfflineMapTiles(private val map: MapData) {
             b.kind == 3 -> MapPalette.ROOF_PUBLIC
             b.kind == 4 -> MapPalette.ROOF_SHED
             b.kind == 5 -> MapPalette.ROOF_PONTOON
+            b.kind == 6 -> MapPalette.ROOF_TOWER
             else -> MapPalette.ROOFS[Math.floorMod(b.seed,MapPalette.ROOFS.size)]
         }
         return Roof(p,extent(xy),mutedRoof(color))
@@ -172,7 +179,8 @@ internal class OfflineMapTiles(private val map: MapData) {
         for (ty in y0..y1) for (tx in x0..x1) baseTile(tx,ty)?.let { yield(it) }
     }
 
-    private fun render(key: Key): Bitmap {
+    private fun render(key: Key): Bitmap? {
+        if (key !in wanted) return null
         val b=key.bounds(); val scale=MapTiles.PIXELS/key.span
         val view=b.expand(PAD/scale+0.5f)
         val image=Bitmap.createBitmap(N,N,Bitmap.Config.RGB_565)
@@ -200,6 +208,9 @@ internal class OfflineMapTiles(private val map: MapData) {
         // byte-bounded cache instead of retaining a city's worth of masks and paths at once.
         if (scale < 0.15f) {
             for (g in bases(view,0)) {
+                // A zoomed-out tile can span hundreds of world cells. Yield obsolete work
+                // before it blocks both workers when the player returns to driving.
+                if (key !in wanted) return null
                 ground(listOf(g),false)
                 if (scale>=0.045f) {
                     val sv=c.save(); val bb=cellBounds(g.t)
@@ -212,6 +223,7 @@ internal class OfflineMapTiles(private val map: MapData) {
             }
         }
         val tiles=if (scale>=0.15f) bases(view,1).toList() else emptyList()
+        if (key !in wanted) return null
         ground(tiles,false)
         val geo=geometry
         val areas=geo.areas.query(view)

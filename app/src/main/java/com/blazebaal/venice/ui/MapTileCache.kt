@@ -52,7 +52,7 @@ internal class LatestMapWork<K>(workers: Int, name: String, private val cached: 
                 } finally {
                     val callback = synchronized(lock) {
                         running.remove(key)
-                        if (!ok) {
+                        if (!ok && key in wanted) {
                             failed[key] = android.os.SystemClock.elapsedRealtime() + 15_000L
                             while (failed.size > 256) failed.remove(failed.keys.first())
                         } else failed.remove(key)
