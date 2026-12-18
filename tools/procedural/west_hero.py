@@ -603,6 +603,13 @@ def shelter(w, x, y, rot, z=G, length=9.0):
     # panel line, a lit ad panel at one end and a warm light strip under the
     # canopy, so it reads as a bus shelter from a boat after dark.
     c, s = math.cos(rot), math.sin(rot)
+    # 2026-12-18 (Bhoom, twice: 'the bus stop is floating'): shelters were placed by their centre
+    # only and hung off the quay edge over the water. Whole footprint on land or no shelter.
+    if z <= G + 0.5:
+        for fx in (-length / 2 - 0.3, 0.0, length / 2 + 0.3):
+            for fy in (-1.15, 1.15):
+                qx, qy = x + fx * c - fy * s, y + fx * s + fy * c
+                if VMAP.solid(qx, qy) < 0.6: return
     bx, by = x + s * 0.8, y - c * 0.8          # back panel line
     # plinth the whole shelter stands on (grounded, not floating over the quay)
     # 2026-12-18 (Bhoom: 'bus station floating'): plinth sunk 0.9 m so it meets the pavement
@@ -2383,10 +2390,15 @@ def santa_chiara_bridges(w, lod):
     w.deck(line, 19.0, 0, 0.9, zfn=santa_chiara_z, side_mat=w.brick, step=7.0)
     # brick spandrel + parapet walls both faces, arch opening over the water,
     # pale archivolt + string course so the arch reads from a boat in rain
-    nseg = 24 if lod else 48
+    # 2026-12-18 (Bhoom: 'weird gaps, it should be all one'): the brick side walls run the whole
+    # length of the bridge, down into the ground/water, so the deck never shows a gap under it;
+    # only the canal opening (s 70..100) is arched
+    def wall_bot(s): return arch_z(s) if 70.0 < s < 100.0 else -0.8
+    nseg = 36 if lod else 72
     for k in range(nseg):
-        sa, sb = 42.0 + 86.0 * k / nseg, 42.0 + 86.0 * (k + 1) / nseg   # spandrel only near canal; approaches land flush
-        za, zb = arch_z(sa), arch_z(sb)
+        sa, sb = L * k / nseg, L * (k + 1) / nseg
+        za, zb = wall_bot(sa), wall_bot(sb)
+        opening = 70.0 <= sa and sb <= 100.0
         ta, tb = santa_chiara_z(sa) + 0.85, santa_chiara_z(sb) + 0.85
         for side in (-1, 1):
             oo, oi = 9.5 * side, 9.0 * side
@@ -2403,6 +2415,14 @@ def santa_chiara_bridges(w, lod):
             if side > 0: w.quad(ot1, ot0, it0, it1)
             else: w.quad(ot0, ot1, it1, it0)
             ro = 9.78 * side                               # archivolt ring, proud of face
+            if not opening:
+                ca, cb = santa_chiara_z(sa) + 0.34, santa_chiara_z(sb) + 0.34
+                w.mat(ISTRIAN, 0.95, 0.91, 0.82)           # string course continues along the whole bridge
+                cb0, cb1 = pt(sa, ro, ca), pt(sb, ro, cb); ct0, ct1 = pt(sa, ro, ca + 0.28), pt(sb, ro, cb + 0.28)
+                if side > 0: w.quad(cb1, cb0, ct0, ct1)
+                else: w.quad(cb0, cb1, ct1, ct0)
+                w.steel(); w.beam(pt(sa, 9.25 * side, ta + 0.42), pt(sb, 9.25 * side, tb + 0.42), 0.07, 0.07)
+                continue
             rb0, rb1 = pt(sa, ro, za), pt(sb, ro, zb)
             rt0, rt1 = pt(sa, ro, za + 1.05), pt(sb, ro, zb + 1.05)
             w.mat(BRICK0, 0.88, 0.52, 0.40) if k % 2 == 0 else w.mat(BRICK0, 0.72, 0.40, 0.31)
@@ -2425,6 +2445,7 @@ def santa_chiara_bridges(w, lod):
             if not lod:
                 w.steel_dark()
                 w.cyl(pt(sa, 9.25 * side, ta)[0], pt(sa, 9.25 * side, ta)[1], ta, ta + 0.45, 0.045, 5)
+        if not opening: continue
         # barrel vault soffit across the full width
         w.mat(BRICK0, 0.44, 0.40, 0.37)
         across = 3 if lod else 5
@@ -2471,8 +2492,10 @@ def santa_chiara_bridges(w, lod):
     # (The copy SW of the road bridge, whose foot stuck out under the brick arch, is gone.)
     ang = math.radians(132.0); ux, uy = math.cos(ang), math.sin(ang); vx, vy = -uy, ux
     c0 = (-1714.5, 640.0)
-    half = 12.5; width = 3.6; foot = 1.6
-    acx, acy = c0[0] - ux * 1.5, c0[1] - uy * 1.5
+    # SW foot on the fondamenta at -14 m, NE foot on a brick landing block that stands out from the
+    # building facade (facade at +12 m from c0; the deck used to run into the wall)
+    half = 11.25; width = 3.6; foot = 1.6
+    acx, acy = c0[0] - ux * 2.75, c0[1] - uy * 2.75
     wooden_arch(w, lod, acx, acy, ang, half, width=width, foot=foot, crown=5.4,
                 rib0=0.5, rib1=0.95, feet=False)
     def AP(d, off, z=0.0): return (acx + ux * d + vx * off, acy + uy * d + vy * off, z)
@@ -2483,25 +2506,25 @@ def santa_chiara_bridges(w, lod):
     for j in range(3):
         q = AP(-half - 2.0 - j * 0.45, 0)
         w.mat(ISTRIAN, 0.82, 0.78, 0.70); w.box(q[0], q[1], (G + foot - 0.12 * (j + 1)) / 2 - 0.2, 0.23, width / 2 + 0.2, (foot - 0.12 * (j + 1) - G) / 2 + 0.2, ang)
-    # NE end: timber landing on piles against the building, side rails + gate
-    lz = foot - 0.04
-    q = AP(half + 0.9, 0)
-    w.mat(PLANKS, 0.42, 0.33, 0.24); w.box(q[0], q[1], lz - 0.08, 1.1, width / 2 + 0.9, 0.08, ang)
-    w.col(0.20, 0.15, 0.10, 0.1); w.box(q[0], q[1], lz - 0.32, 1.1, width / 2 + 0.9, 0.16, ang)
-    for dd in (-0.8, 0.8):
-        for off in (-(width / 2 + 0.7), 0.0, width / 2 + 0.7):
-            pp = AP(half + 0.9 + dd, off)
-            w.col(0.16, 0.12, 0.09, 0.1); w.cyl(pp[0], pp[1], -1.6, lz - 0.2, 0.17, 6)
-    for side in (-1, 1):
-        a0 = AP(half, (width / 2 + 0.85) * side, lz); a1 = AP(half + 1.9, (width / 2 + 0.85) * side, lz)
-        w.col(0.30, 0.32, 0.34, 0.5)
-        for h in (0.5, 1.05): w.beam((a0[0], a0[1], lz + h), (a1[0], a1[1], lz + h), 0.06, 0.06)
-        for pp in (a0, a1): w.cyl(pp[0], pp[1], lz, lz + 1.1, 0.05, 5)
+    # NE end (Street View): a small brick landing block in front of the building, white Istrian cap,
+    # steel railing round its canal sides with a gate; the arch lands on it, the door is behind it
+    lz = foot - 0.02
+    d0, d1 = half - 0.3, half + 3.35          # block from just under the foot to the facade (c0 +11.9)
+    q = AP((d0 + d1) / 2, 0)
+    bw = width / 2 + 0.9
+    w.mat(BRICK0, 0.80, 0.46, 0.36); w.box(q[0], q[1], (lz - 0.12 - 1.2) / 2, (d1 - d0) / 2, bw, (lz - 0.12 + 1.2) / 2, ang)
+    w.col(0.10, 0.13, 0.10, 0.1); w.box(q[0], q[1], 0.0, (d1 - d0) / 2 + 0.04, bw + 0.04, 0.4, ang)      # algae line
+    w.mat(ISTRIAN, 0.92, 0.90, 0.84); w.box(q[0], q[1], lz - 0.06, (d1 - d0) / 2 + 0.12, bw + 0.12, 0.08, ang)
+    for side in (-1, 1):                      # side railings along the block, gate on the downstream side
+        a0 = AP(d0 + 0.6, bw * side, lz); a1 = AP(d1 - 0.1, bw * side, lz)
+        w.col(0.86, 0.86, 0.84, 0.4)
+        for h in (0.5, 1.05): w.beam((a0[0], a0[1], lz + h), (a1[0], a1[1], lz + h), 0.05, 0.05)
+        for pp in (a0, a1): w.cyl(pp[0], pp[1], lz, lz + 1.1, 0.045, 5)
+        if not lod and side > 0:
+            g = AP((d0 + d1) / 2 + 0.3, bw * side, lz)
+            w.col(0.26, 0.28, 0.30, 0.5); w.box(g[0], g[1], lz + 0.55, 0.7, 0.03, 0.5, ang)
     if not lod:
-        g0 = AP(half + 1.85, 0)
-        w.col(0.26, 0.28, 0.30, 0.5); w.box(g0[0], g0[1], lz + 0.55, 0.04, width / 2, 0.5, ang)   # gate
-        q = AP(half + 0.9, 0)
-        BLOCKS.append((q[0], q[1], math.degrees(ang), 1.2, width / 2 + 1.0, 0.0))
+        BLOCKS.append((q[0], q[1], math.degrees(ang), (d1 - d0) / 2 + 0.1, bw + 0.1, 0.0))
     # bricole at both feet (three tied piles, pale bands) - with collision this time
     for d in (-half + 1.2, half - 1.0):
         for side in (-1, 1):
