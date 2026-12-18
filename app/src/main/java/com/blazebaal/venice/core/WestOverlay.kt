@@ -25,6 +25,7 @@ import kotlin.math.*
 object WestOverlay {
     // ground classes (cls mask values; 0 water, 1 paving, 2 green, 3 sand are the converter's)
     const val CLS_ASPHALT = 4; const val CLS_CONCRETE = 5; const val CLS_BALLAST = 6; const val CLS_PARKING = 7
+    const val CLS_FONDAMENTA = 8   // pale masegni quay paving (Questura apron; build273 slab fix)
     // building classes
     const val B_HISTORIC = 0; const val B_WAREHOUSE = 1; const val B_TERMINAL = 2
     const val B_SLAB = 3; const val B_DECK = 4; const val B_STATION = 5
@@ -298,6 +299,20 @@ object WestOverlay {
                 val dx = x - r[0]; val dy = y - r[1]
                 if (abs(dx * ca + dy * sa) <= r[3] && abs(-dx * sa + dy * ca) <= r[4]) cls[k] = r[5].toInt().toByte()
             }
+        }
+        // build273 round2: the WHOLE visible Questura fondamenta slab (south apron to the
+        // Scomenzera pontoons, east water edge x~-1672@y680 to x~-1692@y720, narrow north
+        // strip) is pale masegni quay paving, not road asphalt/concrete. East edge overshoots
+        // into water on purpose: only hard-land cells are painted, so the waterline stays exact.
+        // West edge stays east of the tram diagonal / Questura face. Wins over OSM polys+rects.
+        val fond = floatArrayOf(-1630f,610f, -1640f,645f, -1660f,672f, -1668f,700f, -1682f,732f,
+                                -1702f,768f, -1728f,802f, -1760f,802f, -1735f,760f, -1715f,718f,
+                                -1725f,685f, -1745f,655f, -1735f,620f, -1680f,600f)
+        for (j in 0 until MASK_N) for (i in 0 until MASK_N) {
+            val k = cell(i, j)
+            if (cls[k].toInt() == 3 || (hard[k].toInt() and 0xff) < 100) continue
+            val x = t.ox + i - 0.5f; val y = t.oy + j - 0.5f
+            if (inPoly(fond, x, y)) cls[k] = CLS_FONDAMENTA.toByte()
         }
     }
 

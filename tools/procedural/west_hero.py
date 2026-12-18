@@ -565,7 +565,7 @@ def crane(w, x, y, rot, z=G, colour=(0.19, 0.10, 0.055)):  # round5: darker/thin
 def mast(w, x, y, z=G, h=18.0, arms=4):
     w.steel_dark(); w.cyl(x, y, z, z + h, 0.16, 8)
     w.box(x, y, z + h, 1.6, 0.18, 0.18, 0.4)
-    w.col(0.62, 0.60, 0.50, 0.5)
+    w.col(0.9, 0.85, 0.6, 0.6)   # bulb glass: glows at night (exact shader encoding)
     for k in range(arms):
         dx = -1.35 + k * (2.7 / max(1, arms - 1))
         w.box(x + dx * math.cos(0.4), y + dx * math.sin(0.4), z + h - 0.22, 0.34, 0.22, 0.10, 0.4)
@@ -574,7 +574,7 @@ def lamp_post(w, x, y, rot, z=G, h=7.5):
     w.steel_dark(); w.cyl(x, y, z, z + h, 0.09, 6)
     ax, ay = x + math.cos(rot) * 1.6, y + math.sin(rot) * 1.6
     w.beam((x, y, z + h), (ax, ay, z + h + 0.25), 0.09, 0.09)
-    w.col(0.62, 0.60, 0.50, 0.5); w.box(ax, ay, z + h + 0.18, 0.42, 0.16, 0.08, rot)
+    w.col(0.9, 0.85, 0.6, 0.6); w.box(ax, ay, z + h + 0.18, 0.42, 0.16, 0.08, rot)   # bulb glass
 
 def fence(w, pts, z=G, h=2.2):
     """port fence; segments over water / inside buildings are dropped (QA: fence crossing the basin)"""
@@ -1203,7 +1203,7 @@ def cannaregio_bridges(w, lod):
     bridge_z so the crown clears boats. Canal centre at the road is
     s~53, world (-1854, 915); wooden bridge centre (-1792, 872)."""
     sa, sb = 20.0, 86.0   # round 3: spandrel run cut to 66 m so the opening dominates the face
-    BRICK_FACE = (0.68, 0.35, 0.27)   # deep red-brown, lifted so texture survives at 100 m
+    BRICK_FACE = (0.82, 0.46, 0.36)   # build273: lifted again -- in rain/fog at 200 m+ the face vanished   # deep red-brown, lifted so texture survives at 100 m
     def arch_z(s):
         # arch opening proper is s 38..68 (30 m, crown ~7.6 m); outside it the
         # spandrel wall runs solid to the waterline as embankment. Exponent < 1
@@ -1244,8 +1244,8 @@ def cannaregio_bridges(w, lod):
             rt0, rt1 = pt(s_a, ro, za + 1.15), pt(s_b, ro, zb + 1.15)
             # voussoir ring (round 4, QA3 tan checker): subtle alternating
             # brick tones only, narrow wedges -- radial joints, not checkerboard
-            if k % 2 == 0: w.mat(BRICK0, 0.74, 0.42, 0.33)
-            else: w.mat(BRICK0, 0.60, 0.33, 0.26)
+            if k % 2 == 0: w.mat(BRICK0, 0.88, 0.52, 0.40)
+            else: w.mat(BRICK0, 0.72, 0.40, 0.31)
             if side > 0:
                 w.quad(rb1, rb0, rt0, rt1); w.quad(rb0, rb1, ob1, ob0)
             else:
@@ -1253,7 +1253,7 @@ def cannaregio_bridges(w, lod):
             # thin pale stone line crowning the ring: the arch curve keeps
             # contrast at boat distance on both faces (QA3 west face flat)
             lt0, lt1 = pt(s_a, ro, za + 1.34), pt(s_b, ro, zb + 1.34)
-            w.mat(BRICK0, 0.80, 0.50, 0.40)   # round5: brick-tone crown line, not white (QA4 over-striped)
+            w.mat(ISTRIAN, 0.92, 0.88, 0.78)   # build273: pale stone crown line restored -- arch curve must read in rain at 250 m
             if side > 0: w.quad(rt1, rt0, lt0, lt1)
             else: w.quad(rt0, rt1, lt1, lt0)
             # dark mortar bands across the spandrel (clipped above the arch
@@ -1268,7 +1268,7 @@ def cannaregio_bridges(w, lod):
             ca, cb = bridge_z(s_a) + 0.38, bridge_z(s_b) + 0.38   # in parapet band, continuous over arch like ref
             cb0, cb1 = pt(s_a, ro, ca), pt(s_b, ro, cb)
             ct0, ct1 = pt(s_a, ro, ca + 0.30), pt(s_b, ro, cb + 0.30)
-            w.mat(ISTRIAN, 0.82, 0.78, 0.70)   # the ONE string course, like the ref
+            w.mat(ISTRIAN, 0.95, 0.91, 0.82)   # the ONE string course, like the ref; build273 brighter for rain/fog
             if side > 0: w.quad(cb1, cb0, ct0, ct1)
             else: w.quad(cb0, cb1, ct1, ct0)
             # round5: second springing string course REMOVED (ref has one)
@@ -1309,7 +1309,7 @@ def cannaregio_bridges(w, lod):
         w.mat(BRICK0, 0.42, 0.28, 0.23); w.quad(ob0, ob1, ib1, ib0)
         # pale archivolt line on the cycleway (west) face too: this wall is
         # what a boat sees from the west, and it was a flat maroon band (QA3)
-        w.mat(BRICK0, 0.80, 0.50, 0.40)   # brick-tone crown line (was white)
+        w.mat(ISTRIAN, 0.92, 0.88, 0.78)   # build273: pale crown line, cycleway face too
         w.quad(pt(s_b, 15.02, zb + 1.02), pt(s_a, 15.02, za + 1.02),
                pt(s_a, 15.02, za + 1.26), pt(s_b, 15.02, zb + 1.26))
         w.mat(BRICK0, 0.66, 0.38, 0.30) if k % 2 == 0 else w.mat(BRICK0, 0.56, 0.31, 0.25)
@@ -1384,13 +1384,20 @@ def cannaregio_bridges(w, lod):
             BLOCKS.append((cx, cy, math.degrees(rot), half_along + 0.35, proud + 0.35, 0.4))
     # warm lamp glow strip under the arch soffit edges (night/distance read;
     # bulb encoding col(0.9,0.85,0.6,gloss=0.6) glows via uLamp in the shader)
-    if not lod:
-        for side in (-1, 1):
-            for k in range(14):
-                s_a = 40.0 + 26.0 * k / 14; s_b = 40.0 + 26.0 * (k + 1) / 14
-                w.col(0.9, 0.85, 0.6, 0.6)
-                w.beam(pt(s_a, 8.30 * side, arch_z(s_a) - 0.12),
-                       pt(s_b, 8.30 * side, arch_z(s_b) - 0.12), 0.10, 0.10)
+    for side in (-1, 1):   # build273: both LODs (was detailed-only; Semplice/rain had no arch light)
+        for k in range(14):
+            s_a = 40.0 + 26.0 * k / 14; s_b = 40.0 + 26.0 * (k + 1) / 14
+            w.col(0.9, 0.85, 0.6, 0.6)  # exact bulb encoding (shader test is exact)
+            w.beam(pt(s_a, 8.30 * side, arch_z(s_a) - 0.12),
+                   pt(s_b, 8.30 * side, arch_z(s_b) - 0.12), 0.16, 0.16)
+    # arch crown glow line on both spandrel faces (night: brick arch reads
+    # above/behind the wooden bridge from the east approach; bulb encoding)
+    for side in (-1, 1):
+        ro = (8.30 + 0.55) * side
+        for k in range(14):
+            s_a = 40.0 + 26.0 * k / 14; s_b = 40.0 + 26.0 * (k + 1) / 14
+            w.col(0.9, 0.85, 0.6, 0.6)
+            w.beam(pt(s_a, ro, arch_z(s_a) + 1.48), pt(s_b, ro, arch_z(s_b) + 1.48), 0.14, 0.14)
     # tram track on the east side (-n) over the arch and on north, reserved
     # concrete slab, twin rails, catenary poles + wire (Street View 42afa6cf)
     tram_pts = subline(ROAD, 0, 150)
@@ -1417,7 +1424,7 @@ def cannaregio_bridges(w, lod):
             w.col(0.05, 0.14, 0.09, 0.3); w.cyl(lx, ly, z, z + 4.6, 0.09, 7)
             tip = (lx - n[0] * 1.5 * side, ly - n[1] * 1.5 * side, z + 4.85)
             w.beam((lx, ly, z + 4.6), tip, 0.07, 0.07)
-            w.col(0.62, 0.60, 0.50, 0.5); w.box(tip[0], tip[1], tip[2] - 0.12, 0.34, 0.20, 0.12,
+            w.col(0.9, 0.85, 0.6, 0.6); w.box(tip[0], tip[1], tip[2] - 0.12, 0.42, 0.24, 0.14,   # bulb glass, enlarged
                                                math.atan2(t[1], t[0]))
     # ---- dark wooden pedestrian arch, east of the road bridge along the canal
     # Round 4 radical shortening (QA3 P1: total span ~10x crown, long shallow
@@ -1448,7 +1455,7 @@ def cannaregio_bridges(w, lod):
         z0, z1 = deck_z(d0), deck_z(d1)
         # stepped timber deck: tread boxes + pale nosing on each step edge
         if not lod:
-            w.mat(PLANKS, 0.19, 0.14, 0.10)  # dark timber treads (round5, was tan)
+            w.mat(PLANKS, 0.34, 0.26, 0.19)  # build273: lifted treads -- near-black in rain (round5 too dark)
             mid = (d0 + d1) / 2
             w.box(cx + ux * mid, cy + uy * mid, max(z0, z1) - 0.10,
                   (d1 - d0) / 2 + 0.06, width / 2, 0.10, ang)
@@ -1458,7 +1465,7 @@ def cannaregio_bridges(w, lod):
             w.col(0.035, 0.026, 0.019, 0.0)          # riser shadow under nosing
             w.box(cx + ux * ne, cy + uy * ne, deck_z(ne) - 0.18, 0.11, width / 2 + 0.06, 0.14, ang)
         else:
-            w.mat(PLANKS, 0.19, 0.14, 0.10)  # dark timber treads (round5, was tan)
+            w.mat(PLANKS, 0.34, 0.26, 0.19)  # build273: lifted treads -- near-black in rain (round5 too dark)
             w.quad(WP(d0, -width / 2, z0), WP(d1, -width / 2, z1),
                    WP(d1, width / 2, z1), WP(d0, width / 2, z0))
         for side in (-1, 1):
@@ -1469,12 +1476,12 @@ def cannaregio_bridges(w, lod):
             ot0, ot1 = WP(d0, oo, z0 + 0.05), WP(d1, oo, z1 + 0.05)
             ib0, ib1 = WP(d0, oi, z0 - rib_depth(d0)), WP(d1, oi, z1 - rib_depth(d1))
             it0, it1 = WP(d0, oi, z0 + 0.05), WP(d1, oi, z1 + 0.05)
-            w.col(0.024, 0.016, 0.011, 0.05)   # round5 DARK timber rib like d5d38ade (was light tan; sun lifts linear colour)
+            w.col(0.13, 0.09, 0.06, 0.05)   # build273: dark timber rib lifted 3x -- round5 near-black vanished in rain/fog
             if side > 0:
                 w.quad(ob1, ob0, ot0, ot1); w.quad(ib0, ib1, it1, it0)
             else:
                 w.quad(ob0, ob1, ot1, ot0); w.quad(ib1, ib0, it0, it1)
-            w.col(0.028, 0.019, 0.013, 0.0)          # rib underside / soffit edge
+            w.col(0.15, 0.11, 0.075, 0.0)          # rib underside / soffit edge
             if side > 0: w.quad(ob0, ob1, ib1, ib0)
             else: w.quad(ob1, ob0, ib0, ib1)
             if not lod:
@@ -1498,22 +1505,30 @@ def cannaregio_bridges(w, lod):
                         w.box(bp[0], bp[1], bp[2], 0.09, 0.05, 0.09, ang)
             # steel railing: three pale rails following the arch + posts
             for h, th in ((1.22, 0.15), (0.80, 0.10), (0.40, 0.09)):
-                w.col(0.48, 0.50, 0.52, 0.55)   # pale steel rails carry the night silhouette
+                w.col(0.72, 0.74, 0.76, 0.55)   # pale steel rails carry the night/rain silhouette (build273 brighter)
                 w.beam(WP(d0, oo, z0 + h), WP(d1, oo, z1 + h), th, th)
             pp = WP(d0, oo, z0)
             w.col(0.30, 0.32, 0.34, 0.5); w.cyl(pp[0], pp[1], z0, z0 + 1.26, 0.09, 6)
         # soffit between the ribs + warm glow strip under the crown
-        w.col(0.030, 0.021, 0.015, 0.0)
+        w.col(0.15, 0.11, 0.075, 0.0)
         w.quad(WP(d1, -width / 2 + 0.55, z1 - rib_depth(d1)), WP(d0, -width / 2 + 0.55, z0 - rib_depth(d0)),
                WP(d0, width / 2 - 0.55, z0 - rib_depth(d0)), WP(d1, width / 2 - 0.55, z1 - rib_depth(d1)))
+    # warm glow line along both rib lower edges (night silhouette of the arch
+    # curve at approach distance; bulb encoding, both LODs)
+    for side in (-1, 1):
+        oo = width / 2 + 0.16
+        for k in range(16):
+            d0 = -half + 2 * half * k / 16; d1 = -half + 2 * half * (k + 1) / 16
+            w.col(0.9, 0.85, 0.6, 0.6)
+            w.beam(WP(d0, oo * side, deck_z(d0) - rib_depth(d0) + 0.10),
+                   WP(d1, oo * side, deck_z(d1) - rib_depth(d1) + 0.10), 0.13, 0.13)
     # round5: rail lamp globes REMOVED (white squares, QA4). Three small warm
     # lamp points tucked UNDER the crown soffit only: hidden by day from a
     # boat, warm points at night. Dark end caps close the rib feet.
-    if not lod:
-        for d in (-8.0, 0.0, 8.0):
+    for d in (-14.0, -7.0, 0.0, 7.0, 14.0):   # build273: both LODs, five points
             lp = WP(d, 0, deck_z(d) - rib_depth(d) - 0.10)
             w.col(0.05, 0.05, 0.05, 0.3); w.box(lp[0], lp[1], lp[2] + 0.10, 0.22, 0.22, 0.08, ang)
-            w.col(0.9, 0.85, 0.6, 0.6); w.box(lp[0], lp[1], lp[2], 0.13, 0.13, 0.07, ang)
+            w.col(0.9, 0.85, 0.6, 0.6)  # exact bulb encoding (shader test is exact); w.box(lp[0], lp[1], lp[2], 0.22, 0.22, 0.10, ang)
     for sgn in (-1, 1):
         d = sgn * half
         w.col(0.034, 0.023, 0.016, 0.05)
@@ -1536,7 +1551,7 @@ def cannaregio_bridges(w, lod):
             w.box(px, py, 0.02, (db - da) / 2 + 0.16, hw + 0.16, 0.42, ang)
             if not lod:
                 BLOCKS.append((px, py, math.degrees(ang), (db - da) / 2 + 0.25, hw + 0.25, 0.4))
-        if not lod:
+        if True:   # build273: both LODs -- bare LOD nose read as an empty slab
             # bollards + lamps along the nose edges, crates by the bridge foot
             for off in (-hw_in + 1.2, hw_in - 1.2):
                 for dd in (d_in + 2.5, (d_in + d_out) / 2, d_out - 3.0):
@@ -1565,7 +1580,7 @@ def cannaregio_bridges(w, lod):
                 if VMAP.solid(bx, by) < 0.3:
                     moored_boat(w, bx, by, ang + (0 if off > 0 else math.pi),
                                 (0.15, 0.10, 0.07), scale=1.05)
-                    BLOCKS.append((bx, by, math.degrees(ang), 5.5, 2.0, 0.4))
+                    if not lod: BLOCKS.append((bx, by, math.degrees(ang), 5.5, 2.0, 0.4))
                     break
         # stone abutment foot where the timber lands + steps to the fondamenta
         ex, ey = WP(sgn * (half + 0.6), 0, 0)[:2]
@@ -2217,7 +2232,50 @@ def ple_roma():
         fence(w, [(-1932, 668), (-1938, 600), (-1932, 532)], h=2.6)
         fence(w, [(-1932, 532), (-1860, 518), (-1796, 528)], h=2.6)
         fence(w, [(-1932, 668), (-1868, 682), (-1812, 678)], h=2.6)
-        quay_detail(w, [(-1688, 612), (-1678, 668), (-1672, 724), (-1680, 772)], water_side=-1)  # Questura/P.le Roma front
+        # build273 round2: dress the Questura fondamenta slab on ACTUAL free
+        # land (southern apron y645-705; round1 points were water/buildings and
+        # every gate failed). Gate pass counts printed + asserted: a category
+        # with zero passes is a build failure, not a silent no-op.
+        gate = {'planter': [0, 0], 'lamp': [0, 0], 'band': [0, 0], 'tree': [0, 0], 'bollard': [0, 0]}
+        def land_ok(x, y):
+            return VMAP.solid(x, y) > 0.55 and not VMAP.in_building(x, y)
+        # quay edge along the real waterline (bollards/coping/fender piles, gated in quay_detail)
+        quay_detail(w, [(-1662, 652), (-1674, 678), (-1678, 700), (-1696, 726), (-1710, 752), (-1726, 782)], water_side=-1)  # water east
+        for (px, py, pr) in [(-1700, 670, 0.5), (-1690, 680, 0.5), (-1685, 690, 0.5),
+                             (-1720, 670, 0.5), (-1695, 695, 0.5), (-1710, 685, 0.5)]:
+            gate['planter'][0] += 1
+            if land_ok(px, py) and land_ok(px + 3.4, py + 1.8):
+                gate['planter'][1] += 1
+                w.concrete(); w.box(px, py, G + 0.35, 1.7, 0.85, 0.35, pr)
+                w.col(0.14, 0.26, 0.11, 0.0); w.box(px, py, G + 0.88, 1.55, 0.72, 0.32, pr)
+                w.mat(PLANKS, 0.58, 0.52, 0.46); w.box(px + 3.4, py + 1.8, G + 0.55, 1.15, 0.32, 0.07, pr)
+        for (lx, ly) in [(-1680, 675), (-1730, 680), (-1725, 655), (-1678, 688)]:
+            gate['lamp'][0] += 1
+            if land_ok(lx, ly):
+                gate['lamp'][1] += 1; lamp_post(w, lx, ly, -0.6)
+        for (tx, ty) in [(-1705, 678), (-1692, 688), (-1718, 660)]:
+            gate['tree'][0] += 1
+            if land_ok(tx, ty):
+                gate['tree'][1] += 1
+                w.col(0.30, 0.24, 0.18, 0.0); w.cyl(tx, ty, G, G + 3.2, 0.22, 6)
+                w.col(0.16, 0.30, 0.13, 0.0); w.box(tx, ty, G + 4.6, 1.9, 1.9, 1.5, 0.4)
+                w.col(0.20, 0.36, 0.16, 0.0); w.box(tx + 1.2, ty + 0.8, G + 5.4, 1.3, 1.3, 1.1, 0.9)
+        w.mat(ISTRIAN, 0.86, 0.82, 0.74)
+        for (ax, ay, bx, by) in [(-1728, 668, -1682, 682), (-1712, 692, -1678, 700), (-1732, 652, -1696, 664)]:
+            gate['band'][0] += 1
+            if land_ok(ax, ay) and land_ok(bx, by) and land_ok((ax + bx) / 2, (ay + by) / 2):
+                gate['band'][1] += 1
+                w.beam((ax, ay, G + 0.06), (bx, by, G + 0.06), 0.9, 0.06)
+        for (bx2, by2) in [(-1676, 680), (-1682, 692), (-1706, 740)]:
+            gate['bollard'][0] += 1
+            if land_ok(bx2, by2):
+                gate['bollard'][1] += 1
+                w.col(0.16, 0.17, 0.18, 0.4); w.cyl(bx2, by2, G, G + 0.85, 0.24, 6)
+                w.col(0.88, 0.86, 0.78, 0.35); w.box(bx2, by2, G + 0.92, 0.40, 0.24, 0.12, 0.5)
+        print('questura apron gates lod=%s' % lod,
+              {k: '%d/%d' % (v[1], v[0]) for k, v in gate.items()})
+        for k, v in gate.items():
+            assert v[1] > 0, 'questura apron dressing category %s placed nothing' % k
         if not lod:
             parking_bays(w, -1888, 545, math.radians(8), 4, 36)
             parking_bays(w, -1888, 700, math.radians(82), 3, 22)

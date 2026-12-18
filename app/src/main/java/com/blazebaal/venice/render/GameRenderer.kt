@@ -287,7 +287,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val LOW_K = 0.4f
 
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
-        const val MESHER_VERSION = 19   // 19: QA4 west fixes (pale ballast/trains, cranes, desat cars/solar, Questura roof, quay detail)
+        const val MESHER_VERSION = 20   // 20: build273 bridge/apron fix (ee510db changed CityMesher/WestOverlay without bumping; stale phone tile cache)
     }
 
     private fun loadMesh(asset: String): Mesh? = try {

@@ -97,8 +97,7 @@ vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
     float h = exp(-max(wpos.z - 1.6, 0.0) * fade) * smoothstep(-0.1, 0.9, wpos.z);
     return alb * vec3(1.0, 0.62, 0.30) * (uLamp * h * (0.18 + 0.82 * pool * pool));
 }
-vec3 fog(vec3 c, vec3 wpos) {
-    c *= 1.0 - 0.22 * uWet * step(0.05, wpos.z);
+float fogF(vec3 wpos) {
     float d = length(wpos - uCam);
     float f = 1.0 - exp(-pow(max(d * uFogDens, 1e-6), 1.4));
     f = max(f, (1.0 - exp(-d * 0.00035)) * 0.35);   // light lagoon haze
@@ -110,10 +109,15 @@ vec3 fog(vec3 c, vec3 wpos) {
         float e = smoothstep(uFogStart, uFogEnd, d);
         f = max(f, e * e * (3.0 - 2.0 * e) * (0.6 + 0.4 * low) + e * 0.4 * (1.0 - low));
     }
+    return clamp(f, 0.0, 1.0);
+}
+vec3 fog(vec3 c, vec3 wpos) {
+    c *= 1.0 - 0.22 * uWet * step(0.05, wpos.z);
+    float f = fogF(wpos);
     // a broken value anywhere upstream (NaN / inf in the lighting, e.g. a mediump underflow on Mali) must not
     // reach the frame: per channel it shows as a coloured speck. The fog colour takes its place
     if (bad3(c, 4000.0) || !(f >= 0.0 && f <= 10.0)) return uFogCol * 1.15;
-    return mix(c, uFogCol * 1.15, clamp(f, 0.0, 1.0));
+    return mix(c, uFogCol * 1.15, f);
 }
 """
 
@@ -146,11 +150,14 @@ vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
     float h = exp(-max(wpos.z - 1.6, 0.0) * fade) * smoothstep(-0.1, 0.9, wpos.z);
     return alb * vec3(1.0, 0.62, 0.30) * (uLamp * h * (0.18 + 0.82 * pool * pool));
 }
-vec3 fogLow(vec3 c, highp vec3 wpos) {
+float fogLowF(highp vec3 wpos) {
     highp float d = length(wpos - uCam);
     float f = 1.0 - exp(-d * uFogDens * 1.05);
     if (uFogEnd > 1.0) { float e = clamp((d - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0); f = max(f, e * e * (3.0 - 2.0 * e)); }
-    return mix(c * (1.0 - 0.2 * uWet), uFogCol * 1.15, clamp(f, 0.0, 1.0));
+    return clamp(f, 0.0, 1.0);
+}
+vec3 fogLow(vec3 c, highp vec3 wpos) {
+    return mix(c * (1.0 - 0.2 * uWet), uFogCol * 1.15, fogLowF(wpos));
 }
 """
     val FACADE_LOW_FS = """#version 300 es
@@ -455,8 +462,11 @@ void main() {
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet);
     // the glass of the street lamps (core/CityMesher) shines after dark
     bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
-    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : (bulb ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) : vec3(0.0));
-    o = vec4(fogLow(lightLow(alb, n, 1.0) + glow, vW), 1.0);
+    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : vec3(0.0);
+    // bulb glass only: approach/arch lighting stays readable through rain fog at distance
+    // (scoped: exact bulb encoding, night uLamp only; global fog unchanged, 45% fogged at full fog)
+    vec3 bulbGlow = (m < 0.0 && bulb) ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogLowF(vW)) : vec3(0.0);
+    o = vec4(fogLow(lightLow(alb, n, 1.0) + glow, vW) + bulbGlow, 1.0);
 }
 """
     val GROUND_LOW_FS = """#version 300 es
@@ -481,7 +491,7 @@ void main() {
     float layer = uMarshPass > 0.5 ? 29.0 : (c > 1.5 && c < 2.5 ? 29.0 : (west ? 5.0 : (c > 2.5 ? 30.0 : 22.0)));
     vec3 tint = uMarshPass > 0.5 ? vec3(0.62, 0.58, 0.40)
         : (c > 3.5 && c < 4.5 ? vec3(0.096, 0.096, 0.102) : (c > 4.5 && c < 5.5 ? vec3(0.145, 0.140, 0.128)
-        : (c > 5.5 && c < 6.5 ? vec3(0.34, 0.20, 0.12) : (c > 6.5 ? vec3(0.112, 0.112, 0.116) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0))))));
+        : (c > 5.5 && c < 6.5 ? vec3(0.34, 0.20, 0.12) : (c > 7.5 ? vec3(0.30, 0.27, 0.20) : (c > 6.5 ? vec3(0.112, 0.112, 0.116) : (c > 2.5 ? vec3(1.2, 1.08, 0.82) : vec3(1.0)))))));
     vec4 a = texture(uAlb, vec3(vW.xy / (west ? 5.0 : 2.6), layer));
     vec3 alb = mix(lin(a.rgb) * tint, tint * a.rgb * 2.0, a.a);
     if (west) {
@@ -489,6 +499,11 @@ void main() {
         if (c > 4.5 && c < 5.5) {                                       // concrete joints: 12 m, barely there
             vec2 j = abs(fract(vW.xy / 12.0) - 0.5) * 12.0;
             alb *= 1.0 - 0.05 * smoothstep(0.09, 0.03, min(j.x, j.y));
+        }
+        if (c > 7.5) {                                                   // fondamenta masegni joints 3.2 m + darker bands
+            vec2 j = abs(fract(vW.xy / 3.2) - 0.5) * 3.2;
+            alb *= 1.0 - 0.22 * smoothstep(0.10, 0.03, min(j.x, j.y));
+            alb *= 0.92 + 0.16 * hash21(floor(vW.xy / 3.2));
         }
     }
     if (c > 5.5 && c < 6.5) {   // ballast: rusty-orange crushed stone with speckle (Santa Lucia)
@@ -688,8 +703,9 @@ void main() {
     float ao = mix(0.7, 1.0, smoothstep(0.0, 1.6, vW.z));
     // the glass of the street lamps (core/CityMesher) shines after dark
     bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
-    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : (bulb ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) : vec3(0.0));
-    o = vec4(fog(light(alb, n, vW, rough, ao, f0) + glow, vW), 1.0);
+    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : vec3(0.0);
+    vec3 bulbGlow = (m < 0.0 && bulb) ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogF(vW)) : vec3(0.0);
+    o = vec4(fog(light(alb, n, vW, rough, ao, f0) + glow, vW) + bulbGlow, 1.0);
 }
 """
 
@@ -1219,22 +1235,30 @@ void main() {
             vec2 j = abs(fract(jq / 12.0) - 0.5) * 12.0;
             albConcrete *= 1.0 - 0.05 * smoothstep(0.09, 0.03, min(j.x, j.y));
             albConcrete *= 1.0 - 0.16 * smoothstep(0.6, 0.85, fbm(q * 0.07 + 9.0));   // tyre-polished stains
+            // fondamenta masegni (class 8): warm pale stone, ~3x asphalt linear albedo, slab joints
+            // + per-slab tone so the Questura quay reads as paving, not a road, in rain at 40 m
+            vec3 albFond = lin(vec3(0.56, 0.52, 0.45)) * grain.rgb * (0.88 + 0.24 * fbm(q * 0.05)) * (0.94 + 0.12 * speck);
+            vec2 fj = abs(fract(q / 3.2) - 0.5) * 3.2;
+            albFond *= 1.0 - 0.24 * smoothstep(0.10, 0.03, min(fj.x, fj.y));
+            albFond *= 0.90 + 0.20 * hash21(floor(q / 3.2));
+            vec2 bj = abs(fract(q / 12.8) - 0.5) * 12.8;
+            albFond *= 1.0 - 0.14 * smoothstep(0.28, 0.10, min(bj.x, bj.y));
             vec3 tnB; vec4 bal = matSample(q / 3.0, 30.0, lin(vec3(0.56, 0.38, 0.25)), tnB);   // rusty ballast
             vec3 albBallast = bal.rgb * (0.62 + 0.68 * hash21(floor(q * 5.5))) * (0.8 + 0.4 * fbm(q * 0.2));
             albBallast = mix(albBallast, vec3(dot(albBallast, vec3(0.333))), 0.30);
             // class weights from the mask at +-0.55 / +-1.65 m, centre heaviest: a ~3 m worn blend
-            vec4 wgt = vec4(0.0);
+            vec4 wgt = vec4(0.0); float wFond = 0.0;
             for (int k = 0; k < 9; k++) {
                 vec2 off = k == 0 ? vec2(0.0) : (k < 5 ? vec2(k == 1 ? 0.55 : (k == 2 ? -0.55 : 0.0), k == 3 ? 0.55 : (k == 4 ? -0.55 : 0.0))
                                                         : vec2(k == 5 ? 1.65 : (k == 6 ? -1.65 : 0.0), k == 7 ? 1.65 : (k == 8 ? -1.65 : 0.0)));
                 float ck = k == 0 ? c : texture(uClass, uv + off / 258.0).r * 255.0;
                 float wk = k == 0 ? 2.0 : (k < 5 ? 1.0 : 0.5);
                 if (ck > 3.5 && ck < 4.5) wgt.x += wk; else if (ck > 4.5 && ck < 5.5) wgt.y += wk;
-                else if (ck > 5.5 && ck < 6.5) wgt.z += wk; else if (ck > 6.5) wgt.w += wk;
+                else if (ck > 5.5 && ck < 6.5) wgt.z += wk; else if (ck > 7.5) wFond += wk; else if (ck > 6.5) wgt.w += wk;
             }
-            float wsum = max(wgt.x + wgt.y + wgt.z + wgt.w, 1.0);
-            alb = (albAsphalt * wgt.x + albConcrete * wgt.y + albBallast * wgt.z + albParking * wgt.w) / wsum;
-            rough = (0.92 * (wgt.x + wgt.w) + 0.85 * wgt.y + 1.0 * wgt.z) / wsum;
+            float wsum = max(wgt.x + wgt.y + wgt.z + wgt.w + wFond, 1.0);
+            alb = (albAsphalt * wgt.x + albConcrete * wgt.y + albBallast * wgt.z + albParking * wgt.w + albFond * wFond) / wsum;
+            rough = (0.92 * (wgt.x + wgt.w) + 0.85 * wgt.y + 1.0 * wgt.z + 0.80 * wFond) / wsum;
             tn = mix(tnW, tnB, wgt.z / wsum);
             float wet = smoothstep(0.8, 0.55, cov);
             alb = mix(alb, alb * 0.55, wet); rough = mix(rough, 0.18, wet);
