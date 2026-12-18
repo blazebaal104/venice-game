@@ -2123,6 +2123,142 @@ RAMP_W = [(-1854, 905), (-1848, 835), (-1838, 762), (-1824, 700), (-1808, 648), 
 # now starts south of the canal on solid land, lower and narrower, as a P.le
 # Roma internal ramp; RAMP_W remains the road's exit connection.
 RAMP_E = [(-1831, 848), (-1826, 798), (-1802, 742), (-1768, 696), (-1754, 656), (-1760, 622), (-1784, 598)]
+
+# Canale Santa Chiara crossing, west entrance of P.le Roma (Bhoom 2026-12-18:
+# "this is where the bridges should be and this is what i see when i go there").
+# The generic OSM bridges here (bridge_liberta_a/z, bridge_irongate_l) were
+# commented out of bridges.txt as "replaced by west hero structures", but the
+# hero work built the Cannaregio crossing ~280 m north and the ramps/Mover
+# here -- never this deck. The tram line, catenary wire and road all crossed
+# open water. This is that missing replacement: the road+tram bridge over the
+# Canale Santa Chiara (centre (-1737,621)) plus the slim Questura footbridge
+# just NE of it (centre (-1713,640)).
+SANTA_CHIARA = [(-1678, 566), (-1700, 590), (-1720, 610), (-1737, 621), (-1755, 640), (-1772, 660), (-1792, 682)]
+def santa_chiara_z(s):
+    L = plen(SANTA_CHIARA)
+    return 1.14 + 3.26 * math.sin(math.pi * min(1.0, max(0.0, s / L))) ** 1.35
+def santa_chiara_bridges(w, lod):
+    line = SANTA_CHIARA; L = plen(line)
+    def arch_z(s):
+        u = (s - 70.0) / 30.0          # opening s 70..100 over the canal (centre s~85)
+        if u <= 0.0 or u >= 1.0: return 0.15
+        crown = santa_chiara_z(85.0) - 0.95
+        return 0.15 + (crown - 0.15) * math.sin(math.pi * u) ** 0.62
+    def pt(s, off, z):
+        p, t, n = at_s(line, s)
+        return (p[0] + n[0] * off, p[1] + n[1] * off, z)
+    # deck slab (asphalt top, brick sides) landing on solid ground both ends
+    w.deck(line, 19.0, 0, 0.9, zfn=santa_chiara_z, side_mat=w.brick, step=7.0)
+    # brick spandrel + parapet walls both faces, arch opening over the water,
+    # pale archivolt + string course so the arch reads from a boat in rain
+    nseg = 24 if lod else 48
+    for k in range(nseg):
+        sa, sb = 42.0 + 86.0 * k / nseg, 42.0 + 86.0 * (k + 1) / nseg   # spandrel only near canal; approaches land flush
+        za, zb = arch_z(sa), arch_z(sb)
+        ta, tb = santa_chiara_z(sa) + 0.85, santa_chiara_z(sb) + 0.85
+        for side in (-1, 1):
+            oo, oi = 9.5 * side, 9.0 * side
+            ob0, ob1 = pt(sa, oo, za), pt(sb, oo, zb)
+            ot0, ot1 = pt(sa, oo, ta), pt(sb, oo, tb)
+            ib0, ib1 = pt(sa, oi, za), pt(sb, oi, zb)
+            it0, it1 = pt(sa, oi, ta), pt(sb, oi, tb)
+            w.mat(BRICK0, 0.82, 0.46, 0.36)
+            if side > 0:
+                w.quad(ob1, ob0, ot0, ot1); w.quad(ib0, ib1, it1, it0)
+            else:
+                w.quad(ob0, ob1, ot1, ot0); w.quad(ib1, ib0, it0, it1)
+            w.mat(ISTRIAN, 0.85, 0.81, 0.72)               # stone coping
+            if side > 0: w.quad(ot1, ot0, it0, it1)
+            else: w.quad(ot0, ot1, it1, it0)
+            ro = 9.78 * side                               # archivolt ring, proud of face
+            rb0, rb1 = pt(sa, ro, za), pt(sb, ro, zb)
+            rt0, rt1 = pt(sa, ro, za + 1.05), pt(sb, ro, zb + 1.05)
+            w.mat(BRICK0, 0.88, 0.52, 0.40) if k % 2 == 0 else w.mat(BRICK0, 0.72, 0.40, 0.31)
+            if side > 0:
+                w.quad(rb1, rb0, rt0, rt1); w.quad(rb0, rb1, ob1, ob0)
+            else:
+                w.quad(rb0, rb1, rt1, rt0); w.quad(rb1, rb0, ob0, ob1)
+            w.mat(ISTRIAN, 0.95, 0.91, 0.82)               # pale crown line over the ring
+            lt0, lt1 = pt(sa, ro, za + 1.24), pt(sb, ro, zb + 1.24)
+            if side > 0: w.quad(rt1, rt0, lt0, lt1)
+            else: w.quad(rt0, rt1, lt1, lt0)
+            ca, cb = santa_chiara_z(sa) + 0.34, santa_chiara_z(sb) + 0.34
+            w.mat(ISTRIAN, 0.95, 0.91, 0.82)               # string course in parapet band
+            cb0, cb1 = pt(sa, ro, ca), pt(sb, ro, cb)
+            ct0, ct1 = pt(sa, ro, ca + 0.28), pt(sb, ro, cb + 0.28)
+            if side > 0: w.quad(cb1, cb0, ct0, ct1)
+            else: w.quad(cb0, cb1, ct1, ct0)
+            w.steel()                                      # handrail on the parapet
+            w.beam(pt(sa, 9.25 * side, ta + 0.42), pt(sb, 9.25 * side, tb + 0.42), 0.07, 0.07)
+            if not lod:
+                w.steel_dark()
+                w.cyl(pt(sa, 9.25 * side, ta)[0], pt(sa, 9.25 * side, ta)[1], ta, ta + 0.45, 0.045, 5)
+        # barrel vault soffit across the full width
+        w.mat(BRICK0, 0.44, 0.40, 0.37)
+        across = 3 if lod else 5
+        for j in range(across):
+            o0 = -9.0 + 18.0 * j / across; o1 = -9.0 + 18.0 * (j + 1) / across
+            w.quad(pt(sb, o0, zb), pt(sa, o0, za), pt(sa, o1, za), pt(sb, o1, zb))
+    # abutments grounded into both banks, stone plinth at the waterline
+    for s in (68.0, 102.0):
+        p, t, n = at_s(line, s); rot = math.atan2(t[1], t[0]); zt = santa_chiara_z(s) - 0.6
+        w.mat(BRICK0, 0.82, 0.46, 0.36)
+        w.box(p[0], p[1], (zt - 2.2) / 2, 3.2, 8.95, (zt + 2.2) / 2, rot)   # behind spandrel face: no tan patch
+        w.mat(ISTRIAN_WORN, 0.42, 0.44, 0.40)
+        w.box(p[0], p[1], 0.05, 3.45, 9.25, 0.5, rot)
+    # footways, tram rails (two tracks), road dashes on the deck
+    for off in (-8.15, 8.15):
+        w.mat(ISTRIAN, 0.62, 0.59, 0.53)
+        w.strip(line, off, 1.7, 0, zfn=lambda s: santa_chiara_z(s) + 0.03, step=7.0)
+    for off in (-2.42, -0.98, 0.98, 2.42):
+        w.steel(); w.strip(line, off, 0.12, 0, zfn=lambda s: santa_chiara_z(s) + 0.04, step=7.0)
+    for off in (-5.6, 5.6):
+        w.white(); w.dashes(line, off, 0, zfn=lambda s: santa_chiara_z(s) + 0.04)
+    # traffic + lamps on the bridge itself: silhouette + night readability
+    if not lod:
+        for s, off, flip in ((56.0, -5.6, 0), (85.0, 5.6, 1), (114.0, -5.6, 0)):
+            p, t, n = at_s(line, s)
+            car(w, p[0] + n[0] * off, p[1] + n[1] * off,
+                math.atan2(t[1], t[0]) + (math.pi if flip else 0), z=santa_chiara_z(s) + 0.02)
+    for s in (52.0, 85.0, 118.0):
+        p, t, n = at_s(line, s)
+        for side in (-1, 1):
+            lamp_post(w, p[0] + n[0] * 8.6 * side, p[1] + n[1] * 8.6 * side,
+                      math.atan2(-n[1] * side, -n[0] * side), z=santa_chiara_z(s), h=6.0)
+    # catenary poles over the canal span (the wire already crosses; land poles exist)
+    p, t, n = at_s(line, 85.0)
+    for side in (-1, 1):
+        px, py = p[0] + n[0] * 4.6 * side, p[1] + n[1] * 4.6 * side
+        w.col(0.30, 0.32, 0.34, 0.5); w.cyl(px, py, santa_chiara_z(85.0), santa_chiara_z(85.0) + 5.2, 0.11, 7)
+        w.beam((px, py, santa_chiara_z(85.0) + 4.95),
+               (p[0] + n[0] * 1.7 * side, p[1] + n[1] * 1.7 * side, santa_chiara_z(85.0) + 4.7), 0.08, 0.08)
+    # Questura footbridge, slim iron deck NE of the road bridge
+    fb = [(-1705, 622), (-1713, 640), (-1724, 658)]; FL = plen(fb)   # ends on quay, clear of facades (QA)
+    def fb_z(s): return 1.30 + 2.10 * math.sin(math.pi * min(1.0, max(0.0, s / FL))) ** 1.1
+    w.deck(fb, 3.4, 0, 0.45, zfn=fb_z, top_mat=lambda: w.mat(PLANKS, 0.55, 0.50, 0.45),
+           side_mat=w.steel_dark, step=5.0)
+    # open iron railing (guardrail()'s solid band read as a grey wall from a boat)
+    for off in (-1.55, 1.55):
+        for hh in (1.05, 0.62, 0.25):
+            w.steel_dark()
+            w.strip(fb, off, 0.07, 0, zfn=lambda s, hh=hh: fb_z(s) + hh, step=5.0)
+        if not lod:
+            s = 2.0
+            while s < FL - 1:
+                p, t, n = at_s(fb, s)
+                w.steel_dark()
+                w.cyl(p[0] + n[0] * off, p[1] + n[1] * off, fb_z(s), fb_z(s) + 1.08, 0.04, 5)
+                s += 3.2
+    for s, sgn in ((1.5, -1), (FL - 1.5, 1)):
+        p, t, n = at_s(fb, s); rot = math.atan2(t[1], t[0])
+        w.abutment(p, t, n, 2.0, fb_z(s) - 0.25)
+        # stone landing platform + two steps down to the quay at each end
+        lx, ly = p[0] + t[0] * 2.6 * sgn, p[1] + t[1] * 2.6 * sgn
+        w.mat(ISTRIAN, 0.66, 0.63, 0.57); w.box(lx, ly, 1.02, 2.4, 2.1, 0.22, rot)
+        w.box(lx + t[0] * 2.2 * sgn, ly + t[1] * 2.2 * sgn, 0.86, 1.1, 2.1, 0.14, rot)
+    p, t, n = at_s(fb, FL / 2)
+    lamp_post(w, p[0] + n[0] * 1.3, p[1] + n[1] * 1.3, math.atan2(-n[1], -n[0]), z=fb_z(FL / 2), h=4.2)
+
 def ple_roma():
     name, origin = 'west_ple_roma', (-1820, 680)
     for lod in (False, True):
@@ -2380,8 +2516,10 @@ def ple_roma():
                              (-1910, 635, 0.0), (-1870, 635, 0.0), (-1830, 635, 0.0)]:
             if VMAP.solid(lx, ly) > 0.5 and not VMAP.in_building(lx, ly):
                 lamp_post(w, lx, ly, lr)
+        santa_chiara_bridges(w, lod)
         w.write()
     deck_segments(subline(MOVER, 285, plen(MOVER)), 4.9, mover_z(0), 2.93)
+    deck_segments(SANTA_CHIARA, 19.0, 0, 0.95, step=23.0, zfn=santa_chiara_z)
 
 # ---------------------------------------------------------------- Santa Lucia station + rail throat
 # Layout from OSM rail centrelines (WestData) + Bhoom satellite screenshots 2026-12-17:
