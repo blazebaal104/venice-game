@@ -284,6 +284,8 @@ class Scene(val ctx: Context) {
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, arr[0]); p.i("uAlb", 3)
         glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D_ARRAY, arr[1]); p.i("uNrm", 4)
         p.mat4("uLightVP", ident); p.mat4("uLightVPB", ident); p.f("uShadowOn", 0f)
+        // the game's baked noise (render/NoiseTex): the shaders read their weathering and clouds from it
+        com.blazebaal.venice.render.NoiseTex.upload(); com.blazebaal.venice.render.NoiseTex.bind(); p.i("uNoise", com.blazebaal.venice.render.NoiseTex.UNIT)
     }
 
     // ---------------------------------------------------------------- one frame
@@ -334,6 +336,7 @@ class Scene(val ctx: Context) {
         sky.f("uMirrorSky", 0f); sky.f("uTime", time)
         sky.f("uStars", stars); sky.f("uDusk", dusk); sky.vec3("uTrueSun", DayCycle.trueSun)
         sky.f("uCloudCover", 0.4f); sky.f("uHazeH", (34f / Layers.drawDistance).coerceIn(0.02f, 0.25f)); sky.vec2("uWind", 1f, 0.375f)
+        com.blazebaal.venice.render.NoiseTex.upload(); com.blazebaal.venice.render.NoiseTex.bind(); sky.i("uNoise", com.blazebaal.venice.render.NoiseTex.UNIT)
         skyTri?.draw()
         glDepthMask(true)
     }

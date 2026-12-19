@@ -261,7 +261,10 @@ class MainActivity : Activity(), GameActions {
         val mode = if (Settings.simple) "Semplice" else "Realistica"
         val fps = r.optDouble("fps"); val low = r.optDouble("low1")
         Controls.screen = Screen.PAUSE
-        val numbers = "Obiettivo: ${r.optInt("fpsTarget")} FPS · Frame oltre 20 ms: ${r.optInt("over20ms")}\nNei momenti peggiori: $low FPS\nScatti: ${r.optInt("hitches")} (caricamento: ${r.optInt("hitchUpload")}, risoluzione: ${r.optInt("hitchRetarget")})\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°"
+        // the GPU's time per part of the picture (phones where it can be measured): the heaviest four
+        val gp = r.optJSONObject("gpuPass")
+        val gpuLine = if (gp == null || gp.length() == 0) "" else "\nGPU per parte: " + gp.keys().asSequence().map { it to gp.optDouble(it) }.sortedByDescending { it.second }.take(4).joinToString(" · ") { "${it.first} ${it.second} ms" }
+        val numbers = "Obiettivo: ${r.optInt("fpsTarget")} FPS · Frame oltre 20 ms: ${r.optInt("over20ms")}\nNei momenti peggiori: $low FPS\nScatti: ${r.optInt("hitches")} (caricamento: ${r.optInt("hitchUpload")}, risoluzione: ${r.optInt("hitchRetarget")})\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°$gpuLine"
         val report = Reports.base(this, "bench").put("title", "$fps fps, 1% low $low").put("body", r.toString())
         fun dialog(text: String) = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("$fps FPS di media · $mode").setMessage("$numbers\n\n$text")
         fun ask(text: String) {

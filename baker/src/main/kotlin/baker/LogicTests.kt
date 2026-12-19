@@ -47,6 +47,34 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("baked noise texture: same statistics as the per-pixel noise it replaced, no seam where it repeats") {
+        // the full shaders read fbm()/noise() and the sky's clouds from this texture (render/NoiseTex)
+        val px = NoiseBake.bake(1024, 64)
+        fun ch(c: Int) = FloatArray(1024 * 1024) { (px[it * 4 + c].toInt() and 255) / 255f }
+        fun fract(x: Float) = x - kotlin.math.floor(x)
+        fun h21(x: Float, y: Float): Float { var a = fract(x * .1031f); var b = fract(y * .1031f); var c = fract(x * .1031f)
+            val d = a * (b + 33.33f) + b * (c + 33.33f) + c * (a + 33.33f); a += d; b += d; c += d; return fract((a + b) * c) }
+        fun vn(px0: Float, py0: Float): Float { val ix = kotlin.math.floor(px0); val iy = kotlin.math.floor(py0); var fx = px0 - ix; var fy = py0 - iy
+            fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy)
+            val ab = h21(ix, iy) + (h21(ix + 1, iy) - h21(ix, iy)) * fx; val cd = h21(ix, iy + 1) + (h21(ix + 1, iy + 1) - h21(ix, iy + 1)) * fx; return ab + (cd - ab) * fy }
+        fun fbm(x0: Float, y0: Float, oct: Int): Float { var x = x0; var y = y0; var a = 0.5f; var s = 0f; repeat(oct) { s += a * vn(x, y); x *= 2.03f; y *= 2.03f; a *= 0.5f }; return s }
+        val rnd = java.util.Random(7)
+        fun ref(oct: Int) = FloatArray(100000) { if (oct == 0) vn(rnd.nextFloat() * 400f, rnd.nextFloat() * 400f) else fbm(rnd.nextFloat() * 400f, rnd.nextFloat() * 400f, oct) }
+        fun mean(v: FloatArray) = v.average()
+        fun sd(v: FloatArray): Double { val m = v.average(); var acc = 0.0; for (x in v) acc += (x - m) * (x - m); return kotlin.math.sqrt(acc / v.size) }
+        val pairs = listOf(Triple("fbm", ch(0), ref(4)), Triple("noise", ch(1), ref(0)), Triple("fbm5", ch(2), ref(5)), Triple("fbm3", ch(3), ref(3)))
+        for ((n, b, r) in pairs) {
+            if (abs(mean(b) - mean(r)) > 0.02 || abs(sd(b) - sd(r)) > 0.02) throw Failed("$n: baked mean %.3f sd %.3f, per-pixel %.3f / %.3f".format(mean(b), sd(b), mean(r), sd(r)))
+        }
+        var seam = 0; var inner = 0
+        for (y in 0 until 1024) for (c in 0 until 4) {
+            seam = max(seam, abs((px[(y * 1024 + 1023) * 4 + c].toInt() and 255) - (px[(y * 1024) * 4 + c].toInt() and 255)))
+            seam = max(seam, abs((px[(1023 * 1024 + y) * 4 + c].toInt() and 255) - (px[y * 4 + c].toInt() and 255)))
+            inner = max(inner, abs((px[(y * 1024 + 511) * 4 + c].toInt() and 255) - (px[(y * 1024 + 512) * 4 + c].toInt() and 255)))
+        }
+        if (seam > inner + 2) throw Failed("seam step $seam > inner step $inner")
+        "4 channels match, seam step $seam/255 (inner $inner)"
+    }
     test("model files read in 64 KB pieces give exactly the floats of the old one-at-a-time reader") {
         // FleetBake.readMesh got a fast path (it is every landmark, boat and bridge model at load); any byte-order or
         // chunk-boundary slip would scramble every vertex

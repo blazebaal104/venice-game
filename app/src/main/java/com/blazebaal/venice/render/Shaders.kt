@@ -18,14 +18,19 @@ uniform float uClipZ;
 uniform float uLamp;                                 // quay lamps: 0 by day
 uniform mediump sampler2DArray uAlb;   // rgb albedo (sRGB), a = paintable mask
 uniform mediump sampler2DArray uNrm;   // rg normal (GL), b = roughness
+uniform mediump sampler2D uNoise;      // baked noise (render/NoiseTex): r fbm, g value noise, b/a the sky's fbms
 const float PI = 3.14159265;
 
 float hash11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float noise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y); }
-float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
+// value noise and 4-octave fbm, read from the baked texture (they were computed here: ~40 and ~170 instructions a call,
+// several calls a pixel); 64 noise units per repeat of the texture
+mediump float noise(vec2 p) { return texture(uNoise, p * (1.0 / 64.0)).g; }
+mediump float fbm(vec2 p) { return texture(uNoise, p * (1.0 / 64.0)).r; }
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+// the same curve for colours read from textures, without the two transcendentals per channel pow costs: within 1.8
+// steps of 255 of pow(c, 2.2) once back on screen (constants keep lin(): the compiler folds those)
+vec3 linT(vec3 c) { return c * c * (0.703 + 0.297 * c); }
 // a channel that isn't a sane number (NaN fails every comparison, inf fails the upper bound) becomes 0 - written as
 // comparisons on purpose: Mali / Adreno compilers may assume NaN never happens and drop isnan()/isinf() checks
 float okf(float v, float hi) { return (v >= 0.0 && v <= hi) ? v : 0.0; }
@@ -58,7 +63,7 @@ float layerScale(float l) {
 vec4 matSample(vec2 uv, float layer, vec3 tint, out vec3 nOut) {
     vec4 a = texture(uAlb, vec3(uv, layer));
     vec3 nr = texture(uNrm, vec3(uv, layer)).rgb;
-    vec3 raw = lin(a.rgb);
+    vec3 raw = linT(a.rgb);
     vec3 painted = tint * a.rgb * 2.0;               // stored as neutral detail averaging 0.5
     vec3 c = mix(raw * tint, painted, a.a);
     vec2 nxy = nr.rg * 2.0 - 1.0;
@@ -637,14 +642,14 @@ void main() {
         alb = a.rgb; rough = a.a;
 
         vec3 tn = normalize(vec3(nx.xy * w.x + ny.xy * w.y + nz.xy * w.z, 1.0));
-        if (sign) { alb = lin(texture(uSign, uSignRect.xy + vec2(clamp(fract(vUv.x * 0.9999), 0.004, 0.996), clamp(vUv.y, 0.04, 0.96)) * uSignRect.zw).rgb); rough = 0.6; tn = vec3(0.0, 0.0, 1.0); }
+        if (sign) { alb = linT(texture(uSign, uSignRect.xy + vec2(clamp(fract(vUv.x * 0.9999), 0.004, 0.996), clamp(vUv.y, 0.04, 0.96)) * uSignRect.zw).rgb); rough = 0.6; tn = vec3(0.0, 0.0, 1.0); }
         if (atlas) {
             // baked albedo, modulated by the detail layer's own light/dark pattern (bricks, veining, grain) at close range
-            vec3 avg = lin(textureLod(uAlb, vec3(0.5, 0.5, layer), 9.0).rgb);
+            vec3 avg = linT(textureLod(uAlb, vec3(0.5, 0.5, layer), 9.0).rgb);
             float dl = dot(a.rgb, vec3(0.3, 0.55, 0.15)) / max(dot(avg, vec3(0.3, 0.55, 0.15)), 0.02);
             bool tintLayer = layer < 5.5 || (layer > 31.5 && layer < 32.5);
             float detail = tintLayer ? 1.0 : clamp(mix(1.0, dl, 0.55), 0.6, 1.4);
-            alb = lin(texture(uAtlas, vUv).rgb) * detail;
+            alb = linT(texture(uAtlas, vUv).rgb) * detail;
             tn = normalize(mix(vec3(0.0, 0.0, 1.0), tn, 0.4));
             rough = max(rough, 0.72);              // weathered stone, brick, lead: matte
             if (glass) { rough = 0.07; f0 = 0.05; tn = vec3(0.0, 0.0, 1.0); }
@@ -1164,8 +1169,10 @@ void main() {
         float algae = smoothstep(tide + 0.25, tide - 0.05, z);
         alb = mix(alb, lin(vec3(0.10, 0.14, 0.08)), algae); rough = mix(rough, 0.25, algae);
         alb = mix(alb, alb * vec3(0.72, 0.74, 0.65) + 0.04, smoothstep(tide + 1.5, tide + 0.3, z) * 0.6);
-        float salt = smoothstep(1.1 + 1.6, 1.1 + 0.4, z) * smoothstep(0.45, 0.7, fbm(uv * vec2(1.3, 2.2) + seed * 7.0)) * step(0.5, z);
-        alb = mix(alb, lin(vec3(0.82, 0.80, 0.74)), salt * 0.45);
+        if (z < 2.7 && z > 0.5) {      // salt only near the foot of the wall (the noise read skipped elsewhere)
+            float salt = smoothstep(1.1 + 1.6, 1.1 + 0.4, z) * smoothstep(0.45, 0.7, fbm(uv * vec2(1.3, 2.2) + seed * 7.0));
+            alb = mix(alb, lin(vec3(0.82, 0.80, 0.74)), salt * 0.45);
+        }
         ao = min(ao, mix(0.65, 1.0, smoothstep(0.5, 7.0, rel)));
         }
     }
@@ -2043,13 +2050,12 @@ in vec2 vP;
 uniform mat4 uInvVP; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform vec3 uSkyZenith; uniform vec3 uSunCol; uniform float uMirrorSky;
 uniform float uTime; uniform float uCloudCover; uniform float uHazeH; uniform vec2 uWind;
 uniform float uStars; uniform float uDusk; uniform vec3 uTrueSun;
+uniform mediump sampler2D uNoise;      // baked noise (render/NoiseTex): b fbm 5 octaves, a fbm 3
 out vec4 o;
 float h31(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-float fbm5(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.02 + vec2(1.7, 9.2); a *= 0.5; } return s; }
-float fbm3(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 3; i++) { s += a * vn(p); p = p * 2.03 + vec2(4.1, 1.3); a *= 0.5; } return s; }
+// the clouds' fbms from the baked texture: a cloudy sky pixel computed ~27 value noises (~950 instructions) before
+float fbm5(vec2 p) { return texture(uNoise, p * (1.0 / 64.0)).b; }
+float fbm3(vec2 p) { return texture(uNoise, p * (1.0 / 64.0)).a; }
 // fair-weather cumulus: domain-warped fbm thresholded into puffy cells with soft, broken edges
 float cumulus(vec2 q) {
     vec2 w = vec2(fbm3(q * 0.55 + 3.1), fbm3(q * 0.55 + 7.7));

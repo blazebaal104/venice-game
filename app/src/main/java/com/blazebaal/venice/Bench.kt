@@ -295,6 +295,8 @@ object Bench {
     private val qIds = IntArray(64); private val qSec = IntArray(64); private var qHead = 0; private var qCount = 0
     private var curSec = -1; private var curQ = -1; private var secT0 = 0L
     private val cpuSecAcc = DoubleArray(21); private val gpuSecAcc = DoubleArray(21); private var gpuFrames = 0
+    /** this phase: GPU ms per pass (sum and samples), for the player's test report */
+    private val phGpuSec = DoubleArray(21); private val phGpuSecN = IntArray(21)
     private var frameGpu = 0.0; private var frameGpuParts = 0
 
     fun frameBegin() {
@@ -304,7 +306,10 @@ object Bench {
             val ext = GLES30.glGetString(GLES30.GL_EXTENSIONS) ?: ""
             // opt-in only: reading the results crashes the Mali-G78 r38 driver now and then (null deref in
             // gles_fb_flush_compute_nx); the GPU load comes from /sys/kernel/gpu/gpu_busy instead (run.sh)
-            timerOk = if (gpuQueries && !(GLES30.glGetString(GLES30.GL_RENDERER) ?: "").contains("Mali-G78", true) && "GL_EXT_disjoint_timer_query" in ext) 1 else 0
+            // the player's own test ("Prova prestazioni") measures the GPU per pass too, on every GPU but Mali's (whose
+            // drivers are the ones that crashed reading the results)
+            val rend = GLES30.glGetString(GLES30.GL_RENDERER) ?: ""
+            timerOk = if ((gpuQueries && !rend.contains("Mali-G78", true) || phone && !rend.contains("Mali", true)) && "GL_EXT_disjoint_timer_query" in ext) 1 else 0
             if (timerOk == 1) GLES30.glGenQueries(64, qIds, 0)
             Log.i(TAG, "renderer=${GLES30.glGetString(GLES30.GL_RENDERER)} version=${GLES30.glGetString(GLES30.GL_VERSION)} timerQuery=${timerOk == 1}")
         }
@@ -322,7 +327,7 @@ object Bench {
                 GLES30.glGetQueryObjectuiv(qIds[idx], GLES30.GL_QUERY_RESULT, res, 0)
 
                 val ms = (res[0].toLong() and 0xffffffffL) / 1e6
-                if (qSec[idx]>=0) { gpuSecAcc[qSec[idx]]+=ms; samples[qSec[idx]]++ }
+                if (qSec[idx]>=0) { gpuSecAcc[qSec[idx]]+=ms; samples[qSec[idx]]++; if (inGame) { phGpuSec[qSec[idx]] += ms; phGpuSecN[qSec[idx]]++ } }
                 else { secGpu += ms; secGpuN++; if (inGame) { phGpu += ms; phGpuN++ } }
                 qCount--
             }
@@ -470,6 +475,7 @@ object Bench {
     private fun startPhase(now: Long) {
         hitchUp = 0; hitchRt = 0; hitchOther = 0; droppedFrames = 0; phRecoveries = 0
         phaseTime.fill(0.0); measuredFrames=0L; maxInterval=0.0; maxStreaming=0.0; over33=0L
+        phGpuSec.fill(0.0); phGpuSecN.fill(0)
         over20ms = 0
         hist.fill(0); phN = 0; phInt = 0.0; phCpu = 0.0; phGpu = 0.0; phGpuN = 0; phStart = now; phT0Temp = temp()
     }
@@ -483,11 +489,18 @@ object Bench {
         val top = SEC.indices.sortedByDescending { phaseTime[it] }.take(5).map {
             SEC[it]+"   "+String.format(java.util.Locale.US,"%.3f ms",phaseTime[it]/maxOf(1L,measuredFrames))
         }
-        localCosts = top + String.format(java.util.Locale.US,"Picco %.1f ms · Chunk %.2f ms · Oltre 33 ms %d",maxInterval,maxStreaming,over33)
+        val gpuTop = SEC.indices.filter { phGpuSecN[it] >= 10 }.sortedByDescending { phGpuSec[it] / phGpuSecN[it] }.take(5)
+            .joinToString(" · ") { String.format(java.util.Locale.US, "%s %.2f", SEC[it], phGpuSec[it] / phGpuSecN[it]) }
+        localCosts = top + String.format(java.util.Locale.US,"Picco %.1f ms · Chunk %.2f ms · Oltre 33 ms %d",maxInterval,maxStreaming,over33) +
+            (if (gpuTop.isNotEmpty()) listOf("GPU (ms): $gpuTop") else emptyList())
         last = org.json.JSONObject().put("secs", secs.roundToInt()).put("fps", (phN * 10000.0 / max(1.0, phInt)).roundToInt() / 10.0).put("low1", (10000.0 / p99).roundToInt() / 10.0)
             .put("over20ms", over20ms).put("cpuMs", (phCpu / phN * 100).roundToInt() / 100.0).put("hitches", hitchUp + hitchRt + hitchOther).put("hitchUpload", hitchUp).put("hitchRetarget", hitchRt)
             .put("tempFrom", phT0Temp.toDouble()).put("tempTo", temp().toDouble()).put("thermal", thermal()).put("fpsTarget", Settings.fpsTarget).put("recoveries", phRecoveries)
             .put("mem", try { MemTrack.snapshot() } catch (_: Throwable) { "" }).put("fpsCap", Thermal.fps()).put("loadStep", Thermal.loadStep).put("heatStep", Thermal.step)
+            .put("scale", (com.blazebaal.venice.ui.GameState.renderScale * 100).roundToInt()).put("quality", Settings.quality)
+            .put("gpuFrameMs", if (phGpuN > 0) (phGpu / phGpuN * 100).roundToInt() / 100.0 else -1.0)
+            .put("gpuPass", org.json.JSONObject().also { j -> for (i in SEC.indices) if (phGpuSecN[i] >= 10) j.put(SEC[i], (phGpuSec[i] / phGpuSecN[i] * 100).roundToInt() / 100.0) })
+            .put("cpuPass", org.json.JSONObject().also { j -> for (i in SEC.indices) if (phaseTime[i] > 0) j.put(SEC[i], (phaseTime[i] / maxOf(1L, measuredFrames) * 100).roundToInt() / 100.0) })
         Log.i(TAG, String.format(java.util.Locale.US,
             "SUMMARY phase=%d secs=%.0f frames=%d avgfps=%.1f low1=%.1f p99=%.2fms cpu=%.2fms gpu=%s simple=%b temp=%.1f->%.1f therm=%d",
             phIdx, secs, phN, if (phInt > 0) phN * 1000.0 / phInt else 0.0, 1000.0 / p99, p99, phCpu / phN,
