@@ -463,14 +463,12 @@ object WakeWaves {
         return fine*(1f-t)+FarWake.sample(px,py)*t
     }
 
-    private val packed = ByteArray(N*N*2)
     fun pack(out: java.nio.ByteBuffer) {
         out.clear()
         for (i in h.indices) {
-            packed[2*i]=(128.5f + surface(i)*192f).toInt().toByte()
-            packed[2*i+1]=(wash[i]*255f).toInt().toByte()
+            out.put((128.5f + surface(i)*192f).toInt().toByte())
+            out.put((wash[i]*255f).toInt().toByte())
         }
-        out.put(packed)
         out.flip()
     }
 }
