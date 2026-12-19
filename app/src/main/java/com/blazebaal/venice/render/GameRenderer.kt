@@ -26,8 +26,31 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.*
 
 /** a hand-built model in the world; `far`: its light far-away version (tools/lod/decimate.py), `r`: bounding radius (m) */
-class Landmark(val mesh: Mesh, val model: FloatArray, val x: Float, val y: Float, val atlas: Int, val signRect: FloatArray = floatArrayOf(0f, 0f, 0f, 0f),
-               val far: Mesh? = null, val r: Float = 30f)
+class Landmark(val mesh: Mesh?, val model: FloatArray, val x: Float, val y: Float, val atlas: Int, val signRect: FloatArray = floatArrayOf(0f, 0f, 0f, 0f),
+               val far: Mesh? = null, val r: Float = 30f,
+               /** the hand-built monuments (landmarks.txt): their models are on the GPU only while near enough to be
+                *  drawn (see LmModel) - instead of the plain mesh / far fields */
+               val fullM: LmModel? = null, val lodM: LmModel? = null) {
+    /** the detailed model, if on the GPU now */
+    val nearMesh: Mesh? get() = fullM?.mesh ?: mesh
+    /** the light model, if on the GPU now */
+    val farMesh: Mesh? get() = lodM?.mesh ?: far
+    /** what to draw: the light model when [wantFar] (or when the detailed one isn't loaded), else the detailed one
+     *  (or the light one while the detailed one is still loading); null: nothing loaded yet */
+    fun pick(wantFar: Boolean): Mesh? = if (wantFar) farMesh ?: nearMesh else nearMesh ?: farMesh
+}
+
+/** One landmark model streamed by distance: decoded on a background thread, uploaded on the GL thread (one a frame),
+ *  released when the camera is far. All of them resident cost ~200 MB of GPU memory (the full Piazza, Ducale,
+ *  Rialto, Tronchetto... and their far versions) - what got the 4 GB phones killed for memory. */
+class LmModel(val asset: String) {
+    var mesh: Mesh? = null
+    /** 0 not loaded, 1 being decoded, 2 decoded (data waiting for the upload) */
+    @Volatile var state = 0
+    @Volatile var data: FloatArray? = null
+    /** bumped when released while decoding: that decode is thrown away */
+    @Volatile var gen = 0
+}
 
 class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var world: WorldMap
@@ -123,6 +146,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // the key no longer has the app build in it: an update keeps the phone's cache unless the mesher changed
             // (and most tiles come pre-baked in the APK anyway)
             streamer = TileStreamer(world, Settings.renderDistance, TileCache(ctx.filesDir, "${java.lang.Long.toHexString(crc)}-m$MESHER_VERSION-e${java.lang.Long.toHexString(mapEdits.hash())}", ctx.assets))
+            // a phone with 4 GB (Galaxy A15, Tab S6 Lite) ran out of memory with 8 tiles decoding at once: fewer there
+            streamer.maxInFlight = when (deviceRamMb()) { in 1..4999 -> 3; in 5000..7999 -> 5; else -> 8 }
         },
         "Compilo gli shader della città" to {
             genericFull = Program(Shaders.STD_VS, Shaders.GENERIC_FS, "generic"); generic = genericFull
@@ -272,7 +297,59 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     @Volatile private var routesThread: Thread? = null
 
+    /** the phone's total memory (MB), 0 if unknown */
+    private fun deviceRamMb(): Long = try {
+        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi); mi.totalMem / (1024L * 1024L)
+    } catch (e: Exception) { 0L }
+
+    // scratch arrays for the characters' light (were three new arrays per character per frame)
+    private val sunK = FloatArray(3); private val skyK = FloatArray(3); private val camP = FloatArray(3)
+    private fun litSun(k: Float): FloatArray { sunK[0] = sunCol[0] * k; sunK[1] = sunCol[1] * k; sunK[2] = sunCol[2] * k; return sunK }
+    private fun litSky(k: Float): FloatArray { skyK[0] = skyAmb[0] * k; skyK[1] = skyAmb[1] * k; skyK[2] = skyAmb[2] * k; return skyK }
+    private fun litCam(): FloatArray { camP[0] = camX; camP[1] = camY; camP[2] = camZ; return camP }
+
+    // ---------------------------------------------------------------- landmark models streamed by distance
+    private val lmPool = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmarks").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
+    /** puts on the GPU the landmark models the camera at (fx, fy) can show and drops the ones it can't: the detailed
+     *  model inside [farAt] (+ a margin to load it in time), the light one inside the draw distance. One upload a frame. */
+    private fun streamLandmarks(fx: Float, fy: Float, farAt: Float, drawTo: Float) {
+        var uploaded = false
+        for (i in 0 until landmarks.size) {
+            val l = landmarks[i]
+            val d = hypot(l.x - fx, l.y - fy)
+            l.fullM?.let { stream(it, d - l.r * 0.5f < farAt + 220f, d - l.r * 0.5f < farAt + 420f, !uploaded)?.let { uploaded = true } }
+            l.lodM?.let { stream(it, d - l.r < drawTo + 260f, d - l.r < drawTo + 460f, !uploaded)?.let { uploaded = true } }
+        }
+    }
+    /** one model: start its decode when needed, upload it when decoded (if [mayUpload]), release it when no longer
+     *  kept; returns Unit when it uploaded this frame */
+    private fun stream(m: LmModel, need: Boolean, keep: Boolean, mayUpload: Boolean): Unit? {
+        if (!keep) {
+            if (m.mesh != null) { m.mesh?.release(); m.mesh = null }
+            if (m.state != 0) { m.gen++; m.state = 0; m.data = null }
+            return null
+        }
+        if (m.mesh != null) return null
+        if (m.state == 0 && need) {
+            m.state = 1; val g = m.gen
+            lmPool.execute {
+                val data = readMeshFloats(ctx, m.asset)
+                if (g == m.gen && m.state == 1) { m.data = data; m.state = if (data != null) 2 else 0 }
+            }
+        }
+        if (m.state == 2 && mayUpload) {
+            val data = m.data
+            m.data = null; m.state = 0
+            if (data != null) { m.mesh = Mesh(data); Bench.uploads++; return Unit }
+        }
+        return null
+    }
+
     companion object {
+        /** the menu flyover: past this the landmarks are drawn with their light model. The camera orbits ~1 km out:
+         *  the light models are all it ever needs (no 150 MB of detailed models loaded for the title screen) */
+        const val MENU_FAR_AT = -10000f
         const val ROUTES = "Le rotte dei vaporetti"
         /** the multiplayer room (tools/play, deployed as the venice-play worker) */
         const val ONLINE_URL = "wss://venice-play.perlospam696.workers.dev/room/venezia/ws"
@@ -288,11 +365,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val MESHER_VERSION = 20   // 20: build273 bridge/apron fix (ee510db changed CityMesher/WestOverlay without bumping; stale phone tile cache)
     }
 
-    private fun loadMesh(asset: String): Mesh? = try {
-        DataInputStream(InflaterInputStream(ctx.assets.open(asset)).buffered(1 shl 16)).use { d ->
-            val n = d.readInt(); Mesh(FloatArray(n * STRIDE) { d.readFloat() })
-        }
-    } catch (e: Exception) { android.util.Log.e("Venice", "mesh $asset", e); null }
+    private fun loadMesh(asset: String): Mesh? = readMeshFloats(ctx, asset)?.let { Mesh(it) }
 
     /** Baked albedo atlas of a hand-built landmark (sRGB JPEG, mipmapped). 0 if the landmark has none. */
     /** a tileable data texture (linear, repeating, mipmapped) */
@@ -426,7 +499,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val data = loadMeshData("landmarks/${p[0]}.mesh") ?: continue
             val x = ed[0]; val y = ed[1]; val rot = ed[2]
             val lmModel = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6]), Mat4.rotZ(rot)), Mat4.identity().also { it[0] = ed[3]; it[5] = ed[4]; it[10] = ed[5] })
-            landmarks.add(Landmark(Mesh(data), lmModel, x, y, loadAtlas("landmarks/${p[0]}_atlas.jpg"), far = farOf("landmarks/${p[0]}.mesh"), r = radiusOf(data, ed[3], ed[4], ed[5])))
+            // not uploaded here: streamLandmarks() puts the models on the GPU while they are near enough to be seen
+            val lodAsset = "landmarks/${p[0]}_lod.mesh"
+            landmarks.add(Landmark(null, lmModel, x, y, loadAtlas("landmarks/${p[0]}_atlas.jpg"), r = radiusOf(data, ed[3], ed[4], ed[5]),
+                fullM = LmModel("landmarks/${p[0]}.mesh"), lodM = if (assetExists(lodAsset)) LmModel(lodAsset) else null))
             if (p[0] in FleetBake.LANDMARK_BRIDGES) {
                 // a bridge (the Rialto): the camera goes over or under it like the other bridges, boats can't pass
                 // through its stone ends
@@ -1121,9 +1197,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glDepthMask(true); glDisable(GL_BLEND)
     }
 
-    private fun loadMeshData(asset: String): FloatArray? = try {
-        DataInputStream(InflaterInputStream(ctx.assets.open(asset)).buffered(1 shl 16)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } }
-    } catch (e: Exception) { android.util.Log.e("Venice", "mesh $asset", e); null }
+    private fun loadMeshData(asset: String): FloatArray? = readMeshFloats(ctx, asset)
 
     private var camBridge = -1; private var camBridgeUp = true; private var camBridgeT = 0f
     /** the height the camera must be at, at x, y, so it isn't inside a bridge: over the deck or under the arch,
@@ -1510,6 +1584,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (scale > maxS + 0.01f) scale = maxS
         if (badT > 0.7f && scale > minS + 0.01f) { scale = max(minS, scale - 0.08f); badT = 0f; goodT = 0f; lastDrop = time }
         else if (goodT > 5f && scale < maxS - 0.01f && time - lastDrop > 12f) { scale = min(maxS, scale + 0.05f); goodT = 0f }
+        // still late at the lowest resolution: a lower steady frame rate (Thermal.load), not an uneven one
+        if (!Bench.active) com.blazebaal.venice.Thermal.load(dt, frameEma > target * 1.12f, scale <= minS + 0.01f, scale >= maxS - 0.01f)
     }
 
     private var menuScene: MenuScene? = null; private var menuT = 0f; 
@@ -1575,6 +1651,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawSky(vp, false)
         ms.draw(vp, e, menuT, sunDir, sunCol, skyAmb, fogCol)
+        streamLandmarks(e[3], e[4], MENU_FAR_AT, 2600f)
         // the hand-built landmarks, bridges and pontoons on top (the light model has no Basilica, Campanile...)
         val saveStart = fogStart; val saveEnd = fogEnd; val saveDens = fogDens
         fogStart = 1700f; fogEnd = 5200f; fogDens = 1f / 6000f
@@ -1584,7 +1661,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for (l in landmarks) if (hypot(l.x - e[3], l.y - e[4]) < 2600f) {
             glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, l.atlas)
             glUniform4f(generic.loc("uSignRect"), l.signRect[0], l.signRect[1], l.signRect[2], l.signRect[3])
-            generic.mat4("uModel", l.model); l.mesh.draw()
+            generic.mat4("uModel", l.model); l.pick(hypot(l.x - e[3], l.y - e[4]) - l.r * 0.5f > MENU_FAR_AT)?.draw()
         }
         // the player's boat, floating in its own little viewport and turning slowly (drag to turn it)
         val r = Controls.menuBoatRect
@@ -2025,6 +2102,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         drawDist = if (Settings.liveWeather || Weather.override > 0) min(Settings.renderDistance, Weather.renderCap()) else Settings.renderDistance
         streamer.radius = drawDist
         streamer.nearRadius = Settings.detailRadius()
+        streamer.detailDist = Settings.detailDistance
         if (Controls.screen == Screen.CHARACTER) {
             // the character creator: a photo studio instead of the city (which keeps streaming in behind it)
             streamer.update(boat.x, boat.y, cos(boat.heading), sin(boat.heading), 2)
@@ -2049,6 +2127,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (SelfTest.on && Controls.screen == Screen.MENU) SelfTest.frame(dt, boat, world)
             return
         }
+        // on the water (not the menu's flyover, which streams for its own camera)
+        streamLandmarks(camX, camY, if (Settings.simple) 110f else 200f, drawDist)
         adaptResolution(rawDt.coerceAtMost(0.1f))
         if (!Bench.scaleLock.isNaN()) scale = Bench.scaleLock
         if (!Bench.on("res70")) scale = 0.7f          // bench: what 70 % internal resolution would give
@@ -2369,14 +2449,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!exploded && !driverBroken) driver?.let { d ->
             if (d.ready) try {
                 val k = lowK()
-                d.draw(vp, Controls.cameraMode == 2, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
+                d.draw(vp, Controls.cameraMode == 2, sunDir, litSun(k), litSky(k), litCam(), 1f)
             } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true }
             resetState()
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
         }
         if (taxiMode && !exploded) {
             val k = lowK()
-            passengers.draw(vp, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
+            passengers.draw(vp, sunDir, litSun(k), litSky(k), litCam(), 1f)
             resetState()
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
             drawTaxiGlass(vp)
@@ -2591,7 +2671,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (l.atlas != lastAtlas) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, l.atlas); lastAtlas = l.atlas }
             glUniform4f(generic.loc("uSignRect"), l.signRect[0], l.signRect[1], l.signRect[2], l.signRect[3])
             generic.mat4("uModel", l.model)
-            (if ((reflection || d - l.r * 0.5f > farAt) && l.far != null) l.far else l.mesh).draw()
+            l.pick(reflection || d - l.r * 0.5f > farAt)?.draw()
         }
         // live ACTV vaporetti (plain-colour materials, no atlas)
         run {
@@ -3190,7 +3270,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val seen = sphereVisible(s[0], s[1], 1f, 3f)
             d.update(f, 0f, 0f, 0.12f, dt, visible = seen)
             if (d.ready && seen)
-                d.draw(vp, false, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
+                d.draw(vp, false, sunDir, litSun(k), litSky(k), litCam(), 1f)
         }
     }
     private fun remoteMatrix(s: FloatArray, out: FloatArray = FloatArray(16)) =
@@ -3380,11 +3460,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glDepthMask(true); glDisable(GL_BLEND)
     }
 
-    /** City sun shadow: ~420 m square ahead of the camera, cached; redrawn only when that square moves (64 m grid)
+    /** City sun shadow: ~460 m square ahead of the camera, cached; redrawn only when that square moves (96 m grid)
      *  or new tiles arrive inside it. */
     private fun renderCityShadow(cx: Float, cy: Float) {
         if (cityShadow.tex == 0) return
-        val sx = floor(cx / 64f) * 64f + 32f; val sy = floor(cy / 64f) * 64f + 32f
+        // a 96 m grid (was 64): a third fewer redraws (each one is the whole square's casters in one frame); the 460 m
+        // square centred 120 m ahead still covers 62 m behind the camera and 182 m to either side at worst
+        val sx = floor(cx / 96f) * 96f + 48f; val sy = floor(cy / 96f) * 96f + 48f
         val half = 230f
         if (sx == shadowCx && sy == shadowCy) {
             if (streamer.version == shadowVersion) return
@@ -3412,10 +3494,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             t.facade?.let { drawCityCells(it, t.facCells, t) }
             t.generic?.let { drawCityCells(it, t.genCells, t) }
             t.frontage?.draw()
-            t.detail?.let { drawCityCells(it, t.detCells, t) }
-            if (hypot(t.cx - camX, t.cy - camY) < Settings.vegetationDistance + 182) t.vegetation?.let { drawCityCells(it, t.vegCells, t) }
+            // the close-up detail (balconies, shutters...) only where it is drawn: it is ~2/3 of the city's vertices, and
+            // every one of them in an ~860 m square went through this pass each time it was redrawn (every 64 m)
+            val td = hypot(t.cx - camX, t.cy - camY)
+            if (td < Settings.detailDistance + 182) t.detail?.let { drawCityCells(it, t.detCells, t, Settings.detailDistance + 100f) }
+            if (td < Settings.vegetationDistance + 182) t.vegetation?.let { drawCityCells(it, t.vegCells, t, Settings.vegetationDistance + 100f) }
         }
-        for (l in landmarks) if (abs(l.x - sx) < half + 80 && abs(l.y - sy) < half + 80) { depth.mat4("uModel", l.model); l.mesh.draw() }
+        for (l in landmarks) if (abs(l.x - sx) < half + 80 && abs(l.y - sy) < half + 80) { val m = l.nearMesh ?: l.farMesh ?: continue; depth.mat4("uModel", l.model); m.draw() }
         glDisable(GL_POLYGON_OFFSET_FILL)
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }

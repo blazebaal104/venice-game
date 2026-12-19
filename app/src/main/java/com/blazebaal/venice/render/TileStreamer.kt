@@ -26,6 +26,8 @@ class GpuTile(
     val genCells: SubCells? = null, val detCells: SubCells? = null,
     val facCells: SubCells? = null, val vegCells: SubCells? = null,
     val frontage: Mesh? = null,
+    /** false: a full tile without its close-up detail mesh yet (it is loaded only near the camera, see TileStreamer) */
+    val detOk: Boolean = true,
 ) {
     val model = Mat4.translation(ox, oy, 0f)
     val groundModel = Mat4.translation(ox, oy, Z.GROUND)
@@ -38,13 +40,23 @@ class GpuTile(
     }
     /** the same chunk without its detail (it moved out of the detail radius): keeps the far version and the ground */
     fun farOnly(): GpuTile { releaseDetail(); return GpuTile(tx, ty, ox, oy, null, null, null, null, maskTex, classTex, hasMarsh, lod, false) }
+    /** the same tile with its close-up detail mesh added (the other meshes are shared, not copied) */
+    fun withDetail(det: Mesh?, cells: SubCells?) = GpuTile(tx, ty, ox, oy, facade, generic, det, vegetation, maskTex, classTex, hasMarsh, lod, full,
+        genCells, cells, facCells, vegCells, frontage, true)
+    /** the same tile without its close-up detail mesh (released): it left the detail distance */
+    fun withoutDetail(): GpuTile { detail?.release(); return GpuTile(tx, ty, ox, oy, facade, generic, null, vegetation, maskTex, classTex, hasMarsh, lod, full,
+        genCells, null, facCells, vegCells, frontage, false) }
 }
 
 private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer?, val gen: FloatBuffer?, val det: FloatBuffer?, val veg: FloatBuffer?,
                     val lod: FloatBuffer?, val full: Boolean, val genCells: SubCells? = null, val detCells: SubCells? = null,
-                    val facCells: SubCells? = null, val vegCells: SubCells? = null, val front: CityMesher.Waterfront? = null) {
+                    val facCells: SubCells? = null, val vegCells: SubCells? = null, val front: CityMesher.Waterfront? = null,
+                    /** the detail mesh was read (false: left out, the tile is beyond the detail distance) */
+                    val detOk: Boolean = true,
+                    /** only the detail mesh, for a tile already on the GPU */
+                    val detOnly: Boolean = false) {
     // Pack warm lamp pools into the existing ground lookup on the worker.
-    val packedMask = t.hard?.let { hard ->
+    val packedMask = if (detOnly) null else t.hard?.let { hard ->
         val marsh = requireNotNull(t.marsh)
         val stride = if (front == null) 2 else 4
         ByteArray(MASK_N * MASK_N * stride).also { rg ->
@@ -133,13 +145,13 @@ class TileCache(root: File, key: String, private val assets: android.content.res
 
     /** Returns (hasMarsh, facade, generic, detail, vegetation) or null. Buffers are direct, native order. */
     /** the APK's pre-baked copy of a tile (deflated, little-endian); null if the build didn't bake it */
-    private fun readBaked(tx: Int, ty: Int): Array<Any?>? {
+    private fun readBaked(tx: Int, ty: Int, keep: Int = 15): Array<Any?>? {
         val am = assets ?: return null
         // the column format (GTC3) is read straight from the inflater into the final buffer, a piece at a time: no
         // copy of the whole tile on the heap (the biggest tiles inflate to ~30 MB, and that one array could fail
         // to fit in a busy heap)
         try {
-            val r = java.util.zip.InflaterInputStream(am.open("tiles/${tx}_$ty.gtc"), java.util.zip.Inflater(), 1 shl 16).use { readColumns(it) }
+            val r = java.util.zip.InflaterInputStream(am.open("tiles/${tx}_$ty.gtc"), java.util.zip.Inflater(), 1 shl 16).use { readColumns(it, keep) }
             if (r != null) return r
         } catch (e: java.io.IOException) { return null }
         return try {
@@ -184,7 +196,7 @@ class TileCache(root: File, key: String, private val assets: android.content.res
     }
 
     /** GTC3 straight from the stream (see readBaked); null if the tile is in another format (read the old way) */
-    private fun readColumns(inp: java.io.InputStream): Array<Any?>? {
+    private fun readColumns(inp: java.io.InputStream, keep: Int = 15): Array<Any?>? {
         val chunk = ByteArray(1 shl 16)
         fun fill(n: Int): ByteBuffer {
             var o = 0
@@ -201,8 +213,16 @@ class TileCache(root: File, key: String, private val assets: android.content.res
         for (k in 0 until 4) {
             val s = sfs[k] and 0xff; val qz = sfs[k] and 0x100 != 0
             if (n[k] == 0 || s == 0) continue
-            val fb = directFloats(n[k])
             val verts = n[k] / s
+            if (keep and (1 shl k) == 0) {
+                // not wanted (the detail mesh of a far tile): read past its bytes without keeping them
+                for (c in 0 until s) {
+                    var left = verts * (when { c < 3 && qz -> 2; c in 3..5 -> 1; else -> 4 })
+                    while (left > 0) { val m = minOf(chunk.size, left); fill(m); left -= m }
+                }
+                continue
+            }
+            val fb = directFloats(n[k])
             for (c in 0 until s) {
                 val w = when { c < 3 && qz -> 2; c in 3..5 -> 1; else -> 4 }
                 val per = chunk.size / w
@@ -246,8 +266,13 @@ class TileCache(root: File, key: String, private val assets: android.content.res
     /** true when this tile came pre-baked (nothing to build or to write) */
     fun baked(tx: Int, ty: Int): Boolean = assets != null && try { assets.open("tiles/${tx}_$ty.gtc").close(); true } catch (e: java.io.IOException) { false }
 
-    fun read(tx: Int, ty: Int): Array<Any?>? {
-        readBaked(tx, ty)?.let { return it }
+    /** [keep]: which meshes to read (bit 0 facade, 1 generic, 2 detail, 3 vegetation); the others come back null
+     *  (the APK's tiles skip them without reading them into memory; the phone's own cache reads and drops them) */
+    fun read(tx: Int, ty: Int, keep: Int = 15): Array<Any?>? {
+        readBaked(tx, ty, keep)?.let { return it }
+        return readCached(tx, ty)?.also { a -> for (k in 0 until 4) if (keep and (1 shl k) == 0) a[k + 1] = null }
+    }
+    private fun readCached(tx: Int, ty: Int): Array<Any?>? {
         val f = file(tx, ty)
         if (!f.exists()) return null
         return try {
@@ -309,6 +334,14 @@ class TileCache(root: File, key: String, private val assets: android.content.res
 class TileStreamer(private val world: WorldMap, var radius: Float = 640f, private val cache: TileCache? = null) {
     /** detail radius: inside it the full city, between it and `radius` only the far version of each chunk */
     var nearRadius = 384f
+    /** tiles being read / built at once: each holds its meshes (up to ~30 MB) on the Java heap until uploaded, so a
+     *  phone with a small heap gets fewer (set by the renderer from the heap size) */
+    var maxInFlight = 8
+    /** the close-up detail's draw distance (Settings.detailDistance): a full tile keeps its detail mesh (2/3 of the
+     *  city's vertices) only within it (+ margins), not out to the whole detail radius */
+    var detailDist = 240f
+    private fun detailNeed() = detailDist + TILE_SIZE * 0.71f + 80f
+    private fun detailKeep() = detailNeed() + 100f
     val tiles = HashMap<Int, GpuTile>()
     /** bumped whenever a tile is added or removed (the cached city shadow map uses it) */
     @Volatile var version = 0
@@ -327,6 +360,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     /** how many tiles the current radius wants (for the loading bar) */
     var wanted = 1; private set
     private val pending = HashSet<Int>()
+    private val detailWant = ArrayList<Pair<Int, Float>>()
     private val ready = ConcurrentLinkedQueue<Built>()
     private val retry = ConcurrentLinkedQueue<Int>()
     private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "tile-builder").apply { priority = Thread.MIN_PRIORITY + 1 } }
@@ -338,7 +372,16 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
 
     private val failures = java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
-    private fun buildTile(tx: Int, ty: Int, full: Boolean): Built? {
+    /** only the close-up detail mesh of a tile that is on the GPU without it */
+    private fun buildDetail(tx: Int, ty: Int): Built? {
+        val t = world.tile(tx, ty) ?: return null
+        val c = cache?.read(tx, ty, 1 shl 2)
+        val buf = if (c != null) c[3] as FloatBuffer? else direct(meshers.get()!!.build(t, false).detail)
+        val d = SubCells.split(buf)
+        return Built(t, false, null, null, d?.first ?: buf, null, null, true, null, d?.second, detOk = true, detOnly = true)
+    }
+
+    private fun buildTile(tx: Int, ty: Int, full: Boolean, withDetail: Boolean = true): Built? {
         val t = world.tile(tx, ty) ?: return null
         val k = ty * map.tilesX + tx
         val lod = direct(CityLod.build(t))
@@ -349,10 +392,12 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         }
         val minimal = (failures[k] ?: 0) >= 2
         val front = if (minimal) null else meshers.get()!!.waterfront(t)
-        if (!minimal) cache?.read(tx, ty)?.let { c ->
+        if (!minimal) cache?.read(tx, ty, if (withDetail) 15 else 15 and (1 shl 2).inv())?.let { c ->
+            if (!withDetail) c[3] = null                 // (an older tile format reads every mesh: drop it here)
             val g = SubCells.split(c[2] as FloatBuffer?); val d = SubCells.split(c[3] as FloatBuffer?)
             val f = SubCells.split(c[1] as FloatBuffer?, FSTRIDE); val v = SubCells.split(c[4] as FloatBuffer?)
-            return Built(t, c[0] as Boolean, f?.first ?: c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, v?.first ?: c[4] as FloatBuffer?, lod, true, g?.second, d?.second, f?.second, v?.second, front)
+            return Built(t, c[0] as Boolean, f?.first ?: c[1] as FloatBuffer?, g?.first ?: c[2] as FloatBuffer?, d?.first ?: c[3] as FloatBuffer?, v?.first ?: c[4] as FloatBuffer?, lod, true, g?.second, d?.second, f?.second, v?.second, front,
+                detOk = withDetail)
         }
         val m = meshers.get()!!.build(t, minimal)
         if (!minimal) cache?.write(tx, ty, m)
@@ -376,6 +421,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         val near = min(nearRadius, radius)
         // request nearest first (and a bit ahead of the camera); a chunk needs its detail inside the detail radius
         val want = ArrayList<Pair<Int, Float>>()
+        detailWant.clear()
         var total = 0
         for (dy in -rt..rt) for (dx in -rt..rt) {
             val tx = ctx + dx; val ty = cty + dy
@@ -389,6 +435,8 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val k = ty * map.tilesX + tx
             val needFull = d < near + TILE_SIZE * 0.71f
             val have = tiles[k]
+            // a full tile without its detail that came near enough: the detail mesh alone
+            if (have != null && have.full && !have.detOk && d < detailNeed() && !pending.contains(k)) { detailWant.add(Pair(k, d)); continue }
             if (pending.contains(k) || (have != null && (have.full || !needFull))) continue
             val ahead = (mx * fx + my * fy) / max(d, 1f)
             // missing chunks first (far version is quick), then detail upgrades
@@ -415,19 +463,31 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             }
         }
         want.sortBy { it.second }
-        for ((k, _) in want.take((8 - pending.size).coerceIn(0, 6))) {
+        for ((k, _) in want.take((maxInFlight - pending.size).coerceIn(0, 6))) {
             pending.add(k)
             val tx = k % map.tilesX; val ty = k / map.tilesX
             val (ox, oy) = map.tileOrigin(tx, ty)
-            val full = hypot(ox + TILE_SIZE / 2f - cx, oy + TILE_SIZE / 2f - cy) < near + TILE_SIZE * 0.71f || holdFull.contains(k)
+            val dc = hypot(ox + TILE_SIZE / 2f - cx, oy + TILE_SIZE / 2f - cy)
+            val full = dc < near + TILE_SIZE * 0.71f || holdFull.contains(k)
+            val withDet = dc < detailNeed() || holdFull.contains(k)
             pool.execute {
-                try { val b = buildTile(tx, ty, full); if (b != null) ready.add(b) else retry.add(k) }
+                try { val b = buildTile(tx, ty, full, withDet); if (b != null) ready.add(b) else retry.add(k) }
                 catch (e: Throwable) {
                     // never leave a hole: retry, and after two failures build it with ground and quays only
                     android.util.Log.e("Venice", "tile $tx,$ty failed", e)
                     failures[k] = (failures[k] ?: 0) + 1
                     retry.add(k)
                 }
+            }
+        }
+        // detail meshes for full tiles that came near, nearest first, in the slots left
+        detailWant.sortBy { it.second }
+        for ((k, _) in detailWant.take((maxInFlight - pending.size).coerceIn(0, 4))) {
+            pending.add(k)
+            val tx = k % map.tilesX; val ty = k / map.tilesX
+            pool.execute {
+                try { val b = buildDetail(tx, ty); if (b != null) ready.add(b) else retry.add(k) }
+                catch (e: Throwable) { android.util.Log.e("Venice", "detail $tx,$ty failed", e); retry.add(k) }
             }
         }
         // failed builds go back in the queue
@@ -442,6 +502,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             if (inHold(t.cx, t.cy)) continue
             if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
             else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
+            else if (t.full && t.detOk && t.detail != null && d > detailKeep()) { e.setValue(t.withoutDetail()); version++; noteChanged(t.cx, t.cy) }
         }
         if (hold == null) world.evictFar(cx, cy, rt + 2)
     }
@@ -487,27 +548,48 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     /** Keep the old tile visible until every part of the replacement is resident.
      *  Yield between GL calls if the current frame has spent its streaming budget. */
     private class Upload(val b: Built) {
+        companion object {
+            /** floats per upload piece (1 MB): the frame's 1.5 ms streaming budget is checked between pieces */
+            const val PIECE = 1 shl 18
+            val FLAYOUT = intArrayOf(3, 3, 2, 4, 4); val SLAYOUT = intArrayOf(3, 3, 2, 4)
+        }
         private var part = 0
         private var frontage: Mesh? = null
         private var mask = 0; private var cls = 0
         private var fac: Mesh? = null; private var gen: Mesh? = null
         private var det: Mesh? = null; private var veg: Mesh? = null; private var lod: Mesh? = null
 
+        /** the mesh being uploaded a piece at a time, and how many of its floats are in */
+        private var cur: Mesh? = null; private var curDone = 0
+
+        /** one piece of the current mesh part (2..6): true when that mesh is complete */
+        private fun piece(buf: java.nio.FloatBuffer?, stride: Int, layout: IntArray): Boolean {
+            if (buf == null || buf.capacity() < stride) return true
+            val total = buf.capacity() / stride * stride
+            val m = cur ?: Mesh(null, total / stride, stride, layout).also { cur = it; curDone = 0 }
+            val k = minOf(PIECE, total - curDone)
+            m.fill(buf, curDone, k); curDone += k
+            if (curDone < total) return false
+            when (part) { 2 -> fac = m; 3 -> gen = m; 4 -> det = m; 5 -> veg = m; 6 -> lod = m }
+            cur = null
+            return true
+        }
+
         fun advance(deadline: Long): GpuTile? {
             val t = b.t
             do {
-                when (part++) {
-                    0 -> b.packedMask?.let {
+                when (part) {
+                    0 -> { b.packedMask?.let {
                         mask = if (b.front == null) Tex.create(MASK_N, MASK_N, GL_RG, it, true, GL_RG8)
                             else Tex.create(MASK_N, MASK_N, GL_RGBA, it, true, GL_RGBA8)
-                    }
-                    1 -> if (b.packedMask != null) cls = Tex.create(MASK_N, MASK_N, GL_RED, t.cls!!, false, GL_R8)
-                    2 -> fac = b.fac?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3,3,2,4,4)) }
-                    3 -> gen = b.gen?.let { Mesh(it, it.capacity() / STRIDE) }
-                    4 -> det = b.det?.let { Mesh(it, it.capacity() / STRIDE) }
-                    5 -> veg = b.veg?.let { Mesh(it, it.capacity() / STRIDE) }
-                    6 -> lod = b.lod?.let { Mesh(it, it.capacity() / FSTRIDE, FSTRIDE, intArrayOf(3,3,2,4,4)) }
-                    7 -> frontage = b.front?.vertices?.takeIf { it.isNotEmpty() }?.let { Mesh(it) }
+                    }; part++ }
+                    1 -> { if (b.packedMask != null) cls = Tex.create(MASK_N, MASK_N, GL_RED, t.cls!!, false, GL_R8); part++ }
+                    2 -> if (piece(b.fac, FSTRIDE, FLAYOUT)) part++
+                    3 -> if (piece(b.gen, STRIDE, SLAYOUT)) part++
+                    4 -> if (piece(b.det, STRIDE, SLAYOUT)) part++
+                    5 -> if (piece(b.veg, STRIDE, SLAYOUT)) part++
+                    6 -> if (piece(b.lod, FSTRIDE, FLAYOUT)) part++
+                    7 -> { frontage = b.front?.vertices?.takeIf { it.isNotEmpty() }?.let { Mesh(it) }; part++ }
                 }
             } while (part < 8 && System.nanoTime() < deadline)
             if (part < 8) return null
@@ -516,6 +598,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         }
 
         fun discard() {
+            cur?.release(); cur = null
             fac?.release(); gen?.release(); det?.release(); veg?.release(); frontage?.release(); lod?.release()
             if (mask != 0) Tex.release(mask)
             if (cls != 0) Tex.release(cls)
@@ -538,6 +621,14 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             }
             com.blazebaal.venice.Bench.uploads++
             val replacement = job.advance(deadline) ?: return
+            if (b.detOnly) {
+                // the detail mesh joins the tile already there (if it is still there, full and without one)
+                val old = tiles[k]
+                if (old != null && old.full && !old.detOk) tiles[k] = old.withDetail(replacement.detail, b.detCells)
+                else replacement.detail?.release()
+                uploading = null; pending.remove(k); version++; noteChanged(x, y); n++
+                continue
+            }
             tiles.put(k, replacement)?.release()
             uploading = null; pending.remove(k)
             version++; noteChanged(x, y)

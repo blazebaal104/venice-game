@@ -47,6 +47,20 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("model files read in 64 KB pieces give exactly the floats of the old one-at-a-time reader") {
+        // FleetBake.readMesh got a fast path (it is every landmark, boat and bridge model at load); any byte-order or
+        // chunk-boundary slip would scramble every vertex
+        val files = File(assets, "landmarks").listFiles { f -> f.name.endsWith(".mesh") }!!.sortedBy { it.length() }.let { listOf(it.first(), it[it.size / 2], it.last()) } +
+            listOf(File(assets, "boat.mesh"))
+        var floats = 0L
+        for (f in files) {
+            val old = java.io.DataInputStream(java.util.zip.InflaterInputStream(f.inputStream()).buffered(1 shl 16)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } }
+            val new = FleetBake.readMesh(f.inputStream())
+            if (!old.contentEquals(new)) throw Failed("${f.name}: ${new.size} floats read, ${old.size} expected, or different values")
+            floats += new.size
+        }
+        "${files.size} models, $floats floats identical"
+    }
     test("Ferrovia KFC courtyard is unique, on land and in the city mesh") {
         val (tx,ty) = world.tileCoords(-1523f,619f)
         val t = requireNotNull(world.tile(tx,ty))

@@ -26,9 +26,9 @@ class MenuScene(ctx: Context) {
             val raw = DataInputStream(InflaterInputStream(ctx.assets.open("menu/city.bin")).buffered(1 shl 16)).use { it.readBytes() }
             val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
             count = bb.int
-            val data = ByteBuffer.allocateDirect(count * 16).order(ByteOrder.nativeOrder())
-            // positions are little-endian floats: copy through (native order on every Android CPU is little-endian)
-            data.put(raw, 4, count * 16); data.position(0)
+            // the bytes as read (little-endian floats + colour bytes = native order on every Android CPU), straight
+            // from the array: no second 8 MB direct copy (on a Tab S6 Lite that one allocation was the OutOfMemoryError)
+            val data = ByteBuffer.wrap(raw).order(ByteOrder.nativeOrder()); data.position(4)
             val ids = IntArray(2); glGenVertexArrays(1, ids, 0); glGenBuffers(1, ids, 1)
             vao = ids[0]
             glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, ids[1])

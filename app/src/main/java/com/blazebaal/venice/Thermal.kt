@@ -36,9 +36,37 @@ object Thermal {
 
     fun fps(): Int {
         val set = Settings.fpsTarget
-        val cap = when (step) { 0 -> set; 1 -> 90; 2 -> 60; else -> 45 }
+        val cap = when (maxOf(step, loadStep)) { 0 -> set; 1 -> 90; 2 -> 60; else -> 45 }
         return minOf(set, cap).coerceAtLeast(30)
     }
+
+    // ---- the GPU can't hold the setting even at the lowest resolution: a lower, steady rate instead
+    // (an S26 at "120" ran ~66 fps at the lowest resolution: uneven on a 120 Hz screen AND blurrier than needed; at
+    // 90 or 60 the frames come evenly and the resolution climbs back up). Same steps as the heat: 90, 60.
+    /** 0 = none, 1 = 90 cap, 2 = 60 cap (never lower for load alone: 45 is only for heat) */
+    @Volatile var loadStep = 0; private set
+    private var lateAtMin = 0f
+    private var probeAt = 0L; private var probeWait = 60_000_000_000L; private var probing = false; private var probeT = 0f
+
+    /** once a frame from the resolution scaler: [late] = frames over the budget, [atMin] = already at the lowest
+     *  resolution, [atMax] = at the highest */
+    fun load(dt: Float, late: Boolean, atMin: Boolean, atMax: Boolean) {
+        val now = System.nanoTime()
+        val lim = when (Settings.fpsTarget) { in 0..60 -> 0; in 61..90 -> 1; else -> 2 }    // how far it may step down
+        if (loadStep > lim) loadStep = lim
+        lateAtMin = if (late && atMin) lateAtMin + dt else max(0f, lateAtMin - dt * 0.5f)
+        if (probing) {
+            probeT += dt
+            if (lateAtMin > 2f) { loadStep++; probing = false; lateAtMin = 0f; probeAt = now; probeWait = min(probeWait * 2, 600_000_000_000L) }  // it can't: back down, wait longer next time
+            else if (probeT > 20f) { probing = false; probeWait = 60_000_000_000L }                                                                 // it holds: stay up
+            return
+        }
+        if (lateAtMin > 3f && loadStep < lim) { loadStep++; lateAtMin = 0f; probeAt = now; return }
+        // headroom: try the next rate up now and then (at the top resolution, after a while)
+        if (loadStep > 0 && atMax && !late && now - probeAt > probeWait) { loadStep--; probing = true; probeT = 0f; lateAtMin = 0f }
+    }
+    private fun max(a: Float, b: Float) = if (a > b) a else b
+    private fun min(a: Long, b: Long) = if (a < b) a else b
 
     /** call once per frame from the GL thread with the time the frame's work took (ns) */
     fun frame(workNs: Long) {

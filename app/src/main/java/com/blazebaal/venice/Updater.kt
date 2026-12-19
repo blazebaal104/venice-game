@@ -149,10 +149,19 @@ object Updater {
                 }
                 c.disconnect()
             } catch (e: Exception) { err = e.message ?: e.javaClass.simpleName }
+            // the copy into the installer (~150 MB) here on this thread: on the main thread it froze a Galaxy A15 for
+            // over 10 s and Android reported the game as not responding
+            var installErr: String? = null
+            if (ok) {
+                ui.post { label.text = "Preparo l'installazione…" }
+                installErr = install(act, file)
+            }
             ui.post {
                 try { dlg.dismiss() } catch (_: Exception) { }
-                if (ok) install(act, file)
-                else {
+                if (ok) {
+                    if (installErr != null && !act.isFinishing) AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle("Aggiornamento non riuscito").setMessage(installErr).setPositiveButton("OK", null).show()
+                } else {
                     file.delete(); busy = false
                     if (!cancelled) AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setTitle("Aggiornamento non riuscito").setMessage("$err\n\nRiprova più tardi.")
@@ -162,9 +171,10 @@ object Updater {
         }.apply { isDaemon = true; name = "update-download" }.start()
     }
 
-    /** the APK into an installer session; Android shows its own "update this app?" screen and restarts the game */
-    private fun install(act: Activity, file: File) {
-        try {
+    /** the APK into an installer session; Android shows its own "update this app?" screen and restarts the game.
+     *  Off the main thread (a long file copy); returns the error to show, or null */
+    private fun install(act: Activity, file: File): String? {
+        return try {
             val pi = act.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             params.setAppPackageName(act.packageName)
@@ -177,10 +187,10 @@ object Updater {
                 val intent = Intent(act, InstallReceiver::class.java).setAction(ACTION)
                 s.commit(PendingIntent.getBroadcast(act, id, intent, flags).intentSender)
             }
+            null
         } catch (e: Exception) {
             file.delete(); busy = false
-            AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Aggiornamento non riuscito").setMessage(e.message ?: e.javaClass.simpleName).setPositiveButton("OK", null).show()
+            e.message ?: e.javaClass.simpleName
         }
     }
 

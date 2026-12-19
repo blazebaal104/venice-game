@@ -66,6 +66,9 @@ class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray
         }
     }
 
+    /** its size on the GPU (for MemTrack); declared before init, which sets it */
+    private var bytes = 0L
+
     init {
         val a = IntArray(1)
         glGenVertexArrays(1, a, 0); vao = a[0]
@@ -74,6 +77,7 @@ class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         if (buf != null) { buf.position(0); glBufferData(GL_ARRAY_BUFFER, count * stride * 4, buf, GL_STATIC_DRAW) }
         else { glBufferData(GL_ARRAY_BUFFER, count * stride * 4, null, GL_STATIC_DRAW); if (src != null && count > 0) stream(src, 0, count * stride, 0) }
+        bytes = count.toLong() * stride * 4; com.blazebaal.venice.MemTrack.vboAdd(bytes)
         var off = 0
         for ((loc, n) in layout.withIndex()) {
             glEnableVertexAttribArray(loc)
@@ -84,7 +88,18 @@ class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray
     }
 
     fun draw() { if (count == 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, 0, count); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += count; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += count.toLong() }
-    fun release() { glDeleteBuffers(1, intArrayOf(vbo), 0); glDeleteVertexArrays(1, intArrayOf(vao), 0) }
+    fun release() {
+        glDeleteBuffers(1, intArrayOf(vbo), 0); glDeleteVertexArrays(1, intArrayOf(vao), 0)
+        com.blazebaal.venice.MemTrack.vboAdd(-bytes); bytes = 0L
+    }
+    /** floats from .. from+n of src into the same place of this (empty-made) buffer: a big mesh uploaded a piece per
+     *  call, spread over frames, instead of one 20 MB glBufferData that stalls the frame it lands in */
+    fun fill(src: FloatBuffer, from: Int, n: Int) {
+        glBindBuffer(GL_ARRAY_BUFFER, vbo)
+        src.position(from)
+        glBufferSubData(GL_ARRAY_BUFFER, from * 4, n * 4, src)
+        src.position(0)
+    }
     /** vertices first .. first+n only (one section of a model) */
     fun drawRange(first: Int, n: Int) { if (n <= 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, first, n); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += n.toLong() }
     /** re-upload vertices first .. first+n from data (the same positions in it) */
