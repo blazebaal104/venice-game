@@ -248,20 +248,52 @@ object Settings {
     /** radius (m) of the fully detailed city around you; past it, out to the render distance, the light far version */
     // (Ultra used to keep the full city out to 700 m: that much detailed geometry ran every phone out of memory)
     fun detailRadius() = (if (simple) 256f else when (quality) { PERFORMANCE -> 300f; BALANCED -> 420f; QUALITY -> 500f; else -> 560f }).coerceAtMost(renderDistance)
-    /** a phone whose GPU or memory can't carry the realistic look: true for entry-level Mali, PowerVR, older Adreno */
-    fun lowEnd(gpu: String, ramMb: Long): Boolean {
+    /** a phone whose GPU or memory can't carry the realistic look: entry-level and mid-range Mali, PowerVR, older Adreno */
+    fun lowEnd(gpu: String, ramMb: Long): Boolean = tier(gpu, ramMb) <= 1
+
+    const val TIER_LOW = 0; const val TIER_MID = 1; const val TIER_HIGH = 2; const val TIER_FLAGSHIP = 3
+    /** what the phone can carry, from its GPU name (GL_RENDERER + vendor) and memory (MB, 0 unknown):
+     *  low (Galaxy A15, Tab S6 Lite), mid (Galaxy A55), high, flagship (Galaxy S26). Unknown GPUs count as mid. */
+    fun tier(gpu: String, ramMb: Long): Int {
         val g = gpu.lowercase()
-        if (ramMb in 1..5000) return true
-        if (Regex("mali-(t|g3|g5[0-9]|g6[0-9])").containsMatchIn(g)) return true
-        if ("powervr" in g || "ge8" in g || "bxm" in g) return true
-        Regex("adreno \\(tm\\) (\\d+)").find(g)?.let { m -> val v = m.groupValues[1].toInt(); if (v < 620) return true }
-        return false
+        var t = TIER_MID
+        val adreno = Regex("adreno[^0-9]*(\\d{3})").find(g)?.groupValues?.get(1)?.toIntOrNull()
+        val xclipse = Regex("xclipse[^0-9]*(\\d{3})").find(g)?.groupValues?.get(1)?.toIntOrNull()
+        val mali = Regex("mali-g(\\d{2,3})").find(g)?.groupValues?.get(1)?.toIntOrNull()
+        when {
+            adreno != null -> t = when { adreno < 620 -> TIER_LOW; adreno < 650 -> TIER_MID; adreno < 740 -> TIER_HIGH; else -> TIER_FLAGSHIP }
+            xclipse != null -> t = when { xclipse < 900 -> TIER_MID; xclipse < 940 -> TIER_HIGH; else -> TIER_FLAGSHIP }
+            "immortalis" in g -> t = TIER_FLAGSHIP
+            mali != null -> t = when {
+                mali < 57 -> TIER_LOW                                    // G31, G51, G52
+                mali < 70 -> if (mali == 57 && "mc2" in g) TIER_LOW else TIER_MID     // G57 MC2 (A15) / G68 (A55)
+                mali < 100 -> TIER_HIGH                                  // G76, G77, G78
+                mali < 700 -> TIER_MID                                   // G610 / G615 (mid-range of the new naming)
+                else -> if (Regex("mc(\\d+)").find(g)?.groupValues?.get(1)?.toIntOrNull()?.let { it >= 10 } == true) TIER_FLAGSHIP else TIER_HIGH  // G710/G715/G720
+            }
+            "mali-t" in g || "powervr" in g || "ge8" in g -> t = TIER_LOW
+            "bxm" in g -> t = TIER_MID
+        }
+        // memory caps it: 4 GB phones were killed for memory on anything heavier
+        if (ramMb in 1..4500) t = TIER_LOW
+        else if (ramMb in 4501..6500 && t > TIER_MID) t = TIER_MID
+        else if (ramMb in 6501..9000 && t > TIER_HIGH) t = TIER_HIGH
+        return t
     }
-    /** first start (or the update that brought the far city): pick the look the phone can carry */
+    /** first start (or an update that re-tunes): the look, distance and frame rate the phone can carry */
     fun autoTune(gpu: String, ramMb: Long) {
-        if (lowEnd(gpu, ramMb)) { applyMode(true); texQuality = 0; renderDistance = 512f; fpsTarget = 30 }
-        else applyMode(false)
+        when (tier(gpu, ramMb)) {
+            TIER_LOW -> { applyMode(true); texQuality = 0; renderDistance = 384f; fpsTarget = 30 }
+            TIER_MID -> { applyMode(true); texQuality = 1; renderDistance = 512f; fpsTarget = 60 }
+            TIER_HIGH -> { applyMode(false); texQuality = 1; applyPreset(BALANCED); fpsTarget = 60 }
+            else -> { applyMode(false); texQuality = 1; applyPreset(QUALITY); fpsTarget = 120 }   // steps down by itself (Thermal.load) if the GPU can't hold it
+        }
+        resolution = 0
     }
+    /** Realistica: the distance (m) within which walls get the full procedural facade shader (beyond, the light one) */
+    fun facadeDetailM() = when (quality) { PERFORMANCE -> 40f; BALANCED -> 60f; QUALITY -> 75f; else -> 95f }
+    /** Realistica: the water's mirror image, as a share of the screen's resolution */
+    fun reflectionScale() = when (quality) { PERFORMANCE -> 0.33f; BALANCED -> 0.40f; QUALITY -> 0.46f; else -> 0.5f }
     /** lowest it may drop to: never below 70 % any more, that is what made the city look like 144p */
     // Realistica: the dynamic resolution may go down to 75 % of the chosen one to hold the frame rate (a fixed
     // "Risoluzione" used to pin it: on an S21 Ultra that meant 100 % at 15-20 fps)
@@ -316,13 +348,14 @@ object Settings {
         simple = p.getBoolean("simple", false)
         dayNight = p.getInt("dayNight", 0)
         texQuality = p.getInt("texQuality", 1)
-        needsTune = p.getInt("settingsVersion", 1) < 5
+        // 6: the re-tuned presets and GPU tiers (once on every phone: some 4 GB phones were on settings that killed them)
+        needsTune = p.getInt("settingsVersion", 1) < 6
         clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f)
     }
     fun save(ctx: Context) {
         com.blazebaal.venice.Bench.beforeSave()
         ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit()
-            .putInt("settingsVersion", 5).putInt("texQuality", texQuality)
+            .putInt("settingsVersion", 6).putInt("texQuality", texQuality)
             .putInt("quality", quality).putFloat("renderDistance", renderDistance).putFloat("vegDistance", vegetationDistance).putFloat("detailDistance", detailDistance)
             .putInt("resolution", resolution).putInt("fps", fpsTarget)
             .putBoolean("shadows", shadows).putBoolean("reflections", reflections).putBoolean("bloom", bloom)

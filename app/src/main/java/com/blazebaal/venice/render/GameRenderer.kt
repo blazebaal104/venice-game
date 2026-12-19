@@ -81,7 +81,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var waterN = 0; private var foamT = 0
 
     private var width = 1; private var height = 1
-    private var scale = 0.85f; private var targetsScale = -1f; private var targetsSimple = false
+    private var scale = 0.85f; private var targetsScale = -1f; private var targetsSimple = false; private var reflScaleNow = -1f
     private var scene: Target? = null; private var refl: Target? = null; private var bloomA: Target? = null; private var bloomB: Target? = null
     private lateinit var cityShadow: ShadowMap; private lateinit var boatShadow: ShadowMap
     private var lightVP = Mat4.identity(); private var lightVPB = Mat4.identity()
@@ -131,6 +131,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var mapBytes: ByteArray? = null
     private val boot: List<Pair<String, () -> Unit>> = listOf(
         "Leggo la mappa di Venezia" to {
+            NoiseTex.start()            // baked on two threads while the rest loads (render/NoiseTex)
             val bytes = ctx.assets.open("venice.map").use { it.readBytes() }
             world = WorldMap(MapData(java.io.ByteArrayInputStream(bytes)))
             // the approved changes from the map editor (core/MapEdits): tiles, landmarks, bridges, pontoons
@@ -179,6 +180,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         },
         "Carico pietra, intonaco e legno" to { texArr = TexArrays.load(ctx, L.COUNT, if (Settings.texQuality == 0) 1 else 0) },
         "Preparo ombre e acqua" to {
+            NoiseTex.upload()
             cityShadow = ShadowMap(2048); boatShadow = ShadowMap(1024)
             groundQuad = Mesh(floatArrayOf(0f, 0f, 0f, 256f, 0f, 0f, 256f, 256f, 0f, 0f, 0f, 0f, 256f, 256f, 0f, 0f, 256f, 0f), 3, intArrayOf(3))
             skyTri = Mesh(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f), 2, intArrayOf(2))
@@ -1562,14 +1564,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun ensureTargets() {
-        if (abs(targetsScale - scale) < 0.001f && targetsSimple == Settings.simple) return
+        if (abs(targetsScale - scale) < 0.001f && targetsSimple == Settings.simple && reflScaleNow == Settings.reflectionScale()) return
         targetsScale = scale; targetsSimple = Settings.simple
         Bench.retargets++
         val w = max(64, (width * scale).toInt()); val h = max(64, (height * scale).toInt())
         Bench.drain()
         scene?.release(); refl?.release(); bloomA?.release(); bloomB?.release()
         scene = Target(w, h, !Settings.simple, true)          // "Semplice": 8-bit colour, half the memory traffic of HDR
-        refl = Target(max(32, (w * 0.42f).toInt()), max(32, (h * 0.42f).toInt()), true, true); reflValid = false
+        val rs = Settings.reflectionScale(); reflScaleNow = rs
+        refl = Target(max(32, (w * rs).toInt()), max(32, (h * rs).toInt()), true, true); reflValid = false
         bloomA = Target(w / 4, h / 4, true, false); bloomB = Target(w / 4, h / 4, true, false)
         GameState.renderScale = scale
     }
@@ -2540,6 +2543,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         sky.vec3("uSkyZenith", zenith[0] * k, zenith[1] * k, zenith[2] * k); sky.vec3("uSunCol", sunCol[0] * k, sunCol[1] * k, sunCol[2] * k)
         sky.f("uMirrorSky", if (mirrored) 1f else 0f); sky.f("uTime", time)
         sky.f("uStars", stars); sky.f("uDusk", dusk); sky.vec3("uTrueSun", DayCycle.trueSun)
+        NoiseTex.bind(); sky.i("uNoise", NoiseTex.UNIT)
         sky.f("uCloudCover", if (Settings.liveWeather || Weather.override > 0) Weather.clouds() else 0.55f)
         sky.f("uHazeH", (34f / drawDist).coerceIn(0.02f, 0.25f))
         if ((Settings.liveWeather && Weather.live) || Weather.override > 0) { val w = Weather.windVecInto(windScratch); sky.vec2("uWind", w[0] * 0.4f, w[1] * 0.4f) } else sky.vec2("uWind", 1f, 0.375f)
@@ -2565,12 +2569,21 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, boatShadow.tex); p.i("uShadowB", 9)
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[0]); p.i("uAlb", 3)
         glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[1]); p.i("uNrm", 4)
+        NoiseTex.bind(); p.i("uNoise", NoiseTex.UNIT)
         p.mat4("uLightVP", lightVP); p.mat4("uLightVPB", lightVPB); p.f("uShadowOn", if (shadows && Settings.shadows && !Settings.simple && cityShadow.tex != 0) 1f else 0f)
     }
 
     private fun drawOpaque(vp: FloatArray, mir: FloatArray, clipZ: Float, maxDist: Float, bm: FloatArray, reflection: Boolean) {
+        // the water's mirror image (small, broken up by the ripples) is drawn with the light programs: it ran the full
+        // facade and generic shaders on every reflected wall at any distance, while the main view keeps the full facade
+        // shader to the nearest ~70 m. The member is swapped (not shadowed) so the helpers called in here use it too
+        val keepGeneric = generic
+        if (reflection) generic = genericLow
+        try { drawOpaqueIn(vp, mir, clipZ, maxDist, bm, reflection) } finally { generic = keepGeneric }
+    }
+    private fun drawOpaqueIn(vp: FloatArray, mir: FloatArray, clipZ: Float, maxDist: Float, bm: FloatArray, reflection: Boolean) {
         // bench: what the light facade shader everywhere would give (bench_skip=faclow)
-        val facade = if (!Bench.on("faclow")) facadeLow else this.facade
+        val facade = if (!Bench.on("faclow") || reflection) facadeLow else this.facade
         val pv = Mat4.mul(vp, mir)
         setPlanes(pv)
         visible.clear()
@@ -2601,7 +2614,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // Realistica facade LOD: the full procedural facade shader only within ~70 m, the light one beyond, crossfaded
         // with a per-pixel dither over 15 m (each pixel drawn by exactly one of the two)
         if (!reflection) Bench.sec(10)
-        val split = if (!reflection && !Settings.simple && Bench.on("faclod")) FACADE_LOD_M else 0f
+        val split = if (!reflection && !Settings.simple && Bench.on("faclod")) Settings.facadeDetailM() else 0f
         facade.use(); common(facade, vp, mir, clipZ, !reflection); facade.f("uLodSplit", split)
         if (!reflection) Bench.cat(2)
         if (Bench.on("facade")) for (t in visible) {
