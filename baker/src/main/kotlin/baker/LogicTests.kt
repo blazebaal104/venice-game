@@ -1282,6 +1282,10 @@ private fun Suite.define() {
         }
         check(w.textureRevision!=still) { "moving sources did not wake field" }
         measure("packBoth",80) { w.pack(buf); FarWake.pack(far) }
+        repeat(905) { w.begin(0f,0f); w.step() }
+        val settled=w.textureRevision
+        repeat(3) { w.begin(0f,0f); w.step() }
+        check(w.textureRevision==settled && w.sample(0f,0f)==0f) { "idle field did not settle" }
         w.clear()
         val out=FloatArray(16)
         var sum=0f

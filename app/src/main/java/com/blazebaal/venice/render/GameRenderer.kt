@@ -214,6 +214,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     )
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        Bench.contextCreated()
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
@@ -2098,8 +2099,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.taxiHull = taxiMode
             Bench.sec(17)
             if (!wrecked && shift?.auto == null) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
-            Bench.sec(0)
             else { boat.time += sdt; boat.resetWakeContact() }
+            Bench.sec(0)
             // the hurt engine smokes from under its cover (or what's left of it)
             if (damage.hits >= 2 && !wrecked) {
                 val bmm = boatModel(); val e = objToWorld(bmm, -0.32f, 0f, if (damage.cowlLost) 0.6f else 1.0f)

@@ -105,6 +105,7 @@ object WakeWaves {
             world?.moveLand(land, N, nx, ny, CELL, dx, dy)
         }
         ox = nx; oy = ny
+        if (!kelvinTrack && !FarWake.ready) textureRevision++
         if (!kelvinTrack) FarWake.begin(nx+N*CELL/2,ny+N*CELL/2,world)
         if (revision % 90 == 0) sources.values.removeAll { revision - it.tick > (KELVIN_AGE/STEP).toInt() + 30 }
     }

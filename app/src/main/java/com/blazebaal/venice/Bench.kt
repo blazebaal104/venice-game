@@ -263,6 +263,17 @@ object Bench {
         "reflection", "ground", "facadeNear", "facadeFar", "boats", "characters", "sky", "waterSimple",
         "streaming", "physics", "networkSync", "wake", "pose")
     private val NS = SEC.size
+    @Volatile var localCosts = emptyList<String>()
+        private set
+    private val phaseTime = DoubleArray(NS)
+    private var measuredFrames = 0L
+    private var maxInterval = 0.0
+    private var maxStreaming = 0.0
+    private var over33 = 0L
+    fun contextCreated() {
+        // Query names and pending results belong to the old EGL context.
+        timerOk = -1; curQ = -1; qHead = 0; qCount = 0; curSec = -1
+    }
     private val byDraw = LongArray(NS)
     private val byVertex = LongArray(NS)
     private val samples = IntArray(NS)
@@ -330,9 +341,10 @@ object Bench {
         // the query covers the offscreen passes only: one still pending on the window surface crashes the Mali driver
         // when that surface is resized (a mode switch) before the result is read
         if (timerOk == 1 && curQ >= 0 && (splitQueries || i < 0 || i == 7)) { GLES30.glEndQuery(GL_TIME_ELAPSED); curQ = -1 }
+        val firstSection = curSec < 0
         curSec = i; secT0 = now; startDraw=draws; startVertex=verts
         // Alternate whole offscreen frames with per-pass samples. Never nest queries.
-        val sample = if (splitQueries) i in 1..15 && i!=7 else i==0 && curQ<0
+        val sample = if (splitQueries) i in 1..15 && i!=7 else i==0 && curQ<0 && firstSection
         if (sample && timerOk == 1 && qCount < 64) {
             curQ = qHead; qSec[qHead] = if (splitQueries) i else -1
             GLES30.glBeginQuery(GL_TIME_ELAPSED, qIds[qHead]); qHead = (qHead + 1) % 64; qCount++
@@ -368,6 +380,13 @@ object Bench {
         if (secStart == 0L) secStart = end
         secN++; secInt += interval; secWorst = max(secWorst, interval); secCpu += cpu; secDraws += draws; secVerts += verts
         if (inGameNow && !inGame) { inGame = true; runStart = end; startPhase(end) }
+        if (inGameNow) {
+            measuredFrames++
+            maxInterval=max(maxInterval,interval)
+            maxStreaming=max(maxStreaming,frameSec[16])
+            if (interval > 33.0) over33++
+            for (i in SEC.indices) phaseTime[i]+=frameSec[i]
+        }
         if (inGame && cycle.isNotEmpty()) cycleStep(end, interval, cpu)
         if (inGame) {
             // into the delay line; committed to the phase statistics 3 s later unless a recovery drops it
@@ -450,6 +469,7 @@ object Bench {
 
     private fun startPhase(now: Long) {
         hitchUp = 0; hitchRt = 0; hitchOther = 0; droppedFrames = 0; phRecoveries = 0
+        phaseTime.fill(0.0); measuredFrames=0L; maxInterval=0.0; maxStreaming=0.0; over33=0L
         over20ms = 0
         hist.fill(0); phN = 0; phInt = 0.0; phCpu = 0.0; phGpu = 0.0; phGpuN = 0; phStart = now; phT0Temp = temp()
     }
@@ -459,6 +479,11 @@ object Bench {
         var acc = 0L; var p99 = 100.0; val lim = (phN * 99 + 99) / 100
         for (b in hist.indices) { acc += hist[b]; if (acc >= lim) { p99 = (b + 1) / 4.0; break } }
         val secs = (now - phStart) / 1e9
+        // Raw render-thread sections include recovery frames, unlike the filtered FPS series.
+        val top = SEC.indices.sortedByDescending { phaseTime[it] }.take(5).map {
+            SEC[it]+"   "+String.format(java.util.Locale.US,"%.3f ms",phaseTime[it]/maxOf(1L,measuredFrames))
+        }
+        localCosts = top + String.format(java.util.Locale.US,"Picco %.1f ms · Chunk %.2f ms · Oltre 33 ms %d",maxInterval,maxStreaming,over33)
         last = org.json.JSONObject().put("secs", secs.roundToInt()).put("fps", (phN * 10000.0 / max(1.0, phInt)).roundToInt() / 10.0).put("low1", (10000.0 / p99).roundToInt() / 10.0)
             .put("over20ms", over20ms).put("cpuMs", (phCpu / phN * 100).roundToInt() / 100.0).put("hitches", hitchUp + hitchRt + hitchOther).put("hitchUpload", hitchUp).put("hitchRetarget", hitchRt)
             .put("tempFrom", phT0Temp.toDouble()).put("tempTo", temp().toDouble()).put("thermal", thermal()).put("fpsTarget", Settings.fpsTarget).put("recoveries", phRecoveries)
