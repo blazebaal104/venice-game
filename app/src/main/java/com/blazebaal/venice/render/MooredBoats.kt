@@ -217,7 +217,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         return m
     }
     private fun readPart(name: String): FloatArray? =
-        try { DataInputStream(InflaterInputStream(ctx.assets.open("boats/parts/$name.mesh")).buffered(1 shl 15)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } } } catch (e: Exception) { null }
+        try { FleetBake.readMesh(ctx.assets.open("boats/parts/$name.mesh")) } catch (e: Exception) { null }
     private fun dataOnce(name: String): FloatArray? {
         partData[name]?.let { return it }
         if (name in missing) return null

@@ -38,7 +38,23 @@ object FleetBake {
     }
 
     /** a model file (deflated: vertex count, then STRIDE big-endian floats per vertex) */
-    fun readMesh(input: InputStream): FloatArray = DataInputStream(InflaterInputStream(input).buffered(1 shl 16)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } }
+    fun readMesh(input: InputStream): FloatArray = InflaterInputStream(input, java.util.zip.Inflater(), 1 shl 16).use { inp ->
+        // 64 KB at a time through a byte buffer (one readFloat() call per float was most of the loading time of
+        // a 25 MB model)
+        val chunk = ByteArray(1 shl 16)
+        fun fill(n: Int) { var o = 0; while (o < n) { val k = inp.read(chunk, o, n - o); if (k < 0) throw java.io.EOFException(); o += k } }
+        fill(4)
+        val n = java.nio.ByteBuffer.wrap(chunk, 0, 4).int
+        val out = FloatArray(n * STRIDE)
+        var done = 0
+        while (done < out.size) {
+            val k = minOf(chunk.size / 4, out.size - done)
+            fill(k * 4)
+            java.nio.ByteBuffer.wrap(chunk, 0, k * 4).asFloatBuffer().get(out, done, k)    // big-endian, as written
+            done += k
+        }
+        out
+    }
 
     /** the bridges' blocks, as GameRenderer places the bridges (bridges/bridges.txt: mesh x y rotDeg sx sy sz) */
     fun bridgeBlocks(lines: List<String>, mesh: (String) -> FloatArray?, world: WorldMap): List<FloatArray> {

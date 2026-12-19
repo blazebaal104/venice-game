@@ -35,6 +35,7 @@ class MainActivity : Activity(), GameActions {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Reports.install(this)          // crashes are saved, shown on the next launch's menu and (if allowed) sent
+        MemTrack.start(this)           // what is using memory, every 15 s (for an out-of-memory report)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Settings.load(this)
         com.blazebaal.venice.jobs.Jobs.load(this)
