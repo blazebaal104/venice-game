@@ -252,14 +252,17 @@ class Target(val w: Int, val h: Int, hdr: Boolean, depth: Boolean) {
             glBindRenderbuffer(GL_RENDERBUFFER, rb); glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h)
             glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rb)
         }
-        fun alloc(internal: Int, type: Int) {
+        fun alloc(internal: Int, type: Int, format: Int = GL_RGBA) {
             glBindTexture(GL_TEXTURE_2D, tex)
-            glTexImage2D(GL_TEXTURE_2D, 0, internal, w, h, 0, GL_RGBA, type, null)
+            glTexImage2D(GL_TEXTURE_2D, 0, internal, w, h, 0, format, type, null)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0)
         }
-        if (hdr) { alloc(GL_RGBA16F, GL_HALF_FLOAT); isHdr = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE }
+        // HDR: packed 32-bit float colour (R11G11B10) where the GPU can render to it - half the memory traffic of
+        // RGBA16F on every pass that writes or reads the scene (nothing reads the scene's alpha); else RGBA16F
+        if (hdr && packedHdrOk) { while (glGetError() != GL_NO_ERROR) { }; alloc(GL_R11F_G11F_B10F, GL_HALF_FLOAT, GL_RGB); isHdr = glGetError() == GL_NO_ERROR && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE; if (!isHdr) packedHdrOk = false }
+        if (hdr && !isHdr) { alloc(GL_RGBA16F, GL_HALF_FLOAT); isHdr = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE }
         if (!isHdr) alloc(GL_RGBA8, GL_UNSIGNED_BYTE)
         // never leave fresh video memory uninitialised (it can hold NaNs that leak into later passes)
         glViewport(0, 0, w, h); glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or (if (depth) GL_DEPTH_BUFFER_BIT else 0))
@@ -269,7 +272,11 @@ class Target(val w: Int, val h: Int, hdr: Boolean, depth: Boolean) {
     /** the depth of this pass is not needed any more: tile-based GPUs (Mali, PowerVR, Adreno) then never write it
      *  back to memory - a whole screen of bandwidth saved per pass */
     fun dropDepth() { if (rb != 0) { glBindFramebuffer(GL_FRAMEBUFFER, fbo); glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, DEPTH, 0) } }
-    private companion object { val DEPTH = intArrayOf(GL_DEPTH_ATTACHMENT) }
+    companion object {
+        private val DEPTH = intArrayOf(GL_DEPTH_ATTACHMENT)
+        /** cleared the first time the packed format fails on this GPU (then RGBA16F, as before) */
+        @Volatile var packedHdrOk = true
+    }
     fun release() {
         glDeleteFramebuffers(1, intArrayOf(fbo), 0); glDeleteTextures(1, intArrayOf(tex), 0)
         if (rb != 0) glDeleteRenderbuffers(1, intArrayOf(rb), 0)
