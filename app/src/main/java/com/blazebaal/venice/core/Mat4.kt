@@ -18,20 +18,51 @@ object Mat4 {
         return out
     }
 
-    fun perspective(fovYRad: Float, aspect: Float, near: Float, far: Float): FloatArray {
+    // Local to the owning renderer. The caller owns the output matrix.
+    class HullTransform {
+        private val a=FloatArray(16)
+        fun set(x:Float,y:Float,z:Float,yaw:Float,pitch:Float,roll:Float,
+                scale:Float,centre:Float,out:FloatArray,pivot:Float=0f,lift:Float=0f):FloatArray {
+            val c=cos(yaw); val s=sin(yaw)
+            val u=cos(pitch); val v=sin(pitch)
+            val r=cos(roll); val t=sin(roll)
+            val m=if (pivot==0f) out else a
+            m[0]=c*u; m[1]=s*u; m[2]=-v; m[3]=0f
+            m[4]= -s*r+c*v*t; m[5]=c*r+s*v*t; m[6]=u*t; m[7]=0f
+            m[8]=s*t+c*v*r; m[9]= -c*t+s*v*r; m[10]=u*r; m[11]=0f
+            m[12]=x; m[13]=y; m[14]=z; m[15]=1f
+            if (pivot!=0f) {
+                val cl=cos(lift); val sl=sin(lift)
+                for (i in 0..2) {
+                    out[i]=a[i]*cl-a[8+i]*sl
+                    out[4+i]=a[4+i]
+                    out[8+i]=a[i]*sl+a[8+i]*cl
+                    out[12+i]=(a[12+i]+a[i]*pivot)-out[i]*pivot
+                }
+                out[3]=0f; out[7]=0f; out[11]=0f; out[15]=1f
+            }
+            for (i in 0..2) {
+                out[i]*=scale; out[i+4]*=scale; out[i+8]*=scale
+                out[i+12]-=out[i]*centre
+            }
+            return out
+        }
+    }
+
+    fun perspective(fovYRad: Float, aspect: Float, near: Float, far: Float, out:FloatArray=FloatArray(16)): FloatArray {
         val f = 1f / tan(fovYRad / 2)
-        val m = FloatArray(16)
+        val m = out; m.fill(0f)
         m[0] = f / aspect; m[5] = f; m[10] = (far + near) / (near - far); m[11] = -1f; m[14] = 2 * far * near / (near - far)
         return m
     }
 
-    fun lookAt(ex: Float, ey: Float, ez: Float, cx: Float, cy: Float, cz: Float, ux: Float, uy: Float, uz: Float): FloatArray {
+    fun lookAt(ex: Float, ey: Float, ez: Float, cx: Float, cy: Float, cz: Float, ux: Float, uy: Float, uz: Float, out:FloatArray=FloatArray(16)): FloatArray {
         var fx = cx - ex; var fy = cy - ey; var fz = cz - ez
         val fl = sqrt(fx * fx + fy * fy + fz * fz); fx /= fl; fy /= fl; fz /= fl
         var sx = fy * uz - fz * uy; var sy = fz * ux - fx * uz; var sz = fx * uy - fy * ux
         val sl = sqrt(sx * sx + sy * sy + sz * sz); sx /= sl; sy /= sl; sz /= sl
         val vx = sy * fz - sz * fy; val vy = sz * fx - sx * fz; val vz = sx * fy - sy * fx
-        val m = identity()
+        val m = out; m[3]=0f; m[7]=0f; m[11]=0f; m[15]=1f
         m[0] = sx; m[4] = sy; m[8] = sz
         m[1] = vx; m[5] = vy; m[9] = vz
         m[2] = -fx; m[6] = -fy; m[10] = -fz

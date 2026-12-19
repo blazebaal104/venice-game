@@ -315,7 +315,7 @@ class InstMesh(val stride: Int, layout: IntArray, val maxInstances: Int) {
         glBufferData(GL_ARRAY_BUFFER, maxInstances * stride * 4, null, GL_STREAM_DRAW)   // orphan: no sync stall
         glBufferSubData(GL_ARRAY_BUFFER, 0, count * stride * 4, buf)
     }
-    fun draw() { if (count == 0) return; glBindVertexArray(vao); glDrawArraysInstanced(GL_TRIANGLES, 0, 6, count); com.blazebaal.venice.Bench.draws++ }
+    fun draw() { if (count == 0) return; glBindVertexArray(vao); glDrawArraysInstanced(GL_TRIANGLES, 0, 6, count); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += 6L*count }
 }
 
 /** Depth-only shadow map (hardware PCF compare). */

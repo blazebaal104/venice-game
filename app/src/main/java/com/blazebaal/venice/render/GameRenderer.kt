@@ -214,6 +214,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     )
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        Bench.contextCreated()
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
@@ -1706,31 +1707,26 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glEnable(GL_DEPTH_TEST)
     }
 
-    private fun boatModel(): FloatArray {
+    private val transforms = Mat4.HullTransform()
+    private val sceneView = FloatArray(16)
+    private val sceneProjection = FloatArray(16)
+    private val sceneVP = FloatArray(16)
+    private val playerFrame = FloatArray(16)
+    private val playerHull = FloatArray(16)
+    private fun boatModel(out:FloatArray=FloatArray(16)): FloatArray {
         // flat out the bow rides high, ~15 deg in all: the physics gives the planing attitude (~5 deg) and this adds
         // the rest about the transom (the stern stays in the water, the bow climbs), from 75 % of top speed up
         val f = (abs(boat.surge) / Boat.TOP_SPEED).coerceIn(0f, 1f)
         val extra = 0.17f * smoothstep(0.75f, 1f, f) * (1f - 0.5f * boat.porpoise)
         visPitch += (extra - visPitch) * 0.08f
-        var m = Mat4.translation(boat.x, boat.y, boat.z + boat.porpZ)
-        m = Mat4.mul(m, Mat4.rotZ(boat.heading)); m = Mat4.mul(m, Mat4.rotY(-(boat.pitch + boat.porpPitch))); m = Mat4.mul(m, Mat4.rotX(boat.roll))
-        // the extra lift, pivoting on the transom
-        val px = -Boat.HALF_LEN * 0.85f
-        m = Mat4.mul(m, Mat4.translation(px, 0f, 0f)); m = Mat4.mul(m, Mat4.rotY(-visPitch)); m = Mat4.mul(m, Mat4.translation(-px, 0f, 0f))
-        val s = Mat4.identity(); s[0] = Boat.SCALE; s[5] = Boat.SCALE; s[10] = Boat.SCALE
-        m = Mat4.mul(m, s)
-        return Mat4.mul(m, Mat4.translation(-Boat.MESH_CX, 0f, 0f))
+        return transforms.set(boat.x,boat.y,boat.z+boat.porpZ,boat.heading,-(boat.pitch+boat.porpPitch),
+            boat.roll,Boat.SCALE,Boat.MESH_CX,out,-Boat.HALF_LEN*0.85f,-visPitch)
     }
     private var visPitch = 0f
     private var lastSplash = 0f
     /** the boat's frame in the world (metres, x to the bow), as boatModel() places the hull, without its mesh scale */
-    private fun boatFrame(): FloatArray {
-        var m = Mat4.translation(boat.x, boat.y, boat.z + boat.porpZ)
-        m = Mat4.mul(m, Mat4.rotZ(boat.heading)); m = Mat4.mul(m, Mat4.rotY(-(boat.pitch + boat.porpPitch))); m = Mat4.mul(m, Mat4.rotX(boat.roll))
-        val px = -Boat.HALF_LEN * 0.85f
-        m = Mat4.mul(m, Mat4.translation(px, 0f, 0f)); m = Mat4.mul(m, Mat4.rotY(-visPitch)); m = Mat4.mul(m, Mat4.translation(-px, 0f, 0f))
-        return m
-    }
+    private fun boatFrame() = transforms.set(boat.x,boat.y,boat.z+boat.porpZ,boat.heading,
+        -(boat.pitch+boat.porpPitch),boat.roll,1f,0f,playerFrame,-Boat.HALF_LEN*0.85f,-visPitch)
 
     // ---- the taxi shift (core/TaxiShift is the logic; here: the calls of the world, the boat taken over while mooring,
     // the beacon, the people and the visible upgrades)
@@ -2101,8 +2097,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val ox = boat.x; val oy = boat.y
             boat.marsh = world.marsh(boat.x, boat.y)
             boat.taxiHull = taxiMode
+            Bench.sec(17)
             if (!wrecked && shift?.auto == null) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
             else { boat.time += sdt; boat.resetWakeContact() }
+            Bench.sec(0)
             // the hurt engine smokes from under its cover (or what's left of it)
             if (damage.hits >= 2 && !wrecked) {
                 val bmm = boatModel(); val e = objToWorld(bmm, -0.32f, 0f, if (damage.cowlLost) 0.6f else 1.0f)
@@ -2169,14 +2167,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = nb.boxes()
         }
+        Bench.sec(18)
         updateNet()
+        Bench.sec(0)
         gulls?.let { gl ->
             val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }
             gl.update(if (paused) 0f else dt, camX, camY, boat.x, boat.y, abs(boat.surge), ((0.11f - boat.waveAmp) / 0.075f).coerceIn(0f, 1f), w[0], w[1], LiveBoats.audio)
             for (c in gl.calls) Audio.event(if (c.size > 3 && c[3] > 0.5f) Audio.EV_SWALLOW else Audio.EV_GULL, c[2], c[0], c[1])
             gl.calls.clear()
         }
-        if (!paused) { advanceWakes(sdt); watchEvents(sdt) }
+        if (!paused) { Bench.sec(19); advanceWakes(sdt); Bench.sec(0); watchEvents(sdt) }
         moored?.taxiPhysics = if (taxiMode && shift?.auto == null) boat else null
         feedAudio(paused)
         GameState.x = boat.x; GameState.y = boat.y; GameState.heading = boat.heading; GameState.speedKmh = boat.speedKmh()
@@ -2194,6 +2194,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // past straight behind, swings over to look over the other shoulder (the same wrap as the outside camera)
         // ---- the player at the helm: posed now, so the helm view sits exactly in their eyes this frame
         wheelAng += (st * 1.7f - wheelAng) * (1f - exp(-dt * 7f))
+        Bench.sec(20)
         val drv = if (driverBroken || Settings.character.isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
         if (drv != null) {
             drv.want(Settings.character)
@@ -2202,6 +2203,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (taxiMode) moored?.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
             try { val pm = moored?.playerModel; drv.taxi = taxiMode && pm != null && pm[15] != 0f; drv.update(if (drv.taxi) pm!! else boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
         } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
+        Bench.sec(0)
         // from the helm: up to 60 deg up and 48 deg down (outside, the camera's height over the boat as before)
         if (Controls.cameraMode == 2) helmPitch = (helmPitch + Controls.camPitchDelta * Settings.cameraSensitivity * 1.4f).coerceIn(-1.05f, 0.84f)
         else camPitch = (camPitch + Controls.camPitchDelta * Settings.cameraSensitivity).coerceIn(0.04f, 0.72f)
@@ -2229,7 +2231,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // with a character at the helm: their eyes
             driver?.let { d -> if (d.ready && !d.eye[0].isNaN() && !driverBroken) { camX = d.eye[0]; camY = d.eye[1]; camZ = d.eye[2] } }
             val hp = (helmPitch - boat.pitch * 0.6f).coerceIn(-1.2f, 1.0f)
-            view = Mat4.lookAt(camX, camY, camZ, camX + cos(yaw) * cos(hp) * 10f, camY + sin(yaw) * cos(hp) * 10f, camZ - sin(hp) * 10f, 0f, 0f, 1f)
+            view = Mat4.lookAt(camX, camY, camZ, camX + cos(yaw) * cos(hp) * 10f, camY + sin(yaw) * cos(hp) * 10f, camZ - sin(hp) * 10f, 0f, 0f, 1f,sceneView)
         } else {
             val pitch = (camPitch + (if (mode == 1) 0.25f else 0f) - spS * 0.11f).coerceIn(0.03f, 1.0f)
             val k = 1f - exp(-dt * (5f + 4f * spS))
@@ -2292,7 +2294,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val shake = boat.bump * 0.05f + spS * spS * 0.028f + boat.porpoise * 0.06f + remoteShake * 0.14f
             // swung round to the bow: look at the boat itself; straight above it: a point ahead (never a degenerate view)
             val ahead = max(3f * max(0f, cos(camYawOff)), (1f - armLen / 3f).coerceIn(0f, 1f) * 2.5f)
-            view = Mat4.lookAt(camX + sin(time * 40) * shake, camY, camZ + cos(time * 37) * shake, boat.x + cos(boat.heading) * ahead, boat.y + sin(boat.heading) * ahead, 1.2f + boat.z * 0.7f, 0f, 0f, 1f)
+            view = Mat4.lookAt(camX + sin(time * 40) * shake, camY, camZ + cos(time * 37) * shake, boat.x + cos(boat.heading) * ahead, boat.y + sin(boat.heading) * ahead, 1.2f + boat.z * 0.7f, 0f, 0f, 1f,sceneView)
         }
         if (wreckT >= 0f) {
             // the WASTED shots: a cut every 1.5 s, each drifting in a little; the lens follows the action - the
@@ -2308,24 +2310,27 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val lk = 1f - exp(-dt * 6f)
             lookX += (tx - lookX) * lk; lookY += (ty - lookY) * lk; lookZ += (tz - lookZ) * lk
             camX = subjX + (q[0] - subjX) * k; camY = subjY + (q[1] - subjY) * k; camZ = subjZ + (q[2] - subjZ) * k
-            view = Mat4.lookAt(camX, camY, camZ, lookX + 0.001f, lookY, lookZ, 0f, 0f, 1f)
+            view = Mat4.lookAt(camX, camY, camZ, lookX + 0.001f, lookY, lookZ, 0f, 0f, 1f,sceneView)
             camFov = if (shot == 0) 46f else 54f
         }
         val sc = scene!!
-        val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2) 0.1f else 0.3f, max(700f, drawDist * 1.6f))
-        val vp = Mat4.mul(proj, view)
+        val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
+        val vp = Mat4.mul(proj, view,sceneVP)
         publishTags(vp)
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
+        Bench.sec(16)
         streamer.update(camX, camY, cos(yaw), sin(yaw), if (boat.speedKmh() > 60f) 2 else 1)
+        Bench.sec(0)
         GameState.tilesLoaded = streamer.tiles.size; GameState.tilesWanted = streamer.wanted
         GameState.loading = streamer.tiles.size < min(4, streamer.wanted)
 
-        val bm = boatModel()
+        val bm = boatModel(playerHull)
         Bench.sec(1)
         if (Settings.shadows && !Settings.simple && Bench.on("shadow")) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
         if (!Settings.simple && !exploded && Bench.on("boatshadow")) renderBoatShadow(bm)
 
+        Bench.sec(8)
         // ---- reflection pass: low resolution, nearby city only, no shadows (sky only when reflections are off).
         // A still or slowly drifting camera reuses it for up to 2 frames: under the ripples nobody can tell, and it
         // is a whole second pass over the nearby city.
@@ -2360,6 +2365,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         sc.bind()
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawOpaque(vp, ident, -1000f, drawDist, bm, false)
+        Bench.sec(13)
         if (!exploded && !driverBroken) driver?.let { d ->
             if (d.ready) try {
                 val k = lowK()
@@ -2384,8 +2390,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(3)
         if (Bench.on("grass")) drawGrass(vp)
         if (Bench.on("gulls")) drawGulls(vp)
+        Bench.sec(14)
         drawSky(vp, false)
-        Bench.sec(4)
+        Bench.sec(if (Settings.simple) 15 else 4)
         drawWater(vp, r)
         Bench.sec(5)
         if (Bench.on("fx")) { drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
@@ -2493,6 +2500,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.on("sort")) sortVisible()
         // ground: full shader on the detailed chunks (unless "Semplice"), the cheap one on the far ones
         Bench.cat(if (reflection) 11 else 1)
+        if (!reflection) Bench.sec(9)
         if (!reflection && Bench.on("ground")) {
             for (pass in 0..1) {
                 val gp = if (pass == 0) ground else groundLow
@@ -2512,6 +2520,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         // Realistica facade LOD: the full procedural facade shader only within ~70 m, the light one beyond, crossfaded
         // with a per-pixel dither over 15 m (each pixel drawn by exactly one of the two)
+        if (!reflection) Bench.sec(10)
         val split = if (!reflection && !Settings.simple && Bench.on("faclod")) FACADE_LOD_M else 0f
         facade.use(); common(facade, vp, mir, clipZ, !reflection); facade.f("uLodSplit", split)
         if (!reflection) Bench.cat(2)
@@ -2521,6 +2530,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             facade.mat4("uModel", t.model)
             drawCityCells(m, t.facCells, t, lodMax = if (split > 0f) split + 8f else Float.MAX_VALUE)
         }
+        if (!reflection) Bench.sec(11)
         if (split > 0f && Bench.on("facade")) {
             facadeLow.use(); common(facadeLow, vp, mir, clipZ, false); facadeLow.f("uLodSplit", split)
             for (t in visible) {
@@ -2541,7 +2551,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 facadeLow.mat4("uModel", t.model); m.draw()
             }
         }
-        if (!reflection) Bench.cat(4)
+        if (!reflection) { Bench.cat(4); Bench.sec(2) }
         generic.use(); common(generic, vp, mir, clipZ, !reflection)
         generic.f("uFadeDist", 0f)
         val genDist = if (reflection) 140f else maxDist
@@ -2586,7 +2596,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // live ACTV vaporetti (plain-colour materials, no atlas)
         run {
             val vd = if (reflection) 160f else maxDist + 30f
-            if (!reflection) Bench.cat(8)
+            if (!reflection) { Bench.cat(8); Bench.sec(12) }
             // dissolve in/out at the draw edge instead of a whole vaporetto appearing out of the haze
             generic.f("uFadeDist", vd)
             val ditherLoc = generic.loc("uDither")
@@ -2717,7 +2727,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun bindWakes(p: Program) {
-        val dirty = uploaded != WakeWaves.revision
+        val dirty = uploaded != WakeWaves.textureRevision
         glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, wakeTexture)
         if (dirty) {
             WakeWaves.pack(wakePixels)
@@ -2738,7 +2748,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glUniform2f(p.loc("uFieldBlend"),FarWake.BLEND_IN,FarWake.BLEND_OUT)
         if (farOn) p.vec3("uFarFieldBox",FarWake.ox,FarWake.oy,1f/FarWake.SIZE)
         else p.vec3("uFarFieldBox",0f,0f,0f)
-        if (dirty) uploaded = WakeWaves.revision
+        if (dirty) uploaded = WakeWaves.textureRevision
     }
 
     private fun source(id: Int, x: Float, y: Float, angle: Float, speed: Float, prop: Float) {
@@ -3176,20 +3186,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for ((id, s) in near) {
             val d = remoteDrivers.getOrPut(id) { Driver(ctx) }
             d.want(looks[id] ?: "")
-            var f = Mat4.translation(s[0], s[1], s[2])
-            f = Mat4.mul(f, Mat4.rotZ(s[3])); f = Mat4.mul(f, Mat4.rotY(-s[4])); f = Mat4.mul(f, Mat4.rotX(s[5]))
+            val f = transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],1f,0f,FloatArray(16))
             val seen = sphereVisible(s[0], s[1], 1f, 3f)
             d.update(f, 0f, 0f, 0.12f, dt, visible = seen)
             if (d.ready && seen)
                 d.draw(vp, false, sunDir, floatArrayOf(sunCol[0] * k, sunCol[1] * k, sunCol[2] * k), floatArrayOf(skyAmb[0] * k, skyAmb[1] * k, skyAmb[2] * k), floatArrayOf(camX, camY, camZ), 1f)
         }
     }
-    private fun remoteMatrix(s: FloatArray, out: FloatArray = FloatArray(16)): FloatArray {
-        var m = Mat4.translation(s[0], s[1], s[2])
-        m = Mat4.mul(m, Mat4.rotZ(s[3])); m = Mat4.mul(m, Mat4.rotY(-s[4])); m = Mat4.mul(m, Mat4.rotX(s[5]))
-        val sc = Mat4.identity(); sc[0] = Boat.SCALE; sc[5] = Boat.SCALE; sc[10] = Boat.SCALE
-        m = Mat4.mul(m, sc); return Mat4.mul(m, Mat4.translation(-Boat.MESH_CX, 0f, 0f), out)
-    }
+    private fun remoteMatrix(s: FloatArray, out: FloatArray = FloatArray(16)) =
+        transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],Boat.SCALE,Boat.MESH_CX,out)
     private fun drawRemotes() {
         for ((id, s) in remotes) {
             if (id in remoteExploded) continue                     // blown up: pieces and smoke, no boat

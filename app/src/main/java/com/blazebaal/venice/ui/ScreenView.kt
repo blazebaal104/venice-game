@@ -898,6 +898,14 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val q = gui.segmented(row(x, y, w, "Preimpostazione", "Imposta tutto il resto in un colpo"), listOf("Prestazioni", "Bilanciata", "Qualità", "Ultra"), Settings.quality)
         if (q != Settings.quality) Settings.applyPreset(q)
         y += ROW
+        val costs=com.blazebaal.venice.Bench.localCosts
+        if (costs.isNotEmpty()) {
+            y=section(x,y,"ULTIMO TEST · TEMPI CPU DEL RENDERER")
+            for (line in costs) {
+                ink.label(line,x+10*dp,y+14*dp,11f,Theme.TEXT)
+                y+=20*dp
+            }
+        }
         y = section(x, y, "DISTANZE (1 CHUNK = 256 m)")
         Settings.renderDistance = gui.slider("rd", row(x, y, w, "Distanza visiva", String.format("%.1f chunk · %d m · città completa entro %d m, oltre la versione leggera", Settings.chunks(), Settings.renderDistance.roundToInt(), Settings.detailRadius().roundToInt()).replace('.', ',')), Settings.renderDistance, 256f, 1024f, 32f)
         y += ROW
