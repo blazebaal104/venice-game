@@ -243,6 +243,13 @@ object Settings {
 
     /** highest internal resolution (fraction of the screen) the dynamic scaler may use */
     fun maxScale() = if (resolution > 0) resolution / 100f else if (simple) 0.7f else when (quality) { PERFORMANCE -> 0.8f; else -> 1.0f }
+    /** the internal resolution's short side, at most (pixels): a 1080p or 1440p screen no longer means rendering
+     *  the whole HDR scene at 1080p+ - the sharpening in the final pass makes up for it */
+    fun maxShortPx() = if (resolution > 0) 4096 else if (simple) 600 else when (quality) { PERFORMANCE -> 640; BALANCED -> 720; QUALITY -> 864; else -> 1080 }
+    /** Realistica: how many frames the water's mirror image may be reused while the camera moves (0 = redrawn every frame) */
+    fun reflectionReuse() = when (quality) { PERFORMANCE -> 2; BALANCED, QUALITY -> 1; else -> 0 }
+    /** Realistica: how far (m) the mirror image draws the city */
+    fun reflectionDistance() = when (quality) { PERFORMANCE -> 140f; BALANCED -> 180f; QUALITY -> 220f; else -> 260f }
     /** texture detail: 0 low (half-size textures, for weak GPUs), 1 full. Applied at the next start. */
     @Volatile var texQuality = 1
     /** radius (m) of the fully detailed city around you; past it, out to the render distance, the light far version */
@@ -286,7 +293,7 @@ object Settings {
             TIER_LOW -> { applyMode(true); texQuality = 0; renderDistance = 384f; fpsTarget = 30 }
             TIER_MID -> { applyMode(true); texQuality = 1; renderDistance = 512f; fpsTarget = 60 }
             TIER_HIGH -> { applyMode(false); texQuality = 1; applyPreset(BALANCED); fpsTarget = 60 }
-            else -> { applyMode(false); texQuality = 1; applyPreset(QUALITY); fpsTarget = 120 }   // steps down by itself (Thermal.load) if the GPU can't hold it
+            else -> { applyMode(false); texQuality = 1; applyPreset(BALANCED); fpsTarget = 90 }   // steps down to 60 by itself (Thermal.load) if the GPU can't hold it
         }
         resolution = 0
     }
@@ -349,13 +356,14 @@ object Settings {
         dayNight = p.getInt("dayNight", 0)
         texQuality = p.getInt("texQuality", 1)
         // 6: the re-tuned presets and GPU tiers (once on every phone: some 4 GB phones were on settings that killed them)
-        needsTune = p.getInt("settingsVersion", 1) < 6
+        // 7: lighter flagship default (Quality@120 ran no faster than before) and the resolution caps
+        needsTune = p.getInt("settingsVersion", 1) < 7
         clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f)
     }
     fun save(ctx: Context) {
         com.blazebaal.venice.Bench.beforeSave()
         ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit()
-            .putInt("settingsVersion", 6).putInt("texQuality", texQuality)
+            .putInt("settingsVersion", 7).putInt("texQuality", texQuality)
             .putInt("quality", quality).putFloat("renderDistance", renderDistance).putFloat("vegDistance", vegetationDistance).putFloat("detailDistance", detailDistance)
             .putInt("resolution", resolution).putInt("fps", fpsTarget)
             .putBoolean("shadows", shadows).putBoolean("reflections", reflections).putBoolean("bloom", bloom)

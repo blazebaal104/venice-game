@@ -1582,7 +1582,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val target = 1f / com.blazebaal.venice.Thermal.fps()
         frameEma += (dt - frameEma) * 0.08f
         if (frameEma > target * 1.12f) { badT += dt; goodT = 0f } else { badT = max(0f, badT - dt * 0.5f); if (frameEma < target * 1.05f) goodT += dt else goodT = 0f }
-        val maxS = Settings.maxScale(); val minS = Settings.minScale()
+        val capS = Settings.maxShortPx() / max(1, min(width, height)).toFloat()
+        val maxS = min(Settings.maxScale(), capS); val minS = min(Settings.minScale(), maxS * 0.8f)
         if (scale < minS - 0.01f) scale = minS
         if (scale > maxS + 0.01f) scale = maxS
         if (badT > 0.7f && scale > minS + 0.01f) { scale = max(minS, scale - 0.08f); badT = 0f; goodT = 0f; lastDrop = time }
@@ -2434,10 +2435,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; mirrorPitch = view[10]; mirrorFov = camFov; reflAge = 0; reflValid = true
             } else reflAge++
         }
-        else if (camMove > 0.35f || turn > 0.012f || reflAge >= 2 || !reflValid) {
+        else if (!reflValid || reflAge >= 2 || ((camMove > 0.35f || turn > 0.012f) && reflAge >= Settings.reflectionReuse())) {
             r.bind()
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
-            if (Settings.reflections && Bench.on("refl")) drawOpaque(vp, mirror, -0.05f, min(260f, drawDist), bm, true)
+            if (Settings.reflections && Bench.on("refl")) drawOpaque(vp, mirror, -0.05f, min(Settings.reflectionDistance(), drawDist), bm, true)
             drawSky(vp, true)                // after the city: only the sky pixels that are actually visible get shaded
             r.dropDepth()
             reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; mirrorPitch = view[10]; mirrorFov = camFov; reflAge = 0; reflValid = true
