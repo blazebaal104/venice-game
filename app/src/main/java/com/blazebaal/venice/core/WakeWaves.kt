@@ -37,6 +37,9 @@ object WakeWaves {
     }
     var ox = Float.NaN; private set
     var oy = Float.NaN; private set
+    // Simulation time advances even in still water. Only upload changed fields.
+    var textureRevision = 0; private set
+    private var remaining = 0
     var revision = 0; private set
     @Volatile var enabled = true
     private class Source(var x: Float, var y: Float, var tick: Int) {
@@ -71,6 +74,7 @@ object WakeWaves {
     private val sources = HashMap<Int, Source>()
     fun clear() {
         h.fill(0f); pressure.fill(0f); launchMask.fill(0f); velocity.fill(0f); midH.fill(0f); midV.fill(0f); longH.fill(0f); longV.fill(0f); wash.fill(0f); kel.fill(0f); land.fill(0)
+        remaining = 0; textureRevision++
         FarWake.clear()
         sources.clear(); ox = Float.NaN; oy = Float.NaN; revision++
     }
@@ -101,6 +105,7 @@ object WakeWaves {
             world?.moveLand(land, N, nx, ny, CELL, dx, dy)
         }
         ox = nx; oy = ny
+        if (!kelvinTrack && !FarWake.ready) textureRevision++
         if (!kelvinTrack) FarWake.begin(nx+N*CELL/2,ny+N*CELL/2,world)
         if (revision % 90 == 0) sources.values.removeAll { revision - it.tick > (KELVIN_AGE/STEP).toInt() + 30 }
     }
@@ -118,6 +123,9 @@ object WakeWaves {
         val d = sqrt(dx*dx+dy*dy)
         val v = abs(speed)
         if (!continuous || v < 0.18f || d < 0.002f || d > 0.65f + v*STEP*2.5f) return
+        // Keep propagating after the last source. 30 seconds exceeds the Kelvin
+        // history and lets the slowest damped field fall below RG8 precision.
+        remaining = 900
         val speedPower = ((v-0.65f)/23f).coerceIn(0f,1.35f)
         val underway = ease(0.18f,2.4f,v)
         val power = if (kelvinTrack) speedPower else max(speedPower,0.19f*underway)
@@ -366,6 +374,10 @@ object WakeWaves {
     }
 
     fun step() {
+        if (remaining == 0) { revision++; return }
+        textureRevision++
+        remaining--
+        if (remaining == 0) { clear(); return }
         if (kelvinTrack) kelvin()
         else {
             FarWake.step()
@@ -451,12 +463,14 @@ object WakeWaves {
         return fine*(1f-t)+FarWake.sample(px,py)*t
     }
 
+    private val packed = ByteArray(N*N*2)
     fun pack(out: java.nio.ByteBuffer) {
         out.clear()
         for (i in h.indices) {
-            out.put((128.5f + surface(i)*192f).toInt().toByte())
-            out.put((wash[i]*255f).toInt().toByte())
+            packed[2*i]=(128.5f + surface(i)*192f).toInt().toByte()
+            packed[2*i+1]=(wash[i]*255f).toInt().toByte()
         }
+        out.put(packed)
         out.flip()
     }
 }

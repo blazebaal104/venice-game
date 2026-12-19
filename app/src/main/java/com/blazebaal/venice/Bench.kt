@@ -48,7 +48,7 @@ object Bench {
     @JvmField var uploads = 0
     @JvmField var retargets = 0
     private var prevUploads = 0; private var prevRetargets = 0; private var prevCpu = 0.0
-    private val frameSec = DoubleArray(8); private val prevFrameSec = DoubleArray(8)
+    private val frameSec = DoubleArray(21); private val prevFrameSec = DoubleArray(21)
     private var hitchUp = 0; private var hitchRt = 0; private var hitchOther = 0; private var hitchLogged = 0L
     /** diagnostics: passes left out (bench_skip=water,sky,ground,facade,generic,detail,veg,landmarks,boats,moored,refl,post,grass,gulls,fx) */
     @JvmField var skip = HashSet<String>()
@@ -259,11 +259,42 @@ object Bench {
     private var inGame = false
 
     /** pass names for the per-section split (index = the number given to sec()) */
-    val SEC = arrayOf("sim", "shadow+refl", "opaque", "sky+grass", "water", "fx", "post", "present")
-    private val NS = 8
+    val SEC = arrayOf("sim", "shadows", "city", "grass", "waterReal", "fx", "post", "composite",
+        "reflection", "ground", "facadeNear", "facadeFar", "boats", "characters", "sky", "waterSimple",
+        "streaming", "physics", "networkSync", "wake", "pose")
+    private val NS = SEC.size
+    @Volatile var localCosts = emptyList<String>()
+        private set
+    private val phaseTime = DoubleArray(NS)
+    private var measuredFrames = 0L
+    private var maxInterval = 0.0
+    private var maxStreaming = 0.0
+    private var over33 = 0L
+    fun contextCreated() {
+        // Query names and pending results belong to the old EGL context.
+        timerOk = -1; curQ = -1; qHead = 0; qCount = 0; curSec = -1
+    }
+    private val byDraw = LongArray(NS)
+    private val byVertex = LongArray(NS)
+    private val samples = IntArray(NS)
+    private val peak = DoubleArray(NS)
+    private val av = IntArray(1)
+    private val res = IntArray(1)
+    private val dis = IntArray(1)
+    private var startDraw = 0
+    private var startVertex = 0L
+    private var splitQueries = false
+    private val uiTime = java.util.concurrent.atomic.AtomicLong()
+    private val mapTime = java.util.concurrent.atomic.AtomicLong()
+    private val uiFrames = java.util.concurrent.atomic.AtomicLong()
+    fun hud(total:Long,map:Long) {
+        uiTime.addAndGet(total-map)
+        mapTime.addAndGet(map)
+        uiFrames.incrementAndGet()
+    }
     private val qIds = IntArray(64); private val qSec = IntArray(64); private var qHead = 0; private var qCount = 0
     private var curSec = -1; private var curQ = -1; private var secT0 = 0L
-    private val cpuSecAcc = DoubleArray(8); private val gpuSecAcc = DoubleArray(8); private var gpuFrames = 0
+    private val cpuSecAcc = DoubleArray(21); private val gpuSecAcc = DoubleArray(21); private var gpuFrames = 0
     private var frameGpu = 0.0; private var frameGpuParts = 0
 
     fun frameBegin() {
@@ -273,7 +304,7 @@ object Bench {
             val ext = GLES30.glGetString(GLES30.GL_EXTENSIONS) ?: ""
             // opt-in only: reading the results crashes the Mali-G78 r38 driver now and then (null deref in
             // gles_fb_flush_compute_nx); the GPU load comes from /sys/kernel/gpu/gpu_busy instead (run.sh)
-            timerOk = if (gpuQueries && "GL_EXT_disjoint_timer_query" in ext) 1 else 0
+            timerOk = if (gpuQueries && !(GLES30.glGetString(GLES30.GL_RENDERER) ?: "").contains("Mali-G78", true) && "GL_EXT_disjoint_timer_query" in ext) 1 else 0
             if (timerOk == 1) GLES30.glGenQueries(64, qIds, 0)
             Log.i(TAG, "renderer=${GLES30.glGetString(GLES30.GL_RENDERER)} version=${GLES30.glGetString(GLES30.GL_VERSION)} timerQuery=${timerOk == 1}")
         }
@@ -281,15 +312,18 @@ object Bench {
         draws = 0; verts = 0; presentMs = 0.0
         if (timerOk == 1) {
             // collect finished queries (oldest first) without stalling
-            val av = IntArray(1); val res = IntArray(1); val dis = IntArray(1)
+            splitQueries = !splitQueries
+            GLES30.glGetIntegerv(GL_GPU_DISJOINT, dis, 0)
+            if (dis[0]!=0) qCount=0
             while (qCount > 0) {
                 val idx = (qHead - qCount + 64) % 64
                 GLES30.glGetQueryObjectuiv(qIds[idx], GLES30.GL_QUERY_RESULT_AVAILABLE, av, 0)
                 if (av[0] == 0) break
                 GLES30.glGetQueryObjectuiv(qIds[idx], GLES30.GL_QUERY_RESULT, res, 0)
-                GLES30.glGetIntegerv(GL_GPU_DISJOINT, dis, 0)
+
                 val ms = (res[0].toLong() and 0xffffffffL) / 1e6
-                if (dis[0] == 0) { secGpu += ms; secGpuN++; if (inGame) { phGpu += ms; phGpuN++ } }
+                if (qSec[idx]>=0) { gpuSecAcc[qSec[idx]]+=ms; samples[qSec[idx]]++ }
+                else { secGpu += ms; secGpuN++; if (inGame) { phGpu += ms; phGpuN++ } }
                 qCount--
             }
         }
@@ -301,13 +335,18 @@ object Bench {
     fun sec(i: Int) {
         if (!perf) return
         val now = System.nanoTime()
-        if (curSec >= 0) { val d = (now - secT0) / 1e6; cpuSecAcc[curSec] += d; frameSec[curSec] += d; if (curSec == NS - 1) presentMs += d }
+        if (curSec >= 0) { val d = (now - secT0) / 1e6; cpuSecAcc[curSec] += d; frameSec[curSec] += d; if (curSec == 7) presentMs += d
+            byDraw[curSec]+=(draws-startDraw).toLong(); byVertex[curSec]+=(verts-startVertex).toLong()
+            peak[curSec]=max(peak[curSec],d) }
         // the query covers the offscreen passes only: one still pending on the window surface crashes the Mali driver
         // when that surface is resized (a mode switch) before the result is read
-        if (timerOk == 1 && curQ >= 0 && (i < 0 || i == NS - 1)) { GLES30.glEndQuery(GL_TIME_ELAPSED); curQ = -1 }
-        curSec = i; secT0 = now
-        if (i == 0 && timerOk == 1 && qCount < 64) {
-            curQ = qHead; qSec[qHead] = i
+        if (timerOk == 1 && curQ >= 0 && (splitQueries || i < 0 || i == 7)) { GLES30.glEndQuery(GL_TIME_ELAPSED); curQ = -1 }
+        val firstSection = curSec < 0
+        curSec = i; secT0 = now; startDraw=draws; startVertex=verts
+        // Alternate whole offscreen frames with per-pass samples. Never nest queries.
+        val sample = if (splitQueries) i in 1..15 && i!=7 else i==0 && curQ<0 && firstSection
+        if (sample && timerOk == 1 && qCount < 64) {
+            curQ = qHead; qSec[qHead] = if (splitQueries) i else -1
             GLES30.glBeginQuery(GL_TIME_ELAPSED, qIds[qHead]); qHead = (qHead + 1) % 64; qCount++
         }
     }
@@ -341,6 +380,13 @@ object Bench {
         if (secStart == 0L) secStart = end
         secN++; secInt += interval; secWorst = max(secWorst, interval); secCpu += cpu; secDraws += draws; secVerts += verts
         if (inGameNow && !inGame) { inGame = true; runStart = end; startPhase(end) }
+        if (inGameNow) {
+            measuredFrames++
+            maxInterval=max(maxInterval,interval)
+            maxStreaming=max(maxStreaming,frameSec[16])
+            if (interval > 33.0) over33++
+            for (i in SEC.indices) phaseTime[i]+=frameSec[i]
+        }
         if (inGame && cycle.isNotEmpty()) cycleStep(end, interval, cpu)
         if (inGame) {
             // into the delay line; committed to the phase statistics 3 s later unless a recovery drops it
@@ -357,16 +403,25 @@ object Bench {
             }
         }
         prevUploads = uploads; prevRetargets = retargets; prevCpu = cpu; uploads = 0; retargets = 0
-        System.arraycopy(frameSec, 0, prevFrameSec, 0, 8); frameSec.fill(0.0)
+        System.arraycopy(frameSec, 0, prevFrameSec, 0, NS); frameSec.fill(0.0)
         if (end - secStart >= 1_000_000_000L) {
             val t = if (inGame) (end - runStart) / 1e9 else -1.0
-            val fps = secN / ((end - secStart) / 1e9)
+            val fps = secN * 1000.0 / max(0.001, secInt)
             Log.i(TAG, String.format(java.util.Locale.US,
                 "t=%.0f fps=%.1f worst=%.1fms cpu=%.2fms gpu=%s draws=%d kverts=%d scale=%.2f tiles=%d simple=%b temp=%.1f therm=%d x=%.0f y=%.0f kmh=%.0f",
                 t, fps, secWorst, secCpu / secN, if (secGpuN > 0) String.format(java.util.Locale.US, "%.2fms", secGpu / secGpuN) else "n/a",
                 secDraws / secN, secVerts / secN / 1000, scale, tiles, Settings.simple, temp(), thermal(), GameState.x, GameState.y, GameState.speedKmh))
             val ff = max(1, secN)
             Log.i(TAG, "  cpu/pass " + SEC.indices.joinToString(" ") { String.format(java.util.Locale.US, "%s=%.2f", SEC[it], cpuSecAcc[it] / ff) })
+            // GPU samples arrive asynchronously. Report sample counts, never divide by CPU frames.
+            Log.i(TAG, "pass cpuMs/maxMs/gpuMs/samples/draws/tris " + SEC.indices.joinToString(" ") { i ->
+                val gpu = if (samples[i]==0) "-" else String.format(java.util.Locale.US,"%.3f",gpuSecAcc[i]/samples[i])
+                String.format(java.util.Locale.US,"%s=%.3f/%.3f/%s/%d/%.1f/%.1f", SEC[i],
+                    cpuSecAcc[i]/ff,peak[i],gpu,samples[i],byDraw[i].toDouble()/ff,byVertex[i]/(3.0*ff))
+            })
+            val ui=uiFrames.getAndSet(0)
+            if (ui>0) Log.i(TAG,"UI ms/draw HUD=${uiTime.getAndSet(0)/(ui*1e6)} minimap=${mapTime.getAndSet(0)/(ui*1e6)}")
+            byDraw.fill(0); byVertex.fill(0); samples.fill(0); peak.fill(0.0); gpuSecAcc.fill(0.0)
             cpuSecAcc.fill(0.0)
             Log.i(TAG, "  kverts/cat " + CATS.indices.joinToString(" ") { "${CATS[it]}=${catVerts[it] / ff / 1000}" })
             catVerts.fill(0)
@@ -414,15 +469,21 @@ object Bench {
 
     private fun startPhase(now: Long) {
         hitchUp = 0; hitchRt = 0; hitchOther = 0; droppedFrames = 0; phRecoveries = 0
+        phaseTime.fill(0.0); measuredFrames=0L; maxInterval=0.0; maxStreaming=0.0; over33=0L
         over20ms = 0
         hist.fill(0); phN = 0; phInt = 0.0; phCpu = 0.0; phGpu = 0.0; phGpuN = 0; phStart = now; phT0Temp = temp()
     }
     private fun summary(now: Long) {
         if (phN == 0L) return
         // 1% low: the fps of the slowest 1% of frames (99th percentile interval)
-        var acc = 0L; var p99 = 100.0; val lim = (phN * 0.99).toLong()
+        var acc = 0L; var p99 = 100.0; val lim = (phN * 99 + 99) / 100
         for (b in hist.indices) { acc += hist[b]; if (acc >= lim) { p99 = (b + 1) / 4.0; break } }
         val secs = (now - phStart) / 1e9
+        // Raw render-thread sections include recovery frames, unlike the filtered FPS series.
+        val top = SEC.indices.sortedByDescending { phaseTime[it] }.take(5).map {
+            SEC[it]+"   "+String.format(java.util.Locale.US,"%.3f ms",phaseTime[it]/maxOf(1L,measuredFrames))
+        }
+        localCosts = top + String.format(java.util.Locale.US,"Picco %.1f ms · Chunk %.2f ms · Oltre 33 ms %d",maxInterval,maxStreaming,over33)
         last = org.json.JSONObject().put("secs", secs.roundToInt()).put("fps", (phN * 10000.0 / max(1.0, phInt)).roundToInt() / 10.0).put("low1", (10000.0 / p99).roundToInt() / 10.0)
             .put("over20ms", over20ms).put("cpuMs", (phCpu / phN * 100).roundToInt() / 100.0).put("hitches", hitchUp + hitchRt + hitchOther).put("hitchUpload", hitchUp).put("hitchRetarget", hitchRt)
             .put("tempFrom", phT0Temp.toDouble()).put("tempTo", temp().toDouble()).put("thermal", thermal()).put("fpsTarget", Settings.fpsTarget).put("recoveries", phRecoveries)
