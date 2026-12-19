@@ -311,10 +311,14 @@ class HudView(ctx: Context) : View(ctx) {
         c = canvas; ink.c = canvas; ink.dp = s
         // the wreck: no HUD at all, only WASTED over the red slow motion
         if (GameState.wrecked) { drawWasted(); ink.dp = base; return }
+        val profile = com.blazebaal.venice.Bench.perf
+        val startUi = if (profile) System.nanoTime() else 0L
         drawSpeedStreaks()
         drawSpeedo()
         if (Settings.damage) drawHull()
+        val startMap = if (profile) System.nanoTime() else 0L
         drawMinimap()
+        val mapNs = if (profile) System.nanoTime()-startMap else 0L
         drawTags()
         drawTopRight()
         drawRightColumn()
@@ -323,6 +327,7 @@ class HudView(ctx: Context) : View(ctx) {
         drawEvents()
         if (Settings.showFps) ink.label("${GameState.fps.roundToInt()} FPS · ${(GameState.renderScale * 100).roundToInt()}% · ${GameState.tilesLoaded} chunk", margin + 2 * s, margin + 118 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed)
         if (GameState.loading) drawLoading()
+        if (profile) com.blazebaal.venice.Bench.hud(System.nanoTime()-startUi,mapNs)
         ink.dp = base
     }
 

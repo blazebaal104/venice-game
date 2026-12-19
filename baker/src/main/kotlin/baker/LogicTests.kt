@@ -47,64 +47,6 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
-    test("repeatable JVM performance probes (no Android or GPU)") {
-        val w = WakeWaves
-        val buf = java.nio.ByteBuffer.allocateDirect(w.N*w.N*2)
-        val far = java.nio.ByteBuffer.allocateDirect(FarWake.N*FarWake.N)
-        val bean = java.lang.management.ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean
-        val thread = Thread.currentThread().id
-        fun allocated() = bean?.getThreadAllocatedBytes(thread) ?: 0L
-        fun measure(name:String, n:Int, op:(Int)->Unit) {
-            val times = LongArray(7)
-            var bytes = Long.MAX_VALUE
-            repeat(10) { round ->
-                val mem = allocated()
-                val start = System.nanoTime()
-                repeat(n) { op(it) }
-                val ns = System.nanoTime()-start
-                if (round>=3) {
-                    times[round-3]=ns/n
-                    bytes=minOf(bytes,(allocated()-mem)/n)
-                }
-            }
-            times.sort()
-            println("PERF_JVM $name ns/op=${times[3]} bytes/op=$bytes")
-        }
-        w.clear()
-        var last = -1
-        fun upload() {
-            if (last!=w.revision) {
-                w.pack(buf); FarWake.pack(far); last=w.revision
-            }
-        }
-        measure("idleTickAndPack",60) { w.begin(0f,0f); w.step(); upload() }
-        var tick=0
-        measure("fourMovingTick",60) {
-            w.begin(0f,0f)
-            for (id in 0..3) w.emit(id,(tick%160-80)*0.5f,id*5f,15f)
-            w.step(); tick++
-        }
-        measure("packBoth",80) { w.pack(buf); FarWake.pack(far) }
-        w.clear()
-        val out=FloatArray(16)
-        var sum=0f
-        measure("remoteModel",20000) { i ->
-            var m = Mat4.translation(i.toFloat(),1f,2f)
-            m = Mat4.mul(m,Mat4.rotZ(i*0.01f)); m=Mat4.mul(m,Mat4.rotY(-0.2f)); m=Mat4.mul(m,Mat4.rotX(0.1f))
-            val sc=Mat4.identity(); sc[0]=Boat.SCALE; sc[5]=Boat.SCALE; sc[10]=Boat.SCALE
-            m=Mat4.mul(m,sc); Mat4.mul(m,Mat4.translation(-Boat.MESH_CX,0f,0f),out)
-            sum+=out[12]
-        }
-        measure("viewProjection",20000) { i ->
-            val view=Mat4.lookAt(i.toFloat(),2f,3f,1f,0f,0f,0f,0f,1f)
-            val proj=Mat4.perspective(1f,1.9f,0.3f,900f)
-            val vp=Mat4.mul(proj,view)
-            sum+=vp[12]
-        }
-        check(sum.isFinite()) { "bad transforms" }
-        "checksum $sum"
-    }
-
     test("Ferrovia KFC courtyard is unique, on land and in the city mesh") {
         val (tx,ty) = world.tileCoords(-1523f,619f)
         val t = requireNotNull(world.tile(tx,ty))
@@ -1296,6 +1238,91 @@ private fun Suite.define() {
             MapDeclutter.markerCellDp(2f) * 2.75f)
         check(close.size == 69 && close.all { it.count == 1 }) { "close zoom merged separate boats" }
         "${out.size} badges for 69 boats zoomed out, 69 chips close in"
+    }
+
+    test("repeatable JVM performance probes (no Android or GPU)") {
+        val w = WakeWaves
+        val buf = java.nio.ByteBuffer.allocateDirect(w.N*w.N*2)
+        val far = java.nio.ByteBuffer.allocateDirect(FarWake.N*FarWake.N)
+        val bean = java.lang.management.ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean
+        val thread = Thread.currentThread().id
+        fun allocated() = bean?.getThreadAllocatedBytes(thread) ?: 0L
+        fun measure(name:String, n:Int, op:(Int)->Unit) {
+            val times = LongArray(7)
+            var bytes = Long.MAX_VALUE
+            repeat(10) { round ->
+                val mem = allocated()
+                val start = System.nanoTime()
+                repeat(n) { op(it) }
+                val ns = System.nanoTime()-start
+                if (round>=3) {
+                    times[round-3]=ns/n
+                    bytes=minOf(bytes,(allocated()-mem)/n)
+                }
+            }
+            times.sort()
+            println("PERF_JVM $name ns/op=${times[3]} bytes/op=$bytes")
+        }
+        w.clear()
+        var last = -1
+        fun upload() {
+            if (last!=w.textureRevision) {
+                w.pack(buf); FarWake.pack(far); last=w.textureRevision
+            }
+        }
+        measure("idleTickAndPack",60) { w.begin(0f,0f); w.step(); upload() }
+        val still=w.textureRevision
+        w.begin(0f,0f); w.step()
+        check(w.textureRevision==still) { "idle upload" }
+        var tick=0
+        measure("fourMovingTick",60) {
+            w.begin(0f,0f)
+            for (id in 0..3) w.emit(id,(tick%160-80)*0.5f,id*5f,15f)
+            w.step(); tick++
+        }
+        check(w.textureRevision!=still) { "moving sources did not wake field" }
+        measure("packBoth",80) { w.pack(buf); FarWake.pack(far) }
+        w.clear()
+        val out=FloatArray(16)
+        var sum=0f
+        measure("remoteModel",20000) { i ->
+            var m = Mat4.translation(i.toFloat(),1f,2f)
+            m = Mat4.mul(m,Mat4.rotZ(i*0.01f)); m=Mat4.mul(m,Mat4.rotY(-0.2f)); m=Mat4.mul(m,Mat4.rotX(0.1f))
+            val sc=Mat4.identity(); sc[0]=Boat.SCALE; sc[5]=Boat.SCALE; sc[10]=Boat.SCALE
+            m=Mat4.mul(m,sc); Mat4.mul(m,Mat4.translation(-Boat.MESH_CX,0f,0f),out)
+            sum+=out[12]
+        }
+        measure("viewProjection",20000) { i ->
+            val view=Mat4.lookAt(i.toFloat(),2f,3f,1f,0f,0f,0f,0f,1f)
+            val proj=Mat4.perspective(1f,1.9f,0.3f,900f)
+            val vp=Mat4.mul(proj,view)
+            sum+=vp[12]
+        }
+        val transform=Mat4.HullTransform()
+        val a=FloatArray(16); val b=FloatArray(16)
+        repeat(128) { i ->
+            val yaw=i*0.1f; val pitch=sin(yaw)*0.45f; val roll=cos(yaw)*0.2f
+            val pivot=if(i%2==0) -2.35f else 0f
+            val tilt=if(pivot!=0f) -0.13f else 0f
+            var ref=Mat4.translation(i.toFloat(),-41f,3f)
+            for(op in listOf(Mat4.rotZ(yaw),Mat4.rotY(pitch),Mat4.rotX(roll),Mat4.translation(pivot,0f,0f),
+                Mat4.rotY(tilt),Mat4.translation(-pivot,0f,0f),Mat4.identity().also { it[0]=Boat.SCALE; it[5]=Boat.SCALE; it[10]=Boat.SCALE },
+                Mat4.translation(-Boat.MESH_CX,0f,0f))) ref=Mat4.mul(ref,op)
+            transform.set(i.toFloat(),-41f,3f,yaw,pitch,roll,Boat.SCALE,Boat.MESH_CX,out,pivot,tilt)
+            check(out.indices.all { abs(out[it]-ref[it])<0.00002f }) { "matrix mismatch $i" }
+        }
+        measure("remoteModelReuse",20000) { i ->
+            transform.set(i.toFloat(),1f,2f,i*0.01f,-0.2f,0.1f,Boat.SCALE,Boat.MESH_CX,out)
+            sum+=out[12]
+        }
+        measure("viewProjectionReuse",20000) { i ->
+            val view=Mat4.lookAt(i.toFloat(),2f,3f,1f,0f,0f,0f,0f,1f,a)
+            val proj=Mat4.perspective(1f,1.9f,0.3f,900f,b)
+            val vp=Mat4.mul(proj,view,out)
+            sum+=vp[12]
+        }
+        check(sum.isFinite()) { "bad transforms" }
+        "checksum $sum"
     }
 
 }
