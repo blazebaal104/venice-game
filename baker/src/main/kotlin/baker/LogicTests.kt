@@ -10,6 +10,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
@@ -47,6 +48,31 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("boat models: shop order by price, every boat sold at a real quay on open water, the starter keeps 140 km/h") {
+        val bm = com.blazebaal.venice.core.BoatModels
+        val prices = bm.FOR_SALE.map { it.price }
+        check(prices == prices.sorted() && prices.distinct().size == prices.size) { "the shop must list boats cheapest first: $prices" }
+        check(bm.ALL.map { it.id }.distinct().size == bm.ALL.size) { "duplicate boat ids" }
+        for (m in bm.FOR_SALE) {
+            check(bm.SHOPS.any { it.id == m.shop }) { "${m.id} sold at unknown shop ${m.shop}" }
+            check(m.mesh.isNotEmpty()) { "${m.id}: no model" }
+            for (r in listOf(m.handling, m.stability, m.waves, m.grip, m.durability)) check(r in 0..100) { "${m.id} rating out of range" }
+            check(m.wake in 1..10 && m.maxHp > 0 && m.hullKg > 0f)
+        }
+        for (s in bm.SHOPS) {
+            check(bm.soldAt(s.id).isNotEmpty()) { "shop ${s.id} sells nothing" }
+            val w = water(s.x, s.y, 4f)
+            check(hypot(w[0] - s.x, w[1] - s.y) < 25f) { "shop ${s.id} is not on open water (nearest water %.0f m away)".format(hypot(w[0] - s.x, w[1] - s.y)) }
+        }
+        val start = bm.gameTopKmh(bm.STARTER)
+        check(abs(start - 140f) < 0.5f) { "the starter must keep 140 km/h, got $start" }
+        val albatro = bm.byId("albatro")!!; val topetta = bm.byId("topetta")!!
+        check(bm.gameTopKmh(albatro) == bm.FOR_SALE.maxOf { bm.gameTopKmh(it) }) { "the race boat must be the fastest" }
+        check(bm.secondsTo(albatro, albatro.maxHp, 50f) in 0.5f..4f) { "Albatro 0-50: ${bm.secondsTo(albatro, albatro.maxHp, 50f)}" }
+        check(bm.secondsTo(topetta, topetta.maxHp, 50f) < 0f) { "an old 25 hp topetta can't reach 50 km/h" }
+        check(bm.byId("montauk")!!.durability == bm.FOR_SALE.maxOf { it.durability }) { "the Whaler is the toughest" }
+        bm.FOR_SALE.joinToString(" ") { "%s %.0f".format(it.id, bm.gameTopKmh(it)) }
+    }
     test("frame pacing: only rates the display shows evenly, the matching mode, vsync alone when it already matches") {
         val p = com.blazebaal.venice.core.FramePace
         val s26 = floatArrayOf(60f, 120f)
