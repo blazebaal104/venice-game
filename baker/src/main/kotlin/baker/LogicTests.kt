@@ -498,6 +498,30 @@ private fun Suite.define() {
         "clock stable"
     }
 
+    test("mobile mirror cadence respects slow and high refresh displays") {
+        for (fps in listOf(30,60,90,120)) for (speed in listOf(0f,5f,25f,40f)) {
+            for (reuse in 0..2) {
+                val simple = reuse == 0
+                var old = 0; var fresh = 0
+                var before = 0; var after = 0
+                for (i in 1..fps*10) {
+                    val n = i-old
+                    if (n>=3 || (n>reuse && n*speed/fps > (if (simple) 0.5f else 0.35f))) {
+                        old = i; before++
+                    }
+                    val age = i-fresh
+                    if (MirrorSchedule.due(simple,reuse,age-1,age*1_000_000_000L/fps,age*speed/fps,0f)) {
+                        fresh = i; after++
+                    }
+                }
+                check(after in 1..before) { "mirror $fps Hz, $speed m/s reuse $reuse: $before -> $after" }
+                if (fps==120 && !simple) check(after<=300)
+            }
+        }
+        check(MirrorSchedule.due(false,1,0,1L,0f,0.2f))
+        "48 cadence runs and turn invalidation"
+    }
+
     test("a wall must cover the whole object before culling") {
         val c = WallCover()
         c.reset(0f,0f,3f)

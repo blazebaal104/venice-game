@@ -2451,12 +2451,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val camMove = hypot(camX - reflCamX, camY - reflCamY) + abs(camZ - reflCamZ)
         val turn = abs(LiveBoats.wrap(yaw - reflYaw))
         val reprojection = (Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("mirrorCache")
-        // Preserve the old three-frame minimum for a steady view even at 30/60 Hz.
-        val movingMirror = if (Settings.simple) camMove > 0.5f || turn > 0.02f
-            else camMove > 0.35f || turn > 0.012f
-        val refreshMirror = !reflValid || camMove > 1.8f || turn > 0.075f ||
-            ((reflAge >= 2 || movingMirror) &&
-                now - mirrorTime >= (if (Settings.simple) 48_000_000L else 32_000_000L))
+        val refreshMirror = MirrorSchedule.due(Settings.simple, Settings.reflectionReuse(), reflAge,
+            now - mirrorTime, camMove, turn)
         // In helm mode the player can tilt in place without moving the boat.
         if (abs(view[10] - mirrorPitch) > 0.012f || abs(camFov - mirrorFov) > 0.5f) reflValid = false
         if (Settings.simple) {
