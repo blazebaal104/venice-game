@@ -1934,7 +1934,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val zk = 1f - exp(-dt * 4f)
                 boat.z += (Workshop.lift - boat.z) * zk; boat.vz = 0f
                 boat.pitch *= 1f - zk; boat.roll *= 1f - zk; boat.porpZ = 0f; boat.porpPitch = 0f
-            }
+            } else if (boat.z > 0.05f) { boat.z = 0f; boat.vz = 0f }      // back on the water for the way out
         }
         if (lastWsPhase != Workshop.Phase.OUTSIDE && ph == Workshop.Phase.OUTSIDE) {
             // the helm is yours again, under way, the camera behind (the handover already brought it there)

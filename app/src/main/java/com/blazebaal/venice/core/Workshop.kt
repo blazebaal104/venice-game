@@ -38,6 +38,10 @@ object Workshop {
             val out = ArrayList<FloatArray>()
             val n = ceil(depth / 14f).toInt(); val st = depth / n
             for (k in 0 until n) { val d = st * (k + 0.5f); out.add(floatArrayOf(wx(d, 0f), wy(d, 0f), rot, st / 2f, halfWide)) }
+            // the timber aprons either side of the door (tools/blender/workshops/exterior.py): 3 m out, from the door's
+            // frame to the corner
+            val a0 = halfW + 1.2f; val a1 = halfWide
+            for (sg in floatArrayOf(-1f, 1f)) out.add(floatArrayOf(wx(-1.5f, sg * (a0 + a1) / 2f), wy(-1.5f, sg * (a0 + a1) / 2f), rot, 1.6f, (a1 - a0) / 2f))
             return out
         }
     }
