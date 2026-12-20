@@ -82,8 +82,27 @@ def collection(name):
     c = bpy.data.collections.new(name); bpy.context.scene.collection.children.link(c); return c
 
 
+def decimate(coll, target_tris):
+    """for the game's lighter copies: collapse-decimate the heavy objects so the whole collection lands near
+    target_tris triangles (small parts, under 400 triangles, stay as modelled so rails and fittings keep their shape)"""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    counts = {}
+    for ob in coll.all_objects:
+        if ob.type != 'MESH' or ob.hide_render: continue
+        me = ob.evaluated_get(dg).to_mesh(); me.calc_loop_triangles(); counts[ob.name] = len(me.loop_triangles); ob.evaluated_get(dg).to_mesh_clear()
+    total = sum(counts.values()); small = sum(c for c in counts.values() if c < 400)
+    if total <= target_tris: return total
+    ratio = max(0.04, (target_tris - small) / max(1, total - small))
+    for ob in coll.all_objects:
+        if counts.get(ob.name, 0) >= 400:
+            m = ob.modifiers.new('lod', 'DECIMATE'); m.ratio = ratio; m.use_collapse_triangulate = True
+    return total
+
+
 def export(coll, path):
     """writes path.mesh (opaque) and path_glass.mesh (see-through) from the evaluated objects of coll"""
+    if os.environ.get('DECIMATE_TRIS'): decimate(coll, int(os.environ['DECIMATE_TRIS']))
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     bufs = {False: bytearray(), True: bytearray()}; counts = {False: 0, True: 0}

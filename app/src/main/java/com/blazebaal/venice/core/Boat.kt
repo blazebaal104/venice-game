@@ -108,11 +108,13 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     private var pierBox4 = FloatArray(64)
 
     fun speedKmh() = abs(surge) * 3.6f
+    /** the boat you drive, against the starter (BoatModels.physicsOf): top speed, thrust, turn rate */
+    var topK = 1f; var thrustK = 1f; var turnK = 1f
 
     /** top speed for the current trim, m/s */
     fun topSpeed(): Float {
         val dev = trim - TRIM_OPT
-        return TOP_SPEED * (1f - (if (dev < 0) 0.12f else 0.17f) * dev * dev)
+        return TOP_SPEED * topK * (1f - (if (dev < 0) 0.12f else 0.17f) * dev * dev)
     }
 
     fun update(dt: Float, throttle: Float, steer: Float, world: WorldMap) {
@@ -125,11 +127,11 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val top = topSpeed()
         val planingH = (abs(surge) / 11f).coerceIn(0f, 1f)
         val holeShot = 1f + (1f - planingH) * (-0.22f * trim)
-        val thrust = 9.4f * (1.15f - 0.35f * (surge / top).coerceIn(0f, 1f)) * holeShot
+        val thrust = 9.4f * thrustK * (1.15f - 0.35f * (surge / top).coerceIn(0f, 1f)) * holeShot
         // weed round the prop: less and less thrust as it wraps up (in the grass it wraps faster the harder you push)
         val weed = 1f - entangle * entangle * 0.92f
         val accel = (if (!inWater) 0f else if (thr >= 0) thr * thrust else thr * (if (surge > 0.5f) 11f else 2.6f)) * weed
-        val dragK = (9.4f * 0.8f - 0.06f * top) / (top * top)       // thrust = drag exactly at the top speed
+        val dragK = (9.4f * thrustK * 0.8f - 0.06f * top) / (top * top)       // thrust = drag exactly at the top speed
         val drag = if (surge >= 0) dragK * surge * abs(surge) else 2.6f / (REVERSE_SPEED * REVERSE_SPEED) * surge * abs(surge)
         // the grass itself drags on the hull
         val grass = marsh * (0.35f + 0.04f * abs(surge)) * surge
@@ -141,7 +143,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val authority = (abs(surge) / 5f).coerceIn(0f, 1f) * 0.95f * (1f - 0.16f * trim) + abs(thr) * 0.4f * (1f - (abs(surge) / 6f).coerceIn(0f, 1f))
         val dirSign = if (surge >= -0.2f) 1f else -1f
         // turn rate drops at high speed (wide, fast arcs instead of spinning on the spot)
-        val target = if (inWater) steer * authority * dirSign * (1.0f - 0.55f * (abs(surge) / TOP_SPEED)) else yawRate
+        val target = if (inWater) steer * authority * dirSign * turnK * (1.0f - 0.55f * (abs(surge) / (TOP_SPEED * topK))) else yawRate
         yawRate += (target - yawRate) * min(1f, dt * 3.0f)
         heading += yawRate * dt
         val c = cos(heading); val s = sin(heading)

@@ -186,7 +186,7 @@ class HudView(ctx: Context) : View(ctx) {
     // ---------------------------------------------------------------- input
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (Controls.screen != Screen.NONE) { release(-2); return false }
+        if (Controls.screen != Screen.NONE || com.blazebaal.venice.core.Dealer.scripted()) { release(-2); return false }
         val idx = e.actionIndex
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -298,7 +298,7 @@ class HudView(ctx: Context) : View(ctx) {
     // ---------------------------------------------------------------- drawing
     private var hudBlurred = false
     override fun onDraw(canvas: Canvas) {
-        if (Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER) return
+        if (Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || com.blazebaal.venice.core.Dealer.scripted()) return
         // a page is open over the game: the HUD is blurred with everything else (dimmed too), not drawn sharp on top
         val overlay = Controls.screen != Screen.NONE
         if (android.os.Build.VERSION.SDK_INT >= 31) {

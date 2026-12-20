@@ -5,7 +5,7 @@ import android.content.Context
 import kotlin.math.*
 
 /** Which full-screen page is showing over the game (NONE = playing). */
-enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS }
+enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER }
 
 object Controls {
     // touch: throttle lever (stays where you leave it, like a real one: -1 full reverse .. 0 neutral .. 1 full ahead)
@@ -50,6 +50,12 @@ object Controls {
     @Volatile var charTouchT = 0L
     /** a person is still coming in (the page shows it) */
     @Volatile var charLoading = false
+    // ---- the boat dealer's showroom (ui/DealerPage -> render/DealerScene): the boat looked at (0 yours at the dock,
+    // 1.. BoatModels.FOR_SALE), the orbit about it, the zoom, where on screen it sits (NDC shift left of the panel)
+    @Volatile var dealerSel = 0
+    @Volatile var dealerYaw = 0f; @Volatile var dealerPitch = 0.28f; @Volatile var dealerZoom = 1f
+    @Volatile var dealerSpin = 0f; @Volatile var dealerDragging = false
+    @Volatile var dealerShift = 0f
     /** true while the player is in the title-screen flow (menu, and settings/credits opened from it) */
     @Volatile var menuContext = true
     /** the preview window shows the taxi (Lavori page) instead of the runabout */
