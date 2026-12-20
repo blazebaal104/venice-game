@@ -22,43 +22,46 @@ def ss(a, b, x):
 def lp(a, b, t): return a + (b - a) * t
 
 # ---------------------------------------------------------------- lines
-def half_beam(x):                     # at the widest of the topsides
-    t = ss(-1.0, XB, x)
-    return 1.15 * (1 - t ** 1.9) ** 0.58 + 0.01
-def keel(x):
-    return -0.36 + (gunwale_z(XB) - 0.06 + 0.36) * ss(0.2, XB, x) ** 2.4
-def deadrise(x): return math.radians(24 + 32 * ss(0.0, XB, x) ** 1.6)
-def gunwale_z(x):                     # top of the topsides (where the round of the gunwale starts)
-    return 0.52 + 0.40 * ss(-1.0, XB, x) ** 1.8 + 0.12 * ss(3.2, XB, x) ** 2
-def crown(x):                         # how much the deck domes above the gunwale at the centre line
-    return 0.20 + 0.06 * ss(-2.0, 1.5, x) - 0.22 * ss(2.6, XB, x)
+def half_beam(x):                     # deck edge half breadth: full aft, a long fine entry to a sharp point
+    t = ss(-0.8, XB, x)
+    return 1.12 * (1 - t ** 1.6) ** 0.75 + 0.008
+def gunwale_z(x):                     # the deck edge: nearly level, lifting a little to the bow tip
+    return 0.78 + 0.22 * ss(0.5, XB, x) ** 1.6
+def keel(x):                          # deep keel, then the raked straight stem up to the tip
+    t = max(0.0, (x - 0.6) / (XB - 0.6))
+    return -0.42 + (gunwale_z(XB) - 0.03 + 0.42) * t ** 1.25
+def chine_z(x):                       # high chine: the dark V bottom is most of the side, a green band on top
+    return gunwale_z(x) - 0.30 + 0.20 * ss(1.5, XB, x)
+def deadrise(x): return math.radians(24 + 30 * ss(0.0, XB, x) ** 1.6)
+def crown(x):
+    return 0.09 * (1 - ss(2.5, XB, x))
 
 NB, NSIDE, NRND, NDECK = 14, 6, 6, 10
 def section(x, lift=0.0):
     """keel -> deck centre (y >= 0); lift raises the bottom behind the step"""
     b = half_beam(x); k = keel(x) + lift; gz = gunwale_z(x); cr = crown(x)
-    yc = 0.84 * b
-    zc = min(k + math.tan(deadrise(x)) * yc, gz - 0.12)
+    zc = max(k + 0.02, min(chine_z(x), gz - 0.06))
+    yc = 0.93 * b
     pts = []
     for i in range(NB + 1):
         t = i / NB
-        z = k + (zc - k) * t * (1 + 0.07 * (1 - t))
-        for st in (0.38, 0.72):            # two strakes moulded into the bottom
-            z -= 0.016 * math.exp(-((t - st) / 0.03) ** 2)
+        z = k + (zc - k) * t * (1 - 0.10 * (1 - t))           # a slightly convex deep V
+        for st in (0.38, 0.72):
+            z -= 0.016 * math.exp(-((t - st) / 0.03) ** 2) * (1 - ss(2.5, XB, x))
         pts.append((yc * t, z))
-    pts.append((yc + 0.06, zc - 0.005)); pts.append((yc + 0.07, zc + 0.012))      # chine flat
-    rr = min(0.10, 0.45 * b)                                      # the radius of the gunwale round
-    for i in range(1, NSIDE + 1):                                 # topsides, flaring out
+    pts.append((yc + 0.035, zc - 0.006)); pts.append((yc + 0.04, zc + 0.010))      # chine flat / spray lip
+    for i in range(1, NSIDE + 1):                                 # short, slightly flared topsides (the green band)
         t = i / NSIDE
-        pts.append((lp(yc + 0.07, b, math.sin(t * math.pi / 2) ** 0.8), lp(zc + 0.012, gz, t)))
-    for i in range(1, NRND + 1):                                  # the fat rounded gunwale
+        pts.append((lp(yc + 0.04, b, t), lp(zc + 0.010, gz, t)))
+    rr = min(0.025, 0.4 * b)
+    for i in range(1, NRND + 1):                                  # a crisp, lightly radiused deck edge
         a = i / NRND * math.pi / 2
-        pts.append((b - rr + rr * math.cos(a), gz + rr * math.sin(a) * 0.9))
+        pts.append((b - rr + rr * math.cos(a), gz + rr * math.sin(a)))
     yd, zd = pts[-1]
-    for i in range(1, NDECK + 1):                                 # the domed deck to the centre line
+    for i in range(1, NDECK + 1):
         t = i / NDECK
         y = yd * (1 - t)
-        pts.append((y, zd + cr * (1 - (max(0.0, y) / max(yd, 1e-3)) ** 2.2)))
+        pts.append((y, zd + cr * (1 - (max(0.0, y) / max(yd, 1e-3)) ** 2.0)))
     return pts
 
 # stations, with the step: two stations at XSTEP (no lift ahead of it, lift aft of it)
@@ -155,7 +158,7 @@ def block(name, c, h, mt, bev=0.02):
     return S.obj(name, v, [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mt, C, sharp=80, bevel=bev)
 
 # cockpit: a tub dropped into the slot, with the padded coaming round its rim
-FLOOR = 0.12
+FLOOR = 0.28
 rim = []
 for k in range(96):
     a = 2 * math.pi * k / 96
@@ -255,21 +258,18 @@ block('nav_g', (3.25, -0.05, deck_z_at(3.2, 0) + 0.03), (0.035, 0.012, 0.015), '
 block('bow_cleat', (3.75, 0, deck_z_at(3.75, 0) + 0.01), (0.07, 0.015, 0.01), 'steel', 0.008)
 rod([(-3.6, -0.4, deck_z_at(-3.6, 0.4)), (-3.6, -0.4, deck_z_at(-3.6, 0.4) + 0.75)], 0.009, 'steel', 8, name='stern_pole')
 block('stern_lamp', (-3.6, -0.4, deck_z_at(-3.6, 0.4) + 0.78), (0.025, 0.025, 0.035), 'lamp_w', 0.015)
-# side decals: a white race number panel each side, forward
-for s in (1, -1):
-    x0, x1 = 1.6, 2.5
-    sec0 = section(x0); sec1 = section(x1)
-    zz = 0.42
-    def side_y(x, z):
-        sec = section(x)
-        for (y0, z0), (y1, z1) in zip(sec[iChine:iDeck0], sec[iChine + 1:iDeck0 + 1]):
-            if z0 <= z <= z1: return y0 + (y1 - y0) * (z - z0) / max(z1 - z0, 1e-4)
-        return sec[iChine + NSIDE][0]
-    rr = []
-    for k in range(9):
-        x = lp(x0, x1, k / 8)
-        rr.append([(x, s * (side_y(x, zz - 0.09) + 0.005), zz - 0.09), (x, s * (side_y(x, zz + 0.09) + 0.005), zz + 0.09)])
-    dv, df = [], []; quads(dv, df, rr, flip=(s < 0)); S.obj('number_panel', dv, df, 'decal', C)
+# side lettering: the race number in white italic capitals on the green band, forward (like "GE 383")
+import bpy
+from mathutils import Matrix
+for side in (1, -1):
+    x = 2.05; z = (chine_z(x) + gunwale_z(x)) / 2 + 0.005
+    y = half_beam(x) - 0.004
+    ang = math.atan2(half_beam(x + 0.05) - half_beam(x - 0.05), 0.10)
+    cu = bpy.data.curves.new('num', 'FONT'); cu.body = 'VE 383'; cu.size = 0.20; cu.extrude = 0.004; cu.shear = 0.25
+    cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.materials.append(S.MATS['decal']['mat'])
+    t_ = bpy.data.objects.new('num', cu); C.objects.link(t_)
+    rot = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0))) if side > 0 else Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
+    t_.matrix_world = Matrix.Translation((x, side * y, z)) @ Matrix.Rotation(side * ang, 4, 'Z') @ rot.to_4x4()
 
 # transom: the twin-engine jack plate (aluminium bracket, the engines are fitted later), trim tabs, drain
 block('jack_plate', (XT - 0.16, 0, 0.32), (0.16, 0.62, 0.05), 'alu', 0.02)
