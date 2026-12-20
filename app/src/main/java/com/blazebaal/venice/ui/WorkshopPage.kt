@@ -13,6 +13,7 @@ import com.blazebaal.venice.audio.Audio
 import com.blazebaal.venice.core.*
 import com.blazebaal.venice.jobs.Jobs
 import kotlin.math.*
+import kotlin.math.hypot
 
 class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host: android.view.View) {
     private val dp = ink.baseDp
