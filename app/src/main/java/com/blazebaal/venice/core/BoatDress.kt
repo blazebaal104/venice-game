@@ -135,7 +135,7 @@ object BoatDress {
         }
         fun result() = v.copyOf(n)
     }
-    private fun quad(o: Out, p: Array<FloatArray>, n: FloatArray, uv: FloatArray?, code: Float, rgb: FloatArray) {
+    fun quad(o: Out, p: Array<FloatArray>, n: FloatArray, uv: FloatArray?, code: Float, rgb: FloatArray) {
         val idx = intArrayOf(0, 1, 2, 0, 2, 3)
         for (k in idx) o.put(p[k][0], p[k][1], p[k][2], n[0], n[1], n[2], uv?.get(k * 2) ?: 0f, uv?.get(k * 2 + 1) ?: 0f, code, rgb[0], rgb[1], rgb[2])
     }

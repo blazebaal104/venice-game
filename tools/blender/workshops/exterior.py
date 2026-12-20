@@ -364,8 +364,8 @@ def dress(H, door_hw, wall, tints, brick_under, flags, trade=True, cantiere='CAN
     services(H, door_hw)
     plates(H, door_hw, trade, cantiere)
     side_door(-8.2, H)
-    apron(1, door_hw, left); apron(-1, door_hw, right)
-    life(1, door_hw, flags, boat)
+    # the aprons stay bare (bollards, ladder, tyres, a coil of rope): no furniture or stray boats parked into each other
+    apron(1, door_hw, ()); apron(-1, door_hw, ())
     briccole()
     if mural_txt: mural(1, H, mural_txt[0], mural_txt[1], mural_txt[2])
 

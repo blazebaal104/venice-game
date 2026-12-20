@@ -185,10 +185,9 @@ private fun Suite.define() {
                 // the autopilot keeps the boat in the door and the basin once it is in (never through a wall)
                 if (w.phase == Workshop.Phase.ENTERING && s.depthOf(w.pose[0], w.pose[1]) > -0.5f)
                     check(abs(s.acrossOf(w.pose[0], w.pose[1])) < s.halfW - 0.4f) { "${s.id}: the drive in leaves the door line (${s.acrossOf(w.pose[0], w.pose[1])} m across)" }
+                if (w.phase == Workshop.Phase.ARRIVING) check(abs(w.pose[1]) < 1.2f) { "${s.id}: the hall drive leaves the basin's middle" }
             }
-            val bi = Workshop.SITES.indexOf(s)
-            check(w.inside() && abs(s.depthOf(w.pose[0], w.pose[1]) - w.berthD) < 0.1f && abs(s.acrossOf(w.pose[0], w.pose[1])) < 0.1f && w.lift > 1f && w.door[bi] == 0f) {
-                "not lifted at the berth with the shutter down (depth ${s.depthOf(w.pose[0], w.pose[1])}, door ${w.door[bi]})" }
+            check(w.inside() && abs(w.pose[0] - w.inBerthX) < 0.05f && w.lift > 1f && w.innerDoor == 0f) { "not lifted at the berth with the door shut" }
             w.update(2f); check(w.phase == Workshop.Phase.MENU) { "left the menu on its own" }
             w.exit(); steps = 0; var sawDoorOpening = false; var wasDark = false
             while (w.phase != Workshop.Phase.OUTSIDE) {

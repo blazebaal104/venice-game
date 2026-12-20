@@ -58,19 +58,19 @@ object Workshop {
     val SITES = listOf(
         Site("colombuola", "Colombuola", "Tronchetto · Darsena della Colombuola",
             "Cantiere storico del Tronchetto: carroponte giallo, fondali petrolio, si ripara di tutto.", "Carroponte da 10 t",
-            -2881f, 573f, 55f, 3.6f, 22f, 9f),
+            -2881f, 573f, 58f, 3.6f, 22f, 9f),
         Site("mercato", "Officina Mercato", "Tronchetto · Mercato",
             "Officina tra i banchi del mercato: travel lift rosso, cabina di verniciatura, ricambi.", "Cabina di verniciatura",
             -2336f, 293f, 140f, 3.6f, 22f, 9f),
         Site("darsena27", "Darsena 27", "Castello · Celestia",
             "Capannone moderno in acciaio e vetro: diagnosi elettronica e torri di alaggio.", "Diagnosi elettronica",
-            1240f, 470f, 275f, 3.0f, 20f, 9f),
+            1240f, 470f, 281f, 3.0f, 20f, 9f),
         Site("squero", "Squero della Giudecca", "Giudecca · Rio del Ponte Longo",
             "Squero di legno e mattoni con lo scivolo: restauro di barche classiche, vernici a pennello.", "Piegatura a vapore e sala vernici",
-            -986f, -839f, 240f, 3.6f, 22f, 9f),
+            -986f, -839f, 249f, 3.6f, 22f, 9f),
         Site("corse", "Misericordia Corse", "Cannaregio · Sacca della Misericordia",
             "Officina racing: banco prova in vasca, elaborazioni motore, carbonio.", "Vasca banco prova",
-            -290f, 1348f, 135f, 3.4f, 22f, 9f),
+            -290f, 1348f, 142f, 3.4f, 22f, 9f),
     )
     fun site(id: String) = SITES.firstOrNull { it.id == id }
 
@@ -115,6 +115,8 @@ object Workshop {
     fun menuOpen() = phase == Phase.MENU
     /** 0 clear .. 1 black */
     fun black(): Float = when (phase) {
+        Phase.ENTERING -> ((t - (enterS - FADE_S)) / FADE_S).coerceIn(0f, 1f)
+        Phase.ARRIVING -> 1f - (t / FADE_S).coerceIn(0f, 1f)
         Phase.CLOSING -> if (t < FADE_S) (t / FADE_S).coerceIn(0f, 1f) else 1f
         Phase.EXITING -> 1f - (t / FADE_S).coerceIn(0f, 1f)
         else -> 0f
@@ -148,6 +150,8 @@ object Workshop {
     /** the drive in: the autopilot's path from where you touched the beacon, lined up on the door, through it and up
      *  the basin to the berth (world metres); the yard's layout may give its own (site-frame "path_in" d a pairs) */
     var pathIn: AutoPath? = null; private set
+    /** the drive in the hall (its own frame), from outside its door to the berth */
+    var hallPath: AutoPath? = null; private set
     /** the berth along the building's axis (metres in from the door) */
     val berthD get() = inBerthX - inDoorX
     /** site-frame points (d, a) of a custom approach, set from the yard's layout file; null: the default */
@@ -162,9 +166,11 @@ object Workshop {
         add(x + cos(heading) * lead, y + sin(heading) * lead)
         val custom = customIn[s.id]
         if (custom != null && custom.size >= 4) { var k = 0; while (k + 1 < custom.size) { add(s.wx(custom[k], custom[k + 1]), s.wy(custom[k], custom[k + 1])); k += 2 } }
-        else for (d in floatArrayOf(-4.5f, -2f, 0f, 2f, berthD * 0.6f)) add(s.wx(d, 0f), s.wy(d, 0f))
-        add(s.wx(berthD, 0f), s.wy(berthD, 0f))
-        pathIn = AutoPath(pts.toFloatArray(), abs(speed), cruise = 3.0f, brakeDist = 8f)
+        else for (d in floatArrayOf(-4.5f, -2f, 0f)) add(s.wx(d, 0f), s.wy(d, 0f))
+        // up to the door and in: the picture goes black as the bow passes under the shutter (the hall itself is a place of
+        // its own, render/WorkshopScene, where the boat comes in from outside its door)
+        add(s.wx(boatLen * 0.5f + 1f, 0f), s.wy(boatLen * 0.5f + 1f, 0f))
+        pathIn = AutoPath(pts.toFloatArray(), abs(speed), cruise = 3.0f, brakeDist = 3f)
         enterS = pathIn!!.duration
         pose[0] = x; pose[1] = y; pose[2] = heading; pose[3] = speed
     }
@@ -182,22 +188,25 @@ object Workshop {
         val s = current
         when (phase) {
             Phase.OUTSIDE -> {}
-            Phase.ENTERING -> s?.let { st ->
-                // the autopilot drives the real boat in; the shutter comes down behind it once the stern is inside
+            Phase.ENTERING -> {
+                // the autopilot drives the real boat to the door; the fade (black()) covers its last stretch
                 pathIn?.pose(t, pose)
-                val i = SITES.indexOf(st)
-                if (st.depthOf(pose[0], pose[1]) - boatLen * 0.5f > 0.6f) doorWant[i] = 0f
-                stepDoor(i, dt)
-                if (pathIn?.done(t) != false) { phase = Phase.ARRIVING; t = 0f; visits++; innerDoor = 0f; lift = 0f; slings = 0f; pose[3] = 0f }
+                if (pathIn?.done(t) != false) {
+                    phase = Phase.ARRIVING; t = 0f; visits++; innerDoor = 1f; lift = 0f; slings = 0f
+                    // in the hall: from outside its door, on the axis, under way, to the berth in the slings
+                    hallPath = AutoPath(floatArrayOf(inDoorX - 9f, 0f, inDoorX - 4f, 0f, inDoorX + 1f, 0.25f, (inDoorX + inBerthX) / 2f, 0.15f, inBerthX, 0f),
+                        2.6f, cruise = 2.6f, brakeDist = 6f)
+                    hallPath!!.pose(0f, pose)
+                }
             }
-            Phase.ARRIVING -> s?.let { st ->
-                // a moment at the berth: the shutter finishes, the boat settles
-                val i = SITES.indexOf(st); doorWant[i] = 0f; stepDoor(i, dt)
-                pose[3] = 0f
-                if (t >= ARRIVE_S) { phase = Phase.LIFTING; t = 0f }
+            Phase.ARRIVING -> {
+                hallPath?.pose(t, pose)
+                // the door rolls down behind once the stern is in
+                if (pose[0] - boatLen * 0.5f > inDoorX + 0.8f) innerDoor = max(0f, innerDoor - dt / DOOR_S)
+                if (hallPath?.done(t) != false && t > FADE_S) { phase = Phase.LIFTING; t = 0f; pose[0] = inBerthX; pose[1] = 0f; pose[2] = 0f; pose[3] = 0f }
             }
             Phase.LIFTING -> {
-                s?.let { st -> val i = SITES.indexOf(st); doorWant[i] = 0f; stepDoor(i, dt) }
+                innerDoor = max(0f, innerDoor - dt / DOOR_S)
                 val u = (t / LIFT_S).coerceIn(0f, 1f)
                 // the cables pull: the straps close round the hull, slowly at first, settling; then up it comes, gently
                 slings = ease((u / TIGHTEN).coerceIn(0f, 1f))

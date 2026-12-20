@@ -48,7 +48,10 @@ object Thermal {
         // panel shows evenly made one step from 120 on a 60/120 Hz screen a drop to 60, and the S26 stayed there.)
         // Only a 60 that can't be held (Semplice, weak GPUs) falls back to a steady 30, and only heat lowers the rest.
         val cap = minOf(heat, if (loadStep > 0 && set <= 60) 30 else set)
-        return minOf(set, cap).coerceAtLeast(30)
+        // in a workshop's hall or the dealer's showroom (a menu over a still picture): never above 60 - a phone left
+        // there at 120 only gets hot (a 30 setting stays 30)
+        val place = if (com.blazebaal.venice.core.Workshop.inside() || com.blazebaal.venice.core.Dealer.inside()) 60 else Int.MAX_VALUE
+        return minOf(minOf(set, cap), place).coerceAtLeast(minOf(30, set))
     }
 
     // ---- the GPU can't hold the setting even at the lowest resolution: a lower, steady rate instead
