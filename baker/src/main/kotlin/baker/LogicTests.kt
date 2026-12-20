@@ -47,6 +47,21 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("water garages: aligned entry, lift interlocks, menu and exit") {
+        checkGarageSequence()
+        "passes capture, dry-deck interlocks, lift, menu, exit and teleport rejection"
+    }
+    test("water garage approaches and berths stay in navigable water on the bundled map") {
+        for (o in GarageSites.workshops) {
+            val s=o.entry
+            for (d in -13..18) for (a in -3..3) {
+                val x=o.x(d.toFloat(),a.toFloat()); val y=o.y(d.toFloat(),a.toFloat())
+                check(world.solid(x,y)<.48f) { "${s.id} blocked at depth=$d across=$a" }
+            }
+        }
+        "all three entry lines and wet berths are clear in the shoreline mask"
+    }
+
     test("frame pacing: only rates the display shows evenly, the matching mode, vsync alone when it already matches") {
         val p = com.blazebaal.venice.core.FramePace
         val s26 = floatArrayOf(60f, 120f)

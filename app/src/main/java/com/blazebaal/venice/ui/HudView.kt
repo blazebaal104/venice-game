@@ -187,6 +187,12 @@ class HudView(ctx: Context) : View(ctx) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (Controls.screen != Screen.NONE) { release(-2); return false }
+        if (GameState.garageLocked) {
+            if (GameState.garageMenu && e.actionMasked == MotionEvent.ACTION_UP &&
+                garageExitRect().contains(e.x,e.y)) { GameState.garageExit=true; haptic() }
+            release(-2)
+            return true
+        }
         val idx = e.actionIndex
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -309,6 +315,11 @@ class HudView(ctx: Context) : View(ctx) {
             }
         } else if (overlay) return
         c = canvas; ink.c = canvas; ink.dp = s
+        if(GameState.garageLocked) {
+            if(GameState.garageMenu) drawGarageMenu() else garageBanner()
+            ink.dp=base
+            return
+        }
         // the wreck: no HUD at all, only WASTED over the red slow motion
         if (GameState.wrecked) { drawWasted(); ink.dp = base; return }
         val profile = com.blazebaal.venice.Bench.perf
@@ -325,10 +336,37 @@ class HudView(ctx: Context) : View(ctx) {
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint()) drawWaypointArrow()
         drawEvents()
+        if(GameState.garageStatus.isNotEmpty()) garageBanner()
         if (Settings.showFps) ink.label("${GameState.fps.roundToInt()}/${com.blazebaal.venice.Thermal.fps()} FPS${when { com.blazebaal.venice.Thermal.step > 0 -> " · calore"; com.blazebaal.venice.Bench.testTarget == 0 && com.blazebaal.venice.Thermal.loadStep > 0 -> " · carico"; else -> "" }} · ${(GameState.renderScale * 100).roundToInt()}% · ${GameState.tilesLoaded} chunk", margin + 2 * s, margin + 118 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed)
         if (GameState.loading) drawLoading()
         if (profile) com.blazebaal.venice.Bench.hud(System.nanoTime()-startUi,mapNs)
         ink.dp = base
+    }
+
+    private fun garageExitRect(): RectF = RectF(24*s,height-64*s, min(width*.31f,246*s),height-21*s)
+
+    private fun drawGarageMenu() {
+        val left=14*s;val top=16*s;val right=min(width*.33f,258*s);val bottom=height-12*s
+        ink.glass(RectF(left,top,right,bottom),13*s)
+        ink.label("OFFICINA",left+12*s,top+24*s,17f,Theme.YELLOW,face=Theme.black)
+        val short=GameState.garageName.substringAfter("· ",GameState.garageName)
+        ink.label(short,left+12*s,top+44*s,10f,Theme.TEXT)
+        val names=arrayOf("Ripara","Vernicia","Dettagli")
+        val itemHeight=min(41*s,(bottom-top-120*s)/3f).coerceAtLeast(22*s)
+        for(i in names.indices) {
+            val ty=top+55*s+i*(itemHeight+4*s)
+            val r=RectF(left+10*s,ty,right-9*s,ty+itemHeight)
+            ink.glass(r,7*s)
+            ink.label(names[i],r.left+8*s,r.centerY()+4*s,12f,Theme.TEXT_DIM)
+        }
+        val r=garageExitRect();ink.glass(r,7*s)
+        ink.label("Esci dall’officina",r.left+8*s,r.centerY()+4*s,12f,Theme.YELLOW,face=Theme.black)
+    }
+
+    private fun garageBanner(){
+        val t=GameState.garageStatus
+        if(t.isEmpty())return
+        chip(t,width*.5f,height-34*s,Theme.YELLOW)
     }
 
     private fun chip(t: String, cx: Float, cy: Float, col: Int) {
@@ -477,6 +515,12 @@ class HudView(ctx: Context) : View(ctx) {
                 val txt = if (g.count > 1) "${g.count}" else fleet[g.firstId].line
                 ink.label(txt, g.x, g.y + 2.8f * s, if (txt.length > 2) 6f else 7.5f, Theme.INK, Paint.Align.CENTER)
             }
+        }
+        for (shop in com.blazebaal.venice.core.GarageSites.workshops) {
+            val m=MapLayer.toScreen(shop.entry.doorX,shop.entry.doorY,GameState.x,GameState.y,pxPerM,rot)
+            if(abs(m.x)>r.width()*.5f || abs(m.y)>r.height()*.5f) continue
+            ink.glassCircle(m.x,m.y,7f*s)
+            ink.label("O",m.x,m.y+3f*s,8f,Theme.YELLOW,Paint.Align.CENTER,Theme.black)
         }
         for (e in GameState.emergency) {
             val q = MapLayer.toScreen(e.x, e.y, GameState.x, GameState.y, pxPerM, rot)

@@ -156,6 +156,10 @@ class MainActivity : Activity(), GameActions {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (com.blazebaal.venice.ui.GameState.garageLocked) {
+            if (com.blazebaal.venice.ui.GameState.garageMenu) com.blazebaal.venice.ui.GameState.garageExit = true
+            return
+        }
         if (!screens.back()) { Settings.save(this); @Suppress("DEPRECATION") super.onBackPressed() }
     }
 

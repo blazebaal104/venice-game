@@ -246,6 +246,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         Bench.contextCreated()
         Program.current = 0
+        garageScene.dropContext(); dismissGarage()
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
@@ -1154,7 +1155,75 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Audio.event(Audio.EV_EXPLODE, 1f, boat.x, boat.y)
     }
 
+    private val garageLogic = GarageSequence()
+    private val garageScene = GarageScene()
+    private var garageFrame: GarageSequence.Frame? = null
+    private var garageCollisionKey = 0
+    private val garageBoxes by lazy {
+        GarageSites.workshops.map { shop ->
+            val w = GarageMeshes.HALF_WIDTH
+            val h = GarageMeshes.BAY_EDGE
+            val d = GarageMeshes.DEPTH
+            val base = listOf(shop.box(d/2f,(h+w)/2f,d/2f,(w-h)/2f),
+                shop.box(d/2f,-(h+w)/2f,d/2f,(w-h)/2f),
+                shop.box(19.2f,0f,.35f,h))
+            base to (base + shop.box(.03f,0f,.19f,h))
+        }
+    }
+
+    private fun dismissGarage() {
+        garageLogic.reset(); garageFrame = null; garageCollisionKey = 0
+        Obstacles.workshops = emptyList()
+        GameState.garageName = ""; GameState.garageStatus = ""
+        GameState.garageLocked = false; GameState.garageMenu = false; GameState.garageExit = false
+    }
+
+    private fun advanceGarage(dt: Float, available: Boolean): Boolean {
+        val near = GarageSites.nearest(boat.x,boat.y,33f)
+        if (!available && garageFrame?.site != null) dismissGarage()
+        val f = if (available && (near != null || garageFrame?.site != null)) {
+            val request = GameState.garageExit
+            GameState.garageExit = false
+            garageLogic.advance(dt,near?.entry,GarageSequence.BoatPose(
+                boat.x,boat.y,boat.heading,boat.surge,Boat.HALF_LEN,Boat.HALF_BEAM), request)
+        } else null
+        garageFrame = f
+        val collision = if(near==null) 0 else 1+2*near.shell+
+            if(f?.site?.id==near.entry.id && f.shutter >= .999f) 1 else 0
+        if(collision!=garageCollisionKey){
+            garageCollisionKey=collision
+            Obstacles.workshops = if(near==null) emptyList() else garageBoxes[near.shell].let {
+                if(collision%2==0)it.first else it.second
+            }
+        }
+        val s=f?.site
+        GameState.garageName = if(s==null) "" else near?.takeIf{it.entry.id==s.id}?.name ?: ""
+        GameState.garageLocked=f?.ownsBoat==true && !f.released
+        GameState.garageMenu=f?.menuVisible==true
+        GameState.garageStatus=when(f?.phase) {
+            GarageSequence.Phase.OPENING -> "Attendi la saracinesca"
+            GarageSequence.Phase.READY -> "Entra piano"
+            GarageSequence.Phase.GUIDING -> "Ingresso assistito"
+            GarageSequence.Phase.SEALING -> "Chiusura della saracinesca"
+            GarageSequence.Phase.RIGGING -> "Posizionamento delle fasce"
+            GarageSequence.Phase.LIFTING -> "Sollevamento dello scafo"
+            GarageSequence.Phase.LOWERING -> "Discesa in acqua"
+            GarageSequence.Phase.EXIT_OPENING, GarageSequence.Phase.EXITING -> "Uscita assistita"
+            else -> ""
+        }
+        val q=f?.pose ?: return false
+        if(f.captured || f.released) {
+            Controls.lever=0f
+            if (f.captured) boat.resetMotion()
+        }
+        boat.x=q.x;boat.y=q.y;boat.heading=q.heading;boat.surge=q.speed
+        boat.z=f.liftMeters;boat.vz=0f;boat.sway=0f;boat.yawRate=0f
+        boat.pitch=0f;boat.roll=0f;boat.porpZ=0f;boat.porpPitch=0f;boat.airborne=false
+        return true
+    }
+
     private fun respawn() {
+        dismissGarage()
         wreckT = -1f; exploded = false
         boat.x = SPAWN_X; boat.y = SPAWN_Y; boat.heading = SPAWN_H
         boat.resetMotion()
@@ -2205,7 +2274,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.marsh = world.marsh(boat.x, boat.y)
             boat.taxiHull = taxiMode
             Bench.sec(17)
-            if (!wrecked && shift?.auto == null) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
+            val garageOwns = advanceGarage(sdt,!noHelm && !taxiMode && !boat.airborne && !SelfTest.on && !playingOnline())
+            if (!wrecked && shift?.auto == null && !garageOwns) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
             else { boat.time += sdt; boat.resetWakeContact() }
             Bench.sec(0)
             // the hurt engine smokes from under its cover (or what's left of it)
@@ -2231,13 +2301,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             dirtyChunk.clear()
             damage.hitFlash = max(0f, damage.hitFlash - sdt * 1.5f)
             GameState.hits = damage.hits; GameState.healthFlash = damage.hitFlash
-            weed(sdt)
+            if (!garageOwns) weed(sdt)
 
             navigate(sdt)
             taxiTick(sdt)
             if (boat.splash > 1.5f) Audio.event(Audio.EV_SPLASH, boat.splash)
             distance += hypot(boat.x - ox, boat.y - oy)
-            fx.update(sdt, boat, if (Controls.engineOn && shift?.auto == null) thr else 0f, playerProp)
+            if (!garageOwns) fx.update(sdt, boat, if (Controls.engineOn && shift?.auto == null) thr else 0f, playerProp)
 
         }
         LiveBoats.playerX = boat.x; LiveBoats.playerY = boat.y
@@ -2419,6 +2489,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camX = subjX + (q[0] - subjX) * k; camY = subjY + (q[1] - subjY) * k; camZ = subjZ + (q[2] - subjZ) * k
             view = Mat4.lookAt(camX, camY, camZ, lookX + 0.001f, lookY, lookZ, 0f, 0f, 1f,sceneView)
             camFov = if (shot == 0) 46f else 54f
+        }
+        garageFrame?.let { f ->
+            val site=f.site
+            if(f.ownsBoat && !f.released && site!=null && f.insideLighting>.45f) {
+                val look=GarageSites.workshops.first { it.entry.id==site.id }
+                val t=(f.insideLighting-.45f).coerceIn(0f,.36f)/.36f
+                val x=look.x(site.berthDepth-5.0f,-6.85f)
+                val y=look.y(site.berthDepth-5.0f,-6.85f)
+                val z=3.45f+f.liftMeters*.35f
+                camX+=(x-camX)*t;camY+=(y-camY)*t;camZ+=(z-camZ)*t
+                view=Mat4.lookAt(camX,camY,camZ,boat.x,boat.y,boat.z+.7f,0f,0f,1f,sceneView)
+                camFov+=(59f-camFov)*t
+            }
         }
         val sc = scene!!
         val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
@@ -2766,6 +2849,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 if (leanMirror) 50f else if (reflection) 90f else min(maxDist, if (Settings.simple) 260f else 430f)) { x, y, r -> sphereVisible(x, y, 1.5f, r) }
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }
+        garageScene.draw(vp,mir,reflection,camX,camY,camZ,boat.time,sunCol,skyAmb,sunDir,fogCol,lowK(),fogStart,fogEnd,garageFrame)
+        generic.use()
+        val garageLight=if(reflection)0f else garageFrame?.insideLighting?:0f
+        if(garageLight>.001f){
+            val k=lowK()
+            generic.vec3("uSunCol",(sunCol[0]*(1f-garageLight)+1.2f*garageLight)*k,(sunCol[1]*(1f-garageLight)+1.06f*garageLight)*k,(sunCol[2]*(1f-garageLight)+.96f*garageLight)*k)
+            generic.vec3("uSkyAmb",(skyAmb[0]*(1f-garageLight)+.42f*garageLight)*k,(skyAmb[1]*(1f-garageLight)+.46f*garageLight)*k,(skyAmb[2]*(1f-garageLight)+.54f*garageLight)*k)
+            generic.vec3("uSunDir",.36f,-.23f,.90f)
+            generic.f("uShadowOn",0f)
+        }
         if (!reflection) Bench.cat(10)
         if (!exploded && taxiMode) drawTaxiMine(reflection)
         else if (!exploded) {
@@ -2787,6 +2880,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             glassMesh?.draw()
             glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
         }
+        if(garageLight>.001f) common(generic,vp,mir,clipZ,!reflection)
         if (remotes.isNotEmpty()) drawRemotes()
     }
     /** distance from the camera to the nearest point of a chunk's square (0 inside it). Detail and vegetation fade
@@ -2947,7 +3041,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             var steps = 0; val keep = wakeDebt
             while (wakeDebt >= WakeWaves.STEP && steps < wakeDebts.size) { wakeDebt -= WakeWaves.STEP; wakeDebts[steps++] = wakeDebt }
             val sent = ww.submit(boat.x, boat.y, steps, wakeDebts) { s ->
-                if (!exploded && shift?.auto == null && !boat.airborne) s.add(-1, boat.x, boat.y, boat.heading, boat.surge, playerProp)
+                if (!exploded && shift?.auto == null && garageFrame?.ownsBoat != true && !boat.airborne) s.add(-1, boat.x, boat.y, boat.heading, boat.surge, playerProp)
                 for ((id,q) in remotes) if (id !in remoteExploded)
                     s.add(200000+id, q[0], q[1], q[3], q[6], if (q[9] < -0.5f) WakeWaves.TAXI else WakeWaves.RUNABOUT)
                 val mb = moored
@@ -2964,7 +3058,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         while (wakeDebt >= WakeWaves.STEP) {
             wakeDebt -= WakeWaves.STEP
             WakeWaves.begin(boat.x,boat.y,world)
-            if (!exploded && shift?.auto == null && !boat.airborne)
+            if (!exploded && shift?.auto == null && garageFrame?.ownsBoat != true && !boat.airborne)
                 source(-1,boat.x,boat.y,boat.heading,boat.surge,playerProp)
             for ((id,q) in remotes) if (id !in remoteExploded)
                 source(200000+id,q[0],q[1],q[3],q[6],if (q[9] < -0.5f) WakeWaves.TAXI else WakeWaves.RUNABOUT)
@@ -3507,12 +3601,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         decals.begin()
         decals.simple = Settings.simple
         val cat = moored?.catalog
-        if (!exploded && shift?.auto == null) {
+        if (!exploded && shift?.auto == null && garageFrame?.ownsBoat != true) {
             val beam = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
             decals.boat(-1,boat.x,boat.y,boat.heading,if (boat.airborne) 0f else boat.surge,
                 playerProp,2f*beam,Boat.TOP_SPEED,true,boat.time,foamOnly=true,world=world)
         }
-        if (!exploded && shift?.auto == null && abs(boat.surge)>0.65f) {
+        if (!exploded && shift?.auto == null && garageFrame?.ownsBoat != true && abs(boat.surge)>0.65f) {
             val hl = if (taxiMode) 5.1f else Boat.HALF_LEN
             val hb = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
             val kmh = boat.speedKmh(); val tr = Controls.trimPct / 100f

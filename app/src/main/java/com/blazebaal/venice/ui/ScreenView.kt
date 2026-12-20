@@ -1320,6 +1320,13 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 else -> vaporettoMark(g.x, g.y, v.h, v.line, true)
             }
         }
+        for (shop in com.blazebaal.venice.core.GarageSites.workshops) {
+            val g=sp(shop.entry.doorX,shop.entry.doorY)
+            if(abs(g.x)>W*.5f || abs(g.y)>H*.5f) continue
+            ink.glassCircle(g.x,g.y,11*dp)
+            ink.label("O",g.x,g.y+4*dp,11f,Theme.YELLOW,Paint.Align.CENTER,Theme.black)
+            if(mapScale>dp*.32f) ink.label(shop.name,g.x+14*dp,g.y+4*dp,9f,Theme.TEXT,face=Theme.black)
+        }
         // ambulance / police / fire boats: round service badges
         for (e in GameState.emergency) {
             val q = sp(e.x, e.y)
@@ -1447,7 +1454,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // a tap that no button took selects a point on the map
         gui.tappedAnywhere()?.let { p ->
             selX = mapCx + (p.x - W / 2) / mapScale; selY = mapCy - (p.y - H / 2) / mapScale
-            selName = nearestName(selX, selY)
+            val shop = if(pickingSpawn) null else com.blazebaal.venice.core.GarageSites.nearest(
+                selX,selY,(13*dp/mapScale).coerceIn(5f,55f))
+            if(shop==null) selName = nearestName(selX, selY)
+            else { selName=shop.name;selX=shop.x(-8f,0f);selY=shop.y(-8f,0f) }
         }
     }
 

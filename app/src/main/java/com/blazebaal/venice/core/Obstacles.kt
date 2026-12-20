@@ -8,6 +8,7 @@ object Obstacles {
      *  bridges, and the landmark bridges (the Rialto) */
     @Volatile var bridges: List<FloatArray> = emptyList()
     @Volatile var landmarkBridges: List<FloatArray> = emptyList()
+    @Volatile var workshops: List<FloatArray> = emptyList()
     fun allBridges() = bridges + landmarkBridges
     /** live ACTV vaporetti, same box format, refreshed every frame */
     @Volatile var boats: List<FloatArray> = emptyList()

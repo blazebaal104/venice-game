@@ -80,6 +80,12 @@ object Controls {
 }
 
 object GameState {
+    @Volatile var garageName = ""
+    @Volatile var garageStatus = ""
+    @Volatile var garageLocked = false
+    @Volatile var garageMenu = false
+    @Volatile var garageExit = false
+
     /** the character studio could not start on this phone (shown on the PERSONAGGIO page) */
     @Volatile var studioError = ""
     /** the other players' names on the screen this frame (x, y as 0..1 of the view), drawn by the HUD */
