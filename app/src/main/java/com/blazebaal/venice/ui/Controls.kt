@@ -290,10 +290,10 @@ object Settings {
     /** first start (or an update that re-tunes): the look, distance and frame rate the phone can carry */
     fun autoTune(gpu: String, ramMb: Long) {
         when (tier(gpu, ramMb)) {
-            TIER_LOW -> { applyMode(true); texQuality = 0; renderDistance = 384f; fpsTarget = 30 }
+            TIER_LOW -> { applyMode(true); texQuality = 0; renderDistance = 384f; fpsTarget = 60 }
             TIER_MID -> { applyMode(true); texQuality = 1; renderDistance = 512f; fpsTarget = 60 }
             TIER_HIGH -> { applyMode(false); texQuality = 1; applyPreset(BALANCED); fpsTarget = 60 }
-            else -> { applyMode(false); texQuality = 1; applyPreset(BALANCED); fpsTarget = 90 }   // steps down to 60 by itself (Thermal.load) if the GPU can't hold it
+            else -> { applyMode(false); texQuality = 1; applyPreset(BALANCED); fpsTarget = 120 }   // steps down to 60 by itself (Thermal.load) if the GPU can't hold it
         }
         resolution = 0
     }

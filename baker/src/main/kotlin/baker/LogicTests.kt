@@ -498,6 +498,30 @@ private fun Suite.define() {
         "clock stable"
     }
 
+    test("adaptive water preserves block edges, winding and coverage") {
+        val grid = LagoonGrid(56f,0.5f,0f,8,true)
+        check(grid.used < 150528)
+        for (b in grid.first.indices) {
+            val x = b%8*28; val y = b/8*28
+            val vertices = HashSet<Int>()
+            var area2 = 0
+            for (p in grid.first[b] until grid.first[b]+grid.count[b] step 3) {
+                val a = grid.indices[p].toInt() and 65535
+                val u = grid.indices[p+1].toInt() and 65535
+                val v = grid.indices[p+2].toInt() and 65535
+                vertices.add(a); vertices.add(u); vertices.add(v)
+                val cross = (u%225-a%225)*(v/225-a/225)-(v%225-a%225)*(u/225-a/225)
+                check(cross > 0)
+                area2 += cross
+            }
+            check(area2 == 2*28*28)
+            for (j in 0..28) for (k in listOf(0,28)) {
+                check((y+j)*225+x+k in vertices && (y+k)*225+x+j in vertices)
+            }
+        }
+        "${grid.used/3} triangles"
+    }
+
     test("water rings retain every quad, winding and visible block range") {
         fun verify(half: Float, step: Float, hole: Float, blocks: Int) {
             val grid = LagoonGrid(half, step, hole, blocks)

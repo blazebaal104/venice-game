@@ -549,8 +549,8 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
      *  Yield between GL calls if the current frame has spent its streaming budget. */
     private class Upload(val b: Built) {
         companion object {
-            /** floats per upload piece (1 MB): the frame's 1.5 ms streaming budget is checked between pieces */
-            const val PIECE = 1 shl 18
+            /** floats per upload piece (256 KiB): the frame's adaptive streaming budget is checked between pieces */
+            const val PIECE = 1 shl 16
             val FLAYOUT = intArrayOf(3, 3, 2, 4, 4); val SLAYOUT = intArrayOf(3, 3, 2, 4)
         }
         private var part = 0
@@ -608,8 +608,8 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     private var uploading: Upload? = null
     private fun uploads(maxUploads: Int) {
         var n = 0
-        val deadline = System.nanoTime() + 1_500_000L
-        while (n < maxUploads && (n == 0 || System.nanoTime() < deadline)) {
+        val deadline = System.nanoTime() + minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
+        while (n < maxUploads && System.nanoTime() < deadline) {
             val job = uploading ?: Upload(ready.poll() ?: break).also { uploading = it }
             val b = job.b
             val k = b.t.ty * map.tilesX + b.t.tx

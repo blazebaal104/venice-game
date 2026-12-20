@@ -47,7 +47,7 @@ class MainActivity : Activity(), GameActions {
         Controls.screen = Screen.MENU
         if (Settings.liveWeather) Weather.start() else Weather.climateFallback()
         Vaporetti.enabled = Settings.liveVaporetti; Vaporetti.start(this)
-        if (Settings.fpsTarget > 60) requestHighRefreshRate()
+        // The renderer may auto-tune after this activity is created.
         Thermal.init(this)
         renderer = GameRenderer(this)
         glView = GLSurfaceView(this).apply {
@@ -77,7 +77,7 @@ class MainActivity : Activity(), GameActions {
         // no CPU in the background); restart it the moment the page closes
         val h = android.os.Handler(mainLooper)
         var lastOverlay = false
-        var fixedFor = ""
+        var fixedFor = -1L
         var requestedRate = -1
         var benchBootT = 0L; var benchApplied = false
         h.post(object : Runnable {
@@ -90,13 +90,14 @@ class MainActivity : Activity(), GameActions {
                     val rate = Thermal.fps()
                     if (android.os.Build.VERSION.SDK_INT >= 30 && requestedRate != rate && glView.holder.surface.isValid) {
                         try {
+                            if (rate > 60 && requestedRate <= 60) requestHighRefreshRate()
                             glView.holder.surface.setFrameRate(rate.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
                             requestedRate = rate
                         } catch (_: Exception) { requestedRate = rate }
                     }
                     GameState.viewW = vw; GameState.viewH = vh
                     val maxH = if (Settings.simple) 720 else 1440
-                    val key = "$vw/$vh/$maxH"
+                    val key = (vw.toLong() shl 32) or (vh.toLong() shl 16) or maxH.toLong()
                     if (key != fixedFor) {
                         fixedFor = key
                         val k = min(1f, maxH.toFloat() / min(vw, vh))
