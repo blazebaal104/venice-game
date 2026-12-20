@@ -1889,6 +1889,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val wsRing = FloatArray(Workshop.SITES.size)
     private var wsCamOn = false; private val wsCam = FloatArray(3); private val wsLook3 = FloatArray(3); private val wsVel = FloatArray(6)
     private val chaseLook = FloatArray(3); private var lastWsCamPhase = Workshop.Phase.OUTSIDE
+    private var wsHallCam = false; private var wsShiftOn = false; private var wsShiftX = 0f; private var wsShiftY = 0f
     private fun smoother(u: Float) = u * u * u * (u * (u * 6f - 15f) + 10f)
     private var lastWsPhase = Workshop.Phase.OUTSIDE
     private var wearSaveT = 0f
@@ -1912,7 +1913,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // stream the nearest yard in on the way there; free it once you are far from all of them
             var near: Workshop.Site? = null; var nd = Float.MAX_VALUE
             for (st in Workshop.SITES) { val d = hypot(boat.x - st.x, boat.y - st.y); if (d < nd) { nd = d; near = st } }
-            if (near != null && nd < 220f) ws.prefetch(near.id, !Settings.simple) else if (nd > 380f && ws.tierLoaded >= 0) ws.release()
+            if (near != null && nd < 220f) { ws.prefetch(near.id, !Settings.simple); ws.upload() } else if (nd > 380f && ws.tierLoaded >= 0) ws.release()
             val can = Controls.screen == Screen.NONE && !taxiMode && wreckT < 0f && respawnHold <= 0f && !exploded && !SelfTest.on && !Bench.active && !Dealer.scripted()
             Workshop.watch(boat.x, boat.y, boat.heading, boat.surge, can, dt)?.let { st ->
                 ws.prefetch(st.id, !Settings.simple); Audio.event(Audio.EV_DEPART, 0.6f)
@@ -1921,9 +1922,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         } else Workshop.update(dt)
         val ph = Workshop.phase
-        if (Workshop.scripted() && !Workshop.inside()) {
+        if (Workshop.scripted()) {
+            // the autopilot has the helm (core/AutoPath): the real boat, on the real water, driven along the path
             boat.x = Workshop.pose[0]; boat.y = Workshop.pose[1]; boat.heading = Workshop.pose[2]
             boat.surge = Workshop.pose[3]; boat.sway = 0f; boat.yawRate = 0f
+            if (Workshop.inside()) {
+                // at the berth: the straps hold it, then lift it clear of the water
+                val zk = 1f - exp(-dt * 4f)
+                boat.z += (Workshop.lift - boat.z) * zk; boat.vz = 0f
+                boat.pitch *= 1f - zk; boat.roll *= 1f - zk; boat.porpZ = 0f; boat.porpPitch = 0f
+            }
         }
         if (lastWsPhase != Workshop.Phase.OUTSIDE && ph == Workshop.Phase.OUTSIDE) {
             // the helm is yours again, under way, the camera behind (the handover already brought it there)
@@ -1933,7 +1941,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         lastWsPhase = ph
         if (Workshop.mendRequest) { Workshop.mendRequest = false; restoreBoat(); Workshop.damage = WorkshopCatalog.Damage(0, 0, false, false) }
-        if (Workshop.inside() || Workshop.black() > 0.85f) ws.upload()
+        if (Workshop.scripted()) ws.upload()
         if (Workshop.inside()) { if (Controls.screen != Screen.WORKSHOP) Controls.screen = Screen.WORKSHOP }
         else if (Controls.screen == Screen.WORKSHOP) Controls.screen = Screen.NONE
     }
@@ -2000,13 +2008,38 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
     }
     private var wsLampMesh: Mesh? = null
+    private val wsHall = FloatArray(16)
+    /** the workshop whose hall is drawn: the one you are in, or the nearest with its shutter up and you close by */
+    private fun hallSite(): Workshop.Site? {
+        Workshop.current?.let { if (Workshop.scripted()) return it }
+        for ((i, st) in Workshop.SITES.withIndex()) if (Workshop.door[i] > 0.01f && hypot(camX - st.x, camY - st.y) < 140f) return st
+        return null
+    }
+    /** the hall inside the building, in the city's pass: the same light, fog and water round it */
+    private fun drawWorkshopHall() {
+        val ws = wsScene ?: return
+        val st = hallSite() ?: return
+        if (!ws.ready || ws.siteId != st.id) return
+        ws.hallToWorld(st, wsHall)
+        // the camera in the hall's frame (a rotation about z and a shift: its inverse by hand)
+        val dx = camX - wsHall[12]; val dy = camY - wsHall[13]; val c = wsHall[0]; val sn = wsHall[1]
+        val lc = floatArrayOf(dx * c + dy * sn, -dx * sn + dy * c, camZ)
+        val inThis = Workshop.scripted() && Workshop.current === st
+        val bx = if (inThis) st.depthOf(boat.x, boat.y) + Workshop.inDoorX else Workshop.inBerthX
+        val bz = if (inThis) Workshop.lift else 0f
+        try { ws.drawInWorld(sceneVP, wsHall, lc[0], lc[1], lc[2], bx, bz, if (scene?.isHdr == true) 1f else 0.5f, Settings.simple, Settings.quality) }
+        catch (e: Throwable) { android.util.Log.e("Venice", "workshop hall", e) }
+        generic.use()
+    }
 
     /** the workshop's work on the boat you drive, seen in the city (render/BoatLook) */
     private val ownLook = BoatLook()
     private var ownLabelsVer = -1
     private var starterOwnData: FloatArray? = null
     private fun ownLookUpdate() {
-        val m = BoatGarage.activeModel(); val mods = BoatGarage.modsOf(m.id)
+        val m = BoatGarage.activeModel()
+        // in the workshop's menu the boat wears what you are looking at (the preview), on the real boat in the hall
+        val mods = (if (Workshop.menuOpen()) Controls.wsPreview else null) ?: BoatGarage.modsOf(m.id)
         if (!WorkshopCatalog.loaded) return
         if (taxiMode) return
         val data = ownHull?.data ?: (starterOwnData ?: readMeshFloats(ctx, "boat.mesh")?.also { d -> stretchStarterCopy(d); starterOwnData = d })
@@ -2431,11 +2464,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         streamer.detailDist = Settings.detailDistance
         dealerTick(dt)
         workshopTick(dt)
-        if (Workshop.inside()) {
-            // a boat workshop: a place of its own like the dealer's showroom, the city neither drawn nor updated
-            Audio.menu = true
-            drawWorkshop(dt)
-            return
+        if (false) {
+            // (the workshops' halls are drawn in the city now: drawWorkshopHall in the world pass)
         }
         if (Dealer.inside()) {
             // the boat dealer's showroom: a place of its own, the city neither drawn nor updated meanwhile
@@ -2746,7 +2776,32 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             view = Mat4.lookAt(camX, camY, camZ, boat.x, boat.y + 0.001f, 1.4f, 0f, 0f, 1f, sceneView)
             camFov = 42f
         } else dealerCamOn = false
-        if (Workshop.scripted() && !Workshop.inside()) Workshop.current?.let { st ->
+        wsShiftOn = false
+        if (Workshop.scripted() && Workshop.inside()) Workshop.current?.let { st ->
+            // in the hall: its own camera (render/WorkshopScene: the arrival, the lift, the menu's shots), in the hall's
+            // frame, seeded from wherever the city camera was so the move in is one continuous shot
+            val ws = wsScene
+            if (ws != null) {
+                ws.hallToWorld(st, wsHall)
+                val c = wsHall[0]; val sn = wsHall[1]; val ox = wsHall[12]; val oy = wsHall[13]
+                fun toL(x: Float, y: Float) = floatArrayOf((x - ox) * c + (y - oy) * sn, -(x - ox) * sn + (y - oy) * c)
+                if (!wsHallCam) {
+                    wsHallCam = true
+                    val e = toL(camX, camY); val a = toL(wsLook3[0], wsLook3[1])
+                    ws.seedCamera(e[0], e[1], camZ, a[0], a[1], wsLook3[2])
+                }
+                val lbx = st.depthOf(boat.x, boat.y) + Workshop.inDoorX
+                ws.updateCamera(dt, lbx, Workshop.lift)
+                val e = ws.eye; val a = ws.aim
+                camX = ox + e[0] * c - e[1] * sn; camY = oy + e[0] * sn + e[1] * c; camZ = e[2]
+                val ax = ox + a[0] * c - a[1] * sn; val ay = oy + a[0] * sn + a[1] * c
+                view = Mat4.lookAt(camX, camY, camZ, ax, ay + 0.001f, a[2], 0f, 0f, 1f, sceneView)
+                camFov = 52f
+                wsShiftOn = true; wsShiftX = ws.shiftX; wsShiftY = ws.shiftUp
+                wsCam[0] = camX; wsCam[1] = camY; wsCam[2] = camZ; wsLook3[0] = ax; wsLook3[1] = ay; wsLook3[2] = a[2]
+            }
+        } else if (Workshop.scripted()) Workshop.current?.let { st ->
+            wsHallCam = false
             // In: a camera on the water beside the door watching the boat go in. Out: looking at the shut door; the door
             // opens, the boat comes out, and the camera glides round behind it into the usual chase position. All of it on
             // critically damped springs (position and aim keep their velocity across the phases: no kinks), and in the
@@ -2756,7 +2811,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val ph = Workshop.phase
             var qx: Float; var qy: Float; var qz: Float; var lx: Float; var ly: Float; var lz: Float
             when (ph) {
-                Workshop.Phase.ENTERING -> { qx = st.wx(-15f, -11f); qy = st.wy(-15f, -11f); qz = 3.6f; lx = boat.x; ly = boat.y; lz = 1.4f }
+                Workshop.Phase.ENTERING -> {
+                    // beside the door watching the boat come; as the bow reaches the door the camera moves in behind it,
+                    // on the axis, through the door's middle (never through the wall), and into the hall
+                    val d = st.depthOf(boat.x, boat.y)
+                    val w = smoother(((d + 6f) / 5f).coerceIn(0f, 1f))
+                    val ax = st.wx(-15f, -11f); val ay = st.wy(-15f, -11f)
+                    val bd = min(d - 7f, 3f); val bxq = st.wx(bd, 0f); val byq = st.wy(bd, 0f)
+                    qx = ax + (bxq - ax) * w; qy = ay + (byq - ay) * w; qz = 3.6f + (3.0f - 3.6f) * w
+                    lx = boat.x; ly = boat.y; lz = 1.4f
+                }
                 else -> {
                     // EXITING / HANDOVER: from the shot of the door to the chase camera, by how far the drive out has got
                     val drive = if (ph == Workshop.Phase.HANDOVER) 1f else ((Workshop.t - (Workshop.FADE_S * 0.6f + Workshop.EXIT_DOOR_S)) / Workshop.EXIT_DRIVE_S).coerceIn(0f, 1f)
@@ -2799,9 +2863,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camX = ex; camY = ey; camZ = ez
             view = Mat4.lookAt(camX, camY, camZ, ax, ay + 0.001f, az, 0f, 0f, 1f, sceneView)
             camFov = fov
-        } else wsCamOn = false
+        } else { wsCamOn = false; wsHallCam = false }
         val sc = scene!!
         val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
+        if (wsShiftOn) { proj[8] += wsShiftX; proj[9] += wsShiftY }
         val vp = Mat4.mul(proj, view,sceneVP)
         publishTags(vp)
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
@@ -3157,6 +3222,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }
         drawWorkshopDoors()
+        if (!reflection) drawWorkshopHall()
         if (!reflection) Bench.cat(10)
         if (!exploded && taxiMode) drawTaxiMine(reflection)
         else if (!exploded && ownHull?.mesh != null) drawOwn(generic, bm)

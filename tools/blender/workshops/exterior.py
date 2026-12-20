@@ -36,11 +36,7 @@ def shell(wall, H, door_hw, door_h=5.4, base=None, inside='x_dark'):
     if base:
         for sy in (-1, 1): box(base, (0, sy * (HW + 0.02), 0.6), (11.05, 0.05, 0.6))
         for sy in (-1, 1): w = (HW - door_hw) / 2; box(base, (D0 - 0.02, sy * (door_hw + w), 0.6), (0.05, w, 0.6))
-    # inside, just past the door: a dark hall and dark water, a few lamps
-    box(inside, (D0 + 6.0, 0, -0.2), (5.5, door_hw, 0.05))
-    for sy in (-1, 1): box(inside, (D0 + 6.0, sy * door_hw, door_h / 2), (5.5, 0.05, door_h / 2))
-    box(inside, (D0 + 11.4, 0, door_h / 2), (0.05, door_hw, door_h / 2)); box(inside, (D0 + 6.0, 0, door_h), (5.5, door_hw, 0.05))
-    for k in range(3): box('x_light', (D0 + 3 + k * 3, 0, door_h - 0.08), (0.6, 0.06, 0.02))
+    # (no fake dark hall behind the door any more: the real hall is drawn there, render/WorkshopScene.drawInWorld)
     # the drum of the shutter over the door, the door's frame
     box('x_steel', (D0 - 0.25, 0, door_h + 0.35), (0.25, door_hw + 0.5, 0.35))
     for sy in (-1, 1): box('x_steel', (D0 - 0.08, sy * (door_hw + 0.25), door_h / 2), (0.08, 0.12, door_h / 2))
