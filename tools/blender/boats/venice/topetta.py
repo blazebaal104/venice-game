@@ -1,68 +1,57 @@
-"""La topetta - the small, narrow Venetian topa (about 6.1 m x 1.50 m, built in larch and oak, painted in polyurethane):
-light, easy to steer, slim enough for the narrowest rii. This one is the smart modern kind: deep navy glossy hull,
-cream boot stripe, varnished mahogany capping and foredeck, a little steering console to starboard, a varnished
-bench aft and an outboard on the transom.
-Built from scratch with its own method: the hull comes from Bezier curves - a cubic sheer, a cubic keel/rocker line,
-a cubic plan - and every section is a quadratic Bezier from the keel through a chine control point to the sheer, which
-gives the topetta's flat-floored, flaring sections and its sharp, rising, slightly hollow bow.
+"""La topetta - the small topa, here the cheap, tired family one: the hull of the lagoon kids' outboard skiff (long,
+narrow, a hard chine, a sharp raked bow, low freeboard) but built in wood the topetta way (about 5.6 m x 1.55 m):
+a flat bottom, two wide painted side planks a side over a chine log, a varnished-gone-grey gunwale, a painted
+transom for the outboard. Old and economical: faded pale-blue paint worn through to the wood along the edges,
+a patched plank, a white plastic garden chair at the tiller, a jerrycan, a bucket, rope fenders, a coil of line.
+Modelled from scratch: the hull is plank on a hard chine - each side plank is a twisted ruled strip of its own with
+its own thickness, the chine log and the bottom planks laid athwartships underneath.
   python3 topetta.py OUTDIR"""
-import math, os, sys
+import math, os, sys, random
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import studio as S
 from mathutils import Vector
 
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('-') else 'out')
 os.makedirs(OUT, exist_ok=True)
-L = 6.1
-XT, XS = -2.95, 3.15
+L = 5.6
+XT, XS = -2.70, 2.90
+rnd = random.Random(7)
 
-def bez3(p0, p1, p2, p3, t):
-    a = (1 - t) ** 3; b = 3 * (1 - t) ** 2 * t; c = 3 * (1 - t) * t * t; d = t ** 3
-    return tuple(a * p0[i] + b * p1[i] + c * p2[i] + d * p3[i] for i in range(len(p0)))
-def curve_at_x(ctrl, x, n=200):
-    """y of a cubic Bezier (x, y) curve at a given x (sampled and interpolated)"""
-    pts = [bez3(*ctrl, t=k / n) for k in range(n + 1)]
-    for a, b in zip(pts[:-1], pts[1:]):
-        if (a[0] - x) * (b[0] - x) <= 0:
-            t = (x - a[0]) / (b[0] - a[0]) if b[0] != a[0] else 0
-            return a[1] + (b[1] - a[1]) * t
-    return pts[0][1] if x < pts[0][0] else pts[-1][1]
+def ss(a, b, x):
+    t = min(1.0, max(0.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+def lp(a, b, t): return a + (b - a) * t
 
-SHEER = ((XT, 0.56), (-0.5, 0.52), (2.0, 0.62), (XS, 1.02))            # (x, z) - low aft, sweeping up to the bow
-KEEL = ((XT, -0.10), (0.4, -0.13), (2.4, -0.10), (XS - 0.10, 0.50))     # rocker, the forefoot rounding up
-PLAN = ((XT, 0.56), (-0.6, 0.80), (1.6, 0.74), (XS, 0.012))            # half breadth at the sheer
-FLOOR = ((XT, 0.44), (-0.4, 0.52), (1.8, 0.34), (XS, 0.0))             # half width of the flat floor
-
-def lines(x):
-    return curve_at_x(SHEER, x), curve_at_x(KEEL, x), curve_at_x(PLAN, x), curve_at_x(FLOOR, x)
-
-def section(x, n=20):
-    """quadratic Bezier per section: keel centre -> (chine control) -> sheer, the floor flat first"""
-    zs, zk, b, fw = lines(x)
-    fw = min(fw, b * 0.92)
-    p0 = (0.0, zk); p1 = (fw * 1.08, zk + 0.02 + 0.05 * (1 - fw / max(b, 1e-3))); p2 = (b, zs)
-    pts = []
-    for k in range(n + 1):
-        t = k / n
-        y = (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0]
-        z = (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]
-        pts.append((y, z))
-    return pts
+# lines along x: the sheer (y, z), the chine (y, z); the bottom is flat between the chines
+def sheer(x):
+    t = ss(-0.6, XS, x)
+    y = 0.775 * (1 - t ** 2.0) ** 0.58 + 0.008 - 0.06 * (1 - ss(XT, -1.2, x))
+    z = 0.50 + 0.28 * ss(0.4, XS, x) ** 2.0 + 0.03 * (1 - ss(XT, -1.0, x))
+    return y, z
+def chine(x):
+    t = ss(-0.8, XS - 0.30, x)
+    y = 0.62 * (1 - t ** 1.8) ** 0.7 + 0.005 - 0.07 * (1 - ss(XT, -1.2, x))
+    z = -0.08 + 0.46 * ss(0.6, XS - 0.25, x) ** 1.7
+    return y, z
+def stem_x(z):                       # the raked straight stem
+    return XS - 0.30 + (z - chine(XS - 0.30)[1]) * 0.55
 
 S.reset()
 M = S.mat
-M('navy', (0.04, 0.08, 0.20), rough=0.10, coat=1.0, gloss=0.92)
-M('cream', (0.93, 0.89, 0.78), rough=0.25, coat=0.7)
-M('antifoul', (0.10, 0.10, 0.12), rough=0.6)
-M('mahogany', (0.45, 0.17, 0.06), rough=0.15, coat=1.0, gloss=0.9, grain=((0.32, 0.11, 0.03), (0.62, 0.27, 0.09), (0.25, 35, 35)))
-M('inside', (0.90, 0.88, 0.82), rough=0.5, coat=0.2)
-M('larch', (0.66, 0.46, 0.25), rough=0.55, grain=((0.54, 0.36, 0.18), (0.76, 0.58, 0.34), (0.3, 45, 45)))
-M('chrome', (0.92, 0.93, 0.95), rough=0.06, metal=1.0, gloss=0.95)
-M('black', (0.03, 0.03, 0.03), rough=0.4)
-M('cushion', (0.93, 0.90, 0.82), rough=0.5, coat=0.15)
-M('gauge', (0.92, 0.90, 0.84), rough=0.2, coat=0.9)
-M('rope', (0.90, 0.85, 0.70), rough=0.9, gloss=0.05)
-M('lamp_r', (0.95, 0.08, 0.06), rough=0.1, emit=1.2); M('lamp_g', (0.08, 0.85, 0.25), rough=0.1, emit=1.2); M('lamp_w', (1, 0.97, 0.9), rough=0.05, emit=1.2)
+M('paint', (0.66, 0.80, 0.84), rough=0.55, coat=0.1)            # faded pale blue
+M('paint2', (0.58, 0.72, 0.77), rough=0.6)                      # more faded patches
+M('bottom', (0.30, 0.12, 0.08), rough=0.8)                      # old red-brown antifouling
+M('wood', (0.55, 0.42, 0.28), rough=0.75, grain=((0.42, 0.31, 0.19), (0.64, 0.51, 0.35), (0.3, 40, 40)))
+M('wood_grey', (0.55, 0.52, 0.47), rough=0.85, grain=((0.44, 0.42, 0.38), (0.64, 0.61, 0.56), (0.3, 40, 40)))
+M('wood_dark', (0.30, 0.22, 0.14), rough=0.8)
+M('inside', (0.74, 0.76, 0.72), rough=0.8)
+M('rust', (0.40, 0.22, 0.12), rough=0.7, metal=0.3)
+M('galv', (0.62, 0.63, 0.62), rough=0.5, metal=0.7)
+M('chair', (0.95, 0.95, 0.93), rough=0.45)
+M('jerry', (0.80, 0.10, 0.07), rough=0.45)
+M('bucket', (0.15, 0.35, 0.70), rough=0.5)
+M('rope', (0.78, 0.72, 0.56), rough=0.95, gloss=0.03)
+M('fender', (0.12, 0.13, 0.14), rough=0.7)
+M('lamp_w', (1, 0.97, 0.9), rough=0.05, emit=1.0)
 C = S.collection('topetta')
 
 def quads(v, f, rows, flip=False, closed=False):
@@ -75,56 +64,70 @@ def quads(v, f, rows, flip=False, closed=False):
             f.append(q[::-1] if flip else q)
 
 NX = 160
-XS_ = [XT + (XS - XT) * (0.5 - 0.5 * math.cos(math.pi * j / NX)) for j in range(NX + 1)]
-NSEC = 24
-rows = []
-for x in XS_:
-    sec = section(x, NSEC)
-    rows.append([(x, -y, z) for (y, z) in reversed(sec)] + [(x, y, z) for (y, z) in sec[1:]])
-V, F, FM = [], [], []
-quads(V, F, rows)
-for r in range(len(rows) - 1):
-    for i in range(len(rows[0]) - 1):
-        z = (rows[r][i][2] + rows[r + 1][i + 1][2] + rows[r][i + 1][2] + rows[r + 1][i][2]) / 4
-        FM.append('antifoul' if z < 0.0 else 'navy')
-n = len(rows[0]); ci = len(V); V.append((XT, 0, sum(p[2] for p in rows[0]) / n))
-for i in range(n - 1): F.append((ci, i + 1, i)); FM.append('antifoul' if rows[0][i][2] < 0 else 'navy')
-F.append((ci, 0, n - 1)); FM.append('navy')
-S.obj('hull', V, F, FM, C, sharp=40.0, subdiv=1)
+XX = [XT + (XS - 0.30 - XT) * (0.5 - 0.5 * math.cos(math.pi * j / NX)) for j in range(NX + 1)]
 
-# the cream boot stripe: a thin band standing proud of the paint just above the waterline
+# ---------------------------------------------------------------- side planks: two per side, lower and upper, with a lap
+TH = 0.020
+def wear(x):
+    # smooth pseudo-noise along the boat: worn patches come in runs, not speckles
+    return 0.5 + 0.25 * math.sin(x * 2.3 + 1.1) + 0.15 * math.sin(x * 5.7 + 0.3) + 0.10 * math.sin(x * 11.0 + 2.0)
+def side_pt(x, f):
+    cy, cz = chine(x); sy, sz = sheer(x)
+    return lp(cy, sy, f), lp(cz, sz, f)
 for side in (1, -1):
-    bv, bf = [], []
-    rr = []
-    for x in XS_[1:-10]:
-        sec = section(x, 80)
-        band = [p for p in sec if 0.03 <= p[1] <= 0.085]
-        if len(band) < 2: band = [min(sec, key=lambda p: abs(p[1] - 0.03)), min(sec, key=lambda p: abs(p[1] - 0.085))]
-        lo, hi = band[0], band[-1]
-        rr.append([(x, side * (lo[0] + 0.003), lo[1]), (x, side * (hi[0] + 0.003), hi[1])])
-    quads(bv, bf, rr, flip=(side < 0)); S.obj('boot', bv, bf, 'cream', C)
-
-# inner skin and the cockpit sole
-T = 0.02; SOLE = 0.06
-iv, if_, im = [], [], []
-irows = []
-for x in XS_[2:-14]:
-    sec = section(x, NSEC)
-    ins = []
-    for k, (y, z) in enumerate(sec):
-        a = sec[max(k - 1, 0)]; b = sec[min(k + 1, NSEC)]
-        dy, dz = b[0] - a[0], b[1] - a[1]; l = math.hypot(dy, dz) or 1
-        ny, nz = -dz / l, dy / l
-        yy, zz = max(0.0, y + ny * T), z + nz * T
-        if zz < SOLE: zz = SOLE
-        ins.append((yy, zz))
-    irows.append([(x, -y, z) for (y, z) in reversed(ins)] + [(x, y, z) for (y, z) in ins[1:]])
-quads(iv, if_, irows, flip=True)
-for r in range(len(irows) - 1):
-    for i in range(len(irows[0]) - 1):
-        z = max(irows[r][i][2], irows[r + 1][i + 1][2])
-        im.append('larch' if z <= SOLE + 1e-4 else 'inside')
-S.obj('liner', iv, if_, im, C, sharp=40.0)
+    for (f0, f1, lap) in ((0.0, 0.52, 0.0), (0.48, 1.0, 0.012)):
+        v, f = [], []
+        out, inn = [], []
+        for x in XX:
+            ro, ri = [], []
+            for q in range(5):
+                fr = lp(f0, f1, q / 4)
+                y, z = side_pt(x, fr)
+                ext = lap * (1 - q / 4)
+                ro.append((x, side * (y + ext), z)); ri.append((x, side * (y - TH), z))
+            out.append(ro); inn.append(ri)
+        quads(v, f, out, flip=(side > 0)); quads(v, f, inn, flip=(side < 0))
+        quads(v, f, [[r[0] for r in out], [r[0] for r in inn]], flip=(side < 0))
+        quads(v, f, [[r[-1] for r in out], [r[-1] for r in inn]], flip=(side > 0))
+        mats = []
+        for half_ in range(2):
+            for r in range(len(XX) - 1):
+                for q in range(4):
+                    z = out[r][q][2]
+                    if half_ == 0 and z < 0.02: mats.append('bottom')
+                    elif half_ == 0 and f1 == 1.0 and q == 3 and wear(XX[r]) > 0.55: mats.append('wood')      # worn through at the edge
+                    elif half_ == 0 and wear(XX[r] * 1.7 + 3.1 * q) > 0.62: mats.append('paint2')
+                    else: mats.append('paint' if half_ == 0 else 'inside')
+        mats += ['wood_dark'] * (2 * (len(XX) - 1))
+        S.obj('side_plank', v, f, mats, C, sharp=45.0)
+# a patch nailed over a knock, port side aft
+px = -1.3
+y, z = side_pt(px, 0.40)
+S.obj('patch', [(px - 0.18, y + 0.016, z - 0.07), (px + 0.18, y + 0.016, z - 0.07), (px + 0.18, y + 0.018, z + 0.07), (px - 0.18, y + 0.018, z + 0.07)],
+      [(0, 1, 2, 3)], 'paint2', C, smooth=False, solidify=0.006)
+# the floor inside: a painted sole of boards above the water, between the side planks
+SOLE = 0.07
+sv, sf = [], []
+rr = []
+for x in XX[:-12]:
+    cy, cz = chine(x); sy, sz = sheer(x)
+    f = max(0.0, (SOLE - cz) / max(sz - cz, 0.01))
+    hw = lp(cy, sy, f) - TH - 0.005
+    rr.append([(x, hw * (1 - 2 * k / 10), max(SOLE, cz + 0.06)) for k in range(11)])
+quads(sv, sf, rr, flip=True)
+S.obj('sole', sv, sf, 'inside', C, smooth=False)
+# the bottom: one flat skin between the chines, the seams of the athwartship planks showing underneath
+bv, bf = [], []
+rows = []
+for x in XX:
+    cy, cz = chine(x)
+    rows.append([(x, cy * (1 - 2 * k / 8), cz) for k in range(9)])
+quads(bv, bf, rows, flip=False)
+S.obj('bottom', bv, bf, 'bottom', C, smooth=False)
+for k in range(30):
+    x = lp(XT + 0.1, XS - 0.6, k / 29)
+    cy, cz = chine(x)
+    S.obj('seam', [(x - 0.004, -cy, cz - 0.002), (x + 0.004, -cy, cz - 0.002), (x + 0.004, cy, cz - 0.002), (x - 0.004, cy, cz - 0.002)], [(0, 3, 2, 1)], 'wood_dark', C, smooth=False)
 
 def rod(pts, r, mt, segs=10, closed=False, name='rod', flat=1.0):
     vs = [Vector(p) for p in pts]; nP = len(vs); prev = None; rings = []
@@ -143,116 +146,97 @@ def rod(pts, r, mt, segs=10, closed=False, name='rod', flat=1.0):
         for k in range(segs): f.append((c0, (k + 1) % segs, k)); f.append((c1, last + k, last + (k + 1) % segs))
     return S.obj(name, v, f, mt, C, sharp=70.0)
 
-def block(name, c, h, mt, bev=0.012):
-    x, y, z = c; a, b, d = h
-    v = [(x - a, y - b, z - d), (x + a, y - b, z - d), (x + a, y + b, z - d), (x - a, y + b, z - d),
-         (x - a, y - b, z + d), (x + a, y - b, z + d), (x + a, y + b, z + d), (x - a, y + b, z + d)]
+def block(name, c, h, mt, bev=0.006, yaw=0.0, pitch=0.0):
+    x, y, z = c; a, b, d = h; ca, sa = math.cos(yaw), math.sin(yaw); cp, sp = math.cos(pitch), math.sin(pitch)
+    def P(dx, dy, dz):
+        dx, dz = dx * cp - dz * sp, dx * sp + dz * cp
+        return (x + dx * ca - dy * sa, y + dx * sa + dy * ca, z + dz)
+    v = [P(-a, -b, -d), P(a, -b, -d), P(a, b, -d), P(-a, b, -d), P(-a, -b, d), P(a, -b, d), P(a, b, d), P(-a, b, d)]
     return S.obj(name, v, [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mt, C, sharp=80, bevel=bev)
 
-def sheer_pt(x, side=1, dy=0.0, dz=0.0):
-    zs, zk, b, fw = lines(x); return (x, side * (b + dy), zs + dz)
-def inner_w(x, z):
-    sec = section(x, 60)
-    best = 0.0
-    for (y, zz) in sec:
-        if zz <= z: best = max(best, y)
-    return best - T - 0.01
-
-# varnished mahogany capping: wide, rounded, following the sheer; a rubbing half-round under it
+# stem: a squared post up the raked bow, a galvanised band gone rusty
+zs = [chine(XS - 0.30)[1] + (sheer(XS - 0.30)[1] + 0.05 - chine(XS - 0.30)[1]) * k / 10 for k in range(11)]
+rod([(stem_x(z), 0, z) for z in zs], 0.035, 'wood_grey', 4, name='stem', flat=0.7)
+rod([(stem_x(z) + 0.034, 0, z) for z in zs[:-1]], 0.009, 'rust', 6, name='stem_band')
+# the bow closes against the stem: a filler each side from the last station to the stem
 for side in (1, -1):
-    rv, rf = [], []
+    x0 = XX[-1]
+    pts = [side_pt(x0, q / 6) for q in range(7)]
+    v = [(x0, side * p[0], p[1]) for p in pts] + [(stem_x(p[1]), side * 0.012, p[1]) for p in pts]
+    f = [(k, k + 1, 8 + k, 7 + k) if side > 0 else (k, 7 + k, 8 + k, k + 1) for k in range(6)]
+    S.obj('bow_close', v, f, 'paint', C, smooth=False)
+# gunwale: a wide grey-weathered rail; old fenders hung over on rope
+for side in (1, -1):
     rr = []
-    for x in XS_[1:-6]:
-        p = sheer_pt(x, side)
-        rr.append([(x, side * (abs(p[1]) + 0.025), p[2]), (x, side * (abs(p[1]) + 0.022), p[2] + 0.028), (x, side * (abs(p[1]) - 0.06), p[2] + 0.028), (x, side * (abs(p[1]) - 0.065), p[2])])
-    quads(rv, rf, rr, flip=(side > 0))
-    S.obj('capping', rv, rf, 'mahogany', C, sharp=60.0, subdiv=1)
-    rod([sheer_pt(x, side, 0.022, -0.055) for x in XS_[2:-6:3]], 0.014, 'mahogany', 8, name='rubbing', flat=0.6)
-# mahogany foredeck with a king plank, the coaming, the bow fitting and a stem band
-FD = 1.75
-fd = []
-for x in XS_:
-    if x < FD: continue
-    zs, zk, b, fw = lines(x)
-    fd.append([(x, b * (1 - 2 * j / 14), zs + 0.03 + 0.035 * (1 - (1 - 2 * j / 14) ** 2)) for j in range(15)])
-fv, ff = [], []; quads(fv, ff, fd, flip=True); S.obj('foredeck', fv, ff, 'mahogany', C, smooth=True)
-for j in range(1, 14):
-    yy = -0.74 + j * 0.105
-    pts = [(x, yy * (lines(x)[2] / 0.74), lines(x)[0] + 0.03 + 0.035 * (1 - (yy / 0.74) ** 2) + 0.002) for x in [FD + (XS - 0.1 - FD) * k / 20 for k in range(21)]]
-    rod(pts, 0.0025, 'cream' if j != 7 else 'black', 4, name='seam')
-zsF, zkF, bF, fwF = lines(FD)
-coam = [(FD, bF * (1 - 2 * j / 16) * 0.96, zsF + 0.03 + 0.035 * (1 - (1 - 2 * j / 16) ** 2)) for j in range(17)]
-rod([(p[0], p[1], p[2] + 0.04) for p in coam], 0.022, 'mahogany', 8, name='coaming', flat=1.6)
-stem = [bez3((XS, 1.02, 0), (XS + 0.02, 0.85, 0), (XS - 0.05, 0.62, 0), (XS - 0.10, 0.50, 0), t=k / 12) for k in range(13)]
-rod([(p[0] + 0.012, 0, p[1]) for p in stem], 0.012, 'chrome', 8, name='stem_band')
-block('bow_fair', (XS - 0.12, 0, 1.05), (0.12, 0.035, 0.015), 'chrome', 0.01)
-block('bow_light', (2.55, 0, lines(2.55)[0] + 0.10), (0.05, 0.04, 0.025), 'chrome', 0.015)
-block('bow_r', (2.58, 0.03, lines(2.55)[0] + 0.10), (0.035, 0.012, 0.015), 'lamp_r', 0.004)
-block('bow_g', (2.58, -0.03, lines(2.55)[0] + 0.10), (0.035, 0.012, 0.015), 'lamp_g', 0.004)
+    for x in XX[1:]:
+        y, z = sheer(x)
+        rr.append([(x, side * (y + 0.025), z - 0.02), (x, side * (y + 0.025), z + 0.025), (x, side * (y - 0.05), z + 0.025), (x, side * (y - 0.05), z - 0.02)])
+    v, f = [], []; quads(v, f, rr, flip=(side < 0), closed=True)
+    S.obj('gunwale', v, f, 'wood_grey', C, sharp=60.0)
+    for x in (-1.6, 0.2, 1.5):
+        y, z = sheer(x)
+        rod([(x, side * (y + 0.03), z + 0.02), (x, side * (y + 0.06), z - 0.05), (x, side * (y + 0.07), z - 0.20)], 0.006, 'rope', 6, name='fender_line')
+        rod([(x, side * (y + 0.09), z - 0.22), (x, side * (y + 0.09), z - 0.48)], 0.055, 'fender', 14, name='fender')
+# frames inside, the floor grating, two thwarts on knees and the stern seat
+for k in range(12):
+    x = lp(XT + 0.35, XS - 0.9, k / 11)
+    for side in (1, -1):
+        pts = [(x, side * (side_pt(x, q / 6)[0] - TH - 0.015), side_pt(x, q / 6)[1] + 0.01) for q in range(7)]
+        rod(pts, 0.018, 'inside', 4, name='frame', flat=0.6)
+for j in range(6):
+    yy = -0.40 + j * 0.16
+    block('grating', (-0.35, yy, SOLE + 0.012), (1.55, 0.06, 0.012), 'wood_grey')
+for (x, wdt) in ((0.95, 0.20), (-0.55, 0.22)):
+    y, z = sheer(x)
+    block('thwart', (x, 0, z - 0.16), (wdt / 2, y - 0.03, 0.02), 'wood_grey')
+    for side in (1, -1): block('knee', (x, side * (y - 0.08), z - 0.22), (0.02, 0.05, 0.06), 'wood_grey')
+y, z = sheer(XT + 0.35)
+block('stern_seat', (XT + 0.33, 0, z - 0.14), (0.22, y - 0.03, 0.02), 'wood_grey')
+# the transom: painted, a wooden motor pad, a galvanised eye, rusty cleats
+tv, tf = [], []
+x0 = XX[0]
+ring = []
 for side in (1, -1):
-    block('cleat', (2.35, side * 0.30, lines(2.35)[0] + 0.09), (0.06, 0.012, 0.01), 'chrome', 0.006)
-    block('cleat', (XT + 0.15, side * 0.42, lines(XT + 0.15)[0] + 0.035), (0.06, 0.012, 0.01), 'chrome', 0.006)
+    pts = [side_pt(x0, q / 8) for q in range(9)]
+    ring += [(x0 - 0.01, side * p[0], p[1]) for p in (pts if side > 0 else pts[::-1])]
+c0 = len(tv); tv.append((x0 - 0.01, 0, 0.25)); tv += ring
+for i in range(len(ring) - 1): tf.append((c0, 2 + i, 1 + i))
+tf.append((c0, 1, len(ring)))
+S.obj('transom', tv, tf, 'paint', C, smooth=False)
+block('ob_pad', (XT - 0.05, 0, sheer(XT)[1] - 0.10), (0.03, 0.18, 0.11), 'wood_dark', 0.004)
+block('transom_cap', (XT + 0.0, 0, sheer(XT)[1] + 0.01), (0.04, sheer(XT)[0], 0.02), 'wood_grey', 0.004)
+rod([(XT - 0.02, 0.4, 0.15), (XT - 0.06, 0.4, 0.15)], 0.015, 'galv', 8, name='eye')
+for side in (1, -1):
+    for x in (2.2, -2.45):
+        y, z = sheer(x)
+        block('cleat', (x, side * (y - 0.06), z + 0.04), (0.06, 0.012, 0.012), 'rust', 0.004)
 
-# the little console to starboard: a varnished box with a curved front, a chrome-ringed gauge, the wheel, a screen
-CX = 0.45; CY = -0.20
-zc = SOLE
-cv, cf = [], []
-prof = [(-0.22, 0.0), (-0.22, 0.70), (-0.10, 0.82), (0.16, 0.74), (0.22, 0.45), (0.24, 0.0)]
-rr = []
-for k in range(7):
-    y = CY + 0.17 * (1 - 2 * k / 6)
-    rr.append([(CX + px, y, zc + pz) for (px, pz) in prof])
-quads(cv, cf, rr)
-for end, fl in ((rr[0], False), (rr[-1], True)):
-    c0 = len(cv); cv.append((CX, end[0][1], zc + 0.4))
-    idx = [cv.index(p) for p in end]
-    for a, b in zip(idx[:-1], idx[1:]): cf.append((c0, b, a) if not fl else (c0, a, b))
-S.obj('console', cv, cf, 'mahogany', C, sharp=35.0)
-rod([(CX - 0.03, CY + 0.08, zc + 0.80), (CX - 0.04, CY + 0.08, zc + 0.80)], 0.045, 'chrome', 16, name='gauge_ring')
-rod([(CX - 0.035, CY + 0.08, zc + 0.80), (CX - 0.045, CY + 0.08, zc + 0.80)], 0.038, 'gauge', 16, name='gauge')
-wc = (CX - 0.32, CY - 0.05, zc + 0.80)
-rod([(wc[0] - 0.16 * math.sin(a) * 0.45, wc[1] + 0.16 * math.cos(a), wc[2] + 0.16 * math.sin(a) * 0.9) for a in [2 * math.pi * i / 36 for i in range(36)]], 0.014, 'mahogany', 10, True, 'wheel')
-for a in (0.3, 0.3 + 2.09, 0.3 + 4.19):
-    rod([wc, (wc[0] - 0.15 * math.sin(a) * 0.45, wc[1] + 0.15 * math.cos(a), wc[2] + 0.15 * math.sin(a) * 0.9)], 0.007, 'chrome', 8, name='spoke')
-rod([wc, (CX - 0.21, CY - 0.05, zc + 0.74)], 0.02, 'chrome', 10, name='column')
-rod([(CX - 0.10, CY + 0.14, zc + 0.80), (CX - 0.22, CY + 0.14, zc + 0.92)], 0.009, 'chrome', 8, name='throttle')
-block('knob', (CX - 0.23, CY + 0.14, zc + 0.93), (0.02, 0.02, 0.02), 'black', 0.012)
-# a low curved screen on the console
-ws = []
-for q in range(2):
-    ws.append([(CX + 0.02 - 0.08 * (1 - (1 - 2 * k / 8) ** 2) * 0 - q * 0.08, CY + 0.20 * (1 - 2 * k / 8), zc + 0.83 + q * 0.18 - 0.02 * abs(1 - 2 * k / 8)) for k in range(9)])
-gv, gf = [], []; quads(gv, gf, ws); M('screen_g', (0.55, 0.62, 0.65), rough=0.02, alpha=0.3, gloss=0.95, glass=True)
-S.obj('screen', gv, gf, 'screen_g', C, solidify=0.006)
-rod(ws[1], 0.008, 'chrome', 8, name='screen_top')
-# seats: the helm seat behind the console, the stern bench with cushions, a thwart forward with a cushion
-block('helm_seat', (CX - 0.75, CY, SOLE + 0.24), (0.18, 0.18, 0.24), 'mahogany', 0.015)
-block('helm_cush', (CX - 0.75, CY, SOLE + 0.52), (0.19, 0.19, 0.045), 'cushion', 0.035)
-xb = XT + 0.45
-block('stern_bench', (xb, 0, SOLE + 0.21), (0.30, inner_w(xb, SOLE + 0.05) - 0.03, 0.21), 'mahogany', 0.015)
-block('stern_cush', (xb, 0, SOLE + 0.47), (0.30, inner_w(xb, 0.45) - 0.05, 0.05), 'cushion', 0.04)
-block('stern_back', (XT + 0.12, 0, SOLE + 0.66), (0.04, inner_w(XT + 0.12, 0.5) - 0.06, 0.14), 'cushion', 0.03)
-xt = 1.20
-block('thwart', (xt, 0, 0.42), (0.13, inner_w(xt, 0.42) - 0.005, 0.02), 'mahogany', 0.008)
-block('thwart_cush', (xt, 0, 0.47), (0.13, inner_w(xt, 0.42) - 0.12, 0.03), 'cushion', 0.025)
-# floor gratings (larch slats), a coiled line, the fenders hung inboard
-for j in range(7):
-    yy = -0.27 + j * 0.09
-    block('slat', (-0.85, yy, SOLE + 0.012), (1.05, 0.035, 0.01), 'larch', 0.003)
-for q in range(5):
-    r = 0.10 - q * 0.013
-    rod([(0.95 + r * math.cos(a), 0.14 + r * math.sin(a), SOLE + 0.03 + q * 0.006) for a in [2 * math.pi * k / 16 for k in range(16)]], 0.008, 'rope', 6, True, 'coil')
-# transom: varnished transom cap, the outboard pad, a chrome stern light pole, the name on the transom
-zsT = lines(XT)[0]
-block('transom_cap', (XT + 0.02, 0, zsT + 0.02), (0.05, lines(XT)[2] - 0.02, 0.016), 'mahogany', 0.008)
-block('ob_pad', (XT - 0.03, 0, zsT - 0.12), (0.025, 0.18, 0.12), 'mahogany', 0.006)
-rod([(XT + 0.12, 0.40, zsT + 0.04), (XT + 0.12, 0.40, zsT + 0.85)], 0.009, 'chrome', 8, name='stern_pole')
-block('stern_lamp', (XT + 0.12, 0.40, zsT + 0.88), (0.022, 0.022, 0.032), 'lamp_w', 0.014)
-import bpy
-from mathutils import Matrix
-cu = bpy.data.curves.new('name', 'FONT'); cu.body = 'Serenissima'; cu.size = 0.12; cu.extrude = 0.002; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
-cu.materials.append(S.MATS['cream']['mat'])
-nm = bpy.data.objects.new('name', cu); C.objects.link(nm)
-nm.matrix_world = Matrix.Translation((XT - 0.006, 0.0, zsT - 0.16)) @ Matrix(((0, 0, -1), (-1, 0, 0), (0, 1, 0))).to_4x4()
+# the cheap stuff on board: the white plastic garden chair at the tiller, a red jerrycan, a blue bucket, a coil of line
+cx, cy0, cz = XT + 0.85, 0.0, SOLE
+block('chair_seat', (cx, cy0, cz + 0.42), (0.21, 0.22, 0.015), 'chair', 0.01, pitch=0.05)
+for k in range(5):
+    block('chair_slat', (cx - 0.24, cy0 - 0.16 + k * 0.08, cz + 0.70), (0.012, 0.025, 0.24), 'chair', 0.008, pitch=-0.25)
+block('chair_top', (cx - 0.30, cy0, cz + 0.93), (0.015, 0.22, 0.03), 'chair', 0.01, pitch=-0.25)
+for (dx, dy) in ((0.18, 0.19), (0.18, -0.19), (-0.18, 0.19), (-0.18, -0.19)):
+    rod([(cx + dx * 1.15, cy0 + dy * 1.15, cz), (cx + dx, cy0 + dy, cz + 0.41)], 0.018, 'chair', 8, name='chair_leg')
+for s_ in (1, -1):
+    rod([(cx + 0.18, cy0 + s_ * 0.22, cz + 0.42), (cx + 0.15, cy0 + s_ * 0.23, cz + 0.62), (cx - 0.22, cy0 + s_ * 0.23, cz + 0.64)], 0.02, 'chair', 8, name='chair_arm')
+block('jerrycan', (XT + 0.45, 0.42, SOLE + 0.20), (0.17, 0.08, 0.20), 'jerry', 0.02)
+rod([(XT + 0.53, 0.42, SOLE + 0.40), (XT + 0.58, 0.42, SOLE + 0.44)], 0.02, 'jerry', 8, name='jerry_spout')
+bv, bf = [], []
+rr = [[(0.40 + r * math.cos(a), -0.30 + r * math.sin(a), SOLE + 0.02 + h) for a in [2 * math.pi * k / 20 for k in range(20)]] for (r, h) in ((0.11, 0.0), (0.14, 0.26))]
+quads(bv, bf, rr, closed=True); c0 = len(bv); bv.append((0.40, -0.30, SOLE + 0.02))
+for k in range(20): bf.append((c0, (k + 1) % 20, k))
+S.obj('bucket', bv, bf, 'bucket', C, smooth=True)
+rod([(0.40 + 0.14 * math.cos(a), -0.30 + 0.14 * math.sin(a) * 0.2, SOLE + 0.28 + 0.10 * math.sin(a)) for a in [math.pi * k / 12 for k in range(13)]], 0.004, 'galv', 6, name='bucket_handle')
+for q in range(6):
+    r = 0.12 - q * 0.015
+    rod([(1.55 + r * math.cos(a), 0.05 + r * math.sin(a), max(SOLE, chine(1.55)[1] + 0.06) + 0.02 + q * 0.006) for a in [2 * math.pi * k / 18 for k in range(18)]], 0.009, 'rope', 6, True, 'coil')
+# a galvanised stern light pole lashed to the transom
+y, z = sheer(XT + 0.1)
+rod([(XT + 0.1, -0.55, z - 0.2), (XT + 0.1, -0.55, z + 0.55), (XT + 0.08, -0.56, z + 0.75)], 0.011, 'galv', 8, name='pole')
+block('lamp', (XT + 0.08, -0.56, z + 0.78), (0.025, 0.025, 0.03), 'lamp_w', 0.012)
+rod([(XT + 0.1, -0.60, z - 0.05), (XT + 0.1, -0.50, z - 0.05)], 0.008, 'rope', 6, name='lashing')
 
 S.export(C, os.path.join(OUT, 'topetta'))
 if '--norender' not in sys.argv:

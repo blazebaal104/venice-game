@@ -1,4 +1,5 @@
-"""La topa - the Venetian lagoon boat, flat bottomed, round in the sides and the stern, today the summer boat of Venetians
+"""La topa - the Venetian lagoon boat: a topo with the stern cut square (a flat transom, the "specchio", to hang an
+outboard on), flat bottomed and round in the sides, today the summer boat of Venetians
 with its tendalino (canopy), cushions and an outboard (about 7.0 m x 2.05 m).
 Built from scratch as the wooden boat is built: plank on frame. The hull is made of separate strakes (each a curved
 plank with its own thickness and a dark seam to the next), laid round a flat bottom with a soft, round turn of the bilge
@@ -24,7 +25,7 @@ def lp(a, b, t): return a + (b - a) * t
 def beam(x):          # half breadth at the sheer: full body, a fine bow, a rounded stern that stays fairly wide
     if x >= 0:
         t = x / XF; return 1.02 * (1 - t ** 2.1) ** 0.62 + 0.01
-    t = x / XA; return 1.02 * (1 - 0.58 * t ** 2.6) + 0.01
+    t = x / XA; return 1.02 * (1 - 0.26 * t ** 2.4) + 0.01
 def sheer(x): return 0.66 + 0.10 * (abs(x) / 3.4) ** 2 + 0.22 * ss(1.0, XF, x) ** 2.2
 def bottom(x):        # the flat bottom rises (rocker) to both ends, much more to the bow
     return -0.12 + 0.50 * ss(0.8, XF, x) ** 1.6 + 0.10 * ss(-1.8, XA, x) ** 1.4
@@ -136,7 +137,7 @@ for side in (1, -1):
 c0 = len(sv); sv.append((x0 - 0.02, 0, (bottom(x0) + sheer(x0)) / 2))
 sv += ring
 for i in range(len(ring) - 1): sf.append((c0, 1 + i, 2 + i))
-S.obj('stern_board', sv, sf, 'paint_blue', C, smooth=False)
+S.obj('transom', sv, sf, 'paint_blue', C, smooth=False)
 
 def rod(pts, r, mt, segs=10, closed=False, name='rod', flat=1.0):
     vs = [Vector(p) for p in pts]; nP = len(vs); prev = None; rings = []
@@ -180,7 +181,8 @@ for k in range(16):
     stem.append((XF + 0.04 + 0.22 * t ** 1.6, 0.0, z))
 rod(stem, 0.045, 'varnish', 10, name='stem_post', flat=0.65)
 rod([(p[0] + 0.045, 0, p[2]) for p in stem[:-3]], 0.011, 'iron', 6, name='stem_iron')
-rod([(XA - 0.02, 0, bottom(XA) - 0.02), (XA - 0.06, 0, sheer(XA) + 0.12)], 0.04, 'varnish', 10, name='stern_post', flat=0.65)
+block('transom_cap', (XA + 0.03, 0, sheer(XA) + 0.025), (0.05, beam(XA) - 0.01, 0.018), 'varnish', 0.008)
+block('ob_pad', (XA - 0.04, 0, sheer(XA) - 0.13), (0.035, 0.20, 0.13), 'varnish', 0.006)
 
 def inner(x, z):
     sec = [section(x, 0.25 + 0.75 * q / 30) for q in range(31)]
@@ -259,9 +261,6 @@ for side in (1, -1):
 for q in range(6):
     r = 0.13 - q * 0.016
     rod([(2.65 + r * math.cos(a), r * math.sin(a), sheer(2.65) + 0.10 + q * 0.006) for a in [2 * math.pi * k / 18 for k in range(18)]], 0.009, 'rope', 6, True, 'coil')
-# the outboard well: a box through the stern deck to port of the stern post (the engine comes later)
-block('well_rim', (XA + 0.40, 0.0, sheer(XA + 0.4) + 0.02), (0.22, 0.30, 0.02), 'varnish', 0.008)
-block('well_box', (XA + 0.40, 0.0, (sheer(XA + 0.4) + FL) / 2), (0.20, 0.28, (sheer(XA + 0.4) - FL) / 2), 'inside', 0.01)
 rod([(XA + 0.30, -0.55, sheer(XA + 0.3) + 0.03), (XA + 0.30, -0.55, sheer(XA + 0.3) + 0.85)], 0.01, 'brass', 8, name='stern_pole')
 block('stern_lamp', (XA + 0.30, -0.55, sheer(XA + 0.3) + 0.88), (0.025, 0.025, 0.035), 'lamp_w', 0.015)
 
