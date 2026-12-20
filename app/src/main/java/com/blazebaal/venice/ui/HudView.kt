@@ -430,6 +430,9 @@ class HudView(ctx: Context) : View(ctx) {
         ink.label(Settings.speedLabel(), ctr.x, ctr.y + 25 * s, 9f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.15f)
     }
 
+    private var miniPrefetchAt = 0L
+    private var lastMapX = 0f; private var lastMapY = 0f; private var lastMapZoom = 0f
+    private var lastSatellite = false
     private val miniMarks = ArrayList<MapDeclutter.Mark>()
     private val tileReady: () -> Unit = { postInvalidate() }
     private fun drawMinimap() {
@@ -449,7 +452,15 @@ class HudView(ctx: Context) : View(ctx) {
         c.translate(cx, cy)
         // vector map around the boat: tiles are built in the background, drawn crisp at this zoom
         val halfM = across * 0.75f
-        MapLayer.prefetch(GameState.x - halfM, GameState.y - halfM, GameState.x + halfM, GameState.y + halfM, pxPerM, pin = true, done = tileReady)
+        // Raster tiles are already cached. Keep drawing traffic at HUD frequency while
+        // avoiding repeated identical requests and re-checking missing tiles periodically.
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now >= miniPrefetchAt || abs(GameState.x-lastMapX)>2f || abs(GameState.y-lastMapY)>2f ||
+            abs(pxPerM-lastMapZoom)>0.02f*pxPerM || lastSatellite != Settings.mapSatellite) {
+            lastMapX = GameState.x; lastMapY = GameState.y; lastMapZoom = pxPerM
+            lastSatellite = Settings.mapSatellite; miniPrefetchAt = now + 200L
+            MapLayer.prefetch(lastMapX-halfM,lastMapY-halfM,lastMapX+halfM,lastMapY+halfM,pxPerM,pin=true,done=tileReady)
+        }
         MapLayer.draw(ink, GameState.x, GameState.y, pxPerM, rot, halfM)
         // live vaporetti on the minimap, clustered so chips never pile up unreadably
         if (Settings.liveVaporetti) {

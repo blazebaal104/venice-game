@@ -183,7 +183,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "Carico pietra, intonaco e legno" to { texArr = TexArrays.load(ctx, L.COUNT, if (Settings.texQuality == 0) 1 else 0) },
         "Preparo ombre e acqua" to {
             NoiseTex.upload()
-            cityShadow = ShadowMap(2048); boatShadow = ShadowMap(1024)
+            cityShadow = ShadowMap(1); boatShadow = ShadowMap(1)
+            shadowStamp = 0L
             groundQuad = Mesh(floatArrayOf(0f, 0f, 0f, 256f, 0f, 0f, 256f, 256f, 0f, 0f, 0f, 0f, 256f, 256f, 0f, 0f, 256f, 0f), 3, intArrayOf(3))
             skyTri = Mesh(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f), 2, intArrayOf(2))
             // Fine grid near the camera for ambient chop, coarser rings outside.
@@ -2418,6 +2419,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
         Bench.sec(16)
+        streamer.uploadBudgetNs = minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
         val lead = (boat.surge / 36f).coerceIn(-1f, 1f)
         streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)
         Bench.sec(0)
@@ -2426,6 +2428,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
         val bm = boatModel(playerHull)
         Bench.sec(1)
+        // Keep complete comparison samplers bound even in shadow-free modes.
+        val shadowsOn = Settings.shadows && !Settings.simple
+        val hullSize = if (!shadowsOn) 1 else if (Settings.quality <= Settings.BALANCED) 768 else 1024
+        if (boatShadow.size != hullSize) {
+            Bench.drain()
+            if (cityShadow.size != (if (shadowsOn) 2048 else 1)) {
+                cityShadow.release()
+                cityShadow = ShadowMap(if (shadowsOn) 2048 else 1)
+                shadowCx = Float.NaN
+            }
+            boatShadow.release(); boatShadow = ShadowMap(hullSize)
+            shadowStamp = 0L
+        }
         if (Settings.shadows && !Settings.simple && Bench.on("shadow")) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
         if (Settings.shadows && !Settings.simple && !exploded && Bench.on("boatshadow")) renderBoatShadow(bm)
 
@@ -2599,8 +2614,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // shader to the nearest ~70 m. The member is swapped (not shadowed) so the helpers called in here use it too
         val keepGeneric = generic
         if (reflection) generic = genericLow
-        try { drawOpaqueIn(vp, mir, clipZ, maxDist, bm, reflection) } finally { generic = keepGeneric }
+        try { drawOpaqueIn(vp, mir, clipZ, maxDist, bm, reflection) }
+        finally { generic = keepGeneric; cover.reset(camX,camY,camZ) }
     }
+    private val cover = WallCover()
     private fun drawOpaqueIn(vp: FloatArray, mir: FloatArray, clipZ: Float, maxDist: Float, bm: FloatArray, reflection: Boolean) {
         // bench: what the light facade shader everywhere would give (bench_skip=faclow)
         val facade = if (!Bench.on("faclow") || reflection) facadeLow else this.facade
@@ -2611,6 +2628,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // nearest chunks first: their walls fill the depth buffer, so the (expensive) facade shader is not run for
         // walls hidden behind them - the hash map's order drew far chunks first about half the time
         if (Bench.on("sort")) sortVisible()
+        cover.reset(camX,camY,camZ)
+        if (!reflection && Bench.on("facade") && Bench.on("occlusion")) {
+            for (t in visible) if (t.full && t.facade != null && boxDist(t) < 40f)
+                t.facCells?.walls?.let { cover.add(it,t.ox,t.oy) }
+        }
         // ground: full shader on the detailed chunks (unless "Semplice"), the cheap one on the far ones
         Bench.cat(if (reflection) 11 else 1)
         if (!reflection) Bench.sec(9)
@@ -2802,7 +2824,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 show = dx * dx + dy * dy + dz * dz >= lodMin * lodMin
             }
             if (show) {
-                show = boxVisible(x0, y0, z0, x1, y1, z1)
+                show = boxVisible(x0, y0, z0, x1, y1, z1) && !cover.hides(x0,y0,z0,x1,y1,z1)
             }
             if (!show) continue
             if (runCount > 0 && runFirst + runCount == c.first[i]) runCount += n
@@ -3440,6 +3462,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             lastSplash = boat.splash
         }
         decals.bursts(boat.time)
+        // A 0.4 m spray feature below two internal pixels. Leave hull physics and wake history alone.
+        val sprayRange = (0.2f / lastFovPix).coerceIn(90f,350f)
         for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 350f) {
             if (id in remoteExploded) continue
             val taxi = q[9] < -0.5f
@@ -3447,7 +3471,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val beam = if (taxi) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
             if (hypot(q[0]-camX,q[1]-camY)<125f) decals.boat(200000+id,q[0],q[1],q[3],q[6],
                 prop,2f*beam,Boat.TOP_SPEED,true,boat.time,foamOnly=true,world=world)
-            if (abs(q[6])<0.65f) continue
+            if (abs(q[6])<0.65f || hypot(q[0]-camX,q[1]-camY)>sprayRange || !sphereVisible(q[0],q[1],2f,20f)) continue
             decals.throwUp(200000 + id, q[0], q[1], q[3], if (taxi) 5.1f else Boat.HALF_LEN, if (taxi) TaxiShift.HALF_BEAM else Boat.HALF_BEAM, playerColumn(q[6] * 3.6f, q[7]), playerBow(q[6] * 3.6f, q[7]), camX, camY, boat.time, prop)
         }
         for (i in npcPoses.indices) {
@@ -3459,7 +3483,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val prop = moored?.propDistance(variant,npcIds[i]) ?: continue
             if (dNpc < 78f) decals.boat(npcIds[i],q[0],q[1],q[2],q[4],prop,npcSizes[i][1],top,
                 planing,boat.time,foamOnly=true,world=world)
-            if (planing) {
+            if (planing && dNpc < sprayRange && sphereVisible(q[0], q[1], 2f, 20f)) {
                 // the prop wash: a low column once it is moving (taxis in the canal too), tall flat out; the bow sheets over the hump
                 val f = q[4] / top
                 val col = (0.22f * smoothstep(0.08f, 0.3f, f) + 0.5f * smoothstep(0.6f, 1f, f)) * smoothstep(0.5f, 2f, q[4])
@@ -3567,8 +3591,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     /** The boat's own shadow (on its deck and the water around it), every frame into a small map. */
+    private var shadowStamp = 0L
+    private val lastCaster = FloatArray(16)
     private fun renderBoatShadow(bm: FloatArray) {
         if (boatShadow.tex == 0) return
+        val stamp = System.nanoTime()
+        if (shadowStamp != 0L && stamp-shadowStamp < 50_000_000L && Bench.on("shadowCache")) {
+            var same = true
+            for (i in bm.indices) if (abs(lastCaster[i]-bm[i]) > (if (i>=12) 0.012f else 0.001f)) {
+                same = false; break
+            }
+            if (same) return
+        }
+        shadowStamp = stamp; bm.copyInto(lastCaster)
         val half = 9f; val dist = 40f
         val view = Mat4.lookAt(boat.x + sunDir[0] * dist, boat.y + sunDir[1] * dist, sunDir[2] * dist, boat.x, boat.y, 0f, 0f, 0f, 1f)
         lightVPB = Mat4.mul(Mat4.ortho(-half, half, -half, half, 1f, dist * 2f), view)

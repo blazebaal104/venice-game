@@ -265,6 +265,8 @@ object Bench {
     private val NS = SEC.size
     @Volatile var localCosts = emptyList<String>()
         private set
+    private val phaseDraws = LongArray(NS)
+    private val phaseVertices = LongArray(NS)
     private val phaseTime = DoubleArray(NS)
     private var measuredFrames = 0L
     private var maxInterval = 0.0
@@ -342,6 +344,10 @@ object Bench {
         val now = System.nanoTime()
         if (curSec >= 0) { val d = (now - secT0) / 1e6; cpuSecAcc[curSec] += d; frameSec[curSec] += d; if (curSec == 7) presentMs += d
             byDraw[curSec]+=(draws-startDraw).toLong(); byVertex[curSec]+=(verts-startVertex).toLong()
+            if (inGame) {
+                phaseDraws[curSec] += (draws-startDraw).toLong()
+                phaseVertices[curSec] += (verts-startVertex).toLong()
+            }
             peak[curSec]=max(peak[curSec],d) }
         // the query covers the offscreen passes only: one still pending on the window surface crashes the Mali driver
         // when that surface is resized (a mode switch) before the result is read
@@ -474,6 +480,7 @@ object Bench {
 
     private fun startPhase(now: Long) {
         hitchUp = 0; hitchRt = 0; hitchOther = 0; droppedFrames = 0; phRecoveries = 0
+        phaseDraws.fill(0L); phaseVertices.fill(0L)
         phaseTime.fill(0.0); measuredFrames=0L; maxInterval=0.0; maxStreaming=0.0; over33=0L
         phGpuSec.fill(0.0); phGpuSecN.fill(0)
         over20ms = 0
@@ -498,6 +505,13 @@ object Bench {
             .put("tempFrom", phT0Temp.toDouble()).put("tempTo", temp().toDouble()).put("thermal", thermal()).put("fpsTarget", Settings.fpsTarget).put("recoveries", phRecoveries)
             .put("mem", try { MemTrack.snapshot() } catch (_: Throwable) { "" }).put("fpsCap", Thermal.fps()).put("loadStep", Thermal.loadStep).put("heatStep", Thermal.step)
             .put("scale", (com.blazebaal.venice.ui.GameState.renderScale * 100).roundToInt()).put("quality", Settings.quality)
+            .put("drawsPerFrame", org.json.JSONObject().also { j ->
+                for (i in SEC.indices) if (phaseDraws[i]>0) j.put(SEC[i],phaseDraws[i].toDouble()/maxOf(1L,measuredFrames))
+            })
+            .put("trianglesPerFrame", org.json.JSONObject().also { j ->
+                for (i in SEC.indices) if (phaseVertices[i]>0) j.put(SEC[i],(phaseVertices[i]/(3.0*maxOf(1L,measuredFrames))).roundToInt())
+            })
+            .put("maxStreamingMs",maxStreaming).put("over33ms",over33).put("maxFrameMs",maxInterval)
             .put("gpuFrameMs", if (phGpuN > 0) (phGpu / phGpuN * 100).roundToInt() / 100.0 else -1.0)
             .put("gpuPass", org.json.JSONObject().also { j -> for (i in SEC.indices) if (phGpuSecN[i] >= 10) j.put(SEC[i], (phGpuSec[i] / phGpuSecN[i] * 100).roundToInt() / 100.0) })
             .put("cpuPass", org.json.JSONObject().also { j -> for (i in SEC.indices) if (phaseTime[i] > 0) j.put(SEC[i], (phaseTime[i] / maxOf(1L, measuredFrames) * 100).roundToInt() / 100.0) })

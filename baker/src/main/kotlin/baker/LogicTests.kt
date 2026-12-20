@@ -498,6 +498,18 @@ private fun Suite.define() {
         "clock stable"
     }
 
+    test("a wall must cover the whole object before culling") {
+        val c = WallCover()
+        c.reset(0f,0f,3f)
+        c.add(floatArrayOf(5f,-5f,5f,5f,0f,9f),0f,0f)
+        check(c.hides(10f,-1f,0f,15f,1f,8f))
+        check(!c.hides(3f,-1f,0f,15f,1f,8f))
+        check(!c.hides(10f,-1f,0f,15f,1f,18f))
+        check(!c.hides(10f,-1f,0f,15f,12f,8f))
+        check(!c.hides(-15f,-1f,0f,-10f,1f,8f))
+        "front, roof, edge and opposite side retained"
+    }
+
     test("packed city normals preserve UV, position and material bits") {
         for (stride in listOf(12,16)) {
             val raw = FloatArray(3*stride) { it.toFloat() }

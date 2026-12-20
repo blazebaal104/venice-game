@@ -80,7 +80,7 @@ private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer
  *  first[i] + count[i], and box[i * 6 ..] its exact bounds (min x, y, z, max x, y, z, chunk-local) - the bounds
  *  of the triangles themselves, so a triangle hanging over the cell edge is still inside them. Lets the renderer
  *  draw only the parts of a chunk that are within the detail fade distance and inside the view. */
-class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
+class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray, val walls: FloatArray? = null) {
     companion object {
         const val N = 4
         const val SIZE = TILE_SIZE / N.toFloat()
@@ -90,6 +90,7 @@ class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
         fun split(src0: FloatBuffer?, stride: Int = STRIDE): Pair<FloatBuffer, SubCells>? {
             if (src0 == null) return null
             val src = if (!src0.isReadOnly) src0 else FloatBuffer.wrap(FloatArray(src0.capacity())).also { src0.position(0); it.put(src0); it.position(0); src0.position(0) }
+            val walls = if (stride == FSTRIDE) WallCover.extract(src,stride) else null
             val tf = stride * 3
             val tris = src.capacity() / tf
             if (tris == 0) return null
@@ -131,7 +132,7 @@ class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
                 }
             }
             src.position(0)
-            return Pair(src, SubCells(first, count, box))
+            return Pair(src, SubCells(first, count, box, walls))
         }
     }
 }
@@ -615,9 +616,10 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     }
 
     private var uploading: Upload? = null
+    var uploadBudgetNs = 1_500_000L
     private fun uploads(maxUploads: Int) {
         var n = 0
-        val deadline = System.nanoTime() + minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
+        val deadline = System.nanoTime() + uploadBudgetNs
         while (n < maxUploads && System.nanoTime() < deadline) {
             val job = uploading ?: Upload(ready.poll() ?: break).also { uploading = it }
             val b = job.b

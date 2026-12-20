@@ -362,5 +362,9 @@ class ShadowMap(val size: Int) {
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) { Log.e("Venice", "shadow FBO incomplete"); tex = 0 }
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }
+    fun release() {
+        glDeleteFramebuffers(1, intArrayOf(fbo), 0)
+        glDeleteTextures(1, intArrayOf(tex), 0)
+    }
     fun bind() { glBindFramebuffer(GL_FRAMEBUFFER, fbo); glViewport(0, 0, size, size) }
 }
