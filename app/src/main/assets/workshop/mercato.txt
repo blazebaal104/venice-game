@@ -1,0 +1,12 @@
+name Officina Mercato
+lift travel
+door_x -10.000
+door_hw 3.300
+door_h 5.000
+berth 0.000 0.000
+floor 0.950
+sling_x -2.100 1.300
+crane_z 6.400
+basin_hw 3.300
+basin_x1 5.500
+cam -6.000 -6.000 3.400

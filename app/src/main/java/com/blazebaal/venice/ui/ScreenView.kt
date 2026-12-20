@@ -51,6 +51,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private var tickScreen = Screen.MENU
     private val charPage by lazy { CharacterPage(context, ink, gui) }
     private val dealerPage by lazy { DealerPage(ink, gui) }
+    private val workshopPage by lazy { WorkshopPage(ink, gui, this) }
 
     // map state
     private var mapCx = 0f; private var mapCy = 0f; private var mapScale = 0.4f    // screen px per metre
@@ -122,6 +123,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.CHARACTER -> { charPage.cancel(); open(Screen.MENU) }
             Screen.JOBS -> if (jobView == 1) { jobView = 0; pageT0 = System.nanoTime() } else open(Screen.NONE)
             Screen.DEALER -> dealerPage.back()
+            Screen.WORKSHOP -> workshopPage.back()
         }
         return true
     }
@@ -166,6 +168,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if ((Controls.screen == Screen.MENU || (Controls.screen == Screen.JOBS && Controls.menuTaxi)) && menuTouch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.CHARACTER && charPage.touch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.DEALER && dealerPage.touch(e)) { invalidate(); return true }
+        if (Controls.screen == Screen.WORKSHOP && workshopPage.touch(e)) { invalidate(); return true }
         gui.touch(e)
         invalidate()
         return true
@@ -226,6 +229,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (sc == Screen.MAP) { if (lastScreen == Screen.NONE) mapReturn = Screen.NONE; centreMapOnBoat(); selX = Float.NaN }
             if (sc == Screen.PAUSE) teleportOpen = false
             if (sc == Screen.DEALER) dealerPage.opened()
+            if (sc == Screen.WORKSHOP) workshopPage.opened()
             gui.consumeScroll(); lastScreen = sc
             pageT0 = System.nanoTime(); leftScroll = 0f; rightScroll = 0f; upScroll = 0f; if (sc == Screen.JOBS) jobView = 0
         }
@@ -240,6 +244,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.ONLINE -> drawOnline()
             Screen.JOBS -> drawJobs()
             Screen.DEALER -> { dealerPage.draw(c, W, H); postInvalidateOnAnimation() }
+            Screen.WORKSHOP -> { workshopPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.CHARACTER -> charPage.draw(c, W, H) { saved ->
                 if (!saved) { afterCharacter = null; open(Screen.MENU) }
                 // a name too, the first time (it goes over your boat online); then on to what you were doing
@@ -1295,6 +1300,13 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 c.drawCircle(l.x - 7 * dp, l.y - 4 * dp, 3 * dp, ink.fill)
             }
             lab(l.txt, l.x, l.y, l.size, l.col, l.align, l.face, l.spacing)
+        }
+        // the boat workshops: an orange badge with a wrench on the door, the name under it
+        for (st in com.blazebaal.venice.core.Workshop.SITES) {
+            val q = sp(st.beaconX, st.beaconY)
+            if (q.x < -40 * dp || q.x > W + 40 * dp || q.y < -40 * dp || q.y > H + 40 * dp) continue
+            ink.ringBadge(q.x, q.y, 11 * dp, Theme.C_ORANGE, "cog")
+            ink.label(st.name.uppercase(), q.x, q.y + 24 * dp, 9f, Theme.TEXT, Paint.Align.CENTER, Theme.condensedBold, 0.1f)
         }
         // live vaporetti, decluttered by zoom: cluster badges zoomed out (count, no numbers),
         // small dots mid zoom, numbered chips close in. Boats on top of each other merge.

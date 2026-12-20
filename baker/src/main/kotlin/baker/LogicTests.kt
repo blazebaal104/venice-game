@@ -124,6 +124,232 @@ private fun Suite.define() {
         d.reset()
         "50 loops, visits ${d.visits}"
     }
+    // ---------------------------------------------------------------- the boat workshops (core/Workshop, core/WorkshopCatalog)
+    fun loadCatalog() { val dir = File(assets, "workshop"); WorkshopCatalog.load { File(dir, it).readText() } }
+    test("workshops: five yards spread over Venice, each door on the shore with open water in front, building on land, clear of landmarks and ACTV stops") {
+        val ws = Workshop.SITES
+        check(ws.size == 5 && ws.map { it.id }.distinct().size == 5) { "five workshops with distinct ids" }
+        for (s in ws) {
+            var water = 0; var wn = 0
+            for (d in -30..-3 step 3) for (a in -6..6 step 2) { wn++; if (world.solid(s.wx(d.toFloat(), a.toFloat()), s.wy(d.toFloat(), a.toFloat())) < 0.25f) water++ }
+            check(water * 10 >= wn * 9) { "${s.id}: the water in front of the door is not open ($water of $wn)" }
+            var land = 0; var ln = 0
+            for (d in 3..20 step 3) for (a in -8..8 step 2) { ln++; if (world.solid(s.wx(d.toFloat(), a.toFloat()), s.wy(d.toFloat(), a.toFloat())) > 0.6f) land++ }
+            check(land * 10 >= ln * 8) { "${s.id}: the building is not on land ($land of $ln)" }
+            check(world.solid(s.beaconX, s.beaconY) < 0.05f) { "${s.id}: the beacon is not on water" }
+            for (b in s.blocks()) check(b[3] <= 8f) { "${s.id}: block half-length ${b[3]} > 8 m" }
+            for (o in ws) if (o !== s) check(hypot(o.x - s.x, o.y - s.y) > 300f) { "${s.id} and ${o.id} are too close: spread them over the city" }
+            for (l in File(assets, "landmarks/landmarks.txt").readLines()) {
+                val p = l.trim().split(Regex("\\s+")); if (l.startsWith("#") || p.size < 6 || p[0].startsWith("ws_")) continue
+                check(hypot(p[1].toFloat() - s.wx(10f, 0f), p[2].toFloat() - s.wy(10f, 0f)) > max(p[4].toFloat(), p[5].toFloat()) + 12f) { "${s.id} overlaps the landmark ${p[0]}" }
+            }
+            check(hypot(s.x - com.blazebaal.venice.core.Dealer.CX, s.y - com.blazebaal.venice.core.Dealer.CY) > 300f) { "${s.id} is next to the dealer" }
+        }
+        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
+        for (s in ws) for (st in stops) check(hypot(st.x - s.x, st.y - s.y) > 45f) { "${s.id} is ${hypot(st.x - s.x, st.y - s.y).toInt()} m from the ACTV stop ${st.name}" }
+        val minX = ws.minOf { it.x }; val maxX = ws.maxOf { it.x }
+        check(maxX - minX > 3000f) { "not spread across the city" }
+        ws.joinToString(" ") { it.id }
+    }
+    test("workshops: the doors open as you come from the water and only then; the beacon takes the helm; a full visit 40 times at every frame rate; re-arms after leaving") {
+        val w = Workshop
+        for (rep in 0 until 40) {
+            w.reset()
+            val s = w.SITES[rep % w.SITES.size]; val i = w.SITES.indexOf(s)
+            val fps = listOf(20, 30, 60, 120)[rep % 4]; val dt = 1f / fps
+            // far away: the door shut and staying shut
+            for (k in 0 until fps * 4) w.watch(s.wx(-200f, 0f), s.wy(-200f, 0f), 0f, 0f, true, dt)
+            check(w.door[i] == 0f) { "${s.id}: door open with nobody near" }
+            // on the beacon with the door still shut: nothing; behind the building (on land): the door stays shut
+            check(w.watch(s.beaconX, s.beaconY, s.rot, 3f, true, 0f) == null) { "${s.id}: took the helm through a shut door" }
+            for (k in 0 until fps * 4) w.watch(s.wx(15f, 0f), s.wy(15f, 0f), 0f, 0f, true, dt)
+            check(w.door[i] == 0f) { "${s.id}: the door opened for someone behind the building" }
+            // coming up from the water: it opens in a few seconds, with its warning light turning while it moves
+            var moved = false; var taken: Workshop.Site? = null
+            for (k in 0 until fps * 6) {
+                val d = -30f + k * dt * 4f
+                val px = s.wx(min(d, -w.BEACON_OUT - w.BEACON_R - 1f), 0.5f); val py = s.wy(min(d, -w.BEACON_OUT - w.BEACON_R - 1f), 0.5f)
+                w.watch(px, py, s.rot, 4f, true, dt); if (w.doorMoving(i)) moved = true
+            }
+            check(w.door[i] == 1f && moved) { "${s.id}: the door did not open (or no warning light)" }
+            check(w.watch(s.beaconX, s.beaconY, s.rot, 3f, false, dt) == null) { "entered while blocked" }
+            taken = w.watch(s.beaconX + 1f, s.beaconY, s.rot + (rep % 5) * 0.3f, (rep % 6) * 3f, true, dt)
+            check(taken === s) { "${s.id}: the beacon did not take the helm" }
+            var steps = 0
+            while (w.phase != Workshop.Phase.MENU) {
+                w.update(dt); steps++
+                check(w.pose.all { it.isFinite() } && w.black() in 0f..1f) { "bad pose or fade in ${w.phase}" }
+                check(steps < fps * 20) { "stuck in ${w.phase}" }
+            }
+            check(w.inside() && abs(w.pose[0] - w.inBerthX) < 0.05f && w.lift > 1f && w.innerDoor == 0f) { "not lifted at the berth with the door shut" }
+            w.update(2f); check(w.phase == Workshop.Phase.MENU) { "left the menu on its own" }
+            w.exit(); steps = 0; var sawDoorOpening = false; var wasDark = false
+            while (w.phase != Workshop.Phase.OUTSIDE) {
+                w.update(dt); steps++
+                if (w.black() > 0.99f) wasDark = true
+                if (w.phase == Workshop.Phase.EXITING && w.door[i] in 0.1f..0.9f) sawDoorOpening = true
+                check(steps < fps * 20) { "stuck leaving in ${w.phase}" }
+            }
+            check(wasDark && sawDoorOpening) { "${s.id}: no fade, or the door did not open on the way out" }
+            check(s.depthOf(w.pose[0], w.pose[1]) < -10f && abs(s.acrossOf(w.pose[0], w.pose[1])) < 0.5f) { "${s.id}: not out on the water in front of the door" }
+            val hd = atan2(sin(w.pose[2] - (s.rot + PI.toFloat())), cos(w.pose[2] - (s.rot + PI.toFloat())))
+            check(abs(hd) < 1e-3f && w.pose[3] > 3f) { "${s.id}: not heading out under way (${w.pose[3]})" }
+            check(w.black() == 0f && !w.inside() && !w.scripted()) { "still dark or scripted outside" }
+            // straight back onto the beacon: not taken; after leaving: taken again
+            check(w.watch(s.beaconX, s.beaconY, s.rot, 0f, true, dt) == null) { "re-entered without leaving" }
+            w.watch(s.wx(-40f, 0f), s.wy(-40f, 0f), 0f, 0f, true, dt)
+            w.openAll(); check(w.watch(s.beaconX, s.beaconY, s.rot, 0f, true, dt) === s) { "did not re-arm" }
+        }
+        w.reset()
+        "40 visits, ${w.visits} total"
+    }
+    test("workshop catalogue: engines, options, paint and repair load; every boat has engine setups within its rating; the stock fitting keeps today's physics") {
+        loadCatalog()
+        val c = WorkshopCatalog
+        check(c.engines.size >= 20 && c.options.size >= 30 && c.colors.size >= 12 && c.finishes.size >= 4) { "catalogue too small: ${c.engines.size} ${c.options.size}" }
+        check(c.options.map { it.id }.distinct().size == c.options.size) { "duplicate option ids" }
+        for (o in c.options) {
+            check(o.price.size == o.levels && o.price.all { it > 0 }) { "${o.id}: a price per level" }
+            for ((k, v) in o.fx) check(v.size == o.levels) { "${o.id}.$k: one value per level" }
+            check(o.part in setOf("stern", "hull", "bow", "deck", "cabin", "motor")) { "${o.id}: camera part ${o.part}" }
+        }
+        for (m in BoatModels.ALL) {
+            val su = c.setupsFor(m)
+            check(su.size >= 3) { "${m.id}: only ${su.size} engine setups" }
+            for ((e, n) in su) check(e.hp * n <= m.maxHp * 1.15f + 0.5f && (n == 1 || c.canTwin(m)) && (!e.inboard || c.isWood(m))) { "${m.id}: ${e.id} x$n does not fit" }
+            val st = c.stats(m, BoatMods())
+            check(abs(st.topKmh - BoatModels.gameTopKmh(m)) < 0.5f) { "${m.id}: stock top ${st.topKmh} vs ${BoatModels.gameTopKmh(m)}" }
+            val p = c.physics(m, BoatMods()); val p0 = BoatModels.physicsOf(m)
+            check(p.topK == p0.topK && p.thrustK == p0.thrustK && p.turnK == p0.turnK && p.hullK == 1f) { "${m.id}: a stock boat must drive as before" }
+            check(st.fuelLh > 0f && st.rangeKm > 0f && st.noiseDb in 55f..110f && st.reliability in 5f..100f) { "${m.id}: stats out of range" }
+        }
+        check(c.setupsFor(BoatModels.byId("topa")!!).any { it.first.inboard }) { "the topa can take an inboard diesel" }
+        check(c.setupsFor(BoatModels.byId("albatro")!!).any { it.second == 2 } && c.setupsFor(BoatModels.byId("topetta")!!).none { it.second == 2 }) { "twins only on the wide hulls" }
+        "${c.engines.size} engines, ${c.options.size} options"
+    }
+    test("workshop stats: tuning trades speed for fuel and reliability, lighter is faster, armour is tougher and heavier, a bigger engine is faster, wear slows you") {
+        loadCatalog()
+        val c = WorkshopCatalog; val m = BoatModels.byId("selemar")!!
+        fun with(vararg l: Pair<String, Int>) = BoatMods().also { for ((k, v) in l) it.levels[k] = v }
+        val s0 = c.stats(m, BoatMods())
+        var prev = s0
+        for (lv in 1..3) {
+            val s = c.stats(m, with("ecu" to lv))
+            check(s.topKmh > prev.topKmh && s.fuelLh > prev.fuelLh && s.reliability < prev.reliability && s.t50 < prev.t50) { "ecu $lv" }
+            prev = s
+        }
+        val light = c.stats(m, with("light" to 3)); check(light.weightKg < s0.weightKg - 80f && light.topKmh > s0.topKmh && light.hullHp < s0.hullHp) { "lightweight" }
+        val arm = c.stats(m, with("hull_reinforce" to 3)); check(arm.hullHp > s0.hullHp * 1.4f && arm.weightKg > s0.weightKg) { "armour" }
+        val tank = c.stats(m, with("tank" to 2)); check(tank.rangeKm > s0.rangeKm && tank.tankL == m.tankL + 90f) { "tank" }
+        val small = BoatMods().apply { engine = "yam_f70" }; val big = BoatMods().apply { engine = "yam_f115" }
+        check(c.stats(m, small).topKmh < c.stats(m, big).topKmh && c.stats(m, small).fuelLh < c.stats(m, big).fuelLh) { "engine power" }
+        val worn = BoatMods().apply { engineWear = 100f }; check(c.stats(m, worn).topKmh < s0.topKmh * 0.9f && c.stats(m, worn).reliability < s0.reliability) { "wear" }
+        val ph = c.physics(m, with("ecu" to 3)); check(ph.topK > BoatModels.physicsOf(m).topK) { "the physics must follow the stats" }
+        check(c.physics(m, with("hull_reinforce" to 3)).hullK < 0.8f) { "armour must take less of a knock" }
+        "selemar %.0f -> ecu3 %.0f km/h".format(s0.topKmh, prev.topKmh)
+    }
+    test("workshop shop: prices, the wallet, groups, levels, engines with trade-in, paint, repairs; every boat's fitting saved on its own and survives a restart") {
+        loadCatalog()
+        val g = BoatGarage; val shop = WorkshopShop; val c = WorkshopCatalog
+        val saved = HashMap<String, String>()
+        val store = object : BoatGarage.Store { override fun get(key: String) = saved[key]; override fun put(key: String, value: String) { saved[key] = value } }
+        val wallet = object : BoatGarage.Wallet { var cts = 1000_00L; override fun cents() = cts; override fun spend(cents: Long): Boolean { if (cents > cts) return false; cts -= cents; return true } }
+        g.load(store); g.clear()
+        val ecu = c.option("ecu")!!
+        check(shop.buyOption("starter", ecu, wallet) == WorkshopShop.Result.OK && wallet.cts == 100_00L) { "ecu 1 costs 900: ${wallet.cts}" }
+        check(shop.buyOption("starter", ecu, wallet) == WorkshopShop.Result.NO_MONEY && wallet.cts == 100_00L && g.modsOf("starter").level("ecu") == 1) { "bought without money" }
+        wallet.cts = 100000_00L
+        check(shop.buyOption("starter", ecu, wallet) == WorkshopShop.Result.OK && shop.buyOption("starter", ecu, wallet) == WorkshopShop.Result.OK) { "levels 2 and 3" }
+        check(shop.buyOption("starter", ecu, wallet) == WorkshopShop.Result.MAXED) { "past the last level" }
+        // a group: one propeller at a time
+        check(shop.buyOption("starter", c.option("prop_inox3")!!, wallet) == WorkshopShop.Result.OK && shop.buyOption("starter", c.option("prop_inox4")!!, wallet) == WorkshopShop.Result.OK)
+        check(g.modsOf("starter").level("prop_inox3") == 0 && g.modsOf("starter").level("prop_inox4") == 1) { "two propellers fitted" }
+        // the race propeller needs 90 hp: not on a 25 hp topetta
+        check(shop.buyOption("topetta", c.option("prop_race")!!, wallet) == WorkshopShop.Result.NOT_FITTING) { "race prop on a topetta" }
+        // an engine: list price minus a third of the old one; not one the hull can't take
+        val f150 = c.engine("yam_f150")!!
+        check(shop.buyEngine("starter", f150, 1, wallet) == WorkshopShop.Result.NOT_FITTING) { "150 hp on a 115 hp transom" }
+        val f70 = c.engine("yam_f70")!!; val before = wallet.cts
+        val price = c.enginePrice(BoatModels.STARTER, g.modsOf("starter"), f70, 1)
+        check(price in 1 until f70.price) { "trade-in: $price" }
+        check(shop.buyEngine("starter", f70, 1, wallet) == WorkshopShop.Result.OK && before - wallet.cts == price * 100L) { "engine charged ${before - wallet.cts}" }
+        check(shop.buyEngine("starter", f70, 1, wallet) == WorkshopShop.Result.NOTHING_TO_DO) { "same engine twice" }
+        // paint
+        val pb = wallet.cts
+        check(shop.buyPaint("starter", "hull", 2, wallet) { it.hullColor = 5; it.finish = 2 } == WorkshopShop.Result.OK && pb - wallet.cts == c.paintPrice(BoatModels.STARTER, "hull", 2) * 100L) { "paint price" }
+        check(shop.buyPaint("starter", "hull", 2, wallet) { it.hullColor = 5; it.finish = 2 } == WorkshopShop.Result.NOTHING_TO_DO) { "the same paint twice" }
+        // repairs: the price follows the damage, nothing to repair costs nothing
+        val none = WorkshopCatalog.Damage(0, 0, false, false); val bad = WorkshopCatalog.Damage(3, 5, true, false)
+        check(shop.repair("starter", WorkshopShop.Fix.HULL, none, wallet) == WorkshopShop.Result.NOTHING_TO_DO) { "repaired nothing" }
+        check(shop.repairPrice("starter", WorkshopShop.Fix.HULL, bad) > shop.repairPrice("starter", WorkshopShop.Fix.HULL, WorkshopCatalog.Damage(1, 0, false, false))) { "more damage, dearer" }
+        check(shop.repairPrice("albatro", WorkshopShop.Fix.HULL, bad) > shop.repairPrice("starter", WorkshopShop.Fix.HULL, bad)) { "a dearer boat, a dearer repair" }
+        g.wear(30f, 40f)
+        check(shop.repair("starter", WorkshopShop.Fix.SERVICE, bad, wallet) == WorkshopShop.Result.OK && g.modsOf("starter").engineWear == 0f && g.modsOf("starter").serviced) { "service" }
+        // each boat its own fitting; a restart keeps everything
+        check(g.modsOf("topetta").isStock()) { "the topetta got the starter's fitting" }
+        val enc = g.modsOf("starter").encode()
+        g.load(object : BoatGarage.Store { override fun get(key: String) = saved[key]; override fun put(key: String, value: String) { saved[key] = value } })
+        check(g.modsOf("starter").encode() == enc) { "lost on restart" }
+        check(BoatMods.decode("garbage;o.ecu=x;eng=yam_f70;hc=3;nm=a;b").engine == "yam_f70") { "a broken save must not crash" }
+        g.clear()
+        "ok"
+    }
+    test("workshop interiors: every site ships its meshes and layout; the berth, door and camera sit inside the hall") {
+        var verts = 0
+        for (s in Workshop.SITES) {
+            for (part in listOf("core", "detail")) {
+                val f = File(assets, "workshop/${s.id}_$part.mesh"); check(f.exists()) { "${s.id}: no $part mesh" }
+                val d = FleetBake.readMesh(f.inputStream())
+                check(d.size > 12 * 10000 && d.size % 12 == 0) { "${s.id}: the $part mesh is nearly empty" }
+                var i = 0
+                while (i < d.size) { check(d[i].isFinite() && abs(d[i]) < 40f && abs(d[i + 1]) < 40f && d[i + 2] > -6f && d[i + 2] < 20f) { "${s.id}: a $part vertex is far out (${d[i]}, ${d[i + 1]}, ${d[i + 2]})" }; i += 12 * 7 }
+                verts += d.size / 12
+            }
+            val lay = File(assets, "workshop/${s.id}.txt").readLines().associate { l -> l.substringBefore(' ') to l.substringAfter(' ') }
+            val door = lay["door_x"]!!.trim().toFloat(); val cam = lay["cam"]!!.trim().split(Regex("\\s+")).map { it.toFloat() }
+            check(door < -5f && cam.size == 3 && cam[0] > door && abs(cam[1]) < 8f && cam[2] in 1.5f..7f) { "${s.id}: layout door $door cam $cam" }
+            check(lay["lift"]!!.trim() in listOf("crane", "travel", "towers", "cradle", "none")) { "${s.id}: unknown lift ${lay["lift"]}" }
+        }
+        "$verts vertices in ${Workshop.SITES.size} halls"
+    }
+    test("workshop look: every hull's paint roles exist in its model, the fittings and decals are finite and lie on the hull") {
+        loadCatalog()
+        BoatDress.loadRoles(File(assets, "workshop/paint_roles.txt").readText())
+        val all = BoatMods().apply { stripe = 1; stripeColor = 5; number = 27; name = "LUNA"; hullColor = 3; deckColor = 2; antifouling = 1
+            for (id in listOf("bimini", "flag_sanmarco", "fenders_blue", "spot_bar", "nav_lights", "decal_flames", "hull_reinforce", "trim_tabs", "ambient", "anchor_winch", "seat_red")) levels[id] = 1 }
+        var n = 0
+        for (m in BoatModels.ALL) {
+            val f = if (m.id == "starter") File(assets, "boat.mesh") else File(assets, "dealer/boats/${m.mesh}.mesh")
+            val hull = FleetBake.readMesh(f.inputStream())
+            // the roles: each must match at least 200 vertices of the model (the shader swaps by code and colour)
+            val roles = BoatDress.rolesOf(m.id)
+            check(roles.any { it.role == "hull" } && roles.any { it.role == "bottom" }) { "${m.id}: no hull or bottom role" }
+            for (r in roles) {
+                var hits = 0; var i = 0
+                while (i + 12 <= hull.size) { if (abs(hull[i + 8] - r.code) < 0.02f && abs(hull[i + 9] - r.rgb[0]) < 0.007f && abs(hull[i + 10] - r.rgb[1]) < 0.007f && abs(hull[i + 11] - r.rgb[2]) < 0.007f) hits++; i += 12 }
+                check(hits >= 200) { "${m.id}: the ${r.role} role matches only $hits vertices" }
+            }
+            val unit = if (m.id == "starter") Boat.SCALE else 1f
+            val sh = BoatDress.Shape(hull, unit)
+            check(sh.beam > 1.0f / unit && sh.length > 3.5f / unit) { "${m.id}: the shape is wrong: beam ${sh.beam} length ${sh.length}" }
+            val ex = BoatDress.build(sh, all, unit, true)
+            check(ex.isNotEmpty() && ex.size % 12 == 0 && ex.all { it.isFinite() }) { "${m.id}: bad fittings" }
+            // decals and stripes hug the hull: within 4 cm (in metres) of the side at their station
+            var i = 0
+            while (i + 12 <= ex.size) {
+                val code = ex[i + 8]
+                if (code > 249f && abs(ex[i + 4]) > 0.9f && ex[i + 2] < sh.sheerAt(ex[i]) + 0.05f / unit) {   // the flag flies above the sheer
+                    val d = abs(abs(ex[i + 1]) - sh.halfAt(ex[i], ex[i + 2])) * unit
+                    check(d < 0.06f) { "${m.id}: a decal floats ${"%.2f".format(d)} m off the hull at x ${ex[i]}" }
+                }
+                i += 12
+            }
+            val rc = BoatDress.recolor(m.id, all)
+            check(rc.n >= 2) { "${m.id}: the repaint changes nothing" }
+            n += ex.size / 12
+        }
+        "$n vertices of fittings"
+    }
     test("boat garage: buy checks the money, takes it once, owns and drives the boat, survives a restart; physics follow the boat") {
         val g = com.blazebaal.venice.core.BoatGarage; val bm = com.blazebaal.venice.core.BoatModels
         val NO = com.blazebaal.venice.core.BoatGarage.Buy.NO_MONEY; val UNK = com.blazebaal.venice.core.BoatGarage.Buy.UNKNOWN; val OK = com.blazebaal.venice.core.BoatGarage.Buy.OK; val OWN = com.blazebaal.venice.core.BoatGarage.Buy.OWNED

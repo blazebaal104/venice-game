@@ -233,7 +233,7 @@ object BoatGarage {
     @Volatile var version = 0; private set
 
     fun load(s: Store) {
-        store = s; owned.clear(); owned.add("starter")
+        store = s; owned.clear(); owned.add("starter"); mods.clear()
         s.get(K_OWNED)?.split(',')?.map { it.trim() }?.filter { BoatModels.byId(it) != null }?.forEach { owned.add(it) }
         active = s.get(K_ACTIVE)?.takeIf { it in owned } ?: "starter"
         version++
@@ -263,5 +263,17 @@ object BoatGarage {
         return true
     }
     /** tests */
-    fun clear() { owned.clear(); owned.add("starter"); active = "starter"; version++; save() }
+    fun clear() { owned.clear(); owned.add("starter"); active = "starter"; mods.clear(); version++; save() }
+
+    // ---- what the workshops fitted, boat by boat (core/WorkshopCatalog.BoatMods): one saved line each
+    private val mods = HashMap<String, BoatMods>()
+    /** bumped when the fitting of a boat changes (the renderer re-reads its look and physics) */
+    @Volatile var modsVersion = 0; private set
+    fun modsOf(id: String = active): BoatMods = mods.getOrPut(id) { BoatMods.decode(store?.get("mods_$id")) }
+    fun setMods(id: String, m: BoatMods) { mods[id] = m; store?.put("mods_$id", m.encode()); modsVersion++ }
+    /** wear from driving and knocks on the boat you drive (saved now and then by the caller via [saveWear]) */
+    fun wear(hull: Float, engine: Float) {
+        val m = modsOf(); m.hullWear = (m.hullWear + hull).coerceIn(0f, 100f); m.engineWear = (m.engineWear + engine).coerceIn(0f, 100f)
+    }
+    fun saveWear() { store?.put("mods_$active", modsOf().encode()) }
 }

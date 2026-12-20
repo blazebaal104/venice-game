@@ -1,0 +1,64 @@
+# EXTRA: what a Venetian boatyard fits besides. Same keys as performance.txt.
+[bilge_pump]
+name = Pompa di sentina automatica
+blurb = Si accende da sola quando entra acqua: la barca regge meglio i colpi.
+levels = 1
+price = 180
+hull = 3
+reliability = 1
+needs = all
+part = hull
+
+[extinguisher]
+name = Estintore omologato
+blurb = Obbligatorio con il motore in barca: in regola ai controlli in laguna.
+levels = 1
+price = 90
+reliability = 1
+needs = all
+part = deck
+
+[anchor_winch]
+name = Salpancora elettrico
+blurb = L'ancora sale da sola con un pulsante.
+levels = 1
+price = 1300
+weight = 18
+needs = all
+part = bow
+visual = winch
+
+[plotter]
+name = Plotter GPS cartografico
+blurb = Carta della laguna con canali e briccole: si manovra con più sicurezza.
+levels = 1
+price = 850
+handling = 2
+needs = all
+part = deck
+visual = plotter
+
+[vhf]
+name = Radio VHF
+blurb = Canale 16 e i canali dei porti: per chiamare la capitaneria.
+levels = 1
+price = 320
+needs = all
+part = deck
+
+[cover]
+name = Telo copribarca
+blurb = Protegge la barca ormeggiata: graffi e sole la consumano meno.
+levels = 1
+price = 260
+needs = all
+part = deck
+
+[service_plan]
+name = Abbonamento tagliandi
+blurb = Olio, filtri e girante ogni stagione: il motore si consuma più piano.
+levels = 1
+price = 1500
+reliability = 6
+needs = all
+part = motor

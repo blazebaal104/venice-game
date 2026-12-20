@@ -1,0 +1,12 @@
+name Colombuola
+lift crane
+door_x -10.000
+door_hw 3.300
+door_h 5.000
+berth 0.000 0.000
+floor 0.950
+sling_x -2.100 1.500
+crane_z 7.000
+basin_hw 3.300
+basin_x1 7.000
+cam -6.500 -6.200 3.600

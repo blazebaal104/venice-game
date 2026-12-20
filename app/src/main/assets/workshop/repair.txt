@@ -1,0 +1,15 @@
+# RIPARA: what a repair costs. Prices scale with the boat (1 + price of the boat / 100000).
+#   hit        euros per counted crash (of five) - the structural repair of the hull
+#   dent       euros per dent mark on the hull
+#   glass      a new windscreen
+#   cowl       a new engine cover
+#   scratch    euros per percent of wear of the paint (scrapes and knocks)
+#   engine     euros per percent of wear of the engine
+#   service    the full service: everything above at 90 %, plus this
+hit = 380
+dent = 60
+glass = 280
+cowl = 420
+scratch = 7
+engine = 10
+service = 180

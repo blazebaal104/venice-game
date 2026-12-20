@@ -422,7 +422,9 @@ void main() {
     if (uCut > 0.5) {
         // the side windows, outer glass and inner lining both: open, the glass panes are drawn over them
         highp vec3 L = (uCutInv * vec4(vW, 1.0)).xyz;
-        if (L.x > -2.95 && L.x < 0.0 && L.z > 1.07 && L.z < 1.32 && abs(L.y) > 0.78) discard;
+        if (uCut < 1.5) { if (L.x > -2.95 && L.x < 0.0 && L.z > 1.07 && L.z < 1.32 && abs(L.y) > 0.78) discard; }
+        // the starter's modelled outboard taken off when the workshop fitted another (uCutInv: world -> its model units)
+        else if (L.x < 0.0 && abs(L.y) < 0.42 && L.z > -0.9) discard;
     }
     if (uDither != 0.0) {
         float bd = fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403)));      // a fine, even pixel pattern
@@ -449,6 +451,8 @@ void main() {
             if (A.x > 9000.0) discard;      // the player's cabin windows: cut away, the glass panes are drawn over them
         }
     }
+    // a decal of the boat's own sheet (render/BoatLook): alpha-tested, then a flat colour like the hull
+    if (A.x > 249.5 && A.x < 260.5) { vec4 dc = texture(uAtlas, vUv); if (dc.a < 0.5) discard; A = vec4(-1.5, dc.rgb); }
     float m = A.x;
     vec3 alb;
     if (m > 299.5) alb = lin(texture(uSign, uSignRect.xy + vec2(clamp(fract(vUv.x * 0.9999), 0.004, 0.996), clamp(vUv.y, 0.04, 0.96)) * uSignRect.zw).rgb);
@@ -468,6 +472,7 @@ void main() {
     // the glass of the street lamps (core/CityMesher) shines after dark
     bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
     vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : vec3(0.0);
+    if (m > -0.99 && m < -0.01) glow += A.yzw * 1.4;        // a boat's own lights (render/BoatLook: nav lights, LEDs)
     // bulb glass only: approach/arch lighting stays readable through rain fog at distance
     // (scoped: exact bulb encoding, night uLamp only; global fog unchanged, 45% fogged at full fog)
     vec3 bulbGlow = (m < 0.0 && bulb) ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogLowF(vW)) : vec3(0.0);
@@ -588,7 +593,9 @@ void main() {
     if (uCut > 0.5) {
         // the side windows, outer glass and inner lining both: open, the glass panes are drawn over them
         highp vec3 L = (uCutInv * vec4(vW, 1.0)).xyz;
-        if (L.x > -2.95 && L.x < 0.0 && L.z > 1.07 && L.z < 1.32 && abs(L.y) > 0.78) discard;
+        if (uCut < 1.5) { if (L.x > -2.95 && L.x < 0.0 && L.z > 1.07 && L.z < 1.32 && abs(L.y) > 0.78) discard; }
+        // the starter's modelled outboard taken off when the workshop fitted another (uCutInv: world -> its model units)
+        else if (L.x < 0.0 && abs(L.y) < 0.42 && L.z > -0.9) discard;
     }
     if (uDither != 0.0) {
         float bd = fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403)));      // a fine, even pixel pattern
@@ -617,6 +624,7 @@ void main() {
             if (A.x > 9000.0) discard;      // the player's cabin windows: cut away, the glass panes are drawn over them
         }
     }
+    if (A.x > 249.5 && A.x < 260.5) { vec4 dc = texture(uAtlas, vUv); if (dc.a < 0.5) discard; A = vec4(-1.5, dc.rgb); }
     float m = A.x;
     vec3 alb; float rough; float f0 = 0.04;
     if (m >= 0.0) {
@@ -709,6 +717,7 @@ void main() {
     // the glass of the street lamps (core/CityMesher) shines after dark
     bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
     vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : vec3(0.0);
+    if (m > -0.99 && m < -0.01) glow += A.yzw * 1.4;        // a boat's own lights (render/BoatLook: nav lights, LEDs)
     vec3 bulbGlow = (m < 0.0 && bulb) ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogF(vW)) : vec3(0.0);
     o = vec4(fog(light(alb, n, vW, rough, ao, f0) + glow, vW) + bulbGlow, 1.0);
 }

@@ -1,0 +1,150 @@
+# PRESTAZIONI. One block per option. Keys:
+#   name, blurb       shown in the menu
+#   group             options in the same group exclude each other (fitting one takes the other off)
+#   levels            how many steps (1 = a single fitting)
+#   price             euros for each level (what that step costs)
+#   top accel fuel hull   percent at each level (cumulative, not added up)
+#   handling reliability noise   points at each level;  weight kg  tank litres
+#   needs             all | outboard | inboard | engine_hp>=N | wood | glass | twin
+#   part              where the camera looks: stern hull bow deck cabin motor
+#   visual            what the model shows (render/BoatLook)
+[ecu]
+name = Centralina rimappata
+blurb = Mappatura dell'iniezione e dell'anticipo: più cavalli in alto, più consumi e più usura.
+levels = 3
+price = 900, 2400, 5200
+top = 3, 6, 9
+accel = 4, 8, 13
+fuel = 4, 9, 15
+reliability = -3, -7, -12
+noise = 1, 2, 4
+needs = all
+part = motor
+
+[prop_inox3]
+name = Elica inox 3 pale
+blurb = Più rigida dell'alluminio: tiene il passo in accelerazione e in velocità.
+group = prop
+levels = 1
+price = 650
+top = 2
+accel = 4
+needs = outboard
+part = stern
+visual = prop_inox
+
+[prop_inox4]
+name = Elica inox 4 pale
+blurb = Morde l'acqua: esce prima in planata e gira più stretta, perde qualcosa in punta.
+group = prop
+levels = 1
+price = 980
+top = -1
+accel = 10
+handling = 6
+needs = outboard
+part = stern
+visual = prop_inox
+
+[prop_race]
+name = Elica a passo lungo da corsa
+blurb = Passo alto e cupola ventilata: velocità di punta, ma parte più lenta e si consuma in fretta.
+group = prop
+levels = 1
+price = 1450
+top = 6
+accel = -6
+reliability = -2
+needs = engine_hp>=90
+part = stern
+visual = prop_race
+
+[trim_tabs]
+name = Flap idraulici
+blurb = Correggono assetto e sbandamento: in curva la barca resta piatta e consuma meno.
+levels = 2
+price = 700, 1900
+top = 1, 2
+handling = 4, 8
+fuel = -2, -4
+weight = 9, 14
+needs = all
+part = stern
+visual = trim_tabs
+
+[jack_plate]
+name = Jack plate idraulico
+blurb = Alza il motore in corsa: meno resistenza del piede, più velocità di punta.
+levels = 1
+price = 1600
+top = 3
+accel = -2
+weight = 18
+needs = engine_hp>=90
+part = stern
+visual = jack_plate
+
+[light]
+name = Alleggerimento
+blurb = Paglioli in sandwich, batterie al litio, ferramenta in titanio: meno chili da spingere.
+levels = 3
+price = 800, 2100, 4600
+weight = -25, -55, -90
+hull = -2, -5, -9
+needs = all
+part = deck
+
+[tank]
+name = Serbatoio maggiorato
+blurb = Più autonomia per la laguna e il mare aperto, al prezzo di qualche chilo.
+levels = 2
+price = 450, 1100
+tank = 40, 90
+weight = 30, 68
+needs = all
+part = deck
+
+[coating]
+name = Rivestimento carena
+blurb = Antivegetativa siliconica, poi teflon da regata: la carena scivola meglio.
+levels = 2
+price = 600, 1700
+top = 2, 4
+fuel = -3, -6
+needs = all
+part = hull
+visual = coating
+
+[steering]
+name = Timoneria
+blurb = Idraulica, poi elettroidraulica sportiva: risposta pronta e meno giri di volante.
+levels = 2
+price = 900, 2400
+handling = 6, 12
+needs = all
+part = deck
+visual = wheel_sport
+
+[hull_reinforce]
+name = Scafo rinforzato
+blurb = Fasce in kevlar e paramenti in acciaio: regge meglio gli urti, pesa un po' di più.
+levels = 3
+price = 1200, 3200, 7000
+hull = 15, 30, 50
+weight = 20, 45, 80
+top = 0, -1, -2
+needs = all
+part = hull
+visual = hull_guard
+
+[exhaust]
+name = Scarico sportivo
+blurb = Scarico libero sopra l'acqua: qualche cavallo in più e un suono che si sente da Rialto.
+levels = 1
+price = 1300
+top = 2
+accel = 3
+noise = 7
+reliability = -2
+needs = engine_hp>=60
+part = stern

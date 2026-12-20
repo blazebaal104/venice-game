@@ -1,0 +1,33 @@
+# VERNICIA. Colours (name | r,g,b sRGB), then the finishes and the prices. "size" scales by the boat's length / 6 m.
+[colors]
+Bianco | 0.93,0.93,0.91
+Avorio | 0.88,0.84,0.72
+Nero | 0.05,0.05,0.06
+Grigio canna di fucile | 0.24,0.26,0.28
+Argento | 0.70,0.72,0.74
+Rosso Venezia | 0.62,0.07,0.06
+Bordeaux | 0.35,0.04,0.08
+Arancio | 0.96,0.42,0.05
+Giallo corsa | 0.98,0.76,0.05
+Verde inglese | 0.06,0.25,0.15
+Verde laguna | 0.10,0.45,0.40
+Turchese | 0.05,0.60,0.65
+Azzurro | 0.30,0.62,0.90
+Blu notte | 0.04,0.08,0.22
+Blu reale | 0.08,0.22,0.65
+Viola | 0.30,0.10,0.45
+Oro | 0.80,0.62,0.22
+Legno | 0.55,0.30,0.14
+[finishes]
+Lucido | 0 | 0.80
+Opaco | 300 | 0.10
+Metallizzato | 500 | 0.85
+Perlato | 900 | 0.90
+Vernice da legno | 700 | 0.75
+[prices]
+hull = 1200
+deck = 600
+stripe = 350
+number = 120
+name = 90
+antifouling = 400

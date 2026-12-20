@@ -48,3 +48,9 @@ z_west_torate_hut -1711 912 0 12 12
 z_west_dlf_south -1696 883 -38 10 8
 # the boat dealer at Sant'Elena (core/Dealer.kt; tools/blender/boats/venice/shop_santelena.py)
 dealer_santelena   1842.08   -1020.08   -17.2   19.0   10.0
+# the boat workshops (tools/blender/workshops/exterior.py, core/Workshop.SITES): origin 11 m in from the water door
+ws_colombuola   -2874.69   582.01   55.0   11.6   9.6
+ws_mercato   -2344.43   300.07   140.0   11.6   9.6
+ws_darsena27   1240.96   459.04   275.0   11.6   9.6
+ws_squero   -991.50   -848.53   240.0   11.6   9.6
+ws_corse   -297.78   1355.78   135.0   11.6   9.6

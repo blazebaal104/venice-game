@@ -5,7 +5,7 @@ import android.content.Context
 import kotlin.math.*
 
 /** Which full-screen page is showing over the game (NONE = playing). */
-enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER }
+enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER, WORKSHOP }
 
 object Controls {
     // touch: throttle lever (stays where you leave it, like a real one: -1 full reverse .. 0 neutral .. 1 full ahead)
@@ -56,6 +56,10 @@ object Controls {
     @Volatile var dealerYaw = 0f; @Volatile var dealerPitch = 0.28f; @Volatile var dealerZoom = 1f
     @Volatile var dealerSpin = 0f; @Volatile var dealerDragging = false
     @Volatile var dealerShift = 0f
+    // ---- the workshops (ui/WorkshopPage -> render/WorkshopScene): the orbit is the dealer's (one page at a time); the
+    // part of the boat the camera looks at for the category open, and the fitting previewed (null = as it is)
+    @Volatile var wsPart = "hull"
+    @Volatile var wsPreview: com.blazebaal.venice.core.BoatMods? = null
     /** true while the player is in the title-screen flow (menu, and settings/credits opened from it) */
     @Volatile var menuContext = true
     /** the preview window shows the taxi (Lavori page) instead of the runabout */
