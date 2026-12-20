@@ -514,6 +514,9 @@ object Bench {
             .put("trianglesPerFrame", org.json.JSONObject().also { j ->
                 for (i in SEC.indices) if (phaseVertices[i]>0) j.put(SEC[i],(phaseVertices[i]/(3.0*maxOf(1L,measuredFrames))).roundToInt())
             })
+            .put("displayHz", Thermal.displayHz.toDouble()).put("modes", Thermal.modes?.joinToString("/") { it.roundToInt().toString() } ?: "")
+            .put("vsyncPaced", com.blazebaal.venice.core.FramePace.vsyncPaced(Thermal.displayHz, Thermal.fps()))
+            .put("surfaceK", (com.blazebaal.venice.ui.GameState.surfaceK * 100).roundToInt())
             .put("maxStreamingMs",maxStreaming).put("over33ms",over33).put("maxFrameMs",maxInterval)
             .put("gpuFrameMs", if (phGpuN > 0) (phGpu / phGpuN * 100).roundToInt() / 100.0 else -1.0)
             .put("gpuPass", org.json.JSONObject().also { j -> for (i in SEC.indices) if (phGpuSecN[i] >= 10) j.put(SEC[i], (phGpuSec[i] / phGpuSecN[i] * 100).roundToInt() / 100.0) })

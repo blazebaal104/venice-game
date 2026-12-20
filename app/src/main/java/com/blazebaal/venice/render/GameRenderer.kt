@@ -1586,7 +1586,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         refl = if (Settings.simple) null else Target(max(32, (w * rs).toInt()), max(32, (h * rs).toInt()), true, true)
         reflValid = false
         bloomA = Target(w / 4, h / 4, true, false); bloomB = Target(w / 4, h / 4, true, false)
-        GameState.renderScale = scale
+        GameState.renderScale = scale * GameState.surfaceK
     }
 
     /** Lower the internal resolution when frames are late, raise it again when there is headroom. */
@@ -1594,8 +1594,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val target = 1f / com.blazebaal.venice.Thermal.fps()
         frameEma += (dt - frameEma) * 0.08f
         if (frameEma > target * 1.12f) { badT += dt; goodT = 0f } else { badT = max(0f, badT - dt * 0.5f); if (frameEma < target * 1.05f) goodT += dt else goodT = 0f }
-        val capS = Settings.maxShortPx() / max(1, min(width, height)).toFloat()
-        val maxS = min(Settings.maxScale(), capS); val minS = min(Settings.minScale(), maxS * 0.8f)
+        // the surface is already the preset's largest internal resolution (MainActivity): 1 = all of it
+        val maxS = 1f; val minS = Settings.minShare()
         if (scale < minS - 0.01f) scale = minS
         if (scale > maxS + 0.01f) scale = maxS
         if (badT > 0.7f && scale > minS + 0.01f) { scale = max(minS, scale - 0.08f); badT = 0f; goodT = 0f; lastDrop = time }
@@ -2085,8 +2085,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         com.blazebaal.venice.Thermal.frame(now - workStart)
         frameDue = FrameTiming.deadline(frameDue, workStart, now, budget, lastBudget)
         lastBudget = budget
+        // the display already refreshes at the target rate: the buffer swap waits for vsync and paces every frame
+        // exactly. The timer on top wasn't locked to vsync: it drifted against it and now and then a frame missed its
+        // refresh (a hitch every few seconds at a steady 60 or 120).
+        if (Bench.uncap || com.blazebaal.venice.core.FramePace.vsyncPaced(com.blazebaal.venice.Thermal.displayHz, com.blazebaal.venice.Thermal.fps())) { frameDue = 0L; return }
         val wait = frameDue - now - 700_000L         // leave a little for the buffer swap
-        if (!Bench.uncap && wait > 300_000L) java.util.concurrent.locks.LockSupport.parkNanos(wait)
+        // hand the frame to the GPU before sleeping: the last pass (the final picture) was only sent at the swap,
+        // after the sleep, so the GPU sat idle while the CPU slept and the frame came late
+        if (wait > 300_000L) { glFlush(); java.util.concurrent.locks.LockSupport.parkNanos(wait) }
     }
     private var frameDue = 0L
     private var lastBudget = 0L
@@ -2542,7 +2548,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(GameState.black, blackIn))
         // sharpen more when the internal resolution is lower
         // (8-bit at night: less - it sharpens the steps between the few dark levels into speckle)
-        compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - scale) * 1.5f) * (if (sc.isHdr) 1f else 1f - 0.7f * DayCycle.night))
+        compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - min(1f, scale * GameState.surfaceK)) * 1.5f) * (if (sc.isHdr) 1f else 1f - 0.7f * DayCycle.night))
         compP.f("uBloomK", if (Settings.bloom && Bench.on("bloom")) 1f else 0f)
         skyTri?.draw()
         glEnable(GL_DEPTH_TEST)

@@ -47,6 +47,24 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("frame pacing: only rates the display shows evenly, the matching mode, vsync alone when it already matches") {
+        val p = com.blazebaal.venice.core.FramePace
+        val s26 = floatArrayOf(60f, 120f)
+        check(p.snap(90, s26) == 60) { "90 on a 60/120 Hz panel judders: must become 60, got ${p.snap(90, s26)}" }
+        check(p.snap(120, s26) == 120 && p.snap(60, s26) == 60 && p.snap(45, s26) == 40 && p.snap(30, s26) == 30)
+        check(p.snap(120, floatArrayOf(60f, 90f)) == 90) { "a 90 Hz panel holds 90" }
+        check(p.snap(120, floatArrayOf(60f)) == 60 && p.snap(90, null) == 90 && p.snap(90, floatArrayOf()) == 90)
+        check(p.snap(120, floatArrayOf(59.94f, 119.88f)) == 120) { "fractional NTSC-style modes still count" }
+        check(p.modeFor(60, s26) == 60f && p.modeFor(120, s26) == 120f && p.modeFor(30, s26) == 60f && p.modeFor(90, s26) == 0f)
+        check(p.vsyncPaced(60f, 60) && p.vsyncPaced(119.9f, 120) && !p.vsyncPaced(120f, 60) && !p.vsyncPaced(0f, 60) && !p.vsyncPaced(90f, 60))
+        // every rate the governor can ask for (120/90/60/45 and the 30 floor) lands on an even one for common panels
+        for (modes in listOf(s26, floatArrayOf(60f, 90f), floatArrayOf(60f), floatArrayOf(48f, 60f, 96f, 120f), floatArrayOf(60f, 90f, 120f, 144f)))
+            for (want in intArrayOf(120, 90, 60, 45, 30)) {
+                val r = p.snap(want, modes)
+                check(r <= want && modes.any { p.multiple(it, r) > 0 }) { "$want on ${modes.toList()} -> $r is not even" }
+            }
+        "90 -> 60 on 60/120 Hz, 90 on 90 Hz, 120 on 120 Hz"
+    }
     test("baked noise texture: same statistics as the per-pixel noise it replaced, no seam where it repeats") {
         // the full shaders read fbm()/noise() and the sky's clouds from this texture (render/NoiseTex)
         val px = NoiseBake.bake(1024, 64)
