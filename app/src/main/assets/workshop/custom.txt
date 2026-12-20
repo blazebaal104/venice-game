@@ -1,0 +1,252 @@
+# PERSONALIZZA: what you see on the boat. Same keys as performance.txt. Options of one group are alternatives.
+[led_blue]
+name = LED subacquei blu
+blurb = Luce blu sotto la carena: di notte la barca galleggia sopra un alone azzurro.
+group = led_sub
+levels = 1
+price = 450
+needs = all
+part = hull
+visual = led_sub:0.20,0.55,1.0
+
+[led_white]
+name = LED subacquei bianchi
+blurb = Luce bianca fredda sotto la carena: l'acqua diventa trasparente.
+group = led_sub
+levels = 1
+price = 450
+needs = all
+part = hull
+visual = led_sub:0.85,0.95,1.0
+
+[led_green]
+name = LED subacquei verdi
+blurb = Verde smeraldo sotto la carena, come le barche dei pescatori di notte.
+group = led_sub
+levels = 1
+price = 450
+needs = all
+part = hull
+visual = led_sub:0.15,1.0,0.45
+
+[nav_lights]
+name = Fanali di navigazione LED
+blurb = Rosso a sinistra, verde a destra, bianco a poppa: in regola e ben visibili di notte.
+levels = 1
+price = 120
+needs = all
+part = bow
+visual = nav_lights
+
+[spot_bar]
+name = Barra fari a prua
+blurb = Una barra di fari LED sul tientibene di prua: la notte nei rii diventa giorno.
+levels = 1
+price = 380
+weight = 3
+needs = all
+part = bow
+visual = spot_bar
+
+[ambient]
+name = Luci di cortesia
+blurb = LED caldi lungo le falchette e sotto le sedute.
+levels = 1
+price = 260
+needs = all
+part = deck
+visual = ambient
+
+[stereo]
+name = Impianto audio
+blurb = Casse marine e un amplificatore stagno, poi subwoofer e casse sul roll-bar.
+levels = 2
+price = 350, 1200
+weight = 4, 12
+needs = all
+part = deck
+visual = speakers
+
+[flag_sanmarco]
+name = Bandiera di San Marco
+blurb = Il leone di Venezia sull'asta di poppa.
+group = flag
+levels = 1
+price = 40
+needs = all
+part = stern
+visual = flag:sanmarco
+
+[flag_italia]
+name = Tricolore
+blurb = Il tricolore sull'asta di poppa.
+group = flag
+levels = 1
+price = 35
+needs = all
+part = stern
+visual = flag:italia
+
+[flag_regata]
+name = Guidone da regata
+blurb = Il guidone a scacchi della Regata Storica.
+group = flag
+levels = 1
+price = 45
+needs = all
+part = stern
+visual = flag:regata
+
+[decal_flames]
+name = Grafica fiamme
+blurb = Fiamme dalla prua lungo le murate.
+group = decal
+levels = 1
+price = 180
+needs = all
+part = hull
+visual = decal:flames
+
+[decal_waves]
+name = Grafica onde
+blurb = Onde stilizzate lungo la murata, in tinta con la riga.
+group = decal
+levels = 1
+price = 180
+needs = all
+part = hull
+visual = decal:waves
+
+[decal_checker]
+name = Grafica a scacchi
+blurb = Scacchi da arrivo sulle mure di prua.
+group = decal
+levels = 1
+price = 220
+needs = all
+part = hull
+visual = decal:checker
+
+[seat_white]
+name = Sedili in pelle bianca
+blurb = Pelle nautica bianca con cuciture a vista.
+group = seats
+levels = 1
+price = 450
+needs = all
+part = deck
+visual = seats:0.93,0.92,0.88
+
+[seat_navy]
+name = Sedili blu navy
+blurb = Blu navy con profili bianchi.
+group = seats
+levels = 1
+price = 450
+needs = all
+part = deck
+visual = seats:0.08,0.12,0.25
+
+[seat_red]
+name = Sedili rosso Venezia
+blurb = Rosso scuro, come le poltrone della Fenice.
+group = seats
+levels = 1
+price = 450
+needs = all
+part = deck
+visual = seats:0.55,0.06,0.06
+
+[seat_tan]
+name = Sedili cuoio
+blurb = Cuoio naturale che invecchia bene.
+group = seats
+levels = 1
+price = 520
+needs = all
+part = deck
+visual = seats:0.60,0.38,0.20
+
+[wheel_wood]
+name = Volante in legno
+blurb = Mogano lucido e mozzo inox, da barca classica.
+group = wheel
+levels = 1
+price = 220
+handling = 1
+needs = all
+part = deck
+visual = wheel:wood
+
+[wheel_carbon]
+name = Volante in carbonio
+blurb = Corona in carbonio e pelle, più piccolo e diretto.
+group = wheel
+levels = 1
+price = 690
+handling = 3
+needs = all
+part = deck
+visual = wheel:carbon
+
+[fenders_blue]
+name = Parabordi blu
+blurb = Parabordi gonfiabili blu con calze.
+group = fenders
+levels = 1
+price = 120
+hull = 3
+needs = all
+part = hull
+visual = fenders:0.10,0.25,0.60
+
+[fenders_white]
+name = Parabordi bianchi
+blurb = I classici parabordi bianchi.
+group = fenders
+levels = 1
+price = 110
+hull = 3
+needs = all
+part = hull
+visual = fenders:0.92,0.92,0.90
+
+[screen_tint]
+name = Parabrezza fumé
+blurb = Plexiglass fumé, poi scuro: meno riflessi al tramonto.
+levels = 2
+price = 200, 340
+needs = all
+part = bow
+visual = screen_tint
+
+[bimini]
+name = Tendalino bimini
+blurb = Tendalino in acrilico su archi inox: ombra a bordo, un filo di resistenza all'aria.
+levels = 1
+price = 700
+weight = 12
+top = -1
+needs = all
+part = deck
+visual = bimini
+
+[teak]
+name = Coperta in teak
+blurb = Doghe in teak con comenti neri: la coperta delle barche di lusso.
+levels = 1
+price = 2800
+weight = 35
+needs = all
+part = deck
+visual = teak
+
+[carbon]
+name = Dettagli in carbonio
+blurb = Cruscotto, falchette e consolle in carbonio a vista.
+levels = 1
+price = 1900
+weight = -6
+needs = all
+part = deck
+visual = carbon

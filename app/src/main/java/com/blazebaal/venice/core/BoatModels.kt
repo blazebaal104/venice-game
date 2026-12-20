@@ -91,21 +91,21 @@ object BoatModels {
     /** outboard weight, kg (one engine, or the pair on twin-engine boats) */
     fun engineKg(hp: Int, engines: Int) = if (engines > 1) engines * (0.62f * hp / engines + 90f) else 0.62f * hp + 70f
     /** everything that floats: hull, engine(s), two people, half a tank of fuel */
-    fun loadedKg(m: Model, hp: Int) = m.hullKg + engineKg(hp, m.engines) + 160f + m.tankL * 0.5f * 0.75f
+    fun loadedKg(m: Model, hp: Int, extraKg: Float = 0f) = m.hullKg + engineKg(hp, m.engines) + 160f + m.tankL * 0.5f * 0.75f + extraKg
     /** real top speed, km/h (Crouch) */
-    fun realTopKmh(m: Model, hp: Int = m.maxHp): Float {
-        val lbPerHp = loadedKg(m, hp) * 2.2046f / hp
+    fun realTopKmh(m: Model, hp: Int = m.maxHp, extraKg: Float = 0f): Float {
+        val lbPerHp = loadedKg(m, hp, extraKg) * 2.2046f / hp
         return m.crouch / sqrt(lbPerHp) * 1.609f
     }
     /** the game's top speed, km/h: the same spread, compressed round the starter's 140 */
-    fun gameTopKmh(m: Model, hp: Int = m.maxHp): Float =
-        140f * (realTopKmh(m, hp) / realTopKmh(STARTER, STARTER.maxHp)).pow(0.6f)
+    fun gameTopKmh(m: Model, hp: Int = m.maxHp, extraKg: Float = 0f): Float =
+        140f * (realTopKmh(m, hp, extraKg) / realTopKmh(STARTER, STARTER.maxHp)).pow(0.6f)
     /** the speed the hull gets onto the plane, km/h */
     fun planingKmh(m: Model) = 0.85f * sqrt(9.81f * m.lengthM) * 3.6f
     /** seconds from rest to [kmh] (real scale), or -1 if it never gets there */
-    fun secondsTo(m: Model, hp: Int, kmh: Float): Float {
-        val mass = loadedKg(m, hp)
-        val vmax = realTopKmh(m, hp) / 3.6f
+    fun secondsTo(m: Model, hp: Int, kmh: Float, extraKg: Float = 0f): Float {
+        val mass = loadedKg(m, hp, extraKg)
+        val vmax = realTopKmh(m, hp, extraKg) / 3.6f
         val p = hp * 745.7f * 0.55f
         val pull = hp * 2.6f * 9.81f
         val k = p / (vmax * vmax * vmax)

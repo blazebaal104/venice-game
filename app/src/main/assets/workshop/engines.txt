@@ -1,0 +1,33 @@
+# The engines the workshops fit. One per line, fields separated by |:
+#   id | brand | model | hp | kg (dry, each) | kind OUT/IN | price EUR (each) | reliability 0..100 | fuel factor | cowl colour r,g,b (sRGB 0..1) | label on the back
+# Weights and powers are the makers' published figures, rounded; prices are Italian list prices, rounded.
+# Inboards (IN) go only in traditional wooden hulls (topa, topetta): they sit under the deck, nothing on the transom.
+yam_f20   | Yamaha  | F20 GMHS          |  20 |  46 | OUT |  3900 | 88 | 1.00 | 0.80,0.82,0.84 | 20
+yam_f25   | Yamaha  | F25 GETL          |  25 |  57 | OUT |  4500 | 88 | 1.00 | 0.80,0.82,0.84 | 25
+yam_f40   | Yamaha  | F40 FETL          |  40 |  97 | OUT |  6900 | 88 | 1.00 | 0.80,0.82,0.84 | 40
+yam_f70   | Yamaha  | F70 AETL          |  70 | 119 | OUT | 10300 | 88 | 1.00 | 0.80,0.82,0.84 | 70
+yam_f115  | Yamaha  | F115 LB           | 115 | 172 | OUT | 14800 | 88 | 1.00 | 0.80,0.82,0.84 | 115
+yam_f150  | Yamaha  | F150 DETX         | 150 | 216 | OUT | 19500 | 88 | 1.00 | 0.80,0.82,0.84 | 150
+yam_f200  | Yamaha  | F200 LCA          | 200 | 226 | OUT | 24900 | 87 | 1.00 | 0.80,0.82,0.84 | 200
+yam_f300  | Yamaha  | F300 V6           | 300 | 255 | OUT | 33500 | 86 | 1.02 | 0.80,0.82,0.84 | 300
+yam_xf425 | Yamaha  | XF425 XTO         | 425 | 434 | OUT | 52000 | 85 | 1.05 | 0.80,0.82,0.84 | 425
+mer_f40   | Mercury | 40 FourStroke     |  40 |  98 | OUT |  7000 | 84 | 1.02 | 0.06,0.06,0.07 | 40
+mer_f60   | Mercury | 60 FourStroke     |  60 | 110 | OUT |  9300 | 84 | 1.02 | 0.06,0.06,0.07 | 60
+mer_pro115| Mercury | 115 Pro XS        | 115 | 165 | OUT | 15500 | 84 | 1.04 | 0.06,0.06,0.07 | 115
+mer_f150  | Mercury | 150 FourStroke    | 150 | 206 | OUT | 19800 | 84 | 1.02 | 0.06,0.06,0.07 | 150
+mer_pro250| Mercury | 250 Pro XS V8     | 250 | 229 | OUT | 31000 | 83 | 1.06 | 0.06,0.06,0.07 | 250
+mer_v300  | Mercury | 300 Verado V8     | 300 | 288 | OUT | 36500 | 84 | 1.04 | 0.06,0.06,0.07 | 300
+mer_450r  | Mercury | Racing 450R       | 450 | 313 | OUT | 58000 | 72 | 1.25 | 0.06,0.06,0.07 | 450R
+suz_df25  | Suzuki  | DF25A             |  25 |  63 | OUT |  4300 | 86 | 0.93 | 0.92,0.93,0.94 | 25
+suz_df70  | Suzuki  | DF70A             |  70 | 155 | OUT | 10000 | 86 | 0.93 | 0.92,0.93,0.94 | 70
+suz_df140 | Suzuki  | DF140A            | 140 | 186 | OUT | 17900 | 86 | 0.92 | 0.92,0.93,0.94 | 140
+suz_df200 | Suzuki  | DF200A            | 200 | 227 | OUT | 24000 | 86 | 0.92 | 0.92,0.93,0.94 | 200
+suz_df350 | Suzuki  | DF350A            | 350 | 330 | OUT | 41000 | 85 | 0.95 | 0.92,0.93,0.94 | 350
+hon_bf40  | Honda   | BF40              |  40 |  98 | OUT |  6800 | 90 | 0.95 | 0.88,0.88,0.90 | 40
+hon_bf100 | Honda   | BF100             | 100 | 170 | OUT | 13500 | 90 | 0.95 | 0.88,0.88,0.90 | 100
+hon_bf150 | Honda   | BF150             | 150 | 217 | OUT | 19300 | 90 | 0.95 | 0.88,0.88,0.90 | 150
+hon_bf250 | Honda   | BF250             | 250 | 284 | OUT | 30500 | 89 | 0.96 | 0.88,0.88,0.90 | 250
+yan_3ym30 | Yanmar  | 3YM30 diesel      |  29 | 125 | IN  |  8900 | 94 | 0.70 | 0.10,0.10,0.10 | 3YM30
+vet_m456  | Vetus   | M4.56 diesel      |  42 | 171 | IN  | 11500 | 92 | 0.72 | 0.10,0.10,0.10 | M4.56
+vol_d250  | Volvo Penta | D2-50 diesel  |  50 | 196 | IN  | 12800 | 93 | 0.72 | 0.10,0.10,0.10 | D2-50
+yan_4jh57 | Yanmar  | 4JH57 diesel      |  57 | 180 | IN  | 15800 | 94 | 0.70 | 0.10,0.10,0.10 | 4JH57
