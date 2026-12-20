@@ -21,16 +21,18 @@ def V3(a): return Vector(a)
 
 # boundary curves of the port half, each a function of u (0 aft .. 1 fwd) or of v (0 low .. 1 high)
 def keel(u):
-    x = XT + (XB - 0.35 - XT) * u
-    return V3((x, 0.0, -0.30 + 0.62 * ss(0.5, 1.0, u) ** 1.7))
+    x = XT + (XB - 0.62 - XT) * u
+    return V3((x, 0.0, -0.30 + 0.66 * ss(0.5, 1.0, u) ** 1.7))
 def chine(u):
-    x = XT + (XB - 0.32 - XT) * u
-    y = 0.95 * (1 - ss(0.35, 1.0, u) ** 1.8) ** 0.7 + 0.004
+    x = XT + (XB - 0.58 - XT) * u
+    t = max(0.0, (u - 0.38) / 0.62)
+    y = 0.95 * (1 - t ** 1.5) + 0.004
     return V3((x, y, 0.0 + 0.40 * ss(0.5, 1.0, u) ** 1.6))
 def sheer(u):
     x = XT + (XB - XT) * u
-    y = 1.12 * (1 - ss(0.35, 1.0, u) ** 2.0) ** 0.6 + 0.005
-    return V3((x, y, 0.70 + 0.30 * ss(0.3, 1.0, u) ** 1.9))
+    t = max(0.0, (u - 0.35) / 0.65)
+    y = 1.12 * (1 - t ** 1.7) + 0.005
+    return V3((x, y, 0.70 + 0.34 * ss(0.3, 1.0, u) ** 1.7))
 def stem(v, lo, hi):          # straight raked stem from (lo) to (hi)
     return lo.lerp(hi, v)
 def transom(v, lo, hi):
@@ -127,7 +129,7 @@ def block(name, c, h, mt, bev=0.02):
 def gun(x):
     u = (x - XT) / (XB - XT); p = sheer(max(0, min(1, u))); return p.y, p.z
 def chine_at(x):
-    u = (x - XT) / (XB - 0.32 - XT); p = chine(max(0, min(1, u))); return p.y, p.z
+    u = (x - XT) / (XB - 0.58 - XT); p = chine(max(0, min(1, u))); return p.y, p.z
 # deck moulding: gunwale tops and the cockpit liner with a sole, the raised foredeck forward
 SOLE = 0.26; FD = 1.45
 dv, df, dm = [], [], []
@@ -148,13 +150,15 @@ for k in range(41):
     y, z = gun(x)
     fd.append([(x, y * (1 - 2 * j / 12), z + 0.01 + 0.03 * (1 - (1 - 2 * j / 12) ** 2)) for j in range(13)])
 fv, ff = [], []; quads(fv, ff, fd, flip=True)
-quads(fv, ff, [fd[0], [(FD, p[1] * 0.80, SOLE) for p in fd[0]]])
+yF, zF = gun(FD); cyF, czF = chine_at(FD)
+ybF = min(yF - 0.18, cyF + (yF - cyF) * max(0.0, (SOLE - czF) / max(zF - czF, 0.01)) - 0.06)
+quads(fv, ff, [fd[0], [(FD, ybF * p[1] / max(abs(fd[0][0][1]), 1e-3), SOLE) for p in fd[0]]])
 S.obj('foredeck', fv, ff, 'nonskid', C, sharp=40.0)
 # rub strake, bow roller and anchor locker hatch, bow rail
 pts = [(x, gun(x)[0] + 0.022, gun(x)[1] - 0.02) for x in [XT + 0.02 + (XB - 0.04 - XT) * k / 70 for k in range(71)]]
-rod(pts + [(XB + 0.02, 0, gun(XB)[1] - 0.02)] + [(p[0], -p[1], p[2]) for p in reversed(pts)], 0.024, 'rub', 10, name='rubstrake')
+rod(pts + [(XB + 0.01, 0, gun(XB)[1] - 0.01)] + [(p[0], -p[1], p[2]) for p in reversed(pts)], 0.024, 'rub', 10, name='rubstrake')
 block('hatch', (2.15, 0, gun(2.15)[1] + 0.045), (0.28, 0.26, 0.01), 'white', 0.008)
-rod([(XB - 0.08, 0, gun(XB)[1] + 0.03), (XB + 0.15, 0, gun(XB)[1] - 0.01)], 0.03, 'steel', 12, name='bow_roller')
+rod([(XB - 0.30, 0, gun(XB - 0.3)[1] + 0.05), (XB - 0.02, 0, gun(XB)[1] + 0.04)], 0.022, 'steel', 12, name='bow_roller')
 for s in (1, -1):
     rail = [(x, s * (gun(x)[0] - 0.06), gun(x)[1] + 0.35) for x in [1.5 + 1.25 * k / 10 for k in range(11)]]
     rod(rail + [(XB - 0.12, 0, gun(XB - 0.12)[1] + 0.37)], 0.013, 'steel', 10, name='bow_rail')

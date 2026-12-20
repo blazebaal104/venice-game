@@ -27,12 +27,14 @@ CH_END = (XS - 0.34, 0.36)          # foot of the stem (x, z)
 SH_END = (XS, 0.80)                 # head of the stem
 def chine_u(u):
     x = lp(XT, CH_END[0], u)
-    y = 0.62 * (1 - ss(0.42, 1.0, u) ** 1.6) ** 0.75 * (0.89 + 0.11 * ss(0.0, 0.3, u)) + 0.004
+    t = max(0.0, (u - 0.30) / 0.70)
+    y = 0.62 * (1 - t ** 1.5) * (0.89 + 0.11 * ss(0.0, 0.3, u)) + 0.004       # a fine, straight-tapering entry
     z = lp(-0.08, CH_END[1], ss(0.55, 1.0, u) ** 1.5)
     return x, y, z
 def sheer_u(u):
     x = lp(XT, SH_END[0], u)
-    y = 0.775 * (1 - ss(0.40, 1.0, u) ** 1.9) ** 0.62 * (0.92 + 0.08 * ss(0.0, 0.3, u)) + 0.006
+    t = max(0.0, (u - 0.32) / 0.68)
+    y = 0.775 * (1 - t ** 1.6) * (0.92 + 0.08 * ss(0.0, 0.3, u)) + 0.006
     z = 0.50 + 0.03 * (1 - ss(0.0, 0.3, u)) + (SH_END[1] - 0.50) * ss(0.5, 1.0, u) ** 1.9
     return x, y, z
 def _u_of(x, fn):
@@ -170,9 +172,9 @@ def block(name, c, h, mt, bev=0.006, yaw=0.0, pitch=0.0):
     return S.obj(name, v, [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mt, C, sharp=80, bevel=bev)
 
 # stem: a squared post along the raked stem line from the forefoot to above the sheer, a rusty band on it
-zs = [CH_END[1] - 0.02 + (SH_END[1] + 0.06 - CH_END[1] + 0.02) * k / 10 for k in range(11)]
-rod([(stem_x(z) + 0.01, 0, z) for z in zs], 0.032, 'wood_grey', 4, name='stem', flat=0.7)
-rod([(stem_x(z) + 0.04, 0, z) for z in zs[:-1]], 0.009, 'rust', 6, name='stem_band')
+zs = [CH_END[1] - 0.02 + (SH_END[1] + 0.005 - CH_END[1] + 0.02) * k / 10 for k in range(11)]
+rod([(stem_x(z) + 0.004, 0, z) for z in zs], 0.022, 'wood_grey', 4, name='stem', flat=0.7)
+rod([(stem_x(z) + 0.024, 0, z) for z in zs[:-1]], 0.007, 'rust', 6, name='stem_band')
 # the forefoot: the chine line runs into the stem foot, a small skeg under the bottom aft of it
 # gunwale: a wide grey-weathered rail; old fenders hung over on rope
 for side in (1, -1):
