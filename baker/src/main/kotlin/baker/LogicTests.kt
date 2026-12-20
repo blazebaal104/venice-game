@@ -106,7 +106,9 @@ private fun Suite.define() {
                 check(d.black() in 0f..1f) { "fade out of range" }
                 check(steps < fps * 12) { "stuck in ${d.phase}" }
             }
-            check(d.inside() && abs(d.pose[0] - d.IN_DOCK_X) < 0.05f) { "not at the dock: ${d.pose[0]}" }
+            check(d.inside() && hypot(d.pose[0] - d.berthX, d.pose[1] - d.berthY) < 0.05f && abs(d.pose[2]) > 2.6f) { "not in the berth bow to the back: ${d.pose[0]} ${d.pose[1]} ${d.pose[2]}" }
+            // the way in and out stays in the basin's channel (it is 18 m wide, the boats on show 6 m off the middle)
+            check(d.pathIn.toList().chunked(2).all { abs(it[1]) < 6.6f } && d.pathOut.toList().chunked(2).all { abs(it[1]) < 4.2f || it[0] > 13f }) { "the path runs into the boats on show" }
             d.update(1f); check(d.phase == com.blazebaal.venice.core.Dealer.Phase.SHOWROOM) { "left the showroom on its own" }
             d.exit()
             steps = 0

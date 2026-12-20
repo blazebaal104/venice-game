@@ -142,6 +142,21 @@ object BoatModels {
     }
     /** what the transom carries in the game (shown, not sold separately yet) */
     fun engineOf(m: Model): String = if (m.engines > 1) "${m.engines} x ${m.maxHp / m.engines} cv fuoribordo" else "${m.maxHp} cv fuoribordo"
+    /** seconds from rest to [kmh] in the game itself (core/Boat's thrust and drag with this boat's physics, trimmed
+     *  right, flat water): what the showroom shows; -1 if it never gets there */
+    fun gameSecondsTo(m: Model, kmh: Float): Float {
+        val ph = physicsOf(m)
+        val top = 38.9f * ph.topK
+        val dragK = (9.4f * ph.thrustK * 0.8f - 0.06f * top) / (top * top)
+        val target = kmh / 3.6f
+        var v = 0f; var t = 0f; val dt = 1f / 120f
+        while (t < 60f) {
+            if (v >= target) return t
+            val thrust = 9.4f * ph.thrustK * (1.15f - 0.35f * (v / top).coerceIn(0f, 1f))
+            v += (thrust - dragK * v * v - 0.06f * v) * dt; t += dt
+        }
+        return -1f
+    }
     /** game physics for a boat, relative to the starter (all 1 for it): top speed, thrust, turn rate */
     class Physics(val topK: Float, val thrustK: Float, val turnK: Float)
     fun physicsOf(m: Model): Physics {
