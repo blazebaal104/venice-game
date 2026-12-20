@@ -300,6 +300,21 @@ class Ink(ctx: Context) {
                 for (k in 0 until 8) { val a = k * PI / 4; c.drawLine(x + cos(a).toFloat() * 6.5f * u, y + sin(a).toFloat() * 6.5f * u, x + cos(a).toFloat() * 9.6f * u, y + sin(a).toFloat() * 9.6f * u, stroke) }
                 stroke.strokeWidth = sw
             }
+            // a boathouse: pitched roof, a roller shutter with slats, water lines under it (the workshops)
+            "garage" -> {
+                path.reset(); path.moveTo(x - 9.5f * u, y - 1.5f * u); path.lineTo(x, y - 9 * u); path.lineTo(x + 9.5f * u, y - 1.5f * u); c.drawPath(path, stroke)
+                c.drawLine(x - 7.5f * u, y - 3 * u, x - 7.5f * u, y + 5 * u, stroke); c.drawLine(x + 7.5f * u, y - 3 * u, x + 7.5f * u, y + 5 * u, stroke)
+                val sw = stroke.strokeWidth; stroke.strokeWidth = sw * 0.75f
+                for (k in 0..2) { val yy = y - 1.2f * u + k * 2.3f * u; c.drawLine(x - 4.8f * u, yy, x + 4.8f * u, yy, stroke) }
+                stroke.strokeWidth = sw
+                path.reset(); path.moveTo(x - 9 * u, y + 8 * u); path.quadTo(x - 4.5f * u, y + 5.5f * u, x, y + 8 * u); path.quadTo(x + 4.5f * u, y + 10.5f * u, x + 9 * u, y + 8 * u); c.drawPath(path, stroke)
+            }
+            // a price tag with a hole (the boat dealer)
+            "tag" -> {
+                path.reset(); path.moveTo(x - 8 * u, y - 8 * u); path.lineTo(x + 0.5f * u, y - 8 * u); path.lineTo(x + 9 * u, y + 0.5f * u)
+                path.lineTo(x + 0.5f * u, y + 9 * u); path.lineTo(x - 8 * u, y + 0.5f * u); path.close(); c.drawPath(path, stroke)
+                c.drawCircle(x - 3.6f * u, y - 3.6f * u, 1.8f * u, fill)
+            }
             // a star (credits)
             "star" -> {
                 path.reset()

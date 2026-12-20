@@ -1885,7 +1885,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- the boat workshops (core/Workshop, render/WorkshopScene, ui/WorkshopPage) and their doors on the map
     private var wsScene: WorkshopScene? = null
     private val wsOrange = floatArrayOf(1.0f, 0.55f, 0.08f)
-    private var wsCamOn = false; private val wsCam = FloatArray(3); private val wsLook = FloatArray(2)
+    private val wsBlue = floatArrayOf(0.15f, 0.55f, 1.0f)
+    private val wsRing = FloatArray(Workshop.SITES.size)
+    private var wsCamOn = false; private val wsCam = FloatArray(3); private val wsLook3 = FloatArray(3); private val wsVel = FloatArray(6)
+    private val chaseLook = FloatArray(3); private var lastWsCamPhase = Workshop.Phase.OUTSIDE
+    private fun smoother(u: Float) = u * u * u * (u * (u * 6f - 15f) + 10f)
     private var lastWsPhase = Workshop.Phase.OUTSIDE
     private var wearSaveT = 0f
     /** how much of a crash the hull takes (the workshop's armour) */
@@ -1978,7 +1982,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for ((i, st) in Workshop.SITES.withIndex()) {
             if (hypot(camX - st.x, camY - st.y) > 600f) continue
             val dh = 5.4f; val dw = (st.halfW + 0.4f) * 2f
-            val open = Workshop.door[i]
+            // the shutter's motor: slow to start, quicker, slow into the stop
+            val r0 = Workshop.door[i]; val open = r0 * r0 * (3f - 2f * r0)
             val h = dh * (1f - open)
             if (h > 0.05f) {
                 // the curtain hangs from the drum: its bottom edge at dh * open
@@ -2711,6 +2716,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val shake = boat.bump * 0.05f + spS * spS * 0.028f + boat.porpoise * 0.06f + remoteShake * 0.14f
             // swung round to the bow: look at the boat itself; straight above it: a point ahead (never a degenerate view)
             val ahead = max(3f * max(0f, cos(camYawOff)), (1f - armLen / 3f).coerceIn(0f, 1f) * 2.5f)
+            chaseLook[0] = boat.x + cos(boat.heading) * ahead; chaseLook[1] = boat.y + sin(boat.heading) * ahead; chaseLook[2] = 1.2f + boat.z * 0.7f
             view = Mat4.lookAt(camX + sin(time * 40) * shake, camY, camZ + cos(time * 37) * shake, boat.x + cos(boat.heading) * ahead, boat.y + sin(boat.heading) * ahead, 1.2f + boat.z * 0.7f, 0f, 0f, 1f,sceneView)
         }
         if (wreckT >= 0f) {
@@ -2741,29 +2747,58 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camFov = 42f
         } else dealerCamOn = false
         if (Workshop.scripted() && !Workshop.inside()) Workshop.current?.let { st ->
-            // in: a camera on the water to the side of the door watching the boat go in. Out: the camera looking at the
-            // shut door, the door opens and the boat comes out; then it swings round behind (HANDOVER) and lets go
-            val kq = 1f - exp(-dt * 2.2f)
+            // In: a camera on the water beside the door watching the boat go in. Out: looking at the shut door; the door
+            // opens, the boat comes out, and the camera glides round behind it into the usual chase position. All of it on
+            // critically damped springs (position and aim keep their velocity across the phases: no kinks), and in the
+            // handover the springs hand over to the live chase camera with a smootherstep, so the last frame of the
+            // cutscene IS the first frame of play: no jump, no pop.
+            val chaseX = camX; val chaseY = camY; val chaseZ = camZ; val chaseFov = camFov
             val ph = Workshop.phase
-            val qx = if (ph == Workshop.Phase.ENTERING) st.wx(-15f, -11f) else st.wx(-26f, -7f)
-            val qy = if (ph == Workshop.Phase.ENTERING) st.wy(-15f, -11f) else st.wy(-26f, -7f)
-            if (!wsCamOn || (ph == Workshop.Phase.EXITING && Workshop.t < 0.05f)) { wsCamOn = true; if (ph == Workshop.Phase.EXITING) { wsCam[0] = qx; wsCam[1] = qy; wsCam[2] = 3.4f } else { wsCam[0] = camX; wsCam[1] = camY; wsCam[2] = camZ } }
-            wsCam[0] += (qx - wsCam[0]) * kq; wsCam[1] += (qy - wsCam[1]) * kq; wsCam[2] += (3.6f - wsCam[2]) * kq
-            // where it looks: the boat, or the door while it is still shut
-            val lx = if (ph == Workshop.Phase.EXITING && Workshop.t < 1.4f) st.x else boat.x
-            val ly = if (ph == Workshop.Phase.EXITING && Workshop.t < 1.4f) st.y else boat.y
-            if (ph == Workshop.Phase.HANDOVER) {
-                // settle into the usual chase camera computed above
-                val u = (Workshop.t / Workshop.HANDOVER_S).coerceIn(0f, 1f); val e = u * u * (3f - 2f * u)
-                camX = wsCam[0] + (camX - wsCam[0]) * e; camY = wsCam[1] + (camY - wsCam[1]) * e; camZ = wsCam[2] + (camZ - wsCam[2]) * e
-                view = Mat4.lookAt(camX, camY, camZ, boat.x, boat.y + 0.001f, 1.2f, 0f, 0f, 1f, sceneView)
-            } else {
-                wsLook[0] += (lx - wsLook[0]) * kq * 1.6f; wsLook[1] += (ly - wsLook[1]) * kq * 1.6f
-                if (ph == Workshop.Phase.ENTERING && Workshop.t < 0.05f) { wsLook[0] = lx; wsLook[1] = ly }
-                camX = wsCam[0]; camY = wsCam[1]; camZ = wsCam[2]
-                view = Mat4.lookAt(camX, camY, camZ, wsLook[0], wsLook[1] + 0.001f, 1.6f, 0f, 0f, 1f, sceneView)
-                camFov = 44f
+            var qx: Float; var qy: Float; var qz: Float; var lx: Float; var ly: Float; var lz: Float
+            when (ph) {
+                Workshop.Phase.ENTERING -> { qx = st.wx(-15f, -11f); qy = st.wy(-15f, -11f); qz = 3.6f; lx = boat.x; ly = boat.y; lz = 1.4f }
+                else -> {
+                    // EXITING / HANDOVER: from the shot of the door to the chase camera, by how far the drive out has got
+                    val drive = if (ph == Workshop.Phase.HANDOVER) 1f else ((Workshop.t - (Workshop.FADE_S * 0.6f + Workshop.EXIT_DOOR_S)) / Workshop.EXIT_DRIVE_S).coerceIn(0f, 1f)
+                    val wPos = smoother(((drive - 0.3f) / 0.7f).coerceIn(0f, 1f))
+                    val wAim = smoother((drive / 0.35f).coerceIn(0f, 1f))
+                    val ox = st.wx(-24f, -8f); val oy = st.wy(-24f, -8f)
+                    qx = ox + (chaseX - ox) * wPos; qy = oy + (chaseY - oy) * wPos; qz = 3.4f + (chaseZ - 3.4f) * wPos
+                    lx = st.x + (boat.x - st.x) * wAim; ly = st.y + (boat.y - st.y) * wAim; lz = 2.2f + (1.3f - 2.2f) * wAim
+                    lx += (chaseLook[0] - lx) * wPos; ly += (chaseLook[1] - ly) * wPos; lz += (chaseLook[2] - lz) * wPos
+                }
             }
+            val first = !wsCamOn || (ph == Workshop.Phase.EXITING && Workshop.t < 0.05f && lastWsCamPhase != Workshop.Phase.EXITING)
+            if (first) {
+                wsCamOn = true
+                if (ph == Workshop.Phase.EXITING) { wsCam[0] = qx; wsCam[1] = qy; wsCam[2] = qz; wsLook3[0] = lx; wsLook3[1] = ly; wsLook3[2] = lz }
+                else { wsCam[0] = camX; wsCam[1] = camY; wsCam[2] = camZ; wsLook3[0] = chaseLook[0]; wsLook3[1] = chaseLook[1]; wsLook3[2] = chaseLook[2] }
+                wsVel.fill(0f)
+            }
+            lastWsCamPhase = ph
+            val sdt = dt.coerceAtMost(0.05f)
+            fun spring(i: Int, x: Float, target: Float, k: Float): Float {
+                wsVel[i] += ((target - x) * k * k - 2f * k * wsVel[i]) * sdt
+                return x + wsVel[i] * sdt
+            }
+            val kp = if (ph == Workshop.Phase.ENTERING) 1.6f else 2.4f
+            wsCam[0] = spring(0, wsCam[0], qx, kp); wsCam[1] = spring(1, wsCam[1], qy, kp); wsCam[2] = spring(2, wsCam[2], qz, kp)
+            wsLook3[0] = spring(3, wsLook3[0], lx, 3.2f); wsLook3[1] = spring(4, wsLook3[1], ly, 3.2f); wsLook3[2] = spring(5, wsLook3[2], lz, 3.2f)
+            var ex = wsCam[0]; var ey = wsCam[1]; var ez = wsCam[2]
+            var ax = wsLook3[0]; var ay = wsLook3[1]; var az = wsLook3[2]
+            var fov = 44f
+            if (ph == Workshop.Phase.HANDOVER) {
+                val w = smoother((Workshop.t / Workshop.HANDOVER_S).coerceIn(0f, 1f))
+                ex += (chaseX - ex) * w; ey += (chaseY - ey) * w; ez += (chaseZ - ez) * w
+                ax += (chaseLook[0] - ax) * w; ay += (chaseLook[1] - ay) * w; az += (chaseLook[2] - az) * w
+                fov = 44f + (chaseFov - 44f) * w
+            } else if (ph == Workshop.Phase.EXITING) {
+                val drive = ((Workshop.t - (Workshop.FADE_S * 0.6f + Workshop.EXIT_DOOR_S)) / Workshop.EXIT_DRIVE_S).coerceIn(0f, 1f)
+                fov = 44f + (chaseFov - 44f) * smoother(((drive - 0.3f) / 0.7f).coerceIn(0f, 1f))
+            }
+            camX = ex; camY = ey; camZ = ez
+            view = Mat4.lookAt(camX, camY, camZ, ax, ay + 0.001f, az, 0f, 0f, 1f, sceneView)
+            camFov = fov
         } else wsCamOn = false
         val sc = scene!!
         val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
@@ -2868,8 +2903,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         drawTaxiBeacon(vp)
         if (Dealer.phase == Dealer.Phase.OUTSIDE && !taxiMode && hypot(boat.x - Dealer.zoneX, boat.y - Dealer.zoneY) < 900f)
             beacon.draw(vp, camX, camY, camZ, Dealer.markerX, Dealer.markerY, time, dealerTeal, 0.75f)
-        if (Workshop.phase == Workshop.Phase.OUTSIDE && !taxiMode) for ((i, st) in Workshop.SITES.withIndex())
-            if (Workshop.door[i] > 0.8f && hypot(boat.x - st.x, boat.y - st.y) < 400f) beacon.draw(vp, camX, camY, camZ, st.beaconX, st.beaconY, time, wsOrange, 0.8f)
+        // the workshops: a blue ring on the water in front of the door, only once the shutter is all the way up (no ray:
+        // you are already there); it fades in, and out again as the door comes down
+        for ((i, st) in Workshop.SITES.withIndex()) {
+            val want = if (Workshop.phase == Workshop.Phase.OUTSIDE && !taxiMode && Workshop.door[i] >= 0.98f) 1f else 0f
+            wsRing[i] = if (want > wsRing[i]) min(1f, wsRing[i] + dt / 0.6f) else max(0f, wsRing[i] - dt / 0.35f)
+            if (wsRing[i] > 0.01f && hypot(boat.x - st.x, boat.y - st.y) < 400f)
+                beacon.draw(vp, camX, camY, camZ, st.beaconX, st.beaconY, time, wsBlue, 0.85f * wsRing[i], column = false, radius = Workshop.BEACON_R)
+        }
         drawBlast(vp); drawBlast(vp, remoteBlast)
         if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVecInto(windScratch); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
         sc.dropDepth()

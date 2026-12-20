@@ -1301,13 +1301,20 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             }
             lab(l.txt, l.x, l.y, l.size, l.col, l.align, l.face, l.spacing)
         }
-        // the boat workshops: an orange badge with a wrench on the door, the name under it
-        for (st in com.blazebaal.venice.core.Workshop.SITES) {
-            val q = sp(st.beaconX, st.beaconY)
-            if (q.x < -40 * dp || q.x > W + 40 * dp || q.y < -40 * dp || q.y > H + 40 * dp) continue
-            ink.ringBadge(q.x, q.y, 11 * dp, Theme.C_ORANGE, "cog")
-            ink.label(st.name.uppercase(), q.x, q.y + 24 * dp, 9f, Theme.TEXT, Paint.Align.CENTER, Theme.condensedBold, 0.1f)
+        // the boat workshops: an orange boathouse badge at the door, the name under it; the dealer a teal price tag.
+        // (the canvas origin is the screen centre here: the cull is against +-W/2, +-H/2)
+        fun poi(x: Float, y: Float, col: Int, icon: String, name: String) {
+            val q = sp(x, y)
+            if (abs(q.x) > W / 2 + 60 * dp || abs(q.y) > H / 2 + 60 * dp) return
+            ink.ringBadge(q.x, q.y, 13 * dp, col, icon)
+            if (z > 0.18f) {
+                ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK)
+                ink.label(name.uppercase(), q.x, q.y + 27 * dp, 9.5f, Color.WHITE, Paint.Align.CENTER, Theme.condensedBold, 0.1f)
+                ink.text.clearShadowLayer()
+            }
         }
+        for (st in com.blazebaal.venice.core.Workshop.SITES) poi(st.beaconX, st.beaconY, Theme.C_ORANGE, "garage", st.name)
+        poi(com.blazebaal.venice.core.Dealer.markerX, com.blazebaal.venice.core.Dealer.markerY, Color.rgb(20, 170, 160), "tag", "Concessionaria")
         // live vaporetti, decluttered by zoom: cluster badges zoomed out (count, no numbers),
         // small dots mid zoom, numbered chips close in. Boats on top of each other merge.
         val fleetNow = if (Settings.liveVaporetti) com.blazebaal.venice.render.LiveBoats.mapMarkers() else emptyList()

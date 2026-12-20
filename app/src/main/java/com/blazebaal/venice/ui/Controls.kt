@@ -58,6 +58,9 @@ object Controls {
     @Volatile var dealerShift = 0f
     // ---- the workshops (ui/WorkshopPage -> render/WorkshopScene): the orbit is the dealer's (one page at a time); the
     // part of the boat the camera looks at for the category open, and the fitting previewed (null = as it is)
+    /** the workshop menu's stage: its vertical offset (NDC) and its share of the screen width */
+    @Volatile var wsShiftY = 0f
+    @Volatile var wsStageK = 1f
     @Volatile var wsPart = "hull"
     @Volatile var wsPreview: com.blazebaal.venice.core.BoatMods? = null
     /** true while the player is in the title-screen flow (menu, and settings/credits opened from it) */

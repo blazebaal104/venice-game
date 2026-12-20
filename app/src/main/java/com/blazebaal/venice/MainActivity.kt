@@ -41,6 +41,7 @@ class MainActivity : Activity(), GameActions {
         com.blazebaal.venice.jobs.Jobs.load(this)
         run {
             val prefs = getSharedPreferences("venice", MODE_PRIVATE)
+            com.blazebaal.venice.core.BoatGarage.asyncSave = true
             com.blazebaal.venice.core.BoatGarage.load(object : com.blazebaal.venice.core.BoatGarage.Store {
                 override fun get(key: String): String? = prefs.getString(key, null)
                 override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }

@@ -126,7 +126,7 @@ private fun Suite.define() {
     }
     // ---------------------------------------------------------------- the boat workshops (core/Workshop, core/WorkshopCatalog)
     fun loadCatalog() { val dir = File(assets, "workshop"); WorkshopCatalog.load { File(dir, it).readText() } }
-    test("workshops: five yards spread over Venice, each door on the shore with open water in front, building on land, clear of landmarks and ACTV stops") {
+    test("workshops: five yards spread over Venice, each door on the shore with open water in front, the hall carved to water, clear of landmarks and ACTV stops") {
         val ws = Workshop.SITES
         check(ws.size == 5 && ws.map { it.id }.distinct().size == 5) { "five workshops with distinct ids" }
         for (s in ws) {
@@ -135,7 +135,9 @@ private fun Suite.define() {
             check(water * 10 >= wn * 9) { "${s.id}: the water in front of the door is not open ($water of $wn)" }
             var land = 0; var ln = 0
             for (d in 3..20 step 3) for (a in -8..8 step 2) { ln++; if (world.solid(s.wx(d.toFloat(), a.toFloat()), s.wy(d.toFloat(), a.toFloat())) > 0.6f) land++ }
-            check(land * 10 >= ln * 8) { "${s.id}: the building is not on land ($land of $ln)" }
+            // the hall's box is carved out of the city (core/MapFixes.workshops): only water under the building, so
+            // nothing of the quay pokes through it and the boat drives in on water
+            check(land == 0) { "${s.id}: land left inside the hall ($land of $ln)" }
             check(world.solid(s.beaconX, s.beaconY) < 0.05f) { "${s.id}: the beacon is not on water" }
             for (b in s.blocks()) check(b[3] <= 8f) { "${s.id}: block half-length ${b[3]} > 8 m" }
             for (o in ws) if (o !== s) check(hypot(o.x - s.x, o.y - s.y) > 300f) { "${s.id} and ${o.id} are too close: spread them over the city" }

@@ -297,8 +297,21 @@ class HudView(ctx: Context) : View(ctx) {
 
     // ---------------------------------------------------------------- drawing
     private var hudBlurred = false
+    /** the HUD fades back in (throttle, wheel, map) after a cutscene or a page, never pops on in one frame */
+    private var hudHiddenWas = false; private var hudShownAt = 0L
     override fun onDraw(canvas: Canvas) {
-        if (Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()) return
+        val hidden = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
+        if (hidden) { hudHiddenWas = true; return }
+        val now = android.os.SystemClock.uptimeMillis()
+        if (hudHiddenWas) { hudHiddenWas = false; hudShownAt = now }
+        val f = ((now - hudShownAt) / 650f).coerceIn(0f, 1f)
+        if (f >= 1f) { drawHud(canvas); return }
+        val e = f * f * (3f - 2f * f)
+        val layer = canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), (255 * e).toInt())
+        try { drawHud(canvas) } finally { canvas.restoreToCount(layer) }
+        postInvalidateOnAnimation()
+    }
+    private fun drawHud(canvas: Canvas) {
         // a page is open over the game: the HUD is blurred with everything else (dimmed too), not drawn sharp on top
         val overlay = Controls.screen != Screen.NONE
         if (android.os.Build.VERSION.SDK_INT >= 31) {
@@ -466,7 +479,11 @@ class HudView(ctx: Context) : View(ctx) {
         for (st in com.blazebaal.venice.core.Workshop.SITES) {
             val q = MapLayer.toScreen(st.beaconX, st.beaconY, GameState.x, GameState.y, pxPerM, rot)
             if (abs(q.x) > r.width() * 0.5f || abs(q.y) > r.height() * 0.5f) continue
-            ink.ringBadge(q.x, q.y, 7 * s, Theme.C_ORANGE, "cog")
+            ink.ringBadge(q.x, q.y, 7 * s, Theme.C_ORANGE, "garage")
+        }
+        run {
+            val q = MapLayer.toScreen(com.blazebaal.venice.core.Dealer.markerX, com.blazebaal.venice.core.Dealer.markerY, GameState.x, GameState.y, pxPerM, rot)
+            if (abs(q.x) <= r.width() * 0.5f && abs(q.y) <= r.height() * 0.5f) ink.ringBadge(q.x, q.y, 7 * s, android.graphics.Color.rgb(20, 170, 160), "tag")
         }
         // live vaporetti on the minimap, clustered so chips never pile up unreadably
         if (Settings.liveVaporetti) {

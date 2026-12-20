@@ -5,6 +5,7 @@
 #   cowl       a new engine cover
 #   scratch    euros per percent of wear of the paint (scrapes and knocks)
 #   engine     euros per percent of wear of the engine
+#   scratch_base, engine_base   the call-out of the yard for the paint touch-up / the engine work (only when there is wear)
 #   service    the full service: everything above at 90 %, plus this
 hit = 380
 dent = 60
@@ -12,4 +13,6 @@ glass = 280
 cowl = 420
 scratch = 7
 engine = 10
+scratch_base = 45
+engine_base = 90
 service = 180
