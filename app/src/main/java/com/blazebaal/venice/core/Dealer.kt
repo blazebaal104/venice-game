@@ -55,8 +55,46 @@ object Dealer {
     }
 
     // ---- inside: the showroom's own coordinates (tools/blender/boats/venice/dealer_interior.py, layout.txt)
-    const val IN_GATE_X = 28f; const val IN_DOCK_X = 4f
-    const val ARRIVE_S = 3.6f; const val LEAVE_S = 2.8f; const val FADE_S = 0.7f
+    const val ARRIVE_S = 5.2f; const val LEAVE_S = 6.0f; const val FADE_S = 0.7f
+    /** the way your boat comes in through the gate and into its berth, and the way out (a U-turn in the basin and out
+     *  of the gate); x, y pairs, smoothed. The showroom's layout.txt sets them; these are its defaults. */
+    var pathIn = smooth(floatArrayOf(45f, 0f, 32f, 0f, 30.5f, -2.4f, 27.5f, -5.6f, 24f, -6.3f)); private set
+    var pathOut = smooth(floatArrayOf(24f, -6.3f, 19f, -5.6f, 16.4f, -3.4f, 16f, 0f, 17.6f, 3f, 21f, 3.6f, 27f, 2f, 34f, 0f, 45f, 0f)); private set
+    val berthX get() = pathIn[pathIn.size - 2]
+    val berthY get() = pathIn[pathIn.size - 1]
+    fun setPaths(inP: FloatArray, outP: FloatArray) { if (inP.size >= 4) pathIn = smooth(inP); if (outP.size >= 4) pathOut = smooth(outP) }
+    /** Chaikin's corner cutting, three rounds: the turns become curves, the ends stay put */
+    fun smooth(p: FloatArray): FloatArray {
+        var a = p
+        repeat(3) {
+            val n = a.size / 2
+            val o = ArrayList<Float>(); o.add(a[0]); o.add(a[1])
+            for (i in 0 until n - 1) {
+                val x0 = a[i * 2]; val y0 = a[i * 2 + 1]; val x1 = a[i * 2 + 2]; val y1 = a[i * 2 + 3]
+                o.add(0.75f * x0 + 0.25f * x1); o.add(0.75f * y0 + 0.25f * y1); o.add(0.25f * x0 + 0.75f * x1); o.add(0.25f * y0 + 0.75f * y1)
+            }
+            o.add(a[a.size - 2]); o.add(a[a.size - 1])
+            a = o.toFloatArray()
+        }
+        return a
+    }
+    /** the point at [u] (0..1 of the length) along a path, and the direction there */
+    private fun along(p: FloatArray, u: Float, out: FloatArray) {
+        val n = p.size / 2
+        var total = 0f
+        for (i in 0 until n - 1) total += hypot(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1])
+        var want = u.coerceIn(0f, 1f) * total
+        for (i in 0 until n - 1) {
+            val dx = p[i * 2 + 2] - p[i * 2]; val dy = p[i * 2 + 3] - p[i * 2 + 1]; val l = hypot(dx, dy)
+            if (want <= l || i == n - 2) {
+                val f = if (l > 1e-6f) (want / l).coerceIn(0f, 1f) else 0f
+                out[0] = p[i * 2] + dx * f; out[1] = p[i * 2 + 1] + dy * f; out[2] = atan2(dy, dx); out[3] = total
+                return
+            }
+            want -= l
+        }
+    }
+    private val alongTmp = FloatArray(4)
 
     enum class Phase { OUTSIDE, ENTERING, ARRIVING, SHOWROOM, LEAVING }
     var phase = Phase.OUTSIDE; private set
@@ -157,13 +195,15 @@ object Dealer {
         return phase
     }
 
-    /** the boat inside: from the gate to the dock (in) or back (out); bow towards the back wall going in */
+    /** the boat inside: in through the gate to the berth (slowing to a stop), or out of it (pulling away, the U-turn,
+     *  out of the gate), always bow first */
     private fun insidePose(u: Float, arriving: Boolean) {
-        val e = if (arriving) 1f - (1f - u) * (1f - u) else u * u
-        val x = if (arriving) IN_GATE_X + (IN_DOCK_X - IN_GATE_X) * e else IN_DOCK_X + (IN_GATE_X - IN_DOCK_X) * e
-        pose[0] = x; pose[1] = 0f
-        pose[2] = if (arriving) PI.toFloat() else 0f
-        pose[3] = if (arriving) 6f * (1f - u) else 6f * u
+        val e = if (arriving) 1f - (1f - u) * (1f - u) else u * u * (3f - 2f * u) * 0.35f + u * 0.65f * u
+        along(if (arriving) pathIn else pathOut, e, alongTmp)
+        pose[0] = alongTmp[0]; pose[1] = alongTmp[1]; pose[2] = alongTmp[2]
+        val dur = if (arriving) ARRIVE_S else LEAVE_S
+        val de = if (arriving) 2f * (1f - u) else (6f * u * (1f - u) * 0.35f + 2f * u * 0.65f)
+        pose[3] = alongTmp[3] * de / dur
     }
 
     /** the exit asked from the page (or Back) */

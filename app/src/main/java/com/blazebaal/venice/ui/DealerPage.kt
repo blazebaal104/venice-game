@@ -32,15 +32,41 @@ class DealerPage(private val ink: Ink, private val gui: Gui) {
     private val count get() = BoatModels.FOR_SALE.size + 1
 
     fun opened() { t0 = System.nanoTime(); confirm = null; Controls.dealerSel = 1.coerceAtMost(count - 1); resetView() }
-    private fun resetView() { Controls.dealerYaw = 0f; Controls.dealerPitch = 0.28f; Controls.dealerZoom = 1f; Controls.dealerSpin = 0f }
+    private fun resetView() { Controls.dealerYaw = 0f; Controls.dealerPitch = 0.34f; Controls.dealerZoom = 1f; Controls.dealerSpin = 0f }
 
     // ---------------------------------------------------------------- touch: orbit, pinch, double tap
     private var drag = false; private var lastX = 0f; private var lastY = 0f; private var lastT = 0L
     private var pinch0 = 0f; private var zoom0 = 1f; private var lastTap = 0L
+    // the line-up along the bottom scrolls sideways under the finger; the arrows are buttons, not part of the stage
+    private val stripRect = RectF(); private val arrowL = RectF(); private val arrowR = RectF()
+    private var stripDown = false; private var stripDrag = false; private var stripX = 0f; private var stripV = 0f; private var stripT = 0L
+    private fun stripTouch(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if (stripRect.contains(e.x, e.y)) { stripDown = true; stripDrag = false; stripX = e.x; stripV = 0f; stripT = e.eventTime }
+            MotionEvent.ACTION_MOVE -> if (stripDown) {
+                if (!stripDrag && abs(e.x - stripX) > 8 * dp) {
+                    stripDrag = true
+                    // the finger is scrolling, not tapping a card: the widgets forget the press
+                    val cancel = MotionEvent.obtain(e); cancel.action = MotionEvent.ACTION_CANCEL; gui.touch(cancel); cancel.recycle()
+                    stripX = e.x
+                }
+                if (stripDrag) {
+                    val dt = max(8L, e.eventTime - stripT) / 1000f
+                    stripV = stripV * 0.5f + (e.x - stripX) / dt * 0.5f
+                    listScroll += e.x - stripX; stripX = e.x; stripT = e.eventTime
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (stripDown) { stripDown = false; if (stripDrag) { stripDrag = false; return true } }
+        }
+        return false
+    }
     fun touch(e: MotionEvent): Boolean {
         if (confirm != null) return false
+        if (stripTouch(e)) return true
+        if (stripDown) return false
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> if (stage.contains(e.x, e.y)) {
+            MotionEvent.ACTION_DOWN -> if (stage.contains(e.x, e.y) && !arrowL.contains(e.x, e.y) && !arrowR.contains(e.x, e.y)) {
                 drag = true; lastX = e.x; lastY = e.y; lastT = e.eventTime; Controls.dealerDragging = true
                 if (e.eventTime - lastTap < 280) { resetView(); lastTap = 0L } else lastTap = e.eventTime
                 return true
@@ -96,11 +122,12 @@ class DealerPage(private val ink: Ink, private val gui: Gui) {
         }
         val slide = (1f - a) * 60 * dp
         // ---- the card on the right
-        val panelW = min(340 * dp, W * 0.34f)
-        val listH = min(74 * dp, H * 0.2f)
-        val panel = RectF(W - m - panelW + slide, m + 50 * dp, W - m + slide, H - m - listH - 10 * dp)
+        val panelW = min(330 * dp, W * 0.33f)
+        val listH = min(70 * dp, H * 0.19f)
+        // the card takes the whole right-hand column; the line-up runs along the bottom of what is left
+        val panel = RectF(W - m - panelW + slide, m + 48 * dp, W - m + slide, H - m)
         stage.set(0f, m + 46 * dp, panel.left - 8 * dp, H - m - listH - 10 * dp)
-        // the boat sits in the middle of what the card leaves free (NDC shift for the renderer)
+        // the boat sits in the middle of what the card leaves free (NDC shift for the renderer, + up/down nothing)
         Controls.dealerShift = -(panelW + m) / W
         val sel = Controls.dealerSel.coerceIn(0, count - 1)
         val mdl = modelAt(sel)
@@ -114,72 +141,77 @@ class DealerPage(private val ink: Ink, private val gui: Gui) {
         ink.coinPill(W - m, m + 6 * dp, 34 * dp, Jobs.money())
 
         ink.panel(panel, 20 * dp, Theme.EDGE, Color.argb(232, 16, 40, 70), Color.argb(236, 8, 22, 42))
-        val px = panel.left + 18 * dp; val pw = panel.width() - 36 * dp
-        var y = panel.top + 30 * dp
+        // everything in the card scales to the height there is (a short phone screen gets it a little tighter)
+        val u = (panel.height() / (356 * dp)).coerceIn(0.72f, 1.15f)
+        val px = panel.left + 16 * dp; val pw = panel.width() - 32 * dp
+        var y = panel.top + 24 * dp * u
         val owned = BoatGarage.owns(mdl.id)
         val driving = BoatGarage.active == mdl.id
         val kicker = when { sel == 0 -> "LA TUA BARCA"; driving -> "LA STAI GUIDANDO"; owned -> "TUA"; else -> BoatModels.classOf(mdl).uppercase() }
-        ink.label(kicker, px, y, 9.5f, if (owned || sel == 0) Theme.TEAL else Theme.YELLOW, face = Theme.condensedBold, spacing = 0.2f)
-        y += 26 * dp
-        var ns = 22f; while (ns > 13f && ink.width(mdl.name, ns, Theme.black) > pw) ns -= 0.5f
+        ink.label(kicker, px, y, 9f, if (owned || sel == 0) Theme.TEAL else Theme.YELLOW, face = Theme.condensedBold, spacing = 0.2f)
+        y += 25 * dp * u
+        var ns = 21f * min(1f, u + 0.1f); while (ns > 13f && ink.width(mdl.name, ns, Theme.black) > pw) ns -= 0.5f
         ink.label(mdl.name, px, y, ns, Theme.TEXT, face = Theme.black)
-        y += 18 * dp
-        ink.label(BoatModels.classOf(mdl) + "  ·  " + mdl.blurb.substringBefore(':').substringBefore('.').take(40), px, y, 10f, Theme.TEXT_DIM, face = Theme.condensed)
-        y += 20 * dp
-        // the bars
+        y += 17 * dp * u
+        var blurb = mdl.blurb.substringBefore(':').substringBefore('.')
+        while (blurb.length > 8 && ink.width(blurb, 10f, Theme.condensed) > pw) blurb = blurb.dropLast(1)
+        ink.label(blurb, px, y, 10f, Theme.TEXT_DIM, face = Theme.condensed)
+        y += 20 * dp * u
+        // the bars: how it goes in the game (the same physics you'll drive with)
         val top = BoatModels.gameTopKmh(mdl)
-        val t50 = BoatModels.secondsTo(mdl, mdl.maxHp, 50f)
-        val accScore = if (t50 < 0f) 8f else (100f - (t50 - 1f) * 9f).coerceIn(10f, 100f)
+        val t50 = BoatModels.gameSecondsTo(mdl, 50f)
+        val accScore = if (t50 < 0f) 0.05f else (1.05f - t50 / 9f).coerceIn(0.06f, 1f)
         val bars4 = listOf(Triple("VELOCITÀ MAX", "%.0f km/h".format(top), ((top - 60f) / 160f).coerceIn(0.05f, 1f)),
-            Triple("ACCELERAZIONE", if (t50 < 0f) "0–50: —" else "0–50 in %.1f s".format(t50), accScore / 100f),
+            Triple("ACCELERAZIONE", if (t50 < 0f) "lenta" else "0–50 in %.1f s".format(t50), accScore),
             Triple("MANOVRABILITÀ", "${mdl.handling}/100", mdl.handling / 100f),
-            Triple("SCAFO (HP)", "${mdl.durability * 10} HP", mdl.durability / 100f))
+            Triple("SCAFO", "${mdl.durability * 10} HP", mdl.durability / 100f))
         for ((lab, v, f) in bars4) {
-            ink.label(lab, px, y, 9f, Theme.TEXT_DIM, face = Theme.condensedBold, spacing = 0.12f)
+            ink.label(lab, px, y, 8.5f, Theme.TEXT_DIM, face = Theme.condensedBold, spacing = 0.12f)
             ink.label(v, px + pw, y, 10.5f, Theme.TEXT, Paint.Align.RIGHT, Theme.condensedBold)
-            y += 6 * dp
-            val r = RectF(px, y, px + pw, y + 5 * dp)
+            y += 5 * dp * u
+            val r = RectF(px, y, px + pw, y + 4.5f * dp)
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(r, 3 * dp, 3 * dp, ink.fill)
             r.right = px + pw * f * ease(a * 1.2f)
             ink.fill.shader = LinearGradient(r.left, 0f, px + pw, 0f, Theme.ACCENT_DK, Theme.ACCENT, Shader.TileMode.CLAMP)
             c.drawRoundRect(r, 3 * dp, 3 * dp, ink.fill); ink.fill.shader = null
-            y += 20 * dp
+            y += 19 * dp * u
         }
-        // the facts, two columns
+        // the facts, three columns of two
+        y += 2 * dp * u
         val kg = BoatModels.loadedKg(mdl, mdl.maxHp)
-        val rows = listOf("Peso" to "%.0f kg".format(mdl.hullKg), "Dimensioni" to "%.1f × %.1f m".format(mdl.lengthM, mdl.beamM),
-            "Posti" to "${BoatModels.seatsOf(mdl)}", "Pescaggio" to "${mdl.draftCm} cm",
-            "Motore" to BoatModels.engineOf(mdl), "In acqua" to "%.0f kg".format(kg))
-        val colW = pw / 2
+        val rows = listOf("Peso" to "%.0f kg".format(mdl.hullKg), "Misure" to "%.1f×%.1f m".format(mdl.lengthM, mdl.beamM),
+            "Posti" to "${BoatModels.seatsOf(mdl)}", "Motore" to (if (mdl.engines > 1) "${mdl.engines}×${mdl.maxHp / mdl.engines} cv" else "${mdl.maxHp} cv"),
+            "Pescaggio" to "${mdl.draftCm} cm", "In acqua" to "%.0f kg".format(kg))
+        val colW = pw / 3
         for ((i, rw) in rows.withIndex()) {
-            val cx = px + (i % 2) * colW; val cy = y + (i / 2) * 30 * dp
-            ink.label(rw.first.uppercase(), cx, cy, 8.5f, Theme.TEXT_FAINT, face = Theme.condensedBold, spacing = 0.14f)
-            var fs = 12f; while (fs > 9f && ink.width(rw.second, fs) > colW - 6 * dp) fs -= 0.5f
-            ink.label(rw.second, cx, cy + 14 * dp, fs, Theme.TEXT)
+            val cx = px + (i % 3) * colW; val cy = y + (i / 3) * 29 * dp * u
+            ink.label(rw.first.uppercase(), cx, cy, 8f, Theme.TEXT_FAINT, face = Theme.condensedBold, spacing = 0.12f)
+            var fs = 12f; while (fs > 8.5f && ink.width(rw.second, fs) > colW - 4 * dp) fs -= 0.5f
+            ink.label(rw.second, cx, cy + 14 * dp * u, fs, Theme.TEXT)
         }
-        y += 3 * 30 * dp
         // the price and the button, at the bottom of the card
-        val bh = 50 * dp
-        val btn = RectF(px, panel.bottom - 18 * dp - bh, px + pw, panel.bottom - 18 * dp)
-        if (btn.top > y) {
-            ink.label(if (mdl.price == 0) "—" else "€ %,d".format(mdl.price).replace(',', '.'), px, btn.top - 12 * dp, 24f, Theme.YELLOW, face = Theme.black)
-            if (mdl.licenceFree) ink.label("SENZA PATENTE", px + pw, btn.top - 14 * dp, 9f, Theme.TEAL, Paint.Align.RIGHT, Theme.condensedBold, 0.14f)
-        }
+        val bh = 46 * dp * min(1f, u + 0.1f)
+        val btn = RectF(px, panel.bottom - 14 * dp - bh, px + pw, panel.bottom - 14 * dp)
+        ink.label(if (mdl.price == 0) "—" else "€ %,d".format(mdl.price).replace(',', '.'), px, btn.top - 10 * dp, 22f, Theme.YELLOW, face = Theme.black)
+        if (mdl.licenceFree) ink.label("SENZA PATENTE", px + pw, btn.top - 12 * dp, 9f, Theme.TEAL, Paint.Align.RIGHT, Theme.condensedBold, 0.14f)
         val canPay = Jobs.cents >= mdl.price * 100L
         when {
             driving || sel == 0 -> gui.button(btn, "LA STAI GUIDANDO", 0, "star")
             owned -> if (gui.button(btn, "GUIDA QUESTA", 1, "boat")) { BoatGarage.select(mdl.id); Audio.ui(); say("Ora guidi la ${mdl.name}") }
-            !canPay -> if (gui.button(btn, "SOLDI INSUFFICIENTI", 2, "shield", "Ti mancano " + Jobs.money(mdl.price * 100L - Jobs.cents))) { Audio.ui(); say("Fai corse in taxi per guadagnare") }
+            !canPay -> if (gui.button(btn, "SOLDI INSUFFICIENTI", 2, "shield", "Ti mancano € %,d".format((mdl.price * 100L - Jobs.cents + 99) / 100).replace(',', '.'))) { Audio.ui(); say("Fai corse in taxi per guadagnare") }
             else -> if (gui.button(btn, "COMPRA", 1, "jobs", "€ %,d".format(mdl.price).replace(',', '.'))) { Audio.ui(); confirm = mdl }
         }
 
         // ---- the line-up along the bottom: your boat, then the boats for sale
-        val strip = RectF(m, H - m - listH, W - m, H - m)
-        val exitW = 104 * dp
+        val strip = RectF(m, H - m - listH, panel.left - 10 * dp, H - m)
+        val exitW = 92 * dp
         if (gui.button(RectF(strip.left, strip.top, strip.left + exitW, strip.bottom), "ESCI", 0, "back", "EXIT")) { Audio.ui(); back() }
         val lr = RectF(strip.left + exitW + 10 * dp, strip.top, strip.right, strip.bottom)
-        val cw = 132 * dp; val gap = 8 * dp
+        val cw = 124 * dp; val gap = 8 * dp
         val full = count * (cw + gap) - gap
+        stripRect.set(lr)
+        // a flick keeps the line-up gliding a moment
+        if (!stripDrag && abs(stripV) > 20f) { listScroll += stripV / 60f; stripV *= 0.92f } else if (!stripDrag) stripV = 0f
         listScroll = (listScroll + gui.consumeScrollIn(lr)).coerceIn(min(0f, lr.width() - full), 0f)
         val sv = c.save(); c.clipRect(lr)
         for (i in 0 until count) {
@@ -197,6 +229,9 @@ class DealerPage(private val ink: Ink, private val gui: Gui) {
         }
         c.restoreToCount(sv)
         // arrows to page the selection
+        val ar = 24 * dp
+        arrowL.set(stage.left + 30 * dp - ar, stage.centerY() - ar, stage.left + 30 * dp + ar, stage.centerY() + ar)
+        arrowR.set(stage.right - 30 * dp - ar, stage.centerY() - ar, stage.right - 30 * dp + ar, stage.centerY() + ar)
         if (sel > 0 && gui.iconButton(stage.left + 30 * dp, stage.centerY(), 18 * dp, "back")) { Controls.dealerSel = sel - 1; Audio.ui(); follow(lr, cw, gap) }
         if (sel < count - 1 && gui.iconButton(stage.right - 30 * dp, stage.centerY(), 18 * dp, "next")) { Controls.dealerSel = sel + 1; Audio.ui(); follow(lr, cw, gap) }
         // a hint the first seconds

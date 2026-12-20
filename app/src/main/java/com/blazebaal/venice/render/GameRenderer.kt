@@ -1811,6 +1811,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val dealerTeal = floatArrayOf(0.15f, 0.85f, 0.95f)
     private var dealerCamOn = false; private val dealerCam = FloatArray(3)
     private var lastDealerPhase = Dealer.Phase.OUTSIDE
+    private var dealerSkyT = 0f
     private fun dealerTick(dt: Float) {
         val ds = dealerScene ?: DealerScene(ctx).also { dealerScene = it }
         ownTick()
@@ -1845,6 +1846,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         resetState()
         val sc = scene!!
         val ds = dealerScene!!
+        // the sky out of the windows follows the clock (the city's own update doesn't run in here)
+        dealerSkyT -= dt; if (dealerSkyT <= 0f) { dealerSkyT = 2f; DayCycle.update(GameState.hourOverride) }
         sc.bind()
         if (!ds.ready) { ds.prefetch(!Settings.simple); ds.upload() }
         if (!ds.ready) { glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT) }
