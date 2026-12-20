@@ -54,6 +54,40 @@ object Dealer {
         return out
     }
 
+    /** The order the arrows walk the showroom in, as you would on foot from your berth by the gate: the boats on the
+     *  water first - the one in front of you, the next one on, across the basin to the one opposite it and back down
+     *  that side (a U) - then from there up onto the stands on that side, along them to the race boat on its stage at
+     *  the end of the hall and back down the stands on the other side (a bigger U that starts where the first one ends).
+     *  Every step is to a neighbour: the camera never jumps across the hall. Boats not named here come last. */
+    val TOUR = listOf("cofano", "topetta", "topa", "barchino", "adriatic", "selemar", "montauk", "albatro", "shadow", "asmarine", "keylargo")
+    val SHOWROOM: List<BoatModels.Model> by lazy {
+        val byId = BoatModels.FOR_SALE.associateBy { it.id }
+        TOUR.mapNotNull { byId[it] } + BoatModels.FOR_SALE.filter { it.id !in TOUR }
+    }
+    /** the boat at showroom position [i] (0 is yours, at the berth) */
+    fun showroomAt(i: Int): BoatModels.Model? = if (i <= 0) null else SHOWROOM.getOrNull(i - 1)
+
+    // ---- the showroom in the world: it is drawn in the city's own pass, on the city's own water (the same waves, the same
+    // light), out on open lagoon water a little way off Sant'Elena where nothing else stands - the showroom is bigger than
+    // the old boat hall, so it cannot be inside it. Going in, the picture fades at the real gate and opens again at the
+    // showroom's gate, your boat under way; through that gate you see the real lagoon and Venice. Its +x (the gate) faces
+    // San Marco. (Found by scanning the map for 100 x 50 m of open water, no barene, 300 m+ from any ACTV stop.)
+    const val ABS_X = 1950f; const val ABS_Y = -1250f
+    val ABS_ROT = atan2(0f - ABS_Y, 0f - ABS_X)
+    private val AC = cos(ABS_ROT); private val AS = sin(ABS_ROT)
+    /** world from showroom metres */
+    fun absX(sx: Float, sy: Float) = ABS_X + sx * AC - sy * AS
+    fun absY(sx: Float, sy: Float) = ABS_Y + sx * AS + sy * AC
+    /** the boat's pose in the world: outside as it is, inside turned from the showroom's frame */
+    fun worldPose(out: FloatArray): FloatArray {
+        if (!inside()) { out[0] = pose[0]; out[1] = pose[1]; out[2] = pose[2]; out[3] = pose[3]; return out }
+        out[0] = absX(pose[0], pose[1]); out[1] = absY(pose[0], pose[1]); out[2] = pose[2] + ABS_ROT; out[3] = pose[3]; return out
+    }
+    /** the showroom's gate shutter: 0 down .. 1 up. Up as you come in, down behind you once you are past it (eased by
+     *  the renderer: slow, quick, slow); up again for the way out */
+    var gate = 1f; private set
+    const val GATE_X = 36f
+
     // ---- inside: the showroom's own coordinates (tools/blender/boats/venice/dealer_interior.py, layout.txt)
     const val ARRIVE_S = 5.2f; const val LEAVE_S = 6.0f; const val FADE_S = 0.7f
     /** the way your boat comes in through the gate and into its berth, and the way out (a U-turn in the basin and out
@@ -179,10 +213,12 @@ object Dealer {
             }
             Phase.ARRIVING -> {
                 insidePose((t / ARRIVE_S).coerceIn(0f, 1f), true)
+                if (pose[0] < GATE_X - 9f) gate = max(0f, gate - dt / 2.4f) else gate = min(1f, gate + dt / 1.5f)
                 if (t >= ARRIVE_S) { phase = Phase.SHOWROOM; t = 0f; insidePose(1f, true) }
             }
-            Phase.SHOWROOM -> if (wantExit) { wantExit = false; phase = Phase.LEAVING; t = 0f }
+            Phase.SHOWROOM -> { gate = max(0f, gate - dt / 2.4f); if (wantExit) { wantExit = false; phase = Phase.LEAVING; t = 0f } }
             Phase.LEAVING -> {
+                gate = min(1f, gate + dt / 2.4f)
                 if (t < LEAVE_S) insidePose((t / LEAVE_S).coerceIn(0f, 1f), false)
                 else {
                     // back outside: just out of the gate, heading out, under way
@@ -213,7 +249,7 @@ object Dealer {
     fun releasePose(out: FloatArray): FloatArray { out[0] = pose[0]; out[1] = pose[1]; out[2] = pose[2]; out[3] = pose[3]; return out }
 
     /** tests and the wreck/respawn: straight back to the street, nothing half done */
-    fun reset() { phase = Phase.OUTSIDE; t = 0f; armed = true; wantExit = false }
+    fun reset() { phase = Phase.OUTSIDE; t = 0f; armed = true; wantExit = false; gate = 1f }
     /** tests: the zone forgets you left it */
     fun rearm() { armed = true }
 }

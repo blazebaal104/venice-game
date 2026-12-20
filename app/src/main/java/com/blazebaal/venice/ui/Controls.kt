@@ -69,10 +69,10 @@ object Controls {
     @Volatile var menuTaxi = false
     @Volatile var menuBoatTouchT = 0L
     @Volatile var menuBoatDragging = false
-    /** the world stands still under a page; not under the workshop's menu (you are in the hall, in the city: its water, its
+    /** the world stands still under a page; not under the workshop's or the dealer's menu (you are in the hall, in the city: its water, its
      *  traffic and its time go on)
      */
-    val paused get() = screen != Screen.NONE && screen != Screen.WORKSHOP
+    val paused get() = screen != Screen.NONE && screen != Screen.WORKSHOP && screen != Screen.DEALER
 
     fun steer(): Float {
         if (com.blazebaal.venice.Bench.drive && screen == Screen.NONE) return com.blazebaal.venice.Bench.steer

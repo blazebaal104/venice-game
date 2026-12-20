@@ -1819,6 +1819,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var dealerCamOn = false; private val dealerCam = FloatArray(3)
     private var lastDealerPhase = Dealer.Phase.OUTSIDE
     private var dealerSkyT = 0f
+    private val dealerWp = FloatArray(4)
     private fun dealerTick(dt: Float) {
         val ds = dealerScene ?: DealerScene(ctx).also { dealerScene = it }
         ownTick()
@@ -1830,10 +1831,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (Dealer.watch(boat.x, boat.y, boat.heading, boat.surge, can)) { ds.prefetch(!Settings.simple); Audio.event(Audio.EV_DEPART, 0.6f) }
         } else Dealer.update(dt)
         val ph = Dealer.phase
-        if (Dealer.scripted() && !Dealer.inside()) {
-            // outside under the dealer's hand: the boat follows the scripted pose (kinematic)
-            boat.x = Dealer.pose[0]; boat.y = Dealer.pose[1]; boat.heading = Dealer.pose[2]
-            boat.surge = Dealer.pose[3]; boat.sway = 0f; boat.yawRate = 0f
+        if (Dealer.scripted()) {
+            // under the dealer's hand (the autopilot): the real boat follows the scripted pose - at the real gate, then in
+            // the showroom out on the lagoon (Dealer.worldPose), on the city's own water
+            val wp = Dealer.worldPose(dealerWp)
+            boat.x = wp[0]; boat.y = wp[1]; boat.heading = wp[2]
+            boat.surge = wp[3]; boat.sway = 0f; boat.yawRate = 0f
         }
         if (lastDealerPhase != Dealer.Phase.OUTSIDE && ph == Dealer.Phase.OUTSIDE) {
             // out of the gate: the helm is yours again, under way, the camera behind
@@ -1843,7 +1846,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Audio.menu = false
         }
         lastDealerPhase = ph
-        if (Dealer.inside() || Dealer.black() > 0.85f) ds.upload()
+        if (Dealer.scripted()) ds.upload()
         if (Dealer.inside()) { if (Controls.screen != Screen.DEALER) Controls.screen = Screen.DEALER }
         else if (Controls.screen == Screen.DEALER) Controls.screen = Screen.NONE
     }
@@ -2015,8 +2018,21 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for ((i, st) in Workshop.SITES.withIndex()) if (Workshop.door[i] > 0.01f && hypot(camX - st.x, camY - st.y) < 140f) return st
         return null
     }
+    private val dlHall = FloatArray(16)
+    private var lastDt = 0.016f
+    /** the dealer's showroom out on the lagoon, in the city's pass (only while you are in it) */
+    private fun drawDealerHall(vp: FloatArray, reflection: Boolean) {
+        if (!Dealer.inside()) return
+        val ds = dealerScene ?: return
+        if (!ds.ready) return
+        ds.toWorld(dlHall)
+        val dx = camX - Dealer.ABS_X; val dy = camY - Dealer.ABS_Y; val c = cos(Dealer.ABS_ROT); val sn = sin(Dealer.ABS_ROT)
+        try { ds.drawInWorld(vp, dlHall, dx * c + dy * sn, -dx * sn + dy * c, camZ, if (scene?.isHdr == true) 1f else 0.5f, Settings.simple || reflection, Settings.quality, if (reflection) 0f else lastDt) }
+        catch (e: Throwable) { android.util.Log.e("Venice", "dealer hall", e) }
+        generic.use()
+    }
     /** the hall inside the building, in the city's pass: the same light, fog and water round it */
-    private fun drawWorkshopHall() {
+    private fun drawWorkshopHall(vp: FloatArray, reflection: Boolean) {
         val ws = wsScene ?: return
         val st = hallSite() ?: return
         if (!ws.ready || ws.siteId != st.id) return
@@ -2027,7 +2043,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val inThis = Workshop.scripted() && Workshop.current === st
         val bx = if (inThis) st.depthOf(boat.x, boat.y) + Workshop.inDoorX else Workshop.inBerthX
         val bz = if (inThis) Workshop.lift else 0f
-        try { ws.drawInWorld(sceneVP, wsHall, lc[0], lc[1], lc[2], bx, bz, if (scene?.isHdr == true) 1f else 0.5f, Settings.simple, Settings.quality) }
+        try { ws.drawInWorld(vp, wsHall, lc[0], lc[1], lc[2], bx, bz, if (scene?.isHdr == true) 1f else 0.5f, Settings.simple || reflection, Settings.quality) }
         catch (e: Throwable) { android.util.Log.e("Venice", "workshop hall", e) }
         generic.use()
     }
@@ -2452,7 +2468,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val step = (dtSmooth + dtDebt * 0.1f).coerceIn(0.001f, 0.05f)
             dtDebt += rawDt - step; dtDebt = dtDebt.coerceIn(-0.05f, 0.05f); step
         } else rawDt.coerceIn(0.001f, 0.05f)
-        lastNs = now
+        lastNs = now; lastDt = dt
         fpsAcc += rawDt; fpsN++
         if (fpsAcc > 0.5f) {
             GameState.fps = fpsN / fpsAcc; fpsAcc = 0f; fpsN = 0
@@ -2467,12 +2483,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (false) {
             // (the workshops' halls are drawn in the city now: drawWorkshopHall in the world pass)
         }
-        if (Dealer.inside()) {
-            // the boat dealer's showroom: a place of its own, the city neither drawn nor updated meanwhile
-            Audio.menu = true
-            drawDealer(dt)
-            return
-        }
+        // (the dealer's showroom is drawn in the city now: drawDealerHall in the world pass, out on the lagoon)
         if (Controls.screen == Screen.CHARACTER) {
             // the character creator: a photo studio instead of the city (which keeps streaming in behind it)
             streamer.update(boat.x, boat.y, cos(boat.heading), sin(boat.heading), 2)
@@ -2766,6 +2777,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             view = Mat4.lookAt(camX, camY, camZ, lookX + 0.001f, lookY, lookZ, 0f, 0f, 1f,sceneView)
             camFov = if (shot == 0) 46f else 54f
         }
+        if (Dealer.inside()) dealerScene?.let { ds ->
+            // in the showroom: its own camera (render/DealerScene.updateCamera), turned into the world
+            ds.updateCamera(dt)
+            val c = cos(Dealer.ABS_ROT); val sn = sin(Dealer.ABS_ROT)
+            val e = ds.eye; val a = ds.aim
+            camX = Dealer.ABS_X + e[0] * c - e[1] * sn; camY = Dealer.ABS_Y + e[0] * sn + e[1] * c; camZ = e[2]
+            val ax = Dealer.ABS_X + a[0] * c - a[1] * sn; val ay = Dealer.ABS_Y + a[0] * sn + a[1] * c
+            view = Mat4.lookAt(camX, camY, camZ, ax, ay + 0.001f, a[2], 0f, 0f, 1f, sceneView)
+            camFov = ds.fovDeg
+            wsShiftOn = true; wsShiftX = ds.shiftX; wsShiftY = 0f
+        }
         if (Dealer.scripted() && !Dealer.inside()) {
             // the drive in (and out) at the dealer's gate: a camera on the water by the hall watching the boat
             val qx = Dealer.worldX(Dealer.FRONT + 19f, Dealer.GATE_Y - 13f); val qy = Dealer.worldY(Dealer.FRONT + 19f, Dealer.GATE_Y - 13f)
@@ -2776,7 +2798,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             view = Mat4.lookAt(camX, camY, camZ, boat.x, boat.y + 0.001f, 1.4f, 0f, 0f, 1f, sceneView)
             camFov = 42f
         } else dealerCamOn = false
-        wsShiftOn = false
+        if (!Dealer.inside()) wsShiftOn = false
         if (Workshop.scripted() && Workshop.inside()) Workshop.current?.let { st ->
             // in the hall: its own camera (render/WorkshopScene: the arrival, the lift, the menu's shots), in the hall's
             // frame, seeded from wherever the city camera was so the move in is one continuous shot
@@ -3222,7 +3244,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }
         drawWorkshopDoors()
-        if (!reflection) drawWorkshopHall()
+        if (!reflection || !Settings.simple) { drawWorkshopHall(vp, reflection); drawDealerHall(vp, reflection) }
         if (!reflection) Bench.cat(10)
         if (!exploded && taxiMode) drawTaxiMine(reflection)
         else if (!exploded && ownHull?.mesh != null) drawOwn(generic, bm)
