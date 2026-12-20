@@ -498,6 +498,26 @@ private fun Suite.define() {
         "clock stable"
     }
 
+    test("packed city normals preserve UV, position and material bits") {
+        for (stride in listOf(12,16)) {
+            val raw = FloatArray(3*stride) { it.toFloat() }
+            for (i in 0..2) {
+                raw[i*stride+3] = -1f; raw[i*stride+4] = 0f; raw[i*stride+5] = 1f
+            }
+            val packed = CityNormals.compact(java.nio.FloatBuffer.wrap(raw.copyOf()), stride)!!
+            for (i in 0..2) {
+                val p = i*(stride-2)
+                check(packed[p+3].toRawBits() == 0x7f0081)
+                for (j in 0 until stride) if (j !in 3..5)
+                    check(packed[p + (if (j<3) j else j-2)] == raw[i*stride+j])
+            }
+            raw[3] = 2f
+            val fallback = java.nio.FloatBuffer.wrap(raw)
+            check(CityNormals.compact(fallback,stride) === fallback)
+        }
+        "packed and fallback"
+    }
+
     test("adaptive water preserves block edges, winding and coverage") {
         val grid = LagoonGrid(56f,0.5f,0f,8,true)
         check(grid.used < 150528)

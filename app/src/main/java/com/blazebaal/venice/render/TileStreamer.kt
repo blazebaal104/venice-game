@@ -55,6 +55,12 @@ private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer
                     val detOk: Boolean = true,
                     /** only the detail mesh, for a tile already on the GPU */
                     val detOnly: Boolean = false) {
+    class Stream(src: FloatBuffer?, stride: Int) {
+        val data = com.blazebaal.venice.core.CityNormals.compact(src, stride)
+        val packed = data !== src
+    }
+    val streams = arrayOf(Stream(fac,FSTRIDE), Stream(gen,STRIDE), Stream(det,STRIDE),
+        Stream(veg,STRIDE), Stream(lod,FSTRIDE))
     // Pack warm lamp pools into the existing ground lookup on the worker.
     val packedMask = if (detOnly) null else t.hard?.let { hard ->
         val marsh = requireNotNull(t.marsh)
@@ -563,10 +569,13 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         private var cur: Mesh? = null; private var curDone = 0
 
         /** one piece of the current mesh part (2..6): true when that mesh is complete */
-        private fun piece(buf: java.nio.FloatBuffer?, stride: Int, layout: IntArray): Boolean {
+        private fun piece(originalStride: Int, layout: IntArray): Boolean {
+            val stream = b.streams[part-2]
+            val buf = stream.data
+            val stride = if (stream.packed) originalStride-2 else originalStride
             if (buf == null || buf.capacity() < stride) return true
             val total = buf.capacity() / stride * stride
-            val m = cur ?: Mesh(null, total / stride, stride, layout).also { cur = it; curDone = 0 }
+            val m = cur ?: Mesh(null, total / stride, stride, layout, packedNormals = stream.packed).also { cur = it; curDone = 0 }
             val k = minOf(PIECE, total - curDone)
             m.fill(buf, curDone, k); curDone += k
             if (curDone < total) return false
@@ -584,11 +593,11 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
                             else Tex.create(MASK_N, MASK_N, GL_RGBA, it, true, GL_RGBA8)
                     }; part++ }
                     1 -> { if (b.packedMask != null) cls = Tex.create(MASK_N, MASK_N, GL_RED, t.cls!!, false, GL_R8); part++ }
-                    2 -> if (piece(b.fac, FSTRIDE, FLAYOUT)) part++
-                    3 -> if (piece(b.gen, STRIDE, SLAYOUT)) part++
-                    4 -> if (piece(b.det, STRIDE, SLAYOUT)) part++
-                    5 -> if (piece(b.veg, STRIDE, SLAYOUT)) part++
-                    6 -> if (piece(b.lod, FSTRIDE, FLAYOUT)) part++
+                    2 -> if (piece(FSTRIDE, FLAYOUT)) part++
+                    3 -> if (piece(STRIDE, SLAYOUT)) part++
+                    4 -> if (piece(STRIDE, SLAYOUT)) part++
+                    5 -> if (piece(STRIDE, SLAYOUT)) part++
+                    6 -> if (piece(FSTRIDE, FLAYOUT)) part++
                     7 -> { frontage = b.front?.vertices?.takeIf { it.isNotEmpty() }?.let { Mesh(it) }; part++ }
                 }
             } while (part < 8 && System.nanoTime() < deadline)

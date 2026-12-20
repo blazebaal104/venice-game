@@ -430,6 +430,8 @@ class HudView(ctx: Context) : View(ctx) {
         ink.label(Settings.speedLabel(), ctr.x, ctr.y + 25 * s, 9f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.15f)
     }
 
+    private val miniMarks = ArrayList<MapDeclutter.Mark>()
+    private val tileReady: () -> Unit = { postInvalidate() }
     private fun drawMinimap() {
         val r = mapRect(); val rad = 16 * s
         ink.glass(r, rad)
@@ -447,12 +449,12 @@ class HudView(ctx: Context) : View(ctx) {
         c.translate(cx, cy)
         // vector map around the boat: tiles are built in the background, drawn crisp at this zoom
         val halfM = across * 0.75f
-        MapLayer.prefetch(GameState.x - halfM, GameState.y - halfM, GameState.x + halfM, GameState.y + halfM, pxPerM, pin = true) { postInvalidate() }
+        MapLayer.prefetch(GameState.x - halfM, GameState.y - halfM, GameState.x + halfM, GameState.y + halfM, pxPerM, pin = true, done = tileReady)
         MapLayer.draw(ink, GameState.x, GameState.y, pxPerM, rot, halfM)
         // live vaporetti on the minimap, clustered so chips never pile up unreadably
         if (Settings.liveVaporetti) {
             val fleet = com.blazebaal.venice.render.LiveBoats.markers
-            val marks = ArrayList<MapDeclutter.Mark>()
+            val marks = miniMarks; marks.clear()
             for ((i, v) in fleet.withIndex()) {
                 val q = MapLayer.toScreen(v.x, v.y, GameState.x, GameState.y, pxPerM, rot)
                 if (abs(q.x) > r.width() / 2 || abs(q.y) > r.height() / 2) continue

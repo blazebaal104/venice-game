@@ -43,7 +43,7 @@ fun floatBuffer(a: FloatArray): FloatBuffer =
     ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(a); position(0) }
 
 /** Non-indexed triangle mesh with the 12-float layout (pos, normal, uv, attr) unless told otherwise. */
-class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray = intArrayOf(3, 3, 2, 4), src: FloatArray? = null) {
+class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray = intArrayOf(3, 3, 2, 4), src: FloatArray? = null, packedNormals: Boolean = false) {
     val vao: Int; val vbo: Int
     /** from an array: uploaded in pieces through one shared staging buffer (on Android a direct buffer is a block of the
      *  Java heap that can't move: one per mesh, thrown away at once, left that space full of holes until a city tile's
@@ -81,8 +81,13 @@ class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray
         var off = 0
         for ((loc, n) in layout.withIndex()) {
             glEnableVertexAttribArray(loc)
-            glVertexAttribPointer(loc, n, GL_FLOAT, false, stride * 4, off * 4)
-            off += n
+            if (packedNormals && loc == 1) {
+                glVertexAttribPointer(loc, 3, GL_BYTE, true, stride * 4, off * 4)
+                off++
+            } else {
+                glVertexAttribPointer(loc, n, GL_FLOAT, false, stride * 4, off * 4)
+                off += n
+            }
         }
         glBindVertexArray(0)
     }

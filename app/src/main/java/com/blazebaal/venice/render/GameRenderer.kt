@@ -3286,21 +3286,48 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun wireName() = Settings.playerName.ifBlank { "Marinaio" } + (if (Settings.character.isNotEmpty()) com.blazebaal.venice.core.net.Protocol.LOOK_SEP + Settings.character else "")
     /** the other players' characters at their helms: the nearest few, loaded as they come close */
     private val remoteDrivers = HashMap<Int, Driver>()
+    private val driverSlots = IntArray(4)
+    private val driverDistances = FloatArray(4)
+    private val driverTransforms = Array(4) { FloatArray(16) }
     private fun drawRemoteDrivers(vp: FloatArray, dt: Float) {
         val n = net
         if (n == null || !n.online || remotes.isEmpty() || driverBroken) { if (remoteDrivers.isNotEmpty()) { remoteDrivers.values.forEach { it.shutdown() }; remoteDrivers.clear() }; return }
         val looks = n.looks
         // who: within 60 m, in view, at most 4 (each is a few MB and a few thousand triangles)
-        val near = remotes.filter { (id, s) -> s[9] < 0.5f && s[9] > -0.5f && looks[id] != null && hypot(s[0] - camX, s[1] - camY) < 60f }
-            .sortedBy { (_, s) -> hypot(s[0] - camX, s[1] - camY) }.take(4)
-        val keep = near.map { it.first }.toSet()
-        val gone = remoteDrivers.keys.filter { it !in keep }
-        for (id in gone) { remoteDrivers.remove(id)?.shutdown() }
+        var count = 0
+        for (i in remotes.indices) {
+            val (id,s) = remotes[i]
+            if (s[9] >= 0.5f || s[9] <= -0.5f || looks[id] == null) continue
+            val dx = s[0]-camX; val dy = s[1]-camY
+            val dist = dx*dx + dy*dy
+            if (dist >= 3600f) continue
+            var pos = count
+            while (pos > 0 && driverDistances[pos-1] > dist) {
+                if (pos < 4) {
+                    driverSlots[pos] = driverSlots[pos-1]
+                    driverDistances[pos] = driverDistances[pos-1]
+                }
+                pos--
+            }
+            if (pos < 4) {
+                driverSlots[pos] = i; driverDistances[pos] = dist
+                count = min(4,count+1)
+            }
+        }
+        val entries = remoteDrivers.entries.iterator()
+        while (entries.hasNext()) {
+            val entry = entries.next()
+            if ((0 until count).none { remotes[driverSlots[it]].first == entry.key }) {
+                entry.value.shutdown()
+                entries.remove()
+            }
+        }
         val k = lowK()
-        for ((id, s) in near) {
+        for (slot in 0 until count) {
+            val (id,s) = remotes[driverSlots[slot]]
             val d = remoteDrivers.getOrPut(id) { Driver(ctx) }
             d.want(looks[id] ?: "")
-            val f = transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],1f,0f,FloatArray(16))
+            val f = transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],1f,0f,driverTransforms[slot])
             val seen = sphereVisible(s[0], s[1], 1f, 3f)
             d.update(f, 0f, 0f, 0.12f, dt, visible = seen)
             if (d.ready && seen)
@@ -3358,7 +3385,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val (sideZ, whiteZ) = when (base) { "taxi" -> 1.25f to 2.0f; "mototopo" -> 1.4f to 2.6f; "barge" -> 2.4f to 2.9f; "gondola" -> 0.9f to 1.2f; "sandolo", "sciopon" -> 0.55f to 1.1f; else -> 0.8f to 1.4f }
             nav.boat(q[0], q[1], 0f, q[2], npcSizes[i][0], npcSizes[i][1] / 2, sideZ, whiteZ, k)
         }
-        if (k > 0f) for ((_, q) in remotes) if (q[9] < 0.5f && q[9] > -0.5f) nav.hull(remoteMatrix(q), k)
+        if (k > 0f) for ((_, q) in remotes) if (q[9] < 0.5f && q[9] > -0.5f) nav.hull(remoteMatrix(q,remoteModel), k)
         // the vaporetti (masthead lights high up on the wheelhouse)
         if (k > 0f) for (o in Obstacles.boats) if (hypot(o[0] - camX, o[1] - camY) < drawDist) nav.boat(o[0], o[1], 0f, o[2], o[3], o[4], 2.6f, 3.6f, k, true)
         // taxis of ours, ours and the other players': yellow roof light, and from the second fit-out stage warm lamps inside
