@@ -68,6 +68,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var water: Program; private lateinit var sky: Program; private lateinit var depth: Program
     private lateinit var sprayP: Program
     private lateinit var brightP: Program; private lateinit var blurP: Program; private lateinit var compP: Program
+    private lateinit var mobileComposite: Program
     private var groundQuad: Mesh? = null; private var waterNear: WaterMesh? = null; private var waterMid: WaterMesh? = null; private var waterFar: WaterMesh? = null
     private var skyTri: Mesh? = null; private var boatMesh: Mesh? = null
     private val landmarks = ArrayList<Landmark>()
@@ -171,6 +172,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             brightP = Program(Shaders.POST_VS, Shaders.BRIGHT_FS, "bright")
             blurP = Program(Shaders.POST_VS, Shaders.BLUR_FS, "blur")
             compP = Program(Shaders.POST_VS, Shaders.COMPOSITE_FS, "composite")
+            mobileComposite = Program(Shaders.POST_VS, Shaders.MOBILE_FS, "mobile composite")
             dimP = Program(Shaders.POST_VS, Shaders.DIM_FS, "dim")
             copyP = Program(Shaders.POST_VS, Shaders.COPY_FS, "copy")
             smokeP = try { Program(Shaders.SMOKE_VS, Shaders.SMOKE_FS, "smoke") } catch (e: Throwable) { android.util.Log.e("Venice", "smoke off", e); null }
@@ -181,11 +183,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "Carico pietra, intonaco e legno" to { texArr = TexArrays.load(ctx, L.COUNT, if (Settings.texQuality == 0) 1 else 0) },
         "Preparo ombre e acqua" to {
             NoiseTex.upload()
-            cityShadow = ShadowMap(2048); boatShadow = ShadowMap(1024)
+            cityShadow = ShadowMap(1); boatShadow = ShadowMap(1)
+            shadowStamp = 0L
             groundQuad = Mesh(floatArrayOf(0f, 0f, 0f, 256f, 0f, 0f, 256f, 256f, 0f, 0f, 0f, 0f, 256f, 256f, 0f, 0f, 256f, 0f), 3, intArrayOf(3))
             skyTri = Mesh(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f), 2, intArrayOf(2))
             // Fine grid near the camera for ambient chop, coarser rings outside.
-            waterNear = WaterMesh(LagoonGrid(56f, 0.5f, 0f, 8)).also { nearBlocks = it.blocks }
+            waterNear = WaterMesh(LagoonGrid(56f, 0.5f, 0f, 8), LagoonGrid(56f, 0.5f, 0f, 8, coarse = true)).also { nearBlocks = it.blocks }
             waterMid = WaterMesh(LagoonGrid(160f, 2f, 56f, 8)).also { midBlocks = it.blocks }
             waterFar = WaterMesh(LagoonGrid(1000f, 40f, 160f, 1))
             sprayMesh = InstMesh(8, intArrayOf(3, 3, 2), Effects.MAX_P)
@@ -1295,19 +1298,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val CAM_R = 0.75f
     private var camArm = 1f; private var camLift = 0f; private var camTouchT = -100f
 
-    private class WaterMesh(grid: LagoonGrid) {
+    private class WaterMesh(grid: LagoonGrid, low: LagoonGrid? = null) {
+        val coarse = low?.let { g -> SubCells(IntArray(g.first.size) { grid.used + g.first[it] }, g.count, g.box) }
         private val mesh = Mesh(grid.positions, 3, intArrayOf(3))
         private val size = grid.used
         val blocks = SubCells(grid.first, grid.count, grid.box)
         init {
-            val data = java.nio.ByteBuffer.allocateDirect(size * 2).order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
+            val bytes = (size + (low?.used ?: 0)) * 2
+            val data = java.nio.ByteBuffer.allocateDirect(bytes).order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
             data.put(grid.indices, 0, size)
+            if (low != null) data.put(low.indices, 0, low.used)
             data.position(0)
             val id = IntArray(1)
             glGenBuffers(1, id, 0)
             glBindVertexArray(mesh.vao)
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, id[0])
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, size * 2, data, GL_STATIC_DRAW)
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, bytes, data, GL_STATIC_DRAW)
             glBindVertexArray(0)
         }
         fun draw() = drawRange(0, size)
@@ -1326,13 +1332,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         m ?: return
         if (c == null || !Bench.on("wcull")) { m.draw(); return }
         var runFirst = 0; var runCount = 0
+        val low = if ((Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("waterLod")) m.coarse else null
         for (i in c.count.indices) {
-            val n = c.count[i]; if (n == 0) continue
+            if (c.count[i] == 0) continue
             val hx = (c.box[i * 4 + 2] - c.box[i * 4]) * 0.5f + 1f; val hy = (c.box[i * 4 + 3] - c.box[i * 4 + 1]) * 0.5f + 1f
             val x = cx + c.box[i * 4] + hx - 1f; val y = cy + c.box[i * 4 + 1] + hy - 1f
             if (!boxVisible(x - hx, y - hy, -4f, x + hx, y + hy, 4f)) continue
-            if (runCount > 0 && runFirst + runCount == c.first[i]) runCount += n
-            else { if (runCount > 0) m.drawRange(runFirst, runCount); runFirst = c.first[i]; runCount = n }
+            val block = if (low != null && max(abs(x-cx),abs(y-cy)) > 20f &&
+                !WakeWaves.disturbedAt(x,y,hx,hy)) low else c
+            val n = block.count[i]
+            if (runCount > 0 && runFirst + runCount == block.first[i]) runCount += n
+            else { if (runCount > 0) m.drawRange(runFirst, runCount); runFirst = block.first[i]; runCount = n }
         }
         if (runCount > 0) m.drawRange(runFirst, runCount)
     }
@@ -1572,7 +1582,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         scene?.release(); refl?.release(); bloomA?.release(); bloomB?.release()
         scene = Target(w, h, !Settings.simple, true)          // "Semplice": 8-bit colour, half the memory traffic of HDR
         val rs = Settings.reflectionScale(); reflScaleNow = rs
-        refl = Target(max(32, (w * rs).toInt()), max(32, (h * rs).toInt()), true, true); reflValid = false
+        if (!Settings.simple) { reflLow?.release(); reflLow = null }
+        refl = if (Settings.simple) null else Target(max(32, (w * rs).toInt()), max(32, (h * rs).toInt()), true, true)
+        reflValid = false
         bloomA = Target(w / 4, h / 4, true, false); bloomB = Target(w / 4, h / 4, true, false)
         GameState.renderScale = scale
     }
@@ -1589,7 +1601,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (badT > 0.7f && scale > minS + 0.01f) { scale = max(minS, scale - 0.08f); badT = 0f; goodT = 0f; lastDrop = time }
         else if (goodT > 5f && scale < maxS - 0.01f && time - lastDrop > 12f) { scale = min(maxS, scale + 0.05f); goodT = 0f }
         // still late at the lowest resolution: a lower steady frame rate (Thermal.load), not an uneven one
-        if (!Bench.active) com.blazebaal.venice.Thermal.load(dt, frameEma > target * 1.12f, scale <= minS + 0.01f, scale >= maxS - 0.01f)
+        if (!Bench.active && Bench.testTarget == 0) com.blazebaal.venice.Thermal.load(dt, frameEma > target * 1.12f, scale <= minS + 0.01f, scale >= maxS - 0.01f)
     }
 
     private var menuScene: MenuScene? = null; private var menuT = 0f; 
@@ -1633,6 +1645,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glEnable(GL_DEPTH_TEST)
     }
     private var mirrorPitch = 0f; private var mirrorFov = 0f
+    private val mirrorScratch = FloatArray(16)
+    private val cachedMirrorVP = Mat4.identity()
+    private var mirrorTime = 0L
     private var reflCamX = 0f; private var reflCamY = 0f; private var reflCamZ = 0f; private var reflYaw = 0f; private var reflAge = 0; private var reflValid = false
 
     private fun drawMenu(dt: Float) {
@@ -2404,44 +2419,60 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
         Bench.sec(16)
-        streamer.update(camX, camY, cos(yaw), sin(yaw), if (boat.speedKmh() > 60f) 2 else 1)
+        streamer.uploadBudgetNs = minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
+        val lead = (boat.surge / 36f).coerceIn(-1f, 1f)
+        streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)
         Bench.sec(0)
         GameState.tilesLoaded = streamer.tiles.size; GameState.tilesWanted = streamer.wanted
         GameState.loading = streamer.tiles.size < min(4, streamer.wanted)
 
         val bm = boatModel(playerHull)
         Bench.sec(1)
+        // Keep complete comparison samplers bound even in shadow-free modes.
+        val shadowsOn = Settings.shadows && !Settings.simple
+        val hullSize = if (!shadowsOn) 1 else if (Settings.quality <= Settings.BALANCED) 768 else 1024
+        if (boatShadow.size != hullSize) {
+            Bench.drain()
+            if (cityShadow.size != (if (shadowsOn) 2048 else 1)) {
+                cityShadow.release()
+                cityShadow = ShadowMap(if (shadowsOn) 2048 else 1)
+                shadowCx = Float.NaN
+            }
+            boatShadow.release(); boatShadow = ShadowMap(hullSize)
+            shadowStamp = 0L
+        }
         if (Settings.shadows && !Settings.simple && Bench.on("shadow")) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
-        if (!Settings.simple && !exploded && Bench.on("boatshadow")) renderBoatShadow(bm)
+        if (Settings.shadows && !Settings.simple && !exploded && Bench.on("boatshadow")) renderBoatShadow(bm)
 
         Bench.sec(8)
-        // ---- reflection pass: low resolution, nearby city only, no shadows (sky only when reflections are off).
-        // A still or slowly drifting camera reuses it for up to 2 frames: under the ripples nobody can tell, and it
-        // is a whole second pass over the nearby city.
-        val r = refl!!
+        // The mobile mirror uses elapsed time as well as motion. Reproject from the
+        // camera that rendered it, with immediate invalidation on large changes.
+        val r = if (Settings.simple) reflLowTarget() else refl!!
         val camMove = hypot(camX - reflCamX, camY - reflCamY) + abs(camZ - reflCamZ)
         val turn = abs(LiveBoats.wrap(yaw - reflYaw))
+        val reprojection = (Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("mirrorCache")
+        val refreshMirror = MirrorSchedule.due(Settings.simple, Settings.reflectionReuse(), reflAge,
+            now - mirrorTime, camMove, turn)
         // In helm mode the player can tilt in place without moving the boat.
         if (abs(view[10] - mirrorPitch) > 0.012f || abs(camFov - mirrorFov) > 0.5f) reflValid = false
         if (Settings.simple) {
-            // "Semplice": a tiny mirror image of the facades only (cheap shader, no ground, props or boats), every
-            // third frame or when the camera moves - enough to see the houses in the canal
-            val rl = reflLowTarget()
-            if (Bench.on("refl") && (camMove > 0.5f || turn > 0.02f || reflAge >= 2 || !reflValid)) {
+            // Semplice uses the facade-only target, without a second HDR mirror.
+            val rl = r
+            if (Bench.on("refl") && (!reflValid || (if (reprojection) refreshMirror else camMove > 0.5f || turn > 0.02f || reflAge >= 2))) {
                 rl.bind(); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
                 drawFacadeMirror(vp, min(140f, drawDist))
                 drawSky(vp, true)
                 rl.dropDepth()
-                reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; mirrorPitch = view[10]; mirrorFov = camFov; reflAge = 0; reflValid = true
+                vp.copyInto(cachedMirrorVP); mirrorTime = now; reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; mirrorPitch = view[10]; mirrorFov = camFov; reflAge = 0; reflValid = true
             } else reflAge++
         }
-        else if (!reflValid || reflAge >= 2 || ((camMove > 0.35f || turn > 0.012f) && reflAge >= Settings.reflectionReuse())) {
+        else if (!reflValid || (if (reprojection) refreshMirror else reflAge >= 2 || ((camMove > 0.35f || turn > 0.012f) && reflAge >= Settings.reflectionReuse()))) {
             r.bind()
             glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             if (Settings.reflections && Bench.on("refl")) drawOpaque(vp, mirror, -0.05f, min(Settings.reflectionDistance(), drawDist), bm, true)
             drawSky(vp, true)                // after the city: only the sky pixels that are actually visible get shaded
             r.dropDepth()
-            reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; mirrorPitch = view[10]; mirrorFov = camFov; reflAge = 0; reflValid = true
+            vp.copyInto(cachedMirrorVP); mirrorTime = now; reflCamX = camX; reflCamY = camY; reflCamZ = camZ; reflYaw = yaw; mirrorPitch = view[10]; mirrorFov = camFov; reflAge = 0; reflValid = true
         } else reflAge++
 
         // ---- main HDR scene: opaque first, then the sky only where nothing covers it (early depth rejection)
@@ -2503,6 +2534,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             copyP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); copyP.i("uTex", 0); copyP.vec3("uTint", 2f, 2f, 2f)
             skyTri?.draw(); glEnable(GL_DEPTH_TEST); return
         }
+        val compP = if ((Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("mobilePost")) mobileComposite else this.compP
         compP.use()
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
@@ -2526,7 +2558,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     /** the mirrored facades (detailed chunks and far ones) for the simple water's reflection */
     private fun drawFacadeMirror(vp: FloatArray, maxDist: Float) {
-        val pv = Mat4.mul(vp, mirror)
+        val pv = Mat4.mul(vp, mirror, mirrorScratch)
         setPlanes(pv)
         Bench.cat(11); facadeLow.use(); common(facadeLow, vp, mirror, -0.05f, false)
         for (t in streamer.tiles.values) {
@@ -2580,18 +2612,25 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // shader to the nearest ~70 m. The member is swapped (not shadowed) so the helpers called in here use it too
         val keepGeneric = generic
         if (reflection) generic = genericLow
-        try { drawOpaqueIn(vp, mir, clipZ, maxDist, bm, reflection) } finally { generic = keepGeneric }
+        try { drawOpaqueIn(vp, mir, clipZ, maxDist, bm, reflection) }
+        finally { generic = keepGeneric; cover.reset(camX,camY,camZ) }
     }
+    private val cover = WallCover()
     private fun drawOpaqueIn(vp: FloatArray, mir: FloatArray, clipZ: Float, maxDist: Float, bm: FloatArray, reflection: Boolean) {
         // bench: what the light facade shader everywhere would give (bench_skip=faclow)
         val facade = if (!Bench.on("faclow") || reflection) facadeLow else this.facade
-        val pv = Mat4.mul(vp, mir)
+        val pv = if (mir === ident) vp else Mat4.mul(vp, mir, mirrorScratch)
         setPlanes(pv)
         visible.clear()
         for (t in streamer.tiles.values) if (hypot(t.cx - camX, t.cy - camY) < maxDist + 182 && inFrustum(pv, t.ox, t.oy)) visible.add(t)
         // nearest chunks first: their walls fill the depth buffer, so the (expensive) facade shader is not run for
         // walls hidden behind them - the hash map's order drew far chunks first about half the time
         if (Bench.on("sort")) sortVisible()
+        cover.reset(camX,camY,camZ)
+        if (!reflection && Bench.on("facade") && Bench.on("occlusion")) {
+            for (t in visible) if (t.full && t.facade != null && boxDist(t) < 40f)
+                t.facCells?.walls?.let { cover.add(it,t.ox,t.oy) }
+        }
         // ground: full shader on the detailed chunks (unless "Semplice"), the cheap one on the far ones
         Bench.cat(if (reflection) 11 else 1)
         if (!reflection) Bench.sec(9)
@@ -2622,7 +2661,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val m = t.facade ?: continue
             if (split > 0f && (!Bench.on("citycells") || t.facCells == null) && boxDist(t) > split + 8f + BOX_MARGIN) continue
             facade.mat4("uModel", t.model)
-            drawCityCells(m, t.facCells, t, lodMax = if (split > 0f) split + 8f else Float.MAX_VALUE)
+            drawCityCells(m, t.facCells, t, fadeDist = maxDist, lodMax = if (split > 0f) split + 8f else Float.MAX_VALUE)
         }
         if (!reflection) Bench.sec(11)
         if (split > 0f && Bench.on("facade")) {
@@ -2631,7 +2670,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val m = t.facade ?: continue
                 if ((!Bench.on("citycells") || t.facCells == null) && farDist(t) < split - 8f) continue
                 facadeLow.mat4("uModel", t.model)
-                drawCityCells(m, t.facCells, t, lodMin = split - 8f)
+                drawCityCells(m, t.facCells, t, fadeDist = maxDist, lodMin = split - 8f)
             }
         }
         facadeLow.use(); facadeLow.f("uLodSplit", 0f)
@@ -2648,12 +2687,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection) { Bench.cat(4); Bench.sec(2) }
         generic.use(); common(generic, vp, mir, clipZ, !reflection)
         generic.f("uFadeDist", 0f)
-        val genDist = if (reflection) 140f else maxDist
+        val leanMirror = reflection && Settings.quality <= Settings.BALANCED && Bench.on("mirrorDetail")
+        val genDist = if (leanMirror) 75f else if (reflection) 140f else maxDist
         for (t in visible) {
             if (!t.full || hypot(t.cx - camX, t.cy - camY) > genDist + 182 || !Bench.on("generic")) continue
             if (t.generic == null && t.frontage == null) continue
             generic.mat4("uModel", t.model)
-            t.generic?.let { drawCells(it, t.genCells, t, Float.MAX_VALUE) }
+            t.generic?.let { drawCells(it, t.genCells, t, genDist) }
             t.frontage?.draw()
         }
         // close-up detail (balconies, shutters, sills, chimney pots, antennas) and vegetation: their own, shorter
@@ -2664,7 +2704,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             generic.f("uFadeDist", dd)
             for (t in visible) if (t.full && boxDist(t) < dd + BOX_MARGIN) t.detail?.let { d -> generic.mat4("uModel", t.model); drawCells(d, t.detCells, t, dd) }
         }
-        val vd = if (reflection) min(90f, Settings.vegetationDistance) else min(Settings.vegetationDistance, maxDist)
+        val vd = if (leanMirror) min(45f, Settings.vegetationDistance) else if (reflection) min(90f, Settings.vegetationDistance) else min(Settings.vegetationDistance, maxDist)
         generic.f("uFadeDist", vd)
         if (!reflection) Bench.cat(6)
         if (Bench.on("veg")) for (t in visible) if (t.full && boxDist(t) < vd + BOX_MARGIN) t.vegetation?.let { v -> generic.mat4("uModel", t.model); drawCityCells(v, t.vegCells, t, fadeDist = vd) }
@@ -2689,7 +2729,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         // live ACTV vaporetti (plain-colour materials, no atlas)
         run {
-            val vd = if (reflection) 160f else maxDist + 30f
+            val vd = if (leanMirror) 110f else if (reflection) 160f else maxDist + 30f
             if (!reflection) { Bench.cat(8); Bench.sec(12) }
             // dissolve in/out at the draw edge instead of a whole vaporetto appearing out of the haze
             generic.f("uFadeDist", vd)
@@ -2714,8 +2754,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // boats moored along the quays: full detail up close, the light hull further out and in the reflection
         if (!reflection) Bench.cat(9)
         if (Bench.on("moored")) moored?.let { mb ->
-            mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (reflection) 90f else mooredDist(), if (Settings.simple) 22f else 55f, reflection,
-                if (reflection) 90f else min(maxDist, if (Settings.simple) 260f else 430f)) { x, y, r -> sphereVisible(x, y, 1.5f, r) }
+            mb.draw(generic, camX, camY, boat.time, boat.waveAmp, if (leanMirror) 50f else if (reflection) 90f else mooredDist(), if (Settings.simple) 22f else 55f, reflection,
+                if (leanMirror) 50f else if (reflection) 90f else min(maxDist, if (Settings.simple) 260f else 430f)) { x, y, r -> sphereVisible(x, y, 1.5f, r) }
             glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
         }
         if (!reflection) Bench.cat(10)
@@ -2782,7 +2822,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 show = dx * dx + dy * dy + dz * dz >= lodMin * lodMin
             }
             if (show) {
-                show = boxVisible(x0, y0, z0, x1, y1, z1)
+                show = boxVisible(x0, y0, z0, x1, y1, z1) && !cover.hides(x0,y0,z0,x1,y1,z1)
             }
             if (!show) continue
             if (runCount > 0 && runFirst + runCount == c.first[i]) runCount += n
@@ -2882,7 +2922,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Settings.simple) {
             val w = waterSimple
             w.use(); common(w, vp, ident, -1000f, false)
-            bindWakes(w); w.vec3("uCenter", cx, cy, 0f); w.f("uWaveAmp", boat.waveAmp)
+            w.mat4("uMirrorVP", cachedMirrorVP); bindWakes(w); w.vec3("uCenter", cx, cy, 0f); w.f("uWaveAmp", boat.waveAmp)
             glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, waterN); w.i("uWaterN", 10)
             val rl = reflLow
             w.f("uReflOn", if (rl != null && reflValid) 1f else 0f)
@@ -2894,7 +2934,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             return
         }
         water.use(); common(water, vp, ident, -1000f)
-        bindWakes(water)
+        water.mat4("uMirrorVP", cachedMirrorVP); bindWakes(water)
         water.vec3("uCenter", cx, cy, 0f); water.f("uWaveAmp", boat.waveAmp)
         glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, r.tex); water.i("uRefl", 5)
 
@@ -3266,21 +3306,48 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun wireName() = Settings.playerName.ifBlank { "Marinaio" } + (if (Settings.character.isNotEmpty()) com.blazebaal.venice.core.net.Protocol.LOOK_SEP + Settings.character else "")
     /** the other players' characters at their helms: the nearest few, loaded as they come close */
     private val remoteDrivers = HashMap<Int, Driver>()
+    private val driverSlots = IntArray(4)
+    private val driverDistances = FloatArray(4)
+    private val driverTransforms = Array(4) { FloatArray(16) }
     private fun drawRemoteDrivers(vp: FloatArray, dt: Float) {
         val n = net
         if (n == null || !n.online || remotes.isEmpty() || driverBroken) { if (remoteDrivers.isNotEmpty()) { remoteDrivers.values.forEach { it.shutdown() }; remoteDrivers.clear() }; return }
         val looks = n.looks
         // who: within 60 m, in view, at most 4 (each is a few MB and a few thousand triangles)
-        val near = remotes.filter { (id, s) -> s[9] < 0.5f && s[9] > -0.5f && looks[id] != null && hypot(s[0] - camX, s[1] - camY) < 60f }
-            .sortedBy { (_, s) -> hypot(s[0] - camX, s[1] - camY) }.take(4)
-        val keep = near.map { it.first }.toSet()
-        val gone = remoteDrivers.keys.filter { it !in keep }
-        for (id in gone) { remoteDrivers.remove(id)?.shutdown() }
+        var count = 0
+        for (i in remotes.indices) {
+            val (id,s) = remotes[i]
+            if (s[9] >= 0.5f || s[9] <= -0.5f || looks[id] == null) continue
+            val dx = s[0]-camX; val dy = s[1]-camY
+            val dist = dx*dx + dy*dy
+            if (dist >= 3600f) continue
+            var pos = count
+            while (pos > 0 && driverDistances[pos-1] > dist) {
+                if (pos < 4) {
+                    driverSlots[pos] = driverSlots[pos-1]
+                    driverDistances[pos] = driverDistances[pos-1]
+                }
+                pos--
+            }
+            if (pos < 4) {
+                driverSlots[pos] = i; driverDistances[pos] = dist
+                count = min(4,count+1)
+            }
+        }
+        val entries = remoteDrivers.entries.iterator()
+        while (entries.hasNext()) {
+            val entry = entries.next()
+            if ((0 until count).none { remotes[driverSlots[it]].first == entry.key }) {
+                entry.value.shutdown()
+                entries.remove()
+            }
+        }
         val k = lowK()
-        for ((id, s) in near) {
+        for (slot in 0 until count) {
+            val (id,s) = remotes[driverSlots[slot]]
             val d = remoteDrivers.getOrPut(id) { Driver(ctx) }
             d.want(looks[id] ?: "")
-            val f = transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],1f,0f,FloatArray(16))
+            val f = transforms.set(s[0],s[1],s[2],s[3],-s[4],s[5],1f,0f,driverTransforms[slot])
             val seen = sphereVisible(s[0], s[1], 1f, 3f)
             d.update(f, 0f, 0f, 0.12f, dt, visible = seen)
             if (d.ready && seen)
@@ -3338,7 +3405,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val (sideZ, whiteZ) = when (base) { "taxi" -> 1.25f to 2.0f; "mototopo" -> 1.4f to 2.6f; "barge" -> 2.4f to 2.9f; "gondola" -> 0.9f to 1.2f; "sandolo", "sciopon" -> 0.55f to 1.1f; else -> 0.8f to 1.4f }
             nav.boat(q[0], q[1], 0f, q[2], npcSizes[i][0], npcSizes[i][1] / 2, sideZ, whiteZ, k)
         }
-        if (k > 0f) for ((_, q) in remotes) if (q[9] < 0.5f && q[9] > -0.5f) nav.hull(remoteMatrix(q), k)
+        if (k > 0f) for ((_, q) in remotes) if (q[9] < 0.5f && q[9] > -0.5f) nav.hull(remoteMatrix(q,remoteModel), k)
         // the vaporetti (masthead lights high up on the wheelhouse)
         if (k > 0f) for (o in Obstacles.boats) if (hypot(o[0] - camX, o[1] - camY) < drawDist) nav.boat(o[0], o[1], 0f, o[2], o[3], o[4], 2.6f, 3.6f, k, true)
         // taxis of ours, ours and the other players': yellow roof light, and from the second fit-out stage warm lamps inside
@@ -3393,6 +3460,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             lastSplash = boat.splash
         }
         decals.bursts(boat.time)
+        // A 0.4 m spray feature below two internal pixels. Leave hull physics and wake history alone.
+        val sprayRange = (0.2f / lastFovPix).coerceIn(90f,350f)
         for ((id, q) in remotes) if (hypot(q[0] - camX, q[1] - camY) < 350f) {
             if (id in remoteExploded) continue
             val taxi = q[9] < -0.5f
@@ -3400,7 +3469,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val beam = if (taxi) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
             if (hypot(q[0]-camX,q[1]-camY)<125f) decals.boat(200000+id,q[0],q[1],q[3],q[6],
                 prop,2f*beam,Boat.TOP_SPEED,true,boat.time,foamOnly=true,world=world)
-            if (abs(q[6])<0.65f) continue
+            if (abs(q[6])<0.65f || hypot(q[0]-camX,q[1]-camY)>sprayRange || !sphereVisible(q[0],q[1],2f,20f)) continue
             decals.throwUp(200000 + id, q[0], q[1], q[3], if (taxi) 5.1f else Boat.HALF_LEN, if (taxi) TaxiShift.HALF_BEAM else Boat.HALF_BEAM, playerColumn(q[6] * 3.6f, q[7]), playerBow(q[6] * 3.6f, q[7]), camX, camY, boat.time, prop)
         }
         for (i in npcPoses.indices) {
@@ -3412,7 +3481,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val prop = moored?.propDistance(variant,npcIds[i]) ?: continue
             if (dNpc < 78f) decals.boat(npcIds[i],q[0],q[1],q[2],q[4],prop,npcSizes[i][1],top,
                 planing,boat.time,foamOnly=true,world=world)
-            if (planing) {
+            if (planing && dNpc < sprayRange && sphereVisible(q[0], q[1], 2f, 20f)) {
                 // the prop wash: a low column once it is moving (taxis in the canal too), tall flat out; the bow sheets over the hump
                 val f = q[4] / top
                 val col = (0.22f * smoothstep(0.08f, 0.3f, f) + 0.5f * smoothstep(0.6f, 1f, f)) * smoothstep(0.5f, 2f, q[4])
@@ -3520,8 +3589,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     /** The boat's own shadow (on its deck and the water around it), every frame into a small map. */
+    private var shadowStamp = 0L
+    private val lastCaster = FloatArray(16)
     private fun renderBoatShadow(bm: FloatArray) {
         if (boatShadow.tex == 0) return
+        val stamp = System.nanoTime()
+        if (shadowStamp != 0L && stamp-shadowStamp < 50_000_000L && Bench.on("shadowCache")) {
+            var same = true
+            for (i in bm.indices) if (abs(lastCaster[i]-bm[i]) > (if (i>=12) 0.012f else 0.001f)) {
+                same = false; break
+            }
+            if (same) return
+        }
+        shadowStamp = stamp; bm.copyInto(lastCaster)
         val half = 9f; val dist = 40f
         val view = Mat4.lookAt(boat.x + sunDir[0] * dist, boat.y + sunDir[1] * dist, sunDir[2] * dist, boat.x, boat.y, 0f, 0f, 0f, 1f)
         lightVPB = Mat4.mul(Mat4.ortho(-half, half, -half, half, 1f, dist * 2f), view)

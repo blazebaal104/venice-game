@@ -325,7 +325,7 @@ class HudView(ctx: Context) : View(ctx) {
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint()) drawWaypointArrow()
         drawEvents()
-        if (Settings.showFps) ink.label("${GameState.fps.roundToInt()} FPS · ${(GameState.renderScale * 100).roundToInt()}% · ${GameState.tilesLoaded} chunk", margin + 2 * s, margin + 118 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed)
+        if (Settings.showFps) ink.label("${GameState.fps.roundToInt()}/${com.blazebaal.venice.Thermal.fps()} FPS${when { com.blazebaal.venice.Thermal.step > 0 -> " · calore"; com.blazebaal.venice.Bench.testTarget == 0 && com.blazebaal.venice.Thermal.loadStep > 0 -> " · carico"; else -> "" }} · ${(GameState.renderScale * 100).roundToInt()}% · ${GameState.tilesLoaded} chunk", margin + 2 * s, margin + 118 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed)
         if (GameState.loading) drawLoading()
         if (profile) com.blazebaal.venice.Bench.hud(System.nanoTime()-startUi,mapNs)
         ink.dp = base
@@ -430,6 +430,11 @@ class HudView(ctx: Context) : View(ctx) {
         ink.label(Settings.speedLabel(), ctr.x, ctr.y + 25 * s, 9f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.15f)
     }
 
+    private var miniPrefetchAt = 0L
+    private var lastMapX = 0f; private var lastMapY = 0f; private var lastMapZoom = 0f
+    private var lastSatellite = false
+    private val miniMarks = ArrayList<MapDeclutter.Mark>()
+    private val tileReady: () -> Unit = { postInvalidate() }
     private fun drawMinimap() {
         val r = mapRect(); val rad = 16 * s
         ink.glass(r, rad)
@@ -447,12 +452,20 @@ class HudView(ctx: Context) : View(ctx) {
         c.translate(cx, cy)
         // vector map around the boat: tiles are built in the background, drawn crisp at this zoom
         val halfM = across * 0.75f
-        MapLayer.prefetch(GameState.x - halfM, GameState.y - halfM, GameState.x + halfM, GameState.y + halfM, pxPerM, pin = true) { postInvalidate() }
+        // Raster tiles are already cached. Keep drawing traffic at HUD frequency while
+        // avoiding repeated identical requests and re-checking missing tiles periodically.
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now >= miniPrefetchAt || abs(GameState.x-lastMapX)>2f || abs(GameState.y-lastMapY)>2f ||
+            abs(pxPerM-lastMapZoom)>0.02f*pxPerM || lastSatellite != Settings.mapSatellite) {
+            lastMapX = GameState.x; lastMapY = GameState.y; lastMapZoom = pxPerM
+            lastSatellite = Settings.mapSatellite; miniPrefetchAt = now + 200L
+            MapLayer.prefetch(lastMapX-halfM,lastMapY-halfM,lastMapX+halfM,lastMapY+halfM,pxPerM,pin=true,done=tileReady)
+        }
         MapLayer.draw(ink, GameState.x, GameState.y, pxPerM, rot, halfM)
         // live vaporetti on the minimap, clustered so chips never pile up unreadably
         if (Settings.liveVaporetti) {
             val fleet = com.blazebaal.venice.render.LiveBoats.markers
-            val marks = ArrayList<MapDeclutter.Mark>()
+            val marks = miniMarks; marks.clear()
             for ((i, v) in fleet.withIndex()) {
                 val q = MapLayer.toScreen(v.x, v.y, GameState.x, GameState.y, pxPerM, rot)
                 if (abs(q.x) > r.width() / 2 || abs(q.y) > r.height() / 2) continue

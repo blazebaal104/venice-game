@@ -463,10 +463,27 @@ object WakeWaves {
         return fine*(1f-t)+FarWake.sample(px,py)*t
     }
 
+    // Eight-cell bins, populated while packing the existing texture. No additional solver pass.
+    private const val BINS = N / 8
+    private val disturbed = BooleanArray(BINS * BINS)
+    fun disturbedAt(x: Float, y: Float, hx: Float, hy: Float): Boolean {
+        if (!enabled || !ox.isFinite()) return false
+        val bin = CELL * 8
+        val i0 = max(0, floor((x-hx-ox)/bin).toInt())
+        val i1 = min(BINS-1, floor((x+hx-ox)/bin).toInt())
+        val j0 = max(0, floor((y-hy-oy)/bin).toInt())
+        val j1 = min(BINS-1, floor((y+hy-oy)/bin).toInt())
+        for (j in j0..j1) for (i in i0..i1) if (disturbed[j*BINS+i]) return true
+        return false
+    }
+
     fun pack(out: java.nio.ByteBuffer) {
         out.clear()
+        disturbed.fill(false)
         for (i in h.indices) {
-            out.put((128.5f + surface(i)*192f).toInt().toByte())
+            val height = surface(i)
+            if (abs(height) > 0.008f || wash[i] > 0.05f) disturbed[i/(N*8)*BINS + i%N/8] = true
+            out.put((128.5f + height*192f).toInt().toByte())
             out.put((wash[i]*255f).toInt().toByte())
         }
         out.flip()

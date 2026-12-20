@@ -498,6 +498,86 @@ private fun Suite.define() {
         "clock stable"
     }
 
+    test("mobile mirror cadence respects slow and high refresh displays") {
+        for (fps in listOf(30,60,90,120)) for (speed in listOf(0f,5f,25f,40f)) {
+            for (reuse in 0..2) {
+                val simple = reuse == 0
+                var old = 0; var fresh = 0
+                var before = 0; var after = 0
+                for (i in 1..fps*10) {
+                    val n = i-old
+                    if (n>=3 || (n>reuse && n*speed/fps > (if (simple) 0.5f else 0.35f))) {
+                        old = i; before++
+                    }
+                    val age = i-fresh
+                    if (MirrorSchedule.due(simple,reuse,age-1,age*1_000_000_000L/fps,age*speed/fps,0f)) {
+                        fresh = i; after++
+                    }
+                }
+                check(after in 1..before) { "mirror $fps Hz, $speed m/s reuse $reuse: $before -> $after" }
+                if (fps==120 && !simple) check(after<=300)
+            }
+        }
+        check(MirrorSchedule.due(false,1,0,1L,0f,0.2f))
+        "48 cadence runs and turn invalidation"
+    }
+
+    test("a wall must cover the whole object before culling") {
+        val c = WallCover()
+        c.reset(0f,0f,3f)
+        c.add(floatArrayOf(5f,-5f,5f,5f,0f,9f),0f,0f)
+        check(c.hides(10f,-1f,0f,15f,1f,8f))
+        check(!c.hides(3f,-1f,0f,15f,1f,8f))
+        check(!c.hides(10f,-1f,0f,15f,1f,18f))
+        check(!c.hides(10f,-1f,0f,15f,12f,8f))
+        check(!c.hides(-15f,-1f,0f,-10f,1f,8f))
+        "front, roof, edge and opposite side retained"
+    }
+
+    test("packed city normals preserve UV, position and material bits") {
+        for (stride in listOf(12,16)) {
+            val raw = FloatArray(3*stride) { it.toFloat() }
+            for (i in 0..2) {
+                raw[i*stride+3] = -1f; raw[i*stride+4] = 0f; raw[i*stride+5] = 1f
+            }
+            val packed = CityNormals.compact(java.nio.FloatBuffer.wrap(raw.copyOf()), stride)!!
+            for (i in 0..2) {
+                val p = i*(stride-2)
+                check(packed[p+3].toRawBits() == 0x7f0081)
+                for (j in 0 until stride) if (j !in 3..5)
+                    check(packed[p + (if (j<3) j else j-2)] == raw[i*stride+j])
+            }
+            raw[3] = 2f
+            val fallback = java.nio.FloatBuffer.wrap(raw)
+            check(CityNormals.compact(fallback,stride) === fallback)
+        }
+        "packed and fallback"
+    }
+
+    test("adaptive water preserves block edges, winding and coverage") {
+        val grid = LagoonGrid(56f,0.5f,0f,8,true)
+        check(grid.used < 150528)
+        for (b in grid.first.indices) {
+            val x = b%8*28; val y = b/8*28
+            val vertices = HashSet<Int>()
+            var area2 = 0
+            for (p in grid.first[b] until grid.first[b]+grid.count[b] step 3) {
+                val a = grid.indices[p].toInt() and 65535
+                val u = grid.indices[p+1].toInt() and 65535
+                val v = grid.indices[p+2].toInt() and 65535
+                vertices.add(a); vertices.add(u); vertices.add(v)
+                val cross = (u%225-a%225)*(v/225-a/225)-(v%225-a%225)*(u/225-a/225)
+                check(cross > 0)
+                area2 += cross
+            }
+            check(area2 == 2*28*28)
+            for (j in 0..28) for (k in listOf(0,28)) {
+                check((y+j)*225+x+k in vertices && (y+k)*225+x+j in vertices)
+            }
+        }
+        "${grid.used/3} triangles"
+    }
+
     test("water rings retain every quad, winding and visible block range") {
         fun verify(half: Float, step: Float, hole: Float, blocks: Int) {
             val grid = LagoonGrid(half, step, hole, blocks)

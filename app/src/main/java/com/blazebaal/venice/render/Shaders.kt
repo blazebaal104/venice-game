@@ -1347,6 +1347,7 @@ uniform mat4 uVP; uniform vec3 uCenter; uniform float uTime; uniform float uWave
 
 uniform vec4 uBoat; uniform vec2 uHull;          // the player's hull: x, y, heading, speed ; half length, half beam
 out vec3 vW; out float vFade;
+uniform mat4 uMirrorVP; out highp vec3 vMirrorClip;
 $FIELD
 ${Waves.glsl()}
 void main() {
@@ -1354,7 +1355,7 @@ void main() {
     float edge = max(abs(aPos.x), abs(aPos.y)) / uGridHalf;
     vFade = 1.0 - smoothstep(0.7, 1.0, edge);
     w.z = waveH(w.xy, uTime, uWaveAmp) * vFade + displace(w.xy);
-    vW = w; gl_Position = uVP * vec4(w, 1.0);
+    vW = w; vMirrorClip = (uMirrorVP * vec4(vW, 1.0)).xyw; gl_Position = uVP * vec4(w, 1.0);
 }
 """
     val WATER_FS = """#version 300 es
@@ -1372,7 +1373,9 @@ uniform sampler2D uWaterN;                       // tileable ripple slopes (rg),
 uniform vec4 uBoat; uniform vec2 uHull;          // x, y, heading, speed ; half length, half beam
 out vec4 o;
 vec2 ripple(vec2 uv) { return texture(uWaterN, uv).rg * 2.0 - 1.0; }
+in highp vec3 vMirrorClip;
 void main() {
+    highp vec2 mirrorUV = 0.5 + 0.5 * vMirrorClip.xy / max(vMirrorClip.z,0.001);
     vec2 p = vW.xy;
     float wakeSlope = length(vField.xy);
     float face = smoothstep(0.04,0.26,wakeSlope);
@@ -1398,7 +1401,7 @@ void main() {
     float wx5 = clamp(1.0 - nv, 0.0, 1.0); float fres = 0.02 + 0.98 * wx5 * wx5 * wx5 * wx5 * wx5;
     vec2 roff = clamp(n.xy * 0.125 * wakeE, -0.03, 0.03)
               * (1.0 - smoothstep(60.0, 200.0, length(uCam - vW)));
-    vec2 suv = gl_FragCoord.xy / uScreen + n.xy * 0.035 + roff;
+    vec2 suv = mirrorUV + n.xy * 0.035 + roff;
     vec3 refl = texture(uRefl, suv).rgb;
     float sh = sunShadow(vW, vec3(0, 0, 1));
     vec3 deep = vec3(0.008, 0.026, 0.021);
@@ -2154,11 +2157,12 @@ void main() {
 layout(location=0) in vec3 aPos;
 uniform mat4 uVP; uniform vec3 uCenter;
 out vec3 vW;
+uniform mat4 uMirrorVP; out highp vec3 vMirrorClip;
 $FIELD
 void main() {
     vec2 p = aPos.xy + uCenter.xy;
     vW = vec3(p,displace(p));
-    gl_Position = uVP * vec4(vW,1.0);
+    vMirrorClip = (uMirrorVP * vec4(vW, 1.0)).xyw; gl_Position = uVP * vec4(vW,1.0);
 }
 """
     val WATER_FLAT_FS = """#version 300 es
@@ -2171,7 +2175,9 @@ in mediump float vWakeCrown;
 uniform mediump sampler2D uWaterN; uniform float uWaveAmp;
 uniform mediump sampler2D uRefl; uniform highp vec2 uScreen; uniform float uReflOn;
 out vec4 o;
+in highp vec3 vMirrorClip;
 void main() {
+    highp vec2 mirrorUV = 0.5 + 0.5 * vMirrorClip.xy / max(vMirrorClip.z,0.001);
     highp vec2 p = vW.xy;
     // "Semplice": no wave field to compute, but the waves are visible: two layers of the baked ripple map drifting
     // across each other at different scales and speeds, read as a normal (shading, the sky and the sun glint follow
@@ -2196,7 +2202,7 @@ void main() {
         // the mirror image pulled into vertical streaks, as lights on a canal look at night (the ripples move it up
         // and down a lot, sideways a little): one even sheet of reflection over all the water, not blots of it where
         // a big sideways shift happened to land on a lit window
-        vec2 uv = gl_FragCoord.xy / uScreen + vec2(r.x * 0.010, r.y * 0.022) + n.xy * 0.035;
+        vec2 uv = mirrorUV + vec2(r.x * 0.010, r.y * 0.022) + n.xy * 0.035;
         float st = 0.006 + 0.010 * fx;
         vec3 m = texture(uRefl, uv).rgb * 0.4 + texture(uRefl, uv + vec2(0.0, st)).rgb * 0.3 + texture(uRefl, uv - vec2(0.0, st)).rgb * 0.3;
         refl = mix(sky, m, 0.85);
@@ -2347,6 +2353,52 @@ void main() {
     o = vec4(c, 1.0);
 }
 """
+    const val MOBILE_FS = """#version 300 es
+precision highp float;
+in vec2 vUv; uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec2 uTexel; uniform float uExposure;
+uniform float uSharpen; uniform float uBloomK; uniform float uWasted; uniform float uBlack;
+out vec4 o;
+vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
+float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+// a sample that isn't a sane number (NaN / inf in a channel: the coloured specks on Mali GPUs) - by comparison,
+// because those compilers may drop isnan(); flagged by a negative red so it can be repaired from its neighbours
+vec3 tap(vec2 uv) {
+    vec3 c = texture(uScene, uv).rgb;
+    bool good = c.r >= 0.0 && c.r <= 60000.0 && c.g >= 0.0 && c.g <= 60000.0 && c.b >= 0.0 && c.b <= 60000.0;
+    return good ? min(c, vec3(64.0)) : vec3(-1.0);
+}
+void main() {
+    vec3 c = tap(vUv);
+    vec3 a = tap(vUv + uTexel * vec2(0.0, -1.0));
+    vec3 b = tap(vUv + uTexel * vec2(-0.8660254, 0.5));
+    vec3 d = tap(vUv + uTexel * vec2(0.8660254, 0.5));
+    vec3 ok = step(vec3(0.0), vec3(a.r,b.r,d.r));
+    vec3 avg = (a*ok.x + b*ok.y + d*ok.z) / max(1.0, dot(ok,vec3(1.0)));
+    if (c.r < 0.0) c = avg;
+    float contrast = abs(luma(c-avg)) / (1.0 + luma(c+avg));
+    // Blend hard edges, sharpen low-contrast detail in the same four samples.
+    float weight = mix(uSharpen, -0.18, smoothstep(0.045,0.19,contrast));
+    vec3 col = max(vec3(0.0), c + weight*(c-avg));
+    // a branch, not a multiply: with bloom off the bloom buffer may hold garbage, and NaN * 0 is still NaN
+    if (uBloomK > 0.0) { vec3 bl = texture(uBloom, vUv).rgb; if (bl.r >= 0.0 && bl.r <= 64.0 && bl.g >= 0.0 && bl.g <= 64.0 && bl.b >= 0.0 && bl.b <= 64.0) col += bl * 0.35 * uBloomK; }
+    if (!(col.r >= 0.0 && col.r <= 64.0 && col.g >= 0.0 && col.g <= 64.0 && col.b >= 0.0 && col.b <= 64.0)) col = avg;
+    col = clamp(col, vec3(0.0), vec3(64.0));
+    col = aces(col * uExposure);
+    col = mix(vec3(luma(col)), col, 1.08);
+    col *= vec3(1.02, 1.0, 0.97);
+    vec2 vc = vUv - 0.5;
+    col *= 1.0 - dot(vc, vc) * 0.35;
+    // WASTED: everything drained to a hard red (and the edges darker), then down to black
+    if (uWasted > 0.0) {
+        float l = luma(col);
+        vec3 red = vec3(min(1.0, l * 1.35 + 0.05), l * 0.22, l * 0.2);
+        col = mix(col, red, 0.9 * uWasted) * (1.0 - dot(vc, vc) * 0.6 * uWasted);
+    }
+    col *= 1.0 - uBlack;
+    o = vec4(pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2)), 1.0);
+}
+"""
+
     const val COMPOSITE_FS = """#version 300 es
 precision highp float;
 in vec2 vUv; uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec2 uTexel; uniform float uExposure;

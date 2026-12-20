@@ -55,6 +55,12 @@ private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer
                     val detOk: Boolean = true,
                     /** only the detail mesh, for a tile already on the GPU */
                     val detOnly: Boolean = false) {
+    class Stream(src: FloatBuffer?, stride: Int) {
+        val data = com.blazebaal.venice.core.CityNormals.compact(src, stride)
+        val packed = data !== src
+    }
+    val streams = arrayOf(Stream(fac,FSTRIDE), Stream(gen,STRIDE), Stream(det,STRIDE),
+        Stream(veg,STRIDE), Stream(lod,FSTRIDE))
     // Pack warm lamp pools into the existing ground lookup on the worker.
     val packedMask = if (detOnly) null else t.hard?.let { hard ->
         val marsh = requireNotNull(t.marsh)
@@ -74,7 +80,7 @@ private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer
  *  first[i] + count[i], and box[i * 6 ..] its exact bounds (min x, y, z, max x, y, z, chunk-local) - the bounds
  *  of the triangles themselves, so a triangle hanging over the cell edge is still inside them. Lets the renderer
  *  draw only the parts of a chunk that are within the detail fade distance and inside the view. */
-class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
+class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray, val walls: FloatArray? = null) {
     companion object {
         const val N = 4
         const val SIZE = TILE_SIZE / N.toFloat()
@@ -84,6 +90,7 @@ class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
         fun split(src0: FloatBuffer?, stride: Int = STRIDE): Pair<FloatBuffer, SubCells>? {
             if (src0 == null) return null
             val src = if (!src0.isReadOnly) src0 else FloatBuffer.wrap(FloatArray(src0.capacity())).also { src0.position(0); it.put(src0); it.position(0); src0.position(0) }
+            val walls = if (stride == FSTRIDE) WallCover.extract(src,stride) else null
             val tf = stride * 3
             val tris = src.capacity() / tf
             if (tris == 0) return null
@@ -125,7 +132,7 @@ class SubCells(val first: IntArray, val count: IntArray, val box: FloatArray) {
                 }
             }
             src.position(0)
-            return Pair(src, SubCells(first, count, box))
+            return Pair(src, SubCells(first, count, box, walls))
         }
     }
 }
@@ -549,8 +556,8 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
      *  Yield between GL calls if the current frame has spent its streaming budget. */
     private class Upload(val b: Built) {
         companion object {
-            /** floats per upload piece (1 MB): the frame's 1.5 ms streaming budget is checked between pieces */
-            const val PIECE = 1 shl 18
+            /** floats per upload piece (256 KiB): the frame's adaptive streaming budget is checked between pieces */
+            const val PIECE = 1 shl 16
             val FLAYOUT = intArrayOf(3, 3, 2, 4, 4); val SLAYOUT = intArrayOf(3, 3, 2, 4)
         }
         private var part = 0
@@ -563,10 +570,13 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         private var cur: Mesh? = null; private var curDone = 0
 
         /** one piece of the current mesh part (2..6): true when that mesh is complete */
-        private fun piece(buf: java.nio.FloatBuffer?, stride: Int, layout: IntArray): Boolean {
+        private fun piece(originalStride: Int, layout: IntArray): Boolean {
+            val stream = b.streams[part-2]
+            val buf = stream.data
+            val stride = if (stream.packed) originalStride-2 else originalStride
             if (buf == null || buf.capacity() < stride) return true
             val total = buf.capacity() / stride * stride
-            val m = cur ?: Mesh(null, total / stride, stride, layout).also { cur = it; curDone = 0 }
+            val m = cur ?: Mesh(null, total / stride, stride, layout, packedNormals = stream.packed).also { cur = it; curDone = 0 }
             val k = minOf(PIECE, total - curDone)
             m.fill(buf, curDone, k); curDone += k
             if (curDone < total) return false
@@ -584,11 +594,11 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
                             else Tex.create(MASK_N, MASK_N, GL_RGBA, it, true, GL_RGBA8)
                     }; part++ }
                     1 -> { if (b.packedMask != null) cls = Tex.create(MASK_N, MASK_N, GL_RED, t.cls!!, false, GL_R8); part++ }
-                    2 -> if (piece(b.fac, FSTRIDE, FLAYOUT)) part++
-                    3 -> if (piece(b.gen, STRIDE, SLAYOUT)) part++
-                    4 -> if (piece(b.det, STRIDE, SLAYOUT)) part++
-                    5 -> if (piece(b.veg, STRIDE, SLAYOUT)) part++
-                    6 -> if (piece(b.lod, FSTRIDE, FLAYOUT)) part++
+                    2 -> if (piece(FSTRIDE, FLAYOUT)) part++
+                    3 -> if (piece(STRIDE, SLAYOUT)) part++
+                    4 -> if (piece(STRIDE, SLAYOUT)) part++
+                    5 -> if (piece(STRIDE, SLAYOUT)) part++
+                    6 -> if (piece(FSTRIDE, FLAYOUT)) part++
                     7 -> { frontage = b.front?.vertices?.takeIf { it.isNotEmpty() }?.let { Mesh(it) }; part++ }
                 }
             } while (part < 8 && System.nanoTime() < deadline)
@@ -606,10 +616,11 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     }
 
     private var uploading: Upload? = null
+    var uploadBudgetNs = 1_500_000L
     private fun uploads(maxUploads: Int) {
         var n = 0
-        val deadline = System.nanoTime() + 1_500_000L
-        while (n < maxUploads && (n == 0 || System.nanoTime() < deadline)) {
+        val deadline = System.nanoTime() + uploadBudgetNs
+        while (n < maxUploads && System.nanoTime() < deadline) {
             val job = uploading ?: Upload(ready.poll() ?: break).also { uploading = it }
             val b = job.b
             val k = b.t.ty * map.tilesX + b.t.tx

@@ -35,8 +35,12 @@ object Thermal {
     }
 
     fun fps(): Int {
-        val set = Settings.fpsTarget
-        val cap = when (maxOf(step, loadStep)) { 0 -> set; 1 -> 90; 2 -> 60; else -> 45 }
+        val set = if (Bench.testTarget > 0) Bench.testTarget else Settings.fpsTarget
+        val heat = when (step) { 0 -> set; 1 -> 90; 2 -> 60; else -> 45 }
+        // An explicit capacity test bypasses only load pacing. Heat limits remain active.
+        if (Bench.testTarget > 0) return minOf(set,heat)
+        // One reduction from a 90 Hz request must reach 60, not another 90.
+        val cap = minOf(heat, when (loadStep) { 0 -> set; 1 -> if (set > 90) 90 else 60; else -> 60 })
         return minOf(set, cap).coerceAtLeast(30)
     }
 
@@ -46,7 +50,7 @@ object Thermal {
     /** 0 = none, 1 = 90 cap, 2 = 60 cap (never lower for load alone: 45 is only for heat) */
     @Volatile var loadStep = 0; private set
     private var lateAtMin = 0f
-    private var probeAt = 0L; private var probeWait = 60_000_000_000L; private var probing = false; private var probeT = 0f
+    private var probeAt = 0L; private var probeWait = 20_000_000_000L; private var probing = false; private var probeT = 0f
 
     /** once a frame from the resolution scaler: [late] = frames over the budget, [atMin] = already at the lowest
      *  resolution, [atMax] = at the highest */
@@ -58,7 +62,7 @@ object Thermal {
         if (probing) {
             probeT += dt
             if (lateAtMin > 2f) { loadStep++; probing = false; lateAtMin = 0f; probeAt = now; probeWait = min(probeWait * 2, 600_000_000_000L) }  // it can't: back down, wait longer next time
-            else if (probeT > 20f) { probing = false; probeWait = 60_000_000_000L }                                                                 // it holds: stay up
+            else if (probeT > 20f) { probing = false; probeWait = 20_000_000_000L }                                                                 // it holds: stay up
             return
         }
         if (lateAtMin > 3f && loadStep < lim) { loadStep++; lateAtMin = 0f; probeAt = now; return }
