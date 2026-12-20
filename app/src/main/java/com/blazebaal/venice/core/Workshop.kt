@@ -45,7 +45,7 @@ object Workshop {
     const val BEACON_OUT = 7f
     const val BEACON_R = 5.5f
     /** the doors start opening when you are this close, and close once you are this far */
-    const val DOOR_NEAR = 42f; const val DOOR_FAR = 55f
+    const val DOOR_NEAR = 26f; const val DOOR_FAR = 45f
     const val DOOR_S = 2.6f
     /** leave the beacon this far before it takes you in again */
     const val REARM_R = 18f
@@ -100,8 +100,10 @@ object Workshop {
     private var enterS = 3f
     private val bez = FloatArray(8)
 
-    const val ARRIVE_S = 3.8f; const val LIFT_S = 3.2f; const val FADE_S = 0.7f
-    const val EXIT_DOOR_S = 2.2f; const val EXIT_DRIVE_S = 4.2f; const val HANDOVER_S = 1.4f
+    const val ARRIVE_S = 5.2f; const val LIFT_S = 9.5f; const val FADE_S = 0.7f
+    /** the part of the lift spent closing the straps round the hull before it comes up */
+    const val TIGHTEN = 0.38f
+    const val EXIT_DOOR_S = 2.2f; const val EXIT_DRIVE_S = 4.6f; const val HANDOVER_S = 2.0f
 
     fun scripted() = phase != Phase.OUTSIDE
     /** true while the interior is drawn instead of the city */
@@ -131,7 +133,7 @@ object Workshop {
         }
         if (phase != Phase.OUTSIDE || !canEnter) return null
         for ((i, s) in SITES.withIndex()) {
-            if (!armed[i] || door[i] < 0.8f) continue
+            if (!armed[i] || door[i] < 0.98f) continue
             if (hypot(x - s.beaconX, y - s.beaconY) < BEACON_R) { start(i, x, y, heading, speed); return s }
         }
         return null
@@ -186,8 +188,10 @@ object Workshop {
             Phase.LIFTING -> {
                 innerDoor = max(0f, innerDoor - dt / DOOR_S)
                 val u = (t / LIFT_S).coerceIn(0f, 1f)
-                slings = (u / 0.45f).coerceIn(0f, 1f)
-                lift = liftH * ease(((u - 0.45f) / 0.55f).coerceIn(0f, 1f))
+                // the cables pull: the straps close round the hull, slowly at first, settling; then up it comes, gently
+                slings = ease((u / TIGHTEN).coerceIn(0f, 1f))
+                val lu = ((u - TIGHTEN - 0.04f) / (1f - TIGHTEN - 0.04f)).coerceIn(0f, 1f)
+                lift = liftH * (lu * lu * lu * (lu * (lu * 6f - 15f) + 10f))
                 pose[3] = 0f
                 if (t >= LIFT_S) { phase = Phase.MENU; t = 0f; slings = 1f; lift = liftH }
             }
@@ -224,11 +228,19 @@ object Workshop {
         return phase
     }
 
-    /** inside: from the door to the berth, eased */
+    /** inside: from the door to the berth under its own power, coming off the throttle - a gentle S (the helmsman
+     *  lining it up with the slings), the heading along the path, the speed easing to nothing */
     private fun inPose(u: Float) {
+        val x0 = inDoorX - boatLen * 0.5f; val run = inBerthX - x0
+        // distance covered: speed falls linearly from v0 to 0 -> position is a quadratic ease-out (no stop-start)
         val e = 1f - (1f - u) * (1f - u)
-        pose[0] = inDoorX - boatLen * 0.5f + (inBerthX - (inDoorX - boatLen * 0.5f)) * e
-        pose[1] = 0f; pose[2] = 0f; pose[3] = 5f * (1f - u)
+        val lat = 0.32f * sin(e * 2f * PI.toFloat()) * (1f - e)
+        val e2 = 1f - (1f - min(1f, u + 0.01f)) * (1f - min(1f, u + 0.01f))
+        val lat2 = 0.32f * sin(e2 * 2f * PI.toFloat()) * (1f - e2)
+        pose[0] = x0 + run * e
+        pose[1] = lat
+        pose[2] = if (u < 1f) atan2(lat2 - lat, max(1e-4f, run * (e2 - e))) else 0f
+        pose[3] = 2f * run / ARRIVE_S * (1f - u)
     }
 
     fun exit() { if (phase == Phase.MENU) wantExit = true }

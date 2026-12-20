@@ -275,5 +275,8 @@ object BoatGarage {
     fun wear(hull: Float, engine: Float) {
         val m = modsOf(); m.hullWear = (m.hullWear + hull).coerceIn(0f, 100f); m.engineWear = (m.engineWear + engine).coerceIn(0f, 100f)
     }
-    fun saveWear() { store?.put("mods_$active", modsOf().encode()) }
+    /** off the render thread: a disk write there was the hitch when the helm came back after a workshop */
+    @Volatile var asyncSave = false
+    fun saveWear() { val st = store ?: return; val k = "mods_$active"; val v = modsOf().encode()
+        if (!asyncSave) st.put(k, v) else Thread { synchronized(st) { st.put(k, v) } }.apply { isDaemon = true }.start() }
 }

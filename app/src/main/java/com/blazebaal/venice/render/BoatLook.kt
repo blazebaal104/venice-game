@@ -20,6 +20,8 @@ class BoatLook {
     val cowlFrom = FloatArray(24); val cowlTo = FloatArray(24); var cowlN = 0; private set
     private var key = ""
     private var shape: BoatDress.Shape? = null; private var shapeOf: FloatArray? = null
+    /** the hull's fitted shape (model units), for the workshop's slings */
+    val hullShape get() = shape
     /** the engines: count, scale, hp label */
     var engineCount = 1; private set
     var engineHpEach = 115; private set
@@ -92,7 +94,12 @@ class BoatLook {
             p.style = Paint.Style.FILL; p.color = ink; c.drawText(s, cx, y, p)
         }
         // row 0: the name, script-ish italic, the whole width
-        if (mods.name.isNotBlank()) text(mods.name, W / 2f, R * 0.5f, R * 0.7f, true, W * 0.94f)
+        // row 0: the name, left-aligned in the px the hull strip shows (core/BoatDress.namePx); a name that the filter
+        // refuses (an old save, a hand-edited one) is never painted
+        if (mods.name.isNotBlank() && com.blazebaal.venice.core.NameFilter.ok(mods.name)) {
+            val pw = BoatDress.namePx(mods.name)
+            text(mods.name, pw / 2f, R * 0.5f, R * 0.72f, true, pw - BoatDress.NAME_PX_PAD * 0.6f)
+        }
         // row 1: the number in a white roundel (u 0..0.25)
         if (mods.number >= 0) {
             p.style = Paint.Style.FILL; p.color = Color.WHITE; c.drawRoundRect(RectF(8f, R + 8f, 248f, 2f * R - 8f), 30f, 30f, p)

@@ -90,14 +90,16 @@ void main() {
     private val lay = intArrayOf(3, 2)
 
     /** [vp] camera view-projection; the beacon stands at (x, y) on the water; [time] seconds; [col] linear colour */
-    fun draw(vp: FloatArray, camX: Float, camY: Float, camZ: Float, x: Float, y: Float, time: Float, col: FloatArray, strength: Float = 1f) {
+    /** [column] false: only the ring on the water (no tall ray), [radius] of the ring */
+    fun draw(vp: FloatArray, camX: Float, camY: Float, camZ: Float, x: Float, y: Float, time: Float, col: FloatArray, strength: Float = 1f,
+             column: Boolean = true, radius: Float = RADIUS) {
         if (broken) return
         val d = hypot(x - camX, y - camY)
         if (d > 6000f) return
         try {
             if (prog == null) {
                 prog = Program(VS, FS, "beacon")
-                column = Mesh(cylinder(28), 5, lay); foot = Mesh(disc(48), 5, lay); wave = Mesh(disc(64), 5, lay); edge = Mesh(torus(96, 8, 0.018f), 5, lay)
+                this.column = Mesh(cylinder(28), 5, lay); foot = Mesh(disc(48), 5, lay); wave = Mesh(disc(64), 5, lay); edge = Mesh(torus(96, 8, 0.018f), 5, lay)
             }
         } catch (e: Throwable) { android.util.Log.e("Venice", "beacon", e); broken = true; return }
         val p = prog ?: return
@@ -106,18 +108,18 @@ void main() {
         val z = 0.12f
         // the ray: a little wider with distance so it never thins out to nothing on screen
         val w = 0.55f + d * 0.0035f
-        p.f("uKind", 0f); p.vec3("uAt", x, y, z); p.vec3("uScale", w, w, HEIGHT); column?.draw()
+        if (column) { p.f("uKind", 0f); p.vec3("uAt", x, y, z); p.vec3("uScale", w, w, HEIGHT); this.column?.draw() }
         p.f("uKind", 1f); p.vec3("uAt", x, y, z); p.vec3("uScale", 3.2f, 3.2f, 1f); foot?.draw()
         // the ring spreading from the ray to the edge of the area, then again (two at once, half a cycle apart)
         for (k in 0..1) {
             val ph = ((time * 0.33f + k * 0.5f) % 1f)
-            val r = 1.2f + (RADIUS - 1.2f) * ph
+            val r = 1.2f + (radius - 1.2f) * ph
             p.f("uKind", 2f); p.f("uA", strength * (1f - ph) * (1f - ph) * 1.4f)
             p.vec3("uAt", x, y, z + 0.02f); p.vec3("uScale", r, r, 1f); wave?.draw()
         }
         p.f("uA", strength)
         // the edge: a thick ring, its tube a little over a metre across
-        p.f("uKind", 3f); p.vec3("uAt", x, y, z + 0.35f); p.vec3("uScale", RADIUS, RADIUS, RADIUS); edge?.draw()
+        p.f("uKind", 3f); p.vec3("uAt", x, y, z + 0.35f); p.vec3("uScale", radius, radius, radius); edge?.draw()
         glDepthMask(true); glDisable(GL_BLEND); glEnable(GL_CULL_FACE); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
     }
 }

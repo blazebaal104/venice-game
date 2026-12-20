@@ -169,7 +169,8 @@ object BoatDress {
     /** a strip laid on the hull's side between stations [xa]..[xb], from [zLo] to [zHi] (functions of x), offset out by
      *  [off]; uv over [u0..u1] x [v0..v1] of the decal sheet (or flat colour when [code] < 0) */
     fun sideStrip(o: Out, s: Shape, side: Float, xa: Float, xb: Float, zLo: (Float) -> Float, zHi: (Float) -> Float, off: Float,
-                  code: Float, rgb: FloatArray, u0: Float = 0f, u1: Float = 1f, v0: Float = 0f, v1: Float = 1f, steps: Int = 18, rows: Int = 3) {
+                  code: Float, rgb: FloatArray, u0: Float = 0f, u1: Float = 1f, v0: Float = 0f, v1: Float = 1f, steps: Int = 18, rows: Int = 3,
+                  readable: Boolean = false) {
         for (i in 0 until steps) {
             val t0 = i / steps.toFloat(); val t1 = (i + 1) / steps.toFloat()
             val x0 = xa + (xb - xa) * t0; val x1 = xa + (xb - xa) * t1
@@ -181,13 +182,25 @@ object BoatDress {
                 val ordered = if (side > 0) pts else arrayOf(pts[1], pts[0], pts[3], pts[2])
                 // the sheet's u runs bow-wards on both sides so the text reads from the stern to the bow on starboard,
                 // mirrored on port as real boats do (a graphic, not text)
-                val ua = u0 + (u1 - u0) * t0; val ub = u0 + (u1 - u0) * t1; val va = v1 - (v1 - v0) * r0; val vb = v1 - (v1 - v0) * r1
+                // +y is port (the hulls' red light is there): seen from port the bow is on the left, so text (the name,
+                // the number) runs the other way there to read left to right; a graphic stays mirrored like a real one
+                val flip = readable && side > 0
+                val ua = if (flip) u1 - (u1 - u0) * t0 else u0 + (u1 - u0) * t0; val ub = if (flip) u1 - (u1 - u0) * t1 else u0 + (u1 - u0) * t1
+                val va = v1 - (v1 - v0) * r0; val vb = v1 - (v1 - v0) * r1
                 val uv = if (side > 0) floatArrayOf(ua, va, ub, va, ub, vb, ua, vb) else floatArrayOf(ub, va, ua, va, ua, vb, ub, vb)
                 quad(o, ordered, floatArrayOf(0f, side, 0f), uv, code, rgb)
             }
         }
     }
 
+    /** the name's strip: the sheet row is 1024 x 128 px; the name is drawn there [NAME_PX_CHAR] px a character plus a
+     *  margin, 0.16 m tall on the hull - so the strip is that long, and its u covers just the drawn part */
+    const val NAME_PX_CHAR = 52f; const val NAME_PX_PAD = 36f
+    fun namePx(name: String) = min(1024f, name.length * NAME_PX_CHAR + NAME_PX_PAD)
+    fun nameLenM(name: String) = namePx(name) / 128f * 0.16f
+    /** the u the strip reaches: all of the drawn part if the strip had its full length, else the part that fits (the sheet
+     *  squeezes the text into the same px then, see render/BoatLook) */
+    fun nameU(name: String, lenM: Float) = namePx(name) / 1024f
     /** the decal sheet's layout (render/BoatLook paints it): 4 rows of 1024 x 128 on a 1024 x 512 canvas */
     const val ROW_NAME = 0; const val ROW_NUMBER = 1; const val ROW_GRAPHIC = 2; const val ROW_FLAG = 3
     fun rowV(row: Int) = floatArrayOf(row / 4f + 0.004f, (row + 1) / 4f - 0.004f)
@@ -215,21 +228,24 @@ object BoatDress {
                 // the racing number on both bows
                 if (mods.number >= 0) {
                     val v = rowV(ROW_NUMBER); val cx = xb - 0.3f * L; val hw = 0.34f * m
-                    sideStrip(o, s, side, cx - hw, cx + hw, { s.sheerAt(it) - 0.48f * m }, { s.sheerAt(it) - 0.12f * m }, 0.008f * m, 250f, sc, 0f, 0.25f, v[0], v[1], steps = 8, rows = 4)
+                    sideStrip(o, s, side, cx - hw, cx + hw, { s.sheerAt(it) - 0.48f * m }, { s.sheerAt(it) - 0.12f * m }, 0.008f * m, 250f, sc, 0f, 0.25f, v[0], v[1], steps = 8, rows = 4, readable = true)
                 }
                 // the graphic along the topsides
                 if (mods.inGroup("decal") != null) {
                     val v = rowV(ROW_GRAPHIC)
                     sideStrip(o, s, side, xs + 0.25f * L, xb - 0.14f * L, { max(0.04f * m, s.sheerAt(it) - 0.55f * m) }, { s.sheerAt(it) - 0.05f * m }, 0.007f * m, 250f, sc, 0f, 1f, v[0], v[1], steps = 20, rows = 3)
                 }
+                // the name on both quarters, aft, under the sheer: as long as the name needs (the sheet draws it in
+                // the same proportion, render/BoatLook), never past a third of the hull nor off its side
+                if (mods.name.isNotBlank() && NameFilter.ok(mods.name)) {
+                    val v = rowV(ROW_NAME); val hgt = 0.16f * m
+                    val len = min(nameLenM(mods.name) * m, 0.34f * L)
+                    val xa = xs + 0.07f * L
+                    sideStrip(o, s, side, xa, xa + len, { s.sheerAt(it) - 0.1f * m - hgt }, { s.sheerAt(it) - 0.1f * m }, 0.008f * m, 250f, sc,
+                        0f, nameU(mods.name, len / m), v[0], v[1], steps = 10, rows = 2, readable = true)
+                }
+
             }
-        }
-        // ---- the name on the transom (a flat panel just aft of the transom, facing aft)
-        if (hasDecals && mods.name.isNotBlank()) {
-            val v = rowV(ROW_NAME); val hz = s.transomZ; val w = min(0.42f * s.beam, 1.0f * m); val zc = max(0.18f * m, hz - 0.22f * m)
-            val x = xs - 0.012f * m
-            quad(o, arrayOf(floatArrayOf(x, w, zc - 0.11f * m), floatArrayOf(x, -w, zc - 0.11f * m), floatArrayOf(x, -w, zc + 0.11f * m), floatArrayOf(x, w, zc + 0.11f * m)),
-                floatArrayOf(-1f, 0f, 0f), floatArrayOf(0f, v[1], 1f, v[1], 1f, v[0], 0f, v[0]), 250f, sc)
         }
         // ---- accessories
         val midSheer = s.sheerAt(xs + 0.5f * L)
@@ -264,8 +280,8 @@ object BoatDress {
         }
         if (mods.level("nav_lights") > 0) {
             val x = xb - 0.12f * L; val z = s.sheerAt(x) + 0.05f * m
-            box(o, x, s.halfAt(x, z) + 0.02f * m, z, 0.05f * m, 0.02f * m, 0.025f * m, -0.5f, floatArrayOf(0.1f, 1f, 0.3f))
-            box(o, x, -s.halfAt(x, z) - 0.02f * m, z, 0.05f * m, 0.02f * m, 0.025f * m, -0.5f, floatArrayOf(1f, 0.1f, 0.08f))
+            box(o, x, s.halfAt(x, z) + 0.02f * m, z, 0.05f * m, 0.02f * m, 0.025f * m, -0.5f, floatArrayOf(1f, 0.1f, 0.08f))
+            box(o, x, -s.halfAt(x, z) - 0.02f * m, z, 0.05f * m, 0.02f * m, 0.025f * m, -0.5f, floatArrayOf(0.1f, 1f, 0.3f))
             rod(o, xs + 0.06f * L, 0f, s.transomZ, xs + 0.06f * L, 0f, s.transomZ + 0.9f * m, 0.012f * m, -1.85f, steel)
             box(o, xs + 0.06f * L, 0f, s.transomZ + 0.93f * m, 0.025f * m, 0.025f * m, 0.03f * m, -0.5f, floatArrayOf(1f, 1f, 0.95f))
         }

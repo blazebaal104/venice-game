@@ -22,13 +22,23 @@ object MapFixes {
         floatArrayOf(1802f, 450f, Math.toRadians(-81.0).toFloat(), 14f, 6f),
     )
 
+    /** the boat workshops (core/Workshop): the whole box of each building, from just in front of its door to its back
+     *  wall, is cleared to open water - land, quay walls, piers, props, buildings - so nothing of the city pokes through
+     *  the hall and the boat drives in on water */
+    val workshops: List<FloatArray> by lazy {
+        Workshop.SITES.map { st ->
+            val d0 = -2.5f; val d1 = st.depth + 0.5f; val dc = (d0 + d1) / 2f
+            floatArrayOf(st.wx(dc, 0f), st.wy(dc, 0f), st.rot, (d1 - d0) / 2f, st.halfWide + 0.6f)
+        }
+    }
+
     private fun inside(z: FloatArray, x: Float, y: Float): Boolean {
         val dx = x - z[0]; val dy = y - z[1]; val c = cos(z[2]); val s = sin(z[2])
         return abs(dx * c + dy * s) < z[3] && abs(-dx * s + dy * c) < z[4]
     }
 
     fun applyTo(t: TileData): TileData {
-        val hit = water.filter { z -> val r = z[3] + z[4] + 2f
+        val hit = (water + workshops).filter { z -> val r = z[3] + z[4] + 2f
             z[0] + r > t.ox && z[0] - r < t.ox + TILE_SIZE && z[1] + r > t.oy && z[1] - r < t.oy + TILE_SIZE }
         if (hit.isEmpty()) return t
         val walls = t.walls.filter { w ->
@@ -40,6 +50,32 @@ object MapFixes {
             val x = t.ox + i - 0.5f; val y = t.oy + j - 0.5f
             if (hit.any { inside(it, x, y) }) hard[j * MASK_N + i] = 0
         }
-        return TileData(t.tx, t.ty, t.ox, t.oy, hard, t.marsh, t.cls, walls, t.buildings, t.points, t.bridges, t.piers, t.pierPolys).also { it.ids = t.ids }
+        // inside a workshop box nothing but water stays: piers, pontoons, props and buildings whose middle is in it go
+        val box = workshops.filter { it in hit }
+        if (box.isEmpty()) return TileData(t.tx, t.ty, t.ox, t.oy, hard, t.marsh, t.cls, walls, t.buildings, t.points, t.bridges, t.piers, t.pierPolys).also { it.ids = t.ids }
+        fun mid(xy: FloatArray): Boolean { var sx = 0f; var sy = 0f; val n = xy.size / 2; if (n == 0) return false
+            for (i in 0 until n) { sx += xy[i * 2]; sy += xy[i * 2 + 1] }; return box.any { inside(it, t.ox + sx / n, t.oy + sy / n) } }
+        // the ids are per index (buildings, points, bridges, piers, pontoons): filtered alongside their lists
+        val keepPts = t.points.indices.filter { i -> val p = t.points[i]; box.none { inside(it, t.ox + p.x, t.oy + p.y) } }
+        val keepPi = t.piers.indices.filter { !mid(t.piers[it].xy) }
+        val keepPo = t.pierPolys.indices.filter { !mid(t.pierPolys[it].xy) }
+        // the quay walls: a long one whose middle is outside still crosses the hall - cut out the stretches inside
+        val cut = ArrayList<FloatArray>()
+        for (w in walls) {
+            val n = w.size / 2; var run = ArrayList<Float>()
+            fun flush() { if (run.size >= 4) cut.add(run.toFloatArray()); run = ArrayList() }
+            for (i in 0 until n - 1) {
+                val mx = t.ox + (w[i * 2] + w[i * 2 + 2]) / 2; val my = t.oy + (w[i * 2 + 1] + w[i * 2 + 3]) / 2
+                val ax = t.ox + w[i * 2]; val ay = t.oy + w[i * 2 + 1]; val bx = t.ox + w[i * 2 + 2]; val by = t.oy + w[i * 2 + 3]
+                if (box.any { inside(it, mx, my) || inside(it, ax, ay) || inside(it, bx, by) }) { flush(); continue }
+                if (run.isEmpty()) { run.add(w[i * 2]); run.add(w[i * 2 + 1]) }
+                run.add(w[i * 2 + 2]); run.add(w[i * 2 + 3])
+            }
+            flush()
+        }
+        val ids = arrayOf(t.buildings.indices.map { t.idOf(0, it) }, keepPts.map { t.idOf(1, it) }, t.bridges.indices.map { t.idOf(2, it) },
+            keepPi.map { t.idOf(3, it) }, keepPo.map { t.idOf(4, it) })
+        return TileData(t.tx, t.ty, t.ox, t.oy, hard, t.marsh, t.cls, cut, t.buildings, keepPts.map { t.points[it] }, t.bridges,
+            keepPi.map { t.piers[it] }, keepPo.map { t.pierPolys[it] }).also { it.ids = ids }
     }
 }

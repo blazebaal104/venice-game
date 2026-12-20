@@ -194,8 +194,11 @@ object WorkshopCatalog {
     class Damage(val hits: Int, val dents: Int, val glass: Boolean, val cowl: Boolean)
     fun repairHull(m: BoatModels.Model, d: Damage): Int = ((d.hits * (repair["hit"] ?: 380f) + d.dents * (repair["dent"] ?: 60f) +
         (if (d.glass) repair["glass"] ?: 280f else 0f) + (if (d.cowl) repair["cowl"] ?: 420f else 0f)) * classK(m)).roundToInt()
-    fun repairScratches(m: BoatModels.Model, mods: BoatMods) = (mods.hullWear * (repair["scratch"] ?: 7f) * classK(m) * sizeK(m)).roundToInt()
-    fun repairEngine(m: BoatModels.Model, mods: BoatMods) = (mods.engineWear * (repair["engine"] ?: 10f) * classK(m)).roundToInt()
+    /** nothing to do (under half a percent of wear) costs nothing; otherwise the yard's call-out plus the work */
+    fun repairScratches(m: BoatModels.Model, mods: BoatMods) = if (mods.hullWear < 0.5f) 0 else
+        (((repair["scratch_base"] ?: 45f) + mods.hullWear * (repair["scratch"] ?: 7f)) * classK(m) * sizeK(m)).roundToInt()
+    fun repairEngine(m: BoatModels.Model, mods: BoatMods) = if (mods.engineWear < 0.5f) 0 else
+        (((repair["engine_base"] ?: 90f) + mods.engineWear * (repair["engine"] ?: 10f)) * classK(m)).roundToInt()
     fun serviceFull(m: BoatModels.Model, mods: BoatMods, d: Damage) =
         ((repairHull(m, d) + repairScratches(m, mods) + repairEngine(m, mods)) * 0.9f + (repair["service"] ?: 180f) * classK(m)).roundToInt()
     fun paintPrice(m: BoatModels.Model, what: String, finish: Int = 0): Int {

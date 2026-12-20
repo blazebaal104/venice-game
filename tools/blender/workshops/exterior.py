@@ -47,6 +47,32 @@ def shell(wall, H, door_hw, door_h=5.4, base=None, inside='x_dark'):
     for sy in (-1, 1):
         for k in range(8): box('x_yellow' if k % 2 else 'x_black', (D0 - 0.17, sy * (door_hw + 0.25), 0.3 + k * 0.6), (0.01, 0.12, 0.3))
 
+def front(H, door_hw, accent, trim='x_istria', lamp_z=4.7):
+    """the water front round the door: pilasters, a cornice, a stone band, windows with frames and bars, wall lamps
+    either side of the door, rubber fenders along the base, downpipes and a vent - so it reads as a working yard"""
+    side_c = lambda sy: sy * (door_hw + (HW - door_hw) / 2)
+    side_w = (HW - door_hw) / 2
+    box(accent, (D0 - 0.08, 0, H - 0.18), (0.1, HW + 0.12, 0.18))                       # cornice
+    for sy in (-1, 1):
+        box(trim, (D0 - 0.05, side_c(sy), 1.35), (0.06, side_w, 0.12))                  # stone band
+        for y in (door_hw + 0.75, HW - 0.35):
+            box(accent, (D0 - 0.07, sy * y, H / 2), (0.08, 0.22, H / 2))                 # pilasters
+        # two windows a side
+        for y in (abs(side_c(sy)),):
+            box('x_white', (D0 - 0.05, sy * y, 3.1), (0.04, 0.72, 0.95)); box('x_glass', (D0 - 0.07, sy * y, 3.1), (0.02, 0.6, 0.83))
+            box('x_white', (D0 - 0.09, sy * y, 3.1), (0.015, 0.03, 0.83)); box('x_white', (D0 - 0.09, sy * y, 3.25), (0.015, 0.6, 0.025))
+            box(trim, (D0 - 0.1, sy * y, 2.1), (0.1, 0.82, 0.06))                         # sill
+            for b in range(4): box('x_metal_dark', (D0 - 0.12, sy * y - 0.45 + b * 0.3, 3.0), (0.012, 0.012, 0.75))  # bars
+        # a wall lamp each side of the door, its arm and its glow
+        y = sy * (door_hw + 0.95)
+        box('x_metal_dark', (D0 - 0.25, y, lamp_z + 0.15), (0.25, 0.03, 0.03)); box('x_metal_dark', (D0 - 0.48, y, lamp_z), (0.1, 0.12, 0.12))
+        box('x_light', (D0 - 0.48, y, lamp_z - 0.14), (0.08, 0.1, 0.02))
+        # rubber fenders along the base, a downpipe at the corner
+        for f in range(3): box('x_black', (D0 - 0.14, side_c(sy) - side_w * 0.6 + f * side_w * 0.6, 0.55), (0.14, 0.32, 0.12))
+        box('x_metal_dark', (D0 - 0.09, sy * (HW - 0.12), H / 2), (0.06, 0.06, H / 2))
+    box('x_metal_dark', (D0 - 0.05, 5.6, H - 1.2), (0.04, 0.55, 0.3))                    # vent
+    for g in range(5): box('x_black', (D0 - 0.07, 5.6, H - 1.38 + g * 0.09), (0.01, 0.5, 0.012))
+
 def sign(txt, z, size, m, x=D0 - 0.02, panel=None, pw=None):
     if panel: box(panel, (x + 0.04, 0, z), (0.06, pw or (len(txt) * size * 0.36 + 0.5), size * 0.9))
     text(txt, (x - 0.04, 0, z), '-x', size, m, depth=0.04)
@@ -72,8 +98,9 @@ def colombuola():
         pts = [(x, -HW * math.cos(math.pi * k / n), H + 3.2 * math.sin(math.pi * k / n)) for k in range(n + 1)]
         poly('x_plaster_petrol', pts if x == D1 else pts[::-1])
     for k in range(5): box('x_yellow', (-8 + k * 4, HW + 0.05, 5.0), (0.15, 0.04, 2.0))      # the crane's columns showing
-    sign('COLOMBUOLA', 6.3, 0.7, 'x_sign_y', panel='x_dark', pw=4.6)
-    sign('OFFICINA NAUTICA', 5.75, 0.26, 'x_white')
+    front(H, 3.9, 'x_plaster', 'x_istria')
+    sign('COLOMBUOLA', 8.4, 0.75, 'x_sign_y', panel='x_dark', pw=4.8)
+    sign('OFFICINA NAUTICA', 7.65, 0.28, 'x_white')
 
 def mercato():
     H = 8.5
@@ -85,7 +112,8 @@ def mercato():
     for sy in (-1, 1): box('x_red', (0, sy * (HW + 0.12), H - 0.3), (11, 0.1, 0.18))
     for sy in (-1, 1): box('x_glass', (0, sy * (HW + 0.02), 6.9), (10.5, 0.02, 0.8))
     box('x_concrete', (-6.5, -5.5, H + 1.8), (2.6, 2.3, 1.8))         # the tower
-    sign('OFFICINA MERCATO', 6.6, 0.6, 'x_sign_w', panel='x_red', pw=5.2)
+    front(H, 3.9, 'x_red', 'x_concrete')
+    sign('OFFICINA MERCATO', 7.55, 0.62, 'x_sign_w', panel='x_red', pw=5.4)
 
 def darsena():
     H = 7.4
@@ -98,7 +126,8 @@ def darsena():
         for x in (D0, D1): poly('x_metal_dark', [(x, y0, H), (x, y1, H), (x, y1, H + 2.0)] if x == D1 else [(x, y1, H), (x, y0, H), (x, y1, H + 2.0)])
     for sy in (-1, 1): box('x_glass', (0, sy * (HW + 0.02), 6.0), (10.5, 0.02, 0.6))
     for sy in (-1, 1): box('x_teal', (0, sy * (HW + 0.05), 4.6), (11.0, 0.03, 0.12))
-    sign('DARSENA 27', 6.3, 0.75, 'x_sign_w', panel='x_dark', pw=4.2)
+    front(H, 3.3, 'x_teal', 'x_steel')
+    sign('DARSENA 27', 6.75, 0.72, 'x_sign_w', panel='x_dark', pw=4.2)
 
 def squero():
     H = 7.0
@@ -109,8 +138,9 @@ def squero():
             x = -7 + k * 3.6
             box('x_istria', (x, sy * (HW + 0.03), 3.4), (0.75, 0.05, 1.25)); box('x_dark', (x, sy * (HW + 0.06), 3.4), (0.62, 0.02, 1.1))
     box('x_wood_dark', (D0 - 0.1, 0, 5.9), (0.1, 4.4, 0.25))
-    sign('SQUERO DELLA GIUDECCA', 6.6, 0.42, 'x_white')
-    text('dal 1873', (D0 - 0.06, 0, 5.2), '-x', 0.22, 'x_sign_y', depth=0.03)
+    front(H, 3.9, 'x_istria', 'x_istria')
+    sign('SQUERO DELLA GIUDECCA', 7.7, 0.44, 'x_white')
+    text('dal 1873', (D0 - 0.06, 0, 7.15), '-x', 0.24, 'x_sign_y', depth=0.03)
 
 def corse():
     H = 8.0
@@ -119,7 +149,8 @@ def corse():
     for sy in (-1, 1): box('x_red', (0, sy * (HW + 0.05), 3.0), (11.0, 0.03, 0.18)); box('x_white', (0, sy * (HW + 0.05), 2.7), (11.0, 0.03, 0.06))
     for sy in (-1, 1): box('x_glass', (0, sy * (HW + 0.02), 6.2), (10.5, 0.02, 0.7))
     for k in range(12): box('x_white' if k % 2 else 'x_black', (D0 - 0.05, -2.4 + k * 0.4, H - 0.4), (0.02, 0.2, 0.2))
-    sign('MISERICORDIA CORSE', 6.4, 0.58, 'x_sign_r', panel='x_black', pw=6.2)
+    front(H, 3.7, 'x_red', 'x_steel')
+    sign('MISERICORDIA CORSE', 6.85, 0.58, 'x_sign_r', panel='x_black', pw=6.2)
 
 def write_ext(path, objs):
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()

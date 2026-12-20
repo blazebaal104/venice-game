@@ -671,7 +671,7 @@ object MapLayer {
      *  current ArcGIS Location Platform terms want an account/API key for basemap services. */
     private object Satellite {
         private val cache = LinkedHashMap<Long, Bitmap>(64, 0.75f, true)
-        private const val CAP = 110
+        private const val CAP = 150
         /** minimap tiles stay in memory while the full map is open (closing it showed them reloading) */
         private val pinnedUntil = HashMap<Long, Long>()
         /** when each tile was last on screen: a queued download nobody looks at any more is dropped */
@@ -697,9 +697,12 @@ object MapLayer {
                     while (it.hasNext() && cache.size > CAP) {
                         val e = it.next()
                         if ((pinnedUntil[e.key] ?: 0L) > now) continue
+                        // on screen right now (asked for in the last 3 s): evicting it made squares of the view
+                        // blink to the vector map under it while panning, then download again
+                        if (now - (wantedAt[e.key] ?: 0L) < 3000L) continue
                         it.remove()                       // not recycled: a UI draw may still hold it
                     }
-                    if (cache.size > CAP + 40) { val i2 = cache.entries.iterator(); while (i2.hasNext() && cache.size > CAP) { i2.next(); i2.remove() } }
+                    if (cache.size > CAP + 160) { val i2 = cache.entries.iterator(); while (i2.hasNext() && cache.size > CAP) { i2.next(); i2.remove() } }
                 }
             }
         }
@@ -933,7 +936,15 @@ object MapLayer {
                     }
                     drawn = true; break
                 }
-                if (!drawn) continue
+                if (drawn) continue
+                // no parent either (zooming out over freshly seen ground): the four sharper children, if loaded
+                val zc = z + 1; if (zc > 19) continue
+                for (cy in 0..1) for (cx in 0..1) {
+                    val bmp = synchronized(cache) { cache[key(zc, tx * 2 + cx, ty * 2 + cy)] } ?: continue
+                    if (bmp.isRecycled) continue
+                    val ctr = tileRect(zc, tx * 2 + cx, ty * 2 + cy)
+                    dst.set(ctr[0], -ctr[3], ctr[2], -ctr[1]); ink.c.drawBitmap(bmp, null, dst, ink.bmp)
+                }
             }
         }
     }

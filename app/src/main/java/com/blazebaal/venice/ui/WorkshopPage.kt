@@ -74,6 +74,7 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
         if (stripDown) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> if (stage.contains(e.x, e.y)) {
+                if (Controls.wsPart != "overview") return false
                 drag = true; lastX = e.x; lastY = e.y; lastT = e.eventTime; Controls.dealerDragging = true
                 if (e.eventTime - lastTap < 280) { resetView(); lastTap = 0L } else lastTap = e.eventTime
                 return true
@@ -140,7 +141,7 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
                         WorkshopShop.buyPaint(id, "stripe", 0, wallet) { it.stripe = pickStripe; if (pickColor >= 0) it.stripeColor = pickColor } },
                     Item("Numero di gara", "GRAFICA", "Il numero sulle mure di prua, nel tondo bianco.", c.paintPrice(m, "number"), if (mods.number >= 0) "${mods.number}" else "—",
                         mods.copy().also { it.number = pickNumber }, "bow", "number") { WorkshopShop.buyPaint(id, "number", 0, wallet) { it.number = pickNumber } },
-                    Item("Nome a poppa", "GRAFICA", "Il nome della barca sullo specchio di poppa.", c.paintPrice(m, "name"), mods.name.ifBlank { "—" },
+                    Item("Nome a poppa", "GRAFICA", "Il nome della barca sulle due murate di poppa (max 16 lettere).", c.paintPrice(m, "name"), mods.name.ifBlank { "—" },
                         mods.copy().also { it.name = pendingName.ifBlank { it.name } }, "stern", "name") {
                         if (pendingName.isBlank()) WorkshopShop.Result.NOTHING_TO_DO else WorkshopShop.buyPaint(id, "name", 0, wallet) { it.name = pendingName } },
                     Item("Antivegetativa", "CARENA", "La vernice della carena sott'acqua.", c.paintPrice(m, "antifouling"), col(mods.antifouling),
@@ -195,7 +196,7 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
                 ink.label((site?.name ?: "OFFICINA").uppercase(), W / 2, H * 0.80f, 30f, Color.argb(al, 255, 255, 255), Paint.Align.CENTER, Theme.black, 0.12f)
                 ink.label("OFFICINA NAUTICA  ·  ${site?.where?.uppercase() ?: ""}", W / 2, H * 0.80f + 24 * dp, 11f, Color.argb(al, 255, 210, 120), Paint.Align.CENTER, Theme.condensedBold, 0.3f)
             }
-            Controls.dealerShift = 0f
+            Controls.dealerShift = 0f; Controls.wsShiftY = 0f; Controls.wsStageK = 1f
             return
         }
         if (t0 == 0L) t0 = System.nanoTime()
@@ -208,7 +209,11 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
         val panel = RectF(W - m - panelW + slide, m + 48 * dp, W - m + slide, H - m)
         val tabsTop = m + 50 * dp; val tabsH = 34 * dp
         stage.set(0f, tabsTop + tabsH + 6 * dp, panel.left - 8 * dp, H - m - listH - 10 * dp)
-        Controls.dealerShift = -(panelW + m) / W
+        // the boat in the middle of the free stage (left of the card, between the tabs and the strip): the projection is
+        // shifted by the stage's offset from the screen centre (NDC; WorkshopScene adds it to the projection)
+        Controls.dealerShift = -(stage.centerX() - W / 2f) / (W / 2f)
+        Controls.wsShiftY = -(H / 2f - stage.centerY()) / (H / 2f)
+        Controls.wsStageK = (stage.width() / W).coerceIn(0.35f, 1f)
 
         // ---- the title and the wallet
         ink.text.setShadowLayer(6 * dp, 0f, 2 * dp, Color.argb(140, 0, 0, 0))
@@ -235,8 +240,46 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
         val list = items(model, mods)
         sel = sel.coerceIn(0, max(0, list.size - 1))
         val it = list.getOrNull(sel)
-        Controls.wsPart = it?.part ?: "hull"
+        // the camera: free round the whole boat while you repair or browse the extras; a fixed close-up of the part the
+        // job is about in the other categories (no orbit there: the shot is the point)
+        Controls.wsPart = when {
+            cat == 0 || cat == 5 || it == null -> "overview"
+            cat == 1 && it.part == "hull" -> "paint"
+            else -> it.part
+        }
         Controls.wsPreview = it?.preview
+
+        // ---- the choices along the bottom
+        val strip = RectF(m, H - m - listH, panel.left - 10 * dp, H - m)
+        val exitW = 92 * dp
+        if (gui.button(RectF(strip.left, strip.top, strip.left + exitW, strip.bottom), "ESCI", 0, "back", "EXIT")) { Audio.ui(); back() }
+        val lr = RectF(strip.left + exitW + 10 * dp, strip.top, strip.right, strip.bottom)
+        val cw = 138 * dp; val gap = 8 * dp
+        val full = list.size * (cw + gap) - gap
+        stripRect.set(lr)
+        if (!stripDrag && abs(stripV) > 20f) { listScroll += stripV / 60f; stripV *= 0.92f } else if (!stripDrag) stripV = 0f
+        listScroll = (listScroll + gui.consumeScrollIn(lr)).coerceIn(min(0f, lr.width() - full), 0f)
+        // the cards run on under the card on the right (it covers them, they are not cut off), and fade in from the exit
+        val sv = c.saveLayer(lr.left, lr.top, W, lr.bottom, null)
+        for ((i, e) in list.withIndex()) {
+            val x = lr.left + listScroll + i * (cw + gap)
+            if (x > W || x + cw < lr.left) continue
+            val r = RectF(x, lr.top, x + cw, lr.bottom)
+            val on = i == sel
+            ink.panel(r, 14 * dp, if (on) cats[cat].color else Theme.EDGE, if (on) Theme.GLASS_HI else Color.argb(215, 16, 40, 70), Color.argb(225, 8, 22, 42))
+            var fs = 12f; while (fs > 8.5f && ink.width(e.title, fs) > cw - 20 * dp) fs -= 0.5f
+            ink.label(e.kicker.take(22), x + 10 * dp, r.top + 17 * dp, 7.5f, Theme.TEXT_FAINT, face = Theme.condensedBold, spacing = 0.12f)
+            ink.label(e.title, x + 10 * dp, r.top + 35 * dp, fs, Theme.TEXT)
+            val tag = if (cat == 0 && e.price <= 0) "A POSTO" else if (e.state.isNotEmpty() && (e.price <= 0 || e.state == "MONTATO")) e.state else if (e.price > 0) euro(e.price) else e.state.ifEmpty { "—" }
+            ink.label(tag, x + 10 * dp, r.bottom - 11 * dp, 11f, if (e.state == "MONTATO" || e.state.startsWith("LIV") || (cat == 0 && e.price <= 0)) Theme.TEAL else Theme.YELLOW, face = Theme.condensedBold)
+            val hit = RectF(max(r.left, lr.left), r.top, min(r.right, lr.right), r.bottom)
+            if (hit.width() > 8 * dp && gui.tapped(hit) && !on) { sel = i; Controls.dealerSpin = 0f; Audio.ui() }
+        }
+        ink.fill.style = Paint.Style.FILL; ink.fill.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+        ink.fill.shader = LinearGradient(lr.left, 0f, lr.left + 22 * dp, 0f, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        c.drawRect(lr.left, lr.top - 1, lr.left + 22 * dp, lr.bottom + 1, ink.fill)
+        ink.fill.shader = null; ink.fill.xfermode = null
+        c.restoreToCount(sv)
 
         // ---- the card
         ink.panel(panel, 20 * dp, Theme.EDGE, Color.argb(232, 16, 40, 70), Color.argb(236, 8, 22, 42))
@@ -276,33 +319,8 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
                 Audio.ui(); if (cat == 1 && it.paint == "name" && pendingName.isBlank()) askName() else confirm = it }
         }
 
-        // ---- the choices along the bottom
-        val strip = RectF(m, H - m - listH, panel.left - 10 * dp, H - m)
-        val exitW = 92 * dp
-        if (gui.button(RectF(strip.left, strip.top, strip.left + exitW, strip.bottom), "ESCI", 0, "back", "EXIT")) { Audio.ui(); back() }
-        val lr = RectF(strip.left + exitW + 10 * dp, strip.top, strip.right, strip.bottom)
-        val cw = 138 * dp; val gap = 8 * dp
-        val full = list.size * (cw + gap) - gap
-        stripRect.set(lr)
-        if (!stripDrag && abs(stripV) > 20f) { listScroll += stripV / 60f; stripV *= 0.92f } else if (!stripDrag) stripV = 0f
-        listScroll = (listScroll + gui.consumeScrollIn(lr)).coerceIn(min(0f, lr.width() - full), 0f)
-        val sv = c.save(); c.clipRect(lr)
-        for ((i, e) in list.withIndex()) {
-            val x = lr.left + listScroll + i * (cw + gap)
-            if (x > lr.right || x + cw < lr.left) continue
-            val r = RectF(x, lr.top, x + cw, lr.bottom)
-            val on = i == sel
-            ink.panel(r, 14 * dp, if (on) cats[cat].color else Theme.EDGE, if (on) Theme.GLASS_HI else Color.argb(215, 16, 40, 70), Color.argb(225, 8, 22, 42))
-            var fs = 12f; while (fs > 8.5f && ink.width(e.title, fs) > cw - 20 * dp) fs -= 0.5f
-            ink.label(e.kicker.take(22), x + 10 * dp, r.top + 17 * dp, 7.5f, Theme.TEXT_FAINT, face = Theme.condensedBold, spacing = 0.12f)
-            ink.label(e.title, x + 10 * dp, r.top + 35 * dp, fs, Theme.TEXT)
-            val tag = if (e.state.isNotEmpty() && (e.price <= 0 || e.state == "MONTATO")) e.state else if (e.price > 0) euro(e.price) else e.state.ifEmpty { "—" }
-            ink.label(tag, x + 10 * dp, r.bottom - 11 * dp, 11f, if (e.state == "MONTATO" || e.state.startsWith("LIV")) Theme.TEAL else Theme.YELLOW, face = Theme.condensedBold)
-            if (gui.tapped(r) && !on) { sel = i; Controls.dealerSpin = 0f; Audio.ui() }
-        }
-        c.restoreToCount(sv)
         val ht = (System.nanoTime() - t0) / 1e9f
-        if (ht < 6f) {
+        if (ht < 6f && Controls.wsPart == "overview") {
             val al = ((1f - ((ht - 4.5f) / 1.5f).coerceIn(0f, 1f)) * 200).toInt()
             ink.label("↔ Trascina per girare  ·  pizzica per lo zoom  ·  doppio tocco per tornare", stage.centerX(), stage.bottom - 10 * dp, 10f, Color.argb(al, 255, 255, 255), Paint.Align.CENTER, Theme.condensed)
         }
@@ -394,48 +412,79 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
     }
 
     /** the numbers of the boat: now and with the choice, the gain in green, the loss in red */
+    /** the boat's numbers as a small chart: five columns of "how good" (speed, sprint, handling, hull, reliability), the
+     *  change of the selected job drawn on each (green grows, red shrinks) with its delta on top; under them three
+     *  chips with the running numbers (weight, consumption, range) */
     private fun statBars(c: Canvas, s0: WorkshopCatalog.Stats, s1: WorkshopCatalog.Stats, px: Float, pw: Float, y0: Float, maxY: Float, u: Float, a: Float): Float {
         fun acc(t: Float) = if (t < 0f) 0.05f else (1.05f - t / 9f).coerceIn(0.06f, 1f)
-        class R(val label: String, val v0: Float, val v1: Float, val f0: Float, val f1: Float, val fmt: (Float) -> String, val higherBetter: Boolean)
-        val rows = listOf(
-            R("VELOCITÀ MAX", s0.topKmh, s1.topKmh, (s0.topKmh - 50f) / 170f, (s1.topKmh - 50f) / 170f, { "%.0f km/h".format(it) }, true),
-            R("ACCELERAZIONE 0–50", s0.t50, s1.t50, acc(s0.t50), acc(s1.t50), { if (it < 0f) "lenta" else "%.1f s".format(it) }, false),
-            R("MANOVRABILITÀ", s0.handling, s1.handling, s0.handling / 100f, s1.handling / 100f, { "%.0f/100".format(it) }, true),
-            R("SCAFO", s0.hullHp, s1.hullHp, s0.hullHp / 1300f, s1.hullHp / 1300f, { "%.0f HP".format(it) }, true),
-            R("PESO IN ACQUA", s0.weightKg, s1.weightKg, s0.weightKg / 4500f, s1.weightKg / 4500f, { "%.0f kg".format(it) }, false),
-            R("CONSUMO", s0.fuelLh, s1.fuelLh, s0.fuelLh / 140f, s1.fuelLh / 140f, { "%.1f l/h".format(it) }, false),
-            R("AFFIDABILITÀ", s0.reliability, s1.reliability, s0.reliability / 100f, s1.reliability / 100f, { "%.0f/100".format(it) }, true),
-            R("RUMORE", s0.noiseDb, s1.noiseDb, (s0.noiseDb - 55f) / 50f, (s1.noiseDb - 55f) / 50f, { "%.0f dB".format(it) }, false),
-            R("AUTONOMIA", s0.rangeKm, s1.rangeKm, s0.rangeKm / 700f, s1.rangeKm / 700f, { "%.0f km".format(it) }, true),
+        class R(val label: String, val icon: String, val v0: Float, val v1: Float, val f0: Float, val f1: Float, val fmt: (Float) -> String,
+                val delta: (Float) -> String, val higherBetter: Boolean, val col: Int)
+        fun sgn(d: Float, f: String) = (if (d > 0) "+" else "−") + f.format(abs(d))
+        val cols = listOf(
+            R("VELOCITÀ", "bolt", s0.topKmh, s1.topKmh, (s0.topKmh - 50f) / 170f, (s1.topKmh - 50f) / 170f, { "%.0f".format(it) }, { sgn(it, "%.0f") }, true, Color.rgb(64, 170, 255)),
+            R("0–50", "next", s0.t50, s1.t50, acc(s0.t50), acc(s1.t50), { if (it < 0f) "—" else "%.1fs".format(it) }, { sgn(it, "%.1f") }, false, Color.rgb(255, 150, 40)),
+            R("MANOVRA", "boat", s0.handling, s1.handling, s0.handling / 100f, s1.handling / 100f, { "%.0f".format(it) }, { sgn(it, "%.0f") }, true, Color.rgb(170, 110, 255)),
+            R("SCAFO", "shield", s0.hullHp, s1.hullHp, s0.hullHp / 1300f, s1.hullHp / 1300f, { "%.0f".format(it) }, { sgn(it, "%.0f") }, true, Color.rgb(60, 200, 150)),
+            R("AFFIDAB.", "star", s0.reliability, s1.reliability, s0.reliability / 100f, s1.reliability / 100f, { "%.0f".format(it) }, { sgn(it, "%.0f") }, true, Color.rgb(255, 205, 60)),
         )
-        val rowH = 22 * dp * u.coerceAtMost(1f)
-        var y = y0
-        // as many rows as fit; the ones that change first
-        val order = rows.sortedByDescending { if (abs(it.v1 - it.v0) > 1e-3f * max(1f, abs(it.v0))) 1 else 0 }
-        for (r in order) {
-            if (y + rowH > maxY) break
-            val changed = abs(r.v1 - r.v0) > 1e-3f * max(1f, abs(r.v0))
-            val better = if (r.higherBetter) r.v1 > r.v0 else (r.v1 < r.v0 && r.v1 >= 0f)
-            ink.label(r.label, px, y + 8 * dp, 8f, Theme.TEXT_DIM, face = Theme.condensedBold, spacing = 0.12f)
-            val txt = if (changed) "${r.fmt(r.v0)} → ${r.fmt(r.v1)}" else r.fmt(r.v0)
-            ink.label(txt, px + pw, y + 8 * dp, 10f, if (!changed) Theme.TEXT else if (better) Theme.C_GREEN else Theme.RED, Paint.Align.RIGHT, Theme.condensedBold)
-            val by = y + 12 * dp
-            val bar = RectF(px, by, px + pw, by + 4 * dp)
-            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(bar, 2 * dp, 2 * dp, ink.fill)
-            val f0 = r.f0.coerceIn(0.03f, 1f) * ease(a * 1.2f); val f1 = r.f1.coerceIn(0.03f, 1f) * ease(a * 1.2f)
+        fun changed(v0: Float, v1: Float) = abs(v1 - v0) > 1e-3f * max(1f, abs(v0))
+        val chipH = 30 * dp
+        val labelsH = 26 * dp
+        val avail = maxY - y0
+        if (avail < 60 * dp) return y0
+        val chartH = (avail - chipH - labelsH - 18 * dp).coerceIn(34 * dp, 120 * dp)
+        val top = y0 + 14 * dp; val bot = top + chartH
+        val n = cols.size; val gap = 9 * dp; val cw = (pw - gap * (n - 1)) / n
+        val grow = ease((a * 1.2f).coerceIn(0f, 1f))
+        // faint guide lines behind the columns
+        ink.stroke.color = Color.argb(28, 255, 255, 255); ink.stroke.strokeWidth = 1f * dp
+        for (k in 1..3) { val gy = bot - chartH * k / 4f; c.drawLine(px, gy, px + pw, gy, ink.stroke) }
+        for ((i, r) in cols.withIndex()) {
+            val x = px + i * (cw + gap)
+            val track = RectF(x, top, x + cw, bot)
+            ink.fill.style = Paint.Style.FILL; ink.fill.shader = null; ink.fill.color = Color.argb(34, 255, 255, 255)
+            c.drawRoundRect(track, 7 * dp, 7 * dp, ink.fill)
+            val f0 = r.f0.coerceIn(0.04f, 1f) * grow; val f1 = r.f1.coerceIn(0.04f, 1f) * grow
+            val ch = changed(r.v0, r.v1)
             val lo = min(f0, f1); val hi = max(f0, f1)
-            ink.fill.alpha = 255
-            ink.fill.shader = LinearGradient(px, 0f, px + pw, 0f, Theme.ACCENT_DK, Theme.ACCENT, Shader.TileMode.CLAMP)
-            c.drawRoundRect(RectF(px, by, px + pw * lo, by + 4 * dp), 2 * dp, 2 * dp, ink.fill); ink.fill.shader = null
-            if (changed) {
-                // the bar is "how good": a gain grows it (green), a loss shrinks it (red)
-                val gain = if (r.higherBetter) r.v1 > r.v0 else r.v1 < r.v0
-                ink.fill.color = if (gain) Theme.C_GREEN else Theme.RED
-                c.drawRoundRect(RectF(px + pw * lo, by, px + pw * hi, by + 4 * dp), 2 * dp, 2 * dp, ink.fill)
+            val gain = if (r.higherBetter) r.v1 > r.v0 else (r.v1 < r.v0 && r.v1 >= 0f)
+            // the column (what you have), then the change of the job on top of it
+            ink.fill.shader = LinearGradient(0f, bot, 0f, top, Color.rgb((Color.red(r.col) * 0.5f).toInt(), (Color.green(r.col) * 0.5f).toInt(), (Color.blue(r.col) * 0.5f).toInt()), r.col, Shader.TileMode.CLAMP)
+            c.drawRoundRect(RectF(x, bot - chartH * (if (ch) lo else f0), x + cw, bot), 7 * dp, 7 * dp, ink.fill); ink.fill.shader = null
+            if (ch) {
+                val pulse = 0.75f + 0.25f * sin(System.nanoTime() / 2.2e8).toFloat()
+                ink.fill.color = Color.argb((255 * pulse).toInt(), Color.red(if (gain) Theme.C_GREEN else Theme.RED), Color.green(if (gain) Theme.C_GREEN else Theme.RED), Color.blue(if (gain) Theme.C_GREEN else Theme.RED))
+                c.drawRoundRect(RectF(x, bot - chartH * hi, x + cw, bot - chartH * lo + 6 * dp), 7 * dp, 7 * dp, ink.fill)
+                // the delta just above the column
+                val d = r.v1 - r.v0
+                ink.label(r.delta(d), x + cw / 2, bot - chartH * hi - 4 * dp, 9f, if (gain) Theme.C_GREEN else Theme.RED, Paint.Align.CENTER, Theme.black)
             }
-            y += rowH
+            // the icon in the column's foot, the value and the name under it
+            ink.icon(r.icon, x + cw / 2, bot - 11 * dp, Color.argb(220, 255, 255, 255), 0.5f)
+            ink.label(r.fmt(if (ch) r.v1 else r.v0), x + cw / 2, bot + 13 * dp, 11f, if (!ch) Theme.TEXT else if (gain) Theme.C_GREEN else Theme.RED, Paint.Align.CENTER, Theme.black)
+            ink.label(r.label, x + cw / 2, bot + 24 * dp, 7f, Theme.TEXT_DIM, Paint.Align.CENTER, Theme.condensedBold, 0.1f)
         }
-        return y
+        // the running numbers
+        val cy = bot + labelsH + 6 * dp
+        class C(val label: String, val v0: Float, val v1: Float, val fmt: (Float) -> String, val higherBetter: Boolean)
+        val chips = listOf(
+            C("PESO", s0.weightKg, s1.weightKg, { "%.0f kg".format(it) }, false),
+            C("CONSUMO", s0.fuelLh, s1.fuelLh, { "%.1f l/h".format(it) }, false),
+            C("AUTONOMIA", s0.rangeKm, s1.rangeKm, { "%.0f km".format(it) }, true),
+        )
+        val cg = 6 * dp; val chw = (pw - cg * 2) / 3
+        for ((i, ch) in chips.withIndex()) {
+            val r = RectF(px + i * (chw + cg), cy, px + i * (chw + cg) + chw, cy + chipH)
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(70, 0, 10, 30); c.drawRoundRect(r, 9 * dp, 9 * dp, ink.fill)
+            ink.stroke.color = Color.argb(45, 255, 255, 255); ink.stroke.strokeWidth = 1f * dp; c.drawRoundRect(r, 9 * dp, 9 * dp, ink.stroke)
+            val chg = changed(ch.v0, ch.v1)
+            val good = if (ch.higherBetter) ch.v1 > ch.v0 else ch.v1 < ch.v0
+            ink.label(ch.label, r.left + 8 * dp, r.top + 11 * dp, 6.5f, Theme.TEXT_DIM, face = Theme.condensedBold, spacing = 0.12f)
+            var vs = 10.5f; val vt = ch.fmt(if (chg) ch.v1 else ch.v0)
+            while (vs > 7.5f && ink.width(vt, vs, Theme.black) > chw - 16 * dp) vs -= 0.5f
+            ink.label(vt, r.left + 8 * dp, r.bottom - 6 * dp, vs, if (!chg) Theme.TEXT else if (good) Theme.C_GREEN else Theme.RED, face = Theme.black)
+        }
+        return cy + chipH
     }
 
     private fun wrap(s: String, w: Float, size: Float): List<String> {
@@ -452,7 +501,11 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
             val ctx = host.context
             val et = android.widget.EditText(ctx); et.setSingleLine(); et.filters = arrayOf(android.text.InputFilter.LengthFilter(16)); et.setText(pendingName.ifBlank { BoatGarage.modsOf().name })
             android.app.AlertDialog.Builder(ctx).setTitle("Il nome della barca").setView(et)
-                .setPositiveButton("OK") { _, _ -> pendingName = et.text.toString().trim().replace(";", "").replace("=", "").take(16) }
+                .setPositiveButton("OK") { _, _ ->
+                    val n = com.blazebaal.venice.core.NameFilter.clean(et.text.toString())
+                    if (n.isNotEmpty() && !com.blazebaal.venice.core.NameFilter.ok(n)) { pendingName = ""; say("Questo nome non si può scrivere sulla barca: scegline un altro") }
+                    else pendingName = n
+                }
                 .setNegativeButton("Annulla", null).show()
         }
     }
