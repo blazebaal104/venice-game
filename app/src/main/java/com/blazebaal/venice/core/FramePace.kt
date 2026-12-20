@@ -6,10 +6,9 @@ import kotlin.math.roundToInt
 /**
  * Frame rates a display can actually show evenly.
  *
- * A frame rate only looks smooth when every frame stays on screen for the same whole number of refreshes. 90 fps on a
- * panel that only offers 60 and 120 Hz alternates 8.3 ms and 16.7 ms frames: it judders and feels worse than a steady
- * 60. So the rate the game holds is always a divisor of one of the display's modes, and the display is asked for the
- * mode that matches it (60 Hz for 60 fps: then vsync alone paces the frames, and the panel uses less power).
+ * The display is asked for the mode that matches the game's rate (60 Hz for 60 fps: vsync alone then paces the
+ * frames, and the panel uses less power; the highest mode for anything above 60). The frame-rate cap itself is not
+ * rounded to these rates (Thermal.fps): a phone that renders 90-110 on a 120 Hz panel should show 90-110, not 60.
  */
 object FramePace {
     /** the rates the game can hold, highest first */
