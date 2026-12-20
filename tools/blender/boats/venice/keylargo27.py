@@ -30,7 +30,7 @@ def knuckle(x):        # the flared bow knuckle / spray line, fading aft into th
 def gunwale(x):        # the sheer: sweeping down aft, a crisp rise to the bow
     f = sm(-0.3, X1, x)
     y = 1.25 * (1 - f ** 2.1) ** 0.55 + 0.01 - 0.05 * (1 - sm(X0, X0 + 1.2, x))
-    z = 0.74 + 0.30 * sm(-1.5, X1, x) ** 1.8 - 0.05 * (1 - sm(X0, -1.0, x))
+    z = 0.74 + 0.30 * sm(-1.5, X1, x) ** 1.8 + 0.10 * sm(2.8, X1, x) ** 2 - 0.05 * (1 - sm(X0, -1.0, x))
     return (y, z)
 
 NX = 140
@@ -90,7 +90,9 @@ HV, HF = [], []
 rows = []
 for x in XS:
     sec = section(x)
-    rows.append([(x, y, z) for (y, z) in reversed(sec)] + [(x, -y, z) for (y, z) in sec[1:]])
+    kz0 = keel_z(x); top = gunwale(x)[1]
+    rk = lambda z: 0.45 * sm(2.6, X1, x) * max(0.0, (z - kz0) / max(top - kz0, 0.1))
+    rows.append([(x + rk(z), y, z) for (y, z) in reversed(sec)] + [(x + rk(z), -y, z) for (y, z) in sec[1:]])
 add_grid(HV, HF, rows, flip=True)
 nsec = len(section(0.0)); ncol = len(rows[0])
 # materials per face from height and the line it sits between
