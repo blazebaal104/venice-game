@@ -65,6 +65,8 @@ object Reports {
         }
     }
     private var installed = false
+    /** a problem worth reporting that isn't a crash (a failed update): kept and sent like a crash */
+    fun log(ctx: Context, j: JSONObject) { save(ctx.applicationContext, j); if (Settings.reports == 1) sendFiles(ctx) }
     private fun save(ctx: Context, j: JSONObject) {
         val d = dir(ctx); if ((d.listFiles()?.size ?: 0) >= 5) return
         File(d, "${System.currentTimeMillis()}-${j.optString("kind")}.json").writeText(j.toString())
