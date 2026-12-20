@@ -22,8 +22,8 @@ def lp(a, b, t): return a + (b - a) * t
 def half_w(x):            # half beam at the sheer: full aft, a fine straight-tapering entry to a sharp stem
     t = max(0.0, (x + 0.5) / (XB + 0.5))
     return 1.0 * (1 - t ** 1.7) * (0.94 + 0.06 * ss(XT, -0.8, x)) + 0.01
-def sheer_z(x): return 0.64 + 0.44 * max(0.0, (x + 0.6) / (XB + 0.6)) ** 2.3      # the sheer sweeps up to the bow
-def keel_z(x): return -0.22 + (sheer_z(XB) - 0.06 + 0.22) * max(0.0, (x - 0.3) / (XB - 0.3)) ** 1.7   # the forefoot rises in a raked curve to the stem head
+def sheer_z(x): return 0.66 + 0.16 * ss(0.3, XB, x) ** 1.8          # an almost straight sheer, a gentle lift forward
+def keel_z(x): return -0.22 + (sheer_z(XB) - 0.05 + 0.22) * max(0.0, (x - 0.9) / (XB - 0.9)) ** 1.12   # flat keel, then a straight ramp up to the stem head
 def expo(x): return lp(3.2, 1.6, ss(0.0, XB, x))         # forward the sections turn into a V         # superellipse exponent: boxy aft, round forward
 def vee(x): return 0.10 + 0.10 * ss(0.0, XB, x)          # a shallow V pressed into the bottom
 

@@ -20,19 +20,20 @@ def ss(a, b, x):
 def V3(a): return Vector(a)
 
 # boundary curves of the port half, each a function of u (0 aft .. 1 fwd) or of v (0 low .. 1 high)
-def keel(u):
-    x = XT + (XB - 0.62 - XT) * u
-    return V3((x, 0.0, -0.30 + 0.66 * ss(0.5, 1.0, u) ** 1.7))
+ZTIP = 1.00
+def keel(u):                  # flat keel, then a straight ramp up to the stem head
+    x = XT + (XB - 0.06 - XT) * u
+    return V3((x, 0.0, -0.30 + (ZTIP - 0.05 + 0.30) * max(0.0, (u - 0.62) / 0.38) ** 1.12))
 def chine(u):
-    x = XT + (XB - 0.58 - XT) * u
+    x = XT + (XB - 0.05 - XT) * u
     t = max(0.0, (u - 0.38) / 0.62)
     y = 0.95 * (1 - t ** 1.5) + 0.004
-    return V3((x, y, 0.0 + 0.40 * ss(0.5, 1.0, u) ** 1.6))
-def sheer(u):
+    return V3((x, y, 0.0 + (ZTIP - 0.04) * max(0.0, (u - 0.58) / 0.42) ** 1.12))
+def sheer(u):                 # an almost straight sheer with a gentle lift forward
     x = XT + (XB - XT) * u
     t = max(0.0, (u - 0.35) / 0.65)
     y = 1.12 * (1 - t ** 1.7) + 0.005
-    return V3((x, y, 0.70 + 0.50 * max(0.0, (u - 0.30) / 0.70) ** 2.2))      # the sheer sweeps up to the bow
+    return V3((x, y, 0.70 + (ZTIP - 0.70) * ss(0.3, 1.0, u) ** 1.9))
 def stem(v, lo, hi):          # straight raked stem from (lo) to (hi)
     return lo.lerp(hi, v)
 def transom(v, lo, hi):
@@ -129,7 +130,7 @@ def block(name, c, h, mt, bev=0.02):
 def gun(x):
     u = (x - XT) / (XB - XT); p = sheer(max(0, min(1, u))); return p.y, p.z
 def chine_at(x):
-    u = (x - XT) / (XB - 0.58 - XT); p = chine(max(0, min(1, u))); return p.y, p.z
+    u = (x - XT) / (XB - 0.05 - XT); p = chine(max(0, min(1, u))); return p.y, p.z
 # deck moulding: gunwale tops and the cockpit liner with a sole, the raised foredeck forward
 SOLE = 0.26; FD = 1.45
 dv, df, dm = [], [], []
