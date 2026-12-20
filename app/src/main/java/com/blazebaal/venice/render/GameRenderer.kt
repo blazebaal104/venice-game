@@ -245,6 +245,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         Bench.contextCreated()
+        Program.current = 0
         if (Bench.uncap) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), 0) } catch (_: Exception) { }
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
@@ -1580,12 +1581,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val w = max(64, (width * scale).toInt()); val h = max(64, (height * scale).toInt())
         Bench.drain()
         scene?.release(); refl?.release(); bloomA?.release(); bloomB?.release()
-        scene = Target(w, h, !Settings.simple, true)          // "Semplice": 8-bit colour, half the memory traffic of HDR
+        scene = Target(w, h, !Settings.simple, true, packed = true)          // "Semplice": 8-bit colour, half the memory traffic of HDR
         val rs = Settings.reflectionScale(); reflScaleNow = rs
         if (!Settings.simple) { reflLow?.release(); reflLow = null }
-        refl = if (Settings.simple) null else Target(max(32, (w * rs).toInt()), max(32, (h * rs).toInt()), true, true)
+        refl = if (Settings.simple) null else Target(max(32, (w * rs).toInt()), max(32, (h * rs).toInt()), true, true, packed = true)
         reflValid = false
-        bloomA = Target(w / 4, h / 4, true, false); bloomB = Target(w / 4, h / 4, true, false)
+        bloomA = Target(w / 4, h / 4, true, false, packed = true); bloomB = Target(w / 4, h / 4, true, false, packed = true)
         GameState.renderScale = scale * GameState.surfaceK
     }
 
@@ -2100,6 +2101,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     /** a known GL state at the start of every frame: whatever a pass left behind can't carry over */
     private fun resetState() {
+        Program.current = 0          // whatever ran before (another view, a new context): set the next program for sure
         glDepthMask(true); glColorMask(true, true, true, true); glDisable(GL_BLEND); glDisable(GL_SCISSOR_TEST)
         glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glDisable(GL_CULL_FACE)
     }
@@ -2807,6 +2809,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawCells(m: Mesh, c: SubCells?, t: GpuTile, fadeDist: Float, lodMin: Float = 0f, lodMax: Float = Float.MAX_VALUE) {
         if (c == null || !Bench.on("cells")) { m.draw(); return }
         var runFirst = 0; var runCount = 0
+        // a run may jump over cells that are only off-screen (their triangles are clipped before any pixel work): a
+        // few thousand extra vertices cost far less than another draw call (on ANGLE, the S26's GL-over-Vulkan
+        // layer, each one is a validated Vulkan draw). Cells left out for any other reason (hidden behind a wall, past
+        // a LOD split or the fade) would shade pixels: they always end the run.
+        var bridge = true
         for (i in 0 until SubCells.N * SubCells.N) {
             val n = c.count[i]; if (n == 0) continue
             val b = i * 6
@@ -2827,15 +2834,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val dx = max(abs(x0 - camX), abs(x1 - camX)); val dy = max(abs(y0 - camY), abs(y1 - camY)); val dz = max(abs(z0 - camZ), abs(z1 - camZ))
                 show = dx * dx + dy * dy + dz * dz >= lodMin * lodMin
             }
-            if (show) {
-                show = boxVisible(x0, y0, z0, x1, y1, z1) && !cover.hides(x0,y0,z0,x1,y1,z1)
-            }
-            if (!show) continue
-            if (runCount > 0 && runFirst + runCount == c.first[i]) runCount += n
+            if (!show) { bridge = false; continue }
+            if (!boxVisible(x0, y0, z0, x1, y1, z1)) continue                       // off-screen only: may be bridged
+            if (cover.hides(x0,y0,z0,x1,y1,z1)) { bridge = false; continue }
+            val end = runFirst + runCount
+            if (runCount > 0 && end == c.first[i]) runCount += n
+            else if (runCount > 0 && bridge && Bench.on("bridge") && c.first[i] > end && c.first[i] - end <= CELL_BRIDGE) runCount = c.first[i] + n - runFirst
             else { if (runCount > 0) m.drawRange(runFirst, runCount); runFirst = c.first[i]; runCount = n }
+            bridge = true
         }
         if (runCount > 0) m.drawRange(runFirst, runCount)
     }
+    /** most vertices a draw run may jump over (off-screen cells only) instead of being split in two */
+    private val CELL_BRIDGE = 6144
     /** distance from the camera to the farthest corner of a chunk's square */
     private fun farDist(t: GpuTile): Float = hypot(abs(camX - t.cx) + TILE_SIZE / 2f, abs(camY - t.cy) + TILE_SIZE / 2f)
     private fun mooredDist() = min(Settings.detailDistance, if (Settings.simple) 90f else 230f)
@@ -2861,12 +2872,35 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private fun initWakeTexture() {
-        WakeWaves.clear(); uploaded = -1; wakeDebt = 0f
+        wakeWorker?.clear() ?: WakeWaves.clear(); uploaded = -1; wakeDebt = 0f
         wakeTexture = makeWakeTexture(WakeWaves.N,GL_RG8)
         farWakeTexture = makeWakeTexture(FarWake.N,GL_R8)
     }
 
     private fun bindWakes(p: Program) {
+        val ww = wakeWorker
+        if (ww != null) {
+            // the newest finished field, uploaded once; its origins come with it (never a texture from one step
+            // placed with the origin of another)
+            glActiveTexture(GL_TEXTURE12); glBindTexture(GL_TEXTURE_2D, farWakeTexture)
+            glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, wakeTexture)
+            ww.takeFresh { f ->
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WakeWaves.N, WakeWaves.N, GL_RG, GL_UNSIGNED_BYTE, f.wake)
+                if (f.farOn) {
+                    glActiveTexture(GL_TEXTURE12)
+                    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, FarWake.N, FarWake.N, GL_RED, GL_UNSIGNED_BYTE, f.far)
+                    glActiveTexture(GL_TEXTURE11)
+                }
+                fieldOn = f.on; fieldOx = f.ox; fieldOy = f.oy
+                farFieldOn = f.farOn; farOx = f.fox; farOy = f.foy
+            }
+            p.i("uField", 11)
+            if (fieldOn) p.vec3("uFieldBox", fieldOx, fieldOy, 1f/(WakeWaves.N*WakeWaves.CELL)) else p.vec3("uFieldBox", 0f, 0f, 0f)
+            p.i("uFarField", 12)
+            glUniform2f(p.loc("uFieldBlend"),FarWake.BLEND_IN,FarWake.BLEND_OUT)
+            if (farFieldOn) p.vec3("uFarFieldBox", farOx, farOy, 1f/FarWake.SIZE) else p.vec3("uFarFieldBox",0f,0f,0f)
+            return
+        }
         val dirty = uploaded != WakeWaves.textureRevision
         glActiveTexture(GL_TEXTURE11); glBindTexture(GL_TEXTURE_2D, wakeTexture)
         if (dirty) {
@@ -2899,8 +2933,34 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         WakeWaves.emit(id, px, py, speed, world)
     }
 
+    /** the wake solver's own thread (core/WakeWorker): the render thread only lists the boats and uploads results */
+    private var wakeWorker: com.blazebaal.venice.core.WakeWorker? = null
+    private val wakeDebts = FloatArray(com.blazebaal.venice.core.WakeWorker.MAX_STEPS)
+    private var fieldOn = false; private var fieldOx = 0f; private var fieldOy = 0f
+    private var farFieldOn = false; private var farOx = 0f; private var farOy = 0f
     private fun advanceWakes(dt: Float) {
         wakeDebt = min(0.14f, wakeDebt+dt)
+        if (wakeWorker == null && Bench.on("wakeThread")) wakeWorker = try { com.blazebaal.venice.core.WakeWorker(world) } catch (e: Throwable) { null }
+        val ww = wakeWorker
+        if (ww != null) {
+            if (wakeDebt < WakeWaves.STEP) return
+            var steps = 0; val keep = wakeDebt
+            while (wakeDebt >= WakeWaves.STEP && steps < wakeDebts.size) { wakeDebt -= WakeWaves.STEP; wakeDebts[steps++] = wakeDebt }
+            val sent = ww.submit(boat.x, boat.y, steps, wakeDebts) { s ->
+                if (!exploded && shift?.auto == null && !boat.airborne) s.add(-1, boat.x, boat.y, boat.heading, boat.surge, playerProp)
+                for ((id,q) in remotes) if (id !in remoteExploded)
+                    s.add(200000+id, q[0], q[1], q[3], q[6], if (q[9] < -0.5f) WakeWaves.TAXI else WakeWaves.RUNABOUT)
+                val mb = moored
+                if (mb != null) for (i in npcPoses.indices) {
+                    val q = npcPoses[i]
+                    val variant = mb.catalog.variants.getOrNull(q[3].toInt()) ?: continue
+                    s.add(npcIds[i], q[0], q[1], q[2], q[4], mb.propDistance(variant, npcIds[i]))
+                }
+                for (w in live.wakes) s.add(300000+w[6].toInt(), w[0], w[1], w[2], w[3], w[4])
+            }
+            if (!sent) wakeDebt = keep                    // still busy with the last one: ask again next frame
+            return
+        }
         while (wakeDebt >= WakeWaves.STEP) {
             wakeDebt -= WakeWaves.STEP
             WakeWaves.begin(boat.x,boat.y,world)

@@ -79,6 +79,10 @@ object WakeWaves {
         sources.clear(); ox = Float.NaN; oy = Float.NaN; revision++
     }
 
+    /** tests only: an empty field at step 0 (the emitters' beat follows the step count, so two runs compare only
+     *  from the same start) */
+    fun restartForTest() { clear(); revision = 0 }
+
     private fun shift(a: FloatArray, dx: Int, dy: Int) {
         val left = max(0, -dx); val right = min(N, N-dx)
         for (row in 0 until N) {
@@ -448,7 +452,24 @@ object WakeWaves {
         return (pressure[i]+linkedWave+lift-hollow).coerceIn(-0.65f,0.65f)
     }
 
+    // ---- published snapshots: when the solver runs on its own thread (WakeWorker), readers on other threads (hull
+    // buoyancy, the water mesh's LOD) must not see a grid half way through a step or a 4 m recentring shift. Each
+    // pack() then also writes the finished surface, its LOD bins and its origin into one of three snapshots and
+    // publishes it at once. A reader holds one only for a single sample (microseconds); with three in rotation and a
+    // publish at most every 33 ms, the one it holds is never rewritten under it.
+    class Snapshot {
+        val surf = FloatArray(N * N); val dist = BooleanArray(BINS * BINS)
+        var ox = Float.NaN; var oy = Float.NaN
+    }
+    private val snaps = Array(3) { Snapshot() }
+    private var nextSnap = 0
+    @Volatile private var front: Snapshot? = null
+    /** true while a WakeWorker owns the solver: sample() and disturbedAt() read the published snapshot */
+    @Volatile var snapshotReads = false
+        set(v) { field = v; if (!v) front = null }
+
     fun sample(px: Float, py: Float): Float {
+        if (snapshotReads) return sampleSnapshot(px, py)
         if (!enabled || !ox.isFinite()) return 0f
         val dist = max(abs(px-ox-N*CELL*0.5f),abs(py-oy-N*CELL*0.5f))
         val t0 = if (kelvinTrack) 0f else ((dist-FarWake.BLEND_IN)/(FarWake.BLEND_OUT-FarWake.BLEND_IN)).coerceIn(0f,1f)
@@ -463,29 +484,56 @@ object WakeWaves {
         return fine*(1f-t)+FarWake.sample(px,py)*t
     }
 
+    private fun sampleSnapshot(px: Float, py: Float): Float {
+        val s = front
+        if (!enabled || s == null || !s.ox.isFinite()) return if (enabled && !kelvinTrack) FarWake.sample(px, py) else 0f
+        val sx = s.ox; val sy = s.oy
+        val dist = max(abs(px-sx-N*CELL*0.5f),abs(py-sy-N*CELL*0.5f))
+        val t0 = if (kelvinTrack) 0f else ((dist-FarWake.BLEND_IN)/(FarWake.BLEND_OUT-FarWake.BLEND_IN)).coerceIn(0f,1f)
+        if (t0 >= 1f) return FarWake.sample(px,py)
+        val x = (px-sx)/CELL-0.5f; val y = (py-sy)/CELL-0.5f
+        if (!(x>=0f && y>=0f && x<N-1 && y<N-1)) return 0f
+        val i = y.toInt()*N+x.toInt()
+        val a = x-x.toInt(); val b = y-y.toInt()
+        val f = s.surf
+        val fine = (f[i]*(1f-a)+f[i+1]*a)*(1f-b)+(f[i+N]*(1f-a)+f[i+N+1]*a)*b
+        if (t0 <= 0f) return fine
+        val t = t0*t0*(3f-2f*t0)
+        return fine*(1f-t)+FarWake.sample(px,py)*t
+    }
+
     // Eight-cell bins, populated while packing the existing texture. No additional solver pass.
     private const val BINS = N / 8
     private val disturbed = BooleanArray(BINS * BINS)
     fun disturbedAt(x: Float, y: Float, hx: Float, hy: Float): Boolean {
-        if (!enabled || !ox.isFinite()) return false
+        val s = if (snapshotReads) (front ?: return false) else null
+        val bx = s?.ox ?: ox; val by = s?.oy ?: oy; val bins = s?.dist ?: disturbed
+        if (!enabled || !bx.isFinite()) return false
         val bin = CELL * 8
-        val i0 = max(0, floor((x-hx-ox)/bin).toInt())
-        val i1 = min(BINS-1, floor((x+hx-ox)/bin).toInt())
-        val j0 = max(0, floor((y-hy-oy)/bin).toInt())
-        val j1 = min(BINS-1, floor((y+hy-oy)/bin).toInt())
-        for (j in j0..j1) for (i in i0..i1) if (disturbed[j*BINS+i]) return true
+        val i0 = max(0, floor((x-hx-bx)/bin).toInt())
+        val i1 = min(BINS-1, floor((x+hx-bx)/bin).toInt())
+        val j0 = max(0, floor((y-hy-by)/bin).toInt())
+        val j1 = min(BINS-1, floor((y+hy-by)/bin).toInt())
+        for (j in j0..j1) for (i in i0..i1) if (bins[j*BINS+i]) return true
         return false
     }
 
     fun pack(out: java.nio.ByteBuffer) {
         out.clear()
-        disturbed.fill(false)
+        val snap = if (snapshotReads) snaps[nextSnap] else null
+        val bins = snap?.dist ?: disturbed
+        bins.fill(false)
+        val surf = snap?.surf
         for (i in h.indices) {
             val height = surface(i)
-            if (abs(height) > 0.008f || wash[i] > 0.05f) disturbed[i/(N*8)*BINS + i%N/8] = true
+            surf?.set(i, height)
+            if (abs(height) > 0.008f || wash[i] > 0.05f) bins[i/(N*8)*BINS + i%N/8] = true
             out.put((128.5f + height*192f).toInt().toByte())
             out.put((wash[i]*255f).toInt().toByte())
         }
         out.flip()
+        if (snap != null) { snap.ox = ox; snap.oy = oy; nextSnap = (nextSnap + 1) % snaps.size; front = snap }
     }
+    /** a cleared field published as such (no stale snapshot keeps a wake that is gone) */
+    fun publishEmpty() { if (snapshotReads) { val s = snaps[nextSnap]; s.surf.fill(0f); s.dist.fill(false); s.ox = Float.NaN; s.oy = Float.NaN; nextSnap = (nextSnap + 1) % snaps.size; front = s } }
 }

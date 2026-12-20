@@ -1469,6 +1469,51 @@ private fun Suite.define() {
         "checksum $sum"
     }
 
+    test("wake solver on its own thread: same field, same texture, same buoyancy as on the render thread") {
+        val w = WakeWaves
+        val steps = 75
+        fun srcAt(t: Int) = floatArrayOf(-1f, 3f + t * 0.45f, 2f + t * 0.05f, 0.11f, 13.5f, WakeWaves.RUNABOUT)
+        val probes = listOf(0f to 0f, 10f to 2f, 25f to 4f, 30f to 1f, -8f to -3f)
+        // the old way: everything on the calling thread
+        w.snapshotReads = false; w.restartForTest()
+        val debt = 0.01f
+        for (t in 0 until steps) {
+            val q = srcAt(t); w.begin(q[1], q[2], null)
+            val d = q[5] + q[4] * debt
+            w.emit(q[0].toInt(), q[1] - kotlin.math.cos(q[3]) * d, q[2] - kotlin.math.sin(q[3]) * d, q[4], null)
+            w.step()
+        }
+        val ref = java.nio.ByteBuffer.allocateDirect(w.N * w.N * 2); w.pack(ref)
+        val refSamples = probes.map { (x, y) -> w.sample(x + srcAt(steps - 1)[1], y + srcAt(steps - 1)[2]) }
+        check(refSamples.any { kotlin.math.abs(it) > 0.005f }) { "the reference wake is flat: test proves nothing" }
+        // the new way: the worker steps, the caller only submits and reads the published result
+        w.restartForTest()
+        val ww = com.blazebaal.venice.core.WakeWorker(null)
+        try {
+            val debts = FloatArray(com.blazebaal.venice.core.WakeWorker.MAX_STEPS) { debt }
+            for (t in 0 until steps) {
+                val q = srcAt(t)
+                var ok = false
+                for (tries in 0 until 400) { ok = ww.submit(q[1], q[2], 1, debts) { it.add(-1, q[1], q[2], q[3], q[4], q[5]) }; if (ok) break; Thread.sleep(1) }
+                check(ok) { "worker never took step $t" }
+                ww.idle()
+            }
+            var same = false; var diff = -1
+            check(ww.takeFresh { f ->
+                f.wake.position(0); ref.position(0)
+                same = true
+                for (i in 0 until w.N * w.N * 2) if (f.wake.get(i) != ref.get(i)) { same = false; diff = i; break }
+            }) { "nothing published" }
+            check(same) { "packed field differs at byte $diff" }
+            check(!ww.takeFresh { }) { "the same field handed out twice" }
+            val got = probes.map { (x, y) -> w.sample(x + srcAt(steps - 1)[1], y + srcAt(steps - 1)[2]) }
+            for (k in probes.indices) check(kotlin.math.abs(got[k] - refSamples[k]) < 1e-6f) { "buoyancy sample $k: ${got[k]} vs ${refSamples[k]}" }
+            check(w.disturbedAt(srcAt(steps - 1)[1], srcAt(steps - 1)[2], 3f, 3f)) { "LOD bins not published" }
+            ww.clear(); ww.idle()
+            check(w.sample(srcAt(steps - 1)[1], srcAt(steps - 1)[2]) == 0f) { "a cleared field still floats boats" }
+        } finally { ww.shutdown(); w.clear() }
+        "$steps steps: identical texture, ${probes.size} identical samples, clear publishes flat water"
+    }
 }
 
 fun main(args: Array<String>) {

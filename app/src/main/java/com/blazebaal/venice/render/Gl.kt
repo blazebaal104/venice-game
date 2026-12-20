@@ -29,14 +29,47 @@ class Program(vs: String, fs: String, name: String) {
         if (ok[0] == 0) { val log = glGetProgramInfoLog(id); Log.e("Venice", "$name link error: $log"); throw RuntimeException("$name: $log") }
     }
 
-    fun use() = glUseProgram(id)
-    fun loc(n: String) = locs.getOrPut(n) { glGetUniformLocation(id, n) }
-    fun mat4(n: String, m: FloatArray) { val location = loc(n); if (location >= 0) glUniformMatrix4fv(location, 1, false, m, 0) }
-    fun vec2(n: String, x: Float, y: Float) { val location = loc(n); if (location >= 0) glUniform2f(location, x, y) }
-    fun vec3(n: String, x: Float, y: Float, z: Float) { val location = loc(n); if (location >= 0) glUniform3f(location, x, y, z) }
-    fun vec3(n: String, v: FloatArray) { val location = loc(n); if (location >= 0) glUniform3f(location, v[0], v[1], v[2]) }
-    fun f(n: String, v: Float) { val location = loc(n); if (location >= 0) glUniform1f(location, v) }
-    fun i(n: String, v: Int) { val location = loc(n); if (location >= 0) glUniform1i(location, v) }
+    // Redundant state never reaches the driver. Every common() call used to send ~25 uniforms and every chunk its
+    // model matrix, changed or not. Each call is a JNI hop, and on ANGLE (the S26's Xclipse runs GLES as a layer over
+    // Vulkan) any uniform write marks the program's whole uniform block dirty: the next draw copies all of it into a
+    // fresh buffer and rebinds a descriptor set. So a value that is already set is skipped, and so is a program that
+    // is already in use.
+    fun use() { if (current != id) { glUseProgram(id); current = id } }
+    private fun location(n: String) = locs.getOrPut(n) { glGetUniformLocation(id, n) }
+    /** for code that calls glUniform* itself: that location is then never cached (it can change behind our back) */
+    fun loc(n: String): Int { val l = location(n); if (l >= 0) slot(l)?.let { it[16] = EXTERNAL }; return l }
+    private var cache = arrayOfNulls<FloatArray>(32)
+    /** last values sent to [l] (16 floats; [16] = how many are valid, EXTERNAL = never cache), or null when too high */
+    private fun slot(l: Int): FloatArray? {
+        if (l >= 4096) return null
+        if (l >= cache.size) cache = cache.copyOf(maxOf(l + 1, cache.size * 2))
+        return cache[l] ?: FloatArray(17).also { cache[l] = it }
+    }
+    /** true when [l] already holds these [k] values (and remembers them otherwise) */
+    private inline fun same(l: Int, k: Int, get: (Int) -> Float): Boolean {
+        val s = slot(l) ?: return false
+        if (s[16] == EXTERNAL) return false
+        if (s[16] == k.toFloat()) {
+            var eq = true
+            for (j in 0 until k) if (s[j] != get(j)) { eq = false; break }
+            if (eq) return true
+        }
+        for (j in 0 until k) s[j] = get(j)
+        s[16] = k.toFloat()
+        return false
+    }
+    fun mat4(n: String, m: FloatArray) { val l = location(n); if (l >= 0 && !same(l, 16) { m[it] }) glUniformMatrix4fv(l, 1, false, m, 0) }
+    fun vec2(n: String, x: Float, y: Float) { val l = location(n); if (l >= 0 && !same(l, 2) { if (it == 0) x else y }) glUniform2f(l, x, y) }
+    fun vec3(n: String, x: Float, y: Float, z: Float) { val l = location(n); if (l >= 0 && !same(l, 3) { when (it) { 0 -> x; 1 -> y; else -> z } }) glUniform3f(l, x, y, z) }
+    fun vec3(n: String, v: FloatArray) { val l = location(n); if (l >= 0 && !same(l, 3) { v[it] }) glUniform3f(l, v[0], v[1], v[2]) }
+    fun f(n: String, v: Float) { val l = location(n); if (l >= 0 && !same(l, 1) { v }) glUniform1f(l, v) }
+    fun i(n: String, v: Int) { val l = location(n); if (l >= 0 && !same(l, 1) { v.toFloat() }) glUniform1i(l, v) }
+
+    companion object {
+        private const val EXTERNAL = -1f
+        /** the program in use (0 = unknown: the frame start and a new GL context reset it) */
+        @JvmStatic var current = 0
+    }
 }
 
 fun floatBuffer(a: FloatArray): FloatBuffer =
@@ -245,7 +278,8 @@ object TexArrays {
 }
 
 /** Off-screen colour target with depth; tries half-float HDR first. */
-class Target(val w: Int, val h: Int, hdr: Boolean, depth: Boolean) {
+/** [packed]: colour only (RGB, never negative, alpha never read) - may use the 32-bit packed float format */
+class Target(val w: Int, val h: Int, hdr: Boolean, depth: Boolean, packed: Boolean = false) {
     val fbo: Int; val tex: Int; private var rb = 0
     var isHdr = false
     init {
@@ -266,7 +300,7 @@ class Target(val w: Int, val h: Int, hdr: Boolean, depth: Boolean) {
         }
         // HDR: packed 32-bit float colour (R11G11B10) where the GPU can render to it - half the memory traffic of
         // RGBA16F on every pass that writes or reads the scene (nothing reads the scene's alpha); else RGBA16F
-        if (hdr && packedHdrOk) { while (glGetError() != GL_NO_ERROR) { }; alloc(GL_R11F_G11F_B10F, GL_HALF_FLOAT, GL_RGB); isHdr = glGetError() == GL_NO_ERROR && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE; if (!isHdr) packedHdrOk = false }
+        if (hdr && packed && packedHdrOk) { while (glGetError() != GL_NO_ERROR) { }; alloc(GL_R11F_G11F_B10F, GL_HALF_FLOAT, GL_RGB); isHdr = glGetError() == GL_NO_ERROR && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE; if (!isHdr) packedHdrOk = false }
         if (hdr && !isHdr) { alloc(GL_RGBA16F, GL_HALF_FLOAT); isHdr = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE }
         if (!isHdr) alloc(GL_RGBA8, GL_UNSIGNED_BYTE)
         // never leave fresh video memory uninitialised (it can hold NaNs that leak into later passes)
