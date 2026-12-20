@@ -229,8 +229,9 @@ class MainActivity : Activity(), GameActions {
         if (!renderer.ready || Bench.active) return
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Prova prestazioni")
-            .setMessage("La barca guida da sola sul Canal Grande per 70 secondi, con la grafica che usi adesso. Non toccare niente fino al risultato.")
+            .setMessage("La barca guida da sola sul Canal Grande per 70 secondi, con la grafica che usi adesso. La prova a 120 FPS mantiene la protezione termica e non cambia le impostazioni salvate. Non toccare niente fino al risultato.")
             .setPositiveButton("Inizia") { _, _ -> startPhoneTest(false) }
+            .setNeutralButton("Prova a 120 FPS") { _, _ -> startPhoneTest(false, 120) }
             .setNegativeButton("Annulla", null).show()
     }
     private var inviteChecked = false
@@ -252,11 +253,11 @@ class MainActivity : Activity(), GameActions {
             .show()
     }
     /** agreed: the player has already said yes to sending the result */
-    private fun startPhoneTest(agreed: Boolean) {
+    private fun startPhoneTest(agreed: Boolean, target: Int = 0) {
         Settings.save(this)
         screens.open(Screen.NONE)
         // the page is closed first (an open page stops the run), then the run starts on the GL thread
-        glView.queueEvent { Bench.startPhone(this) { r -> runOnUiThread { if (!isFinishing) phoneResult(r, agreed) } } }
+        glView.queueEvent { Bench.startPhone(this, target) { r -> runOnUiThread { if (!isFinishing) phoneResult(r, agreed) } } }
     }
     private fun phoneResult(r: JSONObject, agreed: Boolean) {
         val mode = if (Settings.simple) "Semplice" else "Realistica"
@@ -265,7 +266,7 @@ class MainActivity : Activity(), GameActions {
         // the GPU's time per part of the picture (phones where it can be measured): the heaviest four
         val gp = r.optJSONObject("gpuPass")
         val gpuLine = if (gp == null || gp.length() == 0) "" else "\nGPU per parte: " + gp.keys().asSequence().map { it to gp.optDouble(it) }.sortedByDescending { it.second }.take(4).joinToString(" · ") { "${it.first} ${it.second} ms" }
-        val numbers = "Obiettivo: ${r.optInt("fpsTarget")} FPS · Frame oltre 20 ms: ${r.optInt("over20ms")}\nNei momenti peggiori: $low FPS\nScatti: ${r.optInt("hitches")} (caricamento: ${r.optInt("hitchUpload")}, risoluzione: ${r.optInt("hitchRetarget")})\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°$gpuLine"
+        val numbers = "Obiettivo: ${r.optInt("fpsTarget")} FPS · Limite finale ${r.optInt("fpsCap")} FPS\nFrame oltre 20 ms: ${r.optInt("over20ms")}\nNei momenti peggiori: $low FPS\nScatti: ${r.optInt("hitches")} (caricamento: ${r.optInt("hitchUpload")}, risoluzione: ${r.optInt("hitchRetarget")})\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°$gpuLine"
         val report = Reports.base(this, "bench").put("title", "$fps fps, 1% low $low").put("body", r.toString())
         fun dialog(text: String) = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("$fps FPS di media · $mode").setMessage("$numbers\n\n$text")
         fun ask(text: String) {

@@ -1601,7 +1601,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (badT > 0.7f && scale > minS + 0.01f) { scale = max(minS, scale - 0.08f); badT = 0f; goodT = 0f; lastDrop = time }
         else if (goodT > 5f && scale < maxS - 0.01f && time - lastDrop > 12f) { scale = min(maxS, scale + 0.05f); goodT = 0f }
         // still late at the lowest resolution: a lower steady frame rate (Thermal.load), not an uneven one
-        if (!Bench.active) com.blazebaal.venice.Thermal.load(dt, frameEma > target * 1.12f, scale <= minS + 0.01f, scale >= maxS - 0.01f)
+        if (!Bench.active && Bench.testTarget == 0) com.blazebaal.venice.Thermal.load(dt, frameEma > target * 1.12f, scale <= minS + 0.01f, scale >= maxS - 0.01f)
     }
 
     private var menuScene: MenuScene? = null; private var menuT = 0f; 

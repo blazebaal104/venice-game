@@ -1355,7 +1355,7 @@ void main() {
     float edge = max(abs(aPos.x), abs(aPos.y)) / uGridHalf;
     vFade = 1.0 - smoothstep(0.7, 1.0, edge);
     w.z = waveH(w.xy, uTime, uWaveAmp) * vFade + displace(w.xy);
-    vW = w; vMirrorClip = (uMirrorVP * vec4(vW.xy, 0.0, 1.0)).xyw; gl_Position = uVP * vec4(w, 1.0);
+    vW = w; vMirrorClip = (uMirrorVP * vec4(vW, 1.0)).xyw; gl_Position = uVP * vec4(w, 1.0);
 }
 """
     val WATER_FS = """#version 300 es
@@ -2162,7 +2162,7 @@ $FIELD
 void main() {
     vec2 p = aPos.xy + uCenter.xy;
     vW = vec3(p,displace(p));
-    vMirrorClip = (uMirrorVP * vec4(vW.xy, 0.0, 1.0)).xyw; gl_Position = uVP * vec4(vW,1.0);
+    vMirrorClip = (uMirrorVP * vec4(vW, 1.0)).xyw; gl_Position = uVP * vec4(vW,1.0);
 }
 """
     val WATER_FLAT_FS = """#version 300 es

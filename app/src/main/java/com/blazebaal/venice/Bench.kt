@@ -116,11 +116,12 @@ object Bench {
     // ------------------------------------------------------------------ the player's own test ("Prova prestazioni")
     /** a run started from the settings: 10 s to settle, 60 s measured, then the result goes to `phoneDone` (GL thread) */
     @Volatile var phone = false; private set
+    @Volatile var testTarget = 0; private set
     private var phoneDone: ((org.json.JSONObject) -> Unit)? = null
     private var last: org.json.JSONObject? = null
 
     /** on the GL thread */
-    fun startPhone(ctx: Context, done: (org.json.JSONObject) -> Unit) {
+    fun startPhone(ctx: Context, target: Int = 0, done: (org.json.JSONObject) -> Unit) {
         if (active || phone) return
         appCtx = ctx.applicationContext; phoneDone = done; last = null
         savedDamage = Settings.damage; Settings.damage = false
@@ -130,11 +131,13 @@ object Bench {
         lastFrameEnd = 0L; secStart = 0L; secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secDraws = 0; secVerts = 0
         tpDone = false; tries = 0; stillT = 0f; reverseT = 0f; steer = 0f; thr = 0f
         GameState.clearWaypoint()
+        testTarget = target
         phone = true; drive = true; perf = true
     }
     /** finished, or the player opened a page: everything back as it was */
     fun stopPhone() {
         if (!phone) return
+        testTarget = 0
         phone = false; perf = false; drive = false; phoneDone = null
         Settings.damage = savedDamage; GameState.clearWaypoint(); Controls.lever = 0f; Controls.trimPct = savedTrim
     }
@@ -502,7 +505,7 @@ object Bench {
             (if (gpuTop.isNotEmpty()) listOf("GPU (ms): $gpuTop") else emptyList())
         last = org.json.JSONObject().put("secs", secs.roundToInt()).put("fps", (phN * 10000.0 / max(1.0, phInt)).roundToInt() / 10.0).put("low1", (10000.0 / p99).roundToInt() / 10.0)
             .put("over20ms", over20ms).put("cpuMs", (phCpu / phN * 100).roundToInt() / 100.0).put("hitches", hitchUp + hitchRt + hitchOther).put("hitchUpload", hitchUp).put("hitchRetarget", hitchRt)
-            .put("tempFrom", phT0Temp.toDouble()).put("tempTo", temp().toDouble()).put("thermal", thermal()).put("fpsTarget", Settings.fpsTarget).put("recoveries", phRecoveries)
+            .put("tempFrom", phT0Temp.toDouble()).put("tempTo", temp().toDouble()).put("thermal", thermal()).put("fpsTarget", if (testTarget > 0) testTarget else Settings.fpsTarget).put("testTarget",testTarget).put("recoveries", phRecoveries)
             .put("mem", try { MemTrack.snapshot() } catch (_: Throwable) { "" }).put("fpsCap", Thermal.fps()).put("loadStep", Thermal.loadStep).put("heatStep", Thermal.step)
             .put("scale", (com.blazebaal.venice.ui.GameState.renderScale * 100).roundToInt()).put("quality", Settings.quality)
             .put("drawsPerFrame", org.json.JSONObject().also { j ->

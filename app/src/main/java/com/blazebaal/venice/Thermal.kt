@@ -35,8 +35,10 @@ object Thermal {
     }
 
     fun fps(): Int {
-        val set = Settings.fpsTarget
+        val set = if (Bench.testTarget > 0) Bench.testTarget else Settings.fpsTarget
         val heat = when (step) { 0 -> set; 1 -> 90; 2 -> 60; else -> 45 }
+        // An explicit capacity test bypasses only load pacing. Heat limits remain active.
+        if (Bench.testTarget > 0) return minOf(set,heat)
         // One reduction from a 90 Hz request must reach 60, not another 90.
         val cap = minOf(heat, when (loadStep) { 0 -> set; 1 -> if (set > 90) 90 else 60; else -> 60 })
         return minOf(set, cap).coerceAtLeast(30)
