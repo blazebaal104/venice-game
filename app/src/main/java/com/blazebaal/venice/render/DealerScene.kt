@@ -39,6 +39,8 @@ class HullModel(val id: String, val data: FloatArray, val glass: FloatArray?) {
     /** where the outboards go, in the hull's own units: x, y, z per engine */
     fun engines(n: Int): FloatArray = if (n <= 1) floatArrayOf(transomX + 0.02f, 0f, transomZ)
         else floatArrayOf(transomX + 0.02f, -0.42f, transomZ, transomX + 0.02f, 0.42f, transomZ)
+    /** the outboard mesh is a 115 hp: smaller engines smaller, the big ones bigger (by the cube root of the power) */
+    fun engineScale(hpEach: Int) = (hpEach / 115f).pow(1f / 3f).coerceIn(0.62f, 1.25f)
 
     companion object {
         fun load(ctx: Context, mesh: String): HullModel? {
@@ -166,7 +168,7 @@ void main() {
     vec3 col = vA.yzw;
     if (code > 14.5) {
         // lamps, LEDs, the signs, the screens (the sunset on the LED wall drifts)
-        vec3 e = pow(col, vec3(2.2)) * 2.2;
+        vec3 e = pow(col, vec3(2.2)) * 1.4;
         if (col.b > col.r * 1.6 && col.b > 0.6) e *= 0.85 + 0.15 * sin(vW.y * 0.8 + uTime * 0.6);
         o = vec4(e * uOut, 1.0); return;
     }
@@ -178,8 +180,8 @@ void main() {
         float k = floor(code + 0.01);
         float d = 1.0;
         if (k < 11.5) {          // terrazzo: chips of marble in the cement
-            float c1 = noise(vW * 22.0); float c2 = noise(vW * 9.0 + 3.1);
-            d = 0.92 + 0.16 * step(0.72, c1) - 0.10 * step(0.80, c2) + 0.05 * (noise(vW * 60.0) - 0.5);
+            float c1 = noise(vW * 38.0); float c2 = noise(vW * 31.0 + 3.1);
+            d = 0.97 + 0.10 * step(0.78, c1) - 0.08 * step(0.82, c2) + 0.03 * (noise(vW * 90.0) - 0.5);
         } else if (k < 12.5) {   // brick: courses and mortar, every brick its own shade
             vec3 q = vW; float row = floor(q.z / 0.075);
             float along = (abs(n.x) > abs(n.y) ? q.y : q.x) / 0.25 + 0.5 * mod(row, 2.0);
@@ -187,8 +189,13 @@ void main() {
             float mx = smoothstep(0.0, 0.05, fract(along)) * smoothstep(1.0, 0.95, fract(along));
             d = mix(1.25, 0.82 + 0.30 * hash(vec3(floor(along), row, 1.0)), mz * mx);
         } else if (k < 13.5) {   // wood: grain along the longest side
-            float g = noise(vec3(vW.x * 0.6, vW.y * 0.6, vW.z * 0.6) * vec3(1.0, 1.0, 1.0) + vec3(0.0, 0.0, noise(vW * 3.0)) ) ;
-            d = 0.86 + 0.24 * fract(g * 8.0 + noise(vW * 1.5));
+            // planks along x (the hall's long axis): fine grain along them, a dark seam every 14 cm across, each
+            // plank its own shade
+            float across = (abs(n.z) > 0.5 ? vW.y : vW.z) / 0.14;
+            float plank = floor(across);
+            float grain = sin(vW.x * 23.0 + noise(vec3(vW.x * 0.7, plank, 0.0)) * 7.0 + plank * 1.7) * 0.5 + 0.5;
+            float seam = smoothstep(0.0, 0.06, fract(across)) * smoothstep(1.0, 0.94, fract(across));
+            d = (0.90 + 0.10 * hash(vec3(plank, 3.0, 7.0)) + 0.06 * grain) * mix(0.72, 1.0, seam);
         } else {                 // marble: soft veins
             float vn = abs(sin((vW.x + vW.y) * 3.0 + noise(vW * 2.0) * 6.0));
             d = 0.9 + 0.2 * smoothstep(0.85, 1.0, vn);
@@ -220,7 +227,7 @@ void main() {
             vec3 L = uSpotP[i].xyz - vW; float dl = length(L); L /= dl;
             float cone = smoothstep(uSpotD[i].w, uSpotD[i].w + 0.08, dot(-L, uSpotD[i].xyz));
             vec3 h = normalize(L + v);
-            spec += vec3(1.0, 0.90, 0.74) * uSpotP[i].w * cone * pow(max(0.0, dot(n, h)), pw) * (pw + 8.0) / 25.0 * 30.0 / (dl * dl + 6.0);
+            spec += vec3(1.0, 0.90, 0.74) * uSpotP[i].w * cone * pow(max(0.0, dot(n, h)), pw) * (pw + 8.0) / 25.0 * 7.0 / (dl * dl + 6.0);
         }
         float fr = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(n, v)), 5.0);
         spec += env(reflect(-v, n)) * mix(0.15, 1.0, fr) * gloss;
@@ -248,7 +255,7 @@ void main() {
     vec3 deep = vec3(0.010, 0.040, 0.045);
     vec3 r;
     if (uHasRefl > 0.5) {
-        vec2 uv = gl_FragCoord.xy / uScreen; uv.y = 1.0 - uv.y;
+        vec2 uv = gl_FragCoord.xy / uScreen;
         uv += n.xy * 0.04;
         r = texture(uRefl, uv).rgb / max(uOut, 0.01);
     } else {
@@ -258,7 +265,7 @@ void main() {
     vec3 c = mix(deep, r, clamp(0.35 + fr, 0.0, 1.0));
     for (int i = 0; i < 4; i++) {
         vec3 L = normalize(uSpotP[i].xyz - vW); vec3 h = normalize(L + v);
-        c += vec3(1.0, 0.85, 0.6) * pow(max(0.0, dot(n, h)), 300.0) * 3.0 * uSpotP[i].w;
+        c += vec3(1.0, 0.85, 0.6) * pow(max(0.0, dot(n, h)), 300.0) * 1.2 * uSpotP[i].w;
     }
     o = vec4(c * uOut, 1.0);
 }"""
@@ -338,8 +345,10 @@ void main() {
             if (sel != lastSel) { lastSel = sel }
             if (!Controls.dealerDragging) { Controls.dealerYaw += Controls.dealerSpin * dt; Controls.dealerSpin *= exp(-dt * 2.5f) }
             val len = if (sel <= 0) BoatGarage.activeModel().lengthM else (BoatModels.FOR_SALE.getOrNull(sel - 1)?.lengthM ?: 6f)
-            val r = (3.2f + len * 0.95f) * Controls.dealerZoom
-            val yaw = st[3] + 2.25f + Controls.dealerYaw
+            val r = (2.6f + len * 0.72f) * Controls.dealerZoom
+            // a three-quarter view from the aisle side of where it stands (never from behind a wall or the LED screen)
+            val ax = st[0] + 6f; val ay = if (abs(st[1]) < 1f) -3f else st[1] * 0.15f
+            val yaw = atan2(ay - st[1], ax - st[0]) + 0.35f + Controls.dealerYaw
             val pitch = Controls.dealerPitch
             val wantTX = st[0]; val wantTY = st[1]; val wantTZ = st[2] + 0.9f
             tgtX += (wantTX - tgtX) * k; tgtY += (wantTY - tgtY) * k; tgtZ += (wantTZ - tgtZ) * k
@@ -379,14 +388,14 @@ void main() {
             glClearColor(0.02f, 0.02f, 0.03f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             val mvpM = Mat4.mul(vp, mirror)
             glFrontFace(GL_CW)
-            drawAll(mvpM, outK, true, mirrorPass = true)
+            drawAll(mvpM, outK, false, mirrorPass = true, simple = true)
             glFrontFace(GL_CCW)
             glBindFramebuffer(GL_FRAMEBUFFER, prev[0]); glViewport(0, 0, sw, shh)
             hasRefl = true
         }
         // ---- the hall, the boats
         glClearColor(0.02f, 0.02f, 0.03f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
-        drawAll(vp, outK, hiTier, mirrorPass = false)
+        drawAll(vp, outK, hiTier, mirrorPass = false, simple = simple)
         // ---- the water of the basin (and the lagoon through the gate)
         val wp = waterP!!
         wp.use(); wp.mat4("uVP", vp); wp.vec3("uCam", camX, camY, camZ); wp.f("uTime", time); wp.f("uOut", outK)
@@ -398,7 +407,7 @@ void main() {
         glEnable(GL_BLEND); glDepthMask(false)
         val pr = prog!!
         pr.use()
-        glBlendColor(0f, 0f, 0f, 0.25f)
+        glBlendColor(0f, 0f, 0f, 0.12f)
         glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA)
         pr.mat4("uModel", ident); pr.f("uBaked", 1f)
         glassM?.draw()
@@ -418,7 +427,14 @@ void main() {
         glUniform4fv(pr.loc("uSpotP"), 16, spotP, 0); glUniform4fv(pr.loc("uSpotD"), 16, spotD, 0); pr.i("uSpots", nSpots)
     }
 
-    private fun drawAll(mvp: FloatArray, outK: Float, boatsGlass: Boolean, mirrorPass: Boolean) {
+    /** roughly in view: the boat's bounding sphere against the sides of the frustum (clip space, with margin) */
+    private fun visible(m: FloatArray, x: Float, y: Float, z: Float, r: Float): Boolean {
+        val cx = m[0] * x + m[4] * y + m[8] * z + m[12]; val cy = m[1] * x + m[5] * y + m[9] * z + m[13]; val cw = m[3] * x + m[7] * y + m[11] * z + m[15]
+        if (cw < -r) return false
+        val lim = cw + r * 2.2f
+        return abs(cx) < lim && abs(cy) < lim
+    }
+    private fun drawAll(mvp: FloatArray, outK: Float, boatsGlass: Boolean, mirrorPass: Boolean, simple: Boolean) {
         val pr = prog!!
         setCommon(pr, mvp, outK, mirrorPass)
         // in the mirror only what stands over the water shows (the clip): the hall above, the boats
@@ -433,6 +449,10 @@ void main() {
         // the boats on show (the hero turns with its stage), the model in the case, the ones hanging from the trusses
         for (it in layout) {
             val hm = hulls[it.mesh] ?: continue
+            // the mirror shows only what floats in the basin; Semplice leaves out the little models
+            if (mirrorPass && it.kind != "water" && it.kind != "stage") continue
+            if (simple && (it.kind == "case" || it.kind == "hang")) continue
+            if (!visible(mvp, it.x, it.y, it.z + 1f, 6f * it.s)) continue
             val yaw = if (it.kind == "stage") it.h + ttAngle else it.h
             when (it.kind) {
                 "water", "floor", "stage", "case", "hang" -> {
@@ -440,13 +460,13 @@ void main() {
                     val roll = if (it.kind == "water") 0.012f * sin(time * 0.8f + it.y) else 0f
                     ht.set(it.x, it.y, it.z + bob, yaw, 0f, roll, it.s, hm.centre * 0f, model)
                     pr.mat4("uModel", model); hm.mesh?.draw()
-                    if (it.kind != "hang" && it.kind != "case") engines(pr, hm, model, BoatModels.FOR_SALE.firstOrNull { m -> m.mesh == it.mesh }?.engines ?: 1)
+                    if (it.kind != "hang" && it.kind != "case") BoatModels.FOR_SALE.firstOrNull { m -> m.mesh == it.mesh }?.let { bmod -> engines(pr, hm, model, bmod.engines, bmod.maxHp) }
                     if (boatsGlass) { glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); hm.glassMesh?.draw(); glDisable(GL_BLEND) }
                 }
             }
         }
         // the engine wall
-        for (it in layout) if (it.kind == "engine") {
+        if (!mirrorPass) for (it in layout) if (it.kind == "engine") {
             Mat4.mul(Mat4.translation(it.x, it.y, it.z), Mat4.mul(Mat4.rotZ(it.h), Mat4.identity().also { m -> m[0] = it.s; m[5] = it.s; m[10] = it.s }), model)
             pr.mat4("uModel", model); outboard?.draw()
         }
@@ -459,15 +479,17 @@ void main() {
             pr.mat4("uModel", model); starter?.draw()
         } else hulls[act.mesh]?.let { hm ->
             ht.set(p[0], 0f, bob, p[2], 0f, 0f, 1f, hm.centre, model)
-            pr.mat4("uModel", model); hm.mesh?.draw(); engines(pr, hm, model, act.engines)
+            pr.mat4("uModel", model); hm.mesh?.draw(); engines(pr, hm, model, act.engines, act.maxHp)
         }
     }
-    private fun engines(pr: Program, hm: HullModel, m: FloatArray, n: Int) {
+    private fun engines(pr: Program, hm: HullModel, m: FloatArray, n: Int, hp: Int) {
         val ob = outboard ?: return
         val e = hm.engines(n)
+        val k = hm.engineScale(hp / max(1, n))
+        val sc = Mat4.identity().also { it[0] = k; it[5] = k; it[10] = k }
         var i = 0
         while (i < e.size) {
-            Mat4.mul(m, Mat4.translation(e[i], e[i + 1], e[i + 2]), tmp)
+            Mat4.mul(m, Mat4.mul(Mat4.translation(e[i], e[i + 1], e[i + 2]), sc), tmp)
             pr.mat4("uModel", tmp); ob.draw()
             i += 3
         }

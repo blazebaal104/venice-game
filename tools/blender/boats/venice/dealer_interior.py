@@ -54,7 +54,7 @@ def mat(name, srgb, rough=0.5, metal=0.0, code=0, gloss=None, emit=0.0, alpha=1.
     if alpha < 1.0:
         p.inputs['Alpha'].default_value = alpha; p.inputs['Transmission Weight'].default_value = 0.8
     g = gloss if gloss is not None else max(0.0, 1.0 - rough)
-    MAT[name] = dict(mat=m, srgb=srgb, gloss=min(0.95, g), code=code, emit=emit > 0, glass=alpha < 1.0)
+    MAT[name] = dict(mat=m, srgb=srgb, gloss=min(0.95, g), code=code, emit=emit > 0, emitk=emit, glass=alpha < 1.0)
     return m
 mat('terrazzo', (0.74, 0.70, 0.64), rough=0.25, code=11, gloss=0.55)
 mat('marble_green', (0.10, 0.24, 0.19), rough=0.15, code=14, gloss=0.7)
@@ -789,7 +789,9 @@ def write(path, objs, glass):
         lv = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', lv)
         co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
         cn = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3)
-        rgb = np.tile(np.array(m['srgb'], np.float32), (len(me.loops), 1))
+        # lamps and LEDs full, signs a little less, the backlit posters and photos only glowing softly
+        ek = min(1.0, max(0.45, m['emitk'] / 4.0)) if m['emit'] else 1.0
+        rgb = np.tile(np.array(m['srgb'], np.float32) * ek, (len(me.loops), 1))
         if 'bake' in me.color_attributes:
             ca = me.color_attributes['bake']
             col = np.empty(len(ca.data) * 4, np.float32); ca.data.foreach_get('color', col); col = col.reshape(-1, 4)[:, :3]

@@ -1906,9 +1906,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (p === generic) glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
         h.mesh?.draw()
         ownOutboard?.let { ob ->
-            val e = h.engines(BoatGarage.activeModel().engines)
+            val am = BoatGarage.activeModel()
+            val e = h.engines(am.engines)
+            val k = h.engineScale(am.maxHp / max(1, am.engines))
+            val sc = Mat4.identity().also { it[0] = k; it[5] = k; it[10] = k }
             var i = 0
-            while (i < e.size) { Mat4.mul(ownM, Mat4.translation(e[i], e[i + 1], e[i + 2]), ownE); p.mat4("uModel", ownE); ob.draw(); i += 3 }
+            while (i < e.size) { Mat4.mul(ownM, Mat4.mul(Mat4.translation(e[i], e[i + 1], e[i + 2]), sc), ownE); p.mat4("uModel", ownE); ob.draw(); i += 3 }
         }
         h.glassMesh?.let { g -> p.mat4("uModel", ownM); g.draw() }
         p.mat4("uModel", bm)
