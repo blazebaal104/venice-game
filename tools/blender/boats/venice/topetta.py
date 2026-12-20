@@ -24,7 +24,7 @@ def lp(a, b, t): return a + (b - a) * t
 # the two lines that make the hull, each parametrised by u (0 transom .. 1 bow): the chine runs to the foot of the stem,
 # the sheer to its head - every station is the straight line between them, so the bow is the raked stem itself
 CH_END = (XS - 0.34, 0.36)          # foot of the stem (x, z)
-SH_END = (XS, 0.80)                 # head of the stem
+SH_END = (XS + 0.10, 1.10)          # the bow sweeps up                 # head of the stem
 def chine_u(u):
     x = lp(XT, CH_END[0], u)
     t = max(0.0, (u - 0.30) / 0.70)
@@ -35,7 +35,7 @@ def sheer_u(u):
     x = lp(XT, SH_END[0], u)
     t = max(0.0, (u - 0.32) / 0.68)
     y = 0.775 * (1 - t ** 1.6) * (0.92 + 0.08 * ss(0.0, 0.3, u)) + 0.006
-    z = 0.50 + 0.03 * (1 - ss(0.0, 0.3, u)) + (SH_END[1] - 0.50) * ss(0.5, 1.0, u) ** 1.9
+    z = 0.50 + 0.03 * (1 - ss(0.0, 0.3, u)) + (SH_END[1] - 0.50) * max(0.0, (u - 0.35) / 0.65) ** 2.2
     return x, y, z
 def _u_of(x, fn):
     lo, hi = 0.0, 1.0
