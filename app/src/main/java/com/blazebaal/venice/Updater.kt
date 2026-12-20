@@ -44,6 +44,8 @@ object Updater {
     fun check(act: Activity) {
         // a download from a previous session that never got installed: just space taken
         File(act.cacheDir, "update.apk").delete()
+        // an installer session left open by a killed download holds hundreds of MB: let it go
+        if (!busy) try { val pi = act.packageManager.packageInstaller; pi.mySessions.forEach { pi.abandonSession(it.sessionId) } } catch (_: Exception) { }
         Thread {
             val r = try { fetch() } catch (_: Exception) { null } ?: return@Thread
             val mine = try { installed(act) } catch (_: Exception) { return@Thread }
@@ -109,89 +111,144 @@ object Updater {
         if (act.packageManager.canRequestPackageInstalls()) { pending = null; download(act, r) }
     }
 
-    private fun download(act: Activity, r: Remote) {
+    private const val PAGE = "https://github.com/blazebaal104/venice-game/releases/latest/download/Venezia.apk"
+
+    /** free space where the installer stages the APK (the data partition) */
+    private fun freeBytes(act: Context) = try { android.os.StatFs(act.filesDir.path).availableBytes } catch (_: Exception) { Long.MAX_VALUE }
+
+    /** the download goes straight into the installer session (one copy on the phone, not two: a 300 MB APK used to
+     *  need 600 MB free before Android even started installing, and the copy froze a Galaxy A15). A dropped
+     *  connection resumes where it stopped (HTTP Range, up to 8 tries); if CI replaced the release meanwhile (the old
+     *  file is gone), it asks GitHub again and starts over on the new build. Any failure ends in a dialog that says
+     *  why in plain words, with a button to download the APK from the browser instead */
+    private fun download(act: Activity, r0: Remote) {
+        // the APK, then Android unpacks it next to the installed game: about 2.3x its size, with some margin
+        val need = r0.size * 23 / 10 + (80L shl 20)
+        val free = freeBytes(act)
+        if (free < need) {
+            fail(act, "Spazio insufficiente sul telefono: servono circa ${need shr 20} MB liberi, ora ce ne sono ${free shr 20}.\n\nLibera un po' di spazio (foto, video, app che non usi) e riprova.", "space", r0)
+            return
+        }
         busy = true
         val bar = ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000 }
         val label = TextView(act).apply { setPadding(0, 18, 0, 0) }
         val box = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(56, 32, 56, 8); addView(bar); addView(label) }
-        var cancelled = false
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
         val dlg = AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Scarico la build ${r.build}")
+            .setTitle("Scarico la build ${r0.build}")
             .setView(box)
             .setCancelable(false)
-            .setNegativeButton("Annulla") { _, _ -> cancelled = true }
+            .setNegativeButton("Annulla") { _, _ -> cancelled.set(true) }
             .show()
         val ui = Handler(Looper.getMainLooper())
-        val file = File(act.cacheDir, "update.apk")
         Thread {
-            var ok = false; var err = ""
+            val pi = act.packageManager.packageInstaller
+            var r = r0
+            var sid = -1
+            var err: String? = null; var code = "net"
+            fun newSession(): Int {
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setAppPackageName(act.packageName)
+                params.setSize(r.size)
+                if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                return pi.createSession(params)
+            }
             try {
-                // GitHub answers with a redirect to its file storage (https -> https: followed)
-                val c = URL(r.url).openConnection() as HttpURLConnection
-                c.connectTimeout = 10000; c.readTimeout = 30000; c.instanceFollowRedirects = true
-                val total = c.contentLengthLong.takeIf { it > 0 } ?: r.size
-                c.inputStream.use { inp ->
-                    file.outputStream().use { out ->
-                        val buf = ByteArray(1 shl 16); var got = 0L; var lastUi = 0L
-                        while (!cancelled) {
-                            val n = inp.read(buf); if (n < 0) break
-                            out.write(buf, 0, n); got += n
-                            val now = System.currentTimeMillis()
-                            if (now - lastUi > 150) {
-                                lastUi = now
-                                val p = if (total > 0) (got * 1000 / total).toInt() else 0
-                                ui.post { bar.progress = p; label.text = "${got / 1048576} / ${total / 1048576} MB" }
+                sid = newSession()
+                var got = 0L; var tries = 0; var lastUi = 0L
+                while (!cancelled.get() && got < r.size) {
+                    try {
+                        val c = URL(r.url).openConnection() as HttpURLConnection
+                        c.connectTimeout = 15000; c.readTimeout = 45000; c.instanceFollowRedirects = true
+                        if (got > 0) c.setRequestProperty("Range", "bytes=$got-")
+                        val rc = c.responseCode
+                        if (rc == 404 || rc == 410) {
+                            // a new build replaced this one while we were downloading: take the new one
+                            c.disconnect()
+                            if (++tries > 8) throw java.io.IOException("il file non c'è più su GitHub")
+                            Thread.sleep(3000)                       // CI deletes, then uploads: give it a moment
+                            val nr = fetch() ?: continue
+                            pi.abandonSession(sid); r = nr; got = 0; sid = newSession()
+                            val b = r.build
+                            ui.post { dlg.setTitle("Scarico la build $b") }
+                            continue
+                        }
+                        if (rc !in 200..299) throw java.io.IOException("risposta del server $rc")
+                        if (got > 0 && rc != 206) got = 0          // the server ignored the range: from the start
+                        pi.openSession(sid).use { s ->
+                            s.openWrite("Venezia.apk", got, r.size - got).use { out ->
+                                c.inputStream.use { inp ->
+                                    val buf = ByteArray(1 shl 16)
+                                    while (!cancelled.get()) {
+                                        val n = inp.read(buf); if (n < 0) break
+                                        out.write(buf, 0, n); got += n
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastUi > 150) {
+                                            lastUi = now
+                                            val p = (got * 1000 / r.size).toInt(); val g = got; val t = r.size
+                                            ui.post { bar.progress = p; label.text = "${g shr 20} / ${t shr 20} MB" }
+                                        }
+                                    }
+                                }
+                                s.fsync(out)
                             }
                         }
-                        ok = !cancelled && (total <= 0 || got == total)
-                        if (!ok && !cancelled) err = "download interrotto"
+                        c.disconnect()
+                        if (got < r.size && !cancelled.get()) throw java.io.IOException("connessione interrotta")
+                    } catch (e: java.io.IOException) {
+                        if (cancelled.get()) break
+                        val m = e.message ?: ""
+                        if (m.contains("ENOSPC") || m.contains("space", true) || m.contains("allocate", true)) { code = "space"; throw e }
+                        if (++tries > 8) throw e
+                        val g = got; val t = r.size
+                        ui.post { label.text = "Connessione persa, riprendo… (${g shr 20} / ${t shr 20} MB)" }
+                        Thread.sleep(1500L * tries)
                     }
                 }
-                c.disconnect()
-            } catch (e: Exception) { err = e.message ?: e.javaClass.simpleName }
-            // the copy into the installer (~150 MB) here on this thread: on the main thread it froze a Galaxy A15 for
-            // over 10 s and Android reported the game as not responding
-            var installErr: String? = null
-            if (ok) {
-                ui.post { label.text = "Preparo l'installazione…" }
-                installErr = install(act, file)
+                if (cancelled.get()) { pi.abandonSession(sid); sid = -1 }
+                else {
+                    ui.post { label.text = "Installo…" }
+                    val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                    val intent = Intent(act, InstallReceiver::class.java).setAction(ACTION)
+                    val id = sid
+                    pi.openSession(id).use { it.commit(PendingIntent.getBroadcast(act, id, intent, flags).intentSender) }
+                    sid = -1
+                }
+            } catch (e: Exception) {
+                err = e.message ?: e.javaClass.simpleName
+                if (code != "space" && e !is java.io.IOException) code = "session"
+                try { if (sid >= 0) pi.abandonSession(sid) } catch (_: Exception) { }
             }
+            val failed = err; val kind = code; val rr = r
             ui.post {
                 try { dlg.dismiss() } catch (_: Exception) { }
-                if (ok) {
-                    if (installErr != null && !act.isFinishing) AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                        .setTitle("Aggiornamento non riuscito").setMessage(installErr).setPositiveButton("OK", null).show()
-                } else {
-                    file.delete(); busy = false
-                    if (!cancelled) AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                        .setTitle("Aggiornamento non riuscito").setMessage("$err\n\nRiprova più tardi.")
-                        .setPositiveButton("OK", null).show()
+                if (cancelled.get() || failed == null) { if (cancelled.get()) busy = false; return@post }
+                busy = false
+                val msg = when (kind) {
+                    "space" -> "Spazio insufficiente sul telefono. Libera qualche centinaio di MB e riprova."
+                    "net" -> "Il download si è interrotto più volte ($failed). Prova con il Wi-Fi."
+                    else -> "Android non ha accettato l'aggiornamento ($failed)."
                 }
+                fail(act, msg, kind, rr)
             }
         }.apply { isDaemon = true; name = "update-download" }.start()
     }
 
-    /** the APK into an installer session; Android shows its own "update this app?" screen and restarts the game.
-     *  Off the main thread (a long file copy); returns the error to show, or null */
-    private fun install(act: Activity, file: File): String? {
-        return try {
-            val pi = act.packageManager.packageInstaller
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            params.setAppPackageName(act.packageName)
-            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-            val id = pi.createSession(params)
-            pi.openSession(id).use { s ->
-                s.openWrite("Venezia.apk", 0, file.length()).use { out -> file.inputStream().use { it.copyTo(out, 1 shl 16) }; s.fsync(out) }
-                file.delete()                                   // the session holds its own copy now
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-                val intent = Intent(act, InstallReceiver::class.java).setAction(ACTION)
-                s.commit(PendingIntent.getBroadcast(act, id, intent, flags).intentSender)
-            }
-            null
-        } catch (e: Exception) {
-            file.delete(); busy = false
-            e.message ?: e.javaClass.simpleName
-        }
+    /** the failure, said plainly, plus the way out that always works: the APK from the browser */
+    private fun fail(act: Activity, msg: String, code: String, r: Remote) {
+        report(act, "update failed: $code", "build ${r.build}, ${r.size shr 20} MB, free ${freeBytes(act) shr 20} MB\n$msg")
+        if (act.isFinishing) return
+        AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Aggiornamento non riuscito")
+            .setMessage("$msg\n\nIn alternativa puoi scaricarlo dal browser e aprire il file: i salvataggi restano.")
+            .setPositiveButton("Scarica dal browser") { _, _ -> try { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PAGE))) } catch (_: Exception) { } }
+            .setNegativeButton("OK", null)
+            .show()
+    }
+
+    /** an update that failed goes to the reports like a crash (same consent as crashes) */
+    private fun report(ctx: Context, title: String, body: String) {
+        try { Reports.log(ctx, Reports.base(ctx, "update").put("title", title).put("body", body)) } catch (_: Exception) { }
     }
 
     /** the installer's answers: it needs the user's OK (show its screen), or it failed */
@@ -205,10 +262,20 @@ object Updater {
                     ctx.startActivity(confirm)
                 }
                 PackageInstaller.STATUS_SUCCESS -> busy = false
+                PackageInstaller.STATUS_FAILURE_ABORTED -> busy = false   // the player said no on Android's screen
                 else -> {
                     busy = false
+                    val st = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
                     val m = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "errore"
-                    android.widget.Toast.makeText(ctx, "Aggiornamento non riuscito: $m", android.widget.Toast.LENGTH_LONG).show()
+                    val why = when (st) {
+                        PackageInstaller.STATUS_FAILURE_STORAGE -> "spazio insufficiente sul telefono"
+                        PackageInstaller.STATUS_FAILURE_BLOCKED -> "bloccato dal telefono (su Samsung: Impostazioni > Sicurezza > Blocco automatico, disattivalo)"
+                        PackageInstaller.STATUS_FAILURE_CONFLICT -> "il gioco installato è firmato diversamente: disinstallalo e scarica l'APK dal browser"
+                        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "non compatibile con questo telefono"
+                        else -> m
+                    }
+                    try { Reports.log(ctx, Reports.base(ctx, "update").put("title", "update failed: install $st").put("body", m)) } catch (_: Exception) { }
+                    android.widget.Toast.makeText(ctx, "Aggiornamento non riuscito: $why", android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
