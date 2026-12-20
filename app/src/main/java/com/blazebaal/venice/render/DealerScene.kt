@@ -497,8 +497,8 @@ void main() {
         val g0 = Dealer.gate; val g = g0 * g0 * (3f - 2f * g0)
         val gh = 5.25f; val bottom = gh * g
         if (bottom < gh - 0.03f) {
-            val gm = gateMesh ?: Mesh(BoatDress.Out().also { o ->
-                for (k in 0 until 24) BoatDress.box(o, 0f, 0f, k / 24f + 0.5f / 24f, 0.03f, 0.5f, 0.45f / 24f, -1.55f, floatArrayOf(0.6f, 0.62f, 0.64f))
+            val gm = gateMesh ?: Mesh(com.blazebaal.venice.core.BoatDress.Out().also { o ->
+                for (k in 0 until 24) com.blazebaal.venice.core.BoatDress.box(o, 0f, 0f, k / 24f + 0.5f / 24f, 0.03f, 0.5f, 0.45f / 24f, -1.55f, floatArrayOf(0.6f, 0.62f, 0.64f))
             }.result()).also { gateMesh = it }
             val pr = prog!!
             pr.f("uMode", 0f)
