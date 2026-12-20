@@ -19,12 +19,12 @@ def ss(a, b, x):
     t = min(1.0, max(0.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 def lp(a, b, t): return a + (b - a) * t
 
-def half_w(x):            # half beam at the sheer: full, a plump rounded bow
-    t = ss(0.2, XB, x)
-    return 1.0 * (1 - t ** 2.6) ** 0.5 * (0.94 + 0.06 * ss(XT, -0.8, x)) + 0.01
+def half_w(x):            # half beam at the sheer: full aft, a fine straight-tapering entry to a sharp stem
+    t = max(0.0, (x + 0.5) / (XB + 0.5))
+    return 1.0 * (1 - t ** 1.7) * (0.94 + 0.06 * ss(XT, -0.8, x)) + 0.01
 def sheer_z(x): return 0.66 + 0.16 * ss(0.3, XB, x) ** 1.8
-def keel_z(x): return -0.22 + 0.50 * ss(0.9, XB, x) ** 1.7
-def expo(x): return lp(3.2, 2.1, ss(0.0, XB, x))         # superellipse exponent: boxy aft, round forward
+def keel_z(x): return -0.22 + 0.55 * ss(0.4, XB, x) ** 1.4
+def expo(x): return lp(3.2, 1.6, ss(0.0, XB, x))         # forward the sections turn into a V         # superellipse exponent: boxy aft, round forward
 def vee(x): return 0.10 + 0.10 * ss(0.0, XB, x)          # a shallow V pressed into the bottom
 
 NA = 40
@@ -152,7 +152,7 @@ def inner_w(x, z):
 rub = []
 for x in XS[1:-2]:
     y, z = section(x)[-1]; rub.append((x, y + 0.02, z - 0.03))
-rod(rub + [(XB + 0.03, 0, sheer_z(XB) - 0.03)] + [(p[0], -p[1], p[2]) for p in reversed(rub)], 0.026, 'rub', 10, name='rubstrake', flat=0.7)
+rod(rub + [(XB + 0.015, 0, sheer_z(XB) - 0.02)] + [(p[0], -p[1], p[2]) for p in reversed(rub)], 0.026, 'rub', 10, name='rubstrake', flat=0.7)
 FD = 1.30
 fd = []
 for x in XS:
@@ -170,7 +170,7 @@ block('bow_cleat', (2.35, 0, sheer_z(2.35) + 0.06), (0.07, 0.014, 0.012), 'steel
 block('bow_light', (2.15, 0, sheer_z(2.15) + 0.085), (0.05, 0.05, 0.02), 'steel', 0.012)
 block('bow_r', (2.18, 0.03, sheer_z(2.15) + 0.095), (0.03, 0.012, 0.012), 'lamp_r', 0.004)
 block('bow_g', (2.18, -0.03, sheer_z(2.15) + 0.095), (0.03, 0.012, 0.012), 'lamp_g', 0.004)
-rod([(XB + 0.02, 0, keel_z(XB) + 0.30), (XB + 0.08, 0, keel_z(XB) + 0.30)], 0.016, 'steel', 8, name='bow_eye')
+rod([(XB - 0.20, 0, keel_z(XB) + 0.36), (XB - 0.14, 0, keel_z(XB) + 0.36)], 0.014, 'steel', 8, name='bow_eye')
 # the low centre console with a screen and the wheel, the bench seat behind it (with a cooler under)
 CX = 0.35
 block('console', (CX, 0, SOLE + 0.36), (0.26, 0.30, 0.36), 'white', 0.05)
