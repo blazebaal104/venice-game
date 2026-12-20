@@ -301,6 +301,86 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
     private var lastPart = ""; private var partT = 1f
     private var sheerMid = 0.9f
 
+
+    // ================================================================ the hall in the world
+    // The hall is drawn where it stands in the city (inside the workshop's building), in the same pass and on the same
+    // water as everything else: the player's own boat is driven in by the autopilot (core/AutoPath) and lifted there.
+    // The hall's own frame: x along the basin (the door at Workshop.inDoorX), y across, z up; hallToWorld maps it.
+    fun hallToWorld(st: Workshop.Site, out: FloatArray): FloatArray {
+        val c = cos(st.rot); val sn = sin(st.rot); val o = -Workshop.inDoorX
+        out.fill(0f); out[0] = c; out[1] = sn; out[4] = -sn; out[5] = c; out[10] = 1f; out[15] = 1f
+        out[12] = st.x + o * c; out[13] = st.y + o * sn
+        return out
+    }
+    /** the camera's place and aim in the hall's frame (the renderer turns them into the world view) */
+    val eye get() = floatArrayOf(camX, camY, camZ)
+    val aim get() = floatArrayOf(tgtX, tgtY, tgtZ)
+    val shiftX get() = shift
+    val shiftUp get() = shiftY
+    /** start the hall's camera where the city's camera is (hall frame), so nothing jumps */
+    fun seedCamera(ex: Float, ey: Float, ez: Float, tx: Float, ty: Float, tz: Float) {
+        camX = ex; camY = ey; camZ = ez; tgtX = tx; tgtY = ty; tgtZ = tz; shotInit = false
+    }
+    /** the hall's camera for this frame: [bx] the boat along the basin (hall frame), [bz] the lift */
+    fun updateCamera(dt: Float, bx: Float, bz: Float) {
+        val lay = layout
+        val ph = Workshop.phase
+        val len = boatLen()
+        time += dt
+        // ---- the camera
+        if (ph != Workshop.Phase.MENU && ph != Workshop.Phase.CLOSING) shotInit = false
+        val k = 1f - exp(-dt * 3.0f)
+        val fz = lay?.f("floor", 0.95f) ?: 0.95f
+        when (ph) {
+            Workshop.Phase.ARRIVING -> {
+                val u = (Workshop.t / Workshop.ARRIVE_S).coerceIn(0f, 1f)
+                val cx = -6.5f + 3.5f * u; val cy = -5.6f + 0.6f * u; val cz = fz + 2.6f - 0.4f * u
+                camX += (cx - camX) * k; camY += (cy - camY) * k; camZ += (cz - camZ) * k
+                tgtX += (bx - tgtX) * k * 1.5f; tgtY += (0f - tgtY) * k; tgtZ += (1.0f - tgtZ) * k
+                shift += (0f - shift) * k; shiftY += (0f - shiftY) * k
+            }
+            Workshop.Phase.LIFTING -> {
+                val c = lay?.v("cam") ?: floatArrayOf(-6f, -6f, 3.4f)
+                camX += (c[0] - camX) * k * 0.7f; camY += (c[1] - camY) * k * 0.7f; camZ += (c[2] + 0.6f - camZ) * k * 0.7f
+                tgtX += (bx - tgtX) * k; tgtY += (0f - tgtY) * k; tgtZ += (bz + 0.9f - tgtZ) * k
+                shift += (0f - shift) * k; shiftY += (0f - shiftY) * k
+            }
+            else -> menuCamera(dt, bx, bz, len, fz, lay)
+        }
+    }
+    private val vpL = FloatArray(16)
+    /** the hall, its rig, its glass and its light shafts into the world pass ([vpWorld] the city's view-projection) */
+    fun drawInWorld(vpWorld: FloatArray, hall: FloatArray, cx: Float, cy: Float, cz: Float, bx: Float, bz: Float, outK: Float, simple: Boolean, quality: Int) {
+        programs()
+        val lay = layout
+        val len = boatLen()
+        val mid = BoatGarage.active; val mods = Controls.wsPreview ?: BoatGarage.modsOf(mid)
+        val hullData = hull?.data ?: starterData
+        if (hullData != null) look.update(mid, mods, hullData, if (hull != null) 1f else Boat.SCALE)
+        Mat4.mul(vpWorld, hall, vpL)
+        // the camera in the hall's frame (lighting, speculars)
+        val savX = camX; val savY = camY; val savZ = camZ
+        camX = cx; camY = cy; camZ = cz
+        rig(bx, 0f, bz, len, if (simple) 4 else if (quality <= 1) 8 else 12)
+        glDisable(GL_CULL_FACE); glEnable(GL_DEPTH_TEST); glDepthMask(true); glDisable(GL_BLEND)
+        val pr = prog!!
+        setCommon(pr, vpL, outK, false)
+        pr.mat4("uModel", ident); pr.f("uBaked", 1f); pr.f("uRecolor", 0f)
+        interior?.draw()
+        pr.f("uBaked", 0f)
+        slings(pr, bx, bz)
+        glEnable(GL_BLEND); glDepthMask(false)
+        glBlendColor(0f, 0f, 0f, 0.14f); glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA)
+        pr.use(); pr.mat4("uModel", ident); pr.f("uBaked", 1f); pr.f("uRecolor", 0f)
+        glassM?.draw()
+        if (!simple) {
+            val sp = shaftP!!; sp.use(); sp.mat4("uVP", vpL); sp.mat4("uModel", ident); sp.f("uOut", outK); sp.f("uK", if (quality >= 2) 0.09f else 0.06f)
+            glBlendFunc(GL_ONE, GL_ONE); shafts?.draw()
+        }
+        glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glEnable(GL_CULL_FACE)
+        camX = savX; camY = savY; camZ = savZ
+    }
+
     /** one frame into the bound target */
     fun draw(dt: Float, w: Int, h: Int, outK: Float, simple: Boolean, quality: Int) {
         programs()
@@ -322,7 +402,6 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
             Workshop.Phase.ARRIVING -> {
                 val u = (Workshop.t / Workshop.ARRIVE_S).coerceIn(0f, 1f)
                 val cx = -6.5f + 3.5f * u; val cy = -5.6f + 0.6f * u; val cz = fz + 2.6f - 0.4f * u
-                if (Workshop.t < 0.05f) { camX = cx; camY = cy; camZ = cz; tgtX = bx; tgtY = 0f; tgtZ = 1.0f }
                 camX += (cx - camX) * k; camY += (cy - camY) * k; camZ += (cz - camZ) * k
                 tgtX += (bx - tgtX) * k * 1.5f; tgtY += (0f - tgtY) * k; tgtZ += (1.0f - tgtZ) * k
                 shift += (0f - shift) * k; shiftY += (0f - shiftY) * k
@@ -476,8 +555,9 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         pr.use(); pr.mat4("uVP", m); pr.vec3("uCam", camX, camY, camZ); pr.f("uOut", outK); pr.f("uTime", time)
         pr.f("uMirror", if (mirrorPass) 1f else 0f); pr.f("uClip", -0.02f)
         glUniform4fv(pr.loc("uSpotP"), 12, spotP, 0); glUniform4fv(pr.loc("uSpotD"), 12, spotD, 0); pr.i("uSpots", nSpots)
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, atlas); pr.i("uAtlas", 0)
-        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, look.tex); pr.i("uDecal", 1); glActiveTexture(GL_TEXTURE0)
+        // high texture units: the hall is drawn inside the city's pass and must not unbind the city's textures
+        glActiveTexture(GL_TEXTURE14); glBindTexture(GL_TEXTURE_2D, atlas); pr.i("uAtlas", 14)
+        glActiveTexture(GL_TEXTURE15); glBindTexture(GL_TEXTURE_2D, look.tex); pr.i("uDecal", 15); glActiveTexture(GL_TEXTURE0)
         glUniform3fv(pr.loc("uTileMean"), 16, tileMean, 0); glUniform1fv(pr.loc("uTileM"), 16, tileM, 0)
         pr.f("uCutEngine", 0f)
     }

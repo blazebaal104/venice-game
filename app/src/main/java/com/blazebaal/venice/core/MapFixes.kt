@@ -29,7 +29,9 @@ object MapFixes {
         Workshop.SITES.map { st ->
             val d0 = -2.5f; val d1 = st.depth + 0.5f; val dc = (d0 + d1) / 2f
             floatArrayOf(st.wx(dc, 0f), st.wy(dc, 0f), st.rot, (d1 - d0) / 2f, st.halfWide + 0.6f)
-        }
+        } + listOf(
+            // the dealer's showroom out on the lagoon (core/Dealer.ABS_X/Y): no briccola or pole standing in its hall
+            floatArrayOf(Dealer.absX(3f, 0f), Dealer.absY(3f, 0f), Dealer.ABS_ROT, 41f, 21f))
     }
 
     private fun inside(z: FloatArray, x: Float, y: Float): Boolean {

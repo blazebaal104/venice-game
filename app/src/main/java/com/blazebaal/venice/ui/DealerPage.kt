@@ -28,10 +28,10 @@ class DealerPage(private val ink: Ink, private val gui: Gui) {
     }
 
     /** 0 = your boat at the dock, then the boats for sale (cheapest first) */
-    fun modelAt(i: Int): BoatModels.Model = if (i <= 0) BoatGarage.activeModel() else BoatModels.FOR_SALE[(i - 1).coerceIn(0, BoatModels.FOR_SALE.size - 1)]
+    fun modelAt(i: Int): BoatModels.Model = if (i <= 0) BoatGarage.activeModel() else Dealer.SHOWROOM[(i - 1).coerceIn(0, Dealer.SHOWROOM.size - 1)]
     private val count get() = BoatModels.FOR_SALE.size + 1
 
-    fun opened() { t0 = System.nanoTime(); confirm = null; Controls.dealerSel = 1.coerceAtMost(count - 1); resetView() }
+    fun opened() { t0 = System.nanoTime(); confirm = null; Controls.dealerSel = 0; resetView() }
     private fun resetView() { Controls.dealerYaw = 0f; Controls.dealerPitch = 0.34f; Controls.dealerZoom = 1f; Controls.dealerSpin = 0f }
 
     // ---------------------------------------------------------------- touch: orbit, pinch, double tap

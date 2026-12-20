@@ -45,3 +45,8 @@ and the boat on its stands are the game's own meshes (`tools/blender/boats/meshe
 The workshops (Colombuola, Officina Mercato, Darsena 27, Squero della Giudecca, Misericordia Corse) are fictional
 businesses at real Venetian places. Engine makers' names (Yamaha, Mercury, Suzuki, Honda, Yanmar, Vetus, Volvo Penta)
 and models are the real engines' as sold in Italy, with their published power and weight; no logos are reproduced.
+
+## Exteriors (2026-12-21)
+The workshop exteriors (exterior.py) use only the city's own texture layers (assets/tex, already in the game) and the
+props of props.py modelled in code; the outboards on their stands are the game's own outboard mesh. Nothing new was
+downloaded for them.

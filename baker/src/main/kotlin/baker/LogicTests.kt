@@ -181,9 +181,14 @@ private fun Suite.define() {
             while (w.phase != Workshop.Phase.MENU) {
                 w.update(dt); steps++
                 check(w.pose.all { it.isFinite() } && w.black() in 0f..1f) { "bad pose or fade in ${w.phase}" }
-                check(steps < fps * 20) { "stuck in ${w.phase}" }
+                check(steps < fps * 40) { "stuck in ${w.phase}" }
+                // the autopilot keeps the boat in the door and the basin once it is in (never through a wall)
+                if (w.phase == Workshop.Phase.ENTERING && s.depthOf(w.pose[0], w.pose[1]) > -0.5f)
+                    check(abs(s.acrossOf(w.pose[0], w.pose[1])) < s.halfW - 0.4f) { "${s.id}: the drive in leaves the door line (${s.acrossOf(w.pose[0], w.pose[1])} m across)" }
             }
-            check(w.inside() && abs(w.pose[0] - w.inBerthX) < 0.05f && w.lift > 1f && w.innerDoor == 0f) { "not lifted at the berth with the door shut" }
+            val bi = Workshop.SITES.indexOf(s)
+            check(w.inside() && abs(s.depthOf(w.pose[0], w.pose[1]) - w.berthD) < 0.1f && abs(s.acrossOf(w.pose[0], w.pose[1])) < 0.1f && w.lift > 1f && w.door[bi] == 0f) {
+                "not lifted at the berth with the shutter down (depth ${s.depthOf(w.pose[0], w.pose[1])}, door ${w.door[bi]})" }
             w.update(2f); check(w.phase == Workshop.Phase.MENU) { "left the menu on its own" }
             w.exit(); steps = 0; var sawDoorOpening = false; var wasDark = false
             while (w.phase != Workshop.Phase.OUTSIDE) {
@@ -295,6 +300,38 @@ private fun Suite.define() {
         check(BoatMods.decode("garbage;o.ecu=x;eng=yam_f70;hc=3;nm=a;b").engine == "yam_f70") { "a broken save must not crash" }
         g.clear()
         "ok"
+    }
+    test("dealer showroom in the world: out on open lagoon water (no land, no barene), its gate looking at open water and Venice") {
+        val d = com.blazebaal.venice.core.Dealer
+        for (lx in -36..42 step 3) for (ly in -19..19 step 3) {
+            val x = d.absX(lx.toFloat(), ly.toFloat()); val y = d.absY(lx.toFloat(), ly.toFloat())
+            check(world.solid(x, y) < 0.05f) { "land under the showroom at ($lx, $ly)" }
+            val (tx, ty) = world.tileCoords(x, y); val t = world.tile(tx, ty)
+            if (t != null) check(t.marshAt(x - t.ox, y - t.oy) < 0.05f) { "barene under the showroom at ($lx, $ly)" }
+        }
+        for (k in 50..250 step 25) check(world.solid(d.absX(k.toFloat(), 0f), d.absY(k.toFloat(), 0f)) < 0.3f) { "the view out of the gate is blocked at $k m" }
+        // the drive in starts at the gate and ends at the berth, both inside the hall's water
+        check(d.pathIn[0] > 36f && d.berthX < 36f) { "the drive in does not come through the gate" }
+        "at ${d.ABS_X.toInt()}, ${d.ABS_Y.toInt()}"
+    }
+    test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
+        val d = com.blazebaal.venice.core.Dealer
+        check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }
+        val pos = HashMap<String, FloatArray>()
+        for (l in File(assets, "dealer/layout.txt").readLines()) {
+            val p = l.trim().split(Regex("\\s+")); if (p.size < 5 || l.startsWith("#")) continue
+            if (p[0] in listOf("water", "floor", "stage") && p[1] !in pos) pos[p[1]] = floatArrayOf(p[2].toFloat(), p[3].toFloat())
+            if (p[0] == "berth") pos["@berth"] = floatArrayOf(p[2].toFloat(), p[3].toFloat())
+        }
+        var prev = pos["@berth"]!!; var worst = 0f; var worstAt = ""
+        for (m in d.SHOWROOM) {
+            val q = pos[m.mesh] ?: error("${m.id} has no place in the showroom")
+            val step = hypot(q[0] - prev[0], q[1] - prev[1]); if (step > worst) { worst = step; worstAt = m.id }
+            prev = q
+        }
+        // the longest step is the turn round the race boat's stage at the end of the hall
+        check(worst < 27f) { "a jump of ${"%.1f".format(worst)} m to $worstAt" }
+        "longest step ${"%.1f".format(worst)} m ($worstAt)"
     }
     test("workshop interiors: every site ships its meshes and layout; the berth, door and camera sit inside the hall") {
         var verts = 0

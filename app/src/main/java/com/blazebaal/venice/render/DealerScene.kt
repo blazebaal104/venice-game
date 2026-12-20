@@ -405,16 +405,122 @@ void main() {
 
     /** where the boat [sel] (0 = yours, in the berth) stands: x, y, z, heading */
     private fun stand(sel: Int, out: FloatArray): FloatArray {
-        val m = if (sel <= 0) null else BoatModels.FOR_SALE.getOrNull(sel - 1)
+        val m = Dealer.showroomAt(sel)
         val it = if (m == null) null else layout.firstOrNull { (it.kind == "water" || it.kind == "floor" || it.kind == "stage") && it.mesh == m.mesh }
         if (it == null) { out[0] = Dealer.pose[0]; out[1] = Dealer.pose[1]; out[2] = 0f; out[3] = Dealer.pose[2]; return out }
         out[0] = it.x; out[1] = it.y; out[2] = it.z; out[3] = it.h; return out
     }
     private fun lengthOf(sel: Int): Float {
         if (sel <= 0) { val a = BoatGarage.activeModel(); return if (a.id == "starter") 5.5f else (hulls[a.mesh]?.length ?: a.lengthM) }
-        val m = BoatModels.FOR_SALE.getOrNull(sel - 1) ?: return 6f
+        val m = Dealer.showroomAt(sel) ?: return 6f
         return hulls[m.mesh]?.length ?: m.lengthM
     }
+
+
+    // ================================================================ the showroom in the world
+    // Drawn in the city's own pass, out on the lagoon (core/Dealer.ABS_X/Y): the city's water fills the basin and the
+    // lagoon round it, the player's own boat is the real one. The showroom's frame is turned into the world by toWorld.
+    fun toWorld(out: FloatArray): FloatArray {
+        val c = cos(Dealer.ABS_ROT); val sn = sin(Dealer.ABS_ROT)
+        out.fill(0f); out[0] = c; out[1] = sn; out[4] = -sn; out[5] = c; out[10] = 1f; out[15] = 1f; out[12] = Dealer.ABS_X; out[13] = Dealer.ABS_Y
+        return out
+    }
+    val eye get() = floatArrayOf(camX, camY, camZ)
+    val aim get() = floatArrayOf(tgtX, tgtY, tgtZ)
+    val shiftX get() = -shift
+    val fovDeg get() = if (Dealer.phase == Dealer.Phase.SHOWROOM) 50f else 48f
+    /** the showroom's camera for this frame (showroom frame) */
+    fun updateCamera(dt: Float) {
+        time += dt
+        val p = Dealer.pose
+        val phase = Dealer.phase
+        val sel = Controls.dealerSel
+        // ---- the camera
+        val k = 1f - exp(-dt * 3.2f)
+        if (phase == Dealer.Phase.SHOWROOM) {
+            stand(sel, st)
+            if (!Controls.dealerDragging) { Controls.dealerYaw += Controls.dealerSpin * dt; Controls.dealerSpin *= exp(-dt * 2.5f) }
+            val len = lengthOf(sel)
+            val r = (3.6f + len * 1.05f) * Controls.dealerZoom
+            // a three-quarter view from the aisle side of where it stands (never from behind a wall or the LED screen):
+            // boats on the water are looked at from the channel, boats on the floor from the walkway along the basin
+            val ay = when {
+                abs(st[1]) < 1f -> -3f
+                abs(st[1]) < 9f -> st[1] - sign(st[1]) * 4f
+                else -> st[1] - sign(st[1]) * 5f
+            }
+            // from the bow quarter (the boats face the back of the hall); the hero on its stage from the front
+            val dx = if (abs(st[1]) < 1f) 6f else -6f
+            val yaw = atan2(ay - st[1], dx) - 0.30f * sign(st[1] + 0.01f) * sign(dx) + Controls.dealerYaw
+            val pitch = Controls.dealerPitch
+            val wantTX = st[0]; val wantTY = st[1]; val wantTZ = st[2] + 0.9f
+            if (lastPhase != Dealer.Phase.SHOWROOM) { tgtX = wantTX; tgtY = wantTY; tgtZ = wantTZ }
+            tgtX += (wantTX - tgtX) * k; tgtY += (wantTY - tgtY) * k; tgtZ += (wantTZ - tgtZ) * k
+            orbitR += (r - orbitR) * k
+            var cx = tgtX + cos(yaw) * cos(pitch) * orbitR; var cy = tgtY + sin(yaw) * cos(pitch) * orbitR
+            var cz = max(tgtZ + sin(pitch) * orbitR, 1.2f)
+            // inside the hall, never through a wall or the roof
+            cx = cx.coerceIn(-HL + 0.8f, HL - 0.6f); cy = cy.coerceIn(-HW + 0.8f, HW - 0.8f); cz = min(cz, EAVE - 1.2f)
+            camX += (cx - camX) * min(1f, k * 1.6f); camY += (cy - camY) * min(1f, k * 1.6f); camZ += (cz - camZ) * min(1f, k * 1.6f)
+            shift += (Controls.dealerShift - shift) * k
+        } else {
+            // the glide in (or out): from the corner by the gate, the camera following your boat round the basin
+            val cx = HL - 4.5f; val cy = BHW - 1.2f; val cz = 4.4f
+            if (lastPhase != phase) { camX = cx; camY = cy; camZ = cz; tgtX = p[0]; tgtY = p[1]; tgtZ = 1.0f }
+            val tx = p[0] + cos(p[2]) * 2.5f; val ty = p[1] + sin(p[2]) * 2.5f
+            val drift = if (phase == Dealer.Phase.ARRIVING) (Dealer.t / Dealer.ARRIVE_S).coerceIn(0f, 1f) else 0.4f
+            camX += (cx - 3f * drift - camX) * k; camY += (cy - camY) * k; camZ += (cz - 0.8f * drift - camZ) * k
+            tgtX += (tx - tgtX) * k * 1.5f; tgtY += (ty - tgtY) * k * 1.5f; tgtZ += (1.0f - tgtZ) * k
+            shift += (0f - shift) * k
+        }
+        lastPhase = phase
+    }
+    private val vpW = FloatArray(16); private val gateM = FloatArray(16)
+    private var gateMesh: Mesh? = null
+    /** the hall, its boats and its glass into the world pass; the gate's shutter; not the water (the city's), not your boat */
+    fun drawInWorld(vpWorld: FloatArray, m: FloatArray, cx: Float, cy: Float, cz: Float, outK: Float, simple: Boolean, quality: Int, dt: Float) {
+        programs()
+        val savX = camX; val savY = camY; val savZ = camZ
+        camX = cx; camY = cy; camZ = cz
+        Mat4.mul(vpWorld, m, vpW)
+        val p = Dealer.pose
+        val sel = Controls.dealerSel
+        if (Dealer.phase == Dealer.Phase.SHOWROOM) stand(sel, st)
+        val selX = if (Dealer.phase == Dealer.Phase.SHOWROOM) st[0] else p[0]; val selY = if (Dealer.phase == Dealer.Phase.SHOWROOM) st[1] else p[1]
+        rig(selX, selY, if (simple) 4 else if (quality <= 1) 8 else 16)
+        ttAngle += dt * 0.35f
+        glDisable(GL_CULL_FACE); glEnable(GL_DEPTH_TEST); glDepthMask(true); glDisable(GL_BLEND)
+        ownInScene = false
+        drawAll(vpW, outK, !simple && quality >= 1, mirrorPass = false, simple = simple)
+        ownInScene = true
+        // the gate's roll-up shutter: comes down behind you (slow, quick, slow), up again for the way out
+        val g0 = Dealer.gate; val g = g0 * g0 * (3f - 2f * g0)
+        val gh = 5.25f; val bottom = gh * g
+        if (bottom < gh - 0.03f) {
+            val gm = gateMesh ?: Mesh(com.blazebaal.venice.core.BoatDress.Out().also { o ->
+                for (k in 0 until 24) com.blazebaal.venice.core.BoatDress.box(o, 0f, 0f, k / 24f + 0.5f / 24f, 0.03f, 0.5f, 0.45f / 24f, -1.55f, floatArrayOf(0.6f, 0.62f, 0.64f))
+            }.result()).also { gateMesh = it }
+            val pr = prog!!
+            pr.f("uMode", 0f)
+            gateM.fill(0f); gateM[0] = 1f; gateM[5] = 13.6f; gateM[10] = gh - bottom; gateM[12] = Dealer.GATE_X + 0.3f; gateM[14] = bottom; gateM[15] = 1f
+            pr.mat4("uModel", gateM); gm.draw()
+        }
+        glEnable(GL_BLEND); glDepthMask(false)
+        val pr = prog!!
+        pr.use()
+        glBlendColor(0f, 0f, 0f, 0.12f); glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA)
+        pr.mat4("uModel", ident); pr.f("uMode", 1f)
+        glassM?.draw()
+        if (!simple) {
+            val sp = shaftP!!
+            sp.use(); sp.mat4("uVP", vpW); sp.mat4("uModel", ident); sp.f("uOut", outK); sp.f("uK", (if (quality >= 2) 0.10f else 0.07f) * (0.6f + 0.4f * DayCycle.night))
+            glBlendFunc(GL_ONE, GL_ONE); shafts?.draw()
+        }
+        glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glEnable(GL_CULL_FACE)
+        camX = savX; camY = savY; camZ = savZ
+    }
+    /** false while the showroom is drawn in the world: your boat is the city's own then */
+    private var ownInScene = true
 
     /** one frame of the showroom into the bound target (w x h); [outK] scales the output (0.5 on 8-bit targets) */
     fun draw(dt: Float, w: Int, h: Int, outK: Float, simple: Boolean, quality: Int) {
@@ -522,7 +628,7 @@ void main() {
      *  by -ROT (the light through the windows comes from where it really is) */
     private val sunLocal = FloatArray(3)
     private fun sun(pr: Program) {
-        val c = cos(-Dealer.ROT); val s = sin(-Dealer.ROT); val d = DayCycle.sunDir
+        val c = cos(-Dealer.ABS_ROT); val s = sin(-Dealer.ABS_ROT); val d = DayCycle.sunDir
         sunLocal[0] = d[0] * c - d[1] * s; sunLocal[1] = d[0] * s + d[1] * c; sunLocal[2] = d[2]
         pr.vec3("uSunDir", sunLocal); pr.vec3("uSunCol", DayCycle.sunCol); pr.vec3("uSkyAmb", DayCycle.skyAmb)
         pr.vec3("uZen", DayCycle.zenith); pr.vec3("uHor", DayCycle.horizon); pr.f("uNight", DayCycle.night)
@@ -609,7 +715,8 @@ void main() {
             Mat4.mul(Mat4.translation(it.x, it.y, it.z), Mat4.mul(Mat4.rotZ(it.h), Mat4.identity().also { m -> m[0] = it.s; m[5] = it.s; m[10] = it.s }), model)
             pr.mat4("uModel", model); outboard?.draw()
         }
-        // your boat: in its berth, or gliding in / out
+        // your boat: in its berth, or gliding in / out (only in the old separate scene: in the world it is the real one)
+        if (!ownInScene) return
         val p = Dealer.pose
         val under = (p[3] / 6f).coerceIn(0f, 1.3f)
         val bob = 0.03f * sin(time * 1.3f) + 0.02f * under

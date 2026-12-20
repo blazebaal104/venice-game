@@ -38,6 +38,10 @@ object Workshop {
             val out = ArrayList<FloatArray>()
             val n = ceil(depth / 14f).toInt(); val st = depth / n
             for (k in 0 until n) { val d = st * (k + 0.5f); out.add(floatArrayOf(wx(d, 0f), wy(d, 0f), rot, st / 2f, halfWide)) }
+            // the timber aprons either side of the door (tools/blender/workshops/exterior.py): 3 m out, from the door's
+            // frame to the corner
+            val a0 = halfW + 1.2f; val a1 = halfWide
+            for (sg in floatArrayOf(-1f, 1f)) out.add(floatArrayOf(wx(-1.5f, sg * (a0 + a1) / 2f), wy(-1.5f, sg * (a0 + a1) / 2f), rot, 1.6f, (a1 - a0) / 2f))
             return out
         }
     }
@@ -100,7 +104,7 @@ object Workshop {
     private var enterS = 3f
     private val bez = FloatArray(8)
 
-    const val ARRIVE_S = 5.2f; const val LIFT_S = 9.5f; const val FADE_S = 0.7f
+    const val ARRIVE_S = 1.6f; const val LIFT_S = 9.5f; const val FADE_S = 0.7f
     /** the part of the lift spent closing the straps round the hull before it comes up */
     const val TIGHTEN = 0.38f
     const val EXIT_DOOR_S = 2.2f; const val EXIT_DRIVE_S = 4.6f; const val HANDOVER_S = 2.0f
@@ -111,8 +115,6 @@ object Workshop {
     fun menuOpen() = phase == Phase.MENU
     /** 0 clear .. 1 black */
     fun black(): Float = when (phase) {
-        Phase.ENTERING -> ((t - (enterS - FADE_S)) / FADE_S).coerceIn(0f, 1f)
-        Phase.ARRIVING -> 1f - (t / FADE_S).coerceIn(0f, 1f)
         Phase.CLOSING -> if (t < FADE_S) (t / FADE_S).coerceIn(0f, 1f) else 1f
         Phase.EXITING -> 1f - (t / FADE_S).coerceIn(0f, 1f)
         else -> 0f
@@ -143,17 +145,27 @@ object Workshop {
         door[i] = if (door[i] < w) min(w, door[i] + dt / DOOR_S) else max(w, door[i] - dt / DOOR_S)
     }
 
+    /** the drive in: the autopilot's path from where you touched the beacon, lined up on the door, through it and up
+     *  the basin to the berth (world metres); the yard's layout may give its own (site-frame "path_in" d a pairs) */
+    var pathIn: AutoPath? = null; private set
+    /** the berth along the building's axis (metres in from the door) */
+    val berthD get() = inBerthX - inDoorX
+    /** site-frame points (d, a) of a custom approach, set from the yard's layout file; null: the default */
+    val customIn = HashMap<String, FloatArray>()
     private fun start(i: Int, x: Float, y: Float, heading: Float, speed: Float) {
         val s = SITES[i]; current = s; phase = Phase.ENTERING; t = 0f; wantExit = false; armed[i] = false; doorWant[i] = 1f
-        // the curve: from the boat along its heading, through the door along the building's axis
-        val gx = s.wx(1.5f, 0f); val gy = s.wy(1.5f, 0f)
-        val dist = hypot(gx - x, gy - y)
-        val lead = max(3f, min(dist * 0.45f, 4f + abs(speed) * 0.6f))
-        bez[0] = x; bez[1] = y
-        bez[2] = x + cos(heading) * lead; bez[3] = y + sin(heading) * lead
-        bez[4] = gx - s.c * dist * 0.5f; bez[5] = gy - s.s * dist * 0.5f
-        bez[6] = gx; bez[7] = gy
-        enterS = (2.6f + dist / 8f).coerceIn(2.8f, 4.4f)
+        val pts = ArrayList<Float>()
+        fun add(px: Float, py: Float) { pts.add(px); pts.add(py) }
+        add(x, y)
+        // a little way on along your heading (no snap of the bow), then onto the axis well before the door
+        val lead = (2.5f + abs(speed) * 0.5f).coerceAtMost(6f)
+        add(x + cos(heading) * lead, y + sin(heading) * lead)
+        val custom = customIn[s.id]
+        if (custom != null && custom.size >= 4) { var k = 0; while (k + 1 < custom.size) { add(s.wx(custom[k], custom[k + 1]), s.wy(custom[k], custom[k + 1])); k += 2 } }
+        else for (d in floatArrayOf(-4.5f, -2f, 0f, 2f, berthD * 0.6f)) add(s.wx(d, 0f), s.wy(d, 0f))
+        add(s.wx(berthD, 0f), s.wy(berthD, 0f))
+        pathIn = AutoPath(pts.toFloatArray(), abs(speed), cruise = 3.0f, brakeDist = 8f)
+        enterS = pathIn!!.duration
         pose[0] = x; pose[1] = y; pose[2] = heading; pose[3] = speed
     }
     private fun ease(u: Float) = u * u * (3f - 2f * u)
@@ -170,23 +182,22 @@ object Workshop {
         val s = current
         when (phase) {
             Phase.OUTSIDE -> {}
-            Phase.ENTERING -> {
-                val u = ease((t / enterS).coerceIn(0f, 1f))
-                bezAt(u, tmp); bezAt(min(1f, u + 0.01f), tmp2)
-                val px = pose[0]; val py = pose[1]
-                pose[0] = tmp[0]; pose[1] = tmp[1]
-                if (hypot(tmp2[0] - tmp[0], tmp2[1] - tmp[1]) > 1e-4f) pose[2] = atan2(tmp2[1] - tmp[1], tmp2[0] - tmp[0])
-                pose[3] = if (dt > 0f) hypot(pose[0] - px, pose[1] - py) / dt else 0f
-                if (t >= enterS) { phase = Phase.ARRIVING; t = 0f; visits++; innerDoor = 1f; lift = 0f; slings = 0f; inPose(0f) }
+            Phase.ENTERING -> s?.let { st ->
+                // the autopilot drives the real boat in; the shutter comes down behind it once the stern is inside
+                pathIn?.pose(t, pose)
+                val i = SITES.indexOf(st)
+                if (st.depthOf(pose[0], pose[1]) - boatLen * 0.5f > 0.6f) doorWant[i] = 0f
+                stepDoor(i, dt)
+                if (pathIn?.done(t) != false) { phase = Phase.ARRIVING; t = 0f; visits++; innerDoor = 0f; lift = 0f; slings = 0f; pose[3] = 0f }
             }
-            Phase.ARRIVING -> {
-                inPose((t / ARRIVE_S).coerceIn(0f, 1f))
-                // the door rolls down behind once the stern is in
-                if (t > ARRIVE_S * 0.45f) innerDoor = max(0f, innerDoor - dt / DOOR_S)
-                if (t >= ARRIVE_S) { phase = Phase.LIFTING; t = 0f; inPose(1f) }
+            Phase.ARRIVING -> s?.let { st ->
+                // a moment at the berth: the shutter finishes, the boat settles
+                val i = SITES.indexOf(st); doorWant[i] = 0f; stepDoor(i, dt)
+                pose[3] = 0f
+                if (t >= ARRIVE_S) { phase = Phase.LIFTING; t = 0f }
             }
             Phase.LIFTING -> {
-                innerDoor = max(0f, innerDoor - dt / DOOR_S)
+                s?.let { st -> val i = SITES.indexOf(st); doorWant[i] = 0f; stepDoor(i, dt) }
                 val u = (t / LIFT_S).coerceIn(0f, 1f)
                 // the cables pull: the straps close round the hull, slowly at first, settling; then up it comes, gently
                 slings = ease((u / TIGHTEN).coerceIn(0f, 1f))
