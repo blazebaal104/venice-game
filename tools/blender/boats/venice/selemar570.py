@@ -32,7 +32,7 @@ def sheer(u):
     x = XT + (XB - XT) * u
     t = max(0.0, (u - 0.35) / 0.65)
     y = 1.12 * (1 - t ** 1.7) + 0.005
-    return V3((x, y, 0.70 + 0.34 * ss(0.3, 1.0, u) ** 1.7))
+    return V3((x, y, 0.70 + 0.50 * max(0.0, (u - 0.30) / 0.70) ** 2.2))      # the sheer sweeps up to the bow
 def stem(v, lo, hi):          # straight raked stem from (lo) to (hi)
     return lo.lerp(hi, v)
 def transom(v, lo, hi):
