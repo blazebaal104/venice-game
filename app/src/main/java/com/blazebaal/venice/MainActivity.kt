@@ -46,6 +46,11 @@ class MainActivity : Activity(), GameActions {
                 override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }
             })
         }
+        // the workshops' catalogue (engines, options, paint, repairs) and which of each hull's materials get repainted
+        try {
+            com.blazebaal.venice.core.WorkshopCatalog.load { n -> assets.open("workshop/$n").bufferedReader().readText() }
+            com.blazebaal.venice.core.BoatDress.loadRoles(assets.open("workshop/paint_roles.txt").bufferedReader().readText())
+        } catch (e: Exception) { android.util.Log.e("Venice", "workshop catalogue", e) }
         Bench.init(this, intent)
         // the self-test's last part (tools/selftest/run.sh): does a crash get reported
         if (intent?.getBooleanExtra("bench_crash", false) == true) throw IllegalStateException("self-test crash, on purpose")
@@ -128,7 +133,7 @@ class MainActivity : Activity(), GameActions {
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 if (overlay != lastOverlay) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
                 if (glView.renderMode != want) glView.renderMode = want
-                if (Controls.screen == Screen.DEALER) screens.postInvalidateOnAnimation()     // the showroom page follows the renderer's phases
+                if (Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP) screens.postInvalidateOnAnimation()     // the showroom page follows the renderer's phases
                 h.postDelayed(this, 50)
             }
         })

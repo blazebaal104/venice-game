@@ -186,7 +186,7 @@ class HudView(ctx: Context) : View(ctx) {
     // ---------------------------------------------------------------- input
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (Controls.screen != Screen.NONE || com.blazebaal.venice.core.Dealer.scripted()) { release(-2); return false }
+        if (Controls.screen != Screen.NONE || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()) { release(-2); return false }
         val idx = e.actionIndex
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -298,7 +298,7 @@ class HudView(ctx: Context) : View(ctx) {
     // ---------------------------------------------------------------- drawing
     private var hudBlurred = false
     override fun onDraw(canvas: Canvas) {
-        if (Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || com.blazebaal.venice.core.Dealer.scripted()) return
+        if (Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()) return
         // a page is open over the game: the HUD is blurred with everything else (dimmed too), not drawn sharp on top
         val overlay = Controls.screen != Screen.NONE
         if (android.os.Build.VERSION.SDK_INT >= 31) {
@@ -462,6 +462,12 @@ class HudView(ctx: Context) : View(ctx) {
             MapLayer.prefetch(lastMapX-halfM,lastMapY-halfM,lastMapX+halfM,lastMapY+halfM,pxPerM,pin=true,done=tileReady)
         }
         MapLayer.draw(ink, GameState.x, GameState.y, pxPerM, rot, halfM)
+        // the boat workshops: an orange wrench badge at the door (only those in view)
+        for (st in com.blazebaal.venice.core.Workshop.SITES) {
+            val q = MapLayer.toScreen(st.beaconX, st.beaconY, GameState.x, GameState.y, pxPerM, rot)
+            if (abs(q.x) > r.width() * 0.5f || abs(q.y) > r.height() * 0.5f) continue
+            ink.ringBadge(q.x, q.y, 7 * s, Theme.C_ORANGE, "cog")
+        }
         // live vaporetti on the minimap, clustered so chips never pile up unreadably
         if (Settings.liveVaporetti) {
             val fleet = com.blazebaal.venice.render.LiveBoats.markers

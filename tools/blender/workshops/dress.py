@@ -28,6 +28,7 @@ class Dresser:
     def __init__(self, floor_z, seed=1):
         self.g = Grid(); self.fz = floor_z; self.R = random.Random(seed)
         self.dg = bpy.context.evaluated_depsgraph_get(); self.sc = bpy.context.scene
+    def reserve(self, x0, y0, x1, y1): self.g.mark_rect(x0, y0, x1, y1)
     def ray_floor_ok(self, x, y, clear=2.3):
         hit, loc, nrm, *_ = self.sc.ray_cast(self.dg, Vector((x, y, self.fz + clear)), Vector((0, 0, -1)), distance=clear + 0.6)
         return hit and abs(loc.z - self.fz) < 0.08 and nrm.z > 0.85
@@ -36,7 +37,7 @@ class Dresser:
         n_ = max(2, int(w / 0.3)); m_ = max(2, int(d / 0.3))
         for i in range(n_ + 1):
             for j in range(m_ + 1):
-                lx = -w / 2 + w * i / n_; ly = 0.03 + (d - 0.03) * j / m_
+                lx = -w / 2 + w * i / n_; ly = 0.12 + (d - 0.12) * j / m_
                 if not self.ray_floor_ok(cx + lx * c - ly * s, cy + lx * s + ly * c, clear): return False
         return True
     def wall_ok(self, x, y, nx, ny, z, depth=0.35):

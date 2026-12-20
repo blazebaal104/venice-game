@@ -81,7 +81,7 @@ def colombuola():
 
 # ================================================================== 2 · OFFICINA MERCATO (the artist's: red steel, travel lift, mezzanine)
 def mercato():
-    coll = keep_collection('OFFICINA MERCATO'); base_materials()
+    coll = keep_collection('OFFICINA MERCATO'); base_materials(); lib.WALL_FOR_CONCRETE[0] = 'concrete_wall'
     fz = floor_height(-6.0, -6.0); print('floor', fz)
     d = D.Dresser(fz, seed=21)
     N = (-9.75, 7.78), (9.75, 7.78); S = (9.75, -7.78), (-9.75, -7.78)
@@ -111,7 +111,7 @@ def mercato():
 
 # ================================================================== 3 · DARSENA 27 (the artist's: the modern steel shed, paint booth, glass)
 def darsena():
-    coll = keep_collection('DARSENA 27'); base_materials()
+    coll = keep_collection('DARSENA 27'); base_materials(); lib.WALL_FOR_CONCRETE[0] = 'panel_steel'
     fz = floor_height(0, 5.0); print('floor', fz)
     d = D.Dresser(fz, seed=31)
     d.run((-8.8, 10.45), (8.1, 10.45), (0, -1), ['drawers', 'toolbox_red', 'shelving_bins'], clear=2.0)
@@ -135,7 +135,52 @@ def darsena():
            sling_x=(-2.1, 1.3), crane_z=6.8, basin_hw=2.6, basin_x1=5.8, cam=(-5.5, -5.0, 3.4))
     return coll
 
-WORKSHOPS = {'colombuola': colombuola, 'mercato': mercato, 'darsena27': darsena}
+import newyards as NY
+def fresh():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    g = bpy.data.collections.new('game'); sc.collection.children.link(g); lib.GAME[0] = g
+    base_materials()
+    return g
+
+def squero():
+    g = fresh()
+    NY_build(NY.squero)
+    layout(name='Squero della Giudecca', lift='cradle', door_x=-10.0, door_hw=3.3, door_h=5.4, berth=(0.0, 0.0), floor=NY.FZ,
+           sling_x=(-2.0, 1.6), crane_z=6.6, basin_hw=3.3, basin_x1=1.0, cam=(-6.0, -6.0, 3.4))
+    return g
+
+def corse():
+    g = fresh()
+    NY_build(NY.corse)
+    layout(name='Misericordia Corse', lift='crane', door_x=-10.0, door_hw=3.3, door_h=5.4, berth=(0.0, 0.0), floor=NY.FZ,
+           sling_x=(-2.0, 1.6), crane_z=6.8, basin_hw=3.3, basin_x1=6.5, cam=(-6.0, -6.0, 3.4))
+    return g
+
+def NY_build(fn):
+    # two passes: the shell is built and made into objects so the dresser can cast rays at it; then the props
+    import types
+    calls = []
+    class Rec(D.Dresser):
+        def run(self, *a, **k): calls.append(('run', a, k))
+        def island(self, *a, **k): calls.append(('island', a, k))
+        def hang(self, *a, **k): calls.append(('hang', a, k))
+        def floor_marks(self, *a, **k): calls.append(('floor_marks', a, k))
+        def edge_line(self, *a, **k): calls.append(('edge_line', a, k))
+        def reserve(self, *a, **k): calls.append(('reserve', a, k))
+    rec = Rec.__new__(Rec)
+    fn(rec, add_light)
+    build_objects(lib.GAME[0])
+    bpy.context.view_layer.update()
+    d = D.Dresser(NY.FZ, seed=hash(fn.__name__) % 100)
+    for (kind, a, k) in calls: getattr(d, kind)(*a, **k)
+    for s in P.SHAFT_LIST: D.SHAFTS.append(s)
+    P.SHAFT_LIST.clear()
+
+VIEWS = {'darsena27': [('door', (-12.5, 0.0, 2.6), (6, 0, 1.2), 17), ('platform', (-8.0, 3.4, 3.6), (6, 8, 0.9), 15),
+                       ('passage', (-8.0, -3.0, 3.0), (6, -5.0, 0.9), 15), ('back', (7.5, 0.0, 4.5), (-6, 2, 1.0), 16),
+                       ('booth', (0.0, 4.0, 2.4), (3, 9, 1.8), 18), ('detailS', (0, -3.0, 2.4), (-3, -6.0, 1.6), 18)]}
+WORKSHOPS = {'colombuola': colombuola, 'mercato': mercato, 'darsena27': darsena, 'squero': squero, 'corse': corse}
 
 def run(ws_id):
     t0 = time.time()
@@ -143,17 +188,20 @@ def run(ws_id):
     lib.MAT.clear(); lib.ACC.clear(); lib.TEXTS.clear(); lib.OBJS.clear(); LAYOUT.clear()
     coll = WORKSHOPS[ws_id]()
     sc = bpy.data.scenes[0]; game = lib.GAME[0]
-    convert_collection(coll)
-    for o in list(coll.all_objects):
-        if o.type != 'LIGHT': o.hide_render = True; o.hide_viewport = True
+    if coll is not game:
+        convert_collection(coll)
+        for o in list(coll.all_objects):
+            if o.type != 'LIGHT': o.hide_render = True; o.hide_viewport = True
     build_objects(game)
     # the world: a soft evening sky through the door and the skylights
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
     w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.35, 0.42, 0.55, 1); w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.8
     if BAKE: bake(sc, SAMPLES)
-    hi = lib.OBJS; lo = [o for o in lib.OBJS if o.get('tier') == 'core']
-    nh = write(os.path.join(OUT, f'{ws_id}_hi.mesh'), hi, False); write(os.path.join(OUT, f'{ws_id}_hi_glass.mesh'), hi, True)
-    nl = write(os.path.join(OUT, f'{ws_id}_lo.mesh'), lo, False); write(os.path.join(OUT, f'{ws_id}_lo_glass.mesh'), lo, True)
+    # the core (both tiers) and the detail (the better tiers add it): nothing stored twice in the APK
+    core = [o for o in lib.OBJS if o.get('tier') == 'core']; det = [o for o in lib.OBJS if o.get('tier') != 'core']
+    nl = write(os.path.join(OUT, f'{ws_id}_core.mesh'), core, False); nd = write(os.path.join(OUT, f'{ws_id}_detail.mesh'), det, False)
+    write(os.path.join(OUT, f'{ws_id}_glass.mesh'), lib.OBJS, True)
+    nh = nl + nd
     D.write_shafts(os.path.join(OUT, f'{ws_id}_shafts.mesh'))
     with open(os.path.join(OUT, f'{ws_id}.txt'), 'w') as f:
         for k, v in LAYOUT.items():
@@ -161,7 +209,7 @@ def run(ws_id):
     print('DONE', ws_id, 'hi', nh, 'lo', nl, 'verts', f'{time.time() - t0:.0f}s', flush=True)
     if RENDER:
         fz = LAYOUT['floor']; dx = LAYOUT['door_x']
-        views = [('door', (dx - 3.5, 0.0, 2.6), (6, 0, 1.2), 17), ('quayN', (dx + 1.0, 6.5, fz + 3.2), (6, -1, fz), 15),
+        views = VIEWS.get(ws_id) or [('door', (dx - 3.5, 0.0, 2.6), (6, 0, 1.2), 17), ('quayN', (dx + 1.0, 6.5, fz + 3.2), (6, -1, fz), 15),
                  ('quayS', (dx + 1.0, -6.5, fz + 3.2), (6, 1, fz), 15), ('back', (8.5, 0.0, 4.5), (-6, 0, 1.0), 16),
                  ('detailN', (-2, 3.8, fz + 1.7), (2, 7.8, fz + 1.2), 18), ('detailS', (2, -3.8, fz + 1.7), (-2, -7.8, fz + 1.2), 18)]
         preview_render(sc, views, OUT, ws_id, res=(1280, 720), samples=6)

@@ -226,6 +226,7 @@ def text(s, loc, facing, size, m, depth=0.006, align='CENTER'):
 # ------------------------------------------------------------------ objects
 OBJS = []
 GAME = [None]
+WALL_FOR_CONCRETE = ['concrete_wall']
 def build_objects(coll):
     for (m, tier), a in ACC.items():
         if not a.f: continue
@@ -316,6 +317,9 @@ def convert_collection(coll, skip_moving=True, small_detail=0.9):
         for p in me.polygons:
             gmn = mats[p.material_index] if p.material_index < len(mats) else mats[0]
             if gmn is None: continue
+            # the artist used the floor concrete everywhere: walls get the wall finish, ceilings plaster
+            if gmn == 'concrete' and p.normal.z < 0.6:
+                gmn = WALL_FOR_CONCRETE[0] if p.normal.z > -0.6 else 'plaster_white'
             poly(gmn, [tuple(vs[i].co) for i in p.vertices])
         n_in += 1
         bpy.data.meshes.remove(me)
@@ -325,7 +329,7 @@ def convert_collection(coll, skip_moving=True, small_detail=0.9):
     return lights
 
 # ------------------------------------------------------------------ bake density, bake, export
-def densify(ob, cell=0.85, passes=6):
+def densify(ob, cell=0.95, passes=6):
     me = ob.data; bm = bmesh.new(); bm.from_mesh(me)
     for _ in range(passes):
         long = [e for e in bm.edges if e.calc_length() > cell and any(f.calc_area() > 0.35 for f in e.link_faces)]

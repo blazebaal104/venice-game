@@ -87,6 +87,10 @@ object Workshop {
     /** the interior's door: 0 shut .. 1 open */
     var innerDoor = 1f; private set
     @Volatile var wantExit = false
+    /** the boat's damage as the renderer has it (the menu prices the repair from it) */
+    @Volatile var damage = WorkshopCatalog.Damage(0, 0, false, false)
+    /** set by the menu when the hull repair is paid: the renderer mends the boat (dents, glass, cowl) and clears it */
+    @Volatile var mendRequest = false
     var visits = 0; private set
     /** the interior's numbers from its layout (WorkshopScene sets them when it loads; the tests use the defaults) */
     var inDoorX = -10f; var inBerthX = 0f; var liftH = 1.6f

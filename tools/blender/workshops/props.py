@@ -5,6 +5,7 @@ import math, random
 from lib import *
 
 R = random.Random(7)
+SHAFT_LIST = []
 def rr(a, b): return a + (b - a) * R.random()
 
 # ------------------------------------------------------------------ small pieces
