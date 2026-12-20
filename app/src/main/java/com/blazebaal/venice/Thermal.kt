@@ -28,6 +28,10 @@ object Thermal {
 
     private var hintManager: Any? = null
 
+    /** the display's refresh rates at the current resolution (set by the activity), and the one it runs at now */
+    @Volatile var modes: FloatArray? = null
+    @Volatile var displayHz = 0f
+
     fun init(ctx: Context) {
         pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
         if (Build.VERSION.SDK_INT >= 31) try { hintManager = ctx.getSystemService(android.os.PerformanceHintManager::class.java) } catch (_: Throwable) { }
@@ -38,10 +42,12 @@ object Thermal {
         val set = if (Bench.testTarget > 0) Bench.testTarget else Settings.fpsTarget
         val heat = when (step) { 0 -> set; 1 -> 90; 2 -> 60; else -> 45 }
         // An explicit capacity test bypasses only load pacing. Heat limits remain active.
-        if (Bench.testTarget > 0) return minOf(set,heat)
+        if (Bench.testTarget > 0) return com.blazebaal.venice.core.FramePace.snap(minOf(set,heat), modes)
         // One reduction from a 90 Hz request must reach 60, not another 90.
-        val cap = minOf(heat, when (loadStep) { 0 -> set; 1 -> if (set > 90) 90 else 60; else -> 60 })
-        return minOf(set, cap).coerceAtLeast(30)
+        // a 60 that can't be held (Semplice, weak GPUs): a steady 30 instead of an uneven 40-50, back up when it can
+        val cap = minOf(heat, when { loadStep == 0 -> set; set <= 60 -> 30; loadStep == 1 -> if (set > 90) 90 else 60; else -> 60 })
+        // only a rate the display shows evenly (90 on a 60/120 Hz panel judders: 60 then)
+        return com.blazebaal.venice.core.FramePace.snap(minOf(set, cap).coerceAtLeast(30), modes)
     }
 
     // ---- the GPU can't hold the setting even at the lowest resolution: a lower, steady rate instead
@@ -56,7 +62,7 @@ object Thermal {
      *  resolution, [atMax] = at the highest */
     fun load(dt: Float, late: Boolean, atMin: Boolean, atMax: Boolean) {
         val now = System.nanoTime()
-        val lim = when (Settings.fpsTarget) { in 0..60 -> 0; in 61..90 -> 1; else -> 2 }    // how far it may step down
+        val lim = when (Settings.fpsTarget) { in 0..30 -> 0; in 31..60 -> if (Settings.simple) 1 else 0; in 61..90 -> 1; else -> 2 }    // how far it may step down
         if (loadStep > lim) loadStep = lim
         lateAtMin = if (late && atMin) lateAtMin + dt else max(0f, lateAtMin - dt * 0.5f)
         if (probing) {

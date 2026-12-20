@@ -88,19 +88,21 @@ class MainActivity : Activity(), GameActions {
                 val vw = glView.width; val vh = glView.height
                 if (vw > 0 && vh > 0) {
                     val rate = Thermal.fps()
+                    readDisplay()
                     if (android.os.Build.VERSION.SDK_INT >= 30 && requestedRate != rate && glView.holder.surface.isValid) {
                         try {
-                            if (rate > 60 && requestedRate <= 60) requestHighRefreshRate()
+                            requestModeFor(rate)
                             glView.holder.surface.setFrameRate(rate.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
                             requestedRate = rate
                         } catch (_: Exception) { requestedRate = rate }
                     }
                     GameState.viewW = vw; GameState.viewH = vh
-                    val maxH = if (Settings.simple) 720 else 1440
+                    val maxH = Settings.surfaceShort(min(vw, vh)).coerceAtLeast(240)
                     val key = (vw.toLong() shl 32) or (vh.toLong() shl 16) or maxH.toLong()
                     if (key != fixedFor) {
                         fixedFor = key
                         val k = min(1f, maxH.toFloat() / min(vw, vh))
+                        GameState.surfaceK = if (k < 0.99f) k else 1f
                         if (k < 0.99f) glView.holder.setFixedSize((vw * k).toInt(), (vh * k).toInt()) else glView.holder.setSizeFromLayout()
                     }
                 }
@@ -124,15 +126,31 @@ class MainActivity : Activity(), GameActions {
         })
     }
 
-    /** Pick the display mode with the highest refresh rate at the current resolution. */
-    private fun requestHighRefreshRate() {
+    /** the display's refresh rates at its current resolution, and the rate it runs at right now (Android 12+ reports
+     *  the rate this app is actually given) */
+    private fun readDisplay() {
         if (android.os.Build.VERSION.SDK_INT < 30) return
         try {
             val d = display ?: return
             val cur = d.mode
-            val best = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
-                .maxByOrNull { it.refreshRate } ?: return
-            window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId; preferredRefreshRate = best.refreshRate }
+            if (Thermal.modes == null) Thermal.modes = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                .map { it.refreshRate }.distinct().toFloatArray()
+            Thermal.displayHz = d.refreshRate
+        } catch (_: Exception) { }
+    }
+
+    /** Ask for the display mode that shows [rate] evenly: 60 Hz for 60 fps (vsync then paces the frames, and the
+     *  panel draws less power), 120 Hz for 120. It used to be always the highest mode, so 60 fps ran on a 120 Hz panel
+     *  with a timer in between. */
+    private fun requestModeFor(rate: Int) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        try {
+            val d = display ?: return
+            val cur = d.mode
+            val hz = com.blazebaal.venice.core.FramePace.modeFor(rate, Thermal.modes)
+            val m = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                .minByOrNull { if (hz > 0f) kotlin.math.abs(it.refreshRate - hz) else -it.refreshRate } ?: return
+            window.attributes = window.attributes.apply { preferredDisplayModeId = m.modeId; preferredRefreshRate = m.refreshRate }
         } catch (_: Exception) { }
     }
 

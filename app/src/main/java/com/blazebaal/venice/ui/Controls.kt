@@ -115,6 +115,8 @@ object GameState {
     @Volatile var fps = 0f
     @Volatile var diag2 = ""
     @Volatile var renderScale = 1f
+    /** the game's window surface as a share of the screen (1 = native; smaller: the display hardware scales it up) */
+    @Volatile var surfaceK = 1f
     @Volatile var tilesLoaded = 0
     @Volatile var tilesWanted = 1
     @Volatile var loading = true
@@ -246,6 +248,14 @@ object Settings {
     /** the internal resolution's short side, at most (pixels): a 1080p or 1440p screen no longer means rendering
      *  the whole HDR scene at 1080p+ - the sharpening in the final pass makes up for it */
     fun maxShortPx() = if (resolution > 0) 4096 else if (simple) 600 else when (quality) { PERFORMANCE -> 640; BALANCED -> 720; QUALITY -> 864; else -> 1080 }
+    /** the short side (pixels) of the game's window surface on a screen whose short side is [nativeShort]: exactly the
+     *  largest internal resolution the preset may render. The final pass then draws 1:1 and the display hardware does
+     *  the upscale for free (it used to be drawn at up to 1440 lines). The HUD and menus are separate views: sharp. */
+    fun surfaceShort(nativeShort: Int): Int =
+        if (resolution > 0) (nativeShort * resolution / 100f).toInt()
+        else minOf(maxShortPx(), (nativeShort * maxScale()).toInt())
+    /** the dynamic resolution's floor, as a share of [surfaceShort] */
+    fun minShare() = if (resolution > 0) (if (simple) 1f else 0.75f) else minScale() / maxScale()
     /** Realistica: how many frames the water's mirror image may be reused while the camera moves (0 = redrawn every frame) */
     fun reflectionReuse() = when (quality) { PERFORMANCE -> 2; BALANCED, QUALITY -> 1; else -> 0 }
     /** Realistica: how far (m) the mirror image draws the city */
@@ -358,12 +368,17 @@ object Settings {
         // 6: the re-tuned presets and GPU tiers (once on every phone: some 4 GB phones were on settings that killed them)
         // 7: lighter flagship default (Quality@120 ran no faster than before) and the resolution caps
         needsTune = p.getInt("settingsVersion", 1) < 7
+        // 8: 90 fps only plays evenly on a 90 Hz panel (it alternates 8 and 17 ms frames on a 60/120 Hz one): a 90
+        // setting becomes 120, which FramePace brings down to what the display shows evenly. Nothing else is reset.
+        if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 90) fpsTarget = 120
+        // and the low tier's automatic 30 (build 333) becomes 60: it now falls back to a steady 30 by itself
+        if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 30 && p.getBoolean("simple", false) && p.getInt("texQuality", 1) == 0) fpsTarget = 60
         clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f)
     }
     fun save(ctx: Context) {
         com.blazebaal.venice.Bench.beforeSave()
         ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit()
-            .putInt("settingsVersion", 7).putInt("texQuality", texQuality)
+            .putInt("settingsVersion", 8).putInt("texQuality", texQuality)
             .putInt("quality", quality).putFloat("renderDistance", renderDistance).putFloat("vegDistance", vegetationDistance).putFloat("detailDistance", detailDistance)
             .putInt("resolution", resolution).putInt("fps", fpsTarget)
             .putBoolean("shadows", shadows).putBoolean("reflections", reflections).putBoolean("bloom", bloom)
