@@ -39,6 +39,13 @@ class MainActivity : Activity(), GameActions {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Settings.load(this)
         com.blazebaal.venice.jobs.Jobs.load(this)
+        run {
+            val prefs = getSharedPreferences("venice", MODE_PRIVATE)
+            com.blazebaal.venice.core.BoatGarage.load(object : com.blazebaal.venice.core.BoatGarage.Store {
+                override fun get(key: String): String? = prefs.getString(key, null)
+                override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }
+            })
+        }
         Bench.init(this, intent)
         // the self-test's last part (tools/selftest/run.sh): does a crash get reported
         if (intent?.getBooleanExtra("bench_crash", false) == true) throw IllegalStateException("self-test crash, on purpose")
@@ -121,6 +128,7 @@ class MainActivity : Activity(), GameActions {
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 if (overlay != lastOverlay) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
                 if (glView.renderMode != want) glView.renderMode = want
+                if (Controls.screen == Screen.DEALER) screens.postInvalidateOnAnimation()     // the showroom page follows the renderer's phases
                 h.postDelayed(this, 50)
             }
         })

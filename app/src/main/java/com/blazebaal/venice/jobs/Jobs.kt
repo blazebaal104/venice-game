@@ -109,6 +109,8 @@ object Jobs {
     // ---- money
     fun euros() = cents / 100f
     fun money(c: Long = cents): String = String.format("€ %d,%02d", c / 100, c % 100)
+    /** pays [c] cents if there is enough (the boat dealer); false and nothing taken if not */
+    fun spend(c: Long): Boolean { if (c < 0 || cents < c) return false; cents -= c; save(); return true }
     fun earn(amount: Float, stars: Int) {
         cents += (amount * 100f).roundToLong(); rides++; starSum += stars; save()
     }

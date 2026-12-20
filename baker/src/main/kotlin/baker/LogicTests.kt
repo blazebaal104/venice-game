@@ -73,6 +73,97 @@ private fun Suite.define() {
         check(bm.byId("montauk")!!.durability == bm.FOR_SALE.maxOf { it.durability }) { "the Whaler is the toughest" }
         bm.FOR_SALE.joinToString(" ") { "%s %.0f".format(it.id, bm.gameTopKmh(it)) }
     }
+    test("boat dealer: the hall stands on the water off Sant'Elena, the gate zone and the way out are open water, ACTV stops clear") {
+        val d = com.blazebaal.venice.core.Dealer
+        check(world.solid(d.zoneX, d.zoneY) < 0.05f) { "the entrance zone is not on water" }
+        for (k in 0 until 12) { val a = k * PI.toFloat() / 6
+            check(world.solid(d.zoneX + cos(a) * d.ZONE_R, d.zoneY + sin(a) * d.ZONE_R) < 0.05f) { "the entrance zone touches land" } }
+        for (lx in listOf(d.FRONT + 3f, d.FRONT + 8f, d.FRONT + 15f)) check(world.solid(d.worldX(lx, d.GATE_Y), d.worldY(lx, d.GATE_Y)) < 0.05f) { "the way out of the gate is blocked at $lx" }
+        // the hall's footprint is water (it stands on piles in the lagoon edge) and no ACTV stop is near it
+        var land = 0; var n = 0
+        for (lx in -18..18 step 3) for (ly in -9..9 step 3) { n++; if (world.solid(d.worldX(lx.toFloat(), ly.toFloat()), d.worldY(lx.toFloat(), ly.toFloat())) > 0.5f) land++ }
+        check(land * 5 < n) { "the hall is mostly on land ($land of $n)" }
+        for (st in listOf(floatArrayOf(1690f, -950f), floatArrayOf(1706f, -963f))) check(hypot(st[0] - d.CX, st[1] - d.CY) > 80f) { "too close to the ACTV stop" }
+        for (b in d.blocks()) check(b[3] <= 8f) { "dealer block half-length ${b[3]} > 8 m" }
+        // round trip of the frame conversion
+        val lx = d.localX(d.worldX(5f, -3f), d.worldY(5f, -3f)); val ly = d.localY(d.worldX(5f, -3f), d.worldY(5f, -3f))
+        check(abs(lx - 5f) < 1e-3f && abs(ly + 3f) < 1e-3f) { "local/world frames disagree" }
+        "zone %.0f, %.0f".format(d.zoneX, d.zoneY)
+    }
+    test("boat dealer: in and out 50 times at every frame rate, never stuck, always back outside the gate heading out, re-arms only after leaving") {
+        val d = com.blazebaal.venice.core.Dealer
+        for (rep in 0 until 50) {
+            d.reset()
+            val fps = listOf(20, 30, 60, 120)[rep % 4]; val dt = 1f / fps
+            // approach from a different side each time, at a different speed
+            val a = rep * 0.7f; val sx = d.zoneX + cos(a) * 5f; val sy = d.zoneY + sin(a) * 5f
+            check(d.watch(sx, sy, a + PI.toFloat(), (rep % 7) * 4f, canEnter = false) == false) { "entered while blocked" }
+            check(d.watch(sx, sy, a + PI.toFloat(), (rep % 7) * 4f, canEnter = true)) { "did not take the boat in the zone" }
+            var steps = 0
+            while (d.phase != com.blazebaal.venice.core.Dealer.Phase.SHOWROOM) {
+                d.update(dt); steps++
+                check(d.pose.all { it.isFinite() }) { "pose not finite" }
+                check(d.black() in 0f..1f) { "fade out of range" }
+                check(steps < fps * 12) { "stuck in ${d.phase}" }
+            }
+            check(d.inside() && abs(d.pose[0] - d.IN_DOCK_X) < 0.05f) { "not at the dock: ${d.pose[0]}" }
+            d.update(1f); check(d.phase == com.blazebaal.venice.core.Dealer.Phase.SHOWROOM) { "left the showroom on its own" }
+            d.exit()
+            steps = 0
+            while (d.phase != com.blazebaal.venice.core.Dealer.Phase.OUTSIDE) { d.update(dt); steps++; check(steps < fps * 12) { "stuck leaving" } }
+            val lx = d.localX(d.pose[0], d.pose[1]); val ly = d.localY(d.pose[0], d.pose[1])
+            check(lx > d.FRONT + 2f && abs(ly - d.GATE_Y) < 0.5f && abs(d.pose[2] - d.ROT) < 1e-3f) { "not out of the gate: $lx $ly" }
+            check(d.black() == 0f && !d.inside() && !d.scripted()) { "still dark or scripted outside" }
+            // just outside it doesn't take you straight back in; far away it re-arms
+            check(!d.watch(d.zoneX, d.zoneY, 0f, 0f, true)) { "re-entered without leaving" }
+            d.watch(d.zoneX + 40f, d.zoneY, 0f, 0f, true)
+            check(d.watch(d.zoneX, d.zoneY, 0f, 0f, true)) { "did not re-arm" }
+        }
+        d.reset()
+        "50 loops, visits ${d.visits}"
+    }
+    test("boat garage: buy checks the money, takes it once, owns and drives the boat, survives a restart; physics follow the boat") {
+        val g = com.blazebaal.venice.core.BoatGarage; val bm = com.blazebaal.venice.core.BoatModels
+        val NO = com.blazebaal.venice.core.BoatGarage.Buy.NO_MONEY; val UNK = com.blazebaal.venice.core.BoatGarage.Buy.UNKNOWN; val OK = com.blazebaal.venice.core.BoatGarage.Buy.OK; val OWN = com.blazebaal.venice.core.BoatGarage.Buy.OWNED
+        val saved = HashMap<String, String>()
+        val store = object : com.blazebaal.venice.core.BoatGarage.Store { override fun get(key: String) = saved[key]; override fun put(key: String, value: String) { saved[key] = value } }
+        val wallet = object : com.blazebaal.venice.core.BoatGarage.Wallet {
+            var c = 3_000_00L
+            override fun cents() = c
+            override fun spend(cents: Long): Boolean { if (cents > c) return false; c -= cents; return true }
+        }
+        g.load(store); g.clear()
+        check(g.active == "starter" && g.owns("starter")) { "the starter must always be yours" }
+        check(g.buy("albatro", wallet) == NO && g.active == "starter" && wallet.c == 3_000_00L) { "bought without the money" }
+        check(g.buy("nope", wallet) == UNK && g.buy("starter", wallet) == UNK) { "only boats for sale can be bought" }
+        check(g.buy("topetta", wallet) == OK && wallet.c == 500_00L) { "the topetta costs 2500: ${wallet.c}" }
+        check(g.active == "topetta" && g.owns("topetta")) { "a bought boat is yours and the one you drive" }
+        check(g.buy("topetta", wallet) == OWN && wallet.c == 500_00L) { "charged twice" }
+        check(!g.select("albatro") && g.select("starter") && g.active == "starter") { "select only boats you own" }
+        g.select("topetta")
+        // restart: everything from the store
+        g.load(object : com.blazebaal.venice.core.BoatGarage.Store { override fun get(key: String) = saved[key]; override fun put(key: String, value: String) { saved[key] = value } })
+        check(g.owns("topetta") && g.active == "topetta" && g.owns("starter")) { "lost on restart: $saved" }
+        // a broken save never loses the starter nor selects a boat you don't own
+        saved["garageOwned"] = "garbage,,albatro"; saved["garageActive"] = "keylargo"
+        g.load(store)
+        check(g.owns("albatro") && g.active == "starter" && !g.owns("garbage")) { "bad save handled wrong" }
+        g.clear()
+        // the physics of each boat: the starter unchanged, the race boat the fastest and quickest
+        val st = bm.physicsOf(bm.STARTER); check(st.topK == 1f && st.thrustK == 1f && st.turnK == 1f)
+        val ph = bm.FOR_SALE.associate { it.id to bm.physicsOf(it) }
+        check(ph["albatro"]!!.topK == ph.values.maxOf { it.topK } && ph["albatro"]!!.thrustK > 1.2f) { "albatro ${ph["albatro"]!!.thrustK}" }
+        check(ph["topetta"]!!.thrustK < 1f && ph["topetta"]!!.topK < 0.75f) { "the old topetta must be slow" }
+        // and the physics really drive like that: flat out for a minute in open water
+        fun top(p: com.blazebaal.venice.core.BoatModels.Physics): Float {
+            val b = Boat(-60000f, -60000f, 0f); b.trim = Boat.TRIM_OPT; b.topK = p.topK; b.thrustK = p.thrustK; b.turnK = p.turnK
+            var t = 0f; for (i in 0 until 60 * 60) { frame(b, 1f / 60, 1f, 0f); t = max(t, b.speedKmh()) }
+            check(finite(b)) { "not finite" }; return t
+        }
+        val ta = top(ph["albatro"]!!); val tt = top(ph["topetta"]!!); val ts = top(st)
+        check(abs(ta - bm.gameTopKmh(bm.byId("albatro")!!)) < 12f && tt < ts && ta > ts) { "tops: albatro $ta starter $ts topetta $tt" }
+        "albatro %.0f, starter %.0f, topetta %.0f km/h".format(ta, ts, tt)
+    }
     test("frame pacing: only rates the display shows evenly, the matching mode, vsync alone when it already matches") {
         val p = com.blazebaal.venice.core.FramePace
         val s26 = floatArrayOf(60f, 120f)

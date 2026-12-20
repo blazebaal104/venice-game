@@ -255,6 +255,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         frzTex = 0; frozen = false; GameState.frozen = false
         frameDue = 0L
         studio?.dropContext(); studio = null
+        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
@@ -530,6 +531,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 bridgeCol.add(BridgeInst(p[0].toFloat(), p[1].toFloat(), cos(rot), sin(rot), 1f, 1f, 1f, 0f, sh, hypot(hl, hw) + 3f))
             }
         } catch (e: Exception) { android.util.Log.e("Venice", "west hero blocks/decks", e) }
+        lmBlocks.addAll(Dealer.blocks())      // the boat dealer's hall at Sant'Elena: only its gate lets you in
         Obstacles.landmarkBridges = lmBlocks
         Exclusions.zones = zones
     }
@@ -1719,7 +1721,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             m = Mat4.mul(m, Mat4.rotY(-0.03f + sin(menuT * 0.9f) * 0.012f))
             val s = Mat4.identity(); s[0] = Boat.SCALE; s[5] = Boat.SCALE; s[10] = Boat.SCALE
             m = Mat4.mul(Mat4.mul(m, s), Mat4.translation(-Boat.MESH_CX, 0f, 0f))
-            generic.mat4("uModel", m); drawBoatBody()
+            generic.mat4("uModel", m); if (ownHull?.mesh != null) drawOwn(generic, m) else drawBoatBody()
             }
             glDisable(GL_SCISSOR_TEST); glViewport(0, 0, sc.w, sc.h)
         }
@@ -1802,6 +1804,114 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         compP.f("uSharpen", Settings.sharpen * 0.5f); compP.f("uBloomK", 0f); compP.f("uWasted", 0f); compP.f("uBlack", 0f)
         skyTri?.draw()
         glEnable(GL_DEPTH_TEST)
+    }
+
+    // ---- the boat dealer (core/Dealer, render/DealerScene, ui/DealerPage) and the boat you bought there
+    private var dealerScene: DealerScene? = null
+    private val dealerTeal = floatArrayOf(0.15f, 0.85f, 0.95f)
+    private var dealerCamOn = false; private val dealerCam = FloatArray(3)
+    private var lastDealerPhase = Dealer.Phase.OUTSIDE
+    private fun dealerTick(dt: Float) {
+        val ds = dealerScene ?: DealerScene(ctx).also { dealerScene = it }
+        ownTick()
+        if (Dealer.phase == Dealer.Phase.OUTSIDE) {
+            val d = hypot(boat.x - Dealer.zoneX, boat.y - Dealer.zoneY)
+            // stream the hall in on the way there, free it once you've gone
+            if (d < 260f) ds.prefetch(!Settings.simple) else if (d > 400f && ds.tierLoaded >= 0) ds.release()
+            val can = Controls.screen == Screen.NONE && !taxiMode && wreckT < 0f && respawnHold <= 0f && !exploded && !SelfTest.on && !Bench.active
+            if (Dealer.watch(boat.x, boat.y, boat.heading, boat.surge, can)) { ds.prefetch(!Settings.simple); Audio.event(Audio.EV_DEPART, 0.6f) }
+        } else Dealer.update(dt)
+        val ph = Dealer.phase
+        if (Dealer.scripted() && !Dealer.inside()) {
+            // outside under the dealer's hand: the boat follows the scripted pose (kinematic)
+            boat.x = Dealer.pose[0]; boat.y = Dealer.pose[1]; boat.heading = Dealer.pose[2]
+            boat.surge = Dealer.pose[3]; boat.sway = 0f; boat.yawRate = 0f
+        }
+        if (lastDealerPhase != Dealer.Phase.OUTSIDE && ph == Dealer.Phase.OUTSIDE) {
+            // out of the gate: the helm is yours again, under way, the camera behind
+            boat.x = Dealer.pose[0]; boat.y = Dealer.pose[1]; boat.heading = Dealer.pose[2]; boat.surge = Dealer.pose[3]
+            boat.sway = 0f; boat.yawRate = 0f; boat.resetWakeContact()
+            camYawOff = 0f; camX = boat.x - cos(boat.heading) * 9f; camY = boat.y - sin(boat.heading) * 9f
+            Audio.menu = false
+        }
+        lastDealerPhase = ph
+        if (Dealer.inside() || Dealer.black() > 0.85f) ds.upload()
+        if (Dealer.inside()) { if (Controls.screen != Screen.DEALER) Controls.screen = Screen.DEALER }
+        else if (Controls.screen == Screen.DEALER) Controls.screen = Screen.NONE
+    }
+    private fun drawDealer(dt: Float) {
+        adaptResolution(dt.coerceAtMost(0.1f))
+        ensureTargets()
+        resetState()
+        val sc = scene!!
+        val ds = dealerScene!!
+        sc.bind()
+        if (!ds.ready) { ds.prefetch(!Settings.simple); ds.upload() }
+        if (!ds.ready) { glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT) }
+        else try { ds.draw(dt, sc.w, sc.h, if (sc.isHdr) 1f else 0.5f, Settings.simple, Settings.quality) }
+        catch (e: Throwable) { android.util.Log.e("Venice", "dealer draw", e); Dealer.exit() }
+        resetState()
+        glDisable(GL_DEPTH_TEST)
+        val ba = bloomA!!; val bb = bloomB!!
+        val bloom = Settings.bloom && !Settings.simple
+        if (bloom) {
+            ba.bind(); brightP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); brightP.i("uTex", 0)
+            glUniform2f(brightP.loc("uTexel"), 1f / sc.w, 1f / sc.h); skyTri?.draw()
+            blurP.use(); blurP.i("uTex", 0)
+            bb.bind(); glBindTexture(GL_TEXTURE_2D, ba.tex); glUniform2f(blurP.loc("uDir"), 1.5f / ba.w, 0f); skyTri?.draw()
+            ba.bind(); glBindTexture(GL_TEXTURE_2D, bb.tex); glUniform2f(blurP.loc("uDir"), 0f, 1.5f / ba.h); skyTri?.draw()
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height)
+        val cp = if (Settings.simple || Settings.quality <= Settings.BALANCED) mobileComposite else compP
+        cp.use()
+        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); cp.i("uScene", 0)
+        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); cp.i("uBloom", 1)
+        glUniform2f(cp.loc("uTexel"), 1f / sc.w, 1f / sc.h); cp.f("uExposure", if (sc.isHdr) 1.15f else 2.3f)
+        cp.f("uSharpen", Settings.sharpen * 0.4f); cp.f("uBloomK", if (bloom) 0.6f else 0f); cp.f("uWasted", 0f); cp.f("uBlack", Dealer.black())
+        skyTri?.draw()
+        glEnable(GL_DEPTH_TEST)
+    }
+
+    /** the boat you drive when it isn't the starter: its hull from the catalogue with its outboard(s) */
+    private var ownHull: HullModel? = null; private var ownVer = -1
+    @Volatile private var ownPending: HullModel? = null
+    private var ownOutboard: Mesh? = null; private var ownOutboardTried = false
+    private val ownM = FloatArray(16); private val ownE = FloatArray(16)
+    private fun ownTick() {
+        if (BoatGarage.version != ownVer) {
+            ownVer = BoatGarage.version
+            val m = BoatGarage.activeModel()
+            val ph = BoatModels.physicsOf(m)
+            boat.topK = ph.topK; boat.thrustK = ph.thrustK; boat.turnK = ph.turnK
+            if (m.id == "starter") { ownHull?.release(); ownHull = null; ownPending = null }
+            else if (ownHull?.id != m.mesh) {
+                val want = m.mesh
+                Thread { HullModel.load(ctx, want)?.let { if (BoatGarage.activeModel().mesh == want) ownPending = it } }.apply { name = "own-boat" }.start()
+            }
+        }
+        // the taxi shift keeps the taxi's own tuning
+        if (taxiMode && boat.topK != 1f) { boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f }
+        else if (!taxiMode && ownHull != null && boat.topK == 1f && BoatGarage.active != "starter") { val ph = BoatModels.physicsOf(BoatGarage.activeModel()); boat.topK = ph.topK; boat.thrustK = ph.thrustK; boat.turnK = ph.turnK }
+        ownPending?.let { p -> ownPending = null; ownHull?.release(); p.upload(); ownHull = p }
+        if (!ownOutboardTried && ownHull != null) { ownOutboardTried = true; readMeshFloats(ctx, "dealer/outboard.mesh")?.let { ownOutboard = Mesh(it) } }
+    }
+    /** draws the bought boat with program [p] in the starter's frame [bm] (its matrix re-made for the real hull) */
+    private fun drawOwn(p: Program, bm: FloatArray) {
+        val h = ownHull ?: return
+        // bm = T R S(SCALE) T(-MESH_CX): the hull wants T R T(-centre), so bm * T(MESH_CX) S(1/SCALE) T(-centre)
+        val k = 1f / Boat.SCALE
+        val c = Mat4.identity(); c[0] = k; c[5] = k; c[10] = k; c[12] = Boat.MESH_CX - h.centre * k
+        Mat4.mul(bm, c, ownM)
+        p.mat4("uModel", ownM)
+        if (p === generic) glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
+        h.mesh?.draw()
+        ownOutboard?.let { ob ->
+            val e = h.engines(BoatGarage.activeModel().engines)
+            var i = 0
+            while (i < e.size) { Mat4.mul(ownM, Mat4.translation(e[i], e[i + 1], e[i + 2]), ownE); p.mat4("uModel", ownE); ob.draw(); i += 3 }
+        }
+        h.glassMesh?.let { g -> p.mat4("uModel", ownM); g.draw() }
+        p.mat4("uModel", bm)
     }
 
     private val transforms = Mat4.HullTransform()
@@ -2130,6 +2240,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         streamer.radius = drawDist
         streamer.nearRadius = Settings.detailRadius()
         streamer.detailDist = Settings.detailDistance
+        dealerTick(dt)
+        if (Dealer.inside()) {
+            // the boat dealer's showroom: a place of its own, the city neither drawn nor updated meanwhile
+            Audio.menu = true
+            drawDealer(dt)
+            return
+        }
         if (Controls.screen == Screen.CHARACTER) {
             // the character creator: a photo studio instead of the city (which keeps streaming in behind it)
             streamer.update(boat.x, boat.y, cos(boat.heading), sin(boat.heading), 2)
@@ -2205,7 +2322,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.marsh = world.marsh(boat.x, boat.y)
             boat.taxiHull = taxiMode
             Bench.sec(17)
-            if (!wrecked && shift?.auto == null) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
+            if (!wrecked && shift?.auto == null && !Dealer.scripted()) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
             else { boat.time += sdt; boat.resetWakeContact() }
             Bench.sec(0)
             // the hurt engine smokes from under its cover (or what's left of it)
@@ -2420,6 +2537,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             view = Mat4.lookAt(camX, camY, camZ, lookX + 0.001f, lookY, lookZ, 0f, 0f, 1f,sceneView)
             camFov = if (shot == 0) 46f else 54f
         }
+        if (Dealer.scripted() && !Dealer.inside()) {
+            // the drive in (and out) at the dealer's gate: a camera on the water by the hall watching the boat
+            val qx = Dealer.worldX(Dealer.FRONT + 19f, Dealer.GATE_Y - 13f); val qy = Dealer.worldY(Dealer.FRONT + 19f, Dealer.GATE_Y - 13f)
+            val kq = 1f - exp(-dt * 2.2f)
+            if (!dealerCamOn) { dealerCamOn = true; dealerCam[0] = camX; dealerCam[1] = camY; dealerCam[2] = camZ }
+            dealerCam[0] += (qx - dealerCam[0]) * kq; dealerCam[1] += (qy - dealerCam[1]) * kq; dealerCam[2] += (4.2f - dealerCam[2]) * kq
+            camX = dealerCam[0]; camY = dealerCam[1]; camZ = dealerCam[2]
+            view = Mat4.lookAt(camX, camY, camZ, boat.x, boat.y + 0.001f, 1.4f, 0f, 0f, 1f, sceneView)
+            camFov = 42f
+        } else dealerCamOn = false
         val sc = scene!!
         val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
         val vp = Mat4.mul(proj, view,sceneVP)
@@ -2521,6 +2648,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.on("fx")) { drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
         drawNavLights(vp)
         drawTaxiBeacon(vp)
+        if (Dealer.phase == Dealer.Phase.OUTSIDE && !taxiMode && hypot(boat.x - Dealer.zoneX, boat.y - Dealer.zoneY) < 900f)
+            beacon.draw(vp, camX, camY, camZ, Dealer.markerX, Dealer.markerY, time, dealerTeal, 0.75f)
         drawBlast(vp); drawBlast(vp, remoteBlast)
         if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVecInto(windScratch); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
         sc.dropDepth()
@@ -2547,7 +2676,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
         glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 0.80f / lowK()) * (1f + flash * 1.6f + blastFlash * 0.9f) * nightExposure)
-        compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(GameState.black, blackIn))
+        compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(max(GameState.black, blackIn), Dealer.black()))
         // sharpen more when the internal resolution is lower
         // (8-bit at night: less - it sharpens the steps between the few dark levels into speckle)
         compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - min(1f, scale * GameState.surfaceK)) * 1.5f) * (if (sc.isHdr) 1f else 1f - 0.7f * DayCycle.night))
@@ -2768,6 +2897,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         if (!reflection) Bench.cat(10)
         if (!exploded && taxiMode) drawTaxiMine(reflection)
+        else if (!exploded && ownHull?.mesh != null) drawOwn(generic, bm)
         else if (!exploded) {
             generic.mat4("uModel", bm)
             // trim up = the outboard swings up (about -3 deg trimmed in to +20 deg trimmed out)
@@ -3674,7 +3804,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         boatShadow.bind()
         glClear(GL_DEPTH_BUFFER_BIT)
         glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.2f, 2f)
-        depth.use(); depth.mat4("uLightVP", lightVPB); depth.mat4("uModel", bm); drawBoatBody()
+        depth.use(); depth.mat4("uLightVP", lightVPB); depth.mat4("uModel", bm); if (ownHull?.mesh != null) drawOwn(depth, bm) else drawBoatBody()
         glDisable(GL_POLYGON_OFFSET_FILL)
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }

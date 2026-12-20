@@ -122,4 +122,37 @@ object BoatModels {
         }
         return -1f
     }
+
+    // ---- the shop's spec card and the physics of the boat you drive
+    /** the class shown in the showroom */
+    fun classOf(m: Model): String = when {
+        m.id == "starter" -> "Runabout"
+        m.id in setOf("topetta", "topa") -> "Tradizionale in legno"
+        m.id == "cofano" -> "Barca da lavoro"
+        m.id in setOf("montauk", "selemar") -> "Open da laguna"
+        m.id == "barchino" -> "Barchino veneziano"
+        m.id in setOf("adriatic", "shadow", "asmarine") -> "Sportiva"
+        m.id == "keylargo" -> "Cabinato di lusso"
+        else -> "Offshore da corsa"
+    }
+    /** people on board */
+    fun seatsOf(m: Model): Int = when (m.id) {
+        "topetta" -> 4; "cofano" -> 6; "topa" -> 6; "montauk" -> 6; "selemar" -> 6; "barchino" -> 4
+        "adriatic" -> 7; "shadow" -> 7; "asmarine" -> 8; "keylargo" -> 10; "albatro" -> 6; else -> 5
+    }
+    /** what the transom carries in the game (shown, not sold separately yet) */
+    fun engineOf(m: Model): String = if (m.engines > 1) "${m.engines} x ${m.maxHp / m.engines} cv fuoribordo" else "${m.maxHp} cv fuoribordo"
+    /** game physics for a boat, relative to the starter (all 1 for it): top speed, thrust, turn rate */
+    class Physics(val topK: Float, val thrustK: Float, val turnK: Float)
+    fun physicsOf(m: Model): Physics {
+        if (m.id == "starter") return Physics(1f, 1f, 1f)
+        val topK = gameTopKmh(m) / 140f
+        // pull: how much sooner (or later) it gets to 40 km/h than the starter, softened; slow old hulls that
+        // never reach 40 compare at 20
+        val t40 = secondsTo(m, m.maxHp, 40f)
+        val thrustK = if (t40 > 0f) (secondsTo(STARTER, STARTER.maxHp, 40f) / t40).pow(0.6f)
+            else (secondsTo(STARTER, STARTER.maxHp, 20f) / max(0.1f, secondsTo(m, m.maxHp, 20f))).pow(0.6f)
+        val turnK = (0.7f + 0.6f * m.handling / 100f) / (0.7f + 0.6f * STARTER.handling / 100f)
+        return Physics(topK, thrustK.coerceIn(0.45f, 2.4f), turnK.coerceIn(0.7f, 1.3f))
+    }
 }

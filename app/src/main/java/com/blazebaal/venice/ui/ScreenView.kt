@@ -50,6 +50,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private var lastScreen = Screen.MENU
     private var tickScreen = Screen.MENU
     private val charPage by lazy { CharacterPage(context, ink, gui) }
+    private val dealerPage by lazy { DealerPage(ink, gui) }
 
     // map state
     private var mapCx = 0f; private var mapCy = 0f; private var mapScale = 0.4f    // screen px per metre
@@ -120,6 +121,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.ONLINE -> open(onlineReturn)
             Screen.CHARACTER -> { charPage.cancel(); open(Screen.MENU) }
             Screen.JOBS -> if (jobView == 1) { jobView = 0; pageT0 = System.nanoTime() } else open(Screen.NONE)
+            Screen.DEALER -> dealerPage.back()
         }
         return true
     }
@@ -163,6 +165,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         }
         if ((Controls.screen == Screen.MENU || (Controls.screen == Screen.JOBS && Controls.menuTaxi)) && menuTouch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.CHARACTER && charPage.touch(e)) { invalidate(); return true }
+        if (Controls.screen == Screen.DEALER && dealerPage.touch(e)) { invalidate(); return true }
         gui.touch(e)
         invalidate()
         return true
@@ -222,6 +225,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             // pages opened straight from the HUD (minimap tap, pause button) return to the game
             if (sc == Screen.MAP) { if (lastScreen == Screen.NONE) mapReturn = Screen.NONE; centreMapOnBoat(); selX = Float.NaN }
             if (sc == Screen.PAUSE) teleportOpen = false
+            if (sc == Screen.DEALER) dealerPage.opened()
             gui.consumeScroll(); lastScreen = sc
             pageT0 = System.nanoTime(); leftScroll = 0f; rightScroll = 0f; upScroll = 0f; if (sc == Screen.JOBS) jobView = 0
         }
@@ -235,6 +239,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.MAP -> drawMap()
             Screen.ONLINE -> drawOnline()
             Screen.JOBS -> drawJobs()
+            Screen.DEALER -> { dealerPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.CHARACTER -> charPage.draw(c, W, H) { saved ->
                 if (!saved) { afterCharacter = null; open(Screen.MENU) }
                 // a name too, the first time (it goes over your boat online); then on to what you were doing
