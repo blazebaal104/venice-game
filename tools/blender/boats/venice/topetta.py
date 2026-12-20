@@ -21,19 +21,31 @@ def ss(a, b, x):
     t = min(1.0, max(0.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 def lp(a, b, t): return a + (b - a) * t
 
-# lines along x: the sheer (y, z), the chine (y, z); the bottom is flat between the chines
-def sheer(x):
-    t = ss(-0.6, XS, x)
-    y = 0.775 * (1 - t ** 2.0) ** 0.58 + 0.008 - 0.06 * (1 - ss(XT, -1.2, x))
-    z = 0.50 + 0.28 * ss(0.4, XS, x) ** 2.0 + 0.03 * (1 - ss(XT, -1.0, x))
-    return y, z
-def chine(x):
-    t = ss(-0.8, XS - 0.30, x)
-    y = 0.62 * (1 - t ** 1.8) ** 0.7 + 0.005 - 0.07 * (1 - ss(XT, -1.2, x))
-    z = -0.08 + 0.46 * ss(0.6, XS - 0.25, x) ** 1.7
-    return y, z
-def stem_x(z):                       # the raked straight stem
-    return XS - 0.30 + (z - chine(XS - 0.30)[1]) * 0.55
+# the two lines that make the hull, each parametrised by u (0 transom .. 1 bow): the chine runs to the foot of the stem,
+# the sheer to its head - every station is the straight line between them, so the bow is the raked stem itself
+CH_END = (XS - 0.34, 0.36)          # foot of the stem (x, z)
+SH_END = (XS, 0.80)                 # head of the stem
+def chine_u(u):
+    x = lp(XT, CH_END[0], u)
+    y = 0.62 * (1 - ss(0.42, 1.0, u) ** 1.6) ** 0.75 * (0.89 + 0.11 * ss(0.0, 0.3, u)) + 0.004
+    z = lp(-0.08, CH_END[1], ss(0.55, 1.0, u) ** 1.5)
+    return x, y, z
+def sheer_u(u):
+    x = lp(XT, SH_END[0], u)
+    y = 0.775 * (1 - ss(0.40, 1.0, u) ** 1.9) ** 0.62 * (0.92 + 0.08 * ss(0.0, 0.3, u)) + 0.006
+    z = 0.50 + 0.03 * (1 - ss(0.0, 0.3, u)) + (SH_END[1] - 0.50) * ss(0.5, 1.0, u) ** 1.9
+    return x, y, z
+def _u_of(x, fn):
+    lo, hi = 0.0, 1.0
+    for _ in range(30):
+        m = (lo + hi) / 2
+        if fn(m)[0] < x: lo = m
+        else: hi = m
+    return lo
+def sheer(x): p = sheer_u(_u_of(x, sheer_u)); return p[1], p[2]
+def chine(x): p = chine_u(_u_of(x, chine_u)); return p[1], p[2]
+def stem_x(z):                       # the raked straight stem through both line ends
+    return CH_END[0] + (z - CH_END[1]) * (SH_END[0] - CH_END[0]) / (SH_END[1] - CH_END[1])
 
 S.reset()
 M = S.mat
@@ -64,41 +76,44 @@ def quads(v, f, rows, flip=False, closed=False):
             f.append(q[::-1] if flip else q)
 
 NX = 160
-XX = [XT + (XS - 0.30 - XT) * (0.5 - 0.5 * math.cos(math.pi * j / NX)) for j in range(NX + 1)]
+UU = [0.5 - 0.5 * math.cos(math.pi * j / NX) for j in range(NX + 1)]
+XX = [chine_u(u)[0] for u in UU]
 
 # ---------------------------------------------------------------- side planks: two per side, lower and upper, with a lap
 TH = 0.020
 def wear(x):
     # smooth pseudo-noise along the boat: worn patches come in runs, not speckles
     return 0.5 + 0.25 * math.sin(x * 2.3 + 1.1) + 0.15 * math.sin(x * 5.7 + 0.3) + 0.10 * math.sin(x * 11.0 + 2.0)
+def side3(u, f):
+    c = chine_u(u); s_ = sheer_u(u)
+    return tuple(lp(c[k], s_[k], f) for k in range(3))
 def side_pt(x, f):
-    cy, cz = chine(x); sy, sz = sheer(x)
-    return lp(cy, sy, f), lp(cz, sz, f)
+    u = _u_of(x, chine_u); p = side3(u, f); return p[1], p[2]
 for side in (1, -1):
     for (f0, f1, lap) in ((0.0, 0.52, 0.0), (0.48, 1.0, 0.012)):
         v, f = [], []
         out, inn = [], []
-        for x in XX:
+        for u in UU:
             ro, ri = [], []
             for q in range(5):
                 fr = lp(f0, f1, q / 4)
-                y, z = side_pt(x, fr)
-                ext = lap * (1 - q / 4)
-                ro.append((x, side * (y + ext), z)); ri.append((x, side * (y - TH), z))
+                x, y, z = side3(u, fr)
+                ext = lap * (1 - q / 4) * min(1.0, y / 0.05)
+                ro.append((x, side * (y + ext), z)); ri.append((x, side * max(0.0, y - TH), z))
             out.append(ro); inn.append(ri)
         quads(v, f, out, flip=(side > 0)); quads(v, f, inn, flip=(side < 0))
         quads(v, f, [[r[0] for r in out], [r[0] for r in inn]], flip=(side < 0))
         quads(v, f, [[r[-1] for r in out], [r[-1] for r in inn]], flip=(side > 0))
         mats = []
         for half_ in range(2):
-            for r in range(len(XX) - 1):
+            for r in range(len(UU) - 1):
                 for q in range(4):
-                    z = out[r][q][2]
+                    z = out[r][q][2]; xx = out[r][q][0]
                     if half_ == 0 and z < 0.02: mats.append('bottom')
-                    elif half_ == 0 and f1 == 1.0 and q == 3 and wear(XX[r]) > 0.55: mats.append('wood')      # worn through at the edge
-                    elif half_ == 0 and wear(XX[r] * 1.7 + 3.1 * q) > 0.62: mats.append('paint2')
+                    elif half_ == 0 and f1 == 1.0 and q == 3 and wear(xx) > 0.55: mats.append('wood')
+                    elif half_ == 0 and wear(xx * 1.7 + 3.1 * q) > 0.62: mats.append('paint2')
                     else: mats.append('paint' if half_ == 0 else 'inside')
-        mats += ['wood_dark'] * (2 * (len(XX) - 1))
+        mats += ['wood_dark'] * (2 * (len(UU) - 1))
         S.obj('side_plank', v, f, mats, C, sharp=45.0)
 # a patch nailed over a knock, port side aft
 px = -1.3
@@ -119,8 +134,8 @@ S.obj('sole', sv, sf, 'inside', C, smooth=False)
 # the bottom: one flat skin between the chines, the seams of the athwartship planks showing underneath
 bv, bf = [], []
 rows = []
-for x in XX:
-    cy, cz = chine(x)
+for u in UU:
+    x, cy, cz = chine_u(u)
     rows.append([(x, cy * (1 - 2 * k / 8), cz) for k in range(9)])
 quads(bv, bf, rows, flip=False)
 S.obj('bottom', bv, bf, 'bottom', C, smooth=False)
@@ -154,17 +169,11 @@ def block(name, c, h, mt, bev=0.006, yaw=0.0, pitch=0.0):
     v = [P(-a, -b, -d), P(a, -b, -d), P(a, b, -d), P(-a, b, -d), P(-a, -b, d), P(a, -b, d), P(a, b, d), P(-a, b, d)]
     return S.obj(name, v, [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mt, C, sharp=80, bevel=bev)
 
-# stem: a squared post up the raked bow, a galvanised band gone rusty
-zs = [chine(XS - 0.30)[1] + (sheer(XS - 0.30)[1] + 0.05 - chine(XS - 0.30)[1]) * k / 10 for k in range(11)]
-rod([(stem_x(z), 0, z) for z in zs], 0.035, 'wood_grey', 4, name='stem', flat=0.7)
-rod([(stem_x(z) + 0.034, 0, z) for z in zs[:-1]], 0.009, 'rust', 6, name='stem_band')
-# the bow closes against the stem: a filler each side from the last station to the stem
-for side in (1, -1):
-    x0 = XX[-1]
-    pts = [side_pt(x0, q / 6) for q in range(7)]
-    v = [(x0, side * p[0], p[1]) for p in pts] + [(stem_x(p[1]), side * 0.012, p[1]) for p in pts]
-    f = [(k, k + 1, 8 + k, 7 + k) if side > 0 else (k, 7 + k, 8 + k, k + 1) for k in range(6)]
-    S.obj('bow_close', v, f, 'paint', C, smooth=False)
+# stem: a squared post along the raked stem line from the forefoot to above the sheer, a rusty band on it
+zs = [CH_END[1] - 0.02 + (SH_END[1] + 0.06 - CH_END[1] + 0.02) * k / 10 for k in range(11)]
+rod([(stem_x(z) + 0.01, 0, z) for z in zs], 0.032, 'wood_grey', 4, name='stem', flat=0.7)
+rod([(stem_x(z) + 0.04, 0, z) for z in zs[:-1]], 0.009, 'rust', 6, name='stem_band')
+# the forefoot: the chine line runs into the stem foot, a small skeg under the bottom aft of it
 # gunwale: a wide grey-weathered rail; old fenders hung over on rope
 for side in (1, -1):
     rr = []

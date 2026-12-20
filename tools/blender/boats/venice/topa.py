@@ -46,16 +46,20 @@ def section(x, v):
 
 S.reset()
 M = S.mat
-M('paint_blue', (0.10, 0.24, 0.48), rough=0.25, coat=0.7)
-M('paint_white', (0.92, 0.92, 0.88), rough=0.3, coat=0.6)
-M('sheer_red', (0.62, 0.08, 0.07), rough=0.3, coat=0.6)
-M('antifoul', (0.42, 0.08, 0.06), rough=0.6)
+M('paint_blue', (0.03, 0.20, 0.13), rough=0.08, coat=1.0, gloss=0.92)       # deep racing green, high gloss
+M('paint_white', (0.48, 0.22, 0.08), rough=0.12, coat=1.0, gloss=0.9, grain=((0.34, 0.14, 0.04), (0.62, 0.30, 0.11), (0.25, 35, 35)))   # varnished sheer strake
+M('sheer_red', (0.90, 0.86, 0.74), rough=0.2, coat=0.8)        # a cream band under it
+M('antifoul', (0.07, 0.07, 0.08), rough=0.6)
 M('seam', (0.05, 0.05, 0.05), rough=0.6)
 M('varnish', (0.52, 0.27, 0.10), rough=0.2, coat=1.0, grain=((0.38, 0.18, 0.06), (0.66, 0.38, 0.16), (0.3, 40, 40)))
 M('larch', (0.66, 0.46, 0.25), rough=0.55, grain=((0.54, 0.36, 0.18), (0.76, 0.58, 0.34), (0.3, 45, 45)))
 M('inside', (0.86, 0.84, 0.78), rough=0.6)
 M('cushion', (0.93, 0.90, 0.82), rough=0.5, coat=0.15)
-M('cushion_b', (0.12, 0.22, 0.44), rough=0.5, coat=0.15)
+M('cushion_b', (0.90, 0.87, 0.78), rough=0.5, coat=0.15)
+M('piping', (0.03, 0.20, 0.13), rough=0.5)
+M('chrome', (0.92, 0.93, 0.95), rough=0.06, metal=1.0, gloss=0.95)
+M('dash', (0.05, 0.05, 0.055), rough=0.5)
+M('glass', (0.6, 0.68, 0.7), rough=0.02, alpha=0.3, gloss=0.95, glass=True)
 M('canvas', (0.90, 0.88, 0.80), rough=0.85, gloss=0.08)
 M('iron', (0.20, 0.20, 0.21), rough=0.4, metal=0.8)
 M('brass', (0.80, 0.62, 0.28), rough=0.2, metal=1.0)
@@ -104,8 +108,8 @@ for side in (1, -1):
         # the plank's edges (top and bottom) close it, showing as the dark seams
         quads(v_, f_, [[r[0] for r in rows_o], [r[0] for r in rows_i]], flip=(side < 0))
         quads(v_, f_, [[r[-1] for r in rows_o], [r[-1] for r in rows_i]], flip=(side > 0))
-        if k == NSTRAKE - 1: mt = 'paint_white'
-        elif k >= NSTRAKE - 2: mt = 'sheer_red'
+        if k >= NSTRAKE - 2: mt = 'paint_white'
+        elif k == NSTRAKE - 3: mt = 'sheer_red'
         else: mt = 'paint_blue'
         mats = []
         nq = (len(XS) - 1) * 4
@@ -225,26 +229,38 @@ for side in (1, -1):
     block('side_cush', (-1.70, side * (inner(-1.7, 0.4) - 0.24), FL + 0.46), (0.75, 0.22, 0.06), 'cushion', 0.05)
     block('back_cush', (-1.70, side * (inner(-1.7, 0.6) - 0.06), FL + 0.70), (0.72, 0.05, 0.16), 'cushion_b', 0.04)
 block('aft_back', (-3.02, 0, FL + 0.70), (0.05, inner(-3.0, 0.6) - 0.08, 0.16), 'cushion_b', 0.04)
+block('aft_pipe', (-2.75, 0, FL + 0.405), (0.325, inner(-2.75, 0.45) - 0.035, 0.008), 'piping', 0.006)
 block('bow_cush', (1.55, 0, FL + 0.40), (0.55, inner(1.55, 0.4) - 0.06, 0.06), 'cushion', 0.05)
 block('bow_base', (1.55, 0, FL + 0.17), (0.55, inner(1.55, FL) - 0.14, 0.17), 'inside', 0.02)
-# the tendalino: a bent iron frame over the stern lounge with the canvas stretched over it, tied down with lines
-TX0, TX1 = -3.05, -0.75
-bows = []
-for xb in (TX0, (TX0 + TX1) / 2, TX1):
-    yb = inner(xb, sheer(xb)) + 0.02
-    arc = [(xb, yb * math.copysign(abs(math.cos(a)) ** 0.35, math.cos(a)), sheer(xb) + 0.02 + 0.92 * math.sin(a) ** 0.18 + 0.14 * math.sin(a) ** 4) for a in [math.pi * k / 20 for k in range(21)]]
-    rod(arc, 0.012, 'iron', 8, name='bow_iron')
-    bows.append(arc)
-cv, cf = [], []
-cr = []
-for k in range(21):
-    cr.append([lp(bows[0][k][0], bows[2][k][0], t) for t in [0]] and [(lp(bows[0][k][0], bows[2][k][0], t), lp(bows[0][k][1], bows[2][k][1], t), lp(bows[0][k][2], bows[2][k][2], t) + 0.015 - 0.035 * math.sin(math.pi * t * 2) ** 2) for t in [q / 12 for q in range(13)]])
-quads(cv, cf, cr)
-S.obj('tendalino', cv, cf, 'canvas', C, solidify=0.008, subdiv=1)
-for k in (0, 20):
-    for xb in (TX0, TX1):
-        p = bows[0 if xb == TX0 else 2][k]
-        rod([p, (p[0] + (-0.25 if xb == TX0 else 0.25), p[1] * 1.04, sheer(xb) + 0.03)], 0.004, 'rope', 4, name='lacing')
+# the helm: a varnished console with a curved screen and a chrome-spoked wheel, to starboard amidships
+CX, CY = 0.15, -0.48
+block('console', (CX, CY, FL + 0.40), (0.24, 0.20, 0.40), 'varnish', 0.02)
+block('console_dash', (CX - 0.05, CY, FL + 0.82), (0.19, 0.19, 0.025), 'dash', 0.015)
+for yy in (CY + 0.09, CY - 0.02):
+    rod([(CX - 0.12, yy, FL + 0.845), (CX - 0.12, yy, FL + 0.855)], 0.035, 'chrome', 14, name='gauge')
+wc = (CX - 0.36, CY - 0.04, FL + 0.86)
+rod([(wc[0] - 0.17 * math.sin(a) * 0.5, wc[1] + 0.17 * math.cos(a), wc[2] + 0.17 * math.sin(a) * 0.86) for a in [2 * math.pi * i / 36 for i in range(36)]], 0.015, 'varnish', 10, True, 'wheel')
+for a in (0.4, 0.4 + 2.09, 0.4 + 4.19):
+    rod([wc, (wc[0] - 0.16 * math.sin(a) * 0.5, wc[1] + 0.16 * math.cos(a), wc[2] + 0.16 * math.sin(a) * 0.86)], 0.007, 'chrome', 8, name='spoke')
+rod([wc, (CX - 0.24, CY - 0.04, FL + 0.80)], 0.022, 'chrome', 10, name='column')
+rod([(CX - 0.18, CY + 0.17, FL + 0.78), (CX - 0.30, CY + 0.19, FL + 0.92)], 0.009, 'chrome', 8, name='throttle')
+ws = [[(CX + 0.20 - q * 0.10, CY + 0.22 * (1 - 2 * k / 8), FL + 0.84 + q * 0.26) for k in range(9)] for q in range(2)]
+from mathutils import Vector as _V
+gv, gf = [], []
+base = 0
+for r in ws: gv.extend(r)
+for k in range(8): gf.append((k, k + 1, 9 + k + 1, 9 + k))
+S.obj('screen', gv, gf, 'glass', C, solidify=0.006)
+rod(ws[1], 0.008, 'chrome', 8, name='screen_top')
+block('helm_seat', (CX - 0.72, CY, FL + 0.24), (0.20, 0.20, 0.24), 'varnish', 0.015)
+block('helm_cush', (CX - 0.72, CY, FL + 0.52), (0.21, 0.21, 0.045), 'cushion', 0.035)
+# a sun pad over the foredeck, piped in green, with a chrome grab rail each side
+for k, (x0, x1) in enumerate(((2.20, 2.70), (2.70, 3.05))):
+    xm = (x0 + x1) / 2; y, z = section(xm, 1.0)
+    block('bow_pad', (xm, 0, z + 0.13), ((x1 - x0) / 2 - 0.01, y - 0.18 - 0.06 * k, 0.045), 'cushion', 0.04)
+for side in (1, -1):
+    pts = [(x, side * (section(x, 1.0)[0] - 0.09), section(x, 1.0)[1] + 0.09) for x in [2.25 + 0.75 * k / 8 for k in range(9)]]
+    rod([(pts[0][0], pts[0][1], pts[0][2] - 0.06)] + pts + [(pts[-1][0], pts[-1][1], pts[-1][2] - 0.06)], 0.010, 'chrome', 8, name='grab')
 # forcole for rowing (one each side, amidships) and the iron oarlocks, bow light, cleats, mooring line
 def forcola(x, side):
     y, z = section(x, 1.0)
