@@ -4,7 +4,7 @@ indirect x albedo), so the phone only has to add the speculars and the water.
 
 Layout (metres, x along the hall: the water gate at +x, the back wall at -x; y across; z up; water at z = 0, the
 showroom floor at FLOOR):
-  - a basin down the middle from the gate (the player's boat glides in and stops at DOCK), the barchino, the topa,
+  - a basin down the middle from the gate (your boat glides in and turns into the check-in berth by the gate), the barchino, the topa,
     the topetta and the cofano moored along its sides on floating pontoons with LED-lit edges
   - the floor either side: six boats on padded cradles and lit podiums with an info totem each
   - at the back: the Albatro 28 Race on a raised turntable under the spotlights (the turntable is its own mesh: it turns)
@@ -31,12 +31,14 @@ os.makedirs(OUT, exist_ok=True)
 BAKE = '--nobake' not in sys.argv
 rnd = random.Random(11)
 
-HL, HW = 22.0, 13.0              # half length / half width of the hall (inside the walls)
+HL, HW = 36.0, 19.0              # half length / half width of the hall (inside the walls; bigger than the outside:
+                                 # the two are never seen together)
 FLOOR = 0.90
-EAVE, RIDGE = 8.6, 12.4
-BX0, BX1, BHW = -4.0, HL, 6.5    # the basin: x from BX0 to the gate, half width
-DOCK = (4.0, 0.0, math.pi)       # where the player's boat stops (x, y, heading: bow to -x)
-GATE_W, GATE_H = 11.0, 6.6
+EAVE, RIDGE = 10.5, 15.0
+BX0, BX1, BHW = -8.0, HL, 9.0    # the basin: x from BX0 to the gate, half width
+BERTH = (24.0, -6.3, math.pi)    # your boat's berth: alongside the check-in pontoon by the gate, bow to the back
+GATE_W, GATE_H = 13.0, 7.6
+CELL = 0.9                       # bake density of the big surfaces (metres per vertex)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -198,24 +200,25 @@ def text(s, loc, facing, size, m, depth=0.01, align='CENTER'):
 TIER[0] = 'core'
 # --- floor: terrazzo field in panels separated by green marble bands, around the basin
 def floor_rect(x0, x1, y0, y1, m='terrazzo'):
-    nu = max(1, int((x1 - x0) / 0.7)); nv = max(1, int((y1 - y0) / 0.7))
+    nu = max(1, int((x1 - x0) / CELL)); nv = max(1, int((y1 - y0) / CELL))
     quad_grid(m, (x0, y0, FLOOR), (x1 - x0, 0, 0), (0, y1 - y0, 0), nu, nv)
 BAND = 0.28
 floor_rect(-HL, BX0 - BAND, -HW, HW)                                      # back area
-quad_grid('marble_green', (BX0 - BAND, -HW, FLOOR + 0.001), (BAND, 0, 0), (0, 2 * HW, 0), 1, 40)
+quad_grid('marble_green', (BX0 - BAND, -HW, FLOOR + 0.005), (BAND, 0, 0), (0, 2 * HW, 0), 1, 40)
 for s in (1, -1):
     y0, y1 = (BHW + 0.40 + BAND, HW) if s > 0 else (-HW, -BHW - 0.40 - BAND)
     floor_rect(BX0, HL, y0, y1)
     yb = BHW + 0.40 if s > 0 else -BHW - 0.40 - BAND
-    quad_grid('marble_green', (BX0, yb, FLOOR + 0.001), (HL - BX0, 0, 0), (0, BAND, 0), 40, 1)
-for k in range(1, 9):                                                       # cross bands making panels
+    quad_grid('marble_green', (BX0, yb, FLOOR + 0.005), (HL - BX0, 0, 0), (0, BAND, 0), 40, 1)
+for k in range(1, int(2 * HL / 4.4) + 1):                                # cross bands making panels
     x = -HL + k * 4.4
+    if x > HL - 0.5: break
     if x < BX0 - BAND:
-        quad_grid('marble_green', (x, -HW, FLOOR + 0.002), (0.10, 0, 0), (0, 2 * HW, 0), 1, 30)
+        quad_grid('marble_green', (x, -HW, FLOOR + 0.008), (0.10, 0, 0), (0, 2 * HW, 0), 1, 30)
     else:
         for s in (1, -1):
             y0 = BHW + 0.40 + BAND if s > 0 else -HW
-            quad_grid('marble_green', (x, y0, FLOOR + 0.002), (0.10, 0, 0), (0, HW - BHW - 0.40 - BAND, 0), 1, 8)
+            quad_grid('marble_green', (x, y0, FLOOR + 0.008), (0.10, 0, 0), (0, HW - BHW - 0.40 - BAND, 0), 1, 8)
 # --- the basin: Istrian-stone coping, stone walls down into the water, a dark bottom
 for s in (1, -1):
     box('istria', ((BX0 + HL) / 2, s * (BHW + 0.20), FLOOR - 0.06), ((HL - BX0) / 2, 0.20, 0.08), sub=2)
@@ -226,8 +229,8 @@ quad_grid('basin_floor', (BX0, -BHW, -2.0), (HL - BX0 + 6, 0, 0), (0, 2 * BHW, 0
 # --- walls: brick over a plaster dado with a stone string course; tall arched windows on both long walls
 def arched_window_holes(xs, half_w, sill, top):
     return [(x - half_w, x + half_w, sill, top) for x in xs]
-WINX = [-17.0, -9.5, -2.0, 5.5, 13.0]
-WIN_HW, WIN_SILL, WIN_TOP = 1.35, FLOOR + 2.2, FLOOR + 7.0
+WINX = [-28.0, -19.0, -10.0, -1.0, 8.0, 17.0, 26.0]
+WIN_HW, WIN_SILL, WIN_TOP = 1.6, FLOOR + 2.2, FLOOR + 8.4
 def wall_with_windows(side):
     y = side * HW
     # wall as columns between the windows (+ above them), in 0.6 m cells for the bake
@@ -244,11 +247,11 @@ def wall_with_windows(side):
                     if wb - wa > 0.01:
                         p0 = (xa, y, wa) if side < 0 else (xb, y, wa)
                         du = (xb - xa, 0, 0) if side < 0 else (xa - xb, 0, 0)
-                        quad_grid(m, p0, du, (0, 0, wb - wa), max(1, int((xb - xa) / 0.6)), max(1, int((wb - wa) / 0.6)))
+                        quad_grid(m, p0, du, (0, 0, wb - wa), max(1, int((xb - xa) / CELL)), max(1, int((wb - wa) / CELL)))
             else:
                 p0 = (xa, y, za) if side < 0 else (xb, y, za)
                 du = (xb - xa, 0, 0) if side < 0 else (xa - xb, 0, 0)
-                quad_grid(m, p0, du, (0, 0, zb - za), max(1, int((xb - xa) / 0.6)), max(1, int((zb - za) / 0.6)))
+                quad_grid(m, p0, du, (0, 0, zb - za), max(1, int((xb - xa) / CELL)), max(1, int((zb - za) / CELL)))
     for x in WINX:
         # the round head of the window: brick spandrels between the arch and a square frame, stone archivolt
         r = WIN_HW; zc = WIN_TOP - r
@@ -269,19 +272,10 @@ def wall_with_windows(side):
         box('istria', (x, y - side * 0.10, WIN_SILL - 0.06), (WIN_HW + 0.12, 0.16, 0.06))
         TIER[0] = 'detail'
         for k in range(1, 4):
-            cyl('black_steel', (x - WIN_HW + k * WIN_HW / 2, y + side * 0.15, WIN_SILL), (x - WIN_HW + k * WIN_HW / 2, y + side * 0.15, WIN_TOP - 0.2 + 0.25 * math.sin(math.pi * k / 4)), 0.025, 6)
-        for zz in (WIN_SILL + 1.2, WIN_SILL + 2.4, WIN_SILL + 3.6):
+            cyl('black_steel', (x - WIN_HW + k * WIN_HW / 2, y + side * 0.15, WIN_SILL), (x - WIN_HW + k * WIN_HW / 2, y + side * 0.15, WIN_TOP - WIN_HW + WIN_HW * math.sin(math.acos(abs(k - 2) / 2)) - 0.05), 0.025, 6)
+        for zz in (WIN_SILL + 1.4, WIN_SILL + 2.8, WIN_SILL + 4.2):
             cyl('black_steel', (x - WIN_HW, y + side * 0.15, zz), (x + WIN_HW, y + side * 0.15, zz), 0.025, 6)
         TIER[0] = 'core'
-        sky = [(x - WIN_HW, y + side * 0.6, WIN_SILL)]
-        pts = [(x - WIN_HW, y + side * 0.6, WIN_SILL), (x + WIN_HW, y + side * 0.6, WIN_SILL), (x + WIN_HW, y + side * 0.6, zc)] + \
-              [(x + r * math.cos(math.pi * q / 12), y + side * 0.6, zc + r * math.sin(math.pi * q / 12)) for q in range(1, 12)] + [(x - WIN_HW, y + side * 0.6, zc)]
-        # the sky: warm at the horizon, violet higher up (two bands)
-        lo = [p for p in pts]
-        poly('dusk', [(x - WIN_HW, y + side * 0.6, WIN_SILL), (x + WIN_HW, y + side * 0.6, WIN_SILL), (x + WIN_HW, y + side * 0.6, WIN_SILL + 2.0), (x - WIN_HW, y + side * 0.6, WIN_SILL + 2.0)][::(1 if side > 0 else -1)])
-        up = [(x - WIN_HW, y + side * 0.6, WIN_SILL + 2.0), (x + WIN_HW, y + side * 0.6, WIN_SILL + 2.0), (x + WIN_HW, y + side * 0.6, zc)] + \
-             [(x + r * math.cos(math.pi * q / 12), y + side * 0.6, zc + r * math.sin(math.pi * q / 12)) for q in range(1, 12)] + [(x - WIN_HW, y + side * 0.6, zc)]
-        poly('dusk_high', up[::(1 if side > 0 else -1)])
         poly('glass', [(x - WIN_HW, y + side * 0.15, WIN_SILL), (x + WIN_HW, y + side * 0.15, WIN_SILL), (x + WIN_HW, y + side * 0.15, zc)] +
              [(x + r * math.cos(math.pi * q / 12), y + side * 0.15, zc + r * math.sin(math.pi * q / 12)) for q in range(1, 12)] + [(x - WIN_HW, y + side * 0.15, zc)])
         # side reveals
@@ -289,9 +283,9 @@ def wall_with_windows(side):
             quad_grid('brick', (x + sx * WIN_HW, y, WIN_SILL), (0, side * 0.6, 0), (0, 0, WIN_TOP - WIN_HW - WIN_SILL), 1, 6)
 wall_with_windows(1); wall_with_windows(-1)
 # back wall (x = -HL): plaster below, brick above
-quad_grid('plaster', (-HL, HW, FLOOR - 0.05), (0, -2 * HW, 0), (0, 0, 1.30), 40, 2)
-quad_grid('istria', (-HL + 0.01, HW, FLOOR + 1.25), (0, -2 * HW, 0), (0, 0, 0.15), 40, 1)
-quad_grid('brick', (-HL, HW, FLOOR + 1.40), (0, -2 * HW, 0), (0, 0, EAVE - FLOOR - 1.40), 40, 12)
+quad_grid('plaster', (-HL, HW, FLOOR - 0.05), (0, -2 * HW, 0), (0, 0, 1.30), int(2 * HW / CELL), 2)
+quad_grid('istria', (-HL + 0.01, HW, FLOOR + 1.25), (0, -2 * HW, 0), (0, 0, 0.15), int(2 * HW / CELL), 1)
+quad_grid('brick', (-HL, HW, FLOOR + 1.40), (0, -2 * HW, 0), (0, 0, EAVE - FLOOR - 1.40), int(2 * HW / CELL), int((EAVE - FLOOR) / CELL))
 for (xw, s) in ((-HL, 1), (HL, -1)):            # the gables up to the ridge
     nb = 20
     for k in range(nb):
@@ -305,7 +299,7 @@ for s in (1, -1):
     ya, yb = s * (GATE_W / 2), s * HW
     for (za, zb, m) in ((FLOOR - 0.05 - 2.0, FLOOR + 1.25, 'plaster'), (FLOOR + 1.25, FLOOR + 1.40, 'istria'), (FLOOR + 1.40, EAVE, 'brick')):
         p0 = (HL, ya, za) if s < 0 else (HL, yb, za)
-        quad_grid(m, p0, (0, (yb - ya) if s < 0 else (ya - yb), 0), (0, 0, zb - za), 12, max(1, int((zb - za) / 0.6)))
+        quad_grid(m, p0, (0, (yb - ya) if s < 0 else (ya - yb), 0), (0, 0, zb - za), 12, max(1, int((zb - za) / CELL)))
 for k in range(24):              # above the arch: brick spandrels to the eave
     a0 = math.pi * k / 24; a1 = math.pi * (k + 1) / 24
     p0 = (HL, r * math.cos(a0), zc + r * math.sin(a0)); p1 = (HL, r * math.cos(a1), zc + r * math.sin(a1))
@@ -316,21 +310,17 @@ for k in range(24):              # above the arch: brick spandrels to the eave
 for s in (1, -1):
     box('istria', (HL - 0.15, s * (GATE_W / 2 + 0.18), (FLOOR + zc) / 2 - 0.9), (0.18, 0.18, (zc - FLOOR) / 2 + 1.0), sub=2)
 box('istria', (HL - 0.2, 0, zc + r + 0.25), (0.22, 0.35, 0.45))                # keystone
-# the dusk outside the gate: lagoon water and sky, far off
-for (z0, z1, m) in ((0.0, 1.6, 'dusk_water'), (1.6, 4.2, 'dusk'), (4.2, 12.0, 'dusk_high')):
-    quad_grid(m, (HL + 40, HW * 3, z0), (0, -6 * HW, 0), (0, 0, z1 - z0), 4, 1)
-quad_grid('basin_floor', (HL, -HW * 3, -0.02), (40, 0, 0), (0, 6 * HW, 0), 2, 2)
 # --- the roof: boarded ceiling on both slopes, a glazed strip at the ridge, timber trusses every 4 m
 for s in (1, -1):
     p0 = Vector((-HL, s * HW, EAVE)); p1 = Vector((-HL, s * 1.4, RIDGE - (RIDGE - EAVE) * 1.4 / HW))
-    if s > 0: quad_grid('boards', tuple(p0), (2 * HL, 0, 0), tuple(p1 - p0), 44, 12)
-    else: quad_grid('boards', tuple(p1), (2 * HL, 0, 0), tuple(p0 - p1), 44, 12)
+    nb_ = int(2 * HL / CELL); nr_ = int((p1 - p0).length / CELL)
+    if s > 0: quad_grid('boards', tuple(p0), (2 * HL, 0, 0), tuple(p1 - p0), nb_, nr_)
+    else: quad_grid('boards', tuple(p1), (2 * HL, 0, 0), tuple(p0 - p1), nb_, nr_)
     zr = RIDGE - (RIDGE - EAVE) * 1.4 / HW
-    poly('dusk_high', [(-HL, s * 1.4, zr + 0.4), (HL, s * 1.4, zr + 0.4), (HL, 0, RIDGE + 0.4), (-HL, 0, RIDGE + 0.4)][::s])
     poly('glass', [(-HL, s * 1.4, zr), (HL, s * 1.4, zr), (HL, 0, RIDGE), (-HL, 0, RIDGE)])
-for k in range(11):
+for k in range(int(2 * HL / 4.0)):
     x = -HL + 2.0 + k * 4.0
-    box('timber', (x, 0, EAVE - 0.25), (0.14, HW - 0.05, 0.20), sub=2)                     # tie beam
+    box('timber', (x, 0, EAVE - 0.25), (0.16, HW - 0.05, 0.24), sub=2)                     # tie beam
     box('timber', (x, 0, (EAVE + RIDGE) / 2 - 0.2), (0.13, 0.13, (RIDGE - EAVE) / 2 - 0.1))   # king post
     for s in (1, -1):
         a = Vector((x, s * (HW - 0.2), EAVE - 0.05)); b = Vector((x, 0, RIDGE - 0.35))
@@ -355,24 +345,42 @@ for s in (1, -1):
     box('pontoon_deck', ((BX0 + 0.5 + HL - 1) / 2, yc, 0.42), ((HL - 1 - BX0 - 0.5) / 2, 0.8, 0.05), sub=2)
     box('pontoon_float', ((BX0 + 0.5 + HL - 1) / 2, yc, 0.22), ((HL - 1 - BX0 - 0.5) / 2 - 0.05, 0.75, 0.16))
     box('led_cool', ((BX0 + 0.5 + HL - 1) / 2, yc - s * 0.81, 0.36), ((HL - 1 - BX0 - 0.5) / 2, 0.012, 0.012))
-    for k in range(9):
+    for k in range(int((HL - 1 - BX0) / 2.6) - 1):
         x = BX0 + 1.5 + k * 2.6
         TIER[0] = 'detail'
         box('chrome', (x, yc - s * 0.6, 0.50), (0.11, 0.025, 0.025))
+        if k % 2 == 0: cyl('blue_paint', (x + 1.3, yc - s * 0.84, 0.15), (x + 1.3, yc - s * 0.84, 0.42), 0.09, 10)   # fenders on the pontoon edge
         cyl('steel', (x, yc + s * 0.82, -0.5), (x, yc + s * 0.82, FLOOR - 0.12), 0.10, 10)           # guide piles
         TIER[0] = 'core'
-    # a gangway from the floor down to each pontoon
-    gx = 8.5
-    box('teak', (gx, s * (BHW + 0.05), (FLOOR + 0.47) / 2 + 0.02), (0.6, 0.45, 0.03), rx=-s * 0.6)
-    TIER[0] = 'detail'
-    for e in (-0.6, 0.6):
-        cyl('chrome', (gx + e, s * (BHW + 0.4), FLOOR + 0.9), (gx + e, s * (BHW - 0.4), 0.47 + 0.9), 0.02, 6)
-    TIER[0] = 'core'
-DISP += [('barchino', 15.5, 3.85, 0.0, math.pi, 'water'), ('topa', 6.5, 3.85, 0.0, math.pi, 'water'),
-         ('cofano520', 15.5, -3.85, 0.0, math.pi, 'water'), ('topetta', 6.8, -4.05, 0.0, math.pi, 'water')]
+    # gangways from the floor down to each pontoon
+    for gx in (6.0, 28.0):
+      box('teak', (gx, s * (BHW + 0.05), (FLOOR + 0.47) / 2 + 0.02), (0.6, 0.45, 0.03), rx=-s * 0.6)
+      TIER[0] = 'detail'
+      for e in (-0.6, 0.6):
+          cyl('chrome', (gx + e, s * (BHW + 0.4), FLOOR + 0.9), (gx + e, s * (BHW - 0.4), 0.47 + 0.9), 0.02, 6)
+      TIER[0] = 'core'
+    gx = -100.0
+# the boats on the water: along the pontoons, well clear of the channel up the middle (your boat comes in there and
+# turns into the check-in berth by the gate, on the south side)
+DISP += [('barchino', 15.0, 6.3, 0.0, math.pi, 'water'), ('topa', 3.0, 6.3, 0.0, math.pi, 'water'),
+         ('cofano520', 9.5, -6.3, 0.0, math.pi, 'water'), ('topetta', -1.5, -6.5, 0.0, math.pi, 'water')]
+# the check-in berth: a raised kiosk on the pontoon with its sign, a lit frame on the water where your boat lies
+BX_, BY_ = BERTH[0], BERTH[1]
+box('walnut', (BX_ + 1.0, -(BHW - 0.9), 0.95), (0.7, 0.35, 0.50))
+box('white_gloss', (BX_ + 1.0, -(BHW - 0.9), 1.46), (0.75, 0.40, 0.02))
+box('gloss_black', (BX_ - 2.5, -(BHW - 0.6), 1.6), (0.06, 0.06, 1.15))
+box('navy', (BX_ - 2.5, -(BHW - 0.66), 2.6), (1.25, 0.03, 0.32))
+text('ACCETTAZIONE · CHECK-IN', (BX_ - 2.5, -(BHW - 0.70), 2.66), '+y', 0.15, 'sign_glow')
+text('LA TUA BARCA · YOUR BOAT', (BX_ - 2.5, -(BHW - 0.70), 2.45), '+y', 0.09, 'gold')
+for e in (-3.6, 3.6):
+    box('led_gold', (BX_ + e, -(BHW - 1.72), 0.40), (0.02, 0.02, 0.03))
+for x_ in (BX_ - 3.8, BX_ + 3.8):
+    cyl('chrome', (x_, -(BHW - 1.5), 0.47), (x_, -(BHW - 1.5), 0.75), 0.05, 10)          # bollards for your lines
 # --- the floor displays: lit podiums with carpet tops, padded cradles, an info totem with a screen and the name
-FLOORB = [('montauk170', -0.5, 9.6, 0.30), ('selemar570', 7.5, 9.6, 0.30), ('adriatic195', 15.5, 9.4, 0.30),
-          ('shadow19', -0.5, -9.6, -0.30), ('asmarine580', 7.5, -9.6, -0.30), ('keylargo27', 16.0, -9.2, -0.22)]
+FLOORB = [('montauk170', -3.0, 14.4, 0.30), ('selemar570', 10.0, 14.4, 0.30), ('adriatic195', 23.0, 14.3, 0.30),
+          ('shadow19', -3.0, -14.4, -0.30), ('asmarine580', 10.0, -14.4, -0.30), ('keylargo27', 23.5, -14.0, -0.22)]
+SHORT = {'montauk170': 'MONTAUK 170', 'selemar570': 'SELEMAR 570', 'adriatic195': 'ADRIATIC 19.5', 'shadow19': 'SHADOW 19',
+         'asmarine580': 'AS MARINE 580', 'keylargo27': 'KEY LARGO 27'}
 NAMES = {'montauk170': 'BOSTON WHALER MONTAUK 170', 'selemar570': 'SELEMAR 570 OPEN', 'adriatic195': 'ADRIATIC 19.5',
          'shadow19': 'RANIERI SHADOW 19', 'asmarine580': 'AS MARINE 580', 'keylargo27': 'SESSA KEY LARGO 27',
          'albatro28race': 'ALBATRO 28 RACE', 'barchino': 'BARCHINO VENEZIANO', 'topa': 'TOPA', 'topetta': 'TOPETTA', 'cofano520': 'COFANO SPAZIO 520'}
@@ -388,7 +396,8 @@ for (b, x, y, rot) in FLOORB:
     for k in range(16):
         p, q = pts[k], pts[(k + 1) % 16]
         poly('gloss_black', [(p[0], p[1], FLOOR), (q[0], q[1], FLOOR), (q[0], q[1], PODIUM_Z), (p[0], p[1], PODIUM_Z)])
-        poly('led_gold', [(p[0], p[1], FLOOR + 0.01), (q[0], q[1], FLOOR + 0.01), (q[0] * 1.0, q[1] * 1.0, FLOOR + 0.035), (p[0], p[1], FLOOR + 0.035)])
+        pp_ = ((p[0] - x) * 1.008 + x, (p[1] - y) * 1.008 + y); qq_ = ((q[0] - x) * 1.008 + x, (q[1] - y) * 1.008 + y)
+        poly('led_gold', [(pp_[0], pp_[1], FLOOR + 0.01), (qq_[0], qq_[1], FLOOR + 0.01), (qq_[0], qq_[1], FLOOR + 0.035), (pp_[0], pp_[1], FLOOR + 0.035)])
     a = acc('carpet'); base = len(a.v); a.v.append((x, y, PODIUM_Z))
     for p in pts: a.v.append((p[0], p[1], PODIUM_Z))
     for k in range(16): a.f.append((base, base + 1 + k, base + 1 + (k + 1) % 16))
@@ -399,15 +408,29 @@ for (b, x, y, rot) in FLOORB:
         for sd in (-1, 1):
             box('leather', (cx_ - sd * 0.55 * sa, cy_ + sd * 0.55 * ca, PODIUM_Z + 0.40), (0.10, 0.28, 0.06), rz=h, rx=sd * 0.6)
     DISP.append((b, x, y, PODIUM_Z + 0.30, h, 'floor'))
+    # chrome stanchions and a red rope round the podium (a gap on the aisle side)
+    TIER[0] = 'detail'
+    ring = [(x + 4.9 * math.cos(2 * math.pi * k / 10) * ca - 2.6 * math.sin(2 * math.pi * k / 10) * sa,
+             y + 4.9 * math.cos(2 * math.pi * k / 10) * sa + 2.6 * math.sin(2 * math.pi * k / 10) * ca) for k in range(10)]
+    for k, (qx, qy) in enumerate(ring):
+        if abs(qy) < abs(y) - 1.8 and k in (2, 3, 7, 8) and False: continue
+        cyl('chrome', (qx, qy, FLOOR), (qx, qy, FLOOR + 0.95), 0.03, 8); disc('chrome', (qx, qy), 0.16, FLOOR + 0.01, segs=12, rings=1)
+        nx_, ny_ = ring[(k + 1) % 10]
+        if (abs(qy) < abs(y)) and (abs(ny_) < abs(y)): continue
+        for t_ in range(6):
+            u0 = t_ / 6; u1 = (t_ + 1) / 6
+            sag = lambda u: FLOOR + 0.9 - 0.18 * math.sin(math.pi * u)
+            cyl('red', (qx + (nx_ - qx) * u0, qy + (ny_ - qy) * u0, sag(u0)), (qx + (nx_ - qx) * u1, qy + (ny_ - qy) * u1, sag(u1)), 0.022, 6, caps=False)
+    TIER[0] = 'core'
     # the totem: a slim black column with a screen and the boat's name, at the aisle side
-    tx, ty = x - 0.0 * ca + (-2.6 if y > 0 else 2.6) * 0 , y - (2.9 if y > 0 else -2.9)
+    ty = y - (3.4 if y > 0 else -3.4)
     tx = x + 3.2 * ca * 0.6
     box('gloss_black', (tx, ty, FLOOR + 0.8), (0.18, 0.30, 0.80))
     face = '-y' if y > 0 else '+y'
     box('screen', (tx, ty - (0.305 if y > 0 else -0.305), FLOOR + 1.05), (0.13, 0.004, 0.42))
-    text(NAMES[b].split(' ')[0] if len(NAMES[b]) > 14 else NAMES[b], (tx, ty - (0.31 if y > 0 else -0.31), FLOOR + 1.55), face, 0.075, 'sign_glow')
+    text(SHORT[b], (tx, ty - (0.31 if y > 0 else -0.31), FLOOR + 1.55), face, 0.06, 'sign_glow')
 # --- the hero: a raised round stage with steps and an LED ring, the turntable (own mesh), a curved LED wall behind
-HX, HY, HR = -12.5, 0.0, 5.4
+HX, HY, HR = -22.5, 0.0, 6.0
 STAGE = FLOOR + 0.45
 a = acc('gloss_black'); base = len(a.v)
 for k in range(64):
@@ -421,9 +444,10 @@ for k in range(64):
 for k in range(64):
     an0 = 2 * math.pi * k / 64; an1 = 2 * math.pi * (k + 1) / 64
     for (rr, zz, m) in ((HR + 0.9, FLOOR + 0.215, 'led_cool'), (HR + 0.55, STAGE - 0.005, 'led_cool')):
+        rr = rr + 0.012
         poly(m, [(HX + rr * math.cos(an0), HY + rr * math.sin(an0), zz - 0.04), (HX + rr * math.cos(an1), HY + rr * math.sin(an1), zz - 0.04),
-                 (HX + (rr + 0.005) * math.cos(an1), HY + (rr + 0.005) * math.sin(an1), zz), (HX + (rr + 0.005) * math.cos(an0), HY + (rr + 0.005) * math.sin(an0), zz)])
-text('ALBATRO 28 RACE', (HX + HR + 0.91, 0.0, FLOOR + 0.11), '+x', 0.13, 'sign_glow')
+                 (HX + rr * math.cos(an1), HY + rr * math.sin(an1), zz), (HX + rr * math.cos(an0), HY + rr * math.sin(an0), zz)])
+text('ALBATRO 28 RACE', (HX + HR + 0.93, 0.0, FLOOR + 0.11), '+x', 0.13, 'sign_glow')
 # the curved LED wall behind the hero: a screen showing a sunset over the lagoon
 for k in range(24):
     a0 = math.pi * (0.76 + 0.48 * k / 24); a1 = math.pi * (0.76 + 0.48 * (k + 1) / 24)
@@ -449,13 +473,13 @@ DISP.append(('albatro28race', HX, HY, STAGE + 0.55, 0.35, 'stage'))
 TT = Acc()
 
 # --- reception at the back left: a curved walnut desk with a white top, two monitors, brochures, the model boat case
-RX, RY = -18.6, -8.6
+RX, RY = -32.5, -13.5
 for k in range(20):
     a0 = math.pi * (0.05 + 0.6 * k / 20); a1 = math.pi * (0.05 + 0.6 * (k + 1) / 20)
     R_ = 2.4
     p = lambda a, rr, z: (RX + rr * math.cos(a), RY + rr * math.sin(a), z)
     poly('walnut', [p(a1, R_, FLOOR), p(a0, R_, FLOOR), p(a0, R_, FLOOR + 1.08), p(a1, R_, FLOOR + 1.08)])
-    poly('led_gold', [p(a1, R_ + 0.002, FLOOR + 0.06), p(a0, R_ + 0.002, FLOOR + 0.06), p(a0, R_ + 0.002, FLOOR + 0.08), p(a1, R_ + 0.002, FLOOR + 0.08)])
+    poly('led_gold', [p(a1, R_ + 0.012, FLOOR + 0.06), p(a0, R_ + 0.012, FLOOR + 0.06), p(a0, R_ + 0.012, FLOOR + 0.08), p(a1, R_ + 0.012, FLOOR + 0.08)])
     poly('white_gloss', [p(a0, R_ - 0.6, FLOOR + 1.10), p(a1, R_ - 0.6, FLOOR + 1.10), p(a1, R_ + 0.08, FLOOR + 1.10), p(a0, R_ + 0.08, FLOOR + 1.10)])
 for (dx, dy) in ((0.8, 1.3), (1.7, 0.4)):
     mx, my = RX + dx, RY + dy
@@ -483,42 +507,47 @@ text('CONCESSIONARIO NAUTICO  ·  BOAT DEALER', (-HL + 0.15, RY + 0.8, FLOOR + 2
 text('RECEPTION', (RX + 2.45, RY + 0.4, FLOOR + 0.6), '+x', 0.12, 'gold')
 # --- the engine wall (back wall, right of centre): outboards on stands, a price board
 ENG = []
-for k, (y, s_) in enumerate(((2.6, 0.62), (4.4, 0.78), (6.2, 0.92), (8.0, 1.0), (9.8, 1.06))):
+for k, (y, s_) in enumerate(((7.4, 0.62), (9.2, 0.78), (11.0, 0.92), (12.8, 1.0), (14.6, 1.06))):
     box('black_steel', (-HL + 0.9, y, FLOOR + 0.5), (0.25, 0.30, 0.5))
     box('chrome', (-HL + 0.9, y, FLOOR + 1.02), (0.26, 0.31, 0.02))
     ENG.append((-HL + 1.05, y, FLOOR + 1.05 + 0.84 * s_, s_))
     TIER[0] = 'detail'
     box('paper', (-HL + 1.16, y, FLOOR + 0.75), (0.004, 0.18, 0.10))
     TIER[0] = 'core'
-box('gloss_black', (-HL + 0.08, 6.2, FLOOR + 3.6), (0.04, 4.2, 1.15))
-text('MOTORI  ·  ENGINES', (-HL + 0.13, 6.2, FLOOR + 4.35), '+x', 0.32, 'sign_glow')
+box('gloss_black', (-HL + 0.08, 11.0, FLOOR + 3.0), (0.04, 4.2, 1.15))
+text('MOTORI  ·  ENGINES', (-HL + 0.13, 11.0, FLOOR + 3.75), '+x', 0.32, 'sign_glow')
 for k, ln in enumerate(['YAMAHA F20      20 cv      € 4.200', 'YAMAHA F40      40 cv      € 6.900', 'YAMAHA F70      70 cv     € 9.800',
                         'YAMAHA F115    115 cv    € 13.500', 'YAMAHA F150    150 cv    € 17.900']):
-    text(ln, (-HL + 0.13, 6.2, FLOOR + 3.85 - k * 0.3), '+x', 0.17, 'gold')
-# --- the mezzanine office over the back right: steel columns, a deck, glass balustrade and office wall, a stair
-MZ = FLOOR + 4.2
-for (x, y) in ((-17.0, 3.0), (-17.0, 12.6), (-21.6, 3.0)):
+    text(ln, (-HL + 0.13, 11.0, FLOOR + 3.25 - k * 0.3), '+x', 0.17, 'gold')
+# --- the mezzanine office over the back right, above the engine wall: steel columns, a deck, glass balustrade and
+# office wall, a stair down along the side wall
+MZ = FLOOR + 5.0
+MX0, MX1, MY0, MY1 = -HL, -HL + 5.6, 5.8, HW
+for (x, y) in ((MX1 - 0.2, MY0 + 0.2), (MX1 - 0.2, MY1 - 0.3), (MX0 + 0.4, MY0 + 0.2), (MX1 - 0.2, (MY0 + MY1) / 2)):
     box('black_steel', (x, y, (FLOOR + MZ) / 2), (0.12, 0.12, (MZ - FLOOR) / 2))
-box('black_steel', (-19.3, 7.8, MZ - 0.15), (2.4, 5.0, 0.15), sub=2)
-box('boards', (-19.3, 7.8, MZ + 0.01), (2.35, 4.95, 0.02), sub=2)
-poly('glass', [(-16.95, 3.0, MZ), (-16.95, 12.8, MZ), (-16.95, 12.8, MZ + 1.05), (-16.95, 3.0, MZ + 1.05)])
-cyl('chrome', (-16.95, 3.0, MZ + 1.08), (-16.95, 12.8, MZ + 1.08), 0.03, 8)
-poly('glass', [(-18.6, 3.2, MZ), (-18.6, 12.8, MZ), (-18.6, 12.8, MZ + 2.8), (-18.6, 3.2, MZ + 2.8)])
+box('black_steel', ((MX0 + MX1) / 2, (MY0 + MY1) / 2, MZ - 0.15), ((MX1 - MX0) / 2, (MY1 - MY0) / 2, 0.15), sub=2)
+box('boards', ((MX0 + MX1) / 2, (MY0 + MY1) / 2, MZ + 0.01), ((MX1 - MX0) / 2 - 0.05, (MY1 - MY0) / 2 - 0.05, 0.02), sub=2)
+poly('glass', [(MX1 + 0.05, MY0, MZ), (MX1 + 0.05, MY1, MZ), (MX1 + 0.05, MY1, MZ + 1.05), (MX1 + 0.05, MY0, MZ + 1.05)])
+poly('glass', [(MX0, MY0 - 0.05, MZ), (MX1, MY0 - 0.05, MZ), (MX1, MY0 - 0.05, MZ + 1.05), (MX0, MY0 - 0.05, MZ + 1.05)])
+cyl('chrome', (MX1 + 0.05, MY0, MZ + 1.08), (MX1 + 0.05, MY1, MZ + 1.08), 0.03, 8)
+cyl('chrome', (MX0, MY0 - 0.05, MZ + 1.08), (MX1, MY0 - 0.05, MZ + 1.08), 0.03, 8)
+poly('glass', [(MX1 - 1.6, MY0 + 0.4, MZ), (MX1 - 1.6, MY1, MZ), (MX1 - 1.6, MY1, MZ + 2.9), (MX1 - 1.6, MY0 + 0.4, MZ + 2.9)])
 TIER[0] = 'detail'
-for k in range(6): box('black_steel', (-18.6, 3.2 + k * 1.92, MZ + 1.4), (0.03, 0.03, 1.4))
-box('walnut', (-20.4, 9.5, MZ + 0.75), (0.6, 1.1, 0.04)); box('screen', (-20.2, 9.5, MZ + 1.05), (0.02, 0.35, 0.22))
-box('leather', (-21.0, 9.5, MZ + 0.5), (0.3, 0.3, 0.3))
+for k in range(7): box('black_steel', (MX1 - 1.6, MY0 + 0.4 + k * (MY1 - MY0 - 0.4) / 6, MZ + 1.45), (0.03, 0.03, 1.45))
+box('walnut', (MX0 + 1.4, 11.5, MZ + 0.75), (0.6, 1.1, 0.04)); box('screen', (MX0 + 1.2, 11.5, MZ + 1.05), (0.02, 0.35, 0.22))
+box('leather', (MX0 + 0.6, 11.5, MZ + 0.5), (0.3, 0.3, 0.3))
 TIER[0] = 'core'
-text('UFFICIO  ·  OFFICE', (-16.92, 8.0, MZ + 1.6), '+x', 0.18, 'gold')
-for k in range(14):        # the stair: down along the side wall
-    z = FLOOR + (MZ - FLOOR) * (k + 1) / 14
-    x = -16.9 + (k + 1) * 0.30
-    box('teak', (x, 12.2, z - 0.02), (0.15, 0.55, 0.03))
-for e in (11.62, 12.78):
-    cyl('black_steel', (-16.9, e, MZ), (-16.9 + 14 * 0.30, e, FLOOR), 0.05, 6)
-    cyl('chrome', (-16.9, e, MZ + 0.95), (-16.9 + 14 * 0.30, e, FLOOR + 0.95), 0.025, 6)
+text('UFFICIO  ·  OFFICE', (MX1 + 0.08, (MY0 + MY1) / 2, MZ + 1.6), '+x', 0.2, 'gold')
+NST = 18
+for k in range(NST):        # the stair: down along the side wall
+    z = FLOOR + (MZ - FLOOR) * (k + 1) / NST
+    x = MX1 + 0.05 + (NST - k) * 0.30
+    box('teak', (x, HW - 0.75, z - 0.02), (0.15, 0.55, 0.03))
+for e in (HW - 1.33, HW - 0.17):
+    cyl('black_steel', (MX1 + 0.05, e, MZ), (MX1 + 0.05 + NST * 0.30, e, FLOOR), 0.05, 6)
+    cyl('chrome', (MX1 + 0.05, e, MZ + 0.95), (MX1 + 0.05 + NST * 0.30, e, FLOOR + 0.95), 0.025, 6)
 # --- the lounge (back right, under the mezzanine edge): leather chairs, a sofa, a coffee table with magazines, a rug
-LX, LY = -13.0, 10.2
+LX, LY = -21.0, 14.0
 box('carpet', (LX, LY, FLOOR + 0.008), (2.4, 1.8, 0.008), sub=2)
 for (dx, dy, rz) in ((-1.4, -0.9, 0.7), (-1.4, 0.9, -0.7), (1.4, -0.9, 2.4), (1.4, 0.9, -2.4)):
     cx_, cy_ = LX + dx, LY + dy
@@ -531,10 +560,10 @@ TIER[0] = 'detail'
 for k in range(4): box(['poster_a', 'poster_b', 'photo_a', 'paper'][k], (LX - 0.2 + k * 0.12, LY + 0.05 * k, FLOOR + 0.435 + k * 0.004), (0.11, 0.15, 0.002), rz=0.4 * k)
 TIER[0] = 'core'
 # the coffee corner: a sideboard with the espresso machine, cups, a water dispenser
-box('walnut', (-10.2, HW - 0.35, FLOOR + 0.45), (1.2, 0.30, 0.45))
-box('white_gloss', (-10.2, HW - 0.35, FLOOR + 0.91), (1.25, 0.32, 0.015))
-box('chrome', (-10.6, HW - 0.35, FLOOR + 1.12), (0.22, 0.18, 0.20))
-box('matte_black', (-10.6, HW - 0.52, FLOOR + 1.18), (0.18, 0.01, 0.08))
+box('walnut', (-16.0, HW - 0.35, FLOOR + 0.45), (1.2, 0.30, 0.45))
+box('white_gloss', (-16.0, HW - 0.35, FLOOR + 0.91), (1.25, 0.32, 0.015))
+box('chrome', (-16.4, HW - 0.35, FLOOR + 1.12), (0.22, 0.18, 0.20))
+box('matte_black', (-16.4, HW - 0.52, FLOOR + 1.18), (0.18, 0.01, 0.08))
 TIER[0] = 'detail'
 for k in range(5): cyl('white_gloss', (-10.0 + k * 0.12, HW - 0.35, FLOOR + 0.93), (-10.0 + k * 0.12, HW - 0.35, FLOOR + 1.0), 0.035, 10)
 cyl('led_cool', (-9.3, HW - 0.35, FLOOR + 0.93), (-9.3, HW - 0.35, FLOOR + 1.35), 0.12, 12)
@@ -575,11 +604,11 @@ def cabinet(x, y, side):
             else:           # folded flags
                 for t_ in range(3): box(['red', 'paper', 'poster_a'][t_], (px, y, z + 0.012 + t_ * 0.02), (0.14, 0.10, 0.009))
     TIER[0] = 'core'
-for k, x in enumerate((-8.0, -5.8)):
+for k, x in enumerate((-21.0, -18.8, -16.6)):
     cabinet(x, -HW + 0.35, -1)
-text('ACCESSORI  ·  ACCESSORIES', (-6.9, -HW + 0.06, FLOOR + 2.85), '+y', 0.22, 'gold')
+text('ACCESSORI  ·  ACCESSORIES', (-18.8, -HW + 0.06, FLOOR + 2.85), '+y', 0.22, 'gold')
 # --- the photo wall: framed boat photos on the north wall between the windows, posters near the gate
-for (x0, x1) in ((-15.6, -10.9), (-8.1, -3.4)):
+for (x0, x1) in ((-24.2, -20.6), (-17.4, -11.6), (-8.4, -2.6)):
     for row in range(2):
         for q in range(3):
             fx = x0 + 0.4 + q * (x1 - x0 - 0.8) / 2.5
@@ -587,9 +616,9 @@ for (x0, x1) in ((-15.6, -10.9), (-8.1, -3.4)):
             if fx > x1 - 0.5: continue
             box('gold' if (q + row) % 2 else 'walnut', (fx, HW - 0.03, fz), (0.48, 0.025, 0.36))
             box(['photo_a', 'photo_b', 'photo_c'][(q + 2 * row) % 3], (fx, HW - 0.06, fz), (0.40, 0.004, 0.28))
-for (x, m, t1, t2) in ((19.0, 'poster_a', 'NUOVA ALBATRO 28 RACE', 'THE FASTEST IN THE LAGOON'), (11.0, 'poster_b', 'BARCHINO VENEZIANO', 'IL RAZZO DELLA LAGUNA')):
+for (x, m, t1, t2) in ((21.5, 'poster_a', 'NUOVA ALBATRO 28 RACE', 'THE FASTEST IN THE LAGOON'), (12.5, 'poster_b', 'BARCHINO VENEZIANO', 'IL RAZZO DELLA LAGUNA'), (3.5, 'poster_a', 'SALONE NAUTICO', 'VENEZIA · ARSENALE')):
     for s in (1, -1):
-        if s < 0 and x == 11.0: continue
+        if s < 0 and x != 21.5: continue
         yy = s * (HW - 0.04)
         box('black_steel', (x, yy, FLOOR + 3.9), (1.25, 0.02, 1.7))
         box(m, (x, yy - s * 0.025, FLOOR + 3.9), (1.15, 0.004, 1.6))
@@ -602,14 +631,14 @@ box('exit_green', (HL - 0.10, GATE_W / 2 + 1.0, FLOOR + 3.2), (0.02, 0.35, 0.12)
 text('USCITA · EXIT', (HL - 0.13, GATE_W / 2 + 1.0, FLOOR + 3.2), '-x', 0.10, 'matte_black')
 text('SALOTTO  ·  LOUNGE', (LX, HW - 0.04, FLOOR + 2.9), '-y', 0.2, 'gold')
 # --- lighting fixtures: track rails with spot heads, pendants over the lounge and reception, sconces, basin LEDs
-for s in (1, -1):
-    yt = s * 8.6
+for yt in (14.2, 5.2, -5.2, -14.2):
+    s = 1 if yt > 0 else -1
     box('black_steel', (0, yt, EAVE - 0.6), (HL - 1, 0.04, 0.03))
-    for k in range(11):
+    for k in range(int(2 * HL / 4.0)):
         x = -HL + 2.0 + k * 4.0
         cyl('black_steel', (x, yt, EAVE - 0.6), (x, yt, EAVE - 0.45), 0.012, 4)
-    for k in range(20):
-        x = -HL + 2.0 + k * 2.1
+    for k in range(int((2 * HL - 3) / 2.6)):
+        x = -HL + 2.0 + k * 2.6
         cyl('black_steel', (x, yt, EAVE - 0.63), (x + 0.1, yt - s * 0.12, EAVE - 0.85), 0.05, 10, r1=0.07)
         disc('lamp_warm', (x + 0.1 + 0.05, yt - s * 0.17), 0.06, EAVE - 0.88, segs=10, rings=1)
 for (px, py) in ((LX - 1.0, LY), (LX + 1.0, LY), (RX + 1.0, RY + 1.0), (RX + 1.8, RY - 0.2), (HX, 0.0)):
@@ -643,21 +672,46 @@ def plant(x, y, big=1.0):
         poly('green_leaf' if k % 2 else 'green_leaf2', [tuple(c), tuple(mid + sideways), tuple(tip), tuple(mid - sideways)])
         poly('green_leaf' if k % 2 else 'green_leaf2', [tuple(c), tuple(mid - sideways), tuple(tip), tuple(mid + sideways)])
     TIER[0] = 'core'
-for (x, y, b) in ((-20.8, -12.0, 1.3), (-20.8, 12.0, 1.0), (-15.0, -12.0, 1.1), (20.8, 12.2, 1.3), (20.8, -12.2, 1.3), (-4.6, 12.2, 1.0),
-                  (-4.6, -12.2, 1.0), (-11.0, -12.0, 0.9), (-15.2, 12.2, 0.9), (3.5, 12.3, 0.8), (11.5, -12.3, 0.8)):
+for (x, y, b) in ((-35.0, -18.2, 1.3), (-27.4, -18.2, 1.1), (35.0, 18.2, 1.3), (35.0, -18.2, 1.3), (-9.0, 18.3, 1.0),
+                  (-9.0, -18.3, 1.0), (-13.8, -18.2, 0.9), (4.0, 18.3, 0.8), (16.0, -18.3, 0.8), (30.0, 18.3, 1.1), (30.0, -18.3, 1.1),
+                  (-0.5, 18.3, 1.1), (-24.5, 16.5, 1.2), (-9.5, 9.9, 0.8), (-9.5, -9.9, 0.8)):
     plant(x, y, b)
-# --- clutter that makes it lived in: fenders, coiled lines, a lifebuoy on the wall, cones, a mop bucket, bins, an extinguisher
+# --- clutter that makes it lived in: fenders, coiled lines, lifebuoys on the wall, cones, a mop bucket, bins, an extinguisher
 TIER[0] = 'detail'
-for k in range(5): cyl('blue_paint', (20.2 - k * 0.32, 11.8, FLOOR + 0.14), (20.2 - k * 0.32, 11.8, FLOOR + 0.74), 0.12, 12)
-for k in range(3): torus('rope', (19.6, -11.8, FLOOR + 0.04 + 0.03 * k), 0.3 - 0.04 * k, 0.02, segs=(20, 6))
-torus('orange', (HL - 0.12, 8.2, FLOOR + 2.0), 0.32, 0.07, axis='x', segs=(20, 8))
-cyl('red', (HL - 0.25, -8.0, FLOOR), (HL - 0.25, -8.0, FLOOR + 0.55), 0.08, 12); box('matte_black', (HL - 0.25, -8.0, FLOOR + 0.62), (0.04, 0.04, 0.06))
-for k in range(2): cyl('orange', (HL - 1.0 - k * 0.6, 7.6, FLOOR), (HL - 1.0 - k * 0.6, 7.6, FLOOR + 0.45), 0.16, 10, r1=0.02)
-box('yellow', (-14.0, -11.9, FLOOR + 0.2), (0.25, 0.2, 0.2)); cyl('steel', (-14.0, -11.9, FLOOR + 0.4), (-14.2, -11.9, FLOOR + 1.3), 0.015, 6)
-for (x, y) in ((-4.8, 11.8), (-4.8, -11.8), (19.6, 6.8)): cyl('black_steel', (x, y, FLOOR), (x, y, FLOOR + 0.6), 0.18, 12)
-box('walnut', (-2.0, -12.4, FLOOR + 0.6), (0.4, 0.15, 0.6))          # brochure rack
-for k in range(6): box(['poster_a', 'poster_b', 'photo_c'][k % 3], (-2.0, -12.25, FLOOR + 0.4 + (k // 2) * 0.35), (0.1, 0.01, 0.14))
+for k in range(5): cyl('blue_paint', (34.0 - k * 0.32, 17.6, FLOOR + 0.14), (34.0 - k * 0.32, 17.6, FLOOR + 0.74), 0.12, 12)
+for k in range(3): torus('rope', (33.4, -17.6, FLOOR + 0.04 + 0.03 * k), 0.3 - 0.04 * k, 0.02, segs=(20, 6))
+for yy in (11.0, -11.0): torus('orange', (HL - 0.12, yy, FLOOR + 2.0), 0.32, 0.07, axis='x', segs=(20, 8))
+cyl('red', (HL - 0.25, -12.5, FLOOR), (HL - 0.25, -12.5, FLOOR + 0.55), 0.08, 12); box('matte_black', (HL - 0.25, -12.5, FLOOR + 0.62), (0.04, 0.04, 0.06))
+cyl('red', (-HL + 0.25, -4.0, FLOOR), (-HL + 0.25, -4.0, FLOOR + 0.55), 0.08, 12)
+for k in range(2): cyl('orange', (HL - 1.0 - k * 0.6, 12.6, FLOOR), (HL - 1.0 - k * 0.6, 12.6, FLOOR + 0.45), 0.16, 10, r1=0.02)
+box('yellow', (-24.0, -18.0, FLOOR + 0.2), (0.25, 0.2, 0.2)); cyl('steel', (-24.0, -18.0, FLOOR + 0.4), (-24.2, -18.0, FLOOR + 1.3), 0.015, 6)
+for (x, y) in ((-9.0, 17.4), (-9.0, -17.4), (33.5, 10.5)): cyl('black_steel', (x, y, FLOOR), (x, y, FLOOR + 0.6), 0.18, 12)
+box('walnut', (-6.0, -18.4, FLOOR + 0.6), (0.4, 0.15, 0.6))          # brochure rack
+for k in range(6): box(['poster_a', 'poster_b', 'photo_c'][k % 3], (-6.0, -18.25, FLOOR + 0.4 + (k // 2) * 0.35), (0.1, 0.01, 0.14))
 TIER[0] = 'core'
+# --- over the basin: a long banner hung from two trusses, and strings of flags (Italian and St Mark's) along the hall
+box('navy', (8.0, 0.0, EAVE - 1.6), (6.0, 0.03, 0.7))
+text('SALONE NAUTICO  ·  MARINA DI SANT\'ELENA', (8.0, -0.04, EAVE - 1.55), '-y', 0.38, 'sign_glow')
+text('SALONE NAUTICO  ·  MARINA DI SANT\'ELENA', (8.0, 0.04, EAVE - 1.55), '+y', 0.38, 'sign_glow')
+for e in (-5.8, 5.8): cyl('steel', (8.0 + e, 0, EAVE - 0.9), (8.0 + e, 0, EAVE - 0.3), 0.006, 4)
+TIER[0] = 'detail'
+for yy in (-9.6, 9.6):
+    for k in range(int(2 * HL / 0.9) - 2):
+        x = -HL + 1.5 + k * 0.9
+        zf = EAVE - 0.9 - 0.5 * math.sin(math.pi * ((x + HL) % 8.0) / 8.0)
+        col = ['green_leaf2', 'paper', 'red', 'yellow'][k % 4]
+        poly(col, [(x, yy, zf), (x + 0.4, yy, zf), (x + 0.2, yy, zf - 0.45)])
+        poly(col, [(x + 0.4, yy, zf), (x, yy, zf), (x + 0.2, yy, zf - 0.45)])
+TIER[0] = 'core'
+# the clock over the brand wall
+for k in range(40):
+    a0 = 2 * math.pi * k / 40; a1 = 2 * math.pi * (k + 1) / 40
+    cy_, cz_ = RY + 0.8, FLOOR + 5.0
+    poly('white_gloss', [(-HL + 0.09, cy_, cz_), (-HL + 0.09, cy_ + 0.55 * math.cos(a0), cz_ + 0.55 * math.sin(a0)), (-HL + 0.09, cy_ + 0.55 * math.cos(a1), cz_ + 0.55 * math.sin(a1))][::-1])
+    poly('gold', [(-HL + 0.08, cy_ + 0.55 * math.cos(a0), cz_ + 0.55 * math.sin(a0)), (-HL + 0.08, cy_ + 0.62 * math.cos(a0), cz_ + 0.62 * math.sin(a0)),
+                  (-HL + 0.08, cy_ + 0.62 * math.cos(a1), cz_ + 0.62 * math.sin(a1)), (-HL + 0.08, cy_ + 0.55 * math.cos(a1), cz_ + 0.55 * math.sin(a1))][::-1])
+box('matte_black', (-HL + 0.11, RY + 0.8, FLOOR + 5.15), (0.01, 0.02, 0.17))
+box('matte_black', (-HL + 0.11, RY + 0.95, FLOOR + 5.0), (0.01, 0.15, 0.015))
 
 # ================================================================== objects, bake, export
 COLL = bpy.data.collections.new('interior'); sc.collection.children.link(COLL)
@@ -716,7 +770,7 @@ def place(mesh, x, y, z, h, s=1.0):
 for (b, x, y, z, h, kind) in DISP: place(b, x, y, z, h)
 place(*MODEL_CASE[:5], s=MODEL_CASE[5])
 # hanging model boats from the trusses (1:5), on wires
-HANG = [('shadow19', 6.0, 4.4, EAVE - 1.8, 0.4), ('barchino', -2.0, -4.6, EAVE - 1.6, -0.3), ('topa', 14.0, -4.2, EAVE - 2.0, 0.2)]
+HANG = [('shadow19', -4.0, 4.6, EAVE - 2.0, 0.4), ('barchino', 20.0, -4.6, EAVE - 1.9, -0.3), ('topa', 28.0, 4.2, EAVE - 2.2, 0.2), ('montauk170', -13.0, 0.0, EAVE - 2.1, 1.2), ('adriatic195', 2.0, 10.0, EAVE - 2.0, -0.6)]
 for (b, x, y, z, h) in HANG:
     place(b, x, y, z, h, s=0.2)
     TIER[0] = 'detail'
@@ -739,8 +793,9 @@ def add_light(kind, loc, energy, size=0.5, color=(1, 0.88, 0.7), aim=None, spot=
     o = bpy.data.objects.new('l', L_); sc.collection.objects.link(o); o.location = loc
     if aim is not None: o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
     return o
-for k in range(6):
-    add_light('AREA', (-HL + 4 + k * 8.0, 0, EAVE - 1.0), 900, size=4.0, color=(1.0, 0.86, 0.68), aim=(-HL + 4 + k * 8.0, 0, 0))
+for k in range(int(2 * HL / 8.0)):
+    for yy in (-12.0, 0.0, 12.0):
+        add_light('AREA', (-HL + 4 + k * 8.0, yy, EAVE - 1.0), 800, size=4.0, color=(1.0, 0.86, 0.68), aim=(-HL + 4 + k * 8.0, yy, 0))
 for (b, x, y, z, h, kind) in DISP:
     add_light('SPOT', (x, y * 0.85, EAVE - 0.9), 2600 if kind != 'stage' else 0, size=0.3, color=(1.0, 0.92, 0.80), aim=(x, y, z), spot=38)
 for an in (0.0, 2.1, 4.2):
@@ -857,8 +912,14 @@ open(os.path.join(OUT, 'shafts.mesh'), 'wb').write(zlib.compress(struct.pack('>i
 # layout: where each boat stands (and the model case, the hanging models and the engines)
 with open(os.path.join(OUT, 'layout.txt'), 'w') as f:
     f.write('# kind mesh x y z headingRad scale\n')
-    f.write('dock - %.3f %.3f 0 %.4f 1\n' % DOCK)
-    f.write('gate - %.3f 0 0 %.4f 1\n' % (HL + 6.0, math.pi))
+    # the hall (camera bounds, the height of the spots), the basin, your berth and the paths in and out of it
+    f.write('hall - %.2f %.2f %.2f 0 1\n' % (HL, HW, EAVE))
+    f.write('basin - %.2f %.2f %.2f 0 1\n' % (BX0, HL, BHW))
+    f.write('berth - %.3f %.3f 0 %.4f 1\n' % BERTH)
+    P_IN = [(HL + 9, 0), (HL - 4, 0), (30.5, -2.4), (27.5, -5.6), (BERTH[0], BERTH[1])]
+    P_OUT = [(BERTH[0], BERTH[1]), (19.0, -5.6), (16.4, -3.4), (16.0, 0.0), (17.6, 3.0), (21.0, 3.6), (27.0, 2.0), (HL - 2, 0.0), (HL + 9, 0.0)]
+    f.write('path_in - ' + ' '.join('%.2f %.2f' % p for p in P_IN) + '\n')
+    f.write('path_out - ' + ' '.join('%.2f %.2f' % p for p in P_OUT) + '\n')
     for (b, x, y, z, h, kind) in DISP: f.write('%s %s %.3f %.3f %.3f %.4f 1\n' % (kind, b, x, y, z, h))
     f.write('case %s %.3f %.3f %.3f %.4f %.3f\n' % MODEL_CASE)
     for (b, x, y, z, h) in HANG: f.write('hang %s %.3f %.3f %.3f %.4f 0.2\n' % (b, x, y, z, h))
@@ -877,7 +938,7 @@ if '--norender' not in sys.argv:
     p.inputs['Base Color'].default_value = (0.01, 0.03, 0.035, 1); p.inputs['Roughness'].default_value = 0.03
     me = bpy.data.meshes.new('water'); me.from_pydata([(BX0, -BHW, 0), (HL + 60, -BHW * 6, 0), (HL + 60, BHW * 6, 0), (BX0, BHW, 0)], [], [(0, 1, 2, 3)])
     me.materials.append(wm); wo = bpy.data.objects.new('water', me); sc.collection.objects.link(wo)
-    views = [('gate', (HL - 2.0, 0.0, FLOOR + 3.0), (-12, 0, FLOOR + 1.0), 20),
+    views = [('gate', (HL - 2.0, 0.0, FLOOR + 4.0), (-12, 0, FLOOR + 1.0), 18),
              ('hero', (-4.5, -6.5, FLOOR + 2.4), (-12.5, 0, STAGE + 1.0), 24),
              ('reception', (-9.0, -3.0, FLOOR + 2.0), (-20, -8.0, FLOOR + 1.5), 22),
              ('lounge', (-6.0, 4.0, FLOOR + 2.2), (-17.5, 10.0, FLOOR + 1.5), 22),
