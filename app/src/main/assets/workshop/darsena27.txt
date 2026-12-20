@@ -1,0 +1,12 @@
+name Darsena 27
+lift towers
+door_x -9.000
+door_hw 2.600
+door_h 5.000
+berth 0.000 0.000
+floor 0.950
+sling_x -2.100 1.300
+crane_z 6.800
+basin_hw 2.600
+basin_x1 5.800
+cam -5.500 -5.000 3.400

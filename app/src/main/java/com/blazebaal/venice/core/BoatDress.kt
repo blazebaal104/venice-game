@@ -90,13 +90,28 @@ object BoatDress {
                     if (v > 0f) { half[xi * nz + zi] = v; break }
                 }
             }
-            // the sheer: the highest z whose half-width is within 85 % of the station's widest
-            for (xi in 0 until nx) {
-                var w = 0f; for (zi in 0 until nz) w = max(w, half[xi * nz + zi])
-                var s = z0
-                for (zi in 0 until nz) if (half[xi * nz + zi] > 0.85f * w) s = z0 + (z1 - z0) * zi / (nz - 1)
-                sheer[xi] = min(s, z0 + (z1 - z0) * 0.75f)
+            // the sheer: where the topsides are widest (outward-facing hull skin only: rails, seats and windscreens
+            // inboard of it don't count), the highest such height of the station
+            val side = FloatArray(nx * nz)
+            i = 0
+            while (i + 12 <= data.size) {
+                val y = data[i + 1]; val ny = data[i + 4]
+                if (abs(ny) > 0.55f && ny * y > 0f) {
+                    val xi = ((data[i] - x0) / (x1 - x0) * (nx - 1)).roundToInt().coerceIn(0, nx - 1)
+                    val zi = ((data[i + 2] - z0) / (z1 - z0) * (nz - 1)).roundToInt()
+                    if (zi in 0 until nz && abs(y) > side[xi * nz + zi]) side[xi * nz + zi] = abs(y)
+                }
+                i += 12
             }
+            for (xi in 0 until nx) {
+                var w = 0f; for (zi in 0 until nz) w = max(w, side[xi * nz + zi])
+                var s = -1f
+                if (w > 0f) for (zi in 0 until nz) if (side[xi * nz + zi] > 0.97f * w) s = z0 + (z1 - z0) * zi / (nz - 1)
+                sheer[xi] = if (s < 0f) z0 + (z1 - z0) * 0.45f else min(s, z0 + (z1 - z0) * 0.7f)
+            }
+            // smooth along the boat (a station with a cleat or a fender bracket must not spike)
+            val tmp = sheer.copyOf()
+            for (xi in 0 until nx) { var a2 = 0f; var n2 = 0; for (d in -2..2) { val j = xi + d; if (j in 0 until nx) { a2 += tmp[j]; n2++ } }; sheer[xi] = a2 / n2 }
             transomZ = sheerAt(x0 + 0.02f * (x1 - x0))
         }
         val length get() = x1 - x0
@@ -199,13 +214,13 @@ object BoatDress {
             if (hasDecals) {
                 // the racing number on both bows
                 if (mods.number >= 0) {
-                    val v = rowV(ROW_NUMBER); val cx = xb - 0.26f * L; val hw = 0.34f * m
+                    val v = rowV(ROW_NUMBER); val cx = xb - 0.3f * L; val hw = 0.34f * m
                     sideStrip(o, s, side, cx - hw, cx + hw, { s.sheerAt(it) - 0.48f * m }, { s.sheerAt(it) - 0.12f * m }, 0.008f * m, 250f, sc, 0f, 0.25f, v[0], v[1], steps = 8, rows = 4)
                 }
                 // the graphic along the topsides
                 if (mods.inGroup("decal") != null) {
                     val v = rowV(ROW_GRAPHIC)
-                    sideStrip(o, s, side, xs + 0.25f * L, xb - 0.06f * L, { max(0.04f * m, s.sheerAt(it) - 0.55f * m) }, { s.sheerAt(it) - 0.05f * m }, 0.007f * m, 250f, sc, 0f, 1f, v[0], v[1], steps = 20, rows = 3)
+                    sideStrip(o, s, side, xs + 0.25f * L, xb - 0.14f * L, { max(0.04f * m, s.sheerAt(it) - 0.55f * m) }, { s.sheerAt(it) - 0.05f * m }, 0.007f * m, 250f, sc, 0f, 1f, v[0], v[1], steps = 20, rows = 3)
                 }
             }
         }

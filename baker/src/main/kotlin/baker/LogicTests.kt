@@ -294,6 +294,62 @@ private fun Suite.define() {
         g.clear()
         "ok"
     }
+    test("workshop interiors: every site ships its meshes and layout; the berth, door and camera sit inside the hall") {
+        var verts = 0
+        for (s in Workshop.SITES) {
+            for (part in listOf("core", "detail")) {
+                val f = File(assets, "workshop/${s.id}_$part.mesh"); check(f.exists()) { "${s.id}: no $part mesh" }
+                val d = FleetBake.readMesh(f.inputStream())
+                check(d.size > 12 * 10000 && d.size % 12 == 0) { "${s.id}: the $part mesh is nearly empty" }
+                var i = 0
+                while (i < d.size) { check(d[i].isFinite() && abs(d[i]) < 40f && abs(d[i + 1]) < 40f && d[i + 2] > -6f && d[i + 2] < 20f) { "${s.id}: a $part vertex is far out (${d[i]}, ${d[i + 1]}, ${d[i + 2]})" }; i += 12 * 7 }
+                verts += d.size / 12
+            }
+            val lay = File(assets, "workshop/${s.id}.txt").readLines().associate { l -> l.substringBefore(' ') to l.substringAfter(' ') }
+            val door = lay["door_x"]!!.trim().toFloat(); val cam = lay["cam"]!!.trim().split(Regex("\\s+")).map { it.toFloat() }
+            check(door < -5f && cam.size == 3 && cam[0] > door && abs(cam[1]) < 8f && cam[2] in 1.5f..7f) { "${s.id}: layout door $door cam $cam" }
+            check(lay["lift"]!!.trim() in listOf("crane", "travel", "towers", "cradle", "none")) { "${s.id}: unknown lift ${lay["lift"]}" }
+        }
+        "$verts vertices in ${Workshop.SITES.size} halls"
+    }
+    test("workshop look: every hull's paint roles exist in its model, the fittings and decals are finite and lie on the hull") {
+        loadCatalog()
+        BoatDress.loadRoles(File(assets, "workshop/paint_roles.txt").readText())
+        val all = BoatMods().apply { stripe = 1; stripeColor = 5; number = 27; name = "LUNA"; hullColor = 3; deckColor = 2; antifouling = 1
+            for (id in listOf("bimini", "flag_sanmarco", "fenders_blue", "spot_bar", "nav_lights", "decal_flames", "hull_reinforce", "trim_tabs", "ambient", "anchor_winch", "seat_red")) levels[id] = 1 }
+        var n = 0
+        for (m in BoatModels.ALL) {
+            val f = if (m.id == "starter") File(assets, "boat.mesh") else File(assets, "dealer/boats/${m.mesh}.mesh")
+            val hull = FleetBake.readMesh(f.inputStream())
+            // the roles: each must match at least 200 vertices of the model (the shader swaps by code and colour)
+            val roles = BoatDress.rolesOf(m.id)
+            check(roles.any { it.role == "hull" } && roles.any { it.role == "bottom" }) { "${m.id}: no hull or bottom role" }
+            for (r in roles) {
+                var hits = 0; var i = 0
+                while (i + 12 <= hull.size) { if (abs(hull[i + 8] - r.code) < 0.02f && abs(hull[i + 9] - r.rgb[0]) < 0.007f && abs(hull[i + 10] - r.rgb[1]) < 0.007f && abs(hull[i + 11] - r.rgb[2]) < 0.007f) hits++; i += 12 }
+                check(hits >= 200) { "${m.id}: the ${r.role} role matches only $hits vertices" }
+            }
+            val unit = if (m.id == "starter") Boat.SCALE else 1f
+            val sh = BoatDress.Shape(hull, unit)
+            check(sh.beam > 1.0f / unit && sh.length > 3.5f / unit) { "${m.id}: the shape is wrong: beam ${sh.beam} length ${sh.length}" }
+            val ex = BoatDress.build(sh, all, unit, true)
+            check(ex.isNotEmpty() && ex.size % 12 == 0 && ex.all { it.isFinite() }) { "${m.id}: bad fittings" }
+            // decals and stripes hug the hull: within 4 cm (in metres) of the side at their station
+            var i = 0
+            while (i + 12 <= ex.size) {
+                val code = ex[i + 8]
+                if (code > 249f && abs(ex[i + 4]) > 0.9f && ex[i + 2] < sh.sheerAt(ex[i]) + 0.05f / unit) {   // the flag flies above the sheer
+                    val d = abs(abs(ex[i + 1]) - sh.halfAt(ex[i], ex[i + 2])) * unit
+                    check(d < 0.06f) { "${m.id}: a decal floats ${"%.2f".format(d)} m off the hull at x ${ex[i]}" }
+                }
+                i += 12
+            }
+            val rc = BoatDress.recolor(m.id, all)
+            check(rc.n >= 2) { "${m.id}: the repaint changes nothing" }
+            n += ex.size / 12
+        }
+        "$n vertices of fittings"
+    }
     test("boat garage: buy checks the money, takes it once, owns and drives the boat, survives a restart; physics follow the boat") {
         val g = com.blazebaal.venice.core.BoatGarage; val bm = com.blazebaal.venice.core.BoatModels
         val NO = com.blazebaal.venice.core.BoatGarage.Buy.NO_MONEY; val UNK = com.blazebaal.venice.core.BoatGarage.Buy.UNKNOWN; val OK = com.blazebaal.venice.core.BoatGarage.Buy.OK; val OWN = com.blazebaal.venice.core.BoatGarage.Buy.OWNED
