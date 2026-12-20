@@ -4,7 +4,7 @@
 //     took against the frame budget. The scheduler then runs it on the cores and clocks that just make the budget,
 //     instead of boosting the big cores to their top frequency every frame (most of the heat).
 //  2. A thermal governor: every 2 s it reads the thermal headroom (Android 11+, 0 = cold, 1 = the point where the
-//     system starts throttling) and lowers the frame rate cap a step at a time BEFORE that point: 120 -> 90 -> 60 -> 45,
+//     system starts throttling) and lowers the frame rate cap a step at a time once it is there: 120 -> 90 -> 60 -> 45,
 //     and back up only when the phone has cooled down (with a margin, so it doesn't seesaw). Without a headroom value
 //     (some phones), the thermal status does the same job, later.
 // fps(): the frame rate to hold right now (the setting, or less while the phone is hot).
@@ -99,19 +99,22 @@ object Thermal {
         lastPoll = now
         if (Build.VERSION.SDK_INT >= 30) try { headroom = pm?.getThermalHeadroom(10) ?: Float.NaN } catch (_: Throwable) { }
         // what the heat says the step should be
+        // Only once the system really throttles. Samsung reports "moderate" ("no impact yet", per Android) for a phone
+        // that is merely warm - an S26 at ~39 C - and that used to mean a 60 cap a few minutes into every session with
+        // 120 set. Now the setting holds until the system says severe (it is throttling): then 90, 60, 45 as it gets worse.
         val want = if (!headroom.isNaN() && headroom > 0f) when {
-            headroom >= 0.88f -> 3
-            headroom >= 0.75f -> 2
-            headroom >= 0.6f -> 1
+            headroom >= 1.15f -> 3
+            headroom >= 1.05f -> 2
+            headroom >= 0.95f -> 1
             else -> 0
         } else when {
-            status >= PowerManager.THERMAL_STATUS_SEVERE -> 3
-            status >= PowerManager.THERMAL_STATUS_MODERATE -> 2
-            status >= PowerManager.THERMAL_STATUS_LIGHT -> 1
+            status >= PowerManager.THERMAL_STATUS_EMERGENCY -> 3
+            status >= PowerManager.THERMAL_STATUS_CRITICAL -> 2
+            status >= PowerManager.THERMAL_STATUS_SEVERE -> 1
             else -> 0
         }
         // down at once when hotter; up one step at a time, only after 20 s well below the threshold
-        val cool = if (!headroom.isNaN() && headroom > 0f) headroom < when (step) { 1 -> 0.5f; 2 -> 0.65f; 3 -> 0.78f; else -> 0f } else want < step
+        val cool = if (!headroom.isNaN() && headroom > 0f) headroom < when (step) { 1 -> 0.85f; 2 -> 0.95f; 3 -> 1.05f; else -> 0f } else want < step
         if (want > step) { step = want; stepSince = now }
         else if (step > 0 && cool && now - stepSince > 20_000_000_000L) { step--; stepSince = now }
     }
