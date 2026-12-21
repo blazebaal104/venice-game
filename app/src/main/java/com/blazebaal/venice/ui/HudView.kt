@@ -957,13 +957,10 @@ class HudView(ctx: Context) : View(ctx) {
         // value between the buttons + a small bar: green band = best top speed, red = porpoising
         val mid = (up.y + dn.y) / 2
         val tp = Controls.trimPct
-        // what fits between the buttons: the label, the value and the bar; the label goes first when it is tight
-        val room = dn.y - up.y - 40 * s
-        val roomy = room >= 50 * s
-        val vy = if (roomy) mid + 8 * s else mid + 4 * s
-        if (roomy) ink.label("TRIM", e.x, mid - 12 * s, 8.5f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.12f)
-        ink.label("$tp", e.x, vy, if (room >= 30 * s) 17f else 13f, if (tp >= 85) Theme.RED else if (tp >= 60) Theme.YELLOW else Theme.TEXT, Paint.Align.CENTER, Theme.black)
-        val bar = RectF(e.x - 17 * s, vy + 7 * s, e.x + 17 * s, vy + 11 * s)
+        // the label, the value and the bar, as they always were (the player wants them so, even where it's tight)
+        ink.label("TRIM", e.x, mid - 12 * s, 8.5f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.12f)
+        ink.label("$tp", e.x, mid + 8 * s, 17f, if (tp >= 85) Theme.RED else if (tp >= 60) Theme.YELLOW else Theme.TEXT, Paint.Align.CENTER, Theme.black)
+        val bar = RectF(e.x - 17 * s, mid + 15 * s, e.x + 17 * s, mid + 19 * s)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(bar, 2 * s, 2 * s, ink.fill)
         // green = top speed (40-60), yellow = the tall column of water (60-80), red = porpoising (85-100)
         ink.fill.color = Color.argb(150, 46, 196, 112); c.drawRect(bar.left + bar.width() * 0.40f, bar.top, bar.left + bar.width() * 0.60f, bar.bottom, ink.fill)
