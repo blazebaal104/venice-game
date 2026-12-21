@@ -86,7 +86,9 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
                 } else {
                     val dt = max(8L, e.eventTime - lastT) / 1000f
                     val w = ((e.x - lastX) / dp * 0.009f / dt).coerceIn(-6f, 6f)
-                    Controls.dealerSpin = Controls.dealerSpin * 0.5f + w * 0.5f
+                    // the fling keeps turning the way the finger turned the boat (the sign was the other way round: let go and it
+                    // sprang back like a spring)
+                    Controls.dealerSpin = Controls.dealerSpin * 0.5f - w * 0.5f
                     Controls.dealerYaw -= (e.x - lastX) / dp * 0.009f
                     Controls.dealerPitch = (Controls.dealerPitch + (e.y - lastY) / dp * 0.005f).coerceIn(0.02f, 1.15f)
                 }

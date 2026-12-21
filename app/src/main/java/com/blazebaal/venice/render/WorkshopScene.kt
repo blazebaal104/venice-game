@@ -95,7 +95,9 @@ class WorkshopScene(private val ctx: Context) {
         }
         Workshop.inDoorX = l.layout.f("door_x", -10f); Workshop.inBerthX = l.layout.v("berth")?.get(0) ?: 0f
         Workshop.boatLen = l.hull?.length ?: BoatModels.STARTER.lengthM
-        Workshop.liftH = if (l.layout.lift == "cradle") 1.25f else 1.6f
+        // high enough to see the bottom from a natural angle (the antifouling), under the crane with room for the rig
+        val craneZ = l.layout.f("crane_z", 6.8f)
+        Workshop.liftH = if (l.layout.lift == "cradle") 1.4f else (craneZ - 4.0f).coerceIn(2.0f, 3.0f)
         return true
     }
     private fun releaseMeshes() {
@@ -405,15 +407,9 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         val fz = lay?.f("floor", 0.95f) ?: 0.95f
         when (ph) {
             Workshop.Phase.ARRIVING -> {
-                // outside the hall's door, 2 m over the water, watching the boat come; then in through the door's middle
-                // behind it and round to the corner as it settles into the slings
+                // already in the hall: from the corner by the door, watching the boat come in through it and settle
                 val dx0 = Workshop.inDoorX
-                val sIn = ((bx - (dx0 - 9f)) / (Workshop.inBerthX - (dx0 - 9f))).coerceIn(0f, 1f)
-                val wpX = floatArrayOf(dx0 - 13f, dx0 - 4f, dx0 + 1.6f, -6.0f)
-                val wpY = floatArrayOf(-3.6f, -1.0f, -1.3f, -5.4f)
-                val wpZ = floatArrayOf(2.0f, 2.3f, 2.6f, fz + 2.5f)
-                val fs = sIn * 3f; val i = min(2, fs.toInt()); val f = fs - i; val e = f * f * (3f - 2f * f)
-                val cx = wpX[i] + (wpX[i + 1] - wpX[i]) * e; val cy = wpY[i] + (wpY[i + 1] - wpY[i]) * e; val cz = wpZ[i] + (wpZ[i + 1] - wpZ[i]) * e
+                val cx = dx0 + 3.2f + 0.8f * (Workshop.t / 6f).coerceIn(0f, 1f); val cy = -5.4f; val cz = fz + 2.6f
                 if (Workshop.t < 0.05f) { camX = cx; camY = cy; camZ = cz; tgtX = bx; tgtY = p[1]; tgtZ = 1.0f }
                 val k2 = 1f - exp(-dt * 2.2f)
                 camX += (cx - camX) * k2; camY += (cy - camY) * k2; camZ += (cz - camZ) * k2
@@ -433,6 +429,8 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         proj[8] += shift; proj[9] += shiftY
         Mat4.mul(proj, view, vp)
         showLights(dt, bx, bz, len, fz)
+        stepDt = dt.coerceIn(1f / 240f, 1f / 30f)
+        if (ph == Workshop.Phase.ARRIVING && Workshop.t < 0.05f) { chain[0].reset(); chain[1].reset() }
         rig(bx, 0f, bz, len, if (simple) 6 else if (quality <= 1) 8 else 12)
         // light: no mirrored pass (the hall is a menu backdrop; it must not heat the phone)
         val hiTier = false
@@ -511,7 +509,7 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
             "bow" -> { val m = x1 - 0.06f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m); out.yaw = 0.55f; out.pitch = 0.28f; out.r = d }
             "deck", "cabin" -> { val m = x0 + 0.5f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m) + 0.1f; out.yaw = -1.0f; out.pitch = 0.85f; out.r = d + len * 0.25f }
             "paint", "hull" -> { val m = x0 + 0.5f * L; val z = (sheer(m) + keel) / 2f; out.tx = hx(m); out.ty = -half(m, z); out.tz = z; out.yaw = -halfPi - 0.25f; out.pitch = 0.1f; out.r = d + len * 0.18f }
-            "bottom" -> { val m = x0 + 0.5f * L; out.tx = hx(m); out.ty = -half(m, keel + 0.15f) * 0.6f; out.tz = keel + 0.1f; out.yaw = -halfPi - 0.2f; out.pitch = -0.42f; out.r = d }
+            "bottom" -> { val m = x0 + 0.5f * L; out.tx = hx(m); out.ty = -half(m, keel + 0.15f) * 0.5f; out.tz = keel + 0.15f; out.yaw = -halfPi - 0.35f; out.pitch = -0.16f; out.r = d + len * 0.22f }
             "number" -> { val m = x1 - 0.3f * L; val z = sheer(m) - 0.3f; out.tx = hx(m); out.ty = -half(m, z); out.tz = z; out.yaw = -halfPi + 0.15f; out.pitch = 0.08f; out.r = d }
             "name" -> { val m = x0 + 0.07f * L + 0.4f / sc; val z = sheer(m) - 0.2f; out.tx = hx(m); out.ty = -half(m, z); out.tz = z; out.yaw = -halfPi - 0.15f; out.pitch = 0.08f; out.r = d }
             else -> { val m = x0 + 0.5f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m) - 0.2f; out.yaw = -0.9f; out.pitch = 0.3f; out.r = len * 0.5f + 4.2f }
@@ -785,7 +783,9 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
         val sh = look.hullShape ?: return false
         val h = hull
         val sc = if (h != null) 1f else Boat.SCALE; val centre = h?.centre ?: Boat.MESH_CX
-        val mx = ((wx - bx) / sc + centre).coerceIn(sh.x0 + 0.05f * sh.length, sh.x1 - 0.05f * sh.length)
+        val mx0 = (wx - bx) / sc + centre
+        if (mx0 < sh.x0 + 0.03f * sh.length || mx0 > sh.x1 - 0.03f * sh.length) return false
+        val mx = mx0
         val top = sh.sheerAt(mx)
         var keel = top
         var z = top; val stp = (sh.z1 - sh.z0) / 80f
@@ -811,6 +811,56 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
         hugY[NS - 1] = 0f; hugZ[NS - 1] -= 0.035f
         return true
     }
+    /** A strap as a chain of points (Verlet): pinned at the bar's two ends, gravity, fixed link lengths, and pushed out of
+     *  the hull's section wherever it would go in - so it hangs slack in the water, then as the winch pulls it meets the
+     *  bottom of the hull, slides round it and goes taut by itself, whatever the hull's shape. */
+    private class Chain {
+        val n = 34
+        val py = FloatArray(n); val pz = FloatArray(n); val oy = FloatArray(n); val oz = FloatArray(n)
+        var rest = 0.1f; var sized = false
+        fun size(length: Float, y0: Float, y1: Float, z: Float) {
+            rest = length / (n - 1); sized = true
+            // start hanging: a deep U between the ends (then let it settle)
+            for (i in 0 until n) { val u = i / (n - 1f); py[i] = y0 + (y1 - y0) * u; pz[i] = z - length * 0.5f * sin(u * PI.toFloat()) * 0.62f; oy[i] = py[i]; oz[i] = pz[i] }
+        }
+        fun step(dt: Float, y0: Float, y1: Float, z: Float, hull: WorkshopScene?) {
+            val sub = 4; val h = dt / sub
+            repeat(sub) {
+                for (i in 1 until n - 1) {
+                    val vy = (py[i] - oy[i]) * 0.985f; val vz = (pz[i] - oz[i]) * 0.985f
+                    oy[i] = py[i]; oz[i] = pz[i]
+                    py[i] += vy; pz[i] += vz - 9.8f * h * h
+                }
+                py[0] = y0; pz[0] = z; py[n - 1] = y1; pz[n - 1] = z
+                repeat(10) {
+                    for (i in 0 until n - 1) {
+                        val dy = py[i + 1] - py[i]; val dz = pz[i + 1] - pz[i]; val d = sqrt(dy * dy + dz * dz).coerceAtLeast(1e-5f)
+                        val f = (d - rest) / d * 0.5f
+                        val a = if (i == 0) 0f else 1f; val b = if (i + 1 == n - 1) 0f else 1f
+                        val wa = if (a + b > 0f) a / (a + b) * 2f else 0f; val wb = if (a + b > 0f) b / (a + b) * 2f else 0f
+                        py[i] += dy * f * wa; pz[i] += dz * f * wa; py[i + 1] -= dy * f * wb; pz[i + 1] -= dz * f * wb
+                    }
+                    if (hull != null) for (i in 1 until n - 1) hull.pushOut(py, pz, i)
+                }
+            }
+        }
+        fun reset() { sized = false }
+    }
+    private val chain = arrayOf(Chain(), Chain())
+    private var stepDt = 1f / 60f
+    /** a point of a strap inside the hull's section: out to the nearest of its side or its bottom */
+    private fun pushOut(py: FloatArray, pz: FloatArray, i: Int) {
+        val y = py[i]; val z = pz[i]
+        val zTop = hugZ[0]; val zKeel = hugZ[NS - 1]
+        if (z > zTop || z < zKeel - 0.02f) return
+        // the half width at this height (the section runs from the sheer down to the keel)
+        val f = ((zTop - z) / (zTop - zKeel).coerceAtLeast(1e-3f)) * (NS - 1)
+        val k = f.toInt().coerceIn(0, NS - 2); val t = f - k
+        val half = hugY[k] + (hugY[min(k + 1, NS - 2)] - hugY[k]) * t
+        if (abs(y) >= half) return
+        val outSide = half - abs(y); val outBottom = z - (zKeel - 0.02f)
+        if (outSide < outBottom) py[i] = if (y >= 0f) half else -half else pz[i] = zKeel - 0.02f
+    }
     private fun slings(pr: Program, bx: Float, bz: Float) {
         val lay = layout ?: return
         val box = unitBox ?: return; val rod = unitRod ?: return
@@ -825,40 +875,33 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
             for (x in sx) boxAt(pr, box, bx + x, 0f, bz - 1.15f, 0.11f, bw * 1.1f, 0.9f)
             return
         }
-        // the rig hangs at the berth (the boat drives in under the bar and over the straps)
+        // the rig hangs at the berth (the boat drives in under the bar and over the straps). The bar's height comes from
+        // the winch (Workshop.bar: 0 is where the straps are just taut round the floating boat); the straps are simulated
         val berth = Workshop.inBerthX
-        val lift = bz
-        val barZ = lift + sheerMid + 1.7f
         val reach = bw + 0.5f
+        val barTaut = sheerMid + 1.7f                         // over the water, the boat floating
+        val barZ = barTaut + Workshop.bar
         val stemTop = barZ + 0.55f
-        for (x in sx) {
+        for ((si, x) in sx.withIndex()) {
+            if (si >= 2) break
             val wx = berth + x
-            // the cable from the trolley to the stem, the stem, the spreader bar, its end eyes
             boxAt(pr, rod, wx, 0f, stemTop, 0.012f, 0.012f, max(0.05f, top - stemTop))
             boxAt(pr, steel, wx, 0f, barZ, 0.07f, 0.07f, stemTop - barZ)
             boxAt(pr, steel, wx, 0f, barZ - 0.07f, 0.07f, reach + 0.08f, 0.14f)
             boxAt(pr, steel, wx, 0f, stemTop - 0.05f, 0.12f, 0.12f, 0.16f)
-            // the strap: a U from one end of the bar to the other, slack in the water, then hugging the hull
-            val ok = section(wx, bx, lift)
-            val n = 2 * NS + 1
-            var py = -reach; var pz = barZ - 0.07f
-            for (i in 1 until n) {
-                // i 0 and n-1: the bar ends; 1..NS down one side, the keel, back up the other
-                val sideIdx = if (i <= NS) i - 1 else (2 * NS - 1) - i + 1 - 1
-                val sgn = if (i <= NS) -1f else 1f
-                val t = sideIdx / (NS - 1f)
-                // slack: a deep U hanging from the bar ends into the water
-                val slY = sgn * reach * (1f - 0.55f * t * t)
-                val slZ = (barZ - 0.3f) + ((-1.5f) - (barZ - 0.3f)) * sqrt(t)
-                var y: Float; var z: Float
-                if (i == n - 1) { y = reach; z = barZ - 0.07f }
-                else if (ok) {
-                    val hy = sgn * hugY[sideIdx.coerceIn(0, NS - 1)]; val hz = hugZ[sideIdx.coerceIn(0, NS - 1)]
-                    y = slY + (hy - slY) * tight; z = slZ + (hz - slZ) * tight
-                } else { y = slY; z = slZ }
-                segYZ(pr, strap, wx, py, pz, y, z, 0.16f, 0.028f)
-                py = y; pz = z
+            val ok = section(wx, bx, bz)
+            val c = chain[si]
+            // the strap's length: exactly the taut way round this hull section with the boat floating (from one bar end
+            // down to the sheer, round the hull to the keel and back up) - set once per visit
+            if (!c.sized) {
+                if (!section(wx, Workshop.inBerthX, 0f)) continue
+                var len = kotlin.math.hypot(reach - hugY[0], (barTaut - 0.07f) - hugZ[0])
+                for (k in 1 until NS) len += kotlin.math.hypot(hugY[k] - hugY[k - 1], hugZ[k] - hugZ[k - 1])
+                c.size(2f * len, -reach, reach, barZ - 0.07f)
+                section(wx, bx, bz)
             }
+            c.step(stepDt, -reach, reach, barZ - 0.07f, if (ok) this else null)
+            for (k in 1 until c.n) segYZ(pr, strap, wx, c.py[k - 1], c.pz[k - 1], c.py[k], c.pz[k], 0.16f, 0.03f)
         }
         // the beam that ties the two stems together (the rig stays square)
         if (sx.size >= 2) {
