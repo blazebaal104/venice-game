@@ -439,6 +439,8 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
             R("CONSUMO", "water", s0.fuelLh, s1.fuelLh, s0.fuelLh / 140f, s1.fuelLh / 140f, { "%.1f l/h".format(it) }, false),
             R("PESO", "box", s0.weightKg, s1.weightKg, s0.weightKg / 4500f, s1.weightKg / 4500f, { "%.0f kg".format(it) }, false),
             R("AUTONOMIA", "map", s0.rangeKm, s1.rangeKm, s0.rangeKm / 700f, s1.rangeKm / 700f, { "%.0f km".format(it) }, true),
+            R("SERBATOIO", "pump", s0.tankL, s1.tankL, s0.tankL / 500f, s1.tankL / 500f, { "%.0f L".format(it) }, true),
+            R("EFFICIENZA", "water", s0.rangeKm / max(1f, s0.tankL), s1.rangeKm / max(1f, s1.tankL), s0.rangeKm / max(1f, s0.tankL) / 6f, s1.rangeKm / max(1f, s1.tankL) / 6f, { "%.1f km/L".format(it) }, true),
         )
         fun changed(r: R) = abs(r.v1 - r.v0) > 1e-3f * max(1f, abs(r.v0))
         val rowH = 31 * dp * u.coerceIn(0.85f, 1.05f)

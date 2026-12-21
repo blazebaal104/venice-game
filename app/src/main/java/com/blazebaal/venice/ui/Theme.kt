@@ -300,6 +300,22 @@ class Ink(ctx: Context) {
                 for (k in 0 until 8) { val a = k * PI / 4; c.drawLine(x + cos(a).toFloat() * 6.5f * u, y + sin(a).toFloat() * 6.5f * u, x + cos(a).toFloat() * 9.6f * u, y + sin(a).toFloat() * 9.6f * u, stroke) }
                 stroke.strokeWidth = sw
             }
+            // a fuel pump: the body with its window, the hose looping to the nozzle on the side (the fuel stations)
+            "pump" -> {
+                c.drawRoundRect(x - 7 * u, y - 8 * u, x + 2 * u, y + 9 * u, 1.5f * u, 1.5f * u, stroke)
+                c.drawRect(x - 4.5f * u, y - 5.5f * u, x - 0.5f * u, y - 1.5f * u, fill)
+                c.drawLine(x - 9 * u, y + 9 * u, x + 4 * u, y + 9 * u, stroke)
+                path.reset(); path.moveTo(x + 2 * u, y - 4 * u); path.lineTo(x + 5 * u, y - 4 * u); path.quadTo(x + 7.5f * u, y - 4 * u, x + 7.5f * u, y - 1 * u)
+                path.lineTo(x + 7.5f * u, y + 4 * u); path.quadTo(x + 7.5f * u, y + 6 * u, x + 5.5f * u, y + 5 * u); c.drawPath(path, stroke)
+                c.drawLine(x + 7.5f * u, y - 1 * u, x + 9 * u, y - 4.5f * u, stroke)
+            }
+            // a jerry can: the slanted body, the X on its side, the spout and handle on top
+            "can" -> {
+                path.reset(); path.moveTo(x - 7 * u, y - 4 * u); path.lineTo(x - 2 * u, y - 8 * u); path.lineTo(x + 7 * u, y - 8 * u); path.lineTo(x + 7 * u, y + 9 * u)
+                path.lineTo(x - 7 * u, y + 9 * u); path.close(); c.drawPath(path, stroke)
+                c.drawLine(x - 3.5f * u, y - 1 * u, x + 3.5f * u, y + 6 * u, stroke); c.drawLine(x + 3.5f * u, y - 1 * u, x - 3.5f * u, y + 6 * u, stroke)
+                c.drawLine(x + 2 * u, y - 8 * u, x + 2 * u, y - 10.5f * u, stroke)
+            }
             // a light bulb (the boat's lights)
             "bulb" -> {
                 c.drawCircle(x, y - 2.5f * u, 6 * u, stroke)

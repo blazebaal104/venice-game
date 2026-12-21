@@ -52,6 +52,15 @@ class MainActivity : Activity(), GameActions {
             com.blazebaal.venice.core.WorkshopCatalog.load { n -> assets.open("workshop/$n").bufferedReader().readText() }
             com.blazebaal.venice.core.BoatDress.loadRoles(assets.open("workshop/paint_roles.txt").bufferedReader().readText())
         } catch (e: Exception) { android.util.Log.e("Venice", "workshop catalogue", e) }
+        // fuel: the numbers, the stations, every boat's tank and the cans (the same save as the garage)
+        try {
+            com.blazebaal.venice.core.Fuel.loadConfig { n -> assets.open("fuel/$n").bufferedReader().readText() }
+            val prefs = getSharedPreferences("venice", MODE_PRIVATE)
+            com.blazebaal.venice.core.Fuel.load(object : com.blazebaal.venice.core.BoatGarage.Store {
+                override fun get(key: String): String? = prefs.getString(key, null)
+                override fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }
+            })
+        } catch (e: Exception) { android.util.Log.e("Venice", "fuel", e) }
         Bench.init(this, intent)
         // the self-test's last part (tools/selftest/run.sh): does a crash get reported
         if (intent?.getBooleanExtra("bench_crash", false) == true) throw IllegalStateException("self-test crash, on purpose")
@@ -134,7 +143,7 @@ class MainActivity : Activity(), GameActions {
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 if (overlay != lastOverlay) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
                 if (glView.renderMode != want) glView.renderMode = want
-                if (Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP) screens.postInvalidateOnAnimation()     // the showroom page follows the renderer's phases
+                if (Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL) screens.postInvalidateOnAnimation()     // the showroom page follows the renderer's phases
                 h.postDelayed(this, 50)
             }
         })
@@ -330,7 +339,7 @@ class MainActivity : Activity(), GameActions {
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideSystemUi() }
     override fun onResume() { super.onResume(); glView.onResume(); com.blazebaal.venice.core.net.NetSession.wakeups++; SelfTest.resumes++; if (!Bench.active) Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
     override fun onPause() {
-        super.onPause(); glView.onPause(); Settings.save(this); Weather.stop(); Vaporetti.stop(); Audio.stop()
+        super.onPause(); glView.onPause(); Settings.save(this); com.blazebaal.venice.core.Fuel.save(); Weather.stop(); Vaporetti.stop(); Audio.stop()
         // leaving the app mid-run opens the pause menu, so you don't come back to a boat already moving
         if (Controls.screen == Screen.NONE) Controls.screen = Screen.PAUSE
     }

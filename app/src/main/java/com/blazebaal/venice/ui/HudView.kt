@@ -94,6 +94,83 @@ class HudView(ctx: Context) : View(ctx) {
     /** ORMEGGIA, bottom centre, while a taxi call or drop-off is in reach */
     private fun moorRect(): RectF { val w = 96 * s; val h = 36 * s; return RectF(width / 2f - w / 2, height - margin - h - 14 * s, width / 2f + w / 2, height - margin - 14 * s) }
     private val taxiYellow = Color.rgb(255, 199, 44)
+    // ---- fuel (core/Fuel): the gauge card under the damage card, the cans' button beside it, the nearest station's hint
+    // beside that, and one pill at the bottom centre (the pump on offer, or the tow when dry)
+    private fun fuelCard(): RectF { val top = margin + 128 * s + (if (Settings.damage) 44 * s else 0f); return RectF(margin, top, margin + 96 * s, top + 40 * s) }
+    private fun canBtn(): PointF { val r = fuelCard(); return PointF(r.right + 26 * s, r.centerY()) }
+    private fun fuelPill(): RectF {
+        val txt = fuelPillText(); val w = ink.width(txt, 13f, spacing = 0.05f) + 58 * s; val h = 40 * s
+        val bottom = if (GameState.taxiOn) moorRect().top - 10 * s else height - margin - 14 * s
+        return RectF(width / 2f - w / 2, bottom - h, width / 2f + w / 2, bottom)
+    }
+    private fun fuelPillText() = when {
+        GameState.fuelOffer.isNotEmpty() -> "FAI RIFORNIMENTO"
+        GameState.fuelDry && GameState.fuelCans == 0 -> if (GameState.fuelTowFree) "CHIAMA IL SOCCORSO (GRATIS)" else "CHIAMA IL SOCCORSO · € %d,%02d".format(GameState.fuelTowFee / 100, GameState.fuelTowFee % 100)
+        else -> ""
+    }
+    private var fuelShown = -1f
+    private fun drawFuel() {
+        val c = ink.c
+        val now = System.nanoTime() / 1e9f
+        val f = GameState.fuelFrac
+        fuelShown = if (fuelShown < 0f) f else fuelShown + (f - fuelShown) * 0.12f
+        val r = fuelCard()
+        val low = f < com.blazebaal.venice.core.Fuel.warnSoft; val crit = f < com.blazebaal.venice.core.Fuel.warnHard
+        val flash = if (crit) 0.5f + 0.5f * sin(now * 9f) else 0f
+        ink.glass(r, 10 * s, if (crit) blendA(Theme.GLASS, Color.argb(220, 120, 20, 16), flash) else Theme.GLASS)
+        val col = when { crit -> blend(Theme.RED, Color.WHITE, flash * 0.5f); low -> Theme.YELLOW; else -> Theme.TEXT }
+        ink.icon("pump", r.left + 15 * s, r.top + 15 * s, col, 0.85f)
+        ink.label(GameState.fuelName.uppercase(), r.left + 28 * s, r.top + 14 * s, 8.5f, Theme.TEXT_DIM, spacing = 0.14f)
+        ink.label(if (GameState.fuelDry) "VUOTO" else "${(f * 100).roundToInt()}%", r.right - 9 * s, r.top + 15 * s, 11.5f, col, Paint.Align.RIGHT, Theme.black)
+        val bar = RectF(r.left + 9 * s, r.top + 25 * s, r.right - 9 * s, r.top + 32 * s)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(55, 255, 255, 255); c.drawRoundRect(bar, 3.5f * s, 3.5f * s, ink.fill)
+        val fc = when { fuelShown < com.blazebaal.venice.core.Fuel.warnHard -> Theme.RED; fuelShown < com.blazebaal.venice.core.Fuel.warnSoft -> blend(Theme.RED, Theme.YELLOW, (fuelShown - 0.1f) / 0.15f)
+            else -> blend(Theme.YELLOW, Color.rgb(64, 204, 120), ((fuelShown - 0.25f) / 0.35f).coerceIn(0f, 1f)) }
+        ink.fill.color = fc; c.drawRoundRect(RectF(bar.left, bar.top, bar.left + max(bar.height(), bar.width() * fuelShown.coerceIn(0f, 1f)), bar.bottom), 3.5f * s, 3.5f * s, ink.fill)
+        ink.fill.color = Color.argb(140, 255, 120, 100); c.drawRect(bar.left + bar.width() * 0.1f - 0.6f * s, bar.top - 2 * s, bar.left + bar.width() * 0.1f + 0.6f * s, bar.bottom + 2 * s, ink.fill)
+        var x = r.right + 8 * s
+        // the cans: a round button with the count; a ring fills while one pours
+        if (GameState.fuelCans > 0 || GameState.fuelPourK > 0f) {
+            val b = canBtn(); val pulse = GameState.fuelDry || crit
+            ink.glassCircle(b.x, b.y, 18 * s, if (pulse) blendA(Theme.GLASS, Color.argb(230, 150, 30, 20), 0.5f + 0.5f * sin(now * 6f)) else Theme.GLASS)
+            ink.icon("can", b.x, b.y, Theme.TEXT, 0.8f)
+            if (GameState.fuelPourK > 0f) {
+                ink.rect.set(b.x - 18 * s, b.y - 18 * s, b.x + 18 * s, b.y + 18 * s)
+                ink.stroke.color = Theme.YELLOW; ink.stroke.strokeWidth = 3 * s; c.drawArc(ink.rect, -90f, 360f * GameState.fuelPourK, false, ink.stroke)
+            }
+            ink.fill.color = Theme.YELLOW; c.drawCircle(b.x + 13 * s, b.y - 13 * s, 8 * s, ink.fill)
+            ink.label("${GameState.fuelCans}", b.x + 13 * s, b.y - 9.5f * s, 9.5f, Theme.INK, Paint.Align.CENTER, Theme.black)
+            x = b.x + 26 * s
+        }
+        // low: which way the nearest station is, and how far
+        if (low && com.blazebaal.venice.core.Fuel.hints && GameState.fuelNearName.isNotEmpty()) {
+            val name = GameState.fuelNearName; val d = dist(GameState.fuelNearDist)
+            val w = max(ink.width(name, 10f), ink.width(d, 10f)) + 40 * s
+            val hr = RectF(x, r.top, x + w, r.bottom)
+            ink.glass(hr, 10 * s)
+            val ax = hr.left + 15 * s; val ay = hr.centerY(); val a = GameState.fuelNearBearing
+            val p = android.graphics.Path()
+            p.moveTo(ax + sin(a) * 9 * s, ay - cos(a) * 9 * s); p.lineTo(ax + sin(a + 2.5f) * 7 * s, ay - cos(a + 2.5f) * 7 * s)
+            p.lineTo(ax, ay); p.lineTo(ax + sin(a - 2.5f) * 7 * s, ay - cos(a - 2.5f) * 7 * s); p.close()
+            ink.fill.color = if (crit) Theme.RED else Theme.YELLOW; c.drawPath(p, ink.fill)
+            ink.label(name, hr.left + 30 * s, hr.top + 16 * s, 10f, Theme.TEXT)
+            ink.label(d, hr.left + 30 * s, hr.top + 31 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed)
+        }
+        // the pill: the pump on offer, or the tow
+        val txt = fuelPillText()
+        if (txt.isNotEmpty()) {
+            val pr = fuelPill(); val k = 0.5f + 0.5f * sin(now * 4f)
+            ink.fill.color = Color.argb(70, 0, 0, 0); c.drawRoundRect(RectF(pr.left + 2 * s, pr.top + 3 * s, pr.right - 2 * s, pr.bottom + 3 * s), pr.height() / 2, pr.height() / 2, ink.fill)
+            ink.fill.color = if (GameState.fuelOffer.isNotEmpty()) blend(Theme.YELLOW, Color.WHITE, 0.15f * k) else blend(Theme.RED, Color.WHITE, 0.12f * k)
+            c.drawRoundRect(pr, pr.height() / 2, pr.height() / 2, ink.fill)
+            ink.icon(if (GameState.fuelOffer.isNotEmpty()) "pump" else "can", pr.left + 22 * s, pr.centerY(), Theme.INK, 0.85f)
+            ink.label(txt, pr.left + 40 * s, pr.centerY() + 4.5f * s, 13f, Theme.INK, spacing = 0.05f)
+            if (GameState.fuelOffer.isNotEmpty()) ink.label(GameState.fuelOffer, pr.centerX(), pr.top - 6 * s, 10f, Theme.TEXT, Paint.Align.CENTER)
+        }
+        if (low || txt.isNotEmpty() || GameState.fuelPourK > 0f) postInvalidateOnAnimation()
+    }
+    private fun blendA(a: Int, b: Int, f: Float) = Color.argb((Color.alpha(a) + (Color.alpha(b) - Color.alpha(a)) * f).toInt(), (Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
     private fun drawTaxiHud() {
         if (!GameState.taxiOn) return
         val c = ink.c; val ph = GameState.taxiPhase
@@ -202,7 +279,7 @@ class HudView(ctx: Context) : View(ctx) {
     // ---------------------------------------------------------------- input
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (Controls.screen != Screen.NONE || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()) { release(-2); return false }
+        if (Controls.screen != Screen.NONE || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted() || com.blazebaal.venice.core.Fuel.Stop.scripted()) { release(-2); return false }
         val idx = e.actionIndex
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -218,6 +295,8 @@ class HudView(ctx: Context) : View(ctx) {
                     Settings.steerMode == 0 && padRect().contains(x, y) -> { padId = id; setPad(x) }
                     Settings.steerMode == 1 && leftArrow().contains(x, y) -> { leftId = id; Controls.leftHeld = true }
                     Settings.steerMode == 1 && rightArrow().contains(x, y) -> { rightId = id; Controls.rightHeld = true }
+                    fuelPillText().isNotEmpty() && fuelPill().contains(x, y) -> { if (GameState.fuelOffer.isNotEmpty()) Controls.fuelDock = true else Controls.fuelTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    (GameState.fuelCans > 0) && hit(canBtn(), x, y) -> { Controls.fuelPour = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     GameState.taxiOn && GameState.moorCan && (GameState.taxiPhase == 1 || GameState.taxiPhase == 4) && moorRect().contains(x, y) -> { GameState.moorRequest = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     mapRect().contains(x, y) -> { Controls.screen = Screen.MAP; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(pauseBtn(), x, y) -> { Controls.screen = Screen.PAUSE; haptic(); com.blazebaal.venice.audio.Audio.ui() }
@@ -320,7 +399,7 @@ class HudView(ctx: Context) : View(ctx) {
     /** the HUD fades back in (throttle, wheel, map) after a cutscene or a page, never pops on in one frame */
     private var hudHiddenWas = false; private var hudShownAt = 0L
     override fun onDraw(canvas: Canvas) {
-        val hidden = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
+        val hidden = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || com.blazebaal.venice.core.Fuel.Stop.scripted() || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
         if (hidden) { hudHiddenWas = true; return }
         val now = android.os.SystemClock.uptimeMillis()
         if (hudHiddenWas) { hudHiddenWas = false; hudShownAt = now }
@@ -349,6 +428,7 @@ class HudView(ctx: Context) : View(ctx) {
         drawSpeedStreaks()
         drawSpeedo()
         if (Settings.damage) drawHull()
+        drawFuel()
         val startMap = if (profile) System.nanoTime() else 0L
         drawMinimap()
         val mapNs = if (profile) System.nanoTime()-startMap else 0L
@@ -500,6 +580,23 @@ class HudView(ctx: Context) : View(ctx) {
             val q = MapLayer.toScreen(st.beaconX, st.beaconY, GameState.x, GameState.y, pxPerM, rot)
             if (abs(q.x) > r.width() * 0.5f || abs(q.y) > r.height() * 0.5f) continue
             ink.ringBadge(q.x, q.y, 7 * s, Theme.C_ORANGE, "garage")
+        }
+        // the fuel stations: a green pump badge; low on fuel, the nearest one pulses and stays pinned to the edge of the
+        // minimap when it is out of view (a compass to it)
+        run {
+            val F = com.blazebaal.venice.core.Fuel
+            val low = GameState.fuelFrac < F.warnSoft && F.hints
+            for (st in F.stations) {
+                val q = MapLayer.toScreen(st.berthX, st.berthYw, GameState.x, GameState.y, pxPerM, rot)
+                val near = low && st.name == GameState.fuelNearName
+                val hx = r.width() * 0.5f - 9 * s; val hy = r.height() * 0.5f - 9 * s
+                if (abs(q.x) > hx || abs(q.y) > hy) {
+                    if (!near) continue
+                    val k = min(hx / max(1e-3f, abs(q.x)), hy / max(1e-3f, abs(q.y))); q.x *= k; q.y *= k
+                }
+                val pr = if (near) 7 * s * (1.15f + 0.2f * sin(now / 160f)) else 6 * s
+                ink.ringBadge(q.x, q.y, pr, if (near) Theme.RED else Theme.C_GREEN, "pump")
+            }
         }
         run {
             val q = MapLayer.toScreen(com.blazebaal.venice.core.Dealer.markerX, com.blazebaal.venice.core.Dealer.markerY, GameState.x, GameState.y, pxPerM, rot)

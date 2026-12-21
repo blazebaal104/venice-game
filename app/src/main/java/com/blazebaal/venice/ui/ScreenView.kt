@@ -52,6 +52,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private val charPage by lazy { CharacterPage(context, ink, gui) }
     private val dealerPage by lazy { DealerPage(ink, gui) }
     private val workshopPage by lazy { WorkshopPage(ink, gui, this) }
+    private val fuelPage by lazy { FuelPage(ink, gui) }
 
     // map state
     private var mapCx = 0f; private var mapCy = 0f; private var mapScale = 0.4f    // screen px per metre
@@ -124,6 +125,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.JOBS -> if (jobView == 1) { jobView = 0; pageT0 = System.nanoTime() } else open(Screen.NONE)
             Screen.DEALER -> dealerPage.back()
             Screen.WORKSHOP -> workshopPage.back()
+            Screen.FUEL -> fuelPage.back()
         }
         return true
     }
@@ -230,6 +232,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (sc == Screen.PAUSE) teleportOpen = false
             if (sc == Screen.DEALER) dealerPage.opened()
             if (sc == Screen.WORKSHOP) workshopPage.opened()
+            if (sc == Screen.FUEL) fuelPage.opened()
             gui.consumeScroll(); lastScreen = sc
             pageT0 = System.nanoTime(); leftScroll = 0f; rightScroll = 0f; upScroll = 0f; if (sc == Screen.JOBS) jobView = 0
         }
@@ -245,6 +248,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.JOBS -> drawJobs()
             Screen.DEALER -> { dealerPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.WORKSHOP -> { workshopPage.draw(c, W, H); postInvalidateOnAnimation() }
+            Screen.FUEL -> { fuelPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.CHARACTER -> charPage.draw(c, W, H) { saved ->
                 if (!saved) { afterCharacter = null; open(Screen.MENU) }
                 // a name too, the first time (it goes over your boat online); then on to what you were doing
@@ -1004,6 +1008,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.label(st, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 30 * dp
         y = section(x, y, "DANNI · SPERIMENTALE")
         Settings.damage = gui.toggle(row(x, y, w, "Danni alla barca ed esplosione", "Salute dello scafo, fumo, parabrezza rotto, esplosione e WASTED"), Settings.damage); y += ROW
+        run { val F = com.blazebaal.venice.core.Fuel; val on = gui.toggle(row(x, y, w, "Suggerimenti carburante", "Con la riserva: freccia e segnale sul distributore più vicino"), F.hints); if (on != F.hints) F.hintsOn(on) }; y += ROW
         ink.label("Dati: Open-Meteo.com (CC BY 4.0), aggiornati ogni 10 minuti. Pioggia e vento sulle onde: in arrivo.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed); y += 36 * dp
         y = section(x, y, "VAPORETTI DAL VIVO")
         Settings.liveVaporetti = gui.toggle(row(x, y, w, "Vaporetti ACTV in tempo reale", "I battelli veri, sulla loro linea, dove sono adesso"), Settings.liveVaporetti); y += ROW
@@ -1315,6 +1320,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         }
         for (st in com.blazebaal.venice.core.Workshop.SITES) poi(st.beaconX, st.beaconY, Theme.C_ORANGE, "garage", st.name)
         poi(com.blazebaal.venice.core.Dealer.markerX, com.blazebaal.venice.core.Dealer.markerY, Color.rgb(20, 170, 160), "tag", "Concessionaria")
+        for (st in com.blazebaal.venice.core.Fuel.stations) poi(st.berthX, st.berthYw, Theme.C_GREEN, "pump", st.name)
         // live vaporetti, decluttered by zoom: cluster badges zoomed out (count, no numbers),
         // small dots mid zoom, numbered chips close in. Boats on top of each other merge.
         val fleetNow = if (Settings.liveVaporetti) com.blazebaal.venice.render.LiveBoats.mapMarkers() else emptyList()

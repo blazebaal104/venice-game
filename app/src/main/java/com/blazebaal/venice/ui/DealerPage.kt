@@ -10,6 +10,7 @@ import com.blazebaal.venice.audio.Audio
 import com.blazebaal.venice.core.BoatGarage
 import com.blazebaal.venice.core.BoatModels
 import com.blazebaal.venice.core.Dealer
+import com.blazebaal.venice.core.Fuel
 import com.blazebaal.venice.jobs.Jobs
 import kotlin.math.*
 
@@ -183,7 +184,8 @@ class DealerPage(private val ink: Ink, private val gui: Gui) {
         val kg = BoatModels.loadedKg(mdl, mdl.maxHp)
         val rows = listOf("Peso" to "%.0f kg".format(mdl.hullKg), "Misure" to "%.1f×%.1f m".format(mdl.lengthM, mdl.beamM),
             "Posti" to "${BoatModels.seatsOf(mdl)}", "Motore" to (if (mdl.engines > 1) "${mdl.engines}×${mdl.maxHp / mdl.engines} cv" else "${mdl.maxHp} cv"),
-            "Pescaggio" to "${mdl.draftCm} cm", "In acqua" to "%.0f kg".format(kg))
+            "Serbatoio" to "${mdl.tankL} L", "Consumo" to (if (com.blazebaal.venice.core.Fuel.loaded) "%.0f L/h · %.0f min".format(com.blazebaal.venice.core.Fuel.lphOf(mdl.maxHp.toFloat(), com.blazebaal.venice.core.Fuel.Kind.PETROL, 1f, 0.65f),
+                mdl.tankL / max(0.1f, com.blazebaal.venice.core.Fuel.lphOf(mdl.maxHp.toFloat(), com.blazebaal.venice.core.Fuel.Kind.PETROL, 1f, 0.65f)) * 60f / com.blazebaal.venice.core.Fuel.burnScale) else "%.0f kg".format(kg)))
         val colW = pw / 3
         for ((i, rw) in rows.withIndex()) {
             val cx = px + (i % 3) * colW; val cy = y + (i / 3) * 29 * dp * u
@@ -263,7 +265,7 @@ class DealerPage(private val ink: Ink, private val gui: Gui) {
             if (gui.button(b2, "COMPRA", 1, "jobs")) {
                 confirm = null
                 when (BoatGarage.buy(cm.id, wallet)) {
-                    BoatGarage.Buy.OK -> { say("${cm.name}: è tua! La guidi all'uscita"); Audio.event(Audio.EV_HORN, 1f) }
+                    BoatGarage.Buy.OK -> { if (Fuel.loaded) Fuel.delivered(cm.id); say("${cm.name}: è tua, col pieno! La guidi all'uscita"); Audio.event(Audio.EV_HORN, 1f) }
                     BoatGarage.Buy.NO_MONEY -> say("Soldi insufficienti")
                     BoatGarage.Buy.OWNED -> say("È già tua")
                     BoatGarage.Buy.UNKNOWN -> {}
