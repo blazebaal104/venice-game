@@ -408,7 +408,7 @@ object Bench {
             if (timerOk == 1) GLES30.glGenQueries(64, qIds, 0)
             Log.i(TAG, "renderer=${GLES30.glGetString(GLES30.GL_RENDERER)} version=${GLES30.glGetString(GLES30.GL_VERSION)} timerQuery=${timerOk == 1}")
         }
-        frameT0 = now
+        frameT0 = now; tcpu0 = android.os.Debug.threadCpuTimeNanos()
         draws = 0; verts = 0; presentMs = 0.0
         if (timerOk == 1) {
             // collect finished queries (oldest first) without stalling
@@ -432,6 +432,7 @@ object Bench {
     }
     /** a new pass starts: closes the previous one's CPU time and GPU query */
     private var presentMs = 0.0
+    private var tcpu0 = 0L; private var secTcpu = 0.0; private var phTcpu = 0.0
     fun sec(i: Int) {
         if (!perf) return
         val now = System.nanoTime()
@@ -478,6 +479,9 @@ object Bench {
         val end = System.nanoTime()
         closeFrame()
         val cpu = (end - frameT0) / 1e6 - presentMs
+        // the CPU time this thread really used (the wall time above also counts waiting for the driver)
+        val tc = (android.os.Debug.threadCpuTimeNanos() - tcpu0) / 1e6
+        secTcpu += tc; if (inGameNow) phTcpu += tc
         // frame interval: start of this frame to the start of the previous one (includes the limiter's sleep and the swap)
         val interval = if (lastFrameEnd == 0L) 16.7 else (frameT0 - lastFrameEnd) / 1e6
         lastFrameEnd = frameT0
@@ -534,8 +538,8 @@ object Bench {
             val t = if (inGame) (end - runStart) / 1e9 else -1.0
             val fps = secN * 1000.0 / max(0.001, secInt)
             Log.i(TAG, String.format(java.util.Locale.US,
-                "t=%.0f fps=%.1f worst=%.1fms cpu=%.2fms gpu=%s draws=%d kverts=%d scale=%.2f tiles=%d simple=%b temp=%.1f therm=%d x=%.0f y=%.0f kmh=%.0f",
-                t, fps, secWorst, secCpu / secN, if (secGpuN > 0) String.format(java.util.Locale.US, "%.2fms", secGpu / secGpuN) else "n/a",
+                "t=%.0f fps=%.1f worst=%.1fms cpu=%.2fms tcpu=%.2fms gpu=%s draws=%d kverts=%d scale=%.2f tiles=%d simple=%b temp=%.1f therm=%d x=%.0f y=%.0f kmh=%.0f",
+                t, fps, secWorst, secCpu / secN, secTcpu / secN, if (secGpuN > 0) String.format(java.util.Locale.US, "%.2fms", secGpu / secGpuN) else "n/a",
                 secDraws / secN, secVerts / secN / 1000, scale, tiles, Settings.simple, temp(), thermal(), GameState.x, GameState.y, GameState.speedKmh))
             val ff = max(1, secN)
             Log.i(TAG, "  cpu/pass " + SEC.indices.joinToString(" ") { String.format(java.util.Locale.US, "%s=%.2f", SEC[it], cpuSecAcc[it] / ff) })
@@ -555,7 +559,7 @@ object Bench {
             cpuSecAcc.fill(0.0)
             Log.i(TAG, "  kverts/cat " + CATS.indices.joinToString(" ") { "${CATS[it]}=${catVerts[it] / ff / 1000}" })
             catVerts.fill(0)
-            secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secVerts = 0; secStart = end
+            secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secTcpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secVerts = 0; secStart = end
             if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) {
                 commit(Long.MAX_VALUE); summary(end); phIdx++; startPhase(end)
                 // the route done: then what each part costs (ablation), unless the phone is already hot
@@ -608,7 +612,7 @@ object Bench {
         uiPhaseNs=0L; mapPhaseNs=0L; uiPhaseN=0L
         phaseDraws.fill(0L); phaseVertices.fill(0L)
         phaseTime.fill(0.0); measuredFrames=0L; maxInterval=0.0; maxStreaming=0.0; over33=0L
-        phGpuSec.fill(0.0); phGpuSecN.fill(0)
+        phGpuSec.fill(0.0); phGpuSecN.fill(0); phTcpu = 0.0
         over20ms = 0
         hist.fill(0); phN = 0; phInt = 0.0; phCpu = 0.0; phGpu = 0.0; phGpuN = 0; phStart = now; phT0Temp = temp()
     }
@@ -647,7 +651,7 @@ object Bench {
             .put("peakSampledPssMb",peakPss).put("maxCpuMs",round(maxCpu))
             .put("hudMs",if(uiPhaseN>0) round(uiPhaseNs/(uiPhaseN*1e6)) else -1.0)
             .put("minimapMs",if(uiPhaseN>0) round(mapPhaseNs/(uiPhaseN*1e6)) else -1.0)
-            .put("over20ms",rawFrames.over20).put("cpuMs",round(rawCpu/rawN)).put("hitches",rawHitches).put("hitchUpload",rawUploadHitches).put("hitchRetarget",rawRetargetHitches)
+            .put("over20ms",rawFrames.over20).put("cpuMs",round(rawCpu/rawN)).put("cpuThreadMs",round(phTcpu/rawN)).put("hitches",rawHitches).put("hitchUpload",rawUploadHitches).put("hitchRetarget",rawRetargetHitches)
             .put("tempFrom", phT0Temp.toDouble()).put("tempTo", temp().toDouble()).put("thermal", thermal()).put("fpsTarget", if (testTarget > 0) testTarget else Settings.fpsTarget).put("testTarget",testTarget).put("recoveries", phRecoveries)
             .put("mem", MemTrack.last).put("fpsCap", Thermal.fps()).put("loadStep", Thermal.loadStep).put("heatStep", Thermal.step)
             .put("scale", (com.blazebaal.venice.ui.GameState.renderScale * 100).roundToInt()).put("quality", Settings.quality)

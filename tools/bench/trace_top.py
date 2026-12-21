@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Read an Android method trace (am profile start [--sampling N] ...; dmtrace format v3) and print, for each busy
+"""(CPU time of each thread, not wall time: waiting for the GPU or the emulator does not count.)
+Read an Android method trace (am profile start [--sampling N] ...; dmtrace format v3) and print, for each busy
 thread, where its time goes: the methods with the most exclusive time, and the game's own methods by inclusive time.
   python3 trace_top.py cpu.trace [thread-name-substring ...]"""
 import struct, sys
@@ -29,7 +30,7 @@ def parse(path):
             tid = b[pos]; mv, t1 = struct.unpack_from('<II', b, pos + 1); wall = t1
         else:
             tid, mv = struct.unpack_from('<HI', b, pos)
-            if rec >= 14: _, wall = struct.unpack_from('<II', b, pos + 6)
+            if rec >= 14: wall, _ = struct.unpack_from('<II', b, pos + 6)
             else: wall = struct.unpack_from('<I', b, pos + 6)[0]
         events.append((tid, mv & ~3, mv & 3, wall)); pos += rec
     return threads, methods, events
@@ -56,7 +57,7 @@ def main():
         name = threads.get(tid, str(tid))
         if want and not any(w in name.lower() for w in want): continue
         T = total[tid]
-        print(f"\n=== thread {name} ({tid}): {T / 1e6:.2f} s traced")
+        print(f"\n=== thread {name} ({tid}): {T / 1e6:.2f} s of CPU time")
         print("  exclusive (self) time:")
         for m, v in sorted(excl[tid].items(), key=lambda kv: -kv[1])[:30]:
             print(f"    {100 * v / T:5.1f}%  {methods.get(m, hex(m))}")

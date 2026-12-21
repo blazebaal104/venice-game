@@ -54,8 +54,15 @@ jobs:
           MAPTILER_KEY: ${{ secrets.MAPTILER_KEY }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk GTACTV.apk
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk GTACTV.apk
+          # never ship a debuggable build again: it runs several times slower on the CPU
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          if "$aapt" dump badging GTACTV.apk | grep -q application-debuggable; then echo "::error::the APK is debuggable"; exit 1; fi
+          # and the players' phones only take an update signed with the same key
+          "$(dirname "$aapt")"/apksigner verify --print-certs GTACTV.apk | tee certs.txt
+          want=$(keytool -list -v -keystore app/venice-debug.keystore -storepass venice -alias venice 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: //' | tr -d ':' | tr 'A-F' 'a-f')
+          grep -q "$want" certs.txt || { echo "::error::signed with another key"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
