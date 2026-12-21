@@ -29,22 +29,25 @@ object HudSafe {
         private val gap = 6 * s
         // the right column: the throttle lever, the engine / trim / lights / lift buttons beside it
         private val rightBox = floatArrayOf(w - margin - 48 * s - 36 * s - 58 * s - 22 * s, h * 0.40f - 4 * s, w - margin, h - margin)
-        /** the right column's sideways move */
-        val rightDx = shiftX(rightBox[0], rightBox[1], rightBox[2], rightBox[3], cuts, w, gap)
-        // the left column's middle: the FPS line and the damage card
-        private val leftMid = floatArrayOf(margin, margin + 114 * s, margin + 150 * s, margin + 168 * s)
+        /** the right column's sideways move: none any more (Dec 2026, the player's choice: the throttle and the trim
+         *  where and as big as they always were, even if a camera hole in landscape touches the lever's edge) */
+        val rightDx = 0f
+        // the left column under the speedometer: the FPS line, the damage card and the fuel gauge (with its can button)
+        private val leftMid = floatArrayOf(margin, margin + 114 * s, margin + 262 * s, margin + 166 * s)
         val leftDx = shiftX(leftMid[0], leftMid[1], leftMid[2], leftMid[3], cuts, w, gap)
-        /** the fuel pill: in the row under the top-right buttons, left of the money (its right edge given by the caller) */
-        fun fuelPill(right: Float, width: Float) = floatArrayOf(right - width, margin + 54 * s, right, margin + 82 * s)
+        /** the fuel pill: under the speedometer (beside the damage card when that's on), its can button to its right */
+        fun fuelPill(damage: Boolean): FloatArray { val x = margin + leftDx + (if (damage) 104 * s else 0f); return floatArrayOf(x, margin + 128 * s, x + 112 * s, margin + 156 * s) }
+        /** the top-right row (weather, money, online) */
+        val topRow = floatArrayOf(w - margin - 300 * s, margin + 54 * s, w - margin, margin + 82 * s)
         /** every box, moved, for the overlap tests */
-        fun boxes(pillRight: Float, pillW: Float): Map<String, FloatArray> = mapOf(
+        fun boxes(): Map<String, FloatArray> = mapOf(
             "speedo" to floatArrayOf(margin, margin, margin + 96 * s, margin + 96 * s),
             "minimap" to floatArrayOf(margin + 104 * s, margin, margin + 216 * s, margin + 112 * s),
-            "left middle" to floatArrayOf(leftMid[0] + leftDx, leftMid[1], leftMid[2] + leftDx, leftMid[3]),
+            "left column" to floatArrayOf(leftMid[0] + leftDx, leftMid[1], leftMid[2] + leftDx, leftMid[3]),
             "steering" to floatArrayOf(margin, h - margin - 86 * s, margin + 250 * s, h - margin),
             "buttons" to floatArrayOf(w - margin - 154 * s, margin, w - margin, margin + 46 * s),
-            "fuel" to fuelPill(pillRight, pillW),
-            "right column" to floatArrayOf(rightBox[0] + rightDx, rightBox[1], rightBox[2] + rightDx, rightBox[3]),
+            "top row" to topRow,
+            "right column" to floatArrayOf(rightBox[0], rightBox[1], rightBox[2], rightBox[3]),
         )
     }
 }

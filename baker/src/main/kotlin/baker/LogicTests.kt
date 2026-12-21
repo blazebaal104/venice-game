@@ -750,7 +750,7 @@ private fun Suite.define() {
         check(fades * 20 <= n) { "$fades of $n needed the fade" }
         "$n berthings (fades: $fades, the taxi $taxiFades), longest %.0f s; half a metre: ${out.joinToString(" ")}".format(worstT)
     }
-    test("HUD: nothing sits on a phone's camera hole or notch (S26, Galaxy A15 - A18), in both landscape rotations") {
+    test("HUD: the fuel gauge under the speedometer; nothing else on a phone's camera hole or notch (S26, Galaxy A15 - A18), in both landscape rotations") {
         val out = ArrayList<String>()
         // the cutouts as Android reports them in landscape (px): S26 punch hole, A15/A16 teardrop notch; both sides
         val phones = mapOf(
@@ -763,9 +763,10 @@ private fun Suite.define() {
             val cuts = c0.map { if (side == "left") it else floatArrayOf(w - it[2], it[1], w - it[0], it[3]) }
             val s = (if (w > 2000f) 2.8f else 2f) * hud
             val lay = com.blazebaal.venice.core.HudSafe.Layout(w, hh, s, cuts)
-            val pillRight = w - 14 * s - 150 * s
-            val boxes = lay.boxes(pillRight, 118 * s)
-            for ((n, b) in boxes) for (c in cuts) check(!com.blazebaal.venice.core.HudSafe.overlaps(b, c)) { "$name $side x$hud: the $n is on the camera" }
+            val boxes = lay.boxes()
+            for (dmg in listOf(false, true)) { val f = lay.fuelPill(dmg); check(f[3] <= boxes.getValue("left column")[3] && f[1] >= boxes.getValue("speedo")[3]) { "$name $side x$hud: the fuel gauge isn't under the speedometer" } }
+            // the right column stays where it always was (the player's choice), camera hole or not
+            for ((n, b) in boxes) if (n != "right column") for (c in cuts) check(!com.blazebaal.venice.core.HudSafe.overlaps(b, c)) { "$name $side x$hud: the $n is on the camera" }
             val list = boxes.entries.toList()
             for (a in list.indices) for (b in a + 1 until list.size) check(!com.blazebaal.venice.core.HudSafe.overlaps(list[a].value, list[b].value)) { "$name $side x$hud: ${list[a].key} overlaps ${list[b].key}" }
             for ((n, b) in boxes) check(b[0] >= 0f && b[2] <= w && b[1] >= 0f && b[3] <= hh) { "$name $side x$hud: the $n is off the screen" }

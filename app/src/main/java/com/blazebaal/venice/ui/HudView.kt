@@ -92,8 +92,8 @@ class HudView(ctx: Context) : View(ctx) {
     override fun onApplyWindowInsets(insets: android.view.WindowInsets): android.view.WindowInsets { cutsW = -1; postInvalidate(); return super.onApplyWindowInsets(insets) }
     private fun speedoC() = PointF(margin + 48 * s, margin + 48 * s)
     private fun mapRect() = RectF(margin + 104 * s, margin, margin + 104 * s + 112 * s, margin + 112 * s)
-    private fun leverRect() = RectF(width - margin - 48 * s + lay.rightDx, height * 0.40f, width - margin + lay.rightDx, height - margin - 36 * s)
-    private fun sideX() = width - margin - 48 * s - 36 * s + lay.rightDx
+    private fun leverRect() = RectF(width - margin - 48 * s, height * 0.40f, width - margin, height - margin - 36 * s)
+    private fun sideX() = width - margin - 48 * s - 36 * s
     private fun engineBtn() = PointF(sideX(), height * 0.40f + 22 * s)
     private fun trimUp() = PointF(sideX(), height * 0.40f + 82 * s)
     private fun trimDown() = PointF(sideX(), height - margin - 58 * s)
@@ -115,7 +115,7 @@ class HudView(ctx: Context) : View(ctx) {
     // the fuel gauge: a round dial in litres under the damage card (its reserve lamp, the cans' button beside it)
     /** the fuel gauge's pill (set where it is drawn: the row under the top-right buttons, left of the money) */
     private val fuelR = RectF()
-    private fun canBtn(): PointF = PointF(fuelR.left + 18 * s, fuelR.bottom + 26 * s)
+    private fun canBtn(): PointF = PointF(fuelR.right + 24 * s, fuelR.centerY())
     private fun fuelPill(): RectF {
         val txt = fuelPillText(); val w = ink.width(txt, 13f, spacing = 0.05f) + 58 * s; val h = 40 * s
         val bottom = if (GameState.taxiOn) moorRect().top - 10 * s else height - margin - 14 * s
@@ -140,6 +140,8 @@ class HudView(ctx: Context) : View(ctx) {
         val blink = 0.5f + 0.5f * sin(now * 10f)
         val levelCol = when { crit || GameState.fuelDry -> Theme.RED; low -> Color.rgb(255, 150, 30); else -> Color.rgb(64, 214, 140) }
         // ---- the gauge: a slim pill - the pump lamp, a bar in litres (the reserve marked), the litres in figures
+        // under the speedometer, where it was before (and under the damage card when that's on)
+        lay.fuelPill(Settings.damage).let { fuelR.set(it[0], it[1], it[2], it[3]) }
         val r = fuelR
         val bg = if (crit || GameState.fuelDry) blendA(Theme.GLASS, Color.argb(220, 110, 16, 12), blink * 0.55f) else Theme.GLASS
         ink.glass(r, r.height() / 2, bg)
@@ -177,7 +179,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (low && F.hints && GameState.fuelNearName.isNotEmpty()) {
             val name = GameState.fuelNearName; val dd = dist(GameState.fuelNearDist)
             val w = max(ink.width(name, 10f), ink.width(dd, 10f)) + 40 * s
-            val x0 = fuelR.left + (if (GameState.fuelCans > 0 || GameState.fuelPourK > 0f) 44 * s else 0f)
+            val x0 = fuelR.left
             val hr = RectF(x0, fuelR.bottom + 8 * s, x0 + w, fuelR.bottom + 44 * s)
             ink.glass(hr, 10 * s)
             val ax = hr.left + 15 * s; val ay = hr.centerY(); val a = GameState.fuelNearBearing
@@ -805,7 +807,7 @@ class HudView(ctx: Context) : View(ctx) {
         for ((p, ic) in listOf(pauseBtn() to "pause", camBtn() to "camera", jobsBtn() to "jobs")) { ink.glassCircle(p.x, p.y, 22 * s); ink.icon(ic, p.x, p.y) }
         // the weather, small, under the buttons: its icon and the temperature (the ride's result card takes the place
         // while it shows)
-        if (GameState.taxiResult.isNotEmpty() && System.currentTimeMillis() - GameState.taxiResultAt < 7000L) { fuelR.set(width - margin - 118 * s, margin + 54 * s, width - margin, margin + 82 * s); return }
+        if (GameState.taxiResult.isNotEmpty() && System.currentTimeMillis() - GameState.taxiResultAt < 7000L) { rowLeft = width - margin - 118 * s; return }
         // one row under the buttons, right to left: the weather, the bank account (all the money you have, counting
         // up to a new total when a fare is paid), and the online room's players
         val txt = "${Weather.temperature.roundToInt()}°"
@@ -824,11 +826,10 @@ class HudView(ctx: Context) : View(ctx) {
         if (up) { ink.stroke.color = Color.argb(170, 255, 199, 44); ink.stroke.strokeWidth = 1.5f * s; c.drawRoundRect(wr, 14 * s, 14 * s, ink.stroke) }
         ink.coin(wr.left + 15 * s, wr.centerY(), 8.5f * s)
         ink.label(mt, wr.left + 29 * s, wr.centerY() + 5 * s, 13f, Theme.YELLOW, face = Theme.black)
-        val ol = drawOnlineChip(wr.left - 8 * s, wr.top, wr.bottom)
-        // the fuel pill: the row's leftmost
-        val fw = 118 * s
-        fuelR.set(ol - 8 * s - fw, wr.top, ol - 8 * s, wr.bottom)
+        rowLeft = drawOnlineChip(wr.left - 8 * s, wr.top, wr.bottom)
     }
+    /** where the top-right row (weather, money, online) ends on the left */
+    private var rowLeft = 0f
     private var shownCents = -1f
 
     /** Floating arrow under the top-centre pill pointing where to steer for the waypoint (relative to the boat). */
@@ -898,7 +899,7 @@ class HudView(ctx: Context) : View(ctx) {
             // a chip: dark glass, a dot of the event's colour, the words in it - clearly the HUD's, not the world's
             val txt = e.text.uppercase()
             var sz = 11f
-            val maxW = (fuelR.left - 16 * s - (margin + 228 * s)).coerceAtLeast(160 * s) - 40 * s
+            val maxW = (rowLeft - 16 * s - (margin + 228 * s)).coerceAtLeast(160 * s) - 40 * s
             while (sz > 8f && ink.width(txt, sz, Theme.black, 0.06f) > maxW) sz -= 0.5f
             val tw = min(ink.width(txt, sz, Theme.black, 0.06f), maxW)
             val col = if (e.speech) Color.WHITE else e.color
