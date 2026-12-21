@@ -28,7 +28,9 @@ class GpuTile(
     val frontage: Mesh? = null,
     /** false: a full tile without its close-up detail mesh yet (it is loaded only near the camera, see TileStreamer) */
     val detOk: Boolean = true,
+    val bounds: CityBounds = CityBounds(0f,0f,-2f,TILE_SIZE.toFloat(),TILE_SIZE.toFloat(),100f),
 ) {
+    var lastVisibleNs = 0L
     val model = Mat4.translation(ox, oy, 0f)
     val groundModel = Mat4.translation(ox, oy, Z.GROUND)
     val marshModel = Mat4.translation(ox, oy, Z.MARSH)
@@ -39,13 +41,13 @@ class GpuTile(
         if (maskTex != 0) Tex.release(maskTex); if (classTex != 0) Tex.release(classTex)
     }
     /** the same chunk without its detail (it moved out of the detail radius): keeps the far version and the ground */
-    fun farOnly(): GpuTile { releaseDetail(); return GpuTile(tx, ty, ox, oy, null, null, null, null, maskTex, classTex, hasMarsh, lod, false) }
+    fun farOnly(): GpuTile { releaseDetail(); return GpuTile(tx, ty, ox, oy, null, null, null, null, maskTex, classTex, hasMarsh, lod, false, bounds = bounds) }
     /** the same tile with its close-up detail mesh added (the other meshes are shared, not copied) */
-    fun withDetail(det: Mesh?, cells: SubCells?) = GpuTile(tx, ty, ox, oy, facade, generic, det, vegetation, maskTex, classTex, hasMarsh, lod, full,
-        genCells, cells, facCells, vegCells, frontage, true)
+    fun withDetail(det: Mesh?, cells: SubCells?, extra: CityBounds) = GpuTile(tx, ty, ox, oy, facade, generic, det, vegetation, maskTex, classTex, hasMarsh, lod, full,
+        genCells, cells, facCells, vegCells, frontage, true, bounds.copy().also { it.include(extra.v) })
     /** the same tile without its close-up detail mesh (released): it left the detail distance */
     fun withoutDetail(): GpuTile { detail?.release(); return GpuTile(tx, ty, ox, oy, facade, generic, null, vegetation, maskTex, classTex, hasMarsh, lod, full,
-        genCells, null, facCells, vegCells, frontage, false) }
+        genCells, null, facCells, vegCells, frontage, false, bounds) }
 }
 
 private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer?, val gen: FloatBuffer?, val det: FloatBuffer?, val veg: FloatBuffer?,
@@ -59,8 +61,21 @@ private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer
         val data = com.blazebaal.venice.core.CityNormals.compact(src, stride)
         val packed = data !== src
     }
+    val bounds = CityBounds(0f,0f,-2f,TILE_SIZE.toFloat(),TILE_SIZE.toFloat(),2f).apply {
+        fun mesh(buf: FloatBuffer?, stride: Int, cells: SubCells?) {
+            if (cells != null) {
+                for (i in cells.count.indices) if (cells.count[i] > 0) include(cells.box, i*6)
+            } else if (buf != null) {
+                var i=0
+                while (i+2<buf.limit()) { include(buf[i],buf[i+1],buf[i+2]); i+=stride }
+            }
+        }
+        mesh(fac,FSTRIDE,facCells); mesh(gen,STRIDE,genCells); mesh(det,STRIDE,detCells)
+        mesh(veg,STRIDE,vegCells); mesh(lod,FSTRIDE,null)
+        front?.vertices?.let { a -> var i=0; while(i+2<a.size) { include(a[i],a[i+1],a[i+2]); i+=STRIDE } }
+    }
     val streams = arrayOf(Stream(fac,FSTRIDE), Stream(gen,STRIDE), Stream(det,STRIDE),
-        Stream(veg,STRIDE), Stream(lod,FSTRIDE))
+        Stream(veg,STRIDE), Stream(lod,FSTRIDE), Stream(front?.vertices?.let { FloatBuffer.wrap(it) },STRIDE))
     // Pack warm lamp pools into the existing ground lookup on the worker.
     val packedMask = if (detOnly) null else t.hard?.let { hard ->
         val marsh = requireNotNull(t.marsh)
@@ -372,6 +387,18 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     private val retry = ConcurrentLinkedQueue<Int>()
     private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "tile-builder").apply { priority = Thread.MIN_PRIORITY + 1 } }
     private val meshers = ThreadLocal.withInitial { CityMesher() }
+    private val collisionPool=Executors.newSingleThreadExecutor { r -> Thread(r,"collision-prefetch").apply { priority=Thread.NORM_PRIORITY-1; isDaemon=true } }
+    private var physicsTx=Int.MIN_VALUE; private var physicsTy=Int.MIN_VALUE
+    private val physicsBusy=java.util.concurrent.atomic.AtomicBoolean()
+    fun prefetchPhysics(x:Float,y:Float) {
+        val tx=floor((x-map.minX)/TILE_SIZE).toInt(); val ty=floor((y-map.minY)/TILE_SIZE).toInt()
+        if(tx==physicsTx && ty==physicsTy || !physicsBusy.compareAndSet(false,true)) return
+        physicsTx=tx; physicsTy=ty
+        collisionPool.execute {
+            try { world.prefetchCollision(tx,ty) }
+            finally { physicsBusy.set(false) }
+        }
+    }
     private val map = world.map
     @Volatile private var prebuildThread: Thread? = null
 
@@ -502,14 +529,17 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         uploads(maxUploads)
         // unload tiles that left the render distance (with a little hysteresis so they don't flicker at the edge);
         // drop the detail of the ones that left the detail radius, keeping their far version
+        var releases = 0
         val it = tiles.entries.iterator()
         while (it.hasNext()) {
             val e = it.next(); val t = e.value
             val d = hypot(t.cx - cx, t.cy - cy)
-            if (inHold(t.cx, t.cy)) continue
-            if (d > radius + TILE_SIZE * 1.1f) { t.release(); it.remove(); version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
-            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
-            else if (t.full && t.detOk && t.detail != null && d > detailKeep()) { e.setValue(t.withoutDetail()); version++; noteChanged(t.cx, t.cy) }
+            // Do not retain a whole old district for seconds after a teleport: far-away tiles
+            // are retired immediately; during normal cruising throttle the nearby churn.
+            if (inHold(t.cx, t.cy) || releases >= 1 && d <= radius + TILE_SIZE * 2f) continue
+            if (d > radius + TILE_SIZE * 1.1f && t.bounds.distance2(cx-t.ox,cy-t.oy) > (radius+100f)*(radius+100f)) { t.release(); it.remove(); releases++; version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
+            else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); releases++; version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
+            else if (t.full && t.detOk && t.detail != null && d > detailKeep()) { e.setValue(t.withoutDetail()); releases++; version++; noteChanged(t.cx, t.cy) }
         }
         if (hold == null) world.evictFar(cx, cy, rt + 2)
     }
@@ -576,11 +606,16 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val stride = if (stream.packed) originalStride-2 else originalStride
             if (buf == null || buf.capacity() < stride) return true
             val total = buf.capacity() / stride * stride
-            val m = cur ?: Mesh(null, total / stride, stride, layout, packedNormals = stream.packed).also { cur = it; curDone = 0 }
+            val m = cur
+            if (m == null) {
+                cur = Mesh(null, total / stride, stride, layout, packedNormals = stream.packed)
+                curDone = 0
+                return false // budget is re-checked after allocating driver storage
+            }
             val k = minOf(PIECE, total - curDone)
             m.fill(buf, curDone, k); curDone += k
             if (curDone < total) return false
-            when (part) { 2 -> fac = m; 3 -> gen = m; 4 -> det = m; 5 -> veg = m; 6 -> lod = m }
+            when (part) { 2 -> fac = m; 3 -> gen = m; 4 -> det = m; 5 -> veg = m; 6 -> lod = m; 7 -> frontage = m }
             cur = null
             return true
         }
@@ -599,12 +634,12 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
                     4 -> if (piece(STRIDE, SLAYOUT)) part++
                     5 -> if (piece(STRIDE, SLAYOUT)) part++
                     6 -> if (piece(FSTRIDE, FLAYOUT)) part++
-                    7 -> { frontage = b.front?.vertices?.takeIf { it.isNotEmpty() }?.let { Mesh(it) }; part++ }
+                    7 -> if (piece(STRIDE, SLAYOUT)) part++
                 }
             } while (part < 8 && System.nanoTime() < deadline)
             if (part < 8) return null
             return GpuTile(t.tx, t.ty, t.ox, t.oy, fac, gen, det, veg, mask, cls, b.hasMarsh, lod, b.full,
-                b.genCells, b.detCells, b.facCells, b.vegCells, frontage)
+                b.genCells, b.detCells, b.facCells, b.vegCells, frontage, b.detOk, b.bounds)
         }
 
         fun discard() {
@@ -626,7 +661,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val k = b.t.ty * map.tilesX + b.t.tx
             val x = b.t.ox + TILE_SIZE / 2f
             val y = b.t.oy + TILE_SIZE / 2f
-            if (hypot(x - scanX, y - scanY) > radius + TILE_SIZE * 1.1f && !inHold(x, y)) {
+            if (hypot(x - scanX, y - scanY) > radius + TILE_SIZE * 1.1f && b.bounds.distance2(scanX-b.t.ox,scanY-b.t.oy)>(radius+100f)*(radius+100f) && !inHold(x, y)) {
                 job.discard(); pending.remove(k); uploading = null
                 continue
             }
@@ -635,7 +670,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             if (b.detOnly) {
                 // the detail mesh joins the tile already there (if it is still there, full and without one)
                 val old = tiles[k]
-                if (old != null && old.full && !old.detOk) tiles[k] = old.withDetail(replacement.detail, b.detCells)
+                if (old != null && old.full && !old.detOk) tiles[k] = old.withDetail(replacement.detail, b.detCells, b.bounds)
                 else replacement.detail?.release()
                 uploading = null; pending.remove(k); version++; noteChanged(x, y); n++
                 continue
@@ -669,5 +704,5 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
     fun clearCache() { cache?.clear() }
     fun totalTiles() = map.tileKeys().size
     fun pendingCount() = pending.size
-    fun shutdown() { pool.shutdownNow(); prebuildThread?.interrupt() }
+    fun shutdown() { collisionPool.shutdownNow(); pool.shutdownNow(); prebuildThread?.interrupt() }
 }

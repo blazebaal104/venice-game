@@ -38,6 +38,7 @@ object Reports {
             .put("model", "${Build.MANUFACTURER} ${Build.MODEL}").put("android", Build.VERSION.SDK_INT)
             .put("gpu", gpu.ifEmpty { prefs(ctx).getString("gpu", "") }).put("ramMb", mi.totalMem / 1048576)
             .put("mode", if (Settings.simple) "simple" else "real")
+            .put("soc",if(Build.VERSION.SDK_INT>=31) Build.SOC_MODEL else "")
     }
 
     /** first thing in onCreate: from here on a crash leaves a file behind */
@@ -125,17 +126,18 @@ object Reports {
     }
 
     /** true when the server has dealt with it (stored, or refused for good) */
-    private fun post(json: String): Boolean {
+    private fun post(json: String, discardInvalid:Boolean = true): Boolean {
         val c = URL(SERVER).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 8000; c.readTimeout = 10000; c.requestMethod = "POST"; c.doOutput = true
             c.setRequestProperty("content-type", "application/json")
             c.outputStream.use { it.write(json.toByteArray()) }
-            return c.responseCode in 200..299 || c.responseCode == 400 || c.responseCode == 413
+            val status=c.responseCode
+            return status in 200..299 || discardInvalid && (status==400 || status==413)
         } finally { c.disconnect() }
     }
     /** one report now, in the background; `done` on that thread */
     fun send(j: JSONObject, done: (Boolean) -> Unit) {
-        Thread { done(try { post(j.toString()) } catch (_: Exception) { false }) }.apply { isDaemon = true; name = "report" }.start()
+        Thread { done(try { post(j.toString(),discardInvalid=false) } catch (_: Exception) { false }) }.apply { isDaemon = true; name = "report" }.start()
     }
 }

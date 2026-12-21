@@ -15,6 +15,7 @@ object MemTrack {
     fun vboAdd(bytes: Long) { val v = vbo.addAndGet(bytes); if (v > vboPeak.get()) vboPeak.set(v) }
 
     @Volatile var last = ""; private set
+    @Volatile var lastPssMb=0; private set
     private var thread: Thread? = null
 
     /** start the 15 s snapshots (once) */
@@ -38,6 +39,7 @@ object MemTrack {
         val java = (rt.totalMemory() - rt.freeMemory()) shr 20
         val native = Debug.getNativeHeapAllocatedSize() shr 20
         val mi = Debug.MemoryInfo(); Debug.getMemoryInfo(mi)
+        lastPssMb=mi.totalPss/1024
         fun stat(k: String) = (mi.getMemoryStat(k)?.toLongOrNull() ?: -1L) / 1024
         return "mem: total ${mi.totalPss / 1024} · java $java/${rt.maxMemory() shr 20} · native $native · graphics ${stat("summary.graphics")} · " +
             "code ${stat("summary.code")} · vbo ${vbo.get() shr 20} (peak ${vboPeak.get() shr 20}) MB"

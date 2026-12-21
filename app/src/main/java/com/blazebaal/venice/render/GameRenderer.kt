@@ -48,8 +48,11 @@ class LmModel(val asset: String) {
     /** 0 not loaded, 1 being decoded, 2 decoded (data waiting for the upload) */
     @Volatile var state = 0
     @Volatile var data: FloatArray? = null
+    var partial: Mesh? = null
+    var uploadedFloats = 0
     /** bumped when released while decoding: that decode is thrown away */
     @Volatile var gen = 0
+    @Volatile var retryAtNs=0L
 }
 
 class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
@@ -122,6 +125,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var fogStart = 400f; private var fogEnd = 640f
     /** = Settings.renderDistance, read once per frame */
     private var drawDist = 640f
+    private var lowRamDevice=false
     private var tripTime = 0f; private var topKmh = 0f
 
     // ================================================================ boot: one step per frame, with progress
@@ -149,7 +153,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // (and most tiles come pre-baked in the APK anyway)
             streamer = TileStreamer(world, Settings.renderDistance, TileCache(ctx.filesDir, "${java.lang.Long.toHexString(crc)}-m$MESHER_VERSION-e${java.lang.Long.toHexString(mapEdits.hash())}", ctx.assets))
             // a phone with 4 GB (Galaxy A15, Tab S6 Lite) ran out of memory with 8 tiles decoding at once: fewer there
-            streamer.maxInFlight = when (deviceRamMb()) { in 1..4999 -> 3; in 5000..7999 -> 5; else -> 8 }
+            val ram=deviceRamMb(); lowRamDevice=ram in 1..4500
+            streamer.maxInFlight = when (ram) { in 1..4999 -> 2; in 5000..7999 -> 4; else -> 6 }
         },
         "Compilo gli shader della città" to {
             genericFull = Program(Shaders.STD_VS, Shaders.GENERIC_FS, "generic"); generic = genericFull
@@ -324,37 +329,63 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val lmPool = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "landmarks").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
     /** puts on the GPU the landmark models the camera at (fx, fy) can show and drops the ones it can't: the detailed
      *  model inside [farAt] (+ a margin to load it in time), the light one inside the draw distance. One upload a frame. */
+    private val landmarkInFlight=java.util.concurrent.atomic.AtomicInteger()
     private fun streamLandmarks(fx: Float, fy: Float, farAt: Float, drawTo: Float) {
         var uploaded = false
-        for (i in 0 until landmarks.size) {
-            val l = landmarks[i]
-            val d = hypot(l.x - fx, l.y - fy)
-            l.fullM?.let { stream(it, d - l.r * 0.5f < farAt + 220f, d - l.r * 0.5f < farAt + 420f, !uploaded)?.let { uploaded = true } }
-            l.lodM?.let { stream(it, d - l.r < drawTo + 260f, d - l.r < drawTo + 460f, !uploaded)?.let { uploaded = true } }
+        // At most one bounded transfer and at most one newly decoded model held at a time.
+        // Far versions are requested before details so a turn never waits for a huge detailed mesh.
+        for (pass in 0..1) for (i in landmarks.indices) {
+            val l=landmarks[i]
+            val d=hypot(l.x-fx,l.y-fy)
+            if(pass==0) l.lodM?.let { if(stream(it,d-l.r<drawTo+260f,d-l.r<drawTo+460f,!uploaded)) uploaded=true }
+            else l.fullM?.let { if(stream(it,d-l.r*0.5f<farAt+220f,d-l.r*0.5f<farAt+420f,!uploaded)) uploaded=true }
         }
     }
-    /** one model: start its decode when needed, upload it when decoded (if [mayUpload]), release it when no longer
-     *  kept; returns Unit when it uploaded this frame */
-    private fun stream(m: LmModel, need: Boolean, keep: Boolean, mayUpload: Boolean): Unit? {
-        if (!keep) {
-            if (m.mesh != null) { m.mesh?.release(); m.mesh = null }
-            if (m.state != 0) { m.gen++; m.state = 0; m.data = null }
-            return null
+    /** GL thread. The reservation spans decoding AND upload, bounding CPU-side mesh memory. */
+    private fun stream(m:LmModel,need:Boolean,keep:Boolean,mayUpload:Boolean):Boolean {
+        if(!keep) {
+            m.mesh?.release(); m.mesh=null
+            m.partial?.release(); m.partial=null; m.uploadedFloats=0
+            // Do not release a decoder's reservation until it returns.
+            synchronized(m) {
+                if(m.state==1) { m.gen++; m.state=3 }
+                else if(m.state==2) { m.data=null; m.state=0; landmarkInFlight.decrementAndGet() }
+            }
+            return false
         }
-        if (m.mesh != null) return null
-        if (m.state == 0 && need) {
-            m.state = 1; val g = m.gen
+        if(m.mesh!=null) return false
+        if(m.state==0 && need && System.nanoTime()>=m.retryAtNs && landmarkInFlight.compareAndSet(0,1)) {
+            m.state=1; val g=m.gen
             lmPool.execute {
-                val data = readMeshFloats(ctx, m.asset)
-                if (g == m.gen && m.state == 1) { m.data = data; m.state = if (data != null) 2 else 0 }
+                val data=try { readMeshFloats(ctx,m.asset) } catch (_:OutOfMemoryError) { null }
+                synchronized(m) {
+                    if(g==m.gen && m.state==1 && data!=null && data.isNotEmpty() && data.size%12==0) { m.data=data; m.state=2 }
+                    else { if(g==m.gen && m.state==1) m.retryAtNs=System.nanoTime()+10_000_000_000L; m.state=0; landmarkInFlight.decrementAndGet() }
+                }
             }
         }
-        if (m.state == 2 && mayUpload) {
-            val data = m.data
-            m.data = null; m.state = 0
-            if (data != null) { m.mesh = Mesh(data); Bench.uploads++; return Unit }
+        if(m.state==2 && mayUpload) {
+            val data=m.data ?: return false
+            // Allocation of storage is a separate operation from a 256 KiB transfer.
+            val partial=m.partial
+            if(partial==null) {
+                m.partial=Mesh(null,data.size/12)
+                m.uploadedFloats=0
+            } else {
+                val n=minOf(65520,data.size-m.uploadedFloats)
+                if(n>0) {
+                    partial.updateRange(data,m.uploadedFloats/12,n/12)
+                    m.uploadedFloats+=n
+                }
+                if(m.uploadedFloats>=data.size) {
+                    m.mesh=partial; m.partial=null; m.data=null; m.state=0
+                    landmarkInFlight.decrementAndGet()
+                }
+            }
+            Bench.uploads++
+            return true
         }
-        return null
+        return false
     }
 
     companion object {
@@ -1606,7 +1637,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         frameEma += (dt - frameEma) * 0.08f
         if (frameEma > target * 1.12f) { badT += dt; goodT = 0f } else { badT = max(0f, badT - dt * 0.5f); if (frameEma < target * 1.05f) goodT += dt else goodT = 0f }
         // the surface is already the preset's largest internal resolution (MainActivity): 1 = all of it
-        val maxS = 1f; val minS = Settings.minShare()
+        val maxS = 1f
+        // Only on 4GB-class phones in automatic Semplice, let the scaler try 360px on a
+        // 600px surface before Thermal.load deliberately falls to 30 FPS. No change to Alta.
+        val minS = if(lowRamDevice && Settings.simple && Settings.resolution==0) min(Settings.minShare(),0.60f) else Settings.minShare()
         if (scale < minS - 0.01f) scale = minS
         if (scale > maxS + 0.01f) scale = maxS
         if (badT > 0.7f && scale > minS + 0.01f) { scale = max(minS, scale - 0.08f); badT = 0f; goodT = 0f; lastDrop = time }
@@ -2686,6 +2720,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         streamer.radius = drawDist
         streamer.nearRadius = Settings.detailRadius()
         streamer.detailDist = Settings.detailDistance
+        streamer.prefetchPhysics(boat.x,boat.y)
         dealerTick(dt)
         workshopTick(dt)
         if (Workshop.inside()) {
@@ -2720,7 +2755,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             return
         }
         // on the water (not the menu's flyover, which streams for its own camera)
-        streamLandmarks(camX, camY, if (Settings.simple) 110f else 200f, drawDist)
         adaptResolution(rawDt.coerceAtMost(0.1f))
         if (!Bench.scaleLock.isNaN()) scale = Bench.scaleLock
         if (!Bench.on("res70")) scale = 0.7f          // bench: what 70 % internal resolution would give
@@ -2899,6 +2933,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else camPitch = (camPitch + Controls.camPitchDelta * Settings.cameraSensitivity).coerceIn(0.04f, 0.72f)
         Controls.camPitchDelta = 0f
         if (time - camTouchT > 5f) camYawOff *= exp(-dt * 0.9f)
+        val sweep=Bench.sweepYaw(now); if(!sweep.isNaN()) camYawOff=sweep
         val yaw = boat.heading + camYawOff
         // speed feel: the camera used to pull far back as you sped up, which made 130 km/h feel like 70. Now it stays
         // low and close behind the boat, the field of view widens and the water rushes past at the screen edges.
@@ -3139,10 +3174,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
         if (wsShiftOn) { proj[8] += wsShiftX; proj[9] += wsShiftY }
         val vp = Mat4.mul(proj, view,sceneVP)
+        val cullYaw=atan2(-view[6],-view[2])
+        cullPadding=CityFrustum.padding(if(previousCullYaw.isNaN()) 0f else LiveBoats.wrap(cullYaw-previousCullYaw),rawDt)
+        previousCullYaw=cullYaw
         publishTags(vp)
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
         Bench.sec(16)
+        streamLandmarks(camX, camY, if(Settings.simple) 110f else 200f,drawDist)
         streamer.uploadBudgetNs = minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
         val lead = (boat.surge / 36f).coerceIn(-1f, 1f)
         streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)
@@ -3317,10 +3356,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the mirrored facades (detailed chunks and far ones) for the simple water's reflection */
     private fun drawFacadeMirror(vp: FloatArray, maxDist: Float) {
         val pv = Mat4.mul(vp, mirror, mirrorScratch)
-        setPlanes(pv)
+        setPlanes(pv,cullPadding)
         Bench.cat(11); facadeLow.use(); common(facadeLow, vp, mirror, -0.05f, false)
         for (t in streamer.tiles.values) {
-            if (hypot(t.cx - camX, t.cy - camY) > maxDist + 182 || !inFrustum(pv, t.ox, t.oy)) continue
+            if (!tileInRange(t,maxDist) || !frustum.box(t.bounds,t.ox,t.oy)) continue
             val m = (if (t.full) t.facade else t.lod) ?: continue
             facadeLow.mat4("uModel", t.model); drawCityCells(m, if (t.full) t.facCells else null, t)
         }
@@ -3378,14 +3417,21 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // bench: what the light facade shader everywhere would give (bench_skip=faclow)
         val facade = if (!Bench.on("faclow") || reflection) facadeLow else this.facade
         val pv = if (mir === ident) vp else Mat4.mul(vp, mir, mirrorScratch)
-        setPlanes(pv)
+        setPlanes(pv,cullPadding)
         visible.clear()
-        for (t in streamer.tiles.values) if (hypot(t.cx - camX, t.cy - camY) < maxDist + 182 && inFrustum(pv, t.ox, t.oy)) visible.add(t)
+        val visNow = System.nanoTime()
+        for (t in streamer.tiles.values) {
+            if (!tileInRange(t,maxDist)) continue
+            val inside = frustum.box(t.bounds,t.ox,t.oy)
+            if (!reflection && inside) t.lastVisibleNs = visNow
+            if (inside || !reflection && t.lastVisibleNs != 0L && visNow-t.lastVisibleNs < 200_000_000L) visible.add(t)
+        }
+        if (!reflection && Bench.cullDebug) publishCullDebug()
         // nearest chunks first: their walls fill the depth buffer, so the (expensive) facade shader is not run for
         // walls hidden behind them - the hash map's order drew far chunks first about half the time
         if (Bench.on("sort")) sortVisible()
         cover.reset(camX,camY,camZ)
-        if (!reflection && Bench.on("facade") && Bench.on("occlusion")) {
+        if (!reflection && Bench.on("facade") && Bench.experimentalOcclusion && Bench.on("occlusion")) {
             for (t in visible) if (t.full && t.facade != null && boxDist(t) < 40f)
                 t.facCells?.walls?.let { cover.add(it,t.ox,t.oy) }
         }
@@ -3448,7 +3494,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val leanMirror = reflection && Settings.quality <= Settings.BALANCED && Bench.on("mirrorDetail")
         val genDist = if (leanMirror) 75f else if (reflection) 140f else maxDist
         for (t in visible) {
-            if (!t.full || hypot(t.cx - camX, t.cy - camY) > genDist + 182 || !Bench.on("generic")) continue
+            if (!t.full || !tileInRange(t,genDist) || !Bench.on("generic")) continue
             if (t.generic == null && t.frontage == null) continue
             generic.mat4("uModel", t.model)
             t.generic?.let { drawCells(it, t.genCells, t, genDist) }
@@ -3479,7 +3525,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for (l in landmarks) {
             if (!Bench.on("landmarks")) break
             val d = hypot(l.x - camX, l.y - camY)
-            if (d > lmDist + l.r || l.r < d * minSize || !sphereVisible(l.x, l.y, min(20f, l.r * 0.5f), l.r)) continue
+            if (d > lmDist + l.r || l.r < d * minSize || !sphereVisible(l.model[12], l.model[13], l.model[14], l.r)) continue
             if (l.atlas != lastAtlas) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, l.atlas); lastAtlas = l.atlas }
             glUniform4f(generic.loc("uSignRect"), l.signRect[0], l.signRect[1], l.signRect[2], l.signRect[3])
             generic.mat4("uModel", l.model)
@@ -3556,8 +3602,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  diagonal) let up to four whole chunks of balconies, shutters and antennas through - 1.5 M vertices a frame
      *  in "Semplice", half of everything drawn. BOX_MARGIN covers props hanging a little over the chunk edge. */
     private fun boxDist(t: GpuTile): Float {
-        val dx = max(0f, abs(camX - t.cx) - TILE_SIZE / 2f); val dy = max(0f, abs(camY - t.cy) - TILE_SIZE / 2f)
-        return hypot(dx, dy)
+        return sqrt(t.bounds.distance2(camX-t.ox,camY-t.oy))
     }
     /** A chunk mesh, only its sub-cells (see SubCells) that are inside the view and nearer than `fadeDist` (their
      *  exact bounds: a triangle past it is dithered out entirely by the shader, one outside the view is clipped
@@ -3609,7 +3654,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** most vertices a draw run may jump over (off-screen cells only) instead of being split in two */
     private val CELL_BRIDGE = 6144
     /** distance from the camera to the farthest corner of a chunk's square */
-    private fun farDist(t: GpuTile): Float = hypot(abs(camX - t.cx) + TILE_SIZE / 2f, abs(camY - t.cy) + TILE_SIZE / 2f)
+    private fun farDist(t: GpuTile): Float {
+        val b=t.bounds.v
+        // Facade split is 3D, including high roofs.
+        val dx=max(abs(camX-t.ox-b[0]),abs(camX-t.ox-b[3]))
+        val dy=max(abs(camY-t.oy-b[1]),abs(camY-t.oy-b[4]))
+        val dz=max(abs(camZ-b[2]),abs(camZ-b[5]))
+        return sqrt(dx*dx+dy*dy+dz*dz)
+    }
     private fun mooredDist() = min(Settings.detailDistance, if (Settings.simple) 90f else 230f)
 
     private val playerProp get() = if (taxiMode) WakeWaves.TAXI else WakeWaves.RUNABOUT
@@ -4447,7 +4499,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }
 
-    private val planes = FloatArray(20)
+    private val frustum = CityFrustum()
+    private var cullPadding = 1.05f
+    private var previousCullYaw = Float.NaN
+    private fun tileInRange(t:GpuTile,dist:Float):Boolean =
+        t.bounds.distance2(camX-t.ox,camY-t.oy) <= (dist+24f)*(dist+24f)
     /** the 5 frustum planes (left, right, bottom, top, near) of a view-projection, normalised */
     /** nearest first; an insertion sort on precomputed distances (the list is short and already almost in order
      *  from the last frame), with no boxed keys or comparator garbage every pass */
@@ -4462,48 +4518,28 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             visD[j + 1] = d; visible[j + 1] = t
         }
     }
-    private val PLANE_SIGN = floatArrayOf(1f, -1f, 1f, -1f, 1f); private val PLANE_ROW = intArrayOf(0, 0, 1, 1, 2)
-    private fun setPlanes(vp: FloatArray) {
-        for (k in 0 until 5) {
-            val r = PLANE_ROW[k]; val s = PLANE_SIGN[k]
-            val a = vp[3] + s * vp[r]; val b = vp[7] + s * vp[4 + r]; val c = vp[11] + s * vp[8 + r]; val d = vp[15] + s * vp[12 + r]
-            val l = max(sqrt(a * a + b * b + c * c), 1e-6f)
-            planes[k * 4] = a / l; planes[k * 4 + 1] = b / l; planes[k * 4 + 2] = c / l; planes[k * 4 + 3] = d / l
-        }
-    }
-    // Reject only if even the box corner furthest inside a plane is outside it.
-    private fun boxVisible(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float): Boolean {
-        var i = 0
-        while (i < planes.size) {
-            val a = planes[i]; val b = planes[i + 1]; val c = planes[i + 2]
-            val x = if (a >= 0f) x1 else x0
-            val y = if (b >= 0f) y1 else y0
-            val z = if (c >= 0f) z1 else z0
-            if (a*x + b*y + c*z + planes[i + 3] < -0.5f) return false
-            i += 4
-        }
-        return true
-    }
+    private fun setPlanes(vp: FloatArray, padding:Float = 1f) = frustum.set(vp,padding)
+    private fun boxVisible(x0:Float,y0:Float,z0:Float,x1:Float,y1:Float,z1:Float) =
+        frustum.box(x0,y0,z0,x1,y1,z1)
+    private fun sphereVisible(x:Float,y:Float,z:Float,r:Float) = frustum.sphere(x,y,z,r)
 
-    private fun sphereVisible(x: Float, y: Float, z: Float, r: Float): Boolean {
-        for (k in 0 until 5) if (planes[k * 4] * x + planes[k * 4 + 1] * y + planes[k * 4 + 2] * z + planes[k * 4 + 3] < -r) return false
-        return true
-    }
-
-    private fun inFrustum(vp: FloatArray, ox: Float, oy: Float): Boolean {
-        var allLeft = true; var allRight = true; var allBelow = true; var allAbove = true; var allBehind = true
-        for (c in 0 until 8) {
-            val x = ox + if (c and 1 == 0) 0f else TILE_SIZE.toFloat()
-            val y = oy + if (c and 2 == 0) 0f else TILE_SIZE.toFloat()
-            val z = if (c and 4 == 0) -2f else 100f
-            val cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12]
-            val cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13]
-            val cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]
-            if (cx > -cw) allLeft = false; if (cx < cw) allRight = false
-            if (cy > -cw) allBelow = false; if (cy < cw) allAbove = false
-            if (cw > 0) allBehind = false
+    /** Debug only: minimap shows real bounds for resident tiles and the camera's two horizontal view wedges. */
+    private var cullDebugAt=0L
+    private fun publishCullDebug() {
+        val now=System.nanoTime()
+        if(now-cullDebugAt<100_000_000L) return
+        cullDebugAt=now
+        val tiles=FloatArray(streamer.tiles.size*5)
+        var i=0
+        for(t in streamer.tiles.values) {
+            val b=t.bounds.v
+            tiles[i++]=t.ox+b[0]; tiles[i++]=t.oy+b[1]
+            tiles[i++]=t.ox+b[3]; tiles[i++]=t.oy+b[4]
+            tiles[i++]=if(visible.contains(t)) (if(t.full) 2f else 1f) else 0f
         }
-        return !(allLeft || allRight || allBelow || allAbove || allBehind)
+        val yaw=previousCullYaw
+        val half=atan(tan(Math.toRadians(camFov.toDouble()/2).toFloat())*width/max(1f,height.toFloat()))
+        Bench.cullSnapshot= floatArrayOf(camX,camY,yaw,half,atan(tan(half)*cullPadding))+tiles
     }
 
     fun shutdown() { if (::streamer.isInitialized) streamer.shutdown(); if (::live.isInitialized) live.shutdown(); studio?.shutdown(); studio = null; driver?.shutdown(); driver = null }

@@ -307,7 +307,8 @@ class MainActivity : Activity(), GameActions {
         // the GPU's time per part of the picture (phones where it can be measured): the heaviest four
         val gp = r.optJSONObject("gpuPass")
         val gpuLine = if (gp == null || gp.length() == 0) "" else "\nGPU per parte: " + gp.keys().asSequence().map { it to gp.optDouble(it) }.sortedByDescending { it.second }.take(4).joinToString(" · ") { "${it.first} ${it.second} ms" }
-        val numbers = "Obiettivo: ${r.optInt("fpsTarget")} FPS · Limite finale ${r.optInt("fpsCap")} FPS\nFrame oltre 20 ms: ${r.optInt("over20ms")}\nNei momenti peggiori: $low FPS\nScatti: ${r.optInt("hitches")} (caricamento: ${r.optInt("hitchUpload")}, risoluzione: ${r.optInt("hitchRetarget")})\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°$gpuLine"
+        val numbers = "Obiettivo: ${r.optInt("fpsTarget")} FPS · Limite finale ${r.optInt("fpsCap")} FPS\nFrame oltre 20 ms: ${r.optInt("over20ms")}\nP99: ${r.optDouble("p99Ms")} ms · 1% low: $low FPS · 0,1% low: ${r.optDouble("low01")} FPS\nScatti: ${r.optInt("hitches")} (caricamento: ${r.optInt("hitchUpload")}, risoluzione: ${r.optInt("hitchRetarget")})\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°$gpuLine"
+        if(android.os.Build.VERSION.SDK_INT>=31) r.put("soc",android.os.Build.SOC_MODEL)
         val report = Reports.base(this, "bench").put("title", "$fps fps, 1% low $low").put("body", r.toString())
         fun dialog(text: String) = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("$fps FPS di media · $mode").setMessage("$numbers\n\n$text")
         fun ask(text: String) {
@@ -339,7 +340,7 @@ class MainActivity : Activity(), GameActions {
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideSystemUi() }
     override fun onResume() { super.onResume(); glView.onResume(); com.blazebaal.venice.core.net.NetSession.wakeups++; SelfTest.resumes++; if (!Bench.active) Updater.onResume(this); if (Settings.liveWeather) Weather.start(); Vaporetti.start(this); Audio.start(this) }
     override fun onPause() {
-        super.onPause(); glView.onPause(); Settings.save(this); com.blazebaal.venice.core.Fuel.save(); Weather.stop(); Vaporetti.stop(); Audio.stop()
+        super.onPause(); if(Bench.phone) glView.queueEvent { Bench.stopPhone() }; glView.onPause(); Settings.save(this); com.blazebaal.venice.core.Fuel.save(); Weather.stop(); Vaporetti.stop(); Audio.stop()
         // leaving the app mid-run opens the pause menu, so you don't come back to a boat already moving
         if (Controls.screen == Screen.NONE) Controls.screen = Screen.PAUSE
     }

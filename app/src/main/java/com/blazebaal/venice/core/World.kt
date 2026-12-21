@@ -127,6 +127,16 @@ class WorldMap(val map: MapData) {
         return g
     }
 
+    /** Preload the same 3x3 neighborhood as the collision queries, off the renderer.
+     * Collision queries still load a true missing tile synchronously (never pretend land is water). */
+    fun prefetchCollision(tx:Int,ty:Int) {
+        pierGeo(tx,ty)
+        for(dy in -1..1) for(dx in -1..1) {
+            if(Thread.currentThread().isInterrupted) return
+            if(dx!=0 || dy!=0) pierGeo(tx+dx,ty+dy)
+        }
+    }
+
     /** One tile's pier boxes (x, y, rotation, half length, half width) and pontoon polygons, world coordinates. */
     fun tilePiers(tx: Int, ty: Int): Pair<List<FloatArray>, List<FloatArray>>? = pierGeo(tx, ty)?.let { Pair(it.boxes, it.polys) }
 
