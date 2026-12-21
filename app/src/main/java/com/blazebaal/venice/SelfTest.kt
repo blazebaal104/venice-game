@@ -28,6 +28,9 @@ object SelfTest {
     @Volatile var background = false
     /** times the game came back from the background (MainActivity.onResume) */
     @Volatile var resumes = 0
+    /** "cockpit": instead of the full run, photograph every boat's dashboard from the helm (day, dusk, night; engine off,
+     *  key on, running) - tools/selftest/cockpit.sh, workflow "Cockpit shots" */
+    @Volatile var shots = ""
 
     private val problems = LinkedHashSet<String>()
     private fun problem(m: String) { if (problems.size < 40 && problems.add("$stepName: $m")) Log.e(TAG, "PROBLEM $stepName: $m") }
@@ -214,6 +217,36 @@ object SelfTest {
         return l
     }
     private var charReady = 0
+
+    /** every boat's dash from the driver's eyes: engine off, the key on (the gauge check), running, at dusk and at night */
+    private fun cockpit(): List<Step> {
+        val l = ArrayList<Step>()
+        val ids = listOf("starter") + com.blazebaal.venice.core.BoatModels.FOR_SALE.map { it.id }
+        l += Step("pronti", 60f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; Controls.cameraMode = 2 }) { frames > 20 && !GameState.loading }
+        // the Canal Grande ahead, at the start
+        fun place() { go(SPAWN_X, SPAWN_Y, Math.toRadians(41.0).toFloat()); GameState.clearWaypoint() }
+        fun snap(n: String, frames0: Int, setup: () -> Unit, each: () -> Unit = {}) {
+            l += Step(n, 120f, { setup(); shotAt = 0L }) {
+                each()
+                if (frames == frames0 && shotAt == 0L) { shotAt = System.nanoTime(); shot(n) }
+                shotAt != 0L && System.nanoTime() - shotAt > 2_500_000_000L
+            }
+        }
+        for (id in ids) {
+            snap("$id-giorno-spento", 30, { com.blazebaal.venice.core.BoatGarage.testUse(id); place(); GameState.hourOverride = 13f; Controls.engineOn = false; Controls.lightsOn = false
+                GameState.fuelFrac = if (id == "adriatic") 0.18f else if (id == "shadow") 0.06f else 0.72f
+                GameState.fuelL = GameState.fuelFrac * (com.blazebaal.venice.core.BoatModels.byId(id)?.tankL ?: 30); helm(0f, 0f) })
+            // the key: photographed during the gauge check, the needles on their way up
+            snap("$id-giorno-chiave", 4, { Controls.keyRequest = true })
+            snap("$id-giorno-moto", 40, { }, { helm(if (frames > 10) 0.35f else 0f, 0f) })
+            snap("$id-tramonto", 14, { GameState.hourOverride = 19.4f; place() }, { helm(0f, 0f) })
+            snap("$id-notte", 14, { GameState.hourOverride = 22.5f; Controls.lightsOn = true; place() }, { helm(0f, 0f) })
+        }
+        // the HUD from outside the boat (for the cutout check the script turns the phone)
+        snap("hud-esterno", 30, { com.blazebaal.venice.core.BoatGarage.testUse("starter"); Controls.cameraMode = 0; GameState.hourOverride = 13f; place() }, { helm(0.3f, 0f) })
+        l += Step("fine", 10f, { GameState.hourOverride = Float.NaN }) { frames > 3 }
+        return l
+    }
     private var shotAt = 0L; private var wastedShot = false; private var resumed0 = 0; private var back = 0
     private var dt = 0f
 
@@ -221,7 +254,7 @@ object SelfTest {
     fun frame(dt: Float, boat: Boat, world: WorldMap) {
         if (done) { helm(0f, 0f); return }
         this.dt = dt; this.boat = boat; this.world = world
-        if (steps.isEmpty()) { t0 = System.nanoTime(); steps = script(); next() }
+        if (steps.isEmpty()) { t0 = System.nanoTime(); steps = if (shots == "cockpit") cockpit() else script(); next() }
         // ---- what must hold on every frame
         gl("while playing", "")
         if (!(boat.x.isFinite() && boat.y.isFinite() && boat.z.isFinite() && boat.heading.isFinite() && boat.surge.isFinite())) { problem("the boat's position is not a number"); finish(); return }

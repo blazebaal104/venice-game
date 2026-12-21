@@ -100,7 +100,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var camX = 0f; private var camY = 0f; private var camZ = 3f
     private var camOffX = Float.NaN; private var camOffY = 0f; private var camOffZ = 0f
     /** the helm view's pitch: + looking down, - up (radians) */
-    private var helmPitch = 0.1f
+    /** looking a little down by default: the dash and the wheel in the lower part of the view, the water above, like a
+     *  real driver's eyes (it was 0.1: the gauges sat on the screen's bottom edge) */
+    private var helmPitch = 0.30f
     private var camSYaw = 0f; private var camYawOff = 0f; private var camPitch = 0.2f; private var camDist = 8f; private var camFov = 56f
     private var distance = 0.0
 
@@ -263,7 +265,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         frzTex = 0; frozen = false; GameState.frozen = false
         frameDue = 0L
         studio?.dropContext(); studio = null
-        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; helmParts.lost()
+        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; helmParts.lost(); dash.lost()
         wsScene?.lost(); wsCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear()
@@ -1699,6 +1701,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         adaptResolution(dt.coerceAtMost(0.1f))
         ensureTargets()
         resetState()
+        // the cockpit photographs skip the menu's city (an 8 MB upload the emulator's checked JNI chokes on)
+        if (SelfTest.shots.isNotEmpty()) { glClearColor(0.05f, 0.05f, 0.07f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); GameState.menuFrames++; return }
         val ms = menuScene ?: MenuScene(ctx).also { menuScene = it }
         menuT += dt
         GameState.menuFrames++
@@ -1926,7 +1930,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var lastStopPhase = Fuel.Stop.Phase.OUTSIDE
     private var fuelWarn = 0; private var fuelAlarmT = 0f; private var fuelCoughT = 0f; private var fuelHudT = 0f
     private var fuelTowT = -1f; private var fuelTowTo: Fuel.Station? = null
-    private var fuelCamOn = false; private val fuelCam = FloatArray(3)
+    private var fuelCamOn = false; private val fuelCam = FloatArray(3); private val fuelLook = FloatArray(3); private val fuelVel = FloatArray(6)
     private fun fuelId() = if (taxiMode) Fuel.TAXI else BoatGarage.active
     /** returns the share of the throttle the engine can deliver */
     private fun fuelTick(dt: Float, sdt: Float, thr: Float, helm: Boolean): Float {
@@ -1938,7 +1942,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 shift?.auto == null && fuelTowT < 0f && (GameState.taxiPhase == 0 || GameState.taxiPhase == 1 || GameState.taxiPhase == 4 || GameState.taxiPhase == 7)
             stop.watch(boat.x, boat.y, boat.surge, can)
             if (Controls.fuelDock) stop.offer?.let { st ->
-                stop.dock(st, boat.x, boat.y, boat.heading, boat.surge); Controls.lever = 0f
+                val bm = BoatGarage.activeModel()
+                stop.dock(st, boat.x, boat.y, boat.heading, boat.surge, if (taxiMode) 10.2f else bm.lengthM, if (taxiMode) 1.35f else bm.beamM / 2f); Controls.lever = 0f
                 Audio.event(Audio.EV_DEPART, 0.5f)
             }
         } else stop.update(dt)
@@ -2009,7 +2014,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
             if (fuelTowT > 2.6f) fuelTowT = -1f
         }
-        GameState.fuelBlack = black
+        GameState.fuelBlack = max(black, Fuel.Stop.fadeK())
         // the HUD's numbers (a few times a second is plenty)
         fuelHudT -= dt
         if (fuelHudT <= 0f) {
@@ -2053,7 +2058,99 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return helmNow
     }
     /** the helm the driver poses at: the bought hull's own (the starter and the taxi keep the driver's built-in one) */
-    private fun driverHelm(): Helms.Helm? = if (taxiMode || ownHull == null) null else currentHelm().takeIf { it !== Helms.STARTER }
+    private fun driverHelm(): Helms.Helm? = if (taxiMode) null else currentHelm()
+    // ---- the real dashboard of the boat you're at (core/Dashes, core/Instruments, render/DashRender)
+    private val dash = DashRender()
+    /** the dash draws the wheel (the starter's and the bought hulls'; the taxi keeps its own) */
+    private val dashWheel get() = !taxiMode
+    private var lastVp: FloatArray? = null; private var lastFrame: FloatArray? = null
+    private val tapP = FloatArray(2)
+    private val tapVp = FloatArray(16); private val tapFrame = FloatArray(16)
+    /** a tap on the dash in the helm view: the nearest switch, the key or the lanyard under the finger works */
+    private fun dashTap(x: Float, y: Float) {
+        val d = currentDash() ?: return; val vp = lastVp ?: return; val fr = lastFrame ?: return
+        var best = 0.045f; var what = ""
+        fun test(p: FloatArray, w: String) { dash.project(vp, fr, p, tapP); if (tapP[0].isNaN()) return
+            val dd = hypot((tapP[0] - x) * sceneAspect, tapP[1] - y); if (dd < best) { best = dd; what = w } }
+        d.sub?.let { s -> for (sw in d.switches) test(s.at(sw.x, sw.y, 0.015f), "sw:" + sw.s.name) }
+        test(currentHelm().start.p1, "key")
+        d.sub?.let { s -> test(s.at(-s.w / 2 + 0.02f, -s.h / 2 + 0.01f, 0.02f), "lanyard") }
+        when {
+            what == "key" -> Controls.keyRequest = true
+            what == "lanyard" -> { dash.lanyard = !dash.lanyard; Audio.event(Audio.EV_KEY, 0.5f) }
+            what.startsWith("sw:") -> {
+                when (Dashes.Sw.valueOf(what.substring(3))) {
+                    Dashes.Sw.NAV -> Controls.lightsOn = !Controls.lightsOn
+                    Dashes.Sw.ANCHOR -> dash.anchorOn = !dash.anchorOn
+                    Dashes.Sw.BILGE -> dash.bilgeOn = !dash.bilgeOn
+                    Dashes.Sw.SPOT -> dash.spotOn = !dash.spotOn
+                    Dashes.Sw.HORN -> Audio.event(Audio.EV_HORN, 1f, boat.x, boat.y, 0f)
+                    else -> {}
+                }
+                Audio.event(Audio.EV_KEY, 0.45f)
+            }
+        }
+    }
+    private val sceneAspect get() = (scene?.let { it.w.toFloat() / max(1, it.h) } ?: 2.1f)
+    /** a bought hull without its built-in rim (the dash draws a real wheel at the same place, turned with the helm) */
+    private fun stripRim(h: HullModel, id: String): HullModel {
+        val hm = Helms.forBoat(id, 0f) ?: return h
+        val w = hm.wheel ?: return h
+        val ax = floatArrayOf(hm.toward[0], 0f, hm.toward[1])
+        val d = h.data; val out = FloatArray(d.size); var n = 0
+        fun onRim(o: Int): Boolean {
+            val qx = d[o] - w[0]; val qy = d[o + 1] - w[1]; val qz = d[o + 2] - w[2]
+            val al = qx * ax[0] + qz * ax[2]
+            val rx = qx - al * ax[0]; val rz = qz - al * ax[2]
+            val rad = sqrt(rx * rx + qy * qy + rz * rz)
+            return abs(al) < 0.035f && abs(rad - w[3]) < 0.03f
+        }
+        var t = 0; val tri = 36
+        while (t + tri <= d.size) {
+            if (!(onRim(t) && onRim(t + 12) && onRim(t + 24))) { System.arraycopy(d, t, out, n, tri); n += tri }
+            t += tri
+        }
+        return if (n == d.size) h else HullModel(h.id, out.copyOf(n), h.glass)
+    }
+    private var dashWarm = false
+    private var tripM = 0f; private var hoursSaveT = 0f
+    private fun dashId() = if (taxiMode) "taxi" else if (ownHull != null) BoatGarage.active else "starter"
+    private fun currentDash(): Dashes.Dash? = try { Dashes.forHelm(dashId(), currentHelm(), ownHull?.centre ?: 0f) } catch (e: Throwable) { null }
+    /** the dash's own instruments, every frame, from the real state of the boat, the fuel and the engine */
+    private fun instrumentsTick(dt: Float) {
+        val d = currentDash() ?: return
+        val ins = dash.inst; val i = ins.input
+        if (!dashWarm) { dashWarm = true; if (Controls.engineOn) ins.warmStart() }
+        val sd = currentHelm().start
+        val t = GameState.keyT
+        i.key = Helms.power(sd, t, keyTo, if (t >= 0f) !keyTo else Controls.engineOn)
+        i.running = Controls.engineOn && !Fuel.dry
+        i.cranking = t >= 0f && keyTo && sd.crankAt(true).any { t >= it } && t < sd.fireAt(true) + 0.05f
+        i.kmh = boat.speedKmh(); i.speedMax = d.speedMax
+        i.rpm = GameState.rpm; i.rpmScale = d.rpmMax; i.redline = d.redline
+        i.fuel = GameState.fuelFrac; i.litres = GameState.fuelL; i.reserve = Fuel.warnSoft; i.critical = Fuel.warnHard
+        i.engineC = GameState.engineTemp; i.oilWarn = GameState.oilWarn
+        i.trim = Controls.trimPct / 100f
+        i.depth = Instruments.depthOf(GameState.canalWidth)
+        i.heading = boat.heading; i.navLights = Controls.lightsOn; i.night = DayCycle.night
+        i.anchor = dash.anchorOn; i.spot = dash.spotOn; i.bilge = dash.bilgeOn; i.lanyard = dash.lanyard
+        i.wear = if (!taxiMode && WorkshopCatalog.loaded) BoatGarage.modsOf().engineWear / 100f else 0f
+        i.pitchRate = boat.pitch * 4f
+        ins.update(dt)
+        if (ins.beeps > 0) { ins.beeps = 0; Audio.event(Audio.EV_FUEL_ALARM, 0.25f) }
+        // the lanyard pulled: the engine stops at once, like a real kill switch
+        if (!dash.lanyard && Controls.engineOn) { Controls.engineOn = false; Controls.lever = 0f; Events.post("CORDINO DI EMERGENZA STACCATO", Events.WARN, "riattaccalo sul cruscotto per ripartire", cooldownMs = 0) }
+        // the readouts: trip, engine hours (kept per boat), the clock, the water
+        tripM += abs(boat.surge) * dt
+        if (Controls.engineOn) { BoatGarage.addHours(dashId(), dt / 3600f); hoursSaveT += dt; if (hoursSaveT > 60f) { hoursSaveT = 0f; BoatGarage.saveHours() } }
+        dash.tripKm = tripM / 1000f; dash.hours = BoatGarage.hours(dashId())
+        val cal = java.util.Calendar.getInstance()
+        val hr = if (GameState.hourOverride.isNaN()) cal.get(java.util.Calendar.HOUR_OF_DAY) + cal.get(java.util.Calendar.MINUTE) / 60f else GameState.hourOverride
+        dash.clock = "%02d:%02d".format(hr.toInt() % 24, ((hr - hr.toInt()) * 60f).toInt())
+        dash.waterC = Instruments.waterC(cal.get(java.util.Calendar.MONTH) + 1, hr)
+        dash.heading = boat.heading; dash.depth = i.depth; dash.litres = GameState.fuelL; dash.trimPct = Controls.trimPct
+        dash.engines = if (taxiMode) 1 else BoatGarage.activeModel().engines
+    }
     private fun dashTick(dt: Float, thr: Float) {
         if (Controls.keyRequest) {
             Controls.keyRequest = false
@@ -2071,11 +2168,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val t0 = GameState.keyT; val t = t0 + dt; GameState.keyT = t; helmParts.state.startT = t
             val clickAt = if (sd.kind == Helms.Kind.KEY || sd.kind == Helms.Kind.KEY2) 0.36f else -1f
             if (clickAt > 0f && t0 < clickAt && t >= clickAt) Audio.event(Audio.EV_KEY, 1f)
-            if (sd.kind == Helms.Kind.KEY2 && keyTo && t0 < 1.0f && t >= 1.0f) Audio.event(Audio.EV_KEY, 1f)
+            if (sd.kind == Helms.Kind.KEY2 && keyTo && t0 < 2.62f && t >= 2.62f) Audio.event(Audio.EV_KEY, 1f)
+            // the key on to START (the click of the solenoid), the relay when the power comes on
+            if ((sd.kind == Helms.Kind.KEY || sd.kind == Helms.Kind.KEY2) && keyTo && t0 < 1.86f && t >= 1.86f) Audio.event(Audio.EV_KEY, 0.8f)
+            if (keyTo && sd.kind != Helms.Kind.CORD && t0 < sd.powerAt(true) + 0.05f && t >= sd.powerAt(true) + 0.05f) Audio.event(Audio.EV_KEY, 0.35f)
+            if (sd.kind != Helms.Kind.KEY && sd.kind != Helms.Kind.KEY2 && sd.kind != Helms.Kind.CORD && keyTo && t0 < 1.85f && t >= 1.85f) Audio.event(Audio.EV_KEY, 0.7f)
             if (sd.kind != Helms.Kind.KEY && sd.kind != Helms.Kind.KEY2 && sd.kind != Helms.Kind.CORD && t0 < 0.33f && t >= 0.33f) Audio.event(Audio.EV_KEY, 0.7f)
             if (keyTo) for (ca in sd.crankAt(true)) if (t0 < ca && t >= ca) Audio.event(Audio.EV_CRANK, if (Fuel.dry) 0.6f else 1f)
             val fire = sd.fireAt(keyTo)
-            if (!keyFired && t >= fire) { keyFired = true; Controls.engineOn = keyTo; if (!keyTo) Controls.lever = 0f }
+            if (!keyFired && t >= fire) {
+                keyFired = true
+                // without the lanyard on its switch the engine cranks but never catches
+                if (keyTo && !dash.lanyard) Events.post("ATTACCA IL CORDINO DI EMERGENZA", Events.WARN, "tocca il cordino rosso sul cruscotto", cooldownMs = 0)
+                else { Controls.engineOn = keyTo; if (!keyTo) Controls.lever = 0f }
+            }
             if (t > sd.duration(keyTo)) { GameState.keyT = -1f; helmParts.state.startT = -1f }
         }
         // the revs: idle, then with the throttle and the speed (a prop loads the engine: on the plane it pulls the revs up
@@ -2093,6 +2199,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val tTarget = if (running) 78f + 14f * abs(thr) * abs(thr) + 0.18f * wear * abs(thr) else 18f
         GameState.engineTemp += (tTarget - GameState.engineTemp) * (1f - exp(-dt / (if (running) 25f else 90f)))
         GameState.oilWarn = wear > 70f
+        instrumentsTick(dt)
+        if (!Controls.dashTapX.isNaN()) { val x = Controls.dashTapX; val y = Controls.dashTapY; Controls.dashTapX = Float.NaN; if (Controls.cameraMode == 2) dashTap(x, y) }
         GameState.topKmh = top * 3.6f
     }
 
@@ -2349,7 +2457,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (m.id == "starter") { ownHull?.release(); ownHull = null; ownPending = null }
             else if (ownHull?.id != m.mesh) {
                 val want = m.mesh
-                Thread { HullModel.load(ctx, want)?.let { if (BoatGarage.activeModel().mesh == want) ownPending = it } }.apply { name = "own-boat" }.start()
+                val wantId = m.id
+                Thread { HullModel.load(ctx, want)?.let { stripRim(it, wantId) }?.let { if (BoatGarage.activeModel().mesh == want) ownPending = it } }.apply { name = "own-boat" }.start()
             }
         }
         // the taxi shift keeps the taxi's own tuning
@@ -2925,7 +3034,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val lookDown = if (Controls.cameraMode == 2) helmPitch else 0.12f
             // the taxi's matrix for this very frame, before the driver and the eye are placed in it
             if (taxiMode) moored?.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
-            try { val pm = moored?.playerModel; drv.taxi = taxiMode && pm != null && pm[15] != 0f; drv.helm = if (drv.taxi) null else driverHelm(); drv.update(if (drv.taxi) pm!! else boatFrame(), if (drv.helm != null) 0f else wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
+            try { val pm = moored?.playerModel; drv.taxi = taxiMode && pm != null && pm[15] != 0f; drv.helm = if (drv.taxi) null else driverHelm(); drv.update(if (drv.taxi) pm!! else boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
         } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
         Bench.sec(0)
         // from the helm: up to 60 deg up and 48 deg down (outside, the camera's height over the boat as before)
@@ -3061,20 +3170,36 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camFov = 42f
         } else dealerCamOn = false
         if (Fuel.Stop.scripted()) Fuel.Stop.station?.let { st ->
-            // at the pump: a camera out on the water off the berth's quarter, a little high, watching the boat come
-            // alongside and lie there (the card is on the right: the boat sits left of centre)
-            val ex = st.wx(st.pumpX - 7.5f * Fuel.Stop.bow, st.berthY - 9.5f); val ey = st.wy(st.pumpX - 7.5f * Fuel.Stop.bow, st.berthY - 9.5f)
-            val kq = 1f - exp(-dt * 2.4f)
-            if (!fuelCamOn) { fuelCamOn = true; fuelCam[0] = camX; fuelCam[1] = camY; fuelCam[2] = camZ }
-            fuelCam[0] += (ex - fuelCam[0]) * kq; fuelCam[1] += (ey - fuelCam[1]) * kq; fuelCam[2] += (4.0f - fuelCam[2]) * kq
-            camX = fuelCam[0]; camY = fuelCam[1]; camZ = fuelCam[2]
-            val ax = boat.x + st.wx(2.2f * Fuel.Stop.bow, 0f) - st.x; val ay = boat.y + st.wy(2.2f * Fuel.Stop.bow, 0f) - st.y
-            view = Mat4.lookAt(camX, camY, camZ, ax, ay + 0.001f, 1.3f, 0f, 0f, 1f, sceneView)
-            camFov = 50f
+            // at the pump: a camera out on the water square to the berth, looking at the boat's side, the boat left of
+            // centre (the card is on the right). It glides there on springs while the boat comes alongside; casting off,
+            // it glides round behind the boat into the very place the chase camera is, then hands over: no jump.
+            val S = Fuel.Stop; val L = S.boatLen
+            val d = 4.6f + 0.75f * L
+            val sideX = st.wx(S.berthLx, st.berthY - d); val sideY = st.wy(S.berthLx, st.berthY - d); val sideZ = 2.0f + 0.12f * L
+            // the aim: the boat's middle, pushed to the right of the frame by a third of the view's half-width
+            val ox = st.wx(1f, 0f) - st.x; val oy = st.wy(1f, 0f) - st.y
+            val aimX = boat.x + ox * d * 0.34f; val aimY = boat.y + oy * d * 0.34f; val aimZ = 1.0f
+            val chaseX = camX; val chaseY = camY; val chaseZ = camZ; val chaseFov = camFov
+            val w = if (S.phase == Fuel.Stop.Phase.LEAVING) smoother(S.leaveK()) else 0f
+            val qx = sideX + (chaseX - sideX) * w; val qy = sideY + (chaseY - sideY) * w; val qz = sideZ + (chaseZ - sideZ) * w
+            val lx = aimX + (chaseLook[0] - aimX) * w; val ly = aimY + (chaseLook[1] - aimY) * w; val lz = aimZ + (chaseLook[2] - aimZ) * w
+            if (!fuelCamOn) { fuelCamOn = true; fuelCam[0] = camX; fuelCam[1] = camY; fuelCam[2] = camZ; fuelLook[0] = chaseLook[0]; fuelLook[1] = chaseLook[1]; fuelLook[2] = chaseLook[2]; fuelVel.fill(0f) }
+            val sdt = dt.coerceAtMost(0.05f)
+            // critically damped springs; in the handover they tighten so the last frame is the chase camera's own
+            val kp = 1.8f + 6f * w * w
+            fun spring(i: Int, x: Float, target: Float, k: Float): Float { fuelVel[i] += ((target - x) * k * k - 2f * k * fuelVel[i]) * sdt; return x + fuelVel[i] * sdt }
+            fuelCam[0] = spring(0, fuelCam[0], qx, kp); fuelCam[1] = spring(1, fuelCam[1], qy, kp); fuelCam[2] = spring(2, fuelCam[2], qz, kp)
+            fuelLook[0] = spring(3, fuelLook[0], lx, kp + 1f); fuelLook[1] = spring(4, fuelLook[1], ly, kp + 1f); fuelLook[2] = spring(5, fuelLook[2], lz, kp + 1f)
+            // the very end of the handover: exactly the chase camera
+            val e = ((w - 0.85f) / 0.15f).coerceIn(0f, 1f)
+            camX = fuelCam[0] + (chaseX - fuelCam[0]) * e; camY = fuelCam[1] + (chaseY - fuelCam[1]) * e; camZ = fuelCam[2] + (chaseZ - fuelCam[2]) * e
+            val ax = fuelLook[0] + (chaseLook[0] - fuelLook[0]) * e; val ay = fuelLook[1] + (chaseLook[1] - fuelLook[1]) * e; val az = fuelLook[2] + (chaseLook[2] - fuelLook[2]) * e
+            if (e < 1f) {
+                view = Mat4.lookAt(camX, camY, camZ, ax, ay + 0.001f, az, 0f, 0f, 1f, sceneView)
+                camFov = 46f + (chaseFov - 46f) * w
+            }
         } else if (fuelCamOn) {
             fuelCamOn = false
-            // hand the chase camera a start from where the station camera was, so it swings back round smoothly
-            camX = fuelCam[0]; camY = fuelCam[1]
         }
         if (!Dealer.inside()) wsShiftOn = false
         if (Workshop.scripted() && Workshop.inside()) Workshop.current?.let { st ->
@@ -3210,7 +3335,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(8)
         // The mobile mirror uses elapsed time as well as motion. Reproject from the
         // camera that rendered it, with immediate invalidation on large changes.
-        val r = if (Settings.simple) reflLowTarget() else refl!!
+        // (the mode can flip on the UI thread between ensureTargets and here: one frame with the light mirror, no crash)
+        val r = refl?.takeIf { !Settings.simple } ?: reflLowTarget()
         val camMove = hypot(camX - reflCamX, camY - reflCamY) + abs(camZ - reflCamZ)
         val turn = abs(LiveBoats.wrap(yaw - reflYaw))
         val reprojection = (Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("mirrorCache")
@@ -3263,8 +3389,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 hs.fuel = GameState.fuelFrac; hs.litres = GameState.fuelL; hs.temp = GameState.engineTemp; hs.heading = boat.heading
                 hs.running = Controls.engineOn && !Fuel.dry; hs.oil = GameState.oilWarn; hs.night = DayCycle.night
                 val k = lowK()
-                helmParts.draw(vp, frame.copyOf(), hm, sunDir, litSun(k), litSky(k), dt, Settings.quality >= 1 || Controls.cameraMode == 2)
+                // the key, buttons, cover, cord and tiller (the old painted panel is gone: render/DashRender draws the dash)
+                helmParts.draw(vp, frame.copyOf(), hm, sunDir, litSun(k), litSky(k), dt, false)
                 resetState()
+                if (Bench.on("dash")) currentDash()?.let { dd ->
+                    val hv = Controls.cameraMode == 2
+                    run {
+                        val hi = !Settings.simple && Settings.quality > Settings.PERFORMANCE
+                        dash.draw(vp, frame, dd, hm, wheelAng, litCam(), sunDir, litSun(k), litSky(k), if (scene?.isHdr == false) lowK() else 1f, DayCycle.night,
+                            Controls.lightsOn, dt, hv, hi, !taxiMode)
+                        vp.copyInto(tapVp); frame.copyInto(tapFrame); lastVp = tapVp; lastFrame = tapFrame
+                    }
+                    resetState()
+                }
                 glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
             }
         } catch (e: Throwable) { android.util.Log.e("Venice", "helm parts", e) }
@@ -3582,7 +3719,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (swapped) generic.f("uCut", 0f)
             glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
             drawStarterExtras(generic, bm)
-            wheelMesh?.let { wm -> generic.mat4("uModel", wheelModel(bm)); wm.draw(); generic.mat4("uModel", bm) }
+            // (the starter's own wheel only where the dash's real one isn't drawn)
+            if (!dashWheel) wheelMesh?.let { wm -> generic.mat4("uModel", wheelModel(bm)); wm.draw(); generic.mat4("uModel", bm) }
             if (swapped) {}
             else if (!damage.cowlLost) cowlMesh?.draw()
             else engineMesh?.let { em ->

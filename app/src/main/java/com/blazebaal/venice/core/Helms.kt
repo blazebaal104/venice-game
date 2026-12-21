@@ -21,16 +21,20 @@ object Helms {
     class Start(val kind: Kind, val p1: FloatArray, val face: FloatArray, val hand: Int = 1, val p2: FloatArray? = null,
                 /** CORD: the way the cord is pulled; COVER2: the cover's hinge side (up) */
                 val dir: FloatArray? = null) {
-        /** seconds from the request to the engine starting (or stopping) */
+        /** seconds from the request to the engine starting (or stopping). On: the power comes on first (the key to ON,
+         *  a first press of the button), the dashboard checks its gauges (core/Instruments, 1.5 s), then START cranks */
         fun fireAt(on: Boolean) = if (!on) when (kind) { Kind.KEY, Kind.KEY2 -> 0.55f; Kind.BUTTON, Kind.COVER2, Kind.THUMB, Kind.CORD -> 0.45f }
-                                  else when (kind) { Kind.KEY -> 0.95f; Kind.KEY2 -> 1.4f; Kind.BUTTON -> 0.9f; Kind.COVER2 -> 1.15f; Kind.CORD -> 0.66f; Kind.THUMB -> 0.8f }
+                                  else when (kind) { Kind.KEY, Kind.KEY2 -> 2.3f; Kind.BUTTON -> 2.25f; Kind.COVER2 -> 2.3f; Kind.CORD -> 0.66f; Kind.THUMB -> 2.05f }
         /** when the starter motor is heard (one per engine) */
         fun crankAt(on: Boolean): FloatArray = if (!on) floatArrayOf() else when (kind) {
-            Kind.KEY -> floatArrayOf(0.45f); Kind.KEY2 -> floatArrayOf(0.5f, 1.1f); Kind.BUTTON -> floatArrayOf(0.42f)
-            Kind.COVER2 -> floatArrayOf(0.55f, 0.92f); Kind.CORD -> floatArrayOf(0.5f); Kind.THUMB -> floatArrayOf(0.3f)
+            Kind.KEY -> floatArrayOf(1.95f); Kind.KEY2 -> floatArrayOf(1.95f, 2.8f); Kind.BUTTON -> floatArrayOf(1.92f)
+            Kind.COVER2 -> floatArrayOf(2.06f); Kind.CORD -> floatArrayOf(0.5f); Kind.THUMB -> floatArrayOf(1.82f)
         }
         fun duration(on: Boolean) = if (!on) (if (kind == Kind.KEY || kind == Kind.KEY2) 0.95f else 0.85f)
-                                    else when (kind) { Kind.KEY -> 1.45f; Kind.KEY2 -> 1.9f; Kind.BUTTON -> 1.25f; Kind.COVER2 -> 1.6f; Kind.CORD -> 1.35f; Kind.THUMB -> 1.05f }
+                                    else when (kind) { Kind.KEY -> 2.85f; Kind.KEY2 -> 3.6f; Kind.BUTTON -> 2.75f; Kind.COVER2 -> 2.8f; Kind.CORD -> 1.35f; Kind.THUMB -> 2.35f }
+        /** when the boat's power comes on (on) or goes (off): the first click of the key, the first press */
+        fun powerAt(on: Boolean) = if (!on) when (kind) { Kind.KEY, Kind.KEY2 -> 0.45f; Kind.CORD -> 0.45f; else -> 0.42f }
+                                   else when (kind) { Kind.KEY, Kind.KEY2 -> 0.36f; Kind.BUTTON -> 0.42f; Kind.COVER2 -> 0.56f; Kind.THUMB -> 0.3f; Kind.CORD -> 9f }
     }
     /** the instrument panel: its top-left corner, the way to its right and down (unit), its size (m), and the style */
     class Panel(val origin: FloatArray, val right: FloatArray, val down: FloatArray, val w: Float, val h: Float, val style: Int)
@@ -69,7 +73,10 @@ object Helms {
         val panel = Panel(o, r, d, dist(o, a), dist(o, b), S_STARTER)
         val key = dash(0.10f, -0.215f, 0.032f)
         val faceN = norm(v(nx * Boat.KX, 0f, nz))
-        Helm(v(0f, 0f, 0f), null, v(dx, dz), v(nx, nz), v(0f, 0f), null, null, Start(Kind.KEY, key, faceN), panel)
+        // the driver at it in boat metres too (render/Driver used to work in the boat file's units): the seat, a round
+        // 34 cm wheel on the shaft (render/DashRender draws it), laid back like the dash, its axis square to it
+        val up = norm(v(dx * Boat.KX, 0f, dz)); val tw = v(-up[2], 0f, up[0])
+        Helm(Dashes.STARTER_SEAT, Dashes.STARTER_WHEEL, v(up[0], up[2]), v(tw[0], tw[2]), v(sx(1.62f), sz(0.17f)), null, null, Start(Kind.KEY, key, faceN), panel)
     }
     /** the water taxi (tools/blender/boats/taxi_geo.py build_helm): the dark dash panel across the cockpit front facing aft */
     val TAXI: Helm by lazy {
@@ -141,30 +148,46 @@ object Helms {
         val d = s.duration(on); val back = if (s.kind == Kind.THUMB) 0.2f else 0.35f
         return if (t < 0f || t > d) 0f else min(ramp(t, 0f, if (s.kind == Kind.THUMB) 0.2f else 0.33f), 1f - ramp(t, d - back, d))
     }
-    /** the key's turn (rad): 0 OFF, 0.6 ON, 1.2 START; [which] 0 the first key, 1 the second */
+    /** the key's turn (rad): 0 OFF, 0.3 ACC, 0.6 ON, 1.2 START; [which] 0 the first key, 1 the second. On: to ON, held
+     *  there while the gauges check themselves, then to START until the engine catches, then back to ON */
     fun keyAngle(s: Start, t: Float, on: Boolean, running: Boolean, which: Int = 0): Float {
         val rest = if (running) 0.6f else 0f
         if (t < 0f) return rest
-        if (!on) { val a = if (which == 0 || s.kind == Kind.KEY2) 0.6f - 0.6f * ramp(t, if (which == 0) 0.35f else 0.35f, 0.55f) else 0f; return a }
-        val (a0, a1, a2) = if (s.kind == Kind.KEY2 && which == 1) Triple(1.0f, 1.2f, 1.4f) else if (s.kind == Kind.KEY2) Triple(0.35f, 0.55f, 0.75f) else Triple(0.35f, 0.55f, 0.95f)
+        if (!on) return if (which == 0 || s.kind == Kind.KEY2) 0.6f - 0.6f * ramp(t, 0.35f, 0.55f) else 0f
+        val second = s.kind == Kind.KEY2 && which == 1
+        val t0 = if (second) 2.62f else 0.30f
+        val st = if (second) 2.72f else 1.85f
+        val back = if (second) 3.15f else (if (s.kind == Kind.KEY2) 2.30f else 2.35f)
         return when {
-            t < a0 -> 0f
-            t < a1 -> 1.2f * ramp(t, a0, a1)
-            t < a2 -> 1.2f
-            else -> 1.2f - 0.6f * ramp(t, a2, a2 + 0.12f)
+            t < t0 -> 0f
+            t < st -> 0.6f * ramp(t, t0, t0 + 0.12f)
+            t < back -> 0.6f + 0.6f * ramp(t, st, st + 0.08f)
+            else -> 1.2f - 0.6f * ramp(t, back, back + 0.12f)
         }
     }
-    /** how far a button is pushed in (0..1); [which] for the race boat's two */
+    /** the boat's power as a key turn (for core/Instruments): the key itself, or ON from the first press on */
+    fun power(s: Start, t: Float, on: Boolean, running: Boolean): Float {
+        if (t < 0f) return if (running) 0.6f else 0f
+        return when (s.kind) {
+            Kind.KEY -> keyAngle(s, t, on, running)
+            Kind.KEY2 -> max(keyAngle(s, t, on, running, 0), keyAngle(s, t, on, running, 1))
+            else -> if (on) (if (t >= s.powerAt(true) && s.kind != Kind.CORD) 0.6f else 0f) else (if (t >= s.powerAt(false)) 0f else 0.6f)
+        }
+    }
+    /** how far a button is pushed in (0..1); [which] for the race boat's two. On: a short press for the power, then the
+     *  start held while the engine cranks */
     fun press(s: Start, t: Float, on: Boolean, which: Int = 0): Float = when (s.kind) {
-        Kind.BUTTON -> if (!on) ramp(t, 0.33f, 0.42f) * (1f - ramp(t, 0.5f, 0.6f)) else ramp(t, 0.33f, 0.42f) * (1f - ramp(t, 0.86f, 0.95f))
-        Kind.THUMB -> if (!on) ramp(t, 0.22f, 0.3f) * (1f - ramp(t, 0.45f, 0.55f)) else ramp(t, 0.22f, 0.3f) * (1f - ramp(t, 0.76f, 0.84f))
+        Kind.BUTTON -> if (!on) ramp(t, 0.33f, 0.42f) * (1f - ramp(t, 0.5f, 0.6f))
+                       else max(ramp(t, 0.33f, 0.42f) * (1f - ramp(t, 0.5f, 0.6f)), ramp(t, 1.85f, 1.92f) * (1f - ramp(t, 2.3f, 2.4f)))
+        Kind.THUMB -> if (!on) ramp(t, 0.22f, 0.3f) * (1f - ramp(t, 0.45f, 0.55f))
+                      else max(ramp(t, 0.22f, 0.3f) * (1f - ramp(t, 0.36f, 0.44f)), ramp(t, 1.75f, 1.82f) * (1f - ramp(t, 2.1f, 2.18f)))
         Kind.COVER2 -> if (!on) (if (which == 0) ramp(t, 0.33f, 0.4f) * (1f - ramp(t, 0.5f, 0.58f)) else 0f)
-                       else if (which == 0) ramp(t, 0.5f, 0.56f) * (1f - ramp(t, 0.74f, 0.8f)) else ramp(t, 0.88f, 0.94f) * (1f - ramp(t, 1.12f, 1.18f))
+                       else if (which == 0) ramp(t, 0.5f, 0.56f) * (1f - ramp(t, 0.74f, 0.8f)) else ramp(t, 2.0f, 2.06f) * (1f - ramp(t, 2.3f, 2.36f))
         else -> 0f
     }
     /** the race boat's cover (0 down .. 1 up, flipped open to press the buttons) */
     fun cover(s: Start, t: Float, on: Boolean): Float = if (s.kind != Kind.COVER2 || t < 0f) 0f
-        else if (!on) ramp(t, 0.25f, 0.33f) * (1f - ramp(t, 0.62f, 0.72f)) else ramp(t, 0.3f, 0.45f) * (1f - ramp(t, 1.2f, 1.35f))
+        else if (!on) ramp(t, 0.25f, 0.33f) * (1f - ramp(t, 0.62f, 0.72f)) else ramp(t, 0.3f, 0.45f) * (1f - ramp(t, 2.4f, 2.55f))
     /** the pull cord: metres out of the cowl */
     fun cord(s: Start, t: Float, on: Boolean): Float = if (s.kind != Kind.CORD || !on || t < 0f) 0f
         else 0.5f * ramp(t, 0.42f, 0.62f) * (1f - ramp(t, 0.66f, 0.98f))
@@ -177,7 +200,7 @@ object Helms {
             Kind.KEY -> out.roll = keyAngle(s, t, on, running) - (if (on) 0f else 0.6f)
             Kind.KEY2 -> {
                 // the second key after the first
-                val mv = if (on) ramp(t, 0.82f, 0.98f) else 0f
+                val mv = if (on) ramp(t, 2.45f, 2.6f) else 0f
                 val p2 = s.p2 ?: s.p1
                 for (i in 0..2) out.tip[i] = s.p1[i] + (p2[i] - s.p1[i]) * mv
                 out.roll = if (mv < 0.5f) keyAngle(s, t, on, running, 0) - (if (on) 0f else 0.6f) else keyAngle(s, t, on, running, 1)
@@ -188,7 +211,7 @@ object Helms {
                 val p2 = s.p2 ?: s.p1
                 val up = s.dir ?: UP
                 val lift = cover(s, t, on)
-                val atTwo = if (on) ramp(t, 0.8f, 0.88f) else 0f
+                val atTwo = if (on) ramp(t, 1.88f, 1.98f) else 0f
                 val onCover = 1f - ramp(t, 0.42f, 0.5f)
                 for (i in 0..2) {
                     val base = s.p1[i] + (p2[i] - s.p1[i]) * atTwo

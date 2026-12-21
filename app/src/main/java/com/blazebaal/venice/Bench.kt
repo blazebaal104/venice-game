@@ -46,6 +46,10 @@ object Bench {
     /** "simple" / "real" / "" (keep the saved one) */
     @Volatile var mode = ""
     @Volatile var hour = Float.NaN
+    /** the camera to measure from (bench_cam: 0 chase, 1 high, 2 the helm); -1 the player's */
+    @Volatile var cam = -1
+    /** the character at the helm for the run (bench_char: a preset, e.g. rb_m01) */
+    @Volatile var character = ""
     @Volatile var throttle = 0.55f
     @Volatile var gpuQueries = false
     private var phases = intArrayOf(60, 600)
@@ -98,6 +102,7 @@ object Bench {
         cameraTurns=i?.getBooleanExtra("bench_turns",false) ?: false
         SelfTest.on = i?.getBooleanExtra("bench_selftest", false) ?: false
         SelfTest.background = i?.getBooleanExtra("bench_background", false) ?: false
+        SelfTest.shots = i?.getStringExtra("bench_shots") ?: ""
         if (i == null || !SelfTest.on && !i.hasExtra("bench_perf") && !i.hasExtra("bench_mode") && !i.hasExtra("bench_start")) return
         active = true
         savedDamage = Settings.damage
@@ -106,6 +111,8 @@ object Bench {
         drive = i.getBooleanExtra("bench_drive", false)
         mode = i.getStringExtra("bench_mode") ?: ""
         hour = i.getStringExtra("bench_hour")?.toFloatOrNull() ?: Float.NaN
+        cam = i.getStringExtra("bench_cam")?.toIntOrNull() ?: -1
+        character = i.getStringExtra("bench_char") ?: ""
         gpuQueries = i.getBooleanExtra("bench_gpuq", false)
         i.getStringExtra("bench_throttle")?.toFloatOrNull()?.let { throttle = it }
         i.getStringExtra("bench_skip")?.let { s -> skip = s.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toHashSet() }
@@ -127,6 +134,8 @@ object Bench {
         if (drive) Settings.damage = false          // (SelfTest switches it on for its crashes)
         if ((mode == "simple" || mode == "real") && Settings.simple != (mode == "simple")) Settings.applyMode(mode == "simple")
         if (!hour.isNaN()) GameState.hourOverride = hour
+        if (cam >= 0) Controls.cameraMode = cam
+        if (character.isNotEmpty()) Settings.character = com.blazebaal.venice.core.Look(character).encode()
     }
     /** Settings.save calls this first: the player's own damage setting is what gets saved */
     fun beforeSave() { if (drive && !SelfTest.on) { driveDamage = Settings.damage; Settings.damage = savedDamage } }

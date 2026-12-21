@@ -37,6 +37,8 @@ class MainActivity : Activity(), GameActions {
         Reports.install(this)          // crashes are saved, shown on the next launch's menu and (if allowed) sent
         MemTrack.start(this)           // what is using memory, every 15 s (for an out-of-memory report)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // the world under the camera's hole too (both rotations); the HUD reads the cutouts and keeps clear of them
+        if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.also { it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         Settings.load(this)
         com.blazebaal.venice.jobs.Jobs.load(this)
         run {

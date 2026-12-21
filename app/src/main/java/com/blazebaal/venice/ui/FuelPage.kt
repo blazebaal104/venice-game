@@ -15,8 +15,11 @@ class FuelPage(private val ink: Ink, private val gui: Gui) {
     private val dp = ink.baseDp
     private var t0 = System.nanoTime()
     private var tab = 0
-    /** the level to fill to (0..1 of the tank) */
-    private var target = 1f
+    /** the litres chosen to fill (-1: not chosen yet = the full tank) */
+    private var chosenL = -1f
+    private var prevShown = -1f; private var frameNs = 0L; private var frameDt = 0f; private var lastBuy = 0L
+    /** the buttons' little press: which one, when */
+    private var popId = -1; private var popT = 0L
     private var toast = ""; private var toastT = 0L
     // the fill under way: from, to (litres), started at
     private var fillFrom = 0f; private var fillTo = 0f; private var fillT0 = 0L; private var fillPaid = 0L
@@ -26,7 +29,7 @@ class FuelPage(private val ink: Ink, private val gui: Gui) {
         override fun cents() = Jobs.cents
         override fun spend(cents: Long) = Jobs.spend(cents)
     }
-    fun opened() { t0 = System.nanoTime(); tab = 0; target = 1f; fillT0 = 0L }
+    fun opened() { t0 = System.nanoTime(); tab = 0; chosenL = -1f; fillT0 = 0L; prevShown = -1f; lastBuy = 0L }
     fun back() { if (!filling()) Controls.fuelLeave = true }
     private fun filling() = fillT0 != 0L
     private fun say(s: String) { toast = s; toastT = System.currentTimeMillis() }
@@ -36,6 +39,7 @@ class FuelPage(private val ink: Ink, private val gui: Gui) {
         val st = Fuel.Stop.station ?: return
         val id = GameState.fuelBoatId
         val now = System.nanoTime()
+        frameDt = if (frameNs == 0L) 0f else ((now - frameNs) / 1e9f).coerceIn(0f, 0.1f); frameNs = now
         val a = ((now - t0) / 3.5e8f).coerceIn(0f, 1f)
         val e = 1f - (1f - a) * (1f - a)
         val m = 14 * dp
@@ -66,11 +70,17 @@ class FuelPage(private val ink: Ink, private val gui: Gui) {
         val bar = RectF(px, y, px + pw, y + 16 * dp)
         ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(bar, 8 * dp, 8 * dp, ink.fill)
         val f = (lit / cap).coerceIn(0f, 1f)
-        if (tab == 0 && !filling()) {
-            ink.fill.color = Color.argb(70, 70, 200, 240)
-            c.drawRoundRect(RectF(bar.left, bar.top, bar.left + bar.width() * max(f, target), bar.bottom), 8 * dp, 8 * dp, ink.fill)
+        // the blue preview of what you're about to fill: it grows and shrinks smoothly to the amount chosen
+        val prevWant = if (tab == 0 && !filling()) ((Fuel.litres(id) + chosenL) / cap).coerceIn(f, 1f) else f
+        val kk = 1f - exp(-frameDt * 9f)
+        prevShown = if (prevShown < 0f) prevWant else prevShown + (prevWant - prevShown) * kk
+        if (prevShown > f + 0.002f) {
+            ink.fill.color = Color.argb(150, 70, 190, 245)
+            c.drawRoundRect(RectF(bar.left, bar.top, bar.left + bar.width() * prevShown, bar.bottom), 8 * dp, 8 * dp, ink.fill)
         }
         ink.fill.color = levelColor(f); c.drawRoundRect(RectF(bar.left, bar.top, bar.left + max(bar.height(), bar.width() * f), bar.bottom), 8 * dp, 8 * dp, ink.fill)
+        // the pump's flow: a bright edge running at the level while it fills
+        if (filling()) { ink.fill.color = Color.argb(200, 255, 255, 255); val x = bar.left + bar.width() * f; c.drawRoundRect(RectF(x - 3 * dp, bar.top + 2 * dp, x + 1 * dp, bar.bottom - 2 * dp), 2 * dp, 2 * dp, ink.fill) }
         for (k in 1..3) { val x = bar.left + bar.width() * k / 4f; ink.stroke.color = Color.argb(90, 0, 0, 0); ink.stroke.strokeWidth = 1f * dp; c.drawLine(x, bar.top + 3 * dp, x, bar.bottom - 3 * dp, ink.stroke) }
         y += 28 * dp
 
@@ -94,13 +104,12 @@ class FuelPage(private val ink: Ink, private val gui: Gui) {
     /** what the gauge shows: the real level, or the pump's counter while it runs */
     private fun shownLitres(id: String): Float {
         if (!filling()) return Fuel.litres(id)
-        val k = fillK()
-        return fillFrom + (fillTo - fillFrom) * k
+        return fillFrom + (fillTo - fillFrom) * fillEase()
     }
-    private fun fillK(): Float {
-        val secs = (1.2f + (fillTo - fillFrom) / 40f).coerceAtMost(4.5f)
-        return ((System.nanoTime() - fillT0) / 1e9f / secs).coerceIn(0f, 1f)
-    }
+    private fun fillK(): Float = ((System.nanoTime() - fillT0) / 1e9f / fillSecs()).coerceIn(0f, 1f)
+    private fun fillSecs() = (1.4f + (fillTo - fillFrom) / 30f).coerceAtMost(4.5f)
+    /** the counter turns smoothly: slow start, steady, slow finish */
+    private fun fillEase(): Float { val k = fillK(); return k * k * (3f - 2f * k) }
     private fun updateFill(id: String) {
         if (!filling()) return
         val now = System.currentTimeMillis()
@@ -128,51 +137,67 @@ class FuelPage(private val ink: Ink, private val gui: Gui) {
         val room = (cap - have).coerceAtLeast(0f)
         val price = Fuel.price(st, kind, day)
         val maxPay = (Jobs.cents / 100f / price)
-        // quick amounts and the level slider
+        if (chosenL < 0f) chosenL = room
+        chosenL = chosenL.coerceIn(0f, room)
+        // the amounts: +10 L, +25 L (each tap adds, up to the full tank), PIENO; tapped again PIENO clears
         val qw = (pw - 20 * dp) / 3
-        val quick = listOf("+10 L" to 10f, "+25 L" to 25f, "PIENO" to room)
+        val quick = listOf("+10 L" to 10f, "+25 L" to 25f, "PIENO" to -1f)
         for ((i, q) in quick.withIndex()) {
             val r = RectF(px + i * (qw + 10 * dp), y, px + i * (qw + 10 * dp) + qw, y + 40 * dp)
-            if (gui.button(r, q.first, if (i == 2) 1 else 0) && !filling()) { Audio.ui(); target = ((have + q.second) / cap).coerceIn(0f, 1f) }
+            val sel = i == 2 && chosenL >= room - 0.05f && room > 0.05f
+            if (pop(c, i, r) { gui.button(r, q.first, if (sel) 1 else 0) } && !filling()) {
+                Audio.ui(); popId = i; popT = System.nanoTime()
+                chosenL = if (q.second < 0f) (if (sel) 0f else room) else min(room, (if (chosenL >= room - 0.05f) 0f else chosenL) + q.second)
+            }
         }
-        y += 52 * dp
-        ink.label("FINO AL", px, y + 12 * dp, 10.5f, Theme.TEXT_DIM, spacing = 0.15f)
-        ink.label("${(target * 100).roundToInt()} %", px + pw, y + 12 * dp, 13f, Theme.TEXT, Paint.Align.RIGHT)
-        y += 14 * dp
-        if (!filling()) target = gui.slider("fuel", RectF(px, y, px + pw, y + 30 * dp), max(target, have / cap), 0f, 1f).coerceAtLeast(have / cap)
-        y += 38 * dp
-        // the bill
-        val want = (target * cap - have).coerceIn(0f, room)
+        y += 50 * dp
+        // the bill, inside the card: litres x price on the left, the total on the right; what's left after it under
+        val want = chosenL.coerceIn(0f, room)
         val canL = min(want, maxPay)
         val cost = Fuel.costOf(id, st, canL, day)
         ink.label("%.1f L × € %.3f".format(canL, price).replace('.', ','), px, y + 14 * dp, 12f, Theme.TEXT_DIM, face = Theme.condensed)
-        ink.label(eur(cost), px + pw, y + 16 * dp, 20f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black)
-        y += 24 * dp
-        val short = want > maxPay + 0.05f
-        if (short) ink.label(if (canL < 0.5f) "Non hai abbastanza soldi" else "Con i tuoi soldi: %.0f L su %.0f".format(canL, want), px, y + 12 * dp, 11.5f, Theme.RED, face = Theme.condensed)
-        else ink.label("Dopo: ${eur(Jobs.cents - cost)}", px, y + 12 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed)
+        ink.label(eur(cost), px + pw, y + 16 * dp, 18f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black)
         y += 22 * dp
-        val go = RectF(px, min(y, bottom - 64 * dp), px + pw, min(y, bottom - 64 * dp) + 48 * dp)
-        val label = when { filling() -> "EROGAZIONE…"; room < 0.05f -> "SERBATOIO PIENO"; canL < 0.5f -> "SOLDI INSUFFICIENTI"; else -> "EROGA %.0f L".format(canL) }
-        val ok = !filling() && room >= 0.05f && canL >= 0.5f
-        if (gui.button(go, label, if (ok) 1 else 2, "pump") && ok) {
+        val short = want > maxPay + 0.05f
+        if (short) ink.label(if (canL < 0.5f) "Non hai abbastanza soldi" else "Con i tuoi soldi: %.0f L su %.0f".format(canL, want), px, y + 12 * dp, 11f, Theme.RED, face = Theme.condensed)
+        else ink.label("Dopo: ${eur(Jobs.cents - cost)}", px, y + 12 * dp, 11f, Theme.TEXT_DIM, face = Theme.condensed)
+        y += 20 * dp
+        val gh = 46 * dp
+        val go = RectF(px, min(y, bottom - 14 * dp - gh), px + pw, min(y, bottom - 14 * dp - gh) + gh)
+        val label = when {
+            filling() -> "EROGAZIONE…"
+            room < 0.05f -> "SERBATOIO PIENO"
+            want < 0.5f -> "SCEGLI QUANTI LITRI"
+            canL < 0.5f -> "SOLDI INSUFFICIENTI"
+            else -> "EROGA %.0f L".format(canL)
+        }
+        val ok = !filling() && room >= 0.05f && canL >= 0.5f && System.currentTimeMillis() - lastBuy > 700
+        if (pop(c, 3, go) { gui.button(go, label, if (ok || filling()) 1 else 2, "pump") } && ok) {
+            popId = 3; popT = System.nanoTime(); lastBuy = System.currentTimeMillis()
             val before = Fuel.litres(id)
             when (Fuel.buyFuel(id, st, kind, canL, wallet, day)) {
-                Fuel.Buy.OK -> { fillFrom = before; fillTo = Fuel.litres(id); fillPaid = cost; fillT0 = System.nanoTime(); pumpTick = 0L; Audio.ui() }
+                Fuel.Buy.OK -> {
+                    val after = Fuel.litres(id)
+                    if (after < before + canL * 0.5f) {
+                        // never charge for fuel that didn't go in: the money back, and say so
+                        Jobs.refund(cost); android.util.Log.e("Venice", "fuel: paid but the tank went $before -> $after"); say("Pompa bloccata: soldi restituiti")
+                    } else { fillFrom = before; fillTo = after; fillPaid = cost; fillT0 = System.nanoTime(); pumpTick = 0L; chosenL = 0f; Audio.ui() }
+                }
                 Fuel.Buy.NO_MONEY -> say("Non hai abbastanza soldi")
                 Fuel.Buy.FULL -> say("Il serbatoio è già pieno")
                 Fuel.Buy.WRONG_FUEL -> say("Carburante sbagliato")
                 else -> {}
             }
         }
-        // the nozzle going in while it runs: a small animated hose over the boat's side of the card
-        if (filling()) {
-            val k = fillK(); val cx = go.centerX(); val cy = go.top - 14 * dp
-            ink.fill.color = Theme.YELLOW
-            for (i in 0 until 5) { val ph = ((System.nanoTime() / 1e9f) * 2.4f + i / 5f) % 1f; c.drawCircle(cx - 60 * dp + 120 * dp * ph, cy, 2.5f * dp * (1f - abs(ph - 0.5f)), ink.fill) }
-            ink.label("%.1f L".format(shownLitres(id) - fillFrom).replace('.', ','), cx, cy - 8 * dp, 12f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
-            if (k >= 1f) {}
-        }
+        if (filling()) ink.label("+%.1f L".format(shownLitres(id) - fillFrom).replace('.', ','), px + pw - 14 * dp, go.top - 8 * dp, 12f, Theme.TEXT, Paint.Align.RIGHT, Theme.black)
+    }
+    /** draws [body] (a button) a touch smaller for a moment after it was pressed: in to 94 %, back out */
+    private inline fun pop(c: Canvas, id: Int, r: RectF, body: () -> Boolean): Boolean {
+        val k = if (popId == id) ((System.nanoTime() - popT) / 2.2e8f).coerceIn(0f, 1f) else 1f
+        val sc = 1f - 0.06f * sin(k * PI.toFloat())
+        val sv = c.save(); c.scale(sc, sc, r.centerX(), r.centerY())
+        val hit = try { body() } finally { c.restoreToCount(sv) }
+        return hit
     }
 
     private fun shopTab(c: Canvas, st: Fuel.Station, id: String, px: Float, pw: Float, y0: Float, bottom: Float) {
