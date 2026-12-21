@@ -212,6 +212,7 @@ void main() {
     if (uHero > 0.5) {
         if (uHeroFade < .999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))) > uHeroFade) discard;
         if (uHeroPaint > .5 && abs(vA.x+1.75)<.02 && abs(vA.y-.44)<.015) col=uHeroCowl;
+        if (uHeroPaint > 1.5 && abs(vA.x+1.7)<.02 && vA.y>.9) col=uHeroCowl;
         float g = clamp(-1.0 - code, 0.0, 0.92);
         vec3 key = normalize(vec3(-0.60, 0.45, 0.87));
         vec3 fill = normalize(vec3(0.25, -0.78, 0.45));
@@ -948,7 +949,7 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
                 }
                 pr.f("uHeroFade", fade)
                 val cm = Mat4.mul(em, Mat4.translation(-.12f * oc,.54f * oc,.85f * oc))
-                pr.f("uHeroPaint", 1f)
+                pr.f("uHeroPaint", if (config.engine == "stock") 1f else 2f)
                 if (config.engine == "stock") pr.vec3("uHeroCowl", .34f,.38f,.43f) else pr.vec3("uHeroCowl",selected.cowl)
                 pr.mat4("uModel", cm); details[1]?.draw()
                 pr.f("uHeroPaint", 0f)

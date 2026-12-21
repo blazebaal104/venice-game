@@ -12,7 +12,7 @@ cowl=[]; base=[]
 for i in range(0,len(vs),3):
     tri=vs[i:i+3]; m=tuple(round(x,3) for x in tri[0][8:])
     # All outer upper housing, seam and badge lift together; existing stainless prop is replaced.
-    if m==(-1.85,.62,.63,.65): continue
+    if m==(-1.85,.62,.63,.65) or (m==(-1.85,.88,.89,.91) and max(v[2] for v in tri)<-.6): continue
     (cowl if m in [(-1.75,.44,.455,.48),(-1.2,.05,.05,.055),(-1.7,.95,.95,.94)] and min(v[2] for v in tri)>.38 else base).extend(tri)
 write('engine_cowl',cowl); write('engine_base',base)
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
@@ -53,6 +53,18 @@ def export(name):
                 verts.append((*p,*n,0,0,-1-gloss,*c))
         ev.to_mesh_clear()
     write(name,verts)
+# Fixed splined shaft stays attached when the propeller and its locking nut are removed.
+cyl('Prop shaft bearing',(-.50,0,-.655),.04,.055,alloy,(1,0,0))
+cyl('Prop shaft',(-.605,0,-.655),.022,.222,steel,(1,0,0),32)
+for i in range(12):
+    a=math.tau*i/12
+    box('Shaft spline',(-.621,.022*math.cos(a),-.655+.022*math.sin(a)),(.165,.004,.004),steel,.0006)
+for i in range(7):
+    cyl('Thread crest',(-.70+i*.004,0,-.655),.024,.0025,steel,(1,0,0),24)
+export('_shaft')
+shaft=struct.iter_unpack('>12f',zlib.decompress((out/'_shaft.mesh').read_bytes())[4:])
+base.extend(shaft);write('engine_base',base);(out/'_shaft.mesh').unlink()
+bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 # Vertical-crankshaft marine four-stroke silhouette, within original cowl envelope.
 box('Crankcase',(-.40,0,.49),(.35,.25,.36),alloy,.025)
 box('Cylinder block',(-.56,0,.51),(.22,.30,.32),dark,.018)
@@ -64,6 +76,17 @@ for z in [.41,.48,.55,.62]:
     for y in [-.12,.12]:cyl('Head bolt',(-.787,y,z),.012,.012,steel,(1,0,0),6)
     cyl('Spark plug boot',(-.66,.15,z),.019,.06,rubber,(0,1,0))
     hose('Ignition lead',[(-.66,.18,z),(-.58,.20,z+.02),(-.45,.17,.64)],.006,red)
+# Additional casting ribs, sealed coil terminals, clamps and a ribbed ventilation cover.
+for z in (.425,.465,.505,.545,.585,.625):
+    box('Cam cover cast stiffener',(-.786,0,z),(.009,.17,.009),dark,.002)
+for y in (-.086,.086):
+    for z in (.397,.638):
+        cyl('Cam cover fastener',(-.795,y,z),.009,.008,steel,(1,0,0),8)
+for z in (.44,.51,.58,.65):
+    box('Coil connector',(-.63,.163,z),(.055,.027,.028),plastic,.004)
+    cyl('Hose clip screw',(-.575,.20,z-.007),.004,.012,steel,(0,1,0),10)
+for x in (-.62,-.52,-.42):
+    box('Crankcase casting rib',(x,.13,.43),(.015,.022,.09),alloy,.003)
 cyl('Flywheel',(-.39,0,.72),.135,.045,steel)
 cyl('Flywheel hub',(-.39,0,.754),.043,.035,dark)
 for i in range(12):
