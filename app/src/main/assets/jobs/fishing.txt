@@ -1,0 +1,51 @@
+# Pescatore: every number of the fishing job is here (balance table: docs/jobs-balance.md; sources: docs/jobs-sources.md).
+# Lines: section|fields...   # comments
+#
+# ---- economy and gear (one line each)
+# pay|multiplier on the market's price per kg (the game's money is faster than real money, like the taxi's fares)
+pay|3.0
+# hold|kg the hold takes at each Stiva level (0..5)
+hold|12|18|26|36|50|70
+# ice|hours of real time a catch keeps "freschissimo" on ice at each Stiva level; fish lose freshness after that
+ice|1.0|1.5|2.5|4|6|9
+# speed|top speed km/h while fishing at each Motore level
+speed|42|50|58|66|74|82
+# bite|seconds of the strike window at each Attrezzatura level (tap when the float goes under)
+bite|0.55|0.65|0.75|0.85|0.95|1.1
+# line|breaking tension at each Attrezzatura level (1 = the base line)
+line|1.0|1.12|1.25|1.4|1.55|1.75
+# reel|metres a second the reel winds in at each Attrezzatura level
+reel|2.2|2.5|2.8|3.1|3.5|4.0
+# cast|metres of the longest cast at each Attrezzatura level
+cast|18|22|26|30|35|40
+# zonecfg|zone radius (m)|the most a boat may be moving to fish (m/s)|market ring radius (m)
+zonecfg|170|0.8|30
+# market|where the catch is sold. id|name|kind real/fittizio|lat|lon|days (1 Mon..7 Sun)|open hour|close hour|price factor
+market|rialto|Pescheria di Rialto|real|45.43943|12.33530|2,3,4,5,6|7|14|1.0
+market|tronchetto|Mercato ittico all'ingrosso (Tronchetto)|fittizio|45.44139|12.30937|1,2,3,4,5,6,7|0|24|0.6
+#
+# ---- fishing zones: id|name|lat|lon|depth m|species:weight,...
+zone|misericordia|Sacca della Misericordia|45.4462|12.3375|2|go:5,anguela:5,volpina:3,bisato:2,moeca:2
+zone|orfano|Canale Orfano|45.4205|12.3560|12|branzin:4,orada:4,barbon:2,sepa:3,canocia:2
+zone|selena|Canale di Sant'Elena|45.4260|12.3670|5|orada:4,sepa:5,volpina:3,go:2,sfogio:1
+zone|sessola|Sacca Sessola|45.4135|12.3200|3|go:4,passera:3,sfogio:3,moeca:3,bisato:2
+zone|navi|Canale delle Navi (Certosa)|45.4330|12.3790|8|branzin:5,orada:3,bosega:3,barbon:2,sepa:2
+zone|secondo|Canale di San Secondo|45.4500|12.3150|4|volpina:4,bosega:4,go:3,bisato:2,anguela:3
+zone|nord|Laguna nord, oltre Murano|45.4540|12.3600|1.5|go:5,moeca:4,passera:3,anguela:3,bisato:2
+zone|fusina|Canale di Fusina|45.4210|12.2900|7|branzin:4,volpina:3,orada:2,canocia:3,sfogio:2
+#
+# ---- species: id|italiano|scientific|veneziano|min cm|max cm|weight a|b (g = a * cm^b)|EUR/kg at the market|fight 0..1|
+#      shape (fish, flat, eel, cuttle, mantis, crab)|top rgb|belly rgb|pattern|best hours (from-to)|months (1..12)
+species|go|Ghiozzo gò|Zosterisessor ophiocephalus|gò|10|25|0.0095|3.10|18|0.25|fish|95,90,62|196,188,150|spots|6-11|1,2,3,4,5,6,7,8,9,10,11,12
+species|branzin|Spigola (branzino)|Dicentrarchus labrax|branzin|25|80|0.0089|3.07|30|0.85|fish|92,104,116|230,232,236|plain|4-8,18-22|1,2,3,4,5,9,10,11,12
+species|orada|Orata|Sparus aurata|orada|20|55|0.0120|3.00|28|0.75|fish|120,130,138|222,224,226|gold|7-12,16-19|4,5,6,7,8,9,10
+species|volpina|Cefalo (muggine)|Mugil cephalus|volpina|25|60|0.0105|2.95|9|0.6|fish|80,96,110|214,218,222|stripes|9-17|3,4,5,6,7,8,9,10,11
+species|bosega|Cefalo bosega|Chelon labrosus|bosega|25|55|0.0110|2.95|8|0.55|fish|88,98,104|210,214,216|stripes|9-17|3,4,5,6,7,8,9,10,11
+species|bisato|Anguilla|Anguilla anguilla|bisato|40|90|0.0007|3.20|22|0.7|eel|58,62,40|170,160,110|plain|20-5|5,6,7,8,9,10,11
+species|sfogio|Sogliola|Solea solea|sfogio|18|35|0.0068|3.10|35|0.35|flat|120,96,70|236,230,220|spots|19-6|1,2,3,4,10,11,12
+species|passera|Passera|Platichthys flesus|passera|18|40|0.0105|3.00|12|0.35|flat|96,88,62|238,236,228|spots|0-24|1,2,3,4,11,12
+species|anguela|Latterino|Atherina boyeri|anguela|6|12|0.0060|3.10|14|0.1|fish|160,186,180|238,240,240|band|6-19|1,2,3,4,5,6,7,8,9,10,11,12
+species|barbon|Triglia|Mullus barbatus|barbon|12|25|0.0094|3.10|24|0.3|fish|208,96,80|240,210,196|plain|6-12|5,6,7,8,9,10
+species|sepa|Seppia|Sepia officinalis|sepa|10|25|0.2100|2.70|16|0.45|cuttle|120,104,86|226,214,196|zebra|17-23|2,3,4,5,6
+species|canocia|Canocchia (cicala di mare)|Squilla mantis|canocia|10|20|0.0110|3.00|20|0.3|mantis|188,178,150|226,220,200|plain|18-6|10,11,12,1,2,3
+species|moeca|Granchio (moeca)|Carcinus aestuarii|moeca|4|7|0.2500|2.90|60|0.15|crab|70,96,60|196,190,150|plain|0-24|3,4,5,10,11

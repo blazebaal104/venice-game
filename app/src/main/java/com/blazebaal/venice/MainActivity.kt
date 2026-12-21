@@ -41,6 +41,7 @@ class MainActivity : Activity(), GameActions {
         if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.also { it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         Settings.load(this)
         com.blazebaal.venice.jobs.Jobs.load(this)
+        com.blazebaal.venice.jobs.JobBook.load(this)
         run {
             val prefs = getSharedPreferences("venice", MODE_PRIVATE)
             com.blazebaal.venice.core.BoatGarage.asyncSave = true
