@@ -95,6 +95,8 @@ object Workshop {
     var innerDoor = 1f; private set
     /** UI -> workshop renderer only: -1 general, 0 engines, 1 propellers, 2 components, 3 unlock. */
     @Volatile var engineView = -1
+    @Volatile var engineFrameH = 0.48f
+    @Volatile var enginePropSeated = false
     @Volatile var wantExit = false
     /** the boat's damage as the renderer has it (the menu prices the repair from it) */
     @Volatile var damage = WorkshopCatalog.Damage(0, 0, false, false)
