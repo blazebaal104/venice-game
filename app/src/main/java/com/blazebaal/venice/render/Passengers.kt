@@ -15,12 +15,15 @@ import java.util.concurrent.Future
 import kotlin.math.*
 
 class Passengers(private val ctx: Context) {
+    companion object { /** the taxi cabin's ceiling, world height (the roof's crown 1.66-1.72 less its thickness and a hand) */ const val CEILING = 1.58f }
     private class Actor(val m: TaxiShift.Member) {
         var load: Future<ChrData>? = null
         var model: ChrModel? = null; var poser: Poser? = null; var pose = FloatArray(0)
         val model4 = FloatArray(16)
         var ready = false
         var hairTop = 0f
+        /** extra stoop (0..1.5) worked out so the head stays under the cabin's ceiling, whoever is this tall */
+        var duck = 0f
         var lastSeen = 0
     }
     private val skin by lazy { Program(CharacterStudio.VS, CharacterStudio.FS, "passengers") }
@@ -106,6 +109,17 @@ class Passengers(private val ctx: Context) {
             val ps = a.poser ?: continue
             if (!ps.ok || a.m.gone) { a.ready = false; continue }
             pose(a, ps, dt, time)
+            // the cabin's ceiling (inside the roof, 1.66 m over the water; the sole at 0.25): a tall person bends further
+            // walking in, slumps a little lower in the seat - the head never goes through it. Twice, to settle the fit
+            if (a.m.inCabin) {
+                for (it in 0 until 2) {
+                    val over = headTop(a) - CEILING
+                    if (over <= 0f) break
+                    a.duck = (a.duck + over / max(0.5f, a.m.look.height * a.m.scale) * 2.6f).coerceAtMost(1.5f)
+                    pose(a, ps, 0f, time)
+                }
+                if (headTop(a) < CEILING - 0.06f) a.duck = max(0f, a.duck - dt * 0.4f)
+            } else a.duck = max(0f, a.duck - dt * 1.2f)
         }
         // the pram and the other things held
         val pr = shift.pram
@@ -133,6 +147,8 @@ class Passengers(private val ctx: Context) {
         }
     }
 
+    /** the top of the hair, in the world (the model is scaled by the person's height) */
+    private fun headTop(a: Actor): Float = a.model4[14] + a.hairTop * a.model4[10]
     private fun place(out: FloatArray, x: Float, y: Float, z: Float, yaw: Float, s: Float) {
         val c = cos(yaw) * s; val sn = sin(yaw) * s
         out.fill(0f); out[0] = c; out[1] = sn; out[4] = -sn; out[5] = c; out[10] = s; out[12] = x; out[13] = y; out[14] = z; out[15] = 1f
@@ -151,7 +167,8 @@ class Passengers(private val ctx: Context) {
         val pushing = m.spec.carry == TaxiTalk.Carry.STROLLER || m.spec.carry == TaxiTalk.Carry.CART
         // bent down: the pelvis lowered (knees bending, the feet stay on the floor), the back leaning forward, the
         // head bowed - under the cabin roof and through its doors. Eased by TaxiShift along each step.
-        val cr = m.crouch.coerceIn(0f, 1f)
+        val cr = (m.crouch + a.duck).coerceIn(0f, 1f)
+        val slump = (m.crouch + a.duck - 1f).coerceIn(0f, 0.5f) + (if (sit) a.duck else 0f)
         val crouchPelvis = pz * (1f - 0.5f * cr)
         when {
             sit -> {
@@ -159,10 +176,10 @@ class Passengers(private val ctx: Context) {
                 // knees: lowered into it over a second from the stoop it arrived in, with a little settle at the end
                 val k = m.sitT.coerceIn(0f, 1f); val e = 1f - (1f - k) * (1f - k) * (1f - k)
                 val settle = sin(PI.toFloat() * ((k - 0.7f) / 0.3f).coerceIn(0f, 1f)) * 0.012f
-                seatPelvis = crouchPelvis + (0.46f / h - crouchPelvis) * e - settle
+                seatPelvis = crouchPelvis + (0.46f / h - crouchPelvis) * e - settle - 0.05f * slump.coerceAtMost(1f)
                 feet[0] = v(fx * 0.9f, -0.40f * e - 0.06f, fz); feet[1] = v(-fx * 0.9f, -0.40f * e - 0.06f, fz)
                 grips[0] = v(0.17f, -0.24f, seatPelvis + 0.10f); grips[1] = v(-0.17f, -0.24f, seatPelvis + 0.10f)
-                yawH = sin(time * 0.35f + m.seat * 2f) * 0.25f * e; pitchH = 0.04f + 0.25f * (1f - e) * cr; lean = 0.05f + 0.5f * (1f - e) * cr
+                yawH = sin(time * 0.35f + m.seat * 2f) * 0.25f * e * (1f - 0.6f * slump.coerceAtMost(1f)); pitchH = 0.04f + 0.25f * (1f - e) * cr + 0.25f * slump; lean = 0.05f + 0.5f * (1f - e) * cr + 0.35f * slump
             }
             m.anim == TaxiShift.Anim.WALK -> {
                 val sw = sin(ph); val sw2 = sin(ph + PI.toFloat())
@@ -186,7 +203,7 @@ class Passengers(private val ctx: Context) {
                 // the head: steady over the stride with a small counter-sway, glancing down at the step when ducking
                 yawH = sin(ph) * 0.06f + sin(time * 0.7f + m.seat) * 0.12f * (1f - cr)
                 pitchH = 0.05f + 0.5f * cr
-                lean = (if (pushing) 0.10f else 0.05f) + 0.85f * cr
+                lean = (if (pushing) 0.10f else 0.05f) + 0.85f * cr + 0.4f * slump
             }
             m.anim == TaxiShift.Anim.PHOTO -> {
                 // the camera at the eye, the head back a little; the free weight on one foot
@@ -198,7 +215,7 @@ class Passengers(private val ctx: Context) {
                 if (pushing) { grips[0] = v(0.14f, -0.55f, pz + 0.05f); grips[1] = v(-0.14f, -0.55f, pz + 0.05f); lean = 0.1f }
                 // waiting: weight shifting, the head looking about (at the boat coming in, along the quay)
                 yawH = sin(time * 0.5f + m.seat * 1.7f) * 0.35f; pitchH = sin(time * 0.31f + m.seat) * 0.05f
-                lean += 0.6f * cr
+                lean += 0.6f * cr + 0.4f * slump
                 bob = sin(time * 0.9f + m.seat) * 0.004f
             }
         }
