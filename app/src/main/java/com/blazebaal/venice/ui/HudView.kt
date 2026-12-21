@@ -96,8 +96,12 @@ class HudView(ctx: Context) : View(ctx) {
     private val taxiYellow = Color.rgb(255, 199, 44)
     // ---- fuel (core/Fuel): the gauge card under the damage card, the cans' button beside it, the nearest station's hint
     // beside that, and one pill at the bottom centre (the pump on offer, or the tow when dry)
-    private fun fuelCard(): RectF { val top = margin + 128 * s + (if (Settings.damage) 44 * s else 0f); return RectF(margin, top, margin + 96 * s, top + 40 * s) }
-    private fun canBtn(): PointF { val r = fuelCard(); return PointF(r.right + 26 * s, r.centerY()) }
+    // the dashboard: the speedometer top left; under it the fuel gauge (a dial in litres with its reserve lamp) and the
+    // instrument panel (revs, engine temperature, compass, warning lamps); the cans' button at the panel's end
+    private fun fuelDialC() = PointF(margin + 34 * s, margin + 142 * s)
+    private fun sensorRect() = RectF(margin + 74 * s, margin + 118 * s, margin + 216 * s, margin + 174 * s)
+    private fun canBtn(): PointF { val r = sensorRect(); return PointF(r.right + 24 * s, r.centerY()) }
+    private fun belowDash() = margin + 182 * s
     private fun fuelPill(): RectF {
         val txt = fuelPillText(); val w = ink.width(txt, 13f, spacing = 0.05f) + 58 * s; val h = 40 * s
         val bottom = if (GameState.taxiOn) moorRect().top - 10 * s else height - margin - 14 * s
@@ -109,30 +113,106 @@ class HudView(ctx: Context) : View(ctx) {
         else -> ""
     }
     private var fuelShown = -1f
+    private var fuelNeedle = -1f; private var fuelNeedleV = 0f
+    private val tmpPath = android.graphics.Path()
     private fun drawFuel() {
         val c = ink.c
         val now = System.nanoTime() / 1e9f
+        val F = com.blazebaal.venice.core.Fuel
         val f = GameState.fuelFrac
         fuelShown = if (fuelShown < 0f) f else fuelShown + (f - fuelShown) * 0.12f
-        val r = fuelCard()
-        val low = f < com.blazebaal.venice.core.Fuel.warnSoft; val crit = f < com.blazebaal.venice.core.Fuel.warnHard
-        val flash = if (crit) 0.5f + 0.5f * sin(now * 9f) else 0f
-        ink.glass(r, 10 * s, if (crit) blendA(Theme.GLASS, Color.argb(220, 120, 20, 16), flash) else Theme.GLASS)
-        val col = when { crit -> blend(Theme.RED, Color.WHITE, flash * 0.5f); low -> Theme.YELLOW; else -> Theme.TEXT }
-        ink.icon("pump", r.left + 15 * s, r.top + 15 * s, col, 0.85f)
-        ink.label(GameState.fuelName.uppercase(), r.left + 28 * s, r.top + 14 * s, 8.5f, Theme.TEXT_DIM, spacing = 0.14f)
-        ink.label(if (GameState.fuelDry) "VUOTO" else "${(f * 100).roundToInt()}%", r.right - 9 * s, r.top + 15 * s, 11.5f, col, Paint.Align.RIGHT, Theme.black)
-        val bar = RectF(r.left + 9 * s, r.top + 25 * s, r.right - 9 * s, r.top + 32 * s)
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(55, 255, 255, 255); c.drawRoundRect(bar, 3.5f * s, 3.5f * s, ink.fill)
-        val fc = when { fuelShown < com.blazebaal.venice.core.Fuel.warnHard -> Theme.RED; fuelShown < com.blazebaal.venice.core.Fuel.warnSoft -> blend(Theme.RED, Theme.YELLOW, (fuelShown - 0.1f) / 0.15f)
-            else -> blend(Theme.YELLOW, Color.rgb(64, 204, 120), ((fuelShown - 0.25f) / 0.35f).coerceIn(0f, 1f)) }
-        ink.fill.color = fc; c.drawRoundRect(RectF(bar.left, bar.top, bar.left + max(bar.height(), bar.width() * fuelShown.coerceIn(0f, 1f)), bar.bottom), 3.5f * s, 3.5f * s, ink.fill)
-        ink.fill.color = Color.argb(140, 255, 120, 100); c.drawRect(bar.left + bar.width() * 0.1f - 0.6f * s, bar.top - 2 * s, bar.left + bar.width() * 0.1f + 0.6f * s, bar.bottom + 2 * s, ink.fill)
-        var x = r.right + 8 * s
+        // the needle: a sprung pointer (it settles with a little bounce, and shivers while the engine coughs)
+        if (fuelNeedle < 0f) fuelNeedle = f
+        fuelNeedleV += ((f - fuelNeedle) * 60f - fuelNeedleV * 9f) * 0.016f; fuelNeedle += fuelNeedleV * 0.016f
+        val shiver = if (GameState.fuelCough) sin(now * 47f) * 0.015f else 0f
+        val low = f < F.warnSoft; val crit = f < F.warnHard
+        val blink = 0.5f + 0.5f * sin(now * 10f)
+        val levelCol = when { crit -> Theme.RED; low -> Color.rgb(255, 150, 30); else -> Color.rgb(64, 214, 140) }
+        // ---- the fuel dial: a 200 degree arc E .. F, the reserve band orange, the last tenth red
+        val d = fuelDialC(); val r = 32 * s
+        ink.glassCircle(d.x, d.y, r, if (crit) blendA(Theme.GLASS, Color.argb(220, 110, 16, 12), blink * 0.6f) else Theme.GLASS)
+        val a0 = 170f; val sw = 200f
+        ink.rect.set(d.x - r + 6 * s, d.y - r + 6 * s, d.x + r - 6 * s, d.y + r - 6 * s)
+        ink.stroke.strokeCap = Paint.Cap.BUTT
+        ink.stroke.strokeWidth = 4 * s
+        ink.stroke.color = Color.argb(160, 255, 70, 60); c.drawArc(ink.rect, a0, sw * F.warnHard, false, ink.stroke)
+        ink.stroke.color = Color.argb(150, 255, 150, 30); c.drawArc(ink.rect, a0 + sw * F.warnHard, sw * (F.warnSoft - F.warnHard), false, ink.stroke)
+        ink.stroke.color = Color.argb(50, 255, 255, 255); c.drawArc(ink.rect, a0 + sw * F.warnSoft, sw * (1f - F.warnSoft), false, ink.stroke)
+        // the level itself, a brighter inner arc with a soft glow
+        ink.rect.inset(5 * s, 5 * s)
+        ink.stroke.strokeWidth = 5 * s; ink.stroke.color = Color.argb(60, Color.red(levelCol), Color.green(levelCol), Color.blue(levelCol)); c.drawArc(ink.rect, a0, sw * fuelShown.coerceIn(0f, 1f), false, ink.stroke)
+        ink.stroke.strokeWidth = 2.4f * s; ink.stroke.color = levelCol; c.drawArc(ink.rect, a0, sw * fuelShown.coerceIn(0f, 1f), false, ink.stroke)
+        ink.stroke.strokeCap = Paint.Cap.ROUND
+        // ticks: E, 1/4, 1/2, 3/4, F
+        ink.stroke.strokeWidth = 1.2f * s
+        for (k in 0..4) {
+            val a = Math.toRadians((a0 + sw * k / 4f).toDouble()); val r1 = r - 4 * s; val r2 = r - (if (k % 2 == 0) 9 else 7) * s
+            ink.stroke.color = if (k % 2 == 0) Theme.TEXT else Theme.TEXT_FAINT
+            c.drawLine(d.x + cos(a).toFloat() * r1, d.y + sin(a).toFloat() * r1, d.x + cos(a).toFloat() * r2, d.y + sin(a).toFloat() * r2, ink.stroke)
+        }
+        ink.label("E", d.x - r + 10 * s, d.y + 9 * s, 7.5f, if (low) levelCol else Theme.TEXT_DIM, Paint.Align.CENTER)
+        ink.label("F", d.x + r - 10 * s, d.y + 9 * s, 7.5f, Theme.TEXT_DIM, Paint.Align.CENTER)
+        // the needle
+        val na = Math.toRadians((a0 + sw * (fuelNeedle + shiver).coerceIn(0f, 1f)).toDouble()).toFloat()
+        ink.stroke.strokeWidth = 2.2f * s; ink.stroke.color = if (low) levelCol else Theme.TEXT
+        c.drawLine(d.x - cos(na) * 4 * s, d.y - sin(na) * 4 * s, d.x + cos(na) * (r - 9 * s), d.y + sin(na) * (r - 9 * s), ink.stroke)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb(30, 44, 62); c.drawCircle(d.x, d.y, 3.6f * s, ink.fill)
+        ink.stroke.strokeWidth = 1.2f * s; ink.stroke.color = Theme.TEXT_DIM; c.drawCircle(d.x, d.y, 3.6f * s, ink.stroke)
+        // the litres under the hub, and the reserve lamp: dark, orange in reserve, red and blinking when nearly dry
+        val lit = if (GameState.fuelDry) "VUOTO" else "${GameState.fuelL.roundToInt()} L"
+        ink.label(lit, d.x, d.y + 15 * s, 10.5f, if (low) levelCol else Theme.TEXT, Paint.Align.CENTER, Theme.black)
+        val lampOn = when { crit || GameState.fuelDry -> blink > 0.45f; low -> true; else -> false }
+        val lampCol = if (crit || GameState.fuelDry) Theme.RED else Color.rgb(255, 150, 30)
+        val ly = d.y + 25 * s
+        if (lampOn) { ink.fill.color = Color.argb(90, Color.red(lampCol), Color.green(lampCol), Color.blue(lampCol)); c.drawCircle(d.x, ly - 1 * s, 8 * s, ink.fill) }
+        ink.icon("pump", d.x, ly - 1 * s, if (lampOn) lampCol else Color.argb(80, 214, 228, 244), 0.45f)
+
+        // ---- the instrument panel
+        val pr = sensorRect()
+        ink.glass(pr, 12 * s)
+        val px = pr.left + 9 * s; val pw = pr.width() - 18 * s
+        // revs: a segmented bar, green, amber, red at the top with a shift light
+        val rpm = GameState.rpm; val rmax = max(1000f, GameState.rpmMax); val rk = (rpm / rmax).coerceIn(0f, 1f)
+        ink.label("GIRI", px, pr.top + 12 * s, 7.5f, Theme.TEXT_DIM, spacing = 0.15f)
+        ink.label("%.1f".format(rpm / 1000f).replace('.', ',') + " ×1000", px + pw, pr.top + 12 * s, 8.5f, if (rk > 0.9f) Theme.RED else Theme.TEXT, Paint.Align.RIGHT, Theme.black)
+        val segN = 18; val sg = pw / segN
+        for (k in 0 until segN) {
+            val on = k < (rk * segN).roundToInt()
+            val col = when { k >= segN * 0.85f -> Theme.RED; k >= segN * 0.68f -> Color.rgb(255, 190, 40); else -> Color.rgb(64, 214, 140) }
+            ink.fill.color = if (on) (if (rk > 0.92f && k >= segN * 0.85f) blend(col, Color.WHITE, blink * 0.5f) else col) else Color.argb(40, 255, 255, 255)
+            c.drawRoundRect(RectF(px + k * sg + 0.6f * s, pr.top + 16 * s, px + (k + 1) * sg - 0.6f * s, pr.top + 23 * s), 1.2f * s, 1.2f * s, ink.fill)
+        }
+        // engine temperature: a short bar, blue cold, white warm, red hot
+        val tmp = GameState.engineTemp
+        val tk = ((tmp - 40f) / 80f).coerceIn(0f, 1f)
+        val tcol = when { tmp > 100f -> Theme.RED; tmp < 60f -> Color.rgb(90, 170, 255); else -> Theme.TEXT }
+        ink.label("TEMP", px, pr.top + 36 * s, 7.5f, Theme.TEXT_DIM, spacing = 0.15f)
+        val tb = RectF(px + 27 * s, pr.top + 31 * s, px + pw * 0.52f, pr.top + 35 * s)
+        ink.fill.color = Color.argb(45, 255, 255, 255); c.drawRoundRect(tb, 2 * s, 2 * s, ink.fill)
+        ink.fill.color = tcol; c.drawRoundRect(RectF(tb.left, tb.top, tb.left + max(tb.height(), tb.width() * tk), tb.bottom), 2 * s, 2 * s, ink.fill)
+        ink.label("${tmp.roundToInt()}°", px + pw * 0.52f + 4 * s, pr.top + 36 * s, 8.5f, tcol)
+        // the compass: the heading in degrees and its point
+        val hd = ((90f - Math.toDegrees(GameState.heading.toDouble()).toFloat()) % 360f + 360f) % 360f
+        val pts = arrayOf("N", "NE", "E", "SE", "S", "SO", "O", "NO")
+        ink.label("${pts[((hd + 22.5f) / 45f).toInt() % 8]} ${"%03d".format(hd.roundToInt() % 360)}°", px + pw, pr.top + 36 * s, 9f, Theme.TEXT, Paint.Align.RIGHT, Theme.black)
+        // the warning lamps: oil (a tired engine), temperature, battery (engine off), fuel reserve
+        val lamps = listOf(
+            Triple("oil", GameState.oilWarn, Theme.RED),
+            Triple("temp", tmp > 100f, Theme.RED),
+            Triple("batt", !Controls.engineOn, Color.rgb(255, 150, 30)),
+            Triple("fuel", low || GameState.fuelDry, if (crit || GameState.fuelDry) Theme.RED else Color.rgb(255, 150, 30)))
+        val lw = pw / lamps.size
+        for ((i, l) in lamps.withIndex()) {
+            val cx = px + lw * (i + 0.5f); val cy = pr.bottom - 10 * s
+            val on = l.second && (l.third != Theme.RED || blink > 0.3f || l.first == "oil")
+            if (on) { ink.fill.color = Color.argb(80, Color.red(l.third), Color.green(l.third), Color.blue(l.third)); c.drawRoundRect(RectF(cx - 12 * s, cy - 7 * s, cx + 12 * s, cy + 7 * s), 4 * s, 4 * s, ink.fill) }
+            lampIcon(l.first, cx, cy, if (on) l.third else Color.argb(70, 214, 228, 244))
+        }
+
         // the cans: a round button with the count; a ring fills while one pours
         if (GameState.fuelCans > 0 || GameState.fuelPourK > 0f) {
             val b = canBtn(); val pulse = GameState.fuelDry || crit
-            ink.glassCircle(b.x, b.y, 18 * s, if (pulse) blendA(Theme.GLASS, Color.argb(230, 150, 30, 20), 0.5f + 0.5f * sin(now * 6f)) else Theme.GLASS)
+            ink.glassCircle(b.x, b.y, 18 * s, if (pulse) blendA(Theme.GLASS, Color.argb(230, 150, 30, 20), blink) else Theme.GLASS)
             ink.icon("can", b.x, b.y, Theme.TEXT, 0.8f)
             if (GameState.fuelPourK > 0f) {
                 ink.rect.set(b.x - 18 * s, b.y - 18 * s, b.x + 18 * s, b.y + 18 * s)
@@ -140,34 +220,93 @@ class HudView(ctx: Context) : View(ctx) {
             }
             ink.fill.color = Theme.YELLOW; c.drawCircle(b.x + 13 * s, b.y - 13 * s, 8 * s, ink.fill)
             ink.label("${GameState.fuelCans}", b.x + 13 * s, b.y - 9.5f * s, 9.5f, Theme.INK, Paint.Align.CENTER, Theme.black)
-            x = b.x + 26 * s
         }
-        // low: which way the nearest station is, and how far
-        if (low && com.blazebaal.venice.core.Fuel.hints && GameState.fuelNearName.isNotEmpty()) {
-            val name = GameState.fuelNearName; val d = dist(GameState.fuelNearDist)
-            val w = max(ink.width(name, 10f), ink.width(d, 10f)) + 40 * s
-            val hr = RectF(x, r.top, x + w, r.bottom)
+        // low: which way the nearest station is, and how far (under the panel, beside the damage card)
+        if (low && F.hints && GameState.fuelNearName.isNotEmpty()) {
+            val name = GameState.fuelNearName; val dd = dist(GameState.fuelNearDist)
+            val w = max(ink.width(name, 10f), ink.width(dd, 10f)) + 40 * s
+            val hr = RectF(pr.left + 30 * s, belowDash(), pr.left + 30 * s + w, belowDash() + 36 * s)
             ink.glass(hr, 10 * s)
             val ax = hr.left + 15 * s; val ay = hr.centerY(); val a = GameState.fuelNearBearing
-            val p = android.graphics.Path()
-            p.moveTo(ax + sin(a) * 9 * s, ay - cos(a) * 9 * s); p.lineTo(ax + sin(a + 2.5f) * 7 * s, ay - cos(a + 2.5f) * 7 * s)
-            p.lineTo(ax, ay); p.lineTo(ax + sin(a - 2.5f) * 7 * s, ay - cos(a - 2.5f) * 7 * s); p.close()
-            ink.fill.color = if (crit) Theme.RED else Theme.YELLOW; c.drawPath(p, ink.fill)
-            ink.label(name, hr.left + 30 * s, hr.top + 16 * s, 10f, Theme.TEXT)
-            ink.label(d, hr.left + 30 * s, hr.top + 31 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed)
+            tmpPath.reset()
+            tmpPath.moveTo(ax + sin(a) * 9 * s, ay - cos(a) * 9 * s); tmpPath.lineTo(ax + sin(a + 2.5f) * 7 * s, ay - cos(a + 2.5f) * 7 * s)
+            tmpPath.lineTo(ax, ay); tmpPath.lineTo(ax + sin(a - 2.5f) * 7 * s, ay - cos(a - 2.5f) * 7 * s); tmpPath.close()
+            ink.fill.color = levelCol; c.drawPath(tmpPath, ink.fill)
+            ink.label(name, hr.left + 30 * s, hr.top + 15 * s, 10f, Theme.TEXT)
+            ink.label(dd, hr.left + 30 * s, hr.top + 29 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed)
         }
         // the pill: the pump on offer, or the tow
         val txt = fuelPillText()
         if (txt.isNotEmpty()) {
-            val pr = fuelPill(); val k = 0.5f + 0.5f * sin(now * 4f)
-            ink.fill.color = Color.argb(70, 0, 0, 0); c.drawRoundRect(RectF(pr.left + 2 * s, pr.top + 3 * s, pr.right - 2 * s, pr.bottom + 3 * s), pr.height() / 2, pr.height() / 2, ink.fill)
+            val pp = fuelPill(); val k = 0.5f + 0.5f * sin(now * 4f)
+            ink.fill.color = Color.argb(70, 0, 0, 0); c.drawRoundRect(RectF(pp.left + 2 * s, pp.top + 3 * s, pp.right - 2 * s, pp.bottom + 3 * s), pp.height() / 2, pp.height() / 2, ink.fill)
             ink.fill.color = if (GameState.fuelOffer.isNotEmpty()) blend(Theme.YELLOW, Color.WHITE, 0.15f * k) else blend(Theme.RED, Color.WHITE, 0.12f * k)
-            c.drawRoundRect(pr, pr.height() / 2, pr.height() / 2, ink.fill)
-            ink.icon(if (GameState.fuelOffer.isNotEmpty()) "pump" else "can", pr.left + 22 * s, pr.centerY(), Theme.INK, 0.85f)
-            ink.label(txt, pr.left + 40 * s, pr.centerY() + 4.5f * s, 13f, Theme.INK, spacing = 0.05f)
-            if (GameState.fuelOffer.isNotEmpty()) ink.label(GameState.fuelOffer, pr.centerX(), pr.top - 6 * s, 10f, Theme.TEXT, Paint.Align.CENTER)
+            c.drawRoundRect(pp, pp.height() / 2, pp.height() / 2, ink.fill)
+            ink.icon(if (GameState.fuelOffer.isNotEmpty()) "pump" else "can", pp.left + 22 * s, pp.centerY(), Theme.INK, 0.85f)
+            ink.label(txt, pp.left + 40 * s, pp.centerY() + 4.5f * s, 13f, Theme.INK, spacing = 0.05f)
+            if (GameState.fuelOffer.isNotEmpty()) ink.label(GameState.fuelOffer, pp.centerX(), pp.top - 6 * s, 10f, Theme.TEXT, Paint.Align.CENTER)
         }
-        if (low || txt.isNotEmpty() || GameState.fuelPourK > 0f) postInvalidateOnAnimation()
+        postInvalidateOnAnimation()
+    }
+    /** the ignition: a round barrel with OFF / ON / START marked round it and the key in it, turned by the hand on the
+     *  dash (GameState.keyT): to START and back to ON when starting, back to OFF when stopping. Green rim running. */
+    private fun drawKey(e: PointF) {
+        val c = ink.c; val r = 22 * s
+        val kt = GameState.keyT
+        val on = Controls.engineOn
+        ink.glassCircle(e.x, e.y, r)
+        ink.stroke.strokeWidth = 2.2f * s
+        ink.stroke.color = if (on) Color.argb(220, 64, 214, 140) else Color.argb(200, 255, 90, 78); c.drawCircle(e.x, e.y, r - 1.5f * s, ink.stroke)
+        // marks: OFF at -60 deg, ON at 0, START at +40 (from straight up)
+        for ((ang, lab) in listOf(-60f to "OFF", 0f to "ON", 40f to "ST")) {
+            val a = Math.toRadians((ang - 90f).toDouble()); val rr = r - 6 * s
+            ink.fill.color = Theme.TEXT_FAINT; c.drawCircle(e.x + cos(a).toFloat() * rr, e.y + sin(a).toFloat() * rr, 1.2f * s, ink.fill)
+        }
+        // the key's angle: settled at ON or OFF, or the turn in progress
+        val rest = if (on) 0f else -60f
+        val ang = if (kt < 0f) rest else {
+            fun ease(u: Float) = u * u * (3f - 2f * u)
+            if (GameState.keyOn) when {                              // OFF -> START (held while it cranks) -> ON
+                kt < 0.35f -> -60f
+                kt < 0.55f -> -60f + 100f * ease((kt - 0.35f) / 0.2f)
+                kt < 0.95f -> 40f + sin(kt * 60f) * 1.5f
+                kt < 1.1f -> 40f - 40f * ease((kt - 0.95f) / 0.15f)
+                else -> 0f
+            } else when {                                            // ON -> OFF
+                kt < 0.35f -> 0f
+                kt < 0.55f -> -60f * ease((kt - 0.35f) / 0.2f)
+                else -> -60f
+            }
+        }
+        val sv = c.save(); c.rotate(ang, e.x, e.y)
+        ink.fill.color = Color.rgb(200, 206, 214)
+        c.drawRoundRect(RectF(e.x - 2.2f * s, e.y - 11 * s, e.x + 2.2f * s, e.y + 4 * s), 1.2f * s, 1.2f * s, ink.fill)        // the blade
+        ink.fill.color = Color.rgb(28, 32, 40); c.drawRoundRect(RectF(e.x - 7 * s, e.y + 2 * s, e.x + 7 * s, e.y + 12 * s), 3 * s, 3 * s, ink.fill)  // the head
+        ink.fill.color = if (on) Color.rgb(64, 214, 140) else Color.rgb(255, 90, 78); c.drawCircle(e.x, e.y + 7 * s, 1.6f * s, ink.fill)
+        c.restoreToCount(sv)
+        if (kt >= 0f) postInvalidateOnAnimation()
+    }
+    /** the dashboard's warning symbols, small and line-drawn */
+    private fun lampIcon(kind: String, x: Float, y: Float, col: Int) {
+        val c = ink.c; val u = s
+        ink.stroke.color = col; ink.stroke.strokeWidth = 1.4f * u; ink.fill.color = col; ink.fill.style = Paint.Style.FILL
+        when (kind) {
+            "oil" -> {   // the oil can with its drop
+                tmpPath.reset(); tmpPath.moveTo(x - 7 * u, y + 3 * u); tmpPath.lineTo(x + 3 * u, y + 3 * u); tmpPath.lineTo(x + 7 * u, y - 2 * u)
+                tmpPath.lineTo(x + 2 * u, y - 1 * u); tmpPath.lineTo(x - 1 * u, y - 3 * u); tmpPath.lineTo(x - 7 * u, y - 3 * u); tmpPath.close(); c.drawPath(tmpPath, ink.stroke)
+                c.drawCircle(x + 7.5f * u, y + 2.5f * u, 1.1f * u, ink.fill)
+            }
+            "temp" -> {  // the thermometer in waves
+                c.drawLine(x, y - 5 * u, x, y + 2 * u, ink.stroke); c.drawCircle(x, y + 3.5f * u, 2 * u, ink.fill)
+                c.drawLine(x + 2 * u, y - 3 * u, x + 4 * u, y - 3 * u, ink.stroke); c.drawLine(x + 2 * u, y - 0.5f * u, x + 4 * u, y - 0.5f * u, ink.stroke)
+            }
+            "batt" -> {  // the battery with + and -
+                c.drawRect(x - 7 * u, y - 4 * u, x + 7 * u, y + 4.5f * u, ink.stroke)
+                c.drawLine(x - 4 * u, y - 5.5f * u, x - 4 * u, y - 4 * u, ink.stroke); c.drawLine(x + 4 * u, y - 5.5f * u, x + 4 * u, y - 4 * u, ink.stroke)
+                c.drawLine(x - 5 * u, y, x - 2 * u, y, ink.stroke); c.drawLine(x + 2 * u, y, x + 5 * u, y, ink.stroke); c.drawLine(x + 3.5f * u, y - 1.5f * u, x + 3.5f * u, y + 1.5f * u, ink.stroke)
+            }
+            else -> ink.icon("pump", x, y, col, 0.5f)
+        }
     }
     private fun blendA(a: Int, b: Int, f: Float) = Color.argb((Color.alpha(a) + (Color.alpha(b) - Color.alpha(a)) * f).toInt(), (Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(),
         (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
@@ -302,7 +441,7 @@ class HudView(ctx: Context) : View(ctx) {
                     hit(pauseBtn(), x, y) -> { Controls.screen = Screen.PAUSE; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(jobsBtn(), x, y) -> { Controls.screen = Screen.JOBS; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(camBtn(), x, y) -> { Controls.cameraMode = (Controls.cameraMode + 1) % 3; haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    hit(engineBtn(), x, y) -> { Controls.engineOn = !Controls.engineOn; if (!Controls.engineOn) Controls.lever = 0f; haptic() }
+                    hit(engineBtn(), x, y) -> { if (GameState.keyT < 0f) { Controls.keyRequest = true; haptic() } }
                     Controls.hasJack && hit(jackUp(), x, y) -> { jackId = id; jackDir = 1; jackHoldStart = System.currentTimeMillis(); jackAcc = 0f; stepJack(1); haptic() }
                     Controls.hasJack && hit(jackDown(), x, y) -> { jackId = id; jackDir = -1; jackHoldStart = System.currentTimeMillis(); jackAcc = 0f; stepJack(-1); haptic() }
                     Controls.hasLights && hit(lightsBtn(), x, y) -> { Controls.lightsOn = !Controls.lightsOn; haptic(); com.blazebaal.venice.audio.Audio.ui() }
@@ -438,7 +577,7 @@ class HudView(ctx: Context) : View(ctx) {
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint()) drawWaypointArrow()
         drawEvents()
-        if (Settings.showFps) ink.label("${GameState.fps.roundToInt()}/${com.blazebaal.venice.Thermal.fps()} FPS${when { com.blazebaal.venice.Thermal.step > 0 -> " · calore"; com.blazebaal.venice.Bench.testTarget == 0 && com.blazebaal.venice.Thermal.loadStep > 0 -> " · carico"; else -> "" }} · ${(GameState.renderScale * 100).roundToInt()}% · ${GameState.tilesLoaded} chunk", margin + 2 * s, margin + 118 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed)
+        if (Settings.showFps) ink.label("${GameState.fps.roundToInt()}/${com.blazebaal.venice.Thermal.fps()} FPS${when { com.blazebaal.venice.Thermal.step > 0 -> " · calore"; com.blazebaal.venice.Bench.testTarget == 0 && com.blazebaal.venice.Thermal.loadStep > 0 -> " · carico"; else -> "" }} · ${(GameState.renderScale * 100).roundToInt()}% · ${GameState.tilesLoaded} chunk", margin + 2 * s, belowDash() + (if (Settings.damage) 48 * s else 10 * s), 10f, Theme.TEXT_DIM, face = Theme.condensed)
         if (GameState.loading) drawLoading()
         if (profile) com.blazebaal.venice.Bench.hud(System.nanoTime()-startUi,mapNs)
         ink.dp = base
@@ -502,7 +641,7 @@ class HudView(ctx: Context) : View(ctx) {
     private fun drawHull() {
         val n = GameState.hits.coerceIn(0, 5)
         val t = (System.nanoTime() / 1e9).toFloat()
-        val left = margin; val top = margin + 128 * s
+        val left = margin; val top = belowDash()
         val w = 96 * s; val h = 36 * s
         ink.glass(RectF(left, top, left + w, top + h), 10 * s)
         ink.label("DANNI", left + 10 * s, top + 13 * s, 9f, if (n >= 4) Color.rgb(255, 120, 110) else Theme.TEXT_DIM, spacing = 0.18f)
@@ -523,24 +662,61 @@ class HudView(ctx: Context) : View(ctx) {
     }
     private fun blend(a: Int, b: Int, f: Float) = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
 
+    private var speedNeedle = 0f; private var speedNeedleV = 0f
     private fun drawSpeedo() {
+        val c = ink.c
         val ctr = speedoC(); val r = 48 * s
-        ink.glassCircle(ctr.x, ctr.y, r)
-        // dial: 240 degree sweep, ticks every 10 km/h, progress arc
-        val a0 = 150f; val sweep = 240f; val maxKmh = 150f
-        ink.rect.set(ctr.x - r + 7 * s, ctr.y - r + 7 * s, ctr.x + r - 7 * s, ctr.y + r - 7 * s)
-        ink.stroke.strokeWidth = 4 * s; ink.stroke.color = Color.argb(50, 255, 255, 255); c.drawArc(ink.rect, a0, sweep, false, ink.stroke)
-        val f = (GameState.speedKmh / maxKmh).coerceIn(0f, 1f)
-        ink.stroke.color = if (GameState.speedKmh > 120f) Theme.RED else Theme.YELLOW; c.drawArc(ink.rect, a0, sweep * f, false, ink.stroke)
-        ink.stroke.strokeWidth = 1.2f * s
-        for (k in 0..15) {
-            val a = Math.toRadians((a0 + sweep * k / 15f).toDouble())
-            val r1 = r - 15 * s; val r2 = r - (if (k % 5 == 0) 21 else 18) * s
-            ink.stroke.color = if (k % 5 == 0) Theme.TEXT else Theme.TEXT_FAINT
+        val now = System.nanoTime() / 1e9f
+        val kmh = GameState.speedKmh
+        val top = max(60f, GameState.topKmh)
+        // the dial's scale: round tens above the boat's top speed (a topetta's dial isn't a race boat's)
+        val maxKmh = max(60f, ceil((top * 1.12f) / 20f) * 20f)
+        val redFrom = top * 0.85f
+        // the needle: sprung, a little overshoot, a shiver near the top
+        speedNeedleV += ((kmh - speedNeedle) * 70f - speedNeedleV * 11f) * 0.016f; speedNeedle += speedNeedleV * 0.016f
+        val hot = ((kmh - redFrom) / max(1f, top - redFrom)).coerceIn(0f, 1f)
+        val shake = if (hot > 0f) sin(now * 53f) * 0.6f * hot else 0f
+        ink.glassCircle(ctr.x, ctr.y, r, if (hot > 0.5f) blendA(Theme.GLASS, Color.argb(220, 90, 14, 10), (hot - 0.5f) * 0.6f) else Theme.GLASS)
+        val a0 = 135f; val sweep = 270f
+        // the red band on the rim: the last 15 % of this boat's top speed
+        ink.rect.set(ctr.x - r + 5 * s, ctr.y - r + 5 * s, ctr.x + r - 5 * s, ctr.y + r - 5 * s)
+        ink.stroke.strokeCap = Paint.Cap.BUTT
+        ink.stroke.strokeWidth = 3.5f * s; ink.stroke.color = Color.argb(50, 255, 255, 255); c.drawArc(ink.rect, a0, sweep * redFrom / maxKmh, false, ink.stroke)
+        ink.stroke.color = Color.argb((150 + 100 * hot * (0.5f + 0.5f * sin(now * 12f))).toInt(), 255, 60, 50)
+        c.drawArc(ink.rect, a0 + sweep * redFrom / maxKmh, sweep * (1f - redFrom / maxKmh), false, ink.stroke)
+        // the speed arc inside it: cyan -> yellow -> red with a glow
+        val f = (kmh / maxKmh).coerceIn(0f, 1f)
+        ink.rect.inset(6 * s, 6 * s)
+        val sc = when { kmh >= redFrom -> Theme.RED; kmh >= top * 0.6f -> Theme.YELLOW; else -> Theme.ACCENT }
+        ink.stroke.strokeWidth = 7 * s; ink.stroke.color = Color.argb(55, Color.red(sc), Color.green(sc), Color.blue(sc)); c.drawArc(ink.rect, a0, sweep * f, false, ink.stroke)
+        ink.stroke.strokeWidth = 3 * s
+        ink.stroke.shader = android.graphics.SweepGradient(ctr.x, ctr.y, intArrayOf(Theme.ACCENT, Theme.ACCENT, Theme.YELLOW, Theme.RED, Theme.ACCENT), floatArrayOf(0f, 0.375f, 0.375f + 0.75f * 0.6f, 0.375f + 0.75f * 0.85f, 1f))
+        c.drawArc(ink.rect, a0, sweep * f, false, ink.stroke); ink.stroke.shader = null
+        ink.stroke.strokeCap = Paint.Cap.ROUND
+        // ticks every 10, numbers every 20 or 40
+        val stepN = if (maxKmh > 160f) 40 else 20
+        ink.stroke.strokeWidth = 1.1f * s
+        var v = 0
+        while (v <= maxKmh.toInt()) {
+            val a = Math.toRadians((a0 + sweep * v / maxKmh).toDouble())
+            val major = v % stepN == 0
+            val r1 = r - 14 * s; val r2 = r - (if (major) 20 else 17) * s
+            ink.stroke.color = if (v >= redFrom) Color.argb(220, 255, 110, 100) else if (major) Theme.TEXT else Theme.TEXT_FAINT
             c.drawLine(ctr.x + cos(a).toFloat() * r1, ctr.y + sin(a).toFloat() * r1, ctr.x + cos(a).toFloat() * r2, ctr.y + sin(a).toFloat() * r2, ink.stroke)
+            if (major && v > 0 && v < maxKmh.toInt()) {
+                val rt = r - 27 * s
+                ink.label("${Settings.speed(v.toFloat()).roundToInt()}", ctr.x + cos(a).toFloat() * rt, ctr.y + sin(a).toFloat() * rt + 3 * s, 7f, Theme.TEXT_FAINT, Paint.Align.CENTER)
+            }
+            v += 10
         }
-        ink.label("${Settings.speed(GameState.speedKmh).roundToInt()}", ctr.x, ctr.y + 10 * s, 30f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
-        ink.label(Settings.speedLabel(), ctr.x, ctr.y + 25 * s, 9f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.15f)
+        // the needle
+        val na = Math.toRadians((a0 + sweep * ((speedNeedle + shake) / maxKmh).coerceIn(0f, 1.02f)).toDouble()).toFloat()
+        ink.stroke.strokeWidth = 2.6f * s; ink.stroke.color = if (hot > 0f) Theme.RED else Color.rgb(255, 120, 60)
+        c.drawLine(ctr.x - cos(na) * 6 * s, ctr.y - sin(na) * 6 * s, ctr.x + cos(na) * (r - 11 * s), ctr.y + sin(na) * (r - 11 * s), ink.stroke)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb(30, 44, 62); c.drawCircle(ctr.x, ctr.y, 5 * s, ink.fill)
+        // the digits under the hub
+        ink.label("${Settings.speed(kmh).roundToInt()}", ctr.x, ctr.y + 24 * s, 17f, if (hot > 0f) Theme.RED else Theme.TEXT, Paint.Align.CENTER, Theme.black)
+        ink.label(Settings.speedLabel(), ctr.x, ctr.y + 35 * s, 7.5f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.15f)
     }
 
     private var miniPrefetchAt = 0L
@@ -859,7 +1035,7 @@ class HudView(ctx: Context) : View(ctx) {
 
     private fun drawRightColumn() {
         // engine
-        val e = engineBtn(); ink.glassCircle(e.x, e.y, 22 * s); ink.icon("power", e.x, e.y, if (Controls.engineOn) Theme.TEAL else Theme.RED)
+        val e = engineBtn(); drawKey(e)
         // trim: + / - and a gauge showing the motor angle and the boat's attitude between them
         val up = trimUp(); val dn = trimDown()
         ink.glassCircle(up.x, up.y, 20 * s); ink.icon("plus", up.x, up.y)

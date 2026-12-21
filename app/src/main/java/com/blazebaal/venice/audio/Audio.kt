@@ -72,6 +72,8 @@ object Audio {
     /** fuel: 1 s of the pump running (the motor's whine, the fuel gurgling into the tank), sent once a second while
      *  it fills; the low-fuel alarm (a double beep); the engine coughing on the last drops */
     const val EV_PUMP = 28f; const val EV_FUEL_ALARM = 29f; const val EV_COUGH = 30f
+    /** the ignition: the key's click in the barrel; the starter motor cranking (and the engine catching) */
+    const val EV_KEY = 31f; const val EV_CRANK = 32f
 
     /** the soft "plop" of a menu button */
     fun ui(back: Boolean = false) = event(EV_UI, if (back) 2f else 1f)
@@ -258,6 +260,37 @@ object Audio {
         }
         var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
         Clip(SR, ShortArray(n) { (pcm[it] / mx * 26000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { coughClip = it }
+    }
+
+    /** the key turning in the barrel: two quick metallic ticks */
+    private var keyClip: Clip? = null
+    private fun keyClick(): Clip = keyClip ?: run {
+        val r = java.util.Random(3); val n = (SR * 0.12f).toInt(); val pcm = FloatArray(n)
+        for (i in 0 until n) {
+            val t = i / SR.toFloat(); var v = 0f
+            for (t0 in floatArrayOf(0f, 0.055f)) { val d = t - t0; if (d >= 0f) v += (sin(2 * PI.toFloat() * 3400f * d) * 0.6f + (r.nextFloat() * 2f - 1f) * 0.5f) * exp(-d * 220f) }
+            pcm[i] = v
+        }
+        var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
+        Clip(SR, ShortArray(n) { (pcm[it] / mx * 20000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { keyClip = it }
+    }
+    /** the starter motor: a whirring, pulsing crank (the compression strokes), the engine catching with a low burst */
+    private var crankClip: Clip? = null
+    private fun crank(): Clip = crankClip ?: run {
+        val r = java.util.Random(13); val n = (SR * 0.75f).toInt(); val pcm = FloatArray(n)
+        var ph = 0f; var a = 0f
+        for (i in 0 until n) {
+            val t = i / SR.toFloat(); val w = r.nextFloat() * 2f - 1f
+            a += (w - a) * 0.2f
+            ph += 2 * PI.toFloat() * (180f + 40f * t) / SR
+            val pulse = 0.55f + 0.45f * sin(2 * PI.toFloat() * 9f * t)
+            val starter = (sin(ph) * 0.4f + sin(ph * 2.3f) * 0.2f + a * 0.5f) * pulse * min(1f, t / 0.02f) * (if (t < 0.5f) 1f else exp(-(t - 0.5f) * 18f))
+            val td = t - 0.48f
+            val catch = if (td > 0f) (sin(2 * PI.toFloat() * 48f * td) * 0.9f + a * 1.2f) * exp(-td * 9f) * min(1f, td / 0.01f) else 0f
+            pcm[i] = starter + catch
+        }
+        var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
+        Clip(SR, ShortArray(n) { (pcm[it] / mx * 24000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { crankClip = it }
     }
 
     /** a swallow's twitter: a run of quick high chirps, each a fast up-sweep with a trill, irregular gaps */
@@ -518,6 +551,8 @@ object Audio {
             EV_PUMP -> play(pump(), 0.45f * max(0.3f, s), 1f, CENTRE, lp = 12000f, send = 0.15f)
             EV_FUEL_ALARM -> play(alarm(), 0.5f * max(0.3f, s), 1f, CENTRE, lp = 16000f, send = 0.05f)
             EV_COUGH -> play(cough(), 0.7f * max(0.3f, s), rr(0.9f, 1.1f), CENTRE, lp = 6000f, send = 0.2f)
+            EV_KEY -> play(keyClick(), 0.5f, rr(0.95f, 1.05f), CENTRE, lp = 16000f, send = 0.05f)
+            EV_CRANK -> play(crank(), 0.75f * max(0.3f, s), 1f, CENTRE, lp = 9000f, send = 0.2f)
             EV_THUNDER -> thunder()
         }
     }
