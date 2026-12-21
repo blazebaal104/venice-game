@@ -534,7 +534,9 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         while (it.hasNext()) {
             val e = it.next(); val t = e.value
             val d = hypot(t.cx - cx, t.cy - cy)
-            if (inHold(t.cx, t.cy) || releases >= 1) continue
+            // Do not retain a whole old district for seconds after a teleport: far-away tiles
+            // are retired immediately; during normal cruising throttle the nearby churn.
+            if (inHold(t.cx, t.cy) || releases >= 1 && d <= radius + TILE_SIZE * 2f) continue
             if (d > radius + TILE_SIZE * 1.1f && t.bounds.distance2(cx-t.ox,cy-t.oy) > (radius+100f)*(radius+100f)) { t.release(); it.remove(); releases++; version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
             else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); releases++; version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
             else if (t.full && t.detOk && t.detail != null && d > detailKeep()) { e.setValue(t.withoutDetail()); releases++; version++; noteChanged(t.cx, t.cy) }
