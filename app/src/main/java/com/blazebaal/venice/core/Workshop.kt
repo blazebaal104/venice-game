@@ -49,7 +49,7 @@ object Workshop {
     const val BEACON_OUT = 7f
     const val BEACON_R = 5.5f
     /** the doors start opening when you are this close, and close once you are this far */
-    const val DOOR_NEAR = 26f; const val DOOR_FAR = 45f
+    const val DOOR_NEAR = 42f; const val DOOR_FAR = 58f
     const val DOOR_S = 2.6f
     /** leave the beacon this far before it takes you in again */
     const val REARM_R = 18f
@@ -88,6 +88,9 @@ object Workshop {
     var lift = 0f; private set
     /** the slings: 0 up in the roof .. 1 round the hull */
     var slings = 0f; private set
+    /** the spreaders' height over the point where the straps go taut round the floating boat (negative: slack) */
+    var bar = -SLACK; private set
+    const val SLACK = 1.5f
     /** the interior's door: 0 shut .. 1 open */
     var innerDoor = 1f; private set
     @Volatile var wantExit = false
@@ -104,7 +107,7 @@ object Workshop {
     private var enterS = 3f
     private val bez = FloatArray(8)
 
-    const val ARRIVE_S = 1.6f; const val LIFT_S = 9.5f; const val FADE_S = 0.7f
+    const val ARRIVE_S = 1.6f; const val LIFT_S = 10f; const val FADE_S = 0.7f
     /** the part of the lift spent closing the straps round the hull before it comes up */
     const val TIGHTEN = 0.38f
     const val EXIT_DOOR_S = 2.2f; const val EXIT_DRIVE_S = 4.6f; const val HANDOVER_S = 2.0f
@@ -115,8 +118,8 @@ object Workshop {
     fun menuOpen() = phase == Phase.MENU
     /** 0 clear .. 1 black */
     fun black(): Float = when (phase) {
-        Phase.ENTERING -> ((t - (enterS - FADE_S)) / FADE_S).coerceIn(0f, 1f)
-        Phase.ARRIVING -> 1f - (t / FADE_S).coerceIn(0f, 1f)
+        Phase.ENTERING -> enterBlack
+        Phase.ARRIVING -> 1f - (t / 0.45f).coerceIn(0f, 1f)
         Phase.CLOSING -> if (t < FADE_S) (t / FADE_S).coerceIn(0f, 1f) else 1f
         Phase.EXITING -> 1f - (t / FADE_S).coerceIn(0f, 1f)
         else -> 0f
@@ -152,6 +155,7 @@ object Workshop {
     var pathIn: AutoPath? = null; private set
     /** the drive in the hall (its own frame), from outside its door to the berth */
     var hallPath: AutoPath? = null; private set
+    private var enterBlack = 0f; private var enterHeld = 0f
     /** the berth along the building's axis (metres in from the door) */
     val berthD get() = inBerthX - inDoorX
     /** site-frame points (d, a) of a custom approach, set from the yard's layout file; null: the default */
@@ -169,8 +173,8 @@ object Workshop {
         else for (d in floatArrayOf(-4.5f, -2f, 0f)) add(s.wx(d, 0f), s.wy(d, 0f))
         // up to the door and in: the picture goes black as the bow passes under the shutter (the hall itself is a place of
         // its own, render/WorkshopScene, where the boat comes in from outside its door)
-        add(s.wx(boatLen * 0.5f + 1f, 0f), s.wy(boatLen * 0.5f + 1f, 0f))
-        pathIn = AutoPath(pts.toFloatArray(), abs(speed), cruise = 3.0f, brakeDist = 3f)
+        add(s.wx(0.6f, 0f), s.wy(0.6f, 0f))
+        pathIn = AutoPath(pts.toFloatArray(), max(abs(speed), 2.5f), cruise = 3.6f, brakeDist = 1.2f)
         enterS = pathIn!!.duration
         pose[0] = x; pose[1] = y; pose[2] = heading; pose[3] = speed
     }
@@ -189,13 +193,19 @@ object Workshop {
         when (phase) {
             Phase.OUTSIDE -> {}
             Phase.ENTERING -> {
+                if (enterBlack >= 1f) enterHeld += dt
                 // the autopilot drives the real boat to the door; the fade (black()) covers its last stretch
                 pathIn?.pose(t, pose)
-                if (pathIn?.done(t) != false) {
+                // black as soon as half the boat is past the shutter's line
+                val st = s!!
+                enterBlack = ((st.depthOf(pose[0], pose[1]) + 1.1f) / 1.1f).coerceIn(0f, 1f)
+                if (pathIn?.done(t) != false || (enterBlack >= 1f && enterHeld >= 0.08f)) {
+                    enterHeld = 0f; enterBlack = 0f
                     phase = Phase.ARRIVING; t = 0f; visits++; innerDoor = 1f; lift = 0f; slings = 0f
                     // in the hall: from outside its door, on the axis, under way, to the berth in the slings
-                    hallPath = AutoPath(floatArrayOf(inDoorX - 9f, 0f, inDoorX - 4f, 0f, inDoorX + 1f, 0.25f, (inDoorX + inBerthX) / 2f, 0.15f, inBerthX, 0f),
-                        2.6f, cruise = 2.6f, brakeDist = 6f)
+                    // in the hall: from half-way through its door (as it was outside), on to the berth in the slings
+                    hallPath = AutoPath(floatArrayOf(inDoorX, 0f, inDoorX + 3f, 0.1f, (inDoorX + inBerthX) / 2f + 1f, 0.12f, inBerthX, 0f),
+                        2.4f, cruise = 2.4f, brakeDist = 4.5f)
                     hallPath!!.pose(0f, pose)
                 }
             }
@@ -207,13 +217,16 @@ object Workshop {
             }
             Phase.LIFTING -> {
                 innerDoor = max(0f, innerDoor - dt / DOOR_S)
+                // the winch: the spreaders come up from low (the straps hanging slack in the water under the keel); the
+                // straps rise, meet the hull and close round it (render/WorkshopScene simulates them), go taut, and only
+                // then does the boat come up with them. bar 0 = taut at the boat's waterline height.
                 val u = (t / LIFT_S).coerceIn(0f, 1f)
-                // the cables pull: the straps close round the hull, slowly at first, settling; then up it comes, gently
-                slings = ease((u / TIGHTEN).coerceIn(0f, 1f))
-                val lu = ((u - TIGHTEN - 0.04f) / (1f - TIGHTEN - 0.04f)).coerceIn(0f, 1f)
-                lift = liftH * (lu * lu * lu * (lu * (lu * 6f - 15f) + 10f))
+                val e = u * u * u * (u * (u * 6f - 15f) + 10f)
+                bar = -SLACK + (liftH + SLACK) * e
+                slings = ((bar + SLACK) / SLACK).coerceIn(0f, 1f)
+                lift = max(0f, bar)
                 pose[3] = 0f
-                if (t >= LIFT_S) { phase = Phase.MENU; t = 0f; slings = 1f; lift = liftH }
+                if (t >= LIFT_S) { phase = Phase.MENU; t = 0f; slings = 1f; lift = liftH; bar = liftH }
             }
             Phase.MENU -> if (wantExit) { wantExit = false; phase = Phase.CLOSING; t = 0f }
             Phase.CLOSING -> if (t >= FADE_S + 0.25f) {
