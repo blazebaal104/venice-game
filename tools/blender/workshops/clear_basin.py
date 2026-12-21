@@ -13,7 +13,10 @@ for f in sorted(os.listdir(d)):
     a = np.frombuffer(b[4:4 + n * 48], dtype='>f4').reshape(-1, 12).copy()
     t = a.reshape(-1, 3, 12); c = t[:, :, :3].mean(1)
     lo = t[:, :, 2].min(1)
-    bad = (c[:, 0] > dx + 0.6) & (c[:, 0] < x1 - 0.3) & (np.abs(c[:, 1]) < hw - 0.12) & (lo > 0.08) & (c[:, 2] < 4.0)
+    hi = t[:, :, 2].max(1)
+    # anything over the basin (lo > 8 cm) and anything standing up from its floor inside it (slabs, stands, floats left
+    # at the berth by the artist): only the walls and the floor of the basin stay
+    bad = (c[:, 0] > dx + 0.6) & (c[:, 0] < min(x1, 4.6) - 0.3) & (np.abs(c[:, 1]) < hw - 0.15) & (((lo > 0.08) & (c[:, 2] < 4.0)) | (hi > -0.98) & (c[:, 2] < 1.2))
     if bad.sum():
         k = t[~bad].reshape(-1, 12)
         out = struct.pack('>i', k.shape[0]) + k.astype('>f4').tobytes()

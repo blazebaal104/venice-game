@@ -17,6 +17,12 @@ object Controls {
     @Volatile var engineOn = true
     /** outboard trim as the player sees it: 0 = fully in (bow down) .. 100 = fully out (bow up). Starts at 30. */
     @Volatile var trimPct = 30
+    /** the power lift (a workshop extra): 0..100 %, its two arrows on the HUD only when it is fitted (hasJack) */
+    @Volatile var jackPct = 0
+    @Volatile var hasJack = false
+    /** the boat's lights (nav lights, spot bar, LEDs, deck lights): one switch on the HUD, shown when any are fitted */
+    @Volatile var lightsOn = false
+    @Volatile var hasLights = false
     /** the same for the physics: -1 .. +1 */
     val trim get() = trimPct / 50f - 1f
     @Volatile var cameraMode = 0         // 0 chase, 1 high chase, 2 helm
@@ -96,6 +102,8 @@ object Controls {
 }
 
 object GameState {
+    /** the power lift: how much the prop is ventilating (0 biting .. 1 out of the water), for the HUD */
+    @Volatile var propVent = 0f
     /** the character studio could not start on this phone (shown on the PERSONAGGIO page) */
     @Volatile var studioError = ""
     /** the other players' names on the screen this frame (x, y as 0..1 of the view), drawn by the HUD */

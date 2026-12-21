@@ -206,7 +206,7 @@ object BoatDress {
     fun rowV(row: Int) = floatArrayOf(row / 4f + 0.004f, (row + 1) / 4f - 0.004f)
 
     /** everything the mods add to the hull, in its units. [unit] = metres per model unit (1 for the catalogue hulls). */
-    fun build(s: Shape, mods: BoatMods, unit: Float, hasDecals: Boolean): FloatArray {
+    fun build(s: Shape, mods: BoatMods, unit: Float, hasDecals: Boolean, lightsOn: Boolean = true): FloatArray {
         val o = Out(); val m = 1f / unit         // metres -> model units
         val L = s.length; val xs = s.x0; val xb = s.x1
         val c = WorkshopCatalog
@@ -272,21 +272,36 @@ object BoatDress {
                 rod(o, x, side * s.halfAt(x, sz), sz, x, y, sz - 0.18f * m, 0.006f * m, -1.2f, floatArrayOf(0.9f, 0.9f, 0.85f), 4)
             }
         }
+        // the lights: lit (emissive) when the HUD's switch is on, dark lenses when off
+        val lamp = if (lightsOn) -0.5f else -1.3f
+        fun lens(c: FloatArray) = if (lightsOn) c else floatArrayOf(c[0] * 0.35f + 0.08f, c[1] * 0.35f + 0.08f, c[2] * 0.35f + 0.08f)
         if (mods.level("spot_bar") > 0) {
-            val x = xb - 0.2f * L; val z = s.sheerAt(x) + 0.28f * m; val hw = s.halfAt(x, s.sheerAt(x)) * 0.8f
-            box(o, x, 0f, z, 0.04f * m, hw, 0.04f * m, -1.5f, black)
-            for (side in floatArrayOf(1f, -1f)) rod(o, x, side * hw, z, x, side * hw, s.sheerAt(x), 0.015f * m, -1.85f, steel)
-            for (k in 0 until 4) box(o, x + 0.045f * m, -hw * 0.75f + k * hw * 0.5f, z, 0.006f * m, 0.08f * m, 0.03f * m, -0.5f, floatArrayOf(1f, 0.95f, 0.85f))
+            // two LED pods on short posts on the foredeck, either side of the middle: in front of everything, clear of
+            // the bow rail (which runs round the edge) and of the windscreen
+            val x = xb - 0.11f * L; val z0 = s.sheerAt(x); val hw = s.halfAt(x, z0)
+            for (side in floatArrayOf(1f, -1f)) {
+                val y = side * min(0.22f * m, hw * 0.4f)
+                rod(o, x, y, z0, x, y, z0 + 0.12f * m, 0.012f * m, -1.85f, steel)
+                box(o, x, y, z0 + 0.12f * m, 0.05f * m, 0.07f * m, 0.06f * m, -1.5f, black)
+                box(o, x + 0.052f * m, y, z0 + 0.15f * m, 0.004f * m, 0.06f * m, 0.025f * m, lamp, lens(floatArrayOf(1f, 0.97f, 0.9f)))
+            }
         }
         if (mods.level("nav_lights") > 0) {
-            val x = xb - 0.12f * L; val z = s.sheerAt(x) + 0.05f * m
-            box(o, x, s.halfAt(x, z) + 0.02f * m, z, 0.05f * m, 0.02f * m, 0.025f * m, -0.5f, floatArrayOf(1f, 0.1f, 0.08f))
-            box(o, x, -s.halfAt(x, z) - 0.02f * m, z, 0.05f * m, 0.02f * m, 0.025f * m, -0.5f, floatArrayOf(0.1f, 1f, 0.3f))
-            rod(o, xs + 0.06f * L, 0f, s.transomZ, xs + 0.06f * L, 0f, s.transomZ + 0.9f * m, 0.012f * m, -1.85f, steel)
-            box(o, xs + 0.06f * L, 0f, s.transomZ + 0.93f * m, 0.025f * m, 0.025f * m, 0.03f * m, -0.5f, floatArrayOf(1f, 1f, 0.95f))
+            // the sidelights flush on the topsides near the bow, just under the gunwale (red to port, green to
+            // starboard), in a small black housing; the white stern light on a short pole at the port quarter (not in the
+            // middle, where the outboard is)
+            val x = xb - 0.16f * L; val z = s.sheerAt(x) - 0.08f * m
+            for (side in floatArrayOf(1f, -1f)) {
+                val y = side * (s.halfAt(x, z) + 0.012f * m)
+                box(o, x, y, z, 0.06f * m, 0.012f * m, 0.03f * m, -1.5f, black)
+                box(o, x + 0.01f * m, y + side * 0.014f * m, z, 0.04f * m, 0.003f * m, 0.02f * m, lamp, lens(if (side > 0) floatArrayOf(1f, 0.1f, 0.08f) else floatArrayOf(0.1f, 1f, 0.3f)))
+            }
+            val px = xs + 0.05f * L; val py = s.halfAt(px, s.sheerAt(px)) * 0.72f; val pz = s.sheerAt(px)
+            rod(o, px, py, pz, px, py, pz + 0.75f * m, 0.012f * m, -1.85f, steel)
+            box(o, px, py, pz + 0.75f * m, 0.025f * m, 0.025f * m, 0.035f * m, lamp, lens(floatArrayOf(1f, 1f, 0.95f)))
         }
         if (mods.level("ambient") > 0) for (side in floatArrayOf(1f, -1f))
-            sideStrip(o, s, side, xs + 0.15f * L, xb - 0.2f * L, { s.sheerAt(it) - 0.045f * m }, { s.sheerAt(it) - 0.03f * m }, -0.03f * m, -0.5f, floatArrayOf(1f, 0.75f, 0.4f), rows = 1, steps = 10)
+            sideStrip(o, s, side, xs + 0.15f * L, xb - 0.2f * L, { s.sheerAt(it) - 0.045f * m }, { s.sheerAt(it) - 0.03f * m }, -0.03f * m, lamp, lens(floatArrayOf(1f, 0.75f, 0.4f)), rows = 1, steps = 10)
         if (mods.level("trim_tabs") > 0) for (side in floatArrayOf(1f, -1f))
             box(o, xs - 0.12f * m, side * s.beam * 0.28f, 0.05f * m, 0.12f * m, 0.16f * m, 0.012f * m, -1.6f, steel)
         if (mods.level("anchor_winch") > 0) { val x = xb - 0.1f * L; box(o, x, 0f, s.sheerAt(x) + 0.05f * m, 0.08f * m, 0.06f * m, 0.05f * m, -1.85f, steel) }

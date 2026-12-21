@@ -300,6 +300,12 @@ class Ink(ctx: Context) {
                 for (k in 0 until 8) { val a = k * PI / 4; c.drawLine(x + cos(a).toFloat() * 6.5f * u, y + sin(a).toFloat() * 6.5f * u, x + cos(a).toFloat() * 9.6f * u, y + sin(a).toFloat() * 9.6f * u, stroke) }
                 stroke.strokeWidth = sw
             }
+            // a light bulb (the boat's lights)
+            "bulb" -> {
+                c.drawCircle(x, y - 2.5f * u, 6 * u, stroke)
+                c.drawLine(x - 3 * u, y + 5 * u, x + 3 * u, y + 5 * u, stroke); c.drawLine(x - 2.5f * u, y + 8 * u, x + 2.5f * u, y + 8 * u, stroke)
+                for (k in 0 until 3) { val a = (-150 + k * 60) * Math.PI.toFloat() / 180f; c.drawLine(x + cos(a) * 9 * u, y - 2.5f * u + sin(a) * 9 * u, x + cos(a) * 11.5f * u, y - 2.5f * u + sin(a) * 11.5f * u, stroke) }
+            }
             // a boathouse: pitched roof, a roller shutter with slats, water lines under it (the workshops)
             "garage" -> {
                 path.reset(); path.moveTo(x - 9.5f * u, y - 1.5f * u); path.lineTo(x, y - 9 * u); path.lineTo(x + 9.5f * u, y - 1.5f * u); c.drawPath(path, stroke)

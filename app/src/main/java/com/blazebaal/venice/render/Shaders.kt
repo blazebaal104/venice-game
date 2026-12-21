@@ -424,7 +424,9 @@ void main() {
         highp vec3 L = (uCutInv * vec4(vW, 1.0)).xyz;
         if (uCut < 1.5) { if (L.x > -2.95 && L.x < 0.0 && L.z > 1.07 && L.z < 1.32 && abs(L.y) > 0.78) discard; }
         // the starter's modelled outboard taken off when the workshop fitted another (uCutInv: world -> its model units)
-        else if (L.x < 0.0 && abs(L.y) < 0.42 && L.z > -0.9) discard;
+        else if (uCut < 2.5) { if (L.x < 0.0 && abs(L.y) < 0.42 && L.z > -0.9) discard; }
+        // the outboard's modelled prop blades (uCutInv: world -> the outboard's units): a turning prop is drawn instead
+        else if (L.x < -0.6 && L.x > -0.84 && L.z < -0.5 && L.z > -0.9 && length(vec2(L.y, L.z + 0.69)) > 0.055) discard;
     }
     if (uDither != 0.0) {
         float bd = fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403)));      // a fine, even pixel pattern
@@ -595,7 +597,9 @@ void main() {
         highp vec3 L = (uCutInv * vec4(vW, 1.0)).xyz;
         if (uCut < 1.5) { if (L.x > -2.95 && L.x < 0.0 && L.z > 1.07 && L.z < 1.32 && abs(L.y) > 0.78) discard; }
         // the starter's modelled outboard taken off when the workshop fitted another (uCutInv: world -> its model units)
-        else if (L.x < 0.0 && abs(L.y) < 0.42 && L.z > -0.9) discard;
+        else if (uCut < 2.5) { if (L.x < 0.0 && abs(L.y) < 0.42 && L.z > -0.9) discard; }
+        // the outboard's modelled prop blades (uCutInv: world -> the outboard's units): a turning prop is drawn instead
+        else if (L.x < -0.6 && L.x > -0.84 && L.z < -0.5 && L.z > -0.9 && length(vec2(L.y, L.z + 0.69)) > 0.055) discard;
     }
     if (uDither != 0.0) {
         float bd = fract(dot(floor(gl_FragCoord.xy), vec2(0.7548777, 0.5698403)));      // a fine, even pixel pattern

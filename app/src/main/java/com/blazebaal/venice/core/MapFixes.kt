@@ -27,7 +27,9 @@ object MapFixes {
      *  the hall and the boat drives in on water */
     val workshops: List<FloatArray> by lazy {
         Workshop.SITES.map { st ->
-            val d0 = -2.5f; val d1 = st.depth + 0.5f; val dc = (d0 + d1) / 2f
+            // from well out in front of the door (the quay strip that ran across it is gone: the boat goes from open
+            // water straight under the shutter) to the back wall
+            val d0 = -7.5f; val d1 = st.depth + 0.5f; val dc = (d0 + d1) / 2f
             floatArrayOf(st.wx(dc, 0f), st.wy(dc, 0f), st.rot, (d1 - d0) / 2f, st.halfWide + 0.6f)
         } + listOf(
             // the dealer's showroom out on the lagoon (core/Dealer.ABS_X/Y): no briccola or pole standing in its hall

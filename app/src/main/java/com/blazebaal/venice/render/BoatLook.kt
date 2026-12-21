@@ -30,9 +30,10 @@ class BoatLook {
     var ledSub: FloatArray? = null; private set
 
     /** rebuilds when the boat or its fitting changed (GL thread; a few ms) */
-    fun update(boatId: String, mods: BoatMods, hull: FloatArray, unit: Float) {
+    /** [lightsOn]: the HUD's switch - lit lenses, the LED glow; off: dark lenses, no glow */
+    fun update(boatId: String, mods: BoatMods, hull: FloatArray, unit: Float, lightsOn: Boolean = true) {
         if (!WorkshopCatalog.loaded) return
-        val k = boatId + "|" + mods.encode() + "|" + System.identityHashCode(hull)
+        val k = boatId + "|" + mods.encode() + "|" + System.identityHashCode(hull) + "|" + lightsOn
         if (k == key) return
         key = k
         val sh = if (shapeOf === hull && shape != null) shape!! else BoatDress.Shape(hull, unit).also { shape = it; shapeOf = hull }
@@ -49,10 +50,10 @@ class BoatLook {
             put(floatArrayOf(-1.7f, 0.95f, 0.95f, 0.94f), floatArrayOf(-1.8f, c[0], c[1], c[2]))
         }
         glassDark = when (mods.level("screen_tint")) { 1 -> 0.45f; 2 -> 0.8f; else -> 0f }
-        ledSub = mods.inGroup("led_sub")?.let { BoatDress.parseRgb(WorkshopCatalog.option(it)?.visual?.substringAfter(':')) }
+        ledSub = if (!lightsOn) null else mods.inGroup("led_sub")?.let { BoatDress.parseRgb(WorkshopCatalog.option(it)?.visual?.substringAfter(':')) }
         // the decal sheet
         val needSheet = mods.name.isNotBlank() || mods.number >= 0 || mods.inGroup("decal") != null || mods.inGroup("flag") != null || BoatDress.cowl(mods) != null
-        val data = BoatDress.build(sh, mods, unit, needSheet)
+        val data = BoatDress.build(sh, mods, unit, needSheet, lightsOn)
         extras?.release(); extras = if (data.isNotEmpty()) Mesh(data) else null
         labels?.release(); labels = null
         if (needSheet) {

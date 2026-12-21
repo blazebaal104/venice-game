@@ -111,10 +111,35 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     /** the boat you drive, against the starter (BoatModels.physicsOf): top speed, thrust, turn rate */
     var topK = 1f; var thrustK = 1f; var turnK = 1f
 
-    /** top speed for the current trim, m/s */
+    /** The power lift (hydraulic jack plate, a workshop extra): 0..1 raises the outboard 0..14 cm on the transom (a
+     *  real one travels about 5.6 inches). Raised a little on the plane the gearcase drags less and the top speed goes up
+     *  (a few per cent, best around 7-9 cm); raised more the prop runs in the aerated water at the surface and ventilates
+     *  - thrust falls away - and at the top of its travel, on the plane (the stern rides higher), the prop breaks the
+     *  surface: it spins in the air and pushes nothing ("blowout"). Low and slow it costs hole shot. */
+    var jack = 0f
+    var hasJack = false
+    /** the engine running (the HUD's power button): a stopped engine turns no prop */
+    var engineRunning = true
+    /** how far the prop's top is under the surface (m; < 0 out of the water) */
+    var propCover = 0.2f; private set
+    /** 0 the prop bites, 1 it is spinning in the air */
+    var ventilation = 0f; private set
+    /** the prop's turn (radians), for the picture: with the throttle, astern the other way, freer when it ventilates */
+    var propAngle = 0f; private set
+    fun updateProp(dt: Float, throttle: Float, engineOn: Boolean, planing: Float) {
+        val jm = if (hasJack) jack.coerceIn(0f, 1f) * 0.14f else 0f
+        propCover = 0.16f - 0.06f * planing - jm - 0.05f * max(trim, 0f) - (if (airborne) 1f else 0f)
+        ventilation = ((0.02f - propCover) / 0.08f).coerceIn(0f, 1f)
+        val w = if (!engineOn) 0f else (5f + 22f * abs(throttle) * (1f + 0.8f * ventilation)) * (if (throttle < -0.02f) -1f else 1f)
+        propAngle = (propAngle + w * dt) % (2f * PI.toFloat() * 64f)
+    }
+
+    /** top speed for the current trim (and power lift), m/s */
     fun topSpeed(): Float {
         val dev = trim - TRIM_OPT
-        return TOP_SPEED * topK * (1f - (if (dev < 0) 0.12f else 0.17f) * dev * dev)
+        // the power lift: up to +6 % on the plane with the gearcase just under the surface (cover ~3 cm)
+        val jackGain = if (hasJack) 0.06f * exp(-((propCover - 0.03f) / 0.045f).let { it * it }) else 0f
+        return TOP_SPEED * topK * (1f - (if (dev < 0) 0.12f else 0.17f) * dev * dev) * (1f + jackGain)
     }
 
     fun update(dt: Float, throttle: Float, steer: Float, world: WorldMap) {
@@ -126,11 +151,14 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         // trimmed out = the prop ventilates until the hull is on the plane.
         val top = topSpeed()
         val planingH = (abs(surge) / 11f).coerceIn(0f, 1f)
-        val holeShot = 1f + (1f - planingH) * (-0.22f * trim)
-        val thrust = 9.4f * thrustK * (1.15f - 0.35f * (surge / top).coerceIn(0f, 1f)) * holeShot
+        val holeShot = 1f + (1f - planingH) * (-0.22f * trim) - (if (hasJack) (1f - planingH) * 0.25f * jack else 0f)
+        updateProp(dt, thr, engineRunning, planingH)
+        // a ventilating prop loses its grip; out of the water it pushes nothing at all
+        val bite = 1f - ventilation
+        val thrust = 9.4f * thrustK * (1.15f - 0.35f * (surge / top).coerceIn(0f, 1f)) * holeShot * bite
         // weed round the prop: less and less thrust as it wraps up (in the grass it wraps faster the harder you push)
         val weed = 1f - entangle * entangle * 0.92f
-        val accel = (if (!inWater) 0f else if (thr >= 0) thr * thrust else thr * (if (surge > 0.5f) 11f else 2.6f)) * weed
+        val accel = (if (!inWater) 0f else if (thr >= 0) thr * thrust else thr * (if (surge > 0.5f) 11f else 2.6f) * bite) * weed
         val dragK = (9.4f * thrustK * 0.8f - 0.06f * top) / (top * top)       // thrust = drag exactly at the top speed
         val drag = if (surge >= 0) dragK * surge * abs(surge) else 2.6f / (REVERSE_SPEED * REVERSE_SPEED) * surge * abs(surge)
         // the grass itself drags on the hull

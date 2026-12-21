@@ -267,6 +267,13 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
             val txt = ctx.assets.open("workshop/atlas_meta.txt").bufferedReader().readLines()
             for (l in txt) { val p = l.trim().split(Regex("\\s+")); if (p.size < 5) continue; val t = p[0].toInt(); tileM[t] = p[1].toFloat(); tileMean[t * 3] = p[2].toFloat(); tileMean[t * 3 + 1] = p[3].toFloat(); tileMean[t * 3 + 2] = p[4].toFloat() }
         } catch (e: Exception) { for (t in 0 until 16) { tileM[t] = 2f; tileMean[t * 3] = 0.25f; tileMean[t * 3 + 1] = 0.25f; tileMean[t * 3 + 2] = 0.25f } }
+        units()
+    }
+    /** the shared little meshes (water sheet, unit box, unit rod): rebuilt whenever a release dropped them - they were
+     *  only made with the programs, so after leaving one yard for another the lifting rig and the basin's water were
+     *  gone for good */
+    private fun units() {
+        if (waterQuad != null && unitBox != null && unitRod != null) return
         val bw = 3.3f
         // the basin, and out of the door a wide sheet of water to the picture of the real spot
         waterQuad = Mesh(floatArrayOf(-56f, -bw, 12f, -bw, 12f, bw, -56f, -bw, 12f, bw, -56f, bw,
@@ -461,7 +468,7 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         if (bz > 0.2f) wakeT = 0f
         glUniform4f(wp.loc("uWake"), bx, p[1], p[2], sp); wp.f("uWakeT", wakeT)
         if (hasRefl) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, refl!!.tex); wp.i("uRefl", 0) }
-        waterQuad?.draw()
+        units(); waterQuad?.draw()
         // ---- glass, the boat's glass (tinted by the workshop), the shafts
         glEnable(GL_BLEND); glDepthMask(false)
         val pr = prog!!; pr.use()
@@ -862,6 +869,7 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
         if (outSide < outBottom) py[i] = if (y >= 0f) half else -half else pz[i] = zKeel - 0.02f
     }
     private fun slings(pr: Program, bx: Float, bz: Float) {
+        units()
         val lay = layout ?: return
         val box = unitBox ?: return; val rod = unitRod ?: return
         val strap = strapMesh ?: Mesh(BoatDress.Out().also { BoatDress.box(it, 0f, 0f, 0.5f, 0.5f, 0.5f, 0.5f, -1.15f, floatArrayOf(0.07f, 0.07f, 0.075f)) }.result()).also { strapMesh = it }

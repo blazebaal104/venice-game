@@ -36,6 +36,7 @@ class HudView(ctx: Context) : View(ctx) {
         MapLayer.load(ctx) { postInvalidate() }
         val tick = object : Runnable { override fun run() {
             if (trimDir != 0) holdTrim()
+            if (jackDir != 0) holdJack()
             // not PAUSE: behind the pause page the game is frozen, so the blurred HUD is a
             // still picture -- redrawing it (full-screen blur + every canvas op) 30x/s was
             // pure heat. MainActivity invalidates once when the overlay opens/closes.
@@ -45,6 +46,17 @@ class HudView(ctx: Context) : View(ctx) {
         post(tick)
     }
 
+    private var jackId = -1; private var jackDir = 0; private var jackHoldStart = 0L; private var jackAcc = 0f
+    private fun stepJack(d: Int) {
+        val v = (Controls.jackPct + d).coerceIn(0, 100)
+        if (v != Controls.jackPct) { Controls.jackPct = v; if (v % 10 == 0) haptic() }
+    }
+    private fun holdJack() {
+        val held = (System.currentTimeMillis() - jackHoldStart) / 1000f
+        if (held < 0.35f) return
+        jackAcc += min(40f, 5f + (held - 0.35f) * 30f) * 0.033f
+        while (jackAcc >= 1f) { jackAcc -= 1f; stepJack(jackDir) }
+    }
     private fun stepTrim(d: Int) {
         if (com.blazebaal.venice.Bench.active) return          // the performance test drives at a fixed trim
         val v = (Controls.trimPct + d).coerceIn(0, 100)
@@ -69,6 +81,10 @@ class HudView(ctx: Context) : View(ctx) {
     private fun engineBtn() = PointF(sideX(), height * 0.40f + 22 * s)
     private fun trimUp() = PointF(sideX(), height * 0.40f + 82 * s)
     private fun trimDown() = PointF(sideX(), height - margin - 58 * s)
+    // the power lift's arrows and the lights' switch: a column left of the trim
+    private fun jackUp() = PointF(sideX() - 58 * s, trimUp().y)
+    private fun jackDown() = PointF(sideX() - 58 * s, trimDown().y)
+    private fun lightsBtn() = PointF(sideX() - 58 * s, engineBtn().y)
     private fun pauseBtn() = PointF(width - margin - 23 * s, margin + 23 * s)
     private fun camBtn() = PointF(width - margin - 23 * s - 54 * s, margin + 23 * s)
     private fun jobsBtn() = PointF(width - margin - 23 * s - 108 * s, margin + 23 * s)
@@ -208,6 +224,9 @@ class HudView(ctx: Context) : View(ctx) {
                     hit(jobsBtn(), x, y) -> { Controls.screen = Screen.JOBS; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(camBtn(), x, y) -> { Controls.cameraMode = (Controls.cameraMode + 1) % 3; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(engineBtn(), x, y) -> { Controls.engineOn = !Controls.engineOn; if (!Controls.engineOn) Controls.lever = 0f; haptic() }
+                    Controls.hasJack && hit(jackUp(), x, y) -> { jackId = id; jackDir = 1; jackHoldStart = System.currentTimeMillis(); jackAcc = 0f; stepJack(1); haptic() }
+                    Controls.hasJack && hit(jackDown(), x, y) -> { jackId = id; jackDir = -1; jackHoldStart = System.currentTimeMillis(); jackAcc = 0f; stepJack(-1); haptic() }
+                    Controls.hasLights && hit(lightsBtn(), x, y) -> { Controls.lightsOn = !Controls.lightsOn; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     hit(trimUp(), x, y) -> { trimId = id; trimDir = 1; trimHoldStart = System.currentTimeMillis(); trimAcc = 0f; stepTrim(1); haptic() }
                     hit(trimDown(), x, y) -> { trimId = id; trimDir = -1; trimHoldStart = System.currentTimeMillis(); trimAcc = 0f; stepTrim(-1); haptic() }
                     camId < 0 -> { camId = id; camLx = x; camLy = y; Controls.camHeld = true }
@@ -293,6 +312,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (id == padId || id == -2) { padId = -1; Controls.steerAnalog = Float.NaN }
         if (id == wheelId || id == -2) { wheelId = -1; Controls.steerAnalog = Float.NaN; invalidate() }
         if (id == trimId || id == -2) { trimId = -1; trimDir = 0 }
+        if (id == jackId || id == -2) { jackId = -1; jackDir = 0 }
     }
 
     // ---------------------------------------------------------------- drawing
@@ -759,6 +779,29 @@ class HudView(ctx: Context) : View(ctx) {
         ink.fill.color = Color.argb(150, 255, 196, 40); c.drawRect(bar.left + bar.width() * 0.60f, bar.top, bar.left + bar.width() * 0.80f, bar.bottom, ink.fill)
         ink.fill.color = Color.argb(150, 255, 90, 78); c.drawRect(bar.left + bar.width() * 0.85f, bar.top, bar.right, bar.bottom, ink.fill)
         ink.fill.color = Theme.TEXT; val kx = bar.left + bar.width() * tp / 100f; c.drawRect(kx - 1.5f * s, bar.top - 3 * s, kx + 1.5f * s, bar.bottom + 3 * s, ink.fill)
+
+        // the lights' switch
+        if (Controls.hasLights) {
+            val l = lightsBtn(); ink.glassCircle(l.x, l.y, 20 * s)
+            ink.icon("bulb", l.x, l.y, if (Controls.lightsOn) Theme.YELLOW else Theme.TEXT_DIM)
+        }
+        // the power lift: an arrow up, an arrow down, the % between them, and a warning when the prop is ventilating
+        if (Controls.hasJack) {
+            val ju = jackUp(); val jd = jackDown()
+            ink.glassCircle(ju.x, ju.y, 20 * s); ink.glassCircle(jd.x, jd.y, 20 * s)
+            fun arrow(cx: Float, cy: Float, up: Boolean) {
+                val p = android.graphics.Path(); val k = if (up) -1f else 1f
+                p.moveTo(cx - 8 * s, cy - 3 * s * k); p.lineTo(cx, cy + 5 * s * k); p.lineTo(cx + 8 * s, cy - 3 * s * k)
+                ink.stroke.color = Theme.TEXT; ink.stroke.strokeWidth = 3 * s; ink.stroke.strokeCap = Paint.Cap.ROUND; ink.stroke.strokeJoin = Paint.Join.ROUND
+                c.drawPath(p, ink.stroke)
+            }
+            arrow(ju.x, ju.y, true); arrow(jd.x, jd.y, false)
+            val jm = (ju.y + jd.y) / 2; val jp = Controls.jackPct
+            val vent = GameState.propVent
+            ink.label("LIFT", ju.x, jm - 12 * s, 8.5f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.12f)
+            ink.label("$jp", ju.x, jm + 8 * s, 17f, if (vent > 0.6f) Theme.RED else if (vent > 0.05f) Theme.YELLOW else Theme.TEXT, Paint.Align.CENTER, Theme.black)
+            if (vent > 0.05f) ink.label(if (vent > 0.9f) "ELICA FUORI" else "VENTILA", ju.x, jm + 24 * s, 7.5f, if (vent > 0.6f) Theme.RED else Theme.YELLOW, Paint.Align.CENTER, Theme.condensedBold, 0.08f)
+        }
 
         // throttle lever
         val r = leverRect()
