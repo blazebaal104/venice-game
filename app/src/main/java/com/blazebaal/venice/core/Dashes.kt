@@ -16,7 +16,7 @@ object Dashes {
     // ---- the warning and status lamps
     enum class L { CHECK, OIL, TEMP, BATT, FUEL, RUN, NAV, ANCHOR, SPOT, BILGE, TRIM, SHALLOW, KILL, FARE }
     // ---- the switches (the main ones can be tapped in the helm view)
-    enum class Sw { NAV, ANCHOR, BILGE, HORN, SPOT, WIPER, BLOWER, RADIO }
+    enum class Sw { NAV, ANCHOR, BILGE, HORN, SPOT, WIPER, BLOWER, RADIO, PUMP }
     enum class SwType { ROCKER, TOGGLE, PUSH }
     /** the glass displays */
     enum class Scr { MFD, ENGINES, NAV, DIGITAL, RADIO, RACE }
@@ -58,6 +58,8 @@ object Dashes {
         val speedMax: Float, val rpmMax: Float, val redline: Float,
         /** the eyes this dash was laid out for (boat frame) */
         val eye: FloatArray,
+        /** on the boat's own panel (a thin plate over it), not a binnacle of its own */
+        val flush: Boolean = false,
     )
 
     // real sizes (m): 3 3/8" dials, 2 1/16" dials, the bezel's lip, a lamp's lens, the gap between things
@@ -288,17 +290,20 @@ object Dashes {
                 Dash(id, Look(Face.CARBON, Bezel.BLACK, Plate.CARBON, Plate.CARBON, RED, 0xFF5030, 0xFFD22A, WheelKind.RACE, "ALBATRO", true),
                     face, g, sc, lm, subS, sw, subS.at(0.095f, -0.022f), subS.at(0.095f, 0.022f), null, 220f, 7000f, 6200f, eye)
             }
-            // ---- the water taxi: a clean practical dash - speed, tacho, fuel, temperature, a VHF, the LIBERO / OCCUPATO light
+            // ---- the water taxi: moulded into its own console top under the windscreen (a raked face, 0.72 x 0.16 m, the
+            // console's colour, no box or hood of its own): a bigger boat,
+            // more on it - speed, revs, fuel, temperature, oil pressure, the VHF, the LIBERO / OCCUPATO light, eight
+            // toggles in two rows (lights, anchor light, wipers, searchlight, bilge, water pump, blower, horn)
             "taxi" -> {
-                val base = floatArrayOf(1.60f, -0.48f, 0.99f)
-                val face = binnacle(base, eye, 0.60f, 0.14f, 0.7f, 0.10f)
-                val g = row(listOf(G.FUEL to SMALL, G.SPEED to BIG, G.RPM to BIG, G.TEMP to SMALL), 0f, 0.012f, mapOf(G.RPM to G.HOURS, G.SPEED to G.CLOCK))
-                val sc = listOf(Screen(Scr.RADIO, 0.245f, 0.014f, 0.085f, 0.055f))
-                val lm = lamps(listOf(L.OIL, L.TEMP, L.BATT, L.FUEL, L.NAV, L.RUN), -0.03f, -0.052f, 0.021f) + Lamp(L.FARE, 0.245f, -0.040f, 0.022f)
-                val subS = panel(floatArrayOf(1.628f, -0.18f, 0.925f), floatArrayOf(-1f, 0f, 0f), 0.20f, 0.075f)
-                val sw = switches(listOf(Sw.NAV, Sw.ANCHOR, Sw.WIPER, Sw.BILGE, Sw.HORN), SwType.TOGGLE, 0f, 0f, 0.036f)
-                Dash(id, Look(Face.WHITE, Bezel.BLACK, Plate.MATTE, Plate.MATTE, RED, AMBER, GOLD, WheelKind.CLASSIC_WOOD, "VENEZIA TAXI", true),
-                    face, g, sc, lm, subS, sw, subS.at(0.085f, -0.022f), null, null, 80f, 4000f, 3500f, eye)
+                val face = panel(floatArrayOf(1.688f, -0.48f, 1.048f), floatArrayOf(-0.64f, 0f, 0.77f), 0.72f, 0.16f, 0.10f)
+                val g = row(listOf(G.FUEL to SMALL, G.SPEED to BIG, G.RPM to BIG, G.TEMP to SMALL, G.OIL to SMALL), 0.005f, 0.012f, mapOf(G.RPM to G.HOURS, G.SPEED to G.CLOCK))
+                val sc = listOf(Screen(Scr.RADIO, 0.27f, 0.016f, 0.085f, 0.055f))
+                val lm = lamps(listOf(L.CHECK, L.OIL, L.TEMP, L.BATT, L.FUEL, L.BILGE, L.NAV, L.RUN), 0.005f, -0.058f, 0.019f) + Lamp(L.FARE, 0.27f, -0.045f, 0.022f)
+                val subS = panel(face.at(-0.29f, 0f, 0.002f), face.n, 0.14f, 0.13f)
+                val sw = switches(listOf(Sw.NAV, Sw.ANCHOR, Sw.WIPER, Sw.SPOT), SwType.TOGGLE, 0f, 0.025f, 0.034f) +
+                         switches(listOf(Sw.BILGE, Sw.PUMP, Sw.BLOWER, Sw.HORN), SwType.TOGGLE, 0f, -0.032f, 0.034f)
+                Dash(id, Look(Face.WHITE, Bezel.CHROME, Plate.MATTE, Plate.MATTE, RED, AMBER, GOLD, WheelKind.CLASSIC_WOOD, "VENEZIA TAXI", false),
+                    face, g, sc, lm, subS, sw, null, null, null, 80f, 4000f, 3500f, eye, flush = true)
             }
             else -> null
         }

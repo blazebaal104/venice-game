@@ -77,9 +77,9 @@ object BoatModels {
             5.7f, 2.25f, 850f, 175, 1, 170f, 38, 110, 86, 65, 70, 82, 65, 7),
         Model("asmarine", "AS Marine 580", "Prua dritta, coperta in teak, prendisole enorme.", 45000, "sant_elena", "asmarine580",
             5.8f, 2.25f, 980f, 150, 1, 155f, 40, 120, 72, 82, 76, 75, 78, 6),
-        Model("keylargo", "Sessa Key Largo 27", "La più comoda in mare aperto. Nei rii è larga e fa onde enormi.", 98000, "sant_elena", "keylargo27",
+        Model("keylargo", "Sessa Key Largo 27", "La più comoda in mare aperto. Nei rii è larga e fa onde enormi.", 72000, "sant_elena", "keylargo27",
             7.8f, 2.64f, 2400f, 500, 2, 170f, 55, 400, 66, 92, 92, 80, 88, 9),
-        Model("albatro", "Albatro 28 Race", "Barca da corsa: la più veloce che esista in laguna. Fragile.", 185000, "sant_elena", "albatro28race",
+        Model("albatro", "Albatro 28 Race", "Barca da corsa: la più veloce che esista in laguna. Fragile.", 100000, "sant_elena", "albatro28race",
             8.5f, 2.3f, 2300f, 800, 2, 210f, 60, 450, 90, 60, 86, 92, 60, 10),
     )
     val ALL = listOf(STARTER) + FOR_SALE

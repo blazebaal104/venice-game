@@ -205,7 +205,7 @@ object Fuel {
     /** euros a litre of [kind] at [st] on day [day] (days since the epoch): the station's own level (islands dearer) and a
      *  small daily swing of its own */
     fun price(st: Station, kind: Kind, day: Long): Float {
-        val base = if (kind == Kind.DIESEL) k("price_diesel", 1.95f) else k("price_petrol", 2.12f)
+        val base = if (kind == Kind.DIESEL) k("price_diesel", 1.37f) else k("price_petrol", 1.48f)
         val h = ((day * 2654435761L + st.id.hashCode() * 40503L) and 0xffff) / 65535f
         val swing = (h * 2f - 1f) * k("price_daily_var", 0.04f)
         return ((base * st.priceK * (1f + swing)) * 1000f).roundToInt() / 1000f

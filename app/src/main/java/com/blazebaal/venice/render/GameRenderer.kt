@@ -1569,8 +1569,52 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var winLit = 0f; private var lampLit = 0f; private var stars = 0f; private var dusk = 0f; private var nightExposure = 1f
     private var dayClock = 0f
 
+    // ---- the boat's own lights, cast on the world (Shaders.boatRad / boatOnWater): the beam from the bow (the
+    // workshop's spotlight bar, or the searchlight switch on the dash), the glow round the boat (nav lights and the
+    // deck strip; the taxi's own lights), the underwater LEDs. Brighter in the dark, nothing by day
+    private val headP = FloatArray(4); private val headD = FloatArray(4); private val glowP = FloatArray(4); private val glowC = FloatArray(3)
+    private val subP = FloatArray(4); private val subC = FloatArray(4)
+    private fun boatLights() {
+        headP[3] = 0f; glowP[3] = 0f; subP[3] = 0f
+        val dark = DayCycle.night * 0.9f + 0.1f * DayCycle.dusk
+        if (dark <= 0.02f || exploded) return
+        val bm = BoatGarage.activeModel(); val mods = BoatGarage.modsOf(bm.id)
+        val len = if (taxiMode) 10.2f else bm.lengthM
+        val lights = Controls.lightsOn
+        val beam = (!taxiMode && lights && WorkshopCatalog.loaded && mods.level("spot_bar") > 0) || dash.spotOn
+        val ch = cos(boat.heading); val sh = sin(boat.heading)
+        val k = dark * (if (Settings.simple) 0.8f else 1f)
+        if (beam) {
+            val fx = len * 0.42f; val hz = if (taxiMode) 1.6f else 0.95f + 0.04f * len
+            headP[0] = boat.x + ch * fx; headP[1] = boat.y + sh * fx; headP[2] = boat.z + hz; headP[3] = (if (taxiMode) 3.4f else 2.8f + 0.06f * len) * k
+            // aimed ahead and a little down (it lights the water from ~15 m out), lifted as the bow rises
+            val down = -0.07f + boat.pitch * 0.8f
+            val cp = cos(down)
+            headD[0] = ch * cp; headD[1] = sh * cp; headD[2] = sin(down); headD[3] = 0.93f
+        }
+        var gr = 0f; var gg = 0f; var gb = 0f
+        if (lights) {
+            if (taxiMode) { gr += 0.55f; gg += 0.55f; gb += 0.5f }
+            else if (WorkshopCatalog.loaded) {
+                if (mods.level("nav_lights") > 0) { gr += 0.35f; gg += 0.35f; gb += 0.32f }
+                if (mods.level("ambient") > 0) { gr += 0.9f; gg += 0.6f; gb += 0.28f }
+            }
+            ownLook.ledSub?.let { c -> subP[0] = boat.x; subP[1] = boat.y; subP[2] = boat.heading; subP[3] = 1.15f * k; subC[0] = c[0]; subC[1] = c[1]; subC[2] = c[2]; subC[3] = len / 2f }
+        }
+        if (gr + gg + gb > 0f) {
+            glowP[0] = boat.x; glowP[1] = boat.y; glowP[2] = boat.z + 0.9f; glowP[3] = k
+            glowC[0] = gr; glowC[1] = gg; glowC[2] = gb
+        }
+    }
+    private fun setBoatLights(p: Program, k: Float) {
+        p.vec4("uHeadP", headP[0], headP[1], headP[2], headP[3]); p.vec4("uHeadD", headD[0], headD[1], headD[2], headD[3])
+        p.vec4("uBoatG", glowP[0], glowP[1], glowP[2], glowP[3]); p.vec3("uBoatGC", glowC[0], glowC[1], glowC[2])
+        p.vec4("uSub", subP[0], subP[1], subP[2], subP[3]); p.vec4("uSubC", subC[0], subC[1], subC[2], subC[3])
+    }
+
     private fun updateAtmosphere(dt: Float) {
         updateUrban(dt)
+        boatLights()
         dayClock -= dt
         if (dayClock <= 0f || !lightInit) { dayClock = 1f; dayLight() }
         if (!lightInit) { lightInit = true; sunClear.copyInto(sunCol); fogClear.copyInto(fogCol); zenithClear.copyInto(zenith) }
@@ -2085,7 +2129,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     Dashes.Sw.BILGE -> dash.bilgeOn = !dash.bilgeOn
                     Dashes.Sw.SPOT -> dash.spotOn = !dash.spotOn
                     Dashes.Sw.HORN -> Audio.event(Audio.EV_HORN, 1f, boat.x, boat.y, 0f)
-                    else -> {}
+                    else -> { val sw = Dashes.Sw.valueOf(what.substring(3)); if (!dash.otherOn.remove(sw)) dash.otherOn.add(sw) }
                 }
                 Audio.event(Audio.EV_KEY, 0.45f)
             }
@@ -2920,7 +2964,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 boat.jack += (want - boat.jack).coerceIn(-dt / 9f, dt / 9f)
                 boat.engineRunning = Controls.engineOn && !Fuel.dry
                 GameState.propVent = if (hasJ) boat.ventilation else 0f
-                Controls.hasLights = !taxiMode && WorkshopCatalog.loaded && (amods.level("nav_lights") > 0 || amods.level("spot_bar") > 0 ||
+                Controls.hasLights = taxiMode || WorkshopCatalog.loaded && (amods.level("nav_lights") > 0 || amods.level("spot_bar") > 0 ||
                     amods.level("ambient") > 0 || amods.inGroup("led_sub") != null)
             }
             boat.weatherWaves = if (Settings.liveWeather || Weather.override > 0) Weather.waveFactor() else 1f
@@ -3537,6 +3581,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[0]); p.i("uAlb", 3)
         glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D_ARRAY, texArr[1]); p.i("uNrm", 4)
         NoiseTex.bind(); p.i("uNoise", NoiseTex.UNIT)
+        setBoatLights(p, k)
         p.mat4("uLightVP", lightVP); p.mat4("uLightVPB", lightVPB); p.f("uShadowOn", if (shadows && Settings.shadows && !Settings.simple && cityShadow.tex != 0) 1f else 0f)
     }
 

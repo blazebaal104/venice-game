@@ -154,10 +154,12 @@ class DashRender {
         val back = f.depth
         val bc = f.at(0f, 0f, -back / 2)
         b.box(bc, f.rx, f.uy, f.n, f.w / 2 + 0.008f, f.h / 2 + 0.008f, back / 2, plateMat, plateCol, skipBack = true)
-        // the skirt under it, down to the console (hides any gap)
-        val sk = f.at(0f, -f.h / 2 - 0.05f, -back * 0.55f)
-        b.box(sk, f.rx, floatArrayOf(0f, 0f, 1f), nrm(floatArrayOf(f.n[0], f.n[1], 0f)), f.w / 2 + 0.006f, 0.055f, back * 0.5f, plateMat, darker(plateCol, 0.85f), skipBack = true)
-        if (lk.hood) {
+        // the skirt under a binnacle, down to the console (hides any gap); a dash on the boat's own panel has none
+        if (!d.flush) {
+            val sk = f.at(0f, -f.h / 2 - 0.05f, -back * 0.55f)
+            b.box(sk, f.rx, floatArrayOf(0f, 0f, 1f), nrm(floatArrayOf(f.n[0], f.n[1], 0f)), f.w / 2 + 0.006f, 0.055f, back * 0.5f, plateMat, darker(plateCol, 0.85f), skipBack = true)
+        }
+        if (lk.hood && !d.flush) {
             // a sun brow: a thin curved shell over the top edge, reaching out over the dials (shade = baked AO on the face)
             val segs = 10
             for (k in 0 until segs) {
@@ -192,13 +194,12 @@ class DashRender {
         for (g in d.gauges) {
             val c = f.at(g.x, g.y); val r = g.r; val cell = cellOf[g]!!
             val lip = Dashes.LIP
-            // the cup: a dark wall from the face (3 mm deep) up to the bezel's inside
-            b.lathe(c, f.rx, f.uy, f.n, listOf(floatArrayOf(r, -0.004f), floatArrayOf(r, 0.002f)), 40, M_PLASTIC, 0x0A0A0B, 0.4f, 0.8f)
-            // the face, recessed; its edge in the bezel's shadow
-            b.disc(f.at(g.x, g.y, -0.004f), f.rx, f.uy, f.n, r, M_FACE, 0xFFFFFF, cell.u, cell.v, cell.r, 40, 0f, emis, 0.55f)
+            // the whole dial stands in front of the plate (it sat 4 mm inside it: the plate hid the faces and the needles)
+            b.lathe(c, f.rx, f.uy, f.n, listOf(floatArrayOf(r, FACE), floatArrayOf(r, FACE + 0.006f)), 40, M_PLASTIC, 0x0A0A0B, 0.4f, 0.8f)
+            b.disc(f.at(g.x, g.y, FACE), f.rx, f.uy, f.n, r, M_FACE, 0xFFFFFF, cell.u, cell.v, cell.r, 40, 0f, emis, 0.55f)
             // the bezel: a rounded lip standing 7 mm proud, sitting on the plate (contact shadow on the plate side)
-            val prof = listOf(floatArrayOf(r - 0.0005f, 0.002f), floatArrayOf(r + 0.0005f, 0.0055f), floatArrayOf(r + lip * 0.3f, 0.0072f),
-                floatArrayOf(r + lip * 0.7f, 0.0068f), floatArrayOf(r + lip * 0.95f, 0.004f), floatArrayOf(r + lip, 0.0004f))
+            val prof = listOf(floatArrayOf(r - 0.0005f, FACE + 0.006f), floatArrayOf(r + 0.0005f, FACE + 0.0095f), floatArrayOf(r + lip * 0.3f, FACE + 0.0112f),
+                floatArrayOf(r + lip * 0.7f, FACE + 0.0105f), floatArrayOf(r + lip * 0.95f, 0.006f), floatArrayOf(r + lip, 0.0004f))
             b.lathe(c, f.rx, f.uy, f.n, prof, 40, bezMat, bezCol, 1f, 0.35f)
             // a soft ring of shadow on the plate round the bezel
             for (k in 0 until 32) {
@@ -208,7 +209,7 @@ class DashRender {
                 b.v(pp(r + lip, t0), f.n, 0f, 0f, plateMat, plateCol, 0f, 0f, 0.45f); b.v(pp(r + lip + 0.007f, t1), f.n, 0f, 0f, plateMat, plateCol, 0f, 0f, 1f); b.v(pp(r + lip, t1), f.n, 0f, 0f, plateMat, plateCol, 0f, 0f, 0.45f)
             }
             // the glass, a shallow dome sitting in the bezel
-            gl.dome(f.at(g.x, g.y, 0.0035f), f.rx, f.uy, f.n, r + 0.0008f, 0.0022f, M_GLASS, 0xFFFFFF, 0f, 0f, 0.5f, rings = 3, segs = 28)
+            gl.dome(f.at(g.x, g.y, FACE + 0.0085f), f.rx, f.uy, f.n, r + 0.0008f, 0.0018f, M_GLASS, 0xFFFFFF, 0f, 0f, 0.5f, rings = 3, segs = 28)
         }
         // ---- the screens: a black frame, the picture, the glass
         val scrCells = d.screens.size
@@ -225,7 +226,7 @@ class DashRender {
         }
         // ---- the lamps: a black ring, a domed lens with its symbol
         for (l in d.lamps) {
-            val c = f.at(l.x, l.y); val r = l.d / 2
+            val c = f.at(l.x, l.y, 0.0012f); val r = l.d / 2
             b.lathe(c, f.rx, f.uy, f.n, listOf(floatArrayOf(r, 0.0015f), floatArrayOf(r + 0.0012f, 0.0025f), floatArrayOf(r + 0.0022f, 0.0003f)), 18, M_PLASTIC, 0x121214, 1f, 0.5f)
             val ic = iconUv(l.l)
             b.dome(c, f.rx, f.uy, f.n, r, 0.0018f, M_LAMP, lampCol(l.l), ic[0], ic[1], ic[2], a0 = l.l.ordinal.toFloat(), rings = 2, segs = 16)
@@ -658,7 +659,7 @@ class DashRender {
         val sw = sweep(g.g); val a = sw[0] + (sw[1] - sw[0]) * frac
         val dx = sin(a); val dy = cos(a); val r = g.r
         val ox = -dy; val oy = dx           // across the blade
-        val z = -0.0012f
+        val z = FACE + 0.0028f
         fun P(along: Float, across: Float, out: Float) = f.at(g.x + dx * along + ox * across, g.y + dy * along + oy * across, out)
         val tip = r * 0.86f; val tail = -r * 0.24f; val wb = r * 0.045f; val wt = r * 0.012f
         val n = f.n
@@ -676,7 +677,7 @@ class DashRender {
         if (hi) {
             // its shadow on the face: offset down and to the right, soft
             val off = 0.0016f
-            fun S(along: Float, across: Float) = f.at(g.x + dx * along + ox * across + off * 0.6f, g.y + dy * along + oy * across - off, -0.0039f)
+            fun S(along: Float, across: Float) = f.at(g.x + dx * along + ox * across + off * 0.6f, g.y + dy * along + oy * across - off, FACE + 0.0004f)
             shv(S(tail, -wb * 2f), n); shv(S(tip, 0f), n); shv(S(tail, wb * 2f), n)
         }
     }
@@ -692,7 +693,7 @@ class DashRender {
             val x0 = g.x - wd / 2 + k * cw; val x1 = x0 + cw
             val u0 = (768f + gi * 16f + 1f) / 1024f; val u1 = (768f + gi * 16f + 15f) / 1024f; val v0 = (768f + 6f) / 1024f; val v1 = (768f + 38f) / 1024f
             val n = f.n
-            val a = f.at(x0, cy - ht / 2, -0.0037f); val b = f.at(x1, cy - ht / 2, -0.0037f); val c = f.at(x1, cy + ht / 2, -0.0037f); val dd2 = f.at(x0, cy + ht / 2, -0.0037f)
+            val a = f.at(x0, cy - ht / 2, FACE + 0.0003f); val b = f.at(x1, cy - ht / 2, FACE + 0.0003f); val c = f.at(x1, cy + ht / 2, FACE + 0.0003f); val dd2 = f.at(x0, cy + ht / 2, FACE + 0.0003f)
             dv(a, n, u0, v1, M_LCD, 0xFFFFFF); dv(b, n, u1, v1, M_LCD, 0xFFFFFF); dv(c, n, u1, v0, M_LCD, 0xFFFFFF)
             dv(a, n, u0, v1, M_LCD, 0xFFFFFF); dv(c, n, u1, v0, M_LCD, 0xFFFFFF); dv(dd2, n, u0, v0, M_LCD, 0xFFFFFF)
         }
@@ -702,10 +703,10 @@ class DashRender {
         val rot = -(PI.toFloat() / 2 - heading)        // the card keeps north to the north
         for (k in 0 until 32) {
             val t0 = 2 * PI.toFloat() * k / 32; val t1 = 2 * PI.toFloat() * (k + 1) / 32
-            fun p(t: Float, rr: Float) = f.at(g.x + sin(t) * rr, g.y + cos(t) * rr, -0.0025f)
+            fun p(t: Float, rr: Float) = f.at(g.x + sin(t) * rr, g.y + cos(t) * rr, FACE + 0.0012f)
             fun uv(t: Float, rr: Float) = floatArrayOf(cardCell.u + sin(t + rot) * cardCell.r * rr, cardCell.v - cos(t + rot) * cardCell.r * rr)
             val c0 = uv(0f, 0f); val a = uv(t0, 1f); val b = uv(t1, 1f)
-            dv(f.at(g.x, g.y, -0.0025f), n, c0[0], c0[1], M_FACE, 0xFFFFFF, 0f, 1f); dv(p(t0, r), n, a[0], a[1], M_FACE, 0xFFFFFF, 0f, 1f); dv(p(t1, r), n, b[0], b[1], M_FACE, 0xFFFFFF, 0f, 1f)
+            dv(f.at(g.x, g.y, FACE + 0.0012f), n, c0[0], c0[1], M_FACE, 0xFFFFFF, 0f, 1f); dv(p(t0, r), n, a[0], a[1], M_FACE, 0xFFFFFF, 0f, 1f); dv(p(t1, r), n, b[0], b[1], M_FACE, 0xFFFFFF, 0f, 1f)
         }
     }
     /** the switches' levers and rockers, by their state */
@@ -745,7 +746,9 @@ class DashRender {
             }
         }
     }
-    fun swOn(s: Dashes.Sw, lights: Boolean) = when (s) { Dashes.Sw.NAV -> lights; Dashes.Sw.ANCHOR -> anchorOn; Dashes.Sw.BILGE -> bilgeOn; Dashes.Sw.SPOT -> spotOn; else -> false }
+    /** the switches with nothing else behind them (wipers, the water pump, the blower): just their position */
+    val otherOn = HashSet<Dashes.Sw>()
+    fun swOn(s: Dashes.Sw, lights: Boolean) = when (s) { Dashes.Sw.NAV -> lights; Dashes.Sw.ANCHOR -> anchorOn; Dashes.Sw.BILGE -> bilgeOn; Dashes.Sw.SPOT -> spotOn; else -> s in otherOn }
 
     private fun lcdText(l: G): String = when (l) {
         G.HOURS -> "%.1f".format(hours)
@@ -796,7 +799,7 @@ class DashRender {
         p.use(); p.mat4("uVP", vp); p.mat4("uModel", frame)
         p.vec3("uSunDir", sunDir); p.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); p.vec3("uSky", sky[0], sky[1], sky[2]); p.vec3("uCam", cam[0], cam[1], cam[2])
         p.f("uK", k); p.f("uNight", night); p.f("uHi", if (hi) 1f else 0f)
-        val bl = inst.backlight * (0.35f + 0.65f * max(night, if (lights) 0.6f else 0f))
+        val bl = inst.backlight * (0.45f + 1.1f * max(night, if (lights) 0.7f else 0f))
         val back = d.look.back
         p.vec3("uBack", ((back shr 16) and 255) / 255f * bl, ((back shr 8) and 255) / 255f * bl, (back and 255) / 255f * bl)
         p.f("uScreenOn", if (inst.powered || inst.phase == Instruments.Phase.DOWN && inst.phaseT < 0.3f) 1f else 0f)
@@ -852,6 +855,8 @@ class DashRender {
 
     companion object {
         const val STRIDE = 15
+        /** the dial's face, out of the binnacle's plate (m) */
+        const val FACE = 0.0015f
         val LAYOUT = intArrayOf(3, 3, 2, 1, 3, 3)
         val AO1 = floatArrayOf(1f, 1f, 1f, 1f)
         val AO_SIDE = floatArrayOf(0.8f, 0.8f, 0.55f, 0.55f)
@@ -947,7 +952,7 @@ void main() {
     float a = clamp(0.05 + F * 0.85 + band * 0.08, 0.0, 0.9);
     if (uHi > 0.5) {
         // a few smudges and a fine film of dust, seen in the light
-        float s = h21(floor(vL.xy * 900.0 + vL.z * 700.0)); float dirt = smoothstep(0.93, 1.0, s) * 0.25 + 0.03;
+        float s = h21(floor(vL.xy * 2600.0 + vL.z * 1900.0)); float dirt = smoothstep(0.985, 1.0, s) * 0.12 + 0.012;
         a += dirt * (0.3 + band); c += uSky * dirt;
     }
     o = vec4(c, a);

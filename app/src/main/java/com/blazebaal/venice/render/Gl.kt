@@ -62,6 +62,7 @@ class Program(vs: String, fs: String, name: String) {
     fun vec2(n: String, x: Float, y: Float) { val l = location(n); if (l >= 0 && !same(l, 2) { if (it == 0) x else y }) glUniform2f(l, x, y) }
     fun vec3(n: String, x: Float, y: Float, z: Float) { val l = location(n); if (l >= 0 && !same(l, 3) { when (it) { 0 -> x; 1 -> y; else -> z } }) glUniform3f(l, x, y, z) }
     fun vec3(n: String, v: FloatArray) { val l = location(n); if (l >= 0 && !same(l, 3) { v[it] }) glUniform3f(l, v[0], v[1], v[2]) }
+    fun vec4(n: String, x: Float, y: Float, z: Float, w: Float) { val l = location(n); if (l >= 0 && !same(l, 4) { when (it) { 0 -> x; 1 -> y; 2 -> z; else -> w } }) glUniform4f(l, x, y, z, w) }
     fun f(n: String, v: Float) { val l = location(n); if (l >= 0 && !same(l, 1) { v }) glUniform1f(l, v) }
     fun i(n: String, v: Int) { val l = location(n); if (l >= 0 && !same(l, 1) { v.toFloat() }) glUniform1i(l, v) }
 

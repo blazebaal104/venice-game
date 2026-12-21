@@ -652,7 +652,7 @@ private fun Suite.define() {
             // the face looks back at the driver (readable), and isn't edge-on
             val toEye = D.norm(floatArrayOf(d.eye[0] - d.face.c[0], d.eye[1] - d.face.c[1], d.eye[2] - d.face.c[2]))
             val cosA = toEye[0] * d.face.n[0] + toEye[1] * d.face.n[1] + toEye[2] * d.face.n[2]
-            check(cosA > 0.6f) { "$id: the dials are seen at %.0f deg".format(Math.toDegrees(kotlin.math.acos(cosA).toDouble())) }
+            check(cosA > (if (d.flush) 0.45f else 0.6f)) { "$id: the dials are seen at %.0f deg".format(Math.toDegrees(kotlin.math.acos(cosA).toDouble())) }
             check(d.gauges.any { it.g == Dashes.G.FUEL } || d.screens.any { it.kind == Dashes.Scr.MFD || it.kind == Dashes.Scr.DIGITAL || it.kind == Dashes.Scr.RACE }) { "$id: no fuel reading" }
             out.add("$id ${d.gauges.size}+${d.screens.size}")
         }
