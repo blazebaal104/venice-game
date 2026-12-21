@@ -459,16 +459,30 @@ class Driver(private val ctx: Context) {
     // mesh (x, y, z) -> ((x * KX - MESH_CX) * SCALE, y * KY * SCALE, z * SCALE) for x > 0
     /** in a taxi (the Lavori shift and its preview) the helm is the taxi's, in the boat's own metres */
     var taxi = false
-    private fun bx(x: Float) = if (taxi) x else (x * Boat.KX - Boat.MESH_CX) * Boat.SCALE
-    private fun by(y: Float) = if (taxi) y else y * Boat.KY * Boat.SCALE
-    private fun bz(z: Float) = if (taxi) z else z * Boat.SCALE
+    /** a bought boat's own helm (core/Helms, boat metres): its seat, its wheel or tiller, its feet. Null: the starter's
+     *  (or the taxi's) as before */
+    var helm: com.blazebaal.venice.core.Helms.Helm? = null
+    /** the start in progress: what it is, seconds since the request (-1 none), on or off, the engine running before */
+    private var startT = -1f; private var startOn = true; private var startRunning = false
+    private var startDef: com.blazebaal.venice.core.Helms.Start? = null
+    fun startEngine(def: com.blazebaal.venice.core.Helms.Start, on: Boolean) { startDef = def; startOn = on; startRunning = !on; startT = 0f }
+    private val goal = com.blazebaal.venice.core.Helms.Goal()
+    private val metric get() = taxi || helm != null
+    private fun bx(x: Float) = if (metric) x else (x * Boat.KX - Boat.MESH_CX) * Boat.SCALE
+    private fun by(y: Float) = if (metric) y else y * Boat.KY * Boat.SCALE
+    private fun bz(z: Float) = if (metric) z else z * Boat.SCALE
     /** where the person sits: the front half of the helm cushion, in line with the wheel (the taxi: its helm seat) */
     private val seatRun = floatArrayOf(((1.36f * Boat.KX - Boat.MESH_CX) * Boat.SCALE), WHEEL_Y * Boat.KY * Boat.SCALE, 0.49f * Boat.SCALE)
-    private val seatB get() = if (taxi) TAXI_SEAT else seatRun
-    private val wX get() = if (taxi) TAXI_WHEEL[0] else WHEEL_X
-    private val wY get() = if (taxi) TAXI_WHEEL[1] else WHEEL_Y
-    private val wZ get() = if (taxi) TAXI_WHEEL[2] else WHEEL_Z
-    private val wR get() = if (taxi) TAXI_WHEEL[3] else WHEEL_R
+    private val seatB get() = helm?.seat ?: if (taxi) TAXI_SEAT else seatRun
+    private val wX get() = helm?.wheel?.get(0) ?: if (taxi) TAXI_WHEEL[0] else WHEEL_X
+    private val wY get() = helm?.wheel?.get(1) ?: if (taxi) TAXI_WHEEL[1] else WHEEL_Y
+    private val wZ get() = helm?.wheel?.get(2) ?: if (taxi) TAXI_WHEEL[2] else WHEEL_Z
+    private val wR get() = helm?.wheel?.get(3) ?: if (taxi) TAXI_WHEEL[3] else WHEEL_R
+    // the wheel's 'up' and its axis towards the driver (the bought hulls lean theirs the other way)
+    private val upX get() = helm?.up?.get(0) ?: DASH_X
+    private val upZ get() = helm?.up?.get(1) ?: DASH_Z
+    private val twX get() = helm?.toward?.get(0) ?: NX
+    private val twZ get() = helm?.toward?.get(1) ?: NZ
 
     /** a point of the boat (its frame) into this character's model space (it faces the bow: -Y is forward) */
     private fun toModel(b: FloatArray, h: Float) = floatArrayOf((b[1] - seatB[1]) / h, -(b[0] - seatB[0]) / h, (b[2] - seatB[2]) / h)
@@ -480,11 +494,11 @@ class Driver(private val ctx: Context) {
     private val gap: (Float, Float, Float) -> Float = { x, y, z ->
         val h = gapH
         val bX = seatB[0] - h * y; val bY = seatB[1] + h * x; val bZ = seatB[2] + h * z
-        val mx = if (taxi) bX - wX else (bX / Boat.SCALE + Boat.MESH_CX) / Boat.KX - wX
-        val my = if (taxi) bY - wY else bY / (Boat.SCALE * Boat.KY) - wY
-        val mz = if (taxi) bZ - wZ else bZ / Boat.SCALE - wZ
-        val al = mx * NX + mz * NZ
-        val rx = mx - al * NX; val rz = mz - al * NZ
+        val mx = if (metric) bX - wX else (bX / Boat.SCALE + Boat.MESH_CX) / Boat.KX - wX
+        val my = if (metric) bY - wY else bY / (Boat.SCALE * Boat.KY) - wY
+        val mz = if (metric) bZ - wZ else bZ / Boat.SCALE - wZ
+        val al = mx * twX + mz * twZ
+        val rx = mx - al * twX; val rz = mz - al * twZ
         // the rim turns with the wheel, but it is a circle: turning doesn't move it
         hypot(al, sqrt(rx * rx + my * my + rz * rz) - wR)
     }
@@ -512,7 +526,7 @@ class Driver(private val ctx: Context) {
             val side = if (gi == 0) 1f else -1f                    // +X in model space = to port
             val a = Math.toRadians(58.0).toFloat() * side + wheel
             val r = wR + out
-            return toModel(floatArrayOf(bx(wX + r * cos(a) * DASH_X + NX * toward), by(wY + r * sin(a)), bz(wZ + r * cos(a) * DASH_Z + NZ * toward)), h)
+            return toModel(floatArrayOf(bx(wX + r * cos(a) * upX + twX * toward), by(wY + r * sin(a)), bz(wZ + r * cos(a) * upZ + twZ * toward)), h)
         }
         val grips = Array(2) { gi -> rim(gi, 0.045f, 0.06f) }                      // the wrist: behind and outside the rim
         val knuck = Array(2) { gi -> rim(gi, 0.035f, -0.02f) }                     // the knuckles: just past the rim
@@ -521,36 +535,50 @@ class Driver(private val ctx: Context) {
             val v = floatArrayOf(c[0] - o[0], c[1] - o[1], c[2] - o[2]); val l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
             floatArrayOf(v[0] / l, v[1] / l, v[2] / l)
         }
-        // the ignition: the right hand leaves the wheel, reaches down the dash to the key on the starboard side, turns it
-        // (to START and back, or to OFF) and comes back to the rim
-        if (keyT >= 0f) {
-            keyT += dt
-            val w = when { keyT < 0.33f -> sm(keyT / 0.33f); keyT < 1.05f -> 1f; keyT < 1.4f -> 1f - sm((keyT - 1.05f) / 0.35f); else -> 0f }
-            val twist = if (keyOn) when { keyT < 0.35f -> 0f; keyT < 0.55f -> sm((keyT - 0.35f) / 0.2f) * 1.6f; keyT < 0.95f -> 1.6f; keyT < 1.1f -> 1.6f - 0.6f * sm((keyT - 0.95f) / 0.15f); else -> 1.0f }
-                        else when { keyT < 0.35f -> 0f; keyT < 0.55f -> -sm((keyT - 0.35f) / 0.2f) * 1.1f; else -> -1.1f }
-            if (keyT > 1.45f) keyT = -1f
-            if (w > 0f) {
-                // the key on the dash: below and to starboard of the wheel, on the dash's slope
-                val kx = wX - 0.11f * DASH_X; val ky = wY - (if (taxi) 0.34f else 0.30f); val kz = wZ - 0.11f * DASH_Z
-                val key = toModel(floatArrayOf(bx(kx), by(ky), bz(kz)), h)
-                val wrist = toModel(floatArrayOf(bx(kx + NX * 0.11f), by(ky + 0.03f), bz(kz + NZ * 0.11f)), h)
-                val tip = toModel(floatArrayOf(bx(kx + NX * 0.02f), by(ky), bz(kz + NZ * 0.02f)), h)
-                // the palm faces to port (a pinch on the key's head), rolled round the forearm by the turn
-                val ax = floatArrayOf(tip[0] - wrist[0], tip[1] - wrist[1], tip[2] - wrist[2]); val al = sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]).coerceAtLeast(1e-4f)
-                for (q in 0..2) ax[q] /= al
-                val palm0 = floatArrayOf(1f, 0f, 0f)
-                val rot = M3.axis(ax[0], ax[1], ax[2], twist); val palm = FloatArray(3); M3.apply(rot, palm0[0], palm0[1], palm0[2], palm)
-                for (q in 0..2) {
-                    grips[1][q] += (wrist[q] - grips[1][q]) * w
-                    knuck[1][q] += (tip[q] - knuck[1][q]) * w
-                    palms[1][q] += (palm[q] - palms[1][q]) * w
+        // a tiller boat: the right hand on the tiller's grip (the palm down on it), the left on the knee
+        helm?.tiller?.let { tg ->
+            val gp = toModel(floatArrayOf(tg[0] - 0.05f, tg[1] - 0.04f, tg[2] + 0.03f), h); val kp = toModel(floatArrayOf(tg[0] + 0.03f, tg[1], tg[2] + 0.01f), h)
+            for (q in 0..2) { grips[1][q] = gp[q]; knuck[1][q] = kp[q] }
+            palms[1][0] = 0f; palms[1][1] = 0f; palms[1][2] = -1f
+            val st = helm!!.seat
+            val kw = toModel(floatArrayOf(st[0] + 0.22f, st[1] + 0.16f, st[2] + 0.13f), h); val kk = toModel(floatArrayOf(st[0] + 0.32f, st[1] + 0.17f, st[2] + 0.11f), h)
+            for (q in 0..2) { grips[0][q] = kw[q]; knuck[0][q] = kk[q] }
+            palms[0][0] = 0f; palms[0][1] = 0f; palms[0][2] = -1f
+        }
+        // the engine's start: the hand leaves the wheel (or the tiller), goes to the key / button / cord and works it on the
+        // same timeline as the parts (core/Helms), then comes back
+        val sd = startDef
+        if (startT >= 0f && sd != null) {
+            startT += dt
+            if (startT > sd.duration(startOn)) startT = -1f
+            else {
+                com.blazebaal.venice.core.Helms.goal(sd, startT, startOn, startRunning, goal)
+                val w = goal.w; val hi = sd.hand.coerceIn(0, 1)
+                if (w > 0f) {
+                    val f = goal.face; val tp = goal.tip
+                    // the wrist out from the surface along its face (a little to the hand's own side), the fingertips on it
+                    val side = if (hi == 1) -1f else 1f
+                    val wrist = toModel(floatArrayOf(tp[0] + f[0] * 0.10f, tp[1] + f[1] * 0.10f + side * 0.02f, tp[2] + f[2] * 0.10f + 0.02f), h)
+                    val tip = toModel(floatArrayOf(tp[0] + f[0] * 0.012f, tp[1] + f[1] * 0.012f, tp[2] + f[2] * 0.012f), h)
+                    // the palm faces across the key (a pinch), rolled round the forearm by the turn
+                    val ax = floatArrayOf(tip[0] - wrist[0], tip[1] - wrist[1], tip[2] - wrist[2]); val al = sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]).coerceAtLeast(1e-4f)
+                    for (q in 0..2) ax[q] /= al
+                    val ref = if (abs(ax[2]) < 0.8f) floatArrayOf(0f, 0f, 1f) else floatArrayOf(1f, 0f, 0f)
+                    // a vector across the forearm: the palm's rest, then the roll
+                    val px0 = floatArrayOf(ax[1] * ref[2] - ax[2] * ref[1], ax[2] * ref[0] - ax[0] * ref[2], ax[0] * ref[1] - ax[1] * ref[0])
+                    val pl0 = sqrt(px0[0] * px0[0] + px0[1] * px0[1] + px0[2] * px0[2]).coerceAtLeast(1e-4f); for (q in 0..2) px0[q] = px0[q] / pl0 * -side
+                    val palm = FloatArray(3); M3.apply(M3.axis(ax[0], ax[1], ax[2], goal.roll * -side), px0[0], px0[1], px0[2], palm)
+                    for (q in 0..2) {
+                        grips[hi][q] += (wrist[q] - grips[hi][q]) * w
+                        knuck[hi][q] += (tip[q] - knuck[hi][q]) * w
+                        palms[hi][q] += (palm[q] - palms[hi][q]) * w
+                    }
+                    val pl = sqrt(palms[hi][0] * palms[hi][0] + palms[hi][1] * palms[hi][1] + palms[hi][2] * palms[hi][2]).coerceAtLeast(1e-4f)
+                    for (q in 0..2) palms[hi][q] /= pl
                 }
-                val pl = sqrt(palms[1][0] * palms[1][0] + palms[1][1] * palms[1][1] + palms[1][2] * palms[1][2]).coerceAtLeast(1e-4f)
-                for (q in 0..2) palms[1][q] /= pl
-                if (key[0].isNaN()) keyT = -1f
             }
         }
-        val fX = if (taxi) 0.66f else 1.62f; val fZ = if (taxi) 0.32f else 0.17f
+        val fX = helm?.feet?.get(0) ?: if (taxi) 0.66f else 1.62f; val fZ = helm?.feet?.get(1) ?: if (taxi) 0.32f else 0.17f
         val feet = arrayOf(toModel(floatArrayOf(bx(fX), by(wY + 0.12f), bz(fZ)), h), toModel(floatArrayOf(bx(fX), by(wY - 0.12f), bz(fZ)), h))
         val seat = floatArrayOf(0f, 0f, 0.095f / h)
         ps.seated(seat, grips, feet, yawS, pitchS, 0.32f, 1.0f, pose, knuck, palms, gap)
@@ -572,10 +600,6 @@ class Driver(private val ctx: Context) {
         posed = true
     }
     private var posed = false
-    /** the ignition's hand: seconds since the key was turned (-1 none), and whether it was turned on */
-    private var keyT = -1f; private var keyOn = true
-    fun turnKey(on: Boolean) { keyT = 0f; keyOn = on }
-    private fun sm(u: Float): Float { val x = u.coerceIn(0f, 1f); return x * x * (3f - 2f * x) }
     private var time = 0f; private var windS = 0f
     private val hairWind = FloatArray(4); private var hairTop = 0f
 

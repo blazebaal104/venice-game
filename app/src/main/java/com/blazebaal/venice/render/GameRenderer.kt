@@ -258,7 +258,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         frzTex = 0; frozen = false; GameState.frozen = false
         frameDue = 0L
         studio?.dropContext(); studio = null
-        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null
+        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; helmParts.lost()
         wsScene?.lost(); wsCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear()
@@ -1996,25 +1996,53 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- the dashboard: the ignition key (the hand on the dash, then the engine starts or stops at the turn), the
     // revs, the engine's temperature, the oil lamp, this boat's top speed for the speedometer's scale
     private var keyTo = true; private var keyFired = false
+    // ---- every boat's helm (core/Helms): the driver's seat and wheel or tiller, the start, the dashboard (render/HelmParts)
+    private val helmParts = HelmParts()
+    private var helmFor = ""; private var helmNow: Helms.Helm = Helms.STARTER
+    /** the helm of the boat you're at now (the taxi's in a shift, the bought hull's, else the starter's) */
+    private fun currentHelm(): Helms.Helm {
+        val h = ownHull
+        val key = if (taxiMode) "taxi" else if (h != null) BoatGarage.active + "#" + h.id + "#" + BoatGarage.modsVersion else "starter"
+        if (key != helmFor) {
+            helmFor = key
+            helmNow = when {
+                taxiMode -> Helms.TAXI
+                h != null -> {
+                    val am = BoatGarage.activeModel()
+                    val swapped = WorkshopCatalog.loaded && BoatGarage.modsOf(am.id).engine != "stock"
+                    val k = if (swapped) ownLook.engineScale() else h.engineScale(am.maxHp / max(1, am.engines))
+                    Helms.forBoat(am.id, h.centre, h.transomX + 0.02f, h.transomZ, k) ?: Helms.STARTER
+                }
+                else -> Helms.STARTER
+            }
+        }
+        return helmNow
+    }
+    /** the helm the driver poses at: the bought hull's own (the starter and the taxi keep the driver's built-in one) */
+    private fun driverHelm(): Helms.Helm? = if (taxiMode || ownHull == null) null else currentHelm().takeIf { it !== Helms.STARTER }
     private fun dashTick(dt: Float, thr: Float) {
         if (Controls.keyRequest) {
             Controls.keyRequest = false
             if (GameState.keyT < 0f) {
                 keyTo = !Controls.engineOn; keyFired = false
                 GameState.keyOn = keyTo; GameState.keyT = 0f
-                driver?.turnKey(keyTo)
+                // the hand on the boat's own key / button / cord, on the start's timeline (core/Helms)
+                val hm = currentHelm()
+                driver?.startEngine(hm.start, keyTo)
+                helmParts.state.startT = 0f; helmParts.state.startOn = keyTo; helmParts.state.runningBefore = Controls.engineOn
             }
         }
         if (GameState.keyT >= 0f) {
-            val t0 = GameState.keyT; val t = t0 + dt; GameState.keyT = t
-            if (t0 < 0.35f && t >= 0.35f) Audio.event(Audio.EV_KEY, 1f)
-            if (keyTo) {
-                if (t0 < 0.45f && t >= 0.45f) Audio.event(Audio.EV_CRANK, if (Fuel.dry) 0.6f else 1f)
-                // the engine catches as the key comes back from START (a dry tank cranks and doesn't catch: the engine
-                // stays "on" for the fuel to arrive)
-                if (!keyFired && t >= 0.95f) { keyFired = true; Controls.engineOn = true }
-            } else if (!keyFired && t >= 0.55f) { keyFired = true; Controls.engineOn = false; Controls.lever = 0f }
-            if (t > 1.45f) GameState.keyT = -1f
+            val sd = currentHelm().start
+            val t0 = GameState.keyT; val t = t0 + dt; GameState.keyT = t; helmParts.state.startT = t
+            val clickAt = if (sd.kind == Helms.Kind.KEY || sd.kind == Helms.Kind.KEY2) 0.36f else -1f
+            if (clickAt > 0f && t0 < clickAt && t >= clickAt) Audio.event(Audio.EV_KEY, 1f)
+            if (sd.kind == Helms.Kind.KEY2 && keyTo && t0 < 1.0f && t >= 1.0f) Audio.event(Audio.EV_KEY, 1f)
+            if (sd.kind != Helms.Kind.KEY && sd.kind != Helms.Kind.KEY2 && sd.kind != Helms.Kind.CORD && t0 < 0.33f && t >= 0.33f) Audio.event(Audio.EV_KEY, 0.7f)
+            if (keyTo) for (ca in sd.crankAt(true)) if (t0 < ca && t >= ca) Audio.event(Audio.EV_CRANK, if (Fuel.dry) 0.6f else 1f)
+            val fire = sd.fireAt(keyTo)
+            if (!keyFired && t >= fire) { keyFired = true; Controls.engineOn = keyTo; if (!keyTo) Controls.lever = 0f }
+            if (t > sd.duration(keyTo)) { GameState.keyT = -1f; helmParts.state.startT = -1f }
         }
         // the revs: idle, then with the throttle and the speed (a prop loads the engine: on the plane it pulls the revs up
         // with the speed; a ventilating prop races)
@@ -2863,7 +2891,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val lookDown = if (Controls.cameraMode == 2) helmPitch else 0.12f
             // the taxi's matrix for this very frame, before the driver and the eye are placed in it
             if (taxiMode) moored?.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
-            try { val pm = moored?.playerModel; drv.taxi = taxiMode && pm != null && pm[15] != 0f; drv.update(if (drv.taxi) pm!! else boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
+            try { val pm = moored?.playerModel; drv.taxi = taxiMode && pm != null && pm[15] != 0f; drv.helm = if (drv.taxi) null else driverHelm(); drv.update(if (drv.taxi) pm!! else boatFrame(), if (drv.helm != null) 0f else wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
         } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
         Bench.sec(0)
         // from the helm: up to 60 deg up and 48 deg down (outside, the camera's height over the boat as before)
@@ -3185,6 +3213,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             resetState()
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
         }
+        // the helm's working parts (the key, the buttons, the cord, the tiller) and its dashboard, live
+        if (!exploded && wreckT < 0f) try {
+            val hm = currentHelm()
+            val pm = moored?.playerModel
+            val frame = if (taxiMode) (if (pm != null && pm[15] != 0f) pm else null) else boatFrame()
+            if (frame != null) {
+                val hs = helmParts.state
+                hs.kmh = boat.speedKmh(); hs.topKmh = GameState.topKmh; hs.rpm = GameState.rpm; hs.rpmMax = GameState.rpmMax
+                hs.fuel = GameState.fuelFrac; hs.litres = GameState.fuelL; hs.temp = GameState.engineTemp; hs.heading = boat.heading
+                hs.running = Controls.engineOn && !Fuel.dry; hs.oil = GameState.oilWarn; hs.night = DayCycle.night
+                val k = lowK()
+                helmParts.draw(vp, frame.copyOf(), hm, sunDir, litSun(k), litSky(k), dt, Settings.quality >= 1 || Controls.cameraMode == 2)
+                resetState()
+                glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
+            }
+        } catch (e: Throwable) { android.util.Log.e("Venice", "helm parts", e) }
         if (taxiMode && !exploded) {
             val k = lowK()
             passengers.draw(vp, sunDir, litSun(k), litSky(k), litCam(), 1f)
