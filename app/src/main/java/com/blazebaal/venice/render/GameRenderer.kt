@@ -822,7 +822,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         wheelMesh = if (wheel.isNotEmpty()) Mesh(wheel) else null
         engineMesh = Mesh(engineBlock())
         bodyOrig = body; bodyData = body.copyOf()
-        bodyMesh = Mesh(bodyData!!)
+        bodyMesh = Mesh(bodyData!!, dynamic = true)
         attached = BooleanArray(chunkFirst.size) { true }; allAttached = true
         boatMesh = null
         blastMesh = InstMesh(Blast.OUT, intArrayOf(3, 3, 3), Blast.MAX)
@@ -2440,14 +2440,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the workshop's work on the boat you drive, seen in the city (render/BoatLook) */
     private val ownLook = BoatLook()
     private var ownLabelsVer = -1
-    private var starterOwnData: FloatArray? = null
+    @Volatile private var starterOwnData: FloatArray? = null; @Volatile private var starterOwnAsked = false
     private fun ownLookUpdate() {
         val m = BoatGarage.activeModel()
         // in the workshop's menu the boat wears what you are looking at (the preview), on the real boat in the hall
         val mods = (if (Workshop.menuOpen()) Controls.wsPreview else null) ?: BoatGarage.modsOf(m.id)
         if (!WorkshopCatalog.loaded) return
         if (taxiMode) return
-        val data = ownHull?.data ?: (starterOwnData ?: readMeshFloats(ctx, "boat.mesh")?.also { d -> stretchStarterCopy(d); starterOwnData = d })
+        val data = ownHull?.data ?: starterOwnData
+        // (inflating the 9 MB of it here held the first frames up)
+        if (data == null && !starterOwnAsked) { starterOwnAsked = true; lmPool.execute { try { readMeshFloats(ctx, "boat.mesh")?.let { d -> stretchStarterCopy(d); starterOwnData = d } } catch (_: OutOfMemoryError) { starterOwnAsked = false } } }
         if (data != null) ownLook.update(m.id, mods, data, if (ownHull != null) 1f else Boat.SCALE, Controls.lightsOn || Workshop.inside())
     }
     private fun stretchStarterCopy(d: FloatArray) {
@@ -2472,7 +2474,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawStarterExtras(p: Program, bm: FloatArray) {
         if (p !== generic || taxiMode) return
         if (starterSwapped()) ownLook.let { lk ->
-            if (!ownOutboardTried) { ownOutboardTried = true; readMeshFloats(ctx, "dealer/outboard.mesh")?.let { ownOutboard = Mesh(it) } }
+            outboardTick()
             ownOutboard?.let { ob ->
                 val n = lk.engineCount; val k = lk.engineScale() / Boat.SCALE
                 val sc = Mat4.identity().also { it[0] = k; it[5] = k; it[10] = k }
@@ -2547,7 +2549,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             else if (ownHull?.id != m.mesh) {
                 val want = m.mesh
                 val wantId = m.id
-                Thread { HullModel.load(ctx, want)?.let { stripRim(it, wantId) }?.let { if (BoatGarage.activeModel().mesh == want) ownPending = it } }.apply { name = "own-boat" }.start()
+                Thread { HullModel.load(ctx, want)?.let { stripRim(it, wantId) }?.let { MeshIndex.prepare(it.data); MeshIndex.prepare(it.glass); if (BoatGarage.activeModel().mesh == want) ownPending = it } }.apply { name = "own-boat" }.start()
             }
         }
         // the taxi shift keeps the taxi's own tuning
@@ -2555,7 +2557,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else if (!taxiMode && boat.topK == 1f && boat.thrustK == 1f && (ownHull != null || !BoatGarage.modsOf().isStock())) { val ph = ownPhysics(); boat.topK = ph.topK; boat.thrustK = ph.thrustK; boat.turnK = ph.turnK }
         ownPending?.let { p -> ownPending = null; ownHull?.release(); p.upload(); ownHull = p }
         ownLookUpdate()
-        if (!ownOutboardTried && ownHull != null) { ownOutboardTried = true; readMeshFloats(ctx, "dealer/outboard.mesh")?.let { ownOutboard = Mesh(it) } }
+        if (ownHull != null) outboardTick()
+    }
+    /** the outboard for the transom: decoded and welded on the loader thread, uploaded here once ready */
+    @Volatile private var ownOutboardData: FloatArray? = null
+    private fun outboardTick() {
+        if (ownOutboard != null) return
+        val d = ownOutboardData
+        if (d != null) { ownOutboardData = null; ownOutboard = Mesh(d) }
+        else if (!ownOutboardTried) { ownOutboardTried = true; lmPool.execute { try { ownOutboardData = readMeshFloats(ctx, "dealer/outboard.mesh")?.also { MeshIndex.prepare(it) } } catch (_: OutOfMemoryError) { ownOutboardTried = false } } }
     }
     /** draws the bought boat with program [p] in the starter's frame [bm] (its matrix re-made for the real hull) */
     private fun drawOwn(p: Program, bm: FloatArray) {
@@ -3056,8 +3066,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             remoteShake = max(0f, remoteShake - sdt * 1.4f)
             // damage switched off in the settings: the boat is whole again, nothing smokes
             if (!Settings.damage && wreckT < 0f && (damage.hits > 0 || !allAttached || damageGlassShown || dentedAny || dentN > 0)) restoreBoat()
-            bodyData?.let { bd -> for (ci in dirtyChunk) bodyMesh?.updateRange(bd, chunkFirst[ci], chunkCount[ci]) }
-            dirtyChunk.clear()
+            if (dirtyChunk.isNotEmpty()) { bodyData?.let { bd -> bodyMesh?.update(bd) }; dirtyChunk.clear() }
             damage.hitFlash = max(0f, damage.hitFlash - sdt * 1.5f)
             GameState.hits = damage.hits; GameState.healthFlash = damage.hitFlash
             weed(sdt)

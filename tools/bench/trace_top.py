@@ -53,17 +53,19 @@ def main():
             while st:
                 if st.pop() == m: break
     busy = sorted(total, key=lambda k: -total[k])
-    for tid in busy[:8]:
+    for tid in busy[:14]:
         name = threads.get(tid, str(tid))
-        if want and not any(w in name.lower() for w in want): continue
         T = total[tid]
+        main_one = not want or any(w in name.lower() for w in want)
+        if not main_one and T < 200_000: continue
+        k1, k2 = (30, 45) if main_one else (6, 8)
         print(f"\n=== thread {name} ({tid}): {T / 1e6:.2f} s of CPU time")
         print("  exclusive (self) time:")
-        for m, v in sorted(excl[tid].items(), key=lambda kv: -kv[1])[:30]:
+        for m, v in sorted(excl[tid].items(), key=lambda kv: -kv[1])[:k1]:
             print(f"    {100 * v / T:5.1f}%  {methods.get(m, hex(m))}")
         print("  the game's methods, inclusive:")
         own = [(m, v) for m, v in incl[tid].items() if 'blazebaal' in methods.get(m, '')]
-        for m, v in sorted(own, key=lambda kv: -kv[1])[:45]:
+        for m, v in sorted(own, key=lambda kv: -kv[1])[:k2]:
             print(f"    {100 * v / T:5.1f}%  {methods.get(m, hex(m)).replace('com.blazebaal.venice.', '')}")
 
 if __name__ == '__main__':

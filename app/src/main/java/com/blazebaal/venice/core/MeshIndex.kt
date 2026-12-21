@@ -38,6 +38,16 @@ object MeshIndex {
         return Welded(out, index, src)
     }
 
+    // models welded ahead, on the thread that decoded them, for the Mesh that will be made of the array (GL thread)
+    private val ahead = java.util.WeakHashMap<FloatArray, Welded>()
+    /** any thread, once [a] has its final contents */
+    fun prepare(a: FloatArray?, stride: Int = 12) {
+        if (a == null || a.size < 60 * stride || a.size % stride != 0) return
+        val w = weld(a, a.size / stride, stride) ?: return
+        synchronized(ahead) { ahead[a] = w }
+    }
+    fun take(a: FloatArray): Welded? = synchronized(ahead) { ahead.remove(a) }
+
     /** a unit normal as GL_INT_2_10_10_10_REV (10 bits an axis: 0.1 degrees) */
     fun normal10(x: Float, y: Float, z: Float): Int {
         fun q(v: Float) = Math.round(v.coerceIn(-1f, 1f) * 511f) and 1023

@@ -81,9 +81,12 @@ fun floatBuffer(a: FloatArray): FloatBuffer =
  *  of 12. [count] and the ranges given to drawRange still number the original, written-out vertices. */
 class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, private val layout: IntArray = intArrayOf(3, 3, 2, 4), src: FloatArray? = null, packedNormals: Boolean = false, tenBit: Boolean = false,
            /** a ready index list ([count] entries into [verts] vertices, streamed in with fill / fillIndex) */
-           indexed: Boolean = false, val verts: Int = count, weld: Boolean = src != null && stride >= 12 && count >= 60) {
+           indexed: Boolean = false, val verts: Int = count, weld: Boolean = src != null && stride >= 12 && count >= 60,
+           /** will be changed in place by something that depends on the vertex alone (dents): stays welded */
+           private val dynamic: Boolean = false) {
     val vao: Int; val vbo: Int
     private var ibo = 0; private var type = 0; private var isz = 0
+    private var from: IntArray? = null; private var ten = false        // dynamic: where each distinct vertex comes from
     /** from an array: uploaded in pieces through one shared staging buffer (on Android a direct buffer is a block of the
      *  Java heap that can't move: one per mesh, thrown away at once, left that space full of holes until a city tile's
      *  big buffer no longer fit anywhere) */
@@ -142,28 +145,14 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
         glGenBuffers(1, a, 0); vbo = a[0]
         glBindVertexArray(vao)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        val w = if (weld && src != null) com.blazebaal.venice.core.MeshIndex.weld(src, count, stride)?.takeIf { it.verts < count * 0.86f } else null
+        val w = if (weld && src != null) (com.blazebaal.venice.core.MeshIndex.take(src) ?: com.blazebaal.venice.core.MeshIndex.weld(src, count, stride))?.takeIf { it.verts < count * 0.86f } else null
         if (w != null && src != null) {
-            val ten = stride == 12 && layout.contentEquals(DEFAULT)      // the shared layout: the normal in one word
+            // the shared layout: the normal in one word (as long as it is one)
+            ten = stride == 12 && layout.contentEquals(DEFAULT) && unit(src, w.src!!, w.verts)
             val fs = if (ten) 10 else stride
             glBufferData(GL_ARRAY_BUFFER, w.verts * fs * 4, null, GL_STATIC_DRAW)
-            val from = w.src!!; val st = stage(); val si = stageI!!
-            var v = 0; val per = STAGE / fs
-            while (v < w.verts) {
-                val k = kotlin.math.min(per, w.verts - v)
-                st.clear()
-                for (i in 0 until k) {
-                    val o = from[v + i] * stride
-                    if (ten) {
-                        st.put(src, o, 3)
-                        si.put(st.position(), com.blazebaal.venice.core.MeshIndex.normal10(src[o + 3], src[o + 4], src[o + 5])); st.position(st.position() + 1)
-                        st.put(src, o + 6, 6)
-                    } else st.put(src, o, stride)
-                }
-                st.flip()
-                glBufferSubData(GL_ARRAY_BUFFER, v * fs * 4, k * fs * 4, st)
-                v += k
-            }
+            gather(src, w.src!!, w.verts, fs)
+            if (dynamic) from = w.src.copyOf(w.verts)
             attribs(fs, if (ten) 2 else 0)
             index(w.verts, w.index)
             track(w.verts.toLong() * fs * 4 + count.toLong() * isz)
@@ -175,6 +164,32 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
             track(verts.toLong() * stride * 4 + (if (indexed) count.toLong() * isz else 0L))
         }
         glBindVertexArray(0)
+    }
+    /** the distinct vertices ([ix]: where each is in src) into the bound array buffer */
+    private fun gather(src: FloatArray, ix: IntArray, nv: Int, fs: Int) {
+        val st = stage(); val si = stageI!!
+        var v = 0; val per = STAGE / fs
+        while (v < nv) {
+            val k = kotlin.math.min(per, nv - v)
+            var at = 0
+            for (i in 0 until k) {
+                val o = ix[v + i] * stride
+                st.clear(); st.position(at)
+                if (ten) {
+                    st.put(src, o, 3)
+                    si.put(at + 3, com.blazebaal.venice.core.MeshIndex.normal10(src[o + 3], src[o + 4], src[o + 5]))
+                    st.position(at + 4); st.put(src, o + 6, 6)
+                } else st.put(src, o, stride)
+                at += fs
+            }
+            st.position(0); st.limit(at)
+            glBufferSubData(GL_ARRAY_BUFFER, v * fs * 4, k * fs * 4, st)
+            v += k
+        }
+    }
+    private fun unit(src: FloatArray, ix: IntArray, nv: Int): Boolean {
+        for (v in 0 until nv) { val o = ix[v] * stride; for (k in 3..5) { val c = src[o + k]; if (!(c >= -1.001f && c <= 1.001f)) return false } }
+        return true
     }
     private fun track(b: Long) { com.blazebaal.venice.MemTrack.vboAdd(b - bytes); bytes = b }
     /** the attributes of the bound VAO; [normals]: 0 three floats, 1 three signed bytes (the city), 2 10 bits an axis */
@@ -236,8 +251,13 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
         streamIndex(ix, from, n, isz == 2)
         glBindVertexArray(0)
     }
-    /** a welded mesh that is about to be changed (the first dent): written out again, every vertex its own */
+    /** a welded mesh changed: its shared vertices again if it is [dynamic], else written out, every vertex its own */
     private fun unweld(data: FloatArray) {
+        from?.let { f ->
+            // still the same corners shared: a dent moves equal vertices equally
+            glBindBuffer(GL_ARRAY_BUFFER, vbo); gather(data, f, f.size, if (ten) 10 else stride)
+            return
+        }
         glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo)
         glBufferData(GL_ARRAY_BUFFER, count * stride * 4, null, GL_DYNAMIC_DRAW)
         stream(data, 0, kotlin.math.min(data.size, count * stride), 0)
@@ -509,4 +529,27 @@ class ShadowMap(val size: Int) {
         glDeleteTextures(1, intArrayOf(tex), 0)
     }
     fun bind() { glBindFramebuffer(GL_FRAMEBUFFER, fbo); glViewport(0, 0, size, size) }
+}
+
+/** A scene's models on their way to the GPU: welded where they are decoded (make this on that thread), then uploaded a
+ *  few milliseconds a frame instead of all in the frame you reach the door. */
+class MeshFeed(arrays: List<FloatArray?>) {
+    private val todo = arrays.filter { it != null && it.isNotEmpty() }.map { it!! }
+    private val done = java.util.IdentityHashMap<FloatArray, Mesh>()
+    private var next = 0
+    init { for (a in todo) com.blazebaal.venice.core.MeshIndex.prepare(a) }
+    /** GL thread, once a frame: true when everything is up */
+    fun step(budgetNs: Long = 3_000_000L): Boolean {
+        val t0 = System.nanoTime()
+        while (next < todo.size) {
+            val a = todo[next++]
+            if (done[a] == null) done[a] = Mesh(a)
+            if (System.nanoTime() - t0 > budgetNs) break
+        }
+        return next >= todo.size
+    }
+    fun take(a: FloatArray?): Mesh? = if (a == null || a.isEmpty()) null else done.remove(a) ?: Mesh(a)
+    fun drop() { for (m in done.values) m.release(); forget() }
+    /** the GL context went: start over, nothing to delete */
+    fun forget() { done.clear(); next = 0 }
 }
