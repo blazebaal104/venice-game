@@ -83,6 +83,24 @@ private fun Suite.define() {
         check(b.distance2(310f,25f)==0f) { "distance must use full geometry bounds" }
         "$tested visible point/pose/aspect combinations; old owner box false negative reproduced"
     }
+    test("visibility: a dock radius measured at the model origin must not be shifted upward") {
+        val f=CityFrustum()
+        val r=30f; val x=r; val y=0f; val z=0f
+        var reproduced=0
+        // Tilted views and a tight frustum across the outer end of an origin-centred floating dock.
+        for(k in 0 until 72) {
+            val a=k*PI.toFloat()/36f
+            for (height in floatArrayOf(1f,4f,10f,20f)) {
+                val ex=x+cos(a)*12f; val ey=y+sin(a)*12f
+                val vp=Mat4.mul(Mat4.perspective(0.13f,1f,0.1f,500f),Mat4.lookAt(ex,ey,height,x,y,z,0f,0f,1f))
+                f.set(vp)
+                check(f.sphere(0f,0f,0f,r)) { "in-view dock tip culled at $k/$height" }
+                if(!f.sphere(0f,0f,r*0.5f,r)) reproduced++
+            }
+        }
+        check(reproduced>0) { "old shifted sphere error did not reproduce" }
+        "$reproduced camera poses rejected the old shifted sphere"
+    }
     test("visibility: actual Rialto, Accademia and Giudecca geometry across camera headings") {
         val fr=CityFrustum()
         val centers=listOf(Places.project(45.43800,12.33590,world.map.lat0,world.map.lon0),Places.project(45.43195,12.32893,world.map.lat0,world.map.lon0),floatArrayOf(-350f,-900f))

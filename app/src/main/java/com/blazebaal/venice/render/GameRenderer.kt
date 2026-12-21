@@ -52,6 +52,7 @@ class LmModel(val asset: String) {
     var uploadedFloats = 0
     /** bumped when released while decoding: that decode is thrown away */
     @Volatile var gen = 0
+    @Volatile var retryAtNs=0L
 }
 
 class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
@@ -353,13 +354,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             return false
         }
         if(m.mesh!=null) return false
-        if(m.state==0 && need && landmarkInFlight.compareAndSet(0,1)) {
+        if(m.state==0 && need && System.nanoTime()>=m.retryAtNs && landmarkInFlight.compareAndSet(0,1)) {
             m.state=1; val g=m.gen
             lmPool.execute {
                 val data=try { readMeshFloats(ctx,m.asset) } catch (_:OutOfMemoryError) { null }
                 synchronized(m) {
                     if(g==m.gen && m.state==1 && data!=null && data.isNotEmpty() && data.size%12==0) { m.data=data; m.state=2 }
-                    else { m.state=0; landmarkInFlight.decrementAndGet() }
+                    else { if(g==m.gen && m.state==1) m.retryAtNs=System.nanoTime()+10_000_000_000L; m.state=0; landmarkInFlight.decrementAndGet() }
                 }
             }
         }
@@ -2754,7 +2755,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             return
         }
         // on the water (not the menu's flyover, which streams for its own camera)
-        streamLandmarks(camX, camY, if (Settings.simple) 110f else 200f, drawDist)
         adaptResolution(rawDt.coerceAtMost(0.1f))
         if (!Bench.scaleLock.isNaN()) scale = Bench.scaleLock
         if (!Bench.on("res70")) scale = 0.7f          // bench: what 70 % internal resolution would give
@@ -3181,6 +3181,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
         Bench.sec(16)
+        streamLandmarks(camX, camY, if(Settings.simple) 110f else 200f,drawDist)
         streamer.uploadBudgetNs = minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
         val lead = (boat.surge / 36f).coerceIn(-1f, 1f)
         streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)
@@ -3524,7 +3525,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for (l in landmarks) {
             if (!Bench.on("landmarks")) break
             val d = hypot(l.x - camX, l.y - camY)
-            if (d > lmDist + l.r || l.r < d * minSize || !sphereVisible(l.x, l.y, min(20f, l.r * 0.5f), l.r)) continue
+            if (d > lmDist + l.r || l.r < d * minSize || !sphereVisible(l.model[12], l.model[13], l.model[14], l.r)) continue
             if (l.atlas != lastAtlas) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, l.atlas); lastAtlas = l.atlas }
             glUniform4f(generic.loc("uSignRect"), l.signRect[0], l.signRect[1], l.signRect[2], l.signRect[3])
             generic.mat4("uModel", l.model)
