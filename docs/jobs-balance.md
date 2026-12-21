@@ -38,3 +38,41 @@ Examples of what one fish is worth:
 
 - **Pace:** a full cycle (cast, wait 4–14 s, fight 10–40 s) takes 30–60 s. A base 12 kg hold fills in about 15–25 minutes. One Rialto run is worth about €400–900 at the start, and €2,500 or more with a full Stiva and Attrezzatura. That is in line with the taxi.
 - **Total ladder cost:** €52,950.
+
+## Trasporto merci
+
+**Pay:** (€60 + €45 per km) × (0.8 + 0.4 × the load's weight share) × how intact the cargo is, × 1.25 if delivered on time.
+- On time means within the allowed time: 25 s + the distance at 18 km/h × 1.6.
+- The route distance counts as 1.35 × the straight line.
+
+**Load:** 150–900 kg. The top speed falls by up to 25 % at full load.
+
+**Damage to the cargo:**
+- A knock removes impact × 2 % of the cargo, less with the Carico ladder (−12 % per level).
+- A sloppy mooring removes 5 %.
+
+**Top speed (km/h) by Motore level:**
+
+| Level | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Speed | 38 | 44 | 50 | 56 | 62 | 68 |
+
+**Ladder prices:** about €25,000 for Motore, €18,700 for Carico, €17,750 for Scafo.
+
+## Idroambulanza
+
+**Pay:** (€90 + €60 per km) × (0.4 + 0.9 × the patient's health at delivery).
+
+**The patient's health:**
+- Starts between 55 and 90.
+- Falls by 0.55 a second while on the way to the hospital.
+- A knock removes impact × 2.2.
+- A sloppy mooring removes 4.
+- The Medico ladder slows all of this by 12 % per level. The Sospensioni ladder reduces knock damage by 10 % per level.
+- At 0 health the mission fails and pays nothing.
+
+**Top speed (km/h) by Motore level:**
+
+| Level | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Speed | 55 | 62 | 69 | 76 | 83 | 90 |

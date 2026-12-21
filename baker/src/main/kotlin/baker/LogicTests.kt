@@ -942,6 +942,39 @@ private fun Suite.define() {
         }
         out.joinToString(", ")
     }
+    test("errands: cargo and ambulance run pickup, moor, load, deliver, moor, unload and pay; knocks cost") {
+        val ED = com.blazebaal.venice.core.ErrandData
+        ED.parse(File(assets, "jobs/errands.txt").readText())
+        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) }
+        check(pts.any { it.name == "Ospedale" }) { "no hospital berth" }
+        val out = ArrayList<String>()
+        for (id in listOf("merci", "ambulanza")) {
+            val e = com.blazebaal.venice.core.Errand(world, ED.def(id), pts, 11L)
+            fun goMoor(p: CallPoint) {
+                val h = if (kotlin.math.hypot(p.nx, p.ny) > 0.5f) kotlin.math.atan2(p.nx, -p.ny) else 0f
+                e.update(0.05f, p.cx, p.cy, h, 0.5f, 0f)
+                check(e.canMoor) { "$id cannot moor at ${p.name}: ${e.hint}" }
+                check(e.moor(p.cx, p.cy, h)) { "$id moor refused" }
+            }
+            val a = e.a!!; val b = e.b!!
+            if (id == "ambulanza") check(b.name == "Ospedale") { "ambulance not going to the hospital: ${b.name}" }
+            goMoor(a)
+            var n = 0; while (e.phase != com.blazebaal.venice.core.Errand.Phase.TO_B && n < 2000) { val au = e.auto; e.update(0.05f, au?.x ?: a.cx, au?.y ?: a.cy, au?.h ?: 0f, 0f, 0f); n++ }
+            check(e.phase == com.blazebaal.venice.core.Errand.Phase.TO_B) { "$id stuck in ${e.phase}" }
+            val h0 = e.health
+            repeat(200) { e.update(0.05f, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2, 0f, 10f, 0f) }
+            if (id == "ambulanza") check(e.health < h0) { "health never fell" }
+            e.update(0.05f, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2, 0f, 10f, 6f)
+            if (id == "merci") check(e.intact < 1f) { "a knock didn't hurt the cargo" }
+            goMoor(b)
+            var paid = 0f; n = 0
+            while (e.phase != com.blazebaal.venice.core.Errand.Phase.RESULT && n < 2000) { val au = e.auto; for (ev in e.update(0.05f, au?.x ?: b.cx, au?.y ?: b.cy, au?.h ?: 0f, 0f, 0f)) if (ev is com.blazebaal.venice.core.Errand.Ev.Paid) paid = ev.eur; n++ }
+            check(paid > 20f) { "$id paid $paid" }
+            out.add("$id ${a.name}->${b.name} € ${paid.toInt()}")
+        }
+        out.joinToString("; ")
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }

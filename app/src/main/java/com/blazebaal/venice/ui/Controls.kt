@@ -188,6 +188,11 @@ object GameState {
     @Volatile var fishZone = ""
     @Volatile var fishMarket = ""       // the market whose dock the boat is at ("" none)
     @Volatile var fishMarketOpen = false
+    /** the errand jobs' HUD (cargo, ambulance): phase ordinal of core.Errand.Phase (-1 off), the moor button, its hint */
+    @Volatile var errandPhase = -1
+    @Volatile var errandCan = false
+    @Volatile var errandHint = ""
+    @Volatile var errandMoor = false
     @Volatile var taxiOn = false
     /** 0 off, 1 going to the call, 2 mooring in, 3 boarding, 4 riding, 5 mooring out, 6 getting off, 7 paid */
     @Volatile var taxiPhase = 0

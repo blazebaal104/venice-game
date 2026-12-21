@@ -153,3 +153,62 @@ class FishingHud(private val ink: Ink) {
     }
     fun up(id: Int) { if (id == reelId || id == -2) { reelId = -1; GameState.fishReel = false } }
 }
+
+/** the errand jobs' HUD (cargo, water ambulance): the chip with the job, where to, the clock or the patient's health,
+ *  the load; the ORMEGGIA button (or what is missing for it) */
+class ErrandHud(private val ink: Ink) {
+    private var s = 1f; private var w = 0f; private var h = 0f; private var margin = 0f
+    private fun moorRect() = RectF(w / 2f - 60 * s, h - margin - 54 * s, w / 2f + 60 * s, h - margin - 14 * s)
+
+    fun draw(c: Canvas, width: Float, height: Float, scale: Float, marg: Float) {
+        val ph = GameState.errandPhase; if (ph < 0) return
+        val r = com.blazebaal.venice.jobs.ErrandRun.run ?: return
+        s = scale; w = width; h = height; margin = marg
+        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
+        val amb = r.def.health
+        val col = if (amb) Color.rgb(255, 110, 110) else Color.rgb(255, 176, 90)
+        val chip = RectF(w / 2 - 160 * s, margin + 6 * s, w / 2 + 160 * s, margin + 52 * s)
+        ink.panel(chip, 22 * s)
+        ink.icon(if (amb) "plus" else "box", chip.left + 22 * s, chip.centerY(), col, 0.9f)
+        val to = when (ph) { 0, 1, 2 -> r.a?.name ?: ""; 3, 4, 5 -> r.b?.name ?: ""; else -> "" }
+        val what = when (ph) { 0 -> if (amb) "Raggiungi il paziente" else "Vai a caricare"; 1, 4 -> "Ormeggio…"; 2 -> if (amb) "Il paziente sale" else "Carico…"; 3 -> if (amb) "Al pronto soccorso!" else "Consegna"; 5 -> if (amb) "Paziente consegnato" else "Scarico…"; else -> "Fatto" }
+        ink.label("${r.def.title.uppercase()}  ·  $what", chip.left + 42 * s, chip.top + 17 * s, 8.5f, col, spacing = 0.1f)
+        var fs = 12f; while (fs > 8.5f && ink.width(to.uppercase(), fs, Theme.black) > chip.width() - 130 * s) fs -= 0.5f
+        ink.label(to.uppercase(), chip.left + 42 * s, chip.top + 35 * s, fs, Theme.TEXT, face = Theme.black)
+        if (ph == 3) {
+            if (amb) {
+                // the patient's health: a bar that pulses red when low
+                val bx = chip.right - 92 * s; val bar = RectF(bx, chip.centerY() - 5 * s, chip.right - 14 * s, chip.centerY() + 5 * s)
+                ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(150, 0, 0, 0); c.drawRoundRect(bar, 5 * s, 5 * s, ink.fill)
+                val k = (r.health / 100f).coerceIn(0f, 1f)
+                val low = k < 0.3f && sin(t / 120f) > 0f
+                ink.fill.color = if (low) Color.rgb(255, 60, 50) else Color.rgb((255 * (1 - k)).toInt().coerceIn(60, 255), (230 * k).toInt().coerceIn(60, 230), 80)
+                c.drawRoundRect(RectF(bar.left, bar.top, bar.left + bar.width() * k, bar.bottom), 5 * s, 5 * s, ink.fill)
+                ink.label("${r.health.toInt()}%", bar.centerX(), bar.top - 4 * s, 9f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
+            } else {
+                val left = r.allowed - r.clock
+                val mm = (kotlin.math.abs(left) / 60).toInt(); val ss = (kotlin.math.abs(left) % 60).toInt()
+                ink.label((if (left < 0) "+" else "") + String.format("%d:%02d", mm, ss), chip.right - 14 * s, chip.top + 22 * s, 13f, if (left < 0) Color.rgb(255, 110, 90) else Theme.YELLOW, Paint.Align.RIGHT, Theme.black)
+                ink.label("${r.kg.toInt()} kg · ${(r.intact * 100).toInt()}%", chip.right - 14 * s, chip.top + 38 * s, 9f, Theme.TEXT_DIM, Paint.Align.RIGHT)
+            }
+        }
+        if (ph == 0 || ph == 3) {
+            if (GameState.errandCan) {
+                val b = moorRect(); val pk = 0.5f + 0.5f * sin(t / 220f)
+                val sv = c.save(); c.scale(1f + 0.04f * pk, 1f + 0.04f * pk, b.centerX(), b.centerY())
+                ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255
+                ink.fill.shader = LinearGradient(0f, b.top, 0f, b.bottom, Color.rgb(255, 222, 100), Color.rgb(240, 168, 18), Shader.TileMode.CLAMP)
+                c.drawRoundRect(b, 20 * s, 20 * s, ink.fill); ink.fill.shader = null
+                ink.label("ORMEGGIA", b.centerX(), b.centerY() + 4 * s, 12f, Color.rgb(30, 22, 4), Paint.Align.CENTER, Theme.black, 0.1f)
+                c.restoreToCount(sv)
+            } else if (GameState.errandHint.isNotEmpty() && GameState.errandHint != "Avvicinati al punto") {
+                ink.label(GameState.errandHint.uppercase(), w / 2f, h - margin - 30 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f)
+            }
+        }
+    }
+    fun down(x: Float, y: Float): Boolean {
+        val ph = GameState.errandPhase
+        if ((ph == 0 || ph == 3) && GameState.errandCan && moorRect().contains(x, y)) { GameState.errandMoor = true; return true }
+        return false
+    }
+}

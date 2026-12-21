@@ -1,0 +1,11 @@
+# The errand jobs (go, moor, load, deliver, moor, unload). Sources: docs/jobs-sources.md; balance: docs/jobs-balance.md
+# job|id|title|pickups (call point names, * = any quay)|drops|load seconds|EUR base|EUR per km|planned km/h|kg min|kg max|patient (1)
+job|merci|Trasporto merci|Tronchetto Mercato,Tronchetto,Sacca Fisola,Rialto Mercato,Murano Faro,San Marcuola|*|6|60|45|18|150|900|0
+job|ambulanza|Idroambulanza|*|Ospedale|5|90|60|30|0|0|1
+# ladder|job|0 motore (top speed km/h) 1 second ladder 2 third ladder | the values at levels 0..5
+ladder|merci|0|38|44|50|56|62|68
+ladder|merci|1|0|1|2|3|4|5
+ladder|merci|2|0|1|2|3|4|5
+ladder|ambulanza|0|55|62|69|76|83|90
+ladder|ambulanza|1|0|1|2|3|4|5
+ladder|ambulanza|2|0|1|2|3|4|5

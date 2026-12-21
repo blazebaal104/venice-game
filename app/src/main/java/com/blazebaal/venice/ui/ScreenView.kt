@@ -500,7 +500,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (jobView == 3) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawFishLog(); return }
         // the frame, with a hole where the 3D taxi shows through (drawn by the GL view under this one)
         val top = m + 50 * dp; val gap = 12 * dp
-        val cardH = (H - top - m - gap) / 2f            // two jobs to a screen
+        val cardH = (H - top - m - gap) / 2f            // the taxi on top, the other jobs in a row under it
         val card = RectF(m, top, W - m, top + cardH)
         val win = RectF(card.left + 10 * dp, card.top + 10 * dp, card.left + 10 * dp + min(card.width() * 0.36f, cardH * 2.2f), card.bottom - 10 * dp)
         holePath.reset(); holePath.addRoundRect(win, 16 * dp, 16 * dp, Path.Direction.CW)
@@ -519,81 +519,72 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.text.setShadowLayer(4 * dp, 0f, 1 * dp, Color.BLACK)
         ink.label("IL TUO TAXI", win.left + 12 * dp, win.bottom - 10 * dp, 8.5f, Color.argb(220, 255, 220, 120), spacing = 0.2f)
         ink.text.clearShadowLayer()
-        // ---- the other jobs, one card each under the taxi's
-        for ((n, d) in com.blazebaal.venice.jobs.JobBook.ALL.withIndex()) {
-            val i = n + 1
-            val e2 = ((k * 1.6f - i * 0.18f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
-            val r = RectF(m, top + i * (cardH + gap) + (1f - e2) * 24 * dp, W - m, top + i * (cardH + gap) + cardH + (1f - e2) * 24 * dp)
-            if (r.top > H) break
-            otherCard(r, d, e2)
+        // ---- the other jobs: a row of cards under the taxi's
+        val jobs = com.blazebaal.venice.jobs.JobBook.ALL
+        val cw = (W - 2 * m - gap * (jobs.size - 1)) / jobs.size
+        for ((n, d) in jobs.withIndex()) {
+            val e2 = ((k * 1.6f - (n + 1) * 0.12f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
+            val y0 = top + cardH + gap + (1f - e2) * 24 * dp
+            otherCard(RectF(m + n * (cw + gap), y0, m + n * (cw + gap) + cw, y0 + cardH), d, e2)
         }
     }
 
-    /** a job's card: its colour, its name and stats, the shift button, its three ladders; tap for the upgrades */
+    /** a job's card in the row: its colour, its live picture, its name and stats, the shift button; tap for the upgrades */
     private fun otherCard(r: RectF, d: com.blazebaal.venice.jobs.JobBook.Def, e: Float) {
         val JB = com.blazebaal.venice.jobs.JobBook
-        val rad = 24 * dp
+        val rad = 20 * dp
         val col = d.color
+        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
         ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255
         ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, intArrayOf(Color.rgb(min(255, Color.red(col) + 50), min(255, Color.green(col) + 50), min(255, Color.blue(col) + 50)), col, d.dark), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
         val clip = c.save(); ink.path.reset(); ink.path.addRoundRect(r, rad, rad, Path.Direction.CW); c.clipPath(ink.path)
-        // a slow wave across the card, and the big faded fish
-        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
         ink.stroke.color = Color.argb(30, 255, 255, 255); ink.stroke.strokeWidth = 2 * dp
-        for (q in 0 until 4) { ink.path.reset(); val y0 = r.top + r.height() * (0.55f + q * 0.12f); ink.path.moveTo(r.left, y0)
+        for (q in 0 until 3) { ink.path.reset(); val y0 = r.top + r.height() * (0.62f + q * 0.12f); ink.path.moveTo(r.left, y0)
             var x = r.left; while (x < r.right) { x += 8 * dp; ink.path.lineTo(x, y0 + sin(x / (28 * dp) + t / 900f + q) * 4 * dp) }; c.drawPath(ink.path, ink.stroke) }
-        ink.icon(d.icons[1], r.right - r.height() * 0.35f, r.top + r.height() * 0.42f, Color.argb(40, 255, 255, 255), r.height() / (24 * dp) * 0.9f)
+        // the picture: the best fish turning (the fisherman), the job's sign otherwise
+        val pic = RectF(r.right - r.height() * 0.62f, r.top + 6 * dp, r.right - 6 * dp, r.top + r.height() * 0.5f)
+        if (d.id == "pesca" && com.blazebaal.venice.core.FishData.loaded) {
+            val FD = com.blazebaal.venice.core.FishData
+            val sp = JB.fishing.best.maxByOrNull { (id, cm) -> FD.sp(id).grams(cm) }?.key?.let { FD.sp(it) } ?: FD.sp("branzin")
+            FishView.draw(c, sp, pic, t / 1400f, 0.3f, 1)
+        } else ink.icon(d.icons[1], pic.centerX(), pic.centerY(), Color.argb(70, 255, 255, 255), pic.height() / (24 * dp) * 1.2f)
         c.restoreToCount(clip)
-        ink.stroke.color = Color.argb(150, 230, 250, 255); ink.stroke.strokeWidth = 1.5f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
-        // the live fish of the job on the left: the best catch so far turning slowly (or a branzino)
-        val win = RectF(r.left + 10 * dp, r.top + 10 * dp, r.left + 10 * dp + min(r.width() * 0.36f, r.height() * 2.2f), r.bottom - 10 * dp)
-        ink.fill.color = Color.argb(90, 0, 20, 30); c.drawRoundRect(win, 16 * dp, 16 * dp, ink.fill)
-        val f = JB.fishing
-        if (com.blazebaal.venice.core.FishData.loaded) {
-            val sp = f.best.maxByOrNull { (id, cm) -> com.blazebaal.venice.core.FishData.sp(id).grams(cm) }?.key?.let { com.blazebaal.venice.core.FishData.sp(it) } ?: com.blazebaal.venice.core.FishData.sp("branzin")
-            FishView.draw(c, sp, RectF(win.left + 8 * dp, win.top + 8 * dp, win.right - 8 * dp, win.bottom - 22 * dp), t / 1400f, 0.3f, 1)
-            ink.label(sp.it.uppercase(), win.left + 12 * dp, win.bottom - 10 * dp, 8.5f, Color.argb(220, 200, 240, 250), spacing = 0.2f)
-        } else ink.icon("fish", win.centerX(), win.centerY(), Color.argb(160, 255, 255, 255), 3f)
-        val tx = win.right + 16 * dp
-        val shiftW = 150 * dp
-        val sb = RectF(r.right - 14 * dp - shiftW, r.top + 14 * dp, r.right - 14 * dp, r.top + 52 * dp)
-        var ts = min(26f, r.height() / dp * 0.2f); while (ts > 15f && ink.width(d.title, ts, Theme.black) > sb.left - tx - 10 * dp) ts -= 1f
-        ink.label(d.title, tx, r.top + 14 * dp + ts * dp * 0.9f, ts, Color.WHITE, face = Theme.black)
-        val sub = if (f.landed == 0) d.blurb else "${f.landed} pesci · ${f.count.size} specie · guadagnati € ${f.earned.roundToInt()}"
-        fitLabel(sub, tx, r.top + 14 * dp + ts * dp * 0.9f + 17 * dp, sb.left - tx - 10 * dp, 11.5f, Color.argb(220, 220, 245, 250), Theme.condensedBold)
+        ink.stroke.color = Color.argb(150, 255, 255, 255); ink.stroke.strokeWidth = 1.5f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
+        val tx = r.left + 14 * dp; val tw = r.width() - 28 * dp
+        fitLabel(d.title, tx, r.top + 30 * dp, tw * 0.75f, 18f, Color.WHITE, Theme.black)
+        val f = JB.fishing; val er = com.blazebaal.venice.jobs.ErrandRun.stats(d.id)
+        val sub = when {
+            d.id == "pesca" && f.landed > 0 -> "${f.landed} pesci · ${f.count.size} specie · € ${f.earned.roundToInt()}"
+            er != null && er.first > 0 -> "${er.first} consegne · € ${er.second.roundToInt()}"
+            else -> d.blurb
+        }
+        fitLabel(sub, tx, r.top + 48 * dp, tw * 0.75f, 10.5f, Color.argb(220, 255, 245, 235), Theme.condensedBold)
+        // the three ladders as dots
+        for (i in 0 until 3) {
+            val y = r.top + 68 * dp + i * 15 * dp
+            if (y > r.bottom - 54 * dp) break
+            ink.icon(d.icons[i], tx + 6 * dp, y - 3 * dp, Color.argb(220, 255, 255, 255), 0.45f)
+            for (dd in 0 until d.tracks[i].items.size - 1) { ink.fill.color = if (dd < JB.lv(d, i)) Color.WHITE else Color.argb(70, 255, 255, 255); c.drawCircle(tx + 20 * dp + dd * 9 * dp, y - 3 * dp, 2.6f * dp, ink.fill) }
+        }
+        // the shift button along the bottom, and the fish log for the fisherman
         val on = JB.active == d.id
+        val sb = RectF(r.left + 10 * dp, r.bottom - 44 * dp, r.right - 10 * dp - (if (d.id == "pesca") 44 * dp else 0f), r.bottom - 10 * dp)
         val held = gui.pressed && sb.contains(gui.downX, gui.downY)
-        ink.fill.color = if (held) Color.rgb(4, 20, 26) else Color.rgb(6, 30, 38); c.drawRoundRect(sb, sb.height() / 2, sb.height() / 2, ink.fill)
-        ink.icon(if (on) "close" else "play", sb.left + 20 * dp, sb.centerY(), Color.rgb(140, 240, 250), 0.75f)
-        ink.label(if (on) "FINISCI TURNO" else "INIZIA TURNO", sb.left + 36 * dp, sb.centerY() + 4.5f * dp, 12.5f, Color.rgb(140, 240, 250), face = Theme.black, spacing = 0.04f)
+        ink.fill.color = if (held) Color.argb(230, 0, 0, 0) else Color.argb(190, 0, 0, 0); c.drawRoundRect(sb, sb.height() / 2, sb.height() / 2, ink.fill)
+        val lc = Color.rgb(min(255, Color.red(col) + 90), min(255, Color.green(col) + 90), min(255, Color.blue(col) + 90))
+        ink.icon(if (on) "close" else "play", sb.left + 18 * dp, sb.centerY(), lc, 0.65f)
+        fitLabel(if (on) "FINISCI TURNO" else "INIZIA TURNO", sb.left + 32 * dp, sb.centerY() + 4 * dp, sb.width() - 40 * dp, 11.5f, lc, Theme.black)
         if (gui.tapped(sb)) {
             if (!on && GameState.taxiOn) Events.post("FINISCI PRIMA IL TURNO TAXI", Events.WARN)
             else { GameState.jobRequest = if (on) "-" else d.id; open(Screen.NONE) }
             return
         }
-        // the fish log button under the shift
-        val lb = RectF(sb.left, sb.bottom + 8 * dp, sb.right, sb.bottom + 38 * dp)
-        if (lb.bottom < r.bottom - 50 * dp) {
-            ink.fill.color = Color.argb(70, 0, 0, 0); c.drawRoundRect(lb, lb.height() / 2, lb.height() / 2, ink.fill)
-            ink.label("REGISTRO PESCI", lb.centerX(), lb.centerY() + 4 * dp, 11f, Color.WHITE, Paint.Align.CENTER, Theme.black, 0.05f)
+        if (d.id == "pesca") {
+            val lb = RectF(sb.right + 6 * dp, sb.top, r.right - 10 * dp, sb.bottom)
+            ink.fill.color = Color.argb(190, 0, 0, 0); c.drawRoundRect(lb, lb.height() / 2, lb.height() / 2, ink.fill)
+            ink.icon("fish", lb.centerX(), lb.centerY(), lc, 0.75f)
             if (gui.tapped(lb)) { jobView = 3; logScroll = 0f; pageT0 = System.nanoTime(); return }
-        }
-        val ty = r.top + 14 * dp + ts * dp * 0.9f + 28 * dp
-        val tilesH = r.bottom - 12 * dp - max(ty, if (lb.bottom < r.bottom - 50 * dp) lb.bottom + 8 * dp else ty)
-        val ty2 = r.bottom - 12 * dp - tilesH
-        if (tilesH > 34 * dp) {
-            val tw = (r.right - 14 * dp - tx - 2 * 8 * dp) / 3
-            for (i in 0 until 3) {
-                val q = RectF(tx + i * (tw + 8 * dp), ty2, tx + i * (tw + 8 * dp) + tw, ty2 + tilesH)
-                ink.fill.color = Color.argb(70, 0, 20, 30); c.drawRoundRect(q, 14 * dp, 14 * dp, ink.fill)
-                val br = min(q.height() * 0.32f, 16 * dp)
-                ink.ringBadge(q.left + 8 * dp + br, q.top + q.height() / 2, br, trackCols[i], d.icons[i])
-                val lx = q.left + 16 * dp + br * 2; val lw = q.right - 8 * dp - lx
-                fitLabel(d.tracks[i].name, lx, q.centerY() - 4 * dp, lw, 13f, Color.WHITE, Theme.black)
-                fitLabel(JB.item(d, i).name, lx, q.centerY() + 10 * dp, lw, 10f, Color.argb(220, 210, 245, 250), Theme.condensedBold)
-                for (dd in 0 until d.tracks[i].items.size - 1) { ink.fill.color = if (dd < JB.lv(d, i)) Color.WHITE else Color.argb(70, 255, 255, 255); c.drawCircle(lx + 3 * dp + dd * 9 * dp, q.centerY() + 19 * dp, 2.6f * dp, ink.fill) }
-            }
         }
         if (gui.tapped(r)) { upDef = d; jobView = 1; upTrack = 0; upScroll = 0f; pageT0 = System.nanoTime() }
     }
@@ -735,7 +726,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             1 -> "Lancio ${FD.lv(FD.cast, l).roundToInt()} m · lenza ×${String.format(java.util.Locale.ITALY, "%.2f", FD.lv(FD.line, l))} · abboccata ${String.format(java.util.Locale.ITALY, "%.2f", FD.lv(FD.bite, l))} s"
             else -> "Stiva ${FD.lv(FD.hold, l).roundToInt()} kg · ghiaccio ${String.format(java.util.Locale.ITALY, "%.1f", FD.lv(FD.ice, l))} h"
         }
-        return d.tracks[track].blurb
+        val ED = com.blazebaal.venice.core.ErrandData
+        if (track == 0 && ED.ladders.containsKey(d.id)) return "Velocità massima ${Settings.speed(ED.lv(d.id, 0, l)).roundToInt()} ${Settings.speedLabel().lowercase()}"
+        return d.tracks[track].items.getOrNull(l)?.desc ?: d.tracks[track].blurb
     }
 
     /** the upgrades: the three parts as tabs, and the chosen part's ladder - a picture of each thing, what it is,

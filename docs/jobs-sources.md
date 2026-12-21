@@ -43,3 +43,14 @@
 
 - The fish models are made procedurally in `core/FishMesh.kt`. No outside model, texture or photo is used.
 - The fish log and the catch card draw those same meshes.
+
+## Trasporto merci and Idroambulanza (assets/jobs/errands.txt)
+
+**Ospedale Civile SS. Giovanni e Paolo.** Water ambulances land at the hospital's own pier for the emergency department, on the Fondamente Nove, right next to the "Ospedale" ACTV stop. In the game, patients are delivered to the Ospedale berth.
+- Sources: https://europeforvisitors.com/venice/articles/venice-ambulances-and-hospital-emergency-room.htm and https://venicexplorer.com/the-city/explore-venice/venetian-boats/water-ambulance
+
+**Goods depots.** Tronchetto (the wholesale market and goods hub), Tronchetto Mercato, Sacca Fisola, Rialto Mercato (the market), Murano Faro and San Marcuola.
+- Their positions are the game's audited taxi call points.
+- Deliveries go to any fondamenta. That is a generalisation of the real city's goods boats.
+
+**Pay and timing.** Fares, kilograms and planned speeds are game balance values. They are **not** real tariffs.
