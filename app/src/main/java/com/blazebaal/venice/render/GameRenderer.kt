@@ -1930,7 +1930,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var lastStopPhase = Fuel.Stop.Phase.OUTSIDE
     private var fuelWarn = 0; private var fuelAlarmT = 0f; private var fuelCoughT = 0f; private var fuelHudT = 0f
     private var fuelTowT = -1f; private var fuelTowTo: Fuel.Station? = null
-    private var fuelCamOn = false; private val fuelCam = FloatArray(3)
+    private var fuelCamOn = false; private val fuelCam = FloatArray(3); private val fuelLook = FloatArray(3); private val fuelVel = FloatArray(6)
     private fun fuelId() = if (taxiMode) Fuel.TAXI else BoatGarage.active
     /** returns the share of the throttle the engine can deliver */
     private fun fuelTick(dt: Float, sdt: Float, thr: Float, helm: Boolean): Float {
@@ -1942,7 +1942,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 shift?.auto == null && fuelTowT < 0f && (GameState.taxiPhase == 0 || GameState.taxiPhase == 1 || GameState.taxiPhase == 4 || GameState.taxiPhase == 7)
             stop.watch(boat.x, boat.y, boat.surge, can)
             if (Controls.fuelDock) stop.offer?.let { st ->
-                stop.dock(st, boat.x, boat.y, boat.heading, boat.surge); Controls.lever = 0f
+                val bm = BoatGarage.activeModel()
+                stop.dock(st, boat.x, boat.y, boat.heading, boat.surge, if (taxiMode) 10.2f else bm.lengthM, if (taxiMode) 1.35f else bm.beamM / 2f); Controls.lever = 0f
                 Audio.event(Audio.EV_DEPART, 0.5f)
             }
         } else stop.update(dt)
@@ -2013,7 +2014,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
             if (fuelTowT > 2.6f) fuelTowT = -1f
         }
-        GameState.fuelBlack = black
+        GameState.fuelBlack = max(black, Fuel.Stop.fadeK())
         // the HUD's numbers (a few times a second is plenty)
         fuelHudT -= dt
         if (fuelHudT <= 0f) {
@@ -3169,20 +3170,36 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camFov = 42f
         } else dealerCamOn = false
         if (Fuel.Stop.scripted()) Fuel.Stop.station?.let { st ->
-            // at the pump: a camera out on the water off the berth's quarter, a little high, watching the boat come
-            // alongside and lie there (the card is on the right: the boat sits left of centre)
-            val ex = st.wx(st.pumpX - 7.5f * Fuel.Stop.bow, st.berthY - 9.5f); val ey = st.wy(st.pumpX - 7.5f * Fuel.Stop.bow, st.berthY - 9.5f)
-            val kq = 1f - exp(-dt * 2.4f)
-            if (!fuelCamOn) { fuelCamOn = true; fuelCam[0] = camX; fuelCam[1] = camY; fuelCam[2] = camZ }
-            fuelCam[0] += (ex - fuelCam[0]) * kq; fuelCam[1] += (ey - fuelCam[1]) * kq; fuelCam[2] += (4.0f - fuelCam[2]) * kq
-            camX = fuelCam[0]; camY = fuelCam[1]; camZ = fuelCam[2]
-            val ax = boat.x + st.wx(2.2f * Fuel.Stop.bow, 0f) - st.x; val ay = boat.y + st.wy(2.2f * Fuel.Stop.bow, 0f) - st.y
-            view = Mat4.lookAt(camX, camY, camZ, ax, ay + 0.001f, 1.3f, 0f, 0f, 1f, sceneView)
-            camFov = 50f
+            // at the pump: a camera out on the water square to the berth, looking at the boat's side, the boat left of
+            // centre (the card is on the right). It glides there on springs while the boat comes alongside; casting off,
+            // it glides round behind the boat into the very place the chase camera is, then hands over: no jump.
+            val S = Fuel.Stop; val L = S.boatLen
+            val d = 4.6f + 0.75f * L
+            val sideX = st.wx(S.berthLx, st.berthY - d); val sideY = st.wy(S.berthLx, st.berthY - d); val sideZ = 2.0f + 0.12f * L
+            // the aim: the boat's middle, pushed to the right of the frame by a third of the view's half-width
+            val ox = st.wx(1f, 0f) - st.x; val oy = st.wy(1f, 0f) - st.y
+            val aimX = boat.x + ox * d * 0.34f; val aimY = boat.y + oy * d * 0.34f; val aimZ = 1.0f
+            val chaseX = camX; val chaseY = camY; val chaseZ = camZ; val chaseFov = camFov
+            val w = if (S.phase == Fuel.Stop.Phase.LEAVING) smoother(S.leaveK()) else 0f
+            val qx = sideX + (chaseX - sideX) * w; val qy = sideY + (chaseY - sideY) * w; val qz = sideZ + (chaseZ - sideZ) * w
+            val lx = aimX + (chaseLook[0] - aimX) * w; val ly = aimY + (chaseLook[1] - aimY) * w; val lz = aimZ + (chaseLook[2] - aimZ) * w
+            if (!fuelCamOn) { fuelCamOn = true; fuelCam[0] = camX; fuelCam[1] = camY; fuelCam[2] = camZ; fuelLook[0] = chaseLook[0]; fuelLook[1] = chaseLook[1]; fuelLook[2] = chaseLook[2]; fuelVel.fill(0f) }
+            val sdt = dt.coerceAtMost(0.05f)
+            // critically damped springs; in the handover they tighten so the last frame is the chase camera's own
+            val kp = 1.8f + 6f * w * w
+            fun spring(i: Int, x: Float, target: Float, k: Float): Float { fuelVel[i] += ((target - x) * k * k - 2f * k * fuelVel[i]) * sdt; return x + fuelVel[i] * sdt }
+            fuelCam[0] = spring(0, fuelCam[0], qx, kp); fuelCam[1] = spring(1, fuelCam[1], qy, kp); fuelCam[2] = spring(2, fuelCam[2], qz, kp)
+            fuelLook[0] = spring(3, fuelLook[0], lx, kp + 1f); fuelLook[1] = spring(4, fuelLook[1], ly, kp + 1f); fuelLook[2] = spring(5, fuelLook[2], lz, kp + 1f)
+            // the very end of the handover: exactly the chase camera
+            val e = ((w - 0.85f) / 0.15f).coerceIn(0f, 1f)
+            camX = fuelCam[0] + (chaseX - fuelCam[0]) * e; camY = fuelCam[1] + (chaseY - fuelCam[1]) * e; camZ = fuelCam[2] + (chaseZ - fuelCam[2]) * e
+            val ax = fuelLook[0] + (chaseLook[0] - fuelLook[0]) * e; val ay = fuelLook[1] + (chaseLook[1] - fuelLook[1]) * e; val az = fuelLook[2] + (chaseLook[2] - fuelLook[2]) * e
+            if (e < 1f) {
+                view = Mat4.lookAt(camX, camY, camZ, ax, ay + 0.001f, az, 0f, 0f, 1f, sceneView)
+                camFov = 46f + (chaseFov - 46f) * w
+            }
         } else if (fuelCamOn) {
             fuelCamOn = false
-            // hand the chase camera a start from where the station camera was, so it swings back round smoothly
-            camX = fuelCam[0]; camY = fuelCam[1]
         }
         if (!Dealer.inside()) wsShiftOn = false
         if (Workshop.scripted() && Workshop.inside()) Workshop.current?.let { st ->
@@ -3318,7 +3335,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(8)
         // The mobile mirror uses elapsed time as well as motion. Reproject from the
         // camera that rendered it, with immediate invalidation on large changes.
-        val r = if (Settings.simple) reflLowTarget() else refl!!
+        // (the mode can flip on the UI thread between ensureTargets and here: one frame with the light mirror, no crash)
+        val r = refl?.takeIf { !Settings.simple } ?: reflLowTarget()
         val camMove = hypot(camX - reflCamX, camY - reflCamY) + abs(camZ - reflCamZ)
         val turn = abs(LiveBoats.wrap(yaw - reflYaw))
         val reprojection = (Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("mirrorCache")

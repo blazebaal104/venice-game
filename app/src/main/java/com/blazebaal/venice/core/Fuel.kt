@@ -106,7 +106,7 @@ object Fuel {
     private var dirty = false; private var saveT = 0f
     fun save() {
         val s = store ?: return
-        for ((id, l) in level) s.put("fuel_$id", "%.3f".format(java.util.Locale.ROOT, l))
+        for ((id, l) in synchronized(level) { HashMap(level) }) s.put("fuel_$id", "%.3f".format(java.util.Locale.ROOT, l))
         s.put("fuelCans", cans.joinToString(",")); s.put("fuelHints", if (hints) "1" else "0")
         dirty = false
     }
@@ -131,9 +131,10 @@ object Fuel {
     }
     private val capCache = HashMap<String, Pair<Int, Float>>()
     /** litres in the tank; a boat never seen before (an old save, a new boat) has a full one */
-    fun litres(id: String): Float = level.getOrPut(id) { store?.get("fuel_$id")?.toFloatOrNull() ?: capacity(id) }.coerceIn(0f, capacity(id))
+    // (the pump's page runs on the UI thread, the burn on the GL thread: every touch of the levels goes through one lock)
+    fun litres(id: String): Float { val cap = capacity(id); return synchronized(level) { level.getOrPut(id) { store?.get("fuel_$id")?.toFloatOrNull() ?: cap } }.coerceIn(0f, cap) }
     fun fraction(id: String) = (litres(id) / max(1f, capacity(id))).coerceIn(0f, 1f)
-    fun setLitres(id: String, l: Float) { level[id] = l.coerceIn(0f, capacity(id)); dirty = true; version++ }
+    fun setLitres(id: String, l: Float) { val cap = capacity(id); synchronized(level) { level[id] = l.coerceIn(0f, cap) }; dirty = true; version++ }
     /** a new boat from the dealer: delivered with a full tank */
     fun delivered(id: String) { setLitres(id, capacity(id)); save() }
 
@@ -175,12 +176,13 @@ object Fuel {
             cachedId = id; cacheVer = modsVer
             val e = engineOf(id); cachedHp = e.first; cachedK = e.second; cachedKind = kindOf(id); cachedCap = capacity(id)
         }
+        val burn = if (engineOn) lphOf(cachedHp, cachedKind, cachedK, throttle) * burnScale * dt / 3600f else 0f
         val l = litres(id)
-        if (engineOn && l > 0f) {
-            val burn = lphOf(cachedHp, cachedKind, cachedK, throttle) * burnScale * dt / 3600f
-            level[id] = max(0f, l - burn); dirty = true
+        val left = synchronized(level) {
+            val cur = level[id] ?: l
+            if (burn > 0f && cur > 0f) { level[id] = max(0f, cur - burn); dirty = true }
+            level[id] ?: cur
         }
-        val left = level[id] ?: l
         val f = left / max(1f, cachedCap)
         dry = left <= 0f
         phase += dt
@@ -333,46 +335,62 @@ object Fuel {
             armedAt?.let { a -> if (hypot(x - a.zoneX, y - a.zoneY) > a.zoneR + 10f) armedAt = null }
             offer = if (can && best != null && best !== armedAt && abs(speed) < OFFER_SPEED) best else null
         }
-        /** takes the helm: lays the boat alongside the pump with a short curve (from either end, whichever is ahead) */
-        fun dock(st: Station, x: Float, y: Float, heading: Float, speed: Float) {
-            station = st; offer = null
-            val c = cos(st.rot); val s = sin(st.rot)
-            bow = if (cos(heading - st.rot) >= 0f) 1f else -1f
-            val bx = st.berthX; val by = st.berthYw
-            // out from the station (its -y) and back along the berth
-            val ox = s; val oy = -c
-            val px = bx - c * bow * 7f + ox * 2.2f; val py = by - s * bow * 7f + oy * 2.2f
-            val pts = if (hypot(x - px, y - py) > 3f) floatArrayOf(x, y, x + cos(heading) * 2.5f, y + sin(heading) * 2.5f, px, py, bx - c * bow * 2.5f, by - s * bow * 2.5f, bx, by)
-                      else floatArrayOf(x, y, bx - c * bow * 2.5f, by - s * bow * 2.5f, bx, by)
-            path = AutoPath(pts, max(0.8f, abs(speed)), cruise = 2.6f, brakeDist = 4f)
+        /** where along the berth the boat lies (station x), and its length */
+        var berthLx = 0f; private set
+        var boatLen = 5.5f; private set
+        private var plan: Berthing.Plan? = null
+        private val lp = FloatArray(4)
+        /** takes the helm: lays the boat alongside the nearest stretch of the berth that takes it (core/Berthing: ahead,
+         *  astern and the helm, from wherever it is - no slide, no spin) */
+        fun dock(st: Station, x: Float, y: Float, heading: Float, speed: Float, len: Float = 5.5f, halfBeam: Float = 1.0f) {
+            station = st; offer = null; boatLen = len
+            val p = Berthing.plan(st.lx(x, y), st.ly(x, y), Berthing.wrap(heading - st.rot), speed, st.berthY, st.length, len, halfBeam)
+            plan = p; bow = p.bow; berthLx = p.berthX
+            path = null
             phase = Phase.DOCKING; t = 0f
-            path!!.pose(0f, pose)
+            poseFromPlan(0f)
         }
-        /** casts off: out and away from the station, the helm back once clear */
+        private fun poseFromPlan(time: Float) {
+            val st = station ?: return; val p = plan ?: return
+            p.at(time, lp)
+            pose[0] = st.wx(lp[0], lp[1]); pose[1] = st.wy(lp[0], lp[1]); pose[2] = lp[2] + st.rot; pose[3] = lp[3]
+        }
+        /** a manoeuvre that had to fall back to a fade: how black the picture is now (0..1) */
+        fun fadeK(): Float {
+            val p = plan ?: return 0f
+            if (phase != Phase.DOCKING || !p.fade) return 0f
+            val d = p.duration.coerceAtLeast(0.1f); val f = t / d
+            return (1f - abs(f - 0.5f) * 2f).coerceIn(0f, 1f).let { min(1f, it * 1.6f) }
+        }
+        /** how far the drive out has got (0..1), for the camera's handover */
+        fun leaveK(): Float { val p = path ?: return 1f; return if (phase == Phase.LEAVING) (t / min(4.2f, p.duration).coerceAtLeast(0.1f)).coerceIn(0f, 1f) else 1f }
+        /** casts off: ahead along the berth and out, picking up speed - the helm back in about four seconds */
         fun leave() {
             if (phase != Phase.PUMP) return
             val st = station ?: return
-            val c = cos(st.rot); val s = sin(st.rot); val ox = s; val oy = -c
-            val bx = st.berthX; val by = st.berthYw
-            path = AutoPath(floatArrayOf(bx, by, bx + c * bow * 4f + ox * 0.8f, by + s * bow * 4f + oy * 0.8f, bx + c * bow * 9f + ox * 4.5f, by + s * bow * 9f + oy * 4.5f,
-                bx + c * bow * 14f + ox * 8f, by + s * bow * 14f + oy * 8f), 0.8f, cruise = 3.4f, brakeDist = 0.5f)
+            val b = bow; val by = st.berthY; val bl = berthLx
+            fun w(lx: Float, ly: Float) = floatArrayOf(st.wx(lx, ly), st.wy(lx, ly))
+            val pts = w(bl, by) + w(bl + b * 3f, by - 0.25f) + w(bl + b * 7f, by - 1.6f) + w(bl + b * 12f, by - 4.2f) + w(bl + b * 16f, by - 6.2f)
+            path = AutoPath(pts, 0.8f, cruise = 4.6f, brakeDist = 0.3f)
             phase = Phase.LEAVING; t = 0f
         }
         fun update(dt: Float) {
             val p = path
             when (phase) {
-                Phase.DOCKING -> { t += dt; if (p != null) { p.pose(t, pose); if (p.done(t)) { phase = Phase.PUMP; t = 0f; pose[3] = 0f; station?.let { pose[2] = if (bow > 0f) it.rot else it.rot + PI.toFloat() } } } }
+                Phase.DOCKING -> { t += dt; val pl = plan
+                    if (pl != null) { poseFromPlan(t); if (t >= pl.duration) { phase = Phase.PUMP; t = 0f; pose[3] = 0f; station?.let { pose[2] = if (bow > 0f) it.rot else it.rot + PI.toFloat() } } }
+                    else phase = Phase.PUMP }
                 Phase.PUMP -> { t += dt; pose[3] = 0f }
-                Phase.LEAVING -> { t += dt; if (p != null) { p.pose(t, pose); pose[3] = max(pose[3], 2.6f * min(1f, t)); if (p.done(t)) { armedAt = station; phase = Phase.OUTSIDE; pose[3] = 3.0f; path = null } } }
+                Phase.LEAVING -> { t += dt; if (p != null) { p.pose(t, pose); pose[3] = max(pose[3], 1.2f + 3f * min(1f, t / 2f)); if (p.done(t) || t > 4.2f) { armedAt = station; phase = Phase.OUTSIDE; pose[3] = max(pose[3], 4.0f); path = null } } }
                 else -> {}
             }
         }
         /** the tow arrives: straight to the pump (the caller fades); the page opens */
         fun towedTo(st: Station) {
-            station = st; bow = 1f; phase = Phase.PUMP; t = 0f
+            station = st; bow = 1f; berthLx = st.pumpX; plan = null; phase = Phase.PUMP; t = 0f
             pose[0] = st.berthX; pose[1] = st.berthYw; pose[2] = st.rot; pose[3] = 0f
         }
-        fun reset() { phase = Phase.OUTSIDE; t = 0f; station = null; offer = null; path = null; armedAt = null }
+        fun reset() { phase = Phase.OUTSIDE; t = 0f; station = null; offer = null; path = null; plan = null; armedAt = null }
     }
 
     /** tests */

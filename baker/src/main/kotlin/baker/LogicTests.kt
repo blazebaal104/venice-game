@@ -596,11 +596,15 @@ private fun Suite.define() {
                 check(world.solid(S.pose[0], S.pose[1]) < 0.3f) { "${st.id}: the docking path crosses land" }
             }
             check(S.pageOpen()) { "${st.id}: never reached the pump" }
-            val miss = hypot(S.pose[0] - st.berthX, S.pose[1] - st.berthYw); worst = max(worst, miss)
-            check(miss < 0.3f) { "${st.id}: stopped $miss m from the berth" }
+            // alongside (on the berth's line), anywhere its after half lies on the pontoon - not necessarily at the pump
+            val miss = abs(st.ly(S.pose[0], S.pose[1]) - st.berthY); worst = max(worst, miss)
+            check(miss < 0.05f) { "${st.id}: stopped $miss m off the berth" }
+            val r = com.blazebaal.venice.core.Berthing.range(st.length, S.boatLen, S.bow); val lx = st.lx(S.pose[0], S.pose[1])
+            check(lx in r[0] - 0.1f..r[1] + 0.1f) { "${st.id}: lies at %.1f, outside %.1f..%.1f".format(lx, r[0], r[1]) }
             S.leave(); t = 0f
             while (S.scripted() && t < 30f) { S.update(1f / 30f); t += 1f / 30f; check(world.solid(S.pose[0], S.pose[1]) < 0.3f) { "${st.id}: the cast-off crosses land" } }
             check(!S.scripted() && S.pose[3] > 1f) { "${st.id}: never handed the helm back under way" }
+            check(t < 4.6f) { "${st.id}: the cast-off took %.1f s".format(t) }
             // not offered again until you've left the zone
             S.watch(st.zoneX, st.zoneY, 1f, true); check(S.offer == null) { "${st.id}: offered again at once" }
         }
@@ -704,6 +708,47 @@ private fun Suite.define() {
             out.add("$id ${st.kind} %.1f s".format(st.fireAt(true)))
         }
         out.joinToString(", ")
+    }
+    test("fuel berth: from anywhere in a station's zone the boat lies alongside with real manoeuvres - no crab, no spin, never through the pontoon") {
+        val dir = File(assets, "fuel"); Fuel.loadConfig { n -> File(dir, n).readText() }
+        val rnd = java.util.Random(7); val out = ArrayList<String>(); var worstT = 0f; var n = 0; var fades = 0; var taxiFades = 0; val bad = ArrayList<String>()
+        for (st in Fuel.stations) for (len in floatArrayOf(5.5f, 7.8f, 10.2f)) {
+            if (len > st.length * 1.6f) continue
+            val hb = if (len > 9f) 1.35f else 1.1f
+            repeat(30) { k ->
+                // somewhere in the zone, slow, facing roughly along the berth (either way) or across it
+                val a = rnd.nextFloat() * 6.283f; val rr = rnd.nextFloat() * (st.zoneR - 1f)
+                val x = st.pumpX + cos(a) * rr; var y = st.berthY - 3f + sin(a) * rr
+                y = min(y, st.berthY - 1.6f)
+                val h = (if (rnd.nextBoolean()) 0f else PI.toFloat()) + (rnd.nextFloat() - 0.5f) * (if (k % 5 == 0) 2.6f else 1.2f)
+                if (Berthing.touches(x, y, h, st.berthY, st.length, len, hb)) return@repeat
+                val p = Berthing.plan(x, y, h, 0.5f, st.berthY, st.length, len, hb)
+                if (p.fade) { if (len < 9f) fades++ else taxiFades++; return@repeat }
+                val pose = FloatArray(4); var turn = 0f; var prevH = h; var sideways = 0f
+                var t = 0f
+                while (t <= p.duration) {
+                    p.at(t, pose)
+                    if (Berthing.touches(pose[0], pose[1], pose[2], st.berthY, st.length, len, hb)) { bad.add("${st.id} L$len from %.1f %.1f %.2f".format(x, y, h)); return@repeat }
+                    turn += abs(Berthing.wrap(pose[2] - prevH)); prevH = pose[2]
+                    t += Berthing.DT
+                }
+                val r = Berthing.range(st.length, len, p.bow)
+                p.at(p.duration, pose)
+                if (!(abs(pose[1] - st.berthY) < 0.02f && pose[0] in r[0] - 0.06f..r[1] + 0.06f)) { bad.add("${st.id} L$len from %.1f %.1f %.2f: ended off".format(x, y, h)); return@repeat }
+                if (turn > abs(Berthing.wrap((if (p.bow > 0f) 0f else PI.toFloat()) - h)) + 1.6f) { bad.add("${st.id} L$len: turned %.0f deg".format(Math.toDegrees(turn.toDouble()))); return@repeat }
+                if (p.duration > (if (len > 9f) 36f else 32f)) { bad.add("${st.id} L$len from %.1f %.1f %.2f: %.0f s".format(x, y, h, p.duration)); return@repeat }
+                worstT = max(worstT, p.duration); n++
+            }
+            // already alongside, half a metre off: a short, gentle tuck in
+            val p = Berthing.plan(st.pumpX, st.berthY - 0.5f, 0.05f, 0f, st.berthY, st.length, len, hb)
+            val tuckMax = if (len > 9f) 22f else if (len > 7f) 9.5f else 7f
+            check(p.duration < tuckMax) { "${st.id} L$len: %.1f s to close half a metre".format(p.duration) }
+            out.add("${st.id}/$len %.1fs".format(p.duration))
+        }
+        check(bad.isEmpty()) { "${bad.size} of ${n + bad.size} failed: ${bad.take(12)}" }
+        // the private boats nearly always find a real manoeuvre; the 10 m taxi on the small pontoons often can't
+        check(fades * 20 <= n) { "$fades of $n needed the fade" }
+        "$n berthings (fades: $fades, the taxi $taxiFades), longest %.0f s; half a metre: ${out.joinToString(" ")}".format(worstT)
     }
     test("HUD: nothing sits on a phone's camera hole or notch (S26, Galaxy A15 - A18), in both landscape rotations") {
         val out = ArrayList<String>()

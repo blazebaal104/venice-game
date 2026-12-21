@@ -11,7 +11,7 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb logcat -G 8M; adb logcat -c
 adb logcat -v time VeniceTest:V Venice:W VenicePerf:W AndroidRuntime:E ActivityManager:I lowmemorykiller:I DEBUG:F libc:F '*:S' > "$LOG" & LP=$!
 trap 'kill $LP 2>/dev/null' EXIT
-adb shell am start -S -W -n $PKG/.MainActivity --ez bench_selftest true --es bench_shots cockpit --ez bench_start true --ez bench_drive true --es bench_mode ${MODE:-real}
+adb shell am start -S -W -n $PKG/.MainActivity --ez bench_selftest true --es bench_shots cockpit --ez bench_start true --ez bench_drive true --es bench_mode ${MODE:-simple}
 START=$(date +%s); seen=0; result=""; gone=0
 while [ -z "$result" ]; do
   sleep 0.5; now=$(( $(date +%s) - START ))
