@@ -807,6 +807,58 @@ private fun Suite.define() {
         }
         out.joinToString(", ")
     }
+    test("mooring: parallel and slow moors clean, skew or fast is refused or bumps, easy mode forgives") {
+        val M = com.blazebaal.venice.core.Mooring
+        M.easy = false
+        // quay along x, water to +y: normal (0, 1)
+        check(M.judge(0f, 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "parallel slow" }
+        check(M.judge(kotlin.math.PI.toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "parallel the other way" }
+        check(M.judge(Math.toRadians(40.0).toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "40 deg bumps" }
+        check(M.judge(Math.toRadians(80.0).toFloat(), 1f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE) { "straight at the quay" }
+        check(M.judge(0f, 5.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.TOO_FAST) { "too fast" }
+        check(M.judge(0f, 3.8f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "a bit fast bumps" }
+        check(M.hint(com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE).isNotEmpty() && M.hint(com.blazebaal.venice.core.Mooring.Verdict.TOO_FAST).isNotEmpty()) { "hints" }
+        M.easy = true
+        check(M.judge(Math.toRadians(85.0).toFloat(), 5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "easy forgives the angle" }
+        M.easy = false
+        "verdicts ok"
+    }
+    test("mooring: the glide starts where the boat is, ends at the berth, never jumps, turns only what is left") {
+        val M = com.blazebaal.venice.core.Mooring
+        val o = FloatArray(3)
+        val sx = -6f; val sy = 5f; val sh = 0.3f; val tx = 0f; val ty = 1.7f; val th = 0f
+        M.glide(0f, sx, sy, sh, tx, ty, th, 0f, 1f, o); check(kotlin.math.abs(o[0] - sx) < 1e-3f && kotlin.math.abs(o[1] - sy) < 1e-3f && kotlin.math.abs(o[2] - sh) < 1e-3f) { "start" }
+        M.glide(1f, sx, sy, sh, tx, ty, th, 0f, 1f, o); check(kotlin.math.abs(o[0] - tx) < 1e-3f && kotlin.math.abs(o[1] - ty) < 1e-3f && kotlin.math.abs(o[2] - th) < 1e-3f) { "end" }
+        var px = sx; var py = sy; var ph = sh; var minY = 99f
+        for (i in 1..200) {
+            M.glide(i / 200f, sx, sy, sh, tx, ty, th, 0f, 1f, o)
+            check(kotlin.math.hypot(o[0] - px, o[1] - py) < 0.25f) { "no jump at $i" }; check(kotlin.math.abs(o[2] - ph) < 0.02f) { "no spin at $i" }
+            minY = kotlin.math.min(minY, o[1]); px = o[0]; py = o[1]; ph = o[2]
+        }
+        check(minY > ty - 0.05f) { "never into the quay: $minY" }
+        val d = M.glideTime(sx, sy, tx, ty, 1.5f); check(d in 1.6f..5f) { "glide time $d" }
+        val po = M.pushOff(1f); check(po[0] > 1f && po[0] < 2f) { "push off out ${po[0]}" }
+        check(M.pushOff(0f)[0] == 0f) { "push starts at the berth" }
+        "glide ${d}s"
+    }
+    test("mooring: two lines, bow forward and stern aft, to the bricole when near, else on the edge") {
+        val M = com.blazebaal.venice.core.Mooring
+        // boat along x at y = 1.7, quay edge y = 0, water +y
+        val ln = M.lines(3.6f, 1.7f, -3.6f, 1.7f, 0f, 0f, 0f, 1f, 1.1f, emptyList())
+        check(ln[0] > 3.6f && ln[3] < -3.6f) { "bow leads forward, stern aft: ${ln[0]} ${ln[3]}" }
+        check(ln[1] < 0f && ln[4] < 0f) { "on the quay" }
+        check(kotlin.math.abs(ln[2] - 1.3f) < 1e-3f) { "ring height" }
+        val withPost = M.lines(3.6f, 1.7f, -3.6f, 1.7f, 0f, 0f, 0f, 1f, 1.1f, listOf(floatArrayOf(5.5f, -0.5f)))
+        check(withPost[0] == 5.5f && withPost[2] == 1.4f) { "bow to the bollard" }
+        "bow ${withPost[0]}, ${withPost[1]}"
+    }
+    test("ground: pontoon decks are lower than the quay, gangways ramp, water falls back") {
+        val G = com.blazebaal.venice.core.Ground
+        G.reset()
+        check(G.at(0f, 0f, 0.5f) == 0.5f) { "nothing known: the fallback" }
+        check(G.DECK < G.QUAY && G.GANGWAY > G.DECK) { "levels" }
+        "ok"
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }
@@ -1098,11 +1150,12 @@ private fun Suite.define() {
             }
             fun dock() {
                 val b = sh.moorTarget ?: throw Failed("missing target in ${sh.phase}")
-                x = b.cx; y = b.cy; tick()
+                // come in like a helmsman: parallel to the quay, slow
+                x = b.cx; y = b.cy; h = kotlin.math.atan2(b.nx, -b.ny); tick(1f)
                 check(sh.moor(x,y,h)) { "cannot moor at ${b.name}" }
             }
             dock()
-            repeat(700) { if (sh.phase != TaxiShift.Phase.RIDE) tick() }
+            repeat(700) { if (sh.phase != TaxiShift.Phase.RIDE || sh.auto != null) tick() }
             check(sh.auto == null && sh.moorTarget === sh.dropoff && sh.dropoff != null && announced == 1) { "destination not set" }
             check(sh.group.any { it.walking }) { "test missed early departure" }
             if (id == "famiglia") check(sh.group.size == 2 && sh.pram.shown) { "family not loaded" }

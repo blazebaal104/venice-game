@@ -185,6 +185,8 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         class Info(val text: String, val good: Boolean = true) : Ev()
         class Knock(val half: Int) : Ev()
         class Paid(val fare: Float, val tip: Float, val stars: Float, val method: String, val line: String) : Ev()
+        /** a mooring sound: 0 coming alongside (fenders, lines made fast), 1 a sloppy bump on the fenders, 2 casting off */
+        class Dock(val kind: Int) : Ev()
     }
 
     /** where the boat is told to be while mooring (the game moves it there) */
@@ -193,6 +195,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     companion object {
         const val REACH = 9f          // m from the area's middle (the beacon's ring) at which ORMEGGIA appears
         const val MOOR_V = 6f          // m/s: not faster than this to moor
+        const val BOW_X = 3.6f          // m: the bow / stern cleats from the middle
         const val SOLE = 0.25f; const val DECK = 0.8f; const val QUAY = 1.1f
         /** seats: the benches along both sides of the cabin (boat frame) */
         /** seats, the front ones first: whoever gets in first goes furthest, nobody squeezes past someone seated */
@@ -237,6 +240,14 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     private var sx = 0f; private var sy = 0f; private var sh = 0f; private var ax = 0f; private var ay = 0f
     private var tx = 0f; private var ty = 0f; private var th = 0f
     private var side = 1f
+    /** the edge's normal (to the water) at the berth, for the sway and the push-off */
+    private var mnx = 0f; private var mny = 1f
+    /** the second line (the stern's), the first one is ropeX/Y/Z at the bow */
+    var rope2X = 0f; var rope2Y = 0f; var rope2Z = 1.4f; private set
+    /** casting off: seconds into the push away from the berth (< 0 not pushing) */
+    private var pushT = -1f
+    private var tied = 0f
+    private var lastV = 0f; private var pendingDock = -1
     /** which side of the boat the quay is on (+1 port, -1 starboard) */
     val ropeSide get() = side
     private var penalties = 0f; private var wildT = 0f; private var knockCool = 0f; private var chatT = 0f
@@ -274,7 +285,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         earnedToday = 0f; ridesToday = 0
         if (first != null) newCall(bx, by, hour, first)
     }
-    fun stop() { phase = Phase.OFF; group = emptyList(); pickup = null; dropoff = null; auto = null; ropeOn = false; pram.shown = false }
+    fun stop() { pushT = -1f; phase = Phase.OFF; group = emptyList(); pickup = null; dropoff = null; auto = null; ropeOn = false; pram.shown = false }
     val on get() = phase != Phase.OFF
 
     /** ORMEGGIA is on offer: near the point, slow enough, the way in clear */
@@ -382,26 +393,26 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
      */
     fun update(dt: Float, x: Float, y: Float, h: Float, v: Float, yawRate: Float, impact: Float, hour: Int, payMult: Float): List<Ev> {
         val ev = ArrayList<Ev>()
+        lastV = v
+        if (pendingDock >= 0) { ev.add(Ev.Dock(pendingDock)); pendingDock = -1 }
         if (phase == Phase.OFF) return ev
         t += dt; knockCool -= dt
+        pushing(dt)     // casting off runs on whatever comes next (the ride, the payment, the next call)
         when (phase) {
             Phase.TO_PICKUP -> {
                 val p = pickup ?: return ev
-                hint = moorHint(x, y, v, p)
+                hint = moorHint(x, y, v, p, h)
             }
             Phase.MOOR_IN, Phase.MOOR_OUT -> {
                 moorT += dt / moorDur
-                // the boat comes in already moving: it slows into the berth (ease out), lining up early, and settles
-                val k = moorT.coerceIn(0f, 1f); val e = 1f - (1f - k) * (1f - k) * (1f - k)
-                val eh = (k * 1.35f).coerceAtMost(1f).let { 1f - (1f - it) * (1f - it) }
-                // a curve: from where the boat is, out to a point off the quay, then in alongside
-                val px = (1 - e) * (1 - e) * sx + 2 * (1 - e) * e * ax + e * e * tx
-                val py = (1 - e) * (1 - e) * sy + 2 * (1 - e) * e * ay + e * e * ty
-                var dh = th - sh; while (dh > PI) dh -= 2 * PI.toFloat(); while (dh < -PI) dh += 2 * PI.toFloat()
-                auto = Auto(px, py, sh + dh * eh)
+                // the boat comes in already nearly parallel: it slides in alongside, slowing to the fenders, the
+                // heading only turning the few degrees that are left (Mooring.glide)
+                Mooring.glide(moorT.coerceIn(0f, 1f), sx, sy, sh, tx, ty, th, mnx, mny, glideOut)
+                auto = Auto(glideOut[0], glideOut[1], glideOut[2])
                 // the ropes go on in the last part of the move
                 if (ropeOn) ropeT = ((moorT - 0.5f) * 2f).coerceIn(0f, 1f)
                 if (moorT >= 1f) {
+                    tied = 0f
                     if (phase == Phase.MOOR_IN) { phase = Phase.BOARD; startBoarding(); ev.add(Ev.Info("Ormeggiato. I clienti salgono.")) }
                     else { phase = Phase.ALIGHT; startAlighting() }
                 }
@@ -414,13 +425,13 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
                     val a = arch!!
                     ev.add(Ev.Say(a.label, TaxiTalk.ask(a, rnd, destName)))
                     ev.add(Ev.Info("Destinazione: $destName"))
-                    ropeOn = false; ropeT = 0f; auto = null
-                }
+                    castOff(ev)
+                } else holdTied(dt)
             }
             Phase.RIDE -> {
                 rideSeconds += dt
                 val d = dropoff ?: return ev
-                hint = moorHint(x, y, v, d)
+                hint = moorHint(x, y, v, d, h)
                 // knocks: by how hard, and how touchy these people are
                 if (impact > 4f && knockCool <= 0f) {   // only a serious knock (the damage model's heavy hit), not a graze
                     knockCool = 1.5f
@@ -458,8 +469,8 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
                     earnedToday += resultFare + resultTip; ridesToday++
                     val line = TaxiTalk.line(if (stars >= 3.5f) a.happy else a.upset, rnd)
                     ev.add(Ev.Paid(resultFare, resultTip, stars, resultMethod, line))
-                    pram.shown = false; ropeOn = false; auto = null
-                }
+                    pram.shown = false; castOff(ev)
+                } else holdTied(dt)
             }
             Phase.RESULT -> {
                 if (wait(dt) > 3f && group.all { it.gone }) { newCall(x, y, hour) }
@@ -479,10 +490,32 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     }
     private fun finalRating() = currentRating()
 
-    private fun moorHint(x: Float, y: Float, v: Float, p: CallPoint): String {
+    private val glideOut = FloatArray(3)
+    /** the boat held at the berth: its lines a little slack, it breathes against the fenders */
+    private fun holdTied(dt: Float) {
+        tied += dt
+        val w = Mooring.sway(tied)
+        auto = Auto(tx + mnx * w[0], ty + mny * w[0], th + w[1] * side)
+    }
+    /** casting off: the lines come off, the boat is pushed out from the berth, then the helm is the player's */
+    private fun pushing(dt: Float) {
+        if (pushT < 0f) return
+        pushT += dt
+        val k = (pushT / Mooring.PUSH_S).coerceIn(0f, 1f)
+        val o = Mooring.pushOff(k)
+        auto = Auto(tx + mnx * o[0], ty + mny * o[0], th - side * o[1])
+        if (k >= 1f) { pushT = -1f; auto = null }
+    }
+    private fun castOff(ev: MutableList<Ev>) { ropeOn = false; ropeT = 0f; pushT = 0f; ev.add(Ev.Dock(2)) }
+
+    private fun moorHint(x: Float, y: Float, v: Float, p: CallPoint, h: Float = Float.NaN): String {
         val d = hypot(p.cx - x, p.cy - y)
         if (d > REACH) return "Avvicinati al punto"
-        if (abs(v) > MOOR_V) return "Rallenta per ormeggiare"
+        if (!h.isNaN()) {
+            val nx0 = p.nx; val ny0 = p.ny
+            val vd = Mooring.judge(h, v, nx0, ny0)
+            if (vd == Mooring.Verdict.TOO_FAST || vd == Mooring.Verdict.BAD_ANGLE) return Mooring.hint(vd)
+        } else if (abs(v) > MOOR_V) return "Rallenta per ormeggiare"
         // the way in: the water between the boat and the spot off the quay must be clear
         val ox = p.x + p.nx * 7f; val oy = p.y + p.ny * 7f
         val n = max(2, (hypot(ox - x, oy - y) / 2f).toInt())
@@ -495,6 +528,8 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     fun moor(x: Float, y: Float, h: Float): Boolean {
         val p0 = moorTarget ?: return false
         if (!canMoor) return false
+        val verdict = Mooring.judge(h, lastV, p0.nx, p0.ny)
+        if (verdict == Mooring.Verdict.TOO_FAST || verdict == Mooring.Verdict.BAD_ANGLE) { hint = Mooring.hint(verdict); return false }
         // the points' directions are coarse (16 ways): the quay's real line is measured here, so the boat lies
         // parallel to it and not at a slight angle
         val p = p0
@@ -514,18 +549,19 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         if (!found) { hint = "Ormeggio occupato: attendi che sia libero"; return false }
         tx = p.x + p.nx * off + hx * along; ty = p.y + p.ny * off + hy * along
         ax = p.x + p.nx * (off + 4.5f) + hx * along; ay = p.y + p.ny * (off + 4.5f) + hy * along
-        sx = x; sy = y; sh = h
-        val len = hypot(ax - sx, ay - sy) + hypot(tx - ax, ty - ay)
-        moorDur = (1.3f + len * 0.085f).coerceIn(1.8f, 4f); moorT = 0f
+        sx = x; sy = y; sh = h; mnx = p.nx; mny = p.ny
+        moorDur = Mooring.glideTime(sx, sy, tx, ty, lastV); moorT = 0f
+        pendingDock = if (verdict == Mooring.Verdict.SLOPPY) 1 else 0
         // which side of the boat the quay is on (the left of the heading is y to port)
         side = if ((-sn(th)) * (-p.nx) + cs(th) * (-p.ny) > 0f) 1f else -1f
         phase = if (phase == Phase.TO_PICKUP) Phase.MOOR_IN else Phase.MOOR_OUT
         // ropes: at a landing stage or where there are bricole they go round a post
         val posts = ArrayList<FloatArray>()
         world.posts(p.x, p.y, 14f, posts)
-        val post = posts.minByOrNull { hypot(it[0] - p.x, it[1] - p.y) }
-        ropeOn = p.kind == 1 || post != null
-        if (ropeOn) { ropeX = post?.get(0) ?: (p.x + hx * 2.5f); ropeY = post?.get(1) ?: (p.y + hy * 2.5f); ropeZ = if (post != null) 1.4f else QUAY + 0.2f; ropeT = 0f }
+        // two lines, bow and stern, to the nearest bricole / bollards ahead and astern, else rings on the edge
+        val ln = Mooring.lines(tx + hx * BOW_X, ty + hy * BOW_X, tx - hx * BOW_X, ty - hy * BOW_X, p.x, p.y, p.nx, p.ny, QUAY, posts)
+        ropeOn = true
+        ropeX = ln[0]; ropeY = ln[1]; ropeZ = ln[2]; rope2X = ln[3]; rope2Y = ln[4]; rope2Z = ln[5]; ropeT = 0f
         hint = ""
         return true
     }
@@ -609,6 +645,12 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         val cx = auto?.x ?: bx; val cy = auto?.y ?: by; val ch = auto?.h ?: bh
         for (m in group) {
             if (m.gone) continue
+            // on foot ashore: the feet on what is really there - the quay, a pontoon's deck, the gangway, a pier -
+            // eased, so a step up or down is a step and not a jump (the boarding steps keep their own heights)
+            if (!m.aboard && (m.route.isEmpty() || !m.route[0].boat) && m.anim != Anim.SIT) {
+                val g = Ground.at(m.x, m.y, m.z)
+                m.z += (g - m.z) * min(1f, dt * 9f)
+            }
             if (m.aboard && m.anim != Anim.SIT) {
                 m.x = bWorldX(cx, cy, ch, m.localX, m.localY)
                 m.y = bWorldY(cx, cy, ch, m.localX, m.localY)

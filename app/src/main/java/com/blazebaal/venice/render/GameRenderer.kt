@@ -514,6 +514,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         stopBoxes.addAll(lay.boxes)
         stopList = lay.stops
+        Ground.stops = lay.stops; Ground.world = world
         val extra = lay.extras
         if (extra.count > 0) stopExtras = Mesh(extra.floats())
     }
@@ -2689,6 +2690,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         for (e in evs) when (e) {
             is TaxiShift.Ev.Say -> { GameState.taxiSay = e.text; GameState.taxiSayWho = e.who; GameState.taxiSayAt = System.currentTimeMillis(); com.blazebaal.venice.ui.Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0L, life = (3400L + e.text.length * 55L).coerceAtMost(6500L), speech = true) }
+            is TaxiShift.Ev.Dock -> when (e.kind) {
+                0 -> Audio.event(Audio.EV_DOCK, 1f, boat.x, boat.y)
+                1 -> { Audio.event(Audio.EV_DOCK, 1f, boat.x, boat.y); Audio.event(Audio.EV_SCRAPE, 0.7f, boat.x, boat.y); Events.post("ORMEGGIO BRUSCO", Events.WARN, "entra piano e parallelo alla riva", cooldownMs = 0) }
+                else -> Audio.event(Audio.EV_DEPART, 1f, boat.x, boat.y)
+            }
             is TaxiShift.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, "", cooldownMs = 0)
             is TaxiShift.Ev.Knock -> Events.post(if (e.half >= 3) "URTO FORTE: -1,5 STELLE" else if (e.half == 2) "URTO: -1 STELLA" else "URTO LIEVE", Events.WARN, "il cliente se ne accorge", cooldownMs = 800)
             is TaxiShift.Ev.Paid -> {
@@ -2763,12 +2769,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawRope(bm: FloatArray) {
         val sh = shift ?: return
         if (!sh.ropeOn || sh.ropeT <= 0.01f) return
-        val sd = sh.ropeSide
+        // bow line first (thrown a little earlier), then the stern line
+        drawLine(bm, 3.6f, sh.ropeSide, sh.ropeX, sh.ropeY, sh.ropeZ, (sh.ropeT * 1.25f).coerceAtMost(1f))
+        drawLine(bm, -3.6f, sh.ropeSide, sh.rope2X, sh.rope2Y, sh.rope2Z, ((sh.ropeT - 0.2f) * 1.25f).coerceIn(0f, 1f))
+    }
+    private fun drawLine(bm: FloatArray, lx: Float, sd: Float, bx: Float, by: Float, bz: Float, t: Float) {
+        if (t <= 0.01f) return
         // the cleat, boat frame -> world
-        val lx = -3.6f; val ly = sd * 1.15f; val lz = 0.95f
+        val ly = sd * 1.15f; val lz = 0.95f
         val ax = bm[0] * lx + bm[4] * ly + bm[8] * lz + bm[12]; val ay = bm[1] * lx + bm[5] * ly + bm[9] * lz + bm[13]; val az = bm[2] * lx + bm[6] * ly + bm[10] * lz + bm[14]
-        val t = sh.ropeT
-        val bx = sh.ropeX; val by = sh.ropeY; val bz = sh.ropeZ
         val n = 10
         var px = ax; var py = ay; var pz = az
         for (i in 1..n) {

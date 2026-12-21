@@ -1008,6 +1008,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.label(st, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 30 * dp
         y = section(x, y, "DANNI · SPERIMENTALE")
         Settings.damage = gui.toggle(row(x, y, w, "Danni alla barca ed esplosione", "Salute dello scafo, fumo, parabrezza rotto, esplosione e WASTED"), Settings.damage); y += ROW
+        Settings.easyMoor = gui.toggle(row(x, y, w, "Ormeggio facile", "Spento: si ormeggia solo arrivando piano e paralleli alla riva, come un vero marinaio"), Settings.easyMoor); com.blazebaal.venice.core.Mooring.easy = Settings.easyMoor; y += ROW
         run { val F = com.blazebaal.venice.core.Fuel; val on = gui.toggle(row(x, y, w, "Suggerimenti carburante", "Con la riserva: freccia e segnale sul distributore più vicino"), F.hints); if (on != F.hints) F.hintsOn(on) }; y += ROW
         ink.label("Dati: Open-Meteo.com (CC BY 4.0), aggiornati ogni 10 minuti. Pioggia e vento sulle onde: in arrivo.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed); y += 36 * dp
         y = section(x, y, "VAPORETTI DAL VIVO")
