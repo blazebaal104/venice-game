@@ -521,6 +521,35 @@ class Driver(private val ctx: Context) {
             val v = floatArrayOf(c[0] - o[0], c[1] - o[1], c[2] - o[2]); val l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
             floatArrayOf(v[0] / l, v[1] / l, v[2] / l)
         }
+        // the ignition: the right hand leaves the wheel, reaches down the dash to the key on the starboard side, turns it
+        // (to START and back, or to OFF) and comes back to the rim
+        if (keyT >= 0f) {
+            keyT += dt
+            val w = when { keyT < 0.33f -> sm(keyT / 0.33f); keyT < 1.05f -> 1f; keyT < 1.4f -> 1f - sm((keyT - 1.05f) / 0.35f); else -> 0f }
+            val twist = if (keyOn) when { keyT < 0.35f -> 0f; keyT < 0.55f -> sm((keyT - 0.35f) / 0.2f) * 1.6f; keyT < 0.95f -> 1.6f; keyT < 1.1f -> 1.6f - 0.6f * sm((keyT - 0.95f) / 0.15f); else -> 1.0f }
+                        else when { keyT < 0.35f -> 0f; keyT < 0.55f -> -sm((keyT - 0.35f) / 0.2f) * 1.1f; else -> -1.1f }
+            if (keyT > 1.45f) keyT = -1f
+            if (w > 0f) {
+                // the key on the dash: below and to starboard of the wheel, on the dash's slope
+                val kx = wX - 0.11f * DASH_X; val ky = wY - (if (taxi) 0.34f else 0.30f); val kz = wZ - 0.11f * DASH_Z
+                val key = toModel(floatArrayOf(bx(kx), by(ky), bz(kz)), h)
+                val wrist = toModel(floatArrayOf(bx(kx + NX * 0.11f), by(ky + 0.03f), bz(kz + NZ * 0.11f)), h)
+                val tip = toModel(floatArrayOf(bx(kx + NX * 0.02f), by(ky), bz(kz + NZ * 0.02f)), h)
+                // the palm faces to port (a pinch on the key's head), rolled round the forearm by the turn
+                val ax = floatArrayOf(tip[0] - wrist[0], tip[1] - wrist[1], tip[2] - wrist[2]); val al = sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]).coerceAtLeast(1e-4f)
+                for (q in 0..2) ax[q] /= al
+                val palm0 = floatArrayOf(1f, 0f, 0f)
+                val rot = M3.axis(ax[0], ax[1], ax[2], twist); val palm = FloatArray(3); M3.apply(rot, palm0[0], palm0[1], palm0[2], palm)
+                for (q in 0..2) {
+                    grips[1][q] += (wrist[q] - grips[1][q]) * w
+                    knuck[1][q] += (tip[q] - knuck[1][q]) * w
+                    palms[1][q] += (palm[q] - palms[1][q]) * w
+                }
+                val pl = sqrt(palms[1][0] * palms[1][0] + palms[1][1] * palms[1][1] + palms[1][2] * palms[1][2]).coerceAtLeast(1e-4f)
+                for (q in 0..2) palms[1][q] /= pl
+                if (key[0].isNaN()) keyT = -1f
+            }
+        }
         val fX = if (taxi) 0.66f else 1.62f; val fZ = if (taxi) 0.32f else 0.17f
         val feet = arrayOf(toModel(floatArrayOf(bx(fX), by(wY + 0.12f), bz(fZ)), h), toModel(floatArrayOf(bx(fX), by(wY - 0.12f), bz(fZ)), h))
         val seat = floatArrayOf(0f, 0f, 0.095f / h)
@@ -543,6 +572,10 @@ class Driver(private val ctx: Context) {
         posed = true
     }
     private var posed = false
+    /** the ignition's hand: seconds since the key was turned (-1 none), and whether it was turned on */
+    private var keyT = -1f; private var keyOn = true
+    fun turnKey(on: Boolean) { keyT = 0f; keyOn = on }
+    private fun sm(u: Float): Float { val x = u.coerceIn(0f, 1f); return x * x * (3f - 2f * x) }
     private var time = 0f; private var windS = 0f
     private val hairWind = FloatArray(4); private var hairTop = 0f
 

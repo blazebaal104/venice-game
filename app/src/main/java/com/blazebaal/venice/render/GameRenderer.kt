@@ -1993,6 +1993,47 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return pow
     }
 
+    // ---- the dashboard: the ignition key (the hand on the dash, then the engine starts or stops at the turn), the
+    // revs, the engine's temperature, the oil lamp, this boat's top speed for the speedometer's scale
+    private var keyTo = true; private var keyFired = false
+    private fun dashTick(dt: Float, thr: Float) {
+        if (Controls.keyRequest) {
+            Controls.keyRequest = false
+            if (GameState.keyT < 0f) {
+                keyTo = !Controls.engineOn; keyFired = false
+                GameState.keyOn = keyTo; GameState.keyT = 0f
+                driver?.turnKey(keyTo)
+            }
+        }
+        if (GameState.keyT >= 0f) {
+            val t0 = GameState.keyT; val t = t0 + dt; GameState.keyT = t
+            if (t0 < 0.35f && t >= 0.35f) Audio.event(Audio.EV_KEY, 1f)
+            if (keyTo) {
+                if (t0 < 0.45f && t >= 0.45f) Audio.event(Audio.EV_CRANK, if (Fuel.dry) 0.6f else 1f)
+                // the engine catches as the key comes back from START (a dry tank cranks and doesn't catch: the engine
+                // stays "on" for the fuel to arrive)
+                if (!keyFired && t >= 0.95f) { keyFired = true; Controls.engineOn = true }
+            } else if (!keyFired && t >= 0.55f) { keyFired = true; Controls.engineOn = false; Controls.lever = 0f }
+            if (t > 1.45f) GameState.keyT = -1f
+        }
+        // the revs: idle, then with the throttle and the speed (a prop loads the engine: on the plane it pulls the revs up
+        // with the speed; a ventilating prop races)
+        val diesel = Fuel.loaded && Fuel.kindOf(fuelId()) == Fuel.Kind.DIESEL
+        val rmax = if (diesel) 3800f else 6000f; val idle = if (diesel) 750f else 850f
+        val top = max(1f, boat.topSpeed())
+        val running = Controls.engineOn && !Fuel.dry
+        val want = if (!running) 0f else idle + (rmax - idle) * (0.35f * abs(thr) + 0.65f * (abs(boat.surge) / top).coerceIn(0f, 1f) * (abs(thr) * 0.4f + 0.6f) + 0.25f * boat.ventilation).coerceIn(0f, 1.04f)
+        val k = 1f - exp(-dt * (if (want > GameState.rpm) 4f else 2.5f))
+        GameState.rpm += (want - GameState.rpm) * k + (if (Fuel.sputtering) (Math.random().toFloat() - 0.5f) * 600f else 0f) * k
+        GameState.rpmMax = rmax
+        // the temperature: warms up to ~80 degrees, more flat out, more with a worn engine; cools slowly when off
+        val wear = if (!taxiMode && WorkshopCatalog.loaded) BoatGarage.modsOf().engineWear else 0f
+        val tTarget = if (running) 78f + 14f * abs(thr) * abs(thr) + 0.18f * wear * abs(thr) else 18f
+        GameState.engineTemp += (tTarget - GameState.engineTemp) * (1f - exp(-dt / (if (running) 25f else 90f)))
+        GameState.oilWarn = wear > 70f
+        GameState.topKmh = top * 3.6f
+    }
+
     // ---- the boat workshops (core/Workshop, render/WorkshopScene, ui/WorkshopPage) and their doors on the map
     private var wsScene: WorkshopScene? = null
     private val wsOrange = floatArrayOf(1.0f, 0.55f, 0.08f)
@@ -2695,6 +2736,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         var thr = if (noHelm) 0f else Controls.throttle() * damage.power(); val st = if (noHelm) 0f else Controls.steer()
         // the fuel: what the engine can give (coughing on the last drops, nothing when dry), the stations, the cans, the tow
         thr *= fuelTick(dt, if (paused) 0f else sdt, thr, !noHelm)
+        dashTick(dt, thr)
         if (!paused) {
             boat.trim = Controls.trim
             run {

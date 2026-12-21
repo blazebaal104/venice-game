@@ -23,6 +23,8 @@ object Controls {
     /** the boat's lights (nav lights, spot bar, LEDs, deck lights): one switch on the HUD, shown when any are fitted */
     @Volatile var lightsOn = false
     // fuel (core/Fuel): the HUD's requests, done by the renderer on its thread
+    /** the ignition key was turned on the dash (the renderer plays the hand and starts or stops the engine) */
+    @Volatile var keyRequest = false
     @Volatile var fuelDock = false; @Volatile var fuelTow = false; @Volatile var fuelPour = false; @Volatile var fuelLeave = false
     @Volatile var hasLights = false
     /** the same for the physics: -1 .. +1 */
@@ -109,6 +111,10 @@ object GameState {
     // fuel for the HUD: the tank (0..1, litres, capacity), the fuel's name, dry / coughing, the cans, the pour, the
     // station on offer (its name, "" = none), the nearest station (bearing from the bow, rad; distance m; name), the tow
     @Volatile var fuelBoatId = "starter"
+    // the dashboard: this boat's top speed (the dial's scale), the revs and their limit, the engine's temperature, the
+    // oil lamp; the ignition key's turn (-1 none, else seconds since it was turned) and which way
+    @Volatile var topKmh = 140f; @Volatile var rpm = 0f; @Volatile var rpmMax = 6000f; @Volatile var engineTemp = 20f; @Volatile var oilWarn = false
+    @Volatile var keyT = -1f; @Volatile var keyOn = true
     @Volatile var fuelFrac = 1f; @Volatile var fuelL = 0f; @Volatile var fuelCap = 0f; @Volatile var fuelName = "Benzina"
     @Volatile var fuelDry = false; @Volatile var fuelCough = false; @Volatile var fuelCans = 0; @Volatile var fuelCanL = 0
     @Volatile var fuelPourK = 0f; @Volatile var fuelOffer = ""; @Volatile var fuelNearBearing = 0f; @Volatile var fuelNearDist = 0f
