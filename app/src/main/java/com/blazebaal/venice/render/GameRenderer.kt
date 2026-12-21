@@ -1572,10 +1572,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- the boat's own lights, cast on the world (Shaders.boatRad / boatOnWater): the beam from the bow (the
     // workshop's spotlight bar, or the searchlight switch on the dash), the glow round the boat (nav lights and the
     // deck strip; the taxi's own lights), the underwater LEDs. Brighter in the dark, nothing by day
-    private val headP = FloatArray(4); private val headD = FloatArray(4); private val glowP = FloatArray(4); private val glowC = FloatArray(3)
+    private val headP = FloatArray(4); private val headD = FloatArray(4); private val blGlowP = FloatArray(4); private val blGlowC = FloatArray(3)
     private val subP = FloatArray(4); private val subC = FloatArray(4)
     private fun boatLights() {
-        headP[3] = 0f; glowP[3] = 0f; subP[3] = 0f
+        headP[3] = 0f; blGlowP[3] = 0f; subP[3] = 0f
         val dark = DayCycle.night * 0.9f + 0.1f * DayCycle.dusk
         if (dark <= 0.02f || exploded) return
         val bm = BoatGarage.activeModel(); val mods = BoatGarage.modsOf(bm.id)
@@ -1602,13 +1602,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             ownLook.ledSub?.let { c -> subP[0] = boat.x; subP[1] = boat.y; subP[2] = boat.heading; subP[3] = 1.15f * k; subC[0] = c[0]; subC[1] = c[1]; subC[2] = c[2]; subC[3] = len / 2f }
         }
         if (gr + gg + gb > 0f) {
-            glowP[0] = boat.x; glowP[1] = boat.y; glowP[2] = boat.z + 0.9f; glowP[3] = k
-            glowC[0] = gr; glowC[1] = gg; glowC[2] = gb
+            blGlowP[0] = boat.x; blGlowP[1] = boat.y; blGlowP[2] = boat.z + 0.9f; blGlowP[3] = k
+            blGlowC[0] = gr; blGlowC[1] = gg; blGlowC[2] = gb
         }
     }
     private fun setBoatLights(p: Program, k: Float) {
         p.vec4("uHeadP", headP[0], headP[1], headP[2], headP[3]); p.vec4("uHeadD", headD[0], headD[1], headD[2], headD[3])
-        p.vec4("uBoatG", glowP[0], glowP[1], glowP[2], glowP[3]); p.vec3("uBoatGC", glowC[0], glowC[1], glowC[2])
+        p.vec4("uBoatG", blGlowP[0], blGlowP[1], blGlowP[2], blGlowP[3]); p.vec3("uBoatGC", blGlowC[0], blGlowC[1], blGlowC[2])
         p.vec4("uSub", subP[0], subP[1], subP[2], subP[3]); p.vec4("uSubC", subC[0], subC[1], subC[2], subC[3])
     }
 
