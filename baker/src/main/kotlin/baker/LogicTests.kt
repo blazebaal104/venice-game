@@ -332,6 +332,180 @@ private fun Suite.define() {
         check(astern < 0f) { "astern the prop turns the other way" }
         "${(v0 * 3.6f).toInt()} -> ${(vMid * 3.6f).toInt()} km/h at 55 %, ${(vTop * 3.6f).toInt()} km/h blown out at 100 %"
     }
+    // ---------------------------------------------------------------- fuel (core/Fuel)
+    fun fuelSetup(): HashMap<String, String> {
+        loadCatalog()
+        val dir = File(assets, "fuel"); com.blazebaal.venice.core.Fuel.loadConfig { File(dir, it).readText() }
+        val saved = HashMap<String, String>()
+        val st = object : BoatGarage.Store { override fun get(key: String) = saved[key]; override fun put(key: String, value: String) { saved[key] = value } }
+        BoatGarage.load(st); com.blazebaal.venice.core.Fuel.load(st); com.blazebaal.venice.core.Fuel.reset()
+        return saved
+    }
+    class FWallet(var cts: Long) : BoatGarage.Wallet { override fun cents() = cts; override fun spend(cents: Long): Boolean { if (cents < 0 || cents > cts) return false; cts -= cents; return true } }
+    test("fuel: consumption follows the engine and the throttle; every boat's full tank gives a believable range (not minutes, not hours)") {
+        fuelSetup(); val F = com.blazebaal.venice.core.Fuel
+        val idle = F.lph("starter", 0f); val half = F.lph("starter", 0.5f); val full = F.lph("starter", 1f)
+        check(idle < full * 0.08f && half < full * 0.45f && half > idle) { "starter: idle $idle, half $half, full $full l/h" }
+        check(F.lph("albatro", 1f) > F.lph("topetta", 1f) * 10f) { "800 hp burns far more than 25 hp" }
+        val lines = ArrayList<String>()
+        for (m in com.blazebaal.venice.core.BoatModels.ALL) {
+            val wot = F.minutesAt(m.id, 1f); val mix = F.minutesAt(m.id, 0.65f)
+            check(wot in 6f..40f) { "${m.id}: a full tank lasts $wot min flat out" }
+            check(mix in 12f..90f) { "${m.id}: $mix min of ordinary driving" }
+            lines.add("${m.id} ${wot.toInt()}/${mix.toInt()} min")
+        }
+        check(F.kindOf("taxi") == com.blazebaal.venice.core.Fuel.Kind.DIESEL && F.kindOf("starter") == com.blazebaal.venice.core.Fuel.Kind.PETROL) { "fuel kinds" }
+        lines.joinToString(", ")
+    }
+    test("fuel: the workshop's tank and tuning feed the fuel system; old saves load with a full tank and no cans") {
+        val saved = fuelSetup(); val F = com.blazebaal.venice.core.Fuel
+        check(F.litres("starter") == F.capacity("starter") && F.canLitres() == 0) { "a save without fuel keys starts full and empty-handed" }
+        val m = com.blazebaal.venice.core.BoatModels.byId("selemar")!!
+        val cap0 = F.capacity(m.id)
+        val mods = BoatGarage.modsOf(m.id).copy(); mods.levels["tank"] = 2; BoatGarage.setMods(m.id, mods)
+        check(F.capacity(m.id) > cap0 + 50f) { "the bigger tank: ${F.capacity(m.id)} vs $cap0" }
+        F.setLitres(m.id, 40f); F.save()
+        check(saved["fuel_${m.id}"]?.toFloat() == 40f) { "fuel saved per boat" }
+        F.load(object : BoatGarage.Store { override fun get(key: String) = saved[key]; override fun put(key: String, value: String) { saved[key] = value } }); F.reset()
+        check(abs(F.litres(m.id) - 40f) < 0.01f) { "reloaded ${F.litres(m.id)}" }
+        // the workshop never refills it: a bigger tank keeps the litres you came in with
+        val mods2 = BoatGarage.modsOf(m.id).copy(); mods2.levels["tank"] = 1; BoatGarage.setMods(m.id, mods2)
+        check(abs(F.litres(m.id) - 40f) < 0.01f) { "the workshop changed the fuel" }
+        "tank $cap0 -> ${F.capacity(m.id)} l"
+    }
+    test("fuel: the pump - full, +10, the price, not enough money, the wrong fuel refused, a full tank refused") {
+        fuelSetup(); val F = com.blazebaal.venice.core.Fuel
+        check(F.stations.size >= 5) { "stations: ${F.stations.size}" }
+        check((1..4).all { k -> F.stations.any { it.kind == k } }) { "every kind of station placed" }
+        val st = F.stations.first()
+        F.setLitres("starter", 10f)
+        val w = FWallet(10_00L)
+        val r0 = F.buyFuel("starter", st, com.blazebaal.venice.core.Fuel.Kind.DIESEL, 10f, w)
+        check(r0 == com.blazebaal.venice.core.Fuel.Buy.WRONG_FUEL && w.cts == 10_00L) { "diesel into a petrol outboard: $r0" }
+        val r1 = F.buyFuel("starter", st, com.blazebaal.venice.core.Fuel.Kind.PETROL, 60f, w)
+        check(r1 == com.blazebaal.venice.core.Fuel.Buy.NO_MONEY && F.litres("starter") == 10f && w.cts == 10_00L) { "60 l for 10 euros: $r1" }
+        val r2 = F.buyFuel("starter", st, com.blazebaal.venice.core.Fuel.Kind.PETROL, 4f, w)
+        val p = F.price(st, com.blazebaal.venice.core.Fuel.Kind.PETROL, F.today())
+        check(r2 == com.blazebaal.venice.core.Fuel.Buy.OK && abs(F.litres("starter") - 14f) < 0.01f && w.cts == 10_00L - F.cents(4f * p)) { "4 l: $r2 ${w.cts}" }
+        val rich = FWallet(1000_00L)
+        check(F.buyFuel("starter", st, com.blazebaal.venice.core.Fuel.Kind.PETROL, 999f, rich) == com.blazebaal.venice.core.Fuel.Buy.OK && F.fraction("starter") == 1f) { "fill up" }
+        check(F.buyFuel("starter", st, com.blazebaal.venice.core.Fuel.Kind.PETROL, 5f, rich) == com.blazebaal.venice.core.Fuel.Buy.FULL) { "already full" }
+        // islands dearer, a small daily swing
+        val dear = F.stations.maxByOrNull { it.priceK }!!; val cheap = F.stations.minByOrNull { it.priceK }!!
+        val days = (0L until 30L).map { F.price(st, com.blazebaal.venice.core.Fuel.Kind.PETROL, 20000L + it) }
+        check(days.distinct().size > 5 && days.max() / days.min() < 1.1f) { "daily prices ${days.min()}..${days.max()}" }
+        "petrol €%.3f here, ${cheap.name} %.2f .. ${dear.name} %.2f".format(p, F.price(cheap, com.blazebaal.venice.core.Fuel.Kind.PETROL, 20000L), F.price(dear, com.blazebaal.venice.core.Fuel.Kind.PETROL, 20000L))
+    }
+    test("fuel: jerry cans - dearer than the pump, a stack and weight limit, a short pour, saved") {
+        val saved = fuelSetup(); val F = com.blazebaal.venice.core.Fuel
+        val st = F.stations.first(); val w = FWallet(5000_00L); val K = com.blazebaal.venice.core.Fuel.Kind.PETROL
+        check(F.canPrice(st, 0, K) > F.cents(5f * F.price(st, K, F.today()))) { "a can costs more than the pump" }
+        var n = 0; while (F.buyCan(st, 2, K, w) == com.blazebaal.venice.core.Fuel.Buy.OK) n++
+        check(n == F.canMax(2)) { "20 l cans: $n" }
+        while (F.buyCan(st, 1, K, w) == com.blazebaal.venice.core.Fuel.Buy.OK) {}
+        check(F.canLitres() <= F.canLitresMax.toInt()) { "carried ${F.canLitres()} l" }
+        check(saved["fuelCans"] != null) { "cans saved" }
+        F.setLitres("starter", 1f)
+        check(F.startPour("starter")) { "pour" }
+        check(F.updatePour("starter", 1f) == 0f && F.pouring()) { "not instant" }
+        val add = F.updatePour("starter", F.canPourS)
+        check(add == 20f && abs(F.litres("starter") - 21f) < 0.01f) { "poured $add" }
+        "cans ${F.cans.toList()}, 20 l poured in ${F.canPourS} s"
+    }
+    test("fuel: running dry - the engine coughs on the last drops, then dies; the boat drifts; no softlock with no money and no cans") {
+        fuelSetup(); val F = com.blazebaal.venice.core.Fuel
+        F.setLitres("starter", F.capacity("starter") * 0.05f)
+        var t = 0f; var coughed = false; var minP = 1f
+        while (!F.dry && t < 600f) { val p = F.tick("starter", 1f / 30f, 1f, true); if (F.sputtering) coughed = true; if (F.sputtering) minP = min(minP, p); t += 1f / 30f }
+        check(F.dry && coughed && minP < 0.5f) { "dry ${F.dry} coughed $coughed min power $minP after $t s" }
+        check(F.tick("starter", 0.1f, 1f, true) == 0f) { "a dry engine gives nothing" }
+        // the drift: thrust times 0
+        val b = Boat(-60000f, -60000f, 0f); b.surge = 8f
+        repeat(1800) { b.update(1f / 60f, 1f * F.power, 0f, world) }
+        check(b.surge < 3f) { "still pushing: ${b.surge}" }
+        // broke, no cans, mid lagoon: the tow is free and leaves a few litres
+        val broke = FWallet(0L)
+        val tow = F.towOffer("starter", 1950f, -1250f, broke)!!
+        check(tow.free && tow.giftLitres > 0f && F.takeTow("starter", tow, broke)) { "free tow" }
+        check(F.litres("starter") >= tow.giftLitres - 0.01f) { "courtesy litres" }
+        // with money it is paid
+        F.setLitres("starter", 0f)
+        val w = FWallet(1000_00L); val t2 = F.towOffer("starter", 1950f, -1250f, w)!!
+        check(!t2.free && t2.fee in 1L..F.cents(F.k("tow_max", 240f)) && F.takeTow("starter", t2, w) && w.cts == 1000_00L - t2.fee) { "paid tow ${t2.fee}" }
+        "dry after %.0f s from 5 %%, paid tow €%.2f to ${t2.station.name}".format(t, t2.fee / 100f)
+    }
+    test("fuel: a long session - the refuelling rhythm on every boat, the taxi job still pays") {
+        fuelSetup(); val F = com.blazebaal.venice.core.Fuel
+        // two hours of play in 1 s steps: a lagoon mix (cruising, flat-out runs, slow canals, stops)
+        fun session(id: String): Pair<Int, Float> {
+            F.setLitres(id, F.capacity(id)); var stops = 0; var t = 0f; var first = -1f
+            val rnd = java.util.Random(id.hashCode().toLong())
+            while (t < 7200f) {
+                val thr = when (((t / 45f).toInt() + rnd.nextInt(3)) % 6) { 0 -> 1f; 1, 2 -> 0.75f; 3 -> 0.35f; 4 -> 0.15f; else -> 0.6f }
+                F.tick(id, 1f, thr, true)
+                if (F.fraction(id) < F.warnHard) { if (first < 0f) first = t; stops++; F.setLitres(id, F.capacity(id)) }
+                t += 1f
+            }
+            return stops to first / 60f
+        }
+        val out = ArrayList<String>()
+        for (id in listOf("starter", "topetta", "keylargo", "albatro")) {
+            val (n, first) = session(id)
+            check(n in 2..12) { "$id: $n fill-ups in two hours" }
+            out.add("$id $n pieni/2h (primo dopo ${first.toInt()} min)")
+        }
+        // the taxi: a ride is ~2.5 min at mixed throttle; its fuel must stay a small share of the fare (40+ euros)
+        val st = F.stations.first()
+        val litres = F.lph("taxi", 0.7f) * F.burnScale * 150f / 3600f
+        val cost = litres * F.price(st, com.blazebaal.venice.core.Fuel.Kind.DIESEL, F.today())
+        check(cost < 40f * 0.2f) { "taxi fuel per ride €$cost" }
+        F.setLitres("taxi", 0f); F.taxiShiftStart()
+        check(F.fraction("taxi") >= 0.149f) { "the shift starts with the cooperative's minimum" }
+        out.add("taxi ~%.1f l (€%.2f) a ride".format(litres, cost))
+        out.joinToString(", ")
+    }
+    test("fuel stations: on open water by the quay, clear of the workshops and the ACTV stops, every one reachable at its berth") {
+        fuelSetup(); val F = com.blazebaal.venice.core.Fuel
+        for (s in F.stations) {
+            check(world.solid(s.berthX, s.berthYw) < 0.15f) { "${s.id}: the berth is on land" }
+            // the way out from the berth (away from the quay) is open
+            var wet = 0; for (d in 2..20 step 2) { if (world.solid(s.wx(s.pumpX, s.berthY - d), s.wy(s.pumpX, s.berthY - d)) < 0.2f) wet++ }
+            check(wet >= 9) { "${s.id}: no open water off the berth ($wet/10)" }
+            check(Workshop.SITES.all { hypot(it.x - s.x, it.y - s.y) > 60f }) { "${s.id}: on a workshop" }
+            // the berth isn't inside the station's own blocks
+            check(s.blocks().none { b -> val dx = s.berthX - b[0]; val dy = s.berthYw - b[1]; val c = cos(b[2]); val sn = sin(b[2]); abs(dx * c + dy * sn) < b[3] && abs(-dx * sn + dy * c) < b[4] + 0.9f }) { "${s.id}: the berth is inside the pontoon" }
+        }
+        F.stations.joinToString(", ") { "${it.id}(${it.kindName}${if (it.real) "" else ", fittizio"})" }
+    }
+    test("fuel stations: the pump's autopilot lays the boat alongside at every station from either side, opens the page, casts off clear") {
+        fuelSetup(); val F = com.blazebaal.venice.core.Fuel; val S = com.blazebaal.venice.core.Fuel.Stop
+        var worst = 0f
+        for (st in F.stations) for (side in listOf(1f, -1f)) {
+            S.reset()
+            // come in slowly from out on the water, heading along the quay one way or the other
+            val sx = st.wx(st.pumpX - side * 14f, st.berthY - 7f); val sy = st.wy(st.pumpX - side * 14f, st.berthY - 7f)
+            val hd = st.rot + (if (side > 0f) 0f else PI.toFloat())
+            S.watch(st.zoneX, st.zoneY, 1f, true)
+            check(S.offer === st) { "${st.id}: no pump offered in its zone" }
+            S.watch(st.zoneX, st.zoneY, 9f, true); check(S.offer == null) { "${st.id}: offered at speed" }
+            S.dock(st, sx, sy, hd, 2f)
+            var t = 0f
+            while (S.phase == com.blazebaal.venice.core.Fuel.Stop.Phase.DOCKING && t < 30f) {
+                S.update(1f / 30f); t += 1f / 30f
+                check(world.solid(S.pose[0], S.pose[1]) < 0.3f) { "${st.id}: the docking path crosses land" }
+            }
+            check(S.pageOpen()) { "${st.id}: never reached the pump" }
+            val miss = hypot(S.pose[0] - st.berthX, S.pose[1] - st.berthYw); worst = max(worst, miss)
+            check(miss < 0.3f) { "${st.id}: stopped $miss m from the berth" }
+            S.leave(); t = 0f
+            while (S.scripted() && t < 30f) { S.update(1f / 30f); t += 1f / 30f; check(world.solid(S.pose[0], S.pose[1]) < 0.3f) { "${st.id}: the cast-off crosses land" } }
+            check(!S.scripted() && S.pose[3] > 1f) { "${st.id}: never handed the helm back under way" }
+            // not offered again until you've left the zone
+            S.watch(st.zoneX, st.zoneY, 1f, true); check(S.offer == null) { "${st.id}: offered again at once" }
+        }
+        S.reset()
+        "${F.stations.size} stations x 2 sides, worst stop %.2f m".format(worst)
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }

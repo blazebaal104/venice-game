@@ -54,3 +54,11 @@ ws_mercato   -2344.43   300.07   140.0   11.6   9.6
 ws_darsena27   1242.10   459.20   281.0   11.6   9.6
 ws_squero   -989.94   -849.27   249.0   11.6   9.6
 ws_corse   -298.67   1354.77   142.0   11.6   9.6
+# fuel stations on the water (tools/blender/fuel/stations.py): halfLen halfWidth zone keeps moored boats/props off them
+fuel_vulcano -154.74 1233.23 142.50 7.5 4.5
+fuel_sanpietro 1670.11 154.98 157.50 7.5 4.5
+fuel_brussa -1609.64 1451.19 247.50 11.5 5.8
+fuel_bunker -2345.12 -231.62 330.00 11.5 5.8
+fuel_gasparini 696.60 1990.30 270.00 10.9 5.0
+fuel_fisola -2157.44 -871.51 247.50 11.5 5.8
+fuel_lido 2226.00 -1944.60 240.00 19.6 8.5

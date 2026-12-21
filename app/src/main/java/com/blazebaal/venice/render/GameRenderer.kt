@@ -537,6 +537,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         } catch (e: Exception) { android.util.Log.e("Venice", "west hero blocks/decks", e) }
         lmBlocks.addAll(Dealer.blocks())      // the boat dealer's hall at Sant'Elena: only its gate lets you in
         for (ws in Workshop.SITES) lmBlocks.addAll(ws.blocks())     // the workshops: only their doors let you in
+        if (Fuel.loaded) for (fs in Fuel.stations) lmBlocks.addAll(fs.blocks())      // the fuel stations' pontoons (their berths stay open)
         Obstacles.landmarkBridges = lmBlocks
         Exclusions.zones = zones
     }
@@ -1376,7 +1377,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Audio.paused = paused; Audio.menu = false
         Audio.master = Settings.volMaster; Audio.engineVol = Settings.volEngine; Audio.ambienceVol = Settings.volAmbience
         Audio.boatMute = wreckT >= 0f || respawnHold > 0f
-        Audio.engineOn = Controls.engineOn; Audio.throttle = Controls.throttle(); Audio.speed = abs(boat.surge)
+        Audio.engineOn = Controls.engineOn && !Fuel.dry && !(Fuel.sputtering && Fuel.power < 0.5f); Audio.throttle = Controls.throttle() * Fuel.power; Audio.speed = abs(boat.surge)
         Audio.trim = Controls.trim; Audio.airborne = boat.airborne
         Audio.revBlip = boat.slam
         // rising off a wave the prop comes up (load drops), slamming down it bites hard again
@@ -1885,6 +1886,113 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glEnable(GL_DEPTH_TEST)
     }
 
+    // ---- fuel (core/Fuel): the burn on the boat you drive, the stations' pumps (a short autopilot to the berth, the page
+    // over the live city, a cast-off), the jerry cans, the tow when dry; the HUD's numbers
+    private val fuelWallet = object : BoatGarage.Wallet { override fun cents() = Jobs.cents; override fun spend(cents: Long) = Jobs.spend(cents) }
+    private var lastStopPhase = Fuel.Stop.Phase.OUTSIDE
+    private var fuelWarn = 0; private var fuelAlarmT = 0f; private var fuelCoughT = 0f; private var fuelHudT = 0f
+    private var towT = -1f; private var towTo: Fuel.Station? = null
+    private var fuelCamOn = false; private val fuelCam = FloatArray(3)
+    private fun fuelId() = if (taxiMode) Fuel.TAXI else BoatGarage.active
+    /** returns the share of the throttle the engine can deliver */
+    private fun fuelTick(dt: Float, sdt: Float, thr: Float, helm: Boolean): Float {
+        if (!Fuel.loaded || SelfTest.on || Bench.active) { GameState.fuelOffer = ""; return 1f }
+        val id = fuelId(); GameState.fuelBoatId = id
+        val stop = Fuel.Stop
+        if (stop.phase == Fuel.Stop.Phase.OUTSIDE) {
+            val can = Controls.screen == Screen.NONE && wreckT < 0f && respawnHold <= 0f && !exploded && !Dealer.scripted() && !Workshop.scripted() &&
+                shift?.auto == null && towT < 0f && (GameState.taxiPhase == 0 || GameState.taxiPhase == 1 || GameState.taxiPhase == 4 || GameState.taxiPhase == 7)
+            stop.watch(boat.x, boat.y, boat.surge, can)
+            if (Controls.fuelDock) stop.offer?.let { st ->
+                stop.dock(st, boat.x, boat.y, boat.heading, boat.surge); Controls.lever = 0f
+                Audio.event(Audio.EV_DEPART, 0.5f)
+            }
+        } else stop.update(dt)
+        Controls.fuelDock = false
+        if (Controls.fuelLeave) { Controls.fuelLeave = false; stop.leave(); Audio.event(Audio.EV_DEPART, 0.6f) }
+        if (stop.scripted()) {
+            boat.x = stop.pose[0]; boat.y = stop.pose[1]; boat.heading = stop.pose[2]
+            boat.surge = stop.pose[3]; boat.sway = 0f; boat.yawRate = 0f
+        }
+        if (lastStopPhase != Fuel.Stop.Phase.OUTSIDE && stop.phase == Fuel.Stop.Phase.OUTSIDE) {
+            // cast off: the helm is yours again, under way and clear of the pontoon
+            boat.surge = stop.pose[3]; boat.resetWakeContact(); camYawOff = 0f; Audio.menu = false
+            Fuel.save()
+        }
+        lastStopPhase = stop.phase
+        if (stop.pageOpen()) { if (Controls.screen != Screen.FUEL) { Controls.screen = Screen.FUEL; Audio.event(Audio.EV_DOCK, 0.5f) } }
+        else if (Controls.screen == Screen.FUEL) Controls.screen = Screen.NONE
+        GameState.fuelOffer = stop.offer?.name ?: ""
+
+        // the burn
+        val burning = helm && Controls.engineOn && !stop.scripted() && !Dealer.scripted() && !Workshop.scripted() && wreckT < 0f && sdt > 0f
+        val pow = if (stop.scripted() || Dealer.scripted() || Workshop.scripted()) 1f else Fuel.tick(id, sdt, thr, burning, BoatGarage.modsVersion)
+        Audio.engineOn = Controls.engineOn && !Fuel.dry && !(Fuel.sputtering && pow < 0.5f)
+        if (Fuel.sputtering) { fuelCoughT -= dt; if (fuelCoughT <= 0f) { fuelCoughT = 0.9f + Math.random().toFloat() * 1.3f; Audio.event(Audio.EV_COUGH, 0.8f) } }
+        // the warnings: once at a quarter, then the alarm at a tenth (every 12 s while it lasts), then dry
+        val f = Fuel.fraction(id)
+        val stage = when { Fuel.dry -> 3; f < Fuel.warnHard -> 2; f < Fuel.warnSoft -> 1; else -> 0 }
+        if (stage > fuelWarn && burning) {
+            val near = Fuel.nearest(boat.x, boat.y)
+            when (stage) {
+                1 -> Events.post("CARBURANTE IN RISERVA", Events.WARN, near?.let { "Distributore più vicino: ${it.name}" } ?: "", cooldownMs = 0)
+                2 -> { Events.post("CARBURANTE QUASI FINITO", Events.WARN, near?.let { "${it.name} · ${it.where}" } ?: "", cooldownMs = 0); Audio.event(Audio.EV_FUEL_ALARM, 1f); fuelAlarmT = 12f }
+                3 -> Events.post("SERBATOIO VUOTO", Events.WARN, if (Fuel.canToUse(id) >= 0) "Usa una tanica" else "Chiama il soccorso", cooldownMs = 0)
+            }
+        }
+        if (stage < fuelWarn) fuelWarn = stage else if (burning || stage == 3) fuelWarn = stage
+        if (stage == 2) { fuelAlarmT -= dt; if (fuelAlarmT <= 0f) { fuelAlarmT = 12f; Audio.event(Audio.EV_FUEL_ALARM, 0.7f) } }
+        // the cans
+        if (Controls.fuelPour) {
+            Controls.fuelPour = false
+            if (stop.scripted() || towT >= 0f) {}
+            else if (Fuel.pouring()) {}
+            else if (Fuel.canToUse(id) < 0) Events.post(if (Fuel.canLitres() == 0) "NESSUNA TANICA" else "SERBATOIO PIENO", Events.INFO, "", cooldownMs = 0)
+            else { Fuel.startPour(id); Controls.lever = 0f; Events.post("RIFORNIMENTO CON LA TANICA…", Events.INFO, "", cooldownMs = 0) }
+        }
+        if (Fuel.pouring() && abs(boat.surge) > 2.5f) { Fuel.cancelPour(); Events.post("TANICA: FERMATI PRIMA", Events.WARN, "", cooldownMs = 0) }
+        val added = Fuel.updatePour(id, dt)
+        if (added > 0f) { Events.post("+%.0f L DALLA TANICA".format(added), Events.GOOD, "", cooldownMs = 0); Audio.ui() }
+        // the tow: a fade, the boat at the nearest station's pump, the page open
+        val offer = if (Fuel.dry) Fuel.towOffer(id, boat.x, boat.y, fuelWallet) else null
+        GameState.fuelTowFee = offer?.fee ?: 0L; GameState.fuelTowFree = offer?.free ?: false
+        if (Controls.fuelTow) {
+            Controls.fuelTow = false
+            if (offer != null && towT < 0f && !stop.scripted() && Fuel.takeTow(id, offer, fuelWallet)) {
+                towT = 0f; towTo = offer.station; Controls.lever = 0f
+                Events.post("ARRIVA IL SOCCORSO", Events.INFO, if (offer.free) "Rimorchio gratuito" + (if (offer.giftLitres > 0f) " e %.0f L offerti".format(offer.giftLitres) else "") else "€ %d,%02d".format(offer.fee / 100, offer.fee % 100), cooldownMs = 0)
+            }
+        }
+        var black = 0f
+        if (towT >= 0f) {
+            towT += dt
+            black = when { towT < 0.9f -> towT / 0.9f; towT < 1.8f -> 1f; else -> (1f - (towT - 1.8f) / 0.8f).coerceAtLeast(0f) }
+            if (towT >= 1.2f && towTo != null) {
+                val st = towTo!!; towTo = null
+                stop.towedTo(st)
+                boat.x = st.berthX; boat.y = st.berthYw; boat.heading = st.rot; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f; boat.resetWakeContact()
+                camX = boat.x - cos(boat.heading) * 9f; camY = boat.y - sin(boat.heading) * 9f
+            }
+            if (towT > 2.6f) towT = -1f
+        }
+        GameState.fuelBlack = black
+        // the HUD's numbers (a few times a second is plenty)
+        fuelHudT -= dt
+        if (fuelHudT <= 0f) {
+            fuelHudT = 0.1f
+            GameState.fuelFrac = f; GameState.fuelL = Fuel.litres(id); GameState.fuelCap = Fuel.capacity(id); GameState.fuelName = Fuel.kindOf(id).label
+            GameState.fuelDry = Fuel.dry; GameState.fuelCough = Fuel.sputtering; GameState.fuelCans = Fuel.cans.sum(); GameState.fuelCanL = Fuel.canLitres()
+            Fuel.nearest(boat.x, boat.y)?.let { n ->
+                GameState.fuelNearName = n.name; GameState.fuelNearDist = hypot(n.berthX - boat.x, n.berthYw - boat.y)
+                var b = atan2(n.berthYw - boat.y, n.berthX - boat.x) - boat.heading
+                while (b > PI.toFloat()) b -= 2 * PI.toFloat(); while (b < -PI.toFloat()) b += 2 * PI.toFloat()
+                GameState.fuelNearBearing = -b
+            }
+        }
+        GameState.fuelPourK = Fuel.pourProgress()
+        return pow
+    }
+
     // ---- the boat workshops (core/Workshop, render/WorkshopScene, ui/WorkshopPage) and their doors on the map
     private var wsScene: WorkshopScene? = null
     private val wsOrange = floatArrayOf(1.0f, 0.55f, 0.08f)
@@ -2252,7 +2360,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 firstCall = null
                 val point = pending.get()
                 passengers.clear()
-                sh.start(shiftX, shiftY, npcHour, point)
+                sh.start(shiftX, shiftY, npcHour, point); if (Fuel.loaded) Fuel.taxiShiftStart()
                 if (sh.on) {
                     taxiWpFor = null
                     if (Controls.cameraMode == 2) Controls.cameraMode = 0
@@ -2580,7 +2688,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // no driving while wrecked, nor blind while the screen is black at the start
         val noHelm = wrecked || respawnHold > 0f
         if (SelfTest.on) SelfTest.frame(dt, boat, world) else Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
-        val thr = if (noHelm) 0f else Controls.throttle() * damage.power(); val st = if (noHelm) 0f else Controls.steer()
+        var thr = if (noHelm) 0f else Controls.throttle() * damage.power(); val st = if (noHelm) 0f else Controls.steer()
+        // the fuel: what the engine can give (coughing on the last drops, nothing when dry), the stations, the cans, the tow
+        thr *= fuelTick(dt, if (paused) 0f else sdt, thr, !noHelm)
         if (!paused) {
             boat.trim = Controls.trim
             run {
@@ -2591,7 +2701,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 // the hydraulic ram: 14 cm in about 9 s
                 val want = if (hasJ) Controls.jackPct / 100f else 0f
                 boat.jack += (want - boat.jack).coerceIn(-dt / 9f, dt / 9f)
-                boat.engineRunning = Controls.engineOn
+                boat.engineRunning = Controls.engineOn && !Fuel.dry
                 GameState.propVent = if (hasJ) boat.ventilation else 0f
                 Controls.hasLights = !taxiMode && WorkshopCatalog.loaded && (amods.level("nav_lights") > 0 || amods.level("spot_bar") > 0 ||
                     amods.level("ambient") > 0 || amods.inGroup("led_sub") != null)
@@ -2602,7 +2712,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.marsh = world.marsh(boat.x, boat.y)
             boat.taxiHull = taxiMode
             Bench.sec(17)
-            if (!wrecked && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted()) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
+            if (!wrecked && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted()) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
             else { boat.time += sdt; boat.resetWakeContact() }
             // the engine wears with the hours at high revs, faster on a tuned engine (the workshop's "revisione motore")
             if (!wrecked && !Workshop.scripted() && !taxiMode && abs(thr) > 0.6f && Controls.engineOn) wearEngine(sdt * abs(thr))
@@ -2841,6 +2951,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             view = Mat4.lookAt(camX, camY, camZ, boat.x, boat.y + 0.001f, 1.4f, 0f, 0f, 1f, sceneView)
             camFov = 42f
         } else dealerCamOn = false
+        if (Fuel.Stop.scripted()) Fuel.Stop.station?.let { st ->
+            // at the pump: a camera out on the water off the berth's quarter, a little high, watching the boat come
+            // alongside and lie there (the card is on the right: the boat sits left of centre)
+            val ex = st.wx(st.pumpX - 7.5f * Fuel.Stop.bow, st.berthY - 9.5f); val ey = st.wy(st.pumpX - 7.5f * Fuel.Stop.bow, st.berthY - 9.5f)
+            val kq = 1f - exp(-dt * 2.4f)
+            if (!fuelCamOn) { fuelCamOn = true; fuelCam[0] = camX; fuelCam[1] = camY; fuelCam[2] = camZ }
+            fuelCam[0] += (ex - fuelCam[0]) * kq; fuelCam[1] += (ey - fuelCam[1]) * kq; fuelCam[2] += (4.0f - fuelCam[2]) * kq
+            camX = fuelCam[0]; camY = fuelCam[1]; camZ = fuelCam[2]
+            val ax = boat.x + st.wx(2.2f * Fuel.Stop.bow, 0f) - st.x; val ay = boat.y + st.wy(2.2f * Fuel.Stop.bow, 0f) - st.y
+            view = Mat4.lookAt(camX, camY, camZ, ax, ay + 0.001f, 1.3f, 0f, 0f, 1f, sceneView)
+            camFov = 50f
+        } else if (fuelCamOn) {
+            fuelCamOn = false
+            // hand the chase camera a start from where the station camera was, so it swings back round smoothly
+            camX = fuelCam[0]; camY = fuelCam[1]
+        }
         if (!Dealer.inside()) wsShiftOn = false
         if (Workshop.scripted() && Workshop.inside()) Workshop.current?.let { st ->
             // in the hall: its own camera (render/WorkshopScene: the arrival, the lift, the menu's shots), in the hall's
@@ -3073,7 +3199,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
         glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 0.80f / lowK()) * (1f + flash * 1.6f + blastFlash * 0.9f) * nightExposure)
-        compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(max(max(GameState.black, blackIn), Dealer.black()), Workshop.black()))
+        compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(max(max(max(GameState.black, blackIn), Dealer.black()), Workshop.black()), GameState.fuelBlack))
         // sharpen more when the internal resolution is lower
         // (8-bit at night: less - it sharpens the steps between the few dark levels into speckle)
         compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - min(1f, scale * GameState.surfaceK)) * 1.5f) * (if (sc.isHdr) 1f else 1f - 0.7f * DayCycle.night))

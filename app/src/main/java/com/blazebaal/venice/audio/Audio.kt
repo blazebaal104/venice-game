@@ -69,6 +69,9 @@ object Audio {
     const val EV_EXPLODE = 25f; const val EV_GLASS = 26f; const val EV_CRASH = 27f
     /** a button: 1 = tap, 2 = back (lower) - plays even over the menus and pause */
     const val EV_UI = 11f
+    /** fuel: 1 s of the pump running (the motor's whine, the fuel gurgling into the tank), sent once a second while
+     *  it fills; the low-fuel alarm (a double beep); the engine coughing on the last drops */
+    const val EV_PUMP = 28f; const val EV_FUEL_ALARM = 29f; const val EV_COUGH = 30f
 
     /** the soft "plop" of a menu button */
     fun ui(back: Boolean = false) = event(EV_UI, if (back) 2f else 1f)
@@ -206,6 +209,55 @@ object Audio {
         }
         var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
         Clip(SR, ShortArray(n) { (pcm[it] / mx * 26000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { glassClip = it }
+    }
+
+    /** the fuel pump: a motor's whine with its ripple and a gurgle of liquid (low noise with a slow wobble), 1.05 s so
+     *  the next second's clip overlaps it a little */
+    private var pumpClip: Clip? = null
+    private fun pump(): Clip = pumpClip ?: run {
+        val r = java.util.Random(41); val n = (SR * 1.05f).toInt(); val pcm = FloatArray(n)
+        var a = 0f; var b = 0f; var ph = 0f
+        for (i in 0 until n) {
+            val t = i / SR.toFloat(); val w = r.nextFloat() * 2f - 1f
+            a += (w - a) * 0.08f; b += (a - b) * 0.08f
+            ph += 2 * PI.toFloat() * (118f + 3f * sin(t * 31f)) / SR
+            val motor = (sin(ph) * 0.35f + sin(ph * 2f) * 0.18f + sin(ph * 3f) * 0.07f) * (0.85f + 0.15f * sin(t * 2 * PI.toFloat() * 24f))
+            val gurgle = b * 3.2f * (0.6f + 0.4f * sin(t * 2 * PI.toFloat() * (5f + 2f * sin(t * 3f))))
+            val env = min(1f, t / 0.03f) * min(1f, (1.05f - t) / 0.05f)
+            pcm[i] = (motor + gurgle) * env
+        }
+        var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
+        Clip(SR, ShortArray(n) { (pcm[it] / mx * 22000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { pumpClip = it }
+    }
+    /** the low-fuel alarm: two short square-ish beeps, like a dashboard's */
+    private var alarmClip: Clip? = null
+    private fun alarm(): Clip = alarmClip ?: run {
+        val n = (SR * 0.42f).toInt()
+        val pcm = ShortArray(n) { i ->
+            val t = i / SR.toFloat()
+            val on = (t < 0.13f) || (t > 0.2f && t < 0.33f)
+            val tt = if (t < 0.17f) t else t - 0.2f
+            val env = if (!on) 0f else min(1f, tt / 0.004f) * min(1f, (0.13f - tt) / 0.01f).coerceAtLeast(0f)
+            val v = (sin(2 * PI.toFloat() * 1760f * t) + 0.3f * sin(2 * PI.toFloat() * 5280f * t)) * env * 0.7f
+            (v * 26000f).toInt().coerceIn(-32767, 32767).toShort()
+        }
+        Clip(SR, pcm, IntArray(0)).also { alarmClip = it }
+    }
+    /** the engine coughing: a few irregular low pops and a sputter of noise */
+    private var coughClip: Clip? = null
+    private fun cough(): Clip = coughClip ?: run {
+        val r = java.util.Random(9); val n = (SR * 0.6f).toInt(); val pcm = FloatArray(n)
+        var a = 0f
+        val pops = floatArrayOf(0f, 0.09f, 0.15f, 0.31f, 0.38f)
+        for (i in 0 until n) {
+            val t = i / SR.toFloat(); val w = r.nextFloat() * 2f - 1f
+            a += (w - a) * 0.15f
+            var v = 0f
+            for (p0 in pops) { val d = t - p0; if (d >= 0f && d < 0.08f) v += (sin(2 * PI.toFloat() * 55f * d) * 0.8f + a * 1.6f) * exp(-d * 45f) }
+            pcm[i] = v
+        }
+        var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
+        Clip(SR, ShortArray(n) { (pcm[it] / mx * 26000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { coughClip = it }
     }
 
     /** a swallow's twitter: a run of quick high chirps, each a fast up-sweep with a trill, irregular gaps */
@@ -463,6 +515,9 @@ object Audio {
             }
             EV_CRASH -> { val pg = pan(e[2], e[3]); play(crash(), 1.0f, 1f, floatArrayOf(pg[0], pg[1], 1f), lp = 9000f, send = 0.6f) }
             EV_GLASS -> { val pg = pan(e[2], e[3]); play(glass(), 0.7f, rr(0.95f, 1.05f), floatArrayOf(pg[0], pg[1], 1f), lp = 16000f, send = 0.35f) }
+            EV_PUMP -> play(pump(), 0.45f * max(0.3f, s), 1f, CENTRE, lp = 12000f, send = 0.15f)
+            EV_FUEL_ALARM -> play(alarm(), 0.5f * max(0.3f, s), 1f, CENTRE, lp = 16000f, send = 0.05f)
+            EV_COUGH -> play(cough(), 0.7f * max(0.3f, s), rr(0.9f, 1.1f), CENTRE, lp = 6000f, send = 0.2f)
             EV_THUNDER -> thunder()
         }
     }

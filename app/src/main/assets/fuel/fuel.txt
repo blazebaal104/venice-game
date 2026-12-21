@@ -1,0 +1,48 @@
+# Fuel: every number of the fuel system (core/Fuel.kt). key = value, # comments.
+
+# ---- consumption: real litres an hour per horsepower at full throttle (makers' curves: petrol four-stroke outboards
+# ~0.33 l/hp-h flat out, marine diesels ~0.21), the idle share of that, the throttle curve
+petrol_lph_per_hp = 0.33
+diesel_lph_per_hp = 0.21
+idle_frac = 0.05
+curve_exp = 1.7
+# the game's lagoon is crossed in minutes, not hours: the burn runs this many times faster than real time.
+# 10 -> the starter (115 hp, 70 l) lasts ~11 min flat out, ~25 min of ordinary driving
+burn_scale = 10
+
+# ---- warnings (share of the tank) and the cough on the last drops
+warn_soft = 0.25
+warn_hard = 0.10
+sputter_below = 0.03
+
+# ---- prices, euros a litre at a station with price factor 1 (Venice boat pumps, December 2026: petrol 2.1-2.4,
+# diesel 1.9-2.5); each station has its factor (islands dearer) and a daily swing of +-4 %
+price_petrol = 2.12
+price_diesel = 1.95
+price_daily_var = 0.04
+
+# ---- jerry cans (5, 10, 20 l, prefilled at the station shop): dearer than the pump (x this, plus the can itself)
+can_price_k = 1.35
+can_max_5 = 6
+can_max_10 = 4
+can_max_20 = 2
+can_litres_max = 60
+can_pour_s = 3.2
+
+# ---- engine oil at the shop: takes this many points off the engine's wear
+oil_price = 19
+oil_wear = 6
+
+# ---- the tow when you run dry: base + per km to the nearest station, at most tow_max; broke = free, and a few
+# courtesy litres if you couldn't even pay for 5 l
+tow_base = 55
+tow_per_km = 30
+tow_max = 240
+tow_gift_litres = 6
+
+# ---- the water taxi: the cooperative's boat (240 hp diesel, 320 l), burns this share of a private boat (it is run
+# economically, and the fares must still pay: ~10 % of a ride's fare goes into fuel); a shift never starts below 15 %
+taxi_hp = 240
+taxi_tank = 320
+taxi_burn_k = 0.28
+taxi_min_frac = 0.15

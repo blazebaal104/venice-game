@@ -5,7 +5,7 @@ import android.content.Context
 import kotlin.math.*
 
 /** Which full-screen page is showing over the game (NONE = playing). */
-enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER, WORKSHOP }
+enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER, WORKSHOP, FUEL }
 
 object Controls {
     // touch: throttle lever (stays where you leave it, like a real one: -1 full reverse .. 0 neutral .. 1 full ahead)
@@ -22,6 +22,8 @@ object Controls {
     @Volatile var hasJack = false
     /** the boat's lights (nav lights, spot bar, LEDs, deck lights): one switch on the HUD, shown when any are fitted */
     @Volatile var lightsOn = false
+    // fuel (core/Fuel): the HUD's requests, done by the renderer on its thread
+    @Volatile var fuelDock = false; @Volatile var fuelTow = false; @Volatile var fuelPour = false; @Volatile var fuelLeave = false
     @Volatile var hasLights = false
     /** the same for the physics: -1 .. +1 */
     val trim get() = trimPct / 50f - 1f
@@ -78,7 +80,7 @@ object Controls {
     /** the world stands still under a page; not under the workshop's or the dealer's menu (you are in the hall, in the city: its water, its
      *  traffic and its time go on)
      */
-    val paused get() = screen != Screen.NONE && screen != Screen.WORKSHOP && screen != Screen.DEALER
+    val paused get() = screen != Screen.NONE && screen != Screen.WORKSHOP && screen != Screen.DEALER && screen != Screen.FUEL
 
     fun steer(): Float {
         if (com.blazebaal.venice.Bench.drive && screen == Screen.NONE) return com.blazebaal.venice.Bench.steer
@@ -104,6 +106,13 @@ object Controls {
 object GameState {
     /** the power lift: how much the prop is ventilating (0 biting .. 1 out of the water), for the HUD */
     @Volatile var propVent = 0f
+    // fuel for the HUD: the tank (0..1, litres, capacity), the fuel's name, dry / coughing, the cans, the pour, the
+    // station on offer (its name, "" = none), the nearest station (bearing from the bow, rad; distance m; name), the tow
+    @Volatile var fuelBoatId = "starter"
+    @Volatile var fuelFrac = 1f; @Volatile var fuelL = 0f; @Volatile var fuelCap = 0f; @Volatile var fuelName = "Benzina"
+    @Volatile var fuelDry = false; @Volatile var fuelCough = false; @Volatile var fuelCans = 0; @Volatile var fuelCanL = 0
+    @Volatile var fuelPourK = 0f; @Volatile var fuelOffer = ""; @Volatile var fuelNearBearing = 0f; @Volatile var fuelNearDist = 0f
+    @Volatile var fuelNearName = ""; @Volatile var fuelTowFee = 0L; @Volatile var fuelTowFree = false; @Volatile var fuelBlack = 0f
     /** the character studio could not start on this phone (shown on the PERSONAGGIO page) */
     @Volatile var studioError = ""
     /** the other players' names on the screen this frame (x, y as 0..1 of the view), drawn by the HUD */
