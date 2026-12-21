@@ -102,6 +102,26 @@ vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
     float h = exp(-max(wpos.z - 1.6, 0.0) * fade) * smoothstep(-0.1, 0.9, wpos.z);
     return alb * vec3(1.0, 0.62, 0.30) * (uLamp * h * (0.18 + 0.82 * pool * pool));
 }
+
+// the boat's own lights (the workshop's spotlights, nav lights and deck strip; the taxi's searchlight): a real cone
+// of light from the bow and a small coloured glow round the boat - on walls, posts, boats and the water. Off by day
+// (power 0), two dot products a pixel when on
+uniform highp vec4 uHeadP; uniform mediump vec4 uHeadD;    // the beam: where (world), power ; which way, cos of its half cone
+uniform highp vec4 uBoatG; uniform mediump vec3 uBoatGC;   // the glow: where, power ; its colour
+vec3 boatRad(highp vec3 wpos, vec3 n) {
+    vec3 c = vec3(0.0);
+    if (uHeadP.w > 0.0) {
+        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+        float cs = dot(-L, uHeadD.xyz);
+        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
+        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * max(dot(n, L), 0.0) * 40.0 / (d2 + 6.0));
+    }
+    if (uBoatG.w > 0.0) {
+        highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+        c += uBoatGC * (uBoatG.w * max(dot(n, L) * 0.75 + 0.25, 0.0) * 5.0 / (d2 + 2.5));
+    }
+    return c;
+}
 float fogF(vec3 wpos) {
     float d = length(wpos - uCam);
     float f = 1.0 - exp(-pow(max(d * uFogDens, 1e-6), 1.4));
@@ -154,6 +174,26 @@ vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
     float pool = 0.5 + 0.5 * sin(q.x + 1.7 * sin(q.y * 0.53)) * sin(q.y + 1.3 * sin(q.x * 0.47));
     float h = exp(-max(wpos.z - 1.6, 0.0) * fade) * smoothstep(-0.1, 0.9, wpos.z);
     return alb * vec3(1.0, 0.62, 0.30) * (uLamp * h * (0.18 + 0.82 * pool * pool));
+}
+
+// the boat's own lights (the workshop's spotlights, nav lights and deck strip; the taxi's searchlight): a real cone
+// of light from the bow and a small coloured glow round the boat - on walls, posts, boats and the water. Off by day
+// (power 0), two dot products a pixel when on
+uniform highp vec4 uHeadP; uniform mediump vec4 uHeadD;    // the beam: where (world), power ; which way, cos of its half cone
+uniform highp vec4 uBoatG; uniform mediump vec3 uBoatGC;   // the glow: where, power ; its colour
+vec3 boatRad(highp vec3 wpos, vec3 n) {
+    vec3 c = vec3(0.0);
+    if (uHeadP.w > 0.0) {
+        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+        float cs = dot(-L, uHeadD.xyz);
+        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
+        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * max(dot(n, L), 0.0) * 40.0 / (d2 + 6.0));
+    }
+    if (uBoatG.w > 0.0) {
+        highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+        c += uBoatGC * (uBoatG.w * max(dot(n, L) * 0.75 + 0.25, 0.0) * 5.0 / (d2 + 2.5));
+    }
+    return c;
 }
 float fogLowF(highp vec3 wpos) {
     highp float d = length(wpos - uCam);
@@ -403,7 +443,7 @@ void main() {
         }
         }
     }
-    o = vec4(fogLow(lightLow(alb, n, ao) + lampGlow(alb, vW, 0.32) + emit * uEmisK, vW), 1.0);
+    o = vec4(fogLow(lightLow(alb, n, ao) + lampGlow(alb, vW, 0.32) + alb * boatRad(vW, n) * uEmisK + emit * uEmisK, vW), 1.0);
 }
 """
     val GENERIC_LOW_FS = """#version 300 es
@@ -473,7 +513,7 @@ void main() {
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet);
     // the glass of the street lamps (core/CityMesher) shines after dark
     bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
-    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : vec3(0.0);
+    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) + alb * boatRad(vW, n) * uEmisK : vec3(0.0);
     if (m > -0.99 && m < -0.01) glow += A.yzw * 1.4;        // a boat's own lights (render/BoatLook: nav lights, LEDs)
     // bulb glass only: approach/arch lighting stays readable through rain fog at distance
     // (scoped: exact bulb encoding, night uLamp only; global fog unchanged, 45% fogged at full fog)
@@ -525,7 +565,7 @@ void main() {
     if (uMarshPass < 0.5 && c > 1.5 && c < 3.5 && vW.x < -1400.0)
         alb = mix(alb, vec3(dot(alb, vec3(0.333))) * vec3(0.42, 0.62, 0.34), 0.80);   // west lawns: deep olive, not pale neon
     if (uMarshPass < 0.5 && c < 1.5) alb *= mix(0.55, 1.0, smoothstep(0.55, 0.8, cov));      // damp at the quay edge
-    o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18)) * 2.4 : vec3(0.0)), vW), 1.0);
+    o = vec4(fogLow(lightLow(alb, vec3(0.0, 0.0, 1.0), 0.95) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + alb * boatRad(vW, vec3(0.0, 0.0, 1.0)) * uEmisK + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18)) * 2.4 : vec3(0.0)), vW), 1.0);
 }
 """
     const val SKY_LOW_FS = """#version 300 es
@@ -720,7 +760,7 @@ void main() {
     float ao = mix(0.7, 1.0, smoothstep(0.0, 1.6, vW.z));
     // the glass of the street lamps (core/CityMesher) shines after dark
     bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
-    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) : vec3(0.0);
+    vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) + alb * boatRad(vW, n) : vec3(0.0);
     if (m > -0.99 && m < -0.01) glow += A.yzw * 1.4;        // a boat's own lights (render/BoatLook: nav lights, LEDs)
     vec3 bulbGlow = (m < 0.0 && bulb) ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogF(vW)) : vec3(0.0);
     o = vec4(fog(light(alb, n, vW, rough, ao, f0) + glow, vW) + bulbGlow, 1.0);
@@ -1190,7 +1230,7 @@ void main() {
         }
     }
     n = perturb(n, t, b, tn, 0.9);
-    o = vec4(fog(light(alb, n, vW, rough, ao, f0) + lampGlow(alb, vW, 0.32), vW), 1.0);
+    o = vec4(fog(light(alb, n, vW, rough, ao, f0) + lampGlow(alb, vW, 0.32) + alb * boatRad(vW, n), vW), 1.0);
 }
 """
 
@@ -1293,7 +1333,7 @@ void main() {
         }
     }
     vec3 n = perturb(vec3(0, 0, 1), vec3(1, 0, 0), vec3(0, 1, 0), tn, 0.9);
-    o = vec4(fog(light(alb, n, vW, rough, 0.95, 0.04) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18)) * 2.4 : vec3(0.0)), vW), 1.0);
+    o = vec4(fog(light(alb, n, vW, rough, 0.95, 0.04) + (uMarshPass < 0.5 ? lampGlow(alb, vW, 0.32) + alb * boatRad(vW, n) + vec3(1.0, 0.59, 0.24) * uLamp * mk.b * (alb + vec3(0.18)) * 2.4 : vec3(0.0)), vW), 1.0);
 }
 """
 
@@ -1386,6 +1426,42 @@ uniform sampler2D uWaterN;                       // tileable ripple slopes (rg),
 uniform vec4 uBoat; uniform vec2 uHull;          // x, y, heading, speed ; half length, half beam
 out vec4 o;
 vec2 ripple(vec2 uv) { return texture(uWaterN, uv).rg * 2.0 - 1.0; }
+
+// the boat's lights on the water: the beam's pool and its glints on the ripples, the glow, and the underwater LEDs -
+// coloured light under the surface round the hull, broken into moving caustics (two drifting layers of the ripple map)
+uniform highp vec4 uSub; uniform mediump vec4 uSubC;      // boat x, y, heading, power ; colour, half length
+vec3 boatOnWater(highp vec3 wpos, vec3 n, vec3 v) {
+    vec3 c = vec3(0.0);
+    if (uHeadP.w > 0.0) {
+        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+        float cs = dot(-L, uHeadD.xyz);
+        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
+        vec3 hh = normalize(L + v);
+        float sp = pow(max(dot(n, hh), 0.0), 90.0) * 6.0 + pow(max(dot(n, hh), 0.0), 14.0) * 0.12;
+        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * 40.0 / (d2 + 6.0)) * (0.05 * max(dot(n, L), 0.0) + sp);
+    }
+    if (uBoatG.w > 0.0) {
+        highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+        vec3 hh = normalize(L + v);
+        c += uBoatGC * (uBoatG.w * 5.0 / (d2 + 2.5)) * (0.05 + pow(max(dot(n, hh), 0.0), 40.0) * 2.0);
+    }
+    if (uSub.w > 0.0) {
+        highp vec2 d = wpos.xy - uSub.xy; float ch = cos(uSub.z), sh = sin(uSub.z);
+        highp vec2 l = vec2(d.x * ch + d.y * sh, -d.x * sh + d.y * ch);
+        float hl = uSubC.w; vec2 q = max(abs(l) - vec2(hl * 0.8, hl * 0.26), 0.0);
+        float out_ = length(q);
+        float glow = exp(-out_ * 0.75) * (1.0 - smoothstep(hl * 0.15, hl * 0.6, out_));
+        if (glow > 0.003) {
+            highp vec2 p = wpos.xy;
+            vec2 a = texture(uWaterN, p * 0.31 + vec2(uTime * 0.045, uTime * 0.028)).rg - 0.5;
+            vec2 b = texture(uWaterN, p * 0.47 - vec2(uTime * 0.036, -uTime * 0.052)).rg - 0.5;
+            float k1 = clamp(1.0 - abs(a.x + b.y) * 4.0, 0.0, 1.0); float k2 = clamp(1.0 - abs(a.y - b.x) * 4.0, 0.0, 1.0);
+            float cau = k1 * k1 * k1 * k1 + 0.6 * k2 * k2 * k2 * k2;
+            c += uSubC.rgb * (uSub.w * glow * (0.30 + 1.6 * cau));
+        }
+    }
+    return c;
+}
 in highp vec3 vMirrorClip;
 void main() {
     highp vec2 mirrorUV = 0.5 + 0.5 * vMirrorClip.xy / max(vMirrorClip.z,0.001);
@@ -1460,6 +1536,7 @@ void main() {
     float air = max(smoothstep(0.025,0.68,vField.w),0.39*smoothstep(0.009,0.18,vField.w));
     float foam = breaking*(0.064+0.34*lace) + air*(0.22+0.32*lace);
     col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*(0.72+0.12*air), foam);
+    col += boatOnWater(vW, n, v) * (1.0 - 0.6 * foam);
     o = vec4(fog(col, vW), 1.0);
 }
 """
@@ -2188,6 +2265,42 @@ in mediump float vWakeCrown;
 uniform mediump sampler2D uWaterN; uniform float uWaveAmp;
 uniform mediump sampler2D uRefl; uniform highp vec2 uScreen; uniform float uReflOn;
 out vec4 o;
+
+// the boat's lights on the water: the beam's pool and its glints on the ripples, the glow, and the underwater LEDs -
+// coloured light under the surface round the hull, broken into moving caustics (two drifting layers of the ripple map)
+uniform highp vec4 uSub; uniform mediump vec4 uSubC;      // boat x, y, heading, power ; colour, half length
+vec3 boatOnWater(highp vec3 wpos, vec3 n, vec3 v) {
+    vec3 c = vec3(0.0);
+    if (uHeadP.w > 0.0) {
+        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+        float cs = dot(-L, uHeadD.xyz);
+        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
+        vec3 hh = normalize(L + v);
+        float sp = pow(max(dot(n, hh), 0.0), 90.0) * 6.0 + pow(max(dot(n, hh), 0.0), 14.0) * 0.12;
+        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * 40.0 / (d2 + 6.0)) * (0.05 * max(dot(n, L), 0.0) + sp);
+    }
+    if (uBoatG.w > 0.0) {
+        highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+        vec3 hh = normalize(L + v);
+        c += uBoatGC * (uBoatG.w * 5.0 / (d2 + 2.5)) * (0.05 + pow(max(dot(n, hh), 0.0), 40.0) * 2.0);
+    }
+    if (uSub.w > 0.0) {
+        highp vec2 d = wpos.xy - uSub.xy; float ch = cos(uSub.z), sh = sin(uSub.z);
+        highp vec2 l = vec2(d.x * ch + d.y * sh, -d.x * sh + d.y * ch);
+        float hl = uSubC.w; vec2 q = max(abs(l) - vec2(hl * 0.8, hl * 0.26), 0.0);
+        float out_ = length(q);
+        float glow = exp(-out_ * 0.75) * (1.0 - smoothstep(hl * 0.15, hl * 0.6, out_));
+        if (glow > 0.003) {
+            highp vec2 p = wpos.xy;
+            vec2 a = texture(uWaterN, p * 0.31 + vec2(uTime * 0.045, uTime * 0.028)).rg - 0.5;
+            vec2 b = texture(uWaterN, p * 0.47 - vec2(uTime * 0.036, -uTime * 0.052)).rg - 0.5;
+            float k1 = clamp(1.0 - abs(a.x + b.y) * 4.0, 0.0, 1.0); float k2 = clamp(1.0 - abs(a.y - b.x) * 4.0, 0.0, 1.0);
+            float cau = k1 * k1 * k1 * k1 + 0.6 * k2 * k2 * k2 * k2;
+            c += uSubC.rgb * (uSub.w * glow * (0.30 + 1.6 * cau));
+        }
+    }
+    return c;
+}
 in highp vec3 vMirrorClip;
 void main() {
     highp vec2 mirrorUV = 0.5 + 0.5 * vMirrorClip.xy / max(vMirrorClip.z,0.001);
@@ -2236,6 +2349,7 @@ void main() {
     float air = max(smoothstep(0.025,0.68,vField.w),0.39*smoothstep(0.009,0.18,vField.w));
     float foam = breaking*(0.064+0.34*lace) + air*(0.22+0.32*lace);
     col = mix(col,light*(0.72+0.12*air),foam);
+    col += boatOnWater(vW, n, v) * uEmisK * (1.0 - 0.6 * foam);
     o = vec4(fogLow(col, vW), 1.0);
 }
 """

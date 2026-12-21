@@ -86,15 +86,16 @@ object DayCycle {
         }
         key(zenith, floatArrayOf(0.16f, 0.30f, 0.62f), floatArrayOf(0.11f, 0.18f, 0.42f), floatArrayOf(0.035f, 0.055f, 0.15f), floatArrayOf(0.004f, 0.007f, 0.02f))
         key(horizon, floatArrayOf(0.62f, 0.68f, 0.76f), floatArrayOf(0.92f, 0.62f, 0.44f), floatArrayOf(0.20f, 0.17f, 0.27f), floatArrayOf(0.022f, 0.028f, 0.045f))
-        key(skyAmb, floatArrayOf(0.34f, 0.42f, 0.56f), floatArrayOf(0.30f, 0.30f, 0.40f), floatArrayOf(0.09f, 0.10f, 0.17f), floatArrayOf(0.014f, 0.019f, 0.036f))
-        key(groundAmb, floatArrayOf(0.20f, 0.18f, 0.15f), floatArrayOf(0.20f, 0.15f, 0.11f), floatArrayOf(0.05f, 0.05f, 0.07f), floatArrayOf(0.009f, 0.010f, 0.016f))
+        key(skyAmb, floatArrayOf(0.34f, 0.42f, 0.56f), floatArrayOf(0.30f, 0.30f, 0.40f), floatArrayOf(0.09f, 0.10f, 0.17f), floatArrayOf(0.0065f, 0.009f, 0.019f))
+        key(groundAmb, floatArrayOf(0.20f, 0.18f, 0.15f), floatArrayOf(0.20f, 0.15f, 0.11f), floatArrayOf(0.05f, 0.05f, 0.07f), floatArrayOf(0.004f, 0.0045f, 0.008f))
         // moonlight lifts the night a little
-        val ml = moonI * 3f
+        // (Dec 2026: the nights were too bright for a boat's own lights to matter - darker sky, less moon, less eye adaptation)
+        val ml = moonI * 1.6f
         for (i in 0..2) { skyAmb[i] += ml * floatArrayOf(0.12f, 0.15f, 0.22f)[i]; horizon[i] += ml * floatArrayOf(0.05f, 0.06f, 0.09f)[i]; zenith[i] += ml * floatArrayOf(0.03f, 0.04f, 0.07f)[i] }
         night = 1f - ss(-10f, 2f, e)
         dusk = ss(-9f, -1f, e) * (1f - ss(2f, 14f, e))
         stars = 1f - ss(-13f, -5f, e)
-        exposure = 1f + 1.1f * night
+        exposure = 1f + 0.5f * night
         // windows: lit as the light goes. Most in the evening (people home, dinner), fewer after 23 as people go to bed,
         // a handful still up at 1-2, almost none at 4 (night workers, insomniacs), then the early risers from ~5:30.
         // The share falls smoothly, so windows go out one by one through the night (each has its own bedtime)

@@ -103,7 +103,8 @@ object Jobs {
     fun engineLevel() = level[0]
     fun hullLevel() = level[2]
     /** fares are multiplied by this */
-    fun payMultiplier() = 1f + 0.03f * totalLevels()
+    /** what a ride pays: the fares doubled (Dec 2026: the real ones made the taxi a slow way to earn a boat), +3 % an upgrade */
+    fun payMultiplier() = 2f * (1f + 0.03f * totalLevels())
     fun averageStars() = if (rides == 0) 0f else starSum.toFloat() / rides
 
     // ---- money
