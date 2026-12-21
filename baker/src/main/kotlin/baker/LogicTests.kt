@@ -48,6 +48,53 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    test("visibility: houses and docks outside owner square stay visible during fast turns and at borders") {
+        val fr=CityFrustum()
+        val b=CityBounds(0f,0f,-2f,256f,256f,2f)
+        // Pontile from OSM crosses its owner boundary; a tall house/roof reaches past the old 100m cap.
+        b.include(290f,20f,3f); b.include(315f,30f,12f); b.include(275f,25f,115f)
+        check(b.v[3]==315f && b.v[5]==115f) { "union ignored geometry outside tile" }
+        var tested=0
+        for (k in 0..140) {
+            val yaw=k*0.08f
+            val ex=310f+cos(yaw)*30f; val ey=25f+sin(yaw)*30f; val ez=10f
+            val view=Mat4.lookAt(ex,ey,ez,304f,25f,4f,0f,0f,1f)
+            for (aspect in listOf(0.65f,1.0f,2.4f)) {
+                val vp=Mat4.mul(Mat4.perspective(0.8f,aspect,0.3f,900f),view)
+                fr.set(vp,CityFrustum.padding(0.25f,0.01f))
+                for(x in floatArrayOf(290f,304f,315f)) for(y in floatArrayOf(20f,25f,30f)) for(z in floatArrayOf(3f,8f,12f)) {
+                    val cx=vp[0]*x+vp[4]*y+vp[8]*z+vp[12]
+                    val cy=vp[1]*x+vp[5]*y+vp[9]*z+vp[13]
+                    val cw=vp[3]*x+vp[7]*y+vp[11]*z+vp[15]
+                    val cz=vp[2]*x+vp[6]*y+vp[10]*z+vp[14]
+                    if(cw>0 && abs(cx)<=cw && abs(cy)<=cw && abs(cz)<=cw) {
+                        check(fr.box(b,0f,0f)) { "visible dock/house culled at pose $k aspect $aspect" }
+                        tested++
+                    }
+                }
+            }
+        }
+        check(tested>1000) { "too few visible samples: $tested" }
+        val vp=Mat4.mul(Mat4.perspective(0.65f,1f,0.3f,900f),Mat4.lookAt(310f,25f,10f,400f,25f,10f,0f,0f,1f))
+        fr.set(vp)
+        check(!fr.box(0f,0f,-2f,256f,256f,100f)) { "old owner box would not reproduce failure" }
+        check(fr.box(b,0f,0f)) { "new real bounds still incorrectly reject overhang" }
+        check(!fr.box(-100f,-100f,0f,-90f,-90f,10f)) { "offscreen box not rejected" }
+        check(b.distance2(310f,25f)==0f) { "distance must use full geometry bounds" }
+        "$tested visible point/pose/aspect combinations; old owner box false negative reproduced"
+    }
+    test("frame distribution retains true hitches, including intervals over 100ms") {
+        val f=FrameDistribution()
+        repeat(998) { f.add(10.0) }
+        f.add(45.0); f.add(350.0)
+        check(f.count==1000L && f.over33==2L && f.over50==1L) { "lost spikes" }
+        check(f.maxMs==350.0 && f.percentile(0.999)>=45.0) { "clipped the tail" }
+        check(f.below60Count==2L && f.below60Ms==395.0 && f.aboveTwiceMedian()==2L) { "incorrect time below budget" }
+        check(f.fps()<100.0 && f.percentile(0.95)<=10.25) { "bad FPS or p95" }
+        f.reset(); check(f.count==0L && f.maxMs==0.0 && f.over33==0L) { "phase reset leaked" }
+        "1000 frames; 45ms and 350ms spikes retained"
+    }
+
     test("boat models: shop order by price, every boat sold at a real quay on open water, the starter keeps 140 km/h") {
         val bm = com.blazebaal.venice.core.BoatModels
         val prices = bm.FOR_SALE.map { it.price }

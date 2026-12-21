@@ -609,6 +609,31 @@ class HudView(ctx: Context) : View(ctx) {
             MapLayer.prefetch(lastMapX-halfM,lastMapY-halfM,lastMapX+halfM,lastMapY+halfM,pxPerM,pin=true,done=tileReady)
         }
         MapLayer.draw(ink, GameState.x, GameState.y, pxPerM, rot, halfM)
+        // Explicit ADB diagnostic; never allocates/draws these marks in a normal session.
+        com.blazebaal.venice.Bench.cullSnapshot?.takeIf { com.blazebaal.venice.Bench.cullDebug }?.let { d ->
+            fun pt(x:Float,y:Float)=MapLayer.toScreen(x,y,GameState.x,GameState.y,pxPerM,rot)
+            val paint=ink.stroke
+            paint.strokeWidth=1.5f*s
+            var i=5
+            while(i+4<d.size) {
+                val a=pt(d[i],d[i+1]); val b=pt(d[i+2],d[i+1])
+                val cc=pt(d[i+2],d[i+3]); val e=pt(d[i],d[i+3])
+                paint.color=when(d[i+4].toInt()) { 2->0xff4fe9a3.toInt(); 1->0xffffcc55.toInt(); else->0xffe56969.toInt() }
+                c.drawLine(a.x,a.y,b.x,b.y,paint); c.drawLine(b.x,b.y,cc.x,cc.y,paint)
+                c.drawLine(cc.x,cc.y,e.x,e.y,paint); c.drawLine(e.x,e.y,a.x,a.y,paint)
+                i+=5
+            }
+            val o=pt(d[0],d[1])
+            for(j in 3..4) {
+                paint.color=if(j==3) 0xffffffff.toInt() else 0xff4ddcff.toInt()
+                for(sign in -1..1 step 2) {
+                    val a=d[2]+sign*d[j]
+                    val t=pt(d[0]+cos(a)*halfM*2,d[1]+sin(a)*halfM*2)
+                    c.drawLine(o.x,o.y,t.x,t.y,paint)
+                }
+            }
+        }
+
         // the boat workshops: an orange wrench badge at the door (only those in view)
         for (st in com.blazebaal.venice.core.Workshop.SITES) {
             val q = MapLayer.toScreen(st.beaconX, st.beaconY, GameState.x, GameState.y, pxPerM, rot)
