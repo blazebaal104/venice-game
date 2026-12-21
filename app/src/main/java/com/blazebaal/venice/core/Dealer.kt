@@ -299,6 +299,8 @@ object BoatGarage {
         return true
     }
     /** tests */
+    /** the game's self-test: drive this boat now (owned for the run) */
+    fun testUse(id: String) { owned.add(id); if (active != id) { active = id; version++ } }
     fun clear() { owned.clear(); owned.add("starter"); active = "starter"; mods.clear(); version++; save() }
 
     // ---- what the workshops fitted, boat by boat (core/WorkshopCatalog.BoatMods): one saved line each
@@ -315,4 +317,11 @@ object BoatGarage {
     @Volatile var asyncSave = false
     fun saveWear() { val st = store ?: return; val k = "mods_$active"; val v = modsOf().encode()
         if (!asyncSave) st.put(k, v) else Thread { synchronized(st) { st.put(k, v) } }.apply { isDaemon = true }.start() }
+
+    // ---- each boat's engine hours (the hour meter on its dashboard), kept between games
+    private val hoursOf = HashMap<String, Float>()
+    fun hours(id: String): Float = hoursOf.getOrPut(id) { store?.get("hours_$id")?.toFloatOrNull() ?: (if (id == "starter") 412.3f else 0f) }
+    fun addHours(id: String, h: Float) { hoursOf[id] = hours(id) + h }
+    fun saveHours() { val st = store ?: return; val copy = HashMap(hoursOf)
+        Thread { synchronized(st) { for ((k, v) in copy) st.put("hours_$k", "%.3f".format(java.util.Locale.US, v)) } }.apply { isDaemon = true }.start() }
 }

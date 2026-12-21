@@ -25,6 +25,8 @@ object Controls {
     // fuel (core/Fuel): the HUD's requests, done by the renderer on its thread
     /** the ignition key was turned on the dash (the renderer plays the hand and starts or stops the engine) */
     @Volatile var keyRequest = false
+    /** a tap on the dash in the helm view (0..1 of the screen; NaN none): the renderer finds the switch under it */
+    @Volatile var dashTapX = Float.NaN; @Volatile var dashTapY = Float.NaN
     @Volatile var fuelDock = false; @Volatile var fuelTow = false; @Volatile var fuelPour = false; @Volatile var fuelLeave = false
     @Volatile var hasLights = false
     /** the same for the physics: -1 .. +1 */

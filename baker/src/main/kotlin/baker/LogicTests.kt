@@ -530,6 +530,103 @@ private fun Suite.define() {
         check(all.mapNotNull { H.forBoat(it, 0f)!!.panel?.style }.toSet().size >= 8) { "the dashboards should differ" }
         out.joinToString(", ")
     }
+    test("dashboards: every boat has its own, real-size dials, nothing overlaps, the wheel never hides the main gauges") {
+        val D = com.blazebaal.venice.core.Dashes; val H = com.blazebaal.venice.core.Helms
+        val out = ArrayList<String>(); val looks = HashSet<String>()
+        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi") {
+            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
+            val d = D.forHelm(id, h) ?: error("$id has no dashboard")
+            val p = D.problems(d); check(p.isEmpty()) { p.joinToString("; ") }
+            looks.add("${d.look.face}/${d.look.bezel}/${d.look.plate}/${d.gauges.size}/${d.screens.size}")
+            // the speed and the revs (or the screen that shows them) must be in view past the wheel's rim and spokes
+            val w = when (id) { "starter" -> D.STARTER_WHEEL; "taxi" -> null; else -> h.wheel }
+            if (w != null) for (g in d.gauges.filter { it.g == Dashes.G.SPEED || it.g == Dashes.G.RPM }) {
+                val v = D.behindWheel(d.eye, d.face.at(g.x, g.y), w, h.up, h.toward)
+                check(v == 0) { "$id: the wheel's ${if (v == 1) "rim" else "spoke"} hides the ${g.g}" }
+            }
+            // the face looks back at the driver (readable), and isn't edge-on
+            val toEye = D.norm(floatArrayOf(d.eye[0] - d.face.c[0], d.eye[1] - d.face.c[1], d.eye[2] - d.face.c[2]))
+            val cosA = toEye[0] * d.face.n[0] + toEye[1] * d.face.n[1] + toEye[2] * d.face.n[2]
+            check(cosA > 0.6f) { "$id: the dials are seen at %.0f deg".format(Math.toDegrees(kotlin.math.acos(cosA).toDouble())) }
+            check(d.gauges.any { it.g == Dashes.G.FUEL } || d.screens.any { it.kind == Dashes.Scr.MFD || it.kind == Dashes.Scr.DIGITAL || it.kind == Dashes.Scr.RACE }) { "$id: no fuel reading" }
+            out.add("$id ${d.gauges.size}+${d.screens.size}")
+        }
+        check(looks.size >= 11) { "the dashboards should all differ: ${looks.size} looks" }
+        out.joinToString(", ")
+    }
+    test("instruments: key ON sweeps the needles and lights every lamp, START runs, reserve amber then red, the key OFF lets them fall") {
+        val I = com.blazebaal.venice.core.Instruments(); val i = I.input
+                fun run(s: Float) { var t = 0f; while (t < s) { I.update(1f / 60f); t += 1f / 60f } }
+        i.fuel = 0.6f; i.engineC = 20f; i.rpm = 0f; i.kmh = 0f
+        run(0.5f); check(I.phase == com.blazebaal.venice.core.Instruments.Phase.OFF && I.pos[Instruments.N.RPM.ordinal] < 0.01f) { "powered with the key off" }
+        i.key = 0.6f
+        val peak = FloatArray(3); var allLit = false
+        repeat(60) { I.update(1f / 60f); peak[0] = kotlin.math.max(peak[0], I.pos[Instruments.N.RPM.ordinal]); peak[1] = kotlin.math.max(peak[1], I.pos[Instruments.N.SPEED.ordinal]); peak[2] = kotlin.math.max(peak[2], I.pos[Instruments.N.FUEL.ordinal])
+            if (Dashes.L.values().all { I.lamp[it.ordinal] > 0.5f }) allLit = true }
+        check(peak.all { it > 0.9f }) { "no sweep: rpm %.2f speed %.2f fuel %.2f".format(peak[0], peak[1], peak[2]) }
+        check(allLit) { "the bulb check doesn't light every lamp" }
+        run(0.9f)
+        check(I.phase == com.blazebaal.venice.core.Instruments.Phase.ON && I.backlight > 0.99f) { "not on after the check" }
+        check(kotlin.math.abs(I.pos[Instruments.N.RPM.ordinal]) < 0.03f && I.pos[Instruments.N.FUEL.ordinal] in 0.5f..0.7f) { "the needles don't come back: rpm %.2f fuel %.2f".format(I.pos[Instruments.N.RPM.ordinal], I.pos[Instruments.N.FUEL.ordinal]) }
+        check(I.lamp[Dashes.L.OIL.ordinal] > 0f && I.lamp[Dashes.L.BATT.ordinal] > 0f && I.lamp[Dashes.L.RUN.ordinal] == 0f) { "oil and charge lamps should be on until the engine runs" }
+        i.cranking = true; run(0.3f); check(I.volts < 11.5f) { "the battery doesn't dip while cranking" }
+        i.cranking = false; i.running = true; i.rpm = 850f; i.engineC = 60f; run(1.5f)
+        check(I.lamp[Dashes.L.OIL.ordinal] == 0f && I.lamp[Dashes.L.BATT.ordinal] == 0f && I.lamp[Dashes.L.RUN.ordinal] > 0f && I.volts > 13.5f) { "running: lamps wrong" }
+        check(I.pos[Instruments.N.RPM.ordinal] in 0.08f..0.16f) { "idle needle at %.2f".format(I.pos[Instruments.N.RPM.ordinal]) }
+        // high revs: a flutter, never past its stop
+        i.rpm = 6800f; var lo = 9f; var hi = -9f; run(1f); repeat(120) { I.update(1f / 60f); lo = kotlin.math.min(lo, I.pos[Instruments.N.RPM.ordinal]); hi = kotlin.math.max(hi, I.pos[Instruments.N.RPM.ordinal]) }
+        check(hi - lo in 0.005f..0.08f && hi <= 1.04f) { "flutter %.3f .. %.3f".format(lo, hi) }
+        i.rpm = 850f
+        // the fuel: amber in reserve, red and blinking near dry
+        i.fuel = 0.2f; run(0.6f); check(I.lamp[Dashes.L.FUEL.ordinal] > 0f && !I.lampRed[Dashes.L.FUEL.ordinal]) { "reserve not amber" }
+        i.fuel = 0.05f; var on = 0; var offF = 0; repeat(120) { I.update(1f / 60f); if (I.lamp[Dashes.L.FUEL.ordinal] > 0f) on++ else offF++ }
+        check(on > 20 && offF > 20 && I.lampRed[Dashes.L.FUEL.ordinal]) { "near dry: not blinking red ($on on, $offF off)" }
+        // shallow water beeps
+        i.depth = 0.7f; I.beeps = 0; run(3.5f); check(I.beeps >= 2) { "no depth alarm" }
+        i.depth = 5f
+        // OFF: the engine stops, the needles fall, the lights go out
+        i.running = false; i.rpm = 0f; i.key = 0f; run(2f)
+        check(I.phase == com.blazebaal.venice.core.Instruments.Phase.OFF && I.backlight < 0.01f && I.pos[Instruments.N.FUEL.ordinal] < 0.1f && Dashes.L.values().all { I.lamp[it.ordinal] == 0f }) { "not off" }
+        "ok"
+    }
+    test("ignition: the power first, the gauge check, then START cranks; the sounds and the hand on one timeline") {
+        val H = com.blazebaal.venice.core.Helms
+        val out = ArrayList<String>()
+        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id }) {
+            val st = (if (id == "starter") H.STARTER else H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!!).start
+            if (st.kind == Helms.Kind.CORD) continue
+            val p = st.powerAt(true); val crank = st.crankAt(true)[0]
+            check(crank >= p + com.blazebaal.venice.core.Instruments.CHECK_S - 0.05f) { "$id: cranks %.2f s before the gauge check ends".format(p + com.blazebaal.venice.core.Instruments.CHECK_S - crank) }
+            check(H.power(st, p - 0.05f, true, false) < 0.25f && H.power(st, p + 0.2f, true, false) > 0.25f) { "$id: the power doesn't come on at %.2f".format(p) }
+            check(st.fireAt(true) > crank && st.fireAt(true) < st.duration(true)) { "$id: fires outside its crank" }
+            if (st.kind == Helms.Kind.KEY) check(H.keyAngle(st, (p + crank) / 2, true, false) in 0.55f..0.65f && H.keyAngle(st, crank + 0.1f, true, false) > 1.1f) { "$id: the key isn't held at ON, then START" }
+            out.add("$id ${st.kind} %.1f s".format(st.fireAt(true)))
+        }
+        out.joinToString(", ")
+    }
+    test("HUD: nothing sits on a phone's camera hole or notch (S26, Galaxy A15 - A18), in both landscape rotations") {
+        val out = ArrayList<String>()
+        // the cutouts as Android reports them in landscape (px): S26 punch hole, A15/A16 teardrop notch; both sides
+        val phones = mapOf(
+            "S26" to Triple(2340f, 1080f, listOf(floatArrayOf(0f, 497f, 92f, 583f))),
+            "A15" to Triple(2340f, 1080f, listOf(floatArrayOf(0f, 452f, 84f, 628f))),
+            "A16" to Triple(2340f, 1080f, listOf(floatArrayOf(0f, 462f, 78f, 618f))),
+            "A15 720p" to Triple(1600f, 720f, listOf(floatArrayOf(0f, 296f, 58f, 424f))))
+        for ((name, ph) in phones) for (side in listOf("left", "right")) for (hud in listOf(1f, 1.25f)) {
+            val (w, hh, c0) = ph
+            val cuts = c0.map { if (side == "left") it else floatArrayOf(w - it[2], it[1], w - it[0], it[3]) }
+            val s = (if (w > 2000f) 2.8f else 2f) * hud
+            val lay = com.blazebaal.venice.core.HudSafe.Layout(w, hh, s, cuts)
+            val pillRight = w - 14 * s - 150 * s
+            val boxes = lay.boxes(pillRight, 118 * s)
+            for ((n, b) in boxes) for (c in cuts) check(!com.blazebaal.venice.core.HudSafe.overlaps(b, c)) { "$name $side x$hud: the $n is on the camera" }
+            val list = boxes.entries.toList()
+            for (a in list.indices) for (b in a + 1 until list.size) check(!com.blazebaal.venice.core.HudSafe.overlaps(list[a].value, list[b].value)) { "$name $side x$hud: ${list[a].key} overlaps ${list[b].key}" }
+            for ((n, b) in boxes) check(b[0] >= 0f && b[2] <= w && b[1] >= 0f && b[3] <= hh) { "$name $side x$hud: the $n is off the screen" }
+            out.add("$name/$side/x$hud dx ${lay.rightDx.toInt()} ${lay.leftDx.toInt()}")
+        }
+        out.joinToString(", ")
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }
@@ -2170,7 +2267,10 @@ private fun Suite.define() {
 fun main(args: Array<String>) {
     val s = Suite(File(args[0])); s.define()
     var bad = 0; val t0 = System.currentTimeMillis()
+    // an optional second argument runs only the tests whose name contains it
+    val only = args.getOrNull(1)
     for ((name, body) in s.tests) {
+        if (only != null && !name.contains(only)) continue
         val t = System.currentTimeMillis()
         try { val r = body(); println("ok    %-62s %s (%d ms)".format(name, r, System.currentTimeMillis() - t)) }
         catch (e: Throwable) { bad++; println("FAIL  $name\n      ${if (e is Failed) e.message else e.stackTraceToString().lines().take(6).joinToString("\n      ")}") }

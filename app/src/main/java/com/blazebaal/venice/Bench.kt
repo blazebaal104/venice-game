@@ -78,6 +78,7 @@ object Bench {
     fun init(ctx: Context, i: Intent?) {
         SelfTest.on = i?.getBooleanExtra("bench_selftest", false) ?: false
         SelfTest.background = i?.getBooleanExtra("bench_background", false) ?: false
+        SelfTest.shots = i?.getStringExtra("bench_shots") ?: ""
         if (i == null || !SelfTest.on && !i.hasExtra("bench_perf") && !i.hasExtra("bench_mode") && !i.hasExtra("bench_start")) return
         active = true
         savedDamage = Settings.damage

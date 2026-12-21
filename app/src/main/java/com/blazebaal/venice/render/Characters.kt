@@ -2671,7 +2671,7 @@ void main() {
     if (uWorld > 0.5) {
         // out on the water: the sun, the sky's light from above, the water's bounce from below (world space)
         L1 = normalize(uSunDir); C1 = uSunCol; L2 = vec3(0.0, 0.0, 1.0); C2 = uSkyAmb * 0.35; L3 = vec3(0.0, 0.0, -1.0); C3 = uSkyAmb * 0.12;
-        amb = uSkyAmb * mix(0.35, 0.8, n.z * 0.5 + 0.5);
+        amb = uSkyAmb * mix(0.35, 0.8, n.z * 0.5 + 0.5) * (skin ? 1.25 : 1.0);
     }
     float w = skin ? 0.35 : (hair ? 0.25 : 0.1);
     vec3 dif = vec3(0.0), spec = vec3(0.0);
@@ -2680,7 +2680,9 @@ void main() {
         float nl = dot(n, Ls[i]);
         float wr = max((nl + w) / (1.0 + w), 0.0);
         vec3 d = Cs[i] * wr;
-        if (skin) d += Cs[i] * vec3(0.55, 0.16, 0.1) * max(wr - max(nl, 0.0), 0.0);   // light scattered under the skin
+        // light scattered under the skin; out on the water a lot weaker: with the low sun behind them the hands at the
+        // helm went a flat dark red (all scatter, no light)
+        if (skin) d += Cs[i] * vec3(0.55, 0.16, 0.1) * max(wr - max(nl, 0.0), 0.0) * (uWorld > 0.5 ? 0.3 : 1.0);
         dif += d;
         float sp = ggx(n, v, Ls[i], rough);
         if (hair) { vec3 hv = normalize(v + Ls[i]); sp = 0.5 * pow(1.0 - abs(dot(n, hv)), 6.0) * max(nl, 0.0) + sp * 0.5; }
