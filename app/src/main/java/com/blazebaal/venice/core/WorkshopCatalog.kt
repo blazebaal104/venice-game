@@ -107,13 +107,9 @@ object WorkshopCatalog {
     fun setupsFor(m: BoatModels.Model): List<Pair<Engine, Int>> {
         val out = ArrayList<Pair<Engine, Int>>()
         for (e in engines) {
-            if (e.inboard && !isWood(m)) continue
             for (n in listOf(1, 2)) {
                 if (n == 2 && (!canTwin(m) || e.inboard)) continue
-                val total = e.hp * n
-                // the hull's rating with a 15 % allowance, and at least a fifth of it (an engine too small can't push it)
-                if (total > m.maxHp * 1.15f + 0.5f) continue
-                if (total < m.maxHp * 0.2f) continue
+                // Single outboards are unrestricted in the game; retain physical fit for twin installations.
                 out.add(e to n)
             }
         }
@@ -121,6 +117,7 @@ object WorkshopCatalog {
     }
     fun optionFits(o: Option, m: BoatModels.Model, mods: BoatMods): Boolean {
         val eng = engineOf(m, mods)
+        if (o.group == "prop") return true // interchangeable gameplay propeller adapters
         for (n in o.needs) when {
             n == "all" -> {}
             n == "outboard" -> if (eng.first.inboard) return false
@@ -135,6 +132,19 @@ object WorkshopCatalog {
     fun engineOf(m: BoatModels.Model, mods: BoatMods): Pair<Engine, Int> =
         (if (mods.engine == "stock") null else engine(mods.engine))?.let { it to mods.engineCount } ?: (stockEngine(m) to max(1, m.engines))
 
+    /** Gameplay conversion targets, not real-world modification instructions. */
+    fun unlockHp(e: Engine): Int = when {
+        e.inboard -> (e.hp * 1.15f).roundToInt()
+        e.hp == 20 -> 30
+        e.hp == 25 -> 40
+        e.hp == 40 -> 60
+        else -> (e.hp * 1.15f).roundToInt()
+    }
+    fun unlockPrice(e: Engine, n: Int) = max(250, (e.hp * 18 * n))
+    /** Preserve original physical dimensions when unlocked; the new power is calibration, not displacement. */
+    fun powerFamily(e: Engine) = when { e.inboard -> "diesel"; e.hp <= 40 -> "compact"; e.hp >= 200 -> "large"; else -> "mid" }
+    fun effectiveHp(e: Engine, mods: BoatMods) = if (mods.unlocked) unlockHp(e) else e.hp
+
     // ---------------------------------------------------------------- the numbers
     class Stats(val topKmh: Float, val t50: Float, val handling: Float, val hullHp: Float, val weightKg: Float, val fuelLh: Float,
                 val rangeKm: Float, val reliability: Float, val noiseDb: Float, val hp: Int, val tankL: Float)
@@ -146,7 +156,7 @@ object WorkshopCatalog {
     }
     fun stats(m: BoatModels.Model, mods: BoatMods): Stats {
         val (e, n) = engineOf(m, mods)
-        val hp = e.hp * n
+        val hp = effectiveHp(e, mods) * n
         // the engine's weight against the formula BoatModels counts for the hull's own power
         // loadedKg counts BoatModels' own engine weight for this power: swap it for the real engines
         val extra = e.kg * n - BoatModels.engineKg(hp, m.engines) + sumFx(m, mods, "weight") + sumFx(m, mods, "tank") * 0.75f * 0.5f
@@ -161,7 +171,7 @@ object WorkshopCatalog {
         val fuel = 0.22f * hp * 0.6f * e.fuelK * (1f + sumFx(m, mods, "fuel") / 100f) * (1f + 0.15f * wear)
         val tank = m.tankL + sumFx(m, mods, "tank")
         val range = tank / max(0.5f, fuel) * top * 0.6f
-        val rel = (e.reliability + sumFx(m, mods, "reliability") - 30f * wear + (if (mods.serviced) 4f else 0f)).coerceIn(5f, 100f)
+        val rel = (e.reliability - (if (mods.unlocked) 5f else 0f) + sumFx(m, mods, "reliability") - 30f * wear + (if (mods.serviced) 4f else 0f)).coerceIn(5f, 100f)
         val noise = 62f + 9f * ln(max(1f, hp / 25f)) / ln(2f) + sumFx(m, mods, "noise") + (if (e.inboard) -4f else 0f)
         return Stats(top, t50, handling, hull, weight, fuel, range, rel, noise, hp, tank)
     }
@@ -174,7 +184,7 @@ object WorkshopCatalog {
         if (mods.isStock()) return Physics(base.topK, base.thrustK, base.turnK, 1f)
         val s0 = stats(m, BoatMods()); val s = stats(m, mods)
         val topK = base.topK * s.topKmh / max(1f, s0.topKmh)
-        val thrustK = if (s.t50 > 0f && s0.t50 > 0f) base.thrustK * (s0.t50 / s.t50).pow(0.6f) else base.thrustK * (s.hp.toFloat() / max(1, s0.hp)).pow(0.4f)
+        val thrustK = if (s.t50 > 0f && s0.t50 > 0f) base.thrustK * (s0.t50 / s.t50).pow(0.6f) else base.thrustK * (s.hp.toFloat() / max(1, s0.hp)).pow(0.4f) * (1f + sumFx(m, mods, "accel") / 100f).coerceAtLeast(0.3f).pow(0.6f)
         val turnK = base.turnK * (0.7f + 0.6f * s.handling / 100f) / (0.7f + 0.6f * m.handling / 100f)
         val hullK = s0.hullHp / max(1f, s.hullHp)
         return Physics(topK.coerceIn(0.3f, 2.2f), thrustK.coerceIn(0.3f, 3f), turnK.coerceIn(0.6f, 1.5f), hullK.coerceIn(0.4f, 1.5f))
@@ -211,7 +221,7 @@ object WorkshopCatalog {
 /** What is fitted to one boat: option levels, the engine, the paint, the wear. Saved as one line ("k=v;k=v"). */
 class BoatMods {
     val levels = LinkedHashMap<String, Int>()
-    var engine = "stock"; var engineCount = 1
+    var engine = "stock"; var engineCount = 1; var unlocked = false
     /** paint: colour index or -1 = as built */
     var hullColor = -1; var deckColor = -1; var stripe = 0; var stripeColor = -1; var finish = 0; var antifouling = -1
     var number = -1; var name = ""
@@ -219,7 +229,7 @@ class BoatMods {
     var hullWear = 0f; var engineWear = 0f
     var serviced = false
 
-    fun isStock() = levels.values.all { it <= 0 } && engine == "stock" && hullWear <= 0f && engineWear <= 0f
+    fun isStock() = levels.values.all { it <= 0 } && engine == "stock" && !unlocked && hullWear <= 0f && engineWear <= 0f
     fun level(id: String) = levels[id] ?: 0
     /** what is in a group (the fitted option's id, or null) */
     fun inGroup(group: String): String? = levels.entries.firstOrNull { it.value > 0 && WorkshopCatalog.option(it.key)?.group == group }?.key
@@ -227,7 +237,7 @@ class BoatMods {
     fun encode(): String {
         val sb = StringBuilder()
         for ((k, v) in levels) if (v > 0) sb.append("o.").append(k).append('=').append(v).append(';')
-        sb.append("eng=").append(engine).append(';').append("engn=").append(engineCount).append(';')
+        sb.append("eng=").append(engine).append(';').append("engn=").append(engineCount).append(';').append("unl=").append(if (unlocked) 1 else 0).append(';')
         sb.append("hc=").append(hullColor).append(";dc=").append(deckColor).append(";st=").append(stripe).append(";sc=").append(stripeColor)
         sb.append(";fi=").append(finish).append(";af=").append(antifouling).append(";no=").append(number)
         sb.append(";nm=").append(name.replace(";", "").replace("=", "")).append(";hw=").append("%.2f".format(java.util.Locale.ROOT, hullWear))
@@ -245,6 +255,7 @@ class BoatMods {
                     when {
                         k.startsWith("o.") -> m.levels[k.substring(2)] = v.toInt()
                         k == "eng" -> m.engine = v; k == "engn" -> m.engineCount = v.toInt().coerceIn(1, 2)
+                        k == "unl" -> m.unlocked = v == "1"
                         k == "hc" -> m.hullColor = v.toInt(); k == "dc" -> m.deckColor = v.toInt(); k == "st" -> m.stripe = v.toInt()
                         k == "sc" -> m.stripeColor = v.toInt(); k == "fi" -> m.finish = v.toInt(); k == "af" -> m.antifouling = v.toInt()
                         k == "no" -> m.number = v.toInt(); k == "nm" -> m.name = v.take(16)
@@ -286,10 +297,24 @@ object WorkshopShop {
         if (WorkshopCatalog.setupsFor(m).none { it.first.id == e.id && it.second == n }) return Result.NOT_FITTING
         if (mods.engine == e.id && mods.engineCount == n) return Result.NOTHING_TO_DO
         if (!pay(w, WorkshopCatalog.enginePrice(m, mods, e, n))) return Result.NO_MONEY
-        mods.engine = e.id; mods.engineCount = n; mods.engineWear = 0f
+        mods.engine = e.id; mods.engineCount = n; mods.engineWear = 0f; mods.unlocked = false
         // options the new engine can't take come off (a race propeller on a small motor)
         for (id in mods.levels.keys.toList()) { val o = WorkshopCatalog.option(id) ?: continue; if (!WorkshopCatalog.optionFits(o, m, mods)) mods.levels.remove(id) }
         BoatGarage.setMods(boatId, mods); return Result.OK
+    }
+    // A three-step abstract diagnostic game. Incorrect steps damage the fitted engine;
+    // no actual mechanical instructions are simulated.
+    fun unlock(boatId: String, expectedEngine: String, expectedCount: Int, mistakes: Int, w: BoatGarage.Wallet): Result {
+        val m = BoatModels.byId(boatId) ?: return Result.NOT_FITTING
+        val mods = BoatGarage.modsOf(boatId).copy()
+        if (mods.engine != expectedEngine || mods.engineCount != expectedCount) return Result.NOT_FITTING
+        if (mods.unlocked) return Result.MAXED
+        val (e, n) = WorkshopCatalog.engineOf(m, mods)
+        if (!pay(w, WorkshopCatalog.unlockPrice(e, n))) return Result.NO_MONEY
+        mods.engineWear = (mods.engineWear + mistakes.coerceIn(0, 3) * 12f).coerceIn(0f, 100f)
+        if (mistakes == 0) mods.unlocked = true
+        BoatGarage.setMods(boatId, mods)
+        return Result.OK
     }
     /** paint: [what] hull, deck, stripe, number, name, antifouling; [apply] sets the new values on the copy */
     fun buyPaint(boatId: String, what: String, finish: Int, w: BoatGarage.Wallet, apply: (BoatMods) -> Unit): Result {
@@ -327,3 +352,4 @@ object WorkshopShop {
         BoatGarage.setMods(boatId, mods); return Result.OK
     }
 }
+

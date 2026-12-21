@@ -29,7 +29,8 @@ levels = 1
 price = 650
 top = 2
 accel = 4
-needs = outboard
+fuel = 2
+needs = all
 part = stern
 visual = prop_inox
 
@@ -39,10 +40,11 @@ blurb = Morde l'acqua: esce prima in planata e gira più stretta, perde qualcosa
 group = prop
 levels = 1
 price = 980
-top = -1
+top = -4
 accel = 10
-handling = 6
-needs = outboard
+handling = 3
+fuel = 7
+needs = all
 part = stern
 visual = prop_inox
 
@@ -52,10 +54,11 @@ blurb = Passo alto e cupola ventilata: velocità di punta, ma parte più lenta e
 group = prop
 levels = 1
 price = 1450
-top = 6
-accel = -6
-reliability = -2
-needs = engine_hp>=90
+top = 8
+accel = -9
+fuel = 2
+reliability = -1
+needs = all
 part = stern
 visual = prop_race
 
@@ -148,3 +151,29 @@ noise = 7
 reliability = -2
 needs = engine_hp>=60
 part = stern
+
+[prop_cruise]
+name = Elica crociera
+blurb = Passo da crociera: meno consumi, meno spunto e velocità di punta.
+group = prop
+levels = 1
+price = 420
+top = -5
+accel = -7
+fuel = -12
+needs = all
+part = stern
+visual = prop_inox
+
+[prop_premium]
+name = Elica inox racing premium
+blurb = Profilo bilanciato: migliora spunto e velocità, a costo di maggior consumo.
+group = prop
+levels = 1
+price = 3600
+top = 7
+accel = 8
+fuel = 5
+needs = all
+part = stern
+visual = prop_race

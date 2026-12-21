@@ -93,6 +93,8 @@ object Workshop {
     const val SLACK = 1.5f
     /** the interior's door: 0 shut .. 1 open */
     var innerDoor = 1f; private set
+    /** UI -> workshop renderer only: -1 general, 0 engines, 1 propellers, 2 components, 3 unlock. */
+    @Volatile var engineView = -1
     @Volatile var wantExit = false
     /** the boat's damage as the renderer has it (the menu prices the repair from it) */
     @Volatile var damage = WorkshopCatalog.Damage(0, 0, false, false)
@@ -161,6 +163,7 @@ object Workshop {
     /** site-frame points (d, a) of a custom approach, set from the yard's layout file; null: the default */
     val customIn = HashMap<String, FloatArray>()
     private fun start(i: Int, x: Float, y: Float, heading: Float, speed: Float) {
+        engineView = -1
         val s = SITES[i]; current = s; phase = Phase.ENTERING; t = 0f; wantExit = false; armed[i] = false; doorWant[i] = 1f
         val pts = ArrayList<Float>()
         fun add(px: Float, py: Float) { pts.add(px); pts.add(py) }
@@ -278,7 +281,7 @@ object Workshop {
 
     fun exit() { if (phase == Phase.MENU) wantExit = true }
     /** a wreck, a respawn, the tests: straight back to the street, the doors as they are */
-    fun reset() { phase = Phase.OUTSIDE; t = 0f; current = null; wantExit = false; lift = 0f; slings = 0f; for (i in armed.indices) armed[i] = true }
+    fun reset() { engineView = -1; phase = Phase.OUTSIDE; t = 0f; current = null; wantExit = false; lift = 0f; slings = 0f; for (i in armed.indices) armed[i] = true }
     fun rearm() { for (i in armed.indices) armed[i] = true }
     /** tests: open every door at once */
     fun openAll() { for (i in door.indices) { door[i] = 1f; doorWant[i] = 1f } }

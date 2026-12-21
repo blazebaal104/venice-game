@@ -153,8 +153,8 @@ object Fuel {
         val mods = BoatGarage.modsOf(id); val (e, n) = WorkshopCatalog.engineOf(m, mods)
         val s = WorkshopCatalog.stats(m, mods)
         // the stats' own fuel line carries the ECU, the hull coating, weight, the engine's wear: keep their ratio
-        val plain = 0.22f * e.hp * n * 0.6f * e.fuelK
-        return (e.hp * n).toFloat() to e.fuelK * (if (plain > 0f) s.fuelLh / plain else 1f).coerceIn(0.5f, 2f)
+        val plain = 0.22f * s.hp * 0.6f * e.fuelK
+        return s.hp.toFloat() to e.fuelK * (if (plain > 0f) s.fuelLh / plain else 1f).coerceIn(0.5f, 2f)
     }
     /** real litres an hour of boat [id] at [throttle] */
     fun lph(id: String, throttle: Float): Float { val (hp, k) = engineOf(id); return lphOf(hp, kindOf(id), k, throttle) }
