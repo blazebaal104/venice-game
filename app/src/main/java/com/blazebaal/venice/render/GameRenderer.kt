@@ -1891,7 +1891,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val fuelWallet = object : BoatGarage.Wallet { override fun cents() = Jobs.cents; override fun spend(cents: Long) = Jobs.spend(cents) }
     private var lastStopPhase = Fuel.Stop.Phase.OUTSIDE
     private var fuelWarn = 0; private var fuelAlarmT = 0f; private var fuelCoughT = 0f; private var fuelHudT = 0f
-    private var towT = -1f; private var towTo: Fuel.Station? = null
+    private var fuelTowT = -1f; private var fuelTowTo: Fuel.Station? = null
     private var fuelCamOn = false; private val fuelCam = FloatArray(3)
     private fun fuelId() = if (taxiMode) Fuel.TAXI else BoatGarage.active
     /** returns the share of the throttle the engine can deliver */
@@ -1901,7 +1901,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val stop = Fuel.Stop
         if (stop.phase == Fuel.Stop.Phase.OUTSIDE) {
             val can = Controls.screen == Screen.NONE && wreckT < 0f && respawnHold <= 0f && !exploded && !Dealer.scripted() && !Workshop.scripted() &&
-                shift?.auto == null && towT < 0f && (GameState.taxiPhase == 0 || GameState.taxiPhase == 1 || GameState.taxiPhase == 4 || GameState.taxiPhase == 7)
+                shift?.auto == null && fuelTowT < 0f && (GameState.taxiPhase == 0 || GameState.taxiPhase == 1 || GameState.taxiPhase == 4 || GameState.taxiPhase == 7)
             stop.watch(boat.x, boat.y, boat.surge, can)
             if (Controls.fuelDock) stop.offer?.let { st ->
                 stop.dock(st, boat.x, boat.y, boat.heading, boat.surge); Controls.lever = 0f
@@ -1945,7 +1945,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the cans
         if (Controls.fuelPour) {
             Controls.fuelPour = false
-            if (stop.scripted() || towT >= 0f) {}
+            if (stop.scripted() || fuelTowT >= 0f) {}
             else if (Fuel.pouring()) {}
             else if (Fuel.canToUse(id) < 0) Events.post(if (Fuel.canLitres() == 0) "NESSUNA TANICA" else "SERBATOIO PIENO", Events.INFO, "", cooldownMs = 0)
             else { Fuel.startPour(id); Controls.lever = 0f; Events.post("RIFORNIMENTO CON LA TANICA…", Events.INFO, "", cooldownMs = 0) }
@@ -1958,22 +1958,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         GameState.fuelTowFee = offer?.fee ?: 0L; GameState.fuelTowFree = offer?.free ?: false
         if (Controls.fuelTow) {
             Controls.fuelTow = false
-            if (offer != null && towT < 0f && !stop.scripted() && Fuel.takeTow(id, offer, fuelWallet)) {
-                towT = 0f; towTo = offer.station; Controls.lever = 0f
+            if (offer != null && fuelTowT < 0f && !stop.scripted() && Fuel.takeTow(id, offer, fuelWallet)) {
+                fuelTowT = 0f; fuelTowTo = offer.station; Controls.lever = 0f
                 Events.post("ARRIVA IL SOCCORSO", Events.INFO, if (offer.free) "Rimorchio gratuito" + (if (offer.giftLitres > 0f) " e %.0f L offerti".format(offer.giftLitres) else "") else "€ %d,%02d".format(offer.fee / 100, offer.fee % 100), cooldownMs = 0)
             }
         }
         var black = 0f
-        if (towT >= 0f) {
-            towT += dt
-            black = when { towT < 0.9f -> towT / 0.9f; towT < 1.8f -> 1f; else -> (1f - (towT - 1.8f) / 0.8f).coerceAtLeast(0f) }
-            if (towT >= 1.2f && towTo != null) {
-                val st = towTo!!; towTo = null
+        if (fuelTowT >= 0f) {
+            fuelTowT += dt
+            black = when { fuelTowT < 0.9f -> fuelTowT / 0.9f; fuelTowT < 1.8f -> 1f; else -> (1f - (fuelTowT - 1.8f) / 0.8f).coerceAtLeast(0f) }
+            if (fuelTowT >= 1.2f && fuelTowTo != null) {
+                val st = fuelTowTo!!; fuelTowTo = null
                 stop.towedTo(st)
                 boat.x = st.berthX; boat.y = st.berthYw; boat.heading = st.rot; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f; boat.resetWakeContact()
                 camX = boat.x - cos(boat.heading) * 9f; camY = boat.y - sin(boat.heading) * 9f
             }
-            if (towT > 2.6f) towT = -1f
+            if (fuelTowT > 2.6f) fuelTowT = -1f
         }
         GameState.fuelBlack = black
         // the HUD's numbers (a few times a second is plenty)

@@ -10,6 +10,7 @@ import com.blazebaal.venice.audio.Audio
 import com.blazebaal.venice.core.BoatGarage
 import com.blazebaal.venice.core.BoatModels
 import com.blazebaal.venice.core.Dealer
+import com.blazebaal.venice.core.Fuel
 import com.blazebaal.venice.jobs.Jobs
 import kotlin.math.*
 
