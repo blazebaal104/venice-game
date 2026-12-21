@@ -44,7 +44,17 @@ def shell(wall, H, door_hw, door_h=5.4, base=None, inside='x_dark'):
     if base:
         for sy in (-1, 1): box(base, (0, sy * (HW + 0.02), 0.6), (11.05, 0.05, 0.6))
         for sy in (-1, 1): w = (HW - door_hw) / 2; box(base, (D0 - 0.02, sy * (door_hw + w), 0.6), (0.05, w, 0.6))
-    # (no fake dark hall behind the door any more: the real hall is drawn there, render/WorkshopScene.drawInWorld)
+    # a glimpse of a lit hall behind the open shutter (the hall itself is a place of its own): pale walls, a row of
+    # light strips under the roof, racks against the back - so an open door reads as open, not as a grey shutter
+    box('x_plaster', (D0 + 6.0, door_hw + 0.3, door_h / 2 + 0.5), (6.0, 0.05, door_h / 2 + 0.5))
+    box('x_plaster', (D0 + 6.0, -(door_hw + 0.3), door_h / 2 + 0.5), (6.0, 0.05, door_h / 2 + 0.5))
+    box('x_plaster', (D0 + 12.0, 0, door_h / 2 + 0.5), (0.05, door_hw + 0.3, door_h / 2 + 0.5))
+    box('x_concrete', (D0 + 6.0, 0, door_h + 1.0), (6.0, door_hw + 0.3, 0.05))
+    for k in range(4): box('x_light', (D0 + 1.5 + k * 2.8, 0, door_h + 0.92), (0.6, 0.08, 0.02))
+    for sy in (-1, 1):
+        box('x_concrete', (D0 + 6.0, sy * (door_hw - 0.4), 0.45), (6.0, 0.6, 0.5))       # the quays either side of the basin
+        for k in range(3): box('x_metal_dark', (D0 + 11.6, sy * (1.0 + k * 0.4), 1.6), (0.25, 0.04, 1.1))
+    box('x_light', (D0 + 11.9, 0, 3.0), (0.02, 1.2, 0.5))
     # the drum of the shutter over the door, the door's frame
     box('x_steel', (D0 - 0.25, 0, door_h + 0.35), (0.25, door_hw + 0.5, 0.35))
     for sy in (-1, 1): box('x_steel', (D0 - 0.08, sy * (door_hw + 0.25), door_h / 2), (0.08, 0.12, door_h / 2))

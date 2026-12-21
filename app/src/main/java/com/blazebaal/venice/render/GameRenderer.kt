@@ -258,7 +258,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         frzTex = 0; frozen = false; GameState.frozen = false
         frameDue = 0L
         studio?.dropContext(); studio = null
-        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false
+        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null
         wsScene?.lost(); wsCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear()
@@ -2055,7 +2055,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!WorkshopCatalog.loaded) return
         if (taxiMode) return
         val data = ownHull?.data ?: (starterOwnData ?: readMeshFloats(ctx, "boat.mesh")?.also { d -> stretchStarterCopy(d); starterOwnData = d })
-        if (data != null) ownLook.update(m.id, mods, data, if (ownHull != null) 1f else Boat.SCALE)
+        if (data != null) ownLook.update(m.id, mods, data, if (ownHull != null) 1f else Boat.SCALE, Controls.lightsOn || Workshop.inside())
     }
     private fun stretchStarterCopy(d: FloatArray) {
         var i = 0
@@ -2074,7 +2074,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else { p.f("uPaintOn", 0f); p.f("uRecolor", 0f) }
     }
     /** the starter with a workshop engine: its own outboard cut away, the new one(s) on the transom */
-    private fun starterSwapped() = !taxiMode && BoatGarage.active == "starter" && WorkshopCatalog.loaded && BoatGarage.modsOf().engine != "stock"
+    private fun starterSwapped() = !taxiMode && BoatGarage.active == "starter" && WorkshopCatalog.loaded &&
+        (BoatGarage.modsOf().engine != "stock" || BoatGarage.modsOf().level("power_lift") > 0)
     private fun drawStarterExtras(p: Program, bm: FloatArray) {
         if (p !== generic || taxiMode) return
         if (starterSwapped()) ownLook.let { lk ->
@@ -2085,12 +2086,42 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val ys = if (n > 1) floatArrayOf(-0.42f, 0.42f) else floatArrayOf(0f)
                 p.f("uPaintOn", if (lk.cowlN > 0) 1f else 0f); p.f("uRecolor", if (lk.cowlN > 0) 1f else 0f)
                 glUniform4fv(p.loc("uRecolorFrom"), 6, lk.cowlFrom, 0); glUniform4fv(p.loc("uPaint"), 6, lk.cowlTo, 0)
-                for (y in ys) { Mat4.mul(bm, Mat4.mul(Mat4.translation(0.02f, y, 0.55f), sc), ownE); p.mat4("uModel", ownE); ob.draw(); lk.drawLabel(p, ownE, 6) }
+                for (y in ys) { Mat4.mul(bm, Mat4.mul(Mat4.translation(0.02f, y, 0.55f + boat.jack * 0.14f / Boat.SCALE), sc), ownE); drawOutboard(p, ob, ownE); lk.drawLabel(p, ownE, 6) }
                 p.f("uPaintOn", 0f); p.f("uRecolor", 0f)
             }
         }
         ownLook.drawExtras(p, bm, 6)
         p.mat4("uModel", bm)
+    }
+
+    /** an outboard of the boat you drive, its modelled prop blades cut away and a prop that turns drawn in their place:
+     *  with the throttle, the other way astern, still when the engine is off - and plain to see spinning in the air when
+     *  the power lift has it out of the water */
+    private var propMesh: Mesh? = null
+    private val propM = FloatArray(16); private val propInv = FloatArray(16)
+    private fun drawOutboard(p: Program, ob: Mesh, m: FloatArray) {
+        val turning = p === generic
+        if (turning) { Mat4.invert(m)?.copyInto(propInv); p.mat4("uCutInv", propInv); p.f("uCut", 3f) }
+        p.mat4("uModel", m); ob.draw()
+        if (!turning) return
+        p.f("uCut", 0f)
+        val pm = propMesh ?: Mesh(BoatDress.Out().also { o ->
+            BoatDress.rod(o, -0.66f, 0f, 0f, -0.8f, 0f, 0f, 0.05f, -1.8f, floatArrayOf(0.55f, 0.56f, 0.58f), 10)
+            for (k in 0 until 3) {
+                val a = k * 2f * PI.toFloat() / 3f
+                fun pt(r: Float, da: Float, x: Float) = floatArrayOf(x, cos(a + da) * r, sin(a + da) * r)
+                // a blade: wide at mid-span, twisted (its leading edge forward)
+                val q = arrayOf(pt(0.045f, -0.32f, -0.70f), pt(0.17f, -0.22f, -0.68f), pt(0.17f, 0.28f, -0.76f), pt(0.045f, 0.36f, -0.75f))
+                BoatDress.quad(o, q, floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f), -1.85f, floatArrayOf(0.6f, 0.62f, 0.64f))
+                BoatDress.quad(o, arrayOf(q[3], q[2], q[1], q[0]), floatArrayOf(-1f, 0f, 0f), floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f), -1.85f, floatArrayOf(0.6f, 0.62f, 0.64f))
+            }
+        }.result()).also { propMesh = it }
+        // about the hub's axis (along x at y 0, z -0.69 in the outboard's units)
+        val r = Mat4.identity(); val ca = cos(boat.propAngle); val sa = sin(boat.propAngle)
+        r[5] = ca; r[6] = sa; r[9] = -sa; r[10] = ca
+        Mat4.mul(m, Mat4.mul(Mat4.translation(0f, 0f, -0.69f), r), propM)
+        p.mat4("uModel", propM); pm.draw()
+        p.mat4("uModel", m)
     }
 
     /** the boat you drive when it isn't the starter: its hull from the catalogue with its outboard(s) */
@@ -2141,7 +2172,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val sc = Mat4.identity().also { it[0] = k; it[5] = k; it[10] = k }
             if (swapped && p === generic && ownLook.cowlN > 0) { p.f("uPaintOn", 1f); p.f("uRecolor", 1f); glUniform4fv(p.loc("uRecolorFrom"), 6, ownLook.cowlFrom, 0); glUniform4fv(p.loc("uPaint"), 6, ownLook.cowlTo, 0) }
             var i = 0
-            while (i < e.size) { Mat4.mul(ownM, Mat4.mul(Mat4.translation(e[i], e[i + 1], e[i + 2]), sc), ownE); p.mat4("uModel", ownE); ob.draw(); if (swapped && p === generic) ownLook.drawLabel(p, ownE, 6); i += 3 }
+            while (i < e.size) { Mat4.mul(ownM, Mat4.mul(Mat4.translation(e[i], e[i + 1], e[i + 2] + boat.jack * 0.14f), sc), ownE); drawOutboard(p, ob, ownE); if (swapped && p === generic) ownLook.drawLabel(p, ownE, 6); i += 3 }
             if (p === generic) { p.f("uPaintOn", 0f); p.f("uRecolor", 0f) }
         }
         h.glassMesh?.let { g -> p.mat4("uModel", ownM); g.draw() }
@@ -2552,6 +2583,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val thr = if (noHelm) 0f else Controls.throttle() * damage.power(); val st = if (noHelm) 0f else Controls.steer()
         if (!paused) {
             boat.trim = Controls.trim
+            run {
+                // the workshop's extras on the boat you drive: the power lift (its HUD arrows, the physics) and the lights
+                val am = BoatGarage.activeModel(); val amods = BoatGarage.modsOf(am.id)
+                val hasJ = !taxiMode && WorkshopCatalog.loaded && amods.level("power_lift") > 0 && !WorkshopCatalog.engineOf(am, amods).first.inboard
+                Controls.hasJack = hasJ; boat.hasJack = hasJ
+                // the hydraulic ram: 14 cm in about 9 s
+                val want = if (hasJ) Controls.jackPct / 100f else 0f
+                boat.jack += (want - boat.jack).coerceIn(-dt / 9f, dt / 9f)
+                boat.engineRunning = Controls.engineOn
+                GameState.propVent = if (hasJ) boat.ventilation else 0f
+                Controls.hasLights = !taxiMode && WorkshopCatalog.loaded && (amods.level("nav_lights") > 0 || amods.level("spot_bar") > 0 ||
+                    amods.level("ambient") > 0 || amods.inGroup("led_sub") != null)
+            }
             boat.weatherWaves = if (Settings.liveWeather || Weather.override > 0) Weather.waveFactor() else 1f
             tripTime += sdt
             val ox = boat.x; val oy = boat.y
@@ -3277,7 +3321,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
             drawStarterExtras(generic, bm)
             wheelMesh?.let { wm -> generic.mat4("uModel", wheelModel(bm)); wm.draw(); generic.mat4("uModel", bm) }
-            if (!damage.cowlLost) cowlMesh?.draw()
+            if (swapped) {}
+            else if (!damage.cowlLost) cowlMesh?.draw()
             else engineMesh?.let { em ->
                 // the bare engine shaking on its mounts
                 val j = 0.004f * (0.4f + abs(Controls.throttle()))

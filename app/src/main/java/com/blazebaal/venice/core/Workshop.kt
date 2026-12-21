@@ -107,7 +107,7 @@ object Workshop {
     private var enterS = 3f
     private val bez = FloatArray(8)
 
-    const val ARRIVE_S = 1.6f; const val LIFT_S = 10f; const val FADE_S = 0.7f
+    const val ARRIVE_S = 1.6f; const val LIFT_S = 7f; const val FADE_S = 0.7f
     /** the part of the lift spent closing the straps round the hull before it comes up */
     const val TIGHTEN = 0.38f
     const val EXIT_DOOR_S = 2.2f; const val EXIT_DRIVE_S = 4.6f; const val HANDOVER_S = 2.0f
@@ -205,7 +205,7 @@ object Workshop {
                     // in the hall: from outside its door, on the axis, under way, to the berth in the slings
                     // in the hall: from half-way through its door (as it was outside), on to the berth in the slings
                     hallPath = AutoPath(floatArrayOf(inDoorX, 0f, inDoorX + 3f, 0.1f, (inDoorX + inBerthX) / 2f + 1f, 0.12f, inBerthX, 0f),
-                        2.4f, cruise = 2.4f, brakeDist = 4.5f)
+                        3.2f, cruise = 3.2f, brakeDist = 4f)
                     hallPath!!.pose(0f, pose)
                 }
             }
