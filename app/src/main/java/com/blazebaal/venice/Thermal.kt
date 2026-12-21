@@ -38,8 +38,16 @@ object Thermal {
         if (Build.VERSION.SDK_INT >= 29) try { pm?.addThermalStatusListener { s -> status = s } } catch (_: Throwable) { }
     }
 
+    /** the fastest the display offers right now (0 unknown). With Power saving on, or Samsung's "Motion smoothness:
+     *  Standard", a 120 Hz phone offers only 60: asking for 120 then only made the dynamic resolution sink to its
+     *  floor chasing frames the screen can't show (the S21 Ultra's reports: 60 Hz, target 120, 75 % resolution) */
+    fun maxHz(): Int { val m = modes ?: return 0; var b = 0f; for (x in m) if (x > b) b = x; return (b + 0.5f).toInt() }
+    /** Power saving on (it also caps the GPU clock on Samsung: an S21 Ultra's Mali at 403 of 858 MHz) */
+    @Volatile var powerSave = false
+
     fun fps(): Int {
-        val set = if (Bench.testTarget > 0) Bench.testTarget else Settings.fpsTarget
+        val hzCap = maxHz().let { if (it >= 30) it else Int.MAX_VALUE }
+        val set = minOf(if (Bench.testTarget > 0) Bench.testTarget else Settings.fpsTarget, hzCap)
         val heat = when (step) { 0 -> set; 1 -> 90; 2 -> 60; else -> 45 }
         // An explicit capacity test bypasses only load pacing. Heat limits remain active.
         if (Bench.testTarget > 0) return minOf(set, heat)
@@ -101,6 +109,7 @@ object Thermal {
         if (now - lastPoll < 2_000_000_000L) return
         lastPoll = now
         if (Build.VERSION.SDK_INT >= 30) try { headroom = pm?.getThermalHeadroom(10) ?: Float.NaN } catch (_: Throwable) { }
+        try { powerSave = pm?.isPowerSaveMode == true } catch (_: Throwable) { }
         // what the heat says the step should be
         // Only once the system really throttles. Samsung reports "moderate" ("no impact yet", per Android) for a phone
         // that is merely warm - an S26 at ~39 C - and that used to mean a 60 cap a few minutes into every session with

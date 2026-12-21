@@ -153,13 +153,19 @@ class MainActivity : Activity(), GameActions {
 
     /** the display's refresh rates at its current resolution, and the rate it runs at right now (Android 12+ reports
      *  the rate this app is actually given) */
+    private var modesAt = 0L
     private fun readDisplay() {
         if (android.os.Build.VERSION.SDK_INT < 30) return
         try {
             val d = display ?: return
             val cur = d.mode
-            if (Thermal.modes == null) Thermal.modes = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
-                .map { it.refreshRate }.distinct().toFloatArray()
+            // read again now and then: Power saving or the motion-smoothness setting change the modes while playing
+            val now = android.os.SystemClock.uptimeMillis()
+            if (Thermal.modes == null || now - modesAt > 3000L) {
+                modesAt = now
+                Thermal.modes = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                    .map { it.refreshRate }.distinct().toFloatArray()
+            }
             Thermal.displayHz = d.refreshRate
         } catch (_: Exception) { }
     }
@@ -272,7 +278,7 @@ class MainActivity : Activity(), GameActions {
         if (!renderer.ready || Bench.active) return
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Prova prestazioni")
-            .setMessage("La barca guida da sola sul Canal Grande per 70 secondi, con la grafica che usi adesso. La prova a 120 FPS mantiene la protezione termica e non cambia le impostazioni salvate. Non toccare niente fino al risultato.")
+            .setMessage("La barca guida da sola sul Canal Grande per 70 secondi, con la grafica che usi adesso, poi si ferma per circa 75 secondi e misura quanto costa ogni parte della grafica (lo schermo può sembrare strano: è normale). La prova a 120 FPS mantiene la protezione termica e non cambia le impostazioni salvate. Non toccare niente fino al risultato.")
             .setPositiveButton("Inizia") { _, _ -> startPhoneTest(false) }
             .setNeutralButton("Prova a 120 FPS") { _, _ -> startPhoneTest(false, 120) }
             .setNegativeButton("Annulla", null).show()
@@ -283,7 +289,7 @@ class MainActivity : Activity(), GameActions {
     private fun invite() {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Invio dati facoltativo")
-            .setMessage("Vuoi fare una prova veloce della grafica? La barca guida da sola per 70 secondi.\n\nI dati sulle prestazioni saranno raccolti e inviati a noi per analizzarli e migliorare il gioco: FPS, scatti, temperatura della batteria, modello del telefono, processore grafico, memoria, versione di Android e del gioco. Niente dati personali.\n\nFacendola ci aiuti a ottimizzare il gioco.")
+            .setMessage("Vuoi fare una prova veloce della grafica? La barca guida da sola per 70 secondi, poi misura la grafica da ferma (circa 2 minuti e mezzo in tutto).\n\nI dati sulle prestazioni saranno raccolti e inviati a noi per analizzarli e migliorare il gioco: FPS, scatti, temperatura della batteria, modello del telefono, processore grafico, memoria, versione di Android e del gioco. Niente dati personali.\n\nFacendola ci aiuti a ottimizzare il gioco.")
             .setCancelable(false)
             .setPositiveButton("Sì, fai la prova") { _, _ -> Reports.setInvited(this); startPhoneTest(true) }
             .setNegativeButton("No, grazie") { _, _ ->
