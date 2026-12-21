@@ -506,6 +506,30 @@ private fun Suite.define() {
         S.reset()
         "${F.stations.size} stations x 2 sides, worst stop %.2f m".format(worst)
     }
+    test("helms: every boat has its own seat, wheel or tiller, a start within the driver's reach and a dashboard (tiller boats excepted)") {
+        val H = com.blazebaal.venice.core.Helms
+        val out = ArrayList<String>()
+        val all = com.blazebaal.venice.core.BoatModels.FOR_SALE.map { it.id }
+        for (id in all) {
+            val h = H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f) ?: error("$id has no helm")
+            val st = h.start
+            // the shoulder: above and a little ahead of the seat
+            val sh = floatArrayOf(h.seat[0] + 0.05f, h.seat[1], h.seat[2] + 0.55f)
+            val reach = kotlin.math.sqrt((st.p1[0] - sh[0]) * (st.p1[0] - sh[0]) + (st.p1[1] - sh[1]) * (st.p1[1] - sh[1]) + (st.p1[2] - sh[2]) * (st.p1[2] - sh[2]))
+            check(reach < 0.95f) { "$id: the ${st.kind} is ${"%.2f".format(reach)} m from the shoulder" }
+            h.wheel?.let { w -> check(w[0] > h.seat[0] + 0.2f) { "$id: the wheel isn't ahead of the seat" } }
+            check(h.wheel != null || h.tiller != null) { "$id: neither wheel nor tiller" }
+            check((h.panel != null) == (h.tiller == null)) { "$id: a console boat needs its dashboard" }
+            for (on in listOf(true, false)) check(st.fireAt(on) < st.duration(on) && st.fireAt(on) > 0.2f) { "$id: the engine fires outside the animation" }
+            // the hand gets there and comes back
+            val g = com.blazebaal.venice.core.Helms.Goal()
+            check(H.goal(st, st.duration(true) * 0.5f, true, false, g).w > 0.99f && H.goal(st, st.duration(true) + 0.01f, true, false, g).w == 0f) { "$id: the hand doesn't reach" }
+            out.add("$id ${st.kind} %.2f m".format(reach))
+        }
+        check(all.map { H.forBoat(it, 0f)!!.start.kind }.toSet().size >= 5) { "the starts should differ" }
+        check(all.mapNotNull { H.forBoat(it, 0f)!!.panel?.style }.toSet().size >= 8) { "the dashboards should differ" }
+        out.joinToString(", ")
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }
