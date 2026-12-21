@@ -2325,7 +2325,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         return try {
             // only the points the taxi can really reach (not in a landmark, behind a walkway or in a corner)
             val pts = CallPoint.onStops(CallPoint.parse(ctx.assets.open("taxi_points.txt").bufferedReader().readLines()), stopList, world)
-                .filter { p -> CallPoint.usable(p, world) { x, y -> lmHeights.any { it.top(x, y) > 1.6f } } }
+                .filter { p ->
+                    val berth = if (p.kind == 0) CallPoint.fit(p, world) else p
+                    val built: (Float, Float) -> Boolean = { x, y -> lmHeights.any { it.top(x, y) > 1.6f } }
+                    CallPoint.usable(p, world, built) && CallPoint.usable(berth, world, built)
+                }
             val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() })
             TaxiShift(world, pts, places, System.nanoTime()).also { shift = it }
         } catch (e: Throwable) { android.util.Log.e("Venice", "taxi shift", e); null }
@@ -3712,13 +3716,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             planning = true; plannedX = wx; plannedY = wy; replanT = 2.5f
             if (newPin) { planFails = 0; GameState.route = null; GameState.routeDashed = false; routeSeg = 0 }
             val sx = boat.x; val sy = boat.y; val fails = planFails
+            val taxiPin = taxiWpFor?.let { it.cx == wx && it.cy == wy } == true
             navExec.execute {
                 // a failed search is tried again on a coarser grid; in the end the straight line to the pin, but
                 // dashed (GameState.routeDashed): a solid line is a course through the water, and this is not one
-                val real = try { planner.route(sx, sy, wx, wy, if (fails == 0) 1f else 2f) } catch (e: Throwable) { null }
+                val real = try { if (taxiPin) planner.routeTaxi(sx, sy, wx, wy) else planner.route(sx, sy, wx, wy, if (fails == 0) 1f else 2f) } catch (e: Throwable) { null }
                 val r = real ?: if (fails >= 2) floatArrayOf(sx, sy, wx, wy) else null
                 if (GameState.wpX == wx && GameState.wpY == wy) {
-                    if (r != null) { GameState.route = smoothRoute(r); GameState.routeDashed = real == null; routeSeg = 0; if (real != null) planFails = 0 else planFails++ } else planFails++
+                    if (r != null) { GameState.route = if (taxiPin) r else smoothRoute(r); GameState.routeDashed = real == null; routeSeg = 0; if (real != null) planFails = 0 else planFails++ } else planFails++
                 }
                 planning = false
             }
@@ -3755,13 +3760,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun planFromMap(wx: Float, wy: Float) {
         plannedX = wx; plannedY = wy; replanT = 2.5f; routeSeg = 0; GameState.route = null; GameState.routeDraw = null; GameState.routeDashed = false
         val sx = boat.x; val sy = boat.y
+        val taxiPin = taxiWpFor?.let { it.cx == wx && it.cy == wy } == true
         navExec.execute {
             // no route through the water: the straight line to the pin, dashed like navigate()'s fallback, and
             // navigate() keeps retrying for a real one (routeDashed) instead of settling for it
-            val real = try { planner.route(sx, sy, wx, wy, 1f) } catch (e: Throwable) { null }
+            val real = try { if (taxiPin) planner.routeTaxi(sx, sy, wx, wy) else planner.route(sx, sy, wx, wy, 1f) } catch (e: Throwable) { null }
             val r = real ?: floatArrayOf(sx, sy, wx, wy)
             if (GameState.wpX == wx && GameState.wpY == wy) {
-                val s = smoothRoute(r)
+                val s = if (taxiPin) r else smoothRoute(r)
                 var len = 0f; for (i in 0 until s.size / 2 - 1) len += hypot(s[i * 2 + 2] - s[i * 2], s[i * 2 + 3] - s[i * 2 + 1])
                 GameState.routeLeft = len; GameState.route = s; GameState.routeDraw = s; GameState.routeDashed = real == null; routeSeg = 0; planFails = if (real == null) 2 else 0
             }
