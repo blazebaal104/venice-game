@@ -1,5 +1,6 @@
 name Squero della Giudecca
-lift cradle
+lift crane
+gantry 1
 door_x -10.000
 door_hw 3.300
 door_h 5.400

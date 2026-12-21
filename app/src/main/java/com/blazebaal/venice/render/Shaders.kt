@@ -1425,6 +1425,15 @@ uniform sampler2D uWaterN;                       // tileable ripple slopes (rg),
 
 uniform vec4 uBoat; uniform vec2 uHull;          // x, y, heading, speed ; half length, half beam
 out vec4 o;
+
+// round the prop of the boat you drive the water is clear enough to see it turn under the surface (the frame is blended
+// there: what is under shows through, tinted by the water). Off (w 0) when there is no prop to show
+uniform highp vec4 uPropC;
+float propClear(highp vec3 w) {
+    if (uPropC.w <= 0.0) return 0.0;
+    float d = length(w.xy - uPropC.xy);
+    return (1.0 - smoothstep(0.25, 0.85, d)) * 0.68;
+}
 vec2 ripple(vec2 uv) { return texture(uWaterN, uv).rg * 2.0 - 1.0; }
 
 // the boat's lights on the water: the beam's pool and its glints on the ripples, the glow, and the underwater LEDs -
@@ -1537,7 +1546,7 @@ void main() {
     float foam = breaking*(0.064+0.34*lace) + air*(0.22+0.32*lace);
     col = mix(col, (uSkyAmb+0.38*uSunCol*sh)*(0.72+0.12*air), foam);
     col += boatOnWater(vW, n, v) * (1.0 - 0.6 * foam);
-    o = vec4(fog(col, vW), 1.0);
+    o = vec4(fog(col, vW), 1.0 - propClear(vW) * (1.0 - foam));
 }
 """
 
@@ -2266,6 +2275,15 @@ uniform mediump sampler2D uWaterN; uniform float uWaveAmp;
 uniform mediump sampler2D uRefl; uniform highp vec2 uScreen; uniform float uReflOn;
 out vec4 o;
 
+// round the prop of the boat you drive the water is clear enough to see it turn under the surface (the frame is blended
+// there: what is under shows through, tinted by the water). Off (w 0) when there is no prop to show
+uniform highp vec4 uPropC;
+float propClear(highp vec3 w) {
+    if (uPropC.w <= 0.0) return 0.0;
+    float d = length(w.xy - uPropC.xy);
+    return (1.0 - smoothstep(0.25, 0.85, d)) * 0.68;
+}
+
 // the boat's lights on the water: the beam's pool and its glints on the ripples, the glow, and the underwater LEDs -
 // coloured light under the surface round the hull, broken into moving caustics (two drifting layers of the ripple map)
 uniform highp vec4 uSub; uniform mediump vec4 uSubC;      // boat x, y, heading, power ; colour, half length
@@ -2350,7 +2368,7 @@ void main() {
     float foam = breaking*(0.064+0.34*lace) + air*(0.22+0.32*lace);
     col = mix(col,light*(0.72+0.12*air),foam);
     col += boatOnWater(vW, n, v) * uEmisK * (1.0 - 0.6 * foam);
-    o = vec4(fogLow(col, vW), 1.0);
+    o = vec4(fogLow(col, vW), 1.0 - propClear(vW) * (1.0 - foam));
 }
 """
 

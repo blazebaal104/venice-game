@@ -947,13 +947,67 @@ class HudView(ctx: Context) : View(ctx) {
 
     private fun dist(d: Float) = if (d < 1000f) "${d.roundToInt()} m" else String.format("%.1f km", d / 1000f).replace('.', ',')
 
+    /** a slim rail behind a pair of round buttons (trim, power lift), with a thin level line down its side */
+    private fun spine(x: Float, top: Float, bottom: Float, level: Float, col: Int) {
+        val c = ink.c
+        val r = RectF(x - 23 * s, top - 4 * s, x + 23 * s, bottom + 4 * s)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(70, 8, 14, 24); c.drawRoundRect(r, 23 * s, 23 * s, ink.fill)
+        ink.stroke.style = Paint.Style.STROKE; ink.stroke.strokeWidth = 1f * s; ink.stroke.color = Color.argb(45, 255, 255, 255); c.drawRoundRect(r, 23 * s, 23 * s, ink.stroke)
+        // the level: a hairline on the rail's outer edge, filled from the bottom button up to the setting
+        val y0 = bottom - 22 * s; val y1 = top + 22 * s
+        if (y0 > y1) {
+            val lx = r.left + 3.5f * s
+            ink.stroke.strokeCap = Paint.Cap.ROUND; ink.stroke.strokeWidth = 2.2f * s
+            ink.stroke.color = Color.argb(50, 255, 255, 255); c.drawLine(lx, y0, lx, y1, ink.stroke)
+            ink.stroke.color = col; c.drawLine(lx, y0, lx, y0 - (y0 - y1) * level.coerceIn(0f, 1f), ink.stroke)
+        }
+    }
+    /** a small outboard and an arrow: [tilt] the trim (the leg swings up or down about the bracket, a curved arrow),
+     *  otherwise the power lift (the whole motor up or down, a straight arrow); [dir] +1 up, -1 down */
+    private fun motorGlyph(cx: Float, cy: Float, dir: Int, tilt: Boolean) {
+        val c = ink.c; val k = s
+        val col = Theme.TEXT
+        c.save()
+        c.translate(cx - 4 * k, cy + (if (!tilt) -dir * 2f * k else 0f))
+        if (tilt) c.rotate(if (dir > 0) 24f else -6f, 2f * k, -6f * k)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = col
+        // the cowl, the leg, the cavitation plate, the skeg
+        c.drawRoundRect(RectF(-4.5f * k, -10f * k, 4.5f * k, -3f * k), 2.5f * k, 2.5f * k, ink.fill)
+        c.drawRect(-1.4f * k, -3f * k, 1.4f * k, 7f * k, ink.fill)
+        c.drawRoundRect(RectF(-3.5f * k, 2.5f * k, 3.5f * k, 4f * k), 0.8f * k, 0.8f * k, ink.fill)
+        c.drawRect(-0.9f * k, 7f * k, 0.9f * k, 10f * k, ink.fill)
+        c.restore()
+        // the arrow, right of the motor
+        val ax = cx + 7.5f * k
+        ink.stroke.style = Paint.Style.STROKE; ink.stroke.color = Theme.TEAL; ink.stroke.strokeWidth = 2.2f * k
+        ink.stroke.strokeCap = Paint.Cap.ROUND; ink.stroke.strokeJoin = Paint.Join.ROUND
+        val p = android.graphics.Path()
+        if (tilt) {
+            val o = RectF(ax - 9 * k, cy - 7 * k, ax + 3 * k, cy + 7 * k)
+            if (dir > 0) { p.addArc(o, 60f, -110f) } else { p.addArc(o, -60f, 110f) }
+            c.drawPath(p, ink.stroke)
+            // the head at the arc's end
+            val a = Math.toRadians(if (dir > 0) -50.0 else 50.0); val hx = o.centerX() + o.width() / 2 * kotlin.math.cos(a).toFloat(); val hy = o.centerY() + o.height() / 2 * kotlin.math.sin(a).toFloat()
+            val h = android.graphics.Path(); val d = if (dir > 0) -1f else 1f
+            h.moveTo(hx - 3.2f * k, hy - d * 0.5f * k); h.lineTo(hx + 0.6f * k, hy + d * 2.6f * k); h.lineTo(hx + 3.0f * k, hy - d * 1.6f * k)
+            c.drawPath(h, ink.stroke)
+        } else {
+            val d = -dir.toFloat()
+            p.moveTo(ax, cy - d * 7 * k); p.lineTo(ax, cy + d * 6 * k)
+            p.moveTo(ax - 3.5f * k, cy + d * 2.5f * k); p.lineTo(ax, cy + d * 6.5f * k); p.lineTo(ax + 3.5f * k, cy + d * 2.5f * k)
+            c.drawPath(p, ink.stroke)
+        }
+    }
+
     private fun drawRightColumn() {
         // engine
         val e = engineBtn(); ink.glassCircle(e.x, e.y, 22 * s); ink.icon("power", e.x, e.y, if (Controls.engineOn) Theme.TEAL else Theme.RED)
         // trim: + / - and a gauge showing the motor angle and the boat's attitude between them
         val up = trimUp(); val dn = trimDown()
-        ink.glassCircle(up.x, up.y, 20 * s); ink.icon("plus", up.x, up.y)
-        ink.glassCircle(dn.x, dn.y, 20 * s); ink.icon("minus", dn.x, dn.y)
+        // the two buttons on one rail (a single control, not three loose things), the buttons the same size as always
+        spine(up.x, up.y, dn.y, Controls.trimPct / 100f, if (Controls.trimPct >= 85) Theme.RED else if (Controls.trimPct >= 60) Theme.YELLOW else Theme.TEAL)
+        ink.glassCircle(up.x, up.y, 20 * s); motorGlyph(up.x, up.y, 1, tilt = true)
+        ink.glassCircle(dn.x, dn.y, 20 * s); motorGlyph(dn.x, dn.y, -1, tilt = true)
         // value between the buttons + a small bar: green band = best top speed, red = porpoising
         val mid = (up.y + dn.y) / 2
         val tp = Controls.trimPct
@@ -976,19 +1030,14 @@ class HudView(ctx: Context) : View(ctx) {
         // the power lift: an arrow up, an arrow down, the % between them, and a warning when the prop is ventilating
         if (Controls.hasJack) {
             val ju = jackUp(); val jd = jackDown()
-            ink.glassCircle(ju.x, ju.y, 20 * s); ink.glassCircle(jd.x, jd.y, 20 * s)
-            fun arrow(cx: Float, cy: Float, up: Boolean) {
-                val p = android.graphics.Path(); val k = if (up) -1f else 1f
-                p.moveTo(cx - 8 * s, cy - 3 * s * k); p.lineTo(cx, cy + 5 * s * k); p.lineTo(cx + 8 * s, cy - 3 * s * k)
-                ink.stroke.color = Theme.TEXT; ink.stroke.strokeWidth = 3 * s; ink.stroke.strokeCap = Paint.Cap.ROUND; ink.stroke.strokeJoin = Paint.Join.ROUND
-                c.drawPath(p, ink.stroke)
-            }
-            arrow(ju.x, ju.y, true); arrow(jd.x, jd.y, false)
-            val jm = (ju.y + jd.y) / 2; val jp = Controls.jackPct
             val vent = GameState.propVent
+            spine(ju.x, ju.y, jd.y, Controls.jackPct / 100f, if (vent > 0.3f) Theme.RED else if (vent > 0.05f) Theme.YELLOW else Theme.TEAL)
+            ink.glassCircle(ju.x, ju.y, 20 * s); ink.glassCircle(jd.x, jd.y, 20 * s)
+            motorGlyph(ju.x, ju.y, 1, tilt = false); motorGlyph(jd.x, jd.y, -1, tilt = false)
+            val jm = (ju.y + jd.y) / 2; val jp = Controls.jackPct
             ink.label("LIFT", ju.x, jm - 12 * s, 8.5f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.12f)
-            ink.label("$jp", ju.x, jm + 8 * s, 17f, if (vent > 0.6f) Theme.RED else if (vent > 0.05f) Theme.YELLOW else Theme.TEXT, Paint.Align.CENTER, Theme.black)
-            if (vent > 0.05f) ink.label(if (vent > 0.9f) "ELICA FUORI" else "VENTILA", ju.x, jm + 24 * s, 7.5f, if (vent > 0.6f) Theme.RED else Theme.YELLOW, Paint.Align.CENTER, Theme.condensedBold, 0.08f)
+            ink.label("$jp", ju.x, jm + 8 * s, 17f, if (vent > 0.3f) Theme.RED else if (vent > 0.05f) Theme.YELLOW else Theme.TEXT, Paint.Align.CENTER, Theme.black)
+            if (vent > 0.05f) ink.label(if (vent > 0.3f) "ELICA FUORI" else "VENTILA", ju.x, jm + 24 * s, 7.5f, if (vent > 0.3f) Theme.RED else Theme.YELLOW, Paint.Align.CENTER, Theme.condensedBold, 0.08f)
         }
 
         // throttle lever

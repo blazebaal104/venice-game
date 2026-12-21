@@ -149,9 +149,13 @@ class WorkshopScene(private val ctx: Context) {
     fun release() {
         releaseMeshes(); loaded = null; tier = -1; siteId = null
         refl?.release(); refl = null; waterQuad?.release(); waterQuad = null; unitBox?.release(); unitBox = null; unitRod?.release(); unitRod = null
+        strapMesh?.release(); strapMesh = null; steelMesh?.release(); steelMesh = null
         if (atlas != 0) { glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0 }
     }
     fun lost() { cone = null; lampM = null; backP = null; backQ = null; backdrop = 0; interior = null; glassM = null; shafts = null; outboard = null; starter = null; hull = null; refl = null; waterQuad = null; unitBox = null; unitRod = null
+        // the rig's yellow steel and its straps too: kept across a lost GL context they drew nothing, so after the app had
+        // been in the background the crane's bars and cables were missing in every yard
+        strapMesh = null; steelMesh = null
         details.fill(null); swapFrom = null; swapTo = null; viewTab = -1; exitProp = false; componentKey = ""; displayMods = null; wire = 0f; swap = 0f; swapOut = false; openCowl = 0f; propPull = 0f; particleP = null; atlas = 0; prog = null; waterP = null; shaftP = null; tier = -1; siteId = null; look.lost() }
     val tierLoaded get() = tier
 
@@ -1148,6 +1152,25 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
             for (x in sx) boxAt(pr, box, bx + x, 0f, bz - 1.15f, 0.11f, bw * 1.1f, 0.9f)
             return
         }
+        // a yard with no crane of its own in the hall (the Squero: a timber slipway shed) gets a yellow steel gantry over the
+        // berth - two portal frames on the quays, a rail along each side - for the cables and straps to hang from (it
+        // had two white blocks rising under the boat, and no crane)
+        if (lay.f("gantry", 0f) > 0.5f) {
+            val fl = lay.f("floor", 0.95f); val py = lay.f("basin_hw", 3.3f) + 0.3f
+            val berth0 = Workshop.inBerthX
+            for (x in sx) {
+                val wx = berth0 + x
+                for (sg in floatArrayOf(-1f, 1f)) boxAt(pr, steel, wx, sg * py, fl, 0.1f, 0.1f, top - fl)
+                boxAt(pr, steel, wx, 0f, top - 0.12f, 0.11f, py + 0.12f, 0.26f)
+            }
+            if (sx.size >= 2) {
+                val x0 = berth0 + sx.minOrNull()!! - 0.6f; val x1 = berth0 + sx.maxOrNull()!! + 0.6f
+                for (sg in floatArrayOf(-1f, 1f)) {
+                    val m = segM; m.fill(0f); m[0] = x1 - x0; m[5] = 0.16f; m[10] = 0.2f; m[12] = (x0 + x1) / 2f; m[13] = sg * py; m[14] = top - 0.08f; m[15] = 1f
+                    pr.mat4("uModel", m); steel.draw()
+                }
+            }
+        }
         // the rig hangs at the berth (the boat drives in under the bar and over the straps). The bar's height comes from
         // the winch (Workshop.bar: 0 is where the straps are just taut round the floating boat); the straps are simulated
         val berth = Workshop.inBerthX
@@ -1174,6 +1197,8 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
                 section(wx, bx, bz)
             }
             c.step(stepDt, -reach, reach, barZ - 0.07f, if (ok) this else null)
+            // a strap that went bad (NaN from a degenerate hull section) vanished for the rest of the visit: hang it again
+            if (!(c.py[c.n / 2].isFinite() && c.pz[c.n / 2].isFinite())) { c.sized = false; continue }
             for (k in 1 until c.n) segYZ(pr, strap, wx, c.py[k - 1], c.pz[k - 1], c.py[k], c.pz[k], 0.16f, 0.03f)
         }
         // the beam that ties the two stems together (the rig stays square)

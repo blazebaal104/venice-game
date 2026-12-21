@@ -296,7 +296,7 @@ def mercato():
     box('x_concrete', (-6.5, -5.5, H + 1.8), (2.6, 2.3, 1.8))         # the tower
     front(H, 3.9, 'x_red', 'x_concrete')
     sign('OFFICINA MERCATO', 7.55, 0.62, 'x_sign_w', panel='x_red', pw=5.4)
-    box('x_brick', (D0 - 0.03, 0, 0.9), (0.02, HW, 0.9))       # a brick base course
+    for sy in (-1, 1): box('x_brick', (D0 - 0.03, sy * (3.9 + 0.35 + (HW - 3.9 - 0.35) / 2), 0.9), (0.02, (HW - 3.9 - 0.35) / 2, 0.9))   # a brick base course, either side of the door (not across it)
     dress(H, 3.9, 'x_concrete', [(0.92, 0.9, 0.86), (1.05, 1.02, 0.96), (0.85, 0.84, 0.82), (1.0, 0.95, 0.88)], None,
           [(0.72, 0.08, 0.06), (1, 1, 1)], cantiere='OFFICINA MERCATO srl', skylights=3,
           mural_txt=('VERNICI NAUTICHE', 'antivegetative  ·  smalti  ·  teak', (0.08, 0.2, 0.42)))

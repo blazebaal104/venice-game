@@ -129,16 +129,22 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     fun updateProp(dt: Float, throttle: Float, engineOn: Boolean, planing: Float) {
         val jm = if (hasJack) jack.coerceIn(0f, 1f) * 0.14f else 0f
         propCover = 0.16f - 0.06f * planing - jm - 0.05f * max(trim, 0f) - (if (airborne) 1f else 0f)
-        ventilation = ((0.02f - propCover) / 0.08f).coerceIn(0f, 1f)
+        // it bites until you can see it out of the water: from the blades' tips breaking the surface (cover 0) it
+        // ventilates, and with the hub out (10 cm) it only churns air
+        ventilation = ((0f - propCover) / 0.10f).coerceIn(0f, 1f)
         val w = if (!engineOn) 0f else (5f + 22f * abs(throttle) * (1f + 0.8f * ventilation)) * (if (throttle < -0.02f) -1f else 1f)
-        propAngle = (propAngle + w * dt) % (2f * PI.toFloat() * 64f)
+        // what the eye can follow: a three-blade prop stepping near a third of a turn a frame looks still, or turning
+        // backwards (it did at full throttle at 30-45 fps). At most ~26 degrees a frame: always plainly turning its way
+        val step = (w * dt).coerceIn(-0.45f, 0.45f)
+        propAngle = (propAngle + step) % (2f * PI.toFloat() * 64f)
     }
 
     /** top speed for the current trim (and power lift), m/s */
     fun topSpeed(): Float {
         val dev = trim - TRIM_OPT
-        // the power lift: up to +6 % on the plane with the gearcase just under the surface (cover ~3 cm)
-        val jackGain = if (hasJack) 0.06f * exp(-((propCover - 0.03f) / 0.045f).let { it * it }) else 0f
+        // the power lift: up to +6 % on the plane with the gearcase just under the surface (cover ~3 cm). All the way
+        // down it is the boat without one (fitting it costs nothing on its own): the gain comes as you raise it
+        val jackGain = if (hasJack) 0.06f * exp(-((propCover - 0.03f) / 0.045f).let { it * it }) * min(1f, jack / 0.35f) else 0f
         return TOP_SPEED * topK * (1f - (if (dev < 0) 0.12f else 0.17f) * dev * dev) * (1f + jackGain)
     }
 
