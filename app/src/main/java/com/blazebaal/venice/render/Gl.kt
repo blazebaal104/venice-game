@@ -134,9 +134,17 @@ class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray
      *  call, spread over frames, instead of one 20 MB glBufferData that stalls the frame it lands in */
     fun fill(src: FloatBuffer, from: Int, n: Int) {
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        src.position(from)
-        glBufferSubData(GL_ARRAY_BUFFER, from * 4, n * 4, src)
-        src.position(0)
+        val st = stage ?: ByteBuffer.allocateDirect(STAGE * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().also { stage = it }
+        var done=0
+        while(done<n) {
+            val k=minOf(STAGE,n-done)
+            val limit=src.limit()
+            src.position(from+done); src.limit(from+done+k)
+            st.clear(); st.put(src); st.flip()
+            src.limit(limit); src.position(0)
+            glBufferSubData(GL_ARRAY_BUFFER,(from+done)*4,k*4,st)
+            done+=k
+        }
     }
     /** vertices first .. first+n only (one section of a model) */
     fun drawRange(first: Int, n: Int) { if (n <= 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, first, n); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += n.toLong() }

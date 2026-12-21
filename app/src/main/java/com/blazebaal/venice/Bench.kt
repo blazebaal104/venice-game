@@ -22,6 +22,23 @@ import com.blazebaal.venice.ui.Settings
 import kotlin.math.*
 
 object Bench {
+    @Volatile var cullDebug=false
+    @Volatile var experimentalOcclusion=false
+    private var cameraTurns=false
+    fun sweepYaw(now:Long):Float = if(cameraTurns && drive && inGame) kotlin.math.sin((now-runStart)/1e9f*2.2f)*1.5f else Float.NaN
+    @Volatile var cullSnapshot:FloatArray?=null
+    private val rawFrames=com.blazebaal.venice.core.FrameDistribution()
+    private var rawCpu=0.0
+    private var rawHitches=0; private var rawUploadHitches=0; private var rawRetargetHitches=0
+    private var maxCpu=0.0
+    private var minThermal=Int.MAX_VALUE
+    private var maxThermal=0
+    private var tileSum=0L
+    private var tilePeak=0
+    private var peakPss=0
+    private var peakSampleAt=0L
+    private var uiPhaseNs=0L; private var mapPhaseNs=0L; private var uiPhaseN=0L
+
     @Volatile var active = false
     @Volatile var perf = false
     @Volatile var autostart = false
@@ -76,6 +93,9 @@ object Bench {
     }
 
     fun init(ctx: Context, i: Intent?) {
+        cullDebug=i?.getBooleanExtra("bench_cull_debug",false) ?: false
+        experimentalOcclusion=i?.getBooleanExtra("bench_occlusion",false) ?: false
+        cameraTurns=i?.getBooleanExtra("bench_turns",false) ?: false
         SelfTest.on = i?.getBooleanExtra("bench_selftest", false) ?: false
         SelfTest.background = i?.getBooleanExtra("bench_background", false) ?: false
         SelfTest.shots = i?.getStringExtra("bench_shots") ?: ""
@@ -131,6 +151,7 @@ object Bench {
         phases = intArrayOf(10, 60); phIdx = 0; inGame = false; dlHead = 0; dlCount = 0; dropUntil = 0L
         lastFrameEnd = 0L; secStart = 0L; secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secDraws = 0; secVerts = 0
         tpDone = false; tries = 0; stillT = 0f; reverseT = 0f; steer = 0f; thr = 0f
+        legToAccademia=true; lastRoute=null; anchorX=GameState.x; anchorY=GameState.y; recoveries=0
         GameState.clearWaypoint()
         testTarget = target
         phone = true; drive = true; perf = true
@@ -396,6 +417,15 @@ object Bench {
         secN++; secInt += interval; secWorst = max(secWorst, interval); secCpu += cpu; secDraws += draws; secVerts += verts
         if (inGameNow && !inGame) { inGame = true; runStart = end; startPhase(end) }
         if (inGameNow) {
+            rawFrames.add(interval); rawCpu+=cpu; maxCpu=max(maxCpu,cpu)
+            if(interval>22.0) {
+                rawHitches++
+                if(prevRetargets>0) rawRetargetHitches++ else if(prevUploads>0) rawUploadHitches++
+            }
+            tileSum+=tiles; tilePeak=max(tilePeak,tiles)
+            minThermal=min(minThermal,Thermal.status); maxThermal=max(maxThermal,Thermal.status)
+            // Use the already off-thread memory sampler, no Debug.getMemoryInfo on the rendering thread.
+            if(end-peakSampleAt>1_000_000_000L) { peakSampleAt=end; peakPss=max(peakPss,MemTrack.lastPssMb) }
             measuredFrames++
             maxInterval=max(maxInterval,interval)
             maxStreaming=max(maxStreaming,frameSec[16])
@@ -435,7 +465,11 @@ object Bench {
                     cpuSecAcc[i]/ff,peak[i],gpu,samples[i],byDraw[i].toDouble()/ff,byVertex[i]/(3.0*ff))
             })
             val ui=uiFrames.getAndSet(0)
-            if (ui>0) Log.i(TAG,"UI ms/draw HUD=${uiTime.getAndSet(0)/(ui*1e6)} minimap=${mapTime.getAndSet(0)/(ui*1e6)}")
+            if (ui>0) {
+                val u=uiTime.getAndSet(0); val m=mapTime.getAndSet(0)
+                if(inGame) { uiPhaseNs+=u; mapPhaseNs+=m; uiPhaseN+=ui }
+                Log.i(TAG,"UI ms/draw HUD=${u/(ui*1e6)} minimap=${m/(ui*1e6)}")
+            }
             byDraw.fill(0); byVertex.fill(0); samples.fill(0); peak.fill(0.0); gpuSecAcc.fill(0.0)
             cpuSecAcc.fill(0.0)
             Log.i(TAG, "  kverts/cat " + CATS.indices.joinToString(" ") { "${CATS[it]}=${catVerts[it] / ff / 1000}" })
@@ -484,6 +518,9 @@ object Bench {
 
     private fun startPhase(now: Long) {
         hitchUp = 0; hitchRt = 0; hitchOther = 0; droppedFrames = 0; phRecoveries = 0
+        rawFrames.reset(); rawHitches=0; rawUploadHitches=0; rawRetargetHitches=0; rawCpu=0.0; maxCpu=0.0; minThermal=Int.MAX_VALUE; maxThermal=0
+        tileSum=0L; tilePeak=0; peakPss=MemTrack.lastPssMb; peakSampleAt=0L
+        uiPhaseNs=0L; mapPhaseNs=0L; uiPhaseN=0L
         phaseDraws.fill(0L); phaseVertices.fill(0L)
         phaseTime.fill(0.0); measuredFrames=0L; maxInterval=0.0; maxStreaming=0.0; over33=0L
         phGpuSec.fill(0.0); phGpuSecN.fill(0)
@@ -491,7 +528,7 @@ object Bench {
         hist.fill(0); phN = 0; phInt = 0.0; phCpu = 0.0; phGpu = 0.0; phGpuN = 0; phStart = now; phT0Temp = temp()
     }
     private fun summary(now: Long) {
-        if (phN == 0L) return
+        if (rawFrames.count == 0L) return
         // 1% low: the fps of the slowest 1% of frames (99th percentile interval)
         var acc = 0L; var p99 = 100.0; val lim = (phN * 99 + 99) / 100
         for (b in hist.indices) { acc += hist[b]; if (acc >= lim) { p99 = (b + 1) / 4.0; break } }
@@ -504,10 +541,30 @@ object Bench {
             .joinToString(" · ") { String.format(java.util.Locale.US, "%s %.2f", SEC[it], phGpuSec[it] / phGpuSecN[it]) }
         localCosts = top + String.format(java.util.Locale.US,"Picco %.1f ms · Chunk %.2f ms · Oltre 33 ms %d",maxInterval,maxStreaming,over33) +
             (if (gpuTop.isNotEmpty()) listOf("GPU (ms): $gpuTop") else emptyList())
-        last = org.json.JSONObject().put("secs", secs.roundToInt()).put("fps", (phN * 10000.0 / max(1.0, phInt)).roundToInt() / 10.0).put("low1", (10000.0 / p99).roundToInt() / 10.0)
-            .put("over20ms", over20ms).put("cpuMs", (phCpu / phN * 100).roundToInt() / 100.0).put("hitches", hitchUp + hitchRt + hitchOther).put("hitchUpload", hitchUp).put("hitchRetarget", hitchRt)
+        val rawN=maxOf(1L,rawFrames.count)
+        val rawP99=rawFrames.percentile(0.99)
+        val rawP999=rawFrames.percentile(0.999)
+        fun round(v:Double)=(v*100).roundToInt()/100.0
+        last = org.json.JSONObject().put("schema",2).put("scene",if(cameraTurns) "grand_canal_camera_sweep" else "grand_canal_rialto_accademia")
+            .put("secs", secs.roundToInt()).put("frames",rawFrames.count)
+            .put("fps",round(rawFrames.fps())).put("low1",round(1000.0/max(0.25,rawP99)))
+            .put("low01",round(1000.0/max(0.25,rawP999)))
+            .put("p50Ms",rawFrames.percentile(0.5)).put("p95Ms",rawFrames.percentile(0.95))
+            .put("p99Ms",rawP99).put("p999Ms",rawP999)
+            .put("over50ms",rawFrames.over50).put("over2xMedian",rawFrames.aboveTwiceMedian())
+            .put("below60Ms",round(rawFrames.below60Ms)).put("below90Ms",round(rawFrames.below90Ms))
+            .put("below60Count",rawFrames.below60Count).put("below90Count",rawFrames.below90Count)
+            .put("filteredFps",round(phN*1000.0/max(1.0,phInt))).put("filteredLow1",if(phN>0) round(1000.0/p99) else -1.0)
+            .put("recoveryExcludedFrames",droppedFrames)
+            .put("batteryEndPct",batteryPct).put("charging",charging)
+            .put("thermalMin",if(minThermal==Int.MAX_VALUE) -1 else minThermal).put("thermalMax",maxThermal)
+            .put("tilesAvg",round(tileSum.toDouble()/rawN)).put("tilesPeak",tilePeak)
+            .put("peakSampledPssMb",peakPss).put("maxCpuMs",round(maxCpu))
+            .put("hudMs",if(uiPhaseN>0) round(uiPhaseNs/(uiPhaseN*1e6)) else -1.0)
+            .put("minimapMs",if(uiPhaseN>0) round(mapPhaseNs/(uiPhaseN*1e6)) else -1.0)
+            .put("over20ms",rawFrames.over20).put("cpuMs",round(rawCpu/rawN)).put("hitches",rawHitches).put("hitchUpload",rawUploadHitches).put("hitchRetarget",rawRetargetHitches)
             .put("tempFrom", phT0Temp.toDouble()).put("tempTo", temp().toDouble()).put("thermal", thermal()).put("fpsTarget", if (testTarget > 0) testTarget else Settings.fpsTarget).put("testTarget",testTarget).put("recoveries", phRecoveries)
-            .put("mem", try { MemTrack.snapshot() } catch (_: Throwable) { "" }).put("fpsCap", Thermal.fps()).put("loadStep", Thermal.loadStep).put("heatStep", Thermal.step)
+            .put("mem", MemTrack.last).put("fpsCap", Thermal.fps()).put("loadStep", Thermal.loadStep).put("heatStep", Thermal.step)
             .put("scale", (com.blazebaal.venice.ui.GameState.renderScale * 100).roundToInt()).put("quality", Settings.quality)
             .put("drawsPerFrame", org.json.JSONObject().also { j ->
                 for (i in SEC.indices) if (phaseDraws[i]>0) j.put(SEC[i],phaseDraws[i].toDouble()/maxOf(1L,measuredFrames))
@@ -518,23 +575,25 @@ object Bench {
             .put("displayHz", Thermal.displayHz.toDouble()).put("modes", Thermal.modes?.joinToString("/") { it.roundToInt().toString() } ?: "")
             .put("vsyncPaced", com.blazebaal.venice.core.FramePace.vsyncPaced(Thermal.displayHz, Thermal.fps()))
             .put("surfaceK", (com.blazebaal.venice.ui.GameState.surfaceK * 100).roundToInt())
-            .put("maxStreamingMs",maxStreaming).put("over33ms",over33).put("maxFrameMs",maxInterval)
-            .put("gpuFrameMs", if (phGpuN > 0) (phGpu / phGpuN * 100).roundToInt() / 100.0 else -1.0)
+            .put("maxStreamingMs",maxStreaming).put("over33ms",rawFrames.over33).put("maxFrameMs",rawFrames.maxMs)
+            .put("gpuFrameSamples",phGpuN).put("gpuFrameMs", if (phGpuN > 0) (phGpu / phGpuN * 100).roundToInt() / 100.0 else -1.0)
+            .put("gpuPassSamples",org.json.JSONObject().also { j -> for(i in SEC.indices) if(phGpuSecN[i]>0) j.put(SEC[i],phGpuSecN[i]) })
             .put("gpuPass", org.json.JSONObject().also { j -> for (i in SEC.indices) if (phGpuSecN[i] >= 10) j.put(SEC[i], (phGpuSec[i] / phGpuSecN[i] * 100).roundToInt() / 100.0) })
             .put("cpuPass", org.json.JSONObject().also { j -> for (i in SEC.indices) if (phaseTime[i] > 0) j.put(SEC[i], (phaseTime[i] / maxOf(1L, measuredFrames) * 100).roundToInt() / 100.0) })
         Log.i(TAG, String.format(java.util.Locale.US,
             "SUMMARY phase=%d secs=%.0f frames=%d avgfps=%.1f low1=%.1f p99=%.2fms cpu=%.2fms gpu=%s simple=%b temp=%.1f->%.1f therm=%d",
-            phIdx, secs, phN, if (phInt > 0) phN * 1000.0 / phInt else 0.0, 1000.0 / p99, p99, phCpu / phN,
+            phIdx, secs, phN, if (phInt > 0) phN * 1000.0 / phInt else 0.0, 1000.0 / p99, p99, phCpu / maxOf(1L,phN),
             if (phGpuN > 0) String.format(java.util.Locale.US, "%.2fms", phGpu / phGpuN) else "n/a", Settings.simple, phT0Temp, temp(), thermal()) +
             " hitches>22ms: after-upload=$hitchUp after-retarget=$hitchRt other=$hitchOther stuck-recoveries=$phRecoveries dropped-frames=$droppedFrames")
     }
 
     private var tempAt = 0L; private var tempV = 0f
+    private var batteryPct=-1; private var charging=false
     private fun temp(): Float {
         val now = System.nanoTime()
         if (now - tempAt > 5_000_000_000L) {
             tempAt = now
-            try { appCtx?.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { tempV = it.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f } } catch (_: Exception) { }
+            try { appCtx?.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { tempV = it.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f; batteryPct=it.getIntExtra(BatteryManager.EXTRA_LEVEL,-1); charging=it.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0 } } catch (_: Exception) { }
         }
         return tempV
     }
