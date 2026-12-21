@@ -149,9 +149,13 @@ class WorkshopScene(private val ctx: Context) {
     fun release() {
         releaseMeshes(); loaded = null; tier = -1; siteId = null
         refl?.release(); refl = null; waterQuad?.release(); waterQuad = null; unitBox?.release(); unitBox = null; unitRod?.release(); unitRod = null
+        strapMesh?.release(); strapMesh = null; steelMesh?.release(); steelMesh = null
         if (atlas != 0) { glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0 }
     }
     fun lost() { cone = null; lampM = null; backP = null; backQ = null; backdrop = 0; interior = null; glassM = null; shafts = null; outboard = null; starter = null; hull = null; refl = null; waterQuad = null; unitBox = null; unitRod = null
+        // the rig's yellow steel and its straps too: kept across a lost GL context they drew nothing, so after the app had
+        // been in the background the crane's bars and cables were missing in every yard
+        strapMesh = null; steelMesh = null
         details.fill(null); swapFrom = null; swapTo = null; viewTab = -1; exitProp = false; componentKey = ""; displayMods = null; wire = 0f; swap = 0f; swapOut = false; openCowl = 0f; propPull = 0f; particleP = null; atlas = 0; prog = null; waterP = null; shaftP = null; tier = -1; siteId = null; look.lost() }
     val tierLoaded get() = tier
 
@@ -1174,6 +1178,8 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
                 section(wx, bx, bz)
             }
             c.step(stepDt, -reach, reach, barZ - 0.07f, if (ok) this else null)
+            // a strap that went bad (NaN from a degenerate hull section) vanished for the rest of the visit: hang it again
+            if (!(c.py[c.n / 2].isFinite() && c.pz[c.n / 2].isFinite())) { c.sized = false; continue }
             for (k in 1 until c.n) segYZ(pr, strap, wx, c.py[k - 1], c.pz[k - 1], c.py[k], c.pz[k], 0.16f, 0.03f)
         }
         // the beam that ties the two stems together (the rig stays square)

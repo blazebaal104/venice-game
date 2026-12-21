@@ -227,7 +227,7 @@ private fun Suite.define() {
     }
     // ---------------------------------------------------------------- the boat workshops (core/Workshop, core/WorkshopCatalog)
     fun loadCatalog() { val dir = File(assets, "workshop"); WorkshopCatalog.load { File(dir, it).readText() } }
-    test("workshops: five yards spread over Venice, each door on the shore with open water in front, the hall carved to water, clear of landmarks and ACTV stops") {
+    test("workshops: five yards spread over Venice, each door on the shore with open water in front, the hall carved to water, no quay across the door, clear of landmarks and ACTV stops") {
         val ws = Workshop.SITES
         check(ws.size == 5 && ws.map { it.id }.distinct().size == 5) { "five workshops with distinct ids" }
         for (s in ws) {
@@ -240,6 +240,15 @@ private fun Suite.define() {
             // nothing of the quay pokes through it and the boat drives in on water
             check(land == 0) { "${s.id}: land left inside the hall ($land of $ln)" }
             check(world.solid(s.beaconX, s.beaconY) < 0.05f) { "${s.id}: the beacon is not on water" }
+            // no quay wall (and its strip of fondamenta) across the door or through the hall: every wall segment sampled
+            // along its length, not just at its ends (a long straight quay ran right across three doors)
+            val (tx0, ty0) = world.tileCoords(s.x, s.y)
+            for (dtx in -1..1) for (dty in -1..1) { val t = world.tile(tx0 + dtx, ty0 + dty) ?: continue
+                for (wl in t.walls) for (k in 0 until wl.size / 2 - 1) for (q in 0..60) { val f = q / 60f
+                    val x = t.ox + wl[k * 2] + (wl[k * 2 + 2] - wl[k * 2]) * f; val y = t.oy + wl[k * 2 + 1] + (wl[k * 2 + 3] - wl[k * 2 + 1]) * f
+                    val d = s.depthOf(x, y); val ac = s.acrossOf(x, y)
+                    check(!(d in -7f..s.depth && abs(ac) < s.halfWide)) { "${s.id}: a quay wall crosses the door or the hall at %.1f m in, %.1f m across".format(d, ac) }
+                } }
             for (b in s.blocks()) check(b[3] <= 8f) { "${s.id}: block half-length ${b[3]} > 8 m" }
             for (o in ws) if (o !== s) check(hypot(o.x - s.x, o.y - s.y) > 300f) { "${s.id} and ${o.id} are too close: spread them over the city" }
             for (l in File(assets, "landmarks/landmarks.txt").readLines()) {

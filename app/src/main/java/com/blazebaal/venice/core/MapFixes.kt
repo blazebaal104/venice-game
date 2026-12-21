@@ -41,6 +41,23 @@ object MapFixes {
         return abs(dx * c + dy * s) < z[3] && abs(-dx * s + dy * c) < z[4]
     }
 
+    /** the part of the segment a -> b inside the box [z] as [t0, t1] (0..1 along it, the box widened by 0.3 m), or null */
+    private fun segIn(z: FloatArray, ax: Float, ay: Float, bx: Float, by: Float): FloatArray? {
+        val c = cos(z[2]); val s = sin(z[2])
+        val u0 = (ax - z[0]) * c + (ay - z[1]) * s; val v0 = -(ax - z[0]) * s + (ay - z[1]) * c
+        val u1 = (bx - z[0]) * c + (by - z[1]) * s; val v1 = -(bx - z[0]) * s + (by - z[1]) * c
+        var t0 = 0f; var t1 = 1f
+        fun clip(p0: Float, p1: Float, h: Float): Boolean {
+            val d = p1 - p0
+            if (abs(d) < 1e-6f) return abs(p0) < h
+            var a = (-h - p0) / d; var b = (h - p0) / d
+            if (a > b) { val x = a; a = b; b = x }
+            t0 = max(t0, a); t1 = min(t1, b); return t0 < t1
+        }
+        if (!clip(u0, u1, z[3] + 0.3f) || !clip(v0, v1, z[4] + 0.3f)) return null
+        return floatArrayOf(t0, t1)
+    }
+
     fun applyTo(t: TileData): TileData {
         val hit = (water + workshops).filter { z -> val r = z[3] + z[4] + 2f
             z[0] + r > t.ox && z[0] - r < t.ox + TILE_SIZE && z[1] + r > t.oy && z[1] - r < t.oy + TILE_SIZE }
@@ -63,17 +80,31 @@ object MapFixes {
         val keepPts = t.points.indices.filter { i -> val p = t.points[i]; box.none { inside(it, t.ox + p.x, t.oy + p.y) } }
         val keepPi = t.piers.indices.filter { !mid(t.piers[it].xy) }
         val keepPo = t.pierPolys.indices.filter { !mid(t.pierPolys[it].xy) }
-        // the quay walls: a long one whose middle is outside still crosses the hall - cut out the stretches inside
+        // the quay walls: a long one whose middle is outside still crosses the hall - cut out the stretches inside. Each
+        // segment is clipped against the boxes exactly (a straight quay of 100 m with both ends far away ran right across
+        // the door: the strip of fondamenta in front of the shutter)
         val cut = ArrayList<FloatArray>()
         for (w in walls) {
             val n = w.size / 2; var run = ArrayList<Float>()
             fun flush() { if (run.size >= 4) cut.add(run.toFloatArray()); run = ArrayList() }
             for (i in 0 until n - 1) {
-                val mx = t.ox + (w[i * 2] + w[i * 2 + 2]) / 2; val my = t.oy + (w[i * 2 + 1] + w[i * 2 + 3]) / 2
-                val ax = t.ox + w[i * 2]; val ay = t.oy + w[i * 2 + 1]; val bx = t.ox + w[i * 2 + 2]; val by = t.oy + w[i * 2 + 3]
-                if (box.any { inside(it, mx, my) || inside(it, ax, ay) || inside(it, bx, by) }) { flush(); continue }
-                if (run.isEmpty()) { run.add(w[i * 2]); run.add(w[i * 2 + 1]) }
-                run.add(w[i * 2 + 2]); run.add(w[i * 2 + 3])
+                val ax = w[i * 2]; val ay = w[i * 2 + 1]; val bx = w[i * 2 + 2]; val by = w[i * 2 + 3]
+                val ins = ArrayList<FloatArray>()
+                for (z in box) segIn(z, t.ox + ax, t.oy + ay, t.ox + bx, t.oy + by)?.let { ins.add(it) }
+                if (ins.isEmpty()) {
+                    if (run.isEmpty()) { run.add(ax); run.add(ay) }
+                    run.add(bx); run.add(by); continue
+                }
+                ins.sortBy { it[0] }
+                var u = 0f
+                for (iv in ins) {
+                    if (iv[0] > u + 1e-4f) {
+                        if (run.isEmpty()) { run.add(ax + (bx - ax) * u); run.add(ay + (by - ay) * u) }
+                        run.add(ax + (bx - ax) * iv[0]); run.add(ay + (by - ay) * iv[0])
+                    }
+                    flush(); u = max(u, iv[1])
+                }
+                if (u < 1f - 1e-4f) { run.add(ax + (bx - ax) * u); run.add(ay + (by - ay) * u); run.add(bx); run.add(by) }
             }
             flush()
         }
