@@ -98,10 +98,10 @@ class HudView(ctx: Context) : View(ctx) {
     // beside that, and one pill at the bottom centre (the pump on offer, or the tow when dry)
     // the dashboard: the speedometer top left; under it the fuel gauge (a dial in litres with its reserve lamp) and the
     // instrument panel (revs, engine temperature, compass, warning lamps); the cans' button at the panel's end
-    private fun fuelDialC() = PointF(margin + 34 * s, margin + 136 * s)
-    private fun sensorRect() = RectF(margin + 74 * s, margin + 106 * s, margin + 216 * s, margin + 166 * s)
+    private fun fuelDialC() = PointF(margin + 34 * s, margin + 142 * s)
+    private fun sensorRect() = RectF(margin + 74 * s, margin + 118 * s, margin + 216 * s, margin + 174 * s)
     private fun canBtn(): PointF { val r = sensorRect(); return PointF(r.right + 24 * s, r.centerY()) }
-    private fun belowDash() = margin + 174 * s
+    private fun belowDash() = margin + 182 * s
     private fun fuelPill(): RectF {
         val txt = fuelPillText(); val w = ink.width(txt, 13f, spacing = 0.05f) + 58 * s; val h = 40 * s
         val bottom = if (GameState.taxiOn) moorRect().top - 10 * s else height - margin - 14 * s
