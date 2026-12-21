@@ -47,8 +47,18 @@ class LmModel(val asset: String) {
     var mesh: Mesh? = null
     /** 0 not loaded, 1 being decoded, 2 decoded (data waiting for the upload) */
     @Volatile var state = 0
-    @Volatile var data: FloatArray? = null
+    @Volatile var data: Welded? = null
     var partial: Mesh? = null
+    /** a decoded model ready for the GPU: equal vertices merged and the normals packed, in place (no second 25 MB array) */
+    class Welded(raw: FloatArray) {
+        private val w = MeshIndex.weldNear(java.nio.FloatBuffer.wrap(raw), 12)
+        val verts = w?.verts ?: (raw.size / 12); val index = w?.index
+        private val plain = java.nio.FloatBuffer.wrap(raw, 0, verts * 12).slice()
+        val buf = CityNormals.compact(plain, 12, ten = true)!!
+        val packed = buf !== plain
+        val stride = if (packed) 10 else 12
+        val floats = verts * stride; val count = index?.size ?: verts
+    }
     var uploadedFloats = 0
     /** bumped when released while decoding: that decode is thrown away */
     @Volatile var gen = 0
@@ -367,9 +377,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if(m.state==0 && need && System.nanoTime()>=m.retryAtNs && landmarkInFlight.compareAndSet(0,1)) {
             m.state=1; val g=m.gen
             lmPool.execute {
-                val data=try { readMeshFloats(ctx,m.asset) } catch (_:OutOfMemoryError) { null }
+                val data=try { readMeshFloats(ctx,m.asset)?.takeIf { it.isNotEmpty() && it.size%12==0 }?.let { LmModel.Welded(it) } } catch (_:OutOfMemoryError) { null }
                 synchronized(m) {
-                    if(g==m.gen && m.state==1 && data!=null && data.isNotEmpty() && data.size%12==0) { m.data=data; m.state=2 }
+                    if(g==m.gen && m.state==1 && data!=null) { m.data=data; m.state=2 }
                     else { if(g==m.gen && m.state==1) m.retryAtNs=System.nanoTime()+10_000_000_000L; m.state=0; landmarkInFlight.decrementAndGet() }
                 }
             }
@@ -379,15 +389,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // Allocation of storage is a separate operation from a 256 KiB transfer.
             val partial=m.partial
             if(partial==null) {
-                m.partial=Mesh(null,data.size/12)
+                m.partial=Mesh(null,data.count,data.stride,packedNormals=data.packed,tenBit=true,indexed=data.index!=null,verts=data.verts)
                 m.uploadedFloats=0
             } else {
-                val n=minOf(65520,data.size-m.uploadedFloats)
-                if(n>0) {
-                    partial.updateRange(data,m.uploadedFloats/12,n/12)
+                val ix=data.index; val all=data.floats+(ix?.size ?: 0)
+                if(m.uploadedFloats<data.floats) {
+                    val n=minOf(65520,data.floats-m.uploadedFloats)
+                    partial.fill(data.buf,m.uploadedFloats,n)
+                    m.uploadedFloats+=n
+                } else if(ix!=null && m.uploadedFloats<all) {
+                    val at=m.uploadedFloats-data.floats; val n=minOf(65536,ix.size-at)
+                    partial.fillIndex(ix,at,n)
                     m.uploadedFloats+=n
                 }
-                if(m.uploadedFloats>=data.size) {
+                if(m.uploadedFloats>=all) {
                     m.mesh=partial; m.partial=null; m.data=null; m.state=0
                     landmarkInFlight.decrementAndGet()
                 }

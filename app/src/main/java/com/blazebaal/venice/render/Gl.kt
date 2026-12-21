@@ -76,9 +76,14 @@ class Program(vs: String, fs: String, name: String) {
 fun floatBuffer(a: FloatArray): FloatBuffer =
     ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(a); position(0) }
 
-/** Non-indexed triangle mesh with the 12-float layout (pos, normal, uv, attr) unless told otherwise. */
-class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray = intArrayOf(3, 3, 2, 4), src: FloatArray? = null, packedNormals: Boolean = false) {
+/** Triangle mesh with the 12-float layout (pos, normal, uv, attr) unless told otherwise.
+ *  Built from an array it is welded (core/MeshIndex): equal vertices stored and shaded once, normals in 4 bytes instead
+ *  of 12. [count] and the ranges given to drawRange still number the original, written-out vertices. */
+class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, private val layout: IntArray = intArrayOf(3, 3, 2, 4), src: FloatArray? = null, packedNormals: Boolean = false, tenBit: Boolean = false,
+           /** a ready index list ([count] entries into [verts] vertices, streamed in with fill / fillIndex) */
+           indexed: Boolean = false, val verts: Int = count, weld: Boolean = src != null && stride >= 12 && count >= 60) {
     val vao: Int; val vbo: Int
+    private var ibo = 0; private var type = 0; private var isz = 0
     /** from an array: uploaded in pieces through one shared staging buffer (on Android a direct buffer is a block of the
      *  Java heap that can't move: one per mesh, thrown away at once, left that space full of holes until a city tile's
      *  big buffer no longer fit anywhere) */
@@ -86,15 +91,43 @@ class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray
 
     companion object {
         private const val STAGE = 1 shl 18          // floats (1 MB)
-        private var stage: FloatBuffer? = null
+        private var stage: FloatBuffer? = null; private var stageI: java.nio.IntBuffer? = null; private var stageB: ByteBuffer? = null
+        private val DEFAULT = intArrayOf(3, 3, 2, 4)
+        private fun stage(): FloatBuffer {
+            stage?.let { return it }
+            val b = ByteBuffer.allocateDirect(STAGE * 4).order(ByteOrder.nativeOrder())
+            stageB = b; stageI = b.asIntBuffer()
+            return b.asFloatBuffer().also { stage = it }
+        }
         /** data[from until from + n] into the bound GL_ARRAY_BUFFER at float offset `at`, a megabyte at a time (GL thread) */
         fun stream(data: FloatArray, from: Int, n: Int, at: Int) {
-            val st = stage ?: ByteBuffer.allocateDirect(STAGE * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().also { stage = it }
+            val st = stage()
             var done = 0
             while (done < n) {
                 val k = kotlin.math.min(STAGE, n - done)
                 st.clear(); st.put(data, from + done, k); st.flip()
                 glBufferSubData(GL_ARRAY_BUFFER, (at + done) * 4, k * 4, st)
+                done += k
+            }
+        }
+        /** index[from until from + n] into the bound GL_ELEMENT_ARRAY_BUFFER, as shorts or ints */
+        private fun streamIndex(ix: IntArray, from: Int, n: Int, short: Boolean) {
+            stage(); val sb = stageB!!; val cap = if (short) STAGE * 2 else STAGE
+            var done = 0
+            while (done < n) {
+                val k = kotlin.math.min(cap, n - done)
+                if (short) {
+                    // (two indices an int, little-endian: every Android device)
+                    val st = stageI!!; st.clear()
+                    var i = 0
+                    while (i + 1 < k) { st.put(ix[from + done + i] or (ix[from + done + i + 1] shl 16)); i += 2 }
+                    if (i < k) st.put(ix[from + done + i])
+                    sb.clear(); sb.limit(k * 2)
+                    glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, (from + done) * 2, k * 2, sb)
+                } else {
+                    val st = stageI!!; st.clear(); st.put(ix, from + done, k); st.flip()
+                    glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, (from + done) * 4, k * 4, st)
+                }
                 done += k
             }
         }
@@ -109,33 +142,83 @@ class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray
         glGenBuffers(1, a, 0); vbo = a[0]
         glBindVertexArray(vao)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        if (buf != null) { buf.position(0); glBufferData(GL_ARRAY_BUFFER, count * stride * 4, buf, GL_STATIC_DRAW) }
-        else { glBufferData(GL_ARRAY_BUFFER, count * stride * 4, null, GL_STATIC_DRAW); if (src != null && count > 0) stream(src, 0, count * stride, 0) }
-        bytes = count.toLong() * stride * 4; com.blazebaal.venice.MemTrack.vboAdd(bytes)
-        var off = 0
-        for ((loc, n) in layout.withIndex()) {
-            glEnableVertexAttribArray(loc)
-            if (packedNormals && loc == 1) {
-                glVertexAttribPointer(loc, 3, GL_BYTE, true, stride * 4, off * 4)
-                off++
-            } else {
-                glVertexAttribPointer(loc, n, GL_FLOAT, false, stride * 4, off * 4)
-                off += n
+        val w = if (weld && src != null) com.blazebaal.venice.core.MeshIndex.weld(src, count, stride)?.takeIf { it.verts < count * 0.86f } else null
+        if (w != null && src != null) {
+            val ten = stride == 12 && layout.contentEquals(DEFAULT)      // the shared layout: the normal in one word
+            val fs = if (ten) 10 else stride
+            glBufferData(GL_ARRAY_BUFFER, w.verts * fs * 4, null, GL_STATIC_DRAW)
+            val from = w.src!!; val st = stage(); val si = stageI!!
+            var v = 0; val per = STAGE / fs
+            while (v < w.verts) {
+                val k = kotlin.math.min(per, w.verts - v)
+                st.clear()
+                for (i in 0 until k) {
+                    val o = from[v + i] * stride
+                    if (ten) {
+                        st.put(src, o, 3)
+                        si.put(st.position(), com.blazebaal.venice.core.MeshIndex.normal10(src[o + 3], src[o + 4], src[o + 5])); st.position(st.position() + 1)
+                        st.put(src, o + 6, 6)
+                    } else st.put(src, o, stride)
+                }
+                st.flip()
+                glBufferSubData(GL_ARRAY_BUFFER, v * fs * 4, k * fs * 4, st)
+                v += k
             }
+            attribs(fs, if (ten) 2 else 0)
+            index(w.verts, w.index)
+            track(w.verts.toLong() * fs * 4 + count.toLong() * isz)
+        } else {
+            if (buf != null) { buf.position(0); glBufferData(GL_ARRAY_BUFFER, count * stride * 4, buf, GL_STATIC_DRAW) }
+            else { glBufferData(GL_ARRAY_BUFFER, verts * stride * 4, null, GL_STATIC_DRAW); if (src != null && count > 0) stream(src, 0, count * stride, 0) }
+            attribs(stride, if (!packedNormals) 0 else if (tenBit) 2 else 1)
+            if (indexed) index(verts, null)
+            track(verts.toLong() * stride * 4 + (if (indexed) count.toLong() * isz else 0L))
         }
         glBindVertexArray(0)
     }
+    private fun track(b: Long) { com.blazebaal.venice.MemTrack.vboAdd(b - bytes); bytes = b }
+    /** the attributes of the bound VAO; [normals]: 0 three floats, 1 three signed bytes (the city), 2 10 bits an axis */
+    private fun attribs(fs: Int, normals: Int) {
+        var off = 0
+        for ((loc, n) in layout.withIndex()) {
+            glEnableVertexAttribArray(loc)
+            if (normals != 0 && loc == 1) {
+                if (normals == 1) glVertexAttribPointer(loc, 3, GL_BYTE, true, fs * 4, off * 4)
+                else glVertexAttribPointer(loc, 4, GL_INT_2_10_10_10_REV, true, fs * 4, off * 4)
+                off++
+            } else {
+                glVertexAttribPointer(loc, n, GL_FLOAT, false, fs * 4, off * 4)
+                off += n
+            }
+        }
+    }
+    /** the index buffer of the bound VAO: 16-bit whenever the vertices fit */
+    private fun index(nv: Int, ix: IntArray?) {
+        val short = nv <= 65535
+        type = if (short) GL_UNSIGNED_SHORT else GL_UNSIGNED_INT; isz = if (short) 2 else 4
+        val a = IntArray(1); glGenBuffers(1, a, 0); ibo = a[0]
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo)
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, count * isz, null, GL_STATIC_DRAW)
+        if (ix != null) streamIndex(ix, 0, count, short)
+    }
 
-    fun draw() { if (count == 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, 0, count); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += count; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += count.toLong() }
+    fun draw() { drawRange(0, count) }
+    /** vertices first .. first+n only (one section of a model) */
+    fun drawRange(first: Int, n: Int) {
+        if (n <= 0) return
+        glBindVertexArray(vao)
+        if (ibo != 0) glDrawElements(GL_TRIANGLES, n, type, first * isz) else glDrawArrays(GL_TRIANGLES, first, n)
+        com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += n.toLong()
+    }
     fun release() {
-        glDeleteBuffers(1, intArrayOf(vbo), 0); glDeleteVertexArrays(1, intArrayOf(vao), 0)
+        glDeleteBuffers(if (ibo != 0) 2 else 1, intArrayOf(vbo, ibo), 0); glDeleteVertexArrays(1, intArrayOf(vao), 0)
         com.blazebaal.venice.MemTrack.vboAdd(-bytes); bytes = 0L
     }
     /** floats from .. from+n of src into the same place of this (empty-made) buffer: a big mesh uploaded a piece per
      *  call, spread over frames, instead of one 20 MB glBufferData that stalls the frame it lands in */
     fun fill(src: FloatBuffer, from: Int, n: Int) {
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        val st = stage ?: ByteBuffer.allocateDirect(STAGE * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().also { stage = it }
+        val st = stage()
         var done=0
         while(done<n) {
             val k=minOf(STAGE,n-done)
@@ -147,16 +230,32 @@ class Mesh(buf: FloatBuffer?, val count: Int, stride: Int = 12, layout: IntArray
             done+=k
         }
     }
-    /** vertices first .. first+n only (one section of a model) */
-    fun drawRange(first: Int, n: Int) { if (n <= 0) return; glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, first, n); com.blazebaal.venice.Bench.draws++; com.blazebaal.venice.Bench.verts += n; com.blazebaal.venice.Bench.catVerts[com.blazebaal.venice.Bench.cat] += n.toLong() }
-    /** re-upload vertices first .. first+n from data (the same positions in it) */
+    /** indices from .. from+n (from even) of a mesh made with indexed = true */
+    fun fillIndex(ix: IntArray, from: Int, n: Int) {
+        glBindVertexArray(vao); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo)
+        streamIndex(ix, from, n, isz == 2)
+        glBindVertexArray(0)
+    }
+    /** a welded mesh that is about to be changed (the first dent): written out again, every vertex its own */
+    private fun unweld(data: FloatArray) {
+        glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, vbo)
+        glBufferData(GL_ARRAY_BUFFER, count * stride * 4, null, GL_DYNAMIC_DRAW)
+        stream(data, 0, kotlin.math.min(data.size, count * stride), 0)
+        attribs(stride, 0)
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0); glDeleteBuffers(1, intArrayOf(ibo), 0); ibo = 0
+        glBindVertexArray(0)
+        track(count.toLong() * stride * 4)
+    }
+    /** re-upload vertices first .. first+n from data (the same positions in it; data holds the whole mesh) */
     fun updateRange(data: FloatArray, first: Int, n: Int) {
+        if (ibo != 0) { unweld(data); return }
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         // one scratch buffer, grown when needed (a direct buffer per dent piled up native memory)
         stream(data, first * 12, n * 12, first * 12)
     }
     /** new contents, same vertex count (a dent, a scratch) */
     fun update(data: FloatArray) {
+        if (ibo != 0) { unweld(data); return }
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         stream(data, 0, kotlin.math.min(data.size, count * 12), 0)
     }
