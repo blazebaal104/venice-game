@@ -3372,7 +3372,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 // the key, buttons, cover, cord and tiller (the old painted panel is gone: render/DashRender draws the dash)
                 helmParts.draw(vp, frame.copyOf(), hm, sunDir, litSun(k), litSky(k), dt, false)
                 resetState()
-                currentDash()?.let { dd ->
+                if (Bench.on("dash")) currentDash()?.let { dd ->
                     val hv = Controls.cameraMode == 2
                     run {
                         val hi = !Settings.simple && Settings.quality > Settings.PERFORMANCE
