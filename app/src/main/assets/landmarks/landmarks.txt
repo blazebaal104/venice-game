@@ -49,8 +49,8 @@ z_west_dlf_south -1696 883 -38 10 8
 # the boat dealer at Sant'Elena (core/Dealer.kt; tools/blender/boats/venice/shop_santelena.py)
 dealer_santelena   1842.08   -1020.08   -17.2   19.0   10.0
 # the boat workshops (tools/blender/workshops/exterior.py, core/Workshop.SITES): origin 11 m in from the water door
-ws_colombuola   -2874.69   582.01   55.0   11.6   9.6
+ws_colombuola   -2875.17   582.33   58.0   11.6   9.6
 ws_mercato   -2344.43   300.07   140.0   11.6   9.6
-ws_darsena27   1240.96   459.04   275.0   11.6   9.6
-ws_squero   -991.50   -848.53   240.0   11.6   9.6
-ws_corse   -297.78   1355.78   135.0   11.6   9.6
+ws_darsena27   1242.10   459.20   281.0   11.6   9.6
+ws_squero   -989.94   -849.27   249.0   11.6   9.6
+ws_corse   -298.67   1354.77   142.0   11.6   9.6

@@ -108,7 +108,7 @@ class WorkshopScene(private val ctx: Context) {
         refl?.release(); refl = null; waterQuad?.release(); waterQuad = null; unitBox?.release(); unitBox = null; unitRod?.release(); unitRod = null
         if (atlas != 0) { glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0 }
     }
-    fun lost() { interior = null; glassM = null; shafts = null; outboard = null; starter = null; hull = null; refl = null; waterQuad = null; unitBox = null; unitRod = null
+    fun lost() { cone = null; lampM = null; backP = null; backQ = null; backdrop = 0; interior = null; glassM = null; shafts = null; outboard = null; starter = null; hull = null; refl = null; waterQuad = null; unitBox = null; unitRod = null
         atlas = 0; prog = null; waterP = null; shaftP = null; tier = -1; siteId = null; look.lost() }
     val tierLoaded get() = tier
 
@@ -266,7 +266,10 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
             for (l in txt) { val p = l.trim().split(Regex("\\s+")); if (p.size < 5) continue; val t = p[0].toInt(); tileM[t] = p[1].toFloat(); tileMean[t * 3] = p[2].toFloat(); tileMean[t * 3 + 1] = p[3].toFloat(); tileMean[t * 3 + 2] = p[4].toFloat() }
         } catch (e: Exception) { for (t in 0 until 16) { tileM[t] = 2f; tileMean[t * 3] = 0.25f; tileMean[t * 3 + 1] = 0.25f; tileMean[t * 3 + 2] = 0.25f } }
         val bw = 3.3f
-        waterQuad = Mesh(floatArrayOf(-30f, -bw, 12f, -bw, 12f, bw, -30f, -bw, 12f, bw, -30f, bw), 2, intArrayOf(2))
+        // the basin, and out of the door a wide sheet of water to the picture of the real spot
+        waterQuad = Mesh(floatArrayOf(-56f, -bw, 12f, -bw, 12f, bw, -56f, -bw, 12f, bw, -56f, bw,
+            -56f, -40f, -10.2f, -40f, -10.2f, -bw, -56f, -40f, -10.2f, -bw, -56f, -bw,
+            -56f, bw, -10.2f, bw, -10.2f, 40f, -56f, bw, -10.2f, 40f, -56f, 40f), 2, intArrayOf(2))
         unitBox = Mesh(BoatDress.Out().also { BoatDress.box(it, 0f, 0f, 0.5f, 0.5f, 0.5f, 0.5f, -1.3f, floatArrayOf(1f, 1f, 1f)) }.result())
         unitRod = Mesh(BoatDress.Out().also { BoatDress.rod(it, 0f, 0f, 0f, 0f, 0f, 1f, 1f, -1.7f, floatArrayOf(0.62f, 0.64f, 0.66f), 8) }.result())
     }
@@ -278,6 +281,8 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         val top = (layout?.f("crane_z", 6.8f) ?: 6.8f) - 0.6f
         for (k in 0 until 6) { val a = k * PI.toFloat() / 3f + 0.4f; all.add(floatArrayOf(bx + cos(a) * (len * 0.45f + 1.5f), by + sin(a) * 3.6f, top, bx + cos(a) * len * 0.2f, by, bz + 0.6f, 1.15f, 0.82f)) }
         for (k in 0 until 6) { val x = bx - len * 0.6f + k * len * 0.24f; val sy = if (k % 2 == 0) 1f else -1f; all.add(floatArrayOf(x, sy * 5.5f, top - 1.2f, x, sy * 6.5f, 0.95f, 0.7f, 0.7f)) }
+        // the show lights (aimed at the boat once it is up) go first: they are what lights the boat
+        for (k in 0 until showN) all.add(k, floatArrayOf(showP[k * 3], showP[k * 3 + 1], showP[k * 3 + 2], showT[k * 3], showT[k * 3 + 1], showT[k * 3 + 2], 1.9f, 0.9f))
         nSpots = min(min(max, 12), all.size)
         for (i in 0 until nSpots) {
             val s = all[i]
@@ -400,10 +405,19 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         val fz = lay?.f("floor", 0.95f) ?: 0.95f
         when (ph) {
             Workshop.Phase.ARRIVING -> {
-                val u = (Workshop.t / Workshop.ARRIVE_S).coerceIn(0f, 1f)
-                val cx = -6.5f + 3.5f * u; val cy = -5.6f + 0.6f * u; val cz = fz + 2.6f - 0.4f * u
-                camX += (cx - camX) * k; camY += (cy - camY) * k; camZ += (cz - camZ) * k
-                tgtX += (bx - tgtX) * k * 1.5f; tgtY += (0f - tgtY) * k; tgtZ += (1.0f - tgtZ) * k
+                // outside the hall's door, 2 m over the water, watching the boat come; then in through the door's middle
+                // behind it and round to the corner as it settles into the slings
+                val dx0 = Workshop.inDoorX
+                val sIn = ((bx - (dx0 - 9f)) / (Workshop.inBerthX - (dx0 - 9f))).coerceIn(0f, 1f)
+                val wpX = floatArrayOf(dx0 - 13f, dx0 - 4f, dx0 + 1.6f, -6.0f)
+                val wpY = floatArrayOf(-3.6f, -1.0f, -1.3f, -5.4f)
+                val wpZ = floatArrayOf(2.0f, 2.3f, 2.6f, fz + 2.5f)
+                val fs = sIn * 3f; val i = min(2, fs.toInt()); val f = fs - i; val e = f * f * (3f - 2f * f)
+                val cx = wpX[i] + (wpX[i + 1] - wpX[i]) * e; val cy = wpY[i] + (wpY[i + 1] - wpY[i]) * e; val cz = wpZ[i] + (wpZ[i + 1] - wpZ[i]) * e
+                if (Workshop.t < 0.05f) { camX = cx; camY = cy; camZ = cz; tgtX = bx; tgtY = p[1]; tgtZ = 1.0f }
+                val k2 = 1f - exp(-dt * 2.2f)
+                camX += (cx - camX) * k2; camY += (cy - camY) * k2; camZ += (cz - camZ) * k2
+                tgtX += (bx - tgtX) * k2 * 1.5f; tgtY += (p[1] - tgtY) * k2; tgtZ += (1.0f - tgtZ) * k2
                 shift += (0f - shift) * k; shiftY += (0f - shiftY) * k
             }
             Workshop.Phase.LIFTING -> {
@@ -418,8 +432,10 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         Mat4.perspective(Math.toRadians(52.0).toFloat(), w.toFloat() / h, 0.12f, 120f, proj)
         proj[8] += shift; proj[9] += shiftY
         Mat4.mul(proj, view, vp)
-        rig(bx, 0f, bz, len, if (simple) 4 else if (quality <= 1) 8 else 12)
-        val hiTier = !simple && quality >= 1
+        showLights(dt, bx, bz, len, fz)
+        rig(bx, 0f, bz, len, if (simple) 6 else if (quality <= 1) 8 else 12)
+        // light: no mirrored pass (the hall is a menu backdrop; it must not heat the phone)
+        val hiTier = false
         var hasRefl = false
         if (hiTier) {
             val rw = max(64, w / 2); val rh = max(64, h / 2)
@@ -429,7 +445,9 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
             glFrontFace(GL_CW); drawAll(Mat4.mul(vp, mirror), outK, true, mods); glFrontFace(GL_CCW)
             glBindFramebuffer(GL_FRAMEBUFFER, prev[0]); glViewport(0, 0, w, h); hasRefl = true
         }
-        glClearColor(0.02f, 0.02f, 0.03f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        // the void round the hall: a dusky sky colour; out of the door the picture of the real spot (taken as you went in)
+        glClearColor(0.10f * outK, 0.12f * outK, 0.15f * outK, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        drawBackdrop(vp, outK)
         drawAll(vp, outK, false, mods)
         // ---- the water of the basin
         val wp = waterP!!
@@ -456,7 +474,8 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
             glBlendColor(0f, 0f, 0f, 0.22f + 0.6f * look.glassDark)
             boatMatrix(bx, bz); pr.mat4("uModel", model); pr.f("uBaked", 0f); g.draw()
         }
-        if (!simple) {
+        showBeams(vp, outK, bx, bz, len)
+        if (!simple && quality >= 2) {
             val sp = shaftP!!; sp.use(); sp.mat4("uVP", vp); sp.mat4("uModel", ident); sp.f("uOut", outK); sp.f("uK", if (quality >= 2) 0.09f else 0.06f)
             glBlendFunc(GL_ONE, GL_ONE); shafts?.draw()
         }
@@ -469,74 +488,192 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
     // engines from astern, the lights from the bow, the paint from low on the side...). Going from one to another
     // the camera travels on the sphere round the boat - yaw, pitch, distance and target eased together - and is pushed
     // out of a box round the hull, so it never passes through it.
-    private class Shot(var tx: Float = 0f, var tz: Float = 0f, var yaw: Float = 0f, var pitch: Float = 0f, var r: Float = 6f)
+    private class Shot(var tx: Float = 0f, var ty: Float = 0f, var tz: Float = 0f, var yaw: Float = 0f, var pitch: Float = 0f, var r: Float = 6f)
     private val shotFrom = Shot(); private val shotNow = Shot(); private val shotWant = Shot()
     private var shotT = 1f; private var shotInit = false
-    private fun want(part: String, bz: Float, len: Float, out: Shot) {
-        val sheer = bz + sheerMid
-        val half = PI.toFloat() / 2f
+    private var armR = 6f
+    // The shots: each looks at a point ON the hull (its stern, its bow, low on its side for the antifouling...) from a
+    // fixed distance OFF it - the same 3 m or so whatever the boat, so a bigger hull puts the camera further from its
+    // middle, never closer to its detail. The finger can still turn round (and pinch) from any of them; changing the
+    // part starts again from its shot.
+    private fun want(part: String, bx: Float, bz: Float, len: Float, out: Shot) {
+        val sh = look.hullShape
+        val sc = if (hull != null) 1f else Boat.SCALE; val centre = hull?.centre ?: Boat.MESH_CX
+        fun hx(mx: Float) = bx + (mx - centre) * sc
+        val x0 = sh?.x0 ?: (centre - len / 2f / sc); val x1 = sh?.x1 ?: (centre + len / 2f / sc); val L = x1 - x0
+        fun sheer(mx: Float) = bz + (sh?.sheerAt(mx) ?: (sheerMid / sc)) * sc
+        fun half(mx: Float, wz: Float) = (sh?.halfAt(mx, (wz - bz) / sc) ?: (0.9f / sc)) * sc
+        var keel = sheer(x0 + L / 2f); run { val m = x0 + L / 2f; var z = keel; while (z > bz - 1.2f) { if (half(m, z) > 0.05f) keel = z; z -= 0.05f } }
+        val halfPi = PI.toFloat() / 2f
+        val d = 3.0f
         when (part) {
-            "motor", "stern" -> { out.tx = -len * 0.5f; out.tz = sheer - 0.1f; out.yaw = PI.toFloat() * 0.84f; out.pitch = 0.24f; out.r = 2.3f + len * 0.22f }
-            "bow" -> { out.tx = len * 0.36f; out.tz = sheer + 0.05f; out.yaw = 0.5f; out.pitch = 0.3f; out.r = 2.4f + len * 0.3f }
-            "deck", "cabin" -> { out.tx = 0f; out.tz = sheer + 0.15f; out.yaw = -0.95f; out.pitch = 0.78f; out.r = 2.6f + len * 0.55f }
-            "paint", "hull" -> { out.tx = 0f; out.tz = bz + sheerMid * 0.55f; out.yaw = -half - 0.22f; out.pitch = 0.16f; out.r = 2.2f + len * 0.78f }
-            "name" -> { out.tx = -len * 0.3f; out.tz = sheer - 0.15f; out.yaw = -half - 0.42f; out.pitch = 0.16f; out.r = 1.8f + len * 0.32f }
-            "number" -> { out.tx = len * 0.22f; out.tz = sheer - 0.2f; out.yaw = -half + 0.35f; out.pitch = 0.16f; out.r = 1.9f + len * 0.32f }
-            else -> {
-                // the free view: wider, the whole boat on the stage, under the finger
-                if (!Controls.dealerDragging) { Controls.dealerYaw += Controls.dealerSpin * dt0; Controls.dealerSpin *= exp(-dt0 * 2.5f) }
-                out.tx = 0f; out.tz = sheer - 0.15f
-                out.yaw = -0.9f + Controls.dealerYaw
-                out.pitch = (0.3f + Controls.dealerPitch - 0.28f).coerceIn(0.04f, 1.15f)
-                out.r = (2.6f + len * 0.9f) / sqrt(Controls.wsStageK.coerceIn(0.4f, 1f)) * Controls.dealerZoom
-            }
+            "motor", "stern" -> { out.tx = hx(x0); out.ty = 0f; out.tz = sheer(x0) - 0.1f; out.yaw = PI.toFloat() * 0.86f; out.pitch = 0.22f; out.r = d }
+            "bow" -> { val m = x1 - 0.06f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m); out.yaw = 0.55f; out.pitch = 0.28f; out.r = d }
+            "deck", "cabin" -> { val m = x0 + 0.5f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m) + 0.1f; out.yaw = -1.0f; out.pitch = 0.85f; out.r = d + len * 0.25f }
+            "paint", "hull" -> { val m = x0 + 0.5f * L; val z = (sheer(m) + keel) / 2f; out.tx = hx(m); out.ty = -half(m, z); out.tz = z; out.yaw = -halfPi - 0.25f; out.pitch = 0.1f; out.r = d + len * 0.18f }
+            "bottom" -> { val m = x0 + 0.5f * L; out.tx = hx(m); out.ty = -half(m, keel + 0.15f) * 0.6f; out.tz = keel + 0.1f; out.yaw = -halfPi - 0.2f; out.pitch = -0.42f; out.r = d }
+            "number" -> { val m = x1 - 0.3f * L; val z = sheer(m) - 0.3f; out.tx = hx(m); out.ty = -half(m, z); out.tz = z; out.yaw = -halfPi + 0.15f; out.pitch = 0.08f; out.r = d }
+            "name" -> { val m = x0 + 0.07f * L + 0.4f / sc; val z = sheer(m) - 0.2f; out.tx = hx(m); out.ty = -half(m, z); out.tz = z; out.yaw = -halfPi - 0.15f; out.pitch = 0.08f; out.r = d }
+            else -> { val m = x0 + 0.5f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m) - 0.2f; out.yaw = -0.9f; out.pitch = 0.3f; out.r = len * 0.5f + 4.2f }
         }
+        // the finger: turns round the point, tilts, pinches
+        if (!Controls.dealerDragging) { Controls.dealerYaw += Controls.dealerSpin * dt0; Controls.dealerSpin *= exp(-dt0 * 2.5f) }
+        out.yaw += Controls.dealerYaw
+        out.pitch = (out.pitch + Controls.dealerPitch - 0.28f).coerceIn(-0.6f, 1.2f)
+        out.r *= Controls.dealerZoom
     }
     private var dt0 = 0f
     private fun wrapPi(a: Float): Float { var v = a; while (v > PI) v -= 2f * PI.toFloat(); while (v < -PI) v += 2f * PI.toFloat(); return v }
+    /** inside the hall's walls (and over the water or the floor), half a metre clear of them */
+    private fun free(x: Float, y: Float, z: Float, fz: Float, lay: Layout?): Boolean {
+        val bhw = lay?.f("basin_hw", 3.3f) ?: 3.3f
+        val zMin = if (abs(y) < bhw - 0.2f) 0.45f else fz + 0.5f
+        val top = (lay?.f("crane_z", 6.8f) ?: 6.8f) - 0.5f
+        return x > Workshop.inDoorX + 0.5f && x < 9.3f && abs(y) < 7.4f && z > zMin && z < top
+    }
     private fun menuCamera(dt: Float, bx: Float, bz: Float, len: Float, fz: Float, lay: Layout?) {
         dt0 = dt
         val part = Controls.wsPart
         if (!shotInit) {
-            // from wherever the lift left the camera
             shotInit = true
             val dx = camX - tgtX; val dy = camY - tgtY; val dz = camZ - tgtZ; val d = max(0.5f, sqrt(dx * dx + dy * dy + dz * dz))
-            shotNow.tx = tgtX - bx; shotNow.tz = tgtZ; shotNow.yaw = atan2(dy, dx); shotNow.pitch = asin((dz / d).coerceIn(-1f, 1f)); shotNow.r = d
-            lastPart = ""
+            shotNow.tx = tgtX; shotNow.ty = tgtY; shotNow.tz = tgtZ; shotNow.yaw = atan2(dy, dx); shotNow.pitch = asin((dz / d).coerceIn(-1f, 1f)); shotNow.r = d
+            armR = d; lastPart = ""
         }
         if (part != lastPart) {
+            if (lastPart.isNotEmpty()) { Controls.dealerYaw = 0f; Controls.dealerPitch = 0.28f; Controls.dealerZoom = 1f; Controls.dealerSpin = 0f }
             lastPart = part; shotT = 0f
-            shotFrom.tx = shotNow.tx; shotFrom.tz = shotNow.tz; shotFrom.yaw = shotNow.yaw; shotFrom.pitch = shotNow.pitch; shotFrom.r = shotNow.r
+            shotFrom.tx = shotNow.tx; shotFrom.ty = shotNow.ty; shotFrom.tz = shotNow.tz; shotFrom.yaw = shotNow.yaw; shotFrom.pitch = shotNow.pitch; shotFrom.r = shotNow.r
         }
-        want(part, bz, len, shotWant)
-        shotT = min(1f, shotT + dt / 1.05f)
-        val e = shotT * shotT * shotT * (shotT * (shotT * 6f - 15f) + 10f)     // smootherstep: no jolt at either end
+        want(part, bx, bz, len, shotWant)
+        shotT = min(1f, shotT + dt / 1.1f)
+        val e = shotT * shotT * shotT * (shotT * (shotT * 6f - 15f) + 10f)
         if (shotT >= 1f) {
-            // settled: follow the wanted shot directly (the finger, the zoom) with a light easing
-            val kk = 1f - exp(-dt * 9f)
-            shotNow.tx += (shotWant.tx - shotNow.tx) * kk; shotNow.tz += (shotWant.tz - shotNow.tz) * kk
+            val kk = 1f - exp(-dt * 10f)
+            shotNow.tx += (shotWant.tx - shotNow.tx) * kk; shotNow.ty += (shotWant.ty - shotNow.ty) * kk; shotNow.tz += (shotWant.tz - shotNow.tz) * kk
             shotNow.yaw += wrapPi(shotWant.yaw - shotNow.yaw) * kk; shotNow.pitch += (shotWant.pitch - shotNow.pitch) * kk; shotNow.r += (shotWant.r - shotNow.r) * kk
         } else {
-            shotNow.tx = shotFrom.tx + (shotWant.tx - shotFrom.tx) * e; shotNow.tz = shotFrom.tz + (shotWant.tz - shotFrom.tz) * e
+            shotNow.tx = shotFrom.tx + (shotWant.tx - shotFrom.tx) * e; shotNow.ty = shotFrom.ty + (shotWant.ty - shotFrom.ty) * e; shotNow.tz = shotFrom.tz + (shotWant.tz - shotFrom.tz) * e
             shotNow.yaw = shotFrom.yaw + wrapPi(shotWant.yaw - shotFrom.yaw) * e
             shotNow.pitch = shotFrom.pitch + (shotWant.pitch - shotFrom.pitch) * e
-            // swing out a little on the way (an arc round the boat, not a cut across it)
-            shotNow.r = shotFrom.r + (shotWant.r - shotFrom.r) * e + sin(e * PI.toFloat()) * len * 0.18f
+            shotNow.r = shotFrom.r + (shotWant.r - shotFrom.r) * e + sin(e * PI.toFloat()) * len * 0.15f
         }
-        tgtX = bx + shotNow.tx; tgtY = 0f; tgtZ = shotNow.tz
-        var cx = tgtX + cos(shotNow.yaw) * cos(shotNow.pitch) * shotNow.r
-        var cy = tgtY + sin(shotNow.yaw) * cos(shotNow.pitch) * shotNow.r
-        var cz = tgtZ + sin(shotNow.pitch) * shotNow.r
-        // never inside the boat: out of an ellipsoid round the hull (centre bx, mid height)
-        val ax = len * 0.5f + 0.7f; val ay = 1.6f; val az = 1.6f; val mz = bz + sheerMid * 0.5f
+        tgtX = shotNow.tx; tgtY = shotNow.ty; tgtZ = shotNow.tz
+        val dxu = cos(shotNow.yaw) * cos(shotNow.pitch); val dyu = sin(shotNow.yaw) * cos(shotNow.pitch); val dzu = sin(shotNow.pitch)
+        // the arm: as long as wanted, shortened where a wall, the roof, the floor or the water is in the way (half a
+        // metre short of it); it shrinks at once and grows back gently, so the camera never pops through anything
+        var r = shotNow.r
+        if (!free(tgtX + dxu * r, tgtY + dyu * r, tgtZ + dzu * r, fz, lay)) {
+            var lo = 0.4f; var hi = r
+            repeat(12) { val m = (lo + hi) / 2f; if (free(tgtX + dxu * m, tgtY + dyu * m, tgtZ + dzu * m, fz, lay)) lo = m else hi = m }
+            r = lo
+        }
+        armR += (r - armR) * (if (r < armR) 1f - exp(-dt * 14f) else 1f - exp(-dt * 4f))
+        var cx = tgtX + dxu * armR; var cy = tgtY + dyu * armR; var cz = tgtZ + dzu * armR
+        // never inside the boat
+        val ax = len * 0.5f + 0.5f; val ay = 1.4f; val az = 1.3f; val mz = bz + sheerMid * 0.5f
         val qx = (cx - bx) / ax; val qy = cy / ay; val qz = (cz - mz) / az
         val q = sqrt(qx * qx + qy * qy + qz * qz)
         if (q < 1f) { val f = 1f / max(q, 0.05f); cx = bx + (cx - bx) * f; cy *= f; cz = mz + (cz - mz) * f }
-        cx = cx.coerceIn(-9.4f, 9.4f); cy = cy.coerceIn(-7.5f, 7.5f); cz = cz.coerceIn(fz + 0.45f, (lay?.f("crane_z", 6.8f) ?: 6.8f) - 0.3f)
         camX = cx; camY = cy; camZ = cz
         val ks = 1f - exp(-dt * 3f)
         shift += (Controls.dealerShift - shift) * ks; shiftY += (Controls.wsShiftY - shiftY) * ks
     }
+
+    // ---------------------------------------------------------------- the show lights
+    // 4 (the old yards) or 6 lamps (the modern ones) high over the quays. While the boat comes in and goes up they point
+    // at the floor; once it hangs in the slings they swing round onto it, their beams sweeping across the floor and up
+    // the hull. They are the spots the boat is lit by (rig()), and each draws a faint visible beam.
+    private var showN = 0; private val showP = FloatArray(18); private val showT = FloatArray(18)
+    private var aimT = 0f
+    private fun showLights(dt: Float, bx: Float, bz: Float, len: Float, fz: Float) {
+        val lay = layout
+        val modern = lay?.lift == "travel" || lay?.lift == "towers" || siteId == "corse"
+        showN = if (modern) 6 else 4
+        val top = (lay?.f("crane_z", 6.8f) ?: 6.8f) - 0.4f
+        val up = Workshop.phase == Workshop.Phase.MENU || Workshop.phase == Workshop.Phase.CLOSING ||
+            (Workshop.phase == Workshop.Phase.LIFTING && Workshop.t > Workshop.LIFT_S - 0.2f)
+        aimT = if (up) min(1f, aimT + dt / 1.6f) else max(0f, aimT - dt / 0.6f)
+        val e = aimT * aimT * (3f - 2f * aimT)
+        val bxB = Workshop.inBerthX
+        for (k in 0 until showN) {
+            val col = if (showN == 6) k % 3 else k % 2; val sy = if (k < showN / 2) -1f else 1f
+            val fx = if (showN == 6) -0.55f + col * 0.55f else -0.4f + col * 0.8f
+            val lx = bxB + fx * len; val ly = sy * 4.6f
+            showP[k * 3] = lx; showP[k * 3 + 1] = ly; showP[k * 3 + 2] = top
+            // the floor under it, then the boat (the side facing the lamp, above the waterline)
+            val floorX = lx; val floorY = sy * 5.6f; val floorZ = fz
+            val boatX = bxB + fx * len * 0.85f; val boatY = sy * 0.5f; val boatZ = bz + sheerMid * 0.6f
+            showT[k * 3] = floorX + (boatX - floorX) * e; showT[k * 3 + 1] = floorY + (boatY - floorY) * e; showT[k * 3 + 2] = floorZ + (boatZ - floorZ) * e
+        }
+    }
+    private var cone: Mesh? = null; private var lampM: Mesh? = null
+    private val beamM = FloatArray(16)
+    /** the lamps themselves and their beams (additive, brighter at the lamp) */
+    private fun showBeams(vp: FloatArray, outK: Float, bx: Float, bz: Float, len: Float) {
+        if (showN == 0) return
+        val cn = cone ?: Mesh(BoatDress.Out().also { o ->
+            val n = 18
+            for (i in 0 until n) {
+                val a0 = 2f * PI.toFloat() * i / n; val a1 = 2f * PI.toFloat() * (i + 1) / n
+                BoatDress.quad(o, arrayOf(floatArrayOf(0f, 0f, 0f), floatArrayOf(0f, 0f, 0f), floatArrayOf(cos(a1), sin(a1), 1f), floatArrayOf(cos(a0), sin(a0), 1f)),
+                    floatArrayOf(cos(a0), sin(a0), 0f), floatArrayOf(0f, 1f, 0f, 1f, 0f, 0.05f, 0f, 0.05f), -1.5f, floatArrayOf(1f, 1f, 1f))
+            }
+        }.result()).also { cone = it }
+        val lm = lampM ?: Mesh(BoatDress.Out().also { o -> BoatDress.box(o, 0f, 0f, 0f, 0.16f, 0.16f, 0.14f, -1.2f, floatArrayOf(0.1f, 0.1f, 0.11f))
+            BoatDress.box(o, 0f, 0f, -0.15f, 0.12f, 0.12f, 0.01f, -0.5f, floatArrayOf(1f, 0.95f, 0.85f)) }.result()).also { lampM = it }
+        val pr = prog!!; pr.use(); pr.f("uBaked", 0f); pr.f("uRecolor", 0f)
+        for (k in 0 until showN) { val m = beamM; m.fill(0f); m[0] = 1f; m[5] = 1f; m[10] = 1f; m[15] = 1f; m[12] = showP[k * 3]; m[13] = showP[k * 3 + 1]; m[14] = showP[k * 3 + 2]; pr.mat4("uModel", m); lm.draw() }
+        val sp = shaftP!!; sp.use(); sp.mat4("uVP", vp); sp.f("uOut", outK); sp.f("uK", 0.16f)
+        glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(false)
+        for (k in 0 until showN) {
+            val px = showP[k * 3]; val py = showP[k * 3 + 1]; val pz = showP[k * 3 + 2]
+            var dx = showT[k * 3] - px; var dy = showT[k * 3 + 1] - py; var dz = showT[k * 3 + 2] - pz
+            val l = sqrt(dx * dx + dy * dy + dz * dz); if (l < 0.1f) continue
+            dx /= l; dy /= l; dz /= l
+            // a basis round the beam's axis
+            var ux = -dy; var uy = dx; var uz = 0f; var ul = sqrt(ux * ux + uy * uy); if (ul < 1e-3f) { ux = 1f; uy = 0f; ul = 1f }; ux /= ul; uy /= ul
+            val vx = dy * uz - dz * uy; val vy = dz * ux - dx * uz; val vz = dx * uy - dy * ux
+            val r = l * 0.42f
+            val m = beamM
+            m[0] = ux * r; m[1] = uy * r; m[2] = uz * r; m[3] = 0f
+            m[4] = vx * r; m[5] = vy * r; m[6] = vz * r; m[7] = 0f
+            m[8] = dx * l; m[9] = dy * l; m[10] = dz * l; m[11] = 0f
+            m[12] = px; m[13] = py; m[14] = pz; m[15] = 1f
+            sp.mat4("uModel", m); cn.draw()
+        }
+        glDepthMask(true); glDisable(GL_BLEND)
+    }
+
+    // ---------------------------------------------------------------- the picture out of the door
+    /** the frame the city drew from just inside the real door looking out, as you went in (GameRenderer) */
+    @Volatile var backdrop = 0
+    private var backP: Program? = null; private var backQ: Mesh? = null
+    private fun drawBackdrop(vp: FloatArray, outK: Float) {
+        val tex = backdrop
+        val dx = Workshop.inDoorX
+        // the city's frame was 78 deg high, 16:9, taken 1.9 m up: at 45 m out it fills this
+        val d = 45f; val h = 2f * d * tan(Math.toRadians(39.0).toFloat()); val w = h * 768f / 432f
+        val bp = backP ?: Program("""#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aT;
+uniform mat4 uVP; out vec2 vT;
+void main() { vT = aT; gl_Position = uVP * vec4(aP, 1.0); }""", """#version 300 es
+precision mediump float;
+in vec2 vT; uniform sampler2D uTex; uniform float uOut; uniform float uHas;
+out vec4 o;
+void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18, 0.2), vec3(0.5, 0.6, 0.7), vT.y);
+    o = vec4(c * uOut * 0.9, 1.0); }""", "wsBackdrop").also { backP = it }
+        val q = backQ ?: run {
+            val x = dx - d; val z0 = 1.9f - h / 2f; val z1 = 1.9f + h / 2f
+            // the texture's v runs up (a framebuffer); u from the picture's left (+y in the hall, looking out to -x)
+            Mesh(floatArrayOf(x, w / 2f, z0, 0f, 0f, x, -w / 2f, z0, 1f, 0f, x, -w / 2f, z1, 1f, 1f,
+                              x, w / 2f, z0, 0f, 0f, x, -w / 2f, z1, 1f, 1f, x, w / 2f, z1, 0f, 1f), 5, intArrayOf(3, 2))
+        }.also { backQ = it }
+        bp.use(); bp.mat4("uVP", vp); bp.f("uOut", outK); bp.f("uHas", if (tex != 0) 1f else 0f)
+        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex); bp.i("uTex", 0)
+        q.draw()
+    }
+
     private data class Quad(val a: Float, val b: Float, val c: Float, val d: Float)
 
     private fun boatMatrix(bx: Float, bz: Float) {
@@ -621,8 +758,12 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
     private var strapMesh: Mesh? = null; private var steelMesh: Mesh? = null
     private val segM = FloatArray(16)
     /** a flat bar from (x, y0, z0) to (x, y1, z1) in the y-z plane: [w] along x, [th] thick */
-    private fun segYZ(pr: Program, mesh: Mesh, x: Float, y0: Float, z0: Float, y1: Float, z1: Float, w: Float, th: Float) {
-        val dy = y1 - y0; val dz = z1 - z0; val l = sqrt(dy * dy + dz * dz); if (l < 1e-4f) return
+    private fun segYZ(pr: Program, mesh: Mesh, x: Float, y0i: Float, z0i: Float, y1i: Float, z1i: Float, w: Float, th: Float) {
+        // each piece runs a strap's thickness past both its ends: the joints overlap instead of opening into notches
+        val dy0 = y1i - y0i; val dz0 = z1i - z0i; val l0 = sqrt(dy0 * dy0 + dz0 * dz0); if (l0 < 1e-4f) return
+        val ex = th * 0.9f / l0
+        val y0 = y0i - dy0 * ex; val z0 = z0i - dz0 * ex; val y1 = y1i + dy0 * ex; val z1 = z1i + dz0 * ex
+        val dy = y1 - y0; val dz = z1 - z0; val l = sqrt(dy * dy + dz * dz)
         val ny = -dz / l; val nz = dy / l
         val m = segM
         m[0] = w; m[1] = 0f; m[2] = 0f; m[3] = 0f
@@ -636,8 +777,10 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         val m = segM; m.fill(0f); m[0] = hx * 2f; m[5] = hy * 2f; m[10] = h; m[12] = x; m[13] = y; m[14] = z; m[15] = 1f
         pr.mat4("uModel", m); mesh.draw()
     }
-    private val hugY = FloatArray(9); private val hugZ = FloatArray(9)
-    /** the hull's section at world x (the boat at the berth, heading 0): half-widths at 9 heights, sheer to keel */
+    private val NS = 17
+    private val hugY = FloatArray(17); private val hugZ = FloatArray(17)
+    /** the hull's section at hall x (the boat at the berth, heading 0): half-widths at 17 heights from the sheer to the
+     *  keel, smoothed and made to only narrow going down (a strap pulled tight wraps a hull like that: no dents, no steps) */
     private fun section(wx: Float, bx: Float, bz: Float): Boolean {
         val sh = look.hullShape ?: return false
         val h = hull
@@ -645,15 +788,27 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         val mx = ((wx - bx) / sc + centre).coerceIn(sh.x0 + 0.05f * sh.length, sh.x1 - 0.05f * sh.length)
         val top = sh.sheerAt(mx)
         var keel = top
-        var z = top; val stp = (sh.z1 - sh.z0) / 60f
+        var z = top; val stp = (sh.z1 - sh.z0) / 80f
         while (z > sh.z0) { if (sh.halfAt(mx, z) > 0.02f / sc) keel = z; z -= stp }
-        for (i in 0 until 9) {
-            val zz = top + (keel - top) * i / 8f
-            hugY[i] = (sh.halfAt(mx, zz) * sc + 0.035f) * (if (i == 8) 0f else 1f)
-            hugZ[i] = bz + zz * sc - (if (i == 8) 0.04f else 0f)
+        val raw = FloatArray(NS)
+        // the widest at each height over a short stretch of the boat (the strap is 16 cm wide)
+        for (i in 0 until NS) {
+            val zz = top + (keel - top) * i / (NS - 1f)
+            var w = 0f; for (dx in floatArrayOf(-0.08f, 0f, 0.08f)) w = max(w, sh.halfAt(mx + dx / sc, zz))
+            raw[i] = w * sc; hugZ[i] = bz + zz * sc
         }
-        // a hull narrowing to nothing at the keel line still gets a rounded bottom (the strap is not a knife)
-        hugY[7] = max(hugY[7], 0.18f); hugY[6] = max(hugY[6], 0.3f)
+        // only narrowing below the widest point; then two passes of smoothing
+        var widest = 0; for (i in 1 until NS) if (raw[i] > raw[widest]) widest = i
+        for (i in 0 until widest) raw[i] = max(raw[i], raw[widest] * (0.94f + 0.06f * i / max(1, widest)))
+        for (i in widest + 1 until NS) raw[i] = min(raw[i], raw[i - 1])
+        repeat(2) { val t = raw.copyOf(); for (i in 1 until NS - 1) raw[i] = (t[i - 1] + 2f * t[i] + t[i + 1]) / 4f }
+        // a rounded bottom (the strap is not a knife), and a little clearance off the paint
+        for (i in 0 until NS) {
+            val u = i / (NS - 1f)
+            val floorW = 0.34f * sqrt(max(0f, 1f - u * u * u))
+            hugY[i] = max(raw[i], floorW) + 0.03f
+        }
+        hugY[NS - 1] = 0f; hugZ[NS - 1] -= 0.035f
         return true
     }
     private fun slings(pr: Program, bx: Float, bz: Float) {
@@ -685,20 +840,20 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
             boxAt(pr, steel, wx, 0f, stemTop - 0.05f, 0.12f, 0.12f, 0.16f)
             // the strap: a U from one end of the bar to the other, slack in the water, then hugging the hull
             val ok = section(wx, bx, lift)
-            val n = 19
+            val n = 2 * NS + 1
             var py = -reach; var pz = barZ - 0.07f
             for (i in 1 until n) {
-                // i 0 and 18: the bar ends; 1..17 down one side, under the keel, up the other
-                val sideIdx = if (i <= 9) i - 1 else 17 - i          // 0..8 down, 8..0 up
-                val sgn = if (i <= 9) -1f else 1f
-                val t = sideIdx / 8f
+                // i 0 and n-1: the bar ends; 1..NS down one side, the keel, back up the other
+                val sideIdx = if (i <= NS) i - 1 else (2 * NS - 1) - i + 1 - 1
+                val sgn = if (i <= NS) -1f else 1f
+                val t = sideIdx / (NS - 1f)
                 // slack: a deep U hanging from the bar ends into the water
                 val slY = sgn * reach * (1f - 0.55f * t * t)
                 val slZ = (barZ - 0.3f) + ((-1.5f) - (barZ - 0.3f)) * sqrt(t)
                 var y: Float; var z: Float
                 if (i == n - 1) { y = reach; z = barZ - 0.07f }
                 else if (ok) {
-                    val hy = sgn * hugY[sideIdx]; val hz = hugZ[sideIdx]
+                    val hy = sgn * hugY[sideIdx.coerceIn(0, NS - 1)]; val hz = hugZ[sideIdx.coerceIn(0, NS - 1)]
                     y = slY + (hy - slY) * tight; z = slZ + (hz - slZ) * tight
                 } else { y = slY; z = slZ }
                 segYZ(pr, strap, wx, py, pz, y, z, 0.16f, 0.028f)

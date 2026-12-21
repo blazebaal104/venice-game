@@ -75,9 +75,32 @@ object MapFixes {
             }
             flush()
         }
-        val ids = arrayOf(t.buildings.indices.map { t.idOf(0, it) }, keepPts.map { t.idOf(1, it) }, t.bridges.indices.map { t.idOf(2, it) },
+        // the houses: every one that reaches into the box (2 m of margin), not just those whose middle is in it - a house
+        // half in the hall put its wall through the workshop
+        fun overlaps(b: BuildingData): Boolean {
+            val n = b.ringSizes[0]
+            for (z in box) {
+                val zz = floatArrayOf(z[0], z[1], z[2], z[3] + 2f, z[4] + 2f)
+                for (i in 0 until n) if (inside(zz, t.ox + b.xy[i * 2], t.oy + b.xy[i * 2 + 1])) return true
+                // the box's middle and corners inside the house
+                val c = cos(z[2]); val sn = sin(z[2])
+                for ((u, v) in listOf(0f to 0f, 1f to 1f, 1f to -1f, -1f to 1f, -1f to -1f)) {
+                    val px = z[0] + u * z[3] * c - v * z[4] * sn - t.ox; val py = z[1] + u * z[3] * sn + v * z[4] * c - t.oy
+                    var inPoly = false; var j = n - 1
+                    for (i in 0 until n) {
+                        val xi = b.xy[i * 2]; val yi = b.xy[i * 2 + 1]; val xj = b.xy[j * 2]; val yj = b.xy[j * 2 + 1]
+                        if ((yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inPoly = !inPoly
+                        j = i
+                    }
+                    if (inPoly) return true
+                }
+            }
+            return false
+        }
+        val keepB = t.buildings.indices.filter { !overlaps(t.buildings[it]) }
+        val ids = arrayOf(keepB.map { t.idOf(0, it) }, keepPts.map { t.idOf(1, it) }, t.bridges.indices.map { t.idOf(2, it) },
             keepPi.map { t.idOf(3, it) }, keepPo.map { t.idOf(4, it) })
-        return TileData(t.tx, t.ty, t.ox, t.oy, hard, t.marsh, t.cls, cut, t.buildings, keepPts.map { t.points[it] }, t.bridges,
+        return TileData(t.tx, t.ty, t.ox, t.oy, hard, t.marsh, t.cls, cut, keepB.map { t.buildings[it] }, keepPts.map { t.points[it] }, t.bridges,
             keepPi.map { t.piers[it] }, keepPo.map { t.pierPolys[it] }).also { it.ids = ids }
     }
 }
