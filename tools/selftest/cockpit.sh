@@ -5,13 +5,13 @@ set -u
 APK=$1; OUT=$2; LIMIT=$(( ${3:-60} * 60 )); PKG=com.blazebaal.venice
 mkdir -p "$OUT"; LOG=$OUT/log.txt
 adb install -r "$APK" || exit 1
-adb shell wm density 420
+adb shell wm density ${DENSITY:-420}
 adb shell settings put global window_animation_scale 0; adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
 adb logcat -G 8M; adb logcat -c
 adb logcat -v time VeniceTest:V Venice:W VenicePerf:W AndroidRuntime:E ActivityManager:I lowmemorykiller:I DEBUG:F libc:F '*:S' > "$LOG" & LP=$!
 trap 'kill $LP 2>/dev/null' EXIT
-adb shell am start -S -W -n $PKG/.MainActivity --ez bench_selftest true --es bench_shots cockpit --ez bench_start true --ez bench_drive true --es bench_mode ${MODE:-simple}
+adb shell am start -S -W -n $PKG/.MainActivity --ez bench_selftest true --es bench_shots ${SHOTS:-cockpit} --ez bench_start true --ez bench_drive true --es bench_mode ${MODE:-simple}
 START=$(date +%s); seen=0; result=""; gone=0
 while [ -z "$result" ]; do
   sleep 0.5; now=$(( $(date +%s) - START ))
@@ -31,6 +31,7 @@ while [ -z "$result" ]; do
   [ $now -gt $LIMIT ] && { echo "not finished after $((LIMIT / 60)) minutes"; adb exec-out screencap -p > "$OUT/stuck.png"; break; }
 done
 grep -E "FATAL EXCEPTION|E/Venice|Fatal signal|Killing" "$LOG" | head -30
+[ "${SHOTS:-cockpit}" = water ] && exit 0
 # ---- the HUD over an emulated punch hole, the phone turned both ways
 for ov in hole tall; do
   adb shell cmd overlay enable com.android.internal.display.cutout.emulation.$ov > /dev/null 2>&1 && { echo "cutout emulation: $ov"; break; }

@@ -485,5 +485,5 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         model[12] = x; model[13] = y; model[14] = z; model[15] = 1f
     }
 
-    companion object { const val MAX_KITS = 48 }
+    companion object { const val MAX_KITS = 64 }
 }

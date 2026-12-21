@@ -254,7 +254,7 @@ object SelfTest {
     fun frame(dt: Float, boat: Boat, world: WorldMap) {
         if (done) { helm(0f, 0f); return }
         this.dt = dt; this.boat = boat; this.world = world
-        if (steps.isEmpty()) { t0 = System.nanoTime(); steps = if (shots == "cockpit") cockpit() else script(); next() }
+        if (steps.isEmpty()) { t0 = System.nanoTime(); steps = when (shots) { "cockpit" -> cockpit(); "water" -> script().dropWhile { it.name != "canal-grande" }; else -> script() }; next() }
         // ---- what must hold on every frame
         gl("while playing", "")
         if (!(boat.x.isFinite() && boat.y.isFinite() && boat.z.isFinite() && boat.heading.isFinite() && boat.surge.isFinite())) { problem("the boat's position is not a number"); finish(); return }

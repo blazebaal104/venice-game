@@ -167,7 +167,7 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
     }
     /** the distinct vertices ([ix]: where each is in src) into the bound array buffer */
     private fun gather(src: FloatArray, ix: IntArray, nv: Int, fs: Int) {
-        val st = stage(); val si = stageI!!
+        val st = stage(); val si = stageI!!; si.clear()          // (the index upload leaves its limit behind)
         var v = 0; val per = STAGE / fs
         while (v < nv) {
             val k = kotlin.math.min(per, nv - v)
