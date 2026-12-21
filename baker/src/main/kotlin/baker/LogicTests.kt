@@ -742,6 +742,9 @@ private fun Suite.define() {
                 check((0 until r.size / 2 - 1).all { k -> planner.taxiLine(r[k * 2], r[k * 2 + 1], r[k * 2 + 2], r[k * 2 + 3]) }) {
                     "route crosses solid ground, marsh, pier or bridge support $i ${p.name}"
                 }
+                check(planner.taxiLine(p.cx, p.cy, p.x + p.nx * 7f, p.y + p.ny * 7f)) {
+                    "blocked final mooring approach $i ${p.name}"
+                }
                 routes++
             }
             for (origin in origins) for ((i, p) in points.withIndex()) verify(origin, i, p)
