@@ -37,7 +37,7 @@ for ov in hole tall; do
 done
 for rot in 1 3; do
   adb shell settings put system user_rotation $rot
-  adb shell am start -S -n $PKG/.MainActivity --ez bench_start true --es bench_mode simple --es bench_hour 13 > /dev/null
+  adb shell am start -S -n $PKG/.MainActivity --ez bench_start true --es bench_mode simple --es bench_hour 13 --es bench_shots hud > /dev/null
   sleep 45; adb exec-out screencap -p > "$OUT/hud-rot$rot.png"
   adb shell dumpsys window | grep -i -m3 "cutout" | sed "s/^/rot $rot: /"
 done
@@ -46,7 +46,7 @@ adb shell cmd overlay disable com.android.internal.display.cutout.emulation.hole
 adb shell settings put system user_rotation 1
 for mode in simple real; do
   adb logcat -c
-  adb shell am start -S -n $PKG/.MainActivity --ez bench_perf true --ez bench_start true --es bench_mode $mode --es bench_hour 13 --es bench_cam 2 --es bench_char rb_m01 --es bench_cycle dash --ez bench_uncap true > /dev/null
+  adb shell am start -S -n $PKG/.MainActivity --ez bench_perf true --ez bench_start true --es bench_shots perf --es bench_mode $mode --es bench_hour 13 --es bench_cam 2 --es bench_char rb_m01 --es bench_cycle dash --ez bench_uncap true > /dev/null
   sleep 150
   echo "== $mode"; adb logcat -d -s VenicePerf | grep CYCLE | tail -8
 done
