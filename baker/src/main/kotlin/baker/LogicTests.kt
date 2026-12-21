@@ -713,8 +713,16 @@ private fun Suite.define() {
         val edits = File(assets, "map_edits.txt").takeIf { it.isFile }?.let { MapEdits.parse(it.readText()) } ?: MapEdits()
         w.edits = edits
         val stops = StopLayout.build(edits.stopLines(File(assets, "landmarks/actv.txt").readLines()), w)
-        val oldStops = Obstacles.stops
+        val oldStops = Obstacles.stops; val oldBridges = Obstacles.bridges; val oldLandmarks = Obstacles.landmarkBridges
         Obstacles.stops = stops.boxes
+        fun mesh(dir: String, name: String) = File(assets, "$dir/$name.mesh").takeIf { it.isFile }?.inputStream()?.let { FleetBake.readMesh(it) }
+        val bridges = FleetBake.bridgeBlocks(File(assets, "bridges/bridges.txt").readLines(), { mesh("bridges", it) }, w).toMutableList()
+        ArsenaleGateCollision.blocks(bridges)
+        Obstacles.bridges = bridges
+        Fuel.loadConfig { File(assets, "fuel/$it").readText() }
+        Obstacles.landmarkBridges = FleetBake.westHeroBlocks(File(assets, "landmarks/west_blocks.txt").readLines()) +
+            FleetBake.landmarkBridgeBlocks(File(assets, "landmarks/landmarks.txt").readLines(), { mesh("landmarks", it) }, w) +
+            Dealer.blocks() + Workshop.SITES.flatMap { it.blocks() } + Fuel.stations.flatMap { it.blocks() }
         try {
             val raw = CallPoint.parse(File(assets, "taxi_points.txt").readLines())
             check(raw.size >= 499) { "taxi catalogue shrank: ${raw.size}" }
@@ -726,18 +734,28 @@ private fun Suite.define() {
             val planner = RoutePlanner(w)
             val origins = listOf(floatArrayOf(-330f, 380f), floatArrayOf(-2600f, -600f), floatArrayOf(2200f, 800f))
             var routes = 0
-            for (origin in origins) for ((i, p) in points.withIndex()) {
+            fun verify(origin: FloatArray, i: Int, p: CallPoint) {
                 val r = planner.routeTaxi(origin[0], origin[1], p.cx, p.cy)
                     ?: throw Failed("no taxi route $i ${p.name} from ${origin.contentToString()} to ${p.cx},${p.cy}")
                 check(r.size >= 4 && hypot(r[r.size - 2] - p.cx, r.last() - p.cy) <= 0.1f &&
                     hypot(r[0] - origin[0], r[1] - origin[1]) <= 0.1f) { "route misses actual beacon $i ${p.name}" }
                 check((0 until r.size / 2 - 1).all { k -> planner.taxiLine(r[k * 2], r[k * 2 + 1], r[k * 2 + 2], r[k * 2 + 3]) }) {
-                    "route crosses solid ground or marsh $i ${p.name}"
+                    "route crosses solid ground, marsh, pier or bridge support $i ${p.name}"
+                }
+                check(planner.taxiLine(p.cx, p.cy, p.x + p.nx * 7f, p.y + p.ny * 7f)) {
+                    "blocked final mooring approach $i ${p.name}"
                 }
                 routes++
             }
+            for (origin in origins) for ((i, p) in points.withIndex()) verify(origin, i, p)
+            // Every stop is also a departure once; deterministic shuffled cycle covers real pickup -> dropoff trips.
+            val order = points.indices.shuffled(kotlin.random.Random(20261221))
+            for ((k, i) in order.withIndex()) {
+                val j = order[(k + 1) % order.size]
+                verify(floatArrayOf(points[i].cx, points[i].cy), j, points[j])
+            }
             "$routes routes to ${points.size} berths, no dashed lines or missing endpoints"
-        } finally { Obstacles.stops = oldStops }
+        } finally { Obstacles.stops = oldStops; Obstacles.bridges = oldBridges; Obstacles.landmarkBridges = oldLandmarks }
     }
 
     test("taxi first call is within 1500 m by water, with no distant fallback") {

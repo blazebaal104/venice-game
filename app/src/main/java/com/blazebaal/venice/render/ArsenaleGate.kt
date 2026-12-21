@@ -4,24 +4,23 @@
 package com.blazebaal.venice.render
 
 import com.blazebaal.venice.core.Mat4
+import com.blazebaal.venice.core.ArsenaleGateCollision
 import java.util.Random
 import kotlin.math.*
 
 object ArsenaleGate {
     /** the walkway's line (bridges.txt, the hung bridge_timber): its middle and direction */
-    const val X = 997.1f; const val Y = 509.0f
-    val ROT = Math.toRadians(-13.85).toFloat()
+    const val X = ArsenaleGateCollision.X; const val Y = ArsenaleGateCollision.Y
+    val ROT = ArsenaleGateCollision.ROT
     /** the wall stands on the base's side of the walkway, its middle this far from the walkway's axis */
-    const val OFF = -1.9f
-    const val HALF_LEN = 38f          // into the quays at both ends (land starts ~33 m out)
-    const val THICK = 1.2f
+    const val OFF = ArsenaleGateCollision.OFF
+    const val HALF_LEN = ArsenaleGateCollision.HALF_LEN          // into the quays at both ends (land starts ~33 m out)
+    const val THICK = ArsenaleGateCollision.THICK
     const val TOP = 6.6f
     /** the arch: half its span at the water, its crown */
-    const val SPAN = 11f; const val CROWN = 4.6f
-    private val R = (SPAN * SPAN + CROWN * CROWN) / (2 * CROWN)
-    private val ZC = CROWN - R
+    const val SPAN = ArsenaleGateCollision.SPAN; const val CROWN = ArsenaleGateCollision.CROWN
     /** the underside of the arch at x (the water's level where it meets the piers) */
-    fun arch(x: Float): Float = if (abs(x) >= SPAN) -1f else ZC + sqrt(R * R - x * x)
+    fun arch(x: Float): Float = ArsenaleGateCollision.arch(x)
 
     /** the hung walkway, in this frame: its axis (the wall is OFF from it), its width, its deck at the ends */
     private const val WALK_Y = -OFF; private const val WALK_W = 2.5f
@@ -92,15 +91,5 @@ object ArsenaleGate {
 
     /** where boats can't go: the wall either side of the arch, and the arch's low ends (under 1.7 m) - as
      *  Obstacles.bridges boxes (x, y, rotation, half length, half width) */
-    fun blocks(out: MutableList<FloatArray>) {
-        var free = 0f; while (free < SPAN && arch(free) >= 1.7f) free += 0.1f
-        val c = cos(ROT); val s = sin(ROT); val ox = X - s * OFF; val oy = Y + c * OFF
-        for (sd in arrayOf(-1f, 1f)) {
-            val mid = sd * (free + HALF_LEN) / 2
-            out.add(floatArrayOf(ox + c * mid, oy + s * mid, ROT, (HALF_LEN - free) / 2, THICK / 2 + 0.4f))
-            // the stairs (on the walkway's line, off the wall)
-            val run = STEPS * TREAD; val sm = sd * (STAIR_X0 + run / 2)
-            out.add(floatArrayOf(ox + c * sm - s * WALK_Y, oy + s * sm + c * WALK_Y, ROT, run / 2 + 0.4f, WALK_W / 2 + 0.3f))
-        }
-    }
+    fun blocks(out: MutableList<FloatArray>) = ArsenaleGateCollision.blocks(out)
 }

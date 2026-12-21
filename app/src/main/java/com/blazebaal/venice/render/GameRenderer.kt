@@ -3751,7 +3751,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         val o = FloatArray(2)
         ahead(45f, o); GameState.aimX = o[0]; GameState.aimY = o[1]
-        GameState.routeDraw = drawLine(r, best, t, bd, ::ahead)
+        // The taxi route has already been checked against the real quay, piers and bridge supports. Do not
+        // draw a cosmetic Bézier shortcut across one just because the player is off the route.
+        val taxiPin = taxiWpFor?.let { it.cx == wx && it.cy == wy } == true
+        GameState.routeDraw = if (taxiPin && !GameState.routeDashed) {
+            r.copyOfRange(best * 2, r.size).also { it[0] = ax + (bx - ax) * t; it[1] = ay + (by - ay) * t }
+        } else drawLine(r, best, t, bd, ::ahead)
     }
     @Volatile private var planFails = 0
 

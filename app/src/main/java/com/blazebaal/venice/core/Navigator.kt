@@ -7,7 +7,7 @@ package com.blazebaal.venice.core
 import java.util.PriorityQueue
 import kotlin.math.*
 
-class Navigator(private val world: WorldMap) {
+class Navigator(private val world: WorldMap, private val includeMoored: Boolean = true) {
     companion object {
         const val PIER_INFL = 1.4f
         /** the moored boats of a tile as boxes (x, y, rotation, half length, half beam); set once the catalog is loaded */
@@ -56,7 +56,7 @@ class Navigator(private val world: WorldMap) {
                 if (pierTile[k]) continue
                 pierTile[k] = true
                 // moored boats along the quays of this tile: solid like the landing stages
-                world.tile(ix, iy)?.let { t -> moored?.invoke(t)?.forEach { o ->
+                if (includeMoored) world.tile(ix, iy)?.let { t -> moored?.invoke(t)?.forEach { o ->
                     val c = cos(o[2]); val s = sin(o[2]); val hl = o[3] + 0.8f; val hw = o[4] + 0.8f; val r = hypot(hl, hw)
                     addShape(floatArrayOf(0f, o[0], o[1], c, s, hl, hw), o[0] - r, o[1] - r, o[0] + r, o[1] + r) } }
                 val (bx, polys) = world.tilePiers(ix, iy) ?: continue
@@ -105,6 +105,9 @@ class Navigator(private val world: WorldMap) {
         }
         return false
     }
+    /** Solid map piers, pontoons and explicit static blockers, independent of land coverage. */
+    fun obstacleAt(x: Float, y: Float) = blocked(x, y) || onPier(x, y)
+
     private fun water(x: Float, y: Float) = world.solid(x, y) < 0.3f && world.marsh(x, y) < 0.4f && !blocked(x, y) && !onPier(x, y)    // vaporetti keep out of the barene
     private fun free(x: Float, y: Float, cl: Float) =
         water(x, y) && water(x + cl, y) && water(x - cl, y) && water(x, y + cl) && water(x, y - cl)
