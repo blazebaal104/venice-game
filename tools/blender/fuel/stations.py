@@ -12,6 +12,7 @@ station and its berth, z = 0 the water. Also writes the landmark lines and the b
 import sys, os, math, struct, zlib, random
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'workshops'))
 import bpy, bmesh
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); import zfight
 import numpy as np
 from mathutils import Vector, Matrix
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -98,20 +99,28 @@ def extinguisher(x, y, z):
         cyl('x_black', (x, y, z + 0.56), (x, y, z + 0.62), 0.02, 6); tube('x_hose', [(x, y, z + 0.58), (x + 0.1, y + 0.05, z + 0.4), (x + 0.09, y + 0.07, z + 0.2)], 0.012, 5)
         box('x_white', (x, y - 0.081, z + 0.3), (0.05, 0.002, 0.08))
 
-def hazard_sign(x, y, z, face='-y', kind='fire'):
-    """a sign on a post or a wall: the yellow triangle, the red no-smoking roundel"""
+def hazard_sign(x, y, z, face='-y', kind='fire', base=None):
+    """a sign on its own post (from the deck at [base]) or on a wall: a white plate, the yellow triangle or the red
+    no-smoking roundel on it"""
     if not DET[0]: return
-    dy = -0.01 if face == '-y' else 0.01
+    fy = -1 if face == '-y' else 1
+    if base is not None:
+        cyl('x_metal_dark', (x, y - fy * 0.04, base), (x, y - fy * 0.04, z + 0.05), 0.025, 6)
+    box('x_white', (x, y, z), (0.2, 0.012, 0.2))
+    yy = y + fy * 0.025
     if kind == 'fire':
-        poly('x_yellow', [(x - 0.18, y + dy, z - 0.14), (x + 0.18, y + dy, z - 0.14), (x, y + dy, z + 0.17)][:: (1 if face == '-y' else -1)])
-        poly('x_black', [(x - 0.1, y + 2 * dy, z - 0.09), (x + 0.1, y + 2 * dy, z - 0.09), (x, y + 2 * dy, z + 0.08)][:: (1 if face == '-y' else -1)])
+        tri = [(x - 0.17, yy, z - 0.14), (x + 0.17, yy, z - 0.14), (x, yy, z + 0.16)]
+        poly('x_yellow', tri if fy < 0 else tri[::-1])
+        yy2 = y + fy * 0.04; tri2 = [(x - 0.09, yy2, z - 0.09), (x + 0.09, yy2, z - 0.09), (x, yy2, z + 0.07)]
+        poly('x_black', tri2 if fy < 0 else tri2[::-1])
     else:
-        disc('x_red', (x, y + dy), 0.16, 0, 16)  # placeholder z (moved below)
-        a = lib.acc('x_red'); n = len(a.v)
-        for i in range(n - 16, n): a.v[i] = (a.v[i][0], y + dy, z + (a.v[i][1] - (y + dy)))
-        box('x_white', (x, y + 2 * dy, z), (0.12, 0.003, 0.12))
-        box('x_black', (x, y + 3 * dy, z), (0.08, 0.003, 0.02), ry=0.0)
-        box('x_red', (x, y + 4 * dy, z), (0.12, 0.003, 0.015), ry=0.785)
+        ring = [(x + 0.16 * math.cos(2 * math.pi * k / 18), yy, z + 0.16 * math.sin(2 * math.pi * k / 18)) for k in range(18)]
+        poly('x_red', ring if fy > 0 else ring[::-1])
+        yy2 = y + fy * 0.04
+        inner = [(x + 0.12 * math.cos(2 * math.pi * k / 18), yy2, z + 0.12 * math.sin(2 * math.pi * k / 18)) for k in range(18)]
+        poly('x_white', inner if fy > 0 else inner[::-1])
+        box('x_black', (x, y + fy * 0.055, z), (0.08, 0.004, 0.018))
+        box('x_red', (x, y + fy * 0.07, z), (0.115, 0.004, 0.016), ry=0.785)
 
 def spill_kit(x, y, z, rz=0.0):
     """the yellow spill-kit bin with absorbent pads and a sack of sand"""
@@ -376,7 +385,7 @@ def kind1(st):
     bin_(2.7, y1 - 0.5, z); rope_coil(-4.8, y0 + 0.9, z); rope_coil(4.9, y1 - 0.8, z)
     ladder(L / 2 - 1.2, y0 - 0.02, z - 0.1, 1.0)
     lamp_post(-L / 2 + 0.4, y0 + 0.4, z, 3.2, 0.5, 1)
-    hazard_sign(2.1, y0 + 0.15, z + 1.4, kind='fire'); hazard_sign(-0.75, y0 + 0.21, z + 1.4, kind='nosmoke')
+    hazard_sign(2.1, y0 + 0.15, z + 1.4, base=z, kind='fire'); hazard_sign(-0.75, y0 + 0.21, z + 1.4, base=z, kind='nosmoke')
     price_board(-L / 2 + 1.0, y0 + 0.5, z, cols, st['brand'], st['fuels'], 2.3)
     boom(-L / 2 - 1.5, L / 2 + 1.5, y1 + 0.05)
     stains(-1.0, 2.0, y0 + 0.4, y1 - 0.5, z, 5)
@@ -413,8 +422,8 @@ def kind2(st):
     for xx in (-L / 2 + 0.4, 0.0, L / 2 - 0.4):
         cyl('x_metal_dark', (xx, y1 + 0.25, -1.5), (xx, y1 + 0.25, 2.6), 0.16, 10); torus('x_steel', (xx, y1 + 0.25, z + 0.1), 0.22, 0.03, segs=(10, 4))
     for xx in (-6.4, 2.2, 9.4): extinguisher(xx, y1 - 0.4, z)
-    hazard_sign(-3.15, y0 + 0.66, z + 1.5); hazard_sign(L / 2 - 1.15, y0 + 0.66, z + 1.5, kind='nosmoke')
-    hours_sign(-L / 2 + 0.9, y1 - 3.83, z + 1.6)
+    hazard_sign(-3.15, y0 + 0.66, z + 1.5, base=z); hazard_sign(L / 2 - 1.15, y0 + 0.66, z + 1.5, base=z, kind='nosmoke')
+    hours_sign(-L / 2 + 0.9, y1 - 3.812, z + 1.6)
     rope_coil(-8.6, y0 + 0.7, z); rope_coil(9.2, y0 + 0.7, z); rope_coil(-1.5, y1 - 0.6, z)
     ladder(-L / 2 + 1.0, y0 - 0.02, z - 0.1, 1.2); ladder(L / 2 - 1.6, y0 - 0.02, z - 0.1, 1.2)
     lamp_post(-L / 2 + 0.4, y0 + 0.4, z, 3.6, 0.6, 1)
@@ -463,7 +472,7 @@ def kind3(st):
     for xx in (-L / 2 + 0.5, -7.5, 7.5, L / 2 - 0.5):
         cyl('x_metal_dark', (xx, y1 + 0.25, -1.5), (xx, y1 + 0.25, 3.0), 0.18, 10); torus('x_steel', (xx, y1 + 0.25, z + 0.1), 0.24, 0.03, segs=(10, 4))
     for xx in (-L / 2 + 0.4, L / 2 - 0.4, -8.0, 8.0): lamp_post(xx, y0 + 0.4, z, 4.0, 0.7, 1)
-    hours_sign(-5.0, y1 - 4.63, z + 1.7); hazard_sign(-5.75, y0 + 4.85, z + 1.6); hazard_sign(L / 2 - 1.55, y0 + 4.85, z + 1.6, kind='nosmoke')
+    hours_sign(-5.0, y1 - 4.612, z + 1.7); hazard_sign(-5.75, y0 + 4.85, z + 1.6, base=z); hazard_sign(L / 2 - 1.55, y0 + 4.85, z + 1.6, base=z, kind='nosmoke')
     rope_coil(-13.0, y0 + 0.8, z); rope_coil(13.0, y0 + 0.8, z); rope_coil(5.5, y0 + 6.0, z)
     for xx in (-L / 2 + 1.0, L / 2 - 2.0): ladder(xx, y0 - 0.02, z - 0.1, 1.2)
     boom(-L / 2 - 3, L / 2 + 3, y1 + 0.1)
@@ -526,7 +535,7 @@ def kind4(st):
     for xx in (-L / 2 + 0.3, L / 2 - 0.3): bollard(xx, y0 + 0.35, z, 0.5, 'x_wood_dark')
     for xx in (-5.5, -1.0, 2.5, 6.5): torus('x_black', (xx, y0 - 0.12, z - 0.4), 0.3, 0.1, axis='y', segs=(12, 5))        # old tyres as fenders
     for xx in (-L / 2 + 0.6, 0.0, L / 2 - 0.6): cleat(xx, y0 + 0.2, z)
-    extinguisher(-2.8, y1 - 0.3, z); spill_kit(7.2, y1 - 0.5, z, math.pi); hazard_sign(3.0, y0 + 0.9, z + 1.6, kind='nosmoke')
+    extinguisher(-2.8, y1 - 0.3, z); spill_kit(7.2, y1 - 0.5, z, math.pi); hazard_sign(3.0, y0 + 0.9, z + 1.6, base=z, kind='nosmoke')
     rope_coil(-6.8, y0 + 0.6, z); rope_coil(4.6, y0 + 0.6, z)
     ladder(L / 2 - 1.0, y0 - 0.05, z - 0.1, 1.5)
     boom(-L / 2 - 1, L / 2 + 1, y1 + 0.05)
@@ -585,6 +594,7 @@ def write_ext(path, objs):
                 arr[k, 0:3] = me.vertices[vi].co; arr[k, 3:6] = nr; arr[k, 8] = code; arr[k, 9:12] = rgb; k += 1
         chunks.append(arr)
     a = np.concatenate(chunks)
+    a = zfight.fix_all(a)          # no coplanar faces left to flicker (tools/blender/zfight.py)
     open(path, 'wb').write(zlib.compress(struct.pack('>i', len(a)) + a.astype('>f4').tobytes(), 9))
     print('EXPORT', os.path.basename(path), len(a) // 3, 'tris', flush=True)
     return a
