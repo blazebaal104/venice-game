@@ -19,6 +19,7 @@ import kotlin.math.*
 
 class HudView(ctx: Context) : View(ctx) {
     private val ink = Ink(ctx)
+    private val fishHud = FishingHud(ink)
     private val base = ink.baseDp
     private val s get() = base * Settings.hudScale
     private lateinit var c: Canvas
@@ -320,6 +321,7 @@ class HudView(ctx: Context) : View(ctx) {
                 val id = e.getPointerId(idx); val x = e.getX(idx); val y = e.getY(idx)
                 val lr = leverRect()
                 when {
+                    fishHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     RectF(lr.left - 10 * s, lr.top - 20 * s, lr.right + 8 * s, lr.bottom + 30 * s).contains(x, y) -> {
                         val now = System.currentTimeMillis()
                         if (now - lastLeverTap < 300) { Controls.lever = 0f; haptic() } else { leverId = id; setLever(y) }   // double tap: neutral
@@ -418,6 +420,7 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     private fun release(id: Int) {
+        fishHud.up(id)
         if (id == leftId || id == -2) { leftId = -1; Controls.leftHeld = false }
         if (id == rightId || id == -2) { rightId = -1; Controls.rightHeld = false }
         if (id == leverId || id == -2) leverId = -1
@@ -473,6 +476,7 @@ class HudView(ctx: Context) : View(ctx) {
         val mapNs = if (profile) System.nanoTime()-startMap else 0L
         drawTags()
         drawTopRight()
+        fishHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         drawFuel()
         drawRightColumn()
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }

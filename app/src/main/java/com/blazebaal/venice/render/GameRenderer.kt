@@ -2750,6 +2750,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val wheelM = FloatArray(16)
     private val ropeBox by lazy { Boxes().box(0.5f, 0f, 0f, 1f, 1f, 1f, 0.62f, 0.5f, 0.32f).mesh() }
     private val ropeM = FloatArray(16)
+    private val fishLine = FishingLine()
     /** the mooring line: thrown from the boat's stern cleat over the bricola (or the bollard on the quay), then taut with a sag */
     private fun drawRope(bm: FloatArray) {
         val sh = shift ?: return
@@ -3049,6 +3050,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
             navigate(sdt)
             taxiTick(sdt)
+            // the fisherman's shift (jobs/FishingRun): its clock, its events, its top speed
+            try {
+                val cap = com.blazebaal.venice.jobs.FishingRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, ctx.assets, world.map.lat0, world.map.lon0, taxiMode || GameState.taxiOn, ctx)
+                if (!cap.isNaN() && abs(boat.surge) > cap) boat.surge = cap * sign(boat.surge)
+            } catch (e: Throwable) { android.util.Log.e("Venice", "fishing", e); com.blazebaal.venice.jobs.JobBook.active = null }
             if (boat.splash > 1.5f) Audio.event(Audio.EV_SPLASH, boat.splash)
             distance += hypot(boat.x - ox, boat.y - oy)
             fx.update(sdt, boat, if (Controls.engineOn && shift?.auto == null) thr else 0f, playerProp)
@@ -3791,6 +3797,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         drawWorkshopDoors()
         if (!reflection || !Settings.simple) drawDealerHall(vp, reflection)
         if (!reflection) Bench.cat(10)
+        if (!reflection && !exploded && com.blazebaal.venice.jobs.FishingRun.on) try { fishLine.draw(generic, bm, com.blazebaal.venice.jobs.JobBook.fishing, boat.time, camX, camY) } catch (e: Throwable) { android.util.Log.e("Venice", "fishing line", e) }
         if (!exploded && taxiMode) drawTaxiMine(reflection)
         else if (!exploded && ownHull?.mesh != null) drawOwn(generic, bm)
         else if (!exploded) {

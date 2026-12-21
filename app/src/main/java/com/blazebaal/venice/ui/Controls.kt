@@ -177,6 +177,17 @@ object GameState {
     // ---- the taxi shift (render/GameRenderer.taxiTick writes, the HUD and the Lavori page read / ask)
     /** the page asks: 1 = start the shift, 2 = end it */
     @Volatile var taxiRequest = 0
+    /** another job's shift: a job id to start it, "-" to end the one running (GL thread clears it) */
+    @Volatile var jobRequest: String? = null
+    /** the fisherman's HUD: what the GL thread knows (phase ordinal of core.Fishing.Phase, -1 off) and the buttons' taps */
+    @Volatile var fishPhase = -1
+    @Volatile var fishPress = false
+    @Volatile var fishReel = false
+    @Volatile var fishKeep = 0          // 1 keep, 2 release (the catch card)
+    @Volatile var fishSell = false
+    @Volatile var fishZone = ""
+    @Volatile var fishMarket = ""       // the market whose dock the boat is at ("" none)
+    @Volatile var fishMarketOpen = false
     @Volatile var taxiOn = false
     /** 0 off, 1 going to the call, 2 mooring in, 3 boarding, 4 riding, 5 mooring out, 6 getting off, 7 paid */
     @Volatile var taxiPhase = 0

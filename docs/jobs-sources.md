@@ -1,0 +1,45 @@
+# Jobs: real places, names and hours, with sources
+
+## Pescatore (assets/jobs/fishing.txt)
+
+**Mercato ittico di Rialto (Pescheria).** San Polo, Campo de le Becarie. Open Tuesday to Saturday, 7:00–14:00; closed on Sundays and Mondays.
+- Source: Città di Venezia, "Mercati" — https://www.veneziaunica.it/it/cosa-fare-a-venezia/il-territorio-di-venezia/mercati
+- In the game, the selling dock is on the Grand Canal next to the Rialto Mercato ACTV stop.
+
+**Mercato ittico all'ingrosso, Tronchetto.** The real wholesale fish market is at the Tronchetto.
+- Source: https://www.dissapore.com/cucina/tutti-i-pesci-della-laguna-veneta
+- Its hours and its 60 % price are **made up** (marked `fittizio`). It gives players a place to sell outside Rialto's hours.
+
+**Venetian names of the fish.**
+
+| Venetian | Italian |
+|---|---|
+| anguela | latterino |
+| barbon | triglia |
+| bisato | anguilla |
+| branzin (baicolo when small) | branzino |
+| canocia | canocchia |
+| go | ghiozzo |
+| sepe | seppie |
+| sfogio | sogliola |
+
+- Source: Dissapore, "5 posti dove comprare il pesce fresco come un veneziano doc" — https://www.dissapore.com/spesa/venezia-dove-comprare-il-pesce-fresco/
+- orada (orata): Great Italian Chefs, "Fish of the Venetian lagoons" — https://greatitalianchefs.com/features/fish-varieties-venice
+- volpina (Mugil cephalus) and bosega (Chelon labrosus): EU register of commercial fish names — https://fish-commercial-names.ec.europa.eu/fish-names/species/mugil-cephalus_it and https://fish-commercial-names.ec.europa.eu/fish-names/species/chelon-labrosus_it
+- moeca / masaneta (Carcinus aestuarii) and the list of lagoon products: Regione Veneto, "Pesca gastronomica" — https://www.regione.veneto.it/static/www/agricoltura-e-foreste/PescagastronomicaITA.pdf
+- passera (Platichthys flesus): the Venetian name is written the same as the Italian one; no separate source was found.
+
+**Fishing zones.** These are real places in the lagoon, taken from their public map positions: Sacca della Misericordia, Canale Orfano, Canale di Sant'Elena, Sacca Sessola, Canale delle Navi (Certosa), Canale di San Secondo, the lagoon north of Murano, and Canale di Fusina.
+- Which species lives in which zone is a game approximation, based on depth (channels versus shallows).
+- The positions are checked by LogicTests: each zone is open water within 40 m.
+
+**Sizes and weights.**
+- Sizes are typical lagoon catch ranges.
+- Weights use the standard formula W = a·L^b, with common literature values for each family. They are approximations, not taken from a single source.
+
+**Prices.** The price per kg is a game balance value in the range of retail prices. It is **not** a real quote.
+
+## Assets
+
+- The fish models are made procedurally in `core/FishMesh.kt`. No outside model, texture or photo is used.
+- The fish log and the catch card draw those same meshes.

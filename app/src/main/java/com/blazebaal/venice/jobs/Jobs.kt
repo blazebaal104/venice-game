@@ -114,6 +114,8 @@ object Jobs {
     fun spend(c: Long): Boolean { if (c < 0 || cents < c) return false; cents -= c; save(); return true }
     /** money given back (a purchase that couldn't be delivered) */
     fun refund(c: Long) { if (c > 0) { cents += c; save() } }
+    /** money earned by another job (no taxi ride counted) */
+    fun credit(amount: Float) { if (amount > 0f) { cents += (amount * 100f).roundToLong(); save() } }
     fun earn(amount: Float, stars: Int) {
         cents += (amount * 100f).roundToLong(); rides++; starSum += stars; save()
     }

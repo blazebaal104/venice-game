@@ -1,0 +1,40 @@
+# Jobs balance
+
+All numbers live in the job's config file (`assets/jobs/fishing.txt` for the fisherman). The taxi's numbers live in `jobs/Jobs.kt` and `core/TaxiShift`.
+
+The wallet is shared: `Jobs.cents`.
+
+## Taxi (reference)
+
+- A ride pays (40 + 23·km) × the customer's wealth × 2 × (1 + 0.03 per upgrade). That is about €150 for a 1.5 km ride, or roughly €2,000–2,500 an hour of play.
+- The whole upgrade ladder costs about €60,000.
+
+## Pescatore
+
+| Level | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Motore: top speed while fishing (km/h) | 42 | 50 | 58 | 66 | 74 | 82 |
+| Motore: price (€) | 0 | 700 | 1,800 | 3,600 | 6,500 | 11,000 |
+| Attrezzatura: longest cast (m) | 18 | 22 | 26 | 30 | 35 | 40 |
+| Attrezzatura: strike window (s) | 0.55 | 0.65 | 0.75 | 0.85 | 0.95 | 1.10 |
+| Attrezzatura: line strength (×) | 1.00 | 1.12 | 1.25 | 1.40 | 1.55 | 1.75 |
+| Attrezzatura: reel speed (m/s) | 2.2 | 2.5 | 2.8 | 3.1 | 3.5 | 4.0 |
+| Attrezzatura: price (€) | 0 | 500 | 1,300 | 2,600 | 4,800 | 8,500 |
+| Stiva: capacity (kg) | 12 | 18 | 26 | 36 | 50 | 70 |
+| Stiva: ice, hours "freschissimo" | 1 | 1.5 | 2.5 | 4 | 6 | 9 |
+| Stiva: price (€) | 0 | 450 | 1,200 | 2,500 | 4,500 | 8,000 |
+
+- **Value of a fish:** kg × €/kg × 3 (pay) × the market's factor (Rialto 1.0, Tronchetto 0.6) × (0.35 + 0.65 × freshness).
+- **Freshness:** stays at 1 for the ice hours, then falls linearly to 0 over the same length of time again.
+
+Examples of what one fish is worth:
+
+| Fish | Weight | Value |
+|---|---|---|
+| Ghiozzo | 0.12 kg | about €6 |
+| Branzino 50 cm | 1.4 kg | about €125 |
+| Orata 40 cm | 0.77 kg | about €65 |
+| Moeca | 0.06 kg | about €11 |
+
+- **Pace:** a full cycle (cast, wait 4–14 s, fight 10–40 s) takes 30–60 s. A base 12 kg hold fills in about 15–25 minutes. One Rialto run is worth about €400–900 at the start, and €2,500 or more with a full Stiva and Attrezzatura. That is in line with the taxi.
+- **Total ladder cost:** €52,950.
