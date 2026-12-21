@@ -10,10 +10,12 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb shell settings put secure immersive_mode_confirmations confirmed
 for mode in ${MODES:-simple real}; do
   adb logcat -c
-  adb shell am start -S -W -n $PKG/.MainActivity --ez bench_perf true --ez bench_start true --ez bench_drive true --es bench_mode $mode --es bench_hour 13 --es bench_phases 30,120 > /dev/null
+  adb logcat -v time > "$OUT/logcat-$mode.txt" & LP=$!
+  # bench_shots: straight onto the water, past the menu's 3D flyover (it crashed the emulator's GL now and then)
+  adb shell am start -S -W -n $PKG/.MainActivity --ez bench_perf true --ez bench_start true --ez bench_drive true --es bench_shots perf --es bench_mode $mode --es bench_hour 13 --es bench_phases 30,120 > /dev/null
   sleep ${WARM:-70}
   pid=$(adb shell pidof $PKG | tr -d '\r'); echo "== $mode (pid $pid)"
-  [ -z "$pid" ] && { adb logcat -d | grep -E "FATAL|AndroidRuntime" | head -20; continue; }
+  [ -z "$pid" ] && { kill $LP; grep -E "FATAL|AndroidRuntime|Fatal signal|DEBUG|libc|Venice" "$OUT/logcat-$mode.txt" | head -60; continue; }
   adb shell am profile start --sampling ${SAMPLE_US:-500} $PKG /data/local/tmp/cpu-$mode.trace
   sleep ${SECS:-40}
   adb shell am profile stop $PKG; sleep 5
@@ -22,5 +24,5 @@ for mode in ${MODES:-simple real}; do
   echo "-- bench seconds (last 10)"; grep " t=" "$OUT/perf-$mode.txt" | tail -10 | sed 's/.*VenicePerf[^:]*: //'
   echo "-- cpu/pass (last 5)"; grep "cpu/pass" "$OUT/perf-$mode.txt" | tail -5 | sed 's/.*cpu\/pass //'
   python3 tools/bench/trace_top.py "$OUT/cpu-$mode.trace" GLThread main RenderThread || true
-  adb shell am force-stop $PKG
+  adb shell am force-stop $PKG; kill $LP 2>/dev/null
 done

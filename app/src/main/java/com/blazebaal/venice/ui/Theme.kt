@@ -46,13 +46,22 @@ class Ink(ctx: Context) {
     val bmp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     val path = Path(); val rect = RectF()
 
+    // the glass panels' gradients, kept: a new LinearGradient for every panel 30 times a second was a steady stream of
+    // garbage (and a shader to set up each time) on the UI thread - the GC pauses showed on old phones
+    private val gradients = HashMap<Long, LinearGradient>()
+    private fun gradient(top: Float, bottom: Float, hi: Int, lo: Int): LinearGradient {
+        val k = ((top.toInt().toLong() and 0xffff) shl 48) or ((bottom.toInt().toLong() and 0xffff) shl 32) or ((hi.toLong() * 31 + lo.toLong()) and 0xffffffffL)
+        gradients[k]?.let { return it }
+        if (gradients.size > 256) gradients.clear()
+        return LinearGradient(0f, top, 0f, bottom, hi, lo, Shader.TileMode.CLAMP).also { gradients[k] = it }
+    }
     fun glass(r: RectF, radius: Float = 14 * dp, color: Int = Theme.GLASS) {
         // smoked glass with a depth to it: a little lighter at the top, deeper at the bottom, a fine bright rim above
         val a = Color.alpha(color)
         val hi = Color.argb(a, min(255, Color.red(color) + 14), min(255, Color.green(color) + 18), min(255, Color.blue(color) + 28))
         val lo = Color.argb(min(255, a + 14), max(0, Color.red(color) - 4), max(0, Color.green(color) - 6), max(0, Color.blue(color) - 8))
         fill.style = Paint.Style.FILL
-        fill.alpha = 255; fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, hi, lo, Shader.TileMode.CLAMP)
+        fill.alpha = 255; fill.shader = gradient(r.top, r.bottom, hi, lo)
         c.drawRoundRect(r, radius, radius, fill); fill.shader = null
         stroke.color = Theme.EDGE; stroke.strokeWidth = 1f * dp; c.drawRoundRect(r, radius, radius, stroke)
         if (r.height() > 24 * dp) {

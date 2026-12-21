@@ -40,7 +40,7 @@ class DashRender {
     var heading = 0f; var depth = 5f; var waterC = 15f; var tripKm = 0f; var hours = 0f; var clock = "12:00"; var litres = 0f; var trimPct = 30
     var engines = 1; var fuelName = ""
 
-    fun lost() { prog = null; glassP = null; stat = null; glass = null; wheelM = null; dyn = null; shade = null; atlas = 0; screenTex = 0; built = null; wheelFor = ""; bmp = null }
+    fun lost() { prog = null; glassP = null; stat = null; glass = null; wheelM = null; dyn = null; shade = null; atlas = 0; screenTex = 0; built = null; wheelFor = ""; wheelDash = null; wheelHelm = null; bmp = null }
     fun release() {
         stat?.release(); glass?.release(); wheelM?.release()
         if (atlas != 0) Tex.release(atlas); if (screenTex != 0) Tex.release(screenTex)
@@ -775,8 +775,12 @@ class DashRender {
              sky: FloatArray, k: Float, night: Float, lights: Boolean, dt: Float, helmView: Boolean, hi: Boolean, drawWheel: Boolean) {
         if (prog == null) { prog = Program(VS, FS, "dash"); glassP = Program(VS, GLASS_FS, "dash glass") }
         if (built !== d || builtHi != hi) build(d, hi)
-        val wkey = "${d.id}#${helm.wheel?.joinToString()}"
-        if (drawWheel && wkey != wheelFor) { wheelFor = wkey; buildWheel(helm, d.look.wheel) }
+        // (the key string only when the dash or the helm changes: it was built - joinToString - every frame)
+        if (drawWheel && (d !== wheelDash || helm !== wheelHelm)) {
+            wheelDash = d; wheelHelm = helm
+            val wkey = "${d.id}#${helm.wheel?.joinToString()}"
+            if (wkey != wheelFor) { wheelFor = wkey; buildWheel(helm, d.look.wheel) }
+        }
         val p = prog!!
         // ---- the moving parts (in the helm view every frame; seen from outside a few times a second)
         dynT -= dt
@@ -830,6 +834,7 @@ class DashRender {
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, 0)
     }
     private var dynT = 0f
+    private var wheelDash: Dashes.Dash? = null; private var wheelHelm: Helms.Helm? = null
 
     /** the wheel's model matrix in the boat's frame: centre, x along its 'up' turned by [ang], y to port, z to the driver */
     private fun wheelMatrix(h: Helms.Helm, ang: Float) {
