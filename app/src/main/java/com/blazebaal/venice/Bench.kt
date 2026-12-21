@@ -24,6 +24,8 @@ import kotlin.math.*
 object Bench {
     @Volatile var cullDebug=false
     @Volatile var experimentalOcclusion=false
+    private var cameraTurns=false
+    fun sweepYaw(now:Long):Float = if(cameraTurns && drive && inGame) kotlin.math.sin((now-runStart)/1e9f*2.2f)*1.5f else Float.NaN
     @Volatile var cullSnapshot:FloatArray?=null
     private val rawFrames=com.blazebaal.venice.core.FrameDistribution()
     private var rawCpu=0.0
@@ -93,6 +95,7 @@ object Bench {
     fun init(ctx: Context, i: Intent?) {
         cullDebug=i?.getBooleanExtra("bench_cull_debug",false) ?: false
         experimentalOcclusion=i?.getBooleanExtra("bench_occlusion",false) ?: false
+        cameraTurns=i?.getBooleanExtra("bench_turns",false) ?: false
         SelfTest.on = i?.getBooleanExtra("bench_selftest", false) ?: false
         SelfTest.background = i?.getBooleanExtra("bench_background", false) ?: false
         if (i == null || !SelfTest.on && !i.hasExtra("bench_perf") && !i.hasExtra("bench_mode") && !i.hasExtra("bench_start")) return
@@ -541,7 +544,7 @@ object Bench {
         val rawP99=rawFrames.percentile(0.99)
         val rawP999=rawFrames.percentile(0.999)
         fun round(v:Double)=(v*100).roundToInt()/100.0
-        last = org.json.JSONObject().put("schema",2).put("scene","grand_canal_rialto_accademia")
+        last = org.json.JSONObject().put("schema",2).put("scene",if(cameraTurns) "grand_canal_camera_sweep" else "grand_canal_rialto_accademia")
             .put("secs", secs.roundToInt()).put("frames",rawFrames.count)
             .put("fps",round(rawFrames.fps())).put("low1",round(1000.0/max(0.25,rawP99)))
             .put("low01",round(1000.0/max(0.25,rawP999)))

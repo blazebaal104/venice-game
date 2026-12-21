@@ -83,6 +83,42 @@ private fun Suite.define() {
         check(b.distance2(310f,25f)==0f) { "distance must use full geometry bounds" }
         "$tested visible point/pose/aspect combinations; old owner box false negative reproduced"
     }
+    test("visibility: actual Rialto, Accademia and Giudecca geometry across camera headings") {
+        val fr=CityFrustum()
+        val centers=listOf(Places.project(45.43800,12.33590,world.map.lat0,world.map.lon0),Places.project(45.43195,12.32893,world.map.lat0,world.map.lon0),floatArrayOf(-350f,-900f))
+        var seen=0; var meshCount=0
+        for (center in centers) {
+            val (tx,ty)=world.tileCoords(center[0],center[1])
+            val t=world.tile(tx,ty) ?: continue
+            val mesh=CityMesher().build(t)
+            val bounds=CityBounds(0f,0f,-2f,256f,256f,2f)
+            val arrays=listOf(mesh.facade to FSTRIDE,mesh.generic to STRIDE,mesh.detail to STRIDE,mesh.vegetation to STRIDE)
+            for((a,stride) in arrays) {
+                if(a.isEmpty()) continue
+                meshCount++
+                for(i in a.indices step stride) bounds.include(a[i],a[i+1],a[i+2])
+            }
+            for(k in 0 until 24) {
+                val yaw=k*PI.toFloat()/12f
+                val x=center[0]-cos(yaw)*8f; val y=center[1]-sin(yaw)*8f
+                val vp=Mat4.mul(Mat4.perspective(1f,2f,0.3f,900f),Mat4.lookAt(x,y,6f,x+cos(yaw)*10f,y+sin(yaw)*10f,4f,0f,0f,1f))
+                fr.set(vp,CityFrustum.padding(0.15f,1f/60))
+                for((a,stride) in arrays) for(i in a.indices step (stride*97)) {
+                    val px=t.ox+a[i]; val py=t.oy+a[i+1]; val pz=a[i+2]
+                    val cx=vp[0]*px+vp[4]*py+vp[8]*pz+vp[12]
+                    val cy=vp[1]*px+vp[5]*py+vp[9]*pz+vp[13]
+                    val cz=vp[2]*px+vp[6]*py+vp[10]*pz+vp[14]
+                    val cw=vp[3]*px+vp[7]*py+vp[11]*pz+vp[15]
+                    if(cw>0 && abs(cx)<=cw && abs(cy)<=cw && abs(cz)<=cw) {
+                        check(fr.box(bounds,t.ox,t.oy)) { "actual city geometry rejected at tile $tx,$ty, camera $k" }
+                        seen++
+                    }
+                }
+            }
+        }
+        check(meshCount>=4 && seen>=100) { "insufficient map coverage: $meshCount meshes, $seen in-view points" }
+        "$meshCount real meshes; $seen visible samples"
+    }
     test("frame distribution retains true hitches, including intervals over 100ms") {
         val f=FrameDistribution()
         repeat(998) { f.add(10.0) }

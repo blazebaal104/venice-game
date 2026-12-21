@@ -2933,6 +2933,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else camPitch = (camPitch + Controls.camPitchDelta * Settings.cameraSensitivity).coerceIn(0.04f, 0.72f)
         Controls.camPitchDelta = 0f
         if (time - camTouchT > 5f) camYawOff *= exp(-dt * 0.9f)
+        val sweep=Bench.sweepYaw(now); if(!sweep.isNaN()) camYawOff=sweep
         val yaw = boat.heading + camYawOff
         // speed feel: the camera used to pull far back as you sped up, which made 130 km/h feel like 70. Now it stays
         // low and close behind the boat, the field of view widens and the water rushes past at the screen edges.
