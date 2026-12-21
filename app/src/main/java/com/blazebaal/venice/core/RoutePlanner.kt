@@ -32,6 +32,49 @@ class RoutePlanner(private val world: WorldMap) {
         return if (a == null) b else if (b == null) a else if (length(b) < length(a)) b else a
     }
 
+    /** Taxi beacons are in the water, not arbitrary map pins on land. A route must reach the actual berth.
+     *  Repair only the segments where the coarse city-wide grid missed a narrow canal or clipped a corner.
+     *  All fine searches reuse the existing bounded scratch buffers, off the render thread. */
+    @Synchronized
+    fun routeTaxi(sx: Float, sy: Float, tx: Float, ty: Float): FloatArray? {
+        if (!taxiWater(tx, ty)) return null
+        val coarse = route(sx, sy, tx, ty)
+        if (coarse != null) {
+            val points = ArrayList<Float>()
+            points.add(sx); points.add(sy)
+            fun append(x: Float, y: Float): Boolean {
+                val ax = points[points.size - 2]; val ay = points.last()
+                if (hypot(x - ax, y - ay) < 0.05f) return true
+                if (taxiLine(ax, ay, x, y)) { points.add(x); points.add(y); return true }
+                val local = plan(ax, ay, x, y, 0.4f, margin = 90f, narrow = NARROW, strict = true)
+                    ?: plan(ax, ay, x, y, 0.4f, margin = 300f, narrow = NARROW, strict = true)
+                    ?: return false
+                for (i in 2 until local.size) points.add(local[i])
+                return true
+            }
+            var ok = true
+            for (i in 0 until coarse.size step 2) {
+                if (!taxiWater(coarse[i], coarse[i + 1])) continue
+                if (!append(coarse[i], coarse[i + 1])) { ok = false; break }
+            }
+            if (ok && append(tx, ty) && points.size >= 4) return points.toFloatArray()
+        }
+        // A 5 m grid can entirely miss the mouth of a small rio. Retry with smaller cells, including the first
+        // and last cell and checking every edge against the metre-resolution map.
+        return plan(sx, sy, tx, ty, 0.4f, margin = 350f, narrow = NARROW, strict = true)
+            ?: plan(sx, sy, tx, ty, 0.5f, margin = 900f, narrow = NARROW, strict = true)
+    }
+
+    private fun taxiWater(x: Float, y: Float) = world.solid(x, y) < 0.5f && world.marsh(x, y) < 0.5f
+    fun taxiLine(ax: Float, ay: Float, bx: Float, by: Float): Boolean {
+        val n = max(1, ceil(hypot(bx - ax, by - ay) / 0.75f).toInt())
+        for (i in 0..n) {
+            val f = i.toFloat() / n
+            if (!taxiWater(ax + (bx - ax) * f, ay + (by - ay) * f)) return false
+        }
+        return true
+    }
+
     /** world-space polyline (x0, y0, x1, y1, ...) from (sx, sy) to (tx, ty), or null if unreachable */
     /** blocked: extra solid boxes (x, y, rotation, half length, half width) the route must keep out of, with a margin
      *  (vaporetto pontoons, piers): the NPC boats plan round them */
@@ -48,7 +91,7 @@ class RoutePlanner(private val world: WorldMap) {
     }
 
     @Synchronized
-    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList(), margin: Float = 550f, narrow: Float = 1f, maxCells: Int = 1150): FloatArray? {
+    fun plan(sx: Float, sy: Float, tx: Float, ty: Float, coarse: Float = 1f, blocked: List<FloatArray> = emptyList(), margin: Float = 550f, narrow: Float = 1f, maxCells: Int = 1150, strict: Boolean = false): FloatArray? {
         val x0 = min(sx, tx) - margin; val y0 = min(sy, ty) - margin
         // long trips (the Lido, Murano...) don't fit a 5 m grid: the cell grows so start and goal are always on it
         val ext = max(max(sx, tx) - min(sx, tx), max(sy, ty) - min(sy, ty)) + 2 * margin
@@ -91,7 +134,9 @@ class RoutePlanner(private val world: WorldMap) {
             for (r in 0..24) for (dj in -r..r) for (di in -r..r) {
                 if (max(abs(di), abs(dj)) != r) continue
                 val ii = i + di; val jj = j + dj
-                if (ii in 0 until nx && jj in 0 until ny && water[jj * nx + ii]) return jj * nx + ii
+                if (ii in 0 until nx && jj in 0 until ny && water[jj * nx + ii] &&
+                    (!strict || (hypot(x0 + (ii + 0.5f) * cell - x, y0 + (jj + 0.5f) * cell - y) <= 12f &&
+                        taxiLine(x, y, x0 + (ii + 0.5f) * cell, y0 + (jj + 0.5f) * cell)))) return jj * nx + ii
             }
             return -1
         }
@@ -130,13 +175,13 @@ class RoutePlanner(private val world: WorldMap) {
         }
         var id = 1
         var size = flood(s, id)
-        while (size < 300 && id < 6) {
+        while (!strict && size < 300 && id < 6) {
             val o = nearestIn(s) { comp[it] == 0.toByte() }      // water not yet seen: outside every pocket so far
             if (o < 0) break
             s = o; size = flood(s, ++id)
         }
         val reach = comp[s]
-        if (comp[t] != reach) t = nearestIn(t) { comp[it] == reach }
+        if (comp[t] != reach) { if (strict) return null; t = nearestIn(t) { comp[it] == reach } }
         if (t < 0) return null
         // cost of entering a cell: 1 in open water, rising in narrow canals, a lot right against the walls
         fun cost(k: Int): Float { val c = min(clear[k].toInt(), 40); return 1f + narrow * (2.6f / (0.6f + c) + (if (c <= 1) 1.5f else 0f)) }
@@ -172,6 +217,7 @@ class RoutePlanner(private val world: WorldMap) {
                 val kk = jj * nx + ii
                 if (!water[kk] || closed[kk]) continue
                 if (d >= 4 && (!water[j * nx + ii] || !water[jj * nx + i])) continue      // no cutting corners
+                if (strict && !taxiLine(x0 + (i + 0.5f) * cell, y0 + (j + 0.5f) * cell, x0 + (ii + 0.5f) * cell, y0 + (jj + 0.5f) * cell)) continue
                 val ng = g[k] + (if (d >= 4) 1.4142f else 1f) * cost(kk)
                 if (ng < g[kk]) { g[kk] = ng; from[kk] = k; push(kk, ng + h(kk)) }
             }
@@ -183,6 +229,7 @@ class RoutePlanner(private val world: WorldMap) {
         // pull it straight: from each kept point, jump to the furthest later cell still in sight through roomy water
         fun sight(a: Int, b: Int): Boolean {
             val ax = a % nx + 0.5f; val ay = a / nx + 0.5f; val bx = b % nx + 0.5f; val by = b / nx + 0.5f
+            if (strict && !taxiLine(x0 + ax * cell, y0 + ay * cell, x0 + bx * cell, y0 + by * cell)) return false
             val steps = (max(abs(bx - ax), abs(by - ay)) * 2).toInt() + 1
             // a shortcut may not pass closer to the buildings than its two ends (up to ~12 m): it can't cut a corner
             val need = min(clear[a].toInt(), clear[b].toInt()).coerceAtMost(max(2, (12f / cell).toInt()))
@@ -198,6 +245,16 @@ class RoutePlanner(private val world: WorldMap) {
             var b = cells.size - 1
             while (b > a + 1 && !sight(cells[a], cells[b])) b = if (b - a > 40) a + (b - a) / 2 else b - 1
             keep.add(cells[b]); a = b
+        }
+        if (strict) {
+            val out = FloatArray(keep.size * 2 + 4)
+            out[0] = sx; out[1] = sy
+            for ((m, c) in keep.withIndex()) {
+                out[(m + 1) * 2] = x0 + (c % nx + 0.5f) * cell
+                out[(m + 1) * 2 + 1] = y0 + (c / nx + 0.5f) * cell
+            }
+            out[out.size - 2] = tx; out[out.size - 1] = ty
+            return out
         }
         val out = FloatArray(keep.size * 2 + 2)
         out[0] = sx; out[1] = sy

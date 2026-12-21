@@ -117,6 +117,28 @@ class CallPoint(val x: Float, val y: Float, val nx: Float, val ny: Float, val ki
             return true
         }
 
+        /** Exact quay normal and edge used by the mooring animation and by the offline route audit. */
+        fun fit(p: CallPoint, world: WorldMap): CallPoint {
+            val tx = -p.ny; val ty = p.nx
+            var n = 0; var sa = 0f; var sd = 0f; var saa = 0f; var sad = 0f
+            for (k in -6..6) {
+                val a = k * 1.0f
+                // from 6 m out on the water inwards, the first solid metre
+                var d = 6f; var hit = false
+                while (d > -4f) { if (world.solid(p.x + tx * a + p.nx * d, p.y + ty * a + p.ny * d) > 0.5f) { hit = true; break }; d -= 0.25f }
+                if (!hit) continue
+                n++; sa += a; sd += d; saa += a * a; sad += a * d
+            }
+            if (n < 5) return p
+            val den = n * saa - sa * sa; if (abs(den) < 1e-3f) return p
+            val slope = (n * sad - sa * sd) / den                  // d(edge offset along n) / d(along)
+            if (abs(slope) > 0.6f) return p                       // a corner or a ragged edge: keep the point's own
+            // the edge runs along (t + slope n): its normal to the water is n - slope t, normalised
+            var nx = p.nx - slope * tx; var ny = p.ny - slope * ty; val l = hypot(nx, ny); nx /= l; ny /= l
+            val d0 = (sd - slope * sa) / n                         // the edge's offset at the point
+            return CallPoint(p.x + p.nx * (d0 + 0.25f), p.y + p.ny * (d0 + 0.25f), nx, ny, p.kind, p.name, p.half, p.exitX, p.exitY, p.midX, p.midY)
+        }
+
         /** half the width of an ACTV pontoon's deck (core/StopLayout: its solid box is 2.75) */
         const val PONTOON_HALF_W = 2.75f
     }
@@ -241,7 +263,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
             if (Thread.currentThread().isInterrupted) return null
             val b = if (p.kind == 0) trueEdge(p) else p
             if (hypot(b.cx - bx, b.cy - by) > 1500f || moorHint(b.cx, b.cy, 0f, b).isNotEmpty()) continue
-            val route = planner.route(bx, by, b.cx, b.cy) ?: continue
+            val route = planner.routeTaxi(bx, by, b.cx, b.cy) ?: continue
             if (RoutePlanner.length(route) <= 1500f) return p
         }
         return null
@@ -486,8 +508,10 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
         // where the quay bends or another pontoon is close, the berth slides along the edge (or a little out) until
         // the whole hull is in clear water
         var off = HALF_BEAM + (if (p.kind == 1) 0.3f else 0.45f); var along = -BOARD_X     // the boarding gap at the point
+        var found = false
         search@ for (out in floatArrayOf(0f, 0.6f, 1.3f)) for (sl in floatArrayOf(0f, -1.5f, 1.5f, -3f, 3f, -4.5f, 4.5f, -6f, 6f, -8f, 8f, -10f, 10f))
-            if (hullClear(p.x + p.nx * (off + out) + hx * (-BOARD_X + sl), p.y + p.ny * (off + out) + hy * (-BOARD_X + sl), hx, hy, p.nx, p.ny)) { off += out; along = -BOARD_X + sl; break@search }
+            if (hullClear(p.x + p.nx * (off + out) + hx * (-BOARD_X + sl), p.y + p.ny * (off + out) + hy * (-BOARD_X + sl), hx, hy, p.nx, p.ny)) { off += out; along = -BOARD_X + sl; found = true; break@search }
+        if (!found) { hint = "Ormeggio occupato: attendi che sia libero"; return false }
         tx = p.x + p.nx * off + hx * along; ty = p.y + p.ny * off + hy * along
         ax = p.x + p.nx * (off + 4.5f) + hx * along; ay = p.y + p.ny * (off + 4.5f) + hy * along
         sx = x; sy = y; sh = h
@@ -508,26 +532,7 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
 
     /** the quay edge at a point, measured: where land starts along the normal, at offsets along the quay, fitted
      *  with a straight line; the point keeps its place, its normal becomes the line's (pointing to the water) */
-    private fun trueEdge(p: CallPoint): CallPoint {
-        val tx = -p.ny; val ty = p.nx
-        var n = 0; var sa = 0f; var sd = 0f; var saa = 0f; var sad = 0f
-        for (k in -6..6) {
-            val a = k * 1.0f
-            // from 6 m out on the water inwards, the first solid metre
-            var d = 6f; var hit = false
-            while (d > -4f) { if (world.solid(p.x + tx * a + p.nx * d, p.y + ty * a + p.ny * d) > 0.5f) { hit = true; break }; d -= 0.25f }
-            if (!hit) continue
-            n++; sa += a; sd += d; saa += a * a; sad += a * d
-        }
-        if (n < 5) return p
-        val den = n * saa - sa * sa; if (abs(den) < 1e-3f) return p
-        val slope = (n * sad - sa * sd) / den                  // d(edge offset along n) / d(along)
-        if (abs(slope) > 0.6f) return p                       // a corner or a ragged edge: keep the point's own
-        // the edge runs along (t + slope n): its normal to the water is n - slope t, normalised
-        var nx = p.nx - slope * tx; var ny = p.ny - slope * ty; val l = hypot(nx, ny); nx /= l; ny /= l
-        val d0 = (sd - slope * sa) / n                         // the edge's offset at the point
-        return CallPoint(p.x + p.nx * (d0 + 0.25f), p.y + p.ny * (d0 + 0.25f), nx, ny, p.kind, p.name, p.half, p.exitX, p.exitY, p.midX, p.midY)
-    }
+    private fun trueEdge(p: CallPoint) = CallPoint.fit(p, world)
 
     /** the taxi's hull (10.2 m x 2.6 m) at (x, y), heading (hx, hy), clear of the quays and the pontoons */
     private fun hullClear(x: Float, y: Float, hx: Float, hy: Float, sx: Float, sy: Float): Boolean {

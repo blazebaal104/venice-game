@@ -707,6 +707,39 @@ private fun Suite.define() {
         "tile $tx,$ty, $count vertices, $red lettering vertices"
     }
 
+    test("every taxi pickup and dropoff has an honest water route from three parts of Venice") {
+        // Same map, edits, ACTV geometry, exact beacon and planner as the game; NOT the raw point on the quay.
+        val w = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
+        val edits = File(assets, "map_edits.txt").takeIf { it.isFile }?.let { MapEdits.parse(it.readText()) } ?: MapEdits()
+        w.edits = edits
+        val stops = StopLayout.build(edits.stopLines(File(assets, "landmarks/actv.txt").readLines()), w)
+        val oldStops = Obstacles.stops
+        Obstacles.stops = stops.boxes
+        try {
+            val raw = CallPoint.parse(File(assets, "taxi_points.txt").readLines())
+            check(raw.size >= 499) { "taxi catalogue shrank: ${raw.size}" }
+            val points = CallPoint.onStops(raw, stops.stops, w).mapIndexed { i, p ->
+                val berth = if (p.kind == 0) CallPoint.fit(p, w) else p
+                check(CallPoint.usable(p, w) && CallPoint.usable(berth, w)) { "invalid berth $i ${p.name} at ${p.x},${p.y}" }
+                berth
+            }
+            val planner = RoutePlanner(w)
+            val origins = listOf(floatArrayOf(-330f, 380f), floatArrayOf(-2600f, -600f), floatArrayOf(2200f, 800f))
+            var routes = 0
+            for (origin in origins) for ((i, p) in points.withIndex()) {
+                val r = planner.routeTaxi(origin[0], origin[1], p.cx, p.cy)
+                    ?: throw Failed("no taxi route $i ${p.name} from ${origin.contentToString()} to ${p.cx},${p.cy}")
+                check(r.size >= 4 && hypot(r[r.size - 2] - p.cx, r.last() - p.cy) <= 0.1f &&
+                    hypot(r[0] - origin[0], r[1] - origin[1]) <= 0.1f) { "route misses actual beacon $i ${p.name}" }
+                check((0 until r.size / 2 - 1).all { k -> planner.taxiLine(r[k * 2], r[k * 2 + 1], r[k * 2 + 2], r[k * 2 + 3]) }) {
+                    "route crosses solid ground or marsh $i ${p.name}"
+                }
+                routes++
+            }
+            "$routes routes to ${points.size} berths, no dashed lines or missing endpoints"
+        } finally { Obstacles.stops = oldStops }
+    }
+
     test("taxi first call is within 1500 m by water, with no distant fallback") {
         val points = CallPoint.parse(File(assets, "taxi_points.txt").readLines())
             .filter { it.kind == 0 && CallPoint.usable(it, world) }
