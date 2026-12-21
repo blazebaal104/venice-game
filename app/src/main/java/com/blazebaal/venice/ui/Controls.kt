@@ -283,6 +283,8 @@ object Settings {
     @Volatile var dayNight = 0
     /** settings from before the far-city update (or none): tune them to the phone once */
     @Volatile var needsTune = true
+    /** settings from before build 9: a 60 saved by the old defaults on a phone that can do more (the S26 played at 60) */
+    @Volatile var needsFpsRetune = false
 
     /** highest internal resolution (fraction of the screen) the dynamic scaler may use */
     fun maxScale() = if (resolution > 0) resolution / 100f else if (simple) 0.7f else when (quality) { PERFORMANCE -> 0.8f; else -> 1.0f }
@@ -343,7 +345,9 @@ object Settings {
         when (tier(gpu, ramMb)) {
             TIER_LOW -> { applyMode(true); texQuality = 0; renderDistance = 384f; fpsTarget = 60 }
             TIER_MID -> { applyMode(true); texQuality = 1; renderDistance = 512f; fpsTarget = 60 }
-            TIER_HIGH -> { applyMode(false); texQuality = 1; applyPreset(BALANCED); fpsTarget = 60 }
+            // S20-S23 class: as fast as the panel and the GPU go (the dynamic resolution takes the load; Thermal.fps never
+            // asks for more than the display can show). A 60 cap here kept 120 Hz phones at 60.
+            TIER_HIGH -> { applyMode(false); texQuality = 1; applyPreset(BALANCED); fpsTarget = 120 }
             else -> { applyMode(false); texQuality = 1; applyPreset(BALANCED); fpsTarget = 120 }   // steps down to 60 by itself (Thermal.load) if the GPU can't hold it
         }
         resolution = 0
@@ -409,6 +413,9 @@ object Settings {
         // 6: the re-tuned presets and GPU tiers (once on every phone: some 4 GB phones were on settings that killed them)
         // 7: lighter flagship default (Quality@120 ran no faster than before) and the resolution caps
         needsTune = p.getInt("settingsVersion", 1) < 7
+        // 9: the old defaults saved 60 fps on every phone above the low tier (and the S26 ran its benchmark at 120 but
+        // played at 60): a high-end phone still on 60 goes to 120 once (GameRenderer, where the GPU is known)
+        needsFpsRetune = p.getInt("settingsVersion", 1) < 9
         // 8: 90 fps only plays evenly on a 90 Hz panel (it alternates 8 and 17 ms frames on a 60/120 Hz one): a 90
         // setting becomes 120, which FramePace brings down to what the display shows evenly. Nothing else is reset.
         if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 90) fpsTarget = 120
@@ -419,7 +426,7 @@ object Settings {
     fun save(ctx: Context) {
         com.blazebaal.venice.Bench.beforeSave()
         ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit()
-            .putInt("settingsVersion", 8).putInt("texQuality", texQuality)
+            .putInt("settingsVersion", 9).putInt("texQuality", texQuality)
             .putInt("quality", quality).putFloat("renderDistance", renderDistance).putFloat("vegDistance", vegetationDistance).putFloat("detailDistance", detailDistance)
             .putInt("resolution", resolution).putInt("fps", fpsTarget)
             .putBoolean("shadows", shadows).putBoolean("reflections", reflections).putBoolean("bloom", bloom)

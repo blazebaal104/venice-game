@@ -81,7 +81,66 @@ object Bench {
     /** pass-cost cycle: the boat holds still, each listed pass is switched off in turn for 6 s (all on first) */
     private var cycle: List<String> = emptyList()
     private var cycIdx = -1; private var cycT0 = 0L; private var cycN = 0; private var cycInt = 0.0; private var cycCpu = 0.0; private var cycRound = 0
-    val holding get() = cycle.isNotEmpty()
+    val holding get() = cycle.isNotEmpty() || abl
+    // ---- the player's test, part 2: what each part of the picture costs on THIS phone (no GPU timers on Mali, so the
+    // only way to know on an S21 Ultra). The boat stops where the route left it; vsync and the frame cap are lifted and
+    // the resolution is held, then each part is switched off in turn for 3 s (1 s to settle, 2 s measured), with the
+    // whole picture measured again between every few parts (the phone heats, the clocks drift). The difference in
+    // frame time is that part's cost in ms. Goes into the report as "ablation".
+    private val ABL = listOf("facade", "water", "refl", "shadow", "boatshadow", "bloom", "post", "boats", "moored", "landmarks",
+        "generic", "detail", "veg", "ground", "sky", "fx", "grass", "gulls", "dash")
+    private var abl = false; private var ablSteps: List<String> = emptyList(); private var ablIdx = 0
+    private var ablT0 = 0L; private var ablN = 0; private var ablInt = 0.0; private var ablCpu = 0.0
+    private val ablMs = LinkedHashMap<String, Double>(); private val ablBase = ArrayList<Pair<Int, Double>>()
+    private val ablCpuMs = LinkedHashMap<String, Double>()
+    @Volatile private var ablSwap = 0              // 1: the GL thread sets swap interval 0, 2: back to 1
+    /** for the GL thread: the swap interval to set now (-1 none) */
+    fun takeSwap(): Int { val v = ablSwap; ablSwap = 0; return when (v) { 1 -> 0; 2 -> 1; else -> -1 } }
+    private fun ablStart(now: Long, scale: Float) {
+        val steps = ArrayList<String>(); steps.add("none")
+        for ((i, p) in ABL.withIndex()) { steps.add(p); if (i % 5 == 4) steps.add("none") }
+        if (steps.last() != "none") steps.add("none")
+        ablSteps = steps; ablIdx = 0; ablT0 = now; ablN = 0; ablInt = 0.0; ablCpu = 0.0; ablMs.clear(); ablBase.clear(); ablCpuMs.clear()
+        abl = true; uncap = true; ablSwap = 1; scaleLock = scale; skip = HashSet()
+        Log.i(TAG, "ablation start: ${steps.size} steps at scale $scale")
+    }
+    /** one frame of the ablation; true when it has finished */
+    private fun ablStep(now: Long, interval: Double, cpu: Double): Boolean {
+        val el = (now - ablT0) / 1e9
+        if (el > 1.0) { ablN++; ablInt += interval; ablCpu += cpu }
+        if (el < 3.0) return false
+        val name = ablSteps[ablIdx]
+        val ms = if (ablN > 0) ablInt / ablN else Double.NaN
+        if (name == "none") ablBase.add(ablIdx to ms) else { ablMs[name] = ms; ablCpuMs[name] = if (ablN > 0) ablCpu / ablN else Double.NaN }
+        Log.i(TAG, String.format(java.util.Locale.US, "ABLATION off=%s frame=%.2fms cpu=%.2fms frames=%d", name, ms, if (ablN > 0) ablCpu / ablN else 0.0, ablN))
+        ablIdx++; ablT0 = now; ablN = 0; ablInt = 0.0; ablCpu = 0.0
+        if (ablIdx >= ablSteps.size) { skip = HashSet(); return true }
+        skip = if (ablSteps[ablIdx] == "none") HashSet() else hashSetOf(ablSteps[ablIdx])
+        return false
+    }
+    private fun ablEnd() {
+        abl = false; uncap = false; ablSwap = 2; scaleLock = Float.NaN; skip = HashSet()
+    }
+    /** the ablation's result: each part's frame time with it off and its cost against the nearest full-picture runs */
+    private fun ablJson(): org.json.JSONObject {
+        fun r(v: Double) = if (v.isNaN()) -1.0 else (v * 100).roundToInt() / 100.0
+        val j = org.json.JSONObject()
+        val base = ablBase.filter { !it.second.isNaN() }
+        j.put("baselineMs", org.json.JSONArray(base.map { r(it.second) }))
+        val cost = org.json.JSONObject(); val off = org.json.JSONObject(); val cpuOff = org.json.JSONObject()
+        val ranked = ArrayList<Pair<String, Double>>()
+        for ((name, ms) in ablMs) {
+            val idx = ablSteps.indexOf(name)
+            // the full picture measured nearest in time (before and after: the average of the two)
+            val before = base.lastOrNull { it.first < idx }?.second; val after = base.firstOrNull { it.first > idx }?.second
+            val b = when { before != null && after != null -> (before + after) / 2; else -> before ?: after ?: Double.NaN }
+            off.put(name, r(ms)); cpuOff.put(name, r(ablCpuMs[name] ?: Double.NaN))
+            val c = b - ms; cost.put(name, r(c)); if (!c.isNaN()) ranked.add(name to c)
+        }
+        j.put("offMs", off).put("costMs", cost).put("cpuOffMs", cpuOff).put("uncapped", true)
+        j.put("ranked", org.json.JSONArray(ranked.sortedByDescending { it.second }.map { "${it.first} ${r(it.second)}" }))
+        return j
+    }
     private fun cycleStep(now: Long, interval: Double, cpu: Double) {
         if (cycIdx < 0) { cycIdx = 0; cycT0 = now; skip = HashSet(); return }
         val el = (now - cycT0) / 1e9
@@ -167,6 +226,7 @@ object Bench {
     /** finished, or the player opened a page: everything back as it was */
     fun stopPhone() {
         if (!phone) return
+        if (abl) ablEnd()
         testTarget = 0
         phone = false; perf = false; drive = false; phoneDone = null
         Settings.damage = savedDamage; GameState.clearWaypoint(); Controls.lever = 0f; Controls.trimPct = savedTrim
@@ -441,6 +501,19 @@ object Bench {
             for (i in SEC.indices) phaseTime[i]+=frameSec[i]
         }
         if (inGame && cycle.isNotEmpty()) cycleStep(end, interval, cpu)
+        if (abl) {
+            if (ablStep(end, interval, cpu)) {
+                ablEnd()
+                val r = last; val f = phoneDone
+                if (r != null) {
+                    val a = ablJson(); r.put("ablation", a)
+                    val top = (0 until min(5, a.getJSONArray("ranked").length())).map { a.getJSONArray("ranked").getString(it) }
+                    if (top.isNotEmpty()) localCosts = localCosts + ("Costo per parte (ms): " + top.joinToString(" · "))
+                }
+                stopPhone(); if (r != null) f?.invoke(r)
+            }
+            return
+        }
         if (inGame) {
             // into the delay line; committed to the phase statistics 3 s later unless a recovery drops it
             val cls = if (interval <= 22.0) 0 else if (prevRetargets > 0) 2 else if (prevUploads > 0) 1 else 3
@@ -485,7 +558,11 @@ object Bench {
             secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secVerts = 0; secStart = end
             if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) {
                 commit(Long.MAX_VALUE); summary(end); phIdx++; startPhase(end)
-                if (phone && phIdx >= phases.size) { val r = last; val f = phoneDone; stopPhone(); if (r != null) f?.invoke(r) }
+                // the route done: then what each part costs (ablation), unless the phone is already hot
+                if (phone && phIdx >= phases.size) {
+                    if (last != null && Thermal.step == 0) ablStart(end, scale)
+                    else { val r = last; val f = phoneDone; stopPhone(); if (r != null) f?.invoke(r) }
+                }
             }
         }
     }
@@ -580,7 +657,7 @@ object Bench {
             .put("trianglesPerFrame", org.json.JSONObject().also { j ->
                 for (i in SEC.indices) if (phaseVertices[i]>0) j.put(SEC[i],(phaseVertices[i]/(3.0*maxOf(1L,measuredFrames))).roundToInt())
             })
-            .put("displayHz", Thermal.displayHz.toDouble()).put("modes", Thermal.modes?.joinToString("/") { it.roundToInt().toString() } ?: "")
+            .put("powerSave", Thermal.powerSave).put("maxHz", Thermal.maxHz()).put("headroom", if (Thermal.headroom.isNaN()) -1.0 else (Thermal.headroom * 100).roundToInt() / 100.0).put("displayHz", Thermal.displayHz.toDouble()).put("modes", Thermal.modes?.joinToString("/") { it.roundToInt().toString() } ?: "")
             .put("vsyncPaced", com.blazebaal.venice.core.FramePace.vsyncPaced(Thermal.displayHz, Thermal.fps()))
             .put("surfaceK", (com.blazebaal.venice.ui.GameState.surfaceK * 100).roundToInt())
             .put("maxStreamingMs",maxStreaming).put("over33ms",rawFrames.over33).put("maxFrameMs",rawFrames.maxMs)

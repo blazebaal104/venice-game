@@ -1038,7 +1038,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (gui.button(r2, "SVUOTA", 2)) actions.clearCache()
         y += ROW
         y = section(x, y, "PROVE ED ERRORI")
-        if (gui.button(row(x, y, w, "Prova prestazioni", "La barca guida da sola per 70 secondi e misura gli FPS del tuo telefono"), "INIZIA", 1)) actions.phoneTest()
+        if (gui.button(row(x, y, w, "Prova prestazioni", "Circa 2 minuti e mezzo: la barca guida da sola, poi misura ogni parte della grafica"), "INIZIA", 1)) actions.phoneTest()
         y += ROW
         Settings.reports = gui.segmented(row(x, y, w, "Invia gli errori", "Se il gioco si chiude male: errore, modello e versione. Niente dati personali"), listOf("Chiedi", "Sempre", "Mai"), Settings.reports); y += ROW
         return y

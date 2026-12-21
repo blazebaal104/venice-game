@@ -282,6 +282,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Settings.save(ctx)
             android.util.Log.i("Venice", "tuned for $gpu, ${mi.totalMem / 1048576} MB: simple=${Settings.simple}")
         }
+        if (Settings.needsFpsRetune) {
+            Settings.needsFpsRetune = false
+            val gpu = (glGetString(GL_RENDERER) ?: "") + " " + (glGetString(GL_VENDOR) ?: "")
+            val mi = android.app.ActivityManager.MemoryInfo()
+            (ctx.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(mi)
+            if (Settings.fpsTarget == 60 && !Settings.simple && Settings.tier(gpu, mi.totalMem / (1024L * 1024L)) >= Settings.TIER_HIGH) Settings.fpsTarget = 120
+            Settings.save(ctx)
+        }
     }
 
     /** runs one boot step; true when everything is loaded */
@@ -2107,6 +2115,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- the real dashboard of the boat you're at (core/Dashes, core/Instruments, render/DashRender)
     private val dash = DashRender()
     private var propOutSaid = false
+    /** the boat's physics steps this frame: at most ~9 ms each. It was always 3 a frame (2.8 ms steps at 120 fps: three
+     *  times the physics an S26 needed, and 1.5-3.3 ms of an S21 Ultra's frame); the logic tests run it at 16.7 ms */
+    private fun physicsSteps(sdt: Float) = kotlin.math.ceil(sdt / 0.009f).toInt().coerceIn(1, 4)
+    private var powerSaveSaid = false
     /** the dash draws the wheel (the starter's and the bought hulls'; the taxi keeps its own) */
     private val dashWheel get() = !taxiMode
     private var lastVp: FloatArray? = null; private var lastFrame: FloatArray? = null
@@ -2834,6 +2846,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.frameBegin()
         frameBody()
         Bench.frameEnd(Controls.screen == Screen.NONE, scale, streamer.tiles.size)
+        Bench.takeSwap().let { si -> if (si >= 0) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), si) } catch (_: Exception) { } }
         if (overlay) freezeFrame()
         // hold the chosen frame rate instead of racing the display's 90/120 Hz: a phone that isn't working flat out
         // stays cool and doesn't throttle its CPU and GPU after a few minutes
@@ -2984,6 +2997,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 // the prop in the air: said once, plainly (again only after it has been back in the water a while)
                 if (boat.ventilation > 0.3f && Controls.engineOn && !propOutSaid) { propOutSaid = true; Events.post("ELICA FUORI DALL'ACQUA", Events.WARN, "abbassa il trim o il power lift", cooldownMs = 4000) }
                 else if (boat.ventilation < 0.05f) propOutSaid = false
+                // Power saving: said once a session, it halves what the phone can do (60 Hz screen, GPU clock capped)
+                if (com.blazebaal.venice.Thermal.powerSave && !powerSaveSaid && tripTime > 4f) { powerSaveSaid = true; Events.post("RISPARMIO ENERGETICO ATTIVO", Events.WARN, "schermo a 60 Hz e grafica più lenta: disattivalo per giocare fluido", cooldownMs = 0, life = 6000L) }
                 Controls.hasLights = taxiMode || WorkshopCatalog.loaded && (amods.level("nav_lights") > 0 || amods.level("spot_bar") > 0 ||
                     amods.level("ambient") > 0 || amods.inGroup("led_sub") != null)
             }
@@ -2993,7 +3008,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.marsh = world.marsh(boat.x, boat.y)
             boat.taxiHull = taxiMode
             Bench.sec(17)
-            if (!wrecked && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted()) for (k in 0 until 3) boat.update(sdt / 3, if (Controls.engineOn) thr else 0f, st, world)
+            if (!wrecked && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted()) { val n = physicsSteps(sdt); for (k in 0 until n) boat.update(sdt / n, if (Controls.engineOn) thr else 0f, st, world) }
             else { boat.time += sdt; boat.resetWakeContact() }
             // the engine wears with the hours at high revs, faster on a tuned engine (the workshop's "revisione motore")
             if (!wrecked && !Workshop.scripted() && !taxiMode && abs(thr) > 0.6f && Controls.engineOn) wearEngine(sdt * abs(thr))
