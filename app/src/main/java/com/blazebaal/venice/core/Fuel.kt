@@ -123,8 +123,13 @@ object Fuel {
     fun capacity(id: String): Float {
         if (id == TAXI) return k("taxi_tank", 320f)
         val m = BoatModels.byId(id) ?: return 70f
-        return if (WorkshopCatalog.loaded) WorkshopCatalog.stats(m, BoatGarage.modsOf(id)).tankL else m.tankL.toFloat()
+        if (!WorkshopCatalog.loaded) return m.tankL.toFloat()
+        // the workshop's stats run a small acceleration simulation: worked out once per fitting, not every frame
+        val key = BoatGarage.modsVersion
+        capCache[id]?.let { if (it.first == key) return it.second }
+        return WorkshopCatalog.stats(m, BoatGarage.modsOf(id)).tankL.also { capCache[id] = key to it }
     }
+    private val capCache = HashMap<String, Pair<Int, Float>>()
     /** litres in the tank; a boat never seen before (an old save, a new boat) has a full one */
     fun litres(id: String): Float = level.getOrPut(id) { store?.get("fuel_$id")?.toFloatOrNull() ?: capacity(id) }.coerceIn(0f, capacity(id))
     fun fraction(id: String) = (litres(id) / max(1f, capacity(id))).coerceIn(0f, 1f)
@@ -371,5 +376,5 @@ object Fuel {
     }
 
     /** tests */
-    fun reset() { Stop.reset(); level.clear(); for (i in 0 until 3) cans[i] = 0; power = 1f; dry = false; sputtering = false; pourT = -1f; cachedId = ""; version++ }
+    fun reset() { Stop.reset(); level.clear(); capCache.clear(); for (i in 0 until 3) cans[i] = 0; power = 1f; dry = false; sputtering = false; pourT = -1f; cachedId = ""; version++ }
 }
