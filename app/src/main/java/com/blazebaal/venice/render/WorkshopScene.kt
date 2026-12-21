@@ -30,6 +30,31 @@ class WorkshopScene(private val ctx: Context) {
     private var tier = -1
     private var interior: Mesh? = null; private var glassM: Mesh? = null; private var shafts: Mesh? = null
     private var hull: HullModel? = null; private var starter: Mesh? = null; private var starterData: FloatArray? = null; private var outboard: Mesh? = null
+    private val detailNames = listOf("engine_base", "engine_cowl", "engine_powerhead", "engine_prop3", "engine_prop4", "engine_prop5", "engine_diesel")
+    private val details = arrayOfNulls<Mesh>(7)
+    @Volatile private var decodedDetails: List<FloatArray?>? = null
+    @Volatile private var detailLoading = false
+    private fun loadEngineDetails() {
+        if (details[0] != null || detailLoading) return
+        val decoded = decodedDetails
+        if (decoded != null) {
+            decodedDetails = null
+            decoded.forEachIndexed { i, d -> if (d != null) details[i] = Mesh(d) }
+        } else {
+            detailLoading = true
+            Thread {
+                try { decodedDetails = detailNames.map { readMeshFloats(ctx, "workshop/$it.mesh") } }
+                catch (e: Exception) { android.util.Log.e("Venice", "engine workshop details", e) }
+                finally { detailLoading = false }
+            }.apply { name = "workshop-engine-detail"; priority = Thread.MIN_PRIORITY + 1 }.start()
+        }
+    }
+    private var wire = 0f; private var openCowl = 0f; private var propPull = 0f
+    private var displayMods: BoatMods? = null
+    private var swap = 0f
+    private var swapOut = false
+    private var propSwap = false
+    private var particleP: Program? = null
     private var waterQuad: Mesh? = null; private var unitBox: Mesh? = null; private var unitRod: Mesh? = null
     private var atlas = 0; private var atlasHi = -1
     private var prog: Program? = null; private var waterP: Program? = null; private var shaftP: Program? = null
@@ -103,6 +128,8 @@ class WorkshopScene(private val ctx: Context) {
     private fun releaseMeshes() {
         interior?.release(); glassM?.release(); shafts?.release(); outboard?.release(); starter?.release(); hull?.release()
         interior = null; glassM = null; shafts = null; outboard = null; starter = null; hull = null; starterData = null
+        details.indices.forEach { details[it]?.release(); details[it] = null }
+        displayMods = null; swap = 0f; swapOut = false; wire = 0f; openCowl = 0f; propPull = 0f
         look.release()
     }
     fun release() {
@@ -111,17 +138,19 @@ class WorkshopScene(private val ctx: Context) {
         if (atlas != 0) { glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0 }
     }
     fun lost() { cone = null; lampM = null; backP = null; backQ = null; backdrop = 0; interior = null; glassM = null; shafts = null; outboard = null; starter = null; hull = null; refl = null; waterQuad = null; unitBox = null; unitRod = null
-        atlas = 0; prog = null; waterP = null; shaftP = null; tier = -1; siteId = null; look.lost() }
+        details.fill(null); displayMods = null; wire = 0f; swap = 0f; swapOut = false; openCowl = 0f; propPull = 0f; particleP = null; atlas = 0; prog = null; waterP = null; shaftP = null; tier = -1; siteId = null; look.lost() }
     val tierLoaded get() = tier
 
     // ---------------------------------------------------------------- shaders
     private val VS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aA;
 uniform mat4 uVP; uniform mat4 uModel;
-out vec3 vW; out vec3 vN; out vec4 vA; out vec2 vUv; out vec3 vL;
+out vec3 vW; out vec3 vN; out vec4 vA; out vec2 vUv; out vec3 vL; out vec3 vBary;
 void main() {
     vec4 w = uModel * vec4(aP, 1.0);
     vW = w.xyz; vN = mat3(uModel) * aN; vA = aA; vUv = aUv; vL = aP;
+    int k = gl_VertexID % 3;
+    vBary = vec3(k == 0 ? 1.0 : 0.0, k == 1 ? 1.0 : 0.0, k == 2 ? 1.0 : 0.0);
     gl_Position = uVP * w;
 }"""
     private fun fs(spots: Int) = """#version 300 es
@@ -131,7 +160,7 @@ uniform vec3 uCam; uniform float uBaked; uniform float uOut; uniform float uTime
 uniform vec4 uSpotP[$spots]; uniform vec4 uSpotD[$spots]; uniform int uSpots;
 uniform sampler2D uAtlas; uniform sampler2D uDecal; uniform vec3 uTileMean[16]; uniform float uTileM[16]; uniform float uAtlasPx;
 uniform float uRecolor; uniform vec4 uRecolorFrom[6]; uniform vec4 uPaint[6];
-uniform float uCutEngine; uniform float uGlassDark;
+uniform float uCutEngine; uniform float uGlassDark; uniform float uWire; in vec3 vBary;
 out vec4 o;
 vec3 env(vec3 r) {
     // the workshop seen in a gloss: the roof lights above, the dim walls round, the open door bright
@@ -141,9 +170,19 @@ vec3 env(vec3 r) {
     c += vec3(0.65, 0.72, 0.82) * 0.4 * smoothstep(0.7, 1.0, -r.x) * smoothstep(0.4, 0.0, abs(up - 0.15));
     return c;
 }
+vec3 wireColor() {
+    vec3 fw = max(fwidth(vBary), vec3(0.0001));
+    vec3 a = smoothstep(vec3(0.0), fw * 1.1, vBary);
+    float e = 1.0 - min(a.x, min(a.y, a.z));
+    float dotK = smoothstep(0.91, 0.99, max(vBary.x, max(vBary.y, vBary.z)));
+    float pulse = 0.72 + 0.28 * sin(vW.z * 1.7 + vW.x * 0.33 - uTime * 1.1);
+    return vec3(0.76, 0.82, 0.88) * (e * pulse * 0.62 + dotK * 0.25);
+}
 void main() {
     if (uMirror > 0.5 && vW.z < uClip) discard;
     if (uCutEngine > 0.5 && vL.x < 0.0 && abs(vL.y) < 0.42 && vL.z > -0.9) discard;
+    vec3 wc = uWire > 0.001 ? wireColor() : vec3(0.0);
+    if (uWire > 0.999) { o = vec4(wc, 1.0); return; }
     vec4 A = vA;
     if (uRecolor > 0.5 && A.x < 0.0) {
         for (int i = 0; i < 6; i++) if (abs(A.x - uRecolorFrom[i].x) < 0.02 && all(lessThan(abs(A.yzw - uRecolorFrom[i].yzw), vec3(0.007)))) { A = uPaint[i]; break; }
@@ -151,7 +190,7 @@ void main() {
     float code = A.x;
     if (code > 249.5 && code < 260.5) { vec4 d = texture(uDecal, vUv); if (d.a < 0.5) discard; A = vec4(-1.5, d.rgb); code = -1.5; }
     vec3 col = A.yzw;
-    if (code > 99.5 || (code > -0.99 && code < -0.01)) { o = vec4(pow(col, vec3(2.2)) * 1.6 * uOut, 1.0); return; }
+    if (code > 99.5 || (code > -0.99 && code < -0.01)) { o = vec4(mix(pow(col, vec3(2.2)) * 1.6 * uOut, wc, uWire), 1.0); return; }
     vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
     vec3 v = normalize(uCam - vW);
     float gloss; vec3 base;
@@ -199,7 +238,7 @@ void main() {
         spec += env(reflect(-v, n)) * mix(0.12, 1.0, fr) * gloss;
         spec *= gloss;
     }
-    o = vec4((base + spec) * uOut, 1.0);
+    o = vec4(mix((base + spec) * uOut, wc, uWire), 1.0);
 }"""
     private val WATER_VS = """#version 300 es
 layout(location=0) in vec2 aP;
@@ -209,7 +248,7 @@ void main() { vW = vec3(aP, 0.0); gl_Position = uVP * vec4(vW, 1.0); }"""
 precision highp float;
 in vec3 vW;
 uniform vec3 uCam; uniform float uTime; uniform float uOut; uniform sampler2D uRefl; uniform float uHasRefl; uniform vec2 uScreen;
-uniform vec4 uSpotP[4]; uniform vec3 uLed; uniform vec3 uBoat; uniform vec4 uWake; uniform float uWakeT;
+uniform vec4 uSpotP[4]; uniform vec3 uLed; uniform vec3 uBoat; uniform vec4 uWake; uniform float uWakeT; uniform float uWire;
 out vec4 o;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -247,7 +286,9 @@ void main() {
     // the boat's underwater LEDs: a glow on the water round the hull
     float dl = length((vW.xy - uBoat.xy) / vec2(uBoat.z * 0.62, 1.6));
     c += uLed * 0.9 * exp(-dl * dl * 1.8);
-    o = vec4(c * uOut, 1.0);
+    vec2 grid = abs(fract(p * 0.8 - 0.5) - 0.5);
+    float line = 1.0 - smoothstep(0.0, 0.012, min(grid.x, grid.y));
+    o = vec4(mix(c * uOut, vec3(0.34, 0.37, 0.40) * line, uWire), 1.0);
 }"""
     private val SHAFT_FS = """#version 300 es
 precision mediump float;
@@ -262,6 +303,19 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         prog = Program(VS, fs(12), "workshop")
         waterP = Program(WATER_VS, WATER_FS, "workshopWater")
         shaftP = Program(VS, SHAFT_FS, "workshopShaft")
+        particleP = Program("""#version 300 es
+uniform mat4 uVP; uniform float uTime; uniform float uX;
+float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+void main() {
+    float i = float(gl_VertexID);
+    vec3 p = vec3(uX + (hash(i + 1.0) - 0.5) * 15.0, (hash(i + 2.0) - 0.5) * 12.0, 0.4 + 5.0 * fract(hash(i + 3.0) + uTime * 0.014));
+    p.xy += vec2(sin(uTime * 0.35 + i), cos(uTime * 0.27 + i)) * 0.24;
+    gl_Position = uVP * vec4(p, 1.0); gl_PointSize = 1.5 + hash(i + 4.0) * 1.8;
+}""", """#version 300 es
+precision mediump float;
+uniform float uK; out vec4 o;
+void main() { float a = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0); o = vec4(vec3(a * uK * 0.65), 1.0); }
+""", "workshopParticles")
         // the atlas tiles' metres and mean colours (tools/blender/workshops/atlas_meta.json, means measured at build)
         try {
             val txt = ctx.assets.open("workshop/atlas_meta.txt").bufferedReader().readLines()
@@ -378,7 +432,7 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         rig(bx, 0f, bz, len, if (simple) 4 else if (quality <= 1) 8 else 12)
         glDisable(GL_CULL_FACE); glEnable(GL_DEPTH_TEST); glDepthMask(true); glDisable(GL_BLEND)
         val pr = prog!!
-        setCommon(pr, vpL, outK, false)
+        setCommon(pr, vpL, outK, false); pr.f("uWire", 0f)
         pr.mat4("uModel", ident); pr.f("uBaked", 1f); pr.f("uRecolor", 0f)
         interior?.draw()
         pr.f("uBaked", 0f)
@@ -405,7 +459,30 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         val bx = p[0]; val bz = Workshop.lift
         val len = boatLen()
         // the boat's look (rebuilt only when its fitting changes)
-        val mid = BoatGarage.active; val mods = Controls.wsPreview ?: BoatGarage.modsOf(mid)
+        val mid = BoatGarage.active; val requested = Controls.wsPreview ?: BoatGarage.modsOf(mid)
+        val active = Workshop.engineView >= 0 && ph == Workshop.Phase.MENU
+        // Load on the way up the lift, not in the open-world workshop shell.
+        if (ph == Workshop.Phase.LIFTING || active) loadEngineDetails()
+        val wTarget = if (active && details[0] != null) 1f else 0f
+        fun approach(v: Float, target: Float, duration: Float): Float = if (v < target) min(target, v + dt / duration) else max(target, v - dt / duration)
+        wire = approach(wire, wTarget, 0.9f)
+        openCowl = approach(openCowl, if (active && Workshop.engineView >= 2) 1f else 0f, 0.85f)
+        propPull = approach(propPull, if (active && Workshop.engineView == 1) 1f else 0f, 0.7f)
+        if (!active) { displayMods = requested; swap = 0f; swapOut = false }
+        else {
+            if (displayMods == null) displayMods = BoatGarage.modsOf(mid)
+            val shown = displayMods!!
+            val different = shown.engine != requested.engine || shown.engineCount != requested.engineCount || shown.inGroup("prop") != requested.inGroup("prop")
+            if (different && !swapOut) { swapOut = true; propSwap = shown.engine == requested.engine && shown.engineCount == requested.engineCount }
+            if (swapOut) {
+                swap = min(1f, swap + dt / 0.55f)
+                if (swap >= 1f) { displayMods = requested; swapOut = false }
+            } else {
+                swap = max(0f, swap - dt / 0.7f)
+                if (!different) displayMods = requested
+            }
+        }
+        val mods = displayMods ?: requested
         val hullData = hull?.data ?: starterData
         if (hullData != null) look.update(mid, mods, hullData, if (hull != null) 1f else Boat.SCALE)
         // ---- the camera
@@ -451,13 +528,13 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
             glBindFramebuffer(GL_FRAMEBUFFER, prev[0]); glViewport(0, 0, w, h); hasRefl = true
         }
         // the void round the hall: a dusky sky colour; out of the door the picture of the real spot (taken as you went in)
-        glClearColor(0.10f * outK, 0.12f * outK, 0.15f * outK, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
-        drawBackdrop(vp, outK)
+        glClearColor(0.10f * outK * (1f - wire), 0.12f * outK * (1f - wire), 0.15f * outK * (1f - wire), 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        if (wire < 0.05f) drawBackdrop(vp, outK)
         drawAll(vp, outK, false, mods)
         // ---- the water of the basin
         val wp = waterP!!
         wp.use(); wp.mat4("uVP", vp); wp.vec3("uCam", camX, camY, camZ); wp.f("uTime", time); wp.f("uOut", outK)
-        wp.f("uHasRefl", if (hasRefl) 1f else 0f); glUniform2f(wp.loc("uScreen"), w.toFloat(), h.toFloat())
+        wp.f("uWire", wire); wp.f("uHasRefl", if (hasRefl) 1f else 0f); glUniform2f(wp.loc("uScreen"), w.toFloat(), h.toFloat())
         glUniform4fv(wp.loc("uSpotP"), 4, spotP, 0)
         val led = look.ledSub; val ledK = if (bz < 0.3f) 1f else max(0f, 1f - bz)
         if (led != null) wp.vec3("uLed", led[0] * ledK, led[1] * ledK, led[2] * ledK) else wp.vec3("uLed", 0f, 0f, 0f)
@@ -474,15 +551,20 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         val pr = prog!!; pr.use()
         glBlendColor(0f, 0f, 0f, 0.14f); glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA)
         pr.mat4("uModel", ident); pr.f("uBaked", 1f); pr.f("uRecolor", 0f)
+        pr.f("uWire", wire)
         glassM?.draw()
         hull?.glassMesh?.let { g ->
             glBlendColor(0f, 0f, 0f, 0.22f + 0.6f * look.glassDark)
             boatMatrix(bx, bz); pr.mat4("uModel", model); pr.f("uBaked", 0f); g.draw()
         }
-        showBeams(vp, outK, bx, bz, len)
-        if (!simple && quality >= 2) {
+        if (wire < 0.05f) showBeams(vp, outK, bx, bz, len)
+        if (wire < 0.05f && !simple && quality >= 2) {
             val sp = shaftP!!; sp.use(); sp.mat4("uVP", vp); sp.mat4("uModel", ident); sp.f("uOut", outK); sp.f("uK", if (quality >= 2) 0.09f else 0.06f)
             glBlendFunc(GL_ONE, GL_ONE); shafts?.draw()
+        }
+        if (wire > 0.01f) particleP?.let { pp ->
+            pp.use(); pp.mat4("uVP", vp); pp.f("uTime", time); pp.f("uX", bx); pp.f("uK", wire)
+            glBlendFunc(GL_ONE, GL_ONE); glBindVertexArray(0); glDrawArrays(GL_POINTS, 0, if (simple) 100 else 240)
         }
         glDepthMask(true); glDisable(GL_BLEND)
     }
@@ -512,7 +594,9 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
         val halfPi = PI.toFloat() / 2f
         val d = 3.0f
         when (part) {
-            "motor", "stern" -> { out.tx = hx(x0); out.ty = 0f; out.tz = sheer(x0) - 0.1f; out.yaw = PI.toFloat() * 0.86f; out.pitch = 0.22f; out.r = d }
+            "engine_prop" -> { out.tx = hx(x0) - 0.65f; out.ty = 0f; out.tz = sheer(x0) - 0.72f; out.yaw = 2.85f; out.pitch = 0.1f; out.r = 2.6f }
+            "engine_open" -> { out.tx = hx(x0) - 0.55f; out.ty = 0f; out.tz = sheer(x0) + 0.45f; out.yaw = 2.5f; out.pitch = 0.38f; out.r = 3.1f }
+            "motor", "stern" -> { out.tx = hx(x0) - (if (Workshop.engineView >= 0) 0.48f else 0f); out.ty = 0f; out.tz = sheer(x0) - 0.1f; out.yaw = PI.toFloat() * 0.86f; out.pitch = 0.22f; out.r = d }
             "bow" -> { val m = x1 - 0.06f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m); out.yaw = 0.55f; out.pitch = 0.28f; out.r = d }
             "deck", "cabin" -> { val m = x0 + 0.5f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m) + 0.1f; out.yaw = -1.0f; out.pitch = 0.85f; out.r = d + len * 0.25f }
             "paint", "hull" -> { val m = x0 + 0.5f * L; val z = (sheer(m) + keel) / 2f; out.tx = hx(m); out.ty = -half(m, z); out.tz = z; out.yaw = -halfPi - 0.25f; out.pitch = 0.1f; out.r = d + len * 0.18f }
@@ -521,6 +605,7 @@ void main() { float a = vUv.y * vUv.y * uK; o = vec4(vec3(1.0, 0.92, 0.78) * a *
             "name" -> { val m = x0 + 0.07f * L + 0.4f / sc; val z = sheer(m) - 0.2f; out.tx = hx(m); out.ty = -half(m, z); out.tz = z; out.yaw = -halfPi - 0.15f; out.pitch = 0.08f; out.r = d }
             else -> { val m = x0 + 0.5f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m) - 0.2f; out.yaw = -0.9f; out.pitch = 0.3f; out.r = len * 0.5f + 4.2f }
         }
+        if (Workshop.engineView >= 0) return
         // the finger: turns round the point, tilts, pinches
         if (!Controls.dealerDragging) { Controls.dealerYaw += Controls.dealerSpin * dt0; Controls.dealerSpin *= exp(-dt0 * 2.5f) }
         out.yaw += Controls.dealerYaw
@@ -701,7 +786,7 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
         glActiveTexture(GL_TEXTURE14); glBindTexture(GL_TEXTURE_2D, atlas); pr.i("uAtlas", 14)
         glActiveTexture(GL_TEXTURE15); glBindTexture(GL_TEXTURE_2D, look.tex); pr.i("uDecal", 15); glActiveTexture(GL_TEXTURE0)
         glUniform3fv(pr.loc("uTileMean"), 16, tileMean, 0); glUniform1fv(pr.loc("uTileM"), 16, tileM, 0)
-        pr.f("uCutEngine", 0f)
+        pr.f("uCutEngine", 0f); pr.f("uWire", if (mirrorPass) 0f else wire)
     }
 
     private fun drawAll(m: FloatArray, outK: Float, mirrorPass: Boolean, mods: BoatMods) {
@@ -729,7 +814,7 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
         pr.mat4("uModel", model)
         val h = hull
         // the starter's own outboard comes off when the workshop fitted another
-        val swapped = h == null && mods.engine != "stock"
+        val swapped = h == null && (mods.engine != "stock" || wire > 0.01f)
         pr.f("uCutEngine", if (swapped) 1f else 0f)
         if (h != null) h.mesh?.draw() else { starter?.draw() }
         pr.f("uCutEngine", 0f)
@@ -739,19 +824,61 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
         if (!look.inboard && (h != null || swapped)) outboard?.let { ob ->
             pr.f("uRecolor", if (look.cowlN > 0) 1f else 0f)
             glUniform4fv(pr.loc("uRecolorFrom"), 6, look.cowlFrom, 0); glUniform4fv(pr.loc("uPaint"), 6, look.cowlTo, 0)
+            pr.f("uWire", 0f)
             val n = look.engineCount; val sc = look.engineScale()
+            val selected = WorkshopCatalog.engineOf(BoatGarage.activeModel(), mods).first
+            val family = WorkshopCatalog.powerFamily(selected)
             val pos = if (h != null) h.engines(n) else floatArrayOf(0.02f, 0f, 0.55f).let { if (n > 1) floatArrayOf(0.02f, -0.42f, 0.55f, 0.02f, 0.42f, 0.55f) else it }
             val unitK = if (h != null) sc else sc / Boat.SCALE
-            val scm = Mat4.identity().also { it[0] = unitK; it[5] = unitK; it[10] = unitK }
+            val scm = Mat4.identity().also {
+                // Compact four-strokes are slender; large powerheads need wider housings.
+                it[0] = unitK * (if (family == "large") 1.10f else if (family == "compact") 0.90f else 1f)
+                it[5] = unitK * (if (family == "large") 1.13f else if (family == "compact") 0.88f else 1f)
+                it[10] = unitK
+            }
             var i = 0
             while (i < pos.size) {
-                Mat4.mul(model, Mat4.mul(Mat4.translation(pos[i], pos[i + 1], pos[i + 2]), scm), tmp)
-                pr.mat4("uModel", tmp); ob.draw()
-                look.labels?.let { pr.f("uRecolor", 0f); pr.mat4("uModel", tmp); it.draw(); pr.f("uRecolor", if (look.cowlN > 0) 1f else 0f) }
+                val unit = if (h != null) 1f else Boat.SCALE
+                val ease = wire * wire * (3f - 2f * wire)
+                val sw = swap * swap * (3f - 2f * swap)
+                val engineSw = if (propSwap) 0f else sw
+                val em = Mat4.mul(model, Mat4.mul(Mat4.translation(pos[i] - (0.32f * ease + engineSw * 1.5f) / unit, pos[i + 1] + engineSw * 8f / unit, pos[i + 2]), scm))
+                pr.mat4("uModel", em)
+                if (wire > 0.01f && details.all { it != null }) {
+                    details[0]?.draw()
+                    val oc = openCowl * openCowl * (3f - 2f * openCowl)
+                    // The internal parts exist only in the workshop. Cowl rises and moves to the side.
+                    if (oc > 0.005f) { pr.f("uRecolor", 0f); details[2]?.draw() }
+                    pr.f("uRecolor", if (look.cowlN > 0) 1f else 0f)
+                    val cm = Mat4.mul(em, Mat4.translation(-0.2f * oc, -0.5f * oc, 0.66f * oc))
+                    pr.mat4("uModel", cm); details[1]?.draw()
+                    pr.f("uRecolor", 0f); look.labels?.draw()
+                    val pp = propPull * propPull * (3f - 2f * propPull)
+                    val blade = when (mods.inGroup("prop")) { "prop_inox4" -> 4; "prop_race", "prop_premium" -> 5; else -> 3 }
+                    pr.mat4("uModel", Mat4.mul(em, Mat4.translation(-0.45f * pp, if (propSwap) sw * 8f else 0f, 0f))); details[blade]?.draw()
+                } else { ob.draw(); look.labels?.let { pr.f("uRecolor", 0f); pr.mat4("uModel", em); it.draw() } }
+                pr.f("uRecolor", if (look.cowlN > 0) 1f else 0f)
                 i += 3
             }
             pr.f("uRecolor", 0f)
         }
+        pr.f("uWire", if (mirrorPass) 0f else wire)
+        if (look.inboard && wire > 0.01f) details[6]?.let { diesel ->
+            val w = wire * wire * (3f - 2f * wire)
+            val slip = swap * swap * (3f - 2f * swap)
+            val model = BoatGarage.activeModel()
+            val x = bx - model.lengthM * 0.5f - 0.35f
+            val z = bz + 0.85f - 1.8f * (1f - w)
+            val dm = Mat4.translation(x, slip * 8f, z)
+            pr.f("uWire", 0f); pr.mat4("uModel", dm); diesel.draw()
+            if (Workshop.engineView == 1) {
+                val blade = when (mods.inGroup("prop")) { "prop_inox4" -> 4; "prop_race", "prop_premium" -> 5; else -> 3 }
+                val pp = propPull * propPull * (3f - 2f * propPull)
+                pr.mat4("uModel", Mat4.mul(dm, Mat4.translation(-0.65f - 0.32f * pp, 0f, 0.75f)))
+                details[blade]?.draw()
+            }
+        }
+        pr.f("uWire", if (mirrorPass) 0f else wire)
         if (!mirrorPass) slings(pr, bx, bz)
     }
 
@@ -919,3 +1046,4 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
         }
     }
 }
+

@@ -310,7 +310,7 @@ private fun Suite.define() {
         w.reset()
         "40 visits, ${w.visits} total"
     }
-    test("workshop catalogue: engines, options, paint and repair load; every boat has engine setups within its rating; the stock fitting keeps today's physics") {
+    test("workshop catalogue: engines, options, paint and repair load; every boat has interchangeable single engines; the stock fitting keeps today's physics") {
         loadCatalog()
         val c = WorkshopCatalog
         check(c.engines.size >= 20 && c.options.size >= 30 && c.colors.size >= 12 && c.finishes.size >= 4) { "catalogue too small: ${c.engines.size} ${c.options.size}" }
@@ -322,8 +322,8 @@ private fun Suite.define() {
         }
         for (m in BoatModels.ALL) {
             val su = c.setupsFor(m)
-            check(su.size >= 3) { "${m.id}: only ${su.size} engine setups" }
-            for ((e, n) in su) check(e.hp * n <= m.maxHp * 1.15f + 0.5f && (n == 1 || c.canTwin(m)) && (!e.inboard || c.isWood(m))) { "${m.id}: ${e.id} x$n does not fit" }
+            check(c.engines.all { e -> su.any { it.first.id == e.id && it.second == 1 } }) { "${m.id}: missing single engine" }
+            for ((e, n) in su) check((n == 1 || (c.canTwin(m) && !e.inboard))) { "${m.id}: ${e.id} x$n does not fit" }
             val st = c.stats(m, BoatMods())
             check(abs(st.topKmh - BoatModels.gameTopKmh(m)) < 0.5f) { "${m.id}: stock top ${st.topKmh} vs ${BoatModels.gameTopKmh(m)}" }
             val p = c.physics(m, BoatMods()); val p0 = BoatModels.physicsOf(m)
@@ -372,15 +372,26 @@ private fun Suite.define() {
         check(shop.buyOption("starter", c.option("prop_inox3")!!, wallet) == WorkshopShop.Result.OK && shop.buyOption("starter", c.option("prop_inox4")!!, wallet) == WorkshopShop.Result.OK)
         check(g.modsOf("starter").level("prop_inox3") == 0 && g.modsOf("starter").level("prop_inox4") == 1) { "two propellers fitted" }
         // the race propeller needs 90 hp: not on a 25 hp topetta
-        check(shop.buyOption("topetta", c.option("prop_race")!!, wallet) == WorkshopShop.Result.NOT_FITTING) { "race prop on a topetta" }
+        check(c.optionFits(c.option("prop_race")!!, BoatModels.byId("topetta")!!, BoatMods())) { "race prop should fit topetta" }
         // an engine: list price minus a third of the old one; not one the hull can't take
         val f150 = c.engine("yam_f150")!!
-        check(shop.buyEngine("starter", f150, 1, wallet) == WorkshopShop.Result.NOT_FITTING) { "150 hp on a 115 hp transom" }
+        check(c.setupsFor(BoatModels.STARTER).any { it.first.id == f150.id && it.second == 1 }) { "150 hp can be installed" }
         val f70 = c.engine("yam_f70")!!; val before = wallet.cts
         val price = c.enginePrice(BoatModels.STARTER, g.modsOf("starter"), f70, 1)
         check(price in 1 until f70.price) { "trade-in: $price" }
         check(shop.buyEngine("starter", f70, 1, wallet) == WorkshopShop.Result.OK && before - wallet.cts == price * 100L) { "engine charged ${before - wallet.cts}" }
         check(shop.buyEngine("starter", f70, 1, wallet) == WorkshopShop.Result.NOTHING_TO_DO) { "same engine twice" }
+        // Engine unlock: failed diagnostics charge once and cause wear; successful ones affect persisted horsepower and fuel.
+        val beforeUnlock = wallet.cts
+        check(shop.unlock("starter", f70.id, 1, 2, wallet) == WorkshopShop.Result.OK)
+        check(!g.modsOf("starter").unlocked && g.modsOf("starter").engineWear == 24f)
+        check(beforeUnlock - wallet.cts == c.unlockPrice(f70, 1) * 100L)
+        val beforeStats = c.stats(BoatModels.STARTER, g.modsOf("starter"))
+        check(shop.unlock("starter", f70.id, 1, 0, wallet) == WorkshopShop.Result.OK)
+        val unlocked = g.modsOf("starter")
+        check(BoatMods.decode(unlocked.encode()).unlocked && c.stats(BoatModels.STARTER, unlocked).hp > beforeStats.hp)
+        check(c.stats(BoatModels.STARTER, unlocked).fuelLh > beforeStats.fuelLh)
+        check(shop.unlock("starter", f70.id, 1, 0, wallet) == WorkshopShop.Result.MAXED)
         // paint
         val pb = wallet.cts
         check(shop.buyPaint("starter", "hull", 2, wallet) { it.hullColor = 5; it.finish = 2 } == WorkshopShop.Result.OK && pb - wallet.cts == c.paintPrice(BoatModels.STARTER, "hull", 2) * 100L) { "paint price" }
