@@ -57,15 +57,6 @@ needs = all
 part = deck
 visual = ambient
 
-[power_lift]
-name = Power lift (piastra idraulica)
-blurb = Alza il fuoribordo fino a 14 cm dalla plancia, con le frecce accanto al trim. Un po' su, in planata, guadagni qualche km/h; troppo su l'elica ventila e poi esce dall'acqua: gira a vuoto e la barca non spinge più.
-levels = 1
-price = 1450
-weight = 22
-needs = outboard
-part = motor
-
 [stereo]
 name = Impianto audio
 blurb = Casse marine e un amplificatore stagno, poi subwoofer e casse sul roll-bar.

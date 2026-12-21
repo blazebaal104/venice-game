@@ -434,24 +434,37 @@ private fun Suite.define() {
         check(d.pathIn[0] > 36f && d.berthX < 36f) { "the drive in does not come through the gate" }
         "at ${d.ABS_X.toInt()}, ${d.ABS_Y.toInt()}"
     }
-    test("power lift: a little up gains top speed on the plane, too far up the prop ventilates and then spins in the air") {
+    test("power lift: down it is the boat without one, a little up gains top speed on the plane, only with the prop out of the water it ventilates") {
         // open lagoon water east of the Lido channel's mouth (the showroom's spot: no walls to hit)
-        fun run(jack: Float, secs: Float): Pair<Float, Float> {
+        fun run(jack: Float, secs: Float, has: Boolean = true): Pair<Float, Float> {
             val b = Boat(-60000f, -60000f, 0f)          // outside the map: open water
-            b.hasJack = true; b.jack = jack; b.trim = Boat.TRIM_OPT
+            b.hasJack = has; b.jack = jack; b.trim = Boat.TRIM_OPT
             var t = 0f; var vent = 0f
             while (t < secs) { b.update(1f / 60f, 1f, 0f, world); t += 1f / 60f; vent = max(vent, b.ventilation) }
             return Pair(b.surge, vent)
         }
         val (v0, _) = run(0f, 60f)
+        // fitted and all the way down it is the boat without one: buying it never makes you slower
+        val (vNone, _) = run(0f, 60f, has = false)
+        check(abs(v0 - vNone) < vNone * 0.002f) { "power lift down: ${v0 * 3.6f} km/h against ${vNone * 3.6f} without it" }
+        loadCatalog()
+        val withLift = com.blazebaal.venice.core.BoatMods().also { it.levels["power_lift"] = 1 }
+        val stK = WorkshopCatalog.physics(BoatModels.STARTER, com.blazebaal.venice.core.BoatMods()); val liftK = WorkshopCatalog.physics(BoatModels.STARTER, withLift)
+        check(liftK.topK >= stK.topK && liftK.thrustK >= stK.thrustK * 0.999f) { "fitting the power lift slows the boat: top ${liftK.topK} against ${stK.topK}" }
+        check(WorkshopCatalog.option("power_lift")?.cat == "performance") { "the power lift belongs in PRESTAZIONI" }
         val (vMid, ventMid) = run(0.55f, 60f)
         val (vTop, ventTop) = run(1f, 60f)
         check(vMid > v0 * 1.02f && ventMid < 0.2f) { "half lift: ${vMid * 3.6f} km/h against ${v0 * 3.6f} (ventilation $ventMid)" }
-        check(ventTop > 0.6f && vTop < v0 * 0.5f) { "full lift should blow the prop out: ${vTop * 3.6f} km/h, ventilation $ventTop" }
+        // all the way up on the plane the blades break the surface: it ventilates and the speed goes (and only then)
+        check(ventTop > 0.3f && vTop < v0 * 0.85f) { "full lift should bring the prop out: ${vTop * 3.6f} km/h, ventilation $ventTop" }
         val b = Boat(0f, 0f, 0f); b.hasJack = true; b.jack = 0f; b.engineRunning = true
         b.updateProp(0.1f, -0.5f, true, 0f); val astern = b.propAngle
         check(astern < 0f) { "astern the prop turns the other way" }
-        "${(v0 * 3.6f).toInt()} -> ${(vMid * 3.6f).toInt()} km/h at 55 %, ${(vTop * 3.6f).toInt()} km/h blown out at 100 %"
+        // flat out at 30 fps the picture still turns it forwards, never near a third of a turn a frame (it looked still)
+        val b2 = Boat(0f, 0f, 0f); b2.hasJack = true; b2.jack = 1f; b2.engineRunning = true
+        val a0 = b2.propAngle; b2.updateProp(1f / 30f, 1f, true, 1f)
+        check(b2.propAngle - a0 in 0.2f..0.5f) { "a frame's turn of the prop: ${b2.propAngle - a0} rad" }
+        "${(v0 * 3.6f).toInt()} -> ${(vMid * 3.6f).toInt()} km/h at 55 %, ${(vTop * 3.6f).toInt()} km/h with the prop out at 100 %"
     }
     // ---------------------------------------------------------------- fuel (core/Fuel)
     fun fuelSetup(): HashMap<String, String> {

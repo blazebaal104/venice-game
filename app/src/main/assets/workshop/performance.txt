@@ -177,3 +177,11 @@ fuel = 5
 needs = all
 part = stern
 visual = prop_race
+
+[power_lift]
+name = Power lift (piastra idraulica)
+blurb = Alza il fuoribordo fino a 14 cm dalla plancia, con le frecce accanto al trim. Tutto giù è come non averlo; un po' su, in planata, l'elica lavora in acqua più pulita e guadagni qualche km/h; troppo su l'elica ventila e poi esce dall'acqua: gira a vuoto e la barca non spinge più.
+levels = 1
+price = 1450
+needs = outboard
+part = motor

@@ -2106,6 +2106,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun driverHelm(): Helms.Helm? = if (taxiMode) null else currentHelm()
     // ---- the real dashboard of the boat you're at (core/Dashes, core/Instruments, render/DashRender)
     private val dash = DashRender()
+    private var propOutSaid = false
     /** the dash draws the wheel (the starter's and the bought hulls'; the taxi keeps its own) */
     private val dashWheel get() = !taxiMode
     private var lastVp: FloatArray? = null; private var lastFrame: FloatArray? = null
@@ -2450,7 +2451,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val ys = if (n > 1) floatArrayOf(-0.42f, 0.42f) else floatArrayOf(0f)
                 p.f("uPaintOn", if (lk.cowlN > 0) 1f else 0f); p.f("uRecolor", if (lk.cowlN > 0) 1f else 0f)
                 glUniform4fv(p.loc("uRecolorFrom"), 6, lk.cowlFrom, 0); glUniform4fv(p.loc("uPaint"), 6, lk.cowlTo, 0)
-                for (y in ys) { Mat4.mul(bm, Mat4.mul(Mat4.translation(0.02f, y, 0.55f + boat.jack * 0.14f / Boat.SCALE), sc), ownE); drawOutboard(p, ob, ownE); lk.drawLabel(p, ownE, 6) }
+                for (y in ys) { Mat4.mul(bm, Mat4.mul(Mat4.translation(0.02f, y, 0.55f + boat.jack * 0.14f / Boat.SCALE), Mat4.mul(sc, trimTilt())), ownE); drawOutboard(p, ob, ownE); lk.drawLabel(p, ownE, 6) }
                 p.f("uPaintOn", 0f); p.f("uRecolor", 0f)
             }
         }
@@ -2462,6 +2463,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  with the throttle, the other way astern, still when the engine is off - and plain to see spinning in the air when
      *  the power lift has it out of the water */
     private var propMesh: Mesh? = null
+    /** the trim on any outboard (a workshop engine, a bought boat's): the motor swings about its tilt tube at the
+     *  bracket's top (outboard units: x 0.08, z 0.45), the same angle as the starter's own motor (render: uTilt) */
+    private val tiltBuf = FloatArray(16)
+    private fun trimTilt(): FloatArray {
+        val a = if (taxiMode) 0f else -0.05f + Controls.trimPct / 100f * 0.4f
+        val c = cos(a); val sn = sin(a); val px = 0.08f; val pz = 0.45f
+        val m = tiltBuf; m.fill(0f); m[0] = c; m[2] = -sn; m[5] = 1f; m[8] = sn; m[10] = c; m[15] = 1f
+        // about the pivot: x' = px + (x-px) c + (z-pz) s, z' = pz - (x-px) s + (z-pz) c
+        m[12] = px - px * c - pz * sn; m[14] = pz + px * sn - pz * c
+        return m
+    }
+    /** where the prop's hub is in the world this frame (the water shows it through, render: uPropC) */
+    private val propHub = FloatArray(4)
     private val propM = FloatArray(16); private val propInv = FloatArray(16)
     private fun drawOutboard(p: Program, ob: Mesh, m: FloatArray) {
         val turning = p === generic
@@ -2485,6 +2499,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         r[5] = ca; r[6] = sa; r[9] = -sa; r[10] = ca
         Mat4.mul(m, Mat4.mul(Mat4.translation(0f, 0f, -0.69f), r), propM)
         p.mat4("uModel", propM); pm.draw()
+        // the hub (x -0.73 along the axis): its world position, for the clear water round it
+        propHub[0] = propM[0] * -0.73f + propM[12]; propHub[1] = propM[1] * -0.73f + propM[13]; propHub[2] = propM[2] * -0.73f + propM[14]; propHub[3] = 1f
         p.mat4("uModel", m)
     }
 
@@ -2537,7 +2553,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val sc = Mat4.identity().also { it[0] = k; it[5] = k; it[10] = k }
             if (swapped && p === generic && ownLook.cowlN > 0) { p.f("uPaintOn", 1f); p.f("uRecolor", 1f); glUniform4fv(p.loc("uRecolorFrom"), 6, ownLook.cowlFrom, 0); glUniform4fv(p.loc("uPaint"), 6, ownLook.cowlTo, 0) }
             var i = 0
-            while (i < e.size) { Mat4.mul(ownM, Mat4.mul(Mat4.translation(e[i], e[i + 1], e[i + 2] + boat.jack * 0.14f), sc), ownE); drawOutboard(p, ob, ownE); if (swapped && p === generic) ownLook.drawLabel(p, ownE, 6); i += 3 }
+            while (i < e.size) { Mat4.mul(ownM, Mat4.mul(Mat4.translation(e[i], e[i + 1], e[i + 2] + boat.jack * 0.14f), Mat4.mul(sc, trimTilt())), ownE); drawOutboard(p, ob, ownE); if (swapped && p === generic) ownLook.drawLabel(p, ownE, 6); i += 3 }
             if (p === generic) { p.f("uPaintOn", 0f); p.f("uRecolor", 0f) }
         }
         h.glassMesh?.let { g -> p.mat4("uModel", ownM); g.draw() }
@@ -2964,7 +2980,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val want = if (hasJ) Controls.jackPct / 100f else 0f
                 boat.jack += (want - boat.jack).coerceIn(-dt / 9f, dt / 9f)
                 boat.engineRunning = Controls.engineOn && !Fuel.dry
-                GameState.propVent = if (hasJ) boat.ventilation else 0f
+                GameState.propVent = boat.ventilation
+                // the prop in the air: said once, plainly (again only after it has been back in the water a while)
+                if (boat.ventilation > 0.3f && Controls.engineOn && !propOutSaid) { propOutSaid = true; Events.post("ELICA FUORI DALL'ACQUA", Events.WARN, "abbassa il trim o il power lift", cooldownMs = 4000) }
+                else if (boat.ventilation < 0.05f) propOutSaid = false
                 Controls.hasLights = taxiMode || WorkshopCatalog.loaded && (amods.level("nav_lights") > 0 || amods.level("spot_bar") > 0 ||
                     amods.level("ambient") > 0 || amods.inGroup("led_sub") != null)
             }
@@ -3991,9 +4010,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             w.f("uReflOn", if (rl != null && reflValid) 1f else 0f)
             if (rl != null) { glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, rl.tex); w.i("uRefl", 5); glUniform2f(w.loc("uScreen"), scene!!.w.toFloat(), scene!!.h.toFloat()) }
             setPlanes(vp)
+            propClearOn(w)
             drawGrid(waterNear, nearBlocks, cx, cy)
             drawGrid(waterMid, midBlocks, cx, cy)
             waterFar?.draw()
+            propClearOff()
             return
         }
         water.use(); common(water, vp, ident, -1000f)
@@ -4006,10 +4027,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glUniform4f(water.loc("uBoat"), boat.x, boat.y, boat.heading, abs(boat.surge)); glUniform2f(water.loc("uHull"), playerProp, if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM)
         glUniform2f(water.loc("uScreen"), scene!!.w.toFloat(), scene!!.h.toFloat())
         setPlanes(vp)
+        propClearOn(water)
         water.f("uGridHalf", 1e6f); drawGrid(waterNear, nearBlocks, cx, cy)
         water.f("uGridHalf", 160f); drawGrid(waterMid, midBlocks, cx, cy)
         water.f("uGridHalf", 1f); waterFar?.draw()
+        propClearOff()
     }
+    /** the clear water round the prop (Shaders.propClear): the water blended over what is under it there */
+    private var propBlend = false
+    private fun propClearOn(p: Program) {
+        val on = propHub[3] > 0f && !taxiMode && !exploded && hypot(propHub[0] - boat.x, propHub[1] - boat.y) < 12f
+        p.vec4("uPropC", propHub[0], propHub[1], propHub[2], if (on) 1f else 0f)
+        propBlend = on
+        if (on) { glEnable(GL_BLEND); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE) }
+        propHub[3] = 0f       // set again by the next frame's prop
+    }
+    private fun propClearOff() { if (propBlend) { glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); propBlend = false } }
 
     // ---------------------------------------------------------------- navigator + canal width
     private val planner by lazy { RoutePlanner(world) }
