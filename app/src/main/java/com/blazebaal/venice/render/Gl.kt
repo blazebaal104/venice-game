@@ -90,7 +90,7 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
     /** from an array: uploaded in pieces through one shared staging buffer (on Android a direct buffer is a block of the
      *  Java heap that can't move: one per mesh, thrown away at once, left that space full of holes until a city tile's
      *  big buffer no longer fit anywhere) */
-    constructor(data: FloatArray, stride: Int = 12, layout: IntArray = intArrayOf(3, 3, 2, 4)) : this(null, data.size / stride, stride, layout, data)
+    constructor(data: FloatArray, stride: Int = 12, layout: IntArray = intArrayOf(3, 3, 2, 4), dynamic: Boolean = false) : this(null, data.size / stride, stride, layout, data, dynamic = dynamic)
 
     companion object {
         private const val STAGE = 1 shl 18          // floats (1 MB)
