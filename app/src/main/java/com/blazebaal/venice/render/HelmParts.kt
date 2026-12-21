@@ -79,7 +79,7 @@ class HelmParts {
                 val hp = floatArrayOf(s.p1[0] + d[0] * (0.02f + c), s.p1[1] + d[1] * (0.02f + c), s.p1[2] + d[2] * (0.02f + c))
                 if (c > 0.005f) rod(s.p1, hp, 0.003f, 0.85f, 0.85f, 0.8f)
                 // the T handle across the pull
-                part(cube!!, hp, d, 0f, 0.022f, 0.10f, 0.024f, 0.05f, 0.05f, 0.055f)
+                part(cube!!, hp, d, 0f, 0f, 0.10f, 0.022f, 0.024f, 0.05f, 0.05f, 0.055f)
             }
         }
         // ---- the dashboard
