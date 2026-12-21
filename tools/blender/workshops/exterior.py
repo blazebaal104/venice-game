@@ -6,6 +6,7 @@ the middle of the building (x = 0 is 11 m in from the door), z = 0 the water.
 import sys, os, math, struct, zlib
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import bpy, bmesh
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); import zfight
 import numpy as np
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import lib
@@ -406,6 +407,7 @@ def write_ext(path, objs):
                 k += 1
         chunks.append(arr)
     a = np.concatenate(chunks)
+    a = zfight.fix_all(a)          # no coplanar faces left to flicker (tools/blender/zfight.py)
     open(path, 'wb').write(zlib.compress(struct.pack('>i', len(a)) + a.astype('>f4').tobytes(), 9))
     print('EXPORT', os.path.basename(path), len(a), flush=True)
 
