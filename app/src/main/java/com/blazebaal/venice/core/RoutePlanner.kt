@@ -32,12 +32,41 @@ class RoutePlanner(private val world: WorldMap) {
         return if (a == null) b else if (b == null) a else if (length(b) < length(a)) b else a
     }
 
+    private val taxiObstacles by lazy { Navigator(world, includeMoored = false) }
+    private var taxiStops: List<FloatArray>? = null
+    private var taxiBridges: List<FloatArray>? = null
+    private var taxiLandmarks: List<FloatArray>? = null
+    private fun refreshTaxiObstacles() {
+        val stops = Obstacles.stops; val bridges = Obstacles.bridges; val landmarks = Obstacles.landmarkBridges
+        if (stops !== taxiStops || bridges !== taxiBridges || landmarks !== taxiLandmarks) {
+            taxiObstacles.setBlockers(stops + bridges + landmarks)
+            taxiStops = stops; taxiBridges = bridges; taxiLandmarks = landmarks
+        }
+    }
+
     /** Taxi beacons are in the water, not arbitrary map pins on land. A route must reach the actual berth.
      *  Repair only the segments where the coarse city-wide grid missed a narrow canal or clipped a corner.
      *  All fine searches reuse the existing bounded scratch buffers, off the render thread. */
     @Synchronized
     fun routeTaxi(sx: Float, sy: Float, tx: Float, ty: Float): FloatArray? {
-        if (!taxiWater(tx, ty)) return null
+        refreshTaxiObstacles()
+        if (!taxiWater(sx, sy) || !taxiWater(tx, ty)) return null
+        taxiDirect(sx, sy, tx, ty)?.let { return it }
+        // A long diagonal from one end of the lagoon can coarsen the grid enough to miss a narrow mouth.
+        // Split that rare search at a known open-water junction. Both halves must still pass the exact same
+        // obstacle checks; this is never a straight-line fallback or a teleport.
+        val hubs = listOf(floatArrayOf(-330f, 380f), floatArrayOf(-2600f, -600f), floatArrayOf(2200f, 800f))
+            .sortedBy { hypot(it[0] - sx, it[1] - sy) + hypot(it[0] - tx, it[1] - ty) }
+        for (h in hubs) {
+            if (hypot(h[0] - sx, h[1] - sy) < 1f || hypot(h[0] - tx, h[1] - ty) < 1f || !taxiWater(h[0], h[1])) continue
+            val tail = taxiDirect(h[0], h[1], tx, ty) ?: continue
+            val head = taxiDirect(sx, sy, h[0], h[1]) ?: continue
+            return head + tail.copyOfRange(2, tail.size)
+        }
+        return null
+    }
+
+    private fun taxiDirect(sx: Float, sy: Float, tx: Float, ty: Float): FloatArray? {
         val coarse = route(sx, sy, tx, ty)
         if (coarse != null) {
             val points = ArrayList<Float>()
@@ -65,7 +94,7 @@ class RoutePlanner(private val world: WorldMap) {
             ?: plan(sx, sy, tx, ty, 0.5f, margin = 900f, narrow = NARROW, strict = true)
     }
 
-    private fun taxiWater(x: Float, y: Float) = world.solid(x, y) < 0.5f && world.marsh(x, y) < 0.5f
+    private fun taxiWater(x: Float, y: Float) = world.solid(x, y) < 0.5f && world.marsh(x, y) < 0.5f && !taxiObstacles.obstacleAt(x, y)
     fun taxiLine(ax: Float, ay: Float, bx: Float, by: Float): Boolean {
         val n = max(1, ceil(hypot(bx - ax, by - ay) / 0.75f).toInt())
         for (i in 0..n) {
