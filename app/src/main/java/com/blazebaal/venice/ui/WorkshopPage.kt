@@ -272,9 +272,9 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
         Controls.wsStageK = (stage.width() / W).coerceIn(0.35f, 1f)
         Workshop.engineFrameH = (stage.height() / H).coerceIn(0.30f, 0.8f)
         // One soft scanning pass, over the scene but underneath the interface.
-        val now = System.nanoTime()
-        if (scanMode != (cat == 3)) { scanMode = cat == 3; scanStart = now }
-        val scan = (now - scanStart) / 650_000_000f
+        val clock = System.nanoTime()
+        if (scanMode != (cat == 3)) { scanMode = cat == 3; scanStart = clock }
+        val scan = (clock - scanStart) / 650_000_000f
         if (scanStart != 0L && scan in 0f..1f) {
             val yScan = H * (scan * 1.4f - 0.2f)
             val band = H * 0.18f
