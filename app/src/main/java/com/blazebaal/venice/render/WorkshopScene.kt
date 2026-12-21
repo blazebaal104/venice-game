@@ -174,7 +174,7 @@ uniform vec3 uCam; uniform float uBaked; uniform float uOut; uniform float uTime
 uniform vec4 uSpotP[$spots]; uniform vec4 uSpotD[$spots]; uniform int uSpots;
 uniform sampler2D uAtlas; uniform sampler2D uDecal; uniform vec3 uTileMean[16]; uniform float uTileM[16]; uniform float uAtlasPx;
 uniform float uRecolor; uniform vec4 uRecolorFrom[6]; uniform vec4 uPaint[6];
-uniform float uCutEngine; uniform float uGlassDark; uniform float uWire; uniform float uHero; uniform float uHeroFade; uniform float uHeroPaint; uniform vec3 uHeroCowl; in vec3 vBary;
+uniform vec4 uInspectPlane; uniform float uCutEngine; uniform float uGlassDark; uniform float uWire; uniform float uHero; uniform float uHeroFade; uniform float uHeroPaint; uniform vec3 uHeroCowl; in vec3 vBary;
 out vec4 o;
 vec3 env(vec3 r) {
     // the workshop seen in a gloss: the roof lights above, the dim walls round, the open door bright
@@ -196,6 +196,9 @@ vec3 wireColor() {
 }
 void main() {
     if (uMirror > 0.5 && vW.z < uClip) discard;
+    // An inspection cutaway, not a physical wall collision. Remove foreground geometry
+    // progressively as the environment turns into its wireframe.
+    if (uWire > .01 && dot(uInspectPlane.xyz,vW) < uInspectPlane.w) discard;
     if (uCutEngine > 0.5 && vL.x < 0.0 && abs(vL.y) < 0.42 && vL.z > -0.9) discard;
     vec3 wc = uWire > 0.001 ? wireColor() : vec3(0.0);
     if (uWire > 0.999) { o = vec4(wc, 1.0); return; }
@@ -554,7 +557,7 @@ void main() { float a = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0); o = v
             else -> menuCamera(dt, bx, bz, len, fz, lay)
         }
         Mat4.lookAt(camX, camY, camZ, tgtX, tgtY, tgtZ, 0f, 0f, 1f, view)
-        Mat4.perspective(Math.toRadians(52.0).toFloat(), w.toFloat() / h, 0.12f, 120f, proj)
+        Mat4.perspective(Math.toRadians(52.0).toFloat(), w.toFloat() / h, if (viewTab >= 0) .22f else .12f, 120f, proj)
         proj[8] += shift; proj[9] += shiftY
         Mat4.mul(proj, view, vp)
         showLights(dt, bx, bz, len, fz)
@@ -612,6 +615,15 @@ void main() { float a = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0); o = v
             glBlendFunc(GL_ONE, GL_ONE); glBindVertexArray(0); glDrawArrays(GL_POINTS, 0, if (simple) 100 else 240)
         }
         glDepthMask(true); glDisable(GL_BLEND)
+        if (inspectionReady()) {
+            // The monochrome workshop is the backdrop, not an occluder. Preserve its color;
+            // reset depth so pillars, slings and hull can never hide the inspected subject.
+            glClear(GL_DEPTH_BUFFER_BIT)
+            setCommon(pr, vp, outK, false)
+            pr.f("uBaked", 0f)
+            boatMatrix(bx, bz)
+            drawEngines(pr, mods, true, bx, bz)
+        }
     }
 
     // ---------------------------------------------------------------- the menu camera
@@ -643,19 +655,20 @@ void main() { float a = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0); o = v
         val mx = if (look.inboard) bx - len * .5f - .35f else hx(mount?.getOrNull(0) ?: 0.02f) - 0.32f
         val mz = if (look.inboard) bz + .85f else bz + (mount?.getOrNull(2) ?: 0.55f) * sc
         val frame = Workshop.engineFrameH
+        val mountY = if (mount != null && mount.size >= 6) (mount[1]+mount[mount.size-2])*.5f*sc else 0f
         val fit = (1.72f * size / (0.975f * frame) * 1.12f).coerceIn(2.6f, 5.6f)
         when (part) {
-            "engine_prop" -> { out.tx = mx - 0.96f * size; out.ty = 0f; out.tz = mz - .62f * size; out.yaw = 2.48f; out.pitch = 0.19f; out.r = (size / frame * 1.06f).coerceIn(1.65f, 3.4f) }
+            "engine_prop" -> { out.tx = mx - 0.96f * size; out.ty = mountY; out.tz = mz - .62f * size; out.yaw = -2.7f; out.pitch = 0.19f; out.r = (size / frame * 1.06f).coerceIn(1.65f, 3.4f) }
             "engine_open", "engine_ecu", "engine_exhaust", "engine_jack" -> {
                 out.tx = mx - (if (part == "engine_jack") .12f else .49f) * size
-                out.ty = 0f; out.tz = mz + (if (part == "engine_jack") .05f else .51f) * size
+                out.ty = mountY; out.tz = mz + (if (part == "engine_jack") .09f else .51f) * size
                 out.yaw = if (part == "engine_ecu") -2.13f else if (part == "engine_jack") 1.95f else 2.38f
                 out.pitch = .25f; out.r = (size / frame * 0.98f).coerceIn(1.6f, 3.2f)
             }
             "motor", "stern" -> {
                 out.tx = if (viewTab >= 0) mx - .46f * size else hx(x0)
-                out.ty = 0f; out.tz = if (viewTab >= 0) mz - .025f * size else sheer(x0) - .1f
-                out.yaw = if (viewTab >= 0) 2.15f else PI.toFloat() * .86f; out.pitch = .13f
+                out.ty = if (viewTab >= 0) mountY else 0f; out.tz = if (viewTab >= 0) mz - .025f * size else sheer(x0) - .1f
+                out.yaw = if (viewTab >= 0) -2.65f else PI.toFloat() * .86f; out.pitch = if (viewTab >= 0) .18f else .13f
                 out.r = if (viewTab >= 0) fit + (if (look.engineCount > 1) .45f else 0f) else d
             }
             "bow" -> { val m = x1 - 0.06f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m); out.yaw = 0.55f; out.pitch = 0.28f; out.r = d }
@@ -666,12 +679,15 @@ void main() { float a = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0); o = v
             "name" -> { val m = x0 + 0.07f * L + 0.4f / sc; val z = sheer(m) - 0.2f; out.tx = hx(m); out.ty = -half(m, z); out.tz = z; out.yaw = -halfPi - 0.15f; out.pitch = 0.08f; out.r = d }
             else -> { val m = x0 + 0.5f * L; out.tx = hx(m); out.ty = 0f; out.tz = sheer(m) - 0.2f; out.yaw = -0.9f; out.pitch = 0.3f; out.r = len * 0.5f + 4.2f }
         }
-        if (viewTab >= 0) return
         // the finger: turns round the point, tilts, pinches
         if (!Controls.dealerDragging) { Controls.dealerYaw += Controls.dealerSpin * dt0; Controls.dealerSpin *= exp(-dt0 * 2.5f) }
-        out.yaw += Controls.dealerYaw
+        out.yaw = wrapPi(out.yaw + Controls.dealerYaw)
         out.pitch = (out.pitch + Controls.dealerPitch - 0.28f).coerceIn(-0.6f, 1.2f)
         out.r *= Controls.dealerZoom
+        if (viewTab >= 0) {
+            out.pitch = out.pitch.coerceIn(-.65f,1.12f)
+            out.r = out.r.coerceIn(max(1.25f, size * 1.15f), 9f)
+        }
     }
     private var dt0 = 0f
     private fun wrapPi(a: Float): Float { var v = a; while (v > PI) v -= 2f * PI.toFloat(); while (v < -PI) v += 2f * PI.toFloat(); return v }
@@ -697,10 +713,10 @@ void main() { float a = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0); o = v
             shotFrom.tx = shotNow.tx; shotFrom.ty = shotNow.ty; shotFrom.tz = shotNow.tz; shotFrom.yaw = shotNow.yaw; shotFrom.pitch = shotNow.pitch; shotFrom.r = shotNow.r
         }
         want(part, bx, bz, len, shotWant)
-        shotT = min(1f, shotT + dt / (if (viewTab >= 0) .68f else 1.1f))
+        shotT = if (viewTab >= 0 && Controls.dealerDragging) 1f else min(1f, shotT + dt / (if (viewTab >= 0) .68f else 1.1f))
         val e = shotT * shotT * shotT * (shotT * (shotT * 6f - 15f) + 10f)
         if (shotT >= 1f) {
-            val kk = 1f - exp(-dt * 10f)
+            val kk = 1f - exp(-dt * (if (viewTab >= 0 && Controls.dealerDragging) 28f else if (viewTab >= 0) 16f else 10f))
             shotNow.tx += (shotWant.tx - shotNow.tx) * kk; shotNow.ty += (shotWant.ty - shotNow.ty) * kk; shotNow.tz += (shotWant.tz - shotNow.tz) * kk
             shotNow.yaw += wrapPi(shotWant.yaw - shotNow.yaw) * kk; shotNow.pitch += (shotWant.pitch - shotNow.pitch) * kk; shotNow.r += (shotWant.r - shotNow.r) * kk
         } else {
@@ -714,18 +730,18 @@ void main() { float a = max(0.0, 1.0 - length(gl_PointCoord - 0.5) * 2.0); o = v
         // the arm: as long as wanted, shortened where a wall, the roof, the floor or the water is in the way (half a
         // metre short of it); it shrinks at once and grows back gently, so the camera never pops through anything
         var r = shotNow.r
-        if (!free(tgtX + dxu * r, tgtY + dyu * r, tgtZ + dzu * r, fz, lay)) {
+        if (viewTab < 0 && !free(tgtX + dxu * r, tgtY + dyu * r, tgtZ + dzu * r, fz, lay)) {
             var lo = 0.4f; var hi = r
             repeat(12) { val m = (lo + hi) / 2f; if (free(tgtX + dxu * m, tgtY + dyu * m, tgtZ + dzu * m, fz, lay)) lo = m else hi = m }
             r = lo
         }
-        armR += (r - armR) * (if (r < armR) 1f - exp(-dt * 14f) else 1f - exp(-dt * 4f))
+        armR += (r - armR) * (if (viewTab >= 0) 1f - exp(-dt * 18f) else if (r < armR) 1f - exp(-dt * 14f) else 1f - exp(-dt * 4f))
         var cx = tgtX + dxu * armR; var cy = tgtY + dyu * armR; var cz = tgtZ + dzu * armR
         // never inside the boat
         val ax = len * 0.5f + 0.5f; val ay = 1.4f; val az = 1.3f; val mz = bz + sheerMid * 0.5f
         val qx = (cx - bx) / ax; val qy = cy / ay; val qz = (cz - mz) / az
         val q = sqrt(qx * qx + qy * qy + qz * qz)
-        if (q < 1f) { val f = 1f / max(q, 0.05f); cx = bx + (cx - bx) * f; cy *= f; cz = mz + (cz - mz) * f }
+        if (viewTab < 0 && q < 1f) { val f = 1f / max(q, 0.05f); cx = bx + (cx - bx) * f; cy *= f; cz = mz + (cz - mz) * f }
         camX = cx; camY = cy; camZ = cz
         val ks = 1f - exp(-dt * 3f)
         shift += (Controls.dealerShift - shift) * ks; shiftY += (Controls.wsShiftY - shiftY) * ks
@@ -847,6 +863,11 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
         glActiveTexture(GL_TEXTURE14); glBindTexture(GL_TEXTURE_2D, atlas); pr.i("uAtlas", 14)
         glActiveTexture(GL_TEXTURE15); glBindTexture(GL_TEXTURE_2D, look.tex); pr.i("uDecal", 15); glActiveTexture(GL_TEXTURE0)
         glUniform3fv(pr.loc("uTileMean"), 16, tileMean, 0); glUniform1fv(pr.loc("uTileM"), 16, tileM, 0)
+        val vx = tgtX-camX; val vy = tgtY-camY; val vz = tgtZ-camZ
+        val inv = 1f / sqrt(vx*vx+vy*vy+vz*vz).coerceAtLeast(.001f)
+        val nx=vx*inv; val ny=vy*inv; val nz=vz*inv
+        val cut = nx*tgtX+ny*tgtY+nz*tgtZ - (20f-19.15f*smooth(wire))
+        glUniform4f(pr.loc("uInspectPlane"),nx,ny,nz,cut)
         pr.f("uCutEngine", 0f); pr.f("uHero", 0f); pr.f("uHeroFade", 1f); pr.f("uHeroPaint", 0f); pr.f("uWire", if (mirrorPass) 0f else wire)
     }
 
@@ -881,8 +902,17 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
         pr.f("uCutEngine", 0f)
         pr.f("uRecolor", 0f)
         look.extras?.let { pr.mat4("uModel", model); it.draw() }
+        if (!inspectionReady()) drawEngines(pr, mods, false, bx, bz)
+        pr.f("uWire", if (mirrorPass) 0f else wire)
+        if (!mirrorPass) slings(pr, bx, bz)
+    }
+
+    private fun inspectionReady() = wire > .01f && details.all { it != null }
+
+    private fun drawEngines(pr: Program, mods: BoatMods, detailReady: Boolean, bx: Float, bz: Float) {
+        val h = hull
+        val swapped = h == null && (mods.engine != "stock" || wire > .01f)
         // A live pair of meshes travels across the stage during the short swap; only the hero models use this light.
-        val detailReady = wire > .01f && details.all { it != null }
         val boat = BoatGarage.activeModel()
         val progress = if (swapOut) swap * .5f else 1f - swap * .5f
         val transition = swapFrom != null && swapTo != null && (swapOut || swap > .001f)
@@ -987,8 +1017,7 @@ void main() { vec3 c = uHas > 0.5 ? texture(uTex, vT).rgb : mix(vec3(0.16, 0.18,
             }
             pr.f("uRecolor",0f)
         }
-        pr.f("uHero",0f); pr.f("uHeroFade",1f); pr.f("uHeroPaint",0f); pr.f("uWire",if (mirrorPass) 0f else wire)
-        if (!mirrorPass) slings(pr, bx, bz)
+        pr.f("uHero",0f); pr.f("uHeroFade",1f); pr.f("uHeroPaint",0f); pr.f("uWire",wire)
     }
 
     /** The lifting rig (crane, travel lift, towers): at each of two stations a cable from the crane down to an

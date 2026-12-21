@@ -66,7 +66,8 @@ shaft=struct.iter_unpack('>12f',zlib.decompress((out/'_shaft.mesh').read_bytes()
 base.extend(shaft);write('engine_base',base);(out/'_shaft.mesh').unlink()
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 # Vertical-crankshaft marine four-stroke silhouette, within original cowl envelope.
-box('Crankcase',(-.40,0,.49),(.35,.25,.36),alloy,.025)
+# Separate the top of the crankcase from the cylinder block's z=.670 deck.
+box('Crankcase',(-.40,0,.49),(.35,.25,.39),alloy,.025)
 box('Cylinder block',(-.56,0,.51),(.22,.30,.32),dark,.018)
 box('Cylinder head',(-.68,0,.51),(.12,.29,.31),alloy,.013)
 box('Cam cover',(-.758,0,.51),(.048,.23,.27),dark,.012)
@@ -93,7 +94,7 @@ for i in range(12):
     a=math.tau*i/12;cyl('Flywheel fastener',(-.39+.10*math.cos(a),.10*math.sin(a),.75),.009,.012,steel,verts=6)
 cyl('Starter motor',(-.22,.13,.54),.047,.18,dark)
 cyl('Starter solenoid',(-.19,.13,.66),.027,.058,steel)
-box('Injector rail',(-.56,-.155,.53),(.025,.025,.27),steel)
+box('Injector rail',(-.56,-.1585,.53),(.025,.025,.27),steel)
 for z in [.43,.50,.57,.64]:cyl('Fuel injector',(-.56,-.17,z),.012,.07,brass,(0,1,0),12)
 box('Intake plenum',(-.49,-.18,.49),(.14,.055,.25),plastic,.014)
 for z in [.42,.49,.56,.63]:
@@ -123,7 +124,7 @@ for sport in (False,True):
             cyl('Captive Torx bolt',(x,-.213,z),.006,.011,zinc,(0,1,0),12)
     box('Weatherproof connector',(-.275,-.182,.452),(.096,.039,.025),black,.004)
     for i in range(10):
-        box('Connector contact',(-.315+i*.0088,-.186,.437),(.003,.01,.005),brass,.0006)
+        box('Connector contact',(-.315+i*.0088,-.186,.4385),(.003,.01,.005),brass,.0006)
     export('engine_ecu_'+('sport' if sport else 'stock'))
     clear()
     # Water-jacket exhaust manifold: separate from cam cover, aft-starboard.
@@ -143,7 +144,7 @@ for y in (-.20,.20):
     box('Sliding stainless guide',(.045,y,.09),(.028,.045,.30),steel,.004)
     for z in (-.045,.22):
         cyl('Transom mounting bolt',(.07,y,z),.013,.028,zinc,(1,0,0),6)
-box('Jack plate cross member',(-.015,0,-.055),(.11,.36,.065),anodized,.008)
+box('Jack plate cross member',(-.008,0,-.055),(.11,.36,.065),anodized,.008)
 cyl('Hydraulic ram body',(-.045,0,.055),.044,.18,dark)
 cyl('Polished hydraulic piston',(-.045,0,.197),.022,.11,steel)
 hose('Pressure line',[(-.045,.038,.03),(-.10,.12,.02),(-.09,.18,.11)],.010,rubber)

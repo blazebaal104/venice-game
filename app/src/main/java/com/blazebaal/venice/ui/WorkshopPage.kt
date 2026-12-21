@@ -94,10 +94,9 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
         if (confirm != null || unlockStarted != 0L) return false
         if (stripTouch(e)) return true
         if (stripDown) return false
-        if (cat == 3 && stage.contains(e.x, e.y)) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> if (stage.contains(e.x, e.y)) {
-                drag = true; lastX = e.x; lastY = e.y; lastT = e.eventTime; Controls.dealerDragging = true
+                drag = true; lastX = e.x; lastY = e.y; lastT = e.eventTime; Controls.dealerDragging = true; Controls.dealerSpin = 0f
                 downX = e.x; downY = e.y; downT = e.eventTime
                 return true
             }
@@ -112,7 +111,7 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
                     // sprang back like a spring)
                     Controls.dealerSpin = Controls.dealerSpin * 0.5f - w * 0.5f
                     Controls.dealerYaw -= (e.x - lastX) / dp * 0.009f
-                    Controls.dealerPitch = (Controls.dealerPitch + (e.y - lastY) / dp * 0.005f).coerceIn(0.02f, 1.15f)
+                    Controls.dealerPitch = (Controls.dealerPitch + (e.y - lastY) / dp * 0.005f).coerceIn(if (cat == 3) -.35f else .02f, 1.15f)
                 }
                 lastX = e.x; lastY = e.y; lastT = e.eventTime; return true
             }
@@ -427,8 +426,9 @@ class WorkshopPage(private val ink: Ink, private val gui: Gui, private val host:
         }
 
         val ht = (System.nanoTime() - t0) / 1e9f
-        if (ht < 6f && cat != 3) {
-            val al = ((1f - ((ht - 4.5f) / 1.5f).coerceIn(0f, 1f)) * 200).toInt()
+        val hintAge = if (cat == 3 && scanMode) (System.nanoTime() - scanStart) / 1e9f else ht
+        if (hintAge < 6f) {
+            val al = ((1f - ((hintAge - 4.5f) / 1.5f).coerceIn(0f, 1f)) * 200).toInt()
             ink.label("↔ Trascina per girare  ·  pizzica per lo zoom  ·  doppio tocco per tornare", stage.centerX(), stage.bottom - 10 * dp, 10f, Color.argb(al, 255, 255, 255), Paint.Align.CENTER, Theme.condensed)
         }
         // ---- the toast and the confirmation
