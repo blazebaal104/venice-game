@@ -1701,6 +1701,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         adaptResolution(dt.coerceAtMost(0.1f))
         ensureTargets()
         resetState()
+        // the cockpit photographs skip the menu's city (an 8 MB upload the emulator's checked JNI chokes on)
+        if (SelfTest.shots.isNotEmpty()) { glClearColor(0.05f, 0.05f, 0.07f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); GameState.menuFrames++; return }
         val ms = menuScene ?: MenuScene(ctx).also { menuScene = it }
         menuT += dt
         GameState.menuFrames++
