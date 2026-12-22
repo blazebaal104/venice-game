@@ -32,6 +32,8 @@ object Updater {
 
     private var pending: Remote? = null          // waiting for the "allow installs from this app" permission
     private var busy = false
+    /** the game's screen, for a dialog when the installer answers (a toast cuts the reason off after two lines) */
+    private var screen = java.lang.ref.WeakReference<Activity>(null)
 
     class Remote(val build: Int, val url: String, val size: Long, val notes: String)
 
@@ -42,6 +44,7 @@ object Updater {
 
     /** at launch: look for a newer build in the background, offer it on the UI thread */
     fun check(act: Activity) {
+        screen = java.lang.ref.WeakReference(act)
         // a download from a previous session that never got installed: just space taken
         File(act.cacheDir, "update.apk").delete()
         // an installer session left open by a killed download holds hundreds of MB: let it go
@@ -246,6 +249,21 @@ object Updater {
             .show()
     }
 
+    /** the phone itself refused (Samsung's Auto Blocker): what it is, where to turn it off, and to turn it back on */
+    private fun blocked(ctx: Context) {
+        val act = screen.get()
+        if (act == null || act.isFinishing || act.isDestroyed) {
+            android.widget.Toast.makeText(ctx, "Aggiornamento bloccato dal Blocco automatico di Samsung", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Bloccato dal telefono")
+            .setMessage("Il Blocco automatico di Samsung non lascia installare gli aggiornamenti del gioco.\n\n1. Impostazioni > Sicurezza e privacy > Blocco automatico: disattivalo.\n2. Riapri il gioco e tocca Aggiorna.\n3. Finito l'aggiornamento puoi riattivarlo.\n\nI salvataggi restano.")
+            .setPositiveButton("Apri impostazioni") { _, _ -> try { act.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } catch (_: Exception) { } }
+            .setNegativeButton("OK", null)
+            .show()
+    }
+
     /** an update that failed goes to the reports like a crash (same consent as crashes) */
     private fun report(ctx: Context, title: String, body: String) {
         try { Reports.log(ctx, Reports.base(ctx, "update").put("title", title).put("body", body)) } catch (_: Exception) { }
@@ -262,11 +280,19 @@ object Updater {
                     ctx.startActivity(confirm)
                 }
                 PackageInstaller.STATUS_SUCCESS -> busy = false
-                PackageInstaller.STATUS_FAILURE_ABORTED -> busy = false   // the player said no on Android's screen
                 else -> {
                     busy = false
                     val st = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
                     val m = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "errore"
+                    // Samsung's Auto Blocker refuses after the player's OK: "INSTALL_FAILED_ABORTED: Self update is
+                    // blocked by unknown source package", with a status that is not always STATUS_FAILURE_BLOCKED
+                    val blocker = m.contains("self update", true) || (st == PackageInstaller.STATUS_FAILURE_BLOCKED && Build.MANUFACTURER.equals("samsung", true))
+                    if (st == PackageInstaller.STATUS_FAILURE_ABORTED && !blocker) return   // the player said no on Android's screen
+                    if (blocker) {
+                        try { Reports.log(ctx, Reports.base(ctx, "update").put("title", "update failed: auto blocker $st").put("body", m)) } catch (_: Exception) { }
+                        blocked(ctx)
+                        return
+                    }
                     val why = when (st) {
                         PackageInstaller.STATUS_FAILURE_STORAGE -> "spazio insufficiente sul telefono"
                         PackageInstaller.STATUS_FAILURE_BLOCKED -> "bloccato dal telefono (su Samsung: Impostazioni > Sicurezza > Blocco automatico, disattivalo)"
