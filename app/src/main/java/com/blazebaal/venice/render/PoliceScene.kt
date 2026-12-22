@@ -396,7 +396,7 @@ class PoliceScene(private val ctx: Context) {
         val d = decks; val k = p.check
         // the driver's face
         val o = 6; val f = toMine(q[o + 1], q[o + 2], q[o + 3] + (if (q[o] > 0.5f) 1.58f else 0.72f)); f.copyInto(faceP)
-        if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && !gone && p.phaseT > 1.2f) { gone = true; plan(p, d, q, n, Boarding.Place.DRIVER) }
+        if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && !gone && p.phaseT > 1.2f) { gone = true; walk.reset(-1.95f, side * 0.66f, SOLE, side * PI.toFloat() / 2f); plan(p, d, q, n, Boarding.Place.DRIVER) }      // (the side is only settled as you come alongside)
         if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && walk.over && !walk.walking) { val to = k.doing?.let { Boarding.placeOf(it.where) } ?: Boarding.Place.DRIVER; val w = if (to == Boarding.Place.OWN) walk.place else to; if (w != walk.place) plan(p, d, q, n, w) }
         // it is decided: back over the rail before the boats part
         if (p.phase >= Pursuit.Phase.LEAVE && walk.over && (walk.place != Boarding.Place.OWN)) { val b = ArrayList<FloatArray>(); path?.reversed()?.forEach { b.add(it) }; b.add(floatArrayOf(-1.95f, side * 0.62f, SOLE)); walk.go(Boarding.Place.OWN, b) }
