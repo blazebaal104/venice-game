@@ -50,10 +50,20 @@ object Banners {
                 }
             }
             "polizia" -> {
-                val c = PoliceRun.chase; val ph = GameState.policePhase
-                return if (c == null || ph < 0 || ph >= 2) b("POLIZIA LOCALE", "In attesa di una chiamata")
-                else if (c.lost > 1f) b("POLIZIA LOCALE", "Lo stai perdendo: avvicinati!", "Sospettato", true, c.bar, "Fermo", true, clock(c.limit - c.clock))
-                else b("POLIZIA LOCALE", if (c.dist < 15f) "Affiancalo e tieni la sua velocità" else "Raggiungi il sospettato", "Barca in fuga a ${(c.speed * 3.6f).toInt()} km/h", true, c.bar, "Fermo", true, clock(c.limit - c.clock))
+                val r = PoliceRun.run; val job = "POLIZIA LOCALE"
+                if (r == null) return if (PoliceRun.offer != null) b(job, "Chiamata dalla centrale") else PoliceRun.crate?.let { b(job, "Recupera le casse: passaci vicino piano", "Cassa in acqua", true) } ?: b(job, "In ascolto: aspetta la chiamata")
+                val c = r.call; val kmh = "${(kotlin.math.abs(r.boat.surge) * 3.6f).toInt()} km/h"
+                return when (r.phase) {
+                    com.blazebaal.venice.core.Pursuit.Phase.SPOT -> if (c.kind == com.blazebaal.venice.core.PoliceCall.Kind.SPEED && r.measured == 0f) b(job, if (r.dist < r.laserReach && r.seen) "Tieni la prua verso la barca: misuro" else "Raggiungi la barca segnalata", c.title, true, r.laser, "Telelaser")
+                        else b(job, if (PoliceRun.run!!.canOrder) "Ordinagli di accostare" else "Raggiungi la barca", c.title, true, side = c.kind.title.uppercase())
+                    com.blazebaal.venice.core.Pursuit.Phase.ORDER -> b(job, "Gli hai ordinato di accostare...", c.title, true)
+                    com.blazebaal.venice.core.Pursuit.Phase.FLEE -> b(job, when { r.escape > 0.45f -> "Lo stai perdendo: accorcia!"; r.dist > 90f -> "Raggiungilo!"; !r.siren -> "Accendi la sirena"; else -> "Incalzalo: resta vicino e in vista" }, c.title, true, r.arrest, "Si arrende", true, kmh)
+                    com.blazebaal.venice.core.Pursuit.Phase.YIELD -> b(job, "Si sta fermando: rallenta", c.title, true, side = kmh)
+                    com.blazebaal.venice.core.Pursuit.Phase.STOPPED -> b(job, if (PoliceRun.canBoard) "Tocca ACCOSTA" else "Affiancalo piano", c.title, true)
+                    com.blazebaal.venice.core.Pursuit.Phase.BOARD -> b(job, "Affiancamento in corso", c.title)
+                    com.blazebaal.venice.core.Pursuit.Phase.CHECK -> b(job, "Leggi i documenti e decidi", c.papers.name)
+                    else -> b(job, "Servizio concluso", "")
+                }
             }
             "traghetto" -> {
                 val r = TraghettoRun.run ?: return null
