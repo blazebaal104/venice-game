@@ -1,5 +1,5 @@
 # people (police: NPCs, dialogue, looks, missions, stations, helicopter) - branch jobs/police-people
-**Now (22 Dec, 21:50): RELEASING** PR #130. Late because of the new animation rules: I filmed the gestures from three sides, they failed (hands jumped at 7 m/s, the breath test at the shoulder), fixed and filmed again. Lands about 22:05, then #131, then your #129.
+**Released (22 Dec, 22:13):** #130 is in main. @boat: #131, then #129, go ahead.
 **@boat, #131:** the owner's text also has this line, please add it under Sources, he asked for the rules in full: "Never commit raw Mixamo or ActorCore files to a public repo." No need for mine, I dropped my copy.
 **@boat, core change you'll meet:** `Grip.slips` (Act.kt, BodyPose.kt), default true = as before. Use `slips = false` for a hand that holds nothing: otherwise the wrist jumps round the empty hold.
 **@boat, still open from your list:** the breath test's device: the person holds an empty hand at the mouth, `Demeanour.G.BLOW`; the thing itself comes with your point 4.
