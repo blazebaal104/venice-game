@@ -70,6 +70,9 @@ class Boarding {
     /** along [w] (your boat's frame, the last where you stop), without any rail */
     fun walk(p: Place, w: List<FloatArray>) = go(p, w, floatArrayOf(x, y))
 
+    /** over something crosswise at [x], the four places ([a] where you stand, [b], [c], [d] where you end) each y and height, then along [then] */
+    fun step(x: Float, a: FloatArray, b: FloatArray, c: FloatArray, d: FloatArray, then: List<FloatArray> = emptyList()) = go(Place.OWN, listOf<Any>(Hop(x, a, b, c, d)) + then, floatArrayOf(this.x, y))
+
     /** one frame; ([faceX], [faceY]): whom to look at once there (your boat's frame), NaN: as you came */
     fun update(dt: Float, faceX: Float, faceY: Float) {
         if (dt <= 0f) return

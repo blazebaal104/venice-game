@@ -53,7 +53,7 @@ object Mocap {
     fun clip(name: String): Clip? = clips[name]
     fun load(s: InputStream) {
         val b = ByteBuffer.wrap(s.readBytes()).order(ByteOrder.LITTLE_ENDIAN); val m = ByteArray(4); b.get(m); require(String(m) == "MOC1") { "not a mocap file" }
-        val out = HashMap<String, Clip>()
+        val out = HashMap<String, Clip>(clips)
         repeat(b.int) {
             val nm = ByteArray(12); b.get(nm); val name = String(nm).trimEnd('\u0000'); val fps = b.int; val n = b.int; val loop = b.int == 1; require(b.int == BONES && n in 2..5000) { "mocap $name" }
             val dir = FloatArray(24) { b.float }; val pl = FloatArray(n * 9); val tu = FloatArray(n * BONES * 4)
