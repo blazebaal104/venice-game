@@ -37,3 +37,10 @@ class ScopeBoxes(val lay: HudSafe.Layout) {
     val archive get() = floatArrayOf(right - 128 * s, foot - 44 * s, right, foot)
     val exit: FloatArray get() { val x = lay.margin + HudSafe.shiftX(lay.margin, foot - 44 * s, lay.margin + 104 * s, foot, lay.cuts, lay.w, 6 * s); return floatArrayOf(x, foot - 44 * s, x + 104 * s, foot) }
 }
+
+/** a stop, face to face: the talk down the left, what you can do down the right, the person between them (ui/PatrolHud) */
+class StopBoxes(val lay: HudSafe.Layout) {
+    private val m = lay.margin; private val s = lay.s; private val dl = HudSafe.shiftX(m, m, m + 290 * s, lay.h - m, lay.cuts, lay.w, 4 * s); private val dr = HudSafe.shiftX(lay.w - m - 330 * s, m, lay.w - m, lay.h - m, lay.cuts, lay.w, 4 * s)
+    val talk get() = floatArrayOf(m + dl, m, m + dl + min(290 * s, lay.w * 0.335f), lay.h - m)
+    val act get() = floatArrayOf(lay.w - m + dr - min(334 * s, lay.w * 0.40f), m, lay.w - m + dr, lay.h - m)
+}

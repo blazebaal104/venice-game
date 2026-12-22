@@ -417,7 +417,11 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     fun crateWorth() = reward() * 0.04f
     private var berth: CallPoint? = null
     var docked = false; private set
+    /** you are still on their deck: the boats stay side by side until you are back (render/PoliceScene) */
+    @Volatile var waiting = false
+    private var backT = 0f
     private fun leave(dt: Float) {
+        if (phase == Phase.LEAVE && auto != null && waiting && backT < 9f) { backT += dt; phaseT = 0f; hold(dt); goal = 0f; return }
         look(dt, 0f); line = max(0f, line - dt * 1.5f)
         if (phase == Phase.LOST) { goal = top * 0.9f; return }
         val a = auto
