@@ -337,6 +337,7 @@ class PoliceScene(private val ctx: Context) {
     private val players = ArrayList<Actor>(); private val acts = ArrayList<Act>(); private val ways = ArrayList<Demeanour>(); private var castOf: Pursuit? = null; private var castLooks = emptyList<String>()
     val castReady get() = players.isNotEmpty() && players.all { it.ready }
     private fun dropCast() { if (players.isNotEmpty()) { players.forEach { it.release() }; players.clear(); acts.clear(); ways.clear() }; castOf = null }
+    private val facing = FloatArray(4) { Float.NaN }; private val turned = BooleanArray(4)
     private fun cast(p: Pursuit, dt: Float) {
         val q = p.call.pose ?: return; val c = p.call.citizen ?: return; val far = hypot(p.boat.x - me[12], p.boat.y - me[13])
         if (broken || far > 75f) { if (far > 95f) dropCast(); return }
@@ -350,7 +351,11 @@ class PoliceScene(private val ctx: Context) {
             val pl = players[i]; if (stand && pl.ready && !pl.eye[0].isNaN()) { val z = pl.eye[2] - (his[2] * a.x + his[6] * a.y + his[10] * a.z + his[14]); if (z in 1.35f..1.85f) m.eyes += (z - m.eyes) * min(1f, dt) }
             m.update(dt, if (asked) p.check else null, p.hands > 0.3f && p.clock > 0f && p.phase <= Pursuit.Phase.BOARD)   // hands up after a chase only: before a check nothing gives anybody away
             if (under) { a.clip = null; a.stand = null; a.clipLegs = 0f; a.clipBack = 0f; a.left = null; a.right = null; a.twist = 0f; a.lean = 0f; a.side = 0f; a.lookPitch = 0f; a.lookYaw = Pilot.wrap(p.lookBack - a.yaw).coerceIn(-1.2f, 1.2f) }
-            else { val ux = if (walk.over) walk.x else -1.95f; val uy = if (walk.over) walk.y else 0f; val ox = me[0] * ux + me[4] * uy + me[12] - his[12]; val oy = me[1] * ux + me[5] * uy + me[13] - his[13]; m.pose(a, atan2(his[4] * ox + his[5] * oy - a.y, his[0] * ox + his[1] * oy - a.x), PI.toFloat()) }
+            else { val ux = if (walk.over) walk.x else -1.95f; val uy = if (walk.over) walk.y else 0f; val ox = me[0] * ux + me[4] * uy + me[12] - his[12]; val oy = me[1] * ux + me[5] * uy + me[13] - his[13]; val to = atan2(his[4] * ox + his[5] * oy - a.y, his[0] * ox + his[1] * oy - a.x)
+                // on their feet they turn round to whoever speaks to them, a step at a time, not only the head
+                var turning = false; if (stand && p.phase >= Pursuit.Phase.BOARD) { if (facing[i].isNaN()) facing[i] = a.yaw; val off = Pilot.wrap(to - facing[i]); if (abs(off) > (if (turned[i]) 0.75f else 0.12f)) { turned[i] = false; facing[i] = Pilot.wrap(facing[i] + off.coerceIn(-2.1f * dt, 2.1f * dt)); turning = true } else turned[i] = true; a.yaw = facing[i] }
+                m.pose(a, to, PI.toFloat()); if (turning) { a.stand = null; a.clipLegs = 0f } }
+            if (under) { facing[i] = Float.NaN; turned[i] = false }
             players[i].want(if (i == 0) dr else castLooks[i]); players[i].update(his, a, dt)
         }
     }
@@ -671,22 +676,22 @@ class PoliceScene(private val ctx: Context) {
         private const val BEAM_VS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aUv;
 uniform mat4 uVP; uniform vec3 uA; uniform vec3 uB; uniform vec3 uCam; uniform highp vec3 uW;   // half its width at the lamp, how it widens, 1: dies out along the way (0: reaches the water)
-out highp float vT; out highp float vE; out highp float vN;
+out highp float vT; out highp float vE; out highp float vN; out highp float vK2;
 void main() {
     vec3 d = uB - uA; float l = length(d); d /= max(l, 0.01);
     vec3 s = normalize(cross(d, vec3(0.0, 0.0, 1.0))), u = cross(s, d);
     vec3 n = s * aP.x + u * aP.y; vec3 w = uA + d * l * aP.z + n * (uW.x + l * uW.y * aP.z);
-    vec3 v = uCam - w; float far = length(v); v /= max(far, 0.01); float along = dot(v, d);
+    vec3 v = uCam - w; float far = length(v); v /= max(far, 0.01); float along = dot(v, d); vK2 = 1.0 - 0.72 * along * along * along * along;   // looked along, it doesn't blind
     vec3 side = v - d * along; vE = abs(dot(n, side / max(length(side), 0.05)));   // full in the middle of the shaft, nothing at its rim
     vN = clamp(far * 0.25, 0.0, 1.0); vT = aP.z; gl_Position = uVP * vec4(w, 1.0);
 }
 """
         private const val BEAM_FS = """#version 300 es
 precision mediump float;
-in highp float vT; in highp float vE; in highp float vN; uniform float uK; uniform highp vec3 uW; out vec4 o;
+in highp float vT; in highp float vE; in highp float vN; in highp float vK2; uniform float uK; uniform highp vec3 uW; out vec4 o;
 void main() {
     float e = vE * vE; float a = (e * e * 0.42 + e * e * e * e * 0.50) * mix(1.0, (1.0 - vT) * (1.0 - vT * 0.55), uW.z) / (0.30 + vT * 1.6) * 0.42;
-    o = vec4(vec3(1.0, 0.96, 0.88) * a * uK * vN, 1.0);
+    o = vec4(vec3(1.0, 0.96, 0.88) * a * uK * vN * vK2, 1.0);
 }
 """
     }

@@ -1679,7 +1679,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             ownLook.ledSub?.let { c -> subP[0] = boat.x; subP[1] = boat.y; subP[2] = boat.heading; subP[3] = 1.15f * k; subC[0] = c[0]; subC[1] = c[1]; subC[2] = c[2]; subC[3] = len / 2f }
         }
         // the police launch: its own searchlight on the roof, wherever it is turned (render/PoliceScene)
-        if (police.on && police.lit) { police.lightAt(headP, headD); headP[3] = 15f * k; beamCut = 0.88f }
+        if (police.on && police.lit) { police.lightAt(headP, headD); headP[3] = 95f * k; beamCut = 0.88f }
         if (police.on) { heli.lightAt(head2P, head2D, k); if (head2P[3] > 0f) beamCut = 0.88f }
         if (gunfight.flash[3] > 0f) { val f = gunfight.flash; blGlowP[0] = f[0]; blGlowP[1] = f[1]; blGlowP[2] = f[2]; blGlowP[3] = 1f; blGlowC[0] = 5.2f * f[3]; blGlowC[1] = 3.3f * f[3]; blGlowC[2] = 1.4f * f[3]; return }
         if (gr + gg + gb > 0f) {
