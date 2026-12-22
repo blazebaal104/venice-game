@@ -26,7 +26,7 @@ class ScopeHud(private val ink: Ink, private val ctx: Context) {
     private val xy = FloatArray(1100 * 6); private val col = IntArray(1100 * 3); private val net = FloatArray(1100 * 12); private val sp = Paint(Paint.ANTI_ALIAS_FLAG)
     private fun shape(r: PoliceRun.Record): FloatArray = shapes.getOrPut("${r.hull}/${r.paint.contentHashCode()}") {
         fun read(n: String) = try { FleetBake.readMesh(ctx.assets.open("boats/parts/$n.mesh")) } catch (e: Exception) { null }
-        val h = read("hull_${r.hull}") ?: read("hull_barchino") ?: return@getOrPut FloatArray(0); val d = read("deck_${r.hull}"); Scope.facets(if (d != null) h + d else h, STRIDE, r.paint.takeIf { it.size >= 24 })
+        val h = read("hull_${r.hull}") ?: read("hull_barchino") ?: return@getOrPut FloatArray(0); Scope.facets(h, STRIDE, r.paint.takeIf { it.size >= 24 })
     }
     private fun ask(r: PoliceRun.Record, turn: Float, built: Float) {
         if (busy) return; busy = true

@@ -130,7 +130,7 @@ object Scope {
     /** its eye over the boat (boat frame, m): where the roof's camera is */
     val EYE = floatArrayOf(1.1f, 0f, 2.9f)
     /** the switches the hand works, on the dash low to the left of the wheel (tools/blender/jobs/police_cabin.py QUADRO), their panel's out and up */
-    val SWITCHES = arrayOf(floatArrayOf(1.3023f, 0.155f, 1.1279f), floatArrayOf(1.3023f, 0.110f, 1.1279f), floatArrayOf(1.2486f, 0.065f, 1.0969f))
+    val SWITCHES = arrayOf(floatArrayOf(1.3023f, 0.110f, 1.1279f), floatArrayOf(1.3023f, 0.065f, 1.1279f), floatArrayOf(1.2486f, 0.065f, 1.0969f))
     val PANEL_N = floatArrayOf(-0.5f, 0f, 0.866f); val PANEL_U = floatArrayOf(0.866f, 0f, 0.5f)
 
     // ---------------------------------------------------------------- the solid model
@@ -147,7 +147,7 @@ object Scope {
         for (f in 0 until n / 3) {
             val a = at[f * 3]; val b = at[f * 3 + 1]; val d = at[f * 3 + 2]; if (a == b || b == d || a == d) continue
             val x = min(a, min(b, d)); val z = max(a, max(b, d)); val y = a + b + d - x - z; if (!done.add((x.toLong() shl 42) or (y.toLong() shl 21) or z.toLong())) continue
-            val o = f * 3 * stride; var r = mesh[o + 9]; var g = mesh[o + 10]; var u = mesh[o + 11]
+            val o = f * 3 * stride; var r = mesh[o + 9]; var g = mesh[o + 10]; var u = mesh[o + 11]; if (mesh[o + 8] > 199.5f) { r = 0.55f; g = 0.55f; u = 0.52f }
             if (paint != null) { val s = if (r > 0.99f && g < 0.01f && u > 0.99f) 0 else if (r < 0.01f && g > 0.99f && u > 0.99f) 1 else if (r > 0.99f && g > 0.99f && u < 0.01f) 2 else if (r < 0.01f && g < 0.01f && u > 0.99f) 3 else if (r > 0.99f && g < 0.01f && u < 0.01f) 4 else if (r < 0.01f && g > 0.99f && u < 0.01f) 5 else -1
                 if (s >= 0) { r = paint[s * 4 + 1]; g = paint[s * 4 + 2]; u = paint[s * 4 + 3] } }
             val p = sum[a]; val q = sum[b]; val w = sum[d]; val k = 1f / len
@@ -162,7 +162,8 @@ object Scope {
      *  the paint follows). Corners of the painted facets in [xy] (6 each, far ones first) with their colours in [col] (ARGB, 3 each); the net's lines in [net] (4 each).
      *  Returns how many facets and lines */
     fun solid(f: FloatArray, turn: Float, tilt: Float, built: Float, w: Float, h: Float, xy: FloatArray, col: IntArray, net: FloatArray): IntArray {
-        val n = f.size / 13; val c = cos(turn); val s = sin(turn); val ct = cos(tilt); val st = sin(tilt); val k = min(w * 0.90f, h * 2.1f); val far = built * 1.75f; val near = far - 0.62f
+        val n = f.size / 13; val c = cos(turn); val s = sin(turn); val ct = cos(tilt); val st = sin(tilt); var hz = 0f; var hr = 0f; for (i in 0 until n * 3) { val o = i / 3 * 13 + i % 3 * 3; hz = max(hz, abs(f[o + 2])); hr = max(hr, hypot(f[o], f[o + 1])) }
+        val k = min(w * 0.46f / max(0.1f, hr), h * 0.47f / max(0.05f, hz * ct + hr * st)) / 1.14f; val far = built * 1.75f; val near = far - 0.62f
         val z = FloatArray(n); val p = FloatArray(n * 6); val li = FloatArray(n)
         for (i in 0 until n) { val o = i * 13; val v = FloatArray(9); for (j in 0..2) { val x = f[o + j * 3]; val y = f[o + j * 3 + 1]; val q = f[o + j * 3 + 2]; val a = x * c - y * s; val b = x * s + y * c; val d = 1f / (1f + (b * ct - q * st) * 0.28f)
                 v[j * 3] = a; v[j * 3 + 1] = b; v[j * 3 + 2] = q; p[i * 6 + j * 2] = w / 2 + a * k * d; p[i * 6 + j * 2 + 1] = h / 2 - (q * ct + b * st) * k * d; z[i] += b * ct - q * st }
