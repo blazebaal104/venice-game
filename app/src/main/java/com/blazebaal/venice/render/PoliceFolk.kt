@@ -53,5 +53,5 @@ class PoliceFolk(private val ctx: Context) {
     fun draw(vp: FloatArray, sunDir: FloatArray, sun: FloatArray, sky: FloatArray, cam: FloatArray, visible: (Float, Float, Float) -> Boolean) {
         for (f in folk) { val s = f.of ?: continue; if (f.shown && f.body.ready && (s.aboard || visible(s.x, s.y, 2f))) f.body.draw(vp, false, sunDir, sun, sky, cam, 1f) }
     }
-    companion object { private fun hand() = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), 0.004f, Grip.Kind.FLAT) }
+    companion object { private fun hand() = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), 0.004f, Grip.Kind.FLAT, slips = false) }
 }
