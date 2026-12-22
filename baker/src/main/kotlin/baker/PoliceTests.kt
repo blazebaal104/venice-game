@@ -164,6 +164,31 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
             val xy = FloatArray(6600); val c = IntArray(3300); val net = FloatArray(13200); val a = Scope.solid(w, 1f, 0.28f, 1f, 620f, 210f, xy, c, net); need(a[0] == w.size / 13 && Scope.solid(w, 1f, 0.28f, 0f, 620f, 210f, xy, c, net)[0] == 0) { "${f.name}: ${a.toList()} of ${w.size / 13}" }; Scope.solid(w, 1f, 0.28f, 1f, 620f, 210f, xy, c, net); need((0 until a[0] * 3).all { xy[it * 2] in 0f..620f && xy[it * 2 + 1] in -8f..218f }) { "${f.name} runs off its picture" } }
         need(few > 60) { "a boat of $few facets" }; "the file is complete ${"%.1f".format(end)} s after the lock; $few to $many facets a boat"
     }
+    test("police boarding: the decks of the traffic can be walked, you get to the wheel without going through anybody, and back") {
+        val v = BoatCatalog(File(assets, "boats/catalog.txt").readLines()).variants.filter { it.base != "gondola" }.distinctBy { it.model }; var ok = 0; val no = ArrayList<String>(); var ms = 0L
+        for (q in v) {
+            val f = File(assets, "boats/parts/hull_${q.model}.mesh"); if (!f.isFile) continue; val m = f.inputStream().use { FleetBake.readMesh(it) }; val t0 = System.nanoTime(); val d = Decks(m, STRIDE); ms = max(ms, (System.nanoTime() - t0) / 1000000L)
+            val at = floatArrayOf(-q.len * 0.22f, 0f); var w: List<FloatArray>? = null; for (more in floatArrayOf(0f, 0.6f, 1.3f)) { w = d.way(1f, -2.6f - more, -1.2f + more, at[0], at[1], 0.85f, listOf(at)); if (w != null) break }
+            if (w == null) { no.add(q.model); continue }; ok++; val e = w.last(); need(w.all { p -> p.all { it.isFinite() } && kotlin.math.hypot(p[0] - at[0], p[1] - at[1]) > 0.40f }) { "${q.model}: through the driver" }; for (i in 1 until w.size) need(abs(w[i][2] - w[i - 1][2]) < (if (i == 1) 1.0f else 0.75f)) { "${q.model}: a jump of ${w[i][2] - w[i - 1][2]} m" }
+            // there and back, at a person's pace, never a leap
+            val b = Boarding(); b.reset(-1.95f, 0.66f, 0.36f, 1.57f); b.walk(Boarding.Place.DRIVER, w); var t = 0f; var x = b.x; var y = b.y; while (b.walking && t < 30f) { b.update(1f / 30f, at[0], at[1]); t += 1f / 30f; need(kotlin.math.hypot(b.x - x, b.y - y) < 0.05f) { "leaps" }; x = b.x; y = b.y }
+            need(!b.walking && b.over && kotlin.math.hypot(b.x - e[0], b.y - e[1]) < 0.01f && t < 14f) { "${q.model}: $t s on the way" }; b.walk(Boarding.Place.OWN, w.reversed()); t = 0f; while (b.over && t < 30f) { b.update(1f / 30f, Float.NaN, Float.NaN); t += 1f / 30f }; need(!b.over) { "never back" }
+        }
+        need(ok >= (ok + no.size) * 7 / 10) { "only $ok, not $no" }; need(ms < 900) { "$ms ms for one deck" }; "$ok hulls walked, not ${no.size} ($no), $ms ms the slowest"
+    }
+    test("police instinct: it speaks in the talk, says what to do, is right about the guilty and sometimes wrong about the frightened, and can be followed or not") {
+        PatrolLines.parse(File(assets, "jobs/police_lines.txt").readText()); var stops = 0; var said = 0; var hit = 0; var miss = 0; var silent = 0; var good = 0; var bad = 0
+        for (s in 1L..400L) {
+            val c = Citizens.of(s * 7919L, 40, 5.8f, 2026, 12, false); val k = PatrolCheck(c, 2026, 12); val g = Instinct(k, c.seed); k.open(); var t = 0f; stops++
+            while (t < 90f) { k.update(0.1f); g.update(0.1f); t += 0.1f; if (k.ask != null) { k.answer(0); continue }; if (k.doing == null) { val w = g.now; if (w != null) { val a = g.follow()!!; need(k.start(a)) { "asks for what can't be done: $a" } } else if (t > 4f && (t * 10).toInt() % 60 == 0) k.start(if (PatrolCheck.Act.WHERE !in k.done) PatrolCheck.Act.WHERE else if (PatrolCheck.Act.DOCUMENTS !in k.done) PatrolCheck.Act.DOCUMENTS else PatrolCheck.Act.WHOSE) } }
+            val l = g.thoughts; said += l.size; if (l.isEmpty()) silent++; need(l.size <= 10 && l.map { it.text }.distinct().size == l.size) { "says it twice: ${l.map { it.text }}" }; need(l.all { k.log[it.index].who == Instinct.WHO && k.log[it.index].text == it.text }) { "out of its place in the talk" }
+            for (w in l) if (w.about != null) { hit++; need(w.about in c.troubles) { "accuses of ${w.about} somebody who hasn't" } } else if (w.act == PatrolCheck.Act.SEARCH) miss++
+            if (c.worst >= 3) { if (l.any { it.about != null && it.about.weight >= 2 }) good++ else bad++ }
+        }
+        need(silent < stops / 10 && miss > 5 && good > bad * 2) { "silent $silent, wrong $miss, serious ones felt $good missed $bad" }
+        val k = PatrolCheck(Citizens.of(3L, 40, 5.8f, 2026, 12, false), 2026, 12); val g = Instinct(k, 3L); k.open(); var t = 0f; while (g.now == null && t < 200f) { g.update(0.1f); k.update(0.1f); t += 0.1f; if (k.doing == null && t > 10f) PatrolCheck.Act.values().firstOrNull { k.can(it) }?.let { k.start(it) } }; if (g.now != null) { g.drop(); need(g.now == null) { "keeps asking" } }
+        "$stops stops, $said thoughts, $hit on something real, $miss false alarms, the serious ones felt $good of ${good + bad}"
+    }
     test("police hud: the buttons, the card and the papers fit every screen and cover nothing of the hud's") {
         var n = 0
         for ((w, h, d) in listOf(Triple(2340f, 1080f, 3f), Triple(2400f, 1080f, 2.625f), Triple(1600f, 720f, 2f), Triple(1480f, 720f, 2f), Triple(3120f, 1440f, 3.5f), Triple(1280f, 720f, 2f))) for (cut in listOf(emptyList(), listOf(floatArrayOf(0f, h * 0.45f, 90f, h * 0.55f)))) {
@@ -171,6 +196,7 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
             val mine = mapOf("scan" to b.scan, "main" to b.main, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3]), "radio" to b.radio(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
             for ((k, q) in mine) { need(q[2] - q[0] > 60 * d && q[0] >= 0f && q[2] <= w && q[3] <= h) { "$k is ${q.toList()} on $w x $h" }; for ((o, z) in hud) if (!((k == "offer" || k == "radio") && o == "right column")) need(!HudSafe.overlaps(q, z)) { "$k covers $o on $w x $h (${w / d} x ${h / d} dp)" }; n++ }
             need(!HudSafe.overlaps(b.scan, b.siren) && !HudSafe.overlaps(b.scan, b.lamp) && !HudSafe.overlaps(b.scan, b.radio(banner[3]))) { "the scanner's button on another, $w x $h" }
+            val sb = StopBoxes(lay); need(sb.act[0] - sb.talk[2] > w * 0.16f && sb.talk[0] >= 0f && sb.act[2] <= w && sb.act[2] - sb.act[0] > 240 * d) { "no room for the person between the talk and the choices: ${sb.talk.toList()} ${sb.act.toList()} on $w x $h" }
             // out of the middle, under the right thumb; and the scope's own
             for ((k, q) in listOf("scan" to b.scan, "siren" to b.siren, "lamp" to b.lamp, "main" to b.main)) need(q[0] > w * 0.515f) { "$k in the middle of $w x $h: ${q[0] / w}" }
             val z = ScopeBoxes(lay); val y = listOf(z.file, z.pursue, z.leave, z.exit); for (i in y.indices) { need(y[i][0] >= 0f && y[i][2] <= w && y[i][1] >= 0f && y[i][3] <= h && y[i][3] - y[i][1] >= 40 * d) { "scope box $i ${y[i].toList()} on $w x $h" }; for (j in 0 until i) need(!HudSafe.overlaps(y[i], y[j])) { "scope boxes $i and $j, $w x $h" }; for (q in cut) need(!HudSafe.overlaps(y[i], q)) { "scope box $i in the camera's hole" } }; need(z.file[0] > w * 0.55f && !HudSafe.overlaps(z.archive, z.exit)) { "the file covers the boat" }
