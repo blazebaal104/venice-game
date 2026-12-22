@@ -236,6 +236,11 @@ class DashRender {
             val sm = plateMat(lk.sub); val sc = plateCol(lk.sub)
             b.box(s.at(0f, 0f, 0.004f), s.rx, s.uy, s.n, s.w / 2, s.h / 2, 0.006f, sm, sc)
             for (sx in floatArrayOf(-1f, 1f)) for (sy in floatArrayOf(-1f, 1f)) b.dome(s.at(sx * (s.w / 2 - 0.007f), sy * (s.h / 2 - 0.007f), 0.010f), s.rx, s.uy, s.n, 0.003f, 0.0012f, M_CHROME, 0xC8CACE, 0f, 0f, 0f, rings = 2, segs = 10)
+            if (named(d)) for ((i, sw) in d.switches.withIndex()) {
+                val u0 = (768f + (i % 2) * 128f + 2f) / 1024f; val v0 = (512f + (i / 2) * 42f + 2f) / 1024f; val u1 = u0 + 124f / 1024f; val v1 = v0 + 38f / 1024f; val y = sw.y - 0.021f; val w = 0.021f; val h2 = 0.0064f
+                b.v(s.at(sw.x - w, y - h2, 0.0104f), s.n, u0, v1, M_PRINT, 0x141416); b.v(s.at(sw.x + w, y - h2, 0.0104f), s.n, u1, v1, M_PRINT, 0x141416); b.v(s.at(sw.x + w, y + h2, 0.0104f), s.n, u1, v0, M_PRINT, 0x141416)
+                b.v(s.at(sw.x - w, y - h2, 0.0104f), s.n, u0, v1, M_PRINT, 0x141416); b.v(s.at(sw.x + w, y + h2, 0.0104f), s.n, u1, v0, M_PRINT, 0x141416); b.v(s.at(sw.x - w, y + h2, 0.0104f), s.n, u0, v0, M_PRINT, 0x141416)
+            }
             for (sw in d.switches) {
                 // the switch's bezel (its lever / rocker is in the moving buffer) and its small status LED above
                 val c = s.at(sw.x, sw.y, 0.010f)
@@ -259,9 +264,9 @@ class DashRender {
     private fun darker(c: Int, k: Float) = Color.rgb((Color.red(c) * k).toInt(), (Color.green(c) * k).toInt(), (Color.blue(c) * k).toInt())
     private fun plateMat(p: Dashes.Plate) = when (p) { Dashes.Plate.CARBON -> M_CARBON; Dashes.Plate.WOOD, Dashes.Plate.TEAK -> M_WOOD; Dashes.Plate.LEATHER -> M_LEATHER; Dashes.Plate.GELCOAT -> M_GELCOAT; Dashes.Plate.RUBBER -> M_RUBBER; Dashes.Plate.MATTE -> M_PLASTIC }
     private fun plateCol(p: Dashes.Plate) = when (p) { Dashes.Plate.CARBON -> 0x1C1C1E; Dashes.Plate.WOOD -> 0x6A2E14; Dashes.Plate.TEAK -> 0x8A5A30; Dashes.Plate.LEATHER -> 0x2A2422; Dashes.Plate.GELCOAT -> 0xEEEEEA; Dashes.Plate.RUBBER -> 0x1E1E1F; Dashes.Plate.MATTE -> 0x1A1A1C }
-    private fun swLamp(s: Dashes.Sw) = when (s) { Dashes.Sw.NAV -> L.NAV; Dashes.Sw.ANCHOR -> L.ANCHOR; Dashes.Sw.BILGE -> L.BILGE; Dashes.Sw.SPOT -> L.SPOT; else -> null }
+    private fun swLamp(s: Dashes.Sw) = when (s) { Dashes.Sw.NAV -> L.NAV; Dashes.Sw.ANCHOR -> L.ANCHOR; Dashes.Sw.BILGE -> L.BILGE; Dashes.Sw.SPOT -> L.SPOT; Dashes.Sw.BEACON -> L.BEACON; Dashes.Sw.SIREN -> L.SIREN; else -> null }
     /** the lamp's colour when lit (the red ones may also go amber: core/Instruments.lampRed) */
-    private fun lampCol(l: L) = when (l) { L.RUN, L.NAV, L.ANCHOR -> 0x30F070; L.SPOT -> 0x5AA8FF; L.FARE -> 0xFFC020; L.OIL, L.TEMP, L.CHECK, L.KILL, L.SHALLOW -> 0xFF2A1A; else -> 0xFFA020 }
+    private fun lampCol(l: L) = when (l) { L.RUN, L.NAV, L.ANCHOR -> 0x30F070; L.SPOT -> 0x5AA8FF; L.BEACON -> 0x2A66FF; L.SIREN -> 0xFF2A1A; L.FARE -> 0xFFC020; L.OIL, L.TEMP, L.CHECK, L.KILL, L.SHALLOW -> 0xFF2A1A; else -> 0xFFA020 }
 
     // ---------------------------------------------------------------- the wheel
     private fun buildWheel(h: Helms.Helm, kind: Dashes.WheelKind) {
@@ -340,6 +345,7 @@ class DashRender {
         val bm = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888); val c = Canvas(bm)
         c.drawColor(Color.BLACK)
         for (g in d.gauges) { val cell = cellOf[g]!!; c.save(); c.translate(cell.col * 256f, cell.row * 256f); dial(c, g, d); c.restore() }
+        if (named(d)) { c.save(); c.translate(768f, 512f); swNames(c, d); c.restore() }
         c.save(); c.translate(0f, 768f); compassCard(c); c.restore()
         c.save(); c.translate(256f, 768f); badge(c, d.look.brand, d.look.accent); c.restore()
         c.save(); c.translate(512f, 768f); icons(c); c.restore()
@@ -486,6 +492,8 @@ class DashRender {
                 L.TRIM -> { c.drawLine(-14f, 16f, 14f, 16f, ps); c.drawLine(-6f, 10f, 10f, -14f, ps); c.drawLine(10f, -14f, 4f, -14f, ps); c.drawLine(10f, -14f, 12f, -8f, ps) }
                 L.SHALLOW -> { p.moveTo(-18f, -6f); p.quadTo(-9f, -12f, 0f, -6f); p.quadTo(9f, 0f, 18f, -6f); c.drawPath(p, ps); c.drawLine(-18f, 14f, 18f, 14f, ps); c.drawLine(0f, 0f, 0f, 9f, ps); c.drawLine(-4f, 5f, 0f, 9f, ps); c.drawLine(4f, 5f, 0f, 9f, ps) }
                 L.KILL -> { c.drawCircle(-8f, -10f, 5f, ps); p.moveTo(-8f, -5f); p.lineTo(-8f, 6f); p.lineTo(2f, 16f); c.drawPath(p, ps); ps.strokeWidth = 2.5f; p.reset(); p.moveTo(-8f, 0f); p.cubicTo(6f, 2f, 10f, -10f, 18f, -4f); c.drawPath(p, ps) }
+                L.SIREN -> { p.moveTo(-16f, -5f); p.lineTo(-8f, -5f); p.lineTo(2f, -14f); p.lineTo(2f, 14f); p.lineTo(-8f, 5f); p.lineTo(-16f, 5f); p.close(); c.drawPath(p, pf); c.drawArc(RectF(-4f, -9f, 12f, 9f), -50f, 100f, false, ps); c.drawArc(RectF(-6f, -16f, 19f, 16f), -50f, 100f, false, ps) }
+                L.BEACON -> { p.moveTo(-10f, 12f); p.lineTo(-10f, 2f); p.arcTo(RectF(-10f, -8f, 10f, 12f), 180f, 180f); p.lineTo(10f, 12f); p.close(); c.drawPath(p, pf); c.drawLine(0f, -12f, 0f, -18f, ps); c.drawLine(-12f, -8f, -17f, -13f, ps); c.drawLine(12f, -8f, 17f, -13f, ps) }
                 L.FARE -> { pt.textSize = 20f; pt.color = Color.WHITE; c.drawText("TAXI", 0f, 7f, pt) }
             }
             c.restore()
@@ -519,7 +527,7 @@ class DashRender {
                 ins.phase == Instruments.Phase.CHECK -> boot(c, w, h, d)
                 else -> when (s.kind) {
                     Dashes.Scr.MFD -> mfd(c, w, h, d); Dashes.Scr.ENGINES -> enginesScr(c, w, h, d); Dashes.Scr.NAV -> navScr(c, w, h, d)
-                    Dashes.Scr.DIGITAL -> digital(c, w, h, d); Dashes.Scr.RADIO -> radio(c, w, h); Dashes.Scr.RACE -> race(c, w, h, d)
+                    Dashes.Scr.DIGITAL -> digital(c, w, h, d); Dashes.Scr.RADIO -> radio(c, w, h); Dashes.Scr.RACE -> race(c, w, h, d); Dashes.Scr.MAP -> mapScr(c, w, h)
                 }
             }
             c.restore()
@@ -600,6 +608,26 @@ class DashRender {
         sf.color = acc; val p = Path(); p.moveTo(cx, cy - h * 0.06f); p.lineTo(cx + h * 0.035f, cy + h * 0.04f); p.lineTo(cx - h * 0.035f, cy + h * 0.04f); p.close(); c.drawPath(p, sf)
         txt(c, "HDG ${hdg()}°   ${(inst.input.kmh / 1.852f).roundToInt()} kn", w / 2, h * 0.88f, h * 0.068f, 0xFFF2F6FA.toInt())
         txt(c, "FONDO %.1f m   ACQUA %.0f°".format(depth, waterC), w / 2, h * 0.97f, h * 0.055f, 0xFF8FB0C8.toInt())
+    }
+    /** the sat-nav: the houses round the boat (render/DashMap), the way, the goal; the map turns with the bow up */
+    var map: DashMap? = null; var bx = 0f; var by = 0f; var goalName = ""; var goalM = 0f
+    private val way = Path()
+    private fun mapScr(c: Canvas, w: Float, h: Float) {
+        c.drawColor(0xFF12324A.toInt()); val k = h / 210f; val cy = h * 0.60f                    // 210 m from top to bottom
+        c.save(); c.translate(w / 2, cy); c.rotate(-90f + Math.toDegrees(heading.toDouble()).toFloat())
+        map?.let { m -> m.want(bx, by); m.bitmap?.let { b -> c.save(); val s = k * m.span / b.width; c.translate((m.x0 - bx) * k, -(m.y0 - by) * k); c.scale(s, s); c.drawBitmap(b, -b.width / 2f, -b.height / 2f, null); c.restore() } }
+        com.blazebaal.venice.ui.GameState.routeDraw?.let { r -> way.reset(); var i = 0; while (i + 1 < r.size) { val x = (r[i] - bx) * k; val y = -(r[i + 1] - by) * k; if (i == 0) way.moveTo(x, y) else way.lineTo(x, y); i += 2 }
+            ss.color = 0xFF08222E.toInt(); ss.strokeWidth = 13f; c.drawPath(way, ss); ss.color = 0xFFFFB030.toInt(); ss.strokeWidth = 7f; c.drawPath(way, ss) }
+        c.restore()
+        sf.color = Color.WHITE; way.reset(); way.moveTo(w / 2, cy - 15f); way.lineTo(w / 2 + 10f, cy + 11f); way.lineTo(w / 2, cy + 5f); way.lineTo(w / 2 - 10f, cy + 11f); way.close(); c.drawPath(way, sf)
+        if (goalName.isNotEmpty()) {
+            sf.color = 0xE0101820.toInt(); c.drawRect(0f, h * 0.80f, w, h, sf)
+            st.textSize = h * 0.075f; var t = goalName; while (t.length > 4 && st.measureText(t) > w * 0.94f) t = t.dropLast(2)
+            txt(c, t, w * 0.03f, h * 0.875f, h * 0.075f, 0xFFF2F6FA.toInt(), Paint.Align.LEFT)
+            val eta = (goalM / max(4f, inst.input.kmh / 3.6f)).roundToInt()
+            txt(c, if (goalM >= 1000f) "%.1f km".format(goalM / 1000f) else "${(goalM / 10f).roundToInt() * 10} m", w * 0.03f, h * 0.965f, h * 0.075f, 0xFFFFB030.toInt(), Paint.Align.LEFT)
+            txt(c, "%d:%02d".format(eta / 60, eta % 60), w * 0.97f, h * 0.965f, h * 0.075f, 0xFFFFB030.toInt(), Paint.Align.RIGHT)
+        }
     }
     private fun digital(c: Canvas, w: Float, h: Float, d: Dashes.Dash) {
         val i = inst.input; val red = 0xFFFF3A28.toInt()
@@ -713,7 +741,7 @@ class DashRender {
     private fun switchParts(d: Dashes.Dash, lights: Boolean) {
         val s = d.sub ?: return
         for (sw in d.switches) {
-            val on = swOn(sw.s, lights)
+            val on = shown[sw.s] ?: swOn(sw.s, lights)
             val c = s.at(sw.x, sw.y, 0.010f)
             if (sw.type == Dashes.SwType.TOGGLE) {
                 // a chrome bat leaning up (on) or down (off)
@@ -748,6 +776,14 @@ class DashRender {
     }
     /** the switches with nothing else behind them (wipers, the water pump, the blower): just their position */
     val otherOn = HashSet<Dashes.Sw>()
+    /** where the hand has left each lever: it moves when a finger flicks it, a moment after what it switches */
+    val shown = HashMap<Dashes.Sw, Boolean>()
+    private fun swName(s: Dashes.Sw) = when (s) { Dashes.Sw.NAV -> "LUCI VIA"; Dashes.Sw.ANCHOR -> "FONDA"; Dashes.Sw.BILGE -> "SENTINA"; Dashes.Sw.HORN -> "CLACSON"; Dashes.Sw.SPOT -> "FARO"; Dashes.Sw.WIPER -> "TERGI"
+        Dashes.Sw.BLOWER -> "VENTOLA"; Dashes.Sw.RADIO -> "RADIO"; Dashes.Sw.PUMP -> "POMPA"; Dashes.Sw.SIREN -> "SIRENA"; Dashes.Sw.BEACON -> "BLU"; Dashes.Sw.OXYGEN -> "OSSIGENO"; Dashes.Sw.CABIN -> "CABINA" }
+    /** the engraved names, 4 x 16 in the last dial cell (only when no dial needs it) */
+    private fun named(d: Dashes.Dash) = d.gauges.size < 12 && d.switches.size > 8
+    private fun swNames(c: Canvas, d: Dashes.Dash) { pt.color = Color.WHITE; pt.textAlign = Paint.Align.CENTER
+        for ((i, sw) in d.switches.withIndex()) { val t = swName(sw.s); pt.textSize = 30f; val w = pt.measureText(t); if (w > 122f) pt.textSize = 30f * 122f / w; c.drawText(t, (i % 2) * 128f + 64f, (i / 2) * 42f + 31f, pt) } }
     fun swOn(s: Dashes.Sw, lights: Boolean) = when (s) { Dashes.Sw.NAV -> lights; Dashes.Sw.ANCHOR -> anchorOn; Dashes.Sw.BILGE -> bilgeOn; Dashes.Sw.SPOT -> spotOn; else -> s in otherOn }
 
     private fun lcdText(l: G): String = when (l) {
@@ -808,7 +844,7 @@ class DashRender {
         p.vec3("uBack", ((back shr 16) and 255) / 255f * bl, ((back shr 8) and 255) / 255f * bl, (back and 255) / 255f * bl)
         p.f("uScreenOn", if (inst.powered || inst.phase == Instruments.Phase.DOWN && inst.phaseT < 0.3f) 1f else 0f)
         for (l in L.values()) {
-            val i = l.ordinal; val c = if (inst.lampRed[i] && l != L.NAV && l != L.RUN) 0xFF2A1A else if (l == L.OIL || l == L.TEMP || l == L.CHECK || l == L.KILL || l == L.SHALLOW) 0xFFA020 else lampCol(l)
+            val i = l.ordinal; val c = if (inst.lampRed[i] && l != L.BEACON && l != L.NAV && l != L.RUN) 0xFF2A1A else if (l == L.OIL || l == L.TEMP || l == L.CHECK || l == L.KILL || l == L.SHALLOW) 0xFFA020 else lampCol(l)
             lampU[i * 4] = ((c shr 16) and 255) / 255f; lampU[i * 4 + 1] = ((c shr 8) and 255) / 255f; lampU[i * 4 + 2] = (c and 255) / 255f; lampU[i * 4 + 3] = inst.lamp[i]
         }
         glUniform4fv(p.loc("uLampC"), 16, lampU, 0)
@@ -926,7 +962,7 @@ void main() {
     } else if (m == 10) { rough = 0.4; emit = alb * uBack * 0.9; }
     else if (m == 11) { float g = texture(uAtlas, vUv).r; alb = vec3(0.0); emit = uBack * g * 2.2 + vec3(0.02, 0.03, 0.025) * g * (1.0 - step(0.01, uBack.r + uBack.g)); }
     else if (m == 12) { vec3 s = lin(texture(uScreen, vUv).rgb); alb = vec3(0.01); rough = 0.2; emit = s * uScreenOn * 1.25; }
-    else if (m == 15) { float g = texture(uAtlas, vUv).r; alb = mix(alb, vec3(0.75), g); rough = 0.5; }
+    else if (m == 15) { float g = texture(uAtlas, vUv).r; alb = mix(alb, vec3(0.75), g); rough = 0.5; emit = uBack * g * 0.8; }
     // ---- light: the sky from above, the sun, a bounce from the deck below; the contact shadow
     vec3 amb = uSky * mix(0.45, 1.0, n.z * 0.5 + 0.5);
     vec3 dif = (amb + uSunCol * nl) * ao;

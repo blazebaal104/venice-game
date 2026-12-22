@@ -2199,11 +2199,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the helm of the boat you're at now (the taxi's in a shift, the bought hull's, else the starter's) */
     private fun currentHelm(): Helms.Helm {
         val h = ownHull
-        val key = if (taxiMode) "taxi" else if (h != null) BoatGarage.active + "#" + h.id + "#" + BoatGarage.modsVersion else "starter"
+        val key = if (taxiMode) "taxi" else if (svcHelm != null) "service#" + svc!!.model else if (h != null) BoatGarage.active + "#" + h.id + "#" + BoatGarage.modsVersion else "starter"
         if (key != helmFor) {
             helmFor = key
             helmNow = when {
                 taxiMode -> Helms.TAXI
+                svcHelm != null -> svcHelm!!
                 h != null -> {
                     val am = BoatGarage.activeModel()
                     val swapped = WorkshopCatalog.loaded && BoatGarage.modsOf(am.id).engine != "stock"
@@ -2215,6 +2216,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         return helmNow
     }
+    /** a job boat's own helm, null: the player's boat (or a job boat with its wheelhouse closed) */
+    private val svcHelm: Helms.Helm? get() = svc?.let { Helms.service(it.model) }
     /** the helm the driver poses at: the bought hull's own (the starter and the taxi keep the driver's built-in one) */
     private fun driverHelm(): Helms.Helm? = if (taxiMode) null else currentHelm()
     // ---- the real dashboard of the boat you're at (core/Dashes, core/Instruments, render/DashRender)
@@ -2241,17 +2244,58 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         when {
             what == "key" -> Controls.keyRequest = true
             what == "lanyard" -> { dash.lanyard = !dash.lanyard; Audio.event(Audio.EV_KEY, 0.5f) }
-            what.startsWith("sw:") -> {
-                when (Dashes.Sw.valueOf(what.substring(3))) {
-                    Dashes.Sw.NAV -> Controls.lightsOn = !Controls.lightsOn
-                    Dashes.Sw.ANCHOR -> dash.anchorOn = !dash.anchorOn
-                    Dashes.Sw.BILGE -> dash.bilgeOn = !dash.bilgeOn
-                    Dashes.Sw.SPOT -> dash.spotOn = !dash.spotOn
-                    Dashes.Sw.HORN -> Audio.event(Audio.EV_HORN, 1f, boat.x, boat.y, 0f)
-                    else -> { val sw = Dashes.Sw.valueOf(what.substring(3)); if (!dash.otherOn.remove(sw)) dash.otherOn.add(sw) }
-                }
-                Audio.event(Audio.EV_KEY, 0.45f)
+            what.startsWith("sw:") -> { swAsked = Dashes.Sw.valueOf(what.substring(3)); swAskedT = 0f }
+        }
+    }
+    // ---- the switches: what they work, and the hand that flicks them (render/Driver.flick)
+    private var swAsked: Dashes.Sw? = null; private var swAskedT = 0f; private var swFor = ""; private var airPressed = false
+    private fun switchFlip(s: Dashes.Sw) {
+        val amb = com.blazebaal.venice.jobs.AmbulanceRun
+        when (s) {
+            Dashes.Sw.NAV -> Controls.lightsOn = !Controls.lightsOn
+            Dashes.Sw.ANCHOR -> dash.anchorOn = !dash.anchorOn
+            Dashes.Sw.BILGE -> dash.bilgeOn = !dash.bilgeOn
+            Dashes.Sw.SPOT -> dash.spotOn = !dash.spotOn
+            Dashes.Sw.HORN -> Audio.event(Audio.EV_HORN, 1f, boat.x, boat.y, 0f)
+            Dashes.Sw.BEACON -> amb.run?.let { it.beacons = !it.beacons }
+            Dashes.Sw.SIREN -> amb.run?.let { it.siren = !it.siren }
+            Dashes.Sw.RADIO -> if (amb.on) amb.radioOn = !amb.radioOn else if (!dash.otherOn.remove(s)) dash.otherOn.add(s)
+            else -> if (!dash.otherOn.remove(s)) dash.otherOn.add(s)
+        }
+    }
+    /** once a frame: a lever that isn't where its state says gets the driver's hand, one at a time; with nobody at the
+     *  helm it just moves */
+    private fun switchTick(dt: Float) {
+        val d = currentDash() ?: return; val id = dashId(); val amb = com.blazebaal.venice.jobs.AmbulanceRun
+        if (id != swFor) { swFor = id; dash.shown.clear(); swAsked = null; airPressed = false }
+        if (amb.on) {
+            fun put(s: Dashes.Sw, on: Boolean) { if (on) dash.otherOn.add(s) else dash.otherOn.remove(s) }
+            put(Dashes.Sw.BEACON, amb.beaconsOn); put(Dashes.Sw.SIREN, amb.run?.siren == true); put(Dashes.Sw.RADIO, amb.radioOn)
+        }
+        val s = d.sub ?: return; val drv = driver
+        val there = drv != null && drv.ready && !driverBroken && !exploded && ambArt?.meAway != true && !police.feet
+        fun at(w: Dashes.Switch) = s.at(w.x, w.y, 0.010f)
+        val ask = swAsked
+        if (ask != null) {
+            swAskedT += dt
+            val w = d.switches.firstOrNull { it.s == ask }
+            if (w == null) swAsked = null else {
+                val push = ask == Dashes.Sw.HORN; val to = !dash.swOn(ask, Controls.lightsOn)
+                val hit = { switchFlip(ask); if (!push) dash.shown[ask] = to; Audio.event(Audio.EV_KEY, 0.45f) }
+                if (!there || swAskedT > 1.2f) { swAsked = null; hit() } else if (drv!!.flick(at(w), s.n, s.uy, push || to, if (push) 0.35f else 0f, hit)) swAsked = null
             }
+            return
+        }
+        // the push-to-talk: the hand goes to the radio when the driver answers
+        if (amb.on) { if (!(amb.airMe && amb.airT > 0f)) airPressed = false else if (!airPressed && there) d.screens.firstOrNull { it.kind == Dashes.Scr.RADIO }?.let { r ->
+            if (drv!!.flick(d.face.at(r.x - 0.03f, r.y - r.h / 2 - 0.004f, 0.006f), d.face.n, d.face.uy, true, min(2.2f, amb.airT)) { Audio.event(Audio.EV_KEY, 0.3f) }) airPressed = true } }
+        for (w in d.switches) {
+            if (w.s == Dashes.Sw.HORN) continue
+            val on = dash.swOn(w.s, Controls.lightsOn); val was = dash.shown[w.s]
+            if (was == null) { dash.shown[w.s] = on; continue }
+            if (was == on) continue
+            if (!there) { dash.shown[w.s] = on; continue }
+            if (drv!!.flick(at(w), s.n, s.uy, on) { dash.shown[w.s] = on; Audio.event(Audio.EV_KEY, 0.45f) }) return
         }
     }
     private val sceneAspect get() = (scene?.let { it.w.toFloat() / max(1, it.h) } ?: 2.1f)
@@ -2277,7 +2321,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private var dashWarm = false
     private var tripM = 0f; private var hoursSaveT = 0f
-    private fun dashId() = if (taxiMode) "taxi" else if (ownHull != null) BoatGarage.active else "starter"
+    private fun dashId() = if (taxiMode) "taxi" else if (svcHelm != null) svc!!.model else if (ownHull != null) BoatGarage.active else "starter"
     private fun currentDash(): Dashes.Dash? = try { Dashes.forHelm(dashId(), currentHelm(), ownHull?.centre ?: 0f) } catch (e: Throwable) { null }
     /** the dash's own instruments, every frame, from the real state of the boat, the fuel and the engine */
     private fun instrumentsTick(dt: Float) {
@@ -2297,6 +2341,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         i.depth = Instruments.depthOf(GameState.canalWidth)
         i.heading = boat.heading; i.navLights = Controls.lightsOn; i.night = DayCycle.night
         i.anchor = dash.anchorOn; i.spot = dash.spotOn; i.bilge = dash.bilgeOn; i.lanyard = dash.lanyard
+        i.beacons = com.blazebaal.venice.jobs.AmbulanceRun.beaconsOn; i.siren = com.blazebaal.venice.jobs.AmbulanceRun.on && com.blazebaal.venice.jobs.AmbulanceRun.run?.siren == true
+        dash.bx = boat.x; dash.by = boat.y; dash.goalName = if (GameState.hasWaypoint()) GameState.wpName else ""; dash.goalM = GameState.waypointDistance()
+        if (dash.map == null && d.screens.any { it.kind == Dashes.Scr.MAP }) dash.map = DashMap(world)
         i.wear = if (!bigBoat && WorkshopCatalog.loaded) BoatGarage.modsOf().engineWear / 100f else 0f
         i.pitchRate = boat.pitch * 4f
         ins.update(dt)
@@ -2362,7 +2409,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val tTarget = if (running) 78f + 14f * abs(thr) * abs(thr) + 0.18f * wear * abs(thr) else 18f
         GameState.engineTemp += (tTarget - GameState.engineTemp) * (1f - exp(-dt / (if (running) 25f else 90f)))
         GameState.oilWarn = wear > 70f
-        instrumentsTick(dt)
+        instrumentsTick(dt); switchTick(dt)
         if (!Controls.dashTapX.isNaN()) { val x = Controls.dashTapX; val y = Controls.dashTapY; Controls.dashTapX = Float.NaN; if (Controls.cameraMode == 2) dashTap(x, y) }
         GameState.topKmh = top * 3.6f
     }
@@ -2999,9 +3046,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         run.tick(dt, boat.x, boat.y, boat.heading, boat.surge, boat.yawRate, boat.impact, boat.slam, world)
         if (r.held) holdBoat(r.auto[0], r.auto[1], r.auto[2])
         val a = ambulance(); val lv = com.blazebaal.venice.jobs.JobBook; val d = lv.AMBULANCE
-        a.engine = lv.lv(d, 0); a.medical = lv.lv(d, 1); a.suspension = lv.lv(d, 2); a.flashing = r.sirenOn; a.scene = r.scene; a.berth = if (r.berth[0].isNaN()) null else r.berth
+        a.engine = lv.lv(d, 0); a.medical = lv.lv(d, 1); a.suspension = lv.lv(d, 2); a.flashing = r.beacons; a.ownWheel = currentDash() == null || !Bench.on("dash"); a.scene = r.scene; a.berth = if (r.berth[0].isNaN()) null else r.berth
         a.meCode = if (r.scene?.meAway == true || r.phase.ordinal in 1..4 || r.phase.ordinal >= 6) jobLook() else ""; a.paraCode = run.para
-        a.nurseCode = if (r.careLevel >= 5) run.doctorAboard else if (r.careLevel >= 4) run.nurse else ""; a.patientCode = run.patient
+        a.nurseCode = if (r.careLevel >= 5) run.doctorAboard else if (r.careLevel >= 4 || r.call?.code == com.blazebaal.venice.core.TriageCode.RED) run.nurse else ""; a.patientCode = run.patient
         val rescue = r.scene?.rescue != false; for (i in 0..1) a.otherCodes[i] = if (!rescue) run.doctors[i] else if (i < (r.call?.relatives ?: 0) && !(i > 0 && Settings.simple)) run.kin[i] else ""
     }
     private val gradeK = FloatArray(7)
@@ -3787,7 +3834,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!exploded && wreckT < 0f && !com.blazebaal.venice.jobs.TraghettoRun.on) try {
             val hm = currentHelm()
             val pm = moored?.playerModel
-            val frame = if (svc != null) null else if (taxiMode) (if (pm != null && pm[15] != 0f) pm else null) else boatFrame()
+            val frame = if (svc != null && currentDash() == null) null else if (taxiMode || svc != null) (if (pm != null && pm[15] != 0f) pm else null) else boatFrame()
             if (frame != null) {
                 val hs = helmParts.state
                 hs.kmh = boat.speedKmh(); hs.topKmh = GameState.topKmh; hs.rpm = GameState.rpm; hs.rpmMax = GameState.rpmMax
@@ -3802,7 +3849,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     run {
                         val hi = !Settings.simple && Settings.quality > Settings.PERFORMANCE
                         dash.draw(vp, frame, dd, hm, wheelAng, litCam(), sunDir, litSun(k), litSky(k), if (scene?.isHdr == false) lowK() else 1f, DayCycle.night,
-                            Controls.lightsOn, dt, hv, hi, !bigBoat)
+                            Controls.lightsOn, dt, hv, hi, !bigBoat || svc != null)
                         vp.copyInto(tapVp); frame.copyInto(tapFrame); lastVp = tapVp; lastFrame = tapFrame
                     }
                     resetState()
