@@ -26,6 +26,13 @@ class ErrandProps {
         p.mat4("uModel", m); mesh.draw()
     }
 
+    /** the police boat's blue light bar, flashing */
+    fun siren(p: Program, bm: FloatArray, time: Float, deckZ: Float = 0.75f) {
+        val ph = (time * 4f) % 1f
+        place(p, bm, 0.6f, -0.18f, deckZ + 1.35f, 0f, if (ph < 0.5f) lightOn else lightOff)
+        place(p, bm, 0.6f, 0.18f, deckZ + 1.35f, 0f, if (ph >= 0.5f) lightOn else lightOff)
+    }
+
     fun draw(p: Program, bm: FloatArray, r: Errand, time: Float, deckZ: Float = 0.75f) {
         val loaded = r.phase == Errand.Phase.TO_B || r.phase == Errand.Phase.MOOR_B || r.phase == Errand.Phase.UNLOAD
         if (r.def.kgMax > 0f && loaded) {

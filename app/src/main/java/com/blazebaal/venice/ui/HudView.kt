@@ -21,6 +21,7 @@ class HudView(ctx: Context) : View(ctx) {
     private val ink = Ink(ctx)
     private val fishHud = FishingHud(ink)
     private val errandHud = ErrandHud(ink)
+    private val policeHud = PoliceHud(ink)
     private val base = ink.baseDp
     private val s get() = base * Settings.hudScale
     private lateinit var c: Canvas
@@ -480,6 +481,7 @@ class HudView(ctx: Context) : View(ctx) {
         drawTopRight()
         fishHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         errandHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
+        policeHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         drawFuel()
         drawRightColumn()
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }

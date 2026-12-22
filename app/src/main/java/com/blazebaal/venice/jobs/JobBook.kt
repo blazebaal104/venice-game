@@ -63,7 +63,20 @@ object JobBook {
             Triple("Carena a V profonda", "-30%: taglia l'onda", 3000), Triple("Sedili ammortizzati", "-40%", 5200), Triple("Scafo da soccorso", "-50%", 9000)), "amb_susp")),
         listOf("bolt", "plus", "shield"))
 
-    val ALL = listOf(FISHER, CARGO, AMBULANCE)
+    val POLICE = Def("polizia", "Polizia locale", "Insegui le barche che non si fermano al controllo e fermale affiancandole.",
+        android.graphics.Color.rgb(52, 96, 200), android.graphics.Color.rgb(8, 20, 60), listOf(
+        ladder("Motore", "Più veloce dei fuggitivi.", listOf(
+            Triple("Entrobordo 250 cv", "Di serie", 0), Triple("Entrobordo 300 cv", "Più spinta", 1000), Triple("Entrobordo 360 cv", "Plana subito", 2400),
+            Triple("Due motori da 230 cv", "Doppia elica", 4500), Triple("Due motori da 280 cv", "Velocissima", 8000), Triple("Due motori da 330 cv", "Nessuno ti scappa", 13000)), "pol_engine"),
+        ladder("Equipaggiamento", "Radio, radar e altoparlante: fermi prima, li vedi da più lontano.", listOf(
+            Triple("Radio di bordo", "Di serie", 0), Triple("Altoparlante", "Fermo più rapido", 600), Triple("Faro di ricerca", "Li vedi più lontano", 1500),
+            Triple("Radar", "Raggio di inseguimento più lungo", 3000), Triple("Telecamera termica", "Fermo ancora più rapido", 5500), Triple("Drone di supporto", "Non li perdi più", 9500)), "pol_gear"),
+        ladder("Scafo", "Parabordi e scafo rinforzato per gli abbordaggi.", listOf(
+            Triple("Scafo di serie", "Vetroresina", 0), Triple("Parabordi rinforzati", "Abbordaggi sicuri", 500), Triple("Bottazzo in gomma", "Urti attutiti", 1400),
+            Triple("Carena rinforzata", "Robusta", 2800), Triple("Scafo in kevlar", "Leggero e duro", 5000), Triple("Scafo da intervento", "Il più robusto", 9000)), "pol_hull")),
+        listOf("bolt", "target", "shield"))
+
+    val ALL = listOf(FISHER, CARGO, AMBULANCE, POLICE)
 
     private val level = HashMap<String, IntArray>()
     private var ctx: Context? = null

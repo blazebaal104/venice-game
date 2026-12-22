@@ -212,3 +212,30 @@ class ErrandHud(private val ink: Ink) {
         return false
     }
 }
+
+/** the police chase's HUD: the arrest bar, how far the suspect is, the clock */
+class PoliceHud(private val ink: Ink) {
+    fun draw(c: Canvas, w: Float, h: Float, s: Float, margin: Float) {
+        val ph = GameState.policePhase
+        if (ph < 0 && !com.blazebaal.venice.jobs.PoliceRun.on) return
+        val ch = com.blazebaal.venice.jobs.PoliceRun.chase
+        val chip = RectF(w / 2 - 160 * s, margin + 6 * s, w / 2 + 160 * s, margin + 52 * s)
+        ink.panel(chip, 22 * s)
+        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
+        val blue = if ((t / 250f).toInt() % 2 == 0) Color.rgb(90, 150, 255) else Color.rgb(255, 80, 80)
+        ink.icon("target", chip.left + 22 * s, chip.centerY(), blue, 0.9f)
+        if (ch == null || ph >= 2 || ph < 0) {
+            ink.label("POLIZIA LOCALE", chip.left + 42 * s, chip.top + 17 * s, 8.5f, Color.rgb(140, 180, 255), spacing = 0.1f)
+            ink.label("IN ATTESA DI CHIAMATA…", chip.left + 42 * s, chip.top + 35 * s, 12f, Theme.TEXT, face = Theme.black)
+            return
+        }
+        ink.label("INSEGUIMENTO  ·  ${ch.dist.toInt()} m", chip.left + 42 * s, chip.top + 17 * s, 8.5f, blue, spacing = 0.1f)
+        ink.label(if (ch.dist < 15f) "AFFIANCALO E TIENI LA SUA VELOCITÀ" else "RAGGIUNGI IL SOSPETTATO", chip.left + 42 * s, chip.top + 35 * s, 10.5f, Theme.TEXT, face = Theme.black)
+        val left = (ch.limit - ch.clock).coerceAtLeast(0f)
+        ink.label(String.format("%d:%02d", (left / 60).toInt(), (left % 60).toInt()), chip.right - 14 * s, chip.top + 20 * s, 12f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black)
+        val bar = RectF(chip.right - 90 * s, chip.top + 30 * s, chip.right - 14 * s, chip.top + 40 * s)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(150, 0, 0, 0); c.drawRoundRect(bar, 5 * s, 5 * s, ink.fill)
+        ink.fill.color = Color.rgb(100, 170, 255); c.drawRoundRect(RectF(bar.left, bar.top, bar.left + bar.width() * ch.bar, bar.bottom), 5 * s, 5 * s, ink.fill)
+        if (ch.lost > 1f) ink.label("LO STAI PERDENDO!", w / 2f, chip.bottom + 18 * s, 12f, Color.rgb(255, 110, 90), Paint.Align.CENTER, Theme.black)
+    }
+}

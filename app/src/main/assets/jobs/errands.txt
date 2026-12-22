@@ -9,3 +9,6 @@ ladder|merci|2|0|1|2|3|4|5
 ladder|ambulanza|0|55|62|69|76|83|90
 ladder|ambulanza|1|0|1|2|3|4|5
 ladder|ambulanza|2|0|1|2|3|4|5
+ladder|polizia|0|60|67|74|81|88|95
+ladder|polizia|1|0|1|2|3|4|5
+ladder|polizia|2|0|1|2|3|4|5
