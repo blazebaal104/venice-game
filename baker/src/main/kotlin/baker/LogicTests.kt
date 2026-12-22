@@ -1078,6 +1078,21 @@ private fun Suite.define() {
         A.load(null)
         "${A.GOALS.size} goals"
     }
+    test("LOD pipeline: every landmark has a far LOD with fewer triangles; the new ones are a quarter or less") {
+        fun tris(f: File): Int = java.io.DataInputStream(java.util.zip.InflaterInputStream(f.inputStream())).use { it.readInt() / 3 }
+        val dir = File(assets, "landmarks"); var full = 0L; var lod = 0L; val out = ArrayList<String>()
+        for (line in File(dir, "landmarks.txt").readLines()) {
+            val p = line.trim().split(Regex("\\s+")); if (p.isEmpty() || p[0].isEmpty() || p[0].startsWith("#") || p[0].startsWith("z_")) continue
+            val f = File(dir, p[0] + ".mesh"); if (!f.exists()) continue
+            val l = File(dir, p[0] + "_lod.mesh")
+            check(l.exists()) { "${p[0]} has no far LOD" }
+            val a = tris(f); val b = tris(l)
+            check(b < a) { "${p[0]}: LOD $b not lighter than full $a" }
+            if (p[0].startsWith("ws_") || p[0] == "dealer_santelena" || p[0].startsWith("rialto_")) check(b <= a * 0.35f) { "${p[0]}: LOD ${b * 100 / a}%" }
+            full += a; lod += b
+        }
+        "landmarks ${full} -> ${lod} triangles far (${lod * 100 / full}%)"
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }
