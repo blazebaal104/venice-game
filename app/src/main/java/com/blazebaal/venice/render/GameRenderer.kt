@@ -3038,7 +3038,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** a fault of the cargo job, wherever it happens in the frame, ends the shift and never the game */
     private inline fun cargoSafe(what: String, f: () -> Unit) {
         try { f() } catch (e: Throwable) {
-            android.util.Log.e("Venice", "cargo $what", e); SelfTest.fault("cargo $what", e); resetState()
+            android.util.Log.e("Venice", "cargo $what", e); SelfTest.fault("cargo $what: $e"); resetState()
             try { cargoArt?.release() } catch (q: Throwable) { android.util.Log.e("Venice", "cargo release", q) }
             cargoArt = null; moored?.playerLoad = null; boat.load(1f, 0f, 0f, 0f)
             try { jobFault() } catch (q: Throwable) { com.blazebaal.venice.jobs.CargoRun.stop(); com.blazebaal.venice.jobs.JobBook.active = null; svc = null; damage = ownDamage }
