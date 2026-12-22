@@ -22,8 +22,13 @@ object FerryStops {
         floatArrayOf(9.75f, 0.9f, 3.3f), floatArrayOf(9.75f, -0.9f, 3.0f), floatArrayOf(3.2f, 5.0f, 2.7f), floatArrayOf(7.1f, 5.02f, 2.9f), floatArrayOf(11.2f, 5.05f, 3.4f), floatArrayOf(4.2f, -1.7f, 2.6f))
     /** where the boat must be to land: out from the berth */
     const val RING_U = 14.8f
-    /** the queue: two files on the jetty from the head of the steps back to the bank, the first ones first */
-    fun queue(i: Int, out: FloatArray) { out[0] = 4.45f - (i / 2) * 0.66f - (i % 2) * 0.12f; out[1] = if (i % 2 == 0) 0.42f else -0.5f }
+    /** the queue: two files on the steps' side of the jetty, from their head back to the bank, the first ones first; along the
+     *  bench there is room for those who are leaving */
+    fun queue(i: Int, out: FloatArray) { out[0] = 4.5f - (i / 2) * 0.62f - (i % 2) * 0.24f; out[1] = if (i % 2 == 0) 0.82f else 0.33f }
+    const val LEAVE_W = -0.42f
+    /** the berth's own frame, that is the boat's as she lies there: x to the bank, y to the steps */
+    fun bx(u: Float) = BERTH_U - u
+    fun by(w: Float) = BERTH_W - w
 
     class Stop(val name: String, /** short, for the sign */ val sign: String, val x: Float, val y: Float, val nx: Float, val ny: Float) {
         val rot = atan2(ny, nx)

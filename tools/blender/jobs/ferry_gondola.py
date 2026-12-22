@@ -12,7 +12,7 @@ XB, XS = 5.32, -5.38                                   # the stem and the stern 
 WELL0, WELL1 = -2.72, 2.95                              # the open part, between the two decks
 PIVOT = (-3.22, -.735, 1.215)                           # the forcola's mouth, where the oar turns (core/FerryRower.PIVOT)
 def kz(x):       # the bottom's line: flat amidships, sweeping up to both ends
-    t = max(0, abs(x) - 1.6) / 3.6; return -.17 + (.80 if x > 0 else .98) * t ** 2.1
+    t = max(0, abs(x) - 1.6) / 3.6; return -.17 + (.93 if x > 0 else 1.16) * t ** 2.25
 def sz(x):       # the sheer
     t = max(0, abs(x) - .8) / 4.4; return .50 + (.70 if x > 0 else .92) * t ** 2.35
 def taper(x, p): e = (x / XB) if x > 0 else (x / XS); return max(0, 1 - abs(e) ** p)
@@ -26,6 +26,10 @@ def xs(n, x0=XS, x1=XB):
     # closer together towards the ends, where it bends
     return [x0 + (x1 - x0) * (.5 - .5 * math.cos(math.pi * i / n)) * .55 + (x1 - x0) * i / n * .45 for i in range(n + 1)]
 LAC = ('s', 'lacquer'); BOT = ('s', 'bottom'); FER = ('s', 'ferro')
+def curl(c, w, s):      # an acanthus scroll: a long stem that rolls up
+    out = [c + Vector((-w * 1.7, -s * w * .9, 0)), c + Vector((-w * .9, -s * w * .95, .004))]
+    for k in range(12): a = -1.45 + k * .52; r = w * (1 - .068 * k); out.append(c + Vector((r * math.cos(a), s * r * math.sin(a) * .85, .004 + .008 * k / 11)))
+    return out
 def lerp(a, b, t): return a + (b - a) * t
 
 def hull(lod):
@@ -71,8 +75,8 @@ def hull(lod):
         n = (26, 14, 7, 4)[lod]; D = [lerp(x0, x1, (i / n)) for i in range(n + 1)]; J = (-1, -.8, -.5, -.05, 0, .05, .5, .8, 1) if lod == 0 else (-1, 0, 1)
         def p(x, j): b = max(.0, gb(x) - .03); c = .055 * min(1, b * 2.2) * (1 - j * j) + (.012 if j == 0 else 0); return Vector((x, off(x) + j * b, sz(x) + .010 + c))
         o.grid([[p(x, j) for j in J] for x in D], LAC)
-        x = D[0]; b = gb(x) - .035; z0 = fl(x) + .02; sg = -end                                        # the bulkhead under the deck's head
-        o.face([Vector((x, off(x) - b, z0)), Vector((x, off(x) + b, z0)), p(x, 1), p(x, 0), p(x, -1)], [wuv(13, .1, .9), wuv(13, .45, .9), wuv(13, .45, .2), wuv(13, .28, .1), wuv(13, .1, .2)], blackin)
+        x = D[0]; sg = -end; q = lambda k, s_: side(x, s_, k) - Vector((0, s_ * .035, 0))                # the bulkhead under the deck's head, to the shape of the hull
+        ks = (.12, .4, .7, 1.0); pts = [q(k, -1) for k in ks] + [p(x, 0)] + [q(k, 1) for k in ks[::-1]]; o.face(pts, [wuv(13, .2 + v.y / LEN, .5 - v.z * .6) for v in pts], blackin)
         if lod < 2:
             m = 12 if lod == 0 else 6; tube(o, [p(x, -1 + 2 * k / m) + Vector((sg * .012, 0, .004)) for k in range(m + 1)], .020, LAC, 8)
         if lod == 0:
@@ -84,7 +88,7 @@ def hull(lod):
         for s in (-1, 1):
             for q in range(6):
                 x = 3.16 + q * .155; c = pd(x, s * .42) + Vector((0, 0, .004)); w = .075 * (1 - q * .08)
-                tube(o, [c + Vector((w * 1.1 * math.cos(t), s * w * math.sin(t) * .8, .010 * math.sin(t * .5))) for t in [k * .55 for k in range(11)]], lambda t: .011 * (1 - .6 * t), LAC, 6)
+                tube(o, curl(c, w, s), lambda t: .004 + .012 * math.sin(math.pi * min(1, t * 1.1 + .05)) , LAC, 6)
         for q in range(7): a = (q - 3) * .36; c = pd(3.05, 0); tube(o, [c + Vector((.02, 0, .004)), c + Vector((.02 + .13 * math.cos(a), .10 * math.sin(a), .010))], lambda t: .008 + .009 * t, LAC, 7)
     # ---- where the rower stands: a flat platform of worn boards let into the poppa, and the wedge for the back foot
     if lod < 3:
@@ -155,18 +159,18 @@ def forcola(kind, lod=0):
         for q in range(m): t = q / m; t2 = t * t * (3 - 2 * t); KK.append([lerp(p, r, t2 if i in (0, 1, 3, 4) else t) for i, (p, r) in enumerate(zip(a, b))])
     KK.append(list(K[-1])); sq = lambda c, e: math.copysign(abs(c) ** e, c)
     def ring(k): x, y, z, a, b, tw, e = k; return [Vector((x + a * sq(math.cos(t), e) * math.cos(tw) - b * sq(math.sin(t), e) * math.sin(tw), y + a * sq(math.cos(t), e) * math.sin(tw) + b * sq(math.sin(t), e) * math.cos(tw), z)) for t in [tau * j / seg for j in range(seg)]]
-    rows = [ring(k) for k in KK]; o.grid(rows, ('w', row), lambda i, j: wuv(row, .2 + (KK[i][2] + .62) / LEN * 1.6, abs((j / seg * 2) % 2 - 1)), True)
+    rows = [ring(k) for k in KK]; o.grid(rows, ('w', row), lambda i, j: wuv(row, .2 + (KK[i][2] + .62) / LEN * 1.6, .32 + .30 * abs((j / seg * 2) % 2 - 1)), True)
     # the head: a hooked plate in the x-z plane, thick below, its mouth open aft-up; lower nose behind, upper nose over it
     head = [(-.066, -.030), (-.074, .004), (-.060, .026), (-.044, .022), (-.030, .000), (-.012, -.012), (.010, -.010), (.026, .006), (.030, .030), (.018, .050), (.002, .062), (.000, .078), (.018, .092), (.046, .092), (.072, .070), (.082, .034), (.076, -.004), (.058, -.034)]
     if lod: head = head[::2]
     for y0, y1, k in ((-.024, .024, 1.0),):
         n = len(head); c = Vector((.01, 0, .02)); lay = [(-.026, .90), (-.018, 1), (.018, 1), (.026, .90)] if lod == 0 else [(-.024, 1), (.024, 1)]
-        r = [[Vector((c.x + (x - c.x) * s, y, c.z + (z - c.z) * s)) for x, z in head] for y, s in lay]; uv = lambda p: wuv(row, .62 + p.z / LEN * 1.6, .5 + p.x * 3.2)
+        r = [[Vector((c.x + (x - c.x) * s, y, c.z + (z - c.z) * s)) for x, z in head] for y, s in lay]; uv = lambda p: wuv(row, .62 + p.z / LEN * 1.6, .47 + p.x * 1.5)
         for a, b in zip(r, r[1:]):
             for i in range(n): j = (i + 1) % n; q = [a[i], a[j], b[j], b[i]]; o.face(q, [uv(p) for p in q], ('w', row))
         o.face(r[0], [uv(p) for p in r[0]], ('w', row)); o.face(r[-1][::-1], [uv(p) for p in r[-1][::-1]], ('w', row))
     if kind == 2 and lod == 0:       # the master's: a brass collar at the step and a carved line down the leg
-        lathe(o, [(-.012, .088), (-.010, .094), (.010, .094), (.012, .088)], ('c', 'brass'), (-.022, .016, -.46), (0, 0, 1), 20)
+        lathe(o, [(-.012, .070), (-.010, .086), (.010, .086), (.012, .070)], ('c', 'brass'), (-.022, .016, -.47), (0, 0, 1), 20)
     return o
 
 # ---- what the two other ladders add
@@ -198,7 +202,7 @@ def kit_gilt():              # comfort 5: the new gondola: gilded carving on bot
     for x0, sg, m in ((3.16, 1, 6), (-4.28, -1, 3)):
         for s in (-1, 1):
             for q in range(m):
-                x = x0 + sg * q * .155; c = dk(x, s * .42) + Vector((0, 0, .010)); w = .075 * (1 - q * .08); tube(o, [c + Vector((w * 1.1 * math.cos(t), s * w * math.sin(t) * .8, .010 * math.sin(t * .5))) for t in [k * .55 for k in range(11)]], lambda t: .013 * (1 - .6 * t), G, 7)
+                x = x0 + sg * q * .155; c = dk(x, s * .42) + Vector((0, 0, .010)); w = .075 * (1 - q * .08); tube(o, curl(c, w, s * 1), lambda t: .005 + .013 * math.sin(math.pi * min(1, t * 1.1 + .05)), G, 7)
             X = [lerp(WELL1 + .03, 4.75, i / 16) for i in range(17)] if sg > 0 else [lerp(-4.2, -4.95, i / 6) for i in range(7)]; tube(o, [dk(x, s * .86) + Vector((0, 0, .010)) for x in X], .0105, G, 6)
     fl = lambda x: max(.035, kz(x) + .075) + .027; X = [lerp(-1.9, 2.1, i / 16) for i in range(17)]
     o.grid([[Vector((x, off(x) + y, fl(x) + (.004 if abs(y) < .30 else 0))) for y in (-.32, -.26, .26, .32)] for x in X], lambda i, j: ('c', 'velvet') if j == 1 else ('c', 'gold'))
