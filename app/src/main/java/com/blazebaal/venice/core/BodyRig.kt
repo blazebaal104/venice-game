@@ -221,6 +221,8 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
         return cache[key] ?: close(s, kind, r / 2000f).also { cache[key] = it }
     }
 
+    /** the middle of an empty hand's palm, from the wrist */
+    val cup = Array(2) { s -> FloatArray(3).also { if (ok) at(s, 0f, 0.028f, it) } }
     private val fp = FloatArray(12); private val ip = FloatArray(12)
     /** a point of the hand: so far along it, so deep out of the palm, from the knuckles' middle */
     private fun at(s: Int, a: Float, depth: Float, o: FloatArray) { val hf = handFrame[s]; for (q in 0..2) o[q] = knuckle[s][q] + along[s][q] * a - hf[3 + q] * depth }

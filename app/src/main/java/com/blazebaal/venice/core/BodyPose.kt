@@ -326,8 +326,8 @@ class BodyPose(val rig: BodyRig) {
         if (st + kn > 0f) for (s in 0..1) {
             val a = arm[s]; if (!a.held) continue
             val j = rig.upper[s]; place(rig.clav[s]); M.copy(turn, rig.chest * 9, turn, rig.clav[s] * 9); place(j)
-            val dx = a.w[0] - pos[j * 3]; val dy = a.w[1] - pos[j * 3 + 1]; val dz = a.w[2] - pos[j * 3 + 2]; val r = (rig.upperLen[s] + rig.foreLen[s]) * 0.975f
-            val flat = min(r * 0.98f, hypot(dx, dy)); val need = -dz - sqrt(r * r - flat * flat)
+            val dx = a.w[0] - pos[j * 3]; val dy = a.w[1] - pos[j * 3 + 1]; val dz = a.w[2] - pos[j * 3 + 2]; val r = (rig.upperLen[s] + rig.foreLen[s]) * 0.99f
+            val flat = min(r * 0.98f, hypot(dx, dy)); val need = -dz - sqrt(r * r - flat * flat) - 0.012f
             low = max(low, min(0.22f, soft(need)) * M.jerk(a.t))
         }
         far(3, low); fresh = false
@@ -564,7 +564,7 @@ class BodyPose(val rig: BodyRig) {
         place(H); M.copy(a.r, 0, turn, H * 9)
         // (out of reach: the hand stops where the arm ends)
         for (q in 0..2) a.w[q] = pos[H * 3 + q]
-        M.apply(a.r, 0, o[0], o[1], o[2], v0, 0); outOf(a.w[0] + v0[0], a.w[1] + v0[1], a.w[2] + v0[2], hands[s])
+        val c = if (a.held) o else rig.cup[s]; M.apply(a.r, 0, c[0], c[1], c[2], v0, 0); outOf(a.w[0] + v0[0], a.w[1] + v0[1], a.w[2] + v0[2], hands[s])
         for (f in 0..4) for (k in 0..2) { val i = rig.finger[s * 15 + f * 3 + k]; rig.fingerTurn(s, f, k, a.now, m4, 0); M.mul(turn, H * 9, m4, 0, turn, i * 9) }
     }
     private fun regrip(a: ArmState, o: FloatArray, hx: Float, hy: Float, hz: Float) { M.apply(a.r, 0, o[0], o[1], o[2], v1, 0); a.w[0] = hx - v1[0]; a.w[1] = hy - v1[1]; a.w[2] = hz - v1[2] }
