@@ -677,6 +677,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     // ---------------------------------------------------------------- damage, the wreck, the WASTED sequence
     private val damage = Damage()
+    /** where the hull is hurt (core/HullZones): bow, sides, stern - each slows, pulls or weakens the boat its own way */
+    private val zones = HullZones()
     private val blast = Blast()
     /** another player's death, seen from here: its own Blast so it never fights ours (engine smoke, our wreck) */
     private val remoteBlast = Blast()
@@ -976,6 +978,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         // the paint wears with every knock (the workshop's "graffi" repair), the armour takes part of the crash
         BoatGarage.wear(min(6f, sev * 0.45f), 0f)
+        if (sev > 2.5f) { val z = zones.hit(boat.impactLX, boat.impactLY, Boat.HALF_LEN, Boat.HALF_BEAM, sev * ownHullK); GameState.zones = zones.health.copyOf()
+            if (zones.health[z] < 35f && sev > 6.5f) Events.post(HullZones.NAMES[z].uppercase() + " DANNEGGIATA", Events.WARN, when (z) { HullZones.BOW -> "la barca va più piano"; HullZones.STERN -> "il motore perde potenza"; else -> "la barca tira da un lato" }, "zona$z") }
         val counted = damage.hit(boat.impact * ownHullK, boat.impactKind, boat.impactHeadOn, time.toDouble())
         if (!counted) return
         val wp = objToWorld(bm, ox, oy, 0.6f)
@@ -1224,6 +1228,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun respawn() {
         wreckT = -1f; exploded = false
+        // the salvage: the boat brought back and rebuilt, paid by you and your insurance (core/Insurance)
+        if (Settings.damage) {
+            val price = BoatGarage.activeModel().price
+            val pay = Insurance.youPay(price); val total = Insurance.salvage(price)
+            val took = min(pay.toLong() * 100L, Jobs.cents); if (took > 0) Jobs.spend(took)
+            Events.post("RECUPERO DELLA BARCA: € $pay", if (pay < total) Events.GOOD else Events.WARN,
+                if (Insurance.level > 0) "l'assicurazione ha pagato € ${total - pay}" else "senza assicurazione: si può fare nelle impostazioni", cooldownMs = 0)
+        }
         boat.x = SPAWN_X; boat.y = SPAWN_Y; boat.heading = SPAWN_H
         boat.resetMotion()
         findWater(true)
@@ -1237,7 +1249,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         respawnHold = 4f
     }
     private fun restoreBoat() {
-        damage.reset(); blast.clear()
+        damage.reset(); blast.clear(); zones.reset(); GameState.zones = zones.health.copyOf()
         val bo = bodyOrig; val bd = bodyData
         if (bo != null && bd != null && dentedAny) { System.arraycopy(bo, 0, bd, 0, bo.size); bodyMesh?.update(bd) }
         attached.fill(true); allAttached = true; dirtyChunk.clear(); dentedAny = false; dentN = 0
@@ -1999,6 +2011,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var lastStopPhase = Fuel.Stop.Phase.OUTSIDE
     private var fuelWarn = 0; private var fuelAlarmT = 0f; private var fuelCoughT = 0f; private var fuelHudT = 0f
     private var fuelTowT = -1f; private var fuelTowTo: Fuel.Station? = null
+    /** the tow to the nearest workshop when the boat is too damaged to go on (the fuel tow's fade) */
+    private var towWs: Workshop.Site? = null
     private var fuelCamOn = false; private val fuelCam = FloatArray(3); private val fuelLook = FloatArray(3); private val fuelVel = FloatArray(6)
     private fun fuelId() = if (taxiMode) Fuel.TAXI else BoatGarage.active
     /** returns the share of the throttle the engine can deliver */
@@ -2071,6 +2085,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 Events.post("ARRIVA IL SOCCORSO", Events.INFO, if (offer.free) "Rimorchio gratuito" + (if (offer.giftLitres > 0f) " e %.0f L offerti".format(offer.giftLitres) else "") else "€ %d,%02d".format(offer.fee / 100, offer.fee % 100), cooldownMs = 0)
             }
         }
+        // badly hurt: the tow to the nearest workshop (free with insurance)
+        val badly = Settings.damage && (damage.hits >= 3 || zones.worst < 30f) && wreckT < 0f
+        val ws = if (badly) Workshop.SITES.minByOrNull { hypot(it.beaconX - boat.x, it.beaconY - boat.y) } else null
+        GameState.repairTowFee = if (ws != null) Insurance.tow(hypot(ws.beaconX - boat.x, ws.beaconY - boat.y)) else -1
+        if (Controls.repairTow) {
+            Controls.repairTow = false
+            if (ws != null && fuelTowT < 0f && !stop.scripted()) {
+                val fee = GameState.repairTowFee
+                if (fee == 0 || Jobs.spend(fee * 100L)) {
+                    fuelTowT = 0f; towWs = ws; Controls.lever = 0f
+                    Events.post("ARRIVA IL RIMORCHIO", Events.INFO, (if (fee == 0) "coperto dall'assicurazione" else "€ $fee") + " · verso ${ws.name}", cooldownMs = 0)
+                } else Events.post("SERVONO € $fee PER IL RIMORCHIO", Events.WARN, cooldownMs = 0)
+            }
+        }
         var black = 0f
         if (fuelTowT >= 0f) {
             fuelTowT += dt
@@ -2079,6 +2107,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val st = fuelTowTo!!; fuelTowTo = null
                 stop.towedTo(st)
                 boat.x = st.berthX; boat.y = st.berthYw; boat.heading = st.rot; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f; boat.resetWakeContact()
+                camX = boat.x - cos(boat.heading) * 9f; camY = boat.y - sin(boat.heading) * 9f
+            }
+            if (fuelTowT >= 1.2f && towWs != null) {
+                val w = towWs!!; towWs = null
+                // at the workshop's door, bow to it, ready to go in for the repair
+                boat.x = w.beaconX; boat.y = w.beaconY; boat.heading = w.rot; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f; boat.resetWakeContact()
                 camX = boat.x - cos(boat.heading) * 9f; camY = boat.y - sin(boat.heading) * 9f
             }
             if (fuelTowT > 2.6f) fuelTowT = -1f
@@ -3014,7 +3048,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // no driving while wrecked, nor blind while the screen is black at the start
         val noHelm = wrecked || respawnHold > 0f
         if (SelfTest.on) SelfTest.frame(dt, boat, world) else Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
-        var thr = if (noHelm) 0f else Controls.throttle() * damage.power(); val st = if (noHelm) 0f else Controls.steer()
+        var thr = if (noHelm) 0f else Controls.throttle() * damage.power() * zones.powerFactor; val st = if (noHelm) 0f else Controls.steer()
         // the fuel: what the engine can give (coughing on the last drops, nothing when dry), the stations, the cans, the tow
         thr *= fuelTick(dt, if (paused) 0f else sdt, thr, !noHelm)
         dashTick(dt, thr)
@@ -3045,6 +3079,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.taxiHull = taxiMode
             Bench.sec(17)
             if (!wrecked && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted()) { val n = physicsSteps(sdt); for (k in 0 until n) boat.update(sdt / n, if (Controls.engineOn) thr else 0f, st, world) }
+            // the hurt zones: a stove-in bow drags (less top speed), a bent side pulls the boat towards it
+            if (!wrecked && Settings.damage && zones.worst < 99.5f) {
+                if (boat.surge > 0f && zones.speedFactor < 0.999f) boat.surge -= boat.surge * sdt * (1f - zones.speedFactor) * 0.6f
+                boat.heading += zones.pull * boat.surge * sdt
+            }
             else { boat.time += sdt; boat.resetWakeContact() }
             // the engine wears with the hours at high revs, faster on a tuned engine (the workshop's "revisione motore")
             if (!wrecked && !Workshop.scripted() && !taxiMode && abs(thr) > 0.6f && Controls.engineOn) wearEngine(sdt * abs(thr))

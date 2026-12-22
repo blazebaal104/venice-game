@@ -1129,6 +1129,18 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.label(st, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 30 * dp
         y = section(x, y, "DANNI · SPERIMENTALE")
         Settings.damage = gui.toggle(row(x, y, w, "Danni alla barca ed esplosione", "Salute dello scafo, fumo, parabrezza rotto, esplosione e WASTED"), Settings.damage); y += ROW
+        run {
+            val IN = com.blazebaal.venice.core.Insurance
+            val plans = IN.PLANS
+            val pick = gui.segmented(row(x, y, w, "Assicurazione della barca", plans[IN.level].blurb + (if (IN.level < 2) " · prossima: € ${String.format(java.util.Locale.ITALY, "%,d", plans[IN.level + 1].price)}" else "")),
+                listOf("Nessuna", "RC e recupero", "Kasko"), IN.level)
+            if (pick != IN.level) {
+                if (pick < IN.level) { IN.level = pick; Settings.save(context) }
+                else if (Jobs.spend(plans[pick].price * 100L)) { IN.level = pick; Settings.save(context); Events.post("ASSICURAZIONE: ${plans[pick].name.uppercase()}", Events.GOOD, "pagati € ${plans[pick].price}", cooldownMs = 0) }
+                else Events.post("SERVONO € ${String.format(java.util.Locale.ITALY, "%,d", plans[pick].price)}", Events.WARN, cooldownMs = 0)
+            }
+            y += ROW
+        }
         Settings.easyMoor = gui.toggle(row(x, y, w, "Ormeggio facile", "Spento: si ormeggia solo arrivando piano e paralleli alla riva, come un vero marinaio"), Settings.easyMoor); com.blazebaal.venice.core.Mooring.easy = Settings.easyMoor; y += ROW
         run { val F = com.blazebaal.venice.core.Fuel; val on = gui.toggle(row(x, y, w, "Suggerimenti carburante", "Con la riserva: freccia e segnale sul distributore più vicino"), F.hints); if (on != F.hints) F.hintsOn(on) }; y += ROW
         ink.label("Dati: Open-Meteo.com (CC BY 4.0), aggiornati ogni 10 minuti. Pioggia e vento sulle onde: in arrivo.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed); y += 36 * dp

@@ -1026,6 +1026,23 @@ private fun Suite.define() {
         check(paid > 20f && t.aboard == 0) { "paid $paid, still aboard ${t.aboard}" }
         "rhythm ${"%.2f".format(good)} m/s vs mash ${"%.2f".format(mash)}; ${a.name}->${b.name} € ${paid.toInt()}"
     }
+    test("hull zones: blows land where they hit, each zone hurts its own way; insurance pays its share") {
+        val z = HullZones()
+        check(z.zoneOf(2f, 0f, 2.5f, 1f) == HullZones.BOW && z.zoneOf(-2f, 0.2f, 2.5f, 1f) == HullZones.STERN) { "bow/stern" }
+        check(z.zoneOf(0f, 0.8f, 2.5f, 1f) == HullZones.PORT && z.zoneOf(0f, -0.8f, 2.5f, 1f) == HullZones.STBD) { "sides" }
+        z.hit(0f, 0f, 2.5f, 1f, 1.5f); check(z.worst == 100f) { "a nudge hurt" }
+        z.hit(2.3f, 0f, 2.5f, 1f, 14f); check(z.speedFactor < 0.95f && z.powerFactor > 0.97f) { "bow crash: speed ${z.speedFactor} power ${z.powerFactor}" }
+        z.reset(); z.hit(0f, 0.9f, 2.5f, 1f, 14f); check(z.pull > 0f) { "port damage should pull to port: ${z.pull}" }
+        z.reset(); z.hit(-2.4f, 0f, 2.5f, 1f, 18f); check(z.powerFactor < 0.8f) { "stern: power ${z.powerFactor}" }
+        val z2 = HullZones(); z2.load(z.save()); check(z2.health.contentEquals(z.health)) { "save" }
+        val I = Insurance
+        val price = 25000
+        check(I.youPay(price, 0) == I.salvage(price)) { "no insurance pays all" }
+        check(I.youPay(price, 1) < I.youPay(price, 0) && I.youPay(price, 2) < I.youPay(price, 1)) { "plans ${I.youPay(price, 0)} ${I.youPay(price, 1)} ${I.youPay(price, 2)}" }
+        check(I.youPay(price, 2) == I.PLANS[2].deductible) { "kasko pays all but the deductible" }
+        check(I.tow(1500f, 0) > 0 && I.tow(1500f, 1) == 0) { "tow" }
+        "salvage € ${I.salvage(price)}: none ${I.youPay(price, 0)}, RC ${I.youPay(price, 1)}, kasko ${I.youPay(price, 2)}"
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }
