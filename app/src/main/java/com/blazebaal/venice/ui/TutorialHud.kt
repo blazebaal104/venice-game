@@ -55,12 +55,14 @@ class TutorialHud(private val ink: Ink, private val ctx: Context) {
         if (changed) save()
 
         val r = cardRect()
+        // at work the job's own banner says what to do: the first steps wait for the shift to end
+        if (Tutorial.active && com.blazebaal.venice.jobs.JobBook.active != null) return
         if (Tutorial.active) {
             val stp = Tutorial.STEPS[Tutorial.step]; bottom = r.bottom
             ink.panel(r, 18 * s, Color.argb(200, 255, 214, 90))
             ink.label("TUTORIAL  ${Tutorial.step + 1}/${Tutorial.STEPS.size}", r.left + 14 * s, r.top + 18 * s, 8.5f, Theme.YELLOW, spacing = 0.14f)
             ink.label(stp.title.uppercase(), r.left + 14 * s, r.top + 36 * s, 14f, Theme.TEXT, face = Theme.black)
-            fit(c, stp.text, r.left + 14 * s, r.top + 54 * s, r.width() - 100 * s, 10.5f)
+            fit(c, stp.text, r.left + 14 * s, r.top + 50 * s, r.width() - 100 * s, 10f)
             val sk = skipRect(); ink.panel(sk, 11 * s); ink.label("SALTA", sk.centerX(), sk.centerY() + 4 * s, 10f, Theme.TEXT_DIM, Paint.Align.CENTER, Theme.black, 0.08f)
             return
         }
@@ -101,7 +103,7 @@ class TutorialHud(private val ink: Ink, private val ctx: Context) {
     }
 
     fun down(x: Float, y: Float): Boolean {
-        if (Tutorial.active && skipRect().contains(x, y)) { Tutorial.skip(); save(); return true }
+        if (Tutorial.active && com.blazebaal.venice.jobs.JobBook.active == null && skipRect().contains(x, y)) { Tutorial.skip(); save(); return true }
         if (Tutorial.hint != null && cardRect().contains(x, y)) { Tutorial.clearHint(); return true }
         return false
     }

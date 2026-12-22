@@ -155,7 +155,11 @@ for c, ids in comp.items():
         # the mapped stretch includes the approach stairs on land: the bridge itself is the longest footway part
         spans = [[nodes[n] for n in br[i][0] if n in nodes] for i in ids if br[i][1].get("highway") == "footway"]
         a, b = max(((s_[0], s_[-1]) for s_ in spans), key=lambda ab: math.dist(*ab))
-        if "accademia" in types: place_special("accademia", a, b)
+        if "accademia" in types:
+            # built to its real measures (docs/accademia.md): never stretched; the flights at its south end are their own model
+            mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2; ang = math.atan2(b[1] - a[1], b[0] - a[0])
+            emit("bridge_accademia", mx, my, math.degrees(ang), 1.0, 1.0, 1.0)
+            emit("bridge_accademia_stairs", mx - 36.1 * math.cos(ang), my - 36.1 * math.sin(ang), math.degrees(ang) + 90, 1.0, 1.0, 1.0)
         else: dropped["accademia (no model)"] += 1
         continue
     if in_zone(*mid) or in_zone((pts[0][0] + pts[-1][0]) / 2, (pts[0][1] + pts[-1][1]) / 2): dropped["landmark zone"] += 1; continue

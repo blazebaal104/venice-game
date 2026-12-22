@@ -224,6 +224,9 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private val lidModels = ArrayList<FloatArray>(); private val lidBases = ArrayList<String>(); private var lidN = 0
     private val riderLocal = FloatArray(16); private val riderModel = FloatArray(16)
     private val tilePlaces = HashMap<Long, List<FloatArray>>()
+    /** tiles whose berths are being worked out off the drawing thread (a tile can take tens of milliseconds) */
+    private val placing = HashMap<Long, java.util.concurrent.Future<List<FloatArray>>>()
+    private val placer = java.util.concurrent.Executors.newSingleThreadExecutor { q -> Thread(q, "moorings").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     /** boats within reach this frame: x, y, heading, variant */
     private val near = ArrayList<FloatArray>()
     private var lastTx = Int.MIN_VALUE; private var lastTy = Int.MIN_VALUE
@@ -293,6 +296,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val now = System.nanoTime()
         if (!lastX.isNaN() && hypot(x - lastX, y - lastY) < 4f && now - lastNs < 400_000_000L) return
         lastX = x; lastY = y; lastNs = now
+        if (placing.isNotEmpty()) { val it = placing.entries.iterator(); while (it.hasNext()) { val e = it.next(); if (e.value.isDone) { tilePlaces[e.key] = e.value.get(); it.remove() } } }
         val (tx, ty) = world.tileCoords(x, y)
         val r = ceil(radius / TILE_SIZE).toInt()
         if (tx != lastTx || ty != lastTy) {
@@ -300,9 +304,11 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             val keep = HashSet<Long>()
             for (j in ty - r..ty + r) for (i in tx - r..tx + r) {
                 val k = (i.toLong() shl 32) or (j.toLong() and 0xffffffffL); keep.add(k)
-                if (!tilePlaces.containsKey(k)) tilePlaces[k] = world.tile(i, j)?.let { try { Moorings.place(it, catalog) } catch (e: Throwable) { emptyList() } } ?: emptyList()
+                if (tilePlaces.containsKey(k) || placing.containsKey(k)) continue
+                placing[k] = placer.submit(java.util.concurrent.Callable { try { world.tile(i, j)?.let { Moorings.place(it, catalog) } ?: emptyList() } catch (e: Throwable) { emptyList<FloatArray>() } })
             }
             tilePlaces.keys.retainAll(keep)
+            val it = placing.entries.iterator(); while (it.hasNext()) { val e = it.next(); if (e.key !in keep) { e.value.cancel(false); it.remove() } }
         }
         near.clear()
         val r2 = radius * radius
