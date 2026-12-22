@@ -11,19 +11,22 @@ import kotlin.math.*
 object AmbulanceDump {
     private fun mesh(f: File) = FleetBake.readMesh(f.inputStream())
     @JvmStatic fun main(args: Array<String>) {
+        if (System.getenv("NOMOCAP") == null) Mocap.load(FileInputStream(File(args[0], "jobs/ambulance/mocap.bin")))
         val chars = listOf("mhp_bruce", "mhp_cameron", "mhp_ada", "mhp_grace", "mhp_dominic", "mhp_celeste", "mhp_bruce", "mhp_ada")
         class P(val rig: BodyRig, val skins: ArrayList<BodyRig.Companion.Skin>) { val body = BodyPose(rig) }
         val cache = HashMap<String, Pair<BodyRig, ArrayList<BodyRig.Companion.Skin>>>()
         fun load(n: String) = cache.getOrPut(n) { val s = ArrayList<BodyRig.Companion.Skin>(); BodyRig.read(FileInputStream(File(args[0], "characters/$n.chr")), s) to s }
         val rescue = args[2] == "rescue"; val side = args[3].toFloat(); val e = if (rescue) 1.5f else 1.6f; val qz = if (rescue) 1.1f else 0.85f
-        val sc = AmbulanceScene(rescue, side, e, qz, args[4] == "sit", 2, true); println("lasts ${sc.duration}")
+        val sc = AmbulanceScene(rescue, side, e, qz, args[4] == "sit", 2, true, args[4] == "cpr"); println("lasts ${sc.duration}")
         val ps = List(8) { val (r, s) = load(chars[it]); P(r, s) }
         val A = args[0] + "/jobs/ambulance/amb_"; val hull = mesh(File(A + "hull_1.mesh")); val door = mesh(File(A + "door_1.mesh")); val bed = mesh(File(A + "stretcher_1.mesh")); val chair = mesh(File(A + "chair_1.mesh"))
         val shots = args.drop(5).map { it.split(',').map { q -> q.toFloat() } }.sortedBy { it[0] }; val pics = ArrayList<Shot>(); var t = -1.5f; val dt = 1f / 60f; var i = 0
         while (i < shots.size) {
             if (t < 0f) sc.waiting(t) else sc.at(t, t)
             for ((k, p) in sc.all.withIndex()) if (p.shown) ps[k].body.update(p.act, dt, 1f)
+            sc.chest = ps[2].body.chestUp()
             if (t >= shots[i][0]) {
+                if (args[4] == "cpr") { val c = FloatArray(3); ps[2].body.joint(ps[2].rig.chest, c); val h = ps[1].body.hands; println("t %.2f hands %.2f %.2f %.2f chest joint %.2f %.2f %.2f".format(t, (h[0][0] + h[1][0]) / 2, (h[0][1] + h[1][1]) / 2, (h[0][2] + h[1][2]) / 2, c[0], c[1], c[2])) }
                 val v = shots[i++]; val d = PI.toFloat() / 180f; val at = floatArrayOf(v[4], v[5] * side, v[6]); val ya = v[1] * d * side; val pi = v[2] * d
                 val r = Raster(floatArrayOf(at[0] + v[3] * cos(ya) * cos(pi), at[1] + v[3] * sin(ya) * cos(pi), at[2] + v[3] * sin(pi)), at, 0.75f); val q = FloatArray(9)
                 fun put(m: FloatArray, f: (Float, Float, Float) -> FloatArray, cut: Boolean = false) { for (a in 0 until m.size / 36) { var up = -9f; for (c in 0..2) { val o = f(m[a * 36 + c * 12], m[a * 36 + c * 12 + 1], m[a * 36 + c * 12 + 2]); for (w in 0..2) q[c * 3 + w] = o[w]; up = max(up, m[a * 36 + c * 12 + 2]) }
