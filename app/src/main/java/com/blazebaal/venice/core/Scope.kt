@@ -154,6 +154,7 @@ object Scope {
             out.add(floatArrayOf((p[0] - mx) * k, (p[1] - my) * k, (p[2] - mz) * k, (q[0] - mx) * k, (q[1] - my) * k, (q[2] - mz) * k, (w[0] - mx) * k, (w[1] - my) * k, (w[2] - mz) * k, r.coerceIn(0f, 1f), g.coerceIn(0f, 1f), u.coerceIn(0f, 1f), ((p[0] + q[0] + w[0]) / 3f - lo[0]) * k))
         }
         fun area(t: FloatArray): Float { val ux = t[3] - t[0]; val uy = t[4] - t[1]; val uz = t[5] - t[2]; val vx = t[6] - t[0]; val vy = t[7] - t[1]; val vz = t[8] - t[2]; return (uy * vz - uz * vy).pow(2) + (uz * vx - ux * vz).pow(2) + (ux * vy - uy * vx).pow(2) }
+        if (out.size > most && cells > 12) return facets(mesh, stride, paint, (cells * 0.88f).toInt(), most)          // (too finely made: on a wider grid, never with holes)
         val keep = if (out.size > most) { val a = out.map { it to area(it) }.sortedByDescending { it.second }; a.take(most).map { it.first } } else out
         val r = FloatArray(keep.size * 13); for ((i, t) in keep.withIndex()) t.copyInto(r, i * 13); return r
     }
@@ -163,7 +164,7 @@ object Scope {
      *  Returns how many facets and lines */
     fun solid(f: FloatArray, turn: Float, tilt: Float, built: Float, w: Float, h: Float, xy: FloatArray, col: IntArray, net: FloatArray): IntArray {
         val n = f.size / 13; val c = cos(turn); val s = sin(turn); val ct = cos(tilt); val st = sin(tilt); var hz = 0f; var hr = 0f; for (i in 0 until n * 3) { val o = i / 3 * 13 + i % 3 * 3; hz = max(hz, abs(f[o + 2])); hr = max(hr, hypot(f[o], f[o + 1])) }
-        val k = min(w * 0.46f / max(0.1f, hr), h * 0.47f / max(0.05f, hz * ct + hr * st)) / 1.14f; val far = built * 1.75f; val near = far - 0.62f
+        val k = min(w * 0.46f / max(0.1f, hr), h * 0.52f / max(0.05f, hz * ct + hr * st * 0.85f)) / 1.12f; val far = built * 1.75f; val near = far - 0.62f
         val z = FloatArray(n); val p = FloatArray(n * 6); val li = FloatArray(n)
         for (i in 0 until n) { val o = i * 13; val v = FloatArray(9); for (j in 0..2) { val x = f[o + j * 3]; val y = f[o + j * 3 + 1]; val q = f[o + j * 3 + 2]; val a = x * c - y * s; val b = x * s + y * c; val d = 1f / (1f + (b * ct - q * st) * 0.28f)
                 v[j * 3] = a; v[j * 3 + 1] = b; v[j * 3 + 2] = q; p[i * 6 + j * 2] = w / 2 + a * k * d; p[i * 6 + j * 2 + 1] = h / 2 - (q * ct + b * st) * k * d; z[i] += b * ct - q * st }
