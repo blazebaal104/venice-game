@@ -97,3 +97,23 @@ power-saving clock. With no GPU timers on Mali, the next reports measure it with
 On each phone, Power saving **off**, battery above 30 %, not charging, *Motion smoothness: Adaptive*:
 Impostazioni → Archivio → Prova prestazioni, once at the normal setting and once at 120. Then the reports say,
 per phone, the real refresh rate, whether the target holds, and (ablation) what each part of the picture costs.
+
+## Pass for old phones (22 Dec 2026)
+
+Everything here was measured on the Android emulator (CI) or a desktop JVM. **No phone has run it yet**: there are no
+bench reports from builds after 415 and none at all from A-series phones.
+
+| change | measured | where |
+|---|---|---|
+| The released APK is a release build. Every one up to 433 was a debuggable debug build: ART runs those mostly unoptimised and checks every GL call | GL thread CPU per frame, Semplice: 12.7 → 6.3 ms (same code, debug against release). Build 433's debug APK: 17.4 ms on another run | emulator, 40 s means |
+| Equal vertices stored once, index buffers, 10-bit normals (`core/MeshIndex`, `render/Gl.kt Mesh`) | vertices stored: starter 187,509 → 41,037; taxi hull 119,649 → 29,500; facades about half; props 2/3; balconies and shutters 3/4 | exact counts, bit-for-bit test |
+| the same, frame time | **no difference** on the emulator's software GPU (Semplice 113 ms with and without, `tools/bench/still.sh`). Phone GPUs reuse shared vertices, so it should help there, but that is not measured | emulator |
+| Moored and traffic boats are read, merged and welded on a worker; dealer and workshop upload over several frames | the work is off the GL thread; the stall it caused on a phone was never measured | code |
+| The boat's look was rebuilt whenever the engine wear moved (every few seconds at full throttle) | no longer keyed on wear (test) | logic test |
+| Map tile lookup without lock or boxed keys | lookups 44 → 31 µs per 1000, traffic step 78 → 54 µs, both noisy | desktop |
+
+Known limits: the emulator stalls for seconds while the first boats upload (with and without the vertex change), and a
+frame there is dominated by the software GPU, so its fps says nothing about phones.
+
+Tools: `[profile]`, `[weld]` and `[selftest]` in a `perf/**` commit message run the CPU profile, the on/off comparison and
+the scripted self-test with pictures on the release build.
