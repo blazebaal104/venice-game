@@ -110,6 +110,7 @@ object PoliceRun {
         if (!on) { GameState.policePhase = -1; if (boat.others.isNotEmpty()) boat.others = emptyList(); return }
         if (dt <= 0f) return
         calls(dt, boat, world, ctx); barks(dt, boat); missions(dt, boat, world, ctx)
+        HeliOps.update(dt, run ?: gone?.takeIf { HeliOps.heli != null && it.phase == Pursuit.Phase.DONE }, boat.x, boat.y, world) { who, text -> if (radioOn) { speak(who, text, null); line = null; Events.post(text, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) "Centrale" else who, cooldownMs = 0, life = 2400L + text.length * 40L, speech = true) } }
         ev.clear()
         val r = run; ambience(dt, r)
         if (r != null) {
@@ -351,6 +352,9 @@ object PoliceRun {
     /** what your instinct says of who you stopped, and your answer to it: 1 follow, 2 let go */
     @Volatile var gut: Instinct? = null; private set
     @Volatile var tapGut = 0
+    // ---- in the canal (core/Swim, moved by render/PoliceScene)
+    val swim = com.blazebaal.venice.core.Swim(); /** the arms are to work; out of it; the colleague's boathook */ @Volatile var swimOn = false; @Volatile var tapHaul = false; @Volatile var tapHook = false
+    /** the platform from where you look: the angle (left +), metres; how long you have been in */ @Volatile var ladderAt = 0f; @Volatile var ladderM = 0f
     /** the hull of the traffic boat you are dealing with */
     var hisHull = ""; private set
     private fun startOn(t: Track, boat: Boat, world: WorldMap) {
@@ -462,7 +466,7 @@ object PoliceRun {
         radio = null; line = null; going = null; mine = null; radioWay = null; freeSiren = false; wageT = 0f; met.clear(); seenBefore.clear(); endings.clear(); barked.clear(); bark = null; lock = null; tracks = emptyList(); taking = -1; giving = null; fined = 0; lateNews = null; PoliceVoice.warm(); Events.post("IN SERVIZIO", Events.GOOD, "pattuglia dove vuoi: la radio parla, decidi tu", cooldownMs = 0)
     }
     fun stop() {
-        missionOffer = null; mission = null; marks = emptyList(); chaseOn = false; making?.cancel(true); making = null; bigWay = null; bigLen = null; bigChase = null
+        HeliOps.stop(); missionOffer = null; mission = null; marks = emptyList(); chaseOn = false; making?.cancel(true); making = null; bigWay = null; bigLen = null; bigChase = null
         Telelaser.reset(); Scope.abort(); boxes = emptyList(); record = null; sailed()
         lock = null; tracks = emptyList(); lateNews = null; run?.let { r -> if (r.call.npc >= 0 && !r.taken) { val q = r.call.pose!!.copyOf(); q[0] = r.boat.x; q[1] = r.boat.y; q[2] = r.boat.heading; q[4] = 0f; giving = r.call.npc to q } }
         radio = null; line = null; going = null; mine = null; radioWay?.cancel(true); radioWay = null; freeSiren = false

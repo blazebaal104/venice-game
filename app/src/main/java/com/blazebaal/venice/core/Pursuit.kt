@@ -43,6 +43,8 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     var laser = 0f; private set; var measured = 0f; private set
     var dist = 999f; private set
     var seen = false; private set
+    /** held in the police helicopter's light (jobs/HeliOps): it can't slip away, and it knows */
+    var skyLit = false
     /** 1 sound .. 0 the engine is finished */
     var engine = 1f; private set
     /** seconds of the chase itself */
@@ -140,7 +142,7 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
                 if (z != null && z.reaction == Citizen.Reaction.STOPS_THEN_BOLTS && !bolted && dist < 17f && phaseT > 2f) { bolted = true; ev.add(Ev.Say(z.name, line("flee"))); run(ev); return }
                 if (dist > 220f) lose("Ti sei allontanato e se n'è andata", ev) }
             Phase.BOARD -> board(dt, ev)
-            Phase.CHECK -> { hold(dt); check?.update(dt) }
+            Phase.CHECK -> { hold(dt); if (!overboard) check?.update(dt) }
             Phase.LEAVE -> leave(dt)
             Phase.DONE, Phase.LOST -> leave(dt)
         }
@@ -262,7 +264,7 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         goal = top * 1.05f
         // ---- the heart: close, in sight, noise and light
         val near = 1f - ((dist - 28f) / 75f).coerceIn(0f, 1f)
-        val push = near * (if (seen) 1f else 0.15f) * (if (siren) 1f else 0.35f) * (if (lamp && dist < 75f) 1.18f else 1f) * (1f + 0.07f * gear)
+        val push = near * (if (seen) 1f else 0.15f) * (if (siren) 1f else 0.35f) * (if (lamp && dist < 75f) 1.18f else 1f) * (1f + 0.07f * gear) * (if (skyLit) 1.15f else 1f)
         var d = push / sk.hold + (1f - engine) * near / 45f
         // boxed in: your boat across its bow, or a dead end with you behind
         val stopped = abs(b.surge) < 3.2f && dist < 17f
@@ -271,7 +273,7 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         if (dist > 110f || !seen && dist > 60f) d -= 1f / 80f
         arrest = (arrest + d * dt).coerceIn(0f, max(0.02f, min(1f, clock / sk.least)))
         // ---- getting away
-        far = if (dist > reach) 1f / 15f else if (!seen && dist > 90f) (1f - 0.12f * gear) / 26f else -1f / 7f
+        far = if (dist > reach * (if (skyLit) 1.8f else 1f)) 1f / 15f else if (skyLit) -1f / 7f else if (!seen && dist > 90f) (1f - 0.12f * gear) / 26f else -1f / 7f
         escape = (escape + far * dt).coerceIn(0f, 1f)
         if (escape > 0.45f && !warned) { warned = true; ev.add(Ev.Info("LO STAI PERDENDO", "accorcia la distanza", false)) } else if (escape < 0.1f) warned = false
         if (escape >= 1f) { lose(if (dist > reach) "Troppo lontano: l'hai perso" else "È sparito tra i canali", ev); return }
@@ -419,6 +421,8 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     var docked = false; private set
     /** you are still on their deck: the boats stay side by side until you are back (render/PoliceScene) */
     @Volatile var waiting = false
+    /** the officer is in the canal (core/Swim): nobody talks until they are back */
+    @Volatile var overboard = false
     private var backT = 0f
     private fun leave(dt: Float) {
         if (phase == Phase.LEAVE && auto != null && waiting && backT < 9f) { backT += dt; phaseT = 0f; hold(dt); goal = 0f; return }

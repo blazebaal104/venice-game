@@ -110,7 +110,7 @@ class BodyPose(val rig: BodyRig) {
             evyaw = ((evyaw - 36f * eyaw * dt) / (1f + 12f * dt + 36f * dt * dt)).coerceIn(-3f, 3f); eyaw += evyaw * dt
             // on steps the hips go by the two feet, not by the edge the middle happens to be over
             val on = if (act.ground != null && being == Act.Body.STAND) 0.5f * ((if (swing[0] >= 0f) gz[0] else fz[0]) + (if (swing[1] >= 0f) gz[1] else fz[1])) else floor
-            z += ((if (act.hold >= 0) act.z else on) - z) * (1f - exp(-dt * (if (act.hold >= 0) 16f else 7f)))
+            z += ((if (act.hold >= 0) act.z else if (act.clipLegs > 0.3f && act.ground == null) floor else on) - z) * (1f - exp(-dt * (if (act.clipLegs > 0.3f) 90f else if (act.hold >= 0) 16f else 7f)))
         }
         val ox = x; val oy = y; val oyaw = yaw
         ax = act.x; ay = act.y; ayaw = act.yaw
@@ -743,6 +743,7 @@ class BodyPose(val rig: BodyRig) {
     /** lying: the breastbone over the bed (m) */
     fun chestUp() = (LIE_R + rig.front) * h
     /** a joint's place in the frame */
+    val rigJoints get() = n
     fun joint(j: Int, o: FloatArray) = outOf(pos[j * 3], pos[j * 3 + 1], pos[j * 3 + 2], o)
 
     companion object {

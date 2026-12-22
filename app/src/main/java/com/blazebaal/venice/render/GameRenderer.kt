@@ -279,7 +279,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; fishLine = FishingLine(); errandProps = ErrandProps(); ambArt?.dropContext(); ambArt = null; helmParts.lost(); dash.lost()
         wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
-        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost()
+        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost(); heli.lost()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
         Reports.setGpu(ctx, glGetString(GL_RENDERER) ?: "")
@@ -1622,6 +1622,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var winLit = 0f; private var lampLit = 0f; private var stars = 0f; private var dusk = 0f; private var nightExposure = 1f
     private var dayClock = 0f
 
+    private fun DayFogNow() { com.blazebaal.venice.jobs.DayFog.now = (fogDens / 0.012f).coerceIn(0f, 1f) }
     /** the sirens in the air: yours, and the patrols' that are on their way somewhere, each from where it is */
     private fun policeNoise() {
         val pr = com.blazebaal.venice.jobs.PoliceRun; if (!pr.on) { if (Audio.movers.isNotEmpty()) Audio.movers = emptyList(); Audio.cabin = 0f; return }
@@ -1629,6 +1630,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         fun put(id: Float, kind: Float, x: Float, y: Float, z: Float, h: Float, w: Float) { if (out.size < 4) out.add(floatArrayOf(id, kind, x, y, z, h, w)) }
         if (pr.sirenOn) put(0f, Audio.MOVE_SIREN, boat.x, boat.y, 2f, boat.heading, 1f)
         for (q in pr.sirens()) put(q[0], Audio.MOVE_SIREN, q[1], q[2], 2f, 0f, 1f)
+        com.blazebaal.venice.jobs.HeliOps.heli?.let { h -> out.add(floatArrayOf(90f, Audio.MOVE_HELI, h.x, h.y, h.z, h.yaw, h.load)) }
         Audio.movers = out; Audio.cabin += ((if (Controls.cameraMode == 2 && !police.feet) 1f else 0f) - Audio.cabin) * 0.06f
     }
 
@@ -1637,6 +1639,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // deck strip; the taxi's own lights), the underwater LEDs. Brighter in the dark, nothing by day
     private val headP = FloatArray(4); private val headD = FloatArray(4); private val blGlowP = FloatArray(4); private val blGlowC = FloatArray(3)
     private val subP = FloatArray(4); private val subC = FloatArray(4); private val head2P = FloatArray(4); private val head2D = FloatArray(4); private var beamCut = 0f
+    private val heli by lazy { HeliScene(ctx) }; private val shaft = FloatArray(6); private val shaftA = FloatArray(3); private val shaftB = FloatArray(3)
     private fun boatLights() {
         head2P[3] = 0f; beamCut = 0f; headP[3] = 0f; blGlowP[3] = 0f; subP[3] = 0f
         val dark = DayCycle.night * 0.9f + 0.1f * DayCycle.dusk
@@ -1666,6 +1669,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         // the police launch: its own searchlight on the roof, wherever it is turned (render/PoliceScene)
         if (police.on && police.lit) { police.lightAt(headP, headD); headP[3] = 15f * k; beamCut = 0.88f }
+        if (police.on) { heli.lightAt(head2P, head2D, k); if (head2P[3] > 0f) beamCut = 0.88f }
         if (gr + gg + gb > 0f) {
             blGlowP[0] = boat.x; blGlowP[1] = boat.y; blGlowP[2] = boat.z + 0.9f; blGlowP[3] = k
             blGlowC[0] = gr; blGlowC[1] = gg; blGlowC[2] = gb
@@ -3530,7 +3534,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // look around: drag left/right to swing round the boat (profile, bow on); hold it there as long as you like,
         // let go and after ~5 s it eases back behind the boat
         if (Controls.camYawDelta != 0f || Controls.camPitchDelta != 0f || Controls.camHeld) camTouchT = time
-        camYawOff += Controls.camYawDelta * Settings.cameraSensitivity; Controls.camYawDelta = 0f
+        if (police.on && police.swimming) { police.lookBy(Controls.camYawDelta * Settings.cameraSensitivity); camYawOff = 0f } else camYawOff += Controls.camYawDelta * Settings.cameraSensitivity
+        Controls.camYawDelta = 0f
         camYawOff = LiveBoats.wrap(camYawOff)
         // from the helm too the view goes all the way round, like outside: the head turns with it up to its limit and,
         // past straight behind, swings over to look over the other shoulder (the same wrap as the outside camera)
@@ -3538,8 +3543,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         wheelAng += (st * 1.7f - wheelAng) * (1f - exp(-dt * 7f))
         Bench.sec(20)
         policeSafe("update") { if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
-        else police.release()
-        if (police.on) police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp) }
+        else { police.release(); heli.release() }
+        police.solid = { x, y -> world.solid(x, y) > 0.35f }; for (w in police.wet) { fx.burst(w[0], w[1], w[2]); Audio.event(Audio.EV_SPLASH, 0.35f + w[2] * 1.4f) }; police.wet.clear()
+        if (police.on) { police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp); DayFogNow(); heli.update(if (paused) 0f else dt, com.blazebaal.venice.jobs.PoliceRun.chasing, camX, camY, camZ) } }
         val drv = if (driverBroken || Settings.character.isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
         if (drv != null) {
             drv.want(jobLook())
@@ -3966,7 +3972,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             police.screen(vp, width / max(1f, height.toFloat()), litCam(), sunDir, litSun(k), litSky(k), if (scene?.isHdr == false) lowK() else 1f, DayCycle.night); resetState()
             police.draw(vp, sunDir, litSun(k), litSky(k), litCam(), seenFn)
             resetState(); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
-            tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); police.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
+            tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); police.glass(p); heli.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
         }
         glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
         if (!driverBroken && remotes.isNotEmpty()) {
@@ -3985,7 +3991,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(5)
         if (Bench.on("fx")) { drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
         drawNavLights(vp)
-        if (police.on) policeSafe("beam") { police.beam(vp, camX, camY, camZ, DayCycle.night, (fogDens / 0.012f).coerceIn(0f, 1f)) }
+        if (police.on) policeSafe("beam") {
+            if (heli.on) { heli.rotors(vp, skyAmb, litSun(1f), DayCycle.night, fogCol, fogDens); resetState() }
+            val sh = heli.shaft(shaftA, shaftB); if (sh) for (i in 0..2) { shaft[i] = shaftA[i]; shaft[i + 3] = shaftB[i] }
+            police.beam(vp, camX, camY, camZ, DayCycle.night, (fogDens / 0.012f).coerceIn(0f, 1f), if (sh) shaft else null) }
         drawTaxiBeacon(vp); drawJobBeacon(vp)
         if (Dealer.phase == Dealer.Phase.OUTSIDE && !bigBoat && hypot(boat.x - Dealer.zoneX, boat.y - Dealer.zoneY) < 900f)
             beacon.draw(vp, camX, camY, camZ, Dealer.markerX, Dealer.markerY, time, dealerTeal, 0.75f)
@@ -4313,6 +4322,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (remotes.isNotEmpty()) drawRemotes()
         if (police.on) policeSafe("others") {
             police.others(generic, reflection, camX, camY, boat.time, boat.waveAmp, seenFn)
+            heli.draw(generic, reflection, Settings.simple)
             if (!reflection) police.kit(generic, if (exploded || driverBroken) null else driver, Controls.cameraMode == 2, seenFn)
             if (!reflection) moored?.playerModel?.let { pm -> police.rope { lx, sd, x, y, z, t -> drawLine(pm, lx, sd, x, y, z, t) } }
         }
@@ -5038,7 +5048,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // taxis of ours, ours and the other players': yellow roof light, and from the second fit-out stage warm lamps inside
         for ((_, q) in remotes) if (q[9] < -0.5f && hypot(q[0] - camX, q[1] - camY) < drawDist) taxiLights(q[0], q[1], q[3], (-q[9] - 1f).roundToInt(), k)
         // ours
-        if (!exploded) { if (taxiMode) taxiLights(boat.x, boat.y, boat.heading, TaxiRig.stageOf(), k) else if (police.on) policeSafe("lights") { police.lights(nav, k) } else if (k > 0f && ambArt == null) nav.ownBoat(boatModel(), k) }
+        if (!exploded) { if (taxiMode) taxiLights(boat.x, boat.y, boat.heading, TaxiRig.stageOf(), k) else if (police.on) policeSafe("lights") { police.lights(nav, k); heli.lights(nav, k, camX, camY, camZ) } else if (k > 0f && ambArt == null) nav.ownBoat(boatModel(), k) }
         // the ambulance's blue lamps: their glow by day too, stronger in the dark
         ambArt?.let { a -> val g = a.lit(boat.time); val pm = moored?.playerModel; if (g >= 0 && pm != null && pm[15] != 0f) { val q = AmbulanceArt.LAMPS[g]; val e = 0.55f + 0.45f * DayCycle.night; for (i in 0..2) { val x = q[i * 3]; val y = q[i * 3 + 1]; val z = q[i * 3 + 2]; nav.light(pm[0] * x + pm[4] * y + pm[8] * z + pm[12], pm[1] * x + pm[5] * y + pm[9] * z + pm[13], pm[2] * x + pm[6] * y + pm[10] * z + pm[14], 0.10f * e, 0.32f * e, 1.0f * e, 0.24f) } } }
         if (nav.n == 0) return

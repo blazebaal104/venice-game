@@ -24,3 +24,8 @@ Every recorded or bought movement in the game: where it comes from and what its 
 | Waving Gesture | police: hello and goodbye | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
 | Sitting Idle, Sitting (impatient) | police: who is stopped sitting down | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
 | Treading Water | police missions: people in the water | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Falling Into Pool | police: over the side | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police/mocap.bin` (`tools/actor/mocap_police.py`); never the FBX |
+| Treading Water | police: the officer afloat | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police/mocap.bin` (`tools/actor/mocap_police.py`); never the FBX |
+| Swimming | police: the officer swims | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police/mocap.bin` (`tools/actor/mocap_police.py`); never the FBX |
+| Swimming To Edge | police: taking hold of the stern platform | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police/mocap.bin` (`tools/actor/mocap_police.py`); never the FBX |
+| Braced Hang To Crouch | police: hauling out on to it | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police/mocap.bin` (`tools/actor/mocap_police.py`); never the FBX |
