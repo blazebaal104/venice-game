@@ -86,7 +86,9 @@ object Helms {
 
     /** the helm of a job's boat, by its catalogue model; null: its wheelhouse is closed (or too low to sit in), nobody is
      *  drawn inside. The job boats built for the player come with theirs */
-    fun service(model: String): Helm? = null
+    fun service(model: String): Helm? = if (model == "idroambulanza") AMBULANCE else null
+    /** the ambulance's open cockpit under its hood (the police cabin and the barge's wheelhouse have dark glass: nobody is seen) */
+    private val AMBULANCE by lazy { Helm(v(0.95f, -0.12f, 0.66f), v(1.44f, -0.12f, 1.10f, 0.17f), HULL_UP, HULL_TOWARD, v(1.42f, 0.30f), null, null, Start(Kind.KEY, v(1.40f, -0.42f, 1.02f), AFT), null) }
 
     /** a bought boat's helm, in boat metres ([centre]: the hull's middle, HullModel.centre; [ex], [ez]: its engine's
      *  place on the transom and [k] its scale, for the tiller boats) */
