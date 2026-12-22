@@ -996,6 +996,36 @@ private fun Suite.define() {
         check(la + lb < 40) { "the suspect drove over land for ${la + lb} steps" }
         "arrest ok, escape ok, land steps ${la + lb}"
     }
+    test("traghetto: real crossings exist, rhythm rows faster than mashing, a crossing boards, rows over and pays") {
+        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world)
+        val names = listOf("Ca' D'oro" to "Rialto Mercato", "San Tomà A" to "Sant'Angelo", "Santa Maria del Giglio" to "Salute", "San Samuele" to "Ca' Rezzonico", "San Marco Vallaresso B" to "Salute")
+        val pairs = names.mapNotNull { (a, b) -> val pa = pts.firstOrNull { it.name == a }; val pb = pts.firstOrNull { it.name == b }; if (pa != null && pb != null) pa to pb else null }
+        check(pairs.size == names.size) { "missing crossings: ${pairs.size}/${names.size}" }
+        for ((a, b) in pairs) check(kotlin.math.hypot(a.cx - b.cx, a.cy - b.cy) in 30f..450f) { "${a.name}-${b.name} is not a crossing (${kotlin.math.hypot(a.cx - b.cx, a.cy - b.cy)} m)" }
+        // rhythm against mashing
+        fun speedWith(gap: Float): Float {
+            val t = com.blazebaal.venice.core.Traghetto(world, pairs, 1L); val ev = ArrayList<com.blazebaal.venice.core.Traghetto.Ev>()
+            var acc = 0f; var sum = 0f
+            for (i in 0 until 400) { acc += 0.05f; if (acc >= gap) { acc = 0f; t.stroke(ev) }; t.update(0.05f, 0f, 0f, 0f, 0f); if (i > 200) sum += t.rowSpeed }
+            return sum / 199f
+        }
+        val good = speedWith(1.25f); val mash = speedWith(0.3f); val lazy = speedWith(3f)
+        check(good > mash && good > lazy * 1.5f && good > 1.2f) { "rhythm $good, mashing $mash, lazy $lazy" }
+        // a crossing
+        val t = com.blazebaal.venice.core.Traghetto(world, pairs, 2L)
+        val a = t.a!!; val b = t.b!!
+        fun at(p: CallPoint) = if (kotlin.math.hypot(p.nx, p.ny) > 0.5f) kotlin.math.atan2(p.nx, -p.ny) else 0f
+        t.update(0.05f, a.cx, a.cy, at(a), 0.3f); check(t.canMoor && t.moor(a.cx, a.cy, at(a))) { "cannot land at ${a.name}: ${t.hint}" }
+        var n = 0; while (t.phase != com.blazebaal.venice.core.Traghetto.Phase.CROSS && n < 3000) { t.update(0.05f, a.cx, a.cy, 0f, 0f); n++ }
+        check(t.aboard == t.want && t.want in 5..15) { "boarded ${t.aboard}/${t.want}" }
+        repeat(600) { t.update(0.05f, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2, 0f, 1.5f) }
+        t.update(0.05f, b.cx, b.cy, at(b), 0.3f); check(t.canMoor && t.moor(b.cx, b.cy, at(b))) { "cannot land at ${b.name}: ${t.hint}" }
+        var paid = 0f; n = 0
+        while (t.phase != com.blazebaal.venice.core.Traghetto.Phase.RESULT && n < 3000) { for (e in t.update(0.05f, b.cx, b.cy, 0f, 0f)) if (e is com.blazebaal.venice.core.Traghetto.Ev.Paid) paid = e.eur; n++ }
+        check(paid > 20f && t.aboard == 0) { "paid $paid, still aboard ${t.aboard}" }
+        "rhythm ${"%.2f".format(good)} m/s vs mash ${"%.2f".format(mash)}; ${a.name}->${b.name} € ${paid.toInt()}"
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }

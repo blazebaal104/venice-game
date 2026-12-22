@@ -22,6 +22,7 @@ class HudView(ctx: Context) : View(ctx) {
     private val fishHud = FishingHud(ink)
     private val errandHud = ErrandHud(ink)
     private val policeHud = PoliceHud(ink)
+    private val traghettoHud = TraghettoHud(ink)
     private val base = ink.baseDp
     private val s get() = base * Settings.hudScale
     private lateinit var c: Canvas
@@ -325,6 +326,7 @@ class HudView(ctx: Context) : View(ctx) {
                 when {
                     fishHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     errandHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    traghettoHud.down(x, y) -> { haptic() }
                     RectF(lr.left - 10 * s, lr.top - 20 * s, lr.right + 8 * s, lr.bottom + 30 * s).contains(x, y) -> {
                         val now = System.currentTimeMillis()
                         if (now - lastLeverTap < 300) { Controls.lever = 0f; haptic() } else { leverId = id; setLever(y) }   // double tap: neutral
@@ -482,6 +484,7 @@ class HudView(ctx: Context) : View(ctx) {
         fishHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         errandHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         policeHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
+        traghettoHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         drawFuel()
         drawRightColumn()
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
