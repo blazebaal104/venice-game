@@ -41,10 +41,11 @@ class PoliceScene(private val ctx: Context) {
         if (!asked && hull == null && officer == null) return
         gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); if (atlas != 0) glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0; asked = false
         hull?.release(); hull = null; hullFor = ""; outboard?.release(); outboard = null; outboardAsked = false
+        kits.forEach { it.drop(true) }; helmsman?.kit = null; helmsman = null
         fitLook.release(); crew?.release(); crew = null; prisoner?.release(); prisoner = null; prisonerLook = ""; suspect?.shutdown(); suspect = null; mate?.release(); mate = null; officer?.release(); officer = null; feet = false; beamP = null; beamM?.release(); beamM = null
     }
     /** the GL context is gone, and everything in it */
-    fun lost() { fitLook.lost(); crew?.dropContext(); crew = null; prisoner?.dropContext(); prisoner = null; gen++; made.clear(); parts.clear(); atlas = 0; asked = false; hull = null; hullFor = ""; outboard = null; outboardAsked = false; suspect?.dropContext(); suspect = null; mate?.dropContext(); mate = null; officer?.dropContext(); officer = null; beamP = null; beamM = null }
+    fun lost() { kits.forEach { it.drop(false) }; helmsman = null; fitLook.lost(); crew?.dropContext(); crew = null; prisoner?.dropContext(); prisoner = null; gen++; made.clear(); parts.clear(); atlas = 0; asked = false; hull = null; hullFor = ""; outboard = null; outboardAsked = false; suspect?.dropContext(); suspect = null; mate?.dropContext(); mate = null; officer?.dropContext(); officer = null; beamP = null; beamM = null }
 
     // ---------------------------------------------------------------- the frame
     private val BAR = floatArrayOf(0.92f, 0f, 1.942f); private val LAMP = floatArrayOf(1.36f, 0f, 1.907f); private val RBAR = floatArrayOf(-0.46f, 0.50f, 2.347f)
@@ -294,6 +295,49 @@ class PoliceScene(private val ctx: Context) {
             val q = prisoner ?: Actor(ctx).also { prisoner = it }; q.want(prisonerLook); val a = prisonerAct
             PoliceCrew.prisoner(a, time); q.update(me, a, dt)
         }
+    }
+    // ---------------------------------------------------------------- the uniform's cap, vest and radio (core/PoliceKit)
+    /** one officer's: fitted to the character on the worker, again whenever that one changes */
+    private inner class Worn {
+        private var of: ChrData? = null; private var kit: PoliceKit.Kit? = null; private var cap: Mesh? = null; private var radio: Mesh? = null
+        fun drop(gl: Boolean) { if (gl) { cap?.release(); radio?.release() }; cap = null; radio = null; kit = null; of = null }
+        /** the shader's numbers for [c], null until they are there */
+        fun fit(c: ChrData?, build: Float): FloatArray? {
+            if (c == null) return null
+            if (c !== of) {
+                drop(true); of = c; val g = gen
+                worker.execute {
+                    try {
+                        val rig = BodyRig(Array(c.joints.size) { c.joints[it].name }, IntArray(c.joints.size) { c.joints[it].parent }, FloatArray(c.joints.size * 3) { c.joints[it / 3].rest[12 + it % 3] })
+                        val f = PoliceKit.Fit(rig); for (p in c.parts) f.add(p.kind, p.verts, p.nVerts)
+                        val k = f.build(build)
+                        if (k != null) { MeshIndex.prepare(k.cap); MeshIndex.prepare(k.radio); made.add { if (g == gen && of === c) { cap = Mesh(k.cap); radio = Mesh(k.radio); kit = k } } }
+                    } catch (e: Throwable) { android.util.Log.e("Venice", "police cap", e) }
+                }
+            }
+            return kit?.shader
+        }
+        inline fun draw(p: Program, at: (Int) -> Boolean) {
+            val k = kit ?: return
+            if (at(k.head)) { p.mat4("uModel", kitM); cap?.draw() }
+            if (at(k.chest)) { p.mat4("uModel", kitM); radio?.draw() }
+        }
+    }
+    private val kitM = FloatArray(16); private val kits = Array(3) { Worn() }; private var helmsman: Driver? = null
+    /** caps and radios with the generic program [p]: the colleague's, the officer's on their feet, and those of the player at the
+     *  helm ([d], null: not drawn; [inside]: the camera is in their head). Before those people are drawn: it dresses them too */
+    fun kit(p: Program, d: Driver?, inside: Boolean, visible: (Float, Float, Float) -> Boolean) {
+        if (!have || broken) return
+        val a = crew; val o = officer
+        a?.kit = kits[0].fit(a?.chr, a?.wears?.build ?: 0f); o?.kit = kits[1].fit(o?.chr, o?.wears?.build ?: 0f)
+        if (helmsman !== d) { helmsman?.kit = null; helmsman = d }
+        d?.kit = kits[2].fit(d?.chr, d?.look?.build ?: 0f)
+        if (!visible(me[12], me[13], 6f)) return
+        glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
+        if (a != null) kits[0].draw(p) { a.jointMatrix(it, kitM) }
+        if (o != null && feet) kits[1].draw(p) { o.jointMatrix(it, kitM) }
+        if (d != null && !feet && !inside) kits[2].draw(p) { d.jointMatrix(it, kitM) }
+        p.mat4("uModel", me)
     }
     private var helmFor: HullModel? = null; private var helmIs: Helms.Helm? = null
     private fun helmOf(m: BoatModels.Model, h: HullModel): Helms.Helm? {
