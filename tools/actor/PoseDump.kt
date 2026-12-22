@@ -121,12 +121,14 @@ fun main(args: Array<String>) {
             for (q in 0 until s.idx.size / 3) { for (k in 0..2) for (r in 0..2) { p[k * 3 + r] = pv[s.idx[q * 3 + k] * 6 + r]; nn[k * 3 + r] = pv[s.idx[q * 3 + k] * 6 + 3 + r] }; ras.tri(p, colour(s.kind), nn) }
         }
         fun quad(a0: FloatArray, a1: FloatArray, a2: FloatArray, a3: FloatArray, col: Int) { for (w in arrayOf(arrayOf(a0, a1, a2), arrayOf(a0, a2, a3))) { for (k in 0..2) for (r in 0..2) p[k * 3 + r] = w[k][r]; ras.tri(p, col, null) } }
-        for (pr in props) if (pr.r > 0f) {
+        for (whole in props) if (whole.r > 0f) for (cut in 0..15) {
+            // in short pieces, so that one behind the camera doesn't take the bar with it
+            val pr = Prop(FloatArray(3) { whole.a[it] + (whole.b[it] - whole.a[it]) * cut / 16f }, FloatArray(3) { whole.a[it] + (whole.b[it] - whole.a[it]) * (cut + 1) / 16f }, whole.r)
             val d = FloatArray(3) { pr.b[it] - pr.a[it] }; val l = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); for (k in 0..2) d[k] /= l; val fr = FloatArray(9); BodyMath.frame(d[0], d[1], d[2], 0.3f, 0.2f, 0.9f, fr, 0)
             fun ring(o: FloatArray, w: Int): FloatArray { val an = w * PI.toFloat() / 8f; return FloatArray(3) { o[it] + pr.r * (fr[3 + it] * cos(an) + fr[6 + it] * sin(an)) } }
             for (w in 0..15) { quad(ring(pr.a, w), ring(pr.b, w), ring(pr.b, w + 1), ring(pr.a, w + 1), 0xC07030); quad(pr.a, ring(pr.a, w), ring(pr.a, w + 1), pr.a, 0x905020); quad(pr.b, ring(pr.b, w), ring(pr.b, w + 1), pr.b, 0x905020) }
-        } else for (ax in 0..2) for (sg in intArrayOf(-1, 1)) { fun c(u: Int, w: Int) = FloatArray(3).also { it[ax] = pr.a[ax] + sg * pr.b[ax]; val b = (ax + 1) % 3; val e = (ax + 2) % 3; it[b] = pr.a[b] + u * pr.b[b]; it[e] = pr.a[e] + w * pr.b[e] }
-            quad(c(-1, -1), c(1, -1), c(1, 1), c(-1, 1), 0xB89060) }
+        } else for (ax in 0..2) { val pr = whole; for (sg in intArrayOf(-1, 1)) { fun c(u: Int, w: Int) = FloatArray(3).also { it[ax] = pr.a[ax] + sg * pr.b[ax]; val b = (ax + 1) % 3; val e = (ax + 2) % 3; it[b] = pr.a[b] + u * pr.b[b]; it[e] = pr.a[e] + w * pr.b[e] }
+            quad(c(-1, -1), c(1, -1), c(1, 1), c(-1, 1), 0xB89060) } }
         // the floor, squares of 25 cm
         for (gx in -6..6) for (gy in -6..6) { val x = floor(body.x / 0.5f) * 0.5f + gx * 0.25f; val y = gy * 0.25f; quad(floatArrayOf(x, y, 0f), floatArrayOf(x + 0.25f, y, 0f), floatArrayOf(x + 0.25f, y + 0.25f, 0f), floatArrayOf(x, y + 0.25f, 0f), if ((gx + gy) and 1 == 0) 0x8A9A8A else 0x9AAA9A) }
         shots.add(ras.shot()); i += 2

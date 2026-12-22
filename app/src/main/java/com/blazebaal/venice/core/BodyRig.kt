@@ -155,7 +155,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
                 if (t > -0.03f && t < 0.015f && abs(a) < 0.03f && q > 0f) deep[30 + s].add(q)
             }
         }
-        for (i in 0 until 30) if (deep[i].size >= 3) { deep[i].sort(); flesh[i] = deep[i][(deep[i].size * (if (i % 15 < 3) 0.6f else 0.8f)).toInt().coerceAtMost(deep[i].size - 1)].coerceIn(0.005f, 0.014f) }
+        for (i in 0 until 30) if (deep[i].size >= 3) { deep[i].sort(); flesh[i] = deep[i][(deep[i].size * (if (i % 15 < 3) 0.35f else 0.8f)).toInt().coerceAtMost(deep[i].size - 1)].coerceIn(0.005f, 0.014f) }
         for (i in 0 until 10) if (tip[i] > 0.008f) tipLen[i] = tip[i].coerceIn(0.012f, 0.036f)
         for (s in 0..1) { if (deep[30 + s].size >= 3) { deep[30 + s].sort(); palm[s] = deep[30 + s][(deep[30 + s].size * 0.7f).toInt()].coerceIn(0.009f, 0.028f) }; bones(s) }
         cache.clear()
@@ -300,7 +300,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
                 var moved = false
                 for (i in 0..4) for (g in 0..1) {
                     val old = t[i]; t[i] = old + (if (g == 0) st else -st)
-                    val lim = when { i < 3 -> t[i] in -1.0f..1.0f; i == 3 -> t[i] in -0.2f..0.95f; else -> t[i] in -0.25f..1.2f }
+                    val lim = when { i < 3 -> t[i] in -1.0f..1.0f; i == 3 -> t[i] in -0.2f..0.95f; else -> t[i] in -0.2f..0.8f }
                     val c1 = if (lim) thumbCost(s, kind, r, sh) else Float.MAX_VALUE
                     if (c1 < c) { c = c1; moved = true } else t[i] = old
                 }
@@ -313,7 +313,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
     private fun thumbCost(s: Int, kind: Grip.Kind, r: Float, sh: Shape): Float {
         fingerPoints(s, 0, sh, fp)
         val t = sh.thumb; val h = sh.hold; val hf = handFrame[s]; val al = along[s]; val k0 = s * 15
-        var c = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]) * 0.12f + (t[3] - 0.2f).pow(2) * 0.05f + (t[4] - 0.3f).pow(2) * 0.05f
+        var c = (t[0] * t[0] + t[1] * t[1] + t[2] * t[2]) * 0.12f + (t[3] - 0.15f).pow(2) * 0.12f + (t[4] - 0.25f).pow(2) * 0.12f
         // clear of the index finger
         if (kind != Grip.Kind.PINCH) for (k in 1..2) for (m in 0..2) {
             val g = BodyMath.segSeg(fp, k * 3, k * 3 + 3, ip[m * 3], ip[m * 3 + 1], ip[m * 3 + 2], ip[m * 3 + 3], ip[m * 3 + 4], ip[m * 3 + 5]) - (flesh[k0 + k] + flesh[k0 + 3 + m]) * 0.92f
@@ -326,7 +326,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
                 c += touch(barGap(fp, 3, s, h) - r - flesh[k0 + 1], 300f) + touch(barGap(fp, 6, s, h) - r - flesh[k0 + 2], 3e4f) + touch(barGap(fp, 0, s, h) - r - flesh[k0] * 0.8f, 0f)
                 // over the far side of the bar, beside the index
                 val ixa = (ip[0] - h[0]) * hf[0] + (ip[1] - h[1]) * hf[1] + (ip[2] - h[2]) * hf[2]
-                c += (across - ixa - 0.012f).pow(2) * 250f + (deep - r * 0.8f - 0.004f).pow(2) * 400f + (if (fwd < 0f) fwd * fwd * 300f else 0f)
+                c += (across - ixa - 0.008f).pow(2) * 250f + (deep - r - 0.006f).pow(2) * 300f + (fwd - r * 0.4f - 0.004f).let { if (it < 0f) it * it * 900f else 0f }
             }
             Grip.Kind.PINCH -> {
                 // the pad against the thing from the other side
