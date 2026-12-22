@@ -193,6 +193,8 @@ object GameState {
     @Volatile var errandCan = false
     @Volatile var errandHint = ""
     @Volatile var errandMoor = false
+    /** the police chase's phase (core.Chase.Phase ordinal, -1 off) */
+    @Volatile var policePhase = -1
     @Volatile var taxiOn = false
     /** 0 off, 1 going to the call, 2 mooring in, 3 boarding, 4 riding, 5 mooring out, 6 getting off, 7 paid */
     @Volatile var taxiPhase = 0

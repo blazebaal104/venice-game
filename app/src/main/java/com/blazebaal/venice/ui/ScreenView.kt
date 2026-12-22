@@ -553,10 +553,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.stroke.color = Color.argb(150, 255, 255, 255); ink.stroke.strokeWidth = 1.5f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
         val tx = r.left + 14 * dp; val tw = r.width() - 28 * dp
         fitLabel(d.title, tx, r.top + 30 * dp, tw * 0.75f, 18f, Color.WHITE, Theme.black)
-        val f = JB.fishing; val er = com.blazebaal.venice.jobs.ErrandRun.stats(d.id)
+        val f = JB.fishing; val er = if (d.id == "polizia") com.blazebaal.venice.jobs.PoliceRun.stats() else com.blazebaal.venice.jobs.ErrandRun.stats(d.id)
         val sub = when {
             d.id == "pesca" && f.landed > 0 -> "${f.landed} pesci · ${f.count.size} specie · € ${f.earned.roundToInt()}"
-            er != null && er.first > 0 -> "${er.first} consegne · € ${er.second.roundToInt()}"
+            er != null && er.first > 0 -> "${er.first} ${if (d.id == "polizia") "arresti" else "consegne"} · € ${er.second.roundToInt()}"
             else -> d.blurb
         }
         fitLabel(sub, tx, r.top + 48 * dp, tw * 0.75f, 10.5f, Color.argb(220, 255, 245, 235), Theme.condensedBold)

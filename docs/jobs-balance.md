@@ -76,3 +76,27 @@ Examples of what one fish is worth:
 | Level | 0 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
 | Speed | 55 | 62 | 69 | 76 | 83 | 90 |
+
+## Polizia locale
+
+**How a chase works:**
+- A call places the suspect 150–300 m away, on open water.
+- The suspect follows real canal routes (RoutePlanner, run on a worker thread) to escape points 0.8–1.5 km away.
+
+**The suspect's speed:**
+- Top speed is 10–14 m/s; it rises with the number of arrests you have made (it reaches the maximum after 12).
+- It slows in bends, speeds up 18 % when you are within 40 m, and halves for a moment after a knock.
+
+**The arrest:**
+- To fill the arrest bar, stay within 11 m (+1.5 m per Equipaggiamento level) and within 3.5 m/s of the suspect's speed.
+- The bar fills at 0.28/s (+0.05/s per level) and drains at 0.12/s when you are not alongside.
+
+**Escape:** the suspect gets away if you stay more than 450 m behind (+60 m per level) for 8 s, or after 240 s.
+
+**Pay:** €220 + €900 × the share of the time limit you had left.
+
+**Top speed (km/h) by Motore level:**
+
+| Level | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Speed | 60 | 67 | 74 | 81 | 88 | 95 |

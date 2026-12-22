@@ -3062,6 +3062,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     boat.z = 0f; boat.pitch = 0f; boat.roll = 0f; boat.airborne = false
                 }
             } catch (e: Throwable) { android.util.Log.e("Venice", "errand", e); com.blazebaal.venice.jobs.JobBook.active = null }
+            // the police chase (jobs/PoliceRun): the suspect's run, the arrest bar, the top speed
+            try {
+                val cap = com.blazebaal.venice.jobs.PoliceRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, boat.impact, world, ctx.assets, ctx)
+                if (!cap.isNaN() && abs(boat.surge) > cap) boat.surge = cap * sign(boat.surge)
+            } catch (e: Throwable) { android.util.Log.e("Venice", "police", e); com.blazebaal.venice.jobs.PoliceRun.stop() }
             // the fisherman's shift (jobs/FishingRun): its clock, its events, its top speed
             try {
                 val cap = com.blazebaal.venice.jobs.FishingRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, ctx.assets, world.map.lat0, world.map.lon0, taxiMode || GameState.taxiOn, ctx)
@@ -3103,6 +3108,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     GameState.emergency = out
                 }
             }
+            // the police job's suspect, drawn as one more boat of the traffic
+            com.blazebaal.venice.jobs.PoliceRun.suspectPose(moored?.catalog?.variants)?.let { npcPoses.add(it); npcIds.add(990001); npcSizes.add(floatArrayOf(3f, 1f)) }
             moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = nb.boxes()
         }
@@ -3809,6 +3816,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         drawWorkshopDoors()
         if (!reflection || !Settings.simple) drawDealerHall(vp, reflection)
         if (!reflection) Bench.cat(10)
+        if (!reflection && !exploded && com.blazebaal.venice.jobs.PoliceRun.on) try { errandProps.siren(generic, bm, boat.time) } catch (e: Throwable) { }
         if (!reflection && !exploded && com.blazebaal.venice.jobs.ErrandRun.on) try { com.blazebaal.venice.jobs.ErrandRun.run?.let { errandProps.draw(generic, bm, it, boat.time) } } catch (e: Throwable) { android.util.Log.e("Venice", "errand props", e) }
         if (!reflection && !exploded && com.blazebaal.venice.jobs.FishingRun.on) try { fishLine.draw(generic, bm, com.blazebaal.venice.jobs.JobBook.fishing, boat.time, camX, camY) } catch (e: Throwable) { android.util.Log.e("Venice", "fishing line", e) }
         if (!exploded && taxiMode) drawTaxiMine(reflection)
