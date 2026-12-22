@@ -71,7 +71,10 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         fit(t, r.centerX(), r.centerY() + size * 0.36f * s, r.width() - 16 * s, size, if (on) Color.rgb(6, 22, 32) else Theme.TEXT, Theme.black, Paint.Align.CENTER, 0.05f)
         c.restoreToCount(sv)
     }
-    private fun mix(a: Int, b: Int, k0: Float): Int { val k = k0.coerceIn(0f, 1f); fun m(x: Int, y: Int) = (x + (y - x) * k).toInt(); return Color.argb(m(Color.alpha(a), Color.alpha(b)), m(Color.red(a), Color.red(b)), m(Color.green(a), Color.green(b)), m(Color.blue(a), Color.blue(b))) }
+    private fun mix(a: Int, b: Int, k0: Float): Int {
+        val k = k0.coerceIn(0f, 1f); val i = 1f - k
+        return Color.argb((Color.alpha(a) * i + Color.alpha(b) * k).toInt(), (Color.red(a) * i + Color.red(b) * k).toInt(), (Color.green(a) * i + Color.green(b) * k).toInt(), (Color.blue(a) * i + Color.blue(b) * k).toInt())
+    }
     /** a triangle pointing [a] deg clockwise from up */
     private fun arrow(x: Float, y: Float, r: Float, a: Float, col: Int) {
         val c = ink.c; val sv = c.save(); c.rotate(a, x, y); ink.path.reset(); ink.path.moveTo(x, y - r); ink.path.lineTo(x + r * 0.9f, y + r * 0.6f); ink.path.lineTo(x - r * 0.9f, y + r * 0.6f); ink.path.close()
@@ -242,6 +245,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         }
         return true
     }
+    private fun apart(x: Float, y: Float) = sqrt(x * x + y * y)
     private fun steer(x: Float) { val r = box?.rod ?: return; FishingRun.rod(FishBoxes.rod(x - rodX, (r[2] - r[0]) / 2)) }
     fun move(id: Int, x: Float, y: Float) {
         val b = box ?: return
@@ -249,10 +253,10 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         if (id == rodId) steer(x)
         if (id == swipeId && swipeY - y > 34 * s) { swipeId = -1; FishingRun.strike() }
         if (id == spinA || id == spinB) {
-            val d0 = hypot(ax - bx, ay - by)
+            val d0 = apart(ax - bx, ay - by)
             if (spinA >= 0 && spinB < 0) { FishingRun.cardYaw += (x - ax) / (90 * s); FishingRun.cardPitch = (FishingRun.cardPitch + (y - ay) / (110 * s)).coerceIn(-1.2f, 1.2f); if (abs(x - ax) > 1f) turned = true }
             if (id == spinA) { ax = x; ay = y } else { bx = x; by = y }
-            if (spinA >= 0 && spinB >= 0 && d0 > 8 * s) { turned = true; FishingRun.cardZoom = (FishingRun.cardZoom * hypot(ax - bx, ay - by) / d0).coerceIn(0.8f, 3.5f) }
+            if (spinA >= 0 && spinB >= 0 && d0 > 8 * s) { turned = true; FishingRun.cardZoom = (FishingRun.cardZoom * apart(ax - bx, ay - by) / d0).coerceIn(0.8f, 3.5f) }
         }
     }
     /** a finger up ([id] -2: all of them) */
