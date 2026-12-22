@@ -293,12 +293,12 @@ object SelfTest {
                         if (t > 6f && frames > 12 && n < 3 && t - at0 > 1.2f) { at0 = t; n++; shot("elicottero-$name-$n") }; n == 3 && t - at0 > 1.2f }
                 l += Step("elicottero-fine", 10f, { HO.stop() }) { frames > 3 }
                 // armed people: the fight from the helm, the engine going up, the surrender, day and night
-                val AR = com.blazebaal.venice.jobs.ArmedRun; val AS = com.blazebaal.venice.core.Armed.Step
+                val AR = com.blazebaal.venice.jobs.ArmedRun
                 for ((name, how, hour) in listOf(Triple("giorno", "spari", 11f), Triple("notte", "spari", 23.2f))) l += Step("armati-$name", 150f, { n = 0; at0 = 0f; PR.test = "ferma"; GameState.hourOverride = hour; Controls.lightsOn = hour > 20f; Controls.cameraMode = 2; val w = water(-483f, 735f); go(w[0], w[1], 5.76f) }) {
                     val a = AR.a; if (t > 7f && a == null && n == 0) { n = 1; at0 = t; PR.test = how } else if (a != null && n in 1..14 && t - at0 > 0.8f) { at0 = t; n++; if (!a.gun.wanted && AR.canDraw) AR.tapDraw = true; if (a.gun.wanted) { val m = a.spot(a.motorAt); AR.tapFire = 1; a.gun.yaw = 0f; Controls.camYawDelta = 0f }; shot("armati-$name-$n") }
                     n > 14 && t - at0 > 1.2f }
                 l += Step("armati-motore", 120f, { n = 0; at0 = 0f; PR.test = "motore" }) { if (AR.cut >= 0f && n < 9 && t - at0 > 0.35f) { at0 = t; n++; shot("armati-motore-$n") }; n >= 9 || n > 0 && AR.cut < 0f || t > 100f }
-                l += Step("armati-resa", 160f, { n = 0; at0 = 0f; PR.test = "resa" }) { val a = AR.a; if (a != null && a.step >= AS.SURRENDER && n < 16 && t - at0 > 0.7f) { at0 = t; n++; if (n == 1) { val b = a.p.boat; val w = water(b.x - sin(b.heading) * 9f, b.y + cos(b.heading) * 9f); go(w[0], w[1], atan2(b.y - w[1], b.x - w[0])) }; shot("armati-resa-$n") }; n >= 16 && t - at0 > 1.2f }
+                l += Step("armati-resa", 160f, { n = 0; at0 = 0f; PR.test = "resa" }) { val a = AR.a; if (a != null && a.step >= com.blazebaal.venice.core.Armed.Step.SURRENDER && n < 16 && t - at0 > 0.7f) { at0 = t; n++; if (n == 1) { val b = a.p.boat; val w = water(b.x - sin(b.heading) * 9f, b.y + cos(b.heading) * 9f); go(w[0], w[1], atan2(b.y - w[1], b.x - w[0])) }; shot("armati-resa-$n") }; n >= 16 && t - at0 > 1.2f }
                 l += Step("armati-fine", 10f, { PR.test = "ferma" }) { frames > 4 }
                 l += Step("faro-fine", 10f, { GameState.hourOverride = 15f; com.blazebaal.venice.live.Weather.override = 0; Controls.lightsOn = false; Controls.cameraMode = 0 }) { frames > 4 }
             }
