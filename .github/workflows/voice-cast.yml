@@ -3,7 +3,7 @@ name: Voice casting
 on:
   push:
     branches: ['voices/make']
-    paths: ['tools/audio/lab/cast2*', '.github/workflows/voice-cast.yml']
+    paths: ['tools/audio/lab/cast2.json']
 permissions:
   contents: write
 jobs:
