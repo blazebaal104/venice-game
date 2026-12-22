@@ -2922,6 +2922,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val ropeM = FloatArray(16)
     private var fishLine = FishingLine()
     private var errandProps = ErrandProps()
+    private val gradeK = FloatArray(7)
     /** the mooring line: thrown from the boat's stern cleat over the bricola (or the bollard on the quay), then taut with a sag */
     private fun drawRope(bm: FloatArray) {
         val sh = shift ?: return
@@ -3777,6 +3778,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // (8-bit at night: less - it sharpens the steps between the few dark levels into speckle)
         compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - min(1f, scale * GameState.surfaceK)) * 1.5f) * (if (sc.isHdr) 1f else 1f - 0.7f * DayCycle.night))
         compP.f("uBloomK", if (Settings.bloom && Bench.on("bloom")) 1f else 0f)
+        // the colour grade by the hour and the weather (core/Grade, docs/style-guide.md): free, on the same pixel
+        if (Settings.colorGrade) Grade.of(DayCycle.sunElev, DayCycle.night, Weather.rainIntensity(), Weather.clouds(), gradeK) else gradeK.fill(0f)
+        glUniform3f(compP.loc("uGradeGain"), gradeK[0], gradeK[1], gradeK[2]); glUniform3f(compP.loc("uGradeLift"), gradeK[3], gradeK[4], gradeK[5]); compP.f("uGradeSat", gradeK[6])
         skyTri?.draw()
         if (wsCaptureNow) {
             // the same composite once more, not faded, into the doorway's picture

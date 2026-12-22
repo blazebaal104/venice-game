@@ -1155,6 +1155,16 @@ private fun Suite.define() {
         }
         "landmarks ${full} -> ${lod} triangles far (${lod * 100 / full}%)"
     }
+    test("colour grade: neutral at noon, warm at golden hour, cool at blue hour, lifted at night, greyer in rain") {
+        val o = FloatArray(7)
+        Grade.of(55f, 0f, 0f, 0.3f, o); check(o.all { kotlin.math.abs(it) < 1e-4f }) { "noon not neutral: ${o.toList()}" }
+        Grade.of(6f, 0f, 0f, 0.3f, o); check(o[0] > 0.04f && o[2] < -0.03f && o[6] > 0f) { "golden ${o.toList()}" }
+        Grade.of(-4f, 0.3f, 0f, 0.3f, o); check(o[2] > o[0] && o[5] > 0f) { "blue hour ${o.toList()}" }
+        Grade.of(-30f, 1f, 0f, 0.3f, o); check(o[3] > 0f && o[4] > 0f && o[5] > 0f && o[6] < 0f) { "night ${o.toList()}" }
+        Grade.of(55f, 0f, 1f, 1f, o); check(o[6] < -0.08f) { "rain ${o.toList()}" }
+        for (e in listOf(-40f, -5f, 0f, 5f, 30f, 70f)) { Grade.of(e, 0.5f, 0.5f, 0.5f, o); check(o.all { kotlin.math.abs(it) < 0.15f }) { "too strong at $e: ${o.toList()}" } }
+        "ok"
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }

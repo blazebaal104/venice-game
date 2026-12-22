@@ -2502,6 +2502,8 @@ void main() {
 precision highp float;
 in vec2 vUv; uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec2 uTexel; uniform float uExposure;
 uniform float uSharpen; uniform float uBloomK; uniform float uWasted; uniform float uBlack;
+// the grade by time of day and weather (core/Grade): 0 = the look as before
+uniform vec3 uGradeGain; uniform vec3 uGradeLift; uniform float uGradeSat;
 out vec4 o;
 vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -2529,8 +2531,8 @@ void main() {
     if (!(col.r >= 0.0 && col.r <= 64.0 && col.g >= 0.0 && col.g <= 64.0 && col.b >= 0.0 && col.b <= 64.0)) col = avg;
     col = clamp(col, vec3(0.0), vec3(64.0));
     col = aces(col * uExposure);
-    col = mix(vec3(luma(col)), col, 1.08);
-    col *= vec3(1.02, 1.0, 0.97);
+    col = mix(vec3(luma(col)), col, 1.08 + uGradeSat);
+    col = col * vec3(1.02, 1.0, 0.97) * (1.0 + uGradeGain) + uGradeLift * (1.0 - col);
     vec2 vc = vUv - 0.5;
     col *= 1.0 - dot(vc, vc) * 0.35;
     // WASTED: everything drained to a hard red (and the edges darker), then down to black
@@ -2548,6 +2550,8 @@ void main() {
 precision highp float;
 in vec2 vUv; uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec2 uTexel; uniform float uExposure;
 uniform float uSharpen; uniform float uBloomK; uniform float uWasted; uniform float uBlack;
+// the grade by time of day and weather (core/Grade): 0 = the look as before
+uniform vec3 uGradeGain; uniform vec3 uGradeLift; uniform float uGradeSat;
 out vec4 o;
 vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -2588,8 +2592,8 @@ void main() {
     if (!(col.r >= 0.0 && col.r <= 64.0 && col.g >= 0.0 && col.g <= 64.0 && col.b >= 0.0 && col.b <= 64.0)) col = nb;
     col = clamp(col, vec3(0.0), vec3(64.0));
     col = aces(col * uExposure);
-    col = mix(vec3(luma(col)), col, 1.08);
-    col *= vec3(1.02, 1.0, 0.97);
+    col = mix(vec3(luma(col)), col, 1.08 + uGradeSat);
+    col = col * vec3(1.02, 1.0, 0.97) * (1.0 + uGradeGain) + uGradeLift * (1.0 - col);
     vec2 vc = vUv - 0.5;
     col *= 1.0 - dot(vc, vc) * 0.35;
     // WASTED: everything drained to a hard red (and the edges darker), then down to black
