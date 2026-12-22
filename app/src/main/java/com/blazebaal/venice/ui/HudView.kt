@@ -23,7 +23,7 @@ class HudView(ctx: Context) : View(ctx) {
     private val errandHud = ErrandHud(ink)
     private val ambHud = AmbulanceHud(ink)
     private val jobBanner = JobBannerView(ink)
-    private val policeHud = PoliceHud(ink, ctx)
+    private val policeHud = PoliceHud(ink, ctx); private val scopeHud = ScopeHud(ink, ctx)
     private val traghettoHud = TraghettoHud(ink)
     private val tutorialHud = TutorialHud(ink, ctx)
     private val base = ink.baseDp
@@ -301,6 +301,7 @@ class HudView(ctx: Context) : View(ctx) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (Controls.screen != Screen.NONE || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted() || com.blazebaal.venice.core.Fuel.Stop.scripted()) { release(-2); return false }
+        if (com.blazebaal.venice.core.Scope.active) { release(-2); if (scopeHud.touch(e)) { haptic(); com.blazebaal.venice.audio.Audio.ui() }; invalidate(); return true }
         val idx = e.actionIndex
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -435,6 +436,9 @@ class HudView(ctx: Context) : View(ctx) {
     override fun onDraw(canvas: Canvas) {
         val hidden = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || com.blazebaal.venice.core.Fuel.Stop.scripted() || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
         if (hidden) { hudHiddenWas = true; return }
+        // eyes in the police's scanner: only what the machine draws over its picture (nothing at all on the way in and out)
+        if (com.blazebaal.venice.core.Scope.active && !GameState.wrecked) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); val sv = canvas.save()
+            try { scopeHud.draw(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scope hud", e); com.blazebaal.venice.jobs.PoliceRun.hudFault = e }; canvas.restoreToCount(sv); ink.dp = base; postInvalidateOnAnimation(); return }
         val now = android.os.SystemClock.uptimeMillis()
         if (hudHiddenWas) { hudHiddenWas = false; hudShownAt = now }
         val f = ((now - hudShownAt) / 650f).coerceIn(0f, 1f)

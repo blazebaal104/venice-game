@@ -56,7 +56,6 @@ object Telelaser {
     private fun clear() { state = State.SEARCH; target = null; held = 0f; lost = 0f; beeped = false; shot = false; alarm = false; verify = -1f; verified = false; shutter = 9f }
     fun press() { if (open && t < T_DOWN) return; if (!open && closing > 0.02f) return; if (open) { open = false; closing = 1f; closeT = 0f; ready = false; archive = false; events.add(Ev.BUTTON); events.add(Ev.MOTOR); clear() } else { open = true; t = 0f } }
     fun bright(by: Int) { brightness = (brightness + by).coerceIn(0, 4); events.add(Ev.KEY) }
-    fun toggleArchive() { archive = !archive; events.add(Ev.KEY) }
     fun check() { if (state != State.SEARCH && state != State.ACQUIRE && verify < 0f) { verify = 0f; events.add(Ev.KEY) } }
 
     /** the reading: jumps about while it settles, then is the boat's own */
@@ -115,48 +114,5 @@ object Telelaser {
     fun point(u: Float, v: Float, m: FloatArray, o: FloatArray, out: Float = 0f) {
         val x = GLASS[0] - out; val y = GLASS[1] + GLASS[3] * (1f - 2f * u); val z = GLASS[2] + GLASS[4] * (1f - 2f * v)
         for (i in 0..2) o[i] = m[9 + i] + m[i] * x + m[3 + i] * y + m[6 + i] * z
-    }
-    /** what a touch at (u, v) of the glass means; beyond the right edge are the case's own six keys */
-    enum class Key { OFF, UP, DOWN, NEXT, ARCHIVE, LEAVE, LEFT, MIDDLE, RIGHT }
-    fun key(u: Float, v: Float): Key? {
-        if (u in 1.02f..1.22f) { val i = floor((v - 0.115f) / 0.15f).toInt(); return if (i in 0..5) Key.values()[i] else null }
-        if (u !in 0f..1f || v < 0.885f || v > 1.03f) return null
-        return if (u < 0.30f) Key.LEFT else if (u < 0.60f) Key.MIDDLE else Key.RIGHT
-    }
-    /** (x, y) in the unit square of a quadrilateral seen in perspective: corners [q] x, y of (0,0), (1,0), (1,1), (0,1); null: no such place */
-    fun unproject(q: FloatArray, x: Float, y: Float): FloatArray? {
-        val dx1 = q[2] - q[4]; val dx2 = q[6] - q[4]; val sx = q[0] - q[2] + q[4] - q[6]; val dy1 = q[3] - q[5]; val dy2 = q[7] - q[5]; val sy = q[1] - q[3] + q[5] - q[7]
-        val det = dx1 * dy2 - dx2 * dy1; if (abs(det) < 1e-9f) return null
-        val g = (sx * dy2 - dx2 * sy) / det; val h = (dx1 * sy - sx * dy1) / det
-        val a = q[2] - q[0] + g * q[2]; val b = q[6] - q[0] + h * q[6]; val c = q[0]; val d = q[3] - q[1] + g * q[3]; val e = q[7] - q[1] + h * q[7]; val f = q[1]
-        // inverse of [a b c; d e f; g h 1]
-        val u = (e - f * h) * x + (c * h - b) * y + (b * f - c * e); val v = (f * g - d) * x + (a - c * g) * y + (c * d - a * f); val w = (d * h - e * g) * x + (b * g - a * h) * y + (a * e - b * d)
-        return if (abs(w) < 1e-9f) null else floatArrayOf(u / w, v / w)
-    }
-
-    // ---------------------------------------------------------------- the wire model
-    /** the edges that make a boat's shape, from its triangles ([mesh]: [stride] numbers a corner, the place first): where two faces meet
-     *  at an angle or a sheet ends. Longest first, at most [most]; ends as x, y, z pairs, centred, its length 1 */
-    fun wire(mesh: FloatArray, stride: Int, most: Int = 1500): FloatArray {
-        val n = mesh.size / stride; val ids = HashMap<Long, Int>(n); val px = ArrayList<FloatArray>(); val at = IntArray(n)
-        for (i in 0 until n) { val o = i * stride; val x = (mesh[o] * 250f).roundToInt(); val y = (mesh[o + 1] * 250f).roundToInt(); val z = (mesh[o + 2] * 250f).roundToInt()
-            val k = (x + 32768L shl 40) or (y + 32768L shl 20) or (z + 32768L); at[i] = ids.getOrPut(k) { px.add(floatArrayOf(mesh[o], mesh[o + 1], mesh[o + 2])); px.size - 1 } }
-        class E(val a: Int, val b: Int, val nx: Float, val ny: Float, val nz: Float) { var sharp = false; var twice = false }
-        val es = HashMap<Long, E>()
-        for (f in 0 until n / 3) {
-            val a = at[f * 3]; val b = at[f * 3 + 1]; val c = at[f * 3 + 2]; if (a == b || b == c || a == c) continue
-            val p = px[a]; val q = px[b]; val r = px[c]; val ux = q[0] - p[0]; val uy = q[1] - p[1]; val uz = q[2] - p[2]; val vx = r[0] - p[0]; val vy = r[1] - p[1]; val vz = r[2] - p[2]
-            var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx; val l = sqrt(nx * nx + ny * ny + nz * nz); if (l < 1e-9f) continue; nx /= l; ny /= l; nz /= l
-            for (k in 0..2) { val s = if (k == 0) a else if (k == 1) b else c; val e = if (k == 0) b else if (k == 1) c else a; val key = (min(s, e).toLong() shl 32) or max(s, e).toLong(); val g = es[key]
-                if (g == null) es[key] = E(s, e, nx, ny, nz) else { g.twice = true; if (abs(g.nx * nx + g.ny * ny + g.nz * nz) < 0.90f) g.sharp = true } }
-        }
-        var x0 = 9e9f; var x1 = -9e9f; var y0 = 9e9f; var y1 = -9e9f; var z0 = 9e9f; var z1 = -9e9f
-        for (p in px) { x0 = min(x0, p[0]); x1 = max(x1, p[0]); y0 = min(y0, p[1]); y1 = max(y1, p[1]); z0 = min(z0, p[2]); z1 = max(z1, p[2]) }
-        val k = 1f / max(0.1f, x1 - x0); val mx = (x0 + x1) / 2; val my = (y0 + y1) / 2; val mz = (z0 + z1) / 2
-        fun len(e: E): Float { val p = px[e.a]; val q = px[e.b]; return (p[0] - q[0]).pow(2) + (p[1] - q[1]).pow(2) + (p[2] - q[2]).pow(2) }
-        val keep = es.values.filter { it.sharp || !it.twice }.map { it to len(it) }.sortedByDescending { it.second }.take(most)
-        val out = FloatArray(keep.size * 6); var o = 0
-        for ((e, _) in keep) for (i in intArrayOf(e.a, e.b)) { val p = px[i]; out[o++] = (p[0] - mx) * k; out[o++] = (p[1] - my) * k; out[o++] = (p[2] - mz) * k }
-        return out
     }
 }

@@ -277,7 +277,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         frameDue = 0L
         studio?.dropContext(); studio = null
         dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; fishLine = FishingLine(); errandProps = ErrandProps(); ambArt?.dropContext(); ambArt = null; helmParts.lost(); dash.lost()
-        wsScene?.lost(); wsCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
+        wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
@@ -2232,11 +2232,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val dashWheel get() = !bigBoat
     private var lastVp: FloatArray? = null; private var lastFrame: FloatArray? = null
     private val tapP = FloatArray(2)
+    private var inScope = false
     private val tapVp = FloatArray(16); private val tapFrame = FloatArray(16)
     /** a tap on the dash in the helm view: the nearest switch, the key or the lanyard under the finger works */
-    private var focusK = 0f
+    private var focusK = 0f; private val sailed = FloatArray(2); private var scopeThr = 0f; private var scopeCap: Target? = null; private val swAt = FloatArray(3)
     private fun dashTap(x: Float, y: Float) {
-        if (police.on) { var mine = false; policeSafe("touch") { mine = police.touch(x, y) }; if (mine) return }
+        if (Scope.active) return
         val d = currentDash() ?: return; val vp = lastVp ?: return; val fr = lastFrame ?: return
         var best = 0.045f; var what = ""
         fun test(p: FloatArray, w: String) { dash.project(vp, fr, p, tapP); if (tapP[0].isNaN()) return
@@ -2253,7 +2254,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the scanner's photograph: the target cut out of the finished picture, once */
     private fun evidence() {
         val l = com.blazebaal.venice.jobs.PoliceRun.lock; if (l == null || !l.live) { police.snap = 0; return }
-        val w = (width * 0.20f).toInt().coerceIn(64, 640); val h = w * 130 / 292; val x = (l.sx * width - w / 2).toInt().coerceIn(0, max(0, width - w)); val y = ((1f - l.sy) * height - h / 2).toInt().coerceIn(0, max(0, height - h))
+        val w = (width * (if (Scope.outside) 0.42f else 0.20f)).toInt().coerceIn(64, 1100); val h = w * 130 / 292; val x = (l.sx * width - w / 2).toInt().coerceIn(0, max(0, width - w)); val y = ((1f - l.sy) * height - h / 2).toInt().coerceIn(0, max(0, height - h))
         val b = java.nio.ByteBuffer.allocateDirect(w * h * 4).order(java.nio.ByteOrder.nativeOrder()); glReadPixels(x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, b); while (glGetError() != GL_NO_ERROR) { }
         val px = IntArray(w * h); for (j in 0 until h) for (i in 0 until w) { val o = ((h - 1 - j) * w + i) * 4; px[j * w + i] = (255 shl 24) or ((b.get(o).toInt() and 255) shl 16) or ((b.get(o + 1).toInt() and 255) shl 8) or (b.get(o + 2).toInt() and 255) }
         police.photo(android.graphics.Bitmap.createScaledBitmap(android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888), 292, 130, true))
@@ -3336,10 +3337,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // no driving while wrecked, nor blind while the screen is black at the start
         val noHelm = wrecked || respawnHold > 0f
         if (SelfTest.on) SelfTest.frame(dt, boat, world) else Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
-        var thr = if (noHelm) 0f else Controls.throttle() * damage.power() * zones.powerFactor; val st = if (noHelm) 0f else Controls.steer()
+        var thr = if (noHelm) 0f else Controls.throttle() * damage.power() * zones.powerFactor; var st = if (noHelm) 0f else Controls.steer()
         // the fuel: what the engine can give (coughing on the last drops, nothing when dry), the stations, the cans, the tow
         GameState.serviceBoat = svc != null; GameState.noMotor = rowing
         if (rowing) { thr = 0f; Controls.lever = 0f }
+        // eyes in the scanner, hands off the wheel: the boat lies there, or sails itself the first metres after the one you chose
+        if (Scope.active) {
+            if (noHelm || !police.on) { Scope.abort(); com.blazebaal.venice.jobs.PoliceRun.sailed() } else { Controls.cameraMode = 2; thr = 0f; st = 0f; Controls.lever = 0f; camYawOff = 0f; helmPitch = 0.05f
+                if (Scope.driving && !paused) { com.blazebaal.venice.jobs.PoliceRun.sailing(sdt, boat, sailed); thr = sailed[0]; st = sailed[1] }; scopeThr = if (Scope.driving) thr else 0f }
+        } else if (scopeThr != 0f) { if (scopeThr > 0f && police.on) Controls.lever = min(scopeThr, 0.45f); scopeThr = 0f }        // yours again, still under way
         thr *= fuelTick(dt, if (paused) 0f else sdt, thr, !noHelm)
         dashTick(dt, thr)
         if (!paused) {
@@ -3566,9 +3572,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val hp = (helmPitch - boat.pitch * 0.6f).coerceIn(-1.2f, 1.0f)
             var lx = cos(yaw) * cos(hp); var ly = sin(yaw) * cos(hp); var lz = -sin(hp)
             // leaning to the police's scanner: the eyes in front of it, the look on it (render/PoliceScene.lean)
-            focusK = 0f; if (police.on) policeSafe("lean") { police.lean(if (paused) 0f else dt); val f = police.focus; focusK = f
+            focusK = 0f; if (police.on) policeSafe("lean") { police.lean(if (paused) 0f else dt, boat.heading, width / max(1f, height.toFloat()), if (driverBroken || exploded) null else driver); val f = police.focus; focusK = f
                 if (f > 0f) { val e = police.focusEye; val a = police.focusAt; camX += (e[0] - camX) * f; camY += (e[1] - camY) * f; camZ += (e[2] - camZ) * f
-                    val ax = a[0] - camX; val ay = a[1] - camY; val az = a[2] - camZ; val al = max(1e-3f, sqrt(ax * ax + ay * ay + az * az)); lx += (ax / al - lx) * f; ly += (ay / al - ly) * f; lz += (az / al - lz) * f } }
+                    val ax = a[0] - camX; val ay = a[1] - camY; val az = a[2] - camZ; val al = max(1e-3f, sqrt(ax * ax + ay * ay + az * az)); lx += (ax / al - lx) * f; ly += (ay / al - ly) * f; lz += (az / al - lz) * f }
+                // a glance down at the hand on the switches
+                if (Scope.glance > 0f) { police.at(Scope.SWITCHES[1], swAt); val gx = swAt[0] - camX; val gy = swAt[1] - camY; val gz = swAt[2] - camZ; val gl = max(1e-3f, sqrt(gx * gx + gy * gy + gz * gz)); val g = 0.42f * Scope.glance; lx += (gx / gl - lx) * g; ly += (gy / gl - ly) * g; lz += (gz / gl - lz) * g }
+                // and through it: its own eye over the roof, your boat not there (PoliceScene draws nothing of it)
+                if (Scope.outside) { focusK = 0f; camX = police.scopeEye[0]; camY = police.scopeEye[1]; camZ = police.scopeEye[2]; camFov = Scope.fov; lx = cos(Scope.yaw) * cos(Scope.pitch); ly = sin(Scope.yaw) * cos(Scope.pitch); lz = sin(Scope.pitch); inScope = true }
+                else if (inScope) { inScope = false; camFov = wantFov } }
+            if (!police.on) inScope = false
+            moored?.zoom = if (Scope.outside) (0.53f / tan(Math.toRadians(camFov / 2.0).toFloat())).coerceIn(1f, 9f) else 1f
             view = Mat4.lookAt(camX, camY, camZ, camX + lx * 10f, camY + ly * 10f, camZ + lz * 10f, 0f, 0f, 1f,sceneView)
         } else {
             val pitch = (camPitch + (if (mode == 1) 0.25f else 0f) - spS * 0.11f).coerceIn(0.03f, 1.0f)
@@ -3875,7 +3888,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawOpaque(vp, ident, -1000f, drawDist, bm, false)
         Bench.sec(13)
-        if (!exploded && !driverBroken && !police.feet && ambArt?.meAway != true && (svc == null || Helms.service(svc!!.model) != null)) driver?.let { d ->
+        if (!exploded && !driverBroken && !police.feet && !inScope && ambArt?.meAway != true && (svc == null || Helms.service(svc!!.model) != null)) driver?.let { d ->
             if (d.ready) try {
                 val k = lowK()
                 d.draw(vp, Controls.cameraMode == 2, sunDir, litSun(k), litSky(k), litCam(), 1f)
@@ -3884,7 +3897,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
         }
         // the helm's working parts (the key, the buttons, the cord, the tiller) and its dashboard, live
-        if (!exploded && wreckT < 0f && !com.blazebaal.venice.jobs.TraghettoRun.on) try {
+        if (!exploded && wreckT < 0f && !inScope && !com.blazebaal.venice.jobs.TraghettoRun.on) try {
             val hm = currentHelm()
             val pm = moored?.playerModel
             val frame = if (svc != null && currentDash() == null) null else if (taxiMode || svc != null) (if (pm != null && pm[15] != 0f) pm else null) else boatFrame()
@@ -3926,7 +3939,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val k = lowK()
             moored?.catalog?.variants?.let { vs -> com.blazebaal.venice.jobs.PoliceRun.watch(npcIds, npcPoses, vp, boat.x, boat.y, world, vs, dt) }
             police.scanner(if (paused) 0f else dt, vp, world, if (driverBroken || exploded) null else driver, mode == 2)
-            police.screen(vp, litCam(), sunDir, litSun(k), litSky(k), if (scene?.isHdr == false) lowK() else 1f, DayCycle.night); resetState()
+            police.screen(vp, width / max(1f, height.toFloat()), litCam(), sunDir, litSun(k), litSky(k), if (scene?.isHdr == false) lowK() else 1f, DayCycle.night); resetState()
             police.draw(vp, sunDir, litSun(k), litSky(k), litCam(), seenFn)
             resetState(); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
             tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); police.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
@@ -3995,10 +4008,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Settings.colorGrade) Grade.of(DayCycle.sunElev, DayCycle.night, Weather.rainIntensity(), Weather.clouds(), gradeK) else gradeK.fill(0f)
         glUniform3f(compP.loc("uGradeGain"), gradeK[0], gradeK[1], gradeK[2]); glUniform3f(compP.loc("uGradeLift"), gradeK[3], gradeK[4], gradeK[5]); compP.f("uGradeSat", gradeK[6])
         // leaning to the scanner: what is round it goes a little out of focus
-        compP.f("uFocusK", focusK); if (focusK > 0f) { val r = com.blazebaal.venice.jobs.PoliceRun.scanRect; if (r[0].isNaN()) compP.f("uFocusK", 0f) else glUniform4f(compP.loc("uFocus"), (r[0] + r[2]) / 2, 1f - (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2) }
+        compP.f("uFocusK", focusK); if (focusK > 0f) { val a = police.focusAt; val w = vp[3] * a[0] + vp[7] * a[1] + vp[11] * a[2] + vp[15]
+            if (w < 0.05f) compP.f("uFocusK", 0f) else { val q = 0.155f / (w * tan(Math.toRadians((camFov + (46f - camFov) * focusK) / 2.0).toFloat())) / 2f; glUniform4f(compP.loc("uFocus"), (vp[0] * a[0] + vp[4] * a[1] + vp[8] * a[2] + vp[12]) / w * 0.5f + 0.5f, (vp[1] * a[0] + vp[5] * a[1] + vp[9] * a[2] + vp[13]) / w * 0.5f + 0.5f, q * height / max(1f, width.toFloat()), q * 0.63f) } }
+        val sight = police.on && Scope.outside; if (sight) glUniform3f(compP.loc("uScope"), 1f, time % 60f, Scope.wipe)
         skyTri?.draw()
         if (focusK > 0f) compP.f("uFocusK", 0f)
         if (police.on && police.snap != 0) policeSafe("photo") { evidence() }
+        // the sight's last picture, for the screen it shrinks back into
+        if (police.on && police.grab) { val cap = scopeCap ?: Target(960, (960f * height / max(1f, width.toFloat())).toInt().coerceIn(200, 960), false, false).also { scopeCap = it }
+            cap.bind(); skyTri?.draw(); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height); police.grabbed(cap.tex) }
+        if (sight) glUniform3f(compP.loc("uScope"), 0f, 0f, 1f)
         if (wsCaptureNow) {
             // the same composite once more, not faded, into the doorway's picture
             wsCaptureNow = false
