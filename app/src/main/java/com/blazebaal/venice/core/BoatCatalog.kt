@@ -235,7 +235,101 @@ object Moorings {
         for (pp in t.pierPolys) { val q = pp.xy; for (j in 0 until q.size / 2) if (hypot(q[j * 2] - cx, q[j * 2 + 1] - cy) < len * 0.5f + 2f) return false }
         for (pt in t.points) if (pt.type == Feature.STOP && hypot(pt.x - cx, pt.y - cy) < 45f) return false
         if (Exclusions.zones.isNotEmpty() && Exclusions.inside(t.ox + cx, t.oy + cy)) return false
+        return openWater(t, cx, cy, nx, ny, tx, ty, len, beam, placed) || !shutsPassage(t, cx, cy, h, len, beam, placed)
+    }
+
+    /** The quick answer for most berths: solid quay behind the whole boat and past both ends, and nothing in the water
+     *  within the width a boat needs. Such a boat cannot shut anything, and the full check below is not cheap. */
+    private fun openWater(t: TileData, cx: Float, cy: Float, nx: Float, ny: Float, tx: Float, ty: Float, len: Float, beam: Float, placed: List<FloatArray>): Boolean {
+        val end = len / 2 + ROOM; val back = -(beam / 2 + 1.5f)
+        var u = -end
+        while (u <= end) { if (t.solidAt(cx + tx * u + nx * back, cy + ty * u + ny * back) <= 0.5f) return false; u += 1f }
+        u = -end
+        while (u <= end) {
+            var v = if (abs(u) < len / 2) beam / 2 else -beam / 2 + 0.6f
+            while (v <= beam / 2 + ROOM) { if (t.solidAt(cx + tx * u + nx * v, cy + ty * u + ny * v) > 0.5f) return false; v += 1f }
+            u += 1f
+        }
+        // another boat, a pole or a pier on the water side (those along the same quay, bow to stern, do not count)
+        for (o in placed) {
+            val dx = o[0] - cx; val dy = o[1] - cy; if (dx * dx + dy * dy > (end + o[3]) * (end + o[3])) continue
+            if (dx * nx + dy * ny > (beam + o[4]) / 2 + 0.5f) return false
+        }
+        val r = end + 2f
+        for (p in t.points) if (p.type == Feature.BRICOLA && abs(p.x - cx) < r && abs(p.y - cy) < r) return false
+        for (pr in t.piers) { val n = pr.xy.size / 2
+            for (i in 0 until n) if (abs(pr.xy[i * 2] - cx) < r + 12f && abs(pr.xy[i * 2 + 1] - cy) < r + 12f) return false }
         return true
+    }
+    /** the way a big boat needs past a moored one (m): twice shutsPassage's widest, and a little */
+    private const val ROOM = 4.9f
+
+    /** Would a boat tied up here close a way through that was open? `width` is measured straight out from the quay: at
+     *  the corner of a side canal it looks along the canal and finds plenty, and the boat ended up across its mouth.
+     *  So: the water around it on a half-metre grid, where the middle of a passing boat can be (`way` metres from
+     *  anything), without this boat and with it. If a piece of water comes apart, nobody ties up here. */
+    private fun shutsPassage(t: TileData, cx: Float, cy: Float, h: Float, len: Float, beam: Float, placed: List<FloatArray>): Boolean {
+        val r = len / 2 + 12f; val n = (r * 4).toInt(); val x0 = cx - r; val y0 = cy - r
+        val solid = BooleanArray(n * n)
+        val near = placed.filter { sqrt((it[0] - cx).pow(2) + (it[1] - cy).pow(2)) < r * 1.42f + it[3] / 2 }
+        val posts = t.points.filter { it.type == Feature.BRICOLA && abs(it.x - cx) < r + 1f && abs(it.y - cy) < r + 1f }
+        val mine = BooleanArray(n * n)
+        for (j in 0 until n) for (i in 0 until n) {
+            val x = x0 + (i + 0.5f) * 0.5f; val y = y0 + (j + 0.5f) * 0.5f; val k = j * n + i
+            solid[k] = t.solidAt(x, y) > 0.5f || near.any { inBox(it[0], it[1], it[2], it[3], it[4], x, y) } ||
+                posts.any { abs(it.x - x) < 0.75f && abs(it.y - y) < 0.75f }
+            mine[k] = inBox(cx, cy, h, len, beam, x, y)
+        }
+        for (pr in t.piers) for (i in 0 until pr.xy.size / 2 - 1) {
+            val ax = pr.xy[i * 2]; val ay = pr.xy[i * 2 + 1]; val ex = pr.xy[i * 2 + 2] - ax; val ey = pr.xy[i * 2 + 3] - ay
+            val l = sqrt(ex * ex + ey * ey); val m = max(1, (l / 0.4f).toInt()); val w = (pr.width / 2).coerceIn(0.6f, 4f) + 0.25f
+            if (abs((ax + ex / 2) - cx) > r + l / 2 + w || abs((ay + ey / 2) - cy) > r + l / 2 + w) continue
+            for (q in 0..m) { val px = ax + ex * q / m; val py = ay + ey * q / m
+                for (j in ((py - w - y0) * 2).toInt().coerceAtLeast(0)..((py + w - y0) * 2).toInt().coerceAtMost(n - 1)) for (k in ((px - w - x0) * 2).toInt().coerceAtLeast(0)..((px + w - x0) * 2).toInt().coerceAtMost(n - 1)) solid[j * n + k] = true }
+        }
+        val before = clearance(solid, n)
+        for (k in mine.indices) if (mine[k]) solid[k] = true
+        val after = clearance(solid, n)
+        // a small boat's way and a big one's: a canal only the small ones fit is theirs to keep
+        for (way in floatArrayOf(1.6f, 2.3f)) if (comesApart(before, after, n, way)) return true
+        return false
+    }
+
+    private fun inBox(x: Float, y: Float, h: Float, len: Float, beam: Float, px: Float, py: Float): Boolean {
+        val dx = px - x; val dy = py - y; val c = cos(h); val s = sin(h)
+        return abs(dx * c + dy * s) < len / 2 && abs(-dx * s + dy * c) < beam / 2
+    }
+
+    /** metres from every free cell to the nearest solid one (chamfer, half-metre cells); the window's edge is open */
+    private fun clearance(solid: BooleanArray, n: Int): FloatArray {
+        val d = FloatArray(n * n) { if (solid[it]) 0f else 99f }; val a = 0.5f; val b = 0.7071f
+        for (j in 0 until n) for (i in 0 until n) { val k = j * n + i; var v = d[k]
+            if (i > 0) v = min(v, d[k - 1] + a); if (j > 0) { v = min(v, d[k - n] + a); if (i > 0) v = min(v, d[k - n - 1] + b); if (i < n - 1) v = min(v, d[k - n + 1] + b) }; d[k] = v }
+        for (j in n - 1 downTo 0) for (i in n - 1 downTo 0) { val k = j * n + i; var v = d[k]
+            if (i < n - 1) v = min(v, d[k + 1] + a); if (j < n - 1) { v = min(v, d[k + n] + a); if (i > 0) v = min(v, d[k + n - 1] + b); if (i < n - 1) v = min(v, d[k + n + 1] + b) }; d[k] = v }
+        return d
+    }
+
+    private fun comesApart(before: FloatArray, after: FloatArray, n: Int, way: Float): Boolean {
+        val a = label(before, n, way); val b = label(after, n, way)
+        // for each piece of water before: how many real pieces (3 m2 and up) it is in after
+        val size = HashMap<Int, Int>(); val of = HashMap<Int, Int>()
+        for (k in b.indices) if (b[k] > 0) { size[b[k]] = (size[b[k]] ?: 0) + 1; of[b[k]] = a[k] }
+        val pieces = HashMap<Int, Int>()
+        for ((p, s) in size) if (s >= 12) { val o = of[p]!!; val c = (pieces[o] ?: 0) + 1; if (c > 1) return true; pieces[o] = c }
+        // or one that is gone altogether
+        val was = HashMap<Int, Int>(); for (v in a) if (v > 0) was[v] = (was[v] ?: 0) + 1
+        return was.any { (p, s) -> s >= 12 && p !in pieces }
+    }
+
+    private fun label(d: FloatArray, n: Int, way: Float): IntArray {
+        val l = IntArray(n * n); val q = IntArray(n * n); var c = 0
+        for (s in d.indices) { if (l[s] != 0 || d[s] <= way) continue
+            c++; var h = 0; var e = 0; q[e++] = s; l[s] = c
+            while (h < e) { val k = q[h++]; val i = k % n; val j = k / n
+                for (dj in -1..1) for (di in -1..1) { val x = i + di; val y = j + dj; if (x < 0 || y < 0 || x >= n || y >= n) continue
+                    val m = y * n + x; if (l[m] == 0 && d[m] > way) { l[m] = c; q[e++] = m } } } }
+        return l
     }
 
     private fun rnd(seed: Int, k: Int): Float {
