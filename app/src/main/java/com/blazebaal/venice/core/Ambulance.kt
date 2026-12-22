@@ -209,7 +209,7 @@ class Ambulance(private val world: WorldMap, seed: Long) {
     /** the people waiting ashore, in place before the boat is: the berth is worked out for the way it is most likely to lie */
     private fun shore(rescue: Boolean, p: CallPoint, h: Float = atan2(p.nx, -p.ny)) {
         val b = AmbPlaces.berth(p, h); berth[0] = b.x; berth[1] = b.y; berth[2] = b.h; side = b.side; tailT = -1f
-        val c = call!!; scene = AmbulanceScene(rescue, b.side, b.edge, b.z, c.sitting, c.relatives, careLevel >= 4 || c.code == TriageCode.RED); scene!!.waiting(0f)
+        val c = call!!; scene = AmbulanceScene(rescue, b.side, b.edge, b.z, false, c.relatives, careLevel >= 4 || c.code == TriageCode.RED); scene!!.waiting(0f)
     }
 
     /** [side]: the sideways push of the turn, m/s2; [slam] a hard landing on the water */

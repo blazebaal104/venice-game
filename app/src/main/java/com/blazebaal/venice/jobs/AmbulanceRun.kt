@@ -41,7 +41,7 @@ object AmbulanceRun {
     fun start(world: WorldMap) {
         pending?.cancel(true); pending = null; retry = 0f; hudFault = null; moorTap = false; acceptTap = false; closeTap = false; sirenTap = false; hurry = false; kitTap = -1; radioOn = true; airT = 0f;
         val r = java.util.Random(); val u = JobRules.uniforms[ID]
-        para = someone(r, null, u); nurse = someone(r, null, SCRUBS); doctorAboard = someone(r, null, COAT); for (i in 0..1) doctors[i] = someone(r, null, if (i == 0) COAT else SCRUBS)
+        para = someone(r, null, u); nurse = someone(r, null, u); doctorAboard = someone(r, null, COAT); for (i in 0..1) doctors[i] = someone(r, null, if (i == 0) COAT else SCRUBS)
         run = Ambulance(world, System.nanoTime()); JobBook.active = ID
         Events.post("TURNO INIZIATO: IDROAMBULANZA", Events.GOOD, "resta in ascolto, arriva una chiamata", cooldownMs = 0)
         radio("Centrale 118, prova radio. Idroambulanza, siete operativi.", false)
