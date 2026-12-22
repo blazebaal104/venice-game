@@ -11,7 +11,7 @@ on:
 
 jobs:
   profile:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[profile]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[profile]') || contains(github.event.head_commit.message, '[weld]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 80
     steps:
@@ -39,4 +39,4 @@ jobs:
           disk-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -skin 480x1040
           disable-animations: true
-          script: bash tools/bench/profile.sh prof debug.apk release.apk
+          script: ${{ contains(github.event.head_commit.message, '[weld]') && 'bash tools/bench/still.sh prof release.apk weld' || 'bash tools/bench/profile.sh prof debug.apk release.apk' }}

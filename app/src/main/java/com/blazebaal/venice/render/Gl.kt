@@ -145,7 +145,7 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
         glGenBuffers(1, a, 0); vbo = a[0]
         glBindVertexArray(vao)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
-        val w = if (weld && src != null) (com.blazebaal.venice.core.MeshIndex.take(src) ?: com.blazebaal.venice.core.MeshIndex.weld(src, count, stride))?.takeIf { it.verts < count * 0.86f } else null
+        val w = if (weld && src != null && com.blazebaal.venice.core.MeshIndex.enabled) (com.blazebaal.venice.core.MeshIndex.take(src) ?: com.blazebaal.venice.core.MeshIndex.weld(src, count, stride))?.takeIf { it.verts < count * 0.86f } else null
         if (w != null && src != null) {
             // the shared layout: the normal in one word (as long as it is one)
             ten = stride == 12 && layout.contentEquals(DEFAULT) && unit(src, w.src!!, w.verts)

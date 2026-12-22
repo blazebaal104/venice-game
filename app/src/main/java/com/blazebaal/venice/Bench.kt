@@ -175,6 +175,7 @@ object Bench {
         gpuQueries = i.getBooleanExtra("bench_gpuq", false)
         i.getStringExtra("bench_throttle")?.toFloatOrNull()?.let { throttle = it }
         i.getStringExtra("bench_skip")?.let { s -> skip = s.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toHashSet() }
+        if ("weld" in skip) com.blazebaal.venice.core.MeshIndex.enabled = false
         uncap = i.getBooleanExtra("bench_uncap", false)
         i.getStringExtra("bench_scale")?.toFloatOrNull()?.let { scaleLock = it }
         i.getStringExtra("bench_cycle")?.let { s -> cycle = s.split(",").map { it.trim() }.filter { it.isNotEmpty() } }

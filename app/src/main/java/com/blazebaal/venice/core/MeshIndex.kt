@@ -12,6 +12,9 @@ object MeshIndex {
      *  original vertex each distinct one is a copy of */
     class Welded(val verts: Int, val index: IntArray, val src: IntArray? = null)
 
+    /** bench_skip=weld: every vertex written out as before, for a like-for-like measurement in one build */
+    @Volatile var enabled = true
+
     private fun mix(h: Int, v: Int): Int { var x = (h xor v) * -0x61c88647; x = x xor (x ushr 15); return x }
 
     /** the distinct ones among the first [n] vertices of [stride] floats in [a] ([a] is not touched) */
@@ -57,7 +60,7 @@ object MeshIndex {
     /** the same on a tile's vertex stream, compacting it in place and looking back over the last [WINDOW] distinct vertices only (the mesher writes
      *  a wall's or a roof's corners next to each other): a tenth of the time and no table, on the worker threads. */
     fun weldNear(b: FloatBuffer, stride: Int): Welded? {
-        if (!b.hasArray() || b.isReadOnly) return null
+        if (!enabled || !b.hasArray() || b.isReadOnly) return null
         val a = b.array(); val base = b.arrayOffset(); val n = b.capacity() / stride
         if (n < 6) return null
         val index = IntArray(n); var out = 0
