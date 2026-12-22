@@ -2666,7 +2666,7 @@ void main() {
         // the hi-vis vest: painted on the shirt in the rest pose, so it bends with the body and never clips
         float ax = abs(vModel.x), dz = uKit[1].y - vModel.z; bool front = vModel.y < uKit[2].x;
         float e = min(uKit[1].x - 0.012 + max(0.0, dz - 0.09) * 0.6 - ax, vModel.z - uKit[1].w);       // armholes, hem
-        if (dz < 0.05) e = min(e, length(vModel.xy - vec2(0.0, uKit[1].z)) - 0.082);                      // the neck
+        e = min(e, length(vModel.xy - vec2(0.0, uKit[1].z)) - 0.082 + max(0.0, dz + 0.02) * 1.5);         // the neck, a shallow scoop
         if (front) e = min(e, (ax - (0.17 - dz) * 0.40) * 0.93);                                         // its V
         if (e > 0.0) {
             float l = clamp(lum(alb) / max(lum(uTint.a > 0.5 ? lin(uTint.rgb) : alb), 0.02), 0.6, 1.25);
