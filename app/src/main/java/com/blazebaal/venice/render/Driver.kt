@@ -317,7 +317,7 @@ object ChrDraw {
     fun isHead(kind: Int) = kind == ChrData.SKIN_FACE || kind == ChrData.TEETH || kind == ChrData.EYE || kind == ChrData.LASH ||
         kind == ChrData.HAIR || kind == ChrData.RB_HEAD || kind == ChrData.RB_HAIR
 
-    fun parts(skin: Program, m: ChrModel, look: Look, noHead: Boolean, hairWind: FloatArray? = null) {
+    fun parts(skin: Program, m: ChrModel, look: Look, noHead: Boolean, hairWind: FloatArray? = null, far: Boolean = false) {
         skin.i("uTex", 0); skin.i("uTex2", 1); skin.i("uMask", 2)
         val mh = look.p.metahuman
         val skinOn = look.skin >= 0f
@@ -377,8 +377,13 @@ object ChrDraw {
             if (p.twoSided) glDisable(GL_CULL_FACE) else { glEnable(GL_CULL_FACE); glCullFace(GL_BACK) }
             glBindVertexArray(gp.vao)
         }
-        fun drawPart(gp: ChrModel.GpuPart) = glDrawElements(GL_TRIANGLES, gp.p.nIdx, if (gp.p.idx32) GL_UNSIGNED_INT else GL_UNSIGNED_SHORT, 0)
-        fun shown(gp: ChrModel.GpuPart) = !(noHead && isHead(gp.p.kind))
+        fun drawPart(gp: ChrModel.GpuPart) {
+            if (far && gp.farN > 0) {
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gp.farIbo); glDrawElements(GL_TRIANGLES, gp.farN, GL_UNSIGNED_INT, 0)
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gp.ibo)                     // the VAO remembers it
+            } else glDrawElements(GL_TRIANGLES, gp.p.nIdx, if (gp.p.idx32) GL_UNSIGNED_INT else GL_UNSIGNED_SHORT, 0)
+        }
+        fun shown(gp: ChrModel.GpuPart) = !(noHead && isHead(gp.p.kind)) && !(far && (gp.p.kind == ChrData.LASH || gp.p.kind == ChrData.TEETH))
         glFrontFace(GL_CCW)
         skin.f("uCut", 0f); skin.f("uPass", 0f)
         // a jacket's inner shirt first, then everything opaque, then the cloth redrawn over arms and legs
