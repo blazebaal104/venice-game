@@ -86,7 +86,7 @@ class Demeanour(private val c: Citizen, /** 0: at the wheel */ private val i: In
             G.REST -> { }
             G.HIPS -> { put(l, 0.03f, 0.19f, 1.03f, 0.15f, 1f, 0f, 0.75f, 0f, 0.6f); put(q, 0.03f, -0.19f, 1.03f, 0.15f, -1f, 0f, 0.75f, 0f, 0.6f) }
             G.CROSSED -> { put(l, 0.27f, -0.13f, 1.20f, 1f, 0f, 0.1f, 0f, 0f, 1f); put(q, 0.24f, 0.13f, 1.14f, 1f, 0f, 0.1f, 0f, 0f, 1f) }
-            G.NECK -> { put(q, 0.165f, -0.02f, eyes - 0.17f + 0.012f * sin(w * 7f), 0.45f, -0.85f, -0.2f, -0.75f, -0.3f, 0.5f); pitch += 0.22f; look *= 0.6f }
+            G.NECK -> { put(q, 0.15f, 0.03f, eyes - 0.17f + 0.012f * sin(w * 7f), 0.45f, -0.85f, -0.2f, -0.75f, -0.3f, 0.5f); pitch += 0.22f; look *= 0.6f }
             G.BROW -> { put(q, 0.17f, -0.05f + 0.05f * sin(w * 5f), eyes + 0.02f, 1f, 0f, 0.2f, 0f, 0f, 1f); pitch += 0.12f }
             G.WATCH -> { put(l, 0.26f, 0.06f, 1.20f, 0.2f, 0f, 1f, 1f, 0f, 0f); pitch += 0.42f; look *= 0.2f }
             G.LOOK_ROUND -> look = 0.9f * sin(t * 1.8f)
@@ -101,7 +101,7 @@ class Demeanour(private val c: Citizen, /** 0: at the wheel */ private val i: In
             G.PRAY -> { val b = 0.05f * sin(w * 8f); put(l, 0.32f + b * 0.4f, 0.030f, 1.27f + b, 0f, 1f, 0f, -0.8f, 0f, 0.6f); put(q, 0.32f + b * 0.4f, -0.030f, 1.27f + b, 0f, -1f, 0f, -0.8f, 0f, 0.6f); a.bend += 0.05f }
             G.EASY -> { val b = 0.05f * sin(w * 6f); put(l, 0.38f, 0.17f, 1.10f + b, 0f, 0f, 1f, 0f, -1f, 0f); put(q, 0.38f, -0.17f, 1.10f + b, 0f, 0f, 1f, 0f, 1f, 0f) }
             G.GIVE -> if (t < 1.6f) { put(q, 0.02f, -0.24f, 0.98f, 0f, -1f, 0f, 0f, 0f, 1f); pitch += 0.35f; look *= 0.3f } else put(q, 0.52f, -0.10f, 1.28f, 0f, -1f, 0f, 0f, 0f, 1f)
-            G.BLOW -> { put(q, 0.19f, -0.015f, eyes - 0.09f, 0.25f, -0.95f, -0.15f, -0.85f, -0.2f, 0.45f); a.lean += 0.05f + 0.03f * sin(t * 1.2f); pitch += 0.05f }
+            G.BLOW -> { put(q, 0.175f, 0.045f, eyes - 0.095f, 0.25f, -0.95f, -0.15f, -0.85f, -0.2f, 0.45f); a.lean += 0.05f + 0.03f * sin(t * 1.2f); pitch += 0.05f }
             G.UP -> { put(l, 0.16f, 0.33f, 1.78f, -1f, 0f, 0f, 0f, -1f, 0f); put(q, 0.16f, -0.33f, 1.78f, -1f, 0f, 0f, 0f, 1f, 0f) }
             G.WAVE -> put(q, 0.24f, -0.34f + 0.10f * sin(w * 9f), 1.62f, -1f, 0f, 0f, 0f, 1f, 0f)
             G.NOD -> pitch += 0.16f * sin(t * 9f); G.NO -> look += 0.30f * sin(t * 9f)
