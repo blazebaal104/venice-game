@@ -221,6 +221,8 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
         return cache[key] ?: close(s, kind, r / 2000f).also { cache[key] = it }
     }
 
+    /** the middle of an empty hand's palm, from the wrist */
+    val cup = Array(2) { s -> FloatArray(3).also { if (ok) at(s, 0f, 0.028f, it) } }
     private val fp = FloatArray(12); private val ip = FloatArray(12)
     /** a point of the hand: so far along it, so deep out of the palm, from the knuckles' middle */
     private fun at(s: Int, a: Float, depth: Float, o: FloatArray) { val hf = handFrame[s]; for (q in 0..2) o[q] = knuckle[s][q] + along[s][q] * a - hf[3 + q] * depth }
@@ -251,8 +253,8 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
                 val from = if (k == 0) -8f * rad else sh.a[i + k - 1] - (if (flat) 6f * rad else 0f)
                 val room = when { kind == Grip.Kind.HOOK && k == 0 -> 46f; k == 0 -> 88f; k == 1 -> 108f; else -> 62f } * rad
                 var a = from; var hit = false; val step = 4f * rad
-                while (a < from + room) { for (m in k..2) sh.a[i + m] = a; if (gap(s, f, k, sh, flat, r) < 0f) { hit = true; break }; a += step }
-                if (hit) { var lo = max(from, a - step); var hi = a; repeat(9) { val mid = (lo + hi) * 0.5f; for (m in k..2) sh.a[i + m] = mid; if (gap(s, f, k, sh, flat, r) < 0f) hi = mid else lo = mid }; a = lo }
+                while (a < from + room) { for (m in k..2) sh.a[i + m] = a; if (touches(s, f, k, sh, flat, r)) { hit = true; break }; a += step }
+                if (hit) { var lo = max(from, a - step); var hi = a; repeat(9) { val mid = (lo + hi) * 0.5f; for (m in k..2) sh.a[i + m] = mid; if (touches(s, f, k, sh, flat, r)) hi = mid else lo = mid }; a = lo }
                 else a = from + room * (if (k == 2) 0.75f else 1f)
                 for (m in k..2) sh.a[i + m] = a
             }
@@ -261,6 +263,8 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
         return sh
     }
 
+    /** piece [k], or the straight rest of the finger beyond it (round a thick bar the tip gets there first) */
+    private fun touches(s: Int, f: Int, k: Int, sh: Shape, flat: Boolean, r: Float): Boolean { for (m in k..(if (k == 0) 0 else 2)) if (gap(s, f, m, sh, flat, r) < 0f) return true; return false }
     /** how far piece [k] of finger [f] is from touching (negative: inside) */
     private fun gap(s: Int, f: Int, k: Int, sh: Shape, flat: Boolean, r: Float): Float {
         fingerPoints(s, f, sh, fp)

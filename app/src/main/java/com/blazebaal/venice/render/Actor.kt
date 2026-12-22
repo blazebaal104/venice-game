@@ -120,7 +120,7 @@ class Actor(private val ctx: Context) {
         skin.f("uK", k); skin.f("uWorld", 1f)
         skin.vec3("uSunDir", sunDir); skin.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); skin.vec3("uSkyAmb", skyAmb[0], skyAmb[1], skyAmb[2])
         skin.f("uHairTop", b.eye[2] + 0.03f)
-        ChrDraw.parts(skin, m, look, noHead, null, dist > 14f)
+        ChrDraw.parts(skin, m, look, noHead, null, dist > 18f)
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0)
     }
 
@@ -160,7 +160,7 @@ class Actor(private val ctx: Context) {
                 val p = d.parts[i]
                 if (p.nIdx < 1500) null else {
                     val ix = p.idx.duplicate().order(ByteOrder.nativeOrder())
-                    val a = BodyLod.thin(p.verts, p.nVerts, IntArray(p.nIdx) { if (p.idx32) ix.getInt(it * 4) else ix.getShort(it * 2).toInt() and 0xffff }, 0.018f)
+                    val a = BodyLod.thin(p.verts, p.nVerts, IntArray(p.nIdx) { if (p.idx32) ix.getInt(it * 4) else ix.getShort(it * 2).toInt() and 0xffff }, 0.028f)
                     if (a.isEmpty() || a.size > p.nIdx * 0.8f) null else ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer().also { b -> b.put(a); b.flip() }
                 }
             }
