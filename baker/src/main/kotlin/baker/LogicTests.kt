@@ -3035,8 +3035,9 @@ private fun Suite.ferryTests() {
             while (paid < 3 && t < 900f) { val dt = 1f / 30f; t += dt
                 val r = tr.rowing
                 if (tr.phase == Traghetto.Phase.ROW) {      // an ordinary player: pushes on the beat, steers for the ring, then for the berth
-                    val dx = tr.there.ringX - x; val dy = tr.there.ringY - y; val near = hypot(dx, dy) < 9f; var e = (if (near) tr.there.berthH else kotlin.math.atan2(dy, dx)) - h; while (e > PI) e -= 2f * PI.toFloat(); while (e < -PI) e += 2f * PI.toFloat()
-                    r.lateral = (-e * 2.2f + r.yaw * 3f).coerceIn(-1f, 1f); if (!r.held && r.since >= r.beat && !(near && r.v > 0.8f)) { r.held = true; r.drag = 0.05f } else if (r.held) { r.drag += dt / 0.85f; if (r.drag > 1.05f) { r.held = false } }
+                    val b = tr.there; val out = b.u(x, y); val aim = if (out > 24f) 21f else max(FerryStops.BERTH_U, out - 7f)
+                    val dx = b.wx(aim, FerryStops.BERTH_W) - x; val dy = b.wy(aim, FerryStops.BERTH_W) - y; val near = hypot(b.ringX - x, b.ringY - y) < 9f; var e = kotlin.math.atan2(dy, dx) - h; while (e > PI) e -= 2f * PI.toFloat(); while (e < -PI) e += 2f * PI.toFloat()
+                    r.lateral = (-e * 2.2f + r.yaw * 3f).coerceIn(-1f, 1f); if (!r.held && r.since >= r.beat && !(near && r.v > 0.8f && abs(e) < 0.35f)) { r.held = true; r.drag = 0.05f } else if (r.held) { r.drag += dt / 0.85f; if (r.drag > 1.05f) { r.held = false } }
                     crossT += dt; if (tr.canLand) tr.land()
                 }
                 for (ev in tr.update(dt, x, y, h, w)) when (ev) { is Traghetto.Ev.Paid -> { paid++; eur += ev.eur; check(ev.stars >= 3.5f) { "${c.name}: ${ev.stars} stars, ${ev.why}" } }; is Traghetto.Ev.Knock -> knocks++; else -> {} }

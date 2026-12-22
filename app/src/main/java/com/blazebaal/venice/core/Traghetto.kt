@@ -161,7 +161,7 @@ class Traghetto(val crossing: FerryStops.Crossing, start: FerryStops.Stop, cap: 
         stars = (5f - knocks - cut - (roughSum / 6f).coerceAtMost(1.5f) - ((clock - PAR(crossing) * 2.2f) / 60f).coerceIn(0f, 1f)).coerceIn(1f, 5f)
         val rx = there.ringX - x; val ry = there.ringY - y; dist = hypot(rx, ry)
         // near the berth's mouth, slowly and pointing in: she can be taken in
-        val near = dist < 7.5f; val slow = abs(r.v) < 2.1f; val a = angle(h, there.berthH)
+        val near = dist < 8.5f; val slow = abs(r.v) < 2.1f; val a = angle(h, there.berthH)
         canLand = near && slow && a < CROSS; hint = if (!near) "" else if (!slow) "Rallenta: non spingere più" else if (a >= CROSS) "Mettiti parallelo al pontile, prua alla riva" else ""
         lesson.update(dt, r, near, canLand)
     }

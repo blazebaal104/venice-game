@@ -118,10 +118,10 @@ class Rowing {
                 if (free) {
                     // the push is strongest while the blade stands square to the hull, amidships of its arc
                     val arc = 0.55f + 0.9f * sin(PI.toFloat() * s.coerceIn(0f, 1f)).coerceAtLeast(0f).pow(0.8f)
-                    val gain = perStroke * ds * arc / 1.12f * q * (0.86f + 0.14f * rhythm) * (1f - 0.75f * slip)
+                    val gain = perStroke * ds * arc / 1.12f * q * (0.86f + 0.14f * rhythm) * (1f - 0.75f * slip) * (1f - 0.6f * abs(steer))      // pushed out to the side it turns her, and drives her less
                     v += gain / (1f + 0.35f * load)
                     // one oar, to starboard: pushing swings the bow a hair to port, and the finger's side bends it
-                    yaw += (0.012f - steer * 0.20f) * ds * (1f - 0.5f * slip) * (1.15f - 0.25f * load)
+                    yaw += (0.012f - steer * (0.20f + 0.10f * abs(steer))) * ds * (1f - 0.5f * slip) * (1.15f - 0.25f * load)
                     tiltV += (0.012f + 0.05f * (1f - q) + 0.05f * slip) * ds
                 }
             }
