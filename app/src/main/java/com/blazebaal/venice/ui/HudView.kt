@@ -312,7 +312,7 @@ class HudView(ctx: Context) : View(ctx) {
                     Settings.damage && GameState.repairTowFee >= 0 && towRect().contains(x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     fishHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     ambHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    policeHud.hold(id, x, y) -> haptic()
+                    policeHud.patrol.hold(id, x, y) -> haptic()
                     policeHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     stopping() -> if (camId < 0) { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapT0 = 0L }
                     errandHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
@@ -415,7 +415,7 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     private fun release(id: Int) {
-        fishHud.up(id); ambHud.up(id); policeHud.up(id)
+        fishHud.up(id); ambHud.up(id); policeHud.patrol.up(id)
         if (id == leftId || id == -2) { leftId = -1; Controls.leftHeld = false }
         if (id == rightId || id == -2) { rightId = -1; Controls.rightHeld = false }
         if (id == leverId || id == -2) leverId = -1

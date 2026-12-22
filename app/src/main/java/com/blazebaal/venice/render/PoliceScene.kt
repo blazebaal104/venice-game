@@ -423,7 +423,7 @@ class PoliceScene(private val ctx: Context) {
         if (!free(Swim.EDGE - 0.9f, 0f) || !free(Swim.EDGE - 0.9f, side * 1.2f)) return false
         val e = Overboard.side(walk.x, walk.y, walk.z, side, theirs, free) ?: return false; tipAt = e; tipT = 0f
         k.log.add(PatrolCheck.Said(Instinct.WHO, if (why == Overboard.Why.SHOVE) "Mi ha spinto! Questa la paga: decidi sapendo che ha messo le mani addosso a un agente." else "Il legno è fradicio, mi è partito il piede."))
-        com.blazebaal.venice.core.Events.post(if (why == Overboard.Why.SHOVE) "TI HA SPINTO!" else "SCIVOLI!", com.blazebaal.venice.core.Events.WARN, "", cooldownMs = 0)
+        com.blazebaal.venice.ui.Events.post(if (why == Overboard.Why.SHOVE) "TI HA SPINTO!" else "SCIVOLI!", com.blazebaal.venice.ui.Events.WARN, "", cooldownMs = 0)
         val go = e[1] - 0.42f; if (go > 0.05f) walk.walk(walk.place, listOf(floatArrayOf(walk.x + cos(e[0]) * go, walk.y + sin(e[0]) * go, walk.z)))
         return true
     }
