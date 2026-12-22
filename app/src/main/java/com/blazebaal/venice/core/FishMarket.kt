@@ -76,7 +76,7 @@ class MarketVisit {
         linesOn = true; lineT = 0f; this.loads = loads; done = 0; shown = 0f; total = 0f; tied = 0f; go(Phase.MOOR); said = false
         return true
     }
-    private var said = false
+    private var said = false; private var step = 0f; private var sway1 = 0f
     private fun go(p: Phase) { phase = p; t = 0f; hurry = 1f }
     /** whatever was going on ends: the boat is yours where it lies, nothing sold, nothing lost */
     fun abort() { go(Phase.OUT); linesOn = false; loads = emptyList() }
@@ -141,11 +141,13 @@ class MarketVisit {
     /** poses everybody ashore for this moment ([dt] only for the breathing). The fishmonger is there whenever the stall is open */
     fun pose(dt: Float) {
         clock += dt; fish = -1; money = false
-        idle()
+        idle(); monger.x += sway1; step = 0f
         if (!ashore) { inCrate = 0; if (phase == Phase.OUT) shotNow = -1; return }
         me.left = null; me.right = null; me.bend = 0f; me.lean = 0f; me.twist = 0f; me.lookYaw = 0f; me.lookPitch = 0f; me.stance = 0.26f; me.stride = 0f; me.reach = 0.3f
         if (phase == Phase.UNLOAD) carry(t - ABOARD_S) else { me.x = WAIT_X; me.y = FRONT_Y; me.z = Pescheria.QUAY; me.yaw = PI2 + 0.10f; me.lookPitch = -0.12f; crate[0] = Pescheria.CRATE_X; crate[1] = Pescheria.BENCH_Y; crate[2] = Pescheria.TOP; crate[3] = 0f }
         if (phase == Phase.WEIGH) weigh() else if (phase == Phase.PAID) hand() else inCrate = loads.size
+        // he shifts his weight towards what he reaches for
+        sway1 += (step - sway1) * min(1f, dt * 7f); monger.x = MONGER_X + sway1
     }
     private fun idle() {
         val m = monger; m.x = MONGER_X; m.y = BACK_Y; m.z = Pescheria.QUAY; m.yaw = -PI2; m.body = Act.Body.STAND; m.stance = 0.30f; m.stride = 0f; m.bend = 0.03f; m.lean = 0.03f; m.twist = 0.10f * sin(clock * 0.37f); m.reach = 0.35f
@@ -161,7 +163,7 @@ class MarketVisit {
         }
         val m = me; val go = WALK_T; val u = ((s - 0.35f) / go).coerceIn(0f, 1f); way.at(way.length * even(u), w4); m.x = w4[0]; m.y = w4[1]; m.z = w4[2]
         // the floor under the feet: the gunwale, the stage, the steps
-        m.z = if (w4[1] < Pescheria.EDGE - 0.05f) hull[2] else if (w4[1] < -0.22f) Pescheria.DECK else lerp(Pescheria.DECK, Pescheria.QUAY, ramp(w4[1], -0.22f, 0.10f))
+        m.z = if (w4[1] < -0.22f) lerp(hull[2], Pescheria.DECK, ramp(w4[1], Pescheria.EDGE - 0.12f, Pescheria.EDGE + 0.30f)) else lerp(Pescheria.DECK, Pescheria.QUAY, ramp(w4[1], -0.22f, 0.10f))
         m.yaw = if (u <= 0f) PI2 else lerp(w4[3], PI2, max(1f - ramp(u, 0f, 0.12f), ramp(u, 0.85f, 1f)))
         val down = ramp(s, DOWN_AT - 0.75f, DOWN_AT); val off = ramp(s, DOWN_AT + 0.25f, ASHORE_S - 0.1f)
         val c = cos(m.yaw); val n = sin(m.yaw); val hold = 0.37f
@@ -192,7 +194,7 @@ class MarketVisit {
             else { x = lerp(Pescheria.SCALE_X, Pescheria.SOLD_X, c); z = lerp(Pescheria.PAN_Z + 0.04f, top + 0.10f, c) + 0.17f * sin(PI.toFloat() * c) }
             val rest = u in PUT + 0.06f..OFF - 0.05f
             if (u >= GRAB) { fish = i; fishP[0] = x; fishP[1] = y; fishP[2] = z; inCrate = loads.size - i - 1; fishYaw = if (u < OFF) 0f else PI2 * c }
-            m.twist = (x - MONGER_X) * 0.45f; m.lean = 0.10f; m.bend = 0.10f; m.lookPitch = -0.45f; m.lookYaw = (x - MONGER_X) * 0.8f; m.reach = 0.16f
+            m.twist = (x - MONGER_X) * 0.45f; m.lean = 0.10f + 0.05f * abs(x - MONGER_X); m.bend = 0.10f; step = (x - MONGER_X) * 0.36f; m.lookPitch = -0.45f; m.lookYaw = (x - MONGER_X) * 0.8f; m.reach = 0.16f
             if (!rest) {
                 val h = max(0.10f, half * 0.55f); val cy = cos(fishYaw); val sy = sin(fishYaw)
                 m.left = set(fishL, x + cy * h, y + sy * h, z - 0.012f, 0f, -1f, 0f, 0.5f, 0.2f, -1f); m.right = set(fishR, x - cy * h, y - sy * h, z - 0.012f, 0f, -1f, 0f, -0.5f, 0.2f, -1f)

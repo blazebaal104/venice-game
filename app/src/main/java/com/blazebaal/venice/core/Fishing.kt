@@ -22,6 +22,8 @@ object FishData {
                   val a: Float, val b: Float, val eurKg: Float, val fight: Float, val shape: String,
                   val hours: List<IntArray>, val months: Set<Int>, /** 1 common .. 4 very rare */ val rarity: Int) {
         var style = FightStyle(2f, 2f, 1f, 0f, 1f, 1f, 14f)
+        /** the shortest you may keep (cm, 0: any); never to be kept; something that isn't a fish, and what is said about it */
+        var legal = 0f; var guarded = false; var junk = false; var line = ""
         fun grams(cm: Float) = a * cm.pow(b)
         /** 0 the smallest .. 1 the biggest there is */
         fun size(cm: Float) = ((cm - minCm) / max(1f, maxCm - minCm)).coerceIn(0f, 1f)
@@ -49,6 +51,9 @@ object FishData {
     val DIFFICULTY = arrayOf("", "Facile", "Media", "Difficile")
 
     val species = ArrayList<Species>(); val zones = ArrayList<Zone>(); val markets = ArrayList<Market>()
+    /** what else hangs on a hook; how often, and what bringing it ashore is worth */
+    val junk = ArrayList<Species>(); var junkOften = 0f; var junkEur = 2f
+    var fine = 60f; var checks = 0.5f; var baitCost = 0.35f; var iceCost = 0.6f; var trophyOften = 0.03f; var trophyK = 1.5f
     var pay = 3f; var each = 3f
     var hold = floatArrayOf(12f); var ice = floatArrayOf(1f); var bite = floatArrayOf(1f); var line = floatArrayOf(1f)
     var reel = floatArrayOf(2.2f); var cast = floatArrayOf(18f); var finder = floatArrayOf(1f)
@@ -57,7 +62,7 @@ object FishData {
     var loaded = false; private set
 
     fun parse(text: String, lat0: Double, lon0: Double) {
-        species.clear(); zones.clear(); markets.clear()
+        species.clear(); zones.clear(); markets.clear(); junk.clear(); val legal = HashMap<String, Float>(); val guarded = HashSet<String>()
         fun fl(p: List<String>) = FloatArray(p.size - 1) { p[it + 1].trim().toFloat() }
         val fights = HashMap<String, FightStyle>()
         for (raw in text.lineSequence()) {
@@ -68,6 +73,10 @@ object FishData {
                 "hold" -> hold = fl(p); "ice" -> ice = fl(p); "bite" -> bite = fl(p); "line" -> line = fl(p)
                 "reel" -> reel = fl(p); "cast" -> cast = fl(p); "finder" -> finder = fl(p)
                 "sweet" -> { sweet0 = f(1); sweet1 = f(2); fillS = f(3) }
+                "legal" -> for (q in p[1].split(",")) { val v = q.split(":"); legal[v[0].trim()] = v[1].trim().toFloat() }
+                "protected" -> for (q in p[1].split(",")) guarded.add(q.trim())
+                "fine" -> { fine = f(1); checks = f(2) }; "cost" -> { baitCost = f(1); iceCost = f(2) }; "trophy" -> { trophyOften = f(1); trophyK = f(2) }; "junk" -> { junkOften = f(1); junkEur = f(2) }
+                "rubbish" -> { val cm = f(3); junk.add(Species(p[1], p[2], "", "", cm, cm, f(4) * 1000f / cm, 1f, 0f, 0.18f, "junk", listOf(intArrayOf(0, 24)), (1..12).toSet(), 1).also { it.junk = true; it.line = p[5]; it.style = FightStyle(0.2f, 0.4f, 3f, 0f, 0f, 0.4f, 9f) }) }
                 "still" -> { stillV = f(1) / 3.6f; marketR = f(2) }
                 "market" -> markets.add(Market(p[1], p[2], p[3] == "real", p[4].toDouble(), p[5].toDouble(), p[6].split(",").map { it.trim().toInt() }.toSet(), p[7].toInt(), p[8].toInt(), f(9)))
                 "zone" -> zones.add(Zone(p[1], p[2], p[3].toDouble(), p[4].toDouble(), f(5), f(6), f(7), p[8].toInt(), f(9), p[10].split(",").map { val q = it.split(":"); q[0].trim() to q[1].trim().toFloat() }))
@@ -76,12 +85,14 @@ object FishData {
                 "fight" -> fights[p[1]] = FightStyle(f(2), f(3), f(4), f(5), f(6), f(7), f(8))
             }
         }
-        for (s in species) fights[s.id]?.let { s.style = it }
+        for (s in species) { fights[s.id]?.let { s.style = it }; s.legal = legal[s.id] ?: 0f; s.guarded = s.id in guarded }
         for (z in zones) { val q = Places.project(z.lat, z.lon, lat0, lon0); z.x = q[0]; z.y = q[1] }
         for (m in markets) { val q = Places.project(m.lat, m.lon, lat0, lon0); m.x = q[0]; m.y = q[1] }
         loaded = true
     }
-    fun sp(id: String) = species.first { it.id == id }
+    fun sp(id: String) = species.firstOrNull { it.id == id } ?: junk.first { it.id == id }
+    /** what a kind fetches today against its usual price: the market's mood, the same all day and for everybody (0.82 .. 1.2) */
+    fun today(sp: Species, day: Long): Float { val h = (sp.id.hashCode() * 31L + day * 7919L).let { it xor (it ushr 13) } * 0x9E3779B97F4A7C15uL.toLong(); return 0.82f + 0.38f * ((h ushr 40) and 0xFFFF) / 65535f }
     fun marketAt(x: Float, y: Float) = markets.firstOrNull { sqrt((it.x - x) * (it.x - x) + (it.y - y) * (it.y - y)) < marketR }
     fun lv(a: FloatArray, level: Int) = a[level.coerceIn(0, a.size - 1)]
     fun dayNames(d: Set<Int>): String {
@@ -95,12 +106,16 @@ class Fishing(seed: Long = System.nanoTime()) {
     enum class Phase { FREE, READY, PREPARE, STANCE, CHARGE, FLIGHT, WAIT, BITE, FIGHT, LAND, CARD, STOW, REBAIT, PACK }
     /** one fish caught: what, how big, when (ms, for the freshness), the ground, and how cleanly it was taken (1..5) */
     class Catch(val sp: FishData.Species, val cm: Float, val kg: Float, val at: Long, val zone: String, val quality: Int = 3) {
+        /** too short, or a kind that must go back: nobody buys it, and it is fined if they look */
+        val banned get() = !sp.junk && (sp.guarded || cm < sp.legal - 0.05f)
+        /** among the biggest there are */
+        val trophy get() = !sp.junk && sp.size(cm) >= 0.93f
         /** 1 just caught .. 0 spoilt: on ice it keeps "freschissimo" for [iceH] hours, then fades over as long again */
         fun fresh(now: Long, iceH: Float): Float {
             val h = (now - at) / 3_600_000f
             return if (h <= iceH) 1f else (1f - (h - iceH) / max(0.5f, iceH)).coerceIn(0f, 1f)
         }
-        fun value(now: Long, iceH: Float, factor: Float) = (FishData.each * sp.rarity + kg * sp.eurKg * FishData.pay) * (0.85f + 0.05f * quality) * factor * (0.35f + 0.65f * fresh(now, iceH))
+        fun value(now: Long, iceH: Float, factor: Float) = if (sp.junk || banned) 0f else (if (trophy) FishData.trophyK else 1f) * FishData.today(sp, now / 86_400_000L) * (FishData.each * sp.rarity + kg * sp.eurKg * FishData.pay) * (0.85f + 0.05f * quality) * factor * (0.35f + 0.65f * fresh(now, iceH))
         val place get() = FishData.zones.firstOrNull { it.id == zone }?.name ?: "Laguna di Venezia"
     }
     sealed class Ev {
@@ -108,7 +123,11 @@ class Fishing(seed: Long = System.nanoTime()) {
         class Landed(val c: Catch, val record: Boolean, val first: Boolean) : Ev()
         class Lost(val why: String) : Ev()
         class Moved(val name: String) : Ev()
-        class Sold(val eur: Float, val n: Int, val market: String) : Ev()
+        class Sold(val eur: Float, val n: Int, val market: String, /** bait and ice, already taken off */ val spent: Float = 0f) : Ev()
+        /** the coast guard looked into the boxes: [n] fish that shouldn't have been there */
+        class Fined(val eur: Float, val n: Int) : Ev()
+        /** rubbish taken out of the lagoon */
+        class Ashore(val name: String, val eur: Float) : Ev()
         class Cue(val kind: What) : Ev()
     }
     /** what is heard and felt */
@@ -156,6 +175,10 @@ class Fishing(seed: Long = System.nanoTime()) {
     val best = HashMap<String, Float>()      // species id -> longest cm
     val count = HashMap<String, Int>()       // species id -> how many landed
     var landed = 0; var lost = 0; var earned = 0f
+    /** the heaviest of each kind (kg) and the ground it came from; what this trip has cost; rubbish taken out, fish let go that had to */
+    val heavy = HashMap<String, Float>(); val where = HashMap<String, String>(); var spent = 0f; var cleaned = 0; var freed = 0
+    /** how willing they are in this water (the tide on the move, the weather): 0.6 .. 1.3, from the caller */
+    var mood = 1f
 
     val holdKg: Float get() { var k = 0f; for (i in hold.indices) k += hold.getOrNull(i)?.kg ?: 0f; return k }
     val holdCap get() = FishData.lv(FishData.hold, holdLv)
@@ -217,10 +240,10 @@ class Fishing(seed: Long = System.nanoTime()) {
                 if (biteLeft <= 0f) { hooked = null; go(Phase.WAIT); waitLeft = nextWait(hour, month) * 0.8f; nibbleT = 2f; lost++; ev.add(Ev.Lost("Troppo tardi: il pesce ha lasciato l'esca")) }
             }
             Phase.FIGHT -> fightTick(dt, out, ev)
-            Phase.PREPARE -> if (t >= FishStage.PREPARE_S) { prepared++; go(Phase.STANCE) }
+            Phase.PREPARE -> if (t >= FishStage.PREPARE_S) { prepared++; spent += FishData.baitCost; go(Phase.STANCE) }
             Phase.LAND -> if (t >= FishStage.LAND_S) card(ev)
             Phase.STOW -> if (t >= FishStage.STOW_S) { current = null; go(Phase.REBAIT) }
-            Phase.REBAIT -> if (t >= FishStage.REBAIT_S + (if (rodDown) FishStage.PICK_S else 0f)) { rodDown = false; go(Phase.STANCE) }
+            Phase.REBAIT -> if (t >= FishStage.REBAIT_S + (if (rodDown) FishStage.PICK_S else 0f)) { rodDown = false; spent += FishData.baitCost; go(Phase.STANCE) }
             Phase.PACK -> if (t >= FishStage.PACK_S) { go(Phase.FREE); zone = here }
             else -> {}
         }
@@ -232,12 +255,14 @@ class Fishing(seed: Long = System.nanoTime()) {
 
     private fun bite(ev: MutableList<Ev>, hour: Int, month: Int) {
         val z = zone ?: return
-        val s = pick(z.ground, hour, month); hooked = s
+        // now and then it is no fish at all (never among your first)
+        val rubbish = landed > 2 && FishData.junk.isNotEmpty() && rnd.nextFloat() < FishData.junkOften
+        val s = if (rubbish) FishData.junk[rnd.nextInt(FishData.junk.size)] else pick(z.ground, hour, month); hooked = s
         // most fish are small, a few big; the far, perfect casts and a rich ground find the bigger ones
         val u = rnd.nextFloat().let { it * it }
         val d = sqrt((floatX - tipX) * (floatX - tipX) + (floatY - tipY) * (floatY - tipY))
         val luck = 0.10f * (d / FishData.cast.last()).coerceIn(0f, 1f) + (if (perfect) 0.06f else 0f) + 0.008f * baitLv + 0.03f * (z.ground.difficulty - 1)
-        hookedCm = s.minCm + (s.maxCm - s.minCm) * (0.12f + 0.88f * u + luck).coerceIn(0f, 1f)
+        hookedCm = s.minCm + (s.maxCm - s.minCm) * (if (!rubbish && landed > 5 && rnd.nextFloat() < FishData.trophyOften) 0.94f + 0.06f * rnd.nextFloat() else (0.02f + 0.86f * u + luck * (0.25f + 0.9f * u)).coerceIn(0f, 0.91f))
         biteLeft = FishData.lv(FishData.bite, gearLv) * (1.08f - 0.08f * z.ground.difficulty) * (if (learning) 1.8f else 1f)
         biteAll = biteLeft
         go(Phase.BITE); float.peck(2.4f); ev.add(Ev.Cue(What.BITE))
@@ -272,6 +297,8 @@ class Fishing(seed: Long = System.nanoTime()) {
         val clean = 1f - (gaugeOver / max(3f, fightT) * 2.2f).coerceIn(0f, 1f)
         val q = (1f + 2.6f * clean + 1.0f * strikeK + (if (perfect) 0.6f else 0f)).roundToInt().coerceIn(1, 5)
         val c = Catch(s, cm, kg, System.currentTimeMillis(), zone?.ground?.id ?: "", q)
+        if (s.junk) { current = c; hooked = null; go(Phase.CARD); ev.add(Ev.Landed(c, false, false)); return }
+        if ((heavy[s.id] ?: 0f) < c.kg) { heavy[s.id] = c.kg; where[s.id] = c.zone }
         val old = best[s.id]; val record = old == null || old < c.cm
         if (record) best[s.id] = c.cm
         count[s.id] = (count[s.id] ?: 0) + 1; landed++
@@ -326,19 +353,24 @@ class Fishing(seed: Long = System.nanoTime()) {
     fun abort() { current?.let { if (holdKg + it.kg <= holdCap) hold.add(it) }; current = null; hooked = null; reeling = false; go(Phase.FREE); zone = null; zones.close() }
 
     /** the card's buttons: keep it (if there is room) or let it go */
-    val fits get() = current?.let { holdKg + it.kg <= holdCap } ?: false
+    val fits get() = current?.let { it.sp.junk || holdKg + it.kg <= holdCap } ?: false
     fun keep(ev: MutableList<Ev>): Boolean {
         val c = current ?: return false
         if (phase != Phase.CARD) return false
         if (!fits) { ev.add(Ev.Info("Ghiacciaia piena: liberalo o vendi il pescato", false)); return false }
-        hold.add(c); kept = true; go(Phase.STOW); return true
+        if (c.sp.junk) { cleaned++; earned += FishData.junkEur; kept = true; go(Phase.STOW); ev.add(Ev.Ashore(c.sp.it, FishData.junkEur)); return true }
+        hold.add(c); spent += c.kg * FishData.iceCost; kept = true; go(Phase.STOW); return true
     }
-    fun letGo() { if (phase == Phase.CARD) { kept = false; go(Phase.STOW) } }
+    fun letGo() { if (phase == Phase.CARD) { if (current?.banned == true) freed++; kept = false; go(Phase.STOW) } }
 
     /** what each fish in the boxes fetches here and now */
     fun price(c: Catch, m: FishData.Market, now: Long) = c.value(now, iceH, m.factor) * (1f + BONUS * upgrades)
     /** the hold as it goes over the scale: what the receipt says, and exactly what [sell] pays */
-    fun weigh(m: FishData.Market, now: Long) = MarketVisit.weighOut(hold) { price(it, m, now) }
+    fun weigh(m: FishData.Market, now: Long) = MarketVisit.weighOut(hold.filter { !it.banned }) { price(it, m, now) }
+    /** fish aboard that nobody may sell */
+    val bannedAboard get() = hold.count { it.banned }
+    /** you are at the market with some of those: now and then somebody in uniform looks. They are gone either way */
+    fun inspect(ev: MutableList<Ev>): Float { val n = bannedAboard; if (n == 0) return 0f; hold.removeAll { it.banned }; if (rnd.nextFloat() >= FishData.checks) { ev.add(Ev.Info(if (n == 1) "Un pesce fuori regola: al banco non lo vogliono" else "$n pesci fuori regola: al banco non li vogliono", false)); return 0f }; val e = FishData.fine * n; ev.add(Ev.Fined(e, n)); return e }
     /** the ice boxes are getting full: time for the market */
     val nearlyFull get() = holdKg >= holdCap * 0.8f
     /** the boat is lost under you (sunk, or put somewhere else): what you had on ice stays, the shoals stay, you are at the wheel */
@@ -347,9 +379,9 @@ class Fishing(seed: Long = System.nanoTime()) {
     fun sell(m: FishData.Market, dow: Int, hour: Int, now: Long, ev: MutableList<Ev>): Float {
         if (!m.isOpen(dow, hour)) { ev.add(Ev.Info("${m.name} chiuso: ${m.hours}", false)); return 0f }
         if (hold.isEmpty()) { ev.add(Ev.Info("Non hai pesce da vendere", false)); return 0f }
-        val eur = MarketVisit.sum(weigh(m, now)); val n = hold.size
+        val gross = MarketVisit.sum(weigh(m, now)); val cost = min(spent, gross * 0.5f); val eur = gross - cost; val n = hold.size; spent = 0f
         hold.clear(); earned += eur
-        ev.add(Ev.Sold(eur, n, m.name))
+        ev.add(Ev.Sold(eur, n, m.name, cost))
         return eur
     }
 
@@ -365,24 +397,26 @@ class Fishing(seed: Long = System.nanoTime()) {
         val s = zone ?: return 15f; val z = s.ground
         val life = z.weights.sumOf { (id, w) -> (w * FishData.sp(id).activity(hour, month)).toDouble() }.toFloat() / max(1f, z.weights.sumOf { it.second.toDouble() }.toFloat())
         val k = (1f - 0.08f * baitLv) * FishData.lv(FishData.finder, finderLv)
-        return (4.5f + 6f * (1f - life)) * (0.7f + 0.6f * rnd.nextFloat()) * k * (if (s.leaving) 3f else 1f) + 1.2f
+        return (4.5f + 6f * (1f - life)) * (0.7f + 0.6f * rnd.nextFloat()) * k * (if (s.leaving) 3f else 1f) / mood.coerceIn(0.6f, 1.3f) + 1.2f
     }
 
     /** the save: records, log, hold (as text, one item a line) */
     fun saveText(): String = buildString {
-        append("n|$landed|$lost|$earned\n"); append("p|$prepared\n")
+        append("n|$landed|$lost|$earned\n"); append("p|$prepared\n"); append("x|$spent|$cleaned|$freed\n"); for ((k, v) in heavy) append("k|$k|$v|${where[k] ?: ""}\n")
         for ((k, v) in best) append("b|$k|$v\n")
         for ((k, v) in count) append("c|$k|$v\n")
         for (c in hold) append("h|${c.sp.id}|${c.cm}|${c.kg}|${c.at}|${c.zone}|${c.quality}\n")
     }
     /** also reads the saves from before the job was rebuilt (no "p", no quality) */
     fun loadText(t: String) {
-        best.clear(); count.clear(); hold.clear()
+        best.clear(); count.clear(); hold.clear(); heavy.clear(); where.clear()
         for (ln in t.lineSequence()) {
             val p = ln.split("|"); if (p.size < 2) continue
             try { when (p[0]) {
                 "n" -> { landed = p[1].toInt(); lost = p[2].toInt(); earned = p[3].toFloat() }
                 "p" -> prepared = p[1].toInt()
+                "x" -> { spent = p[1].toFloat(); cleaned = p[2].toInt(); freed = p[3].toInt() }
+                "k" -> { heavy[p[1]] = p[2].toFloat(); where[p[1]] = p.getOrNull(3) ?: "" }
                 "b" -> best[p[1]] = p[2].toFloat()
                 "c" -> count[p[1]] = p[2].toInt()
                 "h" -> FishData.species.firstOrNull { it.id == p[1] }?.let { hold.add(Catch(it, p[2].toFloat(), p[3].toFloat(), p[4].toLong(), p[5], p.getOrNull(6)?.toInt() ?: 3)) }

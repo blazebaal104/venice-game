@@ -200,15 +200,17 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         if (!FishingRun.cardDrawn) pic(k.sp.id)?.let { m -> val q = min(p.width() / m.width, p.height() / m.height); c.drawBitmap(m, null, RectF(p.centerX() - m.width * q / 2, p.centerY() - m.height * q / 2, p.centerX() + m.width * q / 2, p.centerY() + m.height * q / 2), ink.bmp) }
         else if (!turned) fit("trascina per girarlo · due dita per ingrandire", p.centerX(), p.bottom - 6 * s, p.width() - 12 * s, 9f, Color.argb(190, 255, 255, 255), Theme.condensed, Paint.Align.CENTER)
         ink.stroke.color = Color.argb(90, 150, 230, 250); ink.stroke.strokeWidth = 1.2f * s; c.drawRoundRect(p, 14 * s, 14 * s, ink.stroke)
-        val tag = if (rec) "RECORD!" else if (FishingRun.cardFirst) "PRIMA VOLTA" else ""
-        if (tag.isNotEmpty()) { val w = ink.width(tag, 10.5f, Theme.black) + 18 * s; val t = RectF(p.right - w - 6 * s, p.top + 6 * s, p.right - 6 * s, p.top + 25 * s); ink.fill.style = Paint.Style.FILL; ink.fill.color = if (rec) gold else blue; c.drawRoundRect(t, 9 * s, 9 * s, ink.fill); ink.label(tag, t.centerX(), t.centerY() + 4 * s, 10.5f, Theme.INK, Paint.Align.CENTER, Theme.black) }
+        val bad = k.banned; val junk = k.sp.junk
+        val tag = if (bad) (if (k.sp.guarded) "SPECIE PROTETTA" else "SOTTO MISURA") else if (k.trophy) "TROFEO!" else if (rec) "RECORD!" else if (FishingRun.cardFirst) "PRIMA VOLTA" else ""
+        if (tag.isNotEmpty()) { val w = ink.width(tag, 10.5f, Theme.black) + 18 * s; val t = RectF(p.right - w - 6 * s, p.top + 6 * s, p.right - 6 * s, p.top + 25 * s); ink.fill.style = Paint.Style.FILL; ink.fill.color = if (bad) Color.rgb(214, 62, 52) else if (rec || k.trophy) gold else blue; c.drawRoundRect(t, 9 * s, 9 * s, ink.fill); ink.label(tag, t.centerX(), t.centerY() + 4 * s, 10.5f, Theme.INK, Paint.Align.CENTER, Theme.black) }
         val x = r.left + 13 * s; val w = r.width() - 26 * s; val y = r.bottom - FishBoxes.WORDS * s
         fit(k.sp.it, x, y + 21 * s, w, 20f, Theme.TEXT, Theme.black)
-        fit("«${k.sp.ven}» in veneziano  ·  ${k.sp.sci}", x, y + 35 * s, w, 11f, blue, Theme.condensed)
+        fit(if (junk) "Non è un pesce" else "«${k.sp.ven}» in veneziano  ·  ${k.sp.sci}", x, y + 35 * s, w, 11f, blue, Theme.condensed)
         fit("${num(k.cm, 1)} cm   ·   ${if (k.kg < 1f) "${(k.kg * 1000).roundToInt()} g" else "${num(k.kg, 2)} kg"}", x, y + 55 * s, w, 16f, Theme.TEXT, Theme.black)
-        fit("${FishData.RARITY[k.sp.rarity]}  ·  qualità ${"★".repeat(k.quality)}${"☆".repeat(5 - k.quality)}", x, y + 71 * s, w, 11.5f, gold)
+        if (junk) fit(k.sp.line, x, y + 71 * s, w, 11.5f, gold) else if (bad) fit(if (k.sp.guarded) "Va sempre ributtata: tenerla costa una multa" else "Minimo ${num(k.sp.legal, 0)} cm: tenerlo costa una multa", x, y + 71 * s, w, 11.5f, Color.rgb(255, 128, 112))
+        else fit("${FishData.RARITY[k.sp.rarity]}  ·  qualità ${"★".repeat(k.quality)}${"☆".repeat(5 - k.quality)}", x, y + 71 * s, w, 11.5f, gold)
         fit("${k.place}  ·  ${java.text.SimpleDateFormat("d MMM yyyy, HH:mm", Locale.ITALY).format(java.util.Date(k.at))}", x, y + 86 * s, w, 10.5f, Theme.TEXT_DIM, Theme.condensed)
-        button(rf(b.free(a)), "RILASCIA", Color.GRAY, false, 0f, 13f); val fits = f.fits; button(rf(b.keep(a)), if (fits) "TIENI" else "PIENA", if (fits) blue else Color.GRAY, fits, 0f, 13f)
+        val fits = f.fits; button(rf(b.free(a)), if (junk) "BUTTA" else if (bad) "LIBERALO" else "RILASCIA", if (bad) blue else Color.GRAY, bad, 0f, 13f); button(rf(b.keep(a)), if (!fits) "PIENA" else if (junk) "PORTA A TERRA" else "TIENI", if (fits && !bad) blue else Color.GRAY, fits && !bad, 0f, if (junk) 11.5f else 13f)
     }
 
     // ---------------------------------------------------------------- the fingers, each with its own work

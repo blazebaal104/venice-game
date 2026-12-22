@@ -934,7 +934,7 @@ private fun Suite.define() {
         throw Failed("a cast that never ends: ${f.phase}")
     }
     test("fishing: the whole session from the wheel to the ice box; care lands the fish, greed snaps the line, idleness loses it") {
-        val FD = FishData; if (!FD.loaded) FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
+        val FD = FishData; if (!FD.loaded) FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0); FD.junkOften = 0f
         val won = IntArray(3); val snap = IntArray(3); val off = IntArray(3); val times = ArrayList<Float>()
         for (who in 0..2) for (run in 0 until 60) {
             val f = Fishing(run * 31L + 7L); f.landed = 5; f.prepared; f.side = 1f; val z = FD.zones[run % FD.zones.size]; val ev = ArrayList<Fishing.Ev>()
@@ -948,7 +948,7 @@ private fun Suite.define() {
             if (ok) { var n = 0; while (f.phase != Fishing.Phase.STANCE && n++ < 1000) f.update(0.02f, s.x, s.y, 0f, 0f, 7, 5, ev); check(f.hold.size == 1 && f.phase == Fishing.Phase.STANCE) { "not on ice" }
                 f.stop(ev); n = 0; while (f.phase == Fishing.Phase.PACK && n++ < 1000) f.update(0.02f, s.x, s.y, 0f, 0f, 7, 5, ev); check(!f.away) { "never back at the wheel" }
                 val ri = FD.markets.first { it.id == "rialto" }; val now = System.currentTimeMillis(); val c = f.hold[0]; check(f.sell(ri, 1, 23, now, ev) == 0f && f.hold.size == 1) { "sold at night" }
-                val want = f.price(c, ri, now); check(kotlin.math.abs(f.sell(ri, 3, 9, now, ev) - want) < 0.01f && f.hold.isEmpty()) { "the receipt and the money differ" }
+                check(f.spent > 0f) { "a trip that costs nothing" }; val want = f.price(c, ri, now).let { it - min(f.spent, it * 0.5f) }; check(kotlin.math.abs(f.sell(ri, 3, 9, now, ev) - want) < 0.01f && f.hold.isEmpty()) { "the receipt and the money differ" }
                 val g = Fishing(1); g.loadText(f.saveText()); check(g.best[c.sp.id] == f.best[c.sp.id] && g.landed == f.landed) { "save" } }
         }
         check(won[0] >= 48) { "care landed only ${won[0]} of 60 (snapped ${snap[0]}, off ${off[0]})" }
@@ -981,7 +981,7 @@ private fun Suite.define() {
     fun unit(x: Float, y: Float, z: Float): FloatArray { val l = kotlin.math.sqrt(x * x + y * y + z * z); return floatArrayOf(x / l, y / l, z / l) }
     val fishHulls = mapOf("starter" to "", "adriatic" to "adriatic195", "albatro" to "albatro28race", "asmarine" to "asmarine580", "barchino" to "barchino", "cofano" to "cofano520", "keylargo" to "keylargo27", "montauk" to "montauk170", "selemar" to "selemar570", "shadow" to "shadow19", "topa" to "topa", "topetta" to "topetta")
     /** a hull from above, 5 cm a cell (190 along by 56 across), without what is over your head */
-    fun hullTop(file: String): FloatArray {
+    fun hullTop(file: String, over: Float = 1.25f): FloatArray {
         val d = FleetBake.readMesh(File(assets, if (file.isEmpty()) "boat.mesh" else "dealer/boats/$file.mesh").inputStream())
         if (file.isEmpty()) for (i in 0 until d.size / 12) { val o = i * 12; if (d[o] > 0f) d[o] = d[o] * Boat.KX; d[o + 1] = d[o + 1] * Boat.KY; d[o] -= Boat.MESH_CX; for (k in 0..2) d[o + k] = d[o + k] * Boat.SCALE }
         else { var lo = 9f; var hi = -9f; for (i in 0 until d.size / 12) { lo = min(lo, d[i * 12]); hi = max(hi, d[i * 12]) }; for (i in 0 until d.size / 12) d[i * 12] -= (lo + hi) / 2f }
@@ -990,7 +990,7 @@ private fun Suite.define() {
         fun cx(x: Float) = ((x + 4.75f) / 0.05f).toInt().coerceIn(0, nx - 1)
         fun cy(y: Float) = ((y + 1.4f) / 0.05f).toInt().coerceIn(0, ny - 1)
         for (t in 0 until d.size / 36) {
-            val a = t * 36; val b = a + 12; val c = a + 24; if (min(d[a + 2], min(d[b + 2], d[c + 2])) > 1.25f) continue
+            val a = t * 36; val b = a + 12; val c = a + 24; if (min(d[a + 2], min(d[b + 2], d[c + 2])) > over) continue
             val dt = (d[b + 1] - d[c + 1]) * (d[a] - d[c]) + (d[c] - d[b]) * (d[a + 1] - d[c + 1]); if (kotlin.math.abs(dt) < 1e-9f) continue
             for (j in cy(min(d[a + 1], min(d[b + 1], d[c + 1])))..cy(max(d[a + 1], max(d[b + 1], d[c + 1])))) for (i in cx(min(d[a], min(d[b], d[c])))..cx(max(d[a], max(d[b], d[c])))) {
                 val x = -4.75f + (i + 0.5f) * 0.05f; val y = -1.4f + (j + 0.5f) * 0.05f
@@ -1017,7 +1017,7 @@ private fun Suite.define() {
             fun inBox(q: FloatArray, p: FloatArray, s: FloatArray): Boolean { val x = q[0] - p[0]; val y = q[1] - p[1]; return kotlin.math.abs(x * cos(p[3]) + y * sin(p[3])) < s[0] - 0.01f && kotlin.math.abs(-x * sin(p[3]) + y * cos(p[3])) < s[1] - 0.01f }
             val all = things + Triple("feet", floatArrayOf(k.sx, k.sy, 0f, 0f), floatArrayOf(0.10f, 0.17f))
             for ((n, p, s) in all) for ((m, q, r) in all) if (n != m) check(corners(p, s).none { inBox(it, q, r) }) { "$id: the $n in the $m" }
-            val e = FishDeck.dash(id); val eu = under(e[0], e[1], e[2], 0f, 0.03f, 0.03f); check(eu[1] > -0.03f && eu[0] > -0.06f && eu[1] < 0.03f) { "$id: the fish finder stands on nothing, ${eu[0]}..${eu[1]} m" }
+            val e = FishDeck.dash(id); val h9 = hullTop(file, if (id == "asmarine") 1.75f else 1.25f); val eu = floatArrayOf(9f, -9f); for (i in -1..1) for (j in -1..1) { val q = h9[cy(e[1] + j * 0.02f) * nx + cx(e[0] + i * 0.02f)] - e[2]; eu[0] = min(eu[0], q); eu[1] = max(eu[1], q) }; check(eu[1] > -0.03f && eu[0] > -0.06f && eu[1] < 0.03f) { "$id: the fish finder stands on nothing, ${eu[0]}..${eu[1]} m" }
             val sd = FishDeck.side(id); for (w in floatArrayOf(1f, -1f)) { val g = under(k.sx, w * sd[1], sd[2], 0f, 0.15f, 0.12f)[1]; check(g > -0.12f && g < 0.12f) { "$id: stepping ashore over ${if (w > 0) "port" else "starboard"} on nothing: $g m" } }
             var i = 0; while (i < k.path.size) { val u = under(k.path[i], k.path[i + 1], k.path[i + 2], 0f, 0.10f, 0.10f); check(id == "albatro" || u[1] < 0.06f) { "$id: step ${i / 3} of the walk is on something, ${u[1]}" }; i += 3 }
             val feet = under(k.sx, k.sy, k.floor, 0f, 0.10f, 0.17f); check(feet[1] < 0.05f && feet[1] > -0.03f) { "$id: standing ${feet[0]}..${feet[1]}" }

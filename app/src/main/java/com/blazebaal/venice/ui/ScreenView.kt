@@ -619,7 +619,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 lx, r.top + 66 * dp, lw, 11.5f, Theme.YELLOW, Theme.condensedBold)
             val zs = FD.zones.filter { z -> z.weights.any { it.first == sp.id } }.joinToString(", ") { it.name }
             fitLabel("Dove: $zs", lx, r.top + 84 * dp, lw, 10f, Theme.TEXT_DIM, Theme.condensed)
-            fitLabel("€ ${sp.eurKg.roundToInt()}/kg al mercato", lx, r.top + 100 * dp, lw, 10f, Theme.TEXT_FAINT, Theme.condensed)
+            val rule = if (sp.guarded) "protetta, si ributta sempre" else (if (sp.legal > 0f) "minimo ${sp.legal.roundToInt()} cm · " else "") + "oggi € ${String.format(java.util.Locale.ITALY, "%.1f", sp.eurKg * FD.today(sp, System.currentTimeMillis() / 86_400_000L))}/kg"
+            val spot = f.where[sp.id]?.let { id -> FD.zones.firstOrNull { it.id == id }?.name }
+            fitLabel(rule + (if (got && spot != null) " · il più pesante: $spot" else ""), lx, r.top + 100 * dp, lw, 10f, if (sp.guarded) Theme.TEAL else Theme.TEXT_FAINT, Theme.condensed)
         }
         c.restoreToCount(sv)
     }

@@ -3,7 +3,7 @@
 #
 # ---- economy and gear (one line each, a number for each level 0..5 of its ladder)
 # pay|multiplier on the market's price per kg (the game's money is faster than real money, like the taxi's fares)|euros every fish is worth on top, times its rarity
-pay|7.0|3
+pay|13.2|5.6
 # hold|kg the ice boxes take at each Ghiacciaia level
 hold|6|9|13|18|25|35
 # ice|hours of real time a catch keeps "freschissimo" on ice at each Ghiacciaia level; fish lose freshness after that
@@ -49,15 +49,15 @@ zone|largo|Al largo del Lido|45.41219|12.39746|120|200|12|3|0.35|branzin:6,barbo
 # ---- species: id|italiano|scientific|veneziano|min cm|max cm|a|b (weight g = a cm^b)|EUR/kg|strength 0..1|shape|back rgb|belly rgb|pattern|hours it bites|months|rarity 1 comune .. 4 molto rara
 # The strength feeds the line's pull, a and b are published length/weight relations (rounded).
 species|go|Ghiozzo gò|Zosterisessor ophiocephalus|gò|10|25|0.0095|3.10|18|0.25|fish|95,90,62|196,188,150|spots|6-11|1,2,3,4,5,6,7,8,9,10,11,12|1
-species|branzin|Spigola (branzino)|Dicentrarchus labrax|branzin|25|80|0.0089|3.07|30|0.85|fish|92,104,116|230,232,236|plain|4-8,18-22|1,2,3,4,5,9,10,11,12|3
-species|orada|Orata|Sparus aurata|orada|20|55|0.0120|3.00|28|0.75|fish|120,130,138|222,224,226|gold|7-12,16-19|4,5,6,7,8,9,10|3
-species|volpina|Cefalo (muggine)|Mugil cephalus|volpina|25|60|0.0105|2.95|9|0.6|fish|80,96,110|214,218,222|stripes|9-17|3,4,5,6,7,8,9,10,11|1
-species|bosega|Cefalo bosega|Chelon labrosus|bosega|25|55|0.0110|2.95|8|0.55|fish|88,98,104|210,214,216|stripes|9-17|3,4,5,6,7,8,9,10,11|2
+species|branzin|Spigola (branzino)|Dicentrarchus labrax|branzin|17|80|0.0089|3.07|30|0.85|fish|92,104,116|230,232,236|plain|4-8,18-22|1,2,3,4,5,9,10,11,12|3
+species|orada|Orata|Sparus aurata|orada|14|55|0.0120|3.00|28|0.75|fish|120,130,138|222,224,226|gold|7-12,16-19|4,5,6,7,8,9,10|3
+species|volpina|Cefalo (muggine)|Mugil cephalus|volpina|16|60|0.0105|2.95|9|0.6|fish|80,96,110|214,218,222|stripes|9-17|3,4,5,6,7,8,9,10,11|1
+species|bosega|Cefalo bosega|Chelon labrosus|bosega|16|55|0.0110|2.95|8|0.55|fish|88,98,104|210,214,216|stripes|9-17|3,4,5,6,7,8,9,10,11|2
 species|bisato|Anguilla|Anguilla anguilla|bisato|40|90|0.0007|3.20|22|0.7|eel|58,62,40|170,160,110|plain|20-5|5,6,7,8,9,10,11|4
-species|sfogio|Sogliola|Solea solea|sfogio|18|35|0.0068|3.10|35|0.35|flat|120,96,70|236,230,220|spots|19-6|1,2,3,4,10,11,12|3
-species|passera|Passera|Platichthys flesus|passera|18|40|0.0105|3.00|12|0.35|flat|96,88,62|238,236,228|spots|0-24|1,2,3,4,11,12|2
+species|sfogio|Sogliola|Solea solea|sfogio|15|35|0.0068|3.10|35|0.35|flat|120,96,70|236,230,220|spots|19-6|1,2,3,4,10,11,12|3
+species|passera|Passera|Platichthys flesus|passera|12|40|0.0105|3.00|12|0.35|flat|96,88,62|238,236,228|spots|0-24|1,2,3,4,11,12|2
 species|anguela|Latterino|Atherina boyeri|anguela|6|12|0.0060|3.10|14|0.1|fish|160,186,180|238,240,240|band|6-19|1,2,3,4,5,6,7,8,9,10,11,12|1
-species|barbon|Triglia|Mullus barbatus|barbon|12|25|0.0094|3.10|24|0.3|fish|208,96,80|240,210,196|plain|6-12|5,6,7,8,9,10|2
+species|barbon|Triglia|Mullus barbatus|barbon|9|25|0.0094|3.10|24|0.3|fish|208,96,80|240,210,196|plain|6-12|5,6,7,8,9,10|2
 species|sepa|Seppia|Sepia officinalis|sepa|10|25|0.2100|2.70|16|0.45|cuttle|120,104,86|226,214,196|zebra|17-23|2,3,4,5,6|2
 species|canocia|Canocchia (cicala di mare)|Squilla mantis|canocia|10|20|0.0110|3.00|20|0.3|mantis|188,178,150|226,220,200|plain|18-6|10,11,12,1,2,3|3
 species|moeca|Granchio (moeca)|Carcinus aestuarii|moeca|4|7|0.2500|2.90|60|0.15|crab|70,96,60|196,190,150|plain|0-24|3,4,5,10,11|4
@@ -76,3 +76,19 @@ fight|sepa|1|4|2|0|1|4|14
 fight|canocia|1|1|3|0|4|3|10
 fight|go|2|1|4|0|1|1|9
 fight|moeca|1|1|3|0|2|3|8
+#
+# ---- the rules. legal|species:the shortest you may keep (cm),...   (EU 2019/1241, annex IX, and DPR 1639/68 for the sea's species; rounded for the game)
+legal|branzin:25,orada:20,sfogio:20,barbon:11,volpina:20,bosega:20,passera:15
+# never to be kept: the eel may only be let go again by who fishes for sport (national rules on Anguilla anguilla, 2025 and 2026)
+protected|bisato
+# fine|euros for each fish aboard that shouldn't be|how likely a check is when you moor at the market with one
+fine|60|0.6
+# cost|bait a cast (euros)|ice a kg of catch (euros)
+cost|0.35|0.6
+# trophy|how often one is hooked|what it fetches against its price
+trophy|0.03|1.6
+# junk|how often something that isn't a fish hangs on the hook|euros for bringing it ashore      then id|name|cm|kg|what is said
+junk|0.05|2
+rubbish|stivale|Stivale di gomma|34|0.9|Quarantadue, sinistro. Il destro sarà a Pellestrina.
+rubbish|bottiglia|Bottiglia|30|0.5|Niente messaggio dentro. Solo laguna.
+rubbish|ancora|Ancorotto arrugginito|46|2.4|Qualcuno, da qualche parte, sta ancora andando alla deriva.

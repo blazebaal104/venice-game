@@ -172,7 +172,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         if (i > 0) yaw += wrap(way(i - 1) - dir) * 0.5f * (1f - ramp(u, 0f, 0.45f))
         if (i < n) yaw += wrap(way(i + 1) - dir) * 0.5f * ramp(u, 0.55f, 1f)
         yaw = lerpA(0f, yaw, ramp(k, 0f, 0.12f)); yaw = lerpA(yaw, endYaw, ramp(k, 0.80f, 1f))
-        body(lerp(px(i), px(i + 1), u), lerp(py(i), py(i + 1), u), lerp(pz(i), pz(i + 1), ramp(u, 0f, 0.42f)), yaw); act.stance = 0.22f
+        body(lerp(px(i), px(i + 1), u), lerp(py(i), py(i + 1), u), lerp(pz(i), pz(i + 1), ramp(u, 0f, 0.56f)), yaw); act.stance = 0.22f
     }
 
     /** [f] the session; [fl3] the float (or the fish on the line) in the boat's frame */

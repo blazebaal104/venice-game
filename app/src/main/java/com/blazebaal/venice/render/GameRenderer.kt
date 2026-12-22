@@ -3455,7 +3455,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 com.blazebaal.venice.jobs.PoliceRun.mission?.fire?.let { f -> if (hypot(f[0] - boat.x, f[1] - boat.y) < 500f) blast.engineSmoke(sdt, f[0], f[1], 1.1f, 0f, 0f, 8f) }
                 police.smoke()?.let { e -> com.blazebaal.venice.jobs.PoliceRun.shown?.let { p -> blast.engineSmoke(sdt, e[0], e[1], e[2], cos(p.boat.heading) * p.boat.surge, sin(p.boat.heading) * p.boat.surge, p.engine * 55f) } } }
             catch (e: Throwable) { android.util.Log.e(JX, "police", e); jobFault() }
-            try { com.blazebaal.venice.jobs.FishingRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp, ctx); com.blazebaal.venice.jobs.FishingRun.hold(boat) }
+            try { if (com.blazebaal.venice.jobs.FishingRun.solid == null) com.blazebaal.venice.jobs.FishingRun.solid = world::solid; com.blazebaal.venice.jobs.FishingRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp, ctx); com.blazebaal.venice.jobs.FishingRun.hold(boat) }
             catch (e: Throwable) { android.util.Log.e(JX, "fishing", e); jobFault() }
             if (boat.splash > 1.5f) Audio.event(Audio.EV_SPLASH, boat.splash)
             distance += hypot(boat.x - ox, boat.y - oy)

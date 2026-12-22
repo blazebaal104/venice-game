@@ -71,6 +71,7 @@ class MarketHud(private val ink: Ink, private val button: (RectF, String, Int, B
         }
         c.restoreToCount(sv); c.drawLine(x0, z + 2 * s, x1, z + 2 * s, ink.stroke)
         ink.label("TOTALE", x0, z + 23 * s, 15f, dark, face = Theme.black); ink.label("€ ${money(v.total)}", x1, z + 24 * s, if (paid) 20f else 17f, if (paid) Color.rgb(16, 120, 62) else dark, Paint.Align.RIGHT, Theme.black)
+        if (paid && FishingRun.lastSpent > 0.005f) ink.label("esca e ghiaccio  − € ${money(FishingRun.lastSpent)}", x1, z + 36 * s, 9.5f, dim, Paint.Align.RIGHT, Theme.condensed)
         if (paid) button(rf(b.done(top)), "FATTO", green, true, pulse, 15f)
     }
     fun visitDown(b: FishBoxes, top: Float, x: Float, y: Float) { val d = b.done(top); if (v.phase == MarketVisit.Phase.PAID) { if (x >= d[0] && x <= d[2] && y >= d[1] && y <= d[3]) FishingRun.leave() } else FishingRun.tap() }

@@ -30,6 +30,7 @@ object FishingRun {
     /** the fish finder's picture, and where it reads the land from */
     val sounder = Sounder(); @Volatile var solid: ((Float, Float) -> Float)? = null
     private val f get() = JobBook.fishing
+    /** what bait and ice took off the last sale */ @Volatile var lastSpent = 0f; private set
     private var saveT = 0f; private var clickT = 0f; private var clockT = 0f; private var hour = 12; private var month = 6; private var dow = 1
     /** the catch card: what was just landed and whether it is a record (shown while the phase is CARD) */
     @Volatile var card: Fishing.Catch? = null; @Volatile var cardRecord = false; @Volatile var cardFirst = false; @Volatile var cardAt = 0L
@@ -78,10 +79,15 @@ object FishingRun {
     @Volatile var hudFault: Throwable? = null
     /** once a frame on the GL thread; [t], [amp]: the water's time and height */
     fun tick(dt: Float, x: Float, y: Float, h: Float, v: Float, t: Float, amp: Float, ctx: android.content.Context) {
-        if (!on) { GameState.fishPhase = -1; asks.clear(); hudFault = null; return }
+        if (!on) {
+            GameState.fishPhase = -1; asks.clear(); hudFault = null
+            // the game was closed in the middle of a shift: it goes on where the boat lies, the catch still on ice
+            if (again && FishData.loaded && GameState.booted && JobBook.active == null) { again = false; start(ctx.assets, 0.0, 0.0, x, y, ctx); Events.post("TURNO DI PESCA RIPRESO", Events.GOOD, if (f.hold.isEmpty()) "" else "in ghiacciaia ${kg(f.holdKg)} kg", cooldownMs = 0) }
+            return
+        }
         hudFault?.let { hudFault = null; throw it }
         clockT -= dt
-        if (clockT <= 0f) { clockT = 5f; val c = Calendar.getInstance(); hour = c.get(Calendar.HOUR_OF_DAY); month = c.get(Calendar.MONTH) + 1; dow = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1 }          // 1 Monday .. 7 Sunday
+        if (clockT <= 0f) { val w = com.blazebaal.venice.live.Weather; f.mood = com.blazebaal.venice.core.Tide.mood(System.currentTimeMillis(), w.rainIntensity(), w.windKmh); clockT = 5f; val c = Calendar.getInstance(); hour = c.get(Calendar.HOUR_OF_DAY); month = c.get(Calendar.MONTH) + 1; dow = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1 }          // 1 Monday .. 7 Sunday
         ev.clear()
         val rialto = FishData.markets.first(); val m = FishData.marketAt(x, y); open = rialto.isOpen(dow, hour)
         while (true) when (asks.poll() ?: break) {
@@ -90,14 +96,14 @@ object FishingRun {
             Ask.FREE -> f.letGo()
             Ask.MOOR -> if (!f.away && !visit.busy && open && f.hold.isNotEmpty()) {
                 // the price is made now, at this hour: what the receipt says is what is paid
-                soldAt = System.currentTimeMillis(); soldH = hour; soldD = dow
+                soldAt = System.currentTimeMillis(); soldH = hour; soldD = dow; lastSpent = 0f; f.inspect(ev)
                 if (visit.moor(x, y, h, v, com.blazebaal.venice.core.BoatGarage.active, f.weigh(rialto, soldAt))) GameState.clearWaypoint()
             }
             Ask.LEAVE -> visit.leave()
             Ask.MARKET -> if (!f.away && !visit.busy) { toMarket = !toMarket; full = true }
         }
         if (f.phase == Fishing.Phase.CHARGE) f.aim = aim.coerceIn(-Fishing.AIM, Fishing.AIM)
-        f.update(dt, x, y, h, v, hour, month, ev, t, amp)
+        f.update(dt, x, y, h, v, hour, month, ev, t, amp); talk(dt)
         moorHint = if (m == null || visit.busy || f.hold.isEmpty() || !open) "" else visit.missing(x, y, h, v); canMoor = m != null && open && !visit.busy && !f.away && f.hold.isNotEmpty() && moorHint.isEmpty()
         if (visit.update(dt) { market(it, x, y) }) {
             val eur = f.sell(rialto, soldD, soldH, soldAt, ev); if (eur > 0f) { Jobs.credit(eur); JobStats.task("pesca", eur) }
@@ -121,7 +127,9 @@ object FishingRun {
             is Fishing.Ev.Lost -> Events.post("PERSO!", Events.WARN, e.why, cooldownMs = 0)
             is Fishing.Ev.Landed -> { card = e.c; cardRecord = e.record; cardFirst = e.first; cardAt = System.currentTimeMillis(); save() }
             is Fishing.Ev.Moved -> if (!f.away && !toMarket && f.zone == null && (!GameState.hasWaypoint() || GameState.wpJob && f.zones.list.none { it.ground.name == GameState.wpName })) goto(x, y)
-            is Fishing.Ev.Sold -> { Events.post("VENDUTO: € ${String.format("%.2f", e.eur).replace('.', ',')}", Events.GOOD, "${com.blazebaal.venice.core.Italian.count(e.n, "pesce", "pesci")} · ${e.market}", cooldownMs = 0); save() }
+            is Fishing.Ev.Sold -> { lastSpent = e.spent; Events.post("VENDUTO: € ${String.format("%.2f", e.eur).replace('.', ',')}", Events.GOOD, "${com.blazebaal.venice.core.Italian.count(e.n, "pesce", "pesci")} · ${e.market}${if (e.spent >= 0.5f) " · tolti € ${String.format("%.2f", e.spent).replace('.', ',')} di esca e ghiaccio" else ""}", cooldownMs = 0); save() }
+            is Fishing.Ev.Fined -> { Jobs.fine(e.eur); Events.post("CONTROLLO: MULTA DI € ${e.eur.toInt()}", Events.WARN, "${com.blazebaal.venice.core.Italian.count(e.n, "pesce", "pesci")} che non potevi tenere", cooldownMs = 0); toni("Te l'avevo detto: quelli si ributtano. Costa meno.") }
+            is Fishing.Ev.Ashore -> { Jobs.credit(e.eur); Events.post("LAGUNA PIÙ PULITA  +€ ${e.eur.toInt()}", Events.GOOD, "${e.name}: ${f.cleaned} rifiuti raccolti finora", cooldownMs = 0) }
             is Fishing.Ev.Cue -> {
                 cues = cues or (1 shl e.kind.ordinal); cueLast = e.kind; cueN++
                 when (e.kind) {
@@ -150,6 +158,22 @@ object FishingRun {
         MarketVisit.Cue.TOTAL -> Audio.ui()
         MarketVisit.Cue.DEPART -> Audio.event(Audio.EV_DEPART, 1f, x, y)
     }
+    // ---- Toni, who has fished here for forty years: he explains it the first time, afterwards he says what the water does
+    private val words = ArrayDeque<String>(); private var wordT = 0f; private var saidLast = ""
+    private fun toni(t: String) { words.addLast(t) }
+    private fun talk(dt: Float) { wordT -= dt; if (wordT > 0f || visit.busy) return; val t = words.removeFirstOrNull() ?: return; wordT = 2.6f + t.length * 0.055f; Events.post(t, android.graphics.Color.WHITE, "Toni", cooldownMs = 0, life = 2400L + t.length * 52L, speech = true) }
+    private fun greet(x: Float, y: Float) {
+        words.clear(); wordT = 2.5f
+        if (f.landed == 0 && f.prepared == 0) { for (t in FIRST) toni(t); return }
+        val now = System.currentTimeMillis(); val z = f.zones.nearest(x, y)?.ground; val best = z?.weights?.maxByOrNull { (id, w) -> w * FishData.sp(id).activity(hour, month) }?.let { FishData.sp(it.first) }
+        val l = ArrayList<String>(); when (com.blazebaal.venice.core.Tide.word(now)) { "crescente" -> { l.add("Acqua che cresce: entrano dal mare, stai sui canali."); l.add("La marea sale. Buona ora, vai.") }; "calante" -> { l.add("Acqua che cala: si raccolgono dove è fondo."); l.add("Cala la marea, il pesce si muove.") }; else -> { l.add("Acqua stanca, ci vuole pazienza."); l.add("La marea è ferma. Tra un po' riparte, e anche loro.") } }
+        if (best != null) { l.add("Da quelle parti adesso gira ${best.it.substringBefore(" (").lowercase()}."); l.add("Io a quest'ora proverei per ${best.it.substringBefore(" (").lowercase()}, ${z.name.lowercase().let { if (it.startsWith("laguna")) "in $it" else it }}.") }
+        if (f.hold.isNotEmpty()) l.add("Hai ancora roba in ghiaccio. Non farla invecchiare."); if (com.blazebaal.venice.live.Weather.rainIntensity() > 0.1f) l.add("Piove? Meglio, non ti vedono.")
+        toni(l.filter { it != saidLast }.random().also { saidLast = it })
+    }
+    private val FIRST = listOf("Ciao, sono Toni. Quarant'anni di laguna. Oggi la barca la porti tu, io ti parlo per radio.", "Segui la rotta. Dove vedi cerchi sull'acqua e gabbiani bassi, là sotto c'è pesce. Lì ti fermi.", "Prepari la canna, tieni premuto per caricare il lancio e lasci andare. Quando il galleggiante va giù, dito in su, svelto.", "I piccoli si ributtano, l'anguilla sempre. Il resto in ghiaccio, e poi a Rialto prima che chiudano.")
+    /** a shift was going on when the game was closed */
+    @Volatile private var again = false
     private fun kg(k: Float) = String.format(java.util.Locale.ITALY, "%.1f", k)
     private var held = false; private var hx = 0f; private var hy = 0f; private var hh = 0f
     /** the boat stays where you got up, and still rises and rolls with the waves */
@@ -166,20 +190,22 @@ object FishingRun {
         if (FishData.loaded) return
         FishData.parse(assets.open("jobs/fishing.txt").bufferedReader().readText(), lat0, lon0)
         JobBook.loadFishing(ctx)
+        val at = prefs(ctx).getLong("fish_shift", 0L); again = at > 0L && System.currentTimeMillis() - at < 12 * 3_600_000L
     }
     fun start(assets: AssetManager, lat0: Double, lon0: Double, x: Float, y: Float, ctx: android.content.Context) {
         load(assets, lat0, lon0, ctx)
         asks.clear(); cues = 0; held = false; visit.abort(); toMarket = false; full = false; way = 1; clockT = 0f; f.zones.open(x, y)
-        JobBook.active = JobBook.FISHER.id
-        goto(x, y)
+        JobBook.active = JobBook.FISHER.id; again = false; prefs(ctx).edit().putLong("fish_shift", System.currentTimeMillis()).apply()
+        goto(x, y); greet(x, y)
         Events.post("TURNO DI PESCA INIZIATO", Events.GOOD, f.zones.nearest(x, y)?.let { "zona più vicina: ${it.ground.name}" } ?: "", cooldownMs = 0)
     }
     fun stop(ctx: android.content.Context) {
         if (!on) return
         visit.abort(); canMoor = false; toMarket = false; f.abort(); JobBook.active = null; GameState.fishPhase = -1; card = null; held = false
-        save(); GameState.clearWaypoint()
+        words.clear(); prefs(ctx).edit().remove("fish_shift").apply(); save(); GameState.clearWaypoint()
     }
     /** the boat sinks, or is put somewhere else, while you are up from the wheel: back at it, nothing lost from the ice */
     fun wreck() { if (away) { visit.abort(); f.drop(); held = false; asks.clear() } }
     private fun save() { JobBook.save() }
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("venice", android.content.Context.MODE_PRIVATE)
 }
