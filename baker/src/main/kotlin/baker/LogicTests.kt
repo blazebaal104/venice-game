@@ -1169,6 +1169,9 @@ private fun Suite.define() {
             check(c.symptoms.isNotEmpty() && c.address == a.name && m.allowed > 30f) { "the call card" }
             m.update(0.05f, 0f, 0f, 0f, 0f, 0f, 0f, 0f); m.accept(); check(m.phase == Ambulance.Phase.TO_PATIENT) { "not accepted" }
             fun moorAt(p: CallPoint) { val h = kotlin.math.atan2(p.nx, -p.ny); m.update(0.05f, p.cx, p.cy, h, 0.5f, 0f, 0f, 0f); check(m.canMoor && m.moor(p.cx, p.cy, h)) { "no mooring: ${m.hint}" } }
+            // across the quay: no button, and no mooring for who turns after it showed
+            val al = kotlin.math.atan2(a.nx, -a.ny); m.update(0.05f, a.cx, a.cy, al + 1.57f, 0.5f, 0f, 0f, 0f); check(!m.canMoor && m.hint.contains("parallelo")) { "crosswise: '${m.hint}'" }
+            m.update(0.05f, a.cx, a.cy, al, 0.5f, 0f, 0f, 0f); check(m.canMoor && !m.moor(a.cx, a.cy, al + 1.57f)) { "moored crosswise" }
             moorAt(a); var n = 0
             while (m.phase != Ambulance.Phase.TO_HOSPITAL && n++ < 3000) m.update(0.05f, m.auto[0], m.auto[1], m.auto[2], 0f, 0f, 0f, 0f)
             check(m.phase == Ambulance.Phase.TO_HOSPITAL && m.loaded) { "stuck in ${m.phase}" }
