@@ -294,3 +294,57 @@ if RENDER:
     place('rod', (0, 0, h)); place('reel_body', (0, 0, h)); place('reel_rotor', (.018, 0, h + RZ)); place('reel_bail', (.064, 0, h + RZ)); place('reel_spool', (.018, 0, h + RZ)); place('reel_handle', (-.020, .024, h + RZ))
     place('icebox', (-1.0, .9, 0)); place('icelid', (-1.0, 1.06, .305), (-1.75, 0, 0)); place('bucket', (-.35, .95, 0)); place('baitbox', (.15, .75, 0)); place('baitlid', (.15, .84, .064), (-1.9, 0, 0)); place('landnet', (.3, 1.35, 0)); place('coil', (.45, .72, 0)); place('float', (.62, .62, .13))
     shot('v_reel', (.30, .34, .34), (.0, 0, h - .05), 60); shot('v_set', (.35, -1.15, 1.25), (-.25, .92, .1), 34); shot('v_bait', (.25, .36, .34), (.16, .76, .02), 50); shot('v_box', (-.35, -.1, .85), (-.95, .95, .15), 45); shot('v_rod', (.5, -2.6, .7), (.9, 0, .25), 30); shot('v_float', (.75, .30, .2), (.62, .62, .11), 70)
+
+# ------------------------------------------------------------------ into the game: one atlas for the painted and natural
+# materials, flat codes for the bare metal (the shader shines it), four levels of detail a part
+if 'export' in sys.argv:
+    from PIL import Image
+    METAL = {'steel': -1.88, 'gold': -1.88, 'spool': -1.86, 'alu': -1.80, 'guide': -1.80, 'ceramic': -1.85}
+    SZ = 1024; K = 2
+    for o in ALL: o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0)
+    # UVs: every part unwrapped, all packed together; bare metal keeps out of the way in a corner
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in ALL: o.select_set(True); o.data.uv_layers.new(name='uv')
+    bpy.context.view_layer.objects.active = ALL[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT')
+    for o in ALL:
+        metal = {i for i, m in enumerate(o.data.materials) if m.name in METAL}
+        for p in o.data.polygons: p.select = p.material_index not in metal
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=.0015, area_weight=.3); bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.0015, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
+    # base colour as light, so the bake reads it whatever the lamps; then the soft shadow
+    def bake(kind):
+        im = bpy.data.images.new(kind, SZ * K, SZ * K, alpha=False, float_buffer=False); im.colorspace_settings.name = 'sRGB' if kind == 'EMIT' else 'Non-Color'
+        for m in MATS.values():
+            nt = m.node_tree; t = nt.nodes.get('bk') or nt.nodes.new('ShaderNodeTexImage'); t.name = 'bk'; t.image = im; nt.nodes.active = t
+        S.render.engine = 'CYCLES'; S.cycles.samples = 1 if kind == 'EMIT' else 24; S.render.bake.margin = 6 * K; S.cycles.use_denoising = False
+        first = True
+        for o in ALL:
+            bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; S.render.bake.use_clear = first; first = False
+            hid = [q for q in bpy.data.objects if q is not o and q.type == 'MESH']
+            for q in hid: q.hide_render = True
+            bpy.ops.object.bake(type=kind)
+            for q in hid: q.hide_render = False
+        im.filepath_raw = f'/tmp/_{kind}.png'; im.file_format = 'PNG'; im.save(); return Image.open(im.filepath_raw).convert('RGB')
+    ao = bake('AO')
+    for m in MATS.values():
+        nt = m.node_tree; b = nt.nodes['Principled BSDF']; e = nt.nodes.new('ShaderNodeEmission'); nt.links.new(b.inputs['Base Color'].links[0].from_socket, e.inputs[0]); nt.links.new(e.outputs[0], [n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'][0].inputs[0])
+    col = bake('EMIT'); a = np.asarray(ao, 'f4')[..., :1] / 255; q = np.asarray(col, 'f4') / 255 * (.45 + .55 * a ** .8)
+    Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype('u1')).resize((SZ, SZ), Image.LANCZOS).save(OUT + '/gear.png')
+    def mesh(o, ratio):
+        dg = None; c = o.copy(); c.data = o.data.copy(); S.collection.objects.link(c)
+        if ratio < 1: d = c.modifiers.new('d', 'DECIMATE'); d.ratio = ratio; d.use_collapse_triangulate = True
+        dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(c.evaluated_get(dg)); me.calc_loop_triangles(); n = len(me.loop_triangles); out = np.zeros((n * 3, 12), 'f4')
+        li = np.zeros(n * 3, 'i4'); me.loop_triangles.foreach_get('loops', li); vi = np.zeros(len(me.loops), 'i4'); me.loops.foreach_get('vertex_index', vi); co = np.zeros(len(me.vertices) * 3, 'f4'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+        no = np.array([x.vector for x in me.corner_normals], 'f4'); uv = np.zeros(len(me.loops) * 2, 'f4'); me.uv_layers['uv'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); mi = np.zeros(n, 'i4'); me.loop_triangles.foreach_get('material_index', mi)
+        out[:, :3] = co[vi[li]]; out[:, 3:6] = no[li]; out[:, 6] = uv[li, 0]; out[:, 7] = 1 - uv[li, 1]; names = [m.name for m in me.materials]
+        for i, nm in enumerate(names):
+            k = np.repeat(mi == i, 3)
+            if nm in METAL: rgb = [b for b in MATCOL[nm]]; out[k, 8] = METAL[nm]; out[k, 9:12] = rgb; out[k, 6:8] = 0
+            else: out[k, 8] = 200; out[k, 9:12] = 1
+        bpy.data.objects.remove(c); return out
+    MATCOL = {'steel': (.62, .64, .66), 'gold': (.78, .56, .20), 'spool': (.70, .56, .28), 'alu': (.60, .62, .64), 'guide': (.10, .11, .12), 'ceramic': (.16, .19, .24)}
+    total = 0
+    for o in ALL:
+        n0 = sum(len(p.vertices) - 2 for p in o.data.polygons); goal = {'baitbox': 14000}.get(o.name, n0)
+        for lod, k in enumerate((1, .4, .14, .045)):
+            a = mesh(o, min(1, goal / n0) * k); d = struct.pack('>i', len(a)) + a.astype('>f4').tobytes(); open(f'{OUT}/{o.name}_{lod}.mesh', 'wb').write(zlib.compress(d, 9)); print(o.name, lod, len(a) // 3, 'triangles')
