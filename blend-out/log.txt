@@ -1,0 +1,103 @@
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/police_boat.py:21: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; N = nt.nodes.new; L = nt.links.new
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/police_boat.py:641: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.58, .70, .88, 1); bg.inputs[1].default_value = .85
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/police_boat.py:643: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  g = bpy.data.meshes.new('g'); g.from_pydata([(-40, -40, 0), (40, -40, 0), (40, 40, 0), (-40, 40, 0)], [], [(0, 1, 2, 3)]); go = bpy.data.objects.new('g', g); S.collection.objects.link(go); gm = bpy.data.materials.new('g'); gm.use_nodes = True; b = gm.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.045, .10, .10, 1); b.inputs['Roughness'].default_value = .18; g.materials.append(gm)
+00:23.133  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/stern.png'
+00:35.935  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/under.png'
+00:47.697  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/props.png'
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/police_boat.py:681: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  if m.use_nodes: nt = m.node_tree; t = nt.nodes.get('bk') or nt.nodes.new('ShaderNodeTexImage'); t.name = 'bk'; t.image = im; nt.nodes.active = t
+hull 6167 triangles [8.48, 2.608, 1.531]
+deck 6878 triangles [8.442, 2.608, 0.804]
+fittings 10308 triangles [9.125, 2.683, 1.313]
+cabin 24554 triangles [3.146, 2.008, 1.591]
+helm 25583 triangles [2.437, 2.178, 1.454]
+roofkit 4132 triangles [5.83, 1.823, 1.522]
+words 758 triangles [7.149, 2.487, 1.479]
+fenders 5760 triangles [5.585, 2.936, 0.85]
+glass 642 triangles [2.965, 1.944, 0.59]
+wheel 1564 triangles [0.045, 0.373, 0.373]
+lever 296 triangles [0.055, 0.08, 0.163]
+sweep 10 triangles [0.0, 0.038, 0.08]
+blip 48 triangles [0.001, 0.008, 0.008]
+lamp 668 triangles [0.175, 0.192, 0.169]
+lampon 104 triangles [0.003, 0.136, 0.135]
+lens_l 92 triangles [0.245, 0.345, 0.072]
+lens_r 92 triangles [0.245, 0.345, 0.072]
+eng_single 2436 triangles [0.57, 0.314, 0.855]
+eng_twin 4872 triangles [0.57, 1.015, 0.855]
+eng_1 624 triangles [0.055, 1.708, 0.147]
+eng_2 4180 triangles [0.515, 0.963, 0.1]
+eng_4 2800 triangles [0.326, 2.04, 0.589]
+eng_5 2280 triangles [0.3, 0.6, 0.023]
+gear_1 342 triangles [0.25, 0.2, 0.147]
+gear_2 8876 triangles [0.109, 1.065, 0.098]
+gear_3 224 triangles [0.2, 0.2, 0.085]
+radarbar 800 triangles [0.078, 0.92, 0.051]
+gear_4 1216 triangles [0.124, 0.152, 0.17]
+gear_5 6344 triangles [0.398, 0.4, 0.099]
+hull_1 7680 triangles [6.039, 3.045, 0.975]
+hull_2 796 triangles [8.0, 2.529, 0.584]
+hull_3 312 triangles [0.795, 1.176, 0.538]
+hull_4 1488 triangles [5.25, 2.426, 0.545]
+hull_5 5512 triangles [0.554, 0.767, 0.55]
+crate 12120 triangles [0.652, 0.498, 0.433]
+laser 2656 triangles [0.214, 0.072, 0.201]
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+launch_0 55993 triangles
+launch_1 19994 triangles
+launch_2 6991 triangles
+launch_3 2194 triangles
+fenders 5760 triangles
+glass 642 triangles
+wheel 1564 triangles
+lever 296 triangles
+sweep 10 triangles
+blip 48 triangles
+lamp 668 triangles
+lampon 104 triangles
+lens_l 92 triangles
+lens_r 92 triangles
+eng_single 2436 triangles
+eng_twin 4872 triangles
+eng_1 624 triangles
+eng_2 4180 triangles
+eng_4 2800 triangles
+eng_5 2280 triangles
+gear_1 342 triangles
+gear_2 8876 triangles
+gear_3 224 triangles
+radarbar 800 triangles
+gear_4 1216 triangles
+gear_5 6344 triangles
+hull_1 7680 triangles
+hull_2 796 triangles
+hull_3 312 triangles
+hull_4 1488 triangles
+hull_5 5512 triangles
+crate 9000 triangles
+laser 2656 triangles
+LAMP 1.36 1.9067076403476781 RADARBAR (-0.46, 0.5, 0) 2.3473015908197876 BAR (0.92, 0, 1.9020000000000001) RADAR (-1.02, -0.565, 1.695) LEVER (-1.03, -0.945, 1.5799999999999998) SEAT (-1.7, -0.56, 1.285) WHEEL (-1.265, -0.56, 1.585)
