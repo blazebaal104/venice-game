@@ -3465,7 +3465,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val rush = when (npcHour) { in 0..5 -> 0.45f; 6 -> 0.75f; in 7..9 -> 1f; in 10..16 -> 0.85f; in 17..19 -> 1f; in 20..22 -> 0.7f; else -> 0.55f }
             nb.target = ((if (Settings.simple) 7 else 12) * rush).roundToInt().coerceAtLeast(3) + if (net?.isHost == true) min(12, 5 * max(0, remotes.size)) else 0   // the room's traffic, round everyone
             // the siren (police chase, ambulance on a run): the traffic gives way
-            val sirenOn = Audio.siren || com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
+            val sirenOn = Audio.siren || com.blazebaal.venice.jobs.PoliceRun.sirenOn || com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
             nb.sirenX = if (sirenOn) boat.x else Float.NaN; nb.sirenY = if (sirenOn) boat.y else Float.NaN
             nb.paused = paused || (net?.let { it.online && !it.isHost } ?: false)     // online, not the host: the room's NPCs
             nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored, if (net?.isHost == true) remotes.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList(), boat.heading + camYawOff)
