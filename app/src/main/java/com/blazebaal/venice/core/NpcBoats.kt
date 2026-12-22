@@ -86,6 +86,8 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     /** collision boxes for the player: x, y, heading, half length, half beam, sound kind */
     val boxes = ArrayList<FloatArray>()
     var target = 12
+    /** an emergency boat with its siren on (police chase, ambulance): boats near it slow right down and let it by */
+    @Volatile var sirenX = Float.NaN; @Volatile var sirenY = Float.NaN
     /** the player's hull: half length, half beam */
     var playerHalfLen = 3.24f; var playerHalfBeam = 1.32f
     private var playerH = 0f
@@ -556,6 +558,8 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         n.heading += n.yawRate * dt
         // big turns slow it down; throttle gentle, brakes firmer
         if (abs(err) > 0.6f) vWant = min(vWant, max(1.2f, n.cruise * 0.45f))
+        // a siren close by: give way (slow to a crawl until it has passed)
+        if (!sirenX.isNaN() && (sirenX - n.x) * (sirenX - n.x) + (sirenY - n.y) * (sirenY - n.y) < 70f * 70f) vWant = min(vWant, 0.8f)
         val acc = if (vWant > n.speed) 0.6f + n.topSpeed * 0.07f + (if (!flee.isNaN()) 1.5f else 0f) else 2.5f
         n.speed += (vWant - n.speed).coerceIn(-acc * dt, acc * dt)
         val nx = n.x + cos(n.heading) * n.speed * dt; val ny = n.y + sin(n.heading) * n.speed * dt
