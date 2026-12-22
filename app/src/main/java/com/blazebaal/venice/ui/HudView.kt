@@ -489,6 +489,7 @@ class HudView(ctx: Context) : View(ctx) {
         policeHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         traghettoHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin)
+        com.blazebaal.venice.jobs.Profile.tick(context)
         drawFuel()
         drawRightColumn()
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
