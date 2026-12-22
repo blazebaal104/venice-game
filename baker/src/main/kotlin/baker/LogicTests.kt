@@ -861,88 +861,198 @@ private fun Suite.define() {
         check(G.DECK < G.QUAY && G.GANGWAY > G.DECK) { "levels" }
         "ok"
     }
-    test("fishing: zones and markets are real places on the water, every species is reachable, names complete") {
-        val FD = com.blazebaal.venice.core.FishData
-        FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
-        check(FD.species.size >= 12 && FD.zones.size >= 6 && FD.markets.any { it.id == "rialto" && it.real }) { "data" }
+    test("fishing: grounds are open lagoon with a way there and on to Rialto, every species is reachable, names complete") {
+        val FD = FishData; FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
+        JobRules.parse(File(assets, "jobs/jobs.txt").readText())
+        check(FD.species.size >= 12 && FD.zones.size >= 12 && FD.markets.any { it.id == "rialto" && it.real }) { "data" }
+        val pts = CallPoint.parse(File(assets, "taxi_points.txt").readLines()); val st = JobRules.start("pesca", pts, 0f, 0f)!!; val pl = RoutePlanner(world)
+        val ri = FD.markets.first { it.id == "rialto" }; val dock = water(ri.x, ri.y, 3f); val out = ArrayList<String>()
         for (z in FD.zones) {
-            var water = 0; for (a in 0 until 16) { val r = 40f; if (world.solid(z.x + kotlin.math.cos(a * 0.39f) * r, z.y + kotlin.math.sin(a * 0.39f) * r) < 0.5f) water++ }
-            check(world.solid(z.x, z.y) < 0.5f && water >= 10) { "${z.name} is not open water (${z.x}, ${z.y})" }
+            check(z.rMin >= 60f && z.rMax <= 200f && z.rMin < z.rMax) { "${z.name}: radius ${z.rMin}..${z.rMax}" }
+            // clear water to the edge and a long cast past it: no quay, no shoal of mud, never a canal
+            var r = 10f; while (r <= z.rMax + 45f) { for (a in 0 until 48) { val x = z.x + cos(a * 0.1309f) * r; val y = z.y + sin(a * 0.1309f) * r; check(world.solid(x, y) < 0.05f && world.marsh(x, y) < 0.05f) { "${z.name}: land $r m from its middle" } }; r += 10f }
+            val a = pl.routeTaxi(st.x, st.y, z.x, z.y); check(a != null) { "no way to ${z.name}" }
+            check(pl.routeTaxi(z.x, z.y, dock[0], dock[1]) != null) { "no way from ${z.name} to Rialto" }
+            out.add("${z.id} ${(0 until a!!.size / 2 - 1).sumOf { hypot(a[it * 2 + 2] - a[it * 2], a[it * 2 + 3] - a[it * 2 + 1]).toDouble() }.toInt()} m")
             for ((id, _) in z.weights) check(FD.species.any { it.id == id }) { "${z.id}: unknown species $id" }
         }
         for (sp in FD.species) {
             check(FD.zones.any { z -> z.weights.any { it.first == sp.id } }) { "${sp.id} lives nowhere" }
-            check(sp.it.isNotEmpty() && sp.sci.contains(" ") && sp.ven.isNotEmpty()) { "${sp.id} names" }
-            val g0 = sp.grams(sp.minCm); val g1 = sp.grams(sp.maxCm)
-            check(g0 > 0.5f && g1 > g0 && g1 < 12000f) { "${sp.id} weights $g0..$g1 g" }
+            check(sp.it.isNotEmpty() && sp.sci.contains(" ") && sp.ven.isNotEmpty() && sp.rarity in 1..4) { "${sp.id} names" }
+            val g0 = sp.grams(sp.minCm); val g1 = sp.grams(sp.maxCm); check(g0 > 0.5f && g1 > g0 && g1 < 12000f) { "${sp.id} weights $g0..$g1 g" }
         }
-        // the Rialto market: its dock is on the water by the Pescheria (Grand Canal), open Tuesday to Saturday 7-14
-        val ri = FD.markets.first { it.id == "rialto" }
-        var wet = false; for (a in 0 until 12) if (world.solid(ri.x + kotlin.math.cos(a * 0.52f) * 12f, ri.y + kotlin.math.sin(a * 0.52f) * 12f) < 0.5f) wet = true
-        check(wet) { "Rialto's dock is not by the water" }
-        check(ri.isOpen(2, 7) && ri.isOpen(6, 13) && !ri.isOpen(1, 9) && !ri.isOpen(7, 9) && !ri.isOpen(3, 14)) { "Rialto hours" }
-        "${FD.species.size} species, ${FD.zones.size} zones"
-    }
-    test("fishing: cast, bite, strike, reel with care lands the fish; greed snaps the line; the hold sells at Rialto") {
-        val FD = com.blazebaal.venice.core.FishData
-        if (!FD.loaded) FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
-        val z = FD.zones.first { it.id == "orfano" }
-        var landed = 0; var snapped = 0
-        for (run in 0 until 40) {
-            val f = com.blazebaal.venice.core.Fishing(run.toLong() * 31L + 7L)
-            val careful = run % 2 == 0
-            val ev = ArrayList<com.blazebaal.venice.core.Fishing.Ev>()
-            f.update(0.05f, z.x, z.y, 0f, 0f, 7, 5); check(f.phase == com.blazebaal.venice.core.Fishing.Phase.READY) { "not ready in the zone" }
-            f.press(ev); repeat(10) { f.update(0.05f, z.x, z.y, 0f, 0f, 7, 5) }; f.press(ev)
-            check(f.phase == com.blazebaal.venice.core.Fishing.Phase.WAIT && f.dist > 3f) { "no cast" }
-            var steps = 0
-            while (f.phase == com.blazebaal.venice.core.Fishing.Phase.WAIT && steps < 2000) { f.update(0.05f, z.x, z.y, 0f, 0f, 7, 5); steps++ }
-            check(f.phase == com.blazebaal.venice.core.Fishing.Phase.BITE) { "no bite in ${steps * 0.05f}s" }
-            f.press(ev); check(f.phase == com.blazebaal.venice.core.Fishing.Phase.REEL) { "no strike" }
-            steps = 0
-            while (f.phase == com.blazebaal.venice.core.Fishing.Phase.REEL && steps < 4000) {
-                // careful: wind in, let go when the line is tight or the fish runs; greedy: always winding
-                f.reeling = if (careful) f.tension < f.lineMax * 0.7f && f.surge < 0.5f else true
-                for (e in f.update(0.05f, z.x, z.y, 0f, 0f, 7, 5)) if (e is com.blazebaal.venice.core.Fishing.Ev.Lost && e.why.contains("spezzata")) snapped++
-                steps++
-            }
-            if (f.phase == com.blazebaal.venice.core.Fishing.Phase.CATCH) {
-                landed++
-                val c = f.current!!
-                check(c.cm >= c.sp.minCm - 0.1f && c.cm <= c.sp.maxCm + 0.1f && c.kg > 0f) { "size ${c.cm} ${c.kg}" }
-                check(f.keep(ev) && f.hold.size == 1) { "keep" }
-                val ri = FD.markets.first { it.id == "rialto" }
-                val closed = f.sell(ri, 1, 9, System.currentTimeMillis(), ev)
-                check(closed == 0f && f.hold.size == 1) { "sold on a Monday" }
-                val eur = f.sell(ri, 3, 9, System.currentTimeMillis(), ev)
-                check(eur > 0f && f.hold.isEmpty()) { "not sold on a Wednesday morning" }
-                // the save keeps the records
-                val g = com.blazebaal.venice.core.Fishing(1); g.loadText(f.saveText()); check(g.best[c.sp.id] == f.best[c.sp.id] && g.landed == f.landed) { "save" }
-            }
-        }
-        check(landed >= 12) { "careful fishing landed only $landed of 20" }
-        check(snapped >= 4) { "greed never snapped the line ($snapped)" }
-        // driving off loses the fish
-        val f = com.blazebaal.venice.core.Fishing(5); val ev = ArrayList<com.blazebaal.venice.core.Fishing.Ev>()
-        f.update(0.05f, z.x, z.y, 0f, 0f, 7, 5); f.press(ev); f.press(ev); f.update(0.05f, z.x + 5f, z.y, 0f, 6f, 7, 5)
-        check(f.phase != com.blazebaal.venice.core.Fishing.Phase.WAIT) { "kept fishing at 6 m/s" }
-        "landed $landed, snapped $snapped"
-    }
-    test("fish meshes: every species at three LODs, fewer triangles each step, finite, about a metre long") {
-        val FD = com.blazebaal.venice.core.FishData
-        if (!FD.loaded) FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
-        val out = ArrayList<String>()
-        for (sp in FD.species) {
-            val t = IntArray(3) { com.blazebaal.venice.core.FishMesh.tris(com.blazebaal.venice.core.FishMesh.build(sp, it)) }
-            check(t[0] > t[1] && t[1] > t[2] && t[2] >= 20) { "${sp.id} LODs ${t.toList()}" }
-            check(t[0] < 4000) { "${sp.id} LOD0 too heavy ${t[0]}" }
-            val m = com.blazebaal.venice.core.FishMesh.build(sp, 0)
-            var x0 = 9f; var x1 = -9f
-            for (i in 0 until m.size / 12) { for (k in 0 until 12) check(m[i * 12 + k].isFinite()) { "${sp.id} NaN" }; x0 = kotlin.math.min(x0, m[i * 12]); x1 = kotlin.math.max(x1, m[i * 12]) }
-            check(x1 - x0 in 0.7f..1.4f) { "${sp.id} length ${x1 - x0}" }
-            out.add("${sp.id} ${t.joinToString("/")}")
+        check(ri.isOpen(2, 9) && ri.isOpen(7, 17) && !ri.isOpen(3, 22) && !ri.isOpen(3, 4) && "20" in ri.hours) { "Rialto by day, shut at night: ${ri.hours}" }
+        // a few at once, one always near; fished out, a shoal goes and another comes up elsewhere
+        val zs = FishZones(java.util.Random(3)); zs.open(st.x, st.y); check(zs.list.size >= 3) { "${zs.list.size} shoals" }
+        repeat(12) {
+            check(zs.list.map { it.ground.id }.toSet().size == zs.list.size && zs.list.all { it.r in 60f..200f }) { "shoals ${zs.list.map { it.ground.id }}" }
+            check(zs.nearest(st.x, st.y)!!.let { hypot(it.x - st.x, it.y - st.y) } < FishZones.NEAR) { "nothing near" }
+            val s = zs.nearest(st.x, st.y)!!; val was = s.ground.id; while (!zs.take(s)) {}; check(!s.inside(s.x, s.y)) { "still there" }
+            var n = 0; while (!zs.update(0.1f, st.x, st.y) && n < 200) n++; check(n in 0..100 && zs.list.size == FishZones.COUNT && zs.list.none { it.ground.id == was }) { "it did not move on" }
         }
         out.joinToString(", ")
+    }
+    /** plays a cast to its end as [who] would: 0 follows the hints a quarter of a second late, 1 winds all the time, 2 does nothing.
+     *  Returns what came of it: the last phase */
+    fun fishOne(f: Fishing, x: Float, y: Float, hour: Int, who: Int, ev: ArrayList<Fishing.Ev>, step: (Float) -> Unit = {}): Boolean {
+        val dt = 1f / 60f; val late = ArrayDeque<Pair<FishFight.Hint, Boolean>>(); val had = f.landed
+        fun go() { f.update(dt, x, y, 0f, 0f, hour, 5, ev, 0f, 0.05f); step(dt) }
+        var n = 0; while (f.phase != Fishing.Phase.STANCE && n++ < 3000) go()
+        f.charge(); while (f.phase == Fishing.Phase.CHARGE && f.power < (FishData.sweet0 + FishData.sweet1) / 2f) go(); f.release(0f, ev)
+        n = 0; var r = 0f
+        while (n++ < 60 * 240) {
+            if (f.phase == Fishing.Phase.BITE) { r += dt; if (r > 0.35f) { f.strike(ev); r = 0f } } else if (f.phase == Fishing.Phase.FIGHT) {
+                late.addLast(f.fight.hint(f.reeling, f.rod) to true); val h = if (late.size > 15) late.removeFirst().first else FishFight.Hint.NONE
+                if (who == 0) { f.reeling = h != FishFight.Hint.GIVE && h != FishFight.Hint.JUMP && h != FishFight.Hint.NONE; if (h == FishFight.Hint.ROD_LEFT) f.rodWant = 1f else if (h == FishFight.Hint.ROD_RIGHT) f.rodWant = -1f else if (f.fight.move == FishFight.Move.REST) f.rodWant = 0f }
+                else f.reeling = who == 1
+            } else if (f.phase == Fishing.Phase.CARD) { if (!f.keep(ev)) f.letGo(); return true } else if (f.phase == Fishing.Phase.REBAIT) return f.landed > had
+            go()
+        }
+        throw Failed("a cast that never ends: ${f.phase}")
+    }
+    test("fishing: the whole session from the wheel to the ice box; care lands the fish, greed snaps the line, idleness loses it") {
+        val FD = FishData; if (!FD.loaded) FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
+        val won = IntArray(3); val snap = IntArray(3); val off = IntArray(3); val times = ArrayList<Float>()
+        for (who in 0..2) for (run in 0 until 60) {
+            val f = Fishing(run * 31L + 7L); f.landed = 5; f.prepared; f.side = 1f; val z = FD.zones[run % FD.zones.size]; val ev = ArrayList<Fishing.Ev>()
+            f.zones.open(z.x, z.y); val s = f.zones.list[0]; f.update(0.05f, s.x, s.y, 0f, 0f, 7, 5, ev); check(f.phase == Fishing.Phase.READY) { "not ready in the shoal" }
+            f.update(0.05f, s.x, s.y, 0f, 2f, 7, 5, ev); check(f.phase == Fishing.Phase.FREE) { "ready at 7 km/h" }; f.update(0.05f, s.x, s.y, 0f, 0.5f, 7, 5, ev)
+            f.tipX = s.x; f.tipY = s.y + 2f; check(f.prepare(ev) && f.away) { "no preparation" }
+            var fightS = 0f; val ok = fishOne(f, s.x, s.y, 7, who, ev) { if (f.phase == Fishing.Phase.FIGHT) fightS += it }
+            check(f.perfect) { "the middle of the golden part is not perfect" }
+            if (ok) { won[who]++; if (who == 0) times.add(fightS) }
+            for (e in ev) if (e is Fishing.Ev.Cue) { if (e.kind == Fishing.What.SNAP) snap[who]++; if (e.kind == Fishing.What.UNHOOK) off[who]++ }
+            if (ok) { var n = 0; while (f.phase != Fishing.Phase.STANCE && n++ < 1000) f.update(0.02f, s.x, s.y, 0f, 0f, 7, 5, ev); check(f.hold.size == 1 && f.phase == Fishing.Phase.STANCE) { "not on ice" }
+                f.stop(ev); n = 0; while (f.phase == Fishing.Phase.PACK && n++ < 1000) f.update(0.02f, s.x, s.y, 0f, 0f, 7, 5, ev); check(!f.away) { "never back at the wheel" }
+                val ri = FD.markets.first { it.id == "rialto" }; val now = System.currentTimeMillis(); val c = f.hold[0]; check(f.sell(ri, 1, 23, now, ev) == 0f && f.hold.size == 1) { "sold at night" }
+                val want = f.price(c, ri, now); check(kotlin.math.abs(f.sell(ri, 3, 9, now, ev) - want) < 0.01f && f.hold.isEmpty()) { "the receipt and the money differ" }
+                val g = Fishing(1); g.loadText(f.saveText()); check(g.best[c.sp.id] == f.best[c.sp.id] && g.landed == f.landed) { "save" } }
+        }
+        check(won[0] >= 48) { "care landed only ${won[0]} of 60 (snapped ${snap[0]}, off ${off[0]})" }
+        check(snap[1] >= 15) { "always winding snapped the line only ${snap[1]} times of 60" }
+        check(won[2] == 0) { "a fish landed itself" }
+        times.sort(); "care ${won[0]}/60, fights ${"%.0f".format(times[2])}..${"%.0f".format(times[times.size / 2])}..${"%.0f".format(times.last())} s; greed snapped ${snap[1]}, landed ${won[1]}; idle lost ${off[2] + snap[2]}"
+    }
+    test("fishing: a save from before the rebuild keeps its records, its log and the fish on ice") {
+        val FD = FishData; if (!FD.loaded) FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
+        val f = Fishing(1); f.loadText("n|41|12|1830.5\nb|branzin|63.2\nb|orada|41.0\nc|branzin|9\nc|orada|4\nh|branzin|52.1|1.65|1766300000000|orfano\nh|go|18.0|0.07|1766300000000|misericordia\n")
+        check(f.landed == 41 && f.lost == 12 && f.best["branzin"] == 63.2f && f.count["orada"] == 4 && f.hold.size == 2 && f.hold[0].kg == 1.65f && f.earned == 1830.5f) { "lost something" }
+        val g = Fishing(2); g.loadText(f.saveText()); check(g.saveText() == f.saveText() && g.hold[0].quality == 3 && g.hold[0].place.isNotEmpty()) { "round trip" }
+        "ok"
+    }
+    test("fishing: the cast lands where it was aimed, the float rides the wave the water draws, the rod bends like a rod") {
+        val c = Cast(); for (d in floatArrayOf(5f, 18f, 40f)) { c.start(0f, 0f, 2.6f, d, 3f); var top = 0f; var n = 0; var px = 0f; while (!c.update(1f / 60f)) { top = max(top, c.p[2]); check(c.p[0] >= px - 1e-4f && c.p[2] >= 0f) { "flies backwards" }; px = c.p[0]; n++ }
+            check(kotlin.math.abs(c.p[0] - d) < 0.01f && c.p[2] < 0.05f && top in 2.6f..9f) { "$d m: top $top, end ${c.p[0]}, ${c.p[2]}" } }
+        val f = FloatRide(); f.reset(); var worst = 0f; var t = 0f
+        while (t < 20f) { t += 1f / 60f; f.update(1f / 60f, 100f, 50f, t, 0.11f, 0f); if (t > 2f) worst = max(worst, kotlin.math.abs(f.z - Waves.height(100f, 50f, t, 0.11f))) }
+        check(worst < 0.01f) { "the float leaves the wave by $worst m" }
+        f.peck(0.5f); var low = 0f; repeat(40) { t += 1f / 60f; f.update(1f / 60f, 100f, 50f, t, 0.11f, 0f); low = min(low, f.off) }; check(low < -0.015f && low > -0.09f) { "a nibble dips $low" }
+        repeat(30) { t += 1f / 60f; f.update(1f / 60f, 100f, 50f, t, 0.11f, 0.42f) }; check(f.off < -0.3f) { "a bite takes it only ${f.off} down" }
+        val r = RodBend(); val s = StringBuilder(); var last = 0f
+        for (l in floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)) { r.solve(l, -0.2f, -0.98f); val a = -Math.toDegrees(r.tipAngle.toDouble()).toFloat(); check(l == 0f || a > last + 3f) { "bends no more at $l: $a after $last" }; last = a; s.append("${a.toInt()}° ")
+            var len = 0f; for (i in 0 until RodBend.N) { len += hypot(r.x[i + 1] - r.x[i], r.w[i + 1] - r.w[i]); if (l > 0f && i > 0) check(kotlin.math.abs(r.a[i + 1]) >= kotlin.math.abs(r.a[i]) - 1e-3f) { "an S in the rod" } }; check(kotlin.math.abs(len - RodBend.LEN) < 0.01f) { "the rod stretched to $len" } }
+        check(last in 55f..125f) { "at the limit the tip turns $last°" }
+        "tip at 0, 1/4, 1/2, 3/4 and the limit: $s"
+    }
+    test("fishing: the gear lies on the floor of all twelve boats, inside them, nothing in anything else, the walk is clear") {
+        val hulls = mapOf("starter" to "", "adriatic" to "adriatic195", "albatro" to "albatro28race", "asmarine" to "asmarine580", "barchino" to "barchino", "cofano" to "cofano520", "keylargo" to "keylargo27", "montauk" to "montauk170", "selemar" to "selemar570", "shadow" to "shadow19", "topa" to "topa", "topetta" to "topetta")
+        check(FishDeck.ids == hulls.keys && (BoatModels.FOR_SALE.map { it.id } + "starter").toSet() == hulls.keys) { "a boat without its place for the gear" }
+        for ((id, file) in hulls) {
+            val d = FleetBake.readMesh(File(assets, if (file.isEmpty()) "boat.mesh" else "dealer/boats/$file.mesh").inputStream())
+            if (file.isEmpty()) for (i in 0 until d.size / 12) { val o = i * 12; if (d[o] > 0f) d[o] = d[o] * Boat.KX; d[o + 1] = d[o + 1] * Boat.KY; d[o] -= Boat.MESH_CX; for (k in 0..2) d[o + k] = d[o + k] * Boat.SCALE }
+            else { var lo = 9f; var hi = -9f; for (i in 0 until d.size / 12) { lo = min(lo, d[i * 12]); hi = max(hi, d[i * 12]) }; for (i in 0 until d.size / 12) d[i * 12] -= (lo + hi) / 2f }
+            // the hull from above, 5 cm a cell, without what is over your head
+            val nx = 190; val ny = 56; val h = FloatArray(nx * ny) { -9f }
+            fun cx(x: Float) = ((x + 4.75f) / 0.05f).toInt().coerceIn(0, nx - 1)
+            fun cy(y: Float) = ((y + 1.4f) / 0.05f).toInt().coerceIn(0, ny - 1)
+            for (t in 0 until d.size / 36) {
+                val a = t * 36; val b = a + 12; val c = a + 24; if (min(d[a + 2], min(d[b + 2], d[c + 2])) > 1.25f) continue
+                val dt = (d[b + 1] - d[c + 1]) * (d[a] - d[c]) + (d[c] - d[b]) * (d[a + 1] - d[c + 1]); if (kotlin.math.abs(dt) < 1e-9f) continue
+                for (j in cy(min(d[a + 1], min(d[b + 1], d[c + 1])))..cy(max(d[a + 1], max(d[b + 1], d[c + 1])))) for (i in cx(min(d[a], min(d[b], d[c])))..cx(max(d[a], max(d[b], d[c])))) {
+                    val x = -4.75f + (i + 0.5f) * 0.05f; val y = -1.4f + (j + 0.5f) * 0.05f
+                    val u = ((d[b + 1] - d[c + 1]) * (x - d[c]) + (d[c] - d[b]) * (y - d[c + 1])) / dt; val v = ((d[c + 1] - d[a + 1]) * (x - d[c]) + (d[a] - d[c]) * (y - d[c + 1])) / dt
+                    if (u >= -1e-4f && v >= -1e-4f && u + v <= 1.0001f) h[j * nx + i] = max(h[j * nx + i], u * d[a + 2] + v * d[b + 2] + (1f - u - v) * d[c + 2])
+                }
+            }
+            val k = FishDeck.of(id)
+            /** the floor under a turned box against the height it stands at: lowest, highest */
+            fun under(x: Float, y: Float, z: Float, turn: Float, hx: Float, hy: Float): FloatArray { val o = floatArrayOf(9f, -9f); for (i in -4..4) for (j in -4..4) { val a = i / 4.5f * hx; val b = j / 4.5f * hy; val q = h[cy(y + sin(turn) * a + cos(turn) * b) * nx + cx(x + cos(turn) * a - sin(turn) * b)] - z; o[0] = min(o[0], q); o[1] = max(o[1], q) }; return o }
+            val things = listOf(Triple("ice box", k.ice, FishDeck.ICE), Triple("bucket", floatArrayOf(k.bucket[0], k.bucket[1], k.bucket[2], 0f), floatArrayOf(0.13f, 0.13f)), Triple("bait box", k.bait, FishDeck.BAIT), Triple("coil", k.coil, FishDeck.COIL))
+            for ((n, p, s) in things) { val u = under(p[0], p[1], p[2], p[3], s[0], s[1]); check(u[1] < 0.06f && u[0] < 0.03f && u[1] > -0.03f) { "$id: the $n stands wrong, ${u[0]}..${u[1]} m" } }
+            // apart from each other and from the feet
+            fun corners(p: FloatArray, s: FloatArray) = listOf(1f to 1f, 1f to -1f, -1f to 1f, -1f to -1f, 0f to 0f, 1f to 0f, 0f to 1f, -1f to 0f, 0f to -1f).map { (u, v) -> floatArrayOf(p[0] + cos(p[3]) * u * s[0] - sin(p[3]) * v * s[1], p[1] + sin(p[3]) * u * s[0] + cos(p[3]) * v * s[1]) }
+            fun inBox(q: FloatArray, p: FloatArray, s: FloatArray): Boolean { val x = q[0] - p[0]; val y = q[1] - p[1]; return kotlin.math.abs(x * cos(p[3]) + y * sin(p[3])) < s[0] - 0.01f && kotlin.math.abs(-x * sin(p[3]) + y * cos(p[3])) < s[1] - 0.01f }
+            val all = things + Triple("feet", floatArrayOf(k.sx, k.sy, 0f, 0f), floatArrayOf(0.10f, 0.17f))
+            for ((n, p, s) in all) for ((m, q, r) in all) if (n != m) check(corners(p, s).none { inBox(it, q, r) }) { "$id: the $n in the $m" }
+            var i = 0; while (i < k.path.size) { val u = under(k.path[i], k.path[i + 1], k.path[i + 2], 0f, 0.10f, 0.10f); check(id == "albatro" || u[1] < 0.06f) { "$id: step ${i / 3} of the walk is on something, ${u[1]}" }; i += 3 }
+            val feet = under(k.sx, k.sy, k.floor, 0f, 0.10f, 0.17f); check(feet[1] < 0.05f && feet[1] > -0.03f) { "$id: standing ${feet[0]}..${feet[1]}" }
+            for (q in 0..40) { val u = -0.16f + q / 40f * 1.16f; val z = k.rod[2] + (k.rod[5] - k.rod[2]) * u; val g = h[cy(k.rod[1] + (k.rod[4] - k.rod[1]) * u) * nx + cx(k.rod[0] + (k.rod[3] - k.rod[0]) * u)]; check(g < z + 0.02f) { "$id: the rod goes into the hull at $q/40, $z under $g" } }
+        }
+        "${hulls.size} boats"
+    }
+    test("fishing: seen frame by frame, body, hands, rod, net, fish and camera never jump, and the hands reach what they hold") {
+        val FD = FishData; if (!FD.loaded) FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
+        var most = 0f; var where = ""
+        for (id in FishDeck.ids) for (keep in listOf(true, false)) {
+            val f = Fishing(id.hashCode().toLong()); f.landed = 3; val ev = ArrayList<Fishing.Ev>(); val z = FD.zones[0]; f.zones.open(z.x, z.y); val sh = f.zones.list[0]; val st = FishStage(FishDeck.of(id)); st.seat[0] = -0.5f; st.seat[1] = 0f
+            val dt = 1f / 60f; val fl = FloatArray(3); val was = HashMap<String, FloatArray>(); var fish = false; var n = 0; var seen = 0
+            fun near(what: String, p: FloatArray, lim: Float) { was[what]?.let { o -> val d = kotlin.math.sqrt((p[0] - o[0]) * (p[0] - o[0]) + (p[1] - o[1]) * (p[1] - o[1]) + (p[2] - o[2]) * (p[2] - o[2])); check(d < lim) { "$id: $what jumps $d in ${f.phase} at ${f.t}" } }; was[what] = p.copyOf() }
+            f.update(dt, sh.x, sh.y, 0f, 0f, 7, 5, ev); f.prepare(ev); var end = 0; var r = 0f
+            while (n++ < 60 * 300 && end < 60) {
+                f.update(dt, sh.x, sh.y, 0f, 0f, 7, 5, ev, n * dt, 0.05f); seen = seen or (1 shl f.phase.ordinal)
+                fl[0] = f.floatX - sh.x; fl[1] = f.floatY - sh.y; fl[2] = f.float.z
+                st.update(dt, f, fl); f.tipX = sh.x + st.rodP[0] + st.rodD[0] * 2.58f; f.tipY = sh.y + st.rodP[1] + st.rodD[1] * 2.58f; f.tipZ = st.rodP[2] + st.rodD[2] * 2.58f
+                when (f.phase) { Fishing.Phase.STANCE -> if (f.hold.isEmpty() && f.landed == 3 || f.landed == 3) { if (f.t > 0.3f) f.charge() } else f.stop(ev); Fishing.Phase.CHARGE -> if (f.power > 0.85f) f.release(0f, ev); Fishing.Phase.BITE -> if (f.t > 0.3f) f.strike(ev)
+                    Fishing.Phase.FIGHT -> { val h = f.fight.hint(f.reeling, f.rod); f.reeling = h != FishFight.Hint.GIVE && h != FishFight.Hint.JUMP; f.rodWant = if (h == FishFight.Hint.ROD_LEFT) 1f else if (h == FishFight.Hint.ROD_RIGHT) -1f else 0f }
+                    Fishing.Phase.CARD -> if (f.t > 0.5f) { if (keep) f.keep(ev) else f.letGo() }; Fishing.Phase.FREE, Fishing.Phase.READY -> end++; else -> {} }
+                val whip = f.phase == Fishing.Phase.FLIGHT || f.phase == Fishing.Phase.FIGHT && f.t < 0.6f
+                near("the body", floatArrayOf(st.act.x, st.act.y, st.act.z), 0.07f); near("the rod", st.rodP, if (whip) 0.12f else 0.09f)
+                near("the rod's way", st.rodD, if (whip) 0.35f else 0.14f); near("the net", st.netP, 0.12f)
+                check(kotlin.math.abs(st.rodD[0] * st.rodU[0] + st.rodD[1] * st.rodU[1] + st.rodD[2] * st.rodU[2]) < 0.02f) { "$id: the reel is askew in ${f.phase} at ${f.t}" }
+                if (st.fishShown && fish) near("the fish", st.fishP, 0.13f) else was.remove("the fish"); fish = st.fishShown
+                // a hand is an arm's length at most from its shoulder, bent and turned as the body is
+                val a = st.act; val ca = cos(a.yaw + a.twist); val sa = sin(a.yaw + a.twist); val down = a.bend * 1.15f; val fw = a.lean * 0.9f + sin(down) * 0.62f
+                for ((g, l) in listOf(a.left to 1f, a.right to -1f)) if (g != null && a.body == Act.Body.STAND && f.t > 0.6f) {
+                    val hx = a.x + cos(a.yaw) * fw - sa * l * 0.19f; val hy = a.y + sin(a.yaw) * fw + ca * l * 0.19f; val hz = a.z + 0.88f - a.bend * 0.28f + cos(down) * 0.55f
+                    val d = kotlin.math.sqrt((g.p[0] - hx) * (g.p[0] - hx) + (g.p[1] - hy) * (g.p[1] - hy) + (g.p[2] - hz) * (g.p[2] - hz)); if (d > most) { most = d; where = "$id ${f.phase} ${"%.1f".format(f.t)} ${if (l > 0f) "left" else "right"}" }
+                }
+            }
+            check(end >= 60 && (seen and (1 shl Fishing.Phase.STOW.ordinal)) != 0) { "$id: the session never came round (${f.phase}, landed ${f.landed})" }
+        }
+        "farthest hand $most m from its shoulder ($where)"
+    }
+    test("fishing: a careful player earns about what the taxi does, from the first ladder's foot to its top") {
+        val FD = FishData; FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0); JobRules.parse(File(assets, "jobs/jobs.txt").readText())
+        val st = JobRules.start("pesca", CallPoint.parse(File(assets, "taxi_points.txt").readLines()), 0f, 0f)!!; val pl = RoutePlanner(world); val ri = FD.markets.first { it.id == "rialto" }; val dock = water(ri.x, ri.y, 3f)
+        val ways = HashMap<String, Float>()
+        fun way(ax: Float, ay: Float, bx: Float, by: Float) = ways.getOrPut("$ax $ay $bx $by") { val r = pl.routeTaxi(ax, ay, bx, by)!!; (0 until r.size / 2 - 1).sumOf { hypot(r[it * 2 + 2] - r[it * 2], r[it * 2 + 3] - r[it * 2 + 1]).toDouble() }.toFloat() } / (JobRules.boats.getValue("pesca").cruise / 3.6f)
+        val out = ArrayList<String>()
+        for (lv in listOf(0, 5)) {
+            var secs = 0f; var eur = 0f; var fish = 0; var trips = 0; var kg = 0f
+            for (seed in 0 until 14) {
+                val f = Fishing(seed * 977L + 5L); f.landed = 9; f.baitLv = lv; f.gearLv = lv; f.holdLv = lv; f.finderLv = lv; val ev = ArrayList<Fishing.Ev>(); f.zones.open(st.x, st.y)
+                var x = st.x; var y = st.y; var t = 0f; val hour = 6 + seed
+                // out, fish until the box is nearly full or twenty minutes have gone, then to the market: twice
+                repeat(2) {
+                    val t0 = t
+                    while (f.holdKg < f.holdCap * 0.85f && t - t0 < 1200f) {
+                        val s = f.zones.nearest(x, y)!!; t += way(x, y, s.x, s.y) + 8f; x = s.x; y = s.y
+                        f.tipX = x; f.tipY = y + 2f; f.update(0.02f, x, y, 0f, 0f, hour, 5, ev); check(f.prepare(ev)) { "cannot fish: ${f.phase}" }
+                        while (!s.leaving && f.holdKg < f.holdCap * 0.85f && t - t0 < 1200f) { fishOne(f, x, y, hour, 0, ev) { t += it }; t += 3f }
+                        while (f.away) { f.stop(ev); f.update(0.02f, x, y, 0f, 0f, hour, 5, ev); t += 0.02f }
+                        while (f.zones.list.any { it.leaving }) f.zones.update(0.1f, x, y)
+                    }
+                    t += way(x, y, dock[0], dock[1]) + 14f + 12f; x = dock[0]; y = dock[1]; fish += f.hold.size; kg += f.holdKg
+                    eur += f.sell(ri, 3, 9, System.currentTimeMillis(), ev); trips++
+                }
+                secs += t
+            }
+            val h = eur / secs * 3600f; out.add("level $lv: € ${h.toInt()} an hour, € ${(eur / trips).toInt()} a trip of ${"%.1f".format(secs / trips / 60f)} min, ${"%.1f".format(fish / trips.toFloat())} fish, ${"%.1f".format(kg / trips)} kg")
+            // stock like the taxi, at the top the same extra a taxi with every upgrade has
+            val par = JobRules.eurHour * (if (lv == 0) 1f else 1.45f)
+            check(h > par * 0.8f && h < par * 1.25f) { out.joinToString("; ") }
+        }
+        out.joinToString("; ")
     }
     test("errands: cargo and ambulance run pickup, moor, load, deliver, moor, unload and pay; knocks cost") {
         val ED = com.blazebaal.venice.core.ErrandData
