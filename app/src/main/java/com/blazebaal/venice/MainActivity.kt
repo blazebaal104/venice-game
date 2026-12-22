@@ -42,6 +42,7 @@ class MainActivity : Activity(), GameActions {
         Settings.load(this)
         com.blazebaal.venice.jobs.Jobs.load(this)
         com.blazebaal.venice.jobs.JobBook.load(this)
+        com.blazebaal.venice.jobs.ErrandRun.load(this)
         run {
             val prefs = getSharedPreferences("venice", MODE_PRIVATE)
             com.blazebaal.venice.core.BoatGarage.asyncSave = true

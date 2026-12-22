@@ -14,7 +14,7 @@ sourceSets {
         kotlin.srcDir("$shared/core")
         kotlin.srcDir("$shared/render")
         kotlin.srcDir("$shared/live")
-        kotlin.exclude("**/GameRenderer.kt", "**/Characters.kt", "**/Driver.kt", "**/MenuScene.kt", "**/Gulls.kt", "**/Rain.kt", "**/MarshGrass.kt", "**/WakeGpu.kt", "**/Passengers.kt", "**/ArsenaleGate.kt", "**/Props.kt", "**/Beacon.kt", "**/DealerScene.kt", "**/BoatLook.kt", "**/WorkshopScene.kt", "**/HelmParts.kt", "**/DashRender.kt", "**/FishingLine.kt")
+        kotlin.exclude("**/GameRenderer.kt", "**/Characters.kt", "**/Driver.kt", "**/MenuScene.kt", "**/Gulls.kt", "**/Rain.kt", "**/MarshGrass.kt", "**/WakeGpu.kt", "**/Passengers.kt", "**/ArsenaleGate.kt", "**/Props.kt", "**/Beacon.kt", "**/DealerScene.kt", "**/BoatLook.kt", "**/WorkshopScene.kt", "**/HelmParts.kt", "**/DashRender.kt", "**/FishingLine.kt", "**/ErrandProps.kt")
     }
 }
 

@@ -34,7 +34,36 @@ object JobBook {
             Jobs.Item("Cella frigo di bordo", "Come i pescherecci", "Carichi una giornata intera di pesca.", 5f, 8000, "fish_hold_5"))),
     ), listOf("bolt", "fish", "box"))
 
-    val ALL = listOf(FISHER)
+    private fun ladder(name: String, blurb: String, items: List<Triple<String, String, Int>>, img: String) =
+        Jobs.Track(name.lowercase(), name, blurb, items.mapIndexed { i, (n, d, price) -> Jobs.Item(n, d.substringBefore(" · "), d.substringAfter(" · ", d), i.toFloat(), price, "${img}_$i") })
+
+    val CARGO = Def("merci", "Trasporto merci", "Carica ai depositi veri e consegna lungo le fondamente. In orario e senza urti paga di più.",
+        android.graphics.Color.rgb(214, 132, 52), android.graphics.Color.rgb(70, 34, 8), listOf(
+        ladder("Motore", "Più veloce anche a pieno carico.", listOf(
+            Triple("Diesel 80 cv", "Di serie · lento a pieno carico", 0), Triple("Diesel 110 cv", "Più coppia · regge il carico", 800), Triple("Diesel 150 cv", "Turbo · ripresa sotto carico", 2000),
+            Triple("Diesel 190 cv", "Common rail · costante", 3800), Triple("Diesel 230 cv", "Il motore dei mototopi nuovi", 6800), Triple("Diesel 280 cv", "Il più potente da lavoro", 11500)), "cargo_engine"),
+        ladder("Carico", "Bancali, cinghie e gru: la merce arriva intatta.", listOf(
+            Triple("Cassette a mano", "Di serie · tutto si muove", 0), Triple("Cinghie di fissaggio", "La merce sta ferma · -12% danni", 500), Triple("Bancali e reti", "-24% danni alla merce", 1400),
+            Triple("Gru idraulica", "Carichi e scarichi senza graffi · -36%", 2800), Triple("Cassone coperto", "Pioggia e urti non la toccano · -48%", 5000), Triple("Pianale ammortizzato", "Come su un camion moderno · -60%", 9000)), "cargo_load"),
+        ladder("Scafo", "Parabordi e scafo rinforzato contro le rive.", listOf(
+            Triple("Mototopo di serie", "Legno · ogni urto si sente", 0), Triple("Parabordi in gomma", "Tre per lato", 450), Triple("Bottazzo rinforzato", "Il bordo regge le rive", 1300),
+            Triple("Carena in acciaio", "Robusta", 2700), Triple("Scafo in alluminio", "Leggero e duro", 4800), Triple("Scafo da cantiere", "Il più robusto della laguna", 8500)), "cargo_hull")),
+        listOf("bolt", "box", "shield"))
+
+    val AMBULANCE = Def("ambulanza", "Idroambulanza", "Soccorri i pazienti e portali al pronto soccorso dell'Ospedale Civile. Ogni urto fa male.",
+        android.graphics.Color.rgb(222, 64, 70), android.graphics.Color.rgb(70, 10, 16), listOf(
+        ladder("Motore", "Arrivi prima: ogni minuto conta.", listOf(
+            Triple("Entrobordo 250 cv", "Di serie", 0), Triple("Entrobordo 300 cv", "Più spinta", 900), Triple("Entrobordo 350 cv", "Plana subito", 2200),
+            Triple("Due motori da 220 cv", "Doppia elica", 4200), Triple("Due motori da 270 cv", "Il più veloce del Suem", 7500), Triple("Due motori da 320 cv", "Da competizione", 12500)), "amb_engine"),
+        ladder("Medico", "Attrezzatura di bordo: il paziente regge più a lungo.", listOf(
+            Triple("Barella e ossigeno", "Di serie", 0), Triple("Defibrillatore", "-12% calo della salute", 700), Triple("Monitor multiparametrico", "-24%", 1800),
+            Triple("Ventilatore", "-36%", 3500), Triple("Infermiere a bordo", "-48%", 6000), Triple("Medico a bordo", "-60%: come un pronto soccorso", 10000)), "amb_med"),
+        ladder("Sospensioni", "Lettiga ammortizzata e scafo: gli urti fanno meno male.", listOf(
+            Triple("Lettiga fissa", "Di serie", 0), Triple("Lettiga sospesa", "-10% danni da urto", 600), Triple("Parabordi pneumatici", "-20%", 1500),
+            Triple("Carena a V profonda", "-30%: taglia l'onda", 3000), Triple("Sedili ammortizzati", "-40%", 5200), Triple("Scafo da soccorso", "-50%", 9000)), "amb_susp")),
+        listOf("bolt", "plus", "shield"))
+
+    val ALL = listOf(FISHER, CARGO, AMBULANCE)
 
     private val level = HashMap<String, IntArray>()
     private var ctx: Context? = null

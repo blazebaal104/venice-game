@@ -2751,6 +2751,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val ropeBox by lazy { Boxes().box(0.5f, 0f, 0f, 1f, 1f, 1f, 0.62f, 0.5f, 0.32f).mesh() }
     private val ropeM = FloatArray(16)
     private val fishLine = FishingLine()
+    private val errandProps = ErrandProps()
     /** the mooring line: thrown from the boat's stern cleat over the bricola (or the bollard on the quay), then taut with a sag */
     private fun drawRope(bm: FloatArray) {
         val sh = shift ?: return
@@ -3050,6 +3051,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
             navigate(sdt)
             taxiTick(sdt)
+            // the errand jobs (jobs/ErrandRun: cargo, ambulance): their own mooring holds the boat like the taxi's
+            try {
+                val cap = com.blazebaal.venice.jobs.ErrandRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, boat.impact, world, ctx.assets, ctx)
+                if (!cap.isNaN() && abs(boat.surge) > cap) boat.surge = cap * sign(boat.surge)
+                com.blazebaal.venice.jobs.ErrandRun.run?.takeIf { com.blazebaal.venice.jobs.ErrandRun.on }?.auto?.let { a ->
+                    boat.x = a.x; boat.y = a.y; boat.heading = a.h
+                    boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f
+                    boat.vz = 0f; boat.pitchRate = 0f; boat.rollRate = 0f
+                    boat.z = 0f; boat.pitch = 0f; boat.roll = 0f; boat.airborne = false
+                }
+            } catch (e: Throwable) { android.util.Log.e("Venice", "errand", e); com.blazebaal.venice.jobs.JobBook.active = null }
             // the fisherman's shift (jobs/FishingRun): its clock, its events, its top speed
             try {
                 val cap = com.blazebaal.venice.jobs.FishingRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, ctx.assets, world.map.lat0, world.map.lon0, taxiMode || GameState.taxiOn, ctx)
@@ -3797,6 +3809,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         drawWorkshopDoors()
         if (!reflection || !Settings.simple) drawDealerHall(vp, reflection)
         if (!reflection) Bench.cat(10)
+        if (!reflection && !exploded && com.blazebaal.venice.jobs.ErrandRun.on) try { com.blazebaal.venice.jobs.ErrandRun.run?.let { errandProps.draw(generic, bm, it, boat.time) } } catch (e: Throwable) { android.util.Log.e("Venice", "errand props", e) }
         if (!reflection && !exploded && com.blazebaal.venice.jobs.FishingRun.on) try { fishLine.draw(generic, bm, com.blazebaal.venice.jobs.JobBook.fishing, boat.time, camX, camY) } catch (e: Throwable) { android.util.Log.e("Venice", "fishing line", e) }
         if (!exploded && taxiMode) drawTaxiMine(reflection)
         else if (!exploded && ownHull?.mesh != null) drawOwn(generic, bm)
