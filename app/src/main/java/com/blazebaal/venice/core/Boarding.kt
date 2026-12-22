@@ -7,6 +7,8 @@ import kotlin.math.*
 
 /** what of a hull can be stood on, from its own shape: cells of [C] m, each with the height of the floor and whether a person fits over it */
 class Decks(mesh: FloatArray, stride: Int) {
+    /** the hull from above: middle x, y, half length, half beam */
+    val box get() = floatArrayOf(x0 + nx * C / 2f, y0 + ny * C / 2f, nx * C / 2f, ny * C / 2f)
     private var x0 = 9e9f; private var y0 = 9e9f; val nx: Int; val ny: Int; private val floor: FloatArray; private val free: BooleanArray
     init {
         var x1 = -9e9f; var y1 = -9e9f; val n = mesh.size / stride; for (i in 0 until n) { val x = mesh[i * stride]; val y = mesh[i * stride + 1]; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) }

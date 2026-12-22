@@ -347,6 +347,9 @@ object PoliceRun {
     /** what your instinct says of who you stopped, and your answer to it: 1 follow, 2 let go */
     @Volatile var gut: Instinct? = null; private set
     @Volatile var tapGut = 0
+    // ---- in the canal (core/Swim, moved by render/PoliceScene)
+    val swim = com.blazebaal.venice.core.Swim(); /** the arms are to work; out of it; the colleague's boathook */ @Volatile var swimOn = false; @Volatile var tapHaul = false; @Volatile var tapHook = false
+    /** the platform from where you look: the angle (left +), metres; how long you have been in */ @Volatile var ladderAt = 0f; @Volatile var ladderM = 0f
     /** the hull of the traffic boat you are dealing with */
     var hisHull = ""; private set
     private fun startOn(t: Track, boat: Boat, world: WorldMap) {

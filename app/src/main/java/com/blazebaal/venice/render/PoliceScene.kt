@@ -77,7 +77,8 @@ class PoliceScene(private val ctx: Context) {
         crewAct(p, dt, look)
         val f = PoliceRun.flashing; val t = (time * 1.9f) % 1f
         flashL = f && (t < 0.09f || t in 0.16f..0.25f || t in 0.32f..0.38f); flashR = f && (t in 0.5f..0.59f || t in 0.66f..0.75f || t in 0.82f..0.88f)
-        if (p == null) { dropCast(); lampOn = false; feet = false; officer?.release(); officer = null; return }
+        if (p == null || p.phase != Pursuit.Phase.CHECK) { if (PoliceRun.swim.active) PoliceRun.swim.stop(); tipAt = null; p?.overboard = false }
+        if (p == null) { outer = 0f; dropCast(); lampOn = false; feet = false; officer?.release(); officer = null; return }
         val b = p.boat
         // ---- the boat it is after
         if (p.call.pose != null) { if (hull != null) { hull?.release(); hull = null; hullFor = "" }; cast(p, dt) } else { dropCast(); wantHull(p.call.model) }
@@ -356,7 +357,7 @@ class PoliceScene(private val ctx: Context) {
         val up = p.phase == Pursuit.Phase.BOARD || p.phase == Pursuit.Phase.CHECK
         if (p.phase == Pursuit.Phase.YIELD || p.phase == Pursuit.Phase.STOPPED || up || feet) {
             val o = officer ?: Actor(ctx).also { officer = it }; o.want(look)
-            side = p.side; stood = if (up) stood + dt else 0f; act.ground = null; act.hold = -1; act.soft = false; val crossing = cross(p, dt, up)
+            side = p.side; stood = if (up) stood + dt else 0f; act.ground = null; act.hold = -1; act.soft = false; act.clip = null; act.clipLegs = 0f; act.clipBack = 0f; val crossing = cross(p, dt, up)
             if (crossing) { }
             else if (up && stood > 0.2f) {
                 act.body = Act.Body.STAND; act.x = -1.95f; act.y = side * 0.66f; act.z = SOLE; act.yaw = side * PI.toFloat() / 2f; act.stance = 0.34f
@@ -376,15 +377,15 @@ class PoliceScene(private val ctx: Context) {
             if (have) o.update(me, act, dt)
             feet = o.ready && (up || walk.over || p.over && p.auto != null)
             // the eyes: yours, wherever your feet are
-            if (feet && !o.eye[0].isNaN() && (com.blazebaal.venice.ui.Controls.cameraMode == 2 || p.phase == Pursuit.Phase.CHECK)) { talk = min(1f, talk + dt / 0.9f); val l = lookV; if (crossing) walk.gaze(faceP[0], faceP[1], faceP[2], act.z + 1.62f, l) else { l[0] = cos(act.yaw); l[1] = sin(act.yaw); l[2] = -0.12f }
-                val q = 1f - exp(-dt * 5f); for (i in 0..2) { val g = me[i] * l[0] + me[4 + i] * l[1] + me[8 + i] * l[2]; talkDir[i] += (g - talkDir[i]) * (if (talk < 0.05f) 1f else q); talkEye[i] = if (talkEye[i].isNaN() || talk < 0.05f) o.eye[i] else talkEye[i] + (o.eye[i] - talkEye[i]) * (1f - exp(-dt * 12f)) } }
+            if (feet && !o.eye[0].isNaN() && (com.blazebaal.venice.ui.Controls.cameraMode == 2 || p.phase == Pursuit.Phase.CHECK)) { talk = min(1f, talk + dt / 0.9f); val l = lookV; outer = (outer + dt / (if (swimming) 0.55f else -0.7f)).coerceIn(0f, 1f); if (swimming) chase(dt, chaseE, l) else if (crossing) walk.gaze(faceP[0], faceP[1], faceP[2], act.z + 1.62f, l) else { l[0] = cos(act.yaw); l[1] = sin(act.yaw); l[2] = -0.12f }
+                val q = 1f - exp(-dt * (if (swimming) 14f else 5f)); val ok = outer * outer * (3f - 2f * outer); if (outer > 0f) for (i in 0..2) seen[i] = o.eye[i] + ((me[i] * chaseE[0] + me[4 + i] * chaseE[1] + me[8 + i] * chaseE[2] + me[12 + i]) - o.eye[i]) * ok else o.eye.copyInto(seen); for (i in 0..2) { val g = me[i] * l[0] + me[4 + i] * l[1] + me[8 + i] * l[2]; talkDir[i] += (g - talkDir[i]) * (if (talk < 0.05f) 1f else q); talkEye[i] = if (talkEye[i].isNaN() || talk < 0.05f) seen[i] else talkEye[i] + (seen[i] - talkEye[i]) * (1f - exp(-dt * (if (outer > 0f) 20f else 12f))) } }
             else talk = max(0f, talk - dt / 0.6f)
         } else { talk = 0f; talkEye[0] = Float.NaN; decksFor = null; feet = false; if (!up) officer?.let { it.release(); officer = null } }
     }
     // ---------------------------------------------------------------- over to the other boat (core/Boarding)
     /** your eyes while you are on your feet (world), where they look, how much the picture is theirs 0..1 */
     val talkEye = floatArrayOf(Float.NaN, 0f, 0f); val talkDir = FloatArray(3); var talk = 0f; private set
-    private val lookV = FloatArray(3); private val walk = Boarding(); private val faceP = FloatArray(3); private var decksFor: Pursuit? = null; @Volatile private var decks: Decks? = null; private var gone = false
+    private val lookV = FloatArray(3); private val seen = FloatArray(3); private val walk = Boarding(); private val faceP = FloatArray(3); private var decksFor: Pursuit? = null; @Volatile private var decks: Decks? = null; private var gone = false
     /** a point of the other boat in your own boat's frame */
     private fun toMine(x: Float, y: Float, z: Float): FloatArray { val v = FloatArray(3); for (i in 0..2) v[i] = his[i] * x + his[4 + i] * y + his[8 + i] * z + his[12 + i] - me[12 + i]; return FloatArray(3) { me[it * 4] * v[0] + me[it * 4 + 1] * v[1] + me[it * 4 + 2] * v[2] } }
     private fun toHis(x: Float, y: Float): FloatArray { val v = FloatArray(3); for (i in 0..2) v[i] = me[i] * x + me[4 + i] * y + me[8 + i] * SOLE + me[12 + i] - his[12 + i]; return FloatArray(2) { his[it * 4] * v[0] + his[it * 4 + 1] * v[1] + his[it * 4 + 2] * v[2] } }
@@ -392,19 +393,68 @@ class PoliceScene(private val ctx: Context) {
     private fun cross(p: Pursuit, dt: Float, up: Boolean): Boolean {
         val q = p.call.pose; val name = PoliceRun.hisHull; val n = if (q == null) 0 else min(3, (q.size - 6) / NpcBoats.RIDER_F)
         if (q == null || n == 0 || name.isEmpty() || !have) { p.waiting = false; return false }
-        if (decksFor !== p) { decksFor = p; decks = null; gone = false; walk.reset(-1.95f, p.side * 0.66f, SOLE, p.side * PI.toFloat() / 2f); worker.execute { try { decks = readMeshFloats(ctx, "boats/parts/hull_$name.mesh")?.let { Decks(it, STRIDE) }; if (ownDecks == null) ownDecks = readMeshFloats(ctx, "boats/police/launch_1.mesh")?.let { Decks(it, STRIDE) } } catch (e: Throwable) { android.util.Log.e("Venice", "decks", e) } } }
+        if (decksFor !== p) { decksFor = p; decks = null; gone = false; PoliceRun.swim.stop(); tipAt = null; over = p.check?.let { Overboard(it.c, com.blazebaal.venice.live.Weather.rainIntensity(), it.c.hashCode().toLong() xor System.nanoTime()) }; walk.reset(-1.95f, p.side * 0.66f, SOLE, p.side * PI.toFloat() / 2f); worker.execute { try { decks = readMeshFloats(ctx, "boats/parts/hull_$name.mesh")?.let { Decks(it, STRIDE) }; if (ownDecks == null) ownDecks = readMeshFloats(ctx, "boats/police/launch_1.mesh")?.let { Decks(it, STRIDE) } } catch (e: Throwable) { android.util.Log.e("Venice", "decks", e) } } }
         val d = decks; val k = p.check
         // the driver's face
         val o = 6; val f = toMine(q[o + 1], q[o + 2], q[o + 3] + (if (q[o] > 0.5f) 1.58f else 0.72f)); f.copyInto(faceP)
-        if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && !gone && p.phaseT > 1.2f) { gone = true; walk.reset(-1.95f, side * 0.66f, SOLE, side * PI.toFloat() / 2f); plan(p, d, q, n, Boarding.Place.DRIVER) }      // (the side is only settled as you come alongside)
+        if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && !gone && p.phaseT > 1.2f) { gone = true; if (over == null) over = Overboard(k.c, com.blazebaal.venice.live.Weather.rainIntensity(), System.nanoTime()); walk.reset(-1.95f, side * 0.66f, SOLE, side * PI.toFloat() / 2f); plan(p, d, q, n, Boarding.Place.DRIVER) }      // (the side is only settled as you come alongside)
         if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && walk.over && !walk.walking) { val to = k.doing?.let { Boarding.placeOf(it.where) } ?: Boarding.Place.DRIVER; val w = if (to == Boarding.Place.OWN) walk.place else to; if (w != walk.place) plan(p, d, q, n, w) }
         // it is decided: back over the rail before the boats part
         if (p.phase >= Pursuit.Phase.LEAVE && walk.over && walk.place != Boarding.Place.OWN && !walk.hopping) walk.back(side)
-        p.waiting = walk.over
+        p.waiting = walk.over || p.overboard
+        if (p.overboard) { swims(p, dt); return true }
         if (!walk.over) return false
+        if (k != null && d != null && p.phase == Pursuit.Phase.CHECK && !walk.walking) over?.due(dt, k.patience, k.doing != null || k.ask != null || k.log.size < 3)?.let { if (tip(d, k, it)) { p.overboard = true; swims(p, dt); return true } }
         walk.update(dt, faceP[0], faceP[1]); holding = walk.pose(act, k?.doing, hand); act.ground = steps
         return true
     }
+    // ---------------------------------------------------------------- into the canal and out again (core/Swim)
+    private var over: Overboard? = null; private var tipAt: FloatArray? = null; private var tipT = 0f; private var outer = 0f; private var look3 = 0f; private var camD = 3f; private val gripL = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0f, Grip.Kind.FLAT); private val gripR = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0f, Grip.Kind.FLAT)
+    /** is it a wall there (world); set by the renderer. Splashes it is to draw: x, y, size */
+    var solid: (Float, Float) -> Boolean = { _, _ -> false }; val wet = ArrayList<FloatArray>()
+    /** the picture turned by the player's finger while you swim */
+    fun lookBy(a: Float) { look3 = Pilot.wrap(look3 + a) }
+    val swimming get() = PoliceRun.swim.active
+    private var hulls: List<FloatArray> = emptyList()
+    private val free: (Float, Float) -> Boolean = { x, y -> Swim.clear(x, y, hulls) && !solid(me[0] * x + me[4] * y + me[12], me[1] * x + me[5] * y + me[13]) }
+    /** pushed, or slipped: false when there is no water to fall into */
+    private fun tip(d: Decks, k: PatrolCheck, why: Overboard.Why): Boolean {
+        val b = d.box; val m = toMine(b[0], b[1], 0f); hulls = listOf(floatArrayOf(0.1f, 0f, 4.55f, 1.25f), floatArrayOf(m[0], m[1], b[2], b[3]))
+        if (!free(Swim.EDGE - 0.9f, 0f) || !free(Swim.EDGE - 0.9f, side * 1.2f)) return false
+        val e = Overboard.side(walk.x, walk.y, walk.z, side, theirs, free) ?: return false; tipAt = e; tipT = 0f
+        k.log.add(PatrolCheck.Said(Instinct.WHO, if (why == Overboard.Why.SHOVE) "Mi ha spinto! Questa la paga: decidi sapendo che ha messo le mani addosso a un agente." else "Il legno è fradicio, mi è partito il piede."))
+        com.blazebaal.venice.core.Events.post(if (why == Overboard.Why.SHOVE) "TI HA SPINTO!" else "SCIVOLI!", com.blazebaal.venice.core.Events.WARN, "", cooldownMs = 0)
+        val go = e[1] - 0.42f; if (go > 0.05f) walk.walk(walk.place, listOf(floatArrayOf(walk.x + cos(e[0]) * go, walk.y + sin(e[0]) * go, walk.z)))
+        return true
+    }
+    private fun swims(p: Pursuit, dt: Float) {
+        val s = PoliceRun.swim; val e = tipAt; holding = false; act.ground = null
+        if (e != null) {
+            // two quick steps to keep your balance, and the side of the boat is there
+            tipT += dt; walk.update(dt * 1.5f, walk.x + cos(e[0]), walk.y + sin(e[0])); walk.pose(act, null, hand); act.bend = 0.18f; act.ground = steps
+            if (!walk.walking && abs(Pilot.wrap(e[0] - walk.yaw)) < 0.35f || tipT > 2.5f) { tipAt = null; look3 = walk.yaw; camD = 3f; s.fall(walk.x, walk.y, walk.z, walk.yaw, side, e[2]); PoliceRun.swimOn = false; PoliceRun.tapHaul = false; PoliceRun.tapHook = false }
+            return
+        }
+        // the arms pull where you look
+        s.update(dt, Pilot.wrap(look3 - s.yaw) * 1.7f, PoliceRun.swimOn, free)
+        if (PoliceRun.tapHaul) { PoliceRun.tapHaul = false; s.grab() }; if (PoliceRun.tapHook) { PoliceRun.tapHook = false; s.help() }; s.climb()
+        for (v in s.events) { fun at(z: Float) { wet.add(floatArrayOf(me[0] * s.x + me[4] * s.y + me[12], me[1] * s.x + me[5] * s.y + me[13], z)) }; when (v) { Swim.Ev.SPLASH -> at(1f); Swim.Ev.STROKE -> at(0.16f); Swim.Ev.OUT -> at(0.25f); else -> { } } }
+        val done = Swim.Ev.DONE in s.events; s.events.clear()
+        val gx = Swim.EDGE - s.x; val gy = -s.y; PoliceRun.ladderM = hypot(gx, gy); PoliceRun.ladderAt = Pilot.wrap(atan2(gy, gx) - look3)
+        if (done || !s.active) { p.overboard = false; walk.reset(Swim.HOME, side * 0.60f, SOLE, walk.yaw); gone = false; return }
+        s.pose(act, gripL, gripR)
+    }
+    /** the picture from behind and above, while you are in the water: the eye into [e], the way it looks into [l] (your boat's frame) */
+    private fun chase(dt: Float, e: FloatArray, l: FloatArray) {
+        val s = PoliceRun.swim; val home = s.step.ordinal >= Swim.Step.REACH.ordinal
+        if (home) look3 += Pilot.wrap((if (s.step == Swim.Step.ABOARD) 0.35f * side else -0.45f) - look3) * (1f - exp(-dt * 1.6f))
+        val tz = max(0.25f, s.hips + 0.35f); val c = cos(look3); val q = sin(look3); val h = if (s.step == Swim.Step.WATER) 1.15f else 1.45f
+        // nearer when there is a wall or a cabin behind you
+        var d = 0.9f; while (d < 3.2f) { val x = s.x - c * (d + 0.3f); val y = s.y - q * (d + 0.3f); if (solid(me[0] * x + me[4] * y + me[12], me[1] * x + me[5] * y + me[13]) || s.step == Swim.Step.WATER && !Swim.clear(x, y, hulls)) break; d += 0.15f }
+        camD += (d - camD) * (1f - exp(-dt * (if (d < camD) 9f else 2f))); val up = h + max(0f, 2.4f - camD) * 0.7f
+        e[0] = s.x - c * camD; e[1] = s.y - q * camD; e[2] = tz + up; l[0] = s.x + c * 0.7f - e[0]; l[1] = s.y + q * 0.7f - e[1]; l[2] = tz - e[2]; val n = sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]); for (i in 0..2) l[i] /= n
+    }
+    private val chaseE = FloatArray(3)
     private fun plan(p: Pursuit, d: Decks, q: FloatArray, n: Int, to: Boarding.Place) {
         val folk = List(n) { floatArrayOf(q[6 + it * NpcBoats.RIDER_F + 1], q[6 + it * NpcBoats.RIDER_F + 2]) }; val a = toHis(-2.55f, side * 0.7f); val b = toHis(-1.45f, side * 0.7f); val hisSide = if ((a[1] + b[1]) > 0f) 1f else -1f
         val t = when (to) { Boarding.Place.STERN -> floatArrayOf(-9f, 0f); Boarding.Place.MIDDLE -> floatArrayOf(folk[0][0] + 1.6f, 0f); else -> folk[0] }
@@ -499,7 +549,7 @@ class PoliceScene(private val ctx: Context) {
         if (!visible(me[12], me[13], 6f) || Scope.outside) return
         glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
         if (a != null) kits[0].draw(p) { a.jointMatrix(it, kitM) }
-        if (o != null && feet && talk <= 0.45f) kits[1].draw(p) { o.jointMatrix(it, kitM) }
+        if (o != null && feet && (talk <= 0.45f || outer > 0.35f)) kits[1].draw(p) { o.jointMatrix(it, kitM) }
         if (d != null && !feet && !inside) kits[2].draw(p) { d.jointMatrix(it, kitM) }
         p.mat4("uModel", me)
     }
@@ -522,7 +572,7 @@ class PoliceScene(private val ctx: Context) {
         try {
             if (visible(p.boat.x, p.boat.y, 4f)) { suspect?.let { if (it.ready && hull?.mesh != null) it.draw(vp, false, sunDir, sun, sky, cam, 1f) }; mate?.let { if (it.ready && hull?.mesh != null) it.draw(vp, false, sunDir, sun, sky, cam, 1f) } }
             if (castReady && visible(p.boat.x, p.boat.y, 4f)) for (i in players.indices) players[i].draw(vp, false, sunDir, sun, sky, cam, 1f)
-            if (feet) officer?.draw(vp, talk > 0.45f, sunDir, sun, sky, cam, 1f)
+            if (feet) officer?.draw(vp, talk > 0.45f && outer <= 0.35f, sunDir, sun, sky, cam, 1f)
         } catch (e: Throwable) { android.util.Log.e("Venice", "police people", e); broken = true }
         // where it is in the picture, for the HUD's mark
         val x = p.boat.x; val y = p.boat.y; val z = 2.6f; val w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]

@@ -39,6 +39,13 @@ class ScopeBoxes(val lay: HudSafe.Layout) {
 }
 
 /** a stop, face to face: the talk down the left, what you can do down the right, the person between them (ui/PatrolHud) */
+/** in the canal: the way out on top, the arms under the right thumb, out of the water beside them; the middle and the left are for looking round */
+class SwimBoxes(val lay: HudSafe.Layout) {
+    private val m = lay.margin; private val s = lay.s; private val dt = HudSafe.shiftX(lay.w / 2 - 150 * s, m, lay.w / 2 + 150 * s, m + 46 * s, lay.cuts, lay.w, 4 * s); private val dr = HudSafe.shiftX(lay.w - m - 118 * s, lay.h - m - 118 * s, lay.w - m, lay.h - m, lay.cuts, lay.w, 4 * s)
+    val sign get() = floatArrayOf(lay.w / 2 - 150 * s + dt, m, lay.w / 2 + 150 * s + dt, m + 46 * s)
+    val pull get() = floatArrayOf(lay.w - m - 118 * s + dr, lay.h - m - 118 * s, lay.w - m + dr, lay.h - m)
+    val out get() = floatArrayOf(lay.w - m - 290 * s + dr, lay.h - m - 84 * s, lay.w - m - 134 * s + dr, lay.h - m - 34 * s)
+}
 class StopBoxes(val lay: HudSafe.Layout) {
     private val m = lay.margin; private val s = lay.s; private val dl = HudSafe.shiftX(m, m, m + 290 * s, lay.h - m, lay.cuts, lay.w, 4 * s); private val dr = HudSafe.shiftX(lay.w - m - 330 * s, m, lay.w - m, lay.h - m, lay.cuts, lay.w, 4 * s)
     val talk get() = floatArrayOf(m + dl, m, m + dl + min(290 * s, lay.w * 0.335f), lay.h - m)

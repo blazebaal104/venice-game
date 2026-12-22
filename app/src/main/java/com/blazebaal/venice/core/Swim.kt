@@ -6,6 +6,29 @@ package com.blazebaal.venice.core
 
 import kotlin.math.*
 
+/** whether this stop ends with you in the canal, once at most: a hothead who has had enough pushes you, or a wet deck does it alone. Pure */
+class Overboard(c: Citizen, wet: Float, seed: Long) {
+    enum class Why { SHOVE, SLIP }
+    private val r = java.util.Random(seed * 131L + 17L); private var t = 0f; private var done = false
+    private val rough = if (c.minor || c.mood == Citizen.Mood.FRIENDLY) 0f else (when (c.character) { Citizen.Character.GRUFF -> 0.45f; Citizen.Character.PROUD -> 0.30f; Citizen.Character.CHEEKY -> 0.18f; else -> 0.04f }) + (if (c.worst >= 4) 0.15f else 0f) + (if (c.overLimit) 0.12f else 0f)
+    private val push = r.nextFloat() < rough; private val slip = r.nextFloat() < 0.10f * wet.coerceIn(0f, 1f); private val at = 5f + 14f * r.nextFloat()
+    /** one frame standing on their deck; [busy]: something is going on or being asked */
+    fun due(dt: Float, patience: Float, busy: Boolean): Why? {
+        if (done) return null; if (!busy) t += dt
+        val w = if (busy) null else if (push && patience < 0.32f && t > 3f) Why.SHOVE else if (slip && t > at) Why.SLIP else null; if (w != null) done = true; return w
+    }
+    companion object {
+        /** the nearest side to go over from ([x], [y]), feet at [z]: the bearing, how far the deck goes on, how high the rail stands over your feet; null: nowhere with water under it. [deck]: the height there, NaN outside */
+        fun side(x: Float, y: Float, z: Float, away: Float, deck: (Float, Float) -> Float, free: (Float, Float) -> Boolean): FloatArray? {
+            var best: FloatArray? = null
+            for (k in intArrayOf(0, 1, -1, 2, -2)) { val a = away * 1.5707964f + k * 0.5f; val c = cos(a); val s = sin(a); var d = 0.12f; var top = z; while (d < 1.7f) { val h = deck(x + c * d, y + s * d); if (h.isNaN()) break; top = max(top, h); d += 0.06f }
+                if (d >= 1.7f || top - z > 0.75f || !free(x + c * (d + 0.55f), y + s * (d + 0.55f)) || !free(x + c * (d + 1.3f), y + s * (d + 1.3f))) continue
+                if (best == null || d + 0.12f * abs(k) < best[1] + 0.12f * best[3]) best = floatArrayOf(a, d, top - z, abs(k).toFloat()) }
+            return best
+        }
+    }
+}
+
 class Swim {
     enum class Step { NONE, /** over the side */ FALL, /** under, and up again */ SINK, /** head out, treading water or swimming */ WATER, /** the last metre to the platform */ REACH, /** holding on to its edge */ HANG, CLIMB, /** from a crouch to your feet */ RISE, /** on the platform, before you walk back aboard */ ABOARD }
     @Volatile var step = Step.NONE; private set
@@ -16,16 +39,18 @@ class Swim {
     var x = 0f; private set; var y = 0f; private set; var hips = 0f; private set; var yaw = 0f; private set
     /** 0 treading .. 1 swimming */
     var stroke = 0f; private set
-    private var fx = 0f; private var fy = 0f; private var fz = 0f; private var fyaw = 0f; private var vz = 0f; private var beat = 0f; private var clock = 0f; private var sx = 0f; private var sy = 0f; private var sh = 0f; private var syaw = 0f; private var was = Step.NONE; private var turnV = 0f; private var fell = 0.9f; private var side = 1f; private val aft = Boarding(); private var leg = -1
+    private var fx = 0f; private var fy = 0f; private var fz = 0f; private var fyaw = 0f; private var vz = 0f; private var beat = 0f; private var clock = 0f; private var sx = 0f; private var sy = 0f; private var sh = 0f; private var syaw = 0f; private var was = Step.NONE; private var turnV = 0f; private var fell = 0.9f; private var side = 1f; private var rail = 0f; /** seconds in the water */ var wet = 0f; private set; private val aft = Boarding(); private var leg = -1
     enum class Ev { SPLASH, STROKE, GRAB, OUT, DONE }
     val events = ArrayList<Ev>()
 
     /** off the deck at (x, y), feet at [z], towards [yaw]; [side]: +1 port, where you stand once you are back */
-    fun fall(x: Float, y: Float, z: Float, yaw: Float, side: Float) { this.side = side; leg = -1; fx = x; fy = y; fz = z; fyaw = yaw; this.x = x; this.y = y; this.yaw = yaw; hips = z + HIP; vz = 0f; stroke = 0f; beat = 0f; events.clear(); go(Step.FALL) }
+    fun fall(x: Float, y: Float, z: Float, yaw: Float, side: Float, rail: Float = 0f) { this.rail = rail; wet = 0f; this.side = side; leg = -1; fx = x; fy = y; fz = z; fyaw = yaw; this.x = x; this.y = y; this.yaw = yaw; hips = z + HIP; vz = 0f; stroke = 0f; beat = 0f; events.clear(); go(Step.FALL) }
     fun stop() { step = Step.NONE; t = 0f; events.clear() }
     private fun go(s: Step) { was = step; step = s; t = 0f; sx = x; sy = y; sh = hips; syaw = yaw }
     /** near enough to the platform to take hold of it */
     val near get() = step == Step.WATER && x < EDGE + 0.2f && hypot(x - (EDGE - 0.45f), y.coerceIn(-0.6f, 0.6f) - y) < 1.15f
+    /** your colleague holds a boathook out: at the platform in no time ([wet] too long, or no way round) */
+    fun help() { if (step == Step.WATER) { x = EDGE - 0.95f; y = 0f; yaw = 0f; stroke = 0f; go(Step.REACH) } }
     fun grab() { if (near) go(Step.REACH) }
     fun climb() { if (step == Step.HANG && t > 0.25f) go(Step.CLIMB) }
 
@@ -37,7 +62,7 @@ class Swim {
             Step.FALL -> {
                 // the topple as it was recorded, then the body falls like anything else
                 val f = along(TOPPLE, t); x = fx + cos(fyaw) * f; y = fy + sin(fyaw) * f
-                if (t < LEAVE) hips = fz + HIP - 0.08f * (t / LEAVE).pow(2) else { vz -= 9.81f * dt; hips += vz * dt }
+                if (t < LEAVE) hips = fz + HIP - 0.08f * (t / LEAVE).pow(2) + rail * 0.55f * smooth(t / LEAVE) else { vz -= 9.81f * dt; hips += vz * dt }
                 if (hips < 0.12f) { events.add(Ev.SPLASH); fell = t; go(Step.SINK) }
             }
             Step.SINK -> {
@@ -46,7 +71,7 @@ class Swim {
                 if (t > 1.75f && abs(UP - hips) < 0.10f) go(Step.WATER)
             }
             Step.WATER -> {
-                val s = stroke; stroke += ((if (on) 1f else 0f) - stroke) * (1f - exp(-dt * 2.6f)); turnV += (turn * (1.5f - 0.5f * s) - turnV) * (1f - exp(-dt * 5f)); yaw += turnV * dt
+                wet += dt; val s = stroke; stroke += ((if (on) 1f else 0f) - stroke) * (1f - exp(-dt * 2.6f)); turnV += (turn * (1.5f - 0.5f * s) - turnV) * (1f - exp(-dt * 5f)); yaw += turnV * dt
                 val b0 = beat; beat += dt * RATE * stroke; if ((b0 / LOOP).toInt() != (beat / LOOP).toInt()) events.add(Ev.STROKE)
                 // each stroke pushes, then it glides
                 val v = 0.98f * stroke * (0.72f + 0.42f * sin(2f * PI.toFloat() * beat / LOOP - 0.6f)); val nx = x + cos(yaw) * v * dt; val ny = y + sin(yaw) * v * dt

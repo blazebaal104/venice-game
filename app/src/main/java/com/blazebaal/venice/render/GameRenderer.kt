@@ -3516,7 +3516,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // look around: drag left/right to swing round the boat (profile, bow on); hold it there as long as you like,
         // let go and after ~5 s it eases back behind the boat
         if (Controls.camYawDelta != 0f || Controls.camPitchDelta != 0f || Controls.camHeld) camTouchT = time
-        camYawOff += Controls.camYawDelta * Settings.cameraSensitivity; Controls.camYawDelta = 0f
+        if (police.on && police.swimming) { police.lookBy(Controls.camYawDelta * Settings.cameraSensitivity); camYawOff = 0f } else camYawOff += Controls.camYawDelta * Settings.cameraSensitivity
+        Controls.camYawDelta = 0f
         camYawOff = LiveBoats.wrap(camYawOff)
         // from the helm too the view goes all the way round, like outside: the head turns with it up to its limit and,
         // past straight behind, swings over to look over the other shoulder (the same wrap as the outside camera)
@@ -3525,6 +3526,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(20)
         policeSafe("update") { if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
         else police.release()
+        police.solid = { x, y -> world.solid(x, y) > 0.35f }; for (w in police.wet) { fx.burst(w[0], w[1], w[2]); Audio.event(Audio.EV_SPLASH, 0.35f + w[2] * 1.4f) }; police.wet.clear()
         if (police.on) police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp) }
         val drv = if (driverBroken || Settings.character.isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
         if (drv != null) {
