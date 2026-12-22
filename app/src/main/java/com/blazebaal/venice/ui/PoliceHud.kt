@@ -13,7 +13,7 @@ import kotlin.math.*
 
 class PoliceHud(private val ink: Ink, private val ctx: Context) {
     private val blue = Banners.colors.getValue("polizia"); private val red = Color.rgb(255, 82, 70)
-    val patrol = PatrolHud(ink)
+    val patrol = PatrolHud(ink); private val big = MissionHud(ink)
     private var box: PoliceBoxes? = null; private var s = 1f; private var top = 0f
     private val pics = HashMap<String, Bitmap?>()
     private fun pic(id: String) = pics.getOrPut(id) { try { ctx.assets.open("jobs/suspects/$id.webp").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
@@ -49,7 +49,8 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         val r = PoliceRun.run
         if (r == null || Telelaser.open) button(rf(b.scan), if (Telelaser.open) "CHIUDI" else "TELELASER", Color.rgb(90, 200, 255), Telelaser.open, size = 11f)
         if (r == null) {
-            button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 11f); button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 11f)
+            val m = PoliceRun.mission; button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 11f); if (m != null) button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), PoliceRun.search, size = 11f) else button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 11f)
+            if (big.draw(lay, b, top)) return
             PoliceRun.line?.let { l -> val age = now - l.at; if (l.open && age < 26000L || age < 7000L + l.text.length * 40L) { radio(rf(b.radio(top)), l, age); return } }
             PoliceRun.result?.let { if (now - it.at < 5200L) result(rf(b.offer(top)), it, now) }; return }
         val c = ink.c
@@ -162,7 +163,8 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         val r = PoliceRun.run
         if ((r == null || Telelaser.open) && rf(b.scan).contains(x, y)) { PoliceRun.tapScan = true; return true }
         if (r == null) {
-            if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapRadio = true; return true }
+            if (big.down(x, y)) return true
+            if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { if (PoliceRun.mission != null) PoliceRun.tapLamp = true else PoliceRun.tapRadio = true; return true }
             if (PoliceRun.line?.open == true) { val q = rf(b.radio(top)); if (go(q).contains(x, y)) { PoliceRun.answer = 1; return true }; if (pass(q).contains(x, y)) { PoliceRun.answer = 2; return true } }
             return patrol.down(x, y)
         }

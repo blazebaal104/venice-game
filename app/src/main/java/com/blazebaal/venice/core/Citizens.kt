@@ -20,7 +20,7 @@ class Citizen(val seed: Long, val level: Level) {
     enum class Trouble(val label: String, val weight: Int) {
         INSURANCE("Assicurazione scaduta", 1), JACKETS("Mancano i giubbotti", 1), LIGHTS("Luci di via guaste", 1), PAPERS_HOME("Documenti dimenticati a casa", 1), PLATE_DIRTY("Targa illeggibile", 1), CROWD("Troppe persone a bordo", 1),
         LICENCE_EXPIRED("Patente nautica scaduta", 2), UNCAPPED("Motore modificato", 2), TIPSY("Alcol oltre il limite", 2), NO_LICENCE("Senza patente nautica", 2),
-        STOLEN("Barca rubata", 3), DRUNK("Ubriaco al timone", 3), FALSE_PAPERS("Documenti falsi", 3), WANTED("Persona ricercata", 4), CONTRABAND("Merce di contrabbando", 4), ARMED("Arma a bordo", 5) }
+        STOLEN("Barca rubata", 3), DRUNK("Ubriaco al timone", 3), FALSE_PAPERS("Documenti falsi", 3), WANTED("Persona ricercata", 4), CONTRABAND("Merce di contrabbando", 4), ARMED("Arma a bordo", 5), /** done during the stop itself, never before it */ BRIBERY("Tentata corruzione", 3) }
 
     var name = ""; var surname = ""; var woman = false; var born = 1980; var from = ""; var foreign = false; var idNumber = ""
     var mood = Mood.CALM; var character = Character.POLITE; var owner = Owner.SELF; var ownerName = ""
