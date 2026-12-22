@@ -21,7 +21,9 @@ class HudView(ctx: Context) : View(ctx) {
     private val ink = Ink(ctx)
     private val fishHud = FishingHud(ink)
     private val errandHud = ErrandHud(ink)
+    private val ambHud = AmbulanceHud(ink)
     private val jobBanner = JobBannerView(ink)
+    private val policeHud = PoliceHud(ink, ctx)
     private val traghettoHud = TraghettoHud(ink)
     private val tutorialHud = TutorialHud(ink, ctx)
     private val base = ink.baseDp
@@ -308,6 +310,8 @@ class HudView(ctx: Context) : View(ctx) {
                     Settings.tutorial && tutorialHud.down(x, y) -> { haptic() }
                     Settings.damage && GameState.repairTowFee >= 0 && towRect().contains(x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     fishHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    ambHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    policeHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     errandHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     traghettoHud.down(x, y) -> { haptic() }
                     RectF(lr.left - 10 * s, lr.top - 20 * s, lr.right + 8 * s, lr.bottom + 30 * s).contains(x, y) -> {
@@ -408,7 +412,7 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     private fun release(id: Int) {
-        fishHud.up(id)
+        fishHud.up(id); ambHud.up(id)
         if (id == leftId || id == -2) { leftId = -1; Controls.leftHeld = false }
         if (id == rightId || id == -2) { rightId = -1; Controls.rightHeld = false }
         if (id == leverId || id == -2) leverId = -1
@@ -470,6 +474,8 @@ class HudView(ctx: Context) : View(ctx) {
         if (!GameState.serviceBoat) drawFuel() else fuelR.setEmpty()
         if (!GameState.noMotor) drawRightColumn()
         jobBanner.draw(c, lay, com.blazebaal.venice.jobs.Banners.now(), wayTurn(), dist(GameState.waypointDistance()))
+        val sv = c.save(); try { ambHud.draw(c, lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance hud", e); com.blazebaal.venice.jobs.AmbulanceRun.hudFault = e }; c.restoreToCount(sv)
+        policeHud.draw(lay, jobBanner.bottom)
         if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin, jobBanner.bottom)
         com.blazebaal.venice.jobs.Profile.tick(context)
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }

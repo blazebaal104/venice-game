@@ -19,7 +19,7 @@ object Profile {
         val f = JobBook.fishing
         s.fish = f.landed; s.species = f.count.size; s.speciesTotal = if (FishData.species.isNotEmpty()) FishData.species.size else 13
         s.bigBranzino = f.best["branzin"] ?: 0f
-        s.cargo = ErrandRun.stats("merci")?.first ?: 0; s.ambulance = ErrandRun.stats("ambulanza")?.first ?: 0
+        s.cargo = ErrandRun.stats("merci")?.first ?: 0; s.ambulance = JobStats.of("ambulanza").tasks
         s.arrests = PoliceRun.stats().first; s.crossings = TraghettoRun.stats().first
         s.euros = Jobs.cents / 100; s.boats = BoatGarage.ownedIds().size; s.insured = Insurance.level > 0
         s.jobsTried = listOf(s.taxiRides, s.fish, s.cargo, s.ambulance, s.arrests, s.crossings).count { it > 0 }
@@ -27,7 +27,7 @@ object Profile {
     }
     /** the money each job has brought in, as far as it is known (the taxi's from its rides is not stored apart) */
     fun earnings(): List<Pair<String, Float>> = listOf(
-        "Pesca" to JobBook.fishing.earned, "Merci" to (ErrandRun.stats("merci")?.second ?: 0f), "Idroambulanza" to (ErrandRun.stats("ambulanza")?.second ?: 0f),
+        "Pesca" to JobBook.fishing.earned, "Merci" to (ErrandRun.stats("merci")?.second ?: 0f), "Idroambulanza" to JobStats.of("ambulanza").earned,
         "Polizia" to PoliceRun.stats().second, "Traghetto" to TraghettoRun.stats().second)
 
     /** from the HUD, every frame: twice a second the goals are checked */

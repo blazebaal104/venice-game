@@ -14,12 +14,12 @@ object Dashes {
     // ---- what a dial shows (also the LCD windows inside them)
     enum class G { SPEED, RPM, FUEL, TEMP, OIL, VOLT, TRIM, DEPTH, COMPASS, WATER, HOURS, CLOCK, TRIP }
     // ---- the warning and status lamps
-    enum class L { CHECK, OIL, TEMP, BATT, FUEL, RUN, NAV, ANCHOR, SPOT, BILGE, TRIM, SHALLOW, KILL, FARE }
+    enum class L { CHECK, OIL, TEMP, BATT, FUEL, RUN, NAV, ANCHOR, SPOT, BILGE, TRIM, SHALLOW, KILL, FARE, SIREN, BEACON }
     // ---- the switches (the main ones can be tapped in the helm view)
-    enum class Sw { NAV, ANCHOR, BILGE, HORN, SPOT, WIPER, BLOWER, RADIO, PUMP }
+    enum class Sw { NAV, ANCHOR, BILGE, HORN, SPOT, WIPER, BLOWER, RADIO, PUMP, SIREN, BEACON, OXYGEN, CABIN }
     enum class SwType { ROCKER, TOGGLE, PUSH }
     /** the glass displays */
-    enum class Scr { MFD, ENGINES, NAV, DIGITAL, RADIO, RACE }
+    enum class Scr { MFD, ENGINES, NAV, DIGITAL, RADIO, RACE, MAP }
 
     /** a dial's face */
     enum class Face { WHITE, BLACK, CREAM, BLUE, CARBON, SILVER }
@@ -304,6 +304,25 @@ object Dashes {
                          switches(listOf(Sw.BILGE, Sw.PUMP, Sw.BLOWER, Sw.HORN), SwType.TOGGLE, 0f, -0.032f, 0.034f)
                 Dash(id, Look(Face.WHITE, Bezel.CHROME, Plate.MATTE, Plate.MATTE, RED, AMBER, GOLD, WheelKind.CLASSIC_WOOD, "VENEZIA TAXI", false),
                     face, g, sc, lm, subS, sw, null, null, null, 80f, 4000f, 3500f, eye, flush = true)
+            }
+            // ---- the water ambulance: a wide moulded face over the whole console top (tools/blender/jobs/ambulance.py helm), black
+            // dials lit white-blue like a car's: speed and revs through the wheel's opening, the sat-nav to port, the radio to
+            // starboard over twelve toggles in three rows (blue lights, siren, radio, horn / navigation, searchlight, anchor,
+            // cabin / oxygen, bilge, blower, wipers), a strip of ten lamps on top
+            "idroambulanza" -> {
+                val n = floatArrayOf(-0.50f, 0f, 0.866f); val face = panel(floatArrayOf(1.74f - 0.5f * 0.078f + 0.866f * 0.02f, -0.42f, 1.14f + 0.866f * 0.078f + 0.5f * 0.02f), n, 0.90f, 0.38f, 0.07f)
+                // where the wheel's opening shows them (core/Dashes.behindWheel): two 100 mm dials, fuel and temperature at their feet
+                val g = listOf(Gauge(G.SPEED, -0.060f, -0.045f, 0.100f, G.CLOCK), Gauge(G.RPM, 0.060f, -0.045f, 0.100f, G.HOURS),
+                               Gauge(G.FUEL, -0.146f, -0.092f, SMALL), Gauge(G.TEMP, 0.146f, -0.092f, SMALL),
+                               Gauge(G.OIL, -0.410f, -0.115f, SMALL), Gauge(G.VOLT, -0.337f, -0.115f, SMALL), Gauge(G.DEPTH, -0.264f, -0.115f, SMALL))
+                val sc = listOf(Screen(Scr.MAP, -0.32f, 0.045f, 0.19f, 0.19f), Screen(Scr.RADIO, 0.338f, 0.130f, 0.12f, 0.065f))
+                val lm = lamps(listOf(L.BEACON, L.SIREN, L.CHECK, L.OIL, L.TEMP, L.BATT, L.FUEL, L.SHALLOW, L.NAV, L.RUN), 0f, 0.166f, 0.026f)
+                val subS = panel(face.at(0.338f, -0.050f, 0.002f), face.n, 0.205f, 0.22f)
+                val sw = switches(listOf(Sw.BEACON, Sw.SIREN, Sw.RADIO, Sw.HORN), SwType.TOGGLE, 0f, 0.062f, 0.047f) +
+                         switches(listOf(Sw.NAV, Sw.SPOT, Sw.ANCHOR, Sw.CABIN), SwType.TOGGLE, 0f, -0.004f, 0.047f) +
+                         switches(listOf(Sw.OXYGEN, Sw.BILGE, Sw.BLOWER, Sw.WIPER), SwType.TOGGLE, 0f, -0.070f, 0.047f)
+                Dash(id, Look(Face.BLACK, Bezel.STEEL, Plate.MATTE, Plate.CARBON, RED, ICE, 0xFF7A5C, WheelKind.SPORT, "SUEM 118", false),
+                    face, g, sc, lm, subS, sw, null, null, null, 140f, 5000f, 4200f, eye, flush = true)
             }
             else -> null
         }

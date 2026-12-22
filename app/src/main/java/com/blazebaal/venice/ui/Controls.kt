@@ -203,7 +203,7 @@ object GameState {
     @Volatile var errandCan = false
     @Volatile var errandHint = ""
     @Volatile var errandMoor = false
-    /** the police chase's phase (core.Chase.Phase ordinal, -1 off) */
+    /** the police call's phase (core.Pursuit.Phase ordinal, -1 off) */
     @Volatile var policePhase = -1
     /** the traghetto's phase (core.Traghetto.Phase ordinal, -1 off) and the oar button's tap */
     @Volatile var traghettoPhase = -1
