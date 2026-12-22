@@ -9,7 +9,7 @@ import kotlin.math.*
 
 class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     companion object {
-        const val PREPARE_S = 11.4f; const val REBAIT_S = 3.4f; const val WHIP_S = 0.30f; const val PICK_S = 1.5f; const val LAND_S = 6.8f; const val STOW_S = 2.8f; const val PACK_S = 5.2f
+        const val PREPARE_S = 11.4f; const val REBAIT_S = 3.4f; const val WHIP_S = 0.30f; const val PICK_S = 1.5f; const val LAND_S = 6.8f; const val STOW_S = 2.8f; const val PACK_S = 5.8f
         private fun sm(u: Float): Float { val x = u.coerceIn(0f, 1f); return x * x * (3f - 2f * x) }
         private fun ramp(t: Float, a: Float, b: Float) = sm((t - a) / (b - a))
         /** there and back: up over a..b, down over c..d */
@@ -68,8 +68,8 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     private fun lerpA(a: Float, b: Float, k: Float) = a + wrap(b - a) * k
     /** a step towards something out of arm's reach, [k] 0..1 of it, then stand facing [yaw] */
     private fun stepTo(x: Float, y: Float, k: Float, yaw: Float) {
-        val dx = x - deck.sx; val dy = y - deck.sy; val d = hypot2(dx, dy); val s = (d - 0.45f).coerceIn(0f, 0.42f) * k / max(0.1f, d)
-        body(deck.sx + dx * s, deck.sy + dy * s, deck.floor, yaw)
+        val dx = x - deck.sx; val dy = y - deck.sy; val d = hypot2(dx, dy); val s = (d - 0.54f).coerceIn(0f, 0.70f) * k / max(0.1f, d)
+        body(deck.sx + dx * s, deck.sy + dy * s, deck.floor, yaw); act.stance = 0.34f - 0.12f * k   // the knees together among the gear
     }
     private fun facing(x: Float, y: Float) = atan2(y - deck.sy, x - deck.sx)
     /** how far to bend for something [h] m over the floor */
@@ -98,8 +98,8 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     /** the right hand round the reel seat, its back outwards; the left on the grip's end, or before the reel */
     private fun rightOnRod() { set(sh, rodP, rodD, rodU[0] * 0.5f + fy, rodU[1] * 0.5f - fx, rodU[2] * 0.5f); act.right = sh }
     private fun leftOnButt() { for (i in 0..2) q[i] = rodP[i] - rodD[i] * 0.30f; set(lh, q, rodD, rodU[0] - fy, rodU[1] + fx, rodU[2]); act.left = lh }
-    /** to lift it from where it lies: the left hand on whichever side of the reel is nearer */
-    private fun leftNear() { val dx = rodD[0] * (bx - rodP[0]) + rodD[1] * (by - rodP[1]); if (dx < 0f) leftOnButt() else leftOnFore() }
+    /** to lift it from where it lies: the left hand on whichever side of the reel is to your left */
+    private fun leftNear() { if (rodD[1] * fx - rodD[0] * fy < 0f) leftOnButt() else leftOnFore() }
     private fun leftOnFore() { for (i in 0..2) q[i] = rodP[i] + rodD[i] * 0.13f; set(lh, q, rodD, -rodU[0] - fy, -rodU[1] + fx, -rodU[2]); act.left = lh }
     /** the left hand on the handle's knob, going round with it */
     private fun leftOnKnob() {
@@ -118,7 +118,8 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     private fun shot(ex: Float, ey: Float, ez: Float, tx: Float, ty: Float, tz: Float, f: Float, k: Float) { eye[0] = ex; eye[1] = ey; eye[2] = ez; look[0] = tx; look[1] = ty; look[2] = tz; fov = f; follow = k }
     /** from a place before the body ([d] ahead, [l] to its left, [u] up) */
     private fun shotAt(d: Float, l: Float, u: Float, tx: Float, ty: Float, tz: Float, f: Float, k: Float) { scene(2); put(q, d, l, u); shot(q[0], q[1], max(q[2], 0.7f), tx, ty, tz, f, k) }
-    private fun portrait(k: Float) { put(q, 0.15f, 0f, 1.30f); val a = q[0]; val b = q[1]; val c = q[2]; shotAt(1.75f, 0.50f, 1.50f, a, b, c, 40f, k) }
+    /** you from the water, the fish before you; [low] 1: wider and lower, while the rod is laid down with the fish in the net */
+    private fun portrait(k: Float, low: Float = 0f) { put(q, 0.15f + 0.25f * low, 0f, 1.30f - 0.28f * low); val a = q[0]; val b = q[1]; val c = q[2]; shotAt(1.75f + 0.45f * low, 0.50f, 1.50f, a, b, c, 40f + 10f * low, k) }
     /** over the water off the side fished from: the whole of you from the wheel to the gear */
     private fun wide(t: Float, sideK: Float) {
         scene(0)
@@ -138,6 +139,20 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         look[2] -= 3.2f * (1f - ramp(d, 3f, 9f))
     }
 
+    /** waiting and fighting: from beside you on the reel's side, a step back, no higher than your eyes: the reel and the hand
+     *  winding it on the right of the picture, the float or the fish on the left */
+    private fun beside(fl3: FloatArray, out: Float) {
+        scene(3)
+        val ox = fl3[0] - deck.sx; val oy = fl3[1] - deck.sy
+        val dir = out + wrap(atan2(oy, ox) - out).coerceIn(-1.1f, 1.1f) * ramp(hypot2(ox, oy), 1.5f, 4f); val dx = cos(dir); val dy = sin(dir)
+        val ex = deck.sx - dx * 0.62f - dy * 1.32f; val ey = deck.sy - dy * 0.62f + dx * 1.32f; val ez = fl + 1.42f
+        // half way between the two, across and down
+        val rx = deck.sx + dx * 0.36f + dy * 0.10f - ex; val ry = deck.sy + dy * 0.36f - dx * 0.10f - ey; val wx = fl3[0] - ex; val wy = fl3[1] - ey
+        val ya = atan2(ry, rx); val yaw = ya + wrap(atan2(wy, wx) - ya) * 0.5f
+        val pitch = (atan2(-0.36f, hypot2(rx, ry)) + atan2(fl3[2] - ez, hypot2(wx, wy))) * 0.5f
+        shot(ex, ey, ez, ex + cos(yaw) * 4f, ey + sin(yaw) * 4f, ez + tan(pitch + 0.13f) * 4f, 58f, 2.6f)
+    }
+
     /** the walk from the wheel to the fishing place, [k] 0..1; at its end you face [endYaw] */
     private fun walk(k: Float, endYaw: Float) {
         val p = deck.path; val n = p.size / 3
@@ -154,7 +169,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         if (i > 0) yaw += wrap(way(i - 1) - dir) * 0.5f * (1f - ramp(u, 0f, 0.45f))
         if (i < n) yaw += wrap(way(i + 1) - dir) * 0.5f * ramp(u, 0.55f, 1f)
         yaw = lerpA(0f, yaw, ramp(k, 0f, 0.12f)); yaw = lerpA(yaw, endYaw, ramp(k, 0.80f, 1f))
-        body(lerp(px(i), px(i + 1), u), lerp(py(i), py(i + 1), u), lerp(pz(i), pz(i + 1), ramp(u, 0.25f, 0.75f)), yaw)
+        body(lerp(px(i), px(i + 1), u), lerp(py(i), py(i + 1), u), lerp(pz(i), pz(i + 1), ramp(u, 0f, 0.42f)), yaw); act.stance = 0.22f
     }
 
     /** [f] the session; [fl3] the float (or the fish on the line) in the boat's frame */
@@ -209,8 +224,9 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         val b = deck.bait
         when {
             t < 2.6f -> wide(t, sd)
-            t < 5.4f -> shotAt(1.9f - 0.3f * ramp(t, 2.6f, 5.4f), 1.15f, 1.35f, (rest[0] + rodP[0]) / 2f, (rest[1] + rodP[1]) / 2f, deck.floor + 0.65f, 48f, 2.4f)
-            t < 6.6f -> shotAt(0.95f, 0.55f, max(0.95f, b[2] - deck.floor + 0.55f), b[0], b[1], b[2] + 0.12f, 40f, 3.2f)
+            t < 5.4f -> shotAt(1.9f - 0.3f * ramp(t, 2.6f, 5.4f), 1.15f, 1.35f, lerp((rest[0] + rodP[0]) / 2f, bx, ramp(t, 3.9f, 4.6f)), lerp((rest[1] + rodP[1]) / 2f, by, ramp(t, 3.9f, 4.6f)), deck.floor + 0.65f + 0.35f * ramp(t, 3.9f, 4.6f), 50f, 3.0f)
+            t < 6.8f -> { // up again with the fingers that hold the bait
+                val k = ramp(t, 5.9f, 6.3f); shotAt(0.55f, 1.0f, max(1.30f, b[2] - deck.floor + 0.75f), lerp(b[0], pin.p[0], k), lerp(b[1], pin.p[1], k), lerp(b[2] + 0.12f, pin.p[2], k), 40f, 3.2f + 5f * k) }
             t < 8.4f -> shotAt(0.78f, 0.30f, 1.30f, hook[0], hook[1], hook[2] + 0.02f, 30f, 3.6f)
             t < 9.8f -> shotAt(0.75f, 0.62f, 1.18f, rodP[0], rodP[1], rodP[2] - 0.05f, 32f, 3.2f)
             else -> shoulder(out, 3.0f)
@@ -250,16 +266,16 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         val t = if (down) t0 - PICK_S else t0; val rx = facing(rest[0], rest[1]); val bz = facing(deck.bait[0], deck.bait[1])
         if (down) {
             val lead = bump(t0, 0.05f, 0.7f, 0.8f, 1.4f); val yaw = lerpA(lerpA(y0, rx, ramp(t0, 0f, 0.6f)), bz, ramp(t0, 1.0f, 1.7f))
-            if (t < 0.05f) stepTo(rest[0], rest[1], lead, yaw) else stepTo(deck.bait[0], deck.bait[1], bump(t, 0.05f, 0.7f, 0.95f, 1.6f), lerpA(yaw, out, ramp(t, 2.4f, 3.2f)))
+            if (t < 0.05f) stepTo(rest[0], rest[1], lead, yaw) else stepTo(deck.bait[0], deck.bait[1], bump(t, 0.05f, 0.7f, 1.05f, 1.75f), lerpA(yaw, out, ramp(t, 2.4f, 3.2f)))
             act.twist = lerp(tw0, 0f, ramp(t0, 0f, 0.4f)); act.lean = lerp(ln0, 0f, ramp(t0, 0f, 0.4f))
             elev = lerp(1.05f, STANCE_E, ramp(t, 2.5f, 3.3f)); side = 0f; fwd = 0.34f; left = -0.12f; high = HOLD; fromRest(ramp(t0, 0.75f, 1.5f))
-            act.bend = max(lead * reachDown(rest[2] - deck.floor), bump(t, 0.1f, 0.75f, 0.95f, 1.6f) * reachDown(deck.bait[2] - deck.floor))
+            act.bend = max(lead * reachDown(rest[2] - deck.floor), bump(t, 0.1f, 0.75f, 1.05f, 1.75f) * reachDown(deck.bait[2] - deck.floor))
             if (t0 > 0.35f) { rightOnRod(); if (t < 0f) leftNear() }
         } else {
-            stepTo(deck.bait[0], deck.bait[1], bump(t, 0.05f, 0.7f, 0.95f, 1.6f), lerpA(lerpA(y0, out, ramp(t, 0f, 0.6f)), bz, 0.85f * bump(t, 0f, 0.6f, 2.4f, 3.2f)))
+            stepTo(deck.bait[0], deck.bait[1], bump(t, 0.05f, 0.7f, 1.05f, 1.75f), lerpA(lerpA(y0, out, ramp(t, 0f, 0.6f)), bz, 0.85f * bump(t, 0f, 0.6f, 2.4f, 3.2f)))
             act.twist = lerp(tw0, 0f, ramp(t, 0f, 0.4f)); act.lean = lerp(ln0, 0f, ramp(t, 0f, 0.4f))
             ease(1.05f, 0f, 0.34f, -0.12f, HOLD, ramp(t, 0f, 0.7f)); elev = lerp(elev, STANCE_E, ramp(t, 2.5f, 3.3f)); hold()
-            act.bend = max(bend0 * (1f - ramp(t, 0f, 0.4f)), bump(t, 0.1f, 0.75f, 0.95f, 1.6f) * reachDown(deck.bait[2] - deck.floor)); rightOnRod()
+            act.bend = max(bend0 * (1f - ramp(t, 0f, 0.4f)), bump(t, 0.1f, 0.75f, 1.05f, 1.75f) * reachDown(deck.bait[2] - deck.floor)); rightOnRod()
         }
         box(t, 0f); thread(t, 1.6f, 2.4f); baited = t > 2.1f
         bail = ramp(t, 2.6f, 2.75f); if (t > 2.5f) leftOnButt()
@@ -267,7 +283,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         if (t < 2.55f) { val k = ramp(t, 0.9f, 1.7f); val c = cos(out); val s = sin(out); shotOf(deck.sx + c * (2.0f - 0.75f * k) - s * 0.9f, deck.sy + s * (2.0f - 0.75f * k) + c * 0.9f, deck.floor + 1.55f, lerp(deck.sx, hook[0], 0.8f * k), lerp(deck.sy, hook[1], 0.8f * k), lerp(deck.floor + 0.95f, hook[2], k), lerp(50f, 34f, k), 3f) }
         else shoulder(out, 3f)
     }
-    private fun shotOf(ex: Float, ey: Float, ez: Float, tx: Float, ty: Float, tz: Float, f: Float, k: Float) { scene(2); shot(ex, ey, ez, tx, ty, tz, f, k) }
+    private fun shotOf(ex: Float, ey: Float, ez: Float, tx: Float, ty: Float, tz: Float, f: Float, k: Float) { scene(4); shot(ex, ey, ez, tx, ty, tz, f, k) }
 
     // ---- the cast
     private fun stance(f: Fishing, out: Float) {
@@ -297,7 +313,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         // the handle wound once: the bail snaps shut and the slack comes in
         if (f.phase == Fishing.Phase.WAIT) { if (t in 0.35f..1.1f) turn(dt * 5f); bail = 1f - ramp(t, 0.35f, 0.5f) } else bail = 0f
         rightOnRod(); leftOnKnob(); for (i in 0..2) hook[i] = fl3[i]
-        chase(fl3, out, 2.6f)
+        beside(fl3, out)
     }
 
     // ---- the fight
@@ -315,7 +331,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         if (f.reeling) turn(dt * (5.5f + 5f * (1f - g).coerceIn(0f, 1f))) else if (f.fight.drag) spool = 0.002f * sin(clock * 90f)
         bail = 0f; act.reach = 0.12f
         rightOnRod(); leftOnKnob(); for (i in 0..2) hook[i] = fl3[i]
-        chase(fl3, out, 2.6f)
+        beside(fl3, out)
     }
 
     // ---- the net, the fish up to the lens, the ice box
@@ -325,7 +341,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         ease(1.15f - 0.10f * lift, -0.25f, 0.30f - 0.04f * lift, -0.20f, HOLD + 0.06f, ramp(t, 0f, 0.9f)); fromRest(1f - lay)
         // down to the water with the net in the left hand, then up with the weight in it
         act.twist = lerp(tw0, 0.18f, k) * (1f - show); act.lean = lerp(ln0, 0.10f * (1f - lift), k)
-        act.bend = max(max(bend0 * (1f - ramp(t, 0f, 0.5f)), reachDown(deck.net[2] - deck.floor) * bump(t, 0f, 0.5f, 0.6f, 1.2f)), max(0.62f * bump(t, 0.6f, 1.7f, 2.1f, 3.1f), reachDown(rest[2] - deck.floor) * bump(t, 3.5f, 4.3f, 4.6f, 5.3f))); act.stance = 0.46f; act.stride = 0.30f; act.lookPitch = -0.55f * (1f - show)
+        act.bend = max(max(bend0 * (1f - ramp(t, 0f, 0.5f)), reachDown(deck.net[2] - deck.floor) * bump(t, 0f, 0.5f, 0.6f, 1.2f)), max(0.62f * bump(t, 0.6f, 1.7f, 2.1f, 3.1f), reachDown(rest[2] - deck.floor) * bump(t, 3.5f, 4.3f, 4.6f, 5.3f))); val alongside = bump(t, 0.5f, 1.2f, 2.4f, 3.4f); act.stance = lerp(act.stance, 0.46f, alongside); act.stride = 0.10f + 0.20f * alongside; act.lookPitch = -0.55f * (1f - show)
         if (t < 4.65f) rightOnRod()
         // where the fish lies beaten (an arm and a net from the side), and where it is brought up to
         put(q, 1.55f, 0.05f, 0f); val wx = q[0]; val wy = q[1]
@@ -341,7 +357,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         // the fish: thrashing alongside, still in the net, then in the hands
         val th = (1f - under) * (0.6f + 0.4f * sin(clock * 5f))
         fishShown = true
-        fishP[0] = lerp(lerp(fl3[0], wx, k), ux, lift); fishP[1] = lerp(lerp(fl3[1], wy, k), uy, lift); fishP[2] = lerp(0.02f + 0.05f * sin(clock * 13f) * th, uz - 0.05f, lift)
+        fishP[0] = lerp(lerp(fl3[0], wx, k), ux, lift); fishP[1] = lerp(lerp(fl3[1], wy, k), uy, lift); fishP[2] = lerp(0.10f + 0.04f * sin(clock * 13f) * th, uz - 0.05f, lift)   // its back out of the water: seen, not guessed
         val a = out + 2.4f - 0.83f * k + 0.5f * th * sin(clock * 9f)
         fishD[0] = cos(a); fishD[1] = sin(a); fishD[2] = 0.15f * th * sin(clock * 11f); unit(fishD); fishRoll = 0.7f * th * sin(clock * 6f); fishWag = 0.25f + 0.9f * th * (1f - lift)
         if (show > 0f) {
@@ -352,8 +368,12 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
             val b0 = atan2(d1, d0); val b1 = atan2(fishD[1], fishD[0]); val b = b0 + wrap(b1 - b0) * show; fishD[2] = lerp(d2, fishD[2], show); fishD[0] = cos(b); fishD[1] = sin(b); unit(fishD); fishRoll = lerp(r, fishRoll, show)
         }
         // along the boat's side: the fish thrashing in the water on the left of the picture, you on the right, the net between
-        if (t < 3.6f) { val c = cos(out); val n = sin(out); val a0 = 1.9f; shotOf(deck.sx + c * a0 + n * 3.1f, deck.sy + n * a0 - c * 3.1f, max(1.15f, fl + 0.95f), deck.sx + c * lerp(1.35f, 0.5f, lift), deck.sy + n * lerp(1.35f, 0.5f, lift), lerp(0.45f, fl + 1.0f, lift), 50f, 2.2f) }
-        else { act.lookPitch *= 0.5f; portrait(2.2f) }
+        if (t < 3.6f) {
+            val c = cos(out); val n = sin(out); val m = lerp(0.35f, 0.45f, lift)
+            // it looks between the fish and you, wherever the fish is still being brought in from
+            shotOf(deck.sx + c * 1.8f + n * 2.4f, deck.sy + n * 1.8f - c * 2.4f, max(1.15f, fl + 0.95f), lerp(fishP[0], deck.sx, m), lerp(fishP[1], deck.sy, m), lerp(fishP[2], fl + 1.15f, m), 52f, 4f)
+        }
+        else { act.lookPitch *= 0.5f; portrait(2.6f, 1f - ramp(t, 4.6f, 5.6f)) }
         baited = false; val half = 0.4f * f.hookedCm / 100f; for (i in 0..2) hook[i] = fishP[i] + fishD[i] * half
     }
     /** the fish held out to the lens on both palms, arms nearly straight: head to your right hand (a flatfish to your left:
@@ -385,16 +405,19 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
             val b0 = atan2(fishD[1], fishD[0]); val b = b0 + wrap(i[3] - b0) * k; fishD[2] = lerp(fishD[2], 0f, k); fishD[0] = cos(b); fishD[1] = sin(b); unit(fishD); fishRoll = lerp(fishRoll, 1.45f, k); fishWag *= 1f - k
             fishShown = t < 2.3f
             if (t < 1.6f) palms(0.09f, 0.02f) else { act.left = null; act.right = null }
-            shotAt(1.0f, 0.95f, 1.55f, i[0], i[1], i[2] + 0.35f, 48f, 2.4f)
+            scene(5) // it stays where it is while you turn round to the box and back
+            val a = facing(i[0], i[1]); val c = cos(a); val s = sin(a)
+            shot(deck.sx + c * 1.45f - s * 1.05f, deck.sy + s * 1.45f + c * 1.05f, deck.floor + 1.6f, lerp(i[0], bx, 0.45f), lerp(i[1], by, 0.45f), i[2] + 0.68f, 54f, 3.4f)
         } else {
             // over the side, as low as the arms go; let go, a splash, a flick of the tail and it is gone
-            val low = ramp(t, 0.1f, 1.1f); val fall = ((t - 1.25f) / 0.42f).coerceIn(0f, 1f); val gone = ramp(t, 1.6f, 2.4f); val hang = max(0.10f, fl - 0.18f)
+            val low = ramp(t, 0.1f, 1.1f); val fall = ((t - 1.25f) / 0.42f).coerceIn(0f, 1f); val gone = ramp(t, 1.6f, 2.4f); val hang = max(0.10f, fl + 0.20f)
             act.bend = 0.70f * bump(t, 0.1f, 1.0f, 1.5f, 2.4f); act.stance = 0.46f; act.stride = 0.3f
             put(q, 0.78f + 0.35f * fall + 2.2f * gone, -0.4f * gone, 0f); fishP[0] = lerp(fishP[0], q[0], low); fishP[1] = lerp(fishP[1], q[1], low); fishP[2] = lerp(fishP[2], lerp(hang, -0.03f, fall * fall) - 0.7f * gone, low)
             val a = out - PI2 + 1.3f * gone; val e = lerp(fishD[2], -0.35f, gone); fishD[0] = cos(a); fishD[1] = sin(a); fishD[2] = e; unit(fishD)
             fishRoll = lerp(fishRoll, 0f, low); fishWag = 0.3f + 0.7f * gone; fishShown = t < 2.35f
             if (t < 1.25f) palms(0.09f, 0.02f) else { act.left = null; act.right = null }
-            shotAt(2.7f, 1.3f, 0.95f, fishP[0], fishP[1], 0.12f + 0.3f * (1f - low), 44f, 2.6f)
+            // the fish away, then up to you looking after it
+            val up = ramp(t, 1.6f, 2.2f); shotAt(2.7f, 1.3f, 0.95f, lerp(fishP[0], bx, up), lerp(fishP[1], by, up), lerp(lerp(fishP[2] - 0.15f, 0.12f, ramp(t, 0.9f, 1.6f)), fl + 1.0f, up), 46f, 4f + 2f * up)
         }
     }
     private fun pack(t: Float, out: Float, sd: Float) {
@@ -406,7 +429,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         fromRest(1f - ramp(t, 0.8f, 1.8f)); if (t < 1.9f) { rightOnRod(); leftNear() }
         hookHangs(); baited = false; bail = 0f
         // back the way you came, facing where you go, and down on the seat
-        if (t > 2.4f) { walk(1f - ramp(t, 2.4f, 4.5f), rx); act.yaw = lerpA(act.yaw, act.yaw + 3.1f, bump(t, 2.4f, 2.8f, 4.1f, 4.5f)); if (t > 4.6f) sit() }
+        if (t > 2.4f) { walk(1f - ramp(t, 2.7f, 5.1f), rx); act.yaw = lerpA(act.yaw, act.yaw + 3.1f, bump(t, 2.4f, 3.0f, 4.6f, 5.1f)); if (t > 5.2f) sit() }
         wide(1f, sd)
     }
 }
