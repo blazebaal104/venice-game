@@ -1,0 +1,35 @@
+name: Voice casting
+# the police's voices, second casting; the recordings end in the branch voices/out (approved by the owner, 22 Dec 2026). Nothing here touches the game
+on:
+  push:
+    branches: ['voices/make']
+    paths: ['tools/audio/lab/cast2*', '.github/workflows/voice-cast.yml']
+permissions:
+  contents: write
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [giulia, sandro, collega, bruno, luca, elena, ivo, tu_forte, falco_forte, piero, marco, anna, bimbo]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq sox ffmpeg
+      - run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts faster-whisper librosa
+      - run: python tools/audio/lab/cast2.py ${{ matrix.name }} out
+      - uses: actions/upload-artifact@v4
+        with: { name: 'cast-${{ matrix.name }}', path: out }
+  keep:
+    needs: voice
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: voices/out }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'cast-*', path: cast, merge-multiple: true }
+      - run: git config user.name voices && git config user.email voices@users.noreply.github.com && git add -A && git commit -qm "Second casting" && git push -q origin HEAD:voices/out
