@@ -2964,6 +2964,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         if (st != null) Events.post(st.label.uppercase(), android.graphics.Color.WHITE, "", cooldownMs = 0)
     }
+    /** the other patrols near enough to be seen, each with somebody at the wheel, drawn with the traffic */
+    private val patrolP = Array(6) { FloatArray(6 + NpcBoats.RIDER_F) }; private val patrolSize = floatArrayOf(4.2f, 2.55f); private var patrolV = -2
+    private fun patrolPoses(poses: MutableList<FloatArray>, ids: MutableList<Int>, sizes: MutableList<FloatArray>) {
+        val r = com.blazebaal.venice.jobs.PoliceRun.radio ?: return
+        if (patrolV == -2) patrolV = moored?.catalog?.variants?.indexOfFirst { it.model.endsWith("polizia_locale") } ?: -2
+        if (patrolV < 0) return
+        for (i in r.patrols.indices) { val p = r.patrols[i]; if (i >= patrolP.size || hypot(p.x - camX, p.y - camY) > 700f) continue
+            val q = patrolP[i]; q[0] = p.x; q[1] = p.y; q[2] = p.h; q[3] = patrolV.toFloat(); q[4] = p.v; q[5] = 1f; q[6] = 1f; q[7] = 0.2f; q[8] = -0.4f; q[9] = 0.45f; q[10] = 0f; q[11] = 0x2C4A86.toFloat(); q[12] = 0x20242E.toFloat(); q[13] = 0xC68F6E.toFloat(); q[14] = 0x2A211C.toFloat()
+            poses.add(q); ids.add(990010 + i); sizes.add(patrolSize) }
+    }
     private val suspectP = FloatArray(6); private val suspectSize = FloatArray(2); private var suspectV = -1
     private fun suspectPose(p: Pursuit): FloatArray? {
         if (suspectV < 0) suspectV = moored?.catalog?.variants?.indexOfFirst { it.base == "barchino" && it.propulsion != "row" && !it.covered } ?: -1
@@ -3436,6 +3446,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // the traghetto: you, rowing a gondola with your passengers, drawn the same way
             com.blazebaal.venice.jobs.TraghettoRun.pose(boat.x, boat.y, boat.heading, boat.surge, moored?.catalog?.variants)?.let { npcPoses.add(it); npcIds.add(990002); npcSizes.add(floatArrayOf(5.4f, 0.7f)) }
             // (its hull is drawn by render/PoliceScene: here only for its wake, its spray, its lights - and for the others in the room)
+            if (police.on) patrolPoses(npcPoses, npcIds, npcSizes)
             com.blazebaal.venice.jobs.PoliceRun.shown?.let { p -> suspectPose(p)?.let { npcPoses.add(it); npcIds.add(990001); npcSizes.add(suspectSize) } }
             moored?.hiddenId = if (police.hullReady) 990001 else -1
             moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use

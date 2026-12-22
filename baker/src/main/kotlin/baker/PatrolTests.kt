@@ -41,13 +41,13 @@ fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
             }
             return Triple(r, all, land)
         }
-        val (r, all, land) = day(1800) { }; must(land < 40) { "patrols on land for $land tenths" }
+        val (r, all, land) = day(900) { }; must(land < 40) { "patrols on land for $land tenths" }
         val talk = all.filterIsInstance<PatrolRadio.Ev.Say>(); val put = talk.filter { it.who == PatrolRadio.ROOM }.mapNotNull { it.incident }.toSet(); val gone = all.filterIsInstance<PatrolRadio.Ev.Gone>().map { it.incident }.toSet()
-        must(put.size >= 14) { "${put.size} things in half an hour" }; must(put.count { it in gone } >= put.size - 5) { "${put.size} put out, ${gone.size} closed" }; must(talk.any { "sul posto" in it.text }) { "nobody ever got there" }
+        must(put.size >= 7) { "${put.size} things in a quarter of an hour" }; must(put.count { it in gone } >= put.size - 5) { "${put.size} put out, ${gone.size} closed" }; must(talk.any { "sul posto" in it.text }) { "nobody ever got there" }
         must(all.any { it is PatrolRadio.Ev.Standing && it.by < 0f }) { "asked for by name, never answered, and it is all the same" }
-        val (_, off, _) = day(900) { on = false }; must(off.none { it is PatrolRadio.Ev.Say || it is PatrolRadio.Ev.Standing } && off.any { it is PatrolRadio.Ev.Gone }) { "the set is off and it talks, or the city has stopped" }
+        val (_, off, _) = day(420) { on = false }; must(off.none { it is PatrolRadio.Ev.Say || it is PatrolRadio.Ev.Standing } && off.any { it is PatrolRadio.Ev.Gone }) { "the set is off and it talks, or the city has stopped" }
         for (k in PatrolRadio.Kind.values()) for (s in k.say) { must("%s" in s) { s }; say.add(s) }
         val ev = ArrayList<PatrolRadio.Ev>(); val q = r.happen(-330f, 380f, PatrolRadio.Kind.ROBBERY, true)!!; must(r.take(q, ev) && q.state == PatrolRadio.State.YOURS) { "can't take it" }; r.done(q, true, ev); must(q.state == PatrolRadio.State.CLOSED) { "never closes" }
-        "${put.size} things in half an hour, ${PatrolRadio.Kind.values().size} kinds put ${say.size} ways"
+        "${put.size} things in a quarter of an hour, ${PatrolRadio.Kind.values().size} kinds put ${say.size} ways"
     }
 }

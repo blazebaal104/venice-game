@@ -43,9 +43,11 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (!PoliceRun.on) { if (pics.isNotEmpty()) pics.clear(); return }
         s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay)
         val b = box!!; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
-        PoliceRun.offer?.let { offer(rf(b.offer(top)), it, now); return }
         val r = PoliceRun.run
-        if (r == null) { PoliceRun.result?.let { if (now - it.at < 5200L) result(rf(b.offer(top)), it, now) }; return }
+        if (r == null) {
+            button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 11f); button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 11f)
+            PoliceRun.line?.let { l -> val age = now - l.at; if (l.open && age < 26000L || age < 7000L + l.text.length * 40L) { radio(rf(b.radio(top)), l, age); return } }
+            PoliceRun.result?.let { if (now - it.at < 5200L) result(rf(b.offer(top)), it, now) }; return }
         val c = ink.c
         if (r.phase <= Pursuit.Phase.STOPPED) mark(lay, r, pk)
         if (r.phase == Pursuit.Phase.FLEE) {
@@ -78,6 +80,17 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (laser && r.laser > 0f) { ink.stroke.color = col; ink.stroke.strokeWidth = 3 * s; c.drawArc(RectF(x - w * 1.35f, cy - w * 1.35f, x + w * 1.35f, cy + w * 1.35f), -90f, 360f * r.laser, false, ink.stroke) }
     }
 
+    /** a voice on the air: who, what they say; and while it is still open, whether you go */
+    private fun radio(r: RectF, l: PoliceRun.Line, age: Long) {
+        val c = ink.c; val e = 1f - (1f - (age / 250f).coerceIn(0f, 1f)).pow(3); val sv = c.save(); c.translate(0f, (e - 1f) * 30 * s)
+        ink.panel(r, 14 * s, if (l.incident?.asked == true && l.open) Color.rgb(255, 199, 44) else blue); ink.badge(r.left + 21 * s, r.centerY(), 12 * s, blue, "volume")
+        val open = l.open; val x = r.left + 40 * s; val w = (if (open) go(r).left - 8 * s else r.right - 12 * s) - x
+        ink.label(l.who.uppercase(), x, r.top + 14 * s, 8.5f, blue, face = Theme.black, spacing = 0.1f); para(l.text, x, r.top + 27 * s, w, if (l.text.length > 74) 9f else 10.5f, Theme.TEXT)
+        if (open) { button(go(r), "RISPONDI", blue, size = 10.5f); button(pass(r), "NO", Color.GRAY, false, size = 10.5f) }
+        c.restoreToCount(sv)
+    }
+    private fun go(r: RectF) = RectF(r.right - 122 * s, r.top + 8 * s, r.right - 48 * s, r.bottom - 8 * s)
+    private fun pass(r: RectF) = RectF(r.right - 44 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s)
     private fun yes(r: RectF) = RectF(r.centerX() + 4 * s, r.bottom - 42 * s, r.right - 12 * s, r.bottom - 10 * s)
     private fun no(r: RectF) = RectF(r.left + 12 * s, r.bottom - 42 * s, r.centerX() - 4 * s, r.bottom - 10 * s)
     private fun offer(r: RectF, o: PoliceRun.Offer, now: Long) {
@@ -141,7 +154,12 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (!PoliceRun.on) return false
         val b = box ?: return false
         PoliceRun.offer?.let { val r = rf(b.offer(top)); if (yes(r).contains(x, y)) { PoliceRun.answer = 1; return true }; if (no(r).contains(x, y)) { PoliceRun.answer = 2; return true }; return r.contains(x, y) }
-        val r = PoliceRun.run ?: return false
+        val r = PoliceRun.run
+        if (r == null) {
+            if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapRadio = true; return true }
+            if (PoliceRun.line?.open == true) { val q = rf(b.radio(top)); if (go(q).contains(x, y)) { PoliceRun.answer = 1; return true }; if (pass(q).contains(x, y)) { PoliceRun.answer = 2; return true } }
+            return false
+        }
         if (r.phase == Pursuit.Phase.CHECK) { val q = rf(b.papers); if (r.phaseT > 0.6f) for (i in 0..2) if (choice(q, i).contains(x, y)) PoliceRun.decided = Papers.Verdict.values()[i]; return q.contains(x, y) }
         if (r.phase <= Pursuit.Phase.FLEE) { if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapLamp = true; return true } }
         if (r.canOrder && rf(b.main).contains(x, y)) { PoliceRun.tapOrder = true; return true }

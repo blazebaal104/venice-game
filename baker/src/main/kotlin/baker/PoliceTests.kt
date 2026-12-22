@@ -120,8 +120,8 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         var n = 0
         for ((w, h, d) in listOf(Triple(2340f, 1080f, 3f), Triple(2400f, 1080f, 2.625f), Triple(1600f, 720f, 2f), Triple(1480f, 720f, 2f), Triple(3120f, 1440f, 3.5f), Triple(1280f, 720f, 2f))) for (cut in listOf(emptyList(), listOf(floatArrayOf(0f, h * 0.45f, 90f, h * 0.55f)))) {
             val lay = HudSafe.Layout(w, h, d, cut); val b = PoliceBoxes(lay); val banner = lay.banner(true, true, true).box
-            val mine = mapOf("main" to b.main, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
-            for ((k, q) in mine) { need(q[2] - q[0] > 60 * d && q[0] >= 0f && q[2] <= w && q[3] <= h) { "$k is ${q.toList()} on $w x $h" }; for ((o, z) in hud) if (!(k == "offer" && o == "right column")) need(!HudSafe.overlaps(q, z)) { "$k covers $o on $w x $h (${w / d} x ${h / d} dp)" }; n++ }
+            val mine = mapOf("main" to b.main, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3]), "radio" to b.radio(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
+            for ((k, q) in mine) { need(q[2] - q[0] > 60 * d && q[0] >= 0f && q[2] <= w && q[3] <= h) { "$k is ${q.toList()} on $w x $h" }; for ((o, z) in hud) if (!((k == "offer" || k == "radio") && o == "right column")) need(!HudSafe.overlaps(q, z)) { "$k covers $o on $w x $h (${w / d} x ${h / d} dp)" }; n++ }
             for (k in listOf("siren", "lamp")) need(!HudSafe.overlaps(mine.getValue(k), b.main)) { "$k on the main button" }
             need(!HudSafe.overlaps(b.siren, b.lamp) && b.offer(banner[3])[3] <= h) { "the card runs off" }
         }

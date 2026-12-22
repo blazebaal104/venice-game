@@ -366,6 +366,8 @@ class PoliceScene(private val ctx: Context) {
     private fun glow(n: NavLights, x: Float, y: Float, z: Float, r: Float, g: Float, b: Float, s: Float) = n.light(me[0] * x + me[4] * y + me[8] * z + me[12], me[1] * x + me[5] * y + me[9] * z + me[13], me[2] * x + me[6] * y + me[10] * z + me[14], r, g, b, s)
     /** the blue lamps by day and night, the navigation lights after dark ([k] 0..1) */
     fun lights(n: NavLights, k: Float) {
+        // the other patrols on their way with the blue lamps going
+        PoliceRun.radio?.let { r -> val t = (time * 1.9f) % 1f; for (i in r.patrols.indices) { val p = r.patrols[i]; if (!p.siren) continue; val a = (t + i * 0.37f) % 1f; val on = a < 0.12f || a in 0.2f..0.32f; val s = if (on) 1.2f else 0f; if (s > 0f) n.light(p.x, p.y, 2.5f, 0.12f * s, 0.34f * s, 1.5f * s, 0.34f) } }
         if (!have) return
         val s = 0.75f + 0.55f * k
         if (flashL) glow(n, BAR[0], 0.40f, BAR[2], 0.12f * s, 0.34f * s, 1.5f * s, 0.30f)

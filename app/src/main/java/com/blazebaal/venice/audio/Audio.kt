@@ -85,7 +85,7 @@ object Audio {
     /** the police radio: the squelch opening, a voice you can't make out through the noise, the beep at the end (strength: how long) */
     const val EV_RADIO = 36f
     /** a party's loudspeaker (one turn of its tune, PARTY_S long), the speed gun's beep, the handcuffs */
-    const val EV_PARTY = 37f; const val EV_BEEP = 38f; const val EV_CUFFS = 39f; const val PARTY_S = 3.75f
+    const val EV_PARTY = 37f; const val EV_BEEP = 38f; const val EV_CUFFS = 39f; /** another patrol's siren, two notes, SIREN_S long */ const val EV_SIREN = 40f; const val SIREN_S = 1.9f; const val PARTY_S = 3.75f
     private var partyClip: Clip? = null
     /** two bars at 128: kick, off-beat bass, a clap, four chords - our own, heard through a small loudspeaker */
     private fun party(): Clip = partyClip ?: run {
@@ -100,6 +100,11 @@ object Audio {
             pcm[i] = ((kick + bass + clap + hat + pad).coerceIn(-1f, 1f) * 24000f).toInt().toShort()
         }
         Clip(SR, pcm, IntArray(0)).also { partyClip = it }
+    }
+    private var sirenClip: Clip? = null
+    private fun farSiren(): Clip = sirenClip ?: run {
+        val n = (SR * SIREN_S).toInt(); var ph = 0f
+        Clip(SR, ShortArray(n) { val t = it / SR.toFloat(); val f = if (t < SIREN_S / 2) 660f else 466f; ph += f / SR; val z = ph - floor(ph); val e = min(1f, t / 0.02f) * min(1f, (SIREN_S - t) / 0.02f); ((sin(2 * PI.toFloat() * z) * 0.6f + sin(4 * PI.toFloat() * z) * 0.25f + sin(6 * PI.toFloat() * z) * 0.12f) * e * 20000f).toInt().toShort() }, IntArray(0)).also { sirenClip = it }
     }
     private var beepClip: Clip? = null
     private fun beep(): Clip = beepClip ?: Clip(SR, ShortArray((SR * 0.07f).toInt()) { val t = it / SR.toFloat(); (sin(2 * PI.toFloat() * 2050f * t) * min(1f, t / 0.003f) * min(1f, (0.07f - t) / 0.01f) * 15000f).toInt().toShort() }, IntArray(0)).also { beepClip = it }
@@ -608,6 +613,7 @@ object Audio {
             EV_OAR -> { play(clip("bump"), 0.12f * s, rr(1.4f, 1.7f), p, lp = 1800f, send = 0.5f); play(pick("creak", 2), 0.22f * s, rr(0.8f, 0.95f), p, 0.08f, send = 0.4f) }
             EV_RADIO -> play(radio(), 0.5f * s, 1f, CENTRE, lp = 5200f, send = 0.08f)
             EV_PARTY -> play(party(), 0.75f * s, 1f, p, lp = 7000f, send = 0.35f)
+            EV_SIREN -> { val q = pan(e[2], e[3]); play(farSiren(), 0.7f / (1f + hypotL(e[2], e[3]) / 90f), 1f, floatArrayOf(q[0], q[1], 1f), lp = 2600f, send = 0.6f) }
             EV_BEEP -> play(beep(), 0.35f * s, 1f, CENTRE, lp = 12000f, send = 0.02f)
             EV_CUFFS -> { for (k in 0 until 5) play(keyClick(), 0.32f * s, rr(1.9f, 2.3f), p, 0.045f * k, lp = 14000f, send = 0.1f); for (k in 0 until 6) play(keyClick(), 0.32f * s, rr(1.8f, 2.2f), p, 0.55f + 0.045f * k, lp = 14000f, send = 0.1f) }
             EV_CRANK -> play(crank(), 0.75f * max(0.3f, s), 1f, CENTRE, lp = 9000f, send = 0.2f)

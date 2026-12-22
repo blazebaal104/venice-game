@@ -40,10 +40,10 @@ object PoliceCalls {
 
     /** the next call. [done]: how many you have closed (the good drivers come with the experience); [policeTop]: your boat's
      *  top speed, km/h; [year], [month] (1-12): today, for what has run out; [last]: not the same kind twice in a row */
-    fun next(seed: Long, done: Int, policeTop: Float, year: Int, month: Int, last: PoliceCall.Kind? = null, night: Boolean = false): PoliceCall {
+    fun next(seed: Long, done: Int, policeTop: Float, year: Int, month: Int, last: PoliceCall.Kind? = null, night: Boolean = false, /** this kind and no other */ only: PoliceCall.Kind? = null): PoliceCall {
         val r = Random(seed * 7919L + 13L); repeat(3) { r.nextFloat() }
         val kinds = PoliceCall.Kind.values().filter { it != last && (it != PoliceCall.Kind.LIGHTS || night) }
-        val kind = if (done == 0 && last == null) PoliceCall.Kind.RUNAWAY else kinds[r.nextInt(kinds.size)]
+        val kind = if (only != null) only else if (done == 0 && last == null) PoliceCall.Kind.RUNAWAY else kinds[r.nextInt(kinds.size)]
         val s = r.nextFloat() + (done / 40f).coerceAtMost(0.35f)
         val skill = if (done < 2 || s < 0.5f) PoliceCall.Skill.NOVICE else if (s < 1.02f) PoliceCall.Skill.EXPERT else PoliceCall.Skill.PRO
         val flees = when (kind) { PoliceCall.Kind.SPEED -> r.nextFloat() < 0.45f; PoliceCall.Kind.PAPERS -> r.nextFloat() < 0.35f
