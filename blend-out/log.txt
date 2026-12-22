@@ -1,0 +1,31 @@
+<string>:21: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/fish_stall.py:109: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.62, .72, .86, 1); bg.inputs[1].default_value = strength
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/fish_stall.py:118: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  g = bpy.data.meshes.new('g'); g.from_pydata([(-30, -30, z), (30, -30, z), (30, 30, z), (-30, 30, z)], [], [(0, 1, 2, 3)]); go = bpy.data.objects.new('g', g); S.collection.objects.link(go); gm = bpy.data.materials.new('g'); gm.use_nodes = True; b = gm.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*rgb, 1); b.inputs['Roughness'].default_value = .5; g.materials.append(gm); return go
+00:13.941  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_bait_0.jpg'
+00:24.584  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_gear_0.jpg'
+00:35.166  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_hold_0.jpg'
+00:45.346  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_finder_0.jpg'
+00:57.822  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_bait_1.jpg'
+01:08.088  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_gear_1.jpg'
+01:19.744  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_hold_1.jpg'
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/fish_stall.py:159: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new('e'); m.use_nodes = True; nt = m.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load('/tmp/_e.png', check_existing=False); e = nt.nodes.new('ShaderNodeEmission'); nt.links.new(t.outputs[0], e.inputs[0]); nt.links.new(e.outputs[0], [q for q in nt.nodes if q.type == 'OUTPUT_MATERIAL'][0].inputs[0]); me.materials.append(m)
+01:30.296  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_finder_1.jpg'
+01:42.790  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_bait_2.jpg'
+01:53.001  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_gear_2.jpg'
+02:04.962  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_hold_2.jpg'
+02:15.675  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_finder_2.jpg'
+02:28.345  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_bait_3.jpg'
+02:38.491  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_gear_3.jpg'
+02:51.040  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_hold_3.jpg'
+03:01.713  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_finder_3.jpg'
+03:13.804  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_bait_4.jpg'
+03:24.029  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_gear_4.jpg'
+03:36.713  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_hold_4.jpg'
+03:47.426  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_finder_4.jpg'
+03:58.807  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_bait_5.jpg'
+04:08.792  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_gear_5.jpg'
+04:22.124  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_hold_5.jpg'
+04:33.089  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/fish_finder_5.jpg'
