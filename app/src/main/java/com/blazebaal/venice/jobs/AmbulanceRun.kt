@@ -39,7 +39,7 @@ object AmbulanceRun {
     }
 
     fun start(world: WorldMap) {
-        pending?.cancel(true); pending = null; retry = 0f; hudFault = null; moorTap = false; acceptTap = false; closeTap = false; sirenTap = false; hurry = false; kitTap = -1; radioOn = true; airT = 0f; PoliceVoice.warm()
+        pending?.cancel(true); pending = null; retry = 0f; hudFault = null; moorTap = false; acceptTap = false; closeTap = false; sirenTap = false; hurry = false; kitTap = -1; radioOn = true; airT = 0f;
         val r = java.util.Random(); val u = JobRules.uniforms[ID]
         para = someone(r, null, u); nurse = someone(r, null, SCRUBS); doctorAboard = someone(r, null, COAT); for (i in 0..1) doctors[i] = someone(r, null, if (i == 0) COAT else SCRUBS)
         run = Ambulance(world, System.nanoTime()); JobBook.active = ID
@@ -47,13 +47,14 @@ object AmbulanceRun {
         radio("Centrale 118, prova radio. Idroambulanza, siete operativi.", false)
     }
     fun stop() {
-        if (run != null) PoliceVoice.hush(); run?.stop(); run = null; airT = 0f; pending?.cancel(true); pending = null; hurry = false
+        run?.stop(); run = null; airT = 0f; pending?.cancel(true); pending = null; hurry = false
         if (JobBook.active == ID) JobBook.active = null
     }
 
     private fun radio(t: String, me: Boolean) {
-        if (radioOn) { Audio.event(Audio.EV_RADIO, if (me) 0.7f else 1f); PoliceVoice.say(t, if (me) PoliceVoice.OFFICER else PoliceVoice.RADIO) }
-        airT = 1.2f + t.length * 0.055f; airMe = me
+        // (no voice for now: the phone's own reads like a machine. The words, and the radio's click)
+        if (radioOn) Audio.event(Audio.EV_RADIO, if (me) 0.5f else 1f)
+        airT = 1.2f + t.length * 0.055f; airMe = me; if (t.isEmpty()) return
         Events.post(t, android.graphics.Color.rgb(255, 214, 150), if (me) "Tu, alla radio" else "Centrale 118", cooldownMs = 0L, life = 4200L, speech = true)
     }
 
@@ -65,8 +66,8 @@ object AmbulanceRun {
         if (acceptTap) { acceptTap = false; r.accept() }
         if (closeTap) { closeTap = false; r.close() }
         airT = max(0f, airT - dt)
-        // one key, like the real control box: lights, lights and siren, off
-        if (sirenTap) { sirenTap = false; if (!r.beacons) r.beacons = true else if (!r.siren) r.siren = true else r.beacons = false }
+        // one key, like the real control box: lights and siren, the lights alone, off
+        if (sirenTap) { sirenTap = false; if (!r.beacons) r.siren = true else if (r.siren) r.siren = false else r.beacons = false }
         if (kitTap >= 0) { r.choose(kitTap); kitTap = -1 }
         r.hurry = hurry
         if (moorTap) { moorTap = false; if (r.moor(x, y, h)) GameState.clearWaypoint() }

@@ -26,6 +26,8 @@ class Act {
     /** how far apart the feet stand (m) and how far the left is ahead */
     var stance = 0.28f; var stride = 0f
     var lookYaw = 0f; var lookPitch = 0f
+    /** the height of the ground at (x, y) where it has steps, so that each foot finds its own; null: flat, at [z] */
+    var ground: ((Float, Float) -> Float)? = null
     /** what each hand holds, null: it hangs, swinging with the walk. [reach]: seconds it takes to get there */
     var left: Grip? = null; var right: Grip? = null; var reach = 0.35f
 }

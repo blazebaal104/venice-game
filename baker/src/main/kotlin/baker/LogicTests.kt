@@ -1115,9 +1115,11 @@ private fun Suite.define() {
     test("ambulance: the heart monitor and the siren's key clear every other box, whatever the screen") {
         var n = 0
         for (q in listOf(listOf(2340f, 1080f, 3f), listOf(1600f, 720f, 2f), listOf(2400f, 1080f, 2.625f), listOf(1280f, 720f, 2f))) for (cut in listOf(emptyList(), listOf(floatArrayOf(0f, q[1] * 0.45f, 90f, q[1] * 0.55f)))) {
-            val l = HudSafe.Layout(q[0], q[1], q[2], cut); val b = l.boxes(true) + mapOf("banner" to l.banner(true, true, true).box); val v = HudSafe.vitals(l); val s = HudSafe.siren(l)
-            check(!HudSafe.overlaps(v, s)) { "monitor on the siren" }
-            for ((name, r) in b) if (name != "cans" && name != "fuel") for (m in listOf(v, s)) { check(!HudSafe.overlaps(m, r)) { "on $name at ${q[0]} x ${q[1]}" }; n++ }
+            val l = HudSafe.Layout(q[0], q[1], q[2], cut); val b = l.boxes(true) + mapOf("banner" to l.banner(true, true, true).box); val s = HudSafe.siren(l); val la = HudSafe.lane(l)
+            for (dmg in listOf(false, true)) { val v = HudSafe.corner(l, dmg); check(v[3] - v[1] > 80f * l.s) { "no room for the card: ${(v[3] - v[1]) / l.s}" }
+                for ((name, r) in b) if (name != "cans" && name != "fuel" && (dmg || name != "damage")) { check(!HudSafe.overlaps(v, r)) { "the card on $name at ${q[0]} x ${q[1]}" }; n++ } }
+            for (c in listOf(l.engineC, l.trimUpC, l.trimDownC, floatArrayOf(l.jackX, l.engineC[1]))) check(kotlin.math.hypot(c[0] - (s[0] + s[2]) / 2, c[1] - (s[1] + s[3]) / 2) > 41f * l.s) { "the siren on another button" }
+            check(la[1] - la[0] > 175f * l.s && la[0] >= b.getValue("steering")[2] && la[1] <= b.getValue("right column")[0]) { "no lane for the kits: ${(la[1] - la[0]) / l.s}" }
         }
         "$n pairs"
     }

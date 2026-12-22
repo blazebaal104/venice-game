@@ -23,9 +23,17 @@ object HudSafe {
     }
     fun overlaps(a: FloatArray, b: FloatArray) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 
-    /** the ambulance's heart monitor, right of the damage card under the minimap, and its siren's key beside it */
-    fun vitals(l: Layout): FloatArray { val x = max(l.margin + 104 * l.s, l.damage()[2] + 8 * l.s); val y = l.margin + 118 * l.s; val dx = shiftX(x, y, x + 132 * l.s, y + 64 * l.s, l.cuts, l.w, 6 * l.s); return floatArrayOf(x + dx, y, x + dx + 132 * l.s, y + 64 * l.s) }
-    fun siren(l: Layout): FloatArray { val v = vitals(l); val x = v[2] + 10 * l.s; val y = l.margin + 134 * l.s; return floatArrayOf(x, y, x + 34 * l.s, y + 34 * l.s) }
+    /** a job's own corner: on the left edge between the speedometer and the wheel (right of the damage card when that is
+     *  on). The call's card, the heart monitor and the marks all live there, off the way ahead */
+    fun corner(l: Layout, damage: Boolean): FloatArray {
+        val x0 = if (damage) l.damage()[2] + 8 * l.s else l.margin; val y = l.margin + 118 * l.s; val b = l.h - l.margin - 92 * l.s
+        val dx = shiftX(x0, y, x0 + 210 * l.s, b, l.cuts, l.w, 6 * l.s); return floatArrayOf(x0 + dx, y, x0 + dx + 210 * l.s, b)
+    }
+    fun vitals(l: Layout, damage: Boolean): FloatArray { val c = corner(l, damage); return floatArrayOf(c[0], c[1], c[0] + 132 * l.s, c[1] + 64 * l.s) }
+    /** the lights and siren key: right under the light switch */
+    fun siren(l: Layout): FloatArray { val x = l.jackX; val y = l.trimUpC[1]; val r = 20 * l.s; return floatArrayOf(x - r, y - r, x + r, y + r) }
+    /** the free room at the bottom between the wheel and the right column: its left and right */
+    fun lane(l: Layout) = floatArrayOf(l.margin + 260 * l.s, l.w - l.margin - 172 * l.s)
 
     /** the HUD's main boxes on a [w] x [h] px screen at [s] px per dp, with the cutouts [cuts] (ui/HudView draws them) */
     class Layout(val w: Float, val h: Float, val s: Float, val cuts: List<FloatArray>) {
