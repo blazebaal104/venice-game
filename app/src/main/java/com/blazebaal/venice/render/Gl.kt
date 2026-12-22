@@ -93,6 +93,8 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
     constructor(data: FloatArray, stride: Int = 12, layout: IntArray = intArrayOf(3, 3, 2, 4), dynamic: Boolean = false) : this(null, data.size / stride, stride, layout, data, dynamic = dynamic)
 
     companion object {
+        /** meshes made so far (the bench logs it: standing still it must not move) */
+        @JvmField var made = 0
         private const val STAGE = 1 shl 18          // floats (1 MB)
         private var stage: FloatBuffer? = null; private var stageI: java.nio.IntBuffer? = null; private var stageB: ByteBuffer? = null
         private val DEFAULT = intArrayOf(3, 3, 2, 4)
@@ -143,6 +145,7 @@ class Mesh(buf: FloatBuffer?, val count: Int, private val stride: Int = 12, priv
         val a = IntArray(1)
         glGenVertexArrays(1, a, 0); vao = a[0]
         glGenBuffers(1, a, 0); vbo = a[0]
+        made++
         glBindVertexArray(vao)
         glBindBuffer(GL_ARRAY_BUFFER, vbo)
         val w = if (weld && src != null && com.blazebaal.venice.core.MeshIndex.enabled) (com.blazebaal.venice.core.MeshIndex.take(src) ?: com.blazebaal.venice.core.MeshIndex.weld(src, count, stride))?.takeIf { it.verts < count * 0.86f } else null

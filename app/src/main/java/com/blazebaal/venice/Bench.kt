@@ -539,9 +539,9 @@ object Bench {
             val t = if (inGame) (end - runStart) / 1e9 else -1.0
             val fps = secN * 1000.0 / max(0.001, secInt)
             Log.i(TAG, String.format(java.util.Locale.US,
-                "t=%.0f fps=%.1f worst=%.1fms cpu=%.2fms tcpu=%.2fms gpu=%s draws=%d kverts=%d scale=%.2f tiles=%d simple=%b temp=%.1f therm=%d x=%.0f y=%.0f kmh=%.0f",
+                "t=%.0f fps=%.1f worst=%.1fms cpu=%.2fms tcpu=%.2fms gpu=%s draws=%d kverts=%d scale=%.2f tiles=%d simple=%b temp=%.1f therm=%d x=%.0f y=%.0f kmh=%.0f made=%d",
                 t, fps, secWorst, secCpu / secN, secTcpu / secN, if (secGpuN > 0) String.format(java.util.Locale.US, "%.2fms", secGpu / secGpuN) else "n/a",
-                secDraws / secN, secVerts / secN / 1000, scale, tiles, Settings.simple, temp(), thermal(), GameState.x, GameState.y, GameState.speedKmh))
+                secDraws / secN, secVerts / secN / 1000, scale, tiles, Settings.simple, temp(), thermal(), GameState.x, GameState.y, GameState.speedKmh, com.blazebaal.venice.render.Mesh.made))
             val ff = max(1, secN)
             Log.i(TAG, "  cpu/pass " + SEC.indices.joinToString(" ") { String.format(java.util.Locale.US, "%s=%.2f", SEC[it], cpuSecAcc[it] / ff) })
             // GPU samples arrive asynchronously. Report sample counts, never divide by CPU frames.

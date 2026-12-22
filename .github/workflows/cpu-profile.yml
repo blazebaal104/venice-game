@@ -39,4 +39,4 @@ jobs:
           disk-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -skin 480x1040
           disable-animations: true
-          script: ${{ contains(github.event.head_commit.message, '[weld]') && 'bash tools/bench/still.sh prof release.apk weld' || 'bash tools/bench/profile.sh prof debug.apk release.apk' }}
+          script: ${{ contains(github.event.head_commit.message, '[weld]') && 'DETAIL=1 MODES=real ORDER="none weld" bash tools/bench/still.sh prof release.apk weld' || 'bash tools/bench/profile.sh prof debug.apk release.apk' }}
