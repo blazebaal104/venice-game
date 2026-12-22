@@ -43,8 +43,9 @@ fun scene(name: String, t: Float, a: Act, props: ArrayList<Prop>) {
             val px = 0.42f + 0.16f * s; val pz = 1.12f - 0.05f * cos(w); val dx = 0.35f; val dy = -0.9f; val dz = -0.28f
             bar(px, 0.18f, pz, dx, dy, dz, 0.12f, 3.0f, 0.021f); val l = sqrt(dx * dx + dy * dy + dz * dz)
             a.left = g(px, 0.18f, pz, dx, dy, dz, -0.5f, 0f, 0.8f, 0.021f); val u = 0.42f / l; a.right = g(px + dx * u, 0.18f + dy * u, pz + dz * u, -dx, -dy, -dz, -0.5f, 0f, 0.8f, 0.021f) }
-        "crate" -> { a.lean = -0.05f; box(0.36f, 0f, 0.98f, 0.17f, 0.24f, 0.15f)
-            a.left = g(0.36f, 0.255f, 1.05f, 1f, 0f, 0f, 0f, 1f, 0.35f, 0.012f, Grip.Kind.HOOK); a.right = g(0.36f, -0.255f, 1.05f, 1f, 0f, 0f, 0f, -1f, 0.35f, 0.012f, Grip.Kind.HOOK); bar(0.36f, 0.255f, 1.05f, 1f, 0f, 0f, 0.07f, 0.07f, 0.012f); bar(0.36f, -0.255f, 1.05f, 1f, 0f, 0f, 0.07f, 0.07f, 0.012f) }
+        "crate" -> { a.lean = -0.05f; box(0.36f, 0f, 0.80f, 0.17f, 0.24f, 0.15f)
+            a.left = g(0.36f, 0.255f, 0.88f, 1f, 0f, 0f, 0f, 1f, 0.35f, 0.012f, Grip.Kind.HOOK); a.right = g(0.36f, -0.255f, 0.88f, 1f, 0f, 0f, 0f, -1f, 0.35f, 0.012f, Grip.Kind.HOOK); bar(0.36f, 0.255f, 0.88f, 1f, 0f, 0f, 0.07f, 0.07f, 0.012f); bar(0.36f, -0.255f, 0.88f, 1f, 0f, 0f, 0.07f, 0.07f, 0.012f) }
+        "crateunder" -> { a.lean = -0.08f; box(0.34f, 0f, 1.02f, 0.17f, 0.22f, 0.14f); a.left = g(0.34f, 0.17f, 0.872f, 1f, 0f, 0f, 0f, 0.45f, -0.9f, 0.008f, Grip.Kind.HOOK); a.right = g(0.34f, -0.17f, 0.872f, 1f, 0f, 0f, 0f, -0.45f, -0.9f, 0.008f, Grip.Kind.HOOK) }
         "stretcher" -> { for (y in floatArrayOf(0.27f, -0.27f)) bar(0.02f, y, 0.74f, 1f, 0f, 0f, 0.08f, 1.9f, 0.016f)
             a.left = g(0.02f, 0.27f, 0.74f, 1f, 0f, 0f, 0f, 1f, 0f, 0.016f); a.right = g(0.02f, -0.27f, 0.74f, 1f, 0f, 0f, 0f, -1f, 0f, 0.016f) }
         "kneel" -> { a.body = Act.Body.KNEEL; a.lookPitch = 0.3f }

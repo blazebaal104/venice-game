@@ -302,6 +302,16 @@ class BodyPose(val rig: BodyRig) {
             bendV[0] = bx + wx; bendV[1] = by + wy; bendV[2] = bz + wz
             back()
         }
+        // and the knees give for what is still too low (a stretcher's handles, a rope on the deck)
+        var low = 0f
+        if (st + kn > 0f) for (s in 0..1) {
+            val a = arm[s]; if (!a.held) continue
+            val j = rig.upper[s]; place(rig.clav[s]); M.copy(turn, rig.chest * 9, turn, rig.clav[s] * 9); place(j)
+            val dx = a.w[0] - pos[j * 3]; val dy = a.w[1] - pos[j * 3 + 1]; val dz = a.w[2] - pos[j * 3 + 2]; val r = (rig.upperLen[s] + rig.foreLen[s]) * 0.975f
+            val flat = min(r * 0.98f, hypot(dx, dy)); val need = -dz - sqrt(r * r - flat * flat)
+            low = max(low, min(0.22f, soft(need)) * M.jerk(a.t))
+        }
+        if (low > 0f) { hip[2] -= low * (st + kn * 0.4f); back() }
     }
     /** nothing below 0, itself well above, without a corner */
     private fun soft(d: Float): Float { val k = 0.03f; return if (d <= -k) 0f else if (d >= k) d else (d + k) * (d + k) / (4f * k) }
