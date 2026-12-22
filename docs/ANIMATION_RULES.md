@@ -11,6 +11,8 @@ Set by the owner on 22 December 2026. Permanent, for all GTACTV animation work, 
 
 Never create accounts, buy anything or ask for the owner's passwords. If a download needs their login, give them an exact list: clip name, site, settings. Meanwhile keep working on the rest.
 
+Never commit raw Mixamo or ActorCore files to a public repo: only the converted data the game needs.
+
 Note each clip's source and licence in [ANIMATION_CREDITS.md](ANIMATION_CREDITS.md).
 
 ## How to animate
