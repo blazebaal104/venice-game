@@ -1,0 +1,29 @@
+name: Voice lab
+# auditions for the police's voices with open models (Qwen3-TTS, Apache 2.0; Chatterbox, MIT); nothing here touches the game
+on:
+  push:
+    branches: ['voices/lab']
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [marta, giulia, sandro, nicola, tu, collega, falco, altoparlante, sospetto, signora]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq sox ffmpeg
+      - run: python -m venv q && q/bin/pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && q/bin/pip install -q qwen-tts
+      - run: q/bin/python tools/audio/lab/lab.py ${{ matrix.name }} out qwen
+      - run: rm -rf ~/.cache/huggingface && python -m venv c && c/bin/pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu && c/bin/pip install -q chatterbox-tts
+        continue-on-error: true
+      - run: c/bin/python tools/audio/lab/lab.py ${{ matrix.name }} out chatter
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'voce-${{ matrix.name }}', path: out }
