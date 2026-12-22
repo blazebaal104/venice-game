@@ -1003,37 +1003,7 @@ private fun Suite.define() {
         check(la + lb < 40) { "the suspect drove over land for ${la + lb} steps" }
         "arrest ok, escape ok, land steps ${la + lb}"
     }
-    test("traghetto: real crossings exist, rhythm rows faster than mashing, a crossing boards, rows over and pays") {
-        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
-        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world)
-        val names = listOf("Ca' D'oro" to "Rialto Mercato", "San Tomà A" to "Sant'Angelo", "Santa Maria del Giglio" to "Salute", "San Samuele" to "Ca' Rezzonico", "San Marco Vallaresso B" to "Salute")
-        val pairs = names.mapNotNull { (a, b) -> val pa = pts.firstOrNull { it.name == a }; val pb = pts.firstOrNull { it.name == b }; if (pa != null && pb != null) pa to pb else null }
-        check(pairs.size == names.size) { "missing crossings: ${pairs.size}/${names.size}" }
-        for ((a, b) in pairs) check(kotlin.math.hypot(a.cx - b.cx, a.cy - b.cy) in 30f..450f) { "${a.name}-${b.name} is not a crossing (${kotlin.math.hypot(a.cx - b.cx, a.cy - b.cy)} m)" }
-        JobRules.parse(File(assets, "jobs/jobs.txt").readText())
-        // rhythm against mashing
-        fun speedWith(gap: Float): Float {
-            val t = com.blazebaal.venice.core.Traghetto(world, pairs, 1L); val ev = ArrayList<com.blazebaal.venice.core.Traghetto.Ev>()
-            var acc = 0f; var sum = 0f
-            for (i in 0 until 400) { acc += 0.05f; if (acc >= gap) { acc = 0f; t.stroke(ev) }; t.update(0.05f, 0f, 0f, 0f, 0f); if (i > 200) sum += t.rowSpeed }
-            return sum / 199f
-        }
-        val good = speedWith(1.25f); val mash = speedWith(0.3f); val lazy = speedWith(3f)
-        check(good > mash && good > lazy * 1.5f && good > 1.2f) { "rhythm $good, mashing $mash, lazy $lazy" }
-        // a crossing
-        val t = com.blazebaal.venice.core.Traghetto(world, pairs, 2L)
-        val a = t.a!!; val b = t.b!!
-        fun at(p: CallPoint) = if (kotlin.math.hypot(p.nx, p.ny) > 0.5f) kotlin.math.atan2(p.nx, -p.ny) else 0f
-        t.update(0.05f, a.cx, a.cy, at(a), 0.3f); check(t.canMoor && t.moor(a.cx, a.cy, at(a))) { "cannot land at ${a.name}: ${t.hint}" }
-        var n = 0; while (t.phase != com.blazebaal.venice.core.Traghetto.Phase.CROSS && n < 3000) { t.update(0.05f, a.cx, a.cy, 0f, 0f); n++ }
-        check(t.aboard == t.want && t.want in 5..15) { "boarded ${t.aboard}/${t.want}" }
-        repeat(600) { t.update(0.05f, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2, 0f, 1.5f) }
-        t.update(0.05f, b.cx, b.cy, at(b), 0.3f); check(t.canMoor && t.moor(b.cx, b.cy, at(b))) { "cannot land at ${b.name}: ${t.hint}" }
-        var paid = 0f; n = 0
-        while (t.phase != com.blazebaal.venice.core.Traghetto.Phase.RESULT && n < 3000) { for (e in t.update(0.05f, b.cx, b.cy, 0f, 0f)) if (e is com.blazebaal.venice.core.Traghetto.Ev.Paid) paid = e.eur; n++ }
-        check(paid > 20f && t.aboard == 0) { "paid $paid, still aboard ${t.aboard}" }
-        "rhythm ${"%.2f".format(good)} m/s vs mash ${"%.2f".format(mash)}; ${a.name}->${b.name} € ${paid.toInt()}"
-    }
+    ferryTests()
     test("jobs: every base is on the water, every destination a job can send you to has a way there its boat fits through") {
         JobRules.parse(File(assets, "jobs/jobs.txt").readText())
         val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
@@ -2828,6 +2798,81 @@ private fun Suite.define() {
             check(w.sample(srcAt(steps - 1)[1], srcAt(steps - 1)[2]) == 0f) { "a cleared field still floats boats" }
         } finally { ww.shutdown(); w.clear() }
         "$steps steps: identical texture, ${probes.size} identical samples, clear publishes flat water"
+    }
+}
+
+// ---- the gondola ferry (core/FerryStops, Rowing, FerryPeople, FerryRower, Traghetto)
+private fun Suite.ferryTests() {
+    fun rules() = JobRules.parse(File(assets, "jobs/jobs.txt").readText())
+    test("ferry: the stages stand at real crossings, on the bank, with water to turn in and a way out of sight") {
+        val out = ArrayList<String>()
+        for (c in FerryStops.all) for (s in listOf(c.a, c.b)) {
+            for (w in floatArrayOf(-1f, 0f, 1f, 3.5f, 5f)) check(world.solid(s.wx(1.6f, w), s.wy(1.6f, w)) < 0.5f) { "${s.name}: ground under the jetty at w $w" }
+            check(world.solid(s.wx(-1.2f, 0f), s.wy(-1.2f, 0f)) > 0.5f) { "${s.name}: no bank behind the jetty" }
+            // where she is turned: 5.4 m all round, 17.3 m out
+            for (k in 0 until 16) { val a = k * PI.toFloat() / 8f; for (r in floatArrayOf(2.5f, 5.4f)) { val x = s.wx(FerryStops.BERTH_U + 10.2f, FerryStops.BERTH_W) + cos(a) * r; val y = s.wy(FerryStops.BERTH_U + 10.2f, FerryStops.BERTH_W) + sin(a) * r; check(world.solid(x, y) < 0.5f) { "${s.name}: no room to turn" } } }
+            val t0 = System.nanoTime(); check(FerryStops.find(s, world)) { "${s.name}: nowhere to come from" }; val ms = (System.nanoTime() - t0) / 1_000_000
+            val g = FerryStops.Ground(s, world); val n = s.way.size / 2; var len = 0f
+            for (i in 1 until n - 1) { val x0 = s.wx(s.way[i * 2], s.way[i * 2 + 1]); val y0 = s.wy(s.way[i * 2], s.way[i * 2 + 1]); val x1 = s.wx(s.way[i * 2 + 2], s.way[i * 2 + 3]); val y1 = s.wy(s.way[i * 2 + 2], s.way[i * 2 + 3]); len += hypot(x1 - x0, y1 - y0)
+                var run = 0; val l = hypot(x1 - x0, y1 - y0); val m = (l / 0.1f).toInt(); for (k in 0..m) { val f = k / max(1, m).toFloat(); val ii = g.i(x0 + (x1 - x0) * f); val jj = g.j(y0 + (y1 - y0) * f); if (g.house[jj * FerryStops.GRID + ii]) run++; check(run < 6) { "${s.name}: the way goes through a house" } } }
+            out.add("${s.name} $ms ms")
+        }
+        for (c in FerryStops.all) check(c.length in 20f..150f) { "${c.name}: ${c.length} m" }
+        val bx = FerryStops.boxes; for (c in FerryStops.all) { var q = 0f; while (q <= 1f) { val x = c.a.ringX + (c.b.ringX - c.a.ringX) * q; val y = c.a.ringY + (c.b.ringY - c.a.ringY) * q; check(world.solid(x, y) < 0.5f && bx.none { hypot(it[0] - x, it[1] - y) < it[3] }) { "${c.name}: the way across is blocked" }; q += 0.05f } }
+        out.joinToString()
+    }
+    test("ferry: only the oar moves her; rhythm beats mashing and beats dawdling; a better oar is faster; she steers both ways") {
+        rules()
+        fun speed(gap: Float, push: Float, lv: Int, side: Float = 0f): FloatArray { val r = Rowing(); r.oar = lv; r.top = JobRules.boats.getValue("traghetto").topKmh(lv) / 3.6f; r.load = 0.6f; var t = 0f; var next = 0.3f; var sum = 0f; var n = 0; var hd = 0f; var peak = 0f
+            while (t < 60f) { t += 0.02f; if (!r.held && t >= next) { r.held = true; r.drag = 0f; next = t + gap }; if (r.held) { r.drag += 0.02f / push; r.lateral = side; if (r.drag >= 1f) { r.held = false; r.drag = 0f } }; r.update(0.02f); hd += r.yaw * 0.02f; if (t > 30f) { sum += r.v; n++; peak = max(peak, r.rough) } }
+            return floatArrayOf(sum / n * 3.6f, hd, peak, r.rhythm) }
+        val still = Rowing(); repeat(500) { still.update(0.02f) }; check(abs(still.v) < 1e-3f) { "she moves by herself" }
+        val beat = Rowing().beat; val good = speed(beat, 0.85f, 0); val mash = speed(0.45f, 0.2f, 0); val early = speed(beat * 0.6f, 0.8f, 0); val lazy = speed(beat * 2.2f, 0.85f, 0); val best = speed(beat - 0.3f, 0.85f, 5)
+        check(good[0] in 5f..6.8f) { "a good rhythm gives ${good[0]} km/h" }; check(good[0] > mash[0] * 1.35f && good[0] > lazy[0] * 1.3f && good[0] > early[0] * 1.05f) { "good ${good[0]} mash ${mash[0]} early ${early[0]} lazy ${lazy[0]}" }
+        check(best[0] in 8.5f..11f) { "best oar ${best[0]}" }; check(good[2] < mash[2]) { "rougher in rhythm: ${good[2]} against ${mash[2]}" }
+        val l = speed(beat, 0.85f, 0, -0.8f); val r = speed(beat, 0.85f, 0, 0.8f); check(l[1] > 1f && r[1] < -1f) { "steering ${l[1]} ${r[1]}" }; check(abs(good[1]) < 1.5f) { "wanders ${good[1]} rad in a minute" }
+        "in rhythm %.1f km/h, mashing %.1f, too soon %.1f, lazy %.1f, best oar %.1f; turns %.1f / %.1f rad a minute".format(good[0], mash[0], early[0], lazy[0], best[0], l[1], r[1])
+    }
+    test("ferry: the oar follows the finger one to one, the hands stay on it within reach, the blade is in the water only to push") {
+        val r = Rowing(); val f = FerryRower(); f.atOar(); var worst = 0f; var lag = 0f; var under = 0f; var clear = -9f
+        for (i in 0 until 600) { val t = i * 0.02f; val q = t % 2f; r.held = q < 0.95f; r.drag = (q / 0.85f).coerceAtMost(1f); r.lateral = 0.4f; r.update(0.02f); f.update(0.02f, r, 0f); if (r.held && t > 1f) lag = max(lag, abs(r.s - r.drag))
+            check(f.act.left != null && f.act.right != null) { "a hand off the oar" }
+            // the shoulders: over the feet, leaning
+            val a = f.act; val sx0 = a.x + sin(a.lean + a.bend * 0.8f) * 1.0f; val sz = a.z + 1.40f; for ((g, sy) in listOf(a.left!! to 0.19f, a.right!! to -0.19f)) { val sx = sx0 - sin(a.twist) * sy; worst = max(worst, kotlin.math.sqrt((g.p[0] - sx) * (g.p[0] - sx) + (g.p[1] - sy - a.y) * (g.p[1] - sy - a.y) + (g.p[2] - sz) * (g.p[2] - sz))) }
+            val tip = f.oarP[2] + f.oarD[2] * FerryRower.OAR; if (r.depth > 0.9f) under = min(under, tip); if (r.depth < 0.05f) clear = max(clear, tip) }
+        check(lag < 0.16f) { "the oar lags the finger by $lag" }; check(under < -0.15f && clear > 0.1f) { "blade $under .. $clear" }; check(worst < 0.80f) { "a hand $worst m from its shoulder" }
+        "lag %.2f, hands within %.2f m, blade %.2f .. %.2f m".format(lag, worst, under, clear)
+    }
+    test("ferry: a whole shift on every crossing: he gets in, helps them aboard, rows, lands, they pay and leave; nobody pops up in view") {
+        rules(); val out = ArrayList<String>()
+        for ((ci, c) in FerryStops.all.withIndex()) {
+            for (s in listOf(c.a, c.b)) FerryStops.find(s, world)
+            val tr = Traghetto(c, c.a, 22, 5L + ci); for (p in tr.people.people) p.ready = true; tr.lesson.begin(); val boxes = c.a.boxes + c.b.boxes; val none = emptyList<FloatArray>()
+            val w = Traghetto.World({ px, py, o -> var d = 0f; if (world.solid(px, py) > 0.5f) { val (gx, gy) = world.toWater(px, py); val l = hypot(gx, gy).coerceAtLeast(1e-4f); o[0] = gx / l; o[1] = gy / l; d = 0.3f }
+                for (b in boxes) { val dx = px - b[0]; val dy = py - b[1]; val bc = cos(b[2]); val bs = sin(b[2]); val lx = dx * bc + dy * bs; val ly = -dx * bs + dy * bc; val qx = b[3] - abs(lx); val qy = b[4] - abs(ly); if (qx > 0f && qy > 0f) { if (qx < qy) { val g = if (lx > 0) 1f else -1f; o[0] = bc * g; o[1] = bs * g; d = qx } else { val g = if (ly > 0) 1f else -1f; o[0] = -bs * g; o[1] = bc * g; d = qy } } }; d }, { _, _, _ -> 0f }, { none })
+            var x = c.a.berthX; var y = c.a.berthY; var h = c.a.berthH; var t = 0f; var paid = 0; var eur = 0f; var most = 0; var knocks = 0; val ph = HashSet<Traghetto.Phase>(); val last = Array(22) { FloatArray(3) }; val lastD = Array(22) { FerryPeople.Doing.AWAY }; var fast = 0f; var turnOff = 0f; var crossT = 0f; val lx = FloatArray(3)
+            while (paid < 3 && t < 900f) { val dt = 1f / 30f; t += dt
+                val r = tr.rowing
+                if (tr.phase == Traghetto.Phase.ROW) {      // an ordinary player: pushes on the beat, steers for the ring, then for the berth
+                    val dx = tr.there.ringX - x; val dy = tr.there.ringY - y; val near = hypot(dx, dy) < 9f; var e = (if (near) tr.there.berthH else kotlin.math.atan2(dy, dx)) - h; while (e > PI) e -= 2f * PI.toFloat(); while (e < -PI) e += 2f * PI.toFloat()
+                    r.lateral = (-e * 2.2f + r.yaw * 3f).coerceIn(-1f, 1f); if (!r.held && r.since >= r.beat && !(near && r.v > 0.8f)) { r.held = true; r.drag = 0.05f } else if (r.held) { r.drag += dt / 0.85f; if (r.drag > 1.05f) { r.held = false } }
+                    crossT += dt; if (tr.canLand) tr.land()
+                }
+                for (ev in tr.update(dt, x, y, h, w)) when (ev) { is Traghetto.Ev.Paid -> { paid++; eur += ev.eur; check(ev.stars >= 3.5f) { "${c.name}: ${ev.stars} stars, ${ev.why}" } }; is Traghetto.Ev.Knock -> knocks++; else -> {} }
+                ph.add(tr.phase); val a = tr.auto; val px = x; val py = y; if (a != null) { x = a.x; y = a.y; h = a.h } else { x = tr.outX; y = tr.outY; h = tr.outH }
+                if (t > 1f) check(hypot(x - px, y - py) < 0.25f) { "${c.name}: she jumps ${hypot(x - px, y - py)} m in ${tr.phase}" }
+                most = max(most, tr.aboard)
+                for (p in tr.people.people) { val q = last[p.id]; val d = lastD[p.id]
+                    if (t > 1f && d != FerryPeople.Doing.AWAY && p.doing != FerryPeople.Doing.AWAY) { val v = hypot(p.act.x - q[0], p.act.y - q[1]) / dt; fast = max(fast, v) }
+                    if (t > 4f && (d == FerryPeople.Doing.AWAY) != (p.doing == FerryPeople.Doing.AWAY)) { val s = p.stop; val u = FerryStops.BERTH_U - (if (d == FerryPeople.Doing.AWAY) p.act.x else q[0]); val end = (if (s != null) listOf(s) else listOf(c.a, c.b)).minOf { st -> abs(st.way[st.way.size - 2] - u) }; check(end < 1.5f) { "${c.name}: somebody appears or goes ${end} m from the way's end" } }
+                    q[0] = p.act.x; q[1] = p.act.y; lastD[p.id] = p.doing }
+                val ra = tr.rower.act; if (t > 1f) check(hypot(ra.x - lx[0], ra.y - lx[1]) / dt < 1.6f) { "the ferryman jumps in ${tr.phase}" }; lx[0] = ra.x; lx[1] = ra.y
+            }
+            check(paid == 3) { "${c.name}: only $paid crossings in ${t.toInt()} s, stuck in ${tr.phase}, aboard ${tr.aboard}/${tr.want}, ${tr.people.people.groupingBy { it.doing }.eachCount()}" }
+            check(ph.size == Traghetto.Phase.values().size) { "missing phases: $ph" }; check(fast < 1.9f) { "somebody moves at $fast m/s" }; check(most in 5..15) { "$most aboard" }
+            out.add("%s %.0f s a crossing, %.0f €/h".format(c.name, t / 3f, eur / t * 3600f))
+        }
+        out.joinToString()
     }
 }
 

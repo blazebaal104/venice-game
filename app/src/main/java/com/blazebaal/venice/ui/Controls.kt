@@ -205,9 +205,8 @@ object GameState {
     @Volatile var errandMoor = false
     /** the police chase's phase (core.Chase.Phase ordinal, -1 off) */
     @Volatile var policePhase = -1
-    /** the traghetto's phase (core.Traghetto.Phase ordinal, -1 off) and the oar button's tap */
+    /** the traghetto's phase (core.Traghetto.Phase ordinal, -1 off); the oar itself is in jobs/TraghettoRun */
     @Volatile var traghettoPhase = -1
-    @Volatile var oarStroke = false
     @Volatile var taxiOn = false
     /** 0 off, 1 going to the call, 2 mooring in, 3 boarding, 4 riding, 5 mooring out, 6 getting off, 7 paid */
     @Volatile var taxiPhase = 0

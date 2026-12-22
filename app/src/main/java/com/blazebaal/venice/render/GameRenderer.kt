@@ -225,7 +225,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "Gli imbarcaderi ACTV" to { loadStops() },
         // the taxi's call points: no boat is ever moored in front of one (the taxi moors there)
         "I punti dei taxi" to { try {
-            val pts = CallPoint.parse(ctx.assets.open("taxi_points.txt").bufferedReader().readLines())
+            val pts = CallPoint.parse(ctx.assets.open("taxi_points.txt").bufferedReader().readLines()) + FerryStops.stops.map { CallPoint(it.berthX, it.berthY, it.nx, it.ny, 0, it.name) }
             Moorings.keepClear = FloatArray(pts.size * 3 + Workshop.SITES.size * 6).also { k -> for ((i, q) in pts.withIndex()) { k[i * 3] = q.x; k[i * 3 + 1] = q.y; k[i * 3 + 2] = 17f }
                 // and the water in front of the workshops' doors (the way in and out)
                 var o = pts.size * 3
@@ -276,7 +276,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         frzTex = 0; frozen = false; GameState.frozen = false
         frameDue = 0L
         studio?.dropContext(); studio = null
-        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; fishLine = FishingLine(); errandProps = ErrandProps(); helmParts.lost(); dash.lost()
+        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; fishLine = FishingLine(); errandProps = ErrandProps(); ferry.lost(); helmParts.lost(); dash.lost()
         wsScene?.lost(); wsCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear()
@@ -2863,12 +2863,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             "taxi" -> { com.blazebaal.venice.jobs.JobBook.active = "taxi"; GameState.taxiRequest = 1 }
             "merci", "ambulanza" -> com.blazebaal.venice.jobs.ErrandRun.start(go, world, ctx.assets)
             "polizia" -> com.blazebaal.venice.jobs.PoliceRun.start()
-            "traghetto" -> com.blazebaal.venice.jobs.TraghettoRun.start(world, boat.x, boat.y)
+            "traghetto" -> { com.blazebaal.venice.jobs.TraghettoRun.start(world, boat); cameraHome() }
             "pesca" -> com.blazebaal.venice.jobs.FishingRun.start(ctx.assets, world.map.lat0, world.map.lon0, boat.x, boat.y, ctx)
         }
         if (st != null) Events.post(st.label.uppercase(), android.graphics.Color.WHITE, "", cooldownMs = 0)
     }
-    /** the job's boat in the main pass (the gondola with its gondolier and passengers is still drawn with the traffic) */
+    /** the job's boat in the main pass (the gondola is render/FerryScene's) */
     private fun drawService() {
         val mb = moored ?: return; val sv = svc ?: return
         mb.playerVehicle = sv.model
@@ -2922,6 +2922,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val ropeM = FloatArray(16)
     private var fishLine = FishingLine()
     private var errandProps = ErrandProps()
+    /** the gondola ferries: their stages, and on a shift the gondola and everybody on her */
+    private val ferry by lazy { FerryScene(ctx) { loadAtlas(it) } }
+    private val oarTip = FloatArray(3)
     private val gradeK = FloatArray(7)
     /** the mooring line: thrown from the boat's stern cleat over the bricola (or the bollard on the quay), then taut with a sag */
     private fun drawRope(bm: FloatArray) {
@@ -3199,7 +3202,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boat.marsh = world.marsh(boat.x, boat.y)
             boat.taxiHull = taxiMode; boat.hullL = svc?.let { it.length * 0.4f } ?: 0f; boat.hullB = svc?.let { it.beam * 0.5f } ?: 0f
             Bench.sec(17)
-            if (!wrecked && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted()) { val n = physicsSteps(sdt); for (k in 0 until n) boat.update(sdt / n, if (Controls.engineOn) thr else 0f, st, world) }
+            if (!wrecked && !rowing && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted()) { val n = physicsSteps(sdt); for (k in 0 until n) boat.update(sdt / n, if (Controls.engineOn) thr else 0f, st, world) }
             else { boat.time += sdt; boat.resetWakeContact() }
             // the hurt zones: a stove-in bow drags (less top speed), a bent side pulls the boat towards it
             if (!wrecked && Settings.damage && zones.worst < 99.5f) {
@@ -3242,13 +3245,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 com.blazebaal.venice.jobs.ErrandRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, boat.impact, world, ctx)
                 com.blazebaal.venice.jobs.ErrandRun.run?.takeIf { com.blazebaal.venice.jobs.ErrandRun.on }?.auto?.let { a -> holdBoat(a.x, a.y, a.h) }
             } catch (e: Throwable) { android.util.Log.e(JX, "errand", e); jobFault() }
-            // the traghetto: only the oar moves the gondola, the stick steers; moored, it is held
+            // the traghetto: only the oar moves the gondola (core/Rowing has her physics, the motorboat's don't run)
             try {
-                val row = com.blazebaal.venice.jobs.TraghettoRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, ctx)
-                if (!row.isNaN()) {
-                    boat.surge += (row - boat.surge) * min(1f, sdt * 2.5f)
-                    com.blazebaal.venice.jobs.TraghettoRun.run?.auto?.let { a -> holdBoat(a.x, a.y, a.h) }
-                }
+                if (com.blazebaal.venice.jobs.TraghettoRun.on) ferry.bladeTip(oarTip)
+                com.blazebaal.venice.jobs.TraghettoRun.tick(sdt, boat, fx, oarTip, ctx)
+                ferry.update(com.blazebaal.venice.jobs.TraghettoRun.run?.takeIf { com.blazebaal.venice.jobs.TraghettoRun.on }, boat.x, boat.y, boat.heading, boat.time, boat.waveAmp, jobLook(), Look.decode(Settings.character).preset, Settings.simple, sdt)
             } catch (e: Throwable) { android.util.Log.e(JX, "traghetto", e); jobFault() }
             try { com.blazebaal.venice.jobs.PoliceRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, boat.impact, world, ctx) }
             catch (e: Throwable) { android.util.Log.e(JX, "police", e); jobFault() }
@@ -3297,8 +3298,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 }
             }
             // the police job's suspect, drawn as one more boat of the traffic
-            // the traghetto: you, rowing a gondola with your passengers, drawn the same way
-            com.blazebaal.venice.jobs.TraghettoRun.pose(boat.x, boat.y, boat.heading, boat.surge, moored?.catalog?.variants)?.let { npcPoses.add(it); npcIds.add(990002); npcSizes.add(floatArrayOf(5.4f, 0.7f)) }
             com.blazebaal.venice.jobs.PoliceRun.suspectPose(moored?.catalog?.variants)?.let { npcPoses.add(it); npcIds.add(990001); npcSizes.add(floatArrayOf(3f, 1f)) }
             moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = nb.boxes()
@@ -3372,6 +3371,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camX = boat.x - c * 0.9f * Boat.SCALE; camY = boat.y - s * 0.9f * Boat.SCALE; camZ = boat.z + 1.75f * Boat.SCALE
             // with a character at the helm: their eyes
             driver?.let { d -> if (d.ready && !d.eye[0].isNaN() && !driverBroken) { camX = d.eye[0]; camY = d.eye[1]; camZ = d.eye[2] } }
+            if (rowing) ferry.eye?.let { e -> if (!e[0].isNaN()) { camX = e[0]; camY = e[1]; camZ = e[2] } }
             val hp = (helmPitch - boat.pitch * 0.6f).coerceIn(-1.2f, 1.0f)
             view = Mat4.lookAt(camX, camY, camZ, camX + cos(yaw) * cos(hp) * 10f, camY + sin(yaw) * cos(hp) * 10f, camZ - sin(hp) * 10f, 0f, 0f, 1f,sceneView)
         } else {
@@ -3713,6 +3713,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
             }
         } catch (e: Throwable) { android.util.Log.e("Venice", "helm parts", e) }
+        if (rowing && !exploded) {
+            val k = lowK()
+            ferry.drawPeople(vp, Controls.cameraMode == 2, sunDir, litSun(k), litSky(k), litCam()) { x, y, z -> sphereVisible(x, y, z, 1.2f) }
+            resetState()
+            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
+        }
         if (taxiMode && !exploded) {
             val k = lowK()
             passengers.draw(vp, sunDir, litSun(k), litSky(k), litCam(), 1f)
@@ -3737,6 +3743,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.on("fx")) { drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
         drawNavLights(vp)
         drawTaxiBeacon(vp); drawJobBeacon(vp)
+        if (rowing) { ferry.drawLine(vp, time); resetState() }
         if (Dealer.phase == Dealer.Phase.OUTSIDE && !bigBoat && hypot(boat.x - Dealer.zoneX, boat.y - Dealer.zoneY) < 900f)
             beacon.draw(vp, camX, camY, camZ, Dealer.markerX, Dealer.markerY, time, dealerTeal, 0.75f)
         // the workshops: a blue ring on the water in front of the door, only once the shutter is all the way up (no ray:
@@ -4016,7 +4023,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection) Bench.cat(10)
         if (!reflection && !exploded && com.blazebaal.venice.jobs.ErrandRun.on) try { com.blazebaal.venice.jobs.ErrandRun.run?.let { moored?.playerModel?.let { pm -> if (pm[15] != 0f) errandProps.ropes(generic, pm, it) } } } catch (e: Throwable) { android.util.Log.e("Venice", "errand props", e) }
         if (!reflection && !exploded && com.blazebaal.venice.jobs.FishingRun.on) try { fishLine.draw(generic, bm, com.blazebaal.venice.jobs.JobBook.fishing, boat.time, camX, camY) } catch (e: Throwable) { android.util.Log.e("Venice", "fishing line", e) }
-        if (com.blazebaal.venice.jobs.TraghettoRun.on) { /* your boat is moored away: the gondola is drawn with the traffic */ }
+        ferry.drawStages(generic, camX, camY, reflection, Settings.simple) { x, y, r -> sphereVisible(x, y, 2f, r) }
+        if (rowing) { if (!exploded) ferry.drawBoat(generic, camX, camY, reflection, Settings.simple) }
         else if (!exploded && svc != null) drawService()
         else if (!exploded && taxiMode) drawTaxiMine(reflection)
         else if (!exploded && ownHull?.mesh != null) drawOwn(generic, bm)
@@ -4250,6 +4258,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!Bench.on("water")) return
         // lids over the open moored and passing boats, depth only: the water can't show inside their hulls
         moored?.let { mb -> generic.use(); common(generic, vp, ident, -1000f); mb.drawLids(generic) }
+        if (rowing && !exploded) { generic.use(); if (moored == null) common(generic, vp, ident, -1000f); ferry.drawLid(generic) }
         // Keep the entire height field in the fine grid, including when the camera turns.
         val cx = floor(boat.x / 4f)*4f; val cy = floor(boat.y / 4f)*4f
         if (Settings.simple) {
@@ -4799,12 +4808,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         decals.begin()
         decals.simple = Settings.simple
         val cat = moored?.catalog
-        if (!exploded && shift?.auto == null) {
+        if (!exploded && !rowing && shift?.auto == null) {
             val beam = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
             decals.boat(-1,boat.x,boat.y,boat.heading,if (boat.airborne) 0f else boat.surge,
                 playerProp,2f*beam,Boat.TOP_SPEED,true,boat.time,foamOnly=true,world=world)
         }
-        if (!exploded && shift?.auto == null && abs(boat.surge)>0.65f) {
+        if (!exploded && !rowing && shift?.auto == null && abs(boat.surge)>0.65f) {
             val hl = if (taxiMode) 5.1f else Boat.HALF_LEN
             val hb = if (taxiMode) TaxiShift.HALF_BEAM else Boat.HALF_BEAM
             val kmh = boat.speedKmh(); val tr = Controls.trimPct / 100f
@@ -4966,7 +4975,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         boatShadow.bind()
         glClear(GL_DEPTH_BUFFER_BIT)
         glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.2f, 2f)
-        depth.use(); depth.mat4("uLightVP", lightVPB); depth.mat4("uModel", bm); if (ownHull?.mesh != null) drawOwn(depth, bm) else drawBoatBody()
+        depth.use(); depth.mat4("uLightVP", lightVPB); depth.mat4("uModel", bm); if (rowing) ferry.shadow(depth) else if (ownHull?.mesh != null) drawOwn(depth, bm) else drawBoatBody()
         glDisable(GL_POLYGON_OFFSET_FILL)
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }

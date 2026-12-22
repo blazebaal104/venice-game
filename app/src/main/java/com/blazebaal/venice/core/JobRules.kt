@@ -17,9 +17,9 @@ object JobRules {
     }
     class Range(val min: Float, val max: Float, val special: Float, val specialMax: Float, val specialPay: Float)
     class Base(val job: String, val point: String, val label: String)
-    class Uniform(val topStyle: Int, val top: Int, val bottomStyle: Int, val bottom: Int) {
+    class Uniform(val topStyle: Int, val top: Int, val bottomStyle: Int, val bottom: Int, /** core/ClothStyles.pattern on the top */ val pattern: Int = 0) {
         /** the player's own face and body in the job's clothes */
-        fun on(l: Look) = if (!Presets.byId(l.preset).canClothes) l else l.copy(topStyle = topStyle, top = top, topPattern = 0, bottomStyle = bottomStyle,
+        fun on(l: Look) = if (!Presets.byId(l.preset).canClothes) l else l.copy(topStyle = topStyle, top = top, topPattern = pattern, bottomStyle = bottomStyle,
             bottom = bottom, bottomPattern = 0, topGarment = 0, bottomGarment = 0, shoeGarment = Wardrobe.shoes.indexOfFirst { it.id == "fab_boots" } + 1)
     }
 
@@ -38,7 +38,7 @@ object JobRules {
                 "boat" -> boats[p[1]] = BoatRule(p[1], p[2], f(3), f(4), f(5), f(6), f(7), f(8), f(9), f(10))
                 "range" -> ranges[p[1]] = Range(f(2), f(3), f(4), f(5), f(6))
                 "base" -> bases.add(Base(p[1], p[2], p[3]))
-                "uniform" -> uniforms[p[1]] = Uniform(p[2].toInt(), p[3].toInt(), p[4].toInt(), p[5].toInt())
+                "uniform" -> uniforms[p[1]] = Uniform(p[2].toInt(), p[3].toInt(), p[4].toInt(), p[5].toInt(), p.getOrNull(6)?.toIntOrNull() ?: 0)
             }
         }
     }

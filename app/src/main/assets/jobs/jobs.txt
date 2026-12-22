@@ -21,8 +21,13 @@ base|ambulanza|Ospedale|Pontile dell'Ospedale Civile
 base|merci|Tronchetto Mercato|Deposito merci del Tronchetto
 base|pesca|Fondamente Nove (D)|Fondamente Nove
 base|traghetto|San Tomà A|Traghetto di San Tomà
+base|traghetto|Ca' D'oro|Traghetto di Santa Sofia
+base|traghetto|Santa Maria del Giglio|Traghetto di Santa Maria del Giglio
+base|traghetto|San Marco Vallaresso B|Traghetto della Dogana
+base|traghetto|Rialto A|Traghetto di Riva del Carbon
 # uniform|job|top style|top colour|bottom style|bottom colour (core/ClothStyles, core/LookPalette.cloth)
 uniform|polizia|5|5|2|3
 uniform|ambulanza|3|7|2|7
 uniform|merci|0|3|2|2
-uniform|traghetto|2|1|2|0
+# (a sixth number: the pattern of the top, 1 = the gondolieri's stripes)
+uniform|traghetto|2|1|2|0|1

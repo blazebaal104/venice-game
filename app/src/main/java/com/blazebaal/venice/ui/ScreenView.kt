@@ -556,7 +556,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val f = com.blazebaal.venice.jobs.JobBook.fishing
         val big = f.best.maxByOrNull { (id, cm) -> if (com.blazebaal.venice.core.FishData.loaded) com.blazebaal.venice.core.FishData.sp(id).grams(cm) else cm }
         line("Pesce più grosso", big?.let { (id, cm) -> "${if (com.blazebaal.venice.core.FishData.loaded) com.blazebaal.venice.core.FishData.sp(id).it else id} ${String.format(java.util.Locale.ITALY, "%.1f", cm)} cm" } ?: "—")
-        val bc = com.blazebaal.venice.jobs.TraghettoRun.run?.bestCross ?: Float.MAX_VALUE
+        val bc = com.blazebaal.venice.jobs.TraghettoRun.bestCross
         line("Traversata più rapida", if (bc < 1e6f) "${bc.roundToInt()} s" else "—")
         // right: the achievements
         val right = RectF(area.left + colW + 16 * dp, area.top, area.right, area.bottom)

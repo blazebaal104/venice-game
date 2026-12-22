@@ -67,8 +67,8 @@ def lacquer_in():
     # the inside of the hull: black paint worn to brown where feet and ropes go
     a = paint((.030, .029, .030), .34, (.20, .145, .10), .2); return a
 rows = [deck((.47, .43, .375)), deck((.42, .385, .34)), deck((.51, .46, .39)), deck((.38, .345, .30), green=.35), deck((.30, .27, .235), .72), deck((.24, .215, .185), .55, green=.6),
-        bark(), bark(True), paint((.055, .175, .115), .20), paint((.050, .155, .105), .42), varnish((.40, .225, .12), 8, 0, .62), varnish((.72, .49, .245), 6, 0, .34),
-        paint((.30, .115, .075), .38, (.40, .30, .21)), lacquer_in(), shingle(), varnish((.50, .30, .155), 7, 1, .5)]
+        bark(), bark(True), paint((.055, .175, .115), .20), paint((.050, .155, .105), .42), varnish((.40, .225, .12), 5, 0, .42), varnish((.72, .49, .245), 6, 0, .34),
+        paint((.30, .115, .075), .38, (.40, .30, .21)), lacquer_in(), shingle(), varnish((.50, .30, .155), 5, 1, .36)]
 def wood(path):
     a = np.concatenate(rows, 0); Image.fromarray((np.clip(a, 0, 1) ** (1 / 1.0) * 255 + .5).astype('u1')).save(path)
 

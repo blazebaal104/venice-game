@@ -29,7 +29,7 @@ object Tutorial {
         "fish_zone" to "Sei in una zona di pesca: fermati e tocca LANCIA. Quando il galleggiante va sotto, tocca FERRA.",
         "fish_reel" to "Tieni premuto il mulinello, ma molla quando la tensione va nel rosso o quando il pesce tira.",
         "market_closed" to "La Pescheria di Rialto apre da martedì a sabato, dalle 7 alle 14. Il pesce in ghiaccio aspetta.",
-        "traghetto" to "Rema a tempo: tocca REMA quando il pallino torna in cima. Troppo in fretta il remo scivola.",
+        "traghetto" to "Trascina il dito indietro per spingere il remo, alzalo per riportarlo avanti. Riparti quando l'anello si chiude.",
         "police" to "Affianca il fuggitivo e tieni la sua velocità finché la barra blu non si riempie.",
         "tow" to "La barca è messa male: il SOCCORSO IN OFFICINA ti porta a riparare (gratis con l'assicurazione).")
 
