@@ -243,8 +243,10 @@ def tl_arm():
     tube(o, [(.010, -.125, 0), (.010, .125, 0)], .0065, 'steel', 10); rbox(o, (.010, 0, .066), (.030, .285, .012), 'alu', .004); cable(o, [(.02, .05, .07), (.045, .06, .03), (.030, .05, -.03)], .004); cable(o, [(.02, .03, .07), (.040, .035, .02), (.030, .03, -.03)], .003, 'red'); return o.build(.0008)
 def tl_screen():
     o = Obj('tl_screen'); F = Face((0, 0, -TH / 2 - .004), (0, -1, 0), (0, 0, 1)); g = lambda y, z: (-y, z + TH / 2 + .004)      # y, z of the hinge's frame -> the face's x, y
-    F.box(o, 0, 0, TW, TH, .024, 'gun', .014, -.030); F.box(o, 0, 0, TW - .006, TH - .006, .006, 'gun', .012, -.006, taper=.985)
+    F.box(o, 0, 0, TW, TH, .024, 'gun', .014, -.030);
     gx, gy = g(GLY, GLZ)
+    # the bezel: a frame, open in the middle
+    w = rr3(TW - .006, TH - .006, .012, 5); q = rr3(GW + .012, GH + .012, .006, 5); k = len(w); o.add([F.at(a, b, -.006) for a, b in w] + [F.at(a * .990, b * .985, 0) for a, b in w] + [F.at(gx + a, gy + b, 0) for a, b in q], [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)] + [(k + i, k + (i + 1) % k, 2 * k + (i + 1) % k, 2 * k + i) for i in range(k)], 'gun')
     q = rr3(GW + .012, GH + .012, .006, 3); p = rr3(GW, GH, .004, 3); k = len(q); o.add([F.at(gx + a, gy + b, .0004) for a, b in q] + [F.at(gx + a, gy + b, -.0050) for a, b in p], [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)], 'black'); F.flat(o, gx, gy, GW, GH, 'screen', -.0052, .004)      # the glass lies in a recess
     bx = TW / 2 - .0165
     for i in range(6): y = .066 - .027 * i; F.box(o, bx, y, .021, .018, .0046, 'rubber', .005, .0); F.flat(o, bx, y, .010, .0016, 'piping', .0050, .0004); (F.flat(o, bx, y, .0016, .008, 'piping', .0050, .0004) if i in (1, 4) else None)
