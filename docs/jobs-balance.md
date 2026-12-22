@@ -100,3 +100,16 @@ Examples of what one fish is worth:
 | Level | 0 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
 | Speed | 60 | 67 | 74 | 81 | 88 | 95 |
+
+## Traghetto
+
+**Rowing:**
+- The best stroke interval ("beat") is 1.25 s, 0.06 s shorter per Remo level.
+- A stroke within ±0.28 s of the beat is a good stroke: rhythm +0.25.
+- A stroke earlier than 0.55 × the beat slips: rhythm −0.35.
+- Each stroke adds 0.35 + 0.55 × rhythm m/s, up to a maximum of 2.4 + 0.18 per Remo level.
+- Between strokes the gondola slows by 0.32 + 0.25 × (1 − rhythm) m/s².
+
+**Passengers:** 5–15 at a time, boarding and leaving one every 0.7 s.
+
+**Pay:** passengers × €2 × 6 × a speed factor of (90 s / crossing time), kept between 0.6 and 1.6, × (1 + 0.06 per Gondola level).

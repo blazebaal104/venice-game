@@ -76,7 +76,20 @@ object JobBook {
             Triple("Carena rinforzata", "Robusta", 2800), Triple("Scafo in kevlar", "Leggero e duro", 5000), Triple("Scafo da intervento", "Il più robusto", 9000)), "pol_hull")),
         listOf("bolt", "target", "shield"))
 
-    val ALL = listOf(FISHER, CARGO, AMBULANCE, POLICE)
+    val TRAGHETTO = Def("traghetto", "Traghetto", "Rema una gondola da parada attraverso il Canal Grande, ai traghetti veri, coi passeggeri in piedi.",
+        android.graphics.Color.rgb(40, 40, 48), android.graphics.Color.rgb(6, 6, 10), listOf(
+        ladder("Remo", "Remo e forcola: un ritmo più svelto, una gondola più veloce.", listOf(
+            Triple("Remo d'abete", "Di serie", 0), Triple("Remo di faggio", "Più leggero", 400), Triple("Forcola di noce", "Fatta da un remèr", 1100),
+            Triple("Remo bilanciato", "Ritmo più svelto", 2300), Triple("Forcola d'autore", "Scolpita a mano", 4200), Triple("Remo da regata", "Come alla Storica", 7500)), "trag_oar"),
+        ladder("Gondola", "Una gondola più bella: passeggeri più contenti.", listOf(
+            Triple("Gondola da parada", "Nera, spoglia", 0), Triple("Cuscini nuovi", "Più comoda", 300), Triple("Ferro lucidato", "Brilla sul Canal Grande", 900),
+            Triple("Vernice nuova", "Sette mani di nero", 2000), Triple("Fregi in ottone", "Elegante", 3800), Triple("Gondola nuova", "Dallo squero di San Trovaso", 7000)), "trag_boat"),
+        ladder("Scafo", "Lo scafo regge gli urti contro le rive.", listOf(
+            Triple("Legno di serie", "Rovere e larice", 0), Triple("Parabordi di corda", "Contro le rive", 300), Triple("Fondo catramato", "Impermeabile", 800),
+            Triple("Rinforzi in rovere", "Più robusta", 1700), Triple("Bordi in olmo", "Resistenti", 3200), Triple("Restauro completo", "Come nuova", 6000)), "trag_hull")),
+        listOf("bolt", "person", "shield"))
+
+    val ALL = listOf(FISHER, CARGO, AMBULANCE, POLICE, TRAGHETTO)
 
     private val level = HashMap<String, IntArray>()
     private var ctx: Context? = null
