@@ -1569,7 +1569,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // Taxi guidance stays visible all the way to ORMEGGIA (9 m), even after a missed approach.
         if (GameState.hasWaypoint() && !(taxiMode && taxiWpFor?.let { it.cx == GameState.wpX && it.cy == GameState.wpY } == true)
             && hypot(GameState.wpX - boat.x, GameState.wpY - boat.y) < 28f) {
-            Events.post("ARRIVATO", Events.WATER, GameState.wpName.uppercase(), cooldownMs = 500)
+            // (the police's own card already says where you are and what to do there)
+            if (!police.on) Events.post("ARRIVATO", Events.WATER, GameState.wpName.uppercase(), cooldownMs = 500)
             GameState.clearWaypoint()
         }
     }
