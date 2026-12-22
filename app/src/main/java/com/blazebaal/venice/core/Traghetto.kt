@@ -73,7 +73,7 @@ class Traghetto(val crossing: FerryStops.Crossing, start: FerryStops.Stop, cap: 
     /** lands: the button. True when she is taken in */
     fun land(): Boolean {
         if (!canLand) return false
-        val a = angle(h, there.berthH); val sloppy = abs(rowing.v) > 1.55f || a > 0.7f
+        val a = angle(h, there.berthH); val sloppy = abs(rowing.v) > 1.55f || a > SLOPPY
         sx = x; sy = y; sh = h; ex = there.berthX; ey = there.berthY; eh = there.berthH; dur = (hypot(ex - sx, ey - sy) / 1.0f + 1.6f).coerceIn(5f, 16f); t = 0f; phase = Phase.DOCK; canLand = false; hint = ""
         dockCost = if (sloppy) 0.5f else 0f; auto = Pose(x, y, h); return true
     }
@@ -162,7 +162,7 @@ class Traghetto(val crossing: FerryStops.Crossing, start: FerryStops.Stop, cap: 
         val rx = there.ringX - x; val ry = there.ringY - y; dist = hypot(rx, ry)
         // near the berth's mouth, slowly and pointing in: she can be taken in
         val near = dist < 7.5f; val slow = abs(r.v) < 2.1f; val a = angle(h, there.berthH)
-        canLand = near && slow && a < 1.15f; hint = if (!near) "" else if (!slow) "Rallenta: non spingere più" else if (a >= 1.15f) "Punta la prua verso la riva" else ""
+        canLand = near && slow && a < CROSS; hint = if (!near) "" else if (!slow) "Rallenta: non spingere più" else if (a >= CROSS) "Mettiti parallelo al pontile, prua alla riva" else ""
         lesson.update(dt, r, near, canLand)
     }
     private fun PAR(c: FerryStops.Crossing) = 12f + c.length / 1.35f
@@ -176,6 +176,8 @@ class Traghetto(val crossing: FerryStops.Crossing, start: FerryStops.Stop, cap: 
     fun stop() { auto = null; people.clear() }
 
     companion object {
+        /** as at every berth (core/Mooring): along the jetty, never across it */
+        private val CROSS = Math.toRadians(Mooring.SLOPPY_ANGLE.toDouble()).toFloat(); private val SLOPPY = Math.toRadians(Mooring.GOOD_ANGLE.toDouble()).toFloat()
         /** what a crossing is worth: its time by the clock (casting off, the water, landing, everybody off and the next ones on) at the jobs' hourly rate */
         fun fare(c: FerryStops.Crossing, n: Int, stars: Float) = JobRules.pay("traghetto", c.length, 22f + n * 3.2f, 0.8f + 0.1f * (stars - 1f))
         private val KNOCK = arrayOf("Ehi, piano!", "Ostrega, che botta!", "Tenetevi forte!", "Attento al palo!")
