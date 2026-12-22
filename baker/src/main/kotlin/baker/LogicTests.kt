@@ -1142,6 +1142,12 @@ private fun Suite.define() {
             val w = pl.routeFit(t.a.cx, t.a.cy, t.b.cx, t.b.cy, r.beam, r.air) ?: throw Failed("no way from ${t.a.name}"); check(RouteFit.problem(w, world, r.beam, r.air, Obstacles.headroom) == null) { "does not fit from ${t.a.name}" }; x = t.b.cx; y = t.b.cy }
         "${ok.size} of ${pts.count { it.kind == 0 }} quays"
     }
+    test("ambulance: the crew's uniform survives the look's code, and nobody else can end up in it") {
+        JobRules.parse(File(assets, "jobs/jobs.txt").readText()); val u = JobRules.uniforms.getValue("ambulanza"); check(u.pattern == com.blazebaal.venice.core.ClothStyles.CREW) { "no pattern" }
+        val r = java.util.Random(4); var n = 0
+        repeat(300) { val l = Look.random(r); check(l.topPattern < com.blazebaal.venice.core.ClothStyles.CREW) { "a random look in uniform" }; if (Presets.byId(l.preset).canClothes) { val q = Look.decode(u.on(l).encode()); check(q.topPattern == u.pattern && q.bottomPattern == u.pattern && q.top == u.top) { "lost: ${q.topPattern}" }; n++ } }
+        check(JobRules.uniforms.getValue("polizia").pattern == 0) { "the police too" }; "$n looks"
+    }
     test("ambulance: lights and siren, the radio, the kit, dawdling and hard stops") {
         val a = CallPoint(0f, 0f, 0f, 1f, 0, "Prova"); val m = Ambulance(world, 11L)
         m.siren = true; check(m.beacons) { "the siren without its lights" }; m.beacons = false; check(!m.siren) { "the siren with the lights off" }

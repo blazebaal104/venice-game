@@ -43,7 +43,7 @@ object AmbulanceDump {
                             for (h in 0..3) { val w = (s.verts.get(o + 28 + h).toInt() and 255) / 255f; if (w == 0f) continue; val m = (s.verts.get(o + 24 + h).toInt() and 255) * 12; X += w * (sk[m] * x + sk[m + 1] * y + sk[m + 2] * z + sk[m + 3]); Y += w * (sk[m + 4] * x + sk[m + 5] * y + sk[m + 6] * z + sk[m + 7]); Z += w * (sk[m + 8] * x + sk[m + 9] * y + sk[m + 10] * z + sk[m + 11]) }
                             pv[n * 3] = b.x - Y * cs - X * sn; pv[n * 3 + 1] = b.y - Y * sn + X * cs; pv[n * 3 + 2] = Z + b.z }
                         val tint = intArrayOf(0xE06020, 0xE8902A, 0xB8B8C0, 0x40A0A0, 0x6080B0, 0x907050, 0xF0F0F0, 0xF0F0F0)[k]
-                        for (n in 0 until s.idx.size / 3) { for (c in 0..2) for (w in 0..2) q[c * 3 + w] = pv[s.idx[n * 3 + c] * 3 + w]; r.tri(q, if (s.kind == 7) tint else colour(s.kind), null) } }
+                        for (n in 0 until s.idx.size / 3) { for (c in 0..2) for (w in 0..2) q[c * 3 + w] = pv[s.idx[n * 3 + c] * 3 + w]; var rx = 0f; var ry = 0f; var rz = 0f; for (c in 0..2) { val o = s.idx[n * 3 + c] * 32; rx += s.verts.getFloat(o) / 3; ry += s.verts.getFloat(o + 4) / 3; rz += s.verts.getFloat(o + 8) / 3 }; r.tri(q, if (k < 2 && (s.kind == 7 || s.kind == 8 || s.kind == 2)) crew(s.kind, rx, ry, rz, ps[k].rig) ?: colour(s.kind) else if (s.kind == 7) tint else colour(s.kind), null) } }
                     val err = floatArrayOf(0f, 0f); p.act.left?.let { g -> err[0] = sqrt((0..2).sumOf { ((g.p[it] - b.hands[0][it]) * (g.p[it] - b.hands[0][it])).toDouble() }).toFloat() }; p.act.right?.let { g -> err[1] = sqrt((0..2).sumOf { ((g.p[it] - b.hands[1][it]) * (g.p[it] - b.hands[1][it])).toDouble() }).toFloat() }
                     if (err[0] > 0.02f || err[1] > 0.02f) println("t %.2f person $k hands off by %.0f / %.0f mm".format(t, err[0] * 1000, err[1] * 1000))
                 }
@@ -55,3 +55,11 @@ object AmbulanceDump {
         javax.imageio.ImageIO.write(img, "png", File(args[1]))
     }
 }
+
+fun crew(kind: Int, x: Float, y: Float, z: Float, g: com.blazebaal.venice.core.BodyRig): Int? {
+    val sx = kotlin.math.abs(g.rest[g.upper[0] * 3]); val H = g.rest[g.upper[0] * 3 + 2] / 0.815f; val sz = H * 0.815f; val k = H / 1.8f; val hip = g.rest[g.thigh[0] * 3 + 2]; val knee = hip * 0.54f; val ax = kotlin.math.abs(x)
+    val O = 0xF26A1E; val Y = 0xD8E822; val S = 0xC8CCD0; val N = 0x1A2238; val W = 0xF4F4F4
+    if (kind == 8 || kind == 2 && z < hip) { if (z < 0.13f) return null; val d = (knee - z) / k; val b = minOf(kotlin.math.abs(d - 0.07f), kotlin.math.abs(d - 0.17f)); return if (b < 0.024f) S else if (b < 0.034f) Y else O }
+    if (kind == 2 || ax > sx + 0.02f) { val a = kotlin.math.hypot(ax - sx, z - sz) / k; if (z > sz + 0.03f || a > 0.50f) return null; val b = minOf(kotlin.math.abs(a - 0.24f), kotlin.math.abs(a - 0.38f)); return if (b < 0.022f) S else if (a < 0.17f) Y else if (a < 0.178f) N else O }
+    val dz = (sz - z) / k; val b = minOf(kotlin.math.abs(dz - 0.25f), kotlin.math.abs(dz - 0.36f)); var c = if (b < 0.025f) S else if (dz < 0.075f) Y else if (dz < 0.083f) N else O
+    val qx = kotlin.math.abs(if (y < 0f) x / k - 0.085f else x / k); val qy = kotlin.math.abs(dz - (if (y < 0f) 0.145f else 0.155f)); val r = if (y < 0f) 0.034f else 0.072f; if (maxOf(qx, qy) < r && minOf(qx, qy) < r * 0.36f) c = W; return c }
