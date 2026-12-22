@@ -1,0 +1,23 @@
+01:01.495  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_front.jpg'
+01:08.436  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_corner.jpg'
+01:14.949  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_lagoon.jpg'
+01:27.756  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_door.jpg'
+01:35.441  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_air.jpg'
+01:43.524  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_road.jpg'
+01:47.498  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_far.jpg'
+01:57.646  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_night.jpg'
+02:04.923  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_dock_a.jpg'
+02:11.155  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_dock_b.jpg'
+02:14.705  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_dock_far.jpg'
+02:22.948  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_hq_dock_night.jpg'
+02:29.804  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_sl_dock_a.jpg'
+02:37.154  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_sl_dock_b.jpg'
+02:40.965  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_sl_dock_far.jpg'
+02:48.992  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_sl_dock_night.jpg'
+Info: Baking map saved to internal image, save it externally or pack it
+police_hq.mesh 21286 triangles 231 KB
+police_hq_lod.mesh 7152 triangles 86 KB
+police_hq_dock.mesh 8595 triangles 93 KB
+police_hq_dock_lod.mesh 2984 triangles 34 KB
+police_sl_dock.mesh 5451 triangles 59 KB
+police_sl_dock_lod.mesh 2427 triangles 26 KB
