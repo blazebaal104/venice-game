@@ -809,21 +809,44 @@ private fun Suite.define() {
         }
         out.joinToString(", ")
     }
-    test("mooring: parallel and slow moors clean, skew or fast is refused or bumps, easy mode forgives") {
+    test("mooring: parallel and slow moors clean, skew or fast is refused or bumps, easy mode never lets a boat moor crosswise") {
         val M = com.blazebaal.venice.core.Mooring
         M.easy = false
         // quay along x, water to +y: normal (0, 1)
         check(M.judge(0f, 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "parallel slow" }
         check(M.judge(kotlin.math.PI.toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "parallel the other way" }
-        check(M.judge(Math.toRadians(40.0).toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "40 deg bumps" }
+        check(M.judge(Math.toRadians(22.0).toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "22 deg bumps" }
+        check(M.judge(Math.toRadians(40.0).toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE) { "40 deg is not alongside" }
         check(M.judge(Math.toRadians(80.0).toFloat(), 1f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE) { "straight at the quay" }
         check(M.judge(0f, 5.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.TOO_FAST) { "too fast" }
         check(M.judge(0f, 3.8f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "a bit fast bumps" }
         check(M.hint(com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE).isNotEmpty() && M.hint(com.blazebaal.venice.core.Mooring.Verdict.TOO_FAST).isNotEmpty()) { "hints" }
         M.easy = true
-        check(M.judge(Math.toRadians(85.0).toFloat(), 5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "easy forgives the angle" }
+        check(M.judge(Math.toRadians(22.0).toFloat(), 5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "easy forgives the speed" }
+        check(M.judge(Math.toRadians(85.0).toFloat(), 1f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE) { "easy moored crosswise" }
         M.easy = false
         "verdicts ok"
+    }
+    test("mooring: at every stop and quay the taxi, like the cargo barge, moors alongside and never crosswise or from afar") {
+        val M = com.blazebaal.venice.core.Mooring
+        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) }
+        val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), emptyList())
+        try { for (easy in listOf(false, true)) { M.easy = easy
+            for (p0 in pts) { val p = if (p0.kind == 0) CallPoint.fit(p0, world) else p0; val al = kotlin.math.atan2(p.nx, -p.ny)
+                fun miss(out: Float, along: Float, deg: Float, v: Float) = M.missing(p.x, p.y, p.nx, p.ny, p.x + p.nx * out - p.ny * along, p.y + p.ny * out + p.nx * along, al + Math.toRadians(deg.toDouble()).toFloat(), v, "far")
+                for (d in listOf(0f, 180f, 12f, -12f)) check(miss(3.6f, 0f, d, 1f).isEmpty()) { "${p.name}: refused at $d degrees" }
+                for (d in listOf(90f, -90f, 60f, 45f, 135f)) check(miss(3.6f, 0f, d, 0f).contains("parallelo")) { "${p.name}: moored at $d degrees" }
+                check(miss(14f, 0f, 0f, 1f) == "far" && miss(3.6f, 10f, 0f, 1f) == "far") { "${p.name}: moored from afar" } } }
+            M.easy = true
+            val p = pts.first { it.kind == 1 }; val sh = TaxiShift(world, pts, places, 5L); sh.start(p.cx, p.cy, 12, p)
+            val t = sh.moorTarget!!; val al = kotlin.math.atan2(t.nx, -t.ny)
+            sh.update(0.05f, t.cx, t.cy, al + 1.5708f, 0f, 0f, 0f, 12, 1f)
+            check(!sh.canMoor && !sh.moor(t.cx, t.cy, al + 1.5708f)) { "the taxi moored crosswise" }
+            sh.update(0.05f, t.cx, t.cy, al, 0f, 0f, 0f, 12, 1f)
+            check(sh.canMoor && !sh.moor(t.cx, t.cy, al + 1.5708f)) { "it turned after the button showed and moored all the same" }
+        } finally { M.easy = false }
+        "${pts.size} berths"
     }
     test("mooring: the glide starts where the boat is, ends at the berth, never jumps, turns only what is left") {
         val M = com.blazebaal.venice.core.Mooring

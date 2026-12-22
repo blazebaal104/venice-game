@@ -8,8 +8,7 @@ import kotlin.math.*
 
 class Beacon {
     companion object {
-        /** the ring as drawn: a little inside the area where ORMEGGIA is on offer (core/TaxiShift.REACH, 13 m) and a
-         *  clear 2 m short of the quay or pontoon (the beacon stands core/CallPoint.OUT = 10 m out from the edge) */
+        /** the ring as drawn, inside the area where ORMEGGIA is on offer (core/Mooring.NEAR_OUT, NEAR_ALONG) */
         const val RADIUS = 5.5f
         const val HEIGHT = 260f
         private const val VS = """#version 300 es
