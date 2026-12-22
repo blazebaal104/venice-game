@@ -21,11 +21,15 @@ class TutorialHud(private val ink: Ink, private val ctx: Context) {
         return RectF(cx - cw / 2, y, cx + cw / 2, y + 68 * s) }
     private fun skipRect(): RectF { val r = cardRect(); return RectF(r.right - 74 * s, r.bottom - 30 * s, r.right - 10 * s, r.bottom - 8 * s) }
 
-    private fun save() { ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putString("tutorial", Tutorial.save()).apply() }
+    private fun save() { ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putString("tutorialSteps", Tutorial.save()).apply() }
 
     fun draw(c: Canvas, width: Float, scale: Float, marg: Float, below: Float = 0f) {
         under = below; bottom = 0f
-        if (!loaded) { loaded = true; Tutorial.load(ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).getString("tutorial", null)) }
+        if (!loaded) { loaded = true
+            // the steps once shared the setting's own key ("tutorial", on or off): whichever was written last crashed the
+            // other at the next start. Theirs is "tutorialSteps" now; what was saved under the old one is taken over
+            val p = ctx.getSharedPreferences("venice", Context.MODE_PRIVATE); val all = p.all
+            Tutorial.load(all["tutorialSteps"] as? String ?: all["tutorial"] as? String) }
         w = width; s = scale; margin = marg
         val now = System.currentTimeMillis()
         // what the tutorial sees

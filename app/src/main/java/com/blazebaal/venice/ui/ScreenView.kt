@@ -1045,7 +1045,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.tutorial = gui.toggle(row(x, y, w, "Tutorial e suggerimenti", "I primi passi e un consiglio la prima volta che serve"), Settings.tutorial); y += ROW
         if (gui.button(RectF(x, y + 6 * dp, x + 220 * dp, y + 42 * dp), "Rivedi il tutorial", 0)) {
             com.blazebaal.venice.core.Tutorial.restart(); Settings.tutorial = true
-            context.getSharedPreferences("venice", android.content.Context.MODE_PRIVATE).edit().putString("tutorial", "").apply(); Settings.save(context)
+            context.getSharedPreferences("venice", android.content.Context.MODE_PRIVATE).edit().putString("tutorialSteps", "").apply(); Settings.save(context)
             Events.post("TUTORIAL DA CAPO", Events.GOOD, cooldownMs = 0)
         }
         y += ROW

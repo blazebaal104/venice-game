@@ -438,7 +438,7 @@ object Settings {
         vibration = p.getBoolean("vibration", true); speedUnit = p.getInt("speedUnit", 0); hudScale = p.getFloat("hudScale", 1f)
         minimapNorthUp = p.getBoolean("northUp", false); mapSatellite = p.getBoolean("mapSatellite", true)
         volMaster = p.getFloat("volMaster", 0.8f); volEngine = p.getFloat("volEngine", 0.8f); volAmbience = p.getFloat("volAmbience", 0.6f)
-        liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); easyMoor = p.getBoolean("easyMoor", false); tutorial = p.getBoolean("tutorial", true); colorGrade = p.getBoolean("colorGrade", true); com.blazebaal.venice.core.Insurance.level = p.getInt("insurance", 0); com.blazebaal.venice.core.Mooring.easy = easyMoor; language = p.getInt("language", 0)
+        liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); easyMoor = p.getBoolean("easyMoor", false); tutorial = p.all["tutorial"] as? Boolean ?: true; colorGrade = p.getBoolean("colorGrade", true); com.blazebaal.venice.core.Insurance.level = p.getInt("insurance", 0); com.blazebaal.venice.core.Mooring.easy = easyMoor; language = p.getInt("language", 0)
         liveVaporetti = p.getBoolean("liveVaporetti", true); reports = p.getInt("reports", 0); navLights = p.getBoolean("navLights", true)
         spawnCustom = p.getBoolean("spawnCustom", false); spawnX = p.getFloat("spawnX", -330f); spawnY = p.getFloat("spawnY", 380f); spawnH = p.getFloat("spawnH", 0.72f); spawnName = p.getString("spawnName", null) ?: ""
         online = false                              // you go online from the menu each time (GIOCA ONLINE)
