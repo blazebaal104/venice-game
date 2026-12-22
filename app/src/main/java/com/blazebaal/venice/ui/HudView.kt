@@ -23,6 +23,7 @@ class HudView(ctx: Context) : View(ctx) {
     private val errandHud = ErrandHud(ink)
     private val jobBanner = JobBannerView(ink)
     private val traghettoHud = TraghettoHud(ink)
+    private val tutorialHud = TutorialHud(ink, ctx)
     private val base = ink.baseDp
     private val s get() = base * Settings.hudScale
     private lateinit var c: Canvas
@@ -304,6 +305,7 @@ class HudView(ctx: Context) : View(ctx) {
                 val id = e.getPointerId(idx); val x = e.getX(idx); val y = e.getY(idx)
                 val lr = leverRect()
                 when {
+                    Settings.tutorial && tutorialHud.down(x, y) -> { haptic() }
                     Settings.damage && GameState.repairTowFee >= 0 && towRect().contains(x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     fishHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     errandHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
@@ -468,6 +470,8 @@ class HudView(ctx: Context) : View(ctx) {
         if (!GameState.serviceBoat) drawFuel() else fuelR.setEmpty()
         if (!GameState.noMotor) drawRightColumn()
         jobBanner.draw(c, lay, com.blazebaal.venice.jobs.Banners.now(), wayTurn(), dist(GameState.waypointDistance()))
+        if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin, jobBanner.bottom)
+        com.blazebaal.venice.jobs.Profile.tick(context)
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint() && !GameState.wpJob) drawWaypointArrow()
         drawEvents()
@@ -906,7 +910,8 @@ class HudView(ctx: Context) : View(ctx) {
         // (under the top-right row too: a long line used to run into the fuel and money pills); from the helm, a small
         // chip up in the top row, never floating over the windscreen like a name painted on the bow
         val helm = Controls.cameraMode == 2
-        val y = if (jobBanner.bottom > 0f) max(jobBanner.bottom + 30 * s, margin + 104 * s) + (if (GameState.hasWaypoint() && !GameState.wpJob) 60 * s else 0f)
+        val y = if (Settings.tutorial && tutorialHud.bottom > 0f) tutorialHud.bottom + 26 * s
+                else if (jobBanner.bottom > 0f) max(jobBanner.bottom + 30 * s, margin + 104 * s) + (if (GameState.hasWaypoint() && !GameState.wpJob) 60 * s else 0f)
                 else if (helm && !GameState.hasWaypoint()) margin + 27 * s else margin + 104 * s
         // the one being replaced: lifts up a little, grows and fades out quickly
         if (out != null) {

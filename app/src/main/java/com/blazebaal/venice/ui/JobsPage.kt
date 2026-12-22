@@ -54,7 +54,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
     fun askFor(id: String) { ask = cards.firstOrNull { it.id == id } }
 
     /** what the page asks its screen to do */
-    var onClose: () -> Unit = {}; var onUpgrades: (JobBook.Def?, Int) -> Unit = { _, _ -> }; var onDiary: () -> Unit = {}
+    var onClose: () -> Unit = {}; var onUpgrades: (JobBook.Def?, Int) -> Unit = { _, _ -> }; var onDiary: () -> Unit = {}; var onProfile: () -> Unit = {}
 
     // ---------------------------------------------------------------- words
     /** [t] in the box [w] wide and [h] high from the top [y]: on as many lines as fit, smaller if it must; returns the height used */
@@ -82,6 +82,14 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         if (vis) { hole.reset(); hole.addRoundRect(win, 16 * dp, 16 * dp, Path.Direction.CW); val q = Path(); q.addRect(area, Path.Direction.CW); hole.op(q, Path.Op.INTERSECT); c.clipOutPath(hole); live.set(win) } else live.setEmpty()
         ink.backdrop(W, H, 245)
         if (gui.topBar("Lavori", W, m) && taps) { c.restoreToCount(sv0); onClose(); return }
+        // the profile (jobs/Profile): every job's numbers, the records, the achievements
+        run {
+            val A = com.blazebaal.venice.core.Achievements; val t = "Profilo  ${A.unlocked.size}/${A.GOALS.size}"
+            val x = m + 4 * dp + ink.width("Lavori", 26f, Theme.black) + 20 * dp; val pr = RectF(x, m + 2 * dp, x + ink.width(t, 12f, Theme.black) + 50 * dp, m + 34 * dp)
+            ink.panel(pr, pr.height() / 2, Color.argb(160, 255, 214, 90)); ink.icon("trophy", pr.left + 18 * dp, pr.centerY(), Theme.YELLOW, 0.65f)
+            ink.label(t, pr.left + 34 * dp, pr.centerY() + 4.3f * dp, 12f, Theme.TEXT, face = Theme.black)
+            if (tap(pr)) { c.restoreToCount(sv0); onProfile(); return }
+        }
         val sv = c.save(); c.clipRect(0f, area.top, W, area.bottom)
         for ((i, card) in cards.withIndex()) {
             val e = ((k * 1.7f - i * 0.18f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
