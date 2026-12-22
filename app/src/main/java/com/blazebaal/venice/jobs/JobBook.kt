@@ -1,0 +1,113 @@
+// Every job besides the taxi (which keeps its own ladders and save in Jobs): its card, its three ladders of upgrades
+// (the same Item / Track as the taxi's, the same page), its stats - and the one wallet, Jobs.cents, for all of them.
+// A new job is one Def here plus its own logic in core/. The fisherman is the first.
+package com.blazebaal.venice.jobs
+
+import android.content.Context
+import com.blazebaal.venice.core.Fishing
+
+object JobBook {
+    class Def(val id: String, val title: String, val blurb: String, val color: Int, val dark: Int, val tracks: List<Jobs.Track>, val icons: List<String>)
+
+    val FISHER = Def("pesca", "Pescatore", "Pesca nelle zone vere della laguna e vendi al mercato di Rialto.",
+        android.graphics.Color.rgb(46, 170, 190), android.graphics.Color.rgb(8, 52, 66), listOf(
+        Jobs.Track("motore", "Motore", "Più veloce tra le zone di pesca e il mercato.", listOf(
+            Jobs.Item("Fuoribordo 15 cv", "Due tempi, avviamento a strappo", "Il motore del sandolo da pesca: lento ma ci arrivi.", 0f, 0, "fish_engine_0"),
+            Jobs.Item("Fuoribordo 25 cv", "Quattro tempi", "Più spinta con la barca carica di pescato.", 1f, 700, "fish_engine_1"),
+            Jobs.Item("Fuoribordo 40 cv", "Iniezione elettronica", "Arrivi in zona prima degli altri.", 2f, 1800, "fish_engine_2"),
+            Jobs.Item("Entrobordo 60 cv", "Diesel marino", "Il motore dei pescatori di Burano.", 3f, 3600, "fish_engine_3"),
+            Jobs.Item("Entrobordo 90 cv", "Diesel turbo", "Dalla laguna nord a Rialto in un lampo.", 4f, 6500, "fish_engine_4"),
+            Jobs.Item("Entrobordo 120 cv", "Diesel common rail", "Il più veloce della flotta da pesca.", 5f, 11000, "fish_engine_5"))),
+        Jobs.Track("attrezzatura", "Attrezzatura", "Canna, mulinello e lenza: lanci più lunghi, abboccate più facili.", listOf(
+            Jobs.Item("Canna in vetroresina", "Mulinello di base · nylon 0,25", "Quello che serve per cominciare.", 0f, 0, "fish_gear_0"),
+            Jobs.Item("Canna in carbonio", "Mulinello a frizione · nylon 0,28", "Più sensibile: senti l'abboccata prima.", 1f, 500, "fish_gear_1"),
+            Jobs.Item("Mulinello a 5 cuscinetti", "Frizione regolabile · trecciato", "Recuperi più svelto, la lenza regge di più.", 2f, 1300, "fish_gear_2"),
+            Jobs.Item("Canna da bolognese 6 m", "Galleggiante piombato", "Lanci lontano, dove stanno i pesci grossi.", 3f, 2600, "fish_gear_3"),
+            Jobs.Item("Mulinello da spinning", "Trecciato 8 capi · fluorocarbon", "Per i branzini da record.", 4f, 4800, "fish_gear_4"),
+            Jobs.Item("Attrezzatura da gara", "Canna e mulinello su misura", "Niente ti sfugge.", 5f, 8500, "fish_gear_5"))),
+        Jobs.Track("stiva", "Stiva", "Più spazio per il pescato e più ghiaccio per tenerlo fresco.", listOf(
+            Jobs.Item("Cassetta di polistirolo", "Ghiaccio in scaglie", "Poco spazio, il ghiaccio dura poco.", 0f, 0, "fish_hold_0"),
+            Jobs.Item("Ghiacciaia da 50 litri", "Isolata", "Più spazio, il pesce resta fresco più a lungo.", 1f, 450, "fish_hold_1"),
+            Jobs.Item("Due ghiacciaie", "Con vasca del vivo", "Spazio doppio.", 2f, 1200, "fish_hold_2"),
+            Jobs.Item("Stiva coibentata", "Pannelli e scarico", "Una vera stiva da pescatore.", 3f, 2500, "fish_hold_3"),
+            Jobs.Item("Stiva refrigerata", "Compressore a 12 V", "Il pescato tiene per ore.", 4f, 4500, "fish_hold_4"),
+            Jobs.Item("Cella frigo di bordo", "Come i pescherecci", "Carichi una giornata intera di pesca.", 5f, 8000, "fish_hold_5"))),
+    ), listOf("bolt", "fish", "box"))
+
+    private fun ladder(name: String, blurb: String, items: List<Triple<String, String, Int>>, img: String) =
+        Jobs.Track(name.lowercase(), name, blurb, items.mapIndexed { i, (n, d, price) -> Jobs.Item(n, d.substringBefore(" · "), d.substringAfter(" · ", d), i.toFloat(), price, "${img}_$i") })
+
+    val CARGO = Def("merci", "Trasporto merci", "Carica ai depositi veri e consegna lungo le fondamente. In orario e senza urti paga di più.",
+        android.graphics.Color.rgb(214, 132, 52), android.graphics.Color.rgb(70, 34, 8), listOf(
+        ladder("Motore", "Più veloce anche a pieno carico.", listOf(
+            Triple("Diesel 80 cv", "Di serie · lento a pieno carico", 0), Triple("Diesel 110 cv", "Più coppia · regge il carico", 800), Triple("Diesel 150 cv", "Turbo · ripresa sotto carico", 2000),
+            Triple("Diesel 190 cv", "Common rail · costante", 3800), Triple("Diesel 230 cv", "Il motore dei mototopi nuovi", 6800), Triple("Diesel 280 cv", "Il più potente da lavoro", 11500)), "cargo_engine"),
+        ladder("Carico", "Bancali, cinghie e gru: la merce arriva intatta.", listOf(
+            Triple("Cassette a mano", "Di serie · tutto si muove", 0), Triple("Cinghie di fissaggio", "La merce sta ferma · -12% danni", 500), Triple("Bancali e reti", "-24% danni alla merce", 1400),
+            Triple("Gru idraulica", "Carichi e scarichi senza graffi · -36%", 2800), Triple("Cassone coperto", "Pioggia e urti non la toccano · -48%", 5000), Triple("Pianale ammortizzato", "Come su un camion moderno · -60%", 9000)), "cargo_load"),
+        ladder("Scafo", "Parabordi e scafo rinforzato contro le rive.", listOf(
+            Triple("Mototopo di serie", "Legno · ogni urto si sente", 0), Triple("Parabordi in gomma", "Tre per lato", 450), Triple("Bottazzo rinforzato", "Il bordo regge le rive", 1300),
+            Triple("Carena in acciaio", "Robusta", 2700), Triple("Scafo in alluminio", "Leggero e duro", 4800), Triple("Scafo da cantiere", "Il più robusto della laguna", 8500)), "cargo_hull")),
+        listOf("bolt", "box", "shield"))
+
+    val AMBULANCE = Def("ambulanza", "Idroambulanza", "Soccorri i pazienti e portali al pronto soccorso dell'Ospedale Civile. Ogni urto fa male.",
+        android.graphics.Color.rgb(222, 64, 70), android.graphics.Color.rgb(70, 10, 16), listOf(
+        ladder("Motore", "Arrivi prima: ogni minuto conta.", listOf(
+            Triple("Entrobordo 250 cv", "Di serie", 0), Triple("Entrobordo 300 cv", "Più spinta", 900), Triple("Entrobordo 350 cv", "Plana subito", 2200),
+            Triple("Due motori da 220 cv", "Doppia elica", 4200), Triple("Due motori da 270 cv", "Il più veloce del Suem", 7500), Triple("Due motori da 320 cv", "Da competizione", 12500)), "amb_engine"),
+        ladder("Medico", "Attrezzatura di bordo: il paziente regge più a lungo.", listOf(
+            Triple("Barella e ossigeno", "Di serie", 0), Triple("Defibrillatore", "-12% calo della salute", 700), Triple("Monitor multiparametrico", "-24%", 1800),
+            Triple("Ventilatore", "-36%", 3500), Triple("Infermiere a bordo", "-48%", 6000), Triple("Medico a bordo", "-60%: come un pronto soccorso", 10000)), "amb_med"),
+        ladder("Sospensioni", "Lettiga ammortizzata e scafo: gli urti fanno meno male.", listOf(
+            Triple("Lettiga fissa", "Di serie", 0), Triple("Lettiga sospesa", "-10% danni da urto", 600), Triple("Parabordi pneumatici", "-20%", 1500),
+            Triple("Carena a V profonda", "-30%: taglia l'onda", 3000), Triple("Sedili ammortizzati", "-40%", 5200), Triple("Scafo da soccorso", "-50%", 9000)), "amb_susp")),
+        listOf("bolt", "plus", "shield"))
+
+    val POLICE = Def("polizia", "Polizia locale", "Insegui le barche che non si fermano al controllo e fermale affiancandole.",
+        android.graphics.Color.rgb(52, 96, 200), android.graphics.Color.rgb(8, 20, 60), listOf(
+        ladder("Motore", "Più veloce dei fuggitivi.", listOf(
+            Triple("Entrobordo 250 cv", "Di serie", 0), Triple("Entrobordo 300 cv", "Più spinta", 1000), Triple("Entrobordo 360 cv", "Plana subito", 2400),
+            Triple("Due motori da 230 cv", "Doppia elica", 4500), Triple("Due motori da 280 cv", "Velocissima", 8000), Triple("Due motori da 330 cv", "Nessuno ti scappa", 13000)), "pol_engine"),
+        ladder("Equipaggiamento", "Radio, radar e altoparlante: fermi prima, li vedi da più lontano.", listOf(
+            Triple("Radio di bordo", "Di serie", 0), Triple("Altoparlante", "Fermo più rapido", 600), Triple("Faro di ricerca", "Li vedi più lontano", 1500),
+            Triple("Radar", "Raggio di inseguimento più lungo", 3000), Triple("Telecamera termica", "Fermo ancora più rapido", 5500), Triple("Drone di supporto", "Non li perdi più", 9500)), "pol_gear"),
+        ladder("Scafo", "Parabordi e scafo rinforzato per gli abbordaggi.", listOf(
+            Triple("Scafo di serie", "Vetroresina", 0), Triple("Parabordi rinforzati", "Abbordaggi sicuri", 500), Triple("Bottazzo in gomma", "Urti attutiti", 1400),
+            Triple("Carena rinforzata", "Robusta", 2800), Triple("Scafo in kevlar", "Leggero e duro", 5000), Triple("Scafo da intervento", "Il più robusto", 9000)), "pol_hull")),
+        listOf("bolt", "target", "shield"))
+
+    val ALL = listOf(FISHER, CARGO, AMBULANCE, POLICE)
+
+    private val level = HashMap<String, IntArray>()
+    private var ctx: Context? = null
+    /** the fisherman's session (records, log, hold persist across shifts) */
+    val fishing = Fishing()
+    @Volatile var active: String? = null
+
+    fun load(c: Context) {
+        ctx = c.applicationContext
+        val p = c.getSharedPreferences("venice", Context.MODE_PRIVATE)
+        for (d in ALL) level[d.id] = IntArray(d.tracks.size) { i -> p.getInt("job_${d.id}_${d.tracks[i].id}", 0).coerceIn(0, d.tracks[i].items.size - 1) }
+        applyFishing()
+    }
+    fun loadFishing(c: Context) { c.getSharedPreferences("venice", Context.MODE_PRIVATE).getString("job_pesca_data", null)?.let { fishing.loadText(it) } }
+    fun save() {
+        val c = ctx ?: return
+        val e = c.getSharedPreferences("venice", Context.MODE_PRIVATE).edit()
+        for (d in ALL) for ((i, t) in d.tracks.withIndex()) e.putInt("job_${d.id}_${t.id}", lv(d, i))
+        e.putString("job_pesca_data", fishing.saveText())
+        e.apply()
+    }
+    fun lv(d: Def, track: Int) = (level[d.id] ?: IntArray(d.tracks.size).also { level[d.id] = it })[track]
+    fun item(d: Def, track: Int) = d.tracks[track].items[lv(d, track)]
+    fun next(d: Def, track: Int) = d.tracks[track].items.getOrNull(lv(d, track) + 1)
+    fun canBuy(d: Def, track: Int): Boolean { val n = next(d, track) ?: return false; return Jobs.cents >= n.price * 100L }
+    fun buy(d: Def, track: Int): Boolean {
+        val n = next(d, track) ?: return false
+        if (!Jobs.spend(n.price * 100L)) return false
+        (level[d.id] ?: return false)[track]++
+        applyFishing(); save(); return true
+    }
+    fun total(d: Def) = d.tracks.indices.sumOf { lv(d, it) }
+    private fun applyFishing() { fishing.engineLv = lv(FISHER, 0); fishing.gearLv = lv(FISHER, 1); fishing.holdLv = lv(FISHER, 2) }
+}

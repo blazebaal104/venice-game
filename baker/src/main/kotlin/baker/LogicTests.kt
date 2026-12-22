@@ -859,6 +859,143 @@ private fun Suite.define() {
         check(G.DECK < G.QUAY && G.GANGWAY > G.DECK) { "levels" }
         "ok"
     }
+    test("fishing: zones and markets are real places on the water, every species is reachable, names complete") {
+        val FD = com.blazebaal.venice.core.FishData
+        FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
+        check(FD.species.size >= 12 && FD.zones.size >= 6 && FD.markets.any { it.id == "rialto" && it.real }) { "data" }
+        for (z in FD.zones) {
+            var water = 0; for (a in 0 until 16) { val r = 40f; if (world.solid(z.x + kotlin.math.cos(a * 0.39f) * r, z.y + kotlin.math.sin(a * 0.39f) * r) < 0.5f) water++ }
+            check(world.solid(z.x, z.y) < 0.5f && water >= 10) { "${z.name} is not open water (${z.x}, ${z.y})" }
+            for ((id, _) in z.weights) check(FD.species.any { it.id == id }) { "${z.id}: unknown species $id" }
+        }
+        for (sp in FD.species) {
+            check(FD.zones.any { z -> z.weights.any { it.first == sp.id } }) { "${sp.id} lives nowhere" }
+            check(sp.it.isNotEmpty() && sp.sci.contains(" ") && sp.ven.isNotEmpty()) { "${sp.id} names" }
+            val g0 = sp.grams(sp.minCm); val g1 = sp.grams(sp.maxCm)
+            check(g0 > 0.5f && g1 > g0 && g1 < 12000f) { "${sp.id} weights $g0..$g1 g" }
+        }
+        // the Rialto market: its dock is on the water by the Pescheria (Grand Canal), open Tuesday to Saturday 7-14
+        val ri = FD.markets.first { it.id == "rialto" }
+        var wet = false; for (a in 0 until 12) if (world.solid(ri.x + kotlin.math.cos(a * 0.52f) * 12f, ri.y + kotlin.math.sin(a * 0.52f) * 12f) < 0.5f) wet = true
+        check(wet) { "Rialto's dock is not by the water" }
+        check(ri.isOpen(2, 7) && ri.isOpen(6, 13) && !ri.isOpen(1, 9) && !ri.isOpen(7, 9) && !ri.isOpen(3, 14)) { "Rialto hours" }
+        "${FD.species.size} species, ${FD.zones.size} zones"
+    }
+    test("fishing: cast, bite, strike, reel with care lands the fish; greed snaps the line; the hold sells at Rialto") {
+        val FD = com.blazebaal.venice.core.FishData
+        if (!FD.loaded) FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
+        val z = FD.zones.first { it.id == "orfano" }
+        var landed = 0; var snapped = 0
+        for (run in 0 until 40) {
+            val f = com.blazebaal.venice.core.Fishing(run.toLong() * 31L + 7L)
+            val careful = run % 2 == 0
+            val ev = ArrayList<com.blazebaal.venice.core.Fishing.Ev>()
+            f.update(0.05f, z.x, z.y, 0f, 0f, 7, 5); check(f.phase == com.blazebaal.venice.core.Fishing.Phase.READY) { "not ready in the zone" }
+            f.press(ev); repeat(10) { f.update(0.05f, z.x, z.y, 0f, 0f, 7, 5) }; f.press(ev)
+            check(f.phase == com.blazebaal.venice.core.Fishing.Phase.WAIT && f.dist > 3f) { "no cast" }
+            var steps = 0
+            while (f.phase == com.blazebaal.venice.core.Fishing.Phase.WAIT && steps < 2000) { f.update(0.05f, z.x, z.y, 0f, 0f, 7, 5); steps++ }
+            check(f.phase == com.blazebaal.venice.core.Fishing.Phase.BITE) { "no bite in ${steps * 0.05f}s" }
+            f.press(ev); check(f.phase == com.blazebaal.venice.core.Fishing.Phase.REEL) { "no strike" }
+            steps = 0
+            while (f.phase == com.blazebaal.venice.core.Fishing.Phase.REEL && steps < 4000) {
+                // careful: wind in, let go when the line is tight or the fish runs; greedy: always winding
+                f.reeling = if (careful) f.tension < f.lineMax * 0.7f && f.surge < 0.5f else true
+                for (e in f.update(0.05f, z.x, z.y, 0f, 0f, 7, 5)) if (e is com.blazebaal.venice.core.Fishing.Ev.Lost && e.why.contains("spezzata")) snapped++
+                steps++
+            }
+            if (f.phase == com.blazebaal.venice.core.Fishing.Phase.CATCH) {
+                landed++
+                val c = f.current!!
+                check(c.cm >= c.sp.minCm - 0.1f && c.cm <= c.sp.maxCm + 0.1f && c.kg > 0f) { "size ${c.cm} ${c.kg}" }
+                check(f.keep(ev) && f.hold.size == 1) { "keep" }
+                val ri = FD.markets.first { it.id == "rialto" }
+                val closed = f.sell(ri, 1, 9, System.currentTimeMillis(), ev)
+                check(closed == 0f && f.hold.size == 1) { "sold on a Monday" }
+                val eur = f.sell(ri, 3, 9, System.currentTimeMillis(), ev)
+                check(eur > 0f && f.hold.isEmpty()) { "not sold on a Wednesday morning" }
+                // the save keeps the records
+                val g = com.blazebaal.venice.core.Fishing(1); g.loadText(f.saveText()); check(g.best[c.sp.id] == f.best[c.sp.id] && g.landed == f.landed) { "save" }
+            }
+        }
+        check(landed >= 12) { "careful fishing landed only $landed of 20" }
+        check(snapped >= 4) { "greed never snapped the line ($snapped)" }
+        // driving off loses the fish
+        val f = com.blazebaal.venice.core.Fishing(5); val ev = ArrayList<com.blazebaal.venice.core.Fishing.Ev>()
+        f.update(0.05f, z.x, z.y, 0f, 0f, 7, 5); f.press(ev); f.press(ev); f.update(0.05f, z.x + 5f, z.y, 0f, 6f, 7, 5)
+        check(f.phase != com.blazebaal.venice.core.Fishing.Phase.WAIT) { "kept fishing at 6 m/s" }
+        "landed $landed, snapped $snapped"
+    }
+    test("fish meshes: every species at three LODs, fewer triangles each step, finite, about a metre long") {
+        val FD = com.blazebaal.venice.core.FishData
+        if (!FD.loaded) FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
+        val out = ArrayList<String>()
+        for (sp in FD.species) {
+            val t = IntArray(3) { com.blazebaal.venice.core.FishMesh.tris(com.blazebaal.venice.core.FishMesh.build(sp, it)) }
+            check(t[0] > t[1] && t[1] > t[2] && t[2] >= 20) { "${sp.id} LODs ${t.toList()}" }
+            check(t[0] < 4000) { "${sp.id} LOD0 too heavy ${t[0]}" }
+            val m = com.blazebaal.venice.core.FishMesh.build(sp, 0)
+            var x0 = 9f; var x1 = -9f
+            for (i in 0 until m.size / 12) { for (k in 0 until 12) check(m[i * 12 + k].isFinite()) { "${sp.id} NaN" }; x0 = kotlin.math.min(x0, m[i * 12]); x1 = kotlin.math.max(x1, m[i * 12]) }
+            check(x1 - x0 in 0.7f..1.4f) { "${sp.id} length ${x1 - x0}" }
+            out.add("${sp.id} ${t.joinToString("/")}")
+        }
+        out.joinToString(", ")
+    }
+    test("errands: cargo and ambulance run pickup, moor, load, deliver, moor, unload and pay; knocks cost") {
+        val ED = com.blazebaal.venice.core.ErrandData
+        ED.parse(File(assets, "jobs/errands.txt").readText())
+        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) }
+        check(pts.any { it.name == "Ospedale" }) { "no hospital berth" }
+        val out = ArrayList<String>()
+        for (id in listOf("merci", "ambulanza")) {
+            val e = com.blazebaal.venice.core.Errand(world, ED.def(id), pts, 11L)
+            fun goMoor(p: CallPoint) {
+                val h = if (kotlin.math.hypot(p.nx, p.ny) > 0.5f) kotlin.math.atan2(p.nx, -p.ny) else 0f
+                e.update(0.05f, p.cx, p.cy, h, 0.5f, 0f)
+                check(e.canMoor) { "$id cannot moor at ${p.name}: ${e.hint}" }
+                check(e.moor(p.cx, p.cy, h)) { "$id moor refused" }
+            }
+            val a = e.a!!; val b = e.b!!
+            if (id == "ambulanza") check(b.name == "Ospedale") { "ambulance not going to the hospital: ${b.name}" }
+            goMoor(a)
+            var n = 0; while (e.phase != com.blazebaal.venice.core.Errand.Phase.TO_B && n < 2000) { val au = e.auto; e.update(0.05f, au?.x ?: a.cx, au?.y ?: a.cy, au?.h ?: 0f, 0f, 0f); n++ }
+            check(e.phase == com.blazebaal.venice.core.Errand.Phase.TO_B) { "$id stuck in ${e.phase}" }
+            val h0 = e.health
+            repeat(200) { e.update(0.05f, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2, 0f, 10f, 0f) }
+            if (id == "ambulanza") check(e.health < h0) { "health never fell" }
+            e.update(0.05f, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2, 0f, 10f, 6f)
+            if (id == "merci") check(e.intact < 1f) { "a knock didn't hurt the cargo" }
+            goMoor(b)
+            var paid = 0f; n = 0
+            while (e.phase != com.blazebaal.venice.core.Errand.Phase.RESULT && n < 2000) { val au = e.auto; for (ev in e.update(0.05f, au?.x ?: b.cx, au?.y ?: b.cy, au?.h ?: 0f, 0f, 0f)) if (ev is com.blazebaal.venice.core.Errand.Ev.Paid) paid = ev.eur; n++ }
+            check(paid > 20f) { "$id paid $paid" }
+            out.add("$id ${a.name}->${b.name} € ${paid.toInt()}")
+        }
+        out.joinToString("; ")
+    }
+    test("police chase: the suspect runs along real water; alongside it is arrested, left behind it escapes") {
+        val planner = RoutePlanner(world)
+        fun run(follow: Boolean): Pair<com.blazebaal.venice.core.Chase.Phase, Int> {
+            val c = com.blazebaal.venice.core.Chase(3L); c.solid = { x, y -> world.solid(x, y) }
+            c.begin(233f, -441f, 0f, 0.3f)      // the Bacino di San Marco
+            var px = 233f - 60f; var py = -441f; var landSteps = 0
+            for (i in 0 until 6000) {
+                var pv = 0f
+                if (follow) { val dx = c.x - px; val dy = c.y - py; val d = kotlin.math.hypot(dx, dy); if (d > 8f) { val v = kotlin.math.min(d * 2f, 25f); px += dx / d * v * 0.05f; py += dy / d * v * 0.05f }; pv = c.speed }
+                for (e in c.update(0.05f, px, py, pv, 0f)) if (e is com.blazebaal.venice.core.Chase.Ev.NeedRoute) c.route(planner.plan(e.x, e.y, e.tx, e.ty, coarse = 1.5f))
+                if (world.solid(c.x, c.y) > 0.6f) landSteps++
+                if (c.phase == com.blazebaal.venice.core.Chase.Phase.ARRESTED || c.phase == com.blazebaal.venice.core.Chase.Phase.ESCAPED) break
+            }
+            return c.phase to landSteps
+        }
+        val (a, la) = run(true); val (b, lb) = run(false)
+        check(a == com.blazebaal.venice.core.Chase.Phase.ARRESTED) { "following closely did not arrest: $a" }
+        check(b == com.blazebaal.venice.core.Chase.Phase.ESCAPED) { "standing still did not let it escape: $b" }
+        check(la + lb < 40) { "the suspect drove over land for ${la + lb} steps" }
+        "arrest ok, escape ok, land steps ${la + lb}"
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }

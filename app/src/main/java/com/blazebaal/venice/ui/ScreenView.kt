@@ -122,7 +122,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.MAP -> { pickingSpawn = false; open(mapReturn) }
             Screen.ONLINE -> open(onlineReturn)
             Screen.CHARACTER -> { charPage.cancel(); open(Screen.MENU) }
-            Screen.JOBS -> if (jobView == 1) { jobView = 0; pageT0 = System.nanoTime() } else open(Screen.NONE)
+            Screen.JOBS -> if (jobView != 0) { jobView = 0; upDef = null; pageT0 = System.nanoTime() } else open(Screen.NONE)
             Screen.DEALER -> dealerPage.back()
             Screen.WORKSHOP -> workshopPage.back()
             Screen.FUEL -> fuelPage.back()
@@ -478,7 +478,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     // yellow), each with its own vehicle live in 3D on the left - your taxi as it is, fit-out, colours, you at the
     // wheel - and its upgrades on the right. Tap the card: the upgrades page, a ladder per part with the pictures.
     private fun stars(v: Float) = if (Jobs.rides == 0) "—" else String.format("%.1f", v).replace('.', ',')
-    private var jobView = 0          // 0 the list of jobs, 1 the taxi's upgrades
+    private var jobView = 0          // 0 the list of jobs, 1 the upgrades (the taxi's, or upDef's), 3 the fish log
+    /** the job whose upgrades are open (null: the taxi) */
+    private var upDef: com.blazebaal.venice.jobs.JobBook.Def? = null
+    private var logScroll = 0f
     private var upTrack = 0
     private var upScroll = 0f
     private var bought = -1; private var boughtT = 0L
@@ -494,9 +497,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // the 3D window is set once a frame, never cleared in between (the GL thread read the empty rect now and then:
         // the flicker of the taxi)
         if (jobView == 1) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawUpgrades(); return }
+        if (jobView == 3) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawFishLog(); return }
         // the frame, with a hole where the 3D taxi shows through (drawn by the GL view under this one)
         val top = m + 50 * dp; val gap = 12 * dp
-        val cardH = (H - top - m - gap) / 2f            // two jobs to a screen
+        val cardH = (H - top - m - gap) / 2f            // the taxi on top, the other jobs in a row under it
         val card = RectF(m, top, W - m, top + cardH)
         val win = RectF(card.left + 10 * dp, card.top + 10 * dp, card.left + 10 * dp + min(card.width() * 0.36f, cardH * 2.2f), card.bottom - 10 * dp)
         holePath.reset(); holePath.addRoundRect(win, 16 * dp, 16 * dp, Path.Direction.CW)
@@ -515,18 +519,112 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.text.setShadowLayer(4 * dp, 0f, 1 * dp, Color.BLACK)
         ink.label("IL TUO TAXI", win.left + 12 * dp, win.bottom - 10 * dp, 8.5f, Color.argb(220, 255, 220, 120), spacing = 0.2f)
         ink.text.clearShadowLayer()
-        // ---- the jobs to come: two quiet cards
-        for (i in 1..1) {
-            val e2 = ((k * 1.6f - i * 0.18f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
-            val r = RectF(m, top + i * (cardH + gap) + (1f - e2) * 24 * dp, W - m, top + i * (cardH + gap) + cardH + (1f - e2) * 24 * dp)
-            ink.panel(r, 22 * dp, Color.argb(50, 255, 255, 255), Color.argb((150 * e2).toInt(), 16, 40, 70), Color.argb((150 * e2).toInt(), 10, 27, 50))
-            ink.stroke.color = Color.argb((60 * e2).toInt(), 255, 255, 255); ink.stroke.strokeWidth = 1.5f * dp
-            ink.stroke.pathEffect = DashPathEffect(floatArrayOf(8 * dp, 7 * dp), 0f)
-            c.drawRoundRect(RectF(r.left + 6 * dp, r.top + 6 * dp, r.right - 6 * dp, r.bottom - 6 * dp), 18 * dp, 18 * dp, ink.stroke); ink.stroke.pathEffect = null
-            padlock(r.left + 34 * dp + r.height() * 0.2f, r.centerY(), r.height() * 0.2f)
-            ink.label("Prossimamente", r.left + 56 * dp + r.height() * 0.4f, r.centerY() - 2 * dp, 17f, Color.argb((200 * e2).toInt(), 230, 240, 250), face = Theme.black)
-            ink.label("Un nuovo lavoro arriverà con un aggiornamento", r.left + 56 * dp + r.height() * 0.4f, r.centerY() + 16 * dp, 11f, Color.argb((140 * e2).toInt(), 214, 228, 244), face = Theme.condensed)
+        // ---- the other jobs: a row of cards under the taxi's
+        val jobs = com.blazebaal.venice.jobs.JobBook.ALL
+        val cw = (W - 2 * m - gap * (jobs.size - 1)) / jobs.size
+        for ((n, d) in jobs.withIndex()) {
+            val e2 = ((k * 1.6f - (n + 1) * 0.12f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
+            val y0 = top + cardH + gap + (1f - e2) * 24 * dp
+            otherCard(RectF(m + n * (cw + gap), y0, m + n * (cw + gap) + cw, y0 + cardH), d, e2)
         }
+    }
+
+    /** a job's card in the row: its colour, its live picture, its name and stats, the shift button; tap for the upgrades */
+    private fun otherCard(r: RectF, d: com.blazebaal.venice.jobs.JobBook.Def, e: Float) {
+        val JB = com.blazebaal.venice.jobs.JobBook
+        val rad = 20 * dp
+        val col = d.color
+        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
+        ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255
+        ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, intArrayOf(Color.rgb(min(255, Color.red(col) + 50), min(255, Color.green(col) + 50), min(255, Color.blue(col) + 50)), col, d.dark), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
+        val clip = c.save(); ink.path.reset(); ink.path.addRoundRect(r, rad, rad, Path.Direction.CW); c.clipPath(ink.path)
+        ink.stroke.color = Color.argb(30, 255, 255, 255); ink.stroke.strokeWidth = 2 * dp
+        for (q in 0 until 3) { ink.path.reset(); val y0 = r.top + r.height() * (0.62f + q * 0.12f); ink.path.moveTo(r.left, y0)
+            var x = r.left; while (x < r.right) { x += 8 * dp; ink.path.lineTo(x, y0 + sin(x / (28 * dp) + t / 900f + q) * 4 * dp) }; c.drawPath(ink.path, ink.stroke) }
+        // the picture: the best fish turning (the fisherman), the job's sign otherwise
+        val pic = RectF(r.right - r.height() * 0.62f, r.top + 6 * dp, r.right - 6 * dp, r.top + r.height() * 0.5f)
+        if (d.id == "pesca" && com.blazebaal.venice.core.FishData.loaded) {
+            val FD = com.blazebaal.venice.core.FishData
+            val sp = JB.fishing.best.maxByOrNull { (id, cm) -> FD.sp(id).grams(cm) }?.key?.let { FD.sp(it) } ?: FD.sp("branzin")
+            FishView.draw(c, sp, pic, t / 1400f, 0.3f, 1)
+        } else ink.icon(d.icons[1], pic.centerX(), pic.centerY(), Color.argb(70, 255, 255, 255), pic.height() / (24 * dp) * 1.2f)
+        c.restoreToCount(clip)
+        ink.stroke.color = Color.argb(150, 255, 255, 255); ink.stroke.strokeWidth = 1.5f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
+        val tx = r.left + 14 * dp; val tw = r.width() - 28 * dp
+        fitLabel(d.title, tx, r.top + 30 * dp, tw * 0.75f, 18f, Color.WHITE, Theme.black)
+        val f = JB.fishing; val er = if (d.id == "polizia") com.blazebaal.venice.jobs.PoliceRun.stats() else com.blazebaal.venice.jobs.ErrandRun.stats(d.id)
+        val sub = when {
+            d.id == "pesca" && f.landed > 0 -> "${f.landed} pesci · ${f.count.size} specie · € ${f.earned.roundToInt()}"
+            er != null && er.first > 0 -> "${er.first} ${if (d.id == "polizia") "arresti" else "consegne"} · € ${er.second.roundToInt()}"
+            else -> d.blurb
+        }
+        fitLabel(sub, tx, r.top + 48 * dp, tw * 0.75f, 10.5f, Color.argb(220, 255, 245, 235), Theme.condensedBold)
+        // the three ladders as dots
+        for (i in 0 until 3) {
+            val y = r.top + 68 * dp + i * 15 * dp
+            if (y > r.bottom - 54 * dp) break
+            ink.icon(d.icons[i], tx + 6 * dp, y - 3 * dp, Color.argb(220, 255, 255, 255), 0.45f)
+            for (dd in 0 until d.tracks[i].items.size - 1) { ink.fill.color = if (dd < JB.lv(d, i)) Color.WHITE else Color.argb(70, 255, 255, 255); c.drawCircle(tx + 20 * dp + dd * 9 * dp, y - 3 * dp, 2.6f * dp, ink.fill) }
+        }
+        // the shift button along the bottom, and the fish log for the fisherman
+        val on = JB.active == d.id
+        val sb = RectF(r.left + 10 * dp, r.bottom - 44 * dp, r.right - 10 * dp - (if (d.id == "pesca") 44 * dp else 0f), r.bottom - 10 * dp)
+        val held = gui.pressed && sb.contains(gui.downX, gui.downY)
+        ink.fill.color = if (held) Color.argb(230, 0, 0, 0) else Color.argb(190, 0, 0, 0); c.drawRoundRect(sb, sb.height() / 2, sb.height() / 2, ink.fill)
+        val lc = Color.rgb(min(255, Color.red(col) + 90), min(255, Color.green(col) + 90), min(255, Color.blue(col) + 90))
+        ink.icon(if (on) "close" else "play", sb.left + 18 * dp, sb.centerY(), lc, 0.65f)
+        fitLabel(if (on) "FINISCI TURNO" else "INIZIA TURNO", sb.left + 32 * dp, sb.centerY() + 4 * dp, sb.width() - 40 * dp, 11.5f, lc, Theme.black)
+        if (gui.tapped(sb)) {
+            if (!on && GameState.taxiOn) Events.post("FINISCI PRIMA IL TURNO TAXI", Events.WARN)
+            else { GameState.jobRequest = if (on) "-" else d.id; open(Screen.NONE) }
+            return
+        }
+        if (d.id == "pesca") {
+            val lb = RectF(sb.right + 6 * dp, sb.top, r.right - 10 * dp, sb.bottom)
+            ink.fill.color = Color.argb(190, 0, 0, 0); c.drawRoundRect(lb, lb.height() / 2, lb.height() / 2, ink.fill)
+            ink.icon("fish", lb.centerX(), lb.centerY(), lc, 0.75f)
+            if (gui.tapped(lb)) { jobView = 3; logScroll = 0f; pageT0 = System.nanoTime(); return }
+        }
+        if (gui.tapped(r)) { upDef = d; jobView = 1; upTrack = 0; upScroll = 0f; pageT0 = System.nanoTime() }
+    }
+
+    /** the fish log: every lagoon species, its three names, how many you landed and your record, turning in 3D */
+    private fun drawFishLog() {
+        ink.backdrop(W, H, 245)
+        if (gui.topBar("Registro pesci", W, m, "Indietro")) { jobView = 0; pageT0 = System.nanoTime(); return }
+        val FD = com.blazebaal.venice.core.FishData
+        val f = com.blazebaal.venice.jobs.JobBook.fishing
+        if (!FD.loaded) { ink.label("Inizia un turno di pesca per aprire il registro", W / 2, H / 2, 15f, Theme.TEXT_DIM, Paint.Align.CENTER); return }
+        val area = RectF(m, m + 50 * dp, W - m, H - m)
+        val cols = if (W > 900 * dp) 3 else 2
+        val gap = 10 * dp; val cw = (area.width() - gap * (cols - 1)) / cols; val ch = 118 * dp
+        val rows = (FD.species.size + cols - 1) / cols
+        val total = rows * (ch + gap)
+        val d = gui.consumeScroll(); if (gui.startedIn(area)) logScroll = (logScroll + d).coerceIn(min(0f, area.height() - total), 0f)
+        val sv = c.save(); c.clipRect(area)
+        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
+        for ((i, sp) in FD.species.withIndex()) {
+            val x = area.left + (i % cols) * (cw + gap); val y = area.top + logScroll + (i / cols) * (ch + gap)
+            if (y + ch < area.top || y > area.bottom) continue
+            val r = RectF(x, y, x + cw, y + ch)
+            val got = (f.count[sp.id] ?: 0) > 0
+            ink.panel(r, 18 * dp)
+            val win = RectF(r.left + 8 * dp, r.top + 8 * dp, r.left + 8 * dp + ch * 1.2f, r.bottom - 8 * dp)
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(110, 4, 30, 44); c.drawRoundRect(win, 12 * dp, 12 * dp, ink.fill)
+            if (got) FishView.draw(c, sp, win, t / 1600f + i, 0.3f, 1)
+            else { ink.label("?", win.centerX(), win.centerY() + 10 * dp, 30f, Color.argb(90, 255, 255, 255), Paint.Align.CENTER, Theme.black) }
+            val lx = win.right + 12 * dp; val lw = r.right - 10 * dp - lx
+            fitLabel(if (got) sp.it else "Specie da scoprire", lx, r.top + 26 * dp, lw, 15f, Theme.TEXT, Theme.black)
+            fitLabel("${sp.sci}  ·  venez. «${sp.ven}»", lx, r.top + 43 * dp, lw, 10.5f, Theme.TEXT_DIM, Theme.condensed)
+            val n = f.count[sp.id] ?: 0; val b = f.best[sp.id]
+            fitLabel(if (got) "Pescati: $n   ·   record ${String.format(java.util.Locale.ITALY, "%.1f", b ?: 0f)} cm (${String.format(java.util.Locale.ITALY, "%.2f", sp.grams(b ?: 0f) / 1000f)} kg)" else "Taglia ${sp.minCm.roundToInt()}–${sp.maxCm.roundToInt()} cm",
+                lx, r.top + 66 * dp, lw, 11.5f, Theme.YELLOW, Theme.condensedBold)
+            val zs = FD.zones.filter { z -> z.weights.any { it.first == sp.id } }.joinToString(", ") { it.name }
+            fitLabel("Dove: $zs", lx, r.top + 84 * dp, lw, 10f, Theme.TEXT_DIM, Theme.condensed)
+            fitLabel("€ ${sp.eurKg.roundToInt()}/kg al mercato", lx, r.top + 100 * dp, lw, 10f, Theme.TEXT_FAINT, Theme.condensed)
+        }
+        c.restoreToCount(sv)
     }
 
     private fun padlock(cx: Float, cy: Float, r: Float) {
@@ -619,11 +717,34 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (gui.tapped(r)) { jobView = 1; upScroll = 0f; pageT0 = System.nanoTime() }
     }
 
+    /** what an item of another job gives, against what is fitted now */
+    private fun jobGain(d: com.blazebaal.venice.jobs.JobBook.Def, track: Int, v: Float, now: Float, fitted: Boolean): String {
+        val FD = com.blazebaal.venice.core.FishData
+        val l = v.toInt(); val n = now.toInt()
+        if (d.id == "pesca" && FD.loaded) return when (track) {
+            0 -> "Velocità massima ${Settings.speed(FD.lv(FD.speed, l)).roundToInt()} ${Settings.speedLabel().lowercase()}" + (if (!fitted) "  (+${Settings.speed(FD.lv(FD.speed, l) - FD.lv(FD.speed, n)).roundToInt()})" else "")
+            1 -> "Lancio ${FD.lv(FD.cast, l).roundToInt()} m · lenza ×${String.format(java.util.Locale.ITALY, "%.2f", FD.lv(FD.line, l))} · abboccata ${String.format(java.util.Locale.ITALY, "%.2f", FD.lv(FD.bite, l))} s"
+            else -> "Stiva ${FD.lv(FD.hold, l).roundToInt()} kg · ghiaccio ${String.format(java.util.Locale.ITALY, "%.1f", FD.lv(FD.ice, l))} h"
+        }
+        val ED = com.blazebaal.venice.core.ErrandData
+        if (track == 0 && ED.ladders.containsKey(d.id)) return "Velocità massima ${Settings.speed(ED.lv(d.id, 0, l)).roundToInt()} ${Settings.speedLabel().lowercase()}"
+        return d.tracks[track].items.getOrNull(l)?.desc ?: d.tracks[track].blurb
+    }
+
     /** the upgrades: the three parts as tabs, and the chosen part's ladder - a picture of each thing, what it is,
      *  what it gives you, and the button for the next one */
     private fun drawUpgrades() {
         ink.backdrop(W, H, 245)
-        if (gui.topBar("Taxi d'acqua", W, m, "Indietro")) { jobView = 0; pageT0 = System.nanoTime(); return }
+        val JB = com.blazebaal.venice.jobs.JobBook
+        val jd = upDef
+        // the taxi's ladders or another job's: the same page
+        val tracks = jd?.tracks ?: Jobs.TAXI
+        fun lvOf(i: Int) = if (jd != null) JB.lv(jd, i) else Jobs.level(i)
+        fun itemOf(i: Int) = tracks[i].items[lvOf(i)]
+        fun canBuyOf(i: Int) = if (jd != null) JB.canBuy(jd, i) else Jobs.canBuy(i)
+        fun buyOf(i: Int) = if (jd != null) JB.buy(jd, i) else Jobs.buy(i)
+        val icons = jd?.icons?.toTypedArray() ?: trackIcons
+        if (gui.topBar(jd?.title ?: "Taxi d'acqua", W, m, "Indietro")) { jobView = 0; upDef = null; pageT0 = System.nanoTime(); return }
         val k = pageK()
         val top = m + 50 * dp
         // the tabs: one per part, its colour when open
@@ -640,22 +761,22 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 c.drawRoundRect(r, 18 * dp, 18 * dp, ink.fill); ink.fill.shader = null
                 ink.stroke.color = Color.argb(160, 255, 255, 255); ink.stroke.strokeWidth = 1.4f * dp; c.drawRoundRect(r, 18 * dp, 18 * dp, ink.stroke)
             } else ink.panel(r, 18 * dp)
-            ink.ringBadge(r.left + 12 * dp + 17 * dp, r.centerY(), 17 * dp, trackCols[i], trackIcons[i])
+            ink.ringBadge(r.left + 12 * dp + 17 * dp, r.centerY(), 17 * dp, trackCols[i], icons[i])
             val lx = r.left + 56 * dp; val lw = r.right - 12 * dp - lx - 36 * dp
-            fitLabel(Jobs.TAXI[i].name, lx, r.centerY() - 1 * dp, lw, 15f, Color.WHITE, Theme.black)
-            fitLabel(Jobs.item(i).name, lx, r.centerY() + 15 * dp, lw, 10.5f, if (sel) Color.argb(230, 255, 255, 255) else Theme.TEXT_DIM, Theme.condensedBold)
-            ink.label("${Jobs.level(i)}/${Jobs.maxLevel(i)}", r.right - 14 * dp, r.centerY() + 5 * dp, 13f, Color.WHITE, Paint.Align.RIGHT, Theme.black)
+            fitLabel(tracks[i].name, lx, r.centerY() - 1 * dp, lw, 15f, Color.WHITE, Theme.black)
+            fitLabel(itemOf(i).name, lx, r.centerY() + 15 * dp, lw, 10.5f, if (sel) Color.argb(230, 255, 255, 255) else Theme.TEXT_DIM, Theme.condensedBold)
+            ink.label("${lvOf(i)}/${tracks[i].items.size - 1}", r.right - 14 * dp, r.centerY() + 5 * dp, 13f, Color.WHITE, Paint.Align.RIGHT, Theme.black)
             if (gui.tapped(r) && !sel) { upTrack = i; upScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() - 100_000_000L }
         }
         // the ladder
         val area = RectF(m, top + tabH + 14 * dp, W - m, H - m)
-        val tr = Jobs.TAXI[upTrack]
+        val tr = tracks[upTrack]
         val rowH = min(108 * dp, max(88 * dp, area.height() / 2.9f)); val rg = 10 * dp
         val total = tr.items.size * (rowH + rg) - rg
         val d = gui.consumeScroll()
         if (gui.startedIn(area)) upScroll = (upScroll + d).coerceIn(min(0f, area.height() - total), 0f)
         val sv = c.save(); c.clipRect(area.left - 4 * dp, area.top, area.right + 4 * dp, area.bottom + 4 * dp)
-        val have = Jobs.level(upTrack)
+        val have = lvOf(upTrack)
         for ((i, it) in tr.items.withIndex()) {
             val e = ((k * 1.7f - i * 0.12f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
             val y = area.top + upScroll + i * (rowH + rg) + (1f - e) * 26 * dp
@@ -675,7 +796,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 c.drawBitmap(bmp, src, ir, ink.bmp)
             } else {
                 ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, ir.top, 0f, ir.bottom, Color.rgb(24, 52, 90), Color.rgb(8, 20, 40), Shader.TileMode.CLAMP); c.drawRect(ir, ink.fill); ink.fill.shader = null
-                ink.ringBadge(ir.centerX(), ir.centerY(), ir.height() * 0.28f, col, trackIcons[upTrack])
+                ink.ringBadge(ir.centerX(), ir.centerY(), ir.height() * 0.28f, col, icons[upTrack])
             }
             if (!fitted && !nextOne) { ink.fill.color = Color.argb(120, 6, 14, 28); c.drawRect(ir, ink.fill) }
             c.restoreToCount(s2)
@@ -687,7 +808,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             fitLabel(it.maker + "  ·  " + it.desc, tx, r.top + 44 * dp, tw2, 11.5f, Theme.TEXT_DIM, Theme.condensed)
             // what it gives, against what is fitted now
             val now = tr.items[have].value
-            val gain = when (upTrack) {
+            val gain = if (jd != null) jobGain(jd, upTrack, it.value, now, fitted) else when (upTrack) {
                 0 -> "Velocità massima ${Settings.speed(it.value).roundToInt()} ${Settings.speedLabel().lowercase()}" + (if (!fitted) "  (+${Settings.speed(it.value - now).roundToInt()})" else "")
                 1 -> "Mancia piena ${it.value.roundToInt()}% della corsa" + (if (!fitted) "  (+${(it.value - now).roundToInt()} punti)" else "")
                 else -> if (it.value <= 0f) "Gli urti contano per intero" else "Urti: -${it.value.roundToInt()}% danni e spavento"
@@ -707,7 +828,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 }
                 fitted -> ink.label("SUPERATO", br.centerX(), br.centerY() + 4 * dp, 10.5f, Theme.TEXT_FAINT, Paint.Align.CENTER, spacing = 0.12f)
                 nextOne -> {
-                    val can = Jobs.canBuy(upTrack)
+                    val can = canBuyOf(upTrack)
                     val tapped = gui.button(br, "", if (can) 1 else 0)
                     val pt = String.format(java.util.Locale.ITALY, "%,d", it.price)
                     val pw = ink.width(pt, 17f, Theme.black)
@@ -715,7 +836,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                     ink.coin(cx0 + 9 * dp, br.centerY() - 6 * dp, 9 * dp)
                     ink.label(pt, cx0 + 24 * dp, br.centerY(), 17f, if (can) Theme.INK else Theme.TEXT_DIM, face = Theme.black)
                     ink.label(if (can) "COMPRA" else "SERVONO SOLDI", br.centerX(), br.bottom - 9 * dp, 8.5f, if (can) Color.argb(180, 12, 16, 24) else Theme.TEXT_FAINT, Paint.Align.CENTER, spacing = 0.1f)
-                    if (tapped && can) { Jobs.buy(upTrack); com.blazebaal.venice.audio.Audio.ui(); bought = i; boughtT = System.nanoTime() }
+                    if (tapped && can) { buyOf(upTrack); com.blazebaal.venice.audio.Audio.ui(); bought = i; boughtT = System.nanoTime() }
                     else if (tapped) Events.post("SERVONO ALTRI € ${String.format(java.util.Locale.ITALY, "%,d", it.price - (Jobs.cents / 100).toInt())}", Events.WARN)
                 }
                 else -> {

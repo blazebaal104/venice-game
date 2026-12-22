@@ -366,6 +366,8 @@ class Ink(ctx: Context) {
             "bolt" -> { path.reset(); path.moveTo(x + 2 * u, y - 10 * u); path.lineTo(x - 6 * u, y + 2 * u); path.lineTo(x - 0.5f * u, y + 2 * u); path.lineTo(x - 2 * u, y + 10 * u); path.lineTo(x + 6 * u, y - 2 * u); path.lineTo(x + 0.5f * u, y - 2 * u); path.close(); c.drawPath(path, fill) }
             "exit" -> { rect.set(x - 8 * u, y - 8 * u, x + 2 * u, y + 8 * u); c.drawRoundRect(rect, 2 * u, 2 * u, stroke); c.drawLine(x - 2 * u, y, x + 9 * u, y, stroke); path.reset(); path.moveTo(x + 5 * u, y - 4 * u); path.lineTo(x + 9 * u, y); path.lineTo(x + 5 * u, y + 4 * u); c.drawPath(path, stroke) }
             "play" -> { path.reset(); path.moveTo(x - 5 * u, y - 8 * u); path.lineTo(x + 8 * u, y); path.lineTo(x - 5 * u, y + 8 * u); path.close(); c.drawPath(path, fill) }
+            "fish" -> { path.reset(); path.moveTo(x + 9 * u, y); path.quadTo(x + 2 * u, y - 7 * u, x - 4 * u, y); path.quadTo(x + 2 * u, y + 7 * u, x + 9 * u, y); path.close(); c.drawPath(path, fill)
+                path.reset(); path.moveTo(x - 3 * u, y); path.lineTo(x - 9 * u, y - 5 * u); path.lineTo(x - 9 * u, y + 5 * u); path.close(); c.drawPath(path, fill) }
         }
     }
 
