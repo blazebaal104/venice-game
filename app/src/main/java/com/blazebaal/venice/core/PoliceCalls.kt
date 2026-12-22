@@ -140,8 +140,8 @@ object PoliceCalls {
         }
         if (flees && Papers.Fault.RAN !in faults) faults.add(Papers.Fault.RAN)
         fun date(over: Boolean): String { val m = (year * 12 + month - 1) + (if (over) -(2 + r.nextInt(14)) else 3 + r.nextInt(40)); return "${MONTH[m % 12]} ${m / 12}" }
-        val plate = "VE ${10000 + r.nextInt(80000)}"
-        val other = "VE ${10000 + r.nextInt(80000)}"
+        val plate = "LV ${10000 + r.nextInt(80000)}"
+        val other = "LV ${10000 + r.nextInt(80000)}"
         val aboard = if (Papers.Fault.CROWD in faults) 7 + r.nextInt(3) else if (passenger) 2 else 1
         val allowed = if (Papers.Fault.CROWD in faults) 5 else 6
         val says = when {
