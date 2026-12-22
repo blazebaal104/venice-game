@@ -15,13 +15,14 @@ import java.util.concurrent.Future
 import kotlin.math.*
 
 class Passengers(private val ctx: Context) {
-    companion object { /** the taxi cabin's ceiling, world height (the roof's crown 1.66-1.72 less its thickness and a hand) */ const val CEILING = 1.58f }
+    companion object { /** the taxi cabin's ceiling, world height (the roof's crown 1.66-1.72 less its thickness and a hand) */ const val CEILING = 1.58f
+        /** the canvas over the cockpit, its underside */ const val CANVAS = 1.80f }
     private class Actor(val m: TaxiShift.Member) {
         var load: Future<ChrData>? = null
         var model: ChrModel? = null; var poser: Poser? = null; var pose = FloatArray(0)
         val model4 = FloatArray(16)
         var ready = false
-        var hairTop = 0f
+        var hairTop = 0f; /** the top of the head as it is held now (the head's joint is at the base of the skull) */ var crown = 0f
         /** extra stoop (0..1.5) worked out so the head stays under the cabin's ceiling, whoever is this tall */
         var duck = 0f
         var lastSeen = 0
@@ -111,14 +112,16 @@ class Passengers(private val ctx: Context) {
             pose(a, ps, dt, time)
             // the cabin's ceiling (inside the roof, 1.66 m over the water; the sole at 0.25): a tall person bends further
             // walking in, slumps a little lower in the seat - the head never goes through it. Twice, to settle the fit
-            if (a.m.inCabin) {
-                for (it in 0 until 2) {
-                    val over = headTop(a) - CEILING
+            // (and under the canvas over the cockpit, on the way to the cabin's door)
+            val roof = if (a.m.inCabin) CEILING else if (a.m.aboard && a.m.localX < TaxiShift.BOARD_X - 0.12f) CANVAS else 0f
+            if (roof > 0f) {
+                for (it in 0 until 5) {
+                    val over = headTop(a) - roof
                     if (over <= 0f) break
                     a.duck = (a.duck + over / max(0.5f, a.m.look.height * a.m.scale) * 2.6f).coerceAtMost(1.5f)
                     pose(a, ps, 0f, time)
                 }
-                if (headTop(a) < CEILING - 0.06f) a.duck = max(0f, a.duck - dt * 0.4f)
+                if (headTop(a) < roof - 0.06f) a.duck = max(0f, a.duck - dt * 0.4f)
             } else a.duck = max(0f, a.duck - dt * 1.2f)
         }
         // the pram and the other things held
@@ -148,7 +151,7 @@ class Passengers(private val ctx: Context) {
     }
 
     /** the top of the hair, in the world (the model is scaled by the person's height) */
-    private fun headTop(a: Actor): Float = a.model4[14] + a.hairTop * a.model4[10]
+    private fun headTop(a: Actor): Float = a.model4[14] + a.crown * a.model4[10]
     private fun place(out: FloatArray, x: Float, y: Float, z: Float, yaw: Float, s: Float) {
         val c = cos(yaw) * s; val sn = sin(yaw) * s
         out.fill(0f); out[0] = c; out[1] = sn; out[4] = -sn; out[5] = c; out[10] = s; out[12] = x; out[13] = y; out[14] = z; out[15] = 1f
@@ -227,6 +230,7 @@ class Passengers(private val ctx: Context) {
         val q = a.model4; q.fill(0f)
         q[0] = c; q[1] = s; q[4] = -s; q[5] = c; q[10] = h; q[12] = m.x; q[13] = m.y; q[14] = oz; q[15] = 1f
         a.hairTop = ps.headPos[2] + 0.1f
+        a.crown = ps.headPos[2] + 0.08f * sqrt(max(0f, 1f - ps.headFwd[2] * ps.headFwd[2])) + 0.13f
         a.ready = true
     }
 

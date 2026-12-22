@@ -191,7 +191,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             blurP = Program(Shaders.POST_VS, Shaders.BLUR_FS, "blur")
             compP = Program(Shaders.POST_VS, Shaders.COMPOSITE_FS, "composite")
             mobileComposite = Program(Shaders.POST_VS, Shaders.MOBILE_FS, "mobile composite")
-            dimP = Program(Shaders.POST_VS, Shaders.DIM_FS, "dim")
+            dimP = Program(Shaders.POST_VS, Shaders.DIM_FS, "dim"); stageP = Program(Shaders.POST_VS, Shaders.STAGE_FS, "stage")
             copyP = Program(Shaders.POST_VS, Shaders.COPY_FS, "copy")
             smokeP = try { Program(Shaders.SMOKE_VS, Shaders.SMOKE_FS, "smoke") } catch (e: Throwable) { android.util.Log.e("Venice", "smoke off", e); null }
             blastP = try { Program(Shaders.BLAST_VS, Shaders.BLAST_FS, "blast") } catch (e: Throwable) { android.util.Log.e("Venice", "blast off", e); null }
@@ -430,7 +430,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val LOW_K = 0.4f
 
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
-        const val MESHER_VERSION = 21   // 21: quay walls clipped exactly at the workshop doors (MapFixes.segIn)
+        const val MESHER_VERSION = 22   // 22: canals cut open (MapFixes.canals)
+        //  21: quay walls clipped exactly at the workshop doors (MapFixes.segIn)
         //  20:  build273 bridge/apron fix (ee510db changed CityMesher/WestOverlay without bumping; stale phone tile cache)
     }
 
@@ -625,7 +626,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val sx = ed[3]; val sy = ed[4]; val sz = ed[5]
             val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz) }
             val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6] + lift), Mat4.rotZ(rot)), sc)
-            landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz)))
+            landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: own[p[0].substringBeforeLast('_')] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz)))
             val sh = ms.second
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz) + lift, sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
             BridgeBlocks.headroom(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift)?.let { headroom.add(it) }
@@ -1747,7 +1748,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
 
     private var menuScene: MenuScene? = null; private var menuT = 0f; 
-    private lateinit var dimP: Program; private lateinit var copyP: Program; private lateinit var waterSimple: Program
+    private lateinit var dimP: Program; private lateinit var stageP: Program; private lateinit var copyP: Program; private lateinit var waterSimple: Program
     private lateinit var grassP: Program; private lateinit var grass: MarshGrass
     private var gullP: Program? = null; private var gulls: Gulls? = null
     private var towT = 0f; private var weedWarned = false
@@ -1797,7 +1798,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ensureTargets()
         resetState()
         // the cockpit photographs skip the menu's city (an 8 MB upload the emulator's checked JNI chokes on)
-        if (SelfTest.shots.isNotEmpty()) { glClearColor(0.05f, 0.05f, 0.07f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); GameState.menuFrames++; return }
+        if (SelfTest.shots.isNotEmpty() && !SelfTest.shots.startsWith("jobs")) { glClearColor(0.05f, 0.05f, 0.07f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); GameState.menuFrames++; return }
+        if (Controls.menuTaxi && Controls.menuBoatRect.let { it[2] > it[0] && it[3] > it[1] }) { drawTaxiStage(dt); return }
         val ms = menuScene ?: MenuScene(ctx).also { menuScene = it }
         menuT += dt
         GameState.menuFrames++
@@ -1831,23 +1833,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (r[2] > r[0] && r[3] > r[1] && width > 0) {
             val kx = sc.w.toFloat() / (if (GameState.viewW > 0) GameState.viewW else width); val ky = sc.h.toFloat() / (if (GameState.viewH > 0) GameState.viewH else height)   // the rect is in view pixels; the GL surface may be smaller
             val vx = (r[0] * kx).toInt(); val vw = ((r[2] - r[0]) * kx).toInt(); val vh = ((r[3] - r[1]) * ky).toInt(); val vy = sc.h - (r[3] * ky).toInt()
-            // in a list that scrolls the hole above moves before this picture does: the dimmed ground reaches a little past it
-            val pad = if (Controls.menuTaxi) (28 * (sc.h / 360f)).toInt() else 0
-            glEnable(GL_SCISSOR_TEST); glScissor(vx - pad, vy - pad, vw + 2 * pad, vh + 2 * pad); glViewport(vx - pad, vy - pad, vw + 2 * pad, vh + 2 * pad)
+            glEnable(GL_SCISSOR_TEST); glScissor(vx, vy, vw, vh); glViewport(vx, vy, vw, vh)
             // no water, no box: the city behind is dimmed to the card's glass tone and the model floats over it
             glClear(GL_DEPTH_BUFFER_BIT)
             glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             dimP.use(); glUniform4f(dimP.loc("uCol"), 0.004f, 0.007f, 0.012f, 0.84f); skyTri?.draw()
-            if (pad > 0) glViewport(vx, vy, vw, vh)
             glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST)
-            // spin: the finger sets the speed; released, it coasts and slows to a stop, then a slow idle turn resumes
-            val sinceTouch = (System.nanoTime() - Controls.menuBoatTouchT) / 1e9f
-            if (Controls.menuBoatDragging) { if (sinceTouch > 0.08f) Controls.menuBoatSpin *= exp(-dt * 10f) }
-            else {
-                Controls.menuBoatSpin *= exp(-dt * 1.1f)
-                if (sinceTouch > 3f) Controls.menuBoatSpin += (0.22f - Controls.menuBoatSpin) * (1f - exp(-dt * 0.5f))
-            }
-            Controls.menuBoatYaw += Controls.menuBoatSpin * dt
+            menuSpin(dt)
             val yaw = Controls.menuBoatYaw
             val bob = sin(menuT * 1.3f) * 0.04f
             // as close as the window allows: ~7.8 m across, ~3.2 m tall in view (the model fills the card)
@@ -1860,29 +1852,75 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             generic.use()                      // the dim pass above switched programs
             common(generic, bvp, ident, -1000f, false)
             generic.vec3("uCam", -cos(camA) * camD, 0f, sin(camA) * camD + 0.6f * fit)
-            if (Controls.menuTaxi) { drawTaxiPreview(vw, vh, yaw, dt) } else {
             var m = Mat4.mul(Mat4.translation(0f, 0f, bob), Mat4.rotZ(yaw))
             m = Mat4.mul(m, Mat4.rotY(-0.03f + sin(menuT * 0.9f) * 0.012f))
             val s = Mat4.identity(); s[0] = Boat.SCALE; s[5] = Boat.SCALE; s[10] = Boat.SCALE
             m = Mat4.mul(Mat4.mul(m, s), Mat4.translation(-Boat.MESH_CX, 0f, 0f))
             generic.mat4("uModel", m); if (ownHull?.mesh != null) drawOwn(generic, m) else drawBoatBody()
-            }
             glDisable(GL_SCISSOR_TEST); glViewport(0, 0, sc.w, sc.h)
         }
         fogStart = saveStart; fogEnd = saveEnd; fogDens = saveDens
         camX = cx; camY = cy; camZ = cz; drawDist = savedDist
-        // post: tone map + sharpen straight to the screen (no bloom on the menu)
-        glDisable(GL_DEPTH_TEST)
+        menuPost(sc, (if (sc.isHdr) 0.85f else 1.45f) * nightExposure)
+    }
+
+
+    /** the model in the window: the finger sets the speed; released, it coasts and slows to a stop, then a slow idle
+     *  turn resumes */
+    private fun menuSpin(dt: Float) {
+        val sinceTouch = (System.nanoTime() - Controls.menuBoatTouchT) / 1e9f
+        if (Controls.menuBoatDragging) { if (sinceTouch > 0.08f) Controls.menuBoatSpin *= exp(-dt * 10f) }
+        else {
+            Controls.menuBoatSpin *= exp(-dt * 1.1f)
+            if (sinceTouch > 3f) Controls.menuBoatSpin += (0.22f - Controls.menuBoatSpin) * (1f - exp(-dt * 0.5f))
+        }
+        Controls.menuBoatYaw += Controls.menuBoatSpin * dt
+    }
+
+    /** Lavori page: only the taxi's window shows of the 3D, so only that is drawn - the taxi floating on a stage of its
+     *  job's colour, no city behind it. The stage fills the whole picture: while the list scrolls the hole in the page
+     *  can be a frame ahead of this. The light is always the afternoon's, whatever the hour out on the water. */
+    private fun drawTaxiStage(dt: Float) {
+        menuT += dt; GameState.menuFrames++
+        val sc = scene!!; val r = Controls.menuBoatRect
+        val kx = sc.w.toFloat() / (if (GameState.viewW > 0) GameState.viewW else width); val ky = sc.h.toFloat() / (if (GameState.viewH > 0) GameState.viewH else height)
+        val vx = (r[0] * kx).toInt(); val vw = max(1, ((r[2] - r[0]) * kx).toInt()); val vh = max(1, ((r[3] - r[1]) * ky).toInt()); val vy = sc.h - (r[3] * ky).toInt()
+        val exposure = if (sc.isHdr) 0.85f else 0.80f / lowK()
+        sc.bind(); glViewport(0, 0, sc.w, sc.h); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND)
+        stageP.use()
+        stageP.vec3("uTop", 0.66f, 0.43f, 0.10f); stageP.vec3("uBottom", 0.30f, 0.16f, 0.03f); stageP.vec3("uGlow", 0.93f, 0.70f, 0.24f)
+        glUniform4f(stageP.loc("uWin"), vx.toFloat() / sc.w, vy.toFloat() / sc.h, vw.toFloat() / sc.w, vh.toFloat() / sc.h)
+        stageP.f("uExp", exposure); stageP.f("uT", menuT % 1000f); skyTri?.draw()
+        glEnable(GL_DEPTH_TEST)
+        glEnable(GL_SCISSOR_TEST); glScissor(vx, vy, vw, vh); glViewport(vx, vy, vw, vh)
+        menuSpin(dt)
+        val sd = sunDir.copyOf(); val su = sunCol.copyOf(); val sk = skyAmb.copyOf(); val ga = groundAmb.copyOf()
+        val f0 = fogStart; val f1 = fogEnd; val f2 = fogDens; val cx = camX; val cy = camY; val cz = camZ; val wl = winLit; val ll = lampLit
+        afternoonSun.copyInto(sunDir); sunClear.copyInto(sunCol)
+        skyAmb[0] = 0.42f; skyAmb[1] = 0.42f; skyAmb[2] = 0.44f; groundAmb[0] = 0.30f; groundAmb[1] = 0.22f; groundAmb[2] = 0.10f
+        fogStart = 1e5f; fogEnd = 0f; fogDens = 0f; winLit = 0f; lampLit = 0f; camX = 0f; camY = 0f; camZ = 0f
+        try { drawTaxiPreview(vw, vh, Controls.menuBoatYaw, dt) }
+        finally {
+            sd.copyInto(sunDir); su.copyInto(sunCol); sk.copyInto(skyAmb); ga.copyInto(groundAmb)
+            fogStart = f0; fogEnd = f1; fogDens = f2; camX = cx; camY = cy; camZ = cz; winLit = wl; lampLit = ll
+            glDisable(GL_SCISSOR_TEST); glViewport(0, 0, sc.w, sc.h)
+        }
+        menuPost(sc, exposure)
+    }
+
+    /** the menu's last pass: tone map and sharpen straight to the screen, no bloom */
+    private fun menuPost(sc: Target, exposure: Float) {
+        glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND)
         glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height)
         compP.use()
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, bloomA!!.tex); compP.i("uBloom", 1)
-        glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 1.45f) * nightExposure)
-        compP.f("uSharpen", Settings.sharpen); compP.f("uBloomK", 0f)
+        glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", exposure)
+        compP.f("uSharpen", Settings.sharpen); compP.f("uBloomK", 0f); compP.f("uWasted", 0f); compP.f("uBlack", 0f)
         skyTri?.draw()
         glEnable(GL_DEPTH_TEST)
     }
-
 
     /** Lavori page: your taxi as it is now (paint, fit-out, the wheel) turning on its stand, you at the helm */
     private fun drawTaxiPreview(vw: Int, vh: Int, yaw: Float, dt: Float) {
@@ -2604,15 +2642,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 Thread { HullModel.load(ctx, want)?.let { stripRim(it, wantId) }?.let { MeshIndex.prepare(it.data); MeshIndex.prepare(it.glass); if (BoatGarage.activeModel().mesh == want) ownPending = it } }.apply { name = "own-boat" }.start()
             }
         }
-        // the taxi shift keeps the taxi's own tuning
         val sv = svc
+        if (taxiTuned && !taxiMode) { taxiTuned = false; boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f }
         if (sv != null) {
             // the job's boat: its speed is its tuning (assets/jobs/jobs.txt), and a load makes it slow to start, stop and turn
             val lv = com.blazebaal.venice.jobs.JobBook.ALL.firstOrNull { it.id == sv.job }?.let { com.blazebaal.venice.jobs.JobBook.lv(it, 0) } ?: 0
             val load = com.blazebaal.venice.jobs.ErrandRun.load()
             boat.topK = sv.topK(lv) * (1f - 0.12f * load); boat.thrustK = sv.thrustK(lv) * (1f - 0.35f * load); boat.turnK = sv.turn * (1f - 0.25f * load)
         }
-        else if (taxiMode && boat.topK != 1f) { boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f }
+        // the taxi's engine is tuned to the speed that has been paid for: it runs out of push there, nothing holds it back
+        else if (taxiMode) { taxiTuned = true; boat.topK = Jobs.topSpeedKmh() / 3.6f / Boat.TOP_SPEED; boat.thrustK = 0.8f; boat.turnK = 1f }
         else if (!bigBoat && boat.topK == 1f && boat.thrustK == 1f && (ownHull != null || !BoatGarage.modsOf().isStock())) { val ph = ownPhysics(); boat.topK = ph.topK; boat.thrustK = ph.thrustK; boat.turnK = ph.turnK }
         ownPending?.let { p -> ownPending = null; ownHull?.release(); p.upload(); ownHull = p }
         ownLookUpdate()
@@ -2748,10 +2787,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         }
         GameState.taxiOn = sh?.on == true
-        if (sh == null || !sh.on) { GameState.taxiPhase = 0; GameState.moorCan = false; return }
-        // the taxi's top speed is what has been paid for (68 km/h, +1 per upgrade)
-        val cap = Jobs.topSpeedKmh() / 3.6f
-        if (abs(boat.surge) > cap) boat.surge = cap * sign(boat.surge)
+        if (sh == null || !sh.on) { GameState.taxiPhase = 0; GameState.moorCan = false; GameState.moorHint = ""; GameState.moorRequest = false; return }
         sh.tipShare = Jobs.tipShare(); sh.knockScale = Jobs.hullTake()
         val evs = sh.update(dt, boat.x, boat.y, boat.heading, boat.surge, boat.yawRate, boat.impact, npcHour, Jobs.payMultiplier())
         // the boat is carried while mooring and held while the people get on or off
@@ -2820,10 +2856,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         boat.x = x; boat.y = y; boat.heading = h; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f
         boat.vz = 0f; boat.pitchRate = 0f; boat.rollRate = 0f; boat.z = 0f; boat.pitch = 0f; boat.roll = 0f; boat.airborne = false
     }
+    private var taxiTuned = false
     private fun jobFault() { endJob(); svc = null; damage = ownDamage; boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f; Events.post("TURNO INTERROTTO", Events.WARN, "", cooldownMs = 0) }
     private fun endJob() {
         com.blazebaal.venice.jobs.ErrandRun.stop(); com.blazebaal.venice.jobs.PoliceRun.stop(); com.blazebaal.venice.jobs.TraghettoRun.stop(); com.blazebaal.venice.jobs.FishingRun.stop(ctx)
         if (taxiMode || firstCall != null) { firstCall?.cancel(true); firstCall = null; shift?.stop(); passengers.clear(); taxiWpFor = null; taxiWpPhase = TaxiShift.Phase.OFF; GameState.taxiOn = false }
+        boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f          // your own boat puts its own back (above)
         com.blazebaal.venice.jobs.JobBook.active = null; GameState.clearWaypoint()
     }
     private fun jobPointsLoad() {
@@ -3123,7 +3161,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             updateAtmosphere(dt)
             drawMenu(dt)
             SelfTest.gl("menu", "")
-            if (SelfTest.on && Controls.screen == Screen.MENU) SelfTest.frame(dt, boat, world)
+            if (SelfTest.on && (Controls.screen == Screen.MENU || SelfTest.shots.startsWith("jobs"))) SelfTest.frame(dt, boat, world)
             return
         }
         // on the water (not the menu's flyover, which streams for its own camera)
