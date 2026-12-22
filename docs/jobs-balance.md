@@ -11,7 +11,7 @@ Simulated on the desktop with the game's own logic (`core/`), the real map and t
 | Taxi d'acqua | corsa | EUR 221 | 5:06 | 2,598 | - |
 | Pescatore | uscita (stiva piena) | EUR 493 | 11:50 | 2,499 | -4 % |
 | Traghetto | traversata | EUR 102 | 2:34 | 2,380 | -8 % |
-| Polizia locale | chiamata (14 simulated calls, one escape) | EUR 135 | 2:50 | about 2,860 | +10 % |
+| Polizia locale | chiamata (14 simulated, escapes included) | EUR 124 | 2:36 | 2,861 | +10 % |
 | Idroambulanza | paziente | EUR 148 | 3:32 | 2,523 | -3 % |
 | Trasporto merci | consegna | EUR 185 | 4:00 | 2,765 | +6 % |
 
