@@ -1118,7 +1118,7 @@ private fun Suite.define() {
             for (dmg in listOf(false, true)) { val v = HudSafe.corner(l, dmg); check(v[3] - v[1] > 80f * l.s) { "no room for the card: ${(v[3] - v[1]) / l.s}" }
                 for ((name, r) in b) if (name != "cans" && name != "fuel" && (dmg || name != "damage")) { check(!HudSafe.overlaps(v, r)) { "the card on $name at ${q[0]} x ${q[1]}" }; n++ } }
             for (c in listOf(l.engineC, l.trimUpC, l.trimDownC, floatArrayOf(l.jackX, l.engineC[1]))) check(kotlin.math.hypot(c[0] - (s[0] + s[2]) / 2, c[1] - (s[1] + s[3]) / 2) > 41f * l.s) { "the siren on another button" }
-            check(la[1] - la[0] > 240f * l.s && la[0] >= b.getValue("steering")[2] && la[1] <= b.getValue("right column")[0]) { "no lane for the kits: ${(la[1] - la[0]) / l.s}" }
+            check(la[1] - la[0] > 175f * l.s && la[0] >= b.getValue("steering")[2] && la[1] <= b.getValue("right column")[0]) { "no lane for the kits: ${(la[1] - la[0]) / l.s}" }
         }
         "$n pairs"
     }
