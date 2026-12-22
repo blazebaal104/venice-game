@@ -324,6 +324,7 @@ class HudView(ctx: Context) : View(ctx) {
                 val id = e.getPointerId(idx); val x = e.getX(idx); val y = e.getY(idx)
                 val lr = leverRect()
                 when {
+                    Settings.damage && GameState.repairTowFee >= 0 && towRect().contains(x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     fishHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     errandHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     traghettoHud.down(x, y) -> { haptic() }
@@ -475,7 +476,7 @@ class HudView(ctx: Context) : View(ctx) {
         val startUi = if (profile) System.nanoTime() else 0L
         drawSpeedStreaks()
         drawSpeedo()
-        if (Settings.damage) drawHull()
+        if (Settings.damage) { drawHull(); if (GameState.fishPhase < 0 && GameState.errandPhase < 0 && GameState.traghettoPhase < 0) drawRepairTow() }
         val startMap = if (profile) System.nanoTime() else 0L
         drawMinimap()
         val mapNs = if (profile) System.nanoTime()-startMap else 0L
@@ -559,10 +560,23 @@ class HudView(ctx: Context) : View(ctx) {
         ink.glass(RectF(left, top, left + w, top + h), 10 * s)
         ink.label("DANNI", left + 10 * s, top + 13 * s, 9f, if (n >= 4) Color.rgb(255, 120, 110) else Theme.TEXT_DIM, spacing = 0.18f)
         ink.label("$n/5", left + w - 10 * s, top + 13 * s, 9f, Theme.TEXT_FAINT, Paint.Align.RIGHT)
-        val rr = 4.6f * s; val gap = 16.5f * s
+        val rr = 4.0f * s; val gap = 11f * s
         val y = top + 25 * s
+        // the hull seen from above, its four zones coloured by their health (core/HullZones)
+        run {
+            val z = GameState.zones
+            val hx = left + w - 22 * s; val hy = top + 23 * s; val hl = 13 * s; val hb = 5.5f * s
+            fun zc(v: Float) = if (v > 70f) Color.argb(150, 200, 210, 210) else if (v > 35f) Color.rgb(250, 190, 60) else Color.rgb(240, 70, 55)
+            ink.fill.style = Paint.Style.FILL
+            // bow (a point to the right), the two sides, the stern
+            ink.path.reset(); ink.path.moveTo(hx + hl, hy); ink.path.lineTo(hx + hl * 0.45f, hy - hb); ink.path.lineTo(hx + hl * 0.45f, hy + hb); ink.path.close()
+            ink.fill.color = zc(z[0]); c.drawPath(ink.path, ink.fill)
+            ink.fill.color = zc(z[1]); c.drawRect(hx - hl * 0.55f, hy - hb, hx + hl * 0.42f, hy - 0.6f * s, ink.fill)
+            ink.fill.color = zc(z[2]); c.drawRect(hx - hl * 0.55f, hy + 0.6f * s, hx + hl * 0.42f, hy + hb, ink.fill)
+            ink.fill.color = zc(z[3]); c.drawRect(hx - hl, hy - hb, hx - hl * 0.58f, hy + hb, ink.fill)
+        }
         for (k in 0 until 5) {
-            val x = left + w / 2 + (k - 2) * gap
+            val x = left + 14 * s + k * gap
             val hit = k < n
             ink.fill.style = Paint.Style.FILL
             var col = if (hit) Color.rgb(232, 48, 40) else Color.argb(110, 200, 200, 200)
@@ -572,6 +586,18 @@ class HudView(ctx: Context) : View(ctx) {
             c.drawCircle(x, y, rr * (if (hit && k == n - 1) 1f + 0.5f * GameState.healthFlash else 1f), ink.fill)
             ink.stroke.strokeWidth = 1.2f * s; ink.stroke.color = Color.argb(150, 0, 0, 0); c.drawCircle(x, y, rr, ink.stroke)
         }
+    }
+    private fun towRect() = RectF(width / 2f - 95 * s, height - margin - 112 * s, width / 2f + 95 * s, height - margin - 76 * s)
+    private fun drawRepairTow() {
+        val fee = GameState.repairTowFee; if (fee < 0) return
+        val r = towRect(); val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
+        val pk = 0.5f + 0.5f * sin(t / 300f)
+        ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255
+        ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, Color.rgb(255, 150, 90), Color.rgb(200, 60, 30), Shader.TileMode.CLAMP)
+        val sv = c.save(); c.scale(1f + 0.03f * pk, 1f + 0.03f * pk, r.centerX(), r.centerY())
+        c.drawRoundRect(r, r.height() / 2, r.height() / 2, ink.fill); ink.fill.shader = null
+        ink.label("SOCCORSO IN OFFICINA" + if (fee == 0) " · GRATIS" else " · € $fee", r.centerX(), r.centerY() + 4 * s, 11f, Color.rgb(30, 10, 4), Paint.Align.CENTER, Theme.black, 0.05f)
+        c.restoreToCount(sv)
     }
     private fun blend(a: Int, b: Int, f: Float) = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * f).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * f).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).toInt())
 
