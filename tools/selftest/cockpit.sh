@@ -31,7 +31,7 @@ while [ -z "$result" ]; do
   [ $now -gt $LIMIT ] && { echo "not finished after $((LIMIT / 60)) minutes"; adb exec-out screencap -p > "$OUT/stuck.png"; break; }
 done
 grep -E "FATAL EXCEPTION|E/Venice|Fatal signal|Killing" "$LOG" | head -30
-[ "${SHOTS:-cockpit}" = water ] && exit 0
+case "${SHOTS:-cockpit}" in water|jobs*) grep -h "VeniceTest.*TOP \|VeniceTest.*PROBLEM" "$LOG" | sed "s/.*): //"; exit 0;; esac
 # ---- the HUD over an emulated punch hole, the phone turned both ways
 for ov in hole tall; do
   adb shell cmd overlay enable com.android.internal.display.cutout.emulation.$ov > /dev/null 2>&1 && { echo "cutout emulation: $ov"; break; }

@@ -58,6 +58,7 @@ object FleetBake {
 
     /** the bridges' blocks, as GameRenderer places the bridges (bridges/bridges.txt: mesh x y rotDeg sx sy sz) */
     fun bridgeBlocks(lines: List<String>, mesh: (String) -> FloatArray?, world: WorldMap): List<FloatArray> {
+        val room = ArrayList<FloatArray>()
         val out = ArrayList<FloatArray>(); val cache = HashMap<String, FloatArray?>(); val g = 1.1f
         for (line in lines) {
             if (line.isBlank() || line.startsWith("#")) continue
@@ -65,8 +66,10 @@ object FleetBake {
             val lift = p.getOrNull(7)?.toFloatOrNull() ?: 0f
             val d = cache.getOrPut(if (lift != 0f) p[0] + "#hung" else p[0]) { mesh(p[0])?.let { if (lift != 0f) BridgeBlocks.withoutPiles(it) else it } } ?: continue
             val sz = p[6].toFloat()
+            BridgeBlocks.headroom(d, p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), p[4].toFloat(), p[5].toFloat(), sz, g * (1f - sz) + lift)?.let { room.add(it) }
             BridgeBlocks.blocks(d, p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat(), p[4].toFloat(), p[5].toFloat(), sz, g * (1f - sz) + lift, out) { px, py -> world.solid(px, py) < 0.3f }
         }
+        Obstacles.headroom = room
         return out
     }
 

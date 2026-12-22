@@ -23,16 +23,9 @@ object PoliceRun {
     fun load(c: Context) { val p = c.getSharedPreferences("venice", Context.MODE_PRIVATE); count = p.getInt("job_polizia_done", 0); earned = p.getFloat("job_polizia_earned", 0f) }
     private fun save(c: Context) { c.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putInt("job_polizia_done", count).putFloat("job_polizia_earned", earned).apply() }
 
-    /** once a frame; the top speed (m/s) while on duty, NaN when not */
-    fun tick(dt: Float, x: Float, y: Float, h: Float, v: Float, impact: Float, world: WorldMap, assets: android.content.res.AssetManager, ctx: Context): Float {
-        val req = GameState.jobRequest
-        if (req != null && (req == "polizia" || (req == "-" && on))) {
-            GameState.jobRequest = null
-            if (req == "-") { stop(); Events.post("TURNO FINITO", Events.GOOD, cooldownMs = 0) }
-            else { if (ErrandData.defs.isEmpty()) ErrandData.parse(assets.open("jobs/errands.txt").bufferedReader().readText()); JobBook.active = "polizia"; nextT = 3f; chase = null
-                Events.post("TURNO DI POLIZIA INIZIATO", Events.GOOD, "aspetta la prima chiamata", cooldownMs = 0) }
-        }
-        if (!on) { GameState.policePhase = -1; return Float.NaN }
+    /** once a frame */
+    fun tick(dt: Float, x: Float, y: Float, h: Float, v: Float, impact: Float, world: WorldMap, ctx: Context) {
+        if (!on) { GameState.policePhase = -1; return }
         val d = JobBook.ALL.first { it.id == "polizia" }
         var c = chase
         if (c == null || c.phase == Chase.Phase.ARRESTED || c.phase == Chase.Phase.ESCAPED) {
@@ -46,7 +39,6 @@ object PoliceRun {
                     if (world.solid(sx, sy) < 0.3f && world.solid(sx + 6f, sy) < 0.3f && world.solid(sx - 6f, sy) < 0.3f && world.solid(sx, sy + 6f) < 0.3f && world.solid(sx, sy - 6f) < 0.3f) {
                         c = Chase(System.nanoTime()); c.solid = { qx, qy -> world.solid(qx, qy) }
                         c.begin(sx, sy, a, (count / 12f).coerceAtMost(1f)); chase = c
-                        GameState.wpX = Float.NaN
                         Events.post("INSEGUIMENTO!", Events.WARN, "una barca non si è fermata al controllo", cooldownMs = 0)
                         break
                     }
@@ -56,7 +48,7 @@ object PoliceRun {
         }
         c = chase
         if (c != null) {
-            c.gearLevel = JobBook.lv(d, 1); c.hullLevel = JobBook.lv(d, 2)
+            c.levels = JobBook.total(d); c.gearLevel = JobBook.lv(d, 1); c.hullLevel = JobBook.lv(d, 2)
             pending?.let { f -> if (f.isDone) { pending = null; c.route(try { f.get() } catch (e: Exception) { null }) } }
             for (e in c.update(dt, x, y, v, impact)) when (e) {
                 is Chase.Ev.NeedRoute -> if (pending == null) {
@@ -64,18 +56,17 @@ object PoliceRun {
                     pending = exec.submit<FloatArray?> { try { pl.plan(e.x, e.y, e.tx, e.ty, coarse = 1.5f) } catch (t: Throwable) { null } }
                 }
                 is Chase.Ev.Arrested -> {
-                    count++; earned += e.eur; Jobs.credit(e.eur); save(ctx)
+                    count++; earned += e.eur; Jobs.credit(e.eur); JobStats.task("polizia", e.eur); save(ctx)
                     Events.post("ARRESTATO! € ${String.format("%.2f", e.eur).replace('.', ',')}", Events.GOOD, "in ${e.seconds.toInt()} s", cooldownMs = 0)
                     nextT = 8f
                 }
                 is Chase.Ev.Escaped -> { Events.post("È SCAPPATO", Events.WARN, e.why, cooldownMs = 0); nextT = 8f }
                 is Chase.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, cooldownMs = 0)
             }
-            if (c.phase == Chase.Phase.CHASE || c.phase == Chase.Phase.WAIT_ROUTE) { GameState.wpX = c.x; GameState.wpY = c.y; GameState.wpName = "Sospettato" }
+            if (c.phase == Chase.Phase.CHASE || c.phase == Chase.Phase.WAIT_ROUTE) GameState.jobWaypoint(c.x, c.y, "Sospettato")
             else if (GameState.wpName == "Sospettato") GameState.clearWaypoint()
         }
         GameState.policePhase = c?.phase?.ordinal ?: -1
-        return ErrandData.lv("polizia", 0, JobBook.lv(d, 0)) / 3.6f
     }
 
     /** the suspect as a traffic pose (x, y, heading, variant, speed, riders) for the boat renderer; null when none */
@@ -86,5 +77,7 @@ object PoliceRun {
         if (variant < 0) return null
         return floatArrayOf(c.x, c.y, c.h, variant.toFloat(), c.speed, 0f)
     }
+    fun start() { JobBook.active = "polizia"; nextT = 3f; chase = null
+        Events.post("TURNO DI POLIZIA INIZIATO", Events.GOOD, "aspetta la prima chiamata", cooldownMs = 0) }
     fun stop() { chase = null; pending = null; if (on) JobBook.active = null; GameState.policePhase = -1; if (GameState.wpName == "Sospettato") GameState.clearWaypoint() }
 }

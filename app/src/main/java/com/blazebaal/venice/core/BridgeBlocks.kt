@@ -22,6 +22,20 @@ object BridgeBlocks {
         return out.copyOf(o)
     }
 
+    /** the span of a bridge and the most headroom under it, over the middle of its water: x, y, rotation, half length,
+     *  half width, metres above the water (core/JobRules.RouteFit: tall boats) */
+    fun headroom(d: FloatArray, x: Float, y: Float, rot: Float, sx: Float, sy: Float, sz: Float, z0: Float): FloatArray? {
+        var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var hw = 0f; var i = 0
+        while (i + 2 < d.size) { minX = min(minX, d[i]); maxX = max(maxX, d[i]); hw = max(hw, abs(d[i + 1])); i += STRIDE }
+        if (maxX - minX < 0.5f) return null
+        val lo = FloatArray(NB) { Float.MAX_VALUE }; val span = maxX - minX; i = 0
+        while (i + 2 < d.size) { val k = ((d[i] - minX) / span * (NB - 1)).roundToInt().coerceIn(0, NB - 1); lo[k] = min(lo[k], d[i + 2]); i += STRIDE }
+        var top = -Float.MAX_VALUE
+        for (k in NB / 4..NB * 3 / 4) if (lo[k] < Float.MAX_VALUE) top = max(top, lo[k] * sz + z0)
+        val mid = (minX + maxX) / 2f * sx
+        return floatArrayOf(x + cos(rot) * mid, y + sin(rot) * mid, rot, span * abs(sx) / 2f, hw * sy, top)
+    }
+
     /** d: the bridge mesh (STRIDE floats a vertex), placed at x, y, rotation rot, stretched sx, sy, sz with the vertical
      *  offset z0; boxes (x, y, rotation, half length, half width) appended to out */
     fun blocks(d: FloatArray, x: Float, y: Float, rot: Float, sx: Float, sy: Float, sz: Float, z0: Float, out: MutableList<FloatArray>, water: (Float, Float) -> Boolean = { _, _ -> true }) {

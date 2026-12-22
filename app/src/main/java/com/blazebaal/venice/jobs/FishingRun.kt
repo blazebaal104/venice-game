@@ -19,15 +19,9 @@ object FishingRun {
     /** the catch card: what was just landed and whether it is a record (the HUD shows it while the phase is CATCH) */
     @Volatile var card: Fishing.Catch? = null; @Volatile var cardRecord = false; @Volatile var cardAt = 0L
 
-    /** once a frame on the GL thread; returns the top speed (m/s) while fishing, NaN when not */
-    fun tick(dt: Float, x: Float, y: Float, h: Float, v: Float, assets: AssetManager, lat0: Double, lon0: Double, taxiOn: Boolean, ctx: android.content.Context): Float {
-        val req = GameState.jobRequest
-        if (req != null) {
-            GameState.jobRequest = null
-            if (req == "-") stop(ctx)
-            else if (req == JobBook.FISHER.id && !taxiOn) start(assets, lat0, lon0, x, y, ctx)
-        }
-        if (!on) { GameState.fishPhase = -1; return Float.NaN }
+    /** once a frame on the GL thread */
+    fun tick(dt: Float, x: Float, y: Float, h: Float, v: Float, ctx: android.content.Context) {
+        if (!on) { GameState.fishPhase = -1; return }
         val cal = Calendar.getInstance()
         val hour = cal.get(Calendar.HOUR_OF_DAY); val month = cal.get(Calendar.MONTH) + 1
         val dow = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1          // 1 Monday .. 7 Sunday
@@ -43,7 +37,7 @@ object FishingRun {
             GameState.fishSell = false
             if (m != null) {
                 if (kotlin.math.abs(v) > 1.2f) Events.post("FERMA LA BARCA AL MOLO PER VENDERE", Events.WARN, cooldownMs = 0)
-                else { val eur = f.sell(m, dow, hour, System.currentTimeMillis(), ev); if (eur > 0f) Jobs.credit(eur) }
+                else { val eur = f.sell(m, dow, hour, System.currentTimeMillis(), ev); if (eur > 0f) { Jobs.credit(eur); JobStats.task("pesca", eur) } }
             }
         }
         // the reel's ratchet while winding in
@@ -65,24 +59,25 @@ object FishingRun {
             }
         }
         saveT -= dt; if (saveT <= 0f) { saveT = 20f; save(ctx) }
-        return f.topSpeedKmh / 3.6f
     }
 
-    private fun start(assets: AssetManager, lat0: Double, lon0: Double, x: Float, y: Float, ctx: android.content.Context) {
-        if (!FishData.loaded) {
-            FishData.parse(assets.open("jobs/fishing.txt").bufferedReader().readText(), lat0, lon0)
-            JobBook.loadFishing(ctx)
-        }
+    /** the fish, the zones, your records: read once when the game opens (the diary can be read before any shift) */
+    @Synchronized fun load(assets: AssetManager, lat0: Double, lon0: Double, ctx: android.content.Context) {
+        if (FishData.loaded) return
+        FishData.parse(assets.open("jobs/fishing.txt").bufferedReader().readText(), lat0, lon0)
+        JobBook.loadFishing(ctx)
+    }
+    fun start(assets: AssetManager, lat0: Double, lon0: Double, x: Float, y: Float, ctx: android.content.Context) {
+        load(assets, lat0, lon0, ctx)
         JobBook.active = JobBook.FISHER.id
         val z = FishData.nearestZone(x, y)
-        if (z != null) { GameState.wpX = z.x; GameState.wpY = z.y; GameState.wpName = z.name }
+        if (z != null) GameState.jobWaypoint(z.x, z.y, z.name)
         Events.post("TURNO DI PESCA INIZIATO", Events.GOOD, if (z != null) "zona più vicina: ${z.name}" else "", cooldownMs = 0)
     }
     fun stop(ctx: android.content.Context) {
         if (!on) return
         JobBook.active = null; GameState.fishPhase = -1; card = null
         save(ctx); GameState.clearWaypoint()
-        Events.post("TURNO DI PESCA FINITO", Events.GOOD, "il pescato resta in stiva", cooldownMs = 0)
     }
     private fun save(ctx: android.content.Context) { JobBook.save() }
 }

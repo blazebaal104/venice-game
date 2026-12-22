@@ -796,13 +796,15 @@ private fun Suite.define() {
             val cuts = c0.map { if (side == "left") it else floatArrayOf(w - it[2], it[1], w - it[0], it[3]) }
             val s = (if (w > 2000f) 2.8f else 2f) * hud
             val lay = com.blazebaal.venice.core.HudSafe.Layout(w, hh, s, cuts)
-            val boxes = lay.boxes()
-            for (dmg in listOf(false, true)) { val f = lay.fuelPill(dmg); check(f[3] <= boxes.getValue("left column")[3] && f[1] >= boxes.getValue("speedo")[3]) { "$name $side x$hud: the fuel gauge isn't under the speedometer" } }
+            for (job in listOf(false, true)) {
+            val boxes = lay.boxes(job) + (if (job) mapOf("banner" to lay.banner(true, true, true).box) else emptyMap())
+            run { val f = lay.fuelPill(); check(f[1] >= boxes.getValue("speedo")[3] && f[3] < hh * 0.62f) { "$name $side x$hud: the fuel gauge isn't under the speedometer" } }
             // the right column stays where it always was (the player's choice), camera hole or not
             for ((n, b) in boxes) if (n != "right column") for (c in cuts) check(!com.blazebaal.venice.core.HudSafe.overlaps(b, c)) { "$name $side x$hud: the $n is on the camera" }
             val list = boxes.entries.toList()
             for (a in list.indices) for (b in a + 1 until list.size) check(!com.blazebaal.venice.core.HudSafe.overlaps(list[a].value, list[b].value)) { "$name $side x$hud: ${list[a].key} overlaps ${list[b].key}" }
             for ((n, b) in boxes) check(b[0] >= 0f && b[2] <= w && b[1] >= 0f && b[3] <= hh) { "$name $side x$hud: the $n is off the screen" }
+            }
             out.add("$name/$side/x$hud dx ${lay.rightDx.toInt()} ${lay.leftDx.toInt()}")
         }
         out.joinToString(", ")
@@ -949,8 +951,13 @@ private fun Suite.define() {
         val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) }
         check(pts.any { it.name == "Ospedale" }) { "no hospital berth" }
         val out = ArrayList<String>()
+        JobRules.parse(File(assets, "jobs/jobs.txt").readText()); val pl = RoutePlanner(world)
         for (id in listOf("merci", "ambulanza")) {
-            val e = com.blazebaal.venice.core.Errand(world, ED.def(id), pts, 11L)
+            val e = com.blazebaal.venice.core.Errand(world, ED.def(id), 11L)
+            val st = JobRules.start(id, pts, 0f, 0f) ?: throw Failed("$id has no base")
+            val trip = JobTrips.pick(id, pts, ED.def(id).pickups, ED.def(id).drops, st.x, st.y, pl, java.util.Random(11L)) ?: throw Failed("$id: no trip from its base")
+            check(trip.run in 300f..3500f && trip.toA <= 2000f) { "$id trip ${trip.toA} + ${trip.run} m" }
+            e.assign(trip)
             fun goMoor(p: CallPoint) {
                 val h = if (kotlin.math.hypot(p.nx, p.ny) > 0.5f) kotlin.math.atan2(p.nx, -p.ny) else 0f
                 e.update(0.05f, p.cx, p.cy, h, 0.5f, 0f)
@@ -979,7 +986,7 @@ private fun Suite.define() {
         val planner = RoutePlanner(world)
         fun run(follow: Boolean): Pair<com.blazebaal.venice.core.Chase.Phase, Int> {
             val c = com.blazebaal.venice.core.Chase(3L); c.solid = { x, y -> world.solid(x, y) }
-            c.begin(233f, -441f, 0f, 0.3f)      // the Bacino di San Marco
+            JobRules.parse(File(assets, "jobs/jobs.txt").readText()); c.begin(233f, -441f, 0f, 0.3f)      // the Bacino di San Marco
             var px = 233f - 60f; var py = -441f; var landSteps = 0
             for (i in 0 until 6000) {
                 var pv = 0f
@@ -1003,6 +1010,7 @@ private fun Suite.define() {
         val pairs = names.mapNotNull { (a, b) -> val pa = pts.firstOrNull { it.name == a }; val pb = pts.firstOrNull { it.name == b }; if (pa != null && pb != null) pa to pb else null }
         check(pairs.size == names.size) { "missing crossings: ${pairs.size}/${names.size}" }
         for ((a, b) in pairs) check(kotlin.math.hypot(a.cx - b.cx, a.cy - b.cy) in 30f..450f) { "${a.name}-${b.name} is not a crossing (${kotlin.math.hypot(a.cx - b.cx, a.cy - b.cy)} m)" }
+        JobRules.parse(File(assets, "jobs/jobs.txt").readText())
         // rhythm against mashing
         fun speedWith(gap: Float): Float {
             val t = com.blazebaal.venice.core.Traghetto(world, pairs, 1L); val ev = ArrayList<com.blazebaal.venice.core.Traghetto.Ev>()
@@ -1025,6 +1033,60 @@ private fun Suite.define() {
         while (t.phase != com.blazebaal.venice.core.Traghetto.Phase.RESULT && n < 3000) { for (e in t.update(0.05f, b.cx, b.cy, 0f, 0f)) if (e is com.blazebaal.venice.core.Traghetto.Ev.Paid) paid = e.eur; n++ }
         check(paid > 20f && t.aboard == 0) { "paid $paid, still aboard ${t.aboard}" }
         "rhythm ${"%.2f".format(good)} m/s vs mash ${"%.2f".format(mash)}; ${a.name}->${b.name} € ${paid.toInt()}"
+    }
+    test("jobs: every base is on the water, every destination a job can send you to has a way there its boat fits through") {
+        JobRules.parse(File(assets, "jobs/jobs.txt").readText())
+        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world)
+        val pl = RoutePlanner(world); val out = ArrayList<String>()
+        for (job in listOf("taxi", "polizia", "ambulanza", "merci", "traghetto", "pesca")) {
+            val b = JobRules.boats.getValue(job)
+            for (bs in JobRules.bases.filter { it.job == job }) {
+                val st = JobRules.start(job, pts.filter { it.name == bs.point }, 0f, 0f) ?: throw Failed("$job: no base at ${bs.point}")
+                check(world.solid(st.x, st.y) < 0.5f) { "$job starts on land at ${bs.point}" }
+                check(pl.routeTaxi(st.x, st.y, -330f, 380f) != null) { "$job is shut in at ${bs.point}" }
+            }
+            check(b.max >= b.stock && b.topK(5) >= b.topK(0)) { "$job speeds" }
+        }
+        val ED = com.blazebaal.venice.core.ErrandData; ED.parse(File(assets, "jobs/errands.txt").readText())
+        for (job in listOf("merci", "ambulanza")) {
+            val st = JobRules.start(job, pts, 0f, 0f)!!; var x = st.x; var y = st.y; val rnd = java.util.Random(5); val b = JobRules.boats.getValue(job); var n = 0; var far = 0f
+            for (k in 0 until 6) {
+                val t = JobTrips.pick(job, pts, ED.def(job).pickups, ED.def(job).drops, x, y, pl, rnd) ?: throw Failed("$job: nowhere to go from $x, $y")
+                val r = pl.routeFit(t.a.cx, t.a.cy, t.b.cx, t.b.cy, b.beam, b.air) ?: throw Failed("$job: no way ${t.a.name} -> ${t.b.name}")
+                check(RouteFit.problem(r, world, b.beam, b.air, Obstacles.headroom) == null) { "$job does not fit ${t.a.name} -> ${t.b.name}" }
+                check(t.run >= 299f && (t.special || t.run <= 2001f)) { "$job ${t.a.name} -> ${t.b.name} is ${t.run} m" }
+                x = t.b.cx; y = t.b.cy; n++; far = maxOf(far, t.run)
+            }
+            out.add("$job $n trips, longest ${far.toInt()} m")
+        }
+        out.joinToString("; ")
+    }
+    test("words into a box: broken between words, smaller when they must, never cut") {
+        val W = com.blazebaal.venice.core.WordFit
+        val wide = { t: String, z: Float -> t.length * z * 0.5f }
+        for (t in listOf("Lettiga ammortizzata", "Granchio e cannolicchio", "Mulinello a 5 cuscinetti", "Finisci prima il turno da Pescatore e poi inizia")) for (w in listOf(60f, 90f, 200f)) for (h in listOf(14f, 30f)) {
+            val f = W.fit(t, w, h, 13f, 8f, wide)
+            check(f.lines.joinToString(" ") == t) { "'$t' lost words: ${f.lines}" }
+            if (f.size > 4.9f) for (l in f.lines) check(wide(l, f.size) <= w + 0.01f) { "'$l' wider than $w" }
+        }
+        check(com.blazebaal.venice.core.Italian.count(1, "pesce", "pesci") == "1 pesce" && com.blazebaal.venice.core.Italian.count(2, "pesce", "pesci") == "2 pesci") { "plurals" }
+        "ok"
+    }
+    test("HUD: throttle, trim, lift and the job banner have their own room on an S26 and on small A-series phones") {
+        val out = ArrayList<String>()
+        for ((n, q) in mapOf("S26" to floatArrayOf(2340f, 1080f, 3f), "A15" to floatArrayOf(2340f, 1080f, 2.8125f), "A05" to floatArrayOf(1600f, 720f, 2f), "A03" to floatArrayOf(1600f, 720f, 1.875f), "small" to floatArrayOf(1480f, 720f, 2f))) {
+            val L = com.blazebaal.venice.core.HudSafe.Layout(q[0], q[1], q[2], emptyList()); val s = q[2]
+            check(L.trimGap >= 18 * s) { "$n: ${L.trimGap / s} dp between the trim buttons" }
+            check(L.trimUpC[1] - L.engineC[1] >= 44 * s && L.trimDownC[1] + 20 * s <= q[1]) { "$n: trim on the engine button or off the screen" }
+            for (way in listOf(false, true)) for (pl in listOf(false, true)) for (mt in listOf(false, true)) {
+                val b = L.banner(way, pl, mt)
+                check(b.text[2] - b.text[0] >= 120 * s) { "$n: only ${(b.text[2] - b.text[0]) / s} dp for the words" }
+                check(b.icon[2] <= b.text[0] && b.text[2] <= (b.way?.get(0) ?: b.box[2]) && (b.meter == null || b.meter!![1] >= b.lines[if (pl) 2 else 1]) && b.lines.last() <= b.box[3]) { "$n: banner parts overlap" }
+            }
+            out.add("$n trim ${(L.trimGap / s).toInt()} dp, words ${((L.banner(true, true, false).text.let { it[2] - it[0] }) / s).toInt()} dp")
+        }
+        out.joinToString("; ")
     }
     test("hull zones: blows land where they hit, each zone hurts its own way; insurance pays its share") {
         val z = HullZones()

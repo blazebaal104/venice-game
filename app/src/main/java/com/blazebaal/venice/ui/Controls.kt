@@ -173,6 +173,11 @@ object GameState {
     @Volatile var wpX = Float.NaN; @Volatile var wpY = Float.NaN
     @Volatile var wpName = ""
     fun hasWaypoint() = !wpX.isNaN()
+    /** the pin belongs to a job: its route is made for the job's boat, and the job's banner shows the way (no loose arrow) */
+    @Volatile var wpJob = false
+    fun jobWaypoint(x: Float, y: Float, name: String) { wpX = x; wpY = y; wpName = name; wpJob = true }
+    /** a job's own vessel (police, ambulance, cargo, gondola): no fuel of yours; [noMotor]: rowed, no engine controls at all */
+    @Volatile var serviceBoat = false; @Volatile var noMotor = false
     /** set by the renderer: plans the route to a pin right now, even while the game is frozen behind a page (the map) */
     @Volatile var planHook: ((Float, Float) -> Unit)? = null
     // ---- the taxi shift (render/GameRenderer.taxiTick writes, the HUD and the Lavori page read / ask)
@@ -216,7 +221,7 @@ object GameState {
     /** the last fare, shown on the result card: fare, tip, stars, method, comment; the time it came */
     @Volatile var taxiResult: String = ""; @Volatile var taxiResultAt = 0L
     @Volatile var taxiPlayerPreset = ""
-    fun clearWaypoint() { wpX = Float.NaN; wpY = Float.NaN; wpName = ""; route = null; routeDraw = null; routeDashed = false }
+    fun clearWaypoint() { wpJob = false; wpX = Float.NaN; wpY = Float.NaN; wpName = ""; route = null; routeDraw = null; routeDashed = false }
     /** the navigator's route along the canals (x0, y0, x1, y1...), where to steer now, and the distance left on it */
     @Volatile var route: FloatArray? = null
     /** true when no route through the water was found and [route] is only the straight line to the pin: the maps
@@ -230,6 +235,8 @@ object GameState {
     @Volatile var healthFlash = 0f
     @Volatile var wasted = 0f
     @Volatile var black = 0f
+    /** the fade out before a shift starts or ends */
+    @Volatile var jobBlack = 0f
     @Volatile var wrecked = false
     @Volatile var aimX = Float.NaN; @Volatile var aimY = Float.NaN
     @Volatile var routeLeft = 0f

@@ -11,7 +11,6 @@ import com.blazebaal.venice.ui.GameState
 
 object ErrandRun {
     @Volatile var run: Errand? = null; private set
-    private var points: List<CallPoint>? = null
     private val counts = HashMap<String, Pair<Int, Float>>()
     @Volatile var lastPaid = ""; @Volatile var lastPaidAt = 0L
 
@@ -27,18 +26,13 @@ object ErrandRun {
         c.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putInt("job_${id}_done", n).putFloat("job_${id}_earned", e).apply()
     }
 
-    /** once a frame; returns the top speed (m/s) or NaN when no errand runs. [onRequest] is true when this tick took the
-     *  job request (so the fisherman doesn't) */
-    fun tick(dt: Float, x: Float, y: Float, h: Float, v: Float, impact: Float, world: WorldMap, assets: android.content.res.AssetManager, ctx: Context): Float {
-        val req = GameState.jobRequest
-        if (req != null && (req == "merci" || req == "ambulanza" || (req == "-" && on))) {
-            GameState.jobRequest = null
-            if (req == "-") stop(ctx) else start(req, world, assets, x, y)
-        }
+    /** once a frame; the next order is looked for on a worker (core/JobTrips) */
+    fun tick(dt: Float, x: Float, y: Float, h: Float, v: Float, impact: Float, world: WorldMap, ctx: Context) {
         val r = run
-        if (r == null || !on) { GameState.errandPhase = -1; return Float.NaN }
+        if (r == null || !on) { GameState.errandPhase = -1; return }
         val d = JobBook.ALL.first { it.id == r.def.id }
-        r.careLevel = JobBook.lv(d, 1); r.hullLevel = JobBook.lv(d, 2)
+        if (r.phase == Errand.Phase.IDLE) order(r, world, x, y, dt)
+        r.levels = JobBook.total(d); r.careLevel = JobBook.lv(d, 1); r.hullLevel = JobBook.lv(d, 2)
         if (GameState.errandMoor) { GameState.errandMoor = false; if (r.moor(x, y, h)) GameState.clearWaypoint() }
         for (e in r.update(dt, x, y, h, v, impact)) when (e) {
             is Errand.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, cooldownMs = 0)
@@ -49,36 +43,48 @@ object ErrandRun {
                 else -> Audio.event(Audio.EV_DEPART, 1f, x, y)
             }
             is Errand.Ev.Paid -> {
-                Jobs.credit(e.eur)
+                Jobs.credit(e.eur); JobStats.task(r.def.id, e.eur, e.stars.toFloat())
                 val (n, earned) = counts[r.def.id] ?: (0 to 0f); counts[r.def.id] = (n + 1) to (earned + e.eur); save(ctx, r.def.id)
                 lastPaid = "${String.format("%.2f", e.eur)}|${e.stars}|${e.line}"; lastPaidAt = System.currentTimeMillis()
                 Events.post("PAGATO € ${String.format("%.2f", e.eur).replace('.', ',')}", Events.GOOD, e.line, cooldownMs = 0)
             }
         }
-        // the beacon: the waypoint to where the job is now
         val tg = r.target
-        if (tg != null && (r.phase == Errand.Phase.TO_A || r.phase == Errand.Phase.TO_B) && (GameState.wpName != tg.name)) { GameState.wpX = tg.cx; GameState.wpY = tg.cy; GameState.wpName = tg.name }
+        if (tg != null && (r.phase == Errand.Phase.TO_A || r.phase == Errand.Phase.TO_B)) GameState.jobWaypoint(tg.cx, tg.cy, tg.name)
         GameState.errandPhase = r.phase.ordinal; GameState.errandCan = r.canMoor; GameState.errandHint = r.hint
-        // the load slows the boat (cargo); the engine ladder sets the top speed
-        var cap = ErrandData.lv(r.def.id, 0, JobBook.lv(d, 0)) / 3.6f
-        if (r.def.kgMax > 0f && r.phase.ordinal >= Errand.Phase.TO_B.ordinal && r.phase != Errand.Phase.RESULT) cap *= 1f - 0.25f * r.kg / r.def.kgMax
-        return cap
+    }
+    /** how heavy the boat is with its load, 0 empty .. 1 full (the renderer makes it slower to start, stop and turn) */
+    fun load(): Float { val r = run ?: return 0f; return if (on && r.def.kgMax > 0f && r.phase.ordinal in Errand.Phase.TO_B.ordinal..Errand.Phase.UNLOAD.ordinal) r.kg / r.def.kgMax else 0f }
+
+    // ---- the next order
+    private val exec = java.util.concurrent.Executors.newSingleThreadExecutor { q -> Thread(q, "job-orders").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+    private var pending: java.util.concurrent.Future<JobTrip?>? = null
+    private var planner: RoutePlanner? = null
+    private var retry = 0f
+    private fun order(r: Errand, world: WorldMap, x: Float, y: Float, dt: Float) {
+        val f = pending
+        if (f == null) {
+            retry -= dt; if (retry > 0f) return
+            val pts = JobPoints.points ?: return
+            val pl = planner ?: RoutePlanner(world).also { planner = it }
+            pending = exec.submit<JobTrip?> { try { JobTrips.pick(r.def.id, pts, r.def.pickups, r.def.drops, x, y, pl, java.util.Random()) } catch (t: Throwable) { android.util.Log.e("Venice", "order", t); null } }
+        } else if (f.isDone) {
+            pending = null
+            val t = try { f.get() } catch (e: Exception) { null }
+            if (t != null) { r.assign(t); if (t.special) Events.post(if (r.def.health) "CHIAMATA SPECIALE" else "ORDINE SPECIALE", Events.GOOD, "più lontano, paga di più", cooldownMs = 0) }
+            else { retry = 4f; Events.post("NESSUNA CHIAMATA IN ZONA", Events.INFO, "spostati verso il centro", cooldownMs = 20000) }
+        }
     }
 
-    private fun start(id: String, world: WorldMap, assets: android.content.res.AssetManager, x: Float, y: Float) {
+    fun start(id: String, world: WorldMap, assets: android.content.res.AssetManager) {
         if (ErrandData.defs.isEmpty()) ErrandData.parse(assets.open("jobs/errands.txt").bufferedReader().readText())
-        val pts = points ?: CallPoint.onStops(CallPoint.parse(assets.open("taxi_points.txt").bufferedReader().readLines()), Ground.stops, world)
-            .filter { CallPoint.usable(it, world) }.also { points = it }
-        if (pts.isEmpty()) { Events.post("NESSUN PUNTO DISPONIBILE", Events.WARN, cooldownMs = 0); return }
-        val r = Errand(world, ErrandData.def(id), pts, System.nanoTime())
-        r.next(x, y)
-        run = r; JobBook.active = id
-        Events.post("TURNO INIZIATO: ${r.def.title.uppercase()}", Events.GOOD, "vai a ${r.a?.name}", cooldownMs = 0)
+        pending?.cancel(true); pending = null; retry = 0f
+        run = Errand(world, ErrandData.def(id), System.nanoTime()); JobBook.active = id
+        Events.post("TURNO INIZIATO: ${run!!.def.title.uppercase()}", Events.GOOD, "aspetta la prima chiamata", cooldownMs = 0)
     }
-    fun stop(ctx: Context) {
-        run?.stop(); run = null
+    fun stop() {
+        run?.stop(); run = null; pending?.cancel(true); pending = null
         if (JobBook.active == "merci" || JobBook.active == "ambulanza") JobBook.active = null
         GameState.errandPhase = -1; GameState.clearWaypoint()
-        Events.post("TURNO FINITO", Events.GOOD, cooldownMs = 0)
     }
 }

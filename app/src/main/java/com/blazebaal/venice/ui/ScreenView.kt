@@ -122,7 +122,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.MAP -> { pickingSpawn = false; open(mapReturn) }
             Screen.ONLINE -> open(onlineReturn)
             Screen.CHARACTER -> { charPage.cancel(); open(Screen.MENU) }
-            Screen.JOBS -> if (jobView != 0) { jobView = 0; upDef = null; pageT0 = System.nanoTime() } else open(Screen.NONE)
+            Screen.JOBS -> if (jobView == 0 && jobsPage.back()) {} else if (jobView != 0) { jobView = 0; upDef = null; pageT0 = System.nanoTime() } else open(Screen.NONE)
             Screen.DEALER -> dealerPage.back()
             Screen.WORKSHOP -> workshopPage.back()
             Screen.FUEL -> fuelPage.back()
@@ -167,7 +167,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             invalidate()
             return true
         }
-        if ((Controls.screen == Screen.MENU || (Controls.screen == Screen.JOBS && Controls.menuTaxi)) && menuTouch(e)) { invalidate(); return true }
+        if (Controls.screen == Screen.JOBS && Controls.menuTaxi && listTouch(e)) { invalidate(); return true }
+        if (Controls.screen == Screen.MENU && menuTouch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.CHARACTER && charPage.touch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.DEALER && dealerPage.touch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.WORKSHOP && workshopPage.touch(e)) { invalidate(); return true }
@@ -234,7 +235,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (sc == Screen.WORKSHOP) workshopPage.opened()
             if (sc == Screen.FUEL) fuelPage.opened()
             gui.consumeScroll(); lastScreen = sc
-            pageT0 = System.nanoTime(); leftScroll = 0f; rightScroll = 0f; upScroll = 0f; if (sc == Screen.JOBS) jobView = 0
+            pageT0 = System.nanoTime(); leftScroll = 0f; rightScroll = 0f; upScroll = 0f; if (sc == Screen.JOBS) { jobView = 0; jobsPage.reset() }
         }
         if (sc == Screen.NONE) return
         c = canvas; ink.c = canvas
@@ -410,6 +411,17 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     /** drag on the boat window spins the boat: the finger sets its angular speed (gently), released it keeps turning
      *  and slows to a stop (handled before the widget kit; the renderer integrates the spin) */
     private var boatLastT = 0L
+    private var listDown = 0; private var listX = 0f; private var listY = 0f
+    /** the jobs list: a finger moving sideways on the taxi turns it, up or down it scrolls the page */
+    private fun listTouch(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { listDown = if (boatWin.contains(e.x, e.y)) 1 else 0; listX = e.x; listY = e.y; return false }
+        if (listDown == 1 && e.actionMasked == MotionEvent.ACTION_MOVE) {
+            val ax = abs(e.x - listX); val ay = abs(e.y - listY)
+            if (max(ax, ay) > 8 * dp) { listDown = if (ax > ay) 2 else 0
+                if (listDown == 2) { val q = MotionEvent.obtain(e); q.action = MotionEvent.ACTION_CANCEL; gui.touch(q); q.recycle(); boatDrag = true; boatLastX = e.x; boatLastT = e.eventTime; Controls.menuBoatDragging = true } }
+        }
+        return listDown == 2 && menuTouch(e)
+    }
     private fun menuTouch(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> if (boatWin.contains(e.x, e.y)) { boatDrag = true; boatLastX = e.x; boatLastT = e.eventTime; Controls.menuBoatDragging = true; return true }
@@ -468,9 +480,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private fun fitLabel(t: String, x: Float, y: Float, maxW: Float, size: Float, color: Int, face: android.graphics.Typeface = Theme.condensed, spacing: Float = 0f) {
         var sz = size
         while (sz > 9.5f && ink.width(t, sz, face, spacing) > maxW) sz -= 0.5f
-        var s2 = t
-        while (s2.length > 3 && ink.width(s2, sz, face, spacing) > maxW) s2 = s2.dropLast(2).trimEnd() + "…"
-        ink.label(s2, x, y, sz, color, face = face, spacing = spacing)
+        while (sz > 6.5f && ink.width(t, sz, face, spacing) > maxW) sz -= 0.25f
+        // still too long: narrower letters, never a cut word
+        ink.text.textScaleX = min(1f, maxW / max(1f, ink.width(t, sz, face, spacing)))
+        ink.label(t, x, y, sz, color, face = face, spacing = spacing); ink.text.textScaleX = 1f
     }
 
     // ================================================================ JOBS
@@ -493,111 +506,25 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private val trackCols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE)
     private val trackIcons = arrayOf("engine", "seat", "shield")
 
+    private val jobsPage by lazy { JobsPage(context, ink, gui).also { p ->
+        p.onClose = { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; open(Screen.NONE) }
+        p.onUpgrades = { d, t -> upDef = d; jobView = 1; upTrack = t; upScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() }
+        p.onProfile = { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; jobView = 4; logScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() }
+        p.onDiary = { jobView = 3; logScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() } } }
     private fun drawJobs() {
         // the 3D window is set once a frame, never cleared in between (the GL thread read the empty rect now and then:
         // the flicker of the taxi)
+        com.blazebaal.venice.SelfTest.jobsCard?.let { jobView = 0; jobsPage.show(it); com.blazebaal.venice.SelfTest.jobsCard = null }
+        com.blazebaal.venice.SelfTest.jobsUp?.let { (id, t) -> upDef = com.blazebaal.venice.jobs.JobBook.ALL.firstOrNull { it.id == id }; upTrack = t; jobView = 1; upScroll = 0f; com.blazebaal.venice.SelfTest.jobsUp = null }
+        com.blazebaal.venice.SelfTest.jobsAsk?.let { jobsPage.askFor(it); com.blazebaal.venice.SelfTest.jobsAsk = null }
         if (jobView == 1) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawUpgrades(); return }
         if (jobView == 3) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawFishLog(); return }
         if (jobView == 4) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawProfile(); return }
-        // the frame, with a hole where the 3D taxi shows through (drawn by the GL view under this one)
-        val top = m + 50 * dp; val gap = 12 * dp
-        val cardH = (H - top - m - gap) / 2f            // the taxi on top, the other jobs in a row under it
-        val card = RectF(m, top, W - m, top + cardH)
-        val win = RectF(card.left + 10 * dp, card.top + 10 * dp, card.left + 10 * dp + min(card.width() * 0.36f, cardH * 2.2f), card.bottom - 10 * dp)
-        holePath.reset(); holePath.addRoundRect(win, 16 * dp, 16 * dp, Path.Direction.CW)
-        val sv0 = c.save(); c.clipOutPath(holePath)
-        ink.backdrop(W, H, 245)
-        if (gui.topBar("Lavori", W, m)) { c.restoreToCount(sv0); Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; open(Screen.NONE); return }
-        // the profile: every job's numbers, the records, the achievements
-        run {
-            // beside the title: at the right end it covered "Fine" and the money
-            val px = m + 4 * dp + ink.width("Lavori", 26f, Theme.black) + 20 * dp
-            val pr = RectF(px, m + 1 * dp, px + 150 * dp, m + 35 * dp)
-            ink.panel(pr, pr.height() / 2, Color.argb(160, 255, 214, 90))
-            ink.icon("trophy", pr.left + 18 * dp, pr.centerY(), Theme.YELLOW, 0.7f)
-            ink.label("PROFILO  ${com.blazebaal.venice.core.Achievements.unlocked.size}/${com.blazebaal.venice.core.Achievements.GOALS.size}", pr.left + 34 * dp, pr.centerY() + 4 * dp, 11.5f, Theme.TEXT, face = Theme.black, spacing = 0.05f)
-            if (gui.tapped(pr)) { c.restoreToCount(sv0); Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; jobView = 4; logScroll = 0f; pageT0 = System.nanoTime(); return }
-        }
-        // ---- the taxi's card
-        val k = pageK()
-        val e = 1f - (1f - k) * (1f - k) * (1f - k)
-        jobCard(card, e)
-        c.restoreToCount(sv0)
-        boatWin.set(win)
-        Controls.menuBoatRect = intArrayOf(win.left.toInt(), win.top.toInt(), win.right.toInt(), win.bottom.toInt()); Controls.menuTaxi = true
-        // a warm rim round the picture of the taxi, and its name under it
-        ink.stroke.color = Color.argb(200, 255, 236, 170); ink.stroke.strokeWidth = 2 * dp; c.drawRoundRect(win, 16 * dp, 16 * dp, ink.stroke)
-        ink.text.setShadowLayer(4 * dp, 0f, 1 * dp, Color.BLACK)
-        ink.label("IL TUO TAXI", win.left + 12 * dp, win.bottom - 10 * dp, 8.5f, Color.argb(220, 255, 220, 120), spacing = 0.2f)
-        ink.text.clearShadowLayer()
-        // ---- the other jobs: a row of cards under the taxi's
-        val jobs = com.blazebaal.venice.jobs.JobBook.ALL
-        val cw = (W - 2 * m - gap * (jobs.size - 1)) / jobs.size
-        for ((n, d) in jobs.withIndex()) {
-            val e2 = ((k * 1.6f - (n + 1) * 0.12f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
-            val y0 = top + cardH + gap + (1f - e2) * 24 * dp
-            otherCard(RectF(m + n * (cw + gap), y0, m + n * (cw + gap) + cw, y0 + cardH), d, e2)
-        }
-    }
-
-    /** a job's card in the row: its colour, its live picture, its name and stats, the shift button; tap for the upgrades */
-    private fun otherCard(r: RectF, d: com.blazebaal.venice.jobs.JobBook.Def, e: Float) {
-        val JB = com.blazebaal.venice.jobs.JobBook
-        val rad = 20 * dp
-        val col = d.color
-        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
-        ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255
-        ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, intArrayOf(Color.rgb(min(255, Color.red(col) + 50), min(255, Color.green(col) + 50), min(255, Color.blue(col) + 50)), col, d.dark), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-        c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
-        val clip = c.save(); ink.path.reset(); ink.path.addRoundRect(r, rad, rad, Path.Direction.CW); c.clipPath(ink.path)
-        ink.stroke.color = Color.argb(30, 255, 255, 255); ink.stroke.strokeWidth = 2 * dp
-        for (q in 0 until 3) { ink.path.reset(); val y0 = r.top + r.height() * (0.62f + q * 0.12f); ink.path.moveTo(r.left, y0)
-            var x = r.left; while (x < r.right) { x += 8 * dp; ink.path.lineTo(x, y0 + sin(x / (28 * dp) + t / 900f + q) * 4 * dp) }; c.drawPath(ink.path, ink.stroke) }
-        // the picture: the best fish turning (the fisherman), the job's sign otherwise
-        val pic = RectF(r.right - r.height() * 0.62f, r.top + 6 * dp, r.right - 6 * dp, r.top + r.height() * 0.5f)
-        if (d.id == "pesca" && com.blazebaal.venice.core.FishData.loaded) {
-            val FD = com.blazebaal.venice.core.FishData
-            val sp = JB.fishing.best.maxByOrNull { (id, cm) -> FD.sp(id).grams(cm) }?.key?.let { FD.sp(it) } ?: FD.sp("branzin")
-            FishView.draw(c, sp, pic, t / 1400f, 0.3f, 1)
-        } else ink.icon(d.icons[1], pic.centerX(), pic.centerY(), Color.argb(70, 255, 255, 255), pic.height() / (24 * dp) * 1.2f)
-        c.restoreToCount(clip)
-        ink.stroke.color = Color.argb(150, 255, 255, 255); ink.stroke.strokeWidth = 1.5f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
-        val tx = r.left + 14 * dp; val tw = r.width() - 28 * dp
-        fitLabel(d.title, tx, r.top + 30 * dp, tw * 0.75f, 18f, Color.WHITE, Theme.black)
-        val f = JB.fishing; val er = when (d.id) { "polizia" -> com.blazebaal.venice.jobs.PoliceRun.stats(); "traghetto" -> com.blazebaal.venice.jobs.TraghettoRun.stats(); else -> com.blazebaal.venice.jobs.ErrandRun.stats(d.id) }
-        val sub = when {
-            d.id == "pesca" && f.landed > 0 -> "${f.landed} pesci · ${f.count.size} specie · € ${f.earned.roundToInt()}"
-            er != null && er.first > 0 -> "${er.first} ${when (d.id) { "polizia" -> "arresti"; "traghetto" -> "traversate"; else -> "consegne" }} · € ${er.second.roundToInt()}"
-            else -> d.blurb
-        }
-        fitLabel(sub, tx, r.top + 48 * dp, tw * 0.75f, 10.5f, Color.argb(220, 255, 245, 235), Theme.condensedBold)
-        // the three ladders as dots
-        for (i in 0 until 3) {
-            val y = r.top + 68 * dp + i * 15 * dp
-            if (y > r.bottom - 54 * dp) break
-            ink.icon(d.icons[i], tx + 6 * dp, y - 3 * dp, Color.argb(220, 255, 255, 255), 0.45f)
-            for (dd in 0 until d.tracks[i].items.size - 1) { ink.fill.color = if (dd < JB.lv(d, i)) Color.WHITE else Color.argb(70, 255, 255, 255); c.drawCircle(tx + 20 * dp + dd * 9 * dp, y - 3 * dp, 2.6f * dp, ink.fill) }
-        }
-        // the shift button along the bottom, and the fish log for the fisherman
-        val on = JB.active == d.id
-        val sb = RectF(r.left + 10 * dp, r.bottom - 44 * dp, r.right - 10 * dp - (if (d.id == "pesca") 44 * dp else 0f), r.bottom - 10 * dp)
-        val held = gui.pressed && sb.contains(gui.downX, gui.downY)
-        ink.fill.color = if (held) Color.argb(230, 0, 0, 0) else Color.argb(190, 0, 0, 0); c.drawRoundRect(sb, sb.height() / 2, sb.height() / 2, ink.fill)
-        val lc = Color.rgb(min(255, Color.red(col) + 90), min(255, Color.green(col) + 90), min(255, Color.blue(col) + 90))
-        ink.icon(if (on) "close" else "play", sb.left + 18 * dp, sb.centerY(), lc, 0.65f)
-        fitLabel(if (on) "FINISCI TURNO" else "INIZIA TURNO", sb.left + 32 * dp, sb.centerY() + 4 * dp, sb.width() - 40 * dp, 11.5f, lc, Theme.black)
-        if (gui.tapped(sb)) {
-            if (!on && GameState.taxiOn) Events.post("FINISCI PRIMA IL TURNO TAXI", Events.WARN)
-            else { GameState.jobRequest = if (on) "-" else d.id; open(Screen.NONE) }
-            return
-        }
-        if (d.id == "pesca") {
-            val lb = RectF(sb.right + 6 * dp, sb.top, r.right - 10 * dp, sb.bottom)
-            ink.fill.color = Color.argb(190, 0, 0, 0); c.drawRoundRect(lb, lb.height() / 2, lb.height() / 2, ink.fill)
-            ink.icon("fish", lb.centerX(), lb.centerY(), lc, 0.75f)
-            if (gui.tapped(lb)) { jobView = 3; logScroll = 0f; pageT0 = System.nanoTime(); return }
-        }
-        if (gui.tapped(r)) { upDef = d; jobView = 1; upTrack = 0; upScroll = 0f; pageT0 = System.nanoTime() }
+        jobsPage.draw(W, H, m, pageK())
+        if (Controls.screen != Screen.JOBS || jobView != 0) return
+        val w = jobsPage.live; boatWin.set(w)
+        if (w.isEmpty) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false }
+        else { Controls.menuBoatRect = intArrayOf(w.left.toInt(), w.top.toInt(), w.right.toInt(), w.bottom.toInt()); Controls.menuTaxi = true }
     }
 
     /** the profile: the player, every job's numbers and records, the achievements with their progress */
@@ -657,10 +584,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     /** the fish log: every lagoon species, its three names, how many you landed and your record, turning in 3D */
     private fun drawFishLog() {
         ink.backdrop(W, H, 245)
-        if (gui.topBar("Registro pesci", W, m, "Indietro")) { jobView = 0; pageT0 = System.nanoTime(); return }
+        if (gui.topBar("Diario dei pesci", W, m, "Indietro")) { jobView = 0; pageT0 = System.nanoTime(); return }
         val FD = com.blazebaal.venice.core.FishData
         val f = com.blazebaal.venice.jobs.JobBook.fishing
-        if (!FD.loaded) { ink.label("Inizia un turno di pesca per aprire il registro", W / 2, H / 2, 15f, Theme.TEXT_DIM, Paint.Align.CENTER); return }
+        if (!FD.loaded) { ink.label("Sto aprendo il diario…", W / 2, H / 2, 15f, Theme.TEXT_DIM, Paint.Align.CENTER); return }
         val area = RectF(m, m + 50 * dp, W - m, H - m)
         val cols = if (W > 900 * dp) 3 else 2
         val gap = 10 * dp; val cw = (area.width() - gap * (cols - 1)) / cols; val ch = 118 * dp
@@ -699,101 +626,6 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.fill.color = Color.argb(200, 230, 240, 250); c.drawRoundRect(b, r * 0.08f, r * 0.08f, ink.fill)
         c.drawArc(RectF(cx - r * 0.28f, cy - r * 0.48f, cx + r * 0.28f, cy + r * 0.12f), 180f, 180f, false, ink.stroke)
         ink.fill.color = Color.argb(160, 16, 40, 70); c.drawCircle(cx, cy + r * 0.2f, r * 0.08f, ink.fill)
-    }
-
-    /** the taxi's yellow card: light sweeping over it, sparkles, the three parts you can upgrade, the shift button */
-    private fun jobCard(r: RectF, e: Float) {
-        val rad = 24 * dp
-        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
-        val sv = c.save(); c.translate(0f, (1f - e) * 30 * dp)
-        // glow under it, then the yellow: bright at the top left, deep amber at the bottom right
-        ink.fill.style = Paint.Style.FILL
-        ink.fill.color = Color.argb(70, 255, 170, 20); c.drawRoundRect(RectF(r.left - 3 * dp, r.top + 2 * dp, r.right + 3 * dp, r.bottom + 7 * dp), rad + 3 * dp, rad + 3 * dp, ink.fill)
-        ink.fill.alpha = 255; ink.fill.shader = LinearGradient(r.left, r.top, r.right, r.bottom, intArrayOf(Color.rgb(255, 222, 92), Color.rgb(250, 182, 30), Color.rgb(222, 120, 8)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        c.drawRoundRect(r, rad, rad, ink.fill); ink.fill.shader = null
-        val clip = c.save(); ink.path.reset(); ink.path.addRoundRect(r, rad, rad, Path.Direction.CW); c.clipPath(ink.path)
-        // soft light from the top left, fine diagonal pinstripes, a sheen across the top
-        ink.fill.alpha = 255; ink.fill.shader = RadialGradient(r.left + r.width() * 0.3f, r.top, r.width() * 0.6f, Color.argb(110, 255, 255, 230), Color.argb(0, 255, 255, 230), Shader.TileMode.CLAMP)
-        c.drawRect(r, ink.fill); ink.fill.shader = null
-        ink.stroke.color = Color.argb(22, 120, 60, 0); ink.stroke.strokeWidth = 6 * dp
-        var x = r.left - r.height(); while (x < r.right) { c.drawLine(x, r.bottom, x + r.height(), r.top, ink.stroke); x += 22 * dp }
-        // a beam of light sweeping across every few seconds
-        val ph = (t % 4200f) / 4200f
-        if (ph < 0.45f) {
-            val bx = r.left - r.height() + (r.width() + 2 * r.height()) * (ph / 0.45f)
-            ink.fill.alpha = 255; ink.fill.shader = LinearGradient(bx - 60 * dp, 0f, bx + 60 * dp, 0f, intArrayOf(Color.argb(0, 255, 255, 255), Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
-            ink.path.reset(); ink.path.moveTo(bx - 60 * dp, r.bottom); ink.path.lineTo(bx + 60 * dp, r.bottom); ink.path.lineTo(bx + 60 * dp + r.height() * 0.5f, r.top); ink.path.lineTo(bx - 60 * dp + r.height() * 0.5f, r.top); ink.path.close()
-            c.drawPath(ink.path, ink.fill); ink.fill.shader = null
-        }
-        // the big faded taxi sign in the corner
-        ink.icon("jobs", r.right - r.height() * 0.35f, r.top + r.height() * 0.42f, Color.argb(34, 120, 60, 0), r.height() / (24 * dp) * 0.9f)
-        // twinkles
-        for (q in 0 until 7) {
-            val sx = r.left + r.width() * (0.42f + 0.55f * ((q * 0.618f) % 1f)); val sy = r.top + r.height() * (0.15f + 0.7f * ((q * 0.382f + 0.2f) % 1f))
-            val tw = (0.5f + 0.5f * sin(t / 340f + q * 1.9f)).let { it * it * it }
-            if (tw < 0.05f) continue
-            val rr = (2.5f + 3.5f * tw) * dp
-            ink.fill.color = Color.argb((tw * 230).toInt(), 255, 255, 240)
-            ink.path.reset(); ink.path.moveTo(sx, sy - rr); ink.path.quadTo(sx, sy, sx + rr, sy); ink.path.quadTo(sx, sy, sx, sy + rr); ink.path.quadTo(sx, sy, sx - rr, sy); ink.path.quadTo(sx, sy, sx, sy - rr); ink.path.close()
-            c.drawPath(ink.path, ink.fill)
-        }
-        c.restoreToCount(clip)
-        ink.stroke.color = Color.argb(150, 255, 248, 215); ink.stroke.strokeWidth = 1.5f * dp; c.drawRoundRect(r, rad, rad, ink.stroke)
-        // ---- the words, dark on yellow
-        val winW = min(r.width() * 0.36f, r.height() * 2.2f) + 10 * dp
-        val tx = r.left + winW + 22 * dp
-        val dark = Color.rgb(46, 26, 2)
-        // the shift: a dark pill top right
-        val shiftW = 150 * dp
-        val sb = RectF(r.right - 14 * dp - shiftW, r.top + 14 * dp, r.right - 14 * dp, r.top + 52 * dp)
-        val title = "Taxi d'acqua"
-        var ts = min(26f, r.height() / dp * 0.2f); while (ts > 15f && ink.width(title, ts, Theme.black) > sb.left - tx - 10 * dp) ts -= 1f
-        ink.label(title, tx, r.top + 14 * dp + ts * dp * 0.9f, ts, dark, face = Theme.black)
-        val sub = if (Jobs.rides == 0) "Porta i passeggeri dove devono andare" else "${Jobs.rides} corse · voto ${stars(Jobs.averageStars())} ★ · paga +${Jobs.totalLevels() * 3}%"
-        fitLabel(sub, tx, r.top + 14 * dp + ts * dp * 0.9f + 17 * dp, sb.left - tx - 10 * dp, 11.5f, Color.argb(200, 70, 40, 4), Theme.condensedBold)
-        val held = gui.pressed && sb.contains(gui.downX, gui.downY)
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = if (held) Color.rgb(20, 14, 4) else Color.rgb(36, 24, 6)
-        c.drawRoundRect(sb, sb.height() / 2, sb.height() / 2, ink.fill)
-        val on = GameState.taxiOn
-        ink.icon(if (on) "close" else "play", sb.left + 20 * dp, sb.centerY(), Theme.YELLOW, 0.75f)
-        ink.label(if (on) "FINISCI TURNO" else "INIZIA TURNO", sb.left + 36 * dp, sb.centerY() + 4.5f * dp, 12.5f, Theme.YELLOW, face = Theme.black, spacing = 0.04f)
-        if (gui.tapped(sb)) { GameState.taxiRequest = if (on) 2 else 1; open(Screen.NONE); c.restoreToCount(sv); return }
-        // the three parts, each a little dark tile: its badge, what is fitted, how far up its ladder
-        val ty = r.top + 14 * dp + ts * dp * 0.9f + 28 * dp
-        val tilesH = r.bottom - 12 * dp - ty
-        if (tilesH > 34 * dp) {
-            val tw = (r.right - 14 * dp - tx - 2 * 8 * dp) / 3
-            for (i in 0 until 3) {
-                val q = RectF(tx + i * (tw + 8 * dp), ty, tx + i * (tw + 8 * dp) + tw, ty + tilesH)
-                ink.fill.color = Color.argb(70, 60, 30, 0); c.drawRoundRect(q, 14 * dp, 14 * dp, ink.fill)
-                ink.stroke.color = Color.argb(70, 255, 255, 230); ink.stroke.strokeWidth = 1 * dp; c.drawRoundRect(q, 14 * dp, 14 * dp, ink.stroke)
-                val br = min(q.height() * 0.32f, 16 * dp)
-                ink.ringBadge(q.left + 8 * dp + br, q.top + q.height() / 2, br, trackCols[i], trackIcons[i])
-                val lx = q.left + 16 * dp + br * 2; val lw = q.right - 8 * dp - lx
-                fitLabel(Jobs.TAXI[i].name, lx, q.centerY() - 4 * dp, lw, 13f, Color.WHITE, Theme.black)
-                fitLabel(Jobs.item(i).name, lx, q.centerY() + 10 * dp, lw, 10f, Color.argb(220, 255, 236, 190), Theme.condensedBold)
-                // the ladder as dots
-                val n = Jobs.TAXI[i].items.size - 1
-                for (d in 0 until n) { ink.fill.color = if (d < Jobs.level(i)) Color.WHITE else Color.argb(70, 255, 255, 255); c.drawCircle(lx + 3 * dp + d * 9 * dp, q.centerY() + 19 * dp, 2.6f * dp, ink.fill) }
-            }
-        }
-        c.restoreToCount(sv)
-        // the rest of the card opens the upgrades
-        if (gui.tapped(r)) { jobView = 1; upScroll = 0f; pageT0 = System.nanoTime() }
-    }
-
-    /** what an item of another job gives, against what is fitted now */
-    private fun jobGain(d: com.blazebaal.venice.jobs.JobBook.Def, track: Int, v: Float, now: Float, fitted: Boolean): String {
-        val FD = com.blazebaal.venice.core.FishData
-        val l = v.toInt(); val n = now.toInt()
-        if (d.id == "pesca" && FD.loaded) return when (track) {
-            0 -> "Velocità massima ${Settings.speed(FD.lv(FD.speed, l)).roundToInt()} ${Settings.speedLabel().lowercase()}" + (if (!fitted) "  (+${Settings.speed(FD.lv(FD.speed, l) - FD.lv(FD.speed, n)).roundToInt()})" else "")
-            1 -> "Lancio ${FD.lv(FD.cast, l).roundToInt()} m · lenza ×${String.format(java.util.Locale.ITALY, "%.2f", FD.lv(FD.line, l))} · abboccata ${String.format(java.util.Locale.ITALY, "%.2f", FD.lv(FD.bite, l))} s"
-            else -> "Stiva ${FD.lv(FD.hold, l).roundToInt()} kg · ghiaccio ${String.format(java.util.Locale.ITALY, "%.1f", FD.lv(FD.ice, l))} h"
-        }
-        val ED = com.blazebaal.venice.core.ErrandData
-        if (track == 0 && ED.ladders.containsKey(d.id)) return "Velocità massima ${Settings.speed(ED.lv(d.id, 0, l)).roundToInt()} ${Settings.speedLabel().lowercase()}"
-        return d.tracks[track].items.getOrNull(l)?.desc ?: d.tracks[track].blurb
     }
 
     /** the upgrades: the three parts as tabs, and the chosen part's ladder - a picture of each thing, what it is,
@@ -836,7 +668,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // the ladder
         val area = RectF(m, top + tabH + 14 * dp, W - m, H - m)
         val tr = tracks[upTrack]
-        val rowH = min(108 * dp, max(88 * dp, area.height() / 2.9f)); val rg = 10 * dp
+        val rowH = min(116 * dp, max(100 * dp, area.height() / 2.4f)); val rg = 10 * dp
         val total = tr.items.size * (rowH + rg) - rg
         val d = gui.consumeScroll()
         if (gui.startedIn(area)) upScroll = (upScroll + d).coerceIn(min(0f, area.height() - total), 0f)
@@ -869,19 +701,20 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             // the words
             val bw = 150 * dp
             val tx = ir.right + 16 * dp; val tw2 = r.right - 14 * dp - bw - 12 * dp - tx
-            fitLabel(it.name, tx, r.top + 25 * dp, tw2, 18f, Theme.TEXT, Theme.black)
-            fitLabel(it.maker + "  ·  " + it.desc, tx, r.top + 44 * dp, tw2, 11.5f, Theme.TEXT_DIM, Theme.condensed)
-            // what it gives, against what is fitted now
-            val now = tr.items[have].value
-            val gain = if (jd != null) jobGain(jd, upTrack, it.value, now, fitted) else when (upTrack) {
-                0 -> "Velocità massima ${Settings.speed(it.value).roundToInt()} ${Settings.speedLabel().lowercase()}" + (if (!fitted) "  (+${Settings.speed(it.value - now).roundToInt()})" else "")
-                1 -> "Mancia piena ${it.value.roundToInt()}% della corsa" + (if (!fitted) "  (+${(it.value - now).roundToInt()} punti)" else "")
-                else -> if (it.value <= 0f) "Gli urti contano per intero" else "Urti: -${it.value.roundToInt()}% danni e spavento"
-            }
-            run {
-                val gy = r.bottom - 14 * dp
-                ink.icon(if (upTrack == 0) "bolt" else if (upTrack == 1) "star" else "shield", tx + 7 * dp, gy - 4 * dp, Theme.YELLOW, 0.55f)
-                fitLabel(gain, tx + 18 * dp, gy, tw2 - 18 * dp, 13.5f, Theme.YELLOW, Theme.condensedBold)
+            fitLabel(it.name, tx, r.top + 24 * dp, tw2, 17f, Theme.TEXT, Theme.black)
+            fitLabel(it.maker + "  ·  " + it.desc, tx, r.top + 40 * dp, tw2, 11.5f, Theme.TEXT_DIM, Theme.condensed)
+            // what it gives, against what is fitted now: a bar per figure, the gain in green (a loss of something bad too)
+            val gs = com.blazebaal.venice.jobs.JobGains.of(jd?.id ?: "taxi", upTrack).take(((r.bottom - r.top - 54 * dp) / (13 * dp)).toInt().coerceIn(1, 4))
+            for ((q, g) in gs.withIndex()) {
+                val gy = r.bottom - 11 * dp - (gs.size - 1 - q) * 13 * dp
+                val lw = min(118 * dp, tw2 * 0.36f); fitLabel(g.label, tx, gy, lw - 6 * dp, 10.5f, Theme.TEXT_DIM, Theme.condensedBold)
+                val txt = if (fitted) g.text(i) else "${g.text(have)} → ${g.text(i)}"; val vw = tw2 * 0.34f
+                val b = RectF(tx + lw, gy - 7 * dp, tx + tw2 - vw - 8 * dp, gy - 1 * dp)
+                ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(50, 255, 255, 255); c.drawRoundRect(b, 3 * dp, 3 * dp, ink.fill)
+                val was = g.bar(have).coerceIn(0.02f, 1f); val now = g.bar(i).coerceIn(0.02f, 1f)
+                if (!fitted) { ink.fill.color = Color.rgb(80, 220, 140); c.drawRoundRect(RectF(b.left, b.top, b.left + b.width() * max(was, now), b.bottom), 3 * dp, 3 * dp, ink.fill) }
+                ink.fill.color = if (fitted) col else Color.rgb(226, 234, 244); c.drawRoundRect(RectF(b.left, b.top, b.left + b.width() * (if (fitted) now else min(was, now)), b.bottom), 3 * dp, 3 * dp, ink.fill)
+                fitLabel(txt, b.right + 8 * dp, gy, vw, 11f, if (fitted) Theme.TEXT else Color.rgb(150, 240, 185), Theme.condensedBold)
             }
             // the button: fitted / buy the next one / locked behind the one before
             val br = RectF(r.right - 14 * dp - bw, r.centerY() - 23 * dp, r.right - 14 * dp, r.centerY() + 23 * dp)
@@ -934,10 +767,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (!frame("Pausa", "Riprendi", backdropAlpha = 215) { open(Screen.NONE) }) return
         val d = gui.consumeScroll()
         class Item(val label: String, val sub: String, val icon: String, val color: Int)
-        val taxi = GameState.taxiOn
+        val taxi = GameState.taxiOn || com.blazebaal.venice.jobs.JobBook.active != null
         val items = listOf(
             Item("Mappa", "Scegli dove andare", "map", Theme.C_GREEN),
-            Item("Lavori", if (taxi) "Turno taxi in corso" else "Taxi d'acqua", "jobs", Theme.C_GOLD),
+            Item("Lavori", com.blazebaal.venice.jobs.JobBook.active?.let { a -> "In servizio: " + (com.blazebaal.venice.jobs.JobBook.ALL.firstOrNull { it.id == a }?.title ?: "Taxi d'acqua") } ?: "Sei lavori, sei barche", "jobs", Theme.C_GOLD),
             Item("Riporta in acqua", "Se ti sei incastrato", "water", Theme.C_TEAL),
             Item("Teletrasporto", if (taxi) "Non durante il turno" else "In un attimo altrove", "teleport", Theme.C_PURPLE),
             Item("Impostazioni", "Grafica, comandi, audio", "cog", Theme.C_BLUE),
@@ -1671,7 +1504,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                     if (GameState.taxiOn) Events.post("NIENTE TELETRASPORTO IN TURNO", Events.WARN)
                     else { Controls.teleportX = selX; Controls.teleportY = selY; selX = Float.NaN; open(Screen.NONE); return }
                 }
-                if (gui.button(b2, "NAVIGA", 1)) { GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; GameState.planHook?.invoke(selX, selY); selX = Float.NaN }
+                if (gui.button(b2, "NAVIGA", 1)) { GameState.wpJob = false; GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; GameState.planHook?.invoke(selX, selY); selX = Float.NaN }
             }
         } else if (GameState.hasWaypoint()) {
             ink.panel(card, 20 * dp)

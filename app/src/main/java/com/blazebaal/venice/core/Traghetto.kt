@@ -45,7 +45,7 @@ class Traghetto(val world: WorldMap, private val pairs: List<Pair<CallPoint, Cal
     val canMoor get() = (phase == Phase.TO_A || phase == Phase.CROSS) && hint.isEmpty()
     /** the best interval between strokes (s): a better oar and forcola allow a quicker stroke */
     val beat get() = 1.25f - 0.06f * oarLevel
-    val topRow get() = 2.4f + 0.18f * oarLevel
+    val topRow get() = JobRules.boats["traghetto"]?.let { it.topKmh(oarLevel) / 3.6f } ?: (1.67f + 0.22f * oarLevel)
 
     init { pick(Float.NaN, Float.NaN) }
 
@@ -65,7 +65,7 @@ class Traghetto(val world: WorldMap, private val pairs: List<Pair<CallPoint, Cal
         val good = abs(gap - beat) < 0.28f + 0.03f * oarLevel
         val early = gap < beat * 0.55f
         rhythm = when { good -> min(1f, rhythm + 0.25f); early -> max(0f, rhythm - 0.35f); else -> max(0f, rhythm - 0.1f) + (if (gap > beat * 2f) 0.15f else 0f) }
-        rowSpeed = min(topRow, rowSpeed + (if (early) 0.1f else 0.35f + 0.55f * rhythm))
+        rowSpeed = min(topRow, rowSpeed + (if (early) 0.05f else 0.25f + 0.45f * rhythm))
         sinceStroke = 0f; strokePhase = 0f
         ev.add(Ev.Stroke(good))
     }
@@ -106,9 +106,9 @@ class Traghetto(val world: WorldMap, private val pairs: List<Pair<CallPoint, Cal
     }
 
     private fun pay(ev: MutableList<Ev>) {
-        // the real fare is 2 euro a head for visitors; the game's money runs faster, like every job's
         val quick = (90f / max(30f, clock)).coerceIn(0.6f, 1.6f)
-        val eur = want * 2f * 6f * quick * (1f + 0.06f * boatLevel)
+        val metres = hypot(b!!.cx - a!!.cx, b!!.cy - a!!.cy)
+        val eur = JobRules.pay("traghetto", metres, want * 1.4f + 34f, (0.92f + 0.2f * (quick - 0.6f)) * (0.9f + want / 100f)) * (1f + 0.03f * (oarLevel + boatLevel + hullLevel))
         done++; earned += eur; if (clock < bestCross) bestCross = clock
         ev.add(Ev.Paid(eur, want, clock))
     }

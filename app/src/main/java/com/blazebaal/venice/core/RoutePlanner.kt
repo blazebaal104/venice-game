@@ -38,8 +38,8 @@ class RoutePlanner(private val world: WorldMap) {
     private var taxiLandmarks: List<FloatArray>? = null
     private fun refreshTaxiObstacles() {
         val stops = Obstacles.stops; val bridges = Obstacles.bridges; val landmarks = Obstacles.landmarkBridges
-        if (stops !== taxiStops || bridges !== taxiBridges || landmarks !== taxiLandmarks) {
-            taxiObstacles.setBlockers(stops + bridges + landmarks)
+        if (stops !== taxiStops || bridges !== taxiBridges || landmarks !== taxiLandmarks || fitDirty) {
+            taxiObstacles.setBlockers(stops + bridges + landmarks + fit); fitDirty = false
             taxiStops = stops; taxiBridges = bridges; taxiLandmarks = landmarks
         }
     }
@@ -64,6 +64,32 @@ class RoutePlanner(private val world: WorldMap) {
             return head + tail.copyOfRange(2, tail.size)
         }
         return null
+    }
+
+    // ---- a boat with a size: the bridges too low for it and the canals too narrow for it are closed to its routes
+    private var fit: List<FloatArray> = emptyList(); private var fitDirty = false
+    private val closed = HashMap<Int, ArrayList<FloatArray>>()
+    private var closedFor: List<FloatArray>? = null
+    /** like [routeTaxi] for a boat [beam] wide and [air] high above the water: where the way found doesn't fit, that place
+     *  is closed (and remembered) and another way is looked for. Null when there is none: never a line that can't be sailed */
+    @Synchronized
+    fun routeFit(sx: Float, sy: Float, tx: Float, ty: Float, beam: Float, air: Float): FloatArray? {
+        val room = Obstacles.headroom
+        if (closedFor !== room) { closed.clear(); closedFor = room }
+        val shut = closed.getOrPut((beam * 100).toInt() * 10000 + (air * 100).toInt()) {
+            // (a bridge's span runs onto both quays; the box is only as deep as its deck)
+            ArrayList(room.filter { it[5] < air }.map { floatArrayOf(it[0], it[1], it[2], it[3], it[4]) }) }
+        try {
+            for (k in 0 until 40) {
+                if (fit.size != shut.size || k == 0) { fit = ArrayList(shut); fitDirty = true }
+                val r = routeTaxi(sx, sy, tx, ty) ?: return null
+                val p = RouteFit.problem(r, world, beam, air, room) ?: return r
+                // right at either end it is the berth itself that is tight, not the way there
+                if (hypot(p[0] - tx, p[1] - ty) < 9f || hypot(p[0] - sx, p[1] - sy) < 9f) return null
+                shut.add(floatArrayOf(p[0], p[1], 0f, 2.5f, 2.5f))
+            }
+            return null
+        } finally { fit = emptyList(); fitDirty = true }
     }
 
     private fun taxiDirect(sx: Float, sy: Float, tx: Float, ty: Float): FloatArray? {
@@ -135,7 +161,7 @@ class RoutePlanner(private val world: WorldMap) {
             val x = x0 + (i + 0.5f) * cell; val y = y0 + (j + 0.5f) * cell
             water[j * nx + i] = world.solid(x, y) < 0.35f && world.marsh(x, y) < 0.5f
         }
-        for (b in blocked) {
+        for (b in if (fit.isEmpty()) blocked else blocked + fit) {
             val c = cos(b[2]); val sn = sin(b[2]); val r = hypot(b[3], b[4]) + 2f
             val i0 = ((b[0] - r - x0) / cell).toInt().coerceIn(0, nx - 1); val i1 = ((b[0] + r - x0) / cell).toInt().coerceIn(0, nx - 1)
             val j0 = ((b[1] - r - y0) / cell).toInt().coerceIn(0, ny - 1); val j1 = ((b[1] + r - y0) / cell).toInt().coerceIn(0, ny - 1)

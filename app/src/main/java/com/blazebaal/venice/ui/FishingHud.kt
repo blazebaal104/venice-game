@@ -26,23 +26,6 @@ class FishingHud(private val ink: Ink) {
         s = scale; w = width; h = height; margin = marg
         val f = JobBook.fishing
         val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
-        // ---- the chip, top centre
-        val chip = RectF(w / 2 - 150 * s, margin + 6 * s, w / 2 + 150 * s, margin + 48 * s)
-        ink.panel(chip, 21 * s)
-        ink.icon("fish", chip.left + 22 * s, chip.centerY(), teal, 0.9f)
-        val zone = GameState.fishZone
-        ink.label("PESCA" + (if (zone.isNotEmpty()) "  ·  ${zone.uppercase()}" else ""), chip.left + 42 * s, chip.top + 16 * s, 8.5f, teal, spacing = 0.12f)
-        val line = when (ph) {
-            0 -> if (GameState.fishMarket.isNotEmpty()) GameState.fishMarket else "Vai in una zona di pesca"
-            1 -> "Fermo in zona: lancia"
-            2 -> "Tocca per lanciare"
-            3 -> "In attesa dell'abboccata…"
-            4 -> "ABBOCCA! FERRA!"
-            5 -> "Tieni premuto per recuperare"
-            else -> "Preso!"
-        }
-        ink.label(line.uppercase(), chip.left + 42 * s, chip.top + 33 * s, 11f, Theme.TEXT, face = Theme.black)
-        ink.label("${String.format("%.1f", f.holdKg)}/${f.holdCap.toInt()} kg", chip.right - 14 * s, chip.centerY() + 4 * s, 11f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black)
         // ---- the market's dock
         if (GameState.fishMarket.isNotEmpty() && ph <= 1) {
             val b = sellRect()
@@ -165,33 +148,6 @@ class ErrandHud(private val ink: Ink) {
         val r = com.blazebaal.venice.jobs.ErrandRun.run ?: return
         s = scale; w = width; h = height; margin = marg
         val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
-        val amb = r.def.health
-        val col = if (amb) Color.rgb(255, 110, 110) else Color.rgb(255, 176, 90)
-        val chip = RectF(w / 2 - 160 * s, margin + 6 * s, w / 2 + 160 * s, margin + 52 * s)
-        ink.panel(chip, 22 * s)
-        ink.icon(if (amb) "plus" else "box", chip.left + 22 * s, chip.centerY(), col, 0.9f)
-        val to = when (ph) { 0, 1, 2 -> r.a?.name ?: ""; 3, 4, 5 -> r.b?.name ?: ""; else -> "" }
-        val what = when (ph) { 0 -> if (amb) "Raggiungi il paziente" else "Vai a caricare"; 1, 4 -> "Ormeggio…"; 2 -> if (amb) "Il paziente sale" else "Carico…"; 3 -> if (amb) "Al pronto soccorso!" else "Consegna"; 5 -> if (amb) "Paziente consegnato" else "Scarico…"; else -> "Fatto" }
-        ink.label("${r.def.title.uppercase()}  ·  $what", chip.left + 42 * s, chip.top + 17 * s, 8.5f, col, spacing = 0.1f)
-        var fs = 12f; while (fs > 8.5f && ink.width(to.uppercase(), fs, Theme.black) > chip.width() - 130 * s) fs -= 0.5f
-        ink.label(to.uppercase(), chip.left + 42 * s, chip.top + 35 * s, fs, Theme.TEXT, face = Theme.black)
-        if (ph == 3) {
-            if (amb) {
-                // the patient's health: a bar that pulses red when low
-                val bx = chip.right - 92 * s; val bar = RectF(bx, chip.centerY() - 5 * s, chip.right - 14 * s, chip.centerY() + 5 * s)
-                ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(150, 0, 0, 0); c.drawRoundRect(bar, 5 * s, 5 * s, ink.fill)
-                val k = (r.health / 100f).coerceIn(0f, 1f)
-                val low = k < 0.3f && sin(t / 120f) > 0f
-                ink.fill.color = if (low) Color.rgb(255, 60, 50) else Color.rgb((255 * (1 - k)).toInt().coerceIn(60, 255), (230 * k).toInt().coerceIn(60, 230), 80)
-                c.drawRoundRect(RectF(bar.left, bar.top, bar.left + bar.width() * k, bar.bottom), 5 * s, 5 * s, ink.fill)
-                ink.label("${r.health.toInt()}%", bar.centerX(), bar.top - 4 * s, 9f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
-            } else {
-                val left = r.allowed - r.clock
-                val mm = (kotlin.math.abs(left) / 60).toInt(); val ss = (kotlin.math.abs(left) % 60).toInt()
-                ink.label((if (left < 0) "+" else "") + String.format("%d:%02d", mm, ss), chip.right - 14 * s, chip.top + 22 * s, 13f, if (left < 0) Color.rgb(255, 110, 90) else Theme.YELLOW, Paint.Align.RIGHT, Theme.black)
-                ink.label("${r.kg.toInt()} kg · ${(r.intact * 100).toInt()}%", chip.right - 14 * s, chip.top + 38 * s, 9f, Theme.TEXT_DIM, Paint.Align.RIGHT)
-            }
-        }
         if (ph == 0 || ph == 3) {
             if (GameState.errandCan) {
                 val b = moorRect(); val pk = 0.5f + 0.5f * sin(t / 220f)
@@ -213,33 +169,6 @@ class ErrandHud(private val ink: Ink) {
     }
 }
 
-/** the police chase's HUD: the arrest bar, how far the suspect is, the clock */
-class PoliceHud(private val ink: Ink) {
-    fun draw(c: Canvas, w: Float, h: Float, s: Float, margin: Float) {
-        val ph = GameState.policePhase
-        if (ph < 0 && !com.blazebaal.venice.jobs.PoliceRun.on) return
-        val ch = com.blazebaal.venice.jobs.PoliceRun.chase
-        val chip = RectF(w / 2 - 160 * s, margin + 6 * s, w / 2 + 160 * s, margin + 52 * s)
-        ink.panel(chip, 22 * s)
-        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
-        val blue = if ((t / 250f).toInt() % 2 == 0) Color.rgb(90, 150, 255) else Color.rgb(255, 80, 80)
-        ink.icon("target", chip.left + 22 * s, chip.centerY(), blue, 0.9f)
-        if (ch == null || ph >= 2 || ph < 0) {
-            ink.label("POLIZIA LOCALE", chip.left + 42 * s, chip.top + 17 * s, 8.5f, Color.rgb(140, 180, 255), spacing = 0.1f)
-            ink.label("IN ATTESA DI CHIAMATA…", chip.left + 42 * s, chip.top + 35 * s, 12f, Theme.TEXT, face = Theme.black)
-            return
-        }
-        ink.label("INSEGUIMENTO  ·  ${ch.dist.toInt()} m", chip.left + 42 * s, chip.top + 17 * s, 8.5f, blue, spacing = 0.1f)
-        ink.label(if (ch.dist < 15f) "AFFIANCALO E TIENI LA SUA VELOCITÀ" else "RAGGIUNGI IL SOSPETTATO", chip.left + 42 * s, chip.top + 35 * s, 10.5f, Theme.TEXT, face = Theme.black)
-        val left = (ch.limit - ch.clock).coerceAtLeast(0f)
-        ink.label(String.format("%d:%02d", (left / 60).toInt(), (left % 60).toInt()), chip.right - 14 * s, chip.top + 20 * s, 12f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black)
-        val bar = RectF(chip.right - 90 * s, chip.top + 30 * s, chip.right - 14 * s, chip.top + 40 * s)
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(150, 0, 0, 0); c.drawRoundRect(bar, 5 * s, 5 * s, ink.fill)
-        ink.fill.color = Color.rgb(100, 170, 255); c.drawRoundRect(RectF(bar.left, bar.top, bar.left + bar.width() * ch.bar, bar.bottom), 5 * s, 5 * s, ink.fill)
-        if (ch.lost > 1f) ink.label("LO STAI PERDENDO!", w / 2f, chip.bottom + 18 * s, 12f, Color.rgb(255, 110, 90), Paint.Align.CENTER, Theme.black)
-    }
-}
-
 /** the traghetto's HUD: the crossing, the passengers, the oar button with the stroke's rhythm, the moor button */
 class TraghettoHud(private val ink: Ink) {
     private var s = 1f; private var w = 0f; private var h = 0f; private var margin = 0f
@@ -251,14 +180,6 @@ class TraghettoHud(private val ink: Ink) {
         val r = com.blazebaal.venice.jobs.TraghettoRun.run ?: return
         s = scale; w = width; h = height; margin = marg
         val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
-        val chip = RectF(w / 2 - 170 * s, margin + 6 * s, w / 2 + 170 * s, margin + 52 * s)
-        ink.panel(chip, 22 * s)
-        ink.icon("person", chip.left + 22 * s, chip.centerY(), Color.rgb(230, 210, 150), 0.9f)
-        val what = when (ph) { 0 -> "Vai all'approdo"; 1, 4 -> "Approdo…"; 2 -> "Salgono: ${r.aboard}/${r.want}"; 3 -> "Rema!"; 5 -> "Scendono…"; else -> "Fatto" }
-        ink.label("TRAGHETTO  ·  $what", chip.left + 42 * s, chip.top + 17 * s, 8.5f, Color.rgb(230, 210, 150), spacing = 0.1f)
-        var fs = 12f; while (fs > 8f && ink.width(r.name.uppercase(), fs, Theme.black) > chip.width() - 110 * s) fs -= 0.5f
-        ink.label(r.name.uppercase(), chip.left + 42 * s, chip.top + 35 * s, fs, Theme.TEXT, face = Theme.black)
-        ink.label("${r.aboard}/${r.want}", chip.right - 14 * s, chip.centerY() + 5 * s, 13f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black)
         // the oar: a round button that breathes with the beat; the rhythm ring fills with good strokes
         if (ph == 0 || ph == 3) {
             val b = oarRect(); val cx = b.centerX(); val cy = b.centerY(); val rr = b.width() / 2

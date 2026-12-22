@@ -1,0 +1,65 @@
+// What an upgrade changes, measured: the figures behind the before / after bars on the upgrades page, for every job.
+// Each number here is read from the same formula the job runs on; an upgrade that would change nothing has no bar to show.
+package com.blazebaal.venice.jobs
+
+import com.blazebaal.venice.core.FishData
+import com.blazebaal.venice.core.JobRules
+import com.blazebaal.venice.ui.Settings
+import java.util.Locale
+import kotlin.math.*
+
+/** [at] a level: the text, and how full the bar is 0..1 */
+class Gain(val label: String, val text: (Int) -> String, val bar: (Int) -> Float)
+
+object JobGains {
+    private fun km(v: Float) = "${Settings.speed(v).roundToInt()} ${Settings.speedLabel().lowercase()}"
+    private fun pct(v: Float) = "${v.roundToInt()}%"
+    private fun one(v: Float) = String.format(Locale.ITALY, "%.1f", v)
+
+    fun of(job: String, track: Int): List<Gain> {
+        val rule = JobRules.boats[job]
+        val hull = Gain("Urti assorbiti", { l -> pct(9f * l) }, { l -> 0.09f * l + 0.05f })
+        val motor = if (rule == null) emptyList() else listOf(
+            Gain("Velocità massima", { l -> km(rule.topKmh(l)) }, { l -> rule.topKmh(l) / 150f }),
+            Gain("Spinta", { l -> pct(100f * rule.thrustK(l) / rule.thrustK(0)) }, { l -> rule.thrustK(l) / 1.7f }))
+        return when (job) {
+            "taxi" -> when (track) {
+                0 -> listOf(Gain("Velocità massima", { l -> km(Jobs.TAXI[0].items[l].value) }, { l -> Jobs.TAXI[0].items[l].value / 150f }))
+                1 -> listOf(Gain("Mancia piena", { l -> pct(Jobs.TAXI[1].items[l].value) }, { l -> Jobs.TAXI[1].items[l].value / 45f }))
+                else -> listOf(Gain("Urti assorbiti", { l -> pct(Jobs.TAXI[2].items[l].value) }, { l -> Jobs.TAXI[2].items[l].value / 100f + 0.05f }))
+            }
+            "polizia" -> when (track) {
+                0 -> motor
+                1 -> listOf(Gain("Distanza per il fermo", { l -> "${one(11f + 1.5f * l)} m" }, { l -> (11f + 1.5f * l) / 20f }),
+                    Gain("Rapidità del fermo", { l -> "${one(1f / (0.28f + 0.05f * l))} s" }, { l -> (0.28f + 0.05f * l) / 0.6f }),
+                    Gain("Raggio della radio", { l -> "${450 + 60 * l} m" }, { l -> (450f + 60f * l) / 800f }))
+                else -> listOf(hull)
+            }
+            "ambulanza" -> when (track) {
+                0 -> motor
+                1 -> listOf(Gain("Tenuta del paziente", { l -> pct(100f / (1f - 0.12f * l)) }, { l -> 1f / (1f - 0.12f * l) / 2.6f }))
+                else -> listOf(Gain("Urti sul paziente", { l -> pct(100f - 10f * l) }, { l -> 1f - 0.1f * l }), hull)
+            }
+            "merci" -> when (track) {
+                0 -> motor
+                1 -> listOf(Gain("Danni alla merce", { l -> pct(100f - 12f * l) }, { l -> 1f - 0.12f * l }))
+                else -> listOf(hull)
+            }
+            "traghetto" -> when (track) {
+                0 -> if (rule == null) emptyList() else listOf(Gain("Velocità a remi", { l -> "${one(rule.topKmh(l))} km/h" }, { l -> rule.topKmh(l) / 11f }),
+                    Gain("Ritmo della vogata", { l -> "${one(60f / (1.25f - 0.06f * l))} al minuto" }, { l -> 1f / (1.25f - 0.06f * l) / 1.1f }))
+                1 -> emptyList()
+                else -> listOf(hull)
+            }
+            "pesca" -> if (!FishData.loaded) emptyList() else when (track) {
+                0 -> listOf(Gain("Attesa dell'abboccata", { l -> pct(100f - 8f * l) }, { l -> 1f - 0.08f * l }))
+                1 -> listOf(Gain("Lancio", { l -> "${FishData.lv(FishData.cast, l).roundToInt()} m" }, { l -> FishData.lv(FishData.cast, l) / FishData.cast.last() * 0.95f }),
+                    Gain("Tenuta della lenza", { l -> pct(100f * FishData.lv(FishData.line, l) / FishData.line[0]) }, { l -> FishData.lv(FishData.line, l) / FishData.line.last() * 0.95f }),
+                    Gain("Tempo per ferrare", { l -> "${one(FishData.lv(FishData.bite, l))} s" }, { l -> FishData.lv(FishData.bite, l) / FishData.bite.last() * 0.95f }))
+                else -> listOf(Gain("Stiva", { l -> "${FishData.lv(FishData.hold, l).roundToInt()} kg" }, { l -> FishData.lv(FishData.hold, l) / FishData.hold.last() * 0.95f }),
+                    Gain("Ghiaccio", { l -> "${one(FishData.lv(FishData.ice, l))} ore" }, { l -> FishData.lv(FishData.ice, l) / FishData.ice.last() * 0.95f }))
+            }
+            else -> emptyList()
+        } + Gain("Paga", { l -> "+${3 * l}%" }, { l -> 0.05f + 0.03f * l * 5f })
+    }
+}

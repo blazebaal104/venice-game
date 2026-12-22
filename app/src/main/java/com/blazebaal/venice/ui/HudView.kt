@@ -21,7 +21,7 @@ class HudView(ctx: Context) : View(ctx) {
     private val ink = Ink(ctx)
     private val fishHud = FishingHud(ink)
     private val errandHud = ErrandHud(ink)
-    private val policeHud = PoliceHud(ink)
+    private val jobBanner = JobBannerView(ink)
     private val traghettoHud = TraghettoHud(ink)
     private val tutorialHud = TutorialHud(ink, ctx)
     private val base = ink.baseDp
@@ -99,9 +99,9 @@ class HudView(ctx: Context) : View(ctx) {
     private fun mapRect() = RectF(margin + 104 * s, margin, margin + 104 * s + 112 * s, margin + 112 * s)
     private fun leverRect() = RectF(width - margin - 48 * s, height * 0.40f, width - margin, height - margin - 36 * s)
     private fun sideX() = width - margin - 48 * s - 36 * s
-    private fun engineBtn() = PointF(sideX(), height * 0.40f + 22 * s)
-    private fun trimUp() = PointF(sideX(), height * 0.40f + 82 * s)
-    private fun trimDown() = PointF(sideX(), height - margin - 58 * s)
+    private fun engineBtn() = PointF(lay.engineC[0], lay.engineC[1])
+    private fun trimUp() = PointF(lay.trimUpC[0], lay.trimUpC[1])
+    private fun trimDown() = PointF(lay.trimDownC[0], lay.trimDownC[1])
     // the power lift's arrows and the lights' switch: a column left of the trim
     private fun jackUp() = PointF(sideX() - 58 * s, trimUp().y)
     private fun jackDown() = PointF(sideX() - 58 * s, trimDown().y)
@@ -120,7 +120,7 @@ class HudView(ctx: Context) : View(ctx) {
     // the fuel gauge: a round dial in litres under the damage card (its reserve lamp, the cans' button beside it)
     /** the fuel gauge's pill (set where it is drawn: the row under the top-right buttons, left of the money) */
     private val fuelR = RectF()
-    private fun canBtn(): PointF = PointF(fuelR.right + 24 * s, fuelR.centerY())
+    private fun canBtn(): PointF = lay.can().let { PointF((it[0] + it[2]) / 2, (it[1] + it[3]) / 2) }
     private fun fuelPill(): RectF {
         val txt = fuelPillText(); val w = ink.width(txt, 13f, spacing = 0.05f) + 58 * s; val h = 40 * s
         val bottom = if (GameState.taxiOn) moorRect().top - 10 * s else height - margin - 14 * s
@@ -146,17 +146,17 @@ class HudView(ctx: Context) : View(ctx) {
         val levelCol = when { crit || GameState.fuelDry -> Theme.RED; low -> Color.rgb(255, 150, 30); else -> Color.rgb(64, 214, 140) }
         // ---- the gauge: a slim pill - the pump lamp, a bar in litres (the reserve marked), the litres in figures
         // under the speedometer, where it was before (and under the damage card when that's on)
-        lay.fuelPill(Settings.damage).let { fuelR.set(it[0], it[1], it[2], it[3]) }
+        lay.fuelPill().let { fuelR.set(it[0], it[1], it[2], it[3]) }
         val r = fuelR
         val bg = if (crit || GameState.fuelDry) blendA(Theme.GLASS, Color.argb(220, 110, 16, 12), blink * 0.55f) else Theme.GLASS
         ink.glass(r, r.height() / 2, bg)
         val lampOn = when { crit || GameState.fuelDry -> blink > 0.45f; low -> true; else -> false }
-        val lx = r.left + 16 * s; val ly = r.centerY()
+        val lx = r.left + 14 * s; val ly = r.centerY()
         if (lampOn) { ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(110, Color.red(levelCol), Color.green(levelCol), Color.blue(levelCol)); c.drawCircle(lx, ly, 10 * s, ink.fill) }
         ink.icon("pump", lx, ly, if (lampOn) levelCol else Theme.TEXT, 0.62f)
         val lit = if (GameState.fuelDry) "VUOTO" else "${GameState.fuelL.roundToInt()} L"
-        val tw = ink.width(lit, 13f, Theme.black)
-        val bx0 = r.left + 30 * s; val bx1 = r.right - 12 * s - tw - 8 * s
+        val tw = ink.width(lit, 11.5f, Theme.black)
+        val bx0 = r.left + 27 * s; val bx1 = max(r.left + 34 * s, r.right - 10 * s - tw - 6 * s)
         val bh = 6 * s; val by = ly - bh / 2
         ink.fill.style = Paint.Style.FILL
         ink.fill.color = Color.argb(55, 255, 255, 255); c.drawRoundRect(RectF(bx0, by, bx1, by + bh), bh / 2, bh / 2, ink.fill)
@@ -167,7 +167,7 @@ class HudView(ctx: Context) : View(ctx) {
         ink.fill.color = levelCol; c.drawRoundRect(RectF(bx0, by, fx, by + bh), bh / 2, bh / 2, ink.fill)
         // quarter marks
         ink.fill.color = Color.argb(120, 10, 16, 26); for (k in 1..3) { val x = bx0 + (bx1 - bx0) * k / 4f; c.drawRect(x - 0.6f * s, by, x + 0.6f * s, by + bh, ink.fill) }
-        ink.label(lit, r.right - 12 * s, ly + 4.6f * s, 13f, if (low || GameState.fuelDry) levelCol else Theme.TEXT, Paint.Align.RIGHT, Theme.black)
+        ink.label(lit, r.right - 10 * s, ly + 4.2f * s, 11.5f, if (low || GameState.fuelDry) levelCol else Theme.TEXT, Paint.Align.RIGHT, Theme.black)
         // the cans: a round button with the count; a ring fills while one pours
         if (GameState.fuelCans > 0 || GameState.fuelPourK > 0f) {
             val b = canBtn(); val pulse = GameState.fuelDry || crit
@@ -185,7 +185,8 @@ class HudView(ctx: Context) : View(ctx) {
             val name = GameState.fuelNearName; val dd = dist(GameState.fuelNearDist)
             val w = max(ink.width(name, 10f), ink.width(dd, 10f)) + 40 * s
             val x0 = fuelR.left
-            val hr = RectF(x0, fuelR.bottom + 8 * s, x0 + w, fuelR.bottom + 44 * s)
+            val y0 = (if (Settings.damage) lay.damage()[3] else fuelR.bottom + (if (GameState.fuelCans > 0) 26 * s else 0f)) + 8 * s
+            val hr = RectF(x0, y0, x0 + w, y0 + 36 * s)
             ink.glass(hr, 10 * s)
             val ax = hr.left + 15 * s; val ay = hr.centerY(); val a = GameState.fuelNearBearing
             tmpPath.reset()
@@ -216,27 +217,6 @@ class HudView(ctx: Context) : View(ctx) {
         // a slim chip under the place pill: a pulsing badge, what is happening, the shift's money - and a moving
         // sheen along its foot so it reads as alive; stars appear while a fare is aboard
         val t = (System.nanoTime() / 1e6 % 100000).toFloat()
-        val line = when (ph) { 1 -> "In arrivo dal cliente"; 2, 3 -> "Ormeggio e salita"; 4 -> GameState.taxiDest; 5 -> "Ormeggio"; 6 -> "Scendono"; else -> "Prossima chiamata…" }
-        // the job's bar sits at the very top, where the place/weather pill used to be (that is gone: the weather is a
-        // small chip under the buttons, the place is on the map)
-        val w = 236 * s; val r = RectF(width / 2f - w / 2, margin, width / 2f + w / 2, margin + 40 * s)
-        ink.glass(r, 20 * s)
-        val pulse = 0.5f + 0.5f * sin(t / 260f)
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((60 + 70 * pulse).toInt(), 255, 199, 44)
-        c.drawCircle(r.left + 22 * s, r.centerY(), (17 + 3 * pulse) * s, ink.fill)
-        ink.badge(r.left + 22 * s, r.centerY(), 14 * s, taxiYellow, "jobs")
-        val stars = GameState.taxiStars
-        val st = if (ph == 4 || ph == 5) "★".repeat(stars.toInt()) + (if (stars % 1f > 0.4f) "½" else "") else ""
-        ink.label("TAXI" + (if (st.isNotEmpty()) "  $st" else ""), r.left + 46 * s, r.top + 15 * s, 8.5f, taxiYellow, spacing = 0.14f)
-        val txtW = r.width() - 46 * s - 78 * s
-        var fs = 12f; while (fs > 9f && ink.width(line.uppercase(), fs, Theme.black) > txtW) fs -= 0.5f
-        ink.label(line.uppercase().take(24), r.left + 46 * s, r.top + 31 * s, fs, Theme.TEXT, face = Theme.black)
-        ink.coin(r.right - 62 * s, r.centerY(), 8.5f * s)
-        ink.label(String.format("%.2f", GameState.taxiEarned).replace('.', ','), r.right - 14 * s, r.centerY() + 5 * s, 12.5f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black)
-        // the sheen: a short bright bar sliding along the foot of the chip
-        val sx = r.left + 24 * s + ((t / 1400f) % 1f) * (r.width() - 48 * s)
-        ink.fill.color = Color.argb(150, 255, 214, 90)
-        c.drawRoundRect(RectF(sx - 14 * s, r.bottom - 5 * s, sx + 14 * s, r.bottom - 3 * s), 1 * s, 1 * s, ink.fill)
         // the button, or what is missing for it
         if (ph == 1 || ph == 4) {
             if (GameState.moorCan) {
@@ -296,7 +276,7 @@ class HudView(ctx: Context) : View(ctx) {
                 // coins flying to the shift's money in the chip
                 val fly = ((ra - 2400f) / 900f)
                 if (fly in 0f..1.4f) {
-                    val tx = width / 2f + 236 * s / 2 - 62 * s; val ty = margin + 20 * s
+                    val tx = width / 2f + 60 * s; val ty = margin + 15 * s
                     for (q in 0 until 6) {
                         val f = ((fly - q * 0.08f) / 1f).coerceIn(0f, 1f); if (f <= 0f || f >= 1f) continue
                         val e = f * f * (3f - 2f * f)
@@ -477,8 +457,8 @@ class HudView(ctx: Context) : View(ctx) {
         val profile = com.blazebaal.venice.Bench.perf
         val startUi = if (profile) System.nanoTime() else 0L
         drawSpeedStreaks()
-        drawSpeedo()
-        if (Settings.damage) { drawHull(); if (GameState.fishPhase < 0 && GameState.errandPhase < 0 && GameState.traghettoPhase < 0) drawRepairTow() }
+        if (!GameState.noMotor) drawSpeedo()
+        if (Settings.damage && !GameState.noMotor) { drawHull(); if (com.blazebaal.venice.jobs.JobBook.active == null) drawRepairTow() }
         val startMap = if (profile) System.nanoTime() else 0L
         drawMinimap()
         val mapNs = if (profile) System.nanoTime()-startMap else 0L
@@ -486,19 +466,27 @@ class HudView(ctx: Context) : View(ctx) {
         drawTopRight()
         fishHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         errandHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
-        policeHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         traghettoHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
-        if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin)
+        if (!GameState.serviceBoat) drawFuel() else fuelR.setEmpty()
+        if (!GameState.noMotor) drawRightColumn()
+        jobBanner.draw(c, lay, com.blazebaal.venice.jobs.Banners.now(), wayTurn(), dist(GameState.waypointDistance()))
+        if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin, jobBanner.bottom)
         com.blazebaal.venice.jobs.Profile.tick(context)
-        drawFuel()
-        drawRightColumn()
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
-        if (GameState.hasWaypoint()) drawWaypointArrow()
+        if (GameState.hasWaypoint() && !GameState.wpJob) drawWaypointArrow()
         drawEvents()
-        if (Settings.showFps) ink.label("${GameState.fps.roundToInt()}/${com.blazebaal.venice.Thermal.fps()} FPS${when { com.blazebaal.venice.Thermal.step > 0 -> " · calore"; com.blazebaal.venice.Bench.testTarget == 0 && com.blazebaal.venice.Thermal.loadStep > 0 -> " · carico"; else -> "" }} · ${(GameState.renderScale * 100).roundToInt()}% · ${GameState.tilesLoaded} chunk", margin + 2 * s + lay.leftDx, margin + 118 * s, 10f, Theme.TEXT_DIM, face = Theme.condensed)
+        if (Settings.showFps) drawFps()
         if (GameState.loading) drawLoading()
         if (profile) com.blazebaal.venice.Bench.hud(System.nanoTime()-startUi,mapNs)
         ink.dp = base
+    }
+
+    /** the FPS line, small, at the end of the row under the top-right buttons (it used to be squeezed under the map) */
+    private fun drawFps() {
+        val t = "${GameState.fps.roundToInt()}/${com.blazebaal.venice.Thermal.fps()} FPS${when { com.blazebaal.venice.Thermal.step > 0 -> " · calore"; com.blazebaal.venice.Bench.testTarget == 0 && com.blazebaal.venice.Thermal.loadStep > 0 -> " · carico"; else -> "" }} · ${(GameState.renderScale * 100).roundToInt()}% · ${GameState.tilesLoaded} chunk"
+        ink.text.setShadowLayer(3 * s, 0f, 1 * s, Color.BLACK)
+        ink.label(t, width - margin, margin + (if (jobBanner.bottom > 0f && Settings.online) 130 else 95) * s, 9f, Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensed)
+        ink.text.clearShadowLayer()
     }
 
     private fun chip(t: String, cx: Float, cy: Float, col: Int) {
@@ -559,8 +547,8 @@ class HudView(ctx: Context) : View(ctx) {
     private fun drawHull() {
         val n = GameState.hits.coerceIn(0, 5)
         val t = (System.nanoTime() / 1e9).toFloat()
-        val left = margin + lay.leftDx; val top = margin + 128 * s
-        val w = 96 * s; val h = 36 * s
+        val left = lay.damage()[0]; val top = lay.damage()[1]
+        val w = 96 * s; val h = lay.damage()[3] - top
         ink.glass(RectF(left, top, left + w, top + h), 10 * s)
         ink.label("DANNI", left + 10 * s, top + 13 * s, 9f, if (n >= 4) Color.rgb(255, 120, 110) else Theme.TEXT_DIM, spacing = 0.18f)
         ink.label("$n/5", left + w - 10 * s, top + 13 * s, 9f, Theme.TEXT_FAINT, Paint.Align.RIGHT)
@@ -763,7 +751,7 @@ class HudView(ctx: Context) : View(ctx) {
         c.restoreToCount(sv)
         // north marker on the rim
         val na = if (Settings.minimapNorthUp) -PI.toFloat() / 2 else GameState.heading - PI.toFloat()
-        val nx = (cx + cos(na) * 48 * s).coerceIn(r.left + 10 * s, r.right - 10 * s); val ny = (cy + sin(na) * 48 * s).coerceIn(r.top + 10 * s, r.bottom - 10 * s)
+        val nx = (cx + cos(na) * 48 * s).coerceIn(r.left + 10 * s, r.right - 10 * s); val ny = (cy + sin(na) * 48 * s).coerceIn(r.top + 10 * s, r.bottom - 23 * s)
         ink.glassCircle(nx, ny, 8 * s, Theme.INK)
         ink.label("N", nx, ny + 3.5f * s, 10f, Theme.YELLOW, Paint.Align.CENTER)
         // expand hint
@@ -852,12 +840,15 @@ class HudView(ctx: Context) : View(ctx) {
         if (GameState.taxiResult.isNotEmpty() && System.currentTimeMillis() - GameState.taxiResultAt < 7000L) { rowLeft = width - margin - 118 * s; return }
         // one row under the buttons, right to left: the weather, the bank account (all the money you have, counting
         // up to a new total when a fare is paid), and the online room's players
+        val onJob = jobBanner.bottom > 0f            // the banner needs the room: only the money stays in the row
         val txt = "${Weather.temperature.roundToInt()}°"
-        val w = ink.width(txt, 13f, Theme.black) + 44 * s
+        val w = if (onJob) -8 * s else ink.width(txt, 13f, Theme.black) + 44 * s
         val r = RectF(width - margin - w, margin + 54 * s, width - margin, margin + 82 * s)
-        ink.glass(r, 14 * s)
-        ink.weatherIcon(Weather.icon(), r.left + 17 * s, r.centerY(), Theme.TEXT, 0.72f)
-        ink.label(txt, r.left + 31 * s, r.centerY() + 5 * s, 13f, Theme.TEXT, face = Theme.black)
+        if (!onJob) {
+            ink.glass(r, 14 * s)
+            ink.weatherIcon(Weather.icon(), r.left + 17 * s, r.centerY(), Theme.TEXT, 0.72f)
+            ink.label(txt, r.left + 31 * s, r.centerY() + 5 * s, 13f, Theme.TEXT, face = Theme.black)
+        }
         val target = com.blazebaal.venice.jobs.Jobs.cents.toFloat()
         if (shownCents < 0f || abs(target - shownCents) < 1f) shownCents = target else { shownCents += (target - shownCents) * 0.08f; postInvalidateOnAnimation() }
         val up = target > shownCents + 1f
@@ -868,26 +859,32 @@ class HudView(ctx: Context) : View(ctx) {
         if (up) { ink.stroke.color = Color.argb(170, 255, 199, 44); ink.stroke.strokeWidth = 1.5f * s; c.drawRoundRect(wr, 14 * s, 14 * s, ink.stroke) }
         ink.coin(wr.left + 15 * s, wr.centerY(), 8.5f * s)
         ink.label(mt, wr.left + 29 * s, wr.centerY() + 5 * s, 13f, Theme.YELLOW, face = Theme.black)
-        rowLeft = drawOnlineChip(wr.left - 8 * s, wr.top, wr.bottom)
+        rowLeft = if (onJob) { drawOnlineChip(width - margin, wr.bottom + 6 * s, wr.bottom + 34 * s); wr.left } else drawOnlineChip(wr.left - 8 * s, wr.top, wr.bottom)
     }
     /** where the top-right row (weather, money, online) ends on the left */
     private var rowLeft = 0f
     private var shownCents = -1f
 
-    /** Floating arrow under the top-centre pill pointing where to steer for the waypoint (relative to the boat). */
-    private var arrowRot = Float.NaN
-    private fun drawWaypointArrow() {
+    /** where to steer for the pin, degrees from straight ahead (clockwise) */
+    private fun wayTurn(): Float {
+        if (!GameState.hasWaypoint()) return 0f
         // along the navigator's route when there is one (it points where to steer now), straight at the pin otherwise
         val tx = if (GameState.route != null && !GameState.aimX.isNaN()) GameState.aimX else GameState.wpX
         val ty = if (GameState.route != null && !GameState.aimY.isNaN()) GameState.aimY else GameState.wpY
         val bearing = atan2(ty - GameState.y, tx - GameState.x)
         var rel = Math.toDegrees((GameState.heading - bearing).toDouble()).toFloat()
         while (rel > 180f) rel -= 360f; while (rel < -180f) rel += 360f
+        return rel
+    }
+    /** Floating arrow under the top-centre pill pointing where to steer for the waypoint (relative to the boat). */
+    private var arrowRot = Float.NaN
+    private fun drawWaypointArrow() {
+        val rel = wayTurn()
         // smooth the rotation so it doesn't twitch with every wave
         if (arrowRot.isNaN()) arrowRot = rel
         var d = rel - arrowRot; while (d > 180f) d -= 360f; while (d < -180f) d += 360f
         arrowRot += d * 0.25f
-        val cx = width / 2f; val cy = margin + (if (GameState.taxiOn) 78 else 30) * s
+        val cx = width / 2f; val cy = max(margin + 30 * s, jobBanner.bottom + 30 * s)
         val bob = sin(System.nanoTime() / 4e8).toFloat() * 2 * s
         val sv = c.save(); c.translate(cx, cy + bob); c.rotate(arrowRot)
         ink.fill.style = Paint.Style.FILL
@@ -913,8 +910,9 @@ class HudView(ctx: Context) : View(ctx) {
         // (under the top-right row too: a long line used to run into the fuel and money pills); from the helm, a small
         // chip up in the top row, never floating over the windscreen like a name painted on the bow
         val helm = Controls.cameraMode == 2
-        val y = if (GameState.hasWaypoint()) margin + (if (GameState.taxiOn) 150 else 104) * s
-                else if (helm) margin + 27 * s else margin + (if (GameState.taxiOn) 104 else 104) * s
+        val y = if (Settings.tutorial && tutorialHud.bottom > 0f) tutorialHud.bottom + 26 * s
+                else if (jobBanner.bottom > 0f) max(jobBanner.bottom + 30 * s, margin + 104 * s) + (if (GameState.hasWaypoint() && !GameState.wpJob) 60 * s else 0f)
+                else if (helm && !GameState.hasWaypoint()) margin + 27 * s else margin + 104 * s
         // the one being replaced: lifts up a little, grows and fades out quickly
         if (out != null) {
             val k = ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f)
@@ -1041,6 +1039,28 @@ class HudView(ctx: Context) : View(ctx) {
         }
     }
 
+    /** the name, the number and (for the trim) the coloured bar between a pair of buttons, sized to the room there really is */
+    private fun between(up: PointF, dn: PointF, name: String, value: String, col: Int, at: Float, bands: Boolean) {
+        val y0 = up.y + 20 * s; val gap = dn.y - 20 * s - y0; val cx = up.x
+        val bar = bands && gap >= 44 * s
+        val nameH = if (gap >= 30 * s) 11 * s else 0f; val barH = if (bar) 10 * s else 0f
+        val num = min(17f, (gap - nameH - barH - 7 * s) / s).coerceAtLeast(10f)
+        var y = y0 + (gap - nameH - barH - num * 0.74f * s - (if (nameH > 0f) 3 * s else 0f)) / 2
+        if (nameH > 0f) {
+            var z = 8f; while (z > 5.5f && ink.width(name, z, Theme.condensedBold, 0.06f) > 42 * s) z -= 0.25f
+            ink.label(name, cx, y + 7.5f * s, z, if (col == Theme.TEXT) Theme.TEXT_DIM else col, Paint.Align.CENTER, Theme.condensedBold, 0.06f); y += nameH + 3 * s
+        }
+        ink.label(value, cx, y + num * 0.74f * s, num, col, Paint.Align.CENTER, Theme.black); y += num * 0.74f * s
+        if (!bar) return
+        // green = top speed (40-60), yellow = the tall column of water (60-80), red = porpoising (85-100)
+        val b = RectF(cx - 17 * s, y + 6 * s, cx + 17 * s, y + 10 * s)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(b, 2 * s, 2 * s, ink.fill)
+        ink.fill.color = Color.argb(170, 46, 196, 112); c.drawRect(b.left + b.width() * 0.40f, b.top, b.left + b.width() * 0.60f, b.bottom, ink.fill)
+        ink.fill.color = Color.argb(170, 255, 196, 40); c.drawRect(b.left + b.width() * 0.60f, b.top, b.left + b.width() * 0.80f, b.bottom, ink.fill)
+        ink.fill.color = Color.argb(170, 255, 90, 78); c.drawRect(b.left + b.width() * 0.85f, b.top, b.right, b.bottom, ink.fill)
+        ink.fill.color = Theme.TEXT; val kx = b.left + b.width() * at; c.drawRoundRect(RectF(kx - 1.5f * s, b.top - 2 * s, kx + 1.5f * s, b.bottom + 2 * s), 1.5f * s, 1.5f * s, ink.fill)
+    }
+
     private fun drawRightColumn() {
         // engine
         val e = engineBtn(); ink.glassCircle(e.x, e.y, 22 * s); ink.icon("power", e.x, e.y, if (Controls.engineOn) Theme.TEAL else Theme.RED)
@@ -1050,19 +1070,8 @@ class HudView(ctx: Context) : View(ctx) {
         spine(up.x, up.y, dn.y, Controls.trimPct / 100f, if (Controls.trimPct >= 85) Theme.RED else if (Controls.trimPct >= 60) Theme.YELLOW else Theme.TEAL)
         ink.glassCircle(up.x, up.y, 20 * s); motorGlyph(up.x, up.y, 1, tilt = true)
         ink.glassCircle(dn.x, dn.y, 20 * s); motorGlyph(dn.x, dn.y, -1, tilt = true)
-        // value between the buttons + a small bar: green band = best top speed, red = porpoising
-        val mid = (up.y + dn.y) / 2
         val tp = Controls.trimPct
-        // the label, the value and the bar, as they always were (the player wants them so, even where it's tight)
-        ink.label("TRIM", e.x, mid - 12 * s, 8.5f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.12f)
-        ink.label("$tp", e.x, mid + 8 * s, 17f, if (tp >= 85) Theme.RED else if (tp >= 60) Theme.YELLOW else Theme.TEXT, Paint.Align.CENTER, Theme.black)
-        val bar = RectF(e.x - 17 * s, mid + 15 * s, e.x + 17 * s, mid + 19 * s)
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(bar, 2 * s, 2 * s, ink.fill)
-        // green = top speed (40-60), yellow = the tall column of water (60-80), red = porpoising (85-100)
-        ink.fill.color = Color.argb(150, 46, 196, 112); c.drawRect(bar.left + bar.width() * 0.40f, bar.top, bar.left + bar.width() * 0.60f, bar.bottom, ink.fill)
-        ink.fill.color = Color.argb(150, 255, 196, 40); c.drawRect(bar.left + bar.width() * 0.60f, bar.top, bar.left + bar.width() * 0.80f, bar.bottom, ink.fill)
-        ink.fill.color = Color.argb(150, 255, 90, 78); c.drawRect(bar.left + bar.width() * 0.85f, bar.top, bar.right, bar.bottom, ink.fill)
-        ink.fill.color = Theme.TEXT; val kx = bar.left + bar.width() * tp / 100f; c.drawRect(kx - 1.5f * s, bar.top - 3 * s, kx + 1.5f * s, bar.bottom + 3 * s, ink.fill)
+        between(up, dn, "TRIM", "$tp", if (tp >= 85) Theme.RED else if (tp >= 60) Theme.YELLOW else Theme.TEXT, tp / 100f, true)
 
         // the lights' switch
         if (Controls.hasLights) {
@@ -1076,10 +1085,7 @@ class HudView(ctx: Context) : View(ctx) {
             spine(ju.x, ju.y, jd.y, Controls.jackPct / 100f, if (vent > 0.3f) Theme.RED else if (vent > 0.05f) Theme.YELLOW else Theme.TEAL)
             ink.glassCircle(ju.x, ju.y, 20 * s); ink.glassCircle(jd.x, jd.y, 20 * s)
             motorGlyph(ju.x, ju.y, 1, tilt = false); motorGlyph(jd.x, jd.y, -1, tilt = false)
-            val jm = (ju.y + jd.y) / 2; val jp = Controls.jackPct
-            ink.label("LIFT", ju.x, jm - 12 * s, 8.5f, Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.12f)
-            ink.label("$jp", ju.x, jm + 8 * s, 17f, if (vent > 0.3f) Theme.RED else if (vent > 0.05f) Theme.YELLOW else Theme.TEXT, Paint.Align.CENTER, Theme.black)
-            if (vent > 0.05f) ink.label(if (vent > 0.3f) "ELICA FUORI" else "VENTILA", ju.x, jm + 24 * s, 7.5f, if (vent > 0.3f) Theme.RED else Theme.YELLOW, Paint.Align.CENTER, Theme.condensedBold, 0.08f)
+            between(ju, jd, if (vent > 0.3f) "ELICA FUORI" else if (vent > 0.05f) "VENTILA" else "LIFT", "${Controls.jackPct}", if (vent > 0.3f) Theme.RED else if (vent > 0.05f) Theme.YELLOW else Theme.TEXT, Controls.jackPct / 100f, false)
         }
 
         // throttle lever
@@ -1093,8 +1099,8 @@ class HudView(ctx: Context) : View(ctx) {
         val yNeutral = inner.bottom - inner.height() * n
         ink.stroke.strokeWidth = 1.5f * s
         for (k in 0..10) { val y = yNeutral - (yNeutral - inner.top) * k / 10f; ink.stroke.color = if (k % 5 == 0) Theme.TEXT_DIM else Theme.TEXT_FAINT; c.drawLine(r.left + 9 * s, y, r.left + (if (k % 5 == 0) 18 else 13) * s, y, ink.stroke) }
-        ink.label("N", r.right - 9 * s, yNeutral + 4 * s, 9f, Theme.TEXT_DIM, Paint.Align.RIGHT)
-        ink.label("R", r.left + 9 * s, inner.bottom - 2 * s, 9f, Theme.RED)
+        
+        
         val v = Controls.lever
         val hy = if (v >= 0) yNeutral - (yNeutral - inner.top) * v else yNeutral + (inner.bottom - yNeutral) * (-v / 0.6f)
         ink.stroke.color = if (v >= 0) Theme.YELLOW else Theme.RED; ink.stroke.strokeWidth = 5 * s
@@ -1102,6 +1108,11 @@ class HudView(ctx: Context) : View(ctx) {
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Theme.TEXT
         ink.rect.set(r.left + 6 * s, hy - 10 * s, r.right - 6 * s, hy + 10 * s); c.drawRoundRect(ink.rect, 6 * s, 6 * s, ink.fill)
         ink.fill.color = Theme.INK; for (k in -1..1) c.drawRect(r.left + 14 * s, hy + k * 4 * s - 0.6f * s, r.right - 14 * s, hy + k * 4 * s + 0.6f * s, ink.fill)
+        // N and R beside the lever, on a small tag of their own: the handle never covers them
+        for ((l, y, col) in listOf(Triple("N", yNeutral, Theme.TEXT), Triple("R", inner.bottom, Theme.RED))) {
+            ink.fill.color = Color.argb(150, 8, 14, 24); c.drawRoundRect(RectF(r.left - 11 * s, y - 6 * s, r.left + 1 * s, y + 6 * s), 4 * s, 4 * s, ink.fill)
+            ink.label(l, r.left - 5 * s, y + 3.2f * s, 9f, col, Paint.Align.CENTER, Theme.black)
+        }
         // value badge
         val badge = RectF(r.left - 4 * s, r.bottom + 8 * s, r.right + 4 * s, r.bottom + 30 * s)
         ink.fill.color = if (v < 0) Theme.RED else Theme.YELLOW; c.drawRoundRect(badge, 11 * s, 11 * s, ink.fill)

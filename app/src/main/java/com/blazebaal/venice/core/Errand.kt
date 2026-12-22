@@ -15,26 +15,22 @@ object ErrandData {
     class Def(val id: String, val title: String, val pickups: List<String>, val drops: List<String>, val load: Float,
               val base: Float, val perKm: Float, val kmh: Float, val kgMin: Float, val kgMax: Float, val health: Boolean)
     val defs = ArrayList<Def>()
-    /** per job: the three ladders' values at levels 0..5 (speed km/h, the second ladder, the third) */
-    val ladders = HashMap<String, Array<FloatArray>>()
     fun parse(text: String) {
-        defs.clear(); ladders.clear()
+        defs.clear()
         for (raw in text.lineSequence()) {
             val ln = raw.trim(); if (ln.isEmpty() || ln.startsWith("#")) continue
             val p = ln.split("|")
             when (p[0]) {
                 "job" -> defs.add(Def(p[1], p[2], p[3].split(",").map { it.trim() }, p[4].split(",").map { it.trim() }.filter { it.isNotEmpty() },
                     p[5].toFloat(), p[6].toFloat(), p[7].toFloat(), p[8].toFloat(), p[9].toFloat(), p[10].toFloat(), p[11] == "1"))
-                "ladder" -> { val a = ladders.getOrPut(p[1]) { Array(3) { FloatArray(6) } }; val i = p[2].toInt(); for (k in 0 until 6) a[i][k] = p[3 + k].toFloat() }
             }
         }
     }
     fun def(id: String) = defs.first { it.id == id }
-    fun lv(job: String, ladder: Int, level: Int) = ladders[job]?.get(ladder)?.get(level.coerceIn(0, 5)) ?: 0f
 }
 
-class Errand(val world: WorldMap, val def: ErrandData.Def, private val points: List<CallPoint>, seed: Long) {
-    enum class Phase { TO_A, MOOR_A, LOAD, TO_B, MOOR_B, UNLOAD, RESULT }
+class Errand(val world: WorldMap, val def: ErrandData.Def, seed: Long) {
+    enum class Phase { TO_A, MOOR_A, LOAD, TO_B, MOOR_B, UNLOAD, RESULT, /** waiting for the next order */ IDLE }
     sealed class Ev {
         class Info(val text: String, val good: Boolean = true) : Ev()
         class Paid(val eur: Float, val line: String, val stars: Int) : Ev()
@@ -44,7 +40,7 @@ class Errand(val world: WorldMap, val def: ErrandData.Def, private val points: L
     class Auto(val x: Float, val y: Float, val h: Float)
 
     private val rnd = java.util.Random(seed)
-    var phase = Phase.TO_A; private set
+    var phase = Phase.IDLE; private set
     var a: CallPoint? = null; private set
     var b: CallPoint? = null; private set
     var hint = ""; private set
@@ -69,25 +65,18 @@ class Errand(val world: WorldMap, val def: ErrandData.Def, private val points: L
     val target: CallPoint? get() = when (phase) { Phase.TO_A, Phase.MOOR_A, Phase.LOAD -> a; Phase.TO_B, Phase.MOOR_B, Phase.UNLOAD -> b; else -> null }
     val canMoor get() = (phase == Phase.TO_A || phase == Phase.TO_B) && hint.isEmpty()
 
-    init { next(Float.NaN, Float.NaN) }
+    /** metres by water: to the pickup, and the run itself; a special call pays more */
+    var toA = 0f; private set; var runLen = 0f; private set; var special = false; private set
+    /** the job's upgrades fitted, all ladders together (+3 % each, as for the taxi) */
+    var levels = 0
 
-    private fun named(list: List<String>): List<CallPoint> =
-        if (list.isEmpty() || list == listOf("*")) points.filter { it.kind == 0 } else points.filter { p -> list.any { p.name.equals(it, true) || p.name.startsWith("$it ", true) } }
-
-    /** a new job: the pickup near the boat (cargo: a depot; ambulance: a patient somewhere), the drop at the other end */
-    fun next(x: Float, y: Float) {
-        val pa = named(def.pickups).ifEmpty { points }
-        val near = if (x.isNaN()) pa else pa.sortedBy { hypot(it.cx - x, it.cy - y) }.take(max(3, pa.size / 3))
-        a = near[rnd.nextInt(near.size)]
-        val pb = named(def.drops).filter { it !== a && it.name != a!!.name && hypot(it.cx - a!!.cx, it.cy - a!!.cy) > 350f }.ifEmpty { named(def.drops).filter { it !== a } }.ifEmpty { points.filter { it !== a } }
-        // not absurdly far: up to 2.5 km for cargo, the hospital wherever it is
-        val pbN = pb.filter { hypot(it.cx - a!!.cx, it.cy - a!!.cy) < 2500f }.ifEmpty { pb }
-        b = pbN[rnd.nextInt(pbN.size)]
+    /** a new job (core/JobTrips found it, off the render thread) */
+    fun assign(t: JobTrip) {
+        a = t.a; b = t.b; toA = t.toA; runLen = t.run; special = t.special
         kg = if (def.kgMax > 0f) def.kgMin + (def.kgMax - def.kgMin) * rnd.nextFloat() else 0f
-        health = if (def.health) 55f + 35f * rnd.nextFloat() else 100f
+        health = if (def.health) 72f + 24f * rnd.nextFloat() else 100f
         intact = 1f; clock = 0f
-        val km = hypot(b!!.cx - a!!.cx, b!!.cy - a!!.cy) * 1.35f / 1000f
-        allowed = 25f + km / def.kmh * 3600f * 1.6f
+        allowed = 25f + JobRules.parSeconds(def.id, runLen, 0f) * 1.35f
         phase = Phase.TO_A; auto = null; linesOn = false
     }
 
@@ -106,7 +95,7 @@ class Errand(val world: WorldMap, val def: ErrandData.Def, private val points: L
                 if (def.health) {
                     // the patient: worse with time, much worse with knocks; the medical kit slows it
                     val care = 1f - 0.12f * careLevel
-                    health -= dt * 0.55f * care
+                    health -= dt * 45f / allowed * care
                     if (impact > 2f) health -= impact * 2.2f * care * (1f - 0.1f * hullLevel)
                     if (health <= 0f) { health = 0f; phase = Phase.RESULT; waitT = 0f; ev.add(Ev.Failed("Il paziente non ce l'ha fatta: corri, ma senza urti")); }
                 } else if (impact > 2f) intact = (intact - impact * 0.02f * (1f - 0.12f * careLevel)).coerceAtLeast(0f)
@@ -127,19 +116,21 @@ class Errand(val world: WorldMap, val def: ErrandData.Def, private val points: L
                     else { pay(ev); phase = Phase.RESULT; waitT = 0f }
                 }
             }
-            Phase.RESULT -> { waitT += dt; if (waitT > 3f && pushT < 0f) next(x, y) }
+            Phase.RESULT -> { waitT += dt; if (waitT > 3f && pushT < 0f) phase = Phase.IDLE }
+            Phase.IDLE -> {}
         }
         return ev
     }
 
     private fun pay(ev: MutableList<Ev>) {
-        val km = hypot(b!!.cx - a!!.cx, b!!.cy - a!!.cy) * 1.35f / 1000f
-        var eur = def.base + def.perKm * km
-        if (def.kgMax > 0f) eur *= 0.8f + 0.4f * (kg - def.kgMin) / max(1f, def.kgMax - def.kgMin)
+        // worth its par time at the hourly rate (the way to the pickup too), up to 20 % either way for how it went
         val onTime = clock <= allowed
-        val stars: Int
-        if (def.health) { eur *= 0.4f + 0.9f * health / 100f; stars = (1 + (health / 25f).toInt()).coerceIn(1, 5) }
-        else { eur *= intact; if (onTime) eur *= 1.25f; stars = ((if (onTime) 3 else 1) + (intact * 2f).toInt()).coerceIn(1, 5) }
+        val skill: Float; val stars: Int
+        if (def.health) { skill = 0.8f + 0.4f * health / 100f; stars = (1 + (health / 22f).toInt()).coerceIn(1, 5) }
+        else { skill = (if (onTime) 1.0f else 0.85f) * (0.6f + 0.4f * intact) + (if (onTime && intact > 0.97f) 0.2f else 0f)
+            stars = ((if (onTime) 3 else 2) + (intact * 2f).toInt()).coerceIn(1, 5) }
+        var eur = JobRules.pay(def.id, toA + runLen, 2f * (def.load + 18f), skill) * (1f + 0.03f * levels)
+        if (special) eur *= JobRules.ranges[def.id]?.specialPay ?: 1f
         done++; earned += eur
         val key = "${a!!.name}>${b!!.name}"
         if (clock < (bestTime[key] ?: Float.MAX_VALUE)) bestTime[key] = clock

@@ -1,0 +1,28 @@
+// What a person is doing, for anybody who isn't sitting at a wheel (render/Actor poses and draws it): the player at a job
+// - fishing, rowing, carrying - and the people of the jobs. A job fills an [Act] every frame; everything moves towards what
+// it says, so a change of mind is a movement, never a jump. Positions are in the frame given to Actor.update (the boat's,
+// or the world's), metres, z up; angles in radians, yaw 0 = facing +x, positive to the left.
+package com.blazebaal.venice.core
+
+/** something held: the hand closes round it, every finger until it touches */
+class Grip(/** the middle of the palm's hold */ val p: FloatArray, /** along the thing held (unit), from the little finger to the index */ val axis: FloatArray,
+           /** out of the palm's back (unit): where the back of the hand looks */ val back: FloatArray, /** how thick it is (m) */ val radius: Float, val kind: Kind = Kind.WRAP) {
+    enum class Kind { /** all fingers round a bar, a rod, an oar */ WRAP, /** thumb and two fingers: a hook, a line, a small knob */ PINCH, /** fingers hooked under an edge: a crate, a stretcher */ HOOK, /** an open palm on something */ FLAT }
+}
+
+class Act {
+    enum class Body { STAND, SIT, KNEEL, LIE }
+    /** the feet's middle (SIT: the seat) */
+    var x = 0f; var y = 0f; var z = 0f; var yaw = 0f
+    var body = Body.STAND
+    /** walking follows from how far x, y move: the feet step on the spot they are put, they don't slide */
+    var bend = 0f            // 0 upright .. 1 hands at the floor, from hips and knees
+    var twist = 0f           // the shoulders against the hips
+    var lean = 0f            // forward (+) or back (-) from the ankles
+    var side = 0f            // to the left (+)
+    /** how far apart the feet stand (m) and how far the left is ahead */
+    var stance = 0.28f; var stride = 0f
+    var lookYaw = 0f; var lookPitch = 0f
+    /** what each hand holds, null: it hangs, swinging with the walk. [reach]: seconds it takes to get there */
+    var left: Grip? = null; var right: Grip? = null; var reach = 0.35f
+}
