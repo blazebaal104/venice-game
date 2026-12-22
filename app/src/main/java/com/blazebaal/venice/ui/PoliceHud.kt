@@ -43,9 +43,11 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (!PoliceRun.on) { if (pics.isNotEmpty()) pics.clear(); return }
         s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay)
         val b = box!!; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
-        PoliceRun.offer?.let { offer(rf(b.offer(top)), it, now); return }
         val r = PoliceRun.run
-        if (r == null) { PoliceRun.result?.let { if (now - it.at < 5200L) result(rf(b.offer(top)), it, now) }; return }
+        if (r == null) {
+            button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 11f); button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 11f)
+            PoliceRun.line?.let { l -> val age = now - l.at; if (l.open && age < 26000L || age < 7000L + l.text.length * 40L) { radio(rf(b.radio(top)), l, age); return } }
+            PoliceRun.result?.let { if (now - it.at < 5200L) result(rf(b.offer(top)), it, now) }; return }
         val c = ink.c
         if (r.phase <= Pursuit.Phase.STOPPED) mark(lay, r, pk)
         if (r.phase == Pursuit.Phase.FLEE) {
@@ -55,7 +57,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(bar, 3 * s, 3 * s, ink.fill)
             if (r.escape > 0.01f) { ink.fill.color = if (hot) red else Color.rgb(255, 176, 60); c.drawRoundRect(RectF(bar.left, bar.top, bar.left + max(6 * s, bar.width() * r.escape), bar.bottom), 3 * s, 3 * s, ink.fill) }
         }
-        if (r.phase <= Pursuit.Phase.FLEE) { button(rf(b.siren), "SIRENA", blue, r.siren, size = 11f); button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), r.lamp, size = 11f) }
+        if (r.phase <= Pursuit.Phase.FLEE && !(r.call.kind.help && r.phase == Pursuit.Phase.STOPPED)) { button(rf(b.siren), "SIRENA", blue, r.siren, size = 11f); button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), r.lamp, size = 11f) }
         if (r.canOrder) button(rf(b.main), "ACCOSTA!", red, true, pk, 16f)
         if (r.phase == Pursuit.Phase.STOPPED) if (PoliceRun.canBoard) button(rf(b.main), "ACCOSTA", Color.rgb(255, 199, 44), true, pk, 15f) else if (PoliceRun.hint.isNotEmpty()) { val m = rf(b.main); fit(PoliceRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER, sp = 0.06f) }
         if (r.phase == Pursuit.Phase.CHECK) papers(rf(b.papers), r)
@@ -78,6 +80,17 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (laser && r.laser > 0f) { ink.stroke.color = col; ink.stroke.strokeWidth = 3 * s; c.drawArc(RectF(x - w * 1.35f, cy - w * 1.35f, x + w * 1.35f, cy + w * 1.35f), -90f, 360f * r.laser, false, ink.stroke) }
     }
 
+    /** a voice on the air: who, what they say; and while it is still open, whether you go */
+    private fun radio(r: RectF, l: PoliceRun.Line, age: Long) {
+        val c = ink.c; val e = 1f - (1f - (age / 250f).coerceIn(0f, 1f)).pow(3); val sv = c.save(); c.translate(0f, (e - 1f) * 30 * s)
+        ink.panel(r, 14 * s, if (l.incident?.asked == true && l.open) Color.rgb(255, 199, 44) else blue); ink.badge(r.left + 21 * s, r.centerY(), 12 * s, blue, "sound")
+        val open = l.open; val x = r.left + 40 * s; val w = (if (open) go(r).left - 8 * s else r.right - 12 * s) - x
+        ink.label(l.who.uppercase(), x, r.top + 14 * s, 8.5f, blue, face = Theme.black, spacing = 0.1f); para(l.text, x, r.top + 27 * s, w, if (l.text.length > 74) 9f else 10.5f, Theme.TEXT)
+        if (open) { button(go(r), "RISPONDI", blue, size = 10.5f); button(pass(r), "NO", Color.GRAY, false, size = 10.5f) }
+        c.restoreToCount(sv)
+    }
+    private fun go(r: RectF) = RectF(r.right - 122 * s, r.top + 8 * s, r.right - 48 * s, r.bottom - 8 * s)
+    private fun pass(r: RectF) = RectF(r.right - 44 * s, r.top + 8 * s, r.right - 8 * s, r.bottom - 8 * s)
     private fun yes(r: RectF) = RectF(r.centerX() + 4 * s, r.bottom - 42 * s, r.right - 12 * s, r.bottom - 10 * s)
     private fun no(r: RectF) = RectF(r.left + 12 * s, r.bottom - 42 * s, r.centerX() - 4 * s, r.bottom - 10 * s)
     private fun offer(r: RectF, o: PoliceRun.Offer, now: Long) {
@@ -92,8 +105,14 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         val q = RectF(r.right - pw - 8 * s, r.top + 10 * s, r.right - 8 * s, r.top + 10 * s + pw * 240f / 420f)
         pic(o.call.boat)?.let { c.drawBitmap(it, null, q, ink.bmp) }; fit(o.call.title, q.centerX(), q.bottom + 10 * s, pw, 9.5f, Theme.TEXT_DIM, align = Paint.Align.CENTER)
         val y = para(o.call.text, r.left + 14 * s, r.top + 56 * s, q.left - r.left - 20 * s, 10.5f, Theme.TEXT)
+        // its paint: the outside, and a second colour
+        var sx = q.left + 9 * s
+        val out = PoliceCalls.outside(o.call.boat, o.call.fit)
+        for (i in intArrayOf(out, listOf(o.call.fit.hullColor, o.call.fit.deckColor, o.call.fit.stripeColor).firstOrNull { it >= 0 && it != out } ?: -1)) WorkshopCatalog.colors.getOrNull(i)?.let { k ->
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb((k.rgb[0] * 255).toInt(), (k.rgb[1] * 255).toInt(), (k.rgb[2] * 255).toInt()); c.drawCircle(sx, q.top + 9 * s, 6 * s, ink.fill)
+            ink.stroke.color = Color.argb(200, 255, 255, 255); ink.stroke.strokeWidth = 1.2f * s; c.drawCircle(sx, q.top + 9 * s, 6 * s, ink.stroke); sx += 16 * s }
         fit("Vista vicino a ${o.place} · ${dist(o.at[3])}", r.left + 14 * s, y + 15 * s, q.left - r.left - 20 * s, 10f, blue)
-        fit("Pilota ${o.call.skill.label} · fino a ${Settings.speed(o.call.topKmh).roundToInt()} ${Settings.speedLabel().lowercase()}", r.left + 14 * s, y + 28 * s, q.left - r.left - 20 * s, 10f, Theme.TEXT_DIM)
+        if (o.call.kind.help) fit("Nessun pericolo · serve una cima da traino", r.left + 14 * s, y + 28 * s, q.left - r.left - 20 * s, 10f, Theme.TEXT_DIM) else fit("Pilota ${o.call.skill.label} · fino a ${Settings.speed(o.call.topKmh).roundToInt()} ${Settings.speedLabel().lowercase()}", r.left + 14 * s, y + 28 * s, q.left - r.left - 20 * s, 10f, Theme.TEXT_DIM)
         val g = yes(r); button(g, "ACCETTA · € ${JobStats.euro(o.reward.toFloat())}", blue, size = 12.5f); button(no(r), "RIFIUTA", Color.GRAY, false, size = 12f)
         c.restoreToCount(sv)
     }
@@ -123,7 +142,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
             for ((k, v) in rows) { ink.label(k, q.left + 9 * s, y + step * 0.36f, 7.5f, Color.rgb(120, 116, 104)); fit(v, q.left + 9 * s, y + step * 0.82f, w - 18 * s, min(12f, step / s * 0.46f), Color.rgb(26, 30, 40), Theme.condensedBold); y += step }
         }
         val today = java.util.Calendar.getInstance(); val m = arrayOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")[today.get(java.util.Calendar.MONTH)]
-        card(r.left + 12 * s, "PATENTE NAUTICA", Color.rgb(196, 92, 120), listOf("Nome" to a.name, "Nato nel" to "${a.born}", "Numero" to a.licence, "Valida fino a" to a.licenceTo) + (if (p.measured > 0f) listOf("Telelaser" to "${p.measured.roundToInt()} km/h, limite 20") else emptyList()))
+        card(r.left + 12 * s, "PATENTE NAUTICA", Color.rgb(196, 92, 120), listOf("Nome" to a.name, "Nato nel" to "${a.born}", "Numero" to a.licence, "Valida fino a" to a.licenceTo) + (if (p.measured > 0f) listOf("Telelaser" to "${p.measured.roundToInt()} km/h, limite 20") else emptyList()) + listOfNotNull(a.extra))
         card(r.left + 12 * s + w + g, "LIBRETTO DELLA BARCA", Color.rgb(46, 92, 168), listOf("Barca" to p.call.title, "Targa sul libretto / sullo scafo" to "${a.bookPlate}  /  ${a.hullPlate}", "Assicurata fino a" to a.insuredTo, "Persone a bordo / ammesse" to "${a.aboard}  /  ${a.allowed}", "Giubbotti a bordo" to "${a.jackets}"))
         fit("Oggi: $m ${today.get(java.util.Calendar.YEAR)}  ·  ${a.radio}" + (if (p.crates.isNotEmpty()) "  ·  Casse recuperate: ${p.got} di ${p.crates.size}" else if (p.clock > 0f) "  ·  È scappato per ${p.clock.roundToInt()} s" else ""), r.centerX(), r.bottom - 53 * s, r.width() - 24 * s, 10f, Theme.TEXT, align = Paint.Align.CENTER)
         val v = Papers.Verdict.values(); button(choice(r, 0), v[0].label, Color.rgb(96, 200, 128), size = 11.5f); button(choice(r, 1), v[1].label, Color.rgb(255, 199, 44), size = 11.5f); button(choice(r, 2), v[2].label, red, size = 11.5f)
@@ -135,7 +154,12 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (!PoliceRun.on) return false
         val b = box ?: return false
         PoliceRun.offer?.let { val r = rf(b.offer(top)); if (yes(r).contains(x, y)) { PoliceRun.answer = 1; return true }; if (no(r).contains(x, y)) { PoliceRun.answer = 2; return true }; return r.contains(x, y) }
-        val r = PoliceRun.run ?: return false
+        val r = PoliceRun.run
+        if (r == null) {
+            if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapRadio = true; return true }
+            if (PoliceRun.line?.open == true) { val q = rf(b.radio(top)); if (go(q).contains(x, y)) { PoliceRun.answer = 1; return true }; if (pass(q).contains(x, y)) { PoliceRun.answer = 2; return true } }
+            return false
+        }
         if (r.phase == Pursuit.Phase.CHECK) { val q = rf(b.papers); if (r.phaseT > 0.6f) for (i in 0..2) if (choice(q, i).contains(x, y)) PoliceRun.decided = Papers.Verdict.values()[i]; return q.contains(x, y) }
         if (r.phase <= Pursuit.Phase.FLEE) { if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapLamp = true; return true } }
         if (r.canOrder && rf(b.main).contains(x, y)) { PoliceRun.tapOrder = true; return true }

@@ -314,6 +314,7 @@ class Poser(private val d: ChrData) {
 
 /** Draws a character's parts with the character program (bones already bound). Shared by the studio and the boat. */
 object ChrDraw {
+    val NO_KIT = FloatArray(12)
     fun isHead(kind: Int) = kind == ChrData.SKIN_FACE || kind == ChrData.TEETH || kind == ChrData.EYE || kind == ChrData.LASH ||
         kind == ChrData.HAIR || kind == ChrData.RB_HEAD || kind == ChrData.RB_HAIR
 
@@ -643,6 +644,13 @@ class Driver(private val ctx: Context) {
     private var time = 0f; private var windS = 0f
     private val hairWind = FloatArray(4); private var hairTop = 0f
 
+    /** what a police officer wears (core/PoliceKit): the cap's and vest's numbers for the shader, null: nothing */
+    var kit: FloatArray? = null
+    /** the character on show, for whoever fits something to it */
+    val chr: ChrData? get() = if (posed) model?.data else null
+    /** where a mesh built in the bind pose goes to hang on joint [j] (world, column-major); false: nobody yet */
+    fun jointMatrix(j: Int, out: FloatArray): Boolean { if (!posed || j * 12 + 12 > pose.size) return false; com.blazebaal.venice.core.PoliceKit.joint(model4, pose, j, out); return true }
+
     /** draws the pose of update() lit by the sun. [noHead]: the helm view, the camera is inside the head */
     fun draw(vp: FloatArray, noHead: Boolean, sunDir: FloatArray, sunCol: FloatArray, skyAmb: FloatArray, cam: FloatArray, k: Float) {
         val m = model ?: return
@@ -656,7 +664,7 @@ class Driver(private val ctx: Context) {
         skin.f("uBuild", if (look.build >= 0f) look.build * 0.028f else look.build * 0.014f)
         skin.f("uK", k); skin.f("uWorld", 1f)
         skin.vec3("uSunDir", sunDir); skin.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); skin.vec3("uSkyAmb", skyAmb[0], skyAmb[1], skyAmb[2])
-        skin.f("uHairTop", hairTop)
+        skin.f("uHairTop", hairTop); glUniform4fv(skin.loc("uKit[0]"), 3, kit ?: ChrDraw.NO_KIT, 0)
         ChrDraw.parts(skin, m, look, noHead, hairWind)
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0)
     }

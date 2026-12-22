@@ -6,6 +6,7 @@
 //   FLEE     the chase. Two meters: [arrest] fills as the driver loses heart (you close by, in sight, siren and searchlight
 //            on, the way blocked, the engine hurt), [escape] as they get away (too far, or out of sight behind the houses)
 //   YIELD    hands up, it slows to a stop      STOPPED  come alongside       BOARD  your boat is brought in, the line goes over
+//   TOW      (somebody broken down) the line made fast astern of you: bring it to the quay, gently
 //   CHECK    the papers: read them and decide  LEAVE    cast off; it is taken to the nearest quay   DONE / LOST
 // Pure logic: jobs/PoliceRun puts it in the game, the logic tests sail it on the real map.
 package com.blazebaal.venice.core
@@ -13,7 +14,7 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 class Pursuit(private val world: WorldMap, val call: PoliceCall, private val points: List<CallPoint> = emptyList()) {
-    enum class Phase { SPOT, ORDER, FLEE, YIELD, STOPPED, BOARD, CHECK, LEAVE, DONE, LOST }
+    enum class Phase { SPOT, ORDER, FLEE, YIELD, STOPPED, BOARD, CHECK, TOW, LEAVE, DONE, LOST }
     sealed class Ev {
         /** somebody speaks: the officer, the suspect, the radio */
         class Say(val who: String, val text: String) : Ev()
@@ -66,9 +67,14 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     private var wantNext = false; private var tries = 0
 
     /** the boat put on the water at (x, y), [metres] by water from the police */
-    fun begin(x: Float, y: Float, h: Float, metres: Float) {
+    fun begin(x: Float, y: Float, h: Float, metres: Float, towTo: CallPoint? = null) {
         boat.x = x; boat.y = y; boat.heading = h; toCall = metres
-        tune(); phase = Phase.SPOT; phaseT = 0f; ask(x, y, 0f, 0f, false)
+        tune(); phase = Phase.SPOT; phaseT = 0f
+        if (call.kind.help) {
+            // where it is to be brought: a quay not too near and not too far
+            engine = 0.3f; sx = x; sy = y; sh = h
+            tow = towTo
+        } else ask(x, y, 0f, 0f, false)
     }
     private fun tune() {
         boat.topK = top / Boat.TOP_SPEED * (0.42f + 0.58f * engine)
@@ -86,7 +92,7 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
             val a = a0 + (rnd.nextFloat() - 0.5f) * 2f * spread
             val d = (600f + 900f * rnd.nextFloat()) * (if (k > 30) 0.6f else 1f)
             val tx = x + cos(a) * d; val ty = y + sin(a) * d
-            if (!inMap(tx, ty) || !roomy(tx, ty, 7f)) continue
+            if (!inMap(tx, ty) || !roomy(tx, ty, if (away && k < 26) 38f else 7f)) continue
             want = floatArrayOf(x, y, tx, ty); return
         }
         want = floatArrayOf(x, y, -330f, 380f)
@@ -124,7 +130,8 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
             if (c.t > 1.2f && hypot(c.x - px, c.y - py) < 4.2f && abs(pv) < 8f) { c.got = true; ev.add(Ev.Info("CASSA RECUPERATA", "$got su ${crates.size}")) }
         }
         when (phase) {
-            Phase.SPOT -> spot(dt, px, py, ph, pv, ev)
+            Phase.SPOT -> if (call.kind.help) adrift(dt, ev) else spot(dt, px, py, ph, pv, ev)
+            Phase.TOW -> towed(dt, px, py, ph, pv, ev)
             Phase.ORDER -> order(dt, px, py, ev)
             Phase.FLEE -> flee(dt, px, py, ph, pv, ev)
             Phase.YIELD -> yields(dt, ev)
@@ -134,9 +141,9 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
             Phase.LEAVE -> leave(dt)
             Phase.DONE, Phase.LOST -> leave(dt)
         }
-        if (phase < Phase.STOPPED || phase > Phase.CHECK) sail(dt, steps, ev)
+        if ((phase < Phase.STOPPED || phase > Phase.TOW) && !(call.kind.help && phase == Phase.SPOT)) sail(dt, steps, ev)
         box[0] = b.x; box[1] = b.y; box[2] = b.heading; box[6] = cos(b.heading) * b.surge; box[7] = sin(b.heading) * b.surge
-        val hu = if (phase == Phase.YIELD || phase == Phase.STOPPED) 1f else 0f
+        val hu = if (call.kind.help) (if (phase <= Phase.STOPPED && dist < 130f) 0.5f + 0.5f * sin(phaseT * 5f) else 0f) else if (phase == Phase.YIELD || phase == Phase.STOPPED) 1f else 0f
         hands += (hu - hands) * min(1f, dt * 4f)
         duck = max(0f, duck - dt * 0.8f)
     }
@@ -173,6 +180,8 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
 
     private fun spot(dt: Float, px: Float, py: Float, ph: Float, pv: Float, ev: MutableList<Ev>) {
         goal = min(call.cruise, top); look(dt, 0f)
+        // a drunk at the wheel: from one side of the water to the other
+        pilot.offset = if (call.kind == PoliceCall.Kind.DRUNK) 5.5f * sin(phaseT * 0.85f) + 2f * sin(phaseT * 2.1f) else 0f
         if (call.kind == PoliceCall.Kind.SPEED && measured == 0f) {
             // the laser: on it, in sight, within its reach and more or less ahead of you
             val on = seen && dist < laserReach && dist > 6f && abs(Pilot.wrap(atan2(boat.y - py, boat.x - px) - ph)) < 0.75f
@@ -184,14 +193,20 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         else if (call.kind == PoliceCall.Kind.RUNAWAY && dist < 120f && seen) run(ev)
         else if (phaseT > 240f && dist > 500f) lose("Non sei arrivato in tempo", ev)
     }
-    val canOrder get() = phase == Phase.SPOT && seen && dist < 95f && (call.kind != PoliceCall.Kind.SPEED || measured > 0f)
+    /** broken down: it lies where it is and waves until you come */
+    private fun adrift(dt: Float, ev: MutableList<Ev>) {
+        hold(dt)
+        if (dist < 34f && seen) { ev.add(Ev.Say(call.papers.name, "Meno male! Il motore non parte più, andavamo alla deriva!")); go(Phase.STOPPED) }
+        else if (phaseT > 300f && dist > 500f) lose("L'ha aiutata un'altra barca", ev)
+    }
+    val canOrder get() = !call.kind.help && phase == Phase.SPOT && seen && dist < 95f && (call.kind != PoliceCall.Kind.SPEED || measured > 0f)
     /** "Accosta!" */
     fun order(ev: MutableList<Ev>): Boolean {
         if (!canOrder) return false
         go(Phase.ORDER); ev.add(Ev.Say("Tu", "Polizia locale! Accosta!")); return true
     }
     private fun order(dt: Float, px: Float, py: Float, ev: MutableList<Ev>) {
-        goal = call.cruise * 0.6f; look(dt, back(px, py))
+        goal = call.cruise * 0.6f; pilot.offset = 0f; look(dt, back(px, py))
         if (phaseT > 1.7f) if (call.flees) { ev.add(Ev.Say("Sospetto", listOf("Col cavolo!", "Non mi prendete!", "Tieniti forte!")[rnd.nextInt(3)])); run(ev) }
             else { ev.add(Ev.Say(call.papers.name, "Va bene, va bene, mi fermo.")); go(Phase.YIELD) }
     }
@@ -293,13 +308,50 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         val k = (phaseT / dur).coerceIn(0f, 1f)
         Mooring.glide(k, ax, ay, ah, bx, by, bh, nx, ny, out); auto?.let { it.x = out[0]; it.y = out[1]; it.h = out[2] }
         line = ((phaseT - dur * 0.75f) / 1.1f).coerceIn(0f, 1f)
-        if (phaseT > dur + 1.2f) { go(Phase.CHECK); ev.add(Ev.Say("Tu", "Documenti della barca e patente, per favore.")); ev.add(Ev.Say(call.papers.name, call.papers.says)) }
+        if (phaseT > dur + 1.2f && call.kind.help) { strain = 0f; ev.add(Ev.Say("Tu", "Tranquilli, vi portiamo a riva. Cima a poppa!")); go(Phase.TOW) }
+        else if (phaseT > dur + 1.2f) { go(Phase.CHECK); ev.add(Ev.Say("Tu", "Documenti della barca e patente, per favore.")); ev.add(Ev.Say(call.papers.name, call.papers.says)) }
+    }
+
+    // ---------------------------------------------------------------- towing
+    /** the quay it is brought to */
+    var tow: CallPoint? = null; private set
+    /** how hard the line is pulled, 1: it parts */
+    var strain = 0f; private set
+    private var snaps = 0
+    private fun towed(dt: Float, px: Float, py: Float, ph: Float, pv: Float, ev: MutableList<Ev>) {
+        val a = auto
+        if (a != null) {
+            val o = Mooring.pushOff((phaseT / Mooring.PUSH_S).coerceIn(0f, 1f)); a.x = bx + nx * o[0]; a.y = by + ny * o[0]; a.h = bh - side * o[1]
+            hold(dt); if (phaseT > Mooring.PUSH_S) auto = null; return
+        }
+        val b = boat; val half = call.model.lengthM / 2f; val hx = px - cos(ph) * 4.3f; val hy = py - sin(ph) * 4.3f
+        val c = cos(b.heading); val s = sin(b.heading); val fx = b.x + c * half; val fy = b.y + s * half; val d = hypot(hx - fx, hy - fy)
+        look(dt, 0f); b.time += dt; b.pitch *= 1f - min(1f, dt * 2f); b.roll = 0.025f * sin(phaseT * 1.3f); b.z += (0f - b.z) * min(1f, dt * 2f)
+        var going = 0f
+        if (d > ROPE) {
+            // the bow goes where the line pulls it, the stern follows: a boat on a string
+            val k = (d - ROPE) * min(1f, dt * 5f) / d; val nx2 = fx + (hx - fx) * k; val ny2 = fy + (hy - fy) * k
+            val rx = b.x - c * half * 0.7f; val ry = b.y - s * half * 0.7f; val h = b.heading + Pilot.wrap(atan2(ny2 - ry, nx2 - rx) - b.heading) * min(1f, dt * 3f)
+            val x = nx2 - cos(h) * half; val y = ny2 - sin(h) * half
+            if (world.solid(x, y) < 0.45f) { going = hypot(x - b.x, y - b.y) / dt; b.x = x; b.y = y; b.heading = h }
+        }
+        b.surge += (min(going, 12f) - b.surge) * min(1f, dt * 3f); sx = b.x; sy = b.y; sh = b.heading
+        strain = (strain + (if (abs(pv) > 8f) (abs(pv) - 7f) / 14f else -0.35f) * dt + max(0f, d - ROPE - 4f) * 0.25f * dt).coerceIn(0f, 1f)
+        if (strain > 0.35f && hushT <= 0f) { hushT = 6f; ev.add(Ev.Info("PIANO: LA CIMA NON REGGE", "resta sotto i 28 km/h", false)) }
+        if (strain >= 1f || d > ROPE + 14f) { snaps++; strain = 0f; line = 0f; b.surge = 0f; ev.add(Ev.Info("CIMA SPEZZATA", "torna ad affiancarla", false)); go(Phase.STOPPED); return }
+        val q = tow
+        if (q == null || (hypot(b.x - q.cx, b.y - q.cy) < 24f || hypot(px - q.cx, py - q.cy) < 11f) && abs(pv) < 2.6f) {
+            b.surge = 0f; docked = true; berth = q
+            val eur = reward() * (1.1f - 0.08f * min(snaps, 3))
+            ev.add(Ev.Say(call.papers.name, "Grazie mille, agenti! Vi offro uno spritz!")); ev.add(Ev.Paid(eur, (5 - snaps).coerceIn(2, 5), if (snaps == 0) "Traino riuscito, cima intatta" else "Traino riuscito, cime spezzate: $snaps")); ev.add(Ev.Moor(2)); go(Phase.DONE)
+        }
     }
 
     // ---------------------------------------------------------------- the papers, and what it was worth
     var verdict: Papers.Verdict? = null; private set
     /** metres and seconds a call of this kind is worth: the way there and the usual length of what follows */
-    private fun par(): Float { val sk = call.skill; val chase = if (call.flees) 14f + sk.hold * 0.98f else 0f; return JobRules.parSeconds("polizia", toCall, 0f) + chase + (if (call.kind == PoliceCall.Kind.SPEED) 8f else 0f) + HANDLING }
+    private fun par(): Float { val sk = call.skill; if (call.kind.help) return JobRules.parSeconds("polizia", toCall, 0f) + 38f + (tow?.let { hypot(it.cx - sx, it.cy - sy) } ?: 300f) * 1.4f / 5.6f
+        val chase = if (call.flees) 14f + sk.hold * 0.98f else 0f; return JobRules.parSeconds("polizia", toCall, 0f) + chase + (if (call.kind == PoliceCall.Kind.SPEED) 8f else 0f) + HANDLING }
     fun reward() = JobRules.eurHour / 3600f * par() * (1f + 0.03f * levels)
     fun decide(v: Papers.Verdict, ev: MutableList<Ev>): Boolean {
         if (phase != Phase.CHECK) return false
@@ -349,6 +401,10 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     companion object {
         /** seconds of the job that aren't the way there or the chase: the card, the order, stopping, coming alongside, the papers */
         const val HANDLING = 44f
+        /** the towing line, m */ const val ROPE = 9f
+        /** the quay a broken down boat at (x, y) is towed to: not too near, not too far, and there is a way there */
+        fun towPlace(points: List<CallPoint>, x: Float, y: Float, rnd: java.util.Random, plan: (Float, Float, Float, Float) -> FloatArray?): CallPoint? =
+            points.filter { it.kind == 0 && hypot(it.cx - x, it.cy - y) in 180f..700f }.shuffled(rnd).take(14).firstOrNull { q -> plan(x, y, q.cx, q.cy)?.let { RoutePlanner.length(it) < 1300f } == true }
         /** a place for the boat of a call: on the water, a sensible way from the police by water */
         fun place(world: WorldMap, x: Float, y: Float, rnd: java.util.Random, plan: (Float, Float, Float, Float) -> FloatArray?): FloatArray? {
             for (k in 0 until 40) {

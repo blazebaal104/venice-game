@@ -2572,6 +2572,7 @@ uniform int uKind; uniform float uHasOrm; uniform float uHasMask;
 uniform vec4 uStyle; uniform float uClothPass; uniform float uNoCut; uniform vec4 uMetrics; uniform float uShoeStyle; uniform float uGarment;
 uniform vec4 uBase; uniform vec4 uTint; uniform vec4 uBase2; uniform vec4 uTint2; uniform float uCut; uniform float uPass; uniform vec3 uCam; uniform float uK;
 uniform float uWorld; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyAmb;
+uniform vec4 uKit[3];   // a police officer's cap and vest (core/PoliceKit.Kit.shader); all 0: nobody's
 out vec4 o;
 const float PI = 3.14159265;
 vec3 lin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
@@ -2590,6 +2591,11 @@ void main() {
     if (uCut > 0.0) {
         if (uPass > 0.5) { if (a >= 0.5 || a < uCut) discard; }      // hair's soft fringe only
         else if (a < uCut) discard;
+    }
+    if (uKit[0].x > 0.5 && (uKind == 1 || uKind == 6 || uKind == 12 || uKind == 13)) {
+        // under the cap: no hair above its lower edge, and of the head only what its band can't hide
+        float over = vModel.z - uKit[0].y - uKit[0].z * (vModel.y - uKit[0].w);
+        if (over > (uKind == 1 ? 0.018 : (uKind == 12 ? 0.004 : 0.0))) discard;
     }
     // ---- clothing style cuts, in rest-pose model space (MetaHuman joint numbers; see core/Look)
     if (uStyle.x >= 0.0 && uGarment < 0.5 && uNoCut < 0.5) {
@@ -2654,6 +2660,19 @@ void main() {
         if (uKind == 7 && uStyle.x > 4.5 && uClothPass < 0.5 && vModel.y < -0.06 && abs(vModel.x) < 0.011) {
             alb *= 0.55;                                                                              // camicia: the button strip
             if (fract(vModel.z * 16.0 / max(uMetrics.x, 0.5)) < 0.22) alb *= 0.45;                   // and its buttons
+        }
+    }
+    if (uKit[1].x > 0.0 && ((uKind == 7 && uClothPass < 0.5) || uKind == 10 || uKind == 11)) {
+        // the hi-vis vest: painted on the shirt in the rest pose, so it bends with the body and never clips
+        float ax = abs(vModel.x), dz = uKit[1].y - vModel.z; bool front = vModel.y < uKit[2].x;
+        float e = min(uKit[1].x - 0.012 + max(0.0, dz - 0.09) * 0.6 - ax, vModel.z - uKit[1].w);       // armholes, hem
+        e = min(e, length(vModel.xy - vec2(0.0, uKit[1].z)) - 0.082 + max(0.0, dz + 0.02) * 1.5);         // the neck, a shallow scoop
+        if (front) e = min(e, (ax - (0.17 - dz) * 0.40) * 0.93);                                         // its V
+        if (e > 0.0) {
+            float l = clamp(lum(alb) / max(lum(uTint.a > 0.5 ? lin(uTint.rgb) : alb), 0.02), 0.6, 1.25);
+            bool band = abs(dz - 0.215) < 0.025 || abs(dz - 0.315) < 0.025 || (abs(ax - uKit[1].x * 0.55) < 0.022 && dz < 0.215);
+            alb = e < 0.007 || (front && ax < 0.004) ? vec3(0.045, 0.05, 0.06) : (band ? vec3(0.62, 0.65, 0.68) : vec3(0.60, 0.80, 0.015)) * l;
+            skin = false;
         }
     }
     if (uKind == 9 && uGarment < 0.5) {

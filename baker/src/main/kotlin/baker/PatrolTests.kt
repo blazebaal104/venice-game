@@ -1,0 +1,54 @@
+// The free patrol's foundations: the people in the boats, the limits, the control room's radio.
+package baker
+
+import com.blazebaal.venice.core.*
+import java.io.File
+import kotlin.math.abs
+
+private fun must(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
+
+fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> Unit) {
+    test("patrol people: 20,000 of them, none contradicts themselves, as many to find as designed, the same seed the same person") {
+        val hp = intArrayOf(4, 15, 25, 40, 40, 40, 60, 115, 200, 300); val n = HashMap<Citizen.Level, Int>(); val names = HashSet<String>(); val N = 20000; var nervousClean = 0; var calmBad = 0; var uncapped = 0; var flee = 0
+        for (s in 1L..N) {
+            val h = hp[(s % 10).toInt()]; val c = Citizens.of(s, h, 5f + (s % 7), 2026, 12, night = s % 3 == 0L); val bad = c.contradictions(2026, 12)
+            must(bad.isEmpty()) { "seed $s, ${c.fullName}, ${c.level}, ${c.troubles}: $bad" }
+            val d = Citizens.of(s, h, 5f + (s % 7), 2026, 12, night = s % 3 == 0L); must(d.fullName == c.fullName && d.plate == c.plate && d.troubles == c.troubles && d.alcohol == c.alcohol && d.reaction == c.reaction) { "seed $s is two people" }
+            n.merge(c.level, 1, Int::plus); names.add(c.fullName + c.born); if (c.level == Citizen.Level.CLEAN && c.mood == Citizen.Mood.NERVOUS) nervousClean++; if (c.worst >= 3 && c.mood == Citizen.Mood.CALM) calmBad++
+            if (c.motor == Citizen.Motor.UNCAPPED) { uncapped++; must(c.realHp in 52..64 || h < 40) { "a $h uncapped to ${c.realHp}" } }; if (c.reaction == Citizen.Reaction.FLEES) flee++
+        }
+        for (l in Citizen.Level.values()) must(abs(n[l]!! * 100f / N - l.share) < 1.2f) { "$l comes up ${n[l]!! * 100f / N} % instead of ${l.share}" }
+        must(nervousClean > 500 && calmBad > 100) { "you could tell by looking: $nervousClean nervous and clean, $calmBad calm and guilty" }
+        must(names.size > 17000) { "only ${names.size} different people" }; must(flee * 100f / N < 6f) { "${flee * 100f / N} % flee" }
+        "${names.size} different people, $uncapped uncapped motors, ${flee * 100 / N} % flee"
+    }
+    test("patrol limits: a rio 5, the Grand Canal 7, the lagoon 20; the gauge's tolerance is taken off") {
+        val W = Waterways; val o = ArrayList<String>()
+        for ((n, x, y, want) in listOf(listOf("Canal Grande a Rialto", 45.43815, 12.33565, setOf(7)), listOf("Canale della Giudecca", 45.4275, 12.3260, setOf(11, 20)), listOf("laguna sud", 45.4120, 12.3300, setOf(20)))) {
+            val p = Places.project(x as Double, y as Double, world.map.lat0, world.map.lon0); val w = (-8..8).flatMap { a -> (-8..8).map { b -> W.across(world, p[0] + a * 5f, p[1] + b * 5f) } }.max(); val l = W.of(w); o.add("$n: ${w.toInt()} m, ${l.limit}")
+            @Suppress("UNCHECKED_CAST") must(l.limit in (want as Set<Int>)) { "$n is ${w} m wide: ${l.limit} km/h" }
+        }
+        must(W.over(8f, 7) == 0f && W.over(21.9f, 20) == 0f && W.over(30f, 20) in 7.5f..8.5f) { "tolerance" }; o.joinToString()
+    }
+    test("patrol radio: everything is taken by somebody, the others really sail there, being asked and not answering costs, off is silent") {
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world).filter { CallPoint.usable(it, world) }
+        val plan = RoutePlanner(world); val say = HashSet<String>()
+        fun day(seconds: Int, set: PatrolRadio.() -> Unit): Triple<PatrolRadio, List<PatrolRadio.Ev>, Int> {
+            val r = PatrolRadio(pts, 7L); r.begin(-330f, 380f); r.set(); val all = ArrayList<PatrolRadio.Ev>(); val ev = ArrayList<PatrolRadio.Ev>(); var land = 0
+            for (k in 0 until seconds * 10) {
+                ev.clear(); val b = r.patrols.map { floatArrayOf(it.x, it.y) }; r.update(0.1f, -330f, 380f, ev); all.addAll(ev); r.want?.let { w -> r.route(plan.routeFit(w[0], w[1], w[2], w[3], 2.65f, 2.45f)) }
+                for ((i, p) in r.patrols.withIndex()) { must(hypot(p.x - b[i][0], p.y - b[i][1]) < 2f) { "${p.name} jumped" }; if (world.solid(p.x, p.y) > 0.6f) land++ }
+            }
+            return Triple(r, all, land)
+        }
+        val (r, all, land) = day(900) { }; must(land < 40) { "patrols on land for $land tenths" }
+        val talk = all.filterIsInstance<PatrolRadio.Ev.Say>(); val put = talk.filter { it.who == PatrolRadio.ROOM }.mapNotNull { it.incident }.toSet(); val gone = all.filterIsInstance<PatrolRadio.Ev.Gone>().map { it.incident }.toSet()
+        must(put.size >= 7) { "${put.size} things in a quarter of an hour" }; must(put.count { it in gone } >= put.size - 5) { "${put.size} put out, ${gone.size} closed" }; must(talk.any { "sul posto" in it.text }) { "nobody ever got there" }
+        val ig = ArrayList<PatrolRadio.Ev>(); val me = r.happen(-330f, 380f, PatrolRadio.Kind.NOISE, true)!!; for (k in 0 until 600) r.update(0.1f, -330f, 380f, ig)
+        must(ig.any { it is PatrolRadio.Ev.Standing && it.by < 0f } && ig.any { it is PatrolRadio.Ev.Say && it.incident === me && "mi ricevete" in it.text }) { "asked for by name, never answered, and it is all the same" }
+        val (_, off, _) = day(420) { on = false }; must(off.none { it is PatrolRadio.Ev.Say || it is PatrolRadio.Ev.Standing } && off.any { it is PatrolRadio.Ev.Gone }) { "the set is off and it talks, or the city has stopped" }
+        for (k in PatrolRadio.Kind.values()) for (s in k.say) { must("%s" in s) { s }; say.add(s) }
+        val ev = ArrayList<PatrolRadio.Ev>(); val q = r.happen(-330f, 380f, PatrolRadio.Kind.ROBBERY, true)!!; must(r.take(q, ev) && q.state == PatrolRadio.State.YOURS) { "can't take it" }; r.done(q, true, ev); must(q.state == PatrolRadio.State.CLOSED) { "never closes" }
+        "${put.size} things in a quarter of an hour, ${PatrolRadio.Kind.values().size} kinds put ${say.size} ways"
+    }
+}

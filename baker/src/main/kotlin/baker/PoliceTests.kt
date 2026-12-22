@@ -68,7 +68,7 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
     test("police calls: every kind comes up, 90 to 130 km/h and never faster than your boat, the papers say what is wrong") {
         setUp(); val kinds = HashSet<PoliceCall.Kind>(); val skills = HashSet<PoliceCall.Skill>()
         for (lv in 0..5) for (s in 1L..300L) {
-            val mine = JobRules.boats.getValue("polizia").topKmh(lv); val c = PoliceCalls.next(s, (s % 40).toInt(), mine, 2026, 12)
+            val mine = JobRules.boats.getValue("polizia").topKmh(lv); val c = PoliceCalls.next(s, (s % 40).toInt(), mine, 2026, 12, night = true)
             kinds.add(c.kind); skills.add(c.skill)
             need(c.topKmh in 90f..130f && c.topKmh < mine) { "${c.topKmh} km/h against $mine" }
             need(BoatModels.byId(c.boat) != null && Helms.forBoat(c.boat, 0f) != null) { "${c.boat}: no such boat, or nobody can be seen driving it" }
@@ -77,15 +77,51 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
             need((p.aboard > p.allowed) == (Papers.Fault.CROWD in p.faults) && (p.jackets < p.aboard) == (Papers.Fault.JACKETS in p.faults)) { "people and jackets don't show it" }
             need(!c.flees || p.right == Papers.Verdict.ARREST) { "ran, and gets off with a fine" }
         }
-        need(kinds.size == 5 && skills.size == 3) { "$kinds $skills" }
-        "5 kinds, 3 skills"
+        need(kinds.size == PoliceCall.Kind.values().size && skills.size == 3) { "$kinds $skills" }
+        need((1L..400L).none { PoliceCalls.next(it, 5, 110f, 2026, 12).kind == PoliceCall.Kind.LIGHTS }) { "no lights, by day" }
+        "${kinds.size} kinds, 3 skills"
+    }
+    test("police boats: hundreds of different ones, each with paint and fittings its hull takes") {
+        WorkshopCatalog.load { n -> File(assets, "workshop/$n").readText() }
+        val seen = HashSet<String>(); val hulls = HashSet<String>()
+        for (s in 1L..600L) { val c = PoliceCalls.next(s, 20, 110f, 2026, 12, night = true); seen.add(c.boat + c.fit.encode()); hulls.add(c.boat); need(PoliceCalls.next(s, 20, 110f, 2026, 12, night = true).fit.encode() == c.fit.encode()) { "the same call, another boat" } }
+        need(seen.size > 560 && hulls.size >= 11) { "${seen.size} boats on ${hulls.size} hulls" }
+        "${seen.size} different boats in 600 calls, on ${hulls.size} hulls"
+    }
+    test("police tow: the boat follows on its line, never over land, to the quay; pulled too hard the line parts") {
+        val pts = setUp(); val bot = PoliceBot(world, pts); val o = StringBuilder()
+        fun tow(seed: Long, fast: Boolean): Triple<Pursuit.Phase, Float, Int> {
+            val c = (seed..seed + 4000).asSequence().map { PoliceCalls.next(it, 20, 110f, 2026, 12) }.first { it.kind == PoliceCall.Kind.TOW }
+            val at = Pursuit.place(world, 233f, -441f, java.util.Random(seed)) { a, b, x, y -> bot.fit(a, b, x, y) }!!
+            val p = Pursuit(world, c, pts); p.begin(at[0], at[1], at[2], at[3], Pursuit.towPlace(pts, at[0], at[1], java.util.Random(seed)) { a, b, x, y -> bot.fit(a, b, x, y) } ?: throw Exception("no quay to tow to")); val ev = ArrayList<Pursuit.Ev>(); val dt = 1f / 30f; var t = 0f; var eur = 0f; var snaps = 0
+            var x = at[0] + 6f; var y = at[1]; var h = at[2]; var v = 0f; var path: FloatArray? = null; var seg = 0
+            while (t < 420f && p.phase != Pursuit.Phase.DONE) {
+                t += dt; ev.clear(); val q = p.tow!!
+                if (p.canBoard(v)) p.board(x, y, h, v, ev)
+                val a = p.auto
+                if (a != null) { x = a.x; y = a.y; h = a.h; v = 0f }
+                else if (p.phase == Pursuit.Phase.TOW) {
+                    val r = path ?: (bot.fit(x, y, q.cx, q.cy) ?: throw Exception("no way to ${q.name}")).also { path = it; seg = 0 }
+                    while (seg < r.size / 2 - 2 && hypot(r[seg * 2 + 2] - x, r[seg * 2 + 3] - y) < 5f) seg++
+                    val d = hypot(q.cx - x, q.cy - y); v += ((if (d < 9f) 0f else if (fast) 14f else 6f) - v) * dt; h += Pilot.wrap(kotlin.math.atan2(r[seg * 2 + 3] - y, r[seg * 2 + 2] - x) - h) * min(1f, dt * 2f); x += cos(h) * v * dt; y += sin(h) * v * dt
+                }
+                val ox = p.boat.x; val oy = p.boat.y; p.update(dt, x, y, h, v, ev)
+                need(hypot(p.boat.x - ox, p.boat.y - oy) < 1.2f) { "it jumped" }; need(world.solid(p.boat.x, p.boat.y) < 0.5f) { "over land" }
+                for (e in ev) { if (e is Pursuit.Ev.Paid) eur = e.eur; if (e is Pursuit.Ev.Info && e.text == "CIMA SPEZZATA") snaps++ }
+                if (snaps > 0 && fast) return Triple(p.phase, eur, snaps)
+            }
+            o.append(" ${c.boat} ${t.toInt()} s EUR ${eur.toInt()};"); return Triple(p.phase, eur, snaps)
+        }
+        for (s in listOf(1L, 900L, 2200L)) { val (ph, eur, n) = tow(s, false); need(ph == Pursuit.Phase.DONE && eur > 30f && n == 0) { "towed gently: $ph, EUR $eur, $n lines gone" } }
+        need(tow(5L, true).third > 0) { "50 km/h and the line holds" }
+        o.toString()
     }
     test("police hud: the buttons, the card and the papers fit every screen and cover nothing of the hud's") {
         var n = 0
         for ((w, h, d) in listOf(Triple(2340f, 1080f, 3f), Triple(2400f, 1080f, 2.625f), Triple(1600f, 720f, 2f), Triple(1480f, 720f, 2f), Triple(3120f, 1440f, 3.5f), Triple(1280f, 720f, 2f))) for (cut in listOf(emptyList(), listOf(floatArrayOf(0f, h * 0.45f, 90f, h * 0.55f)))) {
             val lay = HudSafe.Layout(w, h, d, cut); val b = PoliceBoxes(lay); val banner = lay.banner(true, true, true).box
-            val mine = mapOf("main" to b.main, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
-            for ((k, q) in mine) { need(q[2] - q[0] > 60 * d && q[0] >= 0f && q[2] <= w && q[3] <= h) { "$k is ${q.toList()} on $w x $h" }; for ((o, z) in hud) if (!(k == "offer" && o == "right column")) need(!HudSafe.overlaps(q, z)) { "$k covers $o on $w x $h (${w / d} x ${h / d} dp)" }; n++ }
+            val mine = mapOf("main" to b.main, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3]), "radio" to b.radio(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
+            for ((k, q) in mine) { need(q[2] - q[0] > 60 * d && q[0] >= 0f && q[2] <= w && q[3] <= h) { "$k is ${q.toList()} on $w x $h" }; for ((o, z) in hud) if (!((k == "offer" || k == "radio") && o == "right column")) need(!HudSafe.overlaps(q, z)) { "$k covers $o on $w x $h (${w / d} x ${h / d} dp)" }; n++ }
             for (k in listOf("siren", "lamp")) need(!HudSafe.overlaps(mine.getValue(k), b.main)) { "$k on the main button" }
             need(!HudSafe.overlaps(b.siren, b.lamp) && b.offer(banner[3])[3] <= h) { "the card runs off" }
         }
