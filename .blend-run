@@ -1,0 +1,1 @@
+python3 tools/blender/jobs/render_cards.py polizia && cp app/src/main/assets/jobs/cards/polizia.webp blend-out/
