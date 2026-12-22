@@ -668,7 +668,7 @@ class BodyPose(val rig: BodyRig) {
     }
 
     // ---- a recorded movement over the pose (core/Mocap)
-    private val cp = FloatArray(Mocap.SIZE); private val cq = FloatArray(Mocap.SIZE); private var cclip: Mocap.Clip? = null; private var cmir = false; private var cfade = 1f
+    private val cp = FloatArray(Mocap.SIZE); private val cq = FloatArray(Mocap.SIZE); private val cs2 = FloatArray(Mocap.SIZE); private var cclip: Mocap.Clip? = null; private var cmir = false; private var cfade = 1f
     /** its share: hips and legs, back and arms */
     private var cl = 0f; private var cb = 0f; private var ch = 1f
     private val legLen = if (rig.ok) rig.thighLen[0] + rig.calfLen[0] else 1f
@@ -681,6 +681,9 @@ class BodyPose(val rig: BodyRig) {
         // from one recording to the next: half a second, out of the last pose
         if (cclip != null && cclip !== c && started) { cp.copyInto(cq); cfade = 0f } else if (cclip == null) cfade = 1f
         cclip = c; cmir = act.clipMirror; c.at(act.clipT, cmir, cp)
+        act.stand?.let { f -> if (f !== c) { f.at(act.standT, false, cs2)
+            for (q in 0..1) { val d = (cs2[3 + q] + cs2[6 + q] - cp[3 + q] - cp[6 + q]) / 2f; cp[q] += d }
+            for (q in 3..8) cp[q] = cs2[q]; for (b in Mocap.FOOT until Mocap.BONES) for (q in 0..3) cp[9 + b * 4 + q] = cs2[9 + b * 4 + q] } }
         if (cfade < 1f) { cfade = min(1f, cfade + dt / 0.5f); Mocap.blend(cq, cp, M.smooth(cfade)) }
         if (cl > 0f) for (i in 0..1) {
             for (q in 0..2) ankle[i * 3 + q] += (cpos(1 + i, q) - ankle[i * 3 + q]) * cl

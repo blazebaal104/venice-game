@@ -25,7 +25,7 @@ class Demeanour(private val c: Citizen, /** 0: at the wheel */ private val i: In
     private val at = Array(2) { FloatArray(9) }; private val v = Array(2) { FloatArray(3) }; private val want = Array(2) { FloatArray(9) }; private var begun = false; private var dt0 = 0f
     // ---- the recorded ones (core/Mocap, tools/actor/mocap_export.py police): a real person's whole body. What has no clip is posed by hand over the clip of somebody standing there
     private fun name(g: G) = when (g) { G.SHRUG -> "shrug"; G.EXPLAIN -> "ask"; G.PALMS -> if (flip) "argue" else "argue2"; G.GIVE -> "pockets"; G.NOD -> "nod"; G.NO -> "no"; G.NECK -> "think"; G.WAVE -> "wave"; G.CHEST -> "thanks"; G.BROW -> "reject"; G.EASY -> "dismiss"; else -> null }
-    private val still = if (drunkAtAll(c, i)) "drunk" else if (c.mood == Citizen.Mood.TIRED) "sad" else "idle"
+    private val still = if (drunkAtAll(c, i)) "drunk" else "idle"
     private var clip: Mocap.Clip? = null; private var clipOf: G? = null; private var clipT = 0f; private var standT = r.nextFloat() * 30f; private var flip = false
     private fun drunkAtAll(c: Citizen, i: Int) = i == 0 && c.alcohol > 0.8f
     /** the clip of what they are doing, null: none is there, or it is done by hand */
@@ -137,7 +137,7 @@ class Demeanour(private val c: Citizen, /** 0: at the wheel */ private val i: In
         if (k != null && !sit) { a.left = null; a.right = null; a.clip = k; a.clipT = clipT; share(1f, 1f, when (now) { G.LOOK_ROUND, G.GLANCE, G.NOD, G.NO, G.BROW, G.NECK -> 1f; else -> 0.45f }, dt) }
         else if (base != null) { a.clip = base; a.clipT = standT; share(if (sit) 0f else 1f, if (sit) 0.6f else if (a.left == null) 1f else 0.7f, 0.35f, dt) }
         else { a.clip = null; share(0f, 0f, 0f, dt) }
-        a.clipLegs = legs; a.clipBack = back; a.clipHead = head
+        a.clipLegs = legs; a.clipBack = back; a.clipHead = head; a.stand = if (sit) null else Mocap.clip(still) ?: Mocap.clip("idle"); a.standT = standT
         a.lookYaw = look.coerceIn(-1.25f, 1.25f); a.lookPitch = pitch.coerceIn(-0.3f, 0.6f)
     }
 }

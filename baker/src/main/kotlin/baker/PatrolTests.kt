@@ -96,6 +96,17 @@ fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
             val (m, _, _) = play(k, 3L, true); must(m.over && m.step == PoliceMission.Step.FAILED && m.pay(0) == 0f) { "$k: doing nothing ends in ${m.step}" } }
         note.joinToString("; ")
     }
+    test("patrol movement: the recorded clips are all there, loops close, and over 40 stops no foot slides and no hand snaps") {
+        PatrolLines.parse(File(assets, "jobs/police_lines.txt").readText()); File(assets, "jobs/police_mocap.bin").inputStream().use { Mocap.load(it) }
+        val a0 = FloatArray(Mocap.SIZE); val b0 = FloatArray(Mocap.SIZE); for (n in listOf("idle", "drunk", "sit", "tread")) { val c = Mocap.clip(n)!!; must(c.loop) { "$n doesn't loop" }; c.at(0f, false, a0); c.at(c.seconds - 1e-3f, false, b0); for (q in 9 until Mocap.SIZE step 4) must(kotlin.math.abs((0..3).map { a0[q + it] * b0[q + it] }.sum()) > 0.995f) { "$n jumps where it closes" } }
+        for (n in listOf("bored", "shrug", "pockets", "ask", "argue", "argue2", "angry", "dismiss", "nod", "no", "think", "thanks", "reject", "wave", "sitwait")) must(Mocap.clip(n) != null) { "no clip $n" }
+        val rig = BodyRig.read(File(assets, "characters/mhp_victor.chr").inputStream(), ArrayList()); var foot = 0f; var hand = 0f; var who = ""
+        for (s in 1L..40L) { val c = Citizens.of(s * 11, 60, 6f, 2026, 12); val k = PatrolCheck(c, 2026, 12); val m = Demeanour(c, 0); val a = Act(); val body = BodyPose(rig); val r = java.util.Random(s); val p = FloatArray(3); val was = Array(4) { FloatArray(3) }; k.open()
+            for (n in 0 until 1200) { if (k.doing == null && n % 150 == 0) { k.ask?.let { k.answer(0) }; PatrolCheck.Act.values().filter { k.can(it) }.let { if (it.isNotEmpty()) k.start(it[r.nextInt(it.size)]) } }
+                k.update(1f / 60); m.update(1f / 60, k, false); a.bend = 0.04f; a.lean = 0f; a.stance = 0.32f; m.pose(a, 0.3f, 3.1f); body.update(a, 1f / 60, 1f)
+                for (h in 0..3) { body.joint(if (h < 2) rig.toe[h] else rig.hand[h - 2], p); if (n > 60) { val v = kotlin.math.sqrt((0..2).map { (p[it] - was[h][it]) * (p[it] - was[h][it]) }.sum()) * 60f; if (h < 2 && p[2] < 0.03f && v > foot) foot = v; if (h >= 2 && v > hand) { hand = v; who = "${m.now} seed $s" } }; for (z in 0..2) was[h][z] = p[z] } } }
+        must(foot < 0.45f) { "a foot slides at $foot m/s" }; must(hand < 5.2f) { "a hand at $hand m/s in $who" }; "fastest planted foot %.2f m/s, fastest hand %.1f m/s (%s)".format(foot, hand, who)
+    }
     test("patrol limits: a rio 5, the Grand Canal 7, the lagoon 20; the gauge's tolerance is taken off") {
         val W = Waterways; val o = ArrayList<String>()
         for ((n, x, y, want) in listOf(listOf("Canal Grande a Rialto", 45.43815, 12.33565, setOf(7)), listOf("Canale della Giudecca", 45.4275, 12.3260, setOf(11, 20)), listOf("laguna sud", 45.4120, 12.3300, setOf(20)))) {

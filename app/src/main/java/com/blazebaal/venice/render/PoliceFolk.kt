@@ -43,7 +43,7 @@ class PoliceFolk(private val ctx: Context) {
                 val lh = if (u > 0f) 0.62f else 0.02f + 0.10f * sin(w * 3.4f); putY(f.l, a, c, q, 0.36f, 0.42f - 0.2f * u, 1.36f + lh, u > 0f); a.left = f.l
                 val rh = if (help) 0.52f else 0.02f - 0.10f * sin(w * 3.4f); putY(f.r, a, c, q, if (help) 0.16f else 0.36f, -0.30f + (if (help) 0.16f * sin(w * 6.5f) else 0f), 1.36f + rh, help); a.right = f.r
                 // a real swimmer treading water (core/Mocap), the arms ours only when one waves or is taken hold of; the hips where the chin clears the water
-                val m = Mocap.clip("tread"); if (m != null) { a.clip = m; a.clipT = w; a.clipLegs = 1f - e; a.clipBack = 1f - e; a.clipHead = 0.4f; a.z += 0.06f * (1f - e); a.bend = 0f; a.lean = 0f; if (u <= 0f) { a.left = null; if (!help) a.right = null } }
+                val m = Mocap.clip("tread"); if (m != null) { a.clip = m; a.clipT = w; a.clipLegs = 1f - e; a.clipBack = 1f - e; a.clipHead = 0.4f; a.z += 0.10f * (1f - e); a.bend = 0f; a.lean = 0f; if (u <= 0f) { a.left = null; if (!help) a.right = null } }
                 f.body.update(world, a, dt)
             }
         }
