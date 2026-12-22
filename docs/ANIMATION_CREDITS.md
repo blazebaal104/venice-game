@@ -7,3 +7,20 @@ Every recorded or bought movement in the game: where it comes from and what its 
 | Kneeling Down | ambulance: kneeling beside the patient | Mixamo (Adobe), downloaded with the owner's account | free to use inside a game; the clips may not be handed on as files | only converted data, `assets/jobs/ambulance/mocap.bin` (`tools/actor/mocap_export.py`); never the FBX |
 | Standing | ambulance: getting up again | Mixamo (Adobe), as above | as above | as above |
 | Administering Cpr | ambulance: chest compressions | Mixamo (Adobe), as above | as above | as above |
+| Idle (weight shift) | police: how the people you stop stand, and where their feet stay | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Bored | police: tired of waiting | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Shrugging | police: "I don't know" | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Drunk Idle | police: over 0.8 g/l | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Searching Pockets | police: looking for the papers | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Talking (question with one hand) | police: explaining | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Standing Arguing (two parts) | police: arguing | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Angry Gesture | police: under the "what do you want" hand | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Dismissing Gesture | police: playing it down | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Acknowledging | police: a nod | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Head Gesture | police: a no | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Thinking | police: hand at the chin | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Thankful | police: thanks, "me?" | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Rejected | police: the news of a fine | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Waving Gesture | police: hello and goodbye | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Sitting Idle, Sitting (impatient) | police: who is stopped sitting down | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
+| Treading Water | police missions: people in the water | Mixamo (Adobe), as above, 22 Dec 2026 | as above | only converted data, `assets/jobs/police_mocap.bin` (`tools/actor/mocap_export.py police`); never the FBX |
