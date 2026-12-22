@@ -6,7 +6,8 @@ package com.blazebaal.venice.core
 
 /** something held: the hand closes round it, every finger until it touches */
 class Grip(/** the middle of the palm's hold */ val p: FloatArray, /** along the thing held (unit), from the little finger to the index */ val axis: FloatArray,
-           /** out of the palm's back (unit): where the back of the hand looks */ val back: FloatArray, /** how thick it is (m) */ val radius: Float, val kind: Kind = Kind.WRAP) {
+           /** out of the palm's back (unit): where the back of the hand looks */ val back: FloatArray, /** how thick it is (m) */ val radius: Float, val kind: Kind = Kind.WRAP,
+           /** the hand may slip round what it holds to spare the wrist; false: nothing is really held, a gesture, and it would only wobble */ val slips: Boolean = true) {
     enum class Kind { /** all fingers round a bar, a rod, an oar */ WRAP, /** thumb and two fingers: a hook, a line, a small knob */ PINCH, /** fingers hooked under an edge: a crate, a stretcher */ HOOK, /** an open palm on something */ FLAT }
 }
 

@@ -20,6 +20,16 @@ DONE WELL = tested by the logic suite or seen drawn; nobody has judged it on a p
 | 12 | Contextual HUD, first person | WEAK |
 | 13 | Scenario menu | MISSING |
 
+## People and big calls (22 Dec, evening)
+| Requirement | State |
+|---|---|
+| Body language in a stop | 22 gestures (core/Demeanour), tested for reach and drawn; it hints, never proves. Not seen on a phone |
+| Faces and clothes by age, job, season | core/Casting, 12,000 different looks tested; no real garments on "Semplice" graphics |
+| Talk | 558 lines; tone (gentle, plain, hard), insisting on what doesn't add up, eight things people come out with (bribe, lawyer, hurry, throwing goods overboard, filming, child, "I know your boss", somebody ill); they remember how the last stop ended; tourists in their own language. Words on the screen only: not voiced |
+| Boats that talk to you, ease off when they see you | DONE |
+| Special missions | Eight (core/PoliceMission): fire, robbery, organ run, lost at night, wartime bomb, escort, stakeout, night race. Won by a test driver on the real map, lost by one who does nothing. Not seen on a phone |
+| Simplified | the burning boat doesn't sink; those boats don't collide with you beyond the traffic's own rules; missions are not shared in multiplayer |
+
 # Sources
 - Command address, Isola Nuova del Tronchetto 10: letterhead of the Comando generale (live.comune.venezia.it). Building, cells, changing rooms, control room: press on the project (insula.it 12974, 12972).
 - Second base, Castello 5056: Prefettura's list of police premises.

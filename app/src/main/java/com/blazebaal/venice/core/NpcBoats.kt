@@ -446,7 +446,8 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         if (n.state == ARRIVED || toEnd < 30f) vWant = min(vWant, max(0.3f, toEnd * 0.12f))
         if (toEnd < 30f + n.speed * n.speed / 5f) vWant = min(vWant, max(2f, sqrt(2f * 2.5f * toEnd)))
 
-        if (law) vWant = min(vWant, lawful(n) / 3.6f)
+        // most of those in a hurry ease off when they see who is ahead; one in four doesn't look, or doesn't care
+        if (law) { val v = lawful(n); vWant = min(vWant, (if (n.style == 2 && n.id % 4 != 0 && hypot(n.x - playerX, n.y - playerY) < 48f) v * 0.62f else v) / 3.6f) }
 
         // ---- the players (the host and everyone else in the room): when and how close will we pass, and what
         // the rules say. Every player counts, not just the host: an NPC that only kept clear of the host drove
