@@ -1148,6 +1148,30 @@ private fun Suite.define() {
         repeat(300) { val l = Look.random(r); check(l.topPattern < com.blazebaal.venice.core.ClothStyles.CREW) { "a random look in uniform" }; if (Presets.byId(l.preset).canClothes) { val q = Look.decode(u.on(l).encode()); check(q.topPattern == u.pattern && q.bottomPattern == u.pattern && q.top == u.top) { "lost: ${q.topPattern}" }; n++ } }
         check(JobRules.uniforms.getValue("polizia").pattern == 0) { "the police too" }; "$n looks"
     }
+    test("ambulance: recorded movements: nobody jumps, the hands reach the chest, the head and the patient they lift") {
+        com.blazebaal.venice.core.Mocap.load(File(assets, "jobs/ambulance/mocap.bin").inputStream()); val say = StringBuilder()
+        for (n in listOf("kneel", "rise", "cpr")) check(com.blazebaal.venice.core.Mocap.clip(n) != null) { "no $n" }
+        fun rigOf(id: String) = File(assets, "characters/$id.chr").inputStream().use { com.blazebaal.venice.core.BodyRig.read(it) }
+        for (side in listOf(1f, -1f)) for (cpr in listOf(false, true)) {
+            val sc = com.blazebaal.venice.core.AmbulanceScene(true, side, 1.5f, 1.1f, false, 1, true, cpr); val who = listOf(sc.me, sc.para); val b = listOf(rigOf("mhp_bruce"), rigOf("mhp_ada")).map { com.blazebaal.venice.core.BodyPose(it) }
+            var t = 0f; val was = Array(2) { FloatArray(b[it].rig.n * 3) }; val o = FloatArray(3); var fast = 0f; var at = 0f; var late = 0f; var first = true; var which = ""; var held = Array(2) { FloatArray(2) }
+            while (t < 34f) {
+                sc.at(t, t)
+                for (i in 0..1) {
+                    b[i].update(who[i].act, 1f / 60f, 1f); val r = b[i].rig
+                    for (j in listOf(r.head, r.chest, r.thigh[0], r.calf[0], r.calf[1], r.foot[0], r.foot[1], r.fore[0], r.fore[1], r.hand[0], r.hand[1])) { b[i].joint(j, o)
+                        if (!first && t > 17.3f && t < (if (cpr) 30f else 23f)) { val d = kotlin.math.hypot(kotlin.math.hypot(o[0] - was[i][j * 3], o[1] - was[i][j * 3 + 1]), o[2] - was[i][j * 3 + 2]) * 60f; if (d > fast) { fast = d; at = t; which = "${r.names[j]} of $i" } }
+                        for (q in 0..2) { check(o[q].isFinite()) { "not a number at $t" }; was[i][j * 3 + q] = o[q] } }
+                    for (s in 0..1) { val g = if (s == 0) who[i].act.left else who[i].act.right; if (g == null || t < 17f) { held[i][s] = 0f; continue }; held[i][s] += 1f / 60f
+                        if (cpr && t in 20f..24f) late = maxOf(late, kotlin.math.sqrt((0..2).sumOf { ((g.p[it] - b[i].hands[s][it]) * (g.p[it] - b[i].hands[s][it])).toDouble() }).toFloat()) }
+                }
+                first = false; t += 1f / 60f
+            }
+            say.append("side $side cpr $cpr: fastest %.1f m/s at %.1f ($which), hands off %.0f mm; ".format(fast, at, late * 1000)); check(fast < 6.5f) { "a jump: $say" }; check(late < 0.07f) { "the hands don't reach: $say" }
+            check(sc.duration < (if (cpr) 50f else 42f)) { "too long: ${sc.duration}" }
+        }
+        "$say"
+    }
     test("ambulance: lights and siren, the radio, the kit, dawdling and hard stops") {
         val a = CallPoint(0f, 0f, 0f, 1f, 0, "Prova"); val m = Ambulance(world, 11L)
         m.siren = true; check(m.beacons) { "the siren without its lights" }; m.beacons = false; check(!m.siren) { "the siren with the lights off" }

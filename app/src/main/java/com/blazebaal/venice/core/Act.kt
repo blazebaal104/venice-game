@@ -30,4 +30,6 @@ class Act {
     var ground: ((Float, Float) -> Float)? = null
     /** what each hand holds, null: it hangs, swinging with the walk. [reach]: seconds it takes to get there */
     var left: Grip? = null; var right: Grip? = null; var reach = 0.35f
+    /** a recorded movement laid over all this: where in it (s), how much of it for hips and legs, and for back, head and free arms */
+    var clip: Mocap.Clip? = null; var clipT = 0f; var clipLegs = 0f; var clipBack = 0f; var clipMirror = false
 }

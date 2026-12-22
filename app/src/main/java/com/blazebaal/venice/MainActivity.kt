@@ -41,6 +41,7 @@ class MainActivity : Activity(), GameActions {
         if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.also { it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         Settings.load(this)
         com.blazebaal.venice.jobs.Jobs.load(this)
+        try { assets.open("jobs/ambulance/mocap.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.w("mocap", e) }
         try { com.blazebaal.venice.core.JobRules.parse(assets.open("jobs/jobs.txt").bufferedReader().readText()) } catch (e: Exception) { android.util.Log.e("Venice", "jobs.txt", e) }
         com.blazebaal.venice.jobs.JobBook.load(this); com.blazebaal.venice.jobs.JobStats.load(this)
         com.blazebaal.venice.jobs.ErrandRun.load(this)
