@@ -32,7 +32,7 @@ class ScopeHud(private val ink: Ink, private val ctx: Context) {
         if (busy) return; busy = true
         worker.execute { try {
             if (shapes.size > 12) shapes.clear()
-            val i = if (front == 0) 1 else 0; val p = pics[i] ?: Bitmap.createBitmap(520, 236, Bitmap.Config.ARGB_8888).also { pics[i] = it }; p.eraseColor(0); val c = Canvas(p); val n = Scope.solid(shape(r), turn, 0.36f, built, 520f, 236f, xy, col, net)
+            val i = if (front == 0) 1 else 0; val p = pics[i] ?: Bitmap.createBitmap(620, 210, Bitmap.Config.ARGB_8888).also { pics[i] = it }; p.eraseColor(0); val c = Canvas(p); val n = Scope.solid(shape(r), turn, 0.28f, built, 620f, 210f, xy, col, net)
             sp.style = Paint.Style.FILL; sp.color = Color.WHITE; if (n[0] > 0) c.drawVertices(Canvas.VertexMode.TRIANGLES, n[0] * 6, xy, 0, null, 0, col, 0, null, 0, 0, sp)
             sp.style = Paint.Style.STROKE; sp.strokeWidth = 1.1f; sp.color = Color.argb(150, 120, 225, 255); if (n[1] > 0) c.drawLines(net, 0, n[1] * 4, sp); front = i
         } catch (e: Throwable) { android.util.Log.e("Venice", "scope solid", e) } finally { busy = false } }
@@ -107,7 +107,7 @@ class ScopeHud(private val ink: Ink, private val ctx: Context) {
         line(o.left, o.top, o.right, o.top, t / 0.32f, rim, 1.8f); line(o.left, o.top, o.left, o.bottom, t / 0.4f, rim); line(o.right, o.top, o.right, o.bottom, (t - 0.25f) / 0.4f, rim); line(o.left, o.bottom, o.right, o.bottom, (t - 0.32f) / 0.32f, rim)
         type("REGISTRO DEI NATANTI", x0, o.top + 16 * s, 11.5f, ice, t - 0.28f, w * 0.6f, Theme.black); type("SCHEDA ${1000 + abs(r.id * 7919) % 9000}", x1, o.top + 16 * s, 9.5f, dim, t - 0.4f, w * 0.35f, right = true); line(x0, o.top + 22 * s, x1, o.top + 22 * s, (t - 0.4f) / 0.4f, a(ice, 0.45f), 1f)
         // how it all shares the height: the speed, the rows and the check keep theirs, the picture takes the rest
-        val rowH = min(15f * s, (o.height() - (22 + 44 + 40 + 74) * s) / n); val top = o.top + 26 * s; val pic = RectF(x0, top, x1, o.bottom - 40 * s - n * rowH - 48 * s)
+        val rowH = min(14f * s, (o.height() - (22 + 44 + 40 + 74) * s) / n); val top = o.top + 26 * s; val pic = RectF(x0, top, x1, o.bottom - 40 * s - n * rowH - 48 * s)
         // ---- the boat itself, put together from its drawings
         val built = ((t - Scope.BUILD_AT) / Scope.BUILD_S).coerceIn(0f, 1f); val gk = ((t - 0.35f) / 0.5f).coerceIn(0f, 1f)
         if (gk > 0f) { val sv = c.save(); c.clipRect(pic.left, pic.top, pic.left + pic.width() * ease(gk), pic.bottom); ink.stroke.color = a(ice, 0.13f); ink.stroke.strokeWidth = 1f; var g = pic.left; while (g < pic.right) { c.drawLine(g, pic.top, g, pic.bottom, ink.stroke); g += 14 * s }; g = pic.top; while (g < pic.bottom) { c.drawLine(pic.left, g, pic.right, g, ink.stroke); g += 14 * s }
