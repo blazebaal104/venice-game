@@ -4,6 +4,9 @@ package baker
 
 import com.blazebaal.venice.core.*
 import java.io.File
+import kotlin.math.atan2
+import kotlin.math.sqrt
+import kotlin.math.pow
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -190,7 +193,7 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         "$stops stops, $said thoughts, $hit on something real, $miss false alarms, the serious ones felt $good of ${good + bad}"
     }
     test("police swim: over the side, up again, round to the stern, out and back on the aft deck, without going through a hull or jumping") {
-        com.blazebaal.venice.core.Mocap.load(File(assets, "jobs/police/mocap.bin").inputStream()); for (n in listOf("fall", "tread", "swim", "edge", "climb")) check(com.blazebaal.venice.core.Mocap.clip(n) != null) { "no $n" }
+        com.blazebaal.venice.core.Mocap.load(File(assets, "jobs/police/mocap.bin").inputStream()); for (n in listOf("w_fall", "w_tread", "w_swim", "w_edge", "w_climb")) check(com.blazebaal.venice.core.Mocap.clip(n) != null) { "no $n" }
         val s = Swim(); val act = Act(); val l = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0f, Grip.Kind.FLAT); val r = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0f, Grip.Kind.FLAT); val dt = 1f / 60f; val say = StringBuilder()
         for (side in floatArrayOf(1f, -1f)) for (len in floatArrayOf(5.5f, 7.5f, 11f)) {
             val hulls = listOf(floatArrayOf(0.1f, 0f, 4.55f, 1.25f), floatArrayOf(0f, side * 2.6f, len / 2, 1.0f)); val free: (Float, Float) -> Boolean = { x, y -> Swim.clear(x, y, hulls) }

@@ -81,7 +81,7 @@ class Swim {
             Step.REACH -> { val k = smooth(t / REACH_S); x = mix(sx, HANG_X, k); y = mix(sy, sy.coerceIn(-0.45f, 0.45f), k); yaw = syaw - wrap(syaw) * smooth(t / 0.9f); hips = mix(sh, HANG_Z, k); if (t >= REACH_S) { events.add(Ev.GRAB); go(Step.HANG) } }
             Step.HANG -> { hips = HANG_Z + 0.018f * sin(clock * 2.1f) * smooth(t); x = HANG_X }
             Step.CLIMB -> { val u = min(1f, t / CLIMB_S); hips = mix(sh, OUT_Z, along01(RISE, u)); x = mix(HANG_X, OUT_X, along01(IN, u)); yaw = ASIDE * smooth((u - 0.45f) / 0.5f); if (t >= CLIMB_S) { events.add(Ev.OUT); go(Step.RISE) } }
-            Step.RISE -> if (t >= RISE_S) go(Step.ABOARD)
+            Step.RISE -> { hips = mix(OUT_Z, DECK + HIP, smooth(t / RISE_S)); if (t >= RISE_S) go(Step.ABOARD) }
             Step.ABOARD -> {
                 if (leg < 0) { leg = 0; aft.reset(-y, x, DECK, yaw + QUARTER); aft.step(-y, floatArrayOf(x, DECK), floatArrayOf(-3.76f, BENCH), floatArrayOf(-3.60f, BENCH), floatArrayOf(-3.52f, BENCH)) }
                 aft.update(dt * 1.2f, Float.NaN, 0f); if (leg == 0) { x = aft.y; y = -aft.x; yaw = aft.yaw - QUARTER } else { x = aft.x; y = aft.y; yaw = aft.yaw }; hips = aft.z + HIP
@@ -100,13 +100,13 @@ class Swim {
         a.body = Act.Body.STAND; a.x = x; a.y = y; a.yaw = yaw; a.z = hips - HIP; a.left = null; a.right = null; a.bend = 0f; a.lean = 0f; a.side = 0f; a.twist = 0f; a.lookYaw = 0f; a.lookPitch = 0f; a.stance = 0.3f; a.ground = null; a.hold = -1; a.soft = false; a.clipMirror = false
         a.clipLegs = 1f; a.clipBack = 1f; var hold = 0f
         when (step) {
-            Step.FALL -> { a.clip = Mocap.clip("fall"); a.clipT = t; val k = smooth(t / 0.25f); a.clipLegs = k; a.clipBack = k }
-            Step.SINK -> if (t < 0.55f) { a.clip = Mocap.clip("fall"); a.clipT = min(1.9f, fell + t) } else { a.clip = Mocap.clip("tread"); a.clipT = clock }
-            Step.WATER -> if (stroke > 0.35f) { a.clip = Mocap.clip("swim"); a.clipT = beat } else { a.clip = Mocap.clip("tread"); a.clipT = clock }
-            Step.REACH -> { a.clip = Mocap.clip("edge"); a.clipT = t * 1.05f; hold = smooth((t - REACH_S + 0.45f) / 0.45f) }
-            Step.HANG -> { a.clip = Mocap.clip("edge"); a.clipT = REACH_S * 1.05f + t.coerceAtMost(1.3f); hold = 1f }
-            Step.CLIMB -> { a.clip = Mocap.clip("climb"); a.clipT = min(1f, t / CLIMB_S) * CLIP_CLIMB; hold = if (t < CLIMB_S * 0.62f) 1f else 0f }
-            Step.RISE -> { val k = smooth(t / RISE_S); a.clip = Mocap.clip("climb"); a.clipT = CLIP_CLIMB; a.clipLegs = 1f - k; a.clipBack = 1f - smooth(k * 1.2f); a.z = mix(OUT_Z - HIP, DECK, k); a.bend = 0.25f * (1f - k); if (k >= 1f) { a.clip = null; a.clipLegs = 0f; a.clipBack = 0f } }
+            Step.FALL -> { a.clip = Mocap.clip("w_fall"); a.clipT = t; val k = smooth(t / 0.25f); a.clipLegs = k; a.clipBack = k }
+            Step.SINK -> if (t < 0.55f) { a.clip = Mocap.clip("w_fall"); a.clipT = min(1.9f, fell + t) } else { a.clip = Mocap.clip("w_tread"); a.clipT = clock }
+            Step.WATER -> if (stroke > 0.35f) { a.clip = Mocap.clip("w_swim"); a.clipT = beat } else { a.clip = Mocap.clip("w_tread"); a.clipT = clock }
+            Step.REACH -> { a.clip = Mocap.clip("w_edge"); a.clipT = t * 1.05f; hold = smooth((t - REACH_S + 0.45f) / 0.45f) }
+            Step.HANG -> { a.clip = Mocap.clip("w_edge"); a.clipT = REACH_S * 1.05f + t.coerceAtMost(1.3f); hold = 1f }
+            Step.CLIMB -> { a.clip = Mocap.clip("w_climb"); a.clipT = min(1f, t / CLIMB_S) * CLIP_CLIMB; hold = if (t < CLIMB_S * 0.62f) 1f else 0f }
+            Step.RISE -> { val k = smooth(t / RISE_S); a.clip = Mocap.clip("w_climb"); a.clipT = CLIP_CLIMB; a.clipLegs = 1f - k; a.clipBack = 1f - smooth(k * 1.2f); a.z = mix(OUT_Z - HIP, DECK, k); a.bend = 0.25f * (1f - k); if (k >= 1f) { a.clip = null; a.clipLegs = 0f; a.clipBack = 0f } }
             Step.ABOARD -> if (leg >= 0) { aft.pose(a, null, r); a.clip = null; a.clipLegs = 0f; a.clipBack = 0f; if (leg == 0) { val q = a.x; a.x = a.y; a.y = -q; a.yaw -= QUARTER; val h = a.holdAt[0]; a.holdAt[0] = a.holdAt[1]; a.holdAt[1] = -h; a.holdAt[3] -= QUARTER } } else { a.clip = null; a.clipLegs = 0f; a.clipBack = 0f; a.z = DECK }
             Step.NONE -> { a.clip = null; a.clipLegs = 0f; a.clipBack = 0f }
         }

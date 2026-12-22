@@ -4,7 +4,7 @@ Usage: python3 mocap_police.py FOLDER_WITH_FBX OUT.bin"""
 import bpy, struct, sys, os
 from mathutils import Vector
 SRC, OUT = sys.argv[-2], sys.argv[-1]
-CLIPS = [('fall', 'Falling Into Pool', 17, 76, 0), ('tread', 'Treading Water', 1, 91, 1), ('swim', 'Swimming', 1, 63, 1), ('edge', 'Swimming To Edge', 56, 140, 0), ('climb', 'Braced Hang To Crouch', 8, 35, 0)]
+CLIPS = [('w_fall', 'Falling Into Pool', 17, 76, 0), ('w_tread', 'Treading Water', 1, 91, 1), ('w_swim', 'Swimming', 1, 63, 1), ('w_edge', 'Swimming To Edge', 56, 140, 0), ('w_climb', 'Braced Hang To Crouch', 8, 35, 0)]
 P = 'mixamorig:'
 B = ['Hips', 'Spine2', 'Neck', 'Head'] + [s + b for b in ('Shoulder', 'Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot', 'ToeBase') for s in ('Left', 'Right')]
 DIR = [('Arm', 'ForeArm'), ('ForeArm', 'Hand'), ('UpLeg', 'Leg'), ('Leg', 'Foot')]

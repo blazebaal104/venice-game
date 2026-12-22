@@ -448,6 +448,8 @@ class PoliceScene(private val ctx: Context) {
     private fun chase(dt: Float, e: FloatArray, l: FloatArray) {
         val s = PoliceRun.swim; val home = s.step.ordinal >= Swim.Step.REACH.ordinal
         if (home) look3 += Pilot.wrap((if (s.step == Swim.Step.ABOARD) 0.35f * side else -0.45f) - look3) * (1f - exp(-dt * 1.6f))
+        // over the side: the picture swings round to the way aft, clear of their hull, and that is where you swim
+        else if (s.step == Swim.Step.FALL || s.step == Swim.Step.SINK) look3 += Pilot.wrap(side * 2.95f - look3) * (1f - exp(-dt * 2.4f))
         val tz = max(0.25f, s.hips + 0.35f); val c = cos(look3); val q = sin(look3); val h = if (s.step == Swim.Step.WATER) 1.15f else 1.45f
         // nearer when there is a wall or a cabin behind you
         var d = 0.9f; while (d < 3.2f) { val x = s.x - c * (d + 0.3f); val y = s.y - q * (d + 0.3f); if (solid(me[0] * x + me[4] * y + me[12], me[1] * x + me[5] * y + me[13]) || s.step == Swim.Step.WATER && !Swim.clear(x, y, hulls)) break; d += 0.15f }
