@@ -1,0 +1,28 @@
+# The one place for the numbers every job shares (core/JobRules). Speeds in km/h, lengths in metres.
+# what an hour of a job is worth before skill: the water taxi's own hourly pay (measured: docs/jobs-balance.md)
+eurhour|2100
+# boat|job|catalogue model ("own" = the player's boat, "taxi" = the taxi's own system)|top stock|top fully upgraded|thrust|turn|beam|length|air draught|cruise used for pay and deadlines
+boat|taxi|taxi|85|105|1|1|2.57|10.2|2.0|45
+boat|polizia|polizia_locale|110|140|1.25|1.1|2.55|8.4|2.45|70
+boat|ambulanza|idroambulanza|100|130|1.1|0.95|2.6|9.8|2.8|62
+boat|merci|trasporti|55|75|0.55|0.6|3.3|13.5|2.9|38
+boat|pesca|own|0|0|1|1|2.0|6|2.0|60
+boat|traghetto|gondola|6|10|1|0.8|1.42|10.85|2.1|5
+# range|job|shortest|longest trip by water|how often a special, longer and better paid one comes (0..1)|its longest|its pay factor
+range|polizia|300|2000|0|2000|1
+range|ambulanza|300|2000|0.12|3200|1.25
+range|merci|300|2000|0.15|3500|1.3
+# base|job|call point's name (assets/taxi_points.txt)|shown as - the nearest of a job's bases is used
+base|taxi|Ferrovia|Stazione taxi Ferrovia
+base|taxi|Piazzale Roma Santa Chiara F|Stazione taxi Piazzale Roma
+base|taxi|San Zaccaria - Jolanda|Stazione taxi San Zaccaria
+base|polizia|Tronchetto|Comando Polizia locale, Tronchetto
+base|ambulanza|Ospedale|Pontile dell'Ospedale Civile
+base|merci|Tronchetto Mercato|Deposito merci del Tronchetto
+base|pesca|Fondamente Nove (D)|Fondamente Nove
+base|traghetto|San Tomà A|Traghetto di San Tomà
+# uniform|job|top style|top colour|bottom style|bottom colour (core/ClothStyles, core/LookPalette.cloth)
+uniform|polizia|5|5|2|3
+uniform|ambulanza|3|7|2|7
+uniform|merci|0|3|2|2
+uniform|traghetto|2|1|2|0

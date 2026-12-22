@@ -96,7 +96,7 @@ class Fishing(seed: Long = System.nanoTime()) {
     var phase = Phase.FREE; private set
     var zone: FishData.Zone? = null; private set
     // gear (levels 0..5 of the three ladders)
-    var engineLv = 0; var gearLv = 0; var holdLv = 0
+    /** better bait: bites come sooner (-8 % of the wait a level) */ var baitLv = 0; var gearLv = 0; var holdLv = 0
     // the cast
     var power = 0f; private set          // the swinging bar 0..1
     private var powerDir = 1f
@@ -127,7 +127,6 @@ class Fishing(seed: Long = System.nanoTime()) {
     val holdCap get() = FishData.lv(FishData.hold, holdLv)
     val iceH get() = FishData.lv(FishData.ice, holdLv)
     val lineMax get() = FishData.lv(FishData.line, gearLv)
-    val topSpeedKmh get() = FishData.lv(FishData.speed, engineLv)
 
     /** each frame: the boat's position, heading, speed (m/s), the clock (hour, month 1..12) */
     fun update(dt: Float, x: Float, y: Float, h: Float, v: Float, hour: Int, month: Int): List<Ev> {
@@ -162,7 +161,7 @@ class Fishing(seed: Long = System.nanoTime()) {
             }
             Phase.BITE -> {
                 biteLeft -= dt
-                if (biteLeft <= 0f) { lost++; hooked = null; phase = Phase.WAIT; waitLeft = nextWait(zone!!, hour, month); ev.add(Ev.Lost("Troppo tardi: ha mangiato l'esca")) }
+                if (biteLeft <= 0f) { lost++; hooked = null; phase = Phase.WAIT; waitLeft = nextWait(zone!!, hour, month) * (1f - 0.08f * baitLv); ev.add(Ev.Lost("Troppo tardi: ha mangiato l'esca")) }
             }
             Phase.REEL -> fight(dt, ev)
             Phase.CATCH -> {}
@@ -179,7 +178,7 @@ class Fishing(seed: Long = System.nanoTime()) {
             Phase.READY -> { phase = Phase.AIM; power = 0f; powerDir = 1f }
             Phase.AIM -> {
                 dist = 4f + (FishData.lv(FishData.cast, gearLv) - 4f) * power
-                phase = Phase.WAIT; waitLeft = nextWait(zone!!, lastHour, lastMonth) * (0.9f + 0.2f * rnd.nextFloat())
+                phase = Phase.WAIT; waitLeft = nextWait(zone!!, lastHour, lastMonth) * (1f - 0.08f * baitLv) * (0.9f + 0.2f * rnd.nextFloat())
                 ev.add(Ev.Cue(0)); ev.add(Ev.Cue(1))
             }
             Phase.BITE -> {

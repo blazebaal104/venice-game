@@ -25,7 +25,7 @@ class Chase(seed: Long) {
     var lost = 0f; private set           // seconds too far behind
     var dist = 0f; private set
     // the ladders: engine (the caller caps the player's speed), equipment (faster arrest, longer reach), hull
-    var gearLevel = 0; var hullLevel = 0
+    var gearLevel = 0; var hullLevel = 0; var levels = 0
     /** the land mask (the caller's world): ahead blocked, the suspect turns straight for the next route point */
     var solid: ((Float, Float) -> Float)? = null
     var top = 11f                         // the suspect's top speed (m/s), set per chase
@@ -80,7 +80,8 @@ class Chase(seed: Long) {
         bar = if (close) min(1f, bar + dt * (0.28f + 0.05f * gearLevel)) else max(0f, bar - dt * 0.12f)
         if (bar >= 1f) {
             phase = Phase.ARRESTED; speed = 0f
-            val eur = 220f + 900f * (1f - clock / limit).coerceIn(0f, 1f)
+            // the time it took (and the wait for the call) at the hourly rate, up to 20 % more for a quick one
+            val eur = JobRules.eurHour / 3600f * (clock + 25f) * (0.95f + 0.25f * (1f - clock / limit).coerceIn(0f, 1f)) * (1f + 0.03f * levels)
             ev.add(Ev.Arrested(eur, clock)); return ev
         }
         lost = if (dist > reach) lost + dt else max(0f, lost - dt * 2f)

@@ -23,12 +23,7 @@ object TraghettoRun {
     private val CROSSINGS = listOf("Ca' D'oro" to "Rialto Mercato", "San Tomà A" to "Sant'Angelo", "Santa Maria del Giglio" to "Salute", "San Samuele" to "Ca' Rezzonico", "San Marco Vallaresso B" to "Salute")
 
     /** once a frame; returns the speed the oar gives (m/s), NaN when not on shift */
-    fun tick(dt: Float, x: Float, y: Float, h: Float, v: Float, world: WorldMap, assets: android.content.res.AssetManager, ctx: Context): Float {
-        val req = GameState.jobRequest
-        if (req != null && (req == "traghetto" || (req == "-" && on))) {
-            GameState.jobRequest = null
-            if (req == "-") { stop(); Events.post("TURNO FINITO", Events.GOOD, cooldownMs = 0) } else start(world, assets, x, y)
-        }
+    fun tick(dt: Float, x: Float, y: Float, h: Float, v: Float, ctx: Context): Float {
         val r = run
         if (r == null || !on) { GameState.traghettoPhase = -1; return Float.NaN }
         val d = JobBook.ALL.first { it.id == "traghetto" }
@@ -47,13 +42,13 @@ object TraghettoRun {
                 Events.post("TRAGHETTO: € ${String.format("%.2f", e.eur).replace('.', ',')}", Events.GOOD, "${e.n} passeggeri in ${e.seconds.toInt()} s", cooldownMs = 0) }
         }
         val tg = r.target
-        if (tg != null && (r.phase == Traghetto.Phase.TO_A || r.phase == Traghetto.Phase.CROSS) && GameState.wpName != tg.name) { GameState.wpX = tg.cx; GameState.wpY = tg.cy; GameState.wpName = tg.name }
+        if (tg != null && (r.phase == Traghetto.Phase.TO_A || r.phase == Traghetto.Phase.CROSS) ) GameState.jobWaypoint(tg.cx, tg.cy, tg.name)
         GameState.traghettoPhase = r.phase.ordinal; GameState.errandCan = r.canMoor; GameState.errandHint = r.hint
         return r.rowSpeed
     }
 
-    private fun start(world: WorldMap, assets: android.content.res.AssetManager, x: Float, y: Float) {
-        val pts = CallPoint.onStops(CallPoint.parse(assets.open("taxi_points.txt").bufferedReader().readLines()), Ground.stops, world)
+    fun start(world: WorldMap, x: Float, y: Float) {
+        val pts = JobPoints.points ?: return
         val pairs = CROSSINGS.mapNotNull { (a, b) -> val pa = pts.firstOrNull { it.name == a }; val pb = pts.firstOrNull { it.name == b }; if (pa != null && pb != null) pa to pb else null }
         if (pairs.isEmpty()) { Events.post("NESSUN TRAGHETTO DISPONIBILE", Events.WARN, cooldownMs = 0); return }
         val r = Traghetto(world, pairs, System.nanoTime()); r.pick(x, y)

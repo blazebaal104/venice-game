@@ -11,13 +11,13 @@ object JobBook {
 
     val FISHER = Def("pesca", "Pescatore", "Pesca nelle zone vere della laguna e vendi al mercato di Rialto.",
         android.graphics.Color.rgb(46, 170, 190), android.graphics.Color.rgb(8, 52, 66), listOf(
-        Jobs.Track("motore", "Motore", "Più veloce tra le zone di pesca e il mercato.", listOf(
-            Jobs.Item("Fuoribordo 15 cv", "Due tempi, avviamento a strappo", "Il motore del sandolo da pesca: lento ma ci arrivi.", 0f, 0, "fish_engine_0"),
-            Jobs.Item("Fuoribordo 25 cv", "Quattro tempi", "Più spinta con la barca carica di pescato.", 1f, 700, "fish_engine_1"),
-            Jobs.Item("Fuoribordo 40 cv", "Iniezione elettronica", "Arrivi in zona prima degli altri.", 2f, 1800, "fish_engine_2"),
-            Jobs.Item("Entrobordo 60 cv", "Diesel marino", "Il motore dei pescatori di Burano.", 3f, 3600, "fish_engine_3"),
-            Jobs.Item("Entrobordo 90 cv", "Diesel turbo", "Dalla laguna nord a Rialto in un lampo.", 4f, 6500, "fish_engine_4"),
-            Jobs.Item("Entrobordo 120 cv", "Diesel common rail", "Il più veloce della flotta da pesca.", 5f, 11000, "fish_engine_5"))),
+        Jobs.Track("esche", "Esche", "Esche migliori: aspetti meno l'abboccata.", listOf(
+            Jobs.Item("Verme di terra", "Trovato in barena", "Ai pesci piace, ma ci mettono un po'.", 0f, 0, "fish_bait_0"),
+            Jobs.Item("Coreano", "Verme da innesco vivo", "Si muove sull'amo: i pesci lo sentono prima.", 1f, 200, "fish_bait_1"),
+            Jobs.Item("Arenicola", "Scavata a mano sulle velme", "L'esca preferita di orate e branzini.", 2f, 600, "fish_bait_2"),
+            Jobs.Item("Gamberetti vivi", "Dalla vasca, freschi ogni turno", "Nessun pesce della laguna li ignora.", 3f, 1500, "fish_bait_3"),
+            Jobs.Item("Granchio e cannolicchio", "Per i pesci più furbi", "Funziona anche nelle ore difficili.", 4f, 3000, "fish_bait_4"),
+            Jobs.Item("Cassetta del maestro", "Ogni esca, per ogni pesce", "Scelta apposta per la zona e per l'ora.", 5f, 5500, "fish_bait_5"))),
         Jobs.Track("attrezzatura", "Attrezzatura", "Canna, mulinello e lenza: lanci più lunghi, abboccate più facili.", listOf(
             Jobs.Item("Canna in vetroresina", "Mulinello di base · nylon 0,25", "Quello che serve per cominciare.", 0f, 0, "fish_gear_0"),
             Jobs.Item("Canna in carbonio", "Mulinello a frizione · nylon 0,28", "Più sensibile: senti l'abboccata prima.", 1f, 500, "fish_gear_1"),
@@ -32,7 +32,7 @@ object JobBook {
             Jobs.Item("Stiva coibentata", "Pannelli e scarico", "Una vera stiva da pescatore.", 3f, 2500, "fish_hold_3"),
             Jobs.Item("Stiva refrigerata", "Compressore a 12 V", "Il pescato tiene per ore.", 4f, 4500, "fish_hold_4"),
             Jobs.Item("Cella frigo di bordo", "Come i pescherecci", "Carichi una giornata intera di pesca.", 5f, 8000, "fish_hold_5"))),
-    ), listOf("bolt", "fish", "box"))
+    ), listOf("hook", "fish", "box"))
 
     private fun ladder(name: String, blurb: String, items: List<Triple<String, String, Int>>, img: String) =
         Jobs.Track(name.lowercase(), name, blurb, items.mapIndexed { i, (n, d, price) -> Jobs.Item(n, d.substringBefore(" · "), d.substringAfter(" · ", d), i.toFloat(), price, "${img}_$i") })
@@ -101,6 +101,9 @@ object JobBook {
         ctx = c.applicationContext
         val p = c.getSharedPreferences("venice", Context.MODE_PRIVATE)
         for (d in ALL) level[d.id] = IntArray(d.tracks.size) { i -> p.getInt("job_${d.id}_${d.tracks[i].id}", 0).coerceIn(0, d.tracks[i].items.size - 1) }
+        // the old engine ladder did nothing but slow or free your own boat: its money comes back, once
+        val old = p.getInt("job_pesca_motore", 0)
+        if (old > 0) { Jobs.refund(intArrayOf(0, 700, 1800, 3600, 6500, 11000).take(old + 1).sum() * 100L); p.edit().remove("job_pesca_motore").apply() }
         applyFishing()
     }
     fun loadFishing(c: Context) { c.getSharedPreferences("venice", Context.MODE_PRIVATE).getString("job_pesca_data", null)?.let { fishing.loadText(it) } }
@@ -122,5 +125,5 @@ object JobBook {
         applyFishing(); save(); return true
     }
     fun total(d: Def) = d.tracks.indices.sumOf { lv(d, it) }
-    private fun applyFishing() { fishing.engineLv = lv(FISHER, 0); fishing.gearLv = lv(FISHER, 1); fishing.holdLv = lv(FISHER, 2) }
+    private fun applyFishing() { fishing.baitLv = lv(FISHER, 0); fishing.gearLv = lv(FISHER, 1); fishing.holdLv = lv(FISHER, 2) }
 }

@@ -106,6 +106,10 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     var taxiPhysics: Boat? = null
     val playerModel = FloatArray(16)
     private val playerPose = FloatArray(6)
+    /** what the player is driving: the taxi, or a job's boat by its catalogue model (drawn in its own paint) */
+    @Volatile var playerVehicle = "taxi"
+    private val vehicles = HashMap<String, BoatCatalog.Variant?>()
+    private fun playerVariant() = if (playerVehicle == "taxi") mineVariant() else vehicles.getOrPut(playerVehicle) { catalog.variants.firstOrNull { it.model == playerVehicle } }
     private fun mineVariant(): BoatCatalog.Variant? {
         mine?.let { return it }
         val base = catalog.variants.firstOrNull { it.base == "taxi" && it.model == "taxi" } ?: return null
@@ -175,7 +179,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     /** Where the player's own taxi is this frame (its matrix in [playerModel]). Called before the camera, so the
      *  driver and the first-person eye ride the hull of THIS frame - they used to read last frame's and judder. */
     fun posePlayer(x: Float, y: Float, h: Float, speed: Float, time: Float, amp: Float) {
-        val v = mineVariant() ?: return
+        val v = playerVariant() ?: return
         playerPose[0] = x; playerPose[1] = y; playerPose[2] = h; playerPose[3] = 0f; playerPose[4] = speed; playerPose[5] = 0f
         pose(playerPose, v, time, amp)
         System.arraycopy(model, 0, playerModel, 0, 16)
@@ -187,7 +191,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
 
     /** draws a taxi: yours ([mine], into [playerModel]) or another player's (into [otherModel]) */
     fun drawPlayer(p: Program, x: Float, y: Float, h: Float, speed: Float, time: Float, amp: Float, mine: Boolean = true) {
-        val v = mineVariant() ?: return
+        val job = mine && playerVehicle != "taxi"
+        val v = if (mine) playerVariant() else mineVariant() ?: return
         val pp = if (mine) playerPose else otherPose
         pp[0] = x; pp[1] = y; pp[2] = h; pp[3] = 0f; pp[4] = speed; pp[5] = 0f
         pose(pp, v, time, amp)
@@ -198,15 +203,15 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         p.mat4("uModel", model)
         glUniform1f(p.loc("uDither"), 0f)
         // the hull with its six upgradable materials recoloured, then the kit with the variant's own paints
-        glUniform4fv(p.loc("uPaint"), 6, playerPaint, 0); glUniform4fv(p.loc("uRecolorFrom"), 6, recolorFrom, 0); p.f("uRecolor", 1f)
+        glUniform4fv(p.loc("uPaint"), 6, playerPaint, 0); glUniform4fv(p.loc("uRecolorFrom"), 6, recolorFrom, 0); if (!job) p.f("uRecolor", 1f) else { for (i in 0 until 24) paint[i] = v.paint[i]; glUniform4fv(p.loc("uPaint"), 6, paint, 0) }
         // your own taxi: the cabin's side windows open (outer glass and inner lining), the panes drawn over them
-        if (mine) { p.mat4("uCutInv", Mat4.invert(model)); p.f("uCut", 1f) }
+        if (mine && !job) { p.mat4("uCutInv", Mat4.invert(model)); p.f("uCut", 1f) }
         meshOf(hulls, "hull_${v.model}")?.draw()          // (your own is never missing: read here if it has to be)
         p.f("uRecolor", 0f); p.f("uCut", 0f)
         for (i in 0 until 24) paint[i] = v.paint[i]
         glUniform4fv(p.loc("uPaint"), 6, paint, 0)
         movingKit(v)?.draw()
-        if (playerFenders) fenders()?.draw()
+        if (playerFenders && !job) fenders()?.draw()
         p.f("uPaintOn", 0f)
     }
     var decals = 0; private set

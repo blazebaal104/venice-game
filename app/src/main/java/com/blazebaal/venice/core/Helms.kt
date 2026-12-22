@@ -84,6 +84,10 @@ object Helms {
         Helm(v(0f, 0f, 0f), null, v(0.848f, 0.53f), v(-0.53f, 0.848f), v(0f, 0f), null, null, Start(Kind.KEY, v(1.626f, -0.78f, 0.90f), AFT), panel)
     }
 
+    /** the helm of a job's boat, by its catalogue model; null: its wheelhouse is closed (or too low to sit in), nobody is
+     *  drawn inside. The job boats built for the player come with theirs */
+    fun service(model: String): Helm? = null
+
     /** a bought boat's helm, in boat metres ([centre]: the hull's middle, HullModel.centre; [ex], [ez]: its engine's
      *  place on the transom and [k] its scale, for the tiller boats) */
     fun forBoat(id: String, centre: Float, ex: Float = 0f, ez: Float = 0f, k: Float = 1f): Helm? {

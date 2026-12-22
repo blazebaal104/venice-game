@@ -1,52 +1,17 @@
-// What the errand jobs put on and around the boat: the cargo on deck (crates and sacks, as many as the kilos), the
-// ambulance's blue flashing light and red cross panel, and the two mooring lines to the quay while tied up.
-// Generic shader pass, the boat's model matrix; a handful of boxes.
+// The two mooring lines of the errand jobs' boats, thrown to the quay and made fast. (The boxes that stood in for a cargo
+// and a medical cabin are gone: those boats have their own hulls.)
 package com.blazebaal.venice.render
 
 import com.blazebaal.venice.core.Errand
 import kotlin.math.*
 
 class ErrandProps {
-    private val crate by lazy { Boxes().box(0f, 0f, 0.25f, 0.8f, 0.6f, 0.5f, 0.62f, 0.46f, 0.26f).box(0f, 0f, 0.5f, 0.82f, 0.62f, 0.03f, 0.5f, 0.36f, 0.2f).mesh() }
-    private val sack by lazy { Boxes().box(0f, 0f, 0.15f, 0.7f, 0.45f, 0.3f, 0.82f, 0.78f, 0.66f).mesh() }
-    private val lightOn by lazy { Boxes().box(0f, 0f, 0f, 0.22f, 0.5f, 0.12f, 0.2f, 0.45f, 1f).mesh() }
-    private val lightOff by lazy { Boxes().box(0f, 0f, 0f, 0.22f, 0.5f, 0.12f, 0.08f, 0.12f, 0.3f).mesh() }
-    private val cross by lazy { Boxes().box(0f, 0f, 0f, 0.02f, 0.5f, 0.14f, 0.85f, 0.08f, 0.08f).box(0f, 0f, 0f, 0.02f, 0.14f, 0.5f, 0.85f, 0.08f, 0.08f).box(-0.01f, 0f, 0f, 0.01f, 0.7f, 0.7f, 0.95f, 0.95f, 0.95f).mesh() }
     private val rope by lazy { Boxes().box(0.5f, 0f, 0f, 1f, 1f, 1f, 0.62f, 0.5f, 0.32f).mesh() }
     private val m = FloatArray(16)
 
-    private fun place(p: Program, bm: FloatArray, lx: Float, ly: Float, lz: Float, yaw: Float, mesh: Mesh) {
-        val c = cos(yaw); val s = sin(yaw)
-        // local rotation about z, then the boat
-        for (k in 0 until 3) {
-            m[k] = bm[k] * c + bm[4 + k] * s; m[4 + k] = -bm[k] * s + bm[4 + k] * c; m[8 + k] = bm[8 + k]
-            m[12 + k] = bm[k] * lx + bm[4 + k] * ly + bm[8 + k] * lz + bm[12 + k]
-        }
-        m[3] = 0f; m[7] = 0f; m[11] = 0f; m[15] = 1f
-        p.mat4("uModel", m); mesh.draw()
-    }
-
-    /** the police boat's blue light bar, flashing */
-    fun siren(p: Program, bm: FloatArray, time: Float, deckZ: Float = 0.75f) {
-        val ph = (time * 4f) % 1f
-        place(p, bm, 0.6f, -0.18f, deckZ + 1.35f, 0f, if (ph < 0.5f) lightOn else lightOff)
-        place(p, bm, 0.6f, 0.18f, deckZ + 1.35f, 0f, if (ph >= 0.5f) lightOn else lightOff)
-    }
-
-    fun draw(p: Program, bm: FloatArray, r: Errand, time: Float, deckZ: Float = 0.75f) {
-        val loaded = r.phase == Errand.Phase.TO_B || r.phase == Errand.Phase.MOOR_B || r.phase == Errand.Phase.UNLOAD
-        if (r.def.kgMax > 0f && loaded) {
-            val n = (2 + r.kg / 120f).toInt().coerceIn(2, 9)
-            for (i in 0 until n) {
-                val col = i % 3; val row = i / 3
-                place(p, bm, -0.4f - row * 0.9f, (col - 1) * 0.66f, deckZ + (if (i >= 6) 0.5f else 0f), (i * 0.37f) % 0.2f - 0.1f, if (i % 4 == 3) sack else crate)
-            }
-        }
-        if (r.def.health) {
-            val flash = (time * 3f) % 1f < 0.5f
-            place(p, bm, 0.6f, 0f, deckZ + 1.35f, 0f, if (flash) lightOn else lightOff)
-            for (sd in floatArrayOf(-1f, 1f)) place(p, bm, -0.5f, sd * 0.72f, deckZ + 0.5f, if (sd > 0) PI.toFloat() / 2 else -PI.toFloat() / 2, cross)
-        }
+    /** the two mooring lines, thrown and made fast ([bm] the job boat's matrix) */
+    fun ropes(p: Program, bm: FloatArray, r: Errand) {
+        val deckZ = 0.75f
         if (r.linesOn && r.lineT > 0.01f) {
             val ln = r.lines
             for ((i, lx) in floatArrayOf(3.0f, -3.0f).withIndex()) {

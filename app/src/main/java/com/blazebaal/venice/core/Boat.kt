@@ -66,6 +66,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     private var lastWake = Float.NaN
     fun resetWakeContact() { lastWake = Float.NaN }
     var taxiHull = false
+    /** a job boat's half length and half beam for the buoyancy (0: the taxi's or your own) */
+    var hullL = 0f; var hullB = 0f
     var waveAmp = 0.08f
     /** live-weather multiplier on open-water chop (wind) */
     var weatherWaves = 1f
@@ -194,7 +196,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         waveAmp += (targetAmp - waveAmp) * min(1f, dt * 0.5f)
 
         // ---- buoyancy on four hull points (bow, stern, port, starboard)
-        val L = if (taxiHull) 4.08f else HALF_LEN * 0.8f; val B = (if (taxiHull) TaxiShift.HALF_BEAM else HALF_BEAM) * 0.85f
+        val L = if (hullL > 0f) hullL else if (taxiHull) 4.08f else HALF_LEN * 0.8f; val B = (if (hullB > 0f) hullB else if (taxiHull) TaxiShift.HALF_BEAM else HALF_BEAM) * 0.85f
         var wakeSum = 0f
         fun wh(lx: Float, ly: Float): Float {
             val px = x + lx * c - ly * s; val py = y + lx * s + ly * c
