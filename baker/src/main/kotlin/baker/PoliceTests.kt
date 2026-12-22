@@ -134,13 +134,35 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         for (i in 0..50) { s.pose(true, m, i / 50f); for (u in listOf(-0.1f, 0.5f, 1.13f)) for (v in listOf(-0.1f, 0.5f, 1.14f)) { s.point(u, v, m, p); need(p[2] < 1.888f) { "through the ceiling at ${i / 50f}: ${p.toList()}" }; near = min(near, far(p, e)) } }
         need(near > 0.20f) { "$near m from the eyes" }; s.pose(true, m, 1f); s.point(0.5f, 0.5f, m, p); val d = far(p, e); val c = -(m[0] * (e[0] - p[0]) + m[1] * (e[1] - p[1]) + m[2] * (e[2] - p[2])) / d; need(c > 0.97f) { "looks past the driver: $c" }
         s.point(0.5f, 1.14f, m, p); need(p[2] > e[2] - 0.03f) { "hides the water ahead: its foot at ${p[2]}, the eyes at ${e[2]}" }
-        // a touch finds its place on a screen seen aslant
-        val q = floatArrayOf(0.20f, 0.10f, 0.55f, 0.18f, 0.53f, 0.60f, 0.22f, 0.66f); for ((x, y, w) in listOf(Triple(0.20f, 0.10f, floatArrayOf(0f, 0f)), Triple(0.55f, 0.18f, floatArrayOf(1f, 0f)), Triple(0.53f, 0.60f, floatArrayOf(1f, 1f)), Triple(0.22f, 0.66f, floatArrayOf(0f, 1f)))) { val r = s.unproject(q, x, y)!!; need(abs(r[0] - w[0]) < 1e-3f && abs(r[1] - w[1]) < 1e-3f) { "${r.toList()} for ${w.toList()}" } }
-        need(s.key(0.1f, 0.93f) == Telelaser.Key.LEFT && s.key(0.45f, 0.93f) == Telelaser.Key.MIDDLE && s.key(0.8f, 0.95f) == Telelaser.Key.RIGHT && s.key(0.5f, 0.5f) == null && s.key(1.11f, 0.19f) == Telelaser.Key.OFF && s.key(1.11f, 0.94f) == Telelaser.Key.LEAVE) { "the keys" }
-        // every boat of the traffic has a shape in wires
-        var least = 9999; for (f in File(assets, "boats/parts").listFiles()!!.filter { it.name.startsWith("hull_") && !it.name.contains("_lod") }) { val w = Telelaser.wire(f.inputStream().use { FleetBake.readMesh(it) }, STRIDE); least = min(least, w.size / 6); need(w.all { it.isFinite() && abs(it) <= 1.2f }) { f.name } }
-        need(least > 40) { "a boat of $least wires" }
-        val dd = Dashes.forHelm("polizia_pilotina", Helms.PILOTINA, 0f)!!; val bad = Dashes.problems(dd); need(bad.isEmpty()) { "$bad" }; s.reset(); "$near m from the face at the nearest, $d m deployed, the simplest boat has $least wires"
+        val dd = Dashes.forHelm("polizia_pilotina", Helms.PILOTINA, 0f)!!; val bad = Dashes.problems(dd); need(bad.isEmpty()) { "$bad" }; s.reset(); "$near m from the face at the nearest, $d m deployed"
+    }
+    test("police scope: into the screen, a square eight times a second, one held for its lock, its file written, after it or let be, and the wheel again") {
+        val s = Scope; val dt = 1f / 60f; val ev = ArrayList<Scope.Ev>(); var ang = 0.30f; var plain = false; var seen = true; var there = true; val asp = 20f / 9f
+        fun run(sec: Float, back: Boolean = true) { var k = 0f; while (k < sec) { s.update(dt, 0f, if (there) listOf(Scope.Seen(7, ang, -0.03f, 70f, 6f, seen, plain)) else emptyList(), asp, back); ev.addAll(s.events); s.events.clear(); k += dt } }
+        s.abort(); need(!s.active) { "on by itself" }; s.begin(0f); need(s.active && !s.outside && !s.driving) { "outside at once" }; run(0.4f); need(s.lean in 0.2f..0.8f) { "the way in: ${s.lean}" }; run(0.7f); need(s.step == Scope.Step.SEEK && s.lean == 1f) { "${s.step}" }
+        run(2f); need(s.step == Scope.Step.SEEK && s.id == -1) { "takes a boat out of its sight" }
+        // the finger brings the sight on it; a gondola isn't taken, nor a boat behind a house
+        fun onto() { var n = 0; while (s.step == Scope.Step.SEEK && n++ < 200) { s.drag(if (s.wrap(ang - s.yaw) > 0f) -0.02f else 0.02f, 0f); run(dt) } }
+        plain = true; for (i in 0..20) { s.drag(-0.017f, 0f); run(dt * 3) }; need(s.step == Scope.Step.SEEK && abs(s.yaw - 0.30f) < 0.1f) { "takes a gondola: ${s.step} at ${s.yaw}" }; plain = false; seen = false; run(0.5f); need(s.step == Scope.Step.SEEK) { "through a wall" }; seen = true
+        onto(); need(s.step == Scope.Step.LOCK && s.id == 7) { "${s.step} looking ${s.yaw}" }; run(1f); need(s.step == Scope.Step.LOCK && s.hold in 0.3f..0.6f) { "in no time" }
+        // it follows it, and comes closer
+        var k = 0; while (s.step == Scope.Step.LOCK && k++ < 200) { ang += 0.05f * dt; run(dt) }; need(s.step == Scope.Step.SCAN && s.fov < Scope.WIDE * 0.5f) { "${s.step}, ${s.fov} deg" }
+        s.lines = 8; s.stolen = true; val end = Scope.verdictAt(8); need(end in 4.5f..7.5f) { "a file of $end s" }; k = 0; while (s.step == Scope.Step.SCAN && k++ < 900) { ang += 0.05f * dt; run(dt) }
+        val half = kotlin.math.atan(kotlin.math.tan(s.fov * 0.0087266f) * asp); val at = kotlin.math.tan(s.wrap(s.yaw - ang)) / kotlin.math.tan(half); need(at in -0.55f..-0.25f) { "the boat stands at $at of the half width: under its file" }
+        need(s.step == Scope.Step.FILE && ev.count { it == Scope.Ev.LINE } == 8 && Scope.Ev.ALARM in ev && Scope.Ev.OK !in ev) { "$ev" }; val f0 = s.file; run(1f); need(s.file > f0 + 0.9f) { "the file stands still" }
+        // let be: it isn't taken again at once
+        s.letGo = true; run(1.2f); need(s.step == Scope.Step.SEEK && s.id == -1) { "${s.step}" }; run(4f); onto(); run(12f); need(s.step == Scope.Step.FILE) { "${s.step}" }
+        // after it: out of the picture, the hand on three switches, the boat already moving, the wheel
+        ev.clear(); s.out(true); need(!s.outside && s.pursue) { "still outside" }; run(0.5f, false); need(s.lean in 0.05f..0.95f && !s.driving) { "${s.lean}" }; run(2f, false); need(s.step == Scope.Step.FOLD && s.driving && s.glance > 0.5f) { "${s.step}" }; run(2.4f, false); need(s.step == Scope.Step.GRIP && s.driving) { "lets go of the wheel's work: ${s.step}" }; run(0.1f, true); need(s.step == Scope.Step.NONE || s.t < Scope.GRIP_S) { "${s.step}" }; run(1f); need(!s.active && !s.driving) { "never gives the wheel back" }
+        need(ev == listOf(Scope.Ev.OUT, Scope.Ev.FOLD, Scope.Ev.SWITCH, Scope.Ev.SWITCH, Scope.Ev.SWITCH, Scope.Ev.DONE)) { "$ev" }
+        // only out: nothing driven; a boat lost while it is being taken is let go
+        s.begin(0f); run(1.2f); s.out(false); run(1.3f); need(!s.driving) { "drives by itself" }; run(3.5f); need(!s.active) { "${s.step}" }; s.begin(ang); run(1.4f); need(s.step == Scope.Step.LOCK) { "${s.step}" }; there = false; run(1.5f); need(s.step == Scope.Step.SEEK) { "holds on to nothing" }; s.abort()
+        // the switches: within the left arm's reach of the seat, on this side of the windscreen, clear of the wheel
+        val h = Helms.PILOTINA; for (q in Scope.SWITCHES) { val r = kotlin.math.hypot(kotlin.math.hypot(q[0] - h.seat[0] - 0.12f, q[1] - h.seat[1] - 0.20f), q[2] - h.seat[2] - 0.48f); need(r < 0.72f && q[1] > h.wheel!![1] + 0.25f) { "out of reach: $r m" } }
+        // every boat has a solid, whole and in its paint
+        var few = 9999; var many = 0; for (f in File(assets, "boats/parts").listFiles()!!.filter { it.name.startsWith("hull_") && !it.name.contains("_lod") }) { val w = Scope.facets(f.inputStream().use { FleetBake.readMesh(it) }, STRIDE, null); few = min(few, w.size / 13); many = max(many, w.size / 13); need(w.all { it.isFinite() }) { f.name }
+            val xy = FloatArray(6600); val c = IntArray(3300); val net = FloatArray(13200); val a = Scope.solid(w, 1f, 0.36f, 1f, 520f, 236f, xy, c, net); need(a[0] == w.size / 13 && Scope.solid(w, 1f, 0.36f, 0f, 520f, 236f, xy, c, net)[0] == 0) { "${f.name}: ${a.toList()} of ${w.size / 13}" }; Scope.solid(w, 1f, 0.36f, 1f, 520f, 236f, xy, c, net); need((0 until a[0] * 3).all { xy[it * 2] in 0f..520f && xy[it * 2 + 1] in -8f..244f }) { "${f.name} runs off its picture" } }
+        need(few > 60) { "a boat of $few facets" }; "the file is complete ${"%.1f".format(end)} s after the lock; $few to $many facets a boat"
     }
     test("police hud: the buttons, the card and the papers fit every screen and cover nothing of the hud's") {
         var n = 0
@@ -149,6 +171,9 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
             val mine = mapOf("scan" to b.scan, "main" to b.main, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3]), "radio" to b.radio(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
             for ((k, q) in mine) { need(q[2] - q[0] > 60 * d && q[0] >= 0f && q[2] <= w && q[3] <= h) { "$k is ${q.toList()} on $w x $h" }; for ((o, z) in hud) if (!((k == "offer" || k == "radio") && o == "right column")) need(!HudSafe.overlaps(q, z)) { "$k covers $o on $w x $h (${w / d} x ${h / d} dp)" }; n++ }
             need(!HudSafe.overlaps(b.scan, b.siren) && !HudSafe.overlaps(b.scan, b.lamp) && !HudSafe.overlaps(b.scan, b.radio(banner[3]))) { "the scanner's button on another, $w x $h" }
+            // out of the middle, under the right thumb; and the scope's own
+            for ((k, q) in listOf("scan" to b.scan, "siren" to b.siren, "lamp" to b.lamp, "main" to b.main)) need(q[0] > w * 0.52f) { "$k in the middle of $w x $h: ${q[0] / w}" }
+            val z = ScopeBoxes(lay); val y = listOf(z.file, z.pursue, z.leave, z.exit); for (i in y.indices) { need(y[i][0] >= 0f && y[i][2] <= w && y[i][1] >= 0f && y[i][3] <= h && y[i][3] - y[i][1] >= 40 * d) { "scope box $i ${y[i].toList()} on $w x $h" }; for (j in 0 until i) need(!HudSafe.overlaps(y[i], y[j])) { "scope boxes $i and $j, $w x $h" }; for (q in cut) need(!HudSafe.overlaps(y[i], q)) { "scope box $i in the camera's hole" } }; need(z.file[0] > w * 0.55f && !HudSafe.overlaps(z.archive, z.exit)) { "the file covers the boat" }
             for (k in listOf("siren", "lamp")) need(!HudSafe.overlaps(mine.getValue(k), b.main)) { "$k on the main button" }
             need(!HudSafe.overlaps(b.siren, b.lamp) && b.offer(banner[3])[3] <= h) { "the card runs off" }
         }

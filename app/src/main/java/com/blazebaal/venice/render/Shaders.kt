@@ -2524,6 +2524,8 @@ in vec2 vUv; uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec2 uT
 uniform float uSharpen; uniform float uBloomK; uniform float uWasted; uniform float uBlack;
 // the grade by time of day and weather (core/Grade): 0 = the look as before
 uniform vec3 uGradeGain; uniform vec3 uGradeLift; uniform float uGradeSat;
+// seen through the police's scanner: how much, time, how far the picture is open; 0 = off
+uniform vec3 uScope;
 out vec4 o;
 vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -2561,6 +2563,13 @@ void main() {
         vec3 red = vec3(min(1.0, l * 1.35 + 0.05), l * 0.22, l * 0.2);
         col = mix(col, red, 0.9 * uWasted) * (1.0 - dot(vc, vc) * 0.6 * uWasted);
     }
+    if (uScope.x > 0.0) {
+        col = mix(col, luma(col) * vec3(0.82, 1.03, 1.12), 0.40 * uScope.x) * (1.08 - dot(vc, vc) * 0.55 * uScope.x);
+        vec2 px = floor(gl_FragCoord.xy * 0.5); float gr = fract(sin(dot(px + floor(uScope.y * 12.0) * 7.0, vec2(12.9898, 78.233))) * 43758.5);
+        col = (col + (gr - 0.5) * 0.022 * uScope.x) * (1.0 - 0.10 * uScope.x * step(2.0, mod(gl_FragCoord.y, 4.0)));
+        float e = abs(vc.y) * 2.0; if (e > uScope.z) col = vec3(0.004, 0.007, 0.010);
+        if (uScope.z < 0.995) col += vec3(0.45, 0.85, 1.0) * smoothstep(0.03, 0.0, abs(e - uScope.z));
+    }
     col *= 1.0 - uBlack;
     o = vec4(pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2)), 1.0);
 }
@@ -2572,6 +2581,8 @@ in vec2 vUv; uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec2 uT
 uniform float uSharpen; uniform float uBloomK; uniform float uWasted; uniform float uBlack;
 // the grade by time of day and weather (core/Grade): 0 = the look as before
 uniform vec3 uGradeGain; uniform vec3 uGradeLift; uniform float uGradeSat;
+// seen through the police's scanner: how much, time, how far the picture is open; 0 = off
+uniform vec3 uScope;
 // looking closely at one thing (the police's scanner): sharp inside uFocus (middle, half size), soft round it; 0 = off
 uniform vec4 uFocus; uniform float uFocusK;
 out vec4 o;
@@ -2631,6 +2642,13 @@ void main() {
         float l = luma(col);
         vec3 red = vec3(min(1.0, l * 1.35 + 0.05), l * 0.22, l * 0.2);
         col = mix(col, red, 0.9 * uWasted) * (1.0 - dot(vc, vc) * 0.6 * uWasted);
+    }
+    if (uScope.x > 0.0) {
+        col = mix(col, luma(col) * vec3(0.82, 1.03, 1.12), 0.40 * uScope.x) * (1.08 - dot(vc, vc) * 0.55 * uScope.x);
+        vec2 px = floor(gl_FragCoord.xy * 0.5); float gr = fract(sin(dot(px + floor(uScope.y * 12.0) * 7.0, vec2(12.9898, 78.233))) * 43758.5);
+        col = (col + (gr - 0.5) * 0.022 * uScope.x) * (1.0 - 0.10 * uScope.x * step(2.0, mod(gl_FragCoord.y, 4.0)));
+        float e = abs(vc.y) * 2.0; if (e > uScope.z) col = vec3(0.004, 0.007, 0.010);
+        if (uScope.z < 0.995) col += vec3(0.45, 0.85, 1.0) * smoothstep(0.03, 0.0, abs(e - uScope.z));
     }
     col *= 1.0 - uBlack;
     o = vec4(pow(clamp(col, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2)), 1.0);
