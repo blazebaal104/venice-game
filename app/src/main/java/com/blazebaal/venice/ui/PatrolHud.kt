@@ -36,6 +36,7 @@ class PatrolHud(private val ink: Ink) {
         s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay); next.clear()
         val r = PoliceRun.run; val k = r?.check
         if (r != null && r.phase == Pursuit.Phase.CHECK && r.overboard) { water(lay); swap(); return true }
+        if (r != null && r.custody) { val q = SwimBoxes(lay).sign; val b = RectF(q[0], q[1], q[2], q[3]); ink.glass(b, 14 * s, Color.argb(180, 10, 24, 44)); fit(r.custodyText, b.centerX(), b.centerY() + 5 * s, b.width() - 24 * s, 13.5f, Theme.TEXT, Theme.black, Paint.Align.CENTER); swap(); return true }
         if (r != null && k != null && r.phase == Pursuit.Phase.CHECK) { panel(lay, r, k); swap(); return true }
         of = null
         if (r == null) { bark(lay); sights(lay) }

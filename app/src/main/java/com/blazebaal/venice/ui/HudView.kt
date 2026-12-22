@@ -433,7 +433,7 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     // ---------------------------------------------------------------- drawing
-    private fun stopping() = com.blazebaal.venice.jobs.PoliceRun.on && !GameState.wrecked && Controls.screen == Screen.NONE && com.blazebaal.venice.jobs.PoliceRun.run?.let { it.phase == com.blazebaal.venice.core.Pursuit.Phase.CHECK && it.check != null } == true
+    private fun stopping() = com.blazebaal.venice.jobs.PoliceRun.on && !GameState.wrecked && Controls.screen == Screen.NONE && com.blazebaal.venice.jobs.PoliceRun.run?.let { it.phase == com.blazebaal.venice.core.Pursuit.Phase.CHECK && it.check != null || it.custody } == true
     private var hudBlurred = false
     /** the HUD fades back in (throttle, wheel, map) after a cutscene or a page, never pops on in one frame */
     private var hudHiddenWas = false; private var hudShownAt = 0L
