@@ -129,6 +129,36 @@ object PoliceKit {
             return m.floats()
         }
     }
+    private fun box(m: MeshBuilder, x: Float, y: Float, z: Float, hx: Float, hy: Float, hz: Float) {
+        for (a in 0..2) for (e in intArrayOf(-1, 1)) { val h = floatArrayOf(hx, hy, hz); val b = (a + 1) % 3; val c = (a + 2) % 3; val n = FloatArray(3); n[a] = e.toFloat(); val p = Array(4) { i -> val v = floatArrayOf(x, y, z); v[a] += e * h[a]; v[b] += (if (i == 0 || i == 3) -1f else 1f) * h[b]; v[c] += (if (i < 2) -1f else 1f) * h[c]; v }
+            for (i in if (e > 0) intArrayOf(0, 1, 2, 0, 2, 3) else intArrayOf(0, 2, 1, 0, 3, 2)) m.cv(p[i][0], p[i][1], p[i][2], n[0], n[1], n[2]) }
+    }
+    /** the breath tester: x towards who reads it, z up along it, the mouthpiece out of its top; the hand holds it in the middle */
+    fun tester(): FloatArray { val m = MeshBuilder(2000); m.color(0.95f, 0.72f, 0.06f, 0.4f); box(m, 0f, 0f, 0f, 0.013f, 0.030f, 0.062f); m.color(0.03f, 0.035f, 0.04f, 0.5f); box(m, 0.012f, 0f, 0.026f, 0.0025f, 0.024f, 0.019f); m.color(0.10f, 0.11f, 0.12f, 0.2f); box(m, 0f, 0f, -0.064f, 0.0135f, 0.0305f, 0.006f); for (k in -1..1) box(m, 0.012f, k * 0.014f, -0.022f, 0.003f, 0.0045f, 0.0045f)
+        m.color(0.93f, 0.94f, 0.95f, 0.5f); tube(m, floatArrayOf(-0.004f, 0f, 0.058f, -0.004f, 0f, 0.075f, -0.012f, 0f, 0.090f, -0.030f, 0f, 0.100f), 4, 0.0065f, 10); return m.floats() }
+    /** "0,87" in lit segments on its screen, y to the reader's right; [bad]: red */
+    fun digits(v: Float, bad: Boolean): FloatArray {
+        val m = MeshBuilder(1200); if (bad) m.color(1f, 0.16f, 0.10f, 0f) else m.color(0.25f, 1f, 0.40f, 0f); val t = String.format(java.util.Locale.US, "%.2f", v.coerceIn(0f, 9.99f)); val seg = intArrayOf(0x77, 0x24, 0x5D, 0x6D, 0x2E, 0x6B, 0x7B, 0x25, 0x7F, 0x6F); var y = 0.0165f
+        for (ch in t) { if (ch == '.') { box(m, 0.0152f, -(y + 0.0022f), 0.0166f, 0.0006f, 0.0014f, 0.0022f); y -= 0.0034f; continue }; val s = seg[ch - '0']; val cy = y - 0.0048f; val w = 0.0040f; val h = 0.0085f; val z = 0.026f; val k = 0.0011f
+            if (s and 1 != 0) box(m, 0.0152f, -cy, z + h, 0.0006f, w - k, k); if (s and 2 != 0) box(m, 0.0152f, -(cy + w), z + h / 2, 0.0006f, k, h / 2 - k); if (s and 4 != 0) box(m, 0.0152f, -(cy - w), z + h / 2, 0.0006f, k, h / 2 - k); if (s and 8 != 0) box(m, 0.0152f, -cy, z, 0.0006f, w - k, k)
+            if (s and 16 != 0) box(m, 0.0152f, -(cy + w), z - h / 2, 0.0006f, k, h / 2 - k); if (s and 32 != 0) box(m, 0.0152f, -(cy - w), z - h / 2, 0.0006f, k, h / 2 - k); if (s and 64 != 0) box(m, 0.0152f, -cy, z - h, 0.0006f, w - k, k); y -= 0.0118f }
+        return m.floats()
+    }
+    /** what is under the cowling, in the outboard mesh's own measures: the block, the flywheel, the intakes, the leads. [plate]: the flange that holds the power back is there, with its seals;
+     *  without it the intake is open and the screws shine */
+    fun engine(plate: Boolean): FloatArray {
+        val m = MeshBuilder(12000); val cx = -0.44f
+        m.color(0.20f, 0.21f, 0.23f, 0.35f); box(m, cx, 0f, 0.41f, 0.30f, 0.19f, 0.015f); m.color(0.34f, 0.35f, 0.37f, 0.45f); box(m, cx - 0.03f, 0f, 0.53f, 0.15f, 0.105f, 0.11f); m.color(0.27f, 0.28f, 0.30f, 0.4f); box(m, cx - 0.21f, 0f, 0.54f, 0.055f, 0.125f, 0.095f); for (k in 0..3) box(m, cx - 0.272f, 0f, 0.475f + k * 0.043f, 0.008f, 0.10f, 0.013f)
+        // the flywheel on top, under its black guard
+        m.color(0.06f, 0.065f, 0.07f, 0.5f); val n = 25; for ((z, rr) in listOf(0.655f to 0.125f, 0.672f to 0.118f, 0.686f to 0.07f)) { val p = FloatArray(n * 3); for (i in 0 until n) { val a = i * 2f * PI.toFloat() / (n - 1); p[i * 3] = cx + 0.01f + cos(a) * rr; p[i * 3 + 1] = sin(a) * rr; p[i * 3 + 2] = z }; tube(m, p, n, 0.013f, 8) }; box(m, cx + 0.01f, 0f, 0.662f, 0.095f, 0.095f, 0.012f)
+        // the leads
+        for ((k, c) in listOf(floatArrayOf(0.55f, 0.06f, 0.05f), floatArrayOf(0.05f, 0.05f, 0.06f), floatArrayOf(0.08f, 0.16f, 0.45f)).withIndex()) { m.color(c[0], c[1], c[2], 0.4f); val p = FloatArray(9 * 3); for (i in 0..8) { val u = i / 8f; p[i * 3] = cx - 0.24f + 0.34f * u; p[i * 3 + 1] = -0.118f - 0.03f * sin(u * 3.1416f) - 0.008f * k; p[i * 3 + 2] = 0.47f + 0.045f * k + 0.05f * sin(u * 3.1416f * 2f) }; tube(m, p, 9, 0.0055f, 7) }
+        // the intakes, on your side
+        val ix = cx + 0.14f; m.color(0.42f, 0.43f, 0.45f, 0.55f); for (k in 0..2) { val z = 0.475f + k * 0.055f; tube(m, floatArrayOf(ix - 0.02f, 0f, z, ix + 0.03f, 0.01f, z, ix + 0.07f, 0.035f, z - 0.005f), 3, 0.020f, 12) }
+        if (plate) { m.color(0.62f, 0.05f, 0.04f, 0.45f); box(m, ix + 0.012f, 0f, 0.53f, 0.007f, 0.066f, 0.088f); m.color(0.75f, 0.62f, 0.12f, 0.6f); for (e in intArrayOf(-1, 1)) for (z in floatArrayOf(0.455f, 0.605f)) box(m, ix + 0.021f, e * 0.052f, z, 0.004f, 0.007f, 0.007f) }
+        else { m.color(0.02f, 0.02f, 0.02f, 0.1f); box(m, ix + 0.004f, 0f, 0.53f, 0.003f, 0.060f, 0.082f); m.color(0.92f, 0.93f, 0.95f, 0.95f); for (e in intArrayOf(-1, 1)) for (z in floatArrayOf(0.455f, 0.605f)) box(m, ix + 0.012f, e * 0.052f, z, 0.006f, 0.0075f, 0.0075f) }
+        return m.floats()
+    }
     /** a pair of handcuffs, about the middle between the wrists: x forward, y from wrist to wrist, z along the forearms */
     fun cuffs(): FloatArray {
         val m = MeshBuilder(6000); m.color(0.62f, 0.64f, 0.67f, 0.85f)
