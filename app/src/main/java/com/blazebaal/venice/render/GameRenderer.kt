@@ -2813,6 +2813,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val ropeM = FloatArray(16)
     private var fishLine = FishingLine()
     private var errandProps = ErrandProps()
+    private val gradeK = FloatArray(7)
     /** the mooring line: thrown from the boat's stern cleat over the bricola (or the bollard on the quay), then taut with a sag */
     private fun drawRope(bm: FloatArray) {
         val sh = shift ?: return
