@@ -62,3 +62,7 @@ fuel_bunker -2345.12 -231.62 330.00 11.5 5.8
 fuel_gasparini 696.60 1990.30 270.00 10.9 5.0
 fuel_fisola -2157.44 -871.51 247.50 11.5 5.8
 fuel_lido 2226.00 -1944.60 240.00 19.6 8.5
+rialto_pescheria -349.15 644.96 140.30
+rialto_erbaria -253.00 540.00 112.00
+rialto_rivavin -305.00 420.00 42.30
+rialto_rivaferro -241.00 420.00 233.00

@@ -21,7 +21,7 @@ cast|18|22|26|30|35|40
 # zonecfg|zone radius (m)|the most a boat may be moving to fish (m/s)|market ring radius (m)
 zonecfg|170|0.8|30
 # market|where the catch is sold. id|name|kind real/fittizio|lat|lon|days (1 Mon..7 Sun)|open hour|close hour|price factor
-market|rialto|Pescheria di Rialto|real|45.43943|12.33530|2,3,4,5,6|7|14|1.0
+market|rialto|Pescheria di Rialto|real|45.439839|12.334476|2,3,4,5,6|7|14|1.0
 market|tronchetto|Mercato ittico all'ingrosso (Tronchetto)|fittizio|45.44139|12.30937|1,2,3,4,5,6,7|0|24|0.6
 #
 # ---- fishing zones: id|name|lat|lon|depth m|species:weight,...
