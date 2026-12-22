@@ -355,7 +355,7 @@ class PoliceScene(private val ctx: Context) {
         val up = p.phase == Pursuit.Phase.BOARD || p.phase == Pursuit.Phase.CHECK
         if (p.phase == Pursuit.Phase.YIELD || p.phase == Pursuit.Phase.STOPPED || up || feet) {
             val o = officer ?: Actor(ctx).also { officer = it }; o.want(look)
-            side = p.side; stood = if (up) stood + dt else 0f; val crossing = cross(p, dt, up)
+            side = p.side; stood = if (up) stood + dt else 0f; act.ground = null; act.hold = -1; val crossing = cross(p, dt, up)
             if (crossing) { }
             else if (up && stood > 0.2f) {
                 act.body = Act.Body.STAND; act.x = -1.95f; act.y = side * 0.66f; act.z = SOLE; act.yaw = side * PI.toFloat() / 2f; act.stance = 0.34f
@@ -387,27 +387,21 @@ class PoliceScene(private val ctx: Context) {
     /** a point of the other boat in your own boat's frame */
     private fun toMine(x: Float, y: Float, z: Float): FloatArray { val v = FloatArray(3); for (i in 0..2) v[i] = his[i] * x + his[4 + i] * y + his[8 + i] * z + his[12 + i] - me[12 + i]; return FloatArray(3) { me[it * 4] * v[0] + me[it * 4 + 1] * v[1] + me[it * 4 + 2] * v[2] } }
     private fun toHis(x: Float, y: Float): FloatArray { val v = FloatArray(3); for (i in 0..2) v[i] = me[i] * x + me[4 + i] * y + me[8 + i] * SOLE + me[12 + i] - his[12 + i]; return FloatArray(2) { his[it * 4] * v[0] + his[it * 4 + 1] * v[1] + his[it * 4 + 2] * v[2] } }
-    private var path: List<FloatArray>? = null
     /** true: you are over there, or on the way, and [act] says how */
     private fun cross(p: Pursuit, dt: Float, up: Boolean): Boolean {
         val q = p.call.pose; val name = PoliceRun.hisHull; val n = if (q == null) 0 else min(3, (q.size - 6) / NpcBoats.RIDER_F)
         if (q == null || n == 0 || name.isEmpty() || !have) { p.waiting = false; return false }
-        if (decksFor !== p) { decksFor = p; decks = null; path = null; gone = false; walk.reset(-1.95f, p.side * 0.66f, SOLE, p.side * PI.toFloat() / 2f); worker.execute { try { decks = readMeshFloats(ctx, "boats/parts/hull_$name.mesh")?.let { Decks(it, STRIDE) } } catch (e: Throwable) { android.util.Log.e("Venice", "decks", e) } } }
+        if (decksFor !== p) { decksFor = p; decks = null; gone = false; walk.reset(-1.95f, p.side * 0.66f, SOLE, p.side * PI.toFloat() / 2f); worker.execute { try { decks = readMeshFloats(ctx, "boats/parts/hull_$name.mesh")?.let { Decks(it, STRIDE) }; if (ownDecks == null) ownDecks = readMeshFloats(ctx, "boats/police/launch_1.mesh")?.let { Decks(it, STRIDE) } } catch (e: Throwable) { android.util.Log.e("Venice", "decks", e) } } }
         val d = decks; val k = p.check
         // the driver's face
         val o = 6; val f = toMine(q[o + 1], q[o + 2], q[o + 3] + (if (q[o] > 0.5f) 1.58f else 0.72f)); f.copyInto(faceP)
         if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && !gone && p.phaseT > 1.2f) { gone = true; walk.reset(-1.95f, side * 0.66f, SOLE, side * PI.toFloat() / 2f); plan(p, d, q, n, Boarding.Place.DRIVER) }      // (the side is only settled as you come alongside)
         if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && walk.over && !walk.walking) { val to = k.doing?.let { Boarding.placeOf(it.where) } ?: Boarding.Place.DRIVER; val w = if (to == Boarding.Place.OWN) walk.place else to; if (w != walk.place) plan(p, d, q, n, w) }
         // it is decided: back over the rail before the boats part
-        if (p.phase >= Pursuit.Phase.LEAVE && walk.over && (walk.place != Boarding.Place.OWN)) { val b = ArrayList<FloatArray>(); path?.reversed()?.forEach { b.add(it) }; b.add(floatArrayOf(-1.95f, side * 0.62f, SOLE)); walk.go(Boarding.Place.OWN, b) }
+        if (p.phase >= Pursuit.Phase.LEAVE && walk.over && walk.place != Boarding.Place.OWN && !walk.hopping) walk.back(side)
         p.waiting = walk.over
         if (!walk.over) return false
-        val there = walk.place == Boarding.Place.STERN; walk.update(dt, faceP[0], faceP[1])
-        act.body = Act.Body.STAND; act.x = walk.x; act.y = walk.y; act.z = walk.z; act.yaw = walk.yaw; act.stance = if (walk.walking) 0.20f else 0.30f; act.left = null; act.right = null; act.lean = 0f; act.lookYaw = 0f
-        val busy = k?.doing; act.bend = if (!walk.walking && (there || busy == PatrolCheck.Act.SEARCH || busy == PatrolCheck.Act.JACKETS)) 0.32f else 0.03f; act.lookPitch = if (act.bend > 0.2f) 0.45f else 0.08f
-        // the papers in hand, the breath test held out
-        holding = !walk.walking && busy == PatrolCheck.Act.DOCUMENTS
-        if (!walk.walking && (busy == PatrolCheck.Act.DOCUMENTS || busy == PatrolCheck.Act.BREATH)) { val c = cos(walk.yaw); val s = sin(walk.yaw); val r = if (busy == PatrolCheck.Act.BREATH) 0.50f else 0.34f; hand.p[0] = walk.x + c * r + s * 0.12f; hand.p[1] = walk.y + s * r - c * 0.12f; hand.p[2] = walk.z + (if (busy == PatrolCheck.Act.BREATH) 1.36f else 1.08f); hand.back[0] = s; hand.back[1] = -c; hand.back[2] = 0f; hand.axis[0] = 0f; hand.axis[1] = 0f; hand.axis[2] = 1f; act.right = hand }
+        walk.update(dt, faceP[0], faceP[1]); holding = walk.pose(act, k?.doing, hand); act.ground = steps
         return true
     }
     private fun plan(p: Pursuit, d: Decks, q: FloatArray, n: Int, to: Boarding.Place) {
@@ -416,14 +410,11 @@ class PoliceScene(private val ctx: Context) {
         // (a long hull may have nothing under the rail there: then a step further along it)
         var w: List<FloatArray>? = null; for (more in floatArrayOf(0f, 0.6f, 1.3f)) { w = d.way(hisSide, min(a[0], b[0]) - more, max(a[0], b[0]) + more, t[0], t[1], if (to == Boarding.Place.DRIVER) 0.85f else 0.3f, folk); if (w != null) break }
         if (w == null) return
-        val mine = w.map { toMine(it[0], it[1], it[2]) }; val old = path; val l = ArrayList<FloatArray>()
-        if (!walk.over || old == null) { val e = mine[0]; val x = e[0].coerceIn(-2.6f, -1.4f); l.add(floatArrayOf(x, side * 0.74f, SOLE)); l.add(floatArrayOf(x, side * 1.16f, max(SOLE + 0.42f, 0.78f))); l.addAll(mine); path = l.toList(); walk.go(to, l) }
-        else {
-            // along the deck: back as far as the two ways are one, then the other
-            var c = 0; val fresh = ArrayList<FloatArray>(old.take(2)); fresh.addAll(mine); while (c < old.size && c < fresh.size && hypot(old[c][0] - fresh[c][0], old[c][1] - fresh[c][1]) < 0.10f) c++
-            for (i in old.size - 2 downTo max(2, c - 1)) l.add(old[i]); for (i in max(2, c - 1) until fresh.size) l.add(fresh[i]); path = fresh; walk.go(to, l)
-        }
+        walk.visit(to, w.map { toMine(it[0], it[1], it[2]) }, side, ownDecks)
     }
+    private val steps: (Float, Float) -> Float = { x, y -> walk.ground(x, y, theirs) }
+    private val theirs: (Float, Float) -> Float = { u, v -> val h = toHis(u, v); val z = decks?.height(h[0], h[1]) ?: Float.NaN; if (z.isNaN()) z else toMine(h[0], h[1], z)[2] }
+    private var ownDecks: Decks? = null
     // ---------------------------------------------------------------- the colleague aboard, and whoever has been arrested
     private val fitLook = BoatLook()
     private val armUp = Grip(FloatArray(3), floatArrayOf(0f, 1f, 0f), floatArrayOf(-1f, 0f, 0f), 0.02f)

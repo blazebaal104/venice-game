@@ -28,6 +28,9 @@ class Act {
     var lookYaw = 0f; var lookPitch = 0f
     /** the height of the ground at (x, y) where it has steps, so that each foot finds its own; null: flat, at [z] */
     var ground: ((Float, Float) -> Float)? = null
+    /** a foot put exactly somewhere (over a rail, up a ladder) instead of the steps a walk makes: a new number [hold] starts foot [holdFoot] (0 left) from where it is to
+     *  [holdAt] (x, y, z of the sole, yaw); [holdT] 0..1 how far it has got, [holdUp] how high it swings over both. -1: the feet walk by themselves. The hips' height is then [z] */
+    var hold = -1; var holdFoot = 0; val holdAt = FloatArray(4); var holdT = 1f; var holdUp = 0.1f
     /** what each hand holds, null: it hangs, swinging with the walk. [reach]: seconds it takes to get there */
     var left: Grip? = null; var right: Grip? = null; var reach = 0.35f
     /** a recorded movement laid over all this: where in it (s), how much of it for hips and legs, and for back, head and free arms */
