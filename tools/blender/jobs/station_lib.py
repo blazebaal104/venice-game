@@ -78,8 +78,8 @@ def wall(g, P, a0, a1, z0, z1, holes, m, reveal=.25, mr=None, lod=0, w=1.0, cell
             g.face((P(xs[i], zs[j]), P(xs[i + 1], zs[j]), P(xs[i + 1], zs[j + 1]), P(xs[i], zs[j + 1])), m, lod, w)
     if reveal:
         for h in holes:
-            r = -reveal; a, b, c, d = h[0], h[1], max(z0, h[2]), h[3]; q = mr or m
-            for s in (((a, c), (a, d)), ((b, d), (b, c)), ((a, d), (b, d)), ((b, c), (a, c))): g.face((P(*s[0]), P(*s[1]), P(*s[1], r), P(*s[0], r)), q, lod, w)
+            r = -reveal; a, b, c, d = h[0], h[1], max(z0, h[2]), min(z1, h[3]); q = mr or m
+            for s in [((a, c), (a, d)), ((b, d), (b, c))] + ([((a, d), (b, d))] if h[3] <= z1 else []) + ([((b, c), (a, c))] if h[2] >= z0 else []): g.face((P(*s[0]), P(*s[1]), P(*s[1], r), P(*s[0], r)), q, lod, w)
 def slab(g, P, a0, a1, z0, z1, d0, d1, m, lod=0, w=1.0, back=False):
     """a box standing on a wall's frame, from d0 to d1 out of it"""
     v = lambda a, z, d: P(a, z, d); F = g.face
@@ -171,6 +171,9 @@ def preview_flat(n):
     gl = min(1, max(0, -code - 1)); b.inputs['Roughness'].default_value = .85 - .73 * gl; b.inputs['Metallic'].default_value = 0
     if -1 < code < 0: b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = 1.4
     if code < -2: m['night'] = code
+    if code >= 0 and os.path.exists(f'{TEX}/c_{int(code):02d}.png'):
+        nt = m.node_tree; tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (.45,) * 3; t = nt.nodes.new('ShaderNodeTexImage'); t.projection = 'BOX'; t.image = bpy.data.images.load(os.path.abspath(f'{TEX}/c_{int(code):02d}.png'), check_existing=True)
+        nt.links.new(tc.outputs['Object'], mp.inputs[0]); nt.links.new(mp.outputs[0], t.inputs[0]); nt.links.new(mix(nt, t.outputs[0], c, 1.0, 'MULTIPLY'), b.inputs['Base Color'])
     return m
 
 def atlas(ob, size, file, margin=3, quality=90, supersample=1):
