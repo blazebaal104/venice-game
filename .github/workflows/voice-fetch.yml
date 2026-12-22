@@ -1,0 +1,20 @@
+name: Voice recordings to a branch
+# copies the recordings of the voice lab's run into the branch voices/out (asked for and approved by the owner, 22 Dec 2026)
+on:
+  push:
+    branches: ['voices/fetch']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { run-id: '51184071051', github-token: '${{ github.token }}', pattern: 'voce-*', path: out }
+      - env: { TOKEN: '${{ github.token }}' }
+        run: |
+          cd out && git init -q -b voices/out && git config user.name voices && git config user.email voices@users.noreply.github.com
+          git add -A && git commit -qm "Recordings of the voice lab, run 51184071051"
+          git push -q "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" HEAD:voices/out
