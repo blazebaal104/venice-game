@@ -54,3 +54,21 @@
 - Deliveries go to any fondamenta. That is a generalisation of the real city's goods boats.
 
 **Pay and timing.** Fares, kilograms and planned speeds are game balance values. They are **not** real tariffs.
+
+## Traghetto (core/Traghetto, jobs/TraghettoRun)
+
+**What a traghetto is.** Traghetti da parada are gondolas that ferry passengers across the Canal Grande. They carry up to about 10 passengers, who traditionally ride standing.
+
+**Crossings in the game.** These are the real crossings:
+- Santa Sofia (Ca' d'Oro) – Pescheria (Rialto Mercato)
+- San Tomà – Sant'Angelo
+- Santa Maria del Giglio – Salute
+- San Samuele – Ca' Rezzonico
+- Dogana – San Marco Vallaresso
+
+In the game, each end of a crossing uses the nearest audited call point.
+- Sources: https://europeforvisitors.com/venice/articles/traghetto.htm, https://www.reidsguides.com/italy/destinations/veneto/venice/planning/around-traghetto.html and https://www.travelsignposts.com/Venice/getting-around/traghetti-in-venice
+
+**Fare.** The real fare for visitors is €2 (Europe for Visitors). The game pays €2 × 6 per passenger, scaled by how quickly you cross, so it keeps pace with the other jobs.
+
+**Passengers.** The game takes 5–15 passengers, slightly above the real maximum of about 10, so that busy crossings feel full.
