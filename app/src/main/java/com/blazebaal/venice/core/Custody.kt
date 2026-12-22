@@ -33,7 +33,7 @@ class Custody(private val me: Boarding, private val side: Float, x: Float, y: Fl
             // room first, then they come after you as far as the rail
             Step.LEAD -> { if (him.place == Boarding.Place.OWN && (hypot(me.x - him.x, me.y - him.y) > 1.10f || t > 5f)) me.lead(him); if (!me.walking && !him.walking && him.place != Boarding.Place.OWN && t > 1f) { go(Step.OVER); him.follow(listOf(floatArrayOf(-2.30f, side * 0.50f, Boarding.SOLE), floatArrayOf(STOP, BY, Boarding.SOLE))) } }
             Step.OVER -> if (!him.hopping && t > 1f) go(Step.BENCH)
-            Step.BENCH -> if (!him.walking && t > 0.5f && abs(him.yaw) < 0.25f) go(Step.SIT)
+            Step.BENCH -> if (!him.walking && t > 0.5f && abs(sin(him.yaw / 2f)) < 0.13f) go(Step.SIT)
             Step.SIT -> if (t > 1.6f) go(Step.DONE)
             Step.DONE -> { }
         }
