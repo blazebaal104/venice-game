@@ -581,7 +581,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         c.restoreToCount(sv)
     }
 
-    /** the fish log: every lagoon species, its three names, how many you landed and your record, turning in 3D */
+    private val fishCards = HashMap<String, Bitmap?>()
+    /** a species from the side, drawn from its model (tools/blender/jobs/fish_cards.py) */
+    private fun fishCard(id: String): Bitmap? = fishCards.getOrPut(id) { try { context.assets.open("jobs/fish/${id}_card.webp").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
+    /** the fish log: every lagoon species, its three names, how many you landed and your record */
     private fun drawFishLog() {
         ink.backdrop(W, H, 245)
         if (gui.topBar("Diario dei pesci", W, m, "Indietro")) { jobView = 0; pageT0 = System.nanoTime(); return }
@@ -604,7 +607,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             ink.panel(r, 18 * dp)
             val win = RectF(r.left + 8 * dp, r.top + 8 * dp, r.left + 8 * dp + ch * 1.2f, r.bottom - 8 * dp)
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(110, 4, 30, 44); c.drawRoundRect(win, 12 * dp, 12 * dp, ink.fill)
-            if (got) FishView.draw(c, sp, win, t / 1600f + i, 0.3f, 1)
+            if (got) fishCard(sp.id)?.let { b -> val k = min(win.width() * 0.94f / b.width, win.height() * 0.94f / b.height); val dy = 2 * dp * sin(t / 900f + i)
+                ink.fill.alpha = 255; ink.fill.shader = null; ink.fill.isFilterBitmap = true
+                c.drawBitmap(b, null, RectF(win.centerX() - b.width * k / 2, win.centerY() - b.height * k / 2 + dy, win.centerX() + b.width * k / 2, win.centerY() + b.height * k / 2 + dy), ink.fill) }
             else { ink.label("?", win.centerX(), win.centerY() + 10 * dp, 30f, Color.argb(90, 255, 255, 255), Paint.Align.CENTER, Theme.black) }
             val lx = win.right + 12 * dp; val lw = r.right - 10 * dp - lx
             fitLabel(if (got) sp.it else "Specie da scoprire", lx, r.top + 26 * dp, lw, 15f, Theme.TEXT, Theme.black)

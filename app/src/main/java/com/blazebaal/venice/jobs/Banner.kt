@@ -85,11 +85,13 @@ object Banners {
                     0 -> if (GameState.fishMarket.isNotEmpty()) b("PESCATORE", if (GameState.fishMarketOpen) "Fermati e vendi il pescato" else "Il mercato è chiuso", GameState.fishMarket, meter = m, mt = kg)
                          else if (z.isNotEmpty()) b("PESCATORE", "Fermati per lanciare la canna", z, meter = m, mt = kg)
                          else b("PESCATORE", "Raggiungi una zona di pesca", GameState.wpName, true, m, kg)
-                    1 -> b("PESCATORE", "Tocca LANCIA", z, meter = m, mt = kg)
-                    2 -> b("PESCATORE", "Tocca ancora per lanciare", z)
-                    3 -> b("PESCATORE", "Aspetta che il pesce abbocchi", z)
-                    4 -> b("PESCATORE", "Abbocca! Tocca FERRA", z)
-                    5 -> b("PESCATORE", "Tieni premuto per recuperare", z)
+                    1 -> b("PESCATORE", "Tocca Prepara la canna", z, meter = m, mt = kg)
+                    2, 12 -> b("PESCATORE", "Prepari la canna", z)
+                    3, 4 -> b("PESCATORE", "Tieni premuto e lascia per lanciare", z)
+                    5, 6 -> b("PESCATORE", "Aspetta che il pesce abbocchi", z)
+                    7 -> b("PESCATORE", "Abbocca! Tira!", z)
+                    8 -> b("PESCATORE", "Recupera, ma molla sul rosso", z)
+                    13 -> b("PESCATORE", "Torni al timone", z)
                     else -> b("PESCATORE", "Preso!", z)
                 }
             }

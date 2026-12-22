@@ -26,7 +26,7 @@ object Tutorial {
         "fuel_low" to "Sei in riserva. Il distributore più vicino è indicato sull'indicatore del carburante.",
         "damage" to "Urto grave! Lo scafo ha quattro zone (riquadro DANNI): prua, fiancate e poppa. Ripara in officina.",
         "moor_angle" to "Per ormeggiare arriva piano e parallelo alla riva, con il fianco verso il molo.",
-        "fish_zone" to "Sei in una zona di pesca: fermati e tocca LANCIA. Quando il galleggiante va sotto, tocca FERRA.",
+        "fish_zone" to "Sei in una zona di pesca: fermati e tocca Prepara la canna. Quando il galleggiante va sotto, tira!",
         "fish_reel" to "Tieni premuto il mulinello, ma molla quando la tensione va nel rosso o quando il pesce tira.",
         "market_closed" to "La Pescheria di Rialto apre da martedì a sabato, dalle 7 alle 14. Il pesce in ghiaccio aspetta.",
         "traghetto" to "Rema a tempo: tocca REMA quando il pallino torna in cima. Troppo in fretta il remo scivola.",
