@@ -34,7 +34,9 @@ object PoliceCrew {
                 set(r, a.x + c * 0.50f + s * 0.16f, a.y + s * 0.50f - c * 0.16f, SOLE + 1.42f + 0.04f * sin(time * 7f), 0f, 0f, 1f, -s, c, 0f); a.right = r
             }
             Duty.WATCH -> {
-                set(l, -0.90f, 0.70f, 1.36f, -1f, 0f, 0f); a.left = l; a.bend = 0.07f + 0.02f * sin(time * 1.1f)
+                // in the mate's seat, a hand on the patrol's laptop (tools/blender/jobs/police_cabin.py)
+                a.body = Act.Body.SIT; a.x = 0.42f; a.y = 0.47f; a.z = 0.865f; a.seat = 0.52f
+                set(r, 0.93f, 0.37f, 1.075f, 0f, 0f, 1f, 0f, 1f, 0f); a.right = r; a.bend = 0.10f + 0.02f * sin(time * 1.1f)
                 if (watch) { val t = to.coerceIn(-1.9f, 1.9f); a.twist = 0.25f * t; a.lookYaw = (t * 0.75f).coerceIn(-1.2f, 1.2f) } else { a.lookYaw = 0.5f * sin(time * 0.27f); a.lookPitch = 0.05f }
             }
         }

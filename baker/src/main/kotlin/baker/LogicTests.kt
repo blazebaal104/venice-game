@@ -671,8 +671,8 @@ private fun Suite.define() {
     test("dashboards: every boat has its own, real-size dials, nothing overlaps, the wheel never hides the main gauges") {
         val D = com.blazebaal.venice.core.Dashes; val H = com.blazebaal.venice.core.Helms
         val out = ArrayList<String>(); val looks = HashSet<String>()
-        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi" + "idroambulanza") {
-            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; "idroambulanza" -> H.service(id)!!; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
+        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi" + "idroambulanza" + "polizia_pilotina") {
+            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; "idroambulanza", "polizia_pilotina" -> H.service(id)!!; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
             val d = D.forHelm(id, h) ?: error("$id has no dashboard")
             val p = D.problems(d); check(p.isEmpty()) { p.joinToString("; ") }
             looks.add("${d.look.face}/${d.look.bezel}/${d.look.plate}/${d.gauges.size}/${d.screens.size}")

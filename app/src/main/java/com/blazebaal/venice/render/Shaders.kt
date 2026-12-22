@@ -2572,6 +2572,8 @@ in vec2 vUv; uniform sampler2D uScene; uniform sampler2D uBloom; uniform vec2 uT
 uniform float uSharpen; uniform float uBloomK; uniform float uWasted; uniform float uBlack;
 // the grade by time of day and weather (core/Grade): 0 = the look as before
 uniform vec3 uGradeGain; uniform vec3 uGradeLift; uniform float uGradeSat;
+// looking closely at one thing (the police's scanner): sharp inside uFocus (middle, half size), soft round it; 0 = off
+uniform vec4 uFocus; uniform float uFocusK;
 out vec4 o;
 vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
@@ -2606,6 +2608,14 @@ void main() {
         vec3 avg = (cN + cS + cE + cW) * 0.25;
         float amt = uSharpen * (1.0 - smoothstep(0.15, 0.6, range));     // less on hard edges (no halos)
         col = max(col + (col - avg) * amt * 1.6, vec3(0.0));
+    }
+    if (uFocusK > 0.0) {
+        vec2 fd = max(abs(vUv - uFocus.xy) - uFocus.zw, vec2(0.0)); float fr = smoothstep(0.0, 0.16, length(fd)) * uFocusK;
+        if (fr > 0.01) {
+            vec3 fs = col; float fn = 1.0;
+            for (int i = 0; i < 12; i++) { float an = float(i) * 2.39996; vec3 q = tap(vUv + vec2(cos(an), sin(an)) * uTexel * (1.5 + 0.72 * float(i)) * fr); if (q.r >= 0.0) { fs += q; fn += 1.0; } }
+            col = fs / fn;
+        }
     }
     // a branch, not a multiply: with bloom off the bloom buffer may hold garbage, and NaN * 0 is still NaN
     if (uBloomK > 0.0) { vec3 bl = texture(uBloom, vUv).rgb; if (bl.r >= 0.0 && bl.r <= 64.0 && bl.g >= 0.0 && bl.g <= 64.0 && bl.b >= 0.0 && bl.b <= 64.0) col += bl * 0.35 * uBloomK; }

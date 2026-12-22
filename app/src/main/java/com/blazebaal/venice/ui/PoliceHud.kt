@@ -47,6 +47,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         top = max(top, if (PoliceRun.run == null) patrol.below else top)
         val b = box!!; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
         val r = PoliceRun.run
+        if (r == null || r.phase <= Pursuit.Phase.STOPPED) button(rf(b.scan), if (PoliceRun.scanFocus) "ESCI DALLO SCHERMO" else if (Telelaser.open) "CHIUDI TELELASER" else "TELELASER", Color.rgb(90, 200, 255), Telelaser.open, size = 11f)
         if (r == null) {
             button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 11f); button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 11f)
             PoliceRun.line?.let { l -> val age = now - l.at; if (l.open && age < 26000L || age < 7000L + l.text.length * 40L) { radio(rf(b.radio(top)), l, age); return } }
@@ -159,6 +160,9 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (PoliceRun.run?.let { it.phase == Pursuit.Phase.CHECK && it.check != null } == true) return patrol.down(x, y)
         PoliceRun.offer?.let { val r = rf(b.offer(top)); if (yes(r).contains(x, y)) { PoliceRun.answer = 1; return true }; if (no(r).contains(x, y)) { PoliceRun.answer = 2; return true }; return r.contains(x, y) }
         val r = PoliceRun.run
+        if ((r == null || r.phase <= Pursuit.Phase.STOPPED) && rf(b.scan).contains(x, y)) { if (PoliceRun.scanFocus) PoliceRun.scanFocus = false else PoliceRun.tapScan = true; return true }
+        // the scanner's own screen, in the picture: the renderer finds what was touched on it
+        if (Controls.cameraMode == 2 && (PoliceRun.scanFocus || PoliceRun.onScanner(x / b.lay.w, y / b.lay.h))) return false
         if (r == null) {
             if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapRadio = true; return true }
             if (PoliceRun.line?.open == true) { val q = rf(b.radio(top)); if (go(q).contains(x, y)) { PoliceRun.answer = 1; return true }; if (pass(q).contains(x, y)) { PoliceRun.answer = 2; return true } }

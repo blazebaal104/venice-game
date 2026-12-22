@@ -62,6 +62,7 @@ class PatrolHud(private val ink: Ink) {
             ink.stroke.color = col; ink.stroke.strokeWidth = 2 * s
             for (a in intArrayOf(-1, 1)) for (b in intArrayOf(-1, 1)) { c.drawLine(x + a * w, y + b * h, x + a * (w - q), y + b * h, ink.stroke); c.drawLine(x + a * w, y + b * h, x + a * w, y + b * (h - q), ink.stroke) }
         }
+        if (Telelaser.ready && Controls.cameraMode == 2) return
         val o = rf(box!!.radio(top)); val r = RectF(o.left, o.top, o.right, o.top + 62 * s); below = r.bottom - 2 * s
         ink.panel(r, 14 * s, if (t.over > 0f) red else blue)
         val seen = t.seen; ink.label(if (seen) "${t.kmh.roundToInt()}" else "--", r.left + 14 * s, r.top + 37 * s, 27f, if (t.over > 0f) red else Theme.TEXT, face = Theme.black)
