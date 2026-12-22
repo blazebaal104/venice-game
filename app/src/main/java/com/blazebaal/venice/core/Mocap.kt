@@ -60,6 +60,6 @@ object Mocap {
             for (i in 0 until n) { for (k in 0 until 9) pl[i * 9 + k] = b.float; for (k in 0 until BONES * 4) tu[i * BONES * 4 + k] = b.short / 32767f }
             out[name] = Clip(name, fps, n, loop, dir, pl, tu)
         }
-        clips = out
+        clips = clips + out      // each job brings its own file
     }
 }
