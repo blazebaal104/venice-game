@@ -375,15 +375,15 @@ class PoliceScene(private val ctx: Context) {
             if (have) o.update(me, act, dt)
             feet = o.ready && (up || walk.over || p.over && p.auto != null)
             // the eyes: yours, wherever your feet are
-            if (feet && !o.eye[0].isNaN() && (com.blazebaal.venice.ui.Controls.cameraMode == 2 || p.phase == Pursuit.Phase.CHECK)) { talk = min(1f, talk + dt / 0.9f); val w = if (walk.walking || !crossing) floatArrayOf(cos(act.yaw), sin(act.yaw)) else null; val dx = if (w != null) w[0] else faceP[0] - act.x; val dy = if (w != null) w[1] else faceP[1] - act.y; val n = max(0.2f, hypot(dx, dy)); val dz = if (w != null) -0.12f else (faceP[2] - (act.z + 1.62f)) / n
-                val q = 1f - exp(-dt * 4.5f); val l = floatArrayOf(dx / n, dy / n, dz); for (i in 0..2) { val g = me[i] * l[0] + me[4 + i] * l[1] + me[8 + i] * l[2]; talkDir[i] += (g - talkDir[i]) * (if (talk < 0.05f) 1f else q); talkEye[i] = if (talkEye[i].isNaN() || talk < 0.05f) o.eye[i] else talkEye[i] + (o.eye[i] - talkEye[i]) * (1f - exp(-dt * 12f)) } }
+            if (feet && !o.eye[0].isNaN() && (com.blazebaal.venice.ui.Controls.cameraMode == 2 || p.phase == Pursuit.Phase.CHECK)) { talk = min(1f, talk + dt / 0.9f); val l = lookV; if (crossing) walk.gaze(faceP[0], faceP[1], faceP[2], act.z + 1.62f, l) else { l[0] = cos(act.yaw); l[1] = sin(act.yaw); l[2] = -0.12f }
+                val q = 1f - exp(-dt * 5f); for (i in 0..2) { val g = me[i] * l[0] + me[4 + i] * l[1] + me[8 + i] * l[2]; talkDir[i] += (g - talkDir[i]) * (if (talk < 0.05f) 1f else q); talkEye[i] = if (talkEye[i].isNaN() || talk < 0.05f) o.eye[i] else talkEye[i] + (o.eye[i] - talkEye[i]) * (1f - exp(-dt * 12f)) } }
             else talk = max(0f, talk - dt / 0.6f)
         } else { talk = 0f; talkEye[0] = Float.NaN; decksFor = null; feet = false; if (!up) officer?.let { it.release(); officer = null } }
     }
     // ---------------------------------------------------------------- over to the other boat (core/Boarding)
     /** your eyes while you are on your feet (world), where they look, how much the picture is theirs 0..1 */
     val talkEye = floatArrayOf(Float.NaN, 0f, 0f); val talkDir = FloatArray(3); var talk = 0f; private set
-    private val walk = Boarding(); private val faceP = FloatArray(3); private var decksFor: Pursuit? = null; @Volatile private var decks: Decks? = null; private var gone = false
+    private val lookV = FloatArray(3); private val walk = Boarding(); private val faceP = FloatArray(3); private var decksFor: Pursuit? = null; @Volatile private var decks: Decks? = null; private var gone = false
     /** a point of the other boat in your own boat's frame */
     private fun toMine(x: Float, y: Float, z: Float): FloatArray { val v = FloatArray(3); for (i in 0..2) v[i] = his[i] * x + his[4 + i] * y + his[8 + i] * z + his[12 + i] - me[12 + i]; return FloatArray(3) { me[it * 4] * v[0] + me[it * 4 + 1] * v[1] + me[it * 4 + 2] * v[2] } }
     private fun toHis(x: Float, y: Float): FloatArray { val v = FloatArray(3); for (i in 0..2) v[i] = me[i] * x + me[4 + i] * y + me[8 + i] * SOLE + me[12 + i] - his[12 + i]; return FloatArray(2) { his[it * 4] * v[0] + his[it * 4 + 1] * v[1] + his[it * 4 + 2] * v[2] } }

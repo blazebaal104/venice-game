@@ -39,7 +39,8 @@ class Decks(mesh: FloatArray, stride: Int) {
         for (i in 0 until nx) { val x = x0 + (i + 0.5f) * C; if (x < min(from, to) || x > max(from, to)) continue; val js = if (side > 0f) (ny - 1 downTo 0) else (0 until ny); val inw = if (side > 0f) -1 else 1
             for (j in js) { val a = j * nx + i; if (floor[a].isNaN()) continue; if (free[a]) { var l = -1; for (m in 3..5) { val v = j + inw * m; if (v !in 0 until ny) break; val b = v * nx + i; if (ok(b) && floor[b] < floor[a] + 0.10f && edge(b) < 0.7f && (l < 0 || floor[b] < floor[l] - 0.04f)) l = b }; if (l >= 0) { rail[l] = a; prev[l] = -1; cost[l] = edge(l) + abs(mid(l)[0] - tx) * 0.15f; open.add(cost[l] to l) }; break }; if (abs((if (side > 0f) ny - 1 - j else j) * C) > 0.4f) break } }
         var best = -1; var bd = 9e9f
-        while (open.isNotEmpty()) { val (c, a) = open.poll()!!; if (c > cost[a] + 1e-4f) continue; val p = mid(a); val d = kotlin.math.hypot(p[0] - tx, p[1] - ty); val s = abs(d - near) + (if (d < near - 0.12f) 3f else 0f) + max(0f, p[2] - 0.75f) * 2f + 0.9f * edge(a) + 0.02f * c; if (s < bd) { bd = s; best = a }
+        while (open.isNotEmpty()) { val (c, a) = open.poll()!!; if (c > cost[a] + 1e-4f) continue; val p = mid(a); val d = kotlin.math.hypot(p[0] - tx, p[1] - ty); val s = abs(d - near) + (if (d < near - 0.12f) 3f else 0f) + max(0f, p[2] - 0.75f) * 2f + 0.9f * edge(a) + 0.02f * c + (if (near > 0.5f) 0.55f * (1f - (p[0] - tx) / max(0.2f, d)) else 0f);        // (beside them or before them, not at their back)
+            if (s < bd) { bd = s; best = a }
             val i = a % nx; val j = a / nx; for ((u, v) in DIRS) { if (i + u !in 0 until nx || j + v !in 0 until ny) continue; val b = (j + v) * nx + i + u; if (prev[b] == -1 || !ok(b) || abs(floor[b] - floor[a]) >= 0.17f) continue; val k = c + C * hypot(u.toFloat(), v.toFloat(), 0f) + abs(floor[b] - floor[a]) * 7f + 0.35f * edge(b); if (k < cost[b] - 1e-4f) { cost[b] = k; prev[b] = a; open.add(k to b) } } }
         if (best < 0 || edge(best) > 0.67f) return null          // (nowhere flat enough for two people: you talk from your own rail)
         val l = ArrayList<FloatArray>(); var a = best; while (a >= 0) { l.add(mid(a)); a = prev[a] }; l.reverse(); val up = mid(rail.getValue(at(l[0][0], l[0][1])))
@@ -147,6 +148,13 @@ class Boarding {
         val papers = !walking && busy == PatrolCheck.Act.DOCUMENTS; val blow = !walking && busy == PatrolCheck.Act.BREATH
         if (papers || blow) { val c = cos(yaw); val s = sin(yaw); val r = if (blow) 0.46f else 0.34f; hand.p[0] = x + c * r + s * 0.12f; hand.p[1] = y + s * r - c * 0.12f; hand.p[2] = z + (if (blow) 1.34f else 1.08f); hand.back[0] = s; hand.back[1] = -c; hand.back[2] = 0f; hand.axis[0] = 0f; hand.axis[1] = 0f; hand.axis[2] = 1f; a.right = hand }
         return papers
+    }
+    /** where your eyes go, a direction (your boat's frame) into [o]: the way ahead, the rail and your own foot while you step over it, then their face at ([fx], [fy], [fz]); [eyeZ]: how high yours are */
+    fun gaze(fx: Float, fy: Float, fz: Float, eyeZ: Float, o: FloatArray) {
+        val c = cos(yaw); val s = sin(yaw); var dx = c; var dy = s; var dz = -0.16f; val h = legs.getOrNull(i) as? Hop
+        if (hopping && h != null) { val k = s(0f, 0.35f) * (1f - s(2.55f, 3.2f)); val at = mix(h.b[0], h.d[0], s(0.8f, 2.3f)) + (if (h.d[0] > h.a[0]) 0.28f else -0.28f); val az = mix(h.b[1], h.d[1], s(0.8f, 2.3f)); val g = max(0.45f, abs(at - y)); dz = mix(dz, ((az - eyeZ) / g).coerceIn(-1.25f, 0f), k) }
+        else if (!walking || place != Place.OWN && legs.size - i <= 1) { val ax = fx - x; val ay = fy - y; val n = max(0.25f, hypot(ax, ay)); dx = ax / n; dy = ay / n; dz = ((fz - eyeZ) / n).coerceIn(-0.8f, 0.5f) }
+        val n = sqrt(dx * dx + dy * dy + dz * dz); o[0] = dx / n; o[1] = dy / n; o[2] = dz / n
     }
     /** the ground under a foot at (x, y) while you walk: your own deck, or theirs ([his], NaN: none there). What stands up from it - the rail, a thwart - isn't stepped on in passing */
     fun ground(x: Float, y: Float, his: (Float, Float) -> Float): Float {

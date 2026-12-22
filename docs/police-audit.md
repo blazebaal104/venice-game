@@ -37,3 +37,7 @@ DONE WELL = tested by the logic suite or seen drawn; nobody has judged it on a p
 # Simplified, on purpose
 - Which stretch has which limit is on signs, not published as data: the game goes by the width of the water, within the values of art. 39.
 - Fines and decisions are the game's, not the law's amounts.
+
+## Stepping onto the other boat (22 December 2026)
+Source: made here, key poses and foot IK (core/Boarding, core/BodyPose `Act.hold`); no Mixamo or ActorCore clip was at hand. Seen from the front, the side, three quarters and the officer's eyes with `tools/actor/BoardDump.kt`, on nine hulls: planted feet 0.00 m/s, on the deck to 2 mm. Key poses: lean back 0.0 s, front foot leaves 0.30 and stands on the near rail 0.86, rear foot leaves 1.10 and stands on the far rail 1.86, front foot on the deck 2.68, the other beside it 3.22.
+Weak: no hand goes to the rail or the cabin for balance; on 9 of 70 hulls there is no flat place for two and the officer stays on the launch; not filmed reference, timings from known mechanics of a step over.
