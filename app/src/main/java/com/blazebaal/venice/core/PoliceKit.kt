@@ -26,7 +26,7 @@ object PoliceKit {
      *  height the hair is cut at under the cap, its slope, the y it is measured from), (the shoulder's x and z, the neck's y, the hem's z), (the shoulder's y) */
     class Kit(val head: Int, val chest: Int, val cap: FloatArray, val radio: FloatArray, val shader: FloatArray)
 
-    /** takes the character's measures: [add] every part of it, then [build] */
+    /** takes the character's measures: [add] every part of it, [cover] what is on its chest, then [build] */
     class Fit(private val rig: BodyRig) {
         private val hz = rig.rest[rig.head * 3 + 2]; private val hy = rig.rest[rig.head * 3 + 1]
         private var pts = FloatArray(3 * 4096); private var np = 0
@@ -35,17 +35,29 @@ object PoliceKit {
         /** how far forward the chest comes, in cells of 1 cm (x from 0, z down from the shoulder) */
         private val front = FloatArray(NX * NZ) { 9f }
 
-        /** [kind]: render/ChrData's (1, 12 the head's skin, 4 eyes, 7 / 10 / 11 what covers the chest); 32 bytes a vertex */
+        /** [kind]: render/ChrData's (1, 12 the head's skin, 4 eyes); 32 bytes a vertex */
         fun add(kind: Int, verts: ByteBuffer, n: Int) {
             for (i in 0 until n) {
                 val o = i * 32; val x = verts.getFloat(o); val y = verts.getFloat(o + 4); val z = verts.getFloat(o + 8)
                 when (kind) {
                     1, 12 -> if (z > hz) { if (np * 3 + 3 > pts.size) pts = pts.copyOf(pts.size * 2); pts[np * 3] = x; pts[np * 3 + 1] = y; pts[np * 3 + 2] = z; np++ }
                     4 -> { eyes += z; ne++ }
-                    7, 10, 11 -> if (y < sy && x > -0.03f && x < sx && z < sz + 0.05f && z > sz - 0.32f) {
-                        val a = (x * 100f).roundToInt(); val b = ((sz - z) * 100f).roundToInt()
-                        for (p in max(0, a - 2)..min(NX - 1, a + 2)) for (q in max(0, b - 2)..min(NZ - 1, b + 2)) front[q * NX + p] = min(front[q * NX + p], y)
-                    }
+                }
+            }
+        }
+        /** the triangles of what covers the chest (kinds 7, 10, 11): [idx] gives [n] corners. Sampled closely: a Rocketbox chest is a few big ones */
+        fun cover(verts: ByteBuffer, n: Int, idx: (Int) -> Int) {
+            val p = FloatArray(9)
+            for (t in 0 until n / 3) {
+                var ok = false
+                for (c in 0..2) { val o = idx(t * 3 + c) * 32; for (q in 0..2) p[c * 3 + q] = verts.getFloat(o + q * 4); if (p[c * 3 + 1] < sy && p[c * 3 + 2] > sz - 0.36f && abs(p[c * 3]) < sx + 0.02f) ok = true }
+                if (!ok) continue
+                var l = 0f; for (c in 0..2) { val d = (c + 1) % 3; l = max(l, max(abs(p[c * 3] - p[d * 3]), abs(p[c * 3 + 2] - p[d * 3 + 2]))) }
+                val k = min(40, ceil(l / 0.007f).toInt() + 1)
+                for (i in 0..k) for (j in 0..k - i) {
+                    val u = i / k.toFloat(); val v = j / k.toFloat(); val w = 1f - u - v; val x = u * p[0] + v * p[3] + w * p[6]; val y = u * p[1] + v * p[4] + w * p[7]; val z = u * p[2] + v * p[5] + w * p[8]
+                    val a = (x * 100f).roundToInt(); val b = ((sz - z) * 100f).roundToInt()
+                    if (y < sy && a in 0 until NX && b in 0 until NZ && x < sx + 0.01f) front[b * NX + a] = min(front[b * NX + a], y)
                 }
             }
         }

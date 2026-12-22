@@ -309,7 +309,10 @@ class PoliceScene(private val ctx: Context) {
                 worker.execute {
                     try {
                         val rig = BodyRig(Array(c.joints.size) { c.joints[it].name }, IntArray(c.joints.size) { c.joints[it].parent }, FloatArray(c.joints.size * 3) { c.joints[it / 3].rest[12 + it % 3] })
-                        val f = PoliceKit.Fit(rig); for (p in c.parts) f.add(p.kind, p.verts, p.nVerts)
+                        val f = PoliceKit.Fit(rig); for (p in c.parts) {
+                            f.add(p.kind, p.verts, p.nVerts)
+                            if (p.kind == ChrData.TOP || p.kind == ChrData.OUTFIT || p.kind == ChrData.RB_BODY) { val ix = p.idx.duplicate().order(java.nio.ByteOrder.nativeOrder()); f.cover(p.verts, p.nIdx) { if (p.idx32) ix.getInt(it * 4) else ix.getShort(it * 2).toInt() and 0xffff } }
+                        }
                         val k = f.build(build)
                         if (k != null) { MeshIndex.prepare(k.cap); MeshIndex.prepare(k.radio); made.add { if (g == gen && of === c) { cap = Mesh(k.cap); radio = Mesh(k.radio); kit = k } } }
                     } catch (e: Throwable) { android.util.Log.e("Venice", "police cap", e) }
