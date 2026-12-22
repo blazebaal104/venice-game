@@ -11,11 +11,14 @@ class Grip(/** the middle of the palm's hold */ val p: FloatArray, /** along the
 }
 
 class Act {
-    enum class Body { STAND, SIT, KNEEL, LIE }
-    /** the feet's middle (SIT: the seat) */
+    enum class Body { STAND, SIT, /** on the right knee, the left foot in front */ KNEEL, /** on the back, the feet towards yaw */ LIE }
+    /** the feet's middle on the floor (SIT: the middle of the seat's top; KNEEL: under the hips; LIE: under the hips, on the bed) */
     var x = 0f; var y = 0f; var z = 0f; var yaw = 0f
     var body = Body.STAND
-    /** walking follows from how far x, y move: the feet step on the spot they are put, they don't slide */
+    /** SIT: how high the seat is over the floor the feet are on (m) */
+    var seat = 0.45f
+    /** walking follows from how far x, y move: the feet step on the spot they are put, they don't slide. Up to about 1.4 m/s;
+     *  a jump of up to 4 m is walked, a longer one is a cut */
     var bend = 0f            // 0 upright .. 1 hands at the floor, from hips and knees
     var twist = 0f           // the shoulders against the hips
     var lean = 0f            // forward (+) or back (-) from the ankles
