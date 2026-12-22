@@ -1,0 +1,1 @@
+python3 tools/blender/jobs/cargo_boat.py blend-out render v_side v_bow v_stern v_helm v_crane
