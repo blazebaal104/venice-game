@@ -1062,6 +1062,22 @@ private fun Suite.define() {
         T.restart()
         "${T.STEPS.size} steps, ${T.HINTS.size} hints"
     }
+    test("achievements: unlock once from the numbers, progress grows to 1, ids unique") {
+        val A = Achievements
+        A.load(null)
+        check(A.GOALS.map { it.id }.toSet().size == A.GOALS.size) { "duplicate ids" }
+        val s = Achievements.Snapshot()
+        check(A.check(s).isEmpty()) { "unlocked with nothing done" }
+        s.taxiRides = 1; s.fish = 1
+        val got = A.check(s).map { it.id }
+        check("taxi1" in got && "fish1" in got && got.size == 2) { "got $got" }
+        check(A.check(s).isEmpty()) { "unlocked twice" }
+        for (g in A.GOALS) { val pg = g.progress(s); check(pg in 0f..1f) { "${g.id} progress $pg" } }
+        s.taxiRides = 60; check(A.GOALS.first { it.id == "taxi50" }.progress(s) == 1f) { "full progress" }
+        val saved = A.save(); A.load(saved); check(A.unlocked.contains("taxi1")) { "save" }
+        A.load(null)
+        "${A.GOALS.size} goals"
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }
