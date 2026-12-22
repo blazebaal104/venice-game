@@ -1625,9 +1625,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // workshop's spotlight bar, or the searchlight switch on the dash), the glow round the boat (nav lights and the
     // deck strip; the taxi's own lights), the underwater LEDs. Brighter in the dark, nothing by day
     private val headP = FloatArray(4); private val headD = FloatArray(4); private val blGlowP = FloatArray(4); private val blGlowC = FloatArray(3)
-    private val subP = FloatArray(4); private val subC = FloatArray(4)
+    private val subP = FloatArray(4); private val subC = FloatArray(4); private val head2P = FloatArray(4); private val head2D = FloatArray(4); private var beamCut = 0f
     private fun boatLights() {
-        headP[3] = 0f; blGlowP[3] = 0f; subP[3] = 0f
+        head2P[3] = 0f; beamCut = 0f; headP[3] = 0f; blGlowP[3] = 0f; subP[3] = 0f
         val dark = DayCycle.night * 0.9f + 0.1f * DayCycle.dusk
         if (dark <= 0.02f || exploded) return
         val bm = BoatGarage.activeModel(); val mods = BoatGarage.modsOf(bm.id)
@@ -1653,6 +1653,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
             ownLook.ledSub?.let { c -> subP[0] = boat.x; subP[1] = boat.y; subP[2] = boat.heading; subP[3] = 1.15f * k; subC[0] = c[0]; subC[1] = c[1]; subC[2] = c[2]; subC[3] = len / 2f }
         }
+        // the police launch: its own searchlight on the roof, wherever it is turned (render/PoliceScene)
+        if (police.on && police.lit) { police.lightAt(headP, headD); headP[3] = 15f * k; beamCut = 0.88f }
         if (gr + gg + gb > 0f) {
             blGlowP[0] = boat.x; blGlowP[1] = boat.y; blGlowP[2] = boat.z + 0.9f; blGlowP[3] = k
             blGlowC[0] = gr; blGlowC[1] = gg; blGlowC[2] = gb
@@ -1660,6 +1662,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private fun setBoatLights(p: Program, k: Float) {
         p.vec4("uHeadP", headP[0], headP[1], headP[2], headP[3]); p.vec4("uHeadD", headD[0], headD[1], headD[2], headD[3])
+        p.vec4("uHead2P", head2P[0], head2P[1], head2P[2], head2P[3]); p.vec4("uHead2D", head2D[0], head2D[1], head2D[2], head2D[3]); p.f("uBeamCut", beamCut)
         p.vec4("uBoatG", blGlowP[0], blGlowP[1], blGlowP[2], blGlowP[3]); p.vec3("uBoatGC", blGlowC[0], blGlowC[1], blGlowC[2])
         p.vec4("uSub", subP[0], subP[1], subP[2], subP[3]); p.vec4("uSubC", subC[0], subC[1], subC[2], subC[3])
     }
@@ -2269,7 +2272,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Dashes.Sw.NAV -> Controls.lightsOn = !Controls.lightsOn
             Dashes.Sw.ANCHOR -> dash.anchorOn = !dash.anchorOn
             Dashes.Sw.BILGE -> dash.bilgeOn = !dash.bilgeOn
-            Dashes.Sw.SPOT -> dash.spotOn = !dash.spotOn
+            Dashes.Sw.SPOT -> if (police.on) Controls.lightsOn = !Controls.lightsOn else dash.spotOn = !dash.spotOn
             Dashes.Sw.HORN -> Audio.event(Audio.EV_HORN, 1f, boat.x, boat.y, 0f)
             Dashes.Sw.BEACON -> if (police.on) com.blazebaal.venice.jobs.PoliceRun.tapSiren = true else amb.run?.let { it.beacons = !it.beacons }
             Dashes.Sw.SIREN -> if (police.on) com.blazebaal.venice.jobs.PoliceRun.tapSiren = true else amb.run?.let { it.siren = !it.siren }
@@ -3971,7 +3974,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(5)
         if (Bench.on("fx")) { drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
         drawNavLights(vp)
-        if (police.on) policeSafe("beam") { police.beam(vp, camX, camY, camZ, DayCycle.night) }
+        if (police.on) policeSafe("beam") { police.beam(vp, camX, camY, camZ, DayCycle.night, (fogDens / 0.012f).coerceIn(0f, 1f)) }
         drawTaxiBeacon(vp); drawJobBeacon(vp)
         if (Dealer.phase == Dealer.Phase.OUTSIDE && !bigBoat && hypot(boat.x - Dealer.zoneX, boat.y - Dealer.zoneY) < 900f)
             beacon.draw(vp, camX, camY, camZ, Dealer.markerX, Dealer.markerY, time, dealerTeal, 0.75f)

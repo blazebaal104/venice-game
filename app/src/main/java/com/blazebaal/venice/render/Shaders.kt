@@ -107,14 +107,34 @@ vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
 // of light from the bow and a small coloured glow round the boat - on walls, posts, boats and the water. Off by day
 // (power 0), two dot products a pixel when on
 uniform highp vec4 uHeadP; uniform mediump vec4 uHeadD;    // the beam: where (world), power ; which way, cos of its half cone
+uniform highp vec4 uHead2P; uniform mediump vec4 uHead2D;  // a second one, from the sky: the police helicopter's searchlight
+uniform mediump float uBeamCut;                            // how far a police searchlight cuts through the fog (0 for any other boat)
+float beamOn(highp vec4 P, mediump vec4 D, highp vec3 wpos, out highp vec3 L) {
+    L = P.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+    float cs = dot(-L, D.xyz);
+    float w = (1.0 - D.w) * 0.55;
+    float cone = smoothstep(D.w, D.w + w, cs) * (0.45 + 0.55 * smoothstep(D.w + w, 1.0, cs));
+    highp float a = P.w * 40.0 / (d2 + 6.0);
+    return cone * float(min(a, 7.0));
+}
+// what a searchlight reaches is seen through the fog too
+float beamClear(highp vec3 wpos) {
+    if (uBeamCut <= 0.0) return 1.0;
+    highp vec3 L; float b = 0.0;
+    if (uHeadP.w > 0.0) b = beamOn(uHeadP, uHeadD, wpos, L);
+    if (uHead2P.w > 0.0) b += beamOn(uHead2P, uHead2D, wpos, L);
+    return 1.0 - uBeamCut * clamp(b * 1.6, 0.0, 1.0);
+}
 uniform highp vec4 uBoatG; uniform mediump vec3 uBoatGC;   // the glow: where, power ; its colour
 vec3 boatRad(highp vec3 wpos, vec3 n) {
     vec3 c = vec3(0.0);
     if (uHeadP.w > 0.0) {
-        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
-        float cs = dot(-L, uHeadD.xyz);
-        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
-        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * max(dot(n, L), 0.0) * 40.0 / (d2 + 6.0));
+        highp vec3 L; float b = beamOn(uHeadP, uHeadD, wpos, L);
+        c += vec3(1.0, 0.95, 0.86) * (b * max(dot(n, L), 0.0));
+    }
+    if (uHead2P.w > 0.0) {
+        highp vec3 L; float b = beamOn(uHead2P, uHead2D, wpos, L);
+        c += vec3(0.90, 0.96, 1.0) * (b * (0.25 + 0.75 * max(dot(n, L), 0.0)));
     }
     if (uBoatG.w > 0.0) {
         highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
@@ -142,7 +162,7 @@ vec3 fog(vec3 c, vec3 wpos) {
     // a broken value anywhere upstream (NaN / inf in the lighting, e.g. a mediump underflow on Mali) must not
     // reach the frame: per channel it shows as a coloured speck. The fog colour takes its place
     if (bad3(c, 4000.0) || !(f >= 0.0 && f <= 10.0)) return uFogCol * 1.15;
-    return mix(c, uFogCol * 1.15, f);
+    return mix(c, uFogCol * 1.15, f * beamClear(wpos));
 }
 """
 
@@ -180,14 +200,34 @@ vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
 // of light from the bow and a small coloured glow round the boat - on walls, posts, boats and the water. Off by day
 // (power 0), two dot products a pixel when on
 uniform highp vec4 uHeadP; uniform mediump vec4 uHeadD;    // the beam: where (world), power ; which way, cos of its half cone
+uniform highp vec4 uHead2P; uniform mediump vec4 uHead2D;  // a second one, from the sky: the police helicopter's searchlight
+uniform mediump float uBeamCut;                            // how far a police searchlight cuts through the fog (0 for any other boat)
+float beamOn(highp vec4 P, mediump vec4 D, highp vec3 wpos, out highp vec3 L) {
+    L = P.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+    float cs = dot(-L, D.xyz);
+    float w = (1.0 - D.w) * 0.55;
+    float cone = smoothstep(D.w, D.w + w, cs) * (0.45 + 0.55 * smoothstep(D.w + w, 1.0, cs));
+    highp float a = P.w * 40.0 / (d2 + 6.0);
+    return cone * float(min(a, 7.0));
+}
+// what a searchlight reaches is seen through the fog too
+float beamClear(highp vec3 wpos) {
+    if (uBeamCut <= 0.0) return 1.0;
+    highp vec3 L; float b = 0.0;
+    if (uHeadP.w > 0.0) b = beamOn(uHeadP, uHeadD, wpos, L);
+    if (uHead2P.w > 0.0) b += beamOn(uHead2P, uHead2D, wpos, L);
+    return 1.0 - uBeamCut * clamp(b * 1.6, 0.0, 1.0);
+}
 uniform highp vec4 uBoatG; uniform mediump vec3 uBoatGC;   // the glow: where, power ; its colour
 vec3 boatRad(highp vec3 wpos, vec3 n) {
     vec3 c = vec3(0.0);
     if (uHeadP.w > 0.0) {
-        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
-        float cs = dot(-L, uHeadD.xyz);
-        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
-        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * max(dot(n, L), 0.0) * 40.0 / (d2 + 6.0));
+        highp vec3 L; float b = beamOn(uHeadP, uHeadD, wpos, L);
+        c += vec3(1.0, 0.95, 0.86) * (b * max(dot(n, L), 0.0));
+    }
+    if (uHead2P.w > 0.0) {
+        highp vec3 L; float b = beamOn(uHead2P, uHead2D, wpos, L);
+        c += vec3(0.90, 0.96, 1.0) * (b * (0.25 + 0.75 * max(dot(n, L), 0.0)));
     }
     if (uBoatG.w > 0.0) {
         highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
@@ -202,7 +242,7 @@ float fogLowF(highp vec3 wpos) {
     return clamp(f, 0.0, 1.0);
 }
 vec3 fogLow(vec3 c, highp vec3 wpos) {
-    return mix(c * (1.0 - 0.2 * uWet), uFogCol * 1.15, fogLowF(wpos));
+    return mix(c * (1.0 - 0.2 * uWet), uFogCol * 1.15, fogLowF(wpos) * beamClear(wpos));
 }
 """
     val FACADE_LOW_FS = """#version 300 es
@@ -1442,12 +1482,16 @@ uniform highp vec4 uSub; uniform mediump vec4 uSubC;      // boat x, y, heading,
 vec3 boatOnWater(highp vec3 wpos, vec3 n, vec3 v) {
     vec3 c = vec3(0.0);
     if (uHeadP.w > 0.0) {
-        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
-        float cs = dot(-L, uHeadD.xyz);
-        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
+        highp vec3 L; float b = beamOn(uHeadP, uHeadD, wpos, L);
         vec3 hh = normalize(L + v);
         float sp = pow(max(dot(n, hh), 0.0), 90.0) * 6.0 + pow(max(dot(n, hh), 0.0), 14.0) * 0.12;
-        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * 40.0 / (d2 + 6.0)) * (0.05 * max(dot(n, L), 0.0) + sp);
+        c += vec3(1.0, 0.95, 0.86) * (b * (0.05 * max(dot(n, L), 0.0) + sp + uBeamCut * 0.10));
+    }
+    if (uHead2P.w > 0.0) {
+        highp vec3 L; float b = beamOn(uHead2P, uHead2D, wpos, L);
+        vec3 hh = normalize(L + v);
+        float sp = pow(max(dot(n, hh), 0.0), 60.0) * 3.0 + pow(max(dot(n, hh), 0.0), 10.0) * 0.12;
+        c += vec3(0.86, 0.96, 1.0) * (b * (0.13 + sp));
     }
     if (uBoatG.w > 0.0) {
         highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
@@ -2310,12 +2354,16 @@ uniform highp vec4 uSub; uniform mediump vec4 uSubC;      // boat x, y, heading,
 vec3 boatOnWater(highp vec3 wpos, vec3 n, vec3 v) {
     vec3 c = vec3(0.0);
     if (uHeadP.w > 0.0) {
-        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
-        float cs = dot(-L, uHeadD.xyz);
-        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
+        highp vec3 L; float b = beamOn(uHeadP, uHeadD, wpos, L);
         vec3 hh = normalize(L + v);
         float sp = pow(max(dot(n, hh), 0.0), 90.0) * 6.0 + pow(max(dot(n, hh), 0.0), 14.0) * 0.12;
-        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * 40.0 / (d2 + 6.0)) * (0.05 * max(dot(n, L), 0.0) + sp);
+        c += vec3(1.0, 0.95, 0.86) * (b * (0.05 * max(dot(n, L), 0.0) + sp + uBeamCut * 0.10));
+    }
+    if (uHead2P.w > 0.0) {
+        highp vec3 L; float b = beamOn(uHead2P, uHead2D, wpos, L);
+        vec3 hh = normalize(L + v);
+        float sp = pow(max(dot(n, hh), 0.0), 60.0) * 3.0 + pow(max(dot(n, hh), 0.0), 10.0) * 0.12;
+        c += vec3(0.86, 0.96, 1.0) * (b * (0.13 + sp));
     }
     if (uBoatG.w > 0.0) {
         highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
