@@ -29,7 +29,7 @@ flat('iron', -1.25, (.022, .026, .026)); flat('shutter', -1.18, (.010, .040, .02
 flat('planks', 27, (.95, .92, .88)); flat('pile', 28, (1.0, .95, .90)); flat('pilewet', 28, (.40, .44, .36)); flat('conc', 5, (.42, .42, .40)); flat('stone', 16, (.86, .85, .82)); flat('polew', -1.3, (.74, .75, .74)); flat('poleb', -1.3, (.012, .085, .36))
 
 def brick(nt, co):
-    c = mix(nt, (.80, .575, .475), (.88, .66, .555), noise(nt, co, .35, 5)); c = mix(nt, c, (.68, .44, .35), step(nt, noise(nt, co, 3.0, 4, (.5, .5, 2.2)), .55, .75, 0, .45)); return shaded(nt, worn(nt, co, c, (.50, .37, .31), .30), 1.6, .55)
+    c = mix(nt, (.80, .575, .475), (.88, .66, .555), noise(nt, co, .35, 5)); c = mix(nt, c, (.68, .44, .35), step(nt, noise(nt, co, 3.0, 4, (.5, .5, 2.2)), .55, .75, 0, .45)); c = mix(nt, c, (.56, .34, .26), step(nt, noise(nt, co, 1.0, 2, (.35, .35, 7.5)), .46, .60, 0, .34)); return shaded(nt, worn(nt, co, c, (.50, .37, .31), .30), 1.6, .55)
 baked('brick', 14, brick)
 baked('concrete', 5, lambda nt, co: shaded(nt, worn(nt, co, mix(nt, (.66, .65, .62), (.74, .73, .70), noise(nt, co, 1.2, 6)), (.34, .33, .30), .45, None), 1.0, .5))
 baked('stepst', 5, lambda nt, co: shaded(nt, mix(nt, (.60, .58, .55), (.71, .69, .66), noise(nt, co, 2.0, 6)), .5, .6))
@@ -52,6 +52,7 @@ baked('istria', 16, lambda nt, co: shaded(nt, worn(nt, co, mix(nt, (.86, .845, .
 def rust(nt, co):
     c = mix(nt, (.80, .775, .72), (.56, .53, .48), step(nt, noise(nt, co, 9, 5), .42, .62)); return shaded(nt, worn(nt, co, c, (.36, .34, .30), .5, (1.1, 2.0)), .4, .7)
 baked('rustic', 16, rust)
+baked('rustfar', 16, lambda nt, co: worn(nt, co, mix(nt, (.60, .575, .53), (.44, .415, .38), step(nt, noise(nt, co, 5, 5), .42, .62)), (.30, .28, .25), .5, (1.1, 2.0)))
 baked('tiles', 18, lambda nt, co: shaded(nt, mix(nt, mix(nt, (.62, .37, .26), (.74, .49, .36), noise(nt, co, 1.5, 5)), (.36, .30, .24), step(nt, noise(nt, co, .45, 6), .5, .72, 0, .7)), 1.5, .5))
 baked('pave', 25, lambda nt, co: shaded(nt, mix(nt, (.50, .49, .47), (.60, .59, .57), noise(nt, co, 1.0, 5)), 1.0, .5))
 
@@ -240,7 +241,7 @@ def sl():
     BW, BR, BT = 1.02, 1.02, 3.95; win(C, 2 * BW, .15, BT, 'portal')
     base = G + 1.85
     wall(g, P, 0, W, base, E, [h for h in holes if h[3] > base] + [(C - 1.02, C + 1.02, G + BT + .33, G + BT + .33 + 1.02 + .02), (C - .9, C + .9, G + 7.45, G + 12.2)], 'plaster', .30, 'istria', w=4.0, cell=3)
-    wall(g, P, 0, W, G - .02, base, [h for h in holes if h[2] < base], 'rustic', 0, w=2.6, cell=3)
+    wall(g, P, 0, W, G - .02, base, [h for h in holes if h[2] < base], 'rustfar', .30, 'istria', w=2.0, cell=3)
     # the rusticated base: blocks with their joints, and its cap
     x = 0.0; blocks = []
     for r in range(3):
@@ -283,7 +284,7 @@ def sl():
     zs = G + BT + .33; J = .58
     for s in (-1, 1):
         a0, a1 = sorted((C + s * BW, C + s * (BW + J))); slab(g, P, a0, a1, G, G + 1.15, -.35, .17, 'istria', w=3); slab(g, P, a0 + (.05 if s > 0 else .0), a1 - (.0 if s > 0 else .05), G + 1.15, G + BT, -.35, .11, 'istria', w=3)
-        x = C + s * (BW + .09); tube(g, [P(x + .018 * math.cos(k * 1.1), G + 1.2 + k * .085, .12 + .018 * math.sin(k * 1.1)) for k in range(33)], .042, 'istria', 5, 1)
+        x = C + s * (BW + .09); tube(g, [P(x + .006 * math.cos(k * 1.1), G + 1.2 + k * .085, .12 + .006 * math.sin(k * 1.1)) for k in range(33)], .042, 'istria', 5, 1)
         slab(g, P, a0 - .04, a1 + .04, G + BT, zs, -.35, .20, 'istria', w=3)
         # the frame that runs up round the arch
         a2 = C + s * (BW + J); slab(g, P, min(a2, a2 - s * .16), max(a2, a2 - s * .16), zs, G + 7.05, 0, .09, 'istria', w=2)
@@ -466,7 +467,7 @@ def sl_dock():
 
 # ================================================================== out they go
 def clear(): [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.type == 'MESH']
-SHOTS = {'police_hq': [('front', (-101, 24, 3.6), (-70, 3, 7), 24), ('corner', (-104, -50, 4), (-62, -10, 7), 30), ('lagoon', (-60, 95, 9), (-15, 20, 6), 24), ('door', (-84, 8.5, 3.0), (-70, 5.5, 5), 24), ('air', (-130, -80, 60), (-20, 0, 4), 30), ('road', (-20, -62, 5), (-10, -26, 5), 28)],
+SHOTS = {'police_hq': [('front', (-101, 24, 3.6), (-70, 3, 7), 24), ('corner', (-104, -50, 4), (-62, -10, 7), 30), ('lagoon', (-60, 95, 9), (-15, 20, 6), 24), ('door', (-78, 9.5, 4.0), (-70, 3.5, 4.6), 30), ('air', (-130, -80, 60), (-20, 0, 4), 30), ('road', (-20, -62, 5), (-10, -26, 5), 28)],
          'police_sl': [('front', (17, 8.5, 5.6), (0, 6.0, 7.8), 22), ('portal', (6.8, 5.6, 2.8), (0, 7.0, 4.0), 24), ('along', (10, 24, 5), (0, 0, 7.5), 24), ('air', (45, 40, 42), (-12, 0, 6), 32)],
          'police_hq_dock': [('a', (15, 17, 6), (0, 3, .8), 26), ('b', (-3, 13, 2.6), (6, 2.5, 1.4), 26)], 'police_sl_dock': [('a', (-15, 11, 5.5), (0, 1, .8), 28), ('b', (-2, 9, 3), (-6, 1.0, 1.2), 26)]}
 def go(name, g, size):
