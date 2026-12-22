@@ -1,0 +1,47 @@
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/ambulance.py:24: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*rgb, 1)
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/ambulance.py:31: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; N = nt.nodes.new; L = nt.links.new
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/ambulance.py:587: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.62, .74, .90, 1); bg.inputs[1].default_value = .9
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/ambulance.py:589: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  g = bpy.data.meshes.new('water'); g.from_pydata([(-60, -60, -.02), (60, -60, -.02), (60, 60, -.02), (-60, 60, -.02)], [], [(0, 1, 2, 3)]); go = bpy.data.objects.new('water', g); S.collection.objects.link(go); gm = bpy.data.materials.new('w'); gm.use_nodes = True; b = gm.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.05, .12, .11, 1); b.inputs['Roughness'].default_value = .18; g.materials.append(gm)
+00:28.605  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_side.png'
+01:04.778  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_bow.png'
+01:41.899  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_stern.png'
+02:16.779  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_top.png'
+03:24.274  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_helm.png'
+04:16.808  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_helmout.png'
+05:08.395  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_open.png'
+06:50.375  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_in.png'
+08:32.029  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_in2.png'
+09:06.332  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_full.png'
+09:30.172  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_stretcher.png'
+amb_hull 68247 triangles [10.65, 2.69, 3.14]
+amb_glass 168 triangles [5.39, 2.19, 0.91]
+amb_door 1192 triangles [0.12, 0.56, 1.71]
+amb_doorglass 4 triangles [0.0, 0.35, 0.6]
+amb_wheel 1041 triangles [0.08, 0.41, 0.41]
+amb_stretcher 5600 triangles [2.45, 0.55, 0.45]
+amb_straps 648 triangles [1.08, 0.51, 0.11]
+amb_strapson 1132 triangles [1.35, 0.54, 0.35]
+amb_chair 652 triangles [0.47, 0.39, 0.86]
+amb_lampa 847 triangles [6.9, 1.39, 1.59]
+amb_lampb 846 triangles [6.9, 1.39, 1.59]
+amb_engine0 1984 triangles [0.63, 0.36, 1.09]
+amb_med0 1256 triangles [0.22, 0.16, 0.25]
+amb_engine1 2256 triangles [0.63, 2.02, 1.09]
+amb_med1 1464 triangles [0.33, 0.29, 0.31]
+amb_engine2 2573 triangles [0.63, 2.02, 1.28]
+amb_med2 2211 triangles [0.42, 0.62, 0.54]
+amb_engine3 5137 triangles [1.63, 1.72, 1.3]
+amb_med3 2639 triangles [1.31, 0.62, 0.39]
+amb_engine4 5408 triangles [1.63, 2.02, 1.3]
+amb_med4 2981 triangles [1.21, 0.61, 0.88]
+amb_engine5 5538 triangles [1.63, 2.02, 1.3]
+amb_med5 1803 triangles [1.6, 1.39, 0.96]
+amb_susp1 2560 triangles [1.39, 0.52, 0.15]
+amb_susp2 4109 triangles [4.7, 2.91, 0.61]
+amb_susp3 634 triangles [10.08, 2.41, 1.59]
+amb_susp4 4072 triangles [3.44, 1.72, 1.08]
+amb_susp5 5024 triangles [10.04, 2.91, 0.54]
