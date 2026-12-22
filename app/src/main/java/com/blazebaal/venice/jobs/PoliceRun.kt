@@ -283,6 +283,10 @@ object PoliceRun {
             endMission()
         }
     }
+    /** the self-test: this big call, now, near (x, y) */
+    fun testMission(k: PoliceMission.Kind, world: WorldMap, x: Float, y: Float) { missionOffer = null; mission = PoliceMission(k, world, (JobPoints.points ?: return).filter { it.name.isNotBlank() }, 5L, x, y, dark()); stepWas = null; search = true }
+    /** the self-test: the nearest boat with somebody in it, chosen */
+    fun testLock(): Track? = tracks.filter { it.hp > 0 && it.pose.size > 6 && it.pose[5] > 0f }.minByOrNull { it.dist }?.also { lock = it }
     private fun endMission() { mission = null; marks = emptyList(); chaseOn = false; bigChase = null; missionT = 420f + 300f * bigR.nextFloat(); freeSiren = false; if (run == null) unpin() }
     /** where they are in the picture, from the scene */
     fun markMission(vp: FloatArray, x0: Float, y0: Float) {

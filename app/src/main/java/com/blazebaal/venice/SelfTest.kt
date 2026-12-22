@@ -267,6 +267,21 @@ object SelfTest {
                     end
                 }
             }
+            if (id == "polizia") {
+                // a boat of the traffic stopped, its people in motion from outside and through your eyes; then people in the water
+                val PR = com.blazebaal.venice.jobs.PoliceRun; val PH = com.blazebaal.venice.core.Pursuit.Phase; val PA = com.blazebaal.venice.core.PatrolCheck.Act; var n = 0; var at0 = 0f
+                l += Step("controllo-cerca", 240f, { JB.testLevels = -1; helm(0f, 0f); Controls.cameraMode = 0; val w = water(-330f, 380f); go(w[0], w[1], 0.7f); at0 = 0f }) {
+                    if (PR.run == null && t > 12f && t - at0 > 4f) { at0 = t; PR.testLock()?.let { k -> if (k.dist > 26f) { val w = water(k.x - cos(k.pose[2]) * 16f, k.y - sin(k.pose[2]) * 16f); go(w[0], w[1], k.pose[2]) } else PR.tapStop = true } }
+                    val r = PR.run; if (r != null && r.phase == PH.FLEE) { problem("ran away"); true } else r?.phase == PH.STOPPED }
+                l += Step("controllo-accosta", 90f, { at0 = 0f }) { val r = PR.run; if (r == null) true else { if (r.phase == PH.STOPPED && t - at0 > 2f) { at0 = t; val b = r.boat; val w = water(b.x - sin(b.heading) * 4.5f, b.y + cos(b.heading) * 4.5f); go(w[0], w[1], b.heading) }; if (PR.canBoard && t - at0 > 0.8f) PR.tapBoard = true; r.phase == PH.CHECK && r.check != null } }
+                for ((cam, act) in listOf(0 to PA.WHERE, 0 to PA.DOCUMENTS, 2 to PA.WHOSE, 2 to PA.BREATH)) l += Step("controllo-$cam-${act.name.lowercase()}", 60f, { Controls.cameraMode = cam; n = 0; at0 = 0f; PR.run?.check?.let { k -> k.ask?.let { k.answer(0) }; PR.tapAct = act } }) {
+                    if (t > 1.2f && t - at0 > 0.9f && n < 7) { at0 = t; n++; shot("controllo-$cam-${act.name.lowercase()}-$n") }; n >= 7 && t - at0 > 1.5f || PR.run?.check == null }
+                l += Step("controllo-chiudi", 40f, { PR.tapVerdict = com.blazebaal.venice.core.PatrolCheck.Verdict.RELEASE }) { if (t > 3f && PR.run != null) PR.tapVerdict = com.blazebaal.venice.core.PatrolCheck.Verdict.WARN; PR.run == null || t > 20f }
+                l += Step("missione-incendio", 90f, { Controls.cameraMode = 0; n = 0; at0 = 0f; if (PR.run != null) problem("the stop is still on"); PR.testMission(com.blazebaal.venice.core.PoliceMission.Kind.FIRE, world, boat.x, boat.y) }) {
+                    val m = PR.mission; if (m == null) true else { if (t > 1f && at0 == 0f) { at0 = t; val s = m.swimmers.first(); val w = water(s.x - 9f, s.y); go(w[0], w[1], atan2(s.y - w[1], s.x - w[0])) }
+                        if (at0 > 0f && t - at0 > 1.6f && n < 6) { at0 = t; n++; shot("missione-acqua-$n") } else if (n == 6 && t - at0 > 1.5f) { n = 7; at0 = t; val s = m.swimmers.first(); val w = water(s.x, s.y - 2.6f); go(w[0], w[1], 0f) } else if (n in 7..11 && t - at0 > 0.9f) { at0 = t; n++; shot("missione-bordo-$n") }; n >= 12 } }
+                l += Step("missione-chiudi", 10f, { PR.tapMission = 3 }) { frames > 6 }
+            }
             l += Step("fermo-$id", 40f, { JB.testLevels = -1; helm(0f, 0f) }) { t > 3f }
             if (id == "polizia") hold("cambia-turno", 4f, ready = { frames > 20 }) { Controls.screen = Screen.JOBS; jobsCard = "merci"; jobsAsk = "merci" }
             l += Step("cambia-chiudi", 10f, { Controls.screen = Screen.NONE }) { frames > 3 }
