@@ -1017,6 +1017,8 @@ private fun Suite.define() {
             fun inBox(q: FloatArray, p: FloatArray, s: FloatArray): Boolean { val x = q[0] - p[0]; val y = q[1] - p[1]; return kotlin.math.abs(x * cos(p[3]) + y * sin(p[3])) < s[0] - 0.01f && kotlin.math.abs(-x * sin(p[3]) + y * cos(p[3])) < s[1] - 0.01f }
             val all = things + Triple("feet", floatArrayOf(k.sx, k.sy, 0f, 0f), floatArrayOf(0.10f, 0.17f))
             for ((n, p, s) in all) for ((m, q, r) in all) if (n != m) check(corners(p, s).none { inBox(it, q, r) }) { "$id: the $n in the $m" }
+            val e = FishDeck.dash(id); val eu = under(e[0], e[1], e[2], 0f, 0.03f, 0.03f); check(eu[1] > -0.03f && eu[0] > -0.06f && eu[1] < 0.03f) { "$id: the fish finder stands on nothing, ${eu[0]}..${eu[1]} m" }
+            val sd = FishDeck.side(id); for (w in floatArrayOf(1f, -1f)) { val g = under(k.sx, w * sd[1], sd[2], 0f, 0.15f, 0.12f)[1]; check(g > -0.12f && g < 0.12f) { "$id: stepping ashore over ${if (w > 0) "port" else "starboard"} on nothing: $g m" } }
             var i = 0; while (i < k.path.size) { val u = under(k.path[i], k.path[i + 1], k.path[i + 2], 0f, 0.10f, 0.10f); check(id == "albatro" || u[1] < 0.06f) { "$id: step ${i / 3} of the walk is on something, ${u[1]}" }; i += 3 }
             val feet = under(k.sx, k.sy, k.floor, 0f, 0.10f, 0.17f); check(feet[1] < 0.05f && feet[1] > -0.03f) { "$id: standing ${feet[0]}..${feet[1]}" }
             for (q in 0..40) { val u = -0.16f + q / 40f * 1.16f; val z = k.rod[2] + (k.rod[5] - k.rod[2]) * u; val g = h[cy(k.rod[1] + (k.rod[4] - k.rod[1]) * u) * nx + cx(k.rod[0] + (k.rod[3] - k.rod[0]) * u)]; check(g < z + 0.02f) { "$id: the rod goes into the hull at $q/40, $z under $g" } }
@@ -1182,6 +1184,7 @@ private fun Suite.define() {
     policeTests(assets, world) { n, f -> test(n, f) }
     patrolTests(assets, world) { n, f -> test(n, f) }
     fishHudTests(assets, world) { n, f -> test(n, f) }
+    fishMarketTests(assets, world) { n, f -> test(n, f) }
     test("traghetto: real crossings exist, rhythm rows faster than mashing, a crossing boards, rows over and pays") {
         val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
         val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world)

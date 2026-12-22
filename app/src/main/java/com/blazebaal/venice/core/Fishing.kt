@@ -157,7 +157,7 @@ class Fishing(seed: Long = System.nanoTime()) {
     val count = HashMap<String, Int>()       // species id -> how many landed
     var landed = 0; var lost = 0; var earned = 0f
 
-    val holdKg: Float get() { var k = 0f; for (i in hold.indices) k += hold[i].kg; return k }
+    val holdKg: Float get() { var k = 0f; for (i in hold.indices) k += hold.getOrNull(i)?.kg ?: 0f; return k }
     val holdCap get() = FishData.lv(FishData.hold, holdLv)
     val iceH get() = FishData.lv(FishData.ice, holdLv)
     val lineMax get() = FishData.lv(FishData.line, gearLv)
@@ -337,12 +337,17 @@ class Fishing(seed: Long = System.nanoTime()) {
 
     /** what each fish in the boxes fetches here and now */
     fun price(c: Catch, m: FishData.Market, now: Long) = c.value(now, iceH, m.factor) * (1f + BONUS * upgrades)
+    /** the hold as it goes over the scale: what the receipt says, and exactly what [sell] pays */
+    fun weigh(m: FishData.Market, now: Long) = MarketVisit.weighOut(hold) { price(it, m, now) }
+    /** the ice boxes are getting full: time for the market */
+    val nearlyFull get() = holdKg >= holdCap * 0.8f
+    /** the boat is lost under you (sunk, or put somewhere else): what you had on ice stays, the shoals stay, you are at the wheel */
+    fun drop() { if (!away) return; current?.let { if (holdKg + it.kg <= holdCap) hold.add(it) }; current = null; hooked = null; reeling = false; rodDown = false; go(Phase.FREE) }
     /** at a market's dock, open: everything on ice sold, at its freshness. Returns the euros (0 = nothing sold) */
     fun sell(m: FishData.Market, dow: Int, hour: Int, now: Long, ev: MutableList<Ev>): Float {
         if (!m.isOpen(dow, hour)) { ev.add(Ev.Info("${m.name} chiuso: ${m.hours}", false)); return 0f }
         if (hold.isEmpty()) { ev.add(Ev.Info("Non hai pesce da vendere", false)); return 0f }
-        var eur = 0f; for (c in hold) eur += price(c, m, now)
-        val n = hold.size
+        val eur = MarketVisit.sum(weigh(m, now)); val n = hold.size
         hold.clear(); earned += eur
         ev.add(Ev.Sold(eur, n, m.name))
         return eur

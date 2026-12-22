@@ -35,6 +35,8 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     val netP = FloatArray(3); val netD = floatArrayOf(1f, 0f, 0f); var netRoll = 0f; private set; var netHeld = false; private set
     /** the fish out of the water: its middle, head's direction (unit), roll, how much its tail beats */
     var fishShown = false; private set; val fishP = FloatArray(3); val fishD = floatArrayOf(1f, 0f, 0f); var fishRoll = 0f; private set
+    /** at the market: the visit, while it lasts; the crate with the catch, on the ice box and then in your hands (x, y, z, turn) */
+    var visit: MarketVisit? = null; val crate = FloatArray(4)
     var fishWag = 0f; private set
     /** the camera: eye, what it looks at, field of view (deg), how fast it follows (1/s) */
     val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; private set; var follow = 2.2f; private set
@@ -46,6 +48,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     private fun grip(r: Float, k: Grip.Kind = Grip.Kind.WRAP) = Grip(FloatArray(3), FloatArray(3), FloatArray(3), r, k)
     private val sh = grip(0.0126f); private val lh = grip(0.0126f); private val pin = grip(0.004f, Grip.Kind.PINCH); private val knob = grip(0.011f, Grip.Kind.PINCH)
     private val net = grip(0.013f); private val palm = grip(0.035f); private val palm2 = grip(0.035f)
+    private val palm3 = Grip(FloatArray(3), FloatArray(3), FloatArray(3), 0.014f, Grip.Kind.HOOK); private val palm4 = Grip(FloatArray(3), FloatArray(3), FloatArray(3), 0.014f, Grip.Kind.HOOK)
     // the body's own axes for this frame
     private var fx = 0f; private var fy = 1f; private var bx = 0f; private var by = 0f; private var fl = 0f
     // the rod as asked for this frame
@@ -182,6 +185,9 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         act.left = null; act.right = null; act.reach = 0.30f; act.body = Act.Body.STAND; act.stance = 0.34f; act.stride = 0.10f; act.side = 0f; act.lookYaw = 0f; act.lookPitch = 0f
         baitLid = 1f; iceLid = 0f; pinched = false; netHeld = false; fishShown = false; fishWag = 0f
         val n = deck.net; netP[0] = n[0] - cos(n[3]) * 0.75f; netP[1] = n[1] - sin(n[3]) * 0.75f; netP[2] = n[2] + 0.013f; netD[0] = cos(n[3]); netD[1] = sin(n[3]); netD[2] = 0f; netRoll = n[4]
+        val v = visit
+        crate[0] = deck.ice[0]; crate[1] = deck.ice[1]; crate[2] = deck.ice[2] + 0.35f; crate[3] = facing(crate[0], crate[1]) - PI2
+        if (v != null && v.aboard) { up = true; stowed(); baited = false; bail = 0f; hookHangs(); unload(v.t, v.side); return }
         up = p > Fishing.Phase.READY
         when (p) {
             Fishing.Phase.FREE, Fishing.Phase.READY -> { sit(); stowed(); act.bend = 0f; act.twist = 0f; act.lean = 0f; baited = false; bail = 0f; elev = 1.05f; side = 0f; fwd = 0.34f; left = -0.12f; high = HOLD; hookHangs(); wide(0f, f.side) }
@@ -419,6 +425,17 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
             // the fish away, then up to you looking after it
             val up = ramp(t, 1.6f, 2.2f); shotAt(2.7f, 1.3f, 0.95f, lerp(fishP[0], bx, up), lerp(fishP[1], by, up), lerp(lerp(fishP[2] - 0.15f, 0.12f, ramp(t, 0.9f, 1.6f)), fl + 1.0f, up), 46f, 4f + 2f * up)
         }
+    }
+    /** moored at the market: up from the wheel, to the ice box, the crate that stands on it into both hands */
+    private fun unload(t: Float, sd: Float) {
+        val i = deck.ice; val a = facing(i[0], i[1]); val near = bump(t, 2.1f, 2.7f, 3.0f, 3.8f)
+        walk(ramp(t, 0.5f, 2.2f), a); if (t < 0.45f) sit(); if (t > 2.2f) stepTo(i[0], i[1], near, a)
+        act.lean = 0.35f * bump(t, 0.1f, 0.4f, 0.5f, 0.9f); act.twist = 0f; act.bend = reachDown(crate[2] + 0.08f - deck.floor) * bump(t, 2.1f, 2.75f, 2.95f, 3.7f); act.lookPitch = -0.4f * near
+        val k = ramp(t, 2.95f, 3.8f); put(q, 0.37f, 0f, 0.88f); crate[0] = lerp(crate[0], q[0], k); crate[1] = lerp(crate[1], q[1], k); crate[2] = lerp(crate[2], q[2], k) + 0.06f * sin(PI.toFloat() * k)
+        if (t > 2.35f) { val c = cos(crate[3]); val s = sin(crate[3]); val z = crate[2] + 0.075f
+            q[0] = crate[0] + c * 0.262f; q[1] = crate[1] + s * 0.262f; q[2] = z; ax[0] = -s; ax[1] = c; ax[2] = 0f; set(palm3, q, ax, c, s, -0.3f); act.right = palm3
+            q[0] = crate[0] - c * 0.262f; q[1] = crate[1] - s * 0.262f; set(palm4, q, ax, -c, -s, -0.3f); act.left = palm4 }
+        wide(min(t, 3f), -sd)
     }
     private fun pack(t: Float, out: Float, sd: Float) {
         val rx = facing(rest[0], rest[1])

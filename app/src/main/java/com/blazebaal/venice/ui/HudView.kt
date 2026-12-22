@@ -481,7 +481,7 @@ class HudView(ctx: Context) : View(ctx) {
         jobBanner.draw(c, lay, com.blazebaal.venice.jobs.Banners.now(), wayTurn(), dist(GameState.waypointDistance()))
         val sv = c.save(); try { ambHud.draw(c, lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance hud", e); com.blazebaal.venice.jobs.AmbulanceRun.hudFault = e }; c.restoreToCount(sv)
         policeHud.draw(lay, jobBanner.bottom)
-        fishHud.draw(lay, jobBanner.bottom)
+        val fv = c.save(); try { fishHud.draw(lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "fishing hud", e); com.blazebaal.venice.jobs.FishingRun.hudFault = e }; c.restoreToCount(fv)
         if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin, jobBanner.bottom)
         com.blazebaal.venice.jobs.Profile.tick(context)
         if (!away) when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
@@ -682,6 +682,7 @@ class HudView(ctx: Context) : View(ctx) {
             }
         }
 
+        ShoalMap.draw(ink, s, 9f, r.width(), r.height(), pxPerM, null) { x, y -> MapLayer.toScreen(x, y, GameState.x, GameState.y, pxPerM, rot) }
         // the boat workshops: an orange wrench badge at the door (only those in view)
         for (st in com.blazebaal.venice.core.Workshop.SITES) {
             val q = MapLayer.toScreen(st.beaconX, st.beaconY, GameState.x, GameState.y, pxPerM, rot)

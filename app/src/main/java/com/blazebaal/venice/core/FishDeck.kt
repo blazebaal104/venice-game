@@ -40,6 +40,14 @@ class FishDeck(
                 f(-1.40f, 0.54f, 0.50f, 1.12f, 0.40f, 0.66f), f(-1.12f, -0.34f, 0.09f, 0f), f(-0.25f, 0.25f, 0.09f, 0.4f), f(-1.53f, -0.18f, 0.09f, H), f(-0.72f, -0.22f, 0.36f, H), f(0.00f, 0.63f, 0.40f, 0f, H)),
         )
         val ids get() = decks.keys
+        /** the side you go ashore over, where you fish from: the hull's half width, the gunwale you step on (its y, its z) */
+        private val sides = mapOf("starter" to f(0.92f, 0.76f, 0.41f), "adriatic" to f(1.10f, 0.96f, 0.86f), "albatro" to f(1.13f, 1.00f, 0.82f), "asmarine" to f(1.12f, 0.86f, 0.73f), "barchino" to f(0.89f, 0.76f, 0.68f), "cofano" to f(1.10f, 0.96f, 0.69f),
+            "keylargo" to f(1.32f, 1.11f, 0.85f), "montauk" to f(1.08f, 0.81f, 0.77f), "selemar" to f(1.17f, 0.76f, 0.83f), "shadow" to f(1.15f, 1.00f, 0.81f), "topa" to f(1.06f, 0.90f, 0.70f), "topetta" to f(0.91f, 0.65f, 0.53f))
+        fun side(id: String): FloatArray = sides[id] ?: sides.getValue("starter")
+        /** the fish finder's foot: on the console beside the instruments; the tiller boats carry it on a thwart */
+        private val dashes = mapOf("starter" to f(-0.03f, 0.13f, 0.76f), "adriatic" to f(0.33f, 0.17f, 1.272f), "albatro" to f(0.72f, 0.02f, 0.92f), "asmarine" to f(0.68f, 0.17f, 1.605f), "barchino" to f(-1.22f, -0.60f, 0.35f), "cofano" to f(0.36f, 0.17f, 0.905f),
+            "keylargo" to f(0.70f, -0.24f, 1.255f), "montauk" to f(0.12f, 0.17f, 1.285f), "selemar" to f(0.36f, 0.17f, 1.172f), "shadow" to f(0.52f, -0.32f, 1.075f), "topa" to f(0.18f, -0.40f, 0.855f), "topetta" to f(-0.72f, 0.30f, 0.36f))
+        fun dash(id: String): FloatArray = dashes[id] ?: dashes.getValue("starter")
         /** by the boat's id (core/BoatModels); an unknown one is fished from as the starter */
         fun of(id: String): FishDeck = decks[id] ?: decks.getValue("starter")
         /** half the length and half the width of each thing on the floor, and how high it is (they are what the tests lay down) */

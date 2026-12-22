@@ -503,7 +503,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private fun upImage(name: String): Bitmap? = upImages.getOrPut(name) {
         try { context.assets.open("upgrades/$name.jpg").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
     }
-    private val trackCols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE)
+    private val trackCols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE, Theme.C_TEAL)
     private val trackIcons = arrayOf("engine", "seat", "shield")
 
     private val jobsPage by lazy { JobsPage(context, ink, gui).also { p ->
@@ -651,8 +651,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val top = m + 50 * dp
         // the tabs: one per part, its colour when open
         val tabH = 54 * dp; val gap = 10 * dp
-        val tw = (W - 2 * m - 2 * gap) / 3
-        for (i in 0 until 3) {
+        val tw = (W - 2 * m - (tracks.size - 1) * gap) / tracks.size
+        if (upTrack >= tracks.size) upTrack = 0
+        for (i in tracks.indices) {
             val r = RectF(m + i * (tw + gap), top, m + i * (tw + gap) + tw, top + tabH)
             val sel = i == upTrack
             if (sel) {
@@ -1365,6 +1366,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 ink.text.clearShadowLayer()
             }
         }
+        ShoalMap.draw(ink, dp, 17f, W, H, mapScale, selShoal) { x, y -> sp(x, y) }
         for (st in com.blazebaal.venice.core.Workshop.SITES) poi(st.beaconX, st.beaconY, Theme.C_ORANGE, "garage", st.name)
         poi(com.blazebaal.venice.core.Dealer.markerX, com.blazebaal.venice.core.Dealer.markerY, Color.rgb(20, 170, 160), "tag", "Concessionaria")
         for (st in com.blazebaal.venice.core.Fuel.stations) poi(st.berthX, st.berthYw, Theme.C_GREEN, "pump", st.name)
@@ -1491,6 +1493,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // ---- selection / waypoint card: the text gets the room left of the buttons, fitted, never under them
         val cardW = min(440 * dp, W - 2 * m - 130 * dp)
         val card = RectF(W / 2 - cardW / 2, H - m - 60 * dp, W / 2 + cardW / 2, H - m)
+        if (selX.isNaN()) selShoal = null
+        selShoal?.let { ShoalMap.card(ink, context, it, RectF(card.left, card.top - 104 * dp, card.right, card.top - 8 * dp), dp) }
         if (!selX.isNaN()) {
             ink.panel(card, 20 * dp)
             val d = hypot(selX - GameState.x, selY - GameState.y)
@@ -1509,7 +1513,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                     if (GameState.taxiOn) Events.post("NIENTE TELETRASPORTO IN TURNO", Events.WARN)
                     else { Controls.teleportX = selX; Controls.teleportY = selY; selX = Float.NaN; open(Screen.NONE); return }
                 }
-                if (gui.button(b2, "NAVIGA", 1)) { GameState.wpJob = false; GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; GameState.planHook?.invoke(selX, selY); selX = Float.NaN }
+                if (gui.button(b2, "NAVIGA", 1)) { GameState.wpJob = selShoal != null; GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; GameState.planHook?.invoke(selX, selY); selX = Float.NaN }
             }
         } else if (GameState.hasWaypoint()) {
             ink.panel(card, 20 * dp)
@@ -1525,8 +1529,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         gui.tappedAnywhere()?.let { p ->
             selX = mapCx + (p.x - W / 2) / mapScale; selY = mapCy - (p.y - H / 2) / mapScale
             selName = nearestName(selX, selY)
+            // a shoal: the whole circle is its button
+            selShoal = if (pickingSpawn) null else ShoalMap.at(selX, selY)
+            selShoal?.let { selX = it.x; selY = it.y; selName = it.ground.name }
         }
     }
+    private var selShoal: com.blazebaal.venice.core.FishZones.Shoal? = null
 
     /** Yellow ACTV chip with the line number and a small heading arrow. */
     /** A live vaporetto on the map: a small ACTV-style badge (boat glyph + line number) on a dark rounded

@@ -19,7 +19,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
     private var box: FishBoxes? = null; private var s = 1f; private var top = 0f
     private val f get() = JobBook.fishing
     /** the card is up: the money's row makes room for it */
-    val cardUp get() = GameState.fishPhase >= 0 && f.phase == Phase.CARD
+    val cardUp get() = GameState.fishPhase >= 0 && (f.phase == Phase.CARD || FishingRun.visit.phase.let { it == com.blazebaal.venice.core.MarketVisit.Phase.WEIGH || it == com.blazebaal.venice.core.MarketVisit.Phase.PAID })
     private fun rf(a: FloatArray) = RectF(a[0], a[1], a[2], a[3])
     private fun num(v: Float, d: Int) = String.format(Locale.ITALY, "%.${d}f", v)
 
@@ -81,6 +81,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         ink.fill.style = Paint.Style.FILL; ink.fill.color = col; c.drawPath(ink.path, ink.fill); c.restoreToCount(sv)
     }
 
+    private val market = MarketHud(ink) { r, t, c, on, p, z -> button(r, t, c, on, p, z) }
     private fun canQuit(p: Phase) = p == Phase.PREPARE || p == Phase.STANCE || p == Phase.WAIT || p == Phase.BITE || p == Phase.FIGHT || p == Phase.REBAIT
 
     fun draw(lay: HudSafe.Layout, bannerBottom: Float) {
@@ -91,8 +92,8 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         if (ph != Phase.CARD) { FishingRun.cardPic = null; spinA = -1; spinB = -1 }
         if (!f.away) {
             if (ph == Phase.READY) button(rf(b.prepare), "PREPARA LA CANNA", blue, true, pk, 15f)
-            if (GameState.fishMarket.isNotEmpty()) button(rf(b.sell), if (GameState.fishMarketOpen) "VENDI IL PESCATO" else "MERCATO CHIUSO", green, GameState.fishMarketOpen, 0f, 12f)
-            return
+            if (!FishingRun.visit.busy) { market.wheel(b, s, pk); return }
+            market.visit(b, s, top, pk)
         }
         if (canQuit(ph)) button(rf(b.quit), "SMETTI DI PESCARE", Color.GRAY, false, 0f, 11f)
         val i = rf(b.ice); ink.glass(i, i.height() / 2); val full = f.holdKg >= f.holdCap - 0.05f
@@ -221,10 +222,10 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         fun on(a: FloatArray) = x >= a[0] && x <= a[2] && y >= a[1] && y <= a[3]
         if (!f.away) {
             if (ph == Phase.READY && on(b.prepare)) { tick(); FishingRun.prepare(); return true }
-            if (GameState.fishMarket.isNotEmpty() && on(b.sell)) { tick(); FishingRun.sell(); return true }
-            return false
+            if (!FishingRun.visit.busy) { val took = market.wheelDown(b, x, y); if (took) tick(); return took }
         }
         if (x > lay.w - lay.margin - 156 * s && y < lay.margin + 50 * s) return false
+        if (FishingRun.visit.busy) { market.visitDown(b, top, x, y); return true }
         if (canQuit(ph) && on(b.quit)) { tick(); FishingRun.quit(); return true }
         when (ph) {
             Phase.STANCE -> if (castId < 0) { castId = id; castX = x; FishingRun.charge() }

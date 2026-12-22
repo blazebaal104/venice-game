@@ -25,7 +25,7 @@ class FishingScene(private val ctx: Context) {
     private val bits = arrayOfNulls<Mesh>(RodBend.N + 1)
     private var thread: Mesh? = null; private var hookM: Mesh? = null; private var worm: Mesh? = null; private var quad: Mesh? = null
     private var fishP: Program? = null; private var ringP: Program? = null
-    private class FishRes(val id: String) { val lod = arrayOfNulls<Mesh>(4); var tex = 0; fun free() { for (i in 0..3) { lod[i]?.release(); lod[i] = null }; if (tex != 0) glDeleteTextures(1, intArrayOf(tex), 0); tex = 0 } }
+    private class FishRes(val id: String) { var used = 0; val lod = arrayOfNulls<Mesh>(4); var tex = 0; fun free() { for (i in 0..3) { lod[i]?.release(); lod[i] = null }; if (tex != 0) glDeleteTextures(1, intArrayOf(tex), 0); tex = 0 } }
     private val fishes = HashMap<String, FishRes>()
 
     private fun load() {
@@ -61,10 +61,12 @@ class FishingScene(private val ctx: Context) {
             }
         } catch (e: Throwable) { android.util.Log.e("Venice", "picture $path", e) }
     }
-    private fun fish(id: String): FishRes {
-        fishes[id]?.let { return it }
-        if (fishes.size >= 7) fishes.values.firstOrNull { r -> r.id != f.hooked?.id && r.id != f.current?.sp?.id && f.hold.takeLast(ON_ICE).none { it.sp.id == r.id } }?.let { it.free(); fishes.remove(it.id) }
-        val r = FishRes(id); fishes[id] = r; val g = gen
+    private var frameN = 0
+    internal fun fish(id: String) { val r = fishes[id] ?: bring(id); r.used = frameN }
+    private fun bring(id: String): FishRes {
+        // room for it: the one nobody has asked for the longest goes
+        if (fishes.size >= 7) { var old: FishRes? = null; for (r in fishes.values) if (r.used < frameN - 1 && (old == null || r.used < old.used)) old = r; old?.let { it.free(); fishes.remove(it.id) } }
+        val r = FishRes(id); r.used = frameN; fishes[id] = r; val g = gen
         worker.execute {
             picture("jobs/fish/$id.webp", g) { if (fishes[id] === r) r.tex = it else glDeleteTextures(1, intArrayOf(it), 0) }
             for (l in 3 downTo 0) { if (g != gen) return@execute; val d = readMeshFloats(ctx, "jobs/fish/${id}_$l.mesh") ?: continue; MeshIndex.prepare(d); made.add { if (g == gen && fishes[id] === r) r.lod[l] = Mesh(d) } }
@@ -79,11 +81,20 @@ class FishingScene(private val ctx: Context) {
         thread?.release(); thread = null; hookM?.release(); hookM = null; worm?.release(); worm = null; quad?.release(); quad = null
         for (r in fishes.values) r.free(); fishes.clear()
         if (atlas != 0) glDeleteTextures(1, intArrayOf(atlas), 0)
-        actor?.release(); forget()
+        market.release(); finder.release(); actor?.release(); forget()
     }
     /** the GL context is gone, and everything in it */
-    fun lost() { gen++; made.clear(); parts.fill(null); bits.fill(null); thread = null; hookM = null; worm = null; quad = null; fishes.clear(); actor?.dropContext(); fishP = null; ringP = null; forget() }
+    fun lost() { gen++; made.clear(); parts.fill(null); bits.fill(null); thread = null; hookM = null; worm = null; quad = null; fishes.clear(); actor?.dropContext(); fishP = null; ringP = null; pictP = null; market.lost(); finder.lost(); forget() }
     private fun forget() { atlas = 0; asked = false; actor = null; FishingRun.cardDrawn = false; have = false; feet = false; seen = false; blend = 0f; ringT.fill(9f); lastFish = Float.NaN }
+
+    // ---------------------------------------------------------------- the shoals round about, the market, the fish finder
+    val shoals = ShoalArt(this); val market = MarketScene(ctx, this)
+    private val finder = PaintedFace(288, 196); private val finderInk = com.blazebaal.venice.ui.FinderPaint(); private var pictP: Program? = null
+    /** one of the gear's models for whoever needs it, at a level of detail (0 the finest) */
+    internal fun piece(p: Program, m: FloatArray, i: Int, l: Int) { val was = lod; lod = l; show(p, m, i); lod = was }
+    /** a fish through the air (world); one lying on its side in the frame [m] */
+    internal fun fly(q: Program, sp: FishData.Species, x: Float, y: Float, z: Float, dx: Float, dy: Float, dz: Float, roll: Float, l: Float) { pose(x, y, z, dx, dy, dz, 0.4f * sin(roll), l); one(q, sp, loc, 1f) }
+    internal fun lay(q: Program, sp: FishData.Species, m: FloatArray, x: Float, y: Float, z: Float, a: Float, l: Float) { pose(x, y, z, cos(a), sin(a), 0f, 1.45f, l); Mat4.mul(m, loc, tmp); one(q, sp, tmp, 0f) }
 
     // ---------------------------------------------------------------- the frame
     val stage = FishStage()
@@ -110,7 +121,9 @@ class FishingScene(private val ctx: Context) {
     fun update(dt: Float, frame: FloatArray, boat: String, seat: FloatArray?, look: String, t: Float, a: Float, fx: Effects) {
         if (!on) { if (asked || actor != null) release(); return }
         load(); made.poll()?.invoke()
-        frame.copyInto(me); have = true; time += dt; waveT = t; amp = a
+        frame.copyInto(me); have = true; time += dt; waveT = t; amp = a; frameN++
+        val vis = FishingRun.visit; stage.visit = if (vis.busy) vis else null
+        shoals.update(dt, me[12], me[13], t, a, f.away, fx); market.update(dt, me[12], me[13], look)
         if (deckFor != boat) { deckFor = boat; stage.deck = FishDeck.of(boat) }
         if (seat != null) seat.copyInto(stage.seat, 0, 0, 3)
         val s = f; val ph = s.phase
@@ -125,9 +138,9 @@ class FishingScene(private val ctx: Context) {
         rod(dt, ph)
         world(me, tip[0], tip[1], tip[2], pa); s.tipX = pa[0]; s.tipY = pa[1]; s.tipZ = pa[2]
         // ---- you: loaded when you come into a shoal, so that nobody waits at the wheel
-        if (s.away || s.zone != null) {
+        if (s.away || s.zone != null || vis.busy) {
             val o = actor ?: Actor(ctx).also { actor = it }
-            o.want(look); o.update(me, stage.act, dt); feet = stage.up && o.ready
+            o.want(look); o.update(me, stage.act, dt); feet = stage.up && o.ready || market.feet
         } else { feet = false; actor?.release(); actor = null }
         s.hooked?.let { fish(it.id) }; s.current?.let { fish(it.sp.id) }
         for (i in max(0, s.hold.size - ON_ICE) until s.hold.size) if (s.away) fish(s.hold[i].sp.id)
@@ -230,6 +243,8 @@ class FishingScene(private val ctx: Context) {
         val away = sqrt((camX - me[12]).pow(2) + (camY - me[13]).pow(2) + (camZ - me[14]).pow(2))
         lod = if (reflection || away > 15f) 2 else if (stage.up) 0 else 1
         if (reflection) { if (stage.up) { rodAndReel(p); floating(p) }; return }
+        shoals.buoys(p, camX, camY); market.draw(p, camX, camY) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, atlas); p.i("uAtlas", 6) }; market.aboard(p, me, stage)
+        if (f.finderLv > 0) { val d = FishDeck.dash(deckFor); show(p, level(d[0], d[1], d[2], 0f), FINDER) }
         boxes(p, true); net(p); rodAndReel(p); line(p); floating(p); bait(p)
         p.mat4("uModel", me)
     }
@@ -338,16 +353,19 @@ class FishingScene(private val ctx: Context) {
     // ---------------------------------------------------------------- you and the fish
     fun people(vp: FloatArray, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, eye: FloatArray) {
         if (!have) return
-        if (feet) actor?.draw(vp, false, sun, sunCol, sky, eye, 1f)
+        if (feet && !market.feet) actor?.draw(vp, false, sun, sunCol, sky, eye, 1f)
+        market.people(vp, sun, sunCol, sky, eye)
     }
     /** after [people], with GL as the world's passes leave it */
     fun fishes(vp: FloatArray, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, eye: FloatArray) {
-        if (!have || !stage.up) return
-        val s = f; val ph = s.phase; val fight = ph == Fishing.Phase.FIGHT && s.fight.depth < 0.7f
-        if (!fight && !stage.fishShown && stage.iceLid < 0.02f) return
+        if (!have) return
+        val s = f; val ph = s.phase; val fight = ph == Fishing.Phase.FIGHT && s.fight.depth < 0.7f; val mine = stage.up && (fight || stage.fishShown || stage.iceLid >= 0.02f)
+        if (!mine && !shoals.jumping && !(market.near && FishingRun.visit.busy)) return
         val q = fishP ?: Program(FISH_VS, FISH_FS, "fish").also { fishP = it }
         q.use(); q.f("uOut", 0f); q.mat4("uVP", vp); q.vec3("uCam", eye[0], eye[1], eye[2]); q.vec3("uSunDir", sun); q.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); q.vec3("uSkyAmb", sky[0], sky[1], sky[2]); q.i("uTex", 6)
         cam[0] = eye[0]; cam[1] = eye[1]; cam[2] = eye[2]
+        shoals.jumpers(q); if (FishingRun.visit.busy) market.fishes(q, me, stage)
+        if (!mine) return
         if (stage.iceLid >= 0.02f) for (n in max(0, s.hold.size - ON_ICE) until s.hold.size) {
             // the last ones on the ice, side by side; the one in your hands isn't there yet
             val c = s.hold[n]; if (c === s.current && stage.fishShown) continue
@@ -389,16 +407,33 @@ class FishingScene(private val ctx: Context) {
     /** the rings on the water, once the water is drawn; [light]: the sky's */
     fun rings(vp: FloatArray, light: FloatArray) {
         if (!have) return
-        var any = false; for (i in 0 until RINGS) if (ringT[i] < RING_S) any = true
+        val l = shoals.life; var any = l.near != null; for (i in 0 until RINGS) if (ringT[i] < RING_S) any = true
         if (!any) return
         val q = ringP ?: Program(RING_VS, RING_FS, "rings").also { ringP = it }
-        val m = quad ?: Mesh(floatArrayOf(-1f, -1f, 0f, 0f, 0f, 1f, -1f, 0f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, -1f, -1f, 0f, 0f, 0f, 1f, 1f, 0f, 1f, 1f, -1f, 1f, 0f, 0f, 1f), 5, intArrayOf(3, 2)).also { quad = it }
+        val m = square()
         glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(false)
         q.use(); q.mat4("uVP", vp); q.vec3("uCol", light[0], light[1], light[2])
         for (i in 0 until RINGS) { val t = ringT[i]; if (t >= RING_S) continue
             q.vec3("uAt", ringX[i], ringY[i], wave(ringX[i], ringY[i]) + 0.035f); q.f("uR", ringK[i] * (0.12f + 0.85f * t)); q.f("uK", 0.55f * (1f - t / RING_S) * min(1f, ringK[i] * 1.6f)); m.draw() }
+        for (i in 0 until ShoalLife.RINGS) { val t = l.ringT[i]; if (t >= ShoalLife.RING_S) continue; val x = l.ringX[i]; val y = l.ringY[i]
+            q.vec3("uAt", x, y, wave(x, y) + 0.035f); q.f("uR", l.ringK[i] * (0.15f + 1.1f * t)); q.f("uK", 0.42f * (1f - t / ShoalLife.RING_S)); m.draw() }
         glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
     }
+
+    /** what is written on things: the market's board and scale, the fish finder's screen ([glow]: how bright a lit screen is here) */
+    fun faces(vp: FloatArray, eye: FloatArray, sky: FloatArray, night: Float, glow: Float) {
+        if (!have) return
+        val dash = f.finderLv > 0 && sqrt((eye[0] - me[12]).pow(2) + (eye[1] - me[13]).pow(2)) < 6f
+        if (!dash && !market.near) return
+        val q = pictP ?: Program(PaintedFace.VS, PaintedFace.FS, "faces").also { pictP = it }; val m = square()
+        q.use(); q.mat4("uVP", vp); glDisable(GL_CULL_FACE)
+        if (dash) {
+            finder.paint(FishingRun.sounder.head) { c -> finderInk.draw(c, 0f, 0f, 288f, 196f, FishingRun.sounder, f.finderLv) }
+            val d = FishDeck.dash(deckFor); put(me, d[0] - 0.0245f, d[1] + 0.012f, d[2] + 0.112f, 0f, -0.070f, 0f, 0f, 0f, 0.047f, -1f, 0f, 0f, sub); finder.draw(q, sub, m, glow, glow, glow)
+        }
+        market.faces(q, m, sky, night, glow)
+    }
+    private fun square() = quad ?: Mesh(floatArrayOf(-1f, -1f, 0f, 0f, 0f, 1f, -1f, 0f, 1f, 0f, 1f, 1f, 0f, 1f, 1f, -1f, -1f, 0f, 0f, 0f, 1f, 1f, 0f, 1f, 1f, -1f, 1f, 0f, 0f, 1f), 5, intArrayOf(3, 2)).also { quad = it }
 
     // ---------------------------------------------------------------- the catch card's window
     /** the fish itself, turned by the player's finger, over the finished picture ([w] x [h] px, the screen's own buffer) */
@@ -421,19 +456,22 @@ class FishingScene(private val ctx: Context) {
     }
 
     // ---------------------------------------------------------------- the camera
-    private val ce = FloatArray(3); private val cl = FloatArray(3); private var cf = 50f; private var lastCut = 0; private var seen = false; private var blend = 0f
+    private val se = FloatArray(3); private val sl = FloatArray(3); private val ce = FloatArray(3); private val cl = FloatArray(3); private var cf = 50f; private var lastCut = 0; private var seen = false; private var blend = 0f
     /** where the picture is taken from, what it looks at (world), its field of view (deg): valid when [film] says so */
     val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; private set
     /** [view]: the game's own camera at (x, y, z), [own] its field of view: the film grows out of it and goes back into it.
      *  A new shot (FishStage.cut) is there at once, within a shot the camera glides */
     fun film(dt: Float, view: FloatArray, x: Float, y: Float, z: Float, own: Float): Boolean {
-        val up = have && on && stage.up
+        val vis = FishingRun.visit; val shore = vis.ashore
+        val up = have && on && (stage.up || shore)
         blend = (blend + (if (up) dt else -dt) / 1.1f).coerceIn(0f, 1f)
         if (blend <= 0f || !have) { seen = false; blend = 0f; return false }
         if (up) {
-            val s = stage
-            if (!seen || s.cut != lastCut) { s.eye.copyInto(ce); s.look.copyInto(cl); cf = s.fov; if (seen) blend = 1f; seen = true; lastCut = s.cut }
-            else { val k = 1f - exp(-dt * s.follow); for (i in 0..2) { ce[i] += (s.eye[i] - ce[i]) * k; cl[i] += (s.look[i] - cl[i]) * k }; cf += (s.fov - cf) * k }
+            // ashore the market says where from; both in the boat's frame, so that one glides into the other
+            if (shore) { market.world(vis.eye, pa); local(pa[0], pa[1], pa[2], se); market.world(vis.look, pa); local(pa[0], pa[1], pa[2], sl) } else { stage.eye.copyInto(se); stage.look.copyInto(sl) }
+            val sf = if (shore) vis.fov else stage.fov; val cutN = if (shore) 100000 + vis.cut else stage.cut
+            if (!seen || cutN != lastCut) { se.copyInto(ce); sl.copyInto(cl); cf = sf; if (seen) blend = 1f; seen = true; lastCut = cutN }
+            else { val k = 1f - exp(-dt * (if (shore) vis.follow else stage.follow)); for (i in 0..2) { ce[i] += (se[i] - ce[i]) * k; cl[i] += (sl[i] - cl[i]) * k }; cf += (sf - cf) * k }
         }
         world(me, ce[0], ce[1], ce[2], eye); world(me, cl[0], cl[1], cl[2], look); eye[2] = max(eye[2], wave(eye[0], eye[1]) + 0.35f)
         val k = blend * blend * (3f - 2f * blend); fov = own + (cf - own) * k
@@ -448,7 +486,8 @@ class FishingScene(private val ctx: Context) {
     companion object {
         private const val ROD = 0; private const val REEL = 1; private const val ROTOR = 2; private const val BAIL = 3; private const val SPOOL = 4; private const val HANDLE = 5; private const val FLOAT = 6; private const val ICEBOX = 7
         private const val ICELID = 8; private const val ICECHIPS = 9; private const val BUCKET = 10; private const val BAITBOX = 11; private const val BAITLID = 12; private const val COIL = 13; private const val LANDNET = 14
-        private val NAMES = arrayOf("rod", "reel_body", "reel_rotor", "reel_bail", "reel_spool", "reel_handle", "float", "icebox", "icelid", "icechips", "bucket", "baitbox", "baitlid", "coil", "landnet")
+        internal const val BUOY = 15; internal const val CRATE = 16; internal const val TABLE = 17; internal const val SCALE = 18; private const val FINDER = 19
+        private val NAMES = arrayOf("rod", "reel_body", "reel_rotor", "reel_bail", "reel_spool", "reel_handle", "float", "icebox", "icelid", "icechips", "bucket", "baitbox", "baitlid", "coil", "landnet", "buoy", "crate", "table", "scale", "finder")
         /** never seen close up: no finest model */
         private val PLAIN = intArrayOf(BUCKET, COIL)
         private const val ON_ICE = 4; private const val RINGS = 20; private const val RING_S = 2.2f; private const val LINE = 14

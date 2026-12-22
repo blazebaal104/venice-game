@@ -234,7 +234,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "Le barene" to { grassP = Program(Shaders.GRASS_VS, Shaders.GRASS_FS, "grass"); grass = MarshGrass(world) },
         "I gabbiani" to { try { gullP = Program(Shaders.GULL_VS, Shaders.GULL_FS, "gulls"); gulls = Gulls(world) } catch (e: Throwable) { android.util.Log.e("Venice", "gulls", e); gullP = null; gulls = null } },
         "La flotta ACTV" to {
-            Obstacles.stops = stopBoxes; LiveBoats.cacheDir = ctx.filesDir
+            Obstacles.stops = stopBoxes + com.blazebaal.venice.core.Pescheria.box(); LiveBoats.cacheDir = ctx.filesDir
             // the vaporetti plan round the moored boats too (same placement as render/MooredBoats, tile by tile)
             val cat = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { null }
             if (cat != null && cat.variants.isNotEmpty()) Navigator.moored = FleetBake.moored(cat)
@@ -258,7 +258,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         },
         "Metto in acqua" to {
             boat = Boat(SPAWN_X, SPAWN_Y, SPAWN_H)
-            Obstacles.stops = stopBoxes
+            Obstacles.stops = stopBoxes + com.blazebaal.venice.core.Pescheria.box()
             findWater()
             camX = boat.x - 9f; camY = boat.y; camZ = 3.2f
         },
@@ -574,6 +574,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val lodAsset = "landmarks/${p[0]}_lod.mesh"
             landmarks.add(Landmark(null, lmModel, x, y, loadAtlas("landmarks/${p[0]}_atlas.jpg"), r = radiusOf(data, ed[3], ed[4], ed[5]),
                 fullM = LmModel("landmarks/${p[0]}.mesh"), lodM = if (assetExists(lodAsset)) LmModel(lodAsset) else null))
+            if (p[0] == "rialto_pescheria") com.blazebaal.venice.core.Pescheria.put(x, y, rot)
             if (p[0] in FleetBake.LANDMARK_BRIDGES) {
                 // a bridge (the Rialto): the camera goes over or under it like the other bridges, boats can't pass
                 // through its stone ends
@@ -1020,6 +1021,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  launched. A glancing blow: it spins away. The bow crumples at once; the explosion comes a moment later. */
     private fun startWreck() {
         wreckT = 0f; exploded = false; hulkWet = false
+        com.blazebaal.venice.jobs.FishingRun.wreck()
         // the place the boat comes back at: loaded (at full detail) while the crash plays
         streamer.hold = floatArrayOf(SPAWN_X, SPAWN_Y)
         // the fatal blow: the hull caving in and the fuel going up
@@ -1657,6 +1659,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             blGlowC[0] = gr; blGlowC[1] = gg; blGlowC[2] = gb
         }
     }
+    /** the lamp over the fishmonger's bench, while you are near it: the glow the boat isn't using */
+    private val stallAt = FloatArray(3)
+    private fun stallLight() {
+        if (!fishing.on || DayCycle.night < 0.05f || !fishing.market.lamp(stallAt) || hypot(stallAt[0] - camX, stallAt[1] - camY) > 70f) return
+        blGlowP[0] = stallAt[0]; blGlowP[1] = stallAt[1]; blGlowP[2] = stallAt[2] - 0.1f; blGlowP[3] = DayCycle.night * 1.5f; blGlowC[0] = 1f; blGlowC[1] = 0.80f; blGlowC[2] = 0.52f
+    }
     private fun setBoatLights(p: Program, k: Float) {
         p.vec4("uHeadP", headP[0], headP[1], headP[2], headP[3]); p.vec4("uHeadD", headD[0], headD[1], headD[2], headD[3])
         p.vec4("uBoatG", blGlowP[0], blGlowP[1], blGlowP[2], blGlowP[3]); p.vec3("uBoatGC", blGlowC[0], blGlowC[1], blGlowC[2])
@@ -1665,7 +1673,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private fun updateAtmosphere(dt: Float) {
         updateUrban(dt)
-        boatLights()
+        boatLights(); stallLight()
         dayClock -= dt
         if (dayClock <= 0f || !lightInit) { dayClock = 1f; dayLight() }
         if (!lightInit) { lightInit = true; sunClear.copyInto(sunCol); fogClear.copyInto(fogCol); zenithClear.copyInto(zenith) }
@@ -2960,7 +2968,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             "ambulanza" -> { com.blazebaal.venice.jobs.AmbulanceRun.start(world); ambulance().warm() }
             "polizia" -> com.blazebaal.venice.jobs.PoliceRun.start()
             "traghetto" -> com.blazebaal.venice.jobs.TraghettoRun.start(world, boat.x, boat.y)
-            "pesca" -> com.blazebaal.venice.jobs.FishingRun.start(ctx.assets, world.map.lat0, world.map.lon0, boat.x, boat.y, ctx)
+            "pesca" -> { com.blazebaal.venice.jobs.FishingRun.solid = world::solid; com.blazebaal.venice.jobs.FishingRun.start(ctx.assets, world.map.lat0, world.map.lon0, boat.x, boat.y, ctx) }
         }
         if (st != null) Events.post(st.label.uppercase(), android.graphics.Color.WHITE, "", cooldownMs = 0)
     }
@@ -3296,6 +3304,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // one-shot requests from the menus
         if (Controls.requestRespawn) { Controls.requestRespawn = false; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f; findWater(true) }
         if (!Controls.teleportX.isNaN()) {
+            com.blazebaal.venice.jobs.FishingRun.wreck()
             boat.x = Controls.teleportX; boat.y = Controls.teleportY; boat.surge = 0f; boat.sway = 0f
             Controls.teleportX = Float.NaN; Controls.teleportY = Float.NaN
             if (!Bench.teleportHeading.isNaN()) { boat.heading = Bench.teleportHeading; Bench.teleportHeading = Float.NaN; boat.yawRate = 0f }
@@ -3469,6 +3478,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(0)
         gulls?.let { gl ->
             val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }
+            gl.shoal = if (fishing.on) fishing.shoals.gulls() else null
             gl.update(if (paused) 0f else dt, camX, camY, boat.x, boat.y, abs(boat.surge), ((0.11f - boat.waveAmp) / 0.075f).coerceIn(0f, 1f), w[0], w[1], LiveBoats.audio)
             for (c in gl.calls) Audio.event(if (c.size > 3 && c[3] > 0.5f) Audio.EV_SWALLOW else Audio.EV_GULL, c[2], c[0], c[1])
             gl.calls.clear()
@@ -3904,8 +3914,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         if (fishing.on && !exploded) fishSafe("people") {
             val k = lowK()
-            fishing.people(vp, sunDir, litSun(k), litSky(k), litCam()); resetState()
-            fishing.fishes(vp, sunDir, litSun(k), litSky(k), litCam()); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0)
+            // under the fishmonger's lamp in the dark, and only there
+            val sk = litSky(k); if (fishing.market.feet) { val e = 0.55f * k * DayCycle.night; sk[0] += e; sk[1] += e * 0.82f; sk[2] += e * 0.58f }
+            fishing.people(vp, sunDir, litSun(k), sk, litCam()); resetState()
+            fishing.fishes(vp, sunDir, litSun(k), sk, litCam()); resetState()
+            fishing.faces(vp, litCam(), sk, DayCycle.night, 0.85f * k); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0)
         }
         if (police.on) policeSafe("people and glass") {
             val k = lowK()
@@ -4213,6 +4226,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection) Bench.cat(10)
         if (!reflection && !exploded && com.blazebaal.venice.jobs.ErrandRun.on) try { com.blazebaal.venice.jobs.ErrandRun.run?.let { moored?.playerModel?.let { pm -> if (pm[15] != 0f) errandProps.ropes(generic, pm, it) } } } catch (e: Throwable) { android.util.Log.e("Venice", "errand props", e) }
         if (!reflection && !exploded && ambArt != null) ambSafe("ropes") { com.blazebaal.venice.jobs.AmbulanceRun.run?.let { r -> moored?.playerModel?.let { pm -> if (pm[15] != 0f) errandProps.ropes(generic, pm, r.linesOn, r.lineT, r.lines, r.side) } } }
+        if (!reflection && fishing.on && !exploded) fishSafe("ropes") { com.blazebaal.venice.jobs.FishingRun.visit.let { r -> if (r.linesOn) errandProps.ropes(generic, boatFrame(), true, r.lineT, r.lines, r.side, 1.9f, 0.55f) } }
         if (fishing.on && !exploded && !(reflection && Settings.simple)) fishSafe("gear") { fishing.draw(generic, reflection, camX, camY, camZ) }
         if (com.blazebaal.venice.jobs.TraghettoRun.on) { /* your boat is moored away: the gondola is drawn with the traffic */ }
         else if (!exploded && police.on && svc != null) policeSafe("launch") { police.launch(generic, reflection, Settings.simple) }
@@ -4956,10 +4970,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawNavLights(vp: FloatArray) {
         val lightsOn = com.blazebaal.venice.ui.Settings.navLights
         val k = if (!lightsOn) 0f else ((DayCycle.night - 0.25f) / 0.5f).coerceIn(0f, 1f).let { if (com.blazebaal.venice.ui.Settings.dayNight == 1) 0f else it }
-        if (k <= 0f && !bigBoat && remotes.none { it.second[9] < -0.5f }) return
+        if (k <= 0f && !bigBoat && !fishing.on && remotes.none { it.second[9] < -0.5f }) return
         if (glowP == null) { glowP = try { Program(Shaders.GLOW_VS, Shaders.GLOW_FS, "glow") } catch (e: Throwable) { null }; glowMesh = DynMesh(NavLights.F, intArrayOf(3, 2, 3, 1), NavLights.MAX * NavLights.F) }
         val p = glowP ?: return; val mesh = glowMesh ?: return
         nav.begin(camX, camY)
+        if (fishing.on) { fishing.shoals.lights(nav, camX, camY, DayCycle.night); if (DayCycle.night > 0.1f && fishing.market.lamp(stallAt)) nav.light(stallAt[0], stallAt[1], stallAt[2], 1.2f * DayCycle.night, 0.95f * DayCycle.night, 0.55f * DayCycle.night, 0.16f) }
         val cat = moored?.catalog
         // the NPC boats and the other players
         if (k > 0f) for (i in npcPoses.indices) {

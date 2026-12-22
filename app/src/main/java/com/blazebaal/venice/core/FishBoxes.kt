@@ -12,7 +12,7 @@ class FishBoxes(val lay: HudSafe.Layout) {
     private val dl = m + 258 * s; private val dr = w - m - 170 * s
     /** "Prepara la canna" */
     val prepare: FloatArray get() { val q = min(dr - dl, 210 * s) / 2; val c = (dl + dr) / 2; return floatArrayOf(c - q, h - m - 56 * s, c + q, h - m - 8 * s) }
-    /** "Vendi il pescato", over it */
+    /** "Vai al mercato" and what the mooring says, over it */
     val sell: FloatArray get() { val q = min(dr - dl, 180 * s) / 2; val c = (dl + dr) / 2; return floatArrayOf(c - q, h - m - 104 * s, c + q, h - m - 64 * s) }
     // ---- away from it: top left, how to stop, and the ice box
     val quit = box(m, m, m + 156 * s, m + 36 * s)
@@ -33,6 +33,9 @@ class FishBoxes(val lay: HudSafe.Layout) {
     /** the catch card on the right (the fish is held up mid-picture), under the buttons and the banner that ends at [top];
      *  its window for the fish takes what the words leave */
     fun card(top: Float): FloatArray { val q = min(290 * s, w * 0.38f); val y = max(m + 52 * s, top + 6 * s); return box(w - m - q, y, w - m, min(h - m, y + 290 * s)) }
+    /** the market's receipt, in the same place, down to the edge; its button once you are paid */
+    fun receipt(top: Float): FloatArray { val q = min(300 * s, w * 0.40f); val y = max(m + 52 * s, top + 6 * s); return box(w - m - q, y, w - m, h - m) }
+    fun done(top: Float): FloatArray { val r = receipt(top); return floatArrayOf(r[0] + 30 * s, r[3] - 42 * s, r[2] - 30 * s, r[3]) }
     fun pic(c: FloatArray) = floatArrayOf(c[0] + 8 * s, c[1] + 8 * s, c[2] - 8 * s, c[3] - WORDS * s)
     fun free(c: FloatArray) = floatArrayOf(c[0] + 10 * s, c[3] - 46 * s, (c[0] + c[2]) / 2 - 4 * s, c[3] - 10 * s)
     fun keep(c: FloatArray) = floatArrayOf((c[0] + c[2]) / 2 + 4 * s, c[3] - 46 * s, c[2] - 10 * s, c[3] - 10 * s)
