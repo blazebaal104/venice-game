@@ -61,9 +61,10 @@ fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         must(looks.size > 11000) { "${looks.size} different looks" }; "${looks.size} different looks of 12,000; $d"
     }
     test("patrol gestures: everybody moves, nobody jumps: hands within reach through a whole stop") {
-        val a = Act(); val seen = HashSet<Demeanour.G>()
-        for (s in 1L..160L) { val c = Citizens.of(s, 60, 6f, 2026, 12); val k = PatrolCheck(c, 2026, 12); val m = Demeanour(c, 0); val r = java.util.Random(s); k.open(); a.body = if (s % 2 == 0L) Act.Body.SIT else Act.Body.STAND
+        PatrolLines.parse(File(assets, "jobs/police_lines.txt").readText()); val a = Act(); val seen = HashSet<Demeanour.G>()
+        for (s in 1L..160L) { val c = Citizens.of(s, 60, 6f, 2026, 12); val k = PatrolCheck(c, 2026, 12); val m = Demeanour(c, 0); var was: FloatArray? = null; val r = java.util.Random(s); k.open(); a.body = if (s % 2 == 0L) Act.Body.SIT else Act.Body.STAND
             for (n in 0 until 900) { if (k.doing == null && n % 60 == 0) { k.ask?.let { k.answer(0) }; PatrolCheck.Act.values().filter { k.can(it) }.let { if (it.isNotEmpty()) k.start(it[r.nextInt(it.size)]) } }; k.update(1f / 30); m.update(1f / 30, k, false); a.bend = 0.04f; a.lean = 0f; m.pose(a, 0.4f, 3.1f); seen.add(m.now)
+                a.right?.let { g -> was?.let { w -> val step = kotlin.math.sqrt((0..2).map { (g.p[it] - w[it]) * (g.p[it] - w[it]) }.sum()); must(step < 0.13f) { "${m.now}: the hand jumps ${step * 100} cm in a frame" } }; was = g.p.copyOf() } ?: run { was = null }
                 for (g in listOfNotNull(a.left, a.right)) must(kotlin.math.hypot(g.p[0], g.p[1]) < 0.75f && g.p.all { it.isFinite() }) { "${m.now}: hand at ${g.p.toList()}" } } }
         must(seen.size >= 18) { "only $seen" }; "${seen.size} gestures seen"
     }

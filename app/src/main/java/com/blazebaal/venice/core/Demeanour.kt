@@ -93,7 +93,7 @@ class Demeanour(private val c: Citizen, /** 0: at the wheel */ private val i: In
             G.GLANCE -> { look = Pilot.wrap(stern - a.yaw).coerceIn(-1.25f, 1.25f); pitch = 0.22f; a.twist += look * 0.18f }
             G.PALMS -> { val b = 0.028f * sin(w * 5f) * (1.4f - fade) - 0.10f * fade; put(l, 0.29f, 0.26f, 1.13f + b, 0f, 0.3f, -1f, 0.25f, 1f, 0.2f); put(q, 0.27f, -0.28f, 1.11f + b * 0.8f, 0f, -0.3f, -1f, 0.25f, -1f, 0.2f) }
             G.EXPLAIN -> { put(q, 0.36f, -0.18f + 0.09f * sin(w * 3.1f), 1.22f + 0.07f * sin(w * 4.6f), 0.1f, -0.5f, -0.8f, 0.3f, -0.8f, 0.5f); if (sin(w * 0.9f) > -0.2f) put(l, 0.33f, 0.22f + 0.05f * sin(w * 2.7f), 1.14f + 0.05f * sin(w * 3.9f), 0.1f, 0.5f, -0.8f, 0.3f, 0.8f, 0.5f); a.twist += 0.05f * sin(w * 1.7f) }
-            G.POINT -> { val o = 0.35f * e; put(q, 0.36f + o * 0.5f, -0.28f - o * 0.7f, 1.30f + 0.04f * sin(w * 5f), 0.2f, 0f, 1f, 0.5f, 0.85f, 0f); a.twist -= 0.18f * e; look += -0.45f * e * (if (sin(w * 2f) > 0f) 1f else 0f) }
+            G.POINT -> { val o = 0.27f * e; put(q, 0.36f + o * 0.5f, -0.28f - o * 0.7f, 1.30f + 0.04f * sin(w * 5f), 0.2f, 0f, 1f, 0.5f, 0.85f, 0f); a.twist -= 0.18f * e; look += -0.45f * e * (if (sin(w * 2f) > 0f) 1f else 0f) }
             G.CHEST -> put(q, 0.19f, 0.02f, 1.27f + 0.015f * sin(w * 8f), 1f, 0f, 0.1f, 0f, 0.2f, 1f)
             G.SHRUG -> { val b = 0.10f * sin((t / now.takes).coerceIn(0f, 1f) * PI.toFloat()); put(l, 0.22f, 0.36f, 1.10f + b, 0f, 0.2f, -1f, 0.2f, 1f, 0f); put(q, 0.22f, -0.36f, 1.10f + b, 0f, -0.2f, -1f, 0.2f, -1f, 0f); a.lean -= 0.03f; pitch -= 0.08f }
             // the fingers gathered, going up and down: "but what do you want?"
