@@ -17,26 +17,36 @@ enum class TriageCode(val title: String, val color: Int, val slack: Float, val d
     RED("CODICE ROSSO", 0xFFFF4B3E.toInt(), 1.2f, 28f, 64f, 120f, true)
 }
 
-class AmbCall(val code: TriageCode, val patient: String, val symptoms: String, val sitting: Boolean, val relatives: Int, val seed: Long, val trip: JobTrip) {
+/** what is taken ashore first: the right one for the symptoms makes the patient better, a wrong one loses time */
+enum class AmbKit(val title: String) { OXYGEN("OSSIGENO"), HEART("MONITOR E DAE"), SPLINT("STECCHE E COLLARE"), BAG("BORSA MEDICA") }
+
+class AmbCall(val code: TriageCode, val patient: String, val symptoms: String, val sitting: Boolean, val relatives: Int, val seed: Long, val trip: JobTrip, val kit: AmbKit = AmbKit.BAG) {
+    /** three kits to choose from, the right one among them */
+    val kits: List<AmbKit> = Random(seed xor 77L).let { r -> val l = AmbKit.values().filter { it != kit }.toMutableList(); java.util.Collections.shuffle(l, r); (l.take(2) + kit).toMutableList().also { java.util.Collections.shuffle(it, r) } }
     val address get() = trip.a.name
     companion object {
-        private class S(val code: TriageCode, val text: String, val sitting: Boolean)
+        private class S(val code: TriageCode, val text: String, val sitting: Boolean, val kit: AmbKit, val mother: Boolean = false)
         private val W = TriageCode.WHITE; private val G = TriageCode.GREEN; private val Y = TriageCode.YELLOW; private val R = TriageCode.RED
+        private val OX = AmbKit.OXYGEN; private val DAE = AmbKit.HEART; private val SPL = AmbKit.SPLINT; private val BAG = AmbKit.BAG
         private val ALL = listOf(
-            S(W, "Ha una caviglia gonfia, non riesce a camminare", true), S(W, "Deve fare un controllo in ospedale, cammina a fatica", true), S(W, "Mal di schiena forte, non riesce ad alzarsi", false),
-            S(G, "Febbre alta da ieri e molta debolezza", true), S(G, "È scivolato sui gradini, gli fa male il polso", true), S(G, "Giramenti di testa, si è dovuto sedere", true), S(G, "Una caduta in casa, ha male a un'anca", false),
-            S(Y, "Fa fatica a respirare", true), S(Y, "È svenuto e si è ripreso, è ancora confuso", false), S(Y, "Una reazione allergica, ha il viso gonfio", true), S(Y, "Forte dolore alla pancia", false),
-            S(R, "Dolore al petto e sudore freddo", true), S(R, "Non risponde bene, parla a fatica", false), S(R, "Ha perso i sensi, respira", false))
+            S(W, "Ha una caviglia gonfia, non riesce a camminare", true, SPL), S(W, "Deve fare un controllo in ospedale, cammina a fatica", true, BAG), S(W, "Mal di schiena forte, non riesce ad alzarsi", false, SPL),
+            S(W, "Una medusa al Lido, ha il braccio arrossato", true, BAG),
+            S(G, "Febbre alta da ieri e molta debolezza", true, BAG), S(G, "È scivolato sui gradini, gli fa male il polso", true, SPL), S(G, "Giramenti di testa, si è dovuto sedere", true, DAE), S(G, "Una caduta in casa, ha male a un'anca", false, SPL),
+            S(G, "Una scottatura alla mano in cucina", true, BAG),
+            S(Y, "Fa fatica a respirare", true, OX), S(Y, "È svenuto e si è ripreso, è ancora confuso", false, DAE), S(Y, "Una reazione allergica, ha il viso gonfio", true, BAG), S(Y, "Forte dolore alla pancia", false, BAG),
+            S(Y, "Una crisi d'asma, lo spray non basta più", true, OX), S(Y, "È finito in acqua dalla riva, l'hanno tirato su: trema dal freddo", false, OX), S(Y, "Sta per nascere un bambino, le doglie sono vicine", false, BAG, true),
+            S(R, "Dolore al petto e sudore freddo", true, DAE), S(R, "Non risponde bene, parla a fatica", false, OX), S(R, "Ha perso i sensi, respira", false, DAE),
+            S(R, "Il bambino sta nascendo adesso, bisogna correre", false, BAG, true))
         private val WHO = listOf("Signore, %d anni", "Signora, %d anni")
         fun make(trip: JobTrip, seed: Long): AmbCall {
             val r = Random(seed); val u = r.nextFloat()
             // the worst codes are the rarest; a special call is always serious
             val code = if (trip.special) (if (u < 0.5f) Y else R) else if (u < 0.14f) W else if (u < 0.45f) G else if (u < 0.80f) Y else R
             val s = ALL.filter { it.code == code }.let { it[r.nextInt(it.size)] }
-            val f = r.nextBoolean(); val age = 34 + r.nextInt(52)
-            return AmbCall(code, WHO[if (f) 1 else 0].format(age), if (f) feminine(s.text) else s.text, s.sitting, 1 + r.nextInt(2), r.nextLong(), trip).also { it.female = f }
+            val f = r.nextBoolean() || s.mother; val age = if (s.mother) 24 + r.nextInt(15) else 34 + r.nextInt(52)
+            return AmbCall(code, WHO[if (f) 1 else 0].format(age), if (f) feminine(s.text) else s.text, s.sitting, 1 + r.nextInt(2), r.nextLong(), trip, s.kit).also { it.female = f }
         }
-        private fun feminine(t: String) = t.replace("scivolato", "scivolata").replace("gli fa male", "le fa male").replace("si è dovuto", "si è dovuta").replace("svenuto", "svenuta").replace("si è ripreso", "si è ripresa").replace("confuso", "confusa")
+        private fun feminine(t: String) = t.replace("scivolato", "scivolata").replace("gli fa male", "le fa male").replace("si è dovuto", "si è dovuta").replace("svenuto", "svenuta").replace("si è ripreso", "si è ripresa").replace("confuso", "confusa").replace("finito in acqua", "finita in acqua").replace("l'hanno tirato su", "l'hanno tirata su")
     }
     var female = false; private set
 }
@@ -58,11 +68,16 @@ class PatientState(val code: TriageCode, seed: Long, val care: Int, val soft: In
     val softK get() = 1f - 0.10f * soft
     val word get() = if (condition > 70f) "stabile" else if (condition > 40f) "sofferente" else if (condition > 15f) "grave" else "critico"
 
+    /** the right kit was used: better at once, and it goes down more slowly from now on */
+    var treated = false; private set
+    fun treat() { treated = true; condition = min(98f, condition + 7f); stress *= 0.4f }
+    /** the boat braked or jerked: [k] 0..1 this second */
+    fun jolt(k: Float, dt: Float) { hurt(1.2f * k * dt * softK); stress = (stress + 0.55f * k * dt * softK).coerceIn(0f, 1f); rough += dt * k; calm = 0f }
     fun hurt(points: Float) { condition = (condition - points).coerceAtLeast(3f) }
     /** [side]: sideways push of the turn (m/s2); [impact]: a knock this frame (m/s); [slam]: a hard landing (0..) */
     fun update(dt: Float, side: Float, impact: Float, slam: Float, par: Float) {
         total += dt
-        hurt(code.drain / max(40f, par) * dt * careK)
+        hurt(code.drain / max(40f, par) * dt * careK * (if (treated) 0.8f else 1f))
         val turn = (abs(side) - 4.5f).coerceAtLeast(0f)
         if (turn > 0f) { hurt(turn * 0.28f * dt * softK); stress += turn * 0.16f * dt * softK; rough += dt }
         if (slam > 0.35f) { hurt(slam * 1.1f * dt * softK); stress += slam * 0.5f * dt * softK; rough += dt * 0.7f }
@@ -133,12 +148,16 @@ class Ambulance(private val world: WorldMap, seed: Long) {
     sealed class Ev {
         class Info(val text: String, val sub: String = "", val good: Boolean = true) : Ev()
         class Say(val text: String) : Ev()
+        /** the radio: the dispatcher, or [me] answering */
+        class Radio(val text: String, val me: Boolean = false) : Ev()
         class Dock(val kind: Int) : Ev()          // 0 alongside, 1 a bump, 2 cast off
         class Paid(val eur: Float, val stars: Int) : Ev()
         object Doors : Ev()
     }
     /** the last call's marks, for the card at the end */
-    class Result(val call: AmbCall, val condition: Float, val before: Float, val smooth: Float, val knocks: Int, val seconds: Float, val allowed: Float, val stars: Int, val eur: Float)
+    class Result(val call: AmbCall, val condition: Float, val before: Float, val smooth: Float, val knocks: Int, val seconds: Float, val allowed: Float, val stars: Int, val eur: Float,
+        /** the pay, piece by piece: the call, the patient's condition, the smooth ride, on time */
+        val base: Float, val forCare: Float, val forRide: Float, val forTime: Float, val response: Float, val kitRight: Boolean)
 
     private val rnd = Random(seed)
     var phase = Phase.IDLE; private set
@@ -155,7 +174,15 @@ class Ambulance(private val world: WorldMap, seed: Long) {
     var t = 0f; private set; var clock = 0f; private set; var allowed = 1f; private set
     /** the scene runs faster while this is held */
     var hurry = false
-    var siren = true
+    /** the crew works the switches: the blue lights, the siren (the siren brings the lights on with it) */
+    var siren = false; set(v) { field = v; if (v) beacons = true }
+    var beacons = false; set(v) { field = v; if (!v) siren = false }
+    /** the kit taken ashore, null: none chosen yet */
+    var kit: AmbKit? = null; private set
+    val choosing get() = phase == Phase.RESCUE && kit == null && t in KIT_FROM..KIT_TO
+    fun choose(i: Int) { val c = call ?: return; if (!choosing) return; val k = c.kits.getOrNull(i) ?: return; kit = k; if (k == c.kit) state?.treat() else state?.hurt(2f)
+        said.add(Ev.Say(if (k == c.kit) "Giusto, è quello che serve" else "Non è questo: serve ${KIT_SAY.getValue(c.kit)}, vado io")) }
+    private val said = ArrayList<Ev>(); private var update1 = -1f; private var slowT = 0f; private var acc = 0f; private var prevV = 0f; private var askedT = 0f; private var response = 0f
     var careLevel = 0; var softLevel = 0; var levels = 0
     var done = 0; private set
     private var time = 0f; private var par = 60f; private var late = false; private var sayT = 0f; private var opened = false
@@ -172,21 +199,24 @@ class Ambulance(private val world: WorldMap, seed: Long) {
 
     fun assign(trip: JobTrip) {
         val c = AmbCall.make(trip, rnd.nextLong()); call = c; state = PatientState(c.code, c.seed, careLevel, softLevel)
-        clock = 0f; allowed = 25f + JobRules.parSeconds("ambulanza", trip.toA, 0f) * c.code.slack; late = false; siren = c.code.siren
+        clock = 0f; allowed = 25f + JobRules.parSeconds("ambulanza", trip.toA, 0f) * c.code.slack; late = false; kit = null; update1 = allowed * (0.30f + 0.2f * rnd.nextFloat()); slowT = 0f; askedT = 0f; response = 0f
         result = null; go(Phase.CALL); shore(true, trip.a)
+        said.add(Ev.Radio("Centrale a idroambulanza: ${c.code.title.lowercase()}. ${c.symptoms}. ${c.address}."))
     }
-    fun accept() { if (phase == Phase.CALL) go(Phase.TO_PATIENT) }
+    fun accept() { if (phase == Phase.CALL) { go(Phase.TO_PATIENT); said.add(Ev.Radio(if (rnd.nextBoolean()) "Ricevuto centrale, partiamo subito." else "Ricevuto, siamo in acqua.", true)) } }
     private fun go(p: Phase) { phase = p; t = 0f; hint = if (driving) "Avvicinati al punto" else "" }
 
     /** the people waiting ashore, in place before the boat is: the berth is worked out for the way it is most likely to lie */
     private fun shore(rescue: Boolean, p: CallPoint, h: Float = atan2(p.nx, -p.ny)) {
         val b = AmbPlaces.berth(p, h); berth[0] = b.x; berth[1] = b.y; berth[2] = b.h; side = b.side; tailT = -1f
-        val c = call!!; scene = AmbulanceScene(rescue, b.side, b.edge, b.z, c.sitting, c.relatives, careLevel >= 4); scene!!.waiting(0f)
+        val c = call!!; scene = AmbulanceScene(rescue, b.side, b.edge, b.z, c.sitting, c.relatives, careLevel >= 4 || c.code == TriageCode.RED); scene!!.waiting(0f)
     }
 
     /** [side]: the sideways push of the turn, m/s2; [slam] a hard landing on the water */
     fun update(dt: Float, x: Float, y: Float, h: Float, v: Float, push: Float, impact: Float, slam: Float): List<Ev> {
         val ev = ArrayList<Ev>(2); time += dt; lastV = v; val s = state; val c = call
+        if (said.isNotEmpty()) { ev.addAll(said); said.clear() }
+        if (dt > 1e-4f) acc += ((v - prevV) / dt - acc) * min(1f, dt * 5f); prevV = v
         if (pendingDock >= 0) { ev.add(Ev.Dock(pendingDock)); pendingDock = -1 }
         held = false
         if (pushT >= 0f) {
@@ -202,15 +232,25 @@ class Ambulance(private val world: WorldMap, seed: Long) {
             Phase.TO_PATIENT -> {
                 clock += dt; hint = moorHint(x, y, h, v, c!!.trip.a)
                 if (!late && clock > allowed) { late = true; s!!.hurt(6f); ev.add(Ev.Info("Sei in ritardo", "il paziente peggiora", false)) }
+                // the siren is the crew's to switch on: a word if it's needed and still off
+                if (c!!.code.siren && !siren && askedT >= 0f) { askedT += dt; if (askedT > 5f) { askedT = -1f; ev.add(Ev.Info("Accendi lampeggianti e sirena", "le barche si spostano quando ti sentono")) } }
+                if (update1 > 0f && clock > update1) { update1 = -1f
+                    if (c.code >= TriageCode.YELLOW && rnd.nextFloat() < 0.5f) { s!!.hurt(4f); ev.add(Ev.Radio("Attenzione, il paziente è peggiorato. Fate presto.")) }
+                    else ev.add(Ev.Radio(if (rnd.nextBoolean()) "Vi aspettano sulla fondamenta, vi fanno segno loro." else "I parenti sono con il paziente, condizioni stabili.")) }
                 scene?.waiting(time)
             }
             Phase.TO_HOSPITAL -> {
                 clock += dt; hint = moorHint(x, y, h, v, c!!.trip.b); val b = s!!.condition
                 s.update(dt, push, impact, slam, par); sayT -= dt
+                // a hard stop throws the stretcher about; dawdling with a serious patient costs too
+                val brake = ((-acc - 4.5f) / 5f).coerceIn(0f, 1f); if (brake > 0f && t > 1f) s.jolt(brake, dt)
+                val near = hypot(c.trip.b.cx - x, c.trip.b.cy - y) < 90f
+                slowT = if (c.code >= TriageCode.YELLOW && t > 8f && abs(v) < 3f && !near) slowT + dt else 0f; if (slowT > 5f) s.hurt(0.4f * dt)
                 if (sayT <= 0f) {
-                    val w = if (impact > 1.8f) "Piano! Il paziente ha sentito il colpo" else if (abs(push) > 6.5f) "Più dolce in curva, per favore" else if (b > 40f && s.condition <= 40f) "Sta peggiorando, dobbiamo arrivare" else if (slam > 0.8f) "Prendila più piano sull'onda" else null
+                    val w = if (impact > 1.8f) "Piano! Il paziente ha sentito il colpo" else if (abs(push) > 6.5f) "Più dolce in curva, per favore" else if (b > 40f && s.condition <= 40f) "Sta peggiorando, dobbiamo arrivare" else if (slam > 0.8f) "Prendila più piano sull'onda" else if (brake > 0.5f) "Frena più dolce, la barella si muove" else if (slowT > 6f) "Non possiamo andare così piano, muoviamoci" else null
                     if (w != null) { ev.add(Ev.Say(w)); sayT = 9f }
                 }
+                if (hospT > 0f) { hospT -= dt; if (hospT <= 0f) ev.add(Ev.Radio("Ricevuto. Il pronto soccorso è avvisato, vi aspettano al pontile.")) }
                 if (tailT < 0f) scene?.underWay(true, s.stress, time)
             }
             Phase.MOOR_A, Phase.MOOR_B -> {
@@ -227,8 +267,9 @@ class Ambulance(private val world: WorldMap, seed: Long) {
                 if (t >= sc.duration) {
                     linesOn = false; lineT = 0f; berth.copyInto(from); pushT = 0f; ev.add(Ev.Dock(2))
                     if (phase == Phase.RESCUE) {
-                        clock = 0f; par = JobRules.parSeconds("ambulanza", c!!.trip.run, 0f); allowed = 25f + par * c.code.slack; go(Phase.TO_HOSPITAL); shoreLater = true
-                        ev.add(Ev.Info("Paziente a bordo", "all'Ospedale Civile, senza scossoni"))
+                        ev.add(Ev.Radio("Centrale, paziente a bordo. ${c!!.code.title.lowercase().replaceFirstChar { it.uppercase() }}, andiamo al Civile.", true))
+                        clock = 0f; par = JobRules.parSeconds("ambulanza", c.trip.run, 0f); allowed = 25f + par * c.code.slack; go(Phase.TO_HOSPITAL); shoreLater = true
+                        ev.add(Ev.Info("Paziente a bordo", "all'Ospedale Civile, senza scossoni")); hospT = 7f
                     } else { tailT = 0f; ev.add(pay()); go(Phase.RESULT) }
                 }
             }
@@ -236,6 +277,7 @@ class Ambulance(private val world: WorldMap, seed: Long) {
         }
         return ev
     }
+    private var hospT = 0f
     private val from = FloatArray(3); private var pendingDock = -1; private var shoreLater = false
     private fun hold(x: Float, y: Float, h: Float) { auto[0] = x; auto[1] = y; auto[2] = h; held = true }
     /** the result has been read */
@@ -253,7 +295,9 @@ class Ambulance(private val world: WorldMap, seed: Long) {
         var eur = JobRules.pay("ambulanza", c.trip.toA + c.trip.run, work, skill) * (1f + 0.03f * levels)
         if (c.trip.special) eur *= JobRules.ranges["ambulanza"]?.specialPay ?: 1f
         val stars = if (s.condition < 15f) 1 else (1 + (mark * 4.4f).toInt()).coerceIn(1, 5)
-        done++; result = Result(c, s.condition, s.first, s.smooth, s.knocks, clock, allowed, stars, eur)
+        val one = eur / skill; val low = s.condition < 15f; fun part(k: Float) = if (low) 0f else one * 0.4f * k
+        done++; result = Result(c, s.condition, s.first, s.smooth, s.knocks, clock, allowed, stars, eur, if (low) eur else one * 0.8f, part(0.55f * kept), part(0.25f * s.smooth), part(if (onTime) 0.20f else 0f), response, kit == c.kit)
+        said.add(Ev.Radio(if (stars >= 4) "Ottimo lavoro, equipaggio. Tornate disponibili." else if (stars >= 2) "Ricevuto, paziente consegnato. Restate in ascolto." else "Il paziente è arrivato molto grave. Ne parliamo in base."))
         return Ev.Paid(eur, stars)
     }
 
@@ -273,10 +317,11 @@ class Ambulance(private val world: WorldMap, seed: Long) {
         val e = AmbPlaces.berth(p, h)
         Mooring.lines(berth[0] + hx * 3.6f, berth[1] + hy * 3.6f, berth[0] - hx * 3.1f, berth[1] - hy * 3.1f, p.x, p.y, p.nx, p.ny, e.z, posts).copyInto(lines); linesOn = true; lineT = 0f
         pendingDock = if (vd == Mooring.Verdict.SLOPPY) 1 else 0
-        if (vd == Mooring.Verdict.SLOPPY && loaded) state?.hurt(4f)
+        if (vd == Mooring.Verdict.SLOPPY && loaded) state?.hurt(4f); if (phase == Phase.TO_PATIENT) response = clock
         go(if (phase == Phase.TO_PATIENT) Phase.MOOR_A else Phase.MOOR_B); return true
     }
-    fun stop() { phase = Phase.IDLE; held = false; linesOn = false; pushT = -1f; scene = null; call = null; state = null }
+    fun stop() { siren = false; beacons = false; said.clear(); phase = Phase.IDLE; held = false; linesOn = false; pushT = -1f; scene = null; call = null; state = null }
 
-    companion object { const val CALL_S = 12f; const val RESULT_S = 10f }
+    companion object { const val CALL_S = 12f; const val RESULT_S = 12f; const val KIT_FROM = 0.6f; const val KIT_TO = 15f
+        private val KIT_SAY = mapOf(AmbKit.OXYGEN to "l'ossigeno", AmbKit.HEART to "il monitor", AmbKit.SPLINT to "il collare con le stecche", AmbKit.BAG to "la borsa medica") }
 }

@@ -671,8 +671,8 @@ private fun Suite.define() {
     test("dashboards: every boat has its own, real-size dials, nothing overlaps, the wheel never hides the main gauges") {
         val D = com.blazebaal.venice.core.Dashes; val H = com.blazebaal.venice.core.Helms
         val out = ArrayList<String>(); val looks = HashSet<String>()
-        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi") {
-            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
+        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi" + "idroambulanza") {
+            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; "idroambulanza" -> H.service(id)!!; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
             val d = D.forHelm(id, h) ?: error("$id has no dashboard")
             val p = D.problems(d); check(p.isEmpty()) { p.joinToString("; ") }
             looks.add("${d.look.face}/${d.look.bezel}/${d.look.plate}/${d.gauges.size}/${d.screens.size}")
@@ -1138,6 +1138,18 @@ private fun Suite.define() {
         for (k in 0 until 6) { val t = JobTrips.pick("ambulanza", all, emptyList(), listOf("Ospedale"), x, y, pl, rnd) ?: throw Failed("nobody to help from $x, $y")
             val w = pl.routeFit(t.a.cx, t.a.cy, t.b.cx, t.b.cy, r.beam, r.air) ?: throw Failed("no way from ${t.a.name}"); check(RouteFit.problem(w, world, r.beam, r.air, Obstacles.headroom) == null) { "does not fit from ${t.a.name}" }; x = t.b.cx; y = t.b.cy }
         "${ok.size} of ${pts.count { it.kind == 0 }} quays"
+    }
+    test("ambulance: lights and siren, the radio, the kit, dawdling and hard stops") {
+        val a = CallPoint(0f, 0f, 0f, 1f, 0, "Prova"); val m = Ambulance(world, 11L)
+        m.siren = true; check(m.beacons) { "the siren without its lights" }; m.beacons = false; check(!m.siren) { "the siren with the lights off" }
+        val r = java.util.Random(3); val seen = HashSet<String>()
+        repeat(400) { val c = AmbCall.make(JobTrip(a, a, 500f, 800f, false), r.nextLong()); seen.add(c.symptoms); check(c.kits.size == 3 && c.kits.toSet().size == 3 && c.kit in c.kits) { "kits ${c.kits} for ${c.kit}" }
+            if ("bambino" in c.symptoms) check(c.female && "Signora" in c.patient) { "a birth: ${c.patient}" } }
+        check(seen.size >= 18) { "only ${seen.size} cases" }
+        val p = PatientState(TriageCode.RED, 5L, 0, 0); val q = PatientState(TriageCode.RED, 5L, 0, 0); q.treat(); check(q.condition > p.condition + 5f) { "the kit doesn't help" }
+        repeat(600) { p.update(0.05f, 0f, 0f, 0f, 60f); q.update(0.05f, 0f, 0f, 0f, 60f) }; check(q.condition - p.condition > 7f) { "the kit doesn't last" }
+        val b = p.condition; repeat(20) { p.jolt(1f, 0.05f) }; check(p.condition < b - 0.8f && p.stress > 0.3f) { "a hard stop does nothing" }
+        "${seen.size} cases"
     }
     test("ambulance: a whole call, smooth or rough: the patient's condition, the heart, the marks, the pay") {
         JobRules.parse(File(assets, "jobs/jobs.txt").readText())
