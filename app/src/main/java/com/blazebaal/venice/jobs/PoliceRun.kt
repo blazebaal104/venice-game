@@ -263,7 +263,7 @@ object PoliceRun {
             missionT -= dt; val f = making
             if (missionT <= 0f && f == null) { val x = boat.x; val y = boat.y; val pts = (JobPoints.points ?: return).filter { it.name.isNotBlank() }; val k = PoliceMission.pick(bigR, dark(), lastBig); val sd = bigR.nextLong(); val nt = dark(); val tp = JobRules.boats["polizia"]?.topKmh(JobBook.lv(def, 0)) ?: 110f
                 making = exec.submit<PoliceMission?> { try { PoliceMission(k, world, pts, sd, x, y, nt, tp) } catch (t: Throwable) { android.util.Log.e("Venice", "mission", t); null } } }
-            else if (f != null && f.isDone) { making = null; missionT = 300f; val q = try { f.get() } catch (e: Exception) { null }; if (q != null) { missionOffer = MissionOffer(q); line = null; Audio.event(Audio.EV_RADIO, 1f); PoliceVoice.say("Centrale a pattuglia uno, intervento speciale. " + String.format(q.kind.call, q.from.name), PoliceVoice.RADIO) } }
+            else if (f != null && f.isDone) { making = null; missionT = 300f; val q = try { f.get() } catch (e: Exception) { null }; if (q != null) { missionOffer = MissionOffer(q); line = null; Audio.event(Audio.EV_RADIO, 1f); PoliceVoice.say("Centrale a pattuglia uno, intervento speciale. " + String.format(q.kind.call, q.from.name), PoliceVoice.ROOM, PoliceVoice.CALL) } }
             return
         }
         if (tap == 3) { Events.post("INTERVENTO ABBANDONATO", Events.WARN, m.kind.title, cooldownMs = 0); rate(-0.15f, "Intervento abbandonato"); endMission(); return }

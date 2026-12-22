@@ -472,7 +472,7 @@ object Audio {
     @Volatile var radioVol = 0.9f
     class Speech(val pcm: ShortArray, val gain: Float, val air: Boolean, val loud: Boolean, p: FloatArray?) {
         @Volatile var done = false; @Volatile var x = Float.NaN; @Volatile var y = 0f; @Volatile var z = 1.6f
-        internal var i = 0; internal var gl = 0f; internal var gr = 0f; internal var tl = 0f; internal var tr = 0f; internal var a = 1f; internal var send = 0f; internal val lp = OnePole(); internal var first = true
+        internal var i = 0; internal var gl = 0f; internal var gr = 0f; internal var tl = 0f; internal var tr = 0f; internal var a = 1f; internal var send = 0f; private var z1 = 0f; internal fun low(v: Float): Float { z1 += (v - z1) * a; return z1 }; internal var first = true
         init { p?.let { move(it) } }
         fun move(p: FloatArray) { y = p[1]; z = p[2]; x = p[0] }
     }
@@ -999,7 +999,7 @@ object Audio {
                 val s = if (m.kind == MOVE_SIREN) m.lp2.lp(m.lp.lp(m.x?.next(m.rate) ?: 0f, m.a), m.a) else m.lp.lp((m.x?.next(m.rate) ?: 0f) * m.ga + (m.z?.next(m.rate * (0.94f + 0.08f * m.work)) ?: 0f) * m.gc, m.a) + m.lq.lp(m.y?.next(m.rate) ?: 0f, m.a2) * m.gb * 1.7f
                 val o = s * m.env; sl += o * m.gl * (1f - duck * 0.7f); sr += o * m.gr * (1f - duck * 0.7f); send += o * (m.gl + m.gr) * 0.5f * m.send
             }
-            speaker?.let { s -> if (!s.done) { if (s.i >= s.pcm.size) s.done = true else { s.gl += (s.tl - s.gl) * 0.002f; s.gr += (s.tr - s.gr) * 0.002f; val o = s.lp.lp(s.pcm[s.i++] * (1f / 32768f), s.a); sl += o * s.gl; sr += o * s.gr; send += o * (s.gl + s.gr) * 0.5f * s.send } } }
+            speaker?.let { s -> if (!s.done) { if (s.i >= s.pcm.size) s.done = true else { s.gl += (s.tl - s.gl) * 0.002f; s.gr += (s.tr - s.gr) * 0.002f; val o = s.low(s.pcm[s.i++] * (1f / 32768f)); sl += o * s.gl; sr += o * s.gr; send += o * (s.gl + s.gr) * 0.5f * s.send } } }
             // ---------------- the ambulance's siren: its own two tones
             if (siren || sirenEnv > 0.001f) {
                 sirenEnv += ((if (siren) 1f else 0f) - sirenEnv) * 0.0004f
