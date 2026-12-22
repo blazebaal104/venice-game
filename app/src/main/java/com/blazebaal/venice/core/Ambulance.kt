@@ -194,7 +194,7 @@ class Ambulance(private val world: WorldMap, seed: Long) {
     val canMoor get() = driving && hint.isEmpty()
     /** the patient is on the stretcher in the cabin */
     val loaded get() = phase == Phase.TO_HOSPITAL || phase == Phase.MOOR_B
-    val sirenOn get() = siren && driving
+    val sirenOn get() = siren && (driving || phase == Phase.IDLE || phase == Phase.CALL || phase == Phase.RESULT)
     val left get() = allowed - clock
 
     fun assign(trip: JobTrip) {
@@ -203,7 +203,7 @@ class Ambulance(private val world: WorldMap, seed: Long) {
         result = null; go(Phase.CALL); shore(true, trip.a)
         said.add(Ev.Radio("Centrale a idroambulanza: ${c.code.title.lowercase()}. ${c.symptoms}. ${c.address}."))
     }
-    fun accept() { if (phase == Phase.CALL) { go(Phase.TO_PATIENT); said.add(Ev.Radio(if (rnd.nextBoolean()) "Ricevuto centrale, partiamo subito." else "Ricevuto, siamo in acqua.", true)) } }
+    fun accept() { if (phase == Phase.CALL) { go(Phase.TO_PATIENT); said.add(Ev.Radio("", true)) } }
     private fun go(p: Phase) { phase = p; t = 0f; hint = if (driving) "Avvicinati al punto" else "" }
 
     /** the people waiting ashore, in place before the boat is: the berth is worked out for the way it is most likely to lie */
@@ -267,8 +267,8 @@ class Ambulance(private val world: WorldMap, seed: Long) {
                 if (t >= sc.duration) {
                     linesOn = false; lineT = 0f; berth.copyInto(from); pushT = 0f; ev.add(Ev.Dock(2))
                     if (phase == Phase.RESCUE) {
-                        ev.add(Ev.Radio("Centrale, paziente a bordo. ${c!!.code.title.lowercase().replaceFirstChar { it.uppercase() }}, andiamo al Civile.", true))
-                        clock = 0f; par = JobRules.parSeconds("ambulanza", c.trip.run, 0f); allowed = 25f + par * c.code.slack; go(Phase.TO_HOSPITAL); shoreLater = true
+                        ev.add(Ev.Radio(ABOARD[rnd.nextInt(ABOARD.size)]))
+                        clock = 0f; par = JobRules.parSeconds("ambulanza", c!!.trip.run, 0f); allowed = 25f + par * c.code.slack; go(Phase.TO_HOSPITAL); shoreLater = true
                         ev.add(Ev.Info("Paziente a bordo", "all'Ospedale Civile, senza scossoni")); hospT = 7f
                     } else { tailT = 0f; ev.add(pay()); go(Phase.RESULT) }
                 }
@@ -323,5 +323,8 @@ class Ambulance(private val world: WorldMap, seed: Long) {
     fun stop() { siren = false; beacons = false; said.clear(); phase = Phase.IDLE; held = false; linesOn = false; pushT = -1f; scene = null; call = null; state = null }
 
     companion object { const val CALL_S = 12f; const val RESULT_S = 12f; const val KIT_FROM = 0.6f; const val KIT_TO = 15f
+        /** the dispatcher knows you have them aboard: you never speak */
+        private val ABOARD = listOf("Ok, confermato, paziente preso in carico. Dirigetevi verso l'Ospedale Civile.", "Perfetto, paziente a bordo. Al Civile vi aspettano.", "Vi vediamo in movimento: paziente in custodia, andate al pronto soccorso.",
+            "Confermato, il paziente è con voi. Rotta sull'Ospedale Civile.", "Bene così, paziente dentro. Portatelo al Civile senza scossoni.", "Ricevuta la posizione, paziente imbarcato. Il pronto soccorso è avvisato.")
         private val KIT_SAY = mapOf(AmbKit.OXYGEN to "l'ossigeno", AmbKit.HEART to "il monitor", AmbKit.SPLINT to "il collare con le stecche", AmbKit.BAG to "la borsa medica") }
 }

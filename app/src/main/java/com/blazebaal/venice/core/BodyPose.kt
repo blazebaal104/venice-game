@@ -105,7 +105,9 @@ class BodyPose(val rig: BodyRig) {
             val vm = hypot(evx, evy); if (vm > 1.35f) { evx *= 1.35f / vm; evy *= 1.35f / vm }
             ex += evx * dt; ey += evy * dt
             evyaw = ((evyaw - 36f * eyaw * dt) / (1f + 12f * dt + 36f * dt * dt)).coerceIn(-3f, 3f); eyaw += evyaw * dt
-            z += (floor - z) * (1f - exp(-dt * 7f))
+            // on steps the hips go by the two feet, not by the edge the middle happens to be over
+            val on = if (act.ground != null && being == Act.Body.STAND) 0.5f * ((if (swing[0] >= 0f) gz[0] else fz[0]) + (if (swing[1] >= 0f) gz[1] else fz[1])) else floor
+            z += (on - z) * (1f - exp(-dt * 7f))
         }
         val ox = x; val oy = y; val oyaw = yaw
         ax = act.x; ay = act.y; ayaw = act.yaw
@@ -125,6 +127,7 @@ class BodyPose(val rig: BodyRig) {
         for (i in 0..3) mw[i] /= max(1e-4f, sum)
     }
 
+    private fun under(act: Act, x: Float, y: Float, floor: Float) = if (being == Act.Body.STAND) act.ground?.invoke(x, y) ?: floor else floor
     // ---- the feet: planted in the frame, or on their way to the next place
     private val fx = FloatArray(2); private val fy = FloatArray(2); private val fz = FloatArray(2); private val fw = FloatArray(2)   // flat on the floor under the ankle, and yaw
     private val sx = FloatArray(2); private val sy = FloatArray(2); private val sz = FloatArray(2); private val syaw = FloatArray(2) // where the step began
@@ -189,12 +192,12 @@ class BodyPose(val rig: BodyRig) {
             val e = M.smooth(swing[i]); val up = sin(PI.toFloat() * swing[i].coerceIn(0f, 1f))
             fx[i] = sx[i] + (gx[i] - sx[i]) * e; fy[i] = sy[i] + (gy[i] - sy[i]) * e
             // up early for a step up, down late for a step down
-            gz[i] += (floor - gz[i]).coerceIn(-1.5f * dt, 1.5f * dt); val rise = gz[i] - sz[i]
+            gz[i] += (under(act, gx[i], gy[i], floor) - gz[i]).coerceIn(-1.5f * dt, 1.5f * dt); val rise = gz[i] - sz[i]
             val ez = M.smooth(swing[i] * 1.7f - 0.7f * M.smooth(0.5f - rise * 10f))
             fz[i] = sz[i] + rise * ez + (0.022f + 0.05f * min(1f, stepLen[i] / 0.5f)) * h * up + max(0f, abs(rise) - 0.02f) * 0.5f * up
             fw[i] = syaw[i] + M.wrap(gw[i] - syaw[i]) * e
             if (swing[i] >= 1f) { swing[i] = -1f; fz[i] = gz[i] }
-        } else if (abs(fz[i] - floor) < 0.04f) fz[i] += (floor - fz[i]) * (1f - exp(-dt * 12f))
+        } else { val f = under(act, fx[i], fy[i], floor); if (abs(fz[i] - f) < 0.04f) fz[i] += (f - fz[i]) * (1f - exp(-dt * 12f)) }
         if (swing[0] < 0f && swing[1] < 0f && mw[3] < 0.5f && dt > 0f) {
             var lift = -1
             if (walking) {
@@ -206,13 +209,13 @@ class BodyPose(val rig: BodyRig) {
                 var worst = if (being == Act.Body.SIT) 0.13f else 0.075f
                 for (i in 0..1) {
                     home(act, i, act.x, act.y, act.yaw)
-                    val e = hypot(fx[i] - hm[0], fy[i] - hm[1]) + 0.25f * abs(M.wrap(fw[i] - hm[2])) + (if (abs(fz[i] - floor) >= 0.04f) 1f else 0f)
+                    val e = hypot(fx[i] - hm[0], fy[i] - hm[1]) + 0.25f * abs(M.wrap(fw[i] - hm[2])) + (if (abs(fz[i] - under(act, fx[i], fy[i], floor)) >= 0.04f) 1f else 0f)
                     if (e > worst) { worst = e; lift = i }
                 }
             }
             if (lift >= 0) { swing[lift] = 0f; sx[lift] = fx[lift]; sy[lift] = fy[lift]; sz[lift] = fz[lift]; syaw[lift] = fw[lift]
                 if (walking) { home(act, lift, x + vx * 0.4f, y + vy * 0.4f, yaw + vyaw * 0.4f); hm[0] += dx * 0.24f * cyc * walk; hm[1] += dy * 0.24f * cyc * walk } else home(act, lift, act.x, act.y, act.yaw)
-                gx[lift] = hm[0]; gy[lift] = hm[1]; gw[lift] = hm[2]; gz[lift] = floor }
+                gx[lift] = hm[0]; gy[lift] = hm[1]; gw[lift] = hm[2]; gz[lift] = under(act, hm[0], hm[1], floor) }
         }
         for (i in 0..1) {
             // heel and toes
