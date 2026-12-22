@@ -368,7 +368,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     private fun stoopFor(j: CargoHold.Piece) = ((1.0f - min(1.05f, j.kind.h * 0.8f)) / 0.75f).coerceIn(0f, 0.95f)
     /** a carried piece between where it lay and the arms: x, q, foot's z, yaw */
     private fun carried(p: Person, j: CargoHold.Piece, out: FloatArray) {
-        val d = 0.31f + j.hw; val hx = p.x + cos(p.yaw) * d; val hq = p.q + sin(p.yaw) * d; val hz = ground(p.x, p.q) + (if (j.kind.h > 0.7f) 0.42f else 0.86f); val hy = p.yaw + PI_ / 2; val g = p.grab
+        val d = 0.31f + j.hw; val hx = p.x + cos(p.yaw) * d; val hq = p.q + sin(p.yaw) * d; val hz = ground(p.x, p.q) + (if (j.kind.h > 0.7f) 0.55f else 0.86f); val hy = p.yaw + PI_ / 2; val g = p.grab
         // lifted first, then drawn in
         val gi = g * g; out[0] = p.from[0] + (hx - p.from[0]) * gi; out[1] = p.from[1] + (hq - p.from[1]) * gi; out[2] = p.from[2] + (hz - p.from[2]) * g
         var dy = wrap(hy - p.from[3]); if (dy > PI_ / 2) dy -= PI_ else if (dy < -PI_ / 2) dy += PI_; out[3] = p.from[3] + dy * g
