@@ -1479,7 +1479,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Audio.rain = if (wx) Weather.rainIntensity() else 0f
         Audio.wind = if (wx) { val w = Weather.windVecInto(windScratch); (hypot(w[0], w[1]) * 3.6f / 45f).coerceIn(0f, 1f) } else 0.1f
         Audio.lx = camX; Audio.ly = camY; Audio.lyaw = boat.heading + camYawOff
-        Audio.boats = LiveBoats.audio
+        Audio.boats = if (police.on) com.blazebaal.venice.jobs.PoliceRun.sounds(LiveBoats.audio) else LiveBoats.audio
         while (true) {
             val c = LiveBoats.cues.poll() ?: break
             when (c[0]) {

@@ -55,7 +55,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(bar, 3 * s, 3 * s, ink.fill)
             if (r.escape > 0.01f) { ink.fill.color = if (hot) red else Color.rgb(255, 176, 60); c.drawRoundRect(RectF(bar.left, bar.top, bar.left + max(6 * s, bar.width() * r.escape), bar.bottom), 3 * s, 3 * s, ink.fill) }
         }
-        if (r.phase <= Pursuit.Phase.FLEE) { button(rf(b.siren), "SIRENA", blue, r.siren, size = 11f); button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), r.lamp, size = 11f) }
+        if (r.phase <= Pursuit.Phase.FLEE && !(r.call.kind.help && r.phase == Pursuit.Phase.STOPPED)) { button(rf(b.siren), "SIRENA", blue, r.siren, size = 11f); button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), r.lamp, size = 11f) }
         if (r.canOrder) button(rf(b.main), "ACCOSTA!", red, true, pk, 16f)
         if (r.phase == Pursuit.Phase.STOPPED) if (PoliceRun.canBoard) button(rf(b.main), "ACCOSTA", Color.rgb(255, 199, 44), true, pk, 15f) else if (PoliceRun.hint.isNotEmpty()) { val m = rf(b.main); fit(PoliceRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER, sp = 0.06f) }
         if (r.phase == Pursuit.Phase.CHECK) papers(rf(b.papers), r)
@@ -92,8 +92,13 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         val q = RectF(r.right - pw - 8 * s, r.top + 10 * s, r.right - 8 * s, r.top + 10 * s + pw * 240f / 420f)
         pic(o.call.boat)?.let { c.drawBitmap(it, null, q, ink.bmp) }; fit(o.call.title, q.centerX(), q.bottom + 10 * s, pw, 9.5f, Theme.TEXT_DIM, align = Paint.Align.CENTER)
         val y = para(o.call.text, r.left + 14 * s, r.top + 56 * s, q.left - r.left - 20 * s, 10.5f, Theme.TEXT)
+        // its paint: hull, stripe, deck
+        var sx = q.left + 9 * s
+        for (i in intArrayOf(o.call.fit.hullColor, if (o.call.fit.stripe > 0) o.call.fit.stripeColor else -1, o.call.fit.deckColor)) WorkshopCatalog.colors.getOrNull(i)?.let { k ->
+            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb((k.rgb[0] * 255).toInt(), (k.rgb[1] * 255).toInt(), (k.rgb[2] * 255).toInt()); c.drawCircle(sx, q.top + 9 * s, 6 * s, ink.fill)
+            ink.stroke.color = Color.argb(200, 255, 255, 255); ink.stroke.strokeWidth = 1.2f * s; c.drawCircle(sx, q.top + 9 * s, 6 * s, ink.stroke); sx += 16 * s }
         fit("Vista vicino a ${o.place} · ${dist(o.at[3])}", r.left + 14 * s, y + 15 * s, q.left - r.left - 20 * s, 10f, blue)
-        fit("Pilota ${o.call.skill.label} · fino a ${Settings.speed(o.call.topKmh).roundToInt()} ${Settings.speedLabel().lowercase()}", r.left + 14 * s, y + 28 * s, q.left - r.left - 20 * s, 10f, Theme.TEXT_DIM)
+        if (o.call.kind.help) fit("Nessun pericolo · serve una cima da traino", r.left + 14 * s, y + 28 * s, q.left - r.left - 20 * s, 10f, Theme.TEXT_DIM) else fit("Pilota ${o.call.skill.label} · fino a ${Settings.speed(o.call.topKmh).roundToInt()} ${Settings.speedLabel().lowercase()}", r.left + 14 * s, y + 28 * s, q.left - r.left - 20 * s, 10f, Theme.TEXT_DIM)
         val g = yes(r); button(g, "ACCETTA · € ${JobStats.euro(o.reward.toFloat())}", blue, size = 12.5f); button(no(r), "RIFIUTA", Color.GRAY, false, size = 12f)
         c.restoreToCount(sv)
     }
@@ -123,7 +128,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
             for ((k, v) in rows) { ink.label(k, q.left + 9 * s, y + step * 0.36f, 7.5f, Color.rgb(120, 116, 104)); fit(v, q.left + 9 * s, y + step * 0.82f, w - 18 * s, min(12f, step / s * 0.46f), Color.rgb(26, 30, 40), Theme.condensedBold); y += step }
         }
         val today = java.util.Calendar.getInstance(); val m = arrayOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")[today.get(java.util.Calendar.MONTH)]
-        card(r.left + 12 * s, "PATENTE NAUTICA", Color.rgb(196, 92, 120), listOf("Nome" to a.name, "Nato nel" to "${a.born}", "Numero" to a.licence, "Valida fino a" to a.licenceTo) + (if (p.measured > 0f) listOf("Telelaser" to "${p.measured.roundToInt()} km/h, limite 20") else emptyList()))
+        card(r.left + 12 * s, "PATENTE NAUTICA", Color.rgb(196, 92, 120), listOf("Nome" to a.name, "Nato nel" to "${a.born}", "Numero" to a.licence, "Valida fino a" to a.licenceTo) + (if (p.measured > 0f) listOf("Telelaser" to "${p.measured.roundToInt()} km/h, limite 20") else emptyList()) + listOfNotNull(a.extra))
         card(r.left + 12 * s + w + g, "LIBRETTO DELLA BARCA", Color.rgb(46, 92, 168), listOf("Barca" to p.call.title, "Targa sul libretto / sullo scafo" to "${a.bookPlate}  /  ${a.hullPlate}", "Assicurata fino a" to a.insuredTo, "Persone a bordo / ammesse" to "${a.aboard}  /  ${a.allowed}", "Giubbotti a bordo" to "${a.jackets}"))
         fit("Oggi: $m ${today.get(java.util.Calendar.YEAR)}  ·  ${a.radio}" + (if (p.crates.isNotEmpty()) "  ·  Casse recuperate: ${p.got} di ${p.crates.size}" else if (p.clock > 0f) "  ·  È scappato per ${p.clock.roundToInt()} s" else ""), r.centerX(), r.bottom - 53 * s, r.width() - 24 * s, 10f, Theme.TEXT, align = Paint.Align.CENTER)
         val v = Papers.Verdict.values(); button(choice(r, 0), v[0].label, Color.rgb(96, 200, 128), size = 11.5f); button(choice(r, 1), v[1].label, Color.rgb(255, 199, 44), size = 11.5f); button(choice(r, 2), v[2].label, red, size = 11.5f)
