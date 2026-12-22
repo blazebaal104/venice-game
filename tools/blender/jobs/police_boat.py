@@ -195,7 +195,7 @@ def deck():
         a, b = r[:n], r[n:]; mid = [(x, gy(x) - WALL - e, z) for x in [CX1 - .12 - (CX1 - CX0 - .24) * k / 13 for k in range(1, 13)]]; h = a + mid + b; return h + [(x, -y, z) for x, y, z in h[::-1]]
     top = [(x, y, crown(x, abs(y)) + .0) for x, y, _ in ring(-.004, 0)]; lip = [(x, y, z + .022) for x, y, z in top]; l2 = [(x, y * .992, z) for x, y, z in lip]
     loft(o, [top, lip], 'white', closed=True); loft(o, [lip, l2, [(x, y * .985, z - .02) for x, y, z in l2], ring(.02, .60), ring(.03, SOLE + .04), ring(.05, SOLE + .008)], 'white', closed=True)
-    q = ring(.05, SOLE + .008); o.add(q, [tuple(range(len(q)))], 'caulk')
+    q = ring(.05, SOLE + .008); o.add(q, [tuple(range(len(q)))], 'nonskid')
     # teak laid along the boat, a narrow black seam between the planks
     w = .062; k0 = int((gy(-2) - WALL) / w) + 1
     for k in range(-k0, k0 + 1):
@@ -204,6 +204,8 @@ def deck():
         a = max(CX0 + .08, X0); xa = [x for x in [CX0 + .09 + (CX1 - CX0 - .13) * j / 40 for j in range(41)] if abs(y) + w / 2 < lim(x) - .02]
         if len(xa) < 4: continue
         rbox(o, ((xa[0] + xa[-1]) / 2, y, SOLE + .012), (xa[-1] - xa[0], w - .006, .010), 'teak', .002, seg=1)
+    # the after deck joined to the transom's top
+    yy = [gy(X0) * (k / 12 * 2 - 1) for k in range(13)]; loft(o, [[(X0, y, crown(X0, abs(y))) for y in yy], [(X0 - .012, y, crown(X0, abs(y)) - .012) for y in yy], [(X0 - .001, y, gz(X0) - .03) for y in yy]], 'white')
     # drains, the hatch to the engine on the after deck with its hinges and ring pulls
     rbox(o, (-3.55, 0, .812), (.58, 1.30, .030), 'white', .05); rbox(o, (-3.55, 0, .829), (.50, 1.20, .006), 'nonskid', .04)
     for s in (1, -1):
@@ -410,7 +412,7 @@ def helm():
     # the wind screen's steel edge
     n = 16; e = [(HX - .02 + .10 * math.cos(q) - .055, -.56 + .44 * math.sin(q) * .93, HTOP + .145) for q in [math.radians(-86 + 172 * k / n) for k in range(n + 1)]]; tube(o, [(e[0][0] + .055, e[0][1] / 1 - .03, HTOP - .005)] + e + [(e[-1][0] + .055, e[-1][1] + .03, HTOP - .005)], .008, 'steel', 8)
     # the helmsman's step with its locker door, his seat on its pillar, the hand rail along the bulkhead
-    rbox(o, (-1.60, -.585, (SOLE + STEP) / 2 + .01), (1.00, .90, STEP - SOLE - .02), 'white', .05); rbox(o, (-1.60, -.585, STEP + .004), (.92, .82, .010), 'nonskid', .04); rbox(o, (-1.60, -.128, .54), (.62, .014, .26), 'white', .03); lathe(o, [(0, .02), (.006, .02), (.007, .012), (.003, 0)], 'steel', (-1.38, -.121, .56), (0, 1, 0), 18)
+    rbox(o, (-1.60, -.585, (SOLE + STEP) / 2 + .01), (1.00, .90, STEP - SOLE - .02), 'white', .05); rbox(o, (-1.60, -.585, STEP + .004), (.92, .82, .010), 'nonskid', .04); rbox(o, (-1.60, -.128, .54), (.62, .016, .26), 'white', .004); lathe(o, [(0, .02), (.006, .02), (.007, .012), (.003, 0)], 'steel', (-1.38, -.121, .56), (0, 1, 0), 18)
     lathe(o, [(0, .16), (.012, .16), (.022, .055), (.40, .050), (.41, .12), (.435, .12)], 'steel', (SEAT[0], SEAT[1], STEP), (0, 0, 1), 28)
     cushion(o, (SEAT[0], SEAT[1], SEAT[2] - .050), (.42, .48, .11)); cushion(o, (SEAT[0] - .245, SEAT[1], SEAT[2] + .20), (.09, .46, .36), -.03)
     for s in (1, -1): tube(o, [(SEAT[0] - .14, SEAT[1] + s * .20, SEAT[2] - .09), (SEAT[0] - .29, SEAT[1] + s * .20, SEAT[2] - .06), (SEAT[0] - .295, SEAT[1] + s * .20, SEAT[2] + .14)], .014, 'steel', 10)
