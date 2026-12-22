@@ -1,0 +1,8 @@
+stage_0 19146 triangles [11.92, 7.05, 5.94]
+stage_1 3936 triangles [11.92, 7.05, 5.94]
+stage_2 2556 triangles [11.92, 7.01, 5.94]
+stage_3 1372 triangles [11.92, 7.05, 5.94]
+stage_0.mesh 19146 triangles 277 KB
+stage_1.mesh 3936 triangles 60 KB
+stage_2.mesh 2556 triangles 40 KB
+stage_3.mesh 1372 triangles 21 KB
