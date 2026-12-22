@@ -2,6 +2,7 @@
 package baker
 
 import com.blazebaal.venice.core.*
+import kotlin.math.atan2
 import java.io.File
 import kotlin.math.abs
 
@@ -65,6 +66,34 @@ fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
             for (n in 0 until 900) { if (k.doing == null && n % 60 == 0) { k.ask?.let { k.answer(0) }; PatrolCheck.Act.values().filter { k.can(it) }.let { if (it.isNotEmpty()) k.start(it[r.nextInt(it.size)]) } }; k.update(1f / 30); m.update(1f / 30, k, false); a.bend = 0.04f; a.lean = 0f; m.pose(a, 0.4f, 3.1f); seen.add(m.now)
                 for (g in listOfNotNull(a.left, a.right)) must(kotlin.math.hypot(g.p[0], g.p[1]) < 0.75f && g.p.all { it.isFinite() }) { "${m.now}: hand at ${g.p.toList()}" } } }
         must(seen.size >= 18) { "only $seen" }; "${seen.size} gestures seen"
+    }
+    test("patrol missions: each of the eight can be won by somebody who tries, lost by somebody who doesn't, on the real water") {
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world).filter { CallPoint.usable(it, world) && it.name.isNotBlank() }
+        JobRules.parse(File(assets, "jobs/jobs.txt").readText()); val plan = RoutePlanner(world); val note = ArrayList<String>()
+        /** somebody at the wheel: along the planned way, flat out where there is room, gently at the end; [idle]: sits there */
+        fun play(k: PoliceMission.Kind, seed: Long, idle: Boolean): Triple<PoliceMission, Float, HashSet<PoliceMission.Step>> {
+            val m = PoliceMission(k, world, pts, seed, -330f, 380f, true); var x = -330f; var y = 380f; var h = 0f; var v = 0f; var way: FloatArray? = null; var seg = 0; var wx = 0f; var wy = 0f; val ev = ArrayList<PoliceMission.Ev>(); var t = 0f; val steps = HashSet<PoliceMission.Step>(); var again = 0f
+            while (!m.over && t < 1500f) { t += 0.1f; ev.clear(); steps.add(m.step); val loud = k != PoliceMission.Kind.STAKEOUT || m.step == PoliceMission.Step.CHASE
+                m.update(0.1f, x, y, h, v, loud, true, ev); m.wants.firstOrNull()?.let { (_, w) -> m.route(plan.routeFit(w[0], w[1], w[2], w[3], 2.2f, 1.9f)) }
+                for (e in ev) if (e is PoliceMission.Ev.Chase) { must(world.solid(e.x, e.y) < 0.4f) { "$k: the chase begins on land" }; for (z in 0 until 300) { ev.isEmpty(); t += 0.1f }; m.chased(!idle, 2, 3) }
+                for (b in m.boats) if (!b.gone) must(world.solid(b.x, b.y) < 0.95f) { "$k $seed: a boat inland at ${b.x}, ${b.y}" }; for (q in m.swimmers) if (q.up == 0f) must(world.solid(q.x, q.y) < 0.6f) { "$k $seed: swims on land" }
+                if (idle || m.over) continue
+                // where to go now
+                var gx = m.tx; var gy = m.ty; val hot = m.boats.filter { it.hot && !it.turned && !it.gone }.minByOrNull { hypot(it.x - m.tx, it.y - m.ty) }
+                if ((m.step == PoliceMission.Step.GUARD || m.step == PoliceMission.Step.SAIL) && hot != null && (m.step == PoliceMission.Step.GUARD || hypot(hot.x - m.tx, hot.y - m.ty) < 48f)) { gx = hot.x; gy = hot.y } else if (m.step == PoliceMission.Step.SEARCH) { val q = m.swimmers[0]; if (hypot(q.x - x, q.y - y) < 210f) { gx = q.x; gy = q.y } } else if (m.step == PoliceMission.Step.HIDE) { v = 0f; continue }
+                if (gx.isNaN()) continue
+                val d = hypot(gx - x, gy - y); again -= 0.1f
+                if (way == null || again <= 0f || hypot(gx - wx, gy - wy) > 25f) { again = 6f; wx = gx; wy = gy; way = plan.routeFit(x, y, gx, gy, 2.6f, 2.4f) ?: floatArrayOf(x, y, gx, gy); seg = 0; m.way(RoutePlanner.length(way!!)) }
+                val w = way!!; val n = w.size / 2; while (seg < n - 2 && hypot(w[seg * 2 + 2] - x, w[seg * 2 + 3] - y) < 3f) seg++
+                val near = m.step == PoliceMission.Step.RESCUE; val ax = if (seg + 1 < n) w[seg * 2 + 2] else gx; val ay = if (seg + 1 < n) w[seg * 2 + 3] else gy; val stop = if (near) 2.5f else if (m.step == PoliceMission.Step.GUARD || m.step == PoliceMission.Step.SAIL) 12f else 8f
+                val want = if (d < stop) 0f else if (near && d < 22f) 1.4f else minOf(if (k == PoliceMission.Kind.LOST && m.step == PoliceMission.Step.SEARCH) 7f else 15f, 0.6f + (d - stop) * 0.35f); v += (want - v).coerceIn(-0.6f, 0.35f); val e = atan2(ay - y, ax - x); h = e; val s = minOf(v * 0.1f, hypot(ax - x, ay - y)); x += kotlin.math.cos(e) * s; y += kotlin.math.sin(e) * s }
+            return Triple(m, t, steps)
+        }
+        for (k in PoliceMission.Kind.values()) { var won = 0; var time = 0f; var eur = 0f; var stars = 0; val ends = ArrayList<String>()
+            for (s in 1L..6L) { val (m, t, _) = play(k, s, false); must(m.over) { "$k $s never ends: ${m.step} '${m.todo}'" }; if (m.step == PoliceMission.Step.WON) { won++; time += t; eur += m.pay(0); stars += m.stars; must(m.pay(0) > 0f && m.stars in 2..5) { "won for nothing" } } else ends.add("$s: ${m.end}") }
+            must(won >= 4) { "$k: won $won of 6, $ends" }; note.add("$k $won/6 ${(time / won).toInt()} s €${(eur / won).toInt()} (${(eur / time * 3600).toInt()}/h) ${"%.1f".format(stars / won.toFloat())}*")
+            val (m, _, _) = play(k, 3L, true); must(m.over && m.step == PoliceMission.Step.FAILED && m.pay(0) == 0f) { "$k: doing nothing ends in ${m.step}" } }
+        note.joinToString("; ")
     }
     test("patrol limits: a rio 5, the Grand Canal 7, the lagoon 20; the gauge's tolerance is taken off") {
         val W = Waterways; val o = ArrayList<String>()
