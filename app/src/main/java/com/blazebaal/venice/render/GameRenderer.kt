@@ -1797,7 +1797,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ensureTargets()
         resetState()
         // the cockpit photographs skip the menu's city (an 8 MB upload the emulator's checked JNI chokes on)
-        if (SelfTest.shots.isNotEmpty()) { glClearColor(0.05f, 0.05f, 0.07f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); GameState.menuFrames++; return }
+        if (SelfTest.shots.isNotEmpty() && !SelfTest.shots.startsWith("jobs")) { glClearColor(0.05f, 0.05f, 0.07f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); GameState.menuFrames++; return }
         val ms = menuScene ?: MenuScene(ctx).also { menuScene = it }
         menuT += dt
         GameState.menuFrames++
@@ -1837,7 +1837,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // no water, no box: the city behind is dimmed to the card's glass tone and the model floats over it
             glClear(GL_DEPTH_BUFFER_BIT)
             glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-            dimP.use(); glUniform4f(dimP.loc("uCol"), 0.004f, 0.007f, 0.012f, 0.84f); skyTri?.draw()
+            dimP.use(); glUniform4f(dimP.loc("uCol"), 0.004f, 0.007f, 0.012f, if (Controls.menuTaxi) 0.965f else 0.84f); skyTri?.draw()
             if (pad > 0) glViewport(vx, vy, vw, vh)
             glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST)
             // spin: the finger sets the speed; released, it coasts and slows to a stop, then a slow idle turn resumes
@@ -2604,15 +2604,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 Thread { HullModel.load(ctx, want)?.let { stripRim(it, wantId) }?.let { MeshIndex.prepare(it.data); MeshIndex.prepare(it.glass); if (BoatGarage.activeModel().mesh == want) ownPending = it } }.apply { name = "own-boat" }.start()
             }
         }
-        // the taxi shift keeps the taxi's own tuning
         val sv = svc
+        if (taxiTuned && !taxiMode) { taxiTuned = false; boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f }
         if (sv != null) {
             // the job's boat: its speed is its tuning (assets/jobs/jobs.txt), and a load makes it slow to start, stop and turn
             val lv = com.blazebaal.venice.jobs.JobBook.ALL.firstOrNull { it.id == sv.job }?.let { com.blazebaal.venice.jobs.JobBook.lv(it, 0) } ?: 0
             val load = com.blazebaal.venice.jobs.ErrandRun.load()
             boat.topK = sv.topK(lv) * (1f - 0.12f * load); boat.thrustK = sv.thrustK(lv) * (1f - 0.35f * load); boat.turnK = sv.turn * (1f - 0.25f * load)
         }
-        else if (taxiMode && boat.topK != 1f) { boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f }
+        // the taxi's engine is tuned to the speed that has been paid for: it runs out of push there, nothing holds it back
+        else if (taxiMode) { taxiTuned = true; boat.topK = Jobs.topSpeedKmh() / 3.6f / Boat.TOP_SPEED; boat.thrustK = 0.8f; boat.turnK = 1f }
         else if (!bigBoat && boat.topK == 1f && boat.thrustK == 1f && (ownHull != null || !BoatGarage.modsOf().isStock())) { val ph = ownPhysics(); boat.topK = ph.topK; boat.thrustK = ph.thrustK; boat.turnK = ph.turnK }
         ownPending?.let { p -> ownPending = null; ownHull?.release(); p.upload(); ownHull = p }
         ownLookUpdate()
@@ -2749,9 +2750,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         GameState.taxiOn = sh?.on == true
         if (sh == null || !sh.on) { GameState.taxiPhase = 0; GameState.moorCan = false; return }
-        // the taxi's top speed is what has been paid for (68 km/h, +1 per upgrade)
-        val cap = Jobs.topSpeedKmh() / 3.6f
-        if (abs(boat.surge) > cap) boat.surge = cap * sign(boat.surge)
         sh.tipShare = Jobs.tipShare(); sh.knockScale = Jobs.hullTake()
         val evs = sh.update(dt, boat.x, boat.y, boat.heading, boat.surge, boat.yawRate, boat.impact, npcHour, Jobs.payMultiplier())
         // the boat is carried while mooring and held while the people get on or off
@@ -2820,10 +2818,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         boat.x = x; boat.y = y; boat.heading = h; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f
         boat.vz = 0f; boat.pitchRate = 0f; boat.rollRate = 0f; boat.z = 0f; boat.pitch = 0f; boat.roll = 0f; boat.airborne = false
     }
+    private var taxiTuned = false
     private fun jobFault() { endJob(); svc = null; damage = ownDamage; boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f; Events.post("TURNO INTERROTTO", Events.WARN, "", cooldownMs = 0) }
     private fun endJob() {
         com.blazebaal.venice.jobs.ErrandRun.stop(); com.blazebaal.venice.jobs.PoliceRun.stop(); com.blazebaal.venice.jobs.TraghettoRun.stop(); com.blazebaal.venice.jobs.FishingRun.stop(ctx)
         if (taxiMode || firstCall != null) { firstCall?.cancel(true); firstCall = null; shift?.stop(); passengers.clear(); taxiWpFor = null; taxiWpPhase = TaxiShift.Phase.OFF; GameState.taxiOn = false }
+        boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f          // your own boat puts its own back (above)
         com.blazebaal.venice.jobs.JobBook.active = null; GameState.clearWaypoint()
     }
     private fun jobPointsLoad() {
@@ -3123,7 +3123,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             updateAtmosphere(dt)
             drawMenu(dt)
             SelfTest.gl("menu", "")
-            if (SelfTest.on && Controls.screen == Screen.MENU) SelfTest.frame(dt, boat, world)
+            if (SelfTest.on && (Controls.screen == Screen.MENU || SelfTest.shots.startsWith("jobs"))) SelfTest.frame(dt, boat, world)
             return
         }
         // on the water (not the menu's flyover, which streams for its own camera)
