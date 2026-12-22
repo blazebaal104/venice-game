@@ -9,6 +9,7 @@ import android.opengl.GLES30.*
 import com.blazebaal.venice.core.*
 import com.blazebaal.venice.jobs.JobBook
 import com.blazebaal.venice.jobs.PoliceRun
+import com.blazebaal.venice.core.hypot
 import kotlin.math.*
 
 class PoliceScene(private val ctx: Context) {

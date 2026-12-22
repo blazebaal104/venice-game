@@ -1940,8 +1940,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         generic.mat4("uModel", pm); glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f); generic.f("uPaintOn", 0f)
         TaxiRig.stage(TaxiRig.stageOf()).draw()
         // you, at the helm
-        if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
-        else police.release()
         val drv = if (driverBroken || Settings.character.isEmpty()) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { driverBroken = true; null }
         if (drv != null) {
             drv.want(Settings.character)
@@ -3389,6 +3387,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // ---- the player at the helm: posed now, so the helm view sits exactly in their eyes this frame
         wheelAng += (st * 1.7f - wheelAng) * (1f - exp(-dt * 7f))
         Bench.sec(20)
+        if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
+        else police.release()
         val drv = if (driverBroken || Settings.character.isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
         if (drv != null) {
             drv.want(jobLook())

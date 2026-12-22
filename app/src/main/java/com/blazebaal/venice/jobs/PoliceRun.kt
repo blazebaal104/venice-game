@@ -11,6 +11,7 @@ import com.blazebaal.venice.ui.GameState
 import java.util.Calendar
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import com.blazebaal.venice.core.hypot
 import kotlin.math.*
 
 object PoliceRun {
