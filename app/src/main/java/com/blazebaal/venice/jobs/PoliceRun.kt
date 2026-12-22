@@ -209,7 +209,7 @@ object PoliceRun {
             t.live = w > 1f; if (t.live) { t.sx = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w * 0.5f + 0.5f; t.sy = 0.5f - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w * 0.5f; t.live = t.sx in 0.03f..0.97f && t.sy in 0.05f..0.95f }
             t.kmh += (abs(p[4]) * 3.6f - t.kmh) * min(1f, dt * 5f)
             t.lookT -= dt; if (t.lookT <= 0f) { t.lookT = if (t === lock) 0.2f else 0.6f; t.seen = d < 230f && Pilot.sees(world, bx, by, t.x, t.y)
-                if (t === lock) { val q = Waterways.at(world, t.x, t.y); t.limit = q.limit; t.water = q.label; val c = who(t); if (d < (if (com.blazebaal.venice.render.DayCycle.night > 0.5f) 22f else 38f) && t.seen) t.plate = if (c.readable) c.plate else "targa sporca" } }
+                if (t === lock) { val q = Waterways.at(world, t.x, t.y); t.limit = q.limit; t.water = q.label; val c = who(t); val dark = com.blazebaal.venice.render.DayCycle.night > 0.5f; val near = if (dark) 22f else 38f; if (near > d && t.seen) t.plate = if (c.readable) c.plate else "targa sporca" } }
         }
         val keep = (out ?: old).filter { t -> ids.any { it == t.id } && (t.dist < 230f || t === lock) }; if (out != null || keep.size != old.size) tracks = keep
         lock?.let { l -> if (keep.none { it === l }) lock = null }
