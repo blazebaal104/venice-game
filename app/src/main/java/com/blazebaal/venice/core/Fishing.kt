@@ -141,6 +141,8 @@ class Fishing(seed: Long = System.nanoTime()) {
     var hookedCm = 0f; private set
     var current: Catch? = null; private set
     var kept = true; private set
+    /** the rod lies in the boat (you needed both hands for the fish): it is picked up again before the next bait */
+    var rodDown = false; private set
     @Volatile var reeling = false
     /** the rod to the left (+1) .. right (-1) as the thumb holds it, and as it is by now */
     @Volatile var rodWant = 0f
@@ -208,7 +210,7 @@ class Fishing(seed: Long = System.nanoTime()) {
             Phase.PREPARE -> if (t >= FishStage.PREPARE_S) { prepared++; go(Phase.STANCE) }
             Phase.LAND -> if (t >= FishStage.LAND_S) card(ev)
             Phase.STOW -> if (t >= FishStage.STOW_S) { current = null; go(Phase.REBAIT) }
-            Phase.REBAIT -> if (t >= FishStage.REBAIT_S) go(Phase.STANCE)
+            Phase.REBAIT -> if (t >= FishStage.REBAIT_S + (if (rodDown) FishStage.PICK_S else 0f)) { rodDown = false; go(Phase.STANCE) }
             Phase.PACK -> if (t >= FishStage.PACK_S) { go(Phase.FREE); zone = here }
             else -> {}
         }
@@ -241,7 +243,7 @@ class Fishing(seed: Long = System.nanoTime()) {
         floatX = tipX + cos(a) * fight.dist; floatY = tipY + sin(a) * fight.dist
         if (fight.splash > 0f) ev.add(Ev.Cue(What.SPLASH))
         when (fight.end) {
-            FishFight.End.LANDED -> { go(Phase.LAND); reeling = false; ev.add(Ev.Cue(What.NET)) }
+            FishFight.End.LANDED -> { go(Phase.LAND); rodDown = true; reeling = false; ev.add(Ev.Cue(What.NET)) }
             FishFight.End.SNAPPED -> lose("Lenza spezzata! Molla quando la tensione va sul rosso", What.SNAP, ev)
             FishFight.End.UNHOOKED -> lose("Lenza lenta: il pesce si è slamato. Recupera quando non tira", What.UNHOOK, ev)
             else -> {}
@@ -271,7 +273,7 @@ class Fishing(seed: Long = System.nanoTime()) {
     fun prepare(ev: MutableList<Ev>): Boolean {
         if (phase != Phase.READY) return false
         if (holdKg >= holdCap - 0.05f) { ev.add(Ev.Info("Ghiacciaia piena: vendi il pescato al mercato", false)); return false }
-        aim = 0f; go(Phase.PREPARE); return true
+        aim = 0f; rodDown = false; go(Phase.PREPARE); return true
     }
     /** a tap while the body moves: it hurries, once the whole of it has been seen */
     fun hasten() { if (phase == Phase.REBAIT || phase == Phase.STOW || phase == Phase.PACK || phase == Phase.LAND && landed > 0 || phase == Phase.PREPARE && prepared > 0) hurry = 2.6f }

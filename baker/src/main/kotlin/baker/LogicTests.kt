@@ -1029,7 +1029,7 @@ private fun Suite.define() {
                     Fishing.Phase.FIGHT -> { val h = f.fight.hint(f.reeling, f.rod); f.reeling = h != FishFight.Hint.GIVE && h != FishFight.Hint.JUMP; f.rodWant = if (h == FishFight.Hint.ROD_LEFT) 1f else if (h == FishFight.Hint.ROD_RIGHT) -1f else 0f }
                     Fishing.Phase.CARD -> if (f.t > 0.5f) { if (keep) f.keep(ev) else f.letGo() }; Fishing.Phase.FREE, Fishing.Phase.READY -> end++; else -> {} }
                 val whip = f.phase == Fishing.Phase.FLIGHT || f.phase == Fishing.Phase.FIGHT && f.t < 0.6f
-                near("the body", floatArrayOf(st.act.x, st.act.y, st.act.z), 0.07f); near("the rod", st.rodP, if (whip) 0.12f else 0.09f)
+                if (st.act.body != Act.Body.STAND) was.remove("the body") else near("the body", floatArrayOf(st.act.x, st.act.y, st.act.z), 0.07f); near("the rod", st.rodP, if (whip) 0.12f else 0.09f)
                 near("the rod's way", st.rodD, if (whip) 0.35f else 0.14f); near("the net", st.netP, 0.12f)
                 check(kotlin.math.abs(st.rodD[0] * st.rodU[0] + st.rodD[1] * st.rodU[1] + st.rodD[2] * st.rodU[2]) < 0.02f) { "$id: the reel is askew in ${f.phase} at ${f.t}" }
                 if (st.fishShown && fish) near("the fish", st.fishP, 0.13f) else was.remove("the fish"); fish = st.fishShown
