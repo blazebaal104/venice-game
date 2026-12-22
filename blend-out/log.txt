@@ -1,0 +1,5 @@
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/render_cards.py:40: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new('m'); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/render_cards.py:46: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  wd = bpy.data.worlds.new('w'); s.world = wd; wd.use_nodes = True; nt = wd.node_tree; bg = nt.nodes['Background']
+00:30.333  render           | Saved: '/tmp/card.png'
