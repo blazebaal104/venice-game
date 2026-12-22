@@ -1654,6 +1654,34 @@ private fun Suite.define() {
         "all samples matched"
     }
 
+    test("welded meshes draw exactly the vertices they were made of") {
+        val out = StringBuilder()
+        for (name in listOf("boat.mesh", "boats/parts/hull_taxi.mesh")) {
+            val f = FleetBake.readMesh(File(assets, name).inputStream()); val n = f.size / 12
+            val w = MeshIndex.weld(f, n, 12)!!; val src = w.src!!
+            for (i in 0 until n) for (k in 0 until 12) check(f[src[w.index[i]] * 12 + k].toRawBits() == f[i * 12 + k].toRawBits()) { "$name vertex $i differs" }
+            check(w.verts < n / 2) { "$name: ${w.verts} of $n vertices, nothing shared" }
+            val c = f.copyOf(); val v = MeshIndex.weldNear(java.nio.FloatBuffer.wrap(c), 12)!!
+            for (i in 0 until n) for (k in 0 until 12) check(c[v.index[i] * 12 + k].toRawBits() == f[i * 12 + k].toRawBits()) { "$name near: vertex $i differs" }
+            MeshIndex.prepare(f); check(MeshIndex.take(f)?.verts == w.verts && MeshIndex.take(f) == null) { "prepared weld lost" }
+            var worst = 0f
+            for (i in 0 until n) {
+                val b = MeshIndex.normal10(f[i * 12 + 3], f[i * 12 + 4], f[i * 12 + 5])
+                for (k in 0 until 3) { val q = ((b shl (22 - 10 * k)) shr 22) / 511f; worst = max(worst, abs(q - f[i * 12 + 3 + k].coerceIn(-1f, 1f))) }
+            }
+            check(worst < 0.0011f) { "$name normals off by $worst" }
+            out.append("$name $n -> ${w.verts}; ")
+        }
+        out.toString()
+    }
+
+    test("the engine's wear does not change the boat's look key") {
+        val m = BoatMods(); val k = m.lookKey(); m.engineWear = 3f; m.hullWear = 2f
+        check(m.lookKey() == k) { "wear moved the key" }
+        m.hullColor = 2; val k2 = m.lookKey(); check(k2 != k); m.levels["spot_bar"] = 1; check(m.lookKey() != k2)
+        "ok"
+    }
+
     test("frame clock restarts on resume and target changes without catching up") {
         val b = 16_666_666L
         check(FrameTiming.deadline(0L, b, b+100, b, 0L) == 2*b) { "startup" }

@@ -47,8 +47,18 @@ class LmModel(val asset: String) {
     var mesh: Mesh? = null
     /** 0 not loaded, 1 being decoded, 2 decoded (data waiting for the upload) */
     @Volatile var state = 0
-    @Volatile var data: FloatArray? = null
+    @Volatile var data: Welded? = null
     var partial: Mesh? = null
+    /** a decoded model ready for the GPU: equal vertices merged and the normals packed, in place (no second 25 MB array) */
+    class Welded(raw: FloatArray) {
+        private val w = MeshIndex.weldNear(java.nio.FloatBuffer.wrap(raw), 12)
+        val verts = w?.verts ?: (raw.size / 12); val index = w?.index
+        private val plain = java.nio.FloatBuffer.wrap(raw, 0, verts * 12).slice()
+        val buf = CityNormals.compact(plain, 12, ten = true)!!
+        val packed = buf !== plain
+        val stride = if (packed) 10 else 12
+        val floats = verts * stride; val count = index?.size ?: verts
+    }
     var uploadedFloats = 0
     /** bumped when released while decoding: that decode is thrown away */
     @Volatile var gen = 0
@@ -265,7 +275,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         frzTex = 0; frozen = false; GameState.frozen = false
         frameDue = 0L
         studio?.dropContext(); studio = null
-        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; helmParts.lost(); dash.lost()
+        dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; fishLine = FishingLine(); errandProps = ErrandProps(); helmParts.lost(); dash.lost()
         wsScene?.lost(); wsCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear()
@@ -367,9 +377,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if(m.state==0 && need && System.nanoTime()>=m.retryAtNs && landmarkInFlight.compareAndSet(0,1)) {
             m.state=1; val g=m.gen
             lmPool.execute {
-                val data=try { readMeshFloats(ctx,m.asset) } catch (_:OutOfMemoryError) { null }
+                val data=try { readMeshFloats(ctx,m.asset)?.takeIf { it.isNotEmpty() && it.size%12==0 }?.let { LmModel.Welded(it) } } catch (_:OutOfMemoryError) { null }
                 synchronized(m) {
-                    if(g==m.gen && m.state==1 && data!=null && data.isNotEmpty() && data.size%12==0) { m.data=data; m.state=2 }
+                    if(g==m.gen && m.state==1 && data!=null) { m.data=data; m.state=2 }
                     else { if(g==m.gen && m.state==1) m.retryAtNs=System.nanoTime()+10_000_000_000L; m.state=0; landmarkInFlight.decrementAndGet() }
                 }
             }
@@ -379,15 +389,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // Allocation of storage is a separate operation from a 256 KiB transfer.
             val partial=m.partial
             if(partial==null) {
-                m.partial=Mesh(null,data.size/12)
+                m.partial=Mesh(null,data.count,data.stride,packedNormals=data.packed,tenBit=true,indexed=data.index!=null,verts=data.verts)
                 m.uploadedFloats=0
             } else {
-                val n=minOf(65520,data.size-m.uploadedFloats)
-                if(n>0) {
-                    partial.updateRange(data,m.uploadedFloats/12,n/12)
+                val ix=data.index; val all=data.floats+(ix?.size ?: 0)
+                if(m.uploadedFloats<data.floats) {
+                    val n=minOf(65520,data.floats-m.uploadedFloats)
+                    partial.fill(data.buf,m.uploadedFloats,n)
+                    m.uploadedFloats+=n
+                } else if(ix!=null && m.uploadedFloats<all) {
+                    val at=m.uploadedFloats-data.floats; val n=minOf(65536,ix.size-at)
+                    partial.fillIndex(ix,at,n)
                     m.uploadedFloats+=n
                 }
-                if(m.uploadedFloats>=data.size) {
+                if(m.uploadedFloats>=all) {
                     m.mesh=partial; m.partial=null; m.data=null; m.state=0
                     landmarkInFlight.decrementAndGet()
                 }
@@ -807,7 +822,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         wheelMesh = if (wheel.isNotEmpty()) Mesh(wheel) else null
         engineMesh = Mesh(engineBlock())
         bodyOrig = body; bodyData = body.copyOf()
-        bodyMesh = Mesh(bodyData!!)
+        bodyMesh = Mesh(bodyData!!, dynamic = true)
         attached = BooleanArray(chunkFirst.size) { true }; allAttached = true
         boatMesh = null
         blastMesh = InstMesh(Blast.OUT, intArrayOf(3, 3, 3), Blast.MAX)
@@ -2425,14 +2440,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the workshop's work on the boat you drive, seen in the city (render/BoatLook) */
     private val ownLook = BoatLook()
     private var ownLabelsVer = -1
-    private var starterOwnData: FloatArray? = null
+    @Volatile private var starterOwnData: FloatArray? = null; @Volatile private var starterOwnAsked = false
     private fun ownLookUpdate() {
         val m = BoatGarage.activeModel()
         // in the workshop's menu the boat wears what you are looking at (the preview), on the real boat in the hall
         val mods = (if (Workshop.menuOpen()) Controls.wsPreview else null) ?: BoatGarage.modsOf(m.id)
         if (!WorkshopCatalog.loaded) return
         if (taxiMode) return
-        val data = ownHull?.data ?: (starterOwnData ?: readMeshFloats(ctx, "boat.mesh")?.also { d -> stretchStarterCopy(d); starterOwnData = d })
+        val data = ownHull?.data ?: starterOwnData
+        // (inflating the 9 MB of it here held the first frames up)
+        if (data == null && !starterOwnAsked) { starterOwnAsked = true; lmPool.execute { try { readMeshFloats(ctx, "boat.mesh")?.let { d -> stretchStarterCopy(d); starterOwnData = d } } catch (_: OutOfMemoryError) { starterOwnAsked = false } } }
         if (data != null) ownLook.update(m.id, mods, data, if (ownHull != null) 1f else Boat.SCALE, Controls.lightsOn || Workshop.inside())
     }
     private fun stretchStarterCopy(d: FloatArray) {
@@ -2457,7 +2474,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawStarterExtras(p: Program, bm: FloatArray) {
         if (p !== generic || taxiMode) return
         if (starterSwapped()) ownLook.let { lk ->
-            if (!ownOutboardTried) { ownOutboardTried = true; readMeshFloats(ctx, "dealer/outboard.mesh")?.let { ownOutboard = Mesh(it) } }
+            outboardTick()
             ownOutboard?.let { ob ->
                 val n = lk.engineCount; val k = lk.engineScale() / Boat.SCALE
                 val sc = Mat4.identity().also { it[0] = k; it[5] = k; it[10] = k }
@@ -2532,7 +2549,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             else if (ownHull?.id != m.mesh) {
                 val want = m.mesh
                 val wantId = m.id
-                Thread { HullModel.load(ctx, want)?.let { stripRim(it, wantId) }?.let { if (BoatGarage.activeModel().mesh == want) ownPending = it } }.apply { name = "own-boat" }.start()
+                Thread { HullModel.load(ctx, want)?.let { stripRim(it, wantId) }?.let { MeshIndex.prepare(it.data); MeshIndex.prepare(it.glass); if (BoatGarage.activeModel().mesh == want) ownPending = it } }.apply { name = "own-boat" }.start()
             }
         }
         // the taxi shift keeps the taxi's own tuning
@@ -2540,7 +2557,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else if (!taxiMode && boat.topK == 1f && boat.thrustK == 1f && (ownHull != null || !BoatGarage.modsOf().isStock())) { val ph = ownPhysics(); boat.topK = ph.topK; boat.thrustK = ph.thrustK; boat.turnK = ph.turnK }
         ownPending?.let { p -> ownPending = null; ownHull?.release(); p.upload(); ownHull = p }
         ownLookUpdate()
-        if (!ownOutboardTried && ownHull != null) { ownOutboardTried = true; readMeshFloats(ctx, "dealer/outboard.mesh")?.let { ownOutboard = Mesh(it) } }
+        if (ownHull != null) outboardTick()
+    }
+    /** the outboard for the transom: decoded and welded on the loader thread, uploaded here once ready */
+    @Volatile private var ownOutboardData: FloatArray? = null
+    private fun outboardTick() {
+        if (ownOutboard != null) return
+        val d = ownOutboardData
+        if (d != null) { ownOutboardData = null; ownOutboard = Mesh(d) }
+        else if (!ownOutboardTried) { ownOutboardTried = true; lmPool.execute { try { ownOutboardData = readMeshFloats(ctx, "dealer/outboard.mesh")?.also { MeshIndex.prepare(it) } } catch (_: OutOfMemoryError) { ownOutboardTried = false } } }
     }
     /** draws the bought boat with program [p] in the starter's frame [bm] (its matrix re-made for the real hull) */
     private fun drawOwn(p: Program, bm: FloatArray) {
@@ -2750,8 +2775,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val wheelM = FloatArray(16)
     private val ropeBox by lazy { Boxes().box(0.5f, 0f, 0f, 1f, 1f, 1f, 0.62f, 0.5f, 0.32f).mesh() }
     private val ropeM = FloatArray(16)
-    private val fishLine = FishingLine()
-    private val errandProps = ErrandProps()
+    private var fishLine = FishingLine()
+    private var errandProps = ErrandProps()
     /** the mooring line: thrown from the boat's stern cleat over the bricola (or the bollard on the quay), then taut with a sag */
     private fun drawRope(bm: FloatArray) {
         val sh = shift ?: return
@@ -3043,8 +3068,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             remoteShake = max(0f, remoteShake - sdt * 1.4f)
             // damage switched off in the settings: the boat is whole again, nothing smokes
             if (!Settings.damage && wreckT < 0f && (damage.hits > 0 || !allAttached || damageGlassShown || dentedAny || dentN > 0)) restoreBoat()
-            bodyData?.let { bd -> for (ci in dirtyChunk) bodyMesh?.updateRange(bd, chunkFirst[ci], chunkCount[ci]) }
-            dirtyChunk.clear()
+            if (dirtyChunk.isNotEmpty()) { bodyData?.let { bd -> bodyMesh?.update(bd) }; dirtyChunk.clear() }
             damage.hitFlash = max(0f, damage.hitFlash - sdt * 1.5f)
             GameState.hits = damage.hits; GameState.healthFlash = damage.hitFlash
             weed(sdt)

@@ -31,11 +31,18 @@ android {
 
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("debug") }
+        // What the players get (build.yml). Every release up to build 433 was the *debug* build: on a debuggable app
+        // Android runs CheckJNI (every GL call of the frame checked), never compiles the code ahead of time and leaves
+        // most of the JIT's optimisations off. Same key and application id: it installs over the old builds.
+        // No R8: the crash reports need real line numbers.
         getByName("release") {
             isMinifyEnabled = false
+            isDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    // (assembleRelease would run lint first, minutes for nothing here)
+    lint { checkReleaseBuilds = false; abortOnError = false }
 
     // keep the map/mesh assets uncompressed-friendly
     androidResources { noCompress += listOf("map", "mesh", "gtc", "etc", "chr") }
@@ -49,7 +56,11 @@ android {
     }
 }
 
-kotlin { jvmToolchain(17) }
+kotlin {
+    jvmToolchain(17)
+    // no runtime null checks on every parameter of every call (all callers are Kotlin, checked by the compiler)
+    compilerOptions { freeCompilerArgs.addAll("-Xno-param-assertions", "-Xno-call-assertions", "-Xno-receiver-assertions") }
+}
 
 // No dependencies: the game uses only the Android platform and the Kotlin standard library.
 

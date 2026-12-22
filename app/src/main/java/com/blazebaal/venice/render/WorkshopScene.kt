@@ -21,7 +21,9 @@ class WorkshopScene(private val ctx: Context) {
         fun v(k: String) = kv[k]
     }
     private class Loaded(val id: String, val hi: Boolean, val interior: FloatArray, val glass: FloatArray?, val shafts: FloatArray?, val layout: Layout,
-                         val hull: HullModel?, val starter: FloatArray?, val outboard: FloatArray?)
+                         val hull: HullModel?, val starter: FloatArray?, val outboard: FloatArray?) {
+        val feed = MeshFeed(listOf(interior, glass, shafts, outboard, hull?.data, hull?.glass, starter))
+    }
 
     @Volatile private var loaded: Loaded? = null
     @Volatile private var loading: String? = null
@@ -43,7 +45,7 @@ class WorkshopScene(private val ctx: Context) {
         } else {
             detailLoading = true
             Thread {
-                try { decodedDetails = detailNames.map { readMeshFloats(ctx, "workshop/$it.mesh") } }
+                try { decodedDetails = detailNames.map { n -> readMeshFloats(ctx, "workshop/$n.mesh")?.also { MeshIndex.prepare(it) } } }
                 catch (e: Exception) { android.util.Log.e("Venice", "engine workshop details", e) }
                 finally { detailLoading = false }
             }.apply { name = "workshop-engine-detail"; priority = Thread.MIN_PRIORITY + 1 }.start()
@@ -119,12 +121,14 @@ class WorkshopScene(private val ctx: Context) {
     /** GL thread: uploads what was decoded */
     fun upload(): Boolean {
         val l = loaded ?: return ready
+        if (!l.feed.step()) return ready
         loaded = null
         releaseMeshes()
-        interior = Mesh(l.interior); l.glass?.let { if (it.isNotEmpty()) glassM = Mesh(it) }; l.shafts?.let { if (it.isNotEmpty()) shafts = Mesh(it) }
-        l.outboard?.let { outboard = Mesh(it) }
-        l.hull?.upload(); hull = l.hull
-        starterData = l.starter; l.starter?.let { starter = Mesh(it) }
+        val fd = l.feed
+        interior = fd.take(l.interior); glassM = fd.take(l.glass); shafts = fd.take(l.shafts)
+        outboard = fd.take(l.outboard)
+        l.hull?.upload(fd); hull = l.hull
+        starterData = l.starter; starter = fd.take(l.starter)
         // the gunwale amidships (the camera looks at the deck from just above it)
         (l.hull?.data ?: l.starter)?.let { d -> val sh = BoatDress.Shape(d, if (l.hull != null) 1f else Boat.SCALE); sheerMid = sh.sheerAt((sh.x0 + sh.x1) / 2) * (if (l.hull != null) 1f else Boat.SCALE) }
         layout = l.layout; siteId = l.id; tier = if (l.hi) 1 else 0; boatId = BoatGarage.active
@@ -147,12 +151,12 @@ class WorkshopScene(private val ctx: Context) {
         look.release()
     }
     fun release() {
-        releaseMeshes(); loaded = null; tier = -1; siteId = null
+        releaseMeshes(); loaded?.feed?.drop(); loaded = null; tier = -1; siteId = null
         refl?.release(); refl = null; waterQuad?.release(); waterQuad = null; unitBox?.release(); unitBox = null; unitRod?.release(); unitRod = null
         strapMesh?.release(); strapMesh = null; steelMesh?.release(); steelMesh = null
         if (atlas != 0) { glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0 }
     }
-    fun lost() { cone = null; lampM = null; backP = null; backQ = null; backdrop = 0; interior = null; glassM = null; shafts = null; outboard = null; starter = null; hull = null; refl = null; waterQuad = null; unitBox = null; unitRod = null
+    fun lost() { loaded?.feed?.forget(); cone = null; lampM = null; backP = null; backQ = null; backdrop = 0; interior = null; glassM = null; shafts = null; outboard = null; starter = null; hull = null; refl = null; waterQuad = null; unitBox = null; unitRod = null
         // the rig's yellow steel and its straps too: kept across a lost GL context they drew nothing, so after the app had
         // been in the background the crane's bars and cables were missing in every yard
         strapMesh = null; steelMesh = null

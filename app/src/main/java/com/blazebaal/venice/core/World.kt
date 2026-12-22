@@ -5,19 +5,24 @@ import kotlin.math.*
 
 class WorldMap(val map: MapData) {
     init { Places.init(map.lat0, map.lon0) }
-    private val tiles = HashMap<Int, TileData?>()
+    // a slot per tile, read without a lock: this is asked for thousands of times a frame (collision, wakes, routes), and a
+    // synchronized HashMap with boxed keys was 90 % of planning a route. null = not read yet, NONE = nothing there
+    private val slots = java.util.concurrent.atomic.AtomicReferenceArray<Any?>(map.tilesX * map.tilesY)
+    private val loadedKeys = HashSet<Int>()      // under lock
     private val lock = Any()
 
     /** hand edits from the map editor (core/MapEdits), applied to every tile as it is read */
     @Volatile var edits: MapEdits? = null
 
     fun tile(tx: Int, ty: Int): TileData? {
-        if (!map.hasTile(tx, ty)) return null
+        if (tx < 0 || ty < 0 || tx >= map.tilesX || ty >= map.tilesY) return null
         val k = ty * map.tilesX + tx
-        synchronized(lock) { if (tiles.containsKey(k)) return tiles[k] }
+        val got = slots.get(k)
+        if (got != null) return if (got === NONE) null else got as TileData
+        if (!map.hasTile(tx, ty)) { slots.set(k, NONE); return null }
         val raw = map.load(tx, ty)
         val t = raw?.let { r -> MapFixes.applyTo(edits?.applyTo(r) ?: r).also { WestOverlay.applyGround(it) } }
-        synchronized(lock) { tiles[k] = t }
+        synchronized(lock) { slots.set(k, t ?: NONE); loadedKeys.add(k) }
         return t
     }
 
@@ -27,8 +32,10 @@ class WorldMap(val map: MapData) {
     /** forget a tile (its edits changed): it is read again, edits applied, next time it is asked for */
     fun forget(tx: Int, ty: Int) {
         val k = ty * map.tilesX + tx
-        synchronized(lock) { tiles.remove(k); pierGeo.remove(k) }
+        synchronized(lock) { slots.set(k, null); loadedKeys.remove(k); pierGeo.remove(k) }
     }
+
+    private companion object { val NONE = Any() }
 
     fun tileCoords(x: Float, y: Float) = Pair(floor((x - map.minX) / TILE_SIZE).toInt(), floor((y - map.minY) / TILE_SIZE).toInt())
 
@@ -154,10 +161,10 @@ class WorldMap(val map: MapData) {
     fun evictFar(x: Float, y: Float, keepRadiusTiles: Int) {
         val (tx, ty) = tileCoords(x, y)
         synchronized(lock) {
-            val it = tiles.keys.iterator()
+            val it = loadedKeys.iterator()
             while (it.hasNext()) {
                 val k = it.next(); val kx = k % map.tilesX; val ky = k / map.tilesX
-                if (abs(kx - tx) > keepRadiusTiles || abs(ky - ty) > keepRadiusTiles) { it.remove(); pierGeo.remove(k) }
+                if (abs(kx - tx) > keepRadiusTiles || abs(ky - ty) > keepRadiusTiles) { it.remove(); slots.set(k, null); pierGeo.remove(k) }
             }
         }
     }

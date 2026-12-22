@@ -13,6 +13,8 @@
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+        <!-- the release build can still be profiled over adb (tools/bench/profile.sh) -->
+        <profileable android:shell="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -245,6 +245,15 @@ class BoatMods {
         return sb.toString()
     }
     fun copy(): BoatMods = decode(encode())
+    /** everything the boat's LOOK depends on, in one number (asked every frame: no strings). The wear is left out: it
+     *  creeps up all the time you drive and changes nothing you see */
+    fun lookKey(): Long {
+        var h = levels.hashCode().toLong()
+        h = h * 1000003L + engine.hashCode(); h = h * 1000003L + engineCount
+        h = h * 1000003L + hullColor; h = h * 1000003L + deckColor; h = h * 1000003L + stripe; h = h * 1000003L + stripeColor
+        h = h * 1000003L + finish; h = h * 1000003L + antifouling; h = h * 1000003L + number; h = h * 1000003L + name.hashCode()
+        return h * 1000003L + (if (unlocked) 1 else 0)
+    }
     companion object {
         fun decode(s: String?): BoatMods {
             val m = BoatMods(); if (s.isNullOrBlank()) return m

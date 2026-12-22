@@ -58,8 +58,14 @@ private class Built(val t: TileData, val hasMarsh: Boolean, val fac: FloatBuffer
                     /** only the detail mesh, for a tile already on the GPU */
                     val detOnly: Boolean = false) {
     class Stream(src: FloatBuffer?, stride: Int) {
-        val data = com.blazebaal.venice.core.CityNormals.compact(src, stride)
-        val packed = data !== src
+        // equal vertices first merged (core/MeshIndex: a wall's 6 corners are 4), then the normals packed. [count]: the
+        // vertices written out, which is what the sub-cells number; without sharing, the plain list as before
+        private val welded = if (src != null) MeshIndex.weldNear(src, stride) else null
+        private val short = src?.let { b -> val w = welded; if (w == null) b else { b.position(0); b.limit(w.verts * stride); b.slice() } }
+        val data = com.blazebaal.venice.core.CityNormals.compact(short, stride)
+        val packed = data !== short
+        val index: IntArray? = welded?.index
+        val verts = welded?.verts ?: ((src?.capacity() ?: 0) / stride)
     }
     val bounds = CityBounds(0f,0f,-2f,TILE_SIZE.toFloat(),TILE_SIZE.toFloat(),2f).apply {
         fun mesh(buf: FloatBuffer?, stride: Int, cells: SubCells?) {
@@ -605,16 +611,23 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val buf = stream.data
             val stride = if (stream.packed) originalStride-2 else originalStride
             if (buf == null || buf.capacity() < stride) return true
-            val total = buf.capacity() / stride * stride
+            val ix = stream.index
+            val total = stream.verts * stride
             val m = cur
             if (m == null) {
-                cur = Mesh(null, total / stride, stride, layout, packedNormals = stream.packed)
+                cur = Mesh(null, ix?.size ?: stream.verts, stride, layout, packedNormals = stream.packed, indexed = ix != null, verts = stream.verts)
                 curDone = 0
                 return false // budget is re-checked after allocating driver storage
             }
-            val k = minOf(PIECE, total - curDone)
-            m.fill(buf, curDone, k); curDone += k
-            if (curDone < total) return false
+            if (curDone < total) {
+                val k = minOf(PIECE, total - curDone)
+                m.fill(buf, curDone, k); curDone += k
+                if (curDone < total || ix != null) return false
+            } else if (ix != null) {
+                val at = curDone - total; val k = minOf(PIECE, ix.size - at)
+                m.fillIndex(ix, at, k); curDone += k
+                if (curDone < total + ix.size) return false
+            }
             when (part) { 2 -> fac = m; 3 -> gen = m; 4 -> det = m; 5 -> veg = m; 6 -> lod = m; 7 -> frontage = m }
             cur = null
             return true

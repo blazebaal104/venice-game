@@ -36,7 +36,7 @@ class HullModel(val id: String, val data: FloatArray, val glass: FloatArray?) {
         while (i < data.size) { if (data[i] < lo + 0.15f && abs(data[i + 1]) < 0.3f) zt = max(zt, data[i + 2]); i += 12 }
         transomZ = min(zt, 1.1f)
     }
-    fun upload() { if (mesh == null) { mesh = Mesh(data); glass?.let { if (it.isNotEmpty()) glassMesh = Mesh(it) } } }
+    fun upload(feed: MeshFeed? = null) { if (mesh == null) { mesh = feed?.take(data) ?: Mesh(data); glass?.let { if (it.isNotEmpty()) glassMesh = feed?.take(it) ?: Mesh(it) } } }
     fun release() { mesh?.release(); glassMesh?.release(); mesh = null; glassMesh = null }
     /** where the outboards go, in the hull's own units: x, y, z per engine */
     fun engines(n: Int): FloatArray = if (n <= 1) floatArrayOf(transomX + 0.02f, 0f, transomZ)
@@ -59,7 +59,9 @@ class DealerScene(private val ctx: Context) {
     }
     private class Loaded(val hi: Boolean, val interior: FloatArray, val glass: FloatArray?, val turntable: FloatArray?, val shafts: FloatArray?,
                          val layout: List<Item>, val hulls: Map<String, HullModel>, val outboard: FloatArray?, val starter: FloatArray?,
-                         val outside: FloatArray?, val npc: FloatArray?)
+                         val outside: FloatArray?, val npc: FloatArray?) {
+        val feed = MeshFeed(listOf(interior, glass, turntable, shafts, outboard, starter, outside, npc) + hulls.values.flatMap { listOf(it.data, it.glass) })
+    }
 
     @Volatile private var loaded: Loaded? = null
     @Volatile private var loadingTier = -1
@@ -82,6 +84,7 @@ class DealerScene(private val ctx: Context) {
     fun prefetch(hi: Boolean) {
         val want = if (hi) 1 else 0
         if (loadingTier == want || (tier == want && interior != null)) return
+        if (loaded?.hi == hi) return                // decoded, on its way to the GPU
         loadingTier = want
         Thread {
             try {
@@ -119,13 +122,14 @@ class DealerScene(private val ctx: Context) {
     /** GL thread: uploads what was decoded; true once the hall can be drawn */
     fun upload(): Boolean {
         val l = loaded ?: return ready
+        if (!l.feed.step()) return ready
         loaded = null
         releaseMeshes()
-        interior = Mesh(l.interior); l.glass?.let { if (it.isNotEmpty()) glassM = Mesh(it) }
-        l.turntable?.let { turntable = Mesh(it) }; l.shafts?.let { shafts = Mesh(it) }
-        l.outboard?.let { outboard = Mesh(it) }; l.starter?.let { starter = Mesh(it) }
-        l.outside?.let { outside = Mesh(it) }; l.npc?.let { npc = Mesh(it) }
-        for (h in l.hulls.values) h.upload()
+        val f = l.feed
+        interior = f.take(l.interior); glassM = f.take(l.glass)
+        turntable = f.take(l.turntable); shafts = f.take(l.shafts); outboard = f.take(l.outboard); starter = f.take(l.starter)
+        outside = f.take(l.outside); npc = f.take(l.npc)
+        for (h in l.hulls.values) h.upload(f)
         hulls = l.hulls; layout = l.layout; tier = if (l.hi) 1 else 0
         // the hall's measures and your boat's ways in and out
         layout.firstOrNull { it.kind == "hall" }?.let { HL = it.x; HW = it.y; EAVE = it.z }
@@ -144,12 +148,13 @@ class DealerScene(private val ctx: Context) {
     }
     /** frees everything (GL thread): far from Sant'Elena, or the GL context going */
     fun release() {
-        releaseMeshes(); loaded = null; tier = -1
+        releaseMeshes(); loaded?.feed?.drop(); loaded = null; tier = -1
         refl?.release(); refl = null
         basinQuad?.release(); basinQuad = null; lagoonQuad?.release(); lagoonQuad = null
     }
     /** the context was lost: the GL names are gone, forget them without deleting */
     fun lost() {
+        loaded?.feed?.forget()
         interior = null; glassM = null; turntable = null; shafts = null; outboard = null; starter = null; outside = null; npc = null
         hulls = emptyMap(); refl = null; basinQuad = null; lagoonQuad = null; prog = null; waterP = null; shaftP = null; tier = -1
     }

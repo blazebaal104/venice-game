@@ -12,7 +12,23 @@ import kotlin.math.*
 
 class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     val catalog: BoatCatalog = try { BoatCatalog(ctx.assets.open("boats/catalog.txt").bufferedReader().readLines()) } catch (e: Exception) { BoatCatalog(emptyList()) }
-    private val partData = HashMap<String, FloatArray?>()
+    private val partData = java.util.concurrent.ConcurrentHashMap<String, FloatArray>()
+    // ---- hulls and kits are read, merged and welded on this worker (30-100 ms each on a phone: they stopped the game
+    // whenever a new kind of boat came near); the render thread uploads one a frame. Until then the boat shows its light
+    // version, which it does further away anyway
+    private class Made(val done: (Mesh?) -> Unit, val data: FloatArray?)
+    private val worker = java.util.concurrent.ThreadPoolExecutor(1, 1, 5, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue()) { r ->
+        Thread(r, "boat-loader").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 2 } }.apply { allowCoreThreadTimeOut(true) }
+    private val made = java.util.concurrent.ConcurrentLinkedQueue<Made>()
+    private val asked = HashSet<String>()
+    private fun ask(key: String, read: () -> FloatArray?, done: (Mesh?) -> Unit) {
+        if (!asked.add(key)) return
+        worker.execute {
+            val d = try { read()?.takeIf { it.isNotEmpty() }?.also { MeshIndex.prepare(it) } } catch (e: Throwable) { android.util.Log.e("Venice", "boat $key", e); null }
+            made.add(Made({ asked.remove(key); done(it) }, d))
+        }
+    }
+    private fun uploadMade() { val m = made.poll() ?: return; m.done(m.data?.let { Mesh(it) }) }
     private val hulls = HashMap<String, Mesh?>()
     private val hullLods = HashMap<String, Mesh?>()
     private val covers = HashMap<String, Mesh?>()
@@ -74,11 +90,14 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     }
     private fun movingKit(v: BoatCatalog.Variant): Mesh? {
         movingKits[v.id]?.let { return it }
-        val parts = v.parts.filter { !it.name.startsWith("line_") && !it.name.startsWith("fender_") && !it.name.startsWith("cover_") }
-            .map { if (it.name.startsWith("ob_")) BoatCatalog.Part(it.name, it.x, it.y, it.z, it.yaw, 0f) else it }
-        val d = BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts, v.model), { data(it) })
+        val d = movingData(v)
         if (d.isEmpty()) return null
         return Mesh(d).also { movingKits[v.id] = it }
+    }
+    private fun movingData(v: BoatCatalog.Variant): FloatArray {
+        val parts = v.parts.filter { !it.name.startsWith("line_") && !it.name.startsWith("fender_") && !it.name.startsWith("cover_") }
+            .map { if (it.name.startsWith("ob_")) BoatCatalog.Part(it.name, it.x, it.y, it.z, it.yaw, 0f) else it }
+        return BoatCatalog.mergeParts(BoatCatalog.Variant(v.id, v.base, v.len, v.beam, v.material, v.propulsion, v.hp, v.paint, parts, v.model), { data(it) })
     }
     // ---- the player's own taxi during a shift: the NPC taxis' hull and parts, but the wood a good deal darker, a yellow
     // stripe, its own registration and no fenders. Drawn like a boat under way (core/Jobs gives its upgrades)
@@ -182,7 +201,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         glUniform4fv(p.loc("uPaint"), 6, playerPaint, 0); glUniform4fv(p.loc("uRecolorFrom"), 6, recolorFrom, 0); p.f("uRecolor", 1f)
         // your own taxi: the cabin's side windows open (outer glass and inner lining), the panes drawn over them
         if (mine) { p.mat4("uCutInv", Mat4.invert(model)); p.f("uCut", 1f) }
-        hullFor(v.model).full?.draw()
+        meshOf(hulls, "hull_${v.model}")?.draw()          // (your own is never missing: read here if it has to be)
         p.f("uRecolor", 0f); p.f("uCut", 0f)
         for (i in 0 until 24) paint[i] = v.paint[i]
         glUniform4fv(p.loc("uPaint"), 6, paint, 0)
@@ -206,7 +225,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     fun init(loadAtlas: (String) -> Int) { decals = loadAtlas("boats/decals.png") }
 
     private fun data(name: String): FloatArray? = dataOnce(name)
-    private val missing = HashSet<String>()
+    private val missing: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private fun meshOf(map: HashMap<String, Mesh?>, name: String): Mesh? {
         map[name]?.let { return it }
         if (name in missing) return null            // a part that isn't there is looked up once, not every frame
@@ -225,18 +244,37 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (d == null) missing.add(name) else partData[name] = d
         return d
     }
-    /** the shared meshes of a variant's hull, looked up once (no string building per boat per frame) */
-    private class Hull(val full: Mesh?, val lod: Mesh?, val cover: Mesh?)
-    private val hullOf = HashMap<String, Hull>()
-    private fun hullFor(base: String) = hullOf.getOrPut(base) {
-        val full = meshOf(hulls, "hull_$base")
-        Hull(full, meshOf(hullLods, "hull_${base}_lod") ?: full, meshOf(covers, "cover_$base"))
+    /** a mesh if it is there, else null while the worker gets it */
+    private fun meshSoon(map: HashMap<String, Mesh?>, name: String): Mesh? {
+        map[name]?.let { return it }
+        if (name in missing) return null
+        ask(name, { partData[name] ?: readPart(name) }) { m -> if (m == null) missing.add(name) else if (map[name] == null) map[name] = m else m.release() }
+        return null
     }
-    private fun kit(v: BoatCatalog.Variant): Mesh? {
-        kits[v.id]?.let { return it }
-        val d = BoatCatalog.mergeParts(v, { data(it) })
-        if (d.isEmpty()) return null
-        return Mesh(d).also { kits[v.id] = it }
+    /** the shared meshes of a variant's hull (the names built once, not per boat per frame) */
+    private inner class Hull(base: String) {
+        private val nFull = "hull_$base"; private val nLod = "hull_${base}_lod"; private val nCover = "cover_$base"
+        val nDeck = "deck_$base"
+        private var f: Mesh? = null; private var l: Mesh? = null; private var c: Mesh? = null
+        val full: Mesh? get() = f ?: meshSoon(hulls, nFull)?.also { f = it }
+        val lod: Mesh? get() = l ?: meshSoon(hullLods, nLod)?.also { l = it } ?: if (nLod in missing) full else null
+        val cover: Mesh? get() = c ?: meshSoon(covers, nCover)?.also { c = it }
+    }
+    private val hullOf = HashMap<String, Hull>()
+    private fun hullFor(base: String) = hullOf.getOrPut(base) { Hull(base) }
+    /** variants without any part of their own */
+    private val noKit = HashSet<Int>(); private val noMovingKit = HashSet<Int>()
+    private val askedKit = HashSet<Int>(); private val askedMoving = HashSet<Int>()
+    /** true once the boat's own parts are on the GPU (or it has none); else the worker is on them */
+    private fun kitReady(v: BoatCatalog.Variant, under: Boolean): Boolean {
+        val map = if (under) movingKits else kits; val none = if (under) noMovingKit else noKit
+        if (map.containsKey(v.id) || v.id in none) return true
+        val waiting = if (under) askedMoving else askedKit
+        if (waiting.add(v.id)) ask(if (under) "moving ${v.id}" else "kit ${v.id}", { if (under) movingData(v) else BoatCatalog.mergeParts(v, { data(it) }) }) { m ->
+            waiting.remove(v.id)
+            if (m == null) none.add(v.id) else map.put(v.id, m)?.release()
+        }
+        return false
     }
 
     /** the tiles around (x, y): placements computed once per tile; near-list and collision boxes refreshed */
@@ -284,7 +322,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         val loc = p.loc("uPaint")
         val ditherLoc = p.loc("uDither")
         val band = lodDist * 0.35f                 // the detail fades in over this distance instead of popping
-        var built = 0
+        if (!reflection) uploadMade()
         var lastPaint: FloatArray? = null
         val fadeLoc = p.loc("uFadeDist")
         var lastFade = -1f
@@ -302,7 +340,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             val v = catalog.variants.getOrNull(b[3].toInt()) ?: continue
             val d = sqrt(d2)
             // the full detail is made ready a little before it is needed (one boat a frame), not when it pops in
-            if (!reflection && d < lodDist + band * 2.5f && built < 1 && !(if (under) movingKits.containsKey(v.id) else kits.containsKey(v.id))) { if (under) movingKit(v) else kit(v); built++ }
+            val whole = !reflection && d < lodDist + band * 2.5f && kitReady(v, under) and (hullFor(v.model).full != null)
             if (!visible(b[0], b[1], v.len * 0.6f)) continue
             pose(b, v, time, waveAmp)
             val isTaxi = v.model == "taxi"
@@ -317,7 +355,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
             p.mat4("uModel", model)
             if (!reflection) dentUniforms(p, b, if (under) trafficIdsNow.getOrElse(bi - near.size) { -1 } else -1)
             // 1 = all full detail, 0 = all the light version; in between, both drawn on complementary pixels
-            val f = if (reflection) 0f else ((lodDist + band - d) / band).coerceIn(0f, 1f)
+            val f = if (!whole) 0f else ((lodDist + band - d) / band).coerceIn(0f, 1f)
             if (f > 0f) {
                 val hh = hullFor(v.model)
                 val full = hh.full
@@ -325,7 +363,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                     glUniform1f(ditherLoc, if (f < 1f) f else 0f)
                     if (isTaxi) { taxiRecolor(p, tseed, true); full.draw(); taxiRecolor(p, tseed, false); glUniform4fv(loc, 6, paint, 0) } else
                     full.draw()
-                    (if (under) (movingKits[v.id] ?: if (f >= 1f) movingKit(v) else null) else (kits[v.id] ?: if (f >= 1f) kit(v) else null))?.draw()
+                    (if (under) movingKits[v.id] else kits[v.id])?.draw()
                 }
             }
             if (f < 1f) {
@@ -349,7 +387,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                 for (k in 0 until nr) {
                     val o = 6 + k * NpcBoats.RIDER_F
                     if (o + NpcBoats.RIDER_F > b.size) break
-                    val mesh = meshOf(people, if (b[o] > 0.5f) "person_stand" else "person_sit") ?: continue
+                    val mesh = meshSoon(people, if (b[o] > 0.5f) "person_stand" else "person_sit") ?: continue
                     for (j in 0 until 4) {
                         val c = b[o + 5 + j].toInt(); val q = j * 4
                         paint[q] = -1.15f; paint[q + 1] = srgb((c shr 16) and 255); paint[q + 2] = srgb((c shr 8) and 255); paint[q + 3] = srgb(c and 255)
@@ -381,7 +419,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (lidN == 0) return
         glColorMask(false, false, false, false)
         for (i in 0 until lidN) {
-            val m = meshOf(decks, "deck_${lidBases[i]}") ?: continue
+            val m = meshSoon(decks, hullFor(lidBases[i]).nDeck) ?: continue
             p.mat4("uModel", lidModels[i]); m.draw()
         }
         glColorMask(true, true, true, true)
@@ -447,5 +485,5 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         model[12] = x; model[13] = y; model[14] = z; model[15] = 1f
     }
 
-    companion object { const val MAX_KITS = 48 }
+    companion object { const val MAX_KITS = 64 }
 }
