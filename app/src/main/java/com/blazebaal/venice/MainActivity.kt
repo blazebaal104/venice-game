@@ -46,6 +46,7 @@ class MainActivity : Activity(), GameActions {
         com.blazebaal.venice.jobs.JobBook.load(this); com.blazebaal.venice.jobs.JobStats.load(this)
         com.blazebaal.venice.jobs.ErrandRun.load(this)
         com.blazebaal.venice.jobs.PoliceRun.load(this); com.blazebaal.venice.jobs.PoliceVoice.init(this)
+        try { com.blazebaal.venice.core.PatrolLines.parse(assets.open("jobs/police_lines.txt").bufferedReader().readText()) } catch (e: Exception) { android.util.Log.w("Venice", "police lines", e) }
         com.blazebaal.venice.jobs.TraghettoRun.load(this)
         run {
             val prefs = getSharedPreferences("venice", MODE_PRIVATE)

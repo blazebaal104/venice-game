@@ -13,6 +13,8 @@ class PoliceBoxes(val lay: HudSafe.Layout) {
     /** the siren's and the searchlight's switches, over the big button */
     val siren get() = floatArrayOf(mid - 74 * s, lay.h - lay.margin - 96 * s, mid - 4 * s, lay.h - lay.margin - 60 * s)
     val lamp get() = floatArrayOf(mid + 4 * s, lay.h - lay.margin - 96 * s, mid + 74 * s, lay.h - lay.margin - 60 * s)
+    /** the scanner's button, over those two */
+    val scan get() = floatArrayOf(mid - 74 * s, lay.h - lay.margin - 136 * s, mid + 74 * s, lay.h - lay.margin - 102 * s)
     /** the escape's meter, hanging under the banner that ends at [top] */
     fun escape(top: Float): FloatArray { val a = lay.margin + 226 * s; val b = lay.w - lay.margin - 164 * s; val w = min(b - a, 300 * s); val m = (a + b) / 2; return floatArrayOf(m - w / 2, top + 5 * s, m + w / 2, top + 21 * s) }
     /** the dispatch card */

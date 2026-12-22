@@ -116,12 +116,39 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         need(tow(5L, true).third > 0) { "50 km/h and the line holds" }
         o.toString()
     }
+    test("police scanner: comes down in four seconds, measures, reads the register, photographs a speeder once, says nothing it can't know") {
+        val s = Telelaser; s.reset(); val ev = ArrayList<Telelaser.Ev>(); val dt = 1f / 60f
+        fun run(sec: Float, q: Telelaser.Target?) { var k = 0f; while (k < sec) { s.update(dt, q, "18:42"); ev.addAll(s.events); s.events.clear(); k += dt } }
+        fun boat(id: Int, kmh: Float, plate: String?, stolen: Boolean = false, dist: Float = 86f, seen: Boolean = true) = Telelaser.Target(id, "Barchino", "barchino", kmh, 11, "Canale principale", dist, seen, plate, 40, 5.8f, stolen, "02/12/2026", true, 0f)
+        need(!s.shown) { "out before it is asked" }; s.press(); run(1.0f, null); need(s.deploy == 0f) { "moves before the button" }; run(1.3f, null); need(s.deploy == 1f && !s.ready) { "not down at 2.3 s" }; run(1.8f, null); need(s.ready && s.state == Telelaser.State.SEARCH) { "not ready at 4.1 s" }
+        need(ev == listOf(Telelaser.Ev.BUTTON, Telelaser.Ev.MOTOR, Telelaser.Ev.LOCKED, Telelaser.Ev.READY)) { "$ev" }
+        run(0.5f, boat(1, 28.4f, "LV 48293")); need(s.state == Telelaser.State.ACQUIRE && s.over == 0f) { "certain too soon" }; run(3f, boat(1, 28.4f, "LV 48293")); need(s.state == Telelaser.State.SPEEDING && s.shots.size == 1 && s.shots[0].plate == "LV 48293" && abs(s.reading(1f) - 28.4f) < 0.01f) { "speeder: ${s.state} ${s.shots.size}" }
+        run(6f, boat(1, 28.4f, "LV 48293")); need(s.shots.size == 1) { "photographed twice" }; s.check(); run(2f, boat(1, 28.4f, "LV 48293")); need(s.verified) { "the check never ends" }
+        run(4f, boat(2, 9f, "LV 10001")); need(s.state == Telelaser.State.CLEAN && !s.verified && s.shots.size == 1) { "clean: ${s.state}" }
+        run(4f, boat(3, 9f, "LV 10002", true)); need(s.state == Telelaser.State.STOLEN && ev.count { it == Telelaser.Ev.ALARM } == 1) { "stolen: ${s.state}" }
+        run(4f, boat(4, 9f, null, true)); need(s.state != Telelaser.State.STOLEN) { "knows it is stolen without its plate" }
+        run(4f, boat(5, 40f, "LV 1", dist = 86f, seen = false)); need(s.held == 0f && s.shots.size == 2) { "measures through a wall" }; run(1.6f, null); need(s.state == Telelaser.State.SEARCH && s.target == null) { "holds on to nothing" }
+        s.press(); run(1.5f, null); need(!s.shown) { "doesn't fold away" }
+        // the way down: never through the ceiling, never in the driver's face, and at the end the glass looks at their eyes
+        val m = FloatArray(12); val p = FloatArray(3); val e = Dashes.eyeOf(Helms.PILOTINA.seat); var near = 9f; fun far(a: FloatArray, b: FloatArray) = kotlin.math.hypot(kotlin.math.hypot(a[0] - b[0], a[1] - b[1]), a[2] - b[2])
+        for (i in 0..50) { s.pose(true, m, i / 50f); for (u in listOf(-0.1f, 0.5f, 1.13f)) for (v in listOf(-0.1f, 0.5f, 1.14f)) { s.point(u, v, m, p); need(p[2] < 1.888f) { "through the ceiling at ${i / 50f}: ${p.toList()}" }; near = min(near, far(p, e)) } }
+        need(near > 0.20f) { "$near m from the eyes" }; s.pose(true, m, 1f); s.point(0.5f, 0.5f, m, p); val d = far(p, e); val c = -(m[0] * (e[0] - p[0]) + m[1] * (e[1] - p[1]) + m[2] * (e[2] - p[2])) / d; need(c > 0.97f) { "looks past the driver: $c" }
+        s.point(0.5f, 1.14f, m, p); need(p[2] > e[2] - 0.03f) { "hides the water ahead: its foot at ${p[2]}, the eyes at ${e[2]}" }
+        // a touch finds its place on a screen seen aslant
+        val q = floatArrayOf(0.20f, 0.10f, 0.55f, 0.18f, 0.53f, 0.60f, 0.22f, 0.66f); for ((x, y, w) in listOf(Triple(0.20f, 0.10f, floatArrayOf(0f, 0f)), Triple(0.55f, 0.18f, floatArrayOf(1f, 0f)), Triple(0.53f, 0.60f, floatArrayOf(1f, 1f)), Triple(0.22f, 0.66f, floatArrayOf(0f, 1f)))) { val r = s.unproject(q, x, y)!!; need(abs(r[0] - w[0]) < 1e-3f && abs(r[1] - w[1]) < 1e-3f) { "${r.toList()} for ${w.toList()}" } }
+        need(s.key(0.1f, 0.93f) == Telelaser.Key.LEFT && s.key(0.45f, 0.93f) == Telelaser.Key.MIDDLE && s.key(0.8f, 0.95f) == Telelaser.Key.RIGHT && s.key(0.5f, 0.5f) == null && s.key(1.11f, 0.19f) == Telelaser.Key.OFF && s.key(1.11f, 0.94f) == Telelaser.Key.LEAVE) { "the keys" }
+        // every boat of the traffic has a shape in wires
+        var least = 9999; for (f in File(assets, "boats/parts").listFiles()!!.filter { it.name.startsWith("hull_") && !it.name.contains("_lod") }) { val w = Telelaser.wire(f.inputStream().use { FleetBake.readMesh(it) }, STRIDE); least = min(least, w.size / 6); need(w.all { it.isFinite() && abs(it) <= 1.2f }) { f.name } }
+        need(least > 40) { "a boat of $least wires" }
+        val dd = Dashes.forHelm("polizia_pilotina", Helms.PILOTINA, 0f)!!; val bad = Dashes.problems(dd); need(bad.isEmpty()) { "$bad" }; s.reset(); "$near m from the face at the nearest, $d m deployed, the simplest boat has $least wires"
+    }
     test("police hud: the buttons, the card and the papers fit every screen and cover nothing of the hud's") {
         var n = 0
         for ((w, h, d) in listOf(Triple(2340f, 1080f, 3f), Triple(2400f, 1080f, 2.625f), Triple(1600f, 720f, 2f), Triple(1480f, 720f, 2f), Triple(3120f, 1440f, 3.5f), Triple(1280f, 720f, 2f))) for (cut in listOf(emptyList(), listOf(floatArrayOf(0f, h * 0.45f, 90f, h * 0.55f)))) {
             val lay = HudSafe.Layout(w, h, d, cut); val b = PoliceBoxes(lay); val banner = lay.banner(true, true, true).box
-            val mine = mapOf("main" to b.main, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3]), "radio" to b.radio(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
+            val mine = mapOf("scan" to b.scan, "main" to b.main, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3]), "radio" to b.radio(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
             for ((k, q) in mine) { need(q[2] - q[0] > 60 * d && q[0] >= 0f && q[2] <= w && q[3] <= h) { "$k is ${q.toList()} on $w x $h" }; for ((o, z) in hud) if (!((k == "offer" || k == "radio") && o == "right column")) need(!HudSafe.overlaps(q, z)) { "$k covers $o on $w x $h (${w / d} x ${h / d} dp)" }; n++ }
+            need(!HudSafe.overlaps(b.scan, b.siren) && !HudSafe.overlaps(b.scan, b.lamp) && !HudSafe.overlaps(b.scan, b.radio(banner[3]))) { "the scanner's button on another, $w x $h" }
             for (k in listOf("siren", "lamp")) need(!HudSafe.overlaps(mine.getValue(k), b.main)) { "$k on the main button" }
             need(!HudSafe.overlaps(b.siren, b.lamp) && b.offer(banner[3])[3] <= h) { "the card runs off" }
         }

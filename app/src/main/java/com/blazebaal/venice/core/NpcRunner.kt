@@ -22,6 +22,10 @@ class NpcRunner(private val boats: NpcBoats) {
     @Volatile var target = 12
     /** the player's siren (NaN when off): handed to the boats each step */
     @Volatile var sirenX = Float.NaN; @Volatile var sirenY = Float.NaN
+    /** the police are on patrol (NpcBoats.law) */ @Volatile var law = false
+    private val takeQ = java.util.concurrent.ConcurrentLinkedQueue<Int>()
+    /** the police stop boat [id]: it is theirs from now on, until adopt gives it back */
+    fun take(id: Int) { takeQ.add(id) }
     @Volatile private var ramX = Float.NaN; @Volatile private var ramY = Float.NaN
     @Volatile private var moored: List<FloatArray> = emptyList()
     /** the other players in the room (host only): x, y, heading, vx, vy — the NPCs belong to the room */
@@ -64,6 +68,7 @@ class NpcRunner(private val boats: NpcBoats) {
                 val rx = ramX
                 if (!rx.isNaN()) { boats.rammed(rx, ramY); ramX = Float.NaN }
                 adoptQ?.let { adoptQ = null; boats.adopt(it, hour) }
+                boats.law = law; while (true) { boats.give(takeQ.poll() ?: break) }
                 boats.sirenX = sirenX; boats.sirenY = sirenY
                 if (!paused) boats.update(dt, px, py, ph, pv, hour, moored, others, camH)
                 publish(System.nanoTime())
