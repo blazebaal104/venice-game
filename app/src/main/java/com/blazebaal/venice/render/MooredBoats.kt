@@ -42,6 +42,9 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     /** the NPC ids of traffic, same order (for the damage that has to follow a boat under way) */
     @Volatile var trafficIds: List<Int> = emptyList()
 
+    /** a boat of the traffic drawn by somebody else (the police's suspect): only its wake, its lights and its box are the traffic's */
+    @Volatile var hiddenId = -1
+
     // ---- damage done to other boats: up to 6 marks each, in the boat's own coordinates (metres, waterline z = 0),
     // drawn by the same per-pixel dent shading as the player's boat (crumpled hollow, creases, scratched paint)
     private class Damage { val m = FloatArray(6 * 8); var n = 0 }
@@ -340,6 +343,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (!reflection) lidN = 0
         for (bi in 0 until near.size + moving.size) {
             val b = if (bi < near.size) near[bi] else moving[bi - near.size]
+            if (hiddenId >= 0 && bi >= near.size && trafficIdsNow.getOrElse(bi - near.size) { -1 } == hiddenId) continue
             val under = b.size > 4                     // under way (NPC traffic), not tied up
             val ddx = b[0] - cx; val ddy = b[1] - cy
             val d2 = ddx * ddx + ddy * ddy

@@ -50,7 +50,7 @@ class TutorialHud(private val ink: Ink, private val ctx: Context) {
         sit("fish_reel", GameState.fishPhase == 5)
         sit("market_closed", GameState.fishMarket.isNotEmpty() && !GameState.fishMarketOpen)
         sit("traghetto", GameState.traghettoPhase >= 0)
-        sit("police", GameState.policePhase == 1)
+        sit("police", GameState.policePhase == 2)
         sit("tow", Settings.damage && GameState.repairTowFee >= 0)
         if (changed) save()
 

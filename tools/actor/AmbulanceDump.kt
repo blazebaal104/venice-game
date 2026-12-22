@@ -28,7 +28,7 @@ object AmbulanceDump {
                 val r = Raster(floatArrayOf(at[0] + v[3] * cos(ya) * cos(pi), at[1] + v[3] * sin(ya) * cos(pi), at[2] + v[3] * sin(pi)), at, 0.75f); val q = FloatArray(9)
                 fun put(m: FloatArray, f: (Float, Float, Float) -> FloatArray, cut: Boolean = false) { for (a in 0 until m.size / 36) { var up = -9f; for (c in 0..2) { val o = f(m[a * 36 + c * 12], m[a * 36 + c * 12 + 1], m[a * 36 + c * 12 + 2]); for (w in 0..2) q[c * 3 + w] = o[w]; up = max(up, m[a * 36 + c * 12 + 2]) }
                     if (cut && up > 1.35f) continue
-                    fun g(w: Int) = if (m[a * 36 + 8] > 100f) 170 else (m[a * 36 + 9 + w].coerceIn(0f, 1f).pow(0.45f) * 255).toInt(); r.tri(q, (g(0) shl 16) or (g(1) shl 8) or g(2), null) } }
+                    fun g(w: Int): Int { val glow = m[a * 36 + 8]; return if (glow > 100f) 170 else (m[a * 36 + 9 + w].coerceIn(0f, 1f).pow(0.45f) * 255).toInt() } r.tri(q, (g(0) shl 16) or (g(1) shl 8) or g(2), null) } }
                 put(hull, { x, y, z -> floatArrayOf(x, y, z) }, v.size > 7)
                 if (v.size <= 7) for (s in listOf(1f, -1f)) { val c = cos(-3f * sc.doors); val n = sin(-3f * sc.doors); put(door, { x, y, z -> floatArrayOf(AmbBoat.AFT - 0.03f + c * x - n * y, s * (AmbBoat.DOOR + n * x + c * y), z) }) }
                 if (sc.bedShown) { val cy = cos(sc.bedYaw); val sy = sin(sc.bedYaw); val cp = cos(sc.bedPitch); val sp = sin(sc.bedPitch); put(bed, { x, y, z -> val u = x * cp - z * sp; floatArrayOf(sc.bed[0] + cy * u - sy * y, sc.bed[1] + sy * u + cy * y, sc.bed[2] + x * sp + z * cp) }) }

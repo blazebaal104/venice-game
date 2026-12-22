@@ -1002,27 +1002,7 @@ private fun Suite.define() {
         }
         out.joinToString("; ")
     }
-    test("police chase: the suspect runs along real water; alongside it is arrested, left behind it escapes") {
-        val planner = RoutePlanner(world)
-        fun run(follow: Boolean): Pair<com.blazebaal.venice.core.Chase.Phase, Int> {
-            val c = com.blazebaal.venice.core.Chase(3L); c.solid = { x, y -> world.solid(x, y) }
-            JobRules.parse(File(assets, "jobs/jobs.txt").readText()); c.begin(233f, -441f, 0f, 0.3f)      // the Bacino di San Marco
-            var px = 233f - 60f; var py = -441f; var landSteps = 0
-            for (i in 0 until 6000) {
-                var pv = 0f
-                if (follow) { val dx = c.x - px; val dy = c.y - py; val d = kotlin.math.hypot(dx, dy); if (d > 8f) { val v = kotlin.math.min(d * 2f, 25f); px += dx / d * v * 0.05f; py += dy / d * v * 0.05f }; pv = c.speed }
-                for (e in c.update(0.05f, px, py, pv, 0f)) if (e is com.blazebaal.venice.core.Chase.Ev.NeedRoute) c.route(planner.plan(e.x, e.y, e.tx, e.ty, coarse = 1.5f))
-                if (world.solid(c.x, c.y) > 0.6f) landSteps++
-                if (c.phase == com.blazebaal.venice.core.Chase.Phase.ARRESTED || c.phase == com.blazebaal.venice.core.Chase.Phase.ESCAPED) break
-            }
-            return c.phase to landSteps
-        }
-        val (a, la) = run(true); val (b, lb) = run(false)
-        check(a == com.blazebaal.venice.core.Chase.Phase.ARRESTED) { "following closely did not arrest: $a" }
-        check(b == com.blazebaal.venice.core.Chase.Phase.ESCAPED) { "standing still did not let it escape: $b" }
-        check(la + lb < 40) { "the suspect drove over land for ${la + lb} steps" }
-        "arrest ok, escape ok, land steps ${la + lb}"
-    }
+    policeTests(assets, world) { n, f -> test(n, f) }
     test("traghetto: real crossings exist, rhythm rows faster than mashing, a crossing boards, rows over and pays") {
         val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
         val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world)
