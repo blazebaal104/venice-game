@@ -54,6 +54,7 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     var lookBack = 0f; private set; var duck = 0f; private set; var hands = 0f; private set
     val reach get() = 260f + 45f * gear
     val laserReach get() = 130f + 18f * gear
+    init { boat.hitL = call.model.lengthM / 5.5f; boat.hitB = call.model.beamM / 1.8f }
     private var lookT = 1f; private var tryT = 2f; private var slipT = 0f; private var slip = 0; private var coughT = 0f; private var feintT = 0f; private var feint = 0f
     private var blockT = 0f; private var far = 0f; private var warned = false; private var hushT = 0f
     private var toCall = 0f
@@ -104,8 +105,8 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     }
 
     // ---------------------------------------------------------------- one frame
-    private val box = floatArrayOf(0f, 0f, 0f, Boat.HALF_LEN, Boat.HALF_BEAM, 5f, 0f, 0f)
-    private val policeBox = floatArrayOf(0f, 0f, 0f, 4.2f, 1.25f, 5f, 0f, 0f)
+    private val box = floatArrayOf(0f, 0f, 0f, call.model.lengthM * 0.48f, call.model.beamM * 0.47f, 5f, 0f, 0f)
+    private val policeBox = floatArrayOf(0f, 0f, 0f, 4.3f, 1.27f, 5f, 0f, 0f)
     private val boxL = listOf(box); private val policeL = listOf(policeBox)
     /** its hull for the player's collisions (Boat.others) */
     fun boxes(): List<FloatArray> = if (phase >= Phase.BOARD) emptyList() else boxL

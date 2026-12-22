@@ -66,6 +66,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     private var lastWake = Float.NaN
     fun resetWakeContact() { lastWake = Float.NaN }
     var taxiHull = false
+    /** a longer, wider hull than the runabout's for the collisions (1: the runabout's own outline) */
+    var hitL = 1f; var hitB = 1f
     /** a job boat's half length and half beam for the buoyancy (0: the taxi's or your own) */
     var hullL = 0f; var hullB = 0f
     var waveAmp = 0.08f
@@ -289,7 +291,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         world.piers(x, y, pierBoxes, pierPolys)
         // heading is fixed for the whole collide (only x/y get pushed), so rotate the hull
         // points once instead of in each of the four loops below, up to 6 iterations each
-        for (i in HULL.indices) { val p = HULL[i]; hullOff[i * 2] = p[0] * c - p[1] * s; hullOff[i * 2 + 1] = p[0] * s + p[1] * c }
+        for (i in HULL.indices) { val p = HULL[i]; val px = p[0] * hitL; val py = p[1] * hitB; hullOff[i * 2] = px * c - py * s; hullOff[i * 2 + 1] = px * s + py * c }
         // pier polygons had no bounding-box reject at all: every polygon x 10 hull points x
         // edges, every iteration. One bbox scan per polygon here pays for itself immediately.
         if (pierBox4.size < pierPolys.size * 4) pierBox4 = FloatArray(pierPolys.size * 4)
@@ -317,14 +319,14 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     val l = hypot(gx, gy).coerceAtLeast(1e-4f)
                     val depth = (sol - 0.5f) * 1.2f + 0.05f
                     pushX += gx / l * depth; pushY += gy / l * depth
-                    if (depth > deepest) { deepest = depth; iterKind = 1; deepLX = p[0]; deepLY = p[1] }
+                    if (depth > deepest) { deepest = depth; iterKind = 1; deepLX = p[0] * hitL; deepLY = p[1] * hitB }
                 }
             }
             for (pp in posts) for (hi in HULL.indices) {
                 val p = HULL[hi]
                 val wx = x + hullOff[hi * 2]; val wy = y + hullOff[hi * 2 + 1]
                 val dx = wx - pp[0]; val dy = wy - pp[1]; val d = hypot(dx, dy)
-                if (d < 0.75f && d > 1e-4f) { pushX += dx / d * (0.75f - d); pushY += dy / d * (0.75f - d); if (0.75f - d > deepest) { deepest = 0.75f - d; iterKind = 4; deepLX = p[0]; deepLY = p[1] } }      // 4: a pole in the water (bricola / palina)
+                if (d < 0.75f && d > 1e-4f) { pushX += dx / d * (0.75f - d); pushY += dy / d * (0.75f - d); if (0.75f - d > deepest) { deepest = 0.75f - d; iterKind = 4; deepLX = p[0] * hitL; deepLY = p[1] * hitB } }      // 4: a pole in the water (bricola / palina)
             }
             // oriented boxes: vaporetto pontoons and gangways, then line piers
             val npcList = if (ghostMoving) EMPTY_BOXES else Obstacles.npc
@@ -345,8 +347,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
                     val lx = dx * oc + dy * os; val ly = -dx * os + dy * oc
                     val px = o[3] - abs(lx); val py = o[4] - abs(ly)
                     if (px <= 0f || py <= 0f) continue
-                    if (px < py) { val sgn = if (lx >= 0) 1f else -1f; pushX += oc * sgn * px; pushY += os * sgn * px; if (px > deepest) { deepest = px; iterKind = lk; deepLX = p[0]; deepLY = p[1]; deepVx = if (o.size > 7) o[6] else 0f; deepVy = if (o.size > 7) o[7] else 0f } }
-                    else { val sgn = if (ly >= 0) 1f else -1f; pushX += -os * sgn * py; pushY += oc * sgn * py; if (py > deepest) { deepest = py; iterKind = lk; deepLX = p[0]; deepLY = p[1]; deepVx = if (o.size > 7) o[6] else 0f; deepVy = if (o.size > 7) o[7] else 0f } }
+                    if (px < py) { val sgn = if (lx >= 0) 1f else -1f; pushX += oc * sgn * px; pushY += os * sgn * px; if (px > deepest) { deepest = px; iterKind = lk; deepLX = p[0] * hitL; deepLY = p[1] * hitB; deepVx = if (o.size > 7) o[6] else 0f; deepVy = if (o.size > 7) o[7] else 0f } }
+                    else { val sgn = if (ly >= 0) 1f else -1f; pushX += -os * sgn * py; pushY += oc * sgn * py; if (py > deepest) { deepest = py; iterKind = lk; deepLX = p[0] * hitL; deepLY = p[1] * hitB; deepVx = if (o.size > 7) o[6] else 0f; deepVy = if (o.size > 7) o[7] else 0f } }
                 }
             }
             // wooden docks drawn as areas: hull points inside the outline are pushed out through the nearest edge

@@ -467,6 +467,8 @@ class Driver(private val ctx: Context) {
     /** a bought boat's own helm (core/Helms, boat metres): its seat, its wheel or tiller, its feet. Null: the starter's
      *  (or the taxi's) as before */
     var helm: com.blazebaal.venice.core.Helms.Helm? = null
+    /** somebody being chased: how far they crouch behind the wheel (0..1), and hold both hands up (0..1) */
+    var duck = 0f; var handsUp = 0f
     /** the start in progress: what it is, seconds since the request (-1 none), on or off, the engine running before */
     private var startT = -1f; private var startOn = true; private var startRunning = false
     private var startDef: com.blazebaal.venice.core.Helms.Start? = null
@@ -550,6 +552,12 @@ class Driver(private val ctx: Context) {
             for (q in 0..2) { grips[0][q] = kw[q]; knuck[0][q] = kk[q] }
             palms[0][0] = 0f; palms[0][1] = 0f; palms[0][2] = -1f
         }
+        if (handsUp > 0.01f) for (gi in 0..1) {
+            // both hands up beside the head, the palms forward
+            val sd = if (gi == 0) 1f else -1f; val st = seatB
+            val w = toModel(floatArrayOf(st[0] + 0.16f, st[1] + sd * 0.34f, st[2] + 0.86f), h); val k2 = toModel(floatArrayOf(st[0] + 0.17f, st[1] + sd * 0.36f, st[2] + 0.98f), h)
+            for (q in 0..2) { grips[gi][q] += (w[q] - grips[gi][q]) * handsUp; knuck[gi][q] += (k2[q] - knuck[gi][q]) * handsUp; palms[gi][q] += ((if (q == 1) -1f else 0f) - palms[gi][q]) * handsUp }
+        }
         // the engine's start: the hand leaves the wheel (or the tiller), goes to the key / button / cord and works it on the
         // same timeline as the parts (core/Helms), then comes back
         val sd = startDef
@@ -586,7 +594,7 @@ class Driver(private val ctx: Context) {
         val fX = helm?.feet?.get(0) ?: if (taxi) 0.66f else 1.62f; val fZ = helm?.feet?.get(1) ?: if (taxi) 0.32f else 0.17f
         val feet = arrayOf(toModel(floatArrayOf(bx(fX), by(wY + 0.12f), bz(fZ)), h), toModel(floatArrayOf(bx(fX), by(wY - 0.12f), bz(fZ)), h))
         val seat = floatArrayOf(0f, 0f, 0.095f / h)
-        ps.seated(seat, grips, feet, yawS, pitchS, 0.32f, 1.0f, pose, knuck, palms, gap)
+        ps.seated(seat, grips, feet, yawS, pitchS + 0.35f * duck, 0.32f + 0.55f * duck, if (handsUp > 0.4f) 0.12f else 1.0f, pose, knuck, palms, if (handsUp > 0.4f) null else gap)
         // ---- model: the boat's frame, to the seat, turned to face the bow, the person's height
         var mm = Mat4.mul(frame, Mat4.translation(seatB[0], seatB[1], seatB[2]))
         mm = Mat4.mul(mm, Mat4.rotZ(PI.toFloat() / 2f))
