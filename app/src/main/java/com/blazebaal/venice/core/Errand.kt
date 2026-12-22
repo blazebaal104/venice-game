@@ -143,16 +143,15 @@ class Errand(val world: WorldMap, val def: ErrandData.Def, seed: Long) {
         if (hypot(p.nx, p.ny) < 0.5f) (if (abs(v) > Mooring.SLOPPY_SPEED) Mooring.Verdict.TOO_FAST else Mooring.Verdict.CLEAN) else Mooring.judge(h, v, p.nx, p.ny)
 
     private fun moorHint(x: Float, y: Float, h: Float, v: Float, p: CallPoint): String {
-        if (hypot(p.cx - x, p.cy - y) > 12f) return "Avvicinati al punto"
-        val vd = verdict(h, v, p)
-        if (vd == Mooring.Verdict.TOO_FAST || vd == Mooring.Verdict.BAD_ANGLE) return Mooring.hint(vd)
-        return ""
+        return Mooring.missing(p.x, p.y, p.nx, p.ny, x, y, h, v, "Avvicinati al punto")
     }
 
     /** the player pressed ORMEGGIA: the berth alongside the edge, the glide in, the two lines */
     fun moor(x: Float, y: Float, h: Float): Boolean {
         val p = target ?: return false
         if (!canMoor) return false
+        // asked again with the boat as it is now: the button was drawn a moment ago
+        hint = moorHint(x, y, h, lastV, p); if (hint.isNotEmpty()) return false
         val vd = verdict(h, lastV, p)
         val tangX = -p.ny; val tangY = p.nx
         val f1 = cos(h) * tangX + sin(h) * tangY
