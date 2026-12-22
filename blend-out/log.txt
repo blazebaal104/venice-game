@@ -1,0 +1,175 @@
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/ambulance.py:24: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*rgb, 1)
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/ambulance.py:31: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; N = nt.nodes.new; L = nt.links.new
+amb_hull 68247 triangles [10.65, 2.69, 3.14]
+amb_glass 168 triangles [5.39, 2.19, 0.91]
+amb_door 1192 triangles [0.12, 0.56, 1.71]
+amb_doorglass 4 triangles [0.0, 0.35, 0.6]
+amb_wheel 1041 triangles [0.08, 0.41, 0.41]
+amb_stretcher 5600 triangles [2.45, 0.55, 0.45]
+amb_straps 648 triangles [1.08, 0.51, 0.11]
+amb_strapson 1132 triangles [1.35, 0.54, 0.35]
+amb_chair 652 triangles [0.47, 0.39, 0.86]
+amb_lampa 847 triangles [6.9, 1.39, 1.59]
+amb_lampb 846 triangles [6.9, 1.39, 1.59]
+amb_engine0 1984 triangles [0.63, 0.36, 1.09]
+amb_med0 1256 triangles [0.22, 0.16, 0.25]
+amb_engine1 2256 triangles [0.63, 2.02, 1.09]
+amb_med1 1464 triangles [0.33, 0.29, 0.31]
+amb_engine2 2573 triangles [0.63, 2.02, 1.28]
+amb_med2 2211 triangles [0.42, 0.62, 0.54]
+amb_engine3 5137 triangles [1.63, 1.72, 1.3]
+amb_med3 2639 triangles [1.31, 0.62, 0.39]
+amb_engine4 5408 triangles [1.63, 2.02, 1.3]
+amb_med4 2981 triangles [1.21, 0.61, 0.88]
+amb_engine5 5538 triangles [1.63, 2.02, 1.3]
+amb_med5 1803 triangles [1.6, 1.39, 0.96]
+amb_susp1 2560 triangles [1.39, 0.52, 0.15]
+amb_susp2 4109 triangles [4.7, 2.91, 0.61]
+amb_susp3 634 triangles [10.08, 2.41, 1.59]
+amb_susp4 4072 triangles [3.44, 1.72, 1.08]
+amb_susp5 5024 triangles [10.04, 2.91, 0.54]
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+amb_hull 0 51999 triangles
+amb_hull 1 21839 triangles
+amb_hull 2 7800 triangles
+amb_hull 3 2599 triangles
+amb_glass 0 168 triangles
+amb_door 0 1192 triangles
+amb_door 1 500 triangles
+amb_door 2 178 triangles
+amb_door 3 59 triangles
+amb_doorglass 0 4 triangles
+amb_wheel 0 1041 triangles
+amb_wheel 1 436 triangles
+amb_wheel 2 156 triangles
+amb_wheel 3 51 triangles
+amb_stretcher 0 5600 triangles
+amb_stretcher 1 2352 triangles
+amb_stretcher 2 840 triangles
+amb_stretcher 3 280 triangles
+amb_straps 0 648 triangles
+amb_straps 1 272 triangles
+amb_straps 2 96 triangles
+amb_straps 3 32 triangles
+amb_strapson 0 1132 triangles
+amb_strapson 1 474 triangles
+amb_strapson 2 168 triangles
+amb_strapson 3 56 triangles
+amb_chair 0 652 triangles
+amb_chair 1 272 triangles
+amb_chair 2 96 triangles
+amb_chair 3 32 triangles
+amb_lampa 0 847 triangles
+amb_lampb 0 846 triangles
+amb_engine0 0 1984 triangles
+amb_engine0 1 832 triangles
+amb_engine0 2 297 triangles
+amb_engine0 3 99 triangles
+amb_med0 0 1256 triangles
+amb_med0 1 526 triangles
+amb_med0 2 188 triangles
+amb_med0 3 62 triangles
+amb_engine1 0 2256 triangles
+amb_engine1 1 946 triangles
+amb_engine1 2 337 triangles
+amb_engine1 3 111 triangles
+amb_med1 0 1464 triangles
+amb_med1 1 614 triangles
+amb_med1 2 218 triangles
+amb_med1 3 72 triangles
+amb_engine2 0 2573 triangles
+amb_engine2 1 1080 triangles
+amb_engine2 2 385 triangles
+amb_engine2 3 127 triangles
+amb_med2 0 2211 triangles
+amb_med2 1 927 triangles
+amb_med2 2 331 triangles
+amb_med2 3 110 triangles
+amb_engine3 0 5137 triangles
+amb_engine3 1 2156 triangles
+amb_engine3 2 769 triangles
+amb_engine3 3 256 triangles
+amb_med3 0 2639 triangles
+amb_med3 1 1107 triangles
+amb_med3 2 394 triangles
+amb_med3 3 131 triangles
+amb_engine4 0 5408 triangles
+amb_engine4 1 2270 triangles
+amb_engine4 2 811 triangles
+amb_engine4 3 270 triangles
+amb_med4 0 2981 triangles
+amb_med4 1 1252 triangles
+amb_med4 2 446 triangles
+amb_med4 3 148 triangles
+amb_engine5 0 5538 triangles
+amb_engine5 1 2324 triangles
+amb_engine5 2 830 triangles
+amb_engine5 3 276 triangles
+amb_med5 0 1803 triangles
+amb_med5 1 757 triangles
+amb_med5 2 270 triangles
+amb_med5 3 90 triangles
+amb_susp1 0 2560 triangles
+amb_susp1 1 1074 triangles
+amb_susp1 2 384 triangles
+amb_susp1 3 128 triangles
+amb_susp2 0 4109 triangles
+amb_susp2 1 1725 triangles
+amb_susp2 2 615 triangles
+amb_susp2 3 204 triangles
+amb_susp3 0 634 triangles
+amb_susp3 1 266 triangles
+amb_susp3 2 95 triangles
+amb_susp3 3 30 triangles
+amb_susp4 0 4072 triangles
+amb_susp4 1 1710 triangles
+amb_susp4 2 610 triangles
+amb_susp4 3 203 triangles
+amb_susp5 0 5024 triangles
+amb_susp5 1 2110 triangles
+amb_susp5 2 752 triangles
+amb_susp5 3 250 triangles
+all 5431 KB
