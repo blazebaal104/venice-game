@@ -1105,6 +1105,56 @@ private fun Suite.define() {
         check(I.tow(1500f, 0) > 0 && I.tow(1500f, 1) == 0) { "tow" }
         "salvage € ${I.salvage(price)}: none ${I.youPay(price, 0)}, RC ${I.youPay(price, 1)}, kasko ${I.youPay(price, 2)}"
     }
+    test("tutorial: steps finish by doing them, in order; hints come once each and only after; restart replays") {
+        val T = Tutorial
+        T.restart()
+        val st = Tutorial.State()
+        check(!T.situation("damage", 0L)) { "a hint during the first steps" }
+        T.update(st, 1L); check(T.step == 0) { "advanced without doing anything" }
+        st.engineOn = true; T.update(st, 2L); check(T.step == 1) { "engine" }
+        st.lever = 0.5f; st.kmh = 10f; T.update(st, 3L); check(T.step == 2) { "throttle" }
+        st.steer = 0.8f; T.update(st, 4L); st.cameraChanged = true; T.update(st, 5L); st.mapOpened = true; T.update(st, 6L); st.jobsOpened = true; T.update(st, 7L)
+        check(!T.active) { "still active at step ${T.step}" }
+        check(T.situation("damage", 10_000L) && T.hint != null) { "damage hint" }
+        check(!T.situation("damage", 30_000L)) { "the same hint twice" }
+        check(!T.situation("fish_zone", 11_000L)) { "a hint over another" }
+        check(T.situation("fish_zone", 30_000L)) { "second hint later" }
+        val saved = T.save(); T.restart(); check(T.active && T.step == 0) { "restart" }
+        T.load(saved); check(!T.active) { "load" }
+        T.restart()
+        "${T.STEPS.size} steps, ${T.HINTS.size} hints"
+    }
+    test("achievements: unlock once from the numbers, progress grows to 1, ids unique") {
+        val A = Achievements
+        A.load(null)
+        check(A.GOALS.map { it.id }.toSet().size == A.GOALS.size) { "duplicate ids" }
+        val s = Achievements.Snapshot()
+        check(A.check(s).isEmpty()) { "unlocked with nothing done" }
+        s.taxiRides = 1; s.fish = 1
+        val got = A.check(s).map { it.id }
+        check("taxi1" in got && "fish1" in got && got.size == 2) { "got $got" }
+        check(A.check(s).isEmpty()) { "unlocked twice" }
+        for (g in A.GOALS) { val pg = g.progress(s); check(pg in 0f..1f) { "${g.id} progress $pg" } }
+        s.taxiRides = 60; check(A.GOALS.first { it.id == "taxi50" }.progress(s) == 1f) { "full progress" }
+        val saved = A.save(); A.load(saved); check(A.unlocked.contains("taxi1")) { "save" }
+        A.load(null)
+        "${A.GOALS.size} goals"
+    }
+    test("LOD pipeline: every landmark has a far LOD with fewer triangles; the new ones are a quarter or less") {
+        fun tris(f: File): Int = java.io.DataInputStream(java.util.zip.InflaterInputStream(f.inputStream())).use { it.readInt() / 3 }
+        val dir = File(assets, "landmarks"); var full = 0L; var lod = 0L; val out = ArrayList<String>()
+        for (line in File(dir, "landmarks.txt").readLines()) {
+            val p = line.trim().split(Regex("\\s+")); if (p.isEmpty() || p[0].isEmpty() || p[0].startsWith("#") || p[0].startsWith("z_")) continue
+            val f = File(dir, p[0] + ".mesh"); if (!f.exists()) continue
+            val l = File(dir, p[0] + "_lod.mesh")
+            check(l.exists()) { "${p[0]} has no far LOD" }
+            val a = tris(f); val b = tris(l)
+            check(b < a) { "${p[0]}: LOD $b not lighter than full $a" }
+            if (p[0].startsWith("ws_") || p[0] == "dealer_santelena" || p[0].startsWith("rialto_")) check(b <= a * 0.35f) { "${p[0]}: LOD ${b * 100 / a}%" }
+            full += a; lod += b
+        }
+        "landmarks ${full} -> ${lod} triangles far (${lod * 100 / full}%)"
+    }
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }

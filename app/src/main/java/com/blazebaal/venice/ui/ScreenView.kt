@@ -509,6 +509,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private val jobsPage by lazy { JobsPage(context, ink, gui).also { p ->
         p.onClose = { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; open(Screen.NONE) }
         p.onUpgrades = { d, t -> upDef = d; jobView = 1; upTrack = t; upScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() }
+        p.onProfile = { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; jobView = 4; logScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() }
         p.onDiary = { jobView = 3; logScroll = 0f; gui.stopFling(); pageT0 = System.nanoTime() } } }
     private fun drawJobs() {
         // the 3D window is set once a frame, never cleared in between (the GL thread read the empty rect now and then:
@@ -518,11 +519,66 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         com.blazebaal.venice.SelfTest.jobsAsk?.let { jobsPage.askFor(it); com.blazebaal.venice.SelfTest.jobsAsk = null }
         if (jobView == 1) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawUpgrades(); return }
         if (jobView == 3) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawFishLog(); return }
+        if (jobView == 4) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawProfile(); return }
         jobsPage.draw(W, H, m, pageK())
         if (Controls.screen != Screen.JOBS || jobView != 0) return
         val w = jobsPage.live; boatWin.set(w)
         if (w.isEmpty) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false }
         else { Controls.menuBoatRect = intArrayOf(w.left.toInt(), w.top.toInt(), w.right.toInt(), w.bottom.toInt()); Controls.menuTaxi = true }
+    }
+
+    /** the profile: the player, every job's numbers and records, the achievements with their progress */
+    private fun drawProfile() {
+        ink.backdrop(W, H, 245)
+        if (gui.topBar("Profilo", W, m, "Indietro")) { jobView = 0; pageT0 = System.nanoTime(); return }
+        val P = com.blazebaal.venice.jobs.Profile; val A = com.blazebaal.venice.core.Achievements
+        val sn = P.snapshot()
+        val area = RectF(m, m + 50 * dp, W - m, H - m)
+        val colW = (area.width() - 16 * dp) / 2
+        // left: the numbers
+        val left = RectF(area.left, area.top, area.left + colW, area.bottom)
+        ink.panel(left, 18 * dp)
+        var y = left.top + 30 * dp; val x = left.left + 18 * dp; val lw = left.width() - 36 * dp
+        ink.label(Settings.playerName.ifEmpty { "Marinaio" }.uppercase(), x, y, 18f, Theme.TEXT, face = Theme.black); y += 22 * dp
+        ink.label("Portafoglio: ${Jobs.money()}  ·  barche: ${sn.boats}  ·  assicurazione: ${com.blazebaal.venice.core.Insurance.PLANS[com.blazebaal.venice.core.Insurance.level].name}", x, y, 11f, Theme.TEXT_DIM, face = Theme.condensed); y += 26 * dp
+        fun line(a: String, b: String) { fitLabel(a, x, y, lw * 0.62f, 12.5f, Theme.TEXT, Theme.condensedBold); ink.label(b, x + lw, y, 12.5f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black); y += 19 * dp }
+        line("Taxi: corse", "${sn.taxiRides} · ${stars(Jobs.averageStars())} ★")
+        line("Pesca: pesci · specie", "${sn.fish} · ${sn.species}/${sn.speciesTotal}")
+        line("Merci: consegne", "${sn.cargo}")
+        line("Idroambulanza: pazienti", "${sn.ambulance}")
+        line("Polizia: arresti", "${sn.arrests}")
+        line("Traghetto: traversate", "${sn.crossings}")
+        y += 6 * dp
+        ink.label("GUADAGNI PER LAVORO", x, y, 9f, Theme.TEXT_FAINT, spacing = 0.14f); y += 16 * dp
+        for ((n, e) in P.earnings()) line(n, "€ ${String.format(java.util.Locale.ITALY, "%,d", e.roundToInt())}")
+        y += 6 * dp
+        ink.label("RECORD", x, y, 9f, Theme.TEXT_FAINT, spacing = 0.14f); y += 16 * dp
+        val f = com.blazebaal.venice.jobs.JobBook.fishing
+        val big = f.best.maxByOrNull { (id, cm) -> if (com.blazebaal.venice.core.FishData.loaded) com.blazebaal.venice.core.FishData.sp(id).grams(cm) else cm }
+        line("Pesce più grosso", big?.let { (id, cm) -> "${if (com.blazebaal.venice.core.FishData.loaded) com.blazebaal.venice.core.FishData.sp(id).it else id} ${String.format(java.util.Locale.ITALY, "%.1f", cm)} cm" } ?: "—")
+        val bc = com.blazebaal.venice.jobs.TraghettoRun.run?.bestCross ?: Float.MAX_VALUE
+        line("Traversata più rapida", if (bc < 1e6f) "${bc.roundToInt()} s" else "—")
+        // right: the achievements
+        val right = RectF(area.left + colW + 16 * dp, area.top, area.right, area.bottom)
+        val rowH = 56 * dp; val total = A.GOALS.size * (rowH + 8 * dp)
+        val d = gui.consumeScroll(); if (gui.startedIn(right)) logScroll = (logScroll + d).coerceIn(min(0f, right.height() - total), 0f)
+        val sv = c.save(); c.clipRect(right)
+        for ((i, g) in A.GOALS.withIndex()) {
+            val r = RectF(right.left, right.top + logScroll + i * (rowH + 8 * dp), right.right, right.top + logScroll + i * (rowH + 8 * dp) + rowH)
+            if (r.bottom < right.top || r.top > right.bottom) continue
+            val got = g.id in A.unlocked
+            ink.panel(r, 16 * dp, if (got) Color.argb(200, 255, 214, 90) else Theme.EDGE)
+            ink.ringBadge(r.left + 30 * dp, r.centerY(), 18 * dp, if (got) Theme.C_GOLD else Theme.C_GREY, g.icon)
+            fitLabel(g.title, r.left + 58 * dp, r.top + 22 * dp, r.width() - 70 * dp, 14f, if (got) Theme.TEXT else Theme.TEXT_DIM, Theme.black)
+            fitLabel(g.text, r.left + 58 * dp, r.top + 38 * dp, r.width() - 70 * dp, 10.5f, Theme.TEXT_DIM, Theme.condensed)
+            if (!got) {
+                val pg = g.progress(sn)
+                val bar = RectF(r.left + 58 * dp, r.bottom - 11 * dp, r.right - 14 * dp, r.bottom - 7 * dp)
+                ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(bar, 2 * dp, 2 * dp, ink.fill)
+                ink.fill.color = Theme.YELLOW; c.drawRoundRect(RectF(bar.left, bar.top, bar.left + bar.width() * pg, bar.bottom), 2 * dp, 2 * dp, ink.fill)
+            }
+        }
+        c.restoreToCount(sv)
     }
 
     /** the fish log: every lagoon species, its three names, how many you landed and your record, turning in 3D */
@@ -985,6 +1041,13 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             }
             y += ROW
         }
+        Settings.tutorial = gui.toggle(row(x, y, w, "Tutorial e suggerimenti", "I primi passi e un consiglio la prima volta che serve"), Settings.tutorial); y += ROW
+        if (gui.button(RectF(x, y + 6 * dp, x + 220 * dp, y + 42 * dp), "Rivedi il tutorial", 0)) {
+            com.blazebaal.venice.core.Tutorial.restart(); Settings.tutorial = true
+            context.getSharedPreferences("venice", android.content.Context.MODE_PRIVATE).edit().putString("tutorial", "").apply(); Settings.save(context)
+            Events.post("TUTORIAL DA CAPO", Events.GOOD, cooldownMs = 0)
+        }
+        y += ROW
         Settings.easyMoor = gui.toggle(row(x, y, w, "Ormeggio facile", "Spento: si ormeggia solo arrivando piano e paralleli alla riva, come un vero marinaio"), Settings.easyMoor); com.blazebaal.venice.core.Mooring.easy = Settings.easyMoor; y += ROW
         run { val F = com.blazebaal.venice.core.Fuel; val on = gui.toggle(row(x, y, w, "Suggerimenti carburante", "Con la riserva: freccia e segnale sul distributore più vicino"), F.hints); if (on != F.hints) F.hintsOn(on) }; y += ROW
         ink.label("Dati: Open-Meteo.com (CC BY 4.0), aggiornati ogni 10 minuti. Pioggia e vento sulle onde: in arrivo.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed); y += 36 * dp
