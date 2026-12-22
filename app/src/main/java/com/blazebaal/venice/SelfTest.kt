@@ -31,6 +31,9 @@ object SelfTest {
     /** "cockpit": instead of the full run, photograph every boat's dashboard from the helm (day, dusk, night; engine off,
      *  key on, running) - tools/selftest/cockpit.sh, workflow "Cockpit shots" */
     @Volatile var shots = ""
+    /** the Lavori page brings this job's card to the top; [jobsUp] opens a job's upgrades (its id, the ladder) */
+    @Volatile var jobsCard: String? = null
+    @Volatile var jobsUp: Pair<String, Int>? = null
 
     private val problems = LinkedHashSet<String>()
     private fun problem(m: String) { if (problems.size < 40 && problems.add("$stepName: $m")) Log.e(TAG, "PROBLEM $stepName: $m") }
@@ -218,6 +221,67 @@ object SelfTest {
     }
     private var charReady = 0
 
+    /** every job: its card, its upgrades, the change of shift, its base and boat, the banner at each step, the map with the
+     *  way, the top speed on the speedometer (stock and fully upgraded), and your own boat back as it was */
+    private fun jobs(): List<Step> {
+        val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
+        fun hold(n: String, sec: Float = 3f, limit: Float = 90f, ready: () -> Boolean, each: () -> Unit = {}, enter: () -> Unit = {}) {
+            l += Step(n, limit, { shotAt = 0L; enter() }) {
+                each()
+                if (shotAt == 0L && ready()) { shotAt = System.nanoTime(); shot(n) }
+                shotAt != 0L && System.nanoTime() - shotAt > (sec * 1e9f).toLong()
+            }
+        }
+        val ids = listOf("taxi", "pesca", "traghetto", "polizia", "ambulanza", "merci")
+        val lagoon = at(45.42650, 12.35200)                                // the open water south of San Marco, room to run
+        l += Step("pronti", 90f, { Settings.character = Look("rb_m01").encode(); Settings.damage = true; Settings.showFps = true; Controls.screen = Screen.NONE; GameState.hourOverride = 15f }) { frames > 25 && !GameState.loading }
+        for (id in ids) hold("lavori-$id", 3.5f, ready = { frames > 24 }) { Controls.screen = Screen.JOBS; jobsCard = id }
+        for ((id, tr) in listOf("polizia" to 0, "pesca" to 1, "merci" to 2)) hold("potenzia-$id", 3f, ready = { frames > 14 }) { Controls.screen = Screen.JOBS; jobsUp = id to tr }
+        l += Step("lavori-chiudi", 10f, { Controls.screen = Screen.NONE; Controls.fuelPour = false }) { frames > 3 }
+        // your boat gets a dent and a place, to be found again at the end
+        var fuel0 = 0f; var hits0 = 0
+        for (id in ids) {
+            var went = false
+            l += Step("inizio-$id", 120f, { if (id == "traghetto") { fuel0 = GameState.fuelL; hits0 = GameState.hits }; Controls.cameraMode = 0; helm(0f, 0f); went = false; GameState.jobRequest = id }) {
+                if (GameState.jobBlack > 0.5f) went = true
+                went && JB.active == id && GameState.black < 0.1f && frames > 5
+            }
+            hold("base-$id", 4f, ready = { frames > 12 })
+            // what the banner says while there is a way to go, then the map with it
+            hold("banner-$id", 3f, 120f, ready = { frames > 30 && !(id != "polizia" && id != "pesca" && !GameState.hasWaypoint()) && (GameState.route != null || id == "polizia" || t > 60f) })
+            if (id != "polizia") hold("mappa-$id", 3f, ready = { frames > 25 }, enter = { Controls.screen = Screen.MAP })
+            l += Step("mappa-chiudi", 10f, { Controls.screen = Screen.NONE }) { frames > 3 }
+            if (id != "traghetto") for (lv in if (id == "taxi" || id == "pesca") listOf(0) else listOf(0, 5)) {
+                var top = 0f; var still = 0f
+                l += Step("velocita-$id-$lv", 150f, { JB.testLevels = lv; top = 0f; still = 0f; val w = water(lagoon[0], lagoon[1]); go(w[0], w[1], -0.35f) }) {
+                    if (frames > 12) helm(1f, 0f)
+                    // the lagoon ends: turn round before the shore
+                    val ahead = (1..12).any { world.solid(boat.x + cos(boat.heading) * it * 15f, boat.y + sin(boat.heading) * it * 15f) > 0.3f }
+                    if (ahead) helm(1f, 0.7f) else if (frames > 12) helm(1f, 0f)
+                    Controls.trimPct = 50
+                    if (GameState.speedKmh > top + 0.3f) { top = GameState.speedKmh; still = 0f } else still += dt
+                    val end = (still > 9f && t > 14f) || t > 60f
+                    if (end) { Log.i(TAG, "TOP $id level $lv: %.0f km/h on the speedometer".format(top)); shot("velocita-$id-$lv"); helm(0f, 0f) }
+                    end
+                }
+            }
+            l += Step("fermo-$id", 40f, { JB.testLevels = -1; helm(0f, 0f) }) { t > 3f }
+            if (id == "polizia") hold("cambia-turno", 4f, ready = { frames > 20 }) { Controls.screen = Screen.JOBS; jobsCard = "merci"; jobsAsk = "merci" }
+            l += Step("cambia-chiudi", 10f, { Controls.screen = Screen.NONE }) { frames > 3 }
+        }
+        var ended = false
+        l += Step("fine-turno", 120f, { ended = false; GameState.jobRequest = "-" }) { if (GameState.jobBlack > 0.5f) ended = true; ended && GameState.black < 0.1f && frames > 5 }
+        hold("fine-barca", 4f, ready = { frames > 20 })
+        l += Step("controlli", 10f) {
+            if (JB.active != null || GameState.serviceBoat) problem("still on a job after ending the shift")
+            if (abs(GameState.fuelL - fuel0) > 0.5f) problem("the tank changed: $fuel0 -> ${GameState.fuelL} l")
+            if (GameState.hits != hits0) problem("the damage changed: $hits0 -> ${GameState.hits}")
+            true
+        }
+        return l
+    }
+    @Volatile var jobsAsk: String? = null
+
     /** every boat's dash from the driver's eyes: engine off, the key on (the gauge check), running, at dusk and at night */
     private fun cockpit(): List<Step> {
         val l = ArrayList<Step>()
@@ -254,7 +318,7 @@ object SelfTest {
     fun frame(dt: Float, boat: Boat, world: WorldMap) {
         if (done) { helm(0f, 0f); return }
         this.dt = dt; this.boat = boat; this.world = world
-        if (steps.isEmpty()) { t0 = System.nanoTime(); steps = when (shots) { "cockpit" -> cockpit(); "water" -> script().dropWhile { it.name != "canal-grande" }; else -> script() }; next() }
+        if (steps.isEmpty()) { t0 = System.nanoTime(); steps = when (shots) { "cockpit" -> cockpit(); "jobs" -> jobs(); "water" -> script().dropWhile { it.name != "canal-grande" }; else -> script() }; next() }
         // ---- what must hold on every frame
         gl("while playing", "")
         if (!(boat.x.isFinite() && boat.y.isFinite() && boat.z.isFinite() && boat.heading.isFinite() && boat.surge.isFinite())) { problem("the boat's position is not a number"); finish(); return }

@@ -513,7 +513,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private fun drawJobs() {
         // the 3D window is set once a frame, never cleared in between (the GL thread read the empty rect now and then:
         // the flicker of the taxi)
-        SelfTest.jobsCard?.let { jobView = 0; jobsPage.show(it); SelfTest.jobsCard = null }
+        com.blazebaal.venice.SelfTest.jobsCard?.let { jobView = 0; jobsPage.show(it); com.blazebaal.venice.SelfTest.jobsCard = null }
+        com.blazebaal.venice.SelfTest.jobsUp?.let { (id, t) -> upDef = com.blazebaal.venice.jobs.JobBook.ALL.firstOrNull { it.id == id }; upTrack = t; jobView = 1; upScroll = 0f; com.blazebaal.venice.SelfTest.jobsUp = null }
+        com.blazebaal.venice.SelfTest.jobsAsk?.let { jobsPage.askFor(it); com.blazebaal.venice.SelfTest.jobsAsk = null }
         if (jobView == 1) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawUpgrades(); return }
         if (jobView == 3) { Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; drawFishLog(); return }
         jobsPage.draw(W, H, m, pageK())

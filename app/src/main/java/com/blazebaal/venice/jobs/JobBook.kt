@@ -114,13 +114,16 @@ object JobBook {
         e.putString("job_pesca_data", fishing.saveText())
         e.apply()
     }
-    fun lv(d: Def, track: Int) = (level[d.id] ?: IntArray(d.tracks.size).also { level[d.id] = it })[track]
+    /** the self test tries every job stock and fully upgraded without touching the save */
+    @Volatile var testLevels = -1
+    fun lv(d: Def, track: Int) = if (testLevels >= 0) testLevels else (level[d.id] ?: IntArray(d.tracks.size).also { level[d.id] = it })[track]
     fun item(d: Def, track: Int) = d.tracks[track].items[lv(d, track)]
     fun next(d: Def, track: Int) = d.tracks[track].items.getOrNull(lv(d, track) + 1)
     fun canBuy(d: Def, track: Int): Boolean { val n = next(d, track) ?: return false; return Jobs.cents >= n.price * 100L }
     fun buy(d: Def, track: Int): Boolean {
         val n = next(d, track) ?: return false
         if (!Jobs.spend(n.price * 100L)) return false
+        if (testLevels >= 0) return false
         (level[d.id] ?: return false)[track]++
         applyFishing(); save(); return true
     }

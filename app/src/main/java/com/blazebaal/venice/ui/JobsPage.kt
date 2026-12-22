@@ -51,6 +51,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
     /** for the self test: bring a job's card to the top */
     fun show(id: String) { showId = id }
     private var showId = ""
+    fun askFor(id: String) { ask = cards.firstOrNull { it.id == id } }
 
     /** what the page asks its screen to do */
     var onClose: () -> Unit = {}; var onUpgrades: (JobBook.Def?, Int) -> Unit = { _, _ -> }; var onDiary: () -> Unit = {}
