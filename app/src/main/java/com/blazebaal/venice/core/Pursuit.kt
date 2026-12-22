@@ -45,6 +45,15 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     var seen = false; private set
     /** held in the police helicopter's light (jobs/HeliOps): it can't slip away, and it knows */
     var skyLit = false
+    /** they are armed (core/Armed): no giving up from the pressure alone, it ends when the motor does */
+    var armed: Armed? = null
+    /** what Armed does to the boat: the motor worse and worse, gone, the boat at rest where it drifted to */
+    fun maim(k: Float) { engine = k; tune(); if (k < 0.6f && coughT <= 0f && rnd.nextFloat() < (0.6f - k) * 0.03f) { slip = 2; slipT = 0.9f; coughT = 0.45f + 0.5f * (0.6f - k) } }
+    fun burst() { engine = 0f; duck = 1f; pilot.offset = 0f; pilot.nerveK = 1f; burstT = 0f }
+    private var burstT = -1f
+    fun freeze() { boat.surge = 0f; sx = boat.x; sy = boat.y; sh = boat.heading; go(Phase.STOPPED) }
+    /** Armed is done with it: closed, towed away by the others */
+    fun close(eur: Float, stars: Int, line: String, ev: MutableList<Ev>) { ev.add(Ev.Paid(eur, stars, line)); docked = true; go(Phase.DONE) }
     /** 1 sound .. 0 the engine is finished */
     var engine = 1f; private set
     /** seconds of the chase itself */
@@ -137,10 +146,10 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
             Phase.ORDER -> order(dt, px, py, ev)
             Phase.FLEE -> flee(dt, px, py, ph, pv, ev)
             Phase.YIELD -> yields(dt, ev)
-            Phase.STOPPED -> { hold(dt); val z = call.citizen
+            Phase.STOPPED -> { hold(dt); val z = if (armed != null) null else call.citizen
                 // stopped, and then not: as you come up they open it again
                 if (z != null && z.reaction == Citizen.Reaction.STOPS_THEN_BOLTS && !bolted && dist < 17f && phaseT > 2f) { bolted = true; ev.add(Ev.Say(z.name, line("flee"))); run(ev); return }
-                if (dist > 220f) lose("Ti sei allontanato e se n'è andata", ev) }
+                if (dist > 220f && armed == null) lose("Ti sei allontanato e se n'è andata", ev) }
             Phase.BOARD -> board(dt, ev)
             Phase.CHECK -> { hold(dt); if (!overboard) check?.update(dt) }
             Phase.LEAVE -> leave(dt)
@@ -148,7 +157,7 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         }
         if ((phase < Phase.STOPPED || phase > Phase.TOW) && !(call.kind.help && phase == Phase.SPOT)) sail(dt, steps, ev)
         box[0] = b.x; box[1] = b.y; box[2] = b.heading; box[6] = cos(b.heading) * b.surge; box[7] = sin(b.heading) * b.surge
-        val hu = if (call.kind.help) (if (phase <= Phase.STOPPED && dist < 130f) 0.5f + 0.5f * sin(phaseT * 5f) else 0f) else if (phase == Phase.YIELD || phase == Phase.STOPPED) 1f else 0f
+        val hu = if (call.kind.help) (if (phase <= Phase.STOPPED && dist < 130f) 0.5f + 0.5f * sin(phaseT * 5f) else 0f) else if (armed == null && (phase == Phase.YIELD || phase == Phase.STOPPED)) 1f else 0f
         hands += (hu - hands) * min(1f, dt * 4f)
         duck = max(0f, duck - dt * 0.8f)
     }
@@ -276,7 +285,7 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         far = if (dist > reach * (if (skyLit) 1.8f else 1f)) 1f / 15f else if (skyLit) -1f / 7f else if (!seen && dist > 90f) (1f - 0.12f * gear) / 26f else -1f / 7f
         escape = (escape + far * dt).coerceIn(0f, 1f)
         if (escape > 0.45f && !warned) { warned = true; ev.add(Ev.Info("LO STAI PERDENDO", "accorcia la distanza", false)) } else if (escape < 0.1f) warned = false
-        if (escape >= 1f) { lose(if (dist > reach) "Troppo lontano: l'hai perso" else "È sparito tra i canali", ev); return }
+        if (escape >= 1f && (armed == null || armed!!.step <= Armed.Step.FIGHT)) { lose(if (dist > reach) "Troppo lontano: l'hai perso" else "È sparito tra i canali", ev); return }
         // ---- the crates over the side as it gets worse
         if (crates.size < call.crates && arrest > 0.16f + 0.2f * crates.size && dist < 160f) {
             val c = cos(b.heading); val s = sin(b.heading); val sd = if (rnd.nextBoolean()) 1f else -1f
@@ -284,7 +293,8 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
             if (world.solid(x, y) < 0.3f) { crates.add(Crate(x, y, c * b.surge * 0.35f - s * sd * 2f, s * b.surge * 0.35f + c * sd * 2f, rnd.nextFloat() * 6f)); ev.add(Ev.Crate(x, y))
                 if (crates.size == 1) ev.add(Ev.Info("BUTTA LE CASSE IN ACQUA", "recuperale dopo il fermo", false)) }
         }
-        if (arrest >= 1f) { pilot.offset = 0f; pilot.nerveK = 1f; coughT = 0f; go(Phase.YIELD); ev.add(Ev.Say("Sospetto", listOf("Basta, basta! Mi arrendo!", "Ok, mi fermo!", "Avete vinto, accosto!")[rnd.nextInt(3)])) }
+        if (burstT >= 0f) { burstT += dt; goal = 0f; coughT = 0.2f; if (burstT > 25f) freeze(); return }
+        if (arrest >= 1f && armed == null) { pilot.offset = 0f; pilot.nerveK = 1f; coughT = 0f; go(Phase.YIELD); ev.add(Ev.Say("Sospetto", listOf("Basta, basta! Mi arrendo!", "Ok, mi fermo!", "Avete vinto, accosto!")[rnd.nextInt(3)])) }
     }
     private fun pilotTurn(px: Float, py: Float) {
         ask(boat.x, boat.y, px, py, true); wantNext = false
@@ -298,6 +308,8 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     private fun hold(dt: Float) {
         // lying stopped: the engine idling, the hull breathing on the water
         val b = boat; b.surge = 0f; b.sway = 0f; b.yawRate = 0f; b.time += dt
+        // no motor, nobody at the wheel: it drifts
+        if (armed != null) { val x = sx + 0.10f * dt * cos(sh + 0.9f); val y = sy + 0.10f * dt * sin(sh + 0.9f); if (world.solid(x + cos(sh + 0.9f) * 4f, y + sin(sh + 0.9f) * 4f) < 0.1f) { sx = x; sy = y } }
         b.x = sx; b.y = sy; b.heading = sh + 0.01f * sin(phaseT * 0.7f); b.pitch *= 1f - min(1f, dt * 2f); b.roll = 0.02f * sin(phaseT * 1.3f); b.z += (0f - b.z) * min(1f, dt * 2f)
         look(dt, back(policeBox[0], policeBox[1]))
     }

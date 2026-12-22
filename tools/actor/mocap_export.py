@@ -8,6 +8,8 @@ CLIPS = [('kneel', 'Kneeling Down', 22, 62, 0), ('rise', 'Standing', 1, 46, 0), 
 POLICE = [('bored', 'Bored', 1, 0, 1), ('shrug', 'Shrugging', 1, 0, 0), ('drunk', 'Drunk Idle', 1, 0, 1), ('pockets', 'Searching Pockets', 1, 77, 0),
           ('ask', 'Talking', 1, 0, 0), ('argue', 'Standing Arguing', 60, 240, 0), ('argue2', 'Standing Arguing', 400, 560, 0), ('angry', 'Angry Gesture', 1, 0, 0), ('dismiss', 'Dismissing Gesture', 1, 0, 0), ('nod', 'Acknowledging', 1, 0, 0), ('no', 'Head Gesture', 1, 0, 0), ('think', 'Thinking', 1, 0, 0),
           ('thanks', 'Thankful', 1, 0, 0), ('reject', 'Rejected', 1, 0, 0), ('wave', 'Waving Gesture', 1, 0, 0), ('idle', 'Idle', 1, 0, 1), ('sit', 'Sitting Idle', 1, 0, 1), ('sitwait', 'Sitting', 1, 0, 1), ('tread', 'Treading Water', 1, 0, 1)]
+# the armed chase: how they stand with a pistol, go down on one knee, and give up
+POLICE += [('a_stand', 'Pistol Idle', 1, 0, 1), ('a_down', 'Pistol Stand To Kneel', 1, 0, 0), ('a_kneel', 'Pistol Kneeling Idle', 1, 0, 1), ('a_disarm', 'Disarmed', 1, 0, 0)]
 POL = 'police' in sys.argv
 if POL: CLIPS = [c for c in POLICE if os.path.exists(os.path.join(SRC, c[1] + '.fbx'))]
 STEP = 2 if POL else 1      # 15 poses a second are plenty for people who stand and talk
