@@ -1,0 +1,36 @@
+# The cargo job (core/Cargo). Sizes in metres and weights as the models of tools/blender/jobs/cargo_goods.py.
+# kind|id|one|many|length|width|height|kg|how easily it breaks 0..1|by crane (1) or by hand (0)|how many high it stacks
+kind|fruit|cassetta di frutta|cassette di frutta|0.50|0.35|0.26|14|0.5|0|4
+kind|veg|cassetta di verdura|cassette di verdura|0.50|0.35|0.26|11|0.4|0|4
+kind|carton|scatolone|scatoloni|0.50|0.35|0.36|18|0.6|0|3
+kind|bottles|cassa di vino|casse di vino|0.42|0.32|0.30|19|0.9|0|3
+kind|sack|sacco di farina|sacchi di farina|0.66|0.42|0.17|25|0.1|0|4
+kind|armchair|poltrona|poltrone|0.84|0.80|0.92|28|0.4|0|1
+kind|washer|lavatrice|lavatrici|0.60|0.60|0.85|72|0.7|1|1
+kind|cask|botte di vino|botti di vino|0.56|0.56|0.80|210|0.5|1|1
+kind|drum|fusto d'olio|fusti d'olio|0.60|0.60|0.88|195|0.25|1|1
+kind|p_cement|bancale di cemento|bancali di cemento|1.20|0.80|0.86|900|0.15|1|1
+kind|p_bricks|bancale di mattoni|bancali di mattoni|1.20|0.80|0.79|1000|0.2|1|1
+kind|p_water|bancale d'acqua|bancali d'acqua|1.20|0.80|1.13|620|0.45|1|1
+kind|beams|fascio di travi|fasci di travi|2.40|0.45|0.41|310|0.05|1|1
+kind|wardrobe|armadio|armadi|1.22|0.60|1.98|95|0.6|1|1
+kind|artcase|cassa d'arte|casse d'arte|1.14|0.62|2.55|320|1.0|1|1
+kind|cypress|cipresso in vaso|cipressi in vaso|0.59|0.59|2.90|140|0.55|1|1
+# load|id|title|who signs for it|goods kind:fewest-most|pay factor (care, height)
+load|mercato|Frutta e verdura|Fruttivendolo|fruit:4-7,veg:3-6|1.0
+load|osteria|Rifornimento osteria|Oste|bottles:4-8,cask:1-2|1.05
+load|panificio|Farina per il forno|Fornaio|sack:6-12|0.97
+load|supermercato|Acqua e scatolame|Magazziniere|p_water:1-3,carton:4-7|1.0
+load|cantiere|Materiali da cantiere|Capocantiere|p_cement:1-2,p_bricks:1-2|1.0
+load|restauro|Travi e mattoni|Restauratore|beams:1-2,p_bricks:1-2|1.0
+load|trasloco|Trasloco|Padrona di casa|wardrobe:1-2,armchair:1-2,carton:3-6|1.06
+load|elettro|Elettrodomestici|Negoziante|washer:2-4,carton:2-4|1.05
+load|officina|Olio per l'officina|Meccanico|drum:2-5|0.98
+load|museo|Opera d'arte|Curatrice del museo|artcase:1-1,carton:2-4|1.12
+load|giardino|Piante per un giardino|Giardiniere|cypress:2-3,sack:2-4|1.08
+# depot|name shown|x|y of a quay near it (the nearest berth on a fondamenta with room to work is taken)
+depot|Deposito merci del Tronchetto|-2191|783
+depot|Scalo merci della Giudecca|-1355|-1104
+depot|Mercato di Rialto|-291|607
+depot|Fondamenta della Misericordia|100|1200
+depot|Darsena di Murano|1200|2000

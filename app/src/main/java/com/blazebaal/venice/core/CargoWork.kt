@@ -1,0 +1,341 @@
+// The work at the quay: three people and the crane move the goods, one by one, from the stacks to their place in the hold,
+// and from the hold to the quay at the other end, where the customer signs. Nobody jumps: they walk over the gangplank one
+// at a time, bend, take hold, lift, carry, set down; a piece is always on the quay, in the hold, in somebody's arms or on
+// the hook. The renderer reads [people] (an Act each, world frame) and [matrix] of every piece.
+//
+// Site frame: x along the moored boat (to its bow), q across, from the boat's middle towards the quay, z over the water.
+package com.blazebaal.venice.core
+
+import kotlin.math.*
+
+class CargoWork(/** the edge's point, its normal out to the water */ val ex: Float, val ey: Float, val nx: Float, val ny: Float, val quayZ: Float, /** clear quay behind the edge (m) */ val depth: Float,
+                /** the drop (a customer waits) or the depot (the boss waits) */ val drop: Boolean) {
+    companion object {
+        /** the boat's middle to the edge: half its beam and the tyres */
+        const val EDGE = 1.72f
+        const val PLANK_IN = 0.47f; const val PLANK_OUT = 2.04f; const val BOX = 0.42f; const val DECK = 0.985f
+        private const val PI_ = PI.toFloat()
+        fun wrap(a: Float): Float { var v = a; while (v > PI_) v -= 2 * PI_; while (v < -PI_) v += 2 * PI_; return v }
+    }
+    /** which way the boat lies: +1 the quay to port */
+    var side = 1f; private set
+    /** the moored boat's matrix (render), null: at rest on flat water */
+    private val boatM = FloatArray(16); private var haveM = false
+
+    class Person(val role: Int) {
+        val act = Act()
+        var x = 0f; var q = 0f; var yaw = 0f; var bend = 0f; var speed = 0f
+        /** what is in their arms, and how far it has come from where it lay (0) to the arms (1) */
+        var carry: CargoHold.Piece? = null; var grab = 0f
+        internal val from = FloatArray(4); internal val plan = ArrayDeque<Step>(); internal var t = 0f
+        /** the clipboard in the left hand; writing on it 0..1 */
+        var board = false; var writing = 0f
+        /** hands on the crane's levers / on a load that is coming down */
+        var levers = false; var steady: CargoHold.Piece? = null
+        var aboard = 0f
+        internal var home = FloatArray(3)
+    }
+    internal class Step(val kind: Int, val x: Float = 0f, val q: Float = 0f, val secs: Float = 0f, val piece: CargoHold.Piece? = null)
+    private object K { const val GO = 0; const val FACE = 1; const val TAKE = 2; const val PUT = 3; const val LOCK = 4; const val FREE = 5; const val WAIT = 6; const val LEVERS = 7 }
+
+    val people = Array(3) { Person(it) }
+    val crane = CargoCrane()
+    /** each piece: 0 on the quay, 1 in the hold, 2 in somebody's arms, 3 on the hook */
+    val where = HashMap<CargoHold.Piece, Int>()
+    /** its place on the quay: x, q, z, yaw (site frame) */
+    val quay = HashMap<CargoHold.Piece, FloatArray>()
+    private var hold: CargoHold? = null
+    private var lock: Person? = null
+    private val handJobs = ArrayDeque<CargoHold.Piece>(); private val craneJobs = ArrayDeque<CargoHold.Piece>()
+    private var cs = 0; private var ct = 0f; private var cp: CargoHold.Piece? = null
+    /** the piece on the hook: its middle's x, y (boat frame), foot's z, yaw */
+    private val hung = FloatArray(4)
+    var loading = false; private set; var working = false; private set
+    var total = 0; private set; var done = 0; private set
+    var signT = -1f; private set
+    /** a sound at (what: 0 set down, 1 hooked) this step */
+    val sounds = ArrayList<Int>()
+    var craneSpeed = 1f
+
+    init {
+        val g = if (drop) arrayOf(floatArrayOf(0.4f, 3.0f), floatArrayOf(-1.3f, 3.2f), floatArrayOf(-3.0f, 2.8f)) else arrayOf(floatArrayOf(1.4f, 3.1f), floatArrayOf(-0.9f, 3.3f), floatArrayOf(-3.2f, 2.9f))
+        for ((i, p) in people.withIndex()) { p.home = floatArrayOf(g[i][0], min(g[i][1], EDGE + depth - 0.4f), 0f); p.x = p.home[0]; p.q = p.home[1]; p.yaw = -PI_ / 2 + 0.3f * (i - 1) }
+        people[2].board = true
+    }
+
+    /** the boat is tied up heading [h]: its frame decides which way x runs (people stay where they stand) */
+    fun moored(h: Float) {
+        val s = if (cos(h) * -ny + sin(h) * nx >= 0f) 1f else -1f
+        // with the bow along (-ny, nx) the quay is to port
+        if (s != side) { side = s; for (p in people) { p.x = -p.x; p.yaw = wrap(PI_ - p.yaw); p.home[0] = -p.home[0] } }
+        // back to where they belong on this side of things
+        for ((i, p) in people.withIndex()) { p.home[0] = (if (drop) floatArrayOf(0.4f, -1.3f, -3.0f) else floatArrayOf(1.4f, -0.9f, -3.2f))[i] }
+    }
+    fun boat(m: FloatArray?) { haveM = m != null && m[15] != 0f; if (haveM) System.arraycopy(m!!, 0, boatM, 0, 16) }
+
+    // ---- frames
+    private val tx get() = -ny * side; private val ty get() = nx * side        // the bow's way along the edge
+    fun worldX(x: Float, q: Float) = ex + nx * (EDGE - q) + tx * x
+    fun worldY(x: Float, q: Float) = ey + ny * (EDGE - q) + ty * x
+    /** a yaw of the site (0 to the bow, + towards the quay) as the world's */
+    fun worldYaw(yaw: Float) = atan2(sin(yaw) * -ny + cos(yaw) * ty, sin(yaw) * -nx + cos(yaw) * tx)
+    /** site point -> world, riding the boat by [aboard] 0..1 */
+    fun world(x: Float, q: Float, z: Float, aboard: Float, out: FloatArray) {
+        out[0] = worldX(x, q); out[1] = worldY(x, q); out[2] = z
+        if (haveM && aboard > 0f) { val y = q * side; for (i in 0..2) { val b = boatM[i] * x + boatM[4 + i] * y + boatM[8 + i] * z + boatM[12 + i]; out[i] += (b - out[i]) * aboard } }
+    }
+    /** what is underfoot */
+    fun ground(x: Float, q: Float): Float {
+        if (x > CargoHold.FORE + 0.1f) return if (q > EDGE) quayZ else if (q > 1.2f) DECK + (quayZ - DECK) * ((q - 1.2f) / (EDGE - 1.2f)) else DECK
+        if (q >= PLANK_OUT || q > EDGE && abs(x - CargoHold.GATE) > 0.45f) return quayZ
+        if (q >= PLANK_IN) return BOX + 0.04f + (quayZ + 0.05f - BOX - 0.04f) * ((q - PLANK_IN) / (PLANK_OUT - PLANK_IN))
+        if (q >= 0.20f && abs(x - CargoHold.GATE) < 0.5f) return BOX
+        if (q >= 0.05f && abs(x - CargoHold.GATE) < 0.5f) return CargoHold.FLOOR + (BOX - CargoHold.FLOOR) * ((q - 0.05f) / 0.15f)
+        return CargoHold.FLOOR
+    }
+    /** the gangplank's ends, world: the quay's, the boat's */
+    fun plank(a: FloatArray, b: FloatArray) { world(CargoHold.GATE, PLANK_OUT, quayZ + 0.02f, 0f, a); world(CargoHold.GATE, PLANK_IN, BOX + 0.02f, 1f, b) }
+
+    // ---- the two jobs
+    fun load(h: CargoHold, speed: Float) { begin(h, true, speed); for (p in h.pieces) { where[p] = 0; p.aboard = false }; stack(h.pieces); queue(h.pieces, true); h.weigh() }
+    fun unload(h: CargoHold, speed: Float) { begin(h, false, speed); for (p in h.pieces) where[p] = 1; stack(h.pieces); queue(h.pieces.sortedByDescending { it.z }, false) }
+    private fun begin(h: CargoHold, l: Boolean, speed: Float) { hold = h; loading = l; working = true; craneSpeed = speed; done = 0; total = h.pieces.size; where.clear(); quay.clear(); lock = null; cs = 0; cp = null; signT = -1f; for (p in people) { p.plan.clear(); p.carry = null; p.t = 0f } }
+    private fun queue(l: List<CargoHold.Piece>, crane: Boolean) {
+        handJobs.clear(); craneJobs.clear()
+        for (p in l) (if (p.kind.crane) craneJobs else handJobs).add(p)
+    }
+    /** the goods' places on the quay: crane goods in rows along the edge where the crane reaches, the rest in stacks by the gangplank */
+    private fun stack(l: List<CargoHold.Piece>) {
+        var x = 3.5f; var q = EDGE + 0.40f; var deep = 0f
+        for (p in l.filter { it.kind.crane }) {
+            if (x - p.kind.l < -1.35f) { x = 3.5f; q += deep + 0.25f; deep = 0f }
+            quay[p] = floatArrayOf(x - p.hl, min(q + p.hw, EDGE + max(depth, 1.6f) - p.hw), quayZ, if (side > 0f) 0f else PI_); x -= p.kind.l + 0.20f; deep = max(deep, p.kind.w)
+        }
+        var i = 0; val at = EDGE + min(depth - 0.35f, 2.55f)
+        for ((k, n) in l.filter { !it.kind.crane }.groupBy { it.kind }) for (c in n.chunked(if (loading) k.stack else min(3, k.stack))) {
+            val w = 0.86f; val col = i++; val cx = -3.15f - w * (col % 3); val cq = at - 1.05f * (col / 3)
+            for ((j, p) in c.withIndex()) quay[p] = floatArrayOf(cx, max(cq, EDGE + 0.55f), quayZ + (if (loading) j else j) * k.h, 0f)
+        }
+        // taken from the top, so the order they go in follows the stacks
+        if (loading) for ((_, n) in l.filter { !it.kind.crane }.groupBy { it.kind }) { val spots = n.map { quay.getValue(it) }; val by = spots.groupBy { it[0] to it[1] }.values.flatMap { c -> c.sortedByDescending { it[2] } }; for ((p, s) in n.zip(by)) quay[p] = s }
+    }
+
+    // ---- a step of the work
+    fun step(dt: Float) {
+        sounds.clear()
+        val h = hold
+        if (working && h != null) {
+            // loading: the crane first, then the arms; unloading the other way round (nobody under the load)
+            val craneTurn = if (loading) true else handJobs.isEmpty() && people.all { it.carry == null && it.plan.isEmpty() }
+            crane(dt, h, craneTurn)
+            val arms = !loading || craneJobs.isEmpty() && cs == 0
+            for (i in people.indices) if (people[i].plan.isEmpty() && people[i].carry == null) give(people[i], arms)
+            if (done == total && crane.folded && people.all { it.plan.isEmpty() && it.carry == null && it.aboard < 0.01f }) working = false
+        } else { crane.foldUp(); crane.step(dt, craneSpeed); if (signT >= 0f) signT += dt }
+        for (p in people) { walk(p, dt); pose(p, dt) }
+    }
+    fun sign() { if (signT < 0f) signT = 0f }
+    private val operator get() = if (drop) people[1] else people[2]
+    private val needCrane get() = craneJobs.isNotEmpty() || cs != 0 || !crane.folded
+
+    private fun give(p: Person, arms: Boolean) {
+        if (p === operator && needCrane && (loading || handJobs.isEmpty())) {
+            if (!p.levers) { route(p, 3.50f, if (side > 0f) -0.90f else 0.90f); p.plan.add(Step(K.LEVERS)) }
+            return
+        }
+        if (p.levers) { p.levers = false }
+        // the customer (the boss) watches from the quay; the other two carry
+        val carrier = if (drop) p.role != 2 else p.role != 2
+        if (carrier && arms && handJobs.isNotEmpty()) {
+            val j = handJobs.removeFirst(); val s = quay.getValue(j)
+            if (loading) { route(p, s[0], s[1] - p.reach(j)); p.plan.add(Step(K.TAKE, piece = j)); slot(p, j, K.PUT) } else { slot(p, j, K.TAKE); route(p, s[0], s[1] - p.reach(j)); p.plan.add(Step(K.PUT, piece = j)) }
+            return
+        }
+        // one of them steadies what the crane brings, on the quay's side
+        if (p.role == 0 && cp != null && (loading && cs in 1..4 || !loading && cs >= 5)) { val s = quay.getValue(cp!!); val x = s[0] - cp!!.hl - 0.45f; if (hypot(p.x - x, p.q - s[1]) > 0.35f) { route(p, x, s[1]); return }; p.steady = if (cs in 2..3 || cs in 6..7) cp else null; if (p.steady != null) p.yaw += wrap(0f - p.yaw) * 0.2f; return }
+        p.steady = null
+        if (hypot(p.x - p.home[0], p.q - p.home[1]) > 0.3f) route(p, p.home[0], p.home[1])
+    }
+    private fun Person.reach(j: CargoHold.Piece) = j.hw + 0.34f
+    private fun inside(x: Float, q: Float) = q < 0.1f || x > CargoHold.FORE && q < 1.2f
+    /** walk to (x, q), over the plank when the way leads aboard or ashore */
+    private fun route(p: Person, x: Float, q: Float) {
+        val last = p.plan.lastOrNull { it.kind == K.GO }; val fx = last?.x ?: p.x; val fq = last?.q ?: p.q
+        val bow = { a: Float, b: Float -> a > CargoHold.FORE + 0.1f && b < EDGE }
+        when {
+            bow(x, q) && !bow(fx, fq) -> { ashore(p, fx, fq); p.plan.add(Step(K.GO, x, EDGE + 0.45f)); p.plan.add(Step(K.GO, x, q)) }
+            bow(fx, fq) && !bow(x, q) -> { p.plan.add(Step(K.GO, fx, EDGE + 0.45f)); route(p, x, q) }
+            q < EDGE && fq > EDGE -> { p.plan.add(Step(K.GO, CargoHold.GATE - 0.75f, PLANK_OUT + 0.55f)); p.plan.add(Step(K.LOCK)); p.plan.add(Step(K.GO, CargoHold.GATE, PLANK_OUT + 0.35f)); p.plan.add(Step(K.GO, CargoHold.GATE, -0.10f)); p.plan.add(Step(K.GO, x, q)); p.plan.add(Step(K.FREE)) }
+            q > EDGE && fq < EDGE -> { ashore(p, fx, fq); p.plan.add(Step(K.GO, x, q)) }
+            else -> p.plan.add(Step(K.GO, x, q))
+        }
+    }
+    private fun ashore(p: Person, fx: Float, fq: Float) {
+        if (fq > EDGE) return
+        p.plan.add(Step(K.LOCK)); p.plan.add(Step(K.GO, CargoHold.GATE, -0.10f)); p.plan.add(Step(K.GO, CargoHold.GATE, PLANK_OUT + 0.45f)); p.plan.add(Step(K.GO, CargoHold.GATE - 0.35f, PLANK_OUT + 0.75f)); p.plan.add(Step(K.FREE))
+    }
+    /** to a piece's place in the hold and set it down there, or take it up */
+    private fun slot(p: Person, j: CargoHold.Piece, what: Int) {
+        val y = (if (what == K.PUT) j.slot[1] else j.y) * side; val x = if (what == K.PUT) j.slot[0] else j.x; val s = if (y >= 0f) 1f else -1f
+        route(p, x, y - s * p.reach(j)); p.plan.add(Step(what, piece = j))
+    }
+
+    private val w3 = FloatArray(3)
+    private fun walk(p: Person, dt: Float) {
+        val s = p.plan.firstOrNull(); var v = 0f
+        if (s != null) when (s.kind) {
+            K.GO -> {
+                val dx = s.x - p.x; val dq = s.q - p.q; val d = hypot(dx, dq)
+                if (d < 0.03f) { p.plan.removeFirst(); p.t = 0f } else {
+                    val yaw = atan2(dq, dx); val off = abs(wrap(yaw - p.yaw)); p.yaw = wrap(p.yaw + wrap(yaw - p.yaw).coerceIn(-5.5f * dt, 5.5f * dt))
+                    val next = p.plan.getOrNull(1); val on = next?.kind == K.GO
+                    val top = if (p.carry != null) 1.15f else 1.45f; v = top * (if (off > 1.2f) 0.15f else if (off > 0.5f) 0.5f else 1f) * (if (on) 1f else (0.25f + d / 0.5f).coerceAtMost(1f))
+                    p.speed += (v - p.speed) * min(1f, dt * 6f); val m = min(d, p.speed * dt); p.x += dx / d * m; p.q += dq / d * m
+                }
+            }
+            // the plank takes one at a time
+            K.LOCK -> if (lock == null || lock === p) { lock = p; p.plan.removeFirst() }
+            K.FREE -> { if (lock === p) lock = null; p.plan.removeFirst() }
+            K.LEVERS -> { turn(p, if (side > 0f) PI_ / 2 else -PI_ / 2, dt); p.levers = true; p.plan.removeFirst() }
+            K.TAKE -> take(p, s.piece!!, dt)
+            K.PUT -> put(p, s.piece!!, dt)
+        }
+        if (v == 0f) p.speed *= max(0f, 1f - 8f * dt)
+        if (s == null) { val face = when { p.levers -> if (side > 0f) PI_ / 2 else -PI_ / 2; p.steady != null -> 0f; else -> -PI_ / 2 + 0.25f * (p.role - 1) }; turn(p, face, dt) }
+        val on = if (p.q < PLANK_OUT - 0.2f && (p.x < CargoHold.FORE + 0.1f || p.q < EDGE)) 1f else 0f; p.aboard += (on - p.aboard).coerceIn(-3f * dt, 3f * dt)
+    }
+    private fun turn(p: Person, yaw: Float, dt: Float): Boolean { val d = wrap(yaw - p.yaw); p.yaw = wrap(p.yaw + d.coerceIn(-4.5f * dt, 4.5f * dt)); return abs(d) < 0.08f }
+    private val TAKE_S = 1.05f; private val PUT_S = 0.95f
+    private fun take(p: Person, j: CargoHold.Piece, dt: Float) {
+        if (p.t == 0f) { spot(j, p.from); if (!turn(p, atan2(p.from[1] - p.q, p.from[0] - p.x), dt)) return }
+        p.t += dt; val u = p.t / TAKE_S; p.carry = j; p.grab = sm((u - 0.42f) / 0.58f)
+        p.bend = low(p.from[2] - ground(p.x, p.q)) * (if (u < 0.42f) sm(u / 0.42f) else 1f - p.grab)
+        if (u > 0.42f && where[j] != 2) { where[j] = 2; j.aboard = false; if (!loading) { hold?.weigh() } }
+        if (u >= 1f) { p.t = 0f; p.grab = 1f; p.bend = 0f; p.plan.removeFirst() }
+    }
+    private fun put(p: Person, j: CargoHold.Piece, dt: Float) {
+        if (p.t == 0f) { goalOf(j, p.from); if (!turn(p, atan2(p.from[1] - p.q, p.from[0] - p.x), dt)) return }
+        p.t += dt; val u = p.t / PUT_S; p.grab = 1f - sm(u / 0.6f); p.bend = low(p.from[2] - ground(p.x, p.q)) * (if (u < 0.6f) 1f - p.grab else 1f - sm((u - 0.6f) / 0.4f))
+        if (u > 0.6f && where[j] == 2) { land(j); p.carry = null }
+        if (u >= 1f) { p.t = 0f; p.bend = 0f; p.plan.removeFirst() }
+    }
+    /** how far down one bends for something [z] over the feet */
+    private fun low(z: Float) = (1f - z / 0.85f).coerceIn(0f, 1f) * 0.95f
+    private fun sm(u: Float): Float { val x = u.coerceIn(0f, 1f); return x * x * (3f - 2f * x) }
+    private fun land(j: CargoHold.Piece) {
+        done++; sounds.add(0)
+        if (loading) { where[j] = 1; j.x = j.slot[0]; j.y = j.slot[1]; j.z = j.slot[2]; j.yaw = j.slot[3]; j.tiltX = 0f; j.tiltY = 0f; j.aboard = true } else { where[j] = 0; j.aboard = false }
+        hold?.weigh()
+    }
+    /** where a piece lies / has to go, site frame: x, q, foot's z, yaw */
+    private fun spot(j: CargoHold.Piece, out: FloatArray) { if (where[j] == 1) { out[0] = j.x; out[1] = j.y * side; out[2] = j.z; out[3] = j.yaw * side } else quay.getValue(j).copyInto(out) }
+    private fun goalOf(j: CargoHold.Piece, out: FloatArray) { if (loading) { out[0] = j.slot[0]; out[1] = j.slot[1] * side; out[2] = j.slot[2]; out[3] = j.slot[3] * side } else quay.getValue(j).copyInto(out) }
+
+    // ---- the crane's round: 1 over it, 2 the rope down, 3 the slings on, 4 up and across, 5 over its place, 6 down, 7 the slings off, 8 the hook up
+    private val a4 = FloatArray(4); private val b4 = FloatArray(4)
+    private fun sling(j: CargoHold.Piece) = 0.40f + 0.32f * max(j.kind.l, j.kind.w)
+    /** the hook block's origin over the sling's ring */
+    private val HOOK = 0.31f
+    private fun crane(dt: Float, h: CargoHold, mine: Boolean) {
+        crane.step(dt, craneSpeed); ct += dt
+        val op = operator
+        if (cs == 0) {
+            if (mine && craneJobs.isNotEmpty() && op.levers) { cp = craneJobs.removeFirst(); cs = 1; ct = 0f } else if (craneJobs.isEmpty()) crane.foldUp()
+            return
+        }
+        val j = cp ?: return; spot(j, a4); goalOf(j, b4); val s = sling(j)
+        // the sheave high enough to carry this piece over the ones already there, and over the bulwark
+        val over = max(1.25f, h.top) + 0.35f; val high = max(over + j.kind.h + s + HOOK + 0.35f, 3.2f)
+        val hookHigh = over + j.kind.h + s + HOOK
+        fun hookOn(z: Float) = crane.hookAt(z + j.kind.h + s + HOOK)
+        when (cs) {
+            1 -> { crane.aim(a4[0], a4[1] * side, max(high, a4[2] + j.kind.h + s + HOOK + 0.35f)); crane.hookAt(max(hookHigh, a4[2] + j.kind.h + s + HOOK + 0.25f)); if (crane.there && crane.hung) next(2) }
+            2 -> { hookOn(a4[2]); if (crane.hung && ct > 0.2f) next(3) }
+            3 -> if (ct > 0.9f / craneSpeed) { sounds.add(1); hung[0] = a4[0]; hung[1] = a4[1] * side; hung[2] = a4[2]; hung[3] = a4[3] * side; where[j] = 3; j.aboard = false; h.weigh(); next(4) }
+            4 -> { hookOn(over); if (crane.hung && ct > 0.2f) next(5) }
+            5 -> { crane.aim(b4[0], b4[1] * side, high); hookOn(over); if (crane.there && ct > 0.3f) next(6) }
+            6 -> { hookOn(b4[2]); if (crane.hung && ct > 0.3f) { land(j); next(7) } }
+            7 -> if (ct > 0.7f / craneSpeed) next(8)
+            8 -> { crane.hookAt(hookHigh); if (crane.hung) { cp = null; next(0) } }
+        }
+        if (where[j] == 3) {
+            // it hangs under the hook; near its place hands and ropes take the swing out of it
+            val calm = if (cs == 6) (ct * craneSpeed / 0.8f).coerceIn(0f, 1f) else 0f
+            hung[0] = crane.tip[0] + crane.swingX * (1f - calm); hung[1] = crane.tip[1] + crane.swingY * (1f - calm); hung[2] = crane.tip[2] - crane.wire - HOOK - s - j.kind.h
+            val yaw = b4[3] * side; hung[3] += wrap(yaw - hung[3]) * min(1f, dt * 2f * craneSpeed)
+        }
+    }
+    private fun next(s: Int) { cs = s; ct = 0f }
+    /** the slings are on this piece (null none); their ring is under the hook, their feet at its top corners */
+    val slung: CargoHold.Piece? get() = if (cs in 3..7) cp else null
+
+    // ---- how they stand and what they hold
+    private val g3 = FloatArray(3)
+    private fun grip(old: Grip?, x: Float, q: Float, z: Float, ab: Float, axX: Float, axQ: Float, axZ: Float, bX: Float, bQ: Float, bZ: Float, r: Float, k: Grip.Kind): Grip {
+        world(x, q, z, ab, g3); val g = if (old != null && old.kind == k && old.radius == r) old else Grip(FloatArray(3), FloatArray(3), FloatArray(3), r, k)
+        g3.copyInto(g.p); dir(axX, axQ, axZ, g.axis); dir(bX, bQ, bZ, g.back); return g
+    }
+    private fun dir(x: Float, q: Float, z: Float, o: FloatArray) { val l = sqrt(x * x + q * q + z * z).coerceAtLeast(1e-5f); o[0] = (tx * x - nx * q) / l; o[1] = (ty * x - ny * q) / l; o[2] = z / l }
+    private fun pose(p: Person, dt: Float) {
+        val a = p.act; val z = ground(p.x, p.q); world(p.x, p.q, z, p.aboard, w3); a.x = w3[0]; a.y = w3[1]; a.z = w3[2]; a.yaw = worldYaw(p.yaw); a.body = Act.Body.STAND
+        a.stance = if (p.carry != null) 0.34f else 0.27f; a.stride = if (p.carry != null && p.speed < 0.1f) 0.12f else 0f; a.twist = 0f; a.side = 0f; a.lookYaw = 0f; a.lookPitch = 0f; a.reach = 0.3f; a.lean = 0f; a.bend = p.bend
+        // forward and to the left, in the site's axes (left is mirrored with the boat)
+        val fx = cos(p.yaw); val fq = sin(p.yaw); val lx = -fq * side; val lq = fx * side
+        val j = p.carry; val st = p.steady
+        when {
+            j != null -> {
+                carried(p, j, c4); val hz = c4[2] + min(0.07f, j.kind.h * 0.3f); val half = j.hl - 0.01f; val lean = if (p.grab > 0.9f) -0.05f else 0f; a.lean = lean; a.lookPitch = 0.35f * (1f - p.grab)
+                // fingers under its two ends
+                val cc = cos(c4[3]); val ss = sin(c4[3]); val s = if (cc * lx + ss * lq >= 0f) 1f else -1f
+                if (p.t > TAKE_S * 0.12f || p.grab > 0f) {
+                    a.left = grip(a.left, c4[0] + cc * half * s, c4[1] + ss * half * s, hz, p.aboard, fx, fq, 0f, cc * s, ss * s, -0.3f, 0.02f, Grip.Kind.HOOK)
+                    a.right = grip(a.right, c4[0] - cc * half * s, c4[1] - ss * half * s, hz, p.aboard, fx, fq, 0f, -cc * s, -ss * s, -0.3f, 0.02f, Grip.Kind.HOOK)
+                }
+            }
+            p.levers -> {
+                // two of the knobs on the valve block, starboard of the column
+                val pull = 0.02f * sin(ct * 3f); val q = -0.403f * side; a.lookYaw = wrap(crane.slew * side - p.yaw).coerceIn(-1.1f, 1.1f) * side; a.lookPitch = 0.1f; a.bend = 0.05f
+                val xs = floatArrayOf(3.455f, 3.569f); val li = if (lx < 0f) 0 else 1
+                a.left = grip(a.left, xs[li], q + pull * fq, DECK + 0.755f, 1f, 0f, -0.35f * side, 0.94f, -fx, -fq, 0.5f, 0.012f, Grip.Kind.PINCH); a.right = grip(a.right, xs[1 - li], q - pull * fq, DECK + 0.755f, 1f, 0f, -0.35f * side, 0.94f, -fx, -fq, 0.5f, 0.012f, Grip.Kind.PINCH)
+            }
+            st != null && where[st] == 3 && hung[2] < quayZ + 0.9f || st != null && where[st] == 0 -> {
+                val s = quay.getValue(st); val zz = (if (where[st] == 3) hung[2] else s[2]) + min(1.05f, st.kind.h * 0.8f); val x = s[0] - st.hl - 0.015f; a.reach = 0.45f
+                a.left = grip(a.left, x, s[1] + 0.17f * side, zz, 0f, 0f, 0f, 1f, -1f, 0f, 0f, 0.02f, Grip.Kind.FLAT); a.right = grip(a.right, x, s[1] - 0.17f * side, zz, 0f, 0f, 0f, 1f, -1f, 0f, 0f, 0.02f, Grip.Kind.FLAT)
+            }
+            p.board -> {
+                // the sheet in the crook of the left arm; the pen when it is time to sign
+                val bx = p.x + fx * 0.30f + lx * 0.10f; val bq = p.q + fq * 0.30f + lq * 0.10f; val bz = z + 1.12f
+                a.left = grip(a.left, bx + lx * 0.09f, bq + lq * 0.09f, bz - 0.02f, 0f, fx, fq, 0.35f, lx, lq, -0.9f, 0.012f, Grip.Kind.HOOK)
+                val w = if (signT in 0f..SIGN_S) sm(signT / 0.5f) * (1f - sm((signT - SIGN_S + 0.5f) / 0.5f)) else 0f; p.writing = w
+                if (w > 0.02f) { val t = signT; val along = -0.05f + 0.10f * ((t * 0.45f) % 1f); a.right = grip(a.right, bx - lx * along - fx * 0.05f, bq - lq * along - fq * 0.05f, bz + 0.055f + 0.008f * abs(sin(t * 13f)), 0f, -fx * 0.4f, -fq * 0.4f, 0.8f, -fx * 0.5f - lx * 0.3f, -fq * 0.5f - lq * 0.3f, 0.7f, 0.006f, Grip.Kind.PINCH); a.lookPitch = 0.55f } else { a.right = null; if (signT > SIGN_S || !working) a.lookPitch = 0.1f else a.lookPitch = 0.25f }
+            }
+            else -> { a.left = null; a.right = null }
+        }
+    }
+    val SIGN_S = 3.2f
+    val signed get() = signT > SIGN_S
+    private val c4 = FloatArray(4)
+    /** a carried piece between where it lay and the arms: x, q, foot's z, yaw */
+    private fun carried(p: Person, j: CargoHold.Piece, out: FloatArray) {
+        val d = 0.31f + j.hw; val hx = p.x + cos(p.yaw) * d; val hq = p.q + sin(p.yaw) * d; val hz = ground(p.x, p.q) + (if (j.kind.h > 0.7f) 0.42f else 0.86f); val hy = p.yaw + PI_ / 2; val g = p.grab
+        // lifted first, then drawn in
+        val gi = g * g; out[0] = p.from[0] + (hx - p.from[0]) * gi; out[1] = p.from[1] + (hq - p.from[1]) * gi; out[2] = p.from[2] + (hz - p.from[2]) * g
+        var dy = wrap(hy - p.from[3]); if (dy > PI_ / 2) dy -= PI_ else if (dy < -PI_ / 2) dy += PI_; out[3] = p.from[3] + dy * g
+        if (g >= 0.999f) out[3] = hy
+    }
+    private val m1 = FloatArray(16)
+    /** where a piece is drawn, world, column-major */
+    fun matrix(j: CargoHold.Piece, out: FloatArray) {
+        when (where[j] ?: 1) {
+            0 -> { val s = quay.getValue(j); upright(s[0], s[1], s[2], s[3], 0f, out) }
+            2 -> { val p = people.first { it.carry === j }; carried(p, j, c4); upright(c4[0], c4[1], c4[2], c4[3], p.aboard, out) }
+            3 -> { CargoHold.matrix(hung[0], hung[1], hung[2], hung[3], 0f, 0f, 0f, 0f, m1); aboard(m1, out) }
+            else -> { hold!!.matrix(j, m1); aboard(m1, out) }
+        }
+    }
+    /** a boat-frame matrix into the world */
+    fun aboard(m: FloatArray, out: FloatArray) { if (haveM) Mat4.mul(boatM, m, out) else { rest(r16); Mat4.mul(r16, m, out) } }
+    private val r16 = FloatArray(16)
+    private fun rest(o: FloatArray) { o.fill(0f); o[0] = tx; o[1] = ty; o[4] = -ty; o[5] = tx; o[10] = 1f; o[12] = worldX(0f, 0f); o[13] = worldY(0f, 0f); o[15] = 1f }
+    private fun upright(x: Float, q: Float, z: Float, yaw: Float, ab: Float, o: FloatArray) { world(x, q, z, ab, w3); val y = worldYaw(yaw); val c = cos(y); val s = sin(y); o.fill(0f); o[0] = c; o[1] = s; o[4] = -s; o[5] = c; o[10] = 1f; o[12] = w3[0]; o[13] = w3[1]; o[14] = w3[2]; o[15] = 1f }
+}
