@@ -18,6 +18,8 @@ class AmbulanceArt(private val ctx: Context) {
     var meCode = ""; var paraCode = ""; var nurseCode = ""; var patientCode = ""; val otherCodes = arrayOf("", "")
     /** upgrade levels 0..5; the lamps are flashing; the driver's wheel (rad, + anticlockwise) */
     var engine = 0; var medical = 0; var suspension = 0; var flashing = false; var wheel = 0f
+    /** the dash draws a wheel whose spokes leave the dials in view (core/Dashes) */
+    var ownWheel = true
     /** the scene to draw and the moored boat's place (x, y, heading) it is told in; NaN: nobody ashore */
     var scene: AmbulanceScene? = null; var berth: FloatArray? = null
 
@@ -69,7 +71,7 @@ class AmbulanceArt(private val ctx: Context) {
         for (k in 1..suspension) if (!(k == 2 && suspension >= 5) && (l < 2 || k == 5 || k == 2)) part(p, "susp$k", l, frame)
         val open = s?.doors ?: 0f
         for (q in 0..1) { door(q, open); if (q == 1) glFrontFace(GL_CW); part(p, "door", l, c); if (q == 1) glFrontFace(GL_CCW) }
-        if (l < 2) { wheelMatrix(); part(p, "wheel", l, c) }
+        if (l < 2 && ownWheel) { wheelMatrix(); part(p, "wheel", l, c) }
         if (s != null && (l < 3 || !reflection)) {
             if (s.bedShown) { between(s.bedAboard); bedMatrix(s, mix, bedM); part(p, "stretcher", l, bedM); part(p, if (s.patientOnBed) "strapson" else "straps", l, bedM) }
             if (s.rescue && s.sitting && s.relatives > 0 && !reflection && berth != null) { val q = s.chair; place(q[0], q[1], q[2], q[3], a); Mat4.mul(quay, a, c); part(p, "chair", l, c) }

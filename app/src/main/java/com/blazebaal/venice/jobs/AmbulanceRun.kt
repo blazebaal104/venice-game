@@ -15,7 +15,12 @@ object AmbulanceRun {
     @Volatile var run: Ambulance? = null; private set
     val on get() = run != null && JobBook.active == ID
     /** taps of the HUD, taken on the game's thread */
-    @Volatile var moorTap = false; @Volatile var acceptTap = false; @Volatile var closeTap = false; @Volatile var sirenTap = false; @Volatile var hurry = false
+    @Volatile var moorTap = false; @Volatile var acceptTap = false; @Volatile var closeTap = false; @Volatile var sirenTap = false; @Volatile var hurry = false; @Volatile var kitTap = -1
+    /** the radio on the dash: off, the voices are only words */
+    @Volatile var radioOn = true
+    /** the dispatcher or the driver is on the air (s left): the handset light, the hand on the button */
+    var airT = 0f; private set; var airMe = false; private set
+    val beaconsOn get() = on && run?.beacons == true
     /** what went wrong in the HUD (its own thread): the next tick ends the shift with it */
     @Volatile var hudFault: Throwable? = null
     val sirenOn get() = on && run?.sirenOn == true
@@ -34,15 +39,22 @@ object AmbulanceRun {
     }
 
     fun start(world: WorldMap) {
-        pending?.cancel(true); pending = null; retry = 0f; hudFault = null; moorTap = false; acceptTap = false; closeTap = false; sirenTap = false; hurry = false
+        pending?.cancel(true); pending = null; retry = 0f; hudFault = null; moorTap = false; acceptTap = false; closeTap = false; sirenTap = false; hurry = false; kitTap = -1; radioOn = true; airT = 0f; PoliceVoice.warm()
         val r = java.util.Random(); val u = JobRules.uniforms[ID]
         para = someone(r, null, u); nurse = someone(r, null, SCRUBS); doctorAboard = someone(r, null, COAT); for (i in 0..1) doctors[i] = someone(r, null, if (i == 0) COAT else SCRUBS)
         run = Ambulance(world, System.nanoTime()); JobBook.active = ID
         Events.post("TURNO INIZIATO: IDROAMBULANZA", Events.GOOD, "resta in ascolto, arriva una chiamata", cooldownMs = 0)
+        radio("Centrale 118, prova radio. Idroambulanza, siete operativi.", false)
     }
     fun stop() {
-        run?.stop(); run = null; pending?.cancel(true); pending = null; hurry = false
+        if (run != null) PoliceVoice.hush(); run?.stop(); run = null; airT = 0f; pending?.cancel(true); pending = null; hurry = false
         if (JobBook.active == ID) JobBook.active = null
+    }
+
+    private fun radio(t: String, me: Boolean) {
+        if (radioOn) { Audio.event(Audio.EV_RADIO, if (me) 0.7f else 1f); PoliceVoice.say(t, if (me) PoliceVoice.OFFICER else PoliceVoice.RADIO) }
+        airT = 1.2f + t.length * 0.055f; airMe = me
+        Events.post(t, android.graphics.Color.rgb(255, 214, 150), if (me) "Tu, alla radio" else "Centrale 118", cooldownMs = 0L, life = 4200L, speech = true)
     }
 
     /** once a frame. [yawRate] with the speed gives the sideways push of the turns */
@@ -52,13 +64,17 @@ object AmbulanceRun {
         if (r.phase == Ambulance.Phase.IDLE) order(r, world, x, y, dt)
         if (acceptTap) { acceptTap = false; r.accept() }
         if (closeTap) { closeTap = false; r.close() }
-        if (sirenTap) { sirenTap = false; r.siren = !r.siren }
+        airT = max(0f, airT - dt)
+        // one key, like the real control box: lights, lights and siren, off
+        if (sirenTap) { sirenTap = false; if (!r.beacons) r.beacons = true else if (!r.siren) r.siren = true else r.beacons = false }
+        if (kitTap >= 0) { r.choose(kitTap); kitTap = -1 }
         r.hurry = hurry
         if (moorTap) { moorTap = false; if (r.moor(x, y, h)) GameState.clearWaypoint() }
         val was = r.phase
         for (e in r.update(dt, x, y, h, v, v * yawRate, impact, slam)) when (e) {
             is Ambulance.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, e.sub, cooldownMs = 0)
             is Ambulance.Ev.Say -> Events.post(e.text, android.graphics.Color.WHITE, "Soccorritore", cooldownMs = 0L, life = 3600L, speech = true)
+            is Ambulance.Ev.Radio -> radio(e.text, e.me)
             is Ambulance.Ev.Doors -> Audio.event(Audio.EV_DOCK, 0.4f, x, y)
             is Ambulance.Ev.Dock -> when (e.kind) {
                 0 -> Audio.event(Audio.EV_DOCK, 1f, x, y)

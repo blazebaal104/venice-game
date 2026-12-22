@@ -18,7 +18,7 @@ import kotlin.math.*
 
 class AmbulanceHud(private val ink: Ink) {
     private var s = 1f; private var w = 0f; private var h = 0f; private var top = 0f; private var hurryId = -1
-    private val moor = RectF(); private val card = RectF(); private val go = RectF(); private val monitor = RectF(); private val siren = RectF(); private val fast = RectF(); private val r1 = RectF()
+    private val moor = RectF(); private val card = RectF(); private val go = RectF(); private val monitor = RectF(); private val siren = RectF(); private val fast = RectF(); private val r1 = RectF(); private val kits = Array(3) { RectF() }
     private val path = android.graphics.Path()
 
     private fun fit(t: String, x: Float, y: Float, wide: Float, size: Float, least: Float, col: Int, face: android.graphics.Typeface = Theme.condensedBold, align: Paint.Align = Paint.Align.LEFT) {
@@ -35,15 +35,20 @@ class AmbulanceHud(private val ink: Ink) {
 
     /** [bannerBottom]: where the banner ends, the cards hang under it */
     fun draw(c: Canvas, lay: HudSafe.Layout, bannerBottom: Float) {
-        val r = AmbulanceRun.run; if (r == null || !AmbulanceRun.on) { hurryId = -1; card.setEmpty(); go.setEmpty(); moor.setEmpty(); siren.setEmpty(); fast.setEmpty(); return }
+        val r = AmbulanceRun.run; if (r == null || !AmbulanceRun.on) { hurryId = -1; for (q in kits) q.setEmpty(); card.setEmpty(); go.setEmpty(); moor.setEmpty(); siren.setEmpty(); fast.setEmpty(); return }
         s = lay.s; w = lay.w; h = lay.h; top = max(bannerBottom, lay.margin) + 8 * s
-        card.setEmpty(); go.setEmpty(); moor.setEmpty(); siren.setEmpty(); fast.setEmpty()
+        card.setEmpty(); go.setEmpty(); moor.setEmpty(); siren.setEmpty(); fast.setEmpty(); for (q in kits) q.setEmpty()
         when (r.phase) {
             Ambulance.Phase.CALL -> call(c, r)
             Ambulance.Phase.RESULT -> result(c, r)
             Ambulance.Phase.RESCUE, Ambulance.Phase.HANDOVER -> {
                 fast.set(w / 2f - 70 * s, h - lay.margin - 48 * s, w / 2f + 70 * s, h - lay.margin - 12 * s)
                 val on = AmbulanceRun.hurry; button(c, fast, if (on) "VELOCE" else "TIENI PER ACCELERARE", if (on) Color.rgb(255, 190, 150) else Color.rgb(70, 84, 104), if (on) Color.rgb(232, 96, 54) else Color.rgb(36, 46, 62), if (on) Color.rgb(50, 14, 4) else Theme.TEXT, false)
+                if (r.choosing) r.call?.let { k ->
+                    val bw = min(138 * s, (w - 2 * lay.margin - 20 * s) / 3f); val y = h - lay.margin - 104 * s
+                    ink.label("COSA PRENDI? ${k.symptoms}", w / 2f, y - 8 * s, 11.5f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
+                    for (i in 0..2) { val x = w / 2f + (i - 1) * (bw + 8 * s); kits[i].set(x - bw / 2, y, x + bw / 2, y + 40 * s); button(c, kits[i], k.kits[i].title, Color.rgb(255, 176, 130), Color.rgb(236, 88, 46), Color.rgb(46, 12, 2), false) }
+                }
             }
             else -> {}
         }
@@ -102,16 +107,17 @@ class AmbulanceHud(private val ink: Ink) {
     }
 
     private fun sirenKey(c: Canvas, lay: HudSafe.Layout, r: Ambulance) {
-        val q = key(lay); siren.set(q[0], q[1], q[2], q[3]); val on = r.siren; val t = (System.nanoTime() / 1e6 % 1e7).toFloat(); val cx = siren.centerX(); val cy = siren.centerY(); val rad = siren.width() / 2
+        val q = key(lay); siren.set(q[0], q[1], q[2], q[3]); val on = r.beacons; val t = (System.nanoTime() / 1e6 % 1e7).toFloat(); val cx = siren.centerX(); val cy = siren.centerY(); val rad = siren.width() / 2
         ink.glassCircle(cx, cy, rad, if (on) Color.argb(230, 20, 60 + (50 * (0.5f + 0.5f * sin(t / 90f))).toInt(), 200) else Theme.GLASS)
         // a lamp with its rays
         val col = if (on) Color.WHITE else Theme.TEXT_DIM; ink.stroke.color = col; ink.stroke.strokeWidth = 1.6f * s; path.reset(); path.moveTo(cx - 6 * s, cy + 4 * s); path.lineTo(cx - 6 * s, cy); path.arcTo(RectF(cx - 6 * s, cy - 6 * s, cx + 6 * s, cy + 6 * s), 180f, 180f); path.lineTo(cx + 6 * s, cy + 4 * s); path.close(); c.drawPath(path, ink.stroke); c.drawLine(cx - 8 * s, cy + 7 * s, cx + 8 * s, cy + 7 * s, ink.stroke)
         if (on) for (a in intArrayOf(-140, -90, -40)) { val e = a * PI.toFloat() / 180f; c.drawLine(cx + cos(e) * 8.5f * s, cy + sin(e) * 8.5f * s, cx + cos(e) * 11.5f * s, cy + sin(e) * 11.5f * s, ink.stroke) }
+        ink.label(if (r.siren) "SIRENA" else if (on) "LUCI" else "SPENTI", cx, cy + 12.5f * s, 5.5f, col, Paint.Align.CENTER, Theme.black)
     }
 
     // ------------------------------------------------------------------ the marks
     private fun result(c: Canvas, r: Ambulance) {
-        val q = r.result ?: return; val cw = min(w * 0.42f, 320 * s); val ch = min(176 * s, h - top - 70 * s); val u = ch / 176f; card.set(w / 2 - cw / 2, top, w / 2 + cw / 2, top + ch); val x = card.left + 16 * s; val rr = card.right - 16 * s
+        val q = r.result ?: return; val cw = min(w * 0.42f, 320 * s); val ch = min(198 * s, h - top - 56 * s); val u = ch / 198f; card.set(w / 2 - cw / 2, top, w / 2 + cw / 2, top + ch); val x = card.left + 16 * s; val rr = card.right - 16 * s
         ink.panel(card, 16 * s, rim = Color.argb(150, 255, 122, 92))
         fit("Paziente affidato ai medici", x, card.top + 24 * u, rr - x, 15f, 10f, Theme.TEXT, Theme.black)
         fit("${q.call.patient} · ${q.call.code.title.lowercase().replaceFirstChar { it.uppercase() }}", x, card.top + 39 * u, rr - x, 10.5f, 8f, Theme.TEXT_DIM)
@@ -121,6 +127,8 @@ class AmbulanceHud(private val ink: Ink) {
         val late = q.seconds > q.allowed
         val rows = arrayOf(Triple("Condizioni", "${q.condition.roundToInt()}% (era ${q.before.roundToInt()}%)", q.condition > q.before * 0.8f), Triple("Guida dolce", "${(q.smooth * 100).roundToInt()}%" + (if (q.knocks > 0) " · " + com.blazebaal.venice.core.Italian.count(q.knocks, "urto", "urti") else ""), q.smooth > 0.8f && q.knocks == 0), Triple("Tempo", "${clock(q.seconds)} su ${clock(q.allowed)}", !late))
         for ((i, t) in rows.withIndex()) { val y = card.top + (90 + 19 * i) * u; ink.label(t.first, x, y, 11.5f, Theme.TEXT_DIM); fit(t.second, rr, y, (rr - x) * 0.62f, 12f, 8f, if (t.third) Color.rgb(120, 235, 160) else Color.rgb(255, 170, 110), Theme.black, Paint.Align.RIGHT) }
+        fun e(v: Float) = String.format(java.util.Locale.ITALY, "%.0f", v)
+        fit("Chiamata €${e(q.base)}  ·  Cura €${e(q.forCare)}  ·  Guida €${e(q.forRide)}  ·  Orario €${e(q.forTime)}" + (if (q.kitRight) "  ·  Kit giusto" else ""), card.centerX(), card.top + 148 * u, rr - x, 9.5f, 6.5f, Theme.TEXT_DIM, align = Paint.Align.CENTER)
         go.set(card.centerX() - 62 * s, card.bottom - 36 * u, card.centerX() + 62 * s, card.bottom - 9 * u); button(c, go, "CONTINUA", Color.rgb(255, 176, 130), Color.rgb(236, 88, 46), Color.rgb(46, 12, 2), false)
     }
     private fun star(c: Canvas, cx: Float, cy: Float, r: Float, on: Boolean) {
@@ -133,6 +141,7 @@ class AmbulanceHud(private val ink: Ink) {
         val r = AmbulanceRun.run; if (r == null || !AmbulanceRun.on) return false
         if (!moor.isEmpty && moor.contains(x, y)) { AmbulanceRun.moorTap = true; return true }
         if (!siren.isEmpty && hypot(x - siren.centerX(), y - siren.centerY()) < siren.width() * 0.62f) { AmbulanceRun.sirenTap = true; return true }
+        for (i in kits.indices) if (!kits[i].isEmpty && kits[i].contains(x, y)) { AmbulanceRun.kitTap = i; return true }
         if (!fast.isEmpty && fast.contains(x, y)) { hurryId = id; AmbulanceRun.hurry = true; return true }
         if (!card.isEmpty && card.contains(x, y)) { if (r.phase == Ambulance.Phase.CALL) AmbulanceRun.acceptTap = true else AmbulanceRun.closeTap = true; return true }
         return false
