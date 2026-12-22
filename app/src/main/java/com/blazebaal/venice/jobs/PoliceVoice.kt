@@ -28,6 +28,10 @@ object PoliceVoice {
     fun patrol(name: String): Who? { val k = NUM.indexOfFirst { name.lowercase().endsWith(it) }; return if (k < 0) null else patrols[k % 4] }
     private val NUM = listOf("due", "tre", "quattro", "cinque", "sei", "sette")
 
+    /** one after the other in the test menu: who, what, whose voice */
+    val SAMPLES: List<Triple<String, String, Who>> by lazy { com.blazebaal.venice.core.PoliceDesk.ALL.mapIndexed { i, d -> Triple(d.name + ", centrale", d.first, room[i]) } + listOf(
+        Triple("Tu alla radio", "Centrale, ci sparano! Ripeto, ci sparano addosso!", YOU_AIR), Triple("Tu", "Che cosa c'è sotto quel telo?", YOU), Triple("Tu all'altoparlante", "Ultimo avviso! Fermate la barca!", YOU_LOUD), Triple("Collega", "Sparano! Giù la testa!", MATE), Triple("Falco uno", "Ce l'ho. Non scappa.", FALCO), Triple("Elicottero, altoparlante", "Non avete dove andare. Fermatevi subito!", FALCO_LOUD)) +
+        listOf("due", "tre", "quattro", "cinque").mapIndexed { i, n -> Triple("Pattuglia $n", "Gli tagliamo la strada noi.", patrols[i]) } + listOf(Triple("Fermato", "Va bene, va bene! Ci arrendiamo!", folk.getValue("m0")), Triple("Fermato, giovane", "Non sparate! Ci fermiamo!", folk.getValue("m1"))) }
     /** how much a line matters: the small talk waits and is dropped first */
     const val CHAT = 0; const val TALK = 1; const val CALL = 2; const val NOW = 3
     private class Line(val who: Who, val other: Who?, val text: String, val level: Int, val at: () -> FloatArray?, val n: Long) : Comparable<Line> { val born = System.currentTimeMillis(); override fun compareTo(other: Line) = if (level != other.level) other.level - level else n.compareTo(other.n) }

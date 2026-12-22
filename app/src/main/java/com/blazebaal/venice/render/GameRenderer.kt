@@ -3012,14 +3012,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the other patrols near enough to be seen, each with somebody at the wheel, drawn with the traffic */
     private var takenId = -1
     private val bigP = Array(12) { FloatArray(6 + 2 * NpcBoats.RIDER_F) }; private val bigSize = Array(12) { FloatArray(2) }; private val bigV = HashMap<String, List<Int>>(); private val SHIRT = intArrayOf(0x8E1E22, 0x3B5B92, 0xF1F1EE, 0x2F5A3A, 0x101114, 0xE6B83A)
-    private val patrolP = Array(6) { FloatArray(6 + NpcBoats.RIDER_F) }; private val patrolSize = floatArrayOf(4.2f, 2.55f); private var patrolV = -2
+    private val mateP = Array(3) { FloatArray(6 + NpcBoats.RIDER_F) }; private val patrolP = Array(6) { FloatArray(6 + NpcBoats.RIDER_F) }; private val patrolSize = floatArrayOf(4.2f, 2.55f); private var patrolV = -2
     private fun patrolPoses(poses: MutableList<FloatArray>, ids: MutableList<Int>, sizes: MutableList<FloatArray>) {
         val r = com.blazebaal.venice.jobs.PoliceRun.radio ?: return
         if (patrolV == -2) patrolV = moored?.catalog?.variants?.indexOfFirst { it.model.endsWith("polizia_locale") } ?: -2
         if (patrolV < 0) return
         for (i in r.patrols.indices) { val p = r.patrols[i]; if (i >= patrolP.size || hypot(p.x - camX, p.y - camY) > 700f) continue
+            if (com.blazebaal.venice.jobs.ArmedRun.a?.mates?.any { it.name == p.name } == true) continue
             val q = patrolP[i]; q[0] = p.x; q[1] = p.y; q[2] = p.h; q[3] = patrolV.toFloat(); q[4] = p.v; q[5] = 1f; q[6] = 1f; q[7] = 0.2f; q[8] = -0.4f; q[9] = 0.45f; q[10] = 0f; q[11] = 0x2C4A86.toFloat(); q[12] = 0x20242E.toFloat(); q[13] = 0xC68F6E.toFloat(); q[14] = 0x2A211C.toFloat()
             poses.add(q); ids.add(990010 + i); sizes.add(patrolSize) }
+        // those that have come to help with armed people
+        com.blazebaal.venice.jobs.ArmedRun.a?.let { a -> for ((i, m) in a.mates.withIndex()) { if (i >= mateP.size) break; val b = m.boat; val q = mateP[i]; patrolP[0].copyInto(q); q[0] = b.x; q[1] = b.y; q[2] = b.heading; q[3] = patrolV.toFloat(); q[4] = b.surge; q[5] = 1f; q[6] = 1f; q[7] = 0.2f; q[8] = -0.4f; q[9] = 0.45f; q[10] = 0f; q[11] = 0x2C4A86.toFloat(); q[12] = 0x20242E.toFloat(); q[13] = 0xC68F6E.toFloat(); poses.add(q); ids.add(990050 + i); sizes.add(patrolSize) } }
         // the boats of a big call: the taxi under escort, those to be sent away, the one that burns
         val m = com.blazebaal.venice.jobs.PoliceRun.mission ?: return; val vs = moored?.catalog?.variants ?: return
         fun put(slot: Int, id: Int, base: String, x: Float, y: Float, h: Float, v: Float, crew: Int) {

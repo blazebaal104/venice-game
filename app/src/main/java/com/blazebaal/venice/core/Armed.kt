@@ -148,5 +148,11 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
         for (k in 0 until 24) for (rad in floatArrayOf(11f, 14f, 9f, 18f)) { val a = k * PI.toFloat() / 12f; val x = b.x + cos(a) * rad; val y = b.y + sin(a) * rad; if ((-1..1).any { world.solid(x + cos(a) * it * 4f, y + sin(a) * it * 4f) > 0.2f } || !Pilot.sees(world, x, y, b.x, b.y)) continue; val apart = taken.minOf { abs(Pilot.wrap(a - it)) }; val sc = apart - abs(rad - 11f) * 0.04f; if (sc > top) { top = sc; best = floatArrayOf(x, y, a + PI.toFloat()) } }
         return best ?: floatArrayOf(b.x - cos(b.heading) * 11f, b.y - sin(b.heading) * 11f, b.heading)
     }
+    /** the test menu's: straight to a step */
+    fun jump(s: Step, ev: MutableList<Ev>) { when (s) {
+        Step.FLIGHT -> { }
+        Step.FIGHT -> { go(s); next = 1.1f; ev.add(Ev.Danger) }
+        Step.BURST -> { go(Step.FIGHT); weapon = true; motor = 0.02f; hurt(1f, ev) }
+        else -> { weapon = true; motor = 0f; p.burst(); p.maim(0f); p.freeze(); go(Step.STOPPED); if (s == Step.SURRENDER) { go(s); ev.add(Ev.Surrounded); say(ChaseLines.Step.SURRENDER, "them", ev) } } } }
     companion object { /** good hits it takes */ const val NEED = 7f }
 }

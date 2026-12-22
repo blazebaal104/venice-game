@@ -115,7 +115,7 @@ object PoliceRun {
         if (dt <= 0f) return
         calls(dt, boat, world, ctx); barks(dt, boat); missions(dt, boat, world, ctx)
         HeliOps.update(dt, run ?: gone?.takeIf { HeliOps.heli != null && it.phase == Pursuit.Phase.DONE }, boat.x, boat.y, world) { who, text -> if (radioOn) { speak(who, text, null); line = null; Events.post(text, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) "Centrale" else who, cooldownMs = 0, life = 2400L + text.length * 40L, speech = true) } }
-        ev.clear()
+        ev.clear(); runTest(boat, world)
         val r = run; ambience(dt, r)
         if (r != null) {
             r.gear = JobBook.lv(def, 1); r.levels = JobBook.total(def)
@@ -134,7 +134,7 @@ object PoliceRun {
         for (p in listOfNotNull(r, gone)) sail(p, dt, boat, steps, world)
         ArmedRun.tick(dt, boat, world, { w, done -> matePlan(w, world, done) }, ctx); mateWay?.let { (f, done) -> if (f.isDone) { mateWay = null; done(try { f.get() } catch (e: Exception) { null }) } }
         placed?.let { l -> val f = l.first(); if (f.first.isDone) { placed = l.drop(1).ifEmpty { null }; f.second(try { f.first.get() } catch (e: Exception) { null }) } }
-        boat.others = r?.boxes() ?: emptyList()
+        boat.others = (r?.boxes() ?: emptyList()) + (ArmedRun.a?.mates?.map { m -> floatArrayOf(m.boat.x, m.boat.y, m.boat.heading, 4.1f, 1.25f, 5f, cos(m.boat.heading) * m.boat.surge, sin(m.boat.heading) * m.boat.surge) } ?: emptyList())
         for (e in ev) tell(e, r, boat, ctx)
         if (r != null) {
             canBoard = r.canBoard(boat.surge); hint = r.hint(boat.surge)
@@ -372,6 +372,25 @@ object PoliceRun {
         taking = t.id; gone = null; result = null; mine = null; run = p; last = null; wpT = 0f; tile = Int.MIN_VALUE; lock = null; p.siren = true
         p.update(0.001f, boat.x, boat.y, boat.heading, boat.surge, ev)
     }
+    // ---- the test menu (Impostazioni, under "Mostra FPS", on duty): each thing by itself, now
+    @Volatile var test = ""; private var voiceN = 0
+    val TESTS = listOf("elicottero" to "Elicottero", "sirena" to "Sirena", "voci" to "Prossima voce", "fuga" to "Inseguimento armato", "spari" to "Sparatoria", "motore" to "Motore che esplode", "resa" to "Resa", "ferma" to "Ferma tutto")
+    private fun runTest(boat: Boat, world: WorldMap) {
+        val t = test; if (t.isEmpty()) return; test = ""
+        when (t) {
+            "sirena" -> freeSiren = !freeSiren
+            "elicottero" -> if (run?.phase == Pursuit.Phase.FLEE) HeliOps.force = true else HeliOps.bait = floatArrayOf(boat.x + cos(boat.heading) * 25f, boat.y + sin(boat.heading) * 25f, boat.heading, 0.2f)
+            "voci" -> { val n = PoliceVoice.SAMPLES[voiceN++ % PoliceVoice.SAMPLES.size]; Events.post(n.second, android.graphics.Color.WHITE, n.first, cooldownMs = 0, life = 4000L, speech = true); PoliceVoice.say(n.second, n.third, PoliceVoice.CALL) }
+            "ferma" -> { HeliOps.stop(); ArmedRun.stop(); run = null; gone = null; freeSiren = false; unpin() }
+            else -> {
+                ArmedRun.stop(); val c = Calendar.getInstance(); var s = System.nanoTime(); var k = PoliceCalls.next(s, 20, JobRules.boats["polizia"]?.topKmh(JobBook.lv(def, 0)) ?: 110f, c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, null, true, PoliceCall.Kind.SMUGGLE); while (!k.flees) k = PoliceCalls.next(++s, 20, 110f, c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, null, true, PoliceCall.Kind.SMUGGLE)
+                // ahead of you, on open water
+                var x = boat.x; var y = boat.y; var h = boat.heading; for (d in floatArrayOf(32f, 24f, 45f, 16f)) { val q = (0 until 24).map { boat.heading + (if (it % 2 == 0) 1 else -1) * (it / 2) * 0.26f }.firstOrNull { a -> (2..(d / 2f).toInt() + 5).all { world.solid(boat.x + cos(a) * it * 2f, boat.y + sin(a) * it * 2f) < 0.1f } }; if (q != null) { x = boat.x + cos(q) * d; y = boat.y + sin(q) * d; h = q; break } }
+                val p = Pursuit(world, k, JobPoints.points ?: emptyList()); p.begin(x, y, h, hypot(x - boat.x, y - boat.y)); gone = null; result = null; mission = null; missionOffer = null; mine = null; going = null; run = p; asked = p; wpT = 0f; tile = Int.MIN_VALUE; p.start(ev); ArmedRun.force = true; ArmedRun.begins(p, 99, boat.x, boat.y, boat.heading)
+                if (t != "fuga") ArmedRun.jump(when (t) { "spari" -> Armed.Step.FIGHT; "motore" -> Armed.Step.BURST; else -> Armed.Step.SURRENDER })
+            }
+        }
+    }
     // ---- for jobs/ArmedRun
     private var asked: Pursuit? = null; private var mateWay: Pair<Future<FloatArray?>, (FloatArray?) -> Unit>? = null; private var placed: List<Pair<Future<FloatArray?>, (FloatArray?) -> Unit>>? = null
     private fun matePlan(w: FloatArray, world: WorldMap, done: (FloatArray?) -> Unit) { if (mateWay != null || way != null) return; mateWay = exec.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(w[0], w[1], w[2], w[3], 2.65f, 2.45f) } catch (t: Throwable) { null } } to done }
@@ -451,7 +470,7 @@ object PoliceRun {
         wageT += dt; if (wageT > 150f) { wageT = 0f; val e = JobRules.eurHour / 3600f * 150f * 0.3f; earned += e; Jobs.credit(e); save(ctx) }
     }
     /** the patrols with their siren on, the two nearest: number, x, y */
-    fun sirens(): List<FloatArray> { val rd = radio ?: return emptyList(); val out = ArrayList<FloatArray>(2); try { for (p in rd.patrols) if (p.siren && hypot(p.x - lastX, p.y - lastY) < 900f) out.add(floatArrayOf(p.n.toFloat(), p.x, p.y)) } catch (e: ConcurrentModificationException) { }; if (out.size > 2) { out.sortBy { hypot(it[1] - lastX, it[2] - lastY) }; return out.subList(0, 2) }; return out }
+    fun sirens(): List<FloatArray> { val rd = radio ?: return emptyList(); val out = ArrayList<FloatArray>(2); ArmedRun.a?.let { a -> if (a.step < Armed.Step.SURRENDER) for (m in a.mates) if (hypot(m.boat.x - lastX, m.boat.y - lastY) < 900f) out.add(floatArrayOf(60f + m.n, m.boat.x, m.boat.y)) }; try { for (p in rd.patrols) if (p.siren && hypot(p.x - lastX, p.y - lastY) < 900f) out.add(floatArrayOf(p.n.toFloat(), p.x, p.y)) } catch (e: ConcurrentModificationException) { }; if (out.size > 2) { out.sortBy { hypot(it[1] - lastX, it[2] - lastY) }; return out.subList(0, 2) }; return out }
     private var lastX = 0f; private var lastY = 0f
     private var radioWay: Future<FloatArray?>? = null
     private fun pay(eur: Float, stars: Int, what: String, ctx: Context) { count++; earned += eur; Jobs.credit(eur); JobStats.task("polizia", eur, stars.toFloat()); save(ctx); result = Result(eur, stars, what); Events.post("SERVIZIO CONCLUSO  € ${JobStats.euro(eur)}", Events.GOOD, what, cooldownMs = 0, life = 3500L) }

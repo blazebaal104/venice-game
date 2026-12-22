@@ -965,6 +965,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.bloom = gui.toggle(row(x, y, w, "Bagliore (bloom)", "Riflessi del sole che brillano"), Settings.bloom); y += ROW
         Settings.colorGrade = gui.toggle(row(x, y, w, "Colori dell'ora del giorno", "Caldo al tramonto, blu all'imbrunire, più grigio con la pioggia · nessun costo"), Settings.colorGrade); y += ROW
         Settings.showFps = gui.toggle(row(x, y, w, "Mostra FPS", "Contatore in alto a sinistra"), Settings.showFps); y += ROW
+        if (com.blazebaal.venice.jobs.PoliceRun.on) {
+            // on a police shift: each thing by itself, at once, to look at it on this phone
+            y = section(x, y, "PROVE POLIZIA"); val ts = com.blazebaal.venice.jobs.PoliceRun.TESTS; val g = 8 * dp; val bw = (w - g) / 2f; val bh = 44 * dp
+            for ((i, t) in ts.withIndex()) { val r = RectF(x + (i % 2) * (bw + g), y + (i / 2) * (bh + g), x + (i % 2) * (bw + g) + bw, y + (i / 2) * (bh + g) + bh); if (gui.button(r, t.second.uppercase(), if (t.first == "ferma") 0 else 1)) { com.blazebaal.venice.jobs.PoliceRun.test = t.first; Settings.showFps = true; if (t.first != "voci") open(Screen.NONE) } }
+            y += (ts.size + 1) / 2 * (bh + g) + 6 * dp
+        }
         return y
     }
 

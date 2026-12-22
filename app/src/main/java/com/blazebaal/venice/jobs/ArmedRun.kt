@@ -33,7 +33,10 @@ object ArmedRun {
         force = false; open(p, bx, by, bh); again = 0
     }
     private fun open(p: Pursuit, bx: Float, by: Float, bh: Float) { val q = Armed(p.world, p, r.nextLong()); p.armed = q; a = q; start = floatArrayOf(bx, by, bh, p.boat.x, p.boat.y, p.boat.heading); fadeT = -1f; failT = -1f; cut = -1f; hitT = 9f; out.clear(); tapFire = 0; tapDraw = false; tapReload = false }
-    fun stop() { a?.p?.armed = null; a = null; cut = -1f; black = 0f; fadeT = -1f; failT = -1f; out.clear(); force = false }
+    /** the test menu's: from this step on */
+    fun jump(s: Armed.Step) { jumpTo = s }
+    private var jumpTo: Armed.Step? = null
+    fun stop() { jumpTo = null; a?.p?.armed = null; a = null; cut = -1f; black = 0f; fadeT = -1f; failT = -1f; out.clear(); force = false }
 
     private fun line(s: ChaseLines.Step, who: String) {
         val t = ChaseLines.pick(s, who, r, lastLine) ?: return; lastLine = t; val q = a ?: return; val b = q.p.boat; val his: () -> FloatArray? = { floatArrayOf(b.x, b.y, 1.5f) }; val mine: () -> FloatArray? = { floatArrayOf(GameState.x, GameState.y, 2.6f) }; val V = PoliceVoice; val hot = if (q.step == Armed.Step.FIGHT) V.NOW else V.CALL
@@ -49,7 +52,7 @@ object ArmedRun {
     /** [way]: finds a route off the thread for a boat of that beam, one at a time; [place]: a spot for a patrol out of sight */
     fun tick(dt: Float, boat: Boat, world: WorldMap, plan: (FloatArray, (FloatArray?) -> Unit) -> Unit, ctx: android.content.Context) {
         val q = a ?: run { hitT = 9f; return }; val p = q.p; hitT += dt
-        ev.clear(); gv.clear(); q.update(dt, boat.x, boat.y, boat.heading, boat.surge, ev)
+        ev.clear(); gv.clear(); jumpTo?.let { jumpTo = null; q.jump(it, ev); if (it == Armed.Step.BURST) canDraw = true }; q.update(dt, boat.x, boat.y, boat.heading, boat.surge, ev)
         // ---- the gun
         if (tapDraw) { tapDraw = false; if (q.step <= Armed.Step.FIGHT && canDraw || q.gun.wanted) { q.gun.toggle(gv); if (q.gun.wanted) Controls.cameraMode = 2 } }
         if (tapReload) { tapReload = false; q.gun.startReload(gv) }
@@ -73,6 +76,7 @@ object ArmedRun {
         out.addAll(ev)
         // ---- help: the nearest patrols, from where they are if that is out of sight
         if (q.wantsHelp && !placing) { placing = true; q.asked(); val rd = PoliceRun.radio; val names = listOf("Pattuglia due", "Pattuglia tre"); for (i in 0..1) PoliceRun.placeNear(boat.x, boat.y, i) { at -> val now = a; if (now === q && at != null) q.join(Armed.Mate(i + 2, rd?.patrols?.getOrNull(i)?.name ?: names[i], at[0], at[1], at[2], world)); if (i == 1) placing = false } }
+        for (m in q.mates) PoliceRun.radio?.patrols?.firstOrNull { it.name == m.name }?.let { it.x = m.boat.x; it.y = m.boat.y; it.h = m.boat.heading; it.v = 0f; it.route = null }
         for (m in q.mates) { val w = m.want; if (w != null) plan(w) { m.route(it) } }
         // ---- the cut to the engine
         if (cut >= 0f) { cut += dt / timeK().coerceAtLeast(0.2f); if (cut > CUT_S) cut = -1f }
