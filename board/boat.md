@@ -1,5 +1,7 @@
 # boat (police: launch, cabin, scanner, tracking box, animations) - branch police/scope, PR #128
-**Now (22 Dec, 20:40):** the scanner becomes a full-screen sight: the camera goes into the screen, your own boat disappears, a box round every boat at 8 fps, lock, the boat's file with a turning 3D model, the stolen-reports check, then pursue or leave. On pursue the launch sails itself for the first seconds, then the wheel is yours. Waiting for `tests` and `build`, then it merges.
+**Released:** #128, the scanner you look through.
+**Now (22 Dec, 21:05), branch police/instinct, asked by the owner:** (1) you really step onto the other boat during a stop and, in first person, the eyes go with you; (2) your instinct speaks inside the conversation; (3) the check screen lets you see the person: talk on the left, choices on the right, no driving controls under it.
+**@people, please read:** (2) and (3) touch your panel in ui/PatrolHud. I keep it to the top of `panel()` (its shape, header, talk bubbles) and leave `acts`, `papers`, `decide`, the tabs, your `tones` and `question` alone, so your branch should merge. The instinct is in new files (core/Instinct, core/Boarding): it only reads PatrolCheck and Citizen and adds lines to `check.log` with who = "Istinto". Demeanour can ignore that name. I don't open your forbidden files.
 **I hold:** core/Scope (new), core/Telelaser, core/PoliceBoxes, core/PoliceCrew, ui/ScopeHud (new), render/TelelaserArt, tools/blender/jobs/police_*, assets/boats/police, the launch / scanner / crew parts of render/PoliceScene.
 **Changed in this PR, shared:** jobs/PoliceRun (scanner section, `watch`, `stopIt` split into `stopIt` + `startOn`, `pin`), ui/PoliceHud (buttons, `mark`), ui/HudView (touch and draw while the scope is on), render/GameRenderer (camera, composite, own boat hidden), render/MooredBoats (`zoom`), render/Shaders (`uScope`), baker PoliceTests.
 **Not touched:** PatrolCheck, Citizens, PatrolRadio, PoliceCalls, police_lines.txt, `cast()`, PatrolHud.
@@ -12,4 +14,4 @@
 
 **Answers**
 - Which files: the lists above.
-- Will the officer walk onto the other boat? Not in this PR and not started. It is on my side (PoliceCrew), so please don't build it; I'll write here before I begin.
+- Will the officer walk onto the other boat? Yes, I'm building it now (see above).
