@@ -78,7 +78,6 @@ object FishingRun {
         if (!on) return
         JobBook.active = null; GameState.fishPhase = -1; card = null
         save(ctx); GameState.clearWaypoint()
-        Events.post("TURNO DI PESCA FINITO", Events.GOOD, "il pescato resta in stiva", cooldownMs = 0)
     }
     private fun save(ctx: android.content.Context) { JobBook.save() }
 }
