@@ -472,7 +472,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (!GameState.serviceBoat) drawFuel() else fuelR.setEmpty()
         if (!GameState.noMotor) drawRightColumn()
         jobBanner.draw(c, lay, com.blazebaal.venice.jobs.Banners.now(), wayTurn(), dist(GameState.waypointDistance()))
-        ambHud.draw(c, lay, jobBanner.bottom)
+        val sv = c.save(); try { ambHud.draw(c, lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance hud", e); com.blazebaal.venice.jobs.AmbulanceRun.hudFault = e }; c.restoreToCount(sv)
         if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin, jobBanner.bottom)
         com.blazebaal.venice.jobs.Profile.tick(context)
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }

@@ -16,6 +16,8 @@ object AmbulanceRun {
     val on get() = run != null && JobBook.active == ID
     /** taps of the HUD, taken on the game's thread */
     @Volatile var moorTap = false; @Volatile var acceptTap = false; @Volatile var closeTap = false; @Volatile var sirenTap = false; @Volatile var hurry = false
+    /** what went wrong in the HUD (its own thread): the next tick ends the shift with it */
+    @Volatile var hudFault: Throwable? = null
     val sirenOn get() = on && run?.sirenOn == true
     /** codes of the people (core/Look): the paramedic of this shift, the one more of the medical ladder, this call's */
     var para = ""; private set; var nurse = ""; private set; var doctorAboard = ""; private set; var patient = ""; private set
@@ -32,7 +34,7 @@ object AmbulanceRun {
     }
 
     fun start(world: WorldMap) {
-        pending?.cancel(true); pending = null; retry = 0f; moorTap = false; acceptTap = false; closeTap = false; sirenTap = false; hurry = false
+        pending?.cancel(true); pending = null; retry = 0f; hudFault = null; moorTap = false; acceptTap = false; closeTap = false; sirenTap = false; hurry = false
         val r = java.util.Random(); val u = JobRules.uniforms[ID]
         para = someone(r, null, u); nurse = someone(r, null, SCRUBS); doctorAboard = someone(r, null, COAT); for (i in 0..1) doctors[i] = someone(r, null, if (i == 0) COAT else SCRUBS)
         run = Ambulance(world, System.nanoTime()); JobBook.active = ID

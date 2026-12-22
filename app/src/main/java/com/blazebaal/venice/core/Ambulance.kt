@@ -259,12 +259,14 @@ class Ambulance(private val world: WorldMap, seed: Long) {
 
     private fun verdict(h: Float, v: Float, p: CallPoint) = if (hypot(p.nx, p.ny) < 0.5f) (if (abs(v) > Mooring.SLOPPY_SPEED) Mooring.Verdict.TOO_FAST else Mooring.Verdict.CLEAN) else Mooring.judge(h, v, p.nx, p.ny)
     private fun moorHint(x: Float, y: Float, h: Float, v: Float, p: CallPoint): String {
-        if (hypot(p.cx - x, p.cy - y) > 13f) return "Avvicinati al punto"
-        val q = verdict(h, v, p); return if (q == Mooring.Verdict.TOO_FAST || q == Mooring.Verdict.BAD_ANGLE) Mooring.hint(q) else ""
+        // the one rule of every job: alongside, slow and close (Mooring.missing)
+        return Mooring.missing(p.x, p.y, p.nx, p.ny, x, y, h, v, "Avvicinati al punto")
     }
     /** the player pressed ORMEGGIA */
     fun moor(x: Float, y: Float, h: Float): Boolean {
         val p = target ?: return false; if (!canMoor) return false
+        // asked again with the boat as it is now: the button was drawn a moment ago
+        hint = moorHint(x, y, h, lastV, p); if (hint.isNotEmpty()) return false
         val vd = verdict(h, lastV, p); shore(phase == Phase.TO_PATIENT, p, h); shoreLater = false
         sx = x; sy = y; sh = h; nx = p.nx; ny = p.ny; moorDur = Mooring.glideTime(x, y, berth[0], berth[1], lastV); pushT = -1f
         val hx = cos(berth[2]); val hy = sin(berth[2]); val posts = ArrayList<FloatArray>(); world.posts(p.x, p.y, 14f, posts)

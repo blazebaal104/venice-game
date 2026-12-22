@@ -2911,7 +2911,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawService(reflection: Boolean) {
         val mb = moored ?: return; val sv = svc ?: return
         mb.playerVehicle = sv.model
-        if (ambArt != null) { mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); ambArt?.draw(generic, mb.playerModel, camX, camY, camZ, boat.time, reflection, Settings.simple); return }
+        if (ambArt != null) { ambSafe("boat") { mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); ambArt?.draw(generic, mb.playerModel, camX, camY, camZ, boat.time, reflection, Settings.simple) }; return }
         mb.drawPlayer(generic, boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
         glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, signTex)
     }
@@ -2965,9 +2965,20 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // ---- the water ambulance: its boat and people (render/AmbulanceArt) while its shift is on (jobs/AmbulanceRun)
     private var ambArt: AmbulanceArt? = null
     private fun ambulance() = ambArt ?: AmbulanceArt(ctx).also { ambArt = it }
+    /** a fault in the ambulance's picture ends the shift and leaves GL as the next pass expects it: it never closes the game */
+    private inline fun ambSafe(what: String, f: () -> Unit) {
+        try { f() } catch (e: Throwable) {
+            android.util.Log.e("Venice", "ambulance $what", e); SelfTest.fault("ambulance $what: ${e.javaClass.simpleName} ${e.message}")
+            resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glBindVertexArray(0)
+            try { ambArt?.release() } catch (q: Throwable) { android.util.Log.e("Venice", "ambulance release", q) }
+            ambArt = null
+            try { jobFault() } catch (q: Throwable) { com.blazebaal.venice.jobs.AmbulanceRun.stop(); com.blazebaal.venice.jobs.JobBook.active = null; svc = null; damage = ownDamage }
+        }
+    }
     private fun ambulanceTick(dt: Float) {
         val run = com.blazebaal.venice.jobs.AmbulanceRun; val r = run.run
         if (r == null || !run.on) { ambArt?.let { it.release(); ambArt = null }; return }
+        run.hudFault?.let { throw IllegalStateException("ambulance hud", it) }
         run.tick(dt, boat.x, boat.y, boat.heading, boat.surge, boat.yawRate, boat.impact, boat.slam, world)
         if (r.held) holdBoat(r.auto[0], r.auto[1], r.auto[2])
         val a = ambulance(); val lv = com.blazebaal.venice.jobs.JobBook; val d = lv.AMBULANCE
@@ -3252,6 +3263,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val ox = boat.x; val oy = boat.y
             boat.marsh = world.marsh(boat.x, boat.y)
             boat.taxiHull = taxiMode; boat.hullL = svc?.let { it.length * 0.4f } ?: 0f; boat.hullB = svc?.let { it.beam * 0.5f } ?: 0f
+            // the ambulance collides with its own length and beam, not with the runabout's
+            if (ambArt != null) { boat.hitL = 1.55f; boat.hitB = 1.42f } else { boat.hitL = 1f; boat.hitB = 1f }
             Bench.sec(17)
             if (!wrecked && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted()) { val n = physicsSteps(sdt); for (k in 0 until n) boat.update(sdt / n, if (Controls.engineOn) thr else 0f, st, world) }
             else { boat.time += sdt; boat.resetWakeContact() }
@@ -3395,7 +3408,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (bigBoat) moored?.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp)
             try { val pm = moored?.playerModel; drv.taxi = bigBoat && pm != null && pm[15] != 0f; drv.helm = svc?.let { Helms.service(it.model) } ?: if (drv.taxi) null else driverHelm(); drv.update(if (drv.taxi) pm!! else boatFrame(), wheelAng, camYawOff, lookDown, dt, boat.surge) } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; drv.release() }
         } else if (driver?.ready == true && (Settings.character.isEmpty() || exploded)) driver?.release()
-        ambArt?.let { a -> try { moored?.let { mb -> if (drv == null && svc != null) { mb.playerVehicle = svc!!.model; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp) }; a.wheel = wheelAng; a.pose(mb.playerModel, if (paused) 0f else dt, camX, camY) } } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance people", e) } }
+        ambArt?.let { a -> ambSafe("people") { moored?.let { mb -> if (drv == null && svc != null) { mb.playerVehicle = svc!!.model; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp) }; a.wheel = wheelAng; a.pose(mb.playerModel, if (paused) 0f else dt, camX, camY) } } }
         Bench.sec(0)
         // from the helm: up to 60 deg up and 48 deg down (outside, the camera's height over the boat as before)
         if (Controls.cameraMode == 2) helmPitch = (helmPitch + Controls.camPitchDelta * Settings.cameraSensitivity * 1.4f).coerceIn(-1.05f, 0.84f)
@@ -3774,7 +3787,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         } catch (e: Throwable) { android.util.Log.e("Venice", "helm parts", e) }
         ambArt?.let { a -> if (!exploded) {
             val k = lowK()
-            try { a.people(vp, Controls.cameraMode == 2, sunDir, litSun(k), litSky(k), litCam()); resetState(); a.glass(vp, litCam(), sunDir, litSun(k), litSky(k), DayCycle.night) } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance", e) }
+            ambSafe("people and glass") { a.people(vp, Controls.cameraMode == 2, sunDir, litSun(k), litSky(k), litCam()); resetState(); a.glass(vp, litCam(), sunDir, litSun(k), litSky(k), DayCycle.night) }
             resetState(); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
         } }
         if (taxiMode && !exploded) {
@@ -4079,7 +4092,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection || !Settings.simple) drawDealerHall(vp, reflection)
         if (!reflection) Bench.cat(10)
         if (!reflection && !exploded && com.blazebaal.venice.jobs.ErrandRun.on) try { com.blazebaal.venice.jobs.ErrandRun.run?.let { moored?.playerModel?.let { pm -> if (pm[15] != 0f) errandProps.ropes(generic, pm, it) } } } catch (e: Throwable) { android.util.Log.e("Venice", "errand props", e) }
-        if (!reflection && !exploded && ambArt != null) com.blazebaal.venice.jobs.AmbulanceRun.run?.let { r -> moored?.playerModel?.let { pm -> if (pm[15] != 0f) errandProps.ropes(generic, pm, r.linesOn, r.lineT, r.lines, r.side) } }
+        if (!reflection && !exploded && ambArt != null) ambSafe("ropes") { com.blazebaal.venice.jobs.AmbulanceRun.run?.let { r -> moored?.playerModel?.let { pm -> if (pm[15] != 0f) errandProps.ropes(generic, pm, r.linesOn, r.lineT, r.lines, r.side) } } }
         if (!reflection && !exploded && com.blazebaal.venice.jobs.FishingRun.on) try { fishLine.draw(generic, bm, com.blazebaal.venice.jobs.JobBook.fishing, boat.time, camX, camY) } catch (e: Throwable) { android.util.Log.e("Venice", "fishing line", e) }
         if (com.blazebaal.venice.jobs.TraghettoRun.on) { /* your boat is moored away: the gondola is drawn with the traffic */ }
         else if (!exploded && svc != null) drawService(reflection)
@@ -5033,7 +5046,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         boatShadow.bind()
         glClear(GL_DEPTH_BUFFER_BIT)
         glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.2f, 2f)
-        depth.use(); depth.mat4("uLightVP", lightVPB); depth.mat4("uModel", bm); if (ownHull?.mesh != null) drawOwn(depth, bm) else drawBoatBody()
+        depth.use(); depth.mat4("uLightVP", lightVPB); depth.mat4("uModel", bm); if (ambArt != null) ambSafe("shadow") { moored?.playerModel?.let { pm -> ambArt?.shadow(depth, pm) } } else if (ownHull?.mesh != null) drawOwn(depth, bm) else drawBoatBody()
         glDisable(GL_POLYGON_OFFSET_FILL)
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }

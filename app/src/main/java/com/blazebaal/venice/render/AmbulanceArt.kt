@@ -24,6 +24,8 @@ class AmbulanceArt(private val ctx: Context) {
     // ------------------------------------------------------------------ loading
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "ambulance").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     private val data = ConcurrentHashMap<String, FloatArray>(); private val asked = HashSet<String>(); private val meshes = HashMap<String, Mesh>()
+    /** something the boat cannot do without could not be read: the renderer ends the shift (GameRenderer.ambSafe) */
+    @Volatile private var broken: Throwable? = null
     @Volatile private var picture: Bitmap? = null; private var pictureAsked = false; private var atlas = 0
     private var uploads = 0
     /** a mesh if it is up (one or two are uploaded a frame), else null while the worker reads it */
@@ -31,13 +33,13 @@ class AmbulanceArt(private val ctx: Context) {
         meshes[name]?.let { return it }
         val d = data[name]
         if (d != null) { if (uploads >= 3) return null; uploads++; data.remove(name); return Mesh(d).also { meshes[name] = it } }
-        if (asked.add(name)) worker.execute { try { FleetBake.readMesh(ctx.assets.open("jobs/ambulance/$name.mesh")).also { MeshIndex.prepare(it); data[name] = it } } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance $name", e) } }
+        if (asked.add(name)) worker.execute { try { FleetBake.readMesh(ctx.assets.open("jobs/ambulance/$name.mesh")).also { MeshIndex.prepare(it); data[name] = it } } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance $name", e); if (name == "amb_hull_0") broken = e } }
         return null
     }
     private fun texture(): Boolean {
         if (atlas != 0) return true
         val b = picture
-        if (b == null) { if (!pictureAsked) { pictureAsked = true; worker.execute { try { picture = ctx.assets.open("jobs/ambulance/amb.jpg").use { BitmapFactory.decodeStream(it) } } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance atlas", e) } } }; return false }
+        if (b == null) { if (!pictureAsked) { pictureAsked = true; worker.execute { try { picture = ctx.assets.open("jobs/ambulance/amb.jpg").use { BitmapFactory.decodeStream(it) } } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance atlas", e); broken = e } } }; return false }
         val t = IntArray(1); glGenTextures(1, t, 0); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, t[0]); android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); b.recycle(); picture = null
         glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         atlas = t[0]; return true
@@ -53,6 +55,7 @@ class AmbulanceArt(private val ctx: Context) {
     /** in the main pass (the generic program bound, its uniforms set); [bm] the boat's matrix this frame */
     fun draw(p: Program, bm: FloatArray, camX: Float, camY: Float, camZ: Float, time: Float, reflection: Boolean, simple: Boolean) {
         if (bm[15] == 0f) return
+        broken?.let { throw IllegalStateException("ambulance art", it) }
         if (!reflection) uploads = 0
         if (!texture()) return
         bm.copyInto(frame); quayFrame()
@@ -78,6 +81,8 @@ class AmbulanceArt(private val ctx: Context) {
         }
         p.mat4("uModel", frame)
     }
+    /** the hull into the shadow map ([p] the depth program); false while it is still being read */
+    fun shadow(p: Program, bm: FloatArray): Boolean { if (bm[15] == 0f) return false; val m = meshes["amb_hull_2"] ?: meshes["amb_hull_0"] ?: return false; p.mat4("uModel", bm); m.draw(); return true }
     /** which group of lamps is lit now (0, 1; -1 none), for their glow (GameRenderer.drawNavLights) */
     fun lit(time: Float): Int { if (!flashing) return -1; val t = (time * 1.35f) % 1f; val u = (t % 0.5f) / 0.5f; return if (u < 0.26f || u in 0.40f..0.66f) (if (t < 0.5f) 0 else 1) else -1 }
 
@@ -154,6 +159,7 @@ class AmbulanceArt(private val ctx: Context) {
         for (q in arrayOf(me, para, nurse, patient, other[0], other[1])) q.release()
         for (m in meshes.values) m.release(); meshes.clear(); asked.clear(); data.clear(); scene = null; berth = null; frame[15] = 0f
         if (atlas != 0) { glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0 }; pictureAsked = false; picture = null
+        worker.shutdownNow()          // this object is not used again: the next shift makes its own
     }
     /** the GL context is gone and everything in it */
     fun dropContext() { for (q in arrayOf(me, para, nurse, patient, other[0], other[1])) q.dropContext(); worker.shutdownNow() }
