@@ -1,0 +1,154 @@
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/fishing_gear.py:21: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; N = nt.nodes.new; L = nt.links.new
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/fishing_gear.py:343: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.62, .72, .86, 1); bg.inputs[1].default_value = .8
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/fishing_gear.py:346: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  g = bpy.data.meshes.new('g'); g.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)]); go = bpy.data.objects.new('g', g); S.collection.objects.link(go); gm = bpy.data.materials.new('g'); gm.use_nodes = True; gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.33, .35, .36, 1); g.materials.append(gm)
+00:39.301  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_reel.png'
+01:06.147  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_set.png'
+01:48.195  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_bait.png'
+02:10.088  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_box.png'
+02:23.759  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_rod.png'
+02:48.999  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_float.png'
+03:04.810  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_market.png'
+03:37.080  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_ice.png'
+04:00.608  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_find.png'
+04:16.254  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/v_buoy.png'
+rod 4302 faces [3.0, 0.036, 0.071]
+reel_body 1341 faces [0.105, 0.048, 0.091]
+reel_rotor 386 faces [0.052, 0.049, 0.074]
+reel_bail 342 faces [0.044, 0.011, 0.075]
+reel_spool 1792 faces [0.04, 0.045, 0.045]
+reel_handle 336 faces [0.022, 0.058, 0.078]
+float 596 faces [0.026, 0.026, 0.211]
+icebox 2334 faces [0.609, 0.337, 0.302]
+icelid 878 faces [0.56, 0.368, 0.076]
+bucket 1372 faces [0.316, 0.309, 0.3]
+baitbox 27568 faces [0.275, 0.194, 0.062]
+baitlid 510 faces [0.276, 0.186, 0.018]
+landnet 6486 faces [1.494, 0.44, 0.027]
+coil 5082 faces [0.25, 0.16, 0.054]
+icechips 1276 faces [0.43, 0.226, 0.043]
+crate 2882 faces [0.508, 0.338, 0.115]
+table 2432 faces [1.5, 0.7, 0.864]
+scale 2232 faces [0.37, 0.36, 0.51]
+finder 2716 faces [0.068, 0.234, 0.172]
+buoy 3298 faces [0.724, 0.724, 1.29]
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+rod 0 8700 triangles
+rod 1 3480 triangles
+rod 2 1217 triangles
+rod 3 390 triangles
+reel_body 0 2682 triangles
+reel_body 1 1071 triangles
+reel_body 2 375 triangles
+reel_body 3 120 triangles
+reel_rotor 0 776 triangles
+reel_rotor 1 310 triangles
+reel_rotor 2 108 triangles
+reel_rotor 3 50 triangles
+reel_bail 0 774 triangles
+reel_bail 1 308 triangles
+reel_bail 2 108 triangles
+reel_bail 3 34 triangles
+reel_spool 0 3872 triangles
+reel_spool 1 1547 triangles
+reel_spool 2 541 triangles
+reel_spool 3 173 triangles
+reel_handle 0 688 triangles
+reel_handle 1 275 triangles
+reel_handle 2 96 triangles
+reel_handle 3 30 triangles
+float 0 1192 triangles
+float 1 476 triangles
+float 2 166 triangles
+float 3 52 triangles
+icebox 0 4948 triangles
+icebox 1 1979 triangles
+icebox 2 691 triangles
+icebox 3 222 triangles
+icelid 0 1956 triangles
+icelid 1 782 triangles
+icelid 2 272 triangles
+icelid 3 88 triangles
+bucket 0 2836 triangles
+bucket 1 1134 triangles
+bucket 2 396 triangles
+bucket 3 126 triangles
+baitbox 0 13999 triangles
+baitbox 1 5599 triangles
+baitbox 2 1960 triangles
+baitbox 3 629 triangles
+baitlid 0 1140 triangles
+baitlid 1 456 triangles
+baitlid 2 158 triangles
+baitlid 3 50 triangles
+landnet 0 13040 triangles
+landnet 1 3360 triangles
+landnet 2 1611 triangles
+landnet 3 1093 triangles
+coil 0 10176 triangles
+coil 1 4070 triangles
+coil 2 1424 triangles
+coil 3 456 triangles
+icechips 0 2552 triangles
+icechips 1 1020 triangles
+icechips 2 356 triangles
+icechips 3 340 triangles
+crate 0 6292 triangles
+crate 1 2516 triangles
+crate 2 879 triangles
+crate 3 282 triangles
+table 0 5312 triangles
+table 1 2124 triangles
+table 2 742 triangles
+table 3 238 triangles
+scale 0 4864 triangles
+scale 1 1944 triangles
+scale 2 680 triangles
+scale 3 218 triangles
+finder 0 5776 triangles
+finder 1 2310 triangles
+finder 2 807 triangles
+finder 3 258 triangles
+buoy 0 6540 triangles
+buoy 1 2616 triangles
+buoy 2 914 triangles
+buoy 3 293 triangles
