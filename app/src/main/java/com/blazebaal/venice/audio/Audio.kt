@@ -84,6 +84,25 @@ object Audio {
     const val EV_REEL = 33f; const val EV_ROPE = 34f; const val EV_OAR = 35f
     /** the police radio: the squelch opening, a voice you can't make out through the noise, the beep at the end (strength: how long) */
     const val EV_RADIO = 36f
+    /** a party's loudspeaker (one turn of its tune, PARTY_S long), the speed gun's beep, the handcuffs */
+    const val EV_PARTY = 37f; const val EV_BEEP = 38f; const val EV_CUFFS = 39f; const val PARTY_S = 3.75f
+    private var partyClip: Clip? = null
+    /** two bars at 128: kick, off-beat bass, a clap, four chords - our own, heard through a small loudspeaker */
+    private fun party(): Clip = partyClip ?: run {
+        val r = java.util.Random(5); val n = (SR * PARTY_S).toInt(); val b = PARTY_S / 8f; val pcm = ShortArray(n); var hp = 0f; var ph = 0f
+        val chords = arrayOf(floatArrayOf(220f, 261.6f, 329.6f), floatArrayOf(174.6f, 220f, 261.6f), floatArrayOf(261.6f, 329.6f, 392f), floatArrayOf(196f, 246.9f, 293.7f))
+        for (i in 0 until n) {
+            val t = i / SR.toFloat(); val beat = t / b; val q = beat - floor(beat); val s = q * b; val w = r.nextFloat() * 2f - 1f; val ch = chords[(beat / 2f).toInt().coerceIn(0, 3)]
+            val f = 46f + 90f * exp(-s * 42f); ph += f / SR; val kick = sin(2 * PI.toFloat() * ph) * exp(-s * 9f) * 0.9f
+            val off = if (q >= 0.5f) (q - 0.5f) * b else -1f; val bass = if (off >= 0f) { val z = t * ch[0] * 0.5f; ((z - floor(z)) * 2f - 1f) * exp(-off * 7f) * 0.34f } else 0f
+            val clap = if (beat.toInt() % 2 == 1) w * exp(-s * 26f) * 0.35f else 0f; val hat = if (off >= 0f) (w - hp) * exp(-off * 60f) * 0.2f else 0f; hp += (w - hp) * 0.5f
+            var pad = 0f; val e = q * 2f; val g = exp(-(e - floor(e)) * 2.2f); for (c in ch) { val z = t * c * 2f; pad += (abs((z - floor(z)) * 2f - 1f) * 2f - 1f) * 0.09f * g }
+            pcm[i] = ((kick + bass + clap + hat + pad).coerceIn(-1f, 1f) * 24000f).toInt().toShort()
+        }
+        Clip(SR, pcm, IntArray(0)).also { partyClip = it }
+    }
+    private var beepClip: Clip? = null
+    private fun beep(): Clip = beepClip ?: Clip(SR, ShortArray((SR * 0.07f).toInt()) { val t = it / SR.toFloat(); (sin(2 * PI.toFloat() * 2050f * t) * min(1f, t / 0.003f) * min(1f, (0.07f - t) / 0.01f) * 15000f).toInt().toShort() }, IntArray(0)).also { beepClip = it }
 
     /** the soft "plop" of a menu button */
     fun ui(back: Boolean = false) = event(EV_UI, if (back) 2f else 1f)
@@ -588,6 +607,9 @@ object Audio {
             EV_ROPE -> { play(pick("creak", 2), 0.3f * s, rr(1.1f, 1.3f), p, send = 0.3f); synth(T_SCRAPE, 0.08f * s, 0.25f, p, 0.25f); play(pick("clank", 2), 0.15f * s, rr(1.2f, 1.4f), p, 0.6f, lp = 4000f, send = 0.3f) }
             EV_OAR -> { play(clip("bump"), 0.12f * s, rr(1.4f, 1.7f), p, lp = 1800f, send = 0.5f); play(pick("creak", 2), 0.22f * s, rr(0.8f, 0.95f), p, 0.08f, send = 0.4f) }
             EV_RADIO -> play(radio(), 0.5f * s, 1f, CENTRE, lp = 5200f, send = 0.08f)
+            EV_PARTY -> play(party(), 0.75f * s, 1f, p, lp = 7000f, send = 0.35f)
+            EV_BEEP -> play(beep(), 0.35f * s, 1f, CENTRE, lp = 12000f, send = 0.02f)
+            EV_CUFFS -> { for (k in 0 until 5) play(keyClick(), 0.32f * s, rr(1.9f, 2.3f), p, 0.045f * k, lp = 14000f, send = 0.1f); for (k in 0 until 6) play(keyClick(), 0.32f * s, rr(1.8f, 2.2f), p, 0.55f + 0.045f * k, lp = 14000f, send = 0.1f) }
             EV_CRANK -> play(crank(), 0.75f * max(0.3f, s), 1f, CENTRE, lp = 9000f, send = 0.2f)
             EV_THUNDER -> thunder()
         }
@@ -1024,7 +1046,7 @@ object Audio {
             val id = if (b.size > 7) b[7].toInt() else (b[0].toInt() * 31 + b[1].toInt())
             val kind = b[3].toInt()
             val bv = boatVoices.getOrPut(id) {
-                val (eng, base) = when (kind) { 2 -> "dsl_md22" to 0.8f; 1 -> "dsl_hood" to 0.85f; 3 -> "dsl_big" to 1f; else -> "dsl_md22" to 0.95f }
+                val (eng, base) = when (kind) { 2 -> "dsl_md22" to 0.8f; 1 -> "dsl_hood" to 0.85f; 3 -> "dsl_big" to 1f; 9 -> "eng_idle" to 1.3f; else -> "dsl_md22" to 0.95f }
                 BoatVoice(id, loopOf(eng) ?: loopOf("dsl_big"), loopOf("bow"), base).also { boatVoiceList.add(it) }
             }
             bv.seen = true
