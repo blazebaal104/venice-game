@@ -407,7 +407,7 @@ class BodyPose(val rig: BodyRig) {
 
     // ---- the arms
     private class ArmState {
-        var held = false
+        var slips = true; var held = false
         val p = FloatArray(3); val axis = FloatArray(3); val back = FloatArray(3); var radius = 0f; var kind = Grip.Kind.WRAP   // the grip, as last given
         var t = 1f                                                            // the reach, 0..1
         val fromW = FloatArray(3); val fromR = FloatArray(9); val fromS = BodyRig.Shape()
@@ -438,7 +438,7 @@ class BodyPose(val rig: BodyRig) {
             a.t = if (!started) 1f else min(1f, a.t + dt / max(0.05f, act.reach))
             a.held = g != null
             if (g == null) continue
-            a.kind = g.kind; a.radius = g.radius
+            a.kind = g.kind; a.radius = g.radius; a.slips = g.slips
             for (q in 0..2) { a.p[q] = g.p[q]; a.axis[q] = g.axis[q]; a.back[q] = g.back[q] }
             a.goal.set(rig.shape(s, g.kind, g.radius / h))
             into(g.p[0], g.p[1], g.p[2], a.gp, 0); intoDir(g.axis[0], g.axis[1], g.axis[2], a.ga, 0); intoDir(g.back[0], g.back[1], g.back[2], v0, 0)
@@ -522,7 +522,7 @@ class BodyPose(val rig: BodyRig) {
 
         if (a.held) {
             // a bar can be held from a little further round: that spares the wrist
-            val lim = if (a.kind == Grip.Kind.WRAP) 0.9f else if (a.kind == Grip.Kind.PINCH) 0.4f else 0f
+            val lim = if (!a.slips) 0f else if (a.kind == Grip.Kind.WRAP) 0.9f else if (a.kind == Grip.Kind.PINCH) 0.4f else 0f
             if (a.scan) {
                 // a new grip: the elbow and the roll of the hand that strain least
                 a.scan = false; var best = Float.MAX_VALUE; var bs = 0f; var bt = 0f; val m = if (lim > 0f) 3 else 0
@@ -589,7 +589,7 @@ class BodyPose(val rig: BodyRig) {
         val c = if (a.held) o else rig.cup[s]; M.apply(a.r, 0, c[0], c[1], c[2], v0, 0); outOf(a.w[0] + v0[0], a.w[1] + v0[1], a.w[2] + v0[2], hands[s])
         for (f in 0..4) for (k in 0..2) { val i = rig.finger[s * 15 + f * 3 + k]; rig.fingerTurn(s, f, k, a.now, m4, 0); M.mul(turn, H * 9, m4, 0, turn, i * 9) }
     }
-    private fun regrip(a: ArmState, o: FloatArray, hx: Float, hy: Float, hz: Float) { M.apply(a.r, 0, o[0], o[1], o[2], v1, 0); a.w[0] = hx - v1[0]; a.w[1] = hy - v1[1]; a.w[2] = hz - v1[2] }
+    private fun regrip(a: ArmState, o: FloatArray, hx: Float, hy: Float, hz: Float) { if (a.held && !a.slips) return /* an empty hand turns at the wrist, which stays on its way */; M.apply(a.r, 0, o[0], o[1], o[2], v1, 0); a.w[0] = hx - v1[0]; a.w[1] = hy - v1[1]; a.w[2] = hz - v1[2] }
     private fun newton(cm: Float, c0: Float, cp: Float, g: Float, most: Float): Float {
         val d = (cp - cm) / (2f * g); val dd = (cp - 2f * c0 + cm) / (g * g)
         return (if (dd > 0.05f) -d / dd * 0.6f else -d).coerceIn(-most, most)
