@@ -1,0 +1,23 @@
+name: Blender run
+
+# A modelling script run on GitHub's machine instead of the author's: push a branch blend/<name> whose .blend-run file
+# holds the command; the files it writes into blend-out/ are committed back to the same branch. (tools/blender/remote.sh)
+on:
+  push:
+    branches: [ 'blend/**' ]
+permissions: { contents: write }
+jobs:
+  blend:
+    if: ${{ !startsWith(github.event.head_commit.message, 'Output of') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: pip install -q bpy numpy pillow && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 > /dev/null
+      - run: mkdir -p blend-out && bash -e .blend-run 2>&1 | grep -v "^Fra:\|^Saved\|^ Time" | tee blend-out/log.txt | tail -100
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f blend-out && git commit -qm "Output of ${{ github.sha }}" && git push -q
