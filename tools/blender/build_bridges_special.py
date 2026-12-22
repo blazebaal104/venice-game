@@ -143,56 +143,202 @@ def build_costituzione():
             tbox(a, b, min(ya, yb) - 0.05, max(ya, yb) + 0.05, A.raw(a) + 1.0, A.raw(b) + 1.0, A.raw(a) + 1.1, A.raw(b) + 1.1, "bronze")
     return end_part("b_costituzione", 2.2), dict(L=L, W=WMAX, long=False, height=10.5, lens=34, hero_h=0.30, look_z=3.5, low=True)
 
-def build_accademia():
-    """Ponte dell'Accademia (Miozzi, 1933): 48 m shallow timber arch with a steel arch hidden behind the wooden fascia,
-    wide shallow plank steps, deep laminated side beams that thicken towards the abutments, timber railings."""
-    L, W, R = 48.0, 9.0, 3.6
-    class WA(Arch):
-        def raw(s, x):
-            u = min(abs(x) / s.hl, 1.0)
-            return G + s.R * (1 - u ** 1.7)
-    A = WA(L, W, R, abut=3.0, t=1.2, springz=0.30, plateau=0.0, tread=0.62, riser=0.13)
-    hl = A.hl
-    def depth(x): return 0.62 + 0.85 * (abs(x) / hl) ** 2          # fascia beam depth, thicker at the springs
-    new_part()
-    xs = xs_dense(-hl, hl, 0.5)
-    # deck underside (planked soffit) + cross beams
-    for a, b in zip(xs[:-1], xs[1:]):
-        tbox(a, b, -W / 2, W / 2, A.raw(a) - 0.42, A.raw(b) - 0.42, A.raw(a) - 0.06, A.raw(b) - 0.06, "wood", bottom=True)
-    for x in xs_dense(-hl + 0.4, hl - 0.4, 1.5):
-        bx(x - 0.09, x + 0.09, -W / 2 + 0.05, W / 2 - 0.05, A.raw(x) - 0.62, A.raw(x) - 0.42, "wood", bottom=True)
-    # side fascia beams (laminated timber), slightly proud of the deck edge
-    for sg in (-1, 1):
-        y0, y1 = (sg * W / 2 - 0.14, sg * W / 2 + 0.10) if sg > 0 else (sg * W / 2 - 0.10, sg * W / 2 + 0.14)
-        for a, b in zip(xs[:-1], xs[1:]):
-            tbox(a, b, y0, y1, A.raw(a) - depth(a) - 0.12, A.raw(b) - depth(b) - 0.12, A.raw(a) + 0.02, A.raw(b) + 0.02, "wood", bottom=True)
-    # steel arches behind/under the deck (three ribs) with diagonal struts up to the deck
-    for y in (-W / 2 + 1.0, 0.0, W / 2 - 1.0):
-        for a, b in zip(xs[:-1], xs[1:]):
-            tbox(a, b, y - 0.11, y + 0.11, A.raw(a) - depth(a) - 0.40, A.raw(b) - depth(b) - 0.40, A.raw(a) - depth(a) - 0.12, A.raw(b) - depth(b) - 0.12, "steel_grey", bottom=True)
-        for x in xs_dense(-hl + 1.0, hl - 1.0, 1.5):
-            z0 = A.raw(x) - depth(x) - 0.12; z1 = A.raw(x) - 0.42
-            if z1 - z0 > 0.08: bx(x - 0.04, x + 0.04, y - 0.05, y + 0.05, z0, z1, "steel_grey")
-    # abutments: stone blocks carrying the arch ends on the quay
-    for sx in (-1, 1):
-        a, b = sorted((sx * (hl - 2.4), sx * hl))
-        qd(V(a, -W / 2, -0.6), V(b, -W / 2, -0.6), V(b, -W / 2, G), V(a, -W / 2, G), "stone", (0, -1, 0))
-        qd(V(a, W / 2, -0.6), V(b, W / 2, -0.6), V(b, W / 2, G), V(a, W / 2, G), "stone", (0, 1, 0))
-        qd(V(sx * hl, -W / 2, -0.6), V(sx * hl, W / 2, -0.6), V(sx * hl, W / 2, G), V(sx * hl, -W / 2, G), "stone", (sx, 0, 0))
-    A.deck("planks", "wood")
-    # timber railings: heavy posts every 1.5 m, four rails, wide top rail
-    ph = 1.08
-    for sg in (-1, 1):
-        y = sg * (W / 2 - 0.08)
-        for a, b in zip(xs[:-1], xs[1:]):
-            for zo, hh in ((0.22, 0.03), (0.52, 0.03), (0.80, 0.03)):
-                tbox(a, b, y - 0.025, y + 0.025, A.raw(a) + zo - hh, A.raw(b) + zo - hh, A.raw(a) + zo + hh, A.raw(b) + zo + hh, "wood")
-            tbox(a, b, y - 0.085, y + 0.085, A.raw(a) + ph - 0.04, A.raw(b) + ph - 0.04, A.raw(a) + ph + 0.04, A.raw(b) + ph + 0.04, "wood")
-        np_ = int(L / 1.5)
-        for i in range(np_ + 1):
-            x = -hl + 0.12 + (L - 0.24) * i / np_
-            bx(x - 0.055, x + 0.055, y - 0.055, y + 0.055, A.raw(x) - 0.05, A.raw(x) + ph, "wood")
-    return end_part("b_accademia", 1.5), dict(L=L, W=W, long=False, height=5.0, lens=44, low=True, look_z=2.4)
+def m_timber_dark(nt, coord):
+    """the Accademia's timber: almost black-brown, silvered where the rain hits it"""
+    mp = N(nt, "ShaderNodeMapping"); L(nt, coord, mp.inputs[0]); mp.inputs["Scale"].default_value = (1.6, 12.0, 12.0)
+    gr = N(nt, "ShaderNodeTexNoise", i_Scale=3.0, i_Detail=6.0); L(nt, mp.outputs[0], gr.inputs["Vector"])
+    c = mix(nt, (0.165, 0.112, 0.080, 1), (0.360, 0.262, 0.190, 1), gr.outputs["Fac"])
+    g = N(nt, "ShaderNodeTexNoise", i_Scale=0.7, i_Detail=4.0); L(nt, coord, g.inputs["Vector"])
+    c = mix(nt, c, (0.47, 0.42, 0.36, 1), mathn(nt, "MULTIPLY", ramp_val(nt, g.outputs["Fac"], 0.52, 0.78), 0.55))
+    return weather(nt, coord, c, streak=0.0, tide=False, ao_min=0.45, grime=0.1)
 
-for nm, fn in (("guglie", build_guglie), ("scalzi", build_scalzi), ("costituzione", build_costituzione), ("accademia", build_accademia)):
+def m_deck_worn(nt, coord):
+    """the treads: planks along the step, worn grey-brown by the crowds"""
+    base = N(nt, "ShaderNodeTexNoise", i_Scale=5.0, i_Detail=5.0); L(nt, coord, base.inputs["Vector"])
+    c = mix(nt, (0.37, 0.31, 0.25, 1), (0.56, 0.49, 0.41, 1), base.outputs["Fac"])
+    sz = sep_z(nt, coord); cv = N(nt, "ShaderNodeCombineXYZ"); L(nt, sz.outputs["Y"], cv.inputs["X"]); L(nt, sz.outputs["X"], cv.inputs["Y"])
+    c = joints(nt, c, cv.outputs[0], 2.6, 0.15, 0.37, mortar=0.010, jcol=(0.10, 0.08, 0.06), var=0.25)
+    return weather(nt, coord, c, streak=0.0, tide=False, ao_min=0.55, grime=0.1)
+
+if want("accademia"):
+    node_mat("timber", m_timber_dark, 11)
+    node_mat("timber_deck", m_deck_worn, 25)
+    node_mat("render_red", m_stucco((0.56, 0.25, 0.17), patch=0.5), 18)
+    node_mat("steel_deep", m_steel((0.13, 0.20, 0.18), 0.3), 33)
+    MAT_ORDER[:] = list(MATS.keys())
+
+def strut(p, q, w, h, mat, side=(0, 1, 0), caps=False):
+    """a straight member from p to q: w wide along `side`, h thick across it"""
+    p, q = Vector(p), Vector(q); d = (q - p).normalized(); s = Vector(side); s = (s - d * s.dot(d)).normalized(); n = d.cross(s)
+    a, b = s * w / 2, n * h / 2
+    for o, u in ((b, a), (-b, a), (a, b), (-a, b)):
+        qd(p + o - u, q + o - u, q + o + u, p + o + u, mat, o)
+    if caps:
+        for e, sg in ((p, -1), (q, 1)): qd(e - a - b, e + a - b, e + a + b, e - a + b, mat, d * sg)
+
+ACC_G = 24.7          # half the clear span between the abutments (49.35 m measured in the 2017-18 restoration)
+ACC_LAND = 3.55       # the landing on the Accademia side, over the brick rooms
+
+def acc_deck(x):
+    """height of the walkway: 7.60 m over the water at the crown"""
+    def arch(u): return 7.60 - 3.45 * (abs(u) / 25.0) ** 1.8
+    if x < -25.0: return max(ACC_LAND, arch(-25.0) + (x + 25.0) * 0.2)
+    if x > 25.0: return max(G, arch(25.0) - (x - 25.0) * 0.193)
+    return arch(x)
+
+def acc_rail(x0, z0, x1, z1, y, post0=True, post1=False):
+    """one bay of the timber railing, from post to post"""
+    for h, hh in ((0.24, 0.10), (0.52, 0.10), (0.80, 0.10)): strut((x0, y, z0 + h), (x1, y, z1 + h), 0.05, hh, "timber")
+    strut((x0, y, z0 + 1.10), (x1, y, z1 + 1.10), 0.19, 0.08, "timber")
+    yi = y - math.copysign(0.12, y)
+    strut((x0, yi, z0 + 0.94), (x1, yi, z1 + 0.94), 0.035, 0.035, "steel_grey")       # the steel handrail on the inside
+    for on, x, z in ((post0, x0, z0), (post1, x1, z1)):
+        if on: bx(x - 0.08, x + 0.08, y - 0.08, y + 0.08, z - 0.30, z + 1.07, "timber")
+
+def acc_steps(x0, x1, f, y0, y1, riser):
+    """timber steps following f(x): one tread for every `riser` metres of height"""
+    n = 1200; cuts = [x0]; lvl = [round(f(x0) / riser) * riser]
+    for i in range(1, n + 1):
+        x = x0 + (x1 - x0) * i / n; z = round(f(x) / riser) * riser
+        if abs(z - lvl[-1]) > 1e-4: cuts.append(x); lvl.append(z)
+    cuts.append(x1)
+    for k in range(len(lvl)):
+        a, b, z = cuts[k], cuts[k + 1], lvl[k]
+        qd(V(a, y0, z), V(b, y0, z), V(b, y1, z), V(a, y1, z), "timber_deck", (0, 0, 1))
+        if k + 1 < len(lvl):
+            zz = lvl[k + 1]; qd(V(b, y0, min(z, zz)), V(b, y1, min(z, zz)), V(b, y1, max(z, zz)), V(b, y0, max(z, zz)), "timber", (1 if z > zz else -1, 0, 0))
+
+def acc_lamp(x, y, z):
+    s = -math.copysign(1, y)                       # the arm reaches in over the walkway
+    bx(x - 0.09, x + 0.09, y - 0.09, y + 0.09, z - 0.4, z + 4.5, "timber", bottom=True)
+    pts = [(0.05, 3.55), (0.35, 4.05), (0.75, 4.35), (1.15, 4.35), (1.35, 4.12)]
+    for a, b in zip(pts[:-1], pts[1:]): strut((x, y + s * a[0], z + a[1]), (x, y + s * b[0], z + b[1]), 0.045, 0.045, "iron", side=(1, 0, 0))
+    strut((x, y + s * 0.05, z + 4.25), (x, y + s * 0.75, z + 4.35), 0.035, 0.035, "iron", side=(1, 0, 0))
+    cx, cy = x, y + s * 1.35; zt = z + 4.05
+    lo = [V(cx + i * 0.10, cy + j * 0.10, zt - 0.55) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    hi = [V(cx + i * 0.19, cy + j * 0.19, zt - 0.10) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for i in range(4):
+        j = (i + 1) % 4; qd(lo[i], lo[j], hi[j], hi[i], "glass", (lo[i] + lo[j]) / 2 - V(cx, cy, zt - 0.55))
+    qd(*lo, "iron", (0, 0, -1))
+    pyramid(cx, cy, zt - 0.10, 0.23, 0.23, 0.24, "iron")
+
+def build_accademia():
+    """Ponte dell'Accademia (Eugenio Miozzi 1933, rebuilt 1986, restored 2017-18), after photographs of both sides and from
+    below (docs/accademia.md): two timber chords with an open lattice between them, steel arches inside, posts
+    braced from grey steel brackets, a 5 m walkway of shallow planked steps, red rendered abutments; the long stair down
+    to San Vidal (+x) and the landing over the brick rooms on the Accademia side (-x)."""
+    W = 5.05; HY = W / 2; S = ACC_G; NBAY = 29
+    new_part()
+    par = lambda x: 1 - (x / S) ** 2
+    zl = lambda x: 0.50 + 5.20 * par(x)                     # lower chord
+    zu = lambda x: 2.40 + 4.30 * par(x)                     # upper chord
+    xs = [-S + 2 * S * i / NBAY for i in range(NBAY + 1)]
+    YT = 2.90                                               # the lattice's plane
+    # the walkway: steps, soffit boards, stepped edge boards
+    acc_steps(-34.4, 40.7, acc_deck, -HY, HY, 0.115)
+    ex = [-34.4, -30.0, -28.0, -25.0] + xs[1:-1] + [25.0 + 1.96 * i for i in range(0, 9)]
+    for a, b in zip(ex[:-1], ex[1:]):
+        if abs(a + b) / 2 < 25.0: qd(V(a, -HY, acc_deck(a) - 0.30), V(b, -HY, acc_deck(b) - 0.30), V(b, HY, acc_deck(b) - 0.30), V(a, HY, acc_deck(a) - 0.30), "timber", (0, 0, -1))
+        for sg in (-1, 1): tbox(a, b, min(sg * HY, sg * (HY + 0.10)), max(sg * HY, sg * (HY + 0.10)), acc_deck(a) - 0.34, acc_deck(b) - 0.34, acc_deck(a) + 0.05, acc_deck(b) + 0.05, "timber")
+    for sg in (-1, 1):
+        y = sg * YT
+        for a, b in zip(xs[:-1], xs[1:]):
+            strut((a, y, zl(a)), (b, y, zl(b)), 0.42, 0.24, "timber")
+            strut((a, y, zu(a)), (b, y, zu(b)), 0.42, 0.24, "timber")
+        for i, x in enumerate(xs):
+            inner = 1 if x < 0 else -1                      # towards the crown
+            z = acc_deck(x); l, u = zl(x), zu(x)
+            if 0 < i < NBAY:
+                for o in (-0.17, 0.17): strut((x + o, y, l + 0.10), (x + o, y, u - 0.10), 0.20, 0.13, "timber")
+            j = i + inner
+            if 0 <= j <= NBAY and abs(xs[j]) <= abs(x) + 1e-6:
+                strut((x + inner * 0.28, y, u - 0.12), (xs[j] - inner * 0.28, y, zl(xs[j]) + 0.12), 0.16, 0.14, "timber")
+            # up to the walkway: a leg and, where there is room, a brace
+            gap = (z - 0.45) - (u + 0.12)
+            if gap > 0.25: strut((x, y - sg * 0.05, u + 0.10), (x, y - sg * 0.05, z - 0.40), 0.20, 0.17, "timber")
+            if gap > 0.55 and 0 <= j <= NBAY: strut((x, y - sg * 0.05, u + 0.18), (xs[j], y - sg * 0.05, acc_deck(xs[j]) - 0.45), 0.14, 0.15, "timber")
+            # the grey steel bracket, and the raking strut from its end to the railing post
+            bx(x - 0.15, x + 0.15, min(sg * 2.35, sg * 3.55), max(sg * 2.35, sg * 3.55), z - 0.52, z - 0.32, "steel_grey", bottom=True)
+            if gap > 0.9: bx(x - 0.15, x + 0.15, min(sg * 2.6, sg * 3.45), max(sg * 2.6, sg * 3.45), u + 0.12, u + 0.30, "steel_grey", bottom=True)
+            strut((x, sg * 3.42, z - 0.32), (x, sg * (HY + 0.16), z + 0.50), 0.13, 0.13, "timber", side=(1, 0, 0))
+        # steel arch inside, a box in dark green
+        ys = sorted((sg * 1.75, sg * 2.20))
+        for a, b in zip(xs[:-1], xs[1:]): tbox(a, b, ys[0], ys[1], zl(a) + 0.02, zl(b) + 0.02, zl(a) + 0.80, zl(b) + 0.80, "steel_deep", bottom=True)
+        # the railing, all the way from the landing to the foot of the San Vidal stair
+        rx = [-34.4, -31.2, -28.0] + xs + [S + (40.7 - S) * k / 9 for k in range(1, 10)]
+        for k, (a, b) in enumerate(zip(rx[:-1], rx[1:])): acc_rail(a, acc_deck(a), b, acc_deck(b), sg * (HY + 0.16), True, k == len(rx) - 2)
+    # cross beams and the X bracing between the steel arches, seen from every boat that goes under
+    for i in range(0, NBAY + 1):
+        x = xs[i]; strut((x, -1.75, zl(x) + 0.42), (x, 1.75, zl(x) + 0.42), 0.16, 0.16, "steel_deep", side=(1, 0, 0))
+        if i % 2 == 0 and i + 2 <= NBAY:
+            x2 = xs[i + 2]
+            for q in (-1, 1): strut((x, q * 1.72, zl(x) + 0.42), (x2, -q * 1.72, zl(x2) + 0.42), 0.13, 0.10, "steel_deep", side=(0, 1, 0))
+    for x in xs[::2]: strut((x, -2.4, acc_deck(x) - 0.40), (x, 2.4, acc_deck(x) - 0.40), 0.18, 0.20, "steel_deep", side=(1, 0, 0))
+    # abutments: red render with a stone foot in the water, sloping down to the quay behind
+    for sx in (-1, 1):
+        prism(F0, [(sx * (S - 0.35), 0.10), (sx * (S + 0.35), 2.35), (sx * (S + 2.0), 2.35), (sx * (S + 4.4), G), (sx * (S + 4.4), 0.10)], -3.30, 3.30, "render_red")
+        x0, x1 = sorted((sx * (S - 0.60), sx * (S + 1.2))); bx(x0, x1, -3.45, 3.45, -1.0, 0.16, "stone")
+    # the brick rooms under the landing (doors on both sides), and the solid stair towards San Vidal
+    prism(F0, [(-34.3, 0.9), (-26.3, 0.9), (-26.3, acc_deck(-26.3) - 0.33), (-28.0, ACC_LAND - 0.33), (-34.3, ACC_LAND - 0.33)], -2.45, 2.45, "brick")
+    for x in (-32.6, -29.6):
+        for sg in (-1, 1): bx(x - 0.48, x + 0.48, min(sg * 2.44, sg * 2.50), max(sg * 2.44, sg * 2.50), 1.1, 3.05, "dark")
+    nx = [26.3 + (39.0 - 26.3) * k / 6 for k in range(7)]
+    prism(F0, [(26.3, 0.9), (39.0, 0.9)] + [(x, acc_deck(x) - 0.33) for x in reversed(nx)], -2.45, 2.45, "brick")
+    acc_lamp(-7.7, HY + 0.40, acc_deck(7.7)); acc_lamp(7.7, -HY - 0.40, acc_deck(7.7))
+    return end_part("b_accademia", 1.0), dict(L=2 * S, W=W, long=False, height=7.0, lens=44, low=True, look_z=3.4)
+
+def build_accademia_lod():
+    """what is drawn from far away: the same outline, every second bay, no small parts"""
+    HY = 2.525; S = ACC_G; NBAY = 14
+    new_part()
+    par = lambda x: 1 - (x / S) ** 2
+    zl = lambda x: 0.50 + 5.20 * par(x); zu = lambda x: 2.40 + 4.30 * par(x)
+    xs = [-S + 2 * S * i / NBAY for i in range(NBAY + 1)]
+    full = [-34.4, -28.0] + xs + [32.7, 40.7]
+    for a, b in zip(full[:-1], full[1:]):
+        za, zb = acc_deck(a), acc_deck(b)
+        qd(V(a, -HY, za), V(b, -HY, zb), V(b, HY, zb), V(a, HY, za), "timber_deck", (0, 0, 1))
+        qd(V(a, -HY, za - 0.3), V(b, -HY, zb - 0.3), V(b, HY, zb - 0.3), V(a, HY, za - 0.3), "timber", (0, 0, -1))
+        for sg in (-1, 1):
+            y = sg * (HY + 0.10)
+            qd(V(a, y, za - 0.36), V(b, y, zb - 0.36), V(b, y, zb + 0.05), V(a, y, za + 0.05), "timber", (0, sg, 0))
+            for lo, hi in ((1.05, 1.15), (0.48, 0.60)): qd(V(a, y, za + lo), V(b, y, zb + lo), V(b, y, zb + hi), V(a, y, za + hi), "timber", (0, sg, 0))
+            qd(V(a - 0.09, y, za), V(a + 0.09, y, za), V(a + 0.09, y, za + 1.1), V(a - 0.09, y, za + 1.1), "timber", (0, sg, 0))
+    for sg in (-1, 1):
+        y = sg * 3.05
+        for i, (a, b) in enumerate(zip(xs[:-1], xs[1:])):
+            for f in (zl, zu):
+                qd(V(a, y, f(a) - 0.12), V(b, y, f(b) - 0.12), V(b, y, f(b) + 0.12), V(a, y, f(a) + 0.12), "timber", (0, sg, 0))
+            qd(V(a, sg * 2.0, zl(a)), V(b, sg * 2.0, zl(b)), V(b, sg * 2.0, zl(b) + 0.8), V(a, sg * 2.0, zl(a) + 0.8), "steel_deep", (0, sg, 0))
+            u0, l1 = (a, b) if a + b < 0 else (b, a)
+            for (px, pz), (qx, qz) in (((u0, zu(u0)), (l1, zl(l1))), ((l1, zl(l1)), (l1, zu(l1)))):
+                strut_ = (Vector((qx - px, 0, qz - pz)).normalized()).cross(Vector((0, 1, 0))) * 0.11
+                P_, Q_ = V(px, y, pz), V(qx, y, qz); qd(P_ - strut_, Q_ - strut_, Q_ + strut_, P_ + strut_, "timber", (0, sg, 0))
+            if zu(a) + 0.4 < acc_deck(a) - 0.4: qd(V(a - 0.12, y, zu(a)), V(a + 0.12, y, zu(a)), V(a + 0.12, y, acc_deck(a) - 0.3), V(a - 0.12, y, acc_deck(a) - 0.3), "timber", (0, sg, 0))
+            bx(a - 0.15, a + 0.15, min(y, y + sg * 0.5), max(y, y + sg * 0.5), acc_deck(a) - 0.52, acc_deck(a) - 0.32, "steel_grey")
+    for a, b in zip(xs[:-1], xs[1:]): qd(V(a, -2.0, zl(a) + 0.4), V(b, -2.0, zl(b) + 0.4), V(b, 2.0, zl(b) + 0.4), V(a, 2.0, zl(a) + 0.4), "steel_deep", (0, 0, -1))
+    for sx in (-1, 1):
+        prism(F0, [(sx * (S - 0.35), -0.5), (sx * (S + 0.35), 2.35), (sx * (S + 2.0), 2.35), (sx * (S + 4.4), G), (sx * (S + 4.4), -0.5)], -3.30, 3.30, "render_red")
+    prism(F0, [(-34.3, 0.9), (-26.3, 0.9), (-26.3, 3.3), (-34.3, 3.2)], -2.45, 2.45, "brick")
+    prism(F0, [(26.3, 0.9), (39.0, 0.9), (26.3, 3.4)], -2.45, 2.45, "brick")
+    for x, y in ((-7.7, HY + 0.4), (7.7, -HY - 0.4)): bar(x, y, acc_deck(x) - 0.3, acc_deck(x) + 4.5, 0.09, "timber")
+    return end_part("b_accademia_lod", 0.25), dict(L=2 * S, W=5.05, long=False, height=7.0, lens=44, low=True, look_z=3.4)
+
+def build_accademia_stairs():
+    """the two flights down from the landing on the Accademia side, across the bridge's end: +x is towards the Gallerie's
+    corner, the bridge arrives on the -y side"""
+    HX = 9.6; W = 3.2; TOP = 2.6
+    f = lambda x: ACC_LAND if abs(x) <= TOP else max(G, ACC_LAND - (abs(x) - TOP) * (ACC_LAND - G) / (HX - TOP))
+    new_part()
+    acc_steps(-HX, HX, f, -W / 2, W / 2, 0.155)
+    prism(F0, [(-HX + 0.2, 0.9), (HX - 0.2, 0.9), (HX - 0.2, G), (TOP, ACC_LAND - 0.12), (-TOP, ACC_LAND - 0.12), (-HX + 0.2, G)], -W / 2 + 0.05, W / 2 - 0.05, "brick")
+    n = 4; xs = [-HX + (HX - TOP) * k / n for k in range(n)] + [-TOP, 0.0, TOP] + [TOP + (HX - TOP) * k / n for k in range(1, n + 1)]
+    for sg in (-1, 1):
+        for a, b in zip(xs[:-1], xs[1:]):
+            tbox(a, b, min(sg * W / 2, sg * (W / 2 + 0.08)), max(sg * W / 2, sg * (W / 2 + 0.08)), f(a) - 0.30, f(b) - 0.30, f(a) + 0.05, f(b) + 0.05, "timber", bottom=True)
+            if sg < 0 and abs((a + b) / 2) < TOP: continue                  # open towards the bridge
+            acc_rail(a, f(a), b, f(b), sg * (W / 2 + 0.08), True, abs(b - HX) < 1e-6 or (sg < 0 and abs(b + TOP) < 1e-6))
+    return end_part("b_accademia_stairs", 0.8), dict(L=2 * HX, W=W, long=False, height=4.0, lens=44, low=True, look_z=1.6)
+
+for nm, fn in (("guglie", build_guglie), ("scalzi", build_scalzi), ("costituzione", build_costituzione), ("accademia", build_accademia), ("accademia_lod", build_accademia_lod), ("accademia_stairs", build_accademia_stairs)):
     if want(nm): reg(nm, *fn())

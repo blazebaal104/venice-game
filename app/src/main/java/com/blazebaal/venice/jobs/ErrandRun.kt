@@ -85,6 +85,6 @@ object ErrandRun {
     fun stop() {
         run?.stop(); run = null; pending?.cancel(true); pending = null
         if (JobBook.active == "merci") JobBook.active = null
-        GameState.errandPhase = -1; GameState.clearWaypoint()
+        GameState.errandPhase = -1; GameState.errandCan = false; GameState.errandHint = ""; GameState.errandMoor = false; GameState.clearWaypoint()
     }
 }
