@@ -1130,6 +1130,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.shadows = gui.toggle(row(x, y, w, "Ombre della città", "Ombre del sole su case e canali"), Settings.shadows); y += ROW
         Settings.reflections = gui.toggle(row(x, y, w, "Riflessi sull'acqua", "Palazzi riflessi nei canali"), Settings.reflections); y += ROW
         Settings.bloom = gui.toggle(row(x, y, w, "Bagliore (bloom)", "Riflessi del sole che brillano"), Settings.bloom); y += ROW
+        Settings.colorGrade = gui.toggle(row(x, y, w, "Colori dell'ora del giorno", "Caldo al tramonto, blu all'imbrunire, più grigio con la pioggia · nessun costo"), Settings.colorGrade); y += ROW
         Settings.showFps = gui.toggle(row(x, y, w, "Mostra FPS", "Contatore in alto a sinistra"), Settings.showFps); y += ROW
         return y
     }
