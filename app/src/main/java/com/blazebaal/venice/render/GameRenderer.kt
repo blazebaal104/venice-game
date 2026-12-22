@@ -279,7 +279,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; fishLine = FishingLine(); errandProps = ErrandProps(); ambArt?.dropContext(); ambArt = null; helmParts.lost(); dash.lost()
         wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
-        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost(); heli.lost()
+        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost(); heli.lost(); gunfight.lost()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
         Reports.setGpu(ctx, glGetString(GL_RENDERER) ?: "")
@@ -1622,6 +1622,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var winLit = 0f; private var lampLit = 0f; private var stars = 0f; private var dusk = 0f; private var nightExposure = 1f
     private var dayClock = 0f
 
+    /** the gunfight's things for this frame, and your boat's scars: kept, and gone once it has lain by a boatyard */
+    private fun gunTick(dt: Float) {
+        val m = moored?.playerModel ?: return; if (m[15] == 0f) return; val g = gunfight; val pf = ctx.getSharedPreferences("venice", Context.MODE_PRIVATE); if (holesT < 0f) { holesT = 0f; g.restore(pf.getString("police_holes", "") ?: "") }
+        val v = ArmedScene.GameSpeed.v; v[0] = cos(boat.heading) * boat.surge; v[1] = sin(boat.heading) * boat.surge; val h = police.theirHull()
+        val before = com.blazebaal.venice.jobs.ArmedRun.out.any { it === com.blazebaal.venice.core.Armed.Ev.Burst }; if (before) com.blazebaal.venice.jobs.ArmedRun.a?.let { a -> val q = a.spot(a.motorAt); blast.explode(q[0], q[1], q[2] + 0.2f, cos(a.p.boat.heading) * a.p.boat.surge, sin(a.p.boat.heading) * a.p.boat.surge) }
+        g.update(dt, m, h?.first, h?.second, h?.third) { x, y, s -> fx.burst(x, y, s) }
+        g.hand(if (exploded || driverBroken) null else driver, m, com.blazebaal.venice.jobs.ArmedRun.eye, boat.heading)
+        if (g.mine.isNotEmpty() && com.blazebaal.venice.jobs.ArmedRun.a == null && abs(boat.surge) < 1.5f && Workshop.SITES.any { hypot(boat.x - it.wx(0f, 0f), boat.y - it.wy(0f, 0f)) < 45f }) { holesT += dt; if (holesT > 3f) { holesT = 0f; g.mine.clear(); g.dirty = true; Events.post("BARCA RIPARATA", Events.GOOD, "i fori sono stati chiusi", cooldownMs = 0) } } else holesT = 0f
+        if (g.dirty) { g.dirty = false; pf.edit().putString("police_holes", g.save()).apply() }
+    }
     private fun DayFogNow() { com.blazebaal.venice.jobs.DayFog.now = (fogDens / 0.012f).coerceIn(0f, 1f) }
     /** the sirens in the air: yours, and the patrols' that are on their way somewhere, each from where it is */
     private fun policeNoise() {
@@ -1639,6 +1649,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     // deck strip; the taxi's own lights), the underwater LEDs. Brighter in the dark, nothing by day
     private val headP = FloatArray(4); private val headD = FloatArray(4); private val blGlowP = FloatArray(4); private val blGlowC = FloatArray(3)
     private val subP = FloatArray(4); private val subC = FloatArray(4); private val head2P = FloatArray(4); private val head2D = FloatArray(4); private var beamCut = 0f
+    private val gunfight by lazy { ArmedScene(ctx).also { police.armed = it } }; private val aimPull = FloatArray(2); private var cutShot = false; private var holesT = -1f
     private val heli by lazy { HeliScene(ctx) }; private val shaft = FloatArray(6); private val shaftA = FloatArray(3); private val shaftB = FloatArray(3)
     private fun boatLights() {
         head2P[3] = 0f; beamCut = 0f; headP[3] = 0f; blGlowP[3] = 0f; subP[3] = 0f
@@ -1670,6 +1681,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the police launch: its own searchlight on the roof, wherever it is turned (render/PoliceScene)
         if (police.on && police.lit) { police.lightAt(headP, headD); headP[3] = 15f * k; beamCut = 0.88f }
         if (police.on) { heli.lightAt(head2P, head2D, k); if (head2P[3] > 0f) beamCut = 0.88f }
+        if (gunfight.flash[3] > 0f) { val f = gunfight.flash; blGlowP[0] = f[0]; blGlowP[1] = f[1]; blGlowP[2] = f[2]; blGlowP[3] = 1f; blGlowC[0] = 5.2f * f[3]; blGlowC[1] = 3.3f * f[3]; blGlowC[2] = 1.4f * f[3]; return }
         if (gr + gg + gb > 0f) {
             blGlowP[0] = boat.x; blGlowP[1] = boat.y; blGlowP[2] = boat.z + 0.9f; blGlowP[3] = k
             blGlowC[0] = gr; blGlowC[1] = gg; blGlowC[2] = gb
@@ -3326,11 +3338,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // in front of the others looked broken); offline the game pauses as before
         val paused = Controls.paused && !playingOnline()
         // the fatal crash plays in slow motion (the camera cuts keep real time)
-        val sdt = if (paused) 0f else dt * timeScale()
+        val sdt = if (paused) 0f else dt * timeScale() * com.blazebaal.venice.jobs.ArmedRun.timeK()
         updateWreck(if (paused) 0f else dt, sdt)
         time += sdt
         // one-shot requests from the menus
         if (Controls.requestRespawn) { Controls.requestRespawn = false; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f; findWater(true) }
+        com.blazebaal.venice.jobs.PoliceRun.moved?.let { m -> com.blazebaal.venice.jobs.PoliceRun.moved = null; holdBoat(m[0], m[1], m[2]); boat.surge = m[3]; boat.resetWakeContact(); camYawOff = 0f; helmPitch = 0.10f; Controls.lever = 0.25f; camSX = Float.NaN }
         if (!Controls.teleportX.isNaN()) {
             boat.x = Controls.teleportX; boat.y = Controls.teleportY; boat.surge = 0f; boat.sway = 0f
             Controls.teleportX = Float.NaN; Controls.teleportY = Float.NaN
@@ -3543,9 +3556,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         wheelAng += (st * 1.7f - wheelAng) * (1f - exp(-dt * 7f))
         Bench.sec(20)
         policeSafe("update") { if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
-        else { police.release(); heli.release() }
+        else { police.release(); heli.release(); gunfight.release() }
         police.solid = { x, y -> world.solid(x, y) > 0.35f }; for (w in police.wet) { fx.burst(w[0], w[1], w[2]); Audio.event(Audio.EV_SPLASH, 0.35f + w[2] * 1.4f) }; police.wet.clear()
-        if (police.on) { police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp); DayFogNow(); heli.update(if (paused) 0f else dt, com.blazebaal.venice.jobs.PoliceRun.chasing, camX, camY, camZ) } }
+        if (police.on) { police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp); DayFogNow(); gunTick(if (paused) 0f else sdt); heli.update(if (paused) 0f else dt, com.blazebaal.venice.jobs.PoliceRun.chasing, camX, camY, camZ) } }
         val drv = if (driverBroken || Settings.character.isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
         if (drv != null) {
             drv.want(jobLook())
@@ -3563,7 +3576,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Controls.camPitchDelta = 0f
         val sceneYaw = com.blazebaal.venice.jobs.AmbulanceRun.view()
         if (!sceneYaw.isNaN()) { if (time - camTouchT > 2.5f) camYawOff += (sceneYaw - camYawOff) * (1f - exp(-dt * 1.1f)) } else
-        if (time - camTouchT > 5f) camYawOff *= exp(-dt * 0.9f)
+        if (time - camTouchT > 5f && !com.blazebaal.venice.jobs.ArmedRun.gunOut) camYawOff *= exp(-dt * 0.9f)
         val sweep=Bench.sweepYaw(now); if(!sweep.isNaN()) camYawOff=sweep
         if (introT >= 0f && respawnHold <= 0f) {
             // the job's boat presented: from off the bow, slowly round to the usual place astern
@@ -3593,6 +3606,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             ambArt?.let { a -> if (a.meAway && !a.meEye[0].isNaN()) { camX = a.meEye[0]; camY = a.meEye[1]; camZ = a.meEye[2] } }
             val hp = (helmPitch - boat.pitch * 0.6f).coerceIn(-1.2f, 1.0f)
             var lx = cos(yaw) * cos(hp); var ly = sin(yaw) * cos(hp); var lz = -sin(hp)
+            // a pistol up: it points where you look, drawn a little towards the engine when it is nearly there; its kick lifts the view
+            com.blazebaal.venice.jobs.ArmedRun.a?.let { a -> val g = a.gun; if (g.up > 0.01f) { val e = com.blazebaal.venice.jobs.ArmedRun.eye; e[0] = camX; e[1] = camY; e[2] = camZ; g.yaw = LiveBoats.wrap(yaw - boat.heading); g.pitch = -hp; a.assist(if (paused) 0f else dt, e, boat.heading, aimPull); camYawOff += aimPull[0]; helmPitch = (helmPitch - aimPull[1]).coerceIn(-1.05f, 0.84f); g.aim(boat.heading, com.blazebaal.venice.jobs.ArmedRun.barrel)
+                val y2 = yaw - g.kickSide * 0.25f; val p2 = hp - g.kick * 0.30f; lx = cos(y2) * cos(p2); ly = sin(y2) * cos(p2); lz = -sin(p2) } else com.blazebaal.venice.jobs.ArmedRun.eye[0] = Float.NaN }
             // leaning to the police's scanner: the eyes in front of it, the look on it (render/PoliceScene.lean)
             focusK = 0f; if (police.on) policeSafe("lean") { police.lean(if (paused) 0f else dt, boat.heading, width / max(1f, height.toFloat()), if (driverBroken || exploded) null else driver); val f = police.focus; focusK = f
                 if (f > 0f) { val e = police.focusEye; val a = police.focusAt; camX += (e[0] - camX) * f; camY += (e[1] - camY) * f; camZ += (e[2] - camZ) * f
@@ -3847,6 +3863,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (mode != 2) focusK = 0f
         val proj = Mat4.perspective(Math.toRadians((camFov + (46f - camFov) * focusK + (52f - camFov) * eyesK).toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2 || eyesK > 0f) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
         if (wsShiftOn) { proj[8] += wsShiftX; proj[9] += wsShiftY }
+        // the cut to the engine that goes up, and nobody's eyes
+        cutShot = com.blazebaal.venice.jobs.ArmedRun.camera()?.also { v -> camX = v[0]; camY = v[1]; camZ = v[2]; view = Mat4.lookAt(camX, camY, camZ, v[3], v[4] + 0.001f, v[5], 0f, 0f, 1f, sceneView); camSX = Float.NaN } != null
         val vp = Mat4.mul(proj, view,sceneVP)
         val cullYaw=atan2(-view[6],-view[2])
         cullPadding=CityFrustum.padding(if(previousCullYaw.isNaN()) 0f else LiveBoats.wrap(cullYaw-previousCullYaw),rawDt)
@@ -3922,7 +3940,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!exploded && !driverBroken && !police.feet && !inScope && ambArt?.meAway != true && (svc == null || Helms.service(svc!!.model) != null)) driver?.let { d ->
             if (d.ready) try {
                 val k = lowK()
-                d.draw(vp, Controls.cameraMode == 2, sunDir, litSun(k), litSky(k), litCam(), 1f)
+                d.draw(vp, Controls.cameraMode == 2 && !cutShot, sunDir, litSun(k), litSky(k), litCam(), 1f)
             } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true }
             resetState()
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
@@ -3993,6 +4011,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.on("fx")) { drawWakeDecals(vp); drawSpray(vp); drawSmoke(vp) }
         drawNavLights(vp)
         if (police.on) policeSafe("beam") {
+            val hh = police.theirHull(); val lamp = DayCycle.night * 0.35f; gunfight.holes(vp, moored?.playerModel ?: bm, hh?.first, floatArrayOf(skyAmb[0] + sunCol[0] * 0.4f + lamp, skyAmb[1] + sunCol[1] * 0.4f + lamp, skyAmb[2] + sunCol[2] * 0.4f + lamp), camX, camY, camZ); gunfight.fx(vp, camX, camY, camZ, DayCycle.night); resetState()
             if (heli.on) { heli.rotors(vp, skyAmb, litSun(1f), DayCycle.night, fogCol, fogDens); resetState() }
             val sh = heli.shaft(shaftA, shaftB); if (sh) for (i in 0..2) { shaft[i] = shaftA[i]; shaft[i + 3] = shaftB[i] }
             police.beam(vp, camX, camY, camZ, DayCycle.night, (fogDens / 0.012f).coerceIn(0f, 1f), if (sh) shaft else null) }
@@ -4324,6 +4343,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (police.on) policeSafe("others") {
             police.others(generic, reflection, camX, camY, boat.time, boat.waveAmp, seenFn)
             heli.draw(generic, reflection, Settings.simple)
+            if (!reflection) gunfight.draw(generic, Controls.cameraMode == 2 && !cutShot)
             if (!reflection) police.kit(generic, if (exploded || driverBroken) null else driver, Controls.cameraMode == 2, seenFn)
             if (!reflection) moored?.playerModel?.let { pm -> police.rope { lx, sd, x, y, z, t -> drawLine(pm, lx, sd, x, y, z, t) } }
         }

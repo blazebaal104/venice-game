@@ -13,7 +13,7 @@ package com.blazebaal.venice.core
 
 import kotlin.math.*
 
-class Pursuit(private val world: WorldMap, val call: PoliceCall, private val points: List<CallPoint> = emptyList()) {
+class Pursuit(val world: WorldMap, val call: PoliceCall, private val points: List<CallPoint> = emptyList()) {
     enum class Phase { SPOT, ORDER, FLEE, YIELD, STOPPED, BOARD, CHECK, TOW, LEAVE, DONE, LOST }
     sealed class Ev {
         /** somebody speaks: the officer, the suspect, the radio */
@@ -243,6 +243,8 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         if (phaseT > 1.7f) if (call.flees) { ev.add(Ev.Say("Sospetto", listOf("Col cavolo!", "Non mi prendete!", "Tieniti forte!")[rnd.nextInt(3)])); run(ev) }
             else { ev.add(Ev.Say(call.papers.name, "Va bene, va bene, mi fermo.")); go(Phase.YIELD) }
     }
+    /** straight into the flight (a second try) */
+    fun start(ev: MutableList<Ev>) = run(ev)
     private fun run(ev: MutableList<Ev>) { go(Phase.FLEE); tryT = 3f; ev.add(Ev.Info("INSEGUIMENTO", "resta vicino, in vista, con sirena e faro")) }
 
     /** where the police are, seen from its helm: how far the head has to turn */

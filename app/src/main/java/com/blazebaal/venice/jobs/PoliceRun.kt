@@ -119,6 +119,7 @@ object PoliceRun {
         val r = run; ambience(dt, r)
         if (r != null) {
             r.gear = JobBook.lv(def, 1); r.levels = JobBook.total(def)
+            if (r.phase == Pursuit.Phase.FLEE && r.phaseT < 0.5f && asked !== r) { asked = r; ArmedRun.begins(r, count, boat.x, boat.y, boat.heading) }
             if (tapSiren) r.siren = !r.siren; if (tapLamp) r.lamp = !r.lamp
             if (tapOrder) r.order(ev)
             if (tapBoard) r.board(boat.x, boat.y, boat.heading, boat.surge, ev)
@@ -131,6 +132,8 @@ object PoliceRun {
         lateNews?.let { (c, t) -> if (run == null) { if (t < 0f) { lateNews = null; if (radioOn && c != null) speak(PatrolRadio.ROOM, "Centrale a pattuglia uno: ${c.fullName}, che avete lasciato andare, risulta ${if (c.wanted) "ricercato" else if (c.stolen) "su una barca rubata" else "segnalato"}.", null) } else lateNews = c to t - dt } }
         tapSiren = false; tapLamp = false; tapOrder = false; tapBoard = false; decided = null
         for (p in listOfNotNull(r, gone)) sail(p, dt, boat, steps, world)
+        ArmedRun.tick(dt, boat, world, { w, done -> matePlan(w, world, done) }, ctx); mateWay?.let { (f, done) -> if (f.isDone) { mateWay = null; done(try { f.get() } catch (e: Exception) { null }) } }
+        placed?.let { l -> val f = l.first(); if (f.first.isDone) { placed = l.drop(1).ifEmpty { null }; f.second(try { f.first.get() } catch (e: Exception) { null }) } }
         boat.others = r?.boxes() ?: emptyList()
         for (e in ev) tell(e, r, boat, ctx)
         if (r != null) {
@@ -369,6 +372,19 @@ object PoliceRun {
         taking = t.id; gone = null; result = null; mine = null; run = p; last = null; wpT = 0f; tile = Int.MIN_VALUE; lock = null; p.siren = true
         p.update(0.001f, boat.x, boat.y, boat.heading, boat.surge, ev)
     }
+    // ---- for jobs/ArmedRun
+    private var asked: Pursuit? = null; private var mateWay: Pair<Future<FloatArray?>, (FloatArray?) -> Unit>? = null; private var placed: List<Pair<Future<FloatArray?>, (FloatArray?) -> Unit>>? = null
+    private fun matePlan(w: FloatArray, world: WorldMap, done: (FloatArray?) -> Unit) { if (mateWay != null || way != null) return; mateWay = exec.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(w[0], w[1], w[2], w[3], 2.65f, 2.45f) } catch (t: Throwable) { null } } to done }
+    /** a spot for a patrol that comes to help: where the [i]th nearest one is, if that is far enough not to be seen appearing; else by water, out of sight */
+    fun placeNear(x: Float, y: Float, i: Int, done: (FloatArray?) -> Unit) {
+        val near = radio?.patrols?.sortedBy { hypot(it.x - x, it.y - y) }?.getOrNull(i)?.takeIf { hypot(it.x - x, it.y - y) in 260f..1100f }?.let { floatArrayOf(it.x, it.y, it.h) }; val w = run?.world ?: return done(null); val seed = shift + i * 7L
+        placed = (placed ?: emptyList()) + ((exec.submit<FloatArray?> { near ?: Pursuit.place(w, x, y, java.util.Random(seed)) { a, b, c, d -> fit(a, b, c, d, w) } }) to done)
+    }
+    fun onAir(who: String, t: String) { if (radioOn) { speak(who, t, null); line = null; Events.post(t, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) deskName else who, cooldownMs = 0, life = 2400L + t.length * 40L, speech = true) } }
+    /** the boat put somewhere else (x, y, heading, speed) under a black screen, taken by the renderer; a buzz of the phone (1 your shot, 2 a hit on you) */
+    @Volatile var moved: FloatArray? = null; @Volatile var buzz = 0
+    fun replace(p: Pursuit) { gone = null; result = null; run = p; asked = p; wpT = 0f; tile = Int.MIN_VALUE; way = null; wayFor = null }
+    fun after(e: List<Pursuit.Ev>, boat: Boat, ctx: Context) { for (x in e) tell(x, run, boat, ctx) }
     private val air = ArrayList<PatrolRadio.Ev>(); private var wageT = 0f
     // ---- the control room: who is on tonight, how many shifts you did together, how the last one went (kept with the save)
     private val shifts = IntArray(4); private val mood = IntArray(4); private var deskT = 0f; private var greeted = false; private var luck = 0; private var prefs: android.content.SharedPreferences? = null; private var quietT = 0f
@@ -495,7 +511,7 @@ object PoliceRun {
         radio = null; line = null; going = null; mine = null; radioWay = null; freeSiren = false; wageT = 0f; met.clear(); seenBefore.clear(); endings.clear(); barked.clear(); bark = null; lock = null; tracks = emptyList(); taking = -1; giving = null; fined = 0; lateNews = null; PoliceVoice.warm(); newDesk(); Events.post("IN SERVIZIO", Events.GOOD, "pattuglia dove vuoi: la radio parla, decidi tu", cooldownMs = 0)
     }
     fun stop() {
-        HeliOps.stop(); missionOffer = null; mission = null; marks = emptyList(); chaseOn = false; making?.cancel(true); making = null; bigWay = null; bigLen = null; bigChase = null
+        HeliOps.stop(); ArmedRun.stop(); mateWay = null; placed = null; missionOffer = null; mission = null; marks = emptyList(); chaseOn = false; making?.cancel(true); making = null; bigWay = null; bigLen = null; bigChase = null
         Telelaser.reset(); Scope.abort(); boxes = emptyList(); record = null; sailed()
         lock = null; tracks = emptyList(); lateNews = null; run?.let { r -> if (r.call.npc >= 0 && !r.taken) { val q = r.call.pose!!.copyOf(); q[0] = r.boat.x; q[1] = r.boat.y; q[2] = r.boat.heading; q[4] = 0f; giving = r.call.npc to q } }
         radio = null; line = null; going = null; mine = null; radioWay?.cancel(true); radioWay = null; freeSiren = false

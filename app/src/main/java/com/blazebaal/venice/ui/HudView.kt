@@ -350,8 +350,9 @@ class HudView(ctx: Context) : View(ctx) {
                     padId -> setPad(x)
                     wheelId -> turnWheel(x, y)
                     camId -> {
-                        Controls.camYawDelta += -(x - camLx) * 0.006f
-                        Controls.camPitchDelta += (y - camLy) * 0.004f
+                        val fine = if (com.blazebaal.venice.jobs.ArmedRun.gunOut) 0.45f else 1f          // a pistol wants a finer thumb
+                        Controls.camYawDelta += -(x - camLx) * 0.006f * fine
+                        Controls.camPitchDelta += (y - camLy) * 0.004f * fine
                         camLx = x; camLy = y
                     }
                     leftId -> if (!leftArrow().contains(x, y)) { leftId = -1; Controls.leftHeld = false }
@@ -490,6 +491,8 @@ class HudView(ctx: Context) : View(ctx) {
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint() && !GameState.wpJob) drawWaypointArrow()
         drawEvents()
+        com.blazebaal.venice.jobs.ArmedRun.black.let { k -> if (k > 0.003f) c.drawColor(Color.argb((255 * k).toInt().coerceIn(0, 255), 0, 0, 0)) }
+        com.blazebaal.venice.jobs.PoliceRun.let { p -> if (p.buzz != 0) { if (Settings.vibration) performHapticFeedback(if (p.buzz == 1) HapticFeedbackConstants.KEYBOARD_TAP else HapticFeedbackConstants.LONG_PRESS); p.buzz = 0 } }
         if (Settings.showFps) drawFps()
         if (GameState.loading) drawLoading()
         if (profile) com.blazebaal.venice.Bench.hud(System.nanoTime()-startUi,mapNs)

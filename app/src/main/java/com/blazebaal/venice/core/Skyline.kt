@@ -9,7 +9,7 @@ class Skyline(private val world: WorldMap) {
     private class Cells(val n: Int) { val top = FloatArray(n * n) }
     private val tiles = ConcurrentHashMap<Int, Cells>()
     /** towers that aren't buildings of the map: x, y, radius, height */
-    @Volatile var towers: List<FloatArray> = emptyList()
+    @Volatile var towers: List<FloatArray> = TOWERS.map { t -> val p = Places.project(t[0], t[1], world.map.lat0, world.map.lon0); floatArrayOf(p[0], p[1], t[2].toFloat(), t[3].toFloat()) }
     private fun cells(tx: Int, ty: Int): Cells? {
         val m = world.map; if (tx < 0 || ty < 0 || tx >= m.tilesX || ty >= m.tilesY) return null
         val k = ty * m.tilesX + tx; tiles[k]?.let { return it }
@@ -28,9 +28,9 @@ class Skyline(private val world: WorldMap) {
         }
         tiles[k] = c; return c
     }
-    /** the highest thing at (x, y), over the water; 0: nothing stands there */
-    fun top(x: Float, y: Float): Float {
-        var h = 0f; for (t in towers) if ((x - t[0]) * (x - t[0]) + (y - t[1]) * (y - t[1]) < t[2] * t[2]) h = max(h, t[3])
+    /** the highest thing at (x, y), over the water; 0: nothing stands there. [bell]: with the towers, which are flown round, not over */
+    fun top(x: Float, y: Float, bell: Boolean = false): Float {
+        var h = 0f; if (bell) for (t in towers) if ((x - t[0]) * (x - t[0]) + (y - t[1]) * (y - t[1]) < t[2] * t[2]) h = max(h, t[3])
         val m = world.map; val tx = floor((x - m.minX) / TILE_SIZE).toInt(); val ty = floor((y - m.minY) / TILE_SIZE).toInt(); val c = cells(tx, ty) ?: return h
         val i = ((x - m.minX - tx * TILE_SIZE) / CELL).toInt().coerceIn(0, c.n - 1); val j = ((y - m.minY - ty * TILE_SIZE) / CELL).toInt().coerceIn(0, c.n - 1); return max(h, c.top[j * c.n + i])
     }
@@ -43,5 +43,7 @@ class Skyline(private val world: WorldMap) {
             for (b in t.bridges) { val w = b.width / 2f + 0.8f; for (i in 0 until b.xy.size / 2 - 1) { val ax = b.xy[i * 2]; val ay = b.xy[i * 2 + 1]; val dx = b.xy[i * 2 + 2] - ax; val dy = b.xy[i * 2 + 3] - ay; val l = dx * dx + dy * dy; if (l < 0.01f) continue; val s = (((px - ax) * dx + (py - ay) * dy) / l).coerceIn(0f, 1f); val ex = ax + dx * s - px; val ey = ay + dy * s - py; if (ex * ex + ey * ey < w * w) return true } } }
         return false
     }
-    companion object { const val CELL = 8f }
+    companion object { const val CELL = 8f
+        /** bell towers and domes higher than it flies: latitude, longitude, radius, height */
+        private val TOWERS = listOf(doubleArrayOf(45.43402, 12.33897, 8.0, 99.0), doubleArrayOf(45.42930, 12.34355, 7.0, 75.0), doubleArrayOf(45.43072, 12.33476, 16.0, 64.0), doubleArrayOf(45.43700, 12.32660, 7.0, 70.0), doubleArrayOf(45.43867, 12.35230, 7.0, 69.0), doubleArrayOf(45.43925, 12.34205, 14.0, 56.0), doubleArrayOf(45.42476, 12.33253, 14.0, 60.0), doubleArrayOf(45.43440, 12.33960, 18.0, 45.0), doubleArrayOf(45.43360, 12.33170, 6.0, 60.0), doubleArrayOf(45.43460, 12.35985, 7.0, 54.0)) }
 }

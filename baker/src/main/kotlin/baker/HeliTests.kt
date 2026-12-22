@@ -35,7 +35,7 @@ fun heliTests(world: WorldMap, test: (String, () -> String) -> Unit) {
                 if (stop > 45f) h.leave()
                 val ox = h.vx; val oy = h.vy; h.update(dt, bx, by, vx, vy, stop > 1f, true, say)
                 maxA = max(maxA, hypot(h.vx - ox, h.vy - oy) / dt); maxP = max(maxP, abs(h.pitch)); maxR = max(maxR, abs(h.roll)); val rp = (h.pitch - lp) / dt; jerk = max(jerk, abs(rp - lq)); lq = rp; lp = h.pitch; top = max(top, h.speed); heights.add(h.z)
-                low = min(low, h.z - sky.top(h.x, h.y))
+                low = min(low, h.z - sky.top(h.x, h.y, true))
                 if (h.phase == Heli.Phase.ON) { if (arrive == 0f) arrive = t; fr++; if (h.locked) on++; if (sky.covered(bx, by)) hidden++; val g = -h.lampAt[2] / min(-0.05f, h.lampDir[2]); val e = hypot(h.lampAt[0] + h.lampDir[0] * g - bx, h.lampAt[1] + h.lampDir[1] * g - by); off += e; close = min(close, hypot(h.x - bx, h.y - by)) }
             }
             out.append("\n   $n: way ${r.size / 2} pts, there after %.0f s, lit %.0f%% (bridges %.0f%%), beam off %.1f m, clear of roofs %.0f m, height %.0f-%.0f, pitch %.0f roll %.0f deg, accel %.1f, tilt jerk %.2f, top %.0f m/s, nearest %.0f m, gone %s, says %s".format(arrive, 100f * on / max(1, fr), 100f * hidden / max(1, fr), off / max(1, fr), low, heights.min(), heights.max(), maxP * 57.3f, maxR * 57.3f, maxA, jerk, top, close, h.phase, say))

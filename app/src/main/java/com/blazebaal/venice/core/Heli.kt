@@ -64,6 +64,8 @@ class Heli(private val sky: Skyline, seed: Long, fromX: Float, fromY: Float, toX
             val s = hypot(wantVx, wantVy); if (s > 58f) { wantVx *= 58f / s; wantVy *= 58f / s }
             face = atan2(by - y, bx - x)
         }
+        // the bell towers: round them, never over
+        for (t in sky.towers) if (t[3] > z - 14f) { val ex = x + vx * 2.2f - t[0]; val ey = y + vy * 2.2f - t[1]; val e = max(1f, min(hypot(ex, ey), hypot(x - t[0], y - t[1]))); val room = t[2] + 42f; if (e < room) { val q = (1f - e / room) * 34f; val n = max(1f, hypot(ex, ey)); var nx = ex / n; var ny = ey / n; if (n < 4f) { nx = -vy / max(1f, speed); ny = vx / max(1f, speed) }; wantVx += nx * q; wantVy += ny * q } }
         // the tilt that gives that change of speed, never more than a passenger would forgive
         var ax = (wantVx - vx) * 0.62f; var ay = (wantVy - vy) * 0.62f; val a = hypot(ax, ay); val most = 4.6f; if (a > most) { ax *= most / a; ay *= most / a }
         val air = hypot(vx - windX, vy - windY); ax += DRAG * air * (vx - windX); ay += DRAG * air * (vy - windY)

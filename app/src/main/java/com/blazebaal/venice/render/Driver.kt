@@ -487,6 +487,9 @@ class Driver(private val ctx: Context) {
         return true
     }
     private fun flickFail() { flickT = -1f; flickHit?.let { flickHit = null; it() } }
+    /** the right hand put somewhere (a pistol held up), and the left brought to it (a magazine): boat frame; [w], [left]: how much, 0..1 */
+    class Reach { val wrist = FloatArray(3); val knuckles = FloatArray(3); val palm = FloatArray(3); var w = 0f; val wrist2 = FloatArray(3); val knuckles2 = FloatArray(3); val palm2 = FloatArray(3); var left = 0f }
+    var reach: Reach? = null
     private val goal = com.blazebaal.venice.core.Helms.Goal()
     private val metric get() = taxi || helm != null
     private fun bx(x: Float) = if (metric) x else (x * Boat.KX - Boat.MESH_CX) * Boat.SCALE
@@ -620,6 +623,8 @@ class Driver(private val ctx: Context) {
             val l = sqrt(palms[hi][0] * palms[hi][0] + palms[hi][1] * palms[hi][1] + palms[hi][2] * palms[hi][2]).coerceAtLeast(1e-4f); for (q in 0..2) palms[hi][q] /= l
             if (flickT > b + 0.26f) flickT = -1f
         }
+        reach?.let { q -> for (hi in 0..1) { val w = if (hi == 1) q.w else q.left; if (w <= 0f) continue; val a = toModel(if (hi == 1) q.wrist else q.wrist2, h); val b = toModel(if (hi == 1) q.knuckles else q.knuckles2, h); val n = if (hi == 1) q.palm else q.palm2; val pl = toModel(FloatArray(3) { seatB[it] + n[it] * h }, h)
+            for (k in 0..2) { grips[hi][k] += (a[k] - grips[hi][k]) * w; knuck[hi][k] += (b[k] - knuck[hi][k]) * w; palms[hi][k] += (pl[k] - palms[hi][k]) * w }; val l = sqrt(palms[hi][0] * palms[hi][0] + palms[hi][1] * palms[hi][1] + palms[hi][2] * palms[hi][2]).coerceAtLeast(1e-4f); for (k in 0..2) palms[hi][k] /= l } }
         val fX = helm?.feet?.get(0) ?: if (taxi) 0.66f else 1.62f; val fZ = helm?.feet?.get(1) ?: if (taxi) 0.32f else 0.17f
         val feet = arrayOf(toModel(floatArrayOf(bx(fX), by(wY + 0.12f), bz(fZ)), h), toModel(floatArrayOf(bx(fX), by(wY - 0.12f), bz(fZ)), h))
         val seat = floatArrayOf(0f, 0f, 0.095f / h)
