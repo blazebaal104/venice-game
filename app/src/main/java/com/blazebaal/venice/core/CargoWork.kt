@@ -329,6 +329,9 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
         when {
             j != null -> {
                 carried(p, j, c4); val hz = c4[2] + min(0.07f, j.kind.h * 0.3f); val half = j.hl - 0.01f; val lean = if (p.grab > 0.9f) -0.05f else 0f; a.lean = lean; a.lookPitch = 0.35f * (1f - p.grab)
+                // never further than the arms go: a little deeper at the knees while it is still down there
+                fun far(b: Float): Float { val e = hypot(hypot(c4[0] - p.x, c4[1] - p.q) - 0.42f * b, half); return hypot(e, hz - z - 1.42f + 0.75f * b) }
+                while (far(a.bend) > 0.93f && a.bend < 0.95f) a.bend += 0.01f
                 // fingers under its two ends
                 val cc = cos(c4[3]); val ss = sin(c4[3]); val s = if (cc * lx + ss * lq >= 0f) 1f else -1f
                 if (p.t > TAKE_S * 0.30f || p.t == 0f || p.grab > 0f) {

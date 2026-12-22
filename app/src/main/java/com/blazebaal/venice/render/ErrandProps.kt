@@ -2,7 +2,6 @@
 // and a medical cabin are gone: those boats have their own hulls.)
 package com.blazebaal.venice.render
 
-import com.blazebaal.venice.core.Errand
 import kotlin.math.*
 
 class ErrandProps {
