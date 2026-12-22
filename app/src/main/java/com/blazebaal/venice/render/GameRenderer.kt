@@ -3604,6 +3604,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 else if (inScope) { inScope = false; camFov = wantFov } }
             if (!police.on) inScope = false
             moored?.zoom = if (Scope.outside) (0.53f / tan(Math.toRadians(camFov / 2.0).toFloat())).coerceIn(1f, 9f) else 1f
+            com.blazebaal.venice.jobs.HeliOps.camera()?.let { v -> camX = v[0]; camY = v[1]; camZ = v[2]; val ax = v[3] - camX; val ay = v[4] - camY; val az = v[5] - camZ; val n = max(0.1f, sqrt(ax * ax + ay * ay + az * az)); lx = ax / n; ly = ay / n; lz = az / n }
             view = Mat4.lookAt(camX, camY, camZ, camX + lx * 10f, camY + ly * 10f, camZ + lz * 10f, 0f, 0f, 1f,sceneView)
         } else {
             val pitch = (camPitch + (if (mode == 1) 0.25f else 0f) - spS * 0.11f).coerceIn(0.03f, 1.0f)

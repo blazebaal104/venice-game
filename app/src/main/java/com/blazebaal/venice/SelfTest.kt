@@ -286,6 +286,12 @@ object SelfTest {
                 // the searchlight by the lights' switch: off and on, from outside and from the helm, on a clear night and in the fog, in a canal
                 for ((name, cam, on, wx, place) in listOf(Lamp("spento", 0, false, 0, 0), Lamp("notte", 0, true, 0, 0), Lamp("notte-timone", 2, true, 0, 0), Lamp("nebbia", 0, true, 1, 0), Lamp("nebbia-timone", 2, true, 1, 0), Lamp("canale", 0, true, 0, 1), Lamp("canale-timone", 2, true, 0, 1)))
                     l += Step("faro-$name", 90f, { n = 0; GameState.hourOverride = 23.2f; com.blazebaal.venice.live.Weather.override = if (wx == 1) 5 else 1; Controls.cameraMode = cam; Controls.lightsOn = on; val w = if (place == 1) water(-250f, 455f) else water(-180f, -60f); go(w[0], w[1], if (place == 1) 0.9f else 1.35f) }) { if (t > 7f && frames > 14 && n == 0) { n = 1; at0 = t; shot("faro-$name") }; n == 1 && t - at0 > 1.2f }
+                // the helicopter: near it by day and by night, from the water, from away, and as you see it from the helm and from behind your boat
+                val HO = com.blazebaal.venice.jobs.HeliOps
+                for ((name, v, hour, wx) in listOf(Fly("giorno-davanti", 1, 11f, 1), Fly("giorno-dietro", 2, 11f, 1), Fly("giorno-sotto", 3, 11f, 1), Fly("notte-davanti", 1, 23.2f, 1), Fly("notte-acqua", 4, 23.2f, 1), Fly("notte-lontano", 5, 23.2f, 1), Fly("nebbia-lontano", 5, 23.2f, 5), Fly("notte-timone", 0, 23.2f, 1), Fly("notte-barca", -1, 23.2f, 1)))
+                    l += Step("elicottero-$name", 120f, { n = 0; at0 = 0f; GameState.hourOverride = hour; com.blazebaal.venice.live.Weather.override = wx; Controls.lightsOn = v <= 0 && hour > 20f; Controls.cameraMode = if (v < 0) 0 else 2; val w = water(-180f, -60f); go(w[0], w[1], 1.35f); HO.view = max(0, v); if (HO.bait == null || v <= 0) HO.bait = floatArrayOf(w[0] + cos(1.35f) * 38f, w[1] + sin(1.35f) * 38f, 1.35f, if (v <= 0) 0.4f else 5f) }) {
+                        if (t > 6f && frames > 12 && n < 3 && t - at0 > 1.2f) { at0 = t; n++; shot("elicottero-$name-$n") }; n == 3 && t - at0 > 1.2f }
+                l += Step("elicottero-fine", 10f, { HO.stop() }) { frames > 3 }
                 l += Step("faro-fine", 10f, { GameState.hourOverride = 15f; com.blazebaal.venice.live.Weather.override = 0; Controls.lightsOn = false; Controls.cameraMode = 0 }) { frames > 4 }
             }
             l += Step("fermo-$id", 40f, { JB.testLevels = -1; helm(0f, 0f) }) { t > 3f }
@@ -304,6 +310,7 @@ object SelfTest {
         return l
     }
     @Volatile var jobsAsk: String? = null
+    private data class Fly(val name: String, val view: Int, val hour: Float, val weather: Int)
     private data class Lamp(val name: String, val cam: Int, val on: Boolean, val wx: Int, val place: Int)
 
     /** every boat's dash from the driver's eyes: engine off, the key on (the gauge check), running, at dusk and at night */

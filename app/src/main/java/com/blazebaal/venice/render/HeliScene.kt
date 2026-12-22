@@ -20,7 +20,7 @@ class HeliScene(private val ctx: Context) {
 
     private fun load() { if (asked) return; asked = true; val g = gen; worker.execute { for (n in names) { if (g != gen) return@execute; val d = readMeshFloats(ctx, "boats/heli/$n.mesh") ?: continue; MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } } } }
     /** (GL thread) all of it given back once the shift ends */
-    fun release() { if (!asked) return; gen++; made.clear(); parts.values.forEach { it.delete() }; parts.clear(); rotor = null; rotorM?.delete(); rotorM = null; asked = false; h = null }
+    fun release() { if (!asked) return; gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); rotor = null; rotorM?.release(); rotorM = null; asked = false; h = null }
     fun lost() { gen++; made.clear(); parts.clear(); rotor = null; rotorM = null; asked = false }
     /** [soon]: a chase is on, it may be wanted: read before it is */
     fun update(dt: Float, soon: Boolean, camX: Float, camY: Float, camZ: Float) {

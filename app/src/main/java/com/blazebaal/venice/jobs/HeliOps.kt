@@ -5,6 +5,7 @@ package com.blazebaal.venice.jobs
 import com.blazebaal.venice.core.*
 import com.blazebaal.venice.render.DayCycle
 import kotlin.math.*
+import com.blazebaal.venice.core.hypot
 
 object HeliOps {
     @Volatile var heli: Heli? = null; private set
@@ -27,12 +28,24 @@ object HeliOps {
     /** the same ones the other way round: what it says by day, without the lamp */
     private val day = mapOf(Heli.Say.SEEN to listOf("Ce l'ho in vista. Lo seguo.", "Visto. Resto sopra di lui."), Heli.Say.AGAIN to listOf("Eccolo, l'ho ripreso.", "Lo vedo di nuovo."), Heli.Say.STOPPED to listOf("Si è fermato. Resto finché salite.", "È fermo. Tutto vostro."))
     private var lastSaid = ""
+    /** the self-test's: a boat that isn't there (x, y, heading, speed) for it to follow, and a camera of its own (eye, look at) */
+    @Volatile var bait: FloatArray? = null; @Volatile var view = 0; private val eye = FloatArray(6)
+    fun camera(): FloatArray? {
+        val h = heli ?: return null; if (view == 0) return null; val c = cos(h.yaw); val s = sin(h.yaw)
+        fun at(f: Float, l: Float, u: Float, tf: Float = 0f, tu: Float = 1f) { eye[0] = h.x + c * f - s * l; eye[1] = h.y + s * f + c * l; eye[2] = h.z + u; eye[3] = h.x + c * tf; eye[4] = h.y + s * tf; eye[5] = h.z + tu }
+        when (view) { 1 -> at(17f, 11f, 2.5f); 2 -> at(-15f, -9f, 4f); 3 -> at(9f, 6f, -5f, 1f, 0f); 4 -> { val b = bait; eye[0] = (b?.get(0) ?: tx) + c * 14f - s * 10f; eye[1] = (b?.get(1) ?: ty) + s * 14f + c * 10f; eye[2] = 2.4f; eye[3] = h.x; eye[4] = h.y; eye[5] = h.z * 0.62f }
+            else -> { eye[0] = h.x - c * 75f - s * 45f; eye[1] = h.y - s * 75f + c * 45f; eye[2] = h.z + 6f; eye[3] = h.x + c * 10f; eye[4] = h.y + s * 10f; eye[5] = h.z * 0.5f } }
+        return eye
+    }
 
     /** [p]: the boat it would be after; [x], [y]: the player's */
     fun update(dt: Float, p: Pursuit?, x: Float, y: Float, world: WorldMap, radio: (String, String) -> Unit) {
         if (skyOf !== world) { skyOf = world; sky = Skyline(world) }
         val dark = DayCycle.night > 0.35f; val live = p != null && !p.over; rest -= dt
         val h = heli
+        bait?.let { b -> b[0] += cos(b[2]) * b[3] * dt; b[1] += sin(b[2]) * b[3] * dt
+            val q = h ?: Heli(sky!!, 4L, b[0] - 90f, b[1] - 60f, b[0], b[1]).also { it.z = 55f; it.vx = 12f; it.vy = 8f; heli = it }
+            tx = b[0]; ty = b[1]; says.clear(); q.update(dt, tx, ty, cos(b[2]) * b[3], sin(b[2]) * b[3], false, dark, says); return }
         if (h == null) {
             if (p !== asked) { asked = p; due = -1f; fleeT = 0f }
             if (!live) { force = false; return }
@@ -59,7 +72,7 @@ object HeliOps {
         if (h.phase == Heli.Phase.GONE) { heli = null; rest = 240f; p?.skyLit = false }
     }
     private var tx = 0f; private var ty = 0f; private var tvx = 0f; private var tvy = 0f
-    fun stop() { heli = null; asked = null; due = -1f; force = false }
+    fun stop() { heli = null; bait = null; view = 0; asked = null; due = -1f; force = false }
 }
 
 /** the fog as the renderer has it, 0..1 */
