@@ -25,20 +25,28 @@ class CargoHold {
             val cols = ArrayList<Col>()
             for ((k, l) in items.withIndex().groupBy { it.value }) for (c in l.chunked(k.stack)) cols.add(Col(k, c.map { it.index }))
             cols.sortWith(compareByDescending<Col> { it.k.crane }.thenByDescending { it.k.kg * it.ids.size })
-            // two files, port and starboard, a lane between: each column goes where the boat stays level
-            val used = floatArrayOf(0f, 0f); val moment = floatArrayOf(0f, 0f); val put = ArrayList<Triple<Col, Int, Float>>()
-            for (c in cols) {
-                val room = FORE - 0.10f - STOW_AFT
-                val s = if (used[0] + c.k.l > room) 1 else if (used[1] + c.k.l > room) 0 else if (moment[0] <= moment[1]) 0 else 1
-                if (used[s] + c.k.l > room) return null
-                put.add(Triple(c, s, used[s])); used[s] += c.k.l + 0.06f; moment[s] += c.k.kg * c.ids.size
+            // two files, port and starboard, a lane between. What the crane brings goes in pairs, one each side; a heavy odd
+            // one in the middle, or the boat would list. What people carry goes aft of it, where the boat stays level
+            val used = floatArrayOf(0f, 0f); val moment = floatArrayOf(0f, 0f); val put = ArrayList<Triple<Col, Int, Float>>(); val room = FORE - 0.10f - STOW_AFT
+            fun kg(c: Col) = c.k.kg * c.ids.size
+            var n = 0
+            while (n < cols.size && cols[n].k.crane) {
+                val c = cols[n]; val d = cols.getOrNull(n + 1)?.takeIf { it.k.crane && kg(it) > 0.6f * kg(c) }; val u = max(used[0], used[1])
+                if (d == null && c.k.kg < 200f) break
+                if (d != null) { put.add(Triple(c, 0, u)); put.add(Triple(d, 1, u)); used[0] = u + c.k.l + 0.06f; used[1] = u + d.k.l + 0.06f; moment[0] += kg(c); moment[1] += kg(d); n += 2 }
+                else { put.add(Triple(c, 2, u)); used[0] = u + c.k.l + 0.06f; used[1] = used[0]; n++ }
             }
+            for (c in cols.drop(n)) {
+                val s = if (used[0] + c.k.l > room) 1 else if (used[1] + c.k.l > room) 0 else if (moment[0] <= moment[1]) 0 else 1
+                put.add(Triple(c, s, used[s])); used[s] += c.k.l + 0.06f; moment[s] += kg(c)
+            }
+            if (max(used[0], used[1]) - 0.06f > room) return null
             val out = arrayOfNulls<FloatArray>(items.size)
             // the whole of it as near the middle as it goes
-            val shift = FloatArray(2) { min(FORE - 0.10f, 0.45f + used[it] / 2f).coerceAtLeast(STOW_AFT + used[it]) }
+            val fore = min(FORE - 0.10f, 0.45f + max(used[0], used[1]) / 2f).coerceAtLeast(STOW_AFT + max(used[0], used[1]) - 0.06f)
             for ((c, s, u) in put) {
-                val x = shift[s] - u - c.k.l / 2f; val y = (half(x + c.k.l / 2f) - c.k.w / 2f - 0.02f) * (if (s == 0) 1f else -1f)
-                for ((n, i) in c.ids.withIndex()) out[i] = floatArrayOf(x, y, FLOOR + n * c.k.h, if (s == 0) 0f else PI.toFloat())
+                val x = fore - u - c.k.l / 2f; val y = if (s == 2) 0f else (half(x + c.k.l / 2f) - c.k.w / 2f - 0.02f) * (if (s == 0) 1f else -1f)
+                for ((q, i) in c.ids.withIndex()) out[i] = floatArrayOf(x, y, FLOOR + q * c.k.h, if (s == 1) PI.toFloat() else 0f)
             }
             return out.map { it!! }
         }
@@ -125,7 +133,7 @@ class CargoHold {
             if (p.toppled == 0) {
                 val slim = p.kind.h / (2f * sy)
                 p.tiltX += ((-fy / G * 0.035f * slim).coerceIn(-0.09f, 0.09f) - p.tiltX) * min(1f, dt * 5f); p.tiltY += ((-fx / G * 0.02f * slim).coerceIn(-0.06f, 0.06f) - p.tiltY) * min(1f, dt * 5f)
-                if (p.kind.h > 1.6f && abs(fy) > G * sy / hh * (1.05f + 2.2f * grip)) { p.toppled = if (fy > 0f) -1 else 1; hurt(p, 2.2f, care) }
+                if (p.kind.h > 1.6f && abs(fy) > G * sy / hh * (1.7f + 2.8f * grip)) { p.toppled = if (fy > 0f) -1 else 1; hurt(p, 2.2f, care) }
             } else p.tiltX += (p.toppled * lean(p) - p.tiltX) * min(1f, dt * 3f)
             // falling
             if (p.fell) {

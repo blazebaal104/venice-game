@@ -88,9 +88,11 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     fun ground(x: Float, q: Float): Float {
         if (x > CargoHold.FORE + 0.1f) return if (q > EDGE) quayZ else if (q > 1.2f) DECK + (quayZ - DECK) * ((q - 1.2f) / (EDGE - 1.2f)) else DECK
         if (q >= PLANK_OUT || q > EDGE && abs(x - CargoHold.GATE) > 0.45f) return quayZ
-        if (q >= PLANK_IN) return BOX + 0.04f + (quayZ + 0.05f - BOX - 0.04f) * ((q - PLANK_IN) / (PLANK_OUT - PLANK_IN))
-        if (q >= 0.20f && abs(x - CargoHold.GATE) < 0.5f) return BOX
-        if (q >= 0.05f && abs(x - CargoHold.GATE) < 0.5f) return CargoHold.FLOOR + (BOX - CargoHold.FLOOR) * ((q - 0.05f) / 0.15f)
+        val gx = abs(x - CargoHold.GATE)
+        if (q >= PLANK_IN && gx < 0.45f) return BOX + 0.04f + (quayZ + 0.05f - BOX - 0.04f) * ((q - PLANK_IN) / (PLANK_OUT - PLANK_IN))
+        // the box step: up on it from the lane, and down again a pace either side of it
+        val up = min((q - 0.02f) / 0.2f, (0.62f - gx) / 0.25f).coerceIn(0f, 1f)
+        if (q < 0.72f && up > 0f) return CargoHold.FLOOR + (BOX - CargoHold.FLOOR) * up
         return CargoHold.FLOOR
     }
     /** the gangplank's ends, world: the quay's, the boat's */
@@ -187,7 +189,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
             K.GO -> {
                 val dx = s.x - p.x; val dq = s.q - p.q; val d = hypot(dx, dq)
                 if (d < 0.03f) { p.plan.removeFirst(); p.t = 0f } else {
-                    val yaw = atan2(dq, dx); val off = abs(wrap(yaw - p.yaw)); p.yaw = wrap(p.yaw + wrap(yaw - p.yaw).coerceIn(-5.5f * dt, 5.5f * dt))
+                    val yaw = atan2(dq, dx); val off = abs(wrap(yaw - p.yaw)); p.yaw = wrap(p.yaw + wrap(yaw - p.yaw).coerceIn(-3.4f * dt, 3.4f * dt))
                     val next = p.plan.getOrNull(1); val on = next?.kind == K.GO
                     val top = if (p.carry != null) 1.15f else 1.45f; v = top * (if (off > 1.2f) 0.15f else if (off > 0.5f) 0.5f else 1f) * (if (on) 1f else (0.25f + d / 0.5f).coerceAtMost(1f))
                     p.speed += (v - p.speed) * min(1f, dt * 6f); val m = min(d, p.speed * dt); p.x += dx / d * m; p.q += dq / d * m
@@ -204,7 +206,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
         if (s == null) { val face = when { p.levers -> if (side > 0f) PI_ / 2 else -PI_ / 2; p.steady != null -> 0f; else -> -PI_ / 2 + 0.25f * (p.role - 1) }; turn(p, face, dt) }
         val on = if (p.q < PLANK_OUT - 0.2f && (p.x < CargoHold.FORE + 0.1f || p.q < EDGE)) 1f else 0f; p.aboard += (on - p.aboard).coerceIn(-3f * dt, 3f * dt)
     }
-    private fun turn(p: Person, yaw: Float, dt: Float): Boolean { val d = wrap(yaw - p.yaw); p.yaw = wrap(p.yaw + d.coerceIn(-4.5f * dt, 4.5f * dt)); return abs(d) < 0.08f }
+    private fun turn(p: Person, yaw: Float, dt: Float): Boolean { val d = wrap(yaw - p.yaw); p.yaw = wrap(p.yaw + d.coerceIn(-3f * dt, 3f * dt)); return abs(d) < 0.08f }
     private val TAKE_S = 1.05f; private val PUT_S = 0.95f
     private fun take(p: Person, j: CargoHold.Piece, dt: Float) {
         if (p.t == 0f) { spot(j, p.from); if (!turn(p, atan2(p.from[1] - p.q, p.from[0] - p.x), dt)) return }
@@ -287,7 +289,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
                 carried(p, j, c4); val hz = c4[2] + min(0.07f, j.kind.h * 0.3f); val half = j.hl - 0.01f; val lean = if (p.grab > 0.9f) -0.05f else 0f; a.lean = lean; a.lookPitch = 0.35f * (1f - p.grab)
                 // fingers under its two ends
                 val cc = cos(c4[3]); val ss = sin(c4[3]); val s = if (cc * lx + ss * lq >= 0f) 1f else -1f
-                if (p.t > TAKE_S * 0.12f || p.grab > 0f) {
+                if (p.t > TAKE_S * 0.30f || p.t == 0f || p.grab > 0f) {
                     a.left = grip(a.left, c4[0] + cc * half * s, c4[1] + ss * half * s, hz, p.aboard, fx, fq, 0f, cc * s, ss * s, -0.3f, 0.02f, Grip.Kind.HOOK)
                     a.right = grip(a.right, c4[0] - cc * half * s, c4[1] - ss * half * s, hz, p.aboard, fx, fq, 0f, -cc * s, -ss * s, -0.3f, 0.02f, Grip.Kind.HOOK)
                 }

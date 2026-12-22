@@ -57,7 +57,7 @@ object Cargo {
         val r = JobRules.boats.getValue("merci")
         for (d in depots.sortedBy { hypot(it.x - x, it.y - y) }) {
             val p = berth(d, points, room) ?: continue
-            if (p === not) continue
+            if (not != null && p === not) continue
             if (hypot(p.cx - x, p.cy - y) < 25f) return Stop(d.name, p, 0f)
             val way = planner.routeFit(x, y, p.cx, p.cy, r.beam, r.air)?.let { RoutePlanner.length(it) } ?: continue
             return Stop(d.name, p, way)
@@ -116,9 +116,9 @@ class CargoRoom(private val world: WorldMap, private val built: (Float, Float) -
     /** metres of clear quay inland of the edge along the whole hold, up to 5 */
     fun depth(p: CallPoint): Float = known.getOrPut(p) {
         if (hypot(p.nx, p.ny) < 0.5f) return@getOrPut 0f
-        var d = 0.5f
+        var d = 1f
         while (d <= 5f) {
-            for (k in -5..5) if (!clear(p.x - p.ny * k * 0.8f - p.nx * d, p.y + p.nx * k * 0.8f - p.ny * d)) return@getOrPut d - 0.5f
+            for (k in -5..5) if (!clear(p.x - p.ny * k * 0.8f - p.nx * d, p.y + p.nx * k * 0.8f - p.ny * d)) return@getOrPut if (d < 1.1f) 0f else d - 0.5f
             d += 0.5f
         }
         5f

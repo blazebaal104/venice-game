@@ -48,6 +48,7 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    tests.addAll(cargoTests(assets, world))
     test("visibility: houses and docks outside owner square stay visible during fast turns and at borders") {
         val fr=CityFrustum()
         val b=CityBounds(0f,0f,-2f,256f,256f,2f)
@@ -952,7 +953,7 @@ private fun Suite.define() {
         check(pts.any { it.name == "Ospedale" }) { "no hospital berth" }
         val out = ArrayList<String>()
         JobRules.parse(File(assets, "jobs/jobs.txt").readText()); val pl = RoutePlanner(world)
-        for (id in listOf("merci", "ambulanza")) {
+        for (id in listOf("ambulanza")) {
             val e = com.blazebaal.venice.core.Errand(world, ED.def(id), 11L)
             val st = JobRules.start(id, pts, 0f, 0f) ?: throw Failed("$id has no base")
             val trip = JobTrips.pick(id, pts, ED.def(id).pickups, ED.def(id).drops, st.x, st.y, pl, java.util.Random(11L)) ?: throw Failed("$id: no trip from its base")
@@ -1042,14 +1043,14 @@ private fun Suite.define() {
         for (job in listOf("taxi", "polizia", "ambulanza", "merci", "traghetto", "pesca")) {
             val b = JobRules.boats.getValue(job)
             for (bs in JobRules.bases.filter { it.job == job }) {
-                val st = JobRules.start(job, pts.filter { it.name == bs.point }, 0f, 0f) ?: throw Failed("$job: no base at ${bs.point}")
+                val st = JobRules.start(job, pts.filter { JobRules.at(bs, it) }, 0f, 0f) ?: throw Failed("$job: no base at ${bs.point}")
                 check(world.solid(st.x, st.y) < 0.5f) { "$job starts on land at ${bs.point}" }
                 check(pl.routeTaxi(st.x, st.y, -330f, 380f) != null) { "$job is shut in at ${bs.point}" }
             }
             check(b.max >= b.stock && b.topK(5) >= b.topK(0)) { "$job speeds" }
         }
         val ED = com.blazebaal.venice.core.ErrandData; ED.parse(File(assets, "jobs/errands.txt").readText())
-        for (job in listOf("merci", "ambulanza")) {
+        for (job in listOf("ambulanza")) {
             val st = JobRules.start(job, pts, 0f, 0f)!!; var x = st.x; var y = st.y; val rnd = java.util.Random(5); val b = JobRules.boats.getValue(job); var n = 0; var far = 0f
             for (k in 0 until 6) {
                 val t = JobTrips.pick(job, pts, ED.def(job).pickups, ED.def(job).drops, x, y, pl, rnd) ?: throw Failed("$job: nowhere to go from $x, $y")
