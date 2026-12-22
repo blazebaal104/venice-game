@@ -1,0 +1,41 @@
+// The police helicopter flown over the real city after a boat that takes real canals (core/Heli, core/Skyline).
+package baker
+
+import com.blazebaal.venice.core.*
+import kotlin.math.*
+import kotlin.math.hypot
+
+private fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
+
+fun heliTests(world: WorldMap, test: (String, () -> String) -> Unit) {
+    val sky = Skyline(world); val plan = RoutePlanner(world)
+    fun at(lat: Double, lon: Double) = Places.project(lat, lon, world.map.lat0, world.map.lon0).let { Pair(it[0], it[1]) }
+    fun water(x: Float, y: Float): FloatArray { for (r in 0..400 step 2) for (k in 0 until 24) { val a = k * PI.toFloat() / 12; val px = x + cos(a) * r; val py = y + sin(a) * r; if ((0 until 8).all { val b = it * PI.toFloat() / 4; world.solid(px + cos(b) * 5f, py + sin(b) * 5f) < 0.05f } && world.solid(px, py) < 0.05f) return floatArrayOf(px, py) }; throw Exception("no water") }
+    test("helicopter body frame") {
+        val h = Heli(sky, 1L, 0f, 0f, 100f, 0f); h.yaw = 0f; h.pitch = 0f; h.roll = 0.3f; val o = FloatArray(3); h.body(0f, 1f, 0f, o); need(o[2] > 0.2f) { "rolled right, the left side must come up: ${o.toList()}" }
+        h.roll = 0f; h.pitch = 0.3f; h.body(1f, 0f, 0f, o); need(o[2] > 0.2f) { "nose up: ${o.toList()}" }; "ok"
+    }
+    test("helicopter chase over the city") {
+        val runs = listOf(listOf(45.4310, 12.3420, 45.4405, 12.3230), listOf(45.4400, 12.3330, 45.4335, 12.3500), listOf(45.4300, 12.3300, 45.4440, 12.3600)); val out = StringBuilder()
+        for ((n, q) in runs.withIndex()) {
+            val a = at(q[0], q[1]); val b = at(q[2], q[3]); val w0 = water(a.first, a.second); val w1 = water(b.first, b.second)
+            val r = plan.routeFit(w0[0], w0[1], w1[0], w1[1], 2.3f, 1.9f) ?: throw Exception("no way $n: ${w0.toList()} ${w1.toList()}")
+            val h = Heli(sky, 5L + n, w0[0] - 700f, w0[1] + 500f, w0[0], w0[1]); h.windX = 3f; h.windY = -4f
+            var seg = 0; var s = 0f; var t = 0f; val say = ArrayList<Heli.Say>(); var low = 99f; var on = 0; var fr = 0; var maxP = 0f; var maxR = 0f; var maxA = 0f; var off = 0f; var close = 9e9f; var jerk = 0f; var lp = 0f; var lq = 0f; val dt = 1f / 30f; var arrive = 0f; var hidden = 0; var stop = 0f; var top = 0f; val heights = ArrayList<Float>()
+            while (t < 260f && h.phase != Heli.Phase.GONE) {
+                t += dt; var bx = r[seg * 2]; var by = r[seg * 2 + 1]; var vx = 0f; var vy = 0f
+                val dx = r[seg * 2 + 2] - bx; val dy = r[seg * 2 + 3] - by; val l = max(0.01f, hypot(dx, dy)); val sp = 12f
+                if (seg < r.size / 2 - 2) { s += sp * dt; vx = dx / l * sp; vy = dy / l * sp } else { stop += dt }
+                bx += dx / l * s; by += dy / l * s; if (s >= l && seg < r.size / 2 - 2) { s -= l; seg++ }
+                if (stop > 45f) h.leave()
+                val ox = h.vx; val oy = h.vy; h.update(dt, bx, by, vx, vy, stop > 1f, true, say)
+                maxA = max(maxA, hypot(h.vx - ox, h.vy - oy) / dt); maxP = max(maxP, abs(h.pitch)); maxR = max(maxR, abs(h.roll)); val rp = (h.pitch - lp) / dt; jerk = max(jerk, abs(rp - lq)); lq = rp; lp = h.pitch; top = max(top, h.speed); heights.add(h.z)
+                low = min(low, h.z - sky.top(h.x, h.y))
+                if (h.phase == Heli.Phase.ON) { if (arrive == 0f) arrive = t; fr++; if (h.locked) on++; if (sky.covered(bx, by)) hidden++; val g = -h.lampAt[2] / min(-0.05f, h.lampDir[2]); val e = hypot(h.lampAt[0] + h.lampDir[0] * g - bx, h.lampAt[1] + h.lampDir[1] * g - by); off += e; close = min(close, hypot(h.x - bx, h.y - by)) }
+            }
+            out.append("\n   $n: way ${r.size / 2} pts, there after %.0f s, lit %.0f%% (bridges %.0f%%), beam off %.1f m, clear of roofs %.0f m, height %.0f-%.0f, pitch %.0f roll %.0f deg, accel %.1f, tilt jerk %.2f, top %.0f m/s, nearest %.0f m, gone %s, says %s".format(arrive, 100f * on / max(1, fr), 100f * hidden / max(1, fr), off / max(1, fr), low, heights.min(), heights.max(), maxP * 57.3f, maxR * 57.3f, maxA, jerk, top, close, h.phase, say))
+            need(low > 9f) { "too near the roofs: $out" }; need(on > fr * 0.55f) { "hardly ever lit: $out" }; need(maxP < 0.5f && maxR < 0.6f) { "thrown about: $out" }; need(arrive in 8f..60f) { "$out" }
+        }
+        out.toString()
+    }
+}
