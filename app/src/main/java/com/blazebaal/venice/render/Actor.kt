@@ -44,6 +44,13 @@ class Actor(private val ctx: Context) {
     /** the eyes, world */
     val eye = floatArrayOf(Float.NaN, 0f, 0f)
 
+    /** what a police officer wears (core/PoliceKit): the cap's and vest's numbers for the shader, null: nothing */
+    var kit: FloatArray? = null
+    /** the character on show, for whoever fits something to it */
+    val chr: ChrData? get() = if (posed) model?.data else null
+    /** where a mesh built in the bind pose goes to hang on joint [j] (world, column-major); false: nobody yet */
+    fun jointMatrix(j: Int, out: FloatArray): Boolean { val b = body ?: return false; if (!posed || j * 12 + 12 > b.skin.size) return false; com.blazebaal.venice.core.PoliceKit.joint(model4, b.skin, j, out); return true }
+    val wears get() = look
     /** the character's code (core/Look), loaded on a worker; empty = nobody */
     fun want(code: String) {
         if (code == this.code) { if (code.isNotEmpty()) ask(look); return }
@@ -119,7 +126,7 @@ class Actor(private val ctx: Context) {
         skin.f("uBuild", if (look.build >= 0f) look.build * 0.028f else look.build * 0.014f)
         skin.f("uK", k); skin.f("uWorld", 1f)
         skin.vec3("uSunDir", sunDir); skin.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); skin.vec3("uSkyAmb", skyAmb[0], skyAmb[1], skyAmb[2])
-        skin.f("uHairTop", b.eye[2] + 0.03f)
+        skin.f("uHairTop", b.eye[2] + 0.03f); glUniform4fv(skin.loc("uKit[0]"), 3, kit ?: ChrDraw.NO_KIT, 0)
         ChrDraw.parts(skin, m, look, noHead, null, dist > 18f)
         glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0)
     }
