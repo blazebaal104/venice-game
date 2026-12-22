@@ -114,15 +114,13 @@ class Traghetto(val world: WorldMap, private val pairs: List<Pair<CallPoint, Cal
     }
 
     private fun moorHint(x: Float, y: Float, h: Float, v: Float, p: CallPoint): String {
-        if (hypot(p.cx - x, p.cy - y) > 12f) return "Avvicinati all'approdo"
-        if (hypot(p.nx, p.ny) < 0.5f) return if (abs(v) > Mooring.SLOPPY_SPEED) Mooring.hint(Mooring.Verdict.TOO_FAST) else ""
-        val vd = Mooring.judge(h, v, p.nx, p.ny)
-        return if (vd == Mooring.Verdict.TOO_FAST || vd == Mooring.Verdict.BAD_ANGLE) Mooring.hint(vd) else ""
+        return Mooring.missing(p.x, p.y, p.nx, p.ny, x, y, h, v, "Avvicinati all'approdo")
     }
 
     fun moor(x: Float, y: Float, h: Float): Boolean {
         val p = target ?: return false
         if (!canMoor) return false
+        hint = moorHint(x, y, h, lastV, p); if (hint.isNotEmpty()) return false
         val sloppy = hypot(p.nx, p.ny) >= 0.5f && Mooring.judge(h, lastV, p.nx, p.ny) == Mooring.Verdict.SLOPPY
         val tangX = -p.ny; val tangY = p.nx
         val f1 = cos(h) * tangX + sin(h) * tangY

@@ -1,0 +1,135 @@
+// The police job sailed on the real map by a stand-in for the player: the police boat with its own tuning (jobs.txt) and a
+// core/Pilot at the wheel, following the suspect. Nobody teleports, nobody goes through anything.
+package baker
+
+import com.blazebaal.venice.core.*
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+private fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
+
+/** what one call came to */
+class PoliceRunResult(val phase: Pursuit.Phase, val clock: Float, val total: Float, val eur: Float, val land: Int, val top: Float, val average: Float, val metres: Float, val stars: Int, val crashes: Int)
+
+class PoliceBot(private val world: WorldMap, private val pts: List<CallPoint>) {
+    val planner = RoutePlanner(world)
+    fun fit(ax: Float, ay: Float, bx: Float, by: Float, beam: Float = 2.3f, air: Float = 1.9f) = planner.routeFit(ax, ay, bx, by, beam, air)
+    /** [follow] false: the police never move. [level]: every ladder at it */
+    fun play(call: PoliceCall, sx: Float, sy: Float, follow: Boolean = true, level: Int = 0, seed: Long = 1L, skill: Float = 1f): PoliceRunResult {
+        val rule = JobRules.boats.getValue("polizia"); val me = Boat(sx, sy, 0f); me.topK = rule.topK(level); me.thrustK = rule.thrustK(level); me.turnK = rule.turn
+        val at = Pursuit.place(world, sx, sy, java.util.Random(seed)) { a, b, c, d -> fit(a, b, c, d) } ?: throw Exception("no place for a call near $sx, $sy")
+        val p = Pursuit(world, call, pts); p.gear = level; p.levels = level * 3; p.begin(at[0], at[1], at[2], at[3])
+        val pilot = Pilot(world); var plan = 0f; val ev = ArrayList<Pursuit.Ev>(); val dt = 1f / 30f; var t = 0f; var eur = 0f; var stars = 0; var land = 0; var top = 0f; var sum = 0f; var n = 0; var metres = 0f; var wait = 0f; var crashes = 0; var tail = 0f
+        while (t < 700f) {
+            t += dt; ev.clear()
+            p.want?.let { w -> p.route(fit(w[0], w[1], w[2], w[3])) }
+            me.others = p.boxes(); pilot.extra = if (p.phase == Pursuit.Phase.FLEE && p.dist < 30f) emptyList() else me.others
+            if (follow && p.auto == null) {
+                plan -= dt
+                val ahead = p.boat.surge * 0.5f; val gx = p.boat.x + cos(p.boat.heading) * ahead; val gy = p.boat.y + sin(p.boat.heading) * ahead
+                if (plan <= 0f) {
+                    plan = if (p.dist > 150f) 2.5f else 0.8f
+                    pilot.follow(if (p.dist < 90f && Pilot.sees(world, me.x, me.y, gx, gy)) floatArrayOf(me.x, me.y, gx, gy) else fit(me.x, me.y, p.boat.x, p.boat.y) ?: floatArrayOf(me.x, me.y, gx, gy))
+                }
+                val want = when { p.phase >= Pursuit.Phase.YIELD -> if (p.dist < 16f) 0.6f else min(20f, p.dist * 0.4f); p.dist < 24f -> abs(p.boat.surge) + (p.dist - 14f) * 0.4f; else -> 60f * skill }
+                pilot.drive(dt, me, want); for (k in 0 until 2) me.update(dt / 2, pilot.throttle, pilot.steer, world)
+                if (me.impact > 5f) crashes++; me.impact = 0f
+            }
+            p.auto?.let { me.x = it.x; me.y = it.y; me.heading = it.h; me.surge = 0f }
+            val ox = p.boat.x; val oy = p.boat.y
+            p.update(dt, me.x, me.y, me.heading, me.surge, ev)
+            val step = hypot(p.boat.x - ox, p.boat.y - oy); need(p.phase >= Pursuit.Phase.STOPPED || step < 3f) { "the suspect jumped $step m" }
+            if (world.solid(p.boat.x, p.boat.y) > 0.6f) land++
+            if (p.phase == Pursuit.Phase.FLEE) { top = max(top, p.boat.surge * 3.6f); sum += p.boat.surge * 3.6f; n++; metres += step }
+            if (follow && p.canOrder) p.order(ev)
+            if (p.canBoard(me.surge)) p.board(me.x, me.y, me.heading, me.surge, ev)
+            if (p.phase == Pursuit.Phase.CHECK) { wait += dt; if (wait > 9f) p.decide(call.papers.right, ev) }
+            for (e in ev) if (e is Pursuit.Ev.Paid) { eur = e.eur; stars = e.stars }
+            if (p.phase == Pursuit.Phase.LOST) break
+            if (p.phase == Pursuit.Phase.DONE) { tail += dt; if (tail > 3f) break }
+        }
+        return PoliceRunResult(p.phase, p.clock, t, eur, land, top, if (n > 0) sum / n else 0f, metres, stars, crashes)
+    }
+}
+
+fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> Unit) {
+    fun setUp(): List<CallPoint> {
+        JobRules.parse(File(assets, "jobs/jobs.txt").readText())
+        return CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world)
+    }
+    fun call(kind: PoliceCall.Kind, skill: PoliceCall.Skill, flees: Boolean, from: Long = 1L): PoliceCall {
+        for (s in from..from + 9000) { val c = PoliceCalls.next(s, 40, 110f, 2026, 12); if (c.kind == kind && c.skill == skill && c.flees == flees) return c }
+        throw Exception("no such call: $kind $skill $flees")
+    }
+    test("police calls: every kind comes up, 90 to 130 km/h and never faster than your boat, the papers say what is wrong") {
+        setUp(); val kinds = HashSet<PoliceCall.Kind>(); val skills = HashSet<PoliceCall.Skill>()
+        for (lv in 0..5) for (s in 1L..300L) {
+            val mine = JobRules.boats.getValue("polizia").topKmh(lv); val c = PoliceCalls.next(s, (s % 40).toInt(), mine, 2026, 12)
+            kinds.add(c.kind); skills.add(c.skill)
+            need(c.topKmh in 90f..130f && c.topKmh < mine) { "${c.topKmh} km/h against $mine" }
+            need(BoatModels.byId(c.boat) != null && Helms.forBoat(c.boat, 0f) != null) { "${c.boat}: no such boat, or nobody can be seen driving it" }
+            val p = c.papers; val F = Papers.Fault.values()
+            need((p.hullPlate != p.bookPlate) == (F.first { it.name == "PLATE" } in p.faults)) { "the plates don't show it" }
+            need((p.aboard > p.allowed) == (Papers.Fault.CROWD in p.faults) && (p.jackets < p.aboard) == (Papers.Fault.JACKETS in p.faults)) { "people and jackets don't show it" }
+            need(!c.flees || p.right == Papers.Verdict.ARREST) { "ran, and gets off with a fine" }
+        }
+        need(kinds.size == 5 && skills.size == 3) { "$kinds $skills" }
+        "5 kinds, 3 skills"
+    }
+    test("police hud: the buttons, the card and the papers fit every screen and cover nothing of the hud's") {
+        var n = 0
+        for ((w, h, d) in listOf(Triple(2340f, 1080f, 3f), Triple(2400f, 1080f, 2.625f), Triple(1600f, 720f, 2f), Triple(1480f, 720f, 2f), Triple(3120f, 1440f, 3.5f), Triple(1280f, 720f, 2f))) for (cut in listOf(emptyList(), listOf(floatArrayOf(0f, h * 0.45f, 90f, h * 0.55f)))) {
+            val lay = HudSafe.Layout(w, h, d, cut); val b = PoliceBoxes(lay); val banner = lay.banner(true, true, true).box
+            val mine = mapOf("main" to b.main, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
+            for ((k, q) in mine) { need(q[2] - q[0] > 60 * d && q[0] >= 0f && q[2] <= w && q[3] <= h) { "$k is ${q.toList()} on $w x $h" }; for ((o, z) in hud) if (!(k == "offer" && o == "right column")) need(!HudSafe.overlaps(q, z)) { "$k covers $o on $w x $h (${w / d} x ${h / d} dp)" }; n++ }
+            for (k in listOf("siren", "lamp")) need(!HudSafe.overlaps(mine.getValue(k), b.main)) { "$k on the main button" }
+            need(!HudSafe.overlaps(b.siren, b.lamp) && b.offer(banner[3])[3] <= h) { "the card runs off" }
+        }
+        "$n boxes"
+    }
+    /** the pontoons and the bridges where the game has them, for the length of [f] */
+    fun <T> built(f: () -> T): T {
+        val a = Obstacles.stops; val b = Obstacles.bridges; val c = Obstacles.landmarkBridges
+        try {
+            Obstacles.stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).boxes
+            fun mesh(dir: String, name: String) = File(assets, "$dir/$name.mesh").takeIf { it.isFile }?.inputStream()?.let { FleetBake.readMesh(it) }
+            Obstacles.bridges = FleetBake.bridgeBlocks(File(assets, "bridges/bridges.txt").readLines(), { mesh("bridges", it) }, world)
+            return f()
+        } finally { Obstacles.stops = a; Obstacles.bridges = b; Obstacles.landmarkBridges = c }
+    }
+    test("police chase: a stock boat catches them by real driving, nobody crosses land, left alone they get away, the skill shows, the pay is the taxi's") {
+        val pts = setUp(); val bot = PoliceBot(world, pts); val o = StringBuilder(); val t = HashMap<PoliceCall.Skill, ArrayList<Float>>(); var caught = 0; var all = 0; var eur = 0f; var secs = 0f
+        val base = JobRules.start("polizia", pts, 0f, 0f)!!
+        built {
+            val from = listOf(floatArrayOf(-330f, 380f), floatArrayOf(233f, -441f), floatArrayOf(1100f, 1500f), floatArrayOf(base.x, base.y))
+            for (sk in PoliceCall.Skill.values()) for ((i, at) in from.withIndex()) {
+                val c = call(listOf(PoliceCall.Kind.RUNAWAY, PoliceCall.Kind.STOLEN, PoliceCall.Kind.SMUGGLE, PoliceCall.Kind.SPEED)[i], sk, true, 1L + i * 50)
+                val r = bot.play(c, at[0], at[1], seed = 3L + i); all++
+                o.append("\n        ${sk.name} ${c.kind} ${c.boat} ${c.topKmh.toInt()}: ${r.phase} chase ${r.clock.toInt()} s ${r.metres.toInt()} m, top ${r.top.toInt()} mean ${r.average.toInt()} km/h, all ${r.total.toInt()} s, EUR ${r.eur.toInt()}, police crashes ${r.crashes}")
+                need(r.land == 0) { "the suspect was on land for ${r.land} steps$o" }
+                if (r.phase == Pursuit.Phase.DONE) { caught++; t.getOrPut(sk) { ArrayList() }.add(r.clock); need(r.clock >= sk.least * 0.98f) { "over too soon: ${r.clock} s$o" } }
+                need(r.metres < 1f || r.average > 55f) { "it crawls$o" }
+                eur += r.eur; secs += r.total + 18f        // the card on the screen, and the wait for the next call
+            }
+            for (k in listOf(PoliceCall.Kind.PAPERS, PoliceCall.Kind.SPEED)) {
+                val r = bot.play(call(k, PoliceCall.Skill.EXPERT, false), 233f, -441f, seed = 8L); eur += r.eur; secs += r.total + 18f
+                o.append("\n        $k that stops: ${r.phase} all ${r.total.toInt()} s, EUR ${r.eur.toInt()}")
+                need(r.phase == Pursuit.Phase.DONE && r.clock == 0f) { "someone who stops when told was not dealt with$o" }
+            }
+            val fast = bot.play(call(PoliceCall.Kind.RUNAWAY, PoliceCall.Skill.PRO, true), 233f, -441f, level = 5, seed = 4L)
+            o.append("\n        fully upgraded: ${fast.phase} chase ${fast.clock.toInt()} s")
+            val still = bot.play(call(PoliceCall.Kind.RUNAWAY, PoliceCall.Skill.EXPERT, true), 233f, -441f, follow = false)
+            need(still.phase != Pursuit.Phase.DONE) { "caught without moving" }
+        }
+        need(caught >= all * 2 / 3) { "caught $caught of $all$o" }
+        fun mean(s: PoliceCall.Skill) = t[s]?.average()?.toFloat() ?: 999f
+        need(mean(PoliceCall.Skill.NOVICE) < mean(PoliceCall.Skill.PRO)) { "the novice holds out longer than the professional$o" }
+        val hour = eur / secs * 3600f
+        need(hour in 2598f * 0.8f..2598f * 1.2f) { "EUR ${hour.toInt()} an hour against the taxi's 2598$o" }
+        "$caught of $all caught, EUR ${hour.toInt()} an hour$o"
+    }
+}

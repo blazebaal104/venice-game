@@ -55,7 +55,7 @@ object TraghettoRun {
         run = r; JobBook.active = "traghetto"
         Events.post("SEI UN GONDOLIERE DA PARADA", Events.GOOD, "vai al traghetto ${r.a?.name}", cooldownMs = 0)
     }
-    fun stop() { run?.stop(); run = null; if (JobBook.active == "traghetto") JobBook.active = null; GameState.traghettoPhase = -1; GameState.clearWaypoint() }
+    fun stop() { run?.stop(); run = null; if (JobBook.active == "traghetto") JobBook.active = null; GameState.traghettoPhase = -1; GameState.errandCan = false; GameState.errandHint = ""; GameState.errandMoor = false; GameState.clearWaypoint() }
 
     /** the gondola as a traffic pose: x, y, heading, variant, speed, riders, then 9 floats a rider (the gondoliere first) */
     fun pose(x: Float, y: Float, h: Float, speed: Float, variants: List<BoatCatalog.Variant>?): FloatArray? {

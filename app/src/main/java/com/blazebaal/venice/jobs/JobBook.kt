@@ -42,9 +42,9 @@ object JobBook {
         ladder("Motore", "Più veloce anche a pieno carico.", listOf(
             Triple("Diesel 80 cv", "Di serie · lento a pieno carico", 0), Triple("Diesel 110 cv", "Più coppia · regge il carico", 800), Triple("Diesel 150 cv", "Turbo · ripresa sotto carico", 2000),
             Triple("Diesel 190 cv", "Common rail · costante", 3800), Triple("Diesel 230 cv", "Il motore dei mototopi nuovi", 6800), Triple("Diesel 280 cv", "Il più potente da lavoro", 11500)), "cargo_engine"),
-        ladder("Carico", "Bancali, cinghie e gru: la merce arriva intatta.", listOf(
-            Triple("Cassette a mano", "Di serie · tutto si muove", 0), Triple("Cinghie di fissaggio", "La merce sta ferma · -12% danni", 500), Triple("Bancali e reti", "-24% danni alla merce", 1400),
-            Triple("Gru idraulica", "Carichi e scarichi senza graffi · -36%", 2800), Triple("Cassone coperto", "Pioggia e urti non la toccano · -48%", 5000), Triple("Pianale ammortizzato", "Come su un camion moderno · -60%", 9000)), "cargo_load"),
+        ladder("Carico", "Portata, gru e fissaggio: più merce, e arriva intatta.", listOf(
+            Triple("Stiva aperta", "Di serie · 2.000 kg, tutto si muove", 0), Triple("Cinghie di fissaggio", "2.300 kg · -12% danni", 500), Triple("Sponde a paletti", "2.700 kg · -24% danni", 1400),
+            Triple("Gru potenziata", "3.300 kg, più veloce di un terzo · -36%", 2800), Triple("Telone e sponde", "3.900 kg · -48% danni", 5000), Triple("Fondo in gomma", "4.600 kg, niente scivola · -60%", 9000)), "cargo_load"),
         ladder("Scafo", "Parabordi e scafo rinforzato contro le rive.", listOf(
             Triple("Mototopo di serie", "Legno · ogni urto si sente", 0), Triple("Parabordi in gomma", "Tre per lato", 450), Triple("Bottazzo rinforzato", "Il bordo regge le rive", 1300),
             Triple("Carena in acciaio", "Robusta", 2700), Triple("Scafo in alluminio", "Leggero e duro", 4800), Triple("Scafo da cantiere", "Il più robusto della laguna", 8500)), "cargo_hull")),
@@ -63,17 +63,17 @@ object JobBook {
             Triple("Carena a V profonda", "-30%: taglia l'onda", 3000), Triple("Sedili ammortizzati", "-40%", 5200), Triple("Scafo da soccorso", "-50%", 9000)), "amb_susp")),
         listOf("bolt", "plus", "shield"))
 
-    val POLICE = Def("polizia", "Polizia locale", "Insegui le barche che non si fermano al controllo e fermale affiancandole.",
+    val POLICE = Def("polizia", "Polizia locale", "Rispondi alla centrale: controlli, inseguimenti tra i canali, barche rubate e contrabbando.",
         android.graphics.Color.rgb(52, 96, 200), android.graphics.Color.rgb(8, 20, 60), listOf(
         ladder("Motore", "Più veloce dei fuggitivi.", listOf(
-            Triple("Entrobordo 250 cv", "Di serie", 0), Triple("Entrobordo 300 cv", "Più spinta", 1000), Triple("Entrobordo 360 cv", "Plana subito", 2400),
-            Triple("Due motori da 230 cv", "Doppia elica", 4500), Triple("Due motori da 280 cv", "Velocissima", 8000), Triple("Due motori da 330 cv", "Nessuno ti scappa", 13000)), "pol_engine"),
-        ladder("Equipaggiamento", "Radio, radar e altoparlante: fermi prima, li vedi da più lontano.", listOf(
-            Triple("Radio di bordo", "Di serie", 0), Triple("Altoparlante", "Fermo più rapido", 600), Triple("Faro di ricerca", "Li vedi più lontano", 1500),
-            Triple("Radar", "Raggio di inseguimento più lungo", 3000), Triple("Telecamera termica", "Fermo ancora più rapido", 5500), Triple("Drone di supporto", "Non li perdi più", 9500)), "pol_gear"),
+            Triple("Entrobordo 250 cv", "Di serie · un piede poppiero", 0), Triple("Entrobordo 300 cv", "Scarichi in acciaio · più spinta", 1000), Triple("Entrobordo 360 cv", "Cofano rialzato con prese d'aria · plana subito", 2400),
+            Triple("Due motori da 230 cv", "Due piedi poppieri · doppia elica", 4500), Triple("Due motori da 280 cv", "Flap e quattro scarichi · velocissima", 8000), Triple("Due motori da 330 cv", "Griglia da competizione · nessuno ti scappa", 13000)), "pol_engine"),
+        ladder("Equipaggiamento", "Li convinci prima a fermarsi e li perdi più difficilmente.", listOf(
+            Triple("Radio e radar di serie", "Di serie · schermo in plancia", 0), Triple("Altoparlante", "Sul tetto · si arrendono prima", 600), Triple("Barra di fari", "Sette fari a led · li vedi da più lontano", 1500),
+            Triple("Radar ad antenna aperta", "Gira sull'albero · non spariscono dietro le case", 3000), Triple("Telecamera termica", "Sul tetto · si arrendono ancora prima", 5500), Triple("Drone di supporto", "Dalla piazzola sul tetto · non li perdi più", 9500)), "pol_gear"),
         ladder("Scafo", "Parabordi e scafo rinforzato per gli abbordaggi.", listOf(
-            Triple("Scafo di serie", "Vetroresina", 0), Triple("Parabordi rinforzati", "Abbordaggi sicuri", 500), Triple("Bottazzo in gomma", "Urti attutiti", 1400),
-            Triple("Carena rinforzata", "Robusta", 2800), Triple("Scafo in kevlar", "Leggero e duro", 5000), Triple("Scafo da intervento", "Il più robusto", 9000)), "pol_hull")),
+            Triple("Scafo di serie", "Vetroresina", 0), Triple("Parabordi grandi", "Quattro per lato · abbordaggi sicuri", 500), Triple("Secondo bottazzo", "Gomma lungo le fiancate · urti attutiti", 1400),
+            Triple("Dritto in acciaio", "Prua corazzata", 2800), Triple("Pannelli in kevlar", "Fiancate leggere e dure", 5000), Triple("Spintoni di prua", "Telaio da intervento · il più robusto", 9000)), "pol_hull")),
         listOf("bolt", "target", "shield"))
 
     val TRAGHETTO = Def("traghetto", "Traghetto", "Rema una gondola da parada attraverso il Canal Grande, ai traghetti veri, coi passeggeri in piedi.",

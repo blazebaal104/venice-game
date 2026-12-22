@@ -456,7 +456,7 @@ class Driver(private val ctx: Context) {
         gate.finished(d != null)?.let { (_, q) -> want(q.encode()) }
     }
 
-    fun release() { loading?.cancel(true); loading = null; gate.reset(); model?.release(); model = null; poser = null; eye[0] = Float.NaN; posed = false }
+    fun release() { flickFail(); loading?.cancel(true); loading = null; gate.reset(); model?.release(); model = null; poser = null; eye[0] = Float.NaN; posed = false }
     fun shutdown() { release(); worker.shutdownNow() }
     fun dropContext() { loading?.cancel(true); worker.shutdownNow() }
 
@@ -467,10 +467,24 @@ class Driver(private val ctx: Context) {
     /** a bought boat's own helm (core/Helms, boat metres): its seat, its wheel or tiller, its feet. Null: the starter's
      *  (or the taxi's) as before */
     var helm: com.blazebaal.venice.core.Helms.Helm? = null
+    /** somebody being chased: how far they crouch behind the wheel (0..1), and hold both hands up (0..1) */
+    var duck = 0f; var handsUp = 0f
     /** the start in progress: what it is, seconds since the request (-1 none), on or off, the engine running before */
     private var startT = -1f; private var startOn = true; private var startRunning = false
     private var startDef: com.blazebaal.venice.core.Helms.Start? = null
-    fun startEngine(def: com.blazebaal.venice.core.Helms.Start, on: Boolean) { startDef = def; startOn = on; startRunning = !on; startT = 0f }
+    fun startEngine(def: com.blazebaal.venice.core.Helms.Start, on: Boolean) { startDef = def; startOn = on; startRunning = !on; flickFail(); startT = 0f }
+    // ---- a switch flicked: the hand leaves the wheel, the finger pushes the lever up or down, the hand comes back
+    private var flickT = -1f; private val flickP = FloatArray(3); private val flickN = FloatArray(3); private val flickU = FloatArray(3); private var flickSide = 1; private var flickUp = 1f; private var flickHit: (() -> Unit)? = null; private var flickHold = 0f
+    val busy get() = flickT >= 0f || startT >= 0f
+    /** [p] the lever (boat frame), [n] out of its panel, [u] the panel's up; [up]: pushed up (on); [hold] s kept there;
+     *  [hit] when the finger gets there. False: the hands are busy, or there is no one */
+    fun flick(p: FloatArray, n: FloatArray, u: FloatArray, up: Boolean, hold: Float = 0f, hit: () -> Unit): Boolean {
+        if (busy || !ready || !posed) return false
+        p.copyInto(flickP); n.copyInto(flickN); u.copyInto(flickU); flickUp = if (up) 1f else -1f; flickHold = hold; flickHit = hit; flickT = 0f
+        flickSide = if (helm?.tiller != null) 0 else if (p[1] > (helm?.wheel?.get(1) ?: if (taxi) TAXI_WHEEL[1] else 0f) + 0.10f) 0 else 1
+        return true
+    }
+    private fun flickFail() { flickT = -1f; flickHit?.let { flickHit = null; it() } }
     private val goal = com.blazebaal.venice.core.Helms.Goal()
     private val metric get() = taxi || helm != null
     private fun bx(x: Float) = if (metric) x else (x * Boat.KX - Boat.MESH_CX) * Boat.SCALE
@@ -550,6 +564,12 @@ class Driver(private val ctx: Context) {
             for (q in 0..2) { grips[0][q] = kw[q]; knuck[0][q] = kk[q] }
             palms[0][0] = 0f; palms[0][1] = 0f; palms[0][2] = -1f
         }
+        if (handsUp > 0.01f) for (gi in 0..1) {
+            // both hands up beside the head, the palms forward
+            val sd = if (gi == 0) 1f else -1f; val st = seatB
+            val w = toModel(floatArrayOf(st[0] + 0.16f, st[1] + sd * 0.34f, st[2] + 0.86f), h); val k2 = toModel(floatArrayOf(st[0] + 0.17f, st[1] + sd * 0.36f, st[2] + 0.98f), h)
+            for (q in 0..2) { grips[gi][q] += (w[q] - grips[gi][q]) * handsUp; knuck[gi][q] += (k2[q] - knuck[gi][q]) * handsUp; palms[gi][q] += ((if (q == 1) -1f else 0f) - palms[gi][q]) * handsUp }
+        }
         // the engine's start: the hand leaves the wheel (or the tiller), goes to the key / button / cord and works it on the
         // same timeline as the parts (core/Helms), then comes back
         val sd = startDef
@@ -583,10 +603,25 @@ class Driver(private val ctx: Context) {
                 }
             }
         }
+        if (flickT >= 0f) {
+            flickT += dt; val a = FLICK_GO; val b = a + 0.10f + flickHold; val hi = flickSide
+            if (flickT >= a + 0.05f) flickHit?.let { flickHit = null; it() }
+            fun sm(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+            val w = if (flickT < a) sm(flickT / a) else if (flickT < b) 1f else 1f - sm((flickT - b) / 0.26f)
+            // the fingertip starts on one side of the lever and ends on the other
+            val k = (sm((flickT - a) / 0.09f) * 2f - 1f) * flickUp * 0.013f; val f = flickN; val u = flickU; val side = if (hi == 1) -1f else 1f
+            val tip = toModel(FloatArray(3) { flickP[it] + f[it] * 0.020f + u[it] * k }, h)
+            val wrist = toModel(floatArrayOf(flickP[0] + f[0] * 0.105f - u[0] * 0.075f, flickP[1] + f[1] * 0.105f + side * 0.015f, flickP[2] + f[2] * 0.105f - u[2] * 0.075f), h)
+            // the palm down on the panel
+            val pl = toModel(FloatArray(3) { seatB[it] - f[it] * h }, h)
+            for (q in 0..2) { grips[hi][q] += (wrist[q] - grips[hi][q]) * w; knuck[hi][q] += (tip[q] - knuck[hi][q]) * w; palms[hi][q] += (pl[q] - palms[hi][q]) * w }
+            val l = sqrt(palms[hi][0] * palms[hi][0] + palms[hi][1] * palms[hi][1] + palms[hi][2] * palms[hi][2]).coerceAtLeast(1e-4f); for (q in 0..2) palms[hi][q] /= l
+            if (flickT > b + 0.26f) flickT = -1f
+        }
         val fX = helm?.feet?.get(0) ?: if (taxi) 0.66f else 1.62f; val fZ = helm?.feet?.get(1) ?: if (taxi) 0.32f else 0.17f
         val feet = arrayOf(toModel(floatArrayOf(bx(fX), by(wY + 0.12f), bz(fZ)), h), toModel(floatArrayOf(bx(fX), by(wY - 0.12f), bz(fZ)), h))
         val seat = floatArrayOf(0f, 0f, 0.095f / h)
-        ps.seated(seat, grips, feet, yawS, pitchS, 0.32f, 1.0f, pose, knuck, palms, gap)
+        ps.seated(seat, grips, feet, yawS, pitchS + 0.35f * duck, 0.32f + 0.55f * duck, if (handsUp > 0.4f) 0.12f else 1.0f, pose, knuck, palms, if (handsUp > 0.4f) null else gap)
         // ---- model: the boat's frame, to the seat, turned to face the bow, the person's height
         var mm = Mat4.mul(frame, Mat4.translation(seatB[0], seatB[1], seatB[2]))
         mm = Mat4.mul(mm, Mat4.rotZ(PI.toFloat() / 2f))
@@ -627,6 +662,8 @@ class Driver(private val ctx: Context) {
     }
 
     companion object {
+        /** the hand's way to a switch (s) */
+        const val FLICK_GO = 0.24f
         // the wheel (mesh units, before the hull stretch): see build_console() in build_boat.py
         const val DASH_X = 0.8480f; const val DASH_Z = 0.5300f          // the dash's slope = the wheel's 'up'
         const val NX = -0.5300f; const val NZ = 0.8480f                 // the wheel's axis, towards the driver

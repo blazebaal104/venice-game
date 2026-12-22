@@ -194,16 +194,15 @@ object GameState {
     @Volatile var fishZone = ""
     @Volatile var fishMarket = ""       // the market whose dock the boat is at ("" none)
     @Volatile var fishMarketOpen = false
-    /** the errand jobs' HUD (cargo, ambulance): phase ordinal of core.Errand.Phase (-1 off), the moor button, its hint */
     /** the hull's zones (core/HullZones: bow, port, starboard, stern), for the HUD */
     @Volatile var zones = floatArrayOf(100f, 100f, 100f, 100f)
     /** the tow to a workshop: its fee in euro (0 free with insurance, -1 not offered) */
     @Volatile var repairTowFee = -1
-    @Volatile var errandPhase = -1
+    /** the traghetto's mooring: ready, what is missing, the tap */
     @Volatile var errandCan = false
     @Volatile var errandHint = ""
     @Volatile var errandMoor = false
-    /** the police chase's phase (core.Chase.Phase ordinal, -1 off) */
+    /** the police call's phase (core.Pursuit.Phase ordinal, -1 off) */
     @Volatile var policePhase = -1
     /** the traghetto's phase (core.Traghetto.Phase ordinal, -1 off) and the oar button's tap */
     @Volatile var traghettoPhase = -1

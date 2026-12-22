@@ -30,7 +30,7 @@ object Tutorial {
         "fish_reel" to "Tieni premuto il mulinello, ma molla quando la tensione va nel rosso o quando il pesce tira.",
         "market_closed" to "La Pescheria di Rialto apre da martedì a sabato, dalle 7 alle 14. Il pesce in ghiaccio aspetta.",
         "traghetto" to "Rema a tempo: tocca REMA quando il pallino torna in cima. Troppo in fretta il remo scivola.",
-        "police" to "Affianca il fuggitivo e tieni la sua velocità finché la barra blu non si riempie.",
+        "police" to "Resta vicino e in vista, con sirena e faro: più lo incalzi, prima si arrende. Puoi anche tagliargli la strada.",
         "tow" to "La barca è messa male: il SOCCORSO IN OFFICINA ti porta a riparare (gratis con l'assicurazione).")
 
     val done = HashSet<String>()            // steps and hints already seen

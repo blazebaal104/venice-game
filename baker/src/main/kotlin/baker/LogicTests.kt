@@ -672,8 +672,8 @@ private fun Suite.define() {
     test("dashboards: every boat has its own, real-size dials, nothing overlaps, the wheel never hides the main gauges") {
         val D = com.blazebaal.venice.core.Dashes; val H = com.blazebaal.venice.core.Helms
         val out = ArrayList<String>(); val looks = HashSet<String>()
-        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi") {
-            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
+        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi" + "idroambulanza" + "trasporti") {
+            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; "idroambulanza", "trasporti" -> H.service(id)!!; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
             val d = D.forHelm(id, h) ?: error("$id has no dashboard")
             val p = D.problems(d); check(p.isEmpty()) { p.joinToString("; ") }
             looks.add("${d.look.face}/${d.look.bezel}/${d.look.plate}/${d.gauges.size}/${d.screens.size}")
@@ -810,21 +810,44 @@ private fun Suite.define() {
         }
         out.joinToString(", ")
     }
-    test("mooring: parallel and slow moors clean, skew or fast is refused or bumps, easy mode forgives") {
+    test("mooring: parallel and slow moors clean, skew or fast is refused or bumps, easy mode never lets a boat moor crosswise") {
         val M = com.blazebaal.venice.core.Mooring
         M.easy = false
         // quay along x, water to +y: normal (0, 1)
         check(M.judge(0f, 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "parallel slow" }
         check(M.judge(kotlin.math.PI.toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "parallel the other way" }
-        check(M.judge(Math.toRadians(40.0).toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "40 deg bumps" }
+        check(M.judge(Math.toRadians(22.0).toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "22 deg bumps" }
+        check(M.judge(Math.toRadians(40.0).toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE) { "40 deg is not alongside" }
         check(M.judge(Math.toRadians(80.0).toFloat(), 1f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE) { "straight at the quay" }
         check(M.judge(0f, 5.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.TOO_FAST) { "too fast" }
         check(M.judge(0f, 3.8f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "a bit fast bumps" }
         check(M.hint(com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE).isNotEmpty() && M.hint(com.blazebaal.venice.core.Mooring.Verdict.TOO_FAST).isNotEmpty()) { "hints" }
         M.easy = true
-        check(M.judge(Math.toRadians(85.0).toFloat(), 5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "easy forgives the angle" }
+        check(M.judge(Math.toRadians(22.0).toFloat(), 5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "easy forgives the speed" }
+        check(M.judge(Math.toRadians(85.0).toFloat(), 1f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE) { "easy moored crosswise" }
         M.easy = false
         "verdicts ok"
+    }
+    test("mooring: at every stop and quay the taxi, like the cargo barge, moors alongside and never crosswise or from afar") {
+        val M = com.blazebaal.venice.core.Mooring
+        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) }
+        val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), emptyList())
+        try { for (easy in listOf(false, true)) { M.easy = easy
+            for (p0 in pts) { val p = if (p0.kind == 0) CallPoint.fit(p0, world) else p0; val al = kotlin.math.atan2(p.nx, -p.ny)
+                fun miss(out: Float, along: Float, deg: Float, v: Float) = M.missing(p.x, p.y, p.nx, p.ny, p.x + p.nx * out - p.ny * along, p.y + p.ny * out + p.nx * along, al + Math.toRadians(deg.toDouble()).toFloat(), v, "far")
+                for (d in listOf(0f, 180f, 12f, -12f)) check(miss(3.6f, 0f, d, 1f).isEmpty()) { "${p.name}: refused at $d degrees" }
+                for (d in listOf(90f, -90f, 60f, 45f, 135f)) check(miss(3.6f, 0f, d, 0f).contains("parallelo")) { "${p.name}: moored at $d degrees" }
+                check(miss(14f, 0f, 0f, 1f) == "far" && miss(3.6f, 10f, 0f, 1f) == "far") { "${p.name}: moored from afar" } } }
+            M.easy = true
+            val p = pts.first { it.kind == 1 }; val sh = TaxiShift(world, pts, places, 5L); sh.start(p.cx, p.cy, 12, p)
+            val t = sh.moorTarget!!; val al = kotlin.math.atan2(t.nx, -t.ny)
+            sh.update(0.05f, t.cx, t.cy, al + 1.5708f, 0f, 0f, 0f, 12, 1f)
+            check(!sh.canMoor && !sh.moor(t.cx, t.cy, al + 1.5708f)) { "the taxi moored crosswise" }
+            sh.update(0.05f, t.cx, t.cy, al, 0f, 0f, 0f, 12, 1f)
+            check(sh.canMoor && !sh.moor(t.cx, t.cy, al + 1.5708f)) { "it turned after the button showed and moored all the same" }
+        } finally { M.easy = false }
+        "${pts.size} berths"
     }
     test("mooring: the glide starts where the boat is, ends at the berth, never jumps, turns only what is left") {
         val M = com.blazebaal.venice.core.Mooring
@@ -945,65 +968,6 @@ private fun Suite.define() {
         }
         out.joinToString(", ")
     }
-    test("errands: cargo and ambulance run pickup, moor, load, deliver, moor, unload and pay; knocks cost") {
-        val ED = com.blazebaal.venice.core.ErrandData
-        ED.parse(File(assets, "jobs/errands.txt").readText())
-        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
-        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) }
-        check(pts.any { it.name == "Ospedale" }) { "no hospital berth" }
-        val out = ArrayList<String>()
-        JobRules.parse(File(assets, "jobs/jobs.txt").readText()); val pl = RoutePlanner(world)
-        for (id in listOf("ambulanza")) {
-            val e = com.blazebaal.venice.core.Errand(world, ED.def(id), 11L)
-            val st = JobRules.start(id, pts, 0f, 0f) ?: throw Failed("$id has no base")
-            val trip = JobTrips.pick(id, pts, ED.def(id).pickups, ED.def(id).drops, st.x, st.y, pl, java.util.Random(11L)) ?: throw Failed("$id: no trip from its base")
-            check(trip.run in 300f..3500f && trip.toA <= 2000f) { "$id trip ${trip.toA} + ${trip.run} m" }
-            e.assign(trip)
-            fun goMoor(p: CallPoint) {
-                val h = if (kotlin.math.hypot(p.nx, p.ny) > 0.5f) kotlin.math.atan2(p.nx, -p.ny) else 0f
-                e.update(0.05f, p.cx, p.cy, h, 0.5f, 0f)
-                check(e.canMoor) { "$id cannot moor at ${p.name}: ${e.hint}" }
-                check(e.moor(p.cx, p.cy, h)) { "$id moor refused" }
-            }
-            val a = e.a!!; val b = e.b!!
-            if (id == "ambulanza") check(b.name == "Ospedale") { "ambulance not going to the hospital: ${b.name}" }
-            goMoor(a)
-            var n = 0; while (e.phase != com.blazebaal.venice.core.Errand.Phase.TO_B && n < 2000) { val au = e.auto; e.update(0.05f, au?.x ?: a.cx, au?.y ?: a.cy, au?.h ?: 0f, 0f, 0f); n++ }
-            check(e.phase == com.blazebaal.venice.core.Errand.Phase.TO_B) { "$id stuck in ${e.phase}" }
-            val h0 = e.health
-            repeat(200) { e.update(0.05f, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2, 0f, 10f, 0f) }
-            if (id == "ambulanza") check(e.health < h0) { "health never fell" }
-            e.update(0.05f, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2, 0f, 10f, 6f)
-            if (id == "merci") check(e.intact < 1f) { "a knock didn't hurt the cargo" }
-            goMoor(b)
-            var paid = 0f; n = 0
-            while (e.phase != com.blazebaal.venice.core.Errand.Phase.RESULT && n < 2000) { val au = e.auto; for (ev in e.update(0.05f, au?.x ?: b.cx, au?.y ?: b.cy, au?.h ?: 0f, 0f, 0f)) if (ev is com.blazebaal.venice.core.Errand.Ev.Paid) paid = ev.eur; n++ }
-            check(paid > 20f) { "$id paid $paid" }
-            out.add("$id ${a.name}->${b.name} € ${paid.toInt()}")
-        }
-        out.joinToString("; ")
-    }
-    test("police chase: the suspect runs along real water; alongside it is arrested, left behind it escapes") {
-        val planner = RoutePlanner(world)
-        fun run(follow: Boolean): Pair<com.blazebaal.venice.core.Chase.Phase, Int> {
-            val c = com.blazebaal.venice.core.Chase(3L); c.solid = { x, y -> world.solid(x, y) }
-            JobRules.parse(File(assets, "jobs/jobs.txt").readText()); c.begin(233f, -441f, 0f, 0.3f)      // the Bacino di San Marco
-            var px = 233f - 60f; var py = -441f; var landSteps = 0
-            for (i in 0 until 6000) {
-                var pv = 0f
-                if (follow) { val dx = c.x - px; val dy = c.y - py; val d = kotlin.math.hypot(dx, dy); if (d > 8f) { val v = kotlin.math.min(d * 2f, 25f); px += dx / d * v * 0.05f; py += dy / d * v * 0.05f }; pv = c.speed }
-                for (e in c.update(0.05f, px, py, pv, 0f)) if (e is com.blazebaal.venice.core.Chase.Ev.NeedRoute) c.route(planner.plan(e.x, e.y, e.tx, e.ty, coarse = 1.5f))
-                if (world.solid(c.x, c.y) > 0.6f) landSteps++
-                if (c.phase == com.blazebaal.venice.core.Chase.Phase.ARRESTED || c.phase == com.blazebaal.venice.core.Chase.Phase.ESCAPED) break
-            }
-            return c.phase to landSteps
-        }
-        val (a, la) = run(true); val (b, lb) = run(false)
-        check(a == com.blazebaal.venice.core.Chase.Phase.ARRESTED) { "following closely did not arrest: $a" }
-        check(b == com.blazebaal.venice.core.Chase.Phase.ESCAPED) { "standing still did not let it escape: $b" }
-        check(la + lb < 40) { "the suspect drove over land for ${la + lb} steps" }
-        "arrest ok, escape ok, land steps ${la + lb}"
-    }
     test("traghetto: real crossings exist, rhythm rows faster than mashing, a crossing boards, rows over and pays") {
         val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
         val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world)
@@ -1049,11 +1013,10 @@ private fun Suite.define() {
             }
             check(b.max >= b.stock && b.topK(5) >= b.topK(0)) { "$job speeds" }
         }
-        val ED = com.blazebaal.venice.core.ErrandData; ED.parse(File(assets, "jobs/errands.txt").readText())
         for (job in listOf("ambulanza")) {
             val st = JobRules.start(job, pts, 0f, 0f)!!; var x = st.x; var y = st.y; val rnd = java.util.Random(5); val b = JobRules.boats.getValue(job); var n = 0; var far = 0f
             for (k in 0 until 6) {
-                val t = JobTrips.pick(job, pts, ED.def(job).pickups, ED.def(job).drops, x, y, pl, rnd) ?: throw Failed("$job: nowhere to go from $x, $y")
+                val t = JobTrips.pick(job, pts, emptyList(), listOf("Ospedale"), x, y, pl, rnd) ?: throw Failed("$job: nowhere to go from $x, $y")
                 val r = pl.routeFit(t.a.cx, t.a.cy, t.b.cx, t.b.cy, b.beam, b.air) ?: throw Failed("$job: no way ${t.a.name} -> ${t.b.name}")
                 check(RouteFit.problem(r, world, b.beam, b.air, Obstacles.headroom) == null) { "$job does not fit ${t.a.name} -> ${t.b.name}" }
                 check(t.run >= 299f && (t.special || t.run <= 2001f)) { "$job ${t.a.name} -> ${t.b.name} is ${t.run} m" }
@@ -1062,6 +1025,128 @@ private fun Suite.define() {
             out.add("$job $n trips, longest ${far.toInt()} m")
         }
         out.joinToString("; ")
+    }
+    test("ambulance: the carriers walk the ground, the stretcher keeps its length, clears the cabin and the gate, both sides") {
+        val B = AmbBoat; val out = ArrayList<String>()
+        for (rescue in listOf(true, false)) for (side in listOf(1f, -1f)) for (sit in listOf(true, false)) {
+            val e = if (rescue) 1.5f else 1.6f; val qz = if (rescue) 1.1f else 0.85f
+            val sc = AmbulanceScene(rescue, side, e, qz, sit, 2, true); val who = "${if (rescue) "rescue" else "hand-over"} side $side"
+            check(sc.duration in 12f..42f) { "$who lasts ${sc.duration} s" }
+            val was = FloatArray(16) { Float.NaN }; var t = 0f; val dt = 1f / 60f; var bz = Float.NaN; var bx = 0f; var by = 0f
+            while (t < sc.duration + sc.tail) {
+                sc.at(t, t)
+                for ((i, p) in sc.all.withIndex()) {
+                    val a = p.act; if (!p.shown) { was[i * 2] = Float.NaN; continue }
+                    check(a.x.isFinite() && a.y.isFinite() && a.z.isFinite() && a.yaw.isFinite()) { "$who: person $i NaN at $t" }
+                    val d = if (was[i * 2].isNaN()) 0f else kotlin.math.hypot(a.x - was[i * 2], a.y - was[i * 2 + 1])
+                    // sitting down and getting up move the hips a little at once; walking never jumps
+                    check(d < (if (a.body == Act.Body.SIT || t < 1f || a.body == Act.Body.LIE) 0.75f else 0.62f) && (d < 0.09f || a.body == Act.Body.SIT || kotlin.math.abs(a.x) < 2.6f)) { "$who: person $i jumps %.2f m at %.2f to %.2f %.2f".format(d, t, a.x, a.y) }
+                    was[i * 2] = a.x; was[i * 2 + 1] = a.y
+                    // feet: on the boat's floor, its step or the quay
+                    if (a.body == Act.Body.STAND || a.body == Act.Body.KNEEL) {
+                        val o = a.y * side
+                        if (o > e + 0.15f) check(a.z >= qz - 0.05f) { "$who: person $i in the quay, ${a.z} at $t" }
+                        if (kotlin.math.abs(a.y) < 0.4f) check(kotlin.math.abs(a.z - B.SOLE) < 0.14f) { "$who: person $i off the floor, ${a.z} at %.2f %.2f, $t".format(a.x, a.y) }
+                        // through the doorway and the gate, not through the walls
+                        if (o < 1.3f && kotlin.math.abs(a.x - B.AFT) < 0.06f) check(kotlin.math.abs(a.y) < B.DOOR - 0.05f) { "$who: person $i through the cabin's wall at y ${a.y}, $t" }
+                        if (kotlin.math.abs(o - 1.2f) < 0.08f) check(kotlin.math.abs(a.x - B.GATE_X) < B.GATE_HALF - 0.05f) { "$who: person $i through the bulwark at x ${a.x}, $t" }
+                    }
+                    // hands: within an arm of the shoulders
+                    for (g in listOfNotNull(a.left, a.right)) {
+                        val hz = a.z + when (a.body) { Act.Body.STAND -> 1.40f - 0.55f * a.bend; Act.Body.KNEEL -> 0.95f - 0.3f * a.bend; Act.Body.SIT -> 0.55f; else -> 0.2f }
+                        val f = 0.45f * a.bend; val r = kotlin.math.sqrt((g.p[0] - a.x - kotlin.math.cos(a.yaw) * f).let { it * it } + (g.p[1] - a.y - kotlin.math.sin(a.yaw) * f).let { it * it } + (g.p[2] - hz).let { it * it })
+                        check(r < 1.02f) { "$who: person $i reaches %.2f m at %.2f (${a.body})".format(r, t) }
+                    }
+                }
+                // the stretcher: a movement, never a jump; its four corners out of the cabin's walls and the bulwark
+                if (sc.bedShown) {
+                    if (!bz.isNaN()) check(kotlin.math.hypot(sc.bed[0] - bx, sc.bed[1] - by) < 0.06f && kotlin.math.abs(sc.bed[2] - bz) < 0.05f) { "$who: the stretcher jumps at $t: ${sc.bed.toList()}" }
+                    bx = sc.bed[0]; by = sc.bed[1]; bz = sc.bed[2]
+                    val c = kotlin.math.cos(sc.bedYaw); val sn = kotlin.math.sin(sc.bedYaw)
+                    for (k in -10..10) for (w in listOf(-0.27f, 0.27f)) {
+                        val x = bx + c * k * 0.1f - sn * w; val y = by + sn * k * 0.1f + c * w
+                        if (kotlin.math.abs(x - B.AFT) < 0.05f) check(kotlin.math.abs(y) < B.DOOR + 0.001f) { "$who: the stretcher through the cabin's aft wall at y %.2f, $t".format(y) }
+                        if (kotlin.math.abs(y * side - 1.2f) < 0.06f) check(x < B.GATE_X + B.GATE_HALF + 0.05f && bz > 1.0f) { "$who: the stretcher through the bulwark at x %.2f, $t".format(x) }
+                    }
+                } else bz = Float.NaN
+                t += dt
+            }
+            if (sit) out.add("$who %.0f s".format(sc.duration))
+        }
+        out.joinToString(", ")
+    }
+    test("ambulance: the heart monitor and the siren's key clear every other box, whatever the screen") {
+        var n = 0
+        for (q in listOf(listOf(2340f, 1080f, 3f), listOf(1600f, 720f, 2f), listOf(2400f, 1080f, 2.625f), listOf(1280f, 720f, 2f))) for (cut in listOf(emptyList(), listOf(floatArrayOf(0f, q[1] * 0.45f, 90f, q[1] * 0.55f)))) {
+            val l = HudSafe.Layout(q[0], q[1], q[2], cut); val b = l.boxes(true) + mapOf("banner" to l.banner(true, true, true).box); val v = HudSafe.vitals(l); val s = HudSafe.siren(l)
+            check(!HudSafe.overlaps(v, s)) { "monitor on the siren" }
+            for ((name, r) in b) if (name != "cans" && name != "fuel") for (m in listOf(v, s)) { check(!HudSafe.overlaps(m, r)) { "on $name at ${q[0]} x ${q[1]}" }; n++ }
+        }
+        "$n pairs"
+    }
+    test("ambulance: quays wide enough for the stretcher, reached by the boat, all over the city") {
+        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { it.kind == 1 || CallPoint.usable(it, world) }
+        val ok = pts.filter { it.kind == 0 }.mapNotNull { AmbPlaces.fit(it, world) }
+        check(ok.size >= 60) { "only ${ok.size} of ${pts.count { it.kind == 0 }} quays" }
+        for (p in ok) for (h in listOf(kotlin.math.atan2(p.nx, -p.ny), kotlin.math.atan2(-p.nx, p.ny))) {
+            val b = AmbPlaces.berth(p, h); val c = kotlin.math.cos(b.h); val s = kotlin.math.sin(b.h)
+            for (k in -9..9) { val l = k * 0.54f; check(world.solid(b.x + c * l, b.y + s * l) < 0.5f) { "${p.name}: the boat lies on land" } }
+            val gx = AmbBoat.WAY_X + AmbulanceScene.PATIENT_DX; val gy = b.side * (b.edge + 1.7f)
+            check(kotlin.math.hypot(b.x + c * gx - s * gy - (p.x - p.nx * 1.7f), b.y + s * gx + c * gy - (p.y - p.ny * 1.7f)) < 0.02f) { "${p.name}: the patient moves with the boat" }
+        }
+        val hs = pts.first { it.name == "Ospedale" }
+        for (h in listOf(kotlin.math.atan2(hs.nx, -hs.ny), kotlin.math.atan2(-hs.nx, hs.ny))) { val b = AmbPlaces.berth(hs, h); val c = kotlin.math.cos(b.h); val s = kotlin.math.sin(b.h)
+            for (k in -9..9) check(world.solid(b.x + c * k * 0.54f, b.y + s * k * 0.54f) < 0.5f) { "Ospedale: the boat lies on land" } }
+        JobRules.parse(File(assets, "jobs/jobs.txt").readText()); val pl = RoutePlanner(world); val st = JobRules.start("ambulanza", pts, 0f, 0f)!!; val all = ok + hs; var x = st.x; var y = st.y; val rnd = java.util.Random(5); val r = JobRules.boats.getValue("ambulanza")
+        for (k in 0 until 6) { val t = JobTrips.pick("ambulanza", all, emptyList(), listOf("Ospedale"), x, y, pl, rnd) ?: throw Failed("nobody to help from $x, $y")
+            val w = pl.routeFit(t.a.cx, t.a.cy, t.b.cx, t.b.cy, r.beam, r.air) ?: throw Failed("no way from ${t.a.name}"); check(RouteFit.problem(w, world, r.beam, r.air, Obstacles.headroom) == null) { "does not fit from ${t.a.name}" }; x = t.b.cx; y = t.b.cy }
+        "${ok.size} of ${pts.count { it.kind == 0 }} quays"
+    }
+    test("ambulance: lights and siren, the radio, the kit, dawdling and hard stops") {
+        val a = CallPoint(0f, 0f, 0f, 1f, 0, "Prova"); val m = Ambulance(world, 11L)
+        m.siren = true; check(m.beacons) { "the siren without its lights" }; m.beacons = false; check(!m.siren) { "the siren with the lights off" }
+        val r = java.util.Random(3); val seen = HashSet<String>()
+        repeat(400) { val c = AmbCall.make(JobTrip(a, a, 500f, 800f, false), r.nextLong()); seen.add(c.symptoms); check(c.kits.size == 3 && c.kits.toSet().size == 3 && c.kit in c.kits) { "kits ${c.kits} for ${c.kit}" }
+            if ("bambino" in c.symptoms) check(c.female && "Signora" in c.patient) { "a birth: ${c.patient}" } }
+        check(seen.size >= 18) { "only ${seen.size} cases" }
+        val p = PatientState(TriageCode.RED, 5L, 0, 0); val q = PatientState(TriageCode.RED, 5L, 0, 0); q.treat(); check(q.condition > p.condition + 5f) { "the kit doesn't help" }
+        repeat(600) { p.update(0.05f, 0f, 0f, 0f, 60f); q.update(0.05f, 0f, 0f, 0f, 60f) }; check(q.condition - p.condition > 7f) { "the kit doesn't last" }
+        val b = p.condition; repeat(20) { p.jolt(1f, 0.05f) }; check(p.condition < b - 0.8f && p.stress > 0.3f) { "a hard stop does nothing" }
+        "${seen.size} cases"
+    }
+    test("ambulance: a whole call, smooth or rough: the patient's condition, the heart, the marks, the pay") {
+        JobRules.parse(File(assets, "jobs/jobs.txt").readText())
+        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world); val hs = pts.first { it.name == "Ospedale" }
+        val a = pts.filter { it.kind == 0 && CallPoint.usable(it, world) }.firstNotNullOf { AmbPlaces.fit(it, world) }
+        fun shift(rough: Boolean, soft: Int): Ambulance.Result {
+            val m = Ambulance(world, 7L); m.softLevel = soft; m.careLevel = soft; m.assign(JobTrip(a, hs, 700f, 1100f, false)); val c = m.call!!
+            check(c.symptoms.isNotEmpty() && c.address == a.name && m.allowed > 30f) { "the call card" }
+            m.update(0.05f, 0f, 0f, 0f, 0f, 0f, 0f, 0f); m.accept(); check(m.phase == Ambulance.Phase.TO_PATIENT) { "not accepted" }
+            fun moorAt(p: CallPoint) { val h = kotlin.math.atan2(p.nx, -p.ny); m.update(0.05f, p.cx, p.cy, h, 0.5f, 0f, 0f, 0f); check(m.canMoor && m.moor(p.cx, p.cy, h)) { "no mooring: ${m.hint}" } }
+            // across the quay: no button, and no mooring for who turns after it showed
+            val al = kotlin.math.atan2(a.nx, -a.ny); m.update(0.05f, a.cx, a.cy, al + 1.57f, 0.5f, 0f, 0f, 0f); check(!m.canMoor && m.hint.contains("parallelo")) { "crosswise: '${m.hint}'" }
+            m.update(0.05f, a.cx, a.cy, al, 0.5f, 0f, 0f, 0f); check(m.canMoor && !m.moor(a.cx, a.cy, al + 1.57f)) { "moored crosswise" }
+            moorAt(a); var n = 0
+            while (m.phase != Ambulance.Phase.TO_HOSPITAL && n++ < 3000) m.update(0.05f, m.auto[0], m.auto[1], m.auto[2], 0f, 0f, 0f, 0f)
+            check(m.phase == Ambulance.Phase.TO_HOSPITAL && m.loaded) { "stuck in ${m.phase}" }
+            val hr0 = m.state!!.heart
+            for (k in 0 until 1200) m.update(0.05f, 0f, 0f, 0f, 15f, if (rough && k % 40 < 20) 9f else 1f, if (rough && k % 300 == 7) 5f else 0f, 0f)
+            if (rough) check(m.state!!.heart > hr0) { "the heart did not answer" }
+            check(m.hospitalNear()) { "no doctors" }; moorAt(hs); n = 0; var paid = 0f
+            while (m.phase != Ambulance.Phase.RESULT && n++ < 3000) for (e in m.update(0.05f, m.auto[0], m.auto[1], m.auto[2], 0f, 0f, 0f, 0f)) if (e is Ambulance.Ev.Paid) paid = e.eur
+            check(paid > 50f && m.result!!.eur == paid) { "paid $paid" }
+            n = 0; while (m.phase != Ambulance.Phase.IDLE && n++ < 400) m.update(0.05f, 0f, 0f, 0f, 0f, 0f, 0f, 0f); check(m.phase == Ambulance.Phase.IDLE) { "never ready for the next" }
+            return m.result!!
+        }
+        val good = shift(false, 0); val bad = shift(true, 0); val soft = shift(true, 5)
+        check(good.stars > bad.stars && good.eur > bad.eur && good.condition > bad.condition + 5f) { "care does not pay: ${good.stars}/${good.eur} against ${bad.stars}/${bad.eur}" }
+        check(soft.condition > bad.condition + 3f) { "the suspension does nothing: ${soft.condition} against ${bad.condition}" }
+        check(good.eur / bad.eur < 2.05f) { "too far apart: ${good.eur} / ${bad.eur}" }
+        // the trace: one tall beat, quiet either side of it
+        var top = 0f; var at = 0f; for (k in 0..200) { val v = PatientState.ecg(k / 200f); if (v > top) { top = v; at = k / 200f } }; check(at in 0.27f..0.33f && kotlin.math.abs(PatientState.ecg(0.9f)) < 0.02f) { "ecg" }
+        "smooth ${good.stars} stars € ${good.eur.toInt()}, rough ${bad.stars} stars € ${bad.eur.toInt()}, rough with all upgrades ${soft.stars} stars"
     }
     test("words into a box: broken between words, smaller when they must, never cut") {
         val W = com.blazebaal.venice.core.WordFit
@@ -1166,6 +1251,72 @@ private fun Suite.define() {
         for (e in listOf(-40f, -5f, 0f, 5f, 30f, 70f)) { Grade.of(e, 0.5f, 0.5f, 0.5f, o); check(o.all { kotlin.math.abs(it) < 0.15f }) { "too strong at $e: ${o.toList()}" } }
         "ok"
     }
+    test("canals: every small canal of the centre can be entered, with the boats moored and the bridges standing") {
+        val w = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
+        fun mesh(name: String) = File(assets, "bridges/$name.mesh").takeIf { it.isFile }?.inputStream()?.let { FleetBake.readMesh(it) }
+        val boxes = FleetBake.bridgeBlocks(File(assets, "bridges/bridges.txt").readLines(), { mesh(it) }, w).toMutableList()
+        val place = FleetBake.moored(BoatCatalog(File(assets, "boats/catalog.txt").readLines()))
+        val x0 = -1950f; val y0 = -330f; val nx = 4800; val ny = 2200; val solid = BooleanArray(nx * ny); var boats = 0
+        for (ty in 0 until w.map.tilesY) for (tx in 0 until w.map.tilesX) { val ox = w.map.minX + tx * 256f; val oy = w.map.minY + ty * 256f
+            if (ox + 256f < x0 || oy + 256f < y0 || ox > x0 + nx / 2 || oy > y0 + ny / 2) continue
+            w.tile(tx, ty)?.let { t -> val m = place(t); boats += m.size; boxes.addAll(m) } }
+        for (j in 0 until ny) for (i in 0 until nx) if (w.solid(x0 + (i + 0.5f) / 2, y0 + (j + 0.5f) / 2) > 0.5f) solid[j * nx + i] = true
+        for (o in boxes) { val r = o[3] + o[4]; val c = cos(o[2]); val s = sin(o[2])
+            for (j in max(0, ((o[1] - r - y0) * 2).toInt())..min(ny - 1, ((o[1] + r - y0) * 2).toInt())) for (i in max(0, ((o[0] - r - x0) * 2).toInt())..min(nx - 1, ((o[0] + r - x0) * 2).toInt())) {
+                val dx = x0 + (i + 0.5f) / 2 - o[0]; val dy = y0 + (j + 0.5f) / 2 - o[1]
+                if (abs(dx * c + dy * s) < o[3] && abs(-dx * s + dy * c) < o[4]) solid[j * nx + i] = true } }
+        // where the middle of a boat 2.6 m wide can be, flooded from the Canal Grande at the Accademia
+        val d = FloatArray(nx * ny) { if (solid[it]) 0f else 99f }
+        for (j in 1 until ny) for (i in 1 until nx - 1) { val k = j * nx + i; d[k] = min(d[k], min(min(d[k - 1], d[k - nx]) + 0.5f, min(d[k - nx - 1], d[k - nx + 1]) + 0.707f)) }
+        for (j in ny - 2 downTo 0) for (i in nx - 2 downTo 1) { val k = j * nx + i; d[k] = min(d[k], min(min(d[k + 1], d[k + nx]) + 0.5f, min(d[k + nx - 1], d[k + nx + 1]) + 0.707f)) }
+        val seen = BooleanArray(nx * ny); val q = IntArray(nx * ny); var h = 0; var e = 0
+        val s0 = ((-255f - y0) * 2).toInt() * nx + ((-788f - x0) * 2).toInt(); check(d[s0] > 1.3f) { "the Canal Grande under the Accademia bridge is blocked" }
+        q[e++] = s0; seen[s0] = true
+        while (h < e) { val k = q[h++]; val i = k % nx; val j = k / nx; if (i < 1 || j < 1 || i > nx - 2 || j > ny - 2) continue
+            for (n in intArrayOf(k - 1, k + 1, k - nx, k + nx, k - nx - 1, k - nx + 1, k + nx - 1, k + nx + 1)) if (!seen[n] && d[n] > 1.3f) { seen[n] = true; q[e++] = n } }
+        val spots = linkedMapOf("Rio de Ca' Michiel" to (-568f to 140f), "Santo Stefano" to (-588f to -37f), "Rio del Cappello" to (-60f to 93f), "Rio del Vin" to (253f to 20f),
+            "Rio Orseolo" to (-207f to 68f), "Rio dei Fuseri" to (-270f to 80f), "Rio dei Ferai" to (-167f to 199f), "Sant'Anzolo" to (-576f to 8f), "Rio dei Meloni" to (-555f to 354f), "Burchielle" to (-1757f to 267f),
+            "San Provolo" to (320f to 174f), "Ca' Cappello" to (-686f to 306f), "Palazzo Barbaro" to (-712f to -217f), "Rio de San Polo side" to (-645f to 380f), "Rio San Luca" to (-277f to 324f))
+        val shut = spots.filter { (_, p) -> (-8..8).none { a -> (-8..8).any { b -> seen[(((p.second - y0) * 2).toInt() + a) * nx + ((p.first - x0) * 2).toInt() + b] } } }.keys
+        check(shut.isEmpty()) { "canals a boat cannot get into: $shut" }
+        check(boats > 1000) { "the quays are empty: $boats boats" }
+        "${spots.size} canals reached from the Canal Grande, $boats boats moored"
+    }
+
+    test("canals cut open: no house stands across them") {
+        val w = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
+        for ((n, p) in MapFixes.canals.withIndex()) for (i in 0 until p.size / 3 - 1) for (k in 0..4) {
+            val x = p[i * 3] + (p[i * 3 + 3] - p[i * 3]) * k / 4; val y = p[i * 3 + 1] + (p[i * 3 + 4] - p[i * 3 + 1]) * k / 4
+            check(w.solid(x, y) < 0.3f) { "canal $n is not water at $x,$y" }
+            val (tx, ty) = w.tileCoords(x, y)
+            for (dx in -1..1) for (dy in -1..1) { val t = w.tile(tx + dx, ty + dy) ?: continue
+                for (b in t.buildings) { val m = b.ringSizes[0]; var inside = false; var j = m - 1; val px = x - t.ox; val py = y - t.oy
+                    for (q in 0 until m) { val xi = b.xy[q * 2]; val yi = b.xy[q * 2 + 1]; val xj = b.xy[j * 2]; val yj = b.xy[j * 2 + 1]
+                        if ((yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inside = !inside; j = q }
+                    check(!inside) { "a house stands in canal $n at $x,$y" } } }
+        }
+        "${MapFixes.canals.size} canals clear along their middle"
+    }
+
+    test("Accademia bridge: its real measures, both ends on the quays, room for a vaporetto") {
+        val w = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
+        fun mesh(n: String) = File(assets, "bridges/$n.mesh").inputStream().let { FleetBake.readMesh(it) }
+        val d = mesh("bridge_accademia"); val p = File(assets, "bridges/bridges.txt").readLines().first { it.startsWith("bridge_accademia ") }.split(" ").drop(1).map { it.toFloat() }
+        check(p[3] == 1f && p[4] == 1f && p[5] == 1f) { "the bridge is stretched: $p" }
+        val r = Math.toRadians(p[2].toDouble()).toFloat()
+        fun at(x: Float) = w.solid(p[0] + cos(r) * x, p[1] + sin(r) * x)
+        check(at(-26.5f) > 0.5f && at(26.5f) > 0.5f) { "an end hangs over the water" }
+        check((-22..22).all { at(it.toFloat()) < 0.3f }) { "land under the span" }
+        var crown = 0f; var under = 99f
+        for (i in d.indices step STRIDE) if (abs(d[i]) < 1.5f) { under = min(under, d[i + 2]); if (d[i + 5] > 0.9f && abs(d[i + 1]) < 2.6f && d[i + 2] < 8f) crown = max(crown, d[i + 2]) }
+        check(crown in 7.4f..7.8f) { "crown at $crown m, the real one is at 7.60" }
+        check(under > 5f) { "only $under m under the crown" }
+        val out = ArrayList<FloatArray>(); BridgeBlocks.blocks(d, p[0], p[1], r, 1f, 1f, 1f, 0f, out) { x, y -> w.solid(x, y) < 0.3f }
+        check(out.none { val dx = it[0] - p[0]; val dy = it[1] - p[1]; hypot(dx, dy) - it[3] < 19f }) { "the arch blocks the middle of the canal" }
+        check(d.size / STRIDE / 3 < 11508) { "heavier than the bridge it replaces" }
+        "crown $crown m, $under m under it, ${d.size / STRIDE / 3} triangles"
+    }
+
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }
@@ -2783,6 +2934,98 @@ private fun Suite.define() {
         }
         check(sum.isFinite()) { "bad transforms" }
         "checksum $sum"
+    }
+
+    // ---- people on their feet (core/BodyPose), on real character files: two MetaHumans and a Rocketbox
+    val bodies = listOf("mhp_lorenzo" to 1f, "mhp_ada" to 0.94f, "rb_m01" to 1.05f)
+    fun rig(id: String) = File(assets, "characters/$id.chr").inputStream().use { BodyRig.read(it) }
+    fun d3(a: FloatArray, b: FloatArray) = kotlin.math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]))
+    fun unit(x: Float, y: Float, z: Float): FloatArray { val l = kotlin.math.sqrt(x * x + y * y + z * z); return floatArrayOf(x / l, y / l, z / l) }
+    test("person: planted feet don't slide, walking forward, back, sideways, round a bend, in place") {
+        var worst = 0f; var steps = 0; var most = ""
+        for ((id, h) in bodies) for (way in listOf("ahead", "slow", "back", "side", "bend", "turn")) {
+            val r = rig(id); val b = BodyPose(r); val a = Act(); val dt = 1f / 60f
+            val was = Array(2) { FloatArray(3) }; val now = FloatArray(3); val since = floatArrayOf(9f, 9f); val up = booleanArrayOf(false, false)
+            for (f in 0 until 420) {
+                val t = f * dt; val go = if (t < 0.3f || t > 5.5f) 0f else min(1f, (t - 0.3f) * 3f)
+                when (way) { "ahead" -> a.x += 1.3f * go * dt; "slow" -> a.x += 0.4f * go * dt; "back" -> a.x -= 0.7f * go * dt; "side" -> a.y += 0.5f * go * dt
+                    "bend" -> { a.yaw += 0.6f * go * dt; a.x += cos(a.yaw) * 1.2f * go * dt; a.y += sin(a.yaw) * 1.2f * go * dt }; "turn" -> a.yaw += 1.6f * go * dt }
+                b.update(a, dt, h)
+                check(b.skin.all { it.isFinite() }) { "$id $way: not a number at frame $f" }
+                for (i in 0..1) {
+                    b.joint(r.toe[i], now)
+                    if (b.planted(i)) { if (up[i]) { steps++; up[i] = false; since[i] = 0f }; since[i] += dt
+                        // (a foot landing on its heel lays its toes down for a moment)
+                        if (since[i] > 0.2f && f > 1) { val v = hypot(now[0] - was[i][0], now[1] - was[i][1]) / dt; if (v > worst) { worst = v; most = "$id $way frame $f" } }
+                        check(now[2] > -0.02f && now[2] < 0.09f || since[i] < 0.2f) { "$id $way: planted foot's ball at height ${now[2]}" }
+                    } else up[i] = true
+                    now.copyInto(was[i])
+                }
+            }
+            check(way == "turn" || steps > 0) { "$id $way: no steps" }
+        }
+        check(worst < 0.03f) { "a planted foot moves at $worst m/s ($most)" }
+        "$steps steps, a planted foot moves at most %.1f mm/s".format(worst * 1000f)
+    }
+    test("person: hands are on what they hold, wrists stay human, every finger touches and none goes in") {
+        var off = 0f; var flex = 0f; var side = 0f; var inside = 0f; var air = 0f
+        for ((id, h) in bodies) {
+            val r = rig(id)
+            for (rad in listOf(0.007f, 0.013f, 0.021f, 0.030f)) {
+                val b = BodyPose(r); val a = Act(); val dt = 1f / 60f
+                for (f in 0 until 400) {
+                    // two hands on one bar that goes about in front of the body while the body leans and turns
+                    val t = f * dt; a.lean = 0.12f * sin(t * 2f); a.twist = 0.3f * sin(t * 1.3f); a.bend = 0.12f + 0.12f * sin(t * 0.9f)
+                    if (f > 20) { val m = floatArrayOf(0.36f + 0.05f * sin(t * 3f), 0.05f * cos(t * 2f), 1.10f + 0.07f * sin(t * 1.7f)); val u = unit(0.25f, 1f, 0.3f * sin(t))
+                        val bk = unit(-0.4f, 0f, 0.9f)
+                        a.left = Grip(FloatArray(3) { m[it] + u[it] * 0.2f }, FloatArray(3) { -u[it] }, bk, rad); a.right = Grip(FloatArray(3) { m[it] - u[it] * 0.2f }, u, bk, rad) }
+                    b.update(a, dt, h)
+                    if (f > 60) for (s in 0..1) { val g = if (s == 0) a.left!! else a.right!!; off = max(off, d3(g.p, b.hands[s])); flex = max(flex, abs(b.wrist[s][0])); side = max(side, abs(b.wrist[s][1]))
+                        // the hand itself, not only what it says: from the wrist's joint
+                        val w = FloatArray(3); b.joint(r.hand[s], w); check(d3(w, g.p) < 0.16f * h) { "$id: wrist ${d3(w, g.p)} m from the bar" } }
+                }
+                for (s in 0..1) for (f in 0..4) { val c = r.clearance(s, f, b.shape(s), rad / h); inside = max(inside, -c); if (f > 0) air = max(air, c) }
+            }
+        }
+        check(off < 0.005f) { "a hand is ${off * 1000f} mm off its grip" }
+        check(flex < 1.3f && side < 0.6f) { "wrist bent $flex, $side" }
+        check(inside < 0.0015f) { "a finger is ${inside * 1000f} mm inside the bar" }
+        check(air < 0.002f) { "a finger is ${air * 1000f} mm off the bar" }
+        "hands within %.2f mm, wrists up to %.0f and %.0f deg, fingers in %.2f mm, off %.2f mm".format(off * 1000f, flex * 57.3f, side * 57.3f, inside * 1000f, air * 1000f)
+    }
+    test("person: every change is a movement: no jump, no overlong bone, whatever the act does") {
+        val rnd = java.util.Random(7); var fast = 0f; var what = ""
+        for ((id, h) in bodies) {
+            val r = rig(id); val b = BodyPose(r); val a = Act(); val dt = 1f / 60f; val was = FloatArray(r.n * 3); val p = FloatArray(3); val sk = r.hand + r.fore + r.foot + r.calf + intArrayOf(r.head, r.chest)
+            var said = "start"
+            for (f in 0 until 3600) {
+                if (f % 45 == 0) {
+                    when (rnd.nextInt(8)) {
+                        0 -> { val to = Act.Body.values()[rnd.nextInt(4)]; if (!(a.body == Act.Body.LIE && to == Act.Body.KNEEL || a.body == Act.Body.KNEEL && to == Act.Body.LIE)) a.body = to; a.z = when (a.body) { Act.Body.SIT -> 0.45f; Act.Body.LIE -> 0.4f; else -> 0f }; said = "body ${a.body}" }
+                        1 -> { a.bend = rnd.nextFloat(); said = "bend" }
+                        2 -> if (a.body == Act.Body.STAND) { a.x += rnd.nextFloat() * 2f - 1f; a.y += rnd.nextFloat() * 2f - 1f; said = "place" }
+                        3 -> if (a.body == Act.Body.STAND) { a.yaw += rnd.nextFloat() * 4f - 2f; said = "yaw" }
+                        4 -> { a.twist = rnd.nextFloat() * 1.6f - 0.8f; a.lean = rnd.nextFloat() * 0.5f - 0.25f; a.side = rnd.nextFloat() * 0.4f - 0.2f; said = "lean" }
+                        5 -> { a.left = null; a.right = null; said = "let go" }
+                        else -> { val c = cos(a.yaw); val s = sin(a.yaw); val fw = 0.35f + 0.15f * rnd.nextFloat(); val l = 0.25f * rnd.nextFloat(); val z = 0.7f + 0.6f * rnd.nextFloat(); val k = Grip.Kind.values()[rnd.nextInt(4)]
+                            val u = unit(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f); val v = unit(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f)
+                            val g = Grip(floatArrayOf(a.x + c * fw - s * l, a.y + s * fw + c * l, z), u, v, 0.01f + 0.02f * rnd.nextFloat(), k); if (rnd.nextBoolean()) a.left = g else a.right = g; said = "grip $k" }
+                    }
+                }
+                b.update(a, dt, h)
+                check(b.skin.all { it.isFinite() }) { "$id: not a number after $said" }
+                for (s in 0..1) {
+                    for (q in listOf(r.thigh[s] to r.calf[s], r.calf[s] to r.foot[s], r.upper[s] to r.fore[s], r.fore[s] to r.hand[s])) {
+                        val l0 = kotlin.math.sqrt((0..2).sumOf { (r.d(q.first, q.second, it) * r.d(q.first, q.second, it)).toDouble() }).toFloat()
+                        val l1 = kotlin.math.sqrt((0..2).sumOf { val e = b.pos[q.first * 3 + it] - b.pos[q.second * 3 + it]; (e * e).toDouble() }).toFloat(); check(abs(l1 - l0) < 0.002f) { "$id: bone ${r.names[q.first]} $l0 -> $l1 after $said" } }
+                    check(abs(b.wrist[s][0]) < 3.2f) { "$id: wrist ${b.wrist[s].toList()} after $said (frame $f)" }
+                }
+                for (j in sk) { b.joint(j, p); if (f > 0) { val v = kotlin.math.sqrt((p[0] - was[j * 3]) * (p[0] - was[j * 3]) + (p[1] - was[j * 3 + 1]) * (p[1] - was[j * 3 + 1]) + (p[2] - was[j * 3 + 2]) * (p[2] - was[j * 3 + 2])) / dt
+                    if (v > fast) { fast = v; what = "$id ${r.names[j]} after $said, frame $f" } }; for (q in 0..2) was[j * 3 + q] = p[q] }
+            }
+        }
+        check(fast < 14f) { "something jumps: $fast m/s ($what)" }
+        "3 minutes of random orders, nothing faster than %.1f m/s ($what)".format(fast)
     }
 
     test("wake solver on its own thread: same field, same texture, same buoyancy as on the render thread") {

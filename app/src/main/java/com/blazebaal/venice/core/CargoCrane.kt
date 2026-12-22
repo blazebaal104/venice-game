@@ -36,6 +36,10 @@ class CargoCrane {
     }
     /** the rope let out so that the hook block hangs at [z] */
     fun hookAt(z: Float) { goalWire = (tip[2] - z).coerceAtLeast(0.12f) }
+    /** the rope stays as it is */
+    fun hold() { goalWire = wire }
+    /** the four levers of the valve block as they stand now (-1 .. 1): slew, boom, beams, rope. They lead the arm in either mode */
+    val levers = FloatArray(4)
     fun foldUp() { fold = true; goalWire = 0.12f }
     val folded get() = fold && abs(slew) < 0.01f && boom < 0.01f && jib < FOLDED + 0.01f
     private fun off(i: Int, v: Float) = if (i == 0) abs(near(goal[0] - v)) else abs(goal[i] - v)
@@ -61,11 +65,15 @@ class CargoCrane {
             if (boom > 0.8f || !shut) { jib = to(jib, goal[2], 1.3f * r, dt) }
             if (jib > -2.6f) { slew = near(slew + turn(near(goal[0] - slew), r, dt)); ext = to(ext, goal[3], 1.4f * r, dt) }
         }
-        place(); wire = to(wire, goalWire, 1.9f * r, dt)
+        val s0 = pslew; val b0 = pboom; val e0 = pext; val w0 = wire
+        place(); wire = to(wire, goalWire, 1.9f * r, dt); pslew = slew; pboom = boom + jib; pext = ext
+        lever(0, near(slew - s0) / (1.05f * r * dt), dt); lever(1, (pboom - b0) / (1.0f * r * dt), dt); lever(2, (ext - e0) / (1.4f * r * dt), dt); lever(3, (w0 - wire) / (1.9f * r * dt), dt)
         // the block lags behind the sheave and settles
         val k = 9.81f / max(0.8f, wire); svx += (-k * swingX - 2.6f * svx) * dt - (tip[0] - was[0]) * 0.25f; svy += (-k * swingY - 2.6f * svy) * dt - (tip[1] - was[1]) * 0.25f
         swingX = (swingX + svx * dt).coerceIn(-0.25f, 0.25f); swingY = (swingY + svy * dt).coerceIn(-0.25f, 0.25f)
     }
+    private var pslew = 0f; private var pboom = FOLDED; private var pext = 0f
+    private fun lever(i: Int, v: Float, dt: Float) { val g = if (abs(v) < 0.02f) 0f else sign(v) * (0.45f + 0.55f * min(1f, abs(v))); levers[i] += (g - levers[i]) * min(1f, dt * 9f) }
     private fun turn(d: Float, r: Float, dt: Float): Float = to(0f, d, 1.05f * r, dt)
     private fun place() {
         val e = L2 + ext; val r = L1 * cos(boom) + e * cos(boom + jib) + 0.03f * sin(boom + jib); val z = L1 * sin(boom) + e * sin(boom + jib) - 0.03f * cos(boom + jib)

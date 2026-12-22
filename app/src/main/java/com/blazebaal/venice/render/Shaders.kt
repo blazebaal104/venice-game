@@ -2231,6 +2231,26 @@ layout(location=0) in vec2 aPos;
 out vec2 vUv;
 void main() { vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }
 """
+    /** the taxi's stage on the Lavori page: the job's own colour, darker towards the bottom, a glow behind the boat and
+     *  light drifting on the water. The colours are given as they must look; the final pass's tone curve is undone here */
+    const val STAGE_FS = """#version 300 es
+precision highp float;
+uniform vec3 uTop; uniform vec3 uBottom; uniform vec3 uGlow; uniform vec4 uWin; uniform float uExp; uniform float uT;
+in vec2 vUv; out vec4 o;
+void main() {
+    vec2 p = (vUv - uWin.xy) / uWin.zw;
+    vec3 c = mix(uBottom, uTop, clamp(p.y, 0.0, 1.0));
+    vec2 q = (p - vec2(0.5, 0.46)) * vec2(1.0, 1.15);
+    c = mix(c, uGlow, 0.62 * (1.0 - smoothstep(0.0, 0.62, length(q))));
+    float y = clamp((0.40 - p.y) / 0.40, 0.0, 1.0);
+    float row = floor(y * 9.0), k = fract(row * 0.618 + 0.13);
+    float line = smoothstep(0.10, 0.0, abs(fract(y * 9.0) - 0.5)) * smoothstep(0.05 + 0.09 * k, 0.0, abs(p.x - fract(row * 0.382 + 0.2) - 0.03 * sin(uT * 0.8 + row)));
+    c += vec3(0.16) * line * step(0.001, y) * (0.5 + 0.5 * sin(uT * 1.4 + row * 1.7));
+    vec3 v = pow(clamp(c, vec3(0.0), vec3(0.93)), vec3(2.2));
+    vec3 A = 2.43 * v - 2.51, B = 0.59 * v - 0.03;
+    o = vec4((-B - sqrt(max(vec3(0.0), B * B - 4.0 * A * 0.14 * v))) / (2.0 * A) / uExp, 1.0);
+}
+"""
     const val DIM_FS = """#version 300 es
 precision mediump float;
 uniform vec4 uCol; in vec2 vUv; out vec4 o;

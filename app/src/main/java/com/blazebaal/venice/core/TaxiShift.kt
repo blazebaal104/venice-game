@@ -193,8 +193,6 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     class Auto(val x: Float, val y: Float, val h: Float)
 
     companion object {
-        const val REACH = 9f          // m from the area's middle (the beacon's ring) at which ORMEGGIA appears
-        const val MOOR_V = 6f          // m/s: not faster than this to moor
         const val BOW_X = 3.6f          // m: the bow / stern cleats from the middle
         const val SOLE = 0.25f; const val DECK = 0.8f; const val QUAY = 1.1f
         /** seats: the benches along both sides of the cabin (boat frame) */
@@ -509,13 +507,9 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     private fun castOff(ev: MutableList<Ev>) { ropeOn = false; ropeT = 0f; pushT = 0f; ev.add(Ev.Dock(2)) }
 
     private fun moorHint(x: Float, y: Float, v: Float, p: CallPoint, h: Float = Float.NaN): String {
-        val d = hypot(p.cx - x, p.cy - y)
-        if (d > REACH) return "Avvicinati al punto"
-        if (!h.isNaN()) {
-            val nx0 = p.nx; val ny0 = p.ny
-            val vd = Mooring.judge(h, v, nx0, ny0)
-            if (vd == Mooring.Verdict.TOO_FAST || vd == Mooring.Verdict.BAD_ANGLE) return Mooring.hint(vd)
-        } else if (abs(v) > MOOR_V) return "Rallenta per ormeggiare"
+        // the same rule as the cargo barge and the ambulance (Mooring.missing); no heading = only the place is asked about
+        val miss = Mooring.missing(p.x, p.y, p.nx, p.ny, x, y, if (h.isNaN()) atan2(p.nx, -p.ny) else h, v, "Avvicinati al punto")
+        if (miss.isNotEmpty()) return miss
         // the way in: the water between the boat and the spot off the quay must be clear
         val ox = p.x + p.nx * 7f; val oy = p.y + p.ny * 7f
         val n = max(2, (hypot(ox - x, oy - y) / 2f).toInt())
@@ -528,8 +522,9 @@ class TaxiShift(private val world: WorldMap, private val points: List<CallPoint>
     fun moor(x: Float, y: Float, h: Float): Boolean {
         val p0 = moorTarget ?: return false
         if (!canMoor) return false
+        // asked again with the boat as it is now: the button was drawn a moment ago
+        hint = moorHint(x, y, lastV, p0, h); if (hint.isNotEmpty()) return false
         val verdict = Mooring.judge(h, lastV, p0.nx, p0.ny)
-        if (verdict == Mooring.Verdict.TOO_FAST || verdict == Mooring.Verdict.BAD_ANGLE) { hint = Mooring.hint(verdict); return false }
         // the points' directions are coarse (16 ways): the quay's real line is measured here, so the boat lies
         // parallel to it and not at a slight angle
         val p = p0

@@ -13,7 +13,11 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     companion object {
         /** the boat's middle to the edge: half its beam and the tyres */
         const val EDGE = 1.72f
-        const val PLANK_IN = 0.47f; const val PLANK_OUT = 2.04f; const val BOX = 0.42f; const val DECK = 0.985f
+        const val PLANK_IN = 0.47f; const val PLANK_OUT = 2.04f; const val BOX = 0.42f; const val DECK = 0.985f; const val HELM_X = -4.02f; const val SOLE = 0.34f; const val DOOR_X = -4.45f
+        /** the levers on the valve block, boat x, and their pivots */
+        val LEVER_X = floatArrayOf(3.455f, 3.493f, 3.531f, 3.569f); const val LEVER_Y = -0.36f; const val LEVER_Z = 1.63f
+        /** how far a lever leans at full throw (rad) */
+        const val TILT = 0.36f
         private const val PI_ = PI.toFloat()
         fun wrap(a: Float): Float { var v = a; while (v > PI_) v -= 2 * PI_; while (v < -PI_) v += 2 * PI_; return v }
     }
@@ -30,6 +34,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
         internal val from = FloatArray(4); internal val plan = ArrayDeque<Step>(); internal var t = 0f
         /** the clipboard in the left hand; writing on it 0..1 */
         var board = false; var writing = 0f
+        internal var stoop = 0f
         /** hands on the crane's levers / on a load that is coming down */
         var levers = false; var steady: CargoHold.Piece? = null
         var aboard = 0f
@@ -38,7 +43,20 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     internal class Step(val kind: Int, val x: Float = 0f, val q: Float = 0f, val secs: Float = 0f, val piece: CargoHold.Piece? = null)
     private object K { const val GO = 0; const val FACE = 1; const val TAKE = 2; const val PUT = 3; const val LOCK = 4; const val FREE = 5; const val WAIT = 6; const val LEVERS = 7 }
 
-    val people = Array(3) { Person(it) }
+    /** two carriers, the boss (or the customer), and you: at the wheel until the crane is needed */
+    val people = Array(4) { Person(it) }
+    val me get() = people[3]
+    /** you are out of the shelter */
+    val meAway get() = me.plan.isNotEmpty() || me.levers || hypot(me.x - HELM_X, me.q) > 0.06f
+    /** the player works the crane: slew (+ to port), reach (+ out), rope (+ up), -1 .. 1 each; false: it works by itself */
+    var manual = false; var inSlew = 0f; var inReach = 0f; var inRope = 0f
+    /** the crane is waiting for the player: where the hook has to go (boat frame x, y), how far it is; the next thing to do */
+    val craneOn get() = me.levers && cs != 0
+    val stage get() = cs
+    /** the height of what lies there, for the mark on it */
+    var markZ = 0f; private set
+    val aimAt = FloatArray(3); var aimOff = 0f; private set
+    private var mr = 2f; private var ma = 0f; private var over1 = false; private var delay = 0f
     val crane = CargoCrane()
     /** each piece: 0 on the quay, 1 in the hold, 2 in somebody's arms, 3 on the hook */
     val where = HashMap<CargoHold.Piece, Int>()
@@ -59,7 +77,8 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
 
     init {
         val g = if (drop) arrayOf(floatArrayOf(0.4f, 3.0f), floatArrayOf(-1.3f, 3.2f), floatArrayOf(-3.0f, 2.8f)) else arrayOf(floatArrayOf(1.4f, 3.1f), floatArrayOf(-0.9f, 3.3f), floatArrayOf(-3.2f, 2.9f))
-        for ((i, p) in people.withIndex()) { p.home = floatArrayOf(g[i][0], min(g[i][1], EDGE + depth - 0.4f), 0f); p.x = p.home[0]; p.q = p.home[1]; p.yaw = -PI_ / 2 + 0.3f * (i - 1) }
+        me.x = HELM_X; me.q = 0f; me.home = floatArrayOf(HELM_X, 0f, 0f); me.aboard = 1f
+        for ((i, p) in people.take(3).withIndex()) { p.home = floatArrayOf(g[i][0], min(g[i][1], EDGE + depth - 0.4f), 0f); p.x = p.home[0]; p.q = p.home[1]; p.yaw = -PI_ / 2 + 0.3f * (i - 1) }
         people[2].board = true
     }
 
@@ -67,9 +86,9 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     fun moored(h: Float) {
         val s = if (cos(h) * -ny + sin(h) * nx >= 0f) 1f else -1f
         // with the bow along (-ny, nx) the quay is to port
-        if (s != side) { side = s; for (p in people) { p.x = -p.x; p.yaw = wrap(PI_ - p.yaw); p.home[0] = -p.home[0] } }
+        if (s != side) { side = s; for (p in people.take(3)) { p.x = -p.x; p.yaw = wrap(PI_ - p.yaw); p.home[0] = -p.home[0] } }
         // back to where they belong on this side of things
-        for ((i, p) in people.withIndex()) { p.home[0] = (if (drop) floatArrayOf(0.4f, -1.3f, -3.0f) else floatArrayOf(1.4f, -0.9f, -3.2f))[i] }
+        for ((i, p) in people.take(3).withIndex()) { p.home[0] = (if (drop) floatArrayOf(0.4f, -1.3f, -3.0f) else floatArrayOf(1.4f, -0.9f, -3.2f))[i] }
     }
     fun boat(m: FloatArray?) { haveM = m != null && m[15] != 0f; if (haveM) System.arraycopy(m!!, 0, boatM, 0, 16) }
 
@@ -86,6 +105,8 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     }
     /** what is underfoot */
     fun ground(x: Float, q: Float): Float {
+        // the shelter's sole, a step up on the side deck, the quay
+        if (x < -3.4f && q < EDGE) return if (q < 0.70f) SOLE else if (q < 1.05f) SOLE + (0.86f - SOLE) * ((q - 0.70f) / 0.35f) else if (q < 1.40f) 0.86f else 0.86f + (quayZ - 0.86f) * ((q - 1.40f) / (EDGE - 1.40f))
         if (x > CargoHold.FORE + 0.1f) return if (q > EDGE) quayZ else if (q > 1.2f) DECK + (quayZ - DECK) * ((q - 1.2f) / (EDGE - 1.2f)) else DECK
         if (q >= PLANK_OUT || q > EDGE && abs(x - CargoHold.GATE) > 0.45f) return quayZ
         val gx = abs(x - CargoHold.GATE)
@@ -132,17 +153,19 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
             crane(dt, h, craneTurn)
             val arms = !loading || craneJobs.isEmpty() && cs == 0
             for (i in people.indices) if (people[i].plan.isEmpty() && people[i].carry == null) give(people[i], arms)
-            if (done == total && crane.folded && people.all { it.plan.isEmpty() && it.carry == null && it.aboard < 0.01f }) working = false
+            if (done == total && crane.folded && !meAway && people.take(3).all { it.plan.isEmpty() && it.carry == null && it.aboard < 0.01f }) working = false
         } else { crane.foldUp(); crane.step(dt, craneSpeed); if (signT >= 0f) signT += dt }
         for (p in people) { walk(p, dt); pose(p, dt) }
     }
     fun sign() { if (signT < 0f) signT = 0f }
-    private val operator get() = if (drop) people[1] else people[2]
+    private val operator get() = me
     private val needCrane get() = craneJobs.isNotEmpty() || cs != 0 || !crane.folded
 
     private fun give(p: Person, arms: Boolean) {
-        if (p === operator && needCrane && (loading || handJobs.isEmpty())) {
-            if (!p.levers) { route(p, 3.50f, if (side > 0f) -0.90f else 0.90f); p.plan.add(Step(K.LEVERS)) }
+        if (p === me) {
+            val wanted = needCrane && (loading || handJobs.isEmpty())
+            if (wanted && !p.levers) { route(p, 3.50f, if (side > 0f) -0.90f else 0.90f); p.plan.add(Step(K.LEVERS)) }
+            else if (!wanted && (p.levers || meAway)) { p.levers = false; if (hypot(p.x - HELM_X, p.q) > 0.06f) route(p, HELM_X, 0f) }
             return
         }
         if (p.levers) { p.levers = false }
@@ -158,20 +181,23 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
         p.steady = null
         if (hypot(p.x - p.home[0], p.q - p.home[1]) > 0.3f) route(p, p.home[0], p.home[1])
     }
-    private fun Person.reach(j: CargoHold.Piece) = j.hw + 0.34f
+    private fun Person.reach(j: CargoHold.Piece) = j.hw + (if (j.hw > 0.35f) 0.26f else 0.34f)
     private fun inside(x: Float, q: Float) = q < 0.1f || x > CargoHold.FORE && q < 1.2f
     /** walk to (x, q), over the plank when the way leads aboard or ashore */
     private fun route(p: Person, x: Float, q: Float) {
         val last = p.plan.lastOrNull { it.kind == K.GO }; val fx = last?.x ?: p.x; val fq = last?.q ?: p.q
         val bow = { a: Float, b: Float -> a > CargoHold.FORE + 0.1f && b < EDGE }
+        if (helm(fx, fq) && fq < 0.6f && !helm(x, q)) { p.plan.add(Step(K.GO, DOOR_X + 0.1f, 0.42f)); p.plan.add(Step(K.GO, DOOR_X, EDGE + 0.42f)); route(p, x, q); return }
+        if (helm(x, q) && !helm(fx, fq)) { route(p, DOOR_X, EDGE + 0.42f); p.plan.add(Step(K.GO, DOOR_X, 0.60f)); p.plan.add(Step(K.GO, DOOR_X + 0.1f, 0.42f)); p.plan.add(Step(K.GO, x, q)); return }
         when {
-            bow(x, q) && !bow(fx, fq) -> { ashore(p, fx, fq); p.plan.add(Step(K.GO, x, EDGE + 0.45f)); p.plan.add(Step(K.GO, x, q)) }
-            bow(fx, fq) && !bow(x, q) -> { p.plan.add(Step(K.GO, fx, EDGE + 0.45f)); route(p, x, q) }
+            bow(x, q) && !bow(fx, fq) -> { ashore(p, fx, fq); p.plan.add(Step(K.GO, x, EDGE + 0.45f)); if (q < 0f) { p.plan.add(Step(K.GO, 3.13f, 0.62f)); p.plan.add(Step(K.GO, 3.13f, -0.62f)) }; p.plan.add(Step(K.GO, x, q)) }
+            bow(fx, fq) && !bow(x, q) -> { if (fq < 0f) { p.plan.add(Step(K.GO, 3.13f, -0.62f)); p.plan.add(Step(K.GO, 3.13f, 0.62f)) }; p.plan.add(Step(K.GO, fx, EDGE + 0.45f)); route(p, x, q) }
             q < EDGE && fq > EDGE -> { p.plan.add(Step(K.GO, CargoHold.GATE - 0.75f, PLANK_OUT + 0.55f)); p.plan.add(Step(K.LOCK)); p.plan.add(Step(K.GO, CargoHold.GATE, PLANK_OUT + 0.35f)); p.plan.add(Step(K.GO, CargoHold.GATE, -0.10f)); p.plan.add(Step(K.GO, x, q)); p.plan.add(Step(K.FREE)) }
             q > EDGE && fq < EDGE -> { ashore(p, fx, fq); p.plan.add(Step(K.GO, x, q)) }
             else -> p.plan.add(Step(K.GO, x, q))
         }
     }
+    private fun helm(x: Float, q: Float) = x < -3.4f && q < EDGE
     private fun ashore(p: Person, fx: Float, fq: Float) {
         if (fq > EDGE) return
         p.plan.add(Step(K.LOCK)); p.plan.add(Step(K.GO, CargoHold.GATE, -0.10f)); p.plan.add(Step(K.GO, CargoHold.GATE, PLANK_OUT + 0.45f)); p.plan.add(Step(K.GO, CargoHold.GATE - 0.35f, PLANK_OUT + 0.75f)); p.plan.add(Step(K.FREE))
@@ -203,7 +229,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
             K.PUT -> put(p, s.piece!!, dt)
         }
         if (v == 0f) p.speed *= max(0f, 1f - 8f * dt)
-        if (s == null) { val face = when { p.levers -> if (side > 0f) PI_ / 2 else -PI_ / 2; p.steady != null -> 0f; else -> -PI_ / 2 + 0.25f * (p.role - 1) }; turn(p, face, dt) }
+        if (s == null) { val face = when { p.levers -> if (side > 0f) PI_ / 2 else -PI_ / 2; p.steady != null || p === me -> 0f; else -> -PI_ / 2 + 0.25f * (p.role - 1) }; turn(p, face, dt) }
         val on = if (p.q < PLANK_OUT - 0.2f && (p.x < CargoHold.FORE + 0.1f || p.q < EDGE)) 1f else 0f; p.aboard += (on - p.aboard).coerceIn(-3f * dt, 3f * dt)
     }
     private fun turn(p: Person, yaw: Float, dt: Float): Boolean { val d = wrap(yaw - p.yaw); p.yaw = wrap(p.yaw + d.coerceIn(-3f * dt, 3f * dt)); return abs(d) < 0.08f }
@@ -235,7 +261,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
 
     // ---- the crane's round: 1 over it, 2 the rope down, 3 the slings on, 4 up and across, 5 over its place, 6 down, 7 the slings off, 8 the hook up
     private val a4 = FloatArray(4); private val b4 = FloatArray(4)
-    private fun sling(j: CargoHold.Piece) = 0.40f + 0.32f * max(j.kind.l, j.kind.w)
+    fun sling(j: CargoHold.Piece) = 0.40f + 0.32f * max(j.kind.l, j.kind.w)
     /** the hook block's origin over the sling's ring */
     private val HOOK = 0.31f
     private fun crane(dt: Float, h: CargoHold, mine: Boolean) {
@@ -250,16 +276,20 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
         val over = max(1.25f, h.top) + 0.35f; val high = max(over + j.kind.h + s + HOOK + 0.35f, 3.2f)
         val hookHigh = over + j.kind.h + s + HOOK
         fun hookOn(z: Float) = crane.hookAt(z + j.kind.h + s + HOOK)
+        markZ = if (cs <= 2) a4[2] + j.kind.h else b4[2]
         when (cs) {
-            1 -> { crane.aim(a4[0], a4[1] * side, max(high, a4[2] + j.kind.h + s + HOOK + 0.35f)); crane.hookAt(max(hookHigh, a4[2] + j.kind.h + s + HOOK + 0.25f)); if (crane.there && crane.hung) next(2) }
-            2 -> { hookOn(a4[2]); if (crane.hung && ct > 0.2f) next(3) }
+            1 -> if (!steer(a4[0], a4[1] * side, max(high, a4[2] + j.kind.h + s + HOOK + 0.35f), dt)) crane.hookAt(max(hookHigh, a4[2] + j.kind.h + s + HOOK + 0.25f)) else { crane.aim(a4[0], a4[1] * side, max(high, a4[2] + j.kind.h + s + HOOK + 0.35f)); crane.hookAt(max(hookHigh, a4[2] + j.kind.h + s + HOOK + 0.25f)); if (crane.there && crane.hung) next(2) }
+            2 -> { if (manual && inRope > -0.2f) { crane.hold(); return hang(j, b4, s, dt) }; hookOn(a4[2]); if (crane.hung && ct > 0.2f) next(3) }
             3 -> if (ct > 0.9f / craneSpeed) { sounds.add(1); hung[0] = a4[0]; hung[1] = a4[1] * side; hung[2] = a4[2]; hung[3] = a4[3] * side; where[j] = 3; j.aboard = false; h.weigh(); next(4) }
-            4 -> { hookOn(over); if (crane.hung && ct > 0.2f) next(5) }
-            5 -> { crane.aim(b4[0], b4[1] * side, high); hookOn(over); if (crane.there && ct > 0.3f) next(6) }
-            6 -> { hookOn(b4[2]); if (crane.hung && ct > 0.3f) { land(j); next(7) } }
+            4 -> { if (manual && inRope < 0.2f) { crane.hold(); return hang(j, b4, s, dt) }; hookOn(over); if (crane.hung && ct > 0.2f) next(5) }
+            5 -> if (!steer(b4[0], b4[1] * side, high, dt)) hookOn(over) else { crane.aim(b4[0], b4[1] * side, high); hookOn(over); if (crane.there && ct > 0.3f) next(6) }
+            6 -> { if (manual && inRope > -0.2f) { crane.hold(); return hang(j, b4, s, dt) }; hookOn(b4[2]); if (crane.hung && ct > 0.3f) { land(j); next(7) } }
             7 -> if (ct > 0.7f / craneSpeed) next(8)
             8 -> { crane.hookAt(hookHigh); if (crane.hung) { cp = null; next(0) } }
         }
+        hang(j, b4, s, dt)
+    }
+    private fun hang(j: CargoHold.Piece, b4: FloatArray, s: Float, dt: Float) {
         if (where[j] == 3) {
             // it hangs under the hook; near its place hands and ropes take the swing out of it
             val calm = if (cs == 6) (ct * craneSpeed / 0.8f).coerceIn(0f, 1f) else 0f
@@ -267,11 +297,23 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
             val yaw = b4[3] * side; hung[3] += wrap(yaw - hung[3]) * min(1f, dt * 2f * craneSpeed)
         }
     }
-    private fun next(s: Int) { cs = s; ct = 0f }
+    /** the player brings the hook over (x, y), boat frame, with the two levers; true: near enough, the arm settles there by itself */
+    private fun steer(x: Float, y: Float, z: Float, dt: Float): Boolean {
+        aimAt[0] = x; aimAt[1] = y; aimAt[2] = z; aimOff = hypot(crane.tip[0] - x, crane.tip[1] - y)
+        if (!manual || over1) return true
+        val dx = crane.tip[0] - CargoCrane.X; if (!opened) { mr = max(2.2f, hypot(dx, crane.tip[1])); ma = if (crane.jib < -2.6f) (if (y >= 0f) 0.9f else -0.9f) else atan2(crane.tip[1], dx); opened = true }
+        ma = wrap(ma + inSlew * 0.62f * craneSpeed * dt); mr = (mr + inReach * 1.15f * craneSpeed * dt).coerceIn(1.0f, 6.4f)
+        crane.aim(CargoCrane.X + cos(ma) * mr, sin(ma) * mr, z)
+        if (aimOff < 0.38f && crane.jib > -2.6f) { over1 = true; return true }
+        return false
+    }
+    private var opened = false
+    private fun next(s: Int) { cs = s; ct = 0f; over1 = false; opened = false }
     /** the slings are on this piece (null none); their ring is under the hook, their feet at its top corners */
     val slung: CargoHold.Piece? get() = if (cs in 3..7) cp else null
 
     // ---- how they stand and what they hold
+    private var hl = 0; private var hr = 3; private val hx = floatArrayOf(LEVER_X[0], LEVER_X[3])
     private val g3 = FloatArray(3)
     private fun grip(old: Grip?, x: Float, q: Float, z: Float, ab: Float, axX: Float, axQ: Float, axZ: Float, bX: Float, bQ: Float, bZ: Float, r: Float, k: Grip.Kind): Grip {
         world(x, q, z, ab, g3); val g = if (old != null && old.kind == k && old.radius == r) old else Grip(FloatArray(3), FloatArray(3), FloatArray(3), r, k)
@@ -295,13 +337,18 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
                 }
             }
             p.levers -> {
-                // two of the knobs on the valve block, starboard of the column
-                val pull = 0.02f * sin(ct * 3f); val q = -0.403f * side; a.lookYaw = wrap(crane.slew * side - p.yaw).coerceIn(-1.1f, 1.1f) * side; a.lookPitch = 0.1f; a.bend = 0.05f
-                val xs = floatArrayOf(3.455f, 3.569f); val li = if (lx < 0f) 0 else 1
-                a.left = grip(a.left, xs[li], q + pull * fq, DECK + 0.755f, 1f, 0f, -0.35f * side, 0.94f, -fx, -fq, 0.5f, 0.012f, Grip.Kind.PINCH); a.right = grip(a.right, xs[1 - li], q - pull * fq, DECK + 0.755f, 1f, 0f, -0.35f * side, 0.94f, -fx, -fq, 0.5f, 0.012f, Grip.Kind.PINCH)
+                // the left hand on the slew or the boom lever, the right on the beams' or the rope's: whichever is moving
+                val lv = crane.levers; a.lookYaw = wrap(crane.slew * side - p.yaw).coerceIn(-1.1f, 1.1f) * side; a.lookPitch = 0.1f; a.bend = 0.05f
+                // facing port the bow is on the right: the pair nearer the stern is the left hand's
+                val left = if (abs(lv[1]) > abs(lv[0]) + 0.05f) 1 else if (abs(lv[0]) > abs(lv[1]) + 0.05f) 0 else hl; hl = left
+                val right = if (abs(lv[2]) > abs(lv[3]) + 0.05f) 2 else if (abs(lv[3]) > abs(lv[2]) + 0.05f) 3 else hr; hr = right
+                hx[0] += (LEVER_X[left] - hx[0]) * min(1f, dt * 8f); hx[1] += (LEVER_X[right] - hx[1]) * min(1f, dt * 8f)
+                val al = lv[left] * TILT; val ar = lv[right] * TILT
+                a.left = grip(a.left, hx[0], (LEVER_Y - 0.125f * sin(al)) * side, LEVER_Z + 0.125f * cos(al), 1f, 0f, -0.35f * side, 0.94f, -fx, -fq, 0.5f, 0.012f, Grip.Kind.PINCH)
+                a.right = grip(a.right, hx[1], (LEVER_Y - 0.125f * sin(ar)) * side, LEVER_Z + 0.125f * cos(ar), 1f, 0f, -0.35f * side, 0.94f, -fx, -fq, 0.5f, 0.012f, Grip.Kind.PINCH)
             }
-            st != null && where[st] == 3 && hung[2] < quayZ + 0.9f || st != null && where[st] == 0 -> {
-                val s = quay.getValue(st); val zz = (if (where[st] == 3) hung[2] else s[2]) + min(1.05f, st.kind.h * 0.8f); val x = s[0] - st.hl - 0.015f; a.reach = 0.45f
+            st != null && p.stoop >= stoopFor(st) - 0.25f && (where[st] == 3 && hung[2] < quayZ + 0.9f || where[st] == 0) -> {
+                val s = quay.getValue(st); val zz = (if (where[st] == 3) hung[2] else s[2]) + min(1.05f, st.kind.h * 0.8f); val x = s[0] - st.hl - 0.015f; a.reach = 0.45f; p.stoop += ((1.0f - (zz - z)) / 0.75f).coerceIn(0f, 0.95f).let { it - p.stoop } * min(1f, dt * 5f); a.bend = p.stoop
                 a.left = grip(a.left, x, s[1] + 0.17f * side, zz, 0f, 0f, 0f, 1f, -1f, 0f, 0f, 0.02f, Grip.Kind.FLAT); a.right = grip(a.right, x, s[1] - 0.17f * side, zz, 0f, 0f, 0f, 1f, -1f, 0f, 0f, 0.02f, Grip.Kind.FLAT)
             }
             p.board -> {
@@ -311,12 +358,14 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
                 val w = if (signT in 0f..SIGN_S) sm(signT / 0.5f) * (1f - sm((signT - SIGN_S + 0.5f) / 0.5f)) else 0f; p.writing = w
                 if (w > 0.02f) { val t = signT; val along = -0.05f + 0.10f * ((t * 0.45f) % 1f); a.right = grip(a.right, bx - lx * along - fx * 0.05f, bq - lq * along - fq * 0.05f, bz + 0.055f + 0.008f * abs(sin(t * 13f)), 0f, -fx * 0.4f, -fq * 0.4f, 0.8f, -fx * 0.5f - lx * 0.3f, -fq * 0.5f - lq * 0.3f, 0.7f, 0.006f, Grip.Kind.PINCH); a.lookPitch = 0.55f } else { a.right = null; if (signT > SIGN_S || !working) a.lookPitch = 0.1f else a.lookPitch = 0.25f }
             }
-            else -> { a.left = null; a.right = null }
+            else -> { a.left = null; a.right = null; val g = if (st != null) stoopFor(st) else 0f; p.stoop += (g - p.stoop) * min(1f, dt * 5f); if (p.stoop > 0.02f) a.bend = p.stoop }
         }
     }
     val SIGN_S = 3.2f
     val signed get() = signT > SIGN_S
     private val c4 = FloatArray(4)
+    /** how far down the hands go for a load standing on the quay */
+    private fun stoopFor(j: CargoHold.Piece) = ((1.0f - min(1.05f, j.kind.h * 0.8f)) / 0.75f).coerceIn(0f, 0.95f)
     /** a carried piece between where it lay and the arms: x, q, foot's z, yaw */
     private fun carried(p: Person, j: CargoHold.Piece, out: FloatArray) {
         val d = 0.31f + j.hw; val hx = p.x + cos(p.yaw) * d; val hq = p.q + sin(p.yaw) * d; val hz = ground(p.x, p.q) + (if (j.kind.h > 0.7f) 0.42f else 0.86f); val hy = p.yaw + PI_ / 2; val g = p.grab

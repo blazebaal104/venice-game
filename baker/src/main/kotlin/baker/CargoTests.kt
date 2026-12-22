@@ -81,7 +81,7 @@ fun cargoTests(assets: File, world: WorldMap): List<Pair<String, () -> String>> 
         for (ld in Cargo.loads) for (hd in listOf(0f, PI.toFloat())) for (drop in listOf(false, true)) {
             val h = CargoHold(); h.set(Cargo.pack(ld, Cargo.capacity(if (hd == 0f) 0 else 5), rnd)!!); val w = CargoWork(0f, 0f, 0f, -1f, 1.1f, 3.5f, drop); w.moored(hd); val who = "${ld.id} ${if (drop) "ashore" else "aboard"} side ${w.side}"
             if (drop) { for (p in h.pieces) p.aboard = true; h.weigh(); w.unload(h, 1f) } else w.load(h, 1f)
-            val px = FloatArray(6) { Float.NaN }; val pp = HashMap<CargoHold.Piece, FloatArray>(); var t = 0f; val dt = 1f / 60
+            val px = FloatArray(8) { Float.NaN }; val pp = HashMap<CargoHold.Piece, FloatArray>(); var t = 0f; val dt = 1f / 60
             while (w.working && t < 400f) {
                 w.step(dt); t += dt
                 for ((i, p) in w.people.withIndex()) {
@@ -97,8 +97,30 @@ fun cargoTests(assets: File, world: WorldMap): List<Pair<String, () -> String>> 
         }
         out.joinToString(", ")
     }
+    test("cargo crane by hand: the levers bring the goods aboard and ashore, both ways round, and nothing moves with the hands off") {
+        setup(); val out = ArrayList<String>()
+        for (hd in listOf(0f, PI.toFloat())) for (drop in listOf(false, true)) {
+            val h = CargoHold(); h.set(Cargo.pack(Cargo.loads.first { it.id == "cantiere" }, 3000f, java.util.Random(2))!!); val w = CargoWork(0f, 0f, 0f, -1f, 1.1f, 3.5f, drop); w.moored(hd); w.manual = true
+            if (drop) { for (p in h.pieces) p.aboard = true; h.weigh(); w.unload(h, 1f) } else w.load(h, 1f)
+            var t = 0f; val dt = 1f / 60; var pulled = 0f; var still = 0f
+            while (w.working && t < 500f) {
+                w.inSlew = 0f; w.inReach = 0f; w.inRope = 0f
+                if (w.craneOn) {
+                    if (still < 3f) { still += dt } else when (w.stage) {
+                        1, 5 -> { val c = w.crane; val dx = c.tip[0] - CargoCrane.X; val a = atan2(c.tip[1], dx); val ga = atan2(w.aimAt[1], w.aimAt[0] - CargoCrane.X); w.inSlew = (CargoWork.wrap(ga - a) * 3f).coerceIn(-1f, 1f); w.inReach = ((hypot(w.aimAt[0] - CargoCrane.X, w.aimAt[1]) - hypot(dx, c.tip[1])) * 1.5f).coerceIn(-1f, 1f) }
+                        2, 6 -> w.inRope = -1f
+                        4 -> w.inRope = 1f
+                    }
+                    if (still < 3f) need(w.stage == 1 && w.done == 0) { "it works with the hands off" }
+                }
+                w.step(dt); t += dt; pulled = max(pulled, w.crane.levers.maxOf { abs(it) })
+            }
+            need(!w.working && !w.meAway) { "stuck: ${w.done} of ${h.pieces.size}, stage ${w.stage}, off ${w.aimOff}, you at ${w.me.x} ${w.me.q}" }; need(pulled > 0.5f) { "the levers never move" }; out.add("%.0f s".format(t))
+        }
+        out.joinToString(", ")
+    }
     test("cargo job: a whole delivery, careful or rough; care and time are worth it") {
-        setup(); val room = CargoRoom(world); val pl = RoutePlanner(world); val quays = points; System.err.println("DBG " + Cargo.depots.map { it.name + it.x + "," + it.y } + " " + Cargo.berth(Cargo.depots[0], quays) { room.ok(it) }?.let { "${it.x} ${it.y} ${it.cx} ${it.cy}" })
+        setup(); val room = CargoRoom(world); val pl = RoutePlanner(world); val quays = points
         fun job(rough: Boolean): CargoJob.Result {
             val j = CargoJob(world); val st = JobRules.start("merci", points, -2300f, 900f)!!; val d = Cargo.depot(quays, { room.ok(it) }, st.x, st.y, pl, null) ?: throw Wrong("no depot"); need(d.way == 0f) { "the shift starts ${d.way} m from its depot ${d.name} ${d.p.x} ${d.p.y}: ${st.x} ${st.y}" }
             j.go(d, room)

@@ -7,17 +7,17 @@
 //   glide()   the assisted last metres: from where the boat is (already nearly parallel) it slides in alongside, the
 //             heading turning only the few degrees left, slowing to the fenders; a little idle sway once tied up
 //   pushOff() casting off: the lines come off and the boat is pushed out a metre and a bit before the helm is back
-// Settings "ormeggio facile" keeps the old forgiving rule (any angle, up to 6 m/s) for whoever prefers it.
+// Settings "ormeggio facile" forgives the speed (up to 6 m/s) and the bumps, not the angle: nobody moors crosswise.
 // Pure maths: the tests drive it.
 package com.blazebaal.venice.core
 
 import kotlin.math.*
 
 object Mooring {
-    /** the forgiving old way (Settings): any angle, faster */
+    /** the forgiving way (Settings): faster, and no bump for a few degrees; still parallel */
     @Volatile var easy = false
-    const val GOOD_ANGLE = 30f          // degrees off parallel for a clean mooring
-    const val SLOPPY_ANGLE = 50f        // up to this it moors, with a bump
+    const val GOOD_ANGLE = 15f          // degrees off parallel for a clean mooring
+    const val SLOPPY_ANGLE = 28f        // up to this it moors, with a bump; more is not alongside (it used to be 50)
     const val GOOD_SPEED = 3.0f         // m/s (about 6 knots: already a lot alongside)
     const val SLOPPY_SPEED = 4.5f
     const val EASY_SPEED = 6f
@@ -31,11 +31,24 @@ object Mooring {
     }
     fun judge(heading: Float, speed: Float, nx: Float, ny: Float): Verdict {
         val v = abs(speed)
-        if (easy) return if (v > EASY_SPEED) Verdict.TOO_FAST else Verdict.CLEAN
         val a = angleOff(heading, nx, ny)
+        // the easy way forgives the speed and the last degrees, never a boat lying across the berth
+        if (easy) return if (v > EASY_SPEED) Verdict.TOO_FAST else if (a > SLOPPY_ANGLE) Verdict.BAD_ANGLE else Verdict.CLEAN
         if (v > SLOPPY_SPEED) return Verdict.TOO_FAST
         if (a > SLOPPY_ANGLE) return Verdict.BAD_ANGLE
         return if (v > GOOD_SPEED || a > GOOD_ANGLE) Verdict.SLOPPY else Verdict.CLEAN
+    }
+    /** how far from its berth a boat can call itself alongside: out from the edge, and along it (m, the boat's middle) */
+    const val NEAR_OUT = 9f; const val NEAR_ALONG = 6f
+    /** The one rule of every job: what is missing to moor at a point (px, py) of an edge facing (nx, ny), "" when
+     *  nothing is; [far] is what to say from further away. A point without a known direction asks only for the speed. */
+    fun missing(px: Float, py: Float, nx: Float, ny: Float, x: Float, y: Float, h: Float, v: Float, far: String): String {
+        val dx = x - px; val dy = y - py
+        if (hypot(nx, ny) < 0.5f) return if (hypot(dx, dy) > NEAR_OUT) far else if (abs(v) > SLOPPY_SPEED) hint(Verdict.TOO_FAST) else ""
+        val out = dx * nx + dy * ny; val along = -dx * ny + dy * nx
+        if (out > NEAR_OUT || out < -2f || abs(along) > NEAR_ALONG) return far
+        val vd = judge(h, v, nx, ny)
+        return if (vd == Verdict.TOO_FAST || vd == Verdict.BAD_ANGLE) hint(vd) else ""
     }
     fun hint(v: Verdict): String = when (v) {
         Verdict.TOO_FAST -> "Troppo veloce: rallenta per ormeggiare"

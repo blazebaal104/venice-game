@@ -28,7 +28,8 @@ load|elettro|Elettrodomestici|Negoziante|washer:2-4,carton:2-4|1.05
 load|officina|Olio per l'officina|Meccanico|drum:2-5|0.98
 load|museo|Opera d'arte|Curatrice del museo|artcase:1-1,carton:2-4|1.12
 load|giardino|Piante per un giardino|Giardiniere|cypress:2-3,sack:2-4|1.08
-# depot|Deposito merci del Tronchetto|-2217|849
+# depot|name|x|y
+depot|Deposito merci del Tronchetto|-2217|849
 depot|Scalo merci di Santa Marta|-2052|-314
 depot|Scalo merci di Sacca Fisola|-2205|-760
 depot|Magazzini della Giudecca|-1355|-1104

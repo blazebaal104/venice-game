@@ -143,11 +143,12 @@ class CargoJob(private val world: WorldMap) {
     }
 
     private fun moorHint(x: Float, y: Float, h: Float, v: Float, p: CallPoint): String {
-        if (hypot(p.cx - x, p.cy - y) > 12f) return "Avvicinati al punto"
-        val vd = Mooring.judge(h, v, p.nx, p.ny); return if (vd == Mooring.Verdict.TOO_FAST || vd == Mooring.Verdict.BAD_ANGLE) Mooring.hint(vd) else ""
+        // the one rule of every job: alongside, slow and close
+        return Mooring.missing(p.x, p.y, p.nx, p.ny, x, y, h, v, "Avvicinati al punto")
     }
     fun moor(x: Float, y: Float, h: Float): Boolean {
         val p = target ?: return false; if (!canMoor) return false
+        hint = moorHint(x, y, h, lastV, p); if (hint.isNotEmpty()) return false
         val vd = Mooring.judge(h, lastV, p.nx, p.ny); val ax = -p.ny; val ay = p.nx; val f = if (cos(h) * ax + sin(h) * ay >= 0f) 1f else -1f
         berthSide = f; val hx = ax * f; val hy = ay * f; th = atan2(hy, hx)
         tx = p.x + p.nx * CargoWork.EDGE; ty = p.y + p.ny * CargoWork.EDGE; sx = x; sy = y; sh = h; mnx = p.nx; mny = p.ny
