@@ -109,7 +109,7 @@ object PoliceRun {
     fun tick(dt: Float, boat: Boat, steps: Int, world: WorldMap, ctx: Context) {
         if (!on) { GameState.policePhase = -1; if (boat.others.isNotEmpty()) boat.others = emptyList(); return }
         if (dt <= 0f) return
-        calls(dt, boat, world, ctx)
+        calls(dt, boat, world, ctx); scoped(dt, boat)
         ev.clear()
         val r = run; ambience(dt, r)
         if (r != null) {
@@ -189,11 +189,38 @@ object PoliceRun {
     /** for the renderer: this boat leaves the traffic / comes back to it as it is */
     @Volatile var taking = -1; @Volatile var giving: Pair<Int, FloatArray>? = null
     private val met = HashMap<Int, Citizen>(); private val seenBefore = HashSet<Int>()
+    /** when the sights closed on it, for their movement */ @Volatile var lockAt = 0L; private set
     fun unlock() { lock = null }
     fun touch(x: Float, y: Float, rx: Float, ry: Float): Boolean {
         val t = tracks.filter { it.live }.minByOrNull { val a = (it.sx - x) / rx; val b = (it.sy - y) / ry; a * a + b * b } ?: return false
         val a = (t.sx - x) / rx; val b = (t.sy - y) / ry; if (a * a + b * b > 3.2f) return false
-        lock = t; Audio.event(Audio.EV_BEEP, 0.5f); return true
+        if (lock !== t) lockAt = System.currentTimeMillis(); lock = t; Audio.event(Audio.EV_BEEP, 0.5f); return true
+    }
+    // ---- the speed gun at the eye: only with the boat still
+    val gun = SpeedGun(); @Volatile var scope = false; private set; @Volatile var tapScope = false; @Volatile var tapTrigger = false; @Volatile var tapZoom = false
+    /** how fast you may drift and still hold it up */
+    val canScope get() = on && run == null && still
+    private var still = false; private val marks = ArrayList<SpeedGun.Mark>(); @Volatile var gunAt = 0L; private set
+    /** the eye it is held to, world: from the scene */
+    val gunEye = FloatArray(3)
+    /** the last readings kept, newest first */
+    class Reading(val name: String, val kmh: Float, val limit: Int, val dist: Float, val plate: String, val hour: String)
+    val readings = ArrayList<Reading>()
+    private fun scoped(dt: Float, boat: Boat) {
+        still = abs(boat.surge) < 1.4f
+        if (tapScope) { tapScope = false; if (!scope && canScope) { scope = true; gunAt = System.currentTimeMillis(); gun.aim(lock?.let { atan2(it.y - boat.y, it.x - boat.x) } ?: boat.heading); Audio.event(Audio.EV_KEY, 0.6f) } else { scope = false } }
+        if (scope && (!canScope || abs(boat.surge) > 2f)) { scope = false; Events.post("TELELASER ABBASSATO", Events.INFO, "serve la barca ferma", cooldownMs = 0) }
+        if (!scope) { tapTrigger = false; tapZoom = false; return }
+        if (tapZoom) { tapZoom = false; gun.zoom = (gun.zoom + 1) % 3; Audio.event(Audio.EV_KEY, 0.4f) }
+        val dx = com.blazebaal.venice.ui.Controls.camYawDelta; val dy = com.blazebaal.venice.ui.Controls.camPitchDelta; com.blazebaal.venice.ui.Controls.camYawDelta = 0f; com.blazebaal.venice.ui.Controls.camPitchDelta = 0f
+        while (marks.size < tracks.size) marks.add(SpeedGun.Mark(0, 0f, 0f, 0f, 0f, false, 3f)); while (marks.size > tracks.size) marks.removeAt(marks.size - 1)
+        for (i in tracks.indices) { val t = tracks[i]; val m = marks[i]; if (m.id != t.id) marks[i] = SpeedGun.Mark(t.id, 0f, 0f, 0f, 0f, false, t.len / 2f); val q = marks[i]; val ex = t.x - gunEye[0]; val ey = t.y - gunEye[1]; q.dist = hypot(ex, ey); q.yaw = atan2(ey, ex); q.pitch = atan2(0.9f - gunEye[2], q.dist); q.v = t.kmh / 3.6f; q.clear = t.seen }
+        gun.update(dt, dx * 0.55f, -dy * 0.6f, (abs(boat.roll) * 6f + boat.waveAmp * 3f).coerceIn(0.1f, 1f), marks, 170f + 22f * JobBook.lv(def, 1))
+        if (gun.tick) Audio.event(Audio.EV_BEEP, 0.25f); if (gun.tone) Audio.event(Audio.EV_BEEP, 0.9f)
+        if (gun.on >= 0) tracks.firstOrNull { it.id == gun.on }?.let { if (lock !== it) lock = it }
+        if (tapTrigger) { tapTrigger = false
+            if (gun.trigger()) { val t = tracks.firstOrNull { it.id == gun.heldId }; if (t != null) { t.saved = gun.held; lock = t; Audio.event(Audio.EV_BEEP, 1f); val c = Calendar.getInstance(); readings.add(0, Reading(t.name, gun.held, t.limit, gun.heldDist, t.plate, "%02d:%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)))); while (readings.size > 20) readings.removeAt(readings.size - 1) } }
+            else Audio.event(Audio.EV_KEY, 0.3f) }
     }
     private val NAMES = mapOf("barchino" to "Barchino", "topa" to "Topa", "sandolo" to "Sandolo a motore", "sciopon" to "S'ciopon", "mototopo" to "Mototopo", "barge" to "Chiatta", "taxi" to "Motoscafo", "lancia" to "Lancia", "gondola" to "Gondola")
     /** the traffic as drawn this frame; [vp] the camera's matrix */
@@ -215,7 +242,7 @@ object PoliceRun {
         lock?.let { l -> if (keep.none { it === l }) lock = null }
         // the gauge, steady on it, saves a reading by itself; or you do
         lock?.let { l -> if (l.seen && l.over > 0f && l.dist < 160f) l.steady += dt else l.steady = 0f
-            if ((tapSave || l.steady > 2.5f) && l.saved == 0f && l.seen) { l.saved = l.kmh; Audio.event(Audio.EV_BEEP, 1f); if (l.over > 0f) mate("${l.kmh.roundToInt()} dove il limite è ${l.limit}. Lo fermiamo?") } }
+            if ((tapSave || !scope && l.steady > 2.5f) && l.saved == 0f && l.seen) { l.saved = l.kmh; Audio.event(Audio.EV_BEEP, 1f); if (l.over > 0f) mate("${l.kmh.roundToInt()} dove il limite è ${l.limit}. Lo fermiamo?") } }
         tapSave = false
     }
     /** always the same person in the same boat, lost and found again */
@@ -328,7 +355,7 @@ object PoliceRun {
         radio = null; line = null; going = null; mine = null; radioWay = null; freeSiren = false; wageT = 0f; met.clear(); seenBefore.clear(); lock = null; tracks = emptyList(); taking = -1; giving = null; fined = 0; lateNews = null; PoliceVoice.warm(); Events.post("IN SERVIZIO", Events.GOOD, "pattuglia dove vuoi: la radio parla, decidi tu", cooldownMs = 0)
     }
     fun stop() {
-        lock = null; tracks = emptyList(); lateNews = null; run?.let { r -> if (r.call.npc >= 0 && !r.taken) { val q = r.call.pose!!.copyOf(); q[0] = r.boat.x; q[1] = r.boat.y; q[2] = r.boat.heading; q[4] = 0f; giving = r.call.npc to q } }
+        scope = false; readings.clear(); lock = null; tracks = emptyList(); lateNews = null; run?.let { r -> if (r.call.npc >= 0 && !r.taken) { val q = r.call.pose!!.copyOf(); q[0] = r.boat.x; q[1] = r.boat.y; q[2] = r.boat.heading; q[4] = 0f; giving = r.call.npc to q } }
         radio = null; line = null; going = null; mine = null; radioWay?.cancel(true); radioWay = null; freeSiren = false
         run = null; gone = null; offer = null; result = null; next?.cancel(true); next = null; way = null; wayFor = null; canBoard = false; hint = ""; direct = false
         if (on) { JobBook.active = null; GameState.clearWaypoint() }

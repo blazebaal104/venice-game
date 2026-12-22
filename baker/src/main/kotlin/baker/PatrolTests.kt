@@ -40,6 +40,14 @@ fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         must(PatrolCheck(Citizens.of(3L, 40, 6f, 2026, 12, force = Citizen.Level.CLEAN), 2026, 12).decide(PatrolCheck.Verdict.ARREST).score < -0.5f) { "arrest the innocent, and nobody minds" }
         "${PatrolLines.size} lines, $said said, everything asked takes ${longest.toInt()} s, right decisions $verdicts"
     }
+    test("patrol speed gun: a second on one boat gives its real speed; it never jumps to another, sees nothing behind a house, forgets when it slips") {
+        val g = SpeedGun(); val a = SpeedGun.Mark(1, 0f, -0.02f, 90f, 9f, true, 3f); val b = SpeedGun.Mark(2, 0.03f, -0.02f, 60f, 3f, true, 3f); g.aim(0f); var n = 0
+        while (g.lock < 1f && n < 200) { g.update(1f / 60, 0f, 0f, 0.2f, listOf(a), 160f); n++ }; must(n in 30..90 && abs(g.kmh - 32.4f) < 1.5f) { "locked after $n frames, ${g.kmh} km/h" }
+        b.yaw = 0f; for (k in 0 until 60) g.update(1f / 60, 0f, 0f, 0.2f, listOf(a, b), 160f); must(g.on != 2) { "it jumped to the boat that came between" }
+        must(!g.trigger() || g.heldId == 1) { "the wrong boat on the display" }
+        a.clear = false; for (k in 0 until 90) g.update(1f / 60, 0f, 0f, 0.2f, listOf(a), 160f); must(g.on < 0 && !g.trigger()) { "reads through walls" }
+        val far = SpeedGun.Mark(3, 0f, -0.02f, 300f, 9f, true, 3f); for (k in 0 until 90) g.update(1f / 60, 0f, 0f, 0f, listOf(far), 160f); must(g.on < 0) { "reads at 300 m" }; "locks in $n frames"
+    }
     test("patrol limits: a rio 5, the Grand Canal 7, the lagoon 20; the gauge's tolerance is taken off") {
         val W = Waterways; val o = ArrayList<String>()
         for ((n, x, y, want) in listOf(listOf("Canal Grande a Rialto", 45.43815, 12.33565, setOf(7)), listOf("Canale della Giudecca", 45.4275, 12.3260, setOf(11, 20)), listOf("laguna sud", 45.4120, 12.3300, setOf(20)))) {

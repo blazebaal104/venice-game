@@ -311,6 +311,7 @@ class HudView(ctx: Context) : View(ctx) {
                     Settings.damage && GameState.repairTowFee >= 0 && towRect().contains(x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     fishHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     ambHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    com.blazebaal.venice.jobs.PoliceRun.scope -> { if (policeHud.patrol.scopeDown(x, y)) haptic() else if (camId < 0) { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapX0 = x; tapY0 = y; tapT0 = 0L } }
                     policeHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     errandHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     traghettoHud.down(x, y) -> { haptic() }
@@ -480,6 +481,7 @@ class HudView(ctx: Context) : View(ctx) {
         com.blazebaal.venice.jobs.Profile.tick(context)
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint() && !GameState.wpJob) drawWaypointArrow()
+        policeHud.scope(lay)
         drawEvents()
         if (Settings.showFps) drawFps()
         if (GameState.loading) drawLoading()

@@ -386,6 +386,9 @@ class PoliceScene(private val ctx: Context) {
         if (w > 1f && PoliceRun.run != null) { PoliceRun.markX = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w * 0.5f + 0.5f; PoliceRun.markY = 0.5f - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w * 0.5f } else PoliceRun.markX = Float.NaN
     }
 
+    /** the eye the speed gun is held to: standing on the launch's roof ([up] true) or in its cockpit */
+    fun gunEye(out: FloatArray): Boolean { if (!have) return false; val x = -0.15f; val y = 0f; val z = 3.62f; for (i in 0..2) out[i] = me[i] * x + me[4 + i] * y + me[8 + i] * z + me[12 + i]; return true }
+
     // ---------------------------------------------------------------- light
     private fun glow(n: NavLights, x: Float, y: Float, z: Float, r: Float, g: Float, b: Float, s: Float) = n.light(me[0] * x + me[4] * y + me[8] * z + me[12], me[1] * x + me[5] * y + me[9] * z + me[13], me[2] * x + me[6] * y + me[10] * z + me[14], r, g, b, s)
     /** the blue lamps by day and night, the navigation lights after dark ([k] 0..1) */

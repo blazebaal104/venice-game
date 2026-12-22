@@ -3769,6 +3769,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         } else { wsCamOn = false; wsHallCam = false; if (Workshop.phase == Workshop.Phase.OUTSIDE) wsCaptured = false }
         val sc = scene!!
+        // the police's speed gun at the eye: its own view, its own magnification
+        if (police.on && com.blazebaal.venice.jobs.PoliceRun.scope && police.gunEye(com.blazebaal.venice.jobs.PoliceRun.gunEye)) {
+            val g = com.blazebaal.venice.jobs.PoliceRun.gun; val e = com.blazebaal.venice.jobs.PoliceRun.gunEye; val rock = (abs(boat.roll) * 6f + boat.waveAmp * 3f).coerceIn(0.1f, 1f); val a = g.aimYaw(rock); val b = g.aimPitch(rock)
+            camX = e[0]; camY = e[1]; camZ = e[2]; camFov = g.fovNow; view = Mat4.lookAt(camX, camY, camZ, camX + cos(a) * cos(b) * 10f, camY + sin(a) * cos(b) * 10f, camZ + sin(b) * 10f, 0f, 0f, 1f, sceneView)
+        }
         val proj = Mat4.perspective(Math.toRadians(camFov.toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
         if (wsShiftOn) { proj[8] += wsShiftX; proj[9] += wsShiftY }
         val vp = Mat4.mul(proj, view,sceneVP)
