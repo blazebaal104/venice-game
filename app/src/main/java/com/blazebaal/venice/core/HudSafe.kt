@@ -23,6 +23,10 @@ object HudSafe {
     }
     fun overlaps(a: FloatArray, b: FloatArray) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 
+    /** the ambulance's heart monitor, right of the damage card under the minimap, and its siren's key beside it */
+    fun vitals(l: Layout): FloatArray { val x = max(l.margin + 104 * l.s, l.damage()[2] + 8 * l.s); val y = l.margin + 118 * l.s; val dx = shiftX(x, y, x + 132 * l.s, y + 64 * l.s, l.cuts, l.w, 6 * l.s); return floatArrayOf(x + dx, y, x + dx + 132 * l.s, y + 64 * l.s) }
+    fun siren(l: Layout): FloatArray { val v = vitals(l); val x = v[2] + 10 * l.s; val y = l.margin + 134 * l.s; return floatArrayOf(x, y, x + 34 * l.s, y + 34 * l.s) }
+
     /** the HUD's main boxes on a [w] x [h] px screen at [s] px per dp, with the cutouts [cuts] (ui/HudView draws them) */
     class Layout(val w: Float, val h: Float, val s: Float, val cuts: List<FloatArray>) {
         val margin = 14 * s

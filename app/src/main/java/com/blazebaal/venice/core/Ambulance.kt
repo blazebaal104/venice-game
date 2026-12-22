@@ -1,0 +1,282 @@
+// The water ambulance's shift, as pure logic: the call (its code, the symptoms, the address, the time), the fast way
+// there, the mooring, the rescue on foot (core/AmbulanceScene), the careful way to the hospital with the patient's
+// condition and heart answering to every knock and hard turn, the hand-over, the marks and the pay.
+//   CALL         the card: accepted by a tap, or by itself after a while
+//   TO_PATIENT   siren, beacon at a fondamenta wide enough for the stretcher; MOOR_A, RESCUE
+//   TO_HOSPITAL  the patient aboard; MOOR_B at the hospital's pontoon, HANDOVER, RESULT
+package com.blazebaal.venice.core
+
+import java.util.Random
+import kotlin.math.*
+
+/** the colour codes of the Italian emergency service. [drain]: condition lost on a run of normal length, untreated */
+enum class TriageCode(val title: String, val color: Int, val slack: Float, val drain: Float, val start: Float, val heart: Float, val siren: Boolean) {
+    WHITE("CODICE BIANCO", 0xFFF2F4F5.toInt(), 1.9f, 4f, 95f, 76f, false),
+    GREEN("CODICE VERDE", 0xFF4CC97A.toInt(), 1.6f, 9f, 88f, 86f, true),
+    YELLOW("CODICE GIALLO", 0xFFFFC83A.toInt(), 1.35f, 18f, 76f, 102f, true),
+    RED("CODICE ROSSO", 0xFFFF4B3E.toInt(), 1.2f, 28f, 64f, 120f, true)
+}
+
+class AmbCall(val code: TriageCode, val patient: String, val symptoms: String, val sitting: Boolean, val relatives: Int, val seed: Long, val trip: JobTrip) {
+    val address get() = trip.a.name
+    companion object {
+        private class S(val code: TriageCode, val text: String, val sitting: Boolean)
+        private val W = TriageCode.WHITE; private val G = TriageCode.GREEN; private val Y = TriageCode.YELLOW; private val R = TriageCode.RED
+        private val ALL = listOf(
+            S(W, "Ha una caviglia gonfia, non riesce a camminare", true), S(W, "Deve fare un controllo in ospedale, cammina a fatica", true), S(W, "Mal di schiena forte, non riesce ad alzarsi", false),
+            S(G, "Febbre alta da ieri e molta debolezza", true), S(G, "È scivolato sui gradini, gli fa male il polso", true), S(G, "Giramenti di testa, si è dovuto sedere", true), S(G, "Una caduta in casa, ha male a un'anca", false),
+            S(Y, "Fa fatica a respirare", true), S(Y, "È svenuto e si è ripreso, è ancora confuso", false), S(Y, "Una reazione allergica, ha il viso gonfio", true), S(Y, "Forte dolore alla pancia", false),
+            S(R, "Dolore al petto e sudore freddo", true), S(R, "Non risponde bene, parla a fatica", false), S(R, "Ha perso i sensi, respira", false))
+        private val WHO = listOf("Signore, %d anni", "Signora, %d anni")
+        fun make(trip: JobTrip, seed: Long): AmbCall {
+            val r = Random(seed); val u = r.nextFloat()
+            // the worst codes are the rarest; a special call is always serious
+            val code = if (trip.special) (if (u < 0.5f) Y else R) else if (u < 0.14f) W else if (u < 0.45f) G else if (u < 0.80f) Y else R
+            val s = ALL.filter { it.code == code }.let { it[r.nextInt(it.size)] }
+            val f = r.nextBoolean(); val age = 34 + r.nextInt(52)
+            return AmbCall(code, WHO[if (f) 1 else 0].format(age), if (f) feminine(s.text) else s.text, s.sitting, 1 + r.nextInt(2), r.nextLong(), trip).also { it.female = f }
+        }
+        private fun feminine(t: String) = t.replace("scivolato", "scivolata").replace("gli fa male", "le fa male").replace("si è dovuto", "si è dovuta").replace("svenuto", "svenuta").replace("si è ripreso", "si è ripresa").replace("confuso", "confusa")
+    }
+    var female = false; private set
+}
+
+/** the patient: a condition 0..100 and a heart. [care] medical ladder 0..5, [soft] suspension ladder 0..5 */
+class PatientState(val code: TriageCode, seed: Long, val care: Int, val soft: Int) {
+    private val rnd = Random(seed)
+    var condition = code.start + rnd.nextFloat() * 5f; private set
+    val first = condition
+    /** 0 calm .. 1 shaken: falls by itself in a few seconds; the heart, the monitor and the paramedic show it */
+    var stress = 0f; private set
+    var heart = code.heart; private set
+    var oxygen = 98f; private set
+    var knocks = 0; private set
+    /** how much of the way was smooth, 0..1 */
+    val smooth: Float get() = if (total < 1f) 1f else (1f - rough / total).coerceIn(0f, 1f)
+    private var total = 0f; private var rough = 0f; private var beat = 0f; private var calm = 0f
+    val careK get() = 1f - 0.12f * care
+    val softK get() = 1f - 0.10f * soft
+    val word get() = if (condition > 70f) "stabile" else if (condition > 40f) "sofferente" else if (condition > 15f) "grave" else "critico"
+
+    fun hurt(points: Float) { condition = (condition - points).coerceAtLeast(3f) }
+    /** [side]: sideways push of the turn (m/s2); [impact]: a knock this frame (m/s); [slam]: a hard landing (0..) */
+    fun update(dt: Float, side: Float, impact: Float, slam: Float, par: Float) {
+        total += dt
+        hurt(code.drain / max(40f, par) * dt * careK)
+        val turn = (abs(side) - 4.5f).coerceAtLeast(0f)
+        if (turn > 0f) { hurt(turn * 0.28f * dt * softK); stress += turn * 0.16f * dt * softK; rough += dt }
+        if (slam > 0.35f) { hurt(slam * 1.1f * dt * softK); stress += slam * 0.5f * dt * softK; rough += dt * 0.7f }
+        if (impact > 1.8f) { hurt(min(18f, impact * 1.9f) * softK); stress += impact * 0.12f * softK; knocks++; rough += 4f; calm = 0f }
+        stress = (stress - dt * (0.10f + 0.02f * care)).coerceIn(0f, 1f)
+        // a gentle hand on the wheel lets the crew work: the patient picks up, never above how they were found
+        calm = if (stress < 0.15f) calm + dt else 0f
+        if (calm > 5f && condition < first) condition = min(first, condition + (0.10f + 0.06f * care) * dt)
+        val h = code.heart + 34f * stress + (100f - condition) * 0.18f; heart += (h - heart) * min(1f, dt * 0.9f)
+        val o = 98.5f - (100f - condition) * 0.09f - 2.5f * stress; oxygen += (o - oxygen) * min(1f, dt * 0.4f)
+        beat = (beat + dt * heart / 60f) % 1000f
+    }
+    val beats get() = beat
+    companion object {
+        private fun g(x: Float, m: Float, w: Float): Float { val d = (x - m) / w; return exp(-d * d) }
+        /** one heartbeat on the monitor: [p] 0..1 through the beat, the usual P, QRS, T */
+        fun ecg(p: Float): Float = 0.13f * g(p, 0.18f, 0.028f) - 0.12f * g(p, 0.275f, 0.011f) + 1.0f * g(p, 0.30f, 0.013f) - 0.26f * g(p, 0.328f, 0.013f) + 0.27f * g(p, 0.55f, 0.055f)
+    }
+}
+
+/** which fondamente the stretcher can be used on, and how the boat lies there */
+object AmbPlaces {
+    /** the fitted point if the boat can lie there either way round and there is room behind the edge, else null */
+    fun fit(p0: CallPoint, world: WorldMap): CallPoint? {
+        val p = CallPoint.fit(p0, world); if (p.kind != 0) return null
+        val tx = -p.ny; val ty = p.nx
+        // the boat's whole length to either side of the patient, open water; the way out too
+        for (k in -17..17) for (o in floatArrayOf(1.0f, 1.5f, 2.2f, 3.0f)) if (world.solid(p.x + tx * k * 0.5f + p.nx * o, p.y + ty * k * 0.5f + p.ny * o) > 0.5f) return null
+        // the quay: hard ground, clear of houses, as deep as the stretcher and its carriers
+        val t = AmbulanceScene.DEPTH
+        for (a in floatArrayOf(-2.3f, -1.2f, 0f, 1.2f, 2.3f)) { var d = 0.5f; while (d <= t) { val x = p.x + tx * a - p.nx * d; val y = p.y + ty * a - p.ny * d
+            if (world.solid(x, y) < 0.5f || housed(x, y, world)) return null; d += 0.5f } }
+        return p
+    }
+    /** inside a building's outline, or within a hand of its wall */
+    fun housed(x: Float, y: Float, world: WorldMap): Boolean {
+        val (ti, tj) = world.tileCoords(x, y)
+        for (j in tj - 1..tj + 1) for (i in ti - 1..ti + 1) { val t = world.tile(i, j) ?: continue; val lx = x - t.ox; val ly = y - t.oy
+            for (b in t.buildings) { val n = b.ringSizes.firstOrNull() ?: continue; val q = b.xy; var x0 = 1e9f; var x1 = -1e9f; var y0 = 1e9f; var y1 = -1e9f
+                for (k in 0 until n) { x0 = min(x0, q[k * 2]); x1 = max(x1, q[k * 2]); y0 = min(y0, q[k * 2 + 1]); y1 = max(y1, q[k * 2 + 1]) }
+                if (lx < x0 - 0.3f || lx > x1 + 0.3f || ly < y0 - 0.3f || ly > y1 + 0.3f) continue
+                var inside = false; var k = 0; var m = n - 1
+                while (k < n) { val ax = q[k * 2]; val ay = q[k * 2 + 1]; val bx = q[m * 2]; val by = q[m * 2 + 1]
+                    if ((ay > ly) != (by > ly) && lx < (bx - ax) * (ly - ay) / (by - ay) + ax) inside = !inside
+                    val l2 = (bx - ax) * (bx - ax) + (by - ay) * (by - ay); val u = if (l2 < 1e-6f) 0f else (((lx - ax) * (bx - ax) + (ly - ay) * (by - ay)) / l2).coerceIn(0f, 1f)
+                    if (hypot(ax + (bx - ax) * u - lx, ay + (by - ay) * u - ly) < 0.3f) return true
+                    m = k++ }
+                if (inside) return true } }
+        return false
+    }
+    /** how the boat lies at [p] when it comes in heading [h]: its middle and heading, which side the quay is on, how far
+     *  its edge is and how high */
+    class Berth(val x: Float, val y: Float, val h: Float, val side: Float, val edge: Float, val z: Float)
+    fun berth(p: CallPoint, h: Float): Berth {
+        val tx = -p.ny; val ty = p.nx; val f = if (cos(h) * tx + sin(h) * ty >= 0f) 1f else -1f
+        val hx = tx * f; val hy = ty * f; val th = atan2(hy, hx)
+        val side = if ((-hy) * (-p.nx) + hx * (-p.ny) > 0f) 1f else -1f
+        val ponton = p.kind == 1; val off = if (ponton) 1.25f else AmbBoat.HALF_BEAM + 0.2f
+        // the stern gate goes in front of the patient; at the pontoon in front of its gangway
+        val along = if (ponton && !p.midX.isNaN()) (p.midX - p.x) * tx + (p.midY - p.y) * ty else 0f
+        val gate = AmbBoat.WAY_X + (if (ponton) 0f else AmbulanceScene.PATIENT_DX)
+        return Berth(p.x + tx * along + p.nx * off - hx * gate, p.y + ty * along + p.ny * off - hy * gate, th, side, if (ponton) off + 0.35f else off, if (ponton) Ground.DECK else Ground.QUAY)
+    }
+}
+
+class Ambulance(private val world: WorldMap, seed: Long) {
+    enum class Phase { IDLE, CALL, TO_PATIENT, MOOR_A, RESCUE, TO_HOSPITAL, MOOR_B, HANDOVER, RESULT }
+    sealed class Ev {
+        class Info(val text: String, val sub: String = "", val good: Boolean = true) : Ev()
+        class Say(val text: String) : Ev()
+        class Dock(val kind: Int) : Ev()          // 0 alongside, 1 a bump, 2 cast off
+        class Paid(val eur: Float, val stars: Int) : Ev()
+        object Doors : Ev()
+    }
+    /** the last call's marks, for the card at the end */
+    class Result(val call: AmbCall, val condition: Float, val before: Float, val smooth: Float, val knocks: Int, val seconds: Float, val allowed: Float, val stars: Int, val eur: Float)
+
+    private val rnd = Random(seed)
+    var phase = Phase.IDLE; private set
+    var call: AmbCall? = null; private set
+    var state: PatientState? = null; private set
+    var result: Result? = null; private set
+    var scene: AmbulanceScene? = null; private set
+    /** the moored boat's place, NaN while there is none: x, y, heading (the scene's frame) */
+    val berth = floatArrayOf(Float.NaN, 0f, 0f)
+    var hint = ""; private set
+    val auto = FloatArray(3); var held = false; private set
+    val lines = FloatArray(6); var lineT = 0f; private set; var linesOn = false; private set; var side = 1f; private set
+    /** seconds of this phase; of the drive now on, and what it should take */
+    var t = 0f; private set; var clock = 0f; private set; var allowed = 1f; private set
+    /** the scene runs faster while this is held */
+    var hurry = false
+    var siren = true
+    var careLevel = 0; var softLevel = 0; var levels = 0
+    var done = 0; private set
+    private var time = 0f; private var par = 60f; private var late = false; private var sayT = 0f; private var opened = false
+    private var sx = 0f; private var sy = 0f; private var sh = 0f; private var nx = 0f; private var ny = 1f; private var moorDur = 2f
+    private var pushT = -1f; private var tied = 0f; private var lastV = 0f; private var tailT = -1f; private val g = FloatArray(3)
+
+    val target: CallPoint? get() = when (phase) { Phase.CALL, Phase.TO_PATIENT, Phase.MOOR_A, Phase.RESCUE -> call?.trip?.a; Phase.TO_HOSPITAL, Phase.MOOR_B, Phase.HANDOVER -> call?.trip?.b; else -> null }
+    val driving get() = phase == Phase.TO_PATIENT || phase == Phase.TO_HOSPITAL
+    val canMoor get() = driving && hint.isEmpty()
+    /** the patient is on the stretcher in the cabin */
+    val loaded get() = phase == Phase.TO_HOSPITAL || phase == Phase.MOOR_B
+    val sirenOn get() = siren && driving
+    val left get() = allowed - clock
+
+    fun assign(trip: JobTrip) {
+        val c = AmbCall.make(trip, rnd.nextLong()); call = c; state = PatientState(c.code, c.seed, careLevel, softLevel)
+        clock = 0f; allowed = 25f + JobRules.parSeconds("ambulanza", trip.toA, 0f) * c.code.slack; late = false; siren = c.code.siren
+        result = null; go(Phase.CALL); shore(true, trip.a)
+    }
+    fun accept() { if (phase == Phase.CALL) go(Phase.TO_PATIENT) }
+    private fun go(p: Phase) { phase = p; t = 0f; hint = if (driving) "Avvicinati al punto" else "" }
+
+    /** the people waiting ashore, in place before the boat is: the berth is worked out for the way it is most likely to lie */
+    private fun shore(rescue: Boolean, p: CallPoint, h: Float = atan2(p.nx, -p.ny)) {
+        val b = AmbPlaces.berth(p, h); berth[0] = b.x; berth[1] = b.y; berth[2] = b.h; side = b.side; tailT = -1f
+        val c = call!!; scene = AmbulanceScene(rescue, b.side, b.edge, b.z, c.sitting, c.relatives, careLevel >= 4); scene!!.waiting(0f)
+    }
+
+    /** [side]: the sideways push of the turn, m/s2; [slam] a hard landing on the water */
+    fun update(dt: Float, x: Float, y: Float, h: Float, v: Float, push: Float, impact: Float, slam: Float): List<Ev> {
+        val ev = ArrayList<Ev>(2); time += dt; lastV = v; val s = state; val c = call
+        if (pendingDock >= 0) { ev.add(Ev.Dock(pendingDock)); pendingDock = -1 }
+        held = false
+        if (pushT >= 0f) {
+            pushT += dt; val k = (pushT / Mooring.PUSH_S).coerceIn(0f, 1f); val o = Mooring.pushOff(k)
+            hold(from[0] + nx * o[0], from[1] + ny * o[0], from[2] - side * o[1]); if (k >= 1f) pushT = -1f
+        }
+        // the doctors walk off while you are already on your way
+        if (tailT >= 0f) { tailT += dt; val sc = scene; if (sc == null || sc.rescue || tailT > sc.tail) tailT = -1f else sc.at(sc.duration + tailT, time) }
+        t += dt
+        when (phase) {
+            Phase.IDLE -> {}
+            Phase.CALL -> { clock += dt; scene?.waiting(time); if (t > CALL_S) accept() }
+            Phase.TO_PATIENT -> {
+                clock += dt; hint = moorHint(x, y, h, v, c!!.trip.a)
+                if (!late && clock > allowed) { late = true; s!!.hurt(6f); ev.add(Ev.Info("Sei in ritardo", "il paziente peggiora", false)) }
+                scene?.waiting(time)
+            }
+            Phase.TO_HOSPITAL -> {
+                clock += dt; hint = moorHint(x, y, h, v, c!!.trip.b); val b = s!!.condition
+                s.update(dt, push, impact, slam, par); sayT -= dt
+                if (sayT <= 0f) {
+                    val w = if (impact > 1.8f) "Piano! Il paziente ha sentito il colpo" else if (abs(push) > 6.5f) "Più dolce in curva, per favore" else if (b > 40f && s.condition <= 40f) "Sta peggiorando, dobbiamo arrivare" else if (slam > 0.8f) "Prendila più piano sull'onda" else null
+                    if (w != null) { ev.add(Ev.Say(w)); sayT = 9f }
+                }
+                if (tailT < 0f) scene?.underWay(true, s.stress, time)
+            }
+            Phase.MOOR_A, Phase.MOOR_B -> {
+                val k = (t / moorDur).coerceIn(0f, 1f); Mooring.glide(k, sx, sy, sh, berth[0], berth[1], berth[2], nx, ny, g); hold(g[0], g[1], g[2])
+                lineT = ((k - 0.5f) * 2f).coerceIn(0f, 1f); scene?.waiting(time)
+                if (phase == Phase.MOOR_B) s!!.update(dt, 0f, 0f, 0f, par)
+                if (k >= 1f) { tied = 0f; opened = false; go(if (phase == Phase.MOOR_A) Phase.RESCUE else Phase.HANDOVER) }
+            }
+            Phase.RESCUE, Phase.HANDOVER -> {
+                if (hurry) t += dt * 2f
+                tied += dt; val w = Mooring.sway(tied); hold(berth[0] + nx * w[0], berth[1] + ny * w[0], berth[2] + w[1] * side)
+                val sc = scene!!; sc.at(min(t, sc.duration), time)
+                if (!opened && sc.doors > 0.02f) { opened = true; ev.add(Ev.Doors) } else if (opened && sc.doors < 0.02f) { opened = false; ev.add(Ev.Doors) }
+                if (t >= sc.duration) {
+                    linesOn = false; lineT = 0f; berth.copyInto(from); pushT = 0f; ev.add(Ev.Dock(2))
+                    if (phase == Phase.RESCUE) {
+                        clock = 0f; par = JobRules.parSeconds("ambulanza", c!!.trip.run, 0f); allowed = 25f + par * c.code.slack; go(Phase.TO_HOSPITAL); shoreLater = true
+                        ev.add(Ev.Info("Paziente a bordo", "all'Ospedale Civile, senza scossoni"))
+                    } else { tailT = 0f; ev.add(pay()); go(Phase.RESULT) }
+                }
+            }
+            Phase.RESULT -> if (t > RESULT_S) close()
+        }
+        return ev
+    }
+    private val from = FloatArray(3); private var pendingDock = -1; private var shoreLater = false
+    private fun hold(x: Float, y: Float, h: Float) { auto[0] = x; auto[1] = y; auto[2] = h; held = true }
+    /** the result has been read */
+    fun close() { if (phase == Phase.RESULT && pushT < 0f) { phase = Phase.IDLE; t = 0f } }
+
+    /** near the hospital the doctors come out: their scene replaces the empty quay behind (the crew's seats stay the same) */
+    fun hospitalNear(): Boolean { if (!shoreLater || phase != Phase.TO_HOSPITAL) return false; shoreLater = false; shore(false, call!!.trip.b); return true }
+
+    /** what the call pays: its normal time at the job's hourly rate, 0.8 .. 1.2 for how it went */
+    private fun pay(): Ev {
+        val c = call!!; val s = state!!; val onTime = !late && clock <= allowed; val kept = (s.condition / s.first).coerceIn(0f, 1f)
+        val mark = 0.55f * kept + 0.25f * s.smooth + 0.20f * (if (onTime) 1f else 0f)
+        val skill = if (s.condition < 15f) 0.6f else 0.8f + 0.4f * mark
+        val work = 36f + AmbulanceScene(true, 1f, 1.5f, 1.1f, false, 1, false).duration + scene!!.duration
+        var eur = JobRules.pay("ambulanza", c.trip.toA + c.trip.run, work, skill) * (1f + 0.03f * levels)
+        if (c.trip.special) eur *= JobRules.ranges["ambulanza"]?.specialPay ?: 1f
+        val stars = if (s.condition < 15f) 1 else (1 + (mark * 4.4f).toInt()).coerceIn(1, 5)
+        done++; result = Result(c, s.condition, s.first, s.smooth, s.knocks, clock, allowed, stars, eur)
+        return Ev.Paid(eur, stars)
+    }
+
+    private fun verdict(h: Float, v: Float, p: CallPoint) = if (hypot(p.nx, p.ny) < 0.5f) (if (abs(v) > Mooring.SLOPPY_SPEED) Mooring.Verdict.TOO_FAST else Mooring.Verdict.CLEAN) else Mooring.judge(h, v, p.nx, p.ny)
+    private fun moorHint(x: Float, y: Float, h: Float, v: Float, p: CallPoint): String {
+        // the one rule of every job: alongside, slow and close (Mooring.missing)
+        return Mooring.missing(p.x, p.y, p.nx, p.ny, x, y, h, v, "Avvicinati al punto")
+    }
+    /** the player pressed ORMEGGIA */
+    fun moor(x: Float, y: Float, h: Float): Boolean {
+        val p = target ?: return false; if (!canMoor) return false
+        // asked again with the boat as it is now: the button was drawn a moment ago
+        hint = moorHint(x, y, h, lastV, p); if (hint.isNotEmpty()) return false
+        val vd = verdict(h, lastV, p); shore(phase == Phase.TO_PATIENT, p, h); shoreLater = false
+        sx = x; sy = y; sh = h; nx = p.nx; ny = p.ny; moorDur = Mooring.glideTime(x, y, berth[0], berth[1], lastV); pushT = -1f
+        val hx = cos(berth[2]); val hy = sin(berth[2]); val posts = ArrayList<FloatArray>(); world.posts(p.x, p.y, 14f, posts)
+        val e = AmbPlaces.berth(p, h)
+        Mooring.lines(berth[0] + hx * 3.6f, berth[1] + hy * 3.6f, berth[0] - hx * 3.1f, berth[1] - hy * 3.1f, p.x, p.y, p.nx, p.ny, e.z, posts).copyInto(lines); linesOn = true; lineT = 0f
+        pendingDock = if (vd == Mooring.Verdict.SLOPPY) 1 else 0
+        if (vd == Mooring.Verdict.SLOPPY && loaded) state?.hurt(4f)
+        go(if (phase == Phase.TO_PATIENT) Phase.MOOR_A else Phase.MOOR_B); return true
+    }
+    fun stop() { phase = Phase.IDLE; held = false; linesOn = false; pushT = -1f; scene = null; call = null; state = null }
+
+    companion object { const val CALL_S = 12f; const val RESULT_S = 10f }
+}
