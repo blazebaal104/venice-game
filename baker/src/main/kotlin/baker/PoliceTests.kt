@@ -216,6 +216,16 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         for ((w, h, d) in listOf(Triple(2340f, 1080f, 2.8f), Triple(1280f, 720f, 2f), Triple(2560f, 1600f, 2f))) { val b = SwimBoxes(HudSafe.Layout(w, h, d, emptyList())); for (q in listOf(b.sign, b.pull, b.out)) need(q[0] >= 0f && q[1] >= 0f && q[2] <= w && q[3] <= h) { "off the screen: ${q.toList()}" }; need(b.out[2] < b.pull[0] && b.sign[3] < b.out[1]) { "one over the other" } }
         "back aboard in$say s; of $n out of patience $shoves pushed you, $slips slips"
     }
+    test("police custody: turned round, two clicks, you over the rail first, then they, and down on the bench, whatever the boat") {
+        val mine = Decks(File(assets, "boats/police/launch_1.mesh").inputStream().use { FleetBake.readMesh(it) }, STRIDE); val dt = 1f / 60f; val say = StringBuilder(); var n = 0
+        for (h in listOf("barchino", "topa", "mototopo", "cruiser", "gommone_45", "barge", "bowrider_60")) for (side in floatArrayOf(1f, -1f)) {
+            val f = File(assets, "boats/parts/hull_$h.mesh"); if (!f.isFile) continue; val d = Decks(f.inputStream().use { FleetBake.readMesh(it) }, STRIDE); val off = side * (1.5f + d.box[3]); val who = floatArrayOf(d.box[0] - 0.8f, 0f); val z = d.height(who[0], who[1]); if (z.isNaN()) continue
+            val w = d.way(-side, -2.6f, -1.2f, who[0], who[1], 0.85f, listOf(who)) ?: continue; val b = Boarding(); b.reset(-1.95f, side * 0.66f, Boarding.SOLE, side * 1.5708f); b.visit(Boarding.Place.DRIVER, w.map { floatArrayOf(it[0], it[1] + off, it[2]) }, side, mine); var t = 0f; while (b.walking && t < 40f) { b.update(dt, who[0], off); t += dt }
+            val c = Custody(b, side, who[0], off, z, atan2(b.y - off, b.x - who[0])); t = 0f; var clicks = 0; var px = c.him.x; var py = c.him.y; val a = Act(); var near = 9f
+            while (c.step != Custody.Step.DONE && t < 70f) { c.update(dt); b.update(dt, c.him.x, c.him.y); clicks += c.events.count { it == Custody.Ev.CLICK }; c.events.clear(); c.pose(a, null); c.hands(a); val v = kotlin.math.hypot(c.him.x - px, c.him.y - py) / dt; need(v < 2.6f) { "$h: they move at $v m/s in ${c.step}" }; if (t > 0.2f) near = min(near, kotlin.math.hypot(c.him.x - b.x, c.him.y - b.y)); px = c.him.x; py = c.him.y; t += dt }
+            need(clicks == 2 && t < 45f) { "$h side $side: $clicks clicks, ${c.step} after $t s" }; need(near > 0.38f) { "$h: through each other, $near m" }; need(a.body == Act.Body.SIT && abs(c.him.x - Custody.STOP) < 0.1f && abs(c.him.z - Boarding.SOLE) < 0.02f && !b.over) { "$h: ends at ${c.him.x} ${c.him.y} ${c.him.z}" }; n++; say.append(" $h %.0f".format(t)) }
+        need(n >= 8) { "only $n boats" }; need(PoliceKit.cuffs().all { it.isFinite() }) { "cuffs" }; "$n arrests, s:$say"
+    }
     test("police hud: the buttons, the card and the papers fit every screen and cover nothing of the hud's") {
         var n = 0
         for ((w, h, d) in listOf(Triple(2340f, 1080f, 3f), Triple(2400f, 1080f, 2.625f), Triple(1600f, 720f, 2f), Triple(1480f, 720f, 2f), Triple(3120f, 1440f, 3.5f), Triple(1280f, 720f, 2f))) for (cut in listOf(emptyList(), listOf(floatArrayOf(0f, h * 0.45f, 90f, h * 0.55f)))) {

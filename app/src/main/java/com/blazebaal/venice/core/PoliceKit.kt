@@ -129,6 +129,18 @@ object PoliceKit {
             return m.floats()
         }
     }
+    /** a pair of handcuffs, about the middle between the wrists: x forward, y from wrist to wrist, z along the forearms */
+    fun cuffs(): FloatArray {
+        val m = MeshBuilder(6000); m.color(0.62f, 0.64f, 0.67f, 0.85f)
+        for (e in intArrayOf(-1, 1)) {
+            val n = 33; val p = FloatArray(n * 3); for (q in 0..1) { for (i in 0 until n) { val a = i * 2f * PI.toFloat() / (n - 1); p[i * 3] = cos(a) * 0.034f; p[i * 3 + 1] = e * 0.058f + sin(a) * 0.031f; p[i * 3 + 2] = (q - 0.5f) * 0.007f }; tube(m, p, n, 0.0040f, 8) }
+            // the lock's housing, on the inner side, towards you
+            pad(m, -0.030f, e * 0.040f, 0f, floatArrayOf(0f, 0f, 1f), floatArrayOf(-0.86f, -0.5f * e, 0f), 0.013f, 0.0085f, 0.009f, 0.003f)
+        }
+        // three links between them
+        m.color(0.55f, 0.57f, 0.60f, 0.8f); for (k in -1..1) { val n = 17; val p = FloatArray(n * 3); for (i in 0 until n) { val a = i * 2f * PI.toFloat() / (n - 1); val u = cos(a) * 0.0105f; val w = sin(a) * 0.0058f; p[i * 3] = -0.030f + (if (k == 0) w else 0f); p[i * 3 + 1] = k * 0.0145f + u; p[i * 3 + 2] = if (k == 0) 0f else w }; tube(m, p, n, 0.0019f, 6) }
+        return m.floats()
+    }
     private const val NX = 24; private const val NZ = 36
     /** the cap sits a little lower at the back */
     private const val SLOPE = -0.10f

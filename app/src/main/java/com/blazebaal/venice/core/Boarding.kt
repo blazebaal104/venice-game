@@ -123,7 +123,7 @@ class Boarding {
     }
 
     // ---- the whole visit (your boat's frame; [side] +1 port)
-    private var path: List<FloatArray>? = null; private var hop: Hop? = null
+    private var path: List<FloatArray>? = null; /** the way you went back */ private var trail: List<FloatArray>? = null; private var hop: Hop? = null
     /** to [to] along [there]: their deck's way, already in your boat's frame, from the rail; [mine]: your own deck */
     fun visit(to: Place, there: List<FloatArray>, side: Float, mine: Decks?) {
         val old = path
@@ -141,10 +141,16 @@ class Boarding {
         }
     }
     /** false: not now (you are over the rail) */
-    fun back(side: Float): Boolean {
+    fun back(side: Float, endX: Float = -1.95f, endY: Float = side * 0.58f): Boolean {
         val h = hop ?: return false; if (hopping) return false; val l = ArrayList<Any>(); path?.let { p -> for (i in p.size - 2 downTo 0) l.add(p[i]) }
-        l.add(Hop(h.x, h.d, h.c, h.b, h.a)); l.add(floatArrayOf(-1.95f, side * 0.58f, SOLE)); path = null; go(Place.OWN, l, floatArrayOf(x, y)); return true
+        l.add(Hop(h.x, h.d, h.c, h.b, h.a)); l.add(floatArrayOf(endX, endY, SOLE)); trail = path; path = null; go(Place.OWN, l, floatArrayOf(x, y)); return true
     }
+    /** [c], who is over there at the end of your way, is to come the same one: first as far as the rail; then [follow] */
+    fun lead(c: Boarding) { val h = hop ?: return; beside(c); val l = ArrayList<Any>(); (path ?: trail)?.let { p -> for (i in p.size - 1 downTo 0) l.add(p[i]) }; c.go(Place.DRIVER, l, floatArrayOf(c.x, c.y)) }
+    /** [c] stands on the same deck as you */
+    fun beside(c: Boarding) { c.hop = hop; c.over = true }
+    /** over the rail after somebody, and along [then] */
+    fun follow(then: List<FloatArray>) { val h = hop ?: return; go(Place.OWN, listOf<Any>(Hop(h.x, h.d, h.c, h.b, h.a)) + then, floatArrayOf(x, y)) }
     /** how you stand there, into [a]; [busy]: what you are doing; [hand]: your right one when it holds something. True: it holds the papers */
     fun pose(a: Act, busy: PatrolCheck.Act?, hand: Grip): Boolean {
         a.body = Act.Body.STAND; a.x = x; a.y = y; a.z = z; a.yaw = yaw; a.stance = if (walking) 0.20f else 0.30f; a.stride = 0f; a.left = null; a.right = null; a.lean = 0f; a.side = 0f; a.twist = 0f; a.lookYaw = 0f; a.soft = true; footfall(a)
