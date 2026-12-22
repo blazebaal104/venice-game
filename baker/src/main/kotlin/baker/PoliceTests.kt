@@ -93,7 +93,7 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         fun tow(seed: Long, fast: Boolean): Triple<Pursuit.Phase, Float, Int> {
             val c = (seed..seed + 4000).asSequence().map { PoliceCalls.next(it, 20, 110f, 2026, 12) }.first { it.kind == PoliceCall.Kind.TOW }
             val at = Pursuit.place(world, 233f, -441f, java.util.Random(seed)) { a, b, x, y -> bot.fit(a, b, x, y) }!!
-            val p = Pursuit(world, c, pts); p.begin(at[0], at[1], at[2], at[3]); val ev = ArrayList<Pursuit.Ev>(); val dt = 1f / 30f; var t = 0f; var eur = 0f; var snaps = 0
+            val p = Pursuit(world, c, pts); p.begin(at[0], at[1], at[2], at[3], Pursuit.towPlace(pts, at[0], at[1], java.util.Random(seed)) { a, b, x, y -> bot.fit(a, b, x, y) } ?: throw Exception("no quay to tow to")); val ev = ArrayList<Pursuit.Ev>(); val dt = 1f / 30f; var t = 0f; var eur = 0f; var snaps = 0
             var x = at[0] + 6f; var y = at[1]; var h = at[2]; var v = 0f; var path: FloatArray? = null; var seg = 0
             while (t < 420f && p.phase != Pursuit.Phase.DONE) {
                 t += dt; ev.clear(); val q = p.tow!!
@@ -101,7 +101,7 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
                 val a = p.auto
                 if (a != null) { x = a.x; y = a.y; h = a.h; v = 0f }
                 else if (p.phase == Pursuit.Phase.TOW) {
-                    val r = path ?: (bot.fit(x, y, q.cx, q.cy, 2.7f) ?: throw Exception("no way to ${q.name}")).also { path = it; seg = 0 }
+                    val r = path ?: (bot.fit(x, y, q.cx, q.cy) ?: throw Exception("no way to ${q.name}")).also { path = it; seg = 0 }
                     while (seg < r.size / 2 - 2 && hypot(r[seg * 2 + 2] - x, r[seg * 2 + 3] - y) < 5f) seg++
                     val d = hypot(q.cx - x, q.cy - y); v += ((if (d < 9f) 0f else if (fast) 14f else 6f) - v) * dt; h += Pilot.wrap(kotlin.math.atan2(r[seg * 2 + 3] - y, r[seg * 2 + 2] - x) - h) * min(1f, dt * 2f); x += cos(h) * v * dt; y += sin(h) * v * dt
                 }

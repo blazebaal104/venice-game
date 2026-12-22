@@ -258,7 +258,7 @@ class PoliceScene(private val ctx: Context) {
     private val fitLook = BoatLook()
     private val armUp = Grip(FloatArray(3), floatArrayOf(0f, 1f, 0f), floatArrayOf(-1f, 0f, 0f), 0.02f)
     private var crew: Actor? = null; private val crewAct = Act(); private var crewLook = ""; private var crewFor = ""; private var gunUp = false
-    private val gr = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), FloatArray(3), 0.018f); private val gl = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), FloatArray(3), 0.022f)
+    private val gr = PoliceCrew.grip(0.018f); private val gl = PoliceCrew.grip(0.022f)
     private var prisoner: Actor? = null; private val prisonerAct = Act(); private var prisonerLook = ""; private var prisonerOf: Pursuit? = null
     private fun crewAct(p: Pursuit?, dt: Float, look: String) {
         if (broken || !have) return
@@ -273,38 +273,18 @@ class PoliceScene(private val ctx: Context) {
         if (away) { crew?.release(); crew = null; gunUp = false }
         else {
             val k = crew ?: Actor(ctx).also { crew = it }; k.want(crewLook); val a = crewAct
-            a.body = Act.Body.STAND; a.z = SOLE; a.stance = 0.36f; a.bend = 0.05f; a.lean = 0f; a.twist = 0f; a.lookPitch = 0f; a.left = null; a.right = null; a.reach = 0.35f
-            var x = -1.42f; var y = 0.46f; var yaw = 0f; var to = 0f; var near = false; gunUp = false
+            var to = 0f; var near = false
             if (p != null) { val dx = p.boat.x - me[12]; val dy = p.boat.y - me[13]; to = atan2(me[4] * dx + me[5] * dy, me[0] * dx + me[1] * dy); near = p.dist < 260f && p.seen }
-            val c = PoliceRun.crate; val cd = if (c == null) 99f else hypot(c.x - me[12], c.y - me[13])
-            when {
-                c != null && cd < 11f -> {
-                    // over the side for a crate
-                    val dx = c.x - me[12]; val dy = c.y - me[13]; val sd = if (me[4] * dx + me[5] * dy > 0f) 1f else -1f
-                    x = -2.35f; y = 0.62f * sd; yaw = sd * PI.toFloat() / 2f; a.bend = 0.42f; a.lookPitch = 0.6f
-                    grip(gr, -2.35f + 0.20f * sd, 1.24f * sd, 0.98f, 0f, 0f, 1f); gr.axis[0] = 1f; gr.axis[2] = 0f; a.right = gr
-                    grip(gl, -2.35f - 0.20f * sd, 1.24f * sd, 0.98f, 0f, 0f, 1f); gl.axis[0] = 1f; gl.axis[2] = 0f; a.left = gl
-                }
-                p != null && p.phase == Pursuit.Phase.TOW -> { x = -2.42f; y = 0.15f; yaw = PI.toFloat(); a.lookPitch = 0.12f; a.lookYaw = 0f; a.bend = 0.08f }
-                p != null && p.call.kind == PoliceCall.Kind.SPEED && p.phase == Pursuit.Phase.SPOT && p.measured == 0f && near && p.dist < p.laserReach -> {
-                    // the speed gun, in both hands, on the boat
-                    yaw = to; val co = cos(yaw); val si = sin(yaw); val z = SOLE + 1.44f; gunUp = true; a.reach = 0.5f
-                    grip(gr, x + co * 0.44f, y + si * 0.44f, z, si, -co, 0f); a.right = gr; grip(gl, x + co * 0.42f - si * 0.035f, y + si * 0.42f + co * 0.035f, z - 0.03f, -si, co, 0f); a.left = gl
-                }
-                p != null && (p.phase == Pursuit.Phase.ORDER || p.phase == Pursuit.Phase.YIELD) && near -> {
-                    // pointing at them: over there
-                    val t = to.coerceIn(-1.5f, 1.5f); yaw = t * 0.7f; val co = cos(t); val si = sin(t); grip(gr, x + co * 0.50f + si * 0.16f, y + si * 0.50f - co * 0.16f, SOLE + 1.42f + 0.04f * sin(time * 7f), 0f, 0f, 1f)
-                    gr.axis[0] = -si; gr.axis[1] = co; gr.axis[2] = 0f; a.right = gr
-                }
-                else -> {
-                    // one hand on the edge of the cabin's door, the knees giving with the boat
-                    grip(gl, -0.90f, 0.70f, 1.36f, -1f, 0f, 0f); a.left = gl; a.bend = 0.07f + 0.02f * sin(time * 1.1f)
-                    if (near) { val t = to.coerceIn(-1.9f, 1.9f); a.twist = 0.25f * t; a.lookYaw = (t * 0.75f).coerceIn(-1.2f, 1.2f) } else { a.lookYaw = 0.5f * sin(time * 0.27f); a.lookPitch = 0.05f }
-                }
+            val c = PoliceRun.crate ?: p?.crates?.filter { !it.got }?.minByOrNull { hypot(it.x - me[12], it.y - me[13]) }; var sd = 1f; val cd = if (c == null) 99f else { val dx = c.x - me[12]; val dy = c.y - me[13]; if (me[4] * dx + me[5] * dy < 0f) sd = -1f; hypot(dx, dy) }
+            val duty = when {
+                cd < 11f -> PoliceCrew.Duty.CRATE
+                p != null && p.phase == Pursuit.Phase.TOW -> PoliceCrew.Duty.TOW
+                p != null && p.call.kind == PoliceCall.Kind.SPEED && p.phase == Pursuit.Phase.SPOT && p.measured == 0f && near && p.dist < p.laserReach -> PoliceCrew.Duty.GUN
+                p != null && (p.phase == Pursuit.Phase.ORDER || p.phase == Pursuit.Phase.YIELD) && near -> PoliceCrew.Duty.POINT
+                else -> PoliceCrew.Duty.WATCH
             }
-            if (gr.axis[2] != 0f || a.right !== gr) { gr.axis[0] = 0f; gr.axis[1] = 0f; gr.axis[2] = 1f }
-            if (a.left !== gl || a.bend < 0.3f) { gl.axis[0] = 0f; gl.axis[1] = 0f; gl.axis[2] = 1f }
-            a.x = x; a.y = y; a.yaw = yaw; if (p != null && yaw != 0f && a.right === gr && !gunUp) a.lookYaw = 0f
+            gunUp = duty == PoliceCrew.Duty.GUN
+            PoliceCrew.pose(a, gr, gl, duty, to, near, sd, time)
             k.update(me, a, dt)
         }
         // ---- on the bench across the stern until the next call
@@ -312,10 +292,9 @@ class PoliceScene(private val ctx: Context) {
         if (prisonerLook.isNotEmpty() && (PoliceRun.run != null && PoliceRun.run !== prisonerOf)) { prisonerLook = ""; prisoner?.release(); prisoner = null }
         if (prisonerLook.isNotEmpty()) {
             val q = prisoner ?: Actor(ctx).also { prisoner = it }; q.want(prisonerLook); val a = prisonerAct
-            a.body = Act.Body.SIT; a.x = -2.95f; a.y = 0.50f; a.z = 0.86f; a.seat = 0.48f; a.yaw = 0f; a.bend = 0.10f; a.lookPitch = 0.38f; a.lookYaw = 0.25f * sin(time * 0.3f); q.update(me, a, dt)
+            PoliceCrew.prisoner(a, time); q.update(me, a, dt)
         }
     }
-    private fun grip(g: Grip, x: Float, y: Float, z: Float, bx: Float, by: Float, bz: Float) { g.p[0] = x; g.p[1] = y; g.p[2] = z; g.back[0] = bx; g.back[1] = by; g.back[2] = bz }
     private var helmFor: HullModel? = null; private var helmIs: Helms.Helm? = null
     private fun helmOf(m: BoatModels.Model, h: HullModel): Helms.Helm? {
         if (helmFor !== h) { helmFor = h; val e = h.engines(1); helmIs = Helms.forBoat(m.id, h.centre, e[0], e[2], h.engineScale(m.maxHp / max(1, m.engines))) }

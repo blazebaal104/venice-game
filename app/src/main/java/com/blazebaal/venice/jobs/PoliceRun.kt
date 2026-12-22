@@ -16,7 +16,7 @@ import kotlin.math.*
 
 object PoliceRun {
     /** a call with the place its boat is at: x, y, heading, metres by water */
-    class Offer(val call: PoliceCall, val at: FloatArray, val reward: Int, val place: String) { val since = System.currentTimeMillis() }
+    class Offer(val call: PoliceCall, val at: FloatArray, val reward: Int, val place: String, val tow: CallPoint? = null) { val since = System.currentTimeMillis() }
     const val OFFER_S = 16f
     @Volatile var offer: Offer? = null; private set
     @Volatile var run: Pursuit? = null; private set
@@ -162,7 +162,7 @@ object PoliceRun {
             if (a == 1) {
                 offer = null; result = null; gone = null
                 val p = Pursuit(world, o.call, JobPoints.points ?: emptyList())
-                p.begin(o.at[0], o.at[1], o.at[2], o.at[3]); run = p; last = o.call.kind; wpT = 0f; tile = Int.MIN_VALUE
+                p.begin(o.at[0], o.at[1], o.at[2], o.at[3], o.tow); run = p; last = o.call.kind; wpT = 0f; tile = Int.MIN_VALUE
                 Audio.event(Audio.EV_RADIO, 0.8f); PoliceVoice.say("Ricevuto, andiamo.", PoliceVoice.OFFICER)
             } else if (a == 2 || System.currentTimeMillis() - o.since > OFFER_S * 1000f) { offer = null; last = o.call.kind; nextT = 6f; if (a != 2) Events.post("CHIAMATA PASSATA A UN'ALTRA PATTUGLIA", Events.INFO, cooldownMs = 0) }
             return
@@ -178,10 +178,11 @@ object PoliceRun {
             next = exec.submit<Offer?> {
                 val call = PoliceCalls.next(seed, done, top, yr, mo, was, dark)
                 val at = Pursuit.place(world, x, y, java.util.Random(seed)) { a, b, cx, cy -> fit(a, b, cx, cy, world) }
-                if (at == null) null else {
+                val to = if (at == null || !call.kind.help) null else Pursuit.towPlace(JobPoints.points ?: emptyList(), at[0], at[1], java.util.Random(seed)) { a, b, cx, cy -> fit(a, b, cx, cy, world) }
+                if (at == null || call.kind.help && to == null) null else {
                     val near = JobPoints.points?.minByOrNull { hypot(it.cx - at[0], it.cy - at[1]) }?.name ?: "in laguna"
-                    val p = Pursuit(world, call, JobPoints.points ?: emptyList()); p.levels = lv; p.begin(at[0], at[1], at[2], at[3])
-                    Offer(call, at, p.reward().roundToInt(), near)
+                    val p = Pursuit(world, call, JobPoints.points ?: emptyList()); p.levels = lv; p.begin(at[0], at[1], at[2], at[3], to)
+                    Offer(call, at, p.reward().roundToInt(), near, to)
                 }
             }
         } else if (f.isDone) {

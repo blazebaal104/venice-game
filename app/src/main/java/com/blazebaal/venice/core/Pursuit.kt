@@ -67,13 +67,13 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     private var wantNext = false; private var tries = 0
 
     /** the boat put on the water at (x, y), [metres] by water from the police */
-    fun begin(x: Float, y: Float, h: Float, metres: Float) {
+    fun begin(x: Float, y: Float, h: Float, metres: Float, towTo: CallPoint? = null) {
         boat.x = x; boat.y = y; boat.heading = h; toCall = metres
         tune(); phase = Phase.SPOT; phaseT = 0f
         if (call.kind.help) {
             // where it is to be brought: a quay not too near and not too far
             engine = 0.3f; sx = x; sy = y; sh = h
-            tow = points.filter { it.kind == 0 && hypot(it.cx - x, it.cy - y) in 220f..620f }.let { l -> if (l.isEmpty()) points.minByOrNull { hypot(it.cx - x, it.cy - y) } else l[rnd.nextInt(l.size)] }
+            tow = towTo
         } else ask(x, y, 0f, 0f, false)
     }
     private fun tune() {
@@ -402,6 +402,9 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         /** seconds of the job that aren't the way there or the chase: the card, the order, stopping, coming alongside, the papers */
         const val HANDLING = 44f
         /** the towing line, m */ const val ROPE = 9f
+        /** the quay a broken down boat at (x, y) is towed to: not too near, not too far, and there is a way there */
+        fun towPlace(points: List<CallPoint>, x: Float, y: Float, rnd: java.util.Random, plan: (Float, Float, Float, Float) -> FloatArray?): CallPoint? =
+            points.filter { it.kind == 0 && hypot(it.cx - x, it.cy - y) in 180f..700f }.shuffled(rnd).take(14).firstOrNull { q -> plan(x, y, q.cx, q.cy)?.let { RoutePlanner.length(it) < 1300f } == true }
         /** a place for the boat of a call: on the water, a sensible way from the police by water */
         fun place(world: WorldMap, x: Float, y: Float, rnd: java.util.Random, plan: (Float, Float, Float, Float) -> FloatArray?): FloatArray? {
             for (k in 0 until 40) {
