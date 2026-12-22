@@ -27,8 +27,9 @@ fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         val hp = intArrayOf(15, 40, 40, 60, 115, 200); var said = 0; val verdicts = HashMap<PatrolCheck.Verdict, Int>(); var longest = 0f
         for (s in 1L..6000L) {
             val c = Citizens.of(s, hp[(s % 6).toInt()], 5f + s % 5, 2026, 12, night = s % 2 == 0L); val k = PatrolCheck(c, 2026, 12, overBy = if (s % 4 == 0L) 12f else 0f, night = s % 2 == 0L, again = s % 9 == 0L); k.open(); var t = 0f
-            for (a in listOf(PatrolCheck.Act.DOCUMENTS) + PatrolCheck.Act.values().filter { it != PatrolCheck.Act.DOCUMENTS && it != PatrolCheck.Act.SEARCH }.shuffled(kotlin.random.Random(s))) { if (!k.can(a)) continue; k.start(a); while (k.doing != null) { k.update(0.25f); t += 0.25f } }
-            for (a in listOf(PatrolCheck.Act.PLATE, PatrolCheck.Act.EXAM, PatrolCheck.Act.BOAT, PatrolCheck.Act.SEARCH)) if (k.can(a) && (a != PatrolCheck.Act.SEARCH || k.cause)) { k.start(a); while (k.doing != null) { k.update(0.25f); t += 0.25f } }
+            k.tone = PatrolCheck.Tone.values()[(s % 3).toInt()]
+            for (a in listOf(PatrolCheck.Act.DOCUMENTS) + PatrolCheck.Act.values().filter { it != PatrolCheck.Act.DOCUMENTS && it != PatrolCheck.Act.SEARCH }.shuffled(kotlin.random.Random(s))) { if (!k.can(a)) continue; k.start(a); while (k.doing != null) { k.update(0.25f); t += 0.25f }; k.ask?.let { k.answer(0) } }
+            for (a in listOf(PatrolCheck.Act.PLATE, PatrolCheck.Act.EXAM, PatrolCheck.Act.BOAT, PatrolCheck.Act.SEARCH)) if (k.can(a) && (a != PatrolCheck.Act.SEARCH || k.cause)) { k.start(a); while (k.doing != null) { k.update(0.25f); t += 0.25f }; k.ask?.let { k.answer(0) } }
             for (l in k.log) { must(l.text != "..." && '{' !in l.text && l.text.isNotBlank()) { "seed $s: '${l.text}' from ${l.who}" }; said++ }
             must(k.log.zipWithNext().none { (a, b) -> a.text == b.text }) { "seed $s says it twice" }
             for (p in k.proofs) must(p in c.troubles) { "seed $s: $p proved against ${c.fullName}, who has ${c.troubles}" }
@@ -39,6 +40,31 @@ fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         }
         must(PatrolCheck(Citizens.of(3L, 40, 6f, 2026, 12, force = Citizen.Level.CLEAN), 2026, 12).decide(PatrolCheck.Verdict.ARREST).score < -0.5f) { "arrest the innocent, and nobody minds" }
         "${PatrolLines.size} lines, $said said, everything asked takes ${longest.toInt()} s, right decisions $verdicts"
+    }
+    test("patrol talk: whatever they come out with can be answered every way; insisting makes the guilty talk and clears the honest; money taken ruins you") {
+        val seen = HashMap<PatrolCheck.Turn, Int>(); var confess = IntArray(3); var tried = IntArray(3); var cleared = 0; var wrong = 0
+        for (s in 1L..9000L) { val c = Citizens.of(s, intArrayOf(40, 60, 115)[(s % 3).toInt()], 6f, 2026, 12); val k = PatrolCheck(c, 2026, 12, overBy = if (s % 3 == 0L) 9f else 0f, before = PatrolCheck.Verdict.values()[(s % 6).toInt()], again = s % 5 == 0L); val r = java.util.Random(s); k.tone = PatrolCheck.Tone.values()[(s % 3).toInt()]; k.open(); var n = 0
+            while (n++ < 60) { val l = PatrolCheck.Act.values().filter { k.can(it) }; if (l.isEmpty()) break; val a = if (k.can(PatrolCheck.Act.PRESS)) PatrolCheck.Act.PRESS else l[r.nextInt(l.size)]; val had = k.proofs.size; val cl = k.findings.count { it.cleared }; must(k.start(a)) { "$a offered and refused" }; while (k.doing != null) k.update(0.25f)
+                if (a == PatrolCheck.Act.PRESS) { val ti = k.tone.ordinal; if (k.findings.count { it.cleared } > cl) cleared++ else { tried[ti]++; if (k.proofs.size > had) confess[ti]++ } }
+                k.ask?.let { q -> seen.merge(q.turn, 1, Int::plus); must(PatrolCheck.Act.values().none { k.can(it) }) { "work goes on while ${q.turn} waits" }; must(k.answer(r.nextInt(q.options.size)) && k.ask == null) { "${q.turn} can't be answered" } } }
+            must(n < 60) { "seed $s: insisting never ends" }; for (l in k.log) must(l.text != "..." && '{' !in l.text) { "'${l.text}'" }
+            must(k.proofs.all { it in c.troubles || it == Citizen.Trouble.BRIBERY }) { "seed $s: ${k.proofs} against ${c.troubles}" }; if (k.corrupt) must(k.decide(PatrolCheck.Verdict.RELEASE).score <= -1f) { "money taken, nobody minds" }
+            if (c.level == Citizen.Level.CLEAN && k.proofs.isNotEmpty()) wrong++ }
+        must(seen.size == PatrolCheck.Turn.values().size) { "never happens: ${PatrolCheck.Turn.values().filter { it !in seen }}" }; must(wrong == 0) { "$wrong innocents confessed" }; val p = List(3) { confess[it] * 100 / maxOf(1, tried[it]) }; must(p.all { it in 15..85 }) { "confessions by tone $p %" }
+        "${PatrolLines.size} lines; turns $seen; confessions gentle/plain/hard $p %, $cleared suspicions explained away"
+    }
+    test("patrol looks: 4,000 people dressed for their age and work, no bearded women, the same person always the same") {
+        val looks = HashSet<String>(); val d = HashMap<Casting.Dress, Int>()
+        for (s in 1L..4000L) { val c = Citizens.of(s, 40, 6f, 2026, 12); d.merge(Casting.dress(c, 2026), 1, Int::plus); for (i in 0..2) { val l = Casting.look(c, i, 2026, 12); must(l == Casting.look(c, i, 2026, 12)) { "changes clothes" }; must(Look.decode(l.encode()) == l) { "lost in the code: $l" }; must(l.encode().length <= 120) { "too long" }; looks.add(l.encode())
+            if (i == 0 && c.woman) must(l.beardStyle == 0 && l.mustacheStyle == 0 && Presets.byId(l.preset).female) { "${c.fullName} has a beard" }; must(Casting.look(c, i, 2026, 12, simple = true).let { it.topGarment == 0 && it.shoeGarment == 0 && it.bottomGarment == 0 }) { "real garments on a small phone" } } }
+        must(looks.size > 11000) { "${looks.size} different looks" }; "${looks.size} different looks of 12,000; $d"
+    }
+    test("patrol gestures: everybody moves, nobody jumps: hands within reach through a whole stop") {
+        val a = Act(); val seen = HashSet<Demeanour.G>()
+        for (s in 1L..160L) { val c = Citizens.of(s, 60, 6f, 2026, 12); val k = PatrolCheck(c, 2026, 12); val m = Demeanour(c, 0); val r = java.util.Random(s); k.open(); a.body = if (s % 2 == 0L) Act.Body.SIT else Act.Body.STAND
+            for (n in 0 until 900) { if (k.doing == null && n % 60 == 0) { k.ask?.let { k.answer(0) }; PatrolCheck.Act.values().filter { k.can(it) }.let { if (it.isNotEmpty()) k.start(it[r.nextInt(it.size)]) } }; k.update(1f / 30); m.update(1f / 30, k, false); a.bend = 0.04f; a.lean = 0f; m.pose(a, 0.4f, 3.1f); seen.add(m.now)
+                for (g in listOfNotNull(a.left, a.right)) must(kotlin.math.hypot(g.p[0], g.p[1]) < 0.75f && g.p.all { it.isFinite() }) { "${m.now}: hand at ${g.p.toList()}" } } }
+        must(seen.size >= 18) { "only $seen" }; "${seen.size} gestures seen"
     }
     test("patrol limits: a rio 5, the Grand Canal 7, the lagoon 20; the gauge's tolerance is taken off") {
         val W = Waterways; val o = ArrayList<String>()

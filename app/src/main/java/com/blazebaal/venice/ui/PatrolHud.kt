@@ -37,9 +37,18 @@ class PatrolHud(private val ink: Ink) {
         val r = PoliceRun.run; val k = r?.check
         if (r != null && k != null && r.phase == Pursuit.Phase.CHECK) { panel(lay, r, k); swap(); return true }
         of = null
-        if (r == null) sights(lay)
+        if (r == null) { bark(lay); sights(lay) }
         swap(); return false
     }
+    /** somebody on a boat going by says something: a balloon over them */
+    private fun bark(lay: HudSafe.Layout) {
+        val b = PoliceRun.bark ?: return; val t = b.on; if (!t.live || !t.seen) return
+        val age = (System.currentTimeMillis() - b.at) / 1000f; val a = min((age / 0.18f).coerceIn(0f, 1f), ((4.2f - age) / 0.5f).coerceIn(0f, 1f)); if (a <= 0f) return
+        val c = ink.c; val w = ink.width(b.text, 12f, Theme.condensedBold) + 22 * s; val x = (t.sx * lay.w).coerceIn(lay.margin + w / 2, lay.w - lay.margin - w / 2); val y = (t.sy * lay.h - 34 * s).coerceAtLeast(top + 30 * s); val q = RectF(x - w / 2, y - 24 * s, x + w / 2, y)
+        ink.fill.style = Paint.Style.FILL; ink.fill.shader = null; ink.fill.color = Color.argb((235 * a).toInt(), 250, 250, 246); c.drawRoundRect(q, 11 * s, 11 * s, ink.fill); tail.reset(); tail.moveTo(x - 6 * s, y - 1f); tail.lineTo(x + 6 * s, y - 1f); tail.lineTo(x, y + 8 * s); tail.close(); c.drawPath(tail, ink.fill)
+        ink.label(b.text, x, y - 8 * s, 12f, Color.argb((255 * a).toInt(), 20, 26, 36), Paint.Align.CENTER, Theme.condensedBold)
+    }
+    private val tail = Path()
     private fun swap() { hits.clear(); hits.addAll(next) }
     fun down(x: Float, y: Float): Boolean {
         for (i in hits.indices.reversed()) if (hits[i].r.contains(x, y)) { hits[i].f(); return true }
@@ -101,17 +110,28 @@ class PatrolHud(private val ink: Ink) {
         val x0 = split + 4 * s; val x1 = p.right - 12 * s; val names = listOf("PARLA", "CONTROLLA", "CENTRALE", "CARTE", "DECIDI"); val tw = (x1 - x0 - 4 * 5 * s) / 5
         for ((i, n) in names.withIndex()) chip(RectF(x0 + i * (tw + 5 * s), p.top + 12 * s, x0 + i * (tw + 5 * s) + tw, p.top + 40 * s), n, if (i == 4) gold else blue, tab == i, true, 9.5f) { tab = i; sure = null }
         val a = RectF(x0, p.top + 48 * s, x1, p.bottom - 74 * s)
-        when (tab) { 3 -> papers(a, k); 4 -> decide(a, k, now); else -> acts(a, k, tab) }
+        val q0 = k.ask
+        if (q0 != null) question(a, q0) else when (tab) { 3 -> papers(a, k); 4 -> decide(a, k, now); else -> acts(a, k, tab) }
         // ---- what you have
         val f = RectF(x0, p.bottom - 68 * s, x1, p.bottom - 12 * s); ink.fill.color = Color.argb(90, 0, 0, 0); c.drawRoundRect(f, 11 * s, 11 * s, ink.fill)
         val d = k.doing
         if (d != null) { ink.label(d.label.uppercase(), f.left + 10 * s, f.top + 20 * s, 10.5f, Theme.TEXT, face = Theme.black); val b = RectF(f.left + 10 * s, f.top + 30 * s, f.right - 10 * s, f.top + 37 * s); ink.fill.color = Color.argb(70, 255, 255, 255); c.drawRoundRect(b, 4 * s, 4 * s, ink.fill); ink.fill.color = blue; c.drawRoundRect(RectF(b.left, b.top, b.left + max(8 * s, b.width() * (k.doingT / d.takes).coerceIn(0f, 1f)), b.bottom), 4 * s, 4 * s, ink.fill) }
-        else { val g = k.findings.sortedByDescending { (it.trouble?.weight ?: 0) * 10 + (if (it.proof) 0 else 5) }.take(3); if (g.isEmpty()) fit("Quello che scopri compare qui", f.left + 10 * s, f.centerY() + 4 * s, f.width() - 20 * s, 10.5f, Theme.TEXT_DIM)
-            for ((i, q) in g.withIndex()) { val yy = f.top + (15 + i * 16.5f) * s; ink.fill.color = if (q.trouble != null) red else if (q.proof) green else gold; c.drawCircle(f.left + 13 * s, yy - 3.5f * s, 3.4f * s, ink.fill); fit(q.text, f.left + 22 * s, yy, f.width() - 30 * s, 10.5f, Theme.TEXT) } }
+        else { val g = k.findings.sortedByDescending { (it.trouble?.weight ?: 0) * 10 + (if (it.cleared) -3 else if (it.proof) 0 else 5) }.take(3); if (g.isEmpty()) fit("Quello che scopri compare qui", f.left + 10 * s, f.centerY() + 4 * s, f.width() - 20 * s, 10.5f, Theme.TEXT_DIM)
+            for ((i, q) in g.withIndex()) { val yy = f.top + (15 + i * 16.5f) * s; ink.fill.color = if (q.trouble != null) red else if (q.proof) green else if (q.cleared) Color.GRAY else gold; c.drawCircle(f.left + 13 * s, yy - 3.5f * s, 3.4f * s, ink.fill); fit(if (q.cleared) "${q.text} (spiegato)" else q.text, f.left + 22 * s, yy, f.width() - 30 * s, 10.5f, if (q.cleared) Theme.TEXT_DIM else Theme.TEXT) } }
     }
-    private fun acts(a: RectF, k: PatrolCheck, group: Int) {
+    /** something they do or ask, that wants an answer before you go on */
+    private fun question(a: RectF, q: PatrolCheck.Ask) {
+        val pk = 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 240f); val c = ink.c; ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb((40 + 35 * pk).toInt(), 255, 199, 44); c.drawRoundRect(a, 12 * s, 12 * s, ink.fill)
+        var y = a.top + 20 * s; for (l in wrap(q.text, a.width() - 24 * s, 12.5f, Theme.condensedBold)) { ink.label(l, a.left + 12 * s, y, 12.5f, Theme.TEXT, face = Theme.condensedBold); y += 16 * s }
+        val n = q.options.size; val g = 6 * s; val h = min(36 * s, (a.bottom - y - g * n) / n); for ((i, o) in q.options.withIndex()) chip(RectF(a.left + 10 * s, a.bottom - (n - i) * (h + g), a.right - 10 * s, a.bottom - (n - i) * (h + g) + h), o, if (i == 0) blue else Color.GRAY, i == 0, true, 12f) { PoliceRun.tapAnswer = i }
+    }
+    /** how you talk to them */
+    private fun tones(a: RectF, k: PatrolCheck) { val l = PatrolCheck.Tone.values(); val g = 5 * s; val lw = 40 * s; ink.label("TONO", a.left + 2 * s, a.centerY() + 3.5f * s, 9f, Theme.TEXT_DIM, face = Theme.black); val w = (a.width() - lw - g * 2) / 3
+        for ((i, t) in l.withIndex()) { val x = a.left + lw + i * (w + g); chip(RectF(x, a.top, x + w, a.bottom), t.label, if (i == 0) green else if (i == 1) blue else red, k.tone == t, true, 10f) { PoliceRun.tapTone = t } } }
+    private fun acts(a0: RectF, k: PatrolCheck, group: Int) {
+        val a = if (group == 0) RectF(a0.left, a0.top, a0.right, a0.bottom - 32 * s) else a0; if (group == 0) tones(RectF(a0.left, a0.bottom - 25 * s, a0.right, a0.bottom), k)
         val l = PatrolCheck.Act.values().filter { it.group == group }; val g = 6 * s; val rows = (l.size + 1) / 2; val h = min(38 * s, (a.height() - g * (rows - 1)) / rows); val w = (a.width() - g) / 2
-        for ((i, q) in l.withIndex()) { val r = RectF(a.left + (i % 2) * (w + g), a.top + (i / 2) * (h + g), a.left + (i % 2) * (w + g) + w, a.top + (i / 2) * (h + g) + h); val was = q in k.done; chip(r, if (was) "${q.label} ✓" else q.label, blue, false, k.can(q), 11f) { PoliceRun.tapAct = q } }
+        for ((i, q) in l.withIndex()) { val r = RectF(a.left + (i % 2) * (w + g), a.top + (i / 2) * (h + g), a.left + (i % 2) * (w + g) + w, a.top + (i / 2) * (h + g) + h); val was = q in k.done; chip(r, if (q == PatrolCheck.Act.PRESS) q.label else if (was) "${q.label} ✓" else q.label, if (q == PatrolCheck.Act.PRESS) gold else blue, q == PatrolCheck.Act.PRESS && k.can(q), k.can(q), 11f) { PoliceRun.tapAct = q } }
         if (group == 2 && PatrolCheck.Act.DOCUMENTS !in k.done) fit("Per cercare la persona servono prima i documenti", a.left, a.bottom - 4 * s, a.width(), 10f, Theme.TEXT_DIM)
     }
     private fun papers(a: RectF, k: PatrolCheck) {
