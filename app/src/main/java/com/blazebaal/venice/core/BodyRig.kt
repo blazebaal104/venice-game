@@ -251,8 +251,8 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
                 val from = if (k == 0) -8f * rad else sh.a[i + k - 1] - (if (flat) 6f * rad else 0f)
                 val room = when { kind == Grip.Kind.HOOK && k == 0 -> 46f; k == 0 -> 88f; k == 1 -> 108f; else -> 62f } * rad
                 var a = from; var hit = false; val step = 4f * rad
-                while (a < from + room) { for (m in k..2) sh.a[i + m] = a; if (gap(s, f, k, sh, flat, r) < 0f) { hit = true; break }; a += step }
-                if (hit) { var lo = max(from, a - step); var hi = a; repeat(9) { val mid = (lo + hi) * 0.5f; for (m in k..2) sh.a[i + m] = mid; if (gap(s, f, k, sh, flat, r) < 0f) hi = mid else lo = mid }; a = lo }
+                while (a < from + room) { for (m in k..2) sh.a[i + m] = a; if (touches(s, f, k, sh, flat, r)) { hit = true; break }; a += step }
+                if (hit) { var lo = max(from, a - step); var hi = a; repeat(9) { val mid = (lo + hi) * 0.5f; for (m in k..2) sh.a[i + m] = mid; if (touches(s, f, k, sh, flat, r)) hi = mid else lo = mid }; a = lo }
                 else a = from + room * (if (k == 2) 0.75f else 1f)
                 for (m in k..2) sh.a[i + m] = a
             }
@@ -261,6 +261,8 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
         return sh
     }
 
+    /** piece [k], or the straight rest of the finger beyond it (round a thick bar the tip gets there first) */
+    private fun touches(s: Int, f: Int, k: Int, sh: Shape, flat: Boolean, r: Float): Boolean { for (m in k..(if (k == 0) 0 else 2)) if (gap(s, f, m, sh, flat, r) < 0f) return true; return false }
     /** how far piece [k] of finger [f] is from touching (negative: inside) */
     private fun gap(s: Int, f: Int, k: Int, sh: Shape, flat: Boolean, r: Float): Float {
         fingerPoints(s, f, sh, fp)

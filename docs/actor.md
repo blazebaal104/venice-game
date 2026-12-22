@@ -31,7 +31,8 @@ and convert x, y, z, yaw yourself: a change of frame looks like a jump to the ac
 - `SIT`: x, y, z = the middle of the seat's top, `seat` = its height over the floor. Stand the person about 0.42 m in front of it,
   facing away, then switch: they sit back into it without a step.
 - `KNEEL`: on the right knee, x, y under the hips. `LIE`: on the back, x, y, z = the bed's top under the hips, feet towards `yaw`.
-- Changing takes about a second (1.3 s for lying).
+- Changing takes about a second (1.3 s for lying). To lie down from the knees go through SIT. If the act is more than half a metre
+  away from the person, they get up, walk there and then sit or kneel.
 
 ## Hands
 `Grip(p, axis, back, radius, kind)`: `p` the middle of the thing where the hand holds it, `axis` along it **from the little
