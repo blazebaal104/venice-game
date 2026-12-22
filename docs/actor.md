@@ -31,7 +31,8 @@ and convert x, y, z, yaw yourself: a change of frame looks like a jump to the ac
 - `SIT`: x, y, z = the middle of the seat's top, `seat` = its height over the floor. Stand the person about 0.42 m in front of it,
   facing away, then switch: they sit back into it without a step.
 - `KNEEL`: on the right knee, x, y under the hips. `LIE`: on the back, x, y, z = the bed's top under the hips, feet towards `yaw`.
-- Changing takes about a second (1.3 s for lying).
+- Changing takes about a second (1.3 s for lying). To lie down from the knees go through SIT. If the act is more than half a metre
+  away from the person, they get up, walk there and then sit or kneel.
 
 ## Hands
 `Grip(p, axis, back, radius, kind)`: `p` the middle of the thing where the hand holds it, `axis` along it **from the little
@@ -51,6 +52,10 @@ the wrist, so `back` is a wish; `p` is exact as long as it is in reach (about 0.
   seconds and closes. `null` lets go.
 - `holdsL` / `holdsR`: the hand has arrived. Take the prop up only then. `handL` / `handR`: where the hold is, in the frame:
   hang a one-handed prop from there. For two hands on one object, move the object and derive both grips from it.
+- Heights that need no bending: an empty hand hangs with its palm at 0.70 to 0.88 m by character (0.80 typical), so stretcher and
+  bag handles are easiest at about 0.80 m; lower and the knees give (up to 20 cm), lower still use `bend`. A rod, a reel, an oar:
+  0.9 to 1.2 m high and 0.3 to 0.45 m ahead of the feet.
+- Leave 3 cm between a handle and the wall behind it, or the thumb is in the wall.
 - Natural hands: palm of a hanging arm looks at the thigh, so a handle carried low has `back` = outwards, `axis` = forwards.
 
 ## Pictures of a pose without a phone
