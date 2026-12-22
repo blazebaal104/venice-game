@@ -77,6 +77,8 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     var contact = 0; private set
     /** pushed by a moving boat for too long: let NPCs / other players through for a moment (set by the renderer) */
     var ghostMoving = false
+    /** boats only this one runs into, in Obstacles' format (the police and the boat it is after: core/Pursuit) */
+    var others: List<FloatArray> = EMPTY_BOXES
     /** a new impact (m/s into the obstacle) and what it hit; consumed by the renderer for effects and HUD texts */
     var impact = 0f; var impactKind = 0
     /** how square-on the last impact was: 1 bow straight into it, 0 a glancing blow */
@@ -106,7 +108,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     // collision scratch, reused every substep (180x/s): rotated hull offsets, the obstacle
     // list table, and pier-polygon bounding boxes (minX, minY, maxX, maxY per polygon)
     private val hullOff = FloatArray(HULL.size * 2)
-    private val obstacleLists = arrayOfNulls<List<FloatArray>>(7)
+    private val obstacleLists = arrayOfNulls<List<FloatArray>>(8)
     private var pierBox4 = FloatArray(64)
 
     fun speedKmh() = abs(surge) * 3.6f
@@ -328,13 +330,13 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
             val npcList = if (ghostMoving) EMPTY_BOXES else Obstacles.npc
             obstacleLists[0] = Obstacles.stops; obstacleLists[1] = pierBoxes; obstacleLists[2] = Obstacles.boats
             obstacleLists[3] = Obstacles.moored; obstacleLists[4] = npcList; obstacleLists[5] = Obstacles.bridges
-            obstacleLists[6] = Obstacles.landmarkBridges
+            obstacleLists[6] = Obstacles.landmarkBridges; obstacleLists[7] = others
             for (list in obstacleLists) for (o in list!!) {
                 // oriented box: x, y, rotation, half length, half width (reject before anything else)
                 if (abs(o[0] - x) > o[3] + 9f || abs(o[1] - y) > o[3] + 9f) continue
                 // bridge abutments and the low ends of the arches (the Rialto's too) are stone
                 // a boat under way (NPC or another player): its material + 10, so the game can tell it from a moored one
-                val lk = if (list === Obstacles.boats) 3 else if (list === npcList) o[5].toInt() + 10 else if (list === Obstacles.moored) o[5].toInt() else if (list === Obstacles.bridges || list === Obstacles.landmarkBridges) 1 else 2
+                val lk = if (list === Obstacles.boats) 3 else if (list === npcList || list === others) o[5].toInt() + 10 else if (list === Obstacles.moored) o[5].toInt() else if (list === Obstacles.bridges || list === Obstacles.landmarkBridges) 1 else 2
                 val oc = cos(o[2]); val os = sin(o[2])
                 for (hi in HULL.indices) {
                     val p = HULL[hi]
