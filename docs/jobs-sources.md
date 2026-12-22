@@ -72,3 +72,10 @@ In the game, each end of a crossing uses the nearest audited call point.
 **Fare.** The real fare for visitors is €2 (Europe for Visitors). The game pays €2 × 6 per passenger, scaled by how quickly you cross, so it keeps pace with the other jobs.
 
 **Passengers.** The game takes 5–15 passengers, slightly above the real maximum of about 10, so that busy crossings feel full.
+
+## Polizia locale (core/PoliceCalls, Pursuit, Pilot; render/PoliceScene; tools/blender/jobs/police_boat.py)
+
+- **The boat** is modelled from scratch from what the Comune di Venezia's 2022 tender for the Polizia Locale's "pilotine" asks for, as gathered in the lead's reference notes: a motoscafo with a wheel cabin, an open cockpit aft and a second helm in it. Length 8.9 m, beam 2.65 m, livery and fittings are **assumptions** within the size of such boats, not a copy of one. No real badge or insignia; "PL 07" is invented.
+- **Calls, names, plates, papers and fines** are made up. The verdicts (fine or arrest) are game rules, **not** legal advice.
+- **The voices** are the phone's own Italian text-to-speech; the radio's noise is synthesised (audio/Audio.radio).
+- **The suspects' boats** are the dealer's hulls already in the game; their pictures are rendered from them (tools/blender/jobs/render_suspects.py).
