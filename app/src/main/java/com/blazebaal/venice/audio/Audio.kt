@@ -82,6 +82,8 @@ object Audio {
     const val EV_KEY = 31f; const val EV_CRANK = 32f
     /** the jobs' sounds: the reel's ratchet, a mooring line thrown and made fast, the oar's stroke and the forcola's creak */
     const val EV_REEL = 33f; const val EV_ROPE = 34f; const val EV_OAR = 35f
+    /** the police radio: the squelch opening, a voice you can't make out through the noise, the beep at the end (strength: how long) */
+    const val EV_RADIO = 36f
 
     /** the soft "plop" of a menu button */
     fun ui(back: Boolean = false) = event(EV_UI, if (back) 2f else 1f)
@@ -167,6 +169,28 @@ object Audio {
         }
         var mx = 0f; for (v in pcm) mx = max(mx, abs(v))
         Clip(SR, ShortArray(n) { (kotlin.math.tanh(pcm[it] / mx * 1.5f) / kotlin.math.tanh(1.5f) * 30000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0)).also { crashClip = it }
+    }
+    private var radioClip: Clip? = null
+    private fun radio(): Clip = radioClip ?: run {
+        val r = java.util.Random(31); val n = (SR * 1.25f).toInt(); val pcm = ShortArray(n); var hp = 0f; var lp = 0f; var lp2 = 0f; var ph = 0f; var f1 = 0f; var f2 = 0f; var syl = 0f; var form = 700f; var beep = 0f
+        for (i in 0 until n) {
+            val t = i / SR.toFloat(); val w = r.nextFloat() * 2f - 1f
+            if (i % (SR / 7) == 0) { syl = 0.35f + 0.65f * r.nextFloat(); form = 420f + 700f * r.nextFloat() }
+            // hiss through a small loudspeaker
+            lp += (w - lp) * 0.55f; hp += (lp - hp) * 0.12f; val hiss = (lp - hp) * 0.32f
+            // the voice: a buzz through one moving formant, chopped into syllables
+            val talk = t > 0.10f && t < 0.98f
+            ph += (108f + 22f * sin(t * 9f)) / SR; if (ph > 1f) ph -= 1f
+            val buzz = (if (ph < 0.18f) 1f else -0.22f); val k = 2f * PI.toFloat() * form / SR
+            f1 += k * (buzz - 0.35f * f1 - f2); f2 += k * f1
+            val e = if (talk) syl * (0.5f + 0.5f * sin(t * 44f).coerceAtLeast(-0.4f)) else 0f
+            lp2 += ((f1 * 0.5f * e) - lp2) * 0.6f
+            beep += 2f * PI.toFloat() * 1560f / SR
+            val end = if (t in 1.06f..1.17f) sin(beep) * 0.32f else 0f
+            val open = min(1f, t / 0.004f) * min(1f, (1.25f - t) / 0.01f); val click = if (t < 0.012f) w * 0.9f else 0f
+            pcm[i] = (((lp2 * 0.8f + hiss * (if (t < 1.04f) 1f else 0.4f) + end) * open + click).coerceIn(-1f, 1f) * 26000f).toInt().toShort()
+        }
+        Clip(SR, pcm, IntArray(0)).also { radioClip = it }
     }
     private fun boom(): Clip = boomClip ?: run {
         // no white-noise crack and no crackle (that read as fireworks): a soft-edged blast front, a deep falling
@@ -563,6 +587,7 @@ object Audio {
             EV_REEL -> { play(keyClick(), 0.18f * s, rr(1.6f, 1.9f), p, lp = 9000f, send = 0.05f); play(keyClick(), 0.12f * s, rr(1.7f, 2.0f), p, 0.045f, lp = 9000f, send = 0.05f) }
             EV_ROPE -> { play(pick("creak", 2), 0.3f * s, rr(1.1f, 1.3f), p, send = 0.3f); synth(T_SCRAPE, 0.08f * s, 0.25f, p, 0.25f); play(pick("clank", 2), 0.15f * s, rr(1.2f, 1.4f), p, 0.6f, lp = 4000f, send = 0.3f) }
             EV_OAR -> { play(clip("bump"), 0.12f * s, rr(1.4f, 1.7f), p, lp = 1800f, send = 0.5f); play(pick("creak", 2), 0.22f * s, rr(0.8f, 0.95f), p, 0.08f, send = 0.4f) }
+            EV_RADIO -> play(radio(), 0.5f * s, 1f, CENTRE, lp = 5200f, send = 0.08f)
             EV_CRANK -> play(crank(), 0.75f * max(0.3f, s), 1f, CENTRE, lp = 9000f, send = 0.2f)
             EV_THUNDER -> thunder()
         }

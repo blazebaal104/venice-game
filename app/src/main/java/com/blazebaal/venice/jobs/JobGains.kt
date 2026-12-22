@@ -30,9 +30,9 @@ object JobGains {
             }
             "polizia" -> when (track) {
                 0 -> motor
-                1 -> listOf(Gain("Distanza per il fermo", { l -> "${one(11f + 1.5f * l)} m" }, { l -> (11f + 1.5f * l) / 20f }),
-                    Gain("Rapidità del fermo", { l -> "${one(1f / (0.28f + 0.05f * l))} s" }, { l -> (0.28f + 0.05f * l) / 0.6f }),
-                    Gain("Raggio della radio", { l -> "${450 + 60 * l} m" }, { l -> (450f + 60f * l) / 800f }))
+                1 -> listOf(Gain("Pressione sul sospettato", { l -> pct(100f + 7f * l) }, { l -> (1f + 0.07f * l) / 1.45f }),
+                    Gain("Distanza prima di perderlo", { l -> "${260 + 45 * l} m" }, { l -> (260f + 45f * l) / 520f }),
+                    Gain("Portata del telelaser", { l -> "${130 + 18 * l} m" }, { l -> (130f + 18f * l) / 230f }))
                 else -> listOf(hull)
             }
             "ambulanza" -> when (track) {

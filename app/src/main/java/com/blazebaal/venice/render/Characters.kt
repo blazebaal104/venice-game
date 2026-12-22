@@ -2281,7 +2281,14 @@ class ChrData(val id: String) {
 
 /** A character on the GPU (GL thread). */
 class ChrModel(val data: ChrData) {
-    class GpuPart(val p: ChrData.Part, val vao: Int, val vbo: Int, val ibo: Int)
+    class GpuPart(val p: ChrData.Part, val vao: Int, val vbo: Int, val ibo: Int) {
+        /** fewer triangles over the same vertices, for somebody far away (core/BodyLod); 0 = none */
+        var farIbo = 0; var farN = 0
+        fun setFar(idx: java.nio.IntBuffer) {
+            val a = IntArray(1); glGenBuffers(1, a, 0); farIbo = a[0]; farN = idx.limit()
+            glBindVertexArray(0); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, farIbo); glBufferData(GL_ELEMENT_ARRAY_BUFFER, farN * 4, idx, GL_STATIC_DRAW); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0)
+        }
+    }
     val parts = ArrayList<GpuPart>()
     private val textures = HashMap<String, Int>()
     /** 1x1 white, bound when a part's picture failed to decode: binding texture 0 sampled
@@ -2382,7 +2389,7 @@ class ChrModel(val data: ChrData) {
     }
 
     fun release() {
-        for (gp in parts) { glDeleteVertexArrays(1, intArrayOf(gp.vao), 0); glDeleteBuffers(2, intArrayOf(gp.vbo, gp.ibo), 0) }
+        for (gp in parts) { glDeleteVertexArrays(1, intArrayOf(gp.vao), 0); glDeleteBuffers(3, intArrayOf(gp.vbo, gp.ibo, gp.farIbo), 0) }
         if (textures.isNotEmpty()) glDeleteTextures(textures.size, textures.values.toIntArray(), 0)
         if (whiteTex != 0) glDeleteTextures(1, intArrayOf(whiteTex), 0)
         parts.clear(); textures.clear()
