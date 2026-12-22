@@ -109,7 +109,7 @@ object PoliceRun {
     fun tick(dt: Float, boat: Boat, steps: Int, world: WorldMap, ctx: Context) {
         if (!on) { GameState.policePhase = -1; if (boat.others.isNotEmpty()) boat.others = emptyList(); return }
         if (dt <= 0f) return
-        calls(dt, boat, world, ctx)
+        calls(dt, boat, world, ctx); barks(dt, boat); missions(dt, boat, world, ctx)
         ev.clear()
         val r = run; ambience(dt, r)
         if (r != null) {
@@ -118,10 +118,11 @@ object PoliceRun {
             if (tapOrder) r.order(ev)
             if (tapBoard) r.board(boat.x, boat.y, boat.heading, boat.surge, ev)
             decided?.let { r.decide(it, ev) }
+            r.check?.let { k -> tapTone?.let { k.tone = it }; if (tapAnswer >= 0) k.answer(tapAnswer); when (k.sound) { 1 -> Audio.event(Audio.EV_SPLASH, 1.4f, r.boat.x, r.boat.y); 2 -> Audio.event(Audio.EV_SIREN, 0.7f, boat.x, boat.y) }; k.sound = 0 }
             if (r.phase == Pursuit.Phase.CHECK) gut?.let { g -> if (tapGut == 1) g.follow()?.let { a -> tapAct = a } else if (tapGut == 2) g.drop(); g.update(dt) }; tapGut = 0
-            tapAct?.let { a -> r.check?.start(a) }; tapVerdict?.let { v -> if (r.conclude(v, ev)) { r.outcome?.let { o -> rate(o.score, o.why); if (o.fine > 0) fined += o.fine; if (o.missed.any { m -> m.weight >= 3 }) lateNews = r.call.citizen to 90f } } }
+            tapAct?.let { a -> r.check?.start(a) }; tapVerdict?.let { v -> if (r.conclude(v, ev)) { if (r.call.npc >= 0) endings[r.call.npc] = v; r.outcome?.let { o -> rate(o.score, o.why); if (o.fine > 0) fined += o.fine; if (o.missed.any { m -> m.weight >= 3 }) lateNews = r.call.citizen to 90f } } }
         }
-        tapAct = null; tapVerdict = null; if (tapStop) { tapStop = false; if (run == null) stopIt(boat, world) }; if (tapPursue) { tapPursue = false; pursueIt(boat, world) }
+        tapAct = null; tapVerdict = null; tapAnswer = -1; tapTone = null; if (tapStop) { tapStop = false; if (run == null) stopIt(boat, world) }; if (tapPursue) { tapPursue = false; pursueIt(boat, world) }
         lateNews?.let { (c, t) -> if (run == null) { if (t < 0f) { lateNews = null; if (radioOn && c != null) speak(PatrolRadio.ROOM, "Centrale a pattuglia uno: ${c.fullName}, che avete lasciato andare, risulta ${if (c.wanted) "ricercato" else if (c.stolen) "su una barca rubata" else "segnalato"}.", null) } else lateNews = c to t - dt } }
         tapSiren = false; tapLamp = false; tapOrder = false; tapBoard = false; decided = null
         for (p in listOfNotNull(r, gone)) sail(p, dt, boat, steps, world)
@@ -130,6 +131,7 @@ object PoliceRun {
         if (r != null) {
             canBoard = r.canBoard(boat.surge); hint = r.hint(boat.surge)
             pin(r, dt, boat)
+            if (r.over && chaseOn) { chaseOn = false; mission?.chased(r.phase == Pursuit.Phase.DONE, r.got, r.crates.size) }
             if (r.over) { if (r.freed) { val q = r.call.pose!!.copyOf(); q[0] = r.boat.x; q[1] = r.boat.y; q[2] = r.boat.heading; q[4] = r.boat.surge; giving = r.call.npc to q }
                 mine?.let { i -> air.clear(); radio?.done(i, r.phase == Pursuit.Phase.DONE, air); for (q in air) if (q is PatrolRadio.Ev.Say) speak(q.who, q.text, null); mine = null }; standing = if (r.phase == Pursuit.Phase.DONE) min(5f, standing + 0.12f) else standing; gone = if (r.freed) null else r; run = null; nextT = 7f; canBoard = false; hint = ""; unpin() }
         }
@@ -183,14 +185,26 @@ object PoliceRun {
     /** those near enough to be worth a look; replaced whole, read by the HUD */
     @Volatile var tracks: List<Track> = emptyList(); private set
     @Volatile var lock: Track? = null; private set
-    @Volatile var tapSave = false; @Volatile var tapStop = false; @Volatile var tapAct: PatrolCheck.Act? = null; @Volatile var tapVerdict: PatrolCheck.Verdict? = null
-    val canStop get() = on && run == null && lock?.let { it.live && it.seen && it.dist < 95f && it.hp > 0 } == true && mayTake
+    @Volatile var tapSave = false; @Volatile var tapStop = false; @Volatile var tapAct: PatrolCheck.Act? = null; @Volatile var tapVerdict: PatrolCheck.Verdict? = null; @Volatile var tapAnswer = -1; @Volatile var tapTone: PatrolCheck.Tone? = null
+    val canStop get() = on && run == null && mission == null && lock?.let { it.live && it.seen && it.dist < 95f && it.hp > 0 } == true && mayTake
     /** the traffic is this phone's to stop (in a room it is the host's) */
     @Volatile var mayTake = true
     /** for the renderer: this boat leaves the traffic / comes back to it as it is */
     @Volatile var taking = -1; @Volatile var giving: Pair<Int, FloatArray>? = null
-    private val met = HashMap<Int, Citizen>(); private val seenBefore = HashSet<Int>()
+    private val met = HashMap<Int, Citizen>(); private val seenBefore = HashSet<Int>(); /** how each one's last stop ended: they haven't forgotten */ private val endings = HashMap<Int, PatrolCheck.Verdict>()
     fun unlock() { lock = null }
+    /** a word from a boat going by: over which one, and what */
+    class Bark(val on: Track, val text: String) { val at = System.currentTimeMillis() }
+    @Volatile var bark: Bark? = null; private set
+    private val barked = HashSet<Int>(); private var barkT = 12f; private val barks = HashSet<String>(); private val barkR = java.util.Random()
+    private fun barks(dt: Float, boat: Boat) {
+        barkT -= dt; bark?.let { if (System.currentTimeMillis() - it.at > 4200L) bark = null }
+        if (barkT > 0f || run != null || abs(boat.surge) > 7f) return
+        val t = tracks.firstOrNull { it.live && it.seen && it.hp > 0 && it.dist < 19f && it.id !in barked && it.pose.size > 6 && it.pose[5] > 0f } ?: run { barkT = 0.5f; return }
+        barked.add(t.id); barkT = 14f + 22f * barkR.nextFloat(); if (barkR.nextFloat() > 0.75f) return
+        val c = who(t); val dark = dark(); val k = when { c.foreign -> "bark.tourist"; c.worst >= 2 && c.aboard > 1 && barkR.nextFloat() < 0.6f -> "bark.nervous"; t.name == "Mototopo" || t.name == "Chiatta" -> "bark.work"; dark && barkR.nextFloat() < 0.6f -> "bark.night"; c.character == Citizen.Character.GRUFF -> "bark.angry"; c.character == Citizen.Character.CHEEKY -> "bark.cheeky"; else -> "bark.greet" }
+        bark = Bark(t, PatrolLines.pick(barkR, barks, k, "bark.greet"))
+    }
     fun touch(x: Float, y: Float, rx: Float, ry: Float): Boolean {
         val t = tracks.filter { it.live }.minByOrNull { val a = (it.sx - x) / rx; val b = (it.sy - y) / ry; a * a + b * b } ?: return false
         val a = (t.sx - x) / rx; val b = (t.sy - y) / ry; if (a * a + b * b > 3.2f) return false
@@ -218,6 +232,66 @@ object PoliceRun {
         lock?.let { l -> if (l.seen && l.over > 0f && l.dist < 160f) l.steady += dt else l.steady = 0f
             if ((tapSave || l.steady > 2.5f) && l.saved == 0f && l.seen) { l.saved = l.kmh; Audio.event(Audio.EV_BEEP, 1f); if (l.over > 0f) mate("${l.kmh.roundToInt()} dove il limite è ${l.limit}. Lo fermiamo?") } }
         tapSave = false
+    }
+    // ---------------------------------------------------------------- the big calls (core/PoliceMission)
+    class MissionOffer(val mission: PoliceMission) { val at = System.currentTimeMillis() }
+    const val MISSION_S = 22f
+    @Volatile var missionOffer: MissionOffer? = null; private set
+    @Volatile var mission: PoliceMission? = null; private set
+    /** 1 yes, 2 no, 3 give it up */ @Volatile var tapMission = 0
+    /** the searchlight, with nobody chased: on after dark, yours to switch */ @Volatile var search = true
+    val searching get() = on && run == null && search && mission?.let { it.step != PoliceMission.Step.HIDE && it.kind != PoliceMission.Kind.STAKEOUT && dark() } == true
+    /** over whom to put a mark: 0 to be saved, 1 to be sent away, 2 to be kept safe */
+    class Mark(val sx: Float, val sy: Float, val dist: Float, val kind: Int, val k: Float)
+    @Volatile var marks: List<Mark> = emptyList(); private set
+    private var missionT = 80f; private var lastBig: PoliceMission.Kind? = null; private var making: Future<PoliceMission?>? = null; private var bigWay: Future<FloatArray?>? = null; private var bigLen: Future<FloatArray?>? = null; private var bigChase: Future<Pursuit?>? = null; private var chaseOn = false; private var vWas = 0f; private var stepWas: PoliceMission.Step? = null; private val big = ArrayList<PoliceMission.Ev>(); private val bigR = java.util.Random()
+    private fun plan(ax: Float, ay: Float, bx: Float, by: Float, world: WorldMap) = try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(ax, ay, bx, by, 2.2f, 1.9f) } catch (t: Throwable) { android.util.Log.e("Venice", "mission way", t); null }
+    private fun missions(dt: Float, boat: Boat, world: WorldMap, ctx: Context) {
+        val tap = tapMission; tapMission = 0; val m = mission; val drop = boat.surge.let { v -> val d = abs(vWas) - abs(v); vWas = v; if (d > 1.6f && dt < 0.1f) d * 2f else 0f }
+        if (m == null) {
+            marks = emptyList(); val o = missionOffer
+            if (o != null) { val age = (System.currentTimeMillis() - o.at) / 1000f
+                if (tap == 1) { missionOffer = null; mission = o.mission; lastBig = o.mission.kind; stepWas = null; line = null; search = true; speak(PatrolRadio.YOU, "Pattuglia uno, ricevuto. Andiamo noi, passo.", null); line = null; freeSiren = o.mission.kind != PoliceMission.Kind.STAKEOUT; val (x, y) = boat.x to boat.y; bigLen = exec.submit<FloatArray?> { plan(x, y, o.mission.tx, o.mission.ty, world) } }
+                else if (tap == 2 || age > MISSION_S || run != null) { missionOffer = null; missionT = 300f + 240f * bigR.nextFloat(); if (tap == 2) { speak(PatrolRadio.YOU, "Centrale, non riusciamo. Mandate un'altra pattuglia.", null); line = null } }
+                return }
+            if (run != null || going != null || next != null || Scope.active || !radioOn || gone != null && crate != null) return
+            missionT -= dt; val f = making
+            if (missionT <= 0f && f == null) { val x = boat.x; val y = boat.y; val pts = (JobPoints.points ?: return).filter { it.name.isNotBlank() }; val k = PoliceMission.pick(bigR, dark(), lastBig); val sd = bigR.nextLong(); val nt = dark(); val tp = JobRules.boats["polizia"]?.topKmh(JobBook.lv(def, 0)) ?: 110f
+                making = exec.submit<PoliceMission?> { try { PoliceMission(k, world, pts, sd, x, y, nt, tp) } catch (t: Throwable) { android.util.Log.e("Venice", "mission", t); null } } }
+            else if (f != null && f.isDone) { making = null; missionT = 300f; val q = try { f.get() } catch (e: Exception) { null }; if (q != null) { missionOffer = MissionOffer(q); line = null; Audio.event(Audio.EV_RADIO, 1f); PoliceVoice.say("Centrale a pattuglia uno, intervento speciale. " + String.format(q.kind.call, q.from.name), PoliceVoice.RADIO) } }
+            return
+        }
+        if (tap == 3) { Events.post("INTERVENTO ABBANDONATO", Events.WARN, m.kind.title, cooldownMs = 0); rate(-0.15f, "Intervento abbandonato"); endMission(); return }
+        if (drop > 0f && run == null) m.bump(drop)
+        // the ways of its boats, one at a time; how long yours really is
+        bigWay?.let { if (it.isDone) { m.route(try { it.get() } catch (e: Exception) { null }); bigWay = null } }
+        if (bigWay == null) m.wants.firstOrNull()?.let { (_, w) -> bigWay = exec.submit<FloatArray?> { plan(w[0], w[1], w[2], w[3], world) } }
+        bigLen?.let { if (it.isDone) { (try { it.get() } catch (e: Exception) { null })?.let { w -> m.way(RoutePlanner.length(w)) }; bigLen = null } }
+        big.clear(); m.update(dt, boat.x, boat.y, boat.heading, boat.surge, freeSiren || sirenOn, search, big)
+        if (m.step != stepWas) { stepWas = m.step; if (m.step == PoliceMission.Step.BRING) { val x = boat.x; val y = boat.y; bigLen = exec.submit<FloatArray?> { plan(x, y, m.tx, m.ty, world) } } }
+        for (e in big) when (e) {
+            is PoliceMission.Ev.Say -> if (e.who == PatrolRadio.ROOM) { Audio.event(Audio.EV_RADIO, 0.8f); Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0, life = 3000L + e.text.length * 45L, speech = true); PoliceVoice.say(e.text, PoliceVoice.RADIO) } else if (e.who == "Collega") mate(e.text) else { Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0, life = 2800L + e.text.length * 45L, speech = true); PoliceVoice.say(e.text, if (e.who == "Tu") PoliceVoice.OFFICER else PoliceVoice.SUSPECT) }
+            is PoliceMission.Ev.Info -> { Events.post(e.text, if (e.good) Events.GOOD else Events.WARN, e.sub, cooldownMs = 0); Audio.event(Audio.EV_BEEP, 0.4f) }
+            is PoliceMission.Ev.Splash -> Audio.event(Audio.EV_SPLASH, 1.6f, e.x, e.y); is PoliceMission.Ev.Shout -> { }
+            is PoliceMission.Ev.Chase -> { val yr = Calendar.getInstance(); val y0 = yr.get(Calendar.YEAR); val mo = yr.get(Calendar.MONTH) + 1; val dn = count + (if (e.pro) 20 else 4); val tp = JobRules.boats["polizia"]?.topKmh(JobBook.lv(def, 0)) ?: 110f; val sd = bigR.nextLong(); val pts = JobPoints.points ?: emptyList(); val d = hypot(e.x - boat.x, e.y - boat.y); val only = e.call; val h = atan2(e.y - boat.y, e.x - boat.x)
+                bigChase = exec.submit<Pursuit?> { try { var c = PoliceCalls.next(sd, dn, tp, y0, mo, null, true, only); var z = 0; while (!c.flees && z < 40) { z++; c = PoliceCalls.next(sd + z, dn, tp, y0, mo, null, true, only) }; Pursuit(world, c, pts).also { it.begin(e.x, e.y, h, d) } } catch (t: Throwable) { android.util.Log.e("Venice", "mission chase", t); null } } }
+        }
+        bigChase?.let { f -> if (f.isDone) { bigChase = null; val p = try { f.get() } catch (e: Exception) { null }; if (p != null && run == null) { gone = null; result = null; mine = null; run = p; last = p.call.kind; wpT = 0f; tile = Int.MIN_VALUE; lock = null; chaseOn = true } else m.chased(false, 0, 0) } }
+        if (run == null) { if (m.tx.isNaN()) unpin() else { direct = m.step == PoliceMission.Step.RESCUE || m.step == PoliceMission.Step.GUARD || m.step == PoliceMission.Step.SAIL && hypot(m.tx - boat.x, m.ty - boat.y) < 170f; wpT -= dt; if (direct || wpT <= 0f || hypot(GameState.wpX - m.tx, GameState.wpY - m.ty) > 30f) { wpT = 3f; GameState.jobWaypoint(m.tx, m.ty, m.toName) } } }
+        if (m.over) {
+            if (m.step == PoliceMission.Step.WON) { pay(m.pay(JobBook.total(def)), m.stars, "${m.kind.title}: ${m.end.replaceFirstChar { it.lowercase() }}", ctx); standing = min(5f, standing + 0.25f); mate(listOf("Bel lavoro. Davvero.", "Questa la raccontiamo stasera.", "Ce l'abbiamo fatta. Respira.").random()) }
+            else { Events.post("INTERVENTO FALLITO", Events.WARN, m.end, cooldownMs = 0); result = Result(0f, 0, m.end); standing = max(0f, standing - 0.1f) }
+            endMission()
+        }
+    }
+    private fun endMission() { mission = null; marks = emptyList(); chaseOn = false; bigChase = null; missionT = 420f + 300f * bigR.nextFloat(); freeSiren = false; if (run == null) unpin() }
+    /** where they are in the picture, from the scene */
+    fun markMission(vp: FloatArray, x0: Float, y0: Float) {
+        val m = mission; if (m == null || run != null) { if (marks.isNotEmpty()) marks = emptyList(); return }
+        val o = ArrayList<Mark>(); fun at(x: Float, y: Float, z: Float, kind: Int, k: Float) { val w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; if (w < 1f) return; val sx = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w * 0.5f + 0.5f; val sy = 0.5f - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w * 0.5f; if (sx in 0.03f..0.97f && sy in 0.1f..0.95f) o.add(Mark(sx, sy, hypot(x - x0, y - y0), kind, k)) }
+        if (m.step == PoliceMission.Step.RESCUE) for (q in m.swimmers) if (!q.aboard) at(q.x, q.y, 1.1f, 0, max(q.up, (q.hold / 0.7f).coerceIn(0f, 0.3f)))
+        if (m.step == PoliceMission.Step.GUARD || m.step == PoliceMission.Step.SAIL) for (b in m.boats) if (!b.gone && !b.turned) at(b.x, b.y, 3f, if (b.hot) 1 else 2, 0f)
+        marks = o
     }
     /** always the same person in the same boat, lost and found again */
     private fun who(t: Track): Citizen = met.getOrPut(t.id) { val c = Calendar.getInstance(); Citizens.of(shift xor (t.id * 7919L), t.hp, t.len, c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, com.blazebaal.venice.render.DayCycle.night > 0.5f) }
@@ -251,7 +325,7 @@ object PoliceRun {
     /** after it: it doesn't know yet, and nobody has told it to stop. The first metres are sailed for you ([auto]) */
     private var self: Pilot? = null; private var selfWay: Future<FloatArray?>? = null
     private fun pursueIt(boat: Boat, world: WorldMap) {
-        val r = lock ?: return; if (run != null || !mayTake) return
+        val r = lock ?: return; if (run != null || mission != null || !mayTake) return
         val dist = r.dist; startOn(r, boat, world); run?.siren = false; self = Pilot(world)
         val x = boat.x; val y = boat.y; val tx = r.x; val ty = r.y; selfWay?.cancel(true); selfWay = exec.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(x, y, tx, ty, 2.65f, 2.45f) } catch (e: Throwable) { null } }
         mate(if (dist > 150f) "Bene, andiamogli dietro." else "Eccolo. Gli stiamo dietro.")
@@ -279,7 +353,7 @@ object PoliceRun {
         val c = who(t); val over = if (t.saved > 0f) Waterways.over(t.saved, t.limit) else 0f
         val call = PoliceCalls.ofTraffic(t.id, c, t.name, t.hp, t.len, t.beam, t.pose.copyOf(), t.pose[4], over)
         val p = Pursuit(world, call, JobPoints.points ?: emptyList()); p.begin(t.x, t.y, t.pose[2], t.dist); p.boat.surge = t.pose[4]; val again = !seenBefore.add(t.id); val dark = com.blazebaal.venice.render.DayCycle.night > 0.5f; val cal = Calendar.getInstance()
-        hisHull = t.hull; gut = null; p.checkOf = { q -> PatrolCheck(q.citizen!!, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, q.overBy, dark, again).also { gut = Instinct(it, q.citizen.seed) } }
+        hisHull = t.hull; gut = null; p.checkOf = { q -> PatrolCheck(q.citizen!!, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, q.overBy, dark, again, endings[t.id]).also { gut = Instinct(it, q.citizen.seed) } }
         taking = t.id; gone = null; result = null; mine = null; run = p; last = null; wpT = 0f; tile = Int.MIN_VALUE; lock = null; p.siren = true
         p.update(0.001f, boat.x, boat.y, boat.heading, boat.surge, ev)
     }
@@ -297,9 +371,9 @@ object PoliceRun {
         val rd = radio ?: PatrolRadio((JobPoints.points ?: return).filter { it.name.isNotBlank() }, shift).also { it.begin(x, y); radio = it }
         if (tapRadio) { tapRadio = false; radioOn = !radioOn; if (!radioOn) { line = null; PoliceVoice.hush(); PoliceVoice.warm() }; Events.post(if (radioOn) "RADIO ACCESA" else "RADIO SPENTA", Events.INFO, if (radioOn) "" else "la centrale non ti chiamerà", cooldownMs = 0); ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putBoolean("police_radio", radioOn).apply() }
         if (run == null && tapSiren) freeSiren = !freeSiren
-        if (run != null) freeSiren = false
-        rd.on = radioOn; rd.busy = run != null; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f
-        air.clear(); rd.update(dt, x, y, air)
+        if (run != null) freeSiren = false; if (mission != null && run == null && tapLamp) search = !search
+        rd.on = radioOn; rd.busy = run != null || mission != null || missionOffer != null; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f
+        air.clear(); rd.update(dt, x, y, air); if (mission != null || missionOffer != null) air.removeAll { it is PatrolRadio.Ev.Say }      // one thing at a time on the air
         // the other patrols' ways, after yours and the suspect's
         rd.want?.let { q -> if (way == null && next == null) { val f = exec.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(q[0], q[1], q[2], q[3], 2.65f, 2.45f) } catch (t: Throwable) { null } }; radioWay = radioWay ?: f } }
         radioWay?.let { if (it.isDone) { rd.route(try { it.get() } catch (e: Exception) { null }); radioWay = null } }
@@ -379,10 +453,11 @@ object PoliceRun {
     }
 
     fun start() {
-        JobBook.active = "polizia"; shift = System.nanoTime(); Telelaser.reset(); tapScan = false; tapOut = 0; tapPursue = false; hudFault = null; Scope.abort(); boxes = emptyList(); record = null; nextT = 3.5f; run = null; gone = null; offer = null; result = null; last = null; next?.cancel(true); next = null
-        radio = null; line = null; going = null; mine = null; radioWay = null; freeSiren = false; wageT = 0f; met.clear(); seenBefore.clear(); lock = null; tracks = emptyList(); taking = -1; giving = null; fined = 0; lateNews = null; PoliceVoice.warm(); Events.post("IN SERVIZIO", Events.GOOD, "pattuglia dove vuoi: la radio parla, decidi tu", cooldownMs = 0)
+        JobBook.active = "polizia"; shift = System.nanoTime(); missionOffer = null; mission = null; missionT = 80f; chaseOn = false; tapMission = 0; Telelaser.reset(); tapScan = false; tapOut = 0; tapPursue = false; hudFault = null; Scope.abort(); boxes = emptyList(); record = null; nextT = 3.5f; run = null; gone = null; offer = null; result = null; last = null; next?.cancel(true); next = null
+        radio = null; line = null; going = null; mine = null; radioWay = null; freeSiren = false; wageT = 0f; met.clear(); seenBefore.clear(); endings.clear(); barked.clear(); bark = null; lock = null; tracks = emptyList(); taking = -1; giving = null; fined = 0; lateNews = null; PoliceVoice.warm(); Events.post("IN SERVIZIO", Events.GOOD, "pattuglia dove vuoi: la radio parla, decidi tu", cooldownMs = 0)
     }
     fun stop() {
+        missionOffer = null; mission = null; marks = emptyList(); chaseOn = false; making?.cancel(true); making = null; bigWay = null; bigLen = null; bigChase = null
         Telelaser.reset(); Scope.abort(); boxes = emptyList(); record = null; sailed()
         lock = null; tracks = emptyList(); lateNews = null; run?.let { r -> if (r.call.npc >= 0 && !r.taken) { val q = r.call.pose!!.copyOf(); q[0] = r.boat.x; q[1] = r.boat.y; q[2] = r.boat.heading; q[4] = 0f; giving = r.call.npc to q } }
         radio = null; line = null; going = null; mine = null; radioWay?.cancel(true); radioWay = null; freeSiren = false

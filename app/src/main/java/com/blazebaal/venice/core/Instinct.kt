@@ -19,13 +19,13 @@ class Instinct(private val k: PatrolCheck, seed: Long) {
         if (key in had || act != null && (act in k.done || !k.can(act))) return false; had.add(key)
         val left = t.filter { q -> thoughts.none { it.text == q } }; if (left.isEmpty()) return false; val x = left[r.nextInt(left.size)]; k.log.add(PatrolCheck.Said(WHO, x)); thoughts.add(Thought(x, act, sure, about, k.log.size - 1)); wait = 5.5f + 3f * r.nextFloat(); return true
     }
-    fun follow(): PatrolCheck.Act? { val t = now ?: return null; t.state = 1; return t.act }
+    fun follow(): PatrolCheck.Act? { val t = now ?: return null; if (!k.can(t.act!!)) return null; t.state = 1; return t.act }
     fun drop() { now?.state = 2 }
 
     /** one frame of the talk */
     fun update(dt: Float) {
         for (t in thoughts) if (t.state == 0 && t.act != null && t.act in k.done) t.state = 1
-        if (k.doing != null) { wait = maxOf(wait, 1.1f); return }
+        if (k.doing != null || k.ask != null) { wait = maxOf(wait, 1.1f); return }
         wait -= dt; if (wait > 0f || thoughts.size >= 9) return
         val c = k.c; val A = PatrolCheck.Act.values().associateBy { it.name }
         fun a(n: String) = A.getValue(n)

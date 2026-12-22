@@ -2981,6 +2981,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     /** the other patrols near enough to be seen, each with somebody at the wheel, drawn with the traffic */
     private var takenId = -1
+    private val bigP = Array(12) { FloatArray(6 + 2 * NpcBoats.RIDER_F) }; private val bigSize = Array(12) { FloatArray(2) }; private val bigV = HashMap<String, List<Int>>(); private val SHIRT = intArrayOf(0x8E1E22, 0x3B5B92, 0xF1F1EE, 0x2F5A3A, 0x101114, 0xE6B83A)
     private val patrolP = Array(6) { FloatArray(6 + NpcBoats.RIDER_F) }; private val patrolSize = floatArrayOf(4.2f, 2.55f); private var patrolV = -2
     private fun patrolPoses(poses: MutableList<FloatArray>, ids: MutableList<Int>, sizes: MutableList<FloatArray>) {
         val r = com.blazebaal.venice.jobs.PoliceRun.radio ?: return
@@ -2989,6 +2990,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for (i in r.patrols.indices) { val p = r.patrols[i]; if (i >= patrolP.size || hypot(p.x - camX, p.y - camY) > 700f) continue
             val q = patrolP[i]; q[0] = p.x; q[1] = p.y; q[2] = p.h; q[3] = patrolV.toFloat(); q[4] = p.v; q[5] = 1f; q[6] = 1f; q[7] = 0.2f; q[8] = -0.4f; q[9] = 0.45f; q[10] = 0f; q[11] = 0x2C4A86.toFloat(); q[12] = 0x20242E.toFloat(); q[13] = 0xC68F6E.toFloat(); q[14] = 0x2A211C.toFloat()
             poses.add(q); ids.add(990010 + i); sizes.add(patrolSize) }
+        // the boats of a big call: the taxi under escort, those to be sent away, the one that burns
+        val m = com.blazebaal.venice.jobs.PoliceRun.mission ?: return; val vs = moored?.catalog?.variants ?: return
+        fun put(slot: Int, id: Int, base: String, x: Float, y: Float, h: Float, v: Float, crew: Int) {
+            if (slot >= bigP.size || hypot(x - camX, y - camY) > 600f) return
+            val n = bigV.getOrPut(base) { vs.withIndex().filter { it.value.base == base && it.value.propulsion != "row" && !it.value.covered && "polizia" !in it.value.model }.map { it.index }.ifEmpty { listOf(vs.indexOfFirst { it.base == "barchino" }) } }; val vi = n[id % n.size]; if (vi < 0) return
+            val q = bigP[slot]; val w = vs[vi]; q[0] = x; q[1] = y; q[2] = h; q[3] = vi.toFloat(); q[4] = v; q[5] = crew.toFloat()
+            for (i in 0 until crew) { val o = 6 + i * NpcBoats.RIDER_F; q[o] = 1f; q[o + 1] = -w.len * 0.22f + i * 1.3f; q[o + 2] = if (i == 0) 0f else 0.3f; q[o + 3] = 0.40f; q[o + 4] = 0f; q[o + 5] = SHIRT[(id + i) % SHIRT.size].toFloat(); q[o + 6] = 0x2A2E38.toFloat(); q[o + 7] = 0xC68F6E.toFloat(); q[o + 8] = 0x2A211C.toFloat() }
+            bigSize[slot][0] = w.len / 2f; bigSize[slot][1] = w.beam; poses.add(q); ids.add(id); sizes.add(bigSize[slot])
+        }
+        var k = 0; for (b in m.boats) if (!b.gone) put(k++, b.id, b.base, b.x, b.y, b.h, b.v, 1)
+        m.fire?.let { put(bigP.size - 1, 990040, "topa", it[0], it[1], it[2], 0f, 0) }
     }
     private val suspectP = FloatArray(6); private val suspectSize = FloatArray(2); private var suspectV = -1
     private fun suspectPose(p: Pursuit): FloatArray? {
@@ -3419,6 +3431,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 }
             } catch (e: Throwable) { android.util.Log.e(JX, "traghetto", e); jobFault() }
             try { com.blazebaal.venice.jobs.PoliceRun.tick(sdt, boat, physicsSteps(sdt), world, ctx); com.blazebaal.venice.jobs.PoliceRun.auto?.let { a -> holdBoat(a.x, a.y, a.h) }
+                com.blazebaal.venice.jobs.PoliceRun.mission?.fire?.let { f -> if (hypot(f[0] - boat.x, f[1] - boat.y) < 500f) blast.engineSmoke(sdt, f[0], f[1], 1.1f, 0f, 0f, 8f) }
                 police.smoke()?.let { e -> com.blazebaal.venice.jobs.PoliceRun.shown?.let { p -> blast.engineSmoke(sdt, e[0], e[1], e[2], cos(p.boat.heading) * p.boat.surge, sin(p.boat.heading) * p.boat.surge, p.engine * 55f) } } }
             catch (e: Throwable) { android.util.Log.e(JX, "police", e); jobFault() }
             try { com.blazebaal.venice.jobs.FishingRun.tick(sdt, boat.x, boat.y, boat.heading, boat.surge, ctx) }
@@ -3511,7 +3524,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         wheelAng += (st * 1.7f - wheelAng) * (1f - exp(-dt * 7f))
         Bench.sec(20)
         policeSafe("update") { if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
-        else police.release() }
+        else police.release()
+        if (police.on) police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp) }
         val drv = if (driverBroken || Settings.character.isEmpty() || exploded) null else try { driver ?: Driver(ctx).also { driver = it } } catch (e: Throwable) { android.util.Log.e("Venice", "driver", e); driverBroken = true; null }
         if (drv != null) {
             drv.want(jobLook())
