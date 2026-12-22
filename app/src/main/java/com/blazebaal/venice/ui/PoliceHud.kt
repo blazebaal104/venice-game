@@ -13,6 +13,7 @@ import kotlin.math.*
 
 class PoliceHud(private val ink: Ink, private val ctx: Context) {
     private val blue = Banners.colors.getValue("polizia"); private val red = Color.rgb(255, 82, 70)
+    val patrol = PatrolHud(ink)
     private var box: PoliceBoxes? = null; private var s = 1f; private var top = 0f
     private val pics = HashMap<String, Bitmap?>()
     private fun pic(id: String) = pics.getOrPut(id) { try { ctx.assets.open("jobs/suspects/$id.webp").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
@@ -42,6 +43,8 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
     fun draw(lay: HudSafe.Layout, bannerBottom: Float) {
         if (!PoliceRun.on) { if (pics.isNotEmpty()) pics.clear(); return }
         s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay)
+        if (patrol.draw(lay, bannerBottom)) return
+        top = max(top, if (PoliceRun.run == null) patrol.below else top)
         val b = box!!; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
         val r = PoliceRun.run
         if (r == null) {
@@ -60,7 +63,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (r.phase <= Pursuit.Phase.FLEE && !(r.call.kind.help && r.phase == Pursuit.Phase.STOPPED)) { button(rf(b.siren), "SIRENA", blue, r.siren, size = 11f); button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), r.lamp, size = 11f) }
         if (r.canOrder) button(rf(b.main), "ACCOSTA!", red, true, pk, 16f)
         if (r.phase == Pursuit.Phase.STOPPED) if (PoliceRun.canBoard) button(rf(b.main), "ACCOSTA", Color.rgb(255, 199, 44), true, pk, 15f) else if (PoliceRun.hint.isNotEmpty()) { val m = rf(b.main); fit(PoliceRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER, sp = 0.06f) }
-        if (r.phase == Pursuit.Phase.CHECK) papers(rf(b.papers), r)
+        if (r.phase == Pursuit.Phase.CHECK && r.check == null) papers(rf(b.papers), r)
     }
 
     /** four corners round the boat, and over it how fast it goes and how far it is */
@@ -153,12 +156,13 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
     fun down(x: Float, y: Float): Boolean {
         if (!PoliceRun.on) return false
         val b = box ?: return false
+        if (PoliceRun.run?.let { it.phase == Pursuit.Phase.CHECK && it.check != null } == true) return patrol.down(x, y)
         PoliceRun.offer?.let { val r = rf(b.offer(top)); if (yes(r).contains(x, y)) { PoliceRun.answer = 1; return true }; if (no(r).contains(x, y)) { PoliceRun.answer = 2; return true }; return r.contains(x, y) }
         val r = PoliceRun.run
         if (r == null) {
             if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapRadio = true; return true }
             if (PoliceRun.line?.open == true) { val q = rf(b.radio(top)); if (go(q).contains(x, y)) { PoliceRun.answer = 1; return true }; if (pass(q).contains(x, y)) { PoliceRun.answer = 2; return true } }
-            return false
+            return patrol.down(x, y)
         }
         if (r.phase == Pursuit.Phase.CHECK) { val q = rf(b.papers); if (r.phaseT > 0.6f) for (i in 0..2) if (choice(q, i).contains(x, y)) PoliceRun.decided = Papers.Verdict.values()[i]; return q.contains(x, y) }
         if (r.phase <= Pursuit.Phase.FLEE) { if (rf(b.siren).contains(x, y)) { PoliceRun.tapSiren = true; return true }; if (rf(b.lamp).contains(x, y)) { PoliceRun.tapLamp = true; return true } }

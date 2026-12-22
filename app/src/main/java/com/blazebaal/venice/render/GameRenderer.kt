@@ -2966,6 +2966,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (st != null) Events.post(st.label.uppercase(), android.graphics.Color.WHITE, "", cooldownMs = 0)
     }
     /** the other patrols near enough to be seen, each with somebody at the wheel, drawn with the traffic */
+    private var takenId = -1
     private val patrolP = Array(6) { FloatArray(6 + NpcBoats.RIDER_F) }; private val patrolSize = floatArrayOf(4.2f, 2.55f); private var patrolV = -2
     private fun patrolPoses(poses: MutableList<FloatArray>, ids: MutableList<Int>, sizes: MutableList<FloatArray>) {
         val r = com.blazebaal.venice.jobs.PoliceRun.radio ?: return
@@ -2977,6 +2978,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private val suspectP = FloatArray(6); private val suspectSize = FloatArray(2); private var suspectV = -1
     private fun suspectPose(p: Pursuit): FloatArray? {
+        // a boat of the traffic keeps its own looks and its own people (until the real ones are up: PoliceScene.cast)
+        p.call.pose?.let { q -> q[0] = p.boat.x; q[1] = p.boat.y; q[2] = p.boat.heading; q[4] = p.boat.surge; q[5] = if (police.castReady) 0f else p.call.pose!!.let { ((it.size - 6) / NpcBoats.RIDER_F).toFloat() }; suspectSize[0] = p.call.model.lengthM / 2f; suspectSize[1] = p.call.model.beamM; return q }
         if (suspectV < 0) suspectV = moored?.catalog?.variants?.indexOfFirst { it.base == "barchino" && it.propulsion != "row" && !it.covered } ?: -1
         if (suspectV < 0) return null
         suspectP[0] = p.boat.x; suspectP[1] = p.boat.y; suspectP[2] = p.boat.heading; suspectP[3] = suspectV.toFloat(); suspectP[4] = p.boat.surge; suspectP[5] = 0f
@@ -3428,7 +3431,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // last resort (online the room's NPCs move on the host's phone and can't be stopped from here): after a
             // second and a half of being pushed, our hull lets moving boats through until they've passed
             if (npcPress > 1.5f) boat.ghostMoving = true else if (npcPress < 0.6f) boat.ghostMoving = false
+            run {   // a patrol: the traffic minds the limits; a boat stopped is the police's until it is let go
+                val pr = com.blazebaal.venice.jobs.PoliceRun; nb.law = police.on; pr.mayTake = net?.let { !it.online || it.isHost } ?: true
+                if (pr.taking >= 0 && pr.taking != takenId) { takenId = pr.taking; nb.take(takenId) }
+                pr.giving?.let { g -> pr.giving = null; pr.taking = -1; takenId = -1; nb.adopt(listOf(g)) }
+                if (!police.on) takenId = -1
+            }
             nb.sample(System.nanoTime(), npcPoses, npcIds, npcSizes)
+            if (takenId >= 0) { val i = npcIds.indexOf(takenId); if (i >= 0) { npcIds.removeAt(i); npcPoses.removeAt(i); npcSizes.removeAt(i) } }
             run {   // ambulance / police / fire boats for the map badges, 4 times a second
                 val nowNs = System.nanoTime()
                 if (nowNs - emergAt > 250_000_000L) {
@@ -3883,6 +3893,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         if (police.on) policeSafe("people and glass") {
             val k = lowK()
+            moored?.catalog?.variants?.let { vs -> com.blazebaal.venice.jobs.PoliceRun.watch(npcIds, npcPoses, vp, boat.x, boat.y, world, vs, dt) }
             police.draw(vp, sunDir, litSun(k), litSky(k), litCam(), seenFn)
             resetState(); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, cityShadow.tex); glActiveTexture(GL_TEXTURE0)
             tintP?.let { p -> glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); p.use(); p.mat4("uVP", vp); p.vec3("uSky", skyAmb[0], skyAmb[1], skyAmb[2]); p.vec3("uCam", camX, camY, camZ); police.glass(p); glDepthMask(true); glDisable(GL_BLEND) }
