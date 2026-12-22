@@ -284,8 +284,8 @@ def cabin(o):
         # the hand rail on the roof's edge, the gutter, the hinges' side lamps
         tube(o, bend([(-3.0, sg * .90, ROOF - .02), (-3.0, sg * .93, ROOF + .055), (-.3, sg * .93, ROOF + .055), (-.3, sg * .90, ROOF - .02)], .05), .014, 'steel', 9)
         for x in (-2.1, -1.2): tube(o, [(x, sg * .92, ROOF - .01), (x, sg * .93, ROOF + .055)], .011, 'steel', 8)
-        text(o, '118', (-2.72, sg * (wall(2.08) + .005), 2.06), (sg * -1, 0, 0), (0, 0, 1), .13, 'dark')
-        text(o, 'EMERGENZA', (-1.20, sg * (wall(2.08) + .005), 2.06), (sg * -1, 0, 0), (0, 0, 1), .095, 'orange', 1.15)
+        text(o, '118', (-2.72, sg * (wall(2.02) + .005), 2.02), (sg * -1, 0, 0), (0, 0, 1), .11, 'dark')
+        text(o, 'EMERGENZA', (-1.20, sg * (wall(2.02) + .005), 2.02), (sg * -1, 0, 0), (0, 0, 1), .085, 'orange', 1.15)
     # the roof: rounded over the sides, its ceiling, two hatches, a wiring duct
     def rf(x, k, n, dz=0):
         t = math.pi * k / n; w = wall(top); e = max(0, 1 - ((x - (AFT + FWD) / 2) / ((FWD - AFT) / 2 + .05)) ** 18); return Vector((x, w * (abs(math.cos(t)) ** .30) * (1 if t < math.pi / 2 else -1), top + (ROOF - top + dz) * (math.sin(t) ** .42) * (.55 + .45 * e)))
