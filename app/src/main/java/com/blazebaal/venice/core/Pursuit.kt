@@ -140,7 +140,7 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
                 if (z != null && z.reaction == Citizen.Reaction.STOPS_THEN_BOLTS && !bolted && dist < 17f && phaseT > 2f) { bolted = true; ev.add(Ev.Say(z.name, line("flee"))); run(ev); return }
                 if (dist > 220f) lose("Ti sei allontanato e se n'è andata", ev) }
             Phase.BOARD -> board(dt, ev)
-            Phase.CHECK -> { hold(dt); check?.update(dt) }
+            Phase.CHECK -> { hold(dt); if (!overboard) check?.update(dt) }
             Phase.LEAVE -> leave(dt)
             Phase.DONE, Phase.LOST -> leave(dt)
         }
@@ -419,6 +419,8 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     var docked = false; private set
     /** you are still on their deck: the boats stay side by side until you are back (render/PoliceScene) */
     @Volatile var waiting = false
+    /** the officer is in the canal (core/Swim): nobody talks until they are back */
+    @Volatile var overboard = false
     private var backT = 0f
     private fun leave(dt: Float) {
         if (phase == Phase.LEAVE && auto != null && waiting && backT < 9f) { backT += dt; phaseT = 0f; hold(dt); goal = 0f; return }

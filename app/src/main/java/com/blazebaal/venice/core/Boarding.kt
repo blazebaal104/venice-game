@@ -7,6 +7,8 @@ import kotlin.math.*
 
 /** what of a hull can be stood on, from its own shape: cells of [C] m, each with the height of the floor and whether a person fits over it */
 class Decks(mesh: FloatArray, stride: Int) {
+    /** the hull from above: middle x, y, half length, half beam */
+    val box get() = floatArrayOf(x0 + nx * C / 2f, y0 + ny * C / 2f, nx * C / 2f, ny * C / 2f)
     private var x0 = 9e9f; private var y0 = 9e9f; val nx: Int; val ny: Int; private val floor: FloatArray; private val free: BooleanArray
     init {
         var x1 = -9e9f; var y1 = -9e9f; val n = mesh.size / stride; for (i in 0 until n) { val x = mesh[i * stride]; val y = mesh[i * stride + 1]; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) }
@@ -69,6 +71,9 @@ class Boarding {
     private fun go(p: Place, l: List<Any>, from: FloatArray) { if (!started) return; segI = -1; place = p; legs.clear(); legs.addAll(l); i = 0; walking = l.isNotEmpty(); var s = 0f; var q = from; for (k in l) { val e = if (k is Hop) floatArrayOf(k.x, k.d[0]) else k as FloatArray; if (k !is Hop) s += hypot(e[0] - q[0], e[1] - q[1]); q = e }; pace = (s / 6f).coerceIn(SPEED, 1.35f); if (p != Place.OWN) over = true }
     /** along [w] (your boat's frame, the last where you stop), without any rail */
     fun walk(p: Place, w: List<FloatArray>) = go(p, w, floatArrayOf(x, y))
+
+    /** over something crosswise at [x], the four places ([a] where you stand, [b], [c], [d] where you end) each y and height, then along [then] */
+    fun step(x: Float, a: FloatArray, b: FloatArray, c: FloatArray, d: FloatArray, then: List<FloatArray> = emptyList()) = go(Place.OWN, listOf<Any>(Hop(x, a, b, c, d)) + then, floatArrayOf(this.x, y))
 
     /** one frame; ([faceX], [faceY]): whom to look at once there (your boat's frame), NaN: as you came */
     fun update(dt: Float, faceX: Float, faceY: Float) {

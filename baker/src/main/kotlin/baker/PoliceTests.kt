@@ -4,6 +4,9 @@ package baker
 
 import com.blazebaal.venice.core.*
 import java.io.File
+import kotlin.math.atan2
+import kotlin.math.sqrt
+import kotlin.math.pow
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -188,6 +191,30 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         need(silent < stops / 10 && miss > 5 && good > bad * 2) { "silent $silent, wrong $miss, serious ones felt $good missed $bad" }
         val k = PatrolCheck(Citizens.of(3L, 40, 5.8f, 2026, 12, false), 2026, 12); val g = Instinct(k, 3L); k.open(); var t = 0f; while (g.now == null && t < 200f) { g.update(0.1f); k.update(0.1f); t += 0.1f; if (k.doing == null && t > 10f) PatrolCheck.Act.values().firstOrNull { k.can(it) }?.let { k.start(it) } }; if (g.now != null) { g.drop(); need(g.now == null) { "keeps asking" } }
         "$stops stops, $said thoughts, $hit on something real, $miss false alarms, the serious ones felt $good of ${good + bad}"
+    }
+    test("police swim: over the side, up again, round to the stern, out and back on the aft deck, without going through a hull or jumping") {
+        com.blazebaal.venice.core.Mocap.load(File(assets, "jobs/police/mocap.bin").inputStream()); for (n in listOf("w_fall", "w_tread", "w_swim", "w_edge", "w_climb")) check(com.blazebaal.venice.core.Mocap.clip(n) != null) { "no $n" }
+        val s = Swim(); val act = Act(); val l = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0f, Grip.Kind.FLAT); val r = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0f, Grip.Kind.FLAT); val dt = 1f / 60f; val say = StringBuilder()
+        for (side in floatArrayOf(1f, -1f)) for (len in floatArrayOf(5.5f, 7.5f, 11f)) {
+            val hulls = listOf(floatArrayOf(0.1f, 0f, 4.55f, 1.25f), floatArrayOf(0f, side * 2.6f, len / 2, 1.0f)); val free: (Float, Float) -> Boolean = { x, y -> Swim.clear(x, y, hulls) }
+            s.fall(0f, side * 3.1f, 0.4f, side * 1.5708f, side, 0.2f); act.x = 0f; act.y = side * 3.1f; var t = 0f; val seen = HashSet<Swim.Ev>(); var px = s.x; var py = s.y; var ph = s.hips; var tag = s.step
+            while (s.active && t < 90f) {
+                val out = side * 5.2f; val back = -len / 2 - 1.4f
+                val g = if (s.x > min(back, -5.2f) + 0.4f && abs(s.y) > 3.2f) floatArrayOf(min(back, -5.4f), out) else if (abs(s.y) > 0.5f) floatArrayOf(min(back, -5.4f), 0f) else floatArrayOf(-4.9f, 0f)
+                val e = Pilot.wrap(atan2(g[1] - s.y, g[0] - s.x) - s.yaw); s.update(dt, e * 1.7f, abs(e) < 1.2f, free); if (s.near) s.grab(); s.climb(); seen.addAll(s.events); s.events.clear(); if (!s.active) break
+                s.pose(act, l, r); val v = sqrt((s.x - px).pow(2) + (s.y - py).pow(2) + (s.hips - ph).pow(2)) / dt
+                need(v < 6f) { "${s.step} (from $tag) at ${s.x} ${s.y} ${s.hips}: $v m/s" }; need(!s.x.isNaN() && !act.z.isNaN()) { "lost at ${s.step}" }
+                if (s.step == Swim.Step.WATER) need(free(s.x, s.y) || free(px, py).not()) { "swims into a hull at ${s.x} ${s.y}" }
+                if (s.step == Swim.Step.WATER) need(s.hips in -0.75f..0.1f) { "hips at ${s.hips} in the water" }
+                px = s.x; py = s.y; ph = s.hips; tag = s.step; t += dt
+            }
+            need(!s.active) { "still ${s.step} at ${s.x} ${s.y} after $t s (len $len side $side)" }; need(seen.containsAll(listOf(Swim.Ev.SPLASH, Swim.Ev.STROKE, Swim.Ev.GRAB, Swim.Ev.OUT, Swim.Ev.DONE))) { "only $seen" }
+            need(abs(px - Swim.HOME) < 0.1f && abs(py - side * 0.6f) < 0.1f && abs(ph - Swim.HIP - Boarding.SOLE) < 0.06f) { "ends at $px $py ${ph - Swim.HIP}" }; say.append(" %.0f".format(t)) }
+        // who pushes: seldom, never somebody friendly, once at most
+        var shoves = 0; var slips = 0; val n = 4000; for (i in 0 until n) { val c = Citizens.of(i.toLong(), 40, 6f, 2026, 12, false); val o = Overboard(c, if (i % 2 == 0) 1f else 0f, i.toLong()); var k = 0; var q = 0f; while (q < 40f) { val w = o.due(0.1f, 1f - q / 30f, false); if (w != null) { k++; if (w == Overboard.Why.SHOVE) { shoves++; need(c.mood != Citizen.Mood.FRIENDLY && !c.minor) { "$c pushes" } } else { slips++; need(i % 2 == 0) { "slips on a dry deck" } } }; q += 0.1f }; need(k <= 1) { "$k times in one stop" } }
+        need(shoves in n / 25..n / 4 && slips in n / 50..n / 12) { "$shoves pushed, $slips slipped of $n who lost all patience" }
+        for ((w, h, d) in listOf(Triple(2340f, 1080f, 2.8f), Triple(1280f, 720f, 2f), Triple(2560f, 1600f, 2f))) { val b = SwimBoxes(HudSafe.Layout(w, h, d, emptyList())); for (q in listOf(b.sign, b.pull, b.out)) need(q[0] >= 0f && q[1] >= 0f && q[2] <= w && q[3] <= h) { "off the screen: ${q.toList()}" }; need(b.out[2] < b.pull[0] && b.sign[3] < b.out[1]) { "one over the other" } }
+        "back aboard in$say s; of $n out of patience $shoves pushed you, $slips slips"
     }
     test("police hud: the buttons, the card and the papers fit every screen and cover nothing of the hud's") {
         var n = 0

@@ -35,10 +35,25 @@ class PatrolHud(private val ink: Ink) {
     fun draw(lay: HudSafe.Layout, bannerBottom: Float): Boolean {
         s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay); next.clear()
         val r = PoliceRun.run; val k = r?.check
+        if (r != null && r.phase == Pursuit.Phase.CHECK && r.overboard) { water(lay); swap(); return true }
         if (r != null && k != null && r.phase == Pursuit.Phase.CHECK) { panel(lay, r, k); swap(); return true }
         of = null
         if (r == null) { bark(lay); sights(lay) }
         swap(); return false
+    }
+    // ---------------------------------------------------------------- in the canal: where the way out is, the arms, out
+    private var stroke = -1; private val pull = RectF()
+    fun hold(id: Int, x: Float, y: Float): Boolean { if (PoliceRun.run?.overboard != true || !PoliceRun.swim.inWater || !pull.contains(x, y)) return false; stroke = id; PoliceRun.swimOn = true; return true }
+    fun up(id: Int) { if (stroke >= 0 && (id == stroke || id == -2)) { stroke = -1; PoliceRun.swimOn = false } }
+    private fun water(lay: HudSafe.Layout) {
+        val w = PoliceRun.swim; if (w.step != com.blazebaal.venice.core.Swim.Step.WATER) return; val c = ink.c; val b = SwimBoxes(lay)
+        val t = b.sign; val r = RectF(t[0], t[1], t[2], t[3]); ink.glass(r, 14 * s, Color.argb(180, 10, 24, 44)); val cx = r.left + 24 * s; val cy = r.centerY()
+        c.save(); c.rotate(-Math.toDegrees(PoliceRun.ladderAt.toDouble()).toFloat(), cx, cy); tail.reset(); tail.moveTo(cx, cy - 11 * s); tail.lineTo(cx + 8 * s, cy + 8 * s); tail.lineTo(cx, cy + 3.5f * s); tail.lineTo(cx - 8 * s, cy + 8 * s); tail.close(); ink.fill.style = Paint.Style.FILL; ink.fill.shader = null; ink.fill.color = gold; c.drawPath(tail, ink.fill); c.restore()
+        fit(if (w.near) "Aggrappati alla pedana" else "Torna alla pedana di poppa", r.left + 44 * s, cy - 1 * s, r.width() - 54 * s, 13f, Theme.TEXT, Theme.black)
+        fit("${PoliceRun.ladderM.toInt().coerceAtLeast(1)} m · trascina per girarti, tieni premuto NUOTA", r.left + 44 * s, cy + 13 * s, r.width() - 54 * s, 9.5f, Theme.TEXT_DIM)
+        val p = b.pull; pull.set(p[0], p[1], p[2], p[3]); val on = PoliceRun.swimOn; ink.fill.color = if (on) blue else Color.argb(120, 18, 60, 120); c.drawCircle(pull.centerX(), pull.centerY(), pull.width() / 2, ink.fill); ink.label("NUOTA", pull.centerX(), pull.centerY() + 5 * s, 14f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
+        val o = b.out; if (w.near) chip(RectF(o[0], o[1], o[2], o[3]), "SALI A BORDO", gold, true, true, 13f) { PoliceRun.tapHaul = true }
+        else if (w.wet > 35f) chip(RectF(o[0], o[1], o[2], o[3]), "FATTI TIRARE SU", blue, true, true, 12f) { PoliceRun.tapHook = true }
     }
     /** somebody on a boat going by says something: a balloon over them */
     private fun bark(lay: HudSafe.Layout) {
