@@ -1,0 +1,59 @@
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/police_boat.py:21: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; N = nt.nodes.new; L = nt.links.new
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/police_boat.py:726: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.60, .72, .90, 1); bg.inputs[1].default_value = .8
+00:11.857  render           | Saved: '/tmp/pic.png'
+00:34.975  render           | Saved: '/tmp/pic.png'
+00:48.316  render           | Saved: '/tmp/pic.png'
+01:07.526  render           | Saved: '/tmp/pic.png'
+01:26.847  render           | Saved: '/tmp/pic.png'
+01:40.764  render           | Saved: '/tmp/pic.png'
+02:03.233  render           | Saved: '/tmp/pic.png'
+02:21.727  render           | Saved: '/tmp/pic.png'
+02:37.689  render           | Saved: '/tmp/pic.png'
+02:48.894  render           | Saved: '/tmp/pic.png'
+03:04.395  render           | Saved: '/tmp/pic.png'
+03:16.391  render           | Saved: '/tmp/pic.png'
+03:27.954  render           | Saved: '/tmp/pic.png'
+03:45.782  render           | Saved: '/tmp/pic.png'
+04:02.180  render           | Saved: '/tmp/pic.png'
+04:24.631  render           | Saved: '/tmp/pic.png'
+04:43.097  render           | Saved: '/tmp/pic.png'
+04:55.253  render           | Saved: '/tmp/pic.png'
+05:18.262  render           | Saved: '/tmp/pic.png'
+hull 6167 triangles [8.48, 2.608, 1.531]
+deck 6878 triangles [8.442, 2.608, 0.804]
+fittings 10308 triangles [9.125, 2.683, 1.313]
+cabin 24554 triangles [3.146, 2.008, 1.591]
+helm 25583 triangles [2.437, 2.178, 1.454]
+roofkit 4132 triangles [5.83, 1.823, 1.522]
+words 758 triangles [7.149, 2.487, 1.479]
+fenders 5760 triangles [5.585, 2.936, 0.85]
+glass 642 triangles [2.965, 1.944, 0.59]
+wheel 1564 triangles [0.045, 0.373, 0.373]
+lever 296 triangles [0.055, 0.08, 0.163]
+sweep 10 triangles [0.0, 0.038, 0.08]
+blip 48 triangles [0.001, 0.008, 0.008]
+lamp 668 triangles [0.175, 0.192, 0.169]
+lampon 104 triangles [0.003, 0.136, 0.135]
+lens_l 92 triangles [0.245, 0.345, 0.072]
+lens_r 92 triangles [0.245, 0.345, 0.072]
+eng_single 2436 triangles [0.57, 0.314, 0.855]
+eng_twin 4872 triangles [0.57, 1.015, 0.855]
+eng_1 624 triangles [0.055, 1.708, 0.147]
+eng_2 4180 triangles [0.515, 0.963, 0.1]
+eng_4 2800 triangles [0.326, 2.04, 0.589]
+eng_5 2280 triangles [0.3, 0.6, 0.023]
+gear_1 342 triangles [0.25, 0.2, 0.147]
+gear_2 8876 triangles [0.109, 1.065, 0.098]
+gear_3 224 triangles [0.2, 0.2, 0.085]
+radarbar 800 triangles [0.078, 0.92, 0.051]
+gear_4 1216 triangles [0.124, 0.152, 0.17]
+gear_5 6344 triangles [0.398, 0.4, 0.099]
+hull_1 7680 triangles [6.039, 3.045, 0.975]
+hull_2 796 triangles [8.0, 2.529, 0.584]
+hull_3 312 triangles [0.795, 1.176, 0.538]
+hull_4 1488 triangles [5.25, 2.426, 0.545]
+hull_5 5512 triangles [0.554, 0.767, 0.55]
+crate 12120 triangles [0.652, 0.498, 0.433]
+laser 2656 triangles [0.214, 0.072, 0.201]
