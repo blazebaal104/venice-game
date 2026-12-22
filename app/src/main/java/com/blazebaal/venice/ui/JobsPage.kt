@@ -1,5 +1,5 @@
-// The Lavori page: small cards two by two, scrolling with the finger - the boat of the job on the left; its name, what you
-// did so far, the three upgrade ladders and the shift button on the right. Each job has its own colours and its own pattern on the card. The taxi's boat is live 3D (the GL view shows
+// The Lavori page: one wide card a row, two whole ones on the screen, scrolling with the finger - the boat of the job on the
+// left; its name, what you did so far and the shift button on the right, the three upgrade ladders under them. Each job has its own colours and its own pattern on the card. The taxi's boat is live 3D (the GL view shows
 // through a hole); the others are pictures rendered from the very boats you drive (tools/blender/jobs/render_cards.py).
 // Texts wrap and shrink to their boxes (WordFit): nothing is ever cut.
 package com.blazebaal.venice.ui
@@ -68,16 +68,15 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         taps = ask == null
         val area = RectF(m, m + 46 * dp, W - m, H)
         val gap = 11 * dp
-        // two whole rows on a phone lying down, the third a flick away; one column where two would be cramped
-        val cols = if (area.width() > 620 * dp) 2 else 1; val rows = (cards.size + cols - 1) / cols
-        val cw = (area.width() - gap * (cols - 1)) / cols; val ch = ((area.height() - gap - 14 * dp) / 2).coerceIn(136 * dp, 166 * dp)
-        val total = rows * (ch + gap) - gap + 12 * dp + m
-        if (showId.isNotEmpty()) { val i = cards.indexOfFirst { it.id == showId }; if (i >= 0) scroll = -(i / cols) * (ch + gap); showId = "" }
+        // two whole cards on a phone lying down, the others a flick away
+        val ch = ((area.height() - gap - 14 * dp) / 2).coerceIn(136 * dp, 166 * dp)
+        val total = cards.size * (ch + gap) - gap + 12 * dp + m
+        if (showId.isNotEmpty()) { val i = cards.indexOfFirst { it.id == showId }; if (i >= 0) scroll = -i * (ch + gap); showId = "" }
         if (taps) { val d = gui.consumeScrollIn(area); scroll += d } else { gui.consumeScroll(); gui.stopFling() }
         val least = min(0f, area.height() - total)
         if (scroll < least || scroll > 0f) { scroll = scroll.coerceIn(least, 0f); if (!gui.pressed) gui.stopFling() }
         // the hole for the taxi's 3D, before the backdrop
-        val ty = area.top + 6 * dp + scroll; val tr = RectF(area.left, ty, area.left + cw, ty + ch); val win = window(tr)
+        val ty = area.top + 6 * dp + scroll; val tr = RectF(area.left, ty, area.right, ty + ch); val win = window(tr)
         val seen = RectF(win); val vis = seen.intersect(area.left, area.top, area.right, area.bottom) && seen.height() > 4 * dp
         val sv0 = c.save()
         if (vis) { hole.reset(); hole.addRoundRect(win, 13 * dp, 13 * dp, Path.Direction.CW); val q = Path(); q.addRect(area, Path.Direction.CW); hole.op(q, Path.Op.INTERSECT); c.clipOutPath(hole); live.set(win) } else live.setEmpty()
@@ -94,9 +93,9 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         val sv = c.save(); c.clipRect(0f, area.top, W, area.bottom)
         for ((i, card) in cards.withIndex()) {
             val e = ((k * 1.7f - i * 0.18f).coerceIn(0f, 1f)).let { 1f - (1f - it) * (1f - it) }
-            val y = area.top + 6 * dp + scroll + (i / cols) * (ch + gap); val x = area.left + (i % cols) * (cw + gap)
+            val y = area.top + 6 * dp + scroll + i * (ch + gap)
             if (y + ch + 8 * dp < area.top || y > area.bottom) continue
-            card(RectF(x, y, x + cw, y + ch), card, area, if (card.id == "taxi") 1f else e)
+            card(RectF(area.left, y, area.right, y + ch), card, area, if (card.id == "taxi") 1f else e)
         }
         c.restoreToCount(sv); c.restoreToCount(sv0)
         // the cards fade out under the top bar's line; how far down the list you are
@@ -105,7 +104,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         c.drawRoundRect(RectF(W - m * 0.55f, by + 4 * dp, W - m * 0.55f + 3 * dp, by + bh - 4 * dp), 1.5f * dp, 1.5f * dp, ink.fill)
         ask?.let { question(W, H, it) }
     }
-    private fun window(r: RectF) = RectF(r.left + 9 * dp, r.top + 9 * dp, r.left + 9 * dp + min(r.width() * 0.39f, r.height() * 1.25f), r.bottom - 9 * dp)
+    private fun window(r: RectF) = RectF(r.left + 9 * dp, r.top + 9 * dp, r.left + 9 * dp + min(r.width() * 0.34f, r.height() * 1.55f), r.bottom - 9 * dp)
 
     private fun card(r: RectF, k: Card, area: RectF, e: Float) {
         val st = styles.getValue(k.id); val rad = 19 * dp; val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
@@ -138,39 +137,37 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
             ink.label(s, p.left + 16 * dp, p.centerY() + 2.9f * dp, 8f, Color.WHITE, face = Theme.black, spacing = 0.06f)
         }
 
-        // ---- the name, what you did so far; at the foot the button, the three ladders over it
-        val x0 = win.right + 12 * dp; val x1 = r.right - 12 * dp; val tw = x1 - x0
-        val bh = 32 * dp; val foot = r.bottom - 9 * dp; val diary = if (k.id == "pesca") 74 * dp else 0f
-        val sb = RectF(x0, foot - bh, x1 - (if (diary > 0f) diary + 7 * dp else 0f), foot)
-        val lh = 28 * dp; val lt = sb.top - 7 * dp - lh
-        val ty = r.top + 8 * dp
-        val used = words(k.title, x0, ty, tw, 22 * dp, 18.5f, 12f, st.title, Theme.black)
-        val line = JobStats.line(k.id)
-        words(if (active) "In corso: € ${JobStats.euro(JobStats.shiftEarned)} in questo turno" else line.ifEmpty { k.blurb }, x0, ty + used + 1 * dp, tw, lt - 3 * dp - (ty + used + 1 * dp), 11f, 8.5f, st.sub, Theme.condensedBold)
+        // ---- the name, what you did so far, the button at the right
+        val x0 = win.right + 15 * dp; val x1 = r.right - 12 * dp
+        val bh = 37 * dp; val sb = RectF(x1 - 148 * dp, r.top + 11 * dp, x1, r.top + 11 * dp + bh)
+        // the fish diary has its own button, beside the shift's
+        val q0 = if (k.id == "pesca") RectF(sb.left - 8 * dp - 82 * dp, sb.top, sb.left - 8 * dp, sb.bottom) else null
+        val tw = (q0 ?: sb).left - 12 * dp - x0
+        val bot = r.bottom - 10 * dp; val top = max(sb.bottom + 9 * dp, bot - 76 * dp)
+        val ty = r.top + 9 * dp
+        val used = words(k.title, x0, ty, tw, 26 * dp, 22f, 14f, st.title, Theme.black)
+        val line = JobStats.line(k.id); val ly = ty + used
+        words(if (active) "In corso: € ${JobStats.euro(JobStats.shiftEarned)} in questo turno${if (line.isEmpty()) "" else " · $line"}" else line.ifEmpty { k.blurb }, x0, ly, tw, top - 3 * dp - ly, 12f, 8.5f, st.sub, Theme.condensedBold)
         val held = taps && gui.pressed && !gui.gliding && sb.contains(gui.downX, gui.downY)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 0, 0, 0); c.drawRoundRect(RectF(sb.left, sb.top + 2 * dp, sb.right, sb.bottom + 3 * dp), bh / 2, bh / 2, ink.fill)
         ink.fill.color = if (active) (if (held) rgb(0xD8E2EA) else Color.WHITE) else if (held) rgb(0x05080C) else rgb(0x141A22); c.drawRoundRect(sb, bh / 2, bh / 2, ink.fill)
         val bc = if (active) rgb(0xB3231C) else st.accent
         val bt = if (active) "FINISCI TURNO" else "INIZIA TURNO"
-        // on the narrowest cards the words shrink rather than touch the button's ends
-        var bz = 12f; while (bz > 8.5f && ink.width(bt, bz, Theme.black, 0.03f) + 42 * dp > sb.width()) bz -= 0.5f
-        val bx = sb.centerX() - (ink.width(bt, bz, Theme.black, 0.03f) + 20 * dp) / 2
-        ink.icon(if (active) "close" else "play", bx + 6 * dp, sb.centerY(), bc, 0.62f)
-        ink.label(bt, bx + 20 * dp, sb.centerY() + bz * 0.36f * dp, bz, bc, face = Theme.black, spacing = 0.03f)
-        if (diary > 0f) {
-            // the fish diary has its own button, beside the shift's
-            val q = RectF(sb.right + 7 * dp, sb.top, x1, sb.bottom)
-            ink.fill.color = Color.argb(80, 0, 26, 40); c.drawRoundRect(q, bh / 2, bh / 2, ink.fill)
-            ink.stroke.color = Color.argb(200, 217, 252, 255); ink.stroke.strokeWidth = 1.3f * dp; c.drawRoundRect(q, bh / 2, bh / 2, ink.stroke)
-            val qx = q.centerX() - (ink.width("Diario", 11f, Theme.black) + 18 * dp) / 2
-            ink.icon("fish", qx + 7 * dp, q.centerY(), Color.WHITE, 0.52f); ink.label("Diario", qx + 18 * dp, q.centerY() + 4f * dp, 11f, Color.WHITE, face = Theme.black)
-            if (visible(q, area) && tap(q)) { onDiary(); c.restoreToCount(sv); return }
+        val bx = sb.centerX() - (ink.width(bt, 12f, Theme.black, 0.03f) + 21 * dp) / 2
+        ink.icon(if (active) "close" else "play", bx + 7 * dp, sb.centerY(), bc, 0.66f)
+        ink.label(bt, bx + 21 * dp, sb.centerY() + 4.3f * dp, 12f, bc, face = Theme.black, spacing = 0.03f)
+        if (q0 != null) {
+            ink.fill.color = Color.argb(80, 0, 26, 40); c.drawRoundRect(q0, bh / 2, bh / 2, ink.fill)
+            ink.stroke.color = Color.argb(200, 217, 252, 255); ink.stroke.strokeWidth = 1.3f * dp; c.drawRoundRect(q0, bh / 2, bh / 2, ink.stroke)
+            val qx = q0.centerX() - (ink.width("Diario", 12f, Theme.black) + 20 * dp) / 2
+            ink.icon("fish", qx + 8 * dp, q0.centerY(), Color.WHITE, 0.58f); ink.label("Diario", qx + 20 * dp, q0.centerY() + 4.3f * dp, 12f, Color.WHITE, face = Theme.black)
+            if (visible(q0, area) && tap(q0)) { onDiary(); c.restoreToCount(sv); return }
         }
 
-        // ---- the three ladders: how far up each is (a tap opens it, with its names and prices)
-        val tg = 6 * dp; val w3 = (tw - 2 * tg) / 3
+        // ---- the three ladders: what is fitted now, how far up
+        val tg = 8 * dp; val w3 = (x1 - x0 - 2 * tg) / 3
         for (i in 0 until 3) {
-            val q = RectF(x0 + i * (w3 + tg), lt, x0 + i * (w3 + tg) + w3, lt + lh)
+            val q = RectF(x0 + i * (w3 + tg), top, x0 + i * (w3 + tg) + w3, bot)
             tile(q, k, i, st)
             if (visible(q, area) && tap(q)) { onUpgrades(k.def, i); c.restoreToCount(sv); return }
         }
@@ -188,15 +185,20 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
     }
 
     private fun tile(q: RectF, k: Card, i: Int, st: Style) {
-        val l = lv(k, i); val n = k.tracks[i].items.size - 1
-        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(118, 8, 10, 16); c.drawRoundRect(q, 10 * dp, 10 * dp, ink.fill)
-        ink.stroke.color = Color.argb(80, 255, 255, 240); ink.stroke.strokeWidth = 1 * dp; c.drawRoundRect(q, 10 * dp, 10 * dp, ink.stroke)
-        val br = 9 * dp; ink.ringBadge(q.left + 5 * dp + br, q.centerY(), br, cols[i], k.icons[i])
-        // beside the badge the step and a bar of as many steps as there are parts to fit
-        val nx = q.left + 10 * dp + br * 2; val nw = q.right - 6 * dp - nx
-        words(if (l == n) "MAX" else "$l/$n", nx, q.top + 4 * dp, nw, 13 * dp, 11f, 8f, Color.WHITE, Theme.black)
-        val g = 1.5f * dp; val step = (nw - (n - 1) * g) / n; val dy = q.bottom - 9 * dp
-        for (d in 0 until n) { ink.fill.color = if (d < l) st.accent else Color.argb(70, 255, 255, 255); val a = nx + d * (step + g); c.drawRoundRect(RectF(a, dy, a + step, dy + 4 * dp), 2 * dp, 2 * dp, ink.fill) }
+        val tr = k.tracks[i]; val l = lv(k, i); val n = tr.items.size - 1
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(118, 8, 10, 16); c.drawRoundRect(q, 13 * dp, 13 * dp, ink.fill)
+        ink.stroke.color = Color.argb(80, 255, 255, 240); ink.stroke.strokeWidth = 1 * dp; c.drawRoundRect(q, 13 * dp, 13 * dp, ink.stroke)
+        // along the foot a bar of as many steps as there are parts to fit
+        val pad = 9 * dp; val dy = q.bottom - 12 * dp; val step = (q.width() - 2 * pad - (n - 1) * 3 * dp) / n
+        for (d in 0 until n) { ink.fill.color = if (d < l) st.accent else Color.argb(70, 255, 255, 255); val a = q.left + pad + d * (step + 3 * dp); c.drawRoundRect(RectF(a, dy, a + step, dy + 4.5f * dp), 2.2f * dp, 2.2f * dp, ink.fill) }
+        // over it the badge; beside it the ladder's name with the step, and what is fitted
+        val br = 14 * dp; val cy = (q.top + dy) / 2 + 1 * dp
+        ink.ringBadge(q.left + pad + br, cy, br, cols[i], k.icons[i])
+        val nx = q.left + pad + br * 2 + 7 * dp; val nw = q.right - pad - nx
+        val lv = if (l == n) "MAX" else "$l/$n"; val lw = ink.width(lv, 10f, Theme.black)
+        ink.label(lv, q.right - pad, cy - 5 * dp, 10f, Color.argb(210, 235, 240, 245), Paint.Align.RIGHT, Theme.black)
+        words(tr.name, nx, cy - 17 * dp, nw - lw - 5 * dp, 16 * dp, 13f, 8.5f, Color.WHITE, Theme.black)
+        words(tr.items[l].name, nx, cy + 1 * dp, nw, dy - 1 * dp - (cy + 1 * dp), 11f, 8f, st.accent, Theme.condensedBold)
     }
     private val cols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE)
 
