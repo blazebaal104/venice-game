@@ -92,9 +92,10 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         val q = RectF(r.right - pw - 8 * s, r.top + 10 * s, r.right - 8 * s, r.top + 10 * s + pw * 240f / 420f)
         pic(o.call.boat)?.let { c.drawBitmap(it, null, q, ink.bmp) }; fit(o.call.title, q.centerX(), q.bottom + 10 * s, pw, 9.5f, Theme.TEXT_DIM, align = Paint.Align.CENTER)
         val y = para(o.call.text, r.left + 14 * s, r.top + 56 * s, q.left - r.left - 20 * s, 10.5f, Theme.TEXT)
-        // its paint: hull, stripe, deck
+        // its paint: the outside, and a second colour
         var sx = q.left + 9 * s
-        for (i in intArrayOf(o.call.fit.hullColor, if (o.call.fit.stripe > 0) o.call.fit.stripeColor else -1, o.call.fit.deckColor)) WorkshopCatalog.colors.getOrNull(i)?.let { k ->
+        val out = PoliceCalls.outside(o.call.boat, o.call.fit)
+        for (i in intArrayOf(out, listOf(o.call.fit.hullColor, o.call.fit.deckColor, o.call.fit.stripeColor).firstOrNull { it >= 0 && it != out } ?: -1)) WorkshopCatalog.colors.getOrNull(i)?.let { k ->
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb((k.rgb[0] * 255).toInt(), (k.rgb[1] * 255).toInt(), (k.rgb[2] * 255).toInt()); c.drawCircle(sx, q.top + 9 * s, 6 * s, ink.fill)
             ink.stroke.color = Color.argb(200, 255, 255, 255); ink.stroke.strokeWidth = 1.2f * s; c.drawCircle(sx, q.top + 9 * s, 6 * s, ink.stroke); sx += 16 * s }
         fit("Vista vicino a ${o.place} · ${dist(o.at[3])}", r.left + 14 * s, y + 15 * s, q.left - r.left - 20 * s, 10f, blue)

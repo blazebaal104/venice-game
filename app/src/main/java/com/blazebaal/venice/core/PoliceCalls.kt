@@ -67,7 +67,7 @@ object PoliceCalls {
         val crates = if (kind == PoliceCall.Kind.SMUGGLE) 3 + r.nextInt(2) else if (kind == PoliceCall.Kind.POACH && flees) 2 else 0
         val passenger = BoatModels.byId(boat)!!.lengthM > 5.6f && (kind == PoliceCall.Kind.PARTY || r.nextFloat() < 0.5f)
         val papers = papers(r, kind, flees, year, month, passenger)
-        val fit = fitOut(Random(seed * 31L + 7L), boat); val paint = WorkshopCatalog.colors.getOrNull(fit.hullColor)?.name
+        val fit = fitOut(Random(seed * 31L + 7L), boat); val paint = WorkshopCatalog.colors.getOrNull(outside(boat, fit))?.name
         val nm = BoatModels.byId(boat)!!.name + (if (paint != null) " · $paint" else "")
         val text = when (kind) {
             PoliceCall.Kind.RUNAWAY -> "Non si è fermata al controllo e scappa a tutta velocità."
@@ -92,18 +92,24 @@ object PoliceCalls {
     fun fitOut(r: Random, boat: String): BoatMods {
         val m = BoatMods(); val n = WorkshopCatalog.colors.size
         if (n == 0) return m
-        if (r.nextFloat() < 0.88f) m.hullColor = r.nextInt(n)
+        // the outside first: on some hulls it is the "stripe" or the deck that covers the topsides (measured on the meshes)
+        val o = if (r.nextFloat() < 0.88f) r.nextInt(n) else -1
+        if (r.nextFloat() < 0.5f) m.hullColor = r.nextInt(n)
         if (r.nextFloat() < 0.35f) m.deckColor = r.nextInt(n)
         if (r.nextFloat() < 0.55f) { m.stripe = 1 + r.nextInt(3); m.stripeColor = r.nextInt(n) }
+        when (boat) { in STRIPED -> m.stripeColor = o; "albatro" -> m.deckColor = o; else -> m.hullColor = o }
         if (r.nextFloat() < 0.4f) m.antifouling = r.nextInt(n)
         m.finish = if (r.nextFloat() < 0.6f) 0 else r.nextInt(max(1, WorkshopCatalog.finishes.size))
         fun put(id: String, p: Float) { val o = WorkshopCatalog.option(id) ?: return; val b = BoatModels.byId(boat) ?: return; if (r.nextFloat() < p && WorkshopCatalog.optionFits(o, b, m)) m.levels[id] = 1 }
-        put(listOf("flag_sanmarco", "flag_italia", "flag_regata")[r.nextInt(3)], 0.4f); put(listOf("fenders_blue", "fenders_white")[r.nextInt(2)], 0.4f); put("bimini", 0.18f)
+        put(listOf("flag_sanmarco", "flag_italia", "flag_regata")[r.nextInt(3)], 0.4f); put(listOf("fenders_blue", "fenders_white")[r.nextInt(2)], 0.4f); put("bimini", if (boat == "selemar") 0f else 0.18f)
         put(listOf("decal_flames", "decal_waves", "decal_checker")[r.nextInt(3)], 0.14f)
         if (r.nextFloat() < 0.14f) m.number = 1 + r.nextInt(99)
         if (r.nextFloat() < 0.4f) m.name = NAMES[r.nextInt(NAMES.size)]
         return m
     }
+    private val STRIPED = setOf("cofano", "barchino", "asmarine", "keylargo")
+    /** the colour you would call it by, an index of the catalogue's (-1: as it was built, or varnished wood) */
+    fun outside(boat: String, m: BoatMods): Int = when (boat) { in STRIPED -> m.stripeColor; "albatro" -> m.deckColor; "topa" -> -1; else -> m.hullColor }
     private val NAMES = listOf("Marangona", "Bepi", "La Mora", "Nina", "Vento", "Serenissima", "Ciacola", "Zogia", "El Mato", "Stella", "Sirena", "Bora", "Alba", "Mona Lisa", "Furia", "Laguna Blu")
 
     private fun papers(r: Random, kind: PoliceCall.Kind, flees: Boolean, year: Int, month: Int, passenger: Boolean): Papers {
