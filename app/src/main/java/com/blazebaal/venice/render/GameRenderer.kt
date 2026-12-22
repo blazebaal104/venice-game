@@ -2244,8 +2244,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val dd = hypot((tapP[0] - x) * sceneAspect, tapP[1] - y); if (dd < best) { best = dd; what = w } }
         d.sub?.let { s -> for (sw in d.switches) test(s.at(sw.x, sw.y, 0.015f), "sw:" + sw.s.name) }
         test(currentHelm().start.p1, "key")
+        if (police.on && com.blazebaal.venice.jobs.PoliceRun.run == null) test(Telelaser.BUTTON, "laser")        // the scanner's own button, over the driver's head
         d.sub?.let { s -> test(s.at(-s.w / 2 + 0.02f, -s.h / 2 + 0.01f, 0.02f), "lanyard") }
         when {
+            what == "laser" -> com.blazebaal.venice.jobs.PoliceRun.tapScan = true
             what == "key" -> Controls.keyRequest = true
             what == "lanyard" -> { dash.lanyard = !dash.lanyard; Audio.event(Audio.EV_KEY, 0.5f) }
             what.startsWith("sw:") -> { swAsked = Dashes.Sw.valueOf(what.substring(3)); swAskedT = 0f }
@@ -3798,9 +3800,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 camFov = 78f
             }
         } else { wsCamOn = false; wsHallCam = false; if (Workshop.phase == Workshop.Phase.OUTSIDE) wsCaptured = false }
+        // on your feet for the police: the picture is what your own eyes see (never an empty seat with somebody else walking off)
+        val eyesK = if (police.on && !exploded && wreckT < 0f && !police.talkEye[0].isNaN()) police.talk * police.talk * (3f - 2f * police.talk) else 0f
+        if (eyesK > 0.001f) {
+            val e = police.talkEye; val d = police.talkDir; camX += (e[0] - camX) * eyesK; camY += (e[1] - camY) * eyesK; camZ += (e[2] - camZ) * eyesK
+            val cy = cos(camYawOff); val sy = sin(camYawOff); val dx = d[0] * cy - d[1] * sy; val dy = d[0] * sy + d[1] * cy; val dz = d[2] - (if (mode == 2) helmPitch - 0.02f else 0f)
+            val lx = -view[2] + (dx + view[2]) * eyesK; val ly = -view[6] + (dy + view[6]) * eyesK; val lz = -view[10] + (dz + view[10]) * eyesK
+            view = Mat4.lookAt(camX, camY, camZ, camX + lx * 10f, camY + ly * 10f, camZ + lz * 10f, 0f, 0f, 1f, sceneView)
+        }
         val sc = scene!!
         if (mode != 2) focusK = 0f
-        val proj = Mat4.perspective(Math.toRadians((camFov + (46f - camFov) * focusK).toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
+        val proj = Mat4.perspective(Math.toRadians((camFov + (46f - camFov) * focusK + (52f - camFov) * eyesK).toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2 || eyesK > 0f) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
         if (wsShiftOn) { proj[8] += wsShiftX; proj[9] += wsShiftY }
         val vp = Mat4.mul(proj, view,sceneVP)
         val cullYaw=atan2(-view[6],-view[2])

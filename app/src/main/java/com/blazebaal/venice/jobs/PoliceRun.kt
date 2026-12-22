@@ -118,6 +118,7 @@ object PoliceRun {
             if (tapOrder) r.order(ev)
             if (tapBoard) r.board(boat.x, boat.y, boat.heading, boat.surge, ev)
             decided?.let { r.decide(it, ev) }
+            if (r.phase == Pursuit.Phase.CHECK) gut?.let { g -> if (tapGut == 1) g.follow()?.let { a -> tapAct = a } else if (tapGut == 2) g.drop(); g.update(dt) }; tapGut = 0
             tapAct?.let { a -> r.check?.start(a) }; tapVerdict?.let { v -> if (r.conclude(v, ev)) { r.outcome?.let { o -> rate(o.score, o.why); if (o.fine > 0) fined += o.fine; if (o.missed.any { m -> m.weight >= 3 }) lateNews = r.call.citizen to 90f } } }
         }
         tapAct = null; tapVerdict = null; if (tapStop) { tapStop = false; if (run == null) stopIt(boat, world) }; if (tapPursue) { tapPursue = false; pursueIt(boat, world) }
@@ -269,11 +270,16 @@ object PoliceRun {
         if (!p.order(ev)) { /* out of sight this very moment: the button is there again */ }
     }
     /** this boat of the traffic is yours to deal with from now on */
+    /** what your instinct says of who you stopped, and your answer to it: 1 follow, 2 let go */
+    @Volatile var gut: Instinct? = null; private set
+    @Volatile var tapGut = 0
+    /** the hull of the traffic boat you are dealing with */
+    var hisHull = ""; private set
     private fun startOn(t: Track, boat: Boat, world: WorldMap) {
         val c = who(t); val over = if (t.saved > 0f) Waterways.over(t.saved, t.limit) else 0f
         val call = PoliceCalls.ofTraffic(t.id, c, t.name, t.hp, t.len, t.beam, t.pose.copyOf(), t.pose[4], over)
         val p = Pursuit(world, call, JobPoints.points ?: emptyList()); p.begin(t.x, t.y, t.pose[2], t.dist); p.boat.surge = t.pose[4]; val again = !seenBefore.add(t.id); val dark = com.blazebaal.venice.render.DayCycle.night > 0.5f; val cal = Calendar.getInstance()
-        p.checkOf = { q -> PatrolCheck(q.citizen!!, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, q.overBy, dark, again) }
+        hisHull = t.hull; gut = null; p.checkOf = { q -> PatrolCheck(q.citizen!!, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, q.overBy, dark, again).also { gut = Instinct(it, q.citizen.seed) } }
         taking = t.id; gone = null; result = null; mine = null; run = p; last = null; wpT = 0f; tile = Int.MIN_VALUE; lock = null; p.siren = true
         p.update(0.001f, boat.x, boat.y, boat.heading, boat.surge, ev)
     }

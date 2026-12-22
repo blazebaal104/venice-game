@@ -313,6 +313,7 @@ class HudView(ctx: Context) : View(ctx) {
                     fishHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     ambHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     policeHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
+                    stopping() -> if (camId < 0) { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapT0 = 0L }
                     errandHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     traghettoHud.down(x, y) -> { haptic() }
                     RectF(lr.left - 10 * s, lr.top - 20 * s, lr.right + 8 * s, lr.bottom + 30 * s).contains(x, y) -> {
@@ -430,6 +431,7 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     // ---------------------------------------------------------------- drawing
+    private fun stopping() = com.blazebaal.venice.jobs.PoliceRun.on && !GameState.wrecked && Controls.screen == Screen.NONE && com.blazebaal.venice.jobs.PoliceRun.run?.let { it.phase == com.blazebaal.venice.core.Pursuit.Phase.CHECK && it.check != null } == true
     private var hudBlurred = false
     /** the HUD fades back in (throttle, wheel, map) after a cutscene or a page, never pops on in one frame */
     private var hudHiddenWas = false; private var hudShownAt = 0L
@@ -439,6 +441,8 @@ class HudView(ctx: Context) : View(ctx) {
         // eyes in the police's scanner: only what the machine draws over its picture (nothing at all on the way in and out)
         if (com.blazebaal.venice.core.Scope.active && !GameState.wrecked) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); val sv = canvas.save()
             try { scopeHud.draw(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scope hud", e); com.blazebaal.venice.jobs.PoliceRun.hudFault = e }; canvas.restoreToCount(sv); ink.dp = base; postInvalidateOnAnimation(); return }
+        // face to face with somebody you stopped: only the talk, no wheel, no lever, no map under it
+        if (stopping()) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); policeHud.draw(lay, margin); drawEvents(); ink.dp = base; postInvalidateOnAnimation(); return }
         val now = android.os.SystemClock.uptimeMillis()
         if (hudHiddenWas) { hudHiddenWas = false; hudShownAt = now }
         val f = ((now - hudShownAt) / 650f).coerceIn(0f, 1f)
