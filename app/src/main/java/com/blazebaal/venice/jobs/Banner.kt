@@ -33,7 +33,8 @@ object Banners {
                     else -> b("TAXI", "Cerco clienti vicino a te")
                 }
             }
-            "merci", "ambulanza" -> {
+            "ambulanza" -> return AmbulanceRun.banner()
+            "merci" -> {
                 val r = ErrandRun.run ?: return null; val amb = r.def.health
                 val name = if (amb) "IDROAMBULANZA" else "TRASPORTO MERCI"
                 val left = clock(r.allowed - r.clock)

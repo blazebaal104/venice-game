@@ -87,8 +87,8 @@ object Helms {
     /** the helm of a job's boat, by its catalogue model; null: its wheelhouse is closed (or too low to sit in), nobody is
      *  drawn inside. The job boats built for the player come with theirs */
     fun service(model: String): Helm? = if (model == "idroambulanza") AMBULANCE else null
-    /** the ambulance's open cockpit under its hood (the police cabin and the barge's wheelhouse have dark glass: nobody is seen) */
-    private val AMBULANCE by lazy { Helm(v(0.95f, -0.12f, 0.66f), v(1.44f, -0.12f, 1.10f, 0.17f), HULL_UP, HULL_TOWARD, v(1.42f, 0.30f), null, null, Start(Kind.KEY, v(1.40f, -0.42f, 1.02f), AFT), null) }
+    /** the ambulance's helm under its hood, to starboard (tools/blender/jobs/ambulance.py; core/AmbBoat) */
+    private val AMBULANCE by lazy { Helm(AmbBoat.HELM_SEAT, v(1.48f, -0.42f, 1.26f, 0.19f), v(0.503f, 0.864f), v(-0.864f, 0.503f), v(1.50f, 0.47f), null, null, Start(Kind.KEY, v(1.60f, -0.74f, 1.10f), v(-0.5f, 0f, 0.866f)), null) }
 
     /** a bought boat's helm, in boat metres ([centre]: the hull's middle, HullModel.centre; [ex], [ez]: its engine's
      *  place on the transom and [k] its scale, for the tiller boats) */

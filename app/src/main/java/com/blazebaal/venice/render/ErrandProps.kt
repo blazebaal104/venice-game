@@ -10,13 +10,13 @@ class ErrandProps {
     private val m = FloatArray(16)
 
     /** the two mooring lines, thrown and made fast ([bm] the job boat's matrix) */
-    fun ropes(p: Program, bm: FloatArray, r: Errand) {
+    fun ropes(p: Program, bm: FloatArray, r: Errand) = ropes(p, bm, r.linesOn, r.lineT, r.lines, r.side)
+    fun ropes(p: Program, bm: FloatArray, on: Boolean, thrown: Float, ln: FloatArray, side: Float) {
         val deckZ = 0.75f
-        if (r.linesOn && r.lineT > 0.01f) {
-            val ln = r.lines
+        if (on && thrown > 0.01f) {
             for ((i, lx) in floatArrayOf(3.0f, -3.0f).withIndex()) {
-                val t = ((r.lineT - i * 0.2f) * 1.25f).coerceIn(0f, 1f); if (t <= 0f) continue
-                val ly = r.side * 0.9f; val lz = deckZ + 0.2f
+                val t = ((thrown - i * 0.2f) * 1.25f).coerceIn(0f, 1f); if (t <= 0f) continue
+                val ly = side * 0.9f; val lz = deckZ + 0.2f
                 val ax = bm[0] * lx + bm[4] * ly + bm[8] * lz + bm[12]; val ay = bm[1] * lx + bm[5] * ly + bm[9] * lz + bm[13]; val az = bm[2] * lx + bm[6] * ly + bm[10] * lz + bm[14]
                 val bx = ln[i * 3]; val by = ln[i * 3 + 1]; val bz = ln[i * 3 + 2]
                 var px = ax; var py = ay; var pz = az

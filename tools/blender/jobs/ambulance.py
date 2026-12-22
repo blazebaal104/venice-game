@@ -7,15 +7,15 @@ Metres, x to the bow, y to port, z up, 0 = waterline. The numbers in CAPS are co
 Out: amb_<part>_<lod>.mesh for the hull, the stern door leaves, the wheel, the stretcher, the lamps, the glass, the chair and
 the parts each upgrade adds. Painted surfaces are glossy flat colours with the soft shadow in the vertex colours; the woven,
 moulded and worn ones read one baked atlas (amb.png).
-usage: python3 ambulance.py OUTDIR [render] [export]      needs: pip install bpy numpy pillow"""
+usage: python3 ambulance.py OUTDIR [render] [card] [export]      needs: pip install bpy numpy pillow"""
 import bpy, bmesh, sys, math, random, struct, zlib, os
 import numpy as np
 from mathutils import Vector, Matrix
 OUT = os.path.abspath(sys.argv[1]); os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene; R = random.Random(11); tau = 2 * math.pi; rad = math.radians
-SOLE = .36; AFT = -3.30; FWD = .10; HALF_CABIN = 1.08; DOOR = .56; RAIL_Y = .20; LOCK_X = -1.72; LOCK_Z = SOLE + .60
-GATE_X = -4.12; GATE_HALF = .62; STEP_Y = 1.02; STEP_Z = .74; HB = 1.30; HL = 4.90
+SOLE = .36; AFT = -2.90; FWD = .10; HALF_CABIN = 1.08; DOOR = .56; RAIL_Y = .20; LOCK_X = -1.35; LOCK_Z = SOLE + .60
+GATE_X = -4.25; GATE_HALF = .62; STEP_Y = 1.02; STEP_Z = .74; HB = 1.30; HL = 4.90
 ROOF = 2.24                                       # the cabin's roof; its ceiling 5 cm lower
 
 # ------------------------------------------------------------------ materials
@@ -170,7 +170,7 @@ def hull(o):
 def trim(o):
     # the rubbing strake: a black rubber D all round, a steel strip on its face; cut at the gates
     for sg in (1, -1):
-        for x0, x1 in ((-HL + .02, GX0 - .03), (GX1 + .03, 4.55)):
+        for x0, x1 in ((GX1 + .03, 4.55),):
             n = max(3, int((x1 - x0) / .14)); pts = []
             for k in range(n + 1): x = lerp(x0, x1, k / n); q = side(x, z_at(x, sheer(x) - .055)); pts.append((q.x, sg * (q.y + .012), q.z))
             tube(o, pts, .036, 'rubber', 10); tube(o, [(x, y + sg * .030, z) for x, y, z in pts], .010, 'steel', 6)
@@ -184,15 +184,15 @@ def trim(o):
         q = side(GATE_X, z_at(GATE_X, .56)); box(o, (GATE_X, sg * (q.y - .075), .565), (2 * GATE_HALF, .19, .03), 'gel', .012); box(o, (GATE_X, sg * (q.y - .075), .584), (2 * GATE_HALF - .1, .13, .012), 'deck', .004)
         for x in (GX0, GX1): s = side(x, 1); box(o, (x + (.02 if x == GX1 else -.02), sg * (s.y - .080), (s.z + .56) / 2 + .01), (.05, .165, s.z - .54), 'gel', .018)
         # the inner bulwark
-        for x0, x1 in ((-HL + .05, GX0), (GX1, AFT + .02)):
+        for x0, x1 in ((GX1, AFT + .02),):
             r0 = [Vector((x, sg * (side(x, 1).y - .165), SOLE)) for x in (x0, (x0 + x1) / 2, x1)]; r1 = [Vector((p.x, p.y, sheer(p.x) + .02)) for p in r0]; loft(o, [r0, r1], 'gel')
         r0 = [Vector((x, sg * (side(x, 1).y - .165), SOLE)) for x in (GX0, GX1)]; loft(o, [r0, [Vector((p.x, p.y, .56)) for p in r0]], 'gel')
         # the boarding step inside, a hollow tread on two brackets
         box(o, (GATE_X, sg * (STEP_Y - .06), STEP_Z - .025), (.84, .26, .05), 'gel', .016); box(o, (GATE_X, sg * (STEP_Y - .06), STEP_Z + .003), (.78, .20, .012), 'deck', .004); box(o, (GATE_X, sg * (STEP_Y + .055), STEP_Z - .012), (.80, .02, .034), 'yellow', .006)
         for x in (-.34, .34): box(o, (GATE_X + x, sg * (STEP_Y - .04), (SOLE + STEP_Z) / 2 - .02), (.03, .20, STEP_Z - SOLE - .04), 'gel', .008)
         # grab posts either side of the gate, cleats
-        for x in (GX0 - .10, GX1 + .10): s = side(x, 1); y = sg * (s.y - .085); tube(o, bend([(x, y, s.z + .02), (x, y, s.z + .52), (x + (.24 if x < GATE_X else -.0) - (.24 if x < GATE_X else 0), y, s.z + .54)], .04), .014, 'steel', 9); lathe(o, [(0, .030), (.008, .030), (.012, .018)], 'steel', (x, y, s.z + .034), seg=14); lathe(o, [(0, .014), (.012, .018), (.022, .010), (.026, 0)], 'steel', (x, y, s.z + .535), seg=12)
-        for x in (-4.80 + .04, 1.9, 3.55):
+        for x in (GX1 + .10,): s = side(x, 1); y = sg * (s.y - .085); tube(o, bend([(x, y, s.z + .02), (x, y, s.z + .52), (x + (.24 if x < GATE_X else -.0) - (.24 if x < GATE_X else 0), y, s.z + .54)], .04), .014, 'steel', 9); lathe(o, [(0, .030), (.008, .030), (.012, .018)], 'steel', (x, y, s.z + .034), seg=14); lathe(o, [(0, .014), (.012, .018), (.022, .010), (.026, 0)], 'steel', (x, y, s.z + .535), seg=12)
+        for x in (-3.35, 1.9, 3.55):
             s = side(x, 1); y = sg * (s.y - .080); z = s.z + .036
             for e in (-.035, .035): lathe(o, [(0, .013), (.030, .010)], 'steel', (x + e, y, z), seg=10)
             tube(o, [(x - .11, y, z + .040), (x - .05, y, z + .034), (x + .05, y, z + .034), (x + .11, y, z + .040)], lambda t: .012 - .005 * abs(2 * t - 1), 'steel', 9)
@@ -201,8 +201,8 @@ def decks(o):
     rows = []
     for k in range(24): x = lerp(-HL + .05, 2.35, k / 23); w = min(inner(x, SOLE), 1.12); rows.append([Vector((x, y * w, SOLE)) for y in (-1, -.5, 0, .5, 1)])
     loft(o, rows, lambda i, j: 'sole' if rows[i][0].x > AFT - .02 and rows[i][0].x < FWD else 'deck')
-    box(o, (-4.18, 0, SOLE + .008), (.86, .98, .022), 'deck', .008)
-    for y in (-.30, .30): lathe(o, [(0, .030), (.004, .030), (.004, .018), (.0015, .016), (.0015, 0)], 'steel', (-4.52, y, SOLE + .019), seg=14)
+    box(o, (-3.95, 0, SOLE + .008), (1.05, .98, .022), 'deck', .008)
+    for y in (-.30, .30): lathe(o, [(0, .030), (.004, .030), (.004, .018), (.0015, .016), (.0015, 0)], 'steel', (-4.36, y, SOLE + .019), seg=14)
     # the foredeck: crowned, a seam, a hatch, the anchor roller
     rows = []
     for k in range(29):
@@ -255,7 +255,7 @@ def drive(o, y, m='black'):
         loft(o, rows, 'steel')
     for z in (.10, -.05): tube(o, bend([(-HL + .01, y + .10, z), (x - .13, y + .12, z + .03), (x - .26, y + .07, z - .02)], .05), .016, 'rubber', 7)
 # ------------------------------------------------------------------ the cabin
-WIN = [(-2.98, -2.34), (-2.18, -1.42), (-1.26, -.50)]       # side windows (x), between these heights
+WIN = [(-2.60, -2.02), (-1.86, -1.20), (-1.04, -.38)]       # side windows (x), between these heights
 WZ0, WZ1 = 1.30, 1.92; FR = WZ0 + .75 * (WZ1 - WZ0)        # frosted three quarters up
 def wall(z): return HALF_CABIN - .055 * max(0, z - 1.0) / 1.24
 def cabin(o):
@@ -263,7 +263,7 @@ def cabin(o):
     def band(z): return 'yellow' if z > 1.30 else 'yellow'
     # side walls: outer skin, inner lining, the reveals of the windows
     for sg in (1, -1):
-        xs = sorted({AFT, FWD} | {x for w in WIN for x in w} | {-3.15, -.2}); zs = [SOLE, .90, WZ0, WZ1, 2.02, top]
+        xs = sorted({AFT, FWD} | {x for w in WIN for x in w} | {-2.8, -.2}); zs = [SOLE, .90, WZ0, WZ1, 2.02, top]
         for i in range(len(xs) - 1):
             for j in range(len(zs) - 1):
                 hole = zs[j] == WZ0 and any(a <= xs[i] and xs[i + 1] <= b for a, b in WIN)
@@ -278,14 +278,14 @@ def cabin(o):
             tube(o, [(x, sg * (wall(z) + .004), z) for x, z in ring], .013, 'black', 7, True); loft(o, [[Vector((x, sg * (wall(z) + e), z)) for x, z in ring + ring[:1]] for e in (0, -.045)], 'alu')
             xm = (a + b) / 2; tube(o, [(xm, sg * (wall(WZ0) - .012), WZ0 + .01), (xm, sg * (wall(WZ1) - .012), WZ1 - .01)], .010, 'alu', 6)       # the sliding panes' meeting
         # the orange chequer strip under the windows, two rows of its own offset lozenges
-        for k in range(13):
+        for k in range(11):
             for r in range(2):
                 x = AFT + .22 + .24 * k + .12 * r; z0 = 1.10 + .075 * r; q = [(x, z0), (x + .12, z0), (x + .16, z0 + .075), (x + .04, z0 + .075)]; o.add([(a, sg * (wall(b) + .004), b) for a, b in q], [(0, 1, 2, 3)], 'orange')
         # the hand rail on the roof's edge, the gutter, the hinges' side lamps
-        tube(o, bend([(-3.0, sg * .90, ROOF - .02), (-3.0, sg * .93, ROOF + .055), (-.3, sg * .93, ROOF + .055), (-.3, sg * .90, ROOF - .02)], .05), .014, 'steel', 9)
-        for x in (-2.1, -1.2): tube(o, [(x, sg * .92, ROOF - .01), (x, sg * .93, ROOF + .055)], .011, 'steel', 8)
-        text(o, '118', (-2.72, sg * (wall(2.08) + .005), 2.06), (sg * -1, 0, 0), (0, 0, 1), .13, 'dark')
-        text(o, 'EMERGENZA', (-1.20, sg * (wall(2.08) + .005), 2.06), (sg * -1, 0, 0), (0, 0, 1), .095, 'orange', 1.15)
+        tube(o, bend([(-2.62, sg * .90, ROOF - .02), (-2.62, sg * .93, ROOF + .055), (-.3, sg * .93, ROOF + .055), (-.3, sg * .90, ROOF - .02)], .05), .014, 'steel', 9)
+        for x in (-1.85, -1.08): tube(o, [(x, sg * .92, ROOF - .01), (x, sg * .93, ROOF + .055)], .011, 'steel', 8)
+        text(o, '118', (-2.31, sg * (wall(2.02) + .005), 2.02), (sg * -1, 0, 0), (0, 0, 1), .11, 'dark')
+        text(o, 'EMERGENZA', (-1.10, sg * (wall(2.02) + .005), 2.02), (sg * -1, 0, 0), (0, 0, 1), .085, 'orange', 1.15)
     # the roof: rounded over the sides, its ceiling, two hatches, a wiring duct
     def rf(x, k, n, dz=0):
         t = math.pi * k / n; w = wall(top); e = max(0, 1 - ((x - (AFT + FWD) / 2) / ((FWD - AFT) / 2 + .05)) ** 18); return Vector((x, w * (abs(math.cos(t)) ** .30) * (1 if t < math.pi / 2 else -1), top + (ROOF - top + dz) * (math.sin(t) ** .42) * (.55 + .45 * e)))
@@ -294,8 +294,8 @@ def cabin(o):
     for x0, x1 in ((X[0], AFT), (FWD, X[-1])): o.add([(x0, -wall(top), top - .012), (x1, -wall(top), top - .012), (x1, wall(top), top - .012), (x0, wall(top), top - .012)], [(0, 1, 2, 3)], 'alu')
     for sg in (1, -1): tube(o, [(X[0], sg * (wall(top) + .006), top - .008), (X[-1], sg * (wall(top) + .006), top - .008)], .012, 'alu', 7)
     o.add([(AFT, -1.0, top - .02), (FWD, -1.0, top - .02), (FWD, 1.0, top - .02), (AFT, 1.0, top - .02)], [(0, 1, 2, 3)], 'panel')
-    box(o, (-1.95, 0, ROOF + .01), (.52, .52, .055), 'gel', .025, 4); box(o, (-1.95, 0, ROOF + .040), (.42, .42, .014), 'dark', .02, 4); box(o, (-1.7, -.10, top - .045), (2.9, .16, .05), 'panel', .018)
-    for x in (-2.7, -1.6, -.5): box(o, (x, -.10, top - .073), (.42, .09, .012), 'lamp_w', .005)
+    box(o, (-1.50, 0, ROOF + .01), (.52, .52, .055), 'gel', .025, 4); box(o, (-1.50, 0, ROOF + .040), (.42, .42, .014), 'dark', .02, 4); box(o, (-1.42, -.10, top - .045), (2.6, .16, .05), 'panel', .018)
+    for x in (-2.35, -1.42, -.5): box(o, (x, -.10, top - .073), (.42, .09, .012), 'lamp_w', .005)
     # the end walls with their doorways: the stern doors' and the way forward to the helm
     def end(x, y0, y1, zt, out, inn, dirx, z_win=None):
         for off, m in ((0, out), (-.045 * dirx, inn)):
@@ -320,34 +320,34 @@ def door_leaf(o):
 def inside(o):
     # the plinth with the two rails, the fixing clamps
     box(o, (LOCK_X, RAIL_Y, SOLE + .20), (1.86, .46, .40), 'panel', .025, 4)
-    for x in (-2.32, -1.72, -1.12): box(o, (x, RAIL_Y - .232, SOLE + .20), (.54, .012, .30), 'gel', .010); tube(o, bend([(x - .08, RAIL_Y - .236, SOLE + .29), (x - .08, RAIL_Y - .262, SOLE + .29), (x + .08, RAIL_Y - .262, SOLE + .29), (x + .08, RAIL_Y - .236, SOLE + .29)], .012), .006, 'steel', 7)
+    for x in (-1.95, -1.35, -.75): box(o, (x, RAIL_Y - .232, SOLE + .20), (.54, .012, .30), 'gel', .010); tube(o, bend([(x - .08, RAIL_Y - .236, SOLE + .29), (x - .08, RAIL_Y - .262, SOLE + .29), (x + .08, RAIL_Y - .262, SOLE + .29), (x + .08, RAIL_Y - .236, SOLE + .29)], .012), .006, 'steel', 7)
     for y in (-.185, .185):
-        for x in (-2.45, -1.72, -1.0): box(o, (x, RAIL_Y + y, SOLE + .425), (.05, .05, .06), 'steel', .008)
+        for x in (-2.08, -1.35, -.63): box(o, (x, RAIL_Y + y, SOLE + .425), (.05, .05, .06), 'steel', .008)
         box(o, (LOCK_X - .02, RAIL_Y + y, SOLE + .462), (1.98, .050, .020), 'alu', .006); box(o, (LOCK_X - .02, RAIL_Y + y + (.022 if y > 0 else -.022), SOLE + .482), (1.98, .007, .030), 'alu', .003)
     for x in (LOCK_X - .80, LOCK_X + .82): box(o, (x, RAIL_Y, SOLE + .45), (.10, .16, .07), 'red', .014); lathe(o, [(0, .010), (.05, .010), (.055, .016), (.075, .016), (.08, 0)], 'black', (x, RAIL_Y - .06, SOLE + .47), (0, -1, .5), 10)
     # port wall: long cabinet over the stretcher with doors and drawers, the shelf of the instruments, the oxygen
-    x0, x1 = -2.75, -.10; box(o, (-1.42, .86, 1.00), (2.60, .32, .44), 'panel', .022, 4)
-    for k in range(5): x = -2.45 + .515 * k; box(o, (x, .695, 1.00), (.49, .014, .38), 'gel', .012); box(o, (x + .17, .682, 1.00), (.022, .020, .10), 'steel', .006)
-    box(o, (-1.42, .85, 1.235), (2.62, .36, .025), 'panel', .010); tube(o, bend([(-2.70, .68, 1.245), (-2.70, .68, 1.30), (-.14, .68, 1.30), (-.14, .68, 1.245)], .03), .007, 'steel', 7)
+    x0, x1 = -2.75, -.10; box(o, (-1.27, .86, 1.00), (2.26, .32, .44), 'panel', .022, 4)
+    for k in range(5): x = -2.17 + .450 * k; box(o, (x, .695, 1.00), (.425, .014, .38), 'gel', .012); box(o, (x + .17, .682, 1.00), (.022, .020, .10), 'steel', .006)
+    box(o, (-1.27, .85, 1.235), (2.28, .36, .025), 'panel', .010); tube(o, bend([(-2.36, .68, 1.245), (-2.36, .68, 1.30), (-.14, .68, 1.30), (-.14, .68, 1.245)], .03), .007, 'steel', 7)
     # oxygen: two cylinders in their cradle by the stern doors, gauges, the outlet on the wall with its flowmeter
     for i, y in enumerate((.70, .90)):
-        lathe(o, [(0, 0), (0, .070), (.02, .078), (.70, .078), (.76, .070), (.81, .040), (.83, .024), (.86, .024)], 'o2', (-3.10, y, SOLE + .03), seg=22); lathe(o, [(.70, .0785), (.765, .0705), (.81, .041)], 'white', (-3.10, y, SOLE + .031), seg=22)
-        lathe(o, [(.86, .018), (.90, .018), (.90, .030), (.925, .030), (.93, 0)], 'steel', (-3.10, y, SOLE + .03), seg=14); lathe(o, [(0, .030), (.018, .030), (.020, .026, 'white'), (.020, 0, 'white')], 'steel', (-3.13, y - .02, SOLE + .885), (-1, -.4, .3), 16)
-    for z in (.30, .62): box(o, (-3.10, .80, SOLE + z), (.19, .42, .025), 'strap', .006)
-    box(o, (-2.86, .985, 1.45), (.12, .05, .09), 'gel', .012); lathe(o, [(0, .016), (.05, .016), (.055, .010), (.13, .012), (.14, .006)], 'green', (-2.86, .94, 1.44), (0, 0, 1), 14); tube(o, [(-2.86, .94, 1.44), (-2.80, .88, 1.34), (-2.70, .72, 1.27), (-2.62, .55, 1.16), (-2.55, .42, 1.10)], .006, 'green', 7)
+        lathe(o, [(0, 0), (0, .070), (.02, .078), (.70, .078), (.76, .070), (.81, .040), (.83, .024), (.86, .024)], 'o2', (-2.66, y, SOLE + .03), seg=22); lathe(o, [(.70, .0785), (.765, .0705), (.81, .041)], 'white', (-2.66, y, SOLE + .031), seg=22)
+        lathe(o, [(.86, .018), (.90, .018), (.90, .030), (.925, .030), (.93, 0)], 'steel', (-2.66, y, SOLE + .03), seg=14); lathe(o, [(0, .030), (.018, .030), (.020, .026, 'white'), (.020, 0, 'white')], 'steel', (-2.69, y - .02, SOLE + .885), (-1, -.4, .3), 16)
+    for z in (.30, .62): box(o, (-2.66, .80, SOLE + z), (.19, .42, .025), 'strap', .006)
+    box(o, (-2.46, .985, 1.45), (.12, .05, .09), 'gel', .012); lathe(o, [(0, .016), (.05, .016), (.055, .010), (.13, .012), (.14, .006)], 'green', (-2.46, .94, 1.44), (0, 0, 1), 14); tube(o, [(-2.46, .94, 1.44), (-2.42, .88, 1.36), (-2.34, .72, 1.30), (-2.26, .55, 1.18), (-2.16, .42, 1.10)], .006, 'green', 7)
     # the roof rail with the drip, the grab bar over the stretcher
-    zc = ROOF - .12; tube(o, bend([(-2.9, .02, zc), (-2.9, .02, zc - .09), (-.35, .02, zc - .09), (-.35, .02, zc)], .04), .013, 'steel', 8)
-    tube(o, bend([(-2.30, .34, zc), (-2.30, .34, zc - .13), (-2.27, .36, zc - .15)], .02), .004, 'steel', 6); loft(o, [[Vector((-2.30 + a * w, .36 + .018 * math.cos(a * 1.5) * f, z)) for a in (-1, -.5, 0, .5, 1)] for z, w, f in ((zc - .15, .03, .3), (zc - .18, .055, 1), (zc - .29, .058, 1.6), (zc - .32, .03, 1))], 'frost'); tube(o, [(-2.30, .36, zc - .32), (-2.30, .35, zc - .50), (-2.24, .30, zc - .72), (-2.20, .22, 1.10)], .0035, 'frost', 5)
+    zc = ROOF - .12; tube(o, bend([(-2.55, .02, zc), (-2.55, .02, zc - .09), (-.35, .02, zc - .09), (-.35, .02, zc)], .04), .013, 'steel', 8)
+    tube(o, bend([(-1.98, .34, zc), (-1.98, .34, zc - .13), (-1.95, .36, zc - .15)], .02), .004, 'steel', 6); loft(o, [[Vector((-1.98 + a * w, .36 + .018 * math.cos(a * 1.5) * f, z)) for a in (-1, -.5, 0, .5, 1)] for z, w, f in ((zc - .15, .03, .3), (zc - .18, .055, 1), (zc - .29, .058, 1.6), (zc - .32, .03, 1))], 'frost'); tube(o, [(-1.98, .36, zc - .32), (-1.98, .35, zc - .50), (-1.92, .30, zc - .72), (-1.88, .22, 1.10)], .0035, 'frost', 5)
     # starboard: two folding seats with backs and belts, a cupboard between, the emergency bag, extinguisher, gloves
-    for x in (-2.05, -.62):
+    for x in (-1.95, -.62):
         box(o, (x, -.80, SOLE + .425), (.44, .40, .075), 'vinyl', .030, 5); box(o, (x, -1.0, SOLE + .80), (.42, .065, .54), 'vinyl', .030, 5); box(o, (x, -.955, SOLE + 1.17), (.26, .07, .16), 'vinyl', .030, 4)
         for e in (-.17, .17): box(o, (x + e, -.88, SOLE + .34), (.03, .26, .10), 'alu', .008); tube(o, [(x + e * 1.1, -.96, SOLE + 1.05), (x + e * .95, -.965, SOLE + .75), (x + e * 1.2, -.86, SOLE + .475), (x + e * .3, -.72, SOLE + .470)], .012, 'strap', 5)
         box(o, (x, -.72, SOLE + .470), (.05, .06, .02), 'red', .006)
-    box(o, (-1.34, -.91, SOLE + .42), (.72, .24, .84), 'panel', .022, 4)
-    for k in range(3): box(o, (-1.34, -.784, SOLE + .16 + .26 * k), (.66, .014, .235), 'gel', .012); box(o, (-1.34, -.772, SOLE + .24 + .26 * k), (.14, .016, .018), 'steel', .005)
+    box(o, (-1.29, -.91, SOLE + .42), (.72, .24, .84), 'panel', .022, 4)
+    for k in range(3): box(o, (-1.29, -.784, SOLE + .16 + .26 * k), (.66, .014, .235), 'gel', .012); box(o, (-1.29, -.772, SOLE + .24 + .26 * k), (.14, .016, .018), 'steel', .005)
     box(o, (-1.42, -.90, SOLE + .845 + .13), (.44, .20, .26), 'bag', .055, 5); tube(o, bend([(-1.54, -.86, SOLE + 1.09), (-1.54, -.86, SOLE + 1.16), (-1.30, -.86, SOLE + 1.16), (-1.30, -.86, SOLE + 1.09)], .04), .012, 'strap', 7); box(o, (-1.42, -.798, SOLE + .95), (.30, .02, .13), 'bag', .018); tube(o, [(-1.62, -.797, SOLE + 1.03), (-1.22, -.797, SOLE + 1.03)], .004, 'steel', 5)
     for k, m in enumerate(('blue', 'green', 'blue')): box(o, (-1.62 + .24 * k, -.950, 1.99), (.22, .07, .12), m, .008); box(o, (-1.62 + .24 * k, -.912, 1.99), (.10, .008, .035), 'white', .003)
-    lathe(o, [(0, .055), (.01, .060), (.30, .060), (.34, .035), (.36, .016), (.38, .016)], 'red', (-3.12, -.88, SOLE + .22), seg=20); box(o, (-3.12, -.88, SOLE + .615), (.10, .03, .03), 'black', .008); tube(o, [(-3.12, -.86, SOLE + .60), (-3.10, -.80, SOLE + .50), (-3.10, -.80, SOLE + .33)], .009, 'rubber', 6); box(o, (-3.12, -.955, SOLE + .42), (.13, .02, .06), 'steel', .005)
+    lathe(o, [(0, .055), (.01, .060), (.30, .060), (.34, .035), (.36, .016), (.38, .016)], 'red', (-2.70, -.88, SOLE + .22), seg=20); box(o, (-2.70, -.88, SOLE + .615), (.10, .03, .03), 'black', .008); tube(o, [(-2.70, -.86, SOLE + .60), (-2.68, -.80, SOLE + .50), (-2.68, -.80, SOLE + .33)], .009, 'rubber', 6); box(o, (-2.70, -.955, SOLE + .42), (.13, .02, .06), 'steel', .005)
 def helm(o):
     # the console: starboard, a raked dash with gauges and two screens, throttles, the wheel's hub (the wheel is separate)
     n = Vector((-.50, 0, .866)); up = Vector((.866, 0, .50)); M = Matrix((up, (0, 1, 0), n)).transposed(); c = Vector((1.74, -.42, 1.14))
@@ -397,9 +397,9 @@ def roof_gear(o):
     # light bar over the front, the radar on its post, aerials, horn, search light, the siren's loudspeaker
     z = ROOF + .06; box(o, (-.30, 0, z + .03), (.20, 1.24, .035), 'black', .015, 3); box(o, (-.30, 0, z + .085), (.12, .30, .08), 'white', .02, 3)
     for y in (-.45, .45): tube(o, [(-.30, y, ROOF - .02), (-.30, y, z + .03)], .018, 'black', 8)
-    for sg in (1, -1): lathe(o, [(0, .070), (.012, .072), (.02, .060)], 'black', (-3.05, sg * .72, ROOF - .025), seg=18)
-    lathe(o, [(0, .10), (.02, .10), (.04, .055), (.20, .050), (.22, .085), (.25, .085)], 'white', (-2.62, 0, ROOF - .01), seg=22); lathe(o, [(0, 0), (0, .20), (.02, .235), (.10, .235), (.14, .20), (.155, .10), (.158, 0)], 'white', (-2.62, 0, ROOF + .24), seg=30); lathe(o, [(.052, .2365), (.064, .2365)], 'orange', (-2.62, 0, ROOF + .24), seg=30)
-    for x, y, l in ((-2.95, -.35, .30), (-2.95, .35, .24)): lathe(o, [(0, .024), (.05, .018), (.07, .008)], 'black', (x, y, ROOF - .01), seg=12); tube(o, [(x, y, ROOF), (x - .02, y, ROOF + l)], .005, 'white', 6)
+    for sg in (1, -1): lathe(o, [(0, .070), (.012, .072), (.02, .060)], 'black', (-2.66, sg * .72, ROOF - .025), seg=18)
+    lathe(o, [(0, .10), (.02, .10), (.04, .055), (.20, .050), (.22, .085), (.25, .085)], 'white', (-2.22, 0, ROOF - .01), seg=22); lathe(o, [(0, 0), (0, .20), (.02, .235), (.10, .235), (.14, .20), (.155, .10), (.158, 0)], 'white', (-2.22, 0, ROOF + .24), seg=30); lathe(o, [(.052, .2365), (.064, .2365)], 'orange', (-2.22, 0, ROOF + .24), seg=30)
+    for x, y, l in ((-2.55, -.35, .30), (-2.55, .35, .24)): lathe(o, [(0, .024), (.05, .018), (.07, .008)], 'black', (x, y, ROOF - .01), seg=12); tube(o, [(x, y, ROOF), (x - .02, y, ROOF + l)], .005, 'white', 6)
     lathe(o, [(0, .02), (.05, .02)], 'steel', (-.02, -.72, ROOF - .02), seg=12); lathe(o, [(-.10, 0), (-.09, .05), (0, .075), (.05, .078), (.05, .070, 'steel'), (.01, .05, 'steel'), (0, 0, 'lamp_w')], 'black', (0, -.72, ROOF + .10), (1, 0, -.05), 22)
     for sg in (1, -1): lathe(o, [(-.12, .02), (-.05, .026), (.02, .036), (.08, .066), (.082, .060, 'black'), (.02, .02, 'black'), (.02, 0, 'black')], 'white', (-.60, sg * .30, ROOF + .055), (1, 0, 0), 18)
     # side lights on the hood's bows, a stern light
@@ -420,7 +420,7 @@ def flashers(o, on):
         if on is None or i % 2 == on:
             box(o, (-.30, y, z + .090), (.150, .215, .088), m, .035, 4)
     for i, sg in enumerate((1, -1)):
-        if on is None or i == on: lathe(o, [(.012, .062), (.07, .060), (.10, .046), (.115, .022), (.118, 0)], m, (-3.05, sg * .72, ROOF - .025), seg=18)
+        if on is None or i == on: lathe(o, [(.012, .062), (.07, .060), (.10, .046), (.115, .022), (.118, 0)], m, (-2.66, sg * .72, ROOF - .025), seg=18)
         if on is None or i != on: q = on_side(Vector((3.75, 0, sheer(3.75) - .235)), sg, .0); d = Vector((.35, sg, 0)).normalized(); lathe(o, [(.014, .038), (.030, .030), (.036, 0)], m, q, d, 16)
 def panes(g):
     for sg in (1, -1):
@@ -477,7 +477,7 @@ def eng(k):
     if k >= 2:
         for sg in (1, -1): lathe(o, [(0, .078), (.09, .076), (.09, .062), (.01, .060, 'black'), (.01, 0, 'black')], 'steel', (-HL - .002, sg * .78, .33), (-1, 0, 0), 22)
     if k >= 3:
-        box(o, (-4.18, 0, SOLE + .030), (.60, .34, .034), 'black', .012); [box(o, (-4.40 + .088 * j, 0, SOLE + .052), (.05, .30, .010), 'alu', .003, 2, Matrix.Rotation(rad(25), 3, 'Y')) for j in range(6)]
+        box(o, (-3.95, 0, SOLE + .030), (.60, .34, .034), 'black', .012); [box(o, (-4.17 + .088 * j, 0, SOLE + .052), (.05, .30, .010), 'alu', .003, 2, Matrix.Rotation(rad(25), 3, 'Y')) for j in range(6)]
     if k == 5:
         for y in (-.36, .36): lathe(o, [(0, .10), (.03, .10), (.03, 0)], 'orange', (-HL - .055, y, .14), (-1, 0, 0), 20)
     return o
@@ -494,16 +494,16 @@ def monitor(o, c, w, h, big):
     tube(o, bend([c + r * w * .32 + u * h * .48, c + r * w * .32 + u * (h * .48 + .05), c - r * w * .32 + u * (h * .48 + .05), c - r * w * .32 + u * h * .48], .03), .009, 'black', 8)
 def med(k):
     o = Obj('amb_med%d' % k); z = 1.25
-    if k == 0: monitor(o, (-2.15, .84, z + .11), .22, .19, False)
+    if k == 0: monitor(o, (-1.95, .84, z + .11), .22, .19, False)
     if k == 1:          # the defibrillator with its paddles
         c = (-1.55, .84, z + .10); box(o, c, (.30, .20, .20), 'yellow', .030, 4); box(o, (-1.55, .735, z + .12), (.15, .012, .09), 'screen', .006); [lathe(o, [(0, .016), (.012, .015), (.013, 0)], m, (-1.43, .738, z + .06 + .05 * i), (0, -1, 0), 14) for i, m in enumerate(('green', 'red'))]
         for x in (-.09, .09): box(o, (-1.55 + x, .84, z + .225), (.075, .12, .035), 'black', .012); tube(o, bend([(-1.55 + x, .80, z + .24), (-1.55 + x, .80, z + .28), (-1.55 + x, .88, z + .28), (-1.55 + x, .88, z + .24)], .015), .011, 'black', 7)
         tube(o, [(-1.68, .76, z + .12), (-1.72, .70, z + .06), (-1.66, .66, z - .02), (-1.60, .70, z + .02)], .006, 'black', 6)
-    if k == 2: monitor(o, (-2.16, .84, z + .17), .36, .29, True); [tube(o, [(-2.16 + .05 * j, .76, z + .07), (-2.20 + .05 * j, .60, z - .02), (-2.12 + .05 * j, .44, z - .14), (-2.0 + .04 * j, .30, z - .17)], .0035, m, 5) for j, m in enumerate(('green', 'red', 'white'))]
+    if k == 2: monitor(o, (-1.98, .84, z + .17), .36, .29, True); [tube(o, [(-1.98 + .05 * j, .76, z + .07), (-2.02 + .05 * j, .60, z - .02), (-1.92 + .05 * j, .44, z - .14), (-1.72 + .04 * j, .30, z - .17)], .0035, m, 5) for j, m in enumerate(('green', 'red', 'white'))]
     if k == 3:          # the ventilator: a box with dials, the corrugated hose
         box(o, (-1.10, .85, z + .13), (.27, .22, .26), 'gel', .028, 4); box(o, (-1.10, .735, z + .18), (.17, .012, .09), 'screen', .006); tube(o, [(-1.17 + .0045 * j, .727, z + .17 + .022 * math.sin(j * .55)) for j in range(30)], .0014, 'trace3', 4)
         for i in range(3): lathe(o, [(0, .019), (.016, .017), (.018, 0)], 'blue', (-1.17 + .07 * i, .738, z + .07), (0, -1, 0), 16)
-        a = [Vector((-1.21, .74, z + .03)), Vector((-1.32, .62, z + .02)), Vector((-1.62, .52, z + .06)), Vector((-1.95, .46, z + .02)), Vector((-2.22, .40, z - .06))]; pts = []
+        a = [Vector((-1.21, .74, z + .03)), Vector((-1.32, .62, z + .02)), Vector((-1.62, .52, z + .06)), Vector((-1.82, .46, z + .02)), Vector((-1.98, .40, z - .06))]; pts = []
         for i in range(4): pts += [a[i].lerp(a[i + 1], j / 22) for j in range(22)]
         for _ in range(12): pts = [pts[0]] + [(pts[i - 1] + pts[i + 1]) / 2 for i in range(1, len(pts) - 1)] + [pts[-1]]
         tube(o, pts, lambda t: .0125 + .0025 * (round(t * 87) % 2), 'frost', 9); lathe(o, [(0, .012), (.02, .016), (.03, .040), (.055, .046), (.06, .040)], 'frost', pts[-1], (-.6, -.3, -.5), 16)
@@ -513,7 +513,7 @@ def med(k):
         box(o, (-.36, .84, z + .06), (.34, .24, .12), 'orange', .02, 3); box(o, (-.36, .955, z + .21), (.34, .03, .22), 'orange', .012, 3)
         for i in range(8): lathe(o, [(0, .011), (.035, .011), (.042, .006), (.05, .007), (.052, 0)], ('white', 'blue', 'green', 'red')[i % 4], (-.49 + .037 * i, .80 + .06 * (i % 2), z + .115), seg=10)
     if k == 5:          # the chest compression machine in its cradle, the ultrasound, the big case
-        c = Vector((-1.72, RAIL_Y, 1.79)); 
+        c = Vector((-1.35, RAIL_Y, 1.79)); 
         for s in (-1, 1): tube(o, bend([c + Vector((0, s * .23, -.26)), c + Vector((0, s * .25, -.04)), c + Vector((0, 0, .10))], .12, 8), .024, 'black', 12)
         box(o, c + Vector((0, 0, .06)), (.20, .19, .17), 'gel', .045, 5); lathe(o, [(0, .035), (.12, .035), (.13, .055), (.15, .055), (.155, 0)], 'black', c + Vector((0, 0, -.02)), (0, 0, -1), 18); box(o, c + Vector((.102, 0, .07)), (.010, .10, .06), 'green', .004)
         for s in (-1, 1): tube(o, [c + Vector((0, s * .10, .14)), c + Vector((0, s * .10, .33))], .008, 'steel', 7)
@@ -522,13 +522,13 @@ def med(k):
 def susp(k):
     o = Obj('amb_susp%d' % k)
     if k == 1:          # springs and dampers between the plinth and the rails
-        for x in (-2.38, -1.06):
+        for x in (-2.01, -.69):
             for y in (-.13, .13):
                 c = Vector((x, RAIL_Y + y, SOLE + .395)); pts = [c + Vector((.030 * math.cos(j * .62), .030 * math.sin(j * .62), .058 * j / 48)) for j in range(49)]; tube(o, pts, .0055, 'orange', 6); lathe(o, [(0, .014), (.055, .014)], 'steel', c, seg=10)
         for sg in (-1, 1): tube(o, [(LOCK_X - .5, RAIL_Y + sg * .243, SOLE + .33), (LOCK_X - .16, RAIL_Y + sg * .243, SOLE + .455)], .016, 'orange', 10); tube(o, [(LOCK_X + .5, RAIL_Y + sg * .243, SOLE + .33), (LOCK_X + .16, RAIL_Y + sg * .243, SOLE + .455)], .016, 'orange', 10)
     if k == 2:          # fat pneumatic fenders slung along both sides
         for sg in (1, -1):
-            for x in (-2.75, -1.35, .05, 1.35):
+            for x in (-2.60, -1.25, .10, 1.40):
                 q = side(x, z_at(x, .52)); c = Vector((x, sg * (q.y + .105), .50)); lathe(o, [(-.30, 0), (-.295, .035), (-.25, .040), (-.23, .080), (-.18, .102), (.18, .102), (.23, .080), (.25, .040), (.295, .035), (.30, 0)], 'white', c, (1, 0, .0), 22); [lathe(o, [(e - .03, .1025), (e + .03, .1025)], 'orange', c, (1, 0, 0), 22) for e in (-.11, .11)]
                 for e in (-.27, .27): tube(o, [c + Vector((e, 0, .03)), Vector((x + e * .8, sg * (side(x, 1).y + .02), sheer(x) + .02)), Vector((x + e * .8, sg * (side(x, 1).y - .06), sheer(x) + .05))], .008, 'strap', 6)
     if k == 3:          # deeper spray strakes along the vee, a stainless stem band
@@ -545,10 +545,10 @@ def susp(k):
         for y in (-.42, .44):
             lathe(o, [(.06 + .032 * j, .125 if j % 2 else .092) for j in range(11)], 'rubber', (.96, y, SOLE), seg=22); box(o, (.96, y, SOLE + .425), (.36, .36, .05), 'orange', .014, 3)
             for e in (-.215, .215): box(o, (.775, y + e, SOLE + .92), (.16, .075, .40), 'vinyl', .034, 4, Matrix.Rotation(rad(-8), 3, 'Y')); tube(o, [(.79, y + e * .55, SOLE + 1.14), (.81, y + e * .50, SOLE + .90), (.88, y + e * .35, SOLE + .64)], .014, 'orange', 6)
-        for x in (-2.05, -.62): [box(o, (x + e, -.96, SOLE + .82), (.06, .13, .42), 'vinyl', .026, 4) for e in (-.22, .22)]
+        for x in (-1.95, -.62): [box(o, (x + e, -.96, SOLE + .82), (.06, .13, .42), 'vinyl', .026, 4) for e in (-.22, .22)]
     if k == 5:          # the rescue hull's collar: a fat orange tube round the bow and the sides, segmented
         for sg in (1, -1):
-            for x0, x1 in ((-4.86, GX0 - .06), (GX1 + .06, 4.80)):
+            for x0, x1 in ((GX1 + .06, 4.80),):
                 n = max(3, int((x1 - x0) / .16)); pts = []
                 for j in range(n + 1): x = lerp(x0, x1, j / n); q = side(min(x, 4.86), z_at(x, sheer(x) - .06)); pts.append(Vector((q.x + .03 * (x > 4.6), sg * (q.y + .055), q.z)))
                 tube(o, pts, .098, 'orange', 14); tube(o, [p + Vector((0, sg * .088, 0)) for p in pts], .020, 'rubber', 6)
@@ -594,10 +594,17 @@ if 'render' in sys.argv:
     shot, water = studio(); x = assemble(0, 0, 0)
     shot('v_side', (0, 17, 2.2), (0, 0, .9), 52); shot('v_bow', (9, 6.5, 3.2), (.6, 0, .8), 50); shot('v_stern', (-9.5, -5.5, 3.4), (-.8, 0, .8), 50); shot('v_top', (-3, -5, 9), (0, 0, .5), 40); shot('v_helm', (.92, -.36, 1.74), (2.2, -.40, 1.28), 17); shot('v_helmout', (4.6, -4.6, 2.6), (1.0, -.2, 1.4), 60)
     for q in x: bpy.data.objects.remove(q)
-    x = assemble(5, 5, 5, 1.0); shot('v_open', (-7.6, 1.2, 2.3), (-2.4, 0, 1.1), 45); shot('v_in', (-3.15, -.45, 1.85), (-.9, .30, 1.10), 17); shot('v_in2', (-.05, .15, 1.95), (-2.6, -.25, 1.0), 17); shot('v_full', (8, -7.5, 3.0), (0, 0, .8), 48)
+    x = assemble(5, 5, 5, 1.0); shot('v_open', (-7.2, 1.2, 2.3), (-2.2, 0, 1.1), 45); shot('v_in', (-2.80, -.45, 1.85), (-.9, .30, 1.10), 17); shot('v_in2', (-.05, .15, 1.95), (-2.6, -.25, 1.0), 17); shot('v_full', (8, -7.5, 3.0), (0, 0, .8), 48)
     for q in x: bpy.data.objects.remove(q)
     for o in ALL.values(): o.hide_render = True
     water.hide_render = False; water.location.z = -.18; ALL['amb_stretcher'].hide_render = ALL['amb_strapson'].hide_render = ALL['amb_chair'].hide_render = False; ALL['amb_chair'].location = (.2, 1.1, -.2); shot('v_stretcher', (1.9, -2.0, 1.2), (0, .1, .05), 42)
+
+if 'card' in sys.argv:       # the Lavori page's picture, framed as tools/blender/jobs/render_cards.py does the others
+    shot, water = studio(); water.hide_render = True; x = assemble(0, 0, 0); S.render.film_transparent = True; S.render.resolution_x = 900; S.render.resolution_y = 560; S.render.image_settings.color_mode = 'RGBA'; S.cycles.samples = 96
+    az, el = rad(-40), rad(14); d = Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el))); shot('card', Vector((.05, 0, .92)) + d * 19.5, (.05, 0, .92), 70)
+    from PIL import Image
+    im = Image.open(OUT + '/card.png'); print('card', im.getbbox()); im.save(OUT + '/ambulanza.webp', quality=90, method=6)
+    for q in x: bpy.data.objects.remove(q)
 
 # ------------------------------------------------------------------ into the game
 if 'export' in sys.argv:
