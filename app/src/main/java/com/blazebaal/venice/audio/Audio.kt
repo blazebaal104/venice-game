@@ -40,6 +40,8 @@ object Audio {
     @Volatile var sfxVol = 0.8f; @Volatile var trafficVol = 0.8f
     /** the police boat's two-tone siren, on while a chase runs */
     @Volatile var siren = false
+    /** it is an ambulance's: its own two notes, brighter, with the walls answering */
+    @Volatile var sirenAmb = false
     private var sirenPh = 0.0; private var sirenT = 0f; private var sirenEnv = 0f; private val sirenLp = OnePole()
     @Volatile var engineOn = true
     @Volatile var throttle = 0f; @Volatile var speed = 0f; @Volatile var trim = 0f; @Volatile var airborne = false
@@ -954,11 +956,11 @@ object Audio {
             if (siren || sirenEnv > 0.001f) {
                 sirenEnv += ((if (siren) 1f else 0f) - sirenEnv) * 0.0004f
                 sirenT += 1f / SR
-                val fq = if ((sirenT / 0.6f).toInt() % 2 == 0) 650.0 else 950.0
+                val fq = if (sirenAmb) (if ((sirenT / 0.52f).toInt() % 2 == 0) 392.0 else 660.0) else if ((sirenT / 0.6f).toInt() % 2 == 0) 650.0 else 950.0
                 sirenPh += fq / SR; if (sirenPh > 1.0) sirenPh -= 1.0
                 val sq = if (sirenPh < 0.5) 1f else -1f
-                val v = sirenLp.lp(sq, 0.18f) * 0.06f * sirenEnv * master * sfxVol
-                sl += v * 0.55f; sr += v * 0.55f; send += v * 0.4f
+                val v = sirenLp.lp(sq, if (sirenAmb) 0.32f else 0.18f) * (if (sirenAmb) 0.075f else 0.06f) * sirenEnv * master * sfxVol
+                sl += v * 0.55f; sr += v * 0.55f; send += v * (if (sirenAmb) 0.7f else 0.4f)
             }
             // ---------------- weather
             var a = 0f

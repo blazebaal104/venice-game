@@ -671,8 +671,8 @@ private fun Suite.define() {
     test("dashboards: every boat has its own, real-size dials, nothing overlaps, the wheel never hides the main gauges") {
         val D = com.blazebaal.venice.core.Dashes; val H = com.blazebaal.venice.core.Helms
         val out = ArrayList<String>(); val looks = HashSet<String>()
-        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi" + "idroambulanza") {
-            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; "idroambulanza" -> H.service(id)!!; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
+        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi" + "idroambulanza" + "polizia_pilotina") {
+            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; "idroambulanza", "polizia_pilotina" -> H.service(id)!!; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
             val d = D.forHelm(id, h) ?: error("$id has no dashboard")
             val p = D.problems(d); check(p.isEmpty()) { p.joinToString("; ") }
             looks.add("${d.look.face}/${d.look.bezel}/${d.look.plate}/${d.gauges.size}/${d.screens.size}")
@@ -1296,9 +1296,11 @@ private fun Suite.define() {
     test("ambulance: the heart monitor and the siren's key clear every other box, whatever the screen") {
         var n = 0
         for (q in listOf(listOf(2340f, 1080f, 3f), listOf(1600f, 720f, 2f), listOf(2400f, 1080f, 2.625f), listOf(1280f, 720f, 2f))) for (cut in listOf(emptyList(), listOf(floatArrayOf(0f, q[1] * 0.45f, 90f, q[1] * 0.55f)))) {
-            val l = HudSafe.Layout(q[0], q[1], q[2], cut); val b = l.boxes(true) + mapOf("banner" to l.banner(true, true, true).box); val v = HudSafe.vitals(l); val s = HudSafe.siren(l)
-            check(!HudSafe.overlaps(v, s)) { "monitor on the siren" }
-            for ((name, r) in b) if (name != "cans" && name != "fuel") for (m in listOf(v, s)) { check(!HudSafe.overlaps(m, r)) { "on $name at ${q[0]} x ${q[1]}" }; n++ }
+            val l = HudSafe.Layout(q[0], q[1], q[2], cut); val b = l.boxes(true) + mapOf("banner" to l.banner(true, true, true).box); val s = HudSafe.siren(l); val la = HudSafe.lane(l)
+            for (dmg in listOf(false, true)) { val v = HudSafe.corner(l, dmg); check(v[3] - v[1] > 80f * l.s) { "no room for the card: ${(v[3] - v[1]) / l.s}" }
+                for ((name, r) in b) if (name != "cans" && name != "fuel" && (dmg || name != "damage")) { check(!HudSafe.overlaps(v, r)) { "the card on $name at ${q[0]} x ${q[1]}" }; n++ } }
+            for (c in listOf(l.engineC, l.trimUpC, l.trimDownC, floatArrayOf(l.jackX, l.engineC[1]))) check(kotlin.math.hypot(c[0] - (s[0] + s[2]) / 2, c[1] - (s[1] + s[3]) / 2) > 41f * l.s) { "the siren on another button" }
+            check(la[1] - la[0] > 175f * l.s && la[0] >= b.getValue("steering")[2] && la[1] <= b.getValue("right column")[0]) { "no lane for the kits: ${(la[1] - la[0]) / l.s}" }
         }
         "$n pairs"
     }
@@ -1320,6 +1322,36 @@ private fun Suite.define() {
         for (k in 0 until 6) { val t = JobTrips.pick("ambulanza", all, emptyList(), listOf("Ospedale"), x, y, pl, rnd) ?: throw Failed("nobody to help from $x, $y")
             val w = pl.routeFit(t.a.cx, t.a.cy, t.b.cx, t.b.cy, r.beam, r.air) ?: throw Failed("no way from ${t.a.name}"); check(RouteFit.problem(w, world, r.beam, r.air, Obstacles.headroom) == null) { "does not fit from ${t.a.name}" }; x = t.b.cx; y = t.b.cy }
         "${ok.size} of ${pts.count { it.kind == 0 }} quays"
+    }
+    test("ambulance: the crew's uniform survives the look's code, and nobody else can end up in it") {
+        JobRules.parse(File(assets, "jobs/jobs.txt").readText()); val u = JobRules.uniforms.getValue("ambulanza"); check(u.pattern == com.blazebaal.venice.core.ClothStyles.CREW) { "no pattern" }
+        val r = java.util.Random(4); var n = 0
+        repeat(300) { val l = Look.random(r); check(l.topPattern < com.blazebaal.venice.core.ClothStyles.CREW) { "a random look in uniform" }; if (Presets.byId(l.preset).canClothes) { val q = Look.decode(u.on(l).encode()); check(q.topPattern == u.pattern && q.bottomPattern == u.pattern && q.top == u.top) { "lost: ${q.topPattern}" }; n++ } }
+        check(JobRules.uniforms.getValue("polizia").pattern == 0) { "the police too" }; "$n looks"
+    }
+    test("ambulance: recorded movements: nobody jumps, the hands reach the chest, the head and the patient they lift") {
+        com.blazebaal.venice.core.Mocap.load(File(assets, "jobs/ambulance/mocap.bin").inputStream()); val say = StringBuilder()
+        for (n in listOf("kneel", "rise", "cpr")) check(com.blazebaal.venice.core.Mocap.clip(n) != null) { "no $n" }
+        fun rigOf(id: String) = File(assets, "characters/$id.chr").inputStream().use { com.blazebaal.venice.core.BodyRig.read(it) }
+        for (side in listOf(1f, -1f)) for (cpr in listOf(false, true)) {
+            val sc = com.blazebaal.venice.core.AmbulanceScene(true, side, 1.5f, 1.1f, false, 1, true, cpr); val who = listOf(sc.me, sc.para); val b = listOf(rigOf("mhp_bruce"), rigOf("mhp_ada")).map { com.blazebaal.venice.core.BodyPose(it) }
+            var t = 0f; val was = Array(2) { FloatArray(b[it].rig.n * 3) }; val o = FloatArray(3); var fast = 0f; var at = 0f; var late = 0f; var first = true; var which = ""; var held = Array(2) { FloatArray(2) }
+            while (t < 34f) {
+                sc.at(t, t)
+                for (i in 0..1) {
+                    b[i].update(who[i].act, 1f / 60f, 1f); val r = b[i].rig
+                    for (j in listOf(r.head, r.chest, r.thigh[0], r.calf[0], r.calf[1], r.foot[0], r.foot[1], r.fore[0], r.fore[1], r.hand[0], r.hand[1])) { b[i].joint(j, o)
+                        if (!first && t > 17.3f && t < (if (cpr) 30f else 23f)) { val d = kotlin.math.hypot(kotlin.math.hypot(o[0] - was[i][j * 3], o[1] - was[i][j * 3 + 1]), o[2] - was[i][j * 3 + 2]) * 60f; if (d > fast) { fast = d; at = t; which = "${r.names[j]} of $i" } }
+                        for (q in 0..2) { check(o[q].isFinite()) { "not a number at $t" }; was[i][j * 3 + q] = o[q] } }
+                    for (s in 0..1) { val g = if (s == 0) who[i].act.left else who[i].act.right; if (g == null || t < 17f) { held[i][s] = 0f; continue }; held[i][s] += 1f / 60f
+                        if (cpr && t in 20f..24f) late = maxOf(late, kotlin.math.sqrt((0..2).sumOf { ((g.p[it] - b[i].hands[s][it]) * (g.p[it] - b[i].hands[s][it])).toDouble() }).toFloat()) }
+                }
+                first = false; t += 1f / 60f
+            }
+            say.append("side $side cpr $cpr: fastest %.1f m/s at %.1f ($which), hands off %.0f mm; ".format(fast, at, late * 1000)); check(fast < 6.5f) { "a jump: $say" }; check(late < 0.07f) { "the hands don't reach: $say" }
+            check(sc.duration < (if (cpr) 50f else 42f)) { "too long: ${sc.duration}" }
+        }
+        "$say"
     }
     test("ambulance: lights and siren, the radio, the kit, dawdling and hard stops") {
         val a = CallPoint(0f, 0f, 0f, 1f, 0, "Prova"); val m = Ambulance(world, 11L)

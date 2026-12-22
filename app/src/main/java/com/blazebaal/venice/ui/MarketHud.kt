@@ -32,7 +32,7 @@ class MarketHud(private val ink: Ink, private val button: (RectF, String, Int, B
         } else if (some) button(r, if (FishingRun.toMarket) "TORNA ALLE ZONE" else "VAI AL MERCATO", if (FishingRun.toMarket) Color.GRAY else green, !FishingRun.toMarket && f.nearlyFull, 0f, 11f)
         // the fish finder, if one is fitted: the same picture as on the dash
         if (f.finderLv > 0) {
-            val q = rf(HudSafe.vitals(b.lay)); ink.glass(q, 9 * s, Color.argb(235, 8, 14, 22)); q.inset(3 * s, 3 * s); val sv = ink.c.save(); ink.c.clipRect(q)
+            val q = rf(HudSafe.vitals(b.lay, com.blazebaal.venice.ui.Settings.damage)); ink.glass(q, 9 * s, Color.argb(235, 8, 14, 22)); q.inset(3 * s, 3 * s); val sv = ink.c.save(); ink.c.clipRect(q)
             finder.draw(ink.c, q.left, q.top, q.width(), q.height(), FishingRun.sounder, f.finderLv); ink.c.restoreToCount(sv)
         }
     }

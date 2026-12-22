@@ -8,11 +8,14 @@ class PoliceBoxes(val lay: HudSafe.Layout) {
     private val s = lay.s
     private val l = lay.margin + 258 * s; private val r = lay.w - lay.margin - 170 * s
     private val mid = (l + r) / 2
-    /** the big button at the foot: ACCOSTA! / ACCOSTA */
-    val main: FloatArray get() { val w = min(r - l, 150 * s); return floatArrayOf(mid - w / 2, lay.h - lay.margin - 52 * s, mid + w / 2, lay.h - lay.margin - 8 * s) }
-    /** the siren's and the searchlight's switches, over the big button */
-    val siren get() = floatArrayOf(mid - 74 * s, lay.h - lay.margin - 96 * s, mid - 4 * s, lay.h - lay.margin - 60 * s)
-    val lamp get() = floatArrayOf(mid + 4 * s, lay.h - lay.margin - 96 * s, mid + 74 * s, lay.h - lay.margin - 60 * s)
+    // ---- the buttons stand one over the other beside the lift and the throttle, where the right thumb already is: never in the middle
+    private fun key(row: Int) = floatArrayOf(r - 96 * s, lay.h - lay.margin - 52 * s - row * 40 * s, r, lay.h - lay.margin - 18 * s - row * 40 * s)
+    /** the big one at the foot: ACCOSTA! / ACCOSTA / FERMA */
+    val main get() = floatArrayOf(r - 124 * s, lay.h - lay.margin - 50 * s, r, lay.h - lay.margin - 4 * s)
+    val siren get() = key(1)
+    val lamp get() = key(2)
+    /** the scanner's button */
+    val scan get() = key(3)
     /** the escape's meter, hanging under the banner that ends at [top] */
     fun escape(top: Float): FloatArray { val a = lay.margin + 226 * s; val b = lay.w - lay.margin - 164 * s; val w = min(b - a, 300 * s); val m = (a + b) / 2; return floatArrayOf(m - w / 2, top + 5 * s, m + w / 2, top + 21 * s) }
     /** the dispatch card */
@@ -21,4 +24,30 @@ class PoliceBoxes(val lay: HudSafe.Layout) {
     fun radio(top: Float): FloatArray { val q = offer(top); return floatArrayOf(q[0], q[1], q[2], q[1] + 50 * s) }
     /** the papers: over everything (the boat is tied up) */
     val papers: FloatArray get() { val w = min(lay.w - 2 * lay.margin, 520 * s); val h = min(lay.h - 2 * lay.margin, 306 * s); return floatArrayOf(lay.w / 2 - w / 2, lay.h / 2 - h / 2, lay.w / 2 + w / 2, lay.h / 2 + h / 2) }
+}
+
+
+/** the sight of the scanner over the whole screen (ui/ScopeHud): the boat keeps the left and the middle, its file stands on the right, the buttons in the two lower corners */
+class ScopeBoxes(val lay: HudSafe.Layout) {
+    private val s = lay.s; private val dx = HudSafe.shiftX(lay.w - lay.margin - 344 * s, lay.margin, lay.w - lay.margin, lay.h - lay.margin, lay.cuts, lay.w, 6 * s)
+    private val right = lay.w - lay.margin + dx; private val foot = lay.h - lay.margin; private val wide = min(344 * s, lay.w * 0.41f)
+    val file get() = floatArrayOf(right - wide, lay.margin, right, foot - 58 * s)
+    val pursue get() = floatArrayOf(right - wide * 0.56f, foot - 50 * s, right, foot)
+    val leave get() = floatArrayOf(right - wide, foot - 50 * s, right - wide * 0.56f - 8 * s, foot)
+    val archive get() = floatArrayOf(right - 128 * s, foot - 44 * s, right, foot)
+    val exit: FloatArray get() { val x = lay.margin + HudSafe.shiftX(lay.margin, foot - 44 * s, lay.margin + 104 * s, foot, lay.cuts, lay.w, 6 * s); return floatArrayOf(x, foot - 44 * s, x + 104 * s, foot) }
+}
+
+/** a stop, face to face: the talk down the left, what you can do down the right, the person between them (ui/PatrolHud) */
+/** in the canal: the way out on top, the arms under the right thumb, out of the water beside them; the middle and the left are for looking round */
+class SwimBoxes(val lay: HudSafe.Layout) {
+    private val m = lay.margin; private val s = lay.s; private val dt = HudSafe.shiftX(lay.w / 2 - 150 * s, m, lay.w / 2 + 150 * s, m + 46 * s, lay.cuts, lay.w, 4 * s); private val dr = HudSafe.shiftX(lay.w - m - 118 * s, lay.h - m - 118 * s, lay.w - m, lay.h - m, lay.cuts, lay.w, 4 * s)
+    val sign get() = floatArrayOf(lay.w / 2 - 150 * s + dt, m, lay.w / 2 + 150 * s + dt, m + 46 * s)
+    val pull get() = floatArrayOf(lay.w - m - 118 * s + dr, lay.h - m - 118 * s, lay.w - m + dr, lay.h - m)
+    val out get() = floatArrayOf(lay.w - m - 290 * s + dr, lay.h - m - 84 * s, lay.w - m - 134 * s + dr, lay.h - m - 34 * s)
+}
+class StopBoxes(val lay: HudSafe.Layout) {
+    private val m = lay.margin; private val s = lay.s; private val dl = HudSafe.shiftX(m, m, m + 290 * s, lay.h - m, lay.cuts, lay.w, 4 * s); private val dr = HudSafe.shiftX(lay.w - m - 330 * s, m, lay.w - m, lay.h - m, lay.cuts, lay.w, 4 * s)
+    val talk get() = floatArrayOf(m + dl, m, m + dl + min(290 * s, lay.w * 0.335f), lay.h - m)
+    val act get() = floatArrayOf(lay.w - m + dr - min(334 * s, lay.w * 0.40f), m, lay.w - m + dr, lay.h - m)
 }
