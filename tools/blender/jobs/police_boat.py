@@ -9,7 +9,7 @@ into the corners' colours; the matt things - decks, rubber, cloth, dials, rope -
 usage: python3 police_boat.py OUTDIR [render [names]] [export]      needs: pip install bpy"""
 import bpy, bmesh, sys, math, random, struct, zlib, os
 import numpy as np
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Euler
 OUT = os.path.abspath(sys.argv[1]); os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene; R = random.Random(7); tau = 2 * math.pi
@@ -110,8 +110,9 @@ def circle(c, r, n, axis=(0, 0, 1), a0=0, a1=360):
 GLOSS = {'white': (-1.86, (.84, .86, .86)), 'blue': (-1.88, (.012, .050, .20)), 'green': (-1.86, (.0, .20, .12)), 'boot': (-1.7, (.012, .013, .016)), 'bottom': (-1.45, (.045, .055, .085)),
          'steel': (-1.90, (.62, .64, .66)), 'alu': (-1.72, (.50, .52, .54)), 'black': (-1.80, (.018, .019, .022)), 'lens': (-1.95, (.01, .035, .30)), 'lampglass': (-1.97, (.72, .74, .74)),
          'red': (-1.85, (.45, .012, .012)), 'screen': (-1.96, (.006, .012, .018)), 'glow_b': (-.5, (.10, .32, 1.0)), 'glow_g': (-.4, (.08, .75, .32)), 'glow_r': (-.4, (1.0, .06, .03)), 'glow_w': (-.5, (1.0, .95, .82)),
-         'navr': (-1.95, (.40, .01, .01)), 'navg': (-1.95, (.01, .30, .09)), 'kevlar': (-1.62, (.055, .06, .068)), 'bronze': (-1.85, (.50, .30, .11))}
+         'navr': (-1.95, (.40, .01, .01)), 'navg': (-1.95, (.01, .30, .09)), 'kevlar': (-1.62, (.055, .06, .068)), 'bronze': (-1.85, (.50, .30, .11)), 'gun': (-1.60, (.070, .073, .080)), 'brass': (-1.88, (.55, .38, .12))}
 for n, (code, rgb) in GLOSS.items(): mat(n, rgb, max(.06, .85 - .73 * min(1, -code - 1)) if code < -1 else .4, 1.0 if n in ('steel', 'alu', 'bronze') else 0, coat=.6 if code < -1.8 else 0)
+mat('foam', (.030, .031, .033), .97, grain=.35, gscale=500); mat('navy', (.018, .028, .075), .88, grain=.22, gscale=420, wear=(.07, .09, .15)); mat('yellow', (.80, .58, .02), .6, grain=.06, wear=(.5, .4, .1))
 mat('nonskid', (.46, .49, .50), .92, grain=.16, gscale=420, spots=((.30, .31, .30), .35)); mat('teak', (.40, .24, .12), .75, grain=.42, gscale=26, stretch=(.6, 9, 9), spots=((.24, .15, .08), .5))
 mat('caulk', (.02, .02, .022), .9); mat('rubber', (.022, .022, .024), .82, grain=.3, gscale=90, wear=(.10, .10, .10)); mat('fender', (.05, .075, .17), .6, grain=.12, wear=(.16, .18, .26), spots=((.12, .12, .12), .4))
 mat('vinyl', (.035, .045, .075), .62, grain=.14, gscale=300, wear=(.10, .11, .14)); mat('piping', (.55, .57, .58), .6); mat('dash', (.030, .032, .036), .7, grain=.15, gscale=260); mat('dial', (.80, .80, .76), .5); mat('mark', (.02, .02, .02), .6)
@@ -179,7 +180,7 @@ def deck():
     def strip(x0, x1, ya, yb, m, n=24, lift=0.0, k=N):
         for s in (1, -1): loft(o, [[(x, s * (ya(x) + (yb(x) - ya(x)) * j / k), crown(x, ya(x) + (yb(x) - ya(x)) * j / k) + lift) for j in range(k + 1)] for x in [x0 + (x1 - x0) * q / n for q in range(n + 1)]], m, s > 0)
     zero = lambda x: 0.0; edge = lambda x: gy(x) - .002; inn = lambda x: gy(x) - WALL
-    strip(CX1, X1 - .02, zero, edge, 'white', 40); strip(CX0, CX1, inn, edge, 'white', 20, k=4); strip(X0, CX0, zero, edge, 'white', 8)
+    under = lambda x: max(0, cab_y(x, 1.02) - .03) if x < 2.12 else 0.0; strip(CX1, 2.12, under, edge, 'white', 70); strip(2.12, X1 - .02, zero, edge, 'white', 28); strip(CX0, CX1, inn, edge, 'white', 20, k=4); strip(X0, CX0, zero, edge, 'white', 8)
     # the toe rail: a low rounded moulding along the edge
     for s in (1, -1):
         rr = []
@@ -262,7 +263,7 @@ def cleat(o, x, y, z):
     tube(o, [(x - .108, y, z + .054), (x - .075, y, z + .047), (x, y, z + .044), (x + .075, y, z + .047), (x + .108, y, z + .054)], lambda t: .0125 - .006 * abs(2 * t - 1) ** 2, 'steel', 12)
 
 # ------------------------------------------------------------------ the wheel cabin: a plan outline lofted up, windows let into it
-CZ0, SILL, HEAD, EAVE = .80, 1.150, 1.640, 1.790
+CZ0, SILL, HEAD, EAVE = .80, 1.180, 1.755, 1.900
 def cab(t, z, off=0.0):
     """the outline: t 0 the after corner .. 1 the middle of the front; it leans in as it goes up"""
     h = (z - CZ0) / (EAVE - CZ0); w = .985 - .085 * h + off; xf = 2.33 - .80 * h + off; xs_ = 1.12 - .22 * h; xa = CX1 + .02 - off * .3
@@ -306,7 +307,7 @@ def cabin():
     x0 = .62
     for k in range(1, 9): q = 1 - (k / 8) ** 1.0; e = shut(EAVE + .046, .052); rr.append([(x0 + (x - x0) * q, y * q, EAVE + .046 + .052 * (1 - q * q)) for x, y, z in e])
     loft(o, rr, 'white', closed=True)
-    u = li(EAVE - .012); o.add(u, [tuple(range(len(u)))], 'cabinin'); u = li(.865); o.add(u, [tuple(range(len(u)))[::-1]], 'nonskid')
+    u = li(EAVE - .012); o.add(u, [tuple(range(len(u)))], 'cabinin')
     for s in (1, -1): tube(o, [(x, s * .73, roofz(x, .73) + h) for x, h in ((-.45, -.01), (-.42, .055), (.0, .06), (.55, .06), (1.0, .055), (1.03, -.01))], .0125, 'steel', 12)
     # ---- the after bulkhead, with the sliding door to port and its window
     x = CX1 + .02; t = .035
@@ -317,11 +318,6 @@ def cabin():
     rbox(o, (x - t - .010, .22, 1.745), (.022, 1.10, .024), 'steel', .004)
     lp = [(x - t - .002, y, z) for y, z in rr2(.40, 1.36, .57, .52, .05)]; tube(o, lp, .009, 'rubber', 7, True)
     rbox(o, (x - .036, .40, .39), (.030, .72, .018), 'steel', .003); rbox(o, (x - .044, .10, 1.02), (.020, .024, .16), 'steel', .008)
-    # ---- inside, seen through the glass: the forward helm's dash, two seats, the chart table
-    rbox(o, (1.42, 0, 1.055), (.42, 1.36, .19), 'dash', .06, taper=.92); rbox(o, (1.28, -.36, 1.17), (.10, .40, .12), 'dash', .03); rbox(o, (1.225, -.42, 1.175), (.012, .15, .085), 'screen', .004); rbox(o, (1.225, -.25, 1.175), (.012, .11, .085), 'screen', .004)
-    tube(o, [(1.12 + .05 * math.cos(q), -.40 + .16 * math.sin(q), 1.14 + .15 * math.cos(q)) for q in [tau * k / 28 for k in range(28)]], .011, 'black', 8, True); tube(o, [(1.12, -.40, 1.14), (1.32, -.40, 1.07)], .014, 'steel', 10)
-    for y in (-.40, .40): seat(o, .58, y, .865, .42)
-    rbox(o, (-.28, -.62, 1.02), (.62, .50, .030), 'teak', .02); rbox(o, (-.28, -.62, .94), (.54, .42, .15), 'cabinin', .02); rbox(o, (-.30, .60, 1.00), (.66, .46, .14), 'vinyl', .05); rbox(o, (-.30, .60, .90), (.62, .42, .10), 'cabinin', .02)
     return o.build(.0)
 def roofz(x, y):
     """the roof's height at (x, y)"""
@@ -366,70 +362,13 @@ def glass():
         q = [t for t in ts if p0 <= t <= p1]
         for s in (1, -1): loft(o, [[(cab(t, z, -.010)[0], s * cab(t, z, -.010)[1], z) for t in q] for z in (SILL, (SILL + HEAD) / 2, HEAD)], 'lampglass', s > 0)
     o.add([(CX1 + .004, y, z) for y, z in rr2(.40, 1.36, .57, .52, .05)], [tuple(range(28))], 'lampglass')
-    # the spray screen over the outside helm
-    n = 16; a = [(HX - .02 + .10 * math.cos(q), -.56 + .44 * math.sin(q), HTOP - .005) for q in [math.radians(-86 + 172 * k / n) for k in range(n + 1)]]
-    b = [(x - .055, -.56 + (y + .56) * .93, z + .15) for x, y, z in a]; loft(o, [a, b], 'lampglass')
     return o.build()
 
-# ------------------------------------------------------------------ the outside helm in the cockpit (core/Helms.PILOTINA has the same numbers)
-HX, HTOP, STEP = -.86, 1.545, .74
-SEAT = (-1.70, -.56, 1.285); WHEEL = (-1.265, -.56, 1.585); WR = .172
-UPV = Vector((.5 / .995, 0, .86 / .995)); TOW = Vector((-.86 / .995, 0, .5 / .995))
-def helm():
-    o = Obj('helm')
-    # the console: a moulded box against the bulkhead, its face laid back
-    prof = [(CX1, SOLE), (-1.09, SOLE), (-1.09, .72), (-1.13, 1.30), (-1.155, 1.36), (-1.135, 1.41), (-.985, HTOP - .012), (-.95, HTOP), (CX1, HTOP)]; y0, y1 = -1.02, -.11
-    v = [(x, y, z) for y in (y0, y1) for x, z in prof]; n = len(prof); o.add(v, [(k, k + 1, n + k + 1, n + k) for k in range(n - 1)] + [tuple(range(n)), tuple(range(n, 2 * n))[::-1]], 'white')
-    # the instrument panel let into the laid-back face
-    A = Vector((-1.135, 0, 1.41)); B = Vector((-.985, 0, HTOP - .012)); up = (B - A).normalized(); nrm = Vector((-up.z, 0, up.x)); L = (B - A).length
-    def P(u, y, off=0.0): return A + up * (L * u) + nrm * off + Vector((0, y, 0))
-    def plate(u, y, du, w, m, off, th=.004, r=.006):
-        c = P(u, y, off); q = [c + up * a + Vector((0, b, 0)) for b, a in rr2(0, 0, w, du * L, min(r, w * .45, du * L * .45), 3)]; k = len(q); o.add(q + [p - nrm * th for p in q], [tuple(range(k)), *[(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)]], m)
-    plate(.5, -.565, .90, .86, 'dash', .004)
-    # three dials: a white face, a chrome bezel, ticks and a needle
-    for y, rot in ((-.93, .5), (-.82, -.6), (-.71, 1.2)):
-        c = P(.50, y, .006); rr = .042; fr = lambda a, r, h=0.0: c + up * (math.cos(a) * r) + Vector((0, math.sin(a) * r, 0)) + nrm * h
-        o.add([fr(tau * k / 26, rr) for k in range(26)], [tuple(range(26))], 'dial'); tube(o, [fr(tau * k / 26, rr, .003) for k in range(26)], .0045, 'steel', 8, True)
-        for k in range(11): a = -2.2 + 4.4 * k / 10; w = .0012 if k % 5 else .0022; d = Vector((0, 1, 0)) * math.cos(a) * w - up * math.sin(a) * w; o.add([fr(a, .029, .0012) - d, fr(a, .037, .0012) - d, fr(a, .037, .0012) + d, fr(a, .029, .0012) + d], [(0, 1, 2, 3)], 'mark')
-        d = Vector((0, 1, 0)) * math.cos(rot) * .0018 - up * math.sin(rot) * .0018; o.add([fr(rot + math.pi, .008, .002) - d, fr(rot, .033, .002), fr(rot + math.pi, .008, .002) + d], [(0, 1, 2)], 'needle'); lathe(o, [(0, .0055), (.004, .005), (.005, 0)], 'black', c, nrm, 12)
-    # the radar and chart screen on its bracket, the switch panel, the siren's box with its buttons, the key
-    c = Vector(RADAR); q = rr2(0, 0, .285, .205, .014, 4); fr = lambda y, z, d: c + RUP * z + Vector((0, y, 0)) + RN * d; k = len(q)
-    o.add([fr(y, z, .0) for y, z in q] + [fr(y * .97, z * .97, -.050) for y, z in q], [tuple(range(k)), tuple(range(k, 2 * k))[::-1]] + [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)], 'black')
-    o.add([fr(y, z, .0015) for y, z in rr2(.018, 0, .220, .172, .006, 3)], [tuple(range(16))], 'screen')
-    for i in range(5): lathe(o, [(0, .0065), (.003, .0060), (.003, 0)], 'dash' if i else 'red', fr(-.116, .066 - .033 * i, .001), RN, 12)
-    rbox(o, (c.x + .055, c.y, c.z - .115), (.035, .10, .06), 'alu', .008)
-    for r_ in (.028, .056, .080): tube(o, [fr(.018 + r_ * math.sin(t), r_ * math.cos(t), .0022) for t in [tau * k / 36 for k in range(36)]], .0007, 'glow_g', 4, True)
-    for i in range(8): y = -.565 + .026 * i; plate(.24, y, .11, .015, 'black', .010, .006, .002); plate(.36, y, .025, .006, 'glow_g' if i in (0, 3) else 'glow_r' if i == 5 else 'dash', .0065, .002, .001)
-    plate(.62, -.475, .42, .20, 'black', .007, .004)
-    for i in range(3):
-        for j in range(2): plate(.72 - .19 * j, -.535 + .06 * i, .13, .042, ('red', 'glow_b', 'dash')[i] if j == 0 else 'dash', .012, .006, .003)
-    # the radio with its handset on the curly cord
-    rbox(o, (-1.02, -.245, HTOP + .030), (.12, .17, .058), 'black', .008); o.add([(-1.0805, -.245 + a, HTOP + .036 + b) for a, b in rr2(-.03, 0, .070, .026, .003, 2)], [tuple(range(12))], 'glow_g')
-    for i in range(2): lathe(o, [(0, .011), (.014, .010), (.015, 0)], 'dash', (-1.080, -.290 + .115 * i, HTOP + .020), (-1, 0, 0), 14)
-    rbox(o, (-1.085, -.145, HTOP - .005), (.030, .050, .085), 'black', .010); cd = [(-1.075 + .009 * math.cos(t * 9), -.160 - .012 * math.sin(math.pi * t / 20) * 6 + .009 * math.sin(t * 9), HTOP - .05 - .06 * math.sin(math.pi * t / 20) + .002 * t) for t in [k / 6 for k in range(121)]]; tube(o, cd, .0022, 'black', 5)
-    lathe(o, [(0, .016), (.006, .016), (.008, .012), (.008, 0)], 'steel', P(.16, -.36, .005), nrm, 18)
-    # the lever's binnacle; the wheel's boss
-    rbox(o, (-1.03, LEVER[1], HTOP + .005), (.15, .075, .060), 'black', .02); tube(o, [Vector(WHEEL) - TOW * .015, Vector(WHEEL) - TOW * .20], .030, 'black', 16)
-    # the wind screen's steel edge
-    n = 16; e = [(HX - .02 + .10 * math.cos(q) - .055, -.56 + .44 * math.sin(q) * .93, HTOP + .145) for q in [math.radians(-86 + 172 * k / n) for k in range(n + 1)]]; tube(o, [(e[0][0] + .055, e[0][1] / 1 - .03, HTOP - .005)] + e + [(e[-1][0] + .055, e[-1][1] + .03, HTOP - .005)], .008, 'steel', 8)
-    # the helmsman's step with its locker door, his seat on its pillar, the hand rail along the bulkhead
-    rbox(o, (-1.60, -.585, (SOLE + STEP) / 2 + .01), (1.00, .90, STEP - SOLE - .02), 'white', .05); rbox(o, (-1.60, -.585, STEP + .004), (.92, .82, .010), 'nonskid', .04); rbox(o, (-1.60, -.128, .54), (.62, .016, .26), 'white', .004); lathe(o, [(0, .02), (.006, .02), (.007, .012), (.003, 0)], 'steel', (-1.38, -.121, .56), (0, 1, 0), 18)
-    lathe(o, [(0, .16), (.012, .16), (.022, .055), (.40, .050), (.41, .12), (.435, .12)], 'steel', (SEAT[0], SEAT[1], STEP), (0, 0, 1), 28)
-    cushion(o, (SEAT[0], SEAT[1], SEAT[2] - .050), (.42, .48, .11)); cushion(o, (SEAT[0] - .245, SEAT[1], SEAT[2] + .20), (.09, .46, .36), -.03)
-    for s in (1, -1): tube(o, [(SEAT[0] - .14, SEAT[1] + s * .20, SEAT[2] - .09), (SEAT[0] - .29, SEAT[1] + s * .20, SEAT[2] - .06), (SEAT[0] - .295, SEAT[1] + s * .20, SEAT[2] + .14)], .014, 'steel', 10)
-    # the bench across the stern of the cockpit, the locker with the crew's things, a lifebuoy, the coiled line, the boathook
-    rbox(o, (-2.99, 0, .56), (.36, 1.72, .40), 'white', .03)
-    for y in (-.57, 0, .57): cushion(o, (-2.99, y, .80), (.38, .555, .10)); cushion(o, (-3.155, y, .985), (.085, .55, .26), -.02)
-    c = Vector((-.812, .88, 1.36))      # (the buoy hangs on the bulkhead, to port)
-    buoy(o, Vector((-1.02, 1.008, .60)))
-    n = 260; tube(o, [(-2.45 + (.14 + .008 * math.sin(t * .7)) * math.cos(t), .72 + (.14 + .008 * math.sin(t * .7)) * math.sin(t), SOLE + .028 + .012 * (t / tau % 5)) for t in [k / n * tau * 5 for k in range(n + 1)]], .0105, 'rope', 7)
-    tube(o, [(-2.90, 1.10, .985 - .13), (-.95, 1.13, .985 - .13)], .013, 'teak', 10); tube(o, [(-.95, 1.13, .855), (-.86, 1.13, .855), (-.82, 1.12, .885), (-.84, 1.11, .91)], .008, 'steel', 8)
-    return o.build(.0)
+# ------------------------------------------------------------------ the cabin's inside, the cockpit's gear, the scanner
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'police_cabin.py')).read())
 def buoy(o, c):
     pts = lambda r, k, n: [c + Vector((r * math.cos(t), 0, r * math.sin(t))) for t in [k + tau / 8 * .92 * j / (n - 1) for j in range(n)]]
     for k in range(8): tube(o, pts(.165, tau * k / 8 + .02, 8), .042, 'orange' if k % 2 == 0 else 'piping', 12)
-RADAR = (-1.02, -.565, 1.695); RUP = Vector((.26, 0, .966)).normalized(); RN = Vector((-.966, 0, .26)).normalized()
-LEVER = (-1.03, -.945, HTOP + .035)
 def wheel():
     """origin on its axis, that lies along x (turned into place by the game); three steel spokes, a stitched grip"""
     o = Obj('wheel'); tube(o, circle((0, 0, 0), WR, 48, (1, 0, 0)), .0145, 'black', 12, True)
@@ -440,9 +379,9 @@ def lever():
     o = Obj('lever'); lathe(o, [(-.040, .024), (.040, .024)], 'steel', axis=(0, 1, 0), seg=20); tube(o, [(0, .03, 0), (-.005, .032, .05), (-.012, .02, .10), (-.014, 0, .118)], .0085, 'steel', 10); lathe(o, [(-.034, 0), (-.034, .012), (-.02, .017), (.02, .017), (.034, .012), (.034, 0)], 'black', (-.014, 0, .122), (0, 1, 0), 18); return o.build()
 def sweep():
     """the radar's turning ray, origin in the middle of the screen, in the y-z plane"""
-    o = Obj('sweep'); n = 10; o.add([(0, 0, 0)] + [(0, .080 * math.sin(a), .080 * math.cos(a)) for a in [math.radians(-28 * k / n) for k in range(n + 1)]], [(0, k + 1, k + 2) for k in range(n)], 'glow_g'); return o.build()
+    o = Obj('sweep'); n = 10; o.add([(0, 0, 0)] + [(0, .1085 * math.sin(a), .1085 * math.cos(a)) for a in [math.radians(-28 * k / n) for k in range(n + 1)]], [(0, k + 1, k + 2) for k in range(n)], 'glow_g'); return o.build()
 def blip():
-    o = Obj('blip'); lathe(o, [(0, .0042), (.0008, .0036), (.0008, 0)], 'glow_r', axis=(-1, 0, 0), seg=12); return o.build()
+    o = Obj('blip'); lathe(o, [(0, .0030), (.0008, .0026), (.0008, 0)], 'glow_r', axis=(-1, 0, 0), seg=12); return o.build()
 
 # ------------------------------------------------------------------ on the roof
 BAR = (.92, 0, EAVE + .112)
@@ -633,15 +572,16 @@ def papers():
         for k in range(7): rbox(o, (.0062, s * .055 - .006 * (k % 3), .135 - .016 * k), (.0008, .076 - .012 * (k % 3), .0035), 'mark', .0002, seg=1)
     return o.build()
 
-PARTS = [hull, deck, strake, cabin, helm, roofkit, words, fenders, glass, wheel, lever, sweep, blip, lamp, lampon, lambda: lens(1, 'lens_l'), lambda: lens(-1, 'lens_r'), drive1, drive2, eng1, eng2, eng4, eng5, gear1, gear2, gear3, radarbar, gear4, gear5, hull1, hull2, hull3, hull4, hull5, crate, laser, papers]
+PARTS = [hull, deck, strake, cabin, interior, cockpitgear, tl_arm, tl_screen, tl_btn, roofkit, words, fenders, glass, wheel, lever, sweep, blip, lamp, lampon, lambda: lens(1, 'lens_l'), lambda: lens(-1, 'lens_r'), drive1, drive2, eng1, eng2, eng4, eng5, gear1, gear2, gear3, radarbar, gear4, gear5, hull1, hull2, hull3, hull4, hull5, crate, laser, papers]
 ALL = [p() for p in PARTS]; D = {o.name: o for o in ALL}
 for o in ALL: print(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), 'triangles', [round(v, 3) for v in o.dimensions])
 BODY = ['hull', 'deck', 'fittings', 'cabin', 'helm', 'roofkit', 'words']
 def pose(level):
     """everything where it sits on the boat, with the parts of an upgrade [level] shown"""
     z = roofz(LAMP[0], 0) + .052; D['lamp'].location = D['lampon'].location = (LAMP[0], 0, z); D['radarbar'].location = (RBAR[0], RBAR[1], roofz(-.42, .52) + .484); D['lever'].location = LEVER; D['lever'].rotation_euler = (0, .35, 0)
-    D['wheel'].location = WHEEL; D['wheel'].rotation_euler = Vector((1, 0, 0)).rotation_difference(TOW).to_euler()
-    for n in ('sweep', 'blip'): D[n].location = Vector(RADAR) + RN * .003 + Vector((0, .018, 0)); D[n].rotation_euler = Vector((-1, 0, 0)).rotation_difference(RN).to_euler()
+    D['wheel'].location = WHEEL; D['wheel'].rotation_euler = Vector((1, 0, 0)).rotation_difference(TOW).to_euler(); D['tl_arm'].location = TL; D['tl_screen'].location = TL; D['tl_btn'].location = BTN
+    D['tl_arm'].rotation_euler = (0, 0, TL_YAW); D['tl_screen'].rotation_euler = Euler((0, math.radians(-6), TL_YAW), 'XYZ').to_quaternion().to_euler()
+    for n in ('sweep', 'blip'): D[n].location = RADAR + RR * -.030 + RUP * .006 + RN * .003; D[n].rotation_euler = Vector((-1, 0, 0)).rotation_difference(RN).to_euler()
     hide = {'crate', 'laser', 'papers', 'lens_r'} | ({'eng_twin'} if level < 3 else {'eng_single'}) | {f'{t}_{k}' for t in ('eng', 'gear', 'hull') for k in range(level + 1, 6)} | ({'radarbar'} if level < 3 else set()) | ({'fenders'} if level >= 1 else set()) | ({'eng_2'} if False else set())
     for o in ALL: o.hide_render = o.name in hide
 
@@ -652,12 +592,12 @@ if 'render' in sys.argv:
     g = bpy.data.meshes.new('g'); g.from_pydata([(-40, -40, 0), (40, -40, 0), (40, 40, 0), (-40, 40, 0)], [], [(0, 1, 2, 3)]); go = bpy.data.objects.new('g', g); S.collection.objects.link(go); gm = bpy.data.materials.new('g'); gm.use_nodes = True; b = gm.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.045, .10, .10, 1); b.inputs['Roughness'].default_value = .18; g.materials.append(gm)
     m = MATS['lampglass'].copy(); m.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = .22; D['glass'].data.materials[0] = m
     cam = bpy.data.cameras.new('c'); cam.clip_start = .02; co = bpy.data.objects.new('c', cam); S.collection.objects.link(co); S.camera = co
-    S.render.engine = 'CYCLES'; S.cycles.samples = 40; S.cycles.use_denoising = True; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.render.resolution_x = 1100; S.render.resolution_y = 660
+    S.render.engine = 'CYCLES'; S.cycles.samples = int(os.environ.get("SPP", 40)); S.cycles.use_denoising = True; S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.render.resolution_x = 1100; S.render.resolution_y = 660
     def shot(name, loc, at, lens=50, level=0, water=True):
         if names and name not in names: return
         pose(level); go.hide_render = not water; co.location = loc; co.rotation_euler = (Vector(loc) - Vector(at)).to_track_quat('Z', 'Y').to_euler(); cam.lens = lens; S.render.filepath = f'{OUT}/{name}.png'; bpy.ops.render.render(write_still=True)
     shot('side', (0.2, 16, 1.6), (0.2, 0, .85), 60); shot('bow', (9.5, 6.5, 3.2), (.6, 0, .8), 55); shot('stern', (-9.0, -5.5, 3.2), (-.5, 0, .75), 55); shot('top', (0, .01, 17), (0, 0, 0), 60)
-    shot('cockpit', (-4.6, 1.4, 3.1), (-1.6, -.3, .95), 35); shot('helm', (SEAT[0] - .02, SEAT[1], 2.12), (-.95, SEAT[1], 1.66), 22); shot('eyes', (-1.62, -.56, 2.10), (3, -.5, 1.85), 20); shot('roof', (3.6, 2.6, 3.4), (.4, 0, 1.9), 45)
+    shot('cockpit', (-4.6, 1.4, 3.1), (-1.6, -.3, .95), 35); shot('helm', (-.35, .10, 1.72), (1.4, -.12, 1.30), 17); shot('eyes', (SEAT[0] + .24, SEAT[1], SEAT[2] + .72), (3, -.35, 1.35), 15); shot('aft', (.95, .30, 1.62), (-.7, -.35, 1.02), 16); shot('scanner', (.88, -.36, 1.66), (TL.x, TL.y, 1.69), 28); shot('dash', (.55, -.10, 1.62), (1.45, -.05, 1.15), 22); shot('roof', (3.6, 2.6, 3.4), (.4, 0, 1.9), 45)
     shot('full', (9.0, -6.5, 3.0), (.5, 0, .8), 55, 5); shot('fullaft', (-8.6, 6.0, 3.4), (-.5, 0, .8), 55, 5); shot('under', (-8, 4, -1.2), (-3, 0, 0), 45, 3, False)
     if not names or 'props' in names:
         for o in ALL: o.hide_render = o.name not in ('crate', 'laser')
@@ -666,7 +606,7 @@ if 'render' in sys.argv:
 # ------------------------------------------------------------------ into the game
 if 'export' in sys.argv:
     from PIL import Image
-    SZ = 1024; K = 2
+    SZ = 2048; K = 1
     for o in ALL: o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0); o.hide_render = False
     MATT = [o for o in ALL if any(m.name not in GLOSS for m in o.data.materials) and o.name != 'glass']
     for o in ALL: o.data.uv_layers.new(name='uv'); a = o.data.color_attributes.new('ao', 'FLOAT_COLOR', 'CORNER'); o.data.color_attributes.active_color = a
@@ -678,10 +618,10 @@ if 'export' in sys.argv:
     bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.0012, rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
     S.render.engine = 'CYCLES'; S.cycles.use_denoising = False; w = S.world or bpy.data.worlds.new('w'); S.world = w; w.light_settings.distance = .6
     # which parts shade each other: what is bolted on the boat; the loose things shade only themselves
-    LOOSE = {'crate', 'laser', 'papers', 'wheel', 'lever', 'lamp', 'lampon', 'sweep', 'blip', 'radarbar'}
+    LOOSE = {'crate', 'laser', 'papers', 'wheel', 'lever', 'lamp', 'lampon', 'sweep', 'blip', 'radarbar', 'tl_arm', 'tl_screen', 'tl_btn'}
     def alone(o):
         for q in bpy.data.objects:
-            if q.type == 'MESH': q.hide_render = not (q is o or (o.name not in LOOSE and q.name in BODY))
+            if q.type == 'MESH': q.hide_render = not (q is o or (o.name not in LOOSE and q.name in BODY + ['interior']))
     def bake(kind, target):
         im = None
         if target == 'IMAGE_TEXTURES':
@@ -724,7 +664,8 @@ if 'export' in sys.argv:
     for lod, goal in enumerate((48000, 13000, 5000, 1500)):
         save(f'launch_{lod}', np.concatenate([mesh(far[lod], 1)] + ([mesh(D['words'], 1)] if lod < 2 else []) + [mesh(D[n], min(1, goal / wr)) for n in rest]))
     for o in ALL:
-        if o.name not in BODY: save(o.name, mesh(o, min(1, 9000 / tri[o.name])))
+        if o.name == 'interior': save('interior_0', mesh(o, min(1, 90000 / tri[o.name]))); save('interior_1', mesh(o, min(1, 9000 / tri[o.name])))
+        elif o.name not in BODY: save(o.name, mesh(o, min(1, 9000 / tri[o.name])))
     # the anchors the game needs, printed so core/Helms and render/PoliceLaunch can be checked against them
     print('LAMP', LAMP[0], roofz(LAMP[0], 0) + .052, 'RADARBAR', RBAR, roofz(-.42, .52) + .484, 'BAR', BAR, 'RADAR', RADAR, 'LEVER', LEVER, 'SEAT', SEAT, 'WHEEL', WHEEL)
 
@@ -751,7 +692,7 @@ if 'pictures' in sys.argv:
         e = up('eng', k) + (['eng_twin'] if k >= 3 else []); low = k in (0, 3, 4)
         pic(f'pol_engine_{k}.jpg', *(((-7.2, 2.6, -.9 if k != 4 else .5), (-4.1, 0, -.1), 45) if low else ((-6.4, 1.9, 1.35), (-3.95, .15, .55), 48) if k == 1 else ((-5.2, 1.7, 2.1), (-3.5, 0, .85), 48)), e, P)
         g = up('gear', k) + (['radarbar'] if k >= 3 else [])
-        pic(f'pol_gear_{k}.jpg', *(((-1.9, .3, 1.95), (-1.0, -.45, 1.58), 38), ((2.9, 1.6, 2.45), (1.2, .45, 1.95), 50), ((3.7, -1.2, 2.3), (1.35, 0, 1.9), 48), ((-2.5, 2.2, 2.8), (-.45, .5, 2.2), 50), ((2.7, -1.9, 2.4), (1.1, -.5, 1.98), 58), ((-1.4, -1.9, 2.75), (.1, -.42, 1.95), 52))[k], g, P)
+        pic(f'pol_gear_{k}.jpg', *(((-.35, .10, 1.72), (1.4, -.12, 1.30), 20), ((2.9, 1.6, 2.45), (1.2, .45, 1.95), 50), ((3.7, -1.2, 2.3), (1.35, 0, 1.9), 48), ((-2.5, 2.2, 2.8), (-.45, .5, 2.2), 50), ((2.7, -1.9, 2.4), (1.1, -.5, 1.98), 58), ((-1.4, -1.9, 2.75), (.1, -.42, 1.95), 52))[k], g, P)
         h = up('hull', k)
         pic(f'pol_hull_{k}.jpg', *(((6.2, 5.0, 1.9), (1.2, .4, .6), 45), ((1.2, 5.2, 1.6), (-1.4, 1.2, .55), 42), ((3.2, 5.6, 1.2), (.4, 1.2, .5), 45), ((7.0, 2.6, 1.3), (4.1, .1, .75), 50), ((4.8, 4.6, 1.1), (2.4, .9, .55), 48), ((7.2, 2.2, 1.7), (4.3, 0, .9), 50))[k], h, P)
     pic('polizia.webp', (9.8, -7.7, 3.6), (.20, 0, .78), 55, [], (900, 560), True)

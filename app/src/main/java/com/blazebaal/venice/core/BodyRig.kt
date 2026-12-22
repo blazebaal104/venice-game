@@ -125,6 +125,13 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
     }
 
     /** the flesh from the skin itself: [verts] 32 bytes each (position 3f, ... joints 4 bytes at 24, weights 4 at 28) */
+    /** how far the breastbone's skin or shirt is in front of the hips' middle (m, the bind pose): how high it is when lying */
+    var front = 0f; private set
+    fun measureFront(verts: ByteBuffer, count: Int) {
+        if (!ok) return
+        val top = rest[clav[0] * 3 + 2] - 0.09f
+        for (i in 0 until count) { val o = i * 32; val z = verts.getFloat(o + 8); if (abs(verts.getFloat(o)) < 0.06f && z < top && z > top - 0.13f) front = max(front, hipRest[1] - verts.getFloat(o + 4)) }
+    }
     fun measure(verts: ByteBuffer, count: Int) {
         if (!ok) return
         val slot = IntArray(n) { -1 }; for (i in 0 until 30) slot[finger[i]] = i
@@ -363,6 +370,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
                 val ix = IntArray(ni) { if (fl and 1 != 0) b.int else b.short.toInt() and 0xffff }
                 skins?.add(Skin(kind, tex, nv, v, ix))
                 if (kind == 2 || kind == 11) rig.measure(v, nv)
+                if (kind == 2 || kind == 7 || kind == 11) rig.measureFront(v, nv)
             }
             return rig
         }

@@ -110,6 +110,12 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
         for (p in patrols) sail(p, dt)
     }
     fun route(r: FloatArray?) { val p = wantFor; want = null; wantFor = null; if (p == null) return; p.waiting = false; if (r == null || r.size < 4) { p.rest = 4f } else { p.route = r; p.seg = 0 } }
+    /** help is asked for at (x, y): the nearest patrol that isn't on a job goes there; null: they are all busy */
+    fun backup(x: Float, y: Float): Patrol? {
+        if (want != null) return null
+        val p = patrols.filter { it.job == null }.minByOrNull { hypot(it.x - x, it.y - y) } ?: return null
+        p.route = null; p.waiting = true; p.rest = 0f; wantFor = p; want = floatArrayOf(p.x, p.y, x, y); return p
+    }
     private fun sail(p: Patrol, dt: Float) {
         val r = p.route
         if (r == null) {

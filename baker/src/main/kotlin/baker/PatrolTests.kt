@@ -22,6 +22,24 @@ fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         must(names.size > 17000) { "only ${names.size} different people" }; must(flee * 100f / N < 6f) { "${flee * 100f / N} % flee" }
         "${names.size} different people, $uncapped uncapped motors, ${flee * 100 / N} % flee"
     }
+    test("patrol check: 6,000 stops played: everything there is can be proved, nobody innocent can be convicted, no line said twice in a row") {
+        PatrolLines.parse(File(assets, "jobs/police_lines.txt").readText()); must(PatrolLines.size >= 250) { "${PatrolLines.size} lines" }
+        val hp = intArrayOf(15, 40, 40, 60, 115, 200); var said = 0; val verdicts = HashMap<PatrolCheck.Verdict, Int>(); var longest = 0f
+        for (s in 1L..6000L) {
+            val c = Citizens.of(s, hp[(s % 6).toInt()], 5f + s % 5, 2026, 12, night = s % 2 == 0L); val k = PatrolCheck(c, 2026, 12, overBy = if (s % 4 == 0L) 12f else 0f, night = s % 2 == 0L, again = s % 9 == 0L); k.open(); var t = 0f
+            for (a in listOf(PatrolCheck.Act.DOCUMENTS) + PatrolCheck.Act.values().filter { it != PatrolCheck.Act.DOCUMENTS && it != PatrolCheck.Act.SEARCH }.shuffled(kotlin.random.Random(s))) { if (!k.can(a)) continue; k.start(a); while (k.doing != null) { k.update(0.25f); t += 0.25f } }
+            for (a in listOf(PatrolCheck.Act.PLATE, PatrolCheck.Act.EXAM, PatrolCheck.Act.BOAT, PatrolCheck.Act.SEARCH)) if (k.can(a) && (a != PatrolCheck.Act.SEARCH || k.cause)) { k.start(a); while (k.doing != null) { k.update(0.25f); t += 0.25f } }
+            for (l in k.log) { must(l.text != "..." && '{' !in l.text && l.text.isNotBlank()) { "seed $s: '${l.text}' from ${l.who}" }; said++ }
+            must(k.log.zipWithNext().none { (a, b) -> a.text == b.text }) { "seed $s says it twice" }
+            for (p in k.proofs) must(p in c.troubles) { "seed $s: $p proved against ${c.fullName}, who has ${c.troubles}" }
+            val left = c.troubles.filter { it !in k.proofs }; must(left.isEmpty() || left == listOf(Citizen.Trouble.ARMED).filter { false }) { "seed $s: $left can never be proved (${c.troubles}), docs ${c.papersAboard}, readable ${c.readable}" }
+            must(k.allowed(PatrolCheck.Verdict.ARREST) == (c.worst >= 3)) { "seed $s: arrest allowed with ${c.troubles}" }
+            val best = PatrolCheck.Verdict.values().maxByOrNull { v -> PatrolCheck(c, 2026, 12, k.overBy).let { q -> q.findings.addAll(k.findings); q.decide(v).score } }!!; verdicts.merge(best, 1, Int::plus)
+            val o = k.decide(best); must(o.score > 0f && o.stars >= 4) { "seed $s: no right answer, $best gives ${o.score}: ${o.why}" }; must(best == PatrolCheck.Verdict.RELEASE || c.worst > 0 || k.overBy > 0f) { "clean and $best" }; longest = maxOf(longest, t)
+        }
+        must(PatrolCheck(Citizens.of(3L, 40, 6f, 2026, 12, force = Citizen.Level.CLEAN), 2026, 12).decide(PatrolCheck.Verdict.ARREST).score < -0.5f) { "arrest the innocent, and nobody minds" }
+        "${PatrolLines.size} lines, $said said, everything asked takes ${longest.toInt()} s, right decisions $verdicts"
+    }
     test("patrol limits: a rio 5, the Grand Canal 7, the lagoon 20; the gauge's tolerance is taken off") {
         val W = Waterways; val o = ArrayList<String>()
         for ((n, x, y, want) in listOf(listOf("Canal Grande a Rialto", 45.43815, 12.33565, setOf(7)), listOf("Canale della Giudecca", 45.4275, 12.3260, setOf(11, 20)), listOf("laguna sud", 45.4120, 12.3300, setOf(20)))) {

@@ -117,6 +117,8 @@ object HairCatalogue {
 /** Clothing and shoe styles (derived in the character shader / generated geometry; see render/Characters.kt).
  *  The index is what [Look] saves, so these lists only ever grow at the end. */
 object ClothStyles {
+    /** a job's own pattern, never on the player's list: the ambulance crew's bands and yoke (render/Characters.FS) */
+    const val CREW = 8
     val top = listOf("Maglietta", "Canotta", "Maniche lunghe", "Felpa", "Giacca aperta", "Camicia")
     val bottom = listOf("Pantaloncini", "Bermuda", "Pantaloni lunghi", "Leggings", "Gonna")
     val pattern = listOf("Tinta unita", "Righe", "Quadri", "Pois")
@@ -313,9 +315,9 @@ data class Look(
                     mustacheStyle = idx(14, -1, HairCatalogue.mustache.size, -1),
                     beardColour = idx(15, -1, LookPalette.hair.size - 1, -1),
                     topStyle = idx(16, 0, ClothStyles.top.size - 1, 0),
-                    topPattern = idx(17, 0, ClothStyles.pattern.size - 1, 0),
+                    topPattern = idx(17, 0, ClothStyles.CREW, 0).let { if (it >= ClothStyles.pattern.size && it != ClothStyles.CREW) 0 else it },
                     bottomStyle = idx(18, 0, ClothStyles.bottom.size - 1, 0),
-                    bottomPattern = idx(19, 0, ClothStyles.pattern.size - 1, 0),
+                    bottomPattern = idx(19, 0, ClothStyles.CREW, 0).let { if (it >= ClothStyles.pattern.size && it != ClothStyles.CREW) 0 else it },
                     shoeStyle = idx(20, 0, ClothStyles.shoes.size - 1, ClothStyles.SHOE_NONE),
                     shoeColour = idx(21, -1, LookPalette.cloth.size - 1, -1),
                     topGarment = garment(22, Wardrobe.top),

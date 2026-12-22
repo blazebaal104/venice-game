@@ -324,6 +324,22 @@ object Dashes {
                 Dash(id, Look(Face.BLACK, Bezel.STEEL, Plate.MATTE, Plate.CARBON, RED, ICE, 0xFF7A5C, WheelKind.SPORT, "SUEM 118", false),
                     face, g, sc, lm, subS, sw, null, null, null, 140f, 5000f, 4200f, eye, flush = true)
             }
+            // ---- the police launch: the whole laid-back top of the dash; the sat-nav as big as it goes to port, the instruments
+            // through the wheel's opening, the radio and the blue lights' panel to starboard. The radar has its own case beside it
+            "polizia_pilotina" -> {
+                val n = floatArrayOf(-0.50f, 0f, 0.866f); val face = panel(floatArrayOf(1.74f - 0.5f * 0.078f + 0.866f * 0.02f - 0.41f, -0.42f, 1.14f + 0.866f * 0.078f + 0.5f * 0.02f - 0.10f), n, 0.90f, 0.38f, 0.07f)
+                val g = listOf(Gauge(G.SPEED, -0.060f, -0.045f, 0.100f, G.CLOCK), Gauge(G.RPM, 0.060f, -0.045f, 0.100f, G.HOURS),
+                               Gauge(G.FUEL, -0.146f, -0.092f, SMALL), Gauge(G.TEMP, 0.146f, -0.092f, SMALL),
+                               Gauge(G.OIL, -0.410f, -0.142f, SMALL), Gauge(G.VOLT, -0.337f, -0.142f, SMALL), Gauge(G.DEPTH, -0.264f, -0.142f, SMALL))
+                val sc = listOf(Screen(Scr.MAP, -0.316f, 0.032f, 0.25f, 0.25f), Screen(Scr.RADIO, 0.338f, 0.130f, 0.12f, 0.065f))
+                val lm = lamps(listOf(L.BEACON, L.SIREN, L.CHECK, L.OIL, L.TEMP, L.BATT, L.FUEL, L.SHALLOW, L.NAV, L.RUN), 0.03f, 0.166f, 0.026f)
+                val subS = panel(face.at(0.338f, -0.050f, 0.002f), face.n, 0.205f, 0.22f)
+                val sw = switches(listOf(Sw.BEACON, Sw.SIREN, Sw.RADIO, Sw.HORN), SwType.TOGGLE, 0f, 0.062f, 0.047f) +
+                         switches(listOf(Sw.NAV, Sw.SPOT, Sw.ANCHOR, Sw.CABIN), SwType.TOGGLE, 0f, -0.004f, 0.047f) +
+                         switches(listOf(Sw.PUMP, Sw.BILGE, Sw.BLOWER, Sw.WIPER), SwType.TOGGLE, 0f, -0.070f, 0.047f)
+                Dash(id, Look(Face.BLACK, Bezel.STEEL, Plate.MATTE, Plate.CARBON, RED, ICE, 0x5AA8FF, WheelKind.SPORT, "POLIZIA LOCALE", false),
+                    face, g, sc, lm, subS, sw, null, null, null, 160f, 6000f, 5200f, eye, flush = true)
+            }
             else -> null
         }
     }

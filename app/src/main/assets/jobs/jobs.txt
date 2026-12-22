@@ -23,6 +23,6 @@ base|pesca|Fondamente Nove (D)|Fondamente Nove
 base|traghetto|San Tomà A|Traghetto di San Tomà
 # uniform|job|top style|top colour|bottom style|bottom colour (core/ClothStyles, core/LookPalette.cloth)
 uniform|polizia|5|5|2|3
-uniform|ambulanza|3|7|2|7
+uniform|ambulanza|3|7|2|7|8
 uniform|merci|0|3|2|2
 uniform|traghetto|2|1|2|0

@@ -7,7 +7,7 @@ DONE WELL = tested by the logic suite or seen drawn; nobody has judged it on a p
 | 1 | Other patrols take what you don't, and really sail there | DONE (simple hull and driver) |
 | 1 | Boats living their own lives, offences spotted by yourself | WEAK: traffic lives, but can't be stopped yet |
 | 2 | Real base at Tronchetto 10, second at Castello 5056: outside, interior, seized berth, shift start | MISSING |
-| 3 | Cockpit display on any boat; roof ladder and speed gun; limits | WEAK: gun only on speed calls, held by the colleague; limits by width of water (core/Waterways), not shown |
+| 3 | Cockpit display; speed gun; limits | DONE on the launch: helm moved into the rebuilt cabin (tools/blender/jobs/police_cabin.py), marine speed scanner folding from the ceiling (core/Telelaser, render/TelelaserArt), register, photographs, archive. Not on other boats; no roof ladder. Not tried on a phone yet |
 | 4 | Police computer | MISSING |
 | 5 | Fixed hidden identity, 40/30/16/9/4/1 | Generator DONE (core/Citizens, 20,000 tested), not yet on the boats |
 | 6 | Pulling over, varied reactions | WEAK: stops or flees |

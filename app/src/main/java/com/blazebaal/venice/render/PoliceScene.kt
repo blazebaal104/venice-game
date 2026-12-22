@@ -19,7 +19,7 @@ class PoliceScene(private val ctx: Context) {
     private val parts = HashMap<String, Mesh>(); private var asked = false; private var atlas = 0
     @Volatile private var gen = 0
     private val names = listOf("launch_2", "launch_1", "launch_0", "glass", "wheel", "lever", "eng_single", "eng_twin", "eng_1", "eng_2", "eng_4", "eng_5", "gear_1", "gear_2", "gear_3", "gear_4", "gear_5", "radarbar",
-        "fenders", "hull_1", "hull_2", "hull_3", "hull_4", "hull_5", "lamp", "lampon", "lens_l", "lens_r", "sweep", "blip", "crate", "laser", "papers")
+        "fenders", "hull_1", "hull_2", "hull_3", "hull_4", "hull_5", "lamp", "lampon", "lens_l", "lens_r", "sweep", "blip", "crate", "laser", "papers", "interior_1", "interior_0", "tl_arm", "tl_screen", "tl_btn")
     private fun load() {
         if (asked) return
         asked = true; val g = gen
@@ -39,17 +39,22 @@ class PoliceScene(private val ctx: Context) {
     /** the shift is over: all of it given back (GL thread) */
     fun release() {
         if (!asked && hull == null && officer == null) return
+        art.release(); snap = 0; grab = false; leaving = 0; opening = false
         gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); if (atlas != 0) glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0; asked = false
         hull?.release(); hull = null; hullFor = ""; outboard?.release(); outboard = null; outboardAsked = false
         kits.forEach { it.drop(true) }; helmsman?.kit = null; helmsman = null
-        fitLook.release(); crew?.release(); crew = null; prisoner?.release(); prisoner = null; prisonerLook = ""; suspect?.shutdown(); suspect = null; mate?.release(); mate = null; officer?.release(); officer = null; feet = false; beamP = null; beamM?.release(); beamM = null
+        dropCast(); fitLook.release(); crew?.release(); crew = null; prisoner?.release(); prisoner = null; prisonerLook = ""; suspect?.shutdown(); suspect = null; mate?.release(); mate = null; officer?.release(); officer = null; feet = false; beamP = null; beamM?.release(); beamM = null
     }
     /** the GL context is gone, and everything in it */
-    fun lost() { kits.forEach { it.drop(false) }; helmsman = null; fitLook.lost(); crew?.dropContext(); crew = null; prisoner?.dropContext(); prisoner = null; gen++; made.clear(); parts.clear(); atlas = 0; asked = false; hull = null; hullFor = ""; outboard = null; outboardAsked = false; suspect?.dropContext(); suspect = null; mate?.dropContext(); mate = null; officer?.dropContext(); officer = null; beamP = null; beamM = null }
+    fun lost() { art.lost(); players.forEach { it.dropContext() }; players.clear(); acts.clear(); castOf = null; kits.forEach { it.drop(false) }; helmsman = null; fitLook.lost(); crew?.dropContext(); crew = null; prisoner?.dropContext(); prisoner = null; gen++; made.clear(); parts.clear(); atlas = 0; asked = false; hull = null; hullFor = ""; outboard = null; outboardAsked = false; suspect?.dropContext(); suspect = null; mate?.dropContext(); mate = null; officer?.dropContext(); officer = null; beamP = null; beamM = null }
 
     // ---------------------------------------------------------------- the frame
-    private val BAR = floatArrayOf(0.92f, 0f, 1.942f); private val LAMP = floatArrayOf(1.36f, 0f, 1.907f); private val RBAR = floatArrayOf(-0.46f, 0.50f, 2.347f)
-    private val LEVER = floatArrayOf(-1.03f, -0.945f, 1.58f); private val WHEEL = floatArrayOf(-1.265f, -0.56f, 1.585f); private val SCREEN = floatArrayOf(-1.0229f, -0.547f, 1.6958f)
+    private val BAR = floatArrayOf(0.92f, 0f, 2.052f); private val LAMP = floatArrayOf(1.36f, 0f, 2.017f); private val RBAR = floatArrayOf(-0.46f, 0.50f, 2.457f)
+    private val LEVER = floatArrayOf(1.02f, -0.80f, 1.075f)
+    // the radar's screen (tools/blender/jobs/police_cabin.py RADAR): its way right, up and out, and the middle of its rings
+    private val RR = floatArrayOf(sin(0.41888f), -cos(0.41888f), 0f); private val RN = floatArrayOf(-cos(0.41888f) * 0.966f, -sin(0.41888f) * 0.966f, 0.26f).let { v -> val l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); floatArrayOf(v[0] / l, v[1] / l, v[2] / l) }
+    private val RU = floatArrayOf(RN[1] * RR[2] - RN[2] * RR[1], RN[2] * RR[0] - RN[0] * RR[2], RN[0] * RR[1] - RN[1] * RR[0])
+    private val SCREEN = FloatArray(3) { floatArrayOf(1.49f, 0.235f, 1.355f)[it] - RR[it] * 0.030f + RU[it] * 0.006f + RN[it] * 0.003f }
     private val SOLE = 0.36f
     private val me = FloatArray(16); private var have = false
     private val tmp = FloatArray(16); private val loc = FloatArray(16)
@@ -72,10 +77,10 @@ class PoliceScene(private val ctx: Context) {
         crewAct(p, dt, look)
         val f = PoliceRun.flashing; val t = (time * 1.9f) % 1f
         flashL = f && (t < 0.09f || t in 0.16f..0.25f || t in 0.32f..0.38f); flashR = f && (t in 0.5f..0.59f || t in 0.66f..0.75f || t in 0.82f..0.88f)
-        if (p == null) { lampOn = false; feet = false; officer?.release(); officer = null; return }
+        if (p == null) { dropCast(); lampOn = false; feet = false; officer?.release(); officer = null; return }
         val b = p.boat
         // ---- the boat it is after
-        wantHull(p.call.model)
+        if (p.call.pose != null) { if (hull != null) { hull?.release(); hull = null; hullFor = "" }; cast(p, dt) } else { dropCast(); wantHull(p.call.model) }
         hull?.let { h -> if (h.mesh != null) fitLook.update(p.call.boat, p.call.fit, h.data, 1f, p.call.kind != PoliceCall.Kind.LIGHTS) }
         val c = hull?.centre ?: 0f
         xf.set(b.x, b.y, b.z + b.porpZ, b.heading, -(b.pitch + b.porpPitch), b.roll, 1f, 0f, his)
@@ -101,11 +106,12 @@ class PoliceScene(private val ctx: Context) {
 
     /** the launch, with program [p] ([p] === the generic one, or the shadow's: [shadow]) */
     fun launch(p: Program, reflection: Boolean, simple: Boolean, shadow: Boolean = false) {
-        if (!have) return
+        if (!have || Scope.outside) return           // (seen through the scanner your own boat isn't there)
         val body = (if (reflection || shadow) parts["launch_2"] else if (simple) parts["launch_1"] else parts["launch_0"]) ?: parts["launch_1"] ?: parts["launch_2"] ?: return
         if (!shadow) { bindAtlas(p); glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f) }
         p.mat4("uModel", me); body.draw()
         if (shadow) return
+        if (!reflection) (if (near && !simple) parts["interior_0"] ?: parts["interior_1"] else parts["interior_1"])?.draw()
         val d = JobBook.POLICE; val e = JobBook.lv(d, 0); val g = JobBook.lv(d, 1); val h = JobBook.lv(d, 2)
         parts[if (e >= 3) "eng_twin" else "eng_single"]?.draw()
         for (k in 1..e) parts[ENG[k]]?.draw()
@@ -119,25 +125,116 @@ class PoliceScene(private val ctx: Context) {
         if (g >= 3) parts["radarbar"]?.let { r -> val a = time * 2.6f; p.mat4("uModel", place(me, RBAR, cos(a), sin(a), 0f, -sin(a), cos(a), 0f, 0f, 0f, 1f)); r.draw() }
         if (reflection) { p.mat4("uModel", me); if (flashL) parts["lens_l"]?.draw(); if (flashR) parts["lens_r"]?.draw(); return }
         p.mat4("uModel", me); if (flashL) parts["lens_l"]?.draw(); if (flashR) parts["lens_r"]?.draw()
-        // the wheel: its axis points at the helmsman (Helms.PILOTINA), turned with the steering
-        parts["wheel"]?.let { w -> val s = sin(wheel); val q = cos(wheel); val zx = -0.5025f; val zz = -0.8643f; p.mat4("uModel", place(me, WHEEL, -0.8643f, 0f, 0.5025f, s * zx, q, s * zz, q * zx, -s, q * zz)); w.draw() }
+        scannerParts(p)
         parts["lever"]?.let { l -> val a = throttle * 0.62f; p.mat4("uModel", place(me, LEVER, cos(a), 0f, -sin(a), 0f, 1f, 0f, sin(a), 0f, cos(a))); l.draw() }
-        // the radar's screen: the ray going round, and the boat it is after where it really is
-        parts["sweep"]?.let { r -> val a = -time * 2.6f; val s = sin(a); val q = cos(a); p.mat4("uModel", place(me, SCREEN, 0.9656f, 0f, -0.26f, s * 0.26f, q, s * 0.9656f, q * 0.26f, -s, q * 0.9656f)); r.draw() }
+        // the radar's screen: the ray going round, the boats about where they really are, the one it is after bigger and beating
+        parts["sweep"]?.let { r -> val a = -time * 2.6f; val s = sin(a); val q = cos(a); p.mat4("uModel", place(me, SCREEN, -RN[0], -RN[1], -RN[2], -RR[0] * q + RU[0] * s, -RR[1] * q + RU[1] * s, -RR[2] * q + RU[2] * s, RR[0] * s + RU[0] * q, RR[1] * s + RU[1] * q, RR[2] * s + RU[2] * q)); r.draw() }
         val run = PoliceRun.run
+        fun blip(x: Float, y: Float, k: Float) {
+            val dx = x - me[12]; val dy = y - me[13]; val lx = me[0] * dx + me[1] * dy; val ly = me[4] * dx + me[5] * dy; val s = 0.1055f / max(330f, hypot(lx, ly))
+            for (i in 0..2) blipAt[i] = SCREEN[i] + RU[i] * lx * s - RR[i] * ly * s + RN[i] * 0.002f
+            p.mat4("uModel", place(me, blipAt, -RN[0], -RN[1], -RN[2], -RR[0] * k, -RR[1] * k, -RR[2] * k, RU[0] * k, RU[1] * k, RU[2] * k)); parts["blip"]?.draw()
+        }
+        if (run == null) { val l = PoliceRun.tracks; for (i in 0 until min(16, l.size)) blip(l[i].x, l[i].y, if (l[i] === PoliceRun.lock) 1.15f + 0.45f * sin(time * 6f) else 0.75f) }
         if (run != null) {
-            val dx = run.boat.x - me[12]; val dy = run.boat.y - me[13]; val lx = me[0] * dx + me[1] * dy; val ly = me[4] * dx + me[5] * dy; val k = 0.078f / max(330f, hypot(lx, ly))
-            blipAt[0] = SCREEN[0] + 0.26f * lx * k - 0.002f; blipAt[1] = SCREEN[1] + ly * k; blipAt[2] = SCREEN[2] + 0.9656f * lx * k
-            p.mat4("uModel", place(me, blipAt, 0.9656f, 0f, -0.26f, 0f, 1f, 0f, 0.26f, 0f, 0.9656f)); parts["blip"]?.draw()
+            blip(run.boat.x, run.boat.y, 1.2f + 0.5f * sin(time * 7f)); val dx = run.boat.x - me[12]; val dy = run.boat.y - me[13]; val lx = me[0] * dx + me[1] * dy; val ly = me[4] * dx + me[5] * dy
             // the speed gun on the console, on the boat it measures
             if (run.call.kind == PoliceCall.Kind.SPEED && run.phase == Pursuit.Phase.SPOT && crew?.ready != true) { val a = atan2(ly + 0.3f, lx + 0.95f); p.mat4("uModel", place(me, GUN, cos(a), sin(a), 0f, -sin(a), cos(a), 0f, 0f, 0f, 1f)); parts["laser"]?.draw() }
         }
         crew?.let { k -> if (k.ready && gunUp) { val a = crewAct.yaw; p.mat4("uModel", place(me, k.handR, cos(a), sin(a), 0f, -sin(a), cos(a), 0f, 0f, 0f, 1f)); parts["laser"]?.draw() } }
         p.mat4("uModel", me)
     }
-    private val blipAt = FloatArray(3); private val GUN = floatArrayOf(-0.93f, -0.30f, 1.62f)
+    // ---------------------------------------------------------------- the scanner (core/Telelaser): its arm, its case, its button; the screen
+    private var near = false; private val art = TelelaserArt(ctx); private val sp = FloatArray(12); private val sv = FloatArray(3)
+    private fun scannerParts(p: Program) {
+        val s = Telelaser; val b = s.button; at(me, s.BUTTON[0], s.BUTTON[1], s.BUTTON[2] + 0.006f * b); p.mat4("uModel", tmp); parts["tl_btn"]?.draw()
+        s.pose(false, sp); p.mat4("uModel", place(me, floatArrayOf(sp[9], sp[10], sp[11]), sp[0], sp[1], sp[2], sp[3], sp[4], sp[5], sp[6], sp[7], sp[8])); parts["tl_arm"]?.draw()
+        s.pose(true, sp); p.mat4("uModel", place(me, floatArrayOf(sp[9], sp[10], sp[11]), sp[0], sp[1], sp[2], sp[3], sp[4], sp[5], sp[6], sp[7], sp[8])); parts["tl_screen"]?.draw()
+    }
+    /** how far the eyes are in the screen, 0..1; where they and what they look at are then (world) */
+    val focus get() = Scope.lean
+    val focusEye = FloatArray(3); val focusAt = FloatArray(3)
+    /** the machine's eye over the roof (world) */
+    val scopeEye = FloatArray(3)
+    private val seen = ArrayList<Scope.Seen>(); private var boxT = 0f
+    /** the last picture of the scope, for the screen it shrinks back into: asked for, there */
+    var grab = false; private set; private var leaving = 0
+    fun grabbed(tex: Int) { art.feed = tex; grab = false }
+    /** before the camera is placed: the scope's own time, where it looks, how far the eyes are in it */
+    fun lean(dt: Float, heading: Float, aspect: Float, driver: Driver?) {
+        PoliceRun.hudFault?.let { PoliceRun.hudFault = null; throw IllegalStateException("scope hud", it) }
+        val s = Scope; if (!have) return
+        for (i in 0..2) scopeEye[i] = me[i] * s.EYE[0] + me[4 + i] * s.EYE[1] + me[12 + i]; scopeEye[2] = me[14] * 0.35f + s.EYE[2]       // (its own gyro: it doesn't roll with the boat)
+        if (Telelaser.ready && !s.active && opening) { opening = false; s.begin(heading) }
+        if (!s.active) return
+        if (PoliceRun.tapOut != 0) { if (s.outside && leaving == 0) { leaving = PoliceRun.tapOut; grab = true }; PoliceRun.tapOut = 0 }
+        if (leaving != 0 && !grab) { val chase = leaving == 2; leaving = 0; s.out(chase); if (s.pursue) { PoliceRun.tapPursue = true } }
+        seen.clear(); for (k in PoliceRun.tracks) { val dx = k.x - scopeEye[0]; val dy = k.y - scopeEye[1]; val d = hypot(dx, dy); if (d > 2f) seen.add(Scope.Seen(k.id, atan2(dy, dx), atan2(0.75f - scopeEye[2], d), d, k.len, k.seen, k.plain)) }
+        s.update(dt, heading, seen, aspect, driver?.busy != true)
+        if (s.outside) PoliceRun.scopeOn(s.id)
+        for (e in s.events) when (e) {
+            Scope.Ev.WIPE -> snd(com.blazebaal.venice.audio.Audio.EV_BEEP, 0.8f); Scope.Ev.LOCKING -> snd(com.blazebaal.venice.audio.Audio.EV_BEEP, 0.45f); Scope.Ev.LOCKED -> snd(com.blazebaal.venice.audio.Audio.EV_BEEP, 1f)
+            Scope.Ev.LINE -> snd(com.blazebaal.venice.audio.Audio.EV_KEY, 0.22f); Scope.Ev.OK -> snd(com.blazebaal.venice.audio.Audio.EV_BEEP, 0.8f); Scope.Ev.ALARM -> snd(com.blazebaal.venice.audio.Audio.EV_BEEP, 1.5f); Scope.Ev.OUT -> { snd(com.blazebaal.venice.audio.Audio.EV_KEY, 0.5f); if (s.pursue && !com.blazebaal.venice.ui.Controls.engineOn) com.blazebaal.venice.ui.Controls.keyRequest = true }
+            Scope.Ev.FOLD -> { if (Telelaser.open) Telelaser.press(); PoliceRun.boxes = emptyList() }
+            Scope.Ev.SWITCH -> { val i = s.switch; driver?.flick(s.SWITCHES[i], s.PANEL_N, s.PANEL_U, i != 1, if (i == 2) 0.22f else 0.05f, 0.30f) { snd(com.blazebaal.venice.audio.Audio.EV_KEY, 0.7f) } }
+            Scope.Ev.DONE -> { PoliceRun.sailed(); PoliceRun.scopeOn(-1) }
+        }
+        s.events.clear()
+        // the eyes in front of the glass, so near that there is nothing else
+        Telelaser.pose(true, sp)
+        for ((o, d) in listOf(focusAt to 0f, focusEye to Telelaser.GLASS[3] / (0.42447f * aspect))) { Telelaser.point(0.5f, 0.5f, sp, sv, d); for (i in 0..2) o[i] = me[i] * sv[0] + me[4 + i] * sv[1] + me[8 + i] * sv[2] + me[12 + i] }
+    }
+    /** a point of the launch in the world */
+    fun at(p: FloatArray, o: FloatArray) { for (i in 0..2) o[i] = me[i] * p[0] + me[4 + i] * p[1] + me[8 + i] * p[2] + me[12 + i] }
+    private fun snd(e: Float, k: Float) = com.blazebaal.venice.audio.Audio.event(e, k)
+    private var opening = false
+    /** the scanner's frame, after the picture: its button, the way down and up, the squares round the boats; [driver] the hand that reaches for it */
+    fun scanner(dt: Float, vp: FloatArray, world: WorldMap, driver: Driver?, helm: Boolean) {
+        val s = Telelaser; near = have && helm || nearCam(vp)
+        if (PoliceRun.tapScan) {
+            PoliceRun.tapScan = false
+            if (!Scope.active) {
+                com.blazebaal.venice.ui.Controls.cameraMode = 2; val up = s.open; val go = driver?.flick(s.BUTTON, floatArrayOf(0f, 0f, -1f), floatArrayOf(1f, 0f, 0f), true, if (up) 0.15f else 0.30f, if (up) 0.45f else Telelaser.REACH) { if (up) s.press() } == true
+                if (!up || !go) s.press(); opening = s.open && !up; leaving = 0; grab = false; art.feed = 0
+            }
+        }
+        val l = PoliceRun.lock; val q = if (l != null && Scope.outside && Scope.id == l.id) Telelaser.Target(l.id, l.name, l.hull, l.kmh, l.limit, l.water, l.dist, l.live && l.seen, PoliceRun.record?.let { r -> if (r.readable) r.lines[0].second else null }, l.hp, l.len, PoliceRun.record?.stolen == true, PoliceRun.record?.theft ?: "", true, 0f) else null
+        val cal = java.util.Calendar.getInstance(); val clock = String.format("%02d:%02d", cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE)); s.update(dt, q, clock)
+        for (e in s.events) when (e) {
+            Telelaser.Ev.BUTTON -> snd(com.blazebaal.venice.audio.Audio.EV_KEY, 0.8f); Telelaser.Ev.MOTOR -> snd(com.blazebaal.venice.audio.Audio.EV_REEL, 0.5f); Telelaser.Ev.LOCKED -> snd(com.blazebaal.venice.audio.Audio.EV_KEY, 1f); Telelaser.Ev.READY -> snd(com.blazebaal.venice.audio.Audio.EV_BEEP, 0.7f)
+            Telelaser.Ev.SHUTTER -> { snd(com.blazebaal.venice.audio.Audio.EV_KEY, 0.6f); PoliceRun.scanSaved(s.target?.kmh ?: 0f); snap = s.shots.firstOrNull()?.n ?: 0 }
+            else -> { }
+        }
+        s.events.clear()
+        waterT -= dt; if (waterT <= 0f) { waterT = 1.5f; if (s.ready) water = Waterways.at(world, me[12], me[13]).label }
+        art.update(dt, helm && have && !Scope.outside, clock, atan2(me[1], me[0]), water)
+        // ---- the squares: where the boats were when it last looked
+        boxT -= dt
+        if (Scope.outside && boxT <= 0f) {
+            boxT = Scope.LOOK_S; val o = ArrayList<FloatArray>(); val r = java.util.Random((time * 8f).toLong())
+            for (k in PoliceRun.tracks) {
+                if (!k.live || !k.seen) continue
+                val c = cos(k.pose[2]); val n = sin(k.pose[2]); val a = k.len * 0.5f; val b = k.beam * 0.5f; val h = if (k.len > 8.5f && !k.plain) 2.3f else 1.55f; var x0 = 9f; var y0 = 9f; var x1 = -9f; var y1 = -9f; var ok = true
+                for (i in 0..7) { val u = if (i and 1 == 0) a else -a; val v = if (i and 2 == 0) b else -b; val z = if (i and 4 == 0) 0f else h; val x = k.x + u * c - v * n; val y = k.y + u * n + v * c; val w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; if (w < 0.5f) { ok = false; break }
+                    val sx = (vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w * 0.5f + 0.5f; val sy = 0.5f - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w * 0.5f; x0 = min(x0, sx); y0 = min(y0, sy); x1 = max(x1, sx); y1 = max(y1, sy) }
+                if (!ok || x1 < 0f || x0 > 1f || y1 < 0f || y0 > 1f) continue
+                // never quite the same twice
+                val jx = (x1 - x0) * 0.025f; val jy = (y1 - y0) * 0.05f; val sure = ((if (k.plain) 0.90f else 0.97f) - k.dist * 0.0006f + 0.025f * (r.nextFloat() - 0.5f)).coerceIn(0.4f, 0.99f)
+                o.add(floatArrayOf(x0 - jx * r.nextFloat(), y0 - jy * r.nextFloat(), x1 + jx * r.nextFloat(), y1 + jy * r.nextFloat(), k.id.toFloat(), k.dist, sure, if (k.plain) 1f else 0f))
+            }
+            PoliceRun.boxes = o
+        }
+    }
+    private var waterT = 0f; private var water = ""
+    /** the number of a photograph still to be taken off the picture, 0: none */
+    var snap = 0
+    fun photo(b: android.graphics.Bitmap) { if (snap != 0) { PHOTOS[snap] = b; for (k in PHOTOS.keys) if (k < snap - 24) PHOTOS.remove(k) }; snap = 0 }
+    private fun nearCam(vp: FloatArray): Boolean { val w = vp[3] * me[12] + vp[7] * me[13] + vp[11] * (me[14] + 1.2f) + vp[15]; return have && w < 9f }
+    /** the screen's glass, after the rest of the boat */
+    fun screen(vp: FloatArray, aspect: Float, cam: FloatArray, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, k: Float, night: Float) { if (have) art.draw(vp, me, cam, sun, sunCol, sky, k, night, aspect) }
+    private val blipAt = FloatArray(3); private val GUN = floatArrayOf(1.62f, -0.26f, 1.27f)
     /** the cabin's panes and the spray screen (the tint program bound, uVP set) */
-    fun glass(p: Program) { if (!have) return; p.mat4("uModel", me); p.f("uDark", 0.12f); parts["glass"]?.draw() }
+    fun glass(p: Program) { if (!have || Scope.outside) return; p.mat4("uModel", me); p.f("uDark", 0.12f); parts["glass"]?.draw() }
 
     // ---------------------------------------------------------------- the other boat
     private var hull: HullModel? = null; private var hullFor = ""; private var outboard: Mesh? = null; private var outboardAsked = false
@@ -208,6 +305,29 @@ class PoliceScene(private val ctx: Context) {
         val m = Presets.all.filter { it.metahuman && (!it.female || r.nextFloat() < 0.35f) }; val p = m[r.nextInt(m.size)]
         return Look(preset = p.id, topStyle = listOf(0, 2, 3, 4)[r.nextInt(4)], top = r.nextInt(8), bottomStyle = 2, bottom = r.nextInt(4)).encode()
     }
+    // ---- the people of a boat of the traffic, once you are near enough to see them: each where the traffic's simple figure was
+    private val players = ArrayList<Actor>(); private val acts = ArrayList<Act>(); private val upL = Grip(FloatArray(3), floatArrayOf(0f, 1f, 0f), floatArrayOf(-1f, 0f, 0f), 0.02f); private val upR = Grip(FloatArray(3), floatArrayOf(0f, 1f, 0f), floatArrayOf(-1f, 0f, 0f), 0.02f); private var castOf: Pursuit? = null; private var castLooks = emptyList<String>()
+    val castReady get() = players.isNotEmpty() && players.all { it.ready }
+    private fun dropCast() { if (players.isNotEmpty()) { players.forEach { it.release() }; players.clear(); acts.clear() }; castOf = null }
+    private fun cast(p: Pursuit, dt: Float) {
+        val q = p.call.pose ?: return; val c = p.call.citizen ?: return; val far = hypot(p.boat.x - me[12], p.boat.y - me[13])
+        if (broken || far > 75f) { if (far > 95f) dropCast(); return }
+        val n = min(3, (q.size - 6) / NpcBoats.RIDER_F)
+        if (castOf !== p) { dropCast(); castOf = p; val r = java.util.Random(c.seed); castLooks = List(n) { i -> val w = if (i == 0) c.woman else r.nextBoolean(); val l = Presets.all.filter { it.metahuman && it.female == w }; val v = l[r.nextInt(l.size)]
+            Look(preset = v.id, topStyle = listOf(0, 2, 3, 4)[r.nextInt(4)], top = r.nextInt(8), bottomStyle = 2, bottom = r.nextInt(4)).encode() }; for (i in 0 until n) { players.add(Actor(ctx)); acts.add(Act()) } }
+        val dr = if (p.taken && p.over) crewLook else castLooks[0]
+        for (i in 0 until players.size) {
+            val o = 6 + i * NpcBoats.RIDER_F; val a = acts[i]; val stand = q[o] > 0.5f; a.body = if (stand) Act.Body.STAND else Act.Body.SIT; a.x = q[o + 1]; a.y = q[o + 2]; a.z = q[o + 3]; a.yaw = q[o + 4]; a.seat = 0.46f; a.left = null; a.right = null; a.bend = 0.04f + 0.4f * p.duck; a.twist = 0f; a.lookPitch = 0f; a.stance = 0.32f
+            a.lookYaw = Pilot.wrap(p.lookBack - a.yaw).coerceIn(-1.2f, 1.2f); val sh = if (stand) 1.42f else 0.62f
+            val talk = p.check?.let { k -> p.phase == Pursuit.Phase.CHECK && k.doing != null && k.doing!!.group == 0 && (if (i == 0) k.doing != PatrolCheck.Act.PASSENGER else k.doing == PatrolCheck.Act.PASSENGER) } == true; val give = i == 0 && p.phase == Pursuit.Phase.CHECK && p.check?.doing == PatrolCheck.Act.DOCUMENTS
+            val co = cos(a.yaw); val si = sin(a.yaw)
+            fun hold(g: Grip, fwd: Float, sd: Float, z: Float) { g.p[0] = a.x + co * fwd - si * sd; g.p[1] = a.y + si * fwd + co * sd; g.p[2] = a.z + z }
+            if (p.hands > 0.3f && p.call.citizen.worst >= 2 && p.phase <= Pursuit.Phase.BOARD) { hold(upL, 0.16f, 0.32f, sh + 0.36f); hold(upR, 0.16f, -0.32f, sh + 0.36f); a.left = upL; a.right = upR }
+            else if (talk) { hold(upR, 0.36f, -0.20f + 0.06f * sin(time * 3.1f + i), sh - 0.12f + 0.10f * sin(time * 4.3f)); a.right = upR; a.twist = 0.08f * sin(time * 1.3f) }
+            else if (give) { hold(upR, 0.52f, -0.10f, sh - 0.10f); a.right = upR }
+            players[i].want(if (i == 0) dr else castLooks[i]); players[i].update(his, a, dt)
+        }
+    }
     private fun people(p: Pursuit, dt: Float, look: String, centre: Float, visible: (Float, Float, Float) -> Boolean) {
         if (broken) return
         if (lookFor !== p) { lookFor = p; val r = java.util.Random(p.call.seed); suspectLook = someone(r); mateLook = someone(r) }
@@ -249,7 +369,7 @@ class PoliceScene(private val ctx: Context) {
                     hand.p[0] = -1.95f + side * 0.10f; hand.p[1] = side * (if (out) 1.18f else 1.00f); hand.p[2] = if (out) 1.28f else 1.36f; hand.back[0] = 0f; hand.back[1] = side; hand.back[2] = 0f; hand.axis[0] = 0f; hand.axis[1] = 0f; hand.axis[2] = 1f; act.right = hand
                 }
             } else {
-                act.body = Act.Body.SIT; act.x = -1.70f; act.y = -0.56f; act.z = 1.285f; act.seat = 0.53f; act.yaw = 0f; act.left = null; act.right = null; act.bend = 0f; act.lookPitch = 0f; holding = false
+                act.body = Act.Body.SIT; act.x = -1.05f; act.y = 0.42f; act.z = SOLE; act.body = Act.Body.STAND; act.yaw = PI.toFloat(); act.left = null; act.right = null; act.bend = 0f; act.lookPitch = 0f; holding = false
             }
             if (have) o.update(me, act, dt)
             feet = o.ready && (up || p.over && p.auto != null)
@@ -335,7 +455,7 @@ class PoliceScene(private val ctx: Context) {
         a?.kit = kits[0].fit(a?.chr, a?.wears?.build ?: 0f); o?.kit = kits[1].fit(o?.chr, o?.wears?.build ?: 0f)
         if (helmsman !== d) { helmsman?.kit = null; helmsman = d }
         d?.kit = kits[2].fit(d?.chr, d?.look?.build ?: 0f)
-        if (!visible(me[12], me[13], 6f)) return
+        if (!visible(me[12], me[13], 6f) || Scope.outside) return
         glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
         if (a != null) kits[0].draw(p) { a.jointMatrix(it, kitM) }
         if (o != null && feet) kits[1].draw(p) { o.jointMatrix(it, kitM) }
@@ -349,12 +469,13 @@ class PoliceScene(private val ctx: Context) {
     }
     fun draw(vp: FloatArray, sunDir: FloatArray, sun: FloatArray, sky: FloatArray, cam: FloatArray, visible: (Float, Float, Float) -> Boolean) {
         if (!broken) try {
-            crew?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) }; prisoner?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) }
+            if (!Scope.outside) { crew?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) }; prisoner?.let { if (it.ready) it.draw(vp, false, sunDir, sun, sky, cam, 1f) } }
         } catch (e: Throwable) { android.util.Log.e("Venice", "police crew", e); broken = true }
         val p = PoliceRun.shown ?: return
         if (broken) return
         try {
             if (visible(p.boat.x, p.boat.y, 4f)) { suspect?.let { if (it.ready && hull?.mesh != null) it.draw(vp, false, sunDir, sun, sky, cam, 1f) }; mate?.let { if (it.ready && hull?.mesh != null) it.draw(vp, false, sunDir, sun, sky, cam, 1f) } }
+            if (castReady && visible(p.boat.x, p.boat.y, 4f)) for (i in players.indices) players[i].draw(vp, false, sunDir, sun, sky, cam, 1f)
             if (feet) officer?.draw(vp, false, sunDir, sun, sky, cam, 1f)
         } catch (e: Throwable) { android.util.Log.e("Venice", "police people", e); broken = true }
         // where it is in the picture, for the HUD's mark
@@ -368,12 +489,12 @@ class PoliceScene(private val ctx: Context) {
     fun lights(n: NavLights, k: Float) {
         // the other patrols on their way with the blue lamps going
         PoliceRun.radio?.let { r -> val t = (time * 1.9f) % 1f; for (i in r.patrols.indices) { val p = r.patrols[i]; if (!p.siren) continue; val a = (t + i * 0.37f) % 1f; val on = a < 0.12f || a in 0.2f..0.32f; val s = if (on) 1.2f else 0f; if (s > 0f) n.light(p.x, p.y, 2.5f, 0.12f * s, 0.34f * s, 1.5f * s, 0.34f) } }
-        if (!have) return
+        if (!have || Scope.outside) return
         val s = 0.75f + 0.55f * k
         if (flashL) glow(n, BAR[0], 0.40f, BAR[2], 0.12f * s, 0.34f * s, 1.5f * s, 0.30f)
         if (flashR) glow(n, BAR[0], -0.40f, BAR[2], 0.12f * s, 0.34f * s, 1.5f * s, 0.30f)
-        if (k > 0f) { glow(n, 3.08f, 0.83f, 1.06f, k, 0.08f * k, 0.05f * k, 0.09f); glow(n, 3.08f, -0.83f, 1.06f, 0.06f * k, 0.9f * k, 0.35f * k, 0.09f); glow(n, -0.60f, 0.50f, 2.28f, k, 0.92f * k, 0.78f * k, 0.10f) }
-        if (k > 0f && JobBook.lv(JobBook.POLICE, 1) >= 2) for (i in -3..3 step 2) glow(n, 1.52f, 0.155f * i, 1.90f, 0.8f * k, 0.8f * k, 0.72f * k, 0.08f)
+        if (k > 0f) { glow(n, 3.08f, 0.83f, 1.06f, k, 0.08f * k, 0.05f * k, 0.09f); glow(n, 3.08f, -0.83f, 1.06f, 0.06f * k, 0.9f * k, 0.35f * k, 0.09f); glow(n, -0.60f, 0.50f, 2.39f, k, 0.92f * k, 0.78f * k, 0.10f) }
+        if (k > 0f && JobBook.lv(JobBook.POLICE, 1) >= 2) for (i in -3..3 step 2) glow(n, 1.52f, 0.155f * i, 2.01f, 0.8f * k, 0.8f * k, 0.72f * k, 0.08f)
     }
     private var beamP: Program? = null; private var beamM: Mesh? = null
     /** the searchlight's beam through the damp air and its pool of light round the other boat; [k] how dark it is */
@@ -390,6 +511,8 @@ class PoliceScene(private val ctx: Context) {
     }
 
     companion object {
+        /** the scanner's photographs by their number (ui/ScopeHud shows them) */
+        val PHOTOS = java.util.concurrent.ConcurrentHashMap<Int, android.graphics.Bitmap>()
         private val ENG = Array(6) { "eng_$it" }; private val GEAR = Array(6) { "gear_$it" }; private val HULL = Array(6) { "hull_$it" }
         /** (cos, sin, along 0..1; along, round) */
         private fun cone(n: Int): FloatArray {
