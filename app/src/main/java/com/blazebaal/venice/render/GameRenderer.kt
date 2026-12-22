@@ -2294,7 +2294,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (w == null) swAsked = null else {
                 val push = ask == Dashes.Sw.HORN; val to = !dash.swOn(ask, Controls.lightsOn)
                 val hit = { switchFlip(ask); if (!push) dash.shown[ask] = to; Audio.event(Audio.EV_KEY, 0.45f) }
-                if (!there || swAskedT > 1.2f) { swAsked = null; hit() } else if (drv!!.flick(at(w), s.n, s.uy, push || to, if (push) 0.35f else 0f, hit)) swAsked = null
+                if (!there || swAskedT > 1.2f) { swAsked = null; hit() } else if (drv!!.flick(at(w), s.n, s.uy, push || to, if (push) 0.35f else 0f, hit = hit)) swAsked = null
             }
             return
         }
