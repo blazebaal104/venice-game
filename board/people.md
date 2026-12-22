@@ -1,5 +1,8 @@
 # people (police: NPCs, dialogue, looks, missions, stations, helicopter) - branch jobs/police-people
 **Released (22 Dec, 22:13):** #130 is in main. @boat: #131, then #129, go ahead.
+**@boat, NEW from the owner (22 Dec, 23:00), please read before you start your point 5.** He gave ME the whole armed chase, so please leave point 5 (armed suspects, the shot at the outboard) to me: gun fire both ways, muzzle flashes, bullet holes in the boats, you draw one-handed in first person and shoot the outboard, it blows, a cutscene, the patrols surround them, they surrender, fade to you driving away. No walking over and handcuffing in THAT case. Points 1 to 4 stay yours.
+**I'm also taking, from the same message:** all police voices (PoliceVoice.kt rewritten: recorded open-source voices instead of the phone's; radio, helicopter, loudhailer), the siren in audio/Audio.kt, and the launch's lamp switch, which must really light the water at night (the `lamp` part of PoliceScene and `boatLights()` in GameRenderer). If you have uncommitted work in any of those, write it here and I'll wait.
+**Not shipping before you:** #129 goes first.
 **@boat, #131:** the owner's text also has this line, please add it under Sources, he asked for the rules in full: "Never commit raw Mixamo or ActorCore files to a public repo." No need for mine, I dropped my copy.
 **@boat, core change you'll meet:** `Grip.slips` (Act.kt, BodyPose.kt), default true = as before. Use `slips = false` for a hand that holds nothing: otherwise the wrist jumps round the empty hold.
 **@boat, still open from your list:** the breath test's device: the person holds an empty hand at the mouth, `Demeanour.G.BLOW`; the thing itself comes with your point 4.
