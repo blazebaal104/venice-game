@@ -1143,6 +1143,13 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             }
             y += ROW
         }
+        Settings.tutorial = gui.toggle(row(x, y, w, "Tutorial e suggerimenti", "I primi passi e un consiglio la prima volta che serve"), Settings.tutorial); y += ROW
+        if (gui.button(RectF(x, y + 6 * dp, x + 220 * dp, y + 42 * dp), "Rivedi il tutorial", 0)) {
+            com.blazebaal.venice.core.Tutorial.restart(); Settings.tutorial = true
+            context.getSharedPreferences("venice", android.content.Context.MODE_PRIVATE).edit().putString("tutorial", "").apply(); Settings.save(context)
+            Events.post("TUTORIAL DA CAPO", Events.GOOD, cooldownMs = 0)
+        }
+        y += ROW
         Settings.easyMoor = gui.toggle(row(x, y, w, "Ormeggio facile", "Spento: si ormeggia solo arrivando piano e paralleli alla riva, come un vero marinaio"), Settings.easyMoor); com.blazebaal.venice.core.Mooring.easy = Settings.easyMoor; y += ROW
         run { val F = com.blazebaal.venice.core.Fuel; val on = gui.toggle(row(x, y, w, "Suggerimenti carburante", "Con la riserva: freccia e segnale sul distributore più vicino"), F.hints); if (on != F.hints) F.hintsOn(on) }; y += ROW
         ink.label("Dati: Open-Meteo.com (CC BY 4.0), aggiornati ogni 10 minuti. Pioggia e vento sulle onde: in arrivo.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed); y += 36 * dp
