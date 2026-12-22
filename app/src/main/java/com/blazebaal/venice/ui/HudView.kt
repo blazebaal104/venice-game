@@ -23,6 +23,7 @@ class HudView(ctx: Context) : View(ctx) {
     private val errandHud = ErrandHud(ink)
     private val policeHud = PoliceHud(ink)
     private val traghettoHud = TraghettoHud(ink)
+    private val tutorialHud = TutorialHud(ink, ctx)
     private val base = ink.baseDp
     private val s get() = base * Settings.hudScale
     private lateinit var c: Canvas
@@ -324,6 +325,7 @@ class HudView(ctx: Context) : View(ctx) {
                 val id = e.getPointerId(idx); val x = e.getX(idx); val y = e.getY(idx)
                 val lr = leverRect()
                 when {
+                    Settings.tutorial && tutorialHud.down(x, y) -> { haptic() }
                     Settings.damage && GameState.repairTowFee >= 0 && towRect().contains(x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     fishHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     errandHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
@@ -486,6 +488,7 @@ class HudView(ctx: Context) : View(ctx) {
         errandHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         policeHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         traghettoHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
+        if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin)
         drawFuel()
         drawRightColumn()
         when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }

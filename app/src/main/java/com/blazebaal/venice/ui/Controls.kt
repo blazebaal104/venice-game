@@ -289,6 +289,8 @@ object Settings {
     @Volatile var damage = true
     /** forgiving mooring: any angle, faster (off: come in parallel and slow, like a real helmsman) */
     @Volatile var easyMoor = false
+    /** the tutorial's cards and the contextual hints (core/Tutorial) */
+    @Volatile var tutorial = true
     @Volatile var liveVaporetti = true
     /** the boats' navigation lights after dark */
     @Volatile var navLights = true
@@ -427,7 +429,7 @@ object Settings {
         vibration = p.getBoolean("vibration", true); speedUnit = p.getInt("speedUnit", 0); hudScale = p.getFloat("hudScale", 1f)
         minimapNorthUp = p.getBoolean("northUp", false); mapSatellite = p.getBoolean("mapSatellite", true)
         volMaster = p.getFloat("volMaster", 0.8f); volEngine = p.getFloat("volEngine", 0.8f); volAmbience = p.getFloat("volAmbience", 0.6f)
-        liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); easyMoor = p.getBoolean("easyMoor", false); com.blazebaal.venice.core.Insurance.level = p.getInt("insurance", 0); com.blazebaal.venice.core.Mooring.easy = easyMoor; language = p.getInt("language", 0)
+        liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); easyMoor = p.getBoolean("easyMoor", false); tutorial = p.getBoolean("tutorial", true); com.blazebaal.venice.core.Insurance.level = p.getInt("insurance", 0); com.blazebaal.venice.core.Mooring.easy = easyMoor; language = p.getInt("language", 0)
         liveVaporetti = p.getBoolean("liveVaporetti", true); reports = p.getInt("reports", 0); navLights = p.getBoolean("navLights", true)
         spawnCustom = p.getBoolean("spawnCustom", false); spawnX = p.getFloat("spawnX", -330f); spawnY = p.getFloat("spawnY", 380f); spawnH = p.getFloat("spawnH", 0.72f); spawnName = p.getString("spawnName", null) ?: ""
         online = false                              // you go online from the menu each time (GIOCA ONLINE)
@@ -464,7 +466,7 @@ object Settings {
             .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity)
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp).putBoolean("mapSatellite", mapSatellite)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
-            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("easyMoor", easyMoor).putInt("insurance", com.blazebaal.venice.core.Insurance.level).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putString("character", character).putInt("reports", reports).putInt("language", language)
+            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("easyMoor", easyMoor).putBoolean("tutorial", tutorial).putInt("insurance", com.blazebaal.venice.core.Insurance.level).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putString("character", character).putInt("reports", reports).putInt("language", language)
             .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).putFloat("volSfx", volSfx).putFloat("volTraffic", volTraffic).apply()
         com.blazebaal.venice.Bench.afterSave()
     }
