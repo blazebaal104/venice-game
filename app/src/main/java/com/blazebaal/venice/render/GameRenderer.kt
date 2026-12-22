@@ -3987,6 +3987,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             wsScene?.backdrop = cap.tex
         }
         glEnable(GL_DEPTH_TEST)
+        if (fishing.on && Controls.screen == Screen.NONE) fishSafe("card") { resetState(); fishing.card(width, height); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0) }
     }
 
     private var reflLow: Target? = null

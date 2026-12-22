@@ -83,7 +83,7 @@ class FishingScene(private val ctx: Context) {
     }
     /** the GL context is gone, and everything in it */
     fun lost() { gen++; made.clear(); parts.fill(null); bits.fill(null); thread = null; hookM = null; worm = null; quad = null; fishes.clear(); actor?.dropContext(); fishP = null; ringP = null; forget() }
-    private fun forget() { atlas = 0; asked = false; actor = null; have = false; feet = false; seen = false; blend = 0f; ringT.fill(9f); lastFish = Float.NaN }
+    private fun forget() { atlas = 0; asked = false; actor = null; FishingRun.cardDrawn = false; have = false; feet = false; seen = false; blend = 0f; ringT.fill(9f); lastFish = Float.NaN }
 
     // ---------------------------------------------------------------- the frame
     val stage = FishStage()
@@ -346,7 +346,7 @@ class FishingScene(private val ctx: Context) {
         val s = f; val ph = s.phase; val fight = ph == Fishing.Phase.FIGHT && s.fight.depth < 0.7f
         if (!fight && !stage.fishShown && stage.iceLid < 0.02f) return
         val q = fishP ?: Program(FISH_VS, FISH_FS, "fish").also { fishP = it }
-        q.use(); q.mat4("uVP", vp); q.vec3("uCam", eye[0], eye[1], eye[2]); q.vec3("uSunDir", sun); q.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); q.vec3("uSkyAmb", sky[0], sky[1], sky[2]); q.i("uTex", 6)
+        q.use(); q.f("uOut", 0f); q.mat4("uVP", vp); q.vec3("uCam", eye[0], eye[1], eye[2]); q.vec3("uSunDir", sun); q.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); q.vec3("uSkyAmb", sky[0], sky[1], sky[2]); q.i("uTex", 6)
         cam[0] = eye[0]; cam[1] = eye[1]; cam[2] = eye[2]
         if (stage.iceLid >= 0.02f) for (n in max(0, s.hold.size - ON_ICE) until s.hold.size) {
             // the last ones on the ice, side by side; the one in your hands isn't there yet
@@ -398,6 +398,26 @@ class FishingScene(private val ctx: Context) {
         for (i in 0 until RINGS) { val t = ringT[i]; if (t >= RING_S) continue
             q.vec3("uAt", ringX[i], ringY[i], wave(ringX[i], ringY[i]) + 0.035f); q.f("uR", ringK[i] * (0.12f + 0.85f * t)); q.f("uK", 0.55f * (1f - t / RING_S) * min(1f, ringK[i] * 1.6f)); m.draw() }
         glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    // ---------------------------------------------------------------- the catch card's window
+    /** the fish itself, turned by the player's finger, over the finished picture ([w] x [h] px, the screen's own buffer) */
+    fun card(w: Int, h: Int) {
+        val r = FishingRun.cardPic; val c = f.current
+        if (!on || r == null || c == null || f.phase != Fishing.Phase.CARD) { FishingRun.cardDrawn = false; return }
+        val o = fishes[c.sp.id]; if (o == null || o.tex == 0 || o.lod.all { it == null }) { FishingRun.cardDrawn = false; return }
+        val x = (r[0] * w).toInt(); val y = ((1f - r[3]) * h).toInt(); val pw = ((r[2] - r[0]) * w).toInt(); val ph = ((r[3] - r[1]) * h).toInt(); if (pw < 8 || ph < 8) return
+        glViewport(x, y, pw, ph); glScissor(x, y, pw, ph); glEnable(GL_SCISSOR_TEST); glClearColor(0.05f, 0.15f, 0.24f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); glDisable(GL_SCISSOR_TEST); glColorMask(true, true, true, false)
+        val q = fishP ?: Program(FISH_VS, FISH_FS, "fish").also { fishP = it }
+        // as near as the whole fish fits, long or tall
+        val a = pw.toFloat() / ph; val k = tan(0.25f); val d = max(0.56f / (k * a), 0.34f / k) / FishingRun.cardZoom + 0.12f
+        q.use(); q.mat4("uVP", Mat4.mul(Mat4.perspective(0.5f, a, 0.05f, 12f), Mat4.lookAt(0f, -d, 0f, 0f, 0f, 0f, 0f, 0f, 1f))); q.vec3("uCam", 0f, -d, 0f)
+        q.vec3("uSunDir", -0.40f, -0.66f, 0.636f); q.vec3("uSunCol", 1.5f, 1.44f, 1.32f); q.vec3("uSkyAmb", 0.50f, 0.56f, 0.64f); q.i("uTex", 6); q.f("uOut", 1f)
+        cam[0] = 0f; cam[1] = -d; cam[2] = 0f
+        val cy = cos(FishingRun.cardYaw); val sy = sin(FishingRun.cardYaw); val cp = cos(FishingRun.cardPitch); val sp = sin(FishingRun.cardPitch); val m = tmp; m.fill(0f)
+        m[0] = cy; m[1] = sy * cp; m[2] = sy * sp; m[4] = -sy; m[5] = cy * cp; m[6] = cy * sp; m[9] = -sp; m[10] = cp; m[15] = 1f
+        one(q, c.sp, m, 0.25f); q.f("uOut", 0f)
+        glColorMask(true, true, true, true); glViewport(0, 0, w, h); FishingRun.cardDrawn = true
     }
 
     // ---------------------------------------------------------------- the camera
@@ -476,7 +496,7 @@ void main() {
         private const val FISH_FS = """#version 300 es
 precision mediump float;
 in highp vec3 vW; in vec3 vN; in highp vec2 vUv; in vec3 vA;
-uniform sampler2D uTex; uniform highp vec3 uCam; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyAmb; uniform float uFins;
+uniform sampler2D uTex; uniform highp vec3 uCam; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uSkyAmb; uniform float uFins; uniform float uOut;
 out vec4 o;
 void main() {
     vec4 t = texture(uTex, vUv);
@@ -487,6 +507,8 @@ void main() {
     float fr = 0.035 + 0.6 * pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 r = reflect(-v, n);
     vec3 l = c * (uSunCol * nl + uSkyAmb * (0.62 + 0.38 * n.z)) + c * uSunCol * max(dot(-n, uSunDir), 0.0) * vA.z * 0.55;
     l += uSunCol * (pow(nh, 220.0) * 1.7 + pow(nh, 22.0) * vA.x * 0.28 * (0.4 + c)) * step(0.001, nl) + uSkyAmb * (fr + 0.22 * vA.x) * (0.45 + 0.55 * r.z);
+    // on the catch card it goes straight to the screen
+    if (uOut > 0.5) l = pow(1.45 * max(l, vec3(0.0)) / (max(l, vec3(0.0)) + 0.55), vec3(0.4545));
     o = vec4(max(l, vec3(0.0)), uFins < 0.5 ? 1.0 : t.a);
 }
 """

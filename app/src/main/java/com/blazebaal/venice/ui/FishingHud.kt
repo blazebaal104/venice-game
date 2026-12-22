@@ -1,77 +1,269 @@
-// The fisherman's controls in their plain form: every step of the session can be played with them. (The full HUD - arc,
-// drag to aim, rod steering, distance, stamina - is still to be made on the same calls of jobs/FishingRun.)
+// The fisherman's controls: "Prepara la canna" at the wheel; then, with the driving controls gone, the power arc (hold, drag
+// to aim, let go), the bite's cue, the fight for two thumbs (REEL and the rod) with its gauge, the first fish's lesson, and
+// the catch card with the fish to turn. Boxes: core/FishBoxes. What the player does goes to jobs/FishingRun.
 package com.blazebaal.venice.ui
 
+import android.content.Context
 import android.graphics.*
-import com.blazebaal.venice.core.FishData
+import android.os.VibrationEffect
+import android.os.Vibrator
+import com.blazebaal.venice.core.*
 import com.blazebaal.venice.core.Fishing.Phase
 import com.blazebaal.venice.jobs.FishingRun
 import com.blazebaal.venice.jobs.JobBook
+import java.util.Locale
 import kotlin.math.*
 
-class FishingHud(private val ink: Ink) {
-    private var holdId = -1
-    private var s = 1f; private var w = 0f; private var h = 0f; private var margin = 0f
-    private val act = RectF(); private val quit = RectF(); private val sell = RectF(); private val card = RectF(); private val keep = RectF(); private val free = RectF(); private val bar = RectF()
+class FishingHud(private val ink: Ink, private val ctx: Context, private val tick: () -> Unit) {
+    private val blue = Color.rgb(90, 220, 235); private val gold = Color.rgb(255, 206, 70); private val green = Color.rgb(96, 226, 140); private val red = Color.rgb(255, 78, 62)
+    private var box: FishBoxes? = null; private var s = 1f; private var top = 0f
+    private val f get() = JobBook.fishing
+    /** the card is up: the money's row makes room for it */
+    val cardUp get() = GameState.fishPhase >= 0 && f.phase == Phase.CARD
+    private fun rf(a: FloatArray) = RectF(a[0], a[1], a[2], a[3])
+    private fun num(v: Float, d: Int) = String.format(Locale.ITALY, "%.${d}f", v)
 
-    private fun lay() {
-        act.set(w / 2f - 92 * s, h - margin - 66 * s, w / 2f + 92 * s, h - margin - 14 * s); quit.set(act.right + 14 * s, act.top + 8 * s, act.right + 144 * s, act.bottom - 8 * s)
-        sell.set(w / 2f - 80 * s, h - margin - 122 * s, w / 2f + 80 * s, h - margin - 80 * s)
-        // to the right: the fish is held up in the middle of the picture
-        val cw = min(w * 0.32f, 270 * s); card.set(w - margin - cw, h * 0.2f, w - margin, h * 0.2f + 190 * s)
-        keep.set(card.centerX() + 5 * s, card.bottom - 50 * s, card.right - 12 * s, card.bottom - 12 * s); free.set(card.left + 12 * s, keep.top, card.centerX() - 5 * s, keep.bottom)
-    }
-    private fun button(c: Canvas, r: RectF, text: String, top: Int, bot: Int, size: Float) {
-        ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, top, bot, Shader.TileMode.CLAMP)
-        c.drawRoundRect(r, r.height() / 2, r.height() / 2, ink.fill); ink.fill.shader = null
-        ink.label(text, r.centerX(), r.centerY() + size * 0.36f * s, size, Color.rgb(6, 26, 32), Paint.Align.CENTER, Theme.black, 0.05f)
-    }
-    private fun canQuit(p: Phase) = p == Phase.STANCE || p == Phase.WAIT || p == Phase.BITE || p == Phase.FIGHT
-
-    fun draw(c: Canvas, width: Float, height: Float, scale: Float, marg: Float) {
-        if (GameState.fishPhase < 0) return
-        s = scale; w = width; h = height; margin = marg; lay()
-        val f = JobBook.fishing; val ph = f.phase; val blue = Color.rgb(120, 236, 248); val deep = Color.rgb(16, 150, 176)
-        if (GameState.fishMarket.isNotEmpty() && !f.away) { val o = GameState.fishMarketOpen; button(c, sell, if (o) "VENDI IL PESCATO" else "MERCATO CHIUSO", if (o) Color.rgb(120, 230, 160) else Color.GRAY, if (o) Color.rgb(30, 150, 90) else Color.DKGRAY, 12f) }
-        val text = when (ph) { Phase.READY -> "PREPARA LA CANNA"; Phase.STANCE -> "TIENI PER CARICARE"; Phase.CHARGE -> "LASCIA!"; Phase.WAIT -> "RITIRA"; Phase.BITE -> "TIRA!"; Phase.FIGHT -> if (f.reeling) "RECUPERO…" else "MULINELLO"; else -> "" }
-        if (text.isNotEmpty()) button(c, act, text, if (ph == Phase.BITE) Color.rgb(255, 120, 90) else blue, if (ph == Phase.BITE) Color.rgb(200, 30, 20) else deep, 14f)
-        if (canQuit(ph)) { ink.panel(quit, 18 * s); ink.label("SMETTI DI PESCARE", quit.centerX(), quit.centerY() + 4 * s, 10f, Theme.TEXT, Paint.Align.CENTER, Theme.black) }
-        if (ph == Phase.CHARGE || ph == Phase.FIGHT) {
-            val k = (if (ph == Phase.CHARGE) f.power else f.fight.gauge).coerceIn(0f, 1f); bar.set(act.left, act.top - 28 * s, act.right, act.top - 14 * s)
-            ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(150, 0, 0, 0); c.drawRoundRect(bar, 7 * s, 7 * s, ink.fill)
-            val good = if (ph == Phase.CHARGE) k in FishData.sweet0..FishData.sweet1 else k in 0.12f..0.78f
-            ink.fill.color = if (good) Color.rgb(110, 240, 160) else if (ph == Phase.FIGHT && k > 0.78f) Color.rgb(255, 70, 50) else Color.rgb(250, 220, 90)
-            val r = bar.right; bar.right = bar.left + bar.width() * k; c.drawRoundRect(bar, 7 * s, 7 * s, ink.fill); bar.right = r
-            if (ph == Phase.FIGHT) ink.label("${f.fight.hint(f.reeling, f.rod).text}  ${f.fight.dist.roundToInt()} m", bar.centerX(), bar.top - 8 * s, 15f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
+    // ---------------------------------------------------------------- what the hand feels
+    private val vib by lazy { @Suppress("DEPRECATION") (ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator) }
+    private var felt = -1; private var sweetWas = false; private var pulseAt = 0L
+    private fun buzz(ms: Long, amp: Int) { if (Settings.vibration) try { vib?.vibrate(VibrationEffect.createOneShot(ms, amp)) } catch (e: Exception) {} }
+    private fun buzz(t: LongArray, a: IntArray) { if (Settings.vibration) try { vib?.vibrate(VibrationEffect.createWaveform(t, a, -1)) } catch (e: Exception) {} }
+    private fun feel(ph: Phase, now: Long) {
+        val n = FishingRun.cueN
+        if (felt < 0 || n < felt) felt = n
+        if (n != felt) {
+            felt = n
+            when (FishingRun.cueLast) {
+                Fishing.What.NIBBLE -> buzz(18, 70)
+                Fishing.What.BITE -> buzz(longArrayOf(0, 160, 60, 240), intArrayOf(0, 255, 0, 255))
+                Fishing.What.STRIKE -> buzz(70, 230)
+                Fishing.What.PERFECT -> buzz(longArrayOf(0, 30, 50, 60), intArrayOf(0, 140, 0, 220))
+                Fishing.What.SNAP -> buzz(140, 255); Fishing.What.UNHOOK -> buzz(60, 120)
+                Fishing.What.SPLASH, Fishing.What.NET -> buzz(35, 130)
+                Fishing.What.WHIP, Fishing.What.GRIP, Fishing.What.BAIL, Fishing.What.ICE -> buzz(14, 90)
+                else -> {}
+            }
         }
-        val k = f.current; if (ph != Phase.CARD || k == null) return
-        ink.panel(card, 22 * s, if (FishingRun.cardRecord) Color.argb(220, 255, 214, 90) else Color.argb(120, 120, 230, 245))
-        fun line(t: String, y: Float, size: Float, col: Int, face: Typeface = Theme.condensed) { var z = size; while (z > 8f && ink.width(t, z, face) > card.width() - 28 * s) z -= 0.5f; ink.label(t, card.left + 14 * s, card.top + y * s, z, col, face = face) }
-        line(k.sp.it, 30f, 21f, Theme.TEXT, Theme.black); line(k.sp.sci, 47f, 11.5f, Theme.TEXT_DIM); line("In veneziano: «${k.sp.ven}»", 63f, 11.5f, Color.rgb(90, 220, 235), Theme.condensedBold)
-        line("${String.format(java.util.Locale.ITALY, "%.1f", k.cm)} cm  ·  ${String.format(java.util.Locale.ITALY, "%.2f", k.kg)} kg", 90f, 17f, Theme.TEXT, Theme.black)
-        line("${FishData.RARITY[k.sp.rarity]}  ·  qualità ${k.quality} su 5${if (FishingRun.cardRecord) "  ·  RECORD!" else ""}", 108f, 12f, Theme.YELLOW, Theme.condensedBold); line(k.place, 124f, 11f, Theme.TEXT_DIM)
-        button(c, free, "RILASCIA", Color.rgb(210, 224, 232), Color.rgb(130, 150, 165), 12f); button(c, keep, if (f.fits) "TIENI" else "PIENA", if (f.fits) blue else Color.GRAY, if (f.fits) deep else Color.DKGRAY, 12f)
+        val sweet = ph == Phase.CHARGE && f.power in FishData.sweet0..FishData.sweet1
+        if (sweet && !sweetWas) buzz(25, 200)
+        sweetWas = sweet
+        if (ph == Phase.FIGHT && f.fight.gauge > 0.85f && now - pulseAt > 240) { pulseAt = now; buzz(45, 180) }
     }
 
-    /** a finger down: true if the fishing HUD took it */
+    // ---------------------------------------------------------------- drawing
+    private fun fit(t: String, x: Float, y: Float, w: Float, size: Float, col: Int, face: Typeface = Theme.condensedBold, align: Paint.Align = Paint.Align.LEFT, sp: Float = 0f) {
+        var z = size; while (z > size * 0.7f && ink.width(t, z, face, sp) > w) z -= 0.25f
+        val k = min(1f, w / max(1f, ink.width(t, z, face, sp))); if (k < 1f) ink.text.textScaleX = k
+        ink.label(t, x, y, z, col, align, face, sp); ink.text.textScaleX = 1f
+    }
+    private fun shaded(t: String, x: Float, y: Float, w: Float, size: Float, col: Int) { ink.text.setShadowLayer(4 * s, 0f, 1.5f * s, Color.argb(220, 0, 0, 0)); fit(t, x, y, w, size, col, Theme.black, Paint.Align.CENTER, 0.03f); ink.text.clearShadowLayer() }
+    private fun para(t: String, x: Float, y0: Float, w: Float, size: Float, col: Int) {
+        var y = y0; var line = ""
+        for (q in t.split(" ")) { val n = if (line.isEmpty()) q else "$line $q"; if (ink.width(n, size, Theme.condensed) > w && line.isNotEmpty()) { ink.label(line, x, y, size, col, face = Theme.condensed); y += size * 1.22f * s; line = q } else line = n }
+        ink.label(line, x, y, size, col, face = Theme.condensed)
+    }
+    private fun button(r: RectF, t: String, col: Int, on: Boolean = true, pulse: Float = 0f, size: Float = 14f) {
+        val c = ink.c; val rr = min(r.height() / 2, 20 * s); val sv = c.save(); c.scale(1f + 0.03f * pulse, 1f + 0.03f * pulse, r.centerX(), r.centerY())
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(90, 0, 0, 0); c.drawRoundRect(r.left, r.top + 3 * s, r.right, r.bottom + 3 * s, rr, rr, ink.fill)
+        if (on) {
+            ink.fill.alpha = 255; ink.fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, mix(col, Color.WHITE, 0.28f), mix(col, Color.BLACK, 0.14f), Shader.TileMode.CLAMP); c.drawRoundRect(r, rr, rr, ink.fill); ink.fill.shader = null
+        } else ink.glass(r, rr)
+        fit(t, r.centerX(), r.centerY() + size * 0.36f * s, r.width() - 16 * s, size, if (on) Color.rgb(6, 22, 32) else Theme.TEXT, Theme.black, Paint.Align.CENTER, 0.05f)
+        c.restoreToCount(sv)
+    }
+    private fun mix(a: Int, b: Int, k0: Float): Int { val k = k0.coerceIn(0f, 1f); fun m(x: Int, y: Int) = (x + (y - x) * k).toInt(); return Color.argb(m(Color.alpha(a), Color.alpha(b)), m(Color.red(a), Color.red(b)), m(Color.green(a), Color.green(b)), m(Color.blue(a), Color.blue(b))) }
+    /** a triangle pointing [a] deg clockwise from up */
+    private fun arrow(x: Float, y: Float, r: Float, a: Float, col: Int) {
+        val c = ink.c; val sv = c.save(); c.rotate(a, x, y); ink.path.reset(); ink.path.moveTo(x, y - r); ink.path.lineTo(x + r * 0.9f, y + r * 0.6f); ink.path.lineTo(x - r * 0.9f, y + r * 0.6f); ink.path.close()
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = col; c.drawPath(ink.path, ink.fill); c.restoreToCount(sv)
+    }
+
+    private fun canQuit(p: Phase) = p == Phase.PREPARE || p == Phase.STANCE || p == Phase.WAIT || p == Phase.BITE || p == Phase.FIGHT || p == Phase.REBAIT
+
+    fun draw(lay: HudSafe.Layout, bannerBottom: Float) {
+        if (GameState.fishPhase < 0) { felt = -1; FishingRun.cardPic = null; if (pics.isNotEmpty()) pics.clear(); return }
+        s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = FishBoxes(lay)
+        val b = box!!; val ph = f.phase; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
+        feel(ph, now)
+        if (ph != Phase.CARD) { FishingRun.cardPic = null; spinA = -1; spinB = -1 }
+        if (!f.away) {
+            if (ph == Phase.READY) button(rf(b.prepare), "PREPARA LA CANNA", blue, true, pk, 15f)
+            if (GameState.fishMarket.isNotEmpty()) button(rf(b.sell), if (GameState.fishMarketOpen) "VENDI IL PESCATO" else "MERCATO CHIUSO", green, GameState.fishMarketOpen, 0f, 12f)
+            return
+        }
+        if (canQuit(ph)) button(rf(b.quit), "SMETTI DI PESCARE", Color.GRAY, false, 0f, 11f)
+        val i = rf(b.ice); ink.glass(i, i.height() / 2); val full = f.holdKg >= f.holdCap - 0.05f
+        ink.icon("fish", i.left + 16 * s, i.centerY(), blue, 0.7f); fit("${f.hold.size} in ghiaccio · ${num(f.holdKg, 1)}/${f.holdCap.toInt()} kg", i.left + 31 * s, i.centerY() + 4 * s, i.width() - 41 * s, 11f, if (full) red else Theme.TEXT)
+        when (ph) {
+            Phase.STANCE, Phase.CHARGE -> arc(b, ph == Phase.CHARGE, pk)
+            Phase.WAIT -> button(rf(b.retrieve), "RITIRA LA LENZA", Color.GRAY, false, 0f, 12f)
+            Phase.BITE -> pull(rf(b.pull), pk)
+            Phase.FIGHT -> fight(b, pk)
+            Phase.CARD -> card(b)
+            else -> if (f.canHasten) shaded("Tocca per fare prima", b.arcX, lay.h - lay.margin - 12 * s, 240 * s, 12f, Theme.TEXT)
+        }
+        if (f.learning) lesson(rf(b.learn), ph)
+    }
+
+    /** the power, from weak on the left to strong on the right, with its golden stretch; the needle in it shows the aim */
+    private fun arc(b: FishBoxes, on: Boolean, pk: Float) {
+        val c = ink.c; val x = b.arcX; val y = b.arcY; val r = b.arcR; val q = RectF(x - r, y - r, x + r, y + r); val p = if (on) f.power else 0f
+        val s0 = FishData.sweet0; val s1 = FishData.sweet1; val sweet = on && p in s0..s1; val st = ink.stroke
+        st.strokeCap = Paint.Cap.ROUND; st.strokeWidth = 26 * s; st.color = Color.argb(if (on) 170 else 120, 6, 16, 28); c.drawArc(q, 180f, 180f, false, st)
+        st.strokeCap = Paint.Cap.BUTT; st.strokeWidth = 18 * s; st.color = mix(gold, Color.WHITE, if (sweet) pk * 0.5f else 0f); st.alpha = if (sweet) 255 else 120; c.drawArc(q, 180f + 180f * s0, 180f * (s1 - s0), false, st)
+        if (on) {
+            st.strokeWidth = 18 * s; st.color = if (p > s1) Color.rgb(255, 140, 60) else if (sweet) gold else mix(Color.rgb(150, 214, 240), Color.rgb(80, 232, 190), p / s0)
+            c.drawArc(q, 180f, 180f * p, false, st)
+            if (sweet) { st.strokeWidth = 5 * s; st.color = gold; st.alpha = (90 + 130 * pk).toInt(); c.drawArc(RectF(q.left - 13 * s, q.top - 13 * s, q.right + 13 * s, q.bottom + 13 * s), 180f, 180f, false, st) }
+            val a = PI.toFloat() * (1f + p); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.WHITE; c.drawCircle(x + cos(a) * r, y + sin(a) * r, 11 * s, ink.fill)
+        }
+        // the aim: a needle that leans with the thumb
+        val deg = -Math.toDegrees((if (on) FishingRun.aim else 0f).toDouble()).toFloat(); val sv = c.save(); c.rotate(deg, x, y)
+        st.strokeWidth = 3 * s; st.color = Color.argb(200, 255, 255, 255); c.drawLine(x, y - 46 * s, x, y - r + 32 * s, st); arrow(x, y - r + 28 * s, 8 * s, 0f, Color.WHITE); c.restoreToCount(sv)
+        shaded(if (!on) "TIENI PREMUTO" else if (sweet) "LASCIA!" else if (p > s1) "TROPPO!" else "CARICA…", x, y - 18 * s, r * 1.6f, if (on) 20f else 16f, if (sweet) gold else Theme.TEXT)
+        shaded("trascina di lato per mirare", x, y + 4 * s, r * 1.7f, 10.5f, Theme.TEXT)
+    }
+
+    private fun pull(r: RectF, pk: Float) {
+        val c = ink.c; val sv = c.save(); c.scale(1f + 0.05f * pk, 1f + 0.05f * pk, r.centerX(), r.centerY())
+        ink.panel(r, 26 * s, Color.WHITE, mix(red, Color.WHITE, 0.15f * pk), Color.rgb(190, 26, 20))
+        for (k in 0..2) arrow(r.centerX(), r.top + (40 - 13 * k) * s, 11 * s, 0f, Color.argb((255 * (0.35f + 0.65f * ((pk + k * 0.33f) % 1f))).toInt(), 255, 255, 255))
+        ink.label("TIRA!", r.centerX(), r.top + 88 * s, 42f, Color.WHITE, Paint.Align.CENTER, Theme.black, 0.04f)
+        ink.label("scorri in su", r.centerX(), r.top + 104 * s, 11f, Color.WHITE, Paint.Align.CENTER)
+        c.restoreToCount(sv)
+    }
+
+    private fun fight(b: FishBoxes, pk: Float) {
+        val c = ink.c; val g = f.fight; val k = g.gauge; val hint = g.hint(f.reeling, f.rod); val fill = ink.fill; fill.style = Paint.Style.FILL
+        val give = hint == FishFight.Hint.GIVE || hint == FishFight.Hint.JUMP; val pullIn = hint == FishFight.Hint.REEL || hint == FishFight.Hint.FOLLOW || hint == FishFight.Hint.EASY
+        // ---- the gauge
+        val r = rf(b.gauge); val bar = RectF(r.left, r.top + 34 * s, r.right, r.top + 60 * s); val w = bar.width()
+        shaded(hint.text.uppercase(), r.centerX(), r.top + 24 * s, w, 22f, if (give) mix(red, Color.WHITE, 0.4f * pk) else if (pullIn) green else gold)
+        fill.color = Color.argb(190, 6, 14, 24); c.drawRoundRect(bar.left - 4 * s, bar.top - 4 * s, bar.right + 4 * s, bar.bottom + 4 * s, 15 * s, 15 * s, fill)
+        val x1 = bar.left + w * FishBoxes.SLACK / FishBoxes.FULL; val x2 = bar.left + w * FishBoxes.DANGER / FishBoxes.FULL
+        val sv = c.save(); ink.path.reset(); ink.path.addRoundRect(bar, 11 * s, 11 * s, Path.Direction.CW); c.clipPath(ink.path)
+        fill.color = Color.rgb(74, 124, 176); c.drawRect(bar.left, bar.top, x1, bar.bottom, fill); fill.color = Color.rgb(40, 168, 96); c.drawRect(x1, bar.top, x2, bar.bottom, fill)
+        fill.color = if (k > FishBoxes.DANGER) mix(red, Color.WHITE, 0.45f * pk) else Color.rgb(206, 48, 38); c.drawRect(x2, bar.top, bar.right, bar.bottom, fill); c.restoreToCount(sv)
+        ink.label("LENTA", x1 + 6 * s, bar.centerY() + 4 * s, 9.5f, Color.argb(210, 255, 255, 255)); ink.label("BUONA", (x1 + x2) / 2, bar.centerY() + 4 * s, 9.5f, Color.argb(210, 255, 255, 255), Paint.Align.CENTER); ink.label("SI SPEZZA", (x2 + bar.right) / 2, bar.centerY() + 4 * s, 9f, Color.argb(230, 255, 255, 255), Paint.Align.CENTER)
+        val nx = bar.left + w * (k / FishBoxes.FULL).coerceIn(0.01f, 0.99f)
+        fill.color = Color.argb(150, 0, 0, 0); c.drawRoundRect(nx - 5 * s, bar.top - 7 * s, nx + 5 * s, bar.bottom + 7 * s, 5 * s, 5 * s, fill); fill.color = Color.WHITE; c.drawRoundRect(nx - 3 * s, bar.top - 6 * s, nx + 3 * s, bar.bottom + 6 * s, 3 * s, 3 * s, fill)
+        // ---- how far, and what is left in the fish
+        val y = r.top + 86 * s; ink.text.setShadowLayer(3 * s, 0f, s, Color.BLACK); ink.label("${num(max(0f, g.dist), if (g.dist < 10f) 1 else 0)} m", r.left + 2 * s, y, 18f, Theme.TEXT, face = Theme.black)
+        ink.label("FORZA", r.left + w * 0.48f, y - 2 * s, 10f, Theme.TEXT, Paint.Align.RIGHT); ink.text.clearShadowLayer()
+        val e = RectF(r.left + w * 0.50f, y - 11 * s, r.right, y - 1 * s); fill.color = Color.argb(180, 6, 14, 24); c.drawRoundRect(e, 5 * s, 5 * s, fill)
+        fill.color = if (g.stamina < 0.25f) green else gold; e.right = e.left + max(8 * s, e.width() * g.stamina); c.drawRoundRect(e, 5 * s, 5 * s, fill)
+        // ---- the reel under one thumb
+        val o = rf(b.reel); val cx = o.centerX(); val cy = o.centerY(); val rr = o.width() / 2 - 5 * s; val on = f.reeling; val col = if (give) red else green
+        fill.color = Color.argb(110, 0, 0, 0); c.drawCircle(cx, cy + 3 * s, rr, fill)
+        fill.shader = RadialGradient(cx, cy - rr * 0.3f, rr * 1.3f, mix(col, Color.WHITE, if (on) 0.5f else 0.12f), mix(col, Color.BLACK, if (on) 0.2f else 0.5f), Shader.TileMode.CLAMP); fill.alpha = 255; c.drawCircle(cx, cy, if (on) rr * 0.95f else rr, fill); fill.shader = null
+        ink.stroke.color = if (pullIn && !on) mix(green, Color.WHITE, pk) else Color.argb(150, 255, 255, 255); ink.stroke.strokeWidth = 4 * s; c.drawCircle(cx, cy, rr, ink.stroke)
+        val a0 = Math.toDegrees((g.wound * 2.2f % (2f * PI.toFloat())).toDouble()).toFloat(); ink.stroke.color = Color.argb(200, 255, 255, 255); ink.stroke.strokeWidth = 5 * s
+        for (n in 0..2) c.drawArc(RectF(cx - rr * 0.78f, cy - rr * 0.78f, cx + rr * 0.78f, cy + rr * 0.78f), a0 + 120f * n, 62f, false, ink.stroke)
+        ink.label(if (give && on) "MOLLA!" else "MULINELLO", cx, cy + 5 * s, if (give && on) 16f else 13f, Color.WHITE, Paint.Align.CENTER, Theme.black)
+        ink.label(if (on) "recuperi" else "tieni premuto", cx, cy + 19 * s, 9.5f, Color.WHITE, Paint.Align.CENTER)
+        // ---- the rod under the other
+        val t = rf(b.rod); ink.glass(t, 24 * s, Color.argb(150, 13, 31, 56)); val half = t.width() / 2 - 32 * s; val my = t.centerY() + 6 * s
+        val wantL = hint == FishFight.Hint.ROD_LEFT; val wantR = hint == FishFight.Hint.ROD_RIGHT; val hot = mix(gold, Color.WHITE, pk); val dim = Color.argb(130, 255, 255, 255)
+        fill.style = Paint.Style.FILL; fill.color = Color.argb(70, 255, 255, 255); c.drawRoundRect(t.left + 26 * s, my - 3 * s, t.right - 26 * s, my + 3 * s, 3 * s, 3 * s, fill)
+        arrow(t.left + 17 * s, my, (if (wantL) 11 + 2 * pk else 9f) * s, -90f, if (wantL) hot else dim); arrow(t.right - 17 * s, my, (if (wantR) 11 + 2 * pk else 9f) * s, 90f, if (wantR) hot else dim)
+        ink.label("CANNA · trascina", t.centerX(), t.top + 18 * s, 10f, if (wantL || wantR) hot else Theme.TEXT_DIM, Paint.Align.CENTER, spacing = 0.06f)
+        val kx = t.centerX() - half * f.rod; fill.color = Color.argb(110, 0, 0, 0); c.drawCircle(kx, my + 2 * s, 21 * s, fill); fill.color = if (rodId >= 0) Color.WHITE else blue; c.drawCircle(kx, my, 20 * s, fill)
+        ink.stroke.color = Color.rgb(10, 40, 56); ink.stroke.strokeWidth = 4 * s; c.drawLine(kx + 6 * s * f.rod, my + 10 * s, kx - 8 * s * f.rod, my - 11 * s, ink.stroke)
+    }
+
+    private fun lesson(r: RectF, ph: Phase) {
+        val (n, t) = when (ph) {
+            Phase.STANCE, Phase.CHARGE -> "1 · IL LANCIO" to "Tieni premuto: l'arco si riempie. Trascina di lato per mirare e lascia nel tratto d'oro."
+            Phase.WAIT, Phase.BITE -> "2 · L'ABBOCCATA" to "Guarda il galleggiante. Se trema, aspetta. Quando affonda, scorri in su."
+            Phase.FIGHT -> "3 · IL COMBATTIMENTO" to if (f.fight.gauge > FishBoxes.DANGER) "Lancetta sul rosso: molla il mulinello, o la lenza si spezza." else if (abs(f.fight.ang) > 0.25f && (f.fight.move == FishFight.Move.LEFT || f.fight.move == FishFight.Move.RIGHT)) "Scappa di lato: con l'altro pollice porta la canna dalla parte opposta." else "Tieni premuto il mulinello e resta nel verde. Con l'altro pollice sposti la canna."
+            else -> return
+        }
+        ink.panel(r, 14 * s, gold); ink.label(n, r.left + 12 * s, r.top + 17 * s, 11f, gold, face = Theme.black, spacing = 0.05f); para(t, r.left + 12 * s, r.top + 32 * s, r.width() - 22 * s, 11f, Theme.TEXT)
+    }
+
+    // ---------------------------------------------------------------- the catch card
+    private val pics = HashMap<String, Bitmap?>()
+    private fun pic(id: String) = pics.getOrPut(id) { try { ctx.assets.open("jobs/fish/${id}_card.webp").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
+    private val hole = Path()
+    private fun card(b: FishBoxes) {
+        val k = f.current ?: return; val c = ink.c; val a = b.card(top); val r = rf(a); val p = rf(b.pic(a)); val rec = FishingRun.cardRecord; val lay = b.lay
+        if (spinFor !== k) { spinFor = k; FishingRun.cardYaw = 0.35f; FishingRun.cardPitch = 0.12f; FishingRun.cardZoom = 1f; turned = false }
+        FishingRun.cardPic = floatArrayOf(p.left / lay.w, p.top / lay.h, p.right / lay.w, p.bottom / lay.h)
+        // the panel with a window in it: the renderer draws the real fish behind
+        hole.reset(); hole.fillType = Path.FillType.EVEN_ODD; hole.addRect(0f, 0f, lay.w, lay.h, Path.Direction.CW); hole.addRoundRect(p, 14 * s, 14 * s, Path.Direction.CW)
+        val sv = c.save(); if (FishingRun.cardDrawn) c.clipPath(hole)
+        ink.panel(r, 20 * s, if (rec) gold else Color.argb(150, 120, 230, 245)); c.restoreToCount(sv)
+        if (!FishingRun.cardDrawn) pic(k.sp.id)?.let { m -> val q = min(p.width() / m.width, p.height() / m.height); c.drawBitmap(m, null, RectF(p.centerX() - m.width * q / 2, p.centerY() - m.height * q / 2, p.centerX() + m.width * q / 2, p.centerY() + m.height * q / 2), ink.bmp) }
+        else if (!turned) fit("trascina per girarlo · due dita per ingrandire", p.centerX(), p.bottom - 6 * s, p.width() - 12 * s, 9f, Color.argb(190, 255, 255, 255), Theme.condensed, Paint.Align.CENTER)
+        ink.stroke.color = Color.argb(90, 150, 230, 250); ink.stroke.strokeWidth = 1.2f * s; c.drawRoundRect(p, 14 * s, 14 * s, ink.stroke)
+        val tag = if (rec) "RECORD!" else if (FishingRun.cardFirst) "PRIMA VOLTA" else ""
+        if (tag.isNotEmpty()) { val w = ink.width(tag, 10.5f, Theme.black) + 18 * s; val t = RectF(p.right - w - 6 * s, p.top + 6 * s, p.right - 6 * s, p.top + 25 * s); ink.fill.style = Paint.Style.FILL; ink.fill.color = if (rec) gold else blue; c.drawRoundRect(t, 9 * s, 9 * s, ink.fill); ink.label(tag, t.centerX(), t.centerY() + 4 * s, 10.5f, Theme.INK, Paint.Align.CENTER, Theme.black) }
+        val x = r.left + 13 * s; val w = r.width() - 26 * s; val y = r.bottom - FishBoxes.WORDS * s
+        fit(k.sp.it, x, y + 21 * s, w, 20f, Theme.TEXT, Theme.black)
+        fit("«${k.sp.ven}» in veneziano  ·  ${k.sp.sci}", x, y + 35 * s, w, 11f, blue, Theme.condensed)
+        fit("${num(k.cm, 1)} cm   ·   ${if (k.kg < 1f) "${(k.kg * 1000).roundToInt()} g" else "${num(k.kg, 2)} kg"}", x, y + 55 * s, w, 16f, Theme.TEXT, Theme.black)
+        fit("${FishData.RARITY[k.sp.rarity]}  ·  qualità ${"★".repeat(k.quality)}${"☆".repeat(5 - k.quality)}", x, y + 71 * s, w, 11.5f, gold)
+        fit("${k.place}  ·  ${java.text.SimpleDateFormat("d MMM yyyy, HH:mm", Locale.ITALY).format(java.util.Date(k.at))}", x, y + 86 * s, w, 10.5f, Theme.TEXT_DIM, Theme.condensed)
+        button(rf(b.free(a)), "RILASCIA", Color.GRAY, false, 0f, 13f); val fits = f.fits; button(rf(b.keep(a)), if (fits) "TIENI" else "PIENA", if (fits) blue else Color.GRAY, fits, 0f, 13f)
+    }
+
+    // ---------------------------------------------------------------- the fingers, each with its own work
+    private var castId = -1; private var castX = 0f; private var reelId = -1; private var rodId = -1; private var rodX = 0f; private var swipeId = -1; private var swipeY = 0f
+    private var spinA = -1; private var spinB = -1; private var ax = 0f; private var ay = 0f; private var bx = 0f; private var by = 0f; private var spinFor: Any? = null; private var turned = false
+
+    /** a finger down: true if the fishing took it. Away from the wheel it takes all but the round buttons at the top right */
     fun down(id: Int, x: Float, y: Float): Boolean {
         if (GameState.fishPhase < 0) return false
-        val f = JobBook.fishing; val ph = f.phase
-        if (!f.away && GameState.fishMarket.isNotEmpty() && sell.contains(x, y)) { FishingRun.sell(); return true }
-        if (ph == Phase.CARD) { if (keep.contains(x, y)) FishingRun.keep() else if (free.contains(x, y)) FishingRun.letGo(); return card.contains(x, y) }
-        if (canQuit(ph) && quit.contains(x, y)) { FishingRun.quit(); return true }
-        if (act.contains(x, y)) when (ph) {
-            Phase.READY -> { FishingRun.prepare(); return true }
-            Phase.STANCE -> { holdId = id; FishingRun.charge(); return true }
-            Phase.WAIT -> { FishingRun.retrieve(); return true }
-            Phase.BITE -> { FishingRun.strike(); return true }
-            Phase.FIGHT -> { holdId = id; FishingRun.reel(true); return true }
-            else -> {}
+        val b = box ?: return false; val ph = f.phase; val lay = b.lay
+        fun on(a: FloatArray) = x >= a[0] && x <= a[2] && y >= a[1] && y <= a[3]
+        if (!f.away) {
+            if (ph == Phase.READY && on(b.prepare)) { tick(); FishingRun.prepare(); return true }
+            if (GameState.fishMarket.isNotEmpty() && on(b.sell)) { tick(); FishingRun.sell(); return true }
+            return false
         }
-        if (f.away) FishingRun.tap()
-        return false
+        if (x > lay.w - lay.margin - 156 * s && y < lay.margin + 50 * s) return false
+        if (canQuit(ph) && on(b.quit)) { tick(); FishingRun.quit(); return true }
+        when (ph) {
+            Phase.STANCE -> if (castId < 0) { castId = id; castX = x; FishingRun.charge() }
+            Phase.WAIT -> if (on(b.retrieve)) { tick(); FishingRun.retrieve() } else { swipeId = id; swipeY = y }
+            Phase.BITE -> FishingRun.strike()
+            Phase.FIGHT -> {
+                val o = b.reel; val r = b.rod
+                // the reel answers a little outside its edge: nobody looks at a thumb in a fight
+                if (reelId < 0 && x > o[0] - 14 * s && y > o[1] - 14 * s) { reelId = id; FishingRun.reel(true) }
+                else if (rodId < 0 && x < lay.w * 0.55f) { rodId = id; rodX = if (on(r)) (r[0] + r[2]) / 2 else x; steer(x) }
+            }
+            Phase.CARD -> {
+                val a = b.card(top)
+                if (on(b.keep(a))) { tick(); FishingRun.keep() } else if (on(b.free(a))) { tick(); FishingRun.letGo() }
+                else if (on(b.pic(a))) { if (spinA < 0) { spinA = id; ax = x; ay = y } else if (spinB < 0) { spinB = id; bx = x; by = y } }
+            }
+            else -> FishingRun.tap()
+        }
+        return true
     }
-    fun up(id: Int) { if (holdId >= 0 && (id == holdId || id == -2)) { holdId = -1; FishingRun.reel(false); FishingRun.release() } }
+    private fun steer(x: Float) { val r = box?.rod ?: return; FishingRun.rod(FishBoxes.rod(x - rodX, (r[2] - r[0]) / 2)) }
+    fun move(id: Int, x: Float, y: Float) {
+        val b = box ?: return
+        if (id == castId) FishingRun.aim = FishBoxes.aim(x - castX, b.lay.w)
+        if (id == rodId) steer(x)
+        if (id == swipeId && swipeY - y > 34 * s) { swipeId = -1; FishingRun.strike() }
+        if (id == spinA || id == spinB) {
+            val d0 = hypot(ax - bx, ay - by)
+            if (spinA >= 0 && spinB < 0) { FishingRun.cardYaw += (x - ax) / (90 * s); FishingRun.cardPitch = (FishingRun.cardPitch + (y - ay) / (110 * s)).coerceIn(-1.2f, 1.2f); if (abs(x - ax) > 1f) turned = true }
+            if (id == spinA) { ax = x; ay = y } else { bx = x; by = y }
+            if (spinA >= 0 && spinB >= 0 && d0 > 8 * s) { turned = true; FishingRun.cardZoom = (FishingRun.cardZoom * hypot(ax - bx, ay - by) / d0).coerceIn(0.8f, 3.5f) }
+        }
+    }
+    /** a finger up ([id] -2: all of them) */
+    fun up(id: Int) {
+        val all = id == -2
+        if (castId >= 0 && (all || id == castId)) { castId = -1; FishingRun.release() }
+        if (reelId >= 0 && (all || id == reelId)) { reelId = -1; FishingRun.reel(false) }
+        if (rodId >= 0 && (all || id == rodId)) { rodId = -1; FishingRun.rod(0f) }
+        if (all || id == swipeId) swipeId = -1
+        if (all) { spinA = -1; spinB = -1 } else if (id == spinB) spinB = -1 else if (id == spinA) { spinA = spinB; ax = bx; ay = by; spinB = -1 }
+    }
 }
 
 /** the errand jobs' HUD (cargo, water ambulance): the chip with the job, where to, the clock or the patient's health,

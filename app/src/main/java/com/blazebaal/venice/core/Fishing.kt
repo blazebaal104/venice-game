@@ -172,6 +172,7 @@ class Fishing(seed: Long = System.nanoTime()) {
     /** each frame: the boat's position, heading, speed (m/s), the clock (hour, month 1..12), the waves (time, height) */
     fun update(dt: Float, x: Float, y: Float, h: Float, v: Float, hour: Int, month: Int, ev: MutableList<Ev>, waveT: Float = 0f, waveAmp: Float = 0f) {
         lastHour = hour; lastMonth = month
+        val was = t
         t += dt * hurry
         if (zones.update(dt, x, y)) zones.list.lastOrNull()?.let { ev.add(Ev.Moved(it.ground.name)) }
         val here = zones.at(x, y)
@@ -182,6 +183,15 @@ class Fishing(seed: Long = System.nanoTime()) {
         }
         rod += (rodWant - rod) * min(1f, dt * 6f)
         val out = h + side * PI.toFloat() / 2f
+        // the hands' small noises, at FishStage's moments
+        fun at(s: Float, w: What) { if (was < s && t >= s) ev.add(Ev.Cue(w)) }
+        when (phase) {
+            Phase.PREPARE -> { at(3.7f, What.GRIP); at(9.5f, What.BAIL) }
+            Phase.REBAIT -> { if (rodDown) at(0.75f, What.GRIP); at(2.65f + (if (rodDown) FishStage.PICK_S else 0f), What.BAIL) }
+            Phase.WAIT -> at(0.4f, What.BAIL)
+            Phase.STOW -> if (kept) at(1.5f, What.ICE) else at(1.62f, What.RELEASE)
+            else -> {}
+        }
         when (phase) {
             Phase.CHARGE -> {
                 // the arc fills the natural way, weak to strong, and slides back if it is held past the end

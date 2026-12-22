@@ -21,6 +21,9 @@ object FishingRun {
     private var saveT = 0f; private var clickT = 0f; private var clockT = 0f; private var hour = 12; private var month = 6; private var dow = 1
     /** the catch card: what was just landed and whether it is a record (shown while the phase is CARD) */
     @Volatile var card: Fishing.Catch? = null; @Volatile var cardRecord = false; @Volatile var cardFirst = false; @Volatile var cardAt = 0L
+    /** the card's window for the fish (left, top, right, bottom as parts of the screen; null: no card), how the player turned
+     *  it (rad) and how near; [cardDrawn]: the renderer has the real fish in it (else the HUD shows its picture) */
+    @Volatile var cardPic: FloatArray? = null; @Volatile var cardYaw = 0f; @Volatile var cardPitch = 0f; @Volatile var cardZoom = 1f; @Volatile var cardDrawn = false
     /** the last thing heard and felt, and how many there have been: the HUD vibrates when [cueN] goes up */
     @Volatile var cueLast: Fishing.What? = null; private set
     @Volatile var cueN = 0; private set
@@ -93,6 +96,10 @@ object FishingRun {
                     Fishing.What.BITE -> Audio.event(Audio.EV_SPLASH, 0.45f, f.floatX, f.floatY)
                     Fishing.What.SPLASH -> Audio.event(Audio.EV_SLAP, 0.6f, f.floatX, f.floatY)
                     Fishing.What.SNAP -> Audio.event(Audio.EV_SCRAPE, 0.8f, x, y)
+                    Fishing.What.GRIP -> Audio.event(Audio.EV_GRIP, 0.8f, x, y)
+                    Fishing.What.BAIL -> Audio.event(Audio.EV_BAIL, 0.8f, x, y)
+                    Fishing.What.ICE -> Audio.event(Audio.EV_ICE, 1f, x, y)
+                    Fishing.What.RELEASE -> Audio.event(Audio.EV_SPLASH, 0.5f, x, y)
                     Fishing.What.NET -> Audio.event(Audio.EV_SPLASH, 0.6f, x, y)
                     else -> {}
                 }
