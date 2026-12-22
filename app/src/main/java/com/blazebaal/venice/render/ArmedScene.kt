@@ -135,7 +135,7 @@ class ArmedScene(private val ctx: Context) {
             val a = if (abs(n[2]) < 0.8f) floatArrayOf(-n[1], n[0], 0f) else floatArrayOf(1f, 0f, 0f); val al = max(1e-3f, sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])); for (i in 0..2) a[i] /= al; val b = floatArrayOf(n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0])
             fun v(u: Float, q: Float) { for (i in 0..2) hd[o++] = c[i] + n[i] * 0.005f + (a[i] * u + b[i] * q) * h.size; hd[o++] = u; hd[o++] = q; hd[o++] = h.kind.toFloat(); hd[o++] = h.turn }
             v(-1f, -1f); v(1f, -1f); v(1f, 1f); v(-1f, -1f); v(1f, 1f); v(-1f, 1f) } }
-        put(mine, me); his?.let { put(theirs, it) }; if (o == 0) return; val p = holeP!!; val m = holeM!!; m.upload(hd, o / 7); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glDisable(GL_CULL_FACE); p.use(); p.mat4("uVP", vp); p.vec3("uLight", light[0], light[1], light[2]); m.draw(GL_TRIANGLES); glDepthMask(true); glDisable(GL_BLEND)
+        put(mine, me); his?.let { put(theirs, it) }; if (o == 0) return; val p = holeP!!; val m = holeM!!; m.upload(hd, o); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false); glDisable(GL_CULL_FACE); p.use(); p.mat4("uVP", vp); p.vec3("uLight", light[0], light[1], light[2]); m.draw(GL_TRIANGLES); glDepthMask(true); glDisable(GL_BLEND)
     }
     fun fx(vp: FloatArray, camX: Float, camY: Float, camZ: Float, night: Float) {
         if (bad || bits.isEmpty()) return; if (fxP == null) try { fxP = Program(FVS, FFS, "gunfx"); fxM = DynMesh(9, intArrayOf(3, 3, 2, 1), fd.size) } catch (e: Throwable) { android.util.Log.e("Venice", "gunfx", e); bad = true; return }
@@ -146,7 +146,7 @@ class ArmedScene(private val ctx: Context) {
             val f = if (s.kind == 0) min(1f, k * 1.6f) * (if (s.fall > 5f && s.c[0] < 1f) 0.25f + 0.75f * (1f - night * 0.75f) else 1f) else k
             fun v(u: Float, w: Float) { for (i in 0..2) fd[o++] = s.p[i] + a[i] * u + b[i] * w; for (i in 0..2) fd[o++] = s.c[i] * f; fd[o++] = u; fd[o++] = w; fd[o++] = s.kind.toFloat() }
             v(-1f, -1f); v(1f, -1f); v(1f, 1f); v(-1f, -1f); v(1f, 1f); v(-1f, 1f) }
-        if (o == 0) return; val p = fxP!!; val m = fxM!!; m.upload(fd, o / 9); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(false); glDisable(GL_CULL_FACE); p.use(); p.mat4("uVP", vp); m.draw(GL_TRIANGLES); glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        if (o == 0) return; val p = fxP!!; val m = fxM!!; m.upload(fd, o); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); glDepthMask(false); glDisable(GL_CULL_FACE); p.use(); p.mat4("uVP", vp); m.draw(GL_TRIANGLES); glDepthMask(true); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
     }
     /** how fast your boat goes, for what leaves the gun */ object GameSpeed { val v = FloatArray(3) }
     companion object {
