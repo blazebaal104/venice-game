@@ -988,7 +988,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.volMaster = gui.slider("vm", row(x, y, w, "Generale", "${(Settings.volMaster * 100).roundToInt()}%"), Settings.volMaster, 0f, 1f, 0.05f); y += ROW
         Settings.volEngine = gui.slider("ve", row(x, y, w, "Motore", "${(Settings.volEngine * 100).roundToInt()}%"), Settings.volEngine, 0f, 1f, 0.05f); y += ROW
         Settings.volAmbience = gui.slider("va", row(x, y, w, "Ambiente", "Acqua, gabbiani, campane · ${(Settings.volAmbience * 100).roundToInt()}%"), Settings.volAmbience, 0f, 1f, 0.05f); y += ROW
-        Settings.volSfx = gui.slider("vx", row(x, y, w, "Effetti", "Urti, ormeggio, cime, pesca, remi, sirena · ${(Settings.volSfx * 100).roundToInt()}%"), Settings.volSfx, 0f, 1f, 0.05f); y += ROW
+        Settings.volSfx = gui.slider("vx", row(x, y, w, "Effetti", "Urti, ormeggio, cime, pesca, remi, elicottero · ${(Settings.volSfx * 100).roundToInt()}%"), Settings.volSfx, 0f, 1f, 0.05f); y += ROW
+        Settings.volVoice = gui.slider("vr", row(x, y, w, "Radio e voci", "Centrale, collega, chi incontri · ${(Settings.volVoice * 100).roundToInt()}%"), Settings.volVoice, 0f, 1f, 0.05f); y += ROW
+        Settings.volSiren = gui.slider("vsi", row(x, y, w, "Sirene", "Polizia e soccorsi · ${(Settings.volSiren * 100).roundToInt()}%"), Settings.volSiren, 0f, 1f, 0.05f); y += ROW
         Settings.volTraffic = gui.slider("vt", row(x, y, w, "Traffico", "Vaporetti, altre barche, clacson · ${(Settings.volTraffic * 100).roundToInt()}%"), Settings.volTraffic, 0f, 1f, 0.05f); y += ROW
         y = section(x, y, "MENU")
         val prevClick = Settings.clickSound

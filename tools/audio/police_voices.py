@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """The voices of the police job, spoken once here by an open model and shipped as recordings (assets/jobs/voices.ogg + voices.txt):
 the control room's four dispatchers, the other patrols, you, the colleague, the helicopter, the loudhailers and the people stopped.
-Model: Supertonic 3 (Supertone Inc., code MIT, weights OpenRAIL-M), run with sherpa-onnx. The lines are read out of the game's own
-sources, so a line changed there is spoken anew here. The game puts a sentence together from the longest pieces it finds.
-usage: police_voices.py MODELDIR OUTDIR [list | make | check | pack]      needs: pip install sherpa-onnx soundfile scipy faster-whisper, ffmpeg"""
+Model: Qwen3-TTS 1.7B (Alibaba, Apache 2.0): each voice was designed from a description in words (tools/audio/lab/cast*.json on the branch
+voices/make) and is kept the same for every line by cloning that one recording; nobody's real voice was copied. It runs on GitHub's machines
+(branch voices/make); the takes end dry in the branch voices/out and are put through radio, horn or rotor here.
+The lines are read out of the game's own sources. The game puts a sentence together from the longest pieces it finds.
+usage: police_voices.py TAKESDIR OUTDIR [list | items | make | pack]      needs: pip install soundfile scipy, ffmpeg"""
 import sys, os, re, json, hashlib, subprocess, unicodedata
 import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); K = ROOT + '/app/src/main/java/com/blazebaal/venice/'; A = ROOT + '/app/src/main/assets/'
 MODEL, OUT, CMD = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else 'list')
-# group: speaker of the model, pitch against his own, pace, what it sounds through
-G = {'d0': (1, 1.0, 1.14, 'radio'), 'd1': (3, 1.0, 1.10, 'radio'), 'd2': (6, 1.0, 1.14, 'radio'), 'd3': (9, 1.0, 1.10, 'radio'),
-     'p0': (5, .95, 1.18, 'radio'), 'p1': (8, 1.06, 1.18, 'radio'), 'p2': (2, .97, 1.18, 'radio'), 'p3': (7, .92, 1.16, 'radio'),
-     'yr': (5, 1.0, 1.16, 'radio'), 'you': (5, 1.0, 1.06, 'dry'), 'yh': (5, 1.0, .98, 'horn'), 'mate': (8, 1.0, 1.14, 'dry'), 'hr': (7, 1.0, 1.14, 'rotor'), 'hh': (7, 1.0, .96, 'horn'),
-     'm0': (8, .92, 1.08, 'dry'), 'm1': (6, 1.05, 1.14, 'dry'), 'f0': (0, 1.0, 1.10, 'dry'), 'f1': (4, .97, 1.10, 'dry'), 'kid': (4, 1.24, 1.05, 'dry')}
+# group: whose voice (tools/audio/lab), what it sounds through
+G = {'d0': ('marta', 'radio'), 'd1': ('giulia', 'radio'), 'd2': ('sandro', 'radio'), 'd3': ('nicola', 'radio'), 'yr': ('tu', 'radio'), 'you': ('tu', 'dry'), 'yh': ('tu_forte', 'horn'), 'mate': ('collega', 'dry'),
+     'hr': ('falco', 'rotor'), 'hh': ('falco_forte', 'horn'), 'p0': ('bruno', 'radio'), 'p1': ('luca', 'radio'), 'p2': ('elena', 'radio'), 'p3': ('ivo', 'radio'),
+     'm0': ('piero', 'dry'), 'm1': ('marco', 'dry'), 'f0': ('anna', 'dry'), 'f1': ('signora', 'dry'), 'kid': ('bimbo', 'dry')}
 ROOM = ['d0', 'd1', 'd2', 'd3']; PATROL = ['p0', 'p1', 'p2', 'p3']; FOLK = ['m0', 'm1', 'f0', 'f1']
 NAMES = {'d0': 'Marta', 'd1': 'Giulia', 'd2': 'Sandro', 'd3': 'Nicola'}
 def src(p): return open(K + p, encoding='utf8').read()
@@ -45,10 +46,10 @@ def build():
     # ---- the places, as the end of whatever was being said
     P = sorted({place(' '.join(l.split()[5:])) for l in open(A + 'taxi_points.txt', encoding='utf8') if not l.startswith('#')} - {''})
     for p in P:
-        q = {"Ca' D'oro": "Ca' d'Oro"}.get(p, p)
-        for g in ROOM + PATROL + ['yr', 'mate', 'hr']: add(g, f'{to(q)}.', k='a ' + key(q))
-        for g in ROOM + ['hr']: add(g, f'zona {q}.', k='zona ' + key(q))
-        for g in PATROL + ['yr']: add(g, f'{q}.', k=key(q))
+        q = {"Ca' D'oro": "Ca' d'Oro", 'San Alvise': "Sant'Alvise"}.get(p, p)
+        for g in ROOM + PATROL + ['yr', 'mate', 'hr']: add(g, f'{to(q)}.', k='a ' + key(p))
+        for g in ROOM + ['hr']: add(g, f'zona {q}.', k='zona ' + key(p))
+        for g in PATROL + ['yr']: add(g, f'{q}.', k=key(p))
     # ---- the control room and the patrols
     r = src('core/PatrolRadio.kt'); enum = r[r.index('enum class Kind'):r.index('enum class State')]
     for m in re.finditer(r'listOf\((.*?)\), listOf\((.*?)\)\)', enum):
@@ -60,12 +61,9 @@ def build():
     for s in ('Pattuglia uno, ricevuto. Andiamo noi.', 'Centrale, siamo impegnati. Passo.', 'Centrale', 'Tutto risolto.', "Non c'è più nessuno.", "Centrale, non riusciamo. Mandate un'altra pattuglia.", 'Centrale, un controllo sulla persona.', 'Centrale, controllo targa.', 'Centrale, chiediamo rinforzi!', "Centrale, serve un'idroambulanza alla nostra posizione!",
               'Centrale, ci sparano! Ripeto, ci sparano addosso!', 'Centrale, mandate l\'elicottero, subito!', 'Il motore è andato, sono fermi. Chiudeteli!', 'Si sono arresi. Armi in acqua, tutti fermi.'): add('yr', s)
     # ---- what they say by themselves, each in their own way: so that you come to know them
-    who = {'d0': ('Buonasera pattuglia uno, qui Marta. Stasera ci sono io.', 'Ciao pattuglia uno, sono ancora Marta. Bentornati.', 'Bel lavoro ragazzi. Il caffè lo offro io.', 'Oggi va così. Vi voglio interi, mi raccomando.', 'Fine turno. Buon riposo, ci sentiamo presto.'),
-           'd1': ('Pattuglia uno, centrale operativa. Qui Giulia, vi seguo io.', 'Pattuglia uno, di nuovo Giulia. Si ricomincia.', 'Ottimo. Lo metto subito a rapporto.', 'Ricevuto. Capita, passiamo oltre.', 'Turno chiuso. Grazie, è stato un bel lavoro.'),
-           'd2': ('Uno, qui Sandro dalla centrale. Pronti?', 'Eccovi! Sandro in centrale. Come l\'altra volta, ma meglio.', 'Grandissimi! Questa la racconto a tutti.', 'Eh vabbè. La prossima li prendiamo.', 'Io stacco, staccate anche voi. Buonanotte!'),
-           'd3': ('Pattuglia uno, centrale. Sono Nicola. Occhi aperti, stasera.', 'Nicola in centrale. Bentornati, uno.', 'Ricevuto. Ben fatto, davvero.', 'Copiato. Meglio così che farsi male.', 'Fine servizio. State attenti a rientrare.')}
-    for g, v in who.items():
-        for i, s in enumerate(v): add(g, s, k=f'x {("first", "again", "good", "bad", "end")[i]}')
+    for g, b in zip(ROOM, re.split(r'PoliceDesk\("', src('core/PoliceDesk.kt').split('val ALL')[1])[1:]):
+        for s in strings(b[b.index('"') + 1:]):
+            if len(s) > 5: add(g, s)
     for s in ('Centrale a pattuglia uno, intervento speciale.', "Ricevuto, l'idroambulanza vi aspetta", 'Colpi d\'arma da fuoco segnalati! A tutte le pattuglie, convergere subito!', 'Rinforzi in arrivo, tenete duro.', "L'elicottero è decollato. Falco uno è da voi fra poco.", "L'elicottero non può alzarsi con questo tempo.", 'Falco uno rientra alla base.', 'Attenzione, sono armati. Non avvicinatevi troppo.',
               'La targa risulta rubata tre giorni fa.', 'Nessuna denuncia, è tutto regolare.', 'L\'assicurazione risulta scaduta.', 'Attenzione, è ricercato. Procedete con cautela.', 'Il numero non risulta. Documento non valido.', 'Nessun precedente, ma la patente nautica è scaduta.', 'Nessun precedente. Non risulta nessuna patente nautica.', 'Nessun precedente, tutto in regola.'): add(ROOM, s)
     for k, s in (('risulta rubata tre giorni fa', 'La targa risulta rubata tre giorni fa.'), ('nessuna denuncia', 'Nessuna denuncia, è tutto regolare.'), ('assicurazione scaduta', "L'assicurazione risulta scaduta."), ('e ricercato procedete con cautela', 'Attenzione, è ricercato. Procedete con cautela.'), ('non risulta documento non valido', 'Il numero non risulta. Documento non valido.'), ('pattuglia uno attenzione', 'Pattuglia uno, attenzione.')): add(ROOM, s, k=k)
@@ -103,6 +101,10 @@ def build():
     # ---- the helicopter: on the air, and down from the sky
     for s in ('Falco uno in volo, arrivo da voi.', 'Falco uno, vi vedo. Ho il motoscafo sotto il faro.', 'Lo illumino io, voi stategli dietro.', 'Gira a destra, gira a destra!', 'Gira a sinistra, adesso!', 'Va verso la laguna aperta.', "S'infila in un canale stretto, attenti.", 'Persi. Sono sotto un ponte, aspetto dall\'altra parte.', 'Ripresi! Sono di nuovo sotto il faro.', 'Attenzione, vedo un\'arma! Ripeto, sono armati!', 'Il motore fuma, stanno rallentando.', 'Sono fermi. Resto sopra e faccio luce.', 'Poco carburante, fra due minuti rientro.', 'Falco uno rientra. Buon lavoro, ragazzi.', 'Troppo vento qui sopra, mi tengo alto.'): add('hr', s)
     for s in ('Polizia! Fermate la barca!', 'Vi stiamo seguendo dall\'alto. Fermatevi.', 'Spegnete i motori e alzate le mani!', 'Non avete dove andare. Fermatevi subito!', 'Gettate le armi in acqua!', 'Restate fermi dove siete!'): add('hh', s)
+    for s in strings(src('jobs/HeliOps.kt')):
+        if len(s) > 7 and s[-1] in '.!': add(ROOM if s.startswith('Centrale') else 'hr', s)
+    for w, body in re.findall(r'"(room|patrol|air|loud|mate|falco|sky|them)" to listOf\((.*?)\)[,)\n]', src('core/ChaseLines.kt'), re.S):
+        for s in strings(body): add({'room': ROOM, 'patrol': PATROL, 'air': 'yr', 'loud': 'yh', 'mate': 'mate', 'falco': 'hr', 'sky': 'hh', 'them': ['m0', 'm1']}[w], s)
     # ---- the people stopped: every line of the book, in four voices, the tourists' in their own language
     for l in open(A + 'jobs/police_lines.txt', encoding='utf8'):
         if l.startswith('#') or '|' not in l: continue
@@ -125,7 +127,15 @@ def build():
 WHERE = [x for x in strings(re.search(r'PLACES = listOf\((.*?)\)\n', src('core/Citizens.kt'))[1])]
 build()
 ITEMS = [(g, k, t, la) for g in G for k, (t, la) in sorted(L.get(g, {}).items())]
-def name(g, t, la): return f'{OUT}/raw/{g}_{hashlib.sha1((repr(G[g]) + t + la).encode()).hexdigest()[:14]}.opus'
+def spoken(t): return t if t[-1] in '.!?' else t + ','
+def take(g, t, la): return hashlib.sha1(f'{G[g][0]}|{la}|{spoken(t)}'.encode()).hexdigest()[:14]
+def name(g, t, la): return f'{OUT}/raw/{g}_{take(g, t, la)}.opus'
+if CMD == 'items':
+    order = ['d0', 'd1', 'd2', 'd3', 'yr', 'you', 'yh', 'mate', 'hr', 'hh', 'p0', 'p1', 'p2', 'p3', 'kid', 'm0', 'f0', 'm1', 'f1']; seen = {}
+    for g in order:
+        for gg, k, t, la in ITEMS:
+            if gg == g: seen.setdefault(take(g, t, la), dict(id=take(g, t, la), v=G[g][0], t=spoken(t), l=la))
+    json.dump(list(seen.values()), open(OUT, 'w'), ensure_ascii=False, indent=0); print(len(seen), 'takes', sum(len(x['t']) for x in seen.values()), 'letters'); sys.exit()
 if CMD == 'list':
     for g in G: print(g, len(L.get(g, {})), 'pieces', sum(len(t) for t, _ in L.get(g, {}).values()), 'letters')
     print(len(ITEMS), 'in all, about', round(sum(len(t) for _, _, t, _ in ITEMS) / 15 / 60), 'minutes'); sys.exit()
@@ -150,44 +160,22 @@ def through(x, how):
         y = band(x + band(R.normal(size=n), 500, 3200) * .012, 300, 3500, 3)
     y = y / np.abs(y).max() * .89; f = 300; y[:f] *= np.linspace(0, 1, f); y[-f * 3:] *= np.linspace(1, 0, f * 3); return y
 def make():
-    import sherpa_onnx as s
-    d = MODEL + '/'; T = s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(supertonic=s.OfflineTtsSupertonicModelConfig(duration_predictor=d + 'duration_predictor.onnx', text_encoder=d + 'text_encoder.onnx', vector_estimator=d + 'vector_estimator.onnx', vocoder=d + 'vocoder.onnx', tts_json=d + 'tts.json', unicode_indexer=d + 'unicode_indexer.bin', voice_style=d + 'voice.bin'), num_threads=2)))
-    os.makedirs(OUT + '/raw', exist_ok=True); n = 0
+    import soundfile as sf
+    os.makedirs(OUT + '/raw', exist_ok=True); n = 0; miss = []; raw = {os.path.splitext(f)[0]: os.path.join(d, f) for d, _, fs in os.walk(MODEL) for f in fs if f.endswith('.opus')}
     for g, k, t, la in ITEMS:
-        f = name(g, t, la)
+        f = name(g, t, la); src_ = raw.get(take(g, t, la))
+        if src_ is None: miss.append((g, t)); continue
         if os.path.exists(f): continue
-        v, p, sp, how = G[g]; c = s.GenerationConfig(); c.sid = v; c.num_steps = 10; c.speed = sp / p; c.extra = {'lang': la if la != 'it' or not t.startswith('Thank') else 'en'}
-        x = np.array(T.generate(t if t[-1] in '.!?' else t + ',', c).samples, 'f8')
-        if p != 1: q = Fraction(p).limit_denominator(60); x = resample_poly(x, q.denominator, q.numerator)
-        y = through(x, how); narrow = how in ('radio', 'rotor')
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-ar', '16000' if narrow else '24000', '-c:a', 'libopus', '-b:a', '13k' if narrow else '19k', '-application', 'voip', f], input=y.astype('f4').tobytes(), check=True)
-        n += 1
-        if n % 200 == 0: print(n, 'spoken', flush=True)
-    print('done', n, flush=True)
+        how = G[g][1]; y = through(pcm(src_, SR).astype('f8'), how); narrow = how in ('radio', 'rotor')
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-ar', '16000' if narrow else '24000', '-c:a', 'libopus', '-b:a', '13k' if narrow else '20k', '-application', 'voip', f], input=y.astype('f4').tobytes(), check=True); n += 1
+    print('done', n, 'missing', len(miss), miss[:10], flush=True)
 def pcm(f, sr=16000): return np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-f', 'f32le', '-ac', '1', '-ar', str(sr), '-'], capture_output=True).stdout, 'f4')
-def check():
-    """a recogniser listens to every piece (a dozen at a time) and what it can't make out is listed"""
-    from faster_whisper import WhisperModel; import difflib
-    W = WhisperModel(os.environ['WHISPER'], device='cpu', compute_type='int8', cpu_threads=2); bad = []; gap = np.zeros(11000, 'f4')
-    for g in G:
-        for la in ('it', 'en', 'fr', 'de', 'es'):
-            I = [(k, t) for gg, k, t, l in ITEMS if gg == g and l == la]; i = 0
-            while i < len(I):
-                buf = []; w = []; n = 0
-                while i < len(I) and n < 26 * 16000: x = pcm(name(g, I[i][1], la)); buf += [x, gap]; n += len(x) + len(gap); w.append(I[i]); i += 1
-                heard = key(' '.join(s.text for s in W.transcribe(np.concatenate(buf), language=la, beam_size=1, condition_on_previous_text=False)[0])).split(); said = [(a, j) for j, (_, t) in enumerate(w) for a in key(t).split()]
-                hit = [0] * len(w); tot = [0] * len(w)
-                for _, j in said: tot[j] += 1
-                for b in difflib.SequenceMatcher(None, [a for a, _ in said], heard, autojunk=False).get_matching_blocks():
-                    for q in range(b.a, b.a + b.size): hit[said[q][1]] += 1
-                bad += [(g, la, round(h / max(1, z), 2), t) for (k, t), h, z in zip(w, hit, tot) if h < z * .5]
-        print(g, 'heard', len(bad), 'doubtful so far', flush=True)
-    json.dump(bad, open(OUT + '/doubtful.json', 'w'), ensure_ascii=False, indent=0)
 def pack():
     out = open(A + 'jobs/voices.ogg', 'wb'); idx = []; seen = {}; pos = 0
     for g, k, t, la in ITEMS:
         f = name(g, t, la)
+        if not os.path.exists(f): continue
         if f not in seen: b = open(f, 'rb').read(); seen[f] = (pos, len(b)); out.write(b); pos += len(b)
         idx.append(f'{g}|{k}|{seen[f][0]}|{seen[f][1]}')
     out.close(); open(A + 'jobs/voices.txt', 'w', encoding='utf8').write('\n'.join(idx) + '\n'); print(len(idx), 'pieces', round(pos / 1e6, 1), 'MB')
-{'make': make, 'check': check, 'pack': pack}[CMD]()
+{'make': make, 'pack': pack}[CMD]()

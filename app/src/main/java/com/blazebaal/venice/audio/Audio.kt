@@ -467,6 +467,31 @@ object Audio {
         val it = moving.iterator(); while (it.hasNext()) { val m = it.next(); if (!m.seen && m.env < 0.003f) it.remove() }
     }
 
+    // ================================================================ people speaking (jobs/PoliceVoice)
+    /** the radio's and the voices' own volume (Settings) */
+    @Volatile var radioVol = 0.9f
+    class Speech(val pcm: ShortArray, val gain: Float, val air: Boolean, val loud: Boolean, p: FloatArray?) {
+        @Volatile var done = false; @Volatile var x = Float.NaN; @Volatile var y = 0f; @Volatile var z = 1.6f
+        internal var i = 0; internal var gl = 0f; internal var gr = 0f; internal var tl = 0f; internal var tr = 0f; internal var a = 1f; internal var send = 0f; internal val lp = OnePole(); internal var first = true
+        init { p?.let { move(it) } }
+        fun move(p: FloatArray) { y = p[1]; z = p[2]; x = p[0] }
+    }
+    @Volatile private var speaker: Speech? = null; private var duck = 0f; private var duckTo = 0f
+    fun speech(pcm: ShortArray, gain: Float, air: Boolean, loud: Boolean, at: FloatArray?): Speech { val s = Speech(pcm, gain, air, loud, at); speaker?.done = true; speaker = s; return s }
+    fun hushSpeech() { speaker?.done = true }
+    private fun speechBlock() {
+        val s = speaker; duckTo = if (s != null && !s.done && !menu) (if (s.air) 0.42f else 0.30f) else 0f; if (s == null) return; if (s.done || menu) { speaker = null; s.done = true; return }
+        val g = s.gain * master * radioVol
+        if (s.x.isNaN()) { s.tl = 0.62f * g; s.tr = 0.62f * g; s.a = 1f; s.send = if (s.air) 0.02f else 0.08f }
+        else {
+            // somebody there: from where they stand, thinner and duller with the distance; a loudhailer carries, and the houses answer
+            val dx = s.x - lx; val dy = s.y - ly; val flat = hypot(dx, dy); val d = kotlin.math.sqrt(flat * flat + s.z * s.z); val side = if (flat > 0.5f) (dx * sin(lyaw) - dy * cos(lyaw)) / flat * min(1f, flat / 6f) else 0f
+            val k = (if (s.loud) 1.05f / (1f + (d / 42f).pow(1.2f)) else 1.0f / (1f + (d / 15f).pow(1.6f))) * (1f - (if (s.loud) 0.35f else 0.2f) * cabin); s.a = coef((if (s.loud) 7000f else 10000f) / (1f + d / (if (s.loud) 130f else 55f)) * (1f - 0.6f * cabin)); s.send = if (s.loud) 0.35f + 0.65f * nearLand else 0.15f
+            s.tl = (0.62f - 0.42f * side) * g * k; s.tr = (0.62f + 0.42f * side) * g * k
+        }
+        if (s.first) { s.first = false; s.gl = s.tl; s.gr = s.tr }
+    }
+
     // ================================================================ one-shot voices
     private const val T_CLIP = 0; private const val T_THUD = 1; private const val T_CHURN = 2; private const val T_SUB = 3; private const val T_SCRAPE = 4
     private class Voice(val c: Clip?, val type: Int, val rate: Float, val gain: Float, val pl: Float, val pr: Float,
@@ -790,7 +815,7 @@ object Audio {
 
         // ---- ACTV boats: the 5 nearest get a voice; the others fade out
         updateBoats(master * trafficVol * (0.4f + 0.6f * engineVol))
-        moveBlock(N * dt)
+        moveBlock(N * dt); speechBlock()
 
         // bells on the hour (a few strokes), seagulls now and then; the clock only needs
         // checking once a second, not once per 512-sample block
@@ -933,8 +958,8 @@ object Audio {
             hullLap?.let { w += it.next(1f) * (1f - sp * 4f).coerceIn(0f, 1f) * (0.5f + 5f * waveAmp) * amb }
             lap?.let { w += it.next(1f) * nearLand * (1f - sp * 3f).coerceIn(0f, 1f) * 0.7f * amb }
             boatG += ((if (mute) 0f else 1f) - boatG) * 0.003f
-            e *= boatG; w *= boatG
-            var sl = e + w; var sr = e + w
+            e *= boatG; w *= boatG; duck += (duckTo - duck) * 0.0004f
+            var sl = (e + w) * (1f - duck); var sr = sl
             // ---------------- ACTV boats
             for (bvi in boatVoiceList.indices) { val bv = boatVoiceList[bvi]
                 bv.g += (bv.tg - bv.g) * 0.0015f
@@ -972,8 +997,9 @@ object Audio {
                 val m = moving[mi]; mi++
                 m.env += ((if (m.seen) 1f else 0f) - m.env) * 0.00025f; m.rate += (m.rateTo - m.rate) * 0.0006f; m.gl += (m.tl - m.gl) * 0.0008f; m.gr += (m.tr - m.gr) * 0.0008f
                 val s = if (m.kind == MOVE_SIREN) m.lp2.lp(m.lp.lp(m.x?.next(m.rate) ?: 0f, m.a), m.a) else m.lp.lp((m.x?.next(m.rate) ?: 0f) * m.ga + (m.z?.next(m.rate * (0.94f + 0.08f * m.work)) ?: 0f) * m.gc, m.a) + m.lq.lp(m.y?.next(m.rate) ?: 0f, m.a2) * m.gb * 1.7f
-                val o = s * m.env; sl += o * m.gl; sr += o * m.gr; send += o * (m.gl + m.gr) * 0.5f * m.send
+                val o = s * m.env; sl += o * m.gl * (1f - duck * 0.7f); sr += o * m.gr * (1f - duck * 0.7f); send += o * (m.gl + m.gr) * 0.5f * m.send
             }
+            speaker?.let { s -> if (!s.done) { if (s.i >= s.pcm.size) s.done = true else { s.gl += (s.tl - s.gl) * 0.002f; s.gr += (s.tr - s.gr) * 0.002f; val o = s.lp.lp(s.pcm[s.i++] * (1f / 32768f), s.a); sl += o * s.gl; sr += o * s.gr; send += o * (s.gl + s.gr) * 0.5f * s.send } } }
             // ---------------- the ambulance's siren: its own two tones
             if (siren || sirenEnv > 0.001f) {
                 sirenEnv += ((if (siren) 1f else 0f) - sirenEnv) * 0.0004f
@@ -981,7 +1007,7 @@ object Audio {
                 val fq = if (sirenAmb) (if ((sirenT / 0.52f).toInt() % 2 == 0) 392.0 else 660.0) else if ((sirenT / 0.6f).toInt() % 2 == 0) 650.0 else 950.0
                 sirenPh += fq / SR; if (sirenPh > 1.0) sirenPh -= 1.0
                 val sq = if (sirenPh < 0.5) 1f else -1f
-                val v = sirenLp.lp(sq, if (sirenAmb) 0.32f else 0.18f) * (if (sirenAmb) 0.075f else 0.06f) * sirenEnv * master * sfxVol
+                val v = sirenLp.lp(sq, if (sirenAmb) 0.32f else 0.18f) * (if (sirenAmb) 0.075f else 0.06f) * sirenEnv * master * sirenVol
                 sl += v * 0.55f; sr += v * 0.55f; send += v * (if (sirenAmb) 0.7f else 0.4f)
             }
             // ---------------- weather

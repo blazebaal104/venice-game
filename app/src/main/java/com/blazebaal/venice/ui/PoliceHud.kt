@@ -90,7 +90,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         val c = ink.c; val e = 1f - (1f - (age / 250f).coerceIn(0f, 1f)).pow(3); val sv = c.save(); c.translate(0f, (e - 1f) * 30 * s)
         ink.panel(r, 14 * s, if (l.incident?.asked == true && l.open) Color.rgb(255, 199, 44) else blue); ink.badge(r.left + 21 * s, r.centerY(), 12 * s, blue, "sound")
         val open = l.open; val x = r.left + 40 * s; val w = (if (open) go(r).left - 8 * s else r.right - 12 * s) - x
-        ink.label(l.who.uppercase(), x, r.top + 14 * s, 8.5f, blue, face = Theme.black, spacing = 0.1f); para(l.text, x, r.top + 27 * s, w, if (l.text.length > 74) 9f else 10.5f, Theme.TEXT)
+        ink.label((if (l.who == com.blazebaal.venice.core.PatrolRadio.ROOM) "${PoliceRun.deskName} · centrale" else l.who).uppercase(), x, r.top + 14 * s, 8.5f, blue, face = Theme.black, spacing = 0.1f); para(l.text, x, r.top + 27 * s, w, if (l.text.length > 74) 9f else 10.5f, Theme.TEXT)
         if (open) { button(go(r), "RISPONDI", blue, size = 10.5f); button(pass(r), "NO", Color.GRAY, false, size = 10.5f) }
         c.restoreToCount(sv)
     }

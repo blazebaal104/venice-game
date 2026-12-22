@@ -1458,7 +1458,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var scrapeSnd = 0f; private var vzMin = 0f; private var slapCd = 0f
     private fun feedAudio(paused: Boolean) {
         Audio.paused = paused; Audio.menu = false
-        Audio.master = Settings.volMaster; Audio.engineVol = Settings.volEngine; Audio.ambienceVol = Settings.volAmbience; Audio.sfxVol = Settings.volSfx; Audio.trafficVol = Settings.volTraffic
+        Audio.master = Settings.volMaster; Audio.engineVol = Settings.volEngine; Audio.ambienceVol = Settings.volAmbience; Audio.sfxVol = Settings.volSfx; Audio.radioVol = Settings.volVoice; Audio.sirenVol = Settings.volSiren; Audio.trafficVol = Settings.volTraffic
         Audio.siren = com.blazebaal.venice.jobs.AmbulanceRun.sirenOn; policeNoise()
         Audio.sirenAmb = com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
         Audio.boatMute = wreckT >= 0f || respawnHold > 0f

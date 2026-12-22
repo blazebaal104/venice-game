@@ -44,3 +44,17 @@ fun heliTests(world: WorldMap, test: (String, () -> String) -> Unit) {
         out.toString()
     }
 }
+
+fun voiceTests(assets: java.io.File, test: (String, () -> String) -> Unit) {
+    test("police voices: sentences are put together from the longest pieces") {
+        val b = VoiceBook(sequenceOf("d0|barca rubata vista passare|0|10", "d0|a rialto|10|5", "d0|chi e in zona|15|4", "d0|chi|19|2"))
+        val f = b.find("d0", "Barca rubata, vista passare a Rialto. Chi è in zona?"); need(f.pieces.size == 3 && f.share == 1f) { "${f.pieces.size} ${f.share}" }; need(f.pieces[1].rest > 0.2f) { "no breath after the full stop" }
+        need(b.find("d0", "Rossi è scappato").share == 0f) { "made up" }
+        val i = java.io.File(assets, "jobs/voices.txt"); if (!i.exists()) return@test "no recordings yet"
+        val v = VoiceBook(i.readLines().asSequence()); val size = java.io.File(assets, "jobs/voices.ogg").length(); val o = StringBuilder(); val low = ArrayList<String>()
+        for ((k, d) in PoliceDesk.ALL.withIndex()) for (t in listOf(d.first, d.afterGood, d.afterBad, d.end) + d.again + d.good + d.bad + d.quiet) if (v.find("d$k", t).share < 0.99f) low.add("${d.name}: $t")
+        for ((_, m) in ChaseLines.ALL) for ((w, l) in m) for (t in l) for (g in when (w) { "room" -> listOf("d0", "d1", "d2", "d3"); "patrol" -> listOf("p0", "p1", "p2", "p3"); "air" -> listOf("yr"); "loud" -> listOf("yh"); "mate" -> listOf("mate"); "falco" -> listOf("hr"); "sky" -> listOf("hh"); else -> listOf("m0", "m1") }) if (v.find(g, t).share < 0.99f) low.add("$g: $t")
+        for (l in i.readLines()) { val f2 = l.split('|'); need(f2[2].toLong() + f2[3].toLong() <= size) { "outside the file: $l" } }
+        need(low.size < 12) { "${low.size} without a voice: ${low.take(12)}" }; "${i.readLines().size} pieces, ${size / 1000000} MB, missing: $low"
+    }
+}
