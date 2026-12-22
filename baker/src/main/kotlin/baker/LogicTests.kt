@@ -1003,6 +1003,7 @@ private fun Suite.define() {
         out.joinToString("; ")
     }
     policeTests(assets, world) { n, f -> test(n, f) }
+    patrolTests(assets, world) { n, f -> test(n, f) }
     test("traghetto: real crossings exist, rhythm rows faster than mashing, a crossing boards, rows over and pays") {
         val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
         val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world)
