@@ -8,6 +8,7 @@ import com.blazebaal.venice.core.*
 import com.blazebaal.venice.ui.Events
 import com.blazebaal.venice.ui.GameState
 import kotlin.math.*
+import kotlin.math.hypot
 
 object AmbulanceRun {
     const val ID = "ambulanza"
