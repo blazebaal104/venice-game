@@ -1099,7 +1099,7 @@ private fun Suite.define() {
                     for (k in -10..10) for (w in listOf(-0.27f, 0.27f)) {
                         val x = bx + c * k * 0.1f - sn * w; val y = by + sn * k * 0.1f + c * w
                         if (kotlin.math.abs(x - B.AFT) < 0.05f) check(kotlin.math.abs(y) < B.DOOR + 0.001f) { "$who: the stretcher through the cabin's aft wall at y %.2f, $t".format(y) }
-                        if (kotlin.math.abs(y * side - 1.2f) < 0.06f) check(kotlin.math.abs(x - B.GATE_X) < B.GATE_HALF) { "$who: the stretcher through the bulwark at x %.2f, $t".format(x) }
+                        if (kotlin.math.abs(y * side - 1.2f) < 0.06f) check(x < B.GATE_X + B.GATE_HALF + 0.05f && bz > 1.0f) { "$who: the stretcher through the bulwark at x %.2f, $t".format(x) }
                     }
                 } else bz = Float.NaN
                 t += dt
@@ -1116,7 +1116,7 @@ private fun Suite.define() {
         for (p in ok) for (h in listOf(kotlin.math.atan2(p.nx, -p.ny), kotlin.math.atan2(-p.nx, p.ny))) {
             val b = AmbPlaces.berth(p, h); val c = kotlin.math.cos(b.h); val s = kotlin.math.sin(b.h)
             for (k in -9..9) { val l = k * 0.54f; check(world.solid(b.x + c * l, b.y + s * l) < 0.5f) { "${p.name}: the boat lies on land" } }
-            val gx = AmbBoat.GATE_X + AmbulanceScene.PATIENT_DX; val gy = b.side * (b.edge + 1.7f)
+            val gx = AmbBoat.WAY_X + AmbulanceScene.PATIENT_DX; val gy = b.side * (b.edge + 1.7f)
             check(kotlin.math.hypot(b.x + c * gx - s * gy - (p.x - p.nx * 1.7f), b.y + s * gx + c * gy - (p.y - p.ny * 1.7f)) < 0.02f) { "${p.name}: the patient moves with the boat" }
         }
         val hs = pts.first { it.name == "Ospedale" }

@@ -123,7 +123,7 @@ object AmbPlaces {
         val ponton = p.kind == 1; val off = if (ponton) 1.25f else AmbBoat.HALF_BEAM + 0.2f
         // the stern gate goes in front of the patient; at the pontoon in front of its gangway
         val along = if (ponton && !p.midX.isNaN()) (p.midX - p.x) * tx + (p.midY - p.y) * ty else 0f
-        val gate = AmbBoat.GATE_X + (if (ponton) 0f else AmbulanceScene.PATIENT_DX)
+        val gate = AmbBoat.WAY_X + (if (ponton) 0f else AmbulanceScene.PATIENT_DX)
         return Berth(p.x + tx * along + p.nx * off - hx * gate, p.y + ty * along + p.ny * off - hy * gate, th, side, if (ponton) off + 0.35f else off, if (ponton) Ground.DECK else Ground.QUAY)
     }
 }

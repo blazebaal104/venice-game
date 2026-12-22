@@ -4,8 +4,9 @@
 // side [side] (+1 port, -1 starboard). The render side (render/AmbulanceArt) only draws what this says.
 //
 // The stretcher is carried by its two ends: you at the head (local -x), the paramedic at the feet (local +x). Both walk
-// ONE path, from the rails in the cabin through the stern doors and over the side gate, straight out on the quay; the
-// paramedic is found on it at exactly the stretcher's length from you, so it never stretches and its hands never slip.
+// from the rails in the cabin through the stern doors and over the side gate, straight out on the quay, each on a guide
+// line of their own (found by search so that a 2 m stretcher turns the corner without touching the doorway); the paramedic
+// is always at exactly the stretcher's length from you, so it never stretches and the hands never slip.
 package com.blazebaal.venice.core
 
 import kotlin.math.*
@@ -13,21 +14,22 @@ import kotlin.math.*
 /** the player's ambulance, the numbers shared by the model (tools/blender/jobs/ambulance.py), the people and the tests */
 object AmbBoat {
     const val SOLE = 0.36f                       // the cabin's, the aft deck's and the cockpit's floor
-    const val AFT = -3.30f; const val FWD = 0.10f     // the cabin's end walls
+    const val AFT = -2.90f; const val FWD = 0.10f     // the cabin's end walls
     const val HALF_CABIN = 1.08f
     const val DOOR = 0.56f                       // half the stern doorway; each leaf is this wide
     const val RAIL_Y = 0.20f                     // the stretcher's rails along the cabin
-    const val LOCK_X = -1.72f                    // the stretcher's middle, locked
+    const val LOCK_X = -1.35f                    // the stretcher's middle, locked
     const val LOCK_Z = SOLE + 0.60f              // the height of its handles there
     const val WALK_Y = -0.42f                    // the way past it
-    const val GATE_X = -4.12f                    // the middle of the side gates in the stern bulwark
+    const val GATE_X = -4.25f                    // the middle of the side gates in the stern bulwark
     const val GATE_HALF = 0.62f
+    const val WAY_X = -4.50f                     // where the stretcher crosses the gate and stands on the quay: well aft, to turn in
     const val STEP_Y = 1.02f; const val STEP_Z = 0.74f
     const val HALF_BEAM = 1.30f
     const val HALF_LEN = 4.90f
-    val SEAT_CREW = floatArrayOf(-2.05f, -0.80f, SOLE + 0.46f)      // the attendant's folding seat, facing the stretcher
+    val SEAT_CREW = floatArrayOf(-1.95f, -0.80f, SOLE + 0.46f)      // the attendant's folding seat, facing the stretcher
     val SEAT_EXTRA = floatArrayOf(-0.62f, -0.80f, SOLE + 0.46f)     // the nurse's / the doctor's (medical ladder)
-    val HELM_STAND = floatArrayOf(0.52f, -0.42f)
+    val HELM_STAND = floatArrayOf(1.34f, -0.32f)
     val HELM_SEAT = floatArrayOf(0.96f, -0.42f, SOLE + 0.60f)
 
     // the stretcher: from its middle to the grips, half its width there, and where a carrier stands
@@ -86,7 +88,7 @@ class AmbPerson {
  *  on a chair instead of lying; [extra]: a nurse or a doctor rides along */
 class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, val quayZ: Float, val sitting: Boolean, val relatives: Int, val extra: Boolean) {
     companion object {
-        const val PATIENT_DX = 0.74f             // the patient lies this far towards the bow from the gate's line
+        const val PATIENT_DX = 0.74f             // the patient lies this far towards the bow from the stretcher's line
         const val LIFT = 0.8f; const val CARRY_V = 1.15f; const val WALK_V = 1.45f
         /** how deep the quay has to be behind its edge for the stretcher and its two carriers */
         const val DEPTH = 0.42f + 2f * AmbBoat.CARRIER_X + 0.35f
@@ -107,22 +109,32 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
     /** you are away from the helm: the scene draws you, not the driver */
     var meAway = false
 
-    private val gx = AmbBoat.GATE_X
+    private val gx = AmbBoat.WAY_X
     private val out0 = berthE + 0.42f            // where the paramedic's feet stop on the quay
     private val outC = out0 + AmbBoat.CARRIER_X; private val outM = outC + AmbBoat.CARRIER_X
-    /** the way of the stretcher: from its place on the rails (the first points only carry its foot end) to the quay */
-    private val carry = WalkPath(listOf(
-        floatArrayOf(AmbBoat.LOCK_X + AmbBoat.CARRIER_X, AmbBoat.RAIL_Y, AmbBoat.SOLE), floatArrayOf(-3.0f, AmbBoat.RAIL_Y, AmbBoat.SOLE), floatArrayOf(-3.62f, AmbBoat.RAIL_Y - 0.04f - 0.12f * side, AmbBoat.SOLE),
-        floatArrayOf(gx - 0.06f, side * 0.42f, AmbBoat.SOLE), floatArrayOf(gx, side * AmbBoat.STEP_Y, AmbBoat.STEP_Z), floatArrayOf(gx, side * (berthE + 0.2f), quayZ), floatArrayOf(gx, side * outM, quayZ)))
+    private val out0Q = floatArrayOf(gx, side * outM, quayZ)
+    /** your way with the stretcher, from the rails to the quay ... */
+    private val carry = WalkPath(listOf(floatArrayOf(AmbBoat.LOCK_X - AmbBoat.CARRIER_X, AmbBoat.RAIL_Y, AmbBoat.SOLE), floatArrayOf(-2.79f, AmbBoat.RAIL_Y, AmbBoat.SOLE),
+        floatArrayOf(if (side > 0f) -3.10f else -3.73f, if (side > 0f) -0.15f else -0.25f, AmbBoat.SOLE), floatArrayOf(-4.40f, side * 0.05f, AmbBoat.SOLE),
+        floatArrayOf(-4.46f, side * AmbBoat.STEP_Y, AmbBoat.STEP_Z), floatArrayOf(gx, side * (berthE + 0.2f), quayZ), out0Q))
+    /** ... and the paramedic's: a swing away from the quay's side in the cabin, for the corner of the doorway */
+    private val trail = WalkPath(listOf(floatArrayOf(AmbBoat.LOCK_X + AmbBoat.CARRIER_X, AmbBoat.RAIL_Y, AmbBoat.SOLE), floatArrayOf(-1.2f, AmbBoat.RAIL_Y, AmbBoat.SOLE),
+        floatArrayOf(-2.05f, if (side > 0f) -0.40f else 0.20f, AmbBoat.SOLE), floatArrayOf(-2.95f, if (side > 0f) -0.20f else 0.34f, AmbBoat.SOLE), floatArrayOf(-3.6f, side * (if (side > 0f) 0.10f else 0.03f), AmbBoat.SOLE),
+        floatArrayOf(gx + 0.15f, side * AmbBoat.STEP_Y, AmbBoat.STEP_Z), floatArrayOf(gx, side * (berthE + 0.2f), quayZ), out0Q))
     private val len = 2f * AmbBoat.CARRIER_X
-    private val sLock = len                      // you at the head end of the locked stretcher (the path is straight there)
+    private val sLock = 0f
     private val sOut = carry.length
+    /** how far along [trail] the paramedic is for you at i / N of [carry] */
+    private val behind = FloatArray(241).also { tb -> val p = FloatArray(4); val q = FloatArray(4); var d = 0f
+        for (i in tb.indices) { carry.at(sOut * i / 240f, p); d = max(0f, d - 0.05f)
+            while (d < trail.length) { trail.at(d, q); if (hypot(q[0] - p[0], q[1] - p[1]) <= len + 0.001f) break; d += 0.004f }
+            tb[i] = d } }
 
     // ---- the timetable
-    private val helmToBed = WalkPath(listOf(floatArrayOf(AmbBoat.HELM_STAND[0], AmbBoat.HELM_STAND[1], AmbBoat.SOLE), floatArrayOf(0f, AmbBoat.WALK_Y, AmbBoat.SOLE),
-        floatArrayOf(-2.75f, AmbBoat.WALK_Y, AmbBoat.SOLE), floatArrayOf(AmbBoat.LOCK_X - AmbBoat.CARRIER_X, AmbBoat.RAIL_Y, AmbBoat.SOLE)), 2)
-    private val gateToHelm = WalkPath(listOf(floatArrayOf(gx, side * outM, quayZ), floatArrayOf(gx, side * (berthE + 0.2f), quayZ), floatArrayOf(gx, side * AmbBoat.STEP_Y, AmbBoat.STEP_Z),
-        floatArrayOf(gx, side * 0.35f, AmbBoat.SOLE), floatArrayOf(-3.5f, -0.05f, AmbBoat.SOLE), floatArrayOf(-2.8f, AmbBoat.WALK_Y, AmbBoat.SOLE), floatArrayOf(0f, AmbBoat.WALK_Y, AmbBoat.SOLE), floatArrayOf(AmbBoat.HELM_STAND[0], AmbBoat.HELM_STAND[1], AmbBoat.SOLE)), 2)
+    private val helmToBed = WalkPath(listOf(floatArrayOf(AmbBoat.HELM_STAND[0], AmbBoat.HELM_STAND[1], AmbBoat.SOLE), floatArrayOf(1.10f, 0.02f, AmbBoat.SOLE), floatArrayOf(0.50f, 0.0f, AmbBoat.SOLE), floatArrayOf(0.05f, AmbBoat.WALK_Y, AmbBoat.SOLE),
+        floatArrayOf(-2.30f, AmbBoat.WALK_Y, AmbBoat.SOLE), floatArrayOf(AmbBoat.LOCK_X - AmbBoat.CARRIER_X, AmbBoat.RAIL_Y, AmbBoat.SOLE)), 2)
+    private val gateToHelm = WalkPath(listOf(floatArrayOf(gx, side * outM, quayZ), floatArrayOf(gx, side * (berthE + 0.2f), quayZ), floatArrayOf(-4.35f, side * AmbBoat.STEP_Y, AmbBoat.STEP_Z),
+        floatArrayOf(-4.15f, side * 0.35f, AmbBoat.SOLE), floatArrayOf(-3.2f, -0.05f, AmbBoat.SOLE), floatArrayOf(-2.4f, AmbBoat.WALK_Y, AmbBoat.SOLE), floatArrayOf(0.05f, AmbBoat.WALK_Y, AmbBoat.SOLE), floatArrayOf(0.50f, 0.0f, AmbBoat.SOLE), floatArrayOf(1.10f, 0.02f, AmbBoat.SOLE), floatArrayOf(AmbBoat.HELM_STAND[0], AmbBoat.HELM_STAND[1], AmbBoat.SOLE)), 2)
     private val tUp = 0.7f                                       // out of the seats
     private val tBed = tUp + time(helmToBed.length, WALK_V)      // you at the stretcher's head
     private val tDoor = tBed + 0.9f                              // the doors are open
@@ -160,18 +172,17 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
         if (x in AmbBoat.AFT..AmbBoat.FWD && abs(y) < AmbBoat.HALF_CABIN) { c.bend = 0.10f; c.lookPitch = -0.1f }
     }
     private fun aboardAt(y: Float) = 1f - ramp(y * side, AmbBoat.STEP_Y - 0.1f, berthE + 0.15f)
-    private fun sit(p: AmbPerson, s: FloatArray, yaw: Float) { put(p, s[0], s[1], s[2], yaw); p.act.body = Act.Body.SIT; p.act.bend = 0f; p.act.lookPitch = -0.15f }
+    private fun sit(p: AmbPerson, s: FloatArray, yaw: Float) { put(p, s[0], s[1], s[2], yaw); p.act.seat = s[2] - AmbBoat.SOLE; p.act.body = Act.Body.SIT; p.act.bend = 0f; p.act.lookPitch = -0.15f }
     private fun follow(p: AmbPerson, w: WalkPath, d: Float, back: Boolean = false) { w.at(d, a); put(p, a[0], a[1], a[2], if (back) a[3] + PI.toFloat() else a[3]) }
 
     /** both hands on the stretcher's handles at its end [end] (+1 foot, -1 head) */
-    private fun grips(p: AmbPerson, end: Float, one: Int = 0) {
+    private fun grips(p: AmbPerson, end: Float) {
         val c = cos(bedYaw); val s = sin(bedYaw); val cp = cos(bedPitch); val sp = sin(bedPitch); val yaw = p.act.yaw
         for (q in 0..1) {
             val ly = (if (q == 0) 1f else -1f) * AmbBoat.GRIP_Y; val lx = end * AmbBoat.GRIP_X
             val x = bed[0] + c * lx * cp - s * ly; val y = bed[1] + s * lx * cp + c * ly; val z = bed[2] + lx * sp
             // which hand: the one on that side of the body
             val left = -sin(yaw) * (x - p.act.x) + cos(yaw) * (y - p.act.y) > 0f
-            if (one != 0 && (one > 0) != left) continue
             val o = if (left) 1f else -1f
             p.hold(left, Grip.Kind.WRAP, x, y, z, cos(yaw) * cp, sin(yaw) * cp, 0f, -sin(yaw) * o, cos(yaw) * o, 0.15f)
         }
@@ -181,10 +192,7 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
      *  the rails or on its feet .. 1 in your hands; [out]: walking away from the cabin */
     private fun carried(s: Float, k: Float, rest: Float, out: Boolean, kneel: Boolean, first: AmbPerson, second: AmbPerson) {
         carry.at(s, a)
-        // the other carrier: the point of the way exactly one stretcher behind
-        var lo = max(0f, s - len * 1.7f); var hi = s
-        repeat(18) { val m = (lo + hi) / 2; carry.at(m, b); if (hypot(b[0] - a[0], b[1] - a[1]) > len) lo = m else hi = m }
-        carry.at(lo, b)
+        val q = (s / sOut * 240f).coerceIn(0f, 240f); val i = min(239, q.toInt()); trail.at(behind[i] + (behind[i + 1] - behind[i]) * (q - i), b)
         val hz = rest + (a[2] + AmbBoat.CARRY_Z - rest) * k; val fz = rest + (b[2] + AmbBoat.CARRY_Z - rest) * k
         bed[0] = (a[0] + b[0]) / 2; bed[1] = (a[1] + b[1]) / 2; bed[2] = (hz + fz) / 2
         bedYaw = atan2(b[1] - a[1], b[0] - a[0]); bedPitch = asin(((fz - hz) / (2f * AmbBoat.GRIP_X)).coerceIn(-0.5f, 0.5f))
@@ -192,16 +200,16 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
         // both face the way they go; near the rails the paramedic walks beside them, one hand on the handle
         val face = if (out) bedYaw + PI.toFloat() else bedYaw
         put(first, a[0], a[1], a[2], face)
-        val beside = if (b[1] * side < berthE && b[0] > -3.05f) ramp(b[0], -3.05f, -2.55f) else 0f
-        put(second, b[0], b[1] + (AmbBoat.WALK_Y - AmbBoat.RAIL_Y) * beside, b[2], face)
+        val beside = ramp(b[0], -2.75f, -2.25f)
+        put(second, b[0], b[1] + (AmbBoat.WALK_Y - b[1]) * beside, b[2], face)
         val low = 1f - k
         for (p in arrayOf(first, second)) { if (kneel && low > 0.05f) p.act.body = Act.Body.KNEEL; if (!kneel) p.act.bend = max(p.act.bend, 0.28f * low) else p.act.bend = 0.35f * low; p.act.stride = 0.12f * low; p.act.lookPitch = -0.25f - 0.3f * low }
         grips(first, -1f)
-        if (beside > 0.5f) { val c = cos(second.act.yaw); grips(second, 1f, if (c < 0f) -1 else 1); nearOnly(second) } else grips(second, 1f)
+        if (beside > 0.5f && second.act.y < b[1] - 0.12f) nearOnly(second) else grips(second, 1f)
     }
     /** beside the rails only the near handle is in reach: that hand holds it, the other one is free */
     private fun nearOnly(p: AmbPerson) {
-        val y = AmbBoat.RAIL_Y - AmbBoat.GRIP_Y; val x = bed[0] + cos(bedYaw) * AmbBoat.GRIP_X; val yaw = p.act.yaw; p.free()
+        val y = bed[1] + sin(bedYaw) * AmbBoat.GRIP_X - cos(bedYaw) * AmbBoat.GRIP_Y; val x = bed[0] + cos(bedYaw) * AmbBoat.GRIP_X + sin(bedYaw) * AmbBoat.GRIP_Y; val yaw = p.act.yaw; p.free()
         val left = cos(yaw) * (y - p.act.y) > 0f; val o = if (left) 1f else -1f
         p.hold(left, Grip.Kind.WRAP, x, y, bed[2], cos(yaw), sin(yaw), 0f, -sin(yaw) * o, cos(yaw) * o, 0.4f)
     }
@@ -209,7 +217,7 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
 
     /** lying down: [Act.x], y the hips' middle, yaw from the head to the feet, z what the back rests on */
     private fun lie(x: Float, y: Float, z: Float, yaw: Float) { put(patient, x, y, z, yaw); patient.act.body = Act.Body.LIE; patient.act.bend = 0f; patient.act.lookPitch = 0.1f }
-    private fun onBed() { val c = cos(bedPitch); lie(bed[0], bed[1], bed[2] + AmbBoat.BED_Z, bedYaw); patient.act.lean = bedPitch; patient.aboard = bedAboard; if (c < 0f) patient.shown = false }
+    private fun onBed() { val c = cos(bedPitch); lie(bed[0], bed[1], bed[2] + AmbBoat.BED_Z, bedYaw); patient.aboard = bedAboard; if (c < 0f) patient.shown = false }
     /** where the patient waits: lying with the feet to the water, or on a chair looking at it */
     val chair: FloatArray get() = floatArrayOf(gx + PATIENT_DX, side * outC, quayZ, -side * PI.toFloat() / 2f)
 
@@ -262,7 +270,7 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
     }
     private fun patientWaits() {
         val q = chair
-        if (sitting) { put(patient, q[0], q[1], quayZ + 0.45f, q[3]); patient.act.body = Act.Body.SIT; patient.act.bend = 0.3f; patient.act.lookPitch = -0.35f
+        if (sitting) { put(patient, q[0], q[1], quayZ + 0.45f, q[3]); patient.act.body = Act.Body.SIT; patient.act.seat = 0.45f; patient.act.bend = 0.3f; patient.act.lookPitch = -0.35f
             val fx = cos(q[3]); val fy = sin(q[3]); patient.hold(false, Grip.Kind.FLAT, q[0] + fx * 0.24f, q[1] + fy * 0.24f, quayZ + 0.92f, -fy, fx, 0f, fx, fy, 0.2f) }
         else lie(q[0], q[1], quayZ + 0.02f, q[3])
         patient.aboard = 0f
@@ -316,7 +324,7 @@ class AmbulanceScene(val rescue: Boolean, val side: Float, val berthE: Float, va
                 val k = ramp(t, tDown, tFree); val d0 = tFree + 0.7f
                 put(me, gx - 0.55f * k, side * outM, quayZ, -side * PI.toFloat() / 2f + 0.6f * k); put(para, gx - 0.55f * k, side * out0, quayZ, side * PI.toFloat() / 2f)
                 if (t > d0) { val s = gone(t - d0, homeLen, WALK_V); follow(me, gateToHelm, s); if (s < 2.6f) me.act.x -= 0.55f * (1f - s / 2.6f) }
-                val dp = d0 - 0.5f; val lp = homeLen - 4.6f
+                val dp = d0 - 0.5f; val lp = homeLen - 3.55f
                 if (t > dp) { val s = 2f * AmbBoat.CARRIER_X + gone(t - dp, lp - 2f * AmbBoat.CARRIER_X, WALK_V); follow(para, gateToHelm, s); para.act.x -= 0.55f * (1f - ((s - 2.48f) / 0.5f).coerceIn(0f, 1f)); if (s > lp - 0.05f) sit(para, AmbBoat.SEAT_CREW, PI.toFloat() / 2f) }
                 if (t > duration - 0.35f) sit(me, AmbBoat.HELM_SEAT, 0f)
             }
