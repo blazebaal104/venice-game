@@ -1,0 +1,52 @@
+<string>:21: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/fish_stall.py:109: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.62, .72, .86, 1); bg.inputs[1].default_value = strength
+/home/runner/work/venice-game/venice-game/tools/blender/jobs/fish_stall.py:118: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  g = bpy.data.meshes.new('g'); g.from_pydata([(-30, -30, z), (30, -30, z), (30, 30, z), (-30, 30, z)], [], [(0, 1, 2, 3)]); go = bpy.data.objects.new('g', g); S.collection.objects.link(go); gm = bpy.data.materials.new('g'); gm.use_nodes = True; b = gm.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*rgb, 1); b.inputs['Roughness'].default_value = .5; g.materials.append(gm); return go
+00:15.841  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/s_all.png'
+00:48.155  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/s_ice.png'
+01:04.279  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/s_back.png'
+01:24.646  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/s_board.png'
+01:33.031  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/s_lamp.png'
+display 14119 faces [1.457, 0.74, 1.052]
+awning 1078 faces [4.5, 1.286, 0.9]
+lamp 530 faces [0.4, 0.4, 1.136]
+board 1050 faces [0.88, 0.65, 1.251]
+tarp 1344 faces [1.802, 1.027, 0.791]
+notes 104 faces [0.147, 0.118, 0.015]
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+display 0 25600 triangles
+display 1 10239 triangles
+display 2 3583 triangles
+display 3 1152 triangles
+awning 0 2268 triangles
+awning 1 906 triangles
+awning 2 316 triangles
+awning 3 102 triangles
+lamp 0 1064 triangles
+lamp 1 425 triangles
+lamp 2 148 triangles
+lamp 3 46 triangles
+board 0 2028 triangles
+board 1 810 triangles
+board 2 282 triangles
+board 3 90 triangles
+tarp 0 2688 triangles
+tarp 1 1075 triangles
+tarp 2 376 triangles
+tarp 3 119 triangles
+notes 0 208 triangles
+notes 1 82 triangles
+notes 2 28 triangles
+notes 3 8 triangles
