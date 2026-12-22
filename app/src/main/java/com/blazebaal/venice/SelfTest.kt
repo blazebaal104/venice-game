@@ -18,6 +18,8 @@ import com.blazebaal.venice.ui.GameState
 import com.blazebaal.venice.ui.Settings
 import com.blazebaal.venice.ui.Screen
 import com.blazebaal.venice.core.Look
+import com.blazebaal.venice.core.PatrolCheck.Act as PA
+import com.blazebaal.venice.core.Pursuit.Phase as PH
 import kotlin.math.*
 
 object SelfTest {
@@ -269,7 +271,7 @@ object SelfTest {
             }
             if (id == "polizia") {
                 // a boat of the traffic stopped, its people in motion from outside and through your eyes; then people in the water
-                val PR = com.blazebaal.venice.jobs.PoliceRun; val PH = com.blazebaal.venice.core.Pursuit.Phase; val PA = com.blazebaal.venice.core.PatrolCheck.Act; var n = 0; var at0 = 0f
+                val PR = com.blazebaal.venice.jobs.PoliceRun; var n = 0; var at0 = 0f
                 l += Step("controllo-cerca", 240f, { JB.testLevels = -1; helm(0f, 0f); Controls.cameraMode = 0; val w = water(-330f, 380f); go(w[0], w[1], 0.7f); at0 = 0f }) {
                     if (PR.run == null && t > 12f && t - at0 > 4f) { at0 = t; PR.testLock()?.let { k -> if (k.dist > 26f) { val w = water(k.x - cos(k.pose[2]) * 16f, k.y - sin(k.pose[2]) * 16f); go(w[0], w[1], k.pose[2]) } else PR.tapStop = true } }
                     val r = PR.run; if (r != null && r.phase == PH.FLEE) { problem("ran away"); true } else r?.phase == PH.STOPPED }
