@@ -1,0 +1,9 @@
+01:09.459  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_sl_front.jpg'
+01:20.895  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_sl_portal.jpg'
+01:28.508  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_sl_along.jpg'
+01:33.709  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_sl_air.jpg'
+01:38.930  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_sl_far.jpg'
+01:52.690  render           | Saved: '/home/runner/work/venice-game/venice-game/blend-out/police_sl_night.jpg'
+Info: Baking map saved to internal image, save it externally or pack it
+police_sl.mesh 22891 triangles 349 KB
+police_sl_lod.mesh 8279 triangles 107 KB
