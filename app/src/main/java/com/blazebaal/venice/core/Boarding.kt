@@ -142,7 +142,7 @@ class Boarding {
     }
     /** how you stand there, into [a]; [busy]: what you are doing; [hand]: your right one when it holds something. True: it holds the papers */
     fun pose(a: Act, busy: PatrolCheck.Act?, hand: Grip): Boolean {
-        a.body = Act.Body.STAND; a.x = x; a.y = y; a.z = z; a.yaw = yaw; a.stance = if (walking) 0.20f else 0.30f; a.stride = 0f; a.left = null; a.right = null; a.lean = 0f; a.side = 0f; a.twist = 0f; a.lookYaw = 0f; footfall(a)
+        a.body = Act.Body.STAND; a.x = x; a.y = y; a.z = z; a.yaw = yaw; a.stance = if (walking) 0.20f else 0.30f; a.stride = 0f; a.left = null; a.right = null; a.lean = 0f; a.side = 0f; a.twist = 0f; a.lookYaw = 0f; a.soft = true; footfall(a)
         val stoop = !walking && (place == Place.STERN || busy == PatrolCheck.Act.SEARCH || busy == PatrolCheck.Act.JACKETS); a.bend = if (stoop) 0.32f else 0.03f; a.lookPitch = if (stoop) 0.45f else 0.08f
         if (hopping) { val m = s(0.15f, 0.7f) * (1f - s(2.7f, 3.2f)); a.lookPitch = 0.08f + 0.42f * m; a.bend = 0.03f + 0.13f * m; a.lean = 0.05f * m }       // eyes on the rail, a little forward
         val papers = !walking && busy == PatrolCheck.Act.DOCUMENTS; val blow = !walking && busy == PatrolCheck.Act.BREATH

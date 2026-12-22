@@ -356,7 +356,7 @@ class PoliceScene(private val ctx: Context) {
         val up = p.phase == Pursuit.Phase.BOARD || p.phase == Pursuit.Phase.CHECK
         if (p.phase == Pursuit.Phase.YIELD || p.phase == Pursuit.Phase.STOPPED || up || feet) {
             val o = officer ?: Actor(ctx).also { officer = it }; o.want(look)
-            side = p.side; stood = if (up) stood + dt else 0f; act.ground = null; act.hold = -1; val crossing = cross(p, dt, up)
+            side = p.side; stood = if (up) stood + dt else 0f; act.ground = null; act.hold = -1; act.soft = false; val crossing = cross(p, dt, up)
             if (crossing) { }
             else if (up && stood > 0.2f) {
                 act.body = Act.Body.STAND; act.x = -1.95f; act.y = side * 0.66f; act.z = SOLE; act.yaw = side * PI.toFloat() / 2f; act.stance = 0.34f

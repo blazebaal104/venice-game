@@ -317,7 +317,7 @@ class BodyPose(val rig: BodyRig) {
             }
             // on steps and rails a leg comes to its full length all at once: the hips give way softly, and come back up slowly
             val need = max(0f, hip[2] - top)
-            if (act.ground != null && started && stepDt > 0f) { give += (need - give) * (1f - exp(-stepDt * (if (need > give) 26f else 7f))); hip[2] -= max(give, need - 0.022f) * (1f - lie) } else { give = need; hip[2] += (top - hip[2]) * (1f - lie) }
+            if (act.soft && started && stepDt > 0f) { give += (need - give) * (1f - exp(-stepDt * (if (need > give) 26f else 7f))); hip[2] -= max(give, need - 0.022f) * (1f - lie) } else { give = need; hip[2] += (top - hip[2]) * (1f - lie) }
         }
         if (cl > 0f) { for (q in 0..2) hip[q] += (cpos(0, q) - hip[q]) * cl; Mocap.matrix(cp, 9, m1, 0); mix(hipD, 0, m1, 0, cl, hipD, 0) }
         back()
