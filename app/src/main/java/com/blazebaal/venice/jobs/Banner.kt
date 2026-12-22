@@ -52,7 +52,7 @@ object Banners {
             }
             "polizia" -> {
                 val r = PoliceRun.run; val job = "POLIZIA LOCALE"
-                if (r == null) return if (PoliceRun.offer != null) b(job, "Chiamata dalla centrale") else PoliceRun.crate?.let { b(job, "Recupera le casse: passaci vicino piano", "Cassa in acqua", true) } ?: b(job, "In ascolto: aspetta la chiamata")
+                if (r == null) return PoliceRun.crate?.let { b(job, "Recupera le casse: passaci vicino piano", "Cassa in acqua", true) } ?: PoliceRun.going?.let { b(job, it.kind.label, it.at.name, true) } ?: b(job, "Pattugliamento libero", "vai dove vuoi", side = "★ ${String.format(java.util.Locale.ITALY, "%.1f", PoliceRun.standing)}")
                 val c = r.call; val kmh = "${(kotlin.math.abs(r.boat.surge) * 3.6f).toInt()} km/h"
                 return when (r.phase) {
                     com.blazebaal.venice.core.Pursuit.Phase.SPOT -> if (c.kind.help) b(job, "Raggiungi la barca in avaria", c.title, true, side = "SOCCORSO")

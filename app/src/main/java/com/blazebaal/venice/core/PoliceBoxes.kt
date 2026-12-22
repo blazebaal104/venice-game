@@ -17,6 +17,8 @@ class PoliceBoxes(val lay: HudSafe.Layout) {
     fun escape(top: Float): FloatArray { val a = lay.margin + 226 * s; val b = lay.w - lay.margin - 164 * s; val w = min(b - a, 300 * s); val m = (a + b) / 2; return floatArrayOf(m - w / 2, top + 5 * s, m + w / 2, top + 21 * s) }
     /** the dispatch card */
     fun offer(top: Float): FloatArray { val a = lay.margin + 226 * s; val b = lay.w - lay.margin - 164 * s; val w = min(b - a, 380 * s); val m = (a + b) / 2; return floatArrayOf(m - w / 2, top + 8 * s, m + w / 2, top + 8 * s + 158 * s) }
+    /** what the radio says, a line under the banner; with its two answers at the right end */
+    fun radio(top: Float): FloatArray { val q = offer(top); return floatArrayOf(q[0], q[1], q[2], q[1] + 50 * s) }
     /** the papers: over everything (the boat is tied up) */
     val papers: FloatArray get() { val w = min(lay.w - 2 * lay.margin, 520 * s); val h = min(lay.h - 2 * lay.margin, 306 * s); return floatArrayOf(lay.w / 2 - w / 2, lay.h / 2 - h / 2, lay.w / 2 + w / 2, lay.h / 2 + h / 2) }
 }
