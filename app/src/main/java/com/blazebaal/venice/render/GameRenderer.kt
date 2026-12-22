@@ -1445,7 +1445,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var scrapeSnd = 0f; private var vzMin = 0f; private var slapCd = 0f
     private fun feedAudio(paused: Boolean) {
         Audio.paused = paused; Audio.menu = false
-        Audio.master = Settings.volMaster; Audio.engineVol = Settings.volEngine; Audio.ambienceVol = Settings.volAmbience
+        Audio.master = Settings.volMaster; Audio.engineVol = Settings.volEngine; Audio.ambienceVol = Settings.volAmbience; Audio.sfxVol = Settings.volSfx; Audio.trafficVol = Settings.volTraffic
+        Audio.siren = com.blazebaal.venice.jobs.PoliceRun.on && com.blazebaal.venice.jobs.PoliceRun.chase?.phase == com.blazebaal.venice.core.Chase.Phase.CHASE
         Audio.boatMute = wreckT >= 0f || respawnHold > 0f
         Audio.engineOn = Controls.engineOn && !Fuel.dry && !(Fuel.sputtering && Fuel.power < 0.5f); Audio.throttle = Controls.throttle() * Fuel.power; Audio.speed = abs(boat.surge)
         Audio.trim = Controls.trim; Audio.airborne = boat.airborne
