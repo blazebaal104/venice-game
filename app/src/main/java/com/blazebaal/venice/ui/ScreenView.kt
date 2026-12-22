@@ -510,7 +510,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (gui.topBar("Lavori", W, m)) { c.restoreToCount(sv0); Controls.menuBoatRect = IntArray(4); Controls.menuTaxi = false; open(Screen.NONE); return }
         // the profile: every job's numbers, the records, the achievements
         run {
-            val pr = RectF(W - m - 150 * dp, m + 6 * dp, W - m, m + 40 * dp)
+            // beside the title: at the right end it covered "Fine" and the money
+            val px = m + 4 * dp + ink.width("Lavori", 26f, Theme.black) + 20 * dp
+            val pr = RectF(px, m + 1 * dp, px + 150 * dp, m + 35 * dp)
             ink.panel(pr, pr.height() / 2, Color.argb(160, 255, 214, 90))
             ink.icon("trophy", pr.left + 18 * dp, pr.centerY(), Theme.YELLOW, 0.7f)
             ink.label("PROFILO  ${com.blazebaal.venice.core.Achievements.unlocked.size}/${com.blazebaal.venice.core.Achievements.GOALS.size}", pr.left + 34 * dp, pr.centerY() + 4 * dp, 11.5f, Theme.TEXT, face = Theme.black, spacing = 0.05f)
