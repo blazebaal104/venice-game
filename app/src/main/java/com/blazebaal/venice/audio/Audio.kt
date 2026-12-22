@@ -42,6 +42,14 @@ object Audio {
     @Volatile var siren = false
     /** it is an ambulance's: its own two notes, brighter, with the walls answering */
     @Volatile var sirenAmb = false
+    /** how loud the sirens are (their own slider) */
+    @Volatile var sirenVol = 0.8f
+    /** you are inside a cabin with the panes shut (0..1): what is outside comes through them */
+    @Volatile var cabin = 0f
+    /** what moves through the city making a noise of its own: id, kind (MOVE_*), x, y, z, heading, how hard it works 0..1.
+     *  Each is followed from one moment to the next, so it is heard coming, passing and going */
+    @Volatile var movers: List<FloatArray> = emptyList()
+    const val MOVE_SIREN = 0f; const val MOVE_HELI = 1f
     private var sirenPh = 0.0; private var sirenT = 0f; private var sirenEnv = 0f; private val sirenLp = OnePole()
     @Volatile var engineOn = true
     @Volatile var throttle = 0f; @Volatile var speed = 0f; @Volatile var trim = 0f; @Volatile var airborne = false
@@ -376,13 +384,13 @@ object Audio {
         Clip(SR, ShortArray(n) { (pcm[it] * 24000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0))
     }
     @Volatile private var bank: Map<String, Clip> = emptyMap()
-    private fun loadBank(c: Context) {
+    private fun loadBank(c: Context) { val m = HashMap<String, Clip>(); loadBank(c, "sfx.bank", m); loadBank(c, "police.bank", m); bank = m }
+    private fun loadBank(c: Context, file: String, m: HashMap<String, Clip>) {
         try {
-            val bytes = c.assets.open("sfx.bank").use { it.readBytes() }
+            val bytes = c.assets.open(file).use { it.readBytes() }
             val bb = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             if (bb.get() != 'S'.code.toByte() || bb.get() != 'F'.code.toByte() || bb.get() != 'X'.code.toByte() || bb.get() != '1'.code.toByte()) return
             val n = bb.short.toInt() and 0xFFFF
-            val m = HashMap<String, Clip>()
             repeat(n) {
                 val ln = bb.get().toInt() and 0xFF
                 val nb = ByteArray(ln); bb.get(nb)
@@ -394,7 +402,6 @@ object Audio {
                 bb.position(bb.position() + frames * 2)
                 m[name] = Clip(sr, pcm, marks)
             }
-            bank = m
         } catch (_: Throwable) { }
     }
     private fun clip(name: String): Clip? = bank[name]
@@ -424,6 +431,41 @@ object Audio {
         }
     }
     private fun loopOf(name: String): Loop? = clip(name)?.let { Loop(it, rnd.nextDouble()) }
+
+    // ================================================================ what moves: sirens, the helicopter
+    private class Mover(val id: Int, val kind: Float) {
+        var d = -1f; var v = 0f; var rate = 1f; var rateTo = 1f; var env = 0f; var seen = true
+        var gl = 0f; var gr = 0f; var tl = 0f; var tr = 0f; var send = 0f; var a = 1f; var a2 = 1f; var work = 0.6f; var ga = 0f; var gb = 0f; var gc = 0f
+        val lp = OnePole(); val lp2 = OnePole(); val lq = OnePole(); var x: Loop? = null; var y: Loop? = null; var z: Loop? = null
+    }
+    private val moving = ArrayList<Mover>()
+    private fun moveBlock(dt: Float) {
+        val now = movers
+        for (m in moving) m.seen = false
+        for (q in now) {
+            val id = q[0].toInt(); val m = moving.firstOrNull { it.id == id && it.kind == q[1] } ?: run {
+                if (moving.size >= 4) null else Mover(id, q[1]).also { n -> if (n.kind == MOVE_SIREN) n.x = clip("siren")?.let { Loop(it, if (id == 0) 0.0 else rnd.nextDouble()) } else { n.x = loopOf("rotor"); n.y = loopOf("thump"); n.z = loopOf("turbine") }; moving.add(n) }
+            } ?: continue
+            m.seen = true
+            val dx = q[2] - lx; val dy = q[3] - ly; val flat = hypot(dx, dy); val d = kotlin.math.sqrt(flat * flat + q[4] * q[4]).coerceAtLeast(1f)
+            // the speed it comes or goes at, read off the distance and smoothed: a jump of the camera is not a speed
+            if (m.d < 0f) m.d = d
+            val v = (d - m.d) / dt; m.d = d; if (abs(v) < 95f) m.v += (v - m.v) * (1f - exp(-dt * 5f)) else m.v *= 0.9f
+            m.rateTo = 343f / (343f + m.v)
+            val side = if (flat > 0.5f) (dx * sin(lyaw) - dy * cos(lyaw)) / flat * min(1f, flat / 12f) else 0f; val wall = 1f - 0.62f * cabin
+            m.work += (q[6] - m.work) * min(1f, dt * 1.5f)
+            val g: Float
+            if (m.kind == MOVE_SIREN) { g = 0.60f / (1f + (d / 30f).pow(1.25f)) * wall * sirenVol; m.a = coef((13000f / (1f + d / 95f)) * (1f - 0.86f * cabin)); m.send = 0.25f + 0.75f * nearLand }
+            else {
+                // ahead of it the blades slap, behind it the turbines whine; far off only the thump is left
+                val front = if (flat > 1f) -(cos(q[5]) * dx + sin(q[5]) * dy) / flat else 0f
+                g = 1.15f * wall * sfxVol; m.a = coef((9500f / (1f + d / 120f)) * (1f - 0.72f * cabin)); m.a2 = coef(700f / (1f + d / 900f))
+                m.ga = (0.62f + 0.30f * m.work) / (1f + (d / 62f).pow(1.35f)); m.gb = (0.85f + 0.40f * m.work + 0.35f * max(0f, front)) / (1f + (d / 150f).pow(1.2f)); m.gc = (0.34f - 0.20f * front) / (1f + (d / 45f).pow(1.6f)); m.send = 0.22f + 0.4f * nearLand
+            }
+            m.tl = (0.5f - 0.40f * side + 0.05f) * g * master; m.tr = (0.5f + 0.40f * side + 0.05f) * g * master
+        }
+        val it = moving.iterator(); while (it.hasNext()) { val m = it.next(); if (!m.seen && m.env < 0.003f) it.remove() }
+    }
 
     // ================================================================ one-shot voices
     private const val T_CLIP = 0; private const val T_THUD = 1; private const val T_CHURN = 2; private const val T_SUB = 3; private const val T_SCRAPE = 4
@@ -748,6 +790,7 @@ object Audio {
 
         // ---- ACTV boats: the 5 nearest get a voice; the others fade out
         updateBoats(master * trafficVol * (0.4f + 0.6f * engineVol))
+        moveBlock(N * dt)
 
         // bells on the hour (a few strokes), seagulls now and then; the clock only needs
         // checking once a second, not once per 512-sample block
@@ -923,7 +966,15 @@ object Audio {
                 sl += s * hn.pl; sr += s * hn.pr; send += s * 0.7f
                 h++
             }
-            // ---------------- the siren: two tones, 650 and 950 Hz, swapping every 0.6 s, softened
+            // ---------------- what moves: the police's sirens and the helicopter (moveBlock)
+            var mi = 0
+            while (mi < moving.size) {
+                val m = moving[mi]; mi++
+                m.env += ((if (m.seen) 1f else 0f) - m.env) * 0.00025f; m.rate += (m.rateTo - m.rate) * 0.0006f; m.gl += (m.tl - m.gl) * 0.0008f; m.gr += (m.tr - m.gr) * 0.0008f
+                val s = if (m.kind == MOVE_SIREN) m.lp2.lp(m.lp.lp(m.x?.next(m.rate) ?: 0f, m.a), m.a) else m.lp.lp((m.x?.next(m.rate) ?: 0f) * m.ga + (m.z?.next(m.rate * (0.94f + 0.08f * m.work)) ?: 0f) * m.gc, m.a) + m.lq.lp(m.y?.next(m.rate) ?: 0f, m.a2) * m.gb * 1.7f
+                val o = s * m.env; sl += o * m.gl; sr += o * m.gr; send += o * (m.gl + m.gr) * 0.5f * m.send
+            }
+            // ---------------- the ambulance's siren: its own two tones
             if (siren || sirenEnv > 0.001f) {
                 sirenEnv += ((if (siren) 1f else 0f) - sirenEnv) * 0.0004f
                 sirenT += 1f / SR

@@ -361,7 +361,7 @@ object PoliceRun {
         taking = t.id; gone = null; result = null; mine = null; run = p; last = null; wpT = 0f; tile = Int.MIN_VALUE; lock = null; p.siren = true
         p.update(0.001f, boat.x, boat.y, boat.heading, boat.surge, ev)
     }
-    private val air = ArrayList<PatrolRadio.Ev>(); private var wageT = 0f; private var sirenT = 0f
+    private val air = ArrayList<PatrolRadio.Ev>(); private var wageT = 0f
     private fun speak(who: String, text: String, i: PatrolRadio.Incident?) {
         line = Line(who, text, i); Audio.event(Audio.EV_RADIO, if (who == PatrolRadio.YOU) 0.5f else 0.8f)
         PoliceVoice.say(if (who == PatrolRadio.ROOM || who == PatrolRadio.YOU) text else "$who: $text", if (who == PatrolRadio.YOU) PoliceVoice.OFFICER else PoliceVoice.RADIO)
@@ -371,7 +371,7 @@ object PoliceRun {
     private var lateNews: Pair<Citizen?, Float>? = null
     private fun rate(by: Float, why: String) { standing = (standing + by).coerceIn(0f, 5f); if (by < 0f) Events.post("VALUTAZIONE  ${String.format(java.util.Locale.ITALY, "%.1f", standing)}", Events.WARN, why, cooldownMs = 0) }
     private fun calls(dt: Float, boat: Boat, world: WorldMap, ctx: Context) {
-        val x = boat.x; val y = boat.y
+        val x = boat.x; val y = boat.y; lastX = x; lastY = y
         val rd = radio ?: PatrolRadio((JobPoints.points ?: return).filter { it.name.isNotBlank() }, shift).also { it.begin(x, y); radio = it }
         if (tapRadio) { tapRadio = false; radioOn = !radioOn; if (!radioOn) { line = null; PoliceVoice.hush(); PoliceVoice.warm() }; Events.post(if (radioOn) "RADIO ACCESA" else "RADIO SPENTA", Events.INFO, if (radioOn) "" else "la centrale non ti chiamerà", cooldownMs = 0); ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit().putBoolean("police_radio", radioOn).apply() }
         if (run == null && tapSiren) freeSiren = !freeSiren
@@ -400,9 +400,10 @@ object PoliceRun {
         }
         // the wage of being out there at all, by the quarter of an hour of play
         wageT += dt; if (wageT > 150f) { wageT = 0f; val e = JobRules.eurHour / 3600f * 150f * 0.3f; earned += e; Jobs.credit(e); save(ctx) }
-        // the others' sirens in the distance
-        sirenT -= dt; if (sirenT <= 0f) { sirenT = Audio.SIREN_S; rd.patrols.filter { it.siren }.minByOrNull { hypot(it.x - x, it.y - y) }?.let { if (hypot(it.x - x, it.y - y) < 650f) Audio.event(Audio.EV_SIREN, 1f, it.x, it.y) } }
     }
+    /** the patrols with their siren on, the two nearest: number, x, y */
+    fun sirens(): List<FloatArray> { val rd = radio ?: return emptyList(); val out = ArrayList<FloatArray>(2); try { for (p in rd.patrols) if (p.siren && hypot(p.x - lastX, p.y - lastY) < 900f) out.add(floatArrayOf(p.n.toFloat(), p.x, p.y)) } catch (e: ConcurrentModificationException) { }; if (out.size > 2) { out.sortBy { hypot(it[1] - lastX, it[2] - lastY) }; return out.subList(0, 2) }; return out }
+    private var lastX = 0f; private var lastY = 0f
     private var radioWay: Future<FloatArray?>? = null
     private fun pay(eur: Float, stars: Int, what: String, ctx: Context) { count++; earned += eur; Jobs.credit(eur); JobStats.task("polizia", eur, stars.toFloat()); save(ctx); result = Result(eur, stars, what); Events.post("SERVIZIO CONCLUSO  € ${JobStats.euro(eur)}", Events.GOOD, what, cooldownMs = 0, life = 3500L) }
     /** on your way: the boat it is about is worked out on the worker, near the place the radio named */

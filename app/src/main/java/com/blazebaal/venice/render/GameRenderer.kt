@@ -1459,7 +1459,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun feedAudio(paused: Boolean) {
         Audio.paused = paused; Audio.menu = false
         Audio.master = Settings.volMaster; Audio.engineVol = Settings.volEngine; Audio.ambienceVol = Settings.volAmbience; Audio.sfxVol = Settings.volSfx; Audio.trafficVol = Settings.volTraffic
-        Audio.siren = com.blazebaal.venice.jobs.PoliceRun.sirenOn || com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
+        Audio.siren = com.blazebaal.venice.jobs.AmbulanceRun.sirenOn; policeNoise()
         Audio.sirenAmb = com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
         Audio.boatMute = wreckT >= 0f || respawnHold > 0f
         Audio.engineOn = Controls.engineOn && !Fuel.dry && !(Fuel.sputtering && Fuel.power < 0.5f); Audio.throttle = Controls.throttle() * Fuel.power; Audio.speed = abs(boat.surge)
@@ -1620,6 +1620,16 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private var winLit = 0f; private var lampLit = 0f; private var stars = 0f; private var dusk = 0f; private var nightExposure = 1f
     private var dayClock = 0f
+
+    /** the sirens in the air: yours, and the patrols' that are on their way somewhere, each from where it is */
+    private fun policeNoise() {
+        val pr = com.blazebaal.venice.jobs.PoliceRun; if (!pr.on) { if (Audio.movers.isNotEmpty()) Audio.movers = emptyList(); Audio.cabin = 0f; return }
+        val out = ArrayList<FloatArray>(4)
+        fun put(id: Float, kind: Float, x: Float, y: Float, z: Float, h: Float, w: Float) { if (out.size < 4) out.add(floatArrayOf(id, kind, x, y, z, h, w)) }
+        if (pr.sirenOn) put(0f, Audio.MOVE_SIREN, boat.x, boat.y, 2f, boat.heading, 1f)
+        for (q in pr.sirens()) put(q[0], Audio.MOVE_SIREN, q[1], q[2], 2f, 0f, 1f)
+        Audio.movers = out; Audio.cabin += ((if (Controls.cameraMode == 2 && !police.feet) 1f else 0f) - Audio.cabin) * 0.06f
+    }
 
     // ---- the boat's own lights, cast on the world (Shaders.boatRad / boatOnWater): the beam from the bow (the
     // workshop's spotlight bar, or the searchlight switch on the dash), the glow round the boat (nav lights and the
