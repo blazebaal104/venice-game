@@ -90,6 +90,12 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     @Volatile var sirenX = Float.NaN; @Volatile var sirenY = Float.NaN
     /** the player's hull: half length, half beam */
     var playerHalfLen = 3.24f; var playerHalfBeam = 1.32f
+    /** the police are about on a shift: most keep to the limits then, a good quarter doesn't (else everybody runs, as in the city) */
+    @Volatile var law = false
+    /** km/h that boat [n] thinks fit where the water is this wide */
+    private fun lawful(n: Npc): Float { val lim = Waterways.of(if (n.width >= 117f) 200f else n.width).limit; return if (n.style == 2) lim * (1.35f + (n.id % 7) * 0.13f) else lim * (0.72f + (n.id % 5) * 0.06f) }
+    /** the police have it now: gone from here (NpcRunner.take) */
+    fun give(id: Int) { npcs.removeAll { it.id == id } }
     private var playerH = 0f
     /** where the host's camera looks (not the hull): a boat spawning astern of the hull can still be right in
      *  front of the eyes when looking round, which is exactly the pop-in people report */
@@ -439,6 +445,8 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         if (bend > 0.05f) { val rad = look / (2f * sin(bend / 2f)); vWant = min(vWant, max(1.5f, sqrt(2.5f * rad))) }
         if (n.state == ARRIVED || toEnd < 30f) vWant = min(vWant, max(0.3f, toEnd * 0.12f))
         if (toEnd < 30f + n.speed * n.speed / 5f) vWant = min(vWant, max(2f, sqrt(2f * 2.5f * toEnd)))
+
+        if (law) vWant = min(vWant, lawful(n) / 3.6f)
 
         // ---- the players (the host and everyone else in the room): when and how close will we pass, and what
         // the rules say. Every player counts, not just the host: an NPC that only kept clear of the host drove

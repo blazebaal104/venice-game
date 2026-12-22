@@ -135,9 +135,12 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
             Phase.ORDER -> order(dt, px, py, ev)
             Phase.FLEE -> flee(dt, px, py, ph, pv, ev)
             Phase.YIELD -> yields(dt, ev)
-            Phase.STOPPED -> { hold(dt); if (dist > 220f) lose("Ti sei allontanato e se n'è andata", ev) }
+            Phase.STOPPED -> { hold(dt); val z = call.citizen
+                // stopped, and then not: as you come up they open it again
+                if (z != null && z.reaction == Citizen.Reaction.STOPS_THEN_BOLTS && !bolted && dist < 17f && phaseT > 2f) { bolted = true; ev.add(Ev.Say(z.name, line("flee"))); run(ev); return }
+                if (dist > 220f) lose("Ti sei allontanato e se n'è andata", ev) }
             Phase.BOARD -> board(dt, ev)
-            Phase.CHECK -> hold(dt)
+            Phase.CHECK -> { hold(dt); check?.update(dt) }
             Phase.LEAVE -> leave(dt)
             Phase.DONE, Phase.LOST -> leave(dt)
         }
@@ -199,14 +202,33 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         if (dist < 34f && seen) { ev.add(Ev.Say(call.papers.name, "Meno male! Il motore non parte più, andavamo alla deriva!")); go(Phase.STOPPED) }
         else if (phaseT > 300f && dist > 500f) lose("L'ha aiutata un'altra barca", ev)
     }
+    /** the person stopped, once you are alongside: what you ask and find (only for boats of the traffic) */
+    var check: PatrolCheck? = null; private set
+    var checkOf: ((PoliceCall) -> PatrolCheck)? = null
+    private var orders = 0; private var bolted = false; private val said = HashSet<String>()
+    private fun line(k: String) = PatrolLines.pick(rnd, said, *(if (call.citizen?.foreign == true) arrayOf("en.$k", k) else arrayOf(k)))
     val canOrder get() = !call.kind.help && phase == Phase.SPOT && seen && dist < 95f && (call.kind != PoliceCall.Kind.SPEED || measured > 0f)
     /** "Accosta!" */
     fun order(ev: MutableList<Ev>): Boolean {
         if (!canOrder) return false
-        go(Phase.ORDER); ev.add(Ev.Say("Tu", "Polizia locale! Accosta!")); return true
+        go(Phase.ORDER); orders++; ev.add(Ev.Say("Tu", if (orders > 1) "Ehi, lei! Ho detto accosti!" else if (call.citizen != null) "Polizia locale, accosti per favore!" else "Polizia locale! Accosta!")); return true
     }
     private fun order(dt: Float, px: Float, py: Float, ev: MutableList<Ev>) {
         goal = call.cruise * 0.6f; pilot.offset = 0f; look(dt, back(px, py))
+        val c = call.citizen
+        if (c != null) {
+            // everybody has their own way of being told to stop
+            if (phaseT < 1.7f) return
+            when (c.reaction) {
+                Citizen.Reaction.FLEES -> { ev.add(Ev.Say(c.name, line("flee"))); run(ev) }
+                Citizen.Reaction.LOOKS_FOR_A_SPOT -> { goal = 2.6f; if (phaseT - dt < 1.7f) ev.add(Ev.Say(c.name, line("spot"))); if (phaseT > 8f && Waterways.across(world, boat.x, boat.y, 40f) > 9f || phaseT > 20f) go(Phase.YIELD) }
+                Citizen.Reaction.PRETENDS -> if (orders < 2 && !(siren && phaseT > 7f)) { goal = call.cruise; if (phaseT - dt < 1.7f) ev.add(Ev.Say(c.name, line("pretend"))); if (phaseT > 9f) go(Phase.SPOT) } else go(Phase.YIELD)
+                Citizen.Reaction.COMPLAINS -> { if (phaseT - dt < 1.7f) ev.add(Ev.Say(c.name, line("complain"))); if (phaseT > 3f) go(Phase.YIELD) }
+                Citizen.Reaction.BREAKS_DOWN -> { engine = 0.3f; ev.add(Ev.Say(c.name, line("broken"))); go(Phase.YIELD) }
+                else -> { ev.add(Ev.Say(c.name, line(if (c.foreign) "hello" else "surrender").let { if (c.foreign) it else "Va bene, mi fermo!" })); go(Phase.YIELD) }
+            }
+            return
+        }
         if (phaseT > 1.7f) if (call.flees) { ev.add(Ev.Say("Sospetto", listOf("Col cavolo!", "Non mi prendete!", "Tieniti forte!")[rnd.nextInt(3)])); run(ev) }
             else { ev.add(Ev.Say(call.papers.name, "Va bene, va bene, mi fermo.")); go(Phase.YIELD) }
     }
@@ -309,6 +331,7 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         Mooring.glide(k, ax, ay, ah, bx, by, bh, nx, ny, out); auto?.let { it.x = out[0]; it.y = out[1]; it.h = out[2] }
         line = ((phaseT - dur * 0.75f) / 1.1f).coerceIn(0f, 1f)
         if (phaseT > dur + 1.2f && call.kind.help) { strain = 0f; ev.add(Ev.Say("Tu", "Tranquilli, vi portiamo a riva. Cima a poppa!")); go(Phase.TOW) }
+        else if (phaseT > dur + 1.2f && call.citizen != null) { if (check == null) check = checkOf?.invoke(call) ?: PatrolCheck(call.citizen, 2026, 12, call.overBy); check!!.open(); go(Phase.CHECK) }
         else if (phaseT > dur + 1.2f) { go(Phase.CHECK); ev.add(Ev.Say("Tu", "Documenti della barca e patente, per favore.")); ev.add(Ev.Say(call.papers.name, call.papers.says)) }
     }
 
@@ -370,8 +393,26 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         if (q != null) { berth = q; wantNext = false; pilot.follow(null); want = floatArrayOf(boat.x, boat.y, q.cx, q.cy) }
         go(Phase.LEAVE); return true
     }
+    /** the decision at the end of a stop of your own; null while there is none */
+    var ended: PatrolCheck.Verdict? = null; private set
+    var outcome: PatrolCheck.Outcome? = null; private set
+    fun conclude(v: PatrolCheck.Verdict, ev: MutableList<Ev>): Boolean {
+        val k = check ?: return false
+        if (phase != Phase.CHECK) return false
+        val o = k.decide(v); ended = v; outcome = o; k.log.lastOrNull()?.let { ev.add(Ev.Say(it.who, it.text)) }
+        // paid for the work, never for the fine
+        val eur = JobRules.eurHour / 3600f * (46f + min(k.clock, 95f) + (if (clock > 0f) clock * 0.9f else 0f)) * (1f + 0.03f * levels) * o.pay
+        ev.add(Ev.Paid(eur, o.stars, "${v.label}${if (o.fine > 0) ", verbale da € ${o.fine}" else ""}: ${o.why.replaceFirstChar { it.lowercase() }}")); ev.add(Ev.Moor(2))
+        if (taken || v == PatrolCheck.Verdict.GROUND) {
+            val q = points.filter { it.kind == 0 && hypot(it.cx - boat.x, it.cy - boat.y) > 25f }.minByOrNull { hypot(it.cx - boat.x, it.cy - boat.y) }
+            if (q != null) { berth = q; wantNext = false; pilot.follow(null); want = floatArrayOf(boat.x, boat.y, q.cx, q.cy) }
+        }
+        go(Phase.LEAVE); return true
+    }
+    /** on its way again, a boat like the others: it can go back to the traffic */
+    val freed get() = phase == Phase.DONE && call.npc >= 0 && ended != null && ended!! <= PatrolCheck.Verdict.FINE
     /** a colleague has the wheel (after an arrest) */
-    val taken get() = verdict == Papers.Verdict.ARREST
+    val taken get() = verdict == Papers.Verdict.ARREST || ended == PatrolCheck.Verdict.ARREST || ended == PatrolCheck.Verdict.SEIZE
     /** what a crate picked up is worth */
     fun crateWorth() = reward() * 0.04f
     private var berth: CallPoint? = null
@@ -389,7 +430,7 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
         if (docked) { goal = 0f; return }
         if (phaseT < Mooring.PUSH_S + 0.8f) { goal = 0f; return }
         val d = if (q == null) 99f else hypot(q.cx - boat.x, q.cy - boat.y)
-        goal = if (verdict == Papers.Verdict.ARREST) 5.5f else 4.2f
+        goal = if (taken) 5.5f else 4.2f
         if (q != null && d < 14f) { goal = 1.2f; if (d < 6f) docked = true }
         if (phase == Phase.LEAVE && phaseT > Mooring.PUSH_S + 1f) go(Phase.DONE)
         if (phaseT > 100f) docked = true

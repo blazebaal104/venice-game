@@ -17,7 +17,7 @@ object Waterways {
         }
         return best
     }
-    fun of(width: Float) = when { width < 16f -> Water.RIO; width < 75f -> Water.CANAL; width < 150f -> Water.WIDE; else -> Water.LAGOON }
+    fun of(width: Float) = when { width < 16f -> Water.RIO; width < 75f -> Water.CANAL; width < 118f -> Water.WIDE; else -> Water.LAGOON }
     fun at(world: WorldMap, x: Float, y: Float) = of(across(world, x, y))
     /** what a reading is worth: 0 within the limit and the gauge's tolerance (5 %, at least 2 km/h), else km/h over */
     fun over(kmh: Float, limit: Int): Float = max(0f, kmh - max(2f, kmh * 0.05f) - limit)
