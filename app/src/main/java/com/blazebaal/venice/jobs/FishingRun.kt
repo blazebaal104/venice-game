@@ -37,7 +37,7 @@ object FishingRun {
             GameState.fishSell = false
             if (m != null) {
                 if (kotlin.math.abs(v) > 1.2f) Events.post("FERMA LA BARCA AL MOLO PER VENDERE", Events.WARN, cooldownMs = 0)
-                else { val eur = f.sell(m, dow, hour, System.currentTimeMillis(), ev); if (eur > 0f) Jobs.credit(eur) }
+                else { val eur = f.sell(m, dow, hour, System.currentTimeMillis(), ev); if (eur > 0f) { Jobs.credit(eur); JobStats.task("pesca", eur) } }
             }
         }
         // the reel's ratchet while winding in
@@ -61,11 +61,14 @@ object FishingRun {
         saveT -= dt; if (saveT <= 0f) { saveT = 20f; save(ctx) }
     }
 
+    /** the fish, the zones, your records: read once when the game opens (the diary can be read before any shift) */
+    @Synchronized fun load(assets: AssetManager, lat0: Double, lon0: Double, ctx: android.content.Context) {
+        if (FishData.loaded) return
+        FishData.parse(assets.open("jobs/fishing.txt").bufferedReader().readText(), lat0, lon0)
+        JobBook.loadFishing(ctx)
+    }
     fun start(assets: AssetManager, lat0: Double, lon0: Double, x: Float, y: Float, ctx: android.content.Context) {
-        if (!FishData.loaded) {
-            FishData.parse(assets.open("jobs/fishing.txt").bufferedReader().readText(), lat0, lon0)
-            JobBook.loadFishing(ctx)
-        }
+        load(assets, lat0, lon0, ctx)
         JobBook.active = JobBook.FISHER.id
         val z = FishData.nearestZone(x, y)
         if (z != null) GameState.jobWaypoint(z.x, z.y, z.name)

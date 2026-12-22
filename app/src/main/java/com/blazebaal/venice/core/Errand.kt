@@ -15,22 +15,18 @@ object ErrandData {
     class Def(val id: String, val title: String, val pickups: List<String>, val drops: List<String>, val load: Float,
               val base: Float, val perKm: Float, val kmh: Float, val kgMin: Float, val kgMax: Float, val health: Boolean)
     val defs = ArrayList<Def>()
-    /** per job: the three ladders' values at levels 0..5 (speed km/h, the second ladder, the third) */
-    val ladders = HashMap<String, Array<FloatArray>>()
     fun parse(text: String) {
-        defs.clear(); ladders.clear()
+        defs.clear()
         for (raw in text.lineSequence()) {
             val ln = raw.trim(); if (ln.isEmpty() || ln.startsWith("#")) continue
             val p = ln.split("|")
             when (p[0]) {
                 "job" -> defs.add(Def(p[1], p[2], p[3].split(",").map { it.trim() }, p[4].split(",").map { it.trim() }.filter { it.isNotEmpty() },
                     p[5].toFloat(), p[6].toFloat(), p[7].toFloat(), p[8].toFloat(), p[9].toFloat(), p[10].toFloat(), p[11] == "1"))
-                "ladder" -> { val a = ladders.getOrPut(p[1]) { Array(3) { FloatArray(6) } }; val i = p[2].toInt(); for (k in 0 until 6) a[i][k] = p[3 + k].toFloat() }
             }
         }
     }
     fun def(id: String) = defs.first { it.id == id }
-    fun lv(job: String, ladder: Int, level: Int) = ladders[job]?.get(ladder)?.get(level.coerceIn(0, 5)) ?: 0f
 }
 
 class Errand(val world: WorldMap, val def: ErrandData.Def, seed: Long) {
@@ -78,7 +74,7 @@ class Errand(val world: WorldMap, val def: ErrandData.Def, seed: Long) {
     fun assign(t: JobTrip) {
         a = t.a; b = t.b; toA = t.toA; runLen = t.run; special = t.special
         kg = if (def.kgMax > 0f) def.kgMin + (def.kgMax - def.kgMin) * rnd.nextFloat() else 0f
-        health = if (def.health) 60f + 35f * rnd.nextFloat() else 100f
+        health = if (def.health) 72f + 24f * rnd.nextFloat() else 100f
         intact = 1f; clock = 0f
         allowed = 25f + JobRules.parSeconds(def.id, runLen, 0f) * 1.35f
         phase = Phase.TO_A; auto = null; linesOn = false
@@ -99,7 +95,7 @@ class Errand(val world: WorldMap, val def: ErrandData.Def, seed: Long) {
                 if (def.health) {
                     // the patient: worse with time, much worse with knocks; the medical kit slows it
                     val care = 1f - 0.12f * careLevel
-                    health -= dt * 0.55f * care
+                    health -= dt * 45f / allowed * care
                     if (impact > 2f) health -= impact * 2.2f * care * (1f - 0.1f * hullLevel)
                     if (health <= 0f) { health = 0f; phase = Phase.RESULT; waitT = 0f; ev.add(Ev.Failed("Il paziente non ce l'ha fatta: corri, ma senza urti")); }
                 } else if (impact > 2f) intact = (intact - impact * 0.02f * (1f - 0.12f * careLevel)).coerceAtLeast(0f)

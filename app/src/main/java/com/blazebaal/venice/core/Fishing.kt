@@ -235,7 +235,7 @@ class Fishing(seed: Long = System.nanoTime()) {
     fun sell(m: FishData.Market, dow: Int, hour: Int, now: Long, ev: MutableList<Ev>): Float {
         if (!m.isOpen(dow, hour)) { ev.add(Ev.Info(closedText(m), false)); return 0f }
         if (hold.isEmpty()) { ev.add(Ev.Info("La stiva è vuota", false)); return 0f }
-        val eur = hold.sumOf { it.value(now, iceH, m.factor).toDouble() }.toFloat()
+        val eur = hold.sumOf { it.value(now, iceH, m.factor).toDouble() }.toFloat() * (1f + 0.03f * (baitLv + gearLv + holdLv))   // +3 % an upgrade, as every job
         val n = hold.size
         hold.clear(); earned += eur
         ev.add(Ev.Sold(eur, n, m.name))

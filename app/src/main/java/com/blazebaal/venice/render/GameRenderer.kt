@@ -156,6 +156,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (mapEdits.objects.isNotEmpty()) world.edits = mapEdits
             val map = world.map
             GameState.minX = map.minX; GameState.minY = map.minY; GameState.lat0 = map.lat0; GameState.lon0 = map.lon0
+            try { com.blazebaal.venice.jobs.FishingRun.load(ctx.assets, map.lat0, map.lon0, ctx) } catch (e: Exception) { android.util.Log.e("Venice", "fishing data", e) }
             mapBytes = bytes
         },
         "Preparo la cache dei quartieri" to {
@@ -1829,11 +1830,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (r[2] > r[0] && r[3] > r[1] && width > 0) {
             val kx = sc.w.toFloat() / (if (GameState.viewW > 0) GameState.viewW else width); val ky = sc.h.toFloat() / (if (GameState.viewH > 0) GameState.viewH else height)   // the rect is in view pixels; the GL surface may be smaller
             val vx = (r[0] * kx).toInt(); val vw = ((r[2] - r[0]) * kx).toInt(); val vh = ((r[3] - r[1]) * ky).toInt(); val vy = sc.h - (r[3] * ky).toInt()
-            glEnable(GL_SCISSOR_TEST); glScissor(vx, vy, vw, vh); glViewport(vx, vy, vw, vh)
+            // in a list that scrolls the hole above moves before this picture does: the dimmed ground reaches a little past it
+            val pad = if (Controls.menuTaxi) (28 * (sc.h / 360f)).toInt() else 0
+            glEnable(GL_SCISSOR_TEST); glScissor(vx - pad, vy - pad, vw + 2 * pad, vh + 2 * pad); glViewport(vx - pad, vy - pad, vw + 2 * pad, vh + 2 * pad)
             // no water, no box: the city behind is dimmed to the card's glass tone and the model floats over it
             glClear(GL_DEPTH_BUFFER_BIT)
             glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             dimP.use(); glUniform4f(dimP.loc("uCol"), 0.004f, 0.007f, 0.012f, 0.84f); skyTri?.draw()
+            if (pad > 0) glViewport(vx, vy, vw, vh)
             glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST)
             // spin: the finger sets the speed; released, it coasts and slows to a stop, then a slow idle turn resumes
             val sinceTouch = (System.nanoTime() - Controls.menuBoatTouchT) / 1e9f
@@ -2767,7 +2771,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             is TaxiShift.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, "", cooldownMs = 0)
             is TaxiShift.Ev.Knock -> Events.post(if (e.half >= 3) "URTO FORTE: -1,5 STELLE" else if (e.half == 2) "URTO: -1 STELLA" else "URTO LIEVE", Events.WARN, "il cliente se ne accorge", cooldownMs = 800)
             is TaxiShift.Ev.Paid -> {
-                Jobs.earn(e.fare + e.tip, e.stars.roundToInt())
+                Jobs.earn(e.fare + e.tip, e.stars.roundToInt()); com.blazebaal.venice.jobs.JobStats.task("taxi", e.fare + e.tip, e.stars)
                 GameState.taxiResult = "%.2f|%.2f|%.1f|%s|%s".format(java.util.Locale.ROOT, e.fare, e.tip, e.stars, e.method, e.line)
                 GameState.taxiResultAt = System.currentTimeMillis()
                 // the card at the top right shows the stars and the money; what the passenger says as they go is a line
@@ -2830,7 +2834,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val req = GameState.jobRequest
         if (req != null && jobGo == null) {
             GameState.jobRequest = null
-            if (wrecked() || respawnHold > 0f) return
+            if (wrecked() || respawnHold > 0f) { Events.post("UN MOMENTO", Events.WARN, "aspetta di essere di nuovo in acqua, poi scegli il lavoro", cooldownMs = 0); return }
             jobGo = req; jobOut = 0f; jobPointsLoad()
         }
         val go = jobGo ?: run { GameState.jobBlack = 0f; return }
@@ -2852,8 +2856,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else if (svc != null) { svc = null; damage = ownDamage; GameState.zones = zones.health.copyOf(); boat.topK = 1f; boat.thrustK = 1f; boat.turnK = 1f }
         if (Controls.cameraMode == 2) Controls.cameraMode = 0
         cameraHome(); GameState.black = 1f; respawnHold = 4f
-        if (go == "-") { Events.post("TURNO FINITO", Events.GOOD, "la tua barca è come l'hai lasciata", cooldownMs = 0); return }
-        introT = 0f; Controls.engineOn = true
+        if (go == "-") { Events.post("TURNO FINITO", Events.GOOD, "hai guadagnato € ${com.blazebaal.venice.jobs.JobStats.euro(com.blazebaal.venice.jobs.JobStats.shiftEarned)} · la tua barca è come l'hai lasciata", cooldownMs = 0); return }
+        introT = 0f; Controls.engineOn = true; com.blazebaal.venice.jobs.JobStats.shift(go)
         when (go) {
             "taxi" -> { com.blazebaal.venice.jobs.JobBook.active = "taxi"; GameState.taxiRequest = 1 }
             "merci", "ambulanza" -> com.blazebaal.venice.jobs.ErrandRun.start(go, world, ctx.assets)

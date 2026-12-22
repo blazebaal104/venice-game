@@ -1,6 +1,6 @@
 # The one place for the numbers every job shares (core/JobRules). Speeds in km/h, lengths in metres.
 # what an hour of a job is worth before skill: the water taxi's own hourly pay (measured: docs/jobs-balance.md)
-eurhour|2100
+eurhour|2500
 # boat|job|catalogue model ("own" = the player's boat, "taxi" = the taxi's own system)|top stock|top fully upgraded|thrust|turn|beam|length|air draught|cruise used for pay and deadlines
 boat|taxi|taxi|85|105|1|1|2.57|10.2|2.0|45
 boat|polizia|polizia_locale|110|140|1.25|1.1|2.55|8.4|2.45|70

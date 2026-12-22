@@ -108,7 +108,7 @@ class Traghetto(val world: WorldMap, private val pairs: List<Pair<CallPoint, Cal
     private fun pay(ev: MutableList<Ev>) {
         val quick = (90f / max(30f, clock)).coerceIn(0.6f, 1.6f)
         val metres = hypot(b!!.cx - a!!.cx, b!!.cy - a!!.cy)
-        val eur = JobRules.pay("traghetto", metres, want * 1.4f + 22f, (0.85f + 0.2f * (quick - 0.6f)) * (0.9f + want / 100f)) * (1f + 0.03f * (oarLevel + boatLevel + hullLevel))
+        val eur = JobRules.pay("traghetto", metres, want * 1.4f + 34f, (0.92f + 0.2f * (quick - 0.6f)) * (0.9f + want / 100f)) * (1f + 0.03f * (oarLevel + boatLevel + hullLevel))
         done++; earned += eur; if (clock < bestCross) bestCross = clock
         ev.add(Ev.Paid(eur, want, clock))
     }

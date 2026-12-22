@@ -56,7 +56,7 @@ object PoliceRun {
                     pending = exec.submit<FloatArray?> { try { pl.plan(e.x, e.y, e.tx, e.ty, coarse = 1.5f) } catch (t: Throwable) { null } }
                 }
                 is Chase.Ev.Arrested -> {
-                    count++; earned += e.eur; Jobs.credit(e.eur); save(ctx)
+                    count++; earned += e.eur; Jobs.credit(e.eur); JobStats.task("polizia", e.eur); save(ctx)
                     Events.post("ARRESTATO! € ${String.format("%.2f", e.eur).replace('.', ',')}", Events.GOOD, "in ${e.seconds.toInt()} s", cooldownMs = 0)
                     nextT = 8f
                 }

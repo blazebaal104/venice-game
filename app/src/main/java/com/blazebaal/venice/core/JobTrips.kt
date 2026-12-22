@@ -8,7 +8,8 @@ class JobTrip(val a: CallPoint, val b: CallPoint, /** metres by water to the pic
 
 object JobTrips {
     /** [pickups] / [drops]: names of call points, empty = any quay. Null when nothing fits (the caller says so) */
-    fun pick(job: String, points: List<CallPoint>, pickups: List<String>, drops: List<String>, x: Float, y: Float, planner: RoutePlanner, rnd: java.util.Random): JobTrip? {
+    fun pick(job: String, points: List<CallPoint>, pickupNames: List<String>, dropNames: List<String>, x: Float, y: Float, planner: RoutePlanner, rnd: java.util.Random): JobTrip? {
+        val pickups = pickupNames - "*"; val drops = dropNames - "*"        // * = any quay
         val rule = JobRules.boats.getValue(job); val range = JobRules.ranges.getValue(job)
         fun named(n: List<String>) = if (n.isEmpty()) points.filter { it.kind == 0 } else points.filter { it.name in n }
         fun len(ax: Float, ay: Float, p: CallPoint): Float? = planner.routeFit(ax, ay, p.cx, p.cy, rule.beam, rule.air)?.let { RoutePlanner.length(it) }

@@ -43,7 +43,7 @@ object ErrandRun {
                 else -> Audio.event(Audio.EV_DEPART, 1f, x, y)
             }
             is Errand.Ev.Paid -> {
-                Jobs.credit(e.eur)
+                Jobs.credit(e.eur); JobStats.task(r.def.id, e.eur, e.stars.toFloat())
                 val (n, earned) = counts[r.def.id] ?: (0 to 0f); counts[r.def.id] = (n + 1) to (earned + e.eur); save(ctx, r.def.id)
                 lastPaid = "${String.format("%.2f", e.eur)}|${e.stars}|${e.line}"; lastPaidAt = System.currentTimeMillis()
                 Events.post("PAGATO € ${String.format("%.2f", e.eur).replace('.', ',')}", Events.GOOD, e.line, cooldownMs = 0)
@@ -67,7 +67,7 @@ object ErrandRun {
             retry -= dt; if (retry > 0f) return
             val pts = JobPoints.points ?: return
             val pl = planner ?: RoutePlanner(world).also { planner = it }
-            pending = exec.submit<JobTrip?> { try { JobTrips.pick(r.def.id, pts, r.def.pickups.filter { it != "*" }, r.def.drops.filter { it != "*" }, x, y, pl, java.util.Random()) } catch (t: Throwable) { android.util.Log.e("Venice", "order", t); null } }
+            pending = exec.submit<JobTrip?> { try { JobTrips.pick(r.def.id, pts, r.def.pickups, r.def.drops, x, y, pl, java.util.Random()) } catch (t: Throwable) { android.util.Log.e("Venice", "order", t); null } }
         } else if (f.isDone) {
             pending = null
             val t = try { f.get() } catch (e: Exception) { null }

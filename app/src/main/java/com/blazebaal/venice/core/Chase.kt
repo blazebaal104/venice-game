@@ -81,7 +81,7 @@ class Chase(seed: Long) {
         if (bar >= 1f) {
             phase = Phase.ARRESTED; speed = 0f
             // the time it took (and the wait for the call) at the hourly rate, up to 20 % more for a quick one
-            val eur = JobRules.eurHour / 3600f * (clock + 25f) * (0.95f + 0.25f * (1f - clock / limit).coerceIn(0f, 1f)) * (1f + 0.03f * levels)
+            val eur = JobRules.eurHour / 3600f * (clock + 14f) * (0.95f + 0.25f * (1f - clock / limit).coerceIn(0f, 1f)) * (1f + 0.03f * levels)
             ev.add(Ev.Arrested(eur, clock)); return ev
         }
         lost = if (dist > reach) lost + dt else max(0f, lost - dt * 2f)

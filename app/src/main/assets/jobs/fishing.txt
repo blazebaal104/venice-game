@@ -3,13 +3,11 @@
 #
 # ---- economy and gear (one line each)
 # pay|multiplier on the market's price per kg (the game's money is faster than real money, like the taxi's fares)
-pay|3.0
+pay|7.4
 # hold|kg the hold takes at each Stiva level (0..5)
 hold|12|18|26|36|50|70
 # ice|hours of real time a catch keeps "freschissimo" on ice at each Stiva level; fish lose freshness after that
 ice|1.0|1.5|2.5|4|6|9
-# speed|top speed km/h while fishing at each Motore level
-speed|42|50|58|66|74|82
 # bite|seconds of the strike window at each Attrezzatura level (tap when the float goes under)
 bite|0.55|0.65|0.75|0.85|0.95|1.1
 # line|breaking tension at each Attrezzatura level (1 = the base line)

@@ -9,6 +9,9 @@ object JobStats {
     class S { var shifts = 0; var tasks = 0; var rated = 0; var stars = 0f; var earned = 0f; val average get() = if (rated == 0) 0f else stars / rated }
     private val all = HashMap<String, S>()
     private var ctx: Context? = null
+    /** the shift you are on: money so far */
+    @Volatile var shiftEarned = 0f; private set
+    fun euro(v: Float): String = String.format(java.util.Locale.ITALY, "%,d", v.roundToInt())
     fun of(id: String) = all.getOrPut(id) { S() }
     fun load(c: Context) {
         ctx = c.applicationContext
@@ -18,9 +21,9 @@ object JobStats {
             rated = p.getInt("js_${id}_rated", 0); stars = p.getFloat("js_${id}_stars", 0f); earned = p.getFloat("js_${id}_earned", p.getFloat("job_${id}_earned", 0f))
         }
     }
-    fun shift(id: String) { of(id).shifts++; save(id) }
+    fun shift(id: String) { shiftEarned = 0f; of(id).shifts++; save(id) }
     /** a task done and paid; [stars] 0 = this job isn't rated */
-    fun task(id: String, eur: Float, stars: Float = 0f) { of(id).apply { tasks++; earned += eur; if (stars > 0f) { rated++; this.stars += stars } }; save(id) }
+    fun task(id: String, eur: Float, stars: Float = 0f) { shiftEarned += eur; of(id).apply { tasks++; earned += eur; if (stars > 0f) { rated++; this.stars += stars } }; save(id) }
     private fun save(id: String) {
         val s = of(id); val e = ctx?.getSharedPreferences("venice", Context.MODE_PRIVATE)?.edit() ?: return
         e.putInt("js_${id}_shifts", s.shifts).putInt("js_${id}_tasks", s.tasks).putInt("js_${id}_rated", s.rated).putFloat("js_${id}_stars", s.stars).putFloat("js_${id}_earned", s.earned).apply()
@@ -39,7 +42,7 @@ object JobStats {
         if (avg > 0f) parts.add("voto ${String.format(java.util.Locale.ITALY, "%.1f", avg)} ★")
         if (bonus > 0) parts.add("paga +$bonus%")
         val eur = if (id == "pesca") JobBook.fishing.earned else s.earned
-        if (eur >= 1f) parts.add("€ ${String.format(java.util.Locale.ITALY, "%,d", eur.roundToInt())} guadagnati")
+        if (eur >= 1f) parts.add("€ ${euro(eur)} guadagnati")
         return parts.joinToString(" · ")
     }
 }

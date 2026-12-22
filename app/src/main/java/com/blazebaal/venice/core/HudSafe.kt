@@ -36,11 +36,11 @@ object HudSafe {
         private val leftMid = floatArrayOf(margin, margin + 114 * s, margin + 262 * s, margin + 166 * s)
         val leftDx = shiftX(leftMid[0], leftMid[1], leftMid[2], leftMid[3], cuts, w, gap)
         /** the fuel pill: under the speedometer (beside the damage card when that's on), its can button to its right */
-        fun fuelPill(): FloatArray = floatArrayOf(margin, margin + 104 * s, margin + 96 * s, margin + 130 * s).let { val d = shiftX(it[0], it[1], it[2], it[3], cuts, w, gap); it[0] += d; it[2] += d; it }
+        fun fuelPill(): FloatArray = floatArrayOf(margin, margin + 114 * s, margin + 96 * s, margin + 138 * s).let { val d = shiftX(it[0], it[1], it[2], it[3], cuts, w, gap); it[0] += d; it[2] += d; it }
         /** the cans' button: right of the pill, clear of the minimap above it */
-        fun can(): FloatArray { val f = fuelPill(); val cx = f[2] + 24 * s; val cy = margin + 136 * s; return floatArrayOf(cx - 18 * s, cy - 18 * s, cx + 18 * s, cy + 18 * s) }
+        fun can(): FloatArray { val cx = max(fuelPill()[2], damage()[2]) + 24 * s; val cy = margin + 144 * s; return floatArrayOf(cx - 18 * s, cy - 18 * s, cx + 18 * s, cy + 18 * s) }
         /** the damage card under the fuel */
-        fun damage(): FloatArray = floatArrayOf(margin, margin + 138 * s, margin + 96 * s, margin + 174 * s).let { val d = shiftX(it[0], it[1], it[2], it[3], cuts, w, gap); it[0] += d; it[2] += d; it }
+        fun damage(): FloatArray = floatArrayOf(margin, margin + 141 * s, margin + 96 * s, margin + 173 * s).let { val d = shiftX(it[0], it[1], it[2], it[3], cuts, w, gap); it[0] += d; it[2] += d; it }
 
         // ---- the engine, trim and lift: columns beside the throttle, from the engine button to the bottom edge. The buttons
         // keep their size; between them there is always room for a name, a number and a bar, however low the screen
@@ -66,16 +66,16 @@ object HudSafe {
             return BannerBoxes(floatArrayOf(x0, margin, x1, y), floatArrayOf(x0 + 8 * s, mid - 15 * s, x0 + 38 * s, mid + 15 * s), floatArrayOf(tx0, margin + 5 * s, tx1, if (place) margin + 48 * s else margin + 34 * s),
                 floatArrayOf(l1, l2, l3), m, if (way) floatArrayOf(wx, margin + 5 * s, x1, y - 6 * s) else null)
         }
-        /** the top-right row (weather, money, online) */
-        val topRow = floatArrayOf(w - margin - 300 * s, margin + 54 * s, w - margin, margin + 82 * s)
+        /** the top-right row: weather, money, online; on a job only the money (the banner needs the room) */
+        fun topRow(job: Boolean) = floatArrayOf(w - margin - (if (job) 152 else 300) * s, margin + 54 * s, w - margin, margin + 82 * s)
         /** every box, moved, for the overlap tests */
-        fun boxes(): Map<String, FloatArray> = mapOf(
+        fun boxes(job: Boolean = false): Map<String, FloatArray> = mapOf(
             "speedo" to floatArrayOf(margin, margin, margin + 96 * s, margin + 96 * s),
-            "fuel" to fuelPill(), "damage" to damage(), "cans" to can(), "banner" to banner(true, true, true).box,
+            "fuel" to fuelPill(), "damage" to damage(), "cans" to can(),
             "minimap" to floatArrayOf(margin + 104 * s, margin, margin + 216 * s, margin + 112 * s),
             "steering" to floatArrayOf(margin, h - margin - 86 * s, margin + 250 * s, h - margin),
             "buttons" to floatArrayOf(w - margin - 154 * s, margin, w - margin, margin + 46 * s),
-            "top row" to topRow,
+            "top row" to topRow(job),
             "right column" to floatArrayOf(rightBox[0], rightBox[1], rightBox[2], rightBox[3]),
         )
     }

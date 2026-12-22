@@ -192,7 +192,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     /** draws a taxi: yours ([mine], into [playerModel]) or another player's (into [otherModel]) */
     fun drawPlayer(p: Program, x: Float, y: Float, h: Float, speed: Float, time: Float, amp: Float, mine: Boolean = true) {
         val job = mine && playerVehicle != "taxi"
-        val v = if (mine) playerVariant() else mineVariant() ?: return
+        val v = (if (mine) playerVariant() else mineVariant()) ?: return
         val pp = if (mine) playerPose else otherPose
         pp[0] = x; pp[1] = y; pp[2] = h; pp[3] = 0f; pp[4] = speed; pp[5] = 0f
         pose(pp, v, time, amp)

@@ -481,7 +481,7 @@ class HudView(ctx: Context) : View(ctx) {
     private fun drawFps() {
         val t = "${GameState.fps.roundToInt()}/${com.blazebaal.venice.Thermal.fps()} FPS${when { com.blazebaal.venice.Thermal.step > 0 -> " · calore"; com.blazebaal.venice.Bench.testTarget == 0 && com.blazebaal.venice.Thermal.loadStep > 0 -> " · carico"; else -> "" }} · ${(GameState.renderScale * 100).roundToInt()}% · ${GameState.tilesLoaded} chunk"
         ink.text.setShadowLayer(3 * s, 0f, 1 * s, Color.BLACK)
-        ink.label(t, width - margin, margin + 95 * s, 9f, Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensed)
+        ink.label(t, width - margin, margin + (if (jobBanner.bottom > 0f && Settings.online) 130 else 95) * s, 9f, Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensed)
         ink.text.clearShadowLayer()
     }
 
@@ -544,7 +544,7 @@ class HudView(ctx: Context) : View(ctx) {
         val n = GameState.hits.coerceIn(0, 5)
         val t = (System.nanoTime() / 1e9).toFloat()
         val left = lay.damage()[0]; val top = lay.damage()[1]
-        val w = 96 * s; val h = 36 * s
+        val w = 96 * s; val h = lay.damage()[3] - top
         ink.glass(RectF(left, top, left + w, top + h), 10 * s)
         ink.label("DANNI", left + 10 * s, top + 13 * s, 9f, if (n >= 4) Color.rgb(255, 120, 110) else Theme.TEXT_DIM, spacing = 0.18f)
         ink.label("$n/5", left + w - 10 * s, top + 13 * s, 9f, Theme.TEXT_FAINT, Paint.Align.RIGHT)
@@ -836,12 +836,15 @@ class HudView(ctx: Context) : View(ctx) {
         if (GameState.taxiResult.isNotEmpty() && System.currentTimeMillis() - GameState.taxiResultAt < 7000L) { rowLeft = width - margin - 118 * s; return }
         // one row under the buttons, right to left: the weather, the bank account (all the money you have, counting
         // up to a new total when a fare is paid), and the online room's players
+        val onJob = jobBanner.bottom > 0f            // the banner needs the room: only the money stays in the row
         val txt = "${Weather.temperature.roundToInt()}°"
-        val w = ink.width(txt, 13f, Theme.black) + 44 * s
+        val w = if (onJob) -8 * s else ink.width(txt, 13f, Theme.black) + 44 * s
         val r = RectF(width - margin - w, margin + 54 * s, width - margin, margin + 82 * s)
-        ink.glass(r, 14 * s)
-        ink.weatherIcon(Weather.icon(), r.left + 17 * s, r.centerY(), Theme.TEXT, 0.72f)
-        ink.label(txt, r.left + 31 * s, r.centerY() + 5 * s, 13f, Theme.TEXT, face = Theme.black)
+        if (!onJob) {
+            ink.glass(r, 14 * s)
+            ink.weatherIcon(Weather.icon(), r.left + 17 * s, r.centerY(), Theme.TEXT, 0.72f)
+            ink.label(txt, r.left + 31 * s, r.centerY() + 5 * s, 13f, Theme.TEXT, face = Theme.black)
+        }
         val target = com.blazebaal.venice.jobs.Jobs.cents.toFloat()
         if (shownCents < 0f || abs(target - shownCents) < 1f) shownCents = target else { shownCents += (target - shownCents) * 0.08f; postInvalidateOnAnimation() }
         val up = target > shownCents + 1f
@@ -852,7 +855,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (up) { ink.stroke.color = Color.argb(170, 255, 199, 44); ink.stroke.strokeWidth = 1.5f * s; c.drawRoundRect(wr, 14 * s, 14 * s, ink.stroke) }
         ink.coin(wr.left + 15 * s, wr.centerY(), 8.5f * s)
         ink.label(mt, wr.left + 29 * s, wr.centerY() + 5 * s, 13f, Theme.YELLOW, face = Theme.black)
-        rowLeft = drawOnlineChip(wr.left - 8 * s, wr.top, wr.bottom)
+        rowLeft = if (onJob) { drawOnlineChip(width - margin, wr.bottom + 6 * s, wr.bottom + 34 * s); wr.left } else drawOnlineChip(wr.left - 8 * s, wr.top, wr.bottom)
     }
     /** where the top-right row (weather, money, online) ends on the left */
     private var rowLeft = 0f

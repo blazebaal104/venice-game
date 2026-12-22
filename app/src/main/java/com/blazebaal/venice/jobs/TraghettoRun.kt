@@ -38,7 +38,7 @@ object TraghettoRun {
             is Traghetto.Ev.Dock -> when (e.kind) { 0 -> com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_SLAP, 0.6f, x, y)
                 1 -> { com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_SCRAPE, 0.5f, x, y); Events.post("APPRODO BRUSCO", Events.WARN, cooldownMs = 0) }
                 else -> {} }
-            is Traghetto.Ev.Paid -> { count++; earned += e.eur; Jobs.credit(e.eur); save(ctx)
+            is Traghetto.Ev.Paid -> { count++; earned += e.eur; Jobs.credit(e.eur); JobStats.task("traghetto", e.eur); save(ctx)
                 Events.post("TRAGHETTO: € ${String.format("%.2f", e.eur).replace('.', ',')}", Events.GOOD, "${e.n} passeggeri in ${e.seconds.toInt()} s", cooldownMs = 0) }
         }
         val tg = r.target
