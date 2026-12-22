@@ -26,13 +26,20 @@ class MenuScene(ctx: Context) {
             val raw = DataInputStream(InflaterInputStream(ctx.assets.open("menu/city.bin")).buffered(1 shl 16)).use { it.readBytes() }
             val bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
             count = bb.int
-            // the bytes as read (little-endian floats + colour bytes = native order on every Android CPU), straight
-            // from the array: no second 8 MB direct copy (on a Tab S6 Lite that one allocation was the OutOfMemoryError)
-            val data = ByteBuffer.wrap(raw).order(ByteOrder.nativeOrder()); data.position(4)
             val ids = IntArray(2); glGenVertexArrays(1, ids, 0); glGenBuffers(1, ids, 1)
             vao = ids[0]
             glBindVertexArray(vao); glBindBuffer(GL_ARRAY_BUFFER, ids[1])
-            glBufferData(GL_ARRAY_BUFFER, count * 16, data, GL_STATIC_DRAW)
+            // the bytes as read (little-endian floats + colour bytes = native order on every Android CPU), a quarter of a
+            // megabyte at a time through one small direct buffer: a second 8 MB copy ran a Tab S6 Lite out of memory, and
+            // handing over the array itself from its 5th byte on makes Android 11 free the wrong address and abort
+            // (glBufferData gives ReleasePrimitiveArrayCritical the moved pointer): the game closed at the menu
+            glBufferData(GL_ARRAY_BUFFER, count * 16, null, GL_STATIC_DRAW)
+            val st = ByteBuffer.allocateDirect(1 shl 18).order(ByteOrder.nativeOrder()); var at = 0
+            while (at < count * 16) {
+                val n = kotlin.math.min(st.capacity(), count * 16 - at)
+                st.clear(); st.put(raw, 4 + at, n); st.flip()
+                glBufferSubData(GL_ARRAY_BUFFER, at, n, st); at += n
+            }
             glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, false, 16, 0)
             glEnableVertexAttribArray(1); glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, true, 16, 12)
             glBindVertexArray(0)

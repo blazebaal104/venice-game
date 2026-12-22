@@ -8,6 +8,10 @@ object BridgeBlocks {
     /** underside heights below this (m above the water) are solid for a boat: cabin roofs, the hull's sides */
     const val HEADROOM = 1.7f
     private const val NB = 48
+    /** a boat's way through is at least this wide under any bridge, or as wide as its canal (m) */
+    private const val WAY = 4.4f
+    /** canals up to this wide: no abutments in the water at all (m) */
+    private const val NARROW = 7.5f
 
     /** a bridge mesh without the triangles that reach down towards the water (its piles): a walkway hung high over a
      *  water gate (bridges.txt's 8th field lifts it) */
@@ -60,6 +64,30 @@ object BridgeBlocks {
             var openWet = 0; for (k in w0..w1) if (open[k]) openWet++
             // too low everywhere over the water for the model to be right: the middle 40 % of the water stays open
             if (openWet < (w1 - w0 + 1) * 0.3f) { val mid = (w0 + w1) / 2f; val half = max(1f, (w1 - w0 + 1) * 0.2f); for (k in 0 until NB) open[k] = abs(k - mid) <= half }
+        }
+        // the small rii are 4-6 m wide: an arch's low ends on both sides left less than a boat's beam in the middle
+        // over a rio this narrow the arch stands on the banks, and those stop the boat already: a box as wide as the bridge
+        // only stuck out into the canal wherever it crosses at an angle or on a bend
+        if (w0 >= 0) {
+            // measured straight across the canal, not along the bridge
+            val m = (minX + ((w0 + w1) / 2 + 0.5f) * bin) * sx; val mx = x + c * m; val my = y + s * m; var narrow = Float.MAX_VALUE
+            for (a in 0 until 12) {
+                val ux = cos(a * PI.toFloat() / 12f); val uy = sin(a * PI.toFloat() / 12f); var len = 0f
+                for (sg in intArrayOf(-1, 1)) { var d = 0.25f; while (d < NARROW + 1f && water(mx + ux * d * sg, my + uy * d * sg)) d += 0.25f; len += d }
+                narrow = min(narrow, len)
+            }
+            if (narrow < NARROW) return
+        }
+        if (w0 >= 0) {
+            var a = -1; var b = -1; var r = w0
+            while (r <= w1) { if (!open[r]) { r++; continue }; var e = r; while (e < w1 && open[e + 1]) e++; if (a < 0 || e - r > b - a) { a = r; b = e }; r = e + 1 }
+            if (a < 0) { a = (w0 + w1) / 2; b = a; open[a] = true }
+            val need = min(w1 - w0 + 1, ceil(WAY / (bin * abs(sx))).toInt())
+            while (b - a + 1 < need) {
+                // the side with more water left first: the way ends up in the middle of the canal
+                if (a > w0 && (b >= w1 || a - w0 >= w1 - b)) a-- else b++
+                open[a] = true; open[b] = true
+            }
         }
         var k = 0
         while (k < NB) {

@@ -83,6 +83,7 @@ object TraghettoRun {
             is Traghetto.Ev.Paid -> { count++; earned += e.eur; if (r.bestCross < best) best = r.bestCross; Jobs.credit(e.eur); JobStats.task("traghetto", e.eur, e.stars); if (r.lesson.on) { r.lesson.finish(); taught = true }; save(ctx)
                 Events.post("€ ${String.format(java.util.Locale.ITALY, "%.2f", e.eur)} · ${"★".repeat(e.stars.toInt())}${if (e.stars % 1f > 0.4f) "½" else ""}", Events.GOOD, Italian.count(e.n, "passeggero", "passeggeri") + " in ${e.seconds.toInt()} s" + (if (e.why.isEmpty()) "" else " · ${e.why}"), cooldownMs = 0, life = 5200L) }
         }
+<<<<<<< HEAD
         // slipping foam while the blade tears loose, drops off it on the way back
         val o = r.rowing
         if (o.slip > 0.3f && o.pushing) fx.oar(tip[0], tip[1], 0.08f, 0.8f, 0f, 0f, 3)
@@ -90,5 +91,44 @@ object TraghettoRun {
         val to = r.there; if (GameState.wpName != to.name || !GameState.hasWaypoint()) GameState.jobWaypoint(to.ringX, to.ringY, to.name)
         GameState.traghettoPhase = r.phase.ordinal
         return true
+=======
+        val tg = r.target
+        if (tg != null && (r.phase == Traghetto.Phase.TO_A || r.phase == Traghetto.Phase.CROSS) ) GameState.jobWaypoint(tg.cx, tg.cy, tg.name)
+        GameState.traghettoPhase = r.phase.ordinal; GameState.errandCan = r.canMoor; GameState.errandHint = r.hint
+        return r.rowSpeed
+    }
+
+    fun start(world: WorldMap, x: Float, y: Float) {
+        val pts = JobPoints.points ?: return
+        val pairs = CROSSINGS.mapNotNull { (a, b) -> val pa = pts.firstOrNull { it.name == a }; val pb = pts.firstOrNull { it.name == b }; if (pa != null && pb != null) pa to pb else null }
+        if (pairs.isEmpty()) { Events.post("NESSUN TRAGHETTO DISPONIBILE", Events.WARN, cooldownMs = 0); return }
+        val r = Traghetto(world, pairs, System.nanoTime()); r.pick(x, y)
+        run = r; JobBook.active = "traghetto"
+        Events.post("SEI UN GONDOLIERE DA PARADA", Events.GOOD, "vai al traghetto ${r.a?.name}", cooldownMs = 0)
+    }
+    fun stop() { run?.stop(); run = null; if (JobBook.active == "traghetto") JobBook.active = null; GameState.traghettoPhase = -1; GameState.errandCan = false; GameState.errandHint = ""; GameState.errandMoor = false; GameState.clearWaypoint() }
+
+    /** the gondola as a traffic pose: x, y, heading, variant, speed, riders, then 9 floats a rider (the gondoliere first) */
+    fun pose(x: Float, y: Float, h: Float, speed: Float, variants: List<BoatCatalog.Variant>?): FloatArray? {
+        val r = run ?: return null
+        if (!on) return null
+        if (variant < 0 && variants != null) variant = variants.firstOrNull { it.base == "gondola" }?.id ?: -1
+        if (variant < 0) return null
+        val v = variants?.getOrNull(variant)
+        val l2 = (v?.len ?: 10.85f) / 2
+        // the people: picked once each, kept as they get on (no reshuffle while you watch)
+        while (riders.size < 16) {
+            val t = NpcCatalog.types[rnd.nextInt(NpcCatalog.types.size)]
+            val k = riders.size - 1
+            riders.add(floatArrayOf(1f, -2.6f + (k / 2) * 0.62f, if (k % 2 == 0) 0.28f else -0.28f, 0.32f, ((k * 37) % 7) * 0.4f, t.shirt.toFloat(), t.trousers.toFloat(), t.skin.toFloat(), t.hair.toFloat()))
+        }
+        val n = 1 + r.aboard
+        val o = FloatArray(6 + n * 9)
+        o[0] = x; o[1] = y; o[2] = h; o[3] = variant.toFloat(); o[4] = speed; o[5] = n.toFloat()
+        // the gondoliere at the stern, standing (the rider pose of the NPC gondolas)
+        val g = riders[0]; o[6] = 1f; o[7] = -l2 * 0.8f; o[8] = -0.2f; o[9] = 0.42f; o[10] = 0f; o[11] = g[5]; o[12] = g[6]; o[13] = g[7]; o[14] = g[8]
+        for (k in 1 until n) System.arraycopy(riders[k], 0, o, 6 + k * 9, 9)
+        return o
+>>>>>>> origin/main
     }
 }

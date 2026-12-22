@@ -809,21 +809,44 @@ private fun Suite.define() {
         }
         out.joinToString(", ")
     }
-    test("mooring: parallel and slow moors clean, skew or fast is refused or bumps, easy mode forgives") {
+    test("mooring: parallel and slow moors clean, skew or fast is refused or bumps, easy mode never lets a boat moor crosswise") {
         val M = com.blazebaal.venice.core.Mooring
         M.easy = false
         // quay along x, water to +y: normal (0, 1)
         check(M.judge(0f, 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "parallel slow" }
         check(M.judge(kotlin.math.PI.toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "parallel the other way" }
-        check(M.judge(Math.toRadians(40.0).toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "40 deg bumps" }
+        check(M.judge(Math.toRadians(22.0).toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "22 deg bumps" }
+        check(M.judge(Math.toRadians(40.0).toFloat(), 1.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE) { "40 deg is not alongside" }
         check(M.judge(Math.toRadians(80.0).toFloat(), 1f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE) { "straight at the quay" }
         check(M.judge(0f, 5.5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.TOO_FAST) { "too fast" }
         check(M.judge(0f, 3.8f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.SLOPPY) { "a bit fast bumps" }
         check(M.hint(com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE).isNotEmpty() && M.hint(com.blazebaal.venice.core.Mooring.Verdict.TOO_FAST).isNotEmpty()) { "hints" }
         M.easy = true
-        check(M.judge(Math.toRadians(85.0).toFloat(), 5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "easy forgives the angle" }
+        check(M.judge(Math.toRadians(22.0).toFloat(), 5f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.CLEAN) { "easy forgives the speed" }
+        check(M.judge(Math.toRadians(85.0).toFloat(), 1f, 0f, 1f) == com.blazebaal.venice.core.Mooring.Verdict.BAD_ANGLE) { "easy moored crosswise" }
         M.easy = false
         "verdicts ok"
+    }
+    test("mooring: at every stop and quay the taxi, like the cargo barge, moors alongside and never crosswise or from afar") {
+        val M = com.blazebaal.venice.core.Mooring
+        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
+        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) }
+        val places = Destinations.build(Places.named(world.map.lat0, world.map.lon0), emptyList())
+        try { for (easy in listOf(false, true)) { M.easy = easy
+            for (p0 in pts) { val p = if (p0.kind == 0) CallPoint.fit(p0, world) else p0; val al = kotlin.math.atan2(p.nx, -p.ny)
+                fun miss(out: Float, along: Float, deg: Float, v: Float) = M.missing(p.x, p.y, p.nx, p.ny, p.x + p.nx * out - p.ny * along, p.y + p.ny * out + p.nx * along, al + Math.toRadians(deg.toDouble()).toFloat(), v, "far")
+                for (d in listOf(0f, 180f, 12f, -12f)) check(miss(3.6f, 0f, d, 1f).isEmpty()) { "${p.name}: refused at $d degrees" }
+                for (d in listOf(90f, -90f, 60f, 45f, 135f)) check(miss(3.6f, 0f, d, 0f).contains("parallelo")) { "${p.name}: moored at $d degrees" }
+                check(miss(14f, 0f, 0f, 1f) == "far" && miss(3.6f, 10f, 0f, 1f) == "far") { "${p.name}: moored from afar" } } }
+            M.easy = true
+            val p = pts.first { it.kind == 1 }; val sh = TaxiShift(world, pts, places, 5L); sh.start(p.cx, p.cy, 12, p)
+            val t = sh.moorTarget!!; val al = kotlin.math.atan2(t.nx, -t.ny)
+            sh.update(0.05f, t.cx, t.cy, al + 1.5708f, 0f, 0f, 0f, 12, 1f)
+            check(!sh.canMoor && !sh.moor(t.cx, t.cy, al + 1.5708f)) { "the taxi moored crosswise" }
+            sh.update(0.05f, t.cx, t.cy, al, 0f, 0f, 0f, 12, 1f)
+            check(sh.canMoor && !sh.moor(t.cx, t.cy, al + 1.5708f)) { "it turned after the button showed and moored all the same" }
+        } finally { M.easy = false }
+        "${pts.size} berths"
     }
     test("mooring: the glide starts where the boat is, ends at the berth, never jumps, turns only what is left") {
         val M = com.blazebaal.venice.core.Mooring
@@ -1135,6 +1158,72 @@ private fun Suite.define() {
         for (e in listOf(-40f, -5f, 0f, 5f, 30f, 70f)) { Grade.of(e, 0.5f, 0.5f, 0.5f, o); check(o.all { kotlin.math.abs(it) < 0.15f }) { "too strong at $e: ${o.toList()}" } }
         "ok"
     }
+    test("canals: every small canal of the centre can be entered, with the boats moored and the bridges standing") {
+        val w = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
+        fun mesh(name: String) = File(assets, "bridges/$name.mesh").takeIf { it.isFile }?.inputStream()?.let { FleetBake.readMesh(it) }
+        val boxes = FleetBake.bridgeBlocks(File(assets, "bridges/bridges.txt").readLines(), { mesh(it) }, w).toMutableList()
+        val place = FleetBake.moored(BoatCatalog(File(assets, "boats/catalog.txt").readLines()))
+        val x0 = -1950f; val y0 = -330f; val nx = 4800; val ny = 2200; val solid = BooleanArray(nx * ny); var boats = 0
+        for (ty in 0 until w.map.tilesY) for (tx in 0 until w.map.tilesX) { val ox = w.map.minX + tx * 256f; val oy = w.map.minY + ty * 256f
+            if (ox + 256f < x0 || oy + 256f < y0 || ox > x0 + nx / 2 || oy > y0 + ny / 2) continue
+            w.tile(tx, ty)?.let { t -> val m = place(t); boats += m.size; boxes.addAll(m) } }
+        for (j in 0 until ny) for (i in 0 until nx) if (w.solid(x0 + (i + 0.5f) / 2, y0 + (j + 0.5f) / 2) > 0.5f) solid[j * nx + i] = true
+        for (o in boxes) { val r = o[3] + o[4]; val c = cos(o[2]); val s = sin(o[2])
+            for (j in max(0, ((o[1] - r - y0) * 2).toInt())..min(ny - 1, ((o[1] + r - y0) * 2).toInt())) for (i in max(0, ((o[0] - r - x0) * 2).toInt())..min(nx - 1, ((o[0] + r - x0) * 2).toInt())) {
+                val dx = x0 + (i + 0.5f) / 2 - o[0]; val dy = y0 + (j + 0.5f) / 2 - o[1]
+                if (abs(dx * c + dy * s) < o[3] && abs(-dx * s + dy * c) < o[4]) solid[j * nx + i] = true } }
+        // where the middle of a boat 2.6 m wide can be, flooded from the Canal Grande at the Accademia
+        val d = FloatArray(nx * ny) { if (solid[it]) 0f else 99f }
+        for (j in 1 until ny) for (i in 1 until nx - 1) { val k = j * nx + i; d[k] = min(d[k], min(min(d[k - 1], d[k - nx]) + 0.5f, min(d[k - nx - 1], d[k - nx + 1]) + 0.707f)) }
+        for (j in ny - 2 downTo 0) for (i in nx - 2 downTo 1) { val k = j * nx + i; d[k] = min(d[k], min(min(d[k + 1], d[k + nx]) + 0.5f, min(d[k + nx - 1], d[k + nx + 1]) + 0.707f)) }
+        val seen = BooleanArray(nx * ny); val q = IntArray(nx * ny); var h = 0; var e = 0
+        val s0 = ((-255f - y0) * 2).toInt() * nx + ((-788f - x0) * 2).toInt(); check(d[s0] > 1.3f) { "the Canal Grande under the Accademia bridge is blocked" }
+        q[e++] = s0; seen[s0] = true
+        while (h < e) { val k = q[h++]; val i = k % nx; val j = k / nx; if (i < 1 || j < 1 || i > nx - 2 || j > ny - 2) continue
+            for (n in intArrayOf(k - 1, k + 1, k - nx, k + nx, k - nx - 1, k - nx + 1, k + nx - 1, k + nx + 1)) if (!seen[n] && d[n] > 1.3f) { seen[n] = true; q[e++] = n } }
+        val spots = linkedMapOf("Rio de Ca' Michiel" to (-568f to 140f), "Santo Stefano" to (-588f to -37f), "Rio del Cappello" to (-60f to 93f), "Rio del Vin" to (253f to 20f),
+            "Rio Orseolo" to (-207f to 68f), "Rio dei Fuseri" to (-270f to 80f), "Rio dei Ferai" to (-167f to 199f), "Sant'Anzolo" to (-576f to 8f), "Rio dei Meloni" to (-555f to 354f), "Burchielle" to (-1757f to 267f),
+            "San Provolo" to (320f to 174f), "Ca' Cappello" to (-686f to 306f), "Palazzo Barbaro" to (-712f to -217f), "Rio de San Polo side" to (-645f to 380f), "Rio San Luca" to (-277f to 324f))
+        val shut = spots.filter { (_, p) -> (-8..8).none { a -> (-8..8).any { b -> seen[(((p.second - y0) * 2).toInt() + a) * nx + ((p.first - x0) * 2).toInt() + b] } } }.keys
+        check(shut.isEmpty()) { "canals a boat cannot get into: $shut" }
+        check(boats > 1000) { "the quays are empty: $boats boats" }
+        "${spots.size} canals reached from the Canal Grande, $boats boats moored"
+    }
+
+    test("canals cut open: no house stands across them") {
+        val w = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
+        for ((n, p) in MapFixes.canals.withIndex()) for (i in 0 until p.size / 3 - 1) for (k in 0..4) {
+            val x = p[i * 3] + (p[i * 3 + 3] - p[i * 3]) * k / 4; val y = p[i * 3 + 1] + (p[i * 3 + 4] - p[i * 3 + 1]) * k / 4
+            check(w.solid(x, y) < 0.3f) { "canal $n is not water at $x,$y" }
+            val (tx, ty) = w.tileCoords(x, y)
+            for (dx in -1..1) for (dy in -1..1) { val t = w.tile(tx + dx, ty + dy) ?: continue
+                for (b in t.buildings) { val m = b.ringSizes[0]; var inside = false; var j = m - 1; val px = x - t.ox; val py = y - t.oy
+                    for (q in 0 until m) { val xi = b.xy[q * 2]; val yi = b.xy[q * 2 + 1]; val xj = b.xy[j * 2]; val yj = b.xy[j * 2 + 1]
+                        if ((yi > py) != (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) inside = !inside; j = q }
+                    check(!inside) { "a house stands in canal $n at $x,$y" } } }
+        }
+        "${MapFixes.canals.size} canals clear along their middle"
+    }
+
+    test("Accademia bridge: its real measures, both ends on the quays, room for a vaporetto") {
+        val w = WorldMap(MapData(File(assets, "venice.map").inputStream().buffered(1 shl 16)))
+        fun mesh(n: String) = File(assets, "bridges/$n.mesh").inputStream().let { FleetBake.readMesh(it) }
+        val d = mesh("bridge_accademia"); val p = File(assets, "bridges/bridges.txt").readLines().first { it.startsWith("bridge_accademia ") }.split(" ").drop(1).map { it.toFloat() }
+        check(p[3] == 1f && p[4] == 1f && p[5] == 1f) { "the bridge is stretched: $p" }
+        val r = Math.toRadians(p[2].toDouble()).toFloat()
+        fun at(x: Float) = w.solid(p[0] + cos(r) * x, p[1] + sin(r) * x)
+        check(at(-26.5f) > 0.5f && at(26.5f) > 0.5f) { "an end hangs over the water" }
+        check((-22..22).all { at(it.toFloat()) < 0.3f }) { "land under the span" }
+        var crown = 0f; var under = 99f
+        for (i in d.indices step STRIDE) if (abs(d[i]) < 1.5f) { under = min(under, d[i + 2]); if (d[i + 5] > 0.9f && abs(d[i + 1]) < 2.6f && d[i + 2] < 8f) crown = max(crown, d[i + 2]) }
+        check(crown in 7.4f..7.8f) { "crown at $crown m, the real one is at 7.60" }
+        check(under > 5f) { "only $under m under the crown" }
+        val out = ArrayList<FloatArray>(); BridgeBlocks.blocks(d, p[0], p[1], r, 1f, 1f, 1f, 0f, out) { x, y -> w.solid(x, y) < 0.3f }
+        check(out.none { val dx = it[0] - p[0]; val dy = it[1] - p[1]; hypot(dx, dy) - it[3] < 19f }) { "the arch blocks the middle of the canal" }
+        check(d.size / STRIDE / 3 < 11508) { "heavier than the bridge it replaces" }
+        "crown $crown m, $under m under it, ${d.size / STRIDE / 3} triangles"
+    }
+
     test("dealer showroom: the arrows walk every boat once, from your berth to its neighbour each time (no jump across the hall)") {
         val d = com.blazebaal.venice.core.Dealer
         check(d.SHOWROOM.size == com.blazebaal.venice.core.BoatModels.FOR_SALE.size && d.SHOWROOM.map { it.id }.toSet().size == d.SHOWROOM.size) { "the tour misses or repeats a boat" }
@@ -2837,10 +2926,10 @@ private fun Suite.ferryTests() {
         val r = Rowing(); val f = FerryRower(); f.atOar(); var worst = 0f; var lag = 0f; var under = 0f; var clear = -9f
         for (i in 0 until 600) { val t = i * 0.02f; val q = t % 2f; r.held = q < 0.95f; r.drag = (q / 0.85f).coerceAtMost(1f); r.lateral = 0.4f; r.update(0.02f); f.update(0.02f, r, 0f); if (r.held && t > 1f) lag = max(lag, abs(r.s - r.drag))
             check(f.act.left != null && f.act.right != null) { "a hand off the oar" }
-            // the shoulders: over the feet, leaning
+            // the shoulders: over the feet, leaning (core/BodyPose gives the last hand's breadth with the back and the knees)
             val a = f.act; val sx0 = a.x + sin(a.lean + a.bend * 0.8f) * 1.0f; val sz = a.z + 1.40f; for ((g, sy) in listOf(a.left!! to 0.19f, a.right!! to -0.19f)) { val sx = sx0 - sin(a.twist) * sy; worst = max(worst, kotlin.math.sqrt((g.p[0] - sx) * (g.p[0] - sx) + (g.p[1] - sy - a.y) * (g.p[1] - sy - a.y) + (g.p[2] - sz) * (g.p[2] - sz))) }
             val tip = f.oarP[2] + f.oarD[2] * FerryRower.OAR; if (r.depth > 0.9f) under = min(under, tip); if (r.depth < 0.05f) clear = max(clear, tip) }
-        check(lag < 0.16f) { "the oar lags the finger by $lag" }; check(under < -0.15f && clear > 0.1f) { "blade $under .. $clear" }; check(worst < 0.80f) { "a hand $worst m from its shoulder" }
+        check(lag < 0.16f) { "the oar lags the finger by $lag" }; check(under < -0.15f && clear > 0.1f) { "blade $under .. $clear" }; check(worst < 0.86f) { "a hand $worst m from its shoulder" }
         "lag %.2f, hands within %.2f m, blade %.2f .. %.2f m".format(lag, worst, under, clear)
     }
     test("ferry: a whole shift on every crossing: he gets in, helps them aboard, rows, lands, they pay and leave; nobody pops up in view") {

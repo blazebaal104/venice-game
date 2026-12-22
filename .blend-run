@@ -1,0 +1,1 @@
+python3 tools/blender/jobs/ferry_gondola.py blend-out app/src/main/assets/jobs/ferry/wood.jpg export

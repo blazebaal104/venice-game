@@ -167,19 +167,42 @@ class Traghetto(val crossing: FerryStops.Crossing, start: FerryStops.Stop, cap: 
     }
     private fun PAR(c: FerryStops.Crossing) = 12f + c.length / 1.35f
 
+<<<<<<< HEAD
     /** stars to skill: five pay a fifth more, one a fifth less */
     private fun pay() {
         var s = stars - dockCost; if (dockCost > 0f && why.isEmpty()) why = "approdo brusco"; if (why.isEmpty() && s < 4.6f) why = "vogata a scatti"
         s = (round(s.coerceIn(1f, 5f) * 2f) / 2f); val eur = fare(crossing, paidN, s) * (1f + 0.03f * (oarLevel + boatLevel + hullLevel))
         if (clock < bestCross) bestCross = clock; out.add(Ev.Paid(eur, paidN, clock, s, if (s >= 4.75f) "" else why)); stars = 5f
+=======
+    private fun moorHint(x: Float, y: Float, h: Float, v: Float, p: CallPoint): String {
+        return Mooring.missing(p.x, p.y, p.nx, p.ny, x, y, h, v, "Avvicinati all'approdo")
+>>>>>>> origin/main
     }
     fun stop() { auto = null; people.clear() }
 
+<<<<<<< HEAD
     companion object {
         /** what a crossing is worth: its time by the clock (casting off, the water, landing, everybody off and the next ones on) at the jobs' hourly rate */
         fun fare(c: FerryStops.Crossing, n: Int, stars: Float) = JobRules.pay("traghetto", c.length, 22f + n * 3.2f, 0.8f + 0.1f * (stars - 1f))
         private val KNOCK = arrayOf("Ehi, piano!", "Ostrega, che botta!", "Tenetevi forte!", "Attento al palo!")
         private val ROUGH = arrayOf("Balla un po', eh?", "Mi tengo a lei…", "Che onda!", "Più dolce, gondoliere!")
+=======
+    fun moor(x: Float, y: Float, h: Float): Boolean {
+        val p = target ?: return false
+        if (!canMoor) return false
+        hint = moorHint(x, y, h, lastV, p); if (hint.isNotEmpty()) return false
+        val sloppy = hypot(p.nx, p.ny) >= 0.5f && Mooring.judge(h, lastV, p.nx, p.ny) == Mooring.Verdict.SLOPPY
+        val tangX = -p.ny; val tangY = p.nx
+        val f1 = cos(h) * tangX + sin(h) * tangY
+        th = if (hypot(p.nx, p.ny) < 0.5f) h else atan2(if (f1 >= 0f) tangY else -tangY, if (f1 >= 0f) tangX else -tangX)
+        tx = p.x + p.nx * 1.15f; ty = p.y + p.ny * 1.15f
+        sx = x; sy = y; sh = h; mnx = p.nx; mny = p.ny
+        moorDur = Mooring.glideTime(sx, sy, tx, ty, lastV); moorT = 0f
+        pendingDock = if (sloppy) 1 else 0
+        phase = if (phase == Phase.TO_A) Phase.MOOR_A else Phase.MOOR_B
+        hint = ""; rowSpeed = 0f
+        return true
+>>>>>>> origin/main
     }
 }
 
