@@ -3046,7 +3046,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         run.tick(dt, boat.x, boat.y, boat.heading, boat.surge, boat.yawRate, boat.impact, boat.slam, world)
         if (r.held) holdBoat(r.auto[0], r.auto[1], r.auto[2])
         val a = ambulance(); val lv = com.blazebaal.venice.jobs.JobBook; val d = lv.AMBULANCE
-        a.engine = lv.lv(d, 0); a.medical = lv.lv(d, 1); a.suspension = lv.lv(d, 2); a.flashing = r.beacons; a.scene = r.scene; a.berth = if (r.berth[0].isNaN()) null else r.berth
+        a.engine = lv.lv(d, 0); a.medical = lv.lv(d, 1); a.suspension = lv.lv(d, 2); a.flashing = r.beacons; a.ownWheel = currentDash() == null || !Bench.on("dash"); a.scene = r.scene; a.berth = if (r.berth[0].isNaN()) null else r.berth
         a.meCode = if (r.scene?.meAway == true || r.phase.ordinal in 1..4 || r.phase.ordinal >= 6) jobLook() else ""; a.paraCode = run.para
         a.nurseCode = if (r.careLevel >= 5) run.doctorAboard else if (r.careLevel >= 4 || r.call?.code == com.blazebaal.venice.core.TriageCode.RED) run.nurse else ""; a.patientCode = run.patient
         val rescue = r.scene?.rescue != false; for (i in 0..1) a.otherCodes[i] = if (!rescue) run.doctors[i] else if (i < (r.call?.relatives ?: 0) && !(i > 0 && Settings.simple)) run.kin[i] else ""
@@ -3849,7 +3849,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     run {
                         val hi = !Settings.simple && Settings.quality > Settings.PERFORMANCE
                         dash.draw(vp, frame, dd, hm, wheelAng, litCam(), sunDir, litSun(k), litSky(k), if (scene?.isHdr == false) lowK() else 1f, DayCycle.night,
-                            Controls.lightsOn, dt, hv, hi, !bigBoat)
+                            Controls.lightsOn, dt, hv, hi, !bigBoat || svc != null)
                         vp.copyInto(tapVp); frame.copyInto(tapFrame); lastVp = tapVp; lastFrame = tapFrame
                     }
                     resetState()

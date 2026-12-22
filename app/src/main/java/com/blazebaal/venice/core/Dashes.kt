@@ -315,12 +315,12 @@ object Dashes {
                 val g = listOf(Gauge(G.SPEED, -0.060f, -0.045f, 0.100f, G.CLOCK), Gauge(G.RPM, 0.060f, -0.045f, 0.100f, G.HOURS),
                                Gauge(G.FUEL, -0.146f, -0.092f, SMALL), Gauge(G.TEMP, 0.146f, -0.092f, SMALL),
                                Gauge(G.OIL, -0.410f, -0.115f, SMALL), Gauge(G.VOLT, -0.337f, -0.115f, SMALL), Gauge(G.DEPTH, -0.264f, -0.115f, SMALL))
-                val sc = listOf(Screen(Scr.MAP, -0.32f, 0.045f, 0.19f, 0.19f), Screen(Scr.RADIO, 0.32f, 0.130f, 0.12f, 0.065f))
+                val sc = listOf(Screen(Scr.MAP, -0.32f, 0.045f, 0.19f, 0.19f), Screen(Scr.RADIO, 0.338f, 0.130f, 0.12f, 0.065f))
                 val lm = lamps(listOf(L.BEACON, L.SIREN, L.CHECK, L.OIL, L.TEMP, L.BATT, L.FUEL, L.SHALLOW, L.NAV, L.RUN), 0f, 0.166f, 0.026f)
-                val subS = panel(face.at(0.32f, -0.050f, 0.002f), face.n, 0.22f, 0.22f)
-                val sw = switches(listOf(Sw.BEACON, Sw.SIREN, Sw.RADIO, Sw.HORN), SwType.TOGGLE, 0f, 0.062f, 0.050f) +
-                         switches(listOf(Sw.NAV, Sw.SPOT, Sw.ANCHOR, Sw.CABIN), SwType.TOGGLE, 0f, -0.004f, 0.050f) +
-                         switches(listOf(Sw.OXYGEN, Sw.BILGE, Sw.BLOWER, Sw.WIPER), SwType.TOGGLE, 0f, -0.070f, 0.050f)
+                val subS = panel(face.at(0.338f, -0.050f, 0.002f), face.n, 0.205f, 0.22f)
+                val sw = switches(listOf(Sw.BEACON, Sw.SIREN, Sw.RADIO, Sw.HORN), SwType.TOGGLE, 0f, 0.062f, 0.047f) +
+                         switches(listOf(Sw.NAV, Sw.SPOT, Sw.ANCHOR, Sw.CABIN), SwType.TOGGLE, 0f, -0.004f, 0.047f) +
+                         switches(listOf(Sw.OXYGEN, Sw.BILGE, Sw.BLOWER, Sw.WIPER), SwType.TOGGLE, 0f, -0.070f, 0.047f)
                 Dash(id, Look(Face.BLACK, Bezel.STEEL, Plate.MATTE, Plate.CARBON, RED, ICE, 0xFF7A5C, WheelKind.SPORT, "SUEM 118", false),
                     face, g, sc, lm, subS, sw, null, null, null, 140f, 5000f, 4200f, eye, flush = true)
             }
