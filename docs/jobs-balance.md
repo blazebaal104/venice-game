@@ -1,115 +1,74 @@
 # Jobs balance
 
-All numbers live in the job's config file (`assets/jobs/fishing.txt` for the fisherman). The taxi's numbers live in `jobs/Jobs.kt` and `core/TaxiShift`.
+Every job is worth the same hour of play as the water taxi, give or take 20 %. The hourly rate is one number, `eurhour` in `assets/jobs/jobs.txt`; a task pays its par time (the way by water at the job's cruising speed, plus the work at the quay) at that rate, times how well it went (0.8 to 1.2), plus 3 % for each upgrade fitted.
 
-The wallet is shared: `Jobs.cents`.
+## Measured
 
-## Taxi (reference)
+Simulated on the desktop with the game's own logic (`core/`), the real map and the real routes, at stock level, with a careful player: 14 s to line up at each berth, no knocks. These are model figures, not times taken from people playing.
 
-- A ride pays (40 + 23·km) × the customer's wealth × 2 × (1 + 0.03 per upgrade). That is about €150 for a 1.5 km ride, or roughly €2,000–2,500 an hour of play.
-- The whole upgrade ladder costs about €60,000.
+| Job | Task | Pay per task | Time per task | EUR per hour | Against the taxi |
+|---|---|---|---|---|---|
+| Taxi d'acqua | corsa | EUR 221 | 5:06 | 2,598 | - |
+| Pescatore | uscita (stiva piena) | EUR 493 | 11:50 | 2,499 | -4 % |
+| Traghetto | traversata | EUR 102 | 2:34 | 2,380 | -8 % |
+| Polizia locale | fermo | EUR 26 | 0:34 | 2,750 | +6 % |
+| Idroambulanza | paziente | EUR 148 | 3:32 | 2,523 | -3 % |
+| Trasporto merci | consegna | EUR 185 | 4:00 | 2,765 | +6 % |
 
-## Pescatore
+Fishing before this change made about EUR 1,000 an hour by the same measure, so the price multiplier went from 3 to 7.4. One police stop used to pay up to EUR 1,120.
 
-| Level | 0 | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|---|
-| Motore: top speed while fishing (km/h) | 42 | 50 | 58 | 66 | 74 | 82 |
-| Motore: price (€) | 0 | 700 | 1,800 | 3,600 | 6,500 | 11,000 |
-| Attrezzatura: longest cast (m) | 18 | 22 | 26 | 30 | 35 | 40 |
-| Attrezzatura: strike window (s) | 0.55 | 0.65 | 0.75 | 0.85 | 0.95 | 1.10 |
-| Attrezzatura: line strength (×) | 1.00 | 1.12 | 1.25 | 1.40 | 1.55 | 1.75 |
-| Attrezzatura: reel speed (m/s) | 2.2 | 2.5 | 2.8 | 3.1 | 3.5 | 4.0 |
-| Attrezzatura: price (€) | 0 | 500 | 1,300 | 2,600 | 4,800 | 8,500 |
-| Stiva: capacity (kg) | 12 | 18 | 26 | 36 | 50 | 70 |
-| Stiva: ice, hours "freschissimo" | 1 | 1.5 | 2.5 | 4 | 6 | 9 |
-| Stiva: price (€) | 0 | 450 | 1,200 | 2,500 | 4,500 | 8,000 |
+## Time to afford the upgrades
 
-- **Value of a fish:** kg × €/kg × 3 (pay) × the market's factor (Rialto 1.0, Tronchetto 0.6) × (0.35 + 0.65 × freshness).
-- **Freshness:** stays at 1 for the ice hours, then falls linearly to 0 over the same length of time again.
+At stock pay, buying nothing else. In play it is shorter: each upgrade adds 3 % to the pay.
 
-Examples of what one fish is worth:
+| Job | Ladder | 1 | 2 | 3 | 4 | 5 | Whole ladder |
+|---|---|---|---|---|---|---|---|
+| Taxi d'acqua | Motore | 900 (21 min) | 2,200 (51 min) | 4,500 (1 h 44) | 8,000 (3 h 05) | 14,000 (5 h 23) | 29,600 (11 h 24) |
+| Taxi d'acqua | Comfort | 500 (12 min) | 1,200 (28 min) | 2,000 (46 min) | 3,500 (1 h 21) | 6,000 (2 h 19) | 13,200 (5 h 05) |
+| Taxi d'acqua | Scafo | 400 (9 min) | 1,500 (35 min) | 3,000 (1 h 09) | 5,500 (2 h 07) | 9,000 (3 h 28) | 19,400 (7 h 28) |
+| Pescatore | Esche | 200 (5 min) | 600 (14 min) | 1,500 (36 min) | 3,000 (1 h 12) | 5,500 (2 h 12) | 10,800 (4 h 19) |
+| Pescatore | Attrezzatura | 500 (12 min) | 1,300 (31 min) | 2,600 (1 h 02) | 4,800 (1 h 55) | 8,500 (3 h 24) | 17,700 (7 h 05) |
+| Pescatore | Stiva | 450 (11 min) | 1,200 (29 min) | 2,500 (1 h 00) | 4,500 (1 h 48) | 8,000 (3 h 12) | 16,650 (6 h 40) |
+| Traghetto | Remo | 400 (10 min) | 1,100 (28 min) | 2,300 (58 min) | 4,200 (1 h 46) | 7,500 (3 h 09) | 15,500 (6 h 31) |
+| Traghetto | Gondola | 300 (8 min) | 900 (23 min) | 2,000 (50 min) | 3,800 (1 h 36) | 7,000 (2 h 56) | 14,000 (5 h 53) |
+| Traghetto | Scafo | 300 (8 min) | 800 (20 min) | 1,700 (43 min) | 3,200 (1 h 21) | 6,000 (2 h 31) | 12,000 (5 h 03) |
+| Polizia locale | Motore | 1,000 (22 min) | 2,400 (52 min) | 4,500 (1 h 38) | 8,000 (2 h 55) | 13,000 (4 h 44) | 28,900 (10 h 31) |
+| Polizia locale | Equipaggiamento | 600 (13 min) | 1,500 (33 min) | 3,000 (1 h 05) | 5,500 (2 h 00) | 9,500 (3 h 27) | 20,100 (7 h 19) |
+| Polizia locale | Scafo | 500 (11 min) | 1,400 (31 min) | 2,800 (1 h 01) | 5,000 (1 h 49) | 9,000 (3 h 16) | 18,700 (6 h 48) |
+| Idroambulanza | Motore | 900 (21 min) | 2,200 (52 min) | 4,200 (1 h 40) | 7,500 (2 h 58) | 12,500 (4 h 57) | 27,300 (10 h 49) |
+| Idroambulanza | Medico | 700 (17 min) | 1,800 (43 min) | 3,500 (1 h 23) | 6,000 (2 h 23) | 10,000 (3 h 58) | 22,000 (8 h 43) |
+| Idroambulanza | Sospensioni | 600 (14 min) | 1,500 (36 min) | 3,000 (1 h 11) | 5,200 (2 h 04) | 9,000 (3 h 34) | 19,300 (7 h 39) |
+| Trasporto merci | Motore | 800 (17 min) | 2,000 (43 min) | 3,800 (1 h 22) | 6,800 (2 h 28) | 11,500 (4 h 10) | 24,900 (9 h 00) |
+| Trasporto merci | Carico | 500 (11 min) | 1,400 (30 min) | 2,800 (1 h 01) | 5,000 (1 h 48) | 9,000 (3 h 15) | 18,700 (6 h 46) |
+| Trasporto merci | Scafo | 450 (10 min) | 1,300 (28 min) | 2,700 (59 min) | 4,800 (1 h 44) | 8,500 (3 h 04) | 17,750 (6 h 25) |
 
-| Fish | Weight | Value |
+## Time to afford the boats
+
+At the taxi's hourly pay.
+
+| Boat | Price | Time |
 |---|---|---|
-| Ghiozzo | 0.12 kg | about €6 |
-| Branzino 50 cm | 1.4 kg | about €125 |
-| Orata 40 cm | 0.77 kg | about €65 |
-| Moeca | 0.06 kg | about €11 |
+| Topetta (usata) | 2,500 | 58 min |
+| Cofano Spazio 520 | 8,500 | 3 h 16 |
+| Topa | 12,000 | 4 h 37 |
+| Boston Whaler Montauk 170 | 15,000 | 5 h 46 |
+| Selemar 570 Open | 17,000 | 6 h 33 |
+| Barchino veneziano | 21,000 | 8 h 05 |
+| Adriatic 19.5 | 25,000 | 9 h 37 |
+| Ranieri Shadow 19 | 33,000 | 12 h 42 |
+| AS Marine 580 | 45,000 | 17 h 19 |
+| Sessa Key Largo 27 | 72,000 | 27 h 43 |
+| Albatro 28 Race | 100,000 | 38 h 29 |
 
-- **Pace:** a full cycle (cast, wait 4–14 s, fight 10–40 s) takes 30–60 s. A base 12 kg hold fills in about 15–25 minutes. One Rialto run is worth about €400–900 at the start, and €2,500 or more with a full Stiva and Attrezzatura. That is in line with the taxi.
-- **Total ladder cost:** €52,950.
+## Speeds
 
-## Trasporto merci
+Top speeds in km/h, stock to fully upgraded, set in `assets/jobs/jobs.txt`. No job caps the boat: the figures tune the boat itself, so it accelerates up to its speed.
 
-**Pay:** (€60 + €45 per km) × (0.8 + 0.4 × the load's weight share) × how intact the cargo is, × 1.25 if delivered on time.
-- On time means within the allowed time: 25 s + the distance at 18 km/h × 1.6.
-- The route distance counts as 1.35 × the straight line.
-
-**Load:** 150–900 kg. The top speed falls by up to 25 % at full load.
-
-**Damage to the cargo:**
-- A knock removes impact × 2 % of the cargo, less with the Carico ladder (−12 % per level).
-- A sloppy mooring removes 5 %.
-
-**Top speed (km/h) by Motore level:**
-
-| Level | 0 | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|---|
-| Speed | 38 | 44 | 50 | 56 | 62 | 68 |
-
-**Ladder prices:** about €25,000 for Motore, €18,700 for Carico, €17,750 for Scafo.
-
-## Idroambulanza
-
-**Pay:** (€90 + €60 per km) × (0.4 + 0.9 × the patient's health at delivery).
-
-**The patient's health:**
-- Starts between 55 and 90.
-- Falls by 0.55 a second while on the way to the hospital.
-- A knock removes impact × 2.2.
-- A sloppy mooring removes 4.
-- The Medico ladder slows all of this by 12 % per level. The Sospensioni ladder reduces knock damage by 10 % per level.
-- At 0 health the mission fails and pays nothing.
-
-**Top speed (km/h) by Motore level:**
-
-| Level | 0 | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|---|
-| Speed | 55 | 62 | 69 | 76 | 83 | 90 |
-
-## Polizia locale
-
-**How a chase works:**
-- A call places the suspect 150–300 m away, on open water.
-- The suspect follows real canal routes (RoutePlanner, run on a worker thread) to escape points 0.8–1.5 km away.
-
-**The suspect's speed:**
-- Top speed is 10–14 m/s; it rises with the number of arrests you have made (it reaches the maximum after 12).
-- It slows in bends, speeds up 18 % when you are within 40 m, and halves for a moment after a knock.
-
-**The arrest:**
-- To fill the arrest bar, stay within 11 m (+1.5 m per Equipaggiamento level) and within 3.5 m/s of the suspect's speed.
-- The bar fills at 0.28/s (+0.05/s per level) and drains at 0.12/s when you are not alongside.
-
-**Escape:** the suspect gets away if you stay more than 450 m behind (+60 m per level) for 8 s, or after 240 s.
-
-**Pay:** €220 + €900 × the share of the time limit you had left.
-
-**Top speed (km/h) by Motore level:**
-
-| Level | 0 | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|---|
-| Speed | 60 | 67 | 74 | 81 | 88 | 95 |
-
-## Traghetto
-
-**Rowing:**
-- The best stroke interval ("beat") is 1.25 s, 0.06 s shorter per Remo level.
-- A stroke within ±0.28 s of the beat is a good stroke: rhythm +0.25.
-- A stroke earlier than 0.55 × the beat slips: rhythm −0.35.
-- Each stroke adds 0.35 + 0.55 × rhythm m/s, up to a maximum of 2.4 + 0.18 per Remo level.
-- Between strokes the gondola slows by 0.32 + 0.25 × (1 − rhythm) m/s².
-
-**Passengers:** 5–15 at a time, boarding and leaving one every 0.7 s.
-
-**Pay:** passengers × €2 × 6 × a speed factor of (90 s / crossing time), kept between 0.6 and 1.6, × (1 + 0.06 per Gondola level).
+| Job | Stock | Fully upgraded |
+|---|---|---|
+| Polizia locale | 110 | 140 |
+| Idroambulanza | 100 | 130 |
+| Trasporto merci | 55 | 75 |
+| Traghetto (rowed) | 6 | 10 |
+| Pescatore | your own boat | your own boat |
+| Taxi | 85 | 105 |
