@@ -48,6 +48,8 @@ fun scene(name: String, t: Float, a: Act, props: ArrayList<Prop>) {
         "crateunder" -> { a.lean = -0.08f; box(0.34f, 0f, 1.02f, 0.17f, 0.22f, 0.14f); a.left = g(0.34f, 0.17f, 0.872f, 1f, 0f, 0f, 0f, 0.45f, -0.9f, 0.008f, Grip.Kind.HOOK); a.right = g(0.34f, -0.17f, 0.872f, 1f, 0f, 0f, 0f, -0.45f, -0.9f, 0.008f, Grip.Kind.HOOK) }
         "stretcher" -> { for (y in floatArrayOf(0.27f, -0.27f)) bar(0.02f, y, 0.74f, 1f, 0f, 0f, 0.08f, 1.9f, 0.016f)
             a.left = g(0.02f, 0.27f, 0.74f, 1f, 0f, 0f, 0f, 1f, 0f, 0.016f); a.right = g(0.02f, -0.27f, 0.74f, 1f, 0f, 0f, 0f, -1f, 0f, 0.016f) }
+        "carry" -> { val x = max(0f, t - 0.3f) * 0.9f; a.x = x; for (y in floatArrayOf(0.27f, -0.27f)) bar(x + 0.02f, y, 0.74f, 1f, 0f, 0f, 0.08f, 1.9f, 0.016f)
+            a.left = g(x + 0.02f, 0.27f, 0.74f, 1f, 0f, 0f, 0f, 1f, 0f, 0.016f); a.right = g(x + 0.02f, -0.27f, 0.74f, 1f, 0f, 0f, 0f, -1f, 0f, 0.016f) }
         "kneel" -> { a.body = Act.Body.KNEEL; a.lookPitch = 0.3f }
         "kneelwork" -> { a.body = Act.Body.KNEEL; a.bend = 0.6f; a.lookPitch = 0.6f; box(0.75f, 0f, 0.1f, 0.2f, 0.4f, 0.1f); a.left = g(0.72f, 0.10f, 0.2f, 0f, -1f, 0f, 0f, 0f, 1f, 0f, Grip.Kind.FLAT); a.right = g(0.72f, -0.12f, 0.2f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, Grip.Kind.FLAT) }
         "sit" -> { a.body = Act.Body.SIT; a.z = 0.45f; box(-0.05f, 0f, 0.225f, 0.22f, 0.25f, 0.225f) }
@@ -110,7 +112,7 @@ fun main(args: Array<String>) {
         at = floatArrayOf(v[3], v[4], v[5]); val ya = v[0] / deg; val pi = v[1] / deg
         eye = floatArrayOf(at[0] + v[2] * cos(ya) * cos(pi), at[1] + v[2] * sin(ya) * cos(pi), at[2] + v[2] * sin(pi))
         val ras = Raster(eye, at, fov); val cs = cos(body.yaw); val sn = sin(body.yaw); val sk = body.skin
-        for (s in skins) {
+        for (s0 in skins) { val s = if (System.getenv("FAR") == null) s0 else BodyRig.Companion.Skin(s0.kind, s0.tex, s0.nVerts, s0.verts, BodyLod.thin(s0.verts, s0.nVerts, s0.idx, 0.028f))   // FAR=1: what is drawn beyond 18 m
             if (s.kind == 6 && ("beard" in s.tex || "goatee" in s.tex || "mustache" in s.tex)) continue
             val pv = FloatArray(s.nVerts * 6)
             for (q in 0 until s.nVerts) { val o = q * 32; val x = s.verts.getFloat(o); val y = s.verts.getFloat(o + 4); val z = s.verts.getFloat(o + 8); val nx = s.verts.get(o + 12).toFloat(); val ny = s.verts.get(o + 13).toFloat(); val nz = s.verts.get(o + 14).toFloat()

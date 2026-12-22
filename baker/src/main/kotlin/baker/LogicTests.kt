@@ -2895,6 +2895,98 @@ private fun Suite.define() {
         "checksum $sum"
     }
 
+    // ---- people on their feet (core/BodyPose), on real character files: two MetaHumans and a Rocketbox
+    val bodies = listOf("mhp_lorenzo" to 1f, "mhp_ada" to 0.94f, "rb_m01" to 1.05f)
+    fun rig(id: String) = File(assets, "characters/$id.chr").inputStream().use { BodyRig.read(it) }
+    fun d3(a: FloatArray, b: FloatArray) = kotlin.math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]))
+    fun unit(x: Float, y: Float, z: Float): FloatArray { val l = kotlin.math.sqrt(x * x + y * y + z * z); return floatArrayOf(x / l, y / l, z / l) }
+    test("person: planted feet don't slide, walking forward, back, sideways, round a bend, in place") {
+        var worst = 0f; var steps = 0; var most = ""
+        for ((id, h) in bodies) for (way in listOf("ahead", "slow", "back", "side", "bend", "turn")) {
+            val r = rig(id); val b = BodyPose(r); val a = Act(); val dt = 1f / 60f
+            val was = Array(2) { FloatArray(3) }; val now = FloatArray(3); val since = floatArrayOf(9f, 9f); val up = booleanArrayOf(false, false)
+            for (f in 0 until 420) {
+                val t = f * dt; val go = if (t < 0.3f || t > 5.5f) 0f else min(1f, (t - 0.3f) * 3f)
+                when (way) { "ahead" -> a.x += 1.3f * go * dt; "slow" -> a.x += 0.4f * go * dt; "back" -> a.x -= 0.7f * go * dt; "side" -> a.y += 0.5f * go * dt
+                    "bend" -> { a.yaw += 0.6f * go * dt; a.x += cos(a.yaw) * 1.2f * go * dt; a.y += sin(a.yaw) * 1.2f * go * dt }; "turn" -> a.yaw += 1.6f * go * dt }
+                b.update(a, dt, h)
+                check(b.skin.all { it.isFinite() }) { "$id $way: not a number at frame $f" }
+                for (i in 0..1) {
+                    b.joint(r.toe[i], now)
+                    if (b.planted(i)) { if (up[i]) { steps++; up[i] = false; since[i] = 0f }; since[i] += dt
+                        // (a foot landing on its heel lays its toes down for a moment)
+                        if (since[i] > 0.2f && f > 1) { val v = hypot(now[0] - was[i][0], now[1] - was[i][1]) / dt; if (v > worst) { worst = v; most = "$id $way frame $f" } }
+                        check(now[2] > -0.02f && now[2] < 0.09f || since[i] < 0.2f) { "$id $way: planted foot's ball at height ${now[2]}" }
+                    } else up[i] = true
+                    now.copyInto(was[i])
+                }
+            }
+            check(way == "turn" || steps > 0) { "$id $way: no steps" }
+        }
+        check(worst < 0.03f) { "a planted foot moves at $worst m/s ($most)" }
+        "$steps steps, a planted foot moves at most %.1f mm/s".format(worst * 1000f)
+    }
+    test("person: hands are on what they hold, wrists stay human, every finger touches and none goes in") {
+        var off = 0f; var flex = 0f; var side = 0f; var inside = 0f; var air = 0f
+        for ((id, h) in bodies) {
+            val r = rig(id)
+            for (rad in listOf(0.007f, 0.013f, 0.021f, 0.030f)) {
+                val b = BodyPose(r); val a = Act(); val dt = 1f / 60f
+                for (f in 0 until 400) {
+                    // two hands on one bar that goes about in front of the body while the body leans and turns
+                    val t = f * dt; a.lean = 0.12f * sin(t * 2f); a.twist = 0.3f * sin(t * 1.3f); a.bend = 0.12f + 0.12f * sin(t * 0.9f)
+                    if (f > 20) { val m = floatArrayOf(0.36f + 0.05f * sin(t * 3f), 0.05f * cos(t * 2f), 1.10f + 0.07f * sin(t * 1.7f)); val u = unit(0.25f, 1f, 0.3f * sin(t))
+                        val bk = unit(-0.4f, 0f, 0.9f)
+                        a.left = Grip(FloatArray(3) { m[it] + u[it] * 0.2f }, FloatArray(3) { -u[it] }, bk, rad); a.right = Grip(FloatArray(3) { m[it] - u[it] * 0.2f }, u, bk, rad) }
+                    b.update(a, dt, h)
+                    if (f > 60) for (s in 0..1) { val g = if (s == 0) a.left!! else a.right!!; off = max(off, d3(g.p, b.hands[s])); flex = max(flex, abs(b.wrist[s][0])); side = max(side, abs(b.wrist[s][1]))
+                        // the hand itself, not only what it says: from the wrist's joint
+                        val w = FloatArray(3); b.joint(r.hand[s], w); check(d3(w, g.p) < 0.16f * h) { "$id: wrist ${d3(w, g.p)} m from the bar" } }
+                }
+                for (s in 0..1) for (f in 0..4) { val c = r.clearance(s, f, b.shape(s), rad / h); inside = max(inside, -c); if (f > 0) air = max(air, c) }
+            }
+        }
+        check(off < 0.005f) { "a hand is ${off * 1000f} mm off its grip" }
+        check(flex < 1.3f && side < 0.6f) { "wrist bent $flex, $side" }
+        check(inside < 0.0015f) { "a finger is ${inside * 1000f} mm inside the bar" }
+        check(air < 0.002f) { "a finger is ${air * 1000f} mm off the bar" }
+        "hands within %.2f mm, wrists up to %.0f and %.0f deg, fingers in %.2f mm, off %.2f mm".format(off * 1000f, flex * 57.3f, side * 57.3f, inside * 1000f, air * 1000f)
+    }
+    test("person: every change is a movement: no jump, no overlong bone, whatever the act does") {
+        val rnd = java.util.Random(7); var fast = 0f; var what = ""
+        for ((id, h) in bodies) {
+            val r = rig(id); val b = BodyPose(r); val a = Act(); val dt = 1f / 60f; val was = FloatArray(r.n * 3); val p = FloatArray(3); val sk = r.hand + r.fore + r.foot + r.calf + intArrayOf(r.head, r.chest)
+            var said = "start"
+            for (f in 0 until 3600) {
+                if (f % 45 == 0) {
+                    when (rnd.nextInt(8)) {
+                        0 -> { val to = Act.Body.values()[rnd.nextInt(4)]; if (!(a.body == Act.Body.LIE && to == Act.Body.KNEEL || a.body == Act.Body.KNEEL && to == Act.Body.LIE)) a.body = to; a.z = when (a.body) { Act.Body.SIT -> 0.45f; Act.Body.LIE -> 0.4f; else -> 0f }; said = "body ${a.body}" }
+                        1 -> { a.bend = rnd.nextFloat(); said = "bend" }
+                        2 -> if (a.body == Act.Body.STAND) { a.x += rnd.nextFloat() * 2f - 1f; a.y += rnd.nextFloat() * 2f - 1f; said = "place" }
+                        3 -> if (a.body == Act.Body.STAND) { a.yaw += rnd.nextFloat() * 4f - 2f; said = "yaw" }
+                        4 -> { a.twist = rnd.nextFloat() * 1.6f - 0.8f; a.lean = rnd.nextFloat() * 0.5f - 0.25f; a.side = rnd.nextFloat() * 0.4f - 0.2f; said = "lean" }
+                        5 -> { a.left = null; a.right = null; said = "let go" }
+                        else -> { val c = cos(a.yaw); val s = sin(a.yaw); val fw = 0.35f + 0.15f * rnd.nextFloat(); val l = 0.25f * rnd.nextFloat(); val z = 0.7f + 0.6f * rnd.nextFloat(); val k = Grip.Kind.values()[rnd.nextInt(4)]
+                            val u = unit(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f); val v = unit(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f)
+                            val g = Grip(floatArrayOf(a.x + c * fw - s * l, a.y + s * fw + c * l, z), u, v, 0.01f + 0.02f * rnd.nextFloat(), k); if (rnd.nextBoolean()) a.left = g else a.right = g; said = "grip $k" }
+                    }
+                }
+                b.update(a, dt, h)
+                check(b.skin.all { it.isFinite() }) { "$id: not a number after $said" }
+                for (s in 0..1) {
+                    for (q in listOf(r.thigh[s] to r.calf[s], r.calf[s] to r.foot[s], r.upper[s] to r.fore[s], r.fore[s] to r.hand[s])) {
+                        val l0 = kotlin.math.sqrt((0..2).sumOf { (r.d(q.first, q.second, it) * r.d(q.first, q.second, it)).toDouble() }).toFloat()
+                        val l1 = kotlin.math.sqrt((0..2).sumOf { val e = b.pos[q.first * 3 + it] - b.pos[q.second * 3 + it]; (e * e).toDouble() }).toFloat(); check(abs(l1 - l0) < 0.002f) { "$id: bone ${r.names[q.first]} $l0 -> $l1 after $said" } }
+                    check(abs(b.wrist[s][0]) < 3.2f) { "$id: wrist ${b.wrist[s].toList()} after $said (frame $f)" }
+                }
+                for (j in sk) { b.joint(j, p); if (f > 0) { val v = kotlin.math.sqrt((p[0] - was[j * 3]) * (p[0] - was[j * 3]) + (p[1] - was[j * 3 + 1]) * (p[1] - was[j * 3 + 1]) + (p[2] - was[j * 3 + 2]) * (p[2] - was[j * 3 + 2])) / dt
+                    if (v > fast) { fast = v; what = "$id ${r.names[j]} after $said, frame $f" } }; for (q in 0..2) was[j * 3 + q] = p[q] }
+            }
+        }
+        check(fast < 14f) { "something jumps: $fast m/s ($what)" }
+        "3 minutes of random orders, nothing faster than %.1f m/s ($what)".format(fast)
+    }
+
     test("wake solver on its own thread: same field, same texture, same buoyancy as on the render thread") {
         val w = WakeWaves
         val steps = 75
