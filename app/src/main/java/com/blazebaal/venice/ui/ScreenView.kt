@@ -702,7 +702,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             val bw = 150 * dp
             val tx = ir.right + 16 * dp; val tw2 = r.right - 14 * dp - bw - 12 * dp - tx
             fitLabel(it.name, tx, r.top + 24 * dp, tw2, 17f, Theme.TEXT, Theme.black)
-            fitLabel(it.maker + "  ·  " + it.desc, tx, r.top + 40 * dp, tw2, 11.5f, Theme.TEXT_DIM, Theme.condensed)
+            fitLabel(if (it.maker == it.desc) it.desc else it.maker + "  ·  " + it.desc, tx, r.top + 40 * dp, tw2, 11.5f, Theme.TEXT_DIM, Theme.condensed)
             // what it gives, against what is fitted now: a bar per figure, the gain in green (a loss of something bad too)
             val gs = com.blazebaal.venice.jobs.JobGains.of(jd?.id ?: "taxi", upTrack).take(((r.bottom - r.top - 54 * dp) / (13 * dp)).toInt().coerceIn(1, 4))
             for ((q, g) in gs.withIndex()) {

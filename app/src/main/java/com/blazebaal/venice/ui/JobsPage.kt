@@ -201,7 +201,18 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         ink.label(if (l == n) "Al massimo" else "Livello $l di $n", nx, q.top + pad + 27 * dp, 9f, Color.argb(200, 235, 240, 245), face = Theme.condensedBold)
         val iy = q.top + pad + br * 2 + 7 * dp
         val room = dy - 5 * dp - iy
-        if (room > 9 * dp) words(tr.items[l].name, q.left + pad, iy, q.width() - 2 * pad, room, 13f, 8f, st.accent, Theme.condensedBold)
+        if (room <= 9 * dp) return
+        val next = tr.items.getOrNull(l + 1); val two = next != null && room > 62 * dp; val half = if (two) room * 0.44f else room
+        words(tr.items[l].name, q.left + pad, iy, q.width() - 2 * pad, half, 13f, 8f, st.accent, Theme.condensedBold)
+        // with room to spare: what comes next and what it costs
+        if (two) {
+            val ny = iy + half + 4 * dp
+            ink.stroke.color = Color.argb(50, 255, 255, 255); ink.stroke.strokeWidth = 1 * dp; c.drawLine(q.left + pad, ny, q.right - pad, ny, ink.stroke)
+            ink.label("PROSSIMO", q.left + pad, ny + 12 * dp, 7.5f, Color.argb(170, 235, 240, 245), spacing = 0.12f)
+            val pt = String.format(java.util.Locale.ITALY, "%,d", next!!.price); val pw = ink.width(pt, 10.5f, Theme.black)
+            ink.label(pt, q.right - pad, ny + 12.5f * dp, 10.5f, Theme.YELLOW, Paint.Align.RIGHT, Theme.black); ink.coin(q.right - pad - pw - 8 * dp, ny + 9 * dp, 5 * dp)
+            words(next.name, q.left + pad, ny + 17 * dp, q.width() - 2 * pad, iy + room - ny - 17 * dp, 11f, 7f, Color.argb(225, 240, 244, 248), Theme.condensedBold)
+        }
     }
     private val cols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE)
 
