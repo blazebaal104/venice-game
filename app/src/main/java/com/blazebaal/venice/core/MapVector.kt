@@ -105,7 +105,7 @@ object MapVector {
     /** Build the vector tile from venice.map. Applies the west ground overlay exactly like the 3D
      *  world does (WorldMap.tile), so the map and the world cannot drift apart. */
     fun tile(map: MapData, tx: Int, ty: Int): TileVec? {
-        val t = map.load(tx, ty) ?: return null
+        val t = MapFixes.applyTo(map.load(tx, ty) ?: return null)
         WestOverlay.applyGround(t)
         val ground = Array(9) { c -> if (c == 0) emptyList() else contours(t, c) }
         val buildings = t.buildings.map { b ->

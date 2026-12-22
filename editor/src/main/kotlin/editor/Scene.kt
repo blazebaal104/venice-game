@@ -215,7 +215,7 @@ class Scene(val ctx: Context) {
             val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz) }
             val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, lift), Mat4.rotZ(rot)), sc)
             val b = box(ms.second, sx, sy, sz)
-            placed.add(Placed("hb:$li", "Bridges", p[0], ms.first, farOf("bridges/${p[0]}.mesh"), model, x, y, own[p[0]] ?: atlas, floatArrayOf(0f, 0f, 0f, 0f), radius(b), box(ms.second)))
+            placed.add(Placed("hb:$li", "Bridges", p[0], ms.first, farOf("bridges/${p[0]}.mesh"), model, x, y, own[p[0]] ?: own[p[0].substringBeforeLast('_')] ?: atlas, floatArrayOf(0f, 0f, 0f, 0f), radius(b), box(ms.second)))
         }
     }
 

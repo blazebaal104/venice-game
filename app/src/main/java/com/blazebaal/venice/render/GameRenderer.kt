@@ -430,7 +430,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         const val LOW_K = 0.4f
 
         /** bump whenever CityMesher output changes, so cached tiles on players' phones are rebuilt */
-        const val MESHER_VERSION = 21   // 21: quay walls clipped exactly at the workshop doors (MapFixes.segIn)
+        const val MESHER_VERSION = 22   // 22: canals cut open (MapFixes.canals)
+        //  21: quay walls clipped exactly at the workshop doors (MapFixes.segIn)
         //  20:  build273 bridge/apron fix (ee510db changed CityMesher/WestOverlay without bumping; stale phone tile cache)
     }
 
@@ -625,7 +626,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val sx = ed[3]; val sy = ed[4]; val sz = ed[5]
             val sc = Mat4.identity().also { it[0] = sx; it[5] = sy; it[10] = sz; it[14] = g * (1f - sz) }
             val model = Mat4.mul(Mat4.mul(Mat4.translation(x, y, ed[6] + lift), Mat4.rotZ(rot)), sc)
-            landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz)))
+            landmarks.add(Landmark(mesh, model, x, y, own[p[0]] ?: own[p[0].substringBeforeLast('_')] ?: atlas, far = farOf("bridges/${p[0]}.mesh"), r = radiusOf(ms.third, sx, sy, sz)))
             val sh = ms.second
             bridgeCol.add(BridgeInst(x, y, cos(rot), sin(rot), sx, sy, sz, g * (1f - sz) + lift, sh, hypot(max(abs(sh.minX), abs(sh.maxX)) * sx, sh.halfW * sy) + 3f))
             BridgeBlocks.headroom(ms.third, x, y, rot, sx, sy, sz, g * (1f - sz) + lift)?.let { headroom.add(it) }
