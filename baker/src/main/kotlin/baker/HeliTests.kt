@@ -11,6 +11,11 @@ fun heliTests(world: WorldMap, test: (String, () -> String) -> Unit) {
     val sky = Skyline(world); val plan = RoutePlanner(world)
     fun at(lat: Double, lon: Double) = Places.project(lat, lon, world.map.lat0, world.map.lon0).let { Pair(it[0], it[1]) }
     fun water(x: Float, y: Float): FloatArray { for (r in 0..400 step 2) for (k in 0 until 24) { val a = k * PI.toFloat() / 12; val px = x + cos(a) * r; val py = y + sin(a) * r; if ((0 until 8).all { val b = it * PI.toFloat() / 4; world.solid(px + cos(b) * 5f, py + sin(b) * 5f) < 0.05f } && world.solid(px, py) < 0.05f) return floatArrayOf(px, py) }; throw Exception("no water") }
+    test("open water ahead") {
+        val o = StringBuilder(); for ((n, la, lo) in listOf(Triple("giudecca", 45.4280, 12.3250), Triple("bacino", 45.4315, 12.3400), Triple("cg1", 45.4360, 12.3270), Triple("cg2", 45.4400, 12.3320), Triple("cg3", 45.4325, 12.3300), Triple("cg4", 45.4412, 12.3265), Triple("cannaregio", 45.4440, 12.3240), Triple("nove", 45.4435, 12.3420))) {
+            val a = at(la, lo); val w = water(a.first, a.second); var best = 0f; var bh = 0f; for (k in 0 until 72) { val h = k * PI.toFloat() / 36f; var d = 0f; while (d < 400f && world.solid(w[0] + cos(h) * d, w[1] + sin(h) * d) < 0.1f && world.solid(w[0] + cos(h) * d - sin(h) * 3f, w[1] + sin(h) * d + cos(h) * 3f) < 0.1f) d += 2f; if (d > best) { best = d; bh = h } }; o.append("\n   $n %.0f %.0f heading %.2f free %.0f m, roofs %.0f".format(w[0], w[1], bh, best, sky.around(w[0], w[1], 60f))) }
+        o.toString()
+    }
     test("helicopter body frame") {
         val h = Heli(sky, 1L, 0f, 0f, 100f, 0f); h.yaw = 0f; h.pitch = 0f; h.roll = 0.3f; val o = FloatArray(3); h.body(0f, 1f, 0f, o); need(o[2] > 0.2f) { "rolled right, the left side must come up: ${o.toList()}" }
         h.roll = 0f; h.pitch = 0.3f; h.body(1f, 0f, 0f, o); need(o[2] > 0.2f) { "nose up: ${o.toList()}" }; "ok"

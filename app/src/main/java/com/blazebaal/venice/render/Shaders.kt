@@ -112,10 +112,10 @@ uniform mediump float uBeamCut;                            // how far a police s
 float beamOn(highp vec4 P, mediump vec4 D, highp vec3 wpos, out highp vec3 L) {
     L = P.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
     float cs = dot(-L, D.xyz);
-    float w = (1.0 - D.w) * 0.55;
-    float cone = smoothstep(D.w, D.w + w, cs) * (0.45 + 0.55 * smoothstep(D.w + w, 1.0, cs));
+    float t = clamp((cs - D.w) / (1.0 - D.w), 0.0, 1.0);                      // a hot heart, a soft skirt, a breath of light round it
+    float cone = t * t * (0.22 + 0.78 * t * t) + 0.018 * smoothstep(0.80, 1.0, cs);
     highp float a = P.w * 40.0 / (d2 + 6.0);
-    return cone * float(min(a, 7.0));
+    return cone * float(a / (1.0 + a * 0.30));                                 // near by the eye (and the lens) gives way: no burnt disc
 }
 // what a searchlight reaches is seen through the fog too
 float beamClear(highp vec3 wpos) {
@@ -205,10 +205,10 @@ uniform mediump float uBeamCut;                            // how far a police s
 float beamOn(highp vec4 P, mediump vec4 D, highp vec3 wpos, out highp vec3 L) {
     L = P.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
     float cs = dot(-L, D.xyz);
-    float w = (1.0 - D.w) * 0.55;
-    float cone = smoothstep(D.w, D.w + w, cs) * (0.45 + 0.55 * smoothstep(D.w + w, 1.0, cs));
+    float t = clamp((cs - D.w) / (1.0 - D.w), 0.0, 1.0);                      // a hot heart, a soft skirt, a breath of light round it
+    float cone = t * t * (0.22 + 0.78 * t * t) + 0.018 * smoothstep(0.80, 1.0, cs);
     highp float a = P.w * 40.0 / (d2 + 6.0);
-    return cone * float(min(a, 7.0));
+    return cone * float(a / (1.0 + a * 0.30));                                 // near by the eye (and the lens) gives way: no burnt disc
 }
 // what a searchlight reaches is seen through the fog too
 float beamClear(highp vec3 wpos) {
