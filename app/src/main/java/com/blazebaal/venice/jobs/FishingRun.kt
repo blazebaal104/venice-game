@@ -15,6 +15,7 @@ object FishingRun {
     val on get() = JobBook.active == JobBook.FISHER.id
     private val f get() = JobBook.fishing
     private var saveT = 0f
+    private var reelT = 0f
     /** the catch card: what was just landed and whether it is a record (the HUD shows it while the phase is CATCH) */
     @Volatile var card: Fishing.Catch? = null; @Volatile var cardRecord = false; @Volatile var cardAt = 0L
 
@@ -39,6 +40,8 @@ object FishingRun {
                 else { val eur = f.sell(m, dow, hour, System.currentTimeMillis(), ev); if (eur > 0f) Jobs.credit(eur) }
             }
         }
+        // the reel's ratchet while winding in
+        if (f.phase == Fishing.Phase.REEL && f.reeling) { reelT -= dt; if (reelT <= 0f) { reelT = 0.11f; Audio.event(Audio.EV_REEL, 0.6f + 0.4f * (f.tension / f.lineMax).coerceIn(0f, 1f), x, y) } }
         GameState.fishPhase = f.phase.ordinal
         GameState.fishZone = f.zone?.name ?: ""
         for (e in ev) when (e) {

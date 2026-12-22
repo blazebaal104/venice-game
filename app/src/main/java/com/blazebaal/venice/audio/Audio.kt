@@ -35,6 +35,12 @@ object Audio {
     /** on the main menu: the world is silent (you can't see it), only the buttons make a sound */
     @Volatile var menu = true
     @Volatile var master = 0.8f; @Volatile var engineVol = 0.8f; @Volatile var ambienceVol = 0.6f
+    /** the mixer's other buses: the one-shot effects (knocks, mooring, fishing, rowing) and the traffic (the other boats,
+     *  their horns) */
+    @Volatile var sfxVol = 0.8f; @Volatile var trafficVol = 0.8f
+    /** the police boat's two-tone siren, on while a chase runs */
+    @Volatile var siren = false
+    private var sirenPh = 0.0; private var sirenT = 0f; private var sirenEnv = 0f; private val sirenLp = OnePole()
     @Volatile var engineOn = true
     @Volatile var throttle = 0f; @Volatile var speed = 0f; @Volatile var trim = 0f; @Volatile var airborne = false
     /** a slam while porpoising: the revs flare for a moment (set to 1 at each touchdown, fades in ~0.3 s here) */
@@ -74,6 +80,8 @@ object Audio {
     const val EV_PUMP = 28f; const val EV_FUEL_ALARM = 29f; const val EV_COUGH = 30f
     /** the ignition: the key's click in the barrel; the starter motor cranking (and the engine catching) */
     const val EV_KEY = 31f; const val EV_CRANK = 32f
+    /** the jobs' sounds: the reel's ratchet, a mooring line thrown and made fast, the oar's stroke and the forcola's creak */
+    const val EV_REEL = 33f; const val EV_ROPE = 34f; const val EV_OAR = 35f
 
     /** the soft "plop" of a menu button */
     fun ui(back: Boolean = false) = event(EV_UI, if (back) 2f else 1f)
@@ -552,6 +560,9 @@ object Audio {
             EV_FUEL_ALARM -> play(alarm(), 0.5f * max(0.3f, s), 1f, CENTRE, lp = 16000f, send = 0.05f)
             EV_COUGH -> play(cough(), 0.7f * max(0.3f, s), rr(0.9f, 1.1f), CENTRE, lp = 6000f, send = 0.2f)
             EV_KEY -> play(keyClick(), 0.5f, rr(0.95f, 1.05f), CENTRE, lp = 16000f, send = 0.05f)
+            EV_REEL -> { play(keyClick(), 0.18f * s, rr(1.6f, 1.9f), p, lp = 9000f, send = 0.05f); play(keyClick(), 0.12f * s, rr(1.7f, 2.0f), p, 0.045f, lp = 9000f, send = 0.05f) }
+            EV_ROPE -> { play(pick("creak", 2), 0.3f * s, rr(1.1f, 1.3f), p, send = 0.3f); synth(T_SCRAPE, 0.08f * s, 0.25f, p, 0.25f); play(pick("clank", 2), 0.15f * s, rr(1.2f, 1.4f), p, 0.6f, lp = 4000f, send = 0.3f) }
+            EV_OAR -> { play(clip("bump"), 0.12f * s, rr(1.4f, 1.7f), p, lp = 1800f, send = 0.5f); play(pick("creak", 2), 0.22f * s, rr(0.8f, 0.95f), p, 0.08f, send = 0.4f) }
             EV_CRANK -> play(crank(), 0.75f * max(0.3f, s), 1f, CENTRE, lp = 9000f, send = 0.2f)
             EV_THUNDER -> thunder()
         }
@@ -681,7 +692,7 @@ object Audio {
         if (voices.size > 40) voices.subList(0, voices.size - 40).clear()
 
         // ---- ACTV boats: the 5 nearest get a voice; the others fade out
-        updateBoats(mv)
+        updateBoats(master * trafficVol * (0.4f + 0.6f * engineVol))
 
         // bells on the hour (a few strokes), seagulls now and then; the clock only needs
         // checking once a second, not once per 512-sample block
@@ -844,7 +855,7 @@ object Audio {
                 if (vc.delay > 0) { vc.delay--; k++; continue }
                 val s = voice(vc)
                 if (vc.done) { voices.removeAt(k); continue }
-                val o = s * vc.gain * master
+                val o = s * vc.gain * master * sfxVol
                 sl += o * vc.pl; sr += o * vc.pr
                 send += o * vc.send
                 k++
@@ -852,10 +863,20 @@ object Audio {
             var h = 0
             while (h < horns.size) {
                 val hn = horns[h]
-                val s = hn.next() * master
+                val s = hn.next() * master * trafficVol
                 if (hn.done) { horns.removeAt(h); continue }
                 sl += s * hn.pl; sr += s * hn.pr; send += s * 0.7f
                 h++
+            }
+            // ---------------- the siren: two tones, 650 and 950 Hz, swapping every 0.6 s, softened
+            if (siren || sirenEnv > 0.001f) {
+                sirenEnv += ((if (siren) 1f else 0f) - sirenEnv) * 0.0004f
+                sirenT += 1f / SR
+                val fq = if ((sirenT / 0.6f).toInt() % 2 == 0) 650.0 else 950.0
+                sirenPh += fq / SR; if (sirenPh > 1.0) sirenPh -= 1.0
+                val sq = if (sirenPh < 0.5) 1f else -1f
+                val v = sirenLp.lp(sq, 0.18f) * 0.06f * sirenEnv * master * sfxVol
+                sl += v * 0.55f; sr += v * 0.55f; send += v * 0.4f
             }
             // ---------------- weather
             var a = 0f

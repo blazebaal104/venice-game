@@ -1089,6 +1089,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.volMaster = gui.slider("vm", row(x, y, w, "Generale", "${(Settings.volMaster * 100).roundToInt()}%"), Settings.volMaster, 0f, 1f, 0.05f); y += ROW
         Settings.volEngine = gui.slider("ve", row(x, y, w, "Motore", "${(Settings.volEngine * 100).roundToInt()}%"), Settings.volEngine, 0f, 1f, 0.05f); y += ROW
         Settings.volAmbience = gui.slider("va", row(x, y, w, "Ambiente", "Acqua, gabbiani, campane · ${(Settings.volAmbience * 100).roundToInt()}%"), Settings.volAmbience, 0f, 1f, 0.05f); y += ROW
+        Settings.volSfx = gui.slider("vx", row(x, y, w, "Effetti", "Urti, ormeggio, cime, pesca, remi, sirena · ${(Settings.volSfx * 100).roundToInt()}%"), Settings.volSfx, 0f, 1f, 0.05f); y += ROW
+        Settings.volTraffic = gui.slider("vt", row(x, y, w, "Traffico", "Vaporetti, altre barche, clacson · ${(Settings.volTraffic * 100).roundToInt()}%"), Settings.volTraffic, 0f, 1f, 0.05f); y += ROW
         y = section(x, y, "MENU")
         val prevClick = Settings.clickSound
         Settings.clickSound = gui.stepper(row(x, y, w, "Suono dei tasti", "Il clic dei pulsanti nei menu"), listOf("Nessuno", "Tic", "Pop", "Campanella", "Legno", "Goccia"), Settings.clickSound); y += ROW
@@ -1129,6 +1131,18 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         ink.label(st, x, y + 18 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); y += 30 * dp
         y = section(x, y, "DANNI · SPERIMENTALE")
         Settings.damage = gui.toggle(row(x, y, w, "Danni alla barca ed esplosione", "Salute dello scafo, fumo, parabrezza rotto, esplosione e WASTED"), Settings.damage); y += ROW
+        run {
+            val IN = com.blazebaal.venice.core.Insurance
+            val plans = IN.PLANS
+            val pick = gui.segmented(row(x, y, w, "Assicurazione della barca", plans[IN.level].blurb + (if (IN.level < 2) " · prossima: € ${String.format(java.util.Locale.ITALY, "%,d", plans[IN.level + 1].price)}" else "")),
+                listOf("Nessuna", "RC e recupero", "Kasko"), IN.level)
+            if (pick != IN.level) {
+                if (pick < IN.level) { IN.level = pick; Settings.save(context) }
+                else if (Jobs.spend(plans[pick].price * 100L)) { IN.level = pick; Settings.save(context); Events.post("ASSICURAZIONE: ${plans[pick].name.uppercase()}", Events.GOOD, "pagati € ${plans[pick].price}", cooldownMs = 0) }
+                else Events.post("SERVONO € ${String.format(java.util.Locale.ITALY, "%,d", plans[pick].price)}", Events.WARN, cooldownMs = 0)
+            }
+            y += ROW
+        }
         Settings.easyMoor = gui.toggle(row(x, y, w, "Ormeggio facile", "Spento: si ormeggia solo arrivando piano e paralleli alla riva, come un vero marinaio"), Settings.easyMoor); com.blazebaal.venice.core.Mooring.easy = Settings.easyMoor; y += ROW
         run { val F = com.blazebaal.venice.core.Fuel; val on = gui.toggle(row(x, y, w, "Suggerimenti carburante", "Con la riserva: freccia e segnale sul distributore più vicino"), F.hints); if (on != F.hints) F.hintsOn(on) }; y += ROW
         ink.label("Dati: Open-Meteo.com (CC BY 4.0), aggiornati ogni 10 minuti. Pioggia e vento sulle onde: in arrivo.", x, y + 18 * dp, 11.5f, Theme.TEXT_FAINT, face = Theme.condensed); y += 36 * dp

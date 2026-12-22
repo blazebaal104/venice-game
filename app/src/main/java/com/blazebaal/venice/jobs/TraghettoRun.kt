@@ -34,7 +34,7 @@ object TraghettoRun {
         ev.addAll(r.update(dt, x, y, h, v))
         for (e in ev) when (e) {
             is Traghetto.Ev.Info -> Events.post(e.text.uppercase(), if (e.good) Events.GOOD else Events.WARN, cooldownMs = 0)
-            is Traghetto.Ev.Stroke -> com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_SPLASH, if (e.good) 0.22f else 0.12f, x, y)
+            is Traghetto.Ev.Stroke -> com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_OAR, if (e.good) 1f else 0.6f, x, y)
             is Traghetto.Ev.Dock -> when (e.kind) { 0 -> com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_SLAP, 0.6f, x, y)
                 1 -> { com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_SCRAPE, 0.5f, x, y); Events.post("APPRODO BRUSCO", Events.WARN, cooldownMs = 0) }
                 else -> {} }

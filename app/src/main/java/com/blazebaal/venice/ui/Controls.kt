@@ -27,7 +27,8 @@ object Controls {
     @Volatile var keyRequest = false
     /** a tap on the dash in the helm view (0..1 of the screen; NaN none): the renderer finds the switch under it */
     @Volatile var dashTapX = Float.NaN; @Volatile var dashTapY = Float.NaN
-    @Volatile var fuelDock = false; @Volatile var fuelTow = false; @Volatile var fuelPour = false; @Volatile var fuelLeave = false
+    @Volatile var fuelDock = false; @Volatile var repairTow = false
+    @Volatile var fuelTow = false; @Volatile var fuelPour = false; @Volatile var fuelLeave = false
     @Volatile var hasLights = false
     /** the same for the physics: -1 .. +1 */
     val trim get() = trimPct / 50f - 1f
@@ -194,6 +195,10 @@ object GameState {
     @Volatile var fishMarket = ""       // the market whose dock the boat is at ("" none)
     @Volatile var fishMarketOpen = false
     /** the errand jobs' HUD (cargo, ambulance): phase ordinal of core.Errand.Phase (-1 off), the moor button, its hint */
+    /** the hull's zones (core/HullZones: bow, port, starboard, stern), for the HUD */
+    @Volatile var zones = floatArrayOf(100f, 100f, 100f, 100f)
+    /** the tow to a workshop: its fee in euro (0 free with insurance, -1 not offered) */
+    @Volatile var repairTowFee = -1
     @Volatile var errandPhase = -1
     @Volatile var errandCan = false
     @Volatile var errandHint = ""
@@ -280,6 +285,8 @@ object Settings {
     @Volatile var volMaster = 0.8f
     @Volatile var volEngine = 0.8f
     @Volatile var volAmbience = 0.6f
+    @Volatile var volSfx = 0.8f
+    @Volatile var volTraffic = 0.8f
     /** menu click: 0 off, 1 tick, 2 pop, 3 bell, 4 wood, 5 drop */
     @Volatile var clickSound = 2
     @Volatile var volUi = 0.8f
@@ -427,7 +434,7 @@ object Settings {
         vibration = p.getBoolean("vibration", true); speedUnit = p.getInt("speedUnit", 0); hudScale = p.getFloat("hudScale", 1f)
         minimapNorthUp = p.getBoolean("northUp", false); mapSatellite = p.getBoolean("mapSatellite", true)
         volMaster = p.getFloat("volMaster", 0.8f); volEngine = p.getFloat("volEngine", 0.8f); volAmbience = p.getFloat("volAmbience", 0.6f)
-        liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); easyMoor = p.getBoolean("easyMoor", false); com.blazebaal.venice.core.Mooring.easy = easyMoor; language = p.getInt("language", 0)
+        liveWeather = p.getBoolean("liveWeather", true); damage = p.getBoolean("damage", true); easyMoor = p.getBoolean("easyMoor", false); com.blazebaal.venice.core.Insurance.level = p.getInt("insurance", 0); com.blazebaal.venice.core.Mooring.easy = easyMoor; language = p.getInt("language", 0)
         liveVaporetti = p.getBoolean("liveVaporetti", true); reports = p.getInt("reports", 0); navLights = p.getBoolean("navLights", true)
         spawnCustom = p.getBoolean("spawnCustom", false); spawnX = p.getFloat("spawnX", -330f); spawnY = p.getFloat("spawnY", 380f); spawnH = p.getFloat("spawnH", 0.72f); spawnName = p.getString("spawnName", null) ?: ""
         online = false                              // you go online from the menu each time (GIOCA ONLINE)
@@ -451,7 +458,7 @@ object Settings {
         if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 90) fpsTarget = 120
         // and the low tier's automatic 30 (build 333) becomes 60: it now falls back to a steady 30 by itself
         if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 30 && p.getBoolean("simple", false) && p.getInt("texQuality", 1) == 0) fpsTarget = 60
-        clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f)
+        clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f); volSfx = p.getFloat("volSfx", 0.8f); volTraffic = p.getFloat("volTraffic", 0.8f)
     }
     fun save(ctx: Context) {
         com.blazebaal.venice.Bench.beforeSave()
@@ -464,8 +471,8 @@ object Settings {
             .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity)
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp).putBoolean("mapSatellite", mapSatellite)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
-            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("easyMoor", easyMoor).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putString("character", character).putInt("reports", reports).putInt("language", language)
-            .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).apply()
+            .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("easyMoor", easyMoor).putInt("insurance", com.blazebaal.venice.core.Insurance.level).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putString("character", character).putInt("reports", reports).putInt("language", language)
+            .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).putFloat("volSfx", volSfx).putFloat("volTraffic", volTraffic).apply()
         com.blazebaal.venice.Bench.afterSave()
     }
 }
