@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 1,
+  "sec": 8.5,
+  "pitch": 242,
+  "range": 9.8,
+  "acc": 0.94,
+  "score": 9.38,
+  "heard": " Colizia locale! Spegnete il motore e accostate a destra! Subito per favore! Mani bene in vista!"
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 10.4,
+   "pitch": 362,
+   "range": 4.7,
+   "acc": 0.88,
+   "score": 3.04,
+   "heard": " Polizia locale!  Spegnete il motore e accostate a destra!  Subito, per favore!  Ma ribene in vista!"
+  },
+  {
+   "k": 1,
+   "sec": 8.5,
+   "pitch": 242,
+   "range": 9.8,
+   "acc": 0.94,
+   "score": 9.38,
+   "heard": " Colizia locale! Spegnete il motore e accostate a destra! Subito per favore! Mani bene in vista!"
+  },
+  {
+   "k": 2,
+   "sec": 6.7,
+   "pitch": 284,
+   "range": 6.9,
+   "acc": 1.0,
+   "score": 8.49,
+   "heard": " Polizia locale!  Spegnete il motore e accostate a destra!  Subito, per favore!  Mani bene in vista!"
+  },
+  {
+   "k": 3,
+   "sec": 9.4,
+   "pitch": 370,
+   "range": 6.4,
+   "acc": 1.0,
+   "score": 3.89,
+   "heard": " Polizia locale!  Spegnete il motore e accostate a destra!  Subito! Per favore!  Mani bene in vista!"
+  },
+  {
+   "k": 4,
+   "sec": 8.6,
+   "pitch": 297,
+   "range": 4.8,
+   "acc": 1.0,
+   "score": 7.69,
+   "heard": " Polizia locale! Spegnete il motore e accostate a destra!  Subito, per favore! Mani bene in vista!"
+  }
+ ],
+ "text": "Polizia locale! Spegnete il motore e accostate a destra. Subito, per favore. Mani bene in vista."
+}

@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 0,
+  "sec": 7.5,
+  "pitch": 197,
+  "range": 8.2,
+  "acc": 0.94,
+  "score": 8.8,
+  "heard": " guarda quello ha tirato dritto  dai sta dietro che lo prendiamo  io intanto chiamo la centrale va bene?"
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 7.5,
+   "pitch": 197,
+   "range": 8.2,
+   "acc": 0.94,
+   "score": 8.8,
+   "heard": " guarda quello ha tirato dritto  dai sta dietro che lo prendiamo  io intanto chiamo la centrale va bene?"
+  },
+  {
+   "k": 1,
+   "sec": 7.3,
+   "pitch": 263,
+   "range": 10.2,
+   "acc": 1.0,
+   "score": 4.36,
+   "heard": " guarda quello ha tirato dritto dai stagli dietro che lo prendiamo io intanto chiamo la centrale va bene"
+  },
+  {
+   "k": 2,
+   "sec": 8.2,
+   "pitch": 256,
+   "range": 9.4,
+   "acc": 1.0,
+   "score": 4.86,
+   "heard": " Guarda! Quello ha tirato dritto!  Dai, stagli dietro, che lo prendiamo!  Io intanto chiamo la centrale, va bene!"
+  },
+  {
+   "k": 3,
+   "sec": 6.2,
+   "pitch": 212,
+   "range": 14.8,
+   "acc": 0.94,
+   "score": 7.21,
+   "heard": " Guarda, quello ho tirato dritto.  Dai, stagli dietro, che lo prendiamo.  Io intanto chiamo la centrale, va bene?"
+  },
+  {
+   "k": 4,
+   "sec": 7.6,
+   "pitch": 216,
+   "range": 13.0,
+   "acc": 0.94,
+   "score": 7.2,
+   "heard": " Guarda, quello ha tirato dritto.  Dai, staglie dietro che lo prendiamo.  Io intanto chiamo la centrale. Va bene?"
+  }
+ ],
+ "text": "Guarda, quello ha tirato dritto. Dai, stagli dietro, che lo prendiamo. Io intanto chiamo la centrale, va bene?"
+}

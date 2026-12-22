@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 2,
+  "sec": 7.9,
+  "pitch": 218,
+  "range": 8.4,
+  "acc": 0.94,
+  "score": 9.41,
+  "heard": " Centrale qui, patuglia quattro.  Siamo sul posto, è tutto tranquillo.  Facciamo un giro e poi vi diciamo..."
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 7.4,
+   "pitch": 194,
+   "range": 10.4,
+   "acc": 0.88,
+   "score": 8.82,
+   "heard": " Centrale, qui Batuia 4, siamo sul posto. È tutto tranquillo. Facciamo un giro e poi vi diciamo."
+  },
+  {
+   "k": 1,
+   "sec": 6.7,
+   "pitch": 227,
+   "range": 11.9,
+   "acc": 0.82,
+   "score": 8.24,
+   "heard": " Centrale qui patuglia 4. Siamo sul posto e tutto tranquillo. Facciamo un giro e poi vi diciamo."
+  },
+  {
+   "k": 2,
+   "sec": 7.9,
+   "pitch": 218,
+   "range": 8.4,
+   "acc": 0.94,
+   "score": 9.41,
+   "heard": " Centrale qui, patuglia quattro.  Siamo sul posto, è tutto tranquillo.  Facciamo un giro e poi vi diciamo..."
+  },
+  {
+   "k": 3,
+   "sec": 7.3,
+   "pitch": 211,
+   "range": 12.6,
+   "acc": 0.79,
+   "score": 7.88,
+   "heard": " Centrale equipaturia 4.  Siamo sul posto e tutto tranquillo.  Facciamo un giro e poi vi diciamo."
+  },
+  {
+   "k": 4,
+   "sec": 7.6,
+   "pitch": 227,
+   "range": 6.0,
+   "acc": 0.88,
+   "score": 8.82,
+   "heard": " Centrale qui patuglia quattro. Siamo sul posto e tutto tranquillo. Facciamo un giro e poi vi diciamo..."
+  }
+ ],
+ "text": "Centrale, qui pattuglia quattro. Siamo sul posto, è tutto tranquillo. Facciamo un giro e poi vi diciamo."
+}

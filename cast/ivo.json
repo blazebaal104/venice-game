@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 0,
+  "sec": 6.9,
+  "pitch": 175,
+  "range": 12.8,
+  "acc": 0.88,
+  "score": 7.84,
+  "heard": " Qui patuglia 5, buonasera a tutti!  Ci avviciniamo noi, tanto siamo già da quelle parti.  A dopo!"
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 6.9,
+   "pitch": 175,
+   "range": 12.8,
+   "acc": 0.88,
+   "score": 7.84,
+   "heard": " Qui patuglia 5, buonasera a tutti!  Ci avviciniamo noi, tanto siamo già da quelle parti.  A dopo!"
+  },
+  {
+   "k": 1,
+   "sec": 8.1,
+   "pitch": 141,
+   "range": 16.6,
+   "acc": 0.88,
+   "score": 7.77,
+   "heard": " Qui Battuglia 5. Buonasera a tutti. Ci avviciniamo noi. Tanto siamo già da quelle parti. A dopo."
+  },
+  {
+   "k": 2,
+   "sec": 7.4,
+   "pitch": 176,
+   "range": 7.7,
+   "acc": 0.88,
+   "score": 7.74,
+   "heard": " Qui Battuglia 5. Buonasera a tutti.  Ci avviciniamo noi, tanto siamo già da quelle parti.  A dopo!"
+  },
+  {
+   "k": 3,
+   "sec": 7.2,
+   "pitch": 122,
+   "range": 15.6,
+   "acc": 0.8,
+   "score": 7.35,
+   "heard": " Qui patuglia 5. Buona sera a tutti.  Ci avviciniamo noi. Tanto siamo già da quelle parti.  A dopo."
+  },
+  {
+   "k": 4,
+   "sec": 8.4,
+   "pitch": 223,
+   "range": 12.0,
+   "acc": 0.88,
+   "score": 3.64,
+   "heard": " Qui Battuglia 5?  Buonasera a tutti.  Ci avviciniamo noi.  Tanto siamo già da quelle parti.  A dopo."
+  }
+ ],
+ "text": "Qui pattuglia cinque, buonasera a tutti. Ci avviciniamo noi, tanto siamo già da quelle parti. A dopo."
+}

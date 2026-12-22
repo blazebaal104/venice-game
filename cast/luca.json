@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 3,
+  "sec": 5.6,
+  "pitch": 188,
+  "range": 12.5,
+  "acc": 0.9,
+  "score": 8.3,
+  "heard": " ricevuto centrale andiamo noi siamo a due canali da lì vi richiamo per a  vediamo qualcosa"
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 6.2,
+   "pitch": 222,
+   "range": 15.5,
+   "acc": 0.97,
+   "score": 5.42,
+   "heard": " ricevuto centrale andiamo noi siamo due canali da lì vi richiamo appena vediamo qualcosa"
+  },
+  {
+   "k": 1,
+   "sec": 5.9,
+   "pitch": 225,
+   "range": 7.9,
+   "acc": 1.0,
+   "score": 6.12,
+   "heard": " ricevuto centrale andiamo noi siamo a due canali da lì vi richiamo appena vediamo qualcosa"
+  },
+  {
+   "k": 2,
+   "sec": 6.0,
+   "pitch": 99,
+   "range": 13.4,
+   "acc": 1.0,
+   "score": 7.44,
+   "heard": " ricevuto centrale, andiamo noi, siamo a due canali da lì, vi richiamo appena vediamo  qualcosa"
+  },
+  {
+   "k": 3,
+   "sec": 5.6,
+   "pitch": 188,
+   "range": 12.5,
+   "acc": 0.9,
+   "score": 8.3,
+   "heard": " ricevuto centrale andiamo noi siamo a due canali da lì vi richiamo per a  vediamo qualcosa"
+  },
+  {
+   "k": 4,
+   "sec": 5.6,
+   "pitch": 144,
+   "range": 16.1,
+   "acc": 0.9,
+   "score": 8.13,
+   "heard": " ricevuto centrale andiamo noi. Siamo a due canali dali. Vi richiamo appena vediamo qualcosa."
+  }
+ ],
+ "text": "Ricevuto, centrale, andiamo noi. Siamo a due canali da lì. Vi richiamo appena vediamo qualcosa."
+}

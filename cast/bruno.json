@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 0,
+  "sec": 11.9,
+  "pitch": 108,
+  "range": 6.3,
+  "acc": 0.93,
+  "score": 9.33,
+  "heard": " Centrale qui, patuglia due.  Siamo in zona, ci pensiamo noi.  Arriviamo in pochi minuti.  Passo."
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 11.9,
+   "pitch": 108,
+   "range": 6.3,
+   "acc": 0.93,
+   "score": 9.33,
+   "heard": " Centrale qui, patuglia due.  Siamo in zona, ci pensiamo noi.  Arriviamo in pochi minuti.  Passo."
+  },
+  {
+   "k": 1,
+   "sec": 6.9,
+   "pitch": 111,
+   "range": 8.2,
+   "acc": 0.87,
+   "score": 8.67,
+   "heard": " Centrale qui patuglia 2.  Siamo in zona, ci pensiamo noi.  Arriviamo in pochi minuti. Passo."
+  },
+  {
+   "k": 2,
+   "sec": 6.2,
+   "pitch": 113,
+   "range": 14.5,
+   "acc": 0.87,
+   "score": 8.48,
+   "heard": " Centrale qui patuglia 2.  Siamo in zona, ci pensiamo noi.  Arriviamo in pochi minuti, passo."
+  },
+  {
+   "k": 3,
+   "sec": 8.7,
+   "pitch": 94,
+   "range": 8.9,
+   "acc": 0.87,
+   "score": 8.41,
+   "heard": " Centrale qui patuglia 2.  Siamo in zona, ci pensiamo noi.  Arriviamo in pochi minuti, passo."
+  },
+  {
+   "k": 4,
+   "sec": 7.9,
+   "pitch": 170,
+   "range": 8.8,
+   "acc": 0.87,
+   "score": 6.53,
+   "heard": " Centrale, qui patuglia 2.  Siamo in zona, ci pensiamo noi.  Arriviamo in pochi minuti.  Passo."
+  }
+ ],
+ "text": "Centrale, qui pattuglia due. Siamo in zona, ci pensiamo noi. Arriviamo in pochi minuti, passo."
+}

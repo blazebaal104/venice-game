@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 3,
+  "sec": 6.5,
+  "pitch": 368,
+  "range": 10.2,
+  "acc": 0.93,
+  "score": 9.29,
+  "heard": " ma siete polizietti veri posso accendere la sirena dai una volta sola per piacere"
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 6.6,
+   "pitch": 341,
+   "range": 7.8,
+   "acc": 0.73,
+   "score": 7.33,
+   "heard": " Noi siete poi i zotti veri! Passo accendere la sirena!  Dai, una volta sola, per piacere!"
+  },
+  {
+   "k": 1,
+   "sec": 7.3,
+   "pitch": 423,
+   "range": 7.0,
+   "acc": 0.93,
+   "score": 7.44,
+   "heard": " Ma siete polizotti veri?  Posso accendere la sirena?  Dai, una volta sola per piacere!"
+  },
+  {
+   "k": 2,
+   "sec": 7.8,
+   "pitch": 369,
+   "range": 9.8,
+   "acc": 0.9,
+   "score": 8.97,
+   "heard": " Ma siete poliziotti veri? Passo a accendere la sirena?  Dai una volta sola per piacere!"
+  },
+  {
+   "k": 3,
+   "sec": 6.5,
+   "pitch": 368,
+   "range": 10.2,
+   "acc": 0.93,
+   "score": 9.29,
+   "heard": " ma siete polizietti veri posso accendere la sirena dai una volta sola per piacere"
+  },
+  {
+   "k": 4,
+   "sec": 6.3,
+   "pitch": 339,
+   "range": 9.5,
+   "acc": 0.9,
+   "score": 8.97,
+   "heard": " Ma siete poliziotti, veri? Posso accendere la sirena?  Dai, una volta su e per piacere!"
+  }
+ ],
+ "text": "Ma siete poliziotti veri? Posso accendere la sirena? Dai, una volta sola, per piacere!"
+}

@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 1,
+  "sec": 8.5,
+  "pitch": 184,
+  "range": 8.2,
+  "acc": 1.0,
+  "score": 10.0,
+  "heard": " Polizia! Fermate la barca!  Vi stiamo seguendo dall'alto.  Spegnete i motori e alzate le mani."
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 9.0,
+   "pitch": 233,
+   "range": 15.0,
+   "acc": 0.94,
+   "score": 8.98,
+   "heard": " Buonizia!  Fermate la barca.  Vi stiamo seguendo dall'alto.  Spegnete i motori e alzate le mani."
+  },
+  {
+   "k": 1,
+   "sec": 8.5,
+   "pitch": 184,
+   "range": 8.2,
+   "acc": 1.0,
+   "score": 10.0,
+   "heard": " Polizia! Fermate la barca!  Vi stiamo seguendo dall'alto.  Spegnete i motori e alzate le mani."
+  },
+  {
+   "k": 2,
+   "sec": 8.9,
+   "pitch": 192,
+   "range": 9.7,
+   "acc": 1.0,
+   "score": 10.0,
+   "heard": " Polizia! Fermate la barca, vi stiamo seguendo dall'alto, spegnete i motori e alzate le mani."
+  },
+  {
+   "k": 3,
+   "sec": 8.4,
+   "pitch": 121,
+   "range": 9.6,
+   "acc": 1.0,
+   "score": 8.81,
+   "heard": " Polizia! Fermate la barca!  Vi stiamo seguendo dall'alto.  Spegnete i motori e alzate le mani."
+  },
+  {
+   "k": 4,
+   "sec": 9.7,
+   "pitch": 165,
+   "range": 5.9,
+   "acc": 1.0,
+   "score": 10.0,
+   "heard": " Polizia!  Fermate la barca.  Vi stiamo seguendo dall'alto.  Spegnete i motori e alzate le mani."
+  }
+ ],
+ "text": "Polizia! Fermate la barca. Vi stiamo seguendo dall'alto. Spegnete i motori e alzate le mani."
+}

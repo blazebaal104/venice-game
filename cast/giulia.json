@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 2,
+  "sec": 10.4,
+  "pitch": 202,
+  "range": 6.1,
+  "acc": 0.91,
+  "score": 9.09,
+  "heard": " Centrale a Patuglia 1, confermo la posizione.  Due persone a bordo, barca bianca, direzione laguna Nord.  Procedete, vi seguo io da qui."
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 9.8,
+   "pitch": 211,
+   "range": 7.3,
+   "acc": 0.82,
+   "score": 8.18,
+   "heard": " C'entrall'apatuia 1 confermo la posizione.  Due persone a bordo, barca bianca, direzione Laguna Nord.  Procedete, vi seguo io da qui."
+  },
+  {
+   "k": 1,
+   "sec": 11.2,
+   "pitch": 217,
+   "range": 8.2,
+   "acc": 0.88,
+   "score": 8.84,
+   "heard": " Centrale Patuglia 1, confermo la posizione, due persone a bordo, barca bianca, direzione  Laguna Nord. Procedete, vi seguo io da qui."
+  },
+  {
+   "k": 2,
+   "sec": 10.4,
+   "pitch": 202,
+   "range": 6.1,
+   "acc": 0.91,
+   "score": 9.09,
+   "heard": " Centrale a Patuglia 1, confermo la posizione.  Due persone a bordo, barca bianca, direzione laguna Nord.  Procedete, vi seguo io da qui."
+  },
+  {
+   "k": 3,
+   "sec": 8.8,
+   "pitch": 273,
+   "range": 8.8,
+   "acc": 0.86,
+   "score": 7.77,
+   "heard": " Centrali a Patulia 1 confermo la posizione, due persone a bordo, barca bianca, direzione laguna Nord.  Procedete? Vi seguo io da qui."
+  },
+  {
+   "k": 4,
+   "sec": 10.0,
+   "pitch": 194,
+   "range": 6.9,
+   "acc": 0.84,
+   "score": 8.37,
+   "heard": " Centrale a Patuglia 1, confermo la posizione.  Due persone a bordo, barca bianca, direzione Laguna Nord.  Procedetevi, seguo io da qui."
+  }
+ ],
+ "text": "Centrale a pattuglia uno, confermo la posizione. Due persone a bordo, barca bianca, direzione laguna nord. Procedete, vi seguo io da qui."
+}

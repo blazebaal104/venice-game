@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 0,
+  "sec": 9.4,
+  "pitch": 156,
+  "range": 12.2,
+  "acc": 0.98,
+  "score": 9.8,
+  "heard": " Sì, scusi, non me ne sono accorto. Stavo andando da un amico e ero un po' in ritardo.  I documenti ce li ho un attimo solo."
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 9.4,
+   "pitch": 156,
+   "range": 12.2,
+   "acc": 0.98,
+   "score": 9.8,
+   "heard": " Sì, scusi, non me ne sono accorto. Stavo andando da un amico e ero un po' in ritardo.  I documenti ce li ho un attimo solo."
+  },
+  {
+   "k": 1,
+   "sec": 9.0,
+   "pitch": 224,
+   "range": 16.2,
+   "acc": 0.9,
+   "score": 4.79,
+   "heard": " Sì, scusi. Non me ne sono accorto.  Stavo andando da un amico, ero un po' in ritardo.  Hai documenti celli, ho. Un attimo solo."
+  },
+  {
+   "k": 2,
+   "sec": 7.0,
+   "pitch": 205,
+   "range": 11.0,
+   "acc": 0.94,
+   "score": 7.61,
+   "heard": " Sì, scusi, non me ne sono accorto. Stavo andando da un amico e ero un po' in ritardo.  Ai documenti ce li ho? Un attimo solo."
+  },
+  {
+   "k": 3,
+   "sec": 7.0,
+   "pitch": 279,
+   "range": 8.8,
+   "acc": 0.94,
+   "score": 2.31,
+   "heard": " Sì, scusi, non me ne sono accorto. Stavo andando da un amico e ero un po' in ritardo.  Ai documenti ce li ho un attimo solo."
+  },
+  {
+   "k": 4,
+   "sec": 9.5,
+   "pitch": 180,
+   "range": 11.2,
+   "acc": 0.92,
+   "score": 9.2,
+   "heard": " Sì, scusi, non me ne sono accorto. Stavo andando da un amico, ero un po' in ritardo.  Hai documenti, ce l'ho? Un attimo solo?"
+  }
+ ],
+ "text": "Sì, scusi, non me ne sono accorto. Stavo andando da un amico, ero un po' in ritardo. I documenti ce li ho, un attimo solo."
+}

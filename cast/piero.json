@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 2,
+  "sec": 10.0,
+  "pitch": 110,
+  "range": 9.9,
+  "acc": 1.0,
+  "score": 10.0,
+  "heard": " Guardi, io qui ci passo tutti i giorni da trent'anni, stavo tornando a casa piano piano,  non ho fatto niente di male."
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 8.3,
+   "pitch": 178,
+   "range": 10.0,
+   "acc": 1.0,
+   "score": 7.06,
+   "heard": " Guardi, io qui ci passo tutti i giorni da trent'anni!  Stavo tornando a casa, piano piano, non ho fatto niente di male."
+  },
+  {
+   "k": 1,
+   "sec": 9.7,
+   "pitch": 117,
+   "range": 14.5,
+   "acc": 0.96,
+   "score": 9.35,
+   "heard": " Guardi, io qui ci passo tutti i giorni da 30 anni, stavo tornando a casa, piano piano  non ho fatto niente di male."
+  },
+  {
+   "k": 2,
+   "sec": 10.0,
+   "pitch": 110,
+   "range": 9.9,
+   "acc": 1.0,
+   "score": 10.0,
+   "heard": " Guardi, io qui ci passo tutti i giorni da trent'anni, stavo tornando a casa piano piano,  non ho fatto niente di male."
+  },
+  {
+   "k": 3,
+   "sec": 9.8,
+   "pitch": 144,
+   "range": 26.9,
+   "acc": 0.96,
+   "score": 4.41,
+   "heard": " Guardi, io qui ci passo tutti i giorni da 30 anni.  Stavo tornando a casa piano piano, non ho fatto niente di male."
+  },
+  {
+   "k": 4,
+   "sec": 8.1,
+   "pitch": 185,
+   "range": 10.8,
+   "acc": 0.96,
+   "score": 5.98,
+   "heard": " Guardi, io qui ci passo tutti i giorni da 30 anni, stavo tornando a casa piano piano non ho fatto niente di male."
+  }
+ ],
+ "text": "Guardi, io qui ci passo tutti i giorni da trent'anni. Stavo tornando a casa, piano piano, non ho fatto niente di male."
+}

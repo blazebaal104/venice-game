@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 1,
+  "sec": 8.3,
+  "pitch": 150,
+  "range": 10.4,
+  "acc": 1.0,
+  "score": 10.0,
+  "heard": " Uno qui Sandro, sentite, c'è una barca che va un po' troppo forte davanti alle zattere.  Io dico che se vi muovete adesso lo prendete, eh?"
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 9.7,
+   "pitch": 139,
+   "range": 12.1,
+   "acc": 0.96,
+   "score": 9.63,
+   "heard": " Uno qui, Sandro!  Sentite, c'è una barca che va un po' troppo forte davanti alle zattre.  Io dico che se vi muovete adesso lo prendete, eh?"
+  },
+  {
+   "k": 1,
+   "sec": 8.3,
+   "pitch": 150,
+   "range": 10.4,
+   "acc": 1.0,
+   "score": 10.0,
+   "heard": " Uno qui Sandro, sentite, c'è una barca che va un po' troppo forte davanti alle zattere.  Io dico che se vi muovete adesso lo prendete, eh?"
+  },
+  {
+   "k": 2,
+   "sec": 10.1,
+   "pitch": 157,
+   "range": 7.2,
+   "acc": 0.92,
+   "score": 9.23,
+   "heard": " Uno qui, Sandro. Sentite? C'è una barca che va un po' troppo forte davanti allezzatere.  Io dico che se vi muovete adesso lo prendete..."
+  },
+  {
+   "k": 3,
+   "sec": 10.1,
+   "pitch": 188,
+   "range": 13.6,
+   "acc": 1.0,
+   "score": 8.23,
+   "heard": " Uno qui, Sandro!  Sentite, c'è una barca che va un po' troppo forte davanti alle zattere.  Io dico che se vi muovete adesso lo prendete, eh?"
+  },
+  {
+   "k": 4,
+   "sec": 7.4,
+   "pitch": 188,
+   "range": 14.5,
+   "acc": 0.85,
+   "score": 6.56,
+   "heard": " Uno quisandro, sentite, c'è una barca che va un po' troppo forte davanti allezzattere.  Io dico che se vi muovete adesso lo prendete e..."
+  }
+ ],
+ "text": "Uno, qui Sandro. Sentite, c'è una barca che va un po' troppo forte davanti alle Zattere. Io dico che se vi muovete adesso lo prendete, eh."
+}

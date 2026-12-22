@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 3,
+  "sec": 9.9,
+  "pitch": 237,
+  "range": 9.6,
+  "acc": 0.96,
+  "score": 9.57,
+  "heard": " Buonasera mi dica, sto rientrando dal lavoro e sono un po' di fretta, se possiamo fare  presto.  Ai documenti sono qui sotto, aspetti."
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 10.2,
+   "pitch": 262,
+   "range": 8.9,
+   "acc": 0.96,
+   "score": 8.77,
+   "heard": " Buonasera, mi dica. Sto rientrando dal lavoro e sono un po' di fretta se possiamo fare presto.  Ai documenti sono qui sotto, aspetti."
+  },
+  {
+   "k": 1,
+   "sec": 8.6,
+   "pitch": 265,
+   "range": 12.7,
+   "acc": 0.96,
+   "score": 8.57,
+   "heard": " Buonasera, mi dica  Sto rientrando dal lavoro e sono un po' di fretta se possiamo fare presto  Ai documenti sono qui sotto, aspetti!"
+  },
+  {
+   "k": 2,
+   "sec": 9.5,
+   "pitch": 260,
+   "range": 9.0,
+   "acc": 0.96,
+   "score": 8.87,
+   "heard": " Buonasera, mi dica. Sto rientrando dal lavoro e sono un po' di fretta, se possiamo fare  presto. Ai documenti sono qui sotto. Aspetti."
+  },
+  {
+   "k": 3,
+   "sec": 9.9,
+   "pitch": 237,
+   "range": 9.6,
+   "acc": 0.96,
+   "score": 9.57,
+   "heard": " Buonasera mi dica, sto rientrando dal lavoro e sono un po' di fretta, se possiamo fare  presto.  Ai documenti sono qui sotto, aspetti."
+  },
+  {
+   "k": 4,
+   "sec": 9.2,
+   "pitch": 288,
+   "range": 11.2,
+   "acc": 0.89,
+   "score": 6.45,
+   "heard": " Buonasera, Amirica. Sto rientrando dal lavoro e sono un po' di fretta se possiamo fare presto.  Ai documenti sono qui sotto. Aspetti!"
+  }
+ ],
+ "text": "Buonasera, mi dica. Sto rientrando dal lavoro e sono un po' di fretta, se possiamo fare presto. I documenti sono qui sotto, aspetti."
+}
