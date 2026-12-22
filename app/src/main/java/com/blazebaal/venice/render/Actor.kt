@@ -26,6 +26,7 @@ class Actor(private val ctx: Context) {
     private val gate = LoadGate<Look>()
     private var model: ChrModel? = null
     private var body: BodyPose? = null
+    /** the body as it was last posed: where it really is */ val bodyNow get() = body
     private var code = ""; private var look = Look()
     private var boneTex = 0
     private val boneBuf: FloatBuffer = ByteBuffer.allocateDirect(CharacterStudio.MAXJ * 48).order(ByteOrder.nativeOrder()).asFloatBuffer()

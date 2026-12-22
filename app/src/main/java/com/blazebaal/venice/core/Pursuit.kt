@@ -421,9 +421,11 @@ class Pursuit(private val world: WorldMap, val call: PoliceCall, private val poi
     @Volatile var waiting = false
     /** the officer is in the canal (core/Swim): nobody talks until they are back */
     @Volatile var overboard = false
+    /** the handcuffs go on and the prisoner is brought over (core/Custody): the boats lie side by side until they sit; what is going on */
+    @Volatile var custody = false; @Volatile var custodyText = ""
     private var backT = 0f
     private fun leave(dt: Float) {
-        if (phase == Phase.LEAVE && auto != null && waiting && backT < 9f) { backT += dt; phaseT = 0f; hold(dt); goal = 0f; return }
+        if (phase == Phase.LEAVE && auto != null && waiting && (custody || backT < 9f)) { backT += dt; phaseT = 0f; hold(dt); goal = 0f; return }
         look(dt, 0f); line = max(0f, line - dt * 1.5f)
         if (phase == Phase.LOST) { goal = top * 0.9f; return }
         val a = auto
