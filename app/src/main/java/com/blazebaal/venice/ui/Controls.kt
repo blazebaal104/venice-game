@@ -278,6 +278,8 @@ object Settings {
     @Volatile var volMaster = 0.8f
     @Volatile var volEngine = 0.8f
     @Volatile var volAmbience = 0.6f
+    @Volatile var volSfx = 0.8f
+    @Volatile var volTraffic = 0.8f
     /** menu click: 0 off, 1 tick, 2 pop, 3 bell, 4 wood, 5 drop */
     @Volatile var clickSound = 2
     @Volatile var volUi = 0.8f
@@ -449,7 +451,7 @@ object Settings {
         if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 90) fpsTarget = 120
         // and the low tier's automatic 30 (build 333) becomes 60: it now falls back to a steady 30 by itself
         if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 30 && p.getBoolean("simple", false) && p.getInt("texQuality", 1) == 0) fpsTarget = 60
-        clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f)
+        clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f); volSfx = p.getFloat("volSfx", 0.8f); volTraffic = p.getFloat("volTraffic", 0.8f)
     }
     fun save(ctx: Context) {
         com.blazebaal.venice.Bench.beforeSave()
@@ -463,7 +465,7 @@ object Settings {
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp).putBoolean("mapSatellite", mapSatellite)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
             .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("easyMoor", easyMoor).putInt("insurance", com.blazebaal.venice.core.Insurance.level).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putString("character", character).putInt("reports", reports).putInt("language", language)
-            .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).apply()
+            .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).putFloat("volSfx", volSfx).putFloat("volTraffic", volTraffic).apply()
         com.blazebaal.venice.Bench.afterSave()
     }
 }
