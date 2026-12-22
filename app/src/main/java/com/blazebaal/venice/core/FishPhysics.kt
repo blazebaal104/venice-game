@@ -236,7 +236,7 @@ class FishZones(private val rnd: java.util.Random) {
         if (free.isEmpty()) return
         // there is always one a short way off; the others anywhere
         val near = list.none { !it.leaving && d(it.ground, x, y) < NEAR }
-        val pool = if (near) free.sortedBy { d(it, x, y) }.take(3) else free
+        val pool = if (near) FishData.zones.filter { it.id !in busy && it.id != recent.lastOrNull() && d(it, x, y) < NEAR }.ifEmpty { free } else free
         var w = 0f; for (g in pool) w += g.often
         var q = rnd.nextFloat() * w; var g = pool.last(); for (k in pool) { q -= k.often; if (q <= 0f) { g = k; break } }
         val n = 5 + rnd.nextInt(5)

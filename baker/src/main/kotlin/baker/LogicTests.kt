@@ -995,7 +995,7 @@ private fun Suite.define() {
         var most = 0f; var where = ""
         for (id in FishDeck.ids) for (keep in listOf(true, false)) {
             val f = Fishing(id.hashCode().toLong()); f.landed = 3; val ev = ArrayList<Fishing.Ev>(); val z = FD.zones[0]; f.zones.open(z.x, z.y); val sh = f.zones.list[0]; val st = FishStage(FishDeck.of(id)); st.seat[0] = -0.5f; st.seat[1] = 0f
-            val dt = 1f / 60f; val fl = FloatArray(3); val was = HashMap<String, FloatArray>(); var fish = false; var n = 0; var seen = 0
+            val dt = 1f / 60f; val fl = FloatArray(3); val was = HashMap<String, FloatArray>(); var fish = false; var n = 0; var seen = 0; val held = FloatArray(2)
             fun near(what: String, p: FloatArray, lim: Float) { was[what]?.let { o -> val d = kotlin.math.sqrt((p[0] - o[0]) * (p[0] - o[0]) + (p[1] - o[1]) * (p[1] - o[1]) + (p[2] - o[2]) * (p[2] - o[2])); check(d < lim) { "$id: $what jumps $d in ${f.phase} at ${f.t}" } }; was[what] = p.copyOf() }
             f.update(dt, sh.x, sh.y, 0f, 0f, 7, 5, ev); f.prepare(ev); var end = 0; var r = 0f
             while (n++ < 60 * 300 && end < 60) {
@@ -1012,13 +1012,14 @@ private fun Suite.define() {
                 if (st.fishShown && fish) near("the fish", st.fishP, 0.13f) else was.remove("the fish"); fish = st.fishShown
                 // a hand is an arm's length at most from its shoulder, bent and turned as the body is
                 val a = st.act; val ca = cos(a.yaw + a.twist); val sa = sin(a.yaw + a.twist); val down = a.bend * 1.15f; val fw = a.lean * 0.9f + sin(down) * 0.62f
-                for ((g, l) in listOf(a.left to 1f, a.right to -1f)) if (g != null && a.body == Act.Body.STAND && f.t > 0.6f) {
+                for ((g, l) in listOf(a.left to 1f, a.right to -1f)) if (g == null || a.body != Act.Body.STAND) held[if (l > 0f) 0 else 1] = 0f else if ({ held[if (l > 0f) 0 else 1] += dt; held[if (l > 0f) 0 else 1] > 0.35f }()) {
                     val hx = a.x + cos(a.yaw) * fw - sa * l * 0.19f; val hy = a.y + sin(a.yaw) * fw + ca * l * 0.19f; val hz = a.z + 0.88f - a.bend * 0.28f + cos(down) * 0.55f
                     val d = kotlin.math.sqrt((g.p[0] - hx) * (g.p[0] - hx) + (g.p[1] - hy) * (g.p[1] - hy) + (g.p[2] - hz) * (g.p[2] - hz)); if (d > most) { most = d; where = "$id ${f.phase} ${"%.1f".format(f.t)} ${if (l > 0f) "left" else "right"}" }
                 }
             }
             check(end >= 60 && (seen and (1 shl Fishing.Phase.STOW.ordinal)) != 0) { "$id: the session never came round (${f.phase}, landed ${f.landed})" }
         }
+        check(most < 0.95f) { "a hand $most m from its shoulder: $where" }
         "farthest hand $most m from its shoulder ($where)"
     }
     test("fishing: a careful player earns about what the taxi does, from the first ladder's foot to its top") {

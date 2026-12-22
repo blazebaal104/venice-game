@@ -224,7 +224,7 @@ class Fishing(seed: Long = System.nanoTime()) {
         // most fish are small, a few big; the far, perfect casts and a rich ground find the bigger ones
         val u = rnd.nextFloat().let { it * it }
         val d = sqrt((floatX - tipX) * (floatX - tipX) + (floatY - tipY) * (floatY - tipY))
-        val luck = 0.10f * (d / FishData.cast.last()).coerceIn(0f, 1f) + (if (perfect) 0.06f else 0f) + 0.02f * baitLv + 0.03f * (z.ground.difficulty - 1)
+        val luck = 0.10f * (d / FishData.cast.last()).coerceIn(0f, 1f) + (if (perfect) 0.06f else 0f) + 0.008f * baitLv + 0.03f * (z.ground.difficulty - 1)
         hookedCm = s.minCm + (s.maxCm - s.minCm) * (0.12f + 0.88f * u + luck).coerceIn(0f, 1f)
         biteLeft = FishData.lv(FishData.bite, gearLv) * (1.08f - 0.08f * z.ground.difficulty) * (if (learning) 1.8f else 1f)
         biteAll = biteLeft
@@ -375,7 +375,7 @@ class Fishing(seed: Long = System.nanoTime()) {
     companion object {
         /** how far the aim goes to each side (rad) */
         const val AIM = 0.85f
-        /** the pay goes up with every upgrade, to the same +45 % at the top as every job (four ladders here, not three) */
-        const val BONUS = 0.0225f
+        /** the pay goes up with every upgrade; less a step than in the other jobs, because better gear also catches more */
+        const val BONUS = 0.015f
     }
 }

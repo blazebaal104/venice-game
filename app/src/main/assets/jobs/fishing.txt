@@ -3,9 +3,9 @@
 #
 # ---- economy and gear (one line each, a number for each level 0..5 of its ladder)
 # pay|multiplier on the market's price per kg (the game's money is faster than real money, like the taxi's fares)|euros every fish is worth on top, times its rarity
-pay|7.4|3
+pay|7.0|3
 # hold|kg the ice boxes take at each Ghiacciaia level
-hold|12|18|26|36|50|70
+hold|6|9|13|18|25|35
 # ice|hours of real time a catch keeps "freschissimo" on ice at each Ghiacciaia level; fish lose freshness after that
 ice|1.0|1.5|2.5|4|6|9
 # bite|seconds of the strike window at each Canna e mulinello level

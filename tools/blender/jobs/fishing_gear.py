@@ -47,6 +47,8 @@ mat('alu', (.60, .62, .64), .32, 1, grain=.10, wear=(.8, .8, .8)); mat('net', (.
 mat('fl_red', (.86, .10, .05), .25, grain=.05, coat=.7); mat('fl_white', (.92, .92, .88), .25, grain=.04, coat=.7); mat('fl_yel', (.95, .85, .10), .3, coat=.6); mat('cord', (.75, .62, .38), .8, grain=.35, gscale=260); mat('lead', (.23, .24, .26), .55, .6, grain=.2)
 mat('eye', (.01, .01, .012), .1)
 
+mat('ice', (.72, .82, .88), .12, grain=.12, gscale=40, coat=.8); mat('eps', (.90, .91, .90), .75, grain=.05, gscale=260, spots=((.70, .72, .70), .3)); mat('inox', (.58, .60, .62), .30, .8, grain=.12, gscale=30); mat('plank', (.40, .27, .15), .7, grain=.45, gscale=30, stretch=(.06, 1, 1), spots=((.18, .12, .07), .5), wear=(.60, .46, .30))
+mat('buoy', (.80, .74, .10), .45, grain=.10, wear=(.9, .88, .6), spots=((.28, .30, .16), .7)); mat('weed', (.10, .13, .05), .9, grain=.6, gscale=90); mat('lens', (.75, .90, .95), .08, coat=1); mat('case', (.055, .060, .068), .5, grain=.15, wear=(.3, .3, .32)); mat('screen', (.02, .05, .08), .1, coat=1)
 # ------------------------------------------------------------------ geometry
 class Obj:
     def __init__(s, name): s.name = name; s.v = []; s.f = []; s.m = []; s.flat = set()
@@ -256,16 +258,17 @@ def baitbox():
     return o.build(.0006)
 def baitlid():
     o = Obj('baitlid'); rbox(o, (0, -.0885, .004), (.276, .181, .008), 'bait', .017); rbox(o, (0, -.0885, .009), (.225, .13, .003), 'bait', .012); rbox(o, (0, -.180, .001), (.040, .008, .016), 'fl_red', .003); return o.build(.0010)
-def landnet():
+def landnet(nu=44, hang=28, seg=4, name='landnet'):
     """lies flat: the handle along -x, the hoop round +x, the bag folded under it"""
-    o = Obj('landnet'); L = .95; tube(o, [(-L, 0, .012), (0, 0, .012)], .0110, 'alu', 18); lathe(o, [(-L - .004, 0), (-L - .004, .011), (-L, .0135), (-L + .20, .0132), (-L + .21, .0112)], 'foam', (0, 0, .012), (1, 0, 0), 20)
+    o = Obj(name); L = .95; tube(o, [(-L, 0, .012), (0, 0, .012)], .0110, 'alu', 18); lathe(o, [(-L - .004, 0), (-L - .004, .011), (-L, .0135), (-L + .20, .0132), (-L + .21, .0112)], 'foam', (0, 0, .012), (1, 0, 0), 20)
     rbox(o, (.012, 0, .012), (.050, .034, .026), 'rubber', .006); cx = .27; hoop = [(cx + .245 * math.cos(t) * (1 + .08 * math.cos(t)), .215 * math.sin(t), .012) for t in [tau * k / 56 for k in range(56)]]; tube(o, hoop, .0052, 'alu', 10, True)
     # the bag: a mesh of cords sagging and folded on itself
     def pt(u, v): t = tau * u; r = (1 - v) ** .55; fold = .018 * math.sin(5 * t + 9 * v) * v; return (cx + .243 * math.cos(t) * r * (1 + .08 * math.cos(t)) + fold + .07 * v, .213 * math.sin(t) * r + fold * .8, .011 - .004 * math.sin(math.pi * v) + .010 * v * (1 + math.sin(7 * t + 3 * v)) * .5)
-    nu = 44
+    # (further away: fewer, thicker cords, so the bag stays a net and never a sheet)
+    m = 16 if nu > 30 else 8 if nu > 15 else 4
     for k in range(nu):
-        for s in (1, -1): tube(o, [pt((k + s * j * .5) / nu, .012 + .93 * j / 16) for j in range(17)], .00075, 'net', 4, caps=False)
-    for k in range(28): tube(o, [pt((k / 28), 0), pt(k / 28 + .008, .012)], .0009, 'net', 4)
+        for s in (1, -1): tube(o, [pt((k + s * j * .5 * 16 / m) / nu, .012 + .93 * j / m) for j in range(m + 1)], .00075 * 44 / nu, 'net', seg, caps=False)
+    for k in range(hang): tube(o, [pt((k / 28), 0), pt(k / 28 + .008, .012)], .0009, 'net', seg)
     return o.build()
 def coil():
     o = Obj('coil'); lathe(o, [(-.017, .012), (-.017, .036), (-.0145, .038), (-.0125, .036), (-.0125, .026)], 'fl_white', (0, 0, .018), (0, 0, 1), 32); lathe(o, [(.0125, .026), (.0125, .036), (.0145, .038), (.017, .036), (.017, .012), (-.017, .012)], 'fl_white', (0, 0, .018), (0, 0, 1), 32)
@@ -278,7 +281,63 @@ def coil():
         tube(o, p, .0029, 'cord', 6)
     return o.build()
 
-ALL = [rod(), reel_body(), reel_rotor(), reel_bail(), reel_spool(), reel_handle(), flt(), icebox(), icelid(), bucket(), baitbox(), baitlid(), landnet(), coil()]
+def icechips():
+    """the crushed ice in the box: its surface a heap of chips, origin at the box's"""
+    o = Obj('icechips'); n = 16; v = []; f = []
+    for j in range(n + 1):
+        for i in range(n + 1): v.append((-.215 + .43 * i / n, -.110 + .22 * j / n, .150 + .012 * math.sin(i * .7) * math.cos(j * .6) + R.uniform(-.004, .004)))
+    for j in range(n):
+        for i in range(n): a = j * (n + 1) + i; f.append((a, a + 1, a + n + 2, a + n + 1))
+    o.add(v, f, 'ice')
+    for k in range(170):
+        c = Vector((R.uniform(-.205, .205), R.uniform(-.100, .100), .154 + R.uniform(-.004, .010))); M = Matrix.Rotation(R.uniform(0, tau), 3, 'Z') @ Matrix.Rotation(R.uniform(-.9, .9), 3, 'X'); e = [R.uniform(.006, .015) for _ in range(3)]
+        q = [c + M @ Vector((x * e[0], y * e[1], z * e[2] * .6)) * R.uniform(.75, 1.1) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]; o.add(q, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], 'ice', True)
+    return o.build(auto=20)
+def crate():
+    """the market's fish box: expanded polystyrene, ribbed, drain slots"""
+    o = Obj('crate'); w, d, h = .50, .33, .115; shell(o, (0, 0, h / 2), (w, d, h), 'eps', 'eps', .022, .020, .95, .004)
+    for s in (-1, 1):
+        for k in range(5): rbox(o, (-.18 + .09 * k, s * (d / 2 - .002), h * .45), (.040, .010, .060), 'eps', .004)
+        rbox(o, (s * (w / 2 - .002), 0, h * .62), (.012, .12, .022), 'eps', .004)
+    n = 14; v = []; f = []
+    for j in range(n + 1):
+        for i in range(n + 1): v.append((-.222 + .444 * i / n, -.138 + .276 * j / n, .062 + .008 * math.sin(i * .9) * math.cos(j * .8) + R.uniform(-.004, .004)))
+    for j in range(n):
+        for i in range(n): a = j * (n + 1) + i; f.append((a, a + 1, a + n + 2, a + n + 1))
+    o.add(v, f, 'ice'); return o.build(.003)
+def table():
+    """the fishmonger's bench: planks on two trestles, a steel top"""
+    o = Obj('table'); L, D, H = 1.50, .70, .84; rbox(o, (0, 0, H - .006), (L, D, .012), 'inox', .012)
+    for s in (-1, 1): rbox(o, (0, s * (D / 2 - .003), H + .010), (L, .006, .022), 'inox', .001)
+    for k in range(5): rbox(o, (0, -.27 + .135 * k, H - .030), (L - .06, .125, .034), 'plank', .003)
+    for x in (-.55, .55):
+        rbox(o, (x, 0, H - .085), (.075, .62, .075), 'plank', .004)
+        for y in (-1, 1): tube(o, [(x, y * .22, H - .06), (x, y * .31, 0)], .030, 'plank', 4)
+        rbox(o, (x, 0, .28), (.030, .52, .070), 'plank', .003)
+    return o.build(.004)
+def scale():
+    """a bench scale: steel pan on a cast case, the figures on a post (the screen faces -y)"""
+    o = Obj('scale'); rbox(o, (0, 0, .040), (.34, .30, .060), 'case', .02, .92); rbox(o, (0, 0, .083), (.36, .30, .010), 'inox', .018); shell(o, (0, 0, .100), (.37, .31, .026), 'inox', 'inox', .018, .003, .97)
+    for x in (-1, 1):
+        for y in (-1, 1): lathe(o, [(0, .014), (.012, .016)], 'rubber', (x * .13, y * .11, 0), (0, 0, 1), 14)
+    tube(o, [(0, .165, .05), (0, .185, .12), (0, .185, .40)], .013, 'inox', 14); rbox(o, (0, .180, .450), (.260, .050, .120), 'case', .012); rbox(o, (0, .1540, .456), (.225, .004, .080), 'screen', .004)
+    for k in range(5): rbox(o, (-.09 + .045 * k, .1535, .405), (.028, .004, .012), 'rubber', .002)
+    return o.build(.0025)
+def finder():
+    """the fish finder on its bracket: origin at the bracket's foot, the screen faces -x (it is drawn live, a hand's breadth inside its frame)"""
+    o = Obj('finder'); lathe(o, [(0, .034), (.006, .034), (.008, .020), (.014, .016)], 'case', axis=(0, 0, 1), seg=24); rbox(o, (.012, 0, .030), (.030, .060, .040), 'case', .004)
+    for s in (-1, 1): rbox(o, (.010, s * .098, .080), (.026, .006, .110), 'case', .008); lathe(o, [(0, .017), (.012, .018), (.016, .012), (.016, 0)], 'knob', (.010, s * .101, .110), (0, s, 0), 18)
+    rbox(o, (.010, 0, .034), (.026, .200, .006), 'case', .003); rbox(o, (0, 0, .110), (.044, .186, .124), 'case', .010); rbox(o, (-.0225, .012, .112), (.002, .144, .098), 'screen', .002)
+    for k in range(4): rbox(o, (-.0235, -.076, .148 - .024 * k), (.005, .018, .012), 'rubber', .003)
+    lathe(o, [(0, .0095), (.008, .0095), (.0095, .007), (.0095, 0)], 'knob', (-.022, -.076, .068), (-1, 0, 0), 18); return o.build(.002)
+def buoy():
+    """the light over a shoal: a moored marker float, its lamp in a cage (origin at the waterline)"""
+    o = Obj('buoy'); lathe(o, [(-.42, 0), (-.42, .10), (-.40, .13), (-.16, .20), (-.10, .33), (.02, .36), (.13, .33), (.17, .27), (.20, .12), (.22, .055), (.62, .050), (.64, .075), (.66, .080)], 'buoy', axis=(0, 0, 1), seg=36); lathe(o, [(-.11, .334), (-.03, .3575), (.01, .3620), (.03, .361)], 'weed', axis=(0, 0, 1), seg=36)
+    lathe(o, [(.655, .085), (.68, .085), (.685, .060)], 'case', axis=(0, 0, 1), seg=24); lathe(o, [(.68, .055), (.70, .062), (.78, .062), (.81, .045), (.82, 0)], 'lens', axis=(0, 0, 1), seg=24); lathe(o, [(.84, 0), (.84, .075), (.855, .080), (.865, .050), (.87, 0)], 'case', axis=(0, 0, 1), seg=24)
+    for k in range(4): t = tau * k / 4 + .4; tube(o, [(.080 * math.cos(t), .080 * math.sin(t), .67), (.086 * math.cos(t), .086 * math.sin(t), .76), (.074 * math.cos(t), .074 * math.sin(t), .85)], .0045, 'galv', 8)
+    for k in range(3): t = tau * k / 3; tube(o, [(.27 * math.cos(t), .27 * math.sin(t), .165), (.30 * math.cos(t + .10), .30 * math.sin(t + .10), .225), (.27 * math.cos(t + .2), .27 * math.sin(t + .2), .165)], .010, 'galv', 8)
+    return o.build(.003)
+ALL = [rod(), reel_body(), reel_rotor(), reel_bail(), reel_spool(), reel_handle(), flt(), icebox(), icelid(), bucket(), baitbox(), baitlid(), landnet(), coil(), icechips(), crate(), table(), scale(), finder(), buoy()]
 for o in ALL: print(o.name, len(o.data.polygons), 'faces', [round(v, 3) for v in o.dimensions])
 if RENDER:
     w = bpy.data.worlds.new('w'); S.world = w; w.use_nodes = True; bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.62, .72, .86, 1); bg.inputs[1].default_value = .8
@@ -294,6 +353,7 @@ if RENDER:
     place('rod', (0, 0, h)); place('reel_body', (0, 0, h)); place('reel_rotor', (.018, 0, h + RZ)); place('reel_bail', (.064, 0, h + RZ)); place('reel_spool', (.018, 0, h + RZ)); place('reel_handle', (-.020, .024, h + RZ))
     place('icebox', (-1.0, .9, 0)); place('icelid', (-1.0, 1.06, .305), (-1.75, 0, 0)); place('bucket', (-.35, .95, 0)); place('baitbox', (.15, .75, 0)); place('baitlid', (.15, .84, .064), (-1.9, 0, 0)); place('landnet', (.3, 1.35, 0)); place('coil', (.45, .72, 0)); place('float', (.62, .62, .13))
     shot('v_reel', (.30, .34, .34), (.0, 0, h - .05), 60); shot('v_set', (.35, -1.15, 1.25), (-.25, .92, .1), 34); shot('v_bait', (.25, .36, .34), (.16, .76, .02), 50); shot('v_box', (-.35, -.1, .85), (-.95, .95, .15), 45); shot('v_rod', (.5, -2.6, .7), (.9, 0, .25), 30); shot('v_float', (.75, .30, .2), (.62, .62, .11), 70)
+    D['icelid'].rotation_euler = (-1.9, 0, 0); place('icechips', (-1.0, .9, 0)); place('table', (-3.2, 2.2, 0)); place('scale', (-2.9, 2.2, .846)); place('crate', (-3.5, 2.2, .846)); place('finder', (-3.2, 1.0, 0), (0, 0, 1.2)); place('buoy', (-4.6, 1.2, .43)); shot('v_market', (-3.1, -.6, 1.7), (-3.4, 1.9, .65), 36); shot('v_ice', (-.75, .2, .85), (-1, .9, .15), 45); shot('v_find', (-3.0, .55, .2), (-3.2, 1.0, .09), 60); shot('v_buoy', (-4.4, -1.3, 1.1), (-4.6, 1.2, .55), 50)
 
 # ------------------------------------------------------------------ into the game: one atlas for the painted and natural
 # materials, flat codes for the bare metal (the shader shines it), four levels of detail a part
@@ -302,9 +362,12 @@ if 'export' in sys.argv:
     METAL = {'steel': -1.88, 'gold': -1.88, 'spool': -1.86, 'alu': -1.80, 'guide': -1.80, 'ceramic': -1.85}
     SZ = 1024; K = 2
     for o in ALL: o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0)
+    # the net has flat colours: its cords would fill the atlas
+    NET = [landnet(20, 0, 3, 'landnet1'), landnet(12, 0, 3, 'landnet2'), landnet(8, 0, 3, 'landnet3')]; EVERY = ALL; ALL = [o for o in ALL if o.name != 'landnet']
+    for o in NET + EVERY: o.data.uv_layers.new(name='uv')
     # UVs: every part unwrapped, all packed together; bare metal keeps out of the way in a corner
     bpy.ops.object.select_all(action='DESELECT')
-    for o in ALL: o.select_set(True); o.data.uv_layers.new(name='uv')
+    for o in ALL: o.select_set(True)
     bpy.context.view_layer.objects.active = ALL[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT')
     for o in ALL:
         metal = {i for i, m in enumerate(o.data.materials) if m.name in METAL}
@@ -339,12 +402,14 @@ if 'export' in sys.argv:
         out[:, :3] = co[vi[li]]; out[:, 3:6] = no[li]; out[:, 6] = uv[li, 0]; out[:, 7] = 1 - uv[li, 1]; names = [m.name for m in me.materials]
         for i, nm in enumerate(names):
             k = np.repeat(mi == i, 3)
-            if nm in METAL: rgb = [b for b in MATCOL[nm]]; out[k, 8] = METAL[nm]; out[k, 9:12] = rgb; out[k, 6:8] = 0
+            if o.name.startswith('landnet'): out[k, 8:12] = FLATC[nm]; out[k, 6:8] = 0
+            elif nm in METAL: rgb = [b for b in MATCOL[nm]]; out[k, 8] = METAL[nm]; out[k, 9:12] = rgb; out[k, 6:8] = 0
             else: out[k, 8] = 200; out[k, 9:12] = 1
         bpy.data.objects.remove(c); return out
     MATCOL = {'steel': (.62, .64, .66), 'gold': (.78, .56, .20), 'spool': (.70, .56, .28), 'alu': (.60, .62, .64), 'guide': (.10, .11, .12), 'ceramic': (.16, .19, .24)}
+    FLATC = {'net': (-1.15, .045, .13, .075), 'foam': (-1.05, .012, .012, .012), 'rubber': (-1.15, .012, .012, .013), 'alu': (METAL['alu'], .60, .62, .64)}
     total = 0
-    for o in ALL:
+    for o in EVERY:
         n0 = sum(len(p.vertices) - 2 for p in o.data.polygons); goal = {'baitbox': 14000}.get(o.name, n0)
         for lod, k in enumerate((1, .4, .14, .045)):
-            a = mesh(o, min(1, goal / n0) * k); d = struct.pack('>i', len(a)) + a.astype('>f4').tobytes(); open(f'{OUT}/{o.name}_{lod}.mesh', 'wb').write(zlib.compress(d, 9)); print(o.name, lod, len(a) // 3, 'triangles')
+            a = mesh(o, min(1, goal / n0) * k) if o.name != 'landnet' or lod == 0 else mesh(NET[lod - 1], (1, .8, .6)[lod - 1]); d = struct.pack('>i', len(a)) + a.astype('>f4').tobytes(); open(f'{OUT}/{o.name}_{lod}.mesh', 'wb').write(zlib.compress(d, 9)); print(o.name, lod, len(a) // 3, 'triangles')
