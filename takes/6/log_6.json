@@ -1,0 +1,1937 @@
+[
+{
+"id": "7567802cf33b86",
+"v": "tu",
+"t": "Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Santa Maria del Giglio"
+},
+{
+"id": "cedeca5b13fa1e",
+"v": "tu",
+"t": "Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Santa Maria della salute."
+},
+{
+"id": "15ed87471a02f8",
+"v": "tu",
+"t": "Santa Marta.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Santa Marta"
+},
+{
+"id": "f946fc7200e8d0",
+"v": "tu",
+"t": "Si sono arresi. Armi in acqua, tutti fermi.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Si sono arresi. Armi in acqua, tutti fermi!"
+},
+{
+"id": "a624b271719b05",
+"v": "tu",
+"t": "Spirito Santo.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Spirito Santo"
+},
+{
+"id": "d7b5da0f7eaa2b",
+"v": "tu",
+"t": "Tre Archi.",
+"acc": 0.88,
+"pace": 18.9,
+"tries": 1,
+"heard": " Triarchi"
+},
+{
+"id": "5b53e7a2a98563",
+"v": "tu",
+"t": "Tronchetto.",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Tronchetto!"
+},
+{
+"id": "7f322dc2cecce3",
+"v": "tu",
+"t": "Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 19.2,
+"tries": 1,
+"heard": " Tronchetto Mercato"
+},
+{
+"id": "f5f30a67f49f5a",
+"v": "tu",
+"t": "Tutto risolto.",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Tutto risolto!"
+},
+{
+"id": "48a458f8466ce0",
+"v": "tu",
+"t": "Zattere.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Zattere"
+},
+{
+"id": "47b4366adb6c28",
+"v": "tu",
+"t": "Zitelle.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Zitelle"
+},
+{
+"id": "90e8f0690ed2db",
+"v": "tu",
+"t": "10 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.8,
+"tries": 1,
+"heard": " 10 km orari oltre il limite."
+},
+{
+"id": "4e61e3ebdcb2cb",
+"v": "tu",
+"t": "11 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.7,
+"tries": 1,
+"heard": " 11 km orari oltre il limite."
+},
+{
+"id": "736352c1f111e0",
+"v": "tu",
+"t": "12 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 16.3,
+"tries": 1,
+"heard": " 12 km orari oltre il limite."
+},
+{
+"id": "d2ae66ea23e41b",
+"v": "tu",
+"t": "13 chilometri orari oltre il limite.",
+"acc": 0.88,
+"pace": 16.6,
+"tries": 1,
+"heard": " Tre ghi chilometri orari oltre il limite."
+},
+{
+"id": "6deb8739afb60b",
+"v": "tu",
+"t": "14 chilometri orari oltre il limite.",
+"acc": 0.84,
+"pace": 16.0,
+"tries": 4,
+"heard": " Quattorgi chilometri orari oltre il limite."
+},
+{
+"id": "28a5cc388801b6",
+"v": "tu",
+"t": "15 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 17.0,
+"tries": 1,
+"heard": " 15 km orari oltre il limite."
+},
+{
+"id": "66a56d2fec57a6",
+"v": "tu",
+"t": "16 chilometri orari oltre il limite.",
+"acc": 0.92,
+"pace": 16.4,
+"tries": 4,
+"heard": " 6 gici chilometri orari oltre il limite."
+},
+{
+"id": "2d95177c4c5028",
+"v": "tu",
+"t": "17 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.3,
+"tries": 1,
+"heard": " 17 km di orari oltre il limite."
+},
+{
+"id": "116c4bbc8d5c07",
+"v": "tu",
+"t": "18 chilometri orari oltre il limite.",
+"acc": 0.85,
+"pace": 14.6,
+"tries": 4,
+"heard": " Biocioti chilometri orari oltre il limite."
+},
+{
+"id": "fb48f075ef65d5",
+"v": "tu",
+"t": "19 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.7,
+"tries": 1,
+"heard": " 19 km orari oltre il limite."
+},
+{
+"id": "95f539f1f8a140",
+"v": "tu",
+"t": "20 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 16.1,
+"tries": 2,
+"heard": " 20 km di orari oltre il limite."
+},
+{
+"id": "5966aaac040fd6",
+"v": "tu",
+"t": "21 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.1,
+"tries": 1,
+"heard": " 21 km orari oltre il limite."
+},
+{
+"id": "02737b5f282030",
+"v": "tu",
+"t": "22 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 16.3,
+"tries": 1,
+"heard": " 22 km orari oltre il limite."
+},
+{
+"id": "3b78e9ea649610",
+"v": "tu",
+"t": "23 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 16.1,
+"tries": 1,
+"heard": " 23 km orari oltre il limite."
+},
+{
+"id": "682f6231ae75f6",
+"v": "tu",
+"t": "24 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.1,
+"tries": 1,
+"heard": " 24 km orari oltre il limite."
+},
+{
+"id": "a0d842b1fd8804",
+"v": "tu",
+"t": "25 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 16.8,
+"tries": 2,
+"heard": " 25 km orari oltre il limite."
+},
+{
+"id": "ebda0e3e15d8f2",
+"v": "tu",
+"t": "26 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 16.4,
+"tries": 1,
+"heard": " 26 km orari oltre il limite."
+},
+{
+"id": "dd0dfdd3a1d41d",
+"v": "tu",
+"t": "27 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 13.0,
+"tries": 1,
+"heard": " 27 km, orari oltre il limite."
+},
+{
+"id": "0daa39250632d0",
+"v": "tu",
+"t": "28 chilometri orari oltre il limite.",
+"acc": 0.91,
+"pace": 16.7,
+"tries": 1,
+"heard": " Vinto 8 chilometri orari oltre il limite."
+},
+{
+"id": "4883ec807622e8",
+"v": "tu",
+"t": "29 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.4,
+"tries": 1,
+"heard": " 29 km orari oltre il limite."
+},
+{
+"id": "cb63f0cd8cd23d",
+"v": "tu",
+"t": "3 chilometri orari oltre il limite.",
+"acc": 0.93,
+"pace": 15.3,
+"tries": 1,
+"heard": " Tre chilometri orari oltre il limite."
+},
+{
+"id": "ed02cba2842e3d",
+"v": "tu",
+"t": "30 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.7,
+"tries": 1,
+"heard": " 30 km orari oltre il limite."
+},
+{
+"id": "4deff039ec5037",
+"v": "tu",
+"t": "31 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.7,
+"tries": 1,
+"heard": " 31 km orari oltre il limite."
+},
+{
+"id": "59f17d03196f75",
+"v": "tu",
+"t": "32 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.3,
+"tries": 2,
+"heard": " 32 km orari oltre il limite."
+},
+{
+"id": "5adb6ed5133189",
+"v": "tu",
+"t": "33 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.6,
+"tries": 1,
+"heard": " 33 km orari oltre il limite."
+},
+{
+"id": "ac26307971629c",
+"v": "tu",
+"t": "34 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 12.7,
+"tries": 1,
+"heard": " 34 km orari oltre il limite."
+},
+{
+"id": "171346e2cbd3b8",
+"v": "tu",
+"t": "35 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 16.0,
+"tries": 1,
+"heard": " 35 km orari oltre il limite."
+},
+{
+"id": "d468c9f41a5c58",
+"v": "tu",
+"t": "36 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.5,
+"tries": 2,
+"heard": " 36 km orari oltre il limite."
+},
+{
+"id": "4eb75f0c0e9c91",
+"v": "tu",
+"t": "37 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 13.6,
+"tries": 1,
+"heard": " 37 km orari oltre il limite."
+},
+{
+"id": "1b8b9ed060dfa7",
+"v": "tu",
+"t": "38 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.9,
+"tries": 1,
+"heard": " 38 km orari oltre il limite."
+},
+{
+"id": "832bcddf3c6a46",
+"v": "tu",
+"t": "39 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.6,
+"tries": 1,
+"heard": " 39 km orari oltre il limite."
+},
+{
+"id": "e75ec3284a6ef7",
+"v": "tu",
+"t": "4 chilometri orari oltre il limite.",
+"acc": 0.8,
+"pace": 17.5,
+"tries": 1,
+"heard": " 4 km orari oltre il limite."
+},
+{
+"id": "bced845656f091",
+"v": "tu",
+"t": "40 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 17.3,
+"tries": 1,
+"heard": " 40 km orari oltre il limite."
+},
+{
+"id": "f2576fb4642fa3",
+"v": "tu",
+"t": "41 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 16.0,
+"tries": 1,
+"heard": " 41 km orari oltre il limite."
+},
+{
+"id": "8a03e4cae6bbe4",
+"v": "tu",
+"t": "42 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 16.1,
+"tries": 1,
+"heard": " 42 km orari oltre il limite."
+},
+{
+"id": "55d7533a99a32c",
+"v": "tu",
+"t": "43 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.5,
+"tries": 1,
+"heard": " 43 km orari oltre il limite."
+},
+{
+"id": "93bb4f7d877378",
+"v": "tu",
+"t": "44 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.6,
+"tries": 1,
+"heard": " 44 km orari oltre il limite."
+},
+{
+"id": "e85f8b564ce3e9",
+"v": "tu",
+"t": "45 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.3,
+"tries": 1,
+"heard": " 45 km orari oltre il limite."
+},
+{
+"id": "fb0bfdb0aa5ddd",
+"v": "tu",
+"t": "46 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.7,
+"tries": 1,
+"heard": " 46 km orari oltre il limite."
+},
+{
+"id": "6bc96172a249ed",
+"v": "tu",
+"t": "47 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 15.7,
+"tries": 1,
+"heard": " 47 km orari oltre il limite."
+},
+{
+"id": "d830666a903615",
+"v": "tu",
+"t": "48 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 13.6,
+"tries": 1,
+"heard": " 48 km orari oltre il limite."
+},
+{
+"id": "155d37a88e84ad",
+"v": "tu",
+"t": "49 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 16.1,
+"tries": 1,
+"heard": " 49 km orari oltre il limite."
+},
+{
+"id": "748da80b376fd3",
+"v": "tu",
+"t": "5 chilometri orari oltre il limite.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 3,
+"heard": " 5 chilometri orari oltre il limite."
+},
+{
+"id": "46d47446657ebc",
+"v": "tu",
+"t": "50 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 13.9,
+"tries": 1,
+"heard": " 50 km orari oltre il limite."
+},
+{
+"id": "db80f046847469",
+"v": "tu",
+"t": "51 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.5,
+"tries": 3,
+"heard": " 51 km orari oltre il limite."
+},
+{
+"id": "642dd88d05aef6",
+"v": "tu",
+"t": "52 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 12.9,
+"tries": 3,
+"heard": " 52 km orari oltre il limite."
+},
+{
+"id": "5ff679540912ec",
+"v": "tu",
+"t": "53 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.6,
+"tries": 1,
+"heard": " 53 km orari oltre il limite."
+},
+{
+"id": "3b9fd1d957e8b1",
+"v": "tu",
+"t": "54 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 12.7,
+"tries": 1,
+"heard": " 54 km orari oltre il limite."
+},
+{
+"id": "d0f580b1729d92",
+"v": "tu",
+"t": "55 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.0,
+"tries": 1,
+"heard": " 55 km orari oltre il limite."
+},
+{
+"id": "119ae69ddc3fa1",
+"v": "tu",
+"t": "56 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.7,
+"tries": 1,
+"heard": " 56 km orari oltre il limite."
+},
+{
+"id": "92b3374ab266e9",
+"v": "tu",
+"t": "57 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 13.1,
+"tries": 2,
+"heard": " 57 km orari oltre il limite."
+},
+{
+"id": "e21497ccda13e3",
+"v": "tu",
+"t": "58 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 13.9,
+"tries": 3,
+"heard": " 58 km. orari oltre il limite."
+},
+{
+"id": "a4dffd43dccd93",
+"v": "tu",
+"t": "59 chilometri orari oltre il limite.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 3,
+"heard": " 59 chilometri orari oltre il limite"
+},
+{
+"id": "4be2b06446f51b",
+"v": "tu",
+"t": "6 chilometri orari oltre il limite.",
+"acc": 0.8,
+"pace": 15.0,
+"tries": 1,
+"heard": " 6 km orari oltre il limite."
+},
+{
+"id": "0904fc85fb97ac",
+"v": "tu",
+"t": "60 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.5,
+"tries": 1,
+"heard": " 60 km orari oltre il limite."
+},
+{
+"id": "9f676ee192f7e0",
+"v": "tu",
+"t": "61 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.4,
+"tries": 4,
+"heard": " 61 km orari oltre il limite."
+},
+{
+"id": "ea4c1c292fe90b",
+"v": "tu",
+"t": "62 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 12.2,
+"tries": 1,
+"heard": " 62 km orari oltre il limite."
+},
+{
+"id": "31d45bddb493f6",
+"v": "tu",
+"t": "63 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.3,
+"tries": 2,
+"heard": " 63 km orari oltre il limite."
+},
+{
+"id": "2e14c38b2e8dc2",
+"v": "tu",
+"t": "64 chilometri orari oltre il limite.",
+"acc": 0.79,
+"pace": 12.0,
+"tries": 3,
+"heard": " 604 km orari oltre il limite."
+},
+{
+"id": "ea1016400770e0",
+"v": "tu",
+"t": "65 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.4,
+"tries": 3,
+"heard": " 65 km di orari oltre il limite."
+},
+{
+"id": "417ce2c1b5982f",
+"v": "tu",
+"t": "66 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 13.2,
+"tries": 1,
+"heard": " 66 km orari oltre il limite."
+},
+{
+"id": "680b37bc335405",
+"v": "tu",
+"t": "67 chilometri orari oltre il limite.",
+"acc": 0.98,
+"pace": 13.6,
+"tries": 1,
+"heard": " 607 chilometri orari oltre il limite."
+},
+{
+"id": "65485071a7f1be",
+"v": "tu",
+"t": "68 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 13.7,
+"tries": 1,
+"heard": " 68 km orari oltre il limite."
+},
+{
+"id": "f3d3c7d5e6ad5f",
+"v": "tu",
+"t": "69 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 14.7,
+"tries": 1,
+"heard": " 69 km orari oltre il limite."
+},
+{
+"id": "3d36e95608e009",
+"v": "tu",
+"t": "7 chilometri orari oltre il limite.",
+"acc": 0.8,
+"pace": 17.9,
+"tries": 1,
+"heard": " 7 km orari oltre il limite."
+},
+{
+"id": "3042bae898430f",
+"v": "tu",
+"t": "70 chilometri orari oltre il limite.",
+"acc": 0.81,
+"pace": 13.7,
+"tries": 1,
+"heard": " 70 km orari oltre il limite."
+},
+{
+"id": "7ab4b148ff3c77",
+"v": "tu",
+"t": "8 chilometri orari oltre il limite.",
+"acc": 0.8,
+"pace": 12.7,
+"tries": 1,
+"heard": " 8 km orari oltre il limite"
+},
+{
+"id": "65ef9192c56869",
+"v": "tu",
+"t": "9 chilometri orari oltre il limite.",
+"acc": 0.8,
+"pace": 11.4,
+"tries": 1,
+"heard": " 9 km orari oltre il limite."
+},
+{
+"id": "15e7c9d4c00790",
+"v": "tu",
+"t": "Adesso devo lavorare, un'altra volta.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Adesso devo lavorare un'altra volta."
+},
+{
+"id": "9d18160333728a",
+"v": "tu",
+"t": "Ah... allora può andare.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Ah, allora può andare."
+},
+{
+"id": "d0839e89f61ecf",
+"v": "tu",
+"t": "Ancora un minuto e abbiamo finito.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " ancora un minuto e abbiamo finito."
+},
+{
+"id": "b13ae731572c84",
+"v": "tu",
+"t": "Andate! Avviso io l'ospedale.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Andate! Avviso io l'ospedale!"
+},
+{
+"id": "22cb8a015f8189",
+"v": "tu",
+"t": "Buon per lei. Allora sa che i controlli li facciamo a tutti.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Buon per lei!  Allora, sa che i controlli li facciamo a tutti."
+},
+{
+"id": "1fd952cd684b9e",
+"v": "tu",
+"t": "Buongiorno, Polizia locale. Un controllo.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Buongiorno, Polizia Locale. Un controllo!"
+},
+{
+"id": "a5397ec1c43cfb",
+"v": "tu",
+"t": "C'è qualcosa che non torna. Mi aiuti a capire.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " C'è qualcosa che non torna. Mi aiuti a capire."
+},
+{
+"id": "4947814bd2e291",
+"v": "tu",
+"t": "Centrale, controllo targa,",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Centrale, controllo Targa."
+},
+{
+"id": "92cbc08faad942",
+"v": "tu",
+"t": "Centrale, un controllo su,",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Centrale, un controllo su!"
+},
+{
+"id": "e473f5125e9ef6",
+"v": "tu",
+"t": "Certo, chiami pure. Intanto finisco qui.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Certo, chiami pure. Intanto finisco qui."
+},
+{
+"id": "8a5f461aa73e7f",
+"v": "tu",
+"t": "Che cosa c'è sotto quel telo?",
+"acc": 1.0,
+"pace": 21.6,
+"tries": 1,
+"heard": " Che cosa c'è sotto quel telo?"
+},
+{
+"id": "ae57d4f3094693",
+"v": "tu",
+"t": "Che motore monta?",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Che motore monta?"
+},
+{
+"id": "ff613d03bac3f5",
+"v": "tu",
+"t": "chilometri orari oltre il limite.",
+"acc": 0.95,
+"pace": 17.2,
+"tries": 1,
+"heard": " Kilometri orari oltre il limite."
+},
+{
+"id": "4e7afbb94b6300",
+"v": "tu",
+"t": "Controllo la targa e il telaio.",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Controllo la targa e il telaio."
+},
+{
+"id": "2d5a43d6cbb188",
+"v": "tu",
+"t": "Da dove viene, e dove va?",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Da dove viene e dove va?"
+},
+{
+"id": "92fe902a9168de",
+"v": "tu",
+"t": "Devo controllare cosa trasporta.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Devo controllare cosa trasporta."
+},
+{
+"id": "e00d3b707d63dd",
+"v": "tu",
+"t": "Di chi è questa barca?",
+"acc": 1.0,
+"pace": 20.8,
+"tries": 1,
+"heard": " Di chi è questa barca?"
+},
+{
+"id": "ebf2461954e88b",
+"v": "tu",
+"t": "Documenti della barca e patente, per favore.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Documenti della barca e patente, per favore."
+},
+{
+"id": "88278f450ed127",
+"v": "tu",
+"t": "Documenti suoi e della barca, per favore.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Documenti suoi e della barca. Per favore!"
+},
+{
+"id": "08d75c2c4ca4ed",
+"v": "tu",
+"t": "Dopo. Prima finiamo il controllo.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Dopo, prima finiamo il controllo."
+},
+{
+"id": "037529c42b64ea",
+"v": "tu",
+"t": "E lei? È come dice,",
+"acc": 1.0,
+"pace": 10.0,
+"tries": 1,
+"heard": " E lei? È come dice..."
+},
+{
+"id": "9e426f170e4912",
+"v": "tu",
+"t": "È un normale controllo, ci vuole poco.",
+"acc": 1.0,
+"pace": 21.4,
+"tries": 1,
+"heard": " È un normale controllo, ci vuole poco."
+},
+{
+"id": "7dc008bbb6c6d8",
+"v": "tu",
+"t": "Guarda bene, eh? Pronto?",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Guarda bene, eh? Pronto?"
+},
+{
+"id": "df2c2b4b6b60e8",
+"v": "tu",
+"t": "Ha bevuto qualcosa oggi?",
+"acc": 0.92,
+"pace": 17.7,
+"tries": 1,
+"heard": " Avevuto qualcosa oggi?"
+},
+{
+"id": "ed11decbd32e32",
+"v": "tu",
+"t": "Il controllo dura quello che deve durare.",
+"acc": 1.0,
+"pace": 21.9,
+"tries": 1,
+"heard": " Il controllo dura quello che deve durare."
+},
+{
+"id": "428a1284a3627f",
+"v": "tu",
+"t": "Il motore va controllato dai tecnici in sede.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Il motore va controllato dai tecnici in sede."
+},
+{
+"id": "2d74bdcc640d0e",
+"v": "tu",
+"t": "Il suo amico mi ha detto un'altra cosa.",
+"acc": 1.0,
+"pace": 20.4,
+"tries": 1,
+"heard": " Il suo amico mi ha detto un'altra cosa."
+},
+{
+"id": "5d58b3d2bf1135",
+"v": "tu",
+"t": "L'ho fermata perché andava troppo forte,",
+"acc": 0.98,
+"pace": 20.5,
+"tries": 1,
+"heard": " Lo fermata perché andava troppo forte!"
+},
+{
+"id": "6e186a338416c7",
+"v": "tu",
+"t": "Le chiedo di soffiare qui dentro, forte e a lungo.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Le chiedo di soffiare qui dentro, forte e a lungo."
+},
+{
+"id": "0300e258e4cbc2",
+"v": "tu",
+"t": "Metta via quel telefono.",
+"acc": 1.0,
+"pace": 22.8,
+"tries": 1,
+"heard": " Mettavi a quel telefono."
+},
+{
+"id": "c2cd1dd56374d2",
+"v": "tu",
+"t": "Mi accenda le luci di via.",
+"acc": 1.0,
+"pace": 20.0,
+"tries": 1,
+"heard": " Mi accenda le luci di via."
+},
+{
+"id": "cb64b68dd5131a",
+"v": "tu",
+"t": "Mi dica bene di chi è questa barca.",
+"acc": 1.0,
+"pace": 21.4,
+"tries": 1,
+"heard": " Mi dica bene di chi è questa barca."
+},
+{
+"id": "8ef24d5d5f5e16",
+"v": "tu",
+"t": "Mi fa vedere i giubbotti di salvataggio?",
+"acc": 0.98,
+"pace": 22.8,
+"tries": 1,
+"heard": " Mi fa vedere i giubotti di salvataggio?"
+},
+{
+"id": "bfbfbcdf0b4e2f",
+"v": "tu",
+"t": "Mi spieghi meglio: da dove viene, di preciso?",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " Mi spieghi meglio da dove viene di preciso?"
+},
+{
+"id": "a43e97f60bbfbc",
+"v": "tu",
+"t": "nato nel,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Natonel"
+},
+{
+"id": "98723f7b280d23",
+"v": "tu",
+"t": "Più forte, senza fermarsi. Ancora.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Più forte senza fermarsi.  Ancora!"
+},
+{
+"id": "cb3cb58dcca960",
+"v": "tu",
+"t": "Prendi il mezzo marinaio, presto!",
+"acc": 0.98,
+"pace": 19.4,
+"tries": 1,
+"heard": " Prendi il mezzo marinario presto!"
+},
+{
+"id": "9d12e50c6f75fe",
+"v": "tu",
+"t": "Prima mi serve un documento.",
+"acc": 1.0,
+"pace": 18.7,
+"tries": 1,
+"heard": " Prima mi serve un documento."
+},
+{
+"id": "59c163c4d7a1c3",
+"v": "tu",
+"t": "Questa carta ha qualcosa di strano. Me la spiega?",
+"acc": 1.0,
+"pace": 19.2,
+"tries": 1,
+"heard": " Questa carta ha qualcosa di strano.  Me la spiega?"
+},
+{
+"id": "e51634ab0c914d",
+"v": "tu",
+"t": "Questa è tentata corruzione, e finisce a verbale.",
+"acc": 0.95,
+"pace": 19.2,
+"tries": 1,
+"heard": " Questa è tentata corruzione e finisceavesa verbale."
+},
+{
+"id": "6282d8110b65d6",
+"v": "tu",
+"t": "Questo motore non mi convince. Cosa avete fatto qui?",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Questo motore non mi convince. Cosa avete fatto qui?"
+},
+{
+"id": "429ff9b4ea1e41",
+"v": "tu",
+"t": "Rimetta via quei soldi. E in fretta.",
+"acc": 0.96,
+"pace": 13.7,
+"tries": 1,
+"heard": " Rimetta via quei soldi. È in fretta."
+},
+{
+"id": "706d96c8db067f",
+"v": "tu",
+"t": "Riprenda pure, stiamo facendo il nostro lavoro.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Riprenda pure! Stiamo facendo il nostro lavoro!"
+},
+{
+"id": "eb81a3a698e786",
+"v": "tu",
+"t": "Si sente l'odore da qui. Quanto ha bevuto?",
+"acc": 0.95,
+"pace": 17.9,
+"tries": 1,
+"heard": " Si sente l'odore da qui. Quanto avevuto?"
+},
+{
+"id": "ad2adb919639aa",
+"v": "tu",
+"t": "Spenga il motore, per favore. Devo aprire la calandra.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Spenga il motore, per favore. Devo aprire la calandra."
+},
+{
+"id": "ac1549dff25de1",
+"v": "tu",
+"t": "Tranquilli, vi portiamo a riva. Cima a poppa!",
+"acc": 0.97,
+"pace": 14.4,
+"tries": 1,
+"heard": " Tranquilli, vi portiamo arriva.  Ci ma poppa!"
+},
+{
+"id": "aadffcb6ca7bf4",
+"v": "tu",
+"t": "Va bene. Metta qui.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Va bene! Metta qui!"
+},
+{
+"id": "64ecd1856b91b8",
+"v": "tu_forte",
+"t": "Allontanatevi subito!",
+"acc": 1.0,
+"pace": 10.9,
+"tries": 1,
+"heard": " Allontanatevi subito!"
+},
+{
+"id": "e1b895cb7a477d",
+"v": "tu_forte",
+"t": "Buttate le armi in acqua! Adesso!",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Buttate le armi in acqua! Adesso!"
+},
+{
+"id": "8d9be4cf536e55",
+"v": "tu_forte",
+"t": "Ehi, lei! Ho detto accosti!",
+"acc": 0.97,
+"pace": 9.5,
+"tries": 1,
+"heard": " Ehi, lei! Ho detto a costi!"
+},
+{
+"id": "e1e8e82c2237d3",
+"v": "tu_forte",
+"t": "Fate largo! Polizia!",
+"acc": 1.0,
+"pace": 9.2,
+"tries": 1,
+"heard": " Fate largo! Polizia!"
+},
+{
+"id": "b94ec79df915ba",
+"v": "tu_forte",
+"t": "Mani bene in vista! Non muovetevi!",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Mani bene in vista, non muovetevi!"
+},
+{
+"id": "31fe690adfba49",
+"v": "tu_forte",
+"t": "Polizia di Venezia! Spegnete i motori, subito!",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Polizia di Venezia! Spegnete i motori subito!"
+},
+{
+"id": "8e6678db6bafa7",
+"v": "tu_forte",
+"t": "Polizia locale! Accosta!",
+"acc": 0.97,
+"pace": 9.9,
+"tries": 1,
+"heard": " Polizia locale a Costa"
+},
+{
+"id": "2d54504bc4eb06",
+"v": "tu_forte",
+"t": "Polizia locale, accosti per favore!",
+"acc": 0.98,
+"pace": 12.1,
+"tries": 1,
+"heard": " Polizia locale, a costi per favore!"
+},
+{
+"id": "68d2161879fed3",
+"v": "tu_forte",
+"t": "Polizia locale! Fermate la barca e mani in vista!",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Polizia locale! Fermate la barca! E mani in vista!"
+},
+{
+"id": "d982d7a82b5cbf",
+"v": "tu_forte",
+"t": "Polizia! Spegnete i motori, subito!",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " Polizia! Spegnete i motori! Subito!"
+},
+{
+"id": "188d08dcee54eb",
+"v": "tu_forte",
+"t": "Polizia! Tornate indietro!",
+"acc": 1.0,
+"pace": 10.6,
+"tries": 1,
+"heard": " Polizia! Tornate indietro!"
+},
+{
+"id": "7fea1f2aa5c5c7",
+"v": "tu_forte",
+"t": "Qui non si passa, girate!",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Qui non si passa! Girate!"
+},
+{
+"id": "ddf7f53a8eb03d",
+"v": "tu_forte",
+"t": "Siete circondati. È finita.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Siete circondati! È finita!"
+},
+{
+"id": "874c5142c44b47",
+"v": "tu_forte",
+"t": "Ultimo avviso! Fermate la barca!",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Ultimo avviso! Fermate la barca!"
+},
+{
+"id": "43244e94969db0",
+"v": "collega",
+"t": "all'Accademia.",
+"acc": 0.96,
+"pace": 16.5,
+"tries": 1,
+"heard": " All'academia!"
+},
+{
+"id": "f5168f81b4afe3",
+"v": "collega",
+"t": "all'Arsenale.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Allar Senale!"
+},
+{
+"id": "6156287668f262",
+"v": "collega",
+"t": "ai Bacini.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Ai bacini!"
+},
+{
+"id": "4207dcddc5c034",
+"v": "collega",
+"t": "in Bacino Di San Marco.",
+"acc": 1.0,
+"pace": 19.2,
+"tries": 1,
+"heard": " in bacino di San Marco"
+},
+{
+"id": "e2796a0633ba89",
+"v": "collega",
+"t": "a Ca' d'Oro.",
+"acc": 0.93,
+"pace": 15.9,
+"tries": 1,
+"heard": " Accadoro!"
+},
+{
+"id": "de49f7dfc567e9",
+"v": "collega",
+"t": "a Ca' Rezzonico.",
+"acc": 0.96,
+"pace": 14.9,
+"tries": 1,
+"heard": " a care zonico"
+},
+{
+"id": "20a313b833a193",
+"v": "collega",
+"t": "in Canal Grande.",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " in Canal Grande."
+},
+{
+"id": "7d31c54025410f",
+"v": "collega",
+"t": "nel Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " nel canale della Giudecca"
+},
+{
+"id": "1d3348c7a5b875",
+"v": "collega",
+"t": "a Cannaregio.",
+"acc": 0.95,
+"pace": 17.3,
+"tries": 1,
+"heard": " a Canaregio"
+},
+{
+"id": "adc4a1e71bbc8d",
+"v": "collega",
+"t": "a Castello.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " a castello"
+},
+{
+"id": "e20115413f857b",
+"v": "collega",
+"t": "alla Celestia.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " alla celestia."
+},
+{
+"id": "0b67b708747af7",
+"v": "collega",
+"t": "al Cimitero.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Al cimitero."
+},
+{
+"id": "9710bb06ab0800",
+"v": "collega",
+"t": "al Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " al cimitero di San Michele."
+},
+{
+"id": "971d8bf314b1f8",
+"v": "collega",
+"t": "a Colonna.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " A colonna!"
+},
+{
+"id": "6ac213d71f8761",
+"v": "collega",
+"t": "a Crea.",
+"acc": 1.0,
+"pace": 10.2,
+"tries": 2,
+"heard": " Acrea"
+},
+{
+"id": "3d16147acab65b",
+"v": "collega",
+"t": "a Dorsoduro.",
+"acc": 0.95,
+"pace": 13.6,
+"tries": 1,
+"heard": " Addorso duro!"
+},
+{
+"id": "8d023534f45363",
+"v": "collega",
+"t": "alla Ferrovia.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " alla ferrovia"
+},
+{
+"id": "b97653b8efcf1a",
+"v": "collega",
+"t": "alle Fondamente Nove.",
+"acc": 0.94,
+"pace": 16.9,
+"tries": 1,
+"heard": " alle fondamenti nove"
+},
+{
+"id": "315b3f0d2a1961",
+"v": "collega",
+"t": "ai Giardini.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Ai giardini!"
+},
+{
+"id": "8d3177260580ed",
+"v": "collega",
+"t": "ai Giardini della Biennale.",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " ai giardini della biennale"
+},
+{
+"id": "b03450f78d94c0",
+"v": "collega",
+"t": "alla Giudecca.",
+"acc": 1.0,
+"pace": 19.2,
+"tries": 1,
+"heard": " Alla Giudecca!"
+},
+{
+"id": "5f768f3eae4b9e",
+"v": "collega",
+"t": "alle Guglie.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Alleguglie!"
+},
+{
+"id": "9a3767f11083f3",
+"v": "collega",
+"t": "in Laguna di Venezia.",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " in Laguna di Venezia"
+},
+{
+"id": "96f4ced4fb3b54",
+"v": "collega",
+"t": "al Lido.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " al lido"
+},
+{
+"id": "cc6519a0b460ab",
+"v": "collega",
+"t": "a Murano.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " Amurano."
+},
+{
+"id": "28868377e1ea66",
+"v": "collega",
+"t": "a Murano Faro.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Amurano Faro"
+},
+{
+"id": "e8e936b5b04e16",
+"v": "collega",
+"t": "all'Orto.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Allorto!"
+},
+{
+"id": "9b76c7ad2475f0",
+"v": "collega",
+"t": "all'Ospedale.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " All'ospedale!"
+},
+{
+"id": "443267364d1d17",
+"v": "collega",
+"t": "alla Palanca.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Alla palanca!"
+},
+{
+"id": "91765103115507",
+"v": "collega",
+"t": "in Piazza San Marco.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " in piazza San Marco"
+},
+{
+"id": "375674ab0e826a",
+"v": "collega",
+"t": "a Piazzale Roma.",
+"acc": 0.89,
+"pace": 14.4,
+"tries": 1,
+"heard": " Appiazzare Roma"
+},
+{
+"id": "8cbb2df036f808",
+"v": "collega",
+"t": "al Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 17.8,
+"tries": 1,
+"heard": " al Ponte dell'Academia."
+},
+{
+"id": "3b94d04a0c43bc",
+"v": "collega",
+"t": "al Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " al ponte della Costituzione"
+},
+{
+"id": "5532a6d421e345",
+"v": "collega",
+"t": "al Ponte di Rialto.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " al ponte di Rialto"
+},
+{
+"id": "a43e673e0b49c0",
+"v": "collega",
+"t": "alla Punta della Dogana.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Alla punta della Dogana"
+},
+{
+"id": "c222a10669f965",
+"v": "collega",
+"t": "al Redentore.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " al Redentore"
+},
+{
+"id": "847fa930a92fca",
+"v": "collega",
+"t": "a Rialto.",
+"acc": 0.88,
+"pace": 13.2,
+"tries": 1,
+"heard": " Arrivalto!"
+},
+{
+"id": "8b670441ebac79",
+"v": "collega",
+"t": "a Rialto Mercato.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " a Rialto Mercato"
+},
+{
+"id": "0a49a10d0197be",
+"v": "collega",
+"t": "a Riva de Biasio.",
+"acc": 0.89,
+"pace": 16.4,
+"tries": 1,
+"heard": " Arrivate Biasio!"
+},
+{
+"id": "7b0038e0be1ddd",
+"v": "collega",
+"t": "a Sacca Fisola.",
+"acc": 0.96,
+"pace": 15.5,
+"tries": 1,
+"heard": " Assacca Fisola"
+},
+{
+"id": "db46ef56a4886d",
+"v": "collega",
+"t": "alla Salute.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Alla salute!"
+},
+{
+"id": "aa326599cc505c",
+"v": "collega",
+"t": "a Sant'Alvise.",
+"acc": 0.91,
+"pace": 16.1,
+"tries": 1,
+"heard": " a Sant'Alvize"
+},
+{
+"id": "0ae68ae96b2424",
+"v": "collega",
+"t": "a San Basilio.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " a San Basilio"
+},
+{
+"id": "a0e5fde218f06e",
+"v": "collega",
+"t": "a San Giorgio.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " A San Giorgio!"
+},
+{
+"id": "6535e043479735",
+"v": "collega",
+"t": "a San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " a San Giorgio Maggiore"
+},
+{
+"id": "e300d6e1edcef2",
+"v": "collega",
+"t": "a San Marco.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " a San Marco"
+},
+{
+"id": "ba8a6139419750",
+"v": "collega",
+"t": "a San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " a San Marco Giardinetti"
+},
+{
+"id": "ce1e432300dbd9",
+"v": "collega",
+"t": "a San Marco Vallaresso.",
+"acc": 0.97,
+"pace": 16.1,
+"tries": 1,
+"heard": " a San Marco Valaresso"
+},
+{
+"id": "2d79e7f6141aca",
+"v": "collega",
+"t": "a San Marcuola.",
+"acc": 0.96,
+"pace": 15.8,
+"tries": 1,
+"heard": " a San Marcola"
+},
+{
+"id": "f3c811b0d774ba",
+"v": "collega",
+"t": "a San Michele.",
+"acc": 0.95,
+"pace": 15.8,
+"tries": 1,
+"heard": " Asa Michele"
+},
+{
+"id": "c465de97afa965",
+"v": "collega",
+"t": "a San Pietro di Castello.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " a San Pietro di Castello"
+},
+{
+"id": "65e5d4e47e3ef5",
+"v": "collega",
+"t": "a San Polo.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " a San Polo"
+},
+{
+"id": "db9270b19d38a0",
+"v": "collega",
+"t": "a San Samuele.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " a San Samuele"
+},
+{
+"id": "8274619be385b3",
+"v": "collega",
+"t": "a San Servolo.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " a San Servolo"
+},
+{
+"id": "a7463077fac815",
+"v": "collega",
+"t": "a San Silvestro.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " a San Silvestro"
+},
+{
+"id": "2c6a24de87c77e",
+"v": "collega",
+"t": "a San Stae.",
+"acc": 0.78,
+"pace": 12.0,
+"tries": 1,
+"heard": " Assan style!"
+},
+{
+"id": "6c6e8fcc711af0",
+"v": "collega",
+"t": "a San Tomà.",
+"acc": 0.88,
+"pace": 13.8,
+"tries": 2,
+"heard": " a santo ma"
+},
+{
+"id": "ba0a3e64f9df1b",
+"v": "collega",
+"t": "a San Zaccaria.",
+"acc": 0.92,
+"pace": 13.1,
+"tries": 1,
+"heard": " a San Zacharia"
+},
+{
+"id": "feb54f4bf02489",
+"v": "collega",
+"t": "a Sant'Angelo.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " a Sant'Angelo"
+},
+{
+"id": "4d6109f537838c",
+"v": "collega",
+"t": "a Sant'Elena.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " a Sant'Elena."
+},
+{
+"id": "9981fcc549836d",
+"v": "collega",
+"t": "a Santa Croce.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " a Santa Croce"
+},
+{
+"id": "8d7079ec60e705",
+"v": "collega",
+"t": "a Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " a Santa Maria del Giglio"
+},
+{
+"id": "a7d5cd4677e7f9",
+"v": "collega",
+"t": "a Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " A Santa Maria della Salute."
+},
+{
+"id": "94276dc8935620",
+"v": "collega",
+"t": "a Santa Marta.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " a Santa Marta"
+},
+{
+"id": "8f6e28dafa1453",
+"v": "collega",
+"t": "a Spirito Santo.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " a Spirito Santo"
+},
+{
+"id": "324f98e3a336b4",
+"v": "collega",
+"t": "ai Tre Archi.",
+"acc": 0.95,
+"pace": 14.1,
+"tries": 1,
+"heard": " Hai tre archi."
+},
+{
+"id": "ff7cb144219b8c",
+"v": "collega",
+"t": "al Tronchetto.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " al tronchetto"
+},
+{
+"id": "3120c5ab5e9e7b",
+"v": "collega",
+"t": "al Tronchetto Mercato.",
+"acc": 0.95,
+"pace": 17.3,
+"tries": 1,
+"heard": " Altro inchietto mercato."
+},
+{
+"id": "ea9551e423b6f6",
+"v": "collega",
+"t": "alle Zattere.",
+"acc": 0.96,
+"pace": 14.7,
+"tries": 1,
+"heard": " Allezzattere"
+},
+{
+"id": "0ebac07d5f7bb6",
+"v": "collega",
+"t": "alle Zitelle.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " alle zitelle"
+},
+{
+"id": "cc1b529edfd23a",
+"v": "collega",
+"t": "Accendi la sirena!",
+"acc": 1.0,
+"pace": 20.9,
+"tries": 1,
+"heard": " Accendi la sirena!"
+},
+{
+"id": "c68b97e37f4830",
+"v": "collega",
+"t": "Attento, c'è gente là dietro!",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " attento, c'è gente là dietro"
+},
+{
+"id": "04d9066da3592e",
+"v": "collega",
+"t": "Bel colpo. Davvero.",
+"acc": 1.0,
+"pace": 9.5,
+"tries": 1,
+"heard": " bel colpo davvero"
+},
+{
+"id": "31b5f16545aef3",
+"v": "collega",
+"t": "Bel lavoro. Davvero.",
+"acc": 0.94,
+"pace": 11.3,
+"tries": 1,
+"heard": " Del lavoro! Davvero!"
+},
+{
+"id": "067619482f857f",
+"v": "collega",
+"t": "Bene, andiamogli dietro.",
+"acc": 0.98,
+"pace": 14.7,
+"tries": 1,
+"heard": " Bene, andiamo agli dietro."
+}
+]
