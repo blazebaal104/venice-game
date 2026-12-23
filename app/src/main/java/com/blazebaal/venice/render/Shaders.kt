@@ -178,9 +178,13 @@ vec3 fog(vec3 c, vec3 wpos) {
 uniform mediump vec3 uSunDir; uniform mediump vec3 uSunCol; uniform mediump vec3 uSkyAmb; uniform mediump vec3 uGroundAmb; uniform mediump vec3 uFogCol; uniform mediump vec3 uSkyZenith;
 uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uTime;
 uniform highp float uFogStart; uniform highp float uFogEnd;
-uniform mediump float uWet; uniform mediump float uWinLit; uniform highp float uClipZ;
-uniform mediump float uShopLit; uniform highp float uNightSeed;
-uniform mediump float uLamp;
+uniform mediump float uWet; uniform highp float uClipZ; uniform highp float uNightSeed;
+#ifdef DAY
+// by day no lamp is lit, no window, no searchlight: without the code for them a shader keeps to half the registers, and a Mali runs twice the pixels at once
+const float uWinLit = 0.0; const float uShopLit = 0.0; const float uLamp = 0.0;
+#else
+uniform mediump float uWinLit; uniform mediump float uShopLit; uniform mediump float uLamp;
+#endif
 uniform mediump float uEmisK;     // light given off (windows): scaled like the sun and sky ("Semplice" draws everything dimmer, see lowK)
 uniform mediump sampler2DArray uAlb;
 float hash11(highp float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -191,6 +195,11 @@ vec3 lightLow(vec3 alb, vec3 n, float ao) {
     vec3 hemi = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5);
     return alb * (uSunCol * nl * 0.92 + hemi * ao * 1.08);
 }
+#ifdef DAY
+vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) { return vec3(0.0); }
+vec3 boatRad(highp vec3 wpos, vec3 n) { return vec3(0.0); }
+float beamClear(highp vec3 wpos) { return 1.0; }
+#else
 // after dark the public lamps wash the foot of the city: warm light in pools along the quays, fading with height.
 // No real lamp positions - a fixed pattern, a few instructions per pixel; nothing on the water itself
 vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
@@ -240,6 +249,7 @@ vec3 boatRad(highp vec3 wpos, vec3 n) {
     }
     return c;
 }
+#endif
 float fogLowF(highp vec3 wpos) {
     highp float d = length(wpos - uCam);
     float f = 1.0 - exp(-d * uFogDens * 1.05);
@@ -702,6 +712,7 @@ void main() {
     vec3 n = normalize(vN);
     if (!gl_FrontFacing) n = -n;
     vec4 A = vA;
+#ifndef OPAQUE
     if (uPaintOn > 0.5 && vA.x < 0.0) {
         vec3 c = vA.yzw; int slot = -1;
         if (all(lessThan(abs(c - vec3(1.0, 0.0, 1.0)), vec3(0.002)))) slot = 0;
@@ -713,11 +724,10 @@ void main() {
         if (slot >= 0) A = uPaint[slot];
         else if (uRecolor > 0.5) {
             for (int i = 0; i < 6; i++) if (abs(vA.x - uRecolorFrom[i].x) < 0.02 && all(lessThan(abs(vA.yzw - uRecolorFrom[i].yzw), vec3(0.007)))) { A = uPaint[i]; break; }
-#ifndef OPAQUE
             if (A.x > 9000.0) discard;      // the player's cabin windows: cut away, the glass panes are drawn over them
-#endif
         }
     }
+#endif
     // a decal of the boat's own sheet (render/BoatLook): alpha-tested, then a flat colour like the hull
 #ifndef OPAQUE
     if (A.x > 249.5 && A.x < 260.5) { vec4 dc = texture(uAtlas, vUv); if (dc.a < 0.5) discard; A = vec4(-1.5, dc.rgb); }
@@ -738,16 +748,20 @@ void main() {
     } else alb = A.yzw;
     float wet = clamp((0.5 - vW.z) / 0.55, 0.0, 1.0);
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet);
+#ifndef DAY
     // the glass of the street lamps (core/CityMesher) shines after dark
     bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
     vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) + alb * boatRad(vW, n) * uEmisK : vec3(0.0);
     // flat codes that wake up after dark (tools/blender/jobs/police_stations.py): -2.0..-2.5 a window with a light behind it,
     // below -2.5 a sign or a lamp in its own colour, the stronger the lower
     if (m < -1.995) glow += (m > -2.505 ? vec3(0.95, 0.66, 0.36) * (0.55 + 0.5 * hash11(floor(vW.z * 0.4) * 3.1 + floor((vW.x + vW.y) * 0.35))) : A.yzw * (0.7 - (m + 2.5) * 5.0)) * (uLamp * 1.8);
+#else
+    vec3 glow = vec3(0.0); const bool bulb = false;
+#endif
     if (m > -0.99 && m < -0.01) glow += A.yzw * 1.4;        // a boat's own lights (render/BoatLook: nav lights, LEDs)
     // bulb glass only: approach/arch lighting stays readable through rain fog at distance
     // (scoped: exact bulb encoding, night uLamp only; global fog unchanged, 45% fogged at full fog)
-    vec3 bulbGlow = (m < 0.0 && bulb) ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogLowF(vW)) : vec3(0.0);
+    vec3 bulbGlow = bulb && m < 0.0 ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogLowF(vW)) : vec3(0.0);
     o = vec4(fogLow(lightLow(alb, n, 1.0) + glow, vW) + bulbGlow, 1.0);
 }
 """
@@ -826,6 +840,100 @@ void main() {
 }
 """
 
+    // ---- the sky, the water and the final picture of "Semplice", for the pixel's sake (counted with tools/bench/mali)
+    /** the ray of a pixel runs evenly over the screen: worked out at the triangle's corners, not with two matrices a pixel */
+    const val SKY_FAST_VS = """#version 300 es
+layout(location=0) in vec2 aPos;
+uniform highp mat4 uInvVP; uniform float uMirrorSky; out highp vec3 vD;
+void main() {
+    vec4 a = uInvVP * vec4(aPos, -1.0, 1.0); vec4 b = uInvVP * vec4(aPos, 1.0, 1.0); vD = b.xyz / b.w - a.xyz / a.w; if (uMirrorSky > 0.5) vD.z = -vD.z;
+    gl_Position = vec4(aPos, 0.99999, 1.0);
+}
+"""
+    const val SKY_FAST_FS = """#version 300 es
+precision mediump float;
+in highp vec3 vD; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform vec3 uSkyZenith; uniform vec3 uSunCol;
+uniform highp float uTime; uniform float uCloudCover; uniform float uHazeH; uniform vec2 uWind; uniform mediump sampler2D uNoise;
+out vec4 o;
+void main() {
+    highp vec3 dh = vD * inversesqrt(dot(vD, vD)); vec3 d = dh;
+    vec3 fog = uFogCol * 1.15; vec3 col = mix(fog, uSkyZenith, sqrt(clamp(d.z, 0.0, 1.0)));
+    highp float s = max(dot(dh, uSunDir), 0.0); float s4 = float(s * s); s4 *= s4; float s16 = s4 * s4; s16 *= s16;
+    col += uSunCol * (float(smoothstep(0.9993, 0.9997, s)) * 20.0 + s16 * 0.25);
+    if (d.z > 0.02) {
+        highp vec2 q = (dh.xy / dh.z * 1.6 + uWind * uTime * 0.004) / 64.0;
+        float c = texture(uNoise, q).g * 0.65 + texture(uNoise, q * 2.3 + 0.078).g * 0.35;                // the value noise, baked (render/NoiseTex)
+        float den = smoothstep(0.55 - uCloudCover * 0.2, 0.85, c) * smoothstep(0.02, 0.25, d.z);
+        col = mix(col, uSunCol * 0.3 + uSkyZenith * 0.8 + uFogCol * 0.35, den * 0.85);
+    }
+    o = vec4(mix(col, fog, (1.0 - smoothstep(0.0, max(uHazeH, 0.005), d.z)) * 0.95), 1.0);
+}
+"""
+    /** by day: the picture of WATER_FLAT_FS. What is one colour for the whole sheet comes from the CPU (uDeep, uShallow, uSkyR, uFoam),
+     *  the way to the eye is measured once, and the wake's foam is only worked out where there is a wake */
+    val WATER_FAST_FS = """#version 300 es
+precision mediump float;
+in highp vec3 vW; in mediump vec4 vField; in mediump float vBroadWake; in mediump float vWakeCrown; in highp vec3 vMirrorClip;
+uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uFogCol; uniform float uWet; uniform highp vec3 uCam; uniform highp float uTime;
+uniform highp float uFogDens; uniform highp float uFogStart; uniform highp float uFogEnd;
+uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSkyR; uniform vec3 uFoam;
+uniform sampler2D uWaterN; uniform float uWaveAmp; uniform sampler2D uRefl; uniform float uReflOn; uniform highp vec4 uPropC;
+out vec4 o;
+void main() {
+    highp vec2 p = vW.xy;
+    vec2 r1 = texture(uWaterN, p * 0.028 + uTime * vec2(0.011, 0.006)).rg - 0.5;
+    vec2 r2 = texture(uWaterN, p * 0.083 + uTime * vec2(-0.017, 0.013)).rg - 0.5;
+    vec2 r = r1 * 0.65 + r2 * 0.45; float amp = (0.6 + uWaveAmp * 6.0) * 0.9; vec2 slope = vec2(0.0); float steep = 0.0;
+    bool wake = abs(vField.x) + abs(vField.y) + abs(vField.z) + vField.w + vWakeCrown > 0.004;
+    if (wake) { steep = length(vField.xy); amp *= 1.0 - 0.5 * max(vBroadWake * smoothstep(0.012, 0.085, steep), smoothstep(0.04, 0.27, steep)); slope = vField.xy * (1.16 + 0.62 * vBroadWake); }
+    vec3 n = normalize(vec3(-r * amp - slope, 1.0));
+    highp vec3 e = uCam - vW; highp float d2 = dot(e, e); highp float id = inversesqrt(d2); vec3 v = vec3(e * id); highp float d = d2 * id;
+    float fx = clamp(1.0 - max(dot(v, n), 0.0), 0.0, 1.0); float f4 = fx * fx; f4 *= f4;
+    vec3 col = mix(uDeep, uShallow, clamp(0.45 + (r.x + r.y) * 0.7, 0.0, 1.0));
+    vec3 refl = uSkyR;
+    if (uReflOn > 0.5) {
+        highp vec2 uv = 0.5 + 0.5 * vMirrorClip.xy / max(vMirrorClip.z, 0.001) + r * vec2(0.010, 0.022) + n.xy * 0.035; float st = 0.006 + 0.010 * fx;
+        vec3 m = texture(uRefl, uv).rgb * 0.4 + (texture(uRefl, uv + vec2(0.0, st)).rgb + texture(uRefl, uv - vec2(0.0, st)).rgb) * 0.3;
+        refl = mix(uSkyR, m, 0.85);
+    }
+    col = mix(col, refl, min(0.125 + 0.55 * f4, 0.45));
+    float hn = max(dot(n, normalize(uSunDir + v)), 0.0);
+    if (hn > 0.7) { float s = hn * hn; s *= hn; s *= s; float s6 = s; s *= s; float s30 = s * s * s6; float s90 = s30 * s30 * s30; col += uSunCol * ((s90 * s90 * 2.5 + s30 * 0.08) * max(uSunDir.z, 0.0)); }
+    float foam = 0.0;
+    if (wake) {
+        float lace = smoothstep(-0.08, 0.35, r2.x * 0.68 + r2.y * 0.32); float hz = vField.z;
+        col *= 1.0 - 0.15 * smoothstep(0.085, 0.40, -hz);
+        float crown = smoothstep(0.045, 0.31, vWakeCrown) * smoothstep(0.025, 0.19, hz) * (1.0 - smoothstep(0.11, 0.43, vField.w));
+        col += uFoam * (0.075 * vBroadWake * smoothstep(0.018, 0.165, hz) + 0.074 * crown);
+        float breaking = max(0.63 * smoothstep(0.048, 0.24, hz) * smoothstep(0.050, 0.26, steep), 0.62 * crown);
+        float air = max(smoothstep(0.025, 0.68, vField.w), 0.39 * smoothstep(0.009, 0.18, vField.w));
+        foam = breaking * (0.064 + 0.34 * lace) + air * (0.22 + 0.32 * lace); col = mix(col, uFoam * (0.72 + 0.12 * air), foam);
+    }
+    float f = 1.0 - exp(float(-d * uFogDens * 1.05)); float g = clamp(float((d - uFogStart) / max(uFogEnd - uFogStart, 1.0)), 0.0, 1.0); f = max(f, g * g * (3.0 - 2.0 * g));
+    float al = 1.0; if (uPropC.w > 0.0) al = 1.0 - (1.0 - smoothstep(0.25, 0.85, float(length(p - uPropC.xy)))) * 0.68 * (1.0 - foam);
+    o = vec4(mix(col * (1.0 - 0.2 * uWet), uFogCol * 1.15, f), al);
+}
+"""
+    /** the final pass over an 8-bit scene (Semplice) with nothing special going on: MOBILE_FS in half precision, without the hunt for
+     *  broken values (an 8-bit picture can't hold any), without bloom, scanner, wreck */
+    const val MOBILE_LDR_FS = """#version 300 es
+precision mediump float;
+in highp vec2 vUv; uniform sampler2D uScene; uniform highp vec2 uTexel; uniform float uExposure; uniform float uSharpen; uniform float uBlack;
+uniform vec3 uGradeGain; uniform vec3 uGradeLift; uniform float uGradeSat;
+out vec4 o;
+void main() {
+    vec3 c = texture(uScene, vUv).rgb;
+    vec3 avg = (texture(uScene, vUv + uTexel * vec2(0.0, -1.0)).rgb + texture(uScene, vUv + uTexel * vec2(-0.8660254, 0.5)).rgb + texture(uScene, vUv + uTexel * vec2(0.8660254, 0.5)).rgb) * 0.33333;
+    const vec3 L = vec3(0.299, 0.587, 0.114); vec3 dc = c - avg;
+    float w = mix(uSharpen, -0.18, smoothstep(0.045, 0.19, abs(dot(dc, L)) / (1.0 + dot(c + avg, L))));
+    vec3 x = max(vec3(0.0), c + w * dc) * uExposure;
+    vec3 col = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+    col = mix(vec3(dot(col, L)), col, 1.08 + uGradeSat);
+    col = col * (vec3(1.02, 1.0, 0.97) * (1.0 + uGradeGain) - uGradeLift) + uGradeLift;
+    vec2 vc = vec2(vUv) - 0.5; col *= (1.0 - dot(vc, vc) * 0.35) * (1.0 - uBlack);
+    o = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+}
+"""
     const val STD_VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aAttr;
 uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uMirror;
