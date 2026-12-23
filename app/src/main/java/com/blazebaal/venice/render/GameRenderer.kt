@@ -2538,7 +2538,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun stationTick(dt: Float) {
         try {
             StationVisit.request?.let { r -> if (!StationVisit.on) { StationVisit.request = null; if (com.blazebaal.venice.jobs.PoliceRun.on && com.blazebaal.venice.jobs.PoliceRun.mission == null) com.blazebaal.venice.jobs.PoliceRun.testMission(r.first, world, r.second, r.third) } }
-            if (!StationVisit.on) {
+            if (!StationVisit.on) { roomNo = -1
                 if (Controls.screen == Screen.STATION) Controls.screen = Screen.NONE
                 if (Controls.screen == Screen.NONE) { StationVisit.wantTest?.let { StationVisit.wantTest = null; StationVisit.enter(it) }; if (StationVisit.wantIn) { StationVisit.wantIn = false; StationVisit.offer?.let { StationVisit.enter(it) } }; if (StationVisit.wantBack && ready && respawnHold <= 0f) { StationVisit.wantBack = false; StationVisit.resume(ctx) } }
                 StationVisit.tick(dt, false, null, 1f - DayCycle.night, ctx); StationVisit.watch(boat, Controls.screen == Screen.NONE && ready && wreckT < 0f && respawnHold <= 0f && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted() && !playingOnline())

@@ -9,10 +9,12 @@ import kotlin.math.*
 class StationPeople(private val ctx: Context) {
     private val bodies = HashMap<StationCrew.Person, Actor>(); private val world = FloatArray(16).also { for (i in 0..3) it[i * 5] = 1f }; private var of: StationCrew? = null
     var month = 12
+    /** the light blue is the officers' */
+    private fun dress(l: Look) = if (l.top == 5) l.copy(top = 4) else l
     private fun wear(p: StationCrew.Person): String {
         val r = java.util.Random(p.seed); val out = p.role == StationCrew.Role.PUBLIC || p.role == StationCrew.Role.HELD
         val l0 = Casting.look(r, p.woman, p.age, if (!out) Casting.Dress.OFFICE else if (p.age > 66) Casting.Dress.RETIRED else if (r.nextBoolean()) Casting.Dress.CASUAL else Casting.Dress.WORKER, if (out) month else 5, !out)
-        val l = if (out) (if (l0.shoeGarment == 0) l0.copy(shoeGarment = Wardrobe.shoes.indexOfFirst { it.id == "fab_sneakers_custom" } + 1) else l0) else if (l0.hair >= 12) l0.copy(hair = 2) else l0; return ((if (out) null else JobRules.uniforms["polizia"])?.on(l) ?: l).encode()
+        val l = if (out) (if (l0.shoeGarment == 0) dress(l0).copy(shoeGarment = Wardrobe.shoes.indexOfFirst { it.id == "fab_sneakers_custom" } + 1) else dress(l0)) else if (l0.hair >= 12) l0.copy(hair = 2) else l0; return ((if (out) null else JobRules.uniforms["polizia"])?.on(l) ?: l).encode()
     }
     fun update(c: StationCrew, dt: Float) {
         if (of !== c) { release(); of = c }
