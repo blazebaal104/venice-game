@@ -269,6 +269,8 @@ object Settings {
     @Volatile var steerMode = 0
     @Volatile var steerSensitivity = 1f
     @Volatile var cameraSensitivity = 1f
+    /** how much the view is shaken (speed, knocks, the pistol), and how bright flashes are: 0 none .. 1 all */
+    @Volatile var shake = 1f; @Volatile var flashes = 1f
     @Volatile var vibration = true
     @Volatile var speedUnit = 0          // 0 km/h, 1 knots, 2 mph
     @Volatile var hudScale = 1f
@@ -280,6 +282,9 @@ object Settings {
     @Volatile var volEngine = 0.8f
     @Volatile var volAmbience = 0.6f
     @Volatile var volSfx = 0.8f
+    /** the police radio and everybody who speaks; the sirens */
+    @Volatile var volVoice = 0.9f
+    @Volatile var volSiren = 0.8f
     @Volatile var volTraffic = 0.8f
     /** menu click: 0 off, 1 tick, 2 pop, 3 bell, 4 wood, 5 drop */
     @Volatile var clickSound = 2
@@ -428,7 +433,7 @@ object Settings {
         shadows = p.getBoolean("shadows", true); reflections = p.getBoolean("reflections", true); bloom = p.getBoolean("bloom", true)
         sharpen = if (p.getInt("settingsVersion", 1) < 3) 0.5f else p.getFloat("sharpen", 0.5f); fogDensity = p.getInt("fog", 1)
         showFps = if (p.getInt("settingsVersion", 1) < 4) false else p.getBoolean("showFps", false)
-        analogSteering = p.getBoolean("analog", true); steerMode = p.getInt("steerMode", if (analogSteering) 0 else 1); steerSensitivity = p.getFloat("steerSens", 1f); cameraSensitivity = p.getFloat("camSens", 1f)
+        analogSteering = p.getBoolean("analog", true); steerMode = p.getInt("steerMode", if (analogSteering) 0 else 1); steerSensitivity = p.getFloat("steerSens", 1f); cameraSensitivity = p.getFloat("camSens", 1f); shake = p.getFloat("shake", 1f); flashes = p.getFloat("flashes", 1f)
         vibration = p.getBoolean("vibration", true); speedUnit = p.getInt("speedUnit", 0); hudScale = p.getFloat("hudScale", 1f)
         minimapNorthUp = p.getBoolean("northUp", false); mapSatellite = p.getBoolean("mapSatellite", true)
         volMaster = p.getFloat("volMaster", 0.8f); volEngine = p.getFloat("volEngine", 0.8f); volAmbience = p.getFloat("volAmbience", 0.6f)
@@ -456,7 +461,7 @@ object Settings {
         if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 90) fpsTarget = 120
         // and the low tier's automatic 30 (build 333) becomes 60: it now falls back to a steady 30 by itself
         if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 30 && p.getBoolean("simple", false) && p.getInt("texQuality", 1) == 0) fpsTarget = 60
-        clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f); volSfx = p.getFloat("volSfx", 0.8f); volTraffic = p.getFloat("volTraffic", 0.8f)
+        clickSound = p.getInt("clickSound", 2); volUi = p.getFloat("volUi", 0.8f); volSfx = p.getFloat("volSfx", 0.8f); volVoice = p.getFloat("volVoice", 0.9f); volSiren = p.getFloat("volSiren", 0.8f); volTraffic = p.getFloat("volTraffic", 0.8f)
     }
     fun save(ctx: Context) {
         com.blazebaal.venice.Bench.beforeSave()
@@ -466,11 +471,11 @@ object Settings {
             .putInt("resolution", resolution).putInt("fps", fpsTarget)
             .putBoolean("shadows", shadows).putBoolean("reflections", reflections).putBoolean("bloom", bloom)
             .putFloat("sharpen", sharpen).putInt("fog", fogDensity).putBoolean("showFps", showFps)
-            .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity)
+            .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity).putFloat("shake", shake).putFloat("flashes", flashes)
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp).putBoolean("mapSatellite", mapSatellite)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
             .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("easyMoor", easyMoor).putBoolean("tutorial", tutorial).putBoolean("colorGrade", colorGrade).putInt("insurance", com.blazebaal.venice.core.Insurance.level).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putString("character", character).putInt("reports", reports).putInt("language", language)
-            .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).putFloat("volSfx", volSfx).putFloat("volTraffic", volTraffic).apply()
+            .putBoolean("simple", simple).putInt("dayNight", dayNight).putInt("clickSound", clickSound).putFloat("volUi", volUi).putFloat("volSfx", volSfx).putFloat("volVoice", volVoice).putFloat("volSiren", volSiren).putFloat("volTraffic", volTraffic).apply()
         com.blazebaal.venice.Bench.afterSave()
     }
 }

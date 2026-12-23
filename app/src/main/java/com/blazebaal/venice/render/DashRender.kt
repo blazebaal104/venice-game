@@ -797,7 +797,7 @@ class DashRender {
     private fun named(d: Dashes.Dash) = d.gauges.size < 12 && d.switches.size > 8
     private fun swNames(c: Canvas, d: Dashes.Dash) { pt.color = Color.WHITE; pt.textAlign = Paint.Align.CENTER
         for ((i, sw) in d.switches.withIndex()) { val t = swName(sw.s); pt.textSize = 30f; val w = pt.measureText(t); if (w > 122f) pt.textSize = 30f * 122f / w; c.drawText(t, (i % 2) * 128f + 64f, (i / 2) * 42f + 31f, pt) } }
-    fun swOn(s: Dashes.Sw, lights: Boolean) = when (s) { Dashes.Sw.NAV -> lights; Dashes.Sw.ANCHOR -> anchorOn; Dashes.Sw.BILGE -> bilgeOn; Dashes.Sw.SPOT -> spotOn; else -> s in otherOn }
+    fun swOn(s: Dashes.Sw, lights: Boolean) = when (s) { Dashes.Sw.NAV -> lights; Dashes.Sw.ANCHOR -> anchorOn; Dashes.Sw.BILGE -> bilgeOn; Dashes.Sw.SPOT -> spotOn || lights && com.blazebaal.venice.jobs.PoliceRun.on; else -> s in otherOn }
 
     private fun lcdText(l: G): String = when (l) {
         G.HOURS -> "%.1f".format(hours)

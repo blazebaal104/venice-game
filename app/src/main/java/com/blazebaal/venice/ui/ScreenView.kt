@@ -973,6 +973,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.bloom = gui.toggle(row(x, y, w, "Bagliore (bloom)", "Riflessi del sole che brillano"), Settings.bloom); y += ROW
         Settings.colorGrade = gui.toggle(row(x, y, w, "Colori dell'ora del giorno", "Caldo al tramonto, blu all'imbrunire, più grigio con la pioggia · nessun costo"), Settings.colorGrade); y += ROW
         Settings.showFps = gui.toggle(row(x, y, w, "Mostra FPS", "Contatore in alto a sinistra"), Settings.showFps); y += ROW
+        if (com.blazebaal.venice.jobs.PoliceRun.on) {
+            // on a police shift: each thing by itself, at once, to look at it on this phone
+            y = section(x, y, "PROVE POLIZIA"); val ts = com.blazebaal.venice.jobs.PoliceRun.TESTS; val g = 8 * dp; val bw = (w - g) / 2f; val bh = 44 * dp
+            for ((i, t) in ts.withIndex()) { val r = RectF(x + (i % 2) * (bw + g), y + (i / 2) * (bh + g), x + (i % 2) * (bw + g) + bw, y + (i / 2) * (bh + g) + bh); if (gui.button(r, t.second.uppercase(), if (t.first == "ferma") 0 else 1)) { com.blazebaal.venice.jobs.PoliceRun.test = t.first; Settings.showFps = true; open(Screen.NONE) } }
+            y += (ts.size + 1) / 2 * (bh + g) + 6 * dp
+        }
         return y
     }
 
@@ -983,6 +989,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         y += ROW
         Settings.steerSensitivity = gui.slider("ss", row(x, y, w, "Sensibilità sterzo", "${(Settings.steerSensitivity * 100).roundToInt()}%"), Settings.steerSensitivity, 0.5f, 1.5f, 0.05f); y += ROW
         Settings.cameraSensitivity = gui.slider("cs", row(x, y, w, "Sensibilità telecamera", "${(Settings.cameraSensitivity * 100).roundToInt()}%"), Settings.cameraSensitivity, 0.4f, 2f, 0.1f); y += ROW
+        Settings.shake = gui.slider("shk", row(x, y, w, "Scosse della visuale", "Onde, urti, rinculo · ${(Settings.shake * 100).roundToInt()}%"), Settings.shake, 0f, 1f, 0.1f); y += ROW
+        Settings.flashes = gui.slider("fls", row(x, y, w, "Lampi", "Spari ed esplosioni · ${(Settings.flashes * 100).roundToInt()}%"), Settings.flashes, 0f, 1f, 0.1f); y += ROW
         Settings.vibration = gui.toggle(row(x, y, w, "Vibrazione", "Scatti della manetta e dei pulsanti"), Settings.vibration); y += ROW
         y = section(x, y, "COMANDI")
         for (l in listOf("Manetta: trascina su e giù · doppio tocco = folle", "Trim + / −: assetto del fuoribordo (banda verde = massima velocità)", "Trascina sullo schermo: ruota la telecamera", "Tastiera: W/S gas e retro, A/D sterzo")) {
@@ -996,7 +1004,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.volMaster = gui.slider("vm", row(x, y, w, "Generale", "${(Settings.volMaster * 100).roundToInt()}%"), Settings.volMaster, 0f, 1f, 0.05f); y += ROW
         Settings.volEngine = gui.slider("ve", row(x, y, w, "Motore", "${(Settings.volEngine * 100).roundToInt()}%"), Settings.volEngine, 0f, 1f, 0.05f); y += ROW
         Settings.volAmbience = gui.slider("va", row(x, y, w, "Ambiente", "Acqua, gabbiani, campane · ${(Settings.volAmbience * 100).roundToInt()}%"), Settings.volAmbience, 0f, 1f, 0.05f); y += ROW
-        Settings.volSfx = gui.slider("vx", row(x, y, w, "Effetti", "Urti, ormeggio, cime, pesca, remi, sirena · ${(Settings.volSfx * 100).roundToInt()}%"), Settings.volSfx, 0f, 1f, 0.05f); y += ROW
+        Settings.volSfx = gui.slider("vx", row(x, y, w, "Effetti", "Urti, ormeggio, cime, pesca, remi, elicottero · ${(Settings.volSfx * 100).roundToInt()}%"), Settings.volSfx, 0f, 1f, 0.05f); y += ROW
+        Settings.volVoice = gui.slider("vr", row(x, y, w, "Radio e voci", "Centrale, collega, chi incontri · ${(Settings.volVoice * 100).roundToInt()}%"), Settings.volVoice, 0f, 1f, 0.05f); y += ROW
+        Settings.volSiren = gui.slider("vsi", row(x, y, w, "Sirene", "Polizia e soccorsi · ${(Settings.volSiren * 100).roundToInt()}%"), Settings.volSiren, 0f, 1f, 0.05f); y += ROW
         Settings.volTraffic = gui.slider("vt", row(x, y, w, "Traffico", "Vaporetti, altre barche, clacson · ${(Settings.volTraffic * 100).roundToInt()}%"), Settings.volTraffic, 0f, 1f, 0.05f); y += ROW
         y = section(x, y, "MENU")
         val prevClick = Settings.clickSound

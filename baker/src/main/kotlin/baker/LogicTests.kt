@@ -1151,6 +1151,10 @@ private fun Suite.define() {
     packTests()
     policeTests(assets, world) { n, f -> test(n, f) }
     patrolTests(assets, world) { n, f -> test(n, f) }
+    heliTests(world) { n, f -> test(n, f) }
+    towerTests(world) { n, f -> test(n, f) }
+    voiceTests(assets) { n, f -> test(n, f) }
+    armedTests(assets, world) { n, f -> test(n, f) }
     fishHudTests(assets, world) { n, f -> test(n, f) }
     stationTests(assets, world) { n, f -> test(n, f) }
     fishMarketTests(assets, world) { n, f -> test(n, f) }
