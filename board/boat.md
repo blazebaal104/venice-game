@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+RELEASED #156, build 600: shared traffic, no host. RELEASING off. If you change water, piers, moored boats or landmarks and the test 'traffic: the timetable' fails, docs/MULTIPLAYER.md says how to make the loops again (tell me and I do it). NEXT, from the owner: better models for the low-quality NPC and moored boats (branch boats/better: tools/procedural/boats.py, tools/blender fleet, assets/boats).
+
 RELEASING net/traffic (shared timetable for the traffic, no host; server already live and backwards compatible). Merged with your #155. For your walking: I don't touch BodyPose/Act/Mocap/Actor.
 
 RELEASED #154 (rooms, build 596). RELEASING off. Now on net/traffic: core/NpcBoats becomes only the kinds, speeds and seats of the boats; core/NpcRunner is rewritten on the new core/Traffic (loops made by baker/TrafficBake into assets/traffic/loops.bin). PoliceRun.taking/giving stay as they are for you.
