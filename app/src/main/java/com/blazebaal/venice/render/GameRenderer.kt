@@ -2594,7 +2594,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val near = StationVisit.inside && !camsBroken && s != null && room != null && p.sees(y.room, room); val want = near && (camPage() || run { val dx = s!!.x - y.x; val dy = s.y - y.y; val d = hypot(dx, dy); d < 3f || (dx * cos(y.yaw) + dy * sin(y.yaw)) / d > 0.55f })
         if (!near) { camOff += dt; if (cams != null && (camOff > 12f || !StationVisit.on)) { cams?.release(); cams = null; camLow?.release(); camLow = null; rooms?.live(3, 0) }; return }; camOff = 0f
         val c = cams ?: CityCams(world, streamer.cache, Settings.simple || Settings.quality <= Settings.PERFORMANCE, lowRamDevice).also { cams = it }
-        c.city.uploadBudgetNs = 1_200_000L; c.city.updateKept(); roomWall?.ink { b, big -> c.writing(b); c.laid = big }
+        c.city.uploadBudgetNs = 2_500_000L; c.city.keepFirst = if (CityCams.pick >= 0) CityCams.pick else c.laid; c.city.updateKept(2); roomWall?.ink { b, big -> c.writing(b); c.laid = big }
         // the windows and the cameras take turns: on a slow phone every frame could be a window's
         if (camPage()) { outLook = null; outPane = null; skyVP = null }
         if (outLook == null || camLast) camShot = c.next(dt, want, rawDt, 1f / max(20, com.blazebaal.venice.Thermal.fps())); if (camShot >= 0) { c.pose(camShot).copyInto(camPose); outLook = null; outPane = null; skyVP = null }; camLast = outLook != null
@@ -3531,7 +3531,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 Events.post("PARTENZA IMPOSTATA", Events.GOOD, nm)
             }
         }
-        updateAtmosphere(dt)
+        updateAtmosphere(if (through) max(dt, cityDt) else dt)
 
         // ---- simulate
         val wrecked = wreckT >= 0f
