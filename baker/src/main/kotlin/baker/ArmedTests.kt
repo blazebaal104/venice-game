@@ -15,6 +15,22 @@ fun armedTests(assets: File, world: WorldMap, test: (String, () -> String) -> Un
         while (t < 12f) { t += 1f / 60f; g.update(1f / 60f, 0.3f, ev); if (g.trigger(ev)) shots++; most = max(most, g.kick); if (g.reload >= 0f) last = g.kick }
         need(shots in 25..60) { "$shots shots" }; need(most in 0.04f..0.35f) { "kick $most" }; need(ev.count { it == Sidearm.Ev.MAG_IN } >= 2) { "$ev" }; need(abs(last) < 0.01f) { "never still: $last" }; "$shots shots in 12 s, kick up to %.0f deg".format(most * 57.3f)
     }
+    test("suspects run: from near you, their way found late, they are off and seldom hit anything") {
+        val pts = CallPoint.parse(File(assets, "taxi_points.txt").readLines()); JobRules.parse(File(assets, "jobs/jobs.txt").readText()); val out = StringBuilder(); var stops = 0; var slowest = 0f; var chases = 0; var meant = 0; var worst = 0f; var sum = 0.0; var cnt = 0
+        for ((n, sp) in listOf(floatArrayOf(-483f, 735f, 5.76f), floatArrayOf(-755f, -250f, 0.6f), floatArrayOf(234f, 1059f, 1.2f), floatArrayOf(77f, -275f, 0.3f), floatArrayOf(-1096f, -664f, 2.4f), floatArrayOf(233f, -441f, 0f)).withIndex()) for (k in 0 until 6) {
+            val bot = PoliceBot(world, pts); var z = 700L + k * 97 + n; var c = PoliceCalls.next(z, 20, 110f, 2026, 12, null, true, PoliceCall.Kind.SMUGGLE); while (!c.flees) c = PoliceCalls.next(++z, 20, 110f, 2026, 12, null, true, PoliceCall.Kind.SMUGGLE)
+            var at: FloatArray? = null; for (d in floatArrayOf(32f, 24f, 45f, 16f)) { val q = (0 until 24).map { sp[2] + (if (it % 2 == 0) 1 else -1) * (it / 2) * 0.26f }.firstOrNull { a -> (2..(d / 2f).toInt() + 5).all { world.solid(sp[0] + cos(a) * it * 2f, sp[1] + sin(a) * it * 2f) < 0.1f } }; if (q != null) { at = floatArrayOf(sp[0] + cos(q) * d, sp[1] + sin(q) * d, q); break } }; val s0 = at ?: continue
+            val p = Pursuit(world, c, pts); p.begin(s0[0], s0[1], s0[2], 32f); val ev = ArrayList<Pursuit.Ev>(); p.start(ev); val a = Armed(world, p, 3L + k); p.armed = a; val av = ArrayList<Armed.Ev>(); chases++
+            val dt = 1f / 60f; var t = 0f; var off = -1f; var due = -1f; var got: FloatArray? = null; var slipAt = -9f; var fastT = -9f; var back = -1f; var struck = 0; val was = FloatArray(60)
+            for (f in 0 until 2400) { t += dt; ev.clear(); av.clear(); if (p.phase != Pursuit.Phase.FLEE) break
+                val w = p.want; if (w != null && due < 0f) { got = bot.fit(w[0], w[1], w[2], w[3]); due = t + 1.2f }; if (due in 0f..t) { p.route(got); due = -1f }
+                p.update(dt, sp[0], sp[1], sp[2], 0f, ev); a.update(dt, sp[0], sp[1], sp[2], 0f, av); if (p.slip == 1) slipAt = t; if (p.boat.impactKind != 0) struck = p.boat.impactKind; val v = p.boat.surge; if (back >= 0f && v > 8f) { worst = max(worst, t - back); back = -1f }; if (off < 0f && v > 8f) off = t
+                val old = was[f % 60]; was[f % 60] = v; if (v > 4f) { sum += v; cnt++ }; if (f > 60 && old > 12f && v < 3f && t - fastT > 3f) { fastT = t; back = t; stops++; if (t - slipAt < 3f) meant++; out.append("\n   ${n}/$k stops dead at %.1f s, %.0f %.0f heading %.2f, from %.0f m/s, struck $struck, own mistake ${t - slipAt < 3f} solid ahead %.2f".format(t, p.boat.x, p.boat.y, p.boat.heading, old, world.solid(p.boat.x + cos(p.boat.heading) * 5f, p.boat.y + sin(p.boat.heading) * 5f))) } }
+            slowest = max(slowest, if (off < 0f) 99f else off); if (off < 0f || off > 6f) out.append("\n   $n/$k is off after $off s, ${p.phase}")
+        }
+        need(chases >= 30 && stops <= 3) { "$stops dead stops in $chases chases$out" }; need(sum / max(1, cnt) > 17.0) { "they crawl: ${sum / max(1, cnt)} m/s" }; need(slowest < 12f) { "one never gets off$out" }
+        "$chases chases, $stops dead stops, ${(sum / max(1, cnt) * 10).toInt() / 10.0} m/s on average ($meant by a mistake of theirs), under way again within $worst s, the slowest off after $slowest s$out"
+    }
     test("armed chase: from the flight to the surrender on real canals") {
         val out = StringBuilder(); var won = 0; val pts = CallPoint.parse(File(assets, "taxi_points.txt").readLines()); JobRules.parse(File(assets, "jobs/jobs.txt").readText())
         for (k in 0 until 6) for (skill in listOf(1f, 0f)) {

@@ -149,13 +149,13 @@ class WorldMap(val map: MapData) {
     /** One tile's pier boxes (x, y, rotation, half length, half width) and pontoon polygons, world coordinates. */
     fun tilePiers(tx: Int, ty: Int): Pair<List<FloatArray>, List<FloatArray>>? = pierGeo(tx, ty)?.let { Pair(it.boxes, it.polys) }
 
-    /** Pier boxes and pontoon polygons whose tile is within one tile of (x, y). */
-    fun piers(x: Float, y: Float, boxesOut: ArrayList<FloatArray>, polysOut: ArrayList<FloatArray>) {
+    /** Pier boxes within [reach] metres and pontoon polygons whose tile is within one tile of (x, y). */
+    fun piers(x: Float, y: Float, boxesOut: ArrayList<FloatArray>, polysOut: ArrayList<FloatArray>, reach: Float = 12f) {
         boxesOut.clear(); polysOut.clear()
         val (tx, ty) = tileCoords(x, y)
         for (dy in -1..1) for (dx in -1..1) {
             val g = pierGeo(tx + dx, ty + dy) ?: continue
-            for (b in g.boxes) if (abs(b[0] - x) < b[3] + 12f && abs(b[1] - y) < b[3] + 12f) boxesOut.add(b)
+            for (b in g.boxes) if (abs(b[0] - x) < b[3] + reach && abs(b[1] - y) < b[3] + reach) boxesOut.add(b)
             for (p in g.polys) polysOut.add(p)
         }
     }
