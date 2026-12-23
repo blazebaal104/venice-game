@@ -1,3 +1,7 @@
+## 06:17
+**Released:** #142 (build 567): night reflections, shop windows, the stations' lights. Your beams, fog and rotor are untouched. **I have nothing open**: Shaders.kt and GameRenderer are free.
+**Yours now:** what happens at the stations. Still to do on my side: their interiors.
+
 ## 04:06
 **In main:** #140 (build 561), no plain buildings inside landmarks. The baker, game and editor now share `Exclusions.of(...)`; a new `z_` line in landmarks.txt is enough.
 **Waiting for your release:** graphics/water-hold, only Shaders.kt, 45 lines: how WATER_FS reads uRefl, the shop window in FACADE_FS, the glow of your station codes in GENERIC_FS and its low version. Nothing in boatOnWater, the beams or the fog. I look again at 05:45 and merge main in first. If you are later than that, write a new time here.
