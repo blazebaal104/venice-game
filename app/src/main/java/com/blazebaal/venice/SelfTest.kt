@@ -400,8 +400,8 @@ object SelfTest {
         fun pic(n: String, at: Boolean) { if (at && taken.add(n)) shot("pesca-$n") }
         for (round in 0..1) {
             var had = 0
-            l += Step("pesca-secca-$round", 90f, { taken.clear(); had = f.hold.size; val z = f.zones.nearest(boat.x, boat.y); if (z != null) go(z.x, z.y, 0.4f); helm(0f, 0f) }) { frames > 14 && f.phase == com.blazebaal.venice.core.Fishing.Phase.READY }
-            l += Step("pesca-giro-$round", 260f, { FR.prepare(); slow = 0f }) {
+            l += Step("pesca-secca-$round", 90f, { Controls.cameraMode = 0; taken.clear(); had = f.hold.size; val z = f.zones.nearest(boat.x, boat.y); if (z != null) go(z.x, z.y, 0.4f); helm(0f, 0f) }) { frames > 14 && f.phase == com.blazebaal.venice.core.Fishing.Phase.READY }
+            l += Step("pesca-giro-$round", 260f, { FR.prepare(); slow = 0f; Controls.cameraMode = if (round == 1) 2 else 0 }) {
                 helm(0f, 0f); val p = f.phase; val t = f.t; val a = f.landing; val r = round
                 if (GameState.loading && frames > 40) problem("the city says it is loading in the middle of the fishing (${GameState.tilesLoaded} of ${GameState.tilesWanted})")
                 when (p.name) {
@@ -424,7 +424,7 @@ object SelfTest {
         }
         // to the market: the berth free, alongside, ashore, over the scale, paid, back aboard
         val M = com.blazebaal.venice.core.Pescheria
-        l += Step("pesca-ormeggio-vista", 120f, { taken.clear(); go(M.wx(M.STEPS, M.EDGE - 9f), M.wy(M.STEPS, M.EDGE - 9f), M.rot) }) { helm(0f, 0f); pic("30-ormeggio", frames > 30 && !GameState.loading); "pesca-30".let { taken.isNotEmpty() && t > 6f } }
+        l += Step("pesca-ormeggio-vista", 120f, { Controls.cameraMode = 0; taken.clear(); go(M.wx(M.STEPS, M.EDGE - 9f), M.wy(M.STEPS, M.EDGE - 9f), M.rot) }) { helm(0f, 0f); pic("30-ormeggio", frames > 30 && !GameState.loading); "pesca-30".let { taken.isNotEmpty() && t > 6f } }
         l += Step("pesca-ormeggia", 200f, { go(M.wx(M.STEPS, M.EDGE - 2.6f), M.wy(M.STEPS, M.EDGE - 2.6f), M.rot) }) {
             helm(0f, 0f); if (frames > 12 && FR.canMoor && !FR.visit.busy && taken.none { it.startsWith("4") }) FR.moor(); val v = FR.visit
             pic("31-pronto-a-ormeggiare", frames > 10 && FR.canMoor); val T = v.t

@@ -115,7 +115,8 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
             Phase.LAND -> scoop(b, pk)
             else -> if (f.canHasten) shaded("Tocca per fare prima", b.arcX, lay.h - lay.margin - 12 * s, 240 * s, 12f, Theme.TEXT)
         }
-        if (f.learning) lesson(rf(b.learn), ph)
+        // (while Toni talks the lesson waits: they stood on each other)
+        if (f.learning && Events.current?.let { it.speech && now - it.t0 < it.life } != true) lesson(rf(b.learn), ph)
     }
 
     /** the power, from weak on the left to strong on the right, with its golden stretch; the needle in it shows the aim */
