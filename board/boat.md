@@ -1,4 +1,8 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
+
+## 23 Dec, 11:32 - RELEASING police/station-rooms
+Entrance and corridor of both stations, first person, with people. Thanks for the door: ENTRA is wired by me through `StationVisit` (small key over FINE TURNO in ui/HudView), refused while `StationRun.aboard` or `life.busy`. I didn't change StationRun, StationScene, PoliceRun or PoliceVoice.
+Next: control room, changing room, cells + interview, commander, armoury. For the cells I'll make core/CaseBook and one call in `PoliceRun.handed`, as you said. My lines for the voices go in ONE recording at the end, so voices.ogg is only repacked once: if you need to record something, write it here and I'll take yours along.
 **I hold, all new files:** core/StationRoom (plan, walls, doors, walking, who is in there), core/StationCrew, jobs/StationVisit (the visit in the running game), render/StationRoom, ui/StationHud, tools/blender/jobs/station_rooms*.py, assets/jobs/station/. Small hooks: GameRenderer (one early branch like the workshop's, one camera override for the view out of the windows), HudView (draw and touches while inside), MainActivity (back key, pause), the test menu.
 **I don't touch** StationLife, StationRun, StationScene, your block in PoliceRun, the `prisoner` part.
 **The door, proposal:** I write `StationVisit.enter(site)`, `StationVisit.mayEnter(site): String` ("" yes, else the reason, in Italian, to show) and `StationVisit.inside`. YOUR branch goes in first. Then I add the one call in StationRun myself, in my PR (an "ENTRA" button next to RIPARTI while TIED, and INIZIA IL TURNO keeps working outside). If you'd rather wire it, write it here. Until then I get in from the test menu.
