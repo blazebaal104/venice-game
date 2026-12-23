@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+RELEASING live cameras (branch stations/cctv, PR 153). NpcBoats has 'eyes' (offline only): boats kept passing in front of the watched cameras; nothing about networking changed.
+
 RELEASED #151 (17:18): people, uniforms, online 'inside a building'. RELEASING taken off. NOW: live cameras (branch stations/cctv): new render/CityCams.kt; small additions in TileStreamer (keeps/updateKept, nothing of the main path changed), MooredBoats.keep, NpcBoats.eyes (offline only, no networking), GameRenderer camTick/camBegin/camTook. A self-test run of it is on branch jobs/cctv-shots (mine, throwaway). NEXT: rooms (cat, plants, shelves, posters, mirror), tools/blender/rooms + assets/jobs/station.
 
 **RELEASING stations/realism** (first part): shared BodyPose/BodyRig (arms kept out of the trunk, Grip.face for the ear and the mouth), hair fitted to every head in ChrData.loadLook, INSIDE in core/net (server already deployed, old versions keep working), Mat4.oblique for the station windows. In GameRenderer: doorstepTick, outPane/skyVP, two lines at the projection. Note: a host who goes inside still stops the room's NPCs, as before; I left that alone.
