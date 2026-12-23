@@ -21,9 +21,24 @@ val bakeTiles by tasks.registering(JavaExec::class) {
     val out = rootProject.layout.projectDirectory.dir("app/build/generated/baked/tiles").asFile
     args(map.path, out.path)
     inputs.file(map)
+    inputs.file(rootProject.file("app/src/main/assets/landmarks/landmarks.txt"))
     rootProject.file("app/src/main/assets/map_edits.txt").let { if (it.exists()) inputs.file(it) }
     inputs.dir("../app/src/main/java/com/blazebaal/venice/core")
     inputs.dir("src/main/kotlin")
+    outputs.dir(out)
+    maxHeapSize = "3g"
+}
+
+// the app's assets as they go into the APK: same content, models packed (baker/PackAssets.kt)
+val packAssets by tasks.registering(JavaExec::class) {
+    group = "build"
+    description = "Copies app/src/main/assets to app/build/generated/packed with the models packed"
+    mainClass.set("baker.PackAssetsKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    val from = rootProject.file("app/src/main/assets")
+    val out = rootProject.layout.projectDirectory.dir("app/build/generated/packed").asFile
+    args(from.path, out.path)
+    inputs.dir(from)
     outputs.dir(out)
     maxHeapSize = "3g"
 }

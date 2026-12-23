@@ -8,8 +8,6 @@ import android.opengl.GLES30.*
 import com.blazebaal.venice.core.*
 import com.blazebaal.venice.core.hypot
 import com.blazebaal.venice.render.*
-import java.io.DataInputStream
-import java.util.zip.InflaterInputStream
 import kotlin.math.*
 
 /** A hand-built model placed in the city: a landmark, a bridge, an ACTV pontoon. */
@@ -88,6 +86,7 @@ class Scene(val ctx: Context) {
             // no tile cache: every tile is meshed here, from the map with its edits (desktop CPUs do it in a blink)
             streamer = TileStreamer(world, Layers.drawDistance, null)
             streamer.nearRadius = 700f
+            com.blazebaal.venice.core.Exclusions.zones = com.blazebaal.venice.core.Exclusions.of(ctx.assets.open("landmarks/landmarks.txt").bufferedReader().readLines(), edits)
         },
         "Compiling shaders" to {
             generic = Program(Shaders.STD_VS, Shaders.GENERIC_FS, "generic")
@@ -145,7 +144,7 @@ class Scene(val ctx: Context) {
 
     // ---------------------------------------------------------------- assets
     fun meshData(asset: String): FloatArray? = try {
-        DataInputStream(InflaterInputStream(ctx.assets.open(asset)).buffered(1 shl 16)).use { d -> val n = d.readInt(); FloatArray(n * STRIDE) { d.readFloat() } }
+        com.blazebaal.venice.core.FleetBake.readMesh(ctx.assets.open(asset))
     } catch (e: Exception) { null }
     private fun loadMesh(asset: String): Mesh? = meshData(asset)?.let { Mesh(it) }
     private val atlases = HashMap<String, Int>()
