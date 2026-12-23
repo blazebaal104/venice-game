@@ -323,7 +323,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         near.clear()
         val r2 = radius * radius
         for (l in tilePlaces.values) for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) }
-        val duty = com.blazebaal.venice.jobs.JobBook.active == "polizia"; if (duty != onDuty || atStations == null) { onDuty = duty; atStations = Station.moored(catalog, duty) }
+        val duty = Station.duty; if (duty != onDuty || atStations == null) { onDuty = duty; atStations = Station.moored(catalog, duty) }
         atStations?.let { l -> for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) } }
         // collision boxes for the ones the player could reach: x, y, heading, half length, half beam, sound kind
         val boxes = ArrayList<FloatArray>()
