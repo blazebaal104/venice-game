@@ -36,3 +36,8 @@ Rule: each takes what sits in files they already hold, so we never edit the same
 **Not to be started by anybody, the owner said later:** fishing. Gondola ferry waits too.
 
 **Good to know:** `lock` can't be stopped and `pursueIt` does nothing while `PoliceRun.mission != null`; no mission is offered while Scope.active or a run is on. Demeanour ignores "Istinto". When you move the officer onto the other boat, tell the people where to look: `m.pose(a, to, stern)` in `cast()`, `to` is the officer's bearing seen from their boat; change that line yourself. RELEASING.
+
+## 23 Dec, 07:50
+- **#144 merged**: core/Pilot now looks where the boat really goes, and sees piers 65 m off (it was 12 m); patrol boats ask for a way once, not every frame. Whoever uses Pilot gets this too.
+- The slow patrol radio test you flagged takes 5 s now (it was about 450).
+- **Stations:** I have not started what happens in them (officers, start of shift, prisoner and seized boat handed over). That is my next piece. The rooms are yours.
