@@ -62,7 +62,7 @@ class CargoHud(private val ink: Ink) {
             val b = RectF(r.left + 5 * s, r.top + 5 * s, r.right - 5 * s, r.bottom - 5 * s); ink.fill.color = Color.rgb(32, 40, 38); c.drawRoundRect(b, 5 * s, 5 * s, ink.fill)
             val l0 = b.left + 9 * s; val wide = b.width() - 18 * s
             fit(o.load.title, l0, r.top + 25 * u, wide, 14.5f, 9f, Color.rgb(250, 246, 230), Theme.black)
-            fit("per ${o.load.who}", l0, r.top + 39 * u, wide, 10f, 7f, Theme.TEXT_DIM)
+            fit("riceve: ${o.load.who}", l0, r.top + 39 * u, wide, 10f, 7f, Theme.TEXT_DIM)
             val f = WordFit.fit(o.goods(), wide / s, 34 * u / s, 11.5f, 7.5f) { t, z -> ink.width(t, z, Theme.condensedBold) / s }; var y = r.top + 54 * u; for (q in f.lines) { ink.label(q, l0, y, f.size, Color.rgb(226, 232, 220)); y += f.size * WordFit.LEAD * s }
             fit("a ${o.to.name}", l0, r.top + 98 * u, wide, 11.5f, 7.5f, Theme.TEXT)
             fit("${o.kg.roundToInt()} kg su ${Cargo.capacity(lv).roundToInt()} · ${String.format(java.util.Locale.ITALY, "%.1f", o.run / 1000f)} km · entro ${(o.allowed / 60).toInt()}:${String.format(java.util.Locale.ROOT, "%02d", (o.allowed % 60).toInt())}", l0, r.top + 113 * u, wide, 10f, 6.5f, Theme.TEXT_DIM)
