@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""The game's shaders as files, as the phone's driver gets them: reads the Kotlin sources, puts the shared parts in, and
+writes name.vert / name.frag for every program made with Program(vs, fs, "name"). usage: extract.py repo-root out-dir"""
+import glob, os, re, sys
+root, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
+R = root + '/app/src/main/java/com/blazebaal/venice/render/'
+consts = {}
+for f in glob.glob(R + '*.kt'):
+    s = open(f).read(); obj = os.path.basename(f)[:-3]
+    for m in re.finditer(r'val (\w+)(?:\s*:\s*String)?\s*=\s*"""(.*?)"""(\.trimIndent\(\))?', s, re.S):
+        consts.setdefault(m.group(1), m.group(2)); consts[obj + '.' + m.group(1)] = m.group(2)
+    for m in re.finditer(r'const val (\w+)\s*=\s*(-?[\d.]+)f?\b', s): consts.setdefault(m.group(1), m.group(2))
+def fill(t):
+    for _ in range(5): t = re.sub(r'\$\{([\w.]+)\}|\$(\w+)', lambda m: consts.get(m.group(1) or m.group(2), m.group(0)), t)
+    return t
+def src(e, f):
+    e = e.strip(); m = re.match(r'Shaders\.opaque\((.*)\)$', e)
+    if m: a = src(m.group(1), f); return a and a.replace('#version 300 es\n', '#version 300 es\n#define OPAQUE\n', 1)
+    n = e.split('.')[-1]; t = consts.get(f + '.' + n) or consts.get('Shaders.' + n) if '.' not in e or e.startswith('Shaders.') else consts.get(e) or consts.get(n)
+    return fill(t) if t else None
+done = 0
+for f in sorted(glob.glob(R + '*.kt')):
+    s = open(f).read(); b = os.path.basename(f)[:-3]
+    for m in re.finditer(r'Program\(([\w.]+), ((?:Shaders\.opaque\()?[\w.]+\)?), "([^"]+)"\)', s):
+        v, g = src(m.group(1), b), src(m.group(2), b); n = re.sub(r'\W+', '-', m.group(3))
+        if not v or not g or '$' in v + g: print('left out', b, m.group(3)); continue
+        open(f'{out}/{n}.vert', 'w').write(v); open(f'{out}/{n}.frag', 'w').write(g); done += 1
+print(done, 'programs')

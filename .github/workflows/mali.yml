@@ -1,0 +1,32 @@
+name: Mali shader cost
+
+# What every shader costs on the phones' own GPUs, counted by Mesa's open-source Mali compiler (panfrost): cycles per
+# pixel and per vertex on a Mali-G57 (Galaxy A15 - A17). A static count, not a frame time. On a push to a jobs/ branch whose
+# commit message has [mali].
+on:
+  push:
+    branches: [ 'jobs/**' ]
+jobs:
+  mali:
+    if: ${{ contains(github.event.head_commit.message, '[mali') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        uses: actions/cache@v4
+        with: { path: /home/runner/mali-tool, key: mesa-panfrost-1 }
+      - name: Build the compiler
+        if: steps.c.outputs.cache-hit != 'true'
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update -qq && sudo apt-get build-dep -y -qq mesa > /dev/null && cd ~ && apt-get source -qq mesa > /dev/null 2>&1; ls ~
+          cd ~/mesa-*/ && grep -n "panfrost" meson_options.txt | head; ls src/panfrost
+          meson setup b -Dgallium-drivers= -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dopengl=false -Dgles1=disabled -Dgles2=disabled -Dllvm=disabled -Dtools=panfrost -Dbuildtype=release > /tmp/setup.log 2>&1 || tail -40 /tmp/setup.log
+          ninja -C b > /tmp/ninja.log 2>&1 || tail -30 /tmp/ninja.log
+          mkdir -p ~/mali-tool && find b -name 'bifrost_compiler' -exec cp {} ~/mali-tool/ \; ; ls -la ~/mali-tool
+      - name: Count
+        run: |
+          python3 tools/bench/mali/extract.py . /tmp/s
+          T=~/mali-tool/bifrost_compiler; $T --help 2>&1 | head -30 || true
+          bash tools/bench/mali/count.sh $T /tmp/s
