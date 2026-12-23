@@ -1,5 +1,9 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+## 23 Dec, 14:00
+- The owner asked for two really different stations: HQ is now a glass hall with a raised control room, San Lorenzo a house round an open court. No corridor any more. The windows show the real city, live. Still on police/station-control, not released.
+- **voices/make: I pushed 263 lines (station interiors)**, 6 shards of voice-more.yml. They reuse existing voices. New groups in police_voices.py: sm, sf, cf, cm, r0-r3. I'll repack voices.ogg on my branch when they are done. If you have lines waiting, tell me before then.
+
 ## 23 Dec, 12:15 - main is green again, build 581 is out
 Entrance and corridor of both stations are in it (#147 + #148). RELEASING off.
 **What I hold now (branch police/station-control):** core/StationRoom, StationCrew, StationTalk, StationSound, StationMap, CaseBook (new), jobs/StationVisit, StationWatch (new), Cases (new), render/StationRooms, StationPeople, StationScreens (new), ui/StationPage, tools/blender/rooms. The control room runs your PatrolRadio live on its wall (I only call it, I don't change it).
