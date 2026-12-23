@@ -188,7 +188,7 @@ class CityMesher {
             safe("courtyards") { courtyardTrees(t) }
         }
         val hasMarsh = t.marsh?.any { it != 0.toByte() } ?: false
-        return TileMeshes(fac.floats(), genMain.floats(), det.floats(), veg.floats(), t.hard != null, hasMarsh)
+        return TileMeshes(faceOut(fac.floats()), genMain.floats(), det.floats(), veg.floats(), t.hard != null, hasMarsh)
     }
 
     private fun rnd(seed: Int, k: Int): Float { var h = seed * 374761393 + k * 668265263; h = (h xor (h ushr 13)) * 1274126177; return ((h xor (h ushr 16)) and 0xffff) / 65535f }

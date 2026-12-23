@@ -91,7 +91,9 @@ object Bench {
     // and what doesn't.
     private val PARTS = linkedMapOf("facade" to listOf("facade"), "landmarks" to listOf("landmarks"), "city" to listOf("generic", "detail", "veg", "grass"),
         "water" to listOf("water"), "refl" to listOf("refl"), "sky" to listOf("sky"), "ground" to listOf("ground"), "boats" to listOf("boats", "moored"),
-        "post" to listOf("post"), "fx" to listOf("fx", "gulls"), "dash" to listOf("dash"), "shadow" to listOf("shadow", "boatshadow"), "bloom" to listOf("bloom"))
+        "post" to listOf("post"), "fx" to listOf("fx", "gulls"), "dash" to listOf("dash"), "shadow" to listOf("shadow", "boatshadow"), "bloom" to listOf("bloom"),
+        // two of the renderer's own savings, taken away: a negative cost is what they save on this phone
+        "x_opaque" to listOf("opaque"), "x_cull" to listOf("cull"))
     private val SWEEP = floatArrayOf(1f, 0.75f, 0.67f, 0.5f)
     private const val ROUNDS = 3; private const val STEP_S = 1.5; private const val SETTLE_S = 0.45
     private var abl = false; private var ablSteps: List<String> = emptyList(); private var ablPairs = 0; private var ablIdx = 0
@@ -132,7 +134,7 @@ object Bench {
         fun r(v: Double) = if (v.isNaN()) -1.0 else (v * 100).roundToInt() / 100.0
         val j = org.json.JSONObject(); val cost = org.json.JSONObject(); val spread = org.json.JSONObject(); val ranked = ArrayList<Pair<String, Double>>(); val sure = org.json.JSONArray()
         val steps = ablSteps.take(ablPairs)
-        for ((name, c) in BenchPlan.costs(steps, ablMs)) { cost.put(name, r(c.ms)); spread.put(name, r(c.spread)); ranked.add(name to c.ms); if (c.sure) sure.put(name) }
+        for ((name, c) in BenchPlan.costs(steps, ablMs)) { cost.put(name, r(c.ms)); spread.put(name, r(c.spread)); if (!name.startsWith("x_")) ranked.add(name to c.ms); if (c.sure) sure.put(name) }
         val full = steps.indices.filter { steps[it] == "none" && it < ablMs.size }
         j.put("v", 2).put("rounds", ROUNDS).put("fullMs", r(BenchPlan.median(full.map { ablMs[it] }))).put("fullCpuMs", r(BenchPlan.median(full.map { ablCpuMs[it] })))
         j.put("costMs", cost).put("spreadMs", spread).put("sure", sure).put("uncapped", true)

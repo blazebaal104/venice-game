@@ -72,6 +72,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     @Volatile var ready = false; private set
     private lateinit var generic: Program; private lateinit var facade: Program; private lateinit var ground: Program
     private lateinit var genericFull: Program; private lateinit var facadeFull: Program; private lateinit var groundFull: Program; private lateinit var skyFull: Program
+    /** the same programs without a single discard, for what can't dissolve (Shaders.opaque) */
+    private lateinit var genericOpaque: Program; private lateinit var facadeOpaque: Program; private lateinit var genericLowOpaque: Program; private lateinit var facadeLowOpaque: Program
     private lateinit var genericLow: Program; private lateinit var facadeLow: Program; private lateinit var groundLow: Program; private lateinit var skyLow: Program
     /** the programs this frame draws with: the full set, or the cheap one in "Semplice" */
     private fun selectPrograms() {
@@ -173,10 +175,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "Compilo gli shader della città" to {
             genericFull = Program(Shaders.STD_VS, Shaders.GENERIC_FS, "generic"); generic = genericFull
             facadeFull = Program(Shaders.FACADE_VS, Shaders.FACADE_FS, "facade"); facade = facadeFull
+            genericOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_FS), "generic, whole"); facadeOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_FS), "facade, whole")
             groundFull = Program(Shaders.GROUND_VS, Shaders.GROUND_FS, "ground"); ground = groundFull
             // the cheap set: "Semplice" draws everything with them, and the far chunks always do
             genericLow = Program(Shaders.STD_VS, Shaders.GENERIC_LOW_FS, "generic-low")
             facadeLow = Program(Shaders.FACADE_VS, Shaders.FACADE_LOW_FS, "facade-low")
+            genericLowOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_LOW_FS), "generic-low, whole"); facadeLowOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_LOW_FS), "facade-low, whole")
             groundLow = Program(Shaders.GROUND_VS, Shaders.GROUND_LOW_FS, "ground-low")
         },
         "Compilo acqua e cielo" to {
@@ -4239,11 +4243,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val pv = Mat4.mul(vp, mirror, mirrorScratch)
         setPlanes(pv,cullPadding)
         Bench.cat(11); facadeLow.use(); common(facadeLow, vp, mirror, -0.05f, false)
+        if (Bench.on("cull")) { glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(GL_CW) }          // the mirror turns every wall round
         for (t in streamer.tiles.values) {
             if (!tileInRange(t,maxDist) || !frustum.box(t.bounds,t.ox,t.oy)) continue
             val m = (if (t.full) t.facade else t.lod) ?: continue
             facadeLow.mat4("uModel", t.model); drawCityCells(m, if (t.full) t.facCells else null, t)
         }
+        glDisable(GL_CULL_FACE); glFrontFace(GL_CCW)
     }
 
     private fun drawSky(vp: FloatArray, mirrored: Boolean) {
@@ -4341,44 +4347,68 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // with a per-pixel dither over 15 m (each pixel drawn by exactly one of the two)
         if (!reflection) Bench.sec(10)
         val split = if (!reflection && !Settings.simple && Bench.on("faclod")) Settings.facadeDetailM() else 0f
-        facade.use(); common(facade, vp, mir, clipZ, !reflection); facade.f("uLodSplit", split)
+        // walls and roofs are closed and all wound outwards (core/faceOut): their backs are never seen. In the mirror
+        // everything is turned round
+        if (Bench.on("cull")) { glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(if (mir === ident) GL_CCW else GL_CW) }
+        // whole: this pass neither mirrors nor cuts at the water, so what is not in the band between the two facade
+        // shaders is drawn by the programs without discard
+        val whole = !reflection && clipZ < -999f && Bench.on("opaque")
+        val nearF = if (facade === facadeLow) facadeLowOpaque else facadeOpaque
         if (!reflection) Bench.cat(2)
-        if (Bench.on("facade")) for (t in visible) {
-            val m = t.facade ?: continue
-            if (split > 0f && (!Bench.on("citycells") || t.facCells == null) && boxDist(t) > split + 8f + BOX_MARGIN) continue
-            facade.mat4("uModel", t.model)
-            drawCityCells(m, t.facCells, t, fadeDist = maxDist, lodMax = if (split > 0f) split + 8f else Float.MAX_VALUE)
-        }
-        if (!reflection) Bench.sec(11)
-        if (split > 0f && Bench.on("facade")) {
-            facadeLow.use(); common(facadeLow, vp, mir, clipZ, false); facadeLow.f("uLodSplit", split)
+        if (Bench.on("facade")) for (band in 0..1) {
+            if (split <= 0f && band == 1 || band == 0 && !whole && split > 0f) continue
+            val p = if (band == 0 && whole) nearF else facade
+            var started = false
             for (t in visible) {
                 val m = t.facade ?: continue
-                if ((!Bench.on("citycells") || t.facCells == null) && farDist(t) < split - 8f) continue
-                facadeLow.mat4("uModel", t.model)
-                drawCityCells(m, t.facCells, t, fadeDist = maxDist, lodMin = split - 8f)
+                if (split > 0f && (!Bench.on("citycells") || t.facCells == null) && (band == 0 || boxDist(t) > split + 8f + BOX_MARGIN)) continue
+                if (split > 0f && boxDist(t) > split + 8f + BOX_MARGIN) continue
+                if (!started) { started = true; p.use(); common(p, vp, mir, clipZ, !reflection); p.f("uLodSplit", if (band == 0 && whole) 0f else split) }
+                p.mat4("uModel", t.model)
+                if (split <= 0f) drawCityCells(m, t.facCells, t, fadeDist = maxDist)
+                else if (band == 0) drawCityCells(m, t.facCells, t, fadeDist = maxDist, inside = split - 8f)
+                else drawCityCells(m, t.facCells, t, fadeDist = maxDist, lodMin = if (whole) split - 8f else 0f, lodMax = split + 8f)
+            }
+        }
+        if (!reflection) Bench.sec(11)
+        if (split > 0f && Bench.on("facade")) for (band in 0..1) {
+            if (band == 1 && !whole) continue
+            // 0: the band where the two dissolve into each other (or everything beyond the split); 1: all that lies beyond the band
+            val p = if (band == 0) facadeLow else facadeLowOpaque
+            var started = false
+            for (t in visible) {
+                val m = t.facade ?: continue
+                val cells = Bench.on("citycells") && t.facCells != null
+                if (!cells && (band == 1 || farDist(t) < split - 8f)) continue
+                if (!started) { started = true; p.use(); common(p, vp, mir, clipZ, false); p.f("uLodSplit", if (band == 0) split else 0f) }
+                p.mat4("uModel", t.model)
+                if (band == 0) drawCityCells(m, t.facCells, t, fadeDist = maxDist, lodMin = split - 8f, lodMax = if (whole && cells) split + 8f else Float.MAX_VALUE)
+                else drawCityCells(m, t.facCells, t, fadeDist = maxDist, beyond = split + 8f)
             }
         }
         facadeLow.use(); facadeLow.f("uLodSplit", 0f)
         // the far chunks: plain prisms with the cheap facade shader
         run {
-            var started = false
+            var started = false; val p = if (whole) facadeLowOpaque else facadeLow
             for (t in visible) {
                 if (t.full) continue
                 val m = t.lod ?: continue
-                if (!started) { started = true; facadeLow.use(); common(facadeLow, vp, mir, clipZ, false); if (!reflection) Bench.cat(3) }
-                facadeLow.mat4("uModel", t.model); m.draw()
+                if (!started) { started = true; p.use(); common(p, vp, mir, clipZ, false); p.f("uLodSplit", 0f); if (!reflection) Bench.cat(3) }
+                p.mat4("uModel", t.model); m.draw()
             }
         }
+        glDisable(GL_CULL_FACE); glFrontFace(GL_CCW)
         if (!reflection) { Bench.cat(4); Bench.sec(2) }
         generic.use(); common(generic, vp, mir, clipZ, !reflection)
         generic.f("uFadeDist", 0f)
         val leanMirror = reflection && Settings.quality <= Settings.BALANCED && Bench.on("mirrorDetail")
         val genDist = if (leanMirror) 75f else if (reflection) 140f else maxDist
+        val gen = if (!whole) generic else if (generic === genericLow) genericLowOpaque else genericOpaque
+        if (whole) { gen.use(); common(gen, vp, mir, clipZ, true); gen.i("uAtlas", 6); gen.i("uSign", 8) }
         for (t in visible) {
             if (!t.full || !tileInRange(t,genDist) || !Bench.on("generic")) continue
             if (t.generic == null && t.frontage == null) continue
-            generic.mat4("uModel", t.model)
+            gen.mat4("uModel", t.model)
             t.generic?.let { drawCells(it, t.genCells, t, genDist) }
             t.frontage?.draw()
         }
@@ -4387,13 +4417,18 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection) Bench.cat(5)
         if (!reflection && Bench.on("detail")) {
             val dd = min(Settings.detailDistance, maxDist)
-            generic.f("uFadeDist", dd)
-            for (t in visible) if (t.full && boxDist(t) < dd + BOX_MARGIN) t.detail?.let { d -> generic.mat4("uModel", t.model); drawCells(d, t.detCells, t, dd) }
+            // the cells wholly nearer than where the dissolving begins (78 %, in the shader) can't dissolve
+            val solid = dd * 0.77f
+            if (whole) for (t in visible) if (t.full && t.detCells != null && boxDist(t) < solid) t.detail?.let { d -> gen.mat4("uModel", t.model); drawCells(d, t.detCells, t, dd, inside = solid) }
+            generic.use(); generic.f("uFadeDist", dd)
+            for (t in visible) if (t.full && boxDist(t) < dd + BOX_MARGIN) t.detail?.let { d -> generic.mat4("uModel", t.model); drawCells(d, t.detCells, t, dd, lodMin = if (whole && t.detCells != null) solid else 0f) }
         }
         val vd = if (leanMirror) min(45f, Settings.vegetationDistance) else if (reflection) min(90f, Settings.vegetationDistance) else min(Settings.vegetationDistance, maxDist)
-        generic.f("uFadeDist", vd)
         if (!reflection) Bench.cat(6)
-        if (Bench.on("veg")) for (t in visible) if (t.full && boxDist(t) < vd + BOX_MARGIN) t.vegetation?.let { v -> generic.mat4("uModel", t.model); drawCityCells(v, t.vegCells, t, fadeDist = vd) }
+        val solidV = vd * 0.77f
+        if (whole && Bench.on("veg")) { gen.use(); for (t in visible) if (t.full && t.vegCells != null && boxDist(t) < solidV) t.vegetation?.let { v -> gen.mat4("uModel", t.model); drawCityCells(v, t.vegCells, t, fadeDist = vd, inside = solidV) } }
+        generic.use(); generic.f("uFadeDist", vd)
+        if (Bench.on("veg")) for (t in visible) if (t.full && boxDist(t) < vd + BOX_MARGIN) t.vegetation?.let { v -> generic.mat4("uModel", t.model); drawCityCells(v, t.vegCells, t, fadeDist = vd, lodMin = if (whole && t.vegCells != null) solidV else 0f) }
         generic.f("uFadeDist", 0f)
         if (!reflection) Bench.cat(7)
         stopExtras?.let { generic.mat4("uModel", ident); it.draw() }
@@ -4404,15 +4439,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val minSize = if (Settings.simple) 0.012f else 0.006f
         val farAt = if (Settings.simple) 110f else 200f
         var lastAtlas = -1
+        if (whole) { gen.use(); gen.i("uAtlas", 6); gen.i("uSign", 8) }
         for (l in landmarks) {
             if (!Bench.on("landmarks")) break
             val d = hypot(l.x - camX, l.y - camY)
             if (d > lmDist + l.r || l.r < d * minSize || !sphereVisible(l.model[12], l.model[13], l.model[14], l.r)) continue
             if (l.atlas != lastAtlas) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, l.atlas); lastAtlas = l.atlas }
-            glUniform4f(generic.loc("uSignRect"), l.signRect[0], l.signRect[1], l.signRect[2], l.signRect[3])
-            generic.mat4("uModel", l.model)
+            glUniform4f(gen.loc("uSignRect"), l.signRect[0], l.signRect[1], l.signRect[2], l.signRect[3])
+            gen.mat4("uModel", l.model)
             l.pick(reflection || d - l.r * 0.5f > farAt)?.draw()
         }
+        generic.use()
         // live ACTV vaporetti (plain-colour materials, no atlas)
         run {
             val vd = if (leanMirror) 110f else if (reflection) 160f else maxDist + 30f
@@ -4508,11 +4545,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
      *  exact bounds: a triangle past it is dithered out entirely by the shader, one outside the view is clipped
      *  anyway), so nothing visible changes. Neighbouring cells are merged into one draw. Uses the planes of the
      *  current setPlanes(). */
-    private fun drawCityCells(m: Mesh, c: SubCells?, t: GpuTile, fadeDist: Float = Float.MAX_VALUE, lodMin: Float = 0f, lodMax: Float = Float.MAX_VALUE) {
+    private fun drawCityCells(m: Mesh, c: SubCells?, t: GpuTile, fadeDist: Float = Float.MAX_VALUE, lodMin: Float = 0f, lodMax: Float = Float.MAX_VALUE, inside: Float = 0f, beyond: Float = 0f) {
         if (!Bench.on("citycells")) { m.draw(); return }
-        drawCells(m, c, t, fadeDist, lodMin, lodMax)
+        drawCells(m, c, t, fadeDist, lodMin, lodMax, inside, beyond)
     }
-    private fun drawCells(m: Mesh, c: SubCells?, t: GpuTile, fadeDist: Float, lodMin: Float = 0f, lodMax: Float = Float.MAX_VALUE) {
+    private fun drawCells(m: Mesh, c: SubCells?, t: GpuTile, fadeDist: Float, lodMin: Float = 0f, lodMax: Float = Float.MAX_VALUE, inside: Float = 0f, beyond: Float = 0f) {
         if (c == null || !Bench.on("cells")) { m.draw(); return }
         var runFirst = 0; var runCount = 0
         // a run may jump over cells that are only off-screen (their triangles are clipped before any pixel work): a
@@ -4540,6 +4577,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 val dx = max(abs(x0 - camX), abs(x1 - camX)); val dy = max(abs(y0 - camY), abs(y1 - camY)); val dz = max(abs(z0 - camZ), abs(z1 - camZ))
                 show = dx * dx + dy * dy + dz * dz >= lodMin * lodMin
             }
+            // only the cells wholly nearer than [inside], only those wholly further than [beyond]
+            if (show && inside > 0f) { val dx = max(abs(x0 - camX), abs(x1 - camX)); val dy = max(abs(y0 - camY), abs(y1 - camY)); val dz = max(abs(z0 - camZ), abs(z1 - camZ)); show = dx * dx + dy * dy + dz * dz < inside * inside }
+            if (show && beyond > 0f) { val dx = max(0f, max(x0 - camX, camX - x1)); val dy = max(0f, max(y0 - camY, camY - y1)); val dz = max(0f, max(z0 - camZ, camZ - z1)); show = dx * dx + dy * dy + dz * dz > beyond * beyond }
             if (!show) { bridge = false; continue }
             if (!boxVisible(x0, y0, z0, x1, y1, z1)) continue                       // off-screen only: may be bridged
             if (cover.hides(x0,y0,z0,x1,y1,z1)) { bridge = false; continue }

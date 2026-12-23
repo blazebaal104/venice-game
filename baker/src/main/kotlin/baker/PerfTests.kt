@@ -46,4 +46,15 @@ fun perfTests(world: WorldMap, test: (String, () -> String) -> Unit) {
         val slow = phone(20.0, 10.0, false, 0.45f); need(slow.end < 0.46f) { "a slow one stops at the floor: ${slow.end}" }
         "60 fps held at ${(vs.share * 100).roundToInt()} %, late ${(vs.late * 100).roundToInt()} % of the time, ${vs.changes} changes in 4 minutes"
     }
+    test("city walls: every triangle faces the way its light says it does") {
+        // the renderer leaves out what faces away (GL_CULL_FACE): one triangle wound the wrong way would be a hole
+        val out = StringBuilder(); val m = CityMesher(); val bad = HashMap<String, Int>(); var all = 0; var wrong = 0; var area = 0.0; var wrongA = 0.0
+        for ((px, py) in listOf(-312f to 372f, -892f to 95f, 100f to 50f, 700f to -130f, -2400f to 300f, 52f to 1050f, -851f to 456f, 1500f to 300f, 2226f to -1940f)) { val (tx, ty) = world.tileCoords(px, py); val t = world.tile(tx, ty) ?: continue
+            for ((what, a) in listOf("near" to m.build(t).facade, "far" to CityLod.build(t))) { val s = FSTRIDE; for (i in 0 until a.size / (3 * s)) { val b = i * 3 * s
+                val ux = a[b + s] - a[b]; val uy = a[b + s + 1] - a[b + 1]; val uz = a[b + s + 2] - a[b + 2]; val vx = a[b + 2 * s] - a[b]; val vy = a[b + 2 * s + 1] - a[b + 1]; val vz = a[b + 2 * s + 2] - a[b + 2]
+                val nx = uy * vz - uz * vy; val ny = uz * vx - ux * vz; val nz = ux * vy - uy * vx; val ar = sqrt(nx * nx + ny * ny + nz * nz); if (ar < 1e-5f) continue
+                all++; area += ar; if ((nx * a[b + 3] + ny * a[b + 4] + nz * a[b + 5]) / ar < -0.02f) { wrong++; wrongA += ar; val k = "$what kind ${a[b + 10]}"; bad[k] = (bad[k] ?: 0) + 1 } } } }
+        need(wrong == 0) { "$wrong of $all wound backwards (${"%.2f".format(100 * wrongA / area)} % of the area): $bad" }
+        need(all > 20000) { "only $all triangles looked at" }; "$all triangles"
+    }
 }

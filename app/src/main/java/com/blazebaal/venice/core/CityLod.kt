@@ -37,6 +37,6 @@ object CityLod {
                 f.v(x, y, top, 0f, 0f, 1f, x, y, 0f, seed01, 1f, 0f)
             }
         }
-        return f.floats()
+        return faceOut(f.floats())
     }
 }

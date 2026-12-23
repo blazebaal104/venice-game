@@ -166,6 +166,11 @@ vec3 fog(vec3 c, vec3 wpos) {
 }
 """
 
+    /** The same shader without a single `discard` in it. A shader that merely contains one - taken or not - makes a Mali (and
+     *  most tile GPUs) hold back its depth until the pixel is shaded: no early depth writes, no killing of the pixels
+     *  hidden behind it. So what can't dissolve, is not mirrored and has no cut-outs is drawn with this one. */
+    fun opaque(fs: String) = fs.replaceFirst("#version 300 es\n", "#version 300 es\n#define OPAQUE\n")
+
     // ================================================================== LOW-END SHADERS ("Semplice", and the far chunks)
     // Same inputs and uniform names as the full shaders, a fraction of the work: plain sun + sky light (no GGX, no
     // shadow map, no normal maps), at most one texture read, half-precision maths wherever positions aren't involved.
@@ -280,8 +285,10 @@ vec3 paintWest(float s, float wx) {
     return c;
 }
 void main() {
+#ifndef OPAQUE
     if (vW.z < uClipZ) discard;
     if (uLodSplit > 0.0 && length(vW - uCam) <= lodThreshold()) discard;
+#endif
     vec3 n = normalize(vN);
     float kind = vA.z; highp float seed = vA.y;
     bool lod = vS.z < -0.5;
@@ -498,6 +505,7 @@ uniform float uCut; uniform highp mat4 uCutInv;     // the player's taxi: its ca
 uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
 out vec4 o;
 void main() {
+#ifndef OPAQUE
     if (vW.z < uClipZ) discard;
     if (uCut > 0.5) {
         // the side windows, outer glass and inner lining both: open, the glass panes are drawn over them
@@ -516,6 +524,7 @@ void main() {
         float a = 1.0 - smoothstep(uFadeDist * 0.78, uFadeDist, length(vW.xy - uCam.xy));
         if (hash11(dot(floor(gl_FragCoord.xy), vec2(1.0, 57.0))) > a) discard;
     }
+#endif
     vec3 n = normalize(vN);
     if (!gl_FrontFacing) n = -n;
     vec4 A = vA;
@@ -530,11 +539,15 @@ void main() {
         if (slot >= 0) A = uPaint[slot];
         else if (uRecolor > 0.5) {
             for (int i = 0; i < 6; i++) if (abs(vA.x - uRecolorFrom[i].x) < 0.02 && all(lessThan(abs(vA.yzw - uRecolorFrom[i].yzw), vec3(0.007)))) { A = uPaint[i]; break; }
+#ifndef OPAQUE
             if (A.x > 9000.0) discard;      // the player's cabin windows: cut away, the glass panes are drawn over them
+#endif
         }
     }
     // a decal of the boat's own sheet (render/BoatLook): alpha-tested, then a flat colour like the hull
+#ifndef OPAQUE
     if (A.x > 249.5 && A.x < 260.5) { vec4 dc = texture(uAtlas, vUv); if (dc.a < 0.5) discard; A = vec4(-1.5, dc.rgb); }
+#endif
     float m = A.x;
     vec3 alb;
     if (m > 299.5) alb = lin(texture(uSign, uSignRect.xy + vec2(clamp(fract(vUv.x * 0.9999), 0.004, 0.996), clamp(vUv.y, 0.04, 0.96)) * uSignRect.zw).rgb);
@@ -674,6 +687,7 @@ uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, 
 uniform int uDentN; uniform vec4 uDent[8]; uniform vec4 uDentB[8]; uniform mat4 uDentInv;
 out vec4 o;
 void main() {
+#ifndef OPAQUE
     if (vW.z < uClipZ) discard;
     if (uCut > 0.5) {
         // the side windows, outer glass and inner lining both: open, the glass panes are drawn over them
@@ -692,6 +706,7 @@ void main() {
         float a = 1.0 - smoothstep(uFadeDist * 0.78, uFadeDist, length(vW.xy - uCam.xy));
         if (hash21(floor(gl_FragCoord.xy)) > a) discard;
     }
+#endif
     vec3 n = normalize(vN);
     if (!gl_FrontFacing) n = -n;
     // moored boats: plain-colour vertices in one of six marker colours take the variant's paint (render/MooredBoats)
@@ -708,10 +723,14 @@ void main() {
         if (slot >= 0) A = uPaint[slot];
         else if (uRecolor > 0.5) {
             for (int i = 0; i < 6; i++) if (abs(vA.x - uRecolorFrom[i].x) < 0.02 && all(lessThan(abs(vA.yzw - uRecolorFrom[i].yzw), vec3(0.007)))) { A = uPaint[i]; break; }
+#ifndef OPAQUE
             if (A.x > 9000.0) discard;      // the player's cabin windows: cut away, the glass panes are drawn over them
+#endif
         }
     }
+#ifndef OPAQUE
     if (A.x > 249.5 && A.x < 260.5) { vec4 dc = texture(uAtlas, vUv); if (dc.a < 0.5) discard; A = vec4(-1.5, dc.rgb); }
+#endif
     float m = A.x;
     vec3 alb; float rough; float f0 = 0.04;
     if (m >= 0.0) {
@@ -873,8 +892,10 @@ vec3 paintWest(float s, float wx) {
 }
 
 void main() {
+#ifndef OPAQUE
     if (vW.z < uClipZ) discard;
     if (uLodSplit > 0.0 && length(vW - uCam) > lodThreshold()) discard;
+#endif
     vec3 n = normalize(vN);
     float kind = vA.z; float seed = vA.y;
     vec3 alb; float rough = 0.8; float ao = 1.0; float f0 = 0.04;
