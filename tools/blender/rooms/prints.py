@@ -10,6 +10,9 @@ def new(name, w, h, bg=(250, 249, 245)): im = Image.new('RGB', (w, h), bg); ITEM
 def mid(d, x, y, t, f, c): d.text((x, y), t, font=f, fill=c, anchor='mm')
 def lines(d, x, y, w, n, gap=11, c=(120, 122, 128), th=3):
     for i in range(n): d.rectangle((x, y + i * gap, x + w * (R.uniform(.35, .7) if i == n - 1 or R.random() < .12 else R.uniform(.9, 1)), y + i * gap + th), fill=c)
+def art(n, w, h, at=.5):
+    """a picture of art/ cut to w x h: public-domain paintings (Art Institute of Chicago, CC0), photographs taken in the game, a scanned cat (CC BY, see the credits)"""
+    im = Image.open(__file__.rsplit('/', 1)[0] + f'/art/{n}.jpg' if '/' in __file__ else f'art/{n}.jpg').convert('RGB'); k = max(w / im.size[0], h / im.size[1]); im = im.resize((max(w, round(im.size[0] * k)), max(h, round(im.size[1] * k))), Image.LANCZOS); x = (im.size[0] - w) // 2; y = int((im.size[1] - h) * at); return im.crop((x, y, x + w, y + h))
 NAVY = (22, 44, 86); RED = (180, 32, 28)
 def head(d, w, t, sub='COMUNE DI VENEZIA', c=NAVY): d.rectangle((0, 0, w, 34), fill=c); d.text((10, 17), sub, font=F(13, 'Bold'), fill=(255, 255, 255), anchor='lm'); y = 54
 def sheet(name, title, body, c=NAVY, w=220, h=311):
@@ -24,27 +27,17 @@ def sheet(name, title, body, c=NAVY, w=220, h=311):
 sheet('n_orari', 'ORARI|SPORTELLO', ['Lun - Ven   8.30 - 13.00', 'Giovedì   15.00 - 17.00', '-', 'Denunce: sempre,', 'giorno e notte.', '-', '#5'])
 im, d = sheet('n_limiti', 'LIMITI DI|VELOCITÀ', [], c=(16, 86, 112)); y = 116
 for a, b in (('Rii', '5 km/h'), ('Canal Grande', '7 km/h'), ('Giudecca', '11 km/h'), ('Laguna', '20 km/h')): d.rounded_rectangle((12, y, 208, y + 40), 8, fill=(225, 238, 242)); d.text((22, y + 20), a, font=F(16, 'SemiBold'), fill=(20, 50, 60), anchor='lm'); d.text((200, y + 20), b, font=F(17, 'Bold'), fill=RED, anchor='rm'); y += 46
-im, d = new('n_gatto', 220, 311, (255, 252, 240)); mid(d, 110, 34, 'SMARRITO', F(34, 'Black'), RED); d.rectangle((25, 62, 195, 200), fill=(196, 206, 214))
-for e in ((74, 92, 146, 158), (64, 140, 156, 214)): d.ellipse(e, fill=(212, 132, 58))
-d.polygon(((78, 106), (82, 74), (102, 94)), fill=(212, 132, 58)); d.polygon(((142, 106), (138, 74), (118, 94)), fill=(212, 132, 58)); d.ellipse((92, 114, 101, 125), fill=(30, 40, 20)); d.ellipse((119, 114, 128, 125), fill=(30, 40, 20)); d.polygon(((106, 130), (114, 130), (110, 136)), fill=(120, 50, 50)); d.rectangle((25, 200, 195, 216), fill=(255, 252, 240))
-for t, y in (('MOSÈ, gatto rosso', 226), ('Castello, zona San Lorenzo', 248), ('Non sa nuotare.', 268), ('Ricompensa: cicheti', 290)): mid(d, 110, y, t, F(15, 'SemiBold'), (40, 40, 40))
+im, d = new('n_gatto', 220, 311, (255, 252, 240)); mid(d, 110, 30, 'SMARRITO', F(32, 'Black'), RED); im.paste(art('gatto', 190, 150), (15, 54)); d.rectangle((15, 54, 204, 203), outline=(60, 60, 60), width=1)
+for t, y in (('MOSÈ, gatto tigrato', 224), ('Castello, zona San Lorenzo', 247), ('Non sa nuotare.', 268), ('Ricompensa: cicheti', 290)): mid(d, 110, y, t, F(15, 'SemiBold'), (40, 40, 40))
 sheet('n_ordin', 'ORDINANZA|N. 214', ['Rio di San Lorenzo', 'divieto di transito', 'per lavori ai fondali', '-', '#7'], c=(90, 30, 34)); sheet('n_oggetti', 'OGGETTI|SMARRITI', ['Ritiro allo sportello 2', '-', '14 ombrelli', '3 remi', '1 violoncello', '1 dentiera', '-', '#4'], c=(30, 92, 60)); sheet('n_marea', 'MAREA|OGGI', ['Avvisi via radio', 'canale 13', '-', '#3', '-', '#4'], c=(16, 86, 112)); sheet('n_turni', 'TURNI DI|SERVIZIO', [], c=(50, 54, 62))
 d = ImageDraw.Draw(ITEMS['n_turni'])
 for r in range(9):
     for q in range(6): d.rectangle((12 + q * 33, 112 + r * 21, 42 + q * 33, 130 + r * 21), fill=(226, 228, 232) if q == 0 or r == 0 else R.choice([(178, 210, 240), (248, 214, 150), (190, 196, 206), (250, 250, 250)]))
-im, d = new('poster_piano', 420, 594, (18, 88, 116))
-for i in range(9): d.line([(x, 370 + i * 26 + 10 * math.sin(x / 34 + i * 1.7)) for x in range(0, 421, 5)], fill=(40 + i * 9, 130 + i * 9, 158 + i * 7), width=6)
-d.polygon(((70, 330), (350, 330), (318, 388), (100, 388)), fill=(236, 236, 230)); d.rectangle((190, 286, 268, 332), fill=(206, 214, 218)); d.rectangle((198, 294, 260, 318), fill=(40, 70, 90)); d.rectangle((70, 326, 350, 334), fill=RED)
-mid(d, 210, 82, 'CHI VA PIANO', F(50, 'Black'), (255, 255, 255)); mid(d, 210, 142, 'SALVA VENEZIA', F(46, 'Black'), (255, 206, 84)); mid(d, 210, 200, 'Il moto ondoso consuma le rive.', F(22, 'Medium'), (226, 240, 244)); mid(d, 210, 562, 'POLIZIA LOCALE', F(24, 'Bold'), (255, 255, 255))
-im, d = new('poster_nodi', 420, 594, (240, 232, 210)); mid(d, 210, 52, 'I NODI DEL MARINAIO', F(31, 'Black'), NAVY)
-for k in range(6):
-    cx = 115 + (k % 2) * 190; cy = 150 + (k // 2) * 155; pts = [(cx + 62 * math.sin(a * (2 + k % 3) + k) * math.cos(a * .5), cy + 44 * math.sin(a * (3 - k % 2) + k * .7)) for a in [i * .05 for i in range(126)]]; d.line(pts, fill=(120, 84, 44), width=13, joint='curve'); d.line(pts, fill=(214, 176, 112), width=8, joint='curve'); mid(d, cx, cy + 66, ('Gassa', 'Parlato', 'Savoia', 'Piano', 'Bandiera', 'Mezzo collo')[k], F(17, 'SemiBold'), (60, 50, 40))
-# the city from the water, framed: painted here
-im, d = new('quadro', 480, 330)
-for y in range(330): t = y / 330; d.line((0, y, 480, y), fill=tuple(int(a + (b - a) * min(1, t * 1.7)) for a, b in zip((120, 160, 200), (244, 206, 160))) if y < 200 else tuple(int(a + (b - a) * (y - 200) / 130) for a, b in zip((196, 178, 160), (54, 92, 110))))
-x = 0
-while x < 480: w = R.randint(16, 40); h = R.randint(26, 58); c = R.choice([(176, 112, 86), (204, 160, 116), (190, 134, 100), (150, 96, 80)]); d.rectangle((x, 200 - h, x + w, 200), fill=c); [d.rectangle((x + 4 + i * 8, 200 - h + 8 + j * 14, x + 7 + i * 8, 200 - h + 15 + j * 14), fill=(70, 50, 48)) for i in range(max(1, w // 9)) for j in range(max(1, h // 18))]; x += w
-d.rectangle((300, 60, 318, 200), fill=(170, 92, 70)); d.polygon(((298, 62), (320, 62), (309, 30)), fill=(90, 130, 120)); d.pieslice((120, 110, 190, 180), 180, 360, fill=(150, 160, 164)); d.rectangle((120, 144, 190, 200), fill=(222, 212, 196)); d.line((40, 262, 150, 262), fill=(20, 20, 24), width=7); d.line((40, 262, 32, 244), fill=(20, 20, 24), width=4); d.line((150, 262, 160, 248), fill=(20, 20, 24), width=4); ITEMS['quadro'] = ITEMS['quadro'].filter(ImageFilter.GaussianBlur(.8))
+def grad(im, y0, y1, c, a0, a1):
+    """a veil of colour c from a0 to a1 (0..1) between two heights: the words stand out over a picture"""
+    q = Image.new('L', (1, im.size[1]), 0); [q.putpixel((0, y), int(255 * (a0 + (a1 - a0) * (y - y0) / (y1 - y0)))) for y in range(y0, y1)]; im.paste(Image.new('RGB', im.size, c), (0, 0), q.resize(im.size))
+im = art('rico_canale', 560, 792, .55); grad(im, 0, 330, (8, 34, 48), .82, 0); grad(im, 660, 792, (8, 34, 48), 0, .85); ITEMS['poster_piano'] = im; d = ImageDraw.Draw(im); mid(d, 280, 86, 'CHI VA PIANO', F(66, 'Black'), (255, 255, 255)); mid(d, 280, 162, 'SALVA VENEZIA', F(61, 'Black'), (255, 206, 84)); mid(d, 280, 218, 'Il moto ondoso consuma le rive', F(27, 'Medium'), (255, 255, 255)); d.text((28, 756), 'Rii 5 km/h  ·  Canal Grande 7 km/h', font=F(22, 'SemiBold'), fill=(255, 255, 255), anchor='lm')
+im, d = new('poster_nodi', 560, 792, (239, 232, 214)); im.paste(art('monet_dario', 504, 500), (28, 28)); d.text((28, 600), 'LA CITTÀ', font=F(68, 'Black'), fill=NAVY, anchor='ls'); d.text((28, 664), "E L'ACQUA", font=F(68, 'Black'), fill=(122, 84, 150), anchor='ls'); d.line((28, 690, 532, 690), fill=NAVY, width=3); d.text((28, 724), 'Mostra a Ca\' Vendramin', font=F(24, 'SemiBold'), fill=(40, 42, 48), anchor='lm'); d.text((28, 756), 'dal 10 gennaio al 30 marzo', font=F(22, 'Medium'), fill=(90, 92, 98), anchor='lm')
 im, d = new('attestato', 300, 212, (250, 244, 226)); d.rectangle((8, 8, 291, 203), outline=(160, 124, 60), width=4); mid(d, 150, 48, 'ENCOMIO', SERIF(26), (110, 80, 30)); lines(d, 60, 82, 180, 4, 14, (150, 140, 120), 2); d.ellipse((130, 148, 170, 188), fill=RED)
 def sign(name, t, w, h, bg, fg=(255, 255, 255), s=None, wt='Bold', sub=None):
     im, d = new(name, w, h, bg); s = s or int(h * .5); f = F(s, wt)
@@ -75,8 +68,8 @@ for k in range(3):
     im, d = new(f'carta{k}', 210, 297, (250, 249, 244)); lines(d, 20, 26, 110, 2, 14, (30, 50, 90), 5); lines(d, 20, 68, 168, (17, 9, 13)[k])
     if k == 1: d.rectangle((20, 180, 188, 262), outline=(120, 120, 120), width=2); [d.line((20, 180 + q * 20, 188, 180 + q * 20), fill=(150, 150, 150)) for q in range(5)]
     if k == 2: d.ellipse((130, 220, 186, 276), outline=(40, 60, 150), width=4); d.line((30, 252, 60, 236, 74, 262, 110, 240), fill=(20, 30, 110), width=3)
-im, d = new('giornale', 260, 360, (232, 228, 216)); mid(d, 130, 30, 'LA LAGUNA', SERIF(36), (24, 24, 24)); d.line((10, 54, 250, 54), fill=(40, 40, 40), width=2); d.text((12, 62), 'Acqua alta, il vento gira', font=F(19, 'Bold'), fill=(24, 24, 24)); d.rectangle((12, 92, 150, 186), fill=(140, 144, 146)); lines(d, 160, 94, 88, 9, 10); [lines(d, 12 + q * 82, 200, 72, 15, 10) for q in range(3)]
-im, d = new('calendario', 220, 300, (252, 252, 250)); d.rectangle((0, 0, 220, 110), fill=(60, 120, 150)); d.polygon(((30, 90), (190, 90), (174, 104), (48, 104)), fill='white'); d.polygon(((108, 86), (108, 22), (160, 86)), fill=(250, 240, 220)); mid(d, 110, 130, 'DICEMBRE', F(22, 'Bold'), RED)
+im, d = new('giornale', 260, 360, (232, 228, 216)); mid(d, 130, 30, 'LA LAGUNA', SERIF(36), (24, 24, 24)); d.line((10, 54, 250, 54), fill=(40, 40, 40), width=2); d.text((12, 62), 'Acqua alta, il vento gira', font=F(19, 'Bold'), fill=(24, 24, 24)); im.paste(art('guardi_laguna', 138, 94, .7).convert('L').convert('RGB'), (12, 92)); lines(d, 160, 94, 88, 9, 10); [lines(d, 12 + q * 82, 200, 72, 15, 10) for q in range(3)]
+im, d = new('calendario', 220, 300, (252, 252, 250)); im.paste(art('rio', 220, 110, .6), (0, 0)); mid(d, 110, 130, 'DICEMBRE', F(22, 'Bold'), RED)
 for k in range(31): x = 24 + ((k + 1) % 7) * 29; y = 162 + (k + 1) // 7 * 27; mid(d, x, y, str(k + 1), F(15, 'Medium'), RED if (k + 1) % 7 == 6 else (40, 40, 44))
 im, d = new('caffe', 300, 620, (30, 32, 36)); d.rectangle((14, 14, 286, 250), fill=(92, 50, 26)); mid(d, 150, 62, 'CAFFÈ', F(56, 'Black'), (255, 226, 180)); d.ellipse((96, 116, 204, 160), fill=(250, 244, 232)); d.ellipse((108, 122, 192, 152), fill=(70, 34, 16)); d.arc((190, 122, 232, 156), 270, 90, fill=(250, 244, 232), width=8); [d.arc((118 + k * 26, 78, 140 + k * 26, 116), 90, 270, fill=(255, 240, 220), width=4) for k in range(3)]; mid(d, 150, 205, '0,60 €', F(34, 'Bold'), (255, 255, 255))
 for r in range(6): d.rounded_rectangle((24, 268 + r * 38, 170, 298 + r * 38), 6, fill=(232, 226, 214)); d.text((34, 283 + r * 38), ('Espresso', 'Macchiato', 'Cappuccino', 'Cioccolata', 'Tè al limone', 'Acqua calda')[r], font=F(18, 'SemiBold'), fill=(60, 34, 20), anchor='lm'); d.ellipse((186, 272 + r * 38, 208, 294 + r * 38), fill=(60, 200, 110))
@@ -112,16 +105,15 @@ im, d = new('diritti', 220, 311, (250, 249, 245)); head(d, 220, ''); [d.text((12
 im, d = new('altezza', 150, 620, (232, 232, 226))
 for q in range(17): y = 606 - q * 36; d.line((0, y, 150 if q % 2 == 0 else 60, y), fill=(60, 62, 70), width=3 if q % 2 == 0 else 2); (q % 2 == 0) and d.text((96, y - 24), str(40 + q * 10), font=F(20, 'Bold'), fill=(60, 62, 70))
 for k, (t, u) in enumerate((('ATTESTATO', 'di servizio lodevole'), ('ENCOMIO', 'per il soccorso in laguna'), ('MERITO', 'cento interventi conclusi'))): im, d = new(f'encomio{k}', 300, 212, (248, 243, 228)); d.rectangle((8, 8, 291, 203), outline=(170, 130, 60), width=4); d.rectangle((16, 16, 283, 195), outline=(200, 170, 110), width=1); mid(d, 150, 50, t, SERIF(28), (90, 60, 30)); mid(d, 150, 82, u, SERIF(13), (110, 84, 60)); lines(d, 60, 104, 180, 3, 14, (170, 160, 140)); d.ellipse((232, 150, 268, 186), fill=(170, 40, 34)); d.ellipse((238, 156, 262, 180), outline=(220, 120, 100), width=2); d.line((50, 176, 80, 164, 96, 180, 130, 166), fill=(40, 40, 90), width=2)
-im, d = new('squadra', 360, 240, (120, 146, 160)); d.rectangle((0, 150, 360, 240), fill=(70, 110, 116)); d.polygon(((20, 150), (340, 150), (310, 196), (60, 196)), fill=(236, 238, 240)); d.rectangle((60, 168, 316, 176), fill=(40, 84, 160))
-for q in range(7): x = 60 + q * 40; d.ellipse((x - 9, 74, x + 9, 96), fill=R.choice([(226, 184, 150), (150, 104, 76), (236, 200, 170)])); d.rounded_rectangle((x - 15, 96, x + 15, 150), 7, fill=(150, 186, 220)); d.rectangle((x - 11, 66, x + 11, 78), fill=(26, 40, 74))
+im, d = new('squadra', 720, 480); im.paste(art('squadra', 720, 480)); d.rectangle((0, 438, 720, 480), fill=(246, 244, 238)); mid(d, 360, 459, 'Il turno del mattino, Bacino di San Marco', F(22, 'Medium'), (50, 52, 58))
 for k, t in enumerate(('REPERTO', 'SEQUESTRO', 'DA RESTITUIRE')): im, d = new(f'tag{k}', 150, 80, ((246, 226, 150), (246, 190, 170), (200, 230, 200))[k]); d.ellipse((6, 32, 20, 46), fill=(120, 110, 90)); d.text((30, 8), t, font=F(14, 'Bold'), fill=(60, 40, 30)); lines(d, 30, 34, 108, 3, 14, (120, 104, 84))
 im, d = new('fascicolo', 230, 320, (206, 178, 126)); d.rectangle((20, 40, 210, 130), fill=(248, 244, 232)); mid(d, 115, 62, 'FASCICOLO', F(20, 'Bold'), (60, 40, 30)); lines(d, 36, 84, 160, 3, 15); mid(d, 115, 250, 'RISERVATO', F(24, 'Black'), (170, 50, 40)); d.rectangle((36, 230, 194, 270), outline=(170, 50, 40), width=4)
 im, d = new('registro', 420, 300, (246, 243, 232)); d.line((210, 0, 210, 300), fill=(170, 164, 150), width=3)
 for r in range(12): y = 40 + r * 21; d.line((14, y, 200, y), fill=(190, 196, 210)); d.line((220, y, 406, y), fill=(190, 196, 210)); lines(d, 20, y - 9, R.randint(80, 170), 1, c=(40, 50, 110)); (r < 7) and lines(d, 226, y - 9, R.randint(80, 170), 1, c=(40, 50, 110))
 im, d = new('d_armadio', 300, 90, (236, 236, 230)); mid(d, 150, 45, 'CONSEGNA E RITIRO', F(26, 'Bold'), RED); im, d = new('d_interr', 330, 64, (238, 238, 234)); mid(d, 165, 32, 'INTERROGATORI', F(28, 'Bold'), NAVY)
-im, d = new('ricercato', 220, 300, (244, 238, 220)); mid(d, 110, 30, 'RICERCATO', F(30, 'Black'), RED); d.rectangle((40, 54, 180, 204), fill=(150, 156, 160)); d.ellipse((82, 74, 138, 140), fill=(70, 74, 80)); d.pieslice((56, 140, 164, 270), 180, 360, fill=(70, 74, 80)); d.rectangle((40, 204, 180, 230), fill=(244, 238, 220)); lines(d, 30, 220, 160, 5, 14)
+im, d = new('ricercato', 220, 300, (244, 238, 220)); mid(d, 110, 30, 'RICERCATO', F(30, 'Black'), RED); im.paste(art('ricercato', 140, 150, .2), (40, 54)); d.rectangle((40, 54, 180, 204), outline=(40, 40, 40), width=2); lines(d, 24, 222, 172, 5, 13)
 # ---- onto one sheet, tallest first
-S = 2048; T = 3072; out = Image.new('RGB', (S, T), (128, 128, 128)); where = {}; x = y = 4; row = 0
+S = 2048; T = 3440; out = Image.new('RGB', (S, T), (128, 128, 128)); where = {}; x = y = 4; row = 0
 for n, im in sorted(ITEMS.items(), key=lambda q: -q[1].size[1]):
     w, h = im.size
     if x + w + 6 > S: x = 4; y += row + 8; row = 0

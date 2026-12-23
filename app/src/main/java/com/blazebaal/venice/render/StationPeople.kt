@@ -20,6 +20,7 @@ class StationPeople(private val ctx: Context) {
         val u = JobRules.uniforms["polizia"]?.on(l) ?: l; if (!Presets.byId(l.preset).canClothes) return u.encode()
         return u.copy(topPattern = if (p.role != StationCrew.Role.CHIEF && p.n % 2 == 1) ClothStyles.POLICE_KNIT else ClothStyles.POLICE_SHIRT, bottomPattern = ClothStyles.POLICE_SHIRT).encode()
     }
+    /** the cat of the house, if it has one; and how the player looks, for the hand that strokes him */ val cat = Mose(ctx); var myLook = ""
     fun update(c: StationCrew, dt: Float) {
         if (of !== c) { release(); of = c }
         // only whoever could be seen from here, or soon will be, has a body; they are read one after the other, the nearest first
@@ -44,6 +45,7 @@ class StationPeople(private val ctx: Context) {
     private val m = FloatArray(16)
     fun draw(c: StationCrew, vp: FloatArray, eye: FloatArray, f: StationRoomScene.Frame, outK: Float, mirror: Boolean, scene: StationRoomScene) {
         val from = c.plan.roomAt(f.eye[0], f.eye[1], 0.3f)
+        cat.at(c.plan)?.let { q -> if (cat.life != null && c.plan.sees(from, c.plan.roomAt(q[0], q[1], 0.4f) ?: return@let)) { probe(c.plan, f, q[0], q[1], q[2]); cat.draw(vp, eye, dir, sun, amb, outK, mirror) } }
         for (p in c.people) { val a = bodies[p] ?: continue; if (!p.here || !a.ready || !seen(vp, p.act.x, p.act.y)) continue; val rm = c.plan.roomAt(p.act.x, p.act.y, 0.3f); if (rm != null && !c.plan.sees(from, rm)) continue
             if (mirror && hypot(eye[0] - p.act.x, eye[1] - p.act.y) > 7f) continue
             probe(c.plan, f, p.act.x, p.act.y, 1.3f); a.draw(vp, false, dir, sun, amb, eye, outK)
@@ -65,6 +67,7 @@ class StationPeople(private val ctx: Context) {
         m.fill(0f); m[0] = y[1] * z[2] - y[2] * z[1]; m[1] = y[2] * z[0] - y[0] * z[2]; m[2] = y[0] * z[1] - y[1] * z[0]; for (i in 0..2) { m[4 + i] = y[i]; m[8 + i] = z[i]; m[12 + i] = h[i] + y[i] * o }; m[15] = 1f; return "prop_$n"
     }
     private fun seen(v: FloatArray, x: Float, y: Float): Boolean { val w = v[3] * x + v[7] * y + v[11] * 1f + v[15]; if (w < -0.8f) return false; val q = v[0] * x + v[4] * y + v[8] * 1f + v[12]; return abs(q) < abs(w) + 1.6f }
-    fun release() { bodies.values.forEach { it.release() }; bodies.clear(); of = null }
-    fun lost() { bodies.values.forEach { it.dropContext() }; bodies.clear(); of = null }
+    /** the cat's day, and your hand on him */ fun pet(p: StationPlan, y: StationPlan.You, dt: Float) { val s = p.spot("cat") ?: return; if (hypot(s.x - y.x, s.y - y.y) < 14f) cat.update(p, dt, myLook, y.x, y.y, y.yaw, y.eye, y.eye - StationPlan.EYE) }
+    fun release() { cat.release(); bodies.values.forEach { it.release() }; bodies.clear(); of = null }
+    fun lost() { cat.lost(); bodies.values.forEach { it.dropContext() }; bodies.clear(); of = null }
 }

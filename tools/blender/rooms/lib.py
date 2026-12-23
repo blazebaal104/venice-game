@@ -176,7 +176,7 @@ def blender_mesh():
 LAYER = ['lamp']
 def prop_mesh(name, far=True):
     r = zlib.decompress(open(f'{PROPDIR[0]}/{name}{"_far" if far else ""}.mesh', 'rb').read()); return np.frombuffer(r[4:], '>f4').reshape(-1, 12).astype(np.float32)
-PROPDIR = [os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../app/src/main/assets/jobs/station/props')]
+PROPDIR = [os.environ.get('ROOMS_PROPS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../app/src/main/assets/jobs/station/props')]
 def props_in():
     """the models stand in the bake and throw their shadows and colour (not those that come and go); and round each, little plates that measure the light there. -> the plates"""
     kinds = {}; vs = []; fs = []; sc = bpy.context.scene
@@ -209,7 +209,7 @@ def bake(ob, size, samples, layer, sky):
     im = bpy.data.images.new('lm_' + layer, size, size, float_buffer=True, alpha=False); im.colorspace_settings.name = 'Non-Color'
     for s in ob.material_slots:
         nt = s.material.node_tree; t = nt.nodes.get('bk') or nt.nodes.new('ShaderNodeTexImage'); t.name = 'bk'; t.image = im; nt.nodes.active = t
-        bs = nt.nodes['Principled BSDF']; e = MAT[s.material.name[2:]]['emit']; bs.inputs['Emission Strength'].default_value = e if layer == 'lamp' else 0.
+        bs = nt.nodes['Principled BSDF']; e = MAT[s.material.name[2:].split('.')[0]]['emit']; bs.inputs['Emission Strength'].default_value = e if layer == 'lamp' else 0.
     lo = []
     for kind, p, power, sz, rgb, aim, lay, spread in LIGHTS:
         if lay != layer: continue
