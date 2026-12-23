@@ -465,7 +465,7 @@ def kind3(st):
     for k in range(6): box('x_pad', (ru(-5, 14), y0 + ru(0.5, 1.2), z + 0.006), (0.25, 0.25, 0.004), rz=ru(0, 1))
     # the finger pier off the west end; the two boats lying at it are moored.py's, drawn and rocked by render/FuelBoats
     pontoon(-L / 2 - 1.6, -L / 2, y0 + 1.0, y1 - 1.0, z * 0.9, wood=True)
-    st['extra'] = [(-L / 2 - 2.98, 4.50, 1.15, 3.15), (-L / 2 - 2.88, -1.60, 1.05, 2.55)]
+    st['extra'] = [(-L / 2 - 2.98, 4.50, 1.15, 3.15), (-L / 2 - 2.88, -2.10, 1.05, 2.55)]
     # flags on the office roof
     for k, m in enumerate((cols[0], cols[1], 'x_white')):
         cyl('x_white', (3.0 + k * 1.2, y1 - 0.6, z + 3.1), (3.0 + k * 1.2, y1 - 0.6, z + 6.5), 0.035, 6)

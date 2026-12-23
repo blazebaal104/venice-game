@@ -7,7 +7,7 @@ import kotlin.math.*
 object FuelBoats {
     /** [model]: 0 the wooden topetta, 1 the open boat with a console, 2 the inflatable; [lx], [ly]: the middle, in the station's frame (core/Fuel); all with the bow to the quay */
     class Guest(val station: String, val model: Int, val lx: Float, val ly: Float, val half: Float, val beam: Float)
-    val ALL = listOf(Guest("gasparini", 0, 8.97f, 2.02f, 2.4f, 0.70f), Guest("lido", 1, -17.95f, 4.35f, 2.7f, 1.05f), Guest("lido", 2, -17.87f, -1.75f, 2.2f, 0.95f))
+    val ALL = listOf(Guest("gasparini", 0, 8.97f, 2.02f, 2.4f, 0.70f), Guest("lido", 1, -17.95f, 4.35f, 2.7f, 1.05f), Guest("lido", 2, -17.87f, -2.25f, 2.2f, 0.95f))
     /** the self-test's camera: eye and look at (world); null: none */
     @Volatile var view: FloatArray? = null
     class Placed(val g: Guest, val x: Float, val y: Float, val yaw: Float) { val m = FloatArray(16) }
