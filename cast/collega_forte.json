@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 2,
+  "sec": 6.3,
+  "pitch": 341,
+  "range": 6.6,
+  "acc": 1.0,
+  "score": 7.76,
+  "heard": " Giù la testa, giù! Sparano da poppa!  Stagli dietro, non mollare, mira al motore!  Dai, dai, dai!"
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 7.4,
+   "pitch": 438,
+   "range": 6.9,
+   "acc": 0.8,
+   "score": 1.46,
+   "heard": " Giù la testa, giù giù, sparrano da poppa!  Staggi dietro, non mollare, mira il motore!  Dai, dai, dai!"
+  },
+  {
+   "k": 1,
+   "sec": 7.9,
+   "pitch": 433,
+   "range": 10.1,
+   "acc": 0.88,
+   "score": 2.49,
+   "heard": " Giù la testa, giù! Sparemo da poppa!  Stagli dietro! Non mollare! Mira il motore!  Dai, dai, dai!"
+  },
+  {
+   "k": 2,
+   "sec": 6.3,
+   "pitch": 341,
+   "range": 6.6,
+   "acc": 1.0,
+   "score": 7.76,
+   "heard": " Giù la testa, giù! Sparano da poppa!  Stagli dietro, non mollare, mira al motore!  Dai, dai, dai!"
+  },
+  {
+   "k": 3,
+   "sec": 6.7,
+   "pitch": 401,
+   "range": 8.4,
+   "acc": 0.82,
+   "score": 3.2,
+   "heard": " Giù la testa! Giù! Sparerò da poppa!  Stagi dietro, non mollare, mira il motore!  Dai, dai, dai!"
+  },
+  {
+   "k": 4,
+   "sec": 7.4,
+   "pitch": 390,
+   "range": 6.3,
+   "acc": 0.88,
+   "score": 4.29,
+   "heard": " Giù la testa, giù! Sparano da poppa!  Stagi dietro!  Non mollare! Mira il motore!  Dai, dai, dai!"
+  }
+ ],
+ "text": "Giù la testa, giù! Sparano da poppa! Stagli dietro, non mollare, mira al motore! Dai, dai, dai!"
+}

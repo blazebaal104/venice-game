@@ -1,0 +1,59 @@
+{
+ "best": {
+  "k": 3,
+  "sec": 6.9,
+  "pitch": 328,
+  "range": 7.8,
+  "acc": 0.86,
+  "score": 6.52,
+  "heard": " Accelere la forza, ce li abbiamo dietro, stete lontani o sparo!  Io in galera non ci torno, hai capito?"
+ },
+ "all": [
+  {
+   "k": 0,
+   "sec": 16.5,
+   "pitch": 450,
+   "range": 5.1,
+   "acc": 0.91,
+   "score": 1.52,
+   "heard": " Accelera forza!  Ce li abbiamo dietro!  State lontani, osparo!  Io in galera non ci torno, hai capito?"
+  },
+  {
+   "k": 1,
+   "sec": 11.7,
+   "pitch": 390,
+   "range": 8.8,
+   "acc": 0.62,
+   "score": 1.03,
+   "heard": " Oh, c'è l'era fozza! Ce li abbiamo dietro!  Stette lontani, osparo!  Io in galera!  Non ci tonno, hai capito?"
+  },
+  {
+   "k": 2,
+   "sec": 9.0,
+   "pitch": 268,
+   "range": 6.9,
+   "acc": 0.65,
+   "score": 6.5,
+   "heard": " Ah! C'è l'era forza! C'è lì abbiamo dietro!  State lontani, osparo!  Io in galera non ci torno, hai capito?"
+  },
+  {
+   "k": 3,
+   "sec": 6.9,
+   "pitch": 328,
+   "range": 7.8,
+   "acc": 0.86,
+   "score": 6.52,
+   "heard": " Accelere la forza, ce li abbiamo dietro, stete lontani o sparo!  Io in galera non ci torno, hai capito?"
+  },
+  {
+   "k": 4,
+   "sec": 8.4,
+   "pitch": 294,
+   "range": 4.2,
+   "acc": 0.6,
+   "score": 5.78,
+   "heard": " Ah! C'è l'era forza! C'è l'abbiamo dietro!  Stette lontani, usparo!  Io in galera non ci torno, hai capito?"
+  }
+ ],
+ "text": "Accelera, forza! Ce li abbiamo dietro! State lontani, o sparo! Io in galera non ci torno, hai capito?"
+}
