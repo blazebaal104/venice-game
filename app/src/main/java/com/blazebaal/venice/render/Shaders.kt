@@ -554,6 +554,9 @@ void main() {
     // the glass of the street lamps (core/CityMesher) shines after dark
     bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
     vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) + alb * boatRad(vW, n) * uEmisK : vec3(0.0);
+    // flat codes that wake up after dark (tools/blender/jobs/police_stations.py): -2.0..-2.5 a window with a light behind it,
+    // below -2.5 a sign or a lamp in its own colour, the stronger the lower
+    if (m < -1.995) glow += (m > -2.505 ? vec3(0.95, 0.66, 0.36) * (0.55 + 0.5 * hash11(floor(vW.z * 0.4) * 3.1 + floor((vW.x + vW.y) * 0.35))) : A.yzw * (0.7 - (m + 2.5) * 5.0)) * (uLamp * 1.8);
     if (m > -0.99 && m < -0.01) glow += A.yzw * 1.4;        // a boat's own lights (render/BoatLook: nav lights, LEDs)
     // bulb glass only: approach/arch lighting stays readable through rain fog at distance
     // (scoped: exact bulb encoding, night uLamp only; global fog unchanged, 45% fogged at full fog)
@@ -801,6 +804,9 @@ void main() {
     // the glass of the street lamps (core/CityMesher) shines after dark
     bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
     vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) + alb * boatRad(vW, n) : vec3(0.0);
+    // flat codes that wake up after dark (tools/blender/jobs/police_stations.py): -2.0..-2.5 a window with a light behind it,
+    // below -2.5 a sign or a lamp in its own colour, the stronger the lower
+    if (m < -1.995) glow += (m > -2.505 ? vec3(0.95, 0.66, 0.36) * (0.55 + 0.5 * hash11(floor(vW.z * 0.4) * 3.1 + floor((vW.x + vW.y) * 0.35))) : A.yzw * (0.7 - (m + 2.5) * 5.0)) * (uLamp * 1.8);
     if (m > -0.99 && m < -0.01) glow += A.yzw * 1.4;        // a boat's own lights (render/BoatLook: nav lights, LEDs)
     vec3 bulbGlow = (m < 0.0 && bulb) ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogF(vW)) : vec3(0.0);
     o = vec4(fog(light(alb, n, vW, rough, ao, f0) + glow, vW) + bulbGlow, 1.0);
@@ -1216,10 +1222,21 @@ void main() {
                 vec3 interior = lin(vec3(0.05, 0.045, 0.04)) * (0.6 + 0.8 * noise(vec2(wid, 1.0)));
                 if (hash11(wid) > 0.72) interior = lin(vec3(0.55, 0.50, 0.42)) * 0.35;
                 if (shop) {
-                    // shop window: shelves and goods behind the glass, lit from inside
-                    float shelf = step(0.82, fract(q.y / 0.55)) + step(0.9, fract(q.x / 0.7)) * 0.5;
-                    vec3 goods = lin(vec3(0.5 + 0.4 * noise(q * 5.0 + wid), 0.35 + 0.3 * noise(q * 4.0 + 3.0), 0.25 + 0.3 * noise(q * 6.0 + 7.0)));
-                    interior = mix(goods * 0.45, lin(vec3(0.12, 0.09, 0.07)), clamp(shelf, 0.0, 1.0)) * (0.8 + 0.4 * smoothstep(0.3, 2.0, q.y));
+                    // shop window: shelves of separate things behind the glass (one trade a shop: glass, bread and leather,
+                    // books and cloth), each its own shape and colour. From far they melt into their mean
+                    float trade = hash11(wid * 3.7), row = floor(q.y / 0.46), ry = q.y - row * 0.46;
+                    float cw = mix(0.14, 0.30, hash11(row * 5.3 + wid)), ci = floor(q.x / cw), cx = (fract(q.x / cw) - 0.5) * cw;
+                    float id = ci * 1.37 + row * 7.13 + wid * 3.3, h1 = hash11(id), h2 = hash11(id + 11.7), h3 = hash11(id + 23.1);
+                    float tall = 0.13 + 0.22 * h1, half_ = cw * (0.27 + 0.19 * h2);
+                    if (h3 > 0.55 && ry > tall * 0.6) half_ *= trade < 0.35 ? 0.35 : 0.75;          // a neck, a lid
+                    vec3 c1 = trade < 0.35 ? mix(vec3(0.16, 0.36, 0.44), vec3(0.55, 0.20, 0.15), step(0.6, h2)) : (trade < 0.7 ? vec3(0.62, 0.42, 0.24) : vec3(0.44, 0.19, 0.16));
+                    vec3 c2 = trade < 0.35 ? mix(vec3(0.24, 0.42, 0.32), vec3(0.70, 0.56, 0.28), step(0.5, h1)) : (trade < 0.7 ? vec3(0.84, 0.72, 0.50) : vec3(0.24, 0.29, 0.37));
+                    vec3 thing = lin(mix(c1, c2, step(0.5, h3))) * (0.7 + 0.5 * (1.0 - cx * cx / (half_ * half_)));
+                    vec3 back = lin(vec3(0.36, 0.28, 0.20)) * (0.75 - 0.35 * smoothstep(0.28, 0.46, ry));
+                    vec3 seen = mix(back, thing, step(abs(cx), half_) * step(ry, tall) * step(0.12, hash11(id + 5.9)));
+                    if (ry < 0.028) seen = lin(vec3(0.58, 0.46, 0.33));
+                    interior = mix(seen, mix(back, lin(mix(c1, c2, 0.5)), 0.4), smoothstep(16.0, 45.0, length(uCam - vW)));
+                    interior *= 0.42 + 0.30 * smoothstep(0.3, 2.0, q.y);
                 }
                 // curtains drawn to the sides of some windows
                 if (!shop && hash11(wid * 1.7) > 0.55 && abs(q.x) > hw * (0.5 + 0.2 * hash11(wid * 3.1))) interior = lin(vec3(0.78, 0.74, 0.66)) * (0.45 + 0.1 * sin(q.x * 60.0));
@@ -1242,7 +1259,8 @@ void main() {
                         float pool = 0.55 + 0.45 * smoothstep(-0.2, 0.9, q.y - (y1 - y0) * 0.35) * (1.0 - 0.5 * abs(lx) / max(hw, 0.1));
                         vec3 emit = lamp * (shop ? 1.9 : 1.9) * pool * (0.7 + 0.6 * hash11(wid * 8.1));
                         if (!shop && hash11(wid * 1.7) > 0.55) emit *= 0.75;           // through the curtains
-                        glass += emit * (1.0 - mull) * (grille ? 0.55 : 1.0);
+                        // (a shop's light falls on what is on the shelves)
+                        glass += emit * (shop ? interior * 3.0 + 0.05 : vec3(1.0)) * (1.0 - mull) * (grille ? 0.55 : 1.0);
                     }
                 }
                 if (grille) { float gb = max(step(abs(fract(lx / 0.13) - 0.5), 0.07), step(abs(fract(fz / 0.45) - 0.5), 0.04)); glass = mix(glass, lin(vec3(0.03)) * uSkyAmb, gb); }
@@ -1545,10 +1563,18 @@ void main() {
     vec3 v = normalize(uCam - vW);
     float nv = max(dot(n, v), 0.0);
     float wx5 = clamp(1.0 - nv, 0.0, 1.0); float fres = 0.02 + 0.98 * wx5 * wx5 * wx5 * wx5 * wx5;
-    vec2 roff = clamp(n.xy * 0.125 * wakeE, -0.03, 0.03)
-              * (1.0 - smoothstep(60.0, 200.0, length(uCam - vW)));
-    vec2 suv = mirrorUV + n.xy * 0.035 + roff;
-    vec3 refl = texture(uRefl, suv).rgb;
+    // what a ripple does to the mirror image: tilted towards you or away it throws it far up and down the screen, tilted
+    // sideways hardly at all, the less the flatter you look (that is what draws a lamp out into a long broken streak on
+    // a canal at night). It can't show what is under the horizon: no further up than the horizon is
+    vec3 dn = fwidth(n); float nvar = dot(dn, dn);          // how much of the ripple is lost inside this pixel
+    vec2 away = normalize(vW.xy - uCam.xy + 1e-4);
+    float even = 1.0 / (1.0 + 1400.0 * nvar);               // far off the ripples blur the light instead of throwing it about
+    float calm = even * (1.0 + 1.2 * wakeE);
+    float tip = dot(n.xy, away) * 0.26 * calm, side = (n.x * away.y - n.y * away.x) * (0.018 + 0.16 * v.z) * calm;
+    vec2 push = vec2(clamp(side, -0.04, 0.04), clamp(tip, -0.12, min(0.12, 0.45 * v.z)));
+    vec2 smear = vec2(0.0, 0.004 + min(0.026, 0.50 * sqrt(nvar)));
+    vec2 suv = mirrorUV + push;
+    vec3 refl = 0.4 * texture(uRefl, suv).rgb + 0.3 * (texture(uRefl, suv + smear * 0.8).rgb + texture(uRefl, suv - smear).rgb);
     float sh = sunShadow(vW, vec3(0, 0, 1));
     vec3 deep = vec3(0.008, 0.026, 0.021);
     float crest = clamp(dot(n.xy, -uSunDir.xy) * 4.0 + 0.3, 0.0, 1.0);
@@ -1559,7 +1585,6 @@ void main() {
     float nh = max(dot(n, h), 0.0);
     // specular anti-aliasing: where the normal changes within a pixel (distance, ripples, the camera turning) the
     // sun's highlight widens and dims instead of sparkling pixel to pixel
-    vec3 dn = fwidth(n); float nvar = dot(dn, dn);
     float sk = 1.0 / (1.0 + 900.0 * nvar);
     float p1 = max(600.0 * sk, 30.0);
     float spec = pow(nh, p1) * 40.0 * (p1 / 600.0) + pow(nh, max(80.0 * sk, 12.0)) * 0.6 * max(sk, 0.35);
