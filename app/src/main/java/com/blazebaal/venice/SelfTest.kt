@@ -235,7 +235,7 @@ object SelfTest {
             }
         }
         val all = listOf("taxi", "pesca", "traghetto", "polizia", "ambulanza", "merci"); val menu = only.isEmpty() || only == "menu"
-        val arm = only == "armati"; val sta = only == "stazioni"; val ids = if (only.isEmpty()) all else if (arm || sta) listOf("polizia") else all.filter { it == only }
+        val arm = only == "armati"; val sta = only == "stazioni"; val fb = only == "barche"; val ids = if (only.isEmpty()) all else if (arm || sta || fb) listOf("polizia") else all.filter { it == only }
         val lagoon = at(45.42650, 12.35200)                                // the open water south of San Marco, room to run
         l += Step("pronti", 90f, { Settings.character = Look("rb_m01").encode(); Settings.damage = true; Settings.showFps = true; Controls.screen = Screen.NONE; GameState.hourOverride = 15f }) { frames > 25 && !GameState.loading }
         if (menu) for (id in all) hold("lavori-$id", 3.5f, ready = { frames > 24 }) { Controls.screen = Screen.JOBS; jobsCard = id }
@@ -272,7 +272,13 @@ object SelfTest {
             if (id == "polizia") {
                 // a boat of the traffic stopped, its people in motion from outside and through your eyes; then people in the water
                 val PR = com.blazebaal.venice.jobs.PoliceRun; var n = 0; var at0 = 0f
-                if (sta) {
+                if (fb) {
+                    // the boats at the fuel stations: each from the bow, the stern and above, near and as one sees them passing
+                    for ((i, f) in com.blazebaal.venice.core.FuelBoats.ALL.withIndex()) for ((k, v) in listOf(floatArrayOf(4.4f, 3.6f, 2.3f), floatArrayOf(-4.8f, 3.2f, 2.4f), floatArrayOf(-0.6f, 2.3f, 3.1f), floatArrayOf(-9f, 16f, 3.5f), floatArrayOf(14f, 44f, 5f)).withIndex()) l += Step("barche-$i-$k", 60f, { n = 0; GameState.hourOverride = 11f; com.blazebaal.venice.live.Weather.override = 1; Controls.lightsOn = false; Controls.cameraMode = 0
+                        val st = com.blazebaal.venice.core.Fuel.stations.first { it.id == f.station }; val b = com.blazebaal.venice.core.FuelBoats.place(listOf(st)).first { it.g === f }; val sd = if (f.model == 0) -1f else 1f; val c = cos(b.yaw); val s = sin(b.yaw)
+                        fun w(x: Float, y: Float) = floatArrayOf(b.x + c * x - s * y * sd, b.y + s * x + c * y * sd)
+                        val e = w(v[0], v[1]); val h = w(if (k == 1) -0.8f else 0f, 0f); com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(e[0], e[1], v[2], h[0], h[1], 0.45f); val me = w(-6f, 34f); go(me[0], me[1], b.yaw) }) { if (t > (if (k == 0) 9f else 3f) && frames > (if (k == 0) 16 else 6) && n == 0) { n = 1; at0 = t; shot("barche-$i-$k") }; (n == 1 && t - at0 > 1f).also { if (it) com.blazebaal.venice.core.FuelBoats.view = null } }
+                } else if (sta) {
                 // the two stations: the officers, somebody handed over, from the water and from the helm
                 val SR = com.blazebaal.venice.jobs.StationRun
                     l += Step("stazione-inizio", 90f, { n = 0; GameState.hourOverride = 11f; GameState.jobRequest = "polizia" }) { if (t > 6f && n == 0 && (SR.dock == com.blazebaal.venice.jobs.StationRun.Dock.TIED || t > 60f)) { n = 1; at0 = t; shot("stazione-inizio"); if (SR.dock != com.blazebaal.venice.jobs.StationRun.Dock.TIED) problem("the shift does not start at the station: ${SR.dock}"); SR.tap = true }; n == 1 && t - at0 > 6f }
