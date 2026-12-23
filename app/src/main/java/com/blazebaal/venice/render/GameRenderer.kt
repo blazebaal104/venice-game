@@ -3423,7 +3423,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // ---- simulate
         val wrecked = wreckT >= 0f
         // no driving while wrecked, nor blind while the screen is black at the start
-        val noHelm = wrecked || respawnHold > 0f || com.blazebaal.venice.jobs.FishingRun.away
+        val noHelm = wrecked || respawnHold > 0f || com.blazebaal.venice.jobs.FishingRun.away || police.on && com.blazebaal.venice.jobs.PoliceRun.away
         if (SelfTest.on) SelfTest.frame(dt, boat, world) else Bench.autopilot(dt, boat.x, boat.y, boat.heading, boat.speedKmh())
         var thr = if (noHelm) 0f else Controls.throttle() * damage.power() * zones.powerFactor; var st = if (noHelm) 0f else Controls.steer()
         // the fuel: what the engine can give (coughing on the last drops, nothing when dry), the stations, the cans, the tow

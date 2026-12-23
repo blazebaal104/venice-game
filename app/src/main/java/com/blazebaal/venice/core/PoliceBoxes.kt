@@ -8,14 +8,18 @@ class PoliceBoxes(val lay: HudSafe.Layout) {
     private val s = lay.s
     private val l = lay.margin + 258 * s; private val r = lay.w - lay.margin - 170 * s
     private val mid = (l + r) / 2
-    // ---- the buttons stand one over the other beside the lift and the throttle, where the right thumb already is: never in the middle
-    private fun key(row: Int) = floatArrayOf(r - 96 * s, lay.h - lay.margin - 52 * s - row * 40 * s, r, lay.h - lay.margin - 18 * s - row * 40 * s)
+    // ---- three small keys side by side in the corner on the right, under the money and over the throttle: nothing of the police's
+    // stands in the picture any more (they used to be a column in front of the windscreen)
+    private val keyB = min(lay.margin + 122 * s, lay.h * 0.40f - 8 * s); private val keyT = keyB - 34 * s
+    private fun key(i: Int): FloatArray { val x = lay.w - lay.margin - (i + 1) * 50 * s; return floatArrayOf(x + 4 * s, keyT, x + 50 * s, keyB) }
+    /** the right thumb's own place while guns are out */
+    val fire get() = floatArrayOf(r - 124 * s, lay.h - lay.margin - 166 * s, r, lay.h - lay.margin - 4 * s)
     /** the big one at the foot: ACCOSTA! / ACCOSTA / FERMA */
     val main get() = floatArrayOf(r - 124 * s, lay.h - lay.margin - 50 * s, r, lay.h - lay.margin - 4 * s)
-    val siren get() = key(1)
-    val lamp get() = key(2)
+    val siren get() = key(0)
+    val lamp get() = key(1)
     /** the scanner's button */
-    val scan get() = key(3)
+    val scan get() = key(2)
     /** the escape's meter, hanging under the banner that ends at [top] */
     fun escape(top: Float): FloatArray { val a = lay.margin + 226 * s; val b = lay.w - lay.margin - 164 * s; val w = min(b - a, 300 * s); val m = (a + b) / 2; return floatArrayOf(m - w / 2, top + 5 * s, m + w / 2, top + 21 * s) }
     /** the dispatch card */

@@ -3384,6 +3384,7 @@ private fun Suite.ferryTests() {
 
 fun main(args: Array<String>) {
     val s = Suite(File(args[0])); s.define()
+    File(args[0], "jobs/walk.bin").inputStream().use { com.blazebaal.venice.core.Mocap.load(it) }   // the arms of a walk, there from the start as in the game
     var bad = 0; val t0 = System.currentTimeMillis()
     // an optional second argument runs only the tests whose name contains it
     val only = args.getOrNull(1)

@@ -79,7 +79,7 @@ class BodyPose(val rig: BodyRig) {
         if (cb > 0f) mocapBack()
         look(ly, lp, b)
         if (cb > 0f) mocapHead()
-        for (s in 0..1) { arm(s, dt); if (cb > 0f) mocapArm(s) }
+        for (s in 0..1) { arm(s, dt); if (gaitW > 0f) gaitArm(s); if (cb > 0f) mocapArm(s, cb) }
         for (i in 0..1) leg(i)
         finish()
         started = true
@@ -610,8 +610,9 @@ class BodyPose(val rig: BodyRig) {
         val turned = atan2(turn[chest + 3], turn[chest]) * (1f - lie); val c = cos(turned); val n2 = sin(turned)   // left = (c, n2), forward = (n2, -c)
         into(fx[0], fy[0], fz[0], v0, 0); into(fx[1], fy[1], fz[1], v1, 0)
         val fwd = ((v1[1] - v0[1]) * -side).coerceIn(-0.8f, 0.8f) * walk * 0.62f + 0.05f + 0.02f * sin(time * 0.7f + phase + side) * (1f - walk)
-        val lx = sin(0.13f + 0.05f * walk * abs(fwd)) * side; val ff = sin(fwd)
-        val len = (rig.upperLen[s] + rig.foreLen[s]) * (0.972f - 0.10f * max(0f, fwd) - 0.02f * walk)
+        val lift = bal * (1f - lie); val sw = side * balF
+        val lx = sin(0.13f + 0.05f * walk * abs(fwd) + lift * (0.62f + 0.16f * sw)) * side; val ff = sin(fwd * (1f - 0.6f * lift) + lift * (0.10f + 0.42f * sw))
+        val len = (rig.upperLen[s] + rig.foreLen[s]) * (0.972f - 0.10f * max(0f, fwd) - 0.02f * walk - 0.055f * lift)
         v2[0] = c * lx + n2 * ff; v2[1] = n2 * lx - c * ff; v2[2] = -sqrt(max(0.05f, 1f - lx * lx - ff * ff))
         if (lie > 0f) { M.apply(turn, chest, side * 0.16f, -0.02f, -0.98f, v3, 0); for (q in 0..2) v2[q] += (v3[q] - v2[q]) * lie }
         val vl = sqrt(v2[0] * v2[0] + v2[1] * v2[1] + v2[2] * v2[2]); for (q in 0..2) a.w[q] = sh[q] + v2[q] / vl * len
@@ -683,7 +684,7 @@ class BodyPose(val rig: BodyRig) {
     }
 
     // ---- a recorded movement over the pose (core/Mocap)
-    private val cp = FloatArray(Mocap.SIZE); private val cq = FloatArray(Mocap.SIZE); private val cs2 = FloatArray(Mocap.SIZE); private var cclip: Mocap.Clip? = null; private var cmir = false; private var cfade = 1f
+    private var cp = FloatArray(Mocap.SIZE); private val cq = FloatArray(Mocap.SIZE); private val cs2 = FloatArray(Mocap.SIZE); private var cclip: Mocap.Clip? = null; private var cmir = false; private var cfade = 1f
     /** its share: hips and legs, back and arms */
     private var cl = 0f; private var cb = 0f; private var ch = 1f
     private val legLen = if (rig.ok) rig.thighLen[0] + rig.calfLen[0] else 1f
@@ -691,7 +692,10 @@ class BodyPose(val rig: BodyRig) {
     private fun cpos(j: Int, q: Int) = cp[j * 3 + q] * legLen + (if (q == 2) rig.footZ else 0f)
     private fun cdir(k: Int, o: FloatArray) { val c = cclip!!; val j = if (cmir) k xor 1 else k; for (q in 0..2) o[q] = c.dir[j * 3 + q]; if (cmir) o[0] = -o[0] }
     private fun mocap(act: Act, dt: Float) {
-        val c = act.clip; if (c == null) { cl = 0f; cb = 0f; cclip = null; return }
+        val b = if (act.hold >= 0 && being == Act.Body.STAND) act.balance else 0f; bal += (b - bal) * (1f - exp(-dt * 6f)); balF += ((if (b > 0f && act.holdT < 1f) (if (act.holdFoot == 0) -1f else 1f) else 0f) - balF) * (1f - exp(-dt * 4f))
+        val c = act.clip; if (c == null) { cl = 0f; cb = 0f; cclip = null; gait(act, dt); return }
+        // out of a walk into a recording: the arms leave the walk while the recording takes them, not in one frame
+        if (gaitW > 0f) { gaitW *= exp(-dt * 7f); if (gaitW < 0.004f) gaitW = 0f }
         cl = act.clipLegs.coerceIn(0f, 1f); cb = act.clipBack.coerceIn(0f, 1f); ch = act.clipHead.coerceIn(0f, 1f)
         // from one recording to the next: half a second, out of the last pose
         if (cclip != null && cclip !== c && started) { cp.copyInto(cq); cfade = 0f } else if (cclip == null) cfade = 1f
@@ -706,6 +710,23 @@ class BodyPose(val rig: BodyRig) {
             Mocap.matrix(cp, 9 + 4 * (Mocap.TOE + i), m1, 0); mix(toeD, i * 9, m1, 0, cl, toeD, i * 9)
         }
     }
+    // ---- the arms of a walk (assets/jobs/walk.bin): in step with the feet, which stay the steps made here
+    private var gaitW = 0f; private var gp = 0f
+    /** the balance (Act.balance), and which arm goes forward: +1 the left one */ private var bal = 0f; private var balF = 0f
+    private fun gait(act: Act, dt: Float) {
+        val c = Mocap.clip("walk"); val v = hypot(vx, vy); val ahead = if (v > 0.05f) (vx * cs + vy * sn) / v else 0f
+        val want = if (c == null || being != Act.Body.STAND) 0f else walk * M.smooth((v - 0.12f) / 0.5f) * M.smooth((ahead - 0.2f) / 0.5f) * (1f - act.balance); gaitW += (want - gaitW) * (1f - exp(-dt * 9f)); if (c == null || gaitW < 0.004f) { gaitW = 0f; return }
+        // the clip starts where the left foot leaves the ground, the right one half a turn later; a foot is in the air for 0.4 of it
+        val to = if (swing[0] >= 0f) 0.45f * swing[0] else if (swing[1] >= 0f) 0.5f + 0.45f * swing[1] else gp + min(0.9f * dt, (if (gp < 0.5f) 0.5f else 1f) - gp)
+        var d = to - gp; if (d > 0.5f) d -= 1f else if (d < -0.5f) d += 1f
+        gp += (d * (1f - exp(-dt * 13f))).coerceIn(-2.2f * dt, 2.2f * dt); gp -= floor(gp)
+        gclip = c; c.at(gp * c.seconds, false, gpose)
+    }
+    private val gpose = FloatArray(Mocap.SIZE); private var gclip: Mocap.Clip? = null
+    private fun gaitArm(s: Int) {
+        val c = gclip ?: return; val p = cp; val k = cclip; val m = cmir; cp = gpose; cclip = c; cmir = false
+        mocapArm(s, gaitW); cp = p; cclip = k; cmir = m
+    }
     private fun over(j: Int, b: Int, w: Float) { Mocap.matrix(cp, 9 + 4 * b, m1, 0); mix(turn, j * 9, m1, 0, w, turn, j * 9) }
     /** the back: the recording's bend from the hips to the chest, spread over the joints */
     private fun mocapBack() {
@@ -718,8 +739,8 @@ class BodyPose(val rig: BodyRig) {
         cdir(k, v1); val x = rig.d(j, to, 0); val y = rig.d(j, to, 1); val z = rig.d(j, to, 2); val l = 1f / max(1e-4f, sqrt(x * x + y * y + z * z))
         swing(x * l, y * l, z * l, v1[0], v1[1], v1[2], m0); Mocap.matrix(cp, 9 + 4 * b, m1, 0); M.mul(m1, 0, m0, 0, m2, 0); mix(turn, j * 9, m2, 0, w, turn, j * 9)
     }
-    private fun mocapArm(s: Int) {
-        val a = arm[s]; val w = cb * M.jerk(a.free); if (w <= 0f) return
+    private fun mocapArm(s: Int, share: Float) {
+        val a = arm[s]; val w = share * M.jerk(a.free); if (w <= 0f) return
         val C = rig.clav[s]; val U = rig.upper[s]; val F = rig.fore[s]; val H = rig.hand[s]
         over(C, Mocap.CLAV + s, w); limb(U, F, s, Mocap.UPPER + s, w); limb(F, H, 2 + s, Mocap.FORE + s, w); limb(H, rig.finger[s * 15 + 6], 2 + s, Mocap.HAND + s, w)
         place(C); place(U); place(F); place(H)
@@ -744,6 +765,8 @@ class BodyPose(val rig: BodyRig) {
     fun chestUp() = (LIE_R + rig.front) * h
     /** a joint's place in the frame */
     val rigJoints get() = n
+    /** the head joint over the soles, standing straight (m) */
+    val headUp get() = if (rig.ok) rig.rest[rig.head * 3 + 2] * h else 1.6f
     fun joint(j: Int, o: FloatArray) = outOf(pos[j * 3], pos[j * 3 + 1], pos[j * 3 + 2], o)
 
     companion object {

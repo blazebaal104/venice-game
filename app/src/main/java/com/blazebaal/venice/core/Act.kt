@@ -31,6 +31,7 @@ class Act {
     var ground: ((Float, Float) -> Float)? = null
     /** over rails and uneven decks: the hips give way softly when a leg comes to its full length */
     var soft = false
+    /** 0..1: the free arms go out to the sides to keep the balance, the one across from the foot in the air forward */ var balance = 0f
     /** a foot put exactly somewhere (over a rail, up a ladder) instead of the steps a walk makes: a new number [hold] starts foot [holdFoot] (0 left) from where it is to
      *  [holdAt] (x, y, z of the sole, yaw); [holdT] 0..1 how far it has got, [holdUp] how high it swings over both. -1: the feet walk by themselves. The hips' height is then [z] */
     var hold = -1; var holdFoot = 0; val holdAt = FloatArray(4); var holdT = 1f; var holdUp = 0.1f

@@ -151,6 +151,8 @@ object PoliceRun {
         gone?.let { if (crate == null && hypot(it.boat.x - boat.x, it.boat.y - boat.y) > 380f || it.phaseT > 160f) gone = null }
         GameState.policePhase = run?.phase?.ordinal ?: -1
     }
+    /** nobody of yours is at the wheel: on the way to the rail, on the other boat, on the way back (render/PoliceScene, core/HelmWalk) */
+    @Volatile var away = false
     /** where the player's boat is held while it is alongside */
     val auto get() = (run ?: gone)?.auto
 
