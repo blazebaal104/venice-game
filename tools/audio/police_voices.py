@@ -13,7 +13,7 @@ MODEL, OUT, CMD = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 el
 # group: whose voice (tools/audio/lab), what it sounds through
 G = {'d0': ('marta', 'radio'), 'd1': ('giulia', 'radio'), 'd2': ('sandro', 'radio'), 'd3': ('nicola', 'radio'), 'yr': ('tu', 'radio'), 'you': ('tu', 'dry'), 'yh': ('tu_forte', 'horn'), 'mate': ('collega', 'dry'),
      'hr': ('falco', 'rotor'), 'hh': ('falco_forte', 'horn'), 'p0': ('bruno', 'radio'), 'p1': ('luca', 'radio'), 'p2': ('elena', 'radio'), 'p3': ('ivo', 'radio'),
-     'm0': ('piero', 'dry'), 'm1': ('marco', 'dry'), 'f0': ('anna', 'dry'), 'f1': ('signora', 'dry'), 'kid': ('bimbo', 'dry')}
+     'm0': ('piero', 'dry'), 'm1': ('marco', 'dry'), 'f0': ('anna', 'dry'), 'f1': ('signora', 'dry'), 'kid': ('bimbo', 'dry'), 'mz': ('collega_forte', 'dry'), 'mx': ('sospetto_forte', 'dry')}   # the last two: under fire
 ROOM = ['d0', 'd1', 'd2', 'd3']; PATROL = ['p0', 'p1', 'p2', 'p3']; FOLK = ['m0', 'm1', 'f0', 'f1']
 NAMES = {'d0': 'Marta', 'd1': 'Giulia', 'd2': 'Sandro', 'd3': 'Nicola'}
 def src(p): return open(K + p, encoding='utf8').read()
@@ -103,8 +103,9 @@ def build():
     for s in ('Polizia! Fermate la barca!', 'Vi stiamo seguendo dall\'alto. Fermatevi.', 'Spegnete i motori e alzate le mani!', 'Non avete dove andare. Fermatevi subito!', 'Gettate le armi in acqua!', 'Restate fermi dove siete!'): add('hh', s)
     for s in strings(src('jobs/HeliOps.kt')):
         if len(s) > 7 and s[-1] in '.!': add(ROOM if s.startswith('Centrale') else 'hr', s)
+    ch = src('core/ChaseLines.kt'); hot = {t for q in ('ARMED', 'HIT', 'RELOAD', 'WARN', 'FLIGHT', 'ENGINE') for t in strings(ch[ch.index(f'Step.{q} to'):].split('Step.', 2)[1])}
     for w, body in re.findall(r'"(room|patrol|air|loud|mate|falco|sky|them)" to listOf\((.*?)\)[,)\n]', src('core/ChaseLines.kt'), re.S):
-        for s in strings(body): add({'room': ROOM, 'patrol': PATROL, 'air': 'yr', 'loud': 'yh', 'mate': 'mate', 'falco': 'hr', 'sky': 'hh', 'them': ['m0', 'm1']}[w], s)
+        for s in strings(body): add('mz' if w == 'mate' and s in hot else {'room': ROOM, 'patrol': PATROL, 'air': 'yr', 'loud': 'yh', 'mate': 'mate', 'falco': 'hr', 'sky': 'hh', 'them': 'mx'}.get(w), s)
     # ---- the people stopped: every line of the book, in four voices, the tourists' in their own language
     for l in open(A + 'jobs/police_lines.txt', encoding='utf8'):
         if l.startswith('#') or '|' not in l: continue
@@ -131,7 +132,7 @@ def spoken(t): return t if t[-1] in '.!?' else t + ','
 def take(g, t, la): return hashlib.sha1(f'{G[g][0]}|{la}|{spoken(t)}'.encode()).hexdigest()[:14]
 def name(g, t, la): return f'{OUT}/raw/{g}_{take(g, t, la)}.opus'
 if CMD == 'items':
-    order = ['d0', 'd1', 'd2', 'd3', 'yr', 'you', 'yh', 'mate', 'hr', 'hh', 'p0', 'p1', 'p2', 'p3', 'kid', 'm0', 'f0', 'm1', 'f1']; seen = {}
+    order = ['d0', 'd1', 'd2', 'd3', 'yr', 'you', 'yh', 'mate', 'hr', 'hh', 'p0', 'p1', 'p2', 'p3', 'kid', 'mz', 'mx', 'm0', 'f0', 'm1', 'f1']; seen = {}
     for g in order:
         for gg, k, t, la in ITEMS:
             if gg == g: seen.setdefault(take(g, t, la), dict(id=take(g, t, la), v=G[g][0], t=spoken(t), l=la))

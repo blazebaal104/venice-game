@@ -17,7 +17,7 @@ import kotlin.math.*
 object PoliceVoice {
     /** who speaks: [book] in voices.txt, [air] over the radio, [loud] a loudhailer out in the world */
     class Who(val book: String, val air: Boolean = false, val loud: Boolean = false, val gain: Float = 1f)
-    val YOU = Who("you"); val YOU_AIR = Who("yr", air = true); val YOU_LOUD = Who("yh", loud = true, gain = 1.1f); val MATE = Who("mate"); val FALCO = Who("hr", air = true); val FALCO_LOUD = Who("hh", loud = true, gain = 1.25f)
+    val YOU = Who("you"); val YOU_AIR = Who("yr", air = true); val YOU_LOUD = Who("yh", loud = true, gain = 1.1f); val MATE = Who("mate"); /** the two of them under fire */ val MATE_HOT = Who("mz", gain = 1.1f); val THEM_HOT = Who("mx", loud = true, gain = 0.95f); val FALCO = Who("hr", air = true); val FALCO_LOUD = Who("hh", loud = true, gain = 1.25f)
     private val room = Array(4) { Who("d$it", air = true) }; private val patrols = Array(4) { Who("p$it", air = true) }
     private val folk = mapOf("m0" to Who("m0"), "m1" to Who("m1"), "f0" to Who("f0"), "f1" to Who("f1"), "kid" to Who("kid"))
         /** who sits in the control room this shift */

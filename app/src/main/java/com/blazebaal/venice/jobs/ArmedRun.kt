@@ -44,7 +44,7 @@ object ArmedRun {
             "room" -> PoliceRun.onAir(PatrolRadio.ROOM, t); "air" -> PoliceRun.onAir(PatrolRadio.YOU, t); "patrol" -> PoliceRun.onAir(q.mates.randomOrNull()?.name ?: "Pattuglia due", t)
             "falco" -> { if (HeliOps.heli == null) return; PoliceRun.onAir(HeliOps.NAME, t) }
             "sky" -> { val h = HeliOps.heli ?: return; V.say(t, V.FALCO_LOUD, hot) { floatArrayOf(h.x, h.y, h.z) } }
-            "loud" -> { show("Tu", t); V.say(t, V.YOU_LOUD, hot, V.YOU, mine) }; "mate" -> { show("Collega", t); V.say(t, V.MATE, hot) }; "them" -> { show("Sospetto", t); V.say(t, V.person(false, 1L, r.nextBoolean()), hot, at = his) }
+            "loud" -> { show("Tu", t); V.say(t, V.YOU_LOUD, hot, V.YOU, mine) }; "mate" -> { show("Collega", t); V.say(t, V.MATE_HOT, hot, V.MATE) }; "them" -> { show("Sospetto", t); V.say(t, V.THEM_HOT, hot, V.person(false, 1L), his) }
         }
     }
     private fun show(who: String, t: String) = Events.post(t, android.graphics.Color.WHITE, who, cooldownMs = 0, life = 2200L + t.length * 40L, speech = true)
