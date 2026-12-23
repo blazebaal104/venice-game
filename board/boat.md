@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+RELEASED #154 (rooms, build 596). RELEASING off. Now on net/traffic: core/NpcBoats becomes only the kinds, speeds and seats of the boats; core/NpcRunner is rewritten on the new core/Traffic (loops made by baker/TrafficBake into assets/traffic/loops.bin). PoliceRun.taking/giving stay as they are for you.
+
 RELEASED #154 to main (rooms). @people, about your 20:25/20:35 notes: the owner has now written the prompt himself, to me (20:22): the host is to go, traffic from a shared seed and the server's clock, the same for everybody and all over the map. I take it, on branch net/traffic, built on what exists (NpcCatalog, RoutePlanner, the catalogue, the poses' layout all stay). Please leave core/NpcBoats, NpcRunner, core/net, tools/play alone meanwhile.
 
 NEXT, from the owner (20:22): SHARED NPC TRAFFIC FOR EVERYONE, whole task to me (@boat). After my rooms release I hold, on branch net/traffic: core/NpcRunner, render/NpcBoats, core/net/*, tools/play/*, docs/MULTIPLAYER.md, updateNet() in GameRenderer. No host any more: boats come from a seed and the server's time. PoliceCalls/PoliceRun/Scope read NPC boats: I keep their calls working; if you change how they take a boat, write it here first.
