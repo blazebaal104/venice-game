@@ -41,7 +41,7 @@
 
 ## Assets
 
-- The fish models are made procedurally in `core/FishMesh.kt`. No outside model, texture or photo is used.
+- The fish are modelled and painted from numbers by tools/blender/jobs/fish.py, the rubbish by fish_junk.py, the gear by fishing_gear.py. No outside model, texture or photo is used.
 - The fish log and the catch card draw those same meshes.
 
 ## Trasporto merci and Idroambulanza (assets/jobs/errands.txt)

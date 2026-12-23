@@ -55,11 +55,14 @@ object JobGains {
                 0 -> listOf(Gain("Attesa dell'abboccata", { l -> pct(100f - 8f * l) }, { l -> 1f - 0.08f * l }))
                 1 -> listOf(Gain("Lancio", { l -> "${FishData.lv(FishData.cast, l).roundToInt()} m" }, { l -> FishData.lv(FishData.cast, l) / FishData.cast.last() * 0.95f }),
                     Gain("Tenuta della lenza", { l -> pct(100f * FishData.lv(FishData.line, l) / FishData.line[0]) }, { l -> FishData.lv(FishData.line, l) / FishData.line.last() * 0.95f }),
+                    Gain("Recupero", { l -> "${one(FishData.lv(FishData.reel, l))} m/s" }, { l -> FishData.lv(FishData.reel, l) / FishData.reel.last() * 0.95f }),
                     Gain("Tempo per ferrare", { l -> "${one(FishData.lv(FishData.bite, l))} s" }, { l -> FishData.lv(FishData.bite, l) / FishData.bite.last() * 0.95f }))
+                3 -> listOf(Gain("Attesa col segnale", { l -> pct(100f * FishData.lv(FishData.finder, l)) }, { l -> FishData.lv(FishData.finder, l) }),
+                    Gain("Pesci sullo schermo", { l -> if (l == 0) "nessuno" else "${(60f / (3.4f - 0.42f * l)).roundToInt()} al minuto" }, { l -> if (l == 0) 0.02f else 1.25f / (3.4f - 0.42f * l) }))
                 else -> listOf(Gain("Stiva", { l -> "${FishData.lv(FishData.hold, l).roundToInt()} kg" }, { l -> FishData.lv(FishData.hold, l) / FishData.hold.last() * 0.95f }),
                     Gain("Ghiaccio", { l -> "${one(FishData.lv(FishData.ice, l))} ore" }, { l -> FishData.lv(FishData.ice, l) / FishData.ice.last() * 0.95f }))
             }
             else -> emptyList()
-        } + Gain("Paga", { l -> "+${3 * l}%" }, { l -> 0.05f + 0.03f * l * 5f })
+        } + Gain("Paga", { l -> if (job == "pesca") "+${one(100f * com.blazebaal.venice.core.Fishing.BONUS * l)}%" else "+${3 * l}%" }, { l -> 0.05f + 0.03f * l * 5f })
     }
 }

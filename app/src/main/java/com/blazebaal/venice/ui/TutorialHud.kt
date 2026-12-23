@@ -47,7 +47,7 @@ class TutorialHud(private val ink: Ink, private val ctx: Context) {
         sit("damage", GameState.hits >= 1)
         sit("moor_angle", GameState.moorHint.contains("parallelo") || GameState.errandHint.contains("parallelo"))
         sit("fish_zone", GameState.fishPhase == 1)
-        sit("fish_reel", GameState.fishPhase == 5)
+        sit("fish_reel", GameState.fishPhase == 8)
         sit("market_closed", GameState.fishMarket.isNotEmpty() && !GameState.fishMarketOpen)
         sit("traghetto", GameState.traghettoPhase >= 0)
         sit("police", GameState.policePhase == 2)

@@ -187,10 +187,6 @@ object GameState {
     @Volatile var jobRequest: String? = null
     /** the fisherman's HUD: what the GL thread knows (phase ordinal of core.Fishing.Phase, -1 off) and the buttons' taps */
     @Volatile var fishPhase = -1
-    @Volatile var fishPress = false
-    @Volatile var fishReel = false
-    @Volatile var fishKeep = 0          // 1 keep, 2 release (the catch card)
-    @Volatile var fishSell = false
     @Volatile var fishZone = ""
     @Volatile var fishMarket = ""       // the market whose dock the boat is at ("" none)
     @Volatile var fishMarketOpen = false

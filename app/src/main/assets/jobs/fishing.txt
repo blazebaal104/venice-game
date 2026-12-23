@@ -1,49 +1,94 @@
 # Pescatore: every number of the fishing job is here (balance table: docs/jobs-balance.md; sources: docs/jobs-sources.md).
 # Lines: section|fields...   # comments
 #
-# ---- economy and gear (one line each)
-# pay|multiplier on the market's price per kg (the game's money is faster than real money, like the taxi's fares)
-pay|7.4
-# hold|kg the hold takes at each Stiva level (0..5)
-hold|12|18|26|36|50|70
-# ice|hours of real time a catch keeps "freschissimo" on ice at each Stiva level; fish lose freshness after that
+# ---- economy and gear (one line each, a number for each level 0..5 of its ladder)
+# pay|multiplier on the market's price per kg (the game's money is faster than real money, like the taxi's fares)|euros every fish is worth on top, times its rarity
+pay|13.2|5.6
+# hold|kg the ice boxes take at each Ghiacciaia level
+hold|6|9|13|18|25|35
+# ice|hours of real time a catch keeps "freschissimo" on ice at each Ghiacciaia level; fish lose freshness after that
 ice|1.0|1.5|2.5|4|6|9
-# bite|seconds of the strike window at each Attrezzatura level (tap when the float goes under)
-bite|0.55|0.65|0.75|0.85|0.95|1.1
-# line|breaking tension at each Attrezzatura level (1 = the base line)
-line|1.0|1.12|1.25|1.4|1.55|1.75
-# reel|metres a second the reel winds in at each Attrezzatura level
-reel|2.2|2.5|2.8|3.1|3.5|4.0
-# cast|metres of the longest cast at each Attrezzatura level
-cast|18|22|26|30|35|40
-# zonecfg|zone radius (m)|the most a boat may be moving to fish (m/s)|market ring radius (m)
-zonecfg|170|0.8|30
+# bite|seconds of the strike window at each Canna e mulinello level
+bite|1.0|1.1|1.2|1.3|1.4|1.55
+# line|breaking pull at each Canna e mulinello level (1 = the base line)
+line|1.0|1.08|1.16|1.25|1.35|1.5
+# reel|metres a second the reel winds in at each Canna e mulinello level
+reel|1.9|2.1|2.3|2.5|2.8|3.1
+# cast|metres of the longest cast at each Canna e mulinello level
+cast|20|23|26|30|35|40
+# finder|how much of the wait is left at each Ecoscandaglio level (the bait goes where the fish are)
+finder|1|0.94|0.88|0.82|0.76|0.7
+# sweet|the golden part of the cast's arc, from..to (0..1)|seconds to fill the arc
+sweet|0.80|0.93|1.55
+# still|the most a boat may be moving to fish (km/h)|market ring radius (m)
+still|3|34
 # market|where the catch is sold. id|name|kind real/fittizio|lat|lon|days (1 Mon..7 Sun)|open hour|close hour|price factor
-market|rialto|Pescheria di Rialto|real|45.439839|12.334476|2,3,4,5,6|7|14|1.0
-market|tronchetto|Mercato ittico all'ingrosso (Tronchetto)|fittizio|45.44139|12.30937|1,2,3,4,5,6,7|0|24|0.6
+# (the real Pescheria opens Tuesday to Saturday in the morning; in the game it is open every day while it is light)
+market|rialto|Mercato di Rialto|real|45.439839|12.334476|1,2,3,4,5,6,7|6|20|1.0
 #
-# ---- fishing zones: id|name|lat|lon|depth m|species:weight,...
-zone|misericordia|Sacca della Misericordia|45.4462|12.3375|2|go:5,anguela:5,volpina:3,bisato:2,moeca:2
-zone|orfano|Canale Orfano|45.4205|12.3560|12|branzin:4,orada:4,barbon:2,sepa:3,canocia:2
-zone|selena|Canale di Sant'Elena|45.4260|12.3670|5|orada:4,sepa:5,volpina:3,go:2,sfogio:1
-zone|sessola|Sacca Sessola|45.4135|12.3200|3|go:4,passera:3,sfogio:3,moeca:3,bisato:2
-zone|navi|Canale delle Navi (Certosa)|45.4330|12.3790|8|branzin:5,orada:3,bosega:3,barbon:2,sepa:2
-zone|secondo|Canale di San Secondo|45.4500|12.3150|4|volpina:4,bosega:4,go:3,bisato:2,anguela:3
-zone|nord|Laguna nord, oltre Murano|45.4540|12.3600|1.5|go:5,moeca:4,passera:3,anguela:3,bisato:2
-zone|fusina|Canale di Fusina|45.4210|12.2900|7|branzin:4,volpina:3,orada:2,canocia:3,sfogio:2
+# ---- grounds: open lagoon and sea, never a canal of the city. id|name|lat|lon|radius from|to (m)|depth m|difficulty 1..3|how often|species:weight,...
+# (every one is checked by the logic tests: clear water all round it, and a way there from the base and to the market)
+zone|nord|Laguna nord, verso Campalto|45.45538|12.33612|90|160|2|1|1|volpina:4,go:4,anguela:4,passera:2,bisato:2
+zone|michele|Dietro San Michele|45.44638|12.35913|80|140|3|1|1|go:4,volpina:3,passera:3,moeca:2,orada:2
+zone|misericordia|Al largo della Sacca della Misericordia|45.45142|12.33229|70|120|3|1|1|anguela:4,volpina:4,bosega:3,go:3,sepa:2
+zone|tessera|Laguna verso Tessera|45.45897|12.32845|110|190|1.5|1|1|passera:4,go:3,moeca:3,sfogio:2,bisato:3
+zone|secondo|Laguna di San Secondo|45.44620|12.30852|90|150|3|1|1|volpina:4,bosega:4,go:3,bisato:2,anguela:2
+zone|carbonera|Laguna oltre Murano|45.46347|12.37318|100|170|3|2|1|orada:3,branzin:2,volpina:3,passera:3,moeca:2
+zone|rosa|Laguna di Mazzorbo|45.46581|12.36117|110|200|2|2|1|bisato:4,moeca:4,sfogio:3,go:2,passera:3
+zone|navi|Laguna di San Nicolò|45.42568|12.37318|80|140|8|2|1|branzin:4,orada:3,bosega:3,barbon:2,sepa:3
+zone|lazzaro|Laguna di San Lazzaro|45.41399|12.35401|90|160|5|2|0.8|orada:4,sepa:4,sfogio:3,volpina:2,canocia:2
+zone|orfano|Laguna di San Servolo|45.41039|12.34635|90|170|9|2|0.8|branzin:4,orada:4,barbon:3,sepa:3,canocia:2
+zone|clemente|Laguna di San Clemente|45.41669|12.32897|100|180|4|2|0.8|passera:3,sfogio:4,moeca:3,bisato:3,orada:2
+zone|sessola|Laguna di Sacca Sessola|45.40319|12.32718|100|180|4|2|0.6|sfogio:4,passera:3,moeca:3,sepa:3,go:2
+zone|fusina|Laguna verso Fusina|45.41938|12.30034|110|190|3|2|0.6|bosega:4,volpina:3,bisato:3,go:3,branzin:2
+zone|spirito|Laguna di Santo Spirito|45.39599|12.33740|100|180|7|3|0.5|branzin:5,orada:4,canocia:3,barbon:3,sepa:2
+zone|poveglia|Laguna di Poveglia|45.39059|12.32334|110|200|6|3|0.5|branzin:4,orada:3,sfogio:3,canocia:3,bisato:3
+zone|bocca|Bocca di porto del Lido|45.43612|12.39746|100|170|14|3|0.6|branzin:6,orada:4,barbon:3,canocia:3,sepa:2
+zone|largo|Al largo del Lido|45.41219|12.39746|120|200|12|3|0.35|branzin:6,barbon:4,canocia:5,orada:4,sepa:3
 #
-# ---- species: id|italiano|scientific|veneziano|min cm|max cm|weight a|b (g = a * cm^b)|EUR/kg at the market|fight 0..1|
-#      shape (fish, flat, eel, cuttle, mantis, crab)|top rgb|belly rgb|pattern|best hours (from-to)|months (1..12)
-species|go|Ghiozzo gò|Zosterisessor ophiocephalus|gò|10|25|0.0095|3.10|18|0.25|fish|95,90,62|196,188,150|spots|6-11|1,2,3,4,5,6,7,8,9,10,11,12
-species|branzin|Spigola (branzino)|Dicentrarchus labrax|branzin|25|80|0.0089|3.07|30|0.85|fish|92,104,116|230,232,236|plain|4-8,18-22|1,2,3,4,5,9,10,11,12
-species|orada|Orata|Sparus aurata|orada|20|55|0.0120|3.00|28|0.75|fish|120,130,138|222,224,226|gold|7-12,16-19|4,5,6,7,8,9,10
-species|volpina|Cefalo (muggine)|Mugil cephalus|volpina|25|60|0.0105|2.95|9|0.6|fish|80,96,110|214,218,222|stripes|9-17|3,4,5,6,7,8,9,10,11
-species|bosega|Cefalo bosega|Chelon labrosus|bosega|25|55|0.0110|2.95|8|0.55|fish|88,98,104|210,214,216|stripes|9-17|3,4,5,6,7,8,9,10,11
-species|bisato|Anguilla|Anguilla anguilla|bisato|40|90|0.0007|3.20|22|0.7|eel|58,62,40|170,160,110|plain|20-5|5,6,7,8,9,10,11
-species|sfogio|Sogliola|Solea solea|sfogio|18|35|0.0068|3.10|35|0.35|flat|120,96,70|236,230,220|spots|19-6|1,2,3,4,10,11,12
-species|passera|Passera|Platichthys flesus|passera|18|40|0.0105|3.00|12|0.35|flat|96,88,62|238,236,228|spots|0-24|1,2,3,4,11,12
-species|anguela|Latterino|Atherina boyeri|anguela|6|12|0.0060|3.10|14|0.1|fish|160,186,180|238,240,240|band|6-19|1,2,3,4,5,6,7,8,9,10,11,12
-species|barbon|Triglia|Mullus barbatus|barbon|12|25|0.0094|3.10|24|0.3|fish|208,96,80|240,210,196|plain|6-12|5,6,7,8,9,10
-species|sepa|Seppia|Sepia officinalis|sepa|10|25|0.2100|2.70|16|0.45|cuttle|120,104,86|226,214,196|zebra|17-23|2,3,4,5,6
-species|canocia|Canocchia (cicala di mare)|Squilla mantis|canocia|10|20|0.0110|3.00|20|0.3|mantis|188,178,150|226,220,200|plain|18-6|10,11,12,1,2,3
-species|moeca|Granchio (moeca)|Carcinus aestuarii|moeca|4|7|0.2500|2.90|60|0.15|crab|70,96,60|196,190,150|plain|0-24|3,4,5,10,11
+# ---- species: id|italiano|scientific|veneziano|min cm|max cm|a|b (weight g = a cm^b)|EUR/kg|strength 0..1|shape|back rgb|belly rgb|pattern|hours it bites|months|rarity 1 comune .. 4 molto rara
+# The strength feeds the line's pull, a and b are published length/weight relations (rounded).
+species|go|Ghiozzo gò|Zosterisessor ophiocephalus|gò|10|25|0.0095|3.10|18|0.25|fish|95,90,62|196,188,150|spots|6-11|1,2,3,4,5,6,7,8,9,10,11,12|1
+species|branzin|Spigola (branzino)|Dicentrarchus labrax|branzin|17|80|0.0089|3.07|30|0.85|fish|92,104,116|230,232,236|plain|4-8,18-22|1,2,3,4,5,9,10,11,12|3
+species|orada|Orata|Sparus aurata|orada|14|55|0.0120|3.00|28|0.75|fish|120,130,138|222,224,226|gold|7-12,16-19|4,5,6,7,8,9,10|3
+species|volpina|Cefalo (muggine)|Mugil cephalus|volpina|16|60|0.0105|2.95|9|0.6|fish|80,96,110|214,218,222|stripes|9-17|3,4,5,6,7,8,9,10,11|1
+species|bosega|Cefalo bosega|Chelon labrosus|bosega|16|55|0.0110|2.95|8|0.55|fish|88,98,104|210,214,216|stripes|9-17|3,4,5,6,7,8,9,10,11|2
+species|bisato|Anguilla|Anguilla anguilla|bisato|40|90|0.0007|3.20|22|0.7|eel|58,62,40|170,160,110|plain|20-5|5,6,7,8,9,10,11|4
+species|sfogio|Sogliola|Solea solea|sfogio|15|35|0.0068|3.10|35|0.35|flat|120,96,70|236,230,220|spots|19-6|1,2,3,4,10,11,12|3
+species|passera|Passera|Platichthys flesus|passera|12|40|0.0105|3.00|12|0.35|flat|96,88,62|238,236,228|spots|0-24|1,2,3,4,11,12|2
+species|anguela|Latterino|Atherina boyeri|anguela|6|12|0.0060|3.10|14|0.1|fish|160,186,180|238,240,240|band|6-19|1,2,3,4,5,6,7,8,9,10,11,12|1
+species|barbon|Triglia|Mullus barbatus|barbon|9|25|0.0094|3.10|24|0.3|fish|208,96,80|240,210,196|plain|6-12|5,6,7,8,9,10|2
+species|sepa|Seppia|Sepia officinalis|sepa|10|25|0.2100|2.70|16|0.45|cuttle|120,104,86|226,214,196|zebra|17-23|2,3,4,5,6|2
+species|canocia|Canocchia (cicala di mare)|Squilla mantis|canocia|10|20|0.0110|3.00|20|0.3|mantis|188,178,150|226,220,200|plain|18-6|10,11,12,1,2,3|3
+species|moeca|Granchio (moeca)|Carcinus aestuarii|moeca|4|7|0.2500|2.90|60|0.15|crab|70,96,60|196,190,150|plain|0-24|3,4,5,10,11|4
+#
+# ---- how each fights: id|sideways|straight out|dive|jump|thrash|turns back|seconds of a fair fight at full size
+fight|branzin|3|3|1|2|2|1|21
+fight|orada|2|2|4|0|1|1|20
+fight|volpina|3|3|0|4|1|1|17
+fight|bosega|4|2|2|1|1|1|18
+fight|bisato|1|1|4|0|5|2|20
+fight|sfogio|1|1|4|0|1|1|11
+fight|passera|2|1|4|0|1|1|12
+fight|anguela|3|1|0|2|2|2|6
+fight|barbon|3|2|2|0|2|1|10
+fight|sepa|1|4|2|0|1|4|14
+fight|canocia|1|1|3|0|4|3|10
+fight|go|2|1|4|0|1|1|9
+fight|moeca|1|1|3|0|2|3|8
+#
+# ---- the rules. legal|species:the shortest you may keep (cm),...   (EU 2019/1241, annex IX, and DPR 1639/68 for the sea's species; rounded for the game)
+legal|branzin:25,orada:20,sfogio:20,barbon:11,volpina:20,bosega:20,passera:15
+# never to be kept: the eel may only be let go again by who fishes for sport (national rules on Anguilla anguilla, 2025 and 2026)
+protected|bisato
+# fine|euros for each fish aboard that shouldn't be|how likely a check is when you moor at the market with one
+fine|60|0.6
+# cost|bait a cast (euros)|ice a kg of catch (euros)
+cost|0.35|0.6
+# trophy|how often one is hooked|what it fetches against its price
+trophy|0.03|1.6
+# junk|how often something that isn't a fish hangs on the hook|euros for bringing it ashore      then id|name|cm|kg|what is said
+junk|0.05|2
+rubbish|stivale|Stivale di gomma|34|0.9|Quarantadue, sinistro. Il destro sarà a Pellestrina.
+rubbish|bottiglia|Bottiglia|30|0.5|Niente messaggio dentro. Solo laguna.
+rubbish|ancora|Ancorotto arrugginito|46|2.4|Qualcuno, da qualche parte, sta ancora andando alla deriva.

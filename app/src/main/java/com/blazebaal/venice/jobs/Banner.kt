@@ -82,16 +82,26 @@ object Banners {
             }
             "pesca" -> {
                 val f = JobBook.fishing; val z = GameState.fishZone; val kg = "${String.format(java.util.Locale.ITALY, "%.1f", f.holdKg)} di ${f.holdCap.toInt()} kg nella stiva"
-                val m = f.holdKg / f.holdCap
+                val m = f.holdKg / f.holdCap; val v = FishingRun.visit; val hours = com.blazebaal.venice.core.FishData.markets.firstOrNull()?.hours ?: ""
+                if (v.busy) return when (v.phase) {
+                    com.blazebaal.venice.core.MarketVisit.Phase.MOOR -> b("PESCATORE", "Ormeggio in corso", "Pescheria di Rialto")
+                    com.blazebaal.venice.core.MarketVisit.Phase.UNLOAD -> b("PESCATORE", "Scarichi la cassetta", "Pescheria di Rialto")
+                    com.blazebaal.venice.core.MarketVisit.Phase.WEIGH -> b("PESCATORE", "Il pescivendolo pesa il pesce", "Pescheria di Rialto")
+                    com.blazebaal.venice.core.MarketVisit.Phase.PAID -> b("PESCATORE", "Venduto!", "Pescheria di Rialto")
+                    else -> b("PESCATORE", "Molli gli ormeggi", "Pescheria di Rialto")
+                }
                 return when (GameState.fishPhase) {
-                    0 -> if (GameState.fishMarket.isNotEmpty()) b("PESCATORE", if (GameState.fishMarketOpen) "Fermati e vendi il pescato" else "Il mercato è chiuso", GameState.fishMarket, meter = m, mt = kg)
+                    0 -> if (GameState.fishMarket.isNotEmpty()) b("PESCATORE", if (!GameState.fishMarketOpen) "La Pescheria è chiusa" else if (f.hold.isEmpty()) "Non hai pesce da vendere" else if (FishingRun.canMoor) "Accosta e ormeggia" else FishingRun.moorHint.ifEmpty { "Accosta e ormeggia" }, if (GameState.fishMarketOpen) GameState.fishMarket else hours.replaceFirstChar { it.uppercase() }, way = FishingRun.toMarket, meter = m, mt = kg)
+                         else if (FishingRun.toMarket) b("PESCATORE", "Porta il pescato a Rialto", if (FishingRun.open) "Mercato $hours" else "Ora è chiuso: $hours", true, m, kg)
                          else if (z.isNotEmpty()) b("PESCATORE", "Fermati per lanciare la canna", z, meter = m, mt = kg)
                          else b("PESCATORE", "Raggiungi una zona di pesca", GameState.wpName, true, m, kg)
-                    1 -> b("PESCATORE", "Tocca LANCIA", z, meter = m, mt = kg)
-                    2 -> b("PESCATORE", "Tocca ancora per lanciare", z)
-                    3 -> b("PESCATORE", "Aspetta che il pesce abbocchi", z)
-                    4 -> b("PESCATORE", "Abbocca! Tocca FERRA", z)
-                    5 -> b("PESCATORE", "Tieni premuto per recuperare", z)
+                    1 -> b("PESCATORE", "Tocca Prepara la canna", z, meter = m, mt = kg)
+                    2, 12 -> b("PESCATORE", "Prepari la canna", z)
+                    3, 4 -> b("PESCATORE", "Tieni premuto e lascia per lanciare", z)
+                    5, 6 -> b("PESCATORE", "Aspetta che il pesce abbocchi", z)
+                    7 -> b("PESCATORE", "Abbocca! Tira!", z)
+                    8 -> b("PESCATORE", "Recupera, ma molla sul rosso", z)
+                    13 -> b("PESCATORE", "Torni al timone", z)
                     else -> b("PESCATORE", "Preso!", z)
                 }
             }
