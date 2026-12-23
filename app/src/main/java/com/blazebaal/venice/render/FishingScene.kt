@@ -62,6 +62,9 @@ class FishingScene(private val ctx: Context) {
         } catch (e: Throwable) { android.util.Log.e("Venice", "picture $path", e) }
     }
     private var frameN = 0
+    private var trapM: Mesh? = null; private var corkM: Mesh? = null; private var flagM: Mesh? = null; private var webM: Mesh? = null; private var heapM: Mesh? = null; private var ropeM: Mesh? = null
+    private fun gearMeshes() { if (trapM != null) return; trapM = Mesh(GearMesh.trap()); corkM = Mesh(GearMesh.cork()); flagM = Mesh(GearMesh.flag()); webM = Mesh(GearMesh.web()); heapM = Mesh(GearMesh.heap()); ropeM = Mesh(tube(floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f), 6, -1.1f, 0.62f, 0.50f, 0.26f) { 1f }) }
+    private fun gearGone(free: Boolean) { if (free) for (m in arrayOf(trapM, corkM, flagM, webM, heapM, ropeM)) m?.release(); trapM = null; corkM = null; flagM = null; webM = null; heapM = null; ropeM = null }
     internal fun fish(id: String) { val r = fishes[id] ?: bring(id); r.used = frameN }
     private fun bring(id: String): FishRes {
         // room for it: the one nobody has asked for the longest goes
@@ -81,10 +84,10 @@ class FishingScene(private val ctx: Context) {
         thread?.release(); thread = null; hookM?.release(); hookM = null; worm?.release(); worm = null; quad?.release(); quad = null
         for (r in fishes.values) r.free(); fishes.clear()
         if (atlas != 0) glDeleteTextures(1, intArrayOf(atlas), 0)
-        market.release(); finder.release(); actor?.release(); forget()
+        gearGone(true); market.release(); finder.release(); actor?.release(); forget()
     }
     /** the GL context is gone, and everything in it */
-    fun lost() { gen++; made.clear(); parts.fill(null); bits.fill(null); thread = null; hookM = null; worm = null; quad = null; fishes.clear(); actor?.dropContext(); fishP = null; ringP = null; pictP = null; market.lost(); finder.lost(); forget() }
+    fun lost() { gen++; gearGone(false); made.clear(); parts.fill(null); bits.fill(null); thread = null; hookM = null; worm = null; quad = null; fishes.clear(); actor?.dropContext(); fishP = null; ringP = null; pictP = null; market.lost(); finder.lost(); forget() }
     private fun forget() { atlas = 0; asked = false; actor = null; FishingRun.cardDrawn = false; have = false; feet = false; seen = false; blend = 0f; ringT.fill(9f); lastFish = Float.NaN }
 
     // ---------------------------------------------------------------- the shoals round about, the market, the fish finder
@@ -122,7 +125,9 @@ class FishingScene(private val ctx: Context) {
         if (!on) { if (asked || actor != null) release(); return }
         load(); made.poll()?.invoke()
         frame.copyInto(me); have = true; time += dt; waveT = t; amp = a; frameN++
-        val vis = FishingRun.visit; stage.visit = if (vis.busy) vis else null
+        val vis = FishingRun.visit; stage.visit = if (vis.busy) vis else null; val gr = f.gear; stage.haul = if (gr.busy) gr else null; stage.deckId = boat
+        if (FishingRun.splashAt) { FishingRun.splashAt = false; world(me, stage.deck.sx, FishDeck.side(boat)[0] + 0.45f, 0f, pa); splash(fx, pa[0], pa[1], 0.5f) }
+        if (gr.busy) { var n = 0; for (i in gr.items.indices) if (n < 6 && !gr.items[i].c.sp.junk) { fish(gr.items[i].c.sp.id); n++ } }
         shoals.update(dt, me[12], me[13], t, a, f.away, fx); market.update(dt, me[12], me[13], look)
         if (deckFor != boat) { deckFor = boat; stage.deck = FishDeck.of(boat) }
         if (seat != null) seat.copyInto(stage.seat, 0, 0, 3)
@@ -138,7 +143,7 @@ class FishingScene(private val ctx: Context) {
         rod(dt, ph)
         world(me, tip[0], tip[1], tip[2], pa); s.tipX = pa[0]; s.tipY = pa[1]; s.tipZ = pa[2]
         // ---- you: loaded when you come into a shoal, so that nobody waits at the wheel
-        if (s.away || s.zone != null || vis.busy) {
+        if (s.away || s.zone != null || vis.busy || gr.busy || FishingRun.nearGear != null) {
             val o = actor ?: Actor(ctx).also { actor = it }
             o.want(look); o.update(me, stage.act, dt); feet = stage.up && o.ready || market.feet
         } else { feet = false; actor?.release(); actor = null }
@@ -242,10 +247,10 @@ class FishingScene(private val ctx: Context) {
         cam[0] = camX; cam[1] = camY; cam[2] = camZ
         val away = sqrt((camX - me[12]).pow(2) + (camY - me[13]).pow(2) + (camZ - me[14]).pow(2))
         lod = if (reflection || away > 15f) 2 else if (stage.up) 0 else 1
-        if (reflection) { if (stage.up) { rodAndReel(p); floating(p) }; return }
+        if (reflection) { gears(p); if (stage.up) { rodAndReel(p); floating(p) }; return }
         shoals.buoys(p, camX, camY); market.draw(p, camX, camY) { glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, atlas); p.i("uAtlas", 6) }; market.aboard(p, me, stage)
         if (f.finderLv > 0) { val d = FishDeck.dash(deckFor); show(p, level(d[0], d[1], d[2], 0f), FINDER) }
-        boxes(p, true); net(p); rodAndReel(p); line(p); floating(p); bait(p)
+        gears(p); boxes(p, true); net(p); rodAndReel(p); line(p); floating(p); bait(p)
         p.mat4("uModel", me)
     }
     /** what stands on the floor, into the boat's shadow map */
@@ -284,6 +289,53 @@ class FishingScene(private val ctx: Context) {
         show(p, put(rodM, 0.018f + stage.spool, 0f, FishStage.REEL_Z, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f), SPOOL)
         val k = cos(stage.crank); val q = sin(stage.crank)
         show(p, put(rodM, FishStage.CRANK_X, 0.024f, FishStage.REEL_Z, k, 0f, -q, 0f, 1f, 0f, q, 0f, k), HANDLE)
+    }
+
+    // ---- the nets and the traps
+    private val gq = FloatArray(3)
+    /** something afloat at (x, y), turned by [a], leaning with the wave */
+    private fun afloat(p: Program, m: Mesh?, x: Float, y: Float, a: Float, up: Float, lean: Float) {
+        val z = wave(x, y); val ax = ((wave(x + 0.4f, y) - z) * lean).coerceIn(-0.4f, 0.4f); val ay = ((wave(x, y + 0.4f) - z) * lean).coerceIn(-0.4f, 0.4f); val c = cos(a); val s = sin(a); val o = tmp
+        o[0] = c; o[1] = s; o[2] = c * ax + s * ay; o[3] = 0f; o[4] = -s; o[5] = c; o[6] = -s * ax + c * ay; o[7] = 0f; val u = 1f / sqrt(1f + ax * ax + ay * ay); o[8] = -ax * u; o[9] = -ay * u; o[10] = u; o[11] = 0f; o[12] = x; o[13] = y; o[14] = z + up; o[15] = 1f; p.mat4("uModel", o); m?.draw()
+    }
+    private fun rope(p: Program, a: FloatArray, b: FloatArray, r: Float) {
+        world(me, a[0], a[1], a[2], pa); world(me, b[0], b[1], b[2], pb); val dx = pb[0] - pa[0]; val dy = pb[1] - pa[1]; val dz = pb[2] - pa[2]; val l = sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-3f) return
+        var ex = -dy / l; var ey = dx / l; val e = sqrt(ex * ex + ey * ey); if (e < 1e-3f) { ex = 1f; ey = 0f } else { ex /= e; ey /= e }; val ux = dx / l; val uy = dy / l; val uz = dz / l; val o = tmp
+        o[0] = dx; o[1] = dy; o[2] = dz; o[3] = 0f; o[4] = ex * r; o[5] = ey * r; o[6] = 0f; o[7] = 0f; o[8] = -uz * ey * r; o[9] = uz * ex * r; o[10] = (ux * ey - uy * ex) * r; o[11] = 0f; o[12] = pa[0]; o[13] = pa[1]; o[14] = pa[2]; o[15] = 1f; p.mat4("uModel", o); ropeM?.draw()
+    }
+    /** the net between two points of the boat, [w] wide along it */
+    private fun web(p: Program, a: FloatArray, b: FloatArray, w: Float) { val c = cos(stage.act.yaw); val s = sin(stage.act.yaw); p.mat4("uModel", put(me, a[0] + s * w / 2f, a[1] - c * w / 2f, a[2], -s * w, c * w, 0f, -c, -s, 0f, a[0] - b[0], a[1] - b[1], a[2] - b[2])); webM?.draw() }
+    private fun gears(p: Program) {
+        val g = f.gear; if (g.set.isEmpty() && !g.busy && !g.laying) return; gearMeshes()
+        val wind = 0.6f + 0.2f * sin(time * 0.7f)
+        for (i in g.set.indices) {
+            val q = g.set.getOrNull(i) ?: continue; if (q.far(cam[0], cam[1]) > 450f) continue; val mine = q === g.piece && g.step >= SetGear.Step.HAUL; val left = if (mine) g.done * q.length else 0f; val rev = mine && g.reversed
+            if (!mine || rev) afloat(p, flagM, q.x, q.y, wind, 0f, 0.8f); if (q.kind == SetGear.Kind.NET && (!mine || !rev)) afloat(p, flagM, q.ex, q.ey, wind + 0.2f, 0f, 0.8f)
+            if (q.kind == SetGear.Kind.NET) corks(p, q.xy, q.n, left, rev)
+        }
+        if (g.laying) { val l = g.line; val n = l.size / 2; if (n > 1) { if (lay.size < l.size) lay = FloatArray(l.size + 64); for (i in 0 until n * 2) lay[i] = l[i]; afloat(p, flagM, lay[0], lay[1], wind, 0f, 0.8f); corks(p, lay, n, 0f, false) } }
+        if (!g.busy) return
+        if (stage.trapShown) { val t = stage.trapP; val c = cos(stage.trapYaw); val s = sin(stage.trapYaw); val k = cos(stage.trapTip); val q = sin(stage.trapTip); p.mat4("uModel", put(me, t[0], t[1], t[2], -s, c, 0f, -c * k, -s * k, q, c * q, s * q, k)); trapM?.draw() }
+        val net = g.working == SetGear.Kind.NET && (g.step == SetGear.Step.HAUL || g.step == SetGear.Step.SORT)
+        if (stage.roped) { val r = stage.rope; for (i in 0..3) rope(p, r[i], r[i + 1], if (net) 0.009f else 0.007f); if (net) { web(p, r[1], r[0], 1.0f); web(p, r[2], r[1], 0.8f); web(p, r[3], r[4], 0.5f) } }
+        if (net) { val c = cos(stage.act.yaw); val s = sin(stage.act.yaw); val d = stage.deck; val k = 0.45f + 0.35f * g.done; p.mat4("uModel", put(me, d.sx + c * 0.24f - s * 0.30f, d.sy + s * 0.24f + c * 0.30f, d.floor, k, 0f, 0f, 0f, k, 0f, 0f, 0f, 0.06f + 0.30f * g.done)); heapM?.draw() }
+    }
+    private var lay = FloatArray(128)
+    /** the corks of a net, from [from] metres on (or up to there from the end, [rev]) */
+    private fun corks(p: Program, xy: FloatArray, n: Int, from: Float, rev: Boolean) {
+        var len = 0f; for (i in 1 until n) len += hypot(xy[i * 2] - xy[i * 2 - 2], xy[i * 2 + 1] - xy[i * 2 - 1]); var m = 0f; var next = 0.8f
+        for (i in 1 until n) { val ax = xy[i * 2 - 2]; val ay = xy[i * 2 - 1]; val dx = xy[i * 2] - ax; val dy = xy[i * 2 + 1] - ay; val l = hypot(dx, dy); if (l < 0.01f) continue
+            while (next <= m + l) { val k = (next - m) / l; if (if (rev) next < len - from else next > from) { val x = ax + dx * k; val y = ay + dy * k; val d = hypot(x - cam[0], y - cam[1]); if (d < 130f && (d < 45f || (next / 1.4f).toInt() % 2 == 0)) afloat(p, corkM, x, y, atan2(dy, dx), 0.006f, 1f) }; next += 1.4f }; m += l }
+    }
+    /** what hangs in the net as it comes over the rail, and what lies on the heap */
+    private fun hauled(q: Program) {
+        val g = f.gear; if (!g.busy || g.items.isEmpty()) return; val y = stage.act.yaw; val c = cos(y); val s = sin(y); val d = stage.deck; var n = 0
+        if (g.working == SetGear.Kind.NET) for (i in g.items.indices) { val e = g.items.getOrNull(i) ?: continue; val l = min(0.55f, e.c.cm / 100f)
+            if (!e.aboard) { val k = (e.at - g.done) * g.need / 1.6f; if (k > 1f || !stage.roped) continue; val a = stage.rope[2]; val b = stage.rope[1]; val w = 0.30f * sin(i * 2.4f)
+                pose(a[0] + (b[0] - a[0]) * k - s * w + c * 0.04f, a[1] + (b[1] - a[1]) * k + c * w + s * 0.04f, a[2] + (b[2] - a[2]) * k - 0.08f, -s * 0.5f, c * 0.5f, -0.8f, 0.6f, l); Mat4.mul(me, loc, tmp); one(q, e.c.sp, tmp, 1f) }
+            else if (n < 9) { val a = i * 2.4f; val r = 0.09f + 0.05f * (n % 4); pose(d.sx + c * 0.24f - s * 0.30f + cos(a) * r, d.sy + s * 0.24f + c * 0.30f + sin(a) * r, d.floor + 0.05f + 0.28f * g.done, cos(a * 1.7f), sin(a * 1.7f), 0f, 1.45f, l); Mat4.mul(me, loc, tmp); one(q, e.c.sp, tmp, if (i % 3 == 0) 0.8f else 0.1f); n++ } }
+        else if (stage.trapShown && g.step >= SetGear.Step.ABOARD) for (i in g.items.indices) { if (i > 4) break; val e = g.items.getOrNull(i) ?: continue; val l = min(0.30f, e.c.cm / 100f); val t = stage.trapP; val o = 0.13f * (i - 2)
+            pose(t[0] - s * o, t[1] + c * o, t[2] - 0.13f + 0.02f * i, -s, c, 0f, 1.3f, l); Mat4.mul(me, loc, tmp); one(q, e.c.sp, tmp, 0.7f) }
     }
 
     // ---- the line
@@ -360,12 +412,12 @@ class FishingScene(private val ctx: Context) {
     fun fishes(vp: FloatArray, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, eye: FloatArray) {
         if (!have) return
         val s = f; val ph = s.phase; val fight = ph == Fishing.Phase.FIGHT && s.fight.depth < 0.7f; val mine = stage.up && (fight || stage.fishShown || stage.iceLid >= 0.02f)
-        if (!mine && !shoals.jumping && !(market.near && FishingRun.visit.busy)) return
+        if (!mine && !f.gear.busy && !shoals.jumping && !(market.near && FishingRun.visit.busy)) return
         val q = fishP ?: Program(FISH_VS, FISH_FS, "fish").also { fishP = it }
         q.use(); q.f("uOut", 0f); q.mat4("uVP", vp); q.vec3("uCam", eye[0], eye[1], eye[2]); q.vec3("uSunDir", sun); q.vec3("uSunCol", sunCol[0], sunCol[1], sunCol[2]); q.vec3("uSkyAmb", sky[0], sky[1], sky[2]); q.i("uTex", 6)
         cam[0] = eye[0]; cam[1] = eye[1]; cam[2] = eye[2]
         shoals.jumpers(q); if (FishingRun.visit.busy) market.fishes(q, me, stage)
-        if (!mine) return
+        hauled(q); if (!mine || f.gear.busy) return
         if (stage.iceLid >= 0.02f) for (n in max(0, s.hold.size - ON_ICE) until s.hold.size) {
             // the last ones on the ice, side by side; the one in your hands isn't there yet
             val c = s.hold[n]; if (c === s.current && stage.fishShown) continue

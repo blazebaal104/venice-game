@@ -19,7 +19,7 @@ import kotlin.math.abs
 object FishingRun {
     val on get() = JobBook.active == JobBook.FISHER.id
     /** you are away from the wheel: no driving control works, the boat lies where it is and sways */
-    val away get() = on && (f.away || visit.busy)
+    val away get() = on && (f.away || visit.busy || f.gear.busy)
     /** moored at the Pescheria: the crate ashore, the scale, the receipt (core/FishMarket) */
     val visit = MarketVisit()
     /** the market is open now; you can moor there, or what is missing; you are on your way there, with the catch */
@@ -45,7 +45,7 @@ object FishingRun {
     fun takeCues(): Int { val c = cues; cues = 0; return c }
 
     // ---- what the player does (any thread)
-    private enum class Ask { PREPARE, TAP, CHARGE, RELEASE, STRIKE, RETRIEVE, STOP, KEEP, FREE, MOOR, LEAVE, MARKET }
+    private enum class Ask { PREPARE, TAP, CHARGE, RELEASE, STRIKE, RETRIEVE, STOP, KEEP, FREE, MOOR, LEAVE, MARKET, NET, TRAP, HAUL, TUG, GOOD, ALL }
     private val asks = java.util.concurrent.ConcurrentLinkedQueue<Ask>()
     private fun ask(a: Ask) { if (on) asks.add(a) }
     /** "Prepara la canna" */
@@ -74,6 +74,37 @@ object FishingRun {
     fun leave() = ask(Ask.LEAVE)
     fun market() = ask(Ask.MARKET)
 
+    /** the nets and traps: the net out (and its end), a trap down, what is near taken up, one pull, what is kept */
+    val gear get() = f.gear; @Volatile var nearGear: com.blazebaal.venice.core.SetGear.Kind? = null; private set
+    fun net() = ask(Ask.NET); fun trap() = ask(Ask.TRAP); fun haul() = ask(Ask.HAUL); fun tug() = ask(Ask.TUG); fun sort(all: Boolean) = ask(if (all) Ask.ALL else Ask.GOOD)
+    private val gv = ArrayList<com.blazebaal.venice.core.SetGear.Ev>()
+    private fun depth(x: Float, y: Float) = solid?.let { com.blazebaal.venice.core.Sounder.bottom(x, y, it) } ?: 3f
+    /** a net needs open water about it: across a canal it would only catch boats */
+    private fun wide(x: Float, y: Float): Boolean { val s = solid ?: return true; for (i in 0 until 8) { val a = i * 0.7854f; if (s(x + kotlin.math.cos(a) * 14f, y + kotlin.math.sin(a) * 14f) > 0.5f) return false }; return true }
+    private fun still(v: Float): Boolean { if (abs(v) < 1.2f) return true; Events.post("FERMA LA BARCA", Events.WARN, "prima di alzarti dal timone", cooldownMs = 0); return false }
+    private fun gears(dt: Float, x: Float, y: Float, h: Float, v: Float, amp: Float) {
+        val g = f.gear; g.nets = if (f.gearLv >= 3) 2 else 1; g.traps = 2 + f.gearLv; g.metres = 36f + 6f * f.gearLv
+        if (!g.busy) { val e = com.blazebaal.venice.core.FishDeck.side(com.blazebaal.venice.core.BoatGarage.active); g.railX = com.blazebaal.venice.core.FishDeck.of(com.blazebaal.venice.core.BoatGarage.active).sx; g.railY = e[0] }
+        g.update(dt, x, y, h, abs(v), System.currentTimeMillis(), gv); nearGear = if (g.busy || g.laying) null else g.near(x, y)?.kind
+        for (i in gv.indices) when (val e = gv[i]) {
+            is com.blazebaal.venice.core.SetGear.Ev.Info -> { Events.post(e.t.uppercase(), if (e.good) Events.GOOD else Events.WARN, cooldownMs = 0); save() }
+            is com.blazebaal.venice.core.SetGear.Ev.Out -> Audio.event(Audio.EV_SLAP, 0.45f, x, y)
+            com.blazebaal.venice.core.SetGear.Ev.Pull -> { Audio.event(Audio.EV_ROPE, 0.55f, x, y); cueLast = Fishing.What.GRIP; cueN++ }
+            com.blazebaal.venice.core.SetGear.Ev.Splash -> { Audio.event(Audio.EV_SPLASH, 0.4f, x, y); splashAt = true }
+            com.blazebaal.venice.core.SetGear.Ev.Grip -> Audio.event(Audio.EV_GRIP, 0.8f, x, y)
+            is com.blazebaal.venice.core.SetGear.Ev.Kept -> { Audio.event(Audio.EV_ICE, 1f, x, y); Events.post(if (e.n == 0) "NIENTE DA TENERE" else "IN GHIACCIAIA: ${com.blazebaal.venice.core.Italian.count(e.n, "pesce", "pesci")}", if (e.n == 0) Events.INFO else Events.GOOD, "${kg(e.kg)} kg" + (if (e.freed > 0) " · ${e.freed} ributtati in acqua" else ""), cooldownMs = 0); save() }
+            com.blazebaal.venice.core.SetGear.Ev.Torn -> { Audio.event(Audio.EV_SCRAPE, 0.8f, x, y); Events.post("HAI STRAPPATO LA TUA RETE", Events.WARN, "passaci largo: prende meno e va rammendata", cooldownMs = 0) }
+        }
+        gv.clear()
+    }
+    /** something fell in beside the boat: for the scene */ @Volatile var splashAt = false
+    private fun sorted(all: Boolean) {
+        val g = f.gear; if (g.step != com.blazebaal.venice.core.SetGear.Step.SORT) return; val junk = g.rubbish(); val torn = 1f - (g.piece?.whole ?: 1f)
+        f.stock(g.sort(all, f.holdCap - f.holdKg, gv))
+        if (junk > 0) { f.rubbish(junk); Jobs.credit(junk * FishData.junkEur); Events.post("LAGUNA PIÙ PULITA  +€ ${(junk * FishData.junkEur).toInt()}", Events.GOOD, "${f.cleaned} rifiuti raccolti finora", cooldownMs = 0) }
+        if (torn > 0.05f) { f.spent += torn * 20f; toni("Quella rete va rammendata. Lo spago te lo segno sul conto.") }
+    }
+
     private val ev = ArrayList<Fishing.Ev>()
     /** what went wrong in the HUD (its own thread): the next tick ends the shift with it */
     @Volatile var hudFault: Throwable? = null
@@ -91,19 +122,23 @@ object FishingRun {
         ev.clear()
         val rialto = FishData.markets.first(); val m = FishData.marketAt(x, y); open = rialto.isOpen(dow, hour)
         while (true) when (asks.poll() ?: break) {
-            Ask.PREPARE -> f.prepare(ev); Ask.TAP -> if (visit.busy) visit.hasten() else f.hasten(); Ask.CHARGE -> f.charge(); Ask.RELEASE -> { f.aim = aim; f.release(h, ev) }; Ask.STRIKE -> f.strike(ev)
+            Ask.PREPARE -> if (!gear.busy && !gear.laying) f.prepare(ev); Ask.TAP -> if (visit.busy) visit.hasten() else f.hasten(); Ask.CHARGE -> f.charge(); Ask.RELEASE -> { f.aim = aim; f.release(h, ev) }; Ask.STRIKE -> f.strike(ev)
             Ask.RETRIEVE -> f.retrieve(); Ask.STOP -> f.stop(ev); Ask.KEEP -> if (f.keep(ev)) Events.post("IN GHIACCIAIA", Events.GOOD, "${kg(f.holdKg)} / ${f.holdCap.toInt()} kg", cooldownMs = 0)
             Ask.FREE -> f.letGo()
-            Ask.MOOR -> if (!f.away && !visit.busy && open && f.hold.isNotEmpty()) {
+            Ask.MOOR -> if (!f.away && !gear.busy && !gear.laying && !visit.busy && open && f.hold.isNotEmpty()) {
                 // the price is made now, at this hour: what the receipt says is what is paid
                 soldAt = System.currentTimeMillis(); soldH = hour; soldD = dow; lastSpent = 0f; f.inspect(ev)
                 if (visit.moor(x, y, h, v, com.blazebaal.venice.core.BoatGarage.active, f.weigh(rialto, soldAt))) GameState.clearWaypoint()
             }
             Ask.LEAVE -> visit.leave()
+            Ask.NET -> if (gear.laying) gear.endNet(System.currentTimeMillis(), gv) else if (!away) { if (m != null || !wide(x, y)) Events.post("QUI È TROPPO STRETTO", Events.WARN, "la rete va calata in laguna aperta", cooldownMs = 0) else if (gear.lay(x, y, gv)) Events.post("RETE IN ACQUA", Events.INFO, "vai avanti piano, si stende dietro di te", cooldownMs = 0) }
+            Ask.TRAP -> if (!away && !gear.laying && still(v)) { if (m != null) Events.post("NON AL MERCATO", Events.WARN, "cala la nassa sul bordo di un canale", cooldownMs = 0) else gear.drop(x, y, h, depth(x, y)) }
+            Ask.HAUL -> if (!away && !gear.laying && still(v)) { if (f.holdKg >= f.holdCap - 0.05f) Events.post("GHIACCIAIA PIENA", Events.WARN, "vendi prima il pescato", cooldownMs = 0) else gear.haul(x, y, h, depth(x, y), System.currentTimeMillis(), hour, month, f.zones.nearest(x, y)?.ground) }
+            Ask.TUG -> gear.tug(); Ask.GOOD -> sorted(false); Ask.ALL -> sorted(true)
             Ask.MARKET -> if (!f.away && !visit.busy) { toMarket = !toMarket; full = true }
         }
         if (f.phase == Fishing.Phase.CHARGE) f.aim = aim.coerceIn(-Fishing.AIM, Fishing.AIM)
-        f.update(dt, x, y, h, v, hour, month, ev, t, amp); talk(dt)
+        f.update(dt, x, y, h, v, hour, month, ev, t, amp); talk(dt); gears(dt, x, y, h, v, amp)
         moorHint = if (m == null || visit.busy || f.hold.isEmpty() || !open) "" else visit.missing(x, y, h, v); canMoor = m != null && open && !visit.busy && !f.away && f.hold.isNotEmpty() && moorHint.isEmpty()
         if (visit.update(dt) { market(it, x, y) }) {
             val eur = f.sell(rialto, soldD, soldH, soldAt, ev); if (eur > 0f) { Jobs.credit(eur); JobStats.task("pesca", eur) }
@@ -180,6 +215,7 @@ object FishingRun {
     fun hold(b: Boat) {
         if (!away) { held = false; return }
         if (visit.busy) { held = false; b.x = visit.bx; b.y = visit.by; b.heading = visit.bh; b.surge = 0f; b.sway = 0f; b.yawRate = 0f; return }
+        if (gear.busy) { held = false; b.x = gear.bx; b.y = gear.by; b.heading = gear.bh; b.surge = 0f; b.sway = 0f; b.yawRate = 0f; return }
         if (!held) { held = true; hx = b.x; hy = b.y; hh = b.heading }
         b.x = hx; b.y = hy; b.heading = hh; b.surge = 0f; b.sway = 0f; b.yawRate = 0f
     }
@@ -205,7 +241,7 @@ object FishingRun {
         words.clear(); prefs(ctx).edit().remove("fish_shift").apply(); save(); GameState.clearWaypoint()
     }
     /** the boat sinks, or is put somewhere else, while you are up from the wheel: back at it, nothing lost from the ice */
-    fun wreck() { if (away) { visit.abort(); f.drop(); held = false; asks.clear() } }
+    fun wreck() { if (away) { visit.abort(); f.drop(); gear.abort(); held = false; asks.clear() } }
     private fun save() { JobBook.save() }
     private fun prefs(c: android.content.Context) = c.getSharedPreferences("venice", android.content.Context.MODE_PRIVATE)
 }

@@ -37,6 +37,8 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     var fishShown = false; private set; val fishP = FloatArray(3); val fishD = floatArrayOf(1f, 0f, 0f); var fishRoll = 0f; private set
     /** at the market: the visit, while it lasts; the crate with the catch, on the ice box and then in your hands (x, y, z, turn) */
     var visit: MarketVisit? = null; val crate = FloatArray(4)
+    /** the net or a trap being worked at; the trap: its middle, how far it is tipped; the rope or the net: from the water over the rail to both hands and the deck (5 points) */
+    var haul: SetGear? = null; var trapShown = false; private set; val trapP = FloatArray(3); var trapTip = 0f; private set; /** which way it lies, with the gunwale */ var trapYaw = 0f; private set; val rope = Array(5) { FloatArray(3) }; var roped = false; private set
     var fishWag = 0f; private set
     /** the camera: eye, what it looks at, field of view (deg), how fast it follows (1/s) */
     val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; private set; var follow = 2.2f; private set
@@ -187,6 +189,8 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         val n = deck.net; netP[0] = n[0] - cos(n[3]) * 0.75f; netP[1] = n[1] - sin(n[3]) * 0.75f; netP[2] = n[2] + 0.013f; netD[0] = cos(n[3]); netD[1] = sin(n[3]); netD[2] = 0f; netRoll = n[4]
         val v = visit
         crate[0] = deck.ice[0]; crate[1] = deck.ice[1]; crate[2] = deck.ice[2] + 0.35f; crate[3] = facing(crate[0], crate[1]) - PI2
+        val hl = haul; trapShown = false; roped = false
+        if (hl != null && hl.busy) { up = true; stowed(); baited = false; bail = 0f; hookHangs(); hauling(hl, out, f.side); return }
         if (v != null && v.aboard) { up = true; stowed(); baited = false; bail = 0f; hookHangs(); unload(v.t, v.side); return }
         up = p > Fishing.Phase.READY
         when (p) {
@@ -204,6 +208,52 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         }
     }
 
+    // ---- hand over hand
+    private val hr = grip(0.012f); private val hl0 = grip(0.012f); private val tl = grip(0.012f, Grip.Kind.HOOK); private val tr = grip(0.012f, Grip.Kind.HOOK)
+    private fun mid(a: Float, b: Float, k: Float) = lerp(a, b, k)
+    /** a hand on the rope: [k] 0 stretched out over the rail .. 1 in at the hip; [free]: on its way back, higher, letting go */
+    private fun onRope(g: Grip, s: Float, k: Float, free: Float) { put(q, mid(0.60f, 0.20f, k), s * mid(0.05f, 0.12f, k), mid(1.00f, 0.98f, k) + 0.13f * free); g.p[0] = q[0]; g.p[1] = q[1]; g.p[2] = q[2]; g.axis[0] = fx * 0.95f; g.axis[1] = fy * 0.95f; g.axis[2] = -0.30f + 0.35f * k; unit(g.axis); g.back[0] = -fy * -s * 0.55f; g.back[1] = fx * -s * 0.55f; g.back[2] = 0.85f; val d = g.back[0] * g.axis[0] + g.back[1] * g.axis[1] + g.back[2] * g.axis[2]; for (i in 0..2) g.back[i] -= g.axis[i] * d; unit(g.back) }
+    private fun hauling(h: SetGear, out: Float, sd: Float) {
+        val t = h.t; val W = SetGear.WALK_S; trapYaw = out; act.bend = 0f; act.lean = 0f; act.twist = 0f
+        when (h.step) {
+            SetGear.Step.WALK -> { if (h.piece == null) { val a = act.yaw; body(deck.sx, deck.sy, deck.floor, out); put(trapP, rail(), 0f, onRail()); act.yaw = a; trapShown = true; trapTip = 0f }; walk(ramp(t, 0.5f, W - 0.2f), out); if (t < 0.45f) sit(); act.lean = 0.3f * bump(t, 0.05f, 0.4f, 0.5f, 0.9f); wide(min(t, 2.6f), sd) }
+            SetGear.Step.BACK -> { val k = ramp(t, 0.1f, W - 0.6f); walk(1f - k, out); val e = ramp(t, W - 1.15f, W - 0.5f); act.yaw = act.yaw + wrap(PI.toFloat() * ramp(t, 0.1f, 0.7f)) * (1f - e); act.yaw = lerpA(act.yaw, 0f, e); if (t > W - 0.5f) sit(); wide(1f, sd) }
+            SetGear.Step.HAUL, SetGear.Step.SORT -> {
+                standAt(out); if (h.step == SetGear.Step.SORT && h.working == SetGear.Kind.TRAP) { put(trapP, rail(), 0f, onRail()); trapShown = true; trapTip = 0f }; act.stance = 0.46f; act.stride = 0.16f; val u = sm(h.pull); val e = sin(PI.toFloat() * h.pull.coerceIn(0f, 1f)); val on = h.step == SetGear.Step.HAUL
+                // the hand that pulls comes in, the other goes out for the next length
+                if (on) { val s = if (h.hand == 0) 1f else -1f; onRope(hl0, 1f, if (h.hand == 0) u else 1f - u, if (h.hand == 0) 0f else e); onRope(hr, -1f, if (h.hand == 1) u else 1f - u, if (h.hand == 1) 0f else e); act.left = hl0; act.right = hr; act.reach = 0.16f; act.twist = s * (0.22f * (u - 0.5f)) * (0.6f + 0.6f * h.load) }
+                act.bend = 0.10f + 0.05f * h.load; act.lean = 0.10f - 0.20f * e * (0.35f + 0.65f * h.load); act.lookPitch = 0.42f
+                if (on) { val a = if (h.hand == 0) hr else hl0; val b = if (h.hand == 0) hl0 else hr; val edge = FishDeck.side(deckId)
+                    val lx = deck.sx; val sgn = if (sd > 0f) 1f else -1f; rope[0][0] = lx; rope[0][1] = sgn * (edge[0] + 0.30f); rope[0][2] = -0.05f; rope[1][0] = lx; rope[1][1] = sgn * (edge[0] - 0.02f); rope[1][2] = edge[2] + 0.02f; for (i in 0..2) { rope[2][i] = a.p[i]; rope[3][i] = b.p[i] }; put(q, 0.24f, 0.30f, 0.12f); q.copyInto(rope[4]); roped = true }
+                val c = cos(out); val s = sin(out); shotOf(deck.sx + c * 2.9f - s * 1.7f, deck.sy + s * 2.9f + c * 1.7f, deck.floor + 1.62f, deck.sx + c * 0.40f, deck.sy + s * 0.40f, deck.floor + 0.90f, 50f, 3f)
+            }
+            SetGear.Step.DROP -> {
+                standAt(out); act.stance = 0.44f; val lift = ramp(t, 0.9f, 2.0f); val over = ramp(t, 1.7f, 2.6f); val low = ramp(t, 2.5f, 3.1f)
+                put(trapP, lerp(rail(), clear(), over), 0f, lerp(lerp(onRail(), onRail() + 0.32f, lift), onRail() - 0.02f, low)); val fall = max(0f, t - SetGear.FALLS); trapP[2] -= 4.9f * min(fall, 0.42f).let { it * it } + max(0f, fall - 0.42f) * 0.55f; trapShown = trapP[2] > -1.2f; trapTip = 0.10f * sin(t * 2f)
+                val reach = bump(t, 0.1f, 0.85f, 0.95f, 1.9f); act.bend = reachDown(onRail() + 0.10f) * 0.8f * reach + 0.16f * low * (1f - ramp(t, 3.3f, 4.0f)); act.lean = 0.10f * over - 0.05f * lift * (1f - over); act.lookPitch = 0.45f
+                if (t < SetGear.FALLS + 0.05f) carryTrap() else if (t < 4.7f) { // the rope runs out through one hand
+                    onRope(hr, -1f, 0.25f + 0.20f * sin(t * 7f), 0f); act.right = hr; act.reach = 0.35f; ropeTo(hr, sd) }
+                val c = cos(out); val s = sin(out); shotOf(deck.sx + c * 3.0f - s * 1.7f, deck.sy + s * 3.0f + c * 1.7f, deck.floor + 1.62f, deck.sx + c * 0.5f, deck.sy + s * 0.5f, deck.floor + 0.85f, 52f, 3f)
+            }
+            SetGear.Step.ABOARD -> {
+                standAt(out); act.stance = 0.44f; val up1 = ramp(t, 0f, 0.95f); val inn = ramp(t, 0.8f, 1.6f); val down = ramp(t, 1.35f, 2.0f)
+                put(trapP, lerp(clear(), rail(), inn), 0f, lerp(lerp(onRail() - 0.55f, onRail() + 0.30f, up1), onRail(), down)); trapShown = true; trapTip = 0.55f * bump(t, 2.2f, 2.6f, 2.9f, 3.3f)
+                act.bend = 0.42f * (1f - up1) + reachDown(onRail() + 0.10f) * 0.8f * down * (1f - 0.6f * ramp(t, 2.9f, 3.4f)); act.lean = 0.10f * (1f - inn) - 0.08f * bump(t, 0.5f, 1f, 1.1f, 1.5f); act.lookPitch = 0.5f; if (t < 3.2f) carryTrap()
+                val c = cos(out); val s = sin(out); shotOf(deck.sx + c * 2.9f - s * 1.7f, deck.sy + s * 2.9f + c * 1.7f, deck.floor + 1.62f, deck.sx + c * 0.45f, deck.sy + s * 0.45f, deck.floor + 0.85f, 50f, 3f)
+            }
+            else -> { sit(); wide(0f, sd) }
+        }
+    }
+    /** how far before you the gunwale is, the trap lying on it (over the floor), and clear of the hull */
+    private fun rail() = (FishDeck.side(deckId)[1] - abs(deck.sy)).coerceIn(0.26f, 0.60f)
+    private fun onRail() = max(0.45f, FishDeck.side(deckId)[2] - deck.floor + 0.215f)
+    private fun clear() = min(0.84f, max(rail() + 0.36f, FishDeck.side(deckId)[0] - abs(deck.sy) + 0.24f))
+    /** both hands at the trap's ends */
+    private fun carryTrap() { for (e in 0..1) { val g = if (e == 0) tl else tr; val s = if (e == 0) 1f else -1f; g.p[0] = trapP[0] - fy * s * 0.30f; g.p[1] = trapP[1] + fx * s * 0.30f; g.p[2] = trapP[2] + 0.10f; g.axis[0] = fx; g.axis[1] = fy; g.axis[2] = 0f; g.back[0] = -fy * s * 0.9f; g.back[1] = fx * s * 0.9f; g.back[2] = 0.3f; unit(g.back) }; act.left = tl; act.right = tr; act.reach = 0.35f }
+    private fun ropeTo(g: Grip, sd: Float) { val e = FishDeck.side(deckId); val sgn = if (sd > 0f) 1f else -1f; rope[0][0] = deck.sx; rope[0][1] = sgn * (e[0] + 0.45f); rope[0][2] = -0.05f; rope[1][0] = deck.sx; rope[1][1] = sgn * (e[0] - 0.02f); rope[1][2] = e[2] + 0.02f; for (i in 0..2) { rope[2][i] = g.p[i]; rope[3][i] = g.p[i] }; put(q, 0.24f, 0.30f, 0.12f); q.copyInto(rope[4]); roped = true }
+    /** whose rail it is (core/FishDeck) */
+    var deckId = "starter"
+
     // ---- up, to the rod, the bait on the hook, the reel, the gunwale
     private fun prepare(t: Float, out: Float, sd: Float) {
         val rx = facing(rest[0], rest[1]); val bz = facing(deck.bait[0], deck.bait[1])
@@ -215,7 +265,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         if (t > 4.9f && t < 7f) stepTo(deck.bait[0], deck.bait[1], bump(t, 5.0f, 5.6f, 6.1f, 6.8f), bz)
         // down for the rod with both hands, up with it
         val low = bump(t, 2.8f, 3.6f, 3.8f, 4.7f); val toBox = bump(t, 5.0f, 5.7f, 6.1f, 6.8f)
-        act.bend = max(low * reachDown(rest[2] - deck.floor), toBox * reachDown(deck.bait[2] - deck.floor)); act.lookPitch = -0.5f * max(low, toBox)
+        act.bend = max(low * reachDown(rest[2] - deck.floor), toBox * reachDown(deck.bait[2] - deck.floor)); act.lookPitch = 0.5f * max(low, toBox)
         elev = lerp(1.05f, STANCE_E, ramp(t, 9.8f, 11.2f)); side = 0f; fwd = 0.34f; left = -0.12f; high = HOLD
         fromRest(ramp(t, 3.7f, 4.8f))
         if (t > 3.3f) { act.reach = 0.35f; rightOnRod() }
@@ -264,7 +314,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         pin.p[0] = hook[0] - fx * 0.004f; pin.p[1] = hook[1] - fy * 0.004f; pin.p[2] = hook[2] - push
         pin.axis[0] = fx * cos(tw) - fy * sin(tw); pin.axis[1] = fy * cos(tw) + fx * sin(tw); pin.axis[2] = 0.35f; unit(pin.axis)
         pin.back[0] = -fy * 0.7f - fx * 0.3f; pin.back[1] = fx * 0.7f - fy * 0.3f; pin.back[2] = -0.5f; unit(pin.back)
-        act.left = pin; act.lookPitch = -0.35f; act.reach = 0.2f
+        act.left = pin; act.lookPitch = 0.35f; act.reach = 0.2f
         if (u < 0.62f) { pinched = true; for (i in 0..2) pinch[i] = pin.p[i] }
     }
     private fun rebait(t0: Float, out: Float, down: Boolean) {
@@ -315,7 +365,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         val a = wrap(atan2(fl3[1] - deck.sy, fl3[0] - deck.sx) - out).coerceIn(-1.1f, 1.1f); val k = if (f.phase == Fishing.Phase.WAIT) ramp(t, 0f, 0.9f) else 1f
         standAt(lerpA(y0, out + a * 0.85f, k))
         ease(0.52f + 0.02f * sin(clock * 0.9f), a * 0.15f, 0.36f, -0.10f, HOLD, k); hold()
-        act.twist = lerp(tw0, 0f, k); act.lean += ((if (f.phase == Fishing.Phase.BITE) 0.10f else 0.02f) - act.lean) * min(1f, dt * 6f); act.stance = 0.36f; act.lookPitch = -0.12f
+        act.twist = lerp(tw0, 0f, k); act.lean += ((if (f.phase == Fishing.Phase.BITE) 0.10f else 0.02f) - act.lean) * min(1f, dt * 6f); act.stance = 0.36f; act.lookPitch = 0.12f
         // the handle wound once: the bail snaps shut and the slack comes in
         if (f.phase == Fishing.Phase.WAIT) { if (t in 0.35f..1.1f) turn(dt * 5f); bail = 1f - ramp(t, 0.35f, 0.5f) } else bail = 0f
         rightOnRod(); leftOnKnob(); for (i in 0..2) hook[i] = fl3[i]
@@ -332,7 +382,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         elev += (e - elev) * min(1f, dt * (if (f.t < 0.5f) 16f else 6f)); side += (f.rod * 0.85f - side) * k
         fwd += (0.34f - fwd) * k; left += (-0.10f + 0.06f * f.rod - left) * k; high += (HOLD + 0.10f * yank - high) * k; hold()
         act.lean += (-0.10f - 0.24f * g - 0.20f * yank + 0.16f * jump - act.lean) * k; act.twist += (f.rod * 0.35f - act.twist) * k
-        act.stance = 0.48f; act.stride = 0.26f; act.bend += (0.05f + 0.08f * g - act.bend) * k; act.lookPitch = -0.10f
+        act.stance = 0.48f; act.stride = 0.26f; act.bend += (0.05f + 0.08f * g - act.bend) * k; act.lookPitch = 0.10f
         // the handle turns with the winding; when the fish takes line only the spool shivers under the drag
         if (f.reeling) turn(dt * (5.5f + 5f * (1f - g).coerceIn(0f, 1f))) else if (f.fight.drag) spool = 0.002f * sin(clock * 90f)
         bail = 0f; act.reach = 0.12f
@@ -347,7 +397,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         ease(1.15f - 0.10f * lift, -0.25f, 0.30f - 0.04f * lift, -0.20f, HOLD + 0.06f, ramp(t, 0f, 0.9f)); fromRest(1f - lay)
         // down to the water with the net in the left hand, then up with the weight in it
         act.twist = lerp(tw0, 0.18f, k) * (1f - show); act.lean = lerp(ln0, 0.10f * (1f - lift), k)
-        act.bend = max(max(bend0 * (1f - ramp(t, 0f, 0.5f)), reachDown(deck.net[2] - deck.floor) * bump(t, 0f, 0.5f, 0.6f, 1.2f)), max(0.62f * bump(t, 0.6f, 1.7f, 2.1f, 3.1f), reachDown(rest[2] - deck.floor) * bump(t, 3.5f, 4.3f, 4.6f, 5.3f))); val alongside = bump(t, 0.5f, 1.2f, 2.4f, 3.4f); act.stance = lerp(act.stance, 0.46f, alongside); act.stride = 0.10f + 0.20f * alongside; act.lookPitch = -0.55f * (1f - show)
+        act.bend = max(max(bend0 * (1f - ramp(t, 0f, 0.5f)), reachDown(deck.net[2] - deck.floor) * bump(t, 0f, 0.5f, 0.6f, 1.2f)), max(0.62f * bump(t, 0.6f, 1.7f, 2.1f, 3.1f), reachDown(rest[2] - deck.floor) * bump(t, 3.5f, 4.3f, 4.6f, 5.3f))); val alongside = bump(t, 0.5f, 1.2f, 2.4f, 3.4f); act.stance = lerp(act.stance, 0.46f, alongside); act.stride = 0.10f + 0.20f * alongside; act.lookPitch = 0.55f * (1f - show)
         if (t < 4.65f) rightOnRod()
         // where the fish lies beaten (an arm and a net from the side), and where it is brought up to
         put(q, 1.55f, 0.05f, 0f); val wx = q[0]; val wy = q[1]
@@ -388,7 +438,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         val sp = f.current?.sp ?: f.hooked; val len = (f.current?.cm ?: f.hookedCm) / 100f; val way = if (sp?.shape == "flat") -1f else 1f
         put(fishP, 0.45f + 0.16f * k, 0f, 1.27f + 0.012f * sin(clock * 1.1f)); fishD[0] = fy * way; fishD[1] = -fx * way; fishD[2] = 0.08f; unit(fishD); fishRoll = 0.18f + 0.06f * sin(clock * 0.8f); fishShown = true
         fishWag = 0.10f + 1.75f * max(0f, sin(clock * 0.7f) - 0.8f) * abs(sin(clock * 17f))
-        act.bend *= 1f - k; act.lean = lerp(act.lean, 0.03f, k); act.lookPitch = -0.12f; act.twist *= 1f - k
+        act.bend *= 1f - k; act.lean = lerp(act.lean, 0.03f, k); act.lookPitch = 0.12f; act.twist *= 1f - k
         if (k > 0.25f) palms((len * 0.27f).coerceIn(0.085f, 0.19f), 0.09f * len)
     }
     /** right and left palm up under what lies at fishP, [apart] from its middle, [below] it */
@@ -430,7 +480,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     private fun unload(t: Float, sd: Float) {
         val i = deck.ice; val a = facing(i[0], i[1]); val near = bump(t, 2.1f, 2.7f, 3.0f, 3.8f)
         walk(ramp(t, 0.5f, 2.2f), a); if (t < 0.45f) sit(); if (t > 2.2f) stepTo(i[0], i[1], near, a)
-        act.lean = 0.35f * bump(t, 0.1f, 0.4f, 0.5f, 0.9f); act.twist = 0f; act.bend = reachDown(crate[2] + 0.08f - deck.floor) * bump(t, 2.1f, 2.75f, 2.95f, 3.7f); act.lookPitch = -0.4f * near
+        act.lean = 0.35f * bump(t, 0.1f, 0.4f, 0.5f, 0.9f); act.twist = 0f; act.bend = reachDown(crate[2] + 0.08f - deck.floor) * bump(t, 2.1f, 2.75f, 2.95f, 3.7f); act.lookPitch = 0.4f * near
         val k = ramp(t, 2.95f, 3.8f); put(q, 0.37f, 0f, 0.88f); crate[0] = lerp(crate[0], q[0], k); crate[1] = lerp(crate[1], q[1], k); crate[2] = lerp(crate[2], q[2], k) + 0.06f * sin(PI.toFloat() * k)
         if (t > 2.35f) { val c = cos(crate[3]); val s = sin(crate[3]); val z = crate[2] + 0.075f
             q[0] = crate[0] + c * 0.262f; q[1] = crate[1] + s * 0.262f; q[2] = z; ax[0] = -s; ax[1] = c; ax[2] = 0f; set(palm3, q, ax, c, s, -0.3f); act.right = palm3

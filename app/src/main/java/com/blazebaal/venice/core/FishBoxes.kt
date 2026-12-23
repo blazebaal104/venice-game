@@ -14,6 +14,9 @@ class FishBoxes(val lay: HudSafe.Layout) {
     val prepare: FloatArray get() { val q = min(dr - dl, 210 * s) / 2; val c = (dl + dr) / 2; return floatArrayOf(c - q, h - m - 56 * s, c + q, h - m - 8 * s) }
     /** "Vai al mercato" and what the mooring says, over it */
     val sell: FloatArray get() { val q = min(dr - dl, 180 * s) / 2; val c = (dl + dr) / 2; return floatArrayOf(c - q, h - m - 104 * s, c + q, h - m - 64 * s) }
+    /** over them: the net and the trap */
+    val net: FloatArray get() { val q = min(dr - dl, 236 * s) / 2; val c = (dl + dr) / 2; return floatArrayOf(c - q, h - m - 144 * s, c - 4 * s, h - m - 112 * s) }
+    val trap: FloatArray get() { val q = min(dr - dl, 236 * s) / 2; val c = (dl + dr) / 2; return floatArrayOf(c + 4 * s, h - m - 144 * s, c + q, h - m - 112 * s) }
     // ---- away from it: top left, how to stop, and the ice box
     val quit = box(m, m, m + 156 * s, m + 36 * s)
     val ice = box(m, m + 42 * s, m + 156 * s, m + 68 * s)

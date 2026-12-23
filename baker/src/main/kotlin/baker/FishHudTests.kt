@@ -15,8 +15,8 @@ fun fishHudTests(assets: File, world: WorldMap, test: (String, () -> String) -> 
                 val d = d0 * hud; val lay = HudSafe.Layout(w, h, d, cut); val b = FishBoxes(lay); val at = "on $w x $h at $d"
                 val hudBoxes = lay.boxes(true)
                 // at the wheel
-                if (hud == 1f) for ((k, q) in mapOf("prepare" to b.prepare, "sell" to b.sell)) { need(q[2] - q[0] > 120 * d) { "$k is narrow $at" }; for ((o, z) in hudBoxes + ("banner" to lay.banner(true, true, true).box)) need(!HudSafe.overlaps(q, z)) { "$k covers $o $at" }; n++ }
-                need(!HudSafe.overlaps(b.prepare, b.sell)) { "sell on prepare" }
+                if (hud == 1f) for ((k, q) in mapOf("prepare" to b.prepare, "sell" to b.sell, "net" to b.net, "trap" to b.trap)) { need(q[2] - q[0] > (if (k == "net" || k == "trap") 78 else 120) * d) { "$k is narrow $at" }; for ((o, z) in hudBoxes + ("banner" to lay.banner(true, true, true).box)) need(!HudSafe.overlaps(q, z)) { "$k covers $o $at" }; n++ }
+                need(!HudSafe.overlaps(b.prepare, b.sell)) { "sell on prepare" }; need(!HudSafe.overlaps(b.net, b.sell) && !HudSafe.overlaps(b.net, b.trap)) { "net on sell or trap" }
                 // away from it, moment by moment
                 val banner = lay.banner(false, true, false).box; val buttons = hudBoxes.getValue("buttons"); val card = b.card(banner[3])
                 val always = mapOf("ice" to b.ice, "banner" to banner, "buttons" to buttons)
@@ -37,6 +37,29 @@ fun fishHudTests(assets: File, world: WorldMap, test: (String, () -> String) -> 
                 need(!HudSafe.overlaps(b.keep(card), b.free(card))) { "keep on free $at" }
             }
         "$n boxes"
+    }
+    test("fishing gear: a net from the moving boat and a trap, left, saved, hauled hand over hand and sorted") {
+        if (!FishData.loaded) FishData.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
+        val z = FishData.zones.first(); var fish = 0; var good = 0; var secs = 0f; val now = 1_800_000_000_000L; val soaks = FloatArray(2)
+        for (seed in 1..40) {
+            var g = SetGear(seed * 7919L); val ev = ArrayList<SetGear.Ev>(); g.railX = -0.4f; g.railY = 1f; var x = z.x; val y = z.y
+            need(g.lay(x, y, ev)) { "no net" }; var t = 0f; while (g.laying && t < 60f) { x += 2f * 0.05f; t += 0.05f; g.update(0.05f, x, y, 0f, 2f, now, ev) }
+            need(g.set.size == 1 && g.set[0].length in 30f..40f) { "the net is ${g.set.map { it.length }}" }; need(g.left(SetGear.Kind.NET) == 0 && !g.lay(x, y, ev)) { "a second net out of nothing" }
+            need(g.drop(x, y + 30f, 0f, 4f)) { "no trap" }; t = 0f; while (g.busy && t < 30f) { t += 0.05f; g.update(0.05f, x, y + 30f, 0f, 0f, now, ev) }; need(g.set.size == 2 && !g.busy) { "the trap: ${g.set.size}, ${g.step}" }
+            // closed and opened again
+            val s = g.saveText(); g = SetGear(seed * 104729L); for (l in s.lines()) g.load(l); g.railX = -0.4f; g.railY = 1f; need(g.set.size == 2) { "lost in the save: $s" }
+            for (k in SetGear.Kind.entries) {
+                val p = g.set.first { it.kind == k }; val late = now + 600_000L; need(g.haul(p.ex, p.ey + 1f, 0f, 4f, late, 7, 5, z)) { "can't haul $k" }; need(k == SetGear.Kind.NET || !g.reversed) { "a trap from its far end" }
+                t = 0f; var lx = g.bx; while (g.step != SetGear.Step.SORT && t < 120f) { t += 0.03f; if (g.step == SetGear.Step.HAUL && g.pull > 0.75f) g.tug(); g.update(0.03f, g.bx, g.by, g.bh, 0f, late, ev); need(abs(g.bx - lx) < 1.2f && !g.bx.isNaN()) { "the boat jumps ${g.bx - lx} m" }; lx = g.bx }
+                need(g.step == SetGear.Step.SORT && g.items.all { it.aboard }) { "$k never came up: ${g.step} ${g.pulls}/${g.need}" }; secs = maxOf(secs, t); fish += g.items.size; soaks[k.ordinal] += g.items.sumOf { it.c.value(late, 3f, 1f).toDouble() }.toFloat()
+                val kept = g.sort(false, 100f, ev); need(kept.none { it.banned || it.sp.junk }) { "kept what must go back" }; good += kept.size; t = 0f; while (g.busy && t < 9f) { t += 0.05f; g.update(0.05f, g.bx, g.by, 0f, 0f, late, ev) }
+            }
+            need(g.set.isEmpty() && g.step == SetGear.Step.OUT) { "left behind: ${g.set.size}" }
+            // too fast
+            g.lay(0f, 0f, ev); g.update(0.05f, 1f, 0f, 0f, 9f, now, ev); need(!g.laying) { "laid at full speed" }
+        }
+        need(soaks[0] / 40 in 15f..260f && soaks[1] / 40 in 3f..90f) { "worth ${soaks[0] / 40} and ${soaks[1] / 40}" }
+        "${fish / 40f} fish a round, ${good / 40f} to keep, net ${(soaks[0] / 40).toInt()} EUR, trap ${(soaks[1] / 40).toInt()} EUR, hauled in ${secs.toInt()} s"
     }
     test("fishing hud: the drag aims and steers to its own side, and the hands are heard once each") {
         need(FishBoxes.aim(-500f, 2340f) > 0.5f && FishBoxes.aim(5000f, 2340f) == -Fishing.AIM && FishBoxes.aim(0f, 2340f) == 0f) { "the aim" }

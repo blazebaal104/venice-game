@@ -90,6 +90,14 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         val b = box!!; val ph = f.phase; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
         feel(ph, now)
         if (ph != Phase.CARD) { FishingRun.cardPic = null; spinA = -1; spinB = -1 }
+        val g = f.gear
+        if (g.busy) { hauling(b, pk); return }
+        if (g.laying) { button(rf(b.prepare), "CHIUDI LA RETE · ${g.out.toInt()} m", gold, true, pk, 13f); return }
+        if (!f.away && !FishingRun.visit.busy && GameState.fishMarket.isEmpty() && abs(GameState.speedKmh) < 20f) {
+            val near = FishingRun.nearGear; val nl = g.left(SetGear.Kind.NET); val tl = g.left(SetGear.Kind.TRAP)
+            if (near != null) button(rf(b.net), if (near == SetGear.Kind.NET) "SALPA LA RETE" else "SALPA LA NASSA", gold, true, pk, 11.5f) else if (nl > 0) button(rf(b.net), "CALA LA RETE", Color.GRAY, false, 0f, 11f)
+            if (tl > 0) button(rf(b.trap), "CALA NASSA · $tl", Color.GRAY, false, 0f, 11f)
+        }
         if (!f.away) {
             if (ph == Phase.READY) button(rf(b.prepare), "PREPARA LA CANNA", blue, true, pk, 15f)
             if (!FishingRun.visit.busy) { market.wheel(b, s, pk); return }
@@ -128,6 +136,25 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         shaded("trascina di lato per mirare", x, y + 4 * s, r * 1.7f, 10.5f, Theme.TEXT)
     }
 
+    /** the net or a trap: pull after pull, then what is in it */
+    private fun hauling(b: FishBoxes, pk: Float) {
+        val g = f.gear; val c = ink.c
+        if (g.step == SetGear.Step.HAUL) {
+            val r = rf(b.pull); val ready = g.pull > 0.72f; button(RectF(r.centerX() - 82 * s, r.bottom - 74 * s, r.centerX() + 82 * s, r.bottom - 14 * s), "TIRA", if (ready) gold else mix(gold, Color.BLACK, 0.35f), true, if (ready) pk else 0f, 24f)
+            val q = RectF(r.left, r.top + 26 * s, r.right, r.top + 36 * s); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(190, 6, 14, 24); c.drawRoundRect(q, 5 * s, 5 * s, ink.fill); ink.fill.color = green; c.drawRoundRect(q.left, q.top, q.left + max(10 * s, q.width() * g.done), q.bottom, 5 * s, 5 * s, ink.fill)
+            shaded(if (g.load > 0.6f) "PESA! Una mano dopo l'altra" else "Tira a tempo, una mano dopo l'altra", r.centerX(), r.top + 18 * s, r.width(), 13f, if (g.load > 0.6f) gold else Theme.TEXT)
+            return
+        }
+        if (g.step != SetGear.Step.SORT) return
+        val a = b.card(top); val r = rf(a); val bad = g.items.count { it.c.banned }; val junk = g.rubbish(); val net = g.working == SetGear.Kind.NET; ink.panel(r, 20 * s, Color.argb(150, 120, 230, 245))
+        val x = r.left + 13 * s; val w = r.width() - 26 * s; fit(if (net) "NELLA RETE" else "NELLA NASSA", x, r.top + 24 * s, w, 18f, Theme.TEXT, Theme.black)
+        var y = r.top + 44 * s; val kinds = g.items.filter { !it.c.sp.junk }.groupBy { it.c.sp }.entries.sortedByDescending { e -> e.value.sumOf { it.c.kg.toDouble() } }; val end = r.bottom - 84 * s
+        if (kinds.isEmpty()) fit(if (junk > 0) "Niente pesce" else "Vuota. Lasciala giù di più, o prova altrove", x, y, w, 12f, Theme.TEXT_DIM)
+        for ((sp, l) in kinds) { if (y > end) break; val n = l.count { it.c.banned }; fit("${l.size} × ${sp.it.substringBefore(" (")}", x, y, w * 0.46f, 13f, Theme.TEXT); fit("${num(l.sumOf { it.c.kg.toDouble() }.toFloat(), 1)} kg", x + w * 0.62f, y, w * 0.16f, 12f, Theme.TEXT_DIM, align = Paint.Align.RIGHT); if (n > 0) fit(if (sp.guarded) "protetta" else "$n piccoli", x + w, y, w * 0.34f, 11f, Color.rgb(255, 128, 112), align = Paint.Align.RIGHT); y += 17 * s }
+        val note = listOfNotNull(if (bad > 0) "$bad da liberare per legge" else null, if (junk > 0) "$junk ${if (junk == 1) "rifiuto" else "rifiuti"} da portare a terra" else null, if (g.weed > 1.2f) "alghe da togliere" else null).joinToString("  ·  ")
+        if (note.isNotEmpty()) fit(note, x, r.bottom - 58 * s, w, 11f, gold)
+        if (bad > 0) button(rf(b.free(a)), "TIENI TUTTO", Color.GRAY, false, 0f, 12f); button(rf(b.keep(a)), if (bad > 0) "TIENI I BUONI" else if (kinds.isEmpty()) "FATTO" else "IN GHIACCIO", blue, true, 0f, 13f)
+    }
     private fun pull(r: RectF, pk: Float) {
         val c = ink.c; val sv = c.save(); c.scale(1f + 0.05f * pk, 1f + 0.05f * pk, r.centerX(), r.centerY())
         ink.panel(r, 26 * s, Color.WHITE, mix(red, Color.WHITE, 0.15f * pk), Color.rgb(190, 26, 20))
@@ -222,6 +249,17 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         if (GameState.fishPhase < 0) return false
         val b = box ?: return false; val ph = f.phase; val lay = b.lay
         fun on(a: FloatArray) = x >= a[0] && x <= a[2] && y >= a[1] && y <= a[3]
+        val g = f.gear
+        if (g.busy) {
+            if (x > lay.w - lay.margin - 156 * s && y < lay.margin + 50 * s) return false
+            if (g.step == SetGear.Step.HAUL) FishingRun.tug() else if (g.step == SetGear.Step.SORT) { val a = b.card(top); if (on(b.keep(a))) { tick(); FishingRun.sort(false) } else if (g.items.any { it.c.banned } && on(b.free(a))) { tick(); FishingRun.sort(true) } }
+            return true
+        }
+        if (g.laying) { if (on(b.prepare)) { tick(); FishingRun.net(); return true }; return false }
+        if (!f.away && !FishingRun.visit.busy && GameState.fishMarket.isEmpty() && abs(GameState.speedKmh) < 20f) {
+            if (on(b.net) && (FishingRun.nearGear != null || g.left(SetGear.Kind.NET) > 0)) { tick(); if (FishingRun.nearGear != null) FishingRun.haul() else FishingRun.net(); return true }
+            if (on(b.trap) && g.left(SetGear.Kind.TRAP) > 0) { tick(); FishingRun.trap(); return true }
+        }
         if (!f.away) {
             if (ph == Phase.READY && on(b.prepare)) { tick(); FishingRun.prepare(); return true }
             if (!FishingRun.visit.busy) { val took = market.wheelDown(b, x, y); if (took) tick(); return took }

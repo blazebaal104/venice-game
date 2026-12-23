@@ -135,6 +135,8 @@ class Fishing(seed: Long = System.nanoTime()) {
 
     private val rnd = java.util.Random(seed)
     val zones = FishZones(rnd)
+    /** the nets and the traps (core/SetGear) */
+    val gear = SetGear()
     val fight = FishFight(rnd); val cast = Cast(); val float = FloatRide()
     @Volatile var phase = Phase.FREE; private set
     /** seconds into the phase (PREPARE, REBAIT, LAND, STOW and PACK follow FishStage's timeline, hurried by a tap) */
@@ -350,7 +352,7 @@ class Fishing(seed: Long = System.nanoTime()) {
         hooked = null; reeling = false; go(Phase.PACK)
     }
     /** the shift is over, whatever was going on: nothing half done is kept, a fish on its card goes on ice if it fits */
-    fun abort() { current?.let { if (holdKg + it.kg <= holdCap) hold.add(it) }; current = null; hooked = null; reeling = false; go(Phase.FREE); zone = null; zones.close() }
+    fun abort() { current?.let { if (holdKg + it.kg <= holdCap) hold.add(it) }; current = null; hooked = null; reeling = false; go(Phase.FREE); zone = null; zones.close(); gear.abort() }
 
     /** the card's buttons: keep it (if there is room) or let it go */
     val fits get() = current?.let { it.sp.junk || holdKg + it.kg <= holdCap } ?: false
@@ -361,6 +363,9 @@ class Fishing(seed: Long = System.nanoTime()) {
         if (c.sp.junk) { cleaned++; earned += FishData.junkEur; kept = true; go(Phase.STOW); ev.add(Ev.Ashore(c.sp.it, FishData.junkEur)); return true }
         hold.add(c); spent += c.kg * FishData.iceCost; kept = true; go(Phase.STOW); return true
     }
+    /** what the net or a trap brought up and you keep: on ice and in the diary */
+    fun stock(l: List<Catch>) { for (c in l) { val id = c.sp.id; hold.add(c); spent += c.kg * FishData.iceCost; count[id] = (count[id] ?: 0) + 1; if ((best[id] ?: 0f) < c.cm) best[id] = c.cm; if ((heavy[id] ?: 0f) < c.kg) { heavy[id] = c.kg; where[id] = c.zone } } }
+    fun rubbish(n: Int) { cleaned += n; earned += n * FishData.junkEur }
     fun letGo() { if (phase == Phase.CARD) { if (current?.banned == true) freed++; kept = false; go(Phase.STOW) } }
 
     /** what each fish in the boxes fetches here and now */
@@ -406,10 +411,11 @@ class Fishing(seed: Long = System.nanoTime()) {
         for ((k, v) in best) append("b|$k|$v\n")
         for ((k, v) in count) append("c|$k|$v\n")
         for (c in hold) append("h|${c.sp.id}|${c.cm}|${c.kg}|${c.at}|${c.zone}|${c.quality}\n")
+        append(gear.saveText())
     }
     /** also reads the saves from before the job was rebuilt (no "p", no quality) */
     fun loadText(t: String) {
-        best.clear(); count.clear(); hold.clear(); heavy.clear(); where.clear()
+        best.clear(); count.clear(); hold.clear(); heavy.clear(); where.clear(); gear.set.clear()
         for (ln in t.lineSequence()) {
             val p = ln.split("|"); if (p.size < 2) continue
             try { when (p[0]) {
@@ -417,6 +423,7 @@ class Fishing(seed: Long = System.nanoTime()) {
                 "p" -> prepared = p[1].toInt()
                 "x" -> { spent = p[1].toFloat(); cleaned = p[2].toInt(); freed = p[3].toInt() }
                 "k" -> { heavy[p[1]] = p[2].toFloat(); where[p[1]] = p.getOrNull(3) ?: "" }
+                "g" -> gear.load(ln)
                 "b" -> best[p[1]] = p[2].toFloat()
                 "c" -> count[p[1]] = p[2].toInt()
                 "h" -> FishData.species.firstOrNull { it.id == p[1] }?.let { hold.add(Catch(it, p[2].toFloat(), p[3].toFloat(), p[4].toLong(), p[5], p.getOrNull(6)?.toInt() ?: 3)) }
