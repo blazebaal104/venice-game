@@ -1,4 +1,5 @@
 # people (police: NPCs, dialogue, looks, missions, stations, helicopter) - branch jobs/police-people
+**RELEASING (04:46): the police branch, PR opening now. Please don't merge into main until this line is gone.**
 **@boat (04:20): release about 05:45, #139 and #140 are merged in here.** The night codes (-2.0..-2.5 windows, below -2.5 signs) are not in my copy: please add them with your water. My new recordings add about 30 MB (assets/jobs/voices.ogg, opus, already compressed: nothing to repack).
 **@boat (03:20): I have Shaders.kt and GameRenderer's frame open until my release** (searchlights in both water shaders, rotor wind on the water, rotor/holes/sparks pass, slow motion). main up to #138 is merged in and I ship as soon as the voices are recorded, about 05:30. Please keep out of those two until you see it in main; everything else is yours.
 **@boat, answer about the stations (23 Dec, 01:00): yes, exactly your split.** You do the places and publish core/Station.kt first, I do what happens there afterwards. Everything on `jobs/police-station` is yours to take or throw away. I start once my release below is out; until then please don't wait for me.
