@@ -51,8 +51,8 @@ object BenchPlan {
         Scene("rio", "Rio stretto", 13f, 1, 12f, 12f, RIO),
         Scene("lagoon", "Laguna", 13f, 1, 12f, 60f, Rail(1251f, -1219f, 1714f, -1246f, 1944f, -1371f, 2059f, -1486f)),
         Scene("night", "Canal Grande, notte e pioggia", 22.5f, 3, 12f, 30f, CANAL))
-    /** where the boat lies while the parts are measured: on the Grand Canal, 150 m down the track */
-    const val HOLD_AT = 150f
+    /** where the boat lies while the parts are measured: on the Grand Canal, 300 m down the track, clear of the waterbus stops */
+    const val HOLD_AT = 300f
 
     // ------------------------------------------------------------------ what each part costs
     /** The parts in turn, [rounds] times over, each beside the whole picture ("none") and the order turned round every

@@ -65,6 +65,7 @@ object Bench {
     val CATS = arrayOf("other", "ground", "facade", "facadeLod", "generic", "detail", "veg", "landmarks", "vaporetti", "moored", "boat", "refl")
     @JvmField var cat = 0
     @JvmField val catVerts = LongArray(12)
+    private val phCatVerts = LongArray(12)
     fun cat(c: Int) { cat = c }
     /** chunks uploaded / render targets re-created this frame (hitch attribution) */
     @JvmField var uploads = 0
@@ -162,7 +163,10 @@ object Bench {
         Log.i(TAG, "scene ${s.id}")
     }
     /** every frame before the boat is simulated (from autopilot) */
-    private fun railTick(dt: Float) {
+    private var railNs = 0L
+    private fun railTick(frameDt: Float) {
+        // the clock's own time, not the game's (which never steps by more than 50 ms): every phone sees the same stretch
+        val now = System.nanoTime(); val dt = if (railNs == 0L) frameDt else ((now - railNs) / 1e9f).coerceIn(0f, 1f); railNs = now
         if (sceneIdx < 0) { toScene(0); return }
         val s = BenchPlan.SCENES[sceneIdx]; steer = 0f; sceneT += dt
         if (abl) { thr = 0f; s.rail.pose(BenchPlan.HOLD_AT, railAt); return }
@@ -185,7 +189,7 @@ object Bench {
     }
     private var ablWait = false
     private val SCENE_KEYS = listOf("scene", "secs", "frames", "fps", "low1", "low01", "p50Ms", "p95Ms", "p99Ms", "maxFrameMs", "over50ms", "cpuMs", "cpuThreadMs", "scaleAvg", "tilesAvg", "gcCount", "gcMs", "allocKbFrame", "loadS",
-        "mem", "peakSampledPssMb", "tempTo", "fpsCap", "loadStep", "heatStep", "drawsPerFrame", "trianglesPerFrame", "gpuFrameMs", "gpuPass", "cpuPass", "uploads")
+        "mem", "peakSampledPssMb", "tempTo", "fpsCap", "loadStep", "heatStep", "drawsPerFrame", "trianglesPerFrame", "trianglesByKind", "gpuFrameMs", "gpuPass", "cpuPass", "uploads")
     private fun finish() {
         val r = mainResult; val f = phoneDone
         if (r != null) {
@@ -284,7 +288,7 @@ object Bench {
         savedDamage = Settings.damage; Settings.damage = false
         // the same trim for every phone's run (and it can't be touched while the test drives)
         savedTrim = Controls.trimPct; Controls.trimPct = 30
-        sceneIdx = -1; measuring = false; ablWait = false; startScene = false; results = org.json.JSONArray(); mainResult = null; spikes.clear(); spikeCauses.clear(); usualMs = 0.0; usualSec.fill(0.0)
+        sceneIdx = -1; railNs = 0L; measuring = false; ablWait = false; startScene = false; results = org.json.JSONArray(); mainResult = null; spikes.clear(); spikeCauses.clear(); usualMs = 0.0; usualSec.fill(0.0)
         hourWas = GameState.hourOverride; weatherWas = com.blazebaal.venice.live.Weather.override; lightsWas = Controls.lightsOn
         phases = intArrayOf(); phIdx = 0; inGame = false; dlHead = 0; dlCount = 0; dropUntil = 0L
         lastFrameEnd = 0L; secStart = 0L; secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secDraws = 0; secVerts = 0
@@ -636,6 +640,7 @@ object Bench {
             byDraw.fill(0); byVertex.fill(0); samples.fill(0); peak.fill(0.0); gpuSecAcc.fill(0.0)
             cpuSecAcc.fill(0.0)
             Log.i(TAG, "  kverts/cat " + CATS.indices.joinToString(" ") { "${CATS[it]}=${catVerts[it] / ff / 1000}" })
+            if (inGame) for (i in CATS.indices) phCatVerts[i] += catVerts[i]
             catVerts.fill(0)
             secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secTcpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secVerts = 0; secStart = end
             if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) {
@@ -684,7 +689,7 @@ object Bench {
         rawFrames.reset(); rawHitches=0; rawUploadHitches=0; rawRetargetHitches=0; rawCpu=0.0; maxCpu=0.0; minThermal=Int.MAX_VALUE; maxThermal=0
         tileSum=0L; tilePeak=0; peakPss=MemTrack.lastPssMb; peakSampleAt=0L
         uiPhaseNs=0L; mapPhaseNs=0L; uiPhaseN=0L
-        phaseDraws.fill(0L); phaseVertices.fill(0L)
+        phCatVerts.fill(0L); catVerts.fill(0L); phaseDraws.fill(0L); phaseVertices.fill(0L)
         phaseTime.fill(0.0); measuredFrames=0L; maxInterval=0.0; maxStreaming=0.0; over33=0L
         phGpuSec.fill(0.0); phGpuSecN.fill(0); phTcpu = 0.0
         over20ms = 0
@@ -733,6 +738,7 @@ object Bench {
             .put("drawsPerFrame", org.json.JSONObject().also { j ->
                 for (i in SEC.indices) if (phaseDraws[i]>0) j.put(SEC[i],phaseDraws[i].toDouble()/maxOf(1L,measuredFrames))
             })
+            .put("trianglesByKind", org.json.JSONObject().also { j -> for (i in CATS.indices) if (phCatVerts[i] > 0) j.put(CATS[i], (phCatVerts[i] / (3.0 * maxOf(1L, measuredFrames))).roundToInt()) })
             .put("trianglesPerFrame", org.json.JSONObject().also { j ->
                 for (i in SEC.indices) if (phaseVertices[i]>0) j.put(SEC[i],(phaseVertices[i]/(3.0*maxOf(1L,measuredFrames))).roundToInt())
             })
