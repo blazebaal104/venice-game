@@ -42,6 +42,8 @@ object Bench {
 
     @Volatile var active = false
     @Volatile var perf = false
+    /** the renderer's pixel-saving programs are in use (GameRenderer.fastPrograms) */
+    @Volatile var fastWalls = false
     @Volatile var autostart = false
     @Volatile var drive = false
     /** "simple" / "real" / "" (keep the saved one) */
@@ -195,7 +197,7 @@ object Bench {
         if (r != null) {
             r.put("schema", 3).put("scenes", results).put("spikes", org.json.JSONArray(spikes.sortedByDescending { it.first }.take(14).map { it.second })).put("spikeCauses", org.json.JSONObject(spikeCauses as Map<*, *>))
                 .put("textures", try { com.blazebaal.venice.render.TexAudit.json() } catch (_: Throwable) { org.json.JSONObject() }).put("vboMb", MemTrack.vbo.get() shr 20).put("vboPeakMb", MemTrack.vboPeak.get() shr 20)
-                .put("resolutionSetting", Settings.resolution).put("viewPx", "${GameState.viewW}x${GameState.viewH}")
+                .put("fastPrograms", fastWalls).put("resolutionSetting", Settings.resolution).put("viewPx", "${GameState.viewW}x${GameState.viewH}")
         }
         stopPhone(); if (r != null) f?.invoke(r)
     }

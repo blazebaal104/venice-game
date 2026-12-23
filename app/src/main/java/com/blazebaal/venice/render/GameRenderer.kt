@@ -83,7 +83,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val wallBegun = ArrayList<Program>(4); private var wallNow: Program? = null
     /** the program for a chunk's walls: the fast one, or [old] in the industrial west (its cladding, doors and decks are only there) */
     private fun wallFor(t: GpuTile, old: Program, far: Boolean, mirror: Boolean, split: Float, vp: FloatArray, mir: FloatArray, clipZ: Float, shadows: Boolean): Program {
-        val q = if (t.ox < -1400f || !Bench.on("fastwall")) old else if (old === facadeFull) facadeEast else if (old === facadeOpaque) facadeEastOpaque else wallProg(far, mirror, split > 0f)
+        val q = if (t.ox < -1400f || !fastOk || !Bench.on("fastwall")) old else if (old === facadeFull) facadeEast else if (old === facadeOpaque) facadeEastOpaque else wallProg(far, mirror, split > 0f)
         if (q !== wallNow) { wallNow = q; q.use(); if (wallBegun.none { it === q }) { wallBegun.add(q); common(q, vp, mir, clipZ, shadows); q.f("uLodSplit", split) } }
         return q
     }
@@ -93,6 +93,27 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private lateinit var genericOpaque: Program; private lateinit var facadeOpaque: Program; private lateinit var genericLowOpaque: Program; private lateinit var facadeLowOpaque: Program
     private lateinit var genericLow: Program; private lateinit var facadeLow: Program; private lateinit var groundLow: Program; private lateinit var skyLow: Program
     private var fast = false; private var day = false
+    /** the pixel-saving programs can be trusted on this phone. They draw the same picture as the ones they stand in for: if a
+     *  driver won't compile one, or the game died twice in a row within its first frames with them on (this build), the old ones are used */
+    private var fastOk = false; private var fastFrames = 0
+    private fun fastPrograms() {
+        val p = ctx.getSharedPreferences("reports", Context.MODE_PRIVATE); val key = "fastTries" + com.blazebaal.venice.BuildConfig.VERSION_CODE
+        val tries = p.getInt(key, 0); fastFrames = 0
+        fastOk = tries < 2 && try {
+                facadeEast = Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST"), "facade, east"); facadeEastOpaque = Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST", "OPAQUE"), "facade, east, whole")
+                genericOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_FS), "generic, whole"); facadeOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_FS), "facade, whole")
+                genericLowOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_LOW_FS), "generic-low, whole"); facadeLowOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_LOW_FS), "facade-low, whole")
+                genericLowDay = Program(Shaders.STD_VS, Shaders.with(Shaders.GENERIC_LOW_FS, "DAY"), "generic-low, day"); genericLowDayOpaque = Program(Shaders.STD_VS, Shaders.with(Shaders.GENERIC_LOW_FS, "DAY", "OPAQUE"), "generic-low, day, whole")
+                groundLowDay = Program(Shaders.GROUND_VS, Shaders.with(Shaders.GROUND_LOW_FS, "DAY"), "ground-low, day"); skyFast = Program(Shaders.SKY_FAST_VS, Shaders.SKY_FAST_FS, "sky-fast")
+                wallP.fill(null); for (i in intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 10)) wallMake(i)
+                waterFast = Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FAST_FS, "water-fast"); mobileLdr = Program(Shaders.POST_VS, Shaders.MOBILE_LDR_FS, "final picture, light")
+                true
+        } catch (e: Throwable) { android.util.Log.e("Venice", "the fast programs are off", e); false }
+        if (fastOk) p.edit().putInt(key, tries + 1).commit()          // written now: a driver that dies takes the game with it
+        Bench.fastWalls = fastOk
+    }
+    /** 200 frames on the water: they work here */
+    private fun fastProven() { if (fastOk && ++fastFrames == 200) ctx.getSharedPreferences("reports", Context.MODE_PRIVATE).edit().putInt("fastTries" + com.blazebaal.venice.BuildConfig.VERSION_CODE, 0).apply() }
     private lateinit var genericLowDay: Program; private lateinit var genericLowDayOpaque: Program; private lateinit var groundLowDay: Program; private lateinit var skyFast: Program; private lateinit var waterFast: Program; private lateinit var mobileLdr: Program
     /** any lamp, lit window or searchlight on */
     private fun litNow() = lampLit > 0f || winLit > 0f || headP[3] > 0f || head2P[3] > 0f || blGlowP[3] > 0f
@@ -100,7 +121,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun selectPrograms() {
         val low = Settings.simple
         // by day the light look has no lamps to work out (Shaders, DAY); the pixel-saving sky, water and final picture go with it
-        fast = low && Bench.on("fastpix"); day = fast && !litNow()
+        fast = low && fastOk && Bench.on("fastpix"); day = fast && !litNow()
         generic = if (low) (if (day) genericLowDay else genericLow) else genericFull; facade = if (low) facadeLow else facadeFull
         ground = if (low) (if (day) groundLowDay else groundLow) else groundFull; sky = if (low) (if (fast) skyFast else skyLow) else skyFull
     }
@@ -198,21 +219,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "Compilo gli shader della città" to {
             genericFull = Program(Shaders.STD_VS, Shaders.GENERIC_FS, "generic"); generic = genericFull
             facadeFull = Program(Shaders.FACADE_VS, Shaders.FACADE_FS, "facade"); facade = facadeFull
-            facadeEast = Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST"), "facade, east"); facadeEastOpaque = Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST", "OPAQUE"), "facade, east, whole")
-            genericOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_FS), "generic, whole"); facadeOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_FS), "facade, whole")
             groundFull = Program(Shaders.GROUND_VS, Shaders.GROUND_FS, "ground"); ground = groundFull
             // the cheap set: "Semplice" draws everything with them, and the far chunks always do
             genericLow = Program(Shaders.STD_VS, Shaders.GENERIC_LOW_FS, "generic-low")
             facadeLow = Program(Shaders.FACADE_VS, Shaders.FACADE_LOW_FS, "facade-low")
-            genericLowOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_LOW_FS), "generic-low, whole"); facadeLowOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_LOW_FS), "facade-low, whole")
-            genericLowDay = Program(Shaders.STD_VS, Shaders.with(Shaders.GENERIC_LOW_FS, "DAY"), "generic-low, day"); genericLowDayOpaque = Program(Shaders.STD_VS, Shaders.with(Shaders.GENERIC_LOW_FS, "DAY", "OPAQUE"), "generic-low, day, whole")
-            groundLowDay = Program(Shaders.GROUND_VS, Shaders.with(Shaders.GROUND_LOW_FS, "DAY"), "ground-low, day"); skyFast = Program(Shaders.SKY_FAST_VS, Shaders.SKY_FAST_FS, "sky-fast")
-            wallP.fill(null); for (i in intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 10)) wallMake(i)
             groundLow = Program(Shaders.GROUND_VS, Shaders.GROUND_LOW_FS, "ground-low")
         },
         "Compilo acqua e cielo" to {
             water = Program(Shaders.WATER_VS, Shaders.WATER_FS, "water")
-            waterSimple = Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FLAT_FS, "water-flat"); waterFast = Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FAST_FS, "water-fast")
+            waterSimple = Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FLAT_FS, "water-flat")
             skyFull = Program(Shaders.SKY_VS, Shaders.SKY_FS, "sky"); sky = skyFull
             skyLow = Program(Shaders.SKY_VS, Shaders.SKY_LOW_FS, "sky-low")
             depth = Program(Shaders.DEPTH_VS, Shaders.DEPTH_FS, "depth")
@@ -222,9 +237,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             brightP = Program(Shaders.POST_VS, Shaders.BRIGHT_FS, "bright")
             blurP = Program(Shaders.POST_VS, Shaders.BLUR_FS, "blur")
             compP = Program(Shaders.POST_VS, Shaders.COMPOSITE_FS, "composite")
-            mobileComposite = Program(Shaders.POST_VS, Shaders.MOBILE_FS, "mobile composite"); mobileLdr = Program(Shaders.POST_VS, Shaders.MOBILE_LDR_FS, "final picture, light")
+            mobileComposite = Program(Shaders.POST_VS, Shaders.MOBILE_FS, "mobile composite")
             dimP = Program(Shaders.POST_VS, Shaders.DIM_FS, "dim"); stageP = Program(Shaders.POST_VS, Shaders.STAGE_FS, "stage")
             copyP = Program(Shaders.POST_VS, Shaders.COPY_FS, "copy")
+            fastPrograms()
             smokeP = try { Program(Shaders.SMOKE_VS, Shaders.SMOKE_FS, "smoke") } catch (e: Throwable) { android.util.Log.e("Venice", "smoke off", e); null }
             blastP = try { Program(Shaders.BLAST_VS, Shaders.BLAST_FS, "blast") } catch (e: Throwable) { android.util.Log.e("Venice", "blast off", e); null }
             blastT = loadAtlasBitmap("fx/blast_atlas.png")
@@ -3465,7 +3481,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             return
         }
         // on the water (not the menu's flyover, which streams for its own camera)
-        adaptResolution(rawDt.coerceAtMost(0.1f))
+        adaptResolution(rawDt.coerceAtMost(0.1f)); fastProven()
         if (!Bench.scaleLock.isNaN()) scale = Bench.scaleLock
         if (!Bench.on("res70")) scale = 0.7f          // bench: what 70 % internal resolution would give
         if (!Bench.on("res75")) scale = 0.75f         // bench: Realistica's dynamic floor
@@ -4373,8 +4389,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection && Bench.on("cull")) { glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(GL_CCW) }
         // whole: this pass neither mirrors nor cuts at the water, so what is not in the band between the two facade
         // shaders is drawn by the programs without discard
-        val whole = !reflection && clipZ < -999f && Bench.on("opaque")
-        val nearF = if (facade === facadeLow) facadeLowOpaque else facadeOpaque
+        val whole = !reflection && clipZ < -999f && fastOk && Bench.on("opaque")
+        val nearF = if (!whole) facade else if (facade === facadeLow) facadeLowOpaque else facadeOpaque
         if (!reflection) Bench.cat(2)
         if (Bench.on("facade")) for (band in 0..1) {
             if (split <= 0f && band == 1 || band == 0 && !whole && split > 0f) continue
