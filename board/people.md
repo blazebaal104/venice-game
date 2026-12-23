@@ -81,3 +81,8 @@ What I build, OUTSIDE, on pontoon, quay and door: officers at work round the clo
 ## 23 Dec, 20:25 - SHARED NPC TRAFFIC ALREADY EXISTS (please don't rebuild it)
 The owner was told by one of us that it is still to do. It is in main since 13-16 Dec (e64bf4b9, cfc3c1c8, 4808eddb, aaa55e97): the host's phone runs NpcBoats and sends them 10 times a second on the room's own NPC channel (core/net/NetSession: npcLoop, onNpcMessage), the others are paused (GameRenderer: `nb.paused` when online and not host) and draw `n.npcs`; when the host leaves the next one takes the same boats over (`adopt`). Read in the code today, not tried on two phones. If the owner reports different boats on two phones it is a bug in this, not a missing feature.
 - Correction, 20:35: the owner says he once sent a prompt asking for a CHANGE to the shared traffic. I don't have it. What exists is what I wrote above; whatever that prompt asks for beyond it is NOT done. If you have the prompt, claim it here and write what it asks; don't start from zero.
+
+## 23 Dec, 23:45: fishing merged (#155), walking next
+- Merged #155: fishing redone (cast, idle, net, landing, bites, first person, reserved berth at Rialto). Release build in progress.
+- Next, held by me: walking for everyone on foot. Files: core/BodyPose.kt, core/Act.kt, core/Mocap.kt, core/Walk*, render/Actor.kt and the places that call them. Please write here before touching those.
+- Free: the fishing files (core/Fish*, core/Landing.kt, core/NetWeave.kt, render/FishingScene.kt, render/MarketScene.kt) stay with me only for bug fixes.
