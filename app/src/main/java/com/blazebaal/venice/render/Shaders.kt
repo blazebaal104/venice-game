@@ -1497,10 +1497,18 @@ void main() {
     vec3 v = normalize(uCam - vW);
     float nv = max(dot(n, v), 0.0);
     float wx5 = clamp(1.0 - nv, 0.0, 1.0); float fres = 0.02 + 0.98 * wx5 * wx5 * wx5 * wx5 * wx5;
-    vec2 roff = clamp(n.xy * 0.125 * wakeE, -0.03, 0.03)
-              * (1.0 - smoothstep(60.0, 200.0, length(uCam - vW)));
-    vec2 suv = mirrorUV + n.xy * 0.035 + roff;
-    vec3 refl = texture(uRefl, suv).rgb;
+    // what a ripple does to the mirror image: tilted towards you or away it throws it far up and down the screen, tilted
+    // sideways hardly at all, the less the flatter you look (that is what draws a lamp out into a long broken streak on
+    // a canal at night). It can't show what is under the horizon: no further up than the horizon is
+    vec3 dn = fwidth(n); float nvar = dot(dn, dn);          // how much of the ripple is lost inside this pixel
+    vec2 away = normalize(vW.xy - uCam.xy + 1e-4);
+    float even = 1.0 / (1.0 + 1400.0 * nvar);               // far off the ripples blur the light instead of throwing it about
+    float calm = even * (1.0 + 1.2 * wakeE);
+    float tip = dot(n.xy, away) * 0.26 * calm, side = (n.x * away.y - n.y * away.x) * (0.018 + 0.16 * v.z) * calm;
+    vec2 push = vec2(clamp(side, -0.04, 0.04), clamp(tip, -0.12, min(0.12, 0.45 * v.z)));
+    vec2 smear = vec2(0.0, 0.004 + min(0.026, 0.50 * sqrt(nvar)));
+    vec2 suv = mirrorUV + push;
+    vec3 refl = 0.4 * texture(uRefl, suv).rgb + 0.3 * (texture(uRefl, suv + smear * 0.8).rgb + texture(uRefl, suv - smear).rgb);
     float sh = sunShadow(vW, vec3(0, 0, 1));
     vec3 deep = vec3(0.008, 0.026, 0.021);
     float crest = clamp(dot(n.xy, -uSunDir.xy) * 4.0 + 0.3, 0.0, 1.0);
@@ -1511,7 +1519,6 @@ void main() {
     float nh = max(dot(n, h), 0.0);
     // specular anti-aliasing: where the normal changes within a pixel (distance, ripples, the camera turning) the
     // sun's highlight widens and dims instead of sparkling pixel to pixel
-    vec3 dn = fwidth(n); float nvar = dot(dn, dn);
     float sk = 1.0 / (1.0 + 900.0 * nvar);
     float p1 = max(600.0 * sk, 30.0);
     float spec = pow(nh, p1) * 40.0 * (p1 / 600.0) + pow(nh, max(80.0 * sk, 12.0)) * 0.6 * max(sk, 0.35);
