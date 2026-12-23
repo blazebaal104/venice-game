@@ -258,7 +258,7 @@ def _sl_spogliatoio():
         with at(7.25 + k * .46, y0): locker(k + 2 if k < 3 else 0 if k == 3 else k, .45, 1.85, .48, 'walnut', open_='armadietto' if k == 3 else None); k == 3 and kit()
     solid(7.02, y0, 8.40, y0 + .5, 1.9); solid(8.86, y0, 10.24, y0 + .5, 1.9); solid(8.40, y0, 8.86, y0 + .30, 1.9); spot('locker', 8.63, y0 + 1.15, -90)
     with at(8.6, -4.05): bench_slat(1.7)
-    with at(x0, -3.4, -90): basin(.5, True); mirror(.62, .60, 1.28); towel(.5, 1.35)
+    with at(x0, -3.4, -90): basin(.5, True); mirror(.62, .58, 1.56); towel(.5, 1.35)
     with at(x1, -3.3, 90): coat_hooks(4, 2)
     with at(x1, -4.5, 90): mirror(.55, 1.5, .3)
     with at(9.8, y1, 180): radiator(.8)
@@ -425,7 +425,7 @@ def _sl_armeria():
     for x in (15.9, 16.82):
         with at(x, b0): weapon_cab(.86)
     spot('keeper', 16.35, -5.02, 90)
-    X0, Y0, X1, Y1 = 17.5, -7.6, 19.0, -4.4; piece('reperti'); room('reperti', X0, Y0, X1, Y1, H, 'lino_warm', 'cream_hi')
+    X0, Y0, X1, Y1 = 17.5, -7.6, 19.0, -4.4; piece('reperti'); room('reperti', X0, Y0, X1, Y1, H, 'lino_warm', 'cream_hi'); neon(18.25, -6.0, H, 1.25, 26, .06, 90)
     wall(X1, Y1, X0, Y1, H, 'cream', [(X1 - 18.3 - .45, X1 - 18.3 + .45, 0, 2.1)], skirt='walnut'); wall(X0, Y1, X0, Y0, H, 'cream', skirt='walnut'); wall(X0, Y0, X1, Y0, H, 'cream', skirt='walnut'); wall(X1, Y0, X1, Y1, H, 'brick', skirt='walnut')
     door('reperti', 18.3, -4.3, 0, .9, 2.1, 'walnut', 'plain', None, to='reperti', style='old'); pendant(18.4, -6.0, H, .7, 34)
     with at(X0, -6.42, -90):

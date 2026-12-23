@@ -1,4 +1,4 @@
-"""Real models (Poly Haven, CC0; what isn't: docs/ANIMATION_CREDITS.md) made small enough for a phone: python3 props.py SRC_DIR OUT_DIR [names].
+"""Real models (Poly Haven, CC0; what is not: docs/MODEL_CREDITS.md) made small enough for a phone: python3 props.py SRC_DIR OUT_DIR [names].
 SRC_DIR/NAME/NAME.gltf (1k). For each: OUT/NAME.mesh and NAME_far.mesh (12 floats a corner as lib.py's: x y z, normal, u v, 80, then how open to the light it is), NAME.jpg its colours
 and NAME_a.jpg (half as big): 0 a hole, 128..255 how it shines. The foot of the thing stands at 0 0 0, metres."""
 import bpy, sys, os, math, struct, zlib, cv2, numpy as np
@@ -20,6 +20,7 @@ JOBS = {
 def pick(name, objs, which):
     objs = [o for o in objs if 'glass' not in o.name]
     if which is None: return objs
+    if which == 'B': return [o for o in objs if 'dirt' in o.name]
     if which == 'P': return [o for o in objs if 'magazine' not in o.name and 'bullet' not in o.name and 'dirty' not in o.name]
     return [o for o in objs if any(o.name == w or o.name.startswith(w + '_') for w in which)] or objs
 def pics(m, n):
@@ -77,6 +78,17 @@ def nets():
     return out
 OWN = {'bandiera_it': lambda: flag(((.03, .40, .20), (.90, .90, .88), (.72, .06, .09)), 1.), 'bandiera_rossa': lambda: flag(((.50, .05, .07),) * 5 + ((.74, .55, .16),), 2.6), 'reti': nets}
 JOBS.update({'albero': ('pachira_aquatica_01', ('pachira_aquatica_01_bark_d', 'pachira_aquatica_01_leaves_d'), 6500, 1500, 1024, 0, 1.9, 0), 'felce': ('fern_02', ('fern_02_b',), 1000, 340, 512, 0, None, 0), 'calatea': ('calathea_orbifolia_01', ('calathea_orbifolia_01_b',), 1300, 400, 512, 0, None, 0), 'anturio': ('anthurium_botany_01', ('anthurium_botany_01_c',), 1300, 400, 512, 0, None, 0)})
+JOBS.update({'giacca': ('glb:26e7c5710ca5471d9f5f977dd1499ea0', None, 2600, 560, 512, 180, None, 0), 'giacca_scura': ('glb:5645433aa729429f9b60aa33bb921bdd', None, 2900, 600, 512, 180, None, 0), 'macchina_scrivere': ('glb:1d6009449fe84fd79454c4081eb743bf', None, 3600, 700, 512, 180, .155, 0), 'stivali': ('rubber_boots', 'B', 1500, 360, 512, 0, None, 0)})
+def hang(use):
+    """a jacket modelled with its arms out, hung up: the sleeves come down, the body goes flat"""
+    P = [o.matrix_world @ v.co for o in use for v in o.data.vertices]; zt = max(p.z for p in P); w = max(abs(p.x) for p in P); zs = zt - .20 * w; sx = .27 * w; body = [p for p in P if abs(p.x) < sx * .8]; ym = sum(p.y for p in body) / len(body)
+    for o in use:
+        inv = o.matrix_world.inverted()
+        for v in o.data.vertices:
+            p = o.matrix_world @ v.co; s = 1 if p.x > 0 else -1; d = abs(p.x) - sx
+            if d > -.06 * w:
+                k = min(1., max(0., (d + .06 * w) / (.22 * w))); a = math.radians(38) * k * k * (3 - 2 * k); x = abs(p.x) - sx; z = p.z - zs; p.x = s * (sx + x * math.cos(a) + z * math.sin(a)); p.z = zs - x * math.sin(a) + z * math.cos(a)
+            p.y = ym + (p.y - ym) * .62; p.x *= .94; v.co = inv @ p
 ART = {'quadro_guardi': 'guardi_canal', 'quadro_marieschi': 'marieschi_salute', 'quadro_monet': 'monet_dario'}
 for q in ART: JOBS[q] = ('fancy_picture_frame_01', None, 860, 300, 1024, 0, None, 0)
 JOBS.update({'bandiera_it': ('own', None, 3000, 700, 512, 90, None, 0), 'bandiera_rossa': ('own', None, 3000, 700, 512, 90, None, 0), 'reti': ('own', None, 3200, 900, 512, 0, None, 0),
@@ -86,7 +98,7 @@ def one(name, src, out):
     s, which, near, far, size, rz, high, rx = JOBS[name]; bpy.ops.wm.read_factory_settings(use_empty=True)
     if s == 'own': OWN[name]()
     else: bpy.ops.import_scene.gltf(filepath=f'{src}/../glb/{s[4:]}.glb' if s.startswith('glb:') else f'{src}/{s}/{s}.gltf', merge_vertices=True)
-    obs = [o for o in bpy.data.objects if o.type == 'MESH' and o.data.materials]; use = pick(name, obs, which)
+    obs = [o for o in bpy.data.objects if o.type == 'MESH' and o.data.materials and len(o.data.polygons)]; use = pick(name, obs, which); name.startswith('giacca') and hang(use)
     for o in bpy.data.objects: o.select_set(o in use)
     bpy.context.view_layer.objects.active = use[0]
     bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM'); bpy.ops.object.make_single_user(object=True, obdata=True); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)

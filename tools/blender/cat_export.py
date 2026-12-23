@@ -38,6 +38,7 @@ def scale(M): M = M.copy(); M[:, :3, 3] = M[:, :3, 3] * S + (0, 0, -GZ * S); ret
 R = scale(rest); f = [len(vs), len(tri), nb, len(order)]; buf = struct.pack('>4i', *f)
 A = np.array(vs, np.float32); A[:, :3] = A[:, :3] * S + (0, 0, -GZ * S); buf += A.astype('>f4').tobytes() + np.array(tri, np.uint16).astype('>u2').tobytes() + np.array(par, np.int32).astype('>i4').tobytes() + np.linalg.inv(R)[:, :3].astype('>f4').tobytes()
 for k in order:
+    xy = P[k].skin('Object_8')[NOTAIL][:, :2]; c_ = (xy.min(0) + xy.max(0)) / 2; P[k].shift((-c_[0], -c_[1] - (12 if k == 'seduto' else 0), 0))
     M = scale(P[k].M); q = []
     for i in range(nb): L = M[i] if par[i] < 0 else np.linalg.inv(M[par[i]]) @ M[i]; q.append((*quat(L[:3, :3]), *L[:3, 3]))
     buf += np.array(q, np.float32).astype('>f4').tobytes()

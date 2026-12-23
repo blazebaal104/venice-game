@@ -12,6 +12,7 @@ import kotlin.math.*
 
 class Mose(private val ctx: Context) {
     companion object { /** which way he lies on his lid (radians, 0: looking along -y) */ const val TURN = -1.15f }
+    /** a small phone: no shells */ var simple = false
     var life: CatLife? = null; private set; private var data: CatData? = null
     private var vao = 0; private val bufs = IntArray(2); private var tex = 0; private var prog: Program? = null; private val m = FloatArray(16)
     private fun load(): CatLife = life ?: CatLife(ctx.assets.open("jobs/station/mose.bin").use { CatData(it) }.also { data = it }).also { life = it }
@@ -24,12 +25,12 @@ class Mose(private val ctx: Context) {
         val s = place(p) ?: return; val l = load(); val c = cos(TURN); val n = sin(TURN); val dx = x - s.x; val dy = y - s.y; l.update(dt, dx * c + dy * n, -dx * n + dy * c, eye - m[14], hypot(dx, dy) < 2.6f)
         if (!l.stroking) { handK = 0f; if (me != null && !l.stroking) { me?.release(); me = null }; return }
         if (look.isEmpty()) return; val a = me ?: Actor(ctx).also { it.want(look); me = it }
-        l.back(0.08f + 0.80f * l.strokeAt, spot); val up = l.lifted(); val hx = m[12] + c * spot[0] - n * spot[1]; val hy = m[13] + n * spot[0] + c * spot[1]; val hz = m[14] + spot[2] + 0.012f + 0.10f * up
-        val f = floatArrayOf(cos(yaw), sin(yaw)); val rest = 1f - min(1f, l.strokeT / 0.7f) * min(1f, max(0f, CatLife.STROKE - l.strokeT) / 0.6f); handK += (1f - rest - handK) * (1f - exp(-dt * 8f))
-        act.body = Act.Body.STAND; act.x = x - f[0] * 0.10f; act.y = y - f[1] * 0.10f; act.z = floor; act.yaw = yaw; act.bend = 0.20f * handK; act.lean = 0.10f * handK; act.lookPitch = -0.6f; act.twist = 0.16f * handK; act.reach = 0.25f
+        l.back(0.04f + 0.62f * l.strokeAt, spot); val up = l.lifted(); val hx = m[12] + c * spot[0] - n * spot[1]; val hy = m[13] + n * spot[0] + c * spot[1]; val hz = m[14] + spot[2] + 0.012f + 0.10f * up
+        val f = floatArrayOf(cos(yaw), sin(yaw)); val rest = 1f - min(1f, (l.strokeT - 0.35f).coerceAtLeast(0f) / 0.7f) * min(1f, max(0f, CatLife.STROKE - l.strokeT) / 0.6f); handK += (1f - rest - handK) * (1f - exp(-dt * 8f))
+        act.body = Act.Body.STAND; act.x = x - f[0] * 0.40f; act.y = y - f[1] * 0.40f; act.z = floor; act.yaw = yaw; act.bend = 0.13f * handK; act.lean = 0.10f * handK; act.lookPitch = -0.6f; act.twist = 0.16f * handK; act.reach = 0.25f
         // it comes from beside the hip up over him and goes back there
         val sx = x + f[0] * 0.35f + f[1] * 0.24f; val sy = y + f[1] * 0.35f - f[0] * 0.24f; val sz = floor + 0.85f; grip.p[0] = sx + (hx - sx) * handK; grip.p[1] = sy + (hy - sy) * handK; grip.p[2] = sz + (hz - sz) * handK + 0.10f * sin(PI.toFloat() * handK)
-        grip.axis[0] = -f[1]; grip.axis[1] = f[0]; grip.axis[2] = 0.10f; val q = 1f / sqrt(1.01f); for (i in 0..2) grip.axis[i] *= q; grip.back[0] = 0f; grip.back[1] = 0f; grip.back[2] = 1f; act.right = grip; act.left = null; a.update(one, act, dt)
+        grip.axis[0] = -f[1]; grip.axis[1] = f[0]; grip.axis[2] = 0.06f; val q = 1f / sqrt(1.0036f); for (i in 0..2) grip.axis[i] *= q; grip.back[0] = 0f; grip.back[1] = 0f; grip.back[2] = 1f; act.right = grip; act.left = null; a.update(one, act, dt)
     }
     private val VS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aB; layout(location=4) in vec4 aW;
@@ -63,7 +64,7 @@ void main() {
     }
     /** where he is, for the light there: null when this house has no cat */ fun at(p: StationPlan): FloatArray? = place(p)?.let { floatArrayOf(it.x, it.y, m[14] + 0.15f) }
     fun draw(vp: FloatArray, eye: FloatArray, sunDir: FloatArray, sun: FloatArray, amb: FloatArray, k: Float, mirror: Boolean) {
-        val l = life ?: return; if (vao == 0) gl(); val d = sqrt((eye[0] - m[12]).pow(2) + (eye[1] - m[13]).pow(2) + (eye[2] - m[14]).pow(2)); if (mirror && d > 5f) return; val sh = if (mirror || com.blazebaal.venice.ui.Settings.simple) 1 else if (d < 1.6f) 9 else if (d < 3f) 6 else if (d < 5f) 3 else 1
+        val l = life ?: return; if (vao == 0) gl(); val d = sqrt((eye[0] - m[12]).pow(2) + (eye[1] - m[13]).pow(2) + (eye[2] - m[14]).pow(2)); if (mirror && d > 5f) return; val sh = if (mirror || simple) 1 else if (d < 1.6f) 9 else if (d < 3f) 6 else if (d < 5f) 3 else 1
         val q = prog!!; q.use(); q.mat4("uVP", vp); q.mat4("uM", m); glUniform4fv(q.loc("uB[0]"), 120, l.skin, 0); q.f("uShells", sh.toFloat()); q.vec3("uCam", eye[0], eye[1], eye[2]); q.vec3("uSunDir", sunDir); q.vec3("uSun", sun[0], sun[1], sun[2]); q.vec3("uAmb", amb[0], amb[1], amb[2]); q.f("uK", k); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex); q.i("uTex", 0)
         glBindVertexArray(vao); glDrawElementsInstanced(GL_TRIANGLES, data!!.index.size, GL_UNSIGNED_SHORT, 0, sh); glBindVertexArray(0)
         if (!mirror && l.stroking) me?.let { if (it.ready) it.draw(vp, true, sunDir, sun, amb, eye, k) }

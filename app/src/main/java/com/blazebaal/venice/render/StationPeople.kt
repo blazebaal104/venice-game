@@ -32,7 +32,7 @@ class StationPeople(private val ctx: Context) {
     private var nextT = 0f; private var last: List<StationCrew.Person> = emptyList()
     private fun seen(c: StationCrew, p: StationCrew.Person): Boolean { val me = c.plan.roomAt(c.px, c.py, 0.5f); val it_ = c.plan.roomAt(p.act.x, p.act.y, 0.6f); return me == null || it_ == null || c.plan.sees(me, it_) }
     fun ready(c: StationCrew) = of === c && last.isNotEmpty() && last.all { bodies[it]?.ready == true }
-    fun shadows(c: StationCrew): List<FloatArray> = c.people.filter { it.here && bodies[it]?.ready == true }.map { floatArrayOf(it.act.x, it.act.y, if (it.seat != null) 0.44f else 0.36f, c.plan.floor(it.act.x, it.act.y)) }
+    fun shadows(c: StationCrew): List<FloatArray> = c.people.filter { it.here && bodies[it]?.ready == true }.map { floatArrayOf(it.act.x, it.act.y, if (it.seat != null) 0.44f else 0.36f, c.plan.floor(it.act.x, it.act.y)) } + (cat.at(c.plan)?.takeIf { cat.life != null }?.let { listOf(floatArrayOf(it[0], it[1], 0.27f, it[2] - 0.147f)) } ?: emptyList())
     private val dir = FloatArray(3); private val sun = FloatArray(3); private val amb = FloatArray(3)
     /** the light where somebody is: the lamps and windows by their distance; where most of it comes from, that part as a sun, the rest all round */
     fun probe(pl: StationPlan, f: StationRoomScene.Frame, x: Float, y: Float, z: Float) {

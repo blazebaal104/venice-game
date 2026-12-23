@@ -79,6 +79,7 @@ class StationPlan(val id: String, text: List<String>) {
         // a room without a floor of its own yet: its door stays shut
         for (d in doors) d.locked = !d.main && rooms.none { it.name == d.to }
     }
+    /** the room at (x, y), or the one it is seen from: the shelves behind a counter's window are in no room one walks in */ fun nearest(x: Float, y: Float) = roomAt(x, y, 0.3f) ?: rooms.minByOrNull { max(max(it.x0 - x, x - it.x1), 0f) + max(max(it.y0 - y, y - it.y1), 0f) }!!
     fun roomAt(x: Float, y: Float, m: Float = 0.12f) = rooms.firstOrNull { it.has(x, y) } ?: rooms.firstOrNull { it.has(x, y, m) }
     private val winRoom = HashMap<Window, Room>()
     /** the room a window belongs to */

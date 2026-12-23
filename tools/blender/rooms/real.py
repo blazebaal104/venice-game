@@ -18,7 +18,7 @@ def pots(n=4, w=1.4):
 def picture(n, w=.95, rz=0):
     """a painting in its frame, hung with its lower edge at z = 0; its light over it"""
     a = {'quadro_guardi': .77, 'quadro_marieschi': .77, 'quadro_monet': .77}[n]; prop(n, 0, .045, 0, 180, w / .60)
-    tube('brass', [(0, 0, w * a + .04), (0, .16, w * a + .10)], .006, 7); tube('brass', [(-w * .22, .16, w * a + .10), (w * .22, .16, w * a + .10)], .013, 9); light('AREA', (0, .17, w * a + .08), 4.5, (w * .4, .03), (1, .88, .68), (0, .02, w * a * .4))
+    tube('brass', [(0, 0, w * a + .04), (0, .20, w * a + .13)], .006, 7); tube('brass', [(-w * .24, .20, w * a + .13), (w * .24, .20, w * a + .13)], .013, 9); light('AREA', (0, .62, w * a + .30), 17, (w * .6, .08), (1, .90, .74), (0, .04, w * a * .45), spread=95)
 def cat(): pass     # Mosè is alive now (render/Cat.kt); his place is the spot 'cat'
 def goods(where):
     """what was seized: each by itself, there only while the police hold it (item_NAME). None of it stands in the bake: no shadow of a thing that isn't there"""
@@ -35,9 +35,14 @@ def tree_pot(h=2.6):
     lathe('p_dark', 0, 0, [(.24, 0), (.31, .50), (.33, .52), (.33, .56), (.295, .56), (.28, .50)], 28); disc('soil', 0, 0, .51, .29, 20); prop('albero', 0, 0, .50, h * 211 % 360, (h - .5) / 1.9); prop('felce', .10, .06, .50, 40, .62); prop('felce', -.11, -.05, .50, 200, .55); solid(-.33, -.33, .33, .33, 1.4)
 def green_wall(w, h, z=.4):
     """plants in rows out of a wall"""
-    box('p_dark', -w / 2 - .04, 0, z - .04, w / 2 + .04, .07, z + h + .04, .006); quad('soil', (w / 2, .072, z), (-w / 2, .072, z), (-w / 2, .072, z + h), (w / 2, .072, z + h)); q = random.Random(9); ny = max(2, round(h / .42)); nx = max(3, round(w / .46))
+    box('p_dark', -w / 2 - .04, 0, z - .04, w / 2 + .04, .07, z + h + .04, .006); quad('soil', (w / 2, .072, z), (-w / 2, .072, z), (-w / 2, .072, z + h), (w / 2, .072, z + h)); light('AREA', (0, .75, z + h + .35), 60, (w * .8, .1), (1, .96, .90), (0, .1, z + h * .45), spread=120); tube('p_dark', [(-w * .4, .70, z + h + .36), (w * .4, .70, z + h + .36)], .02, 10); [tube('p_dark', [(s_ * w * .3, 0, z + h + .2), (s_ * w * .3, .70, z + h + .36)], .008, 6) for s_ in (-1, 1)]; q = random.Random(9); ny = max(2, round(h / .42)); nx = max(3, round(w / .46))
     for j in range(ny):
         for i in range(nx): prop(('felce', 'calatea', 'anturio')[q.choice((0, 0, 1, 1, 2))], -w / 2 + (i + .5 + .5 * (j % 2) * .6) * w / (nx + .3), .07, z + (j + .35) * h / ny, q.uniform(-25, 25), q.uniform(.85, 1.15), rx=-58)
 def mirror(w, h, z):
     """what it shows is the room itself, drawn again from behind it by the game: only its frame and where it is"""
     box('chrome', -w / 2 - .015, 0, z - .015, w / 2 + .015, .010, z + h + .015, .003); spot('mirror', 0, .0125, z=z, w=w, h=h, dark=0)
+def jacket(x, y, z, m='p_blue', w=.40, h=.72): prop('giacca' if m == 'p_blue' else 'giacca_scura', x, y, z - .66, 180, .62)
+def typewriter(x, y, z, rz=0): prop('macchina_scrivere', x, y, z, rz + 180, 1)
+def boots(x, y, z=0, rz=0): prop('stivali', x, y, z, rz, .92)
+import things2, things3
+things2.jacket = things3.jacket = jacket

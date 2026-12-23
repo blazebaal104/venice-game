@@ -117,8 +117,11 @@ object StationVisit {
         val l = catLife; if (l != null && l.purr > 0.12f) { purrT -= dt; if (purrT <= 0f) { purrT = 3.05f; Audio.inRoom(StationSound.of("purr"), 0.62f * l.purr * near(petNear[0], petNear[1], plan ?: return), pan(petNear[0], petNear[1])) } }; if (l == null || l.purr <= 0.12f) purrT = 0f
         val f = petFrom ?: return; if (l == null || !l.stroking) { petFrom = null; you.x = f[0]; you.y = f[1]; return }
         fun sm(q: Float) = q.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
-        val s = l.strokeT; val k = sm(s / 0.9f) * (1f - sm((s - com.blazebaal.venice.core.CatLife.STROKE + 0.8f) / 0.8f)); val dx = petNear[0] - f[0]; val dy = petNear[1] - f[1]; val d = max(0.05f, hypot(dx, dy)); val go = max(0f, d - 0.74f)
-        you.x = f[0] + dx / d * go * k; you.y = f[1] + dy / d * go * k; var t = atan2(dy, dx) + 0.10f - f[2]; while (t > PI) t -= 2f * PI.toFloat(); while (t < -PI) t += 2f * PI.toFloat(); you.yaw = f[2] + t * k; you.pitch = f[3] + (atan2(petNear[2] + 0.02f - you.eye, 0.74f) + 0.12f - f[3]) * k
+        val s = l.strokeT; val k = sm(s / 1.1f) * (1f - sm((s - com.blazebaal.venice.core.CatLife.STROKE + 0.8f) / 0.8f)); val dx = f[0] - petNear[0]; val dy = f[1] - petNear[1]; val d = max(0.05f, hypot(dx, dy))
+        // round to his side, the nearer one: from in front the arm would go through his face
+        fun near(a: Float): Float { var t = a; while (t > PI) t -= 2f * PI.toFloat(); while (t < -PI) t += 2f * PI.toFloat(); return t }
+        val from = atan2(dy, dx); val face = com.blazebaal.venice.render.Mose.TURN - PI.toFloat() / 2f; val a = near(face + PI.toFloat() / 2f - from); val b = near(face - PI.toFloat() / 2f - from); val at = from + (if (abs(a) < abs(b)) a else b) * k; val r = d + (0.54f - d) * k
+        you.x = petNear[0] + cos(at) * r; you.y = petNear[1] + sin(at) * r; you.yaw = f[2] + near(at + PI.toFloat() + 0.06f - f[2]) * k; you.pitch = f[3] + (atan2(petNear[2] - you.eye, 0.54f) + 0.20f - f[3]) * k
     }
     private fun pan(x: Float, y: Float): Float { val dx = x - you.x; val dy = y - you.y; val d = hypot(dx, dy); return if (d < 0.3f) 0f else ((dx * sin(you.yaw) - dy * cos(you.yaw)) / d * min(1f, d / 2f)).coerceIn(-1f, 1f) }
     private fun near(x: Float, y: Float, p: StationPlan): Float { val d = hypot(x - you.x, y - you.y); return 1f / (1f + (d / 2.6f).pow(1.7f)) }

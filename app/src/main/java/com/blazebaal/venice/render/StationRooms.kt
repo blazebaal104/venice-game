@@ -195,13 +195,13 @@ void main() { float r = length(vUv); o = vec4(0.0, 0.0, 0.0, vA.x * pow(max(0.0,
         }
         val glass = looking(p, from, e, f, w, h, outK, target.isHdr, people)
         target.bind(); glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
-        all(p, from, vp, e, f, outK, false, w, h); if (glass != null) silver(glass, vp, e, outK, w, h); shades(f, vp); people(vp, e, false); panes(p, from, vp, e, f, outK)
+        all(p, from, vp, e, f, outK, false, w, h); if (glass != null) for (k in p.spots) if (k.kind == "mirror" && abs(cos(k.a - glass.a) - 1f) < 1e-3f && abs((k.x - glass.x) * cos(glass.a) + (k.y - glass.y) * sin(glass.a)) < 0.01f) silver(k, vp, e, outK, w, h); shades(f, vp); people(vp, e, false); panes(p, from, vp, e, f, outK)
     }
     // ---- the real models: each kind once, with a picture of its own; the small version from a few steps away
     private val stuff = HashMap<String, Int>()
     private fun models(q: Program, p: StationPlan, from: StationPlan.Room?, e: FloatArray) {
         for (k in p.props) {
-            val t = stuff[k.name] ?: continue; if (k.tag != "-" && !have(k.tag)) continue; val rm = p.roomAt(k.x, k.y, 0.5f); if (from != null && (rm == null || !p.sees(from, rm))) continue; val d = hypot(k.x - e[0], k.y - e[1])
+            val t = stuff[k.name] ?: continue; if (k.tag != "-" && !have(k.tag)) continue; if (from != null && !p.sees(from, p.nearest(k.x, k.y))) continue; val d = hypot(k.x - e[0], k.y - e[1])
             val v = (if (d > 4.5f) parts["p:${k.name}_far"] else null) ?: parts["p:${k.name}"] ?: continue; q.mat4("uM", k.m); glUniform4fv(q.loc("uCube[0]"), 6, k.cube, 0); bind(4, t); v.draw()
         }
         q.mat4("uM", id); bind(4, live[1])

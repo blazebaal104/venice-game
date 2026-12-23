@@ -29,7 +29,7 @@ class CatLife(val data: CatData, seed: Long = 5L) {
     private var lid = 1f; private var blink = 0f; private var blinkT = 3f; private val ear = FloatArray(2); private val earV = FloatArray(2); private var earT = 2f; private var tailT = 4f; private var tail = 0f; private var tailTo = 0f; private var lookY = 0f; private var lookP = 0f; private var wanderT = 0f; private var wanderY = 0f; private var wanderP = 0f
     /** what draws him takes these: 3 rows of 4 a bone, from the model's rest to where it is now (metres, the ground at 0, looking along -y) */ val skin = FloatArray(data.bones * 12)
     private val m = FloatArray(data.bones * 12); private val extra = arrayOfNulls<FloatArray>(data.bones); private val ex = Array(28) { FloatArray(9) }; private var exN = 0
-    companion object { const val STROKE = 6.4f; const val HIPS = 1; const val SPINE = 10; const val NECK = 22; const val NECK1 = 23; const val HEAD = 24; const val TAIL = 27; const val EAR = 34; const val LID = 36 }
+    companion object { const val STROKE = 7.2f; const val HIPS = 1; const val SPINE = 10; const val NECK = 22; const val NECK1 = 23; const val HEAD = 24; const val TAIL = 27; const val EAR = 34; const val LID = 36 }
 
     /** somebody strokes him. A sleeping cat wakes up a little for it */
     fun stroke() { if (pet >= 0f) return; pet = 0f; if (does == Does.CURL || does == Does.SLEEP) { go(Does.WATCH, 20f); next = Does.SIT } else left = max(left, STROKE + 6f) }
@@ -48,7 +48,7 @@ class CatLife(val data: CatData, seed: Long = 5L) {
         // from one pose into the next in about a second and a half; two at a time, never a mush of three
         val k = 1f - exp(-dt * 2.3f); var sum = 0f; for (i in 0..4) { w[i] += ((if (i == does.ordinal) 1f else 0f) - w[i]) * k; sum += w[i] }; for (i in 0..4) w[i] /= sum
         if (pet >= 0f) { pet += dt; if (pet > STROKE) pet = -1f }
-        val on = if (pet >= 0f) sm((pet - 0.7f) / 0.5f) * (1f - sm((pet - STROKE + 0.9f) / 0.7f)) else 0f; petted += (on - petted) * (1f - exp(-dt * 6f)); strokeAt = strokePlace(pet)
+        val on = if (pet >= 0f) sm((pet - 1.0f) / 0.5f) * (1f - sm((pet - STROKE + 0.9f) / 0.7f)) else 0f; petted += (on - petted) * (1f - exp(-dt * 6f)); strokeAt = strokePlace(pet)
         purr += ((if (petted > 0.2f) 1f else if (does == Does.CURL) 0.06f else 0f) - purr) * (1f - exp(-dt * (if (petted > 0.2f) 1.6f else 0.35f)))
         val asleep = does == Does.CURL || does == Does.SLEEP
         // eyelids: shut asleep, half shut when he is stroked, now and then a blink
@@ -64,8 +64,8 @@ class CatLife(val data: CatData, seed: Long = 5L) {
         lookY += (yaw - lookY) * (1f - exp(-dt * 3.4f)); lookP += (pitch - lookP) * (1f - exp(-dt * 3.4f)); pose()
     }
     /** the hand's way: down the back from the neck to the tail, lifted, and again */
-    private fun strokePlace(p: Float): Float { if (p < 0f) return 0f; val u = ((p - 0.9f) / 1.55f).coerceAtLeast(0f); val f = u - floor(u); return if (f < 0.72f) sm(f / 0.72f) else 1f - sm((f - 0.72f) / 0.28f) }
-    /** how far the hand is off him on its way back to the neck, 0..1 */ fun lifted(): Float { if (pet < 0f) return 1f; val u = ((pet - 0.9f) / 1.55f).coerceAtLeast(0f); val f = u - floor(u); val up = if (f < 0.72f) 0f else sin(PI.toFloat() * (f - 0.72f) / 0.28f); return max(up, 1f - sm((pet - 0.45f) / 0.5f) * (1f - sm((pet - STROKE + 0.8f) / 0.7f))) }
+    private fun strokePlace(p: Float): Float { if (p < 0f) return 0f; val u = ((p - 1.2f) / 1.55f).coerceAtLeast(0f); val f = u - floor(u); return if (f < 0.72f) sm(f / 0.72f) else 1f - sm((f - 0.72f) / 0.28f) }
+    /** how far the hand is off him on its way back to the neck, 0..1 */ fun lifted(): Float { if (pet < 0f) return 1f; val u = ((pet - 1.2f) / 1.55f).coerceAtLeast(0f); val f = u - floor(u); val up = if (f < 0.72f) 0f else sin(PI.toFloat() * (f - 0.72f) / 0.28f); return max(up, 1f - sm((pet - 0.75f) / 0.5f) * (1f - sm((pet - STROKE + 0.8f) / 0.7f))) }
 
     private fun turn(b: Int, ax: Float, ay: Float, az: Float, a: Float) {
         val m = ex[exN++]; val c = cos(a); val s = sin(a); val q = 1f - c; m[0] = c + ax * ax * q; m[1] = ax * ay * q - az * s; m[2] = ax * az * q + ay * s; m[3] = ay * ax * q + az * s; m[4] = c + ay * ay * q; m[5] = ay * az * q - ax * s; m[6] = az * ax * q - ay * s; m[7] = az * ay * q + ax * s; m[8] = c + az * az * q
