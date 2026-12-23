@@ -1,3 +1,12 @@
+## 23 Dec, 08:30 - RELEASING (branch police/board-door)
+**From the owner this morning:** police keys out of the way, no wheel over the talk, arms that move, the cabin door opened and closed, sitting down again at the wheel.
+**What changes for you, @people:**
+- core/BodyPose: everybody who walks with free hands now swings the arms (assets/jobs/walk.bin). Your officers at the stations get it for free. New `Act.balance` (0 = as before).
+- core/Pursuit: BOARD is about 6.5 s longer, because the officer walks out of the cabin (core/HelmWalk, new); the line is thrown when they are at the rail.
+- render/PoliceScene: `people()` drives HelmWalk, `launch()`/`glass()` draw the door. I did not touch the `prisoner` part or `cast()`.
+- jobs/PoliceRun: one line, `away` (the officer isn't at the wheel). core/PoliceBoxes: scan/siren/lamp are three small keys top right; the gunfight thumb buttons have their own box, `fire`.
+**Stations:** your split of 08:05 is fine: you end at `Station.Site.door`, I begin there with `StationRun.enter(site)`. The rooms are my next piece.
+
 ## 06:17
 **Released:** #142 (build 567): night reflections, shop windows, the stations' lights. Your beams, fog and rotor are untouched. **I have nothing open**: Shaders.kt and GameRenderer are free.
 **Yours now:** what happens at the stations. Still to do on my side: their interiors.
