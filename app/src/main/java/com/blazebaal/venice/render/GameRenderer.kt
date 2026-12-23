@@ -281,7 +281,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         rooms?.lost(); roomFolk?.lost(); roomShot = null; roomNo = -1; StationVisit.lostGl()
         wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
-        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost(); station.lost(); heli.lost(); gunfight.lost()
+        remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost(); station.lost(); fuelBoats.lost(); heli.lost(); gunfight.lost()
         GameState.bootProgress = 0f; GameState.bootStage = boot[0].first; GameState.booted = false
         glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE)
         Reports.setGpu(ctx, glGetString(GL_RENDERER) ?: "")
@@ -2878,7 +2878,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val INTRO_S = 4.2f
     private val passengers by lazy { Passengers(ctx) }
     /** the police job's boat, suspect, officer and lights (render/PoliceScene) */
-    private val police = PoliceScene(ctx); private val station = StationScene(ctx)
+    private val police = PoliceScene(ctx); private val station = StationScene(ctx); private val fuelBoats = FuelBoatScene(ctx)
     /** a fault in the police's picture ends the shift and leaves GL as the next pass expects it: it never closes the game */
     private var stationBad = false
     private inline fun stationSafe(what: String, f: () -> Unit) { if (!stationBad) try { f() } catch (e: Throwable) { android.util.Log.e("Venice", "station $what", e); SelfTest.fault("station $what: ${e.javaClass.simpleName} ${e.message}"); stationBad = true; resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glBindVertexArray(0) } }
@@ -3660,6 +3660,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         Bench.sec(20)
         policeSafe("update") { if (police.on) moored?.let { mb -> mb.playerVehicle = svc?.model ?: "taxi"; mb.posePlayer(boat.x, boat.y, boat.heading, boat.surge, boat.time, boat.waveAmp); police.update(if (paused) 0f else dt, mb.playerModel, wheelAng, thr, jobLook(), seenFn) }
         else { police.release(); heli.release(); gunfight.release() }
+        stationSafe("fuel boats") { fuelBoats.update(camX, camY, boat.time, boat.waveAmp) }
         stationSafe("update") { station.update(if (paused) 0f else sdt, camX, camY) }
         police.solid = { x, y -> world.solid(x, y) > 0.35f }; for (w in police.wet) { fx.burst(w[0], w[1], w[2]); Audio.event(Audio.EV_SPLASH, 0.35f + w[2] * 1.4f) }; police.wet.clear()
         if (police.on) { police.folk(if (paused) 0f else dt, boat.time, boat.waveAmp); DayFogNow(); gunTick(if (paused) 0f else sdt); heli.update(if (paused) 0f else dt, com.blazebaal.venice.jobs.PoliceRun.chasing, camX, camY, camZ) } }
@@ -3982,7 +3983,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val proj = Mat4.perspective(Math.toRadians((camFov + (46f - camFov) * focusK + (52f - camFov) * eyesK).toDouble()).toFloat(), sc.w.toFloat() / sc.h, if (mode == 2 || filming || eyesK > 0f) 0.1f else 0.3f, max(700f, drawDist * 1.6f),sceneProjection)
         if (wsShiftOn) { proj[8] += wsShiftX; proj[9] += wsShiftY }
         // the cut to the engine that goes up, and nobody's eyes
-        cutShot = (com.blazebaal.venice.jobs.ArmedRun.camera() ?: com.blazebaal.venice.jobs.StationRun.camera())?.also { v -> camX = v[0]; camY = v[1]; camZ = v[2]; view = Mat4.lookAt(camX, camY, camZ, v[3], v[4] + 0.001f, v[5], 0f, 0f, 1f, sceneView); camSX = Float.NaN } != null
+        cutShot = (com.blazebaal.venice.jobs.ArmedRun.camera() ?: com.blazebaal.venice.jobs.StationRun.camera() ?: FuelBoats.view)?.also { v -> camX = v[0]; camY = v[1]; camZ = v[2]; view = Mat4.lookAt(camX, camY, camZ, v[3], v[4] + 0.001f, v[5], 0f, 0f, 1f, sceneView); camSX = Float.NaN } != null
         val vp = Mat4.mul(proj, view,sceneVP)
         val cullYaw=atan2(-view[6],-view[2])
         cullPadding=CityFrustum.padding(if(previousCullYaw.isNaN()) 0f else LiveBoats.wrap(cullYaw-previousCullYaw),rawDt)
@@ -4480,6 +4481,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             glUniform4f(generic.loc("uTilt"), 0f, 0f, 0f, 0f)
         }
         if (remotes.isNotEmpty()) drawRemotes()
+        stationSafe("fuel boats") { fuelBoats.draw(generic, reflection, camX, camY, seenFn) }
         if (!reflection && station.on) stationSafe("things") { station.things(generic, seenFn) }
         if (police.on) policeSafe("others") {
             police.others(generic, reflection, camX, camY, boat.time, boat.waveAmp, seenFn)

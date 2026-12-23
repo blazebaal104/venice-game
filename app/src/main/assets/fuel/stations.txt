@@ -5,6 +5,6 @@ vulcano|1|real|Carburanti Vulcano|VULCANO|Cannaregio · Fondamente Nove|-154.74|
 sanpietro|1|real|Cantiere Motonautico S. Pietro|S.PIETRO|Castello · San Pietro di Castello|1670.11|154.98|157.50|12.00|8.40|0.60|-1.75|1.040|benzina,gasolio|
 brussa|2|real|TotalErg Brussa|TOTALERG|Cannaregio · Sacca San Girolamo|-1609.64|1451.19|247.50|20.00|10.90|3.40|-2.90|1.000|benzina,gasolio|
 bunker|2|real|Veneziana Bunkeraggi|VENEZIANA|Santa Marta · Marittima|-2345.12|-231.62|330.00|20.00|10.90|3.40|-2.90|0.970|benzina,gasolio|
-gasparini|4|real|Carburanti Gasparini|GASPARINI|Murano · Fondamenta Serenella|696.60|1990.30|270.00|16.00|9.40|3.60|-2.05|1.100|benzina,gasolio|9.40,2.50,1.00,2.50
+gasparini|4|real|Carburanti Gasparini|GASPARINI|Murano · Fondamenta Serenella|696.60|1990.30|270.00|16.00|9.40|3.60|-2.05|1.100|benzina,gasolio|9.00,1.85,0.85,2.70
 fisola|2|fittizio|Fisola Carburanti|FISOLA|Giudecca · Sacca Fisola|-2157.44|-871.51|247.50|20.00|10.90|3.40|-2.90|1.000|benzina,gasolio|
-lido|3|fittizio|Marina del Lido|MARINA DEL LIDO|Lido · Riviera Santa Maria Elisabetta|2226.00|-1944.60|240.00|30.00|16.40|5.80|-5.65|1.080|benzina,gasolio|-17.90,4.40,1.20,3.00
+lido|3|fittizio|Marina del Lido|MARINA DEL LIDO|Lido · Riviera Santa Maria Elisabetta|2226.00|-1944.60|240.00|30.00|16.40|5.80|-5.65|1.080|benzina,gasolio|-17.98,4.50,1.15,3.15;-17.88,-2.10,1.05,2.55
