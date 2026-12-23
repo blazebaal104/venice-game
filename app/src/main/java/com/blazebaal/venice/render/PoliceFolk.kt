@@ -29,7 +29,7 @@ class PoliceFolk(private val ctx: Context) {
             val r = java.util.Random(s.seed); val age = 19 + r.nextInt(55); f.body.want(Casting.look(r, r.nextFloat() < 0.45f, age, if (age > 66) Casting.Dress.RETIRED else if (r.nextBoolean()) Casting.Dress.TOURIST else Casting.Dress.CASUAL, month, true).encode())
             f.shown = true; val a = f.act; val z = Waves.height(s.x, s.y, t, amp); val w = time + s.n * 1.7f
             if (s.aboard) {
-                val q = SEAT[s.n % SEAT.size]; a.clip = null; a.clipLegs = 0f; a.clipBack = 0f; a.body = Act.Body.SIT; a.x = q[0]; a.y = q[1]; a.z = 0.86f; a.seat = 0.48f; a.yaw = 0f; a.stance = 0.24f; a.bend = 0.20f + 0.03f * sin(w * 1.4f); a.twist = 0f; a.side = 0.02f * sin(w * 0.7f); a.lean = 0f; a.lookPitch = 0.30f; a.lookYaw = 0.35f * sin(w * 0.35f)
+                val q = SEAT[(s.n + (if (com.blazebaal.venice.jobs.StationRun.aboard != null) 1 else 0)) % SEAT.size]; a.clip = null; a.clipLegs = 0f; a.clipBack = 0f; a.body = Act.Body.SIT; a.x = q[0]; a.y = q[1]; a.z = 0.86f; a.seat = 0.48f; a.yaw = 0f; a.stance = 0.24f; a.bend = 0.20f + 0.03f * sin(w * 1.4f); a.twist = 0f; a.side = 0.02f * sin(w * 0.7f); a.lean = 0f; a.lookPitch = 0.30f; a.lookYaw = 0.35f * sin(w * 0.35f)
                 // arms round themselves, shivering
                 val k = 0.008f * sin(w * 31f); put(f.l, a.x + 0.25f, a.y - 0.13f + k, a.z + 0.36f, 1f, 0f, 0.1f); put(f.r, a.x + 0.22f, a.y + 0.13f - k, a.z + 0.32f, 1f, 0f, 0.1f); a.left = f.l; a.right = f.r
                 f.body.update(me, a, dt)

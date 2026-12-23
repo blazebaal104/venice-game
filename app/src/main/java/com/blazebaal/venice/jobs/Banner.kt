@@ -37,7 +37,7 @@ object Banners {
             "merci" -> return CargoRun.banner()
             "polizia" -> {
                 val r = PoliceRun.run; val job = "POLIZIA LOCALE"
-                if (r == null) return PoliceRun.crate?.let { b(job, "Recupera le casse: passaci vicino piano", "Cassa in acqua", true) } ?: PoliceRun.going?.let { b(job, it.kind.label, it.at.name, true) } ?: b(job, "Pattugliamento libero", "vai dove vuoi", side = "★ ${String.format(java.util.Locale.ITALY, "%.1f", PoliceRun.standing)}")
+                if (r == null) return PoliceRun.crate?.let { b(job, "Recupera le casse: passaci vicino piano", "Cassa in acqua", true) } ?: PoliceRun.going?.let { b(job, it.kind.label, it.at.name, true) } ?: (if (StationRun.life?.busy == true && StationRun.dock == StationRun.Dock.TIED) b(job, "Il fermato passa ai colleghi", StationRun.site?.name ?: "") else null) ?: StationRun.aboard?.let { b(job, "Porta il fermato in stazione", StationRun.site?.name ?: "", true) } ?: b(job, "Pattugliamento libero", "vai dove vuoi", side = "★ ${String.format(java.util.Locale.ITALY, "%.1f", PoliceRun.standing)}")
                 val c = r.call; val kmh = "${(kotlin.math.abs(r.boat.surge) * 3.6f).toInt()} km/h"
                 r.armed?.let { a -> val S = com.blazebaal.venice.core.Armed.Step.FLIGHT; return when (a.step) {
                     S -> b(job, if (r.escape > 0.45f) "Lo stai perdendo: accorcia!" else if (r.dist > 90f) "Raggiungilo!" else "Stagli dietro", c.title, true, side = kmh)

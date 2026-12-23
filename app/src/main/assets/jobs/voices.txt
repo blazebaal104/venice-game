@@ -6478,3 +6478,21 @@ mx|spara spara|29471005|4121
 mx|state lontani o sparo|29475126|3983
 mx|va bene va bene ci arrendiamo|29479109|6420
 mx|vai vai vai|29485529|3127
+ag|bel lavoro fatelo scendere|29488656|6545
+ag|bentornati a casa|29495201|3594
+ag|buon turno e state attenti la fuori|29498795|7121
+ag|ciao tutto tranquillo|29505916|3914
+ag|e tutto a posto potete andare|29509830|6085
+ag|eccoci da qui ci pensiamo noi|29515915|6289
+ag|ehi buon servizio|29522204|4085
+ag|guardi dove mette i piedi|29526289|4526
+ag|il caffe e finito vi avverto|29530815|5727
+ag|la barca e pronta serbatoio pieno|29536542|7767
+ag|lo prendo io voi tornate pure in acqua|29544309|6192
+ag|occhio alla marea oggi sale|29550501|5640
+ag|piano attento al bordo|29556141|4730
+ag|si muova con calma cosi|29560871|5683
+ag|su da questa parte|29566554|4434
+ag|un altro oggi non vi fermate piu|29570988|6905
+ag|venga con me senza storie|29577893|5389
+ag|vi stavamo aspettando avanti|29583282|6580

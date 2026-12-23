@@ -950,6 +950,10 @@ class HudView(ctx: Context) : View(ctx) {
         val y = if (Settings.tutorial && tutorialHud.bottom > 0f) tutorialHud.bottom + 26 * s
                 else if (jobBanner.bottom > 0f) max(jobBanner.bottom + 30 * s, margin + 104 * s) + (if (GameState.hasWaypoint() && !GameState.wpJob) 60 * s else 0f)
                 else if (helm && !GameState.hasWaypoint()) margin + 27 * s else margin + 104 * s
+        val radio = com.blazebaal.venice.jobs.PoliceRun.let { p -> p.on && p.run == null && p.mission == null && p.line?.let { l -> val a = now - l.at; l.open && a < 26000L || a < 7000L + l.text.length * 40L } == true }; val under = if (radio) max(0f, jobBanner.bottom + 84 * s - y) else 0f
+        ink.c.save(); ink.c.translate(0f, under); try { eventLines(now, cur, out, outT0, y, helm) } finally { ink.c.restore() }
+    }
+    private fun eventLines(now: Long, cur: Events.E?, out: Events.E?, outT0: Long, y: Float, helm: Boolean) {
         // the one being replaced: lifts up a little, grows and fades out quickly
         if (out != null) {
             val k = ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f)
