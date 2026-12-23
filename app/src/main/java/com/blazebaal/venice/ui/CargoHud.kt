@@ -41,7 +41,7 @@ class CargoHud(private val ink: Ink) {
                 if (j.canMoor) { moor.set(w / 2f - 60 * s, bot - 40 * s, w / 2f + 60 * s, bot); button(c, moor, "ORMEGGIA", Color.rgb(255, 222, 100), Color.rgb(240, 168, 18), Color.rgb(30, 22, 4), true) }
                 else if (j.hint.isNotEmpty() && j.hint != "Avvicinati al punto") ink.label(j.hint.uppercase(), w / 2f, bot - 16 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f)
             }
-            CargoJob.Phase.ORDERS -> j.orders?.let { board(c, it, top, j.loadLevel) }
+            CargoJob.Phase.ORDERS -> j.orders?.let { board(c, it, top, j.loadLevel, lay) }
             CargoJob.Phase.LOAD, CargoJob.Phase.UNLOAD -> work(c, j, bot, lay)
             else -> {}
         }
@@ -50,8 +50,10 @@ class CargoHud(private val ink: Ink) {
     }
 
     // ------------------------------------------------------------------ the board
-    private fun board(c: Canvas, l: List<Cargo.Order>, top: Float, lv: Int) {
-        val gap = 8 * s; val cw = min((w * 0.80f - gap * (l.size - 1)) / l.size, 210 * s); val ch = min(178 * s, h - top - 40 * s); val u = ch / 178f; var x = w / 2f - (cw * l.size + gap * (l.size - 1)) / 2f
+    private fun board(c: Canvas, l: List<Cargo.Order>, top: Float, lv: Int, lay: HudSafe.Layout) {
+        // between the map with its buttons on the left and the lever on the right: nothing of the HUD is under it
+        val la = HudSafe.lane(lay); val x0 = la[0] - 34 * s; val x1 = la[1]
+        val gap = 8 * s; val cw = min((x1 - x0 - gap * (l.size - 1)) / l.size, 210 * s); val ch = min(178 * s, h - top - 40 * s); val u = ch / 178f; var x = (x0 + x1) / 2f - (cw * l.size + gap * (l.size - 1)) / 2f
         for ((i, o) in l.withIndex()) {
             if (i > 2) break
             val r = cards[i]; r.set(x, top, x + cw, top + ch); x += cw + gap

@@ -78,7 +78,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     var craneSpeed = 1f
 
     init {
-        val g = arrayOf(floatArrayOf(HOME[0], 3.1f), floatArrayOf(HOME[1], 3.3f), floatArrayOf(HOME[2], 3.0f))
+        val g = arrayOf(floatArrayOf(HOME[0], 3.1f), floatArrayOf(HOME[1], 3.3f), floatArrayOf(HOME[2], 4.0f))
         me.x = HELM_X; me.q = 0f; me.home = floatArrayOf(HELM_X, 0f, 0f); me.aboard = 1f
         for ((i, p) in people.take(3).withIndex()) { p.home = floatArrayOf(g[i][0], min(g[i][1], EDGE + depth - 0.4f), 0f); p.x = p.home[0]; p.q = p.home[1]; p.yaw = -PI_ / 2 + 0.3f * (i - 1) }
         people[2].board = true
@@ -118,6 +118,17 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
         if (q < 0.72f && up > 0f) return CargoHold.FLOOR + (BOX - CargoHold.FLOOR) * up
         return CargoHold.FLOOR
     }
+    /** what a foot finds there: the same places with real steps instead of the way the hips go over them */
+    private fun footing(x: Float, q: Float): Float {
+        if (x < -3.4f && q < EDGE) return if (q < 0.86f) SOLE else if (q < 1.44f) 0.86f else quayZ
+        if (x > CargoHold.FORE + 0.1f) return if (q > EDGE - 0.10f) quayZ else DECK
+        val gx = abs(x - CargoHold.GATE)
+        if (q >= PLANK_OUT || q > EDGE && gx > 0.45f) return quayZ
+        if (q >= PLANK_IN && gx < 0.45f) return BOX + 0.04f + (quayZ + 0.05f - BOX - 0.04f) * ((q - PLANK_IN) / (PLANK_OUT - PLANK_IN))
+        return if (q > 0.06f && q < 0.76f && gx < 0.42f) BOX else CargoHold.FLOOR
+    }
+    private val fw = FloatArray(3)
+    private val underfoot: (Float, Float) -> Float = { px, py -> val x = (px - ex) * tx + (py - ey) * ty; val q = EDGE - ((px - ex) * nx + (py - ey) * ny); world(x, q, footing(x, q), if (q < PLANK_OUT - 0.2f && (x < CargoHold.FORE + 0.1f || q < EDGE)) 1f else 0f, fw); fw[2] }
     /** the gangplank's ends, world: the quay's, the boat's */
     fun plank(a: FloatArray, b: FloatArray) { world(CargoHold.GATE, PLANK_OUT, quayZ + 0.02f, 0f, a); world(CargoHold.GATE, PLANK_IN, BOX + 0.02f, 1f, b) }
 
@@ -194,7 +205,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
         when {
             bow(x, q) && !bow(fx, fq) -> { ashore(p, fx, fq); p.plan.add(Step(K.GO, x, EDGE + 0.45f)); if (q < 0f) { p.plan.add(Step(K.GO, 3.13f, 0.62f)); p.plan.add(Step(K.GO, 3.13f, -0.62f)) }; p.plan.add(Step(K.GO, x, q)) }
             bow(fx, fq) && !bow(x, q) -> { if (fq < 0f) { p.plan.add(Step(K.GO, 3.13f, -0.62f)); p.plan.add(Step(K.GO, 3.13f, 0.62f)) }; p.plan.add(Step(K.GO, fx, EDGE + 0.45f)); route(p, x, q) }
-            q < EDGE && fq > EDGE -> { p.plan.add(Step(K.GO, CargoHold.GATE - 0.75f, PLANK_OUT + 0.55f)); p.plan.add(Step(K.LOCK)); p.plan.add(Step(K.GO, CargoHold.GATE, PLANK_OUT + 0.35f)); p.plan.add(Step(K.GO, CargoHold.GATE, -0.10f)); p.plan.add(Step(K.GO, x, q)); p.plan.add(Step(K.FREE)) }
+            q < EDGE && fq > EDGE -> { p.plan.add(Step(K.GO, CargoHold.GATE - 0.75f, PLANK_OUT + 0.55f)); p.plan.add(Step(K.LOCK, 1f)); p.plan.add(Step(K.GO, CargoHold.GATE, PLANK_OUT + 0.35f)); p.plan.add(Step(K.GO, CargoHold.GATE, -0.10f)); p.plan.add(Step(K.GO, x, q)); p.plan.add(Step(K.FREE)) }
             q > EDGE && fq < EDGE -> { ashore(p, fx, fq); p.plan.add(Step(K.GO, x, q)) }
             else -> p.plan.add(Step(K.GO, x, q))
         }
@@ -202,7 +213,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     private fun helm(x: Float, q: Float) = x < -3.4f && q < EDGE
     private fun ashore(p: Person, fx: Float, fq: Float) {
         if (fq > EDGE) return
-        p.plan.add(Step(K.LOCK)); p.plan.add(Step(K.GO, CargoHold.GATE, -0.10f)); p.plan.add(Step(K.GO, CargoHold.GATE, PLANK_OUT + 0.45f)); p.plan.add(Step(K.GO, CargoHold.GATE - 0.35f, PLANK_OUT + 0.75f)); p.plan.add(Step(K.FREE))
+        p.plan.add(Step(K.LOCK)); p.plan.add(Step(K.GO, CargoHold.GATE, -0.10f)); p.plan.add(Step(K.GO, CargoHold.GATE, PLANK_OUT + 0.45f)); p.plan.add(Step(K.GO, CargoHold.GATE + 0.45f, PLANK_OUT + 1.10f)); p.plan.add(Step(K.FREE))
     }
     /** to a piece's place in the hold and set it down there, or take it up */
     private fun slot(p: Person, j: CargoHold.Piece, what: Int) {
@@ -225,8 +236,8 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
                     p.speed += (v - p.speed) * min(1f, dt * 6f); val m = min(d, p.speed * dt); p.x += dx / d * m; p.q += dq / d * m
                 }
             }
-            // the plank takes one at a time
-            K.LOCK -> if (lock == null || lock === p) { lock = p; p.plan.removeFirst() }
+            // the plank takes one at a time, and there is room for one with a load below: he waits for the other to come up
+            K.LOCK -> if ((lock == null || lock === p) && (s.x == 0f || people.none { it !== p && it.role < 2 && it.aboard > 0.3f && it.x < CargoHold.FORE })) { lock = p; p.plan.removeFirst() }
             K.FREE -> { if (lock === p) lock = null; p.plan.removeFirst() }
             K.LEVERS -> { turn(p, if (side > 0f) PI_ / 2 else -PI_ / 2, dt); p.levers = true; p.plan.removeFirst() }
             K.TAKE -> take(p, s.piece!!, dt)
@@ -325,7 +336,7 @@ class CargoWork(/** the edge's point, its normal out to the water */ val ex: Flo
     }
     private fun dir(x: Float, q: Float, z: Float, o: FloatArray) { val l = sqrt(x * x + q * q + z * z).coerceAtLeast(1e-5f); o[0] = (tx * x - nx * q) / l; o[1] = (ty * x - ny * q) / l; o[2] = z / l }
     private fun pose(p: Person, dt: Float) {
-        val a = p.act; val z = ground(p.x, p.q); world(p.x, p.q, z, p.aboard, w3); a.x = w3[0]; a.y = w3[1]; a.z = w3[2]; a.yaw = worldYaw(p.yaw); a.body = Act.Body.STAND
+        val a = p.act; val z = ground(p.x, p.q); world(p.x, p.q, z, p.aboard, w3); a.ground = underfoot; a.x = w3[0]; a.y = w3[1]; a.z = w3[2]; a.yaw = worldYaw(p.yaw); a.body = Act.Body.STAND
         a.stance = if (p.carry != null) 0.34f else 0.27f; a.stride = if (p.carry != null && p.speed < 0.1f) 0.12f else 0f; a.twist = 0f; a.side = 0f; a.lookYaw = 0f; a.lookPitch = 0f; a.reach = 0.3f; a.lean = 0f; a.bend = p.bend
         // forward and to the left, in the site's axes (left is mirrored with the boat)
         val fx = cos(p.yaw); val fq = sin(p.yaw); val lx = -fq * side; val lq = fx * side
