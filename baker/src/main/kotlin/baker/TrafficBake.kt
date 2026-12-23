@@ -139,8 +139,8 @@ object TrafficBake {
         init { val p = Traffic.Pose(); val z = (phase * 4).roundToInt(); for (i in 0 until n) { NONE.along(k, i / 4f - wait, 0f, p); val e = Math.floorMod(i + z, n); x[e] = p.x; y[e] = p.y; h[e] = p.h; v[e] = p.v } }
         fun apart(o: Hour) = minX > o.maxX || maxX < o.minX || minY > o.maxY || maxY < o.minY }
     val NONE = Traffic(0, emptyArray())
-    /** what two boats keep between them: more the faster they pass */
-    fun need(va: Float, vb: Float) = .9f + .07f * (va + vb)
+    /** what two boats keep between them: more the faster they pass, less from one tied up */
+    fun need(va: Float, vb: Float) = if (min(va, vb) < .05f) .8f else .9f + .07f * (va + vb)
     /** the first quarter second of the hour at which [a] and [b] come too close, or -1 */
     fun meet(a: Hour, b: Hour, slack: Float = 0f): Int {
         if (a.apart(b)) return -1; val reach = a.hl + b.hl + 6f; val lcm = run { var g = a.n; var z = b.n; while (z != 0) { val t = g % z; g = z; z = t }; min(Traffic.HOUR * 4, a.n / g * b.n) }; var i = 0

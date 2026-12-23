@@ -86,7 +86,7 @@ class NpcRunner(val traffic: Traffic, private val catalog: BoatCatalog) {
 
     // ---------------------------------------------------------------- the worker's own
     /** a boat this phone has */
-    private class Mine(val id: Int) { var tau = 0.0; var r = 1f; var c = 0f; var dv = 0f; var push = 0f; var at = 0.0; var wantR = 1f; var wantC = 0f; var angry = 0.0; var calm = 0f; var told = 0.0; var saidR = 9f; var saidC = 99f; var free: FloatArray? = null; var stuck = 0f; var blind = 0.0; var left = false; var gone = false }
+    private class Mine(val id: Int) { var tau = 0.0; var r = 1f; var c = 0f; var dv = 0f; var push = 0f; var at = 0.0; var wantR = 1f; var wantC = 0f; var angry = 0.0; var calm = 0f; var told = 0.0; var saidR = 9f; var saidC = 99f; var free: FloatArray? = null; var stuck = 0f; var blind = 0.0; var left = false; var gone = false; var waited = 0f; var back = 0.0 }
     private val held = HashMap<Int, Mine>(); private val astray = HashMap<Int, Astray>(); private val folk = TrafficFolk(catalog)
     private val near = ArrayList<Traffic.Loop>(); private var sieveT = 0.0; private var last = 0.0; private val scratch = Traffic.Pose(); private val q = Traffic.Pose(); private val out = ArrayList<TrafficNote>(); private var beat = 0
     private val around = ArrayList<Traffic.Loop>()
@@ -198,6 +198,9 @@ class NpcRunner(val traffic: Traffic, private val catalog: BoatCatalog) {
             if (!siren && !seen && !nearest) { val all = ArrayList(things); things.clear(); if (here) all.firstOrNull { it.who == -1 }?.let { things.add(it) }; if (clash(0, 0f) > 6.5f) return }
             val n = hold(l.id, now); n.wantR = bestR; n.wantC = bestC; note(l.id, now); return
         }
+        // nose to nose with somebody who doesn't move: a few metres astern, over to where there is more room, and round him
+        if (now < m.back) { m.wantR = -.55f; m.wantC = (if (most >= -least) min(most, 7f) else max(least, -7f)); return }
+        m.waited = if (bestR == 0f && now > m.angry && m.r < .05f && max(most, -least) > 2.5f) m.waited + 1f / HZ else 0f; if (m.waited > 2.2f) { m.waited = 0f; m.back = now + 5500; return }
         m.wantR = bestR; m.wantC = bestC
     }
 
@@ -208,7 +211,7 @@ class NpcRunner(val traffic: Traffic, private val catalog: BoatCatalog) {
             if (m.left && hypot(f[0] - px, f[1] - py) > 380f && others.none { hypot(f[0] - it[0], f[1] - it[1]) < 380f }) letGo(m, now); return }
         val v = hull(l); val hl = v.len / 2; val hb = v.beam / 2; traffic.pose(l, now, m.tau, m.c, scratch); val sp = max(scratch.v, .1f); val x = scratch.x; val y = scratch.y; val h = scratch.h
         val r = m.r + (m.wantR - m.r).coerceIn(-2.4f * dt / max(sp, 1.2f), .8f * dt / max(sp, 1.2f)); val most = max(0f, scratch.right - hb - .35f + max(0f, m.c)); val least = -max(0f, scratch.left - hb - .35f + max(0f, -m.c))
-        val go = ((m.wantC - m.c) * 1.3f).coerceIn(-1.2f, 1.2f) * min(1f, sp * r / 1.6f); m.dv += (go - m.dv).coerceIn(-1.6f * dt, 1.6f * dt); m.push *= exp(-dt * 2.2f); if (abs(m.push) < .02f) m.push = 0f
+        val go = ((m.wantC - m.c) * 1.3f).coerceIn(-1.2f, 1.2f) * min(1f, sp * abs(r) / 1.4f); m.dv += (go - m.dv).coerceIn(-1.6f * dt, 1.6f * dt); m.push *= exp(-dt * 2.2f); if (abs(m.push) < .02f) m.push = 0f
         val c = (m.c + (m.dv + m.push) * dt).coerceIn(min(least, m.c), max(most, m.c)); val tau = m.tau + (1.0 - r) * dt
         // never a step that brings its hull onto a player's, a vaporetto's or another late boat's
         traffic.pose(l, now + dt * 1000.0, tau, c, q); var stop = false
