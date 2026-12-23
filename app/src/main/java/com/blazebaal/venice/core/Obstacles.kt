@@ -23,6 +23,14 @@ object Obstacles {
  *  x, y, rotation rad, half length, half width). Filled from landmarks/landmarks.txt before any tile is meshed. */
 object Exclusions {
     @Volatile var zones: List<FloatArray> = emptyList()
+    /** the zones of landmarks/landmarks.txt (name x y degrees halfLength halfWidth), with the map editor's changes. The
+     *  game, the baker and the editor all mesh the city with these: a chunk baked without them has the map's plain
+     *  building standing inside the landmark */
+    fun of(lines: List<String>, edits: MapEdits): List<FloatArray> = lines.mapIndexedNotNull { i, line ->
+        if (line.isBlank() || line.startsWith("#")) return@mapIndexedNotNull null
+        val p = line.trim().split(Regex("\\s+")); if (p.size < 6) return@mapIndexedNotNull null
+        val e = edits.adjust("lm:$i", p[1].toFloat(), p[2].toFloat(), Math.toRadians(p[3].toDouble()).toFloat()) ?: return@mapIndexedNotNull null
+        floatArrayOf(e[0], e[1], e[2], p[4].toFloat(), p[5].toFloat()) }
     fun inside(x: Float, y: Float): Boolean {
         for (z in zones) {
             val dx = x - z[0]; val dy = y - z[1]
