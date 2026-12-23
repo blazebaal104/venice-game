@@ -27,13 +27,25 @@ object StationRun {
     @Volatile var button = ""; private set; @Volatile var hint = ""; private set; @Volatile var mayEnd = false; private set
     @Volatile var tap = false; @Volatile var tapEnd = false
     @Volatile var site: Station.Site? = null; private set
+    private var freshAt: Station.Site? = null
     private var t = 0f; private var from = FloatArray(4); private var time = 1f; private var turned = false; private var atStart: Station.Site? = null; private val ev = ArrayList<StationLife.Ev>(); private var pinT = 0f; private var late: Pair<Station.Site, Int>? = null; private var lateT = 0f; private var given = false
+
+    // ---- the picture turns to the pontoon while they get off; a finger on the view, or the throttle, and it is yours again
+    private val cam = FloatArray(6); private val want = FloatArray(6); private var look = false; private var skip = false
+    fun camera(): FloatArray? = if (look) cam else null
+    private fun shoot(dt: Float, l: StationLife?) {
+        if (l == null || !l.busy) { look = false; skip = false; return }
+        if (Controls.camHeld || dock != Dock.TIED || abs(Controls.lever) > 0.22f) skip = true
+        if (skip || !l.shot(want)) { look = false; return }
+        val s = l.site; val ex = s.wx(want[0], want[1]); val ey = s.wy(want[0], want[1]); val tx = s.wx(want[3], want[4]); val ty = s.wy(want[3], want[4]); want[0] = ex; want[1] = ey; want[3] = tx; want[4] = ty
+        val k = if (look) 1f - exp(-dt * 2.2f) else 1f; for (i in 0..5) cam[i] += (want[i] - cam[i]) * k; look = true
+    }
 
     /** your shift begins at the nearer station, the launch in its berth */
     fun start(x: Float, y: Float): JobRules.Start { val s = Station.nearest(x, y); val q = s.world(s.launch); atStart = s; return JobRules.Start(q[0], q[1], q[2], s.name) }
-    fun begin(ctx: Context) { reset(); atStart?.let { site = it; tie(it, false) }; atStart = null; Station.keep = load(ctx) }
+    fun begin(ctx: Context) { reset(); atStart?.let { site = it; tie(it, false); freshAt = it }; atStart = null; Station.keep = load(ctx) }
     fun stop() { reset(); life?.drop() }
-    private fun reset() { aboard = null; swapped = false; hisLook = ""; dock = Dock.OFF; auto = null; button = ""; hint = ""; mayEnd = false; tap = false; tapEnd = false; late = null; given = false }
+    private fun reset() { aboard = null; swapped = false; hisLook = ""; dock = Dock.OFF; auto = null; button = ""; hint = ""; mayEnd = false; tap = false; tapEnd = false; late = null; given = false; look = false }
     private fun tie(s: Station.Site, back: Boolean) { val q = s.world(s.launch); turned = back; dock = Dock.TIED; t = 0f; auto = Pursuit.Auto(q[0], q[1], q[2] + (if (back) PI.toFloat() else 0f)) }
 
     /** somebody taken off their boat; [variant] of the boat catalogue, -1 none: what was seized with them */
@@ -48,10 +60,11 @@ object StationRun {
         val s = Station.nearest(boat.x, boat.y); site = s; val q = s.world(s.launch); val d = hypot(q[0] - boat.x, q[1] - boat.y)
         if (life?.site !== s && d < 170f) { if (life?.busy != true) life = StationLife(s, System.nanoTime()) } else if (life != null && hypot(life!!.site.x - boat.x, life!!.site.y - boat.y) > 240f) { life = null; swapped = false }
         val l = life; val c = cos(s.rot); val n = sin(s.rot); val dx = boat.x - s.x; val dy = boat.y - s.y; ev.clear()
+        if (freshAt === s && l != null) { freshAt = null; l.fresh = true }
         l?.update(dt, dx * c + dy * n, -dx * n + dy * c, duty, abs(boat.surge), ev)
         for (e in ev) tell(e, l!!, ctx)
         late?.let { (st, v) -> lateT -= dt; if (lateT <= 0f && hypot(st.x - boat.x, st.y - boat.y) > 90f) { late = null; Station.keep = Station.keep.copyOf().also { it[Station.sites.indexOf(st)] = v }; save(ctx) } }
-        if (!duty) { offDuty(boat, s, q, d); return }
+        if (!duty) { look = false; offDuty(boat, s, q, d); return }
         t += dt; val a = auto
         // somebody else has moved the boat (an accident, a new start)
         if (dock != Dock.OFF && a != null && dock != Dock.IN && t > 0.2f && hypot(a.x - boat.x, a.y - boat.y) > 6f) { dock = Dock.OFF; auto = null; l?.let { if (it.busy && !given) it.drop() } }
@@ -77,7 +90,7 @@ object StationRun {
             }
             Dock.OUT -> { val o = Mooring.pushOff((t / Mooring.PUSH_S).coerceIn(0f, 1f)); a!!.x = from[0] + nx * o[0]; a.y = from[1] + ny * o[0]; a.h = from[2] + (if (turned) -1f else 1f) * o[1]; if (t > Mooring.PUSH_S) { dock = Dock.OFF; auto = null } }
         }
-        tap = false; tapEnd = false
+        shoot(dt, l); tap = false; tapEnd = false
     }
     private fun moor(boat: Boat, s: Station.Site, q: FloatArray) { turned = cos(boat.heading - q[2]) < 0f; from = floatArrayOf(boat.x, boat.y, boat.heading, boat.surge); time = Mooring.glideTime(boat.x, boat.y, q[0], q[1], boat.surge); dock = Dock.IN; t = 0f; auto = Pursuit.Auto(boat.x, boat.y, boat.heading); Audio.event(Audio.EV_DOCK, 0.7f, boat.x, boat.y) }
     /** in your own boat by the pontoon: the shift can start here */
@@ -87,7 +100,7 @@ object StationRun {
     }
     private fun tell(e: StationLife.Ev, l: StationLife, ctx: Context) {
         when (e) {
-            is StationLife.Ev.Say -> { Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0, life = 2600L + e.text.length * 45L, speech = true); val x = l.site.wx(e.x, e.y); val y = l.site.wy(e.x, e.y); PoliceVoice.say(e.text, PoliceVoice.MATE, PoliceVoice.CALL) { floatArrayOf(x, y, 2.2f) } }
+            is StationLife.Ev.Say -> { Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0, life = 2600L + e.text.length * 45L, speech = true); val x = l.site.wx(e.x, e.y); val y = l.site.wy(e.x, e.y); PoliceVoice.say(e.text, PoliceVoice.AGENT, PoliceVoice.CALL) { floatArrayOf(x, y, 2.2f) } }
             StationLife.Ev.Ashore -> { val h = aboard; aboard = null; given = true; PoliceRun.handed(h?.name ?: "", h?.cuffed == true, ctx) }
             StationLife.Ev.Handed -> { given = false }
             is StationLife.Ev.Door -> { val f = l.leaf; Audio.event(Audio.EV_DOCK, if (e.open) 0.25f else 0.45f, l.site.wx(f[0], f[1]), l.site.wy(f[0], f[1])) }

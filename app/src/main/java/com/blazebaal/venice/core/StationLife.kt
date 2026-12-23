@@ -24,12 +24,14 @@ class StationLife(val site: Station.Site, seed: Long) {
     inner class Officer(val n: Int) {
         val walk = Boarding(); val act = Act(); var shown = true; internal set
         internal var at = 0; internal var t = 0f; internal var wait = 4f + 5f * r.nextFloat(); internal var clip = "idle"; internal var clipT = 0f; internal var clock = 0f; internal var k = 0f; internal var hold = 0f; internal var inside = 0f; internal var home = true
-        internal val left = grip(); internal val right = grip(); internal var near = 0f; internal var salute = 0f; internal var saluted = false
+        internal val left = grip(); internal val right = grip(); internal var near = 0f; internal var salute = 0f; internal var saluted = false; internal var saidIt = false
     }
     private val r = java.util.Random(seed)
     val officers = List(3) { Officer(it) }
     init { for (o in officers) { if (o.n == 0) { val p = plan.beat[0]; o.walk.reset(p[0], p[1], p[2], PI.toFloat() / 2f) } else { val p = plan.pair[o.n - 1]; o.walk.reset(p[0], p[1], p[2], p[3]) } } }
 
+    /** your shift has just begun here */
+    var fresh = false
     // ---- the prisoner
     var step = Step.NONE; private set
     var t = 0f; private set
@@ -49,6 +51,13 @@ class StationLife(val site: Station.Site, seed: Long) {
         a.walk.walk(Boarding.Place.OWN, listOf(f(hopX + 0.75f, plan.y + 0.1f, D))); b.walk.walk(Boarding.Place.OWN, plan.door.take(plan.door.size - 1).reversed().filter { hypot(it[0] - b.walk.x, it[1] - b.walk.y) > 0.4f && it[1] > -1.4f } + listOf(f(hopX - 0.95f, plan.y - 0.05f, D)))
         val s = own(-2.95f, 0.5f); him.reset(s[0], s[1], DECK, if (turned) PI.toFloat() else 0f); return true
     }
+    /** from over the water, across your stern, on what happens between the two: eye and look at, site frame, into [o]; false: nothing (more) to see */
+    fun shot(o: FloatArray): Boolean {
+        if (step == Step.NONE || step == Step.GONE || step == Step.WALK && t > SHOT_S) return false
+        val a = officers[0].walk; val early = step == Step.COME || step == Step.RISE && t < 1f; val tx = if (early) (hopX + a.x.coerceIn(hopX - 5f, hopX + 5f)) / 2f else him.x; val ty = if (early) plan.y + 0.8f else him.y
+        val w = if (step == Step.WALK) (t / 4f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) } else 0f; val back = -flip * 2.7f
+        o[0] = hopX + back + (him.x - hopX) * 0.62f * w; o[1] = by + 3.5f - 0.5f * w; o[2] = 2.55f + 1.05f * w; o[3] = tx; o[4] = ty; o[5] = 1.35f + (if (early) 0f else 0.55f * (him.z - DECK)); return true
+    }
     /** nothing came of it (you sailed off, the shift ended) */
     fun drop() { if (step == Step.NONE) return; step = Step.NONE; hisShown = false; t = 0f; for (o in officers) send(o) }
     private fun go(s: Step) { step = s; t = 0f }
@@ -59,6 +68,7 @@ class StationLife(val site: Station.Site, seed: Long) {
         if (dt <= 0f) return
         t += dt; hand(dt, ev)
         for (o in officers) live(o, dt, px, py, duty, wash)
+        officers[0].let { o -> if (o.salute > 0f && !o.saidIt) { o.saidIt = true; if (step == Step.NONE || step == Step.GONE) say(ev, o, if (fresh) "start" else "salute"); fresh = false }; if (o.salute <= 0f) o.saidIt = false }
         // the door minds whoever is before it
         val near = (if (hisShown) listOf(him) else emptyList()) + officers.filter { it.shown && !it.home }.map { it.walk }; val d = plan.door.last()
         val want = near.any { it.walking && abs(it.x - d[0]) < 1.1f && it.y - plan.leaf[1] in -1.2f..1.7f }; val was = door
@@ -153,11 +163,14 @@ class StationLife(val site: Station.Site, seed: Long) {
 
     companion object {
         /** the pontoons' planks, the quay, the launch's deck and its rail (m over the water) */
-        const val D = 0.56f; const val Q = 1.11f; val DECK = Boarding.SOLE; const val RAIL = 0.80f
+        const val D = 0.56f; /** seconds the picture stays on them as they walk away */ const val SHOT_S = 7.5f; const val Q = 1.11f; val DECK = Boarding.SOLE; const val RAIL = 0.80f
         /** the side the escort walks on: +1 their left */
         private const val SIDE = 1f
         private val TALK = listOf("ask", "argue", "shrug", "ask")
-        val LINES = mapOf("hello" to listOf("Eccoci. Lo prendiamo noi.", "Buongiorno. Ci pensiamo noi.", "Ben fatto. Fatelo scendere."), "take" to listOf("Piano, attento al gradino.", "Venga con me, senza storie.", "Su, da questa parte."))
+        val LINES = mapOf("hello" to listOf("Eccoci, da qui ci pensiamo noi.", "Bel lavoro. Fatelo scendere.", "Vi stavamo aspettando. Avanti.", "Un altro? Oggi non vi fermate più.", "Lo prendo io, voi tornate pure in acqua."),
+            "take" to listOf("Piano, attento al bordo.", "Venga con me, senza storie.", "Su, da questa parte.", "Si muova con calma. Così.", "Guardi dove mette i piedi."),
+            "salute" to listOf("Ciao, tutto tranquillo?", "Ehi, buon servizio.", "Occhio alla marea, oggi sale.", "Bentornati a casa.", "Il caffè è finito, vi avverto."),
+            "start" to listOf("La barca è pronta, serbatoio pieno.", "Buon turno, e state attenti là fuori.", "È tutto a posto. Potete andare."))
         private fun f(vararg v: Float) = v
         private fun grip() = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, 1f, 0f), 0.030f, Grip.Kind.WRAP, slips = false)
         private fun put(g: Grip, x: Float, y: Float, z: Float, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float) {
