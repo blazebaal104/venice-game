@@ -42,9 +42,9 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
         /** the standing places: eight rows of two, the last of one, inside the open part */
         fun spot(i: Int, o: FloatArray) { val k = i / 2; o[0] = 2.42f - k * 0.61f; o[1] = AISLE + (if (i % 2 == 0) FILE else -FILE) * (if (k == 0 || k == 7) 0.86f else 1f); o[2] = FerryRower.SOLE }
         const val SPOTS = 15
-        /** the places [n] people take: together round the middle, those furthest from the way in go first */
+        /** the places [n] people take: towards the bow first, then behind the ferryman, those he stands among last of all; who goes furthest gets in first */
         fun plan(n: Int): IntArray { val o = FloatArray(3)
-            val near = (0 until SPOTS).sortedBy { spot(it, o); abs(o[0] - 0.15f) }.take(n); return near.sortedByDescending { spot(it, o); abs(o[0] - SIDE_X) }.toIntArray() }
+            val near = (0 until SPOTS).sortedBy { spot(it, o); abs(o[0] - 0.9f) + (if (abs(o[0] - FerryRower.HELP_X) < 0.5f) 9f else 0f) }.take(n); return near.sortedByDescending { spot(it, o); abs(o[0] - SIDE_X) }.toIntArray() }
     }
 
     fun count(d: Doing, s: FerryStops.Stop? = null): Int { var n = 0; for (p in people) if (p.doing == d && (s == null || p.stop === s)) n++; return n }
@@ -90,15 +90,15 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
     fun openLeaving(s: FerryStops.Stop) { val o = FloatArray(3); val l = people.filter { it.doing == Doing.ABOARD }.sortedBy { spot(it.spot, o); abs(o[0] - SIDE_X) }; leaving = IntArray(l.size) { l[it].id }; left = 0; for (p in l) p.stop = s }
     fun allOff() = left >= leaving.size && people.none { it.doing == Doing.LEAVING && it.aboard }
     /** nobody at the side: the ferryman can go */
-    private fun sideBusy(): Boolean { for (p in people) { if (p.doing == Doing.BOARDING && (!p.aboard || p.act.y > 0.5f) && p.wi >= 1) return true; if (p.doing == Doing.LEAVING && (p.aboard || p.wi < 5)) return true }; return false }
+    private fun sideBusy(): Boolean { for (p in people) { if (p.doing == Doing.BOARDING && p.wi < 4) return true; if (p.doing == Doing.LEAVING && (p.aboard || p.wi < 5)) return true }; return false }
 
     /** [helper]: the ferryman stands ready to help; [rough]: how unsteady the boat is (Rowing.rough), [turn] her turning */
     fun update(dt: Float, helper: Boolean, rough: Float, sway: Float) {
         time += dt; hand = null
-        // who goes next: down the steps when the one before is over the side
+        // who goes next: down the steps when the one before is on the landing, so that they come one after the other and not in a heap
         if (helper && gone < boarding.size && !sideBusy()) { val p = people[boarding[gone++]]; p.doing = Doing.BOARDING; p.way.clear(); p.wi = 0; val S = FerryStops
             add(p, S.STEP_MID, 0.86f, S.DECK_Z); for (k in 0 until 3) add(p, S.STEP_MID, S.DECK_HW + 0.06f + 0.2f * (k + 0.5f), S.DECK_Z - 0.21f * (k + 1)); add(p, S.STEP_MID, S.LAND_W0 + 0.36f, S.LAND_Z)
-            p.way.add(floatArrayOf(SIDE_X, 0.42f, FerryRower.SOLE)); spot(p.spot, q3); if (abs(q3[0] - SIDE_X) > 0.5f) { p.way.add(floatArrayOf(SIDE_X + sign(q3[0] - SIDE_X) * 0.3f, AISLE, FerryRower.SOLE)); p.way.add(floatArrayOf(q3[0], AISLE, FerryRower.SOLE)) }; p.way.add(q3.copyOf())
+            p.way.add(floatArrayOf(SIDE_X, 0.42f, FerryRower.SOLE)); spot(p.spot, q3); if (abs(q3[0] - SIDE_X) > 0.5f) { val by = if (q3[0] < FerryRower.HELP_X) -0.36f else AISLE; p.way.add(floatArrayOf(SIDE_X + sign(q3[0] - SIDE_X) * 0.3f, by, FerryRower.SOLE)); p.way.add(floatArrayOf(q3[0], by, FerryRower.SOLE)) }; p.way.add(q3.copyOf())
             // the queue closes up
             for (o in people) if (o.doing == Doing.QUEUE && o.stop === p.stop) o.place = max(0, o.place - 1) }
         if (helper && left < leaving.size && people.none { it.doing == Doing.LEAVING && it.aboard }) { val p = people[leaving[left++]]; p.doing = Doing.LEAVING; p.paid = false; p.way.clear(); p.wi = 0; val S = FerryStops; val s = p.stop!!
@@ -108,6 +108,11 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
     }
 
     private fun turn(a: Act, to: Float, dt: Float, w: Float = 3f) { var d = to - a.yaw; while (d > PI) d -= 2f * PI.toFloat(); while (d < -PI) d += 2f * PI.toFloat(); a.yaw += d.coerceIn(-w * dt, w * dt) }
+    /** what a foot finds at (x, y) of the berth: the pavement, the deck, the way down the treads (a foot is smoother on their slope than on their edges), the landing, the boat's boards */
+    private val underfoot: (Float, Float) -> Float = { x, y -> val u = FerryStops.BERTH_U - x; val w = FerryStops.BERTH_W - y
+        if (w < FerryStops.DECK_HW) (if (u > -0.5f) FerryStops.DECK_Z else Z.GROUND)
+        else if (w < FerryStops.LAND_W0) FerryStops.DECK_Z + (FerryStops.LAND_Z - FerryStops.DECK_Z) * (w - FerryStops.DECK_HW + 0.08f) / (FerryStops.LAND_W0 - FerryStops.DECK_HW + 0.08f)
+        else FerryStops.LAND_Z + (FerryRower.SOLE - FerryStops.LAND_Z) * ((w - FerryStops.LAND_W1) / 0.35f).coerceIn(0f, 1f) }
     /** walks on along the way; true at its end */
     private fun walk(p: Person, dt: Float, v: Float): Boolean {
         if (p.wi >= p.way.size) return true
@@ -124,6 +129,7 @@ class FerryPeople(val cap: Int, private val rnd: java.util.Random) {
 
     private fun step(p: Person, dt: Float, rough: Float, sway: Float) {
         val a = p.act; if (p.doing == Doing.AWAY) return
+        a.ground = if (p.doing == Doing.BOARDING || p.doing == Doing.LEAVING || p.doing == Doing.QUEUE) underfoot else null
         a.left = null; a.right = null; a.lean = 0f; a.bend = 0f; a.side = 0f; a.twist = 0f; a.stance = 0.24f; a.stride = 0f; a.lookPitch = 0f
         val t = time * (0.22f + 0.16f * p.look[2]) + p.look[0] * 40f; val glance = 0.55f * sin(t) * (0.6f + 0.4f * sin(t * 0.37f + 1f))
         when (p.doing) {
