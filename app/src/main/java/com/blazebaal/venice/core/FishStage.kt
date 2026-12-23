@@ -127,7 +127,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     /** from a place before the body ([d] ahead, [l] to its left, [u] up) */
     private fun shotAt(d: Float, l: Float, u: Float, tx: Float, ty: Float, tz: Float, f: Float, k: Float) { scene(2); put(q, d, l, u); shot(q[0], q[1], max(q[2], 0.7f), tx, ty, tz, f, k) }
     /** you from the water, the fish before you; [low] 1: wider and lower, while the rod is laid down with the fish in the net */
-    private fun portrait(k: Float, low: Float = 0f, small: Boolean = false) { val z = if (small) 1f else 0f; put(q, 0.15f + 0.25f * low + 0.10f * z, 0.04f * z, 1.30f - 0.28f * low + 0.04f * z); val a = q[0]; val b = q[1]; val c = q[2]; shotAt(1.75f + 0.45f * low - 0.35f * z, 0.50f - 0.05f * z, 1.50f + 0.10f * z, a, b, c + 0.12f * (1f - low), 42f + 10f * low - 6f * z, k) }
+    private fun portrait(k: Float, low: Float = 0f, small: Boolean = false) { val z = if (small) 1f else 0f; put(q, 0.15f + 0.25f * low + 0.10f * z, 0.04f * z, 1.30f - 0.28f * low + 0.04f * z); val a = q[0]; val b = q[1]; val c = q[2]; shotAt(1.75f + 0.45f * low - 0.35f * z, 0.50f - 0.05f * z, 1.50f + 0.10f * z, a, b, c + 0.16f * (1f - low), 42f + 10f * low - 6f * z, k) }
     /** over the water off the side fished from: the whole of you from the wheel to the gear */
     private fun wide(t: Float, sideK: Float) {
         scene(0)
@@ -151,7 +151,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         val far = ramp(d, 4f, 20f); val fv = lerp(53f, 25f, far) - 6f * close * far
         // between the body and the float across; down so that the float is a little over the middle
         val ya = atan2(deck.sy - ey, deck.sx - ex); val yf = atan2(fl3[1] - ey, fl3[0] - ex); val w = wrap(yf - ya); val yaw = yf - w * lerp(0.42f, 0.16f, max(far * 0.8f, close * 0.6f))
-        val pf = atan2(fl3[2] - ez, hypot2(fl3[0] - ex, fl3[1] - ey)); val pitch = lerp(pf, -0.16f, 0.30f * (1f - close * 0.5f)) + 0.02f
+        val pf = atan2(fl3[2] - ez, hypot2(fl3[0] - ex, fl3[1] - ey)); val pitch = lerp(pf, -0.16f, 0.30f * (1f - close * 0.5f)) + 0.05f
         shot(ex, ey, ez, ex + cos(yaw) * 5f, ey + sin(yaw) * 5f, ez + tan(pitch.coerceIn(-0.9f, 0.3f)) * 5f, fv, 2.4f)
     }
     private var close = 0f

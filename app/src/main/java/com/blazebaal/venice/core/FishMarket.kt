@@ -225,7 +225,7 @@ class MarketVisit {
             } else { m.left = set(fishL, Pescheria.SCALE_X + 0.27f, by + 0.26f, top + 0.03f, 0f, -1f, 0f, 0f, 0f, 1f); m.right = set(fishR, Pescheria.SCALE_X - 0.27f, by + 0.26f, top + 0.03f, 0f, -1f, 0f, 0f, 0f, 1f); m.lookPitch = 0.35f }
         }
         me.lookPitch = 0.22f; me.lookYaw = 0.10f * sin(clock * 0.5f); me.lean = 0.04f
-        shot(12, 7.95f, 1.42f, Pescheria.QUAY + 1.72f, Pescheria.SCALE_X - 0.42f, by + 0.05f, Pescheria.TOP + 0.24f, 44f, 2.2f)
+        shot(12, 7.95f, 1.42f, Pescheria.QUAY + 1.72f, Pescheria.SCALE_X + 0.34f, by + 0.05f, Pescheria.TOP + 0.34f, 52f, 2.2f)
     }
     /** the money over the bench */
     private fun hand() {

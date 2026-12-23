@@ -423,7 +423,9 @@ class FishingScene(private val ctx: Context) {
             else -> { flo[0] = s.floatX; flo[1] = s.floatY; flo[2] = s.float.z; lx = s.float.leanX + topX * tan(top.coerceIn(-1.35f, 1.35f)); ly = s.float.leanY + topY * tan(top.coerceIn(-1.35f, 1.35f)) }
         }
         // far away it is drawn larger, or nobody would see it dip
-        val k = (sqrt((flo[0] - cam[0]).pow(2) + (flo[1] - cam[1]).pow(2)) / 3.6f).coerceIn(1f, 5.5f)
+        // (the same size in the picture near and far; it goes under as much deeper as it is larger, so that a bite reads at any distance)
+        val k = if (hangs()) 1f else (sqrt((flo[0] - cam[0]).pow(2) + (flo[1] - cam[1]).pow(2)) * tan(fov * 0.00872665f) * 1.6f).coerceIn(1f, 12f)
+        if (s.phase == Fishing.Phase.WAIT || s.phase == Fishing.Phase.BITE) { val w = wave(flo[0], flo[1]); if (flo[2] < w) flo[2] = w + (flo[2] - w) * k }
         val l = sqrt(lx * lx + ly * ly + 1f); val zx = lx / l; val zy = ly / l; val zz = 1f / l; val xl = sqrt(zz * zz + zx * zx); val ax = zz / xl; val az = -zx / xl
         val m = tmp; m[0] = ax * k; m[1] = 0f; m[2] = az * k; m[3] = 0f; m[4] = zy * az * k; m[5] = (zz * ax - zx * az) * k; m[6] = -zy * ax * k; m[7] = 0f; m[8] = zx * k; m[9] = zy * k; m[10] = zz * k; m[11] = 0f; m[12] = flo[0]; m[13] = flo[1]; m[14] = flo[2]; m[15] = 1f
         show(p, m, FLOAT)
@@ -546,7 +548,7 @@ class FishingScene(private val ctx: Context) {
     // ---------------------------------------------------------------- the camera
     private val se = FloatArray(3); private val sl = FloatArray(3); private val ce = FloatArray(3); private val cl = FloatArray(3); private var cf = 50f; private var lastCut = 0; private var seen = false; private var blend = 0f
     /** where the picture is taken from, what it looks at (world), its field of view (deg): valid when [film] says so */
-    val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; private set; private var mine = false
+    val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; private set; private var mine = false; private var lens = 68f
     /** [view]: the game's own camera at (x, y, z), [own] its field of view: the film grows out of it and goes back into it.
      *  A new shot (FishStage.cut) is there at once, within a shot the camera glides */
     fun film(dt: Float, view: FloatArray, x: Float, y: Float, z: Float, own: Float): Boolean {
@@ -558,9 +560,11 @@ class FishingScene(private val ctx: Context) {
         if (mine) { val a = actor!!; local(a.eye[0], a.eye[1], a.eye[2], pb); val s = f; val ph = s.phase; val c = cos(stage.act.yaw); val n = sin(stage.act.yaw)
             // (a little before the eyes, or the brow is in the picture)
             pb[0] += c * 0.07f; pb[1] += n * 0.07f; val out = ph == Fishing.Phase.WAIT || ph == Fishing.Phase.BITE || ph == Fishing.Phase.FIGHT || ph == Fishing.Phase.FLIGHT && s.t > s.whipS
+            // (watching the float the eye narrows on it, the farther the more)
+            lens = if (out) { val d = sqrt((fl3[0] - pb[0]).pow(2) + (fl3[1] - pb[1]).pow(2)); 68f - 30f * ((d - 4f) / 16f).coerceIn(0f, 1f) } else 68f
             when { ph == Fishing.Phase.LAND && s.landing.step <= Landing.Step.RAISE -> for (i in 0..2) pa[i] = stage.hoopC[i] * 0.6f + (if (stage.fishShown) stage.fishP[i] else stage.hoopC[i]) * 0.4f
                 stage.fishShown -> stage.fishP.copyInto(pa)
-                out -> { val d = sqrt((fl3[0] - pb[0]).pow(2) + (fl3[1] - pb[1]).pow(2)).coerceAtLeast(0.5f); val u = min(1f, 4f / d); pa[0] = pb[0] + (fl3[0] - pb[0]) * u; pa[1] = pb[1] + (fl3[1] - pb[1]) * u; pa[2] = pb[2] + (fl3[2] - pb[2]) * u - 0.45f }
+                out -> { val d = sqrt((fl3[0] - pb[0]).pow(2) + (fl3[1] - pb[1]).pow(2)).coerceAtLeast(0.5f); val u = min(1f, 4f / d); pa[0] = pb[0] + (fl3[0] - pb[0]) * u; pa[1] = pb[1] + (fl3[1] - pb[1]) * u; pa[2] = pb[2] + (fl3[2] - pb[2]) * u - 0.10f }
                 ph == Fishing.Phase.STANCE || ph == Fishing.Phase.CHARGE || ph == Fishing.Phase.FLIGHT -> { pa[0] = pb[0] + c * 4f; pa[1] = pb[1] + n * 4f; pa[2] = pb[2] - 0.75f }
                 else -> { pa[0] = pb[0] + c * 0.9f; pa[1] = pb[1] + n * 0.9f; pa[2] = pb[2] - 0.55f - 0.5f * stage.act.bend } } }
         blend = (blend + (if (up) dt else -dt) / 1.1f).coerceIn(0f, 1f)
@@ -568,7 +572,7 @@ class FishingScene(private val ctx: Context) {
         if (up) {
             // ashore the market says where from; both in the boat's frame, so that one glides into the other
             if (mine) { pb.copyInto(se); pa.copyInto(sl) } else if (shore) { market.world(vis.eye, pa); local(pa[0], pa[1], pa[2], se); market.world(vis.look, pa); local(pa[0], pa[1], pa[2], sl) } else { stage.eye.copyInto(se); stage.look.copyInto(sl) }
-            val sf = if (mine) 68f else if (shore) vis.fov else stage.fov; val cutN = if (mine) 777777 else if (shore) 100000 + vis.cut else stage.cut
+            val sf = if (mine) lens else if (shore) vis.fov else stage.fov; val cutN = if (mine) 777777 else if (shore) 100000 + vis.cut else stage.cut
             if (!seen || cutN != lastCut) { se.copyInto(ce); sl.copyInto(cl); cf = sf; if (seen) blend = 1f; seen = true; lastCut = cutN }
             else { val k = 1f - exp(-dt * (if (mine) 5f else if (shore) vis.follow else stage.follow)); val ek = if (mine) 1f - exp(-dt * 26f) else k; for (i in 0..2) { ce[i] += (se[i] - ce[i]) * ek; cl[i] += (sl[i] - cl[i]) * k }; cf += (sf - cf) * k }
         }
