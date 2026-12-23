@@ -45,7 +45,6 @@ class MainActivity : Activity(), GameActions {
         try { assets.open("jobs/police/mocap.bin").use { com.blazebaal.venice.core.Mocap.load(it) } } catch (e: Exception) { android.util.Log.w("mocap", e) }
         try { com.blazebaal.venice.core.JobRules.parse(assets.open("jobs/jobs.txt").bufferedReader().readText()) } catch (e: Exception) { android.util.Log.e("Venice", "jobs.txt", e) }
         com.blazebaal.venice.jobs.JobBook.load(this); com.blazebaal.venice.jobs.JobStats.load(this)
-        com.blazebaal.venice.jobs.ErrandRun.load(this)
         com.blazebaal.venice.jobs.PoliceRun.load(this); com.blazebaal.venice.jobs.PoliceVoice.init(this)
         try { com.blazebaal.venice.core.PatrolLines.parse(assets.open("jobs/police_lines.txt").bufferedReader().readText()) } catch (e: Exception) { android.util.Log.w("Venice", "police lines", e) }
         com.blazebaal.venice.jobs.TraghettoRun.load(this)

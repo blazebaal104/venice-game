@@ -35,6 +35,16 @@ class Effects {
         repeat(max(2, ((4 + 8 * strength) * quality).toInt())) { emit(x, y, 0.2f, r() - 0.5f, r() - 0.5f, 1f + r() * 2f, 1.2f + r(), (0.3f + r() * 0.3f) * sizeK) }
     }
 
+    /** a few small drops from (x, y, z): [out] m/s to the sides, [up] m/s up (a float, a fish, a dripping net) */
+    fun drops(x: Float, y: Float, z: Float, n: Int, out: Float, up: Float, size: Float) {
+        for (i in 0 until n) { val a = r() * 6.283f; val sp = out * (0.3f + 0.7f * r()); emit(x + cos(a) * 0.04f, y + sin(a) * 0.04f, z, cos(a) * sp, sin(a) * sp, up * (0.4f + 0.6f * r()), 0.45f + r() * 0.4f, size * (0.6f + 0.8f * r()) * sizeK) }
+    }
+    /** an oar's blade at x, y: [k] how hard, thrown towards (dx, dy); [n] drops */
+    fun oar(x: Float, y: Float, z: Float, k: Float, dx: Float, dy: Float, n: Int) {
+        repeat(max(1, (n * quality).toInt())) { val a = r() * 6.283f; val s = r() * (0.35f + 0.9f * k)
+            emit(x + cos(a) * 0.12f, y + sin(a) * 0.12f, z, dx * k * (0.4f + r()) + cos(a) * s, dy * k * (0.4f + r()) + sin(a) * s, (0.5f + 1.9f * r()) * k, 0.35f + r() * 0.4f, (0.016f + r() * 0.028f) * sizeK) }
+    }
+
     fun update(dt: Float, b: Boat, throttle: Float, prop: Float = WakeWaves.RUNABOUT) {
         if (dt <= 0f) return
         val c = cos(b.heading); val s = sin(b.heading)

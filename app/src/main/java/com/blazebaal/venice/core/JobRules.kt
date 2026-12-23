@@ -48,11 +48,14 @@ object JobRules {
     fun pay(job: String, metres: Float, handling: Float, skill: Float) = eurHour / 3600f * parSeconds(job, metres, handling) * skill
     fun parSeconds(job: String, metres: Float, handling: Float) = metres / (boats.getValue(job).cruise / 3.6f) + handling
 
+    /** a base is a call point by its name, or "@x;y": the berth standing there (the fondamente's have no name of their own) */
+    fun at(b: Base, p: CallPoint): Boolean { if (!b.point.startsWith("@")) return p.name == b.point; val (x, y) = b.point.drop(1).split(";"); return hypot(p.x - x.toFloat(), p.y - y.toFloat()) < 3f }
+
     /** where a job's shift starts: the nearest of its bases - x, y, heading (along the berth, out on the water) and its name */
     class Start(val x: Float, val y: Float, val h: Float, val label: String)
     fun start(job: String, points: List<CallPoint>, x: Float, y: Float): Start? {
         var best: Start? = null; var bd = Float.MAX_VALUE
-        for (b in bases) if (b.job == job) for (p in points) if (p.name == b.point) {
+        for (b in bases) if (b.job == job) for (p in points) if (at(b, p)) {
             val d = hypot(p.cx - x, p.cy - y); if (d >= bd) continue
             bd = d
             // alongside, one boat's width off the beacon's middle, so nothing touches the pontoon

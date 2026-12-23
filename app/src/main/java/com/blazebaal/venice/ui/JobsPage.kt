@@ -164,9 +164,9 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
             if (visible(q0, area) && tap(q0)) { onDiary(); c.restoreToCount(sv); return }
         }
 
-        // ---- the three ladders: what is fitted now, how far up
-        val tg = 8 * dp; val w3 = (x1 - x0 - 2 * tg) / 3
-        for (i in 0 until 3) {
+        // ---- the ladders: what is fitted now, how far up
+        val nt = k.tracks.size; val tg = (if (nt > 3) 6 else 8) * dp; val w3 = (x1 - x0 - (nt - 1) * tg) / nt
+        for (i in 0 until nt) {
             val q = RectF(x0 + i * (w3 + tg), top, x0 + i * (w3 + tg) + w3, bot)
             tile(q, k, i, st)
             if (visible(q, area) && tap(q)) { onUpgrades(k.def, i); c.restoreToCount(sv); return }
@@ -192,7 +192,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         val pad = 9 * dp; val dy = q.bottom - 12 * dp; val step = (q.width() - 2 * pad - (n - 1) * 3 * dp) / n
         for (d in 0 until n) { ink.fill.color = if (d < l) st.accent else Color.argb(70, 255, 255, 255); val a = q.left + pad + d * (step + 3 * dp); c.drawRoundRect(RectF(a, dy, a + step, dy + 4.5f * dp), 2.2f * dp, 2.2f * dp, ink.fill) }
         // over it the badge; beside it the ladder's name with the step, and what is fitted
-        val br = 14 * dp; val cy = (q.top + dy) / 2 + 1 * dp
+        val br = (if (k.tracks.size > 3) 11 else 14) * dp; val cy = (q.top + dy) / 2 + 1 * dp
         ink.ringBadge(q.left + pad + br, cy, br, cols[i], k.icons[i])
         val nx = q.left + pad + br * 2 + 7 * dp; val nw = q.right - pad - nx
         val lv = if (l == n) "MAX" else "$l/$n"; val lw = ink.width(lv, 10f, Theme.black)
@@ -200,7 +200,7 @@ class JobsPage(private val ctx: Context, private val ink: Ink, private val gui: 
         words(tr.name, nx, cy - 17 * dp, nw - lw - 5 * dp, 16 * dp, 13f, 8.5f, Color.WHITE, Theme.black)
         words(tr.items[l].name, nx, cy + 1 * dp, nw, dy - 1 * dp - (cy + 1 * dp), 11f, 8f, st.accent, Theme.condensedBold)
     }
-    private val cols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE)
+    private val cols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE, Theme.C_TEAL)
 
     // ---------------------------------------------------------------- the pictures
     /** the job's boat on a stage of its own colour: a glow behind, the water with its glints, the boat rocking on it */

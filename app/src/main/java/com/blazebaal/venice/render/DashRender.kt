@@ -348,7 +348,7 @@ class DashRender {
         if (named(d)) { c.save(); c.translate(768f, 512f); swNames(c, d); c.restore() }
         c.save(); c.translate(0f, 768f); compassCard(c); c.restore()
         c.save(); c.translate(256f, 768f); badge(c, d.look.brand, d.look.accent); c.restore()
-        c.save(); c.translate(512f, 768f); icons(c); c.restore()
+        c.save(); c.translate(512f, 768f); icons(c, if (d.id == "trasporti") "GRU" else "TAXI"); c.restore()
         c.save(); c.translate(768f, 768f); glyphs(c); c.restore()
         val out = if (hi) bm else Bitmap.createScaledBitmap(bm, 512, 512, true).also { bm.recycle() }
         if (atlas != 0) Tex.release(atlas)
@@ -472,7 +472,7 @@ class DashRender {
         pt.textSize = if (brand.length > 8) 24f else 32f; pt.color = 0xFFE8E8E8.toInt(); c.drawText(brand, cx, cy + 34f, pt)
     }
     /** the lamps' symbols, white on black, 4 x 4 in a 256 px cell (index = the lamp's ordinal) */
-    private fun icons(c: Canvas) {
+    private fun icons(c: Canvas, sign: String) {
         for (l in L.values()) {
             val i = l.ordinal; val ox = (i % 4) * 64f + 32f; val oy = (i / 4) * 64f + 32f
             c.save(); c.translate(ox, oy)
@@ -494,7 +494,7 @@ class DashRender {
                 L.KILL -> { c.drawCircle(-8f, -10f, 5f, ps); p.moveTo(-8f, -5f); p.lineTo(-8f, 6f); p.lineTo(2f, 16f); c.drawPath(p, ps); ps.strokeWidth = 2.5f; p.reset(); p.moveTo(-8f, 0f); p.cubicTo(6f, 2f, 10f, -10f, 18f, -4f); c.drawPath(p, ps) }
                 L.SIREN -> { p.moveTo(-16f, -5f); p.lineTo(-8f, -5f); p.lineTo(2f, -14f); p.lineTo(2f, 14f); p.lineTo(-8f, 5f); p.lineTo(-16f, 5f); p.close(); c.drawPath(p, pf); c.drawArc(RectF(-4f, -9f, 12f, 9f), -50f, 100f, false, ps); c.drawArc(RectF(-6f, -16f, 19f, 16f), -50f, 100f, false, ps) }
                 L.BEACON -> { p.moveTo(-10f, 12f); p.lineTo(-10f, 2f); p.arcTo(RectF(-10f, -8f, 10f, 12f), 180f, 180f); p.lineTo(10f, 12f); p.close(); c.drawPath(p, pf); c.drawLine(0f, -12f, 0f, -18f, ps); c.drawLine(-12f, -8f, -17f, -13f, ps); c.drawLine(12f, -8f, 17f, -13f, ps) }
-                L.FARE -> { pt.textSize = 20f; pt.color = Color.WHITE; c.drawText("TAXI", 0f, 7f, pt) }
+                L.FARE -> { pt.textSize = 20f; pt.color = Color.WHITE; c.drawText(sign, 0f, 7f, pt) }
             }
             c.restore()
         }
@@ -527,7 +527,7 @@ class DashRender {
                 ins.phase == Instruments.Phase.CHECK -> boot(c, w, h, d)
                 else -> when (s.kind) {
                     Dashes.Scr.MFD -> mfd(c, w, h, d); Dashes.Scr.ENGINES -> enginesScr(c, w, h, d); Dashes.Scr.NAV -> navScr(c, w, h, d)
-                    Dashes.Scr.DIGITAL -> digital(c, w, h, d); Dashes.Scr.RADIO -> radio(c, w, h); Dashes.Scr.RACE -> race(c, w, h, d); Dashes.Scr.MAP -> mapScr(c, w, h)
+                    Dashes.Scr.DIGITAL -> digital(c, w, h, d); Dashes.Scr.RADIO -> radio(c, w, h); Dashes.Scr.RACE -> race(c, w, h, d); Dashes.Scr.MAP -> mapScr(c, w, h); Dashes.Scr.LOAD -> loadScr(c, w, h)
                 }
             }
             c.restore()
@@ -608,6 +608,19 @@ class DashRender {
         sf.color = acc; val p = Path(); p.moveTo(cx, cy - h * 0.06f); p.lineTo(cx + h * 0.035f, cy + h * 0.04f); p.lineTo(cx - h * 0.035f, cy + h * 0.04f); p.close(); c.drawPath(p, sf)
         txt(c, "HDG ${hdg()}°   ${(inst.input.kmh / 1.852f).roundToInt()} kn", w / 2, h * 0.88f, h * 0.068f, 0xFFF2F6FA.toInt())
         txt(c, "FONDO %.1f m   ACQUA %.0f°".format(depth, waterC), w / 2, h * 0.97f, h * 0.055f, 0xFF8FB0C8.toInt())
+    }
+    /** the hold from above, bow up: each piece in its place, green as it left the depot, red when it is ruined; the weight, how the
+     *  boat lies because of it */
+    var cargo: com.blazebaal.venice.core.CargoHold? = null
+    private fun loadScr(c: Canvas, w: Float, h: Float) {
+        c.drawColor(0xFF0B1218.toInt()); val hd = cargo; val H = com.blazebaal.venice.core.CargoHold; val k = min(w * 0.62f / 2.4f, h * 0.70f / (H.FORE - H.AFT)); val cx = w * 0.40f; val y0 = h * 0.05f
+        ss.strokeWidth = 3f; ss.color = 0xFF8FA0B4.toInt(); way.reset(); for (i in 0..8) { val x = H.FORE - (H.FORE - H.AFT) * i / 8f; val q = cx - H.half(x) * k; val y = y0 + (H.FORE - x) * k; if (i == 0) way.moveTo(q, y) else way.lineTo(q, y) }
+        for (i in 8 downTo 0) { val x = H.FORE - (H.FORE - H.AFT) * i / 8f; way.lineTo(cx + H.half(x) * k, y0 + (H.FORE - x) * k) }; way.close(); c.drawPath(way, ss)
+        if (hd != null) try { for (p in hd.pieces) if (p.aboard) { sf.color = if (p.whole > 0.9f) 0xFF3CDC78.toInt() else if (p.whole > 0.6f) 0xFFFFC040.toInt() else 0xFFFF4A38.toInt(); val x = cx - p.y * k; val y = y0 + (H.FORE - p.x) * k; c.drawRect(x - p.hw * k + 1.5f, y - p.hl * k + 1.5f, x + p.hw * k - 1.5f, y + p.hl * k - 1.5f, sf) } } catch (e: ConcurrentModificationException) { }
+        // the bubble: which side it leans to
+        val li = hd?.list ?: 0f; sf.color = 0x40FFFFFF; c.drawRoundRect(RectF(w * 0.82f, h * 0.06f, w * 0.94f, h * 0.72f), 8f, 8f, sf)
+        sf.color = if (abs(li) > 0.05f) 0xFFFF4A38.toInt() else 0xFFFFB040.toInt(); val by2 = h * (0.39f + (li / 0.12f).coerceIn(-1f, 1f) * 0.28f); c.drawCircle(w * 0.88f, by2, w * 0.055f, sf)
+        txt(c, "${((hd?.kg ?: 0f) / 10f).roundToInt() * 10} kg", w * 0.5f, h * 0.87f, h * 0.10f, 0xFFF2F6FA.toInt()); txt(c, if (hd == null || hd.kg < 1f) "VUOTO" else "INTATTA ${(hd.whole() * 100).roundToInt()}%", w * 0.5f, h * 0.965f, h * 0.075f, 0xFFFFB040.toInt())
     }
     /** the sat-nav: the houses round the boat (render/DashMap), the way, the goal; the map turns with the bow up */
     var map: DashMap? = null; var bx = 0f; var by = 0f; var goalName = ""; var goalM = 0f
@@ -779,7 +792,7 @@ class DashRender {
     /** where the hand has left each lever: it moves when a finger flicks it, a moment after what it switches */
     val shown = HashMap<Dashes.Sw, Boolean>()
     private fun swName(s: Dashes.Sw) = when (s) { Dashes.Sw.NAV -> "LUCI VIA"; Dashes.Sw.ANCHOR -> "FONDA"; Dashes.Sw.BILGE -> "SENTINA"; Dashes.Sw.HORN -> "CLACSON"; Dashes.Sw.SPOT -> "FARO"; Dashes.Sw.WIPER -> "TERGI"
-        Dashes.Sw.BLOWER -> "VENTOLA"; Dashes.Sw.RADIO -> "RADIO"; Dashes.Sw.PUMP -> "POMPA"; Dashes.Sw.SIREN -> "SIRENA"; Dashes.Sw.BEACON -> "BLU"; Dashes.Sw.OXYGEN -> "OSSIGENO"; Dashes.Sw.CABIN -> "CABINA" }
+        Dashes.Sw.BLOWER -> "VENTOLA"; Dashes.Sw.RADIO -> "RADIO"; Dashes.Sw.PUMP -> if (built?.id == "trasporti") "GRU" else "POMPA"; Dashes.Sw.SIREN -> "SIRENA"; Dashes.Sw.BEACON -> "BLU"; Dashes.Sw.OXYGEN -> "OSSIGENO"; Dashes.Sw.CABIN -> "CABINA" }
     /** the engraved names, 4 x 16 in the last dial cell (only when no dial needs it) */
     private fun named(d: Dashes.Dash) = d.gauges.size < 12 && d.switches.size > 8
     private fun swNames(c: Canvas, d: Dashes.Dash) { pt.color = Color.WHITE; pt.textAlign = Paint.Align.CENTER

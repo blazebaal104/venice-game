@@ -34,22 +34,7 @@ object Banners {
                 }
             }
             "ambulanza" -> return AmbulanceRun.banner()
-            "merci" -> {
-                val r = ErrandRun.run ?: return null; val amb = r.def.health
-                val name = if (amb) "IDROAMBULANZA" else "TRASPORTO MERCI"
-                val left = clock(r.allowed - r.clock)
-                val health = r.health / 100f; val goods = "${r.kg.toInt()} kg · merce intatta ${(r.intact * 100).toInt()}%"
-                return when (r.phase.ordinal) {
-                    0 -> b(name, if (r.canMoor) "Accosta e ormeggia" else if (amb) "Raggiungi il paziente" else "Vai a caricare la merce", (if (amb) "Indirizzo: " else "Deposito: ") + (r.a?.name ?: ""), true)
-                    1, 4 -> b(name, "Ormeggio in corso", (if (r.phase.ordinal == 1) r.a else r.b)?.name ?: "")
-                    2 -> b(name, if (amb) "Il paziente sale a bordo" else "Carico della merce", r.a?.name ?: "")
-                    3 -> if (amb) b(name, if (r.canMoor) "Accosta e ormeggia" else "Porta il paziente in ospedale, senza urti", "Pronto soccorso, Ospedale Civile", true, health, "Salute del paziente ${(health * 100).toInt()}%", health > 0.35f, left)
-                         else b(name, if (r.canMoor) "Accosta e ormeggia" else "Consegna la merce", "Destinazione: " + (r.b?.name ?: ""), true, r.intact, goods, r.intact > 0.6f, left)
-                    5 -> b(name, if (amb) "Il paziente passa ai medici" else "Scarico della merce", r.b?.name ?: "")
-                    6 -> b(name, "Fatto: arriva la prossima chiamata")
-                    else -> b(name, if (amb) "In attesa di una chiamata" else "In attesa di un ordine")
-                }
-            }
+            "merci" -> return CargoRun.banner()
             "polizia" -> {
                 val r = PoliceRun.run; val job = "POLIZIA LOCALE"
                 if (r == null) return PoliceRun.crate?.let { b(job, "Recupera le casse: passaci vicino piano", "Cassa in acqua", true) } ?: PoliceRun.going?.let { b(job, it.kind.label, it.at.name, true) } ?: b(job, "Pattugliamento libero", "vai dove vuoi", side = "★ ${String.format(java.util.Locale.ITALY, "%.1f", PoliceRun.standing)}")
@@ -77,29 +62,40 @@ object Banners {
                 }
             }
             "traghetto" -> {
-                val r = TraghettoRun.run ?: return null
-                val who = com.blazebaal.venice.core.Italian.count(r.aboard, "passeggero", "passeggeri")
-                return when (r.phase.ordinal) {
-                    0 -> b("TRAGHETTO", if (r.canMoor) "Tocca APPRODA" else "Rema fino all'approdo", r.a?.name ?: "", true)
-                    1, 4 -> b("TRAGHETTO", "Approdo in corso", (if (r.phase.ordinal == 1) r.a else r.b)?.name ?: "")
-                    2 -> b("TRAGHETTO", "I passeggeri salgono: ${r.aboard} di ${r.want}", r.a?.name ?: "")
-                    3 -> b("TRAGHETTO", if (r.canMoor) "Tocca APPRODA" else "Rema a tempo fino all'altra riva", r.b?.name ?: "", true, side = who)
-                    5 -> b("TRAGHETTO", "I passeggeri scendono", r.b?.name ?: "", side = who)
-                    else -> b("TRAGHETTO", "Traversata finita", "")
+                val r = TraghettoRun.run ?: return null; val n = r.aboard
+                val who = com.blazebaal.venice.core.Italian.count(n, "passeggero", "passeggeri"); val st = r.stars
+                return when (r.phase) {
+                    com.blazebaal.venice.core.Traghetto.Phase.WALK -> b("TRAGHETTO", "Sali sulla gondola", r.here.name)
+                    com.blazebaal.venice.core.Traghetto.Phase.OAR -> b("TRAGHETTO", "Metti il remo nella forcola", r.here.name)
+                    com.blazebaal.venice.core.Traghetto.Phase.BOARD -> if (r.want > 0) b("TRAGHETTO", "Aiuta i passeggeri a salire", "Per ${r.there.name}", side = "$n di ${r.want}") else b("TRAGHETTO", "Arrivano i passeggeri", "Per ${r.there.name}")
+                    com.blazebaal.venice.core.Traghetto.Phase.CAST -> b("TRAGHETTO", "Via dal pontile", r.there.name, true, side = who)
+                    com.blazebaal.venice.core.Traghetto.Phase.ROW -> b("TRAGHETTO", if (r.canLand) "Tocca APPRODA" else if (r.hint.isNotEmpty()) r.hint else "Rema a tempo fino all'altra riva", "${r.there.name} · $who", true, side = "★".repeat(st.toInt()) + (if (st % 1f > 0.4f) "½" else ""))
+                    com.blazebaal.venice.core.Traghetto.Phase.DOCK -> b("TRAGHETTO", "Approdo in corso", r.there.name, side = who)
+                    com.blazebaal.venice.core.Traghetto.Phase.ALIGHT -> b("TRAGHETTO", "I passeggeri pagano e scendono", r.here.name, side = who)
                 }
             }
             "pesca" -> {
                 val f = JobBook.fishing; val z = GameState.fishZone; val kg = "${String.format(java.util.Locale.ITALY, "%.1f", f.holdKg)} di ${f.holdCap.toInt()} kg nella stiva"
-                val m = f.holdKg / f.holdCap
+                val m = f.holdKg / f.holdCap; val v = FishingRun.visit; val hours = com.blazebaal.venice.core.FishData.markets.firstOrNull()?.hours ?: ""
+                if (v.busy) return when (v.phase) {
+                    com.blazebaal.venice.core.MarketVisit.Phase.MOOR -> b("PESCATORE", "Ormeggio in corso", "Pescheria di Rialto")
+                    com.blazebaal.venice.core.MarketVisit.Phase.UNLOAD -> b("PESCATORE", "Scarichi la cassetta", "Pescheria di Rialto")
+                    com.blazebaal.venice.core.MarketVisit.Phase.WEIGH -> b("PESCATORE", "Il pescivendolo pesa il pesce", "Pescheria di Rialto")
+                    com.blazebaal.venice.core.MarketVisit.Phase.PAID -> b("PESCATORE", "Venduto!", "Pescheria di Rialto")
+                    else -> b("PESCATORE", "Molli gli ormeggi", "Pescheria di Rialto")
+                }
                 return when (GameState.fishPhase) {
-                    0 -> if (GameState.fishMarket.isNotEmpty()) b("PESCATORE", if (GameState.fishMarketOpen) "Fermati e vendi il pescato" else "Il mercato è chiuso", GameState.fishMarket, meter = m, mt = kg)
+                    0 -> if (GameState.fishMarket.isNotEmpty()) b("PESCATORE", if (!GameState.fishMarketOpen) "La Pescheria è chiusa" else if (f.hold.isEmpty()) "Non hai pesce da vendere" else if (FishingRun.canMoor) "Accosta e ormeggia" else FishingRun.moorHint.ifEmpty { "Accosta e ormeggia" }, if (GameState.fishMarketOpen) GameState.fishMarket else hours.replaceFirstChar { it.uppercase() }, way = FishingRun.toMarket, meter = m, mt = kg)
+                         else if (FishingRun.toMarket) b("PESCATORE", "Porta il pescato a Rialto", if (FishingRun.open) "Mercato $hours" else "Ora è chiuso: $hours", true, m, kg)
                          else if (z.isNotEmpty()) b("PESCATORE", "Fermati per lanciare la canna", z, meter = m, mt = kg)
                          else b("PESCATORE", "Raggiungi una zona di pesca", GameState.wpName, true, m, kg)
-                    1 -> b("PESCATORE", "Tocca LANCIA", z, meter = m, mt = kg)
-                    2 -> b("PESCATORE", "Tocca ancora per lanciare", z)
-                    3 -> b("PESCATORE", "Aspetta che il pesce abbocchi", z)
-                    4 -> b("PESCATORE", "Abbocca! Tocca FERRA", z)
-                    5 -> b("PESCATORE", "Tieni premuto per recuperare", z)
+                    1 -> b("PESCATORE", "Tocca Prepara la canna", z, meter = m, mt = kg)
+                    2, 12 -> b("PESCATORE", "Prepari la canna", z)
+                    3, 4 -> b("PESCATORE", "Tieni premuto e lascia per lanciare", z)
+                    5, 6 -> b("PESCATORE", "Aspetta che il pesce abbocchi", z)
+                    7 -> b("PESCATORE", "Abbocca! Tira!", z)
+                    8 -> b("PESCATORE", "Recupera, ma molla sul rosso", z)
+                    13 -> b("PESCATORE", "Torni al timone", z)
                     else -> b("PESCATORE", "Preso!", z)
                 }
             }

@@ -186,7 +186,15 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         playerPose[0] = x; playerPose[1] = y; playerPose[2] = h; playerPose[3] = 0f; playerPose[4] = speed; playerPose[5] = 0f
         pose(playerPose, v, time, amp)
         System.arraycopy(model, 0, playerModel, 0, 16)
+        // a load aboard: deeper, leaning to where it weighs, the bow up or down (core/CargoHold)
+        val l = playerLoad ?: return
+        val cr = cos(l[1]); val sr = sin(l[1]); val cp = cos(l[2]); val sp = sin(l[2])
+        loadM.fill(0f); loadM[0] = cp; loadM[1] = -sr * sp; loadM[2] = cr * sp; loadM[5] = cr; loadM[6] = sr; loadM[8] = -sp; loadM[9] = -sr * cp; loadM[10] = cr * cp; loadM[14] = -l[0]; loadM[15] = 1f
+        Mat4.mul(model, loadM, playerModel)
     }
+    /** the job boat's load: metres deeper, the list (+ port side up), the trim (+ bow up); null: none */
+    var playerLoad: FloatArray? = null
+    private val loadM = FloatArray(16)
     /** another player's taxi: its own matrix, never the player's (drawing one into [playerModel] once put your
      *  first-person eye in your friend's taxi) */
     val otherModel = FloatArray(16)
@@ -229,6 +237,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private val placer = java.util.concurrent.Executors.newSingleThreadExecutor { q -> Thread(q, "moorings").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     /** boats within reach this frame: x, y, heading, variant */
     private val near = ArrayList<FloatArray>()
+    /** the boats at the police stations (core/Station) */
+    private var atStations: List<FloatArray>? = null; private var onDuty = false
     private var lastTx = Int.MIN_VALUE; private var lastTy = Int.MIN_VALUE
     private val model = FloatArray(16)
     private val paint = FloatArray(24)
@@ -313,6 +323,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         near.clear()
         val r2 = radius * radius
         for (l in tilePlaces.values) for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) }
+        val duty = Station.duty; if (duty != onDuty || atStations == null) { onDuty = duty; atStations = Station.moored(catalog, duty) }
+        atStations?.let { l -> for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) } }
         // collision boxes for the ones the player could reach: x, y, heading, half length, half beam, sound kind
         val boxes = ArrayList<FloatArray>()
         for (b in near) {

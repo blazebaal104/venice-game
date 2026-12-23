@@ -19,7 +19,7 @@ object Dashes {
     enum class Sw { NAV, ANCHOR, BILGE, HORN, SPOT, WIPER, BLOWER, RADIO, PUMP, SIREN, BEACON, OXYGEN, CABIN }
     enum class SwType { ROCKER, TOGGLE, PUSH }
     /** the glass displays */
-    enum class Scr { MFD, ENGINES, NAV, DIGITAL, RADIO, RACE, MAP }
+    enum class Scr { MFD, ENGINES, NAV, DIGITAL, RADIO, RACE, MAP, LOAD }
 
     /** a dial's face */
     enum class Face { WHITE, BLACK, CREAM, BLUE, CARBON, SILVER }
@@ -323,6 +323,18 @@ object Dashes {
                          switches(listOf(Sw.OXYGEN, Sw.BILGE, Sw.BLOWER, Sw.WIPER), SwType.TOGGLE, 0f, -0.070f, 0.047f)
                 Dash(id, Look(Face.BLACK, Bezel.STEEL, Plate.MATTE, Plate.CARBON, RED, ICE, 0xFF7A5C, WheelKind.SPORT, "SUEM 118", false),
                     face, g, sc, lm, subS, sw, null, null, null, 140f, 5000f, 4200f, eye, flush = true)
+            }
+            // ---- the cargo barge: a black strip on the varnished console with chrome dials, the way to port, the hold seen from
+            // above to starboard; the ten switches hang over the driver's head (among them the crane's pump)
+            "trasporti" -> {
+                val face = panel(floatArrayOf(-3.4646f, 0f, 1.2686f), floatArrayOf(-0.731f, 0f, 0.682f), 0.83f, 0.19f, 0.03f)
+                val g = listOf(Gauge(G.SPEED, -0.047f, -0.0505f, 0.076f, G.CLOCK), Gauge(G.RPM, 0.047f, -0.0505f, 0.076f, G.HOURS), Gauge(G.FUEL, -0.240f, 0.030f, 0.050f), Gauge(G.TEMP, 0.240f, 0.030f, 0.050f))
+                val sc = listOf(Screen(Scr.MAP, -0.342f, 0f, 0.122f, 0.150f), Screen(Scr.LOAD, 0.342f, 0f, 0.122f, 0.150f))
+                val lm = lamps(listOf(L.CHECK, L.OIL, L.TEMP, L.BATT, L.FUEL), -0.185f, 0.0845f, 0.022f) + lamps(listOf(L.FARE, L.BILGE, L.SHALLOW, L.NAV, L.RUN), 0.185f, 0.0845f, 0.022f)
+                val subS = panel(floatArrayOf(-3.62f, 0f, 2.115f), floatArrayOf(-0.82f, 0f, -0.57f), 0.29f, 0.15f, 0.03f)
+                val sw = switches(listOf(Sw.NAV, Sw.SPOT, Sw.ANCHOR, Sw.CABIN, Sw.HORN), SwType.TOGGLE, 0f, 0.036f, 0.050f) + switches(listOf(Sw.PUMP, Sw.BILGE, Sw.BLOWER, Sw.WIPER, Sw.RADIO), SwType.TOGGLE, 0f, -0.030f, 0.050f)
+                Dash(id, Look(Face.CREAM, Bezel.BRASS, Plate.MATTE, Plate.MATTE, RED, AMBER, GOLD, WheelKind.CLASSIC_WOOD, "MOTOTOPO", false),
+                    face, g, sc, lm, subS, sw, null, null, null, 90f, 3000f, 2600f, eye, flush = true)
             }
             // ---- the police launch: the whole laid-back top of the dash; the sat-nav as big as it goes to port, the instruments
             // through the wheel's opening, the radio and the blue lights' panel to starboard. The radar has its own case beside it

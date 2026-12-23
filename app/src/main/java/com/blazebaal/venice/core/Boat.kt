@@ -70,6 +70,10 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
     var hitL = 1f; var hitB = 1f
     /** a job boat's half length and half beam for the buoyancy (0: the taxi's or your own) */
     var hullL = 0f; var hullB = 0f
+    /** a cargo aboard (core/CargoHold): how much more there is to push, stop and turn (1: none), metres deeper, and the list
+     *  (+ port side up) and the trim (+ bow up) it settles at */
+    private var mass = 1f; private var sink = 0f; private var list = 0f; private var loadTrim = 0f
+    fun load(mass: Float, sink: Float, list: Float, trim: Float) { this.mass = mass; this.sink = sink; this.list = list; loadTrim = trim }
     var waveAmp = 0.08f
     /** live-weather multiplier on open-water chop (wind) */
     var weatherWaves = 1f
@@ -175,7 +179,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val drag = if (surge >= 0) dragK * surge * abs(surge) else 2.6f / (REVERSE_SPEED * REVERSE_SPEED) * surge * abs(surge)
         // the grass itself drags on the hull
         val grass = marsh * (0.35f + 0.04f * abs(surge)) * surge
-        surge += (accel - drag * (if (inWater) 1f else 0.15f) - (if (surge >= 0) 0.06f else 0.3f) * surge * (if (inWater) 1f else 0.1f) - grass) * dt
+        surge += (accel - drag * (if (inWater) 1f else 0.15f) - (if (surge >= 0) 0.06f else 0.3f) * surge * (if (inWater) 1f else 0.1f) - grass) * dt / mass
         if (marsh > 0.4f && abs(thr) > 0.05f) entangle = (entangle + dt * (0.03f + 0.04f * abs(thr) + 0.004f * abs(surge))).coerceAtMost(1f)
         else if (marsh < 0.2f) entangle = (entangle - dt * (if (thr < -0.1f) 0.12f else 0.03f)).coerceAtLeast(0f)   // astern shakes it off
         // trimmed out the hull slides more in turns (less wetted surface), trimmed in it grips
@@ -184,7 +188,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val dirSign = if (surge >= -0.2f) 1f else -1f
         // turn rate drops at high speed (wide, fast arcs instead of spinning on the spot)
         val target = if (inWater) steer * authority * dirSign * turnK * (1.0f - 0.55f * (abs(surge) / (TOP_SPEED * topK))) else yawRate
-        yawRate += (target - yawRate) * min(1f, dt * 3.0f)
+        yawRate += (target - yawRate) * min(1f, dt * 3.0f / mass)
         heading += yawRate * dt
         val c = cos(heading); val s = sin(heading)
         x += (surge * c - sway * s) * dt
@@ -218,7 +222,7 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val zb = z + sin(pitch) * L; val zs = z - sin(pitch) * L
         val zp = z + sin(roll) * B; val zst = z - sin(roll) * B
         val draft = 0.258f   // equilibrium: k * draft = g, so the hull floats at the design waterline
-        fun sub(hw: Float, zh: Float) = (hw + draft + lift - zh)
+        fun sub(hw: Float, zh: Float) = (hw + draft + lift - sink - zh)
         val db = sub(hb, zb); val ds = sub(hs, zs); val dp = sub(hp, zp); val dst = sub(hst, zst)
         val k = 38f; val damp = 6.5f
         fun f(d: Float) = if (d > 0) min(d, 0.6f) * k else 0f
@@ -274,9 +278,9 @@ class Boat(var x: Float, var y: Float, var heading: Float) {
         val runAttitude = 0.6f * trim + 0.15f + 3.2f * flat * flat * (0.8f + 0.2f * max(trim, 0f))
         // on the plane the bow leaves the water: it stops carrying the boat (the hull rides on its after part)
         val bowSupport = 1f - 0.85f * flat * flat
-        val pTorque = (fb * bowSupport - fs) * 0.11f + (if (!airborne) hump * 9f + runAttitude * planing * 0.9f - (-surge / 4f).coerceIn(0f, 1f) * 0.25f - pitch * 6f else -0.6f - pitch * 2.5f) - pitchRate * (if (airborne) 0.8f else 3.2f)
+        val pTorque = (fb * bowSupport - fs) * 0.11f + (if (!airborne) hump * 9f + runAttitude * planing * 0.9f - (-surge / 4f).coerceIn(0f, 1f) * 0.25f - pitch * 6f + loadTrim * (6f + 8.4f * L) else -0.6f - pitch * 2.5f) - pitchRate * (if (airborne) 0.8f else 3.2f)
         pitchRate += pTorque * dt; pitch = (pitch + pitchRate * dt).coerceIn(-0.35f, 0.45f)
-        val rTorque = (fp - fst) * 0.16f + (yawRate * surge * 0.05f).coerceIn(-0.2f, 0.2f) * 6f - roll * 5f - rollRate * (if (airborne) 0.4f else 3.5f)
+        val rTorque = (fp - fst) * 0.16f + (yawRate * surge * 0.05f).coerceIn(-0.2f, 0.2f) * 6f - roll * 5f + (if (airborne) 0f else list * (5f + 12.2f * B)) - rollRate * (if (airborne) 0.4f else 3.5f)
         rollRate += rTorque * dt; roll = (roll + rollRate * dt).coerceIn(-0.4f, 0.4f)
         if (wasAir && !airborne && vz < -1.2f) { splash = max(splash, -vz); bump = max(bump, -vz * 0.6f) }
         if (!airborne && vz < -2.5f) vz *= 0.6f

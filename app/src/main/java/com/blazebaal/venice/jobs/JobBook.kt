@@ -32,7 +32,14 @@ object JobBook {
             Jobs.Item("Stiva coibentata", "Pannelli e scarico", "Una vera stiva da pescatore.", 3f, 2500, "fish_hold_3"),
             Jobs.Item("Stiva refrigerata", "Compressore a 12 V", "Il pescato tiene per ore.", 4f, 4500, "fish_hold_4"),
             Jobs.Item("Cella frigo di bordo", "Come i pescherecci", "Carichi una giornata intera di pesca.", 5f, 8000, "fish_hold_5"))),
-    ), listOf("hook", "fish", "box"))
+        Jobs.Track("ecoscandaglio", "Ecoscandaglio", "Uno schermo in plancia: il fondo e i pesci sotto la barca. Cali l'esca dove sono.", listOf(
+            Jobs.Item("Scandaglio a mano", "Piombo e sagola", "La profondità la senti, i pesci no.", 0f, 0, "fish_finder_0"),
+            Jobs.Item("Ecoscandaglio 4 pollici", "Bianco e nero", "Il fondo e gli archi dei pesci sullo schermo.", 1f, 400, "fish_finder_1"),
+            Jobs.Item("Ecoscandaglio a colori", "Due frequenze", "Il fondo duro in rosso, i pesci in giallo.", 2f, 1100, "fish_finder_2"),
+            Jobs.Item("CHIRP 7 pollici", "Cono largo", "Vedi molti più pesci.", 3f, 2300, "fish_finder_3"),
+            Jobs.Item("CHIRP con riconoscimento", "Ti dice la specie", "Sai che cosa c'è prima di calare.", 4f, 4200, "fish_finder_4"),
+            Jobs.Item("Schermo da peschereccio", "Il più potente", "Nessun banco ti resta nascosto.", 5f, 7500, "fish_finder_5"))),
+    ), listOf("hook", "fish", "box", "target"))
 
     private fun ladder(name: String, blurb: String, items: List<Triple<String, String, Int>>, img: String) =
         Jobs.Track(name.lowercase(), name, blurb, items.mapIndexed { i, (n, d, price) -> Jobs.Item(n, d.substringBefore(" · "), d.substringAfter(" · ", d), i.toFloat(), price, "${img}_$i") })
@@ -42,9 +49,9 @@ object JobBook {
         ladder("Motore", "Più veloce anche a pieno carico.", listOf(
             Triple("Diesel 80 cv", "Di serie · lento a pieno carico", 0), Triple("Diesel 110 cv", "Più coppia · regge il carico", 800), Triple("Diesel 150 cv", "Turbo · ripresa sotto carico", 2000),
             Triple("Diesel 190 cv", "Common rail · costante", 3800), Triple("Diesel 230 cv", "Il motore dei mototopi nuovi", 6800), Triple("Diesel 280 cv", "Il più potente da lavoro", 11500)), "cargo_engine"),
-        ladder("Carico", "Bancali, cinghie e gru: la merce arriva intatta.", listOf(
-            Triple("Cassette a mano", "Di serie · tutto si muove", 0), Triple("Cinghie di fissaggio", "La merce sta ferma · -12% danni", 500), Triple("Bancali e reti", "-24% danni alla merce", 1400),
-            Triple("Gru idraulica", "Carichi e scarichi senza graffi · -36%", 2800), Triple("Cassone coperto", "Pioggia e urti non la toccano · -48%", 5000), Triple("Pianale ammortizzato", "Come su un camion moderno · -60%", 9000)), "cargo_load"),
+        ladder("Carico", "Portata, gru e fissaggio: più merce, e arriva intatta.", listOf(
+            Triple("Stiva aperta", "Di serie · 2.000 kg, tutto si muove", 0), Triple("Cinghie di fissaggio", "2.300 kg · -12% danni", 500), Triple("Sponde a paletti", "2.700 kg · -24% danni", 1400),
+            Triple("Gru potenziata", "3.300 kg, più veloce di un terzo · -36%", 2800), Triple("Telone e sponde", "3.900 kg · -48% danni", 5000), Triple("Fondo in gomma", "4.600 kg, niente scivola · -60%", 9000)), "cargo_load"),
         ladder("Scafo", "Parabordi e scafo rinforzato contro le rive.", listOf(
             Triple("Mototopo di serie", "Legno · ogni urto si sente", 0), Triple("Parabordi in gomma", "Tre per lato", 450), Triple("Bottazzo rinforzato", "Il bordo regge le rive", 1300),
             Triple("Carena in acciaio", "Robusta", 2700), Triple("Scafo in alluminio", "Leggero e duro", 4800), Triple("Scafo da cantiere", "Il più robusto della laguna", 8500)), "cargo_hull")),
@@ -80,13 +87,13 @@ object JobBook {
         android.graphics.Color.rgb(40, 40, 48), android.graphics.Color.rgb(6, 6, 10), listOf(
         ladder("Remo", "Remo e forcola: un ritmo più svelto, una gondola più veloce.", listOf(
             Triple("Remo d'abete", "Di serie", 0), Triple("Remo di faggio", "Più leggero", 400), Triple("Forcola di noce", "Fatta da un remèr", 1100),
-            Triple("Remo bilanciato", "Ritmo più svelto", 2300), Triple("Forcola d'autore", "Scolpita a mano", 4200), Triple("Remo da regata", "Come alla Storica", 7500)), "trag_oar"),
+            Triple("Remo bilanciato", "Contrappeso in ottone · ritmo più svelto", 2300), Triple("Forcola d'autore", "Scolpita a mano, collare d'ottone", 4200), Triple("Remo da regata", "Come alla Storica", 7500)), "trag_oar"),
         ladder("Gondola", "Una gondola più bella: passeggeri più contenti.", listOf(
-            Triple("Gondola da parada", "Nera, spoglia", 0), Triple("Cuscini nuovi", "Più comoda", 300), Triple("Ferro lucidato", "Brilla sul Canal Grande", 900),
-            Triple("Vernice nuova", "Sette mani di nero", 2000), Triple("Fregi in ottone", "Elegante", 3800), Triple("Gondola nuova", "Dallo squero di San Trovaso", 7000)), "trag_boat"),
+            Triple("Gondola da parada", "Nera, spoglia", 0), Triple("Cuscini di velluto", "Rossi, bordati d'oro", 300), Triple("Ferro lucidato", "Brilla sul Canal Grande", 900),
+            Triple("Vernice nuova", "Sette mani di nero", 2000), Triple("Cavalli in ottone", "I cavallucci marini sui fianchi", 3800), Triple("Intagli dorati", "Tappeto rosso e fiori a prua · dallo squero", 7000)), "trag_boat"),
         ladder("Scafo", "Lo scafo regge gli urti contro le rive.", listOf(
             Triple("Legno di serie", "Rovere e larice", 0), Triple("Parabordi di corda", "Contro le rive", 300), Triple("Fondo catramato", "Impermeabile", 800),
-            Triple("Rinforzi in rovere", "Più robusta", 1700), Triple("Bordi in olmo", "Resistenti", 3200), Triple("Restauro completo", "Come nuova", 6000)), "trag_hull")),
+            Triple("Bottazzo in rovere", "Una fascia lungo i fianchi", 1700), Triple("Bordi in olmo", "Oliati, resistenti", 3200), Triple("Restauro completo", "Carena rossa, nero a specchio", 6000)), "trag_hull")),
         listOf("bolt", "person", "shield"))
 
     val ALL = listOf(FISHER, CARGO, AMBULANCE, POLICE, TRAGHETTO)
@@ -128,5 +135,5 @@ object JobBook {
         applyFishing(); save(); return true
     }
     fun total(d: Def) = d.tracks.indices.sumOf { lv(d, it) }
-    private fun applyFishing() { fishing.baitLv = lv(FISHER, 0); fishing.gearLv = lv(FISHER, 1); fishing.holdLv = lv(FISHER, 2) }
+    private fun applyFishing() { fishing.baitLv = lv(FISHER, 0); fishing.gearLv = lv(FISHER, 1); fishing.holdLv = lv(FISHER, 2); fishing.finderLv = lv(FISHER, 3) }
 }

@@ -187,27 +187,21 @@ object GameState {
     @Volatile var jobRequest: String? = null
     /** the fisherman's HUD: what the GL thread knows (phase ordinal of core.Fishing.Phase, -1 off) and the buttons' taps */
     @Volatile var fishPhase = -1
-    @Volatile var fishPress = false
-    @Volatile var fishReel = false
-    @Volatile var fishKeep = 0          // 1 keep, 2 release (the catch card)
-    @Volatile var fishSell = false
     @Volatile var fishZone = ""
     @Volatile var fishMarket = ""       // the market whose dock the boat is at ("" none)
     @Volatile var fishMarketOpen = false
-    /** the errand jobs' HUD (cargo, ambulance): phase ordinal of core.Errand.Phase (-1 off), the moor button, its hint */
     /** the hull's zones (core/HullZones: bow, port, starboard, stern), for the HUD */
     @Volatile var zones = floatArrayOf(100f, 100f, 100f, 100f)
     /** the tow to a workshop: its fee in euro (0 free with insurance, -1 not offered) */
     @Volatile var repairTowFee = -1
-    @Volatile var errandPhase = -1
+    /** the traghetto's mooring: ready, what is missing, the tap */
     @Volatile var errandCan = false
     @Volatile var errandHint = ""
     @Volatile var errandMoor = false
     /** the police call's phase (core.Pursuit.Phase ordinal, -1 off) */
     @Volatile var policePhase = -1
-    /** the traghetto's phase (core.Traghetto.Phase ordinal, -1 off) and the oar button's tap */
+    /** the traghetto's phase (core.Traghetto.Phase ordinal, -1 off); the oar itself is in jobs/TraghettoRun */
     @Volatile var traghettoPhase = -1
-    @Volatile var oarStroke = false
     @Volatile var taxiOn = false
     /** 0 off, 1 going to the call, 2 mooring in, 3 boarding, 4 riding, 5 mooring out, 6 getting off, 7 paid */
     @Volatile var taxiPhase = 0
