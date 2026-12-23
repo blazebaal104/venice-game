@@ -444,6 +444,7 @@ class HudView(ctx: Context) : View(ctx) {
     /** the HUD fades back in (throttle, wheel, map) after a cutscene or a page, never pops on in one frame */
     private var hudHiddenWas = false; private var hudShownAt = 0L
     override fun onDraw(canvas: Canvas) {
+        if (!com.blazebaal.venice.Bench.on("hud")) { postInvalidateOnAnimation(); return }          // the performance test: what drawing all this costs
         val hidden = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || Controls.screen == Screen.STATION || com.blazebaal.venice.core.Fuel.Stop.scripted() || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
         if (hidden) { hudHiddenWas = true; return }
         // eyes in the police's scanner: only what the machine draws over its picture (nothing at all on the way in and out)

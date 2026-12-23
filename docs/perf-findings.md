@@ -117,3 +117,46 @@ frame there is dominated by the software GPU, so its fps says nothing about phon
 
 Tools: `[profile]`, `[weld]` and `[selftest]` in a `perf/**` commit message run the CPU profile, the on/off comparison and
 the scripted self-test with pictures on the release build.
+
+## Full 1080p at 60 on a Galaxy A16 (23 Dec 2026)
+
+**The starting point, measured on the phone** (SM-A165F, Mali-G57 MC2, build 581, three runs, Semplice, *Risoluzione* fixed at
+100 % = 1080 lines): 25.1 - 25.6 fps, 1 % low 12.1 - 15.1, p95 48 - 60 ms, CPU 8 - 9.5 ms, 940 - 1085 MB. The CPU fits in a 60 fps frame
+(16.6 ms); the GPU needed about 38 ms.
+
+**Two faults of the old test:** the autopilot got stuck 3 - 6 times a minute and was put back on the canal ("recoveries"): those jumps
+were among the worst frames. And each part of the picture was measured once, one after the other, while the clocks wandered: some costs came
+out negative. The new test (schema 3, `core/BenchPlan`, `Bench.kt`) runs the boat on rails through six places, measures every part three times
+beside the whole picture and says how far the three lie apart, tries four resolutions (what the pixels cost and what they don't), names the
+cause of every late frame, counts garbage collections, allocations, triangles by kind and every texture on the GPU.
+
+**Counted, not guessed:** `.github/workflows/mali.yml` (`[mali]` in a commit on `jobs/**`) compiles every shader with Mesa's open-source Mali
+driver for a Mali-G57 and prints cycles per pixel. At 1080p on the A16's two cores one cycle a pixel is about 1.3 ms, so 60 fps leaves some 12
+cycles for everything. It is a static count (branches not taken are counted too), not a frame time.
+
+| what "Semplice" draws with | cycles a pixel before | now | threads before -> now |
+|---|---|---|---|
+| walls, near | 21.4 | 3.4 | 1 -> 2 |
+| walls, far | 21.4 | 3.7 | 1 -> 2 |
+| walls, after dark | 21.4 | 5.3 | 1 |
+| water, by day | 9.7 | 3.4 | 1 -> 2 |
+| objects, bridges, landmarks, by day | 7.0 | 1.5 | 1 -> 2 |
+| ground, by day | 6.9 | 3.9 | 2 |
+| sky | 3.8 | 1.3 | 2 |
+| final picture (the whole screen) | 3.4 | 1.3 | 2 |
+| "Realistica": full walls, east of -1400 | 226 | 165 | 1 (still spills) |
+
+How: what is constant over a wall (colour, light, plan of the bay) is worked out at its corners - checked on 1.17 million triangles by a test -
+instead of at every pixel; by day the shaders are compiled without the night in them; no `discard` in what can't dissolve (a Mali
+then writes depth early and drops what is hidden); the backs of walls are not drawn; the final pass and the sky in half precision.
+
+**The same picture:** `[jobs:confronto]` + `tools/bench/same.py` photographs six places in both looks with the savings on, off and on again. Buildings are
+identical by day and night; the clouds of Semplice have another shape (same noise, baked), waves and boats move by themselves. On the emulator's
+software renderer (says nothing of phones) a frame got 15 - 33 % shorter.
+
+**Not yet known:** what the A16 makes of it. The next "Prova prestazioni" on the phone says it, and `x_walls`, `x_opaque`, `x_cull`, `x_pixels` in its report say what
+each of these saves there.
+
+**If a driver refuses them** the old programs are used (`GameRenderer.fastPrograms`; also after two starts in a row that died within 200 frames; `fastPrograms` in the report).
+
+Memory: eleven model sheets are now ETC2 on the GPU (22 MB -> 2.8 MB each), and at low texture quality the big sheets start at their second level.

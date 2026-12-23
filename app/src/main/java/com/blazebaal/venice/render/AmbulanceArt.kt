@@ -5,8 +5,6 @@
 package com.blazebaal.venice.render
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.opengl.GLES30.*
 import com.blazebaal.venice.core.*
 import java.util.concurrent.ConcurrentHashMap
@@ -28,7 +26,7 @@ class AmbulanceArt(private val ctx: Context) {
     private val data = ConcurrentHashMap<String, FloatArray>(); private val asked = HashSet<String>(); private val meshes = HashMap<String, Mesh>()
     /** something the boat cannot do without could not be read: the renderer ends the shift (GameRenderer.ambSafe) */
     @Volatile private var broken: Throwable? = null
-    @Volatile private var picture: Bitmap? = null; private var pictureAsked = false; private var atlas = 0
+    @Volatile private var picture: Sheet? = null; private var pictureAsked = false; private var atlas = 0
     private var uploads = 0
     /** a mesh if it is up (one or two are uploaded a frame), else null while the worker reads it */
     private fun mesh(name: String): Mesh? {
@@ -41,10 +39,8 @@ class AmbulanceArt(private val ctx: Context) {
     private fun texture(): Boolean {
         if (atlas != 0) return true
         val b = picture
-        if (b == null) { if (!pictureAsked) { pictureAsked = true; worker.execute { try { picture = ctx.assets.open("jobs/ambulance/amb.jpg").use { BitmapFactory.decodeStream(it) } } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance atlas", e); broken = e } } }; return false }
-        val t = IntArray(1); glGenTextures(1, t, 0); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, t[0]); android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); b.recycle(); picture = null
-        glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-        atlas = t[0]; return true
+        if (b == null) { if (!pictureAsked) { pictureAsked = true; worker.execute { try { picture = Sheet.read(ctx, "jobs/ambulance/amb.jpg") } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance atlas", e); broken = e } } }; return false }
+        glActiveTexture(GL_TEXTURE6); atlas = b.upload(); picture = null; return true
     }
     /** begin reading everything the shift needs */
     fun warm() { texture(); for (n in PARTS) mesh("amb_${n}_0") }

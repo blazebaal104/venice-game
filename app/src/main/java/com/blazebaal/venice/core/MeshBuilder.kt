@@ -117,6 +117,17 @@ data class Vec3(val x: Float, val y: Float, val z: Float) {
  *  style (ground floor height, floor height, packed opening code, packed size code). */
 const val FSTRIDE = 16
 
+/** Walls are drawn from outside only (GL_CULL_FACE): turns round, in place, the odd triangle wound against its own normal */
+fun faceOut(a: FloatArray): FloatArray {
+    val s = FSTRIDE
+    for (i in 0 until a.size / (3 * s)) {
+        val b = i * 3 * s; val c = b + s; val d = c + s
+        val ux = a[c] - a[b]; val uy = a[c + 1] - a[b + 1]; val uz = a[c + 2] - a[b + 2]; val vx = a[d] - a[b]; val vy = a[d + 1] - a[b + 1]; val vz = a[d + 2] - a[b + 2]
+        if ((uy * vz - uz * vy) * a[b + 3] + (uz * vx - ux * vz) * a[b + 4] + (ux * vy - uy * vx) * a[b + 5] < 0f) for (k in 0 until s) { val q = a[c + k]; a[c + k] = a[d + k]; a[d + k] = q }
+    }
+    return a
+}
+
 class FacadeBuilder(initial: Int = 4096) {
     var data = FloatArray(initial * FSTRIDE)
     var count = 0

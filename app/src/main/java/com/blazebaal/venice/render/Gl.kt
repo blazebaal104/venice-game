@@ -323,6 +323,8 @@ object Aniso {
  *  straight from the APK with no Bitmap decode (no big RAM spike while loading). */
 object Etc {
     const val RGB8 = 0x9274          // GL_COMPRESSED_RGB8_ETC2
+    /** "Qualità delle texture: Bassa" (set by the renderer when it starts) */
+    @JvmField var halveBig = false
     class Data(val w: Int, val h: Int, val levels: List<ByteBuffer>)
     fun read(ctx: android.content.Context, asset: String): Data? = try {
         java.io.DataInputStream(ctx.assets.open(asset).buffered(1 shl 16)).use { d ->
@@ -334,12 +336,15 @@ object Etc {
         }
     } catch (e: java.io.IOException) { null }
     /** a mipmapped 2D texture from an .etc asset; 0 if the asset is missing */
-    fun load2D(ctx: android.content.Context, asset: String, repeat: Boolean = false, aniso: Float = 4f): Int {
-        val e = read(ctx, asset) ?: return 0
+    fun load2D(ctx: android.content.Context, asset: String, repeat: Boolean = false, aniso: Float = 4f): Int = read(ctx, asset)?.let { upload(it, repeat, aniso) } ?: 0
+    /** With "Qualità delle texture: Bassa" (the low tier's automatic choice) the big sheets start at their second level: a
+     *  quarter of the memory, and at that tier's resolution the finest level was all but never the one read */
+    fun upload(e: Data, repeat: Boolean = false, aniso: Float = 4f): Int {
         val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0])
-        var w = e.w; var h = e.h
-        for ((lv, b) in e.levels.withIndex()) { glCompressedTexImage2D(GL_TEXTURE_2D, lv, RGB8, w, h, 0, b.capacity(), b); w = maxOf(1, w / 2); h = maxOf(1, h / 2) }
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, if (e.levels.size > 1) GL_LINEAR_MIPMAP_LINEAR else GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        val drop = if (halveBig && e.w >= 2048 && e.levels.size > 2) 1 else 0
+        var w = maxOf(1, e.w shr drop); var h = maxOf(1, e.h shr drop); val lv = e.levels.drop(drop)
+        for ((n, b) in lv.withIndex()) { glCompressedTexImage2D(GL_TEXTURE_2D, n, RGB8, w, h, 0, b.capacity(), b); w = maxOf(1, w / 2); h = maxOf(1, h / 2) }
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, if (lv.size > 1) GL_LINEAR_MIPMAP_LINEAR else GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         val wrap = if (repeat) GL_REPEAT else GL_CLAMP_TO_EDGE
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap)
         Aniso.apply(GL_TEXTURE_2D, aniso)

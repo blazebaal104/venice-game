@@ -338,7 +338,7 @@ object Settings {
         if (resolution > 0) (nativeShort * resolution / 100f).toInt()
         else minOf(maxShortPx(), (nativeShort * maxScale()).toInt())
     /** the dynamic resolution's floor, as a share of [surfaceShort] */
-    fun minShare() = if (resolution > 0) (if (simple) 1f else 0.75f) else minScale() / maxScale()
+    fun minShare(): Float = if (resolution > 0) (if (simple) 1f else 0.75f) else minScale() / maxScale()
     /** Realistica: how many frames the water's mirror image may be reused while the camera moves (0 = redrawn every frame) */
     fun reflectionReuse() = when (quality) { PERFORMANCE -> 2; BALANCED, QUALITY -> 1; else -> 0 }
     /** Realistica: how far (m) the mirror image draws the city */
@@ -399,7 +399,7 @@ object Settings {
     /** lowest it may drop to: never below 70 % any more, that is what made the city look like 144p */
     // Realistica: the dynamic resolution may go down to 75 % of the chosen one to hold the frame rate (a fixed
     // "Risoluzione" used to pin it: on an S21 Ultra that meant 100 % at 15-20 fps)
-    fun minScale() = if (resolution > 0) resolution / 100f * (if (simple) 1f else 0.75f) else if (simple) 0.5f else when (quality) { PERFORMANCE -> 0.65f; BALANCED -> 0.75f; else -> 0.75f }
+    fun minScale(): Float = if (resolution > 0) resolution / 100f * minShare() else if (simple) 0.5f else when (quality) { PERFORMANCE -> 0.65f; BALANCED -> 0.75f; else -> 0.75f }
     /** the two looks: realistic (everything) or simple (playable on an A15) */
     fun applyMode(simpleMode: Boolean) {
         simple = simpleMode

@@ -14,7 +14,9 @@ fun main(args: Array<String>) {
     val from = File(args[0]); val to = File(args[1]); to.deleteRecursively(); to.mkdirs()
     val files = from.walkTopDown().filter { it.isFile }.toList()
     val names = files.map { it.relativeTo(from).invariantSeparatorsPath }.toHashSet()
-    fun unread(n: String) = (n.startsWith("landmarks/") || n.startsWith("bridges/")) && n.endsWith("_atlas.jpg") && n.removeSuffix(".jpg") + ".etc" in names
+    // read through render/Gl.kt Sheet: the .etc if there is one, never both
+    val sheets = setOf("fuel/boats/moored.webp", "boats/police/launch.jpg", "jobs/ambulance/amb.jpg", "jobs/stall/stall.webp", "jobs/ferry/wood.jpg", "jobs/ferry/signs.jpg") + listOf("goods", "boat_0", "boat_1", "boat_2").map { "jobs/cargo/$it.webp" }
+    fun unread(n: String) = ((n.startsWith("landmarks/") || n.startsWith("bridges/")) && n.endsWith("_atlas.jpg") || n in sheets) && n.substringBeforeLast('.') + ".etc" in names
     val sizes = files.parallelStream().map { f ->
         val n = f.relativeTo(from).invariantSeparatorsPath
         if (unread(n)) return@map longArrayOf(f.length(), 0)
