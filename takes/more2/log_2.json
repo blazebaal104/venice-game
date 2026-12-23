@@ -1,0 +1,398 @@
+[
+{
+"id": "7a4ca4223546a8",
+"v": "elena",
+"t": "Stanotte mare calmo, dicono.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Stanotte ma recalmo dicono"
+},
+{
+"id": "25f1c22b545bc9",
+"v": "elena",
+"t": "Ti vedo, sono qui davanti.",
+"acc": 1.0,
+"pace": 18.1,
+"tries": 1,
+"heard": " Ti vedo, sono qui davanti."
+},
+{
+"id": "c9644b074d5957",
+"v": "elena",
+"t": "Turno chiuso. Lascia le chiavi, ci penso io.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Turno chiuso. Lascia le chiavi, ci penso io."
+},
+{
+"id": "de2cff55c6dfe1",
+"v": "elena",
+"t": "Un attimo solo, chiudo questa chiamata.",
+"acc": 1.0,
+"pace": 18.9,
+"tries": 1,
+"heard": " Un attimo solo, chiudo questa chiamata."
+},
+{
+"id": "1f067dd9839578",
+"v": "elena",
+"t": "Un documento, per favore. È già firmato.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Un documento per favore. È già firmato."
+},
+{
+"id": "d265eb8d793487",
+"v": "elena",
+"t": "Vacci piano con la gente, ti stanno guardando.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Vacci piano con la gente, ti stanno guardando."
+},
+{
+"id": "f654f1e5be2724",
+"v": "signora",
+"t": "Ah, è lei. Stavo leggendo il suo ultimo rapporto.",
+"acc": 1.0,
+"pace": 10.9,
+"tries": 1,
+"heard": " Ah, è lei! Sta voleggendo il suo ultimo rapporto."
+},
+{
+"id": "d397ce54e1859d",
+"v": "signora",
+"t": "Avanti, si sieda. Ho cinque minuti.",
+"acc": 0.98,
+"pace": 13.2,
+"tries": 3,
+"heard": " Avanti si sieda o cinque minuti."
+},
+{
+"id": "71b4f3942c7e87",
+"v": "signora",
+"t": "Così non va. Meno sirena e più testa.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Così non va, meno sirena e più testa."
+},
+{
+"id": "3c45999e9c12e1",
+"v": "signora",
+"t": "Di notte il faro non serve a vedere, serve a farsi vedere.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Di notte il faro non serve a vedere, serve a farsi vedere!"
+},
+{
+"id": "22b6a0ec362a25",
+"v": "signora",
+"t": "Entri pure. La porta è sempre aperta, quasi sempre.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Entri pure. La porta è sempre aperta, quasi sempre."
+},
+{
+"id": "d5265ef0498d5f",
+"v": "signora",
+"t": "Faccia nuova. Vediamo come te la cavi.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Faccia nuova! Vediamo come te la cavi!"
+},
+{
+"id": "38992c6a063afe",
+"v": "signora",
+"t": "Guardi la parete: c'è una cosa nuova con il suo nome.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Guardi la parete, c'è una cosa nuova con il suo nome."
+},
+{
+"id": "77379c8f553148",
+"v": "signora",
+"t": "Ho sulla scrivania tre lettere di protesta. Tutte sue.",
+"acc": 0.99,
+"pace": 16.1,
+"tries": 1,
+"heard": " o sulla scrivania tre lettere di protesta, tutte sue."
+},
+{
+"id": "9a545f68ce2d51",
+"v": "signora",
+"t": "La città parla bene di lei. Non si monti la testa.",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " La città parla bene di lei, non si monti la testa."
+},
+{
+"id": "45d49a46f2e034",
+"v": "signora",
+"t": "Lavoro onesto. Mi aspetto qualcosa in più.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " lavoro onesto, mi aspetto qualcosa in più."
+},
+{
+"id": "f046b941f46f14",
+"v": "signora",
+"t": "Misuri la velocità prima di accendere la sirena. Dopo rallentano tutti.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Misuri la velocità prima di accendere la sirena. Dopo rallentano tutti."
+},
+{
+"id": "523c15a48d63d5",
+"v": "signora",
+"t": "Numeri ottimi. Continui a parlare con la gente, funziona.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Numeri ottimi! Continui a parlare con la gente, funziona!"
+},
+{
+"id": "65b203bd432668",
+"v": "signora",
+"t": "Quando uno scappa, non lo guardi: guardi dove il canale finisce.",
+"acc": 0.98,
+"pace": 14.8,
+"tries": 1,
+"heard": " Quando uno scappa, non lo guardi. Guardi dove il canale finisce kl."
+},
+{
+"id": "4282c36d4f995e",
+"v": "signora",
+"t": "Se la rete dell'Arsenale è chiusa, passi da fuori: ci mette meno.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Se la rete dell'arsenale è chiusa, passi da fuori, ci mette meno."
+},
+{
+"id": "d01547a1e86a50",
+"v": "signora",
+"t": "Sei quello nuovo, vero? In bocca al lupo.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Sei quello nuovo, vero?  In bocca al lupo!"
+},
+{
+"id": "083c1ab092f86a",
+"v": "signora",
+"t": "Un documento in regola non vuol dire una persona in regola. Faccia domande.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Un documento in regola non vuol dire una persona in regola, faccia domande!"
+},
+{
+"id": "9b0b122bd7855d",
+"v": "signora",
+"t": "Va bene così, ma so che può fare meglio.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Va bene così, ma so che può fare meglio."
+},
+{
+"id": "79fd7f46491e11",
+"v": "piero",
+"t": "Ah, è lei. Stavo leggendo il suo ultimo rapporto.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Ah, è lei. Stavo leggendo il suo ultimo rapporto."
+},
+{
+"id": "c7abe1c2c5d273",
+"v": "piero",
+"t": "Avanti, si sieda. Ho cinque minuti.",
+"acc": 0.98,
+"pace": 9.7,
+"tries": 1,
+"heard": " Avanti, si sieda, o cinque minuti."
+},
+{
+"id": "f2da8d221e079b",
+"v": "piero",
+"t": "Così non va. Meno sirena e più testa.",
+"acc": 1.0,
+"pace": 9.7,
+"tries": 1,
+"heard": " Così non va. Meno sirena e più testa."
+},
+{
+"id": "a788a88e1a5825",
+"v": "piero",
+"t": "Di notte il faro non serve a vedere, serve a farsi vedere.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Di notte il faro non serve a vedere, serve a farsi vedere."
+},
+{
+"id": "8fb227752389f3",
+"v": "piero",
+"t": "Entri pure. La porta è sempre aperta, quasi sempre.",
+"acc": 1.0,
+"pace": 10.8,
+"tries": 1,
+"heard": " Entripure. La porta è sempre aperta, quasi sempre."
+},
+{
+"id": "de297133642ee3",
+"v": "piero",
+"t": "Faccia nuova. Vediamo come te la cavi.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Faccia nuova. Vediamo come te la cavi."
+},
+{
+"id": "d7eb5e8564e281",
+"v": "piero",
+"t": "Guardi la parete: c'è una cosa nuova con il suo nome.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Guardi la parete. C'è una cosa nuova con il suo nome."
+},
+{
+"id": "e0a36a0e4aff43",
+"v": "piero",
+"t": "Ho sulla scrivania tre lettere di protesta. Tutte sue.",
+"acc": 0.99,
+"pace": 14.1,
+"tries": 1,
+"heard": " o sulla scrivania tre lettere di protesta, tutte sue."
+},
+{
+"id": "7544503298c5e3",
+"v": "piero",
+"t": "La città parla bene di lei. Non si monti la testa.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " La città parla bene di lei. Non si monti la testa."
+},
+{
+"id": "b47ccda0176bb0",
+"v": "piero",
+"t": "Lavoro onesto. Mi aspetto qualcosa in più.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " lavoro onesto, mi aspetto qualcosa in più."
+},
+{
+"id": "14edc2cae4bdd1",
+"v": "piero",
+"t": "Misuri la velocità prima di accendere la sirena. Dopo rallentano tutti.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Misuri la velocità prima di accendere la sirena. Dopo rallentano tutti."
+},
+{
+"id": "3551a03a59d66c",
+"v": "piero",
+"t": "Numeri ottimi. Continui a parlare con la gente, funziona.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Numeri ottimi. Continui a parlare con la gente, funziona."
+},
+{
+"id": "dbe11c0f989c0b",
+"v": "piero",
+"t": "Quando uno scappa, non lo guardi: guardi dove il canale finisce.",
+"acc": 0.94,
+"pace": 14.1,
+"tries": 1,
+"heard": " Quando uno scappa, non lo guardi. Guardi dove il canale finisce spegne."
+},
+{
+"id": "be1e0c400df60b",
+"v": "piero",
+"t": "Se la rete dell'Arsenale è chiusa, passi da fuori: ci mette meno.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " Se la rete dell'arsenale è chiusa, passi da fuori. Ci mette meno."
+},
+{
+"id": "c3aee59232b8a0",
+"v": "piero",
+"t": "Sei quello nuovo, vero? In bocca al lupo.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Sei quello nuovo, vero? In bocca al lupo."
+},
+{
+"id": "8dabdd826a5492",
+"v": "piero",
+"t": "Un documento in regola non vuol dire una persona in regola. Faccia domande.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Un documento in regola non vuol dire una persona in regola. Faccia domande."
+},
+{
+"id": "19026776820750",
+"v": "piero",
+"t": "Va bene così, ma so che può fare meglio.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Va bene così, ma so che può fare meglio."
+},
+{
+"id": "5fdbad725afbee",
+"v": "marta",
+"t": "Buona guardia. E occhio alla marea.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Buona Guardia  e occhio alla marea"
+},
+{
+"id": "3856fac75caa8d",
+"v": "marta",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"acc": 0.98,
+"pace": 15.3,
+"tries": 1,
+"heard": " Ho una chiamata in attesa. Guarda la mappa e quella in rosso."
+},
+{
+"id": "924ab9da0d5b37",
+"v": "marta",
+"t": "Niente. Una calma che mette quasi paura.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Niente, una calma che mette quasi paura."
+},
+{
+"id": "4bfd09dd7d9ad3",
+"v": "marta",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"acc": 0.95,
+"pace": 18.1,
+"tries": 1,
+"heard": " Qualcosa si muove, ma le patulli ci sono già sopra."
+}
+]
