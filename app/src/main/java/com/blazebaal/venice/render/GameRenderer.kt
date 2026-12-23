@@ -4254,7 +4254,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val pv = Mat4.mul(vp, mirror, mirrorScratch)
         setPlanes(pv,cullPadding)
         Bench.cat(11); wallPass()
-        if (Bench.on("cull")) { glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(GL_CW) }          // the mirror turns every wall round
         for (t in streamer.tiles.values) {
             if (!tileInRange(t,maxDist) || !frustum.box(t.bounds,t.ox,t.oy)) continue
             val m = (if (t.full) t.facade else t.lod) ?: continue
@@ -4358,9 +4357,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // with a per-pixel dither over 15 m (each pixel drawn by exactly one of the two)
         if (!reflection) Bench.sec(10)
         val split = if (!reflection && !Settings.simple && Bench.on("faclod")) Settings.facadeDetailM() else 0f
-        // walls and roofs are closed and all wound outwards (core/faceOut): their backs are never seen. In the mirror
-        // everything is turned round
-        if (Bench.on("cull")) { glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(if (mir === ident) GL_CCW else GL_CW) }
+        // walls and roofs are closed and all wound outwards (core/faceOut): their backs are never seen. Not in the mirror:
+        // there the ground is missing, and the far walls' backs are what colours the water along the quays
+        if (!reflection && Bench.on("cull")) { glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(GL_CCW) }
         // whole: this pass neither mirrors nor cuts at the water, so what is not in the band between the two facade
         // shaders is drawn by the programs without discard
         val whole = !reflection && clipZ < -999f && Bench.on("opaque")

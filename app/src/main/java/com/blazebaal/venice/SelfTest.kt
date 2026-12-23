@@ -226,14 +226,14 @@ object SelfTest {
     /** the renderer's savings (no discard, no backs of walls) taken away and put back at the same places, in both looks, the
      *  camera nailed down: the pictures must be the same (tools/bench/same.py) */
     private fun compare(): List<Step> {
-        val l = ArrayList<Step>(); val p = FloatArray(3); val sc = com.blazebaal.venice.core.BenchPlan.SCENES; var n = 0; var f0 = 0; var t1 = 0f
+        val l = ArrayList<Step>(); val p = FloatArray(3); val sc = com.blazebaal.venice.core.BenchPlan.SCENES; var n = 0; var f0 = 0; var clock0 = 0L
         l += Step("pronti", 90f, { Settings.character = Look("rb_m01").encode(); Settings.damage = false; Controls.screen = Screen.NONE; Controls.lightsOn = false; com.blazebaal.venice.live.Weather.override = 1 }) { frames > 25 && !GameState.loading }
         for (simple in listOf(true, false)) for ((i, q) in listOf(0 to 60f, 1 to 30f, 2 to 40f, 3 to 25f, 0 to 200f, 5 to 100f).withIndex()) {
             val nm = "confronto-${if (simple) "semplice" else "realistica"}-$i"
             l += Step("$nm-arrivo", 90f, { if (Settings.simple != simple) Settings.applyMode(simple); GameState.hourOverride = if (i == 5) 21.5f else 13f; Bench.skip = HashSet(); helm(0f, 0f); sc[q.first].rail.pose(q.second, p); go(p[0], p[1], p[2])
                 val a = if (i == 4) p[2] + 1.2f else p[2]; val z = if (i == 1) 14f else 4f; com.blazebaal.venice.core.FuelBoats.view = floatArrayOf(p[0], p[1], z, p[0] + cos(a) * 30f, p[1] + sin(a) * 30f, 5f) }) { t > 9f && frames > 25 && !GameState.loading && GameState.tilesLoaded >= GameState.tilesWanted || t > 60f }
-            for (v in listOf("a", "b", "c")) l += Step("$nm-$v", 30f, { n = 0; f0 = 0; t1 = 0f; Bench.skip = if (v == "b") hashSetOf("opaque", "cull", "fastwall") else HashSet() }) {
-                if (frames == 6) { f0 = frames; t1 = t }; if (frames >= 24 && n == 0) { n = 1; Log.i(TAG, "TOP $nm-$v %.1f ms a frame (software renderer)".format((t - t1) * 1000f / (frames - f0))); f0 = frames; shot("$nm-$v") }; n == 1 && frames > f0 + 4 && t > 3f }
+            for (v in listOf("a", "b", "c")) l += Step("$nm-$v", 30f, { n = 0; f0 = 0; Bench.skip = if (v == "b") hashSetOf("opaque", "cull", "fastwall") else HashSet() }) {
+                if (frames == 6) { f0 = frames; clock0 = System.nanoTime() }; if (frames >= 24 && n == 0) { n = 1; Log.i(TAG, "TOP $nm-$v %.1f ms a frame (software renderer)".format((System.nanoTime() - clock0) / 1e6 / (frames - f0))); f0 = frames; shot("$nm-$v") }; n == 1 && frames > f0 + 4 && t > 3f }
         }
         l += Step("fine", 10f, { Bench.skip = HashSet(); com.blazebaal.venice.core.FuelBoats.view = null }) { frames > 3 }
         return l
