@@ -2542,7 +2542,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 if (Controls.screen == Screen.STATION) Controls.screen = Screen.NONE
                 if (Controls.screen == Screen.NONE) { StationVisit.wantTest?.let { StationVisit.wantTest = null; StationVisit.enter(it) }; if (StationVisit.wantIn) { StationVisit.wantIn = false; StationVisit.offer?.let { StationVisit.enter(it) } }; if (StationVisit.wantBack && ready && respawnHold <= 0f) { StationVisit.wantBack = false; StationVisit.resume(ctx) } }
                 com.blazebaal.venice.jobs.Cases.watch(com.blazebaal.venice.jobs.PoliceRun.on, ctx); com.blazebaal.venice.core.Telelaser.quick = com.blazebaal.venice.jobs.Cases.scan
-                StationVisit.tick(dt, false, null, 1f - DayCycle.night, ctx); StationVisit.watch(boat, Controls.screen == Screen.NONE && ready && wreckT < 0f && respawnHold <= 0f && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted() && !playingOnline())
+                StationVisit.tick(dt, false, null, 1f - DayCycle.night, ctx); StationVisit.watch(boat, Controls.screen == Screen.NONE && ready && wreckT < 0f && respawnHold <= 0f && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted())
                 // near enough to go in: the rooms are read; well away: given back
                 val s = com.blazebaal.venice.core.Station.nearest(boat.x, boat.y); val d = hypot(s.x - boat.x, s.y - boat.y); if (d < 45f && StationVisit.offer != null) (rooms ?: StationRoomScene(ctx).also { rooms = it }).prefetch(if (s === com.blazebaal.venice.core.Station.HQ) "hq" else "sl", !Settings.simple)
                 else if (d > 260f && rooms != null) { rooms?.release(); rooms = null; roomFolk?.release(); roomFolk = null; roomShot.forEach { it?.release() }; roomShot.fill(null) }
@@ -3426,7 +3426,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         streamer.detailDist = Settings.detailDistance
         streamer.prefetchPhysics(boat.x,boat.y)
         dealerTick(dt)
-        workshopTick(dt)
+        workshopTick(dt); doorstepTick()
         if (Workshop.inside()) {
             // a workshop's hall: a place of its own (render/WorkshopScene), light, lit for the boat, the city not drawn
             Audio.menu = true
@@ -4981,6 +4981,24 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
 
 
+    // ---- in and out of buildings (core/Doorstep): the others see no boat of yours meanwhile, and it comes out when there is room
+    private val doorstepPeers = ArrayList<Pair<Int, FloatArray>>(); private val doorstepNpcs = ArrayList<Pair<Int, FloatArray>>()
+    /** the others on the water now, x, y, half length: straight from the link, since inside a hall the city's own lists stand still */
+    private fun afloat(): List<FloatArray> {
+        val n = net; val o = ArrayList<FloatArray>()
+        if (n != null && n.online) { n.players.sample(n.serverNow(), doorstepPeers); for ((_, s) in doorstepPeers) if (s[9] <= 0.5f) o.add(floatArrayOf(s[0], s[1], 3.2f)) }
+        val v = moored?.catalog?.variants
+        if (n != null && n.online && !n.isHost) { n.npcs.sample(n.renderTime(), doorstepNpcs); for ((_, p) in doorstepNpcs) if (p.size > 3) o.add(floatArrayOf(p[0], p[1], (v?.getOrNull(p[3].toInt())?.len ?: 6f) / 2f)) }
+        else for (p in npcPoses) if (p.size > 3) o.add(floatArrayOf(p[0], p[1], (v?.getOrNull(p[3].toInt())?.len ?: 6f) / 2f))
+        return o
+    }
+    private fun doorstepTick() {
+        if (Workshop.scripted()) Workshop.wayFree = { Workshop.current.let { s -> s == null || !Doorstep.taken(s.wx(0f, 0f), s.wy(0f, 0f), s.rot + PI.toFloat(), 20f, afloat()) } }
+        if (Dealer.scripted()) Dealer.wayFree = { !Doorstep.taken(Dealer.worldX(Dealer.FRONT, Dealer.GATE_Y), Dealer.worldY(Dealer.FRONT, Dealer.GATE_Y), Dealer.ROT, 14f, afloat()) }
+        if (StationVisit.on) StationVisit.wayFree = { !Doorstep.taken(boat.x, boat.y, boat.heading, 1f, afloat()) }
+        net?.inside = Doorstep.update(if (StationVisit.on) StationVisit.site else null)
+    }
+
     /** Multiplayer, every frame: start or stop the link with the setting, send this boat, and take the others (and,
      *  unless this phone is the room's host, the NPC boats) from the room, interpolated. The host runs the NPCs here
      *  as in single player and sends them up. */
@@ -5037,10 +5055,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
             Obstacles.npc = boxes
         }
+        GameState.players = GameState.players + n.indoors.map { (id, q) -> GameState.Player(q.x, q.y, 0f, nm[id] ?: "Giocatore", q.name) }
         // the other players' boats are solid too, with their velocity (a ram imparts its knock: Boat.collide);
         // a wrecked one is not (it used to stay solid while invisible)
         if (remotes.isNotEmpty()) Obstacles.npc = Obstacles.npc + remotes.filter { it.second[9] <= 0.5f }
             .map { (_, s) -> floatArrayOf(s[0], s[1], s[3], Boat.HALF_LEN, Boat.HALF_BEAM, 5f, cos(s[3]) * s[6], sin(s[3]) * s[6]) }
+        if (Doorstep.ghost) Obstacles.npc = Doorstep.solid(boat.x, boat.y, Obstacles.npc)
         watchRemoteDeaths()
     }
 

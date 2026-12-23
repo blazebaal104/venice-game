@@ -2,7 +2,7 @@
 // test/server.mjs in a plain Node server for the tests). Wire format: app/.../core/net/Protocol.kt - keep in step.
 // No template literals (the deploy may embed this file in another script).
 
-export const P = { HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17 };
+export const P = { HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, INSIDE: 6, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17, INSIDE_OUT: 18 };
 export const VERSION = 2;
 const STATE_F = 10;
 const MAX_PLAYERS = 16;
@@ -38,13 +38,14 @@ export class RoomCore {
   join(send, close) {
     if (this.peers.size >= MAX_PLAYERS) { send(new Uint8Array([P.FULL])); close(); return -1; }
     const id = this.freeId();
-    this.peers.set(id, { send: send, close: close, lastMsg: this.now(), name: "", state: null, stamp: 0, seen: 0, fresh: false, hello: false, v: VERSION, budget: MAX_PER_SEC, budgetAt: this.now() });
+    this.peers.set(id, { send: send, close: close, lastMsg: this.now(), name: "", state: null, stamp: 0, seen: 0, fresh: false, hello: false, v: VERSION, budget: MAX_PER_SEC, budgetAt: this.now(), knows: 0, inside: null });
     return id;
   }
 
   leave(id) {
     if (!this.peers.delete(id)) return;
     this.broadcast(new Uint8Array([P.LEFT, id]));
+    // (whoever knows INSIDE takes him off that list with the LEFT)
     if (id === this.host) {
       this.host = -1; this.npcBlob = null;
       this.pickHost();
@@ -73,13 +74,15 @@ export class RoomCore {
         case P.HELLO: {
           if (bytes[1] !== VERSION && bytes[1] !== 1) { p.close(); return; }
           p.v = bytes[1];                                   // 1: build 138 (no stamps), still welcome while phones update
-          p.name = readUtf(dv, 2).s; p.hello = true;
+          const u = readUtf(dv, 2); p.name = u.s; p.hello = true;
+          p.knows = u.next < bytes.length ? bytes[u.next] : 0;      // what this version understands (Protocol.KNOWS_INSIDE)
           const w = new DataView(new ArrayBuffer(11));
           w.setUint8(0, P.WELCOME); w.setUint8(1, id);
           if (this.host < 0) this.host = id;
           w.setUint8(2, this.host); w.setFloat64(3, t);
           p.send(new Uint8Array(w.buffer));
           this.namesDirty = true;
+          if (p.knows & 1) { const l = this.insideList(); if (l[1] > 0) p.send(l); }
           break;
         }
         case P.PING: {
@@ -92,6 +95,7 @@ export class RoomCore {
           // f64 stamp (when the boat was there, on this room's clock, as the phone keeps it) + the boat
           const v1 = bytes.length === 1 + STATE_F * 4;
           if (!v1 && bytes.length !== 9 + STATE_F * 4) return;
+          if (p.inside) return;                             // no boat in the lagoon while he is in a building
           let st = v1 ? t : dv.getFloat64(1);
           if (!Number.isFinite(st) || Math.abs(st - t) > 3000) st = t;     // a phone whose clock is off: when it came
           if (p.state && st <= p.stamp) return;                               // late or repeated
@@ -110,9 +114,40 @@ export class RoomCore {
           this.relayNpcs(t);
           break;
         }
+        case P.INSIDE: {
+          const kind = bytes[1];
+          if (kind === 0) { if (!p.inside) return; p.inside = null; }
+          else {
+            const x = dv.getFloat32(2), y = dv.getFloat32(6);
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+            p.inside = { kind: kind, x: x, y: y, name: readUtf(dv, 10).s.slice(0, 40) }; p.state = null;
+          }
+          const l = this.insideList(), gone = new Uint8Array([P.LEFT, id]);
+          for (const [qid, q] of this.peers) {
+            if (!q.hello) continue;
+            // a version from before INSIDE: his boat leaves (and comes back with his next STATE)
+            try { if (q.knows & 1) q.send(l); else if (kind !== 0 && qid !== id) q.send(gone); } catch (e) { }
+          }
+          break;
+        }
         case P.NAME: { p.name = readUtf(dv, 1).s; this.namesDirty = true; break; }
       }
     } catch (e) { /* a malformed message is dropped */ }
+  }
+
+  /** who is inside which building */
+  insideList() {
+    const parts = [new Uint8Array([P.INSIDE_OUT, 0])]; let n = 0;
+    for (const [id, p] of this.peers) if (p.hello && p.inside) {
+      const w = new DataView(new ArrayBuffer(10));
+      w.setUint8(0, id); w.setUint8(1, p.inside.kind); w.setFloat32(2, p.inside.x); w.setFloat32(6, p.inside.y);
+      const s = new TextEncoder().encode(p.inside.name);
+      parts.push(new Uint8Array(w.buffer), new Uint8Array([s.length >> 8, s.length & 255]), s); n++;
+    }
+    parts[0][1] = n;
+    let len = 0; for (const x of parts) len += x.length;
+    const out = new Uint8Array(len); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; }
+    return out;
   }
 
   /** every SNAP_MS: everyone's latest boat to everyone, the NPCs to everyone but the host, the names when they change */

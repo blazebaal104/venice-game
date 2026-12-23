@@ -1428,6 +1428,11 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         for (p in GameState.players) {
             val q = sp(p.x, p.y)
             if (abs(q.x) > W / 2 + 30 * dp || abs(q.y) > H / 2 + 30 * dp) continue
+            if (p.inside.isNotEmpty()) {     // in a building: a dot in a frame at its door, and which one
+                val col = Color.rgb(64, 214, 255); ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(200, 8, 22, 38); c.drawRoundRect(q.x - 10 * dp, q.y - 10 * dp, q.x + 10 * dp, q.y + 10 * dp, 4 * dp, 4 * dp, ink.fill)
+                ink.stroke.color = col; ink.stroke.strokeWidth = 2 * dp; c.drawRoundRect(q.x - 10 * dp, q.y - 10 * dp, q.x + 10 * dp, q.y + 10 * dp, 4 * dp, 4 * dp, ink.stroke); ink.fill.color = col; c.drawCircle(q.x, q.y, 4 * dp, ink.fill)
+                ink.text.setShadowLayer(3 * dp, 0f, 1 * dp, Color.BLACK); ink.label(p.name, q.x + 14 * dp, q.y + 1 * dp, 11f, col, face = Theme.condensedBold); ink.label("dentro · ${p.inside}", q.x + 14 * dp, q.y + 13 * dp, 9.5f, Color.WHITE); ink.text.clearShadowLayer(); continue
+            }
             val sv0 = c.save(); c.translate(q.x, q.y); c.rotate(-Math.toDegrees(p.h.toDouble()).toFloat() + 90f)
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb(64, 214, 255)
             ink.path.reset(); ink.path.moveTo(0f, -10 * dp); ink.path.lineTo(7 * dp, 8 * dp); ink.path.lineTo(0f, 3 * dp); ink.path.lineTo(-7 * dp, 8 * dp); ink.path.close()

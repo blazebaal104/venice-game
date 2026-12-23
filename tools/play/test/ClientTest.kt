@@ -26,11 +26,11 @@ fun main(args: Array<String>) {
         if (System.nanoTime() - t0 > 2_000_000_000L) for ((k, ss) in s.withIndex()) {
             if (k == 0 && handed) continue
             val rt = ss.renderTime()
-            ss.players.sample(rt, out)
+            val now = ss.serverNow(); ss.players.sample(now, out)     // (each player is drawn at now less his own delay)
             for ((id, v) in out) {
                 // which player is it: by its x (100 per player)
                 val who = (v[0] / 100f).roundToInt()
-                val want = pos(who, rt)
+                val want = pos(who, now - ss.players.delayOf(id))
                 worst = max(worst, hypot(v[0] - want[0], v[1] - want[1])); samples++
             }
             if (!ss.isHost) { ss.npcs.sample(rt, out); if (out.size == 5) npcSeen++ }
@@ -40,7 +40,8 @@ fun main(args: Array<String>) {
     println("ids ${s.map { it.myId }}, host now ${s[1].hostId} (was ${s[0].myId}), rtt %.1f ms".format(s[1].rttMs))
     println("players seen: $samples samples, worst interpolation error %.3f m".format(worst))
     println("npc frames seen by non-hosts: $npcSeen, names ${s[1].names}")
+    s.forEach { it.stop() }; val inside = InsideTest.run(args.getOrNull(0) ?: "8787")
     val ok = s[1].hostId != -1 && s[1].hostId != s[0].myId && worst < 0.5f && npcSeen > 100 && samples > 1000
-    println(if (ok) "PASS" else "FAIL")
-    System.exit(if (ok) 0 else 1)
+    println(if (ok && inside) "PASS" else "FAIL")
+    System.exit(if (ok && inside) 0 else 1)
 }

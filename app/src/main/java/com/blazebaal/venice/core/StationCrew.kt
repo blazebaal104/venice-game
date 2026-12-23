@@ -42,6 +42,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         plan.spots.filter { it.kind == "disp" }.sortedBy { it.kv["n"] ?: 0f }.forEachIndexed { i, s -> val q = (if (plan.id == "hq") ROOM_HQ else ROOM_SL)[i % 4]; add(Role.DISPATCH, q.second, q.third).also { it.name = q.first }.place(s) }
         plan.spots.filter { it.kind == "seat" && open(it) }.let { l -> if (l.isNotEmpty()) for (i in 0 until (if (plan.id == "hq") 2 else 1)) { val s = l[(1 + i * 4 + rnd.nextInt(2)) % l.size]; if (people.none { it.seat === s }) add(Role.PUBLIC, rnd.nextBoolean(), 24 + rnd.nextInt(50)).place(s) } }
     }
+    /** where they belong behind bars or a counter, null: anywhere */ fun behind(p: Person): StationPlan.Spot? = when (p.role) { Role.KEEPER -> plan.spot("keeper"); Role.HELD -> p.seat; else -> null }?.let { plan.window(it) }
     private fun Person.place(s: StationPlan.Spot) { seat = s; k = 1f; walk[0] = s.x; walk[1] = s.y; walk[2] = s.a; pose(this, 0f); act.stand = null }
     /** where the public may go: the hall by the street, no further */ private fun open(s: StationPlan.Spot) = plan.roomAt(s.x, s.y, 0.5f)?.name == "lobby"
     private fun free(kind: String, me: Person) = plan.spots.filter { s -> s.kind == kind && (me.role != Role.PUBLIC || open(s)) && people.none { it !== me && it.here && (it.seat === s || it.steps.any { q -> q.spot === s }) } }

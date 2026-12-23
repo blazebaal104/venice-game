@@ -128,7 +128,7 @@ object GameState {
     class Tag(val x: Float, val y: Float, val name: String, val dist: Float, val wrecked: Boolean)
     @Volatile var tags: List<Tag> = emptyList()
     /** the other players for the minimap and the map: x, y, heading, name */
-    class Player(val x: Float, val y: Float, val h: Float, val name: String)
+    class Player(val x: Float, val y: Float, val h: Float, val name: String, /** the building they are inside of, "": out on the water */ val inside: String = "")
     @Volatile var players: List<Player> = emptyList()
     /** the emergency boats on the water for the map: x, y, heading (rad), kind (MapIcons.AMBULANCE/POLICE/FIRE) */
     class Emerg(val x: Float, val y: Float, val h: Float, val kind: Int)
