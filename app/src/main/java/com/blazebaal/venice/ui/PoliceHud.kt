@@ -49,12 +49,14 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         top = max(top, if (PoliceRun.run == null) patrol.below else top)
         val b = box!!; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
         val r = PoliceRun.run
-        if (r != null && r.armed != null) { val q = RectF(rf(b.scan)); q.union(rf(b.siren)); q.union(rf(b.lamp)); q.union(rf(b.main)); try { armed.draw(ink.c, q, s, lay.w, lay.h) } catch (e: Throwable) { android.util.Log.e("Venice", "armed hud", e) }; if (armed.takes || r.armed!!.step >= com.blazebaal.venice.core.Armed.Step.BURST) return }
-        if (r == null) { val m = rf(b.main); if (StationRun.button.isNotEmpty()) button(m, StationRun.button, Color.rgb(255, 199, 44), true, pk, 14f) else if (StationRun.hint.isNotEmpty()) fit(StationRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER) }
-        if (r == null && StationRun.mayEnd && !Telelaser.open) button(rf(b.scan), "FINE TURNO", red, true, size = 10.5f)
-        else if (r == null || Telelaser.open) button(rf(b.scan), if (Telelaser.open) "CHIUDI" else "TELELASER", Color.rgb(90, 200, 255), Telelaser.open, size = 11f)
+        if (r != null && r.armed != null) { val q = RectF(rf(b.fire)); try { armed.draw(ink.c, q, s, lay.w, lay.h) } catch (e: Throwable) { android.util.Log.e("Venice", "armed hud", e) }; if (armed.takes || r.armed!!.step >= com.blazebaal.venice.core.Armed.Step.BURST) return }
+        if (r == null && !Telelaser.open) {
+            val m = rf(b.main); if (StationRun.button.isNotEmpty()) button(m, StationRun.button, Color.rgb(255, 199, 44), true, pk, 14f) else if (StationRun.hint.isNotEmpty()) fit(StationRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER)
+            if (StationRun.mayEnd) button(rf(b.end), "FINE TURNO", red, true, size = 11f)
+        }
+        if (r == null || Telelaser.open) button(rf(b.scan), if (Telelaser.open) "CHIUDI" else "LASER", Color.rgb(90, 200, 255), Telelaser.open, size = 10f)
         if (r == null) {
-            val m = PoliceRun.mission; button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 11f); if (m != null) button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), PoliceRun.search, size = 11f) else button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 11f)
+            val m = PoliceRun.mission; button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 10f); if (m != null) button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), PoliceRun.search, size = 10f) else button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 10f)
             if (big.draw(lay, b, top)) return
             PoliceRun.line?.let { l -> val age = now - l.at; if (l.open && age < 26000L || age < 7000L + l.text.length * 40L) { radio(rf(b.radio(top)), l, age); return } }
             PoliceRun.result?.let { if (now - it.at < 5200L) result(rf(b.offer(top)), it, now) }; return }
@@ -67,7 +69,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(60, 255, 255, 255); c.drawRoundRect(bar, 3 * s, 3 * s, ink.fill)
             if (r.escape > 0.01f) { ink.fill.color = if (hot) red else Color.rgb(255, 176, 60); c.drawRoundRect(RectF(bar.left, bar.top, bar.left + max(6 * s, bar.width() * r.escape), bar.bottom), 3 * s, 3 * s, ink.fill) }
         }
-        if (r.phase <= Pursuit.Phase.FLEE && !(r.call.kind.help && r.phase == Pursuit.Phase.STOPPED)) { button(rf(b.siren), "SIRENA", blue, r.siren, size = 11f); button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), r.lamp, size = 11f) }
+        if (r.phase <= Pursuit.Phase.FLEE && !(r.call.kind.help && r.phase == Pursuit.Phase.STOPPED)) { button(rf(b.siren), "SIRENA", blue, r.siren, size = 10f); button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), r.lamp, size = 10f) }
         if (r.canOrder) button(rf(b.main), "ACCOSTA!", red, true, pk, 16f)
         if (r.phase == Pursuit.Phase.STOPPED) if (PoliceRun.canBoard) button(rf(b.main), "ACCOSTA", Color.rgb(255, 199, 44), true, pk, 15f) else if (PoliceRun.hint.isNotEmpty()) { val m = rf(b.main); fit(PoliceRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER, sp = 0.06f) }
         if (r.phase == Pursuit.Phase.CHECK && r.check == null) papers(rf(b.papers), r)
@@ -167,8 +169,8 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (PoliceRun.run?.let { it.phase == Pursuit.Phase.CHECK && it.check != null } == true) return patrol.down(x, y)
         PoliceRun.offer?.let { val r = rf(b.offer(top)); if (yes(r).contains(x, y)) { PoliceRun.answer = 1; return true }; if (no(r).contains(x, y)) { PoliceRun.answer = 2; return true }; return r.contains(x, y) }
         val r = PoliceRun.run
-        if (r == null && StationRun.button.isNotEmpty() && rf(b.main).contains(x, y)) { StationRun.tap = true; return true }
-        if (r == null && StationRun.mayEnd && !Telelaser.open && rf(b.scan).contains(x, y)) { StationRun.tapEnd = true; return true }
+        if (r == null && !Telelaser.open && StationRun.button.isNotEmpty() && rf(b.main).contains(x, y)) { StationRun.tap = true; return true }
+        if (r == null && StationRun.mayEnd && !Telelaser.open && rf(b.end).contains(x, y)) { StationRun.tapEnd = true; return true }
         if ((r == null || Telelaser.open) && rf(b.scan).contains(x, y)) { PoliceRun.tapScan = true; return true }
         if (r == null) {
             if (big.down(x, y)) return true

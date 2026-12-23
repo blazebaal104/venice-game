@@ -241,15 +241,30 @@ fun policeTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
             var z = 0.3f; for (k in 0 until m.size / STRIDE) if (m[k * STRIDE] < lo + 0.15f && abs(m[k * STRIDE + 1]) < 0.3f) z = max(z, m[k * STRIDE + 2]); if (Handle.within(b, lo + 0.02f, 0f, min(z, 1.1f), 0f, 0.8f) && Handle.beside(b, lo - 0.25f, 0f) { x, y -> d.height(x, y) } != null) ok++ else if (System.getenv("SAY") != null) println("${q.model} at ${e.toList()} transom $lo $z beside ${Handle.beside(b, lo - 0.25f, 0f) { x, y -> d.height(x, y) }?.toList()}") }
         "$ok of $n sterns let you at the engine"
     }
+    test("police door: off the seat, through an open door to the rail and back to the wheel, without a jump, whoever it is") {
+        val o = StringBuilder(); for ((who, side) in listOf("mhp_bruce" to 1f, "mhp_ada" to -1f)) {
+            File(assets, "jobs/walk.bin").inputStream().use { Mocap.load(it) }; val body = BodyPose(BodyRig.read(File(assets, "characters/$who.chr").inputStream(), null)); val w = HelmWalk(); val a = Act(); val dt = 1f / 60f; var t = 0f; var out = 0f; var rail = 0f; val seen = ArrayList<HelmWalk.Step>(); var px = 0f; var py = 0f; var shut = 0; var arm = 0f; val chest = FloatArray(3)
+            a.body = Act.Body.SIT; a.x = HelmWalk.SEAT[0]; a.y = HelmWalk.SEAT[1]; a.z = HelmWalk.SEAT[2]; a.seat = a.z - HelmWalk.SOLE; for (i in 0..60) body.update(a, dt, 1f); w.tall = body.headUp; w.out(side); px = body.x; py = body.y
+            while (t < 25f && w.away) {
+                if (seen.lastOrNull() != w.step) seen.add(w.step); if (w.step == HelmWalk.Step.RAIL) { if (out == 0f) out = t; rail += dt; if (rail > 0.5f) w.home(body.x, body.y, body.yaw) }
+                w.update(dt, a); if (!w.away) break; body.update(a, dt, 1f); if (w.sound == 2) shut++; w.sound = 0
+                val v = kotlin.math.hypot(body.x - px, body.y - py) / dt; need(v < 1.9f) { "$who slides at $v m/s at $t" }
+                if ((px + 0.77f) * (body.x + 0.77f) <= 0f) need(w.door > 0.9f && body.y in 0.30f..0.50f) { "$who goes through the door at $t: open ${w.door}, y ${body.y}" }
+                if (w.step == HelmWalk.Step.THROUGH && body.x < -1.2f) { body.hands[0].copyInto(chest); arm = max(arm, abs((chest[0] - body.x) * cos(body.yaw) + (chest[1] - body.y) * sin(body.yaw))) }
+                px = body.x; py = body.y; t += dt }
+            need(seen == HelmWalk.Step.values().drop(1)) { "$who: $seen" }; need(out in 5f..HelmWalk.OUT_S + 0.1f && t < 15f && shut == 2) { "$who: out in $out s, $t in all, shut $shut times" }; need(arm > 0.12f) { "$who walks without moving the arms ($arm m)" }
+            o.append("$who out ${"%.1f".format(out)} s, all ${"%.1f".format(t)} s, arm ${"%.2f".format(arm)} m; ") }; o.toString()
+    }
     test("police hud: the buttons, the card and the papers fit every screen and cover nothing of the hud's") {
         var n = 0
         for ((w, h, d) in listOf(Triple(2340f, 1080f, 3f), Triple(2400f, 1080f, 2.625f), Triple(1600f, 720f, 2f), Triple(1480f, 720f, 2f), Triple(3120f, 1440f, 3.5f), Triple(1280f, 720f, 2f))) for (cut in listOf(emptyList(), listOf(floatArrayOf(0f, h * 0.45f, 90f, h * 0.55f)))) {
             val lay = HudSafe.Layout(w, h, d, cut); val b = PoliceBoxes(lay); val banner = lay.banner(true, true, true).box
-            val mine = mapOf("scan" to b.scan, "main" to b.main, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3]), "radio" to b.radio(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
-            for ((k, q) in mine) { need(q[2] - q[0] > 60 * d && q[0] >= 0f && q[2] <= w && q[3] <= h) { "$k is ${q.toList()} on $w x $h" }; for ((o, z) in hud) if (!((k == "offer" || k == "radio") && o == "right column")) need(!HudSafe.overlaps(q, z)) { "$k covers $o on $w x $h (${w / d} x ${h / d} dp)" }; n++ }
+            val mine = mapOf("scan" to b.scan, "main" to b.main, "end" to b.end, "siren" to b.siren, "lamp" to b.lamp, "escape" to b.escape(banner[3]), "offer" to b.offer(banner[3]), "radio" to b.radio(banner[3])); val hud = lay.boxes(true) + ("banner" to banner)
+            for ((k, q) in mine) { need(q[2] - q[0] > (if (k == "scan" || k == "siren" || k == "lamp") 44 else 60) * d && q[3] - q[1] > 15 * d && q[0] >= 0f && q[2] <= w && q[3] <= h) { "$k is ${q.toList()} on $w x $h" }; for ((o, z) in hud) if (!((k == "offer" || k == "radio") && o == "right column")) need(!HudSafe.overlaps(q, z)) { "$k covers $o on $w x $h (${w / d} x ${h / d} dp)" }; n++ }
             need(!HudSafe.overlaps(b.scan, b.siren) && !HudSafe.overlaps(b.scan, b.lamp) && !HudSafe.overlaps(b.scan, b.radio(banner[3]))) { "the scanner's button on another, $w x $h" }
             val sb = StopBoxes(lay); need(sb.act[0] - sb.talk[2] > w * 0.16f && sb.talk[0] >= 0f && sb.act[2] <= w && sb.act[2] - sb.act[0] > 240 * d) { "no room for the person between the talk and the choices: ${sb.talk.toList()} ${sb.act.toList()} on $w x $h" }
-            // out of the middle, under the right thumb; and the scope's own
+            // out of the way ahead: the three keys in the corner on the right, over the throttle's column
+            for ((k, q) in listOf("scan" to b.scan, "siren" to b.siren, "lamp" to b.lamp)) need(q[0] >= lay.w - lay.margin - 164 * d && q[3] <= h * 0.42f && q[3] - q[1] >= 32 * d) { "$k in the picture on $w x $h: ${q.toList()}" }
             for ((k, q) in listOf("scan" to b.scan, "siren" to b.siren, "lamp" to b.lamp, "main" to b.main)) need(q[0] > w * 0.515f) { "$k in the middle of $w x $h: ${q[0] / w}" }
             val z = ScopeBoxes(lay); val y = listOf(z.file, z.pursue, z.leave, z.exit); for (i in y.indices) { need(y[i][0] >= 0f && y[i][2] <= w && y[i][1] >= 0f && y[i][3] <= h && y[i][3] - y[i][1] >= 40 * d) { "scope box $i ${y[i].toList()} on $w x $h" }; for (j in 0 until i) need(!HudSafe.overlaps(y[i], y[j])) { "scope boxes $i and $j, $w x $h" }; for (q in cut) need(!HudSafe.overlaps(y[i], q)) { "scope box $i in the camera's hole" } }; need(z.file[0] > w * 0.55f && !HudSafe.overlaps(z.archive, z.exit)) { "the file covers the boat" }
             for (k in listOf("siren", "lamp")) need(!HudSafe.overlaps(mine.getValue(k), b.main)) { "$k on the main button" }

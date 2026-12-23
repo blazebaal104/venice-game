@@ -341,14 +341,17 @@ class Pursuit(val world: WorldMap, val call: PoliceCall, private val points: Lis
         if (abs(pv) > Mooring.GOOD_SPEED) { ev.add(Ev.Moor(1)) } else ev.add(Ev.Moor(0))
         go(Phase.BOARD); auto = Auto(px, py, ph); return true
     }
+    /** when you leave the wheel (the colleague holds the boat for the last metres), and when you are at the rail with the line (render/PoliceScene walks you there) */
+    val getUp get() = max(0f, dur - 2.4f)
+    private val thrown get() = max(dur * 0.75f, getUp + HelmWalk.OUT_S)
     private fun board(dt: Float, ev: MutableList<Ev>) {
-        hold(dt)
+        hold(dt); val end = thrown + 1.4f
         val k = (phaseT / dur).coerceIn(0f, 1f)
         Mooring.glide(k, ax, ay, ah, bx, by, bh, nx, ny, out); auto?.let { it.x = out[0]; it.y = out[1]; it.h = out[2] }
-        line = ((phaseT - dur * 0.75f) / 1.1f).coerceIn(0f, 1f)
-        if (phaseT > dur + 1.2f && call.kind.help) { strain = 0f; ev.add(Ev.Say("Tu", "Tranquilli, vi portiamo a riva. Cima a poppa!")); go(Phase.TOW) }
-        else if (phaseT > dur + 1.2f && call.citizen != null) { if (check == null) check = checkOf?.invoke(call) ?: PatrolCheck(call.citizen, 2026, 12, call.overBy); check!!.open(); go(Phase.CHECK) }
-        else if (phaseT > dur + 1.2f) { go(Phase.CHECK); ev.add(Ev.Say("Tu", "Documenti della barca e patente, per favore.")); ev.add(Ev.Say(call.papers.name, call.papers.says)) }
+        line = ((phaseT - thrown) / 1.1f).coerceIn(0f, 1f)
+        if (phaseT > end && call.kind.help) { strain = 0f; ev.add(Ev.Say("Tu", "Tranquilli, vi portiamo a riva. Cima a poppa!")); go(Phase.TOW) }
+        else if (phaseT > end && call.citizen != null) { if (check == null) check = checkOf?.invoke(call) ?: PatrolCheck(call.citizen, 2026, 12, call.overBy); check!!.open(); go(Phase.CHECK) }
+        else if (phaseT > end) { go(Phase.CHECK); ev.add(Ev.Say("Tu", "Documenti della barca e patente, per favore.")); ev.add(Ev.Say(call.papers.name, call.papers.says)) }
     }
 
     // ---------------------------------------------------------------- towing
@@ -443,7 +446,7 @@ class Pursuit(val world: WorldMap, val call: PoliceCall, private val points: Lis
     @Volatile var custody = false; @Volatile var custodyText = ""
     private var backT = 0f
     private fun leave(dt: Float) {
-        if (phase == Phase.LEAVE && auto != null && waiting && (custody || backT < 9f)) { backT += dt; phaseT = 0f; hold(dt); goal = 0f; return }
+        if (phase == Phase.LEAVE && auto != null && waiting && (custody || backT < 22f)) { backT += dt; phaseT = 0f; hold(dt); goal = 0f; return }
         look(dt, 0f); line = max(0f, line - dt * 1.5f)
         if (phase == Phase.LOST) { goal = top * 0.9f; return }
         val a = auto

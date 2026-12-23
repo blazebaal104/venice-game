@@ -152,6 +152,8 @@ object PoliceRun {
         StationRun.tick(dt, boat, true, run == null && mission == null && crate == null && (gone == null || gone!!.auto == null && !gone!!.custody), ctx)
         GameState.policePhase = run?.phase?.ordinal ?: -1
     }
+    /** nobody of yours is at the wheel: on the way to the rail, on the other boat, on the way back (render/PoliceScene, core/HelmWalk) */
+    @Volatile var away = false
     /** where the player's boat is held while it is alongside */
     val auto get() = (run ?: gone)?.auto ?: StationRun.auto
     /** somebody handed over at the station: a little for the trip, and it counts */

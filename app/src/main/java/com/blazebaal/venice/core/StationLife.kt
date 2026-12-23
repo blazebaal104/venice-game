@@ -136,7 +136,7 @@ class StationLife(val site: Station.Site, seed: Long) {
         val still = !w.walking && !led; o.k = (o.k + dt / (if (still) 0.6f else -0.35f)).coerceIn(0f, 1f)
         val c = Mocap.clip(o.clip) ?: Mocap.clip("idle")
         val len = if (c == null) 9f else if (c.loop) 7f + 3f * o.n else c.seconds; if (still && o.clipT > len) { o.clipT = 0f; o.clip = next(o) }
-        if (c != null) { a.clip = c; a.clipT = if (c.loop) o.clock else o.clipT; val u = (min(o.clipT, len - o.clipT) / 0.55f).coerceIn(0f, 1f); val e = u * u * (3f - 2f * u); val k = o.k * o.k * (3f - 2f * o.k); a.clipLegs = if (c.name == "idle") k else 0f; a.clipBack = k * e; a.clipHead = 0.35f; a.stand = Mocap.clip("idle"); a.standT = o.clock } else { a.clip = null; a.clipLegs = 0f; a.clipBack = 0f }
+        if (c != null && o.k > 0.001f) { a.clip = c; a.clipT = if (c.loop) o.clock else o.clipT; val u = (min(o.clipT, len - o.clipT) / 0.55f).coerceIn(0f, 1f); val e = u * u * (3f - 2f * u); val k = o.k * o.k * (3f - 2f * o.k); a.clipLegs = if (c.name == "idle") k else 0f; a.clipBack = k * e; a.clipHead = 0.35f; a.stand = Mocap.clip("idle"); a.standT = o.clock } else { a.clip = null; a.clipLegs = 0f; a.clipBack = 0f }
         if (o.home && still && o.n == 0) a.lookYaw = 0.55f * sin(o.t * 0.42f) * (if (d < 26f) 0.25f else 1f)
         // ---- a hand to the cap when a colleague comes in
         if (duty && o.home && still && o.n == 0 && d < 15f && !o.saluted) { o.saluted = true; o.salute = 2.3f }; if (d > 60f) o.saluted = false
