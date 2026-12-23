@@ -4,6 +4,8 @@ package com.blazebaal.venice.core
 object Obstacles {
     /** oriented boxes: x, y, rotation (rad), half length, half width */
     @Volatile var stops: List<FloatArray> = emptyList()
+    /** water kept free for somebody (the fishermen's berth at the Pescheria): the traffic goes round it as if it were solid; the player doesn't */
+    @Volatile var reserved: List<FloatArray> = emptyList()
     /** bridge abutments and low arch ends over the water (core/BridgeBlocks), same box format: the hand-built
      *  bridges, and the landmark bridges (the Rialto) */
     @Volatile var bridges: List<FloatArray> = emptyList()

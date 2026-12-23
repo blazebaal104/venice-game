@@ -102,6 +102,17 @@ object FishData {
     }
 }
 
+/** what the float does when a fish takes the bait, to be read without a word: [pull] 0..1 how far under, [drag] how fast it is led away (m/s) */
+enum class BiteStyle { NIBBLE, DRAG, YANK;
+    fun pull(t: Float): Float = when (this) {
+        // tug, tug, tug, and then under
+        NIBBLE -> if (t < 0.95f) 0.42f * max(0f, sin(t * 19.8f)).pow(2) else min(1f, 0.35f + (t - 0.95f) * 2.6f)
+        DRAG -> min(0.85f, 0.10f + t * 0.75f)
+        YANK -> min(1f, t * 9f) }
+    fun drag(t: Float): Float = when (this) { NIBBLE -> 0f; DRAG -> 0.75f * min(1f, t * 2f); YANK -> if (t < 0.35f) 1.4f else 0.35f }
+    companion object { fun of(s: FishData.Species, cm: Float): BiteStyle = if (s.junk || s.shape == "eel" || s.shape == "flat" || s.shape == "cuttle") DRAG else if (cm < 20f || s.shape == "crab" || s.shape == "mantis") NIBBLE else YANK }
+}
+
 class Fishing(seed: Long = System.nanoTime()) {
     enum class Phase { FREE, READY, PREPARE, STANCE, CHARGE, FLIGHT, WAIT, BITE, FIGHT, LAND, CARD, STOW, REBAIT, PACK }
     /** one fish caught: what, how big, when (ms, for the freshness), the ground, and how cleanly it was taken (1..5) */
@@ -137,6 +148,8 @@ class Fishing(seed: Long = System.nanoTime()) {
     val zones = FishZones(rnd)
     /** the nets and the traps (core/SetGear) */
     val gear = SetGear()
+    /** the net and the fish in it, while the fish is landed (core/Landing); which boat it is done from */
+    val landing = Landing(rnd); var deckId = "starter"; private var aboard = false; /** how big the last splash was (0..1) */ var splashK = 0.5f; private set
     val fight = FishFight(rnd); val cast = Cast(); val float = FloatRide()
     @Volatile var phase = Phase.FREE; private set
     /** seconds into the phase (PREPARE, REBAIT, LAND, STOW and PACK follow FishStage's timeline, hurried by a tap) */
@@ -213,7 +226,8 @@ class Fishing(seed: Long = System.nanoTime()) {
         when (phase) {
             Phase.PREPARE -> { at(3.7f, What.GRIP); at(9.5f, What.BAIL) }
             Phase.REBAIT -> { if (rodDown) at(0.75f, What.GRIP); at(2.65f + (if (rodDown) FishStage.PICK_S else 0f), What.BAIL) }
-            Phase.WAIT -> at(0.4f, What.BAIL)
+            Phase.WAIT -> if (castT < RodTrack.WIND && castT + dt >= RodTrack.WIND) ev.add(Ev.Cue(What.BAIL))
+            Phase.CHARGE -> castT = RodTrack.windUp(t)
             Phase.STOW -> if (kept) at(1.5f, What.ICE) else at(1.62f, What.RELEASE)
             else -> {}
         }
@@ -223,15 +237,21 @@ class Fishing(seed: Long = System.nanoTime()) {
                 power += (if (up) 1f else -0.6f) * dt / FishData.fillS
                 if (power >= 1f) { power = 1f; up = false } else if (power <= 0.35f && !up) up = true
             }
-            Phase.FLIGHT -> if (t >= FishStage.WHIP_S) {
+            Phase.FLIGHT -> { castT = RodTrack.WHIP - whipS + t; if (t >= whipS) {
                 if (!thrown) { thrown = true; cast.start(tipX, tipY, tipZ, baseX, baseY) }
                 if (cast.update(dt)) {
                     floatX = baseX; floatY = baseY; float.reset(); ev.add(Ev.Cue(What.PLOP)); go(Phase.WAIT)
                     waitLeft = nextWait(hour, month) * (if (perfect) 0.72f else 1f); nibbleT = 1.5f + rnd.nextFloat() * 2f
                 } else { floatX = cast.p[0]; floatY = cast.p[1] }
-            }
-            Phase.WAIT -> {
+            } }
+            Phase.WAIT -> run {
                 drift(dt, waveT)
+                if (castT < RodTrack.END) {
+                    // the bail shut, the slack wound in: the float comes a little nearer. A tap leaves the rest of it out
+                    castT += dt
+                    if (castT > RodTrack.WIND && castT < RodTrack.WOUND) { val dx = tipX - floatX; val dy = tipY - floatY; val d = sqrt(dx * dx + dy * dy); if (d > 6f) { val k = WOUND_IN * dt * sin(PI.toFloat() * (castT - RodTrack.WIND) / (RodTrack.WOUND - RodTrack.WIND)) / d; floatX += dx * k; floatY += dy * k } }
+                    waitLeft = max(waitLeft - dt, 1.6f); nibbleT = max(nibbleT, 0.8f); return@run
+                }
                 waitLeft -= dt; nibbleT -= dt
                 if (waitLeft <= 0f) bite(ev, hour, month)
                 else if (nibbleT <= 0f && waitLeft < 5.5f) { nibbleT = 0.5f + rnd.nextFloat() * 1.6f; float.peck(0.35f + 0.35f * rnd.nextFloat()); gaze = 0.8f; ev.add(Ev.Cue(What.NIBBLE)) }
@@ -243,15 +263,29 @@ class Fishing(seed: Long = System.nanoTime()) {
             }
             Phase.FIGHT -> fightTick(dt, out, ev)
             Phase.PREPARE -> if (t >= FishStage.PREPARE_S) { prepared++; spent += FishData.baitCost; go(Phase.STANCE) }
-            Phase.LAND -> if (t >= FishStage.LAND_S) card(ev)
+            Phase.LAND -> {
+                landing.update(dt, 0f)
+                if (landing.splash > 0f) { splashK = landing.splash; ev.add(Ev.Cue(What.SPLASH)) }
+                if (landing.step == Landing.Step.RAISE && landing.t - dt <= 0f) ev.add(Ev.Cue(What.NET))
+                when (landing.taken()) {
+                    Landing.Out.ABOARD -> aboard = true
+                    // it got away from the net, still on the hook: out it goes again, with a little breath back
+                    Landing.Out.AWAY -> { landing.abort(); fight.again(5.5f + 2f * rnd.nextFloat(), 0.16f + 0.10f * rnd.nextFloat()); ev.add(Ev.Info("È scappato dal guadino! Riportalo sotto", false)); go(Phase.FIGHT) }
+                    Landing.Out.OFF -> { landing.abort(); lose("Il guadino l'ha urtato: si è slamato. Mettilo sotto il pesce, poi alza", What.UNHOOK, ev) }
+                    Landing.Out.NONE -> if (aboard && landing.step == Landing.Step.DONE) card(ev)
+                }
+            }
             Phase.STOW -> if (t >= FishStage.STOW_S) { current = null; go(Phase.REBAIT) }
             Phase.REBAIT -> if (t >= FishStage.REBAIT_S + (if (rodDown) FishStage.PICK_S else 0f)) { rodDown = false; spent += FishData.baitCost; go(Phase.STANCE) }
             Phase.PACK -> if (t >= FishStage.PACK_S) { go(Phase.FREE); zone = here }
             else -> {}
         }
-        if (phase == Phase.WAIT || phase == Phase.BITE) float.update(dt, floatX, floatY, waveT, waveAmp, if (phase == Phase.BITE) 0.42f else 0f)
+        if (phase == Phase.WAIT || phase == Phase.BITE) float.update(dt, floatX, floatY, waveT, waveAmp, if (phase == Phase.BITE) biteStyle.pull(t) * 0.62f else 0f)
+        if (phase == Phase.BITE) biteStyle.drag(t).let { v -> if (v > 0f) { val a = castDir + 0.9f * sin(baseX); floatX += cos(a) * v * dt; floatY += sin(a) * v * dt } }
     }
     private var thrown = false
+    /** where the cast's recording is (s); how long after the finger let go the line does: the arm first gets back and round, at its own pace */
+    var castT = RodTrack.END; private set; var whipS = 0.5f; private set
     /** the float goes a little with the wind and the tide, held by its line */
     private fun drift(dt: Float, time: Float) { floatX += (0.03f * sin(time * 0.21f) + 0.012f) * dt; floatY += 0.03f * cos(time * 0.17f) * dt }
 
@@ -266,10 +300,12 @@ class Fishing(seed: Long = System.nanoTime()) {
         val luck = 0.10f * (d / FishData.cast.last()).coerceIn(0f, 1f) + (if (perfect) 0.06f else 0f) + 0.008f * baitLv + 0.03f * (z.ground.difficulty - 1)
         hookedCm = s.minCm + (s.maxCm - s.minCm) * (if (!rubbish && landed > 5 && rnd.nextFloat() < FishData.trophyOften) 0.94f + 0.06f * rnd.nextFloat() else (0.02f + 0.86f * u + luck * (0.25f + 0.9f * u)).coerceIn(0f, 0.91f))
         biteLeft = FishData.lv(FishData.bite, gearLv) * (1.08f - 0.08f * z.ground.difficulty) * (if (learning) 1.8f else 1f)
-        biteAll = biteLeft
+        biteAll = biteLeft; biteStyle = BiteStyle.of(s, hookedCm)
         go(Phase.BITE); float.peck(2.4f); ev.add(Ev.Cue(What.BITE))
     }
     private var biteAll = 1f
+    /** how this one takes the bait: small and shy, slow and heavy, or all at once */
+    @Volatile var biteStyle = BiteStyle.YANK; private set
     private var gaugeOver = 0f; private var fightT = 0f
 
     private fun fightTick(dt: Float, out: Float, ev: MutableList<Ev>) {
@@ -278,9 +314,11 @@ class Fishing(seed: Long = System.nanoTime()) {
         fightT += dt; if (fight.gauge > 0.85f || fight.slackT > 0.6f) gaugeOver += dt
         val a = castDir + fight.ang
         floatX = tipX + cos(a) * fight.dist; floatY = tipY + sin(a) * fight.dist
-        if (fight.splash > 0f) ev.add(Ev.Cue(What.SPLASH))
+        if (fight.splash > 0f) { splashK = fight.splash; ev.add(Ev.Cue(What.SPLASH)) }
         when (fight.end) {
-            FishFight.End.LANDED -> { go(Phase.LAND); rodDown = true; reeling = false; ev.add(Ev.Cue(What.NET)) }
+            FishFight.End.LANDED -> { go(Phase.LAND); aboard = false; rodDown = true; reeling = false; val d = FishDeck.of(deckId); val e = FishDeck.side(deckId)
+                landing.place(e[0], e[1], e[2], d.floor, d.sx, d.sy * side); landing.rest[0] = d.net[0]; landing.rest[1] = d.net[1] * side; landing.rest[2] = d.net[2] + 0.02f
+                landing.start(hookedCm, max(1f, s.grams(hookedCm)) / 1000f, Landing.girth(s.shape), s.strength(hookedCm), learning) }
             FishFight.End.SNAPPED -> lose("Lenza spezzata! Molla quando la tensione va sul rosso", What.SNAP, ev)
             FishFight.End.UNHOOKED -> lose("Lenza lenta: il pesce si è slamato. Recupera quando non tira", What.UNHOOK, ev)
             else -> {}
@@ -315,7 +353,7 @@ class Fishing(seed: Long = System.nanoTime()) {
         aim = 0f; rodDown = false; go(Phase.PREPARE); return true
     }
     /** a tap while the body moves: it hurries, once the whole of it has been seen */
-    fun hasten() { if (phase == Phase.REBAIT || phase == Phase.STOW || phase == Phase.PACK || phase == Phase.LAND && landed > 0 || phase == Phase.PREPARE && prepared > 0) hurry = 2.6f }
+    fun hasten() { if (phase == Phase.WAIT && castT < RodTrack.END) { castT = RodTrack.END; return }; if (phase == Phase.REBAIT || phase == Phase.STOW || phase == Phase.PACK || phase == Phase.PREPARE && prepared > 0) hurry = 2.6f }
     val canHasten get() = hurry == 1f && (phase == Phase.PREPARE && prepared > 0)
     fun charge() { if (phase == Phase.STANCE) { power = 0f; up = true; perfect = false; go(Phase.CHARGE) } }
     /** let go: away it flies ([h] the boat's heading) */
@@ -327,7 +365,7 @@ class Fishing(seed: Long = System.nanoTime()) {
         val d = reach * k * (0.97f + 0.06f * rnd.nextFloat())
         castDir = h + side * PI.toFloat() / 2f + aim.coerceIn(-AIM, AIM) + (rnd.nextFloat() - 0.5f) * (if (perfect) 0.01f else 0.09f)
         baseX = tipX + cos(castDir) * d; baseY = tipY + sin(castDir) * d; floatX = tipX; floatY = tipY; thrown = false
-        go(Phase.FLIGHT); ev.add(Ev.Cue(What.WHIP)); if (perfect) ev.add(Ev.Cue(What.PERFECT))
+        whipS = RodTrack.WHIP - RodTrack.windUp(t); go(Phase.FLIGHT); ev.add(Ev.Cue(What.WHIP)); if (perfect) ev.add(Ev.Cue(What.PERFECT))
     }
     /** the swipe up: in time it hooks the fish; too soon it only frightens them */
     fun strike(ev: MutableList<Ev>) {
@@ -352,7 +390,7 @@ class Fishing(seed: Long = System.nanoTime()) {
         hooked = null; reeling = false; go(Phase.PACK)
     }
     /** the shift is over, whatever was going on: nothing half done is kept, a fish on its card goes on ice if it fits */
-    fun abort() { current?.let { if (holdKg + it.kg <= holdCap) hold.add(it) }; current = null; hooked = null; reeling = false; go(Phase.FREE); zone = null; zones.close(); gear.abort() }
+    fun abort() { current?.let { if (holdKg + it.kg <= holdCap) hold.add(it) }; current = null; hooked = null; reeling = false; landing.abort(); go(Phase.FREE); zone = null; zones.close(); gear.abort() }
 
     /** the card's buttons: keep it (if there is room) or let it go */
     val fits get() = current?.let { it.sp.junk || holdKg + it.kg <= holdCap } ?: false
@@ -379,7 +417,7 @@ class Fishing(seed: Long = System.nanoTime()) {
     /** the ice boxes are getting full: time for the market */
     val nearlyFull get() = holdKg >= holdCap * 0.8f
     /** the boat is lost under you (sunk, or put somewhere else): what you had on ice stays, the shoals stay, you are at the wheel */
-    fun drop() { if (!away) return; current?.let { if (holdKg + it.kg <= holdCap) hold.add(it) }; current = null; hooked = null; reeling = false; rodDown = false; go(Phase.FREE) }
+    fun drop() { if (!away) return; landing.abort(); current?.let { if (holdKg + it.kg <= holdCap) hold.add(it) }; current = null; hooked = null; reeling = false; rodDown = false; go(Phase.FREE) }
     /** at a market's dock, open: everything on ice sold, at its freshness. Returns the euros (0 = nothing sold) */
     fun sell(m: FishData.Market, dow: Int, hour: Int, now: Long, ev: MutableList<Ev>): Float {
         if (!m.isOpen(dow, hour)) { ev.add(Ev.Info("${m.name} chiuso: ${m.hours}", false)); return 0f }
@@ -431,6 +469,7 @@ class Fishing(seed: Long = System.nanoTime()) {
         }
     }
     companion object {
+        /** the slack: metres a second at its quickest */ private const val WOUND_IN = 0.9f
         /** how far the aim goes to each side (rad) */
         const val AIM = 0.85f
         /** the pay goes up with every upgrade; less a step than in the other jobs, because better gear also catches more */

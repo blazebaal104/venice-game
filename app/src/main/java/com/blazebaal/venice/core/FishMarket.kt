@@ -23,12 +23,17 @@ object Pescheria {
     fun wy(lx: Float, ly: Float) = y + lx * sin(rot) + ly * cos(rot)
     /** the mooring point: the stage's outer edge before its steps, looking out on the canal */
     fun point() = CallPoint(wx(STEPS, EDGE), wy(STEPS, EDGE), sin(rot), -cos(rot), 1, "Pescheria di Rialto", (X1 - X0) / 2)
+    /** the fishermen's berth along the stage, and the way in and out before it: no parked boat, taxi or gondola (x, y, radius: core/Moorings.keepClear), no traffic (core/Obstacles.reserved) */
+    fun clear() = FloatArray(12).also { k -> for ((i, q) in floatArrayOf(-1f, 6f, 12f, 19f).withIndex()) { k[i * 3] = wx(q, EDGE - 4f); k[i * 3 + 1] = wy(q, EDGE - 4f); k[i * 3 + 2] = 14f } }
+    fun berth() = floatArrayOf(wx(STEPS, EDGE - 2.2f), wy(STEPS, EDGE - 2.2f), rot, (X1 - X0) / 2 + 2f, 2.0f)
+    /** what marks it: a painted pole at each end of the stage, the board between them */
+    const val POLE_A = X0 - 0.55f; const val POLE_B = X1 + 0.55f; const val POLE_Y = EDGE - 0.25f; const val SIGN_X = 12.45f; const val SIGN_Y = -3.35f
     /** the stage as a solid box in the water (core/Obstacles' format) */
     fun box() = floatArrayOf(wx(STEPS, (EDGE - 0.2f) / 2), wy(STEPS, (EDGE - 0.2f) / 2), rot, (X1 - X0) / 2, (-EDGE - 0.2f) / 2)
 }
 
 class MarketVisit {
-    enum class Phase { /** not here */ OUT, /** the glide in */ MOOR, /** the crate ashore */ UNLOAD, /** on the scale, one after the other */ WEIGH, /** paid: the whole receipt */ PAID, /** back at the wheel */ BACK, /** casting off */ PUSH }
+    enum class Phase { /** not here */ OUT, /** the glide in */ MOOR, /** the crate ashore */ UNLOAD, /** on the scale, one after the other */ WEIGH, /** paid: the whole receipt */ PAID, /** the empty crate back aboard, and to the wheel */ BACK, /** casting off */ PUSH }
     enum class Cue { DOCK, BUMP, STEP, CRATE, PAN, TOTAL, DEPART }
     /** one weighing: a fish, or the last small ones of a kind together */
     class Load(val sp: FishData.Species, val n: Int, val kg: Float, val eur: Float, val cm: Float) { val perKg get() = eur / max(0.001f, kg) }
@@ -37,8 +42,10 @@ class MarketVisit {
     var t = 0f; private set
     val busy get() = phase != Phase.OUT
     /** up on your feet in the boat (core/FishStage shows it), then ashore (this does) */
-    val aboard get() = phase == Phase.UNLOAD && t < ABOARD_S
-    val ashore get() = phase == Phase.UNLOAD && t >= ABOARD_S || phase == Phase.WEIGH || phase == Phase.PAID
+    val aboard get() = phase == Phase.UNLOAD && t < ABOARD_S || home
+    val ashore get() = phase == Phase.UNLOAD && t >= ABOARD_S || phase == Phase.WEIGH || phase == Phase.PAID || phase == Phase.BACK && t < BACK_A
+    /** back aboard with the empty crate: down with it and to the wheel, since [homeT] s */
+    val home get() = phase == Phase.BACK && t >= BACK_A; val homeT get() = t - BACK_A
     @Volatile var loads: List<Load> = emptyList(); private set
     /** how many are on the receipt; what the scale shows (kg) */
     @Volatile var done = 0; private set
@@ -107,7 +114,7 @@ class MarketVisit {
                 if (t >= loads.size * e + 0.5f) { done = loads.size; total = sum(loads); go(Phase.PAID); cue(Cue.TOTAL); paid = true }
             }
             Phase.PAID -> { sway(dt); shown = 0f }
-            Phase.BACK -> { sway(dt); if (t >= BACK_S) { linesOn = false; lineT = 0f; cue(Cue.DEPART); go(Phase.PUSH) } }
+            Phase.BACK -> { sway(dt); if (at(0.75f)) cue(Cue.CRATE); if (at(BACK_A - 0.5f)) cue(Cue.STEP); if (at(BACK_A + 1.0f)) cue(Cue.CRATE); if (t >= BACK_S) { linesOn = false; lineT = 0f; cue(Cue.DEPART); go(Phase.PUSH) } }
             Phase.PUSH -> { val k = (t / Mooring.PUSH_S).coerceIn(0f, 1f); val o = Mooring.pushOff(k); bx = tx + nx * o[0]; by = ty + ny * o[0]; bh = th - side * o[1]; if (k >= 1f) abort() }
             Phase.OUT -> {}
         }
@@ -144,8 +151,8 @@ class MarketVisit {
         idle(); monger.x += sway1; step = 0f
         if (!ashore) { inCrate = 0; if (phase == Phase.OUT) shotNow = -1; return }
         me.left = null; me.right = null; me.bend = 0f; me.lean = 0f; me.twist = 0f; me.lookYaw = 0f; me.lookPitch = 0f; me.stance = 0.26f; me.stride = 0f; me.reach = 0.3f
-        if (phase == Phase.UNLOAD) carry(t - ABOARD_S) else { me.x = WAIT_X; me.y = FRONT_Y; me.z = Pescheria.QUAY; me.yaw = PI2 + 0.10f; me.lookPitch = 0.12f; crate[0] = Pescheria.CRATE_X; crate[1] = Pescheria.BENCH_Y; crate[2] = Pescheria.TOP; crate[3] = 0f }
-        if (phase == Phase.WEIGH) weigh() else if (phase == Phase.PAID) hand() else inCrate = loads.size
+        if (phase == Phase.UNLOAD) carry(t - ABOARD_S) else if (phase == Phase.BACK) carryBack(t) else { me.x = WAIT_X; me.y = FRONT_Y; me.z = Pescheria.QUAY; me.yaw = PI2 + 0.10f; me.lookPitch = 0.12f; crate[0] = Pescheria.CRATE_X; crate[1] = Pescheria.BENCH_Y; crate[2] = Pescheria.TOP; crate[3] = 0f }
+        if (phase == Phase.WEIGH) weigh() else if (phase == Phase.PAID) hand() else inCrate = if (phase == Phase.BACK) 0 else loads.size
         // he shifts his weight towards what he reaches for
         sway1 += (step - sway1) * min(1f, dt * 7f); monger.x = MONGER_X + sway1
     }
@@ -178,6 +185,23 @@ class MarketVisit {
         if (s < SHOT2) shot(10, gate + 3.3f, -1.15f, Pescheria.DECK + 1.75f, m.x, m.y + 0.25f, m.z + 0.95f, 48f, 5f)
         else shot(11, lerp(6.35f, 6.75f, k), 1.05f, Pescheria.QUAY + 1.85f, 8.75f, 2.65f, Pescheria.QUAY + 1.00f, 52f, 3f)
     }
+    private var wayBack = WalkPath(listOf(FloatArray(3), FloatArray(3), FloatArray(3))); private var backFor = Float.NaN
+    /** the empty crate off the bench, back down the steps and along the stage, over the side with it */
+    private fun carryBack(s: Float) {
+        if (backFor != wayFor) { backFor = wayFor; val e = Pescheria.EDGE
+            wayBack = WalkPath(listOf(floatArrayOf(Pescheria.CRATE_X, FRONT_Y, Pescheria.QUAY), floatArrayOf(Pescheria.CRATE_X, 0.35f, Pescheria.QUAY), floatArrayOf(Pescheria.CRATE_X, -0.75f, Pescheria.DECK), floatArrayOf(lerp(gate, Pescheria.CRATE_X, 0.35f), -2.1f, Pescheria.DECK), floatArrayOf(gate, e + 0.32f, Pescheria.DECK), floatArrayOf(gate, e - 0.10f - (hull[0] - hull[1]), hull[2]))) }
+        val m = me; val over = ramp(s, 0f, 0.6f); val u = ((s - 1.35f) / (BACK_A - 1.45f)).coerceIn(0f, 1f); wayBack.at(wayBack.length * even(u), w4); m.x = w4[0]; m.y = w4[1]; if (u <= 0f) m.x = lerp(WAIT_X, Pescheria.CRATE_X, over)
+        m.z = if (w4[1] < -0.22f) lerp(hull[2], Pescheria.DECK, ramp(w4[1], Pescheria.EDGE - 0.12f, Pescheria.EDGE + 0.30f)) else lerp(Pescheria.DECK, Pescheria.QUAY, ramp(w4[1], -0.22f, 0.10f))
+        // round by the canal's side, not on the spot like a top
+        val turn = ramp(s, 1.15f, 2.1f); m.yaw = lerp(PI2, lerp(-PI2, wrapTo(w4[3], -PI2), ramp(u, 0.12f, 0.3f) * (1f - ramp(u, 0.85f, 1f))), turn)
+        val up = ramp(s, 0.70f, 1.35f); val c = cos(m.yaw); val n = sin(m.yaw); val hold = 0.37f
+        crate[0] = lerp(Pescheria.CRATE_X, m.x + c * hold, up); crate[1] = lerp(Pescheria.BENCH_Y, m.y + n * hold, up); crate[2] = lerp(Pescheria.TOP, m.z + 0.88f, up) + 0.10f * sin(PI.toFloat() * up); crate[3] = lerp(0f, m.yaw - PI2, up)
+        m.bend = 0.16f * ramp(s, 0.35f, 0.75f) * (1f - up); m.lean = 0.06f * (1f - up) - 0.04f * up; m.lookPitch = 0.15f
+        if (s > 0.35f) { val a = crate[3]; val ca = cos(a); val sa = sin(a); val z = crate[2] + 0.075f
+            m.right = set(gripR, crate[0] + ca * 0.262f, crate[1] + sa * 0.262f, z, -sa, ca, 0f, ca, sa, -0.3f); m.left = set(gripL, crate[0] - ca * 0.262f, crate[1] - sa * 0.262f, z, -sa, ca, 0f, -ca, -sa, -0.3f) }
+        if (s < 3.0f) shot(14, 6.75f, 1.05f, Pescheria.QUAY + 1.85f, lerp(8.75f, m.x, over), lerp(2.65f, m.y, ramp(s, 1.2f, 2.6f)), Pescheria.QUAY + 0.95f, 52f, 3f) else shot(15, gate + 3.3f, -1.15f, Pescheria.DECK + 1.75f, m.x, m.y + 0.25f, m.z + 0.95f, 48f, 5f)
+    }
+    private fun wrapTo(a: Float, near: Float): Float { var x = a - near; while (x > PI) x -= 2 * PI.toFloat(); while (x < -PI) x += 2 * PI.toFloat(); return near + x }
     /** a walk's even pace with a soft start and end */
     private fun even(u: Float): Float { val r = 0.12f; val q = when { u < r -> u * u / (2 * r); u > 1 - r -> 1 - r - (1 - u) * (1 - u) / (2 * r); else -> u - r / 2 }; return q / (1 - r) }
 
@@ -201,7 +225,7 @@ class MarketVisit {
             } else { m.left = set(fishL, Pescheria.SCALE_X + 0.27f, by + 0.26f, top + 0.03f, 0f, -1f, 0f, 0f, 0f, 1f); m.right = set(fishR, Pescheria.SCALE_X - 0.27f, by + 0.26f, top + 0.03f, 0f, -1f, 0f, 0f, 0f, 1f); m.lookPitch = 0.35f }
         }
         me.lookPitch = 0.22f; me.lookYaw = 0.10f * sin(clock * 0.5f); me.lean = 0.04f
-        shot(12, 7.95f, 1.42f, Pescheria.QUAY + 1.72f, Pescheria.SCALE_X - 0.42f, by + 0.05f, Pescheria.TOP + 0.24f, 44f, 2.2f)
+        shot(12, 7.95f, 1.42f, Pescheria.QUAY + 1.72f, Pescheria.SCALE_X + 0.34f, by + 0.05f, Pescheria.TOP + 0.34f, 52f, 2.2f)
     }
     /** the money over the bench */
     private fun hand() {
@@ -221,7 +245,7 @@ class MarketVisit {
     companion object {
         const val FAR = "Avvicinati al pontile della Pescheria"
         /** up from the wheel with the crate; the walk ashore; when the crate touches the bench */
-        const val ABOARD_S = 4.4f; const val WALK_T = 5.4f; const val DOWN_AT = 6.5f; const val ASHORE_S = 7.6f; const val BACK_S = 0.9f; private const val SHOT2 = 4.0f
+        const val ABOARD_S = 4.4f; const val WALK_T = 5.4f; const val DOWN_AT = 6.5f; const val ASHORE_S = 7.6f; const val BACK_A = 7.4f; const val BACK_S = 11.4f; private const val SHOT2 = 4.0f
         private const val PI2 = 1.5707964f
         private const val MONGER_X = 8.93f; private const val BACK_Y = 3.58f; private const val FRONT_Y = 2.12f; private const val WAIT_X = 9.05f
         /** parts of one weighing: in the hands, on the pan, on the receipt, off again */

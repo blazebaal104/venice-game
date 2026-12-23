@@ -221,6 +221,10 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
     }
     /** how many tiles the current radius wants (for the loading bar) */
     var wanted = 1; private set
+    /** chunks within the draw distance: out on the open lagoon there may be none, and then nothing is missing */
+    var inRange = 1; private set
+    /** the city round you isn't there yet */
+    val lacking get() = inRange > 0 && tiles.size < min(4, inRange)
     private val pending = HashSet<Int>()
     private val detailWant = ArrayList<Pair<Int, Float>>()
     private val ready = ConcurrentLinkedQueue<Built>()
@@ -319,7 +323,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
             // missing chunks first (far version is quick), then detail upgrades
             want.add(Pair(k, d - ahead * 120f + (if (have != null) 2000f else 0f) + (if (needFull) 0f else 400f)))
         }
-        wanted = max(1, total)
+        wanted = max(1, total); inRange = total
         // a second place kept ready (where the boat will reappear after a wreck): its chunks, at full detail, queued
         // right behind the ones round the camera, so nothing pops in when the picture comes back
         hold?.let { h ->
@@ -379,6 +383,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
             val d = hypot(t.cx - cx, t.cy - cy)
             // Do not retain a whole old district for seconds after a teleport: far-away tiles
             // are retired immediately; during normal cruising throttle the nearby churn.
+            if (inRange < 4 && tiles.size <= 6 && d < radius + 2500f) continue      // out on the lagoon the last ones stay: coming back, the city is there
             if (inHold(t.cx, t.cy) || releases >= 1 && d <= radius + TILE_SIZE * 2f) continue
             if (d > radius + TILE_SIZE * 1.1f && t.bounds.distance2(cx-t.ox,cy-t.oy) > (radius+100f)*(radius+100f)) { t.release(); it.remove(); releases++; version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }
             else if (t.full && d > near + TILE_SIZE * 1.1f && t.lod != null) { e.setValue(t.farOnly()); releases++; version++; noteChanged(t.cx, t.cy); com.blazebaal.venice.Bench.uploads++ }

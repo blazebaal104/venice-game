@@ -41,6 +41,18 @@ object Mocap {
         for (j in 0 until BONES) { val q = 9 + j * 4; var d = 0f; for (k in 0..3) d += a[q + k] * b[q + k]; val sg = if (d < 0f) -1f else 1f
             for (k in 0..3) b[q + k] = a[q + k] * sg + (b[q + k] - a[q + k] * sg) * f; unit(b, q) }
     }
+    /** pose [p] of somebody something pulls at: [lean] forward (+) from the ankles and the hips, [side] to the left, [twist] of the shoulders to the left, the hips [low] m (of a leg of 0.885) lower */
+    fun pulled(p: FloatArray, lean: Float, side: Float, twist: Float, low: Float) {
+        p[1] -= sin(lean) * 0.42f; p[0] += sin(side) * 0.42f; p[2] -= low / 0.885f + (1f - cos(lean)) * 0.3f
+        for (b in 0 until BONES) { if (b in THIGH until BONES) continue
+            val up = if (b == HIPS) 0.45f else 1f; val hd = if (b == HEAD) 0.35f else if (b == NECK) 0.7f else 1f; val q = 9 + b * 4
+            before(p, q, 1f, 0f, 0f, lean * up * hd); before(p, q, 0f, 1f, 0f, side * up * hd); before(p, q, 0f, 0f, 1f, twist * (if (b == HIPS) 0.25f else hd)) }
+    }
+    /** the turn at [q] turned further about an axis of the person's space */
+    private fun before(p: FloatArray, q: Int, x: Float, y: Float, z: Float, a: Float) {
+        if (a == 0f) return; val c = cos(a / 2); val s = sin(a / 2); val bx = x * s; val by = y * s; val bz = z * s; val w = p[q]; val i = p[q + 1]; val j = p[q + 2]; val k = p[q + 3]
+        p[q] = c * w - bx * i - by * j - bz * k; p[q + 1] = c * i + bx * w + by * k - bz * j; p[q + 2] = c * j - bx * k + by * w + bz * i; p[q + 3] = c * k + bx * j - by * i + bz * w
+    }
     fun matrix(q: FloatArray, a: Int, o: FloatArray, oo: Int) {
         val w = q[a]; val x = q[a + 1]; val y = q[a + 2]; val z = q[a + 3]
         o[oo] = 1 - 2 * (y * y + z * z); o[oo + 1] = 2 * (x * y - w * z); o[oo + 2] = 2 * (x * z + w * y)

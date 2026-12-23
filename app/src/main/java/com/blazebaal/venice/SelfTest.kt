@@ -300,6 +300,7 @@ object SelfTest {
                 went && JB.active == id && GameState.black < 0.1f && frames > 5
             }
             hold("base-$id", 4f, ready = { frames > 12 })
+            if (id == "pesca" && only == "pesca") { fishingDay(l); continue }
             // what the banner says while there is a way to go, then the map with it
             hold("banner-$id", 3f, 120f, ready = { frames > 30 && !(id != "polizia" && id != "pesca" && !GameState.hasWaypoint()) && (GameState.route != null || id == "polizia" || t > 60f) })
             if (id != "polizia") hold("mappa-$id", 3f, ready = { frames > 25 }, enter = { Controls.screen = Screen.MAP })
@@ -391,6 +392,45 @@ object SelfTest {
             true
         }
         return l
+    }
+    /** the fisherman's day from the wheel to the receipt, played by a careful hand: a picture at every moment that matters, from the game's own camera */
+    private fun fishingDay(l: ArrayList<Step>) {
+        val FR = com.blazebaal.venice.jobs.FishingRun; val f = com.blazebaal.venice.jobs.JobBook.fishing; val P = com.blazebaal.venice.core.Fishing.Phase.values(); val L = com.blazebaal.venice.core.Landing.Step.values(); val taken = HashSet<String>(); var slow = 0f
+        /** once: the picture [n] when [at] holds */
+        fun pic(n: String, at: Boolean) { if (at && taken.add(n)) shot("pesca-$n") }
+        for (round in 0..1) {
+            var had = 0
+            l += Step("pesca-secca-$round", 90f, { Controls.cameraMode = 0; taken.clear(); had = f.hold.size; val z = f.zones.nearest(boat.x, boat.y); if (z != null) go(z.x, z.y, 0.4f); helm(0f, 0f) }) { frames > 14 && f.phase == com.blazebaal.venice.core.Fishing.Phase.READY }
+            l += Step("pesca-giro-$round", 260f, { FR.prepare(); slow = 0f; Controls.cameraMode = if (round == 1) 2 else 0 }) {
+                helm(0f, 0f); val p = f.phase; val t = f.t; val a = f.landing; val r = round
+                if (GameState.loading && frames > 40) problem("the city says it is loading in the middle of the fishing (${GameState.tilesLoaded} of ${GameState.tilesWanted})")
+                when (p.name) {
+                    "PREPARE" -> { pic("$r-01-esca", t > 7.4f); if (t > 9f) FR.tap() }
+                    "STANCE" -> { pic("$r-02-pronto", t > 0.9f); if (t > 1.3f) FR.charge() }
+                    "CHARGE" -> { pic("$r-03-carica", t > 1.0f); if (f.power > 0.84f) FR.release() }
+                    "FLIGHT" -> { pic("$r-04-frusta", t > f.whipS - 0.06f); pic("$r-05-lenza", t > f.whipS + 0.22f); pic("$r-06-volo", t > f.whipS + 1.1f) }
+                    "WAIT" -> { pic("$r-07-manovella", f.castT > 5.6f); pic("$r-08-attesa", f.castT >= 8.75f) }
+                    "BITE" -> { pic("$r-09-abbocca-${f.biteStyle.name.lowercase()}", t > 0.35f); if (t > 0.7f) FR.strike() }
+                    "FIGHT" -> { pic("$r-10-lotta", t > 1.2f); pic("$r-11-lotta", t > 4f); val h = f.fight.hint(f.reeling, f.rod).name; FR.reel(h != "GIVE" && h != "JUMP"); FR.rod(if (h == "ROD_LEFT") 1f else if (h == "ROD_RIGHT") -1f else 0f) }
+                    "LAND" -> { a.pilot(); when (a.step.name) { "FETCH" -> pic("$r-12-prende-guadino", a.t > 1.2f); "AIM" -> pic("$r-13-mira", a.t > 0.6f); "LIFT" -> pic("$r-14-alza", a.t > 0.3f); "RAISE" -> { pic("$r-15-a-bordo", a.t > 0.5f); pic("$r-16-a-bordo", a.t > 1.3f) }; "TAKE" -> { pic("$r-17-canna-giu", a.t > 0.8f); pic("$r-18-mano-nel-guadino", a.t > 1.65f); pic("$r-19-pesce-fuori", a.t > 2.3f) }; "STOW" -> pic("$r-20-ripone", a.t > 1.9f); else -> {} } }
+                    "CARD" -> { pic("$r-21-scheda", t > 1.0f); if (t > 2.5f) { if (r == 0 || f.fits) FR.keep() } }
+                    "STOW" -> pic("$r-22-ghiaccio", t > 1.2f)
+                    "REBAIT" -> if (f.hold.size > had) { pic("$r-23-canna-su", t > 1.0f); FR.quit() }
+                    "PACK" -> pic("$r-24-ripone-canna", t > 1.7f)
+                    else -> {}
+                }
+                f.hold.size > had && !f.away
+            }
+        }
+        // to the market: the berth free, alongside, ashore, over the scale, paid, back aboard
+        val M = com.blazebaal.venice.core.Pescheria
+        l += Step("pesca-ormeggio-vista", 120f, { Controls.cameraMode = 0; taken.clear(); go(M.wx(M.STEPS, M.EDGE - 9f), M.wy(M.STEPS, M.EDGE - 9f), M.rot) }) { helm(0f, 0f); pic("30-ormeggio", frames > 30 && !GameState.loading); "pesca-30".let { taken.isNotEmpty() && t > 6f } }
+        l += Step("pesca-ormeggia", 200f, { go(M.wx(M.STEPS, M.EDGE - 2.6f), M.wy(M.STEPS, M.EDGE - 2.6f), M.rot) }) {
+            helm(0f, 0f); if (frames > 12 && FR.canMoor && !FR.visit.busy && taken.none { it.startsWith("4") }) FR.moor(); val v = FR.visit
+            pic("31-pronto-a-ormeggiare", frames > 10 && FR.canMoor); val T = v.t
+            when (v.phase.name) { "MOOR" -> pic("40-accosta", T > 0.8f); "UNLOAD" -> { pic("41-cassa", T > 3.2f); pic("42-scende", T > 5.0f); pic("43-cammina", T > 7.5f); pic("44-banco", T > 10.9f) }; "WEIGH" -> { pic("45-bilancia", T > 0.9f) }; "PAID" -> { pic("46-pagato", T > 1.2f); if (T > 3.5f) FR.leave() }; "BACK" -> { pic("47-torna", T > 2.2f); pic("48-sale", T > 6.0f) }; "PUSH" -> pic("49-riparte", T > 0.5f); else -> {} }
+            taken.any { it.startsWith("46") } && !v.busy
+        }
     }
     @Volatile var jobsAsk: String? = null
     private data class Fly(val name: String, val view: Int, val hour: Float, val weather: Int)

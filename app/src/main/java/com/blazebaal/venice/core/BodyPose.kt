@@ -750,6 +750,7 @@ class BodyPose(val rig: BodyRig) {
             for (q in 0..1) { val d = (cs2[3 + q] + cs2[6 + q] - cp[3 + q] - cp[6 + q]) / 2f; cp[q] += d }
             for (q in 3..8) cp[q] = cs2[q]; for (b in Mocap.FOOT until Mocap.BONES) for (q in 0..3) cp[9 + b * 4 + q] = cs2[9 + b * 4 + q] } }
         if (cfade < 1f) { cfade = min(1f, cfade + dt / 0.5f); Mocap.blend(cq, cp, M.smooth(cfade)) }
+        if (act.clipLean != 0f || act.clipSide != 0f || act.clipTwist != 0f || act.clipLow != 0f) Mocap.pulled(cp, act.clipLean, act.clipSide, act.clipTwist, act.clipLow)
         if (cl > 0f) for (i in 0..1) {
             for (q in 0..2) ankle[i * 3 + q] += (cpos(1 + i, q) - ankle[i * 3 + q]) * cl
             Mocap.matrix(cp, 9 + 4 * (Mocap.FOOT + i), m1, 0); mix(footD, i * 9, m1, 0, cl, footD, i * 9)

@@ -48,6 +48,10 @@ class FishDeck(
         private val dashes = mapOf("starter" to f(-0.03f, 0.13f, 0.76f), "adriatic" to f(0.33f, 0.17f, 1.272f), "albatro" to f(0.72f, 0.02f, 0.92f), "asmarine" to f(0.68f, 0.17f, 1.605f), "barchino" to f(-1.22f, -0.60f, 0.35f), "cofano" to f(0.36f, 0.17f, 0.905f),
             "keylargo" to f(0.70f, -0.24f, 1.255f), "montauk" to f(0.12f, 0.17f, 1.262f), "selemar" to f(0.36f, 0.17f, 1.172f), "shadow" to f(0.52f, -0.32f, 1.075f), "topa" to f(0.18f, -0.40f, 0.855f), "topetta" to f(-0.72f, 0.30f, 0.36f))
         fun dash(id: String): FloatArray = dashes[id] ?: dashes.getValue("starter")
+        /** where the picture of the cast and of the wait is taken from: how far behind you, how far to your right, how high over the floor (m): clear of canopy, console and arch in every boat (the tests look) */
+        private val views = mapOf<String, FloatArray>()
+        private val VIEW = f(2.15f, 0.95f, 1.86f)
+        fun view(id: String): FloatArray = views[id] ?: VIEW
         /** by the boat's id (core/BoatModels); an unknown one is fished from as the starter */
         fun of(id: String): FishDeck = decks[id] ?: decks.getValue("starter")
         /** half the length and half the width of each thing on the floor, and how high it is (they are what the tests lay down) */
