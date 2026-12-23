@@ -439,7 +439,7 @@ class FishingScene(private val ctx: Context) {
     // ---------------------------------------------------------------- you and the fish
     fun people(vp: FloatArray, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, eye: FloatArray) {
         if (!have) return
-        if (feet && !market.feet) actor?.draw(vp, own && blend > 0.6f, sun, sunCol, sky, eye, 1f)
+        if (feet && !market.feet) actor?.draw(vp, mine && blend > 0.6f, sun, sunCol, sky, eye, 1f)
         market.people(vp, sun, sunCol, sky, eye)
     }
     /** after [people], with GL as the world's passes leave it */
@@ -546,16 +546,16 @@ class FishingScene(private val ctx: Context) {
     // ---------------------------------------------------------------- the camera
     private val se = FloatArray(3); private val sl = FloatArray(3); private val ce = FloatArray(3); private val cl = FloatArray(3); private var cf = 50f; private var lastCut = 0; private var seen = false; private var blend = 0f
     /** where the picture is taken from, what it looks at (world), its field of view (deg): valid when [film] says so */
-    val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; private set; private var own = false
+    val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; private set; private var mine = false
     /** [view]: the game's own camera at (x, y, z), [own] its field of view: the film grows out of it and goes back into it.
      *  A new shot (FishStage.cut) is there at once, within a shot the camera glides */
     fun film(dt: Float, view: FloatArray, x: Float, y: Float, z: Float, own: Float): Boolean {
         val vis = FishingRun.visit; val shore = vis.ashore
         val up = have && on && (stage.up || shore)
         // through your own eyes, if that is the view you chose: the head goes where the work is
-        val was = own; own = up && !shore && com.blazebaal.venice.ui.Controls.cameraMode == 2 && feet && actor?.ready == true
-        if (own != was) seen = false
-        if (own) { val a = actor!!; local(a.eye[0], a.eye[1], a.eye[2], pb); val s = f; val ph = s.phase; val c = cos(stage.act.yaw); val n = sin(stage.act.yaw)
+        val was = mine; mine = up && !shore && com.blazebaal.venice.ui.Controls.cameraMode == 2 && feet && actor?.ready == true
+        if (mine != was) seen = false
+        if (mine) { val a = actor!!; local(a.eye[0], a.eye[1], a.eye[2], pb); val s = f; val ph = s.phase; val c = cos(stage.act.yaw); val n = sin(stage.act.yaw)
             // (a little before the eyes, or the brow is in the picture)
             pb[0] += c * 0.07f; pb[1] += n * 0.07f; val out = ph == Fishing.Phase.WAIT || ph == Fishing.Phase.BITE || ph == Fishing.Phase.FIGHT || ph == Fishing.Phase.FLIGHT && s.t > s.whipS
             when { ph == Fishing.Phase.LAND && s.landing.step <= Landing.Step.RAISE -> for (i in 0..2) pa[i] = stage.hoopC[i] * 0.6f + (if (stage.fishShown) stage.fishP[i] else stage.hoopC[i]) * 0.4f
@@ -567,15 +567,15 @@ class FishingScene(private val ctx: Context) {
         if (blend <= 0f || !have) { seen = false; blend = 0f; return false }
         if (up) {
             // ashore the market says where from; both in the boat's frame, so that one glides into the other
-            if (own) { pb.copyInto(se); pa.copyInto(sl) } else if (shore) { market.world(vis.eye, pa); local(pa[0], pa[1], pa[2], se); market.world(vis.look, pa); local(pa[0], pa[1], pa[2], sl) } else { stage.eye.copyInto(se); stage.look.copyInto(sl) }
-            val sf = if (own) 68f else if (shore) vis.fov else stage.fov; val cutN = if (own) 777777 else if (shore) 100000 + vis.cut else stage.cut
+            if (mine) { pb.copyInto(se); pa.copyInto(sl) } else if (shore) { market.world(vis.eye, pa); local(pa[0], pa[1], pa[2], se); market.world(vis.look, pa); local(pa[0], pa[1], pa[2], sl) } else { stage.eye.copyInto(se); stage.look.copyInto(sl) }
+            val sf = if (mine) 68f else if (shore) vis.fov else stage.fov; val cutN = if (mine) 777777 else if (shore) 100000 + vis.cut else stage.cut
             if (!seen || cutN != lastCut) { se.copyInto(ce); sl.copyInto(cl); cf = sf; if (seen) blend = 1f; seen = true; lastCut = cutN }
-            else { val k = 1f - exp(-dt * (if (own) 5f else if (shore) vis.follow else stage.follow)); val ek = if (own) 1f - exp(-dt * 26f) else k; for (i in 0..2) { ce[i] += (se[i] - ce[i]) * ek; cl[i] += (sl[i] - cl[i]) * k }; cf += (sf - cf) * k }
+            else { val k = 1f - exp(-dt * (if (mine) 5f else if (shore) vis.follow else stage.follow)); val ek = if (mine) 1f - exp(-dt * 26f) else k; for (i in 0..2) { ce[i] += (se[i] - ce[i]) * ek; cl[i] += (sl[i] - cl[i]) * k }; cf += (sf - cf) * k }
         }
         // the player looks about: round the person, the way the finger went
         if (!FishingRun.peeking) { val r = exp(-dt * 1.6f); FishingRun.peekYaw *= r; FishingRun.peekPitch *= r }
         val py = FishingRun.peekYaw; val pp = FishingRun.peekPitch; se[0] = ce[0]; se[1] = ce[1]; se[2] = ce[2]; sl[0] = cl[0]; sl[1] = cl[1]; sl[2] = cl[2]
-        if (own && (abs(py) > 0.003f || abs(pp) > 0.003f)) { val dx = sl[0] - se[0]; val dy = sl[1] - se[1]; val c = cos(py); val s = sin(py); sl[0] = se[0] + dx * c - dy * s; sl[1] = se[1] + dx * s + dy * c; sl[2] -= pp * sqrt(dx * dx + dy * dy) }
+        if (mine && (abs(py) > 0.003f || abs(pp) > 0.003f)) { val dx = sl[0] - se[0]; val dy = sl[1] - se[1]; val c = cos(py); val s = sin(py); sl[0] = se[0] + dx * c - dy * s; sl[1] = se[1] + dx * s + dy * c; sl[2] -= pp * sqrt(dx * dx + dy * dy) }
         else if (!shore && (abs(py) > 0.003f || abs(pp) > 0.003f)) { val ox = stage.act.x; val oy = stage.act.y; val c = cos(py); val s = sin(py); for (o in arrayOf(se, sl)) { val dx = o[0] - ox; val dy = o[1] - oy; o[0] = ox + dx * c - dy * s; o[1] = oy + dx * s + dy * c }; se[2] += pp * 1.6f; sl[2] -= pp * 1.2f }
         world(me, se[0], se[1], se[2], eye); world(me, sl[0], sl[1], sl[2], look); eye[2] = max(eye[2], wave(eye[0], eye[1]) + 0.35f)
         val k = blend * blend * (3f - 2f * blend); fov = own + (cf - own) * k
