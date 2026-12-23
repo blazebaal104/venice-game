@@ -24,7 +24,7 @@ class Heli(private val sky: Skyline, seed: Long, fromX: Float, fromY: Float, toX
     private var gx = 0f; private var gy = 0f; private var gz = 0f; private val r = Random(seed)
     var windX = 0f; var windY = 0f
     var phase = Phase.COMING; private set; var clock = 0f; private set; var stay = 260f
-    private var askP = 0f; private var askR = 0f; private var askTurn = 0f; private var askLoad = 1f; private var left = 0f; private var side = if (r.nextBoolean()) 1f else -1f; private var sideT = 0f; private var circle = r.nextFloat() * 6.28f; private var back = 34f; private var shut = 0f; private var tellAgain = 0f
+    private var askP = 0f; private var askR = 0f; private var askTurn = 0f; private var askLoad = 1f; private var left = 0f; private var side = if (r.nextBoolean()) 1f else -1f; private var sideT = 0f; private var circle = r.nextFloat() * 6.28f; private var back = 34f; private var shut = 0f; private var tellAgain = 0f; private var round = 0f
     val speed get() = hypot(vx, vy)
 
     // ---------------------------------------------------------------- the lamp
@@ -65,12 +65,19 @@ class Heli(private val sky: Skyline, seed: Long, fromX: Float, fromY: Float, toX
             face = atan2(by - y, bx - x)
         }
         // the bell towers: round them, never over
-        for (t in sky.towers) if (t[3] > z - 14f) { val ex = x + vx * 2.2f - t[0]; val ey = y + vy * 2.2f - t[1]; val e = max(1f, min(hypot(ex, ey), hypot(x - t[0], y - t[1]))); val room = t[2] + 42f; if (e < room) { val q = (1f - e / room) * 34f; val n = max(1f, hypot(ex, ey)); var nx = ex / n; var ny = ey / n; if (n < 4f) { nx = -vy / max(1f, speed); ny = vx / max(1f, speed) }; wantVx += nx * q; wantVy += ny * q } }
+        var hard = false; var any = false
+        for (t in sky.towers) if (t[3] > z - 14f) {
+            val nx = x - t[0]; val ny = y - t[1]; val e = max(1f, hypot(nx, ny)); val ux = nx / e; val uy = ny / e; val coming = max(0f, -(vx * nx + vy * ny) / e); val room = e - t[2] - 24f - coming * 1.1f; if (room > 90f) continue; any = true
+            // never faster towards it than it can still stop; what is left of the speed goes round, on the side it is already on
+            val inward = -(wantVx * ux + wantVy * uy); val may = if (room > 0f) sqrt(2f * 1.8f * room) else -7f
+            if (inward > may) { wantVx += ux * (inward - may); wantVy += uy * (inward - may); if (round == 0f) round = if (vx * -uy + vy * ux >= 0f) 1f else -1f; val sd = round; hard = true; val g = min(14f, (inward - max(0f, may)) * 0.8f); wantVx += -uy * sd * g; wantVy += ux * sd * g }
+        }
+        if (!any) round = 0f
         // the tilt that gives that change of speed, never more than a passenger would forgive
-        var ax = (wantVx - vx) * 0.62f; var ay = (wantVy - vy) * 0.62f; val a = hypot(ax, ay); val most = 4.6f; if (a > most) { ax *= most / a; ay *= most / a }
+        var ax = (wantVx - vx) * 0.62f; var ay = (wantVy - vy) * 0.62f; val a = hypot(ax, ay); val most = if (hard) 6.2f else 4.6f; if (a > most) { ax *= most / a; ay *= most / a }
         val air = hypot(vx - windX, vy - windY); ax += DRAG * air * (vx - windX); ay += DRAG * air * (vy - windY)
         val c = cos(yaw); val s = sin(yaw); val f = ax * c + ay * s; val rt = ax * s - ay * c
-        askP = (-atan(f / G)).coerceIn(-0.44f, 0.36f); askR = atan(rt / G).coerceIn(-0.55f, 0.55f)
+        askP = (-atan(f / G)).coerceIn(-0.46f, 0.46f); askR = atan(rt / G).coerceIn(-0.58f, 0.58f)
         // fast, the nose goes where it flies; slow, it looks at what it lights
         val fast = ((speed - 13f) / 10f).coerceIn(0f, 1f); val course = if (speed > 1f) atan2(vy, vx) else yaw
         var e = Pilot.wrap(course - yaw) * fast; if (!face.isNaN()) e += Pilot.wrap(face - yaw) * (1f - fast)

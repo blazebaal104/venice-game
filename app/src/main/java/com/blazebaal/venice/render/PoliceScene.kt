@@ -344,6 +344,7 @@ class PoliceScene(private val ctx: Context) {
     private val players = ArrayList<Actor>(); private val acts = ArrayList<Act>(); private val ways = ArrayList<Demeanour>(); private var castOf: Pursuit? = null; private var castLooks = emptyList<String>()
     val castReady get() = players.isNotEmpty() && players.all { it.ready }
     private fun dropCast() { if (players.isNotEmpty()) { players.forEach { it.release() }; players.clear(); acts.clear(); ways.clear() }; castOf = null }
+    /** where the driver has come out to (their boat's frame), null: at the wheel */ private var out: FloatArray? = null
     private val facing = FloatArray(4) { Float.NaN }; private val turned = BooleanArray(4)
     private fun cast(p: Pursuit, dt: Float) {
         val q = p.call.pose ?: return; val c = p.call.citizen ?: return; val far = hypot(p.boat.x - me[12], p.boat.y - me[13])
@@ -352,7 +353,7 @@ class PoliceScene(private val ctx: Context) {
         if (castOf !== p) { dropCast(); castOf = p; castLooks = List(n) { i -> Casting.look(c, i, year, month, light).encode() }; for (i in 0 until n) { players.add(Actor(ctx)); acts.add(Act()); ways.add(Demeanour(c, i)) } }
         val dr = if (p.taken && p.over) crewLook else castLooks[0]
         for (i in 0 until players.size) {
-            val o = 6 + i * NpcBoats.RIDER_F; val a = acts[i]; val stand = q[o] > 0.5f; a.body = if (stand) Act.Body.STAND else Act.Body.SIT; a.x = q[o + 1]; a.y = q[o + 2]; a.z = q[o + 3]; a.yaw = q[o + 4]; a.seat = 0.46f; a.bend = 0.04f + 0.4f * p.duck; a.stance = 0.32f
+            val o = 6 + i * NpcBoats.RIDER_F; val a = acts[i]; val u = if (i == 0 && p.phase == Pursuit.Phase.CHECK) out else null; val stand = q[o] > 0.5f || u != null; a.body = if (stand) Act.Body.STAND else Act.Body.SIT; a.x = q[o + 1]; a.y = q[o + 2]; a.z = q[o + 3]; a.yaw = q[o + 4]; u?.let { a.x = it[0]; a.y = it[1]; a.z = it[2] }; a.seat = 0.46f; a.bend = 0.04f + 0.4f * p.duck; a.stance = 0.32f
             // what they do with themselves (core/Demeanour); at the wheel under way they only look back
             val under = p.phase < Pursuit.Phase.YIELD || p.phase > Pursuit.Phase.CHECK; val m = ways[i]; val asked = p.phase == Pursuit.Phase.CHECK
             val pl = players[i]; if (stand && pl.ready && !pl.eye[0].isNaN()) { val z = pl.eye[2] - (his[2] * a.x + his[6] * a.y + his[10] * a.z + his[14]); if (z in 1.35f..1.85f) m.eyes += (z - m.eyes) * min(1f, dt) }
@@ -453,11 +454,13 @@ class PoliceScene(private val ctx: Context) {
     private fun cross(p: Pursuit, dt: Float, up: Boolean): Boolean {
         val q = p.call.pose; val name = PoliceRun.hisHull; val n = if (q == null) 0 else min(3, (q.size - 6) / NpcBoats.RIDER_F)
         if (q == null || n == 0 || name.isEmpty() || !have) { p.waiting = false; return false }
-        if (decksFor !== p) { decksFor = p; decks = null; gone = false; PoliceRun.swim.stop(); handle.reset(); p.walking = false; custody = null; custodyWait = 0f; tipAt = null; dunk = p.check?.let { Overboard(it.c, com.blazebaal.venice.live.Weather.rainIntensity(), it.c.hashCode().toLong() xor System.nanoTime()) }; walk.reset(-1.95f, p.side * 0.66f, SOLE, p.side * PI.toFloat() / 2f); worker.execute { try { decks = readMeshFloats(ctx, "boats/parts/hull_$name.mesh")?.let { Decks(it, STRIDE) }; if (ownDecks == null) ownDecks = readMeshFloats(ctx, "boats/police/launch_1.mesh")?.let { Decks(it, STRIDE) } } catch (e: Throwable) { android.util.Log.e("Venice", "decks", e) } } }
+        if (decksFor !== p) { decksFor = p; decks = null; gone = false; out = null; PoliceRun.swim.stop(); handle.reset(); p.walking = false; custody = null; custodyWait = 0f; tipAt = null; dunk = p.check?.let { Overboard(it.c, com.blazebaal.venice.live.Weather.rainIntensity(), it.c.hashCode().toLong() xor System.nanoTime()) }; walk.reset(-1.95f, p.side * 0.66f, SOLE, p.side * PI.toFloat() / 2f); worker.execute { try { decks = readMeshFloats(ctx, "boats/parts/hull_$name.mesh")?.let { Decks(it, STRIDE) }; if (ownDecks == null) ownDecks = readMeshFloats(ctx, "boats/police/launch_1.mesh")?.let { Decks(it, STRIDE) } } catch (e: Throwable) { android.util.Log.e("Venice", "decks", e) } } }
         val d = decks; val k = p.check
         // the driver's face
-        val o = 6; val f = toMine(q[o + 1], q[o + 2], q[o + 3] + (if (q[o] > 0.5f) 1.58f else 0.72f)); f.copyInto(faceP)
-        if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && !gone && p.phaseT > 1.2f) { gone = true; if (dunk == null) dunk = Overboard(k.c, com.blazebaal.venice.live.Weather.rainIntensity(), System.nanoTime()); walk.reset(-1.95f, side * 0.66f, SOLE, side * PI.toFloat() / 2f); plan(p, d, q, n, Boarding.Place.DRIVER) }      // (the side is only settled as you come alongside)
+        val o = 6; val u = out; val f = if (u != null) toMine(u[0], u[1], u[2] + 1.58f) else toMine(q[o + 1], q[o + 2], q[o + 3] + (if (q[o] > 0.5f) 1.58f else 0.72f)); f.copyInto(faceP)
+        if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && !gone && p.phaseT > 1.2f) { gone = true; if (dunk == null) dunk = Overboard(k.c, com.blazebaal.venice.live.Weather.rainIntensity(), System.nanoTime()); walk.reset(-1.95f, side * 0.66f, SOLE, side * PI.toFloat() / 2f); plan(p, d, q, n, Boarding.Place.DRIVER)
+            // a closed cabin and no deck for two: they come out to you, and you talk from rail to rail
+            out = if (walk.over) null else d.outside(if (his[4] * (me[12] - his[12]) + his[5] * (me[13] - his[13]) > 0f) 1f else -1f) }      // (the side is only settled as you come alongside)
         if (p.phase == Pursuit.Phase.CHECK && k != null && d != null && walk.over && !walk.walking && !(handle.busy && k.doing == null)) { val to = k.doing?.let { Boarding.placeOf(it.where) } ?: Boarding.Place.DRIVER; val w = if (to == Boarding.Place.OWN) walk.place else to; if (w != walk.place) plan(p, d, q, n, w) }
         // under arrest: cuffed there and brought over; nobody walks away and leaves them at the wheel
         val held = custody
