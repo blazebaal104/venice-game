@@ -1,0 +1,1937 @@
+[
+{
+"id": "9aced4e9f1aa6a",
+"v": "nicola",
+"t": "ai Bacini.",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " ai bacini"
+},
+{
+"id": "9fa81828e26b66",
+"v": "nicola",
+"t": "in Bacino Di San Marco.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " in bacino di San Marco"
+},
+{
+"id": "d1ab1c67cbce85",
+"v": "nicola",
+"t": "a Ca' d'Oro.",
+"acc": 0.88,
+"pace": 11.8,
+"tries": 1,
+"heard": " Acca ad oro"
+},
+{
+"id": "d9da3b487012e3",
+"v": "nicola",
+"t": "a Ca' Rezzonico.",
+"acc": 0.96,
+"pace": 13.2,
+"tries": 1,
+"heard": " a Carrezzonico"
+},
+{
+"id": "ee5c054709ef70",
+"v": "nicola",
+"t": "in Canal Grande.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " in Canal Grande."
+},
+{
+"id": "cc6291e84f78f1",
+"v": "nicola",
+"t": "nel Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Nel canale della Giudecca"
+},
+{
+"id": "f84bf3de276ab7",
+"v": "nicola",
+"t": "a Cannaregio.",
+"acc": 0.96,
+"pace": 13.3,
+"tries": 1,
+"heard": " a Cannareggio"
+},
+{
+"id": "60219531a87ab1",
+"v": "nicola",
+"t": "a Castello.",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " a Castello"
+},
+{
+"id": "4579a95ddb7fff",
+"v": "nicola",
+"t": "alla Celestia.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Alla celestia."
+},
+{
+"id": "18ded82b4b2180",
+"v": "nicola",
+"t": "al Cimitero.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " al cimitero"
+},
+{
+"id": "9fff768e215a13",
+"v": "nicola",
+"t": "al Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " al cimitero di San Michele"
+},
+{
+"id": "97b6dd49d11a47",
+"v": "nicola",
+"t": "a Colonna.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " A Colonna"
+},
+{
+"id": "72d01427ec966f",
+"v": "nicola",
+"t": "a Crea.",
+"acc": 1.0,
+"pace": 9.5,
+"tries": 1,
+"heard": " Acrea."
+},
+{
+"id": "8817e2a7d83886",
+"v": "nicola",
+"t": "a Dorsoduro.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Adorso duro."
+},
+{
+"id": "1dff21b0a46bef",
+"v": "nicola",
+"t": "alla Ferrovia.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " alla ferrovia"
+},
+{
+"id": "2b19fd227917ab",
+"v": "nicola",
+"t": "alle Fondamente Nove.",
+"acc": 0.94,
+"pace": 15.3,
+"tries": 1,
+"heard": " alle fondamenti nove."
+},
+{
+"id": "d9cc23d2cd285b",
+"v": "nicola",
+"t": "ai Giardini.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " ai giardini"
+},
+{
+"id": "ee5dd9e07e4655",
+"v": "nicola",
+"t": "ai Giardini della Biennale.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " ai giardini della biennale"
+},
+{
+"id": "8047c827080aea",
+"v": "nicola",
+"t": "alla Giudecca.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Alla Giudecca"
+},
+{
+"id": "8cd6595ac16628",
+"v": "nicola",
+"t": "alle Guglie.",
+"acc": 0.89,
+"pace": 14.2,
+"tries": 1,
+"heard": " Alleguie"
+},
+{
+"id": "006a81b3eace21",
+"v": "nicola",
+"t": "in Laguna di Venezia.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " in Laguna di Venezia"
+},
+{
+"id": "5d6a3ee9dbcf76",
+"v": "nicola",
+"t": "al Lido.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Allido."
+},
+{
+"id": "470163a9475b64",
+"v": "nicola",
+"t": "a Murano.",
+"acc": 0.86,
+"pace": 10.7,
+"tries": 1,
+"heard": " Amorano."
+},
+{
+"id": "b5daf8e0553f29",
+"v": "nicola",
+"t": "a Murano Faro.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Amurano Faro"
+},
+{
+"id": "a752e5d703642b",
+"v": "nicola",
+"t": "all'Orto.",
+"acc": 1.0,
+"pace": 10.5,
+"tries": 1,
+"heard": " Allorto"
+},
+{
+"id": "536f1b6dd94553",
+"v": "nicola",
+"t": "all'Ospedale.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " all'ospedale."
+},
+{
+"id": "ae8c860ba20929",
+"v": "nicola",
+"t": "alla Palanca.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Alla palanca."
+},
+{
+"id": "1eac3a0d6e7552",
+"v": "nicola",
+"t": "in Piazza San Marco.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " in Piazza San Marco"
+},
+{
+"id": "c87a42db1f3e81",
+"v": "nicola",
+"t": "a Piazzale Roma.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " a Piazzale Roma"
+},
+{
+"id": "5f28a53859c14a",
+"v": "nicola",
+"t": "al Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 16.0,
+"tries": 1,
+"heard": " al Ponte dell'Academia"
+},
+{
+"id": "8389631b9ecf6f",
+"v": "nicola",
+"t": "al Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " al ponte della Costituzione"
+},
+{
+"id": "40ae2b05f016ab",
+"v": "nicola",
+"t": "al Ponte di Rialto.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " al ponte di Rialto"
+},
+{
+"id": "f9c5c9de38501a",
+"v": "nicola",
+"t": "alla Punta della Dogana.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " alla punta della dogana"
+},
+{
+"id": "ff40a8f6dd265d",
+"v": "nicola",
+"t": "al Redentore.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " al Redentore"
+},
+{
+"id": "1ae461e8d9dcc3",
+"v": "nicola",
+"t": "a Rialto.",
+"acc": 0.88,
+"pace": 9.2,
+"tries": 1,
+"heard": " Arrivalto"
+},
+{
+"id": "9193c523a66936",
+"v": "nicola",
+"t": "a Rialto Mercato.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Arialto Mercato"
+},
+{
+"id": "720f71a5854769",
+"v": "nicola",
+"t": "a Riva de Biasio.",
+"acc": 0.96,
+"pace": 13.2,
+"tries": 1,
+"heard": " Arriva De Biasio"
+},
+{
+"id": "a614e8f3556697",
+"v": "nicola",
+"t": "a Sacca Fisola.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 2,
+"heard": " a sacca fiso la"
+},
+{
+"id": "991eca8e104515",
+"v": "nicola",
+"t": "alla Salute.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Alla salute."
+},
+{
+"id": "f97fe6fc8f7fc8",
+"v": "nicola",
+"t": "a Sant'Alvise.",
+"acc": 0.91,
+"pace": 12.3,
+"tries": 1,
+"heard": " a Sant'Alvize."
+},
+{
+"id": "98ac6d31980038",
+"v": "nicola",
+"t": "a San Basilio.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " a San Basilio"
+},
+{
+"id": "1d57bde0df37f1",
+"v": "nicola",
+"t": "a San Giorgio.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " A San Giorgio."
+},
+{
+"id": "78324bd12d81c0",
+"v": "nicola",
+"t": "a San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " a San Giorgio Maggiore."
+},
+{
+"id": "efec2201697dbc",
+"v": "nicola",
+"t": "a San Marco.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " a San Marco"
+},
+{
+"id": "3729b3f7e0eba4",
+"v": "nicola",
+"t": "a San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " a San Marco Giardinetti"
+},
+{
+"id": "b7d4fd742f2e92",
+"v": "nicola",
+"t": "a San Marco Vallaresso.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " a San Marco Vallaresso."
+},
+{
+"id": "5fd129e46247ec",
+"v": "nicola",
+"t": "a San Marcuola.",
+"acc": 0.96,
+"pace": 14.0,
+"tries": 1,
+"heard": " a San Marcola."
+},
+{
+"id": "83da5804f984f2",
+"v": "nicola",
+"t": "a San Michele.",
+"acc": 0.91,
+"pace": 13.1,
+"tries": 1,
+"heard": " Assamichele"
+},
+{
+"id": "70a56c9a7ea5b1",
+"v": "nicola",
+"t": "a San Pietro di Castello.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " a San Pietro di Castello"
+},
+{
+"id": "66c09ef2e6c486",
+"v": "nicola",
+"t": "a San Polo.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " a San Polo"
+},
+{
+"id": "5a608194116748",
+"v": "nicola",
+"t": "a San Samuele.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " a San Samuele"
+},
+{
+"id": "8077693d488078",
+"v": "nicola",
+"t": "a San Servolo.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " a san servolo"
+},
+{
+"id": "d60798acbb6fb4",
+"v": "nicola",
+"t": "a San Silvestro.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " a San Silvestro"
+},
+{
+"id": "1948c6344d4284",
+"v": "nicola",
+"t": "a San Stae.",
+"acc": 0.88,
+"pace": 10.8,
+"tries": 3,
+"heard": " a San Stai."
+},
+{
+"id": "346fe51cc1bf81",
+"v": "nicola",
+"t": "a San Tomà.",
+"acc": 0.88,
+"pace": 11.2,
+"tries": 2,
+"heard": " a santo ma"
+},
+{
+"id": "f1cdfc1251a945",
+"v": "nicola",
+"t": "a San Zaccaria.",
+"acc": 0.92,
+"pace": 12.8,
+"tries": 1,
+"heard": " a San Zacharia"
+},
+{
+"id": "13270376babfda",
+"v": "nicola",
+"t": "a Sant'Angelo.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " A Sant'Angelo."
+},
+{
+"id": "2c7e61b27ea273",
+"v": "nicola",
+"t": "a Sant'Elena.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " a Sant'Elena"
+},
+{
+"id": "6debd44bf961ef",
+"v": "nicola",
+"t": "a Santa Croce.",
+"acc": 1.0,
+"pace": 10.8,
+"tries": 1,
+"heard": " a Santa Croce"
+},
+{
+"id": "1aea7020798d88",
+"v": "nicola",
+"t": "a Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " a Santa Maria del Giglio"
+},
+{
+"id": "af6e875527f3eb",
+"v": "nicola",
+"t": "a Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " a Santa Maria della Salute"
+},
+{
+"id": "c82aae91d97463",
+"v": "nicola",
+"t": "a Santa Marta.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " a Santa Marta"
+},
+{
+"id": "bd30c8bf538e3b",
+"v": "nicola",
+"t": "a Spirito Santo.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " a Spirito Santo."
+},
+{
+"id": "20c8103646b859",
+"v": "nicola",
+"t": "ai Tre Archi.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Ai tre archi"
+},
+{
+"id": "3aa59ec140f683",
+"v": "nicola",
+"t": "al Tronchetto.",
+"acc": 0.96,
+"pace": 13.0,
+"tries": 1,
+"heard": " altro unchetto"
+},
+{
+"id": "2ad99d4b0803ac",
+"v": "nicola",
+"t": "al Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Al tronchetto mercato"
+},
+{
+"id": "4edbd45320e82b",
+"v": "nicola",
+"t": "alle Zattere.",
+"acc": 0.96,
+"pace": 14.7,
+"tries": 1,
+"heard": " allezzattere"
+},
+{
+"id": "726a14f0967392",
+"v": "nicola",
+"t": "alle Zitelle.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " alle zitelle"
+},
+{
+"id": "8c0ed06bb09a5e",
+"v": "nicola",
+"t": "Aspettateli al buio, senza farvi vedere.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Aspettateli al buio senza farvi vedere."
+},
+{
+"id": "1c4335a7830b91",
+"v": "nicola",
+"t": "L'assicurazione risulta scaduta.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " L'assicurazione risulta scaduta."
+},
+{
+"id": "366f70f285f621",
+"v": "nicola",
+"t": "Attenzione, è ricercato. Procedete con cautela.",
+"acc": 0.95,
+"pace": 13.9,
+"tries": 1,
+"heard": " Attenzione e ha ricercato. Procedete con cautela."
+},
+{
+"id": "b0355f92da1ac5",
+"v": "nicola",
+"t": "Attenzione, il motoscafo davanti a voi corrisponde alla segnalazione. Fermatelo.",
+"acc": 0.99,
+"pace": 15.1,
+"tries": 1,
+"heard": " Attenzione, il motoscafo davanti a voi corrisponde alla segnalazione. Firmatelo."
+},
+{
+"id": "b95f065e3066aa",
+"v": "nicola",
+"t": "attenzione: potrebbero essere armati,",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Attenzione, potrebbero essere armati"
+},
+{
+"id": "f5375656267537",
+"v": "nicola",
+"t": "Attenzione, sono armati. Non avvicinatevi troppo.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Attenzione, sono armati. Non avvicinatevi troppo."
+},
+{
+"id": "3d36cb4286e185",
+"v": "nicola",
+"t": "Avete l'autorizzazione. Mirate al motore, solo al motore.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Avete l'autorizzazione.  Mirate al motore, solo al motore."
+},
+{
+"id": "4fec1a65d65ef4",
+"v": "nicola",
+"t": "barca alla deriva senza nessuno a bordo,",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Barca alla deriva senza nessuno a bordo."
+},
+{
+"id": "51ef2526975455",
+"v": "nicola",
+"t": "barca che imbarca acqua,",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Barca che imbarca acqua."
+},
+{
+"id": "03cc29c2267a08",
+"v": "nicola",
+"t": "barca con motore in avaria, chiedono assistenza,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Barca con motore in avaria. Chiedono assistenza."
+},
+{
+"id": "657fddd76b6475",
+"v": "nicola",
+"t": "barca forzata all'ormeggio,",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Barca forzata all'ormeggio."
+},
+{
+"id": "712aa850e07514",
+"v": "nicola",
+"t": "barca ormeggiata davanti a un accesso,",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Barca ormeggiata davanti a un accesso."
+},
+{
+"id": "bb89311fc84a5a",
+"v": "nicola",
+"t": "barca rubata vista passare,",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Barca rubata vista passare"
+},
+{
+"id": "175b2b3b57eaed",
+"v": "nicola",
+"t": "barca veloce segnalata,",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Barca veloce segnalata."
+},
+{
+"id": "b863d3e663d560",
+"v": "nicola",
+"t": "Barchini che corrono a luci spente vicino,",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Barchini che corrono a luci spente vicino."
+},
+{
+"id": "469edda74ba272",
+"v": "nicola",
+"t": "barcone fermo sotto un ponte,",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Barcone fermo sotto un ponte"
+},
+{
+"id": "73d9adb2212d48",
+"v": "nicola",
+"t": "Bene. Avanti così.",
+"acc": 1.0,
+"pace": 10.3,
+"tries": 1,
+"heard": " Bene, avanti così."
+},
+{
+"id": "6848855f02ea2f",
+"v": "nicola",
+"t": "borseggio alla fermata,",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Borseggio alla fermata."
+},
+{
+"id": "f54c1bb67ffdfb",
+"v": "nicola",
+"t": "canale bloccato,",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Canale bloccato"
+},
+{
+"id": "77843fe433c6c5",
+"v": "nicola",
+"t": "carico troppo alto, bloccato,",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Carico troppo alto, bloccato."
+},
+{
+"id": "997c7e8b5b4aa7",
+"v": "nicola",
+"t": "Centrale a pattuglia uno.",
+"acc": 0.87,
+"pace": 16.2,
+"tries": 1,
+"heard": " Centrale a Patuglia 1"
+},
+{
+"id": "7adeffb4f41e90",
+"v": "nicola",
+"t": "Centrale a pattuglia uno: con questo tempo l'elicottero resta a terra.",
+"acc": 0.95,
+"pace": 16.9,
+"tries": 1,
+"heard": " Centrale a Patuglia 1. Con questo tempo l'elicottero resta a terra."
+},
+{
+"id": "63fcb7fa2ac911",
+"v": "nicola",
+"t": "Centrale a pattuglia uno, intervento speciale.",
+"acc": 0.93,
+"pace": 15.1,
+"tries": 1,
+"heard": " Centrale a Patuglia 1, intervento speciale."
+},
+{
+"id": "b861b906186e1a",
+"v": "nicola",
+"t": "Centrale a pattuglia uno: vi mando l'elicottero.",
+"acc": 0.93,
+"pace": 16.8,
+"tries": 1,
+"heard": " Centrale a Patuglia 1. Vi mando l'elicottero."
+},
+{
+"id": "49da06904d6df2",
+"v": "nicola",
+"t": "Centrale a tutte le pattuglie.",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Centrale a tutte le pattuglie."
+},
+{
+"id": "f7a690beccc946",
+"v": "nicola",
+"t": "Centrale, Nicola. Notte lunga, stanotte.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Centrale, Nicola, Notte Lunga, stanotte."
+},
+{
+"id": "6dc28e30069b4a",
+"v": "nicola",
+"t": "ci sono persone in acqua!",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Ci sono persone in acqua."
+},
+{
+"id": "9cd9472e51bf1d",
+"v": "nicola",
+"t": "cigno ferito segnalato,",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Cigno Ferito segnalato."
+},
+{
+"id": "e010a33c8e7040",
+"v": "nicola",
+"t": "collisione fra due barche,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Collisione fra due barche."
+},
+{
+"id": "2fedf2a1d45d0d",
+"v": "nicola",
+"t": "Colpi d'arma da fuoco segnalati! A tutte le pattuglie, convergere subito!",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Colpi d'arma da fuoco segnalati.  A tutte le pattuglie convergere subito."
+},
+{
+"id": "947cb2f6ef74dc",
+"v": "nicola",
+"t": "colpo in una gioielleria,",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " colpo in una gioielleria"
+},
+{
+"id": "38da43c8f62ca5",
+"v": "nicola",
+"t": "Copiato. Domani è un altro giorno.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 2,
+"heard": " Copiato. Domani è un altro giorno."
+},
+{
+"id": "6257f50d0f6416",
+"v": "nicola",
+"t": "Copiato. Meglio così che farsi male.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Copiato. Meglio così che farsi male."
+},
+{
+"id": "31b9c463e4f1d1",
+"v": "nicola",
+"t": "Corri,",
+"acc": 1.0,
+"pace": 9.9,
+"tries": 1,
+"heard": " Corri"
+},
+{
+"id": "dc713de1f50a6c",
+"v": "nicola",
+"t": "due barcaioli vengono alle mani,",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Due barcaioli vengono alle mani."
+},
+{
+"id": "69ebf0e2fb6280",
+"v": "nicola",
+"t": "Due pattuglie a un minuto da voi.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Due pattuglie a un minuto da voi."
+},
+{
+"id": "3d64c3949342c6",
+"v": "nicola",
+"t": "due persone si allontanano,",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Due persone si allontanano."
+},
+{
+"id": "38233bd3a09419",
+"v": "nicola",
+"t": "due ragazzi fanno il bagno in canale,",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Due ragazzi fanno il bagno in canale."
+},
+{
+"id": "791fc184dc4619",
+"v": "nicola",
+"t": "È buio e l'acqua è fredda.",
+"acc": 0.95,
+"pace": 17.1,
+"tries": 1,
+"heard": " E' buio e l'acqua è fredda."
+},
+{
+"id": "95d1f900369c94",
+"v": "nicola",
+"t": "Eccoli! Piano adesso, spegni l'elica vicino a loro!",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Eccoli. Piano adesso, spegni l'elica vicino a loro."
+},
+{
+"id": "9df015630a859a",
+"v": "nicola",
+"t": "Falco uno rientra alla base.",
+"acc": 0.91,
+"pace": 16.8,
+"tries": 1,
+"heard": " Falco 1 rientra alla base."
+},
+{
+"id": "d85196fad32aa5",
+"v": "nicola",
+"t": "famiglia ferma col motore spento,",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Famiglia ferma col motore spento."
+},
+{
+"id": "5e0cb74873d837",
+"v": "nicola",
+"t": "Fine servizio. State attenti a rientrare.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Fine servizio. State attenti a rientrare."
+},
+{
+"id": "759c0d58166bbd",
+"v": "nicola",
+"t": "fuga in barca,",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Fuga in barca."
+},
+{
+"id": "359274995c28ca",
+"v": "nicola",
+"t": "furto di un fuoribordo in corso,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Furto di un fuoribordo in corso."
+},
+{
+"id": "74bf00e9bd1528",
+"v": "nicola",
+"t": "gente in acqua,",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " gente in acqua"
+},
+{
+"id": "edb9f9e07f5738",
+"v": "nicola",
+"t": "Gli artificieri della Marina si immergono adesso. Nessuno deve entrare nei cento metri.",
+"acc": 0.94,
+"pace": 17.5,
+"tries": 1,
+"heard": " Gli artificeri della Marina si immergono adesso. Nessuno deve entrare nei 100 metri."
+},
+{
+"id": "4525ddbd6ea293",
+"v": "nicola",
+"t": "Gli artificieri sono sul fondo. Tenete duro.",
+"acc": 0.99,
+"pace": 15.3,
+"tries": 1,
+"heard": " Gli artificeri sono sul fondo. Tenete duro."
+},
+{
+"id": "8219c369a62034",
+"v": "nicola",
+"t": "I vigili del fuoco sono arrivati prima di te,",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " I vigili del fuoco sono arrivati prima di te."
+},
+{
+"id": "a5347d9e09cb3c",
+"v": "nicola",
+"t": "I vigili del fuoco stanno arrivando, ma voi siete più vicini.",
+"acc": 1.0,
+"pace": 18.1,
+"tries": 1,
+"heard": " I vigili del fuoco stanno arrivando, ma voi siete più vicini."
+},
+{
+"id": "a5a5045d0045d0",
+"v": "nicola",
+"t": "Il numero non risulta. Documento non valido.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Il numero non risulta. Documento non valido."
+},
+{
+"id": "d4750be23bdd97",
+"v": "nicola",
+"t": "Il telefono si è spento. Sono da qualche parte in quella zona: attaccati a una bricola, pare.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Il telefono si è spento. Sono da qualche parte in quella zona.  Attaccati a una bricola, pare."
+},
+{
+"id": "90a9b71e38b65c",
+"v": "nicola",
+"t": "In ospedale lo aspettano: ogni minuto conta.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " In ospedale lo aspettano, ogni minuto conta."
+},
+{
+"id": "7cc92d50d7d191",
+"v": "nicola",
+"t": "In trent'anni ne ho visti pochi così.",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " In trent'anni ne ho visti pochi così."
+},
+{
+"id": "484f4b24ab3f65",
+"v": "nicola",
+"t": "Incendio su una barca davanti,",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " incendio su una barca davanti."
+},
+{
+"id": "147f2c50aa9b86",
+"v": "nicola",
+"t": "L'elicottero è decollato. Falco uno è da voi fra poco.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " L'elicottero è decollato. Falco uno è da voi fra poco."
+},
+{
+"id": "f64041b5495170",
+"v": "nicola",
+"t": "L'elicottero non può alzarsi con questo tempo.",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " Lelicottero non può alzarsi con questo tempo."
+},
+{
+"id": "d01b265404d7b0",
+"v": "nicola",
+"t": "L'ordigno è imbragato, manca poco.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " L'ordigno è imbragato, manca poco."
+},
+{
+"id": "e0e6572b8beb93",
+"v": "nicola",
+"t": "La targa risulta rubata tre giorni fa.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " La targa risulta rubata tre giorni fa."
+},
+{
+"id": "d2fe5631399eb0",
+"v": "nicola",
+"t": "Li abbiamo persi. Rientrate, ci riproviamo.",
+"acc": 0.99,
+"pace": 13.8,
+"tries": 1,
+"heard": " Li abbiamo persi. Rientrate e ci riproviamo."
+},
+{
+"id": "2fcb2482793ba0",
+"v": "nicola",
+"t": "lite in corso sulla riva,",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Lite in corso sulla riva."
+},
+{
+"id": "a35b815d8543e3",
+"v": "nicola",
+"t": "moto ondoso oltre i limiti,",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 2,
+"heard": " Moto on doso oltre i limiti."
+},
+{
+"id": "084e7b99652c83",
+"v": "nicola",
+"t": "natante a luci spente,",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Natante a Luci Spente"
+},
+{
+"id": "3ccf2a23b7c9d7",
+"v": "nicola",
+"t": "natante che ha rotto gli ormeggi,",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " Natante che ha rotto gli ormeggi."
+},
+{
+"id": "770bbb36e5b039",
+"v": "nicola",
+"t": "natante rubato stanotte avvistato,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Natante rubato stanotte avvistato."
+},
+{
+"id": "dbaaa2b28af860",
+"v": "nicola",
+"t": "natante semiaffondato,",
+"acc": 0.95,
+"pace": 14.1,
+"tries": 1,
+"heard": " Natante se mi ha fondato."
+},
+{
+"id": "9bc61d918663fe",
+"v": "nicola",
+"t": "nessun ferito segnalato,",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Nessun ferito segnalato."
+},
+{
+"id": "2b4a1876b7aedf",
+"v": "nicola",
+"t": "Nessun precedente, ma la patente nautica è scaduta.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Nessun precedente, ma la patente nautica è scaduta."
+},
+{
+"id": "8190b94ce766cf",
+"v": "nicola",
+"t": "Nessun precedente. Non risulta nessuna patente nautica.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Nessun precedente. Non risulta nessuna patente nautica."
+},
+{
+"id": "af1b02e6cd84b5",
+"v": "nicola",
+"t": "Nessun precedente, tutto in regola.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Nessun precedente, tutto in regola."
+},
+{
+"id": "9db55bb2922369",
+"v": "nicola",
+"t": "Nessuna barca è passata,",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Nessuna barca è passata."
+},
+{
+"id": "e8f00add5a08a2",
+"v": "nicola",
+"t": "Nessuna denuncia, è tutto regolare.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Nessuna denuncia è tutto regolare."
+},
+{
+"id": "b2cb0a5fcfa41c",
+"v": "nicola",
+"t": "Nicola in centrale. Bentornati, uno.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " Nicola in centrale. Ben tornati, Uno."
+},
+{
+"id": "6d420448a31bd2",
+"v": "nicola",
+"t": "Nicola. L'altra volta avete lavorato bene. Non montatevi la testa.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Nicola, l'altra volta avete lavorato bene. Non montatevi la testa."
+},
+{
+"id": "04a5b49d6bd083",
+"v": "nicola",
+"t": "Nicola. L'altra volta è andata male. Succede anche ai migliori.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Nicola, l'altra volta è andata male. Succede anche ai migliori."
+},
+{
+"id": "f29c1b4948e155",
+"v": "nicola",
+"t": "onde alle rive,",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " onde alle rive"
+},
+{
+"id": "0afe1b6998a641",
+"v": "nicola",
+"t": "Ordigno in sicurezza, lo portano al largo. Ottimo lavoro.",
+"acc": 0.99,
+"pace": 15.3,
+"tries": 1,
+"heard": " Ordigno in sicurezza lo portano a largo. Ottimo lavoro."
+},
+{
+"id": "56b1e450b9364d",
+"v": "nicola",
+"t": "Ordigno rimosso,",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Ordigno rimosso"
+},
+{
+"id": "1087c7466dc4fa",
+"v": "nicola",
+"t": "ormeggio non autorizzato,",
+"acc": 0.98,
+"pace": 17.0,
+"tries": 1,
+"heard": " Formeggio non autorizzato."
+},
+{
+"id": "6821921e2ff9ec",
+"v": "nicola",
+"t": "Pattuglia uno, attenti ai civili! Cessate il fuoco se non è libero.",
+"acc": 0.94,
+"pace": 17.4,
+"tries": 1,
+"heard": " Battuglia 1, attenti ai civili. Cessate il fuoco se non è libero."
+},
+{
+"id": "016758cfa4f660",
+"v": "nicola",
+"t": "Pattuglia uno, attenzione.",
+"acc": 0.86,
+"pace": 15.1,
+"tries": 1,
+"heard": " Battuglia 1, attenzione."
+},
+{
+"id": "21d745c64c7411",
+"v": "nicola",
+"t": "Pattuglia uno, basta così. Ritiratevi, siete stati colpiti.",
+"acc": 0.94,
+"pace": 15.0,
+"tries": 1,
+"heard": " Battuglia 1 basta così. Ritiratevi, siete stati colpiti."
+},
+{
+"id": "cbd1f2e7fa4237",
+"v": "nicola",
+"t": "Pattuglia uno, centrale. Sono Nicola. Occhi aperti, stasera.",
+"acc": 0.94,
+"pace": 12.8,
+"tries": 1,
+"heard": " Battuglia 1 Centrale  Sono Nicola  Occhi aperti stasera"
+},
+{
+"id": "9f8d800e0ed0ae",
+"v": "nicola",
+"t": "Pattuglia uno, è lui. A bordo sono in due, forse in tre.",
+"acc": 0.93,
+"pace": 12.3,
+"tries": 1,
+"heard": " Battuglia 1 è lui.  A bordo sono in due, forse in tre."
+},
+{
+"id": "7c03f0398dc41a",
+"v": "nicola",
+"t": "Pattuglia uno, mi ricevete?",
+"acc": 0.86,
+"pace": 13.4,
+"tries": 1,
+"heard": " Battuglia 1 mi ricevete"
+},
+{
+"id": "0a422af3bd3771",
+"v": "nicola",
+"t": "persona caduta in acqua,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Persona caduta in acqua."
+},
+{
+"id": "4565a35baa60ef",
+"v": "nicola",
+"t": "persone a bordo,",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Persone a bordo."
+},
+{
+"id": "792bae8c4b97e1",
+"v": "nicola",
+"t": "persone in acqua.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " persone in acqua."
+},
+{
+"id": "90ec7bd3e06f2f",
+"v": "nicola",
+"t": "Prendete almeno chi li guida.",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " Prendete almeno chili guida."
+},
+{
+"id": "2deba450696582",
+"v": "nicola",
+"t": "raccolta abusiva di vongole,",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " raccolta abusiva di vongole"
+},
+{
+"id": "af4a2ab2b0b494",
+"v": "nicola",
+"t": "Raggiungi il taxi,",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " raggiungi il taxi"
+},
+{
+"id": "f2daa589a1d45a",
+"v": "nicola",
+"t": "Rapina in gioielleria vicino,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Rapina in gioielleria vicino"
+},
+{
+"id": "e554ceaf938ef0",
+"v": "nicola",
+"t": "rapina in un negozio,",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Rapina in un negozio"
+},
+{
+"id": "103c1fb5db602e",
+"v": "nicola",
+"t": "residenti lamentano musica alta,",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Residenti Lamentano Musica Alta"
+},
+{
+"id": "b4f5b82510b4b8",
+"v": "nicola",
+"t": "Ricevuto. Ben fatto, davvero.",
+"acc": 0.98,
+"pace": 11.6,
+"tries": 1,
+"heard": " Riccevuto. Ben fatto davvero."
+},
+{
+"id": "f5712c9f05877a",
+"v": "nicola",
+"t": "Ricevuto, inseguimento in corso. Tenete la distanza.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " ricevuto in seguimento in corso. Tenete la distanza."
+},
+{
+"id": "6d42bf5b84c728",
+"v": "nicola",
+"t": "Ricevuto, l'idroambulanza vi aspetta,",
+"acc": 0.98,
+"pace": 13.3,
+"tries": 1,
+"heard": " Riccevuto. L'idro ambulanza vi aspetta."
+},
+{
+"id": "4998b793666c85",
+"v": "nicola",
+"t": "Ricevuto, pattuglia uno. Un lavoro magnifico, tornate a casa.",
+"acc": 0.94,
+"pace": 13.0,
+"tries": 2,
+"heard": " ricevuto, battuglia 1, un lavoro magnifico, tornate a casa"
+},
+{
+"id": "5042a66e3a3792",
+"v": "nicola",
+"t": "Rinforzi in arrivo, tenete duro.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " rinforzi in arrivo, tenete duro."
+},
+{
+"id": "c40739c8dae558",
+"v": "nicola",
+"t": "Ritira la borsa termica,",
+"acc": 0.95,
+"pace": 16.6,
+"tries": 1,
+"heard": " Retira la borsa termica."
+},
+{
+"id": "d742ad8e17d5e9",
+"v": "nicola",
+"t": "rubata attrezzatura da un'imbarcazione,",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " rubata attrezzatura da un'imbarcazione."
+},
+{
+"id": "d7d58b1f955861",
+"v": "nicola",
+"t": "sacchi gettati in acqua,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Sacchi gettati in acqua."
+},
+{
+"id": "dd569dfaeff37a",
+"v": "nicola",
+"t": "scappano in barca con i sacchi!",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " Scappano in barca con i sacchi."
+},
+{
+"id": "0d963058a1ec30",
+"v": "nicola",
+"t": "scarico di macerie in canale,",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Scarico di macerie in canale"
+},
+{
+"id": "33daee7605139f",
+"v": "nicola",
+"t": "schiamazzi da una barca ferma,",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Schiamazzi da una barca ferma."
+},
+{
+"id": "df4e3667db0ff4",
+"v": "nicola",
+"t": "Scortatelo: i fotografi lo seguono ovunque.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Scortatelo, i fotografi lo seguono ovunque."
+},
+{
+"id": "a7c2f52ead8d93",
+"v": "nicola",
+"t": "segnalate reti non consentite,",
+"acc": 0.96,
+"pace": 16.0,
+"tries": 2,
+"heard": " Signalate reti non consentite."
+},
+{
+"id": "d0dffcc141ae17",
+"v": "nicola",
+"t": "segnalazione di disturbo alla quiete,",
+"acc": 0.97,
+"pace": 16.3,
+"tries": 1,
+"heard": " Signalazione di disturbo alla quiete."
+},
+{
+"id": "7d4e634a349042",
+"v": "nicola",
+"t": "serve assistenza al passaggio di un trasporto eccezionale,",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Serve assistenza al passaggio di un trasporto eccezionale."
+},
+{
+"id": "020dbde637d926",
+"v": "nicola",
+"t": "Serve qualcuno,",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Serve qualcuno."
+},
+{
+"id": "38f1af75a0b96b",
+"v": "nicola",
+"t": "Siete i più vicini, potete andare?",
+"acc": 0.98,
+"pace": 18.6,
+"tries": 1,
+"heard": " Siete più vicini, potete andare?"
+},
+{
+"id": "7c5d218630cb60",
+"v": "nicola",
+"t": "sirena spenta,",
+"acc": 1.0,
+"pace": 10.9,
+"tries": 1,
+"heard": " Sirena spenta."
+},
+{
+"id": "10114a0fa63929",
+"v": "nicola",
+"t": "State tutti bene? Bravissimi. Ne parleranno i giornali.",
+"acc": 0.97,
+"pace": 14.1,
+"tries": 1,
+"heard": " Staiti tutti bene? Bravissimi. Ne parleranno i giornali."
+},
+{
+"id": "e4775fb36cf96e",
+"v": "nicola",
+"t": "Tenete lontane tutte le barche.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Tenete lontane tutte le barche."
+},
+{
+"id": "5970e55ef23ec9",
+"v": "nicola",
+"t": "Troppo silenzio. Non mi piace.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Troppo silenzio, non mi piace."
+},
+{
+"id": "7c2474d4ad2ffa",
+"v": "nicola",
+"t": "Trovata una bomba della guerra sul fondo, davanti,",
+"acc": 1.0,
+"pace": 18.9,
+"tries": 1,
+"heard": " trovata una bomba della guerra sul fondo davanti"
+},
+{
+"id": "2767871ecf35c7",
+"v": "nicola",
+"t": "tuffi da un ponte segnalati,",
+"acc": 0.98,
+"pace": 17.5,
+"tries": 1,
+"heard": " Tu fida un ponte segnalati."
+},
+{
+"id": "b6b8abeb173039",
+"v": "nicola",
+"t": "turista in acqua dalla riva,",
+"acc": 1.0,
+"pace": 18.9,
+"tries": 1,
+"heard": " Turista in acqua dalla riva."
+},
+{
+"id": "e4847b7be0b9a8",
+"v": "nicola",
+"t": "turisti derubati,",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Turisti derubati"
+},
+{
+"id": "e6d2610f6c63e0",
+"v": "nicola",
+"t": "Turisti dispersi in laguna, ultimo segnale vicino,",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Turisti dispersi in Laguna, ultimo segnale vicino."
+},
+{
+"id": "5d797b7964202a",
+"v": "nicola",
+"t": "Tutto fermo. Restate svegli.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Tutto fermo. Restate svegli."
+},
+{
+"id": "1b034b72c7e482",
+"v": "nicola",
+"t": "un cane è finito in acqua,",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Un cane è finito in acqua."
+},
+{
+"id": "37fcfc0f439346",
+"v": "nicola",
+"t": "un gondoliere segnala un motoscafo che corre,",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " Un gondoliere segnala un motoscafo che corre."
+},
+{
+"id": "89997c215c4441",
+"v": "nicola",
+"t": "Un organo per un trapianto è pronto,",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Un organo per un trapianto è pronto."
+},
+{
+"id": "12485d56ab8c6b",
+"v": "nicola",
+"t": "Un ospite importante sale in taxi,",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Un ospite importante sale in taxi."
+},
+{
+"id": "0c994693289941",
+"v": "nicola",
+"t": "un taxi non riesce ad accostare, posto occupato,",
+"acc": 0.99,
+"pace": 17.6,
+"tries": 1,
+"heard": " Un taxi non riesce ad accostare, post occupato."
+},
+{
+"id": "aefe77dd544476",
+"v": "nicola",
+"t": "Un testimone conta,",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Un testimone conta."
+},
+{
+"id": "054e7ae67b68a0",
+"v": "nicola",
+"t": "Un testimone conta 10 persone in acqua.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 2,
+"heard": " Un testimone conta 10 persone in acqua."
+},
+{
+"id": "2d13678de5851f",
+"v": "nicola",
+"t": "Un testimone conta 11 persone in acqua.",
+"acc": 0.98,
+"pace": 15.7,
+"tries": 1,
+"heard": " un testimone contra 11 persone in acqua."
+},
+{
+"id": "5308b6674320e7",
+"v": "nicola",
+"t": "Un testimone conta 12 persone in acqua.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Un testimone conta 12 persone in acqua."
+},
+{
+"id": "b6c49ef12e15de",
+"v": "nicola",
+"t": "Un testimone conta 2 persone in acqua.",
+"acc": 0.94,
+"pace": 15.5,
+"tries": 1,
+"heard": " Un testimone conta due persone in acqua."
+},
+{
+"id": "20502710e64ae5",
+"v": "nicola",
+"t": "Un testimone conta 3 persone in acqua.",
+"acc": 0.94,
+"pace": 15.8,
+"tries": 2,
+"heard": " Un testimone conta tre persone in acqua."
+},
+{
+"id": "79055f0a3f2603",
+"v": "nicola",
+"t": "Un testimone conta 4 persone in acqua.",
+"acc": 0.88,
+"pace": 15.5,
+"tries": 1,
+"heard": " Un testimone conta quattro persone in acqua."
+},
+{
+"id": "7c33264662ac2f",
+"v": "nicola",
+"t": "Un testimone conta 5 persone in acqua.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 3,
+"heard": " Un testimone conta 5 persone in acqua."
+},
+{
+"id": "79b46fa34a6a2e",
+"v": "nicola",
+"t": "Un testimone conta 6 persone in acqua.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Un testimone conta 6 persone in acqua."
+},
+{
+"id": "3a998d5789dc5f",
+"v": "nicola",
+"t": "Un testimone conta 7 persone in acqua.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Un testimone conta 7 persone in acqua."
+},
+{
+"id": "795c8cb7b1c863",
+"v": "nicola",
+"t": "Un testimone conta 8 persone in acqua.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Un testimone conta 8 persone in acqua."
+},
+{
+"id": "7a2ec291404d4c",
+"v": "nicola",
+"t": "Un testimone conta 9 persone in acqua.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 2,
+"heard": " Un testimone conta 9 persone in acqua."
+},
+{
+"id": "1596ab3077280c",
+"v": "nicola",
+"t": "un vaporetto segnala una barca al buio,",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Un vaporetto segnala una barca al buio."
+},
+{
+"id": "1a4411cb64fee7",
+"v": "nicola",
+"t": "una barca ha speronato un topo,",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Una barca ha speronato un topo."
+},
+{
+"id": "11520b1fe83cd4",
+"v": "nicola",
+"t": "Una soffiata: contrabbandieri attesi,",
+"acc": 0.98,
+"pace": 13.3,
+"tries": 1,
+"heard": " Una soffiata, contrabandieri attesi."
+},
+{
+"id": "8516644065b02c",
+"v": "nicola",
+"t": "Uno, Nicola. Si parte.",
+"acc": 1.0,
+"pace": 9.7,
+"tries": 1,
+"heard": " Uno, Nicola. Si parte."
+},
+{
+"id": "f5da0c3a9cd2df",
+"v": "nicola",
+"t": "urto contro un pontile,",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Urto contro un pontile."
+},
+{
+"id": "ac338eb29ecea0",
+"v": "nicola",
+"t": "Vai,",
+"acc": 1.0,
+"pace": 9.1,
+"tries": 1,
+"heard": " Vai."
+},
+{
+"id": "33856a28d61571",
+"v": "nicola",
+"t": "Vi seguo sulla mappa. Fatemi sapere dove va.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Vi seguo sulla mappa. Fatemi sapere dove va."
+},
+{
+"id": "4d58d750288df6",
+"v": "nicola",
+"t": "viabilità acquea per un corteo,",
+"acc": 0.98,
+"pace": 15.7,
+"tries": 1,
+"heard": " Viabilità acqua per un corteo."
+},
+{
+"id": "4b7f6aba56cdb2",
+"v": "nicola",
+"t": "zona Accademia.",
+"acc": 0.96,
+"pace": 12.8,
+"tries": 1,
+"heard": " Zona academia"
+}
+]
