@@ -77,7 +77,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun wallMake(i: Int): Program { val d = arrayOf(if (i and 1 != 0) "FAR" else "", if (i and 2 != 0) "NIGHT" else "", if (i and 4 != 0) "MIRROR" else "", if (i and 8 != 0) "SPLIT" else "")
         return Program(Shaders.with(Shaders.WALL_VS, *d), Shaders.with(Shaders.WALL_FS, *d), "walls $i").also { wallP[i] = it } }
     private fun wallProg(far: Boolean, mirror: Boolean, split: Boolean): Program {
-        val dark = lampLit > 0f || winLit > 0f || headP[3] > 0f || head2P[3] > 0f || blGlowP[3] > 0f
+        val dark = litNow()
         val i = (if (far) 1 else 0) or (if (dark) 2 else 0) or (if (mirror) 4 else 0) or (if (split) 8 else 0); return wallP[i] ?: wallMake(i) }
     /** the programs already given this pass's uniforms (wallFor), and the one in use */
     private val wallBegun = ArrayList<Program>(4); private var wallNow: Program? = null
@@ -91,11 +91,17 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** the same programs without a single discard, for what can't dissolve (Shaders.opaque) */
     private lateinit var genericOpaque: Program; private lateinit var facadeOpaque: Program; private lateinit var genericLowOpaque: Program; private lateinit var facadeLowOpaque: Program
     private lateinit var genericLow: Program; private lateinit var facadeLow: Program; private lateinit var groundLow: Program; private lateinit var skyLow: Program
+    private var fast = false; private var day = false
+    private lateinit var genericLowDay: Program; private lateinit var genericLowDayOpaque: Program; private lateinit var groundLowDay: Program; private lateinit var skyFast: Program; private lateinit var waterFast: Program; private lateinit var mobileLdr: Program
+    /** any lamp, lit window or searchlight on */
+    private fun litNow() = lampLit > 0f || winLit > 0f || headP[3] > 0f || head2P[3] > 0f || blGlowP[3] > 0f
     /** the programs this frame draws with: the full set, or the cheap one in "Semplice" */
     private fun selectPrograms() {
         val low = Settings.simple
-        generic = if (low) genericLow else genericFull; facade = if (low) facadeLow else facadeFull
-        ground = if (low) groundLow else groundFull; sky = if (low) skyLow else skyFull
+        // by day the light look has no lamps to work out (Shaders, DAY); the pixel-saving sky, water and final picture go with it
+        fast = low && Bench.on("fastpix"); day = fast && !litNow()
+        generic = if (low) (if (day) genericLowDay else genericLow) else genericFull; facade = if (low) facadeLow else facadeFull
+        ground = if (low) (if (day) groundLowDay else groundLow) else groundFull; sky = if (low) (if (fast) skyFast else skyLow) else skyFull
     }
     private lateinit var water: Program; private lateinit var sky: Program; private lateinit var depth: Program
     private lateinit var sprayP: Program
@@ -197,12 +203,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             genericLow = Program(Shaders.STD_VS, Shaders.GENERIC_LOW_FS, "generic-low")
             facadeLow = Program(Shaders.FACADE_VS, Shaders.FACADE_LOW_FS, "facade-low")
             genericLowOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_LOW_FS), "generic-low, whole"); facadeLowOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_LOW_FS), "facade-low, whole")
+            genericLowDay = Program(Shaders.STD_VS, Shaders.with(Shaders.GENERIC_LOW_FS, "DAY"), "generic-low, day"); genericLowDayOpaque = Program(Shaders.STD_VS, Shaders.with(Shaders.GENERIC_LOW_FS, "DAY", "OPAQUE"), "generic-low, day, whole")
+            groundLowDay = Program(Shaders.GROUND_VS, Shaders.with(Shaders.GROUND_LOW_FS, "DAY"), "ground-low, day"); skyFast = Program(Shaders.SKY_FAST_VS, Shaders.SKY_FAST_FS, "sky-fast")
             wallP.fill(null); for (i in intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 10)) wallMake(i)
             groundLow = Program(Shaders.GROUND_VS, Shaders.GROUND_LOW_FS, "ground-low")
         },
         "Compilo acqua e cielo" to {
             water = Program(Shaders.WATER_VS, Shaders.WATER_FS, "water")
-            waterSimple = Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FLAT_FS, "water-flat")
+            waterSimple = Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FLAT_FS, "water-flat"); waterFast = Program(Shaders.WATER_FLAT_VS, Shaders.WATER_FAST_FS, "water-fast")
             skyFull = Program(Shaders.SKY_VS, Shaders.SKY_FS, "sky"); sky = skyFull
             skyLow = Program(Shaders.SKY_VS, Shaders.SKY_LOW_FS, "sky-low")
             depth = Program(Shaders.DEPTH_VS, Shaders.DEPTH_FS, "depth")
@@ -212,7 +220,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             brightP = Program(Shaders.POST_VS, Shaders.BRIGHT_FS, "bright")
             blurP = Program(Shaders.POST_VS, Shaders.BLUR_FS, "blur")
             compP = Program(Shaders.POST_VS, Shaders.COMPOSITE_FS, "composite")
-            mobileComposite = Program(Shaders.POST_VS, Shaders.MOBILE_FS, "mobile composite")
+            mobileComposite = Program(Shaders.POST_VS, Shaders.MOBILE_FS, "mobile composite"); mobileLdr = Program(Shaders.POST_VS, Shaders.MOBILE_LDR_FS, "final picture, light")
             dimP = Program(Shaders.POST_VS, Shaders.DIM_FS, "dim"); stageP = Program(Shaders.POST_VS, Shaders.STAGE_FS, "stage")
             copyP = Program(Shaders.POST_VS, Shaders.COPY_FS, "copy")
             smokeP = try { Program(Shaders.SMOKE_VS, Shaders.SMOKE_FS, "smoke") } catch (e: Throwable) { android.util.Log.e("Venice", "smoke off", e); null }
@@ -4204,7 +4212,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             copyP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); copyP.i("uTex", 0); copyP.vec3("uTint", 2f, 2f, 2f)
             skyTri?.draw(); glEnable(GL_DEPTH_TEST); return
         }
-        val compP = if ((Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("mobilePost")) mobileComposite else this.compP
+        val plain = fast && !sc.isHdr && !Settings.bloom && wreckT < 0f && focusK <= 0f && !(police.on && (Scope.outside || police.grab || police.snap != 0)) && !StationVisit.shot
+        val compP = if (plain && Bench.on("mobilePost")) mobileLdr else if ((Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("mobilePost")) mobileComposite else this.compP
         compP.use()
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
@@ -4338,12 +4347,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection) Bench.sec(9)
         if (!reflection && Bench.on("ground")) {
             for (pass in 0..1) {
-                val gp = if (pass == 0) ground else groundLow
+                val gp = if (pass == 0) ground else (if (day) groundLowDay else groundLow)
                 if (pass == 1 && gp === ground) break
                 var started = false
                 for (t in visible) {
                     if (t.maskTex == 0) continue
-                    if (pass == 0 && !t.full && ground !== groundLow) continue
+                    if (pass == 0 && !t.full && ground !== groundLow && ground !== groundLowDay) continue
                     if (pass == 1 && t.full) continue
                     if (!started) { started = true; gp.use(); common(gp, vp, mir, clipZ); gp.i("uMask", 0); gp.i("uClass", 1) }
                     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, t.maskTex)
@@ -4413,7 +4422,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         generic.f("uFadeDist", 0f)
         val leanMirror = reflection && Settings.quality <= Settings.BALANCED && Bench.on("mirrorDetail")
         val genDist = if (leanMirror) 75f else if (reflection) 140f else maxDist
-        val gen = if (!whole) generic else if (generic === genericLow) genericLowOpaque else genericOpaque
+        val gen = if (!whole) generic else if (generic === genericLowDay) genericLowDayOpaque else if (generic === genericLow) genericLowOpaque else genericOpaque
         if (whole) { gen.use(); common(gen, vp, mir, clipZ, true); gen.i("uAtlas", 6); gen.i("uSign", 8) }
         for (t in visible) {
             if (!t.full || !tileInRange(t,genDist) || !Bench.on("generic")) continue
@@ -4750,8 +4759,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // Keep the entire height field in the fine grid, including when the camera turns.
         val cx = floor(boat.x / 4f)*4f; val cy = floor(boat.y / 4f)*4f
         if (Settings.simple) {
-            val w = waterSimple
+            val hh = com.blazebaal.venice.jobs.HeliOps.heli; val w = if (day && subP[3] <= 0f && (hh == null || hh.z > 75f)) waterFast else waterSimple
             w.use(); common(w, vp, ident, -1000f, false)
+            if (w === waterFast) { val k = lowK()          // one colour for the whole sheet (WATER_FLAT_FS worked them out per pixel)
+                fun one(n: String, r: Float, g: Float, b: Float) = w.vec3(n, r * r * (skyAmb[0] * 1.05f + sunCol[0] * 0.20f) * k, g * g * (skyAmb[1] * 1.05f + sunCol[1] * 0.20f) * k, b * b * (skyAmb[2] * 1.05f + sunCol[2] * 0.20f) * k)
+                one("uDeep", 0.07f, 0.19f, 0.25f); one("uShallow", 0.12f, 0.29f, 0.33f); one("uFoam", 1f, 1f, 1f)
+                w.vec3("uSkyR", (fogCol[0] * 0.55f + zenith[0] * 0.45f) * k, (fogCol[1] * 0.55f + zenith[1] * 0.45f) * k, (fogCol[2] * 0.55f + zenith[2] * 0.45f) * k) }
             w.mat4("uMirrorVP", cachedMirrorVP); bindWakes(w); w.vec3("uCenter", cx, cy, 0f); w.f("uWaveAmp", boat.waveAmp)
             glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, waterN); w.i("uWaterN", 10)
             val rl = reflLow

@@ -532,7 +532,7 @@ uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uFogS
 out highp vec3 vW;
 #endif
 #ifdef NIGHT
-flat out mediump vec3 fN;
+flat out mediump vec3 fN; out mediump float vPool;
 #endif
 // what a pixel is told, packed: Mali pays for every one of these, and for the full-precision ones twice
 out highp vec2 vUv;                    // across the whole wall, up from the pavement (quays: height over the sea)
@@ -555,7 +555,7 @@ void main() {
     vW = w.xyz;
 #endif
 #ifdef NIGHT
-    fN = n;
+    fN = n; vec2 lq = w.xy * 0.37; float lp = 0.5 + 0.5 * sin(lq.x + 1.7 * sin(lq.y * 0.53)) * sin(lq.y + 1.3 * sin(lq.x * 0.47)); vPool = 0.18 + 0.82 * lp * lp;
 #endif
     float d = length(w.xyz - uCam); float f = 1.0 - exp(-d * uFogDens * 1.05);
     if (uFogEnd > 1.0) { float e = clamp((d - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0); f = max(f, e * e * (3.0 - 2.0 * e)); }
@@ -576,7 +576,7 @@ void main() {
     int c2 = int(aStyle.w + 0.5), bits; float bayW = aAttr.w, winW, winH; bool pn, blank = false; float groundH = max(aStyle.x, 2.5), floorH = max(aStyle.y, 2.6);
 #ifdef FAR
     pn = ((c2 >> 10) & 1) == 1; winW = 0.70 + 0.05 * float((c2 >> 13) & 15); winH = 1.30 + 0.08 * float((c2 >> 17) & 15);
-    bits = (c2 & 1023) | (((c2 >> 21) & 3) << 14) | (((c2 >> 11) & 3) << 18); fC.xy = vec2(bayW, winW); fD.x = seed * 17.0; fD.w = intBitsToFloat(int(-aStyle.z) - 1);
+    bits = (c2 & 1023) | (((c2 >> 21) & 3) << 14) | (((c2 >> 11) & 3) << 18); fC.xy = vec2(bayW, winW); fD.x = seed * 17.0; fD.w = float(int(-aStyle.z) - 1);
 #else
     int c1 = int(aStyle.z + 0.5), w7 = (c1 >> 7) & 3, gk = (c1 >> 9) & 7, job = (c2 >> 16) & 15, shut = (c1 >> 3) & 3; vXF.x = aUv.x - aAttr.x;
     pn = ((c1 >> 12) & 1) == 1; winW = float(c2 & 255) / 100.0; winH = float((c2 >> 8) & 255) * 0.02; blank = w7 == 2;
@@ -584,7 +584,7 @@ void main() {
     bits = ((shut != 0 ? (0x50a14285 >> ((job * 10) % 7)) & 0x3ffe : 0) | ((w7 == 1 ? (c2 >> 20) & 15 : 0) << 14) | (shut << 18)) | (gk << 20);
     if (!blank) fC.xyz = groundBox(gk, winW, bayW, groundH); fD.x = float(job) + seed * 17.0;
 #endif
-    fD.y = intBitsToFloat(bits);
+    fD.y = float(bits);                   // whole numbers under 2^24: a float carries them exactly
     float h1 = floorH * (pn ? 1.22 : 1.0); float hw = blank ? 0.0 : min(winW, bayW - 0.4) * 0.5; if (hw <= 0.15) hw = -9.0; fA = vec4(groundH, h1, floorH, hw);
     float s1 = pn ? 0.75 : 0.9, t1 = min(h1 - 0.45, s1 + winH * (h1 / floorH)), t2 = min(floorH - 0.45, 0.9 + winH); if (t1 - s1 < 0.6) t1 = -9.0; if (t2 - 0.9 < 0.6) t2 = -9.0;
     fB = vec4(s1, t1, t2, blank ? -9.0 : (bayW - 0.24) * 0.5); fC.w = min(h1 - 0.5, 0.5 + winH * 1.1); fD.z = min(floorH - 0.5, 0.5 + winH * 1.1);
@@ -597,7 +597,7 @@ $COMMON_LOW
 in highp vec3 vW;
 #endif
 #ifdef NIGHT
-flat in mediump vec3 fN;
+flat in mediump vec3 fN; in mediump float vPool;
 #endif
 in highp vec2 vUv; in mediump vec2 vXF; flat in mediump vec4 fAlb; flat in mediump vec4 fLit; flat in mediump vec4 fA; flat in mediump vec4 fB; flat in mediump vec4 fC; flat in highp vec4 fD;
 out vec4 o;
@@ -621,10 +621,10 @@ void main() {
 #else
         // which of up to eight bays, and what is on its ground floor
         highp float bw = max(fC.x, 0.05); int k = clamp(int(vUv.x / bw), 0, 7); float x = float(vUv.x - (float(k) + 0.5) * fC.x);
-        int gk = (floatBitsToInt(fD.w) >> (3 * k)) & 7;
+        int gk = (int(fD.w) >> (3 * k)) & 7;
 #endif
         // which floor, and this floor's window (half width, foot, head)
-        float rel = vUv.y, up = rel - fA.x, fl = 0.0, fz = rel; vec3 box; bool tall = false; int bits = floatBitsToInt(fD.y);
+        float rel = vUv.y, up = rel - fA.x, fl = 0.0, fz = rel; vec3 box; bool tall = false; int bits = int(fD.y);
         if (up < 0.0) {
 #ifdef FAR
             box = groundBox(gk, fC.y, fC.x, fA.x);
@@ -666,7 +666,7 @@ void main() {
     else if (fAlb.w > -2.5) { float z = vUv.y; if (z <= 0.25) alb = vec3(0.0256, 0.04, 0.0144); else if (z >= 0.52 && z <= 0.72) alb = vec3(0.7396, 0.7056, 0.6084); }
     vec3 c = alb * lit;
 #ifdef NIGHT
-    c += (lampGlow(alb, vW, 0.32) + alb * boatRad(vW, fN) * uEmisK + emit * uEmisK) * (1.0 - 0.2 * uWet);
+    c += (alb * vec3(1.0, 0.62, 0.30) * (uLamp * vPool * exp(-max(float(vW.z) - 1.6, 0.0) * 0.32) * smoothstep(-0.1, 0.9, float(vW.z))) + alb * boatRad(vW, fN) * uEmisK + emit * uEmisK) * (1.0 - 0.2 * uWet);
     o = vec4(mix(c, uFogCol * 1.15, vXF.y * beamClear(vW)), 1.0);
 #else
     o = vec4(mix(c, uFogCol * 1.15, vXF.y), 1.0);
