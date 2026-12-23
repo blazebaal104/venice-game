@@ -160,6 +160,8 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
         val c = (a + b) / 2f; val h = (b - a) / 2f; val u = x / w; val v = (y - c) / h; val e = sqrt(u * u + v * v); if (e >= 1f || h < 0.02f || w < 0.02f) return 0f
         val gx = u / w; val gy = v / h; val g = max(1e-5f, sqrt(gx * gx + gy * gy)); o[0] = gx / g; o[1] = gy / g; return hypot(x, y - c) * (1f / max(0.25f, e) - 1f)
     }
+    /** how far the belly and the chest are in front of the hip joints (m of height 1), clothes and all: what somebody holds before them must be at least that far out */
+    val belly: Float get() { if (!trunk) return 0.11f; var m = 0f; for (q in 4..18) m = max(m, hipRest[1] - fore0[q]); return m + pad }
     fun measureFront(verts: ByteBuffer, count: Int) {
         if (!ok) return
         val top = rest[clav[0] * 3 + 2] - 0.09f
@@ -404,6 +406,7 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
                 skins?.add(Skin(kind, tex, nv, v, ix))
                 if (kind == 2 || kind == 11) rig.measure(v, nv)
                 if (kind == 2 || kind == 7 || kind == 11) rig.measureFront(v, nv)
+                if (kind == 2 || kind == 7 || kind == 8 || kind == 10 || kind == 11) rig.measureTrunk(v, nv) else if (kind == 1 || kind == 12) rig.measureHead(v, nv)
             }
             return rig
         }

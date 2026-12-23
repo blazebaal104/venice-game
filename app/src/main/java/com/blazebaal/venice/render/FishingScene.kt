@@ -152,7 +152,7 @@ class FishingScene(private val ctx: Context) {
         world(me, tip[0], tip[1], tip[2], pa); s.tipX = pa[0]; s.tipY = pa[1]; s.tipZ = pa[2]
         // ---- you: loaded when you come into a shoal, so that nobody waits at the wheel
         if (s.away || s.zone != null || vis.busy || gr.busy || FishingRun.nearGear != null) {
-            val o = actor ?: Actor(ctx).also { actor = it }
+            val o = actor ?: Actor(ctx).also { actor = it }; if (o.belly > 0f) stage.room = max(0f, o.belly - FishStage.SLIM)
             o.want(look); o.update(me, stage.act, dt); feet = stage.up && o.ready || market.feet
         } else { feet = false; actor?.release(); actor = null }
         s.hooked?.let { fish(it.id) }; s.current?.let { fish(it.sp.id) }
@@ -282,8 +282,6 @@ class FishingScene(private val ctx: Context) {
         val a = -1.75f * stage.iceLid; show(p, put(sub, 0f, 0.16f, 0.305f, 1f, 0f, 0f, 0f, cos(a), sin(a), 0f, -sin(a), cos(a)), ICELID)
         if (all && stage.iceLid > 0.02f) show(p, sub, ICECHIPS)
         show(p, level(d.bucket[0], d.bucket[1], d.bucket[2], d.bucket[3]), BUCKET); show(p, level(d.coil[0], d.coil[1], d.coil[2], d.coil[3]), COIL)
-        show(p, level(b[0], b[1], b[2], b[3], sub), BAITBOX)
-        val e = -1.9f * stage.baitLid; show(p, put(sub, 0f, 0.09f, 0.064f, 1f, 0f, 0f, 0f, cos(e), sin(e), 0f, -sin(e), cos(e)), BAITLID)
     }
     private val nx = FloatArray(3); private val ny = FloatArray(3); private val ne = FloatArray(3)
     private fun net(p: Program) {
@@ -322,7 +320,7 @@ class FishingScene(private val ctx: Context) {
         val b = -2.0f * stage.bail; show(p, put(sub, 0.046f, 0f, 0f, cos(b), sin(b), 0f, -sin(b), cos(b), 0f, 0f, 0f, 1f), BAIL)
         show(p, put(rodM, 0.018f + stage.spool, 0f, FishStage.REEL_Z, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f), SPOOL)
         val k = cos(stage.crank); val q = sin(stage.crank)
-        show(p, put(rodM, FishStage.CRANK_X, -0.024f, FishStage.REEL_Z, -k, 0f, q, 0f, -1f, 0f, q, 0f, k), HANDLE)
+        show(p, put(rodM, FishStage.CRANK_X, 0.024f, FishStage.REEL_Z, k, 0f, -q, 0f, 1f, 0f, q, 0f, k), HANDLE)
     }
 
     // ---- the nets and the traps

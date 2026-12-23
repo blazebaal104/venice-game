@@ -430,7 +430,8 @@ class BodyPose(val rig: BodyRig) {
         var scan = true
         val last = FloatArray(9); var late = false; var roll = 0f              // the hand's turn last frame, and whether it is still on its way to where it should be
         val side = FloatArray(6); val sideNow = FloatArray(6)                  // where the elbow points
-        val shrug = FloatArray(3); val shrugOff = FloatArray(3)                // the collarbone's part in the reach, and what is left of the last one's
+        /** 0..1: a free arm that has come to hang goes over to the recorded one */ var idle = 0f
+        /** how far round the body it goes just now */ val shove = FloatArray(3); val shrug = FloatArray(3); val shrugOff = FloatArray(3)                // the collarbone's part in the reach, and what is left of the last one's
     }
     private val arm = Array(2) { ArmState() }
 
@@ -446,7 +447,7 @@ class BodyPose(val rig: BodyRig) {
         for (s in 0..1) {
             val a = arm[s]; val g = if (s == 0) act.left else act.right
             val ch = if (g == null) a.held else changed(a, g, dt)
-            if (ch) { fresh = true; a.w.copyInto(a.fromW); a.r.copyInto(a.fromR); a.fromS.set(a.now); a.t = 0f; a.scan = true; a.turn = 0f }
+            if (ch) { fresh = true; for (q in 0..2) a.fromW[q] = a.w[q] - a.shove[q]; a.r.copyInto(a.fromR); a.fromS.set(a.now); a.t = 0f; a.scan = true; a.turn = 0f }
             a.t = if (!started) 1f else min(1f, a.t + dt / max(0.05f, act.reach))
             a.held = g != null
             // how far the arm is the recording's: from one hold to the next it never goes back to it
@@ -499,6 +500,17 @@ class BodyPose(val rig: BodyRig) {
         }
         val c = rig.cup[s]; M.apply(turn, H * 9, c[0], c[1], c[2], v0, 0); outOf(pos[H * 3] + v0[0], pos[H * 3 + 1] + v0[1], pos[H * 3 + 2] + v0[2], hands[s])
     }
+    /** for the tests: how deep the forearm, the hand and the knuckles of arm [s] are in the trunk (m of height 1) */
+    fun armIn(s: Int): Float { val F = rig.fore[s]; val H = rig.hand[s]; val kn = rig.finger[s * 15 + 6]; var w = 0f
+        for (i in 1..6) { val f = i / 6f; w = max(w, trunkAt(pos[F * 3] + (pos[H * 3] - pos[F * 3]) * f, pos[F * 3 + 1] + (pos[H * 3 + 1] - pos[F * 3 + 1]) * f, pos[F * 3 + 2] + (pos[H * 3 + 2] - pos[F * 3 + 2]) * f, 0.032f - 0.008f * f, out3)) }
+        return max(w, trunkAt(pos[kn * 3], pos[kn * 3 + 1], pos[kn * 3 + 2], 0.012f, out3)) }
+    /** for the tests: the upper arm from its middle down; against the ribs it may lie */
+    fun upperIn(s: Int): Float { val F = rig.fore[s]; var w = 0f
+        val U = rig.upper[s]; for (f in floatArrayOf(0.65f, 0.85f, 1f)) w = max(w, trunkAt(pos[U * 3] + (pos[F * 3] - pos[U * 3]) * f, pos[U * 3 + 1] + (pos[F * 3 + 1] - pos[U * 3 + 1]) * f, pos[U * 3 + 2] + (pos[F * 3 + 2] - pos[U * 3 + 2]) * f, 0.022f, out3) - 0.012f)
+        return w }
+    /** BodyRig.belly, in metres */ val belly get() = rig.belly * h
+    /** for the tests: how deep a point of the frame is in the trunk */
+    fun inBody(p: FloatArray, r: Float): Float { into(p[0], p[1], p[2], at3, 0); return trunkAt(at3[0], at3[1], at3[2], r / h, out3) }
     private var fresh = false
     private val far = FloatArray(4); private val farOff = FloatArray(4)       // the back's part in the reach (a turn, and the knees'), and what is left of the last one's
     /** the wrist of the grip with the hand rolled [th] round it: a.w, a.r */
@@ -541,8 +553,8 @@ class BodyPose(val rig: BodyRig) {
     }
     private fun strain(s: Int, a: ArmState, sw: Float, th: Float): Float {
         hold(a, th); solve(s, a, sw); val w = wrist[s]
-        var c = 0.35f * sw * sw + 0.30f * th * th + 0.25f * w[0] * w[0] + 0.5f * w[1] * w[1] + 0.12f * w[2] * w[2]
-        val f = abs(w[0]) - 0.8f; if (f > 0f) c += 9f * f * f
+        var c = 0.35f * sw * sw + 0.14f * th * th + 0.45f * w[0] * w[0] + 0.6f * w[1] * w[1] + 0.12f * w[2] * w[2]
+        val f = abs(w[0]) - 0.55f; if (f > 0f) c += 12f * f * f
         val d = abs(w[1]) - 0.3f; if (d > 0f) c += 14f * d * d
         val t = abs(w[2]) - 1.1f; if (t > 0f) c += 9f * t * t
         // the elbow out of the ribs
@@ -554,6 +566,20 @@ class BodyPose(val rig: BodyRig) {
         return c
     }
 
+    /** round the body, never through it: hand and forearm kept clear of the belly, the chest and the jacket. It goes there and back smoothly, and a hand that has arrived stays on what it holds */
+    private fun around(s: Int, a: ArmState) {
+        val w0 = a.w[0]; val w1 = a.w[1]; val w2 = a.w[2]
+        if (mw[3] <= 0.5f) for (it in 0..4) {
+            solve(s, a, a.swivel); var dp = trunkAt(a.w[0], a.w[1], a.w[2], 0.036f, out3); var gx = out3[0] * dp; var gy = out3[1] * dp; var gz = out3[2] * dp; var any = dp > 0.001f
+            for (i in 1..3) { val f = i * 0.25f; dp = trunkAt(elbow[0] + (a.w[0] - elbow[0]) * f, elbow[1] + (a.w[1] - elbow[1]) * f, elbow[2] + (a.w[2] - elbow[2]) * f, 0.034f, out3) * (0.6f / f).coerceAtLeast(1f)
+                if (dp > 0.001f) { any = true; if (dp * dp > gx * gx + gy * gy + gz * gz) { gx = out3[0] * dp; gy = out3[1] * dp; gz = out3[2] * dp } } }
+            if (!any) break; a.w[0] += gx; a.w[1] += gy; a.w[2] += gz
+        }
+        var gx = a.w[0] - w0; var gy = a.w[1] - w1; var gz = a.w[2] - w2; val l = sqrt(gx * gx + gy * gy + gz * gz); val e = M.jerk(a.t); val most = if (a.held) 0.022f + 0.27f * (1f - e) else 0.25f
+        if (l > most) { gx *= most / l; gy *= most / l; gz *= most / l }
+        val k = if (!started) 1f else 1f - exp(-step * 20f); a.shove[0] += (gx - a.shove[0]) * k; a.shove[1] += (gy - a.shove[1]) * k; a.shove[2] += (gz - a.shove[2]) * k
+        a.w[0] = w0 + a.shove[0]; a.w[1] = w1 + a.shove[1]; a.w[2] = w2 + a.shove[2]
+    }
     private fun arm(s: Int, dt: Float) {
         val a = arm[s]; val side = if (s == 0) 1f else -1f; val chest = rig.chest * 9
         val C = rig.clav[s]; val U = rig.upper[s]; val F = rig.fore[s]; val H = rig.hand[s]; val bl = 1f / rig.foreLen[s]
@@ -578,7 +604,7 @@ class BodyPose(val rig: BodyRig) {
 
         if (a.held) {
             // a bar can be held from a little further round: that spares the wrist
-            val lim = if (!a.slips) 0f else if (a.kind == Grip.Kind.WRAP) 0.9f else if (a.kind == Grip.Kind.PINCH) 0.4f else 0f
+            val lim = if (!a.slips) 0f else if (a.kind == Grip.Kind.WRAP) 1.25f else if (a.kind == Grip.Kind.PINCH) 0.4f else 0f
             if (a.scan) {
                 // a new grip: the elbow and the roll of the hand that strain least
                 a.scan = false; var best = Float.MAX_VALUE; var bs = 0f; var bt = 0f; val m = if (lim > 0f) 3 else 0
@@ -619,7 +645,7 @@ class BodyPose(val rig: BodyRig) {
         val o = if (a.held) a.goal.hold else a.now.hold
         M.apply(a.r, 0, o[0], o[1], o[2], v0, 0); val hx = a.w[0] + v0[0]; val hy = a.w[1] + v0[1]; val hz = a.w[2] + v0[2]; var bent = false
         for (it in 0..3) {
-            val w = wrist[s]; val out = max(1f, sqrt((w[0] / 1.2f).pow(2) + (w[1] / 0.55f).pow(2)))
+            val w = wrist[s]; val out = max(1f, sqrt((w[0] / 1.0f).pow(2) + (w[1] / 0.50f).pow(2)))
             // the roll carries on from last frame's (half a turn either way is the same hand, not the same arm)
             val ro = a.roll + M.wrap(w[2] - a.roll); val rl = ro.coerceIn(-1.75f, 1.75f)
             if (out < 1.002f && abs(rl - w[2]) < 1e-3f) break
@@ -634,6 +660,7 @@ class BodyPose(val rig: BodyRig) {
             M.log(mm, 0, mv, 0); val an = sqrt(mv[0] * mv[0] + mv[1] * mv[1] + mv[2] * mv[2]); a.late = an > 11f * step
             if (a.late) { mix(a.last, 0, a.r, 0, 11f * step / an, a.r, 0); regrip(a, o, hx, hy, hz); solve(s, a, a.swivel, true) }
         } else a.late = false
+        around(s, a); solve(s, a, a.swivel, true)
         a.roll = wrist[s][2]; M.copy(a.r, 0, a.last, 0)
         a.sideNow.copyInto(a.side)
         M.copy(upD, 0, turn, U * 9); place(F)
@@ -745,15 +772,23 @@ class BodyPose(val rig: BodyRig) {
         val st = Mocap.clip("stand"); val bd = Mocap.clip("bend"); recClip = st; recW = 0f; if (st == null || bd == null) return
         recW = mw[0] * (1f - 0.8f * walk) * (1f - cl); if (recW < 0.004f) { recW = 0f; return }
         st.at(time * 0.9f + phase * 3f, false, rec)
-        if (b > 0.001f) { bd.at(BEND0 + (BEND1 - BEND0) * b.pow(0.8f), false, rec2); val k = M.smooth(b * 4f); Mocap.blend(rec, rec2, k); rec2.copyInto(rec) }
+        if (b > 0.001f) { bd.at(bendAt(bd, b), false, rec2); val k = M.smooth(b * 4f); Mocap.blend(rec, rec2, k); rec2.copyInto(rec) }
         for (q in 0..1) recHip[q] = (rec[q] - (rec[3 + q] + rec[6 + q]) / 2f) * legLen
         // (a deep reach: the knees give more than the recording's)
-        recHip[2] = rec[2] * legLen + rig.footZ - 0.004f - 0.16f * legLen * M.smooth((b - 0.55f) / 0.45f)
+        recHip[2] = rec[2] * legLen + rig.footZ - 0.016f - 0.16f * legLen * M.smooth((b - 0.55f) / 0.45f)
         Mocap.matrix(rec, 9, recHipD, 0); Mocap.matrix(rec, 9 + 4 * Mocap.CHEST, m1, 0); M.tmul(recHipD, 0, m1, 0, m2, 0); M.log(m2, 0, recBack, 0)
     }
+    /** where in the recorded bend the back leans as far as [b] says: how steep the chest is at 33 moments of it, turned round */
+    private fun bendAt(c: Mocap.Clip, b: Float): Float {
+        if (steep[32] == 0f) { val q = FloatArray(Mocap.SIZE); for (i in 0..32) { c.at(BEND0 + (BEND1 - BEND0) * i / 32f, false, q); Mocap.matrix(q, 9 + 4 * Mocap.CHEST, m1, 0); steep[i] = max(if (i == 0) 0f else steep[i - 1] + 1e-4f, atan2(m1[7], m1[8])) }; val s0 = steep[0]; for (i in 0..32) steep[i] -= s0 }
+        val w = 1.35f * b; var i = 0; while (i < 31 && steep[i + 1] < w) i++
+        return BEND0 + (BEND1 - BEND0) * (i + ((w - steep[i]) / (steep[i + 1] - steep[i])).coerceIn(0f, 1f)) / 32f
+    }
+    private val steep = FloatArray(33)
     private fun standArm(s: Int) {
-        val c = recClip ?: return; val p = cp; val k = cclip; val m = cmir; cp = rec; cclip = c; cmir = false
-        mocapArm(s, recW * (1f - gaitW)); cp = p; cclip = k; cmir = m
+        val c = recClip ?: return; val a = arm[s]; if (!started) a.idle = 1f else if (a.free <= 0f) a.idle = 0f else if (!a.held && a.t >= 1f && a.free >= 1f) a.idle = min(1f, a.idle + step / 0.6f)
+        if (a.idle <= 0f) return; val p = cp; val k = cclip; val m = cmir; cp = rec; cclip = c; cmir = false
+        mocapArm(s, recW * (1f - gaitW) * M.smooth(a.idle)); cp = p; cclip = k; cmir = m
     }
 
     // ---- a recorded movement over the pose (core/Mocap)
