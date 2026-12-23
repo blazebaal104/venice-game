@@ -105,7 +105,7 @@ object ArmedRun {
     const val CUT_S = 3.6f
     /** low over the water, off its quarter, drifting back as it goes up */
     fun camera(): FloatArray? {
-        val c = cut; val q = a ?: return null; if (c < 0f) return null; val b = q.p.boat; val m = q.spot(q.motorAt); val h = b.heading; val back = 5.2f + c * 1.5f; val sd = cutSide * (4.4f + c * 0.5f)
+        val c = cut; val q = a ?: return null; if (c < 0f) return null; val b = q.p.boat; val m = q.spot(q.motorAt); val h = b.heading; val back = 4.0f + c * 1.3f; val sd = cutSide * (3.1f + c * 0.4f)
         cam[0] = m[0] - cos(h) * back - sin(h) * sd; cam[1] = m[1] - sin(h) * back + cos(h) * sd; cam[2] = 1.15f + c * 0.45f; cam[3] = m[0] + cos(h) * 0.8f; cam[4] = m[1] + sin(h) * 0.8f; cam[5] = m[2] + 0.35f + c * 0.25f
         if (q.p.world.solid(cam[0], cam[1]) > 0.2f) { cam[0] = m[0] - cos(h) * back + sin(h) * sd * 0.6f; cam[1] = m[1] - sin(h) * back - cos(h) * sd * 0.6f }
         return cam

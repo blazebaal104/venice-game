@@ -1,0 +1,2807 @@
+d0|a accademia|0|1767
+d0|a arsenale|1767|1803
+d0|a bacini|3570|1460
+d0|a bacino di san marco|5030|2287
+d0|a ca d oro|7317|1828
+d0|a ca rezzonico|9145|2064
+d0|a canal grande|11209|2042
+d0|a canale della giudecca|13251|2643
+d0|a cannaregio|15894|1698
+d0|a castello|17592|1679
+d0|a celestia|19271|1851
+d0|a cimitero|21122|1445
+d0|a cimitero di san michele|22567|2684
+d0|a colonna|25251|1516
+d0|a crea|26767|1327
+d0|a dorsoduro|28094|1691
+d0|a ferrovia|29785|1700
+d0|a fondamente nove|31485|2453
+d0|a giardini|33938|1551
+d0|a giardini della biennale|35489|3134
+d0|a giudecca|38623|2000
+d0|a guglie|40623|1397
+d0|a laguna di venezia|42020|2385
+d0|a lido|44405|1282
+d0|a murano|45687|1602
+d0|a murano faro|47289|1879
+d0|a orto|49168|1373
+d0|a ospedale|50541|2940
+d0|a palanca|53481|1663
+d0|a piazza san marco|55144|2301
+d0|a piazzale roma|57445|2099
+d0|a ponte dell accademia|59544|2762
+d0|a ponte della costituzione|62306|3462
+d0|a ponte di rialto|65768|2699
+d0|a punta della dogana|68467|2560
+d0|a redentore|71027|1991
+d0|a rialto|73018|1369
+d0|a rialto mercato|74387|2474
+d0|a riva de biasio|76861|1965
+d0|a sacca fisola|78826|2141
+d0|a salute|80967|1660
+d0|a san alvise|82627|1767
+d0|a san basilio|84394|2075
+d0|a san giorgio|86469|1701
+d0|a san giorgio maggiore|88170|2862
+d0|a san marco|91032|1921
+d0|a san marco giardinetti|92953|3004
+d0|a san marco vallaresso|95957|2750
+d0|a san marcuola|98707|2076
+d0|a san michele|100783|2015
+d0|a san pietro di castello|102798|2640
+d0|a san polo|105438|1673
+d0|a san samuele|107111|2047
+d0|a san servolo|109158|1818
+d0|a san silvestro|110976|2011
+d0|a san stae|112987|1729
+d0|a san toma|114716|1818
+d0|a san zaccaria|116534|2243
+d0|a sant angelo|118777|1952
+d0|a sant elena|120729|1808
+d0|a santa croce|122537|2068
+d0|a santa maria del giglio|124605|2790
+d0|a santa maria della salute|127395|2618
+d0|a santa marta|130013|1981
+d0|a spirito santo|131994|2222
+d0|a tre archi|134216|1824
+d0|a tronchetto|136040|1673
+d0|a tronchetto mercato|137713|2505
+d0|a zattere|140218|1666
+d0|a zitelle|141884|1889
+d0|aspettateli al buio senza farvi vedere|143773|4082
+d0|assicurazione scaduta|147855|3370
+d0|attenzione e ricercato procedete con cautela|151225|6512
+d0|attenzione il motoscafo davanti a voi corrisponde alla segnalazione fermatelo|157737|9987
+d0|attenzione potrebbero essere armati|167724|4609
+d0|attenzione sono armati non avvicinatevi troppo|172333|6244
+d0|avete l autorizzazione mirate al motore solo al motore|178577|7256
+d0|barca alla deriva senza nessuno a bordo|185833|3690
+d0|barca che imbarca acqua|189523|2802
+d0|barca con motore in avaria chiedono assistenza|192325|5172
+d0|barca forzata all ormeggio|197497|2972
+d0|barca ormeggiata davanti a un accesso|200469|3803
+d0|barca rubata vista passare|204272|3334
+d0|barca veloce segnalata|207606|3030
+d0|barchini che corrono a luci spente vicino|210636|4249
+d0|barcone fermo sotto un ponte|214885|3181
+d0|bel lavoro ragazzi il caffe lo offro io|218066|4702
+d0|borseggio alla fermata|222768|2502
+d0|bravi adesso respirate un attimo|225270|4048
+d0|buonasera pattuglia uno qui marta stasera ci sono io|229318|6450
+d0|canale bloccato|235768|1765
+d0|carico troppo alto bloccato|237533|3317
+d0|centrale a pattuglia uno|240850|2710
+d0|centrale a pattuglia uno con questo tempo l elicottero resta a terra|243560|7670
+d0|centrale a pattuglia uno intervento speciale|251230|4765
+d0|centrale a pattuglia uno vi mando l elicottero|255995|4891
+d0|centrale a tutte le pattuglie|260886|3018
+d0|ci sono persone in acqua|263904|2618
+d0|ciao pattuglia uno sono ancora marta bentornati|266522|6195
+d0|cigno ferito segnalato|272717|2866
+d0|collisione fra due barche|275583|2965
+d0|colpi d arma da fuoco segnalati a tutte le pattuglie convergere subito|278548|7761
+d0|colpo in una gioielleria|286309|2887
+d0|corri|289196|1098
+d0|due barcaioli vengono alle mani|290294|3738
+d0|due pattuglie a un minuto da voi|294032|2947
+d0|due persone si allontanano|296979|3387
+d0|due ragazzi fanno il bagno in canale|300366|3436
+d0|e buio e l acqua e fredda|303802|3125
+d0|e ricercato procedete con cautela|151225|6512
+d0|eccoli piano adesso spegni l elica vicino a loro|306927|6710
+d0|eccovi finalmente due facce amiche sono marta|313637|5676
+d0|falco uno rientra alla base|319313|2658
+d0|famiglia ferma col motore spento|321971|3407
+d0|fine turno buon riposo ci sentiamo presto|325378|5588
+d0|fuga in barca|330966|1604
+d0|furto di un fuoribordo in corso|332570|3049
+d0|gente in acqua|335619|1794
+d0|gli artificieri della marina si immergono adesso nessuno deve entrare nei cento metri|337413|8367
+d0|gli artificieri sono sul fondo tenete duro|345780|4364
+d0|i vigili del fuoco sono arrivati prima di te|350144|4231
+d0|i vigili del fuoco stanno arrivando ma voi siete piu vicini|354375|6585
+d0|il numero non risulta documento non valido|360960|6142
+d0|il telefono si e spento sono da qualche parte in quella zona attaccati a una bricola pare|367102|8401
+d0|in ospedale lo aspettano ogni minuto conta|375503|5498
+d0|incendio su una barca davanti|381001|2849
+d0|l assicurazione risulta scaduta|147855|3370
+d0|l elicottero e decollato falco uno e da voi fra poco|383850|7282
+d0|l elicottero non puo alzarsi con questo tempo|391132|4190
+d0|l ordigno e imbragato manca poco|395322|3435
+d0|la targa risulta rubata tre giorni fa|398757|3923
+d0|li abbiamo persi rientrate ci riproviamo|402680|6549
+d0|lite in corso sulla riva|409229|2984
+d0|lo sapevo che ce la facevate|412213|2673
+d0|moto ondoso oltre i limiti|414886|4126
+d0|natante a luci spente|419012|2680
+d0|natante che ha rotto gli ormeggi|421692|3548
+d0|natante rubato stanotte avvistato|425240|3917
+d0|natante semiaffondato|429157|2565
+d0|nessun ferito segnalato|431722|2678
+d0|nessun precedente ma la patente nautica e scaduta|434400|5548
+d0|nessun precedente non risulta nessuna patente nautica|439948|5803
+d0|nessun precedente tutto in regola|445751|4668
+d0|nessuna barca e passata|450419|2770
+d0|nessuna denuncia|453189|4018
+d0|nessuna denuncia e tutto regolare|453189|4018
+d0|non risulta documento non valido|360960|6142
+d0|oggi va cosi vi voglio interi mi raccomando|457207|5201
+d0|onde alle rive|462408|1624
+d0|ordigno in sicurezza lo portano al largo ottimo lavoro|464032|6545
+d0|ordigno rimosso|470577|2143
+d0|ormeggio non autorizzato|472720|2865
+d0|pattuglia uno attenti ai civili cessate il fuoco se non e libero|475585|7993
+d0|pattuglia uno attenzione|483578|3418
+d0|pattuglia uno basta cosi ritiratevi siete stati colpiti|486996|7154
+d0|pattuglia uno e lui a bordo sono in due forse in tre|494150|8173
+d0|pattuglia uno marta vi stavo aspettando|502323|4868
+d0|pattuglia uno mi ricevete|507191|2847
+d0|pazienza l importante e che state bene|510038|5320
+d0|persona caduta in acqua|515358|2454
+d0|persone a bordo|517812|1802
+d0|persone in acqua|519614|1850
+d0|prendete almeno chi li guida|521464|2853
+d0|qui il telefono tace godetevi il giro|524317|4620
+d0|raccolta abusiva di vongole|528937|3321
+d0|raggiungi il taxi|532258|2365
+d0|rapina in gioielleria vicino|534623|3481
+d0|rapina in un negozio|538104|2433
+d0|residenti lamentano musica alta|540537|3389
+d0|ricevuto inseguimento in corso tenete la distanza|543926|7890
+d0|ricevuto l idroambulanza vi aspetta|551816|4926
+d0|ricevuto pattuglia uno un lavoro magnifico tornate a casa|556742|8089
+d0|rinforzi in arrivo tenete duro|564831|3265
+d0|risulta rubata tre giorni fa|398757|3923
+d0|ritira la borsa termica|568096|2786
+d0|rubata attrezzatura da un imbarcazione|570882|4322
+d0|sacchi gettati in acqua|575204|2993
+d0|scappano in barca con i sacchi|578197|3135
+d0|scarico di macerie in canale|581332|3117
+d0|schiamazzi da una barca ferma|584449|3263
+d0|scortatelo i fotografi lo seguono ovunque|587712|5069
+d0|segnalate reti non consentite|592781|3556
+d0|segnalazione di disturbo alla quiete|596337|3522
+d0|serve assistenza al passaggio di un trasporto eccezionale|599859|5359
+d0|serve qualcuno|605218|1732
+d0|siete i piu vicini potete andare|606950|3221
+d0|sirena spenta|610171|1807
+d0|sono marta l altra volta e andata storta capita stasera ci rifacciamo|611978|8408
+d0|sono marta l altra volta siete stati bravissimi vediamo di ripeterci|620386|8175
+d0|state tutti bene bravissimi ne parleranno i giornali|628561|6740
+d0|tenete lontane tutte le barche|635301|3054
+d0|trovata una bomba della guerra sul fondo davanti|638355|4897
+d0|tuffi da un ponte segnalati|643252|2994
+d0|turista in acqua dalla riva|646246|2359
+d0|turisti derubati|648605|2792
+d0|turisti dispersi in laguna ultimo segnale vicino|651397|6015
+d0|tutto tranquillo da voi|657412|2126
+d0|un cane e finito in acqua|659538|2988
+d0|un gondoliere segnala un motoscafo che corre|662526|4628
+d0|un organo per un trapianto e pronto|667154|3303
+d0|un ospite importante sale in taxi|670457|4456
+d0|un taxi non riesce ad accostare posto occupato|674913|5420
+d0|un testimone conta|680333|2133
+d0|un testimone conta 10 persone in acqua|682466|4072
+d0|un testimone conta 11 persone in acqua|686538|4629
+d0|un testimone conta 12 persone in acqua|691167|4202
+d0|un testimone conta 2 persone in acqua|695369|4466
+d0|un testimone conta 3 persone in acqua|699835|4415
+d0|un testimone conta 4 persone in acqua|704250|4188
+d0|un testimone conta 5 persone in acqua|708438|4402
+d0|un testimone conta 6 persone in acqua|712840|3973
+d0|un testimone conta 7 persone in acqua|716813|4536
+d0|un testimone conta 8 persone in acqua|721349|4664
+d0|un testimone conta 9 persone in acqua|726013|4613
+d0|un vaporetto segnala una barca al buio|730626|4423
+d0|una barca ha speronato un topo|735049|3177
+d0|una soffiata contrabbandieri attesi|738226|4890
+d0|urto contro un pontile|743116|2451
+d0|vai|745567|856
+d0|vi seguo sulla mappa fatemi sapere dove va|746423|5948
+d0|viabilita acquea per un corteo|752371|3309
+d0|zona accademia|755680|2506
+d0|zona arsenale|758186|2320
+d0|zona bacini|760506|1813
+d0|zona bacino di san marco|762319|2892
+d0|zona ca d oro|765211|2271
+d0|zona ca rezzonico|767482|2659
+d0|zona canal grande|770141|2274
+d0|zona canale della giudecca|772415|2869
+d0|zona cannaregio|775284|2097
+d0|zona castello|777381|1890
+d0|zona celestia|779271|1992
+d0|zona cimitero|781263|2133
+d0|zona cimitero di san michele|783396|3160
+d0|zona colonna|786556|1849
+d0|zona crea|788405|1814
+d0|zona dorsoduro|790219|2267
+d0|zona ferrovia|792486|1971
+d0|zona fondamente nove|794457|2898
+d0|zona giardini|797355|2133
+d0|zona giardini della biennale|799488|3121
+d0|zona giudecca|802609|2031
+d0|zona guglie|804640|1843
+d0|zona laguna di venezia|806483|2983
+d0|zona lido|809466|1519
+d0|zona murano|810985|1705
+d0|zona murano faro|812690|2176
+d0|zona orto|814866|1604
+d0|zona ospedale|816470|2143
+d0|zona palanca|818613|1932
+d0|zona piazza san marco|820545|2478
+d0|zona piazzale roma|823023|2424
+d0|zona ponte dell accademia|825447|3047
+d0|zona ponte della costituzione|828494|3468
+d0|zona ponte di rialto|831962|2864
+d0|zona punta della dogana|834826|2941
+d0|zona redentore|837767|2193
+d0|zona rialto|839960|1805
+d0|zona rialto mercato|841765|2596
+d0|zona riva de biasio|844361|2656
+d0|zona sacca fisola|847017|2567
+d0|zona salute|849584|1812
+d0|zona san alvise|851396|2183
+d0|zona san basilio|853579|2402
+d0|zona san giorgio|855981|2205
+d0|zona san giorgio maggiore|858186|3513
+d0|zona san marco|861699|1955
+d0|zona san marco giardinetti|863654|3032
+d0|zona san marco vallaresso|866686|3307
+d0|zona san marcuola|869993|2307
+d0|zona san michele|872300|2217
+d0|zona san pietro di castello|874517|3185
+d0|zona san polo|877702|2033
+d0|zona san samuele|879735|2428
+d0|zona san servolo|882163|2222
+d0|zona san silvestro|884385|2482
+d0|zona san stae|886867|2176
+d0|zona san toma|889043|2015
+d0|zona san zaccaria|891058|2558
+d0|zona sant angelo|893616|2248
+d0|zona sant elena|895864|2147
+d0|zona santa croce|898011|2339
+d0|zona santa maria del giglio|900350|3035
+d0|zona santa maria della salute|903385|3298
+d0|zona santa marta|906683|2178
+d0|zona spirito santo|908861|2462
+d0|zona tre archi|911323|2248
+d0|zona tronchetto|913571|2212
+d0|zona tronchetto mercato|915783|3027
+d0|zona zattere|918810|1984
+d0|zona zitelle|920794|2047
+d1|a accademia|922841|1508
+d1|a arsenale|924349|1652
+d1|a bacini|926001|2403
+d1|a bacino di san marco|928404|2463
+d1|a ca d oro|930867|1461
+d1|a ca rezzonico|932328|1942
+d1|a canal grande|934270|1626
+d1|a canale della giudecca|935896|3097
+d1|a cannaregio|938993|1675
+d1|a castello|940668|1346
+d1|a celestia|942014|1707
+d1|a cimitero|943721|1559
+d1|a cimitero di san michele|945280|2734
+d1|a colonna|948014|1241
+d1|a crea|949255|980
+d1|a dorsoduro|950235|1774
+d1|a ferrovia|952009|1485
+d1|a fondamente nove|953494|2257
+d1|a giardini|955751|1778
+d1|a giardini della biennale|957529|2809
+d1|a giudecca|960338|1617
+d1|a guglie|961955|1466
+d1|a laguna di venezia|963421|2139
+d1|a lido|965560|1029
+d1|a murano|966589|1259
+d1|a murano faro|967848|1643
+d1|a orto|969491|1237
+d1|a ospedale|970728|1550
+d1|a palanca|972278|1516
+d1|a piazza san marco|973794|1869
+d1|a piazzale roma|975663|1723
+d1|a ponte dell accademia|977386|2388
+d1|a ponte della costituzione|979774|2902
+d1|a ponte di rialto|982676|2358
+d1|a punta della dogana|985034|2287
+d1|a redentore|987321|1963
+d1|a rialto|989284|1318
+d1|a rialto mercato|990602|1866
+d1|a riva de biasio|992468|1773
+d1|a sacca fisola|994241|1609
+d1|a salute|995850|1332
+d1|a san alvise|997182|1535
+d1|a san basilio|998717|1657
+d1|a san giorgio|1000374|1747
+d1|a san giorgio maggiore|1002121|2012
+d1|a san marco|1004133|1436
+d1|a san marco giardinetti|1005569|2392
+d1|a san marco vallaresso|1007961|2282
+d1|a san marcuola|1010243|2006
+d1|a san michele|1012249|1820
+d1|a san pietro di castello|1014069|2285
+d1|a san polo|1016354|1413
+d1|a san samuele|1017767|1596
+d1|a san servolo|1019363|1921
+d1|a san silvestro|1021284|1702
+d1|a san stae|1022986|1358
+d1|a san toma|1024344|1644
+d1|a san zaccaria|1025988|2033
+d1|a sant angelo|1028021|1669
+d1|a sant elena|1029690|1670
+d1|a santa croce|1031360|1738
+d1|a santa maria del giglio|1033098|2463
+d1|a santa maria della salute|1035561|2639
+d1|a santa marta|1038200|1598
+d1|a spirito santo|1039798|2106
+d1|a tre archi|1041904|2190
+d1|a tronchetto|1044094|1475
+d1|a tronchetto mercato|1045569|2199
+d1|a zattere|1047768|1498
+d1|a zitelle|1049266|1651
+d1|aspettateli al buio senza farvi vedere|1050917|4324
+d1|assicurazione scaduta|1055241|3113
+d1|attenzione e ricercato procedete con cautela|1058354|5669
+d1|attenzione il motoscafo davanti a voi corrisponde alla segnalazione fermatelo|1064023|8824
+d1|attenzione potrebbero essere armati|1072847|4379
+d1|attenzione sono armati non avvicinatevi troppo|1077226|5707
+d1|avete l autorizzazione mirate al motore solo al motore|1082933|7055
+d1|barca alla deriva senza nessuno a bordo|1089988|3671
+d1|barca che imbarca acqua|1093659|2291
+d1|barca con motore in avaria chiedono assistenza|1095950|4993
+d1|barca forzata all ormeggio|1100943|2644
+d1|barca ormeggiata davanti a un accesso|1103587|3594
+d1|barca rubata vista passare|1107181|2733
+d1|barca veloce segnalata|1109914|2478
+d1|barchini che corrono a luci spente vicino|1112392|3881
+d1|barcone fermo sotto un ponte|1116273|2795
+d1|borseggio alla fermata|1119068|2284
+d1|canale bloccato|1121352|1785
+d1|carico troppo alto bloccato|1123137|3661
+d1|centrale a pattuglia uno|1126798|2298
+d1|centrale a pattuglia uno con questo tempo l elicottero resta a terra|1129096|6417
+d1|centrale a pattuglia uno intervento speciale|1135513|4377
+d1|centrale a pattuglia uno vi mando l elicottero|1139890|4611
+d1|centrale a tutte le pattuglie|1144501|2338
+d1|centrale operativa giulia canale libero vi ascolto|1146839|6695
+d1|ci sono persone in acqua|1153534|2273
+d1|cigno ferito segnalato|1155807|2500
+d1|collisione fra due barche|1158307|2500
+d1|colpi d arma da fuoco segnalati a tutte le pattuglie convergere subito|1160807|8176
+d1|colpo in una gioielleria|1168983|2602
+d1|corri|1171585|1019
+d1|due barcaioli vengono alle mani|1172604|3004
+d1|due pattuglie a un minuto da voi|1175608|2904
+d1|due persone si allontanano|1178512|2541
+d1|due ragazzi fanno il bagno in canale|1181053|3251
+d1|e buio e l acqua e fredda|1184304|2882
+d1|e ricercato procedete con cautela|1058354|5669
+d1|eccoli piano adesso spegni l elica vicino a loro|1187186|5768
+d1|falco uno rientra alla base|1192954|2611
+d1|famiglia ferma col motore spento|1195565|3205
+d1|fuga in barca|1198770|1678
+d1|furto di un fuoribordo in corso|1200448|2946
+d1|gente in acqua|1203394|1754
+d1|gli artificieri della marina si immergono adesso nessuno deve entrare nei cento metri|1205148|8059
+d1|gli artificieri sono sul fondo tenete duro|1213207|5102
+d1|i vigili del fuoco sono arrivati prima di te|1218309|4102
+d1|i vigili del fuoco stanno arrivando ma voi siete piu vicini|1222411|5387
+d1|il numero non risulta documento non valido|1227798|5017
+d1|il telefono si e spento sono da qualche parte in quella zona attaccati a una bricola pare|1232815|9992
+d1|in ospedale lo aspettano ogni minuto conta|1242807|5049
+d1|incendio su una barca davanti|1247856|2943
+d1|l assicurazione risulta scaduta|1055241|3113
+d1|l elicottero e decollato falco uno e da voi fra poco|1250799|5514
+d1|l elicottero non puo alzarsi con questo tempo|1256313|3900
+d1|l ordigno e imbragato manca poco|1260213|3738
+d1|la targa risulta rubata tre giorni fa|1263951|3737
+d1|li abbiamo persi rientrate ci riproviamo|1267688|6167
+d1|lite in corso sulla riva|1273855|2707
+d1|moto ondoso oltre i limiti|1276562|3003
+d1|natante a luci spente|1279565|2579
+d1|natante che ha rotto gli ormeggi|1282144|3017
+d1|natante rubato stanotte avvistato|1285161|3738
+d1|natante semiaffondato|1288899|2541
+d1|nessun ferito segnalato|1291440|2506
+d1|nessun precedente ma la patente nautica e scaduta|1293946|5804
+d1|nessun precedente non risulta nessuna patente nautica|1299750|7036
+d1|nessun precedente tutto in regola|1306786|3731
+d1|nessuna barca e passata|1310517|2492
+d1|nessuna chiamata in coda proseguite il pattugliamento|1313009|5443
+d1|nessuna denuncia|1318452|3864
+d1|nessuna denuncia e tutto regolare|1318452|3864
+d1|non risulta documento non valido|1227798|5017
+d1|onde alle rive|1322316|1666
+d1|ordigno in sicurezza lo portano al largo ottimo lavoro|1323982|6611
+d1|ordigno rimosso|1330593|2288
+d1|ormeggio non autorizzato|1332881|2534
+d1|ottimo lo metto subito a rapporto|1335415|4748
+d1|pattuglia uno attenti ai civili cessate il fuoco se non e libero|1340163|7171
+d1|pattuglia uno attenzione|1347334|3082
+d1|pattuglia uno basta cosi ritiratevi siete stati colpiti|1350416|7099
+d1|pattuglia uno centrale operativa qui giulia vi seguo io|1357515|7700
+d1|pattuglia uno di nuovo giulia si ricomincia|1365215|5944
+d1|pattuglia uno e lui a bordo sono in due forse in tre|1371159|7682
+d1|pattuglia uno giulia vi ho sullo schermo|1378841|5137
+d1|pattuglia uno mi ricevete|1383978|2647
+d1|perfetto intervento chiuso|1386625|3306
+d1|persona caduta in acqua|1389931|2392
+d1|persone a bordo|1392323|1681
+d1|persone in acqua|1394004|1653
+d1|prendete almeno chi li guida|1395657|2556
+d1|pulito e veloce complimenti|1398213|4093
+d1|qui giulia l ultimo rapporto era perfetto continuiamo cosi|1402306|6667
+d1|qui giulia l ultimo rapporto non mi e piaciuto stasera facciamo meglio|1408973|7955
+d1|raccolta abusiva di vongole|1416928|2750
+d1|raggiungi il taxi|1419678|2104
+d1|rapina in gioielleria vicino|1421782|2651
+d1|rapina in un negozio|1424433|2443
+d1|residenti lamentano musica alta|1426876|3220
+d1|rete tranquilla per ora|1430096|2547
+d1|ricevuto capita passiamo oltre|1432643|5272
+d1|ricevuto inseguimento in corso tenete la distanza|1437915|6099
+d1|ricevuto l idroambulanza vi aspetta|1444014|4564
+d1|ricevuto lo segno poi ne parliamo|1448578|4367
+d1|ricevuto pattuglia uno un lavoro magnifico tornate a casa|1452945|7037
+d1|rinforzi in arrivo tenete duro|1459982|4108
+d1|risulta rubata tre giorni fa|1263951|3737
+d1|ritira la borsa termica|1464090|2745
+d1|rubata attrezzatura da un imbarcazione|1466835|3453
+d1|sacchi gettati in acqua|1470288|2284
+d1|scappano in barca con i sacchi|1472572|2879
+d1|scarico di macerie in canale|1475451|2756
+d1|schiamazzi da una barca ferma|1478207|2885
+d1|scortatelo i fotografi lo seguono ovunque|1481092|4799
+d1|segnalate reti non consentite|1485891|3287
+d1|segnalazione di disturbo alla quiete|1489178|3197
+d1|serve assistenza al passaggio di un trasporto eccezionale|1492375|4938
+d1|serve qualcuno|1497313|1876
+d1|siete i piu vicini potete andare|1499189|3623
+d1|sirena spenta|1502812|1833
+d1|state tutti bene bravissimi ne parleranno i giornali|1504645|6931
+d1|tenete lontane tutte le barche|1511576|2842
+d1|trovata una bomba della guerra sul fondo davanti|1514418|4603
+d1|tuffi da un ponte segnalati|1519021|2584
+d1|turista in acqua dalla riva|1521605|2364
+d1|turisti derubati|1523969|1970
+d1|turisti dispersi in laguna ultimo segnale vicino|1525939|5446
+d1|turno chiuso grazie e stato un bel lavoro|1531385|4781
+d1|un cane e finito in acqua|1536166|2479
+d1|un gondoliere segnala un motoscafo che corre|1538645|4060
+d1|un organo per un trapianto e pronto|1542705|3674
+d1|un ospite importante sale in taxi|1546379|3288
+d1|un taxi non riesce ad accostare posto occupato|1549667|5089
+d1|un testimone conta|1554756|2140
+d1|un testimone conta 10 persone in acqua|1556896|3922
+d1|un testimone conta 11 persone in acqua|1560818|3820
+d1|un testimone conta 12 persone in acqua|1564638|4383
+d1|un testimone conta 2 persone in acqua|1569021|3589
+d1|un testimone conta 3 persone in acqua|1572610|3674
+d1|un testimone conta 4 persone in acqua|1576284|3986
+d1|un testimone conta 5 persone in acqua|1580270|3803
+d1|un testimone conta 6 persone in acqua|1584073|3620
+d1|un testimone conta 7 persone in acqua|1587693|3760
+d1|un testimone conta 8 persone in acqua|1591453|3893
+d1|un testimone conta 9 persone in acqua|1595346|3850
+d1|un vaporetto segnala una barca al buio|1599196|3911
+d1|una barca ha speronato un topo|1603107|2859
+d1|una soffiata contrabbandieri attesi|1605966|4334
+d1|urto contro un pontile|1610300|2575
+d1|vai|1612875|903
+d1|vi seguo sulla mappa fatemi sapere dove va|1613778|5899
+d1|viabilita acquea per un corteo|1619677|2780
+d1|zona accademia|1622457|1733
+d1|zona arsenale|1624190|1927
+d1|zona bacini|1626117|1640
+d1|zona bacino di san marco|1627757|2646
+d1|zona ca d oro|1630403|1764
+d1|zona ca rezzonico|1632167|2176
+d1|zona canal grande|1634343|2165
+d1|zona canale della giudecca|1636508|2839
+d1|zona cannaregio|1639347|2019
+d1|zona castello|1641366|1970
+d1|zona celestia|1643336|1875
+d1|zona cimitero|1645211|1891
+d1|zona cimitero di san michele|1647102|2909
+d1|zona colonna|1650011|2462
+d1|zona crea|1652473|1393
+d1|zona dorsoduro|1653866|2040
+d1|zona ferrovia|1655906|2933
+d1|zona fondamente nove|1658839|2314
+d1|zona giardini|1661153|1721
+d1|zona giardini della biennale|1662874|2869
+d1|zona giudecca|1665743|1728
+d1|zona guglie|1667471|1536
+d1|zona laguna di venezia|1669007|2583
+d1|zona lido|1671590|1531
+d1|zona murano|1673121|1471
+d1|zona murano faro|1674592|2146
+d1|zona orto|1676738|1495
+d1|zona ospedale|1678233|2029
+d1|zona palanca|1680262|1656
+d1|zona piazza san marco|1681918|2391
+d1|zona piazzale roma|1684309|2163
+d1|zona ponte dell accademia|1686472|2784
+d1|zona ponte della costituzione|1689256|3049
+d1|zona ponte di rialto|1692305|2334
+d1|zona punta della dogana|1694639|2667
+d1|zona redentore|1697306|2088
+d1|zona rialto|1699394|1665
+d1|zona rialto mercato|1701059|2887
+d1|zona riva de biasio|1703946|2205
+d1|zona sacca fisola|1706151|2208
+d1|zona salute|1708359|1678
+d1|zona san alvise|1710037|2084
+d1|zona san basilio|1712121|2012
+d1|zona san giorgio|1714133|1767
+d1|zona san giorgio maggiore|1715900|2543
+d1|zona san marco|1718443|1807
+d1|zona san marco giardinetti|1720250|2900
+d1|zona san marco vallaresso|1723150|2606
+d1|zona san marcuola|1725756|1948
+d1|zona san michele|1727704|1957
+d1|zona san pietro di castello|1729661|2861
+d1|zona san polo|1732522|1834
+d1|zona san samuele|1734356|2084
+d1|zona san servolo|1736440|1967
+d1|zona san silvestro|1738407|2246
+d1|zona san stae|1740653|1845
+d1|zona san toma|1742498|1650
+d1|zona san zaccaria|1744148|2161
+d1|zona sant angelo|1746309|2362
+d1|zona sant elena|1748671|2020
+d1|zona santa croce|1750691|2392
+d1|zona santa maria del giglio|1753083|2780
+d1|zona santa maria della salute|1755863|2842
+d1|zona santa marta|1758705|2090
+d1|zona spirito santo|1760795|2317
+d1|zona tre archi|1763112|1894
+d1|zona tronchetto|1765006|2234
+d1|zona tronchetto mercato|1767240|2643
+d1|zona zattere|1769883|1779
+d1|zona zitelle|1771662|1875
+d2|a accademia|1773537|1698
+d2|a arsenale|1775235|1586
+d2|a bacini|1776821|1694
+d2|a bacino di san marco|1778515|2259
+d2|a ca d oro|1780774|2198
+d2|a ca rezzonico|1782972|2967
+d2|a canal grande|1785939|1539
+d2|a canale della giudecca|1787478|3334
+d2|a cannaregio|1790812|1954
+d2|a castello|1792766|1626
+d2|a celestia|1794392|1995
+d2|a cimitero|1796387|1525
+d2|a cimitero di san michele|1797912|2760
+d2|a colonna|1800672|1393
+d2|a crea|1802065|1671
+d2|a dorsoduro|1803736|2307
+d2|a ferrovia|1806043|1823
+d2|a fondamente nove|1807866|2348
+d2|a giardini|1810214|1800
+d2|a giardini della biennale|1812014|2629
+d2|a giudecca|1814643|1802
+d2|a guglie|1816445|1342
+d2|a laguna di venezia|1817787|2252
+d2|a lido|1820039|1289
+d2|a murano|1821328|1388
+d2|a murano faro|1822716|2150
+d2|a orto|1824866|1258
+d2|a ospedale|1826124|1525
+d2|a palanca|1827649|1660
+d2|a piazza san marco|1829309|1942
+d2|a piazzale roma|1831251|1971
+d2|a ponte dell accademia|1833222|2572
+d2|a ponte della costituzione|1835794|3379
+d2|a ponte di rialto|1839173|2076
+d2|a punta della dogana|1841249|2632
+d2|a redentore|1843881|1834
+d2|a rialto|1845715|1305
+d2|a rialto mercato|1847020|1830
+d2|a riva de biasio|1848850|1938
+d2|a sacca fisola|1850788|1985
+d2|a salute|1852773|1626
+d2|a san alvise|1854399|1763
+d2|a san basilio|1856162|1950
+d2|a san giorgio|1858112|1657
+d2|a san giorgio maggiore|1859769|2275
+d2|a san marco|1862044|1618
+d2|a san marco giardinetti|1863662|2655
+d2|a san marco vallaresso|1866317|2686
+d2|a san marcuola|1869003|1986
+d2|a san michele|1870989|1950
+d2|a san pietro di castello|1872939|2746
+d2|a san polo|1875685|1789
+d2|a san samuele|1877474|2138
+d2|a san servolo|1879612|2160
+d2|a san silvestro|1881772|2193
+d2|a san stae|1883965|1571
+d2|a san toma|1885536|1771
+d2|a san zaccaria|1887307|1945
+d2|a sant angelo|1889252|2249
+d2|a sant elena|1891501|2133
+d2|a santa croce|1893634|2214
+d2|a santa maria del giglio|1895848|2737
+d2|a santa maria della salute|1898585|2634
+d2|a santa marta|1901219|1962
+d2|a spirito santo|1903181|1941
+d2|a tre archi|1905122|2204
+d2|a tronchetto|1907326|1531
+d2|a tronchetto mercato|1908857|2602
+d2|a zattere|1911459|1755
+d2|a zitelle|1913214|1742
+d2|aspettateli al buio senza farvi vedere|1914956|4472
+d2|assicurazione scaduta|1919428|3190
+d2|attenzione e ricercato procedete con cautela|1922618|6528
+d2|attenzione il motoscafo davanti a voi corrisponde alla segnalazione fermatelo|1929146|8634
+d2|attenzione potrebbero essere armati|1937780|4249
+d2|attenzione sono armati non avvicinatevi troppo|1942029|6524
+d2|avete l autorizzazione mirate al motore solo al motore|1948553|6803
+d2|barca alla deriva senza nessuno a bordo|1955356|4032
+d2|barca che imbarca acqua|1959388|2409
+d2|barca con motore in avaria chiedono assistenza|1961797|4456
+d2|barca forzata all ormeggio|1966253|2931
+d2|barca ormeggiata davanti a un accesso|1969184|3414
+d2|barca rubata vista passare|1972598|3076
+d2|barca veloce segnalata|1975674|2395
+d2|barchini che corrono a luci spente vicino|1978069|3997
+d2|barcone fermo sotto un ponte|1982066|2947
+d2|borseggio alla fermata|1985013|2624
+d2|canale bloccato|1987637|2293
+d2|carico troppo alto bloccato|1989930|3529
+d2|centrale a pattuglia uno|1993459|2594
+d2|centrale a pattuglia uno con questo tempo l elicottero resta a terra|1996053|7816
+d2|centrale a pattuglia uno intervento speciale|2003869|4628
+d2|centrale a pattuglia uno vi mando l elicottero|2008497|4538
+d2|centrale a tutte le pattuglie|2013035|2897
+d2|ci sono persone in acqua|2015932|2492
+d2|ciao ragazzi sandro dai che stasera ci divertiamo|2018424|5448
+d2|cigno ferito segnalato|2023872|2586
+d2|collisione fra due barche|2026458|2916
+d2|colpi d arma da fuoco segnalati a tutte le pattuglie convergere subito|2029374|8580
+d2|colpo in una gioielleria|2037954|2302
+d2|corri|2040256|982
+d2|dai su non ci pensate|2041238|3228
+d2|due barcaioli vengono alle mani|2044466|3201
+d2|due pattuglie a un minuto da voi|2047667|2936
+d2|due persone si allontanano|2050603|2789
+d2|due ragazzi fanno il bagno in canale|2053392|3146
+d2|e buio e l acqua e fredda|2056538|2870
+d2|e ricercato procedete con cautela|1922618|6528
+d2|eccoli piano adesso spegni l elica vicino a loro|2059408|5534
+d2|eccovi sandro in centrale come l altra volta ma meglio|2064942|8096
+d2|eh quando ci siete voi si lavora bene|2073038|4135
+d2|eh vabbe la prossima li prendiamo|2077173|3880
+d2|falco uno rientra alla base|2081053|2660
+d2|famiglia ferma col motore spento|2083713|3753
+d2|fuga in barca|2087466|1737
+d2|furto di un fuoribordo in corso|2089203|3187
+d2|gente in acqua|2092390|1747
+d2|gli artificieri della marina si immergono adesso nessuno deve entrare nei cento metri|2094137|8281
+d2|gli artificieri sono sul fondo tenete duro|2102418|4522
+d2|grandissimi questa la racconto a tutti|2106940|4299
+d2|i vigili del fuoco sono arrivati prima di te|2111239|4126
+d2|i vigili del fuoco stanno arrivando ma voi siete piu vicini|2115365|5751
+d2|il numero non risulta documento non valido|2121116|5841
+d2|il telefono si e spento sono da qualche parte in quella zona attaccati a una bricola pare|2126957|9229
+d2|in ospedale lo aspettano ogni minuto conta|2136186|5630
+d2|incendio su una barca davanti|2141816|2933
+d2|io stacco staccate anche voi buonanotte|2144749|4944
+d2|l assicurazione risulta scaduta|1919428|3190
+d2|l elicottero e decollato falco uno e da voi fra poco|2149693|7338
+d2|l elicottero non puo alzarsi con questo tempo|2157031|4289
+d2|l ordigno e imbragato manca poco|2161320|3990
+d2|la targa risulta rubata tre giorni fa|2165310|3853
+d2|li abbiamo persi rientrate ci riproviamo|2169163|4960
+d2|lite in corso sulla riva|2174123|2636
+d2|ma siete dei fenomeni|2176759|2376
+d2|moto ondoso oltre i limiti|2179135|3741
+d2|natante a luci spente|2182876|2873
+d2|natante che ha rotto gli ormeggi|2185749|3295
+d2|natante rubato stanotte avvistato|2189044|4034
+d2|natante semiaffondato|2193078|2764
+d2|nessun ferito segnalato|2195842|2742
+d2|nessun precedente ma la patente nautica e scaduta|2198584|5061
+d2|nessun precedente non risulta nessuna patente nautica|2203645|6368
+d2|nessun precedente tutto in regola|2210013|3810
+d2|nessuna barca e passata|2213823|2498
+d2|nessuna denuncia|2216321|3828
+d2|nessuna denuncia e tutto regolare|2216321|3828
+d2|non risulta documento non valido|2121116|5841
+d2|oh ma stasera dormono tutti|2220149|3325
+d2|onde alle rive|2223474|1815
+d2|ordigno in sicurezza lo portano al largo ottimo lavoro|2225289|6578
+d2|ordigno rimosso|2231867|1937
+d2|ormeggio non autorizzato|2233804|2988
+d2|pattuglia uno attenti ai civili cessate il fuoco se non e libero|2236792|5882
+d2|pattuglia uno attenzione|2242674|2463
+d2|pattuglia uno basta cosi ritiratevi siete stati colpiti|2245137|5845
+d2|pattuglia uno e lui a bordo sono in due forse in tre|2250982|5983
+d2|pattuglia uno mi ricevete|2256965|3167
+d2|persona caduta in acqua|2260132|3032
+d2|persone a bordo|2263164|1864
+d2|persone in acqua|2265028|1927
+d2|prendete almeno chi li guida|2266955|2427
+d2|raccolta abusiva di vongole|2269382|3132
+d2|raggiungi il taxi|2272514|2105
+d2|rapina in gioielleria vicino|2274619|3235
+d2|rapina in un negozio|2277854|3107
+d2|residenti lamentano musica alta|2280961|3014
+d2|ricevuto inseguimento in corso tenete la distanza|2283975|5699
+d2|ricevuto l idroambulanza vi aspetta|2289674|4786
+d2|ricevuto pattuglia uno un lavoro magnifico tornate a casa|2294460|7839
+d2|rinforzi in arrivo tenete duro|2302299|3388
+d2|risulta rubata tre giorni fa|2165310|3853
+d2|ritira la borsa termica|2305687|2748
+d2|rubata attrezzatura da un imbarcazione|2308435|3497
+d2|sacchi gettati in acqua|2311932|2344
+d2|sandro l altra volta ci hanno fregati eh stasera no|2314276|5925
+d2|sandro oh l altra volta che spettacolo ne parlano ancora tutti|2320201|7192
+d2|scappano in barca con i sacchi|2327393|2980
+d2|scarico di macerie in canale|2330373|2703
+d2|schiamazzi da una barca ferma|2333076|3132
+d2|scortatelo i fotografi lo seguono ovunque|2336208|5630
+d2|se passate da un bar aperto pensate a me|2341838|4084
+d2|segnalate reti non consentite|2345922|3194
+d2|segnalazione di disturbo alla quiete|2349116|3657
+d2|serve assistenza al passaggio di un trasporto eccezionale|2352773|5297
+d2|serve qualcuno|2358070|1701
+d2|siete i piu vicini potete andare|2359771|3192
+d2|sirena spenta|2362963|1782
+d2|state tutti bene bravissimi ne parleranno i giornali|2364745|5712
+d2|tenete lontane tutte le barche|2370457|3150
+d2|trovata una bomba della guerra sul fondo davanti|2373607|4575
+d2|tuffi da un ponte segnalati|2378182|3081
+d2|turista in acqua dalla riva|2381263|2868
+d2|turisti derubati|2384131|1960
+d2|turisti dispersi in laguna ultimo segnale vicino|2386091|5093
+d2|un cane e finito in acqua|2391184|3107
+d2|un gondoliere segnala un motoscafo che corre|2394291|4453
+d2|un organo per un trapianto e pronto|2398744|3420
+d2|un ospite importante sale in taxi|2402164|3904
+d2|un taxi non riesce ad accostare posto occupato|2406068|5874
+d2|un testimone conta|2411942|2403
+d2|un testimone conta 10 persone in acqua|2414345|4268
+d2|un testimone conta 11 persone in acqua|2418613|4504
+d2|un testimone conta 12 persone in acqua|2423117|4315
+d2|un testimone conta 2 persone in acqua|2427432|4718
+d2|un testimone conta 3 persone in acqua|2432150|4117
+d2|un testimone conta 4 persone in acqua|2436267|4146
+d2|un testimone conta 5 persone in acqua|2440413|4809
+d2|un testimone conta 6 persone in acqua|2445222|4313
+d2|un testimone conta 7 persone in acqua|2449535|4713
+d2|un testimone conta 8 persone in acqua|2454248|3843
+d2|un testimone conta 9 persone in acqua|2458091|4035
+d2|un vaporetto segnala una barca al buio|2462126|4059
+d2|una barca ha speronato un topo|2466185|3019
+d2|una soffiata contrabbandieri attesi|2469204|4305
+d2|uno qui sandro dalla centrale pronti|2473509|4725
+d2|uno sono sandro ho il caffe e il telefono sono a posto|2478234|7595
+d2|urto contro un pontile|2485829|2984
+d2|vai|2488813|1040
+d2|vi seguo sulla mappa fatemi sapere dove va|2489853|5043
+d2|viabilita acquea per un corteo|2494896|3314
+d2|zona accademia|2498210|1797
+d2|zona arsenale|2500007|1971
+d2|zona bacini|2501978|1714
+d2|zona bacino di san marco|2503692|2867
+d2|zona ca d oro|2506559|1888
+d2|zona ca rezzonico|2508447|2798
+d2|zona canal grande|2511245|2100
+d2|zona canale della giudecca|2513345|3305
+d2|zona cannaregio|2516650|2037
+d2|zona castello|2518687|2105
+d2|zona celestia|2520792|1975
+d2|zona cimitero|2522767|2115
+d2|zona cimitero di san michele|2524882|3171
+d2|zona colonna|2528053|1627
+d2|zona crea|2529680|1642
+d2|zona dorsoduro|2531322|2125
+d2|zona ferrovia|2533447|1948
+d2|zona fondamente nove|2535395|2435
+d2|zona giardini|2537830|2010
+d2|zona giardini della biennale|2539840|3046
+d2|zona giudecca|2542886|1984
+d2|zona guglie|2544870|1484
+d2|zona laguna di venezia|2546354|2788
+d2|zona lido|2549142|1683
+d2|zona murano|2550825|1628
+d2|zona murano faro|2552453|2458
+d2|zona orto|2554911|1587
+d2|zona ospedale|2556498|1779
+d2|zona palanca|2558277|1919
+d2|zona piazza san marco|2560196|2529
+d2|zona piazzale roma|2562725|2214
+d2|zona ponte dell accademia|2564939|2815
+d2|zona ponte della costituzione|2567754|3506
+d2|zona ponte di rialto|2571260|2640
+d2|zona punta della dogana|2573900|2680
+d2|zona redentore|2576580|1943
+d2|zona rialto|2578523|1499
+d2|zona rialto mercato|2580022|2647
+d2|zona riva de biasio|2582669|2648
+d2|zona sacca fisola|2585317|2355
+d2|zona salute|2587672|1722
+d2|zona san alvise|2589394|2210
+d2|zona san basilio|2591604|2183
+d2|zona san giorgio|2593787|2057
+d2|zona san giorgio maggiore|2595844|2985
+d2|zona san marco|2598829|2197
+d2|zona san marco giardinetti|2601026|2917
+d2|zona san marco vallaresso|2603943|4049
+d2|zona san marcuola|2607992|2149
+d2|zona san michele|2610141|1994
+d2|zona san pietro di castello|2612135|3036
+d2|zona san polo|2615171|1880
+d2|zona san samuele|2617051|2224
+d2|zona san servolo|2619275|2077
+d2|zona san silvestro|2621352|2240
+d2|zona san stae|2623592|1825
+d2|zona san toma|2625417|1791
+d2|zona san zaccaria|2627208|2213
+d2|zona sant angelo|2629421|2110
+d2|zona sant elena|2631531|2219
+d2|zona santa croce|2633750|2132
+d2|zona santa maria del giglio|2635882|2967
+d2|zona santa maria della salute|2638849|3398
+d2|zona santa marta|2642247|2503
+d2|zona spirito santo|2644750|2285
+d2|zona tre archi|2647035|1932
+d2|zona tronchetto|2648967|2007
+d2|zona tronchetto mercato|2650974|2968
+d2|zona zattere|2653942|1971
+d2|zona zitelle|2655913|1835
+d3|a accademia|2657748|1873
+d3|a arsenale|2659621|1965
+d3|a bacini|2661586|1688
+d3|a bacino di san marco|2663274|2781
+d3|a ca d oro|2666055|1838
+d3|a ca rezzonico|2667893|2233
+d3|a canal grande|2670126|2152
+d3|a canale della giudecca|2672278|2808
+d3|a cannaregio|2675086|1794
+d3|a castello|2676880|1839
+d3|a celestia|2678719|2098
+d3|a cimitero|2680817|1883
+d3|a cimitero di san michele|2682700|3057
+d3|a colonna|2685757|1603
+d3|a crea|2687360|1473
+d3|a dorsoduro|2688833|1964
+d3|a ferrovia|2690797|2021
+d3|a fondamente nove|2692818|2488
+d3|a giardini|2695306|1894
+d3|a giardini della biennale|2697200|2954
+d3|a giudecca|2700154|1857
+d3|a guglie|2702011|1575
+d3|a laguna di venezia|2703586|2484
+d3|a lido|2706070|1331
+d3|a murano|2707401|1548
+d3|a murano faro|2708949|2207
+d3|a orto|2711156|1569
+d3|a ospedale|2712725|2003
+d3|a palanca|2714728|2032
+d3|a piazza san marco|2716760|2291
+d3|a piazzale roma|2719051|2122
+d3|a ponte dell accademia|2721173|2680
+d3|a ponte della costituzione|2723853|3359
+d3|a ponte di rialto|2727212|2537
+d3|a punta della dogana|2729749|2702
+d3|a redentore|2732451|1890
+d3|a rialto|2734341|1790
+d3|a rialto mercato|2736131|2483
+d3|a riva de biasio|2738614|2382
+d3|a sacca fisola|2740996|2234
+d3|a salute|2743230|1750
+d3|a san alvise|2744980|2114
+d3|a san basilio|2747094|2134
+d3|a san giorgio|2749228|1710
+d3|a san giorgio maggiore|2750938|2801
+d3|a san marco|2753739|1749
+d3|a san marco giardinetti|2755488|3003
+d3|a san marco vallaresso|2758491|2817
+d3|a san marcuola|2761308|2030
+d3|a san michele|2763338|1995
+d3|a san pietro di castello|2765333|2805
+d3|a san polo|2768138|1716
+d3|a san samuele|2769854|2156
+d3|a san servolo|2772010|2034
+d3|a san silvestro|2774044|2130
+d3|a san stae|2776174|1884
+d3|a san toma|2778058|1952
+d3|a san zaccaria|2780010|2168
+d3|a sant angelo|2782178|1799
+d3|a sant elena|2783977|1854
+d3|a santa croce|2785831|2394
+d3|a santa maria del giglio|2788225|3023
+d3|a santa maria della salute|2791248|3199
+d3|a santa marta|2794447|2088
+d3|a spirito santo|2796535|2486
+d3|a tre archi|2799021|1822
+d3|a tronchetto|2800843|1960
+d3|a tronchetto mercato|2802803|2706
+d3|a zattere|2805509|1710
+d3|a zitelle|2807219|1798
+d3|aspettateli al buio senza farvi vedere|2809017|4677
+d3|assicurazione scaduta|2813694|3971
+d3|attenzione e ricercato procedete con cautela|2817665|5940
+d3|attenzione il motoscafo davanti a voi corrisponde alla segnalazione fermatelo|2823605|9064
+d3|attenzione potrebbero essere armati|2832669|4719
+d3|attenzione sono armati non avvicinatevi troppo|2837388|6975
+d3|avete l autorizzazione mirate al motore solo al motore|2844363|6960
+d3|barca alla deriva senza nessuno a bordo|2851323|4233
+d3|barca che imbarca acqua|2855556|2856
+d3|barca con motore in avaria chiedono assistenza|2858412|5239
+d3|barca forzata all ormeggio|2863651|2848
+d3|barca ormeggiata davanti a un accesso|2866499|4208
+d3|barca rubata vista passare|2870707|3375
+d3|barca veloce segnalata|2874082|2953
+d3|barchini che corrono a luci spente vicino|2877035|4891
+d3|barcone fermo sotto un ponte|2881926|3480
+d3|bene avanti cosi|2885406|3137
+d3|borseggio alla fermata|2888543|2563
+d3|canale bloccato|2891106|2267
+d3|carico troppo alto bloccato|2893373|3344
+d3|centrale a pattuglia uno|2896717|2748
+d3|centrale a pattuglia uno con questo tempo l elicottero resta a terra|2899465|7112
+d3|centrale a pattuglia uno intervento speciale|2906577|5274
+d3|centrale a pattuglia uno vi mando l elicottero|2911851|4980
+d3|centrale a tutte le pattuglie|2916831|3021
+d3|centrale nicola notte lunga stanotte|2919852|5768
+d3|ci sono persone in acqua|2925620|2580
+d3|cigno ferito segnalato|2928200|2699
+d3|collisione fra due barche|2930899|2917
+d3|colpi d arma da fuoco segnalati a tutte le pattuglie convergere subito|2933816|7924
+d3|colpo in una gioielleria|2941740|2664
+d3|copiato domani e un altro giorno|2944404|4445
+d3|copiato meglio cosi che farsi male|2948849|4863
+d3|corri|2953712|1159
+d3|due barcaioli vengono alle mani|2954871|3452
+d3|due pattuglie a un minuto da voi|2958323|3393
+d3|due persone si allontanano|2961716|2781
+d3|due ragazzi fanno il bagno in canale|2964497|3582
+d3|e buio e l acqua e fredda|2968079|2790
+d3|e ricercato procedete con cautela|2817665|5940
+d3|eccoli piano adesso spegni l elica vicino a loro|2970869|5896
+d3|falco uno rientra alla base|2976765|2978
+d3|famiglia ferma col motore spento|2979743|3745
+d3|fine servizio state attenti a rientrare|2983488|4780
+d3|fuga in barca|2988268|2125
+d3|furto di un fuoribordo in corso|2990393|3521
+d3|gente in acqua|2993914|2015
+d3|gli artificieri della marina si immergono adesso nessuno deve entrare nei cento metri|2995929|8484
+d3|gli artificieri sono sul fondo tenete duro|3004413|5022
+d3|i vigili del fuoco sono arrivati prima di te|3009435|4325
+d3|i vigili del fuoco stanno arrivando ma voi siete piu vicini|3013760|5875
+d3|il numero non risulta documento non valido|3019635|5341
+d3|il telefono si e spento sono da qualche parte in quella zona attaccati a una bricola pare|3024976|9663
+d3|in ospedale lo aspettano ogni minuto conta|3034639|4938
+d3|in trent anni ne ho visti pochi cosi|3039577|3238
+d3|incendio su una barca davanti|3042815|3074
+d3|l assicurazione risulta scaduta|2813694|3971
+d3|l elicottero e decollato falco uno e da voi fra poco|3045889|6171
+d3|l elicottero non puo alzarsi con questo tempo|3052060|4304
+d3|l ordigno e imbragato manca poco|3056364|4648
+d3|la targa risulta rubata tre giorni fa|3061012|4227
+d3|li abbiamo persi rientrate ci riproviamo|3065239|5422
+d3|lite in corso sulla riva|3070661|3109
+d3|moto ondoso oltre i limiti|3073770|3129
+d3|natante a luci spente|3076899|2657
+d3|natante che ha rotto gli ormeggi|3079556|3118
+d3|natante rubato stanotte avvistato|3082674|3751
+d3|natante semiaffondato|3086425|2734
+d3|nessun ferito segnalato|3089159|3034
+d3|nessun precedente ma la patente nautica e scaduta|3092193|5181
+d3|nessun precedente non risulta nessuna patente nautica|3097374|6763
+d3|nessun precedente tutto in regola|3104137|4349
+d3|nessuna barca e passata|3108486|2751
+d3|nessuna denuncia|3111237|4628
+d3|nessuna denuncia e tutto regolare|3111237|4628
+d3|nicola in centrale bentornati uno|3115865|5333
+d3|nicola l altra volta avete lavorato bene non montatevi la testa|3121198|7926
+d3|nicola l altra volta e andata male succede anche ai migliori|3129124|7636
+d3|non risulta documento non valido|3019635|5341
+d3|onde alle rive|3136760|1861
+d3|ordigno in sicurezza lo portano al largo ottimo lavoro|3138621|6422
+d3|ordigno rimosso|3145043|2298
+d3|ormeggio non autorizzato|3147341|2730
+d3|pattuglia uno attenti ai civili cessate il fuoco se non e libero|3150071|6617
+d3|pattuglia uno attenzione|3156688|3063
+d3|pattuglia uno basta cosi ritiratevi siete stati colpiti|3159751|6808
+d3|pattuglia uno centrale sono nicola occhi aperti stasera|3166559|7992
+d3|pattuglia uno e lui a bordo sono in due forse in tre|3174551|7804
+d3|pattuglia uno mi ricevete|3182355|3570
+d3|persona caduta in acqua|3185925|2663
+d3|persone a bordo|3188588|2482
+d3|persone in acqua|3191070|2131
+d3|prendete almeno chi li guida|3193201|2787
+d3|raccolta abusiva di vongole|3195988|3332
+d3|raggiungi il taxi|3199320|2268
+d3|rapina in gioielleria vicino|3201588|3263
+d3|rapina in un negozio|3204851|2876
+d3|residenti lamentano musica alta|3207727|3715
+d3|ricevuto ben fatto davvero|3211442|4306
+d3|ricevuto inseguimento in corso tenete la distanza|3215748|6708
+d3|ricevuto l idroambulanza vi aspetta|3222456|4861
+d3|ricevuto pattuglia uno un lavoro magnifico tornate a casa|3227317|8023
+d3|rinforzi in arrivo tenete duro|3235340|3561
+d3|risulta rubata tre giorni fa|3061012|4227
+d3|ritira la borsa termica|3238901|2641
+d3|rubata attrezzatura da un imbarcazione|3241542|3887
+d3|sacchi gettati in acqua|3245429|2760
+d3|scappano in barca con i sacchi|3248189|3013
+d3|scarico di macerie in canale|3251202|3325
+d3|schiamazzi da una barca ferma|3254527|3249
+d3|scortatelo i fotografi lo seguono ovunque|3257776|4823
+d3|segnalate reti non consentite|3262599|3322
+d3|segnalazione di disturbo alla quiete|3265921|4010
+d3|serve assistenza al passaggio di un trasporto eccezionale|3269931|5734
+d3|serve qualcuno|3275665|2181
+d3|siete i piu vicini potete andare|3277846|3299
+d3|sirena spenta|3281145|2416
+d3|state tutti bene bravissimi ne parleranno i giornali|3283561|6790
+d3|tenete lontane tutte le barche|3290351|3326
+d3|troppo silenzio non mi piace|3293677|3370
+d3|trovata una bomba della guerra sul fondo davanti|3297047|4630
+d3|tuffi da un ponte segnalati|3301677|2932
+d3|turista in acqua dalla riva|3304609|2686
+d3|turisti derubati|3307295|2248
+d3|turisti dispersi in laguna ultimo segnale vicino|3309543|5892
+d3|tutto fermo restate svegli|3315435|3957
+d3|un cane e finito in acqua|3319392|2805
+d3|un gondoliere segnala un motoscafo che corre|3322197|4225
+d3|un organo per un trapianto e pronto|3326422|3710
+d3|un ospite importante sale in taxi|3330132|3839
+d3|un taxi non riesce ad accostare posto occupato|3333971|4815
+d3|un testimone conta|3338786|2361
+d3|un testimone conta 10 persone in acqua|3341147|4532
+d3|un testimone conta 11 persone in acqua|3345679|4356
+d3|un testimone conta 12 persone in acqua|3350035|4320
+d3|un testimone conta 2 persone in acqua|3354355|4300
+d3|un testimone conta 3 persone in acqua|3358655|4239
+d3|un testimone conta 4 persone in acqua|3362894|4343
+d3|un testimone conta 5 persone in acqua|3367237|4108
+d3|un testimone conta 6 persone in acqua|3371345|4499
+d3|un testimone conta 7 persone in acqua|3375844|4533
+d3|un testimone conta 8 persone in acqua|3380377|4246
+d3|un testimone conta 9 persone in acqua|3384623|4316
+d3|un vaporetto segnala una barca al buio|3388939|4034
+d3|una barca ha speronato un topo|3392973|3031
+d3|una soffiata contrabbandieri attesi|3396004|4788
+d3|uno nicola si parte|3400792|3979
+d3|urto contro un pontile|3404771|2946
+d3|vai|3407717|1009
+d3|vi seguo sulla mappa fatemi sapere dove va|3408726|5628
+d3|viabilita acquea per un corteo|3414354|3422
+d3|zona accademia|3417776|2089
+d3|zona arsenale|3419865|2010
+d3|zona bacini|3421875|1863
+d3|zona bacino di san marco|3423738|2778
+d3|zona ca d oro|3426516|2103
+d3|zona ca rezzonico|3428619|2470
+d3|zona canal grande|3431089|2351
+d3|zona canale della giudecca|3433440|3205
+d3|zona cannaregio|3436645|2143
+d3|zona castello|3438788|1938
+d3|zona celestia|3440726|2207
+d3|zona cimitero|3442933|2125
+d3|zona cimitero di san michele|3445058|3636
+d3|zona colonna|3448694|2052
+d3|zona crea|3450746|1762
+d3|zona dorsoduro|3452508|2356
+d3|zona ferrovia|3454864|2108
+d3|zona fondamente nove|3456972|2925
+d3|zona giardini|3459897|2037
+d3|zona giardini della biennale|3461934|3104
+d3|zona giudecca|3465038|2050
+d3|zona guglie|3467088|1863
+d3|zona laguna di venezia|3468951|2816
+d3|zona lido|3471767|1681
+d3|zona murano|3473448|1977
+d3|zona murano faro|3475425|2431
+d3|zona orto|3477856|1836
+d3|zona ospedale|3479692|2027
+d3|zona palanca|3481719|2045
+d3|zona piazza san marco|3483764|2769
+d3|zona piazzale roma|3486533|2419
+d3|zona ponte dell accademia|3488952|3034
+d3|zona ponte della costituzione|3491986|3467
+d3|zona ponte di rialto|3495453|2797
+d3|zona punta della dogana|3498250|3071
+d3|zona redentore|3501321|2402
+d3|zona rialto|3503723|1967
+d3|zona rialto mercato|3505690|2791
+d3|zona riva de biasio|3508481|2629
+d3|zona sacca fisola|3511110|2419
+d3|zona salute|3513529|1953
+d3|zona san alvise|3515482|2399
+d3|zona san basilio|3517881|2309
+d3|zona san giorgio|3520190|2207
+d3|zona san giorgio maggiore|3522397|2693
+d3|zona san marco|3525090|2230
+d3|zona san marco giardinetti|3527320|3221
+d3|zona san marco vallaresso|3530541|3004
+d3|zona san marcuola|3533545|2457
+d3|zona san michele|3536002|2146
+d3|zona san pietro di castello|3538148|3101
+d3|zona san polo|3541249|2076
+d3|zona san samuele|3543325|2276
+d3|zona san servolo|3545601|2313
+d3|zona san silvestro|3547914|2252
+d3|zona san stae|3550166|2232
+d3|zona san toma|3552398|2100
+d3|zona san zaccaria|3554498|2322
+d3|zona sant angelo|3556820|2443
+d3|zona sant elena|3559263|2148
+d3|zona santa croce|3561411|2428
+d3|zona santa maria del giglio|3563839|3370
+d3|zona santa maria della salute|3567209|3397
+d3|zona santa marta|3570606|2319
+d3|zona spirito santo|3572925|2386
+d3|zona tre archi|3575311|2316
+d3|zona tronchetto|3577627|2297
+d3|zona tronchetto mercato|3579924|3115
+d3|zona zattere|3583039|1959
+d3|zona zitelle|3584998|2075
+yr|a accademia|3587073|2331
+yr|a arsenale|3589404|1626
+yr|a bacini|3591030|1765
+yr|a bacino di san marco|3592795|2308
+yr|a ca d oro|3595103|2080
+yr|a ca rezzonico|3597183|2201
+yr|a canal grande|3599384|1676
+yr|a canale della giudecca|3601060|2734
+yr|a cannaregio|3603794|1394
+yr|a castello|3605188|1499
+yr|a celestia|3606687|2127
+yr|a cimitero|3608814|1955
+yr|a cimitero di san michele|3610769|2879
+yr|a colonna|3613648|1288
+yr|a crea|3614936|1384
+yr|a dorsoduro|3616320|1642
+yr|a ferrovia|3617962|1969
+yr|a fondamente nove|3619931|2388
+yr|a giardini|3622319|1795
+yr|a giardini della biennale|3624114|2984
+yr|a giudecca|3627098|2322
+yr|a guglie|3629420|1790
+yr|a laguna di venezia|3631210|2269
+yr|a lido|3633479|1390
+yr|a murano|3634869|1135
+yr|a murano faro|3636004|1592
+yr|a orto|3637596|1339
+yr|a ospedale|3638935|1546
+yr|a palanca|3640481|1911
+yr|a piazza san marco|3642392|2247
+yr|a piazzale roma|3644639|1774
+yr|a ponte dell accademia|3646413|2854
+yr|a ponte della costituzione|3649267|3344
+yr|a ponte di rialto|3652611|2265
+yr|a punta della dogana|3654876|2362
+yr|a redentore|3657238|2121
+yr|a rialto|3659359|1549
+yr|a rialto mercato|3660908|1877
+yr|a riva de biasio|3662785|2652
+yr|a sacca fisola|3665437|2222
+yr|a salute|3667659|2132
+yr|a san alvise|3669791|1823
+yr|a san basilio|3671614|1942
+yr|a san giorgio|3673556|1581
+yr|a san giorgio maggiore|3675137|2491
+yr|a san marco|3677628|1415
+yr|a san marco giardinetti|3679043|2713
+yr|a san marco vallaresso|3681756|2578
+yr|a san marcuola|3684334|1879
+yr|a san michele|3686213|2012
+yr|a san pietro di castello|3688225|2443
+yr|a san polo|3690668|1327
+yr|a san samuele|3691995|1834
+yr|a san servolo|3693829|1862
+yr|a san silvestro|3695691|2181
+yr|a san stae|3697872|1796
+yr|a san toma|3699668|1763
+yr|a san zaccaria|3701431|2087
+yr|a sant angelo|3703518|1797
+yr|a sant elena|3705315|1975
+yr|a santa croce|3707290|1679
+yr|a santa maria del giglio|3708969|2821
+yr|a santa maria della salute|3711790|2991
+yr|a santa marta|3714781|1783
+yr|a spirito santo|3716564|1718
+yr|a tre archi|3718282|1781
+yr|a tronchetto|3720063|2094
+yr|a tronchetto mercato|3722157|2610
+yr|a zattere|3724767|1570
+yr|a zitelle|3726337|1708
+yr|accademia|3728045|1411
+yr|arsenale|3729456|1428
+yr|bacini|3730884|1318
+yr|bacino di san marco|3732202|2177
+yr|ca d oro|3734379|1205
+yr|ca rezzonico|3735584|1592
+yr|canal grande|3737176|1584
+yr|canale della giudecca|3738760|2116
+yr|cannaregio|3740876|1191
+yr|castello|3742067|1219
+yr|celestia|3743286|1339
+yr|centrale|3744625|1215
+yr|centrale chiediamo rinforzi|3745840|2796
+yr|centrale ci sparano ripeto ci sparano addosso|3748636|6251
+yr|centrale controllo targa|3754887|3174
+yr|centrale e finita stiamo tutti bene|3758061|4429
+yr|centrale mandate l elicottero subito|3762490|4588
+yr|centrale non riusciamo mandate un altra pattuglia|3767078|4825
+yr|centrale non si fermano siamo in inseguimento|3771903|4509
+yr|centrale scappano a tutta velocita gli stiamo dietro|3776412|5231
+yr|centrale serve un idroambulanza alla nostra posizione|3781643|5114
+yr|centrale siamo impegnati passo|3786757|3935
+yr|centrale un controllo sulla persona|3790692|3322
+yr|cimitero|3794014|1203
+yr|cimitero di san michele|3795217|2525
+yr|colonna|3797742|1045
+yr|crea|3798787|893
+yr|dorsoduro|3799680|1393
+yr|ferrovia|3801073|1475
+yr|fondamente nove|3802548|2068
+yr|giardini|3804616|1230
+yr|giardini della biennale|3805846|2664
+yr|giudecca|3808510|1276
+yr|guglie|3809786|1158
+yr|il motore e andato sono fermi chiudeteli|3810944|4883
+yr|laguna di venezia|3815827|2146
+yr|lido|3817973|940
+yr|murano|3818913|1124
+yr|murano faro|3820037|1606
+yr|non c e piu nessuno|3821643|1803
+yr|orto|3823446|1086
+yr|ospedale|3824532|1427
+yr|palanca|3825959|1066
+yr|pattuglia uno ricevuto andiamo noi|3827025|4698
+yr|piazza san marco|3831723|1817
+yr|piazzale roma|3833540|1596
+yr|ponte dell accademia|3835136|1926
+yr|ponte della costituzione|3837062|2399
+yr|ponte di rialto|3839461|1676
+yr|punta della dogana|3841137|2178
+yr|redentore|3843315|1762
+yr|rialto|3845077|1150
+yr|rialto mercato|3846227|1742
+yr|riva de biasio|3847969|1660
+yr|sacca fisola|3849629|1673
+yr|salute|3851302|1121
+yr|san alvise|3852423|1574
+yr|san basilio|3853997|1653
+yr|san giorgio|3855650|1426
+yr|san giorgio maggiore|3857076|2102
+yr|san marco|3859178|1396
+yr|san marco giardinetti|3860574|2354
+yr|san marco vallaresso|3862928|2114
+yr|san marcuola|3865042|1469
+yr|san michele|3866511|1478
+yr|san pietro di castello|3867989|2501
+yr|san polo|3870490|1355
+yr|san samuele|3871845|1765
+yr|san servolo|3873610|1623
+yr|san silvestro|3875233|1574
+yr|san stae|3876807|1409
+yr|san toma|3878216|1283
+yr|san zaccaria|3879499|1969
+yr|sant angelo|3881468|1553
+yr|sant elena|3883021|1426
+yr|santa croce|3884447|1427
+you|centrale serve un idroambulanza alla nostra posizione|3885874|7684
+mate|ce l abbiamo fatta respira|3893558|4007
+mate|cima fissata vai piano la guardo io|3897565|6570
+mate|dove sono finiti li vedi|3904135|4849
+mate|e quello guarda come si voltano|3908984|5529
+mate|eccoci vedo di capire cosa e successo|3914513|6536
+mate|eccoli tre barchini luci spente scappano|3921049|8474
+mate|eccolo gli stiamo dietro|3929523|4560
+mate|eccolo l elicottero guarda che faro|3934083|5775
+mate|eccolo piano vediamo che fanno|3939858|6095
+mate|fermo fermo fai troppa onda|3945953|5190
+mate|guarda la senza luci|3951143|4550
+mate|ha buttato qualcosa in acqua sta affondando piano|3955693|7598
+mate|hanno una pistola sta basso|3963291|4780
+mate|i lampeggianti ci vedono da chioggia|3968071|5763
+mate|il motore fuma un altro colpo|3973834|4480
+mate|li ho tutti coperte per tutti andiamo|3978314|7441
+mate|li vedo le mani tutti e due|3985755|4640
+mate|lo fermiamo|3990395|5123
+mate|lo stiamo perdendo|3995518|2799
+mate|mi sembra di sentire qualcosa|3998317|4199
+mate|mi tremano ancora le mani andiamo a bere qualcosa|4002516|7950
+mate|mira al motore non a loro|4010466|3806
+mate|niente da fare ci riproviamo|4014272|5234
+mate|non perderlo di vista|4019506|3390
+mate|occhi aperti barca a luci spente|4022896|5567
+mate|occhi aperti barca in avaria|4028463|4974
+mate|occhi aperti barca rubata|4033437|4859
+mate|occhi aperti contrabbando|4038296|4428
+mate|occhi aperti controllo documenti|4042724|5285
+mate|occhi aperti controllo velocita|4048009|5768
+mate|occhi aperti festa a bordo|4053777|4602
+mate|occhi aperti fuga al controllo|4058379|5265
+mate|occhi aperti furto di motori|4063644|5261
+mate|occhi aperti guida pericolosa|4068905|5568
+mate|occhi aperti moto ondoso|4074473|4734
+mate|occhi aperti pesca di frodo|4079207|5059
+mate|prepariamo la cima da traino|4084266|3629
+mate|preso avvicinati piano|4087895|4760
+mate|preso continua cosi|4092655|4468
+mate|questa la raccontiamo stasera|4097123|3670
+mate|rallenta senza far rumore|4100793|4837
+mate|ricarica ti copro io|4105630|4683
+mate|ricevuto l idroambulanza vi aspetta|4110313|6363
+mate|scappa stagli dietro|4116676|4154
+mate|se arrivano li lasciamo caricare poi si va|4120830|7957
+mate|senti un motore al minimo|4128787|4547
+mate|si ferma piano adesso|4133334|4194
+mate|si fermano e finita|4137528|4281
+mate|siamo a pezzi fermati li riprendiamo dopo|4141809|7381
+mate|sono loro vai vai|4149190|4305
+mate|sparano giu la testa|4153495|4078
+mate|spegni tutto o ci sentono arrivare|4157573|5073
+mate|spegni un attimo il motore che ascolto|4162646|6324
+mate|sta per cedere continua cosi|4168970|4974
+mate|tagliagli la strada|4173944|3024
+mate|un colpo ci ha preso la fiancata teniamo ancora|4176968|7529
+mate|vai vai vai|4184497|3458
+hr|a accademia|4187955|1967
+hr|a arsenale|4189922|2033
+hr|a bacini|4191955|1777
+hr|a bacino di san marco|4193732|2848
+hr|a ca d oro|4196580|1535
+hr|a ca rezzonico|4198115|2017
+hr|a canal grande|4200132|2054
+hr|a canale della giudecca|4202186|3023
+hr|a cannaregio|4205209|1663
+hr|a castello|4206872|1499
+hr|a celestia|4208371|1848
+hr|a cimitero|4210219|1850
+hr|a cimitero di san michele|4212069|3122
+hr|a colonna|4215191|1662
+hr|a crea|4216853|2274
+hr|a dorsoduro|4219127|1675
+hr|a ferrovia|4220802|2110
+hr|a fondamente nove|4222912|2979
+hr|a giardini|4225891|1766
+hr|a giardini della biennale|4227657|2860
+hr|a giudecca|4230517|1921
+hr|a guglie|4232438|1534
+hr|a laguna di venezia|4233972|2407
+hr|a lido|4236379|1432
+hr|a murano|4237811|1386
+hr|a murano faro|4239197|1776
+hr|a orto|4240973|1452
+hr|a ospedale|4242425|1792
+hr|a palanca|4244217|1725
+hr|a piazza san marco|4245942|2354
+hr|a piazzale roma|4248296|2061
+hr|a ponte dell accademia|4250357|2759
+hr|a ponte della costituzione|4253116|3111
+hr|a ponte di rialto|4256227|2483
+hr|a punta della dogana|4258710|2651
+hr|a redentore|4261361|1697
+hr|a rialto|4263058|1533
+hr|a rialto mercato|4264591|2468
+hr|a riva de biasio|4267059|1838
+hr|a sacca fisola|4268897|1864
+hr|a salute|4270761|2009
+hr|a san alvise|4272770|1725
+hr|a san basilio|4274495|1713
+hr|a san giorgio|4276208|1756
+hr|a san giorgio maggiore|4277964|2419
+hr|a san marco|4280383|2294
+hr|a san marco giardinetti|4282677|2968
+hr|a san marco vallaresso|4285645|2838
+hr|a san marcuola|4288483|1900
+hr|a san michele|4290383|1682
+hr|a san pietro di castello|4292065|2840
+hr|a san polo|4294905|1555
+hr|a san samuele|4296460|1729
+hr|a san servolo|4298189|1831
+hr|a san silvestro|4300020|2082
+hr|a san stae|4302102|1822
+hr|a san toma|4303924|1609
+hr|a san zaccaria|4305533|1856
+hr|a sant angelo|4307389|2590
+hr|a sant elena|4309979|1580
+hr|a santa croce|4311559|2066
+hr|a santa maria del giglio|4313625|3007
+hr|a santa maria della salute|4316632|3016
+hr|a santa marta|4319648|1829
+hr|a spirito santo|4321477|2252
+hr|a tre archi|4323729|1804
+hr|a tronchetto|4325533|2123
+hr|a tronchetto mercato|4327656|2962
+hr|a zattere|4330618|1673
+hr|a zitelle|4332291|1821
+hr|attenzione vedo un arma ripeto sono armati|4334112|5468
+hr|ce l ho in vista lo seguo|4339580|3456
+hr|ce l ho non scappa|4343036|3389
+hr|destra destra|4346425|2809
+hr|di nuovo nel faro|4349234|2110
+hr|e fermo resto finche salite|4351344|3824
+hr|e fermo tutto vostro|4355168|4336
+hr|e sotto il ponte non lo vedo|4359504|3379
+hr|eccolo l ho ripreso|4362883|2227
+hr|falco uno devo rientrare|4365110|2939
+hr|falco uno in volo arrivo da voi|4368049|3442
+hr|falco uno in volo arrivo sopra di voi|4371491|4863
+hr|falco uno li ho sotto il faro le pattuglie arrivano|4376354|5868
+hr|falco uno rientra buon lavoro ragazzi|4382222|4692
+hr|falco uno rientra buona fortuna|4386914|4382
+hr|falco uno vi raggiungo tenetelo d occhio|4391296|5496
+hr|falco uno vi vedo ho il motoscafo sotto il faro|4396792|6719
+hr|fiamme a poppa vanno alla deriva|4403511|4183
+hr|gira a destra|4407694|1807
+hr|gira a destra gira a destra|4409501|3777
+hr|gira a sinistra|4413278|2077
+hr|gira a sinistra adesso|4415355|2575
+hr|ho carburante per poco ancora|4417930|3651
+hr|il motore e esploso stanno rallentando|4421581|5277
+hr|il motore fuma stanno rallentando|4426858|4120
+hr|l ho perso sotto il ponte|4430978|2558
+hr|l ho preso nel faro lo seguo|4433536|3777
+hr|le case me lo coprono mi sposto|4437313|4379
+hr|li ho persi tra le case giro largo|4441692|3767
+hr|lo illumino io voi stategli dietro|4445459|4433
+hr|lo vedo di nuovo|4449892|2079
+hr|non lo vedo mi alzo sopra i tetti|4451971|3769
+hr|persi sono sotto un ponte aspetto dall altra parte|4455740|6783
+hr|poco carburante fra due minuti rientro|4462523|4441
+hr|prende a destra|4466964|1788
+hr|prende a sinistra|4468752|1824
+hr|ripresi sono di nuovo sotto il faro|4470576|5150
+hr|s infila in un canale stretto attenti|4475726|4344
+hr|si e fermato resto finche salite|4480070|4970
+hr|si e fermato vi faccio luce|4485040|3859
+hr|sinistra sinistra|4488899|2709
+hr|sono fermi resto sopra e faccio luce|4491608|4753
+hr|troppo vento qui sopra mi tengo alto|4496361|3419
+hr|va verso la laguna aperta|4499780|2872
+hr|visto resto sopra di lui|4502652|4001
+hr|zona accademia|4506653|1724
+hr|zona arsenale|4508377|1707
+hr|zona bacini|4510084|1561
+hr|zona bacino di san marco|4511645|3014
+hr|zona ca d oro|4514659|1633
+hr|zona ca rezzonico|4516292|2939
+hr|zona canal grande|4519231|2017
+hr|zona canale della giudecca|4521248|2877
+hr|zona cannaregio|4524125|1733
+hr|zona castello|4525858|1798
+hr|zona celestia|4527656|1811
+hr|zona cimitero|4529467|2113
+hr|zona cimitero di san michele|4531580|3306
+hr|zona colonna|4534886|1639
+hr|zona crea|4536525|1403
+hr|zona dorsoduro|4537928|1779
+hr|zona ferrovia|4539707|1771
+hr|zona fondamente nove|4541478|2685
+hr|zona giardini|4544163|1692
+hr|zona giardini della biennale|4545855|3683
+hr|zona giudecca|4549538|1587
+hr|zona guglie|4551125|1523
+hr|zona laguna di venezia|4552648|2790
+hr|zona lido|4555438|1407
+hr|zona murano|4556845|1372
+hr|zona murano faro|4558217|2416
+hr|zona orto|4560633|1370
+hr|zona ospedale|4562003|1875
+hr|zona palanca|4563878|1466
+hr|zona piazza san marco|4565344|2656
+hr|zona piazzale roma|4568000|2365
+hr|zona ponte dell accademia|4570365|3072
+hr|zona ponte della costituzione|4573437|3581
+hr|zona ponte di rialto|4577018|2664
+hr|zona punta della dogana|4579682|2586
+hr|zona redentore|4582268|1806
+hr|zona rialto|4584074|1724
+hr|zona rialto mercato|4585798|2907
+hr|zona riva de biasio|4588705|2558
+hr|zona sacca fisola|4591263|2201
+hr|zona salute|4593464|1635
+hr|zona san alvise|4595099|1858
+hr|zona san basilio|4596957|2655
+hr|zona san giorgio|4599612|2226
+hr|zona san giorgio maggiore|4601838|2968
+hr|zona san marco|4604806|1820
+hr|zona san marco giardinetti|4606626|2960
+hr|zona san marco vallaresso|4609586|2943
+hr|zona san marcuola|4612529|2637
+hr|zona san michele|4615166|1883
+hr|zona san pietro di castello|4617049|3387
+hr|zona san polo|4620436|1804
+hr|zona san samuele|4622240|2661
+hr|zona san servolo|4624901|2490
+hr|zona san silvestro|4627391|2460
+hr|zona san stae|4629851|1737
+hr|zona san toma|4631588|1663
+hr|zona san zaccaria|4633251|2171
+hr|zona sant angelo|4635422|1950
+hr|zona sant elena|4637372|1787
+hr|zona santa croce|4639159|2317
+hr|zona santa maria del giglio|4641476|3424
+hr|zona santa maria della salute|4644900|3426
+hr|zona santa marta|4648326|2243
+hr|zona spirito santo|4650569|2563
+hr|zona tre archi|4653132|1976
+hr|zona tronchetto|4655108|1861
+hr|zona tronchetto mercato|4656969|2838
+hr|zona zattere|4659807|1687
+hr|zona zitelle|4661494|1835
+hh|gettate le armi in acqua|4663329|4408
+hh|non avete dove andare fermatevi subito|4667737|7991
+hh|polizia fermate la barca|4675728|6619
+hh|restate fermi dove siete|4682347|5025
+hh|spegnete i motori e alzate le mani|4687372|7545
+hh|vi stiamo seguendo dall alto fermatevi|4694917|7891
+p0|a accademia|4702808|1725
+p0|a arsenale|4704533|1926
+p0|a bacini|4706459|1516
+p0|a bacino di san marco|4707975|3027
+p0|a ca d oro|4711002|1901
+p0|a ca rezzonico|4712903|2310
+p0|a canal grande|4715213|1830
+p0|a canale della giudecca|4717043|3092
+p0|a cannaregio|4720135|1653
+p0|a castello|4721788|1550
+p0|a celestia|4723338|2069
+p0|a cimitero|4725407|1774
+p0|a cimitero di san michele|4727181|3129
+p0|a colonna|4730310|1387
+p0|a crea|4731697|1206
+p0|a dorsoduro|4732903|2006
+p0|a ferrovia|4734909|2032
+p0|a fondamente nove|4736941|2923
+p0|a giardini|4739864|1725
+p0|a giardini della biennale|4741589|3714
+p0|a giudecca|4745303|1994
+p0|a guglie|4747297|1768
+p0|a laguna di venezia|4749065|2337
+p0|a lido|4751402|1438
+p0|a murano|4752840|1549
+p0|a murano faro|4754389|2383
+p0|a orto|4756772|1506
+p0|a ospedale|4758278|1391
+p0|a palanca|4759669|1653
+p0|a piazza san marco|4761322|2163
+p0|a piazzale roma|4763485|1905
+p0|a ponte dell accademia|4765390|2424
+p0|a ponte della costituzione|4767814|3046
+p0|a ponte di rialto|4770860|2276
+p0|a punta della dogana|4773136|2588
+p0|a redentore|4775724|1957
+p0|a rialto|4777681|1423
+p0|a rialto mercato|4779104|2109
+p0|a riva de biasio|4781213|1862
+p0|a sacca fisola|4783075|1743
+p0|a salute|4784818|1853
+p0|a san alvise|4786671|1792
+p0|a san basilio|4788463|2837
+p0|a san giorgio|4791300|1590
+p0|a san giorgio maggiore|4792890|2447
+p0|a san marco|4795337|1357
+p0|a san marco giardinetti|4796694|2901
+p0|a san marco vallaresso|4799595|3009
+p0|a san marcuola|4802604|1924
+p0|a san michele|4804528|2126
+p0|a san pietro di castello|4806654|2649
+p0|a san polo|4809303|1417
+p0|a san samuele|4810720|3139
+p0|a san servolo|4813859|2617
+p0|a san silvestro|4816476|3092
+p0|a san stae|4819568|1924
+p0|a san toma|4821492|1525
+p0|a san zaccaria|4823017|2270
+p0|a sant angelo|4825287|1977
+p0|a sant elena|4827264|2708
+p0|a santa croce|4829972|2001
+p0|a santa maria del giglio|4831973|2865
+p0|a santa maria della salute|4834838|2710
+p0|a santa marta|4837548|1953
+p0|a spirito santo|4839501|3732
+p0|a tre archi|4843233|2272
+p0|a tronchetto|4845505|1537
+p0|a tronchetto mercato|4847042|2512
+p0|a zattere|4849554|2013
+p0|a zitelle|4851567|1736
+p0|accademia|4853303|1342
+p0|affidata ai sanitari|4854645|2421
+p0|affidato ai volontari|4857066|2389
+p0|arriviamo in pochi minuti|4859455|2964
+p0|arsenale|4862419|1701
+p0|autori fuggiti a piedi|4864120|3089
+p0|bacini|4867209|1354
+p0|bacino di san marco|4868563|2340
+p0|barca ritrovata abbandonata|4870903|3439
+p0|ca d oro|4874342|1565
+p0|ca rezzonico|4875907|2021
+p0|canal grande|4877928|1907
+p0|canale della giudecca|4879835|2457
+p0|canale liberato|4882292|2422
+p0|cannaregio|4884714|1482
+p0|castello|4886196|1262
+p0|ce l abbiamo davanti non passa|4887458|4049
+p0|celestia|4891507|1483
+p0|cimitero|4892990|1234
+p0|cimitero di san michele|4894224|2775
+p0|colonna|4896999|1043
+p0|colpi d arma da fuoco state bassi|4898042|5137
+p0|consegnata al proprietario|4903179|3022
+p0|crea|4906201|962
+p0|dietro e chiuso non passano|4907163|3436
+p0|divisi si sono calmati|4910599|4161
+p0|dorsoduro|4914760|1659
+p0|e fermo e circondato|4916419|4814
+p0|fermata e sanzionata|4921233|2882
+p0|fermata fusibile sostituito|4924115|4417
+p0|fermate due persone|4928532|3048
+p0|ferrovia|4931580|1558
+p0|fondamente nove|4933138|1926
+p0|gia a riva sta bene|4935064|2917
+p0|gia andati via|4937981|1805
+p0|giardini|4939786|1506
+p0|giardini della biennale|4941292|3174
+p0|giudecca|4944466|1316
+p0|gli tagliamo la strada noi|4945782|3720
+p0|guglie|4949502|1160
+p0|identificati tutti|4950662|2314
+p0|individuata l impresa|4952976|2285
+p0|inseguiti e fermati|4955261|3467
+p0|intervenuti i vigili del fuoco|4958728|3617
+p0|laguna di venezia|4962345|2429
+p0|li prendiamo in consegna noi andate pure|4964774|5288
+p0|li vedo arrivo da destra|4970062|4252
+p0|lido|4974314|1099
+p0|lo teniamo da questo lato|4975413|2510
+p0|murano|4977923|1202
+p0|murano faro|4979125|1993
+p0|musica abbassata tutto rientrato|4981118|4039
+p0|nessuna traccia della barca|4985157|2806
+p0|nessuno sul posto|4987963|2207
+p0|orto|4990170|842
+p0|ospedale|4991012|1584
+p0|palanca|4992596|886
+p0|passaggio terminato|4993482|2604
+p0|passato con la marea|4996086|2279
+p0|pattuglia due|4998365|1500
+p0|pattuglia sei|4999865|1759
+p0|persi di vista verso la laguna|5001624|3458
+p0|piazza san marco|5005082|1945
+p0|piazzale roma|5007027|1491
+p0|ponte dell accademia|5008518|2386
+p0|ponte della costituzione|5010904|2678
+p0|ponte di rialto|5013582|2029
+p0|proprietario rintracciato barca spostata|5015611|4708
+p0|punta della dogana|5020319|2370
+p0|raccolta la denuncia|5022689|2793
+p0|recuperata e ormeggiata|5025482|3316
+p0|recuperato sta bene|5028798|3285
+p0|redentore|5032083|1293
+p0|rialto|5033376|1045
+p0|rialto mercato|5034421|1838
+p0|ricerche in corso|5036259|2668
+p0|ricevuto andiamo noi|5038927|3061
+p0|ricevuto arriviamo a darvi una mano|5041988|3966
+p0|richiamati e allontanati|5045954|3133
+p0|rilievi fatti constatazione firmata|5049087|5402
+p0|ripartiti da soli|5054489|2243
+p0|riva de biasio|5056732|1911
+p0|sacca fisola|5058643|1857
+p0|salute|5060500|1347
+p0|san alvise|5061847|1966
+p0|san basilio|5063813|1930
+p0|san giorgio|5065743|1916
+p0|san giorgio maggiore|5067659|2263
+p0|san marco|5069922|1576
+p0|san marco giardinetti|5071498|2957
+p0|san marco vallaresso|5074455|2476
+p0|san marcuola|5076931|2083
+p0|san michele|5079014|1864
+p0|san pietro di castello|5080878|3276
+p0|san polo|5084154|1607
+p0|san samuele|5085761|2101
+p0|san servolo|5087862|1993
+p0|san silvestro|5089855|2288
+p0|san stae|5092143|1505
+p0|san toma|5093648|1494
+p0|san zaccaria|5095142|1941
+p0|sant angelo|5097083|1767
+p0|sant elena|5098850|1755
+p0|santa croce|5100605|1920
+p0|santa maria del giglio|5102525|2933
+p0|santa maria della salute|5105458|3030
+p0|santa marta|5108488|1793
+p0|sanzionato|5110281|1597
+p0|sequestrate le ceste|5111878|2854
+p0|siamo dietro di voi lo chiudiamo|5114732|3343
+p0|siamo in zona ci pensiamo noi|5118075|3495
+p0|siamo sul posto|5121570|1850
+p0|solo danni leggeri|5123420|2289
+p0|spirito santo|5125709|1784
+p0|trainata a riva|5127493|2111
+p0|tre archi|5129604|1439
+p0|tronchetto|5131043|1527
+p0|tronchetto mercato|5132570|1961
+p0|tutti in salvo|5134531|2109
+p0|tutto sotto controllo bel lavoro|5136640|4001
+p0|usciti e sanzionati|5140641|2946
+p0|verbale fatto|5143587|1801
+p0|viabilita ripristinata|5145388|3171
+p0|zattere|5148559|1331
+p0|zitelle|5149890|1454
+p1|a accademia|5151344|1406
+p1|a arsenale|5152750|1588
+p1|a bacini|5154338|1341
+p1|a bacino di san marco|5155679|2311
+p1|a ca d oro|5157990|1382
+p1|a ca rezzonico|5159372|1837
+p1|a canal grande|5161209|1624
+p1|a canale della giudecca|5162833|2471
+p1|a cannaregio|5165304|1645
+p1|a castello|5166949|1412
+p1|a celestia|5168361|1752
+p1|a cimitero|5170113|1517
+p1|a cimitero di san michele|5171630|2332
+p1|a colonna|5173962|1259
+p1|a crea|5175221|1277
+p1|a dorsoduro|5176498|1685
+p1|a ferrovia|5178183|1385
+p1|a fondamente nove|5179568|1973
+p1|a giardini|5181541|1305
+p1|a giardini della biennale|5182846|2495
+p1|a giudecca|5185341|1694
+p1|a guglie|5187035|1552
+p1|a laguna di venezia|5188587|2047
+p1|a lido|5190634|1006
+p1|a murano|5191640|1234
+p1|a murano faro|5192874|1734
+p1|a orto|5194608|1128
+p1|a ospedale|5195736|1322
+p1|a palanca|5197058|1479
+p1|a piazza san marco|5198537|1807
+p1|a piazzale roma|5200344|2036
+p1|a ponte dell accademia|5202380|2388
+p1|a ponte della costituzione|5204768|2789
+p1|a ponte di rialto|5207557|1948
+p1|a punta della dogana|5209505|2344
+p1|a redentore|5211849|1519
+p1|a rialto|5213368|1342
+p1|a rialto mercato|5214710|1955
+p1|a riva de biasio|5216665|1830
+p1|a sacca fisola|5218495|1768
+p1|a salute|5220263|1639
+p1|a san alvise|5221902|1680
+p1|a san basilio|5223582|1826
+p1|a san giorgio|5225408|1436
+p1|a san giorgio maggiore|5226844|2097
+p1|a san marco|5228941|1616
+p1|a san marco giardinetti|5230557|2623
+p1|a san marco vallaresso|5233180|2486
+p1|a san marcuola|5235666|2029
+p1|a san michele|5237695|1847
+p1|a san pietro di castello|5239542|2506
+p1|a san polo|5242048|1641
+p1|a san samuele|5243689|1560
+p1|a san servolo|5245249|1759
+p1|a san silvestro|5247008|2045
+p1|a san stae|5249053|1453
+p1|a san toma|5250506|1615
+p1|a san zaccaria|5252121|1824
+p1|a sant angelo|5253945|1829
+p1|a sant elena|5255774|1623
+p1|a santa croce|5257397|1610
+p1|a santa maria del giglio|5259007|2507
+p1|a santa maria della salute|5261514|2646
+p1|a santa marta|5264160|1584
+p1|a spirito santo|5265744|1635
+p1|a tre archi|5267379|1523
+p1|a tronchetto|5268902|1483
+p1|a tronchetto mercato|5270385|2212
+p1|a zattere|5272597|1709
+p1|a zitelle|5274306|1609
+p1|accademia|5275915|1414
+p1|affidata ai sanitari|5277329|2190
+p1|affidato ai volontari|5279519|2561
+p1|arriviamo in pochi minuti|5282080|2217
+p1|arsenale|5284297|1350
+p1|autori fuggiti a piedi|5285647|2351
+p1|bacini|5287998|1320
+p1|bacino di san marco|5289318|2122
+p1|barca ritrovata abbandonata|5291440|2990
+p1|ca d oro|5294430|1450
+p1|ca rezzonico|5295880|1746
+p1|canal grande|5297626|1562
+p1|canale della giudecca|5299188|2143
+p1|canale liberato|5301331|1985
+p1|cannaregio|5303316|1564
+p1|castello|5304880|1344
+p1|ce l abbiamo davanti non passa|5306224|2727
+p1|celestia|5308951|1456
+p1|cimitero|5310407|1336
+p1|cimitero di san michele|5311743|2376
+p1|colonna|5314119|1033
+p1|colpi d arma da fuoco state bassi|5315152|3526
+p1|consegnata al proprietario|5318678|2610
+p1|crea|5321288|1098
+p1|dietro e chiuso non passano|5322386|3355
+p1|divisi si sono calmati|5325741|2920
+p1|dorsoduro|5328661|1678
+p1|e fermo e circondato|5330339|2846
+p1|fermata e sanzionata|5333185|2388
+p1|fermata fusibile sostituito|5335573|3638
+p1|fermate due persone|5339211|2141
+p1|ferrovia|5341352|1193
+p1|fondamente nove|5342545|1724
+p1|gia a riva sta bene|5344269|2168
+p1|gia andati via|5346437|1673
+p1|giardini|5348110|1308
+p1|giardini della biennale|5349418|2390
+p1|giudecca|5351808|1206
+p1|gli tagliamo la strada noi|5353014|2241
+p1|guglie|5355255|1031
+p1|identificati tutti|5356286|2067
+p1|individuata l impresa|5358353|2326
+p1|inseguiti e fermati|5360679|2681
+p1|intervenuti i vigili del fuoco|5363360|2879
+p1|laguna di venezia|5366239|1868
+p1|li prendiamo in consegna noi andate pure|5368107|3734
+p1|li vedo arrivo da destra|5371841|3185
+p1|lido|5375026|987
+p1|lo teniamo da questo lato|5376013|2095
+p1|murano|5378108|1176
+p1|murano faro|5379284|1808
+p1|musica abbassata tutto rientrato|5381092|3697
+p1|nessuna traccia della barca|5384789|2730
+p1|nessuno sul posto|5387519|2088
+p1|orto|5389607|908
+p1|ospedale|5390515|1392
+p1|palanca|5391907|1226
+p1|passaggio terminato|5393133|1875
+p1|passato con la marea|5395008|1836
+p1|pattuglia sette|5396844|1589
+p1|pattuglia tre|5398433|1507
+p1|persi di vista verso la laguna|5399940|2828
+p1|piazza san marco|5402768|1814
+p1|piazzale roma|5404582|1589
+p1|ponte dell accademia|5406171|2051
+p1|ponte della costituzione|5408222|2488
+p1|ponte di rialto|5410710|1582
+p1|proprietario rintracciato barca spostata|5412292|4367
+p1|punta della dogana|5416659|1644
+p1|raccolta la denuncia|5418303|1993
+p1|recuperata e ormeggiata|5420296|2884
+p1|recuperato sta bene|5423180|2250
+p1|redentore|5425430|1427
+p1|rialto|5426857|1167
+p1|rialto mercato|5428024|1572
+p1|ricerche in corso|5429596|1830
+p1|ricevuto andiamo noi|5431426|2480
+p1|ricevuto arriviamo a darvi una mano|5433906|3829
+p1|richiamati e allontanati|5437735|2451
+p1|rilievi fatti constatazione firmata|5440186|4582
+p1|ripartiti da soli|5444768|2060
+p1|riva de biasio|5446828|1872
+p1|sacca fisola|5448700|1645
+p1|salute|5450345|1216
+p1|san alvise|5451561|1598
+p1|san basilio|5453159|1465
+p1|san giorgio|5454624|1514
+p1|san giorgio maggiore|5456138|2264
+p1|san marco|5458402|1342
+p1|san marco giardinetti|5459744|2402
+p1|san marco vallaresso|5462146|2081
+p1|san marcuola|5464227|1548
+p1|san michele|5465775|1415
+p1|san pietro di castello|5467190|2122
+p1|san polo|5469312|1308
+p1|san samuele|5470620|1632
+p1|san servolo|5472252|1440
+p1|san silvestro|5473692|1668
+p1|san stae|5475360|1314
+p1|san toma|5476674|1271
+p1|san zaccaria|5477945|1684
+p1|sant angelo|5479629|1476
+p1|sant elena|5481105|1283
+p1|santa croce|5482388|1645
+p1|santa maria del giglio|5484033|2368
+p1|santa maria della salute|5486401|2225
+p1|santa marta|5488626|1450
+p1|sanzionato|5490076|1641
+p1|sequestrate le ceste|5491717|2243
+p1|siamo dietro di voi lo chiudiamo|5493960|2738
+p1|siamo in zona ci pensiamo noi|5496698|3049
+p1|siamo sul posto|5499747|1672
+p1|solo danni leggeri|5501419|2194
+p1|spirito santo|5503613|1679
+p1|trainata a riva|5505292|1766
+p1|tre archi|5507058|1209
+p1|tronchetto|5508267|1153
+p1|tronchetto mercato|5509420|1893
+p1|tutti in salvo|5511313|1701
+p1|tutto sotto controllo bel lavoro|5513014|3895
+p1|usciti e sanzionati|5516909|1901
+p1|verbale fatto|5518810|2217
+p1|viabilita ripristinata|5521027|2637
+p1|zattere|5523664|1347
+p1|zitelle|5525011|1268
+p2|a accademia|5526279|1478
+p2|a arsenale|5527757|1782
+p2|a bacini|5529539|1574
+p2|a bacino di san marco|5531113|2241
+p2|a ca d oro|5533354|1512
+p2|a ca rezzonico|5534866|1956
+p2|a canal grande|5536822|1803
+p2|a canale della giudecca|5538625|2664
+p2|a cannaregio|5541289|1556
+p2|a castello|5542845|1499
+p2|a celestia|5544344|1668
+p2|a cimitero|5546012|1523
+p2|a cimitero di san michele|5547535|2423
+p2|a colonna|5549958|1426
+p2|a crea|5551384|1390
+p2|a dorsoduro|5552774|1589
+p2|a ferrovia|5554363|1630
+p2|a fondamente nove|5555993|2146
+p2|a giardini|5558139|1677
+p2|a giardini della biennale|5559816|2618
+p2|a giudecca|5562434|1604
+p2|a guglie|5564038|1851
+p2|a laguna di venezia|5565889|2262
+p2|a lido|5568151|1242
+p2|a murano|5569393|1295
+p2|a murano faro|5570688|1937
+p2|a orto|5572625|1295
+p2|a ospedale|5573920|1502
+p2|a palanca|5575422|1568
+p2|a piazza san marco|5576990|1889
+p2|a piazzale roma|5578879|1833
+p2|a ponte dell accademia|5580712|2294
+p2|a ponte della costituzione|5583006|2785
+p2|a ponte di rialto|5585791|2053
+p2|a punta della dogana|5587844|2419
+p2|a redentore|5590263|1672
+p2|a rialto|5591935|1284
+p2|a rialto mercato|5593219|2108
+p2|a riva de biasio|5595327|2069
+p2|a sacca fisola|5597396|1867
+p2|a salute|5599263|1304
+p2|a san alvise|5600567|1812
+p2|a san basilio|5602379|1622
+p2|a san giorgio|5604001|1605
+p2|a san giorgio maggiore|5605606|2460
+p2|a san marco|5608066|1619
+p2|a san marco giardinetti|5609685|2480
+p2|a san marco vallaresso|5612165|2326
+p2|a san marcuola|5614491|1811
+p2|a san michele|5616302|1716
+p2|a san pietro di castello|5618018|2560
+p2|a san polo|5620578|1479
+p2|a san samuele|5622057|1727
+p2|a san servolo|5623784|1621
+p2|a san silvestro|5625405|1860
+p2|a san stae|5627265|1777
+p2|a san toma|5629042|1441
+p2|a san zaccaria|5630483|1945
+p2|a sant angelo|5632428|1691
+p2|a sant elena|5634119|1514
+p2|a santa croce|5635633|1736
+p2|a santa maria del giglio|5637369|2625
+p2|a santa maria della salute|5639994|2524
+p2|a santa marta|5642518|1748
+p2|a spirito santo|5644266|1854
+p2|a tre archi|5646120|1753
+p2|a tronchetto|5647873|1487
+p2|a tronchetto mercato|5649360|2299
+p2|a zattere|5651659|1672
+p2|a zitelle|5653331|1697
+p2|accademia|5655028|1396
+p2|affidata ai sanitari|5656424|2248
+p2|affidato ai volontari|5658672|2373
+p2|arriviamo in pochi minuti|5661045|2341
+p2|arsenale|5663386|1426
+p2|autori fuggiti a piedi|5664812|2663
+p2|bacini|5667475|1157
+p2|bacino di san marco|5668632|2183
+p2|barca ritrovata abbandonata|5670815|2764
+p2|ca d oro|5673579|1221
+p2|ca rezzonico|5674800|1746
+p2|canal grande|5676546|1848
+p2|canale della giudecca|5678394|2163
+p2|canale liberato|5680557|1839
+p2|cannaregio|5682396|1323
+p2|castello|5683719|1368
+p2|ce l abbiamo davanti non passa|5685087|2989
+p2|celestia|5688076|1295
+p2|cimitero|5689371|1303
+p2|cimitero di san michele|5690674|2591
+p2|colonna|5693265|1191
+p2|colpi d arma da fuoco state bassi|5694456|4518
+p2|consegnata al proprietario|5698974|2478
+p2|crea|5701452|1027
+p2|dietro e chiuso non passano|5702479|3362
+p2|divisi si sono calmati|5705841|2907
+p2|dorsoduro|5708748|1618
+p2|e fermo e circondato|5710366|3716
+p2|fermata e sanzionata|5714082|2454
+p2|fermata fusibile sostituito|5716536|4021
+p2|fermate due persone|5720557|2465
+p2|ferrovia|5723022|1350
+p2|fondamente nove|5724372|1772
+p2|gia a riva sta bene|5726144|2282
+p2|gia andati via|5728426|2064
+p2|giardini|5730490|1190
+p2|giardini della biennale|5731680|2470
+p2|giudecca|5734150|1272
+p2|gli tagliamo la strada noi|5735422|2509
+p2|guglie|5737931|1136
+p2|identificati tutti|5739067|2125
+p2|individuata l impresa|5741192|2277
+p2|inseguiti e fermati|5743469|2587
+p2|intervenuti i vigili del fuoco|5746056|2718
+p2|laguna di venezia|5748774|2252
+p2|li prendiamo in consegna noi andate pure|5751026|4646
+p2|li vedo arrivo da destra|5755672|3168
+p2|lido|5758840|1547
+p2|lo teniamo da questo lato|5760387|2277
+p2|murano|5762664|1149
+p2|murano faro|5763813|1511
+p2|musica abbassata tutto rientrato|5765324|3303
+p2|nessuna traccia della barca|5768627|2568
+p2|nessuno sul posto|5771195|1958
+p2|orto|5773153|1069
+p2|ospedale|5774222|1430
+p2|palanca|5775652|1057
+p2|passaggio terminato|5776709|2074
+p2|passato con la marea|5778783|2034
+p2|pattuglia quattro|5780817|1735
+p2|persi di vista verso la laguna|5782552|3008
+p2|piazza san marco|5785560|2065
+p2|piazzale roma|5787625|1664
+p2|ponte dell accademia|5789289|1999
+p2|ponte della costituzione|5791288|2771
+p2|ponte di rialto|5794059|1767
+p2|proprietario rintracciato barca spostata|5795826|4393
+p2|punta della dogana|5800219|1808
+p2|raccolta la denuncia|5802027|2501
+p2|recuperata e ormeggiata|5804528|2733
+p2|recuperato sta bene|5807261|2616
+p2|redentore|5809877|1500
+p2|rialto|5811377|1125
+p2|rialto mercato|5812502|1761
+p2|ricerche in corso|5814263|2244
+p2|ricevuto andiamo noi|5816507|2943
+p2|ricevuto arriviamo a darvi una mano|5819450|3750
+p2|richiamati e allontanati|5823200|2498
+p2|rilievi fatti constatazione firmata|5825698|5115
+p2|ripartiti da soli|5830813|2977
+p2|riva de biasio|5833790|1699
+p2|sacca fisola|5835489|2186
+p2|salute|5837675|1075
+p2|san alvise|5838750|1851
+p2|san basilio|5840601|1637
+p2|san giorgio|5842238|1540
+p2|san giorgio maggiore|5843778|2125
+p2|san marco|5845903|1541
+p2|san marco giardinetti|5847444|2731
+p2|san marco vallaresso|5850175|2350
+p2|san marcuola|5852525|1810
+p2|san michele|5854335|1542
+p2|san pietro di castello|5855877|2667
+p2|san polo|5858544|1335
+p2|san samuele|5859879|1884
+p2|san servolo|5861763|1713
+p2|san silvestro|5863476|1958
+p2|san stae|5865434|1662
+p2|san toma|5867096|1300
+p2|san zaccaria|5868396|1843
+p2|sant angelo|5870239|1984
+p2|sant elena|5872223|1737
+p2|santa croce|5873960|1965
+p2|santa maria del giglio|5875925|2650
+p2|santa maria della salute|5878575|2533
+p2|santa marta|5881108|1527
+p2|sanzionato|5882635|1692
+p2|sequestrate le ceste|5884327|2352
+p2|siamo dietro di voi lo chiudiamo|5886679|2780
+p2|siamo in zona ci pensiamo noi|5889459|3163
+p2|siamo sul posto|5892622|1668
+p2|solo danni leggeri|5894290|2082
+p2|spirito santo|5896372|1809
+p2|trainata a riva|5898181|1950
+p2|tre archi|5900131|1391
+p2|tronchetto|5901522|1329
+p2|tronchetto mercato|5902851|1817
+p2|tutti in salvo|5904668|1572
+p2|tutto sotto controllo bel lavoro|5906240|3307
+p2|usciti e sanzionati|5909547|2532
+p2|verbale fatto|5912079|1568
+p2|viabilita ripristinata|5913647|2617
+p2|zattere|5916264|1260
+p2|zitelle|5917524|1420
+p3|a accademia|5918944|1871
+p3|a arsenale|5920815|1966
+p3|a bacini|5922781|1816
+p3|a bacino di san marco|5924597|3006
+p3|a ca d oro|5927603|1873
+p3|a ca rezzonico|5929476|2324
+p3|a canal grande|5931800|2442
+p3|a canale della giudecca|5934242|2914
+p3|a cannaregio|5937156|1855
+p3|a castello|5939011|1737
+p3|a celestia|5940748|2234
+p3|a cimitero|5942982|2045
+p3|a cimitero di san michele|5945027|3456
+p3|a colonna|5948483|1732
+p3|a crea|5950215|1613
+p3|a dorsoduro|5951828|2010
+p3|a ferrovia|5953838|2027
+p3|a fondamente nove|5955865|2563
+p3|a giardini|5958428|2127
+p3|a giardini della biennale|5960555|3442
+p3|a giudecca|5963997|1919
+p3|a guglie|5965916|2012
+p3|a laguna di venezia|5967928|2583
+p3|a lido|5970511|1642
+p3|a murano|5972153|1589
+p3|a murano faro|5973742|2252
+p3|a orto|5975994|1528
+p3|a ospedale|5977522|2081
+p3|a palanca|5979603|2050
+p3|a piazza san marco|5981653|2493
+p3|a piazzale roma|5984146|2239
+p3|a ponte dell accademia|5986385|2770
+p3|a ponte della costituzione|5989155|3301
+p3|a ponte di rialto|5992456|2449
+p3|a punta della dogana|5994905|2990
+p3|a redentore|5997895|2148
+p3|a rialto|6000043|1781
+p3|a rialto mercato|6001824|2502
+p3|a riva de biasio|6004326|2301
+p3|a sacca fisola|6006627|2310
+p3|a salute|6008937|1843
+p3|a san alvise|6010780|2052
+p3|a san basilio|6012832|2118
+p3|a san giorgio|6014950|2144
+p3|a san giorgio maggiore|6017094|2808
+p3|a san marco|6019902|2115
+p3|a san marco giardinetti|6022017|2994
+p3|a san marco vallaresso|6025011|2971
+p3|a san marcuola|6027982|2265
+p3|a san michele|6030247|2004
+p3|a san pietro di castello|6032251|3231
+p3|a san polo|6035482|2212
+p3|a san samuele|6037694|2176
+p3|a san servolo|6039870|2232
+p3|a san silvestro|6042102|2328
+p3|a san stae|6044430|1967
+p3|a san toma|6046397|1888
+p3|a san zaccaria|6048285|2208
+p3|a sant angelo|6050493|2056
+p3|a sant elena|6052549|2067
+p3|a santa croce|6054616|2265
+p3|a santa maria del giglio|6056881|3048
+p3|a santa maria della salute|6059929|3311
+p3|a santa marta|6063240|2152
+p3|a spirito santo|6065392|2568
+p3|a tre archi|6067960|2090
+p3|a tronchetto|6070050|2054
+p3|a tronchetto mercato|6072104|2972
+p3|a zattere|6075076|1934
+p3|a zitelle|6077010|2225
+p3|accademia|6079235|1773
+p3|affidata ai sanitari|6081008|2845
+p3|affidato ai volontari|6083853|2709
+p3|arriviamo in pochi minuti|6086562|3181
+p3|arsenale|6089743|1903
+p3|autori fuggiti a piedi|6091646|3286
+p3|bacini|6094932|1518
+p3|bacino di san marco|6096450|3118
+p3|barca ritrovata abbandonata|6099568|4071
+p3|ca d oro|6103639|1543
+p3|ca rezzonico|6105182|2252
+p3|canal grande|6107434|1827
+p3|canale della giudecca|6109261|2556
+p3|canale liberato|6111817|2320
+p3|cannaregio|6114137|1655
+p3|castello|6115792|1820
+p3|ce l abbiamo davanti non passa|6117612|3305
+p3|celestia|6120917|1709
+p3|cimitero|6122626|1569
+p3|cimitero di san michele|6124195|3020
+p3|colonna|6127215|1407
+p3|colpi d arma da fuoco state bassi|6128622|4790
+p3|consegnata al proprietario|6133412|2878
+p3|crea|6136290|1250
+p3|dietro e chiuso non passano|6137540|3834
+p3|divisi si sono calmati|6141374|2931
+p3|dorsoduro|6144305|2011
+p3|e fermo e circondato|6146316|3968
+p3|fermata e sanzionata|6150284|2849
+p3|fermata fusibile sostituito|6153133|4227
+p3|fermate due persone|6157360|2683
+p3|ferrovia|6160043|1586
+p3|fondamente nove|6161629|2370
+p3|gia a riva sta bene|6163999|3139
+p3|gia andati via|6167138|2024
+p3|giardini|6169162|1625
+p3|giardini della biennale|6170787|2673
+p3|giudecca|6173460|1672
+p3|gli tagliamo la strada noi|6175132|2906
+p3|guglie|6178038|1399
+p3|identificati tutti|6179437|2558
+p3|individuata l impresa|6181995|2876
+p3|inseguiti e fermati|6184871|2888
+p3|intervenuti i vigili del fuoco|6187759|3712
+p3|laguna di venezia|6191471|2421
+p3|li prendiamo in consegna noi andate pure|6193892|4967
+p3|li vedo arrivo da destra|6198859|4285
+p3|lido|6203144|1338
+p3|lo teniamo da questo lato|6204482|2653
+p3|murano|6207135|1392
+p3|murano faro|6208527|1952
+p3|musica abbassata tutto rientrato|6210479|4476
+p3|nessuna traccia della barca|6214955|3146
+p3|nessuno sul posto|6218101|2621
+p3|orto|6220722|1408
+p3|ospedale|6222130|1566
+p3|palanca|6223696|1521
+p3|passaggio terminato|6225217|2901
+p3|passato con la marea|6228118|2289
+p3|pattuglia cinque|6230407|2261
+p3|persi di vista verso la laguna|6232668|3494
+p3|piazza san marco|6236162|2247
+p3|piazzale roma|6238409|2295
+p3|ponte dell accademia|6240704|2483
+p3|ponte della costituzione|6243187|3179
+p3|ponte di rialto|6246366|2307
+p3|proprietario rintracciato barca spostata|6248673|5280
+p3|punta della dogana|6253953|2348
+p3|raccolta la denuncia|6256301|2660
+p3|recuperata e ormeggiata|6258961|3375
+p3|recuperato sta bene|6262336|2696
+p3|redentore|6265032|1733
+p3|rialto|6266765|1505
+p3|rialto mercato|6268270|2436
+p3|ricerche in corso|6270706|2325
+p3|ricevuto andiamo noi|6273031|2843
+p3|ricevuto arriviamo a darvi una mano|6275874|4426
+p3|richiamati e allontanati|6280300|3621
+p3|rilievi fatti constatazione firmata|6283921|5086
+p3|ripartiti da soli|6289007|2567
+p3|riva de biasio|6291574|2338
+p3|sacca fisola|6293912|2378
+p3|salute|6296290|1436
+p3|san alvise|6297726|1970
+p3|san basilio|6299696|1972
+p3|san giorgio|6301668|1864
+p3|san giorgio maggiore|6303532|2712
+p3|san marco|6306244|1725
+p3|san marco giardinetti|6307969|2770
+p3|san marco vallaresso|6310739|2848
+p3|san marcuola|6313587|2035
+p3|san michele|6315622|1949
+p3|san pietro di castello|6317571|3172
+p3|san polo|6320743|1785
+p3|san samuele|6322528|1913
+p3|san servolo|6324441|2137
+p3|san silvestro|6326578|2192
+p3|san stae|6328770|1720
+p3|san toma|6330490|1778
+p3|san zaccaria|6332268|2093
+p3|sant angelo|6334361|1964
+p3|sant elena|6336325|1699
+p3|santa croce|6338024|2160
+p3|santa maria del giglio|6340184|2937
+p3|santa maria della salute|6343121|3240
+p3|santa marta|6346361|2178
+p3|sanzionato|6348539|1707
+p3|sequestrate le ceste|6350246|2926
+p3|siamo dietro di voi lo chiudiamo|6353172|3978
+p3|siamo in zona ci pensiamo noi|6357150|3788
+p3|siamo sul posto|6360938|2053
+p3|solo danni leggeri|6362991|2354
+p3|spirito santo|6365345|2355
+p3|trainata a riva|6367700|2236
+p3|tre archi|6369936|1616
+p3|tronchetto|6371552|1611
+p3|tronchetto mercato|6373163|2247
+p3|tutti in salvo|6375410|2196
+p3|tutto sotto controllo bel lavoro|6377606|3556
+p3|usciti e sanzionati|6381162|3229
+p3|verbale fatto|6384391|2173
+p3|viabilita ripristinata|6386564|2891
+p3|zattere|6389455|1456
+p3|zitelle|6390911|1462
+m0|a burano|6392373|2555
+m0|a campalto|6394928|2665
+m0|a certosa|6397593|2706
+m0|a control of course no problem|6400299|7323
+m0|a fusina|6407622|2292
+m0|a murano|6409914|2158
+m0|a rialto|6412072|2419
+m0|a san francesco del deserto|6414491|5440
+m0|a san giuliano|6419931|2933
+m0|a sant erasmo|6422864|3454
+m0|a torcello|6426318|2578
+m0|accelera accelera|6428896|4425
+m0|accidenti sono nell altra giacca|6433321|6543
+m0|adesso basta mi sta dando del bugiardo|6439864|8739
+m0|agente buongiorno se serve qualcosa sono qui|6448603|11502
+m0|agente ci siamo gia visti ricorda|6460105|8935
+m0|agente io e la prima volta che mi fermano|6469040|9011
+m0|agente la mia amica sta male non respira bene stavamo andando in ospedale|6478051|15155
+m0|agente meno male che c e qualcuno che controlla qui corrono tutti|6493206|13286
+m0|agente si sta alzando la marea|6506492|7102
+m0|agente vado per laguna da quarant anni|6513594|7623
+m0|ah bene pensavo mi diceva di no|6521217|9342
+m0|ah il motore ne va molto fiero|6530559|8011
+m0|ah meno male pensavo peggio|6538570|7458
+m0|ah siete quelli del verbale buongiorno si fa per dire|6546028|12289
+m0|aiuto da questa parte|6558317|6401
+m0|aiuto qualcuno|6564718|6090
+m0|aiuto qui|6570808|4846
+m0|al cantiere|6575654|2691
+m0|al lido|6578345|2404
+m0|all arsenale|6580749|3097
+m0|alla giudecca|6583846|3148
+m0|alla prossima spero tra dieci anni|6586994|8191
+m0|alla sacca fisola|6595185|3587
+m0|alle vignole|6598772|2832
+m0|allora|6601604|1884
+m0|allora devo piantare radici|6603488|6053
+m0|allora ho finito|6609541|4282
+m0|allora tutto a posto|6613823|3504
+m0|allora vado arrivederci|6617327|6073
+m0|almeno si vede la laguna dalla cella|6623400|5809
+m0|ancora voi mi avete gia controllato|6629209|7529
+m0|ancora voi non ho neanche finito di pagare l altra|6636738|9681
+m0|and we want to see burano|6646419|3946
+m0|and we want to see campalto|6650365|4690
+m0|and we want to see certosa|6655055|4801
+m0|and we want to see fusina|6659856|4149
+m0|and we want to see il cantiere|6664005|4463
+m0|and we want to see il lido|6668468|4467
+m0|and we want to see l arsenale|6672935|5399
+m0|and we want to see la giudecca|6678334|4620
+m0|and we want to see la sacca fisola|6682954|5492
+m0|and we want to see le vignole|6688446|4613
+m0|and we want to see murano|6693059|4061
+m0|and we want to see rialto|6697120|4712
+m0|and we want to see san francesco del deserto|6701832|7047
+m0|and we want to see san giuliano|6708879|6051
+m0|and we want to see sant erasmo|6714930|4723
+m0|and we want to see torcello|6719653|4735
+m0|andate a prendere i ladri invece|6724388|5270
+m0|andavo forte non me ne sono accorto|6729658|7156
+m0|are you serious she s sick|6736814|5042
+m0|arrivederci senza offesa spero di no|6741856|8587
+m0|aspetti aspetti parliamone|6750443|6395
+m0|attento che scotta|6756838|3879
+m0|avete gia controllato tutto l altra volta|6760717|7063
+m0|avete vinto accosto|6767780|4279
+m0|avete visto mio fratello|6772059|3736
+m0|avevo il motore appena sopra il minimo|6775795|6421
+m0|barca di servizio agente|6782216|6175
+m0|basta basta mi arrendo|6788391|6452
+m0|bella giornata per farsi fermare|6794843|5631
+m0|benissimo continuate cosi|6800474|5563
+m0|blow here okay fffff|6806037|7056
+m0|bonjour monsieur l agent un instant j arrete le moteur|6813093|9251
+m0|bonjour on a fait une betise|6822344|4765
+m0|bravissimi il mio agente vi manda i biglietti|6827109|9605
+m0|buenos dias hay algun problema|6836714|7497
+m0|buon lavoro|6844211|3463
+m0|buon lavoro salutatemi i colleghi e copritevi|6847674|10269
+m0|buona giornata e buona marea|6857943|7627
+m0|buongiorno a voi lavorate anche oggi complimenti|6865570|10727
+m0|buongiorno agente ecco tutto|6876297|6538
+m0|buongiorno agente mi dica|6882835|4898
+m0|buongiorno agenti|6887733|4249
+m0|buongiorno agenti prego salite pure|6891982|9415
+m0|buongiorno aspettate che sposto le borse e un disastro qui|6901397|11394
+m0|buongiorno attenti al bordo che e bagnato|6912791|9810
+m0|buongiorno che freddo oggi eh e voi sempre fuori complimenti|6922601|14374
+m0|buongiorno conosco il regolamento meglio di voi|6936975|9948
+m0|buongiorno ho fatto qualcosa|6946923|7104
+m0|buongiorno l ospite e a bordo quando volete partiamo|6954027|11897
+m0|buongiorno mi fermo volentieri tutto a posto|6965924|10924
+m0|buongiorno mi tremano le mani scusi|6976848|8205
+m0|buongiorno spengo il motore|6985053|7100
+m0|buongiorno vado piano come mi avevate detto|6992153|10133
+m0|buono bepi scusi abbaia a tutte le divise|7002286|10027
+m0|burano|7012313|2348
+m0|but everyone is going fast|7014661|5188
+m0|but how do we go back|7019849|4050
+m0|but it s not our boat|7023899|5116
+m0|c e ancora qualcuno guardate|7029015|5059
+m0|c e l elicottero spegni le luci|7034074|6678
+m0|c e lo sconto se pago subito|7040752|4787
+m0|c e qualcosa che non va vero|7045539|4676
+m0|c e una pistola nel gavone non la tocco giuro e li|7050215|11406
+m0|c era corrente a favore non ero io|7061621|7140
+m0|cambiate la settimana scorsa|7068761|4905
+m0|campalto|7073666|2529
+m0|can you turn on the blue lights please|7076195|5229
+m0|capisco dove devo firmare|7081424|6160
+m0|capito agente non succedera piu|7087584|7665
+m0|capito capito lo dico anche a mio cugino che e peggio di me|7095249|11072
+m0|centrale due denunce per motori rubati stanotte|7106321|9306
+m0|centrale la targa risulta rubata|7115627|7657
+m0|centrale nessuna segnalazione su persona e barca|7123284|10421
+m0|centrale nome gia noto per contrabbando|7133705|8252
+m0|certo soffio dove|7141957|4100
+m0|certosa|7146057|2266
+m0|che c e un amico che mi aspetta|7148323|4868
+m0|che giornata manca solo questa|7153191|7335
+m0|che modi questo lo racconto|7160526|6560
+m0|chi io|7167086|2198
+m0|chi me la paga la giornata|7169284|4172
+m0|chiedete|7173456|2127
+m0|ci ho messo dieci anni a pagarla|7175583|6025
+m0|ci siamo gia visti no era tutto in regola|7181608|8420
+m0|ci siete mai stati col tramonto|7190028|5145
+m0|ci sono addosso toglietemeli di torno|7195173|7594
+m0|ci sono solo giubbotti e una cima|7202767|6035
+m0|ci vediamo alla prossima tanto ormai siamo amici|7208802|7815
+m0|ci vuole ancora molto|7216617|3663
+m0|ciao capo|7220280|2232
+m0|cio bella barca la vostra ci facciamo cambio|7222512|9417
+m0|cio proprio me con tutti quelli che passano|7231929|9420
+m0|cioe si|7241349|2313
+m0|col cavolo|7243662|2693
+m0|col cavolo che mi fermo|7246355|3639
+m0|col cavolo che soffio li dentro|7249994|5281
+m0|come faccio tutti i giorni da una vita|7255275|6344
+m0|come le dicevo tutto a posto|7261619|5606
+m0|come le dicevo tutto in regola|7267225|5960
+m0|comunque il problema vero sono le onde lo dico sempre|7273185|9495
+m0|con calma non ho fretta|7282680|5766
+m0|con comodo mi dica lei quando ha finito|7288446|7078
+m0|con tutto quello che succede in laguna proprio qua state|7295524|10947
+m0|confermo tutto agente|7306471|5128
+m0|conosco ogni canale fra qui e burano|7311599|7028
+m0|conosco ogni canale fra qui e campalto|7318627|7010
+m0|conosco ogni canale fra qui e certosa|7325637|7582
+m0|conosco ogni canale fra qui e fusina|7333219|6958
+m0|conosco ogni canale fra qui e il cantiere|7340177|7583
+m0|conosco ogni canale fra qui e il lido|7347760|7741
+m0|conosco ogni canale fra qui e l arsenale|7355501|7733
+m0|conosco ogni canale fra qui e la giudecca|7363234|8558
+m0|conosco ogni canale fra qui e la sacca fisola|7371792|7640
+m0|conosco ogni canale fra qui e le vignole|7379432|6781
+m0|conosco ogni canale fra qui e murano|7386213|6920
+m0|conosco ogni canale fra qui e rialto|7393133|7064
+m0|conosco ogni canale fra qui e san francesco del deserto|7400197|10143
+m0|conosco ogni canale fra qui e san giuliano|7410340|7016
+m0|conosco ogni canale fra qui e sant erasmo|7417356|7976
+m0|conosco ogni canale fra qui e torcello|7425332|6991
+m0|controllo di routine fagli cenno di accostare e guarda i documenti|7432323|12906
+m0|controllo di routine si si dite sempre cosi|7445229|8460
+m0|correte voi eh|7453689|2875
+m0|cosa c e ancora|7456564|3075
+m0|cosi com e uscito dalla fabbrica|7459639|5379
+m0|credo|7465018|1784
+m0|d accordo tre spritz era il compleanno di un collega|7466802|11522
+m0|da burano|7478324|2581
+m0|da campalto|7480905|2770
+m0|da certosa|7483675|2715
+m0|da fusina|7486390|2330
+m0|da mia sorella|7488720|3022
+m0|da murano|7491742|2505
+m0|da rialto|7494247|2575
+m0|da san francesco del deserto|7496822|5353
+m0|da san giuliano|7502175|3294
+m0|da sant erasmo|7505469|3026
+m0|da torcello|7508495|3185
+m0|dai solo il profilo|7511680|5478
+m0|dal cantiere|7517158|2723
+m0|dal lido|7519881|2793
+m0|dall arsenale|7522674|3102
+m0|dalla giudecca|7525776|2783
+m0|dalla sacca fisola|7528559|3660
+m0|dalle vignole|7532219|2973
+m0|danke schon schonen tag noch|7535192|6296
+m0|davvero posso andare grazie grazie|7541488|9673
+m0|davvero posso andare grazie grazie mille|7551161|9838
+m0|del mio capo se si rovina mi ammazza|7560999|8932
+m0|deve proprio aprirlo|7569931|3757
+m0|devo prendere mia figlia a scuola fra dieci minuti|7573688|8264
+m0|devo proprio|7581952|2817
+m0|di la due con il casco hanno preso tutto|7584769|9119
+m0|di mio papa lo sa che l ho presa giuro|7593888|8245
+m0|di nuovo e cambiato qualcosa in un ora|7602133|7920
+m0|di nuovo io vi sto simpatico|7610053|7064
+m0|di un amico mi ha detto prendila pure|7617117|9765
+m0|di un tipo che conosco non mi ricordo il cognome|7626882|9413
+m0|dica pure agente|7636295|4786
+m0|did we do something wrong|7641081|3591
+m0|ditemi in fretta che cambia la marea|7644672|7291
+m0|don t worry he is very friendly|7651963|5994
+m0|dove ho mangiato benissimo|7657957|4385
+m0|dove mi porta la corrente|7662342|4612
+m0|dove mi porta la marea|7666954|4118
+m0|dovevo andare a burano|7671072|4143
+m0|dovevo andare a campalto|7675215|3796
+m0|dovevo andare a certosa|7679011|4717
+m0|dovevo andare a fusina|7683728|4427
+m0|dovevo andare a murano|7688155|3787
+m0|dovevo andare a rialto|7691942|4399
+m0|dovevo andare a san francesco del deserto|7696341|6576
+m0|dovevo andare a san giuliano|7702917|5125
+m0|dovevo andare a sant erasmo|7708042|4897
+m0|dovevo andare a torcello|7712939|4761
+m0|dovevo andare al cantiere|7717700|4457
+m0|dovevo andare al lido|7722157|4603
+m0|dovevo andare all arsenale|7726760|5291
+m0|dovevo andare alla giudecca|7732051|4636
+m0|dovevo andare alla sacca fisola|7736687|5842
+m0|dovevo andare alle vignole|7742529|5116
+m0|dovrebbe essere tutto a posto|7747645|5599
+m0|e a noleggio|7753244|2745
+m0|e adesso burano|7755989|3527
+m0|e adesso campalto|7759516|4162
+m0|e adesso certosa|7763678|3634
+m0|e adesso come torno a casa|7767312|5240
+m0|e adesso da dove passo|7772552|4016
+m0|e adesso fusina|7776568|3584
+m0|e adesso il cantiere|7780152|3872
+m0|e adesso il lido|7784024|4547
+m0|e adesso l arsenale|7788571|4087
+m0|e adesso la giudecca|7792658|3866
+m0|e adesso la sacca fisola|7796524|4638
+m0|e adesso le vignole|7801162|4018
+m0|e adesso murano|7805180|3465
+m0|e adesso rialto|7808645|3759
+m0|e adesso san francesco del deserto|7812404|6144
+m0|e adesso san giuliano|7818548|4053
+m0|e adesso sant erasmo|7822601|4105
+m0|e adesso torcello|7826706|3794
+m0|e adesso vado a burano|7830500|4648
+m0|e adesso vado a campalto|7835148|4742
+m0|e adesso vado a certosa|7839890|5071
+m0|e adesso vado a fusina|7844961|4460
+m0|e adesso vado a murano|7849421|4400
+m0|la strada che faceva mio nonno|7853821|5379
+m0|lasciatemi passare che ho la consegna|7859200|5782
+m0|lascio la barca qui e se me la rubano|7864982|7131
+m0|le ho gia detto com e|7872113|3855
+m0|le luci stamattina funzionavano|7875968|6972
+m0|le manette davvero|7882940|3819
+m0|le vignole|7886759|2646
+m0|le viti sono nuove perche s era grippato|7889405|8689
+m0|li tengo a casa apposta per non bagnarli|7898094|6922
+m0|li vedo attento potrebbero essere armati|7905016|9354
+m0|like this it s hard|7914370|5373
+m0|lo sa chi sono io faccia una telefonata e glielo dicono|7919743|9771
+m0|lo sapevo che finiva cosi|7929514|4532
+m0|lo tiene mio cugino in officina tutto originale|7934046|9727
+m0|look a police boat|7943773|5291
+m0|lui dorme da quando siamo partiti cosa vuole che sappia|7949064|10233
+m0|lui e a casa puo chiamarlo|7959297|6046
+m0|ma che ho fatto chiamo un avvocato|7965343|7716
+m0|ma ci vuole tanto no cosi per sapere|7973059|8181
+m0|ma come a verbale volevo solo essere gentile|7981240|10502
+m0|ma io devo passare|7991742|3489
+m0|ma no e che mi agito quando vedo una divisa|7995231|8453
+m0|ma no si sporca tutto|8003684|5402
+m0|ma non avete altro da fare|8009086|4114
+m0|ma non dormite mai|8013200|3424
+m0|ma non dovevamo andare a burano|8016624|5520
+m0|ma non dovevamo andare a campalto|8022144|5769
+m0|ma non dovevamo andare a certosa|8027913|5222
+m0|ma non dovevamo andare a fusina|8033135|5203
+m0|ma non dovevamo andare a murano|8038338|5001
+m0|ma non dovevamo andare a rialto|8043339|5406
+m0|ma non dovevamo andare a san francesco del deserto|8048745|8087
+m0|ma non dovevamo andare a san giuliano|8056832|6065
+m0|ma non dovevamo andare a sant erasmo|8062897|5820
+m0|ma non dovevamo andare a torcello|8068717|5997
+m0|ma non dovevamo andare al cantiere|8074714|6259
+m0|ma non dovevamo andare al lido|8080973|4834
+m0|ma non dovevamo andare all arsenale|8085807|5896
+m0|ma non dovevamo andare alla giudecca|8091703|5427
+m0|ma non dovevamo andare alla sacca fisola|8097130|6071
+m0|ma non dovevamo andare alle vignole|8103201|5415
+m0|ma perche proprio io|8108616|3355
+m0|ma qui non sono venti all ora|8111971|4224
+m0|ma se andavo pianissimo|8116195|3969
+m0|ma sta scherzando sta male|8120164|5787
+m0|ma tu sei un poliziotto vero|8125951|5445
+m0|magari no sto lavorando|8131396|7235
+m0|mai bevuto in vita mia hic|8138631|6478
+m0|mai capito mai|8145109|5521
+m0|mai fatto prima devo soffiare forte|8150630|7959
+m0|mai presa una multa in vita mia fino a oggi|8158589|10143
+m0|mai stato cosi felice di vedere la polizia|8168732|7487
+m0|me l ha prestata un amico|8176219|3999
+m0|me la tolgono la patente|8180218|5543
+m0|me lo incornicio guardi|8185761|4584
+m0|meno male il motore non parte piu andavamo alla deriva|8190345|10868
+m0|merci beaucoup c est gentil|8201213|3912
+m0|merci bonne journee|8205125|4143
+m0|mezz ora persa|8209268|3901
+m0|mezza birra a pranzo mi faccia soffiare non ho problemi|8213169|11323
+m0|mezzo bicchiere a pranzo tre ore fa|8224492|6869
+m0|mi agito sempre con le divise|8231361|5057
+m0|mi aspettano a burano|8236418|3965
+m0|mi aspettano a campalto|8240383|4168
+m0|mi aspettano a certosa|8244551|4081
+m0|mi aspettano a fusina|8248632|3951
+m0|mi aspettano a murano|8252583|3690
+m0|mi aspettano a rialto|8256273|4067
+m0|mi aspettano a san francesco del deserto|8260340|6416
+m0|mi aspettano a san giuliano|8266756|4661
+m0|mi aspettano a sant erasmo|8271417|4705
+m0|mi aspettano a torcello|8276122|4346
+m0|mi aspettano al cantiere|8280468|3894
+m0|mi aspettano al lido|8284362|3993
+m0|mi aspettano all arsenale|8288355|4617
+m0|mi aspettano alla giudecca|8292972|4216
+m0|mi aspettano alla sacca fisola|8297188|5187
+m0|mi aspettano alle vignole|8302375|4390
+m0|mi aspettano sa|8306765|4041
+m0|mi confondo coi nomi guardi sul telefono c e la strada che ho fatto|8310806|12753
+m0|mi ha detto che l aveva comprata ieri|8323559|5981
+m0|mi ha superato un taxi fermi lui|8329540|6107
+m0|mi hanno puntato una pistola sono andati di la|8335647|8005
+m0|mi pagano per il viaggio io non chiedo cosa c e dentro|8343652|9824
+m0|mi sa che uno l ho lasciato ad asciugare|8353476|6188
+m0|mi scusi del disturbo le do i polsi|8359664|8102
+m0|mi scusi sono in ritardo per il lavoro|8367766|7099
+m0|mi sentite aiuto|8374865|5327
+m0|mi si e spento non riparte piu|8380192|7499
+m0|mi sta arrestando mi dica la verita|8387691|7886
+m0|mia e della banca agente|8395577|7027
+m0|mia mamma e sola in casa devo portarle le medicine|8402604|10554
+m0|mia moglie il verbale l ha appeso al frigo|8413158|7102
+m0|mia moglie mi ammazza|8420260|4237
+m0|mia si il libretto e a nome|8424497|8138
+m0|mia tutta pagata|8432635|6256
+m0|mio cugino gliel ha sbloccato e bravissimo|8438891|8874
+m0|mio nonno faceva il contrabbandiere sapete altri tempi io no eh|8447765|13846
+m0|motore in panne raggiungila e trainala fino alla riva|8461611|11298
+m0|muchas gracias|8472909|2913
+m0|murano|8475822|2291
+m0|musica alta e troppa gente a bordo i residenti protestano|8478113|11905
+m0|my friend is not feeling well she can t breathe we need a hospital|8490018|11486
+m0|naviga al buio senza luci di via e un pericolo per tutti|8501504|10936
+m0|ne ho due tre se conta il salvagente a papera|8512440|11959
+m0|ne parlero con lui anzi no va bene continui|8524399|12026
+m0|no|8536425|1692
+m0|no mi rifiuto|8538117|5762
+m0|no niente sono astemio|8543879|7323
+m0|no no alcohol only gelato|8551202|7714
+m0|no no era per scherzare non ha capito|8558916|8448
+m0|no no i just don t know the words look here is the rental paper|8567364|11919
+m0|no no la prego mi uccidono se torno senza|8579283|9791
+m0|no no la prego posso spiegare|8589074|6831
+m0|no thank you i don t want to do this|8595905|7668
+m0|non avete il diritto di guardare li|8603573|5252
+m0|non avevo sentito la sirena giuro|8608825|6347
+m0|non bevo mai quando guido|8615172|4361
+m0|non ce la faccio piu|8619533|3363
+m0|non ce la faccio piu va bene|8622896|5336
+m0|non dico piu niente finche non sento un avvocato|8628232|8024
+m0|non dico piu una parola|8636256|4475
+m0|non e mia l ho trovata con le chiavi su volevo solo fare un giro|8640731|14135
+m0|non e mia ma ho il permesso piu o meno|8654866|9669
+m0|non guardare non guardare|8664535|6265
+m0|non ho altro da aggiungere|8670800|4268
+m0|non li ho qui ma esistono eh|8675068|5595
+m0|non lo sapevo scusate|8680663|4136
+m0|non mi fissi cosi che mi confondo|8684799|6718
+m0|non mi prendete|8691517|3083
+m0|non morde quasi mai|8694600|5614
+m0|non puo obbligarmi lo so bene io|8700214|7579
+m0|non sento c e il motore|8707793|5444
+m0|non si e fermata al controllo e scappa a tutta velocita|8713237|9143
+m0|non si puo chiudere un occhio ho qualcosa per il disturbo|8722380|9524
+m0|non so cosa vuole che le dica|8731904|4994
+m0|non so nemmeno quanti mi scusi non dovevo mettermi al timone|8736898|12461
+m0|non so nuotare bene|8749359|3752
+m0|non soffio proprio niente conosco i miei diritti|8753111|8916
+m0|non sono stato io|8762027|3562
+m0|non sparate ci fermiamo|8765589|5596
+m0|notte tranquilla eh|8771185|3919
+m0|occhio che ho il carico|8775104|4345
+m0|oddio a casa chi glielo dice adesso|8779449|6409
+m0|oddio che succede non ho fatto niente|8785858|8779
+m0|of course only our bags|8794637|5871
+m0|oggi e una giornata bellissima non me la rovinate eh|8800508|11570
+m0|oggi niente da dire giuro ho fatto come avete detto|8812078|9091
+m0|oggi non mi rovina l umore nessuno|8821169|5844
+m0|oh buongiorno pensavo giusto qui non passa mai nessuno e invece|8827013|13577
+m0|oh finalmente qualcuno che controlla|8840590|6147
+m0|oh hello is this where we pay to park|8846737|9313
+m0|oh hello we are on holiday|8856050|7075
+m0|oh hi we remember you all good again|8863125|8741
+m0|oh no is there a sign we didn t see any sign|8871866|11510
+m0|ok mi fermo|8883376|3079
+m0|okay okay i ll tell you the truth|8886455|8080
+m0|okay okay no need to be rude|8894535|7178
+m0|okay okay we stop|8901713|3935
+m0|one spritz at lunch it s venice|8905648|6550
+m0|only a little holiday you know|8912198|7588
+m0|ospite arrivato|8919786|3529
+m0|our train leaves in one hour is this going to be long|8923315|9908
+m0|papa ci arrestano|8933223|3423
+m0|parola di barcaiolo|8936646|4499
+m0|passa troppo forte e le onde sbattono le barche contro le rive|8941145|11507
+m0|passando da burano|8952652|4084
+m0|passando da campalto|8956736|4400
+m0|passando da certosa|8961136|4448
+m0|passando da fusina|8965584|4300
+m0|passando da murano|8969884|3863
+m0|passando da rialto|8973747|3698
+m0|passando da san francesco del deserto|8977445|6365
+m0|passando da san giuliano|8983810|4381
+m0|passando da sant erasmo|8988191|4855
+m0|passando da torcello|8993046|4362
+m0|passando dal cantiere|8997408|3932
+m0|passando dal lido|9001340|3809
+m0|passando dall arsenale|9005149|4618
+m0|passando dalla giudecca|9009767|3904
+m0|passando dalla sacca fisola|9013671|5535
+m0|passando dalle vignole|9019206|4113
+m0|pensavo di non farcela|9023319|4411
+m0|perche le sembra veloce e la barca che e leggera|9027730|11049
+m0|perche lo vuole sapere|9038779|3518
+m0|phew have a nice day|9042297|5469
+m0|piano con gli urti la borsa balla|9047766|7414
+m0|piano piano c e la polizia|9055180|6687
+m0|poi mi sono fermato a burano a bere un caffe|9061867|7063
+m0|poi mi sono fermato a campalto a bere un caffe|9068930|7313
+m0|poi mi sono fermato a certosa a bere un caffe|9076243|7812
+m0|poi mi sono fermato a fusina a bere un caffe|9084055|7925
+m0|poi mi sono fermato a murano a bere un caffe|9091980|7299
+m0|poi mi sono fermato a rialto a bere un caffe|9099279|7059
+m0|poi mi sono fermato a san francesco del deserto a bere un caffe|9106338|10414
+m0|poi mi sono fermato a san giuliano a bere un caffe|9116752|8992
+m0|poi mi sono fermato a sant erasmo a bere un caffe|9125744|8369
+m0|poi mi sono fermato a torcello a bere un caffe|9134113|7557
+m0|poi mi sono fermato al cantiere a bere un caffe|9141670|7718
+m0|poi mi sono fermato al lido a bere un caffe|9149388|7052
+m0|poi mi sono fermato all arsenale a bere un caffe|9156440|8408
+m0|poi mi sono fermato alla giudecca a bere un caffe|9164848|7528
+m0|poi mi sono fermato alla sacca fisola a bere un caffe|9172376|9197
+m0|poi mi sono fermato alle vignole a bere un caffe|9181573|7981
+m0|poi torno subito|9189554|4159
+m0|poi vado a burano|9193713|3777
+m0|poi vado a campalto|9197490|3992
+m0|poi vado a certosa|9201482|4204
+m0|poi vado a fusina|9205686|3578
+m0|poi vado a murano|9209264|3648
+m0|poi vado a rialto|9212912|3940
+m0|poi vado a san francesco del deserto|9216852|6256
+m0|poi vado a san giuliano|9223108|4390
+kid|ancora ancora|9227498|5006
+kid|aww|9232504|2318
+kid|e vera la vostra barca si accende la sirena|9234822|7397
+kid|signore fai le luci blu per favore|9242219|7539
+kid|uffa|9249758|1635
+kid|va bene ciao poliziotto|9251393|5739
+kid|wooow that s so cool|9257132|5385
+kid|wow mamma hai visto da grande faccio il poliziotto|9262517|10396

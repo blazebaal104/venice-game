@@ -4019,7 +4019,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (heli.on) { heli.rotors(vp, skyAmb, litSun(1f), DayCycle.night, fogCol, fogDens); resetState() }
             val sh = heli.shaft(shaftA, shaftB); if (sh) for (i in 0..2) { shaft[i] = shaftA[i]; shaft[i + 3] = shaftB[i] }
             police.beam(vp, camX, camY, camZ, DayCycle.night, (fogDens / 0.012f).coerceIn(0f, 1f), if (sh) shaft else null) }
-        drawTaxiBeacon(vp); drawJobBeacon(vp)
+        drawTaxiBeacon(vp); if (com.blazebaal.venice.jobs.ArmedRun.a == null) drawJobBeacon(vp)          // (a boat you are shooting at needs no column over it)
         if (Dealer.phase == Dealer.Phase.OUTSIDE && !bigBoat && hypot(boat.x - Dealer.zoneX, boat.y - Dealer.zoneY) < 900f)
             beacon.draw(vp, camX, camY, camZ, Dealer.markerX, Dealer.markerY, time, dealerTeal, 0.75f)
         // the workshops: a blue ring on the water in front of the door, only once the shutter is all the way up (no ray:
