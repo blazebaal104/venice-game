@@ -22,7 +22,7 @@ fun main(args: Array<String>) {
     }
     // where a hand-built landmark stands the map's own building goes, as the game does with the chunks it meshes itself
     val marks = File(File(args[0]).parentFile, "landmarks/landmarks.txt")
-    com.blazebaal.venice.core.Exclusions.zones = com.blazebaal.venice.core.Exclusions.of(marks.readLines(), world.edits)
+    com.blazebaal.venice.core.Exclusions.zones = com.blazebaal.venice.core.Exclusions.of(marks.readLines(), world.edits ?: com.blazebaal.venice.core.MapEdits())
     println("landmark zones: ${com.blazebaal.venice.core.Exclusions.zones.size}")
     val out = File(args[1]); out.deleteRecursively(); out.mkdirs()
     val pool = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
