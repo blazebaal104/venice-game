@@ -2561,9 +2561,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     // ---- the real city outside the windows: drawn from where your look crosses the pane, about twenty times a second, only while a window is in sight
     /** what is drawn this frame: x y z in the plan's frame, yaw, pitch, the lens (degrees high), which side */ private var outLook: FloatArray? = null
+    /** the pane it is seen through, a plane of the world: what is this side of it (the house itself) isn't drawn; and the picture's matrix without that, for the sky */ private var outPane: FloatArray? = null; private var skyVP: FloatArray? = null
     private var lookT = 0f; private var lookTurn = 0; private var lookDone = 0; private var roomCityDt = 0f
     private fun stationLook(dt: Float) {
-        outLook = null
+        outLook = null; outPane = null; skyVP = null
         if (!StationVisit.on) { lookDone = 0; roomCityDt = 0f
             if (StationVisit.black() > 0f) { if (streamer.hold == null || hypot(streamer.hold!![0] - boat.x, streamer.hold!![1] - boat.y) > 30f) streamer.hold = floatArrayOf(boat.x, boat.y); StationVisit.cityUp = streamer.holdReady() }; return }
         val r = rooms ?: return; val p = r.plan ?: return
@@ -2571,13 +2572,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // black: first the streets round the station, then a look out of every side
             val o = p.outlooks[0] ?: return; if (streamer.hold == null || abs(streamer.hold!![0] - o.p[3]) > 1f) { streamer.hold = floatArrayOf(o.p[3], o.p[4]); lookDone = 0 }
             val n = p.outlooks.indices.firstOrNull { p.outlooks[it] != null && lookDone and (1 shl it) == 0 && p.windows.any { w -> w.view == it } }
-            if (n == null) { StationVisit.seen = true; return }; val w = p.windows.first { it.view == n }; val q = p.roomOf(w); val e = floatArrayOf(q.cx, q.cy, 1.6f); val at = r.lookFrom(w, e); val a = atan2(at[1] - e[1], at[0] - e[0]); val up = n == 2
+            if (n == null) { StationVisit.seen = true; return }; val w = p.windows.first { it.view == n }; val q = p.roomOf(w); val at = floatArrayOf(q.cx, q.cy, q.z + 1.6f); val a = atan2((w.p[1] + w.p[7]) / 2f - at[1], (w.p[0] + w.p[6]) / 2f - at[0]); outPane = p.outlooks[n]!!.plane(r.paneOf(w, at)); val up = n == 2
             outLook = floatArrayOf(at[0], at[1], at[2], a, if (up) 1.1f else 0f, 72f, n.toFloat()); if (!streamer.holdReady()) lookHold = true else lookHold = false; return
         }
         if (!StationVisit.inside) return
         roomCityDt = min(0.2f, roomCityDt + dt); lookT -= dt; if (lookT > 0f) return
         val y = StationVisit.you; val e = floatArrayOf(y.x, y.y, y.eye); val l = p.outOf(y.room, e, y.yaw, y.pitch); if (l.isEmpty()) return
-        lookT = 0.045f; val w = l[(lookTurn++) % min(2, l.size)].first; val at = r.lookFrom(w, e); outLook = floatArrayOf(at[0], at[1], at[2], y.yaw, y.pitch, 74f, w.view.toFloat())
+        lookT = 0.045f; val w = l[(lookTurn++) % min(2, l.size)].first; val at = e; outPane = p.outlooks[w.view]!!.plane(r.paneOf(w, e)); outLook = floatArrayOf(at[0], at[1], at[2], y.yaw, y.pitch, 74f, w.view.toFloat())
     }
     private var lookHold = false
     private fun drawStation(dt: Float, adapt: Boolean = true) {
@@ -4010,6 +4011,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (wsShiftOn) { proj[8] += wsShiftX; proj[9] += wsShiftY }
         // the cut to the engine that goes up, and nobody's eyes
         cutShot = (com.blazebaal.venice.jobs.ArmedRun.camera() ?: com.blazebaal.venice.jobs.StationRun.camera() ?: FuelBoats.view)?.also { v -> camX = v[0]; camY = v[1]; camZ = v[2]; view = Mat4.lookAt(camX, camY, camZ, v[3], v[4] + 0.001f, v[5], 0f, 0f, 1f, sceneView); camSX = Float.NaN } != null
+        outPane?.let { skyVP = Mat4.mul(proj, view); Mat4.oblique(proj, view, it) }
         val vp = Mat4.mul(proj, view,sceneVP)
         val cullYaw=atan2(-view[6],-view[2])
         cullPadding=CityFrustum.padding(if(previousCullYaw.isNaN()) 0f else LiveBoats.wrap(cullYaw-previousCullYaw),rawDt)
@@ -4271,7 +4273,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!Bench.on("sky")) return
         glDepthMask(false)
         val k = lowK()
-        sky.use(); sky.mat4("uInvVP", Mat4.invert(vp)); sky.vec3("uSunDir", sunDir); sky.vec3("uFogCol", fogCol[0] * k, fogCol[1] * k, fogCol[2] * k)
+        sky.use(); sky.mat4("uInvVP", Mat4.invert(skyVP ?: vp)); sky.vec3("uSunDir", sunDir); sky.vec3("uFogCol", fogCol[0] * k, fogCol[1] * k, fogCol[2] * k)
         sky.vec3("uSkyZenith", zenith[0] * k, zenith[1] * k, zenith[2] * k); sky.vec3("uSunCol", sunCol[0] * k, sunCol[1] * k, sunCol[2] * k)
         sky.f("uMirrorSky", if (mirrored) 1f else 0f); sky.f("uTime", time)
         sky.f("uStars", stars); sky.f("uDusk", dusk); sky.vec3("uTrueSun", DayCycle.trueSun)

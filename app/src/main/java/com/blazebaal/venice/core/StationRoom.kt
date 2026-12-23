@@ -34,6 +34,8 @@ class StationPlan(val id: String, text: List<String>) {
         fun y(x: Float, y: Float) = p[4] + s * (x - p[0]) + c * (y - p[1])
         fun z(z: Float) = p[5] + z - p[2]
         fun yaw(a: Float) = a + p[6]
+        /** a plane of the plan (nx ny nz d) as one of the world */
+        fun plane(q: FloatArray): FloatArray { val nx = c * q[0] - s * q[1]; val ny = s * q[0] + c * q[1]; return floatArrayOf(nx, ny, q[2], q[3] + (q[0] * p[0] + q[1] * p[1] + q[2] * p[2]) - (nx * p[3] + ny * p[4] + q[2] * p[5])) }
     }
     /** rooms with no wall between them, or one of glass: pairs of names */ private val links = HashSet<String>()
     /** the stairs: x0 y0 x1 y1, how high at the near and the far end, along x (0) or y (1) */ private val steps = ArrayList<FloatArray>()

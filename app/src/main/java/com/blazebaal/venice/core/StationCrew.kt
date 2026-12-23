@@ -14,7 +14,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
     class Person(val role: Role, val n: Int, val woman: Boolean, val age: Int, val seed: Long) {
         /** the ones you know by name */ var name = ""; /** how they looked out there, "": as the seed says */ var look = ""; /** the case they are here for */ var case = 0
         val act = Act(); val walk = floatArrayOf(0f, 0f, 0f); /** in the building at all */ @Volatile var here = true
-        /** what is in the right hand */ @Volatile var hold = Hold.NONE; val r = hand(); val l = hand(); /** over the keys */ val kr = keys(); val kl = keys(); internal val rnd = Random(seed)
+        /** what is in the right hand */ @Volatile var hold = Hold.NONE; val r = hand(); val l = hand(); /** round a receiver, a cup, a pen, a sheet */ val rh = around(0.020f); val rc = around(0.036f); val rp = pinch(0.006f); val rs = pinch(0.003f); val ls = pinch(0.003f); /** over the keys */ val kr = keys(); val kl = keys(); internal val rnd = Random(seed)
         internal var way: List<FloatArray>? = null; internal var wi = 0; internal var speed = 0f; internal var steps = ArrayDeque<Step>(); internal var t = 0f; internal var clock = rnd.nextFloat() * 20f; internal var blocked = 0f
         /** the seat under them, and how far into it: 0 standing .. */ internal var seat: StationPlan.Spot? = null; /** the place that is theirs */ internal var home: StationPlan.Spot? = null; internal var up = false; internal var k = 0f
         var doing = Do.IDLE; internal var face = Float.NaN; internal var clipK = 0f; internal var clip: Mocap.Clip? = null; internal var clipT = 0f
@@ -155,14 +155,14 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
             a.body = Act.Body.SIT; a.x = s!!.x; a.y = s.y; a.z = s.z; a.seat = s.z - plan.floor(s.x + 0.3f * cos(s.a), s.y + 0.3f * sin(s.a)); a.yaw = s.a; name = if (p.role == Role.PUBLIC) "sitwait" else "sit"; val work = p.role != Role.PUBLIC && p.role != Role.HELD
             a.bend = if (p.up) 0.10f + 1.5f * (1f - p.k) else if (work) 0.09f else 0.05f; val e = if (p.k >= 1f && !p.up) 1f else 0f
             if (e > 0f && work) work(p, c, n, q)
-            else if (e > 0f && p.doing == Do.READ) { put(p.l, a, c, n, 0.36f, 0.12f, 0.36f, -c * 0.5f, -n * 0.5f, -0.86f, -n, c); put(p.r, a, c, n, 0.36f, -0.12f, 0.36f, -c * 0.5f, -n * 0.5f, -0.86f, -n, c); a.left = p.l; a.right = p.r; a.lookPitch = 0.55f }
+            else if (e > 0f && p.doing == Do.READ) { sheet(p, c, n, 0.40f, 0.40f); a.lookPitch = 0.55f }
         } else {
             a.body = Act.Body.STAND; a.x = p.x; a.y = p.y; a.z = plan.floor(p.x, p.y); if (p.up) a.bend = 0.35f * p.k
             if (still && s == null) when (p.doing) {
                 Do.SIP -> { cup(p, c, n, q); name = "idle" }
-                Do.POUR -> { val k = sm(p.t / 0.6f) * (1f - sm((p.t - 3.4f) / 0.5f)); put(p.r, a, c, n, 0.50f, 0.02f, if (p.t < 2f) 1.13f else 0.62f, -c * 0.2f, -n * 0.2f, 0.97f, c, n); if (k > 0.1f) a.right = p.r; a.lookPitch = 0.35f; a.bend = if (p.t > 2f && p.t < 4f) 0.22f else 0.05f; if (p.t >= 3.5f) cup(p, c, n, 0f) }
-                Do.READ -> { put(p.l, a, c, n, 0.33f, 0.11f, 1.12f, -c * 0.5f, -n * 0.5f, -0.86f, -n, c); put(p.r, a, c, n, 0.33f, -0.11f, 1.12f, -c * 0.5f, -n * 0.5f, -0.86f, -n, c); a.left = p.l; a.right = p.r; a.lookPitch = 0.50f; a.lookYaw = 0.08f * sin(q * 1.1f) }
-                Do.BOARD -> { a.lookPitch = -0.02f + 0.10f * sin(q * 0.5f); a.lookYaw = 0.30f * sin(q * 0.37f); if (p.t > 1.6f && p.t < 3.4f) { put(p.r, a, c, n, 0.46f, -0.10f, 1.42f, -c, -n, 0f, 0f, 0f, 1f); a.right = p.r }; name = "think" }
+                Do.POUR -> { val k = sm(p.t / 0.6f) * (1f - sm((p.t - 3.4f) / 0.5f)); put(p.r, a, c, n, 0.50f, 0.02f, if (p.t < 2f) 1.13f else 0.62f, -c * 0.2f, -n * 0.2f, 0.97f, c, n); if (k > 0.1f) a.right = p.r; a.lookPitch = 0.35f; a.bend = if (p.t > 2f && p.t < 4f) 0.10f else 0.05f; if (p.t >= 3.5f) cup(p, c, n, 0f) }
+                Do.READ -> { sheet(p, c, n, 0.36f, 1.14f); a.lookPitch = 0.50f; a.lookYaw = 0.08f * sin(q * 1.1f) }
+                Do.BOARD -> { a.lookPitch = -0.02f + 0.10f * sin(q * 0.5f); a.lookYaw = 0.30f * sin(q * 0.37f); if (p.t > 1.6f && p.t < 3.4f) { put(p.r, a, c, n, 0.46f, -0.10f, 1.42f, -c, -n, 0f, 0f, 0f, 1f); a.right = p.r }; name = "idle" }
                 Do.TALK -> name = if ((p.seed % 2) == 0L) "ask" else "argue"; Do.LISTEN -> name = "nod"; else -> name = if (p.role == Role.PUBLIC) "bored" else "idle" }
         }
         // eyes: on you when you come near, on the counter's other side while somebody talks there
@@ -182,17 +182,24 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         fun type(g: Grip, s: Float, ph: Float) { val b = sin(q * 11f + ph) * sin(q * 2.3f + ph); put(g, a, c, n, 0.625f + 0.010f * sin(q * 1.7f + ph), s * 0.085f + 0.018f * sin(q * 1.3f + ph * 2f), top + 0.040f + 0.006f * max(0f, b), c * 0.10f, n * 0.10f, 0.99f, n * s + c * 0.18f, -c * s + n * 0.18f) }
         when (d) {
             Do.TYPE -> { type(p.kl, 1f, 0f); type(p.kr, -1f, 2.1f); a.left = p.kl; a.right = p.kr; a.bend = 0.12f; a.lookPitch = if (q % 7f < 1.4f) 0.45f else 0.12f }
-            Do.WRITE -> { put(p.r, a, c, n, 0.56f + 0.010f * sin(q * 7f), -0.26f + 0.03f * sin(q * 0.9f) + 0.008f * sin(q * 9f), top + 0.045f, 0.45f * n, -0.45f * c, 0.89f, c, n); put(p.l, a, c, n, 0.54f, 0.10f, top + 0.032f, 0f, 0f, 1f, c, n); a.right = p.r; a.left = p.l; a.bend = 0.24f; a.lookPitch = 0.62f; a.lookYaw = -0.32f }
+            Do.WRITE -> { put(p.rp, a, c, n, 0.565f + 0.010f * sin(q * 7f), -0.21f + 0.03f * sin(q * 0.9f) + 0.008f * sin(q * 9f), top + 0.052f, 0.62f * n - 0.25f * c, -0.62f * c - 0.25f * n, 0.74f, c * 0.8f, n * 0.8f, -0.35f); put(p.l, a, c, n, 0.54f, 0.10f, top + 0.032f, 0f, 0f, 1f, c, n); a.right = p.rp; a.left = p.l; a.bend = 0.24f; a.lookPitch = 0.62f; a.lookYaw = -0.32f }
             Do.PHONE -> { put(p.l, a, c, n, 0.54f, 0.12f, top + 0.032f, 0f, 0f, 1f, c, n); a.left = p.l; if (p.hold == Hold.PHONE) ear(p, c, n) else { put(p.r, a, c, n, 0.60f, 0.30f, top + 0.09f, 0f, 0f, 1f, c, n); a.right = p.r }; a.lookPitch = 0.08f + 0.05f * sin(q * 0.8f); a.lookYaw = 0.22f * sin(q * 0.31f) }
             Do.SIP -> { put(p.l, a, c, n, 0.54f, 0.10f, top + 0.032f, 0f, 0f, 1f, c, n); a.left = p.l; if (p.hold == Hold.CUP) cup(p, c, n, q) else { put(p.r, a, c, n, 0.56f, -0.24f, top + 0.06f, n, -c, 0f, 0f, 0f, 1f); a.right = p.r } }
             Do.TALK, Do.LISTEN -> { put(p.l, a, c, n, 0.52f, 0.11f, top + 0.032f, 0f, 0f, 1f, c, n); a.left = p.l; val w = if (d == Do.TALK) 1f else 0f; put(p.r, a, c, n, 0.52f + 0.05f * w * sin(q * 2.1f), -0.14f, top + 0.032f + w * (0.09f + 0.05f * sin(q * 2.7f)), n * 0.5f * w, -c * 0.5f * w, 1f - 0.4f * w, c, n); a.right = p.r; a.lookPitch = -0.16f }
             else -> { put(p.l, a, c, n, 0.52f, 0.11f, top + 0.032f, 0f, 0f, 1f, c, n); put(p.r, a, c, n, 0.60f, -0.30f, top + 0.045f, 0f, 0f, 1f, c, n); a.left = p.l; a.right = p.r; a.lookPitch = 0.10f; a.lookYaw = 0.10f * sin(q * 0.6f) }
         }
     }
-    private fun ear(p: Person, c: Float, n: Float) { val a = p.act; val sit = a.body == Act.Body.SIT; val z = if (sit) 0.665f else 1.50f; put(p.r, a, c, n, if (sit) 0.115f else 0.08f, -0.135f, z, n * 0.95f, -c * 0.95f, 0.1f, c * 0.35f, n * 0.35f, 0.93f); a.right = p.r; a.side = -0.03f }
-    /** a cup in the right hand: at the chest, now and then to the mouth */
-    private fun cup(p: Person, c: Float, n: Float, q: Float) { val a = p.act; val sit = a.body == Act.Body.SIT; val u = q % 6.5f; val k = sm((u - 3.4f) / 0.8f) * (1f - sm((u - 5.2f) / 0.8f)); val low = if (sit) 0.40f else 1.13f; val high = if (sit) 0.63f else 1.46f
-        put(p.r, a, c, n, 0.31f - 0.09f * k + (if (sit) 0.06f else 0f), -0.17f + 0.135f * k, low + (high - low) * k, n * (0.95f - 0.3f * k) , -c * (0.95f - 0.3f * k), 0f, -c * 0.45f * k, -n * 0.45f * k, 1f); a.right = p.r; a.lookPitch = 0.08f - 0.14f * k }
+    /** a sheet between both hands, before the chest, its top further off than its foot: the thumbs in front of its edges, the fingers behind */
+    private fun sheet(p: Person, c: Float, n: Float, f: Float, u: Float) { val a = p.act; for (k in 0..1) { val s = if (k == 0) 1f else -1f
+        // out to the side and away from the reader
+        put(if (k == 0) p.ls else p.rs, a, c, n, f, s * 0.104f, u, -n * s * 0.80f + c * 0.50f, c * s * 0.80f + n * 0.50f, -0.30f, c * 0.55f, n * 0.55f, 0.83f) }; a.left = p.ls; a.right = p.rs }
+    /** the receiver on the right ear, wherever this person's ear is; the elbow down in front */
+    private fun ear(p: Person, c: Float, n: Float) { val a = p.act; val g = p.rh; val sit = a.body == Act.Body.SIT; put(g, a, c, n, 0.30f, -0.20f, if (sit) 0.55f else 1.35f, n, -c, 0f, 0f, 0f, 1f)
+        g.face = 1f; g.faceAt = Grip.Face.EAR; g.facePt[0] = -0.030f; g.facePt[1] = -0.046f; g.facePt[2] = -0.052f; g.faceAxis[0] = 0.10f; g.faceAxis[1] = 0.52f; g.faceAxis[2] = 0.85f; g.faceBack[0] = -0.94f; g.faceBack[1] = -0.30f; g.faceBack[2] = 0.05f; a.right = g; a.side = -0.02f }
+    /** a cup in the right hand: at the chest, now and then to the lips */
+    private fun cup(p: Person, c: Float, n: Float, q: Float) { val a = p.act; val g = p.rc; val sit = a.body == Act.Body.SIT; val u = q % 6.5f; val k = sm((u - 3.2f) / 1.0f) * (1f - sm((u - 5.2f) / 1.0f)); val tip = sm((u - 4.0f) / 0.5f) * (1f - sm((u - 5.0f) / 0.4f))
+        put(g, a, c, n, if (sit) 0.44f else 0.36f, -0.16f, if (sit) 0.40f else 1.12f, n * 0.96f, -c * 0.96f, 0f, 0f, 0f, 1f)
+        g.face = k; g.faceAt = Grip.Face.MOUTH; g.facePt[0] = 0f; g.facePt[1] = -0.046f - 0.012f * tip; g.facePt[2] = -0.034f + 0.022f * tip; g.faceAxis[0] = 0f; g.faceAxis[1] = 0.12f + 0.50f * tip; g.faceAxis[2] = 1f - 0.16f * tip; g.faceBack[0] = -0.86f; g.faceBack[1] = -0.50f; g.faceBack[2] = 0f; a.right = g; a.lookPitch = 0.10f - 0.16f * tip }
     private fun put(g: Grip, a: Act, c: Float, n: Float, f: Float, s: Float, u: Float, bx: Float, by: Float, bz: Float, ax: Float, ay: Float, az: Float = 0f) { g.p[0] = a.x + c * f - n * s; g.p[1] = a.y + n * f + c * s; g.p[2] = a.z + u; nrm(g.back, bx, by, bz); val d = ax * g.back[0] + ay * g.back[1] + az * g.back[2]; nrm(g.axis, ax - d * g.back[0], ay - d * g.back[1], az - d * g.back[2]) }
     private fun nrm(o: FloatArray, x: Float, y: Float, z: Float) { val l = 1f / max(1e-5f, sqrt(x * x + y * y + z * z)); o[0] = x * l; o[1] = y * l; o[2] = z * l }
     private fun sm(v: Float): Float { val k = v.coerceIn(0f, 1f); return k * k * (3f - 2f * k) }
@@ -201,6 +208,8 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
     companion object {
         private const val GO = 0; private const val SIT = 1; private const val STAND = 2; private const val SAY = 3; private const val LEAVE = 4; const val WALK = 1.15f; const val RISE = 1.5f; const val SITS = 1.5f
         private fun keys() = Grip(FloatArray(3), floatArrayOf(0f, 1f, 0f), floatArrayOf(0f, 0f, 1f), 0.030f, Grip.Kind.WRAP, slips = false)
+        private fun around(r: Float) = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), r, Grip.Kind.WRAP, slips = false)
+        private fun pinch(r: Float) = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), r, Grip.Kind.PINCH, slips = false)
         private fun hand() = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), 0.012f, Grip.Kind.FLAT, slips = false)
         private fun wrap(a: Float): Float { var v = a; val p = PI.toFloat(); while (v > p) v -= 2 * p; while (v < -p) v += 2 * p; return v }
         /** what people come for: they, the desk, they ... */

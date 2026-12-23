@@ -52,6 +52,17 @@ fun stationRoomTests(assets: File, test: (String, () -> String) -> Unit) {
             o.append("$id: $pairs pairs, open to each other: ${over.sorted()}; ") }
         o.toString()
     }
+    test("stations inside: the city through a window: cut off at the pane, and otherwise the very same picture") {
+        val r = Random(4); var cut = 0; var kept = 0
+        for (id in listOf("hq", "sl")) { val p = plan(assets, id); for (w in p.windows) { val o = p.outlooks[w.view]!!; val m = p.roomOf(w); val e = floatArrayOf(m.cx, m.cy, m.z + 1.64f); val cx = (w.p[0] + w.p[6]) / 2f; val cy = (w.p[1] + w.p[7]) / 2f; val cz = (w.p[2] + w.p[8]) / 2f; val flat = abs(w.p[8] - w.p[2]) < 0.01f
+            val nx = if (flat) 0f else if (abs(w.p[3] - w.p[0]) < 0.01f) sign(cx - e[0]) else 0f; val ny = if (flat || nx != 0f) 0f else sign(cy - e[1]); val nz = if (flat) 1f else 0f; val pl = o.plane(floatArrayOf(nx, ny, nz, -(cx * nx + cy * ny + cz * nz)))
+            val ex = o.x(e[0], e[1]); val ey = o.y(e[0], e[1]); val ez = o.z(e[2]); need(pl[0] * ex + pl[1] * ey + pl[2] * ez + pl[3] < 0f) { "$id: the eye is outside" }
+            val tx = o.x(cx + r.nextFloat(), cy + r.nextFloat()); val ty = o.y(cx, cy); val v = Mat4.lookAt(ex, ey, ez, tx, ty, o.z(cz) - 0.3f, 0f, 0f, 1f); val a = Mat4.perspective(1.29f, 2.17f, 0.1f, 1100f); val b = a.copyOf(); Mat4.oblique(b, v, pl); val va = Mat4.mul(a, v); val vb = Mat4.mul(b, v)
+            repeat(300) { val d = 0.3f + 90f * r.nextFloat() * r.nextFloat(); val q = floatArrayOf(ex + (r.nextFloat() * 2 - 1) * d, ey + (r.nextFloat() * 2 - 1) * d, ez + (r.nextFloat() - 0.5f) * d); fun row(k: FloatArray, i: Int) = k[i] * q[0] + k[4 + i] * q[1] + k[8 + i] * q[2] + k[12 + i]
+                val side = pl[0] * q[0] + pl[1] * q[1] + pl[2] * q[2] + pl[3]; val ww = row(vb, 3); if (ww < 0.2f || abs(row(va, 0)) > ww || abs(row(va, 1)) > ww || abs(side) < 0.05f) return@repeat
+                need(abs(row(va, 0) - row(vb, 0)) < 1e-3f && abs(row(va, 1) - row(vb, 1)) < 1e-3f) { "$id: the picture moved" }; val z = row(vb, 2); if (side < 0f) { cut++; need(z < -ww + 1e-3f) { "$id: this side of the pane is drawn ($side)" } } else { kept++; need(z > -ww - 1e-3f && z < ww + 1e-3f) { "$id: something out there is lost, $side m past the pane: $z / $ww" } } } } }
+        need(cut > 200 && kept > 200) { "$cut $kept" }; "$cut points cut, $kept kept"
+    }
     test("doorstep: no boat for the others from the shutter to the shutter, and out only when there is room") {
         val s = Workshop.SITES[0]; Workshop.reset(); Workshop.openAll(); Workshop.boatLen = 6f; Workshop.wayFree = { true }; Doorstep.stay(); Doorstep.ghost = false; need(Doorstep.update(null) == null) { "inside, out on the water" }
         need(Workshop.watch(s.beaconX, s.beaconY, s.rot, 3f, true, 0.02f) != null) { "the beacon does nothing" }; var inside = 0; var at: Any? = null; var half = -99f; var free = false; Workshop.wayFree = { free }; var k = 0; var waited = 0

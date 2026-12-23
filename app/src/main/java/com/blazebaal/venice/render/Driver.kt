@@ -368,7 +368,7 @@ object ChrDraw {
             skin.f("uShoeStyle", look.shoeStyle.toFloat())
             glUniform4f(skin.loc("uMetrics"), m.metrics[0], m.metrics[1], m.metrics[2], m.metrics[3])
             skin.f("uInflate", when {
-                pass == 1 -> if (look.topStyle == 3) 0.012f else 0.007f
+                pass == 1 -> if (look.topStyle == 3) 0.012f else if (look.topPattern >= com.blazebaal.venice.core.ClothStyles.POLICE_SHIRT) 0.011f else 0.007f
                 pass == 2 -> if (look.bottomStyle == 3) 0.0035f else 0.009f
                 pass == 3 -> 0f
                 p.kind == ChrData.TOP && !p.garment -> when (look.topStyle) { 3 -> 0.014f; 4 -> 0.012f; 5 -> 0.004f; else -> 0f }
