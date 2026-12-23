@@ -48,6 +48,10 @@ class StationPlan(val id: String, text: List<String>) {
             if (m > 0.42f && m > (best[w.view]?.second ?: 0f)) best[w.view] = Pair(w, m) }
         return best.values.sortedByDescending { it.second }
     }
+    /** a real model standing somewhere (assets/jobs/station/props): its place as a matrix, the light that reaches it from +x -x +y -y above (lamps rgb, day), what it hangs on to be there at all (item_NAME) or "-" */
+    class Prop(val name: String, val tag: String, a: FloatArray) { val m = floatArrayOf(a[0], a[4], a[8], 0f, a[1], a[5], a[9], 0f, a[2], a[6], a[10], 0f, a[3], a[7], a[11], 1f); val x get() = m[12]; val y get() = m[13]; val z get() = m[14]
+        val cube = FloatArray(24).also { for (i in 0..19) it[i] = a[12 + i]; for (k in 0..3) it[20 + k] = (it[k] + it[4 + k] + it[8 + k] + it[12 + k]) * 0.11f } }
+    val props = ArrayList<Prop>()
     class Spot(val kind: String, val x: Float, val y: Float, val z: Float, deg: Float, val kv: Map<String, Float>) { val a = Math.toRadians(deg.toDouble()).toFloat() }
     class Box(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val h: Float)
     val rooms = ArrayList<Room>(); val doors = ArrayList<Door>(); val windows = ArrayList<Window>(); val spots = ArrayList<Spot>(); val solids = ArrayList<Box>(); /** x y z, half sizes */ val lamps = ArrayList<FloatArray>()
@@ -62,6 +66,7 @@ class StationPlan(val id: String, text: List<String>) {
                 "window" -> windows.add(Window(p[1].toInt(), FloatArray(12) { f(2 + it) }))
                 "solid" -> solids.add(Box(f(1), f(2), f(3), f(4), f(5)))
                 "lamp" -> lamps.add(FloatArray(5) { f(1 + it) })
+                "prop" -> props.add(Prop(p[1], p[2], FloatArray(32) { f(3 + it) }))
                 "spot" -> spots.add(Spot(p[1], f(2), f(3), f(4), f(5), p.drop(6).associate { val q = it.split('='); q[0] to q[1].toFloat() }))
             } }
         // the recess of a window (every one but the glass over the street door) is no place to stand in
