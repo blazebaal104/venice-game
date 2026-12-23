@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: c
         uses: actions/cache@v4
-        with: { path: /home/runner/mali-gl, key: mesa-panfrost-gl-1 }
+        with: { path: /home/runner/mali-gl, key: mesa-panfrost-gl-2 }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libepoxy-dev libgbm-dev libdrm-dev libegl-dev > /dev/null
       - name: Build the driver and shader-db
         if: steps.c.outputs.cache-hit != 'true'
@@ -23,9 +23,13 @@ jobs:
           sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get update -qq && sudo apt-get build-dep -y -qq mesa > /dev/null && cd ~ && (apt-get source -qq mesa > /dev/null 2>&1 || true); ls -d ~/mesa-*
           cd ~/mesa-*/
-          set +e; (meson setup b --prefix=$HOME/mali-gl -Dgallium-drivers=panfrost -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Degl=enabled -Dgbm=enabled -Dllvm=disabled -Dgallium-va=disabled -Dgallium-vdpau=disabled -Dgallium-xa=disabled -Dgallium-opencl=disabled -Dtools=drm-shim -Dbuildtype=release || meson setup b2 --prefix=$HOME/mali-gl -Dgallium-drivers=panfrost -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Dllvm=disabled -Dtools=drm-shim) > /tmp/setup.log 2>&1; tail -5 /tmp/setup.log
-          D=$([ -f b/build.ninja ] && echo b || echo b2); ninja -C $D install > /tmp/ninja.log 2>&1 || tail -30 /tmp/ninja.log
-          cd ~ && git clone -q --depth 1 https://gitlab.freedesktop.org/mesa/shader-db.git && cd shader-db && make run > /tmp/sdb.log 2>&1 || tail -20 /tmp/sdb.log; cp run ~/mali-gl/ ; find ~/mali-gl -name "*.so*" | head -20
+          set +e
+          grep -oE "^  '[a-z0-9-]+'" meson_options.txt meson.options 2>/dev/null | tr -d "\n" | cut -c1-1500; echo
+          O=""; for o in vulkan-drivers= platforms= glx=disabled egl=enabled gbm=enabled llvm=disabled gallium-va=disabled gallium-vdpau=disabled gallium-xa=disabled gallium-opencl=disabled gallium-nine=false gallium-rusticl=false gles1=disabled gles2=enabled opengl=true tools=drm-shim video-codecs= valgrind=disabled libunwind=disabled lmsensors=disabled; do
+            grep -qE "'${o%%=*}'" meson_options.txt meson.options 2>/dev/null && O="$O -D$o"; done; echo "options: $O"
+          meson setup b --prefix=$HOME/mali-gl --libdir=lib -Dgallium-drivers=panfrost -Dbuildtype=release $O > /tmp/setup.log 2>&1 || tail -25 /tmp/setup.log
+          ninja -C b install > /tmp/ninja.log 2>&1 || tail -30 /tmp/ninja.log
+          cd ~ && git clone -q --depth 1 https://gitlab.freedesktop.org/mesa/shader-db.git && cd shader-db && make run > /tmp/sdb.log 2>&1 || tail -20 /tmp/sdb.log; cp run ~/mali-gl/ || exit 1; find ~/mali-gl -name "*.so*" | head -20
       - name: Count
         run: |
           python3 tools/bench/mali/extract.py . /tmp/s
