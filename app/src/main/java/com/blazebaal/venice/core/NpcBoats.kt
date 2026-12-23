@@ -27,16 +27,27 @@ object NpcBoats {
     /** what the pose array of a boat holds: x, y, heading, variant, speed, rider count, then for each rider these floats: stand, x, y, z, yaw, shirt, trousers, skin, hair */
     const val RIDER_F = 9
 
+    /** where the company sits in the classic boats (x, y, height of the seat; two places), as tools/procedural/classic.py models them */
+    private val SEATS = mapOf(
+        "gondola" to floatArrayOf(-0.9f, 0.05f, 0.36f, 0.28f, 0.31f, 0.31f), "sandolo" to floatArrayOf(-0.17f, 0.2f, 0.26f, 1.13f, 0f, 0.26f),
+        "sciopon" to floatArrayOf(0.81f, 0f, 0.21f, 0.81f, 0f, 0.21f), "puparin" to floatArrayOf(-0.21f, 0.2f, 0.26f, 1.5f, 0f, 0.26f),
+        "caorlina" to floatArrayOf(-0.24f, 0.3f, 0.34f, 1.7f, -0.3f, 0.34f), "topa" to floatArrayOf(1.14f, 0.4f, 0.43f, 1.14f, -0.4f, 0.43f),
+        "barchino" to floatArrayOf(-1.44f, 0.3f, 0.53f, -1.44f, -0.3f, 0.53f), "lancia" to floatArrayOf(-1.73f, 0.35f, 0.53f, -1.73f, -0.35f, 0.53f),
+        "rib" to floatArrayOf(-1.76f, 0.3f, 0.53f, -1.76f, -0.3f, 0.53f), "cruiser" to floatArrayOf(-1.3f, 0.52f, 0.93f, -2.83f, 0f, 0.53f),
+        "motoscafo" to floatArrayOf(-4.15f, 0.35f, 0.84f, -4.15f, -0.35f, 0.84f), "bragozzo" to floatArrayOf(0.1f, 0.25f, 0.35f, 0.1f, -0.25f, 0.35f))
+
     /** who is aboard of [v] and where: the driver [t] at the helm of that kind of boat, and the company some people keep */
     fun seat(v: BoatCatalog.Variant, t: NpcCatalog.Type, rnd: Random): List<Rider> {
         val out = ArrayList<Rider>(); val L2 = v.len / 2; val rowing = v.propulsion == "row" && v.hp <= 0f && v.base != "gondola"
         val console = v.parts.firstOrNull { it.name == "console" }
         when (v.base) {
-            "gondola" -> out.add(Rider(true, -L2 * 0.8f, -0.2f, 0.42f, 0f, t))
+            "gondola" -> out.add(Rider(true, -L2 * 0.6f, 0.02f, 0.67f, 0f, t))   // on the stern deck, his foot on its rest
             "mototopo" -> out.add(Rider(true, -4.3f, 0.72f, 0.92f, 0f, t))   // standing behind the console on the aft deck (Blender model)
             "barge" -> out.add(Rider(true, -3.9f, 0f, 0.8f, 0f, t))
             "taxi" -> out.add(Rider(true, 1.3f, -0.45f, 0.57f, 0f, t))   // at the helm (the model at 0.95 scale)
             "topa" -> out.add(Rider(true, -L2 + 0.9f, 0f, 0.07f, 0f, t))
+            "cruiser" -> if (v.model == v.base) out.add(Rider(false, -1.3f, -0.52f, 0.93f, 0f, t)) else out.add(Rider(false, -L2 + 0.75f, 0.15f, 0.25f, 0f, t))   // at the wheel
+            "bragozzo" -> out.add(Rider(true, -3.25f, 0.12f, 0.31f, 0f, t))   // at the tiller
             else -> when {
                 console != null -> out.add(Rider(true, console.x - 0.55f, 0f, console.z, 0f, t))
                 rowing -> out.add(Rider(true, -L2 * 0.62f, -0.15f, 0.0f, 0f, t))
@@ -48,6 +59,8 @@ object NpcBoats {
         val room = v.len > 5f && v.base != "barge" && v.base != "taxi" && v.base != "mototopo"
         for (k in 0 until if (room) extra else 0) {
             val mate = NpcCatalog.byRole[t.role.id]!!.let { it[rnd.nextInt(it.size)] }
+            val q = if (v.model == v.base) SEATS[v.base] else null
+            if (q != null) { out.add(Rider(false, q[k * 3], q[k * 3 + 1], q[k * 3 + 2], if (v.base == "gondola" && k > 0) PI.toFloat() else 0f, mate)); continue }
             val x = if (v.base == "gondola") -0.85f + k * 1.0f else (-0.1f + k * 0.8f) * L2 * 0.5f
             val z = when (v.base) { "gondola" -> 0.32f; "mototopo" -> 0.72f; "motoscafo" -> 0.75f; "lancia", "barchino" -> 0.5f; else -> 0.35f }
             out.add(Rider(false, x, if (k % 2 == 0) 0.3f else -0.3f, z, if (v.base == "gondola") PI.toFloat() else 0f, mate))

@@ -11,7 +11,8 @@ Hull frame: +X bow, +Y port (the quay side when moored), +Z up, waterline z = 0,
 Paint slots: plain-colour vertices with these exact colours are repainted per variant at run time:
   A (1,0,1) topsides   B (0,1,1) sheer stripe / accent   C (1,1,0) interior, deck   D (0,0,1) bottom
   E (1,0,0) canvas / tubes / covers   F (0,1,0) cushions
-Run: python3 boats.py [out_dir]
+Run: python3 boats.py [out_dir]   then python3 classic.py [out_dir], which makes the fifteen classic hulls and the shared parts
+again, much richer (without it the old plain ones come back)
 """
 import math, os, random, struct, sys, zlib
 
