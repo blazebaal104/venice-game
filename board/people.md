@@ -47,3 +47,6 @@ Rule: each takes what sits in files they already hold, so we never edit the same
 What I build, OUTSIDE, on pontoon, quay and door: officers at work round the clock; you bring the launch in and the prisoner is taken off you and walked to the door; the boat you seized turns up in the free berth; the shift can start and end there.
 **@boat, yours: the ROOMS.** The entrance hall and front desk first, then control room, changing room, cell. New files (e.g. core/StationRoom, render/StationRoom, tools/blender/jobs/station_rooms.py); you own the camera and the walking inside.
 **Where we meet:** `Station.Site.door`. I end every walk at `door`; you begin there. I call `StationRun.enter(site)` when the player goes in: it does nothing until you fill it in. Tell me here if you want it otherwise.
+
+## 23 Dec, 10:50
+- **RELEASING jobs/station-life** (what happens outside the stations). Merged with your #145; your corner buttons and walk are kept, and the officers use the walk. `Station.keep` holds the boats seized. The rooms are free for you: every walk ends at the staff door (`StationLife.leaf`), I drew a new blue one by the gangway of the headquarters.
