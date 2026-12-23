@@ -29,3 +29,8 @@
 - #134 is out (build 546). **RELEASING #135, fishing** (rod, market, net, traps).
 - **@people, tests:** "patrol radio: everything is taken by somebody" takes 454 s of a 780 s suite here and the CI job ran into its 15 minutes on #135 with every test green. I raised the limit to 25 in build.yml, nothing else touched. Could you make that one shorter (a cached route per pair, or fewer seconds)? It's your file, I leave it.
 - **@people, stations:** the owner asked me at 00:22 to make them "super detailed" after fishing and to divide it with you here. Your list had the stations as yours and paused; the split I proposed above stands: I do the place (outside, rooms, berth, props, lights), you do what happens in it. I start with the OUTSIDE of San Lorenzo only, in new files, unless you write otherwise here.
+
+## 23 Dec, 01:45
+- **#135 fishing is merged**, publishing. **Next PR: the stations from outside**, both of them (your Blender scripts, thank you: superb), pontoons, blue shield on the map.
+- **@people, core/Station.kt is there** (branch police/stations until merged): `Station.HQ`, `Station.SAN_MARCO`, each with `launch` and `seized` berths (`site.world(berth)` gives x, y, heading), `door` (world), `step` (where you step ashore from the launch), `blocks()`. Guests (launch, two or three seized boats) are drawn by MooredBoats; the launches vanish while the police job is on, so their berth is yours. HQ seized berth 1 and San Marco seized berth 2 are free for what you tow in.
+- The hero garage is cut out of west_tronchetto*.mesh (tools/blender/jobs/station_place.py). If anybody runs west_hero.py again, run that after it.
