@@ -42,6 +42,14 @@ object Audio {
     @Volatile var siren = false
     /** it is an ambulance's: its own two notes, brighter, with the walls answering */
     @Volatile var sirenAmb = false
+    /** how loud the sirens are (their own slider) */
+    @Volatile var sirenVol = 0.8f
+    /** you are inside a cabin with the panes shut (0..1): what is outside comes through them */
+    @Volatile var cabin = 0f
+    /** what moves through the city making a noise of its own: id, kind (MOVE_*), x, y, z, heading, how hard it works 0..1.
+     *  Each is followed from one moment to the next, so it is heard coming, passing and going */
+    @Volatile var movers: List<FloatArray> = emptyList()
+    const val MOVE_SIREN = 0f; const val MOVE_HELI = 1f
     private var sirenPh = 0.0; private var sirenT = 0f; private var sirenEnv = 0f; private val sirenLp = OnePole()
     @Volatile var engineOn = true
     @Volatile var throttle = 0f; @Volatile var speed = 0f; @Volatile var trim = 0f; @Volatile var airborne = false
@@ -88,6 +96,8 @@ object Audio {
     const val EV_RADIO = 36f
     /** a party's loudspeaker (one turn of its tune, PARTY_S long), the speed gun's beep, the handcuffs */
     const val EV_PARTY = 37f; const val EV_BEEP = 38f; const val EV_CUFFS = 39f; /** another patrol's siren, two notes, SIREN_S long */ const val EV_SIREN = 40f; const val SIREN_S = 1.9f; const val PARTY_S = 3.75f
+    /** the armed chase (jobs/ArmedRun), [kind]: 0 your pistol, 1 theirs, 2 slide and magazine, 3 a case on the deck, 4 a round in wood and resin, 5 in the engine, 6 in glass, 7 off a wall, 8 one going by, 9 the engine bursting, 12 the holster, 13 an empty click, 14 into the water */
+    const val EV_GUN = 44f
     /** the fisherman's hands: the rod's cork taken hold of, the reel's bail snapping over, the fish laid on the ice */
     const val EV_GRIP = 41f; const val EV_BAIL = 42f; const val EV_ICE = 43f
     private var gripClip: Clip? = null; private var bailClip: Clip? = null; private var iceClip: Clip? = null
@@ -402,13 +412,13 @@ object Audio {
         Clip(SR, ShortArray(n) { (pcm[it] * 24000f).toInt().coerceIn(-32767, 32767).toShort() }, IntArray(0))
     }
     @Volatile private var bank: Map<String, Clip> = emptyMap()
-    private fun loadBank(c: Context) {
+    private fun loadBank(c: Context) { val m = HashMap<String, Clip>(); loadBank(c, "sfx.bank", m); loadBank(c, "police.bank", m); bank = m }
+    private fun loadBank(c: Context, file: String, m: HashMap<String, Clip>) {
         try {
-            val bytes = c.assets.open("sfx.bank").use { it.readBytes() }
+            val bytes = c.assets.open(file).use { it.readBytes() }
             val bb = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             if (bb.get() != 'S'.code.toByte() || bb.get() != 'F'.code.toByte() || bb.get() != 'X'.code.toByte() || bb.get() != '1'.code.toByte()) return
             val n = bb.short.toInt() and 0xFFFF
-            val m = HashMap<String, Clip>()
             repeat(n) {
                 val ln = bb.get().toInt() and 0xFF
                 val nb = ByteArray(ln); bb.get(nb)
@@ -420,7 +430,6 @@ object Audio {
                 bb.position(bb.position() + frames * 2)
                 m[name] = Clip(sr, pcm, marks)
             }
-            bank = m
         } catch (_: Throwable) { }
     }
     private fun clip(name: String): Clip? = bank[name]
@@ -450,6 +459,66 @@ object Audio {
         }
     }
     private fun loopOf(name: String): Loop? = clip(name)?.let { Loop(it, rnd.nextDouble()) }
+
+    // ================================================================ what moves: sirens, the helicopter
+    private class Mover(val id: Int, val kind: Float) {
+        var d = -1f; var v = 0f; var rate = 1f; var rateTo = 1f; var env = 0f; var seen = true
+        var gl = 0f; var gr = 0f; var tl = 0f; var tr = 0f; var send = 0f; var a = 1f; var a2 = 1f; var work = 0.6f; var ga = 0f; var gb = 0f; var gc = 0f
+        val lp = OnePole(); val lp2 = OnePole(); val lq = OnePole(); var x: Loop? = null; var y: Loop? = null; var z: Loop? = null
+    }
+    private val moving = ArrayList<Mover>()
+    private fun moveBlock(dt: Float) {
+        val now = movers
+        for (m in moving) m.seen = false
+        for (q in now) {
+            val id = q[0].toInt(); val m = moving.firstOrNull { it.id == id && it.kind == q[1] } ?: run {
+                if (moving.size >= 4) null else Mover(id, q[1]).also { n -> if (n.kind == MOVE_SIREN) n.x = clip("siren")?.let { Loop(it, if (id == 0) 0.0 else rnd.nextDouble()) } else { n.x = loopOf("rotor"); n.y = loopOf("thump"); n.z = loopOf("turbine") }; moving.add(n) }
+            } ?: continue
+            m.seen = true
+            val dx = q[2] - lx; val dy = q[3] - ly; val flat = hypot(dx, dy); val d = kotlin.math.sqrt(flat * flat + q[4] * q[4]).coerceAtLeast(1f)
+            // the speed it comes or goes at, read off the distance and smoothed: a jump of the camera is not a speed
+            if (m.d < 0f) m.d = d
+            val v = (d - m.d) / dt; m.d = d; if (abs(v) < 95f) m.v += (v - m.v) * (1f - exp(-dt * 5f)) else m.v *= 0.9f
+            m.rateTo = 343f / (343f + m.v)
+            val side = if (flat > 0.5f) (dx * sin(lyaw) - dy * cos(lyaw)) / flat * min(1f, flat / 12f) else 0f; val wall = 1f - 0.62f * cabin
+            m.work += (q[6] - m.work) * min(1f, dt * 1.5f)
+            val g: Float
+            if (m.kind == MOVE_SIREN) { g = 0.60f / (1f + (d / 30f).pow(1.25f)) * wall * sirenVol; m.a = coef((13000f / (1f + d / 95f)) * (1f - 0.86f * cabin)); m.send = 0.25f + 0.75f * nearLand }
+            else {
+                // ahead of it the blades slap, behind it the turbines whine; far off only the thump is left
+                val front = if (flat > 1f) -(cos(q[5]) * dx + sin(q[5]) * dy) / flat else 0f
+                g = 1.15f * wall * sfxVol; m.a = coef((9500f / (1f + d / 120f)) * (1f - 0.72f * cabin)); m.a2 = coef(700f / (1f + d / 900f))
+                m.ga = (0.62f + 0.30f * m.work) / (1f + (d / 62f).pow(1.35f)); m.gb = (0.85f + 0.40f * m.work + 0.35f * max(0f, front)) / (1f + (d / 150f).pow(1.2f)); m.gc = (0.34f - 0.20f * front) / (1f + (d / 45f).pow(1.6f)); m.send = 0.22f + 0.4f * nearLand
+            }
+            m.tl = (0.5f - 0.40f * side + 0.05f) * g * master; m.tr = (0.5f + 0.40f * side + 0.05f) * g * master
+        }
+        val it = moving.iterator(); while (it.hasNext()) { val m = it.next(); if (!m.seen && m.env < 0.003f) it.remove() }
+    }
+
+    // ================================================================ people speaking (jobs/PoliceVoice)
+    /** the radio's and the voices' own volume (Settings) */
+    @Volatile var radioVol = 0.9f
+    class Speech(val pcm: ShortArray, val gain: Float, val air: Boolean, val loud: Boolean, p: FloatArray?) {
+        @Volatile var done = false; @Volatile var x = Float.NaN; @Volatile var y = 0f; @Volatile var z = 1.6f
+        internal var i = 0; internal var gl = 0f; internal var gr = 0f; internal var tl = 0f; internal var tr = 0f; internal var a = 1f; internal var send = 0f; private var z1 = 0f; internal fun low(v: Float): Float { z1 += (v - z1) * a; return z1 }; internal var first = true
+        init { p?.let { move(it) } }
+        fun move(p: FloatArray) { y = p[1]; z = p[2]; x = p[0] }
+    }
+    @Volatile private var speaker: Speech? = null; private var duck = 0f; private var duckTo = 0f
+    fun speech(pcm: ShortArray, gain: Float, air: Boolean, loud: Boolean, at: FloatArray?): Speech { val s = Speech(pcm, gain, air, loud, at); speaker?.done = true; speaker = s; return s }
+    fun hushSpeech() { speaker?.done = true }
+    private fun speechBlock() {
+        val s = speaker; duckTo = if (s != null && !s.done && !menu) (if (s.air) 0.42f else 0.30f) else 0f; if (s == null) return; if (s.done || menu) { speaker = null; s.done = true; return }
+        val g = s.gain * master * radioVol
+        if (s.x.isNaN()) { s.tl = 0.62f * g; s.tr = 0.62f * g; s.a = 1f; s.send = if (s.air) 0.02f else 0.08f }
+        else {
+            // somebody there: from where they stand, thinner and duller with the distance; a loudhailer carries, and the houses answer
+            val dx = s.x - lx; val dy = s.y - ly; val flat = hypot(dx, dy); val d = kotlin.math.sqrt(flat * flat + s.z * s.z); val side = if (flat > 0.5f) (dx * sin(lyaw) - dy * cos(lyaw)) / flat * min(1f, flat / 6f) else 0f
+            val k = (if (s.loud) 1.05f / (1f + (d / 42f).pow(1.2f)) else 1.0f / (1f + (d / 15f).pow(1.6f))) * (1f - (if (s.loud) 0.35f else 0.2f) * cabin); s.a = coef((if (s.loud) 7000f else 10000f) / (1f + d / (if (s.loud) 130f else 55f)) * (1f - 0.6f * cabin)); s.send = if (s.loud) 0.35f + 0.65f * nearLand else 0.15f
+            s.tl = (0.62f - 0.42f * side) * g * k; s.tr = (0.62f + 0.42f * side) * g * k
+        }
+        if (s.first) { s.first = false; s.gl = s.tl; s.gr = s.tr }
+    }
 
     // ================================================================ one-shot voices
     private const val T_CLIP = 0; private const val T_THUD = 1; private const val T_CHURN = 2; private const val T_SUB = 3; private const val T_SCRAPE = 4
@@ -642,6 +711,24 @@ object Audio {
             EV_ICE -> play(ice(), 0.6f * s, rr(0.93f, 1.07f), p, lp = 12000f, send = 0.12f)
             EV_ROPE -> { play(pick("creak", 2), 0.3f * s, rr(1.1f, 1.3f), p, send = 0.3f); synth(T_SCRAPE, 0.08f * s, 0.25f, p, 0.25f); play(pick("clank", 2), 0.15f * s, rr(1.2f, 1.4f), p, 0.6f, lp = 4000f, send = 0.3f) }
             EV_OAR -> { play(clip("bump"), 0.12f * s, rr(1.4f, 1.7f), p, lp = 1800f, send = 0.5f); play(pick("creak", 2), 0.22f * s, rr(0.8f, 0.95f), p, 0.08f, send = 0.4f) }
+            EV_GUN -> {
+                val far = if (e[2].isNaN()) 0f else hypotL(e[2], e[3]); val q = if (e[2].isNaN()) CENTRE else floatArrayOf(p[0], p[1], 1f); val near = 1f / (1f + (far / 28f).pow(1.3f)); val dull = 14000f / (1f + far / 60f)
+                when (e[4].toInt()) {
+                    0 -> { play(pick("pistol", 4), 1.15f, rr(0.97f, 1.03f), CENTRE, lp = 16000f, send = 0.55f + 0.45f * nearLand); synth(T_THUD, 0.4f, 0.16f, CENTRE, f = 95f); play(pick("casing", 3), 0.16f, rr(0.95f, 1.08f), CENTRE, 0.42f + 0.12f * rnd.nextFloat(), send = 0.1f) }
+                    1 -> { val t = far / 343f; play(pick("pistol", 4), 1.0f / (1f + far / 45f), rr(0.88f, 0.94f), q, t, lp = dull, send = 0.6f); if (far > 40f) play(pick("gunfar", 2), 0.5f * min(1f, far / 90f), rr(0.95f, 1.05f), q, t + 0.02f, lp = 6000f, send = 0.7f) }
+                    2 -> play(pick("slide", 4), 0.45f * s, rr(0.95f, 1.05f), CENTRE, lp = 14000f, send = 0.08f)
+                    3 -> play(pick("casing", 3), 0.2f * s, rr(0.95f, 1.1f), q, send = 0.1f)
+                    4 -> play(pick("hit", 3), 0.95f * near, rr(0.9f, 1.1f), q, far / 343f, lp = dull, send = 0.35f)
+                    5 -> { play(pick("clang", 2), 1.0f * near, rr(0.9f, 1.1f), q, far / 343f, lp = dull, send = 0.45f); play(pick("hit", 3), 0.5f * near, 0.8f, q, far / 343f, lp = dull) }
+                    6 -> play(clip("pane"), 0.9f * near, rr(0.95f, 1.08f), q, far / 343f, lp = dull, send = 0.35f)
+                    7 -> { play(pick("ricochet", 3), 0.6f * near, rr(0.9f, 1.15f), q, far / 343f, lp = dull, send = 0.6f); play(pick("hit", 3), 0.4f * near, 0.7f, q, far / 343f, lp = dull) }
+                    8 -> play(pick("whizz", 2), 0.75f, rr(0.9f, 1.15f), q, lp = 14000f, send = 0.15f)
+                    9 -> { val t = far / 343f; val g = 1f / (1f + far / 120f); play(clip("burst"), 1.2f * g, 1f, q, t, lp = 15000f, send = 0.8f); play(clip("blast"), 1.1f * g, 1f, q, t, lp = 12000f, send = 0.9f); play(clip("boomfar"), 0.7f * g, 1f, q, t + 0.12f, lp = 5000f, send = 0.9f); for (k in 0..2) play(clip("debris$k"), 0.5f * near, rr(0.9f, 1.1f), q, t + 0.5f + 0.35f * k, lp = dull, send = 0.4f); play(clip("hiss"), 0.55f * near, 1f, q, t + 0.9f, lp = dull, send = 0.2f); synth(T_THUD, 0.8f * g, 0.9f, q, t, f = 42f) }
+                    12 -> play(clip("holster"), 0.5f * s, rr(0.95f, 1.05f), CENTRE, send = 0.05f)
+                    13 -> play(keyClick(), 0.5f * s, 1.5f, CENTRE, lp = 12000f, send = 0.04f)
+                    14 -> { play(pick("splash", 4), 0.35f * near, rr(1.4f, 1.8f), q, far / 343f, lp = dull, send = 0.3f) }
+                }
+            }
             EV_RADIO -> play(radio(), 0.5f * s, 1f, CENTRE, lp = 5200f, send = 0.08f)
             EV_PARTY -> play(party(), 0.75f * s, 1f, p, lp = 7000f, send = 0.35f)
             EV_SIREN -> { val q = pan(e[2], e[3]); play(farSiren(), 0.7f / (1f + hypotL(e[2], e[3]) / 90f), 1f, floatArrayOf(q[0], q[1], 1f), lp = 2600f, send = 0.6f) }
@@ -777,6 +864,7 @@ object Audio {
 
         // ---- ACTV boats: the 5 nearest get a voice; the others fade out
         updateBoats(master * trafficVol * (0.4f + 0.6f * engineVol))
+        moveBlock(N * dt); speechBlock()
 
         // bells on the hour (a few strokes), seagulls now and then; the clock only needs
         // checking once a second, not once per 512-sample block
@@ -919,8 +1007,8 @@ object Audio {
             hullLap?.let { w += it.next(1f) * (1f - sp * 4f).coerceIn(0f, 1f) * (0.5f + 5f * waveAmp) * amb }
             lap?.let { w += it.next(1f) * nearLand * (1f - sp * 3f).coerceIn(0f, 1f) * 0.7f * amb }
             boatG += ((if (mute) 0f else 1f) - boatG) * 0.003f
-            e *= boatG; w *= boatG
-            var sl = e + w; var sr = e + w
+            e *= boatG; w *= boatG; duck += (duckTo - duck) * 0.0004f
+            var sl = (e + w) * (1f - duck); var sr = sl
             // ---------------- ACTV boats
             for (bvi in boatVoiceList.indices) { val bv = boatVoiceList[bvi]
                 bv.g += (bv.tg - bv.g) * 0.0015f
@@ -952,14 +1040,23 @@ object Audio {
                 sl += s * hn.pl; sr += s * hn.pr; send += s * 0.7f
                 h++
             }
-            // ---------------- the siren: two tones, 650 and 950 Hz, swapping every 0.6 s, softened
+            // ---------------- what moves: the police's sirens and the helicopter (moveBlock)
+            var mi = 0
+            while (mi < moving.size) {
+                val m = moving[mi]; mi++
+                m.env += ((if (m.seen) 1f else 0f) - m.env) * 0.00025f; m.rate += (m.rateTo - m.rate) * 0.0006f; m.gl += (m.tl - m.gl) * 0.0008f; m.gr += (m.tr - m.gr) * 0.0008f
+                val s = if (m.kind == MOVE_SIREN) m.lp2.lp(m.lp.lp(m.x?.next(m.rate) ?: 0f, m.a), m.a) else m.lp.lp((m.x?.next(m.rate) ?: 0f) * m.ga + (m.z?.next(m.rate * (0.94f + 0.08f * m.work)) ?: 0f) * m.gc, m.a) + m.lq.lp(m.y?.next(m.rate) ?: 0f, m.a2) * m.gb * 1.7f
+                val o = s * m.env; sl += o * m.gl * (1f - duck * 0.7f); sr += o * m.gr * (1f - duck * 0.7f); send += o * (m.gl + m.gr) * 0.5f * m.send
+            }
+            speaker?.let { s -> if (!s.done) { if (s.i >= s.pcm.size) s.done = true else { s.gl += (s.tl - s.gl) * 0.002f; s.gr += (s.tr - s.gr) * 0.002f; val o = s.low(s.pcm[s.i++] * (1f / 32768f)); sl += o * s.gl; sr += o * s.gr; send += o * (s.gl + s.gr) * 0.5f * s.send } } }
+            // ---------------- the ambulance's siren: its own two tones
             if (siren || sirenEnv > 0.001f) {
                 sirenEnv += ((if (siren) 1f else 0f) - sirenEnv) * 0.0004f
                 sirenT += 1f / SR
                 val fq = if (sirenAmb) (if ((sirenT / 0.52f).toInt() % 2 == 0) 392.0 else 660.0) else if ((sirenT / 0.6f).toInt() % 2 == 0) 650.0 else 950.0
                 sirenPh += fq / SR; if (sirenPh > 1.0) sirenPh -= 1.0
                 val sq = if (sirenPh < 0.5) 1f else -1f
-                val v = sirenLp.lp(sq, if (sirenAmb) 0.32f else 0.18f) * (if (sirenAmb) 0.075f else 0.06f) * sirenEnv * master * sfxVol
+                val v = sirenLp.lp(sq, if (sirenAmb) 0.32f else 0.18f) * (if (sirenAmb) 0.075f else 0.06f) * sirenEnv * master * sirenVol
                 sl += v * 0.55f; sr += v * 0.55f; send += v * (if (sirenAmb) 0.7f else 0.4f)
             }
             // ---------------- weather

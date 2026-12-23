@@ -85,6 +85,7 @@ class NavLights {
         if (n + 12 > MAX) return
         quad(x, y, z, r, g, b, size)
         // its reflection: a streak on the water below, dimmer the higher the light
+        if (z > 9f) return          // up in the air (the helicopter): the mirror has it, no streak under it
         val zz = max(z, 0.2f)
         quad(x, y, 0.03f, r * 0.35f, g * 0.35f, b * 0.35f, -size * (2f + zz * 1.2f))
     }

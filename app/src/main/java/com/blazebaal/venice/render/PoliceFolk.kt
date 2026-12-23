@@ -29,7 +29,7 @@ class PoliceFolk(private val ctx: Context) {
             val r = java.util.Random(s.seed); val age = 19 + r.nextInt(55); f.body.want(Casting.look(r, r.nextFloat() < 0.45f, age, if (age > 66) Casting.Dress.RETIRED else if (r.nextBoolean()) Casting.Dress.TOURIST else Casting.Dress.CASUAL, month, true).encode())
             f.shown = true; val a = f.act; val z = Waves.height(s.x, s.y, t, amp); val w = time + s.n * 1.7f
             if (s.aboard) {
-                val q = SEAT[s.n % SEAT.size]; a.body = Act.Body.SIT; a.x = q[0]; a.y = q[1]; a.z = 0.86f; a.seat = 0.48f; a.yaw = 0f; a.stance = 0.24f; a.bend = 0.20f + 0.03f * sin(w * 1.4f); a.twist = 0f; a.side = 0.02f * sin(w * 0.7f); a.lean = 0f; a.lookPitch = 0.30f; a.lookYaw = 0.35f * sin(w * 0.35f)
+                val q = SEAT[s.n % SEAT.size]; a.clip = null; a.clipLegs = 0f; a.clipBack = 0f; a.body = Act.Body.SIT; a.x = q[0]; a.y = q[1]; a.z = 0.86f; a.seat = 0.48f; a.yaw = 0f; a.stance = 0.24f; a.bend = 0.20f + 0.03f * sin(w * 1.4f); a.twist = 0f; a.side = 0.02f * sin(w * 0.7f); a.lean = 0f; a.lookPitch = 0.30f; a.lookYaw = 0.35f * sin(w * 0.35f)
                 // arms round themselves, shivering
                 val k = 0.008f * sin(w * 31f); put(f.l, a.x + 0.25f, a.y - 0.13f + k, a.z + 0.36f, 1f, 0f, 0.1f); put(f.r, a.x + 0.22f, a.y + 0.13f - k, a.z + 0.32f, 1f, 0f, 0.1f); a.left = f.l; a.right = f.r
                 f.body.update(me, a, dt)
@@ -42,6 +42,8 @@ class PoliceFolk(private val ctx: Context) {
                 val c = cos(a.yaw); val q = sin(a.yaw); val help = u > 0f || sin(w * 0.5f) > -0.1f
                 val lh = if (u > 0f) 0.62f else 0.02f + 0.10f * sin(w * 3.4f); putY(f.l, a, c, q, 0.36f, 0.42f - 0.2f * u, 1.36f + lh, u > 0f); a.left = f.l
                 val rh = if (help) 0.52f else 0.02f - 0.10f * sin(w * 3.4f); putY(f.r, a, c, q, if (help) 0.16f else 0.36f, -0.30f + (if (help) 0.16f * sin(w * 6.5f) else 0f), 1.36f + rh, help); a.right = f.r
+                // a real swimmer treading water (core/Mocap), the arms ours only when one waves or is taken hold of; the hips where the chin clears the water
+                val m = Mocap.clip("tread"); if (m != null) { a.clip = m; a.clipT = w; a.clipLegs = 1f - e; a.clipBack = 1f - e; a.clipHead = 0.4f; a.z += 0.10f * (1f - e); a.bend = 0f; a.lean = 0f; if (u <= 0f) { a.left = null; if (!help) a.right = null } }
                 f.body.update(world, a, dt)
             }
         }

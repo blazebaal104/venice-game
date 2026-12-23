@@ -161,6 +161,15 @@ class Blast {
     }
 
     /** a hurt engine smoking: thin grey at first, thick and black near the end, now and then a flame */
+    /** an outboard going up, not a whole boat: a white crack, a ball of burning petrol a few metres across that rolls up and is gone, a fan of water, bits */
+    fun motor(x: Float, y: Float, z: Float, bvx: Float, bvy: Float) {
+        repeat(cnt(4)) { add(x + rr(-0.15f, 0.15f), y + rr(-0.15f, 0.15f), z + rr(0f, 0.3f), 0f, 0f, rr(0.5f, 1.2f), 0f, rr(0.16f, 0.24f), 0.7f, rr(2.0f, 2.9f), 1f, 0) }
+        repeat(cnt(30)) { val a = rr(0f, 6.283f); val up = rr(0.3f, 1f); val k = sqrt(1f - up * up); val sp = rr(1.2f, 4.2f); add(x + rr(-0.25f, 0.25f), y + rr(-0.25f, 0.25f), z + rr(0f, 0.35f), cos(a) * k * sp + bvx * 0.35f, sin(a) * k * sp + bvy * 0.35f, up * sp + 0.9f, rr(0f, 0.09f), rr(0.8f, 1.5f), rr(0.35f, 0.65f), rr(1.1f, 2.1f), rr(0.82f, 1f), 0) }
+        repeat(cnt(22)) { val a = rr(0f, 6.283f); val sp = rr(1.5f, 5f); add(x + cos(a) * rr(0.2f, 0.8f), y + sin(a) * rr(0.2f, 0.8f), 0.1f, cos(a) * sp, sin(a) * sp, rr(2.5f, 6.5f), rr(0f, 0.06f), rr(0.6f, 1.1f), rr(0.12f, 0.28f), rr(0.4f, 0.8f), -1f, 2) }
+        repeat(cnt(20)) { add(x + rr(-0.4f, 0.4f), y + rr(-0.4f, 0.4f), z + rr(0.4f, 1.3f), bvx * 0.2f + rr(-0.4f, 0.4f), bvy * 0.2f + rr(-0.4f, 0.4f), rr(1.0f, 2.2f), rr(0.25f, 1.1f), rr(3.0f, 5.5f), rr(0.7f, 1.1f), rr(2.4f, 4.2f), 0.6f, 1) }
+        repeat(cnt(26)) { val a = rr(0f, 6.283f); val up = rr(0.25f, 0.95f); val k = sqrt(1f - up * up); val sp = rr(3f, 10f); add(x, y, z + 0.2f, cos(a) * k * sp + bvx * 0.35f, sin(a) * k * sp + bvy * 0.35f, up * sp, 0f, rr(0.9f, 2.0f), rr(0.04f, 0.13f), 0.05f, if (it % 3 == 0) 0.6f else 0f, if (it % 3 == 0) 2 else 3) }
+    }
+
     fun engineSmoke(dt: Float, x: Float, y: Float, z: Float, bvx: Float, bvy: Float, health: Float) {
         if (health >= 45f) return
         val bad = 1f - health / 45f

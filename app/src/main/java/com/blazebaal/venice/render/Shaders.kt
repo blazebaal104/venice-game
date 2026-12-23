@@ -107,14 +107,34 @@ vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
 // of light from the bow and a small coloured glow round the boat - on walls, posts, boats and the water. Off by day
 // (power 0), two dot products a pixel when on
 uniform highp vec4 uHeadP; uniform mediump vec4 uHeadD;    // the beam: where (world), power ; which way, cos of its half cone
+uniform highp vec4 uHead2P; uniform mediump vec4 uHead2D;  // a second one, from the sky: the police helicopter's searchlight
+uniform mediump float uBeamCut;                            // how far a police searchlight cuts through the fog (0 for any other boat)
+float beamOn(highp vec4 P, mediump vec4 D, highp vec3 wpos, out highp vec3 L) {
+    L = P.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+    float cs = dot(-L, D.xyz);
+    float t = clamp((cs - D.w) / (1.0 - D.w), 0.0, 1.0);                      // a hot heart, a soft skirt, a breath of light round it
+    float cone = t * t * (0.22 + 0.78 * t * t) + 0.018 * smoothstep(0.80, 1.0, cs);
+    highp float a = P.w * 40.0 / (d2 + 6.0);
+    return cone * float(a / (1.0 + a * 0.30));                                 // near by the eye (and the lens) gives way: no burnt disc
+}
+// what a searchlight reaches is seen through the fog too
+float beamClear(highp vec3 wpos) {
+    if (uBeamCut <= 0.0) return 1.0;
+    highp vec3 L; float b = 0.0;
+    if (uHeadP.w > 0.0) b = beamOn(uHeadP, uHeadD, wpos, L);
+    if (uHead2P.w > 0.0) b += beamOn(uHead2P, uHead2D, wpos, L);
+    return 1.0 - uBeamCut * clamp(b * 1.6, 0.0, 1.0);
+}
 uniform highp vec4 uBoatG; uniform mediump vec3 uBoatGC;   // the glow: where, power ; its colour
 vec3 boatRad(highp vec3 wpos, vec3 n) {
     vec3 c = vec3(0.0);
     if (uHeadP.w > 0.0) {
-        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
-        float cs = dot(-L, uHeadD.xyz);
-        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
-        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * max(dot(n, L), 0.0) * 40.0 / (d2 + 6.0));
+        highp vec3 L; float b = beamOn(uHeadP, uHeadD, wpos, L);
+        c += vec3(1.0, 0.95, 0.86) * (b * max(dot(n, L), 0.0));
+    }
+    if (uHead2P.w > 0.0) {
+        highp vec3 L; float b = beamOn(uHead2P, uHead2D, wpos, L);
+        c += vec3(0.90, 0.96, 1.0) * (b * (0.25 + 0.75 * max(dot(n, L), 0.0)));
     }
     if (uBoatG.w > 0.0) {
         highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
@@ -142,7 +162,7 @@ vec3 fog(vec3 c, vec3 wpos) {
     // a broken value anywhere upstream (NaN / inf in the lighting, e.g. a mediump underflow on Mali) must not
     // reach the frame: per channel it shows as a coloured speck. The fog colour takes its place
     if (bad3(c, 4000.0) || !(f >= 0.0 && f <= 10.0)) return uFogCol * 1.15;
-    return mix(c, uFogCol * 1.15, f);
+    return mix(c, uFogCol * 1.15, f * beamClear(wpos));
 }
 """
 
@@ -180,14 +200,34 @@ vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
 // of light from the bow and a small coloured glow round the boat - on walls, posts, boats and the water. Off by day
 // (power 0), two dot products a pixel when on
 uniform highp vec4 uHeadP; uniform mediump vec4 uHeadD;    // the beam: where (world), power ; which way, cos of its half cone
+uniform highp vec4 uHead2P; uniform mediump vec4 uHead2D;  // a second one, from the sky: the police helicopter's searchlight
+uniform mediump float uBeamCut;                            // how far a police searchlight cuts through the fog (0 for any other boat)
+float beamOn(highp vec4 P, mediump vec4 D, highp vec3 wpos, out highp vec3 L) {
+    L = P.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
+    float cs = dot(-L, D.xyz);
+    float t = clamp((cs - D.w) / (1.0 - D.w), 0.0, 1.0);                      // a hot heart, a soft skirt, a breath of light round it
+    float cone = t * t * (0.22 + 0.78 * t * t) + 0.018 * smoothstep(0.80, 1.0, cs);
+    highp float a = P.w * 40.0 / (d2 + 6.0);
+    return cone * float(a / (1.0 + a * 0.30));                                 // near by the eye (and the lens) gives way: no burnt disc
+}
+// what a searchlight reaches is seen through the fog too
+float beamClear(highp vec3 wpos) {
+    if (uBeamCut <= 0.0) return 1.0;
+    highp vec3 L; float b = 0.0;
+    if (uHeadP.w > 0.0) b = beamOn(uHeadP, uHeadD, wpos, L);
+    if (uHead2P.w > 0.0) b += beamOn(uHead2P, uHead2D, wpos, L);
+    return 1.0 - uBeamCut * clamp(b * 1.6, 0.0, 1.0);
+}
 uniform highp vec4 uBoatG; uniform mediump vec3 uBoatGC;   // the glow: where, power ; its colour
 vec3 boatRad(highp vec3 wpos, vec3 n) {
     vec3 c = vec3(0.0);
     if (uHeadP.w > 0.0) {
-        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
-        float cs = dot(-L, uHeadD.xyz);
-        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
-        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * max(dot(n, L), 0.0) * 40.0 / (d2 + 6.0));
+        highp vec3 L; float b = beamOn(uHeadP, uHeadD, wpos, L);
+        c += vec3(1.0, 0.95, 0.86) * (b * max(dot(n, L), 0.0));
+    }
+    if (uHead2P.w > 0.0) {
+        highp vec3 L; float b = beamOn(uHead2P, uHead2D, wpos, L);
+        c += vec3(0.90, 0.96, 1.0) * (b * (0.25 + 0.75 * max(dot(n, L), 0.0)));
     }
     if (uBoatG.w > 0.0) {
         highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
@@ -202,7 +242,7 @@ float fogLowF(highp vec3 wpos) {
     return clamp(f, 0.0, 1.0);
 }
 vec3 fogLow(vec3 c, highp vec3 wpos) {
-    return mix(c * (1.0 - 0.2 * uWet), uFogCol * 1.15, fogLowF(wpos));
+    return mix(c * (1.0 - 0.2 * uWet), uFogCol * 1.15, fogLowF(wpos) * beamClear(wpos));
 }
 """
     val FACADE_LOW_FS = """#version 300 es
@@ -1439,15 +1479,20 @@ vec2 ripple(vec2 uv) { return texture(uWaterN, uv).rg * 2.0 - 1.0; }
 // the boat's lights on the water: the beam's pool and its glints on the ripples, the glow, and the underwater LEDs -
 // coloured light under the surface round the hull, broken into moving caustics (two drifting layers of the ripple map)
 uniform highp vec4 uSub; uniform mediump vec4 uSubC;      // boat x, y, heading, power ; colour, half length
+uniform highp vec4 uWash;                                // under the helicopter: x, y, how wide, how hard the air comes down
 vec3 boatOnWater(highp vec3 wpos, vec3 n, vec3 v) {
     vec3 c = vec3(0.0);
     if (uHeadP.w > 0.0) {
-        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
-        float cs = dot(-L, uHeadD.xyz);
-        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
+        highp vec3 L; float b = beamOn(uHeadP, uHeadD, wpos, L);
         vec3 hh = normalize(L + v);
         float sp = pow(max(dot(n, hh), 0.0), 90.0) * 6.0 + pow(max(dot(n, hh), 0.0), 14.0) * 0.12;
-        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * 40.0 / (d2 + 6.0)) * (0.05 * max(dot(n, L), 0.0) + sp);
+        c += vec3(1.0, 0.95, 0.86) * (b * (0.05 * max(dot(n, L), 0.0) + sp)) + vec3(0.62, 0.92, 0.74) * (b * uBeamCut * (0.30 + 0.5 * max(dot(n.xy, L.xy), 0.0)));   // the green of the water comes up in it
+    }
+    if (uHead2P.w > 0.0) {
+        highp vec3 L; float b = beamOn(uHead2P, uHead2D, wpos, L);
+        vec3 hh = normalize(L + v);
+        float sp = pow(max(dot(n, hh), 0.0), 60.0) * 3.0 + pow(max(dot(n, hh), 0.0), 10.0) * 0.12;
+        c += vec3(0.86, 0.96, 1.0) * (b * sp) + vec3(0.60, 0.94, 0.82) * (b * (0.36 + 0.5 * max(dot(n.xy, L.xy), 0.0)));
     }
     if (uBoatG.w > 0.0) {
         highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
@@ -1493,6 +1538,9 @@ void main() {
     if (wakeE > 0.01) g += (ripple(p * 0.55 + vec2(uTime * 0.13, -uTime * 0.09)) * 0.16 + ripple(p * 1.1 - vec2(uTime * 0.11, uTime * 0.16)) * 0.09) * wakeE;
 
     g += (ripple(p * 0.085 + vec2(uTime * 0.021, uTime * 0.012)) * 0.075 + ripple(p * 0.23 - vec2(uTime * 0.017, -uTime * 0.03)) * 0.045);
+    // the air from the rotor: beaten flat in the middle, ruffled in rings that run outward
+    if (uWash.w > 0.01) { highp vec2 wd = p - uWash.xy; highp float wq = length(wd); float wk = uWash.w * exp(-wq * wq / (uWash.z * uWash.z));
+        if (wk > 0.01) { vec2 wn = vec2(wd / max(wq, 0.5)); highp float ph = wq * 1.7 - uTime * 10.0; g += (wn * (sin(ph) * 0.09 + sin(ph * 2.3 + 1.0) * 0.05) * smoothstep(1.0, 7.0, wq) + (ripple(p * 0.42 - wn * fract(uTime * 0.25) * 2.0) * 0.22 + ripple(p * 0.9 - wn * uTime * 0.02) * 0.16)) * wk; } }
     vec3 n = normalize(vec3(-g, 1.0));
     vec3 v = normalize(uCam - vW);
     float nv = max(dot(n, v), 0.0);
@@ -2307,15 +2355,20 @@ float propClear(highp vec3 w) {
 // the boat's lights on the water: the beam's pool and its glints on the ripples, the glow, and the underwater LEDs -
 // coloured light under the surface round the hull, broken into moving caustics (two drifting layers of the ripple map)
 uniform highp vec4 uSub; uniform mediump vec4 uSubC;      // boat x, y, heading, power ; colour, half length
+uniform highp vec4 uWash;                                // under the helicopter: x, y, how wide, how hard the air comes down
 vec3 boatOnWater(highp vec3 wpos, vec3 n, vec3 v) {
     vec3 c = vec3(0.0);
     if (uHeadP.w > 0.0) {
-        highp vec3 L = uHeadP.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
-        float cs = dot(-L, uHeadD.xyz);
-        float cone = smoothstep(uHeadD.w, uHeadD.w + 0.04, cs) * (0.45 + 0.55 * smoothstep(uHeadD.w + 0.04, 1.0, cs));
+        highp vec3 L; float b = beamOn(uHeadP, uHeadD, wpos, L);
         vec3 hh = normalize(L + v);
         float sp = pow(max(dot(n, hh), 0.0), 90.0) * 6.0 + pow(max(dot(n, hh), 0.0), 14.0) * 0.12;
-        c += vec3(1.0, 0.95, 0.86) * (uHeadP.w * cone * 40.0 / (d2 + 6.0)) * (0.05 * max(dot(n, L), 0.0) + sp);
+        c += vec3(1.0, 0.95, 0.86) * (b * (0.05 * max(dot(n, L), 0.0) + sp)) + vec3(0.62, 0.92, 0.74) * (b * uBeamCut * (0.30 + 0.5 * max(dot(n.xy, L.xy), 0.0)));   // the green of the water comes up in it
+    }
+    if (uHead2P.w > 0.0) {
+        highp vec3 L; float b = beamOn(uHead2P, uHead2D, wpos, L);
+        vec3 hh = normalize(L + v);
+        float sp = pow(max(dot(n, hh), 0.0), 60.0) * 3.0 + pow(max(dot(n, hh), 0.0), 10.0) * 0.12;
+        c += vec3(0.86, 0.96, 1.0) * (b * sp) + vec3(0.60, 0.94, 0.82) * (b * (0.36 + 0.5 * max(dot(n.xy, L.xy), 0.0)));
     }
     if (uBoatG.w > 0.0) {
         highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
@@ -2349,6 +2402,7 @@ void main() {
     vec2 r1 = texture(uWaterN, p * 0.028 + vec2(uTime * 0.011, uTime * 0.006)).rg - 0.5;
     vec2 r2 = texture(uWaterN, p * 0.083 + vec2(-uTime * 0.017, uTime * 0.013)).rg - 0.5;
     vec2 r = r1 * 0.65 + r2 * 0.45;
+    if (uWash.w > 0.01) { highp vec2 wd = p - uWash.xy; highp float wq = length(wd); float wk = uWash.w * exp(-wq * wq / (uWash.z * uWash.z)); vec2 wn = vec2(wd / max(wq, 0.5)); highp float ph = wq * 1.7 - uTime * 10.0; r += (wn * (sin(ph) * 0.13 + sin(ph * 2.3 + 1.0) * 0.07) * smoothstep(1.0, 7.0, wq) + (texture(uWaterN, p * 0.42 - wn * 0.3).rg - 0.5) * 0.5) * wk; }
     float amp = 0.6 + uWaveAmp * 6.0;
     float broadFace = vBroadWake*smoothstep(0.012,0.085,length(vField.xy));
     float wakeFace = smoothstep(0.04,0.27,length(vField.xy));

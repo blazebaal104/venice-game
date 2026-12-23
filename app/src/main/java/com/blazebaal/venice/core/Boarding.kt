@@ -31,6 +31,12 @@ class Decks(mesh: FloatArray, stride: Int) {
     fun height(x: Float, y: Float): Float { val a = at(x, y); return if (a < 0) Float.NaN else floor[a] }
     /** 0 on a flat floor with room for both feet .. 1 on an edge, a rail, a narrow plank */
     private fun edge(a: Int): Float { var k = 0; val i = a % nx; val j = a / nx; for (q in -2..2) for (w in -2..2) { val u = i + q; val v = j + w; if (q * q + w * w > 4) continue; val b = if (u in 0 until nx && v in 0 until ny) v * nx + u else -1; if (b < 0 || floor[b].isNaN() || abs(floor[b] - floor[a]) > 0.09f) k++ }; return min(1f, k / 6f) }
+    /** where somebody can come out and stand to be talked to from a boat at side [side] (+1 port): flat, nothing overhead, near that rail, aft rather than on the bow; null: nowhere */
+    fun outside(side: Float): FloatArray? {
+        var best = -1; var top = 9e9f; val b = box
+        for (a in 0 until nx * ny) { if (!room(a) || edge(a) > 0.5f) continue; val p = mid(a); val s = (b[1] + side * b[3] - p[1]) * side * 1.2f + abs(p[0] - (b[0] - b[2] * 0.45f)) * 0.5f + edge(a); if (s < top) { top = s; best = a } }
+        return if (best < 0) null else mid(best)
+    }
     /** the way from the rail on side [side] (+1 port), stepping over it at an x in [from]..[to], to within reach of ([tx], [ty]) but not nearer than [near]; people stand at [others] (x, y each).
      *  Points x, y, z: the rail, where you come down, and on from there; null: it can't be walked */
     fun way(side: Float, from: Float, to: Float, tx: Float, ty: Float, near: Float, others: List<FloatArray>): List<FloatArray>? {
