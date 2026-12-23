@@ -534,14 +534,16 @@ out highp vec3 vW;
 #ifdef NIGHT
 flat out mediump vec3 fN;
 #endif
-out highp vec4 vP;                     // across the wall (from the middle of the bay; far: from its foot), up from the pavement, fog, across the whole wall
+// what a pixel is told, packed: Mali pays for every one of these, and for the full-precision ones twice
+out highp vec2 vUv;                    // across the whole wall, up from the pavement (quays: height over the sea)
+out mediump vec2 vXF;                  // from the middle of the bay ; fog
 flat out mediump vec4 fAlb;            // the colour ; layer of the plaster (walls) or which other thing: -1 roof, -2 quay, -3 plain
-flat out mediump vec3 fSun; flat out mediump vec3 fSky;
-flat out highp vec4 fH;                // ground floor's height, first floor's, the others' ; seed
-flat out highp vec4 fUp;               // upper windows: half width, foot, head on the first floor's own foot and head in fGr.w / fJ
-flat out highp vec4 fGr;               // ground floor: half width, foot, head ; first floor: head
-flat out highp ivec4 fJ;               // the bay's own number (near) or bays' code (far), balconies' floors, shutters, ground floor's kind (near) or bays' mask (far)
-flat out highp vec3 fPo;               // the tall openings of the balconies: half width, head on the first floor, head above ; far: bay width in x of fGr
+flat out mediump vec4 fLit;            // the light on it ; how much of it is left inside a window's reveal
+flat out mediump vec4 fA;              // ground floor's height, first floor's, the others' ; upper windows' half width
+flat out mediump vec4 fB;              // first floor's window: foot, head ; the others' head ; half width of the balconies' tall openings
+flat out mediump vec4 fC;              // ground floor's opening: half width, foot, head ; head of a tall opening on the first floor
+flat out highp vec4 fD;                // the bay's own number ; bits: shuttered floors 0-13, balconies 14-17, shutters 18-19, ground floor's kind 20-22 ; head of the other tall openings
+                                       // FAR: seed ; bits: style 0-9, balconies 14-17, shutters 18-19 ; - ; the bays' mask. fC: bay's width, window's width
 $WALL_PLAN
 float hash11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 vec3 lin(vec3 c) { return c * c; }
@@ -558,36 +560,34 @@ void main() {
     float d = length(w.xyz - uCam); float f = 1.0 - exp(-d * uFogDens * 1.05);
     if (uFogEnd > 1.0) { float e = clamp((d - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0); f = max(f, e * e * (3.0 - 2.0 * e)); }
     float wetK = 1.0 - 0.2 * uWet;
-    fSun = uSunCol * (max(dot(n, uSunDir), 0.0) * 0.92 * wetK); fSky = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5) * (1.08 * wetK);
+    vec3 sun = uSunCol * (max(dot(n, uSunDir), 0.0) * 0.92 * wetK), sky = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5) * (1.08 * wetK);
+    const vec3 L = vec3(0.3, 0.59, 0.11); fLit = vec4(sun + sky, 1.0 - 0.2 * dot(sky, L) / max(dot(sun + sky, L), 1e-4));
     float seed = aAttr.y, kind = aAttr.z;
-    vP = vec4(aUv.x, aUv.y - 1.1, clamp(f, 0.0, 1.0), aUv.x);
-    fH = vec4(1.0, 1.0, 1.0, seed); fUp = vec4(0.0); fGr = vec4(0.0); fJ = ivec4(0); fPo = vec3(0.0);
+    vUv = vec2(aUv.x, aUv.y - 1.1); vXF = vec2(0.0, clamp(f, 0.0, 1.0));
+    fA = vec4(1.0); fB = vec4(0.0); fC = vec4(0.0); fD = vec4(0.0);
     if (kind > 0.5) {
         if (kind < 1.5) fAlb = vec4(lin(mix(vec3(0.55, 0.28, 0.19), vec3(0.46, 0.31, 0.24), hash11(seed * 3.3))), -1.0);
-        else if (kind < 2.5) { fAlb = vec4(lin(vec3(0.52, 0.30, 0.22)), -2.0); vP.y = w.z; }
+        else if (kind < 2.5) { fAlb = vec4(lin(vec3(0.52, 0.30, 0.22)), -2.0); vUv.y = w.z; }
         else if (kind > 3.5) fAlb = vec4(lin(vec3(0.56, 0.30, 0.22)), -3.0);
         else fAlb = vec4(lin(vec3(0.80, 0.78, 0.72)) * (n.z < -0.2 ? 0.7 : 1.0), -3.0);
         return;
     }
     fAlb = vec4(lin(PAINT[int(floor(seed * 10.0)) % 10] * (0.92 + 0.16 * hash11(seed * 91.7))), floor(hash11(seed * 5.77) * 6.0));
-    int c2 = int(aStyle.w + 0.5); float bayW = aAttr.w, winW, winH; bool pn; int shut, bal, gk; bool blank = false;
-    float groundH = max(aStyle.x, 2.5), floorH = max(aStyle.y, 2.6);
+    int c2 = int(aStyle.w + 0.5), bits; float bayW = aAttr.w, winW, winH; bool pn, blank = false; float groundH = max(aStyle.x, 2.5), floorH = max(aStyle.y, 2.6);
 #ifdef FAR
-    pn = ((c2 >> 10) & 1) == 1; shut = (c2 >> 11) & 3; winW = 0.70 + 0.05 * float((c2 >> 13) & 15); winH = 1.30 + 0.08 * float((c2 >> 17) & 15);
-    bal = (c2 >> 21) & 3; fJ = ivec4(c2 & 1023, bal, shut, int(-aStyle.z) - 1); fGr = vec4(bayW, winW, 0.0, 0.0);
+    pn = ((c2 >> 10) & 1) == 1; winW = 0.70 + 0.05 * float((c2 >> 13) & 15); winH = 1.30 + 0.08 * float((c2 >> 17) & 15);
+    bits = (c2 & 1023) | (((c2 >> 21) & 3) << 14) | (((c2 >> 11) & 3) << 18); fC.xy = vec2(bayW, winW); fD.x = seed * 17.0; fD.w = intBitsToFloat(int(-aStyle.z) - 1);
 #else
-    int c1 = int(aStyle.z + 0.5); vP.x = aUv.x - aAttr.x;
-    pn = ((c1 >> 12) & 1) == 1; shut = (c1 >> 3) & 3; winW = float(c2 & 255) / 100.0; winH = float((c2 >> 8) & 255) * 0.02;
-    int w7 = (c1 >> 7) & 3; blank = w7 == 2; bal = w7 == 1 ? (c2 >> 20) & 15 : 0; gk = (c1 >> 9) & 7; fJ = ivec4((c2 >> 16) & 15, bal, shut, gk);
-    if (!blank) fGr.xyz = groundBox(gk, winW, bayW, groundH);
+    int c1 = int(aStyle.z + 0.5), w7 = (c1 >> 7) & 3, gk = (c1 >> 9) & 7, job = (c2 >> 16) & 15, shut = (c1 >> 3) & 3; vXF.x = aUv.x - aAttr.x;
+    pn = ((c1 >> 12) & 1) == 1; winW = float(c2 & 255) / 100.0; winH = float((c2 >> 8) & 255) * 0.02; blank = w7 == 2;
+    // closed where (job * 5 + floor * 11) % 7 < 2: every seventh floor and the second after it, from where this bay begins
+    bits = ((shut != 0 ? (0x50a14285 >> ((job * 10) % 7)) & 0x3ffe : 0) | ((w7 == 1 ? (c2 >> 20) & 15 : 0) << 14) | (shut << 18)) | (gk << 20);
+    if (!blank) fC.xyz = groundBox(gk, winW, bayW, groundH); fD.x = float(job) + seed * 17.0;
 #endif
-    float h1 = floorH * (pn ? 1.22 : 1.0); fH = vec4(groundH, h1, floorH, seed);
-    float hw = blank ? 0.0 : min(winW, bayW - 0.4) * 0.5; if (hw <= 0.15) hw = -9.0;
-    float s1 = pn ? 0.75 : 0.9;
-    fGr.w = min(h1 - 0.45, s1 + winH * (h1 / floorH)); if (fGr.w - s1 < 0.6) fGr.w = -9.0;
-    float t2 = min(floorH - 0.45, 0.9 + winH); if (t2 - 0.9 < 0.6) t2 = -9.0;
-    fUp = vec4(hw, s1, 0.9, t2);
-    fPo = vec3(blank ? -9.0 : (bayW - 0.24) * 0.5, min(h1 - 0.5, 0.5 + winH * 1.1), min(floorH - 0.5, 0.5 + winH * 1.1));
+    fD.y = intBitsToFloat(bits);
+    float h1 = floorH * (pn ? 1.22 : 1.0); float hw = blank ? 0.0 : min(winW, bayW - 0.4) * 0.5; if (hw <= 0.15) hw = -9.0; fA = vec4(groundH, h1, floorH, hw);
+    float s1 = pn ? 0.75 : 0.9, t1 = min(h1 - 0.45, s1 + winH * (h1 / floorH)), t2 = min(floorH - 0.45, 0.9 + winH); if (t1 - s1 < 0.6) t1 = -9.0; if (t2 - 0.9 < 0.6) t2 = -9.0;
+    fB = vec4(s1, t1, t2, blank ? -9.0 : (bayW - 0.24) * 0.5); fC.w = min(h1 - 0.5, 0.5 + winH * 1.1); fD.z = min(floorH - 0.5, 0.5 + winH * 1.1);
 }
 """
     val WALL_FS = """#version 300 es
@@ -599,8 +599,7 @@ in highp vec3 vW;
 #ifdef NIGHT
 flat in mediump vec3 fN;
 #endif
-in highp vec4 vP; flat in mediump vec4 fAlb; flat in mediump vec3 fSun; flat in mediump vec3 fSky;
-flat in highp vec4 fH; flat in highp vec4 fUp; flat in highp vec4 fGr; flat in highp ivec4 fJ; flat in highp vec3 fPo;
+in highp vec2 vUv; in mediump vec2 vXF; flat in mediump vec4 fAlb; flat in mediump vec4 fLit; flat in mediump vec4 fA; flat in mediump vec4 fB; flat in mediump vec4 fC; flat in highp vec4 fD;
 out vec4 o;
 $WALL_PLAN
 #ifdef SPLIT
@@ -613,46 +612,45 @@ void main() {
 #ifdef SPLIT
     if (length(vW - uCam) <= uLodSplit + 15.0 * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5)) discard;
 #endif
-    vec3 alb = fAlb.rgb; float ao = 1.0; vec3 emit = vec3(0.0);
+    vec3 alb = fAlb.rgb; vec3 lit = fLit.rgb; vec3 emit = vec3(0.0);
     if (fAlb.w > -0.5) {
 #ifndef FAR
-        vec4 a = texture(uAlb, vec3(vP.w / 2.6, (vP.y + 1.1) / 2.6, fAlb.w));
+        vec4 a = texture(uAlb, vec3((vUv + vec2(0.0, 1.1)) / 2.6, fAlb.w));
         alb *= mix(a.rgb, a.rgb * 2.0, a.a) * 0.5 + 0.5;
+        float x = vXF.x;
+#else
+        // which of up to eight bays, and what is on its ground floor
+        highp float bw = max(fC.x, 0.05); int k = clamp(int(vUv.x / bw), 0, 7); float x = float(vUv.x - (float(k) + 0.5) * fC.x);
+        int gk = (floatBitsToInt(fD.w) >> (3 * k)) & 7;
 #endif
         // which floor, and this floor's window (half width, foot, head)
-        highp float rel = vP.y; float fl = 0.0; float fz; vec3 box; int gk = fJ.w;
-        highp float x = vP.x; int job = fJ.x;
+        float rel = vUv.y, up = rel - fA.x, fl = 0.0, fz = rel; vec3 box; bool tall = false; int bits = floatBitsToInt(fD.y);
+        if (up < 0.0) {
 #ifdef FAR
-        highp float bw = max(fGr.x, 0.05); int k = clamp(int(floor(x / bw)), 0, 7); x -= (float(k) + 0.5) * fGr.x;
-        gk = (fJ.w >> (3 * k)) & 7; job = ((fJ.x & 15) + (((fJ.x >> 4) & 63) + k) * 7) & 15; bool blank = gk == 5;
-#endif
-        highp float up = rel - fH.x;
-        if (up < 0.0) { fz = rel;
-#ifdef FAR
-            box = groundBox(gk, fGr.y, fGr.x, fH.x);
+            box = groundBox(gk, fC.y, fC.x, fA.x);
 #else
-            box = fGr.xyz;
+            box = fC.xyz;
 #endif
         } else {
-            if (up < fH.y) { fl = 1.0; fz = up; box = vec3(fUp.xy, fGr.w); }
-            else { highp float r = up - fH.y; highp float q = floor(r / fH.z); fl = 2.0 + q; fz = r - q * fH.z; box = vec3(fUp.x, fUp.zw); }
+            if (up < fA.y) { fl = 1.0; fz = up; box = vec3(fA.w, fB.xy); }
+            else { float r = up - fA.y; float q = floor(r / fA.z); fl = 2.0 + q; fz = r - q * fA.z; box = vec3(fA.w, 0.9, fB.z); }
+            if (fl < 4.5) { tall = ((bits >> (13 + int(fl))) & 1) == 1; if (tall) box = vec3(fB.w, 0.5, fl < 1.5 ? fC.w : float(fD.z)); }
 #ifdef FAR
-            if (blank) box.x = -9.0;
-#endif
-        }
-        int ifl = int(fl + 0.5); bool poly = ifl >= 1 && ifl <= 4 && ((fJ.y >> (ifl - 1)) & 1) == 1;
-        if (poly) { box = vec3(fPo.x, 0.5, ifl == 1 ? fPo.y : fPo.z);
-#ifdef FAR
-            if (blank) box.x = -9.0;
+            if (gk == 5) box.x = -9.0;
 #endif
         }
         float lx = abs(x);
         // the stone frame a hand wider than the opening; most of a wall is neither
         if (box.x > 0.15 && lx <= box.x + 0.1 && fz >= box.y - 0.08 && fz <= box.z + 0.1) {
             if (lx <= box.x && fz >= box.y && fz <= box.z) {
-                highp float wid = float(job) + fl * 3.1 + fH.w * 17.0;
-                alb = mix(vec3(0.0025), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid)); ao = 0.8;
-                if (!poly && ifl >= 1 && fJ.z != 0 && (job * 5 + ifl * 11) % 7 < 2) alb = fJ.z == 1 ? vec3(0.0225, 0.09, 0.04) : (fJ.z == 2 ? vec3(0.1296, 0.0625, 0.0324) : vec3(0.3844, 0.3844, 0.3364));
+                int ifl = int(fl + 0.5), shut = (bits >> 18) & 3; highp float wid = fD.x + fl * 3.1; bool closed;
+#ifdef FAR
+                int job = ((bits & 15) + (((bits >> 4) & 63) + k) * 7) & 15; wid += float(job); closed = shut != 0 && ifl >= 1 && (job * 5 + ifl * 11) % 7 < 2;
+#else
+                int gk = (bits >> 20) & 7; closed = ifl < 14 && ((bits >> ifl) & 1) == 1;
+#endif
+                alb = mix(vec3(0.0025), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid)); lit *= fLit.w;
+                if (closed && !tall) alb = shut == 1 ? vec3(0.0225, 0.09, 0.04) : (shut == 2 ? vec3(0.1296, 0.0625, 0.0324) : vec3(0.3844, 0.3844, 0.3364));
                 else if (ifl == 0 && (gk == 1 || gk == 3)) alb = vec3(0.04, 0.0256, 0.0121);
 #ifdef NIGHT
                 else { bool shop = ifl == 0 && gk == 2;
@@ -664,14 +662,14 @@ void main() {
 #endif
             } else alb = mix(alb, vec3(0.7396, 0.7056, 0.6084), 0.8);
         }
-    } else if (fAlb.w > -1.5) alb *= 0.84 + 0.16 * step(0.5, fract(vP.x * 2.4));
-    else if (fAlb.w > -2.5) { if (vP.y <= 0.25) alb = vec3(0.0256, 0.04, 0.0144); else if (vP.y >= 0.52 && vP.y <= 0.72) alb = vec3(0.7396, 0.7056, 0.6084); }
-    vec3 c = alb * (fSun + fSky * ao);
+    } else if (fAlb.w > -1.5) alb *= 0.84 + 0.16 * step(0.5, float(fract(vUv.x * 2.4)));
+    else if (fAlb.w > -2.5) { float z = vUv.y; if (z <= 0.25) alb = vec3(0.0256, 0.04, 0.0144); else if (z >= 0.52 && z <= 0.72) alb = vec3(0.7396, 0.7056, 0.6084); }
+    vec3 c = alb * lit;
 #ifdef NIGHT
     c += (lampGlow(alb, vW, 0.32) + alb * boatRad(vW, fN) * uEmisK + emit * uEmisK) * (1.0 - 0.2 * uWet);
-    o = vec4(mix(c, uFogCol * 1.15, float(vP.z) * beamClear(vW)), 1.0);
+    o = vec4(mix(c, uFogCol * 1.15, vXF.y * beamClear(vW)), 1.0);
 #else
-    o = vec4(mix(c, uFogCol * 1.15, float(vP.z)), 1.0);
+    o = vec4(mix(c, uFogCol * 1.15, vXF.y), 1.0);
 #endif
 }
 """
