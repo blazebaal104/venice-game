@@ -25,9 +25,9 @@ class Traffic(val version: Int, val loops: Array<Loop>) {
         }
     }
     /** a boat. [variant]: the hull it was sailed with (BoatCatalog); [period]: its rounds, s, each a trip or a while at the berth; [phase] s; [seed]: with the round it
-     *  decides what the boat does that time (goes). All its trips, at all their moments, keep clear of all those of all the others, so whatever each of them does they never meet */
+     *  decides what the boat does that time (plan). All its trips, at all their moments, keep clear of all those of all the others, so whatever each of them does they never meet */
     class Loop(val variant: Int, val period: Int, val phase: Float, val seed: Int, val speeder: Boolean, val trips: Array<Trip>) {
-        var id = 0
+        var id = 0; /** every trip at every moment it may leave, in order: the trip, when it leaves, when it is home again */ val go = trips.indices.flatMap { t -> trips[t].waits.map { floatArrayOf(t.toFloat(), it, it + trips[t].t.last()) } }.sortedBy { it[1] }.toTypedArray()
         val minX = trips.minOf { it.x.min() }; val maxX = trips.maxOf { it.x.max() }; val minY = trips.minOf { it.y.min() }; val maxY = trips.maxOf { it.y.max() }
     }
     /** where a boat is: h its heading, v its speed (m/s), left and right the free water beside its middle line; active: under way today, else tied up with nobody aboard */
@@ -38,7 +38,8 @@ class Traffic(val version: Int, val loops: Array<Loop>) {
     /** boat [l] at [ms] (the server's clock), [tau] seconds behind its timetable and [d] metres to the right of its line */
     fun pose(l: Loop, ms: Double, tau: Double, d: Float, out: Pose) {
         val s = ms / 1000.0 - tau - l.phase; val r = floor(s / l.period); val c = (s - r * l.period).toFloat()
-        out.round = r.toLong(); val what = goes(l, out.round); out.active = what >= 0; along(l.trips[max(0, what) shr 8], if (what >= 0) c - l.trips[what shr 8].waits[what and 255] else 0f, d, out)
+        out.round = r.toLong(); val p = plan(l, out.round); out.active = p.isNotEmpty(); var g = if (p.isEmpty()) null else l.go[p[0]]; for (i in p) if (l.go[i][1] <= c) g = l.go[i]
+        along(l.trips[g?.get(0)?.toInt() ?: 0], if (g != null) c - g[1] else 0f, d, out)
     }
     /** [w] seconds into trip [l] */
     fun along(l: Trip, w: Float, d: Float, out: Pose) {
@@ -52,13 +53,15 @@ class Traffic(val version: Int, val loops: Array<Loop>) {
         if (d != 0f) { out.x += sin(out.h) * d; out.y -= cos(out.h) * d }
     }
 
-    private val said = LongArray(loops.size) { Long.MIN_VALUE }; private val what = IntArray(loops.size)
-    /** what boat [l] does on its [round]: -1 it stays in, else the trip * 256 + the moment it leaves at. Most go out in the rush, few in the night; the luck of
-     *  the round is the same on every phone and never repeats, so neither does the traffic */
-    fun goes(l: Loop, round: Long): Int {
-        if (l.id < loops.size && said[l.id] == round) return what[l.id]
-        var z = (round * 1000003L + l.seed) * -7046029254386353131L; z = (z xor (z ushr 29)) * -4658895280553007687L; z = z xor (z ushr 32); val luck = (z and 0xffff).toInt() / 65536f; val a = (z ushr 16 and 0xffff).toInt(); val b = (z ushr 32 and 0xffff).toInt()
-        val r = if (luck < .9f * busy(hourOf(((round * l.period + l.phase) * 1000.0).toLong()))) { val t = a % l.trips.size; t * 256 + b % l.trips[t].waits.size } else -1; if (l.id < loops.size) { what[l.id] = r; said[l.id] = round }; return r
+    private class Said(val round: Long, val plan: IntArray); private val said = arrayOfNulls<Said>(loops.size)
+    /** what boat [l] does in its [round]: which of its departures (Loop.go), one after the other; none: it stays in. Most go out in the rush, few in the night. The luck
+     *  of the round is the same on every phone and never the same twice, so neither is the traffic */
+    fun plan(l: Loop, round: Long): IntArray {
+        val o = if (l.id < said.size) said[l.id] else null; if (o != null && o.round == round) return o.plan
+        var z = (round * 1000003L + l.seed) * -7046029254386353131L; fun luck(): Float { z += -7046029254386353131L; var q = z; q = (q xor (q ushr 30)) * -4658895280553007687L; q = (q xor (q ushr 27)) * -7723592293110705685L; q = q xor (q ushr 31); return (q ushr 40).toInt() / 16777216f }
+        val p = ArrayList<Int>()
+        if (luck() < .92f * busy(hourOf(((round * l.period + l.phase) * 1000.0).toLong()))) { var c = 0f; while (true) { val a = l.go.indexOfFirst { it[1] >= c }; if (a < 0) break; var b = a; while (b + 1 < l.go.size && l.go[b + 1][1] < l.go[a][1] + 130f) b++; val k = a + (luck() * (b - a + 1)).toInt().coerceAtMost(b - a); p.add(k); c = l.go[k][2] + 14f } }
+        val r = p.toIntArray(); if (l.id < said.size) said[l.id] = Said(round, r); return r
     }
     /** the loops that come within [r] metres of (x, y) at all: a quick sieve, by their boxes */
     fun around(x: Float, y: Float, r: Float, out: MutableList<Loop>) { for (l in loops) if (x > l.minX - r && x < l.maxX + r && y > l.minY - r && y < l.maxY + r) out.add(l) }
@@ -114,7 +117,7 @@ class TrafficFolk(private val catalog: BoatCatalog) {
     fun of(t: Traffic, l: Traffic.Loop, round: Long): Crew {
         now[l.id]?.let { if (it.round == round) return it }
         // whoever takes it out keeps it until it has lain at its berth for a round with nobody aboard
-        var since = round; var n = 0; while (n++ < 9 && t.goes(l, since) >= 0) since--
+        var since = round; var n = 0; while (n++ < 9 && t.plan(l, since).isNotEmpty()) since--
         val ms = ((round * l.period + l.phase) * 1000.0).toLong(); val day = (ms + 3_600_000L) / 86_400_000L; val r = Random(l.id * 7919L + day * 104729L + 17L); r.nextInt(); val made = catalog.variants[l.variant]
         // the same hull in another paint, never another size: it was measured for its way
         val same = catalog.variants.filter { it.model == made.model && !it.covered && abs(it.len - made.len) < 0.05f && abs(it.beam - made.beam) < 0.05f }; val v = if (same.isEmpty()) made else same[r.nextInt(same.size)]; r.setSeed(l.id * 7919L + since * 15485863L + 5L); r.nextInt()

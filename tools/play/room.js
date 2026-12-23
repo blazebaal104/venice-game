@@ -177,7 +177,7 @@ export class RoomCore {
   spell(f) { return (4 + Math.max(6, 5 * Math.abs(f[0] + (1 - f[1]) * 2)) + 2) * 1000; }
   /** its player is gone or silent: it goes back to its way from where it would be by now */
   letGo(o) {
-    const t = this.now(), dt = Math.min(1.5, Math.max(0, (t - o.stamp) / 1000));
+    const t = this.now(), dt = Math.min(4, Math.max(0, (t - o.stamp) / 1000));
     o.f = o.op === FREE ? [0, 1, 0, 0] : [o.f[0] + (1 - o.f[1]) * dt, o.f[1], o.f[2], 0]; o.op = BACK; o.owner = 0; o.stamp = t; o.until = t + this.spell(o.f);
     this.toTraffic(o.v, this.notes([o]), -1);
   }

@@ -19,7 +19,7 @@ class Astray(val id: Int, val mine: Boolean, val held: Boolean, val free: Boolea
     }
     private fun age(now: Double) = ((now - stamp) / 1000.0).coerceAtLeast(0.0)
     fun late(now: Double): Double { val t = age(now); val old = e0 * exp(-t / FADE)
-        if (held) return a + (1.0 - b) * (if (mine) t else min(t, 1.5)) + old
+        if (held) return a + (1.0 - b) * (if (mine) t else min(t, 4.0)) + old
         val r = b.toDouble(); if (t < SETTLE) return a + (1.0 - r) * (t - t * t / (2 * SETTLE)) + old
         val t1 = a + (1.0 - r) * SETTLE / 2; val x = ((t - SETTLE) / (spell(a, b) - SETTLE)).coerceIn(0.0, 1.0); return t1 * (1.0 - x * x * (3.0 - 2.0 * x)) + old }
     fun pace(now: Double): Float { val t = age(now).toFloat(); if (held) return b; if (t < SETTLE) return b + (1f - b) * t / SETTLE; val T = spell(a, b) - SETTLE; val x = ((t - SETTLE) / T).coerceIn(0f, 1f); return 1f + (a + (1f - b) * SETTLE / 2f) * 6f * x * (1f - x) / T }
@@ -113,10 +113,10 @@ class NpcRunner(val traffic: Traffic, private val catalog: BoatCatalog) {
     private fun giveBack(id: Int, x: Float, y: Float, h: Float, v: Float) {
         val m = held[id] ?: return; val now = clock(); val l = traffic.loops[id]
         // where on its way is that? if it is near, and not hours ahead or behind, it simply goes on from there
-        val p = Traffic.Pose(); val s = now / 1000.0 - l.phase; val c = s - floor(s / l.period) * l.period; val g = traffic.goes(l, floor(s / l.period).toLong()); val k = l.trips[max(0, g) shr 8]; val left = c - k.waits[max(0, g) and 255]
+        val p = Traffic.Pose(); val s = now / 1000.0 - l.phase; val c = s - floor(s / l.period) * l.period; val g = traffic.plan(l, floor(s / l.period).toLong()).lastOrNull { l.go[it][1] <= c }; val k = l.trips[if (g == null) 0 else l.go[g][0].toInt()]; val left = c - (if (g == null) 0f else l.go[g][1])
         var bt = 0f; var bd = 1e9f; for (i in k.t.indices) { val d = hypot(k.x[i] - x, k.y[i] - y); if (d < bd) { bd = d; bt = k.t[i] } }
         var u = bt; for (e in -40..40) { val w = (bt + e * .25f).coerceIn(.05f, k.t.last() - .05f); traffic.along(k, w, 0f, p); val d = hypot(p.x - x, p.y - y); if (d <= bd) { bd = d; u = w } }; traffic.along(k, u, 0f, p); val side = sin(p.h) * (x - p.x) - cos(p.h) * (y - p.y); val b = hull(l).beam / 2
-        val tau = if (g < 0) 1e6 else left - u
+        val tau = if (g == null) 1e6 else left - u
         m.at = now
         if (bd < 14f && abs(tau) < 150 && abs(Traffic.wrap(h - p.h)) < 1.2f && side > -p.left + b && side < p.right - b) { m.free = null; m.tau = tau; m.c = side; m.dv = 0f; m.r = (v / max(p.v, 1f)).coerceIn(0f, 1f); m.wantR = 1f; m.wantC = 0f; m.calm = 0f }
         else { m.free = floatArrayOf(x, y, h, 0f); m.left = true }                   // too far off: it stays where it is till nobody sees it

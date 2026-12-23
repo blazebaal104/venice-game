@@ -48,7 +48,10 @@ class Waters(val assets: File) {
         ByteArray(N * N) { k -> (sqrt(g[(k / N + M) * n + k % N + M]) * 4f).toInt().coerceAtMost(127).toByte() }
     }
     /** a boat that lies there from now on (its berth) */
-    fun moor(o: FloatArray) { synchronized(seen) { put(o) }; val i = floor(o[0] / N).toInt(); val j = floor(o[1] / N).toInt(); for (a in -1..1) for (b in -1..1) far.remove(key(i + a, j + b)) }
+    fun moor(o: FloatArray) { synchronized(seen) { put(o) }; fresh(o) }
+    /** it casts off */
+    fun unmoor(o: FloatArray) { synchronized(seen) { for (g in grid.values) g.removeAll { it === o } }; fresh(o) }
+    private fun fresh(o: FloatArray) { for (a in floor((o[0] - 42f) / N).toInt()..floor((o[0] + 42f) / N).toInt()) for (b in floor((o[1] - 42f) / N).toInt()..floor((o[1] + 42f) / N).toInt()) far.remove(key(a, b)) }
     /** metres of free water all round (x, y), up to 31 (to the metre) */
     fun room(x: Float, y: Float): Float { val i = floor(x / N).toInt(); val j = floor(y / N).toInt(); return max(0f, square(i, j)[(floor(y).toInt() - j * N) * N + floor(x).toInt() - i * N] / 4f - 0.5f) }
     /** free water from (x, y) along (ux, uy) up to [most] */
@@ -58,12 +61,12 @@ class Waters(val assets: File) {
 }
 
 /** Makes the city's traffic (core/Traffic): boats sail loops from their berth through the city and back on the real water, and each is given the
- *  minute at which it meets nobody. Run again whenever the water changes (LogicTests "traffic" says so). args: assets dir, output file, [how many], [how many misses to tell about], [a timetable to go on from] */
+ *  minute at which it meets nobody. Run again whenever the water changes (LogicTests "traffic" says so). args: assets dir, output file, -, [how many misses to tell about], [a timetable to go on from, or -], [trips a boat], [seconds it may take] */
 object TrafficBake {
     const val VERSION = 1; const val STEP = 0.1f
     class Track(val variant: BoatCatalog.Variant, val hx: Float, val hy: Float, val hh: Float, val s: ArrayList<FloatArray>, val speeder: Boolean)   // s: x y h v left right, every STEP
     val why = java.util.concurrent.ConcurrentHashMap<String, Int>(); @Volatile var dbg = 0
-    private val PERIODS = intArrayOf(240, 300, 360, 400, 450, 600, 720, 900, 1200, 1800)
+    private val PERIODS = intArrayOf(600, 720, 900, 1200, 1800)
 
     fun smooth(r: FloatArray): FloatArray { var p = r; repeat(2) { val n = p.size / 2; if (n < 3) return p; val o = ArrayList<Float>(); o.add(p[0]); o.add(p[1]); for (i in 0 until n - 1) { val ax = p[i * 2]; val ay = p[i * 2 + 1]; val bx = p[i * 2 + 2]; val by = p[i * 2 + 3]; o.add(ax * .75f + bx * .25f); o.add(ay * .75f + by * .25f); o.add(ax * .25f + bx * .75f); o.add(ay * .25f + by * .75f) }; o.add(p[p.size - 2]); o.add(p[p.size - 1]); p = o.toFloatArray() }; return p }
     private fun wrap(a: Float) = Traffic.wrap(a)
@@ -122,25 +125,27 @@ object TrafficBake {
     }
 
     /** the track as few knots as it takes to be within a hand's breadth of it */
-    fun knots(k: Track, period: Int, dwell: Float, phase: Float, rank: Float): Traffic.Loop {
+    fun knots(k: Track): Traffic.Trip {
         val s = k.s; val pick = ArrayList<Int>(); pick.add(-1); val home = floatArrayOf(k.hx, k.hy, k.hh, 0f, s[0][4], s[0][5]); fun at(i: Int) = if (i < 0) home else s[i]
         fun ok(a: Int, b: Int): Boolean { val p = at(a); val q = at(b); val T = (b - a) * STEP; for (i in a + 1 until b step max(1, (b - a) / 7)) { val f = (i - a) * STEP / T; val f2 = f * f; val f3 = f2 * f; val h0 = 2 * f3 - 3 * f2 + 1; val h1 = (f3 - 2 * f2 + f) * T; val h2 = -2 * f3 + 3 * f2; val h3 = (f3 - f2) * T
             val x = h0 * p[0] + h1 * p[3] * cos(p[2]) + h2 * q[0] + h3 * q[3] * cos(q[2]); val y = h0 * p[1] + h1 * p[3] * sin(p[2]) + h2 * q[1] + h3 * q[3] * sin(q[2]); val o = s[i]; if (hypot(x - o[0], y - o[1]) > .12f || abs(wrap(p[2] + wrap(q[2] - p[2]) * f - o[2])) > .045f) return false }; return true }
         var i = -1; while (i < s.size - 1) { var step = 160; while (step > 1 && (i + step > s.size - 1 || !ok(i, i + step))) step = if (step > 20) step - 10 else step - 2; val j = min(s.size - 1, i + max(1, step)); pick.add(j); i = j }
         val n = pick.size; fun least(q: Int, c: Int): Float { val a = max(0, pick[max(0, q - 1)]); val b = pick[min(n - 1, q + 1)]; var m = 25f; for (z in a..max(a, b)) m = min(m, s[min(z, s.size - 1)][c]); return m }
-        return Traffic.Loop(k.variant.id, period, dwell, phase, rank, k.speeder, FloatArray(n) { (pick[it] + 1) * STEP }, FloatArray(n) { at(pick[it])[0] }, FloatArray(n) { at(pick[it])[1] }, FloatArray(n) { at(pick[it])[2] }, FloatArray(n) { at(pick[it])[3] }, FloatArray(n) { least(it, 4) }, FloatArray(n) { least(it, 5) })
+        return Traffic.Trip(floatArrayOf(0f), FloatArray(n) { (pick[it] + 1) * STEP }, FloatArray(n) { at(pick[it])[0] }, FloatArray(n) { at(pick[it])[1] }, FloatArray(n) { at(pick[it])[2] }, FloatArray(n) { at(pick[it])[3] }, FloatArray(n) { least(it, 4) }, FloatArray(n) { least(it, 5) })
     }
 
     /** the whole hour of a boat in quarter seconds: x, y, heading */
-    class Hour(val l: Traffic.Loop, val hl: Float, val hb: Float, tr: Traffic) { val n = l.period * 4; val x = FloatArray(n); val y = FloatArray(n); val h = FloatArray(n); val v = FloatArray(n)
-        init { val p = Traffic.Pose(); val q = Traffic.Loop(l.variant, l.period, l.dwell, 0f, -1f, l.speeder, l.t, l.x, l.y, l.h, l.v, l.left, l.right); for (i in 0 until n) { tr.pose(q, i * 250.0, 0.0, 0f, p); x[i] = p.x; y[i] = p.y; h[i] = p.h; v[i] = p.v } } }
+    class Hour(val boat: Int, val k: Traffic.Trip, period: Int, phase: Float, wait: Float, val hl: Float, val hb: Float) { val n = period * 4; val x = FloatArray(n); val y = FloatArray(n); val h = FloatArray(n); val v = FloatArray(n); val minX = k.x.min() - 20f; val maxX = k.x.max() + 20f; val minY = k.y.min() - 20f; val maxY = k.y.max() + 20f
+        init { val p = Traffic.Pose(); val z = (phase * 4).roundToInt(); for (i in 0 until n) { NONE.along(k, i / 4f - wait, 0f, p); val e = Math.floorMod(i + z, n); x[e] = p.x; y[e] = p.y; h[e] = p.h; v[e] = p.v } }
+        fun apart(o: Hour) = minX > o.maxX || maxX < o.minX || minY > o.maxY || maxY < o.minY }
+    val NONE = Traffic(0, emptyArray())
     /** what two boats keep between them: more the faster they pass */
     fun need(va: Float, vb: Float) = .9f + .07f * (va + vb)
-    /** the first quarter second at which [a], [shift] quarters later, and [b] come too close, or -1 */
-    fun meet(a: Hour, shift: Int, b: Hour): Int {
-        val reach = a.hl + b.hl + 6f; val all = Traffic.HOUR * 4; val lcm = run { var g = a.n; var z = b.n; while (z != 0) { val t = g % z; g = z; z = t }; min(all, a.n / g * b.n) }; var i = 0
-        while (i < lcm) { val p = Math.floorMod(i - shift, a.n); val q = i % b.n; val dx = a.x[p] - b.x[q]; val dy = a.y[p] - b.y[q]; val d = hypot(dx, dy); if (d > reach) { i += max(1, ((d - reach) / 9f).toInt()); continue }
-            if (Traffic.gap(a.x[p], a.y[p], a.h[p], a.hl, a.hb, b.x[q], b.y[q], b.h[q], b.hl, b.hb) < need(a.v[p], b.v[q])) return i; i++ }
+    /** the first quarter second of the hour at which [a] and [b] come too close, or -1 */
+    fun meet(a: Hour, b: Hour, slack: Float = 0f): Int {
+        if (a.apart(b)) return -1; val reach = a.hl + b.hl + 6f; val lcm = run { var g = a.n; var z = b.n; while (z != 0) { val t = g % z; g = z; z = t }; min(Traffic.HOUR * 4, a.n / g * b.n) }; var i = 0
+        while (i < lcm) { val p = i % a.n; val q = i % b.n; val dx = a.x[p] - b.x[q]; val dy = a.y[p] - b.y[q]; val d = hypot(dx, dy); if (d > reach) { i += max(1, ((d - reach) / 9f).toInt()); continue }
+            if (Traffic.gap(a.x[p], a.y[p], a.h[p], a.hl, a.hb, b.x[q], b.y[q], b.h[q], b.hl, b.hb) < need(a.v[p], b.v[q]) - slack) return i; i++ }
         return -1
     }
 
@@ -149,21 +154,22 @@ object TrafficBake {
         val points = CallPoint.parse(File(w.assets, "taxi_points.txt").readLines()); val keepOff = ArrayList<FloatArray>()
         for (p in points) keepOff.add(floatArrayOf(p.x, p.y, 13f)); for (s in w.stops.stops) keepOff.add(floatArrayOf(s.x, s.y, 26f)); for (s in Station.sites) keepOff.add(floatArrayOf(s.x, s.y, 45f)); for (s in Workshop.SITES) keepOff.add(floatArrayOf(s.x, s.y, 45f)); for (s in Fuel.stations) keepOff.add(floatArrayOf(s.x, s.y, 45f))
         val hulls = w.catalog.variants.filter { !it.covered && it.base in NpcBoats.MIX && it.model !in setOf("polizia", "carabinieri", "guardia_finanza", "vigili_fuoco", "kayak", "gondolino", "caorlina_regata", "pupparino_regata") }.groupBy { it.base }
-        dbg = args.getOrNull(3)?.toInt() ?: 0; val none = Traffic(VERSION, emptyArray()); val done = ArrayList<Traffic.Loop>(); val hours = ArrayList<Hour>(); val cell = HashMap<Long, IntArray>()          // how many boats in each 250 m square, every 30 s
+        dbg = args.getOrNull(3)?.toInt() ?: 0; 
         val cores = Runtime.getRuntime().availableProcessors(); val pool = Executors.newFixedThreadPool(cores); val planners = java.util.concurrent.ConcurrentLinkedQueue<RoutePlanner>(); repeat(cores) { planners.add(RoutePlanner(w.world)) }
         // the water somebody passes over: no berth there
         val wake = HashSet<Long>(); fun spots(x: Float, y: Float, h: Float, hl: Float, hb: Float, f: (Long) -> Unit) { val n = ceil(hl / 1.4f).toInt(); for (a in -n..n) for (b in -1..1) { val px = x + cos(h) * hl * a / n - sin(h) * (hb + .5f) * b; val py = y + sin(h) * hl * a / n + cos(h) * (hb + .5f) * b; f((floor(px / 1.5f).toLong() shl 32) xor (floor(py / 1.5f).toLong() and 0xffffffffL)) } }
         var tried = 0; var sailed = 0; var late = 0; var full = 0; var taken = 0; var seed = 1L; val lost = java.util.concurrent.ConcurrentHashMap<String, Int>(); fun no(s: String): Track? { lost.merge(s, 1, Int::plus); return null }
         val counts = java.util.concurrent.ConcurrentHashMap<String, Int>()
-        fun make(sd: Long): Track? {
+        fun make(sd: Long, of: Traffic.Loop? = null): Track? {
             val rnd = Random(sd * 1000003L); // (some kinds fit almost anywhere, some seldom: whoever is short of its share is tried more)
-            val total = max(20, done.size).toFloat(); val share = NpcBoats.MIX.mapValues { (b, q) -> q * (q * total / (counts[b]?.toFloat() ?: 0f).plus(1f)).coerceIn(.05f, 8f) }; var z = rnd.nextFloat() * share.values.sum(); var base = "taxi"; for ((b, q) in share) { if (z < q) { base = b; break }; z -= q }
-            val v = hulls[base]!!.let { it[rnd.nextInt(it.size)] }; val hl = v.len / 2; val hb = v.beam / 2; val pl = planners.poll() ?: RoutePlanner(w.world)
+            val total = max(20, counts.values.sum()).toFloat(); val share = NpcBoats.MIX.mapValues { (b, q) -> q * (q * total / (counts[b]?.toFloat() ?: 0f).plus(1f)).coerceIn(.05f, 8f) }; var z = rnd.nextFloat() * share.values.sum(); var base = "taxi"; for ((b, q) in share) { if (z < q) { base = b; break }; z -= q }
+            val v = if (of != null) w.catalog.variants[of.variant] else hulls[base]!!.let { it[rnd.nextInt(it.size)] }; val hl = v.len / 2; val hb = v.beam / 2; val pl = planners.poll() ?: RoutePlanner(w.world)
             try {
                 // a berth: along a bank, out of everybody's way
                 fun some(): FloatArray { if (rnd.nextFloat() < .35f) { val q = places[rnd.nextInt(places.size)]; return floatArrayOf(q.x, q.y) }; val q = points[rnd.nextInt(points.size)]; return floatArrayOf(q.x, q.y) }
                 val home = some(); var bx = 0f; var by = 0f; var bh = 0f; var ok = false
-                for (k in 0 until 260) { val a = rnd.nextFloat() * 6.2832f; val d = 18f + rnd.nextFloat() * rnd.nextFloat() * 520f; var x = home[0] + cos(a) * d; var y = home[1] + sin(a) * d; val r = w.room(x, y); if (r < hb + 1.2f || r > 26f) continue
+                if (of != null) { bx = of.trips[0].x[0]; by = of.trips[0].y[0]; bh = of.trips[0].h[0]; ok = true }
+                for (k in 0 until (if (ok) 0 else 260)) { val a = rnd.nextFloat() * 6.2832f; val d = 18f + rnd.nextFloat() * rnd.nextFloat() * 520f; var x = home[0] + cos(a) * d; var y = home[1] + sin(a) * d; val r = w.room(x, y); if (r < hb + 1.2f || r > 26f) continue
                     // which way is the bank: down the slope of the room there is
                     val gx = w.room(x + 2f, y) - w.room(x - 2f, y); val gy = w.room(x, y + 2f) - w.room(x, y - 2f); val g = hypot(gx, gy); if (g < 1.5f) continue; val nx = -gx / g; val ny = -gy / g; val m = r - hb - .85f - hl * .06f; x += nx * m; y += ny * m
                     val h = atan2(nx, -ny) + if (rnd.nextBoolean()) PI.toFloat() else 0f; if (w.hull(x, y, h, hl, hb) < .3f || w.ray(x, y, -nx, -ny, 30f) < 4.6f + hb) continue
@@ -174,7 +180,7 @@ object TrafficBake {
                 val lx = -sin(bh); val ly = cos(bh); val open = if (w.ray(bx, by, lx, ly, 20f) > w.ray(bx, by, -lx, -ly, 20f)) 1f else -1f; val c = cos(bh); val s = sin(bh)
                 fun spot(along: Float, off: Float): FloatArray? { for (o in floatArrayOf(off, off * .7f, off * 1.5f, off * .4f)) { val x = bx + c * along + lx * open * o; val y = by + s * along + ly * open * o; if (w.room(x, y) > hb + .45f) return floatArrayOf(x, y) }; return null }
                 val out = spot(26f, 3.2f) ?: spot(17f, 2.6f) ?: return no("no way out"); val inn = spot(-48f, 3.2f) ?: spot(-34f, 3f) ?: spot(-24f, 2.4f) ?: return no("no way in"); val near = spot(-15f, .9f) ?: spot(-12f, .6f) ?: return no("no way in")
-                val type = NpcCatalog.pick(6 + rnd.nextInt(16), rnd); val fast = NpcBoats.SPEED[v.base]!!.lagoon > 9f; val reach = if (v.propulsion == "row" && v.hp <= 0f) 260f else if (fast && rnd.nextFloat() < .55f) 2300f else 470f
+                val type = NpcCatalog.pick(6 + rnd.nextInt(16), rnd); val fast = NpcBoats.SPEED[v.base]!!.lagoon > 9f; val reach = if (v.propulsion == "row" && v.hp <= 0f) 260f else if (fast && rnd.nextFloat() < .55f) 2300f else if (of != null) 260f + rnd.nextFloat() * 500f else 470f
                 fun goal(x: Float, y: Float): FloatArray? { if (rnd.nextFloat() < .6f) for (k in 0 until 200) { val q = some(); val d = hypot(q[0] - x, q[1] - y); if (d < reach * .2f || d > reach) continue; for (e in 0 until 12) { val a = rnd.nextFloat() * 6.2832f; val m = rnd.nextFloat() * 70f; val gx = q[0] + cos(a) * m; val gy = q[1] + sin(a) * m; if (w.room(gx, gy) > max(9f, hl * 1.7f)) return floatArrayOf(gx, gy) } }
                     for (k in 0 until 14) { val q = Destinations.choose(places, x, y, reach * .25f, reach, type.role.dest, rnd) ?: return null; for (e in 0 until 24) { val a = rnd.nextFloat() * 6.2832f; val d = rnd.nextFloat() * 110f; val gx = q.x + cos(a) * d; val gy = q.y + sin(a) * d; if (w.room(gx, gy) > max(12f, hl * 2.1f + 3f)) return floatArrayOf(gx, gy) } }; return null }
                 val air = if (v.base == "taxi" || v.base == "mototopo" || v.base == "barge") 2.6f else 2.1f; val way = ArrayList<Float>()
@@ -195,30 +201,39 @@ object TrafficBake {
                 return sail(w, v, r, bh, rnd, 1f) ?: sail(w, v, r, bh, rnd, .4f) ?: no("doesn't fit")
             } finally { planners.add(pl) }
         }
-        fun crowd(h: Hour, shift: Int, add: Boolean): Boolean { val slots = 120; for (e in 0 until slots) { val p = Math.floorMod(e * 120 - shift, h.n); val i = floor(h.x[p] / 250f).toInt(); val j = floor(h.y[p] / 250f).toInt(); if (add) cell.getOrPut((i.toLong() shl 32) xor (j.toLong() and 0xffffffffL)) { IntArray(slots) }[e]++ else { var c = 0; for (a in -1..1) for (b in -1..1) c += cell[((i + a).toLong() shl 32) xor ((j + b).toLong() and 0xffffffffL)]?.get(e) ?: 0; if (c >= 11) return false } }; return true }
-        fun keep(l: Traffic.Loop, h: Hour, shift: Int, v: BoatCatalog.Variant) {
-            done.add(l); hours.add(Hour(l, h.hl, h.hb, none).also { q -> for (i in 0 until q.n) { val p = Math.floorMod(i - shift, h.n); q.x[i] = h.x[p]; q.y[i] = h.y[p]; q.h[i] = h.h[p]; q.v[i] = h.v[p] } })
-            crowd(h, shift, true); w.moor(floatArrayOf(h.x[0], h.y[0], h.h[0], h.hl, h.hb)); for (i in 0 until h.n step 2) spots(h.x[i], h.y[i], h.h[i], h.hl, h.hb) { wake.add(it) }; counts.merge(v.base, 1, Int::plus)
+        // from the timetable of one trip a boat made before (a boat a round; "boats" below), or on from one with several
+        val boats = ArrayList<Traffic.Loop>(); val outs = ArrayList<Hour>()
+        fun put(b: Int, k: Traffic.Trip, waits: FloatArray) { val l = boats[b]; val v = w.catalog.variants[l.variant]; for (q in waits) outs.add(Hour(b, k, l.period, l.phase, q, v.len / 2, v.beam / 2)); val h = outs.last(); for (i in 0 until h.n step 2) spots(h.x[i], h.y[i], h.h[i], h.hl, h.hb) { wake.add(it) } }
+        fun save() { val t = Traffic(VERSION, boats.toTypedArray()); File(args[1]).also { it.absoluteFile.parentFile?.mkdirs() }.outputStream().buffered().let { DataOutputStream(it) }.use { t.write(it) } }
+        fun box(l: Traffic.Loop): FloatArray { val v = w.catalog.variants[l.variant]; return floatArrayOf(l.trips[0].x[0], l.trips[0].y[0], l.trips[0].h[0], v.len / 2, v.beam / 2) }
+        args.getOrNull(4)?.let { File(it) }?.takeIf { it.isFile }?.let { f -> for (l in java.io.DataInputStream(f.inputStream().buffered()).use { Traffic.read(it)!! }.loops) { boats.add(l); for (k in l.trips) put(boats.size - 1, k, k.waits); counts.merge(w.catalog.variants[l.variant].base, 1, Int::plus) } }
+        val homes = boats.map { box(it) }.toMutableList(); homes.forEach { w.moor(it) }; println("traffic: ${boats.size} boats, ${boats.sumOf { it.trips.size }} trips to begin with"); val most = args.getOrNull(5)?.toInt() ?: 4; val until = t0 + (args.getOrNull(6)?.toLong() ?: 1800L) * 1000; var last = 0L; val tries = HashMap<Int, Int>()
+        val order = Random(9)
+        /** a new boat: a berth nobody passes over, a round long enough, and a minute of the hour at which its first trip meets nobody */
+        fun launch(k: Track): Boolean {
+            val T = k.s.size * STEP; val per = PERIODS.firstOrNull { it >= T + 18f } ?: return false; val trip = knots(k); val v = k.variant; val hl = v.len / 2; val hb = v.beam / 2; val home = floatArrayOf(k.hx, k.hy, k.hh, hl, hb); val b = boats.size
+            fun over(h: Hour, o: FloatArray) = o[0] in h.minX..h.maxX && o[1] in h.minY..h.maxY && (0 until h.n step 2).any { Traffic.gap(h.x[it], h.y[it], h.h[it], h.hl, h.hb, o[0], o[1], o[2], o[3], o[4]) < .8f }
+            val h0 = Hour(b, trip, per, 0f, 16f, hl, hb); if (homes.any { over(h0, it) } || outs.any { over(it, home) }) { taken++; return false }
+            val by = outs.filter { !it.apart(h0) }.toMutableList(); for (e in 0 until 160) { val ph = order.nextInt(per * 4) / 4f; val h = Hour(b, trip, per, ph, 16f, hl, hb); val hit = by.indexOfFirst { meet(h, it) >= 0 }; if (hit > 0) { val o = by.removeAt(hit); by.add(0, o) }; if (hit >= 0) continue
+                val done = Traffic.Trip(floatArrayOf(16f), trip.t, trip.x, trip.y, trip.h, trip.v, trip.left, trip.right); boats.add(Traffic.Loop(v.id, per, ph, order.nextInt(Int.MAX_VALUE), k.speeder, arrayOf(done))); homes.add(home); w.moor(home); put(b, done, done.waits); counts.merge(v.base, 1, Int::plus); return true }
+            late++; return false
         }
-        // go on from a timetable made before
-        args.getOrNull(4)?.let { f -> java.io.DataInputStream(File(f).inputStream().buffered()).use { Traffic.read(it)!! }.loops.forEach { l -> val v = w.catalog.variants[l.variant]; keep(l, Hour(l, v.len / 2, v.beam / 2, none), (l.phase * 4).roundToInt(), v) }; seed = 500_000L + done.size * 1000L; println("traffic: going on from ${done.size} boats") }
-        fun save() { val t = Traffic(VERSION, done.toTypedArray()); File(args[1]).also { it.absoluteFile.parentFile?.mkdirs() }.outputStream().buffered().let { DataOutputStream(it) }.use { t.write(it) } }
-        var last = System.currentTimeMillis()
-        while (done.size < want && tried < want * 60) {
-            val batch = pool.invokeAll(List(cores * 24) { val sd = seed++; Callable { make(sd) } }); tried += batch.size
-            for (f in batch) { val k = f.get() ?: continue; sailed++; if (done.size >= want) break
-                val T = k.s.size * STEP; val per = PERIODS.firstOrNull { it >= T + 16f && it - T < 260f } ?: continue; val dwell = per - T; val v = k.variant; val rank = Random(sailed * 31L + 5).nextFloat(); val raw = knots(k, per, dwell, 0f, rank); val h = Hour(raw, v.len / 2, v.beam / 2, none)
-                // at its berth it lies the whole night if it stays in: nobody may pass through there, nor it through another's
-                val mine = hours.none { o -> if (h.l.minX > o.l.maxX + 20f || h.l.maxX < o.l.minX - 20f || h.l.minY > o.l.maxY + 20f || h.l.maxY < o.l.minY - 20f) false else (0 until o.n step 2).any { Traffic.gap(o.x[it], o.y[it], o.h[it], o.hl, o.hb, h.x[0], h.y[0], h.h[0], h.hl, h.hb) < .8f } || (0 until h.n step 2).any { Traffic.gap(h.x[it], h.y[it], h.h[it], h.hl, h.hb, o.x[0], o.y[0], o.h[0], o.hl, o.hb) < .8f } }
-                if (!mine) { taken++; continue }
-                val by = hours.filter { o -> !(h.l.minX > o.l.maxX + 20f || h.l.maxX < o.l.minX - 20f || h.l.minY > o.l.maxY + 20f || h.l.maxY < o.l.minY - 20f) }.toMutableList(); var shift = -1; val r = Random(sailed * 77L); val first = r.nextInt(per) * 4; var e = 0; var room = false
-                while (e < per / 2) { val sh = (first + e * 8) % h.n; if (crowd(h, sh, false)) { room = true; val hit = by.indexOfFirst { o -> meet(h, sh, o) >= 0 }; if (hit < 0) { shift = sh; break }; if (hit > 0) { val o = by.removeAt(hit); by.add(0, o) } }; e++ }
-                if (shift < 0) { if (room) late++ else full++; continue }
-                keep(Traffic.Loop(raw.variant, per, dwell, shift / 4f, rank, k.speeder, raw.t, raw.x, raw.y, raw.h, raw.v, raw.left, raw.right), h, shift, v)
+        while (System.currentTimeMillis() < until) {
+            // a couple of dozen boats at a time cast off, and look for other ways to go
+            val now = boats.indices.filter { boats[it].trips.size < most && (tries[it] ?: 0) < 40 }.shuffled(order).sortedBy { boats[it].trips.size * 10 + (tries[it] ?: 0) }.take(20); if (now.isEmpty() && boats.size >= want) break
+            if (boats.size < want) for (f in pool.invokeAll(List(48) { val sd = seed++; Callable { make(sd) } })) { tried++; val k = f.get() ?: continue; sailed++; launch(k) }
+            for (b in now) w.unmoor(homes[b]); val batch = now.flatMap { b -> List(5) { val sd = 900_000L + seed++; b to Callable { make(sd, boats[b]) } } }; val got = pool.invokeAll(batch.map { it.second }); for (b in now) w.moor(homes[b])
+            for ((i, f) in got.withIndex()) { val b = batch[i].first; tries.merge(b, 1, Int::plus); tried++; val k = f.get() ?: continue; val l = boats[b]; if (l.trips.size >= most) continue; val T = k.s.size * STEP; if (T > l.period - 18f || T < l.period * .3f) { lost.merge("too long or short for its round", 1, Int::plus); continue }; sailed++
+                val trip = knots(k); val v = k.variant; val hl = v.len / 2; val hb = v.beam / 2; val h0 = Hour(b, trip, l.period, l.phase, 0f, hl, hb)
+                // clear of every berth, and at which moments of everybody's trips
+                if (homes.indices.any { o -> o != b && homes[o][0] in h0.minX..h0.maxX && homes[o][1] in h0.minY..h0.maxY && (0 until h0.n step 2).any { Traffic.gap(h0.x[it], h0.y[it], h0.h[it], hl, hb, homes[o][0], homes[o][1], homes[o][2], homes[o][3], homes[o][4]) < .8f } }) { taken++; continue }
+                val by = outs.filter { it.boat != b && !it.apart(h0) }.toMutableList(); val free = l.period - 17f - T; val waits = ArrayList<Float>(); val slots = (0..(free / 7f).toInt()).map { 15f + it * 7f }.shuffled(order)
+                for (q in slots) { if (waits.size >= 5) break; if (waits.any { abs(it - q) < 20f }) continue; val h = Hour(b, trip, l.period, l.phase, q, hl, hb); val hit = by.indexOfFirst { meet(h, it) >= 0 }; if (hit < 0) waits.add(q) else if (hit > 0) { val o = by.removeAt(hit); by.add(0, o) } }
+                if (waits.isEmpty()) { late++; continue }
+                val done = Traffic.Trip(waits.toFloatArray(), trip.t, trip.x, trip.y, trip.h, trip.v, trip.left, trip.right); boats[b] = Traffic.Loop(l.variant, l.period, l.phase, l.seed, l.speeder, l.trips + done); put(b, done, done.waits)
             }
-            if (System.currentTimeMillis() - last > 15000) { last = System.currentTimeMillis(); save(); println("traffic: ${done.size} boats ($tried tried, $sailed sailed, $late found no free minute, $taken lie in the way, $full where it is full) $lost, ${(last - t0) / 1000} s"); System.out.flush() }
+            if (System.currentTimeMillis() - last > 15000) { last = System.currentTimeMillis(); save(); println("traffic: ${boats.size} boats, ${boats.sumOf { it.trips.size }} trips, ${outs.size} departures ($tried tried, $sailed sailed, $late met somebody, $taken over a berth) $lost, ${(last - t0) / 1000} s"); System.out.flush() }
         }
-        pool.shutdown(); save()
-        println("traffic: ${done.size} boats, ${done.sumOf { it.t.size }} knots, ${File(args[1]).length() / 1024} KB, $counts, rounds ${done.groupingBy { it.period }.eachCount().toSortedMap()}, $lost $why, in ${(System.currentTimeMillis() - t0) / 1000} s")
+        pool.shutdown(); save(); println("traffic: ${boats.size} boats, ${boats.sumOf { it.trips.size }} trips, ${outs.size} departures, trips a boat ${boats.groupingBy { it.trips.size }.eachCount().toSortedMap()}, ${File(args[1]).length() / 1024} KB, in ${(System.currentTimeMillis() - t0) / 1000} s")
     }
 }
