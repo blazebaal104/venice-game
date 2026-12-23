@@ -447,7 +447,7 @@ object PoliceRun {
         rd.on = radioOn; rd.busy = run != null || mission != null || missionOffer != null; rd.night = com.blazebaal.venice.render.DayCycle.night > 0.5f
         air.clear(); rd.update(dt, x, y, air); if (mission != null || missionOffer != null) air.removeAll { it is PatrolRadio.Ev.Say }      // one thing at a time on the air
         // the other patrols' ways, after yours and the suspect's
-        rd.want?.let { q -> if (way == null && next == null) { val f = exec.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(q[0], q[1], q[2], q[3], 2.65f, 2.45f) } catch (t: Throwable) { null } }; radioWay = radioWay ?: f } }
+        rd.want?.let { q -> if (radioWay == null && way == null && next == null) { radioWay = exec.submit<FloatArray?> { try { (planner ?: RoutePlanner(world).also { planner = it }).routeFit(q[0], q[1], q[2], q[3], 2.65f, 2.45f) } catch (t: Throwable) { null } } } }      // one at a time: it is asked for until it is answered
         radioWay?.let { if (it.isDone) { rd.route(try { it.get() } catch (e: Exception) { null }); radioWay = null } }
         // your answer
         val a = answer; answer = 0; val l = line

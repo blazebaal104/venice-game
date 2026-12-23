@@ -36,7 +36,7 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
     enum class State { OPEN, /** you said you are going */ YOURS, /** another patrol is on its way */ TAKEN, /** somebody is there */ THERE, CLOSED }
     class Incident(val id: Int, val kind: Kind, val at: CallPoint, val text: String, /** asked of you by name */ val asked: Boolean) { @Volatile var state = State.OPEN; var t = 0f; var by: Patrol? = null; var work = 0f; internal var asks = 0 }
     /** another patrol boat: it lives on the water, cruising from place to place until it takes something */
-    class Patrol(val n: Int, val name: String, var x: Float, var y: Float) { var h = 0f; var v = 0f; @Volatile var route: FloatArray? = null; internal var seg = 0; var job: Incident? = null; internal var waiting = false; internal var rest = 0f; val siren get() = job != null && job!!.state == State.TAKEN && job!!.kind.urgency != Urgency.ROUTINE }
+    class Patrol(val n: Int, val name: String, var x: Float, var y: Float) { var h = 0f; var v = 0f; @Volatile var route: FloatArray? = null; internal var seg = 0; var job: Incident? = null; internal var waiting = false; internal var rest = 0f; internal var lost = 0; val siren get() = job != null && job!!.state == State.TAKEN && job!!.kind.urgency != Urgency.ROUTINE }
     sealed class Ev { /** [who] speaks on the air */ class Say(val who: String, val text: String, val incident: Incident?) : Ev(); class Standing(val by: Float, val why: String) : Ev(); class Gone(val incident: Incident) : Ev() }
 
     private val rnd = Random(seed); private var next = 1; private var nextT = 25f
@@ -78,7 +78,7 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
     /** the nearest free patrol goes; false: none is free yet */
     private fun hand(i: Incident, ev: MutableList<Ev>): Boolean {
         val p = patrols.filter { it.job == null }.minByOrNull { hypot(it.x - i.at.cx, it.y - i.at.cy) } ?: return false
-        i.state = State.TAKEN; i.by = p; i.t = 0f; p.job = i; p.route = null; p.waiting = false
+        i.state = State.TAKEN; i.by = p; i.t = 0f; p.job = i; p.route = null; p.waiting = false; p.rest = 0f; p.lost = 0
         if (heard(i)) ev.add(Ev.Say(p.name, listOf("ricevuto, andiamo noi.", "siamo in zona, ci pensiamo noi.", "arriviamo in pochi minuti.")[rnd.nextInt(3)], i)); return true
     }
     private fun heard(i: Incident) = on && (!busy || i.kind == Kind.ROBBERY || i.state == State.YOURS)
@@ -109,7 +109,12 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
         }
         for (p in patrols) sail(p, dt)
     }
-    fun route(r: FloatArray?) { val p = wantFor; want = null; wantFor = null; if (p == null) return; p.waiting = false; if (r == null || r.size < 4) { p.rest = 4f } else { p.route = r; p.seg = 0 } }
+    fun route(r: FloatArray?) {
+        val p = wantFor; val w = want; want = null; wantFor = null; if (p == null) return; p.waiting = false
+        val j = p.job; if (j != null && w != null && hypot(w[2] - j.at.cx, w[3] - j.at.cy) > 1f) return      // it was given a job meanwhile: that way is no use now
+        // no way there: it tries again, less and less often (a way costs a lot to look for)
+        if (r == null || r.size < 4) { p.rest = min(60f, 4f * (1 shl min(4, p.lost))); p.lost++ } else { p.route = r; p.seg = 0; p.lost = 0 }
+    }
     /** help is asked for at (x, y): the nearest patrol that isn't on a job goes there; null: they are all busy */
     fun backup(x: Float, y: Float): Patrol? {
         if (want != null) return null
@@ -121,7 +126,7 @@ class PatrolRadio(private val places: List<CallPoint>, seed: Long) {
         if (r == null) {
             p.v = max(0f, p.v - 3f * dt); p.rest -= dt
             val i = p.job; if (i != null && i.state == State.THERE) return
-            if (want == null && !p.waiting && (i != null || p.rest <= 0f)) {
+            if (want == null && !p.waiting && p.rest <= 0f) {
                 val q = i?.at ?: places.filter { hypot(it.cx - p.x, it.cy - p.y) in 300f..1500f }.let { l -> if (l.isEmpty()) null else l[rnd.nextInt(l.size)] } ?: return
                 p.waiting = true; wantFor = p; want = floatArrayOf(p.x, p.y, q.cx, q.cy)
             }
