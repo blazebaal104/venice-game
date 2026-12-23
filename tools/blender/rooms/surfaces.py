@@ -45,6 +45,6 @@ from lib_names import TILES
 A = np.zeros((2048, 2048, 3), np.float32)
 for i, n in enumerate(TILES): A[(i // 4) * 512:(i // 4 + 1) * 512, (i % 4) * 512:(i % 4 + 1) * 512] = np.pad(T[n], ((16, 16), (16, 16), (0, 0)), mode='wrap')
 A = np.clip(A, 0, 255).astype(np.uint8); cv2.imwrite(sys.argv[1], A[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 88])
-METRES = dict(terrazzo=1.2, terrazzo_ven=1.3, ceiling=.6, lino=1.5, oak=1.1, walnut=1.1, plaster=2., marmorino=2.6, fabric=.16, metal=.8, perf=.14, cork=.5, marble=1.6, brick=1.0, beam=.75, carpet=.8)
+METRES = dict(terrazzo=1.2, terrazzo_ven=.7, ceiling=.6, lino=1.5, oak=1.1, walnut=1.1, plaster=2., marmorino=2.6, fabric=.16, metal=.8, perf=.14, cork=.5, marble=1.6, brick=1.0, beam=.75, carpet=.8)
 with open(sys.argv[2], 'w') as f:
     for i, n in enumerate(TILES): l = ((T[n] / 255.) ** 2.2).reshape(-1, 3).mean(0); f.write(f'{i} {METRES[n]} {l[0]:.4f} {l[1]:.4f} {l[2]:.4f}\n')

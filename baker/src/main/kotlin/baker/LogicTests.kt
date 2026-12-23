@@ -1157,6 +1157,7 @@ private fun Suite.define() {
     armedTests(assets, world) { n, f -> test(n, f) }
     fishHudTests(assets, world) { n, f -> test(n, f) }
     stationTests(assets, world) { n, f -> test(n, f) }
+    stationRoomTests(assets) { n, f -> test(n, f) }
     fishMarketTests(assets, world) { n, f -> test(n, f) }
     test("jobs: every base is on the water, every destination a job can send you to has a way there its boat fits through") {
         JobRules.parse(File(assets, "jobs/jobs.txt").readText())

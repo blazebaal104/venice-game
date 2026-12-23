@@ -40,6 +40,12 @@ class StationPlan(val id: String, text: List<String>) {
                 "lamp" -> lamps.add(FloatArray(5) { f(1 + it) })
                 "spot" -> spots.add(Spot(p[1], f(2), f(3), f(4), f(5), p.drop(6).associate { val q = it.split('='); q[0] to q[1].toFloat() }))
             } }
+        // the recess of a window (every one but the glass over the street door) is no place to stand in
+        for (w in windows) { val x0 = min(w.p[0], w.p[3]); val x1 = max(w.p[0], w.p[3]); val y0 = min(w.p[1], w.p[4]); val y1 = max(w.p[1], w.p[4])
+            val r = rooms.minByOrNull { max(max(it.x0 - x1, x0 - it.x1), max(it.y0 - y1, y0 - it.y1)) } ?: continue
+            if (doors.any { it.main && it.mx > x0 - 0.6f && it.mx < x1 + 0.6f && it.my > y0 && it.my < y1 }) continue
+            if (x1 - x0 < y1 - y0) { if (x1 <= r.x0) solids.add(Box(x0 - 0.1f, y0, r.x0, y1, 3f)) else if (x0 >= r.x1) solids.add(Box(r.x1, y0, x1 + 0.1f, y1, 3f)) }
+            else if (y1 <= r.y0) solids.add(Box(x0, y0 - 0.1f, x1, r.y0, 3f)) else if (y0 >= r.y1) solids.add(Box(x0, r.y1, x1, y1 + 0.1f, 3f)) }
         for (d in doors) for (k in 0..1) { val q = if (k == 0) 0.45f else -0.45f; d.rooms[k] = roomAt(d.mx - d.s * q, d.my + d.c * q) }
         // a room without a floor of its own yet: its door stays shut
         for (d in doors) d.locked = !d.main && rooms.none { it.name == d.to }
@@ -53,7 +59,7 @@ class StationPlan(val id: String, text: List<String>) {
     // ---------------------------------------------------------------- not through things
     /** moves the circle ([r]) at p[0], p[1] out of whatever it is in; [people]: x, y, r of whoever stands about */
     fun push(p: FloatArray, r: Float, people: List<FloatArray> = emptyList()) {
-        repeat(4) {
+        for (n in 0 until 4) {
             var hit = false
             for (b in solids) {
                 val qx = p[0].coerceIn(b.x0, b.x1); val qy = p[1].coerceIn(b.y0, b.y1); val dx = p[0] - qx; val dy = p[1] - qy; val d2 = dx * dx + dy * dy
@@ -68,8 +74,10 @@ class StationPlan(val id: String, text: List<String>) {
                 if (q < rr && q > 1e-5f) { hit = true; p[0] += dx / q * (rr - q); p[1] += dy / q * (rr - q) }
             }
             for (q in people) { val dx = p[0] - q[0]; val dy = p[1] - q[1]; val d = sqrt(dx * dx + dy * dy); val rr = r + q[2]; if (d < rr && d > 1e-5f) { hit = true; p[0] += dx / d * (rr - d); p[1] += dy / d * (rr - d) } }
-            if (!hit) return
+            if (!hit) break
         }
+        // the street door, open or shut, is where you leave (jobs/StationVisit): nobody is squeezed through it
+        for (d in doors) if (d.main && abs(d.along(p[0], p[1])) < d.w / 2f + r) { val q = d.out(p[0], p[1]); val g = d.rooms.indexOfFirst { it != null }; if (g >= 0) { val e = if (g == 0) 1f else -1f; if (q * e < r) { p[0] += -d.s * (r * e - q); p[1] += d.c * (r * e - q) } } }
     }
     /** is the straight way free for somebody [r] wide (doors don't count: they are opened) */
     fun clear(ax: Float, ay: Float, bx: Float, by: Float, r: Float): Boolean {

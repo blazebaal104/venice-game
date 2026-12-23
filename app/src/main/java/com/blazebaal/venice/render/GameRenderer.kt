@@ -2558,7 +2558,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         adaptResolution(dt.coerceAtMost(0.1f)); ensureTargets(); resetState(); val sc = scene!!; val r = rooms!!; val f = roomF; val y = StationVisit.you; val c = StationVisit.crew
         f.eye[0] = y.x; f.eye[1] = y.y; f.eye[2] = y.eye; f.yaw = y.yaw; f.pitch = y.pitch; f.fov = 60f; f.hour = DayCycle.hour; f.seconds = (System.currentTimeMillis() / 1000L % 60L).toFloat(); f.reflect = !Settings.simple && Settings.quality >= 1
         // the sun's height drives the day in the rooms: full from 12 degrees up, gone at -7
-        StationLight.day(f, smooth(((DayCycle.sunElev + 7f) / 19f).coerceIn(0f, 1f)), Weather.clouds()); r.outside = roomShot?.tex ?: 0
+        StationLight.day(f, StationVisit.id ?: "hq", smooth(((DayCycle.sunElev + 7f) / 19f).coerceIn(0f, 1f)), Weather.clouds()); r.outside = roomShot?.tex ?: 0
         try {
             if (c != null && c.calling != roomNo) { roomNo = c.calling; val b = android.graphics.Bitmap.createBitmap(300, 120, android.graphics.Bitmap.Config.ARGB_8888); val q = android.graphics.Canvas(b); q.drawColor(android.graphics.Color.rgb(14, 8, 8)); q.drawText("A " + "%02d".format(roomNo), 150f, 92f, android.graphics.Paint(1).apply { color = android.graphics.Color.rgb(255, 66, 40); textSize = 92f; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }); r.show(1, b); b.recycle() }
             val k = if (sc.isHdr) 1f else 0.5f; f.shadows = if (c != null) roomFolk?.shadows(c) ?: emptyList() else emptyList()

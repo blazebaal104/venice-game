@@ -22,7 +22,7 @@ def hq():
     camera_dome(1.0, 4.1, H); camera_dome(8.5, -4.2, H); vent(4.2, 0, H); vent(7.8, 0, H)
     # the desk
     with at(7.0, 2.0, 90):
-        counter_modern(3.6); chair_task(.75, -.62); chair_task(-.85, -.55, 24); spot('desk', .75, -.62, z=.47); spot('desk2', -.85, -.55, 114, z=.47); spot('ask', .75, 1.35, -90)
+        counter_modern(3.6); chair_task(.75, -.62); chair_task(-.85, -.60, 0); spot('desk', .75, -.62, z=.47); spot('desk2', -.85, -.60, z=.47); spot('ask', .75, 1.35, -90)
         monitor(.75, .30, .74, 180, 'm_registro'); keyboard(.75, .05, .74); mouse(1.05, .06, .74); phone(.28, .22, .74, 8); papers(1.42, .16, .74, 0, 3, 6); pens(1.18, .42, .74); monitor(-.85, .32, .74, 172, 'm_verbale'); keyboard(-.85, .06, .74); mouse(-.55, .06, .74); radio_base(-1.42, .30, .74, 170); cup(-.30, .20, .74, 'ceramic'); folder(-.25, .42, .74, 'p_blue', 12); folder(-.24, .42, .76, 'p_red', -4)
         papers(1.3, .62, 1.10, 2, 2, 170); pens(-1.45, .62, 1.10); ticket = 0; stack(-1.15, .60, 1.10, 14, 175)
         with at(0, .705): boxc('p_white', -.75, .008, .50, 1.5, .012, .26, .004); decal('d_info', -.75, .015, .51, w=1.28)

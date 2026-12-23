@@ -191,14 +191,35 @@ def bake(ob, size, samples, layer, sky):
     bpy.ops.object.bake(type='DIFFUSE')
     for o in lo: bpy.data.objects.remove(o)
     a = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(size, size, 4)[::-1, :, :3].copy()
+def borrow(me, uv, back, size=2048):
+    """a strip narrower than two texels (the bevel of an edge) has no light of its own in the picture: it takes that of the biggest face it touches, all of it from the shared edge. loop -> uv"""
+    P = {}; info = []
+    for p in me.polygons:
+        q = uv[list(p.loop_indices)] * size; r = np.roll(q, -1, 0); A = abs((q[:, 0] * r[:, 1] - r[:, 0] * q[:, 1]).sum()) / 2; info.append((A, 2 * A / max(1e-6, np.linalg.norm(q[:, None] - q[None], axis=2).max())))
+        for l in p.loop_indices: c = me.vertices[me.loops[l].vertex_index].co; P.setdefault((back[p.index][0], round(c.x, 4), round(c.y, 4), round(c.z, 4)), []).append((p.index, l))
+    out = {}; thin = 0
+    for p in me.polygons:
+        if info[p.index][1] >= 2.: continue
+        thin += 1; keys = [(back[p.index][0], *(round(v, 4) for v in me.vertices[me.loops[l].vertex_index].co)) for l in p.loop_indices]; n = {}
+        for k in keys:
+            for i, l in P[k]:
+                if i != p.index and info[i][1] >= 2. and me.polygons[i].normal.dot(p.normal) > .25: n.setdefault(i, {})[k] = l
+        n = {i: v for i, v in n.items() if len(v) >= 2} or n
+        if not n: continue
+        i = max(n, key=lambda i: (len(n[i]) >= 2, info[i][0])); v = n[i]; c = uv[list(me.polygons[i].loop_indices)].mean(0)
+        for l, k in zip(p.loop_indices, keys):
+            if k not in v: k = min(v, key=lambda q: sum((a - b) ** 2 for a, b in zip(q[1:], k[1:])))
+            e = uv[v[k]]; d = c - e; out[l] = e + d * min(.5, 1. / size / max(1e-9, np.abs(d).max()))
+    print('thin faces', thin, 'corners lit from a neighbour', len(out)); return out
 def export(ob, back, out):
     """per piece its corners; the lightmap's v runs down like a picture's"""
     me = ob.data; me.calc_loop_triangles(); uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['lm'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); nr = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', nr); nr = nr.reshape(-1, 3)
+    lu_ = borrow(me, uv, back)
     rows = {n: [] for n in PIECES}
     for t in me.loop_triangles:
         pn, k, _ = back[t.polygon_index]; pts, m, g, ex = PIECES[pn].f[k]; M = MAT[m]; ls = me.polygons[t.polygon_index].loop_start
         for l in t.loops:
-            co = me.vertices[me.loops[l].vertex_index].co; n = nr[l]; lu = (uv[l][0], 1 - uv[l][1])
+            co = me.vertices[me.loops[l].vertex_index].co; n = nr[l]; q = lu_.get(l, uv[l]); lu = (q[0], 1 - q[1])
             if ex is None:
                 if M['emit']: r = (*lu, 70., *M['rgb'])
                 else: r = (*lu, (-1. - M['gloss']) if M['tile'] is None else 10. + M['tile'] + min(.95, M['gloss']) * .9, *M['rgb'])

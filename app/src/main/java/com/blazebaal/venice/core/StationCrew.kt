@@ -12,7 +12,7 @@ class StationCrew(val plan: StationPlan, seed: Long) {
     enum class Do { TYPE, READ, PHONE, WRITE, SIP, IDLE, TALK, LISTEN, WAIT, BOARD, POUR, RUB }
     class Person(val role: Role, val n: Int, val woman: Boolean, val age: Int, val seed: Long) {
         val act = Act(); val walk = floatArrayOf(0f, 0f, 0f); /** in the building at all */ @Volatile var here = true
-        /** what is in the right hand */ @Volatile var hold = Hold.NONE; val r = hand(); val l = hand(); internal val rnd = Random(seed)
+        /** what is in the right hand */ @Volatile var hold = Hold.NONE; val r = hand(); val l = hand(); /** over the keys */ val kr = keys(); val kl = keys(); internal val rnd = Random(seed)
         internal var way: List<FloatArray>? = null; internal var wi = 0; internal var speed = 0f; internal var steps = ArrayDeque<Step>(); internal var t = 0f; internal var clock = rnd.nextFloat() * 20f; internal var blocked = 0f
         /** the seat under them, and how far into it: 0 standing .. */ internal var seat: StationPlan.Spot? = null; internal var up = false; internal var k = 0f
         var doing = Do.IDLE; internal var face = Float.NaN; internal var clipK = 0f; internal var clip: Mocap.Clip? = null; internal var clipT = 0f
@@ -162,9 +162,10 @@ class StationCrew(val plan: StationPlan, seed: Long) {
     /** at a desk: the top 0.74 high, its near edge 0.42 in front of the seat's middle */
     private fun work(p: Person, c: Float, n: Float, q: Float) {
         val a = p.act; val top = 0.74f - a.z; val d = p.doing
-        fun type(g: Grip, s: Float, ph: Float) { val b = sin(q * 11f + ph) * sin(q * 2.3f + ph); put(g, a, c, n, 0.60f + 0.012f * sin(q * 1.7f + ph), s * 0.095f + 0.02f * sin(q * 1.3f + ph * 2f), top + 0.062f + 0.007f * max(0f, b), c * 0.22f, n * 0.22f, 0.97f, c * 0.97f - n * s * -0.25f, n * 0.97f + c * s * -0.25f) }
+// the fingers bent over the keys: the hand as round a ball of 6 cm lying on them
+        fun type(g: Grip, s: Float, ph: Float) { val b = sin(q * 11f + ph) * sin(q * 2.3f + ph); put(g, a, c, n, 0.625f + 0.010f * sin(q * 1.7f + ph), s * 0.085f + 0.018f * sin(q * 1.3f + ph * 2f), top + 0.040f + 0.006f * max(0f, b), c * 0.10f, n * 0.10f, 0.99f, n * s + c * 0.18f, -c * s + n * 0.18f) }
         when (d) {
-            Do.TYPE -> { type(p.l, 1f, 0f); type(p.r, -1f, 2.1f); a.left = p.l; a.right = p.r; a.bend = 0.12f; a.lookPitch = if (q % 7f < 1.4f) 0.45f else 0.12f }
+            Do.TYPE -> { type(p.kl, 1f, 0f); type(p.kr, -1f, 2.1f); a.left = p.kl; a.right = p.kr; a.bend = 0.12f; a.lookPitch = if (q % 7f < 1.4f) 0.45f else 0.12f }
             Do.WRITE -> { put(p.r, a, c, n, 0.56f + 0.010f * sin(q * 7f), -0.26f + 0.03f * sin(q * 0.9f) + 0.008f * sin(q * 9f), top + 0.045f, 0.45f * n, -0.45f * c, 0.89f, c, n); put(p.l, a, c, n, 0.54f, 0.10f, top + 0.032f, 0f, 0f, 1f, c, n); a.right = p.r; a.left = p.l; a.bend = 0.24f; a.lookPitch = 0.62f; a.lookYaw = -0.32f }
             Do.PHONE -> { put(p.l, a, c, n, 0.54f, 0.12f, top + 0.032f, 0f, 0f, 1f, c, n); a.left = p.l; if (p.hold == Hold.PHONE) ear(p, c, n) else { put(p.r, a, c, n, 0.60f, 0.30f, top + 0.09f, 0f, 0f, 1f, c, n); a.right = p.r }; a.lookPitch = 0.08f + 0.05f * sin(q * 0.8f); a.lookYaw = 0.22f * sin(q * 0.31f) }
             Do.SIP -> { put(p.l, a, c, n, 0.54f, 0.10f, top + 0.032f, 0f, 0f, 1f, c, n); a.left = p.l; if (p.hold == Hold.CUP) cup(p, c, n, q) else { put(p.r, a, c, n, 0.56f, -0.24f, top + 0.06f, n, -c, 0f, 0f, 0f, 1f); a.right = p.r } }
@@ -183,6 +184,7 @@ class StationCrew(val plan: StationPlan, seed: Long) {
     fun bodies(): List<FloatArray> = people.filter { it.here && it.seat == null }.map { floatArrayOf(it.x, it.y, 0.24f) }
     companion object {
         private const val GO = 0; private const val SIT = 1; private const val STAND = 2; private const val SAY = 3; private const val LEAVE = 4; const val WALK = 1.15f; const val RISE = 1.5f; const val SITS = 1.5f
+        private fun keys() = Grip(FloatArray(3), floatArrayOf(0f, 1f, 0f), floatArrayOf(0f, 0f, 1f), 0.030f, Grip.Kind.WRAP, slips = false)
         private fun hand() = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), 0.012f, Grip.Kind.FLAT, slips = false)
         private fun wrap(a: Float): Float { var v = a; val p = PI.toFloat(); while (v > p) v -= 2 * p; while (v < -p) v += 2 * p; return v }
         /** what people come for: they, the desk, they ... */

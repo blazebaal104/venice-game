@@ -86,9 +86,11 @@ void main() {
     if (print) { base = pow(texture(uPrints, vUv).rgb, vec3(2.2)); gloss = (c - 40.0) / 0.9; lu = vA.xy; }
     else if (c > 9.5) {
         float tf = floor(c - 10.0 + 0.001); gloss = fract(c) / 0.9; int t = int(tf);
-        vec3 an = abs(n); vec2 q = (an.z > max(an.x, an.y) ? vT.xy : (an.x > an.y ? vT.yz : vT.xz)) / uMeta[t].x;
+        // (which way it lies is settled with a lean, and the slopes come before it: on a bevel of 45 degrees neighbouring pixels chose differently)
+        vec3 an = abs(n) * vec3(1.02, 1.0, 1.05); int ax = an.z > max(an.x, an.y) ? 2 : an.x > an.y ? 0 : 1; vec3 tX = dFdx(vT) / uMeta[t].x, tY = dFdy(vT) / uMeta[t].x;
+        vec2 q = (ax == 2 ? vT.xy : ax == 0 ? vT.yz : vT.xz) / uMeta[t].x, qx = ax == 2 ? tX.xy : ax == 0 ? tX.yz : tX.xz, qy = ax == 2 ? tY.xy : ax == 0 ? tY.yz : tY.xz;
         vec2 org = vec2(mod(tf, 4.0), floor(tf / 4.0)) * 0.25; float inner = 0.25 * 30.0 / 32.0;
-        vec3 tx = textureGrad(uTiles, org + 0.25 / 32.0 + fract(q) * inner, dFdx(q) * inner, dFdy(q) * inner).rgb;
+        vec3 tx = textureGrad(uTiles, org + 0.25 / 32.0 + fract(q) * inner, qx * inner, qy * inner).rgb;
         base = pow(vA, vec3(2.2)) * clamp(pow(tx, vec3(2.2)) / max(uMeta[t].yzw, vec3(0.02)), 0.0, 3.0);
         // the grain catches the light: the picture's own brightness as a height
         float h = dot(tx, vec3(0.4)); vec3 px = dFdx(vW), py = dFdy(vW); vec3 g = (cross(py, n) * dFdx(h) + cross(n, px) * dFdy(h)); float det = dot(px, cross(py, n)); float fade = exp(-length(uCam - vW) * 0.45);
@@ -202,16 +204,18 @@ void main() { float r = length(vUv); o = vec4(0.0, 0.0, 0.0, vA.x * pow(max(0.0,
 object StationLight {
     private fun sm(v: Float) = v * v * (3f - 2f * v)
     /** [hour] 0..24, [cloud] 0..1 */
-    fun set(f: StationRoomScene.Frame, hour: Float, cloud: Float) {
+    fun set(f: StationRoomScene.Frame, id: String, hour: Float, cloud: Float) {
         // up between 6.30 and 8, down between 16.30 and 18.30 (a winter's day; the game's own sun drives it through [day])
-        val up = sm(((hour - 6.3f) / 1.8f).coerceIn(0f, 1f)) * (1f - sm(((hour - 16.2f) / 2.2f).coerceIn(0f, 1f))); day(f, up, cloud)
+        val up = sm(((hour - 6.3f) / 1.8f).coerceIn(0f, 1f)) * (1f - sm(((hour - 16.2f) / 2.2f).coerceIn(0f, 1f))); day(f, id, up, cloud)
     }
     /** [up]: 0 night .. 1 full day */
-    fun day(f: StationRoomScene.Frame, up: Float, cloud: Float) {
-        val low = up * (1f - up) * 4f; val k = up * (1f - 0.45f * cloud) * 1.05f
+    fun day(f: StationRoomScene.Frame, id: String, up: Float, cloud: Float) {
+        // the eye gets used to it: a white hall with a glass front is looked at with a narrower pupil than a beamed room with two windows
+        val e = 1f - (if (id == "hq") 0.50f else 0.20f) * up
+        val low = up * (1f - up) * 4f; val k = up * (1f - 0.45f * cloud) * 1.05f * e
         f.day[0] = k * (1f + 0.30f * low) + 0.010f; f.day[1] = k * (1f - 0.04f * low) + 0.013f; f.day[2] = k * (1f - 0.30f * low) + 0.024f
         f.sky[0] = 0.62f * k + 0.30f * low + 0.006f; f.sky[1] = 0.78f * k + 0.05f * low + 0.010f; f.sky[2] = 1.0f * k + 0.022f
         // by day half the lamps' light is enough
-        f.lamp = 0.62f + 0.16f * low - 0.24f * up
+        f.lamp = (0.62f + 0.16f * low - 0.24f * up) * e
     }
 }
