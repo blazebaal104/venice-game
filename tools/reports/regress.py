@@ -70,8 +70,11 @@ def main():
             skipped[why] += 1
             continue
         target = b.get("testTarget") or b.get("fpsTarget")
-        key = (r.get("model"), r.get("mode"), b.get("quality"), target)
+        # the test itself changed with schema 3 (a boat on rails instead of an autopilot), and a pinned resolution is another picture
+        key = (r.get("model"), r.get("mode"), b.get("quality"), target, b.get("schema", 1), b.get("resolutionSetting", 0))
         groups[key][int(r.get("build", 0))].append(b)
+        for sc in b.get("scenes") or []:          # the other places of the same run, each compared with itself
+            groups[key + (sc.get("scene"),)][int(r.get("build", 0))].append(sc)
     bad = []
     for key, builds in sorted(groups.items(), key=lambda kv: str(kv[0])):
         order = sorted(builds)

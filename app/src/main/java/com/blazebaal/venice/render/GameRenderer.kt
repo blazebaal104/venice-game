@@ -107,7 +107,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
     private var lastNs = 0L; private var time = 0f
     private var fpsAcc = 0f; private var fpsN = 0
-    private var frameEma = 1f / 60f; private var badT = 0f; private var goodT = 0f; private var lastDrop = -100f
+    private val scaler = com.blazebaal.venice.core.ResScaler()
     private var camX = 0f; private var camY = 0f; private var camZ = 3f
     private var camOffX = Float.NaN; private var camOffY = 0f; private var camOffZ = 0f
     /** the helm view's pitch: + looking down, - up (radians) */
@@ -294,6 +294,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Settings.needsTune = false
             Settings.save(ctx)
             android.util.Log.i("Venice", "tuned for $gpu, ${mi.totalMem / 1048576} MB: simple=${Settings.simple}")
+        }
+        if (Settings.needsResRetune) {
+            // a phone of the low tier with "Risoluzione" pinned (100 % on an A16: three times the pixels of the automatic
+            // one, at 25 fps): back to automatic, once. Who wants more can still ask for it: it is a ceiling now
+            Settings.needsResRetune = false
+            val gpu = (glGetString(GL_RENDERER) ?: "") + " " + (glGetString(GL_VENDOR) ?: "")
+            if (Settings.resolution > 0 && Settings.tier(gpu, deviceRamMb()) == Settings.TIER_LOW) { Settings.resolution = 0; Events.post("RISOLUZIONE AUTOMATICA", Events.GOOD, "più fluida su questo telefono: la cambi nelle Impostazioni") }
+            Settings.save(ctx)
         }
         if (Settings.needsFpsRetune) {
             Settings.needsFpsRetune = false
@@ -1774,19 +1782,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     /** Lower the internal resolution when frames are late, raise it again when there is headroom. */
     private fun adaptResolution(dt: Float) {
         val target = 1f / com.blazebaal.venice.Thermal.fps()
-        frameEma += (dt - frameEma) * 0.08f
-        if (frameEma > target * 1.12f) { badT += dt; goodT = 0f } else { badT = max(0f, badT - dt * 0.5f); if (frameEma < target * 1.05f) goodT += dt else goodT = 0f }
         // the surface is already the preset's largest internal resolution (MainActivity): 1 = all of it
         val maxS = 1f
         // Only on 4GB-class phones in automatic Semplice, let the scaler try 360px on a
         // 600px surface before Thermal.load deliberately falls to 30 FPS. No change to Alta.
         val minS = if(lowRamDevice && Settings.simple && Settings.resolution==0) min(Settings.minShare(),0.60f) else Settings.minShare()
-        if (scale < minS - 0.01f) scale = minS
-        if (scale > maxS + 0.01f) scale = maxS
-        if (badT > 0.7f && scale > minS + 0.01f) { scale = max(minS, scale - 0.08f); badT = 0f; goodT = 0f; lastDrop = time }
-        else if (goodT > 5f && scale < maxS - 0.01f && time - lastDrop > 12f) { scale = min(maxS, scale + 0.05f); goodT = 0f }
+        scale = scaler.step(dt, target, scale, minS, maxS)
         // still late at the lowest resolution: a lower steady frame rate (Thermal.load), not an uneven one
-        if (!Bench.active && Bench.testTarget == 0) com.blazebaal.venice.Thermal.load(dt, frameEma > target * 1.12f, scale <= minS + 0.01f, scale >= maxS - 0.01f)
+        if (!Bench.active && Bench.testTarget == 0) com.blazebaal.venice.Thermal.load(dt, scaler.late, scale <= minS + 0.01f, scale >= maxS - 0.01f)
     }
 
     private var menuScene: MenuScene? = null; private var menuT = 0f; 
@@ -3520,6 +3523,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Bench.sec(17)
             if (!wrecked && !rowing && shift?.auto == null && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted()) { val n = physicsSteps(sdt); for (k in 0 until n) boat.update(sdt / n, if (Controls.engineOn) thr else 0f, st, world) }
             else { boat.time += sdt; boat.resetWakeContact() }
+            // the performance test: the physics did its work, the place is the track's
+            Bench.rail()?.let { q -> boat.x = q[0]; boat.y = q[1]; boat.heading = q[2]; boat.surge = Bench.railSpeed; boat.sway = 0f; boat.yawRate = 0f }
             // the hurt zones: a stove-in bow drags (less top speed), a bent side pulls the boat towards it
             if (!wrecked && Settings.damage && zones.worst < 99.5f) {
                 if (boat.surge > 0f && zones.speedFactor < 0.999f) boat.surge -= boat.surge * sdt * (1f - zones.speedFactor) * 0.6f
