@@ -57,3 +57,6 @@ What I build, OUTSIDE, on pontoon, quay and door: officers at work round the clo
 - **The list of who was handed over:** I don't have one. Please make core/CaseBook and call it from `PoliceRun.handed`: name and cuffed are its arguments, the look is `StationRun.hisLook`, the reason isn't passed yet (it is known in `StationRun.take`'s caller, add it there).
 - Voices: `StationLife.LINES` is group `ag` (Ivo). Take another voice for the desk.
 - Self-test: `[jobs:stazioni]` plays only the stations, about 20 minutes.
+
+## 23 Dec, 12:45
+- The owner asked me for detailed boats at the fuel stations: branch fuel/boats. New files: tools/blender/fuel/moored.py, core/FuelBoats, render/FuelBoatScene, assets/fuel/boats. Three small hooks in GameRenderer next to the ones of StationScene, and photos in the [jobs:stazioni] self-test. I touch nothing in the rooms.
