@@ -15,7 +15,7 @@ class StationPeople(private val ctx: Context) {
         if (p.look.isNotEmpty()) return p.look
         val r = java.util.Random(p.seed); val out = p.role == StationCrew.Role.PUBLIC || p.role == StationCrew.Role.HELD
         val l0 = Casting.look(r, p.woman, p.age, if (!out) Casting.Dress.OFFICE else if (p.age > 66) Casting.Dress.RETIRED else if (r.nextBoolean()) Casting.Dress.CASUAL else Casting.Dress.WORKER, if (out) month else 5, !out)
-        val l = if (out) (if (l0.shoeGarment == 0) dress(l0).copy(shoeGarment = Wardrobe.shoes.indexOfFirst { it.id == "fab_sneakers_custom" } + 1) else dress(l0)) else if (l0.hair >= 12) l0.copy(hair = 2) else l0; if (out) return l.encode()
+        val l1 = if (out) (if (l0.shoeGarment == 0) dress(l0).copy(shoeGarment = Wardrobe.shoes.indexOfFirst { it.id == "fab_sneakers_custom" } + 1) else dress(l0)) else if (l0.hair >= 12) l0.copy(hair = 2) else l0; val l = if (l1.hair in 5..6) l1.copy(hair = 4) else l1; if (out) return l.encode()      // (a copper head glows like a signal under the lamps)
         // some in the shirt, some in the jersey over it; the commanders in the shirt
         val u = JobRules.uniforms["polizia"]?.on(l) ?: l; if (!Presets.byId(l.preset).canClothes) return u.encode()
         return u.copy(topPattern = if (p.role != StationCrew.Role.CHIEF && p.n % 2 == 1) ClothStyles.POLICE_KNIT else ClothStyles.POLICE_SHIRT, bottomPattern = ClothStyles.POLICE_SHIRT).encode()
