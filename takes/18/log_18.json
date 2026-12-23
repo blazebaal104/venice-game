@@ -1,0 +1,1937 @@
+[
+{
+"id": "81f5bb046f5895",
+"v": "anna",
+"t": "e adesso vado alle Vignole,",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " E adesso vado alle vignole?"
+},
+{
+"id": "82557215c9a70e",
+"v": "anna",
+"t": "È ancora chiaro, no?",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " è ancora chiaro, no?"
+},
+{
+"id": "ab6c3e3a5b0c2b",
+"v": "anna",
+"t": "È com'è uscito dalla fabbrica.",
+"acc": 0.96,
+"pace": 17.1,
+"tries": 2,
+"heard": " È come uscito dalla fabbrica."
+},
+{
+"id": "b6fc827a0a9b43",
+"v": "anna",
+"t": "È della ditta,",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 2,
+"heard": " è della ditta"
+},
+{
+"id": "e3f056afb99e64",
+"v": "anna",
+"t": "È di mio padre,",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " è di mio padre"
+},
+{
+"id": "5927b00619984f",
+"v": "anna",
+"t": "È di un amico di mio fratello, il cognome non me lo ricordo. Lo chiamo?",
+"acc": 0.98,
+"pace": 15.3,
+"tries": 1,
+"heard": " E di un amico di mio fratello. Il cognome non me lo ricordo. Lo chiamo?"
+},
+{
+"id": "dcf2f06c367be7",
+"v": "anna",
+"t": "È... di un conoscente.",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 1,
+"heard": " è... di un conoscente"
+},
+{
+"id": "5a46ff4dbb7bb4",
+"v": "anna",
+"t": "È esploso il serbatoio, non ho capito niente.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " È esploso il serbatoio, non ho capito niente."
+},
+{
+"id": "8a82fd8df0ae16",
+"v": "anna",
+"t": "È grave? Perché non dite niente?",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " È grave perché non dite niente."
+},
+{
+"id": "b7c00547ba69a0",
+"v": "anna",
+"t": "È il compleanno di mia cugina!",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " è il compleanno di mia cugina."
+},
+{
+"id": "1952e919834cb7",
+"v": "anna",
+"t": "È il disinfettante, ho pulito il pozzetto stamattina!",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " è il disinfettante, ho pulito il pozzetto stamattina"
+},
+{
+"id": "9a3174f9c02b1b",
+"v": "anna",
+"t": "È il mio lavoro!",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " è il mio lavoro"
+},
+{
+"id": "edb18c86bf5641",
+"v": "anna",
+"t": "È il suo motore, mai toccato.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " è il suo motore, mai toccato"
+},
+{
+"id": "57bbf6eccc4a96",
+"v": "anna",
+"t": "È intestata a mio padre, io la uso il fine settimana.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " È intestata a mio padre, io la uso il fine settimana."
+},
+{
+"id": "a3465b6a6c63e2",
+"v": "anna",
+"t": "E io adesso come torno a casa?",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " E io adesso come torno a casa?"
+},
+{
+"id": "d4c80a03e8f7fc",
+"v": "anna",
+"t": "È la barca di mio papà.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " è la barca di mio papà"
+},
+{
+"id": "f575b21d5dcde1",
+"v": "anna",
+"t": "È la barca di un amico, me l'ha prestata...",
+"acc": 0.98,
+"pace": 14.3,
+"tries": 1,
+"heard": " è la barca di un amico me la prestata."
+},
+{
+"id": "17d0e0d6b54e8d",
+"v": "anna",
+"t": "È la terza volta questo mese!",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " È la terza volta questo mese."
+},
+{
+"id": "5e45ccdd5a60c8",
+"v": "anna",
+"t": "È lo sciroppo per la tosse.",
+"acc": 0.95,
+"pace": 17.6,
+"tries": 1,
+"heard": " e lo sciroppo per la tosse."
+},
+{
+"id": "84825403b6054f",
+"v": "anna",
+"t": "È mia, l'ho comprata due anni fa.",
+"acc": 0.96,
+"pace": 13.4,
+"tries": 1,
+"heard": " E mia, l'ho comprata due anni fa."
+},
+{
+"id": "d8b3396a767003",
+"v": "anna",
+"t": "È mia, l'ho rimessa a posto io, pezzo per pezzo.",
+"acc": 0.99,
+"pace": 12.8,
+"tries": 1,
+"heard": " È mia! Lo rimessa a posto io, pezzo per pezzo."
+},
+{
+"id": "a24e35d2e53312",
+"v": "anna",
+"t": "E poi Burano.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " e poi burano."
+},
+{
+"id": "bf56da724b1457",
+"v": "anna",
+"t": "E poi Campalto.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " e poi campalto"
+},
+{
+"id": "8511f5f7452944",
+"v": "anna",
+"t": "E poi Certosa.",
+"acc": 1.0,
+"pace": 10.8,
+"tries": 1,
+"heard": " e poi certosa"
+},
+{
+"id": "1f481b646176f3",
+"v": "anna",
+"t": "E poi Fusina.",
+"acc": 0.9,
+"pace": 12.3,
+"tries": 1,
+"heard": " e poi fuzina."
+},
+{
+"id": "d333223d7bd4b7",
+"v": "anna",
+"t": "E poi il cantiere.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " e poi il cantiere."
+},
+{
+"id": "2096f9583407a5",
+"v": "anna",
+"t": "E poi il Lido.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " e poi il lido."
+},
+{
+"id": "a1b470eb4053bd",
+"v": "anna",
+"t": "E poi l'Arsenale.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " e poi l'arsenale."
+},
+{
+"id": "8c52f3de522443",
+"v": "anna",
+"t": "E poi la Giudecca.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " e poi la giudecca."
+},
+{
+"id": "a6fd1a64d5e2a8",
+"v": "anna",
+"t": "E poi la Sacca Fisola.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " e poi la sacca fisola."
+},
+{
+"id": "d6cfe95db8cae3",
+"v": "anna",
+"t": "E poi le Vignole.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " e poi le vignole."
+},
+{
+"id": "02f67cdaea2de8",
+"v": "anna",
+"t": "E poi Murano.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " e poi Murano"
+},
+{
+"id": "df0971b788a092",
+"v": "anna",
+"t": "E poi Rialto.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " e poi rialto."
+},
+{
+"id": "f36fdb27d01d94",
+"v": "anna",
+"t": "E poi San Francesco del Deserto.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " e poi San Francesco del Deserto."
+},
+{
+"id": "69477989e6127f",
+"v": "anna",
+"t": "E poi San Giuliano.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " e poi San Giuliano."
+},
+{
+"id": "d4985e86a7ddd1",
+"v": "anna",
+"t": "E poi Sant'Erasmo.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " e poi santerasmo"
+},
+{
+"id": "d6d048f7420bf1",
+"v": "anna",
+"t": "E poi Torcello.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " e poi torcello"
+},
+{
+"id": "2d2786e0597bae",
+"v": "anna",
+"t": "E quelli là che corrono, niente?",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " E quelli là che corrono? Niente?"
+},
+{
+"id": "57077f978a4c39",
+"v": "anna",
+"t": "e si è fatto tardi.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " e si è fatto tardi."
+},
+{
+"id": "0e3ef24f549f73",
+"v": "anna",
+"t": "È stato smontato l'inverno scorso, ma solo per aggiustarlo.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " è stato smontato l'inverno scorso ma solo per aggiustarlo"
+},
+{
+"id": "3b2353d5b93f81",
+"v": "anna",
+"t": "È tutto un errore, vedrà.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " È tutto un errore, vedrà."
+},
+{
+"id": "1b58096ac178b9",
+"v": "anna",
+"t": "È un quaranta, c'è scritto sopra.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 2,
+"heard": " È un quaranta, c'è scritto sopra."
+},
+{
+"id": "adbfb014578da7",
+"v": "anna",
+"t": "È un sessanta, ho la dichiarazione di potenza e la patente.",
+"acc": 0.87,
+"pace": 15.3,
+"tries": 1,
+"heard": " è un 60 o la dichiarazione di potenza e la patente."
+},
+{
+"id": "1be1e979ffefd8",
+"v": "anna",
+"t": "E va bene. Dove firmo?",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " E va bene? Dove firmo?"
+},
+{
+"id": "29a1cabda14771",
+"v": "anna",
+"t": "e vado,",
+"acc": 1.0,
+"pace": 7.9,
+"tries": 1,
+"heard": " Evado"
+},
+{
+"id": "c62f46d87b02a7",
+"v": "anna",
+"t": "È vietato?",
+"acc": 0.88,
+"pace": 13.0,
+"tries": 1,
+"heard": " Evietato?"
+},
+{
+"id": "0821d6c02d2521",
+"v": "anna",
+"t": "Ecco, bravi. Così si ragiona.",
+"acc": 1.0,
+"pace": 9.5,
+"tries": 1,
+"heard": " Ecco, bravi! Così si ragiona."
+},
+{
+"id": "90f3474011c9bd",
+"v": "anna",
+"t": "Ecco, ci mancava. Il motore è morto.",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 1,
+"heard": " Ecco, ci mancava. Il motore è morto."
+},
+{
+"id": "96f2ba15779ebb",
+"v": "anna",
+"t": "Ecco, grazie. Così va meglio.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " ecco, grazie, così va meglio"
+},
+{
+"id": "306a71398ad94d",
+"v": "anna",
+"t": "Ecco la borsa. È un cuore: tenetela dritta e correte!",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Ecco la borsa. È un cuore. Tenete la dritta e correte."
+},
+{
+"id": "7e82428fd07d8d",
+"v": "anna",
+"t": "Ecco la polizia! Mio cugino voleva fare il concorso, sa?",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Ecco la polizia. Mio Cugino voleva fare il concorso, sa?"
+},
+{
+"id": "9276ec6dfba2d3",
+"v": "anna",
+"t": "Ecco, patente e libretto. E l'assicurazione è qui dietro.",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " Ecco patente e libretto.  E l'assicurazione è qui dietro."
+},
+{
+"id": "2ca6ca734764f0",
+"v": "anna",
+"t": "Ecco qua. Possiamo fare in fretta?",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Ecco qua. Possiamo fare in fretta?"
+},
+{
+"id": "efe68487d2e295",
+"v": "anna",
+"t": "Eccoli. Non faccia caso alla macchia.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Eccoli! Non faccia caso alla macchia."
+},
+{
+"id": "0f1c532c4cc446",
+"v": "anna",
+"t": "Eccomi qua. Me la ricordo la ramanzina.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Eccomi qua. Me la ricordo la ramanzina."
+},
+{
+"id": "efb227d4a04b4f",
+"v": "anna",
+"t": "Eh. Buongiorno.",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " Eh, buongiorno."
+},
+{
+"id": "4f08bea33fcbed",
+"v": "anna",
+"t": "Ehi, abbassi la voce con me!",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Ehi, abbassi la voce con me."
+},
+{
+"id": "ef2458fc524ac7",
+"v": "anna",
+"t": "Ehm... io non ho contato i bicchieri.",
+"acc": 0.98,
+"pace": 12.8,
+"tries": 1,
+"heard": " Em, io non ho contato i bicchieri."
+},
+{
+"id": "7ed8e1efece412",
+"v": "anna",
+"t": "Era di mio padre... trattatemela bene.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Era di mio padre, trattatemela bene."
+},
+{
+"id": "1ba775c860fd5c",
+"v": "anna",
+"t": "Era ora.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Era ora."
+},
+{
+"id": "f15bea71c986f0",
+"v": "anna",
+"t": "Ero da una persona, e non vorrei che si sapesse in giro. Niente di illegale!",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Ero da una persona e non vorrei che si sapesse in giro, niente di illegale."
+},
+{
+"id": "0174f4f8427aeb",
+"v": "anna",
+"t": "Ero in ritardo, non me ne sono accorto.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Ero in ritardo, non me ne sono accorto."
+},
+{
+"id": "c4d8d0538408f8",
+"v": "anna",
+"t": "Faccia con calma, agente.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Faccia con calma a gente."
+},
+{
+"id": "d2b7af4cf2dfbb",
+"v": "anna",
+"t": "Faccia, faccia. C'è il gancio sul davanti.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Faccia, faccia. C'è il gancio sul davanti."
+},
+{
+"id": "ae42e75ffb1c84",
+"v": "anna",
+"t": "Faccia presto, che ho da lavorare.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Faccia presto che ho da lavorare."
+},
+{
+"id": "b48fa50a2edfc3",
+"v": "anna",
+"t": "Facciamo che questo caffè ve lo offro io. Un caffè da duecento euro.",
+"acc": 0.89,
+"pace": 14.6,
+"tries": 1,
+"heard": " Facciamo che questo caffè ve lo offro io. Un caffè da 200 euro."
+},
+{
+"id": "c0d779bd28969e",
+"v": "anna",
+"t": "Faccio ricorso.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Faccio ricorso"
+},
+{
+"id": "5a07fb60d1f13c",
+"v": "anna",
+"t": "faccio una commissione a Burano e torno.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Faccio una commissione a Burano e Torno."
+},
+{
+"id": "905500226e4620",
+"v": "anna",
+"t": "faccio una commissione a Campalto e torno.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Faccio una commissione a Campalto e torno."
+},
+{
+"id": "4ec288642e28ea",
+"v": "anna",
+"t": "faccio una commissione a Certosa e torno.",
+"acc": 0.99,
+"pace": 15.0,
+"tries": 1,
+"heard": " Faccio una commissione accertosa e torno."
+},
+{
+"id": "e96de8e92a00d7",
+"v": "anna",
+"t": "faccio una commissione a Fusina e torno.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Faccio una commissione a Fusina e torno."
+},
+{
+"id": "2addc7eabd41da",
+"v": "anna",
+"t": "faccio una commissione a Murano e torno.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Faccio una commissione a Murano e torno."
+},
+{
+"id": "5a7110083d4cca",
+"v": "anna",
+"t": "faccio una commissione a Rialto e torno.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Faccio una commissione a Rialto e Torno."
+},
+{
+"id": "0817ecab63ccd3",
+"v": "anna",
+"t": "faccio una commissione a San Francesco del Deserto e torno.",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Faccio una commissione a San Francesco del Deserto e torno."
+},
+{
+"id": "b6f8686e0999fa",
+"v": "anna",
+"t": "faccio una commissione a San Giuliano e torno.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " Faccio una commissione a San Giuliano e torno."
+},
+{
+"id": "8f1df892b4a71f",
+"v": "anna",
+"t": "faccio una commissione a Sant'Erasmo e torno.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Faccio una commissione a Santerasmo e torno."
+},
+{
+"id": "fb38d1b5e60cc7",
+"v": "anna",
+"t": "faccio una commissione a Torcello e torno.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Faccio una commissione a torcello e torno."
+},
+{
+"id": "8cce5a1815cee1",
+"v": "anna",
+"t": "faccio una commissione al cantiere e torno.",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Faccio una commissione al cantiere e torno."
+},
+{
+"id": "ff348107d29e0f",
+"v": "anna",
+"t": "faccio una commissione al Lido e torno.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Faccio una commissione al Lido e torno."
+},
+{
+"id": "38e7a2e6a1aa82",
+"v": "anna",
+"t": "faccio una commissione all'Arsenale e torno.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Faccio una commissione all'arsenale e torno."
+},
+{
+"id": "53a6b4d6ceb7f9",
+"v": "anna",
+"t": "faccio una commissione alla Giudecca e torno.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Faccio una commissione alla Giudecca e torno."
+},
+{
+"id": "06f158524909b6",
+"v": "anna",
+"t": "faccio una commissione alla Sacca Fisola e torno.",
+"acc": 0.98,
+"pace": 17.0,
+"tries": 1,
+"heard": " Faccio una commissione alla sacca fisolà e torno."
+},
+{
+"id": "b5ac270d967f43",
+"v": "anna",
+"t": "faccio una commissione alle Vignole e torno.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Faccio una commissione alle vignole e torno."
+},
+{
+"id": "ca7beb4bf8490c",
+"v": "anna",
+"t": "Fair enough. Can I pay by card?",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Fair enough. Can I pay by card?"
+},
+{
+"id": "3c01e7e70b48ab",
+"v": "anna",
+"t": "Farò ricorso. Si ricordi il mio nome.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Farò ricorso. Si ricordi il mio nome."
+},
+{
+"id": "6c40b65bd83e5b",
+"v": "anna",
+"t": "Fate cassa, eh?",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 2,
+"heard": " Fate cassa, eh?"
+},
+{
+"id": "3bc792ced3e2b7",
+"v": "anna",
+"t": "Fate cassa, fate cassa.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " Fate cassa, fate cassa."
+},
+{
+"id": "d043afb427725f",
+"v": "anna",
+"t": "Fate la multa ai vaporetti!",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Fate la multa ai vaporetti."
+},
+{
+"id": "582259cba56e4f",
+"v": "anna",
+"t": "Fate presto, è gelata!",
+"acc": 0.94,
+"pace": 12.2,
+"tries": 1,
+"heard": " Fate presto e gelata."
+},
+{
+"id": "9eda0e58614063",
+"v": "anna",
+"t": "Fate pure il vostro lavoro.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Fate pure il vostro lavoro."
+},
+{
+"id": "641bf641805e54",
+"v": "anna",
+"t": "Ferma, ferma, che vi aiuto con la cima.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " ferma, ferma, che vi aiuto con la cima"
+},
+{
+"id": "d45176a60c9bb3",
+"v": "anna",
+"t": "Fermare me... Va bene, sentiamo.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " fermare me va bene sentiamo"
+},
+{
+"id": "2fcf41c7e8fcd6",
+"v": "anna",
+"t": "Ffff... così? Non basta?",
+"acc": 0.86,
+"pace": 9.9,
+"tries": 1,
+"heard": " così non basta"
+},
+{
+"id": "e8bb9882459947",
+"v": "anna",
+"t": "Fino alle sei.",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Fino alle sei."
+},
+{
+"id": "2a680418b1edbc",
+"v": "anna",
+"t": "Funzionano, guardi: verde, rossa e bianca.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " funzionano guardi verde rossa e bianca"
+},
+{
+"id": "f0c45132663dba",
+"v": "anna",
+"t": "Fusina.",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 2,
+"heard": " Fusina"
+},
+{
+"id": "5195a29905a7a2",
+"v": "anna",
+"t": "giro panoramico.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Giro panoramico"
+},
+{
+"id": "96a9104866cd8d",
+"v": "anna",
+"t": "Giuro che non sono stata io. Di cosa parliamo?",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Giuro che non sono stata io. Di cosa parliamo?"
+},
+{
+"id": "9f3e486e3b8255",
+"v": "anna",
+"t": "Giusto. Ha ragione lei. Ecco qua.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Giusto, ha ragione lei. Ecco qua."
+},
+{
+"id": "dc71c4ed4e27ef",
+"v": "anna",
+"t": "Gliel'avevo detto di non bere.",
+"acc": 0.96,
+"pace": 17.1,
+"tries": 1,
+"heard": " Gli elle avevo detto di non bere."
+},
+{
+"id": "787910033fcd47",
+"v": "anna",
+"t": "Go, go, go!",
+"acc": 1.0,
+"pace": 7.6,
+"tries": 1,
+"heard": " Go, go, go."
+},
+{
+"id": "efa108c0c1ab15",
+"v": "anna",
+"t": "Good morning, officer. Are we going the wrong way?",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Good morning, officer. Are we going the wrong way?"
+},
+{
+"id": "46946f16e2debb",
+"v": "anna",
+"t": "Good morning, officer. Is there a problem?",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Good morning, officer. Is there a problem?"
+},
+{
+"id": "302bcd07dab81f",
+"v": "anna",
+"t": "Gracias! ¡Que tenga buen día!",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Gracias. Que tenga buen día."
+},
+{
+"id": "e000a845aff1dd",
+"v": "anna",
+"t": "Grazie!",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Grazie"
+},
+{
+"id": "3946cd05ff834e",
+"v": "anna",
+"t": "Grazie agente, buon lavoro!",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Grazie a gente, buon lavoro!"
+},
+{
+"id": "5a865569763d00",
+"v": "anna",
+"t": "Grazie. Allora vi inquadro dal lato buono.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Grazie. Allora vi inquadro dal lato buono."
+},
+{
+"id": "5de25f8c45fb88",
+"v": "anna",
+"t": "Grazie. Buon lavoro e buona laguna!",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Grazie! Buon lavoro e buona laguna!"
+},
+{
+"id": "50adc21d516d1e",
+"v": "anna",
+"t": "Grazie che non mi fa il verbale. Sistemo subito.",
+"acc": 0.99,
+"pace": 14.7,
+"tries": 1,
+"heard": " Grazie che non mi fai il verbale. Sistemo subito."
+},
+{
+"id": "181504febdd128",
+"v": "anna",
+"t": "Grazie... grazie...",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 2,
+"heard": " Grazie, grazie."
+},
+{
+"id": "538769f1784ecd",
+"v": "anna",
+"t": "Grazie! Grazie davvero!",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Grazie, grazie davvero."
+},
+{
+"id": "1e91abf38054c7",
+"v": "anna",
+"t": "Grazie mille, agenti! Vi offro uno spritz!",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Grazie mille, agenti. Vi offro uno spritz."
+},
+{
+"id": "21c7aa63f31941",
+"v": "anna",
+"t": "Grazie mille! Il viaggio più tranquillo da mesi.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Grazie mille, il viaggio più tranquillo da mesi."
+},
+{
+"id": "5bec43fb65c82f",
+"v": "anna",
+"t": "Grazie, molto gentile.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Grazie, molto gentile."
+},
+{
+"id": "cc1b088d388e3d",
+"v": "anna",
+"t": "Great, thank you! Smile!",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " Great. Thank you. Smile."
+},
+{
+"id": "be3ec35285ccf3",
+"v": "anna",
+"t": "Guardi,",
+"acc": 1.0,
+"pace": 8.8,
+"tries": 1,
+"heard": " Guardi"
+},
+{
+"id": "92286b22e52bf3",
+"v": "anna",
+"t": "Guardi che io e il vostro comandante andiamo a pesca insieme.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Guardi che io e il vostro comandante andiamo a pesca insieme."
+},
+{
+"id": "da2db0aada1967",
+"v": "anna",
+"t": "Guardi, le dico tutto: non c'è niente, sono solo stanca.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Guardi, le dico tutto. Non c'è niente, sono solo stanca."
+},
+{
+"id": "dbb21c12e96fa8",
+"v": "anna",
+"t": "Guardi pure, non c'è niente.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Guardi pure, non c'è niente."
+},
+{
+"id": "c0b760e08fb9f9",
+"v": "anna",
+"t": "Guten Tag! Oh... Polizia. Haben wir etwas falsch gemacht?",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " Guten Tag! Oh, Polizia! Haben wir etwas falsch gemacht?"
+},
+{
+"id": "88342b696b99a2",
+"v": "anna",
+"t": "Ha appena staccato i motori da due barche ormeggiate.",
+"acc": 0.92,
+"pace": 16.8,
+"tries": 2,
+"heard": " Ha appena staccato i motori da due barche ormai."
+},
+{
+"id": "f6b3d55d9d0050",
+"v": "anna",
+"t": "Ha ragione. Domani ci penso.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Ha ragione. Domani ci penso."
+},
+{
+"id": "4d2e34669c1b41",
+"v": "anna",
+"t": "Ha ragione, ho sbagliato io. Mi dia pure.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Ha ragione? Ho sbagliato io. Mi dia pure."
+},
+{
+"id": "a0f772847e04ac",
+"v": "anna",
+"t": "Ha ragione, ho sbagliato. Non succede più.",
+"acc": 0.97,
+"pace": 12.8,
+"tries": 1,
+"heard": " A ragione o sbagliato, non succede più."
+},
+{
+"id": "978f4c67aae777",
+"v": "anna",
+"t": "Ha ragione, mi sono spiegata male. È tutto qui, può controllare.",
+"acc": 0.97,
+"pace": 13.8,
+"tries": 1,
+"heard": " A ragione, mi sono spiegata male e tutto qui può controllare."
+},
+{
+"id": "9fd878d2df666d",
+"v": "anna",
+"t": "Ha ragione. Non oppongo resistenza.",
+"acc": 0.98,
+"pace": 10.8,
+"tries": 1,
+"heard": " A ragione. Non oppongo resistenza."
+},
+{
+"id": "11750d32ba049a",
+"v": "anna",
+"t": "Ha ragione, sistemo tutto. Grazie.",
+"acc": 0.94,
+"pace": 11.8,
+"tries": 1,
+"heard": " A ragione, sistema tutto. Grazie."
+},
+{
+"id": "a30b7aa2f07acd",
+"v": "anna",
+"t": "Hallo! Moment, ich mache den Motor aus.",
+"acc": 0.98,
+"pace": 14.2,
+"tries": 1,
+"heard": " Hallo! Moment, ich mache den Motor raus."
+},
+{
+"id": "097c46170e8613",
+"v": "anna",
+"t": "He drank... I don't know. A few.",
+"acc": 0.9,
+"pace": 13.5,
+"tries": 1,
+"heard": " It drank. I don't know. A few."
+},
+{
+"id": "69104954589c16",
+"v": "anna",
+"t": "Hello again! See? Very slow now.",
+"acc": 1.0,
+"pace": 10.6,
+"tries": 1,
+"heard": " Hello again, see? Very slow now."
+},
+{
+"id": "b7f83358bc0177",
+"v": "anna",
+"t": "Hello police!",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Hello police"
+},
+{
+"id": "5810b2d7ad73ee",
+"v": "anna",
+"t": "Here? Okay, one moment!",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " Here, okay, one moment."
+},
+{
+"id": "7a7aacd0b9f579",
+"v": "anna",
+"t": "Hey, please don't shout at us.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Hey, please don't shout at us."
+},
+{
+"id": "2dc1646253e1eb",
+"v": "anna",
+"t": "Ho appena saputo che divento zia!",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Ho appena saputo che divento zia."
+},
+{
+"id": "363fd4dbebde15",
+"v": "anna",
+"t": "Ho bevuto, sì. Pensavo di stare bene.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Ho bevuto, sì. Pensavo di stare bene."
+},
+{
+"id": "8742b3002efbab",
+"v": "anna",
+"t": "Ho bevuto solo uno spritz.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Ho bevuto solo uno spritz."
+},
+{
+"id": "d233bc862f4470",
+"v": "anna",
+"t": "Ho capito, ho capito. Mi sono fermata.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Ho capito, ho capito. Mi sono fermata."
+},
+{
+"id": "d9b06dc842ef87",
+"v": "anna",
+"t": "Ho fatto il turno di notte.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Ho fatto il turno di notte."
+},
+{
+"id": "c86c3b1c84ddf4",
+"v": "anna",
+"t": "Ho freddo... potete andare più piano? Ci bagniamo!",
+"acc": 0.99,
+"pace": 14.5,
+"tries": 1,
+"heard": " O freddo? Potete andare più piano? Ci bagniamo!"
+},
+{
+"id": "c78f8ffb2b1ebb",
+"v": "anna",
+"t": "ho lasciato la spesa a mia zia,",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Ho lasciato la spesa a mia zia."
+},
+{
+"id": "c7ff4891f49a02",
+"v": "anna",
+"t": "Ho litigato a casa e ho bevuto. Troppo. Lo so.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " ho litigato a casa e ho bevuto  troppo, lo so"
+},
+{
+"id": "a113f1301456a8",
+"v": "anna",
+"t": "Ho mangiato i cioccolatini al rum. Tanti.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Ho mangiato i cioccolatini al rum. Tanti!"
+},
+{
+"id": "d4280177121f54",
+"v": "anna",
+"t": "Ho sbagliato, ha ragione. Mi scusi.",
+"acc": 1.0,
+"pace": 10.8,
+"tries": 1,
+"heard": " Ho sbagliato, ha ragione. Mi scusi?"
+},
+{
+"id": "e11a09e4f32049",
+"v": "anna",
+"t": "Ho sbagliato qualcosa? Ditemi, che rimedio subito!",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Ho sbagliato qualcosa?  Ditemi che rimedio subito."
+},
+{
+"id": "05aef526c1c607",
+"v": "anna",
+"t": "Ho tolto il fermo, sì. Lo fanno tutti!",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Ho tolto il fermo, sì, lo fanno tutti."
+},
+{
+"id": "ac13a42da34ca3",
+"v": "anna",
+"t": "Ho un cliente che mi aspetta, se perdo il lavoro chi me lo paga?",
+"acc": 0.99,
+"pace": 16.1,
+"tries": 1,
+"heard": " O un cliente che mi aspetta, se perdo il lavoro chi me lo paga?"
+},
+{
+"id": "4852b3cb01e9e6",
+"v": "anna",
+"t": "Hola, agente. Perdone, no conocemos los canales.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Hola, agente. Perdone, no conocemos los canales."
+},
+{
+"id": "64b5e96cebb718",
+"v": "anna",
+"t": "Honestly?",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Honestly?"
+},
+{
+"id": "6b8c6cbe1d9048",
+"v": "anna",
+"t": "How do you turn them on?",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " How do you turn them on?"
+},
+{
+"id": "248e3c8c2ebcfe",
+"v": "anna",
+"t": "How much? Can I pay by card?",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " How much? Can I pay by card?"
+},
+{
+"id": "835f12d581b963",
+"v": "anna",
+"t": "How much? That's more than the boat!",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " How much? That's more than the boat."
+},
+{
+"id": "230053b82baa50",
+"v": "anna",
+"t": "I documenti... li ho lasciati a casa.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " I documenti li ho lasciati a casa."
+},
+{
+"id": "f890e562eab608",
+"v": "anna",
+"t": "I documenti me li ha venduti uno a Marghera. Non sapevo come fare.",
+"acc": 0.98,
+"pace": 15.6,
+"tries": 1,
+"heard": " I documenti me li ha venduti uno a Marguera. Non sapevo come fare."
+},
+{
+"id": "5210d95b6dd489",
+"v": "anna",
+"t": "I had maybe two Spritz. Is it a problem?",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " I had maybe two spritz. Is it a problem?"
+},
+{
+"id": "82b070c7256d46",
+"v": "anna",
+"t": "I just want to go to the hotel.",
+"acc": 1.0,
+"pace": 21.0,
+"tries": 1,
+"heard": " I just want to go to the hotel."
+},
+{
+"id": "189bbf0490bfd4",
+"v": "anna",
+"t": "I motori? Li porto a riparare...",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " I motori li porto a riparare"
+},
+{
+"id": "84d8cf071aadc4",
+"v": "anna",
+"t": "I think.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " I think."
+},
+{
+"id": "405c9e6033917c",
+"v": "anna",
+"t": "I told you everything, officer.",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " I told you everything, officer."
+},
+{
+"id": "b41cd849028b7b",
+"v": "anna",
+"t": "il cantiere.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Il cantiere"
+},
+{
+"id": "bef7ff20d3c02e",
+"v": "anna",
+"t": "Il contachilometri non funziona da un mese.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Il contachilometri non funziona da un mese."
+},
+{
+"id": "0fcea9a0dda400",
+"v": "anna",
+"t": "Il coperchio è bloccato, non si apre.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Il coperchio è bloccato, non si apre."
+},
+{
+"id": "6a71e6a636e6f4",
+"v": "anna",
+"t": "il Lido.",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " Il Lido"
+},
+{
+"id": "d6cad34f2a8bae",
+"v": "anna",
+"t": "Il mio tempo ha un valore, agente.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Il mio tempo ha un valore, a gente."
+},
+{
+"id": "ed01b3385dbfa8",
+"v": "anna",
+"t": "Il motore? Originale, originale.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Il motore originale, originale."
+},
+{
+"id": "6151b60f967f1d",
+"v": "anna",
+"t": "Il numero? Sarà un errore dell'ufficio.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Il numero sarà un errore dell'ufficio."
+},
+{
+"id": "e0bc6247b58312",
+"v": "anna",
+"t": "In giro.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " in giro"
+},
+{
+"id": "26b2ec7d0c1518",
+"v": "anna",
+"t": "Intanto metto su un po' di musica?",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " Intanto metto su un po' di musica."
+},
+{
+"id": "3de66bd2594ee2",
+"v": "anna",
+"t": "Io? Astemia. Mi prendono tutti in giro.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " Io, a ste mia, mi prendono tutti in giro."
+},
+{
+"id": "7c629f1e9aa8b5",
+"v": "anna",
+"t": "Io ci lavoro.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Io ci lavoro."
+},
+{
+"id": "3cc3a65106744e",
+"v": "anna",
+"t": "Io di motori non capisco niente.",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Io di motori non capisco niente."
+},
+{
+"id": "51319db365df25",
+"v": "anna",
+"t": "Io di motori non capisco niente, l'ha sistemato un amico.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Io di motori non capisco niente, l'ha sistemato un amico."
+},
+{
+"id": "128eb1faa8ca8a",
+"v": "anna",
+"t": "Io intanto riprendo tutto, eh. Così siamo tranquilli.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Io intanto riprendo tutto, eh? Così siamo tranquilli."
+},
+{
+"id": "afe07adf7e4c84",
+"v": "anna",
+"t": "Io lì non ci torno!",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Io lì non ci torno."
+},
+{
+"id": "d5167db15cb6d3",
+"v": "anna",
+"t": "Io? Ma quando mai!",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Io? Ma quando mai?"
+},
+{
+"id": "9557acd57296f1",
+"v": "anna",
+"t": "Io? No no. Cioè, quasi niente.",
+"acc": 0.98,
+"pace": 10.4,
+"tries": 1,
+"heard": " Io? Nonno, cioè quasi niente."
+},
+{
+"id": "89f4f8c4c6cfdb",
+"v": "anna",
+"t": "Io non so niente. Niente.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Io non so niente, niente."
+},
+{
+"id": "7e05d7e63e7cc8",
+"v": "anna",
+"t": "Io parlo, eh! Vi dico tutto, anche i nomi!",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Io parlo, eh? Vi dico tutto anche i nomi."
+},
+{
+"id": "0531cc09cdd32f",
+"v": "anna",
+"t": "Io sono solo un passeggero, ma è una brava persona.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Io sono solo un passeggero, ma è una brava persona."
+},
+{
+"id": "0e60674448e986",
+"v": "anna",
+"t": "Is everything alright?",
+"acc": 1.0,
+"pace": 20.0,
+"tries": 1,
+"heard": " Is everything alright?"
+},
+{
+"id": "2fe3f7c02845e1",
+"v": "anna",
+"t": "Is everything okay?",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " Is everything okay?"
+},
+{
+"id": "b2bd6c6345d9ac",
+"v": "anna",
+"t": "Is it okay if I film this? For our holiday video!",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Is it okay if I film this for our holiday video?"
+},
+{
+"id": "c02aac55320e31",
+"v": "anna",
+"t": "Is this the right way?",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Is this the right way?"
+},
+{
+"id": "72b5c9b771d075",
+"v": "anna",
+"t": "It doesn't work. Is it important?",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " It doesn't work. Is it important?"
+},
+{
+"id": "513db7d09b82c6",
+"v": "anna",
+"t": "Just looking around. It's beautiful!",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Just looking around, it's beautiful."
+},
+{
+"id": "b6193dc33aaaf6",
+"v": "anna",
+"t": "l'Arsenale.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " L'arsenale"
+},
+{
+"id": "f255b8b382daff",
+"v": "anna",
+"t": "L'ha aperto un amico, mi ha detto che non se ne accorgeva nessuno.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " L'ha aperto un amico, mi ha detto che non se ne accorgeva nessuno."
+},
+{
+"id": "5618e07b23d055",
+"v": "anna",
+"t": "L'ha riparato un meccanico di Murano, ho la ricevuta.",
+"acc": 0.99,
+"pace": 16.5,
+"tries": 1,
+"heard": " l'ha riparato un meccanico di Murano o la ricevuta."
+},
+{
+"id": "04583b32f9e246",
+"v": "anna",
+"t": "L'ho aperto io per cambiare la guarnizione, ho lo scontrino.",
+"acc": 0.98,
+"pace": 17.9,
+"tries": 1,
+"heard": " Lo aperto io per cambiare la guarnizione o lo scontrino."
+},
+{
+"id": "ca9c67c7f6bb0b",
+"v": "anna",
+"t": "L'ho comprato così, usato.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " L'ho comprato così, usato."
+},
+{
+"id": "6d4ff4b7700506",
+"v": "anna",
+"t": "L'ho noleggiata, ho il contratto qui.",
+"acc": 0.97,
+"pace": 17.1,
+"tries": 1,
+"heard": " L'onno leggiata, ho il contratto qui."
+},
+{
+"id": "95d4866c5be631",
+"v": "anna",
+"t": "L'ho riparato io dopo l'acqua alta. Lo faccia vedere a chi vuole.",
+"acc": 0.99,
+"pace": 15.6,
+"tries": 1,
+"heard": " Lo riparato io dopo l'acqua alta. Lo faccia vedere a chi vuole."
+},
+{
+"id": "48a62d94f0c5ca",
+"v": "anna",
+"t": "La barca no! Ci lavoro, con quella!",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " La barca no, ci lavoro con quella."
+},
+{
+"id": "5a5938e7ecce3f",
+"v": "anna",
+"t": "La barca? Pensavo fosse sua.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " La barca pensavo fosse sua."
+},
+{
+"id": "ae27b43d8cb714",
+"v": "anna",
+"t": "la Giudecca.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " La giudecca"
+},
+{
+"id": "17aa93037e21e3",
+"v": "anna",
+"t": "La guido io, non ho bevuto niente.",
+"acc": 0.96,
+"pace": 17.0,
+"tries": 1,
+"heard": " La guida io non ho bevuto niente."
+},
+{
+"id": "1817dbfd1336bc",
+"v": "anna",
+"t": "La mia barca no! Per favore!",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " La mia barca no, per favore."
+},
+{
+"id": "10f5344729a129",
+"v": "anna",
+"t": "La mia famiglia ha barche da tre generazioni, sa?",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " La mia famiglia ha barche da tre generazioni, sa?"
+},
+{
+"id": "38269f8e67fabc",
+"v": "anna",
+"t": "La ringrazio, agente.",
+"acc": 1.0,
+"pace": 10.9,
+"tries": 1,
+"heard": " La ringrazio, agente."
+},
+{
+"id": "33fd1ef460eeac",
+"v": "anna",
+"t": "La ringrazio della comprensione, provvedo oggi stesso.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " La ringrazio della comprensione provvedo oggi stesso."
+},
+{
+"id": "174b633d754d8e",
+"v": "anna",
+"t": "La ringrazio, domani ci penso.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " La ringrazio domani ci penso"
+},
+{
+"id": "d42b7bd6fad9e9",
+"v": "anna",
+"t": "La rossa va, se le do un colpetto.",
+"acc": 0.96,
+"pace": 14.6,
+"tries": 1,
+"heard": " La rossa va, se le dò un colpetto."
+},
+{
+"id": "288d4b0d9672ec",
+"v": "anna",
+"t": "la Sacca Fisola.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " La sacca fisola"
+},
+{
+"id": "49b6219c45cb67",
+"v": "anna",
+"t": "la strada che faceva mio nonno.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " La strada che faceva mio nonno"
+},
+{
+"id": "50723b9a476fb0",
+"v": "anna",
+"t": "Lasciatemi passare che ho la consegna!",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Lasciatemi passare che ho la consegna."
+},
+{
+"id": "501f2cfe1dd815",
+"v": "anna",
+"t": "Lascio la barca qui? E se me la rubano?",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Lascio la barca qui e se me la rubano?"
+},
+{
+"id": "d9b1f91e789c03",
+"v": "anna",
+"t": "Le ho già detto com'è.",
+"acc": 0.97,
+"pace": 19.7,
+"tries": 1,
+"heard": " Le ho già detto come è."
+},
+{
+"id": "17adf0a05a0e10",
+"v": "anna",
+"t": "Le luci? Stamattina funzionavano.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Le luci, sta mattina funzionavano."
+},
+{
+"id": "3942388b649c88",
+"v": "anna",
+"t": "Le manette? Davvero?",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Le manette davvero?"
+},
+{
+"id": "351d0c22e004e2",
+"v": "anna",
+"t": "le Vignole.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Le vignole"
+},
+{
+"id": "90638a46754dd4",
+"v": "anna",
+"t": "Le viti sono nuove perché s'era grippato.",
+"acc": 0.99,
+"pace": 16.4,
+"tries": 1,
+"heard": " Le viti sono nuove perché è seragrippato."
+},
+{
+"id": "5e8d5301304669",
+"v": "anna",
+"t": "Li tengo a casa apposta per non bagnarli.",
+"acc": 0.95,
+"pace": 17.7,
+"tries": 1,
+"heard": " Li tengo a casa apposta per non bagnare."
+},
+{
+"id": "6179dd145cacc9",
+"v": "anna",
+"t": "Li vedo! Attento, potrebbero essere armati.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " Li vedo. Attento potrebbero essere armati."
+},
+{
+"id": "a250feba222ad7",
+"v": "anna",
+"t": "Like this? It's hard!",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Like this, it's hard."
+},
+{
+"id": "f7e0b06e029de7",
+"v": "anna",
+"t": "Lo sa chi sono io? Faccia una telefonata e glielo dicono.",
+"acc": 0.99,
+"pace": 16.2,
+"tries": 1,
+"heard": " Lo sa chi sono io? Faccia una telefonata e gli lo dicono."
+},
+{
+"id": "46bbeb7aeaaa7d",
+"v": "anna",
+"t": "Lo sapevo che finiva così.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Lo sapevo che finiva così."
+}
+]
