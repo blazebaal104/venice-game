@@ -325,8 +325,6 @@ object Settings {
     @Volatile var needsTune = true
     /** settings from before build 9: a 60 saved by the old defaults on a phone that can do more (the S26 played at 60) */
     @Volatile var needsFpsRetune = false
-    /** settings from before build 10: a fixed resolution on a phone of the low tier goes back to automatic once */
-    @Volatile var needsResRetune = false
 
     /** highest internal resolution (fraction of the screen) the dynamic scaler may use */
     fun maxScale() = if (resolution > 0) resolution / 100f else if (simple) 0.7f else when (quality) { PERFORMANCE -> 0.8f; else -> 1.0f }
@@ -340,8 +338,7 @@ object Settings {
         if (resolution > 0) (nativeShort * resolution / 100f).toInt()
         else minOf(maxShortPx(), (nativeShort * maxScale()).toInt())
     /** the dynamic resolution's floor, as a share of [surfaceShort] */
-    // a chosen "Risoluzione" is the most the game may use, not a promise: Semplice used to hold it at any frame rate
-    fun minShare(): Float = if (resolution > 0) (if (simple) (45f / resolution).coerceIn(0.45f, 0.75f) else 0.75f) else minScale() / maxScale()
+    fun minShare(): Float = if (resolution > 0) (if (simple) 1f else 0.75f) else minScale() / maxScale()
     /** Realistica: how many frames the water's mirror image may be reused while the camera moves (0 = redrawn every frame) */
     fun reflectionReuse() = when (quality) { PERFORMANCE -> 2; BALANCED, QUALITY -> 1; else -> 0 }
     /** Realistica: how far (m) the mirror image draws the city */
@@ -459,7 +456,6 @@ object Settings {
         // 9: the old defaults saved 60 fps on every phone above the low tier (and the S26 ran its benchmark at 120 but
         // played at 60): a high-end phone still on 60 goes to 120 once (GameRenderer, where the GPU is known)
         needsFpsRetune = p.getInt("settingsVersion", 1) < 9
-        needsResRetune = p.getInt("settingsVersion", 1) < 10
         // 8: 90 fps only plays evenly on a 90 Hz panel (it alternates 8 and 17 ms frames on a 60/120 Hz one): a 90
         // setting becomes 120, which FramePace brings down to what the display shows evenly. Nothing else is reset.
         if (p.getInt("settingsVersion", 1) < 8 && fpsTarget == 90) fpsTarget = 120
@@ -470,7 +466,7 @@ object Settings {
     fun save(ctx: Context) {
         com.blazebaal.venice.Bench.beforeSave()
         ctx.getSharedPreferences("venice", Context.MODE_PRIVATE).edit()
-            .putInt("settingsVersion", 10).putInt("texQuality", texQuality)
+            .putInt("settingsVersion", 9).putInt("texQuality", texQuality)
             .putInt("quality", quality).putFloat("renderDistance", renderDistance).putFloat("vegDistance", vegetationDistance).putFloat("detailDistance", detailDistance)
             .putInt("resolution", resolution).putInt("fps", fpsTarget)
             .putBoolean("shadows", shadows).putBoolean("reflections", reflections).putBoolean("bloom", bloom)

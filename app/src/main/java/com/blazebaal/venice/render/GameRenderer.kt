@@ -299,14 +299,6 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             Settings.save(ctx)
             android.util.Log.i("Venice", "tuned for $gpu, ${mi.totalMem / 1048576} MB: simple=${Settings.simple}")
         }
-        if (Settings.needsResRetune) {
-            // a phone of the low tier with "Risoluzione" pinned (100 % on an A16: three times the pixels of the automatic
-            // one, at 25 fps): back to automatic, once. Who wants more can still ask for it: it is a ceiling now
-            Settings.needsResRetune = false
-            val gpu = (glGetString(GL_RENDERER) ?: "") + " " + (glGetString(GL_VENDOR) ?: "")
-            if (Settings.resolution > 0 && Settings.tier(gpu, deviceRamMb()) == Settings.TIER_LOW) { Settings.resolution = 0; Events.post("RISOLUZIONE AUTOMATICA", Events.GOOD, "più fluida su questo telefono: la cambi nelle Impostazioni") }
-            Settings.save(ctx)
-        }
         if (Settings.needsFpsRetune) {
             Settings.needsFpsRetune = false
             val gpu = (glGetString(GL_RENDERER) ?: "") + " " + (glGetString(GL_VENDOR) ?: "")
