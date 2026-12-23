@@ -295,7 +295,7 @@ def _hq_celle():
     door('interrogatori', 18.8, -6.9, -90, .9, 2.1, 'p_grey', 'plain', None, to='interrogatori')
     box('steel_dark', 18.70, -6.17, 1.0, 18.90, -4.73, 1.05, .004); box('steel_dark', 18.70, -6.17, 1.95, 18.90, -4.73, 2.0, .004); [box('steel_dark', 18.70, y - .02, 1.05, 18.90, y + .02, 1.95, .003) for y in (-6.15, -4.75)]; box('glass', 18.795, -6.15, 1.05, 18.805, -4.75, 1.95); link('celle', 'interrogatori')
     with at(18.905, -5.45, -90, 1.05): spot('mirror', 0, 0, w=1.40, h=.90, dark=1)
-    pendant(20.05, -5.9, H, .75, 38)
+    pendant(20.05, -5.9, H, .75, 85)
     with at(20.05, -5.9, 90): table_steel(1.3, .75); recorder(-.42, -.05, .74, 10); papers(.25, -.18, .74, 0, 2, 5); cup(.45, .15, .74, 'p_white')
     with at(20.05 + .78, -5.9, 90): chair_wood(0, 0, 0, False); spot('asked', 0, 0, z=.465)
     with at(20.05 - .78, -5.9, -90): chair_wood(0, 0, 0, False); spot('asker', 0, 0, z=.465)
