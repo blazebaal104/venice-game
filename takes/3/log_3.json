@@ -1,0 +1,1937 @@
+[
+{
+"id": "d4ba4ec494b997",
+"v": "sandro",
+"t": "Attenzione, il motoscafo davanti a voi corrisponde alla segnalazione. Fermatelo.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Attenzione, il motoscafo davanti a voi corrisponde alla segnalazione.  Fermatelo!"
+},
+{
+"id": "6a1a6dcb8e0e59",
+"v": "sandro",
+"t": "attenzione: potrebbero essere armati,",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Attenzione, potrebbero essere armati!"
+},
+{
+"id": "98b15b609fe2e7",
+"v": "sandro",
+"t": "Attenzione, sono armati. Non avvicinatevi troppo.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " attenzione sono armati non avvicinatevi troppo"
+},
+{
+"id": "5f14654eef26fd",
+"v": "sandro",
+"t": "Avete l'autorizzazione. Mirate al motore, solo al motore.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Avete l'autorizzazione?  Mirate al motore, solo al motore!"
+},
+{
+"id": "60e6d8f9196356",
+"v": "sandro",
+"t": "barca alla deriva senza nessuno a bordo,",
+"acc": 0.97,
+"pace": 17.3,
+"tries": 1,
+"heard": " Barca la deriva senza nessuno a bordo."
+},
+{
+"id": "5e722a7a2c32f6",
+"v": "sandro",
+"t": "barca che imbarca acqua,",
+"acc": 0.95,
+"pace": 17.7,
+"tries": 1,
+"heard": " Barca che embarca acqua?"
+},
+{
+"id": "3b0af7442b8519",
+"v": "sandro",
+"t": "barca con motore in avaria, chiedono assistenza,",
+"acc": 1.0,
+"pace": 18.7,
+"tries": 1,
+"heard": " Barca con motore in avaria, chiedono assistenza?"
+},
+{
+"id": "4efe588c59324c",
+"v": "sandro",
+"t": "barca forzata all'ormeggio,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Barca forzata all'ormeggio."
+},
+{
+"id": "b37f8f19f98af3",
+"v": "sandro",
+"t": "barca ormeggiata davanti a un accesso,",
+"acc": 0.94,
+"pace": 19.6,
+"tries": 1,
+"heard": " Barca ormaiata davanti a un accesso"
+},
+{
+"id": "689c8440d04730",
+"v": "sandro",
+"t": "barca rubata vista passare,",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Barca rubata vista passare"
+},
+{
+"id": "01a2db594a3582",
+"v": "sandro",
+"t": "barca veloce segnalata,",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Barca veloce segnalata."
+},
+{
+"id": "b91fa3561fbf7c",
+"v": "sandro",
+"t": "Barchini che corrono a luci spente vicino,",
+"acc": 0.96,
+"pace": 18.3,
+"tries": 1,
+"heard": " Barkini che corrono a Luci, spente vicino."
+},
+{
+"id": "2db3fcb2430ab1",
+"v": "sandro",
+"t": "barcone fermo sotto un ponte,",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Barcone fermo sotto un ponte."
+},
+{
+"id": "f07b65ff61dca0",
+"v": "sandro",
+"t": "borseggio alla fermata,",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Borseggio alla fermata"
+},
+{
+"id": "6ef9dbe0515baa",
+"v": "sandro",
+"t": "canale bloccato,",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Canale bloccato"
+},
+{
+"id": "126122773a780c",
+"v": "sandro",
+"t": "carico troppo alto, bloccato,",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Carico troppo alto, bloccato."
+},
+{
+"id": "f085f5be3ce85c",
+"v": "sandro",
+"t": "Centrale a pattuglia uno.",
+"acc": 0.87,
+"pace": 17.5,
+"tries": 1,
+"heard": " Centrale a Patuglia 1"
+},
+{
+"id": "214c8f6a16ee36",
+"v": "sandro",
+"t": "Centrale a pattuglia uno: con questo tempo l'elicottero resta a terra.",
+"acc": 0.95,
+"pace": 15.3,
+"tries": 1,
+"heard": " Centrale a Patuglia 1. Con questo tempo l'elicottero resta a terra."
+},
+{
+"id": "1fee3cd8853f27",
+"v": "sandro",
+"t": "Centrale a pattuglia uno, intervento speciale.",
+"acc": 0.93,
+"pace": 17.4,
+"tries": 1,
+"heard": " Centrale a Patuglia 1 intervento speciale"
+},
+{
+"id": "91a0c0ee004e34",
+"v": "sandro",
+"t": "Centrale a pattuglia uno: vi mando l'elicottero.",
+"acc": 0.93,
+"pace": 18.3,
+"tries": 1,
+"heard": " Centrale a Patuglia 1, vi mando l'elicottero."
+},
+{
+"id": "069c6c85efe017",
+"v": "sandro",
+"t": "Centrale a tutte le pattuglie.",
+"acc": 0.98,
+"pace": 18.3,
+"tries": 1,
+"heard": " Centrale a tutte le patuglie."
+},
+{
+"id": "d958c11b5f4d8d",
+"v": "sandro",
+"t": "ci sono persone in acqua!",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Ci sono persone in acqua."
+},
+{
+"id": "e346387ea523ed",
+"v": "sandro",
+"t": "Ciao ragazzi, Sandro. Dai che stasera ci divertiamo.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Ciao ragazzi, Sandro, dai che stasera ci divertiamo!"
+},
+{
+"id": "a8f8908aa60349",
+"v": "sandro",
+"t": "cigno ferito segnalato,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Cigno ferito segnalato."
+},
+{
+"id": "33bc8e3221aabf",
+"v": "sandro",
+"t": "collisione fra due barche,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Collisione fra due barche"
+},
+{
+"id": "c83cfb6724fbd4",
+"v": "sandro",
+"t": "Colpi d'arma da fuoco segnalati! A tutte le pattuglie, convergere subito!",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Colpi d'arma da fuoco segnalati.  A tutte le pattuglie. Convergere subito."
+},
+{
+"id": "c06a1a2cab8193",
+"v": "sandro",
+"t": "colpo in una gioielleria,",
+"acc": 0.98,
+"pace": 19.7,
+"tries": 2,
+"heard": " colpo in una gioieleria"
+},
+{
+"id": "ec4b64ef6fa4dd",
+"v": "sandro",
+"t": "Corri,",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Corri"
+},
+{
+"id": "9a646d15db611f",
+"v": "sandro",
+"t": "Dai, su, non ci pensate.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Dai, Su, non ci pensate!"
+},
+{
+"id": "3aa54e53f62563",
+"v": "sandro",
+"t": "due barcaioli vengono alle mani,",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Due barcaioli vengono alle mani."
+},
+{
+"id": "db878d668c2c16",
+"v": "sandro",
+"t": "Due pattuglie a un minuto da voi.",
+"acc": 0.98,
+"pace": 20.5,
+"tries": 1,
+"heard": " Due patuglie a un minuto da voi."
+},
+{
+"id": "337ad1c07220e0",
+"v": "sandro",
+"t": "due persone si allontanano,",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Due persone si allontanano."
+},
+{
+"id": "d032e66d076b77",
+"v": "sandro",
+"t": "due ragazzi fanno il bagno in canale,",
+"acc": 1.0,
+"pace": 20.3,
+"tries": 1,
+"heard": " Due ragazzi fanno il bagno in canale."
+},
+{
+"id": "c8a7ab0421620f",
+"v": "sandro",
+"t": "È buio e l'acqua è fredda.",
+"acc": 0.95,
+"pace": 16.5,
+"tries": 1,
+"heard": " E' buio e l'acqua è fredda."
+},
+{
+"id": "42ecc49417e95a",
+"v": "sandro",
+"t": "Eccoli! Piano adesso, spegni l'elica vicino a loro!",
+"acc": 0.94,
+"pace": 16.0,
+"tries": 1,
+"heard": " Eccoli! Piano adesso, spegni lele che avvicino a loro."
+},
+{
+"id": "2839966180da58",
+"v": "sandro",
+"t": "Eccovi! Sandro in centrale. Come l'altra volta, ma meglio.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Eccovi! Sandro in centrale! Come l'altra volta, ma meglio!"
+},
+{
+"id": "1ee01180284c7d",
+"v": "sandro",
+"t": "Eh, quando ci siete voi si lavora bene.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Eh, quando ci siete voi si lavora bene?"
+},
+{
+"id": "dd347bad5e7e15",
+"v": "sandro",
+"t": "Eh vabbè. La prossima li prendiamo.",
+"acc": 0.93,
+"pace": 16.1,
+"tries": 1,
+"heard": " Eh, va beh, la prossima li prendiamo!"
+},
+{
+"id": "2ae598526175ee",
+"v": "sandro",
+"t": "Falco uno rientra alla base.",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 4,
+"heard": " Falco uno rientra alla base."
+},
+{
+"id": "bc7e631a2278b5",
+"v": "sandro",
+"t": "famiglia ferma col motore spento,",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Famiglia ferma col motore spento"
+},
+{
+"id": "b46b0622521ce1",
+"v": "sandro",
+"t": "fuga in barca,",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Fuga in barca!"
+},
+{
+"id": "77a294ff4dea9e",
+"v": "sandro",
+"t": "furto di un fuoribordo in corso,",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Furto di un fuoribordo in corso."
+},
+{
+"id": "dbc49853595f64",
+"v": "sandro",
+"t": "gente in acqua,",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " gente in acqua"
+},
+{
+"id": "20caf2a4172416",
+"v": "sandro",
+"t": "Gli artificieri della Marina si immergono adesso. Nessuno deve entrare nei cento metri.",
+"acc": 0.94,
+"pace": 18.1,
+"tries": 1,
+"heard": " Gli artificeri della Marina si immergono adesso. Nessuno deve entrare nei 100 metri."
+},
+{
+"id": "b544d979a5e136",
+"v": "sandro",
+"t": "Gli artificieri sono sul fondo. Tenete duro.",
+"acc": 0.99,
+"pace": 16.9,
+"tries": 1,
+"heard": " Gli artificeri sono sul fondo. Tenete duro."
+},
+{
+"id": "3e9ed3e57e42b7",
+"v": "sandro",
+"t": "Grandissimi! Questa la racconto a tutti.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Grandissimi! Questa la racconto a tutti."
+},
+{
+"id": "274995b2dc18f5",
+"v": "sandro",
+"t": "I vigili del fuoco sono arrivati prima di te,",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " I vigili del fuoco sono arrivati prima di te."
+},
+{
+"id": "36c2faa561e763",
+"v": "sandro",
+"t": "I vigili del fuoco stanno arrivando, ma voi siete più vicini.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " I vigili del fuoco stanno arrivando, ma voi siete più vicini!"
+},
+{
+"id": "4a1bb998125f0a",
+"v": "sandro",
+"t": "Il numero non risulta. Documento non valido.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Il numero non risulta.  Documento non valido."
+},
+{
+"id": "9a26968cdfb66a",
+"v": "sandro",
+"t": "Il telefono si è spento. Sono da qualche parte in quella zona: attaccati a una bricola, pare.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Il telefono si è spento. Sono da qualche parte in quella zona. Attaccati a una bricola? Pare."
+},
+{
+"id": "b60b8107ba6aac",
+"v": "sandro",
+"t": "In ospedale lo aspettano: ogni minuto conta.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " In ospedale lo aspettano. Ogni minuto conta."
+},
+{
+"id": "db444022efdcdf",
+"v": "sandro",
+"t": "Incendio su una barca davanti,",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " incendio su una barca davanti"
+},
+{
+"id": "9acaa0c94ae383",
+"v": "sandro",
+"t": "Io stacco, staccate anche voi. Buonanotte!",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Io stacco, staccate anche voi. Buonanotte!"
+},
+{
+"id": "8b64a094c2fc50",
+"v": "sandro",
+"t": "L'elicottero è decollato. Falco uno è da voi fra poco.",
+"acc": 0.98,
+"pace": 12.7,
+"tries": 1,
+"heard": " L'elicottero è decollato. Falco uno e da voi fra poco."
+},
+{
+"id": "77f4cb7a7924f8",
+"v": "sandro",
+"t": "L'elicottero non può alzarsi con questo tempo.",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " L'elicottero non può alzarsi con questo tempo."
+},
+{
+"id": "4a7099b1af2f76",
+"v": "sandro",
+"t": "L'ordigno è imbragato, manca poco.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " L'ordigno è imbragato, manca poco."
+},
+{
+"id": "262a1189740bb4",
+"v": "sandro",
+"t": "La targa risulta rubata tre giorni fa.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " La targa risulta rubata tre giorni fa."
+},
+{
+"id": "5030646b11f5f9",
+"v": "sandro",
+"t": "Li abbiamo persi. Rientrate, ci riproviamo.",
+"acc": 0.96,
+"pace": 15.0,
+"tries": 1,
+"heard": " Lì abbiamo persi. Rientrate e ci riproviamo."
+},
+{
+"id": "aa16e1f6bc7660",
+"v": "sandro",
+"t": "lite in corso sulla riva,",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Lite in corso sulla riva."
+},
+{
+"id": "6b8c3d0abcd145",
+"v": "sandro",
+"t": "Ma siete dei fenomeni!",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Ma siete dei fenomeni?"
+},
+{
+"id": "992b0b4218c7c2",
+"v": "sandro",
+"t": "moto ondoso oltre i limiti,",
+"acc": 0.95,
+"pace": 12.5,
+"tries": 1,
+"heard": " Moto un doso oltre i limiti."
+},
+{
+"id": "24a605d746b0f4",
+"v": "sandro",
+"t": "natante a luci spente,",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Natante a luci spente"
+},
+{
+"id": "04c85177a72be9",
+"v": "sandro",
+"t": "natante che ha rotto gli ormeggi,",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Natante che ha rotto gli ormeggi?"
+},
+{
+"id": "6c1c10c6ab0974",
+"v": "sandro",
+"t": "natante rubato stanotte avvistato,",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Natante rubato stanotte avvistato"
+},
+{
+"id": "8eadbaaf06b3b0",
+"v": "sandro",
+"t": "natante semiaffondato,",
+"acc": 0.95,
+"pace": 14.0,
+"tries": 1,
+"heard": " Natante se mi ha fondato?"
+},
+{
+"id": "9a41e799306716",
+"v": "sandro",
+"t": "nessun ferito segnalato,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Nessun ferito segnalato."
+},
+{
+"id": "d52528aa8ccbd1",
+"v": "sandro",
+"t": "Nessun precedente, ma la patente nautica è scaduta.",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Nessun precedente, ma la patente nautica è scaduta."
+},
+{
+"id": "e11e8e8b08fa33",
+"v": "sandro",
+"t": "Nessun precedente. Non risulta nessuna patente nautica.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Nessun precedente. Non risulta nessuna patente nautica."
+},
+{
+"id": "6f65b140175db2",
+"v": "sandro",
+"t": "Nessun precedente, tutto in regola.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Nessun precedente tutto in regola"
+},
+{
+"id": "8135b6b74233ab",
+"v": "sandro",
+"t": "Nessuna barca è passata,",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Nessuna barca è passata!"
+},
+{
+"id": "0022c3079626d9",
+"v": "sandro",
+"t": "Nessuna denuncia, è tutto regolare.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Nessuna denuncia è tutto regolare."
+},
+{
+"id": "5bb64c8223f90b",
+"v": "sandro",
+"t": "Oh, ma stasera dormono tutti?",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Oh, ma stasera dormono tutti?"
+},
+{
+"id": "6f72be0e4e0051",
+"v": "sandro",
+"t": "onde alle rive,",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " onde alle rive"
+},
+{
+"id": "c399c30e113a09",
+"v": "sandro",
+"t": "Ordigno in sicurezza, lo portano al largo. Ottimo lavoro.",
+"acc": 0.99,
+"pace": 15.0,
+"tries": 1,
+"heard": " Ordigno in sicurezza lo portano a largo. Ottimo lavoro!"
+},
+{
+"id": "082c0fe58b4c60",
+"v": "sandro",
+"t": "Ordigno rimosso,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Ordigno rimosso"
+},
+{
+"id": "e13a76eafe8cb2",
+"v": "sandro",
+"t": "ormeggio non autorizzato,",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Ormeggio non autorizzato"
+},
+{
+"id": "b85c1188aa2a62",
+"v": "sandro",
+"t": "Pattuglia uno, attenti ai civili! Cessate il fuoco se non è libero.",
+"acc": 0.93,
+"pace": 19.6,
+"tries": 1,
+"heard": " Patuglia 1, attente ai civili. Cessate il fuoco se non è libero."
+},
+{
+"id": "9c39babf1ddba7",
+"v": "sandro",
+"t": "Pattuglia uno, attenzione.",
+"acc": 0.88,
+"pace": 19.1,
+"tries": 1,
+"heard": " Patuglia 1, attenzione!"
+},
+{
+"id": "e31d88c5a0b62a",
+"v": "sandro",
+"t": "Pattuglia uno, basta così. Ritiratevi, siete stati colpiti.",
+"acc": 0.95,
+"pace": 17.2,
+"tries": 3,
+"heard": " Pattuglia 1 basta così. Ritiratevi e siete stati colpiti."
+},
+{
+"id": "31698bc569a97d",
+"v": "sandro",
+"t": "Pattuglia uno, è lui. A bordo sono in due, forse in tre.",
+"acc": 0.83,
+"pace": 16.2,
+"tries": 1,
+"heard": " Patuglia 1 è lui. A bordo sono in 2, forse in 3."
+},
+{
+"id": "b9c8560842005d",
+"v": "sandro",
+"t": "Pattuglia uno, mi ricevete?",
+"acc": 0.9,
+"pace": 14.6,
+"tries": 2,
+"heard": " Pattuglia 1 mi ricevete?"
+},
+{
+"id": "9a30af442ae4c7",
+"v": "sandro",
+"t": "persona caduta in acqua,",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " persona caduta in acqua"
+},
+{
+"id": "a1717849ebee77",
+"v": "sandro",
+"t": "persone a bordo,",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Persone a bordo!"
+},
+{
+"id": "b5e6b799da90ab",
+"v": "sandro",
+"t": "persone in acqua.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Persone in acqua."
+},
+{
+"id": "4e58a87260b179",
+"v": "sandro",
+"t": "Prendete almeno chi li guida.",
+"acc": 1.0,
+"pace": 21.9,
+"tries": 1,
+"heard": " Prendete almeno chili guida."
+},
+{
+"id": "ea116f6c5cacd9",
+"v": "sandro",
+"t": "raccolta abusiva di vongole,",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " raccolta abusiva di vongole"
+},
+{
+"id": "79866237a8a03d",
+"v": "sandro",
+"t": "Raggiungi il taxi,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " raggiungi il taxi"
+},
+{
+"id": "f9966ddbb7c4c9",
+"v": "sandro",
+"t": "Rapina in gioielleria vicino,",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Rapina in gioielleria vicino"
+},
+{
+"id": "436078de1d58a8",
+"v": "sandro",
+"t": "rapina in un negozio,",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Rapina in un negozio"
+},
+{
+"id": "ff2307848fb7f9",
+"v": "sandro",
+"t": "residenti lamentano musica alta,",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " Residenti Lamentano Musica Alta"
+},
+{
+"id": "a587bf3d7f7c47",
+"v": "sandro",
+"t": "Ricevuto, inseguimento in corso. Tenete la distanza.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " ricevuto in seguimento in corso. Tenete la distanza."
+},
+{
+"id": "1965cc26f7fd06",
+"v": "sandro",
+"t": "Ricevuto, l'idroambulanza vi aspetta,",
+"acc": 0.98,
+"pace": 13.4,
+"tries": 1,
+"heard": " Riccevuto. L'idroambulanza vi aspetta."
+},
+{
+"id": "9c92c8ab9020af",
+"v": "sandro",
+"t": "Ricevuto, pattuglia uno. Un lavoro magnifico, tornate a casa.",
+"acc": 0.96,
+"pace": 13.3,
+"tries": 1,
+"heard": " ricevuto Pattuglia 1. Un lavoro magnifico, tornate a casa."
+},
+{
+"id": "8a607c336c23b7",
+"v": "sandro",
+"t": "Rinforzi in arrivo, tenete duro.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Rinforzi in arrivo, tenete duro."
+},
+{
+"id": "e1fb670de14829",
+"v": "sandro",
+"t": "Ritira la borsa termica,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Ritira la borsa termica."
+},
+{
+"id": "6fdfdcbeb39f26",
+"v": "sandro",
+"t": "rubata attrezzatura da un'imbarcazione,",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " rubata attrezzatura da un'imbarcazione."
+},
+{
+"id": "b1dc9c7af87396",
+"v": "sandro",
+"t": "sacchi gettati in acqua,",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " Sacchi gettati in acqua?"
+},
+{
+"id": "95f3ac797ca654",
+"v": "sandro",
+"t": "Sandro. L'altra volta ci hanno fregati, eh. Stasera no.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Sandro, l'altra volta ci hanno fregati, eh? Staserano!"
+},
+{
+"id": "80bf6d67f8b358",
+"v": "sandro",
+"t": "Sandro! Oh, l'altra volta che spettacolo, ne parlano ancora tutti.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Sandro! Oh, l'altra volta che spettacolo, ne parlano ancora tutti."
+},
+{
+"id": "1affe6e73093fb",
+"v": "sandro",
+"t": "scappano in barca con i sacchi!",
+"acc": 0.98,
+"pace": 18.7,
+"tries": 1,
+"heard": " Scapano in barca con i sacchi"
+},
+{
+"id": "ba6194c7063314",
+"v": "sandro",
+"t": "scarico di macerie in canale,",
+"acc": 1.0,
+"pace": 19.4,
+"tries": 1,
+"heard": " Scarico di macerie in canale"
+},
+{
+"id": "8030013a6eee9b",
+"v": "sandro",
+"t": "schiamazzi da una barca ferma,",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " schiamazzi da una barca ferma"
+},
+{
+"id": "8ebcbdbdcb24bd",
+"v": "sandro",
+"t": "Scortatelo: i fotografi lo seguono ovunque.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Scortatelo! I fotografi lo seguono ovunque."
+},
+{
+"id": "c3e7295cd0ea2d",
+"v": "sandro",
+"t": "Se passate da un bar aperto, pensate a me.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Se passate da un bar aperto, pensate a me."
+},
+{
+"id": "7d9bcfb2d30397",
+"v": "sandro",
+"t": "segnalate reti non consentite,",
+"acc": 0.94,
+"pace": 16.2,
+"tries": 2,
+"heard": " Segnalaterete in un consentite."
+},
+{
+"id": "0fffeff4ac8cc5",
+"v": "sandro",
+"t": "segnalazione di disturbo alla quiete,",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " segnalazione di disturbo alla quiete?"
+},
+{
+"id": "324a0c82d3cfa9",
+"v": "sandro",
+"t": "serve assistenza al passaggio di un trasporto eccezionale,",
+"acc": 1.0,
+"pace": 19.2,
+"tries": 1,
+"heard": " Serve assistenza al passaggio di un trasporto eccezionale."
+},
+{
+"id": "bd279cf909439a",
+"v": "sandro",
+"t": "Serve qualcuno,",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Serve qualcuno."
+},
+{
+"id": "614c889c92ff23",
+"v": "sandro",
+"t": "Siete i più vicini, potete andare?",
+"acc": 0.98,
+"pace": 18.3,
+"tries": 1,
+"heard": " Siete più vicini? Potete andare?"
+},
+{
+"id": "ef6a4b8faf6f37",
+"v": "sandro",
+"t": "sirena spenta,",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Sirena spenta?"
+},
+{
+"id": "e02932aa205d71",
+"v": "sandro",
+"t": "State tutti bene? Bravissimi. Ne parleranno i giornali.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " State tutti bene? Bravissimi, ne parleranno i giornali!"
+},
+{
+"id": "65ef95fd4c4125",
+"v": "sandro",
+"t": "Tenete lontane tutte le barche.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Tenete lontane tutte le barche."
+},
+{
+"id": "1d8b10b6247146",
+"v": "sandro",
+"t": "Trovata una bomba della guerra sul fondo, davanti,",
+"acc": 0.98,
+"pace": 19.1,
+"tries": 1,
+"heard": " Trovate una bomba della guerra sul fondo davanti"
+},
+{
+"id": "1575d14a451cf7",
+"v": "sandro",
+"t": "tuffi da un ponte segnalati,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Tuffi da un ponte segnalati."
+},
+{
+"id": "1f34e96cded884",
+"v": "sandro",
+"t": "turista in acqua dalla riva,",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Turista in acqua dalla riva."
+},
+{
+"id": "f5191e69d2ce8c",
+"v": "sandro",
+"t": "turisti derubati,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Turisti derubati"
+},
+{
+"id": "5b0b8ea1f6112d",
+"v": "sandro",
+"t": "Turisti dispersi in laguna, ultimo segnale vicino,",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Turisti dispersi in laguna, ultimo segnale vicino."
+},
+{
+"id": "2cc0efa81ae7e4",
+"v": "sandro",
+"t": "un cane è finito in acqua,",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Un cane è finito in acqua."
+},
+{
+"id": "ac01d0794b6c04",
+"v": "sandro",
+"t": "un gondoliere segnala un motoscafo che corre,",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " Un gondoliere segnala un motoscafo che corre."
+},
+{
+"id": "3a64771aaf6af3",
+"v": "sandro",
+"t": "Un organo per un trapianto è pronto,",
+"acc": 0.98,
+"pace": 18.7,
+"tries": 1,
+"heard": " Uno organo per un trapianto è pronto."
+},
+{
+"id": "191cd71ecce723",
+"v": "sandro",
+"t": "Un ospite importante sale in taxi,",
+"acc": 0.96,
+"pace": 15.2,
+"tries": 2,
+"heard": " Un ospito importante sale in taxi?"
+},
+{
+"id": "5aae132d20b257",
+"v": "sandro",
+"t": "un taxi non riesce ad accostare, posto occupato,",
+"acc": 0.99,
+"pace": 14.3,
+"tries": 1,
+"heard": " Un taxi non riesce ad accostare, post occupato."
+},
+{
+"id": "bfd9cc09a7c9cb",
+"v": "sandro",
+"t": "Un testimone conta,",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Un testimone conta."
+},
+{
+"id": "96f6a2b4c3e7f1",
+"v": "sandro",
+"t": "Un testimone conta 10 persone in acqua.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Un testimone conta 10 persone in acqua."
+},
+{
+"id": "da4dbe5fa24d26",
+"v": "sandro",
+"t": "Un testimone conta 11 persone in acqua.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 3,
+"heard": " Un testimone conta 11 persone in acqua."
+},
+{
+"id": "c27d428019b08c",
+"v": "sandro",
+"t": "Un testimone conta 12 persone in acqua.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Un testimone conta 12 persone in acqua."
+},
+{
+"id": "aae383f04b8e95",
+"v": "sandro",
+"t": "Un testimone conta 2 persone in acqua.",
+"acc": 0.94,
+"pace": 13.9,
+"tries": 1,
+"heard": " Un testimone conta due persone in acqua."
+},
+{
+"id": "6af055f84e7865",
+"v": "sandro",
+"t": "Un testimone conta 3 persone in acqua.",
+"acc": 0.94,
+"pace": 16.1,
+"tries": 1,
+"heard": " Un testimone conta tre persone in acqua."
+},
+{
+"id": "93e28dd65f0bcf",
+"v": "sandro",
+"t": "Un testimone conta 4 persone in acqua.",
+"acc": 0.88,
+"pace": 16.1,
+"tries": 1,
+"heard": " Un testimone conta quattro persone in acqua."
+},
+{
+"id": "c19cd7aa71ae53",
+"v": "sandro",
+"t": "Un testimone conta 5 persone in acqua.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Un testimone conta 5 persone in acqua."
+},
+{
+"id": "c9f94961da51fd",
+"v": "sandro",
+"t": "Un testimone conta 6 persone in acqua.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Un testimone conta 6 persone in acqua"
+},
+{
+"id": "672d6cdb6d4802",
+"v": "sandro",
+"t": "Un testimone conta 7 persone in acqua.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Un testimone conta 7 persone in acqua"
+},
+{
+"id": "efe07683b3e34a",
+"v": "sandro",
+"t": "Un testimone conta 8 persone in acqua.",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Un testimone conta 8 persone in acqua."
+},
+{
+"id": "03fe730d46e463",
+"v": "sandro",
+"t": "Un testimone conta 9 persone in acqua.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Un testimone conta 9 persone in acqua."
+},
+{
+"id": "7da1f06edf3e85",
+"v": "sandro",
+"t": "un vaporetto segnala una barca al buio,",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Un vaporetto segnala una barca al buio."
+},
+{
+"id": "0e304df65d0340",
+"v": "sandro",
+"t": "una barca ha speronato un topo,",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " Una barca ha speronato un topo."
+},
+{
+"id": "0989a97f969310",
+"v": "sandro",
+"t": "Una soffiata: contrabbandieri attesi,",
+"acc": 0.98,
+"pace": 15.2,
+"tries": 1,
+"heard": " Una soffiata, contrabandieri attesi!"
+},
+{
+"id": "0348d7967bfbc7",
+"v": "sandro",
+"t": "Uno, qui Sandro dalla centrale. Pronti?",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Uno qui Sandro dalla centrale. Pronti?"
+},
+{
+"id": "1489b21465f060",
+"v": "sandro",
+"t": "Uno, sono Sandro! Ho il caffè e il telefono, sono a posto.",
+"acc": 0.99,
+"pace": 13.0,
+"tries": 1,
+"heard": " Uno, sono Sandro.  O il caffè e il telefono sono a posto."
+},
+{
+"id": "97e5d2d8a553d9",
+"v": "sandro",
+"t": "urto contro un pontile,",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Urto contro un pontile"
+},
+{
+"id": "ae0ef5848e6ee3",
+"v": "sandro",
+"t": "Vai,",
+"acc": 1.0,
+"pace": 7.3,
+"tries": 1,
+"heard": " Vai!"
+},
+{
+"id": "61179ddd3df794",
+"v": "sandro",
+"t": "Vi seguo sulla mappa. Fatemi sapere dove va.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Vi seguo sulla mappa. Fatemi sapere dove va."
+},
+{
+"id": "3ba753cc295e93",
+"v": "sandro",
+"t": "viabilità acquea per un corteo,",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Viabilità acquea per un corteo."
+},
+{
+"id": "658ea268085fd6",
+"v": "sandro",
+"t": "zona Accademia.",
+"acc": 0.96,
+"pace": 15.0,
+"tries": 1,
+"heard": " Zona academia"
+},
+{
+"id": "7a8e2f6b3fda9e",
+"v": "sandro",
+"t": "zona Arsenale.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " zona arsenale"
+},
+{
+"id": "ea80c52dad14ce",
+"v": "sandro",
+"t": "zona Bacini.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Zona bacini"
+},
+{
+"id": "9e94e2aca98368",
+"v": "sandro",
+"t": "zona Bacino Di San Marco.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Zona bacino di San Marco"
+},
+{
+"id": "fb4102ffa1f769",
+"v": "sandro",
+"t": "zona Ca' d'Oro.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Zona Cadoro"
+},
+{
+"id": "a9d98c9f9c91fc",
+"v": "sandro",
+"t": "zona Ca' Rezzonico.",
+"acc": 0.93,
+"pace": 12.0,
+"tries": 1,
+"heard": " zona care e zonico"
+},
+{
+"id": "d36b0b706bc7ef",
+"v": "sandro",
+"t": "zona Canal Grande.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " zona canal grande"
+},
+{
+"id": "ea3f3cd1c385fe",
+"v": "sandro",
+"t": "zona Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Zona Canale della Giudecca"
+},
+{
+"id": "741dcb167ba9dc",
+"v": "sandro",
+"t": "zona Cannaregio.",
+"acc": 0.97,
+"pace": 14.3,
+"tries": 1,
+"heard": " zona cannareggio"
+},
+{
+"id": "574b8d3a4f626b",
+"v": "sandro",
+"t": "zona Castello.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " zona castello"
+},
+{
+"id": "1a48cc35344d2d",
+"v": "sandro",
+"t": "zona Celestia.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Zona Celestia"
+},
+{
+"id": "5648a85e593579",
+"v": "sandro",
+"t": "zona Cimitero.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Zona cimitero"
+},
+{
+"id": "84ea3eb483c927",
+"v": "sandro",
+"t": "zona Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Zona Cimitero di San Michele"
+},
+{
+"id": "71b247eb445bd9",
+"v": "sandro",
+"t": "zona Colonna.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Zona Colonna"
+},
+{
+"id": "1038ef316e9c2b",
+"v": "sandro",
+"t": "zona Crea.",
+"acc": 1.0,
+"pace": 10.8,
+"tries": 1,
+"heard": " Zona Crea"
+},
+{
+"id": "c0d158d73fe268",
+"v": "sandro",
+"t": "zona Dorsoduro.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " zona d'orso duro"
+},
+{
+"id": "af75814a616cc7",
+"v": "sandro",
+"t": "zona Ferrovia.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Zona ferrovia"
+},
+{
+"id": "954796fbc3cea6",
+"v": "sandro",
+"t": "zona Fondamente Nove.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " zona fondamente nove"
+},
+{
+"id": "531cadb9c65fda",
+"v": "sandro",
+"t": "zona Giardini.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Zona Giardini"
+},
+{
+"id": "e7043147a95ac2",
+"v": "sandro",
+"t": "zona Giardini della Biennale.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Zona Giardini della Biennale"
+},
+{
+"id": "47c3f13682d591",
+"v": "sandro",
+"t": "zona Giudecca.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Zona Giudecca"
+},
+{
+"id": "af666d4177eb29",
+"v": "sandro",
+"t": "zona Guglie.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 2,
+"heard": " zona guglie"
+},
+{
+"id": "8edf433cbce02c",
+"v": "sandro",
+"t": "zona Laguna di Venezia.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Zona laguna di Venezia?"
+},
+{
+"id": "230781014ae236",
+"v": "sandro",
+"t": "zona Lido.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " zona lido"
+},
+{
+"id": "4921875f351c13",
+"v": "sandro",
+"t": "zona Murano.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Zona Murano"
+},
+{
+"id": "94aec93956d072",
+"v": "sandro",
+"t": "zona Murano Faro.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Zona Murano Faro"
+},
+{
+"id": "978344c5489b1d",
+"v": "sandro",
+"t": "zona Orto.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " Zona Orto"
+},
+{
+"id": "8b7de7309b1edc",
+"v": "sandro",
+"t": "zona Ospedale.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Zona ospedale"
+},
+{
+"id": "6b234a4339df7b",
+"v": "sandro",
+"t": "zona Palanca.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " zona palanca"
+},
+{
+"id": "b7431ae7a90f0c",
+"v": "sandro",
+"t": "zona Piazza San Marco.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Zona Piazza San Marco"
+},
+{
+"id": "fdaf3b5e17232a",
+"v": "sandro",
+"t": "zona Piazzale Roma.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Zona Piazzale Roma"
+},
+{
+"id": "87eda7beecd72e",
+"v": "sandro",
+"t": "zona Ponte dell'Accademia.",
+"acc": 0.98,
+"pace": 16.5,
+"tries": 1,
+"heard": " Zona Ponte dell'Academia"
+},
+{
+"id": "9897903000e939",
+"v": "sandro",
+"t": "zona Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Zona Ponte della Costituzione"
+},
+{
+"id": "88e714f75f01d7",
+"v": "sandro",
+"t": "zona Ponte di Rialto.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " zona ponte di Rialto"
+},
+{
+"id": "22b1e0f0add37f",
+"v": "sandro",
+"t": "zona Punta della Dogana.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " zona punta della Dogana"
+},
+{
+"id": "977a8208675c05",
+"v": "sandro",
+"t": "zona Redentore.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " zona redentore"
+},
+{
+"id": "1e7532630b418e",
+"v": "sandro",
+"t": "zona Rialto.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 2,
+"heard": " Zonari alto."
+},
+{
+"id": "93bcc93bcd7bf2",
+"v": "sandro",
+"t": "zona Rialto Mercato.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " zona rialto mercato"
+},
+{
+"id": "d7e105736ac6ee",
+"v": "sandro",
+"t": "zona Riva de Biasio.",
+"acc": 0.91,
+"pace": 13.5,
+"tries": 1,
+"heard": " Zona arriva ad Ebiasio"
+},
+{
+"id": "742b6212e0acd1",
+"v": "sandro",
+"t": "zona Sacca Fisola.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Zona Sacca Fisola"
+},
+{
+"id": "5e2e9870942c6c",
+"v": "sandro",
+"t": "zona Salute.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Zona salute!"
+},
+{
+"id": "2eace7daf03d81",
+"v": "sandro",
+"t": "zona Sant'Alvise.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Zona Sant'Alvise"
+},
+{
+"id": "a8eec54f973bd5",
+"v": "sandro",
+"t": "zona San Basilio.",
+"acc": 0.93,
+"pace": 14.2,
+"tries": 1,
+"heard": " Zonas on Basilio"
+},
+{
+"id": "159a7f9139a4e2",
+"v": "sandro",
+"t": "zona San Giorgio.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Zona San Giorgio"
+},
+{
+"id": "886f536c738079",
+"v": "sandro",
+"t": "zona San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Zona San Giorgio Maggiore"
+},
+{
+"id": "f6e52fad4bad7c",
+"v": "sandro",
+"t": "zona San Marco.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Zona San Marco"
+},
+{
+"id": "1dd3fbcbee6491",
+"v": "sandro",
+"t": "zona San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Zona San Marco Giardinetti"
+},
+{
+"id": "26f494ba6f3c26",
+"v": "sandro",
+"t": "zona San Marco Vallaresso.",
+"acc": 0.98,
+"pace": 11.2,
+"tries": 1,
+"heard": " Zona San Marco Valaresso"
+},
+{
+"id": "00a24430beb306",
+"v": "sandro",
+"t": "zona San Marcuola.",
+"acc": 0.97,
+"pace": 16.1,
+"tries": 1,
+"heard": " Zona San Marcola"
+},
+{
+"id": "691ed11d26d731",
+"v": "sandro",
+"t": "zona San Michele.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Zona San Michele"
+},
+{
+"id": "edef862eab1b68",
+"v": "sandro",
+"t": "zona San Pietro di Castello.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Zona San Pietro di Castello"
+},
+{
+"id": "229e74ee19115c",
+"v": "sandro",
+"t": "zona San Polo.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Zona San Polo"
+},
+{
+"id": "cd6e459f7f16b8",
+"v": "sandro",
+"t": "zona San Samuele.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Zona San Samuele"
+},
+{
+"id": "dc737a9c098de2",
+"v": "sandro",
+"t": "zona San Servolo.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Zona San Servolo"
+},
+{
+"id": "9d5b603bdfec9c",
+"v": "sandro",
+"t": "zona San Silvestro.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " zona san silvestro"
+},
+{
+"id": "7e5be7162ce3e0",
+"v": "sandro",
+"t": "zona San Stae.",
+"acc": 0.91,
+"pace": 13.7,
+"tries": 1,
+"heard": " Zona San Stai!"
+},
+{
+"id": "2bbea9719e1b82",
+"v": "sandro",
+"t": "zona San Tomà.",
+"acc": 0.91,
+"pace": 14.6,
+"tries": 1,
+"heard": " Zona Santoma"
+},
+{
+"id": "587b06a64434a5",
+"v": "sandro",
+"t": "zona San Zaccaria.",
+"acc": 0.97,
+"pace": 15.0,
+"tries": 1,
+"heard": " zona sanzacaria"
+},
+{
+"id": "31a85b4418e605",
+"v": "sandro",
+"t": "zona Sant'Angelo.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Zona Sant'Angelo"
+},
+{
+"id": "ca8e8924d44cf3",
+"v": "sandro",
+"t": "zona Sant'Elena.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " zona Santelena"
+},
+{
+"id": "955efca5fae1e1",
+"v": "sandro",
+"t": "zona Santa Croce.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Zona Santa Croce"
+},
+{
+"id": "6f69bd5adf74c7",
+"v": "sandro",
+"t": "zona Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Zona Santa Maria del Giglio"
+},
+{
+"id": "fe22cc0e32c6c9",
+"v": "sandro",
+"t": "zona Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Zona Santa Maria della Salute"
+},
+{
+"id": "e480bcb81e1cf9",
+"v": "sandro",
+"t": "zona Santa Marta.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " zona Santa Marta"
+},
+{
+"id": "5add50e0dd58f7",
+"v": "sandro",
+"t": "zona Spirito Santo.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Zona spirito santo"
+},
+{
+"id": "da1d76e425e7e2",
+"v": "sandro",
+"t": "zona Tre Archi.",
+"acc": 0.83,
+"pace": 14.3,
+"tries": 2,
+"heard": " Zona Triarchy"
+},
+{
+"id": "9423d536b2ff75",
+"v": "sandro",
+"t": "zona Tronchetto.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " zona tronchetto"
+},
+{
+"id": "dbfc595673572c",
+"v": "sandro",
+"t": "zona Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " zona tronchetto mercato"
+},
+{
+"id": "59d925a3068e83",
+"v": "sandro",
+"t": "zona Zattere.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " zona zattere"
+},
+{
+"id": "3623effe410147",
+"v": "sandro",
+"t": "zona Zitelle.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Zona Zitelle"
+},
+{
+"id": "ca75a6c6fb6e4e",
+"v": "nicola",
+"t": "all'Accademia.",
+"acc": 0.96,
+"pace": 13.7,
+"tries": 1,
+"heard": " All'academia"
+},
+{
+"id": "0f9acd51c2cc83",
+"v": "nicola",
+"t": "all'Arsenale.",
+"acc": 0.91,
+"pace": 11.9,
+"tries": 1,
+"heard": " Allar-sinale."
+}
+]
