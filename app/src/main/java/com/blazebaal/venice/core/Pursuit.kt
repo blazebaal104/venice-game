@@ -33,7 +33,7 @@ class Pursuit(val world: WorldMap, val call: PoliceCall, private val points: Lis
     var gear = 0; var levels = 0
     var siren = true; var lamp = true
     val boat = Boat(0f, 0f, 0f)
-    private val pilot = Pilot(world)
+    val pilot = Pilot(world)
     private val rnd = java.util.Random(call.seed xor 0x51f15eL)
     var phase = Phase.SPOT; private set
     var phaseT = 0f; private set
