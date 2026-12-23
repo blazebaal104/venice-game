@@ -1,0 +1,1937 @@
+[
+{
+"id": "df33d53f2ec827",
+"v": "marta",
+"t": "all'Accademia.",
+"acc": 0.96,
+"pace": 15.1,
+"tries": 1,
+"heard": " all'academia."
+},
+{
+"id": "2869c2a6685160",
+"v": "marta",
+"t": "all'Arsenale.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " All'arsenale."
+},
+{
+"id": "8e0b3e306b7f38",
+"v": "marta",
+"t": "ai Bacini.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Ai bacini"
+},
+{
+"id": "7925d93b732a19",
+"v": "marta",
+"t": "in Bacino Di San Marco.",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " in bacino di San Marco."
+},
+{
+"id": "1efd89b150b3b5",
+"v": "marta",
+"t": "a Ca' d'Oro.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 2,
+"heard": " a cadoro"
+},
+{
+"id": "cae702432c3211",
+"v": "marta",
+"t": "a Ca' Rezzonico.",
+"acc": 0.96,
+"pace": 14.4,
+"tries": 1,
+"heard": " a care zonico"
+},
+{
+"id": "01b7fc19aafeff",
+"v": "marta",
+"t": "in Canal Grande.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " In Canal Grande"
+},
+{
+"id": "808f92609adbf7",
+"v": "marta",
+"t": "nel Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " nel canale della Giudecca."
+},
+{
+"id": "e3bdfe43bae80a",
+"v": "marta",
+"t": "a Cannaregio.",
+"acc": 0.95,
+"pace": 13.7,
+"tries": 1,
+"heard": " A Canaregio."
+},
+{
+"id": "e9c36c043756f3",
+"v": "marta",
+"t": "a Castello.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " a castello"
+},
+{
+"id": "58f77efe087c0d",
+"v": "marta",
+"t": "alla Celestia.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Alla celestia."
+},
+{
+"id": "a7bbbc35e1998d",
+"v": "marta",
+"t": "al Cimitero.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Al cimitero."
+},
+{
+"id": "e09186642a38a9",
+"v": "marta",
+"t": "al Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " al cimitero di San Michele"
+},
+{
+"id": "05e4f786c53209",
+"v": "marta",
+"t": "a Colonna.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " a colonna"
+},
+{
+"id": "93232c9f5cae2b",
+"v": "marta",
+"t": "a Crea.",
+"acc": 0.91,
+"pace": 10.1,
+"tries": 1,
+"heard": " Accrea."
+},
+{
+"id": "3a37eaaca4f31d",
+"v": "marta",
+"t": "a Dorsoduro.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Adorso duro."
+},
+{
+"id": "11da873b668cce",
+"v": "marta",
+"t": "alla Ferrovia.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " alla ferrovia"
+},
+{
+"id": "880b5d4feaaaff",
+"v": "marta",
+"t": "alle Fondamente Nove.",
+"acc": 0.85,
+"pace": 16.0,
+"tries": 2,
+"heard": " alle fondamente 9."
+},
+{
+"id": "b9a0a37affc964",
+"v": "marta",
+"t": "ai Giardini.",
+"acc": 0.9,
+"pace": 13.7,
+"tries": 1,
+"heard": " Aggiardini"
+},
+{
+"id": "9b2769c32beb8e",
+"v": "marta",
+"t": "ai Giardini della Biennale.",
+"acc": 0.96,
+"pace": 15.4,
+"tries": 1,
+"heard": " ai giardini della biannale."
+},
+{
+"id": "537f517e35335b",
+"v": "marta",
+"t": "alla Giudecca.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " alla giudecca"
+},
+{
+"id": "0fef141379e146",
+"v": "marta",
+"t": "alle Guglie.",
+"acc": 0.89,
+"pace": 17.3,
+"tries": 1,
+"heard": " Alleguie"
+},
+{
+"id": "0282d7d760305d",
+"v": "marta",
+"t": "in Laguna di Venezia.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " in Laguna di Venezia"
+},
+{
+"id": "e9cc5405a79c6f",
+"v": "marta",
+"t": "al Lido.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Al lido"
+},
+{
+"id": "1d5bae3a8a313a",
+"v": "marta",
+"t": "a Murano.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " a Murano"
+},
+{
+"id": "1486ed1adfc965",
+"v": "marta",
+"t": "a Murano Faro.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " A Murano Faro"
+},
+{
+"id": "3d9190a491c757",
+"v": "marta",
+"t": "all'Orto.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " All'orto."
+},
+{
+"id": "5f38f94ab1b30a",
+"v": "marta",
+"t": "all'Ospedale.",
+"acc": 1.0,
+"pace": 7.8,
+"tries": 1,
+"heard": " all'ospedale"
+},
+{
+"id": "2b7d2f0a5cecb8",
+"v": "marta",
+"t": "alla Palanca.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " alla palanca"
+},
+{
+"id": "c9c8022a3509e2",
+"v": "marta",
+"t": "in Piazza San Marco.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " in Piazza San Marco"
+},
+{
+"id": "ce08c592bce716",
+"v": "marta",
+"t": "a Piazzale Roma.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " a Piazzale Roma"
+},
+{
+"id": "58308285bbe9b8",
+"v": "marta",
+"t": "al Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 15.8,
+"tries": 1,
+"heard": " al Ponte dell'Academia."
+},
+{
+"id": "6f18fa7065c2be",
+"v": "marta",
+"t": "al Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " al ponte della Costituzione."
+},
+{
+"id": "070638bfe8f94d",
+"v": "marta",
+"t": "al Ponte di Rialto.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " al ponte di Rialto"
+},
+{
+"id": "ecc4022a977eba",
+"v": "marta",
+"t": "alla Punta della Dogana.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Alla punta della dogana."
+},
+{
+"id": "157d7915430030",
+"v": "marta",
+"t": "al Redentore.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " al redentore."
+},
+{
+"id": "d083e3c254f517",
+"v": "marta",
+"t": "a Rialto.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Arialto"
+},
+{
+"id": "f1b5fe2c0edc48",
+"v": "marta",
+"t": "a Rialto Mercato.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " a Rialto Mercato"
+},
+{
+"id": "9a6bcd92525009",
+"v": "marta",
+"t": "a Riva de Biasio.",
+"acc": 0.96,
+"pace": 16.7,
+"tries": 1,
+"heard": " Arriva De Biasio"
+},
+{
+"id": "38f00724c9e6ae",
+"v": "marta",
+"t": "a Sacca Fisola.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " a sacca fiso la"
+},
+{
+"id": "38a5ff151efb71",
+"v": "marta",
+"t": "alla Salute.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Alla salute."
+},
+{
+"id": "9b6be6ca23c36f",
+"v": "marta",
+"t": "a Sant'Alvise.",
+"acc": 0.87,
+"pace": 15.0,
+"tries": 1,
+"heard": " a Santa Alvize"
+},
+{
+"id": "68677bf0c9dab7",
+"v": "marta",
+"t": "a San Basilio.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " a San Basilio"
+},
+{
+"id": "ec55528cc22c0f",
+"v": "marta",
+"t": "a San Giorgio.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " A San Giorgio"
+},
+{
+"id": "9d64d1ad2fbb0a",
+"v": "marta",
+"t": "a San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " a San Giorgio Maggiore"
+},
+{
+"id": "3acdd5551766c4",
+"v": "marta",
+"t": "a San Marco.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " a San Marco"
+},
+{
+"id": "a6e9674227e292",
+"v": "marta",
+"t": "a San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " a San Marco Giardinetti"
+},
+{
+"id": "6c9a9b872d2eff",
+"v": "marta",
+"t": "a San Marco Vallaresso.",
+"acc": 0.97,
+"pace": 15.4,
+"tries": 1,
+"heard": " a San Marco Valaresso"
+},
+{
+"id": "10e51f3d6a86f5",
+"v": "marta",
+"t": "a San Marcuola.",
+"acc": 0.96,
+"pace": 13.8,
+"tries": 1,
+"heard": " a San Marcola."
+},
+{
+"id": "b3d373fdad6796",
+"v": "marta",
+"t": "a San Michele.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " a San Michele"
+},
+{
+"id": "de1a8f6ae17e88",
+"v": "marta",
+"t": "a San Pietro di Castello.",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " a San Pietro di Castello"
+},
+{
+"id": "60a4a853ad191a",
+"v": "marta",
+"t": "a San Polo.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " a San Polo"
+},
+{
+"id": "79817536044344",
+"v": "marta",
+"t": "a San Samuele.",
+"acc": 0.95,
+"pace": 12.2,
+"tries": 1,
+"heard": " a San Samuel."
+},
+{
+"id": "7c084fb557a6e0",
+"v": "marta",
+"t": "a San Servolo.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " a San Servolo."
+},
+{
+"id": "a284bcd9b25bc1",
+"v": "marta",
+"t": "a San Silvestro.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " a San Silvestro."
+},
+{
+"id": "b8512b92ce0f3d",
+"v": "marta",
+"t": "a San Stae.",
+"acc": 0.78,
+"pace": 12.5,
+"tries": 1,
+"heard": " Assan Style"
+},
+{
+"id": "294089d9c9d735",
+"v": "marta",
+"t": "a San Tomà.",
+"acc": 0.88,
+"pace": 11.8,
+"tries": 1,
+"heard": " a Sant'Oma"
+},
+{
+"id": "3af5706ff24e40",
+"v": "marta",
+"t": "a San Zaccaria.",
+"acc": 0.96,
+"pace": 12.5,
+"tries": 1,
+"heard": " a San Zacaria"
+},
+{
+"id": "f63cdbc10e390b",
+"v": "marta",
+"t": "a Sant'Angelo.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " a Sant'Angelo"
+},
+{
+"id": "311156203b9453",
+"v": "marta",
+"t": "a Sant'Elena.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " a Sant'Elena"
+},
+{
+"id": "58f6c028ed3f89",
+"v": "marta",
+"t": "a Santa Croce.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " A Santa Croce"
+},
+{
+"id": "14d7d49dae9f87",
+"v": "marta",
+"t": "a Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " a Santa Maria del Giglio"
+},
+{
+"id": "3109c15d971ea6",
+"v": "marta",
+"t": "a Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " a Santa Maria della Salute."
+},
+{
+"id": "d133e3bbb654d5",
+"v": "marta",
+"t": "a Santa Marta.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " a Santa Marta"
+},
+{
+"id": "4c571251844c87",
+"v": "marta",
+"t": "a Spirito Santo.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " a Spirito Santo"
+},
+{
+"id": "8a79f4fd67fa12",
+"v": "marta",
+"t": "ai Tre Archi.",
+"acc": 0.95,
+"pace": 13.0,
+"tries": 1,
+"heard": " Hai tre archi."
+},
+{
+"id": "d04a9a8ba9171d",
+"v": "marta",
+"t": "al Tronchetto.",
+"acc": 0.96,
+"pace": 15.8,
+"tries": 1,
+"heard": " Altro un chetto."
+},
+{
+"id": "46df1720ff85b2",
+"v": "marta",
+"t": "al Tronchetto Mercato.",
+"acc": 0.97,
+"pace": 16.5,
+"tries": 1,
+"heard": " altro inchetto mercato"
+},
+{
+"id": "852c0c34f0589f",
+"v": "marta",
+"t": "alle Zattere.",
+"acc": 0.91,
+"pace": 14.4,
+"tries": 1,
+"heard": " Allezzatere"
+},
+{
+"id": "dcba80951c86ad",
+"v": "marta",
+"t": "alle Zitelle.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " alle zitelle."
+},
+{
+"id": "5df6dc5e990192",
+"v": "marta",
+"t": "Aspettateli al buio, senza farvi vedere.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Aspettateli al buio senza farvi vedere."
+},
+{
+"id": "94c3850263923f",
+"v": "marta",
+"t": "L'assicurazione risulta scaduta.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " L'assicurazione risulta scaduta."
+},
+{
+"id": "fff9c4116019d2",
+"v": "marta",
+"t": "Attenzione, è ricercato. Procedete con cautela.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Attenzione, è ricercato. Procedete con cautela."
+},
+{
+"id": "d2f5342469fdf0",
+"v": "marta",
+"t": "Attenzione, il motoscafo davanti a voi corrisponde alla segnalazione. Fermatelo.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Attenzione, il motoscafo davanti a voi corrisponde alla segnalazione.  Fermatelo."
+},
+{
+"id": "6c9fd84c233ab2",
+"v": "marta",
+"t": "attenzione: potrebbero essere armati,",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Attenzione, potrebbero essere armati."
+},
+{
+"id": "bd2871cb37548d",
+"v": "marta",
+"t": "Attenzione, sono armati. Non avvicinatevi troppo.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Attenzione, sono armati. Non avvicinatevi troppo."
+},
+{
+"id": "dbf1c846dc3554",
+"v": "marta",
+"t": "Avete l'autorizzazione. Mirate al motore, solo al motore.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Avete l'autorizzazione.  Mirate al motore, solo al motore."
+},
+{
+"id": "7695733ea2feb3",
+"v": "marta",
+"t": "barca alla deriva senza nessuno a bordo,",
+"acc": 0.97,
+"pace": 19.2,
+"tries": 1,
+"heard": " Barca la deriva senza nessuno a bordo."
+},
+{
+"id": "05eb95749877f4",
+"v": "marta",
+"t": "barca che imbarca acqua,",
+"acc": 0.95,
+"pace": 15.9,
+"tries": 1,
+"heard": " Barca che embarca acqua?"
+},
+{
+"id": "393612f3016317",
+"v": "marta",
+"t": "barca con motore in avaria, chiedono assistenza,",
+"acc": 0.97,
+"pace": 15.8,
+"tries": 1,
+"heard": " Barca con motore in avaria? Chiedo un'assistenza?"
+},
+{
+"id": "c15f56ab638a13",
+"v": "marta",
+"t": "barca forzata all'ormeggio,",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Barca forzata all'ormeggio?"
+},
+{
+"id": "52df9b190f9e4d",
+"v": "marta",
+"t": "barca ormeggiata davanti a un accesso,",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Barca ormeggiata davanti a un accesso."
+},
+{
+"id": "b0f2d6ed86eefd",
+"v": "marta",
+"t": "barca rubata vista passare,",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Barca rubata vista passare?"
+},
+{
+"id": "dc001dc50115d0",
+"v": "marta",
+"t": "barca veloce segnalata,",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Barca veloce segnalata."
+},
+{
+"id": "ef7bce2acddb98",
+"v": "marta",
+"t": "Barchini che corrono a luci spente vicino,",
+"acc": 0.99,
+"pace": 17.4,
+"tries": 1,
+"heard": " Barcini che corrono a Luci, spente vicino."
+},
+{
+"id": "57b233acf395ba",
+"v": "marta",
+"t": "barcone fermo sotto un ponte,",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Barcone fermo sotto un ponte?"
+},
+{
+"id": "e8edc61e758df6",
+"v": "marta",
+"t": "Bel lavoro ragazzi. Il caffè lo offro io.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Bell'avoro ragazzi, il caffè lo offro io."
+},
+{
+"id": "07ed4e2b2881a9",
+"v": "marta",
+"t": "borseggio alla fermata,",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Borseggio alla fermata?"
+},
+{
+"id": "1c486e78fae515",
+"v": "marta",
+"t": "Bravi. Adesso respirate un attimo.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Bravi! Adesso respirate un attimo!"
+},
+{
+"id": "48f9e0c2096110",
+"v": "marta",
+"t": "Buonasera pattuglia uno, qui Marta. Stasera ci sono io.",
+"acc": 0.94,
+"pace": 14.6,
+"tries": 1,
+"heard": " Buonasera Patuglia 1 qui Marta. Stasera ci sono io."
+},
+{
+"id": "1b820b7ed89f49",
+"v": "marta",
+"t": "canale bloccato,",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Canale bloccato"
+},
+{
+"id": "673c88b272e6bf",
+"v": "marta",
+"t": "carico troppo alto, bloccato,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Carico troppo alto, bloccato."
+},
+{
+"id": "27448ef7eb3c9d",
+"v": "marta",
+"t": "Centrale a pattuglia uno.",
+"acc": 0.87,
+"pace": 16.9,
+"tries": 2,
+"heard": " Centrale a Patuglia 1"
+},
+{
+"id": "4dc103002e132e",
+"v": "marta",
+"t": "Centrale a pattuglia uno: con questo tempo l'elicottero resta a terra.",
+"acc": 0.95,
+"pace": 15.6,
+"tries": 1,
+"heard": " Centrale patuglia 1  Con questo tempo l'elicottero resta a terra."
+},
+{
+"id": "ddeb2ee2c425cc",
+"v": "marta",
+"t": "Centrale a pattuglia uno, intervento speciale.",
+"acc": 0.93,
+"pace": 17.0,
+"tries": 1,
+"heard": " Centrale a Patuglia 1, intervento speciale."
+},
+{
+"id": "d148f83fcb66fb",
+"v": "marta",
+"t": "Centrale a pattuglia uno: vi mando l'elicottero.",
+"acc": 0.93,
+"pace": 17.1,
+"tries": 1,
+"heard": " Centrale a Patuglia 1 vi mando l'elicottero."
+},
+{
+"id": "3634897eb6aa7f",
+"v": "marta",
+"t": "Centrale a tutte le pattuglie.",
+"acc": 0.98,
+"pace": 18.1,
+"tries": 1,
+"heard": " Centrale a tutte le patuglie."
+},
+{
+"id": "7cd51232597dd1",
+"v": "marta",
+"t": "ci sono persone in acqua!",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Ci sono persone in acqua."
+},
+{
+"id": "aab59916ff0ef4",
+"v": "marta",
+"t": "Ciao pattuglia uno, sono ancora Marta. Bentornati.",
+"acc": 0.94,
+"pace": 14.2,
+"tries": 1,
+"heard": " Ciao Patuglia 1, sono ancora Marta. Bentornati!"
+},
+{
+"id": "ed3498df63755b",
+"v": "marta",
+"t": "cigno ferito segnalato,",
+"acc": 0.93,
+"pace": 14.4,
+"tries": 1,
+"heard": " Signor Ferito segnalato"
+},
+{
+"id": "237a817cca1902",
+"v": "marta",
+"t": "collisione fra due barche,",
+"acc": 0.95,
+"pace": 16.0,
+"tries": 1,
+"heard": " Collizione fra due barche"
+},
+{
+"id": "7ec4044ec567cd",
+"v": "marta",
+"t": "Colpi d'arma da fuoco segnalati! A tutte le pattuglie, convergere subito!",
+"acc": 0.99,
+"pace": 16.0,
+"tries": 1,
+"heard": " Colpi d'arma da fuoco segnalati.  A tutte le patuglie convergere subito."
+},
+{
+"id": "b019370906a1ad",
+"v": "marta",
+"t": "colpo in una gioielleria,",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " colpo in una gioielleria"
+},
+{
+"id": "4223afd1fbf3c1",
+"v": "marta",
+"t": "Corri,",
+"acc": 1.0,
+"pace": 9.9,
+"tries": 1,
+"heard": " Corri!"
+},
+{
+"id": "0d7336a2f10e96",
+"v": "marta",
+"t": "due barcaioli vengono alle mani,",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Due barcaioli vengono alle mani?"
+},
+{
+"id": "53a12e35e1b4e3",
+"v": "marta",
+"t": "Due pattuglie a un minuto da voi.",
+"acc": 0.98,
+"pace": 20.2,
+"tries": 2,
+"heard": " Due patuglie a un minuto da voi."
+},
+{
+"id": "392dc5c6206bd4",
+"v": "marta",
+"t": "due persone si allontanano,",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Due persone si allontanano?"
+},
+{
+"id": "2d983308355fcb",
+"v": "marta",
+"t": "due ragazzi fanno il bagno in canale,",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " Due ragazzi fanno il bagno in canale."
+},
+{
+"id": "b83122fe383520",
+"v": "marta",
+"t": "È buio e l'acqua è fredda.",
+"acc": 0.95,
+"pace": 14.7,
+"tries": 1,
+"heard": " E' buio e l'acqua è fredda."
+},
+{
+"id": "3db5462cae7b62",
+"v": "marta",
+"t": "Eccoli! Piano adesso, spegni l'elica vicino a loro!",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Eccoli! Piano adesso, spegni l'elica vicino a loro."
+},
+{
+"id": "90c53a1b15a8a5",
+"v": "marta",
+"t": "Eccovi, finalmente due facce amiche. Sono Marta.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Eccovi, finalmente due facce amiche, sono Marta."
+},
+{
+"id": "2372c00712f4b2",
+"v": "marta",
+"t": "Falco uno rientra alla base.",
+"acc": 1.0,
+"pace": 19.2,
+"tries": 2,
+"heard": " Falco uno rientra alla base."
+},
+{
+"id": "d9a597c1a84b69",
+"v": "marta",
+"t": "famiglia ferma col motore spento,",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Famiglia ferma col motore spento."
+},
+{
+"id": "ef8d96e0705162",
+"v": "marta",
+"t": "Fine turno. Buon riposo, ci sentiamo presto.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Fine turno. Buon riposo, ci sentiamo presto."
+},
+{
+"id": "0d0cb94e9c4cee",
+"v": "marta",
+"t": "fuga in barca,",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Fuga in barca?"
+},
+{
+"id": "d0012f88cb9ac8",
+"v": "marta",
+"t": "furto di un fuoribordo in corso,",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Furto di un fuoribordo in corso?"
+},
+{
+"id": "8e2859fc07e5ba",
+"v": "marta",
+"t": "gente in acqua,",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " gente in acqua"
+},
+{
+"id": "00958b5e41219c",
+"v": "marta",
+"t": "Gli artificieri della Marina si immergono adesso. Nessuno deve entrare nei cento metri.",
+"acc": 0.94,
+"pace": 17.7,
+"tries": 1,
+"heard": " Gli artificieri della Marina si immergono adesso. Nessuno deve entrare nei 100 metri."
+},
+{
+"id": "e7fbdacf48d2d5",
+"v": "marta",
+"t": "Gli artificieri sono sul fondo. Tenete duro.",
+"acc": 0.99,
+"pace": 18.2,
+"tries": 1,
+"heard": " Gli artificeri sono sul fondo. Tenete duro."
+},
+{
+"id": "220810df68fe58",
+"v": "marta",
+"t": "I vigili del fuoco sono arrivati prima di te,",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " I vigili del fuoco sono arrivati prima di te."
+},
+{
+"id": "fc584fd2637d44",
+"v": "marta",
+"t": "I vigili del fuoco stanno arrivando, ma voi siete più vicini.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " I vigili del fuoco stanno arrivando, ma voi siete più vicini."
+},
+{
+"id": "5264acb59c8f0f",
+"v": "marta",
+"t": "Il numero non risulta. Documento non valido.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Il numero non risulta.  Documento non valido."
+},
+{
+"id": "e3b3d6beca90df",
+"v": "marta",
+"t": "Il telefono si è spento. Sono da qualche parte in quella zona: attaccati a una bricola, pare.",
+"acc": 0.99,
+"pace": 19.1,
+"tries": 1,
+"heard": " Il telefono si è spento. Sono da qualche parte in quella zona attaccati a una bricola a pare."
+},
+{
+"id": "baa34e99c0d481",
+"v": "marta",
+"t": "In ospedale lo aspettano: ogni minuto conta.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " In ospedale lo aspettano.  Ogni minuto conta."
+},
+{
+"id": "052663839bafe8",
+"v": "marta",
+"t": "Incendio su una barca davanti,",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " Incendio su una barca davanti?"
+},
+{
+"id": "0b4a1306fc6241",
+"v": "marta",
+"t": "L'elicottero è decollato. Falco uno è da voi fra poco.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Lelicottero è decollato. Falco uno è da voi fra poco."
+},
+{
+"id": "0d9ed721f7ab89",
+"v": "marta",
+"t": "L'elicottero non può alzarsi con questo tempo.",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " L'elicottero non può alzarsi con questo tempo."
+},
+{
+"id": "075a5748ca4e0a",
+"v": "marta",
+"t": "L'ordigno è imbragato, manca poco.",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " L'ordigno è imbragato manca poco."
+},
+{
+"id": "16b5d03e1e7d3a",
+"v": "marta",
+"t": "La targa risulta rubata tre giorni fa.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " La targa risulta rubata tre giorni fa."
+},
+{
+"id": "8c8181aa834583",
+"v": "marta",
+"t": "Li abbiamo persi. Rientrate, ci riproviamo.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Li abbiamo persi.  Rientrate, ci riproviamo."
+},
+{
+"id": "de28eaf854454f",
+"v": "marta",
+"t": "lite in corso sulla riva,",
+"acc": 0.95,
+"pace": 14.9,
+"tries": 1,
+"heard": " L'Ita in corso sulla riva."
+},
+{
+"id": "b9c6a16f9a082e",
+"v": "marta",
+"t": "Lo sapevo che ce la facevate.",
+"acc": 0.96,
+"pace": 20.0,
+"tries": 1,
+"heard": " Lo sapevo che ce lo facevate."
+},
+{
+"id": "54ec0b4fa32bca",
+"v": "marta",
+"t": "moto ondoso oltre i limiti,",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " moto on doso oltre i limiti"
+},
+{
+"id": "27d6cbc91d1552",
+"v": "marta",
+"t": "natante a luci spente,",
+"acc": 0.97,
+"pace": 14.9,
+"tries": 1,
+"heard": " Natante a lucci spente?"
+},
+{
+"id": "4a065f88cbb4a1",
+"v": "marta",
+"t": "natante che ha rotto gli ormeggi,",
+"acc": 0.94,
+"pace": 16.6,
+"tries": 2,
+"heard": " Natante chiarotto gli ormeggi"
+},
+{
+"id": "0246f1e413db50",
+"v": "marta",
+"t": "natante rubato stanotte avvistato,",
+"acc": 0.98,
+"pace": 15.5,
+"tries": 1,
+"heard": " Natante rubato stanotte a Vistato?"
+},
+{
+"id": "46160827d3fd40",
+"v": "marta",
+"t": "natante semiaffondato,",
+"acc": 0.95,
+"pace": 15.8,
+"tries": 1,
+"heard": " Natante se mi ha fondato."
+},
+{
+"id": "5fd3937325ccac",
+"v": "marta",
+"t": "nessun ferito segnalato,",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Nessun ferito segnalato?"
+},
+{
+"id": "47222762760301",
+"v": "marta",
+"t": "Nessun precedente, ma la patente nautica è scaduta.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Nessun precedente, ma la patente nautica è scaduta."
+},
+{
+"id": "b7ac580ff265bf",
+"v": "marta",
+"t": "Nessun precedente. Non risulta nessuna patente nautica.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Nessun precedente. Non risulta nessuna patente nautica."
+},
+{
+"id": "70ea5029d0fd26",
+"v": "marta",
+"t": "Nessun precedente, tutto in regola.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Nessun precedente, tutto in regola."
+},
+{
+"id": "497e511bf14479",
+"v": "marta",
+"t": "Nessuna barca è passata,",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Nessuna barca è passata."
+},
+{
+"id": "776b7e9efa2c6a",
+"v": "marta",
+"t": "Nessuna denuncia, è tutto regolare.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Nessuna denuncia è tutto regolare."
+},
+{
+"id": "4fe3cce7cbeab2",
+"v": "marta",
+"t": "Oggi va così. Vi voglio interi, mi raccomando.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Oggi va così. Vi voglio interi, mi raccomando."
+},
+{
+"id": "249fcb6f9b72ac",
+"v": "marta",
+"t": "onde alle rive,",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " onde alle rive?"
+},
+{
+"id": "71ebe99bfa72dc",
+"v": "marta",
+"t": "Ordigno in sicurezza, lo portano al largo. Ottimo lavoro.",
+"acc": 0.99,
+"pace": 15.1,
+"tries": 1,
+"heard": " Ordigno in sicurezza lo portano a largo. Ottimo lavoro."
+},
+{
+"id": "e1080b38a2696e",
+"v": "marta",
+"t": "Ordigno rimosso,",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Ordigno rimosso"
+},
+{
+"id": "f3170218406638",
+"v": "marta",
+"t": "ormeggio non autorizzato,",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Ormeggio non autorizzato."
+},
+{
+"id": "18f7c1cdf20225",
+"v": "marta",
+"t": "Pattuglia uno, attenti ai civili! Cessate il fuoco se non è libero.",
+"acc": 0.94,
+"pace": 14.5,
+"tries": 1,
+"heard": " Battuglia 1. Attenti ai civili. Cessate il fuoco se non è libero."
+},
+{
+"id": "f0c1970f11656e",
+"v": "marta",
+"t": "Pattuglia uno, attenzione.",
+"acc": 0.88,
+"pace": 13.5,
+"tries": 2,
+"heard": " Patuglia 1, attenzione."
+},
+{
+"id": "1a780d1e0b360a",
+"v": "marta",
+"t": "Pattuglia uno, basta così. Ritiratevi, siete stati colpiti.",
+"acc": 0.96,
+"pace": 14.3,
+"tries": 1,
+"heard": " Pattuglia 1, basta così.  Ritiratevi, siete stati colpiti."
+},
+{
+"id": "bb1d3afe65e21e",
+"v": "marta",
+"t": "Pattuglia uno, è lui. A bordo sono in due, forse in tre.",
+"acc": 0.83,
+"pace": 11.7,
+"tries": 1,
+"heard": " Patuglia 1 è lui.  A bordo sono in 2, forse in 3."
+},
+{
+"id": "2ee9e03fbe4398",
+"v": "marta",
+"t": "Pattuglia uno, Marta. Vi stavo aspettando.",
+"acc": 0.92,
+"pace": 15.0,
+"tries": 2,
+"heard": " Patuglia 1, Marta. Vi stavo aspettando."
+},
+{
+"id": "bf4fde962c5684",
+"v": "marta",
+"t": "Pattuglia uno, mi ricevete?",
+"acc": 0.9,
+"pace": 16.7,
+"tries": 2,
+"heard": " Pattuglia 1, mi ricevete?"
+},
+{
+"id": "e3e83e18630b87",
+"v": "marta",
+"t": "Pazienza. L'importante è che state bene.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Pazienza! L'importante è che state bene!"
+},
+{
+"id": "9dc8881e30cbb2",
+"v": "marta",
+"t": "persona caduta in acqua,",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " persona caduta in acqua?"
+},
+{
+"id": "1c3635eac5742a",
+"v": "marta",
+"t": "persone a bordo,",
+"acc": 0.92,
+"pace": 15.5,
+"tries": 1,
+"heard": " Persona a bordo?"
+},
+{
+"id": "80e9ea3f77ac29",
+"v": "marta",
+"t": "persone in acqua.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Persone in acqua."
+},
+{
+"id": "ba98e5e62fee98",
+"v": "marta",
+"t": "Prendete almeno chi li guida.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Prendete almeno chi li guida."
+},
+{
+"id": "a08c0d61652485",
+"v": "marta",
+"t": "Qui il telefono tace. Godetevi il giro.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Qui il telefono tace. Godetevi il giro."
+},
+{
+"id": "2386ac36523456",
+"v": "marta",
+"t": "raccolta abusiva di vongole,",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Raccolta abusiva di vongole?"
+},
+{
+"id": "eebf49de440744",
+"v": "marta",
+"t": "Raggiungi il taxi,",
+"acc": 0.93,
+"pace": 13.7,
+"tries": 1,
+"heard": " Raggiunge il taxi?"
+},
+{
+"id": "5ce301c107075d",
+"v": "marta",
+"t": "Rapina in gioielleria vicino,",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Rapina in gioielleria vicino?"
+},
+{
+"id": "9bd4716fb793fa",
+"v": "marta",
+"t": "rapina in un negozio,",
+"acc": 0.94,
+"pace": 15.8,
+"tries": 1,
+"heard": " Rapine in un negozio."
+},
+{
+"id": "f50321b3cddf4a",
+"v": "marta",
+"t": "residenti lamentano musica alta,",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Residenti la Mentano Musica Alta"
+},
+{
+"id": "8ede98d6ffcd9b",
+"v": "marta",
+"t": "Ricevuto, inseguimento in corso. Tenete la distanza.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " ricevuto in seguimento in corso.  Tenete la distanza."
+},
+{
+"id": "c8295a185b1949",
+"v": "marta",
+"t": "Ricevuto, l'idroambulanza vi aspetta,",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " ricevuto. L'idroambulanza vi aspetta."
+},
+{
+"id": "c0b622d443aeb3",
+"v": "marta",
+"t": "Ricevuto, pattuglia uno. Un lavoro magnifico, tornate a casa.",
+"acc": 0.94,
+"pace": 13.2,
+"tries": 1,
+"heard": " ricevuto Battuglia 1  un lavoro magnifico, tornate a casa"
+},
+{
+"id": "edfd9008abe160",
+"v": "marta",
+"t": "Rinforzi in arrivo, tenete duro.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Rinforzi in arrivo, tenete duro."
+},
+{
+"id": "621136aa4de3a7",
+"v": "marta",
+"t": "Ritira la borsa termica,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " ritira la borsa termica"
+},
+{
+"id": "7dc006432b21f9",
+"v": "marta",
+"t": "rubata attrezzatura da un'imbarcazione,",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " rubata attrezzatura da un'imbarcazione"
+},
+{
+"id": "e69d4b1cf2559a",
+"v": "marta",
+"t": "sacchi gettati in acqua,",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Sacchi gettati in acqua."
+},
+{
+"id": "460bb69657b2e5",
+"v": "marta",
+"t": "scappano in barca con i sacchi!",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Scappano in barca con i sacchi?"
+},
+{
+"id": "b9b3f777ab90a9",
+"v": "marta",
+"t": "scarico di macerie in canale,",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " Scarico di macerie in canale."
+},
+{
+"id": "8e2380c96f368c",
+"v": "marta",
+"t": "schiamazzi da una barca ferma,",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Schiamazzi da una barca ferma."
+},
+{
+"id": "9e132cd9ce0716",
+"v": "marta",
+"t": "Scortatelo: i fotografi lo seguono ovunque.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Scortatelo. I fotografi lo seguono ovunque."
+},
+{
+"id": "f31a25fefa4797",
+"v": "marta",
+"t": "segnalate reti non consentite,",
+"acc": 0.96,
+"pace": 15.1,
+"tries": 1,
+"heard": " Segnate reti non consentite."
+},
+{
+"id": "8a1954781d8acd",
+"v": "marta",
+"t": "segnalazione di disturbo alla quiete,",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " segnalazione di disturbo alla quiete?"
+},
+{
+"id": "e7f9850ba38cc8",
+"v": "marta",
+"t": "serve assistenza al passaggio di un trasporto eccezionale,",
+"acc": 1.0,
+"pace": 18.7,
+"tries": 1,
+"heard": " Serve assistenza al passaggio di un trasporto eccezionale?"
+},
+{
+"id": "bb8610bc7501ac",
+"v": "marta",
+"t": "Serve qualcuno,",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Serve qualcuno?"
+},
+{
+"id": "9a30997fb8b17b",
+"v": "marta",
+"t": "Siete i più vicini, potete andare?",
+"acc": 0.98,
+"pace": 19.0,
+"tries": 1,
+"heard": " Siete più vicini? Potete andare."
+},
+{
+"id": "45e18c404a2afd",
+"v": "marta",
+"t": "sirena spenta,",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Sirena spenta."
+},
+{
+"id": "803184af4e3050",
+"v": "marta",
+"t": "Sono Marta. L'altra volta è andata storta, capita. Stasera ci rifacciamo.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Sono Marta. L'altra volta è andata storta, capita. Stasera ci rifacciamo."
+},
+{
+"id": "ae1ff8db786b81",
+"v": "marta",
+"t": "Sono Marta. L'altra volta siete stati bravissimi, vediamo di ripeterci.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Sono Marta. L'altra volta siete stati bravissimi. Vediamo di ripeterci."
+},
+{
+"id": "6003cb97f70242",
+"v": "marta",
+"t": "State tutti bene? Bravissimi. Ne parleranno i giornali.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " State tutti bene? Bravissimi! Ne parleranno i giornali!"
+},
+{
+"id": "98815379499630",
+"v": "marta",
+"t": "Tenete lontane tutte le barche.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Tenete lontane tutte le barche."
+},
+{
+"id": "f765a276bc6d6b",
+"v": "marta",
+"t": "Trovata una bomba della guerra sul fondo, davanti,",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " Trovata una bomba della guerra sul fondo davanti"
+},
+{
+"id": "55027b69ae59d4",
+"v": "marta",
+"t": "tuffi da un ponte segnalati,",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Tuffi da un ponte segnalati."
+},
+{
+"id": "b3b37e81275a24",
+"v": "marta",
+"t": "turista in acqua dalla riva,",
+"acc": 1.0,
+"pace": 22.2,
+"tries": 1,
+"heard": " Turista in acqua dalla riva?"
+},
+{
+"id": "31d1dff6a2e012",
+"v": "marta",
+"t": "turisti derubati,",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " Turisti derubati"
+},
+{
+"id": "e77520a402e923",
+"v": "marta",
+"t": "Turisti dispersi in laguna, ultimo segnale vicino,",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Turisti dispersi in Laguna, ultimo segnale vicino."
+},
+{
+"id": "0e1fb1286eb2d9",
+"v": "marta",
+"t": "Tutto tranquillo da voi?",
+"acc": 1.0,
+"pace": 19.7,
+"tries": 1,
+"heard": " Tutto tranquillo da voi."
+},
+{
+"id": "c6cc22eaa9881d",
+"v": "marta",
+"t": "un cane è finito in acqua,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Un cane è finito in acqua."
+},
+{
+"id": "e24676b80e2d01",
+"v": "marta",
+"t": "un gondoliere segnala un motoscafo che corre,",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Un gondoliere segnala un motoscafo che corre."
+},
+{
+"id": "5bea3f55923720",
+"v": "marta",
+"t": "Un organo per un trapianto è pronto,",
+"acc": 1.0,
+"pace": 19.4,
+"tries": 1,
+"heard": " Un organo per un trapianto è pronto."
+},
+{
+"id": "eec17e25b5c5ad",
+"v": "marta",
+"t": "Un ospite importante sale in taxi,",
+"acc": 0.95,
+"pace": 13.4,
+"tries": 1,
+"heard": " Un ospito importante salent'axi"
+},
+{
+"id": "8c0a0c64c9a545",
+"v": "marta",
+"t": "un taxi non riesce ad accostare, posto occupato,",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Un taxi non riesce ad accostare, posto occupato."
+},
+{
+"id": "f2f58295cde25b",
+"v": "marta",
+"t": "Un testimone conta,",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Un testimone conta."
+},
+{
+"id": "fc6635a06456d6",
+"v": "marta",
+"t": "Un testimone conta 10 persone in acqua.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " Un testimone conta 10 persone in acqua."
+},
+{
+"id": "2d2b9c15b2bc24",
+"v": "marta",
+"t": "Un testimone conta 11 persone in acqua.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Un testimone conta 11 persone in acqua."
+},
+{
+"id": "fb6ab0f2140c60",
+"v": "marta",
+"t": "Un testimone conta 12 persone in acqua.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Un testimone conta 12 persone in acqua."
+},
+{
+"id": "cd13167e8f7896",
+"v": "marta",
+"t": "Un testimone conta 2 persone in acqua.",
+"acc": 0.94,
+"pace": 14.8,
+"tries": 1,
+"heard": " Un testimone conta due persone in acqua."
+},
+{
+"id": "1dbaefeedac427",
+"v": "marta",
+"t": "Un testimone conta 3 persone in acqua.",
+"acc": 0.94,
+"pace": 14.9,
+"tries": 2,
+"heard": " Un testimone conta tre persone in acqua."
+},
+{
+"id": "2e6967dcc71e22",
+"v": "marta",
+"t": "Un testimone conta 4 persone in acqua.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 3,
+"heard": " Un testimone conta 4 persone in acqua."
+},
+{
+"id": "d589d10c779e9b",
+"v": "marta",
+"t": "Un testimone conta 5 persone in acqua.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Un testimone conta 5 persone in acqua."
+},
+{
+"id": "b993c2bea56387",
+"v": "marta",
+"t": "Un testimone conta 6 persone in acqua.",
+"acc": 0.97,
+"pace": 16.7,
+"tries": 1,
+"heard": " Un testimone con 6 persone in acqua."
+},
+{
+"id": "f2a78550694bde",
+"v": "marta",
+"t": "Un testimone conta 7 persone in acqua.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 4,
+"heard": " Un testimone conta 7 persone in acqua."
+},
+{
+"id": "e04852bcc9cd33",
+"v": "marta",
+"t": "Un testimone conta 8 persone in acqua.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Un testimone conta 8 persone in acqua."
+},
+{
+"id": "f01259fd3f6f8c",
+"v": "marta",
+"t": "Un testimone conta 9 persone in acqua.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 2,
+"heard": " Un testimone conta 9 persone in acqua."
+},
+{
+"id": "70b2a98efdebfe",
+"v": "marta",
+"t": "un vaporetto segnala una barca al buio,",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Un vaporetto segnala una barca al buio"
+},
+{
+"id": "0f40c119cdcb02",
+"v": "marta",
+"t": "una barca ha speronato un topo,",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Una barca ha speronato un topo"
+},
+{
+"id": "8fbeec56e538b5",
+"v": "marta",
+"t": "Una soffiata: contrabbandieri attesi,",
+"acc": 0.98,
+"pace": 13.3,
+"tries": 1,
+"heard": " Una soffiata, contrabandieri attesi."
+},
+{
+"id": "fac707e3c91592",
+"v": "marta",
+"t": "urto contro un pontile,",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Urto contro un pontile?"
+},
+{
+"id": "6686184cab0dad",
+"v": "marta",
+"t": "Vai,",
+"acc": 1.0,
+"pace": 10.5,
+"tries": 1,
+"heard": " Vai!"
+},
+{
+"id": "da397f4c8ff373",
+"v": "marta",
+"t": "Vi seguo sulla mappa. Fatemi sapere dove va.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Vi seguo sulla mappa.  Fatemi sapere dove va."
+}
+]
