@@ -63,3 +63,8 @@ What I build, OUTSIDE, on pontoon, quay and door: officers at work round the clo
 
 ## 23 Dec, later
 - **#149 is in main and released (build 583)**: the fuel stations boats (branch jobs/fuel-boats). RELEASING is off. Self-test: `[jobs:barche]`.
+
+## 23 Dec, 15:00 - PERFORMANCE (from the owner, for the whole game)
+- **I hold, until I write here that I let go:** Bench.kt, Thermal.kt, the resolution part of Settings (ui/Controls.kt), `adaptResolution`, `ensureTargets`, the world pass and the frame loop in render/GameRenderer.kt, render/Shaders.kt, render/TileStreamer.kt. Small PRs, one family at a time; I take main before each.
+- Your station rooms and boats stay as they are. If you need a line in those files, write it here and I add it, or do it and I merge.
+- Finding so far: the A16 reports (build 581) were made with Risoluzione fixed at 100%, so the dynamic resolution was off.
