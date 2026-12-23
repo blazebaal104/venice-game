@@ -1,0 +1,164 @@
+[
+{
+"id": "87f59a49039694",
+"v": "ivo",
+"t": "Bel lavoro. Fatelo scendere.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " Bell'avoro! Fatelo scendere!"
+},
+{
+"id": "0776e840957079",
+"v": "ivo",
+"t": "Bentornati a casa.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Bentornati a casa!"
+},
+{
+"id": "2cc2aea9baac45",
+"v": "ivo",
+"t": "Buon turno, e state attenti là fuori.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Buon turno e state attenti là fuori!"
+},
+{
+"id": "ca20e5f7f01240",
+"v": "ivo",
+"t": "Ciao, tutto tranquillo?",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Ciao, tutto tranquillo!"
+},
+{
+"id": "59d861e532ad38",
+"v": "ivo",
+"t": "È tutto a posto. Potete andare.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " È tutto a posto! Potete andare!"
+},
+{
+"id": "df9659f6bddad8",
+"v": "ivo",
+"t": "Eccoci, da qui ci pensiamo noi.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Eccoci, da qui ci pensiamo noi."
+},
+{
+"id": "0d672ce9f11d9b",
+"v": "ivo",
+"t": "Ehi, buon servizio.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Ehi, buon servizio!"
+},
+{
+"id": "1d9b6145e5bec7",
+"v": "ivo",
+"t": "Guardi dove mette i piedi.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Guardi dove mette i piedi."
+},
+{
+"id": "ea77cef1f1047a",
+"v": "ivo",
+"t": "Il caffè è finito, vi avverto.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Il caffè è finito, vi avverto!"
+},
+{
+"id": "98694a897ca536",
+"v": "ivo",
+"t": "La barca è pronta, serbatoio pieno.",
+"acc": 0.96,
+"pace": 11.7,
+"tries": 1,
+"heard": " La barca è pronta! Servatoio pieno!"
+},
+{
+"id": "104bc3c51813ff",
+"v": "ivo",
+"t": "Lo prendo io, voi tornate pure in acqua.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Lo prendo io, voi tornate pure in acqua."
+},
+{
+"id": "fba7ce1c71bc2d",
+"v": "ivo",
+"t": "Occhio alla marea, oggi sale.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Occhio alla marea, oggi sale!"
+},
+{
+"id": "5b6d77c0d84b3b",
+"v": "ivo",
+"t": "Piano, attento al bordo.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Piano, attento al bordo."
+},
+{
+"id": "dab8ee630659e8",
+"v": "ivo",
+"t": "Si muova con calma. Così.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Si muova con calma, così."
+},
+{
+"id": "4430fbc8f7ccef",
+"v": "ivo",
+"t": "Su, da questa parte.",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " Su, da questa parte!"
+},
+{
+"id": "217d7c89ac6b67",
+"v": "ivo",
+"t": "Un altro? Oggi non vi fermate più.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Un altro? Oggi non vi fermate più!"
+},
+{
+"id": "f6dccd00637095",
+"v": "ivo",
+"t": "Venga con me, senza storie.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Venga con me senza storie!"
+},
+{
+"id": "18c98591588106",
+"v": "ivo",
+"t": "Vi stavamo aspettando. Avanti.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Vi stavamo aspettando.  Avanti!"
+}
+]
