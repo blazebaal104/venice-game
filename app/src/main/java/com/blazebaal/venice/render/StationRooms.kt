@@ -81,8 +81,10 @@ class StationRoomScene(private val ctx: Context) {
         if (live[n] != 0 && liveW[n] == b.width && liveH[n] == b.height) { glBindTexture(GL_TEXTURE_2D, live[n]); android.opengl.GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, b); glGenerateMipmap(GL_TEXTURE_2D) }
         else { live[n] = tex(b, live[n]); liveW[n] = b.width; liveH[n] = b.height }
     }
+    /** a live picture that somebody else keeps */ fun live(n: Int, t: Int) { lent[n] = t }
+    private val lent = IntArray(10)
     private val liveW = IntArray(10); private val liveH = IntArray(10); /** seconds, for what turns by itself */ var spin = 0f
-    private fun drop() { for (m in parts.values) m.release(); parts.clear(); plan = null; val t = intArrayOf(tiles, prints) + lights + live; glDeleteTextures(t.size, t, 0); lights = IntArray(0); tiles = 0; prints = 0; live.fill(0) }
+    private fun drop() { for (m in parts.values) m.release(); parts.clear(); plan = null; val t = intArrayOf(tiles, prints) + lights + live; glDeleteTextures(t.size, t, 0); lights = IntArray(0); tiles = 0; prints = 0; live.fill(0); lent.fill(0) }
     fun release() { loaded?.feed?.drop(); loaded = null; stage = 0; drop(); refl?.release(); refl = null }
     /** the GL context went */
     fun lost() { loaded?.feed?.forget(); stage = 0; parts.clear(); plan = null; lights = IntArray(0); tiles = 0; prints = 0; live.fill(0); prog = null; pane = null; blob = null; quad = null; refl = null; outside.fill(0) }
@@ -194,7 +196,7 @@ void main() { float r = length(vUv); o = vec4(0.0, 0.0, 0.0, vA.x * pow(max(0.0,
         glUniform4fv(q.loc("uL[0]"), 8, near, 0); glUniform3fv(q.loc("uLC[0]"), 8, nearC, 0)
         q.i("uLight", 0); bind(1, tiles); q.i("uTiles", 1); bind(2, prints); q.i("uPrints", 2); bind(3, if (!mirror && r != null) r.tex else 0); q.i("uRefl", 3); q.i("uLive", 4); bind(4, live[1])
         for (rm in p.rooms) if (p.sees(from, rm)) { lit(rm.name); parts[rm.name]?.draw() }
-        for ((k, v) in parts) if (k.startsWith("live_")) { val n = k.substringAfterLast('_').toInt(); val rm = k.substring(5, k.length - 2); if (live[n] != 0 && (from == null || p.rooms.firstOrNull { it.name == rm }?.let { p.sees(from, it) } == true)) { bind(4, live[n]); v.draw() } }
+        for ((k, v) in parts) if (k.startsWith("live_")) { val n = k.substringAfterLast('_').toInt(); val rm = k.substring(5, k.length - 2); val pic = if (lent[n] != 0) lent[n] else live[n]; if (pic != 0 && (from == null || p.rooms.firstOrNull { it.name == rm }?.let { p.sees(from, it) } == true)) { bind(4, pic); v.draw() } }
         for (d in p.doors) if (seen(p, from, d)) { leaf(d); q.mat4("uM", m4); lit("door_${d.name}"); parts["door_${d.name}"]?.draw() }
         loose(q, p, from)
         for (k in p.spots) if (k.kind == "fan" && (from == null || p.roomAt(k.x, k.y)?.let { p.sees(from, it) } == true)) for ((n, v) in parts) if (n.startsWith("spin_")) { val a = spin * 5.2f; val ca = cos(a); val sa = sin(a); m4.fill(0f); m4[0] = ca; m4[1] = sa; m4[4] = -sa; m4[5] = ca; m4[10] = 1f; m4[15] = 1f; m4[12] = k.x - ca * k.x + sa * k.y; m4[13] = k.y - sa * k.x - ca * k.y; q.mat4("uM", m4); lit(n); v.draw() }

@@ -193,7 +193,7 @@ class TileCache(root: File, key: String, private val assets: android.content.res
     companion object { const val MAGIC = 0x47544331 }  // "GTC1", the phone's own cache
 }
 
-class TileStreamer(private val world: WorldMap, var radius: Float = 640f, private val cache: TileCache? = null) {
+class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val cache: TileCache? = null) {
     /** detail radius: inside it the full city, between it and `radius` only the far version of each chunk */
     var nearRadius = 384f
     /** tiles being read / built at once: each holds its meshes (up to ~30 MB) on the Java heap until uploaded, so a
@@ -387,6 +387,29 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
         if (hold == null) world.evictFar(cx, cy, rt + 2)
     }
 
+    /** places looked at from afar by a picture of their own (the city's cameras): x, y, which way (radians), instead of one camera that moves. Their chunks
+     *  only: in front, within [radius], at full detail within [keepRadius] of the lens's own chunk; all of them stay */
+    var keeps: List<FloatArray> = emptyList(); var keepRadius = 0f; /** the one whose chunks come first */ var keepFirst = 0
+    private var keepNs = 0L; private val keepWant = ArrayList<Triple<Int, Float, Boolean>>()
+    private fun eachKept(c: FloatArray, f: (Int, Float) -> Unit) {
+        val (cx, cy) = world.tileCoords(c[0], c[1]); val r = ceil(radius / TILE_SIZE).toInt() + 1; val half = TILE_SIZE * 0.71f
+        for (ty in cy - r..cy + r) for (tx in cx - r..cx + r) { if (!map.hasTile(tx, ty)) continue; val (ox, oy) = map.tileOrigin(tx, ty); val dx = ox + TILE_SIZE / 2f - c[0]; val dy = oy + TILE_SIZE / 2f - c[1]; val d = hypot(dx, dy); if (d > radius + half * 0.6f) continue
+            // in its picture at all? (the lens turns a little: 40 degrees to a side with it)
+            if (d > half) { val a = abs(atan2(sin(atan2(dy, dx) - c[2]), cos(atan2(dy, dx) - c[2]))); if (a > 0.70f + asin(min(1f, half / d))) continue }
+            f(ty * map.tilesX + tx, d) }
+    }
+    /** every chunk that place [i] shows near by is in */
+    fun keptReady(i: Int): Boolean { var ok = true; eachKept(keeps[i]) { k, d -> if (d < TILE_SIZE * 0.72f && tiles[k] == null && (failures[k] ?: 0) < 2) ok = false }; return ok }
+    fun updateKept(maxUploads: Int = 1) {
+        val now = System.nanoTime(); if (now - keepNs < 150_000_000L) { uploads(maxUploads); return }; keepNs = now; keepWant.clear()
+        for ((n, c) in keeps.withIndex()) eachKept(c) { k, q -> val d = q; val late = if (n == keepFirst) 0f else 250f + 90f * n; val full = d < TILE_SIZE * 0.5f + keepRadius; val t = tiles[k]; if (!pending.contains(k) && (t == null || full && !t.full)) keepWant.add(Triple(k, d + late + (if (t != null) 700f else 0f), full)) }
+        keepWant.sortBy { it.second }
+        for ((k, _, full) in keepWant.distinctBy { it.first }.take((maxInFlight - pending.size).coerceIn(0, 2))) { pending.add(k); val tx = k % map.tilesX; val ty = k / map.tilesX
+            pool.execute { try { val b = buildTile(tx, ty, full, false); if (b != null) ready.add(b) else retry.add(k) } catch (e: Throwable) { android.util.Log.e("Venice", "camera tile $tx,$ty", e); failures[k] = (failures[k] ?: 0) + 1; retry.add(k) } } }
+        while (true) { val k = retry.poll() ?: break; pending.remove(k) }
+        uploads(maxUploads)
+    }
+
     /** A tile changed (map editor): read it again and mesh it again; the old one stays drawn until the new one is up. */
     fun rebuild(tx: Int, ty: Int) {
         if (!map.hasTile(tx, ty)) return
@@ -511,7 +534,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, privat
             val k = b.t.ty * map.tilesX + b.t.tx
             val x = b.t.ox + TILE_SIZE / 2f
             val y = b.t.oy + TILE_SIZE / 2f
-            if (hypot(x - scanX, y - scanY) > radius + TILE_SIZE * 1.1f && b.bounds.distance2(scanX-b.t.ox,scanY-b.t.oy)>(radius+100f)*(radius+100f) && !inHold(x, y)) {
+            if (keeps.isEmpty() && hypot(x - scanX, y - scanY) > radius + TILE_SIZE * 1.1f && b.bounds.distance2(scanX-b.t.ox,scanY-b.t.oy)>(radius+100f)*(radius+100f) && !inHold(x, y)) {
                 job.discard(); pending.remove(k); uploading = null
                 continue
             }

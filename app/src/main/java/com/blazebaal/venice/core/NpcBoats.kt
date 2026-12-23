@@ -62,7 +62,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
 
     companion object {
         const val PLANNING = 0; const val CRUISING = 1; const val STOPPED = 2; const val ARRIVED = 3; const val ANGRY = 4
-        const val SPAWN_MIN = 150f; const val SPAWN_MAX = 450f; const val DROP = 600f
+        const val SPAWN_MIN = 150f; const val SPAWN_MAX = 450f; const val DROP = 600f; const val EYE_DROP = 300f
         /** speed by where they are (m/s): in a rio (careful), in a canal like the Canal Grande (calm), flat out in the
          *  open lagoon. A taxi opens up to ~70 km/h out there; the work boats can't go much faster than in town */
         class Speeds(val rio: Float, val canal: Float, val lagoon: Float)
@@ -106,6 +106,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
      *  everyone (they used to live round the host alone, so a friend across the lagoon sailed an empty world
      *  and crashed into boats that had been dropped for being far from the host, invisible to everyone else) */
     @Volatile var others: List<FloatArray> = emptyList()
+    /** the city's cameras while they are watched: x, y, which way they look. Boats are kept passing there; nobody gives way to them */ var eyes: List<FloatArray> = emptyList(); private var eyeT = 0f
     private val rnd = Random(20261210L)
     private var nextId = 0
     private var spawnT = 0f
@@ -128,8 +129,8 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         playerH = pHeading; playerX = px; playerY = py; playerV = abs(pSpeed); camH = camHeading
         // an arrived boat only goes once nobody is watching it (it used to vanish 8 s after tying up, in plain
         // sight of whoever was looking at it); far from everyone, or after a good while, it can go
-        npcs.removeAll { (it.state != PLANNING && hypot(it.x - px, it.y - py) > DROP && others.none { o -> hypot(it.x - o[0], it.y - o[1]) <= DROP }) ||
-            (it.state == ARRIVED && it.timer > 8f && (it.timer > 90f || (hypot(it.x - px, it.y - py) > 350f && others.none { o -> hypot(it.x - o[0], it.y - o[1]) <= 350f }))) ||
+        npcs.removeAll { (it.state != PLANNING && hypot(it.x - px, it.y - py) > DROP && others.none { o -> hypot(it.x - o[0], it.y - o[1]) <= DROP } && eyes.none { o -> hypot(it.x - o[0], it.y - o[1]) <= EYE_DROP }) ||
+            (it.state == ARRIVED && it.timer > 8f && (it.timer > 90f || (hypot(it.x - px, it.y - py) > 350f && others.none { o -> hypot(it.x - o[0], it.y - o[1]) <= 350f } && eyes.none { o -> hypot(it.x - o[0], it.y - o[1]) <= 200f }))) ||
             (it.state == PLANNING && it.timer > 20f) }
         // the solid things around (pontoons, piers, vaporetti, moored boats) twice a second
         solidsT -= dt
@@ -150,6 +151,8 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
             for (o in others) { val c = npcs.count { hypot(it.x - o[0], it.y - o[1]) < SPAWN_MAX }; if (c < emptiest) { emptiest = c; ax = o[0]; ay = o[1] } }
             spawn(ax, ay, hour, warm && ax == px && ay == py)
         }
+        // in front of the city's cameras too, while somebody looks at them: two or three boats each, on their way past
+        if (eyes.isNotEmpty()) { eyeT -= dt; if (eyeT <= 0f && pending.get() < 3) { eyeT = 0.5f; val e = eyes.minByOrNull { o -> npcs.count { hypot(it.x - o[0], it.y - o[1]) < EYE_DROP } }!!; if (npcs.count { hypot(it.x - e[0], it.y - e[1]) < EYE_DROP } < 3) spawn(e[0], e[1], hour, false, e) } }
         val pvx = cos(pHeading) * pSpeed; val pvy = sin(pHeading) * pSpeed
         for (n in npcs) {
             n.timer += dt
@@ -192,19 +195,21 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
     }
 
     // ---------------------------------------------------------------- spawning
-    private fun spawn(px: Float, py: Float, hour: Int, warm: Boolean = false) {
+    private fun spawn(px: Float, py: Float, hour: Int, warm: Boolean = false, eye: FloatArray? = null) {
         var sx = 0f; var sy = 0f; var ok = false
-        val lo = if (warm) 90f else SPAWN_MIN; val hi = if (warm) 320f else SPAWN_MAX
+        val lo = if (eye != null) 20f else if (warm) 90f else SPAWN_MIN; val hi = if (eye != null) 240f else if (warm) 320f else SPAWN_MAX
         for (tries in 0 until 30) {
             val a = rnd.nextFloat() * 2f * PI.toFloat(); val d = lo + rnd.nextFloat() * (hi - lo)
             sx = px + cos(a) * d; sy = py + sin(a) * d
-            if (onYourWay(sx, sy, px, py, warm)) continue
+            if (eye == null) { if (onYourWay(sx, sy, px, py, warm)) continue }
+            else { if (hypot(sx - playerX, sy - playerY) < SPAWN_MIN || others.any { hypot(sx - it[0], sy - it[1]) < SPAWN_MIN }) continue; if (cos(atan2(sy - py, sx - px) - eye[2]) > 0.55f && d < 200f) continue }          // never out of nothing in its picture
             if (roomy(sx, sy, 7f) && npcs.none { hypot(it.x - sx, it.y - sy) < 30f } && solids.none { inBox(it, sx, sy, 6f) }) { ok = true; break }
         }
         if (!ok) return
         val type = NpcCatalog.pick(hour, rnd)
         val variant = variantFor(type) ?: return
-        val dest = Destinations.choose(places, sx, sy, 250f, 1500f, type.role.dest, rnd) ?: return
+        // one for a camera goes where that camera looks
+        val dest = (if (eye != null) Destinations.choose(places, px + cos(eye[2]) * 170f, py + sin(eye[2]) * 170f, 0f, 260f, type.role.dest, rnd) else null) ?: Destinations.choose(places, sx, sy, 250f, 1500f, type.role.dest, rnd) ?: return
         val n = Npc(nextId++, type, variant, sx, sy, rnd.nextFloat() * 2f * PI.toFloat())
         val rowing = variant.propulsion == "row" && variant.hp <= 0f && variant.base != "gondola"
         n.rowing = rowing
