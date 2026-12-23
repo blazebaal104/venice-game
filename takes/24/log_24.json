@@ -1,0 +1,1937 @@
+[
+{
+"id": "a742005b63472c",
+"v": "marco",
+"t": "Mi sentite? Aiuto!",
+"acc": 1.0,
+"pace": 9.3,
+"tries": 1,
+"heard": " Mi sentite? Aiuto!"
+},
+{
+"id": "8fd2f8a3bbbded",
+"v": "marco",
+"t": "Mi si è spento! Non riparte più!",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Mi si è spento. Non riparte più."
+},
+{
+"id": "b442e5a612af7d",
+"v": "marco",
+"t": "Mi sta arrestando? Mi dica la verità.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Mi sta arrestando? Mi dica la verità."
+},
+{
+"id": "a403ed6b7eb370",
+"v": "marco",
+"t": "Mia e della banca, agente.",
+"acc": 0.97,
+"pace": 14.9,
+"tries": 1,
+"heard": " Mia e della banca gente."
+},
+{
+"id": "a103ea78efb462",
+"v": "marco",
+"t": "Mia mamma è sola in casa, devo portarle le medicine.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Mia mamma è sola in casa. Devo portarle le medicine."
+},
+{
+"id": "f7e65e7441869c",
+"v": "marco",
+"t": "Mia moglie il verbale l'ha appeso al frigo.",
+"acc": 0.96,
+"pace": 17.9,
+"tries": 1,
+"heard": " Mia moglie il verbale è l'appeso al frigo."
+},
+{
+"id": "29a8e18fded78a",
+"v": "marco",
+"t": "Mia moglie mi ammazza.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " mia moglie mi ammazza"
+},
+{
+"id": "27c9eb25479c18",
+"v": "marco",
+"t": "Mia, sì. Il libretto è a nome,",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Mia, sì, il libretto è a nome."
+},
+{
+"id": "5ff1b30c04fea5",
+"v": "marco",
+"t": "Mia. Tutta pagata.",
+"acc": 1.0,
+"pace": 8.8,
+"tries": 1,
+"heard": " Mia!  Tutta pagata!"
+},
+{
+"id": "89a7d67bd57b4d",
+"v": "marco",
+"t": "Mio cugino gliel'ha sbloccato, è bravissimo.",
+"acc": 0.96,
+"pace": 13.1,
+"tries": 1,
+"heard": " Mio Cugino gli è la sbloccato. È bravissimo."
+},
+{
+"id": "6ab6801e2d7ee7",
+"v": "marco",
+"t": "Mio nonno faceva il contrabbandiere, sapete? Altri tempi. Io no, eh!",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " mio nonno faceva il contrabbandiere, sapete?  altri tempi  io no, eh?"
+},
+{
+"id": "a7193918356d07",
+"v": "marco",
+"t": "Motore in panne: raggiungila e trainala fino alla riva.",
+"acc": 0.98,
+"pace": 16.3,
+"tries": 1,
+"heard": " Motore in panna, raggiungila e trainala fino alla riva."
+},
+{
+"id": "8708868de93a20",
+"v": "marco",
+"t": "Murano.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Murano"
+},
+{
+"id": "b274d7492c291a",
+"v": "marco",
+"t": "Musica alta e troppa gente a bordo: i residenti protestano.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Musica alta e troppa gente a bordo. I residenti protestano."
+},
+{
+"id": "99aae1c19b01aa",
+"v": "marco",
+"t": "Naviga al buio senza luci di via: è un pericolo per tutti.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Naviga al buio senza lucidi via. È un pericolo per tutti."
+},
+{
+"id": "cc4e3cdbc8832f",
+"v": "marco",
+"t": "Ne ho... due. Tre se conta il salvagente a papera.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 3,
+"heard": " Ne ho due, tre se conta il salvagente a papera."
+},
+{
+"id": "472991b1f38891",
+"v": "marco",
+"t": "Ne parlerò con lui. Anzi, no. Va bene, continui.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Ne parlerò con lui. Anzi, no. Va bene, continui."
+},
+{
+"id": "13cdf09b3f2e23",
+"v": "marco",
+"t": "no,",
+"acc": 1.0,
+"pace": 6.5,
+"tries": 1,
+"heard": " No."
+},
+{
+"id": "9921d71723a5a8",
+"v": "marco",
+"t": "No. Mi rifiuto.",
+"acc": 1.0,
+"pace": 9.5,
+"tries": 1,
+"heard": " No. Mi rifiuto."
+},
+{
+"id": "94b5f432ab4eb9",
+"v": "marco",
+"t": "No, niente. Sono astemio.",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " No, niente. Sono a Stemio."
+},
+{
+"id": "ac73a1264ec2f6",
+"v": "marco",
+"t": "No, no! Era per scherzare, non ha capito!",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " No, no. Era per scherzare, non ha capito."
+},
+{
+"id": "c9f76eb5402b60",
+"v": "marco",
+"t": "No, no, la prego! Mi uccidono se torno senza!",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " No, no, la prego. Mi uccidono se torno senza."
+},
+{
+"id": "e18cabbfc6b93d",
+"v": "marco",
+"t": "No, no, la prego, posso spiegare!",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " No, no, la prego. Posso spiegare."
+},
+{
+"id": "5098e5dc525bc4",
+"v": "marco",
+"t": "Non avete il diritto di guardare lì.",
+"acc": 1.0,
+"pace": 21.6,
+"tries": 1,
+"heard": " Non avete il diritto di guardare lì."
+},
+{
+"id": "fe1a9d88ae2584",
+"v": "marco",
+"t": "Non avevo sentito la sirena, giuro!",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Non avevo sentito la sirena, giuro."
+},
+{
+"id": "c32b9b904efc34",
+"v": "marco",
+"t": "Non bevo mai quando guido.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Non bevo mai quando guido."
+},
+{
+"id": "da239c7079e85e",
+"v": "marco",
+"t": "Non ce la faccio più!",
+"acc": 1.0,
+"pace": 18.9,
+"tries": 1,
+"heard": " Non ce la faccio più."
+},
+{
+"id": "dd7e3d1510a68b",
+"v": "marco",
+"t": "Non ce la faccio più, va bene!",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Non ce la faccio più. Va bene."
+},
+{
+"id": "76a8d488dd6561",
+"v": "marco",
+"t": "Non ci prendono, tieniti forte!",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Non ci prendono, tieniti forte!"
+},
+{
+"id": "6279ef3bafc166",
+"v": "marco",
+"t": "Non dico più niente finché non sento un avvocato.",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " Non dico più niente finché non sento un avvocato."
+},
+{
+"id": "8b998d63e22776",
+"v": "marco",
+"t": "Non dico più una parola.",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " Non dico più una parola."
+},
+{
+"id": "34e2c7d5b5064d",
+"v": "marco",
+"t": "Non è mia. L'ho trovata con le chiavi su... volevo solo fare un giro.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Non è mia! L'ho trovata con le chiavi su, volevo solo fare un giro."
+},
+{
+"id": "e614b1ee00cd5a",
+"v": "marco",
+"t": "Non è mia, ma ho il permesso. Più o meno.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Non è mia, ma ho il permesso. Più o meno."
+},
+{
+"id": "2b439e1c7e4310",
+"v": "marco",
+"t": "Non guardare, non guardare.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Non guardare, non guardare."
+},
+{
+"id": "34def95e812db0",
+"v": "marco",
+"t": "Non ho altro da aggiungere.",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " Non ho altro da aggiungere."
+},
+{
+"id": "6cd2e9e70decd6",
+"v": "marco",
+"t": "Non li ho qui, ma esistono, eh!",
+"acc": 0.98,
+"pace": 16.7,
+"tries": 1,
+"heard": " Non li ho qui, mai esistono, eh?"
+},
+{
+"id": "922f12ea0d9257",
+"v": "marco",
+"t": "Non lo sapevo, scusate!",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Non lo sapevo, scusate."
+},
+{
+"id": "b927a687a60ebc",
+"v": "marco",
+"t": "Non mi fissi così, che mi confondo.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Non mi fissi così, che mi confondo."
+},
+{
+"id": "747f6de80be3f2",
+"v": "marco",
+"t": "Non mi prendete!",
+"acc": 1.0,
+"pace": 21.8,
+"tries": 1,
+"heard": " Non mi prendete."
+},
+{
+"id": "6e15b354a02fe2",
+"v": "marco",
+"t": "Non morde. Quasi mai.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " Non morde, quasi mai."
+},
+{
+"id": "cbc05f7adad4c0",
+"v": "marco",
+"t": "Non può obbligarmi! Lo so bene, io!",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Non può obbligarmi. Lo so bene io."
+},
+{
+"id": "73c6ab81d62ae1",
+"v": "marco",
+"t": "Non sento, c'è il motore!",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Non sento, c'è il motore."
+},
+{
+"id": "87424661db3e80",
+"v": "marco",
+"t": "Non si è fermata al controllo e scappa a tutta velocità.",
+"acc": 0.99,
+"pace": 20.0,
+"tries": 1,
+"heard": " Non si è fermata al controllo e scappa tutta velocità."
+},
+{
+"id": "578e170c821e5f",
+"v": "marco",
+"t": "Non si può chiudere un occhio? Ho qualcosa per il disturbo.",
+"acc": 0.99,
+"pace": 16.3,
+"tries": 1,
+"heard": " Non si può chiudere un occhio?  O qualcosa per il disturbo?"
+},
+{
+"id": "4839d1a4494909",
+"v": "marco",
+"t": "Non so cosa vuole che le dica.",
+"acc": 1.0,
+"pace": 18.7,
+"tries": 1,
+"heard": " Non so cosa vuole che le dica."
+},
+{
+"id": "10487cfc969fc9",
+"v": "marco",
+"t": "Non so nemmeno quanti. Mi scusi, non dovevo mettermi al timone.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Non so nemmeno quanti. Mi scusi, non dovevo mettermi al timone."
+},
+{
+"id": "dedb9a21d3e84d",
+"v": "marco",
+"t": "Non so nuotare bene!",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Non so nuotare bene."
+},
+{
+"id": "41f2dbdda63f66",
+"v": "marco",
+"t": "Non soffio proprio niente, conosco i miei diritti.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Non soffio proprio niente, conosco i miei diritti."
+},
+{
+"id": "074ba31c97307f",
+"v": "marco",
+"t": "Non sono stato io!",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Non sono stato io."
+},
+{
+"id": "467b886b17bb65",
+"v": "marco",
+"t": "Non sparate! Ci fermiamo!",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " Non sparate, ci fermiamo."
+},
+{
+"id": "598028dab4f5ef",
+"v": "marco",
+"t": "Notte tranquilla, eh?",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Notte tranquilla, eh?"
+},
+{
+"id": "92ed742705ce8a",
+"v": "marco",
+"t": "Occhio che ho il carico!",
+"acc": 1.0,
+"pace": 20.0,
+"tries": 1,
+"heard": " Occhio che ho il carico."
+},
+{
+"id": "1372becb681497",
+"v": "marco",
+"t": "Oddio, a casa chi glielo dice adesso?",
+"acc": 0.98,
+"pace": 13.2,
+"tries": 1,
+"heard": " Oddio a casa chi gli lo dice adesso?"
+},
+{
+"id": "8acf5099e3d94e",
+"v": "marco",
+"t": "Oddio, che succede? Non ho fatto niente!",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Oddio, che succede? Non ho fatto niente!"
+},
+{
+"id": "e1c65c630c95db",
+"v": "marco",
+"t": "Oggi è una giornata bellissima, non me la rovinate, eh!",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Oggi è una giornata bellissima. Non me la rovinate, eh?"
+},
+{
+"id": "d466c4a8659344",
+"v": "marco",
+"t": "Oggi niente da dire, giuro. Ho fatto come avete detto.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Oggi niente da dire, giuro.  Ho fatto come avete detto."
+},
+{
+"id": "92dfa965f492f9",
+"v": "marco",
+"t": "Oggi non mi rovina l'umore nessuno.",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " Oggi non mi rovina l'umore nessuno."
+},
+{
+"id": "4134a538906104",
+"v": "marco",
+"t": "Oh, buongiorno! Pensavo giusto: qui non passa mai nessuno, e invece!",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Oh, buongiorno! Pensavo giusto, qui non passa mai nessuno e invece..."
+},
+{
+"id": "85926500dcf4f9",
+"v": "marco",
+"t": "Oh, finalmente qualcuno che controlla!",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Oh, finalmente qualcuno che controlla."
+},
+{
+"id": "1d301fe2cb8839",
+"v": "marco",
+"t": "Ok, mi fermo!",
+"acc": 1.0,
+"pace": 10.2,
+"tries": 1,
+"heard": " Ok, mi fermo."
+},
+{
+"id": "936f53d69c7482",
+"v": "marco",
+"t": "Ospite arrivato,",
+"acc": 0.97,
+"pace": 16.7,
+"tries": 1,
+"heard": " Hospite arrivato."
+},
+{
+"id": "3af4f2c63dbe85",
+"v": "marco",
+"t": "Papà, ci arrestano?",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Papà, ci arrestano?"
+},
+{
+"id": "91012fe41bac6a",
+"v": "marco",
+"t": "Parola di barcaiolo.",
+"acc": 1.0,
+"pace": 19.2,
+"tries": 1,
+"heard": " Parola di Barcaiolo"
+},
+{
+"id": "5d4950e45bd43c",
+"v": "marco",
+"t": "Passa troppo forte e le onde sbattono le barche contro le rive.",
+"acc": 1.0,
+"pace": 19.7,
+"tries": 1,
+"heard": " Passa troppo forte e le onde sbattono le barche contro le rive."
+},
+{
+"id": "1a0478973fe2ad",
+"v": "marco",
+"t": "passando da Burano.",
+"acc": 1.0,
+"pace": 19.4,
+"tries": 1,
+"heard": " Passando da Burano"
+},
+{
+"id": "375cf7846c8a3f",
+"v": "marco",
+"t": "passando da Campalto.",
+"acc": 1.0,
+"pace": 19.9,
+"tries": 1,
+"heard": " passando da Campalto"
+},
+{
+"id": "5df4aad7f4122d",
+"v": "marco",
+"t": "passando da Certosa.",
+"acc": 1.0,
+"pace": 18.9,
+"tries": 1,
+"heard": " passando da Certosa."
+},
+{
+"id": "c2c83ed1733f6f",
+"v": "marco",
+"t": "passando da Fusina.",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " passando da fusina."
+},
+{
+"id": "6b5b1169924a52",
+"v": "marco",
+"t": "passando da Murano.",
+"acc": 1.0,
+"pace": 21.1,
+"tries": 1,
+"heard": " passando da Murano"
+},
+{
+"id": "5ca129b35638a2",
+"v": "marco",
+"t": "passando da Rialto.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " passando da Rialto."
+},
+{
+"id": "c813992445b335",
+"v": "marco",
+"t": "passando da San Francesco del Deserto.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " passando da San Francesco del Deserto"
+},
+{
+"id": "ac5e101e8d22e8",
+"v": "marco",
+"t": "passando da San Giuliano.",
+"acc": 1.0,
+"pace": 22.0,
+"tries": 1,
+"heard": " Passando da San Giuliano"
+},
+{
+"id": "15cb0d45582cf8",
+"v": "marco",
+"t": "passando da Sant'Erasmo.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " passando da Santerasmo"
+},
+{
+"id": "069322c27cc2c4",
+"v": "marco",
+"t": "passando da Torcello.",
+"acc": 1.0,
+"pace": 19.9,
+"tries": 1,
+"heard": " passando da torcello"
+},
+{
+"id": "2fdc7322f9e006",
+"v": "marco",
+"t": "passando dal cantiere.",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " passando dal cantiere."
+},
+{
+"id": "9ba2eb55cd563e",
+"v": "marco",
+"t": "passando dal Lido.",
+"acc": 1.0,
+"pace": 20.0,
+"tries": 1,
+"heard": " passando dal lido."
+},
+{
+"id": "9a7d676fc15bbc",
+"v": "marco",
+"t": "passando dall'Arsenale.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " passando dall'arsenale."
+},
+{
+"id": "88e6f5da2b545b",
+"v": "marco",
+"t": "passando dalla Giudecca.",
+"acc": 1.0,
+"pace": 21.1,
+"tries": 1,
+"heard": " passando dalla giudecca"
+},
+{
+"id": "38575c773985aa",
+"v": "marco",
+"t": "passando dalla Sacca Fisola.",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " Passando dalla sacca fisola."
+},
+{
+"id": "c6dd9a0cc918ab",
+"v": "marco",
+"t": "passando dalle Vignole.",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " passando dalle vignole."
+},
+{
+"id": "a3854ea25cb694",
+"v": "marco",
+"t": "Pensavo di non farcela.",
+"acc": 1.0,
+"pace": 20.1,
+"tries": 1,
+"heard": " Pensavo di non farcela."
+},
+{
+"id": "5dbdf2a3ab6633",
+"v": "marco",
+"t": "Perché, le sembra veloce? È la barca che è leggera.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Perché le sembra veloce.  È la barca che è leggera."
+},
+{
+"id": "5514d9bb04d38f",
+"v": "marco",
+"t": "Perché lo vuole sapere?",
+"acc": 1.0,
+"pace": 19.9,
+"tries": 1,
+"heard": " Perché lo vuole sapere?"
+},
+{
+"id": "e34ba0d5766722",
+"v": "marco",
+"t": "Perde potenza! Fa' qualcosa!",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Perdepotenza, fa qualcosa."
+},
+{
+"id": "a6fbce31a8116c",
+"v": "marco",
+"t": "Piano con gli urti, la borsa balla!",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Piano con gli urti, la borsa balla."
+},
+{
+"id": "6e8cb0acc5bb93",
+"v": "marco",
+"t": "Piano, piano, c'è la polizia...",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Piano, piano, c'è la polizia."
+},
+{
+"id": "88a1cb129ac42d",
+"v": "marco",
+"t": "poi mi sono fermato a Burano a bere un caffè,",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " Poi mi sono fermato a Burano a bere un caffè."
+},
+{
+"id": "9760a1d0120c2a",
+"v": "marco",
+"t": "poi mi sono fermato a Campalto a bere un caffè,",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Poi mi sono fermato a Campalto a bere un caffè."
+},
+{
+"id": "b5ed8e8c65d8a9",
+"v": "marco",
+"t": "poi mi sono fermato a Certosa a bere un caffè,",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " Poi mi sono fermato a certosa a bere un caffè."
+},
+{
+"id": "6fdd245c15948a",
+"v": "marco",
+"t": "poi mi sono fermato a Fusina a bere un caffè,",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Poi mi sono fermato a Fusina a bere un caffè."
+},
+{
+"id": "8a8ec4965f6566",
+"v": "marco",
+"t": "poi mi sono fermato a Murano a bere un caffè,",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " Poi mi sono fermato a Murano a bere un caffè."
+},
+{
+"id": "21b885af5bb0cb",
+"v": "marco",
+"t": "poi mi sono fermato a Rialto a bere un caffè,",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Poi mi sono fermato a Rialto a bere un caffè."
+},
+{
+"id": "597dd40908253f",
+"v": "marco",
+"t": "poi mi sono fermato a San Francesco del Deserto a bere un caffè,",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " Poi mi sono fermato a San Francesco del Deserto a bere un caffè."
+},
+{
+"id": "e7416df63b5514",
+"v": "marco",
+"t": "poi mi sono fermato a San Giuliano a bere un caffè,",
+"acc": 1.0,
+"pace": 19.6,
+"tries": 1,
+"heard": " Poi mi sono fermato a San Giuliano a bere un caffè."
+},
+{
+"id": "06e0af4dabc3ba",
+"v": "marco",
+"t": "poi mi sono fermato a Sant'Erasmo a bere un caffè,",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " Poi mi sono fermato a Santerasmo a bere un caffè."
+},
+{
+"id": "a5533777f3dd02",
+"v": "marco",
+"t": "poi mi sono fermato a Torcello a bere un caffè,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Poi mi sono fermato a torcello a bere un caffè."
+},
+{
+"id": "7f5672589e7e5f",
+"v": "marco",
+"t": "poi mi sono fermato al cantiere a bere un caffè,",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Poi mi sono fermato al cantiere a bere un caffè."
+},
+{
+"id": "2e9a1563511c93",
+"v": "marco",
+"t": "poi mi sono fermato al Lido a bere un caffè,",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " Poi mi sono fermato al lido a bere un caffè."
+},
+{
+"id": "e1f9298ffb1c7d",
+"v": "marco",
+"t": "poi mi sono fermato all'Arsenale a bere un caffè,",
+"acc": 1.0,
+"pace": 19.6,
+"tries": 1,
+"heard": " Poi mi sono fermato all'arsenale a bere un caffè."
+},
+{
+"id": "54a29897a96674",
+"v": "marco",
+"t": "poi mi sono fermato alla Giudecca a bere un caffè,",
+"acc": 0.99,
+"pace": 17.3,
+"tries": 1,
+"heard": " Poi mi sono fermato alla giudeca a bere un caffè."
+},
+{
+"id": "4803e61184dc2e",
+"v": "marco",
+"t": "poi mi sono fermato alla Sacca Fisola a bere un caffè,",
+"acc": 0.96,
+"pace": 18.1,
+"tries": 1,
+"heard": " Poi mi sono fermato alla sacca fiso da bere un caffè."
+},
+{
+"id": "98b2811e8c7528",
+"v": "marco",
+"t": "poi mi sono fermato alle Vignole a bere un caffè,",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " Poi mi sono fermato alle vignole a bere un caffè."
+},
+{
+"id": "4cdcefb010a9bb",
+"v": "marco",
+"t": "poi torno subito.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Poi torno subito."
+},
+{
+"id": "0588a31efcde34",
+"v": "marco",
+"t": "Poi vado a Burano.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Poi vado a Burano."
+},
+{
+"id": "4aca1df5c07adf",
+"v": "marco",
+"t": "Poi vado a Campalto.",
+"acc": 1.0,
+"pace": 21.4,
+"tries": 1,
+"heard": " Poi vado a Camp Alto."
+},
+{
+"id": "d41ef8d445a7c8",
+"v": "marco",
+"t": "Poi vado a Certosa.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Poi vado a Certosa."
+},
+{
+"id": "9ac55c12b9d9bc",
+"v": "marco",
+"t": "Poi vado a Fusina.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Poi vado a fusina."
+},
+{
+"id": "61b3931091b2f5",
+"v": "marco",
+"t": "Poi vado a Murano.",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " Poi vado a Murano."
+},
+{
+"id": "5655ebf567c124",
+"v": "marco",
+"t": "Poi vado a Rialto.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Poi vado a rialto."
+},
+{
+"id": "e4d8a91ddf216e",
+"v": "marco",
+"t": "Poi vado a San Francesco del Deserto.",
+"acc": 1.0,
+"pace": 20.6,
+"tries": 1,
+"heard": " Poi vado a San Francesco del Deserto."
+},
+{
+"id": "420d9f067b7c13",
+"v": "marco",
+"t": "Poi vado a San Giuliano.",
+"acc": 1.0,
+"pace": 20.4,
+"tries": 1,
+"heard": " Poi vado a San Giuliano."
+},
+{
+"id": "baf9af54d6704d",
+"v": "marco",
+"t": "Poi vado a Sant'Erasmo.",
+"acc": 0.91,
+"pace": 19.6,
+"tries": 1,
+"heard": " poi vado Santerazmo."
+},
+{
+"id": "b79508ce161e38",
+"v": "marco",
+"t": "Poi vado a Torcello.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Poi vado a torcello."
+},
+{
+"id": "a707dc2a3d7cfa",
+"v": "marco",
+"t": "Poi vado al cantiere.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Poi vado al cantiere."
+},
+{
+"id": "7507260ec8e0bf",
+"v": "marco",
+"t": "Poi vado al Lido.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " Poi vado al lido."
+},
+{
+"id": "9a584786de7fa2",
+"v": "marco",
+"t": "Poi vado all'Arsenale.",
+"acc": 1.0,
+"pace": 18.7,
+"tries": 1,
+"heard": " Poi vado all'arsenale."
+},
+{
+"id": "2f6325f3398db7",
+"v": "marco",
+"t": "Poi vado alla Giudecca.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Poi vado alla giudecca."
+},
+{
+"id": "f7d54952119350",
+"v": "marco",
+"t": "Poi vado alla Sacca Fisola.",
+"acc": 0.95,
+"pace": 19.1,
+"tries": 1,
+"heard": " Poi vado alla sacca fiso."
+},
+{
+"id": "c336719c9214da",
+"v": "marco",
+"t": "Poi vado alle Vignole.",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Poi vado alle vignole."
+},
+{
+"id": "e6c861f778bcc2",
+"v": "marco",
+"t": "Posso accendere la sirena?",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " Posso accendere la sirena?"
+},
+{
+"id": "0508cfc92a6421",
+"v": "marco",
+"t": "Posso almeno chiamare a casa?",
+"acc": 1.0,
+"pace": 21.2,
+"tries": 1,
+"heard": " Posso almeno chiamare a casa?"
+},
+{
+"id": "3b3a98a23518ff",
+"v": "marco",
+"t": "Posso avvisare mia madre, almeno?",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Posso avvisare mia madre, almeno?"
+},
+{
+"id": "9fbe4fabb1815a",
+"v": "marco",
+"t": "Posso pagare a rate?",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " Posso pagare a rate?"
+},
+{
+"id": "c448ed5f5104e4",
+"v": "marco",
+"t": "Posso prima bere un po' d'acqua?",
+"acc": 1.0,
+"pace": 23.4,
+"tries": 1,
+"heard": " Posso prima bere un po' d'acqua?"
+},
+{
+"id": "f463ee06a46824",
+"v": "marco",
+"t": "Posso scendere qui?",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " Posso scendere qui?"
+},
+{
+"id": "8a292684a8a61b",
+"v": "marco",
+"t": "Prego. La foto è vecchia, avevo più capelli.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Prego, la foto è vecchia, avevo più capelli."
+},
+{
+"id": "a0dcdb9acbb093",
+"v": "marco",
+"t": "Prego, non ho niente da nascondere.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Prego, non ho niente da nascondere."
+},
+{
+"id": "4855821d0bbafe",
+"v": "marco",
+"t": "Prendetevela. Tanto perde.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Prendetevela. Tanto perde."
+},
+{
+"id": "59448cbd80ec2d",
+"v": "marco",
+"t": "Prendetevi il tempo che serve.",
+"acc": 1.0,
+"pace": 19.7,
+"tries": 1,
+"heard": " Prendetevi il tempo che serve."
+},
+{
+"id": "a1150e5f16f5b7",
+"v": "marco",
+"t": "Presto, siamo al limite!",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Presto, siamo al limite."
+},
+{
+"id": "1c64742ecabd70",
+"v": "marco",
+"t": "Prima il motore, poi la pioggia, adesso voi.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Prima il motore, poi la pioggia adesso voi."
+},
+{
+"id": "e8682f034211e1",
+"v": "marco",
+"t": "Prometto, prometto!",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Prometto! Prometto!"
+},
+{
+"id": "241ca1a24654b5",
+"v": "marco",
+"t": "Può chiedermelo cento volte.",
+"acc": 1.0,
+"pace": 20.3,
+"tries": 1,
+"heard": " Può chiedermelo centovolte."
+},
+{
+"id": "bc7395369d9665",
+"v": "marco",
+"t": "Quali casse? Io non ho visto niente.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Quali casse? Io non ho visto niente."
+},
+{
+"id": "49074fda3bdf02",
+"v": "marco",
+"t": "Quando la riavrò?",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " Quando la riavrò?"
+},
+{
+"id": "24f8ed4b8ba942",
+"v": "marco",
+"t": "Quanto?! È uno scherzo?",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " Quanto? È uno scherzo?"
+},
+{
+"id": "56aefbe056c790",
+"v": "marco",
+"t": "Quanto? Ma è una settimana di lavoro!",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Quanto? Ma è una settimana di lavoro."
+},
+{
+"id": "7e4badcab07748",
+"v": "marco",
+"t": "Quaranta cavalli, tutto originale.",
+"acc": 0.81,
+"pace": 13.1,
+"tries": 3,
+"heard": " 40 cavalli tutto originale"
+},
+{
+"id": "2ef7601d563a98",
+"v": "marco",
+"t": "Quella borsa non è mia!",
+"acc": 1.0,
+"pace": 19.9,
+"tries": 1,
+"heard": " Quella borsa non è mia."
+},
+{
+"id": "0f9cb5877e7ad6",
+"v": "marco",
+"t": "Quelli là dietro corrono come matti!",
+"acc": 1.0,
+"pace": 19.8,
+"tries": 1,
+"heard": " Quelli là dietro corrono come matti."
+},
+{
+"id": "3fe74821b0ce6f",
+"v": "marco",
+"t": "Quello? È sempre stato così.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Quello è sempre stato così."
+},
+{
+"id": "c87392ff2a59f8",
+"v": "marco",
+"t": "Qui è stretto, mi fermo più avanti!",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " Qui è stretto, mi fermo più avanti."
+},
+{
+"id": "97eea205378955",
+"v": "marco",
+"t": "Qui si fa notte.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Qui si fa notte."
+},
+{
+"id": "0dae9d8e6ca991",
+"v": "marco",
+"t": "Raccoglie vongole dove è vietato. Potrebbe buttare tutto in acqua.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " raccoglie vongole dove è vietato.  Potrebbe buttare tutto in acqua."
+},
+{
+"id": "45dfee31cbd9b3",
+"v": "marco",
+"t": "Rallenta, che ci vedono!",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " rallenta che ci vedono"
+},
+{
+"id": "afab9c939963f5",
+"v": "marco",
+"t": "Rialto.",
+"acc": 1.0,
+"pace": 10.3,
+"tries": 1,
+"heard": " Rialto."
+},
+{
+"id": "1f858c99e89b3e",
+"v": "marco",
+"t": "Ricevuto. Ci sto attento, promesso.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " ricevuto. Ci sto attento, promesso."
+},
+{
+"id": "7bbee364bf6f58",
+"v": "marco",
+"t": "Rubata stanotte dall'ormeggio. Chi guida non è il proprietario.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Rubata stanotte dall'ormeggio.  Chi guida non è il proprietario."
+},
+{
+"id": "aed39e94d59d85",
+"v": "marco",
+"t": "Salve. Accosto qui, va bene?",
+"acc": 0.98,
+"pace": 13.8,
+"tries": 1,
+"heard": " Salve, a costo qui, va bene?"
+},
+{
+"id": "84475370274867",
+"v": "marco",
+"t": "San Francesco del Deserto.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " San Francesco del Deserto"
+},
+{
+"id": "f87c2c450d4ae1",
+"v": "marco",
+"t": "San Giuliano.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " San Giuliano"
+},
+{
+"id": "630219647fb1e1",
+"v": "marco",
+"t": "Sant'Erasmo.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Santerasmo"
+},
+{
+"id": "a9e8e158210ac7",
+"v": "marco",
+"t": "Sapevo che prima o poi succedeva. Sono stanco di scappare.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Sapevo che prima o poi succedeva. Sono stanco di scappare."
+},
+{
+"id": "d7cb3107d79020",
+"v": "marco",
+"t": "Sarà il profumo del mio amico.",
+"acc": 1.0,
+"pace": 18.7,
+"tries": 1,
+"heard": " Sarà il profumo del mio amico."
+},
+{
+"id": "88bc94e7cff0ef",
+"v": "marco",
+"t": "Scriverò al sindaco, sappiatelo.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Scriverò al sindaco, sappiatelo."
+},
+{
+"id": "cded42ee1839d4",
+"v": "marco",
+"t": "Scusate, sono un po' agitato. È stata una giornataccia.",
+"acc": 0.96,
+"pace": 15.5,
+"tries": 1,
+"heard": " Scusate, sono un po' agitato. È stata una giornata c'ha."
+},
+{
+"id": "3f088b800910f1",
+"v": "marco",
+"t": "Scusi lo sbadiglio, sono sveglio dalle quattro.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " scusi lo sbadiglio, sono sveglio dalle quattro."
+},
+{
+"id": "b0e75200b8f39b",
+"v": "marco",
+"t": "Scusi, mi tremano le mani. È il freddo.",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " Scusi, mi tremano le mani. È il freddo."
+},
+{
+"id": "d7c3db72b9d8d1",
+"v": "marco",
+"t": "Scusi, scusi. Come non detto.",
+"acc": 1.0,
+"pace": 10.8,
+"tries": 1,
+"heard": " scusi scusi come non detto"
+},
+{
+"id": "67c5b311e0c018",
+"v": "marco",
+"t": "Scusi, scusi, mi sono fermato subito, vero?",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Scusi, scusi mi sono fermato subito, vero?"
+},
+{
+"id": "6e2531afa63aa5",
+"v": "marco",
+"t": "Se avete finito, io andrei.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Se avete finito, io andrei."
+},
+{
+"id": "9ccd510378f9ed",
+"v": "marco",
+"t": "Se avete freddo, c'è una coperta di là.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Se avete freddo, c'è una coperta di là."
+},
+{
+"id": "62ba81b9303857",
+"v": "marco",
+"t": "Se è per l'autografo, ho la penna.",
+"acc": 0.96,
+"pace": 15.2,
+"tries": 1,
+"heard": " Se è per l'autografo o la pena."
+},
+{
+"id": "3495758146c22c",
+"v": "marco",
+"t": "Se ha delle prove le tiri fuori, sennò mi lasci andare.",
+"acc": 0.95,
+"pace": 17.7,
+"tries": 1,
+"heard": " Se ha delle prove le tiri fuori, se no mi lascia andare."
+},
+{
+"id": "cec06cc3469447",
+"v": "marco",
+"t": "Se lo rompe poi me lo ripaga.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Se lo rompe, poi me lo ripaga."
+},
+{
+"id": "5389ffd5c379e6",
+"v": "marco",
+"t": "Se mi addormento, svegliatemi.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Se mi addormento, svegliatemi."
+},
+{
+"id": "bfe031dbc86ac9",
+"v": "marco",
+"t": "Se pago subito c'è lo sconto?",
+"acc": 0.95,
+"pace": 16.9,
+"tries": 1,
+"heard": " Se pago subito ce lo sconto?"
+},
+{
+"id": "60179297f2db5c",
+"v": "marco",
+"t": "Se passate da Burano vi offro un caffè,",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Se passate da Burano, vi offro un caffè."
+},
+{
+"id": "8cef1e974e8f21",
+"v": "marco",
+"t": "Se passate da Campalto vi offro un caffè,",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Se passate da Campalto, vi offro un caffè."
+},
+{
+"id": "23e86df6ae3dc1",
+"v": "marco",
+"t": "Se passate da Certosa vi offro un caffè,",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Se passate da Certosa vi offro un caffè."
+},
+{
+"id": "589af6125fe87e",
+"v": "marco",
+"t": "Se passate da Fusina vi offro un caffè,",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Se passate da Fusina vi offro un caffè."
+},
+{
+"id": "81e2c3f19223d6",
+"v": "marco",
+"t": "Se passate da Murano vi offro un caffè,",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Se passate da Murano vi offro un caffè."
+},
+{
+"id": "24790ced3a6871",
+"v": "marco",
+"t": "Se passate da Rialto vi offro un caffè,",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Se passate da Rialto, vi offro un caffè."
+},
+{
+"id": "e78876839d6f02",
+"v": "marco",
+"t": "Se passate da San Francesco del Deserto vi offro un caffè,",
+"acc": 1.0,
+"pace": 18.1,
+"tries": 1,
+"heard": " Se passate da San Francesco del Deserto, vi offro un caffè."
+},
+{
+"id": "40603563575027",
+"v": "marco",
+"t": "Se passate da San Giuliano vi offro un caffè,",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Se passate da San Giuliano vi offro un caffè."
+},
+{
+"id": "0b6b5592343792",
+"v": "marco",
+"t": "Se passate da Sant'Erasmo vi offro un caffè,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Se passate da Santerasmo, vi offro un caffè."
+},
+{
+"id": "8de45336e9e6d4",
+"v": "marco",
+"t": "Se passate da Torcello vi offro un caffè,",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Se passate da torcello, vi offro un caffè."
+},
+{
+"id": "9db3a0b786c994",
+"v": "marco",
+"t": "Se passate dal cantiere vi offro un caffè,",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " Se passate dal cantiere vi offro un caffè."
+},
+{
+"id": "70ac64083a41fa",
+"v": "marco",
+"t": "Se passate dal Lido vi offro un caffè,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Se passate dall'ido, vi offro un caffè."
+},
+{
+"id": "2cf6092a739e68",
+"v": "marco",
+"t": "Se passate dall'Arsenale vi offro un caffè,",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Se passate dall'arsenale vi offro un caffè."
+},
+{
+"id": "222c1df5321c05",
+"v": "marco",
+"t": "Se passate dalla Giudecca vi offro un caffè,",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Se passate dalla giudecca, vi offro un caffè."
+},
+{
+"id": "1660d0b9d4744f",
+"v": "marco",
+"t": "Se passate dalla Sacca Fisola vi offro un caffè,",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Se passate dalla sacca fisola, vi offro un caffè."
+},
+{
+"id": "cea7b47849f71d",
+"v": "marco",
+"t": "Se passate dalle Vignole vi offro un caffè,",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Se passate dalle vignole, vi offro un caffè."
+},
+{
+"id": "01622b0e8078b3",
+"v": "marco",
+"t": "Se volete preparo il caffè.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Se volete preparo il caffè."
+},
+{
+"id": "a48ec85e7ec36f",
+"v": "marco",
+"t": "Se volete vi canto qualcosa.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Se voletevi canto qualcosa."
+},
+{
+"id": "604ae4dc0864f2",
+"v": "marco",
+"t": "Se vuole le do il numero.",
+"acc": 1.0,
+"pace": 19.8,
+"tries": 1,
+"heard": " Se vuole, le do il numero."
+},
+{
+"id": "32e4c10b83ce4f",
+"v": "marco",
+"t": "Secondo me quell'affare è rotto.",
+"acc": 0.98,
+"pace": 16.0,
+"tries": 1,
+"heard": " Secondo me quella fare è rotto."
+},
+{
+"id": "75b287e1b98478",
+"v": "marco",
+"t": "Segnalata a forte velocità. Misurala con il telelaser, poi fermala.",
+"acc": 0.99,
+"pace": 14.7,
+"tries": 1,
+"heard": " Segnalata forte velocità.  Misurala con il telelaser, poi fermala."
+},
+{
+"id": "14d6f296af4a3c",
+"v": "marco",
+"t": "Sempre in mezzo!",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Sempre in mezzo."
+},
+{
+"id": "b987e38f92d13a",
+"v": "marco",
+"t": "Senta... e se ci mettessimo d'accordo? Ho due biglietti da cento qui.",
+"acc": 0.92,
+"pace": 15.9,
+"tries": 1,
+"heard": " Senta, e se ci mettessimo d'accordo, ho due biglietti da 100 qui."
+},
+{
+"id": "cce261bd3d7c27",
+"v": "marco",
+"t": "Senta, ho il pesce che si rovina. Ci vuole ancora molto?",
+"acc": 0.99,
+"pace": 14.3,
+"tries": 1,
+"heard": " Senta, o il pesce che si rovina, ci vuole ancora molto?"
+},
+{
+"id": "2b2827dc83fc7f",
+"v": "marco",
+"t": "Sessanta cavalli dichiarati, ho la patente apposta.",
+"acc": 0.86,
+"pace": 17.6,
+"tries": 1,
+"heard": " 60 cavalli dichiarati o la patente apposta."
+},
+{
+"id": "004a67bc29e71f",
+"v": "marco",
+"t": "Sessanta cavalli, tutto dichiarato. Guardi pure.",
+"acc": 0.86,
+"pace": 12.2,
+"tries": 1,
+"heard": " 60 cavalli, tutto dichiarato. Guardi pure."
+},
+{
+"id": "11e662c46a8dd6",
+"v": "marco",
+"t": "Sessanta veri, con le carte in regola. Lo so che sembra strano.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 2,
+"heard": " Sessanta veri con le carte in regola, lo so che sembra strano."
+},
+{
+"id": "aa322fc37d5d0b",
+"v": "marco",
+"t": "sì.",
+"acc": 1.0,
+"pace": 4.9,
+"tries": 1,
+"heard": " Sì."
+},
+{
+"id": "846e8e38af19c9",
+"v": "marco",
+"t": "Si è bruciato un fusibile proprio adesso.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Si è bruciato un fusibile proprio adesso."
+},
+{
+"id": "ce7b8de134790c",
+"v": "marco",
+"t": "Sì, è come ha detto lui.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Sì, è come ha detto lui."
+},
+{
+"id": "40358062480097",
+"v": "marco",
+"t": "Sì, eccomi. Un attimo che spengo.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Sì, eccomi. Un attimo che spengo."
+},
+{
+"id": "9edae560cd989c",
+"v": "marco",
+"t": "Si può?",
+"acc": 0.6,
+"pace": 11.1,
+"tries": 1,
+"heard": " Si poi?"
+},
+{
+"id": "a194fe3d47bee8",
+"v": "marco",
+"t": "Si sarà bruciato il fusibile. Lo cambio subito.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Si sarà bruciato il fusibile. Lo cambio subito."
+},
+{
+"id": "615f527df35125",
+"v": "marco",
+"t": "Si sbaglia, agente. È così e basta.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Si sbaglia, agente. È così e basta."
+},
+{
+"id": "d8c9fa6f90b07f",
+"v": "marco",
+"t": "Sì, sì, ho capito.",
+"acc": 1.0,
+"pace": 8.0,
+"tries": 1,
+"heard": " Sì, sì, ho capito."
+},
+{
+"id": "750fd91a0847c5",
+"v": "marco",
+"t": "Sì sì, trovo un posto e mi fermo!",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Sì sì, trovo un posto e mi fermo."
+},
+{
+"id": "85e1fdaede473e",
+"v": "marco",
+"t": "Si sta alzando il vento, facciamo presto?",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Si sta alzando il vento, facciamo presto?"
+},
+{
+"id": "10452869a42b63",
+"v": "marco",
+"t": "Sì, tenga. Va bene così, no?",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " Sì, tenga. Va bene così, no?"
+},
+{
+"id": "97a855ad0deff2",
+"v": "marco",
+"t": "Siamo qui! Qui! Ci vedete?",
+"acc": 1.0,
+"pace": 9.8,
+"tries": 1,
+"heard": " Siamo qui. Qui. Ci vedete?"
+},
+{
+"id": "f3dd05d17ddcf7",
+"v": "marco",
+"t": "solo a Burano,",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " solo a Burano"
+},
+{
+"id": "60af2a1d68ae1f",
+"v": "marco",
+"t": "solo a Campalto,",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " solo a Campalto"
+},
+{
+"id": "58e47e75ff2ab1",
+"v": "marco",
+"t": "solo a Certosa,",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " solo a certosa."
+},
+{
+"id": "e0f4e2aa9d5218",
+"v": "marco",
+"t": "solo a Fusina,",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " solo a fusina."
+},
+{
+"id": "56825f798e4b09",
+"v": "marco",
+"t": "solo a Murano,",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Solo a Murano."
+},
+{
+"id": "4e04c4d6f4f07d",
+"v": "marco",
+"t": "solo a Rialto,",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " solo a ri alto"
+},
+{
+"id": "117e955e03b1e3",
+"v": "marco",
+"t": "solo a San Francesco del Deserto,",
+"acc": 1.0,
+"pace": 18.7,
+"tries": 1,
+"heard": " solo a San Francesco del Deserto."
+},
+{
+"id": "610e6027753d8d",
+"v": "marco",
+"t": "solo a San Giuliano,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " solo a San Giuliano."
+},
+{
+"id": "f1de270b4b9815",
+"v": "marco",
+"t": "solo a Sant'Erasmo,",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Solo a santerasmo?"
+}
+]
