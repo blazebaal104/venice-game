@@ -23,10 +23,10 @@ jobs:
         with: { python-version: '3.12' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq sox ffmpeg
       - run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts faster-whisper librosa
-      - run: python tools/audio/lab/speak_more.py ${{ matrix.n }} 1 vd out/more1
+      - run: python tools/audio/lab/speak_more.py ${{ matrix.n }} 1 vd out/more2
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'takes-more1', path: out }
+        with: { name: 'takes-more2', path: out }
       - name: keep
         if: always()
         run: |

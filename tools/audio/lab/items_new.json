@@ -1,152 +1,110 @@
 [
 {
-"id": "3b42bb16fb72e5",
-"v": "collega_forte",
-"t": "Attento, c'è gente là dietro!",
+"id": "87f59a49039694",
+"v": "ivo",
+"t": "Bel lavoro. Fatelo scendere.",
 "l": "it"
 },
 {
-"id": "3465fa39716dfc",
-"v": "collega_forte",
-"t": "Bene, il motore! Ancora!",
+"id": "0776e840957079",
+"v": "ivo",
+"t": "Bentornati a casa.",
 "l": "it"
 },
 {
-"id": "387aefb6505096",
-"v": "collega_forte",
-"t": "Cambia il caricatore, li tengo d'occhio!",
+"id": "2cc2aea9baac45",
+"v": "ivo",
+"t": "Buon turno, e state attenti là fuori.",
 "l": "it"
 },
 {
-"id": "ffc86884ddd017",
-"v": "collega_forte",
-"t": "Che botto! Sono fermi, sono fermi!",
+"id": "ca20e5f7f01240",
+"v": "ivo",
+"t": "Ciao, tutto tranquillo?",
 "l": "it"
 },
 {
-"id": "41b4b62de8134d",
-"v": "collega_forte",
-"t": "È andato! Il motore è andato!",
+"id": "59d861e532ad38",
+"v": "ivo",
+"t": "È tutto a posto. Potete andare.",
 "l": "it"
 },
 {
-"id": "6aa3adeb316885",
-"v": "collega_forte",
-"t": "Hanno una pistola! Sta' basso!",
+"id": "df9659f6bddad8",
+"v": "ivo",
+"t": "Eccoci, da qui ci pensiamo noi.",
 "l": "it"
 },
 {
-"id": "5e48adf4712ffa",
-"v": "collega_forte",
-"t": "Il motore fuma, un altro colpo!",
+"id": "0d672ce9f11d9b",
+"v": "ivo",
+"t": "Ehi, buon servizio.",
 "l": "it"
 },
 {
-"id": "03d909d8744677",
-"v": "collega_forte",
-"t": "Mira al motore, non a loro!",
+"id": "1d9b6145e5bec7",
+"v": "ivo",
+"t": "Guardi dove mette i piedi.",
 "l": "it"
 },
 {
-"id": "2b49b04a2116d5",
-"v": "collega_forte",
-"t": "Non sparare, c'è una barca in mezzo!",
+"id": "ea77cef1f1047a",
+"v": "ivo",
+"t": "Il caffè è finito, vi avverto.",
 "l": "it"
 },
 {
-"id": "4bcf4f2e2941f6",
-"v": "collega_forte",
-"t": "Occhio alle onde, non perderli!",
+"id": "98694a897ca536",
+"v": "ivo",
+"t": "La barca è pronta, serbatoio pieno.",
 "l": "it"
 },
 {
-"id": "b70fe67113b86d",
-"v": "collega_forte",
-"t": "Preso! Continua così!",
+"id": "104bc3c51813ff",
+"v": "ivo",
+"t": "Lo prendo io, voi tornate pure in acqua.",
 "l": "it"
 },
 {
-"id": "ac68706b07adae",
-"v": "collega_forte",
-"t": "Ricarica, ti copro io!",
+"id": "fba7ce1c71bc2d",
+"v": "ivo",
+"t": "Occhio alla marea, oggi sale.",
 "l": "it"
 },
 {
-"id": "62682908ef141b",
-"v": "collega_forte",
-"t": "Scappano! Stagli dietro!",
+"id": "5b6d77c0d84b3b",
+"v": "ivo",
+"t": "Piano, attento al bordo.",
 "l": "it"
 },
 {
-"id": "67b4d791302942",
-"v": "collega_forte",
-"t": "Sparano! Giù la testa!",
+"id": "dab8ee630659e8",
+"v": "ivo",
+"t": "Si muova con calma. Così.",
 "l": "it"
 },
 {
-"id": "5e4481ecf9b2c3",
-"v": "collega_forte",
-"t": "Un altro, dai!",
+"id": "4430fbc8f7ccef",
+"v": "ivo",
+"t": "Su, da questa parte.",
 "l": "it"
 },
 {
-"id": "65c93d8264bdc6",
-"v": "sospetto_forte",
-"t": "È finita, è finita!",
+"id": "217d7c89ac6b67",
+"v": "ivo",
+"t": "Un altro? Oggi non vi fermate più.",
 "l": "it"
 },
 {
-"id": "38566cdfe22fdc",
-"v": "sospetto_forte",
-"t": "Il motore! Ci hanno preso il motore!",
+"id": "f6dccd00637095",
+"v": "ivo",
+"t": "Venga con me, senza storie.",
 "l": "it"
 },
 {
-"id": "abd4a8b470b4ce",
-"v": "sospetto_forte",
-"t": "La polizia! Accelera!",
-"l": "it"
-},
-{
-"id": "12124c4013eec9",
-"v": "sospetto_forte",
-"t": "Non ci prendono, tieniti forte!",
-"l": "it"
-},
-{
-"id": "a509c42759d2e0",
-"v": "sospetto_forte",
-"t": "Non sparate! Ci fermiamo!",
-"l": "it"
-},
-{
-"id": "186aa258ac53f3",
-"v": "sospetto_forte",
-"t": "Perde potenza! Fa' qualcosa!",
-"l": "it"
-},
-{
-"id": "f8ca3425cf3624",
-"v": "sospetto_forte",
-"t": "Spara, spara!",
-"l": "it"
-},
-{
-"id": "6c3b57ebe04f14",
-"v": "sospetto_forte",
-"t": "State lontani o sparo!",
-"l": "it"
-},
-{
-"id": "8756378ed2fff4",
-"v": "sospetto_forte",
-"t": "Va bene, va bene! Ci arrendiamo!",
-"l": "it"
-},
-{
-"id": "e0894ea2063c30",
-"v": "sospetto_forte",
-"t": "Vai, vai, vai!",
+"id": "18c98591588106",
+"v": "ivo",
+"t": "Vi stavamo aspettando. Avanti.",
 "l": "it"
 }
 ]
