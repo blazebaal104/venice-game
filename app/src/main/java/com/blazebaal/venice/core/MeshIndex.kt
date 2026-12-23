@@ -20,6 +20,7 @@ object MeshIndex {
     /** the distinct ones among the first [n] vertices of [stride] floats in [a] ([a] is not touched) */
     fun weld(a: FloatArray, n: Int, stride: Int): Welded? {
         if (n < 6) return null
+        known(a, n, stride)?.let { return it }
         var cap = 16; while (cap < n + n / 2) cap = cap shl 1
         val table = IntArray(cap); val mask = cap - 1            // 0 = empty, else distinct vertex + 1
         val index = IntArray(n); val src = IntArray(n); var out = 0
@@ -39,6 +40,18 @@ object MeshIndex {
             index[i] = found
         }
         return Welded(out, index, src)
+    }
+
+    // what a packed model's file already said about itself (MeshPack): checked against the numbers as they are now, which
+    // costs a tenth of finding it out again. Somebody changed them since: found out again
+    private val told = java.util.WeakHashMap<FloatArray, Welded>()
+    fun tell(a: FloatArray, w: Welded) { if (enabled && a.isNotEmpty()) synchronized(told) { told[a] = w } }
+    private fun known(a: FloatArray, n: Int, stride: Int): Welded? {
+        val w = synchronized(told) { told.remove(a) } ?: return null; val src = w.src ?: return null
+        if (w.index.size != n || a.size != n * stride) return null
+        for (i in 0 until n) { val f = src[w.index[i]]; if (f == i) continue; val o = f * stride; val s = i * stride
+            for (k in 0 until stride) if (a[o + k].toRawBits() != a[s + k].toRawBits()) return null }
+        return w
     }
 
     // models welded ahead, on the thread that decoded them, for the Mesh that will be made of the array (GL thread)
