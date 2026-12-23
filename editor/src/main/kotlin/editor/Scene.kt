@@ -86,6 +86,7 @@ class Scene(val ctx: Context) {
             // no tile cache: every tile is meshed here, from the map with its edits (desktop CPUs do it in a blink)
             streamer = TileStreamer(world, Layers.drawDistance, null)
             streamer.nearRadius = 700f
+            com.blazebaal.venice.core.Exclusions.zones = com.blazebaal.venice.core.Exclusions.of(ctx.assets.open("landmarks/landmarks.txt").bufferedReader().readLines(), edits)
         },
         "Compiling shaders" to {
             generic = Program(Shaders.STD_VS, Shaders.GENERIC_FS, "generic")

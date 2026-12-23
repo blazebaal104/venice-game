@@ -3280,6 +3280,16 @@ private fun Suite.packTests() {
         }
         "${names.size} models, ${b0 * 100 / a0}% of the size"
     }
+    test("landmarks: the map's own building is gone where a hand-built one stands, also in the chunks baked for the APK") {
+        val was = Exclusions.zones; try {
+            val edits = MapEdits.parse(File(assets, "map_edits.txt").takeIf { it.isFile }?.readText() ?: "")
+            val z = Exclusions.of(File(assets, "landmarks/landmarks.txt").readLines(), edits); check(z.size > 30) { "${z.size} zones" }
+            val out = ArrayList<String>()
+            for (s in Station.sites) { val (tx, ty) = world.tileCoords(s.x, s.y); val t = world.tile(tx, ty)!!
+                Exclusions.zones = emptyList(); val with = CityMesher().build(t).facade.size; Exclusions.zones = z; val without = CityMesher().build(t).facade.size
+                check(without < with) { "${s.name}: the plain building still stands in the station" }; out.add("${s.name} ${(with - without) / FSTRIDE / 3} triangles less") }
+            out.joinToString() } finally { Exclusions.zones = was }
+    }
     test("pack: a chunk of the city comes back sorted, whole and in its boxes; a mesh that isn't wanted is skipped") {
         val (x, y) = place("Ponte di Rialto").let { it[0] to it[1] }; val (tx, ty) = world.tileCoords(x, y); val m = CityMesher().build(world.tile(tx, ty)!!)
         val st = intArrayOf(FSTRIDE, STRIDE, STRIDE, STRIDE); val a = listOf(m.facade, m.generic, m.detail, m.vegetation).mapIndexed { k, v -> TilePack.settle(v, st[k]) }
