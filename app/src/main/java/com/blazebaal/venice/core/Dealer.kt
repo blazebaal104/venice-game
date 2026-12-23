@@ -143,6 +143,8 @@ object Dealer {
     val pose = FloatArray(4)
     /** asked from the showroom (Back, the exit button) */
     @Volatile var wantExit = false
+    /** is the water outside the gate free (the renderer knows who is about) */
+    var wayFree: () -> Boolean = { true }
     /** how many times you've been in and out (the tests run the loop many times) */
     var visits = 0; private set
 
@@ -216,7 +218,7 @@ object Dealer {
                 if (pose[0] < GATE_X - 9f) gate = max(0f, gate - dt / 2.4f) else gate = min(1f, gate + dt / 1.5f)
                 if (t >= ARRIVE_S) { phase = Phase.SHOWROOM; t = 0f; insidePose(1f, true) }
             }
-            Phase.SHOWROOM -> { gate = max(0f, gate - dt / 2.4f); if (wantExit) { wantExit = false; phase = Phase.LEAVING; t = 0f } }
+            Phase.SHOWROOM -> { gate = max(0f, gate - dt / 2.4f); if (wantExit && Doorstep.mayLeave(wayFree(), dt)) { wantExit = false; phase = Phase.LEAVING; t = 0f } }
             Phase.LEAVING -> {
                 gate = min(1f, gate + dt / 2.4f)
                 if (t < LEAVE_S) insidePose((t / LEAVE_S).coerceIn(0f, 1f), false)

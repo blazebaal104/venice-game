@@ -42,6 +42,8 @@ class Actor(private val ctx: Context) {
     /** the hand has arrived and closed on what the Act gives it */
     val holdsL get() = (body?.arrived(0) ?: 0f) >= 1f
     val holdsR get() = (body?.arrived(1) ?: 0f) >= 1f
+    /** the hand as it is now, not as it was asked to be: along what it holds in [z], out of its palm in [y] (update's frame). [s]: 0 left, 1 right; false: it isn't there yet */
+    fun along(s: Int, g: com.blazebaal.venice.core.Grip, z: FloatArray, y: FloatArray): Boolean { val b = body ?: return false; if (!posed || b.arrived(s) < 0.6f) return false; b.handTurn(s, z, y); return true }
     /** the eyes, world */
     val eye = floatArrayOf(Float.NaN, 0f, 0f)
 
@@ -167,6 +169,8 @@ class Actor(private val ctx: Context) {
             val rig = BodyRig(Array(d.joints.size) { d.joints[it].name }, IntArray(d.joints.size) { d.joints[it].parent }, FloatArray(d.joints.size * 3) { d.joints[it / 3].rest[12 + it % 3] })
             for (p in d.parts) if (p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY) rig.measure(p.verts, p.nVerts)
             for (p in d.parts) if (p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY || p.kind == 7) rig.measureFront(p.verts, p.nVerts)
+            for (p in d.parts) when (p.kind) { ChrData.SKIN_BODY, ChrData.RB_BODY, ChrData.TOP, ChrData.BOTTOM, ChrData.OUTFIT -> rig.measureTrunk(p.verts, p.nVerts); ChrData.SKIN_FACE, ChrData.RB_HEAD -> rig.measureHead(p.verts, p.nVerts) }
+            rig.pad = if (l.build >= 0f) l.build * 0.028f else l.build * 0.014f
             val far = Array(d.parts.size) { i ->
                 val p = d.parts[i]
                 if (p.nIdx < 1500) null else {

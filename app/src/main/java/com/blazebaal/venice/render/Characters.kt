@@ -312,6 +312,19 @@ class ChrData(val id: String) {
          * swapped for borrowed ones, baked wardrobe garments in place of the procedural clothes, and generated
          * shoes/skirt when those styles are picked. Colour-only changes never come through here (ChrDraw tints).
          */
+        private val UNDER = mapOf("mhp_celeste_hair_l_straightbangs.png" to ("mhp_tuya" to "mhp_tuya_hair_m_bobcurly.png"), "mhp_dominic_hair_s_pulledback.png" to ("mhp_victor" to "mhp_victor_hair_s_brushcut.png"))
+        /** [from] as it sits on the head [donor], put on the head [host] into [to]: moved by what the nearest points of the skull differ */
+        private fun fitToSkull(from: Part, to: Part, donor: Part, host: Part) {
+            val n = donor.nVerts; val d = FloatArray(n * 3); val m = FloatArray(n * 3)
+            for (i in 0 until n) for (q in 0..2) { d[i * 3 + q] = donor.verts.getFloat(i * 32 + q * 4); m[i * 3 + q] = host.verts.getFloat(i * 32 + q * 4) - d[i * 3 + q] }
+            val bi = IntArray(6); val bd = FloatArray(6)
+            for (v in 0 until from.nVerts) {
+                val o = v * 32; val x = from.verts.getFloat(o); val y = from.verts.getFloat(o + 4); val z = from.verts.getFloat(o + 8); bd.fill(Float.MAX_VALUE)
+                for (i in 0 until n) { val dx = x - d[i * 3]; val dy = y - d[i * 3 + 1]; val dz = z - d[i * 3 + 2]; val q = dx * dx + dy * dy + dz * dz; if (q >= bd[5]) continue; var k = 5; while (k > 0 && bd[k - 1] > q) { bd[k] = bd[k - 1]; bi[k] = bi[k - 1]; k-- }; bd[k] = q; bi[k] = i }
+                var w = 0f; var mx = 0f; var my = 0f; var mz = 0f; for (k in 0..5) { val u = 1f / (bd[k] + 2e-5f); val i = bi[k] * 3; w += u; mx += u * m[i]; my += u * m[i + 1]; mz += u * m[i + 2] }
+                to.verts.putFloat(o, x + mx / w); to.verts.putFloat(o + 4, y + my / w); to.verts.putFloat(o + 8, z + mz / w)
+            }
+        }
         fun loadLook(ctx: Context, look: Look, halfTextures: Boolean): ChrData {
             val c = load(ctx, look.preset, halfTextures)
             c.key = look.modelKey()
@@ -345,6 +358,10 @@ class ChrData(val id: String) {
                             (faceBox[5] / max(0.01f, dFaceBox[5])).coerceIn(0.65f, 1.60f)))
                 else transplant(c, donor, part, head, dHead, floatArrayOf(1f, 1f, 1f))
                 moved.role = role
+                // every MetaHuman head is the same 615 points in another place: each hair goes where the skull under it went. (The box above
+                // only matched the heads' outer sizes: half of the styles sank into the back of a rounder skull and left it bald)
+                val hf = c.parts.firstOrNull { it.kind == SKIN_FACE }; val df = donor.parts.firstOrNull { it.kind == SKIN_FACE }
+                if (hf != null && df != null && hf.nVerts == df.nVerts && moved.nVerts == part.nVerts) fitToSkull(part, moved, df, hf)
                 if (role == ROLE_BEARD || role == ROLE_MUSTACHE) {
                     // facial-hair cards hug the DONOR's chin/cheeks; bbox scaling alone
                     // left them inside a broader/flatter wearer's face (Lorenzo soulpatch
@@ -395,6 +412,11 @@ class ChrData(val id: String) {
                 c.parts.add(moved); copyBitmaps(donor, c, moved)
             }
             swap(look.hairStyle, HairCatalogue.hair, ROLE_HAIR)
+            // two styles came without their back or their sides (even on their own heads): a second one underneath makes them whole
+            c.parts.filter { it.kind == HAIR && it.role == ROLE_HAIR }.firstNotNullOfOrNull { UNDER[it.tex] }?.let { (id, tex) ->
+                val donor = cached(ctx, "$id|$halfTextures", "characters/$id.chr", id, halfTextures); val p = donor.parts.firstOrNull { it.tex == tex }; val df = donor.parts.firstOrNull { it.kind == SKIN_FACE }; val hf = c.parts.firstOrNull { it.kind == SKIN_FACE }
+                if (p != null && df != null && hf != null && df.nVerts == hf.nVerts) { val o = floatArrayOf(0f, 0f, 0f); val m = transplant(c, donor, p, o, o, floatArrayOf(1f, 1f, 1f)); m.role = ROLE_HAIR; if (id != look.preset) fitToSkull(p, m, df, hf); c.parts.add(m); copyBitmaps(donor, c, m) }
+            }
             swap(look.beardStyle, HairCatalogue.beard, ROLE_BEARD)
             swap(look.mustacheStyle, HairCatalogue.mustache, ROLE_MUSTACHE)
             // ---- baked wardrobe garments (clothing packs). Each was modelled tight on ONE medium body,
@@ -2649,7 +2671,47 @@ void main() {
     // ---- fabric patterns and the little painted details, in rest-pose space so they follow the cloth
     if (uStyle.x >= 0.0 && uGarment < 0.5 && uClothPass < 2.5 && (uKind == 7 || uKind == 8 || uKind == 10)) {
         float pat = uKind == 8 ? uStyle.w : uStyle.z;
-        if (pat > 7.5) {
+        if (pat > 8.5) {
+            // the officers' indoors, painted in the rest pose: a light blue shirt with collar, tie, straps on the shoulders, two pockets and a name, or a navy
+            // jersey with patches over it; tucked in, with a belt; pressed trousers with a side pocket. Nobody's real badge
+            float k = uMetrics.x / 1.8, sz = uMetrics.x * 0.815; float dz = (sz - vModel.z) / k, ax = abs(vModel.x) / k, sx = vModel.x / k, vy = vModel.y / k; bool front = vModel.y < -0.02, knit = pat > 9.5;
+            float sh = clamp(lum(alb) / max(lum(uTint.a > 0.5 ? lin(uTint.rgb) : alb), 0.02), 0.62, 1.2); float px = max(fwidth(vModel.z), 1e-5) / k;
+            vec3 blue = vec3(0.255, 0.385, 0.585), navy = vec3(0.016, 0.024, 0.060), dark = vec3(0.006, 0.007, 0.010), silver = vec3(0.55, 0.57, 0.60); vec3 c;
+            float waist = (sz - uMetrics.z) / k - 0.055;                                               // the belt's upper edge
+            if (uKind == 8) {
+                float kn = (uMetrics.w - vModel.z) / k; c = navy; float cr = abs(ax - uMetrics.y / k * 0.52);
+                if (front && kn > -0.30) c *= 1.0 + 0.9 * smoothstep(0.004, 0.0, cr);                   // the crease
+                if (vModel.y > 0.03 && dz > waist + 0.10 && dz < waist + 0.108 && ax > 0.03 && ax < 0.14) c = dark;
+            } else if (uClothPass > 0.5) {
+                float a = length(vec2(abs(vModel.x) - uMetrics.y, vModel.z - sz)) / k; c = knit ? navy * 1.5 : blue;
+                if (knit && a > 0.20 && a < 0.31 && vy > -0.01) c = navy * 0.75;                        // the elbow's patch
+                if (a > 0.455) { c = knit ? navy * 1.15 : blue * 0.93; if (abs(a - 0.458) < 0.0025) c *= 0.45; }   // the cuff
+            } else {
+                c = knit ? navy * 1.5 : blue; bool sleeve = vJoint == 11 || vJoint == 15; float neck = length(vec2(vModel.x, vModel.y - 0.012)) / k;
+                if (sleeve) { float a = length(vec2(abs(vModel.x) - uMetrics.y, vModel.z - sz)) / k; vec2 p = vec2(a - 0.085, vy - 0.012); float e = max(abs(p.x) - 0.030, abs(p.y) - 0.026 + max(0.0, p.x) * 0.5); if (e < 0.0) { c = e > -0.0035 ? silver * 0.7 : navy * 1.1; if (length(p) < 0.011) c = silver; } }
+                else if (dz > waist + 0.040) c = navy;                                                       // tucked in
+                else if (dz > waist) { c = dark; if (front && ax < 0.030) { float q = max(ax - 0.022, abs(dz - waist - 0.020) - 0.013); c = q < 0.0 ? silver * (ax < 0.014 && abs(dz - waist - 0.020) < 0.006 ? 0.35 : 1.0) : dark; } if (abs(ax - 0.10) < 0.006 || abs(ax - 0.05) < 0.005) c = navy * 1.4; }
+                else {
+                    if (!knit && front && ax < 0.0165) { c = blue * 0.96; if (abs(ax - 0.0155) < 0.0011) c = blue * 0.55; }
+                    // the pockets, each with its flap and button; the jersey has none
+                    if (!knit && front) { vec2 p = vec2(ax - 0.088, dz - 0.205); vec2 q = abs(p) - vec2(0.050, 0.058); float e = max(q.x, q.y); if (abs(e) < 0.0014 + px * 0.5) c *= 0.62; if (e < 0.0 && p.y < -0.030 + 0.010 * (1.0 - abs(p.x) / 0.05)) { c *= 1.04; } if (e < 0.0 && abs(p.y + 0.030 - 0.010 * (1.0 - abs(p.x) / 0.05)) < 0.0014 + px * 0.5) c *= 0.55; if (length(p + vec2(0.0, 0.031)) < 0.0052) c = blue * 0.35; }
+                    // the tie, from the collar down to between the pockets, then in between two buttons
+                    float V = knit ? 0.105 : 0.0;
+                    if (front && (!knit || dz < V - ax * 1.0)) { if (knit) c = blue; float w = dz < 0.035 ? 0.017 - max(0.0, dz) * 0.10 : 0.013 + (dz - 0.035) * 0.055; if (ax < w && dz > 0.004 && dz < waist) { c = navy * 1.25 * (0.9 + 0.25 * step(0.5, fract((sx + vModel.z / k) * 60.0))); if (dz < 0.036 && dz > 0.031) c = dark; } }
+                    if (knit && front && abs(dz - (V - ax * 1.0)) < 0.007 && dz < V + 0.004) c = navy * 0.8;
+                    // the collar's two points over it
+                    if (neck < 0.098 && dz < 0.020 || (front && ax > 0.012 && ax < 0.062 && dz < 0.050 - abs(ax - 0.036) * 0.9 && dz > -0.05)) { c = blue * 1.06; float ed = 0.050 - abs(ax - 0.036) * 0.9 - dz; if (front && ed < 0.0030 + px * 0.5 && dz > 0.0) c = blue * 0.5; }
+                    // straps on the shoulders, seen from above
+                    if (dz < 0.045 && ax > 0.075 && ax < 0.178 && abs(vy - 0.012) < 0.025) { c = abs(vy - 0.012) > 0.0215 || ax > 0.174 ? dark : navy * 1.2; if (length(vec2(ax - 0.150, vy - 0.012)) < 0.0085 || length(vec2(ax - 0.125, vy - 0.012)) < 0.0085) c = silver; if (length(vec2(ax - 0.090, vy - 0.012)) < 0.005) c = silver * 0.8; }
+                    if (knit && dz < 0.10 && ax > 0.075 && abs(vy) < 0.09 && c == navy * 1.5) c = navy * 0.75;             // its shoulder patches
+                    // a name on the one side, a plain round badge on the other
+                    if (front && abs(sx + 0.088) < 0.036 && abs(dz - 0.128) < 0.0085) { c = abs(sx + 0.088) > 0.0345 || abs(dz - 0.128) > 0.0072 ? silver * 0.6 : navy * 0.9; if (abs(dz - 0.128) < 0.0028 && fract(sx * 170.0) < 0.62 && abs(sx + 0.088) < 0.026) c = vec3(0.75); }
+                    if (front) { float b = length(vec2(sx - 0.088, dz - 0.122)); if (b < 0.0155) c = b > 0.0125 ? silver * 0.7 : (b < 0.0055 ? navy * 1.4 : silver); }
+                }
+            }
+            if (knit && uKind == 7 && dz < waist) { float fl = clamp(1.0 - px * 520.0, 0.0, 1.0); sh *= 1.0 + 0.22 * fl * sin((abs(vModel.x) > abs(vModel.y) ? vModel.y : vModel.x) * 1500.0 / k * 0.6); }   // its ribs
+            alb = c * sh;
+        } else if (pat > 7.5) {
             // the ambulance crew's: hi-vis orange, a yellow yoke and upper sleeves, silver bands round the body, the sleeves
             // and the legs, a white cross on the heart and one on the back (core/JobRules.Uniform; nobody's real badge)
             float k = uMetrics.x / 1.8; float sz = uMetrics.x * 0.815; float dz = (sz - vModel.z) / k; float ax = abs(vModel.x) / k;
@@ -2675,7 +2737,7 @@ void main() {
             else { vec2 cell = fract(vec2(vModel.x, vModel.z) * f * 0.72) - 0.5; on = dot(cell, cell) < 0.045; }   // pois
             if (on) alb = lum(alb) > 0.22 ? alb * 0.52 : alb * 1.9 + 0.05;
         }
-        if (uKind == 7 && uStyle.x > 4.5 && uClothPass < 0.5 && vModel.y < -0.06 && abs(vModel.x) < 0.011) {
+        if (uKind == 7 && uStyle.x > 4.5 && uStyle.z < 8.5 && uClothPass < 0.5 && vModel.y < -0.06 && abs(vModel.x) < 0.011) {
             alb *= 0.55;                                                                              // camicia: the button strip
             if (fract(vModel.z * 16.0 / max(uMetrics.x, 0.5)) < 0.22) alb *= 0.45;                   // and its buttons
         }
@@ -2699,6 +2761,13 @@ void main() {
             alb = mix(alb, vec3(0.75), 0.75);                                                         // sneaker laces
     }
     vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+    if (uStyle.z > 8.5 && uGarment < 0.5 && (uKind == 7 || uKind == 8) && uClothPass < 2.5) {
+        // cloth, not a skin: soft folds, more of them where it is pulled together (the belt, the elbows, behind the knees)
+        vec3 q = vModel * 26.0; float gather = uKind == 7 ? smoothstep(0.24, 0.02, abs(vModel.z - uMetrics.z - 0.06)) : smoothstep(0.16, 0.0, abs(vModel.z - uMetrics.w));
+        float h = sin(q.x * 1.3 + 2.1 * sin(q.z * 0.33 + q.y * 0.4)) * (0.35 + gather) + 0.6 * sin(q.z * 1.1 + 1.7 * sin(q.x * 0.9 + q.y)) * (0.45 + 0.5 * gather) + 0.35 * sin(q.y * 1.9 + q.z * 0.8);
+        vec3 dx = dFdx(vP), dy = dFdy(vP); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+        float fade = clamp(1.0 - fwidth(h) * 0.9, 0.0, 1.0); n = normalize(abs(det) * n - g * 0.0026 * fade);
+    }
     vec3 v = normalize(uCam - vP);
     float ao = 1.0, rough = 0.6;
     if (uHasOrm > 0.5) { vec3 orm = texture(uTex2, vUv).rgb; ao = mix(1.0, orm.r, 0.85); rough = orm.g; }

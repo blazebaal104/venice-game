@@ -98,6 +98,8 @@ object Workshop {
     @Volatile var engineFrameH = 0.48f
     @Volatile var enginePropSeated = false
     @Volatile var wantExit = false
+    /** is the water outside [current]'s door free (the renderer knows who is about) */
+    var wayFree: () -> Boolean = { true }
     /** the boat's damage as the renderer has it (the menu prices the repair from it) */
     @Volatile var damage = WorkshopCatalog.Damage(0, 0, false, false)
     /** set by the menu when the hull repair is paid: the renderer mends the boat (dents, glass, cowl) and clears it */
@@ -233,7 +235,7 @@ object Workshop {
                 pose[3] = 0f
                 if (t >= LIFT_S) { phase = Phase.MENU; t = 0f; slings = 1f; lift = liftH; bar = liftH }
             }
-            Phase.MENU -> if (wantExit) { wantExit = false; phase = Phase.CLOSING; t = 0f }
+            Phase.MENU -> if (wantExit && Doorstep.mayLeave(wayFree(), dt)) { wantExit = false; phase = Phase.CLOSING; t = 0f }
             Phase.CLOSING -> if (t >= FADE_S + 0.25f) {
                 // outside, behind the shut door: the boat just inside, bow out
                 phase = Phase.EXITING; t = 0f; lift = 0f; slings = 0f

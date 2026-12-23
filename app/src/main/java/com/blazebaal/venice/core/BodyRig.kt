@@ -127,6 +127,39 @@ class BodyRig(val names: Array<String>, val parent: IntArray, /** joints' places
     /** the flesh from the skin itself: [verts] 32 bytes each (position 3f, ... joints 4 bytes at 24, weights 4 at 28) */
     /** how far the breastbone's skin or shirt is in front of the hips' middle (m, the bind pose): how high it is when lying */
     var front = 0f; private set
+    // ---- the trunk: at each height of the bind pose (from the seat to the shoulders) half as wide as it is, its front and its back; the ears, the mouth
+    private val slices = 24; private val zLow get() = hipRest[2] - 0.13f; private val zHigh get() = rest[clav[0] * 3 + 2] + 0.01f
+    private val wide = FloatArray(slices); private val fore0 = FloatArray(slices) { 9f }; private val aft = FloatArray(slices) { -9f }; private var trunk = false
+    /** how much the heavier look blows the skin up (render/Characters: uBuild) */ var pad = 0f
+    /** the ears' outermost points (left, right) and the lips, from the head joint; z 0: not measured, a middling head */
+    val ear = arrayOf(floatArrayOf(0.078f, 0.012f, 0.052f), floatArrayOf(-0.078f, 0.012f, 0.052f)); val mouth = floatArrayOf(0f, -0.105f, -0.005f)
+    private val armish = BooleanArray(n)
+    /** the skin or shirt of the trunk: [verts] as in [measure] */
+    fun measureTrunk(verts: ByteBuffer, count: Int) {
+        if (!ok) return
+        for (i in 0 until n) { var k = i; while (k >= 0) { if (k == upper[0] || k == upper[1] || k == thigh[0] || k == thigh[1] || k == head) { armish[i] = true; break }; k = parent[k] } }
+        for (v in 0 until count) { val o = v * 32; var best = 0; for (k in 1..3) if ((verts.get(o + 28 + k).toInt() and 255) > (verts.get(o + 28 + best).toInt() and 255)) best = k; val jt = verts.get(o + 24 + best).toInt() and 255; if (jt >= n || armish[jt]) continue
+            val z = verts.getFloat(o + 8); val q = ((z - zLow) / (zHigh - zLow) * (slices - 1)).roundToInt(); if (q !in 0 until slices) continue
+            val x = verts.getFloat(o); val y = verts.getFloat(o + 4); wide[q] = max(wide[q], abs(x)); fore0[q] = min(fore0[q], y); aft[q] = max(aft[q], y); trunk = true }
+        // a slice without a point, or a narrow one between two wide ones (a coarse skin): as its neighbours
+        if (trunk) for (q in 0 until slices) if (wide[q] == 0f || fore0[q] > 8f) { val k = (0 until slices).filter { wide[it] > 0f && fore0[it] < 8f }.minByOrNull { abs(it - q) } ?: return; wide[q] = wide[k]; fore0[q] = fore0[k]; aft[q] = aft[k] }
+    }
+    /** the face's skin: where the ears and the lips are */
+    fun measureHead(verts: ByteBuffer, count: Int) {
+        if (!ok) return
+        val hx = rest[head * 3]; val hy = rest[head * 3 + 1]; val hz = rest[head * 3 + 2]; var nose = 9f; var nz = 0f
+        for (v in 0 until count) { val o = v * 32; val x = verts.getFloat(o) - hx; val y = verts.getFloat(o + 4) - hy; val z = verts.getFloat(o + 8) - hz
+            if (abs(x) < 0.02f && z > -0.03f && z < 0.09f && y < nose) { nose = y; nz = z }
+            if (z > 0.0f && z < 0.10f && y > -0.04f && y < 0.06f) { if (x > ear[0][0]) { ear[0][0] = x; ear[0][1] = y; ear[0][2] = z }; if (x < ear[1][0]) { ear[1][0] = x; ear[1][1] = y; ear[1][2] = z } } }
+        if (nose < 8f) { mouth[1] = nose + 0.015f; mouth[2] = nz - 0.036f }
+    }
+    /** a point of the bind pose ([x], [y], [z]) with [r] of flesh round it: how deep it is in the trunk (0: outside), and which way out in [o] (x, y) */
+    fun inTrunk(x: Float, y: Float, z: Float, r: Float, o: FloatArray): Float {
+        if (!trunk || z < zLow || z > zHigh) return 0f
+        val f = (z - zLow) / (zHigh - zLow) * (slices - 1); val i = min(slices - 2, f.toInt()); val k = f - i; val w = wide[i] + (wide[i + 1] - wide[i]) * k + pad + r; val a = fore0[i] + (fore0[i + 1] - fore0[i]) * k - pad - r; val b = aft[i] + (aft[i + 1] - aft[i]) * k + pad + r
+        val c = (a + b) / 2f; val h = (b - a) / 2f; val u = x / w; val v = (y - c) / h; val e = sqrt(u * u + v * v); if (e >= 1f || h < 0.02f || w < 0.02f) return 0f
+        val gx = u / w; val gy = v / h; val g = max(1e-5f, sqrt(gx * gx + gy * gy)); o[0] = gx / g; o[1] = gy / g; return hypot(x, y - c) * (1f / max(0.25f, e) - 1f)
+    }
     fun measureFront(verts: ByteBuffer, count: Int) {
         if (!ok) return
         val top = rest[clav[0] * 3 + 2] - 0.09f

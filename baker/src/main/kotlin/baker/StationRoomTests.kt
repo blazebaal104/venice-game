@@ -41,6 +41,40 @@ fun stationRoomTests(assets: File, test: (String, () -> String) -> Unit) {
                     was[q] = floatArrayOf(q.x, q.y, if (q.sitting) 1f else 0f) } }
             need(said >= 8) { "$id/$seed: only $said lines in ten minutes" }; need(walked > 60f) { "$id/$seed: nobody walks ($walked m)" }; if (seed == 1L) o.append("$id: $said lines, ${walked.toInt()} m walked, sat down $sits times, ${"%.0f".format(-deep * 100)} cm from things; ") }; o.toString()
     }
+    test("stations inside: nothing is used and nobody spoken to through a wall, a shut door or a pane") {
+        val o = StringBuilder(); for (id in listOf("hq", "sl")) { val p = plan(assets, id); val c = StationCrew(p, 5L, listOf(StationCrew.Guest(1, "A", false, ""), StationCrew.Guest(2, "B", true, ""))); val over = HashSet<String>(); var pairs = 0
+            for (r in p.rooms) { var x = r.x0 + 0.3f; while (x < r.x1) { var y = r.y0 + 0.3f; while (y < r.y1) { for (q in p.rooms) if (q !== r) { pairs++; if (p.reaches(x, y, q.cx, q.cy)) over.add("${r.name}>${q.name}") }; y += 0.4f }; x += 0.4f } }
+            // from room to room only where there is no wall: the arches. Every other pair is out of reach with the doors shut, near as they may be
+            for (e in over) { val (u, v) = e.split('>'); val m = p.rooms.first { it.name == u }; val n = p.rooms.first { it.name == v }; need( p.doors.none { d -> !d.main && setOf(d.rooms[0]?.name, d.rooms[1]?.name) == setOf(u, v) }) { "$id: $u reaches into $v past a door" } }
+            for (q in c.people) { if (!q.here) continue; val w = c.behind(q); if (q.role == StationCrew.Role.KEEPER || q.role == StationCrew.Role.HELD) { need(w != null) { "$id: no place in front of ${q.role}" }; need(p.reaches(w!!.x, w.y, w.x, w.y)) { "$id: the place in front of ${q.role} is out of reach" } } else need(p.reaches(q.x + cos(q.walk[2]) * 0.1f, q.y, q.x, q.y)) { "$id: ${q.role} is out of reach from beside them" } }
+            for (d in p.doors) if (!d.main && !d.locked) { val u = d.rooms[0]!!; val v = d.rooms[1]!!; val ax = d.mx - d.s * 0.6f; val ay = d.my + d.c * 0.6f; val bx = d.mx + d.s * 0.6f; val by = d.my - d.c * 0.6f; if (abs(p.floor(ax, ay) - p.floor(bx, by)) > 0.9f) continue
+                need(!p.reaches(ax, ay, bx, by)) { "$id: through the shut door ${d.name}, ${u.name} ${v.name}" }; d.open = 1f; need(p.reaches(ax, ay, bx, by)) { "$id: not through the open door ${d.name}, ${u.name} ${v.name}" }; d.open = 0f }
+            o.append("$id: $pairs pairs, open to each other: ${over.sorted()}; ") }
+        o.toString()
+    }
+    test("stations inside: the city through a window: cut off at the pane, and otherwise the very same picture") {
+        val r = Random(4); var cut = 0; var kept = 0
+        for (id in listOf("hq", "sl")) { val p = plan(assets, id); for (w in p.windows) { val o = p.outlooks[w.view]!!; val m = p.roomOf(w); val e = floatArrayOf(m.cx, m.cy, m.z + 1.64f); val cx = (w.p[0] + w.p[6]) / 2f; val cy = (w.p[1] + w.p[7]) / 2f; val cz = (w.p[2] + w.p[8]) / 2f; val flat = abs(w.p[8] - w.p[2]) < 0.01f
+            val nx = if (flat) 0f else if (abs(w.p[3] - w.p[0]) < 0.01f) sign(cx - e[0]) else 0f; val ny = if (flat || nx != 0f) 0f else sign(cy - e[1]); val nz = if (flat) 1f else 0f; val pl = o.plane(floatArrayOf(nx, ny, nz, -(cx * nx + cy * ny + cz * nz)))
+            val ex = o.x(e[0], e[1]); val ey = o.y(e[0], e[1]); val ez = o.z(e[2]); need(pl[0] * ex + pl[1] * ey + pl[2] * ez + pl[3] < 0f) { "$id: the eye is outside" }
+            val tx = o.x(cx + r.nextFloat(), cy + r.nextFloat()); val ty = o.y(cx, cy); val v = Mat4.lookAt(ex, ey, ez, tx, ty, o.z(cz) - 0.3f, 0f, 0f, 1f); val a = Mat4.perspective(1.29f, 2.17f, 0.1f, 1100f); val b = a.copyOf(); Mat4.oblique(b, v, pl); val va = Mat4.mul(a, v); val vb = Mat4.mul(b, v)
+            repeat(300) { val d = 0.3f + 90f * r.nextFloat() * r.nextFloat(); val q = floatArrayOf(ex + (r.nextFloat() * 2 - 1) * d, ey + (r.nextFloat() * 2 - 1) * d, ez + (r.nextFloat() - 0.5f) * d); fun row(k: FloatArray, i: Int) = k[i] * q[0] + k[4 + i] * q[1] + k[8 + i] * q[2] + k[12 + i]
+                val side = pl[0] * q[0] + pl[1] * q[1] + pl[2] * q[2] + pl[3]; val ww = row(vb, 3); if (ww < 0.2f || abs(row(va, 0)) > ww || abs(row(va, 1)) > ww || abs(side) < 0.05f) return@repeat
+                need(abs(row(va, 0) - row(vb, 0)) < 1e-3f && abs(row(va, 1) - row(vb, 1)) < 1e-3f) { "$id: the picture moved" }; val z = row(vb, 2); if (side < 0f) { cut++; need(z < -ww + 1e-3f) { "$id: this side of the pane is drawn ($side)" } } else { kept++; need(z > -ww - 1e-3f && z < ww + 1e-3f) { "$id: something out there is lost, $side m past the pane: $z / $ww" } } } } }
+        need(cut > 200 && kept > 200) { "$cut $kept" }; "$cut points cut, $kept kept"
+    }
+    test("doorstep: no boat for the others from the shutter to the shutter, and out only when there is room") {
+        val s = Workshop.SITES[0]; Workshop.reset(); Workshop.openAll(); Workshop.boatLen = 6f; Workshop.wayFree = { true }; Doorstep.stay(); Doorstep.ghost = false; need(Doorstep.update(null) == null) { "inside, out on the water" }
+        need(Workshop.watch(s.beaconX, s.beaconY, s.rot, 3f, true, 0.02f) != null) { "the beacon does nothing" }; var inside = 0; var at: Any? = null; var half = -99f; var free = false; Workshop.wayFree = { free }; var k = 0; var waited = 0
+        while (Workshop.scripted() && k++ < 30 * 90) { Workshop.update(1f / 30f); val q = Doorstep.update(null)
+            if (Workshop.menuOpen()) { Workshop.wantExit = true; if (waited++ > 90) free = true }
+            if (q != null) { inside++; need(at == null || at === q) { "a new object every frame: it would be sent every frame" }; at = q; need(q.kind == 1 && q.name == s.name) { q.name } }
+            else if (Workshop.scripted()) half = max(half, s.depthOf(Workshop.pose[0], Workshop.pose[1]) + 3f) }
+        need(!Workshop.scripted()) { "never out again" }; need(waited > 90) { "came out over somebody" }; need(inside > 300) { "$inside" }; need(half < 0f) { "seen $half m into the door" }; need(Doorstep.update(null) == null) { "still inside" }
+        val b = listOf(floatArrayOf(s.wx(-9f, 0.5f), s.wy(-9f, 0.5f), 3f)); val a = s.rot + PI.toFloat(); need(Doorstep.taken(s.x, s.y, a, 20f, b)) { "a boat before the door isn't seen" }; need(!Doorstep.taken(s.x, s.y, a, 20f, listOf(floatArrayOf(s.wx(-9f, 7f), s.wy(-9f, 7f), 3f)))) { "one passing at 7 m is" }
+        var t = 0f; while (!Doorstep.mayLeave(false, 0.1f)) t += 0.1f; need(abs(t - Doorstep.PATIENCE) < 0.3f && Doorstep.ghost) { "$t" }; need(Doorstep.solid(0f, 0f, listOf(floatArrayOf(2f, 0f), floatArrayOf(30f, 0f))).size == 1 && Doorstep.ghost) { "bumps into him" }
+        need(Doorstep.solid(0f, 0f, listOf(floatArrayOf(12f, 0f))).size == 1 && !Doorstep.ghost) { "a ghost for ever" }; Workshop.wayFree = { true }; Workshop.reset(); "told once, $inside frames inside"
+    }
     test("stations inside: you: a quarter of an hour of running about blindly, never in a wall, never out of the rooms, up from every seat") {
         val o = StringBuilder(); for (id in listOf("hq", "sl")) { val p = plan(assets, id); val y = StationPlan.You(); y.put(0.8f, 0f, 0f); val r = Random(3); val dt = 1f / 60f; var a = 0f; var l = 0f; val seen = HashSet<String>(); val c = StationCrew(p, 9L); val ev = ArrayList<StationCrew.Ev>()
             for (k in 0 until 60 * 900) { if (k % 5400 == 0) { val h = p.rooms[(k / 5400) % p.rooms.size]; for (t in 0 until 400) { val x = h.x0 + 0.4f + (h.x1 - h.x0 - 0.8f) * r.nextFloat(); val q = h.y0 + 0.4f + (h.y1 - h.y0 - 0.8f) * r.nextFloat(); if (p.clear(x, q, x, q, 0.3f) && p.way(0.7f, 0f, x, q) != null) { y.put(x, q, 0f); y.room = h; break } } }; if (k % 50 == 0) { a = if (r.nextInt(5) == 0) -1f else 1f; l = r.nextFloat() * 2f - 1f; y.yaw += (r.nextFloat() - 0.5f) * 2.6f }; if (k % 90 == 0) for (d in p.doors) if (!d.main && !d.locked && hypot(d.mx - y.x, d.my - y.y) < 1.6f) { c.px = y.x; c.py = y.y; c.open(d, ev) }

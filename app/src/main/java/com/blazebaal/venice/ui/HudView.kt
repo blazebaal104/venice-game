@@ -761,6 +761,7 @@ class HudView(ctx: Context) : View(ctx) {
             val q = MapLayer.toScreen(p.x, p.y, GameState.x, GameState.y, pxPerM, rot)
             if (abs(q.x) > r.width() / 2 || abs(q.y) > r.height() / 2) continue
             ink.fill.style = Paint.Style.FILL; ink.fill.color = PLAYER; c.drawCircle(q.x, q.y, 7f * s, ink.fill)
+            if (p.inside.isNotEmpty()) { ink.stroke.color = PLAYER; ink.stroke.strokeWidth = 1.6f * s; c.drawRoundRect(q.x - 10.5f * s, q.y - 10.5f * s, q.x + 10.5f * s, q.y + 10.5f * s, 3f * s, 3f * s, ink.stroke) }   // in a building
             ink.stroke.color = Theme.INK; ink.stroke.strokeWidth = 1.2f * s; c.drawCircle(q.x, q.y, 7f * s, ink.stroke)
             ink.label(p.name.take(1).uppercase(), q.x, q.y + 3f * s, 8f, Theme.INK, Paint.Align.CENTER, Theme.black)
         }

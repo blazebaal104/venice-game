@@ -64,12 +64,15 @@ object StationVisit {
             Phase.COMING -> { t += dt; blk = min(1f, blk + dt / 0.35f); if (blk < 1f) return; tries += dt
                 if (tries > 20f && !ready) { Events.post("PORTA CHIUSA", Events.WARN, "La stazione non si carica: riprova tra poco", cooldownMs = 0); quit(); return }
                 if (ready && p != null && (seen || tries > 14f)) { plan = p; StationDeeds.begin(); val c = StationCrew(p, System.nanoTime(), StationDeeds.guests()); c.busy = 0.25f + 0.75f * day; crew = c; val q = floatArrayOf(you.x, you.y); p.push(q, StationPlan.R); you.put(q[0], q[1], you.yaw); you.room = p.roomAt(you.x, you.y, 0.6f); phase = Phase.IN; t = 0f; PoliceVoice.init(ctx); PoliceVoice.warm(); Audio.room = true; Audio.roomTone = StationSound.of("air_$id"); toneNow = "air_$id"; Audio.inRoom(StationSound.of("shut"), 0.45f); say(if (id == "hq") "Comando della Polizia locale" else "Commissariato San Marco") } }
-            Phase.IN -> { blk = max(0f, blk - dt / 0.6f); walk(dt, day, ctx) }
+            Phase.IN -> { blk = max(0f, blk - dt / 0.6f); walk(dt, day, ctx); if (goOut && Doorstep.mayLeave(wayFree(), dt)) leave(after) }
             Phase.LEAVING -> { blk = min(1f, blk + dt / 0.4f); if (blk >= 1f) { val a = after; quit(); a?.invoke() } else walk(0f, day, ctx) }
         }
     }
-    private fun quit() { phase = Phase.OUT; plan = null; crew = null; site = null; seen = false; aim = null; card = Card.NONE; cutTo = null; choices = emptyList(); line = null; Audio.room = false; Audio.roomTone = null; StationWatch.end(); PoliceVoice.hush(); if (JobBook.active == "polizia") PoliceVoice.warm(); keep?.edit()?.remove("station_in")?.apply() }
-    fun leave(then: (() -> Unit)? = null) { if (phase == Phase.IN) { after = then; phase = Phase.LEAVING; card = Card.NONE; Audio.inRoom(StationSound.of("open"), 0.5f) } }
+    private fun quit() { goOut = false; Doorstep.stay(); phase = Phase.OUT; plan = null; crew = null; site = null; seen = false; aim = null; card = Card.NONE; cutTo = null; choices = emptyList(); line = null; Audio.room = false; Audio.roomTone = null; StationWatch.end(); PoliceVoice.hush(); if (JobBook.active == "polizia") PoliceVoice.warm(); keep?.edit()?.remove("station_in")?.apply() }
+    /** is there water for the boat out there (the renderer knows who is about); somebody lies in your berth: you wait inside, and are told */
+    var wayFree: () -> Boolean = { true }
+    private var goOut = false
+    fun leave(then: (() -> Unit)? = null) { if (phase == Phase.IN) { if (!goOut && !wayFree()) { goOut = true; after = then; card = Card.NONE; say("C'è una barca al tuo posto: esci appena si sposta"); return }; goOut = false; after = then; phase = Phase.LEAVING; card = Card.NONE; Audio.inRoom(StationSound.of("open"), 0.5f) } }
     /** the GL context went (the app was away): in again by the same door, at the same place, once the rooms are back */
     fun lostGl() { if (phase == Phase.IN) { phase = Phase.COMING; blk = 1f; tries = 0f; seen = false; plan = null; crew = null; card = Card.NONE; Audio.room = false } }
     /** the picture goes dark, [then] happens, it comes back */
@@ -144,16 +147,22 @@ object StationVisit {
     private fun target(p: StationPlan, c: StationCrew): Aim? {
         if (you.seat != null) return Aim("stand", "ALZATI", null, null, null)
         var best: Aim? = null; var bs = 0f; val cy = cos(you.yaw); val sy = sin(you.yaw)
-        fun score(x: Float, y: Float, reach: Float): Float { val dx = x - you.x; val dy = y - you.y; val d = hypot(dx, dy); if (d > reach) return 0f; val f = if (d < 0.35f) 1f else (dx * cy + dy * sy) / d; return if (f < 0.62f) 0f else f * f * (1.35f - d / reach) }
-        fun put(s: Float, a: () -> Aim) { if (s > bs) { bs = s; best = a() } }
+        fun score(x: Float, y: Float, reach: Float): Float { val dx = x - you.x; val dy = y - you.y; val d = hypot(dx, dy); if (d > reach) return 0f; val f = if (d < 0.35f) 1f else (dx * cy + dy * sy) / d; return if (f < 0.78f) 0f else f * f * (1.35f - d / reach) }
+        // nothing through a wall, a shut door or a pane: what is aimed at last is looked at once more, for whether one gets to it
+        fun put(s: Float, a: () -> Aim) { if (s > bs) { val q = a(); if (within(p, c, q)) { bs = s; best = q } } }
         for (d in p.doors) if (d.open < 0.3f || d.main) put(score(d.mx, d.my, 1.55f)) { if (d.main) Aim("exit", "ESCI", null, d, null) else Aim("door", "APRI", null, d, null) }
-        for (q in c.people) if (q.here && !q.moving) { val desk = q.role == StationCrew.Role.DESK || q.role == StationCrew.Role.CHIEF || q.role == StationCrew.Role.KEEPER || q.role == StationCrew.Role.HELD; if (StationDeeds.talk == null) put(score(q.x, q.y, if (desk) 2.9f else 1.7f) * (if (desk) 1.25f else 1f)) { Aim("talk", if (q.name.isEmpty()) "PARLA" else "PARLA CON ${q.name.uppercase()}", null, null, q) } }
+        for (q in c.people) if (q.here && !q.moving) { val desk = q.role == StationCrew.Role.DESK || q.role == StationCrew.Role.CHIEF || q.role == StationCrew.Role.KEEPER || q.role == StationCrew.Role.HELD; if (StationDeeds.talk == null) put(score(q.x, q.y, if (desk) 2.6f else 1.7f) * (if (desk) 1.25f else 1f)) { Aim("talk", if (q.name.isEmpty()) "PARLA" else "PARLA CON ${q.name.uppercase()}", null, null, q) } }
         StationDeeds.target(p, { x, y, z, reach -> if (z.isNaN()) score(x, y, reach) else gaze(x, y, z, reach) }) { v, a -> put(v, a) }
         for (s in p.spots) { val l = when (s.kind) { "seat" -> "SIEDITI"; "coffee" -> if (cup > 0f) "" else "CAFFÈ"; "water" -> "BEVI"; "board" -> "LEGGI"; "ticket" -> "PRENDI IL NUMERO"; "bell" -> "SUONA"; "bigmap" -> "GUARDA LA MAPPA"; "cams" -> "TELECAMERE"; "white", "chart" -> "LEGGI"; "cat" -> "ACCAREZZA MOSÈ"; else -> "" }; if (l.isEmpty()) continue
             if (s.kind == "seat" && c.people.any { it.here && it.seat === s }) continue
             // the thing itself is behind the place where one stands to use it
             val k = if (s.kind == "seat" || s.kind == "cat") 0f else 0.55f; put(score(s.x + cos(s.a) * k, s.y + sin(s.a) * k, 1.75f) * (if (s.kind == "seat") 0.8f else 1f)) { Aim(s.kind, l, s, null, null) } }
         return best
+    }
+    /** is it in reach of a hand or a voice from here: see StationPlan.reaches; through bars or a counter's window only from in front of it */
+    private fun within(p: StationPlan, c: StationCrew, a: Aim): Boolean {
+        a.who?.let { q -> val w = c.behind(q); return if (w != null) p.reaches(you.x, you.y, w.x, w.y) && hypot(w.x - you.x, w.y - you.y) < 1.15f else p.reaches(you.x, you.y, q.x, q.y) }
+        return a.spot?.let { p.reaches(you.x, you.y, it.x, it.y) } ?: true
     }
     /** how well you look at a small thing: height counts too */
     private fun gaze(x: Float, y: Float, z: Float, reach: Float): Float { val dx = x - you.x; val dy = y - you.y; val dz = z - you.eye; val d = sqrt(dx * dx + dy * dy + dz * dz); if (d > reach || d < 0.05f) return 0f; val f = (dx * cos(you.yaw) * cos(you.pitch) + dy * sin(you.yaw) * cos(you.pitch) + dz * sin(you.pitch)) / d; return if (f < 0.90f) 0f else f.pow(24) * (1.35f - d / reach) }

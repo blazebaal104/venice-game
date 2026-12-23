@@ -15,7 +15,10 @@ class StationPeople(private val ctx: Context) {
         if (p.look.isNotEmpty()) return p.look
         val r = java.util.Random(p.seed); val out = p.role == StationCrew.Role.PUBLIC || p.role == StationCrew.Role.HELD
         val l0 = Casting.look(r, p.woman, p.age, if (!out) Casting.Dress.OFFICE else if (p.age > 66) Casting.Dress.RETIRED else if (r.nextBoolean()) Casting.Dress.CASUAL else Casting.Dress.WORKER, if (out) month else 5, !out)
-        val l = if (out) (if (l0.shoeGarment == 0) dress(l0).copy(shoeGarment = Wardrobe.shoes.indexOfFirst { it.id == "fab_sneakers_custom" } + 1) else dress(l0)) else if (l0.hair >= 12) l0.copy(hair = 2) else l0; return ((if (out) null else JobRules.uniforms["polizia"])?.on(l) ?: l).encode()
+        val l1 = if (out) (if (l0.shoeGarment == 0) dress(l0).copy(shoeGarment = Wardrobe.shoes.indexOfFirst { it.id == "fab_sneakers_custom" } + 1) else dress(l0)) else if (l0.hair >= 12) l0.copy(hair = 2) else l0; val l = if (l1.hair in 5..6) l1.copy(hair = 4) else l1; if (out) return l.encode()      // (a copper head glows like a signal under the lamps)
+        // some in the shirt, some in the jersey over it; the commanders in the shirt
+        val u = JobRules.uniforms["polizia"]?.on(l) ?: l; if (!Presets.byId(l.preset).canClothes) return u.encode()
+        return u.copy(topPattern = if (p.role != StationCrew.Role.CHIEF && p.n % 2 == 1) ClothStyles.POLICE_KNIT else ClothStyles.POLICE_SHIRT, bottomPattern = ClothStyles.POLICE_SHIRT).encode()
     }
     fun update(c: StationCrew, dt: Float) {
         if (of !== c) { release(); of = c }
@@ -44,8 +47,22 @@ class StationPeople(private val ctx: Context) {
         for (p in c.people) { val a = bodies[p] ?: continue; if (!p.here || !a.ready || !seen(vp, p.act.x, p.act.y)) continue; val rm = c.plan.roomAt(p.act.x, p.act.y, 0.3f); if (rm != null && !c.plan.sees(from, rm)) continue
             if (mirror && hypot(eye[0] - p.act.x, eye[1] - p.act.y) > 7f) continue
             probe(c.plan, f, p.act.x, p.act.y, 1.3f); a.draw(vp, false, dir, sun, amb, eye, outK)
-            val n = when (p.hold) { StationCrew.Hold.CUP -> "cup"; StationCrew.Hold.PHONE -> "phone"; StationCrew.Hold.PEN -> "pen"; StationCrew.Hold.PAPER -> "paper"; else -> null }; val g = p.act.right
-            if (n != null && g != null) { val h = a.handR; val b = g.back; val u = g.axis; m.fill(0f); m[0] = u[1] * b[2] - u[2] * b[1]; m[1] = u[2] * b[0] - u[0] * b[2]; m[2] = u[0] * b[1] - u[1] * b[0]; for (i in 0..2) { m[4 + i] = -b[i]; m[8 + i] = u[i]; m[12 + i] = h[i] }; m[15] = 1f; scene.prop("prop_$n", vp, eye, outK, m, floatArrayOf(amb[0] + sun[0] * 0.5f, amb[1] + sun[1] * 0.5f, amb[2] + sun[2] * 0.5f)) } }
+            held(p, a, m)?.let { scene.prop(it, vp, eye, outK, m, floatArrayOf(amb[0] + sun[0] * 0.5f, amb[1] + sun[1] * 0.5f, amb[2] + sun[2] * 0.5f)) } }
+    }
+    /** what is in the right hand, and where it is in the hand that has closed round it; null: nothing (yet) */
+    fun held(p: StationCrew.Person, a: Actor, m: FloatArray): String? {
+        val g = p.act.right ?: return null; val n = when (p.hold) { StationCrew.Hold.CUP -> "cup"; StationCrew.Hold.PHONE -> "phone"; StationCrew.Hold.PEN -> "pen"; StationCrew.Hold.PAPER -> "paper"; else -> return null }; if (n == "paper" && g !== p.rs || n == "cup" && g !== p.rc || n == "phone" && g !== p.rh || n == "pen" && g !== p.rp) return null
+        val h = a.handR; val c = cos(p.act.yaw); val s = sin(p.act.yaw); var z = FloatArray(3); val y = FloatArray(3); var o = 0f
+        if (!a.along(1, g, z, y)) return null
+        when (n) {
+            "cup" -> o = -0.036f; "phone" -> o = -0.015f
+            // the pen's tip on the paper, its end over the thumb's root; the sheet's face to whoever reads it
+            "pen" -> { z = floatArrayOf(-c * 0.42f + s * 0.38f, -s * 0.42f - c * 0.38f, 0.82f); y[0] = c; y[1] = s; y[2] = 0f }
+            else -> { z = floatArrayOf(c * 0.55f, s * 0.55f, 0.835f); y[0] = c * 0.835f; y[1] = s * 0.835f; y[2] = -0.55f }
+        }
+        // square: z along the thing, y out of the palm
+        val d = y[0] * z[0] + y[1] * z[1] + y[2] * z[2]; for (i in 0..2) y[i] -= d * z[i]; val l = 1f / max(1e-4f, sqrt(y[0] * y[0] + y[1] * y[1] + y[2] * y[2])); for (i in 0..2) y[i] *= l
+        m.fill(0f); m[0] = y[1] * z[2] - y[2] * z[1]; m[1] = y[2] * z[0] - y[0] * z[2]; m[2] = y[0] * z[1] - y[1] * z[0]; for (i in 0..2) { m[4 + i] = y[i]; m[8 + i] = z[i]; m[12 + i] = h[i] + y[i] * o }; m[15] = 1f; return "prop_$n"
     }
     private fun seen(v: FloatArray, x: Float, y: Float): Boolean { val w = v[3] * x + v[7] * y + v[11] * 1f + v[15]; if (w < -0.8f) return false; val q = v[0] * x + v[4] * y + v[8] * 1f + v[12]; return abs(q) < abs(w) + 1.6f }
     fun release() { bodies.values.forEach { it.release() }; bodies.clear(); of = null }

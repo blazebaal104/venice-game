@@ -34,6 +34,8 @@ class StationPlan(val id: String, text: List<String>) {
         fun y(x: Float, y: Float) = p[4] + s * (x - p[0]) + c * (y - p[1])
         fun z(z: Float) = p[5] + z - p[2]
         fun yaw(a: Float) = a + p[6]
+        /** a plane of the plan (nx ny nz d) as one of the world */
+        fun plane(q: FloatArray): FloatArray { val nx = c * q[0] - s * q[1]; val ny = s * q[0] + c * q[1]; return floatArrayOf(nx, ny, q[2], q[3] + (q[0] * p[0] + q[1] * p[1] + q[2] * p[2]) - (nx * p[3] + ny * p[4] + q[2] * p[5])) }
     }
     /** rooms with no wall between them, or one of glass: pairs of names */ private val links = HashSet<String>()
     /** the stairs: x0 y0 x1 y1, how high at the near and the far end, along x (0) or y (1) */ private val steps = ArrayList<FloatArray>()
@@ -86,6 +88,19 @@ class StationPlan(val id: String, text: List<String>) {
         return false
     }
     private fun joined(a: Room, b: Room): Boolean = "${a.name} ${b.name}" in links || "${b.name} ${a.name}" in links || doors.any { (it.rooms[0] === a && it.rooms[1] === b || it.rooms[1] === a && it.rooms[0] === b) && it.open > 0.01f }
+    /** can one deal with something at [x], [y] from [ax], [ay]: in the same room, or with nothing but open floor in between (an arch, a door that stands open).
+     *  A wall, a shut door or a pane of glass is in the way. Whoever sits behind bars or a counter has a place in front of them: see [window] */
+    fun reaches(ax: Float, ay: Float, x: Float, y: Float): Boolean {
+        val a = roomAt(ax, ay) ?: return false; val b = roomAt(x, y, 0.5f) ?: return false; if (abs(floor(ax, ay) - floor(x, y)) > 0.9f) return false; if (a === b) return true
+        for (d in doors) { val u = d.out(ax, ay); val v = d.out(x, y); if (d.open <= 0.7f && u * v < 0f) { val k = u / (u - v); if (abs(d.along(ax + (x - ax) * k, ay + (y - ay) * k)) < d.w / 2f + 0.1f) return false } }
+        val n = max(1, (hypot(x - ax, y - ay) / 0.05f).toInt())
+        for (i in 0..n) { val px = ax + (x - ax) * i / n; val py = ay + (y - ay) * i / n; if (rooms.any { it.has(px, py, 0.001f) } || steps.any { px > it[0] && px < it[2] && py > it[1] && py < it[3] }) continue
+            if (doors.any { it.open > 0.7f && abs(it.out(px, py)) < 0.45f && abs(it.along(px, py)) < it.w / 2f }) continue
+            if (i == n || b.has(px, py, 0.5f) && hypot(px - x, py - y) < 0.5f) continue; return false }
+        return true
+    }
+    /** the place in front of the bars or of the counter's window [s] sits behind, null: nothing in between */
+    fun window(s: Spot): Spot? = when (s.kind) { "keeper" -> spot("hatch"); "held" -> spots.firstOrNull { it.kind == "bars" && it.kv["n"] == s.kv["n"] }; else -> null }
     /** how high the floor is here */
     fun floor(x: Float, y: Float): Float {
         for (q in steps) if (x > q[0] - 0.02f && x < q[2] + 0.02f && y > q[1] - 0.02f && y < q[3] + 0.02f) { val k = (if (q[6] < 0.5f) (x - q[0]) / (q[2] - q[0]) else (y - q[1]) / (q[3] - q[1])).coerceIn(0f, 1f); return q[4] + (q[5] - q[4]) * k }
