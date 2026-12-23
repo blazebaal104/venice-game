@@ -118,10 +118,12 @@ fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
     test("patrol radio: everything is taken by somebody, the others really sail there, being asked and not answering costs, off is silent") {
         val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops, world).filter { CallPoint.usable(it, world) }
         val plan = RoutePlanner(world); val say = HashSet<String>()
+        // the slow part is the planner, and both days ask for much the same routes: each is worked out once
+        val known = HashMap<List<Float>, FloatArray?>(); var asked = 0; var spent = 0L; fun way(w: FloatArray): FloatArray? { asked++; return known.getOrPut(w.take(4)) { val t0 = System.nanoTime(); plan.routeFit(w[0], w[1], w[2], w[3], 2.65f, 2.45f).also { spent += System.nanoTime() - t0 } } }
         fun day(seconds: Int, set: PatrolRadio.() -> Unit): Triple<PatrolRadio, List<PatrolRadio.Ev>, Int> {
             val r = PatrolRadio(pts, 7L); r.begin(-330f, 380f); r.set(); val all = ArrayList<PatrolRadio.Ev>(); val ev = ArrayList<PatrolRadio.Ev>(); var land = 0
             for (k in 0 until seconds * 10) {
-                ev.clear(); val b = r.patrols.map { floatArrayOf(it.x, it.y) }; r.update(0.1f, -330f, 380f, ev); all.addAll(ev); r.want?.let { w -> r.route(plan.routeFit(w[0], w[1], w[2], w[3], 2.65f, 2.45f)) }
+                ev.clear(); val b = r.patrols.map { floatArrayOf(it.x, it.y) }; r.update(0.1f, -330f, 380f, ev); all.addAll(ev); r.want?.let { w -> r.route(way(w)) }
                 for ((i, p) in r.patrols.withIndex()) { must(hypot(p.x - b[i][0], p.y - b[i][1]) < 2f) { "${p.name} jumped" }; if (world.solid(p.x, p.y) > 0.6f) land++ }
             }
             return Triple(r, all, land)
@@ -134,6 +136,7 @@ fun patrolTests(assets: File, world: WorldMap, test: (String, () -> String) -> U
         val (_, off, _) = day(420) { on = false }; must(off.none { it is PatrolRadio.Ev.Say || it is PatrolRadio.Ev.Standing } && off.any { it is PatrolRadio.Ev.Gone }) { "the set is off and it talks, or the city has stopped" }
         for (k in PatrolRadio.Kind.values()) for (s in k.say) { must("%s" in s) { s }; say.add(s) }
         val ev = ArrayList<PatrolRadio.Ev>(); val q = r.happen(-330f, 380f, PatrolRadio.Kind.ROBBERY, true)!!; must(r.take(q, ev) && q.state == PatrolRadio.State.YOURS) { "can't take it" }; r.done(q, true, ev); must(q.state == PatrolRadio.State.CLOSED) { "never closes" }
-        "${put.size} things in a quarter of an hour, ${PatrolRadio.Kind.values().size} kinds put ${say.size} ways"
+        must(asked < 160) { "$asked ways looked for in 22 minutes: it never stops asking" }
+        "${put.size} things in a quarter of an hour, ${PatrolRadio.Kind.values().size} kinds put ${say.size} ways; $asked routes asked for, ${known.size} worked out in ${spent / 1000000000} s"
     }
 }

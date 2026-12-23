@@ -67,7 +67,7 @@ class Pursuit(val world: WorldMap, val call: PoliceCall, private val points: Lis
     val reach get() = 260f + 45f * gear
     val laserReach get() = 130f + 18f * gear
     init { boat.hitL = call.model.lengthM / 5.5f; boat.hitB = call.model.beamM / 1.8f }
-    private var lookT = 0f; private var tryT = 2f; private var slipT = 0f; private var slip = 0; private var coughT = 0f; private var feintT = 0f; private var feint = 0f
+    private var lookT = 0f; private var tryT = 2f; private var slipT = 0f; /** a mistake at the wheel: 1 it brakes too late, 2 the engine dies */ var slip = 0; private set; private var coughT = 0f; private var feintT = 0f; private var feint = 0f
     private var blockT = 0f; private var far = 0f; private var warned = false; private var hushT = 0f
     private var toCall = 0f
     private val out = FloatArray(3)

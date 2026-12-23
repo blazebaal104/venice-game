@@ -71,7 +71,7 @@ object ArmedRun {
             Armed.Ev.Danger -> if (HeliOps.heli == null) HeliOps.force = true
             Armed.Ev.Surrounded -> { }
             Armed.Ev.Fade -> { fadeT = 0f; val eur = p.reward() * 1.7f * max(0.6f, 1f - 0.1f * q.penalty); payEur = eur }
-            is Armed.Ev.Failed -> { failT = 0f; Events.post("RITIRATA", Events.WARN, e.why.lowercase() + ": si riprova da qui", cooldownMs = 0, life = 3600L) }
+            is Armed.Ev.Failed -> { failT = 0f; q.gun.holster(gunOut2); Events.post("RITIRATA", Events.WARN, e.why.lowercase() + ": si riprova da qui", cooldownMs = 0, life = 3600L) }
         }
         out.addAll(ev)
         // ---- help: the nearest patrols, from where they are if that is out of sight

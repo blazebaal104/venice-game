@@ -21,7 +21,7 @@ class Pilot(private val world: WorldMap) {
     var ahead = 60f; private set
     var stuckT = 0f; private set
     private var backT = 0f; private var backSteer = 0f
-    private var lookT = 0f; private var dodge = 0f
+    private var lookT = 0f; private var dodge = 0f; private var way = 99f
     private var gatherT = 0f
     private val near = ArrayList<FloatArray>(); private val boxes = ArrayList<FloatArray>(); private val polys = ArrayList<FloatArray>(); private val posts = ArrayList<FloatArray>()
     private val aim = FloatArray(2)
@@ -45,12 +45,13 @@ class Pilot(private val world: WorldMap) {
         near.clear()
         fun add(l: List<FloatArray>) { for (i in l.indices) { val o = l[i]; if (abs(o[0] - b.x) < 75f + o[3] && abs(o[1] - b.y) < 75f + o[3]) near.add(o) } }
         add(Obstacles.stops); add(Obstacles.bridges); add(Obstacles.landmarkBridges); add(Obstacles.boats); add(Obstacles.moored)
-        world.piers(b.x, b.y, boxes, polys); near.addAll(boxes)
+        world.piers(b.x, b.y, boxes, polys, 65f); near.addAll(boxes)      // as far as it looks ahead
         world.posts(b.x, b.y, 60f, posts)
     }
-    private fun blocked(x: Float, y: Float): Boolean {
+    /** [more]: metres of room on top of the usual */
+    private fun blocked(x: Float, y: Float, more: Float = 0f): Boolean {
         if (world.solid(x, y) > 0.4f || world.marsh(x, y) > 0.5f) return true
-        for (i in posts.indices) { val p = posts[i]; val dx = p[0] - x; val dy = p[1] - y; if (dx * dx + dy * dy < 1.9f) return true }
+        for (i in posts.indices) { val p = posts[i]; val dx = p[0] - x; val dy = p[1] - y; if (dx * dx + dy * dy < (1.38f + more) * (1.38f + more)) return true }
         for (i in near.indices) if (inBox(near[i], x, y, 1.3f)) return true
         val live = Obstacles.npc
         for (i in live.indices) if (inBox(live[i], x, y, 1.8f)) return true
@@ -80,6 +81,16 @@ class Pilot(private val world: WorldMap) {
             val x = b.x + c * d; val y = b.y + s * d
             if (blocked(x, y) || world.solid(x - s * 1.3f, y + c * 1.3f) > 0.45f || world.solid(x + s * 1.3f, y - c * 1.3f) > 0.45f) return d
             d += if (d < 20f) 1.5f else 2.5f
+        }
+        return most
+    }
+
+    /** metres free along the bend the boat is really in, whatever it would like: the hull swings from where its bow points now to [to] */
+    private fun path(b: Boat, to: Float, most: Float): Float {
+        val v = max(4f, abs(b.surge)); var a = b.heading; var x = b.x; var y = b.y; var w = b.yawRate; var drift = b.sway; var d = 0f; val rate = max(0.45f, abs(w)); val st = 1.5f
+        while (d < most) {
+            val e = wrap(to - a); val dt = st / v; val goal = (e * 2f).coerceIn(-rate, rate); w += (goal - w) * min(1f, dt * 2.5f); a += w * dt; val c = cos(a); val s = sin(a); x += c * st - s * drift * dt; y += s * st + c * drift * dt; drift *= 1f - min(1f, dt * 0.5f); d += st
+            if (d > 2.5f) { val nx = x + c * 2.5f; val ny = y + s * 2.5f; if (blocked(nx, ny, 0.45f) || world.solid(nx - s * 1.6f, ny + c * 1.6f) > 0.45f || world.solid(nx + s * 1.6f, ny - c * 1.6f) > 0.45f) return d }
         }
         return most
     }
@@ -143,12 +154,14 @@ class Pilot(private val world: WorldMap) {
                 if (k == 0f && f >= most) break
             }
             dodge = pick
+            val far = (12f + v * v / 11f).coerceAtMost(58f); way = if (abs(v) > 7f) path(b, h + dodge, far).let { if (it >= far) 99f else it } else 99f
         }
         val err = wrap(h + dodge - b.heading)
         steer = (err * 2.6f - b.yawRate * 0.5f).coerceIn(-1f, 1f)
         // no faster than the bends, the free water and the turn it still has to make allow
         var lim = min(want, bends(b, 5.5f))
         lim = min(lim, sqrt(14f * max(0.3f, ahead - 5f)) * (0.8f + 0.2f * nerveK))
+        if (way < 98f) lim = min(lim, sqrt(11f * max(0.5f, way - 3f)))
         lim = min(lim, max(3.5f, 60f * (1f - abs(err) / 1.1f)))
         throttle = when { lim > v + 1.2f -> 1f; lim > v - 0.5f -> (0.55f + (lim - v) * 0.3f).coerceIn(0f, 1f); lim > v - 3f -> 0f; else -> -((v - lim) / 9f).coerceIn(0.25f, 1f) }
         if (want > 1.5f && abs(v) < 1f && throttle > 0.1f) stuckT += dt else stuckT = max(0f, stuckT - dt * 2f)
