@@ -4256,7 +4256,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             copyP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); copyP.i("uTex", 0); copyP.vec3("uTint", 2f, 2f, 2f)
             skyTri?.draw(); glEnable(GL_DEPTH_TEST); return
         }
-        val plain = fast && !sc.isHdr && !Settings.bloom && wreckT < 0f && focusK <= 0f && !(police.on && (Scope.outside || police.grab || police.snap != 0)) && !StationVisit.shot
+        val plain = fast && !sc.isHdr && !Settings.bloom && wreckT < 0f && focusK <= 0f && !(police.on && (Scope.outside || police.grab || police.snap != 0))
         val compP = if (plain && Bench.on("mobilePost")) mobileLdr else if ((Settings.simple || Settings.quality <= Settings.BALANCED) && Bench.on("mobilePost")) mobileComposite else this.compP
         compP.use()
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
