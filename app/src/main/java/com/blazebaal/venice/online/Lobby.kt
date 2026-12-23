@@ -43,9 +43,10 @@ object Lobby {
     private fun bg(f: () -> Unit) = Thread({ try { f() } catch (_: Throwable) { } }, "lobby").apply { isDaemon = true; start() }
 
     /** the public lagoon with people in it and a seat left */
+    /** which traffic this version has (core/Traffic.version): in the public lagoons only phones with the same one meet */ @Volatile var traffic = 0
     fun publicRoom(done: (String?) -> Unit) = bg {
         note = "Cerco una laguna…"
-        val r = try { JSONObject(http("/public")).optString("room", "") } catch (e: Exception) { "" }
+        val r = try { JSONObject(http("/public" + (if (traffic > 0) "?t=$traffic" else ""))).optString("room", "") } catch (e: Exception) { "" }
         note = if (r.isEmpty()) "Server non raggiungibile: riprova" else ""
         done(r.ifEmpty { null })
     }

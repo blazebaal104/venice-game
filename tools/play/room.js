@@ -2,7 +2,7 @@
 // test/server.mjs in a plain Node server for the tests). Wire format: app/.../core/net/Protocol.kt - keep in step.
 // No template literals (the deploy may embed this file in another script).
 
-export const P = { HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, INSIDE: 6, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17, INSIDE_OUT: 18 };
+export const P = { HELLO: 1, PING: 2, STATE: 3, NPCS: 4, NAME: 5, INSIDE: 6, TRAFFIC: 7, WELCOME: 10, PONG: 11, SNAP: 12, NPCS_OUT: 13, HOST: 14, LEFT: 15, FULL: 16, NAMES: 17, INSIDE_OUT: 18, TRAFFIC_OUT: 19, ODD: 20 };
 export const VERSION = 2;
 const STATE_F = 10;
 const MAX_PLAYERS = 16;
@@ -12,6 +12,11 @@ const MAX_MSG = 4096;
 const MAX_PER_SEC = 140; 
 const SILENT_MS = 6000;              // a player heard nothing from for this long is gone (phones ping every 1.5 s):
                                      // a phone that slept left a ghost boat for minutes             // messages a player may send in a second (15 states + 10 npcs + pings...)
+
+// The traffic (app/.../core/Traffic.kt) runs by itself on every phone, from this room's clock. Only the boats that mind somebody are
+// told about, and here is who has which: one player at a time, the first who asks. NOTE is an entry on the wire: u16 boat, u8 op, f64
+// stamp, 4 x f32 (core/NpcRunner.kt TrafficNote). A boat whose player goes quiet is let go in his place, so nobody can keep one by leaving.
+const HOLD = 1, BACK = 2, FREE = 3, HIT = 4, NOTE = 27, QUIET_MS = 3000;
 
 function readUtf(dv, off) {          // Java DataOutputStream.writeUTF: u16 length + (modified) UTF-8
   const n = dv.getUint16(off);
@@ -31,6 +36,7 @@ export class RoomCore {
     this.namesDirty = false;
     this.relayAny = false;              // an NPC room ("<room>-n"): whoever sends NPCs is relayed to everyone else
     this.npcFrom = -1;
+    this.out = new Map();              // traffic version * 65536 + boat -> { v, id, owner, op, stamp, f: [4], at, until }
   }
   freeId() { for (let i = 1; i < 255; i++) if (!this.peers.has(i)) return i; return -1; }
 
@@ -38,13 +44,15 @@ export class RoomCore {
   join(send, close) {
     if (this.peers.size >= MAX_PLAYERS) { send(new Uint8Array([P.FULL])); close(); return -1; }
     const id = this.freeId();
-    this.peers.set(id, { send: send, close: close, lastMsg: this.now(), name: "", state: null, stamp: 0, seen: 0, fresh: false, hello: false, v: VERSION, budget: MAX_PER_SEC, budgetAt: this.now(), knows: 0, inside: null });
+    this.peers.set(id, { send: send, close: close, lastMsg: this.now(), name: "", state: null, stamp: 0, seen: 0, fresh: false, hello: false, v: VERSION, budget: MAX_PER_SEC, budgetAt: this.now(), knows: 0, traffic: 0, inside: null });
     return id;
   }
 
   leave(id) {
     if (!this.peers.delete(id)) return;
     this.broadcast(new Uint8Array([P.LEFT, id]));
+    for (const o of this.out.values()) if (o.owner === id) this.letGo(o);
+    this.tellOdd();
     // (whoever knows INSIDE takes him off that list with the LEFT)
     if (id === this.host) {
       this.host = -1; this.npcBlob = null;
@@ -55,7 +63,7 @@ export class RoomCore {
 
   pickHost() {
     let best = -1;
-    for (const [id, p] of this.peers) if (p.hello && (best < 0 || id < best)) best = id;
+    for (const [id, p] of this.peers) if (p.hello && !p.traffic && (best < 0 || id < best)) best = id;   // (only the versions that still need one)
     if (best !== this.host) { this.host = best; if (best > 0) this.broadcast(new Uint8Array([P.HOST, best])); }
   }
 
@@ -76,13 +84,16 @@ export class RoomCore {
           p.v = bytes[1];                                   // 1: build 138 (no stamps), still welcome while phones update
           const u = readUtf(dv, 2); p.name = u.s; p.hello = true;
           p.knows = u.next < bytes.length ? bytes[u.next] : 0;      // what this version understands (Protocol.KNOWS_INSIDE)
+          if ((p.knows & 2) && u.next + 3 <= bytes.length) p.traffic = dv.getUint16(u.next + 1);
           const w = new DataView(new ArrayBuffer(11));
           w.setUint8(0, P.WELCOME); w.setUint8(1, id);
-          if (this.host < 0) this.host = id;
-          w.setUint8(2, this.host); w.setFloat64(3, t);
+          if (this.host < 0 && !p.traffic) this.host = id;
+          w.setUint8(2, this.host < 0 ? 255 : this.host); w.setFloat64(3, t);
           p.send(new Uint8Array(w.buffer));
           this.namesDirty = true;
           if (p.knows & 1) { const l = this.insideList(); if (l[1] > 0) p.send(l); }
+          if (p.traffic) { const l = []; for (const o of this.out.values()) if (o.v === p.traffic) l.push(o); for (let i = 0; i < l.length; i += 100) p.send(this.notes(l.slice(i, i + 100))); }
+          this.tellOdd();
           break;
         }
         case P.PING: {
@@ -130,9 +141,49 @@ export class RoomCore {
           }
           break;
         }
+        case P.TRAFFIC: {
+          if (!p.traffic) return;
+          const n = Math.min(bytes[1], (bytes.length - 2) / NOTE | 0), on = [], no = [];
+          for (let i = 0; i < n; i++) {
+            const o = 2 + i * NOTE, boat = dv.getUint16(o), op = bytes[o + 2]; let st = dv.getFloat64(o + 3); const f = [0, 1, 2, 3].map(function (k) { return dv.getFloat32(o + 11 + k * 4); });
+            if (!Number.isFinite(st) || Math.abs(st - t) > 3000) st = t;
+            if (!f.every(Number.isFinite)) continue;
+            const k = p.traffic * 65536 + boat, cur = this.out.get(k);
+            if (op === HIT) { if (cur && cur.owner > 0 && cur.owner !== id) { const q = this.peers.get(cur.owner); if (q) try { q.send(this.notes([{ id: boat, owner: cur.owner, op: HIT, stamp: st, f: f }])); } catch (e) { } } continue; }
+            if (op === HOLD || op === FREE) {
+              // somebody else has it: he keeps it, unless he only minds it and this is the police taking it off its way
+              if (cur && cur.owner > 0 && cur.owner !== id && !(op === FREE && cur.op === HOLD)) { no.push(cur); continue; }
+              const e = { v: p.traffic, id: boat, owner: id, op: op, stamp: st, f: f, at: t, until: 0 }; this.out.set(k, e); on.push(e);
+              if (cur && cur.owner > 0 && cur.owner !== id) { const q = this.peers.get(cur.owner); if (q) try { q.send(this.notes([e])); } catch (x) { } }
+            } else if (op === BACK && cur && cur.owner === id) { cur.op = BACK; cur.owner = 0; cur.stamp = st; cur.f = f; cur.until = t + this.spell(f); on.push(cur); }
+          }
+          if (no.length) p.send(this.notes(no));
+          if (on.length) this.toTraffic(p.traffic, this.notes(on), id);
+          break;
+        }
         case P.NAME: { p.name = readUtf(dv, 1).s; this.namesDirty = true; break; }
       }
     } catch (e) { /* a malformed message is dropped */ }
+  }
+
+  // ---- the boats of the traffic somebody has, or that are on their way back into the timetable
+  notes(l) {
+    const w = new DataView(new ArrayBuffer(2 + l.length * (NOTE + 1))); w.setUint8(0, P.TRAFFIC_OUT); w.setUint8(1, l.length);
+    l.forEach(function (e, i) { const o = 2 + i * (NOTE + 1); w.setUint8(o, e.owner); w.setUint16(o + 1, e.id); w.setUint8(o + 3, e.op); w.setFloat64(o + 4, e.stamp); for (let k = 0; k < 4; k++) w.setFloat32(o + 12 + k * 4, e.f[k]); });
+    return new Uint8Array(w.buffer);
+  }
+  toTraffic(v, b, but) { for (const [id, p] of this.peers) if (id !== but && p.hello && p.traffic === v) { try { p.send(b); } catch (e) { } } }
+  /** how long a boat let go like this needs (ms): Astray.spell, and a little */
+  spell(f) { return (4 + Math.max(6, 5 * Math.abs(f[0] + (1 - f[1]) * 2)) + 2) * 1000; }
+  /** its player is gone or silent: it goes back to its way from where it would be by now */
+  letGo(o) {
+    const t = this.now(), dt = Math.min(4, Math.max(0, (t - o.stamp) / 1000));
+    o.f = o.op === FREE ? [0, 1, 0, 0] : [o.f[0] + (1 - o.f[1]) * dt, o.f[1], o.f[2], 0]; o.op = BACK; o.owner = 0; o.stamp = t; o.until = t + this.spell(o.f);
+    this.toTraffic(o.v, this.notes([o]), -1);
+  }
+  /** everyone hears how many here have another traffic than his (another version of the game: he sees other boats) */
+  tellOdd() {
+    for (const [, p] of this.peers) { if (!p.hello || !p.traffic) continue; let n = 0; for (const [, q] of this.peers) if (q.hello && q.traffic !== p.traffic) n++; if (n !== (p.odd || 0)) { p.odd = n; try { p.send(new Uint8Array([P.ODD, n])); } catch (e) { } } }
   }
 
   /** who is inside which building */
@@ -156,6 +207,7 @@ export class RoomCore {
     // boats go out the moment they arrive (relayState); the tick only reaps the silent and sends names
     // the silent ones are gone
     for (const [id, p] of this.peers) if (p.lastMsg && t - p.lastMsg > SILENT_MS) { try { p.close(); } catch (e) { } this.leave(id); }
+    for (const [k, o] of this.out) if (o.owner > 0 ? t - o.at > QUIET_MS : false) this.letGo(o); else if (o.owner === 0 && t > o.until) this.out.delete(k);
     if (this.namesDirty) {
       this.namesDirty = false;
       const parts = [new Uint8Array([P.NAMES, 0])]; let n = 0;

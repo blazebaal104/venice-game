@@ -1,17 +1,15 @@
 // One player's link to a multiplayer room (tools/play/worker.js): connects and reconnects, keeps a clock in step with
-// the server, sends this player's boat 30 times a second (and, when this phone is the host, the NPC boats 10 times a
-// second), and keeps what the others send in interpolation buffers. The others are drawn only a little in the past
+// the server, sends this player's boat 30 times a second (and what this phone decides about the traffic's boats: core/NpcRunner), and keeps what the others send in interpolation buffers. The others are drawn only a little in the past
 // (renderTime) and dead-reckoned forward from their last samples to there, so a friend is where he is now, not where
 // he was 200 ms ago. Its own thread; the render thread calls state() / npcs() / remote() / sample().
 package com.blazebaal.venice.core.net
 
+import com.blazebaal.venice.core.TrafficNote
 import kotlin.math.*
 
-class NetSession(private val url: String, @Volatile var name: String) {
+class NetSession(private val url: String, @Volatile var name: String, /** which traffic this phone has (core/Traffic.version), 0 none */ private val traffic: Int = 0) {
     companion object {
-        const val SEND_HZ = 30; const val NPC_HZ = 10
-        /** how far in the past the others are drawn (ms) to begin with; then it follows the measured jitter (renderTime) */
-        const val INTERP_MS = 55.0
+        const val SEND_HZ = 30
         /** a link that has heard nothing for this long is dead (the phone slept, the network changed): drop it and dial
          *  again at once, instead of waiting minutes for the system to notice */
         const val SILENT_MS = 4000L
@@ -21,8 +19,9 @@ class NetSession(private val url: String, @Volatile var name: String) {
 
     @Volatile var status = "offline"; private set
     @Volatile var myId = -1; private set
-    @Volatile var hostId = -1; private set
-    val isHost get() = myId >= 0 && myId == hostId
+    /** what the room says about boats of the traffic (called on the reading thread) */ @Volatile var onTraffic: ((List<TrafficNote>) -> Unit)? = null
+    /** a new link to the room: it tells again who has which boat */ @Volatile var onLink: (() -> Unit)? = null
+    /** how many in the room have another version's traffic: they see other boats than this phone */ @Volatile var odd = 0; private set
     val online get() = myId >= 0 && ws?.open == true
     @Volatile var names: Map<Int, String> = emptyMap(); private set
     /** the players' characters (core/Look codes), by id, for those who made one */
@@ -43,59 +42,14 @@ class NetSession(private val url: String, @Volatile var name: String) {
     private val myState = FloatArray(Protocol.STATE_F)
     @Volatile private var myStateSet = false
     private var myStamp = 0.0
-    @Volatile private var npcOut: Pair<List<Int>, List<FloatArray>>? = null
 
     val players = Interp(Protocol.STATE_F).apply { extrapolate = true }
-    val npcs = Interp(0).apply { angleAt = 2; speedAt = 4; extrapolate = true; staleMs = 3000.0; smooth = false }   // dead-reckoned like the players, held through a hiccup
-    /** the NPC boats travel on their own connection and room ("<room>-n"): one host's big NPC messages never queue in
-     *  front of the players' small ones on a phone link (that was a cause of the others' hiccups) */
-    private val npcUrl = url.replaceFirst(Regex("/room/([^/]+)/ws$"), "/room/$1-n/ws")
-    @Volatile private var npcWs: WsClient? = null
-    /** how late the others' positions arrive (ms, mean and spread), and how far in the past they are drawn */
-    @Volatile private var lagMean = 80.0; @Volatile private var lagDev = 20.0
-    private var delayMs = INTERP_MS
-
     fun start() {
         if (running) return
         running = true
-        Thread({ npcLoop() }, "net-npc").apply { isDaemon = true; start() }
         Thread({ loop() }, "net-session").apply { isDaemon = true; start() }
     }
-    fun stop() { running = false; ws?.close(); ws = null; npcWs?.close(); npcWs = null; myId = -1; indoors = emptyMap(); status = "offline" }
-
-    /** the NPC channel: the host sends its NPC boats, the others receive them; reconnects like the main one */
-    private fun npcLoop() {
-        var backoff = 1000L
-        while (running) {
-            try {
-                val c = WsClient(npcUrl, ::onNpcMessage) { }
-                c.connect(); npcWs = c
-                c.send(Protocol.hello(name)); backoff = 1000L
-                var next = 0L; var nextPing = 0L
-                val wake0 = wakeups
-                while (running && c.open) {
-                    val now = System.nanoTime()
-                    if (isHost && now >= next) {
-                        next = if (now - next > 200_000_000L) now + 1_000_000_000L / NPC_HZ else next + 1_000_000_000L / NPC_HZ
-                        npcOut?.let { (ids, ps) -> c.send(Protocol.npcs(ids, ps, npcStamp)) }
-                    }
-                    if (now >= nextPing) { nextPing = now + 1_500_000_000L; c.send(Protocol.ping(now / 1e6)) }
-                    // silence ends it for the host too: its socket could die open and it sent the NPCs into the
-                    // void for ever while everyone else saw an empty lagoon (the pongs prove the channel)
-                    if (wakeups != wake0 || now - c.lastRx > SILENT_MS * 2_000_000L) break
-                    Thread.sleep(5)
-                }
-            } catch (e: InterruptedException) { break } catch (_: Exception) { }
-            npcWs?.close(); npcWs = null
-            if (!running) break
-            try { Thread.sleep(backoff) } catch (_: InterruptedException) { break }
-            backoff = min(backoff * 2, 5_000L)
-        }
-    }
-    private fun onNpcMessage(b: ByteArray) {
-        val m = Protocol.read(b)
-        if (m is Protocol.Msg.Npcs && !isHost) { for (i in m.ids.indices) npcs.push(m.ids[i], m.serverMs, m.poses[i]); npcs.keepOnly(m.ids.toSet(), m.serverMs, 3000.0) }
-    }
+    fun stop() { running = false; ws?.close(); ws = null; myId = -1; indoors = emptyMap(); status = "offline" }
 
     /** the server's clock now (ms) */
     fun serverNow(): Double = System.nanoTime() / 1e6 + offsetMs
@@ -110,9 +64,8 @@ class NetSession(private val url: String, @Volatile var name: String) {
         myStateSet = true
     }
 
-    /** the host's NPC boats (ids and NpcBoats poses), from the render thread */
-    fun npcsOut(ids: List<Int>, poses: List<FloatArray>) { npcOut = ArrayList(ids) to poses.map { it.copyOf() }; npcStamp = serverNow() }
-    @Volatile private var npcStamp = 0.0
+    /** boats of the traffic this player has, or lets go: to the room at once (called on the traffic's thread) */
+    fun tellTraffic(l: List<TrafficNote>) { val w = ws; if (online && w != null) for (k in l.chunked(140)) w.send(Protocol.traffic(k)) }
 
     private fun loop() {
         var backoff = 1000L
@@ -122,9 +75,9 @@ class NetSession(private val url: String, @Volatile var name: String) {
                 val c = WsClient(url, ::onMessage) { why -> status = "offline: $why"; myId = -1 }
                 c.connect()
                 ws = c
-                c.send(Protocol.hello(name))
+                c.send(Protocol.hello(name, traffic))
                 backoff = 1000L
-                var nextState = 0L; var nextNpc = 0L; var nextPing = 0L; var sentName = name; var said: Protocol.Indoors? = null
+                var nextState = 0L; var nextPing = 0L; var sentName = name; var said: Protocol.Indoors? = null
                 val wake0 = wakeups
                 while (running && c.open) {
                     // dead link (pongs come every 1.5 s) or back from the background: dial again now
@@ -157,7 +110,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
 
     private fun onMessage(b: ByteArray) {
         when (val m = Protocol.read(b)) {
-            is Protocol.Msg.Welcome -> { myId = m.id; hostId = m.host; status = "online"; players.clear(); npcs.clear(); indoors = emptyMap(); adjustClock(m.serverMs, 0.0) }
+            is Protocol.Msg.Welcome -> { myId = m.id; status = "online"; odd = 0; players.clear(); indoors = emptyMap(); adjustClock(m.serverMs, 0.0); onLink?.invoke() }
             is Protocol.Msg.Pong -> {
                 val now = System.nanoTime() / 1e6
                 val rtt = now - m.clientMs
@@ -172,15 +125,11 @@ class NetSession(private val url: String, @Volatile var name: String) {
                 val sn = serverNow()
                 for (i in m.ids.indices) if (m.ids[i] != myId && m.ids[i] !in indoors) {
                     players.push(m.ids[i], m.stamps[i], m.states[i], sn)
-                    // how late it got here: the drawing delay follows this (mean + 3 x spread + one send interval)
-                    val lag = sn - m.stamps[i]
-                    if (lag > -500.0 && lag < 3000.0) { lagMean += (lag - lagMean) * 0.05; lagDev += (abs(lag - lagMean) - lagDev) * 0.05 }
                 }
                 players.keepOnly(emptySet(), m.serverMs)
             }
-            // a new host: keep the boats on screen (the new host adopts them, same ids; clearing here made the
-            // whole traffic vanish for everyone on every host change, public lagoon included)
-            is Protocol.Msg.Host -> { hostId = m.id }
+            is Protocol.Msg.Boats -> onTraffic?.invoke(m.l)
+            is Protocol.Msg.Odd -> odd = m.n
             is Protocol.Msg.Left -> { players.remove(m.id); if (m.id in indoors) indoors = indoors - m.id }
             // whoever went in has no boat from this moment, and whoever comes out starts a new one at the door
             is Protocol.Msg.Inside -> { val now = m.who - myId; for (id in now.keys + indoors.keys) if ((id in now) != (id in indoors)) players.remove(id); indoors = now }
@@ -189,7 +138,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
                 names = m.names.mapValues { it.value.substringBefore(Protocol.LOOK_SEP) }
             }
             Protocol.Msg.Full -> { status = "room full"; ws?.close() }
-            else -> {}   // NPCS come on their own channel (npcLoop)
+            else -> {}
         }
     }
 
@@ -201,21 +150,6 @@ class NetSession(private val url: String, @Volatile var name: String) {
         offsetMs = if (offsetN <= 1) off else offsetMs + (off - offsetMs) * (if (offsetN < 6) 0.5 else 0.05)
     }
 
-    /** where the NPCs are to be drawn now (the players carry their own per-peer delay inside Interp and are
-     *  sampled at serverNow: a friend on a slow phone is drawn a little further in the past than a smooth one,
-     *  instead of everyone sharing one delay that is too small for him and he teleports) */
-    fun renderTime(): Double {
-        // Drawn close to now and dead-reckoned forward to here (Interp extrapolates with velocity, turn rate and
-        // acceleration), instead of the old lagMean + 3*dev + one send interval behind a snapshot on either side:
-        // that stacked the uplink, the room's tick and the downlink into ~190 ms of visible delay on a good link,
-        // so a friend who had already passed you still looked in front of you. Now the delay is a fraction of the
-        // measured lag (good link ~25-50 ms, a jittery one more, capped), and prediction covers the rest; the
-        // correction smoothing in Interp keeps a wrong guess from snapping. Moved slowly so the others never
-        // visibly speed up or slow down when it changes.
-        val target = (lagMean * 0.35 + lagDev * 1.2).coerceIn(25.0, 85.0)
-        delayMs += (target - delayMs) * (if (target > delayMs) 0.05 else 0.01)
-        return serverNow() - delayMs
-    }
 }
 
 /** Snapshot interpolation: per entity id, the last few timed samples; sample(t) blends the two around t (angles at
@@ -421,5 +355,5 @@ object Online {
     /** how many are in the room with you (names known to the room), for the menus */
     @Volatile var players = 0
     val isPrivate get() = room.startsWith("p-")
-    fun label() = when { room.isEmpty() -> "Offline"; isPrivate -> "Stanza " + room.removePrefix("p-").uppercase(); else -> "Laguna pubblica " + room.removePrefix("laguna-") }
+    fun label() = when { room.isEmpty() -> "Offline"; isPrivate -> "Stanza " + room.removePrefix("p-").uppercase(); else -> "Laguna pubblica " + room.substringAfterLast('-') }
 }

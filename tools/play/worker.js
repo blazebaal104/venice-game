@@ -2,6 +2,7 @@
 //   /room/<name>/ws        a player's WebSocket (binary, see room.js and app/.../core/net/Protocol.kt)
 //   /room/<name>/status    how many are in the room, JSON
 //   /public                which public lagoon to join: the fullest of laguna-1..8 that still has a seat, JSON {room}
+//   /public?t=N            the same among laguna-tN-1..8: only phones with traffic N (core/Traffic) meet there, so everybody sees the same boats
 //   /create                a new private room: {code, room} - the 6-letter code is the invitation
 //   /presence  POST {code, name, room}   "I'm online, here" (every 30 s while playing online)
 //   /friends?c=CODE,CODE   for each friend code: name, online, room
@@ -37,9 +38,10 @@ export default {
       }
       if (parts[0] === "public") {
         // fill one lagoon before opening the next, so players meet each other
-        let pick = "laguna-1", best = -1;
-        const counts = await Promise.all(Array.from({ length: PUBLIC }, (_, i) => seats(env, "laguna-" + (i + 1))));
-        counts.forEach((n, i) => { if (n < SEATS && n > best) { best = n; pick = "laguna-" + (i + 1); } });
+        const tr = url.searchParams.get("t") || "", pre = /^[0-9]{1,5}$/.test(tr) ? "laguna-t" + tr + "-" : "laguna-";
+        let pick = pre + "1", best = -1;
+        const counts = await Promise.all(Array.from({ length: PUBLIC }, (_, i) => seats(env, pre + (i + 1))));
+        counts.forEach((n, i) => { if (n < SEATS && n > best) { best = n; pick = pre + (i + 1); } });
         return json({ room: pick, players: Math.max(0, best), lagoons: counts });
       }
       if (parts[0] === "create") {
