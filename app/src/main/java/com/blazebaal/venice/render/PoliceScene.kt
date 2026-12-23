@@ -399,7 +399,7 @@ class PoliceScene(private val ctx: Context) {
             side = p.side; stood = if (up) stood + dt else 0f; act.ground = null; act.hold = -1; act.soft = false; act.clip = null; act.clipLegs = 0f; act.clipBack = 0f; val crossing = cross(p, dt, up)
             if (crossing) { }
             else if (up && stood > 0.2f) {
-                act.body = Act.Body.STAND; act.x = -1.95f; act.y = side * 0.66f; act.z = SOLE; act.yaw = side * PI.toFloat() / 2f; act.stance = 0.34f
+                act.body = Act.Body.STAND; act.x = -1.95f; act.y = side * 0.66f; act.z = SOLE; act.yaw = if (out != null) atan2(faceP[1] - side * 0.66f, faceP[0] + 1.95f) else side * PI.toFloat() / 2f; act.stance = 0.34f
                 holding = p.phase == Pursuit.Phase.CHECK && p.phaseT > 1.4f
                 act.lookPitch = if (holding) 0.55f else 0.1f; act.bend = if (p.phase == Pursuit.Phase.BOARD) 0.10f else 0.03f
                 act.left = null
@@ -416,7 +416,8 @@ class PoliceScene(private val ctx: Context) {
             if (have) o.update(me, act, dt)
             feet = o.ready && (up || walk.over || p.custody || p.over && p.auto != null)
             // the eyes: yours, wherever your feet are
-            if (feet && !o.eye[0].isNaN() && (com.blazebaal.venice.ui.Controls.cameraMode == 2 || p.phase == Pursuit.Phase.CHECK || p.custody)) { talk = min(1f, talk + dt / 0.9f); val l = lookV; outer = (outer + dt / (if (swimming) 0.55f else -0.7f)).coerceIn(0f, 1f); if (swimming) chase(dt, chaseE, l) else if (crossing) walk.gaze(faceP[0], faceP[1], faceP[2], act.z + 1.62f, l) else { l[0] = cos(act.yaw); l[1] = sin(act.yaw); l[2] = -0.12f }
+            if (feet && !o.eye[0].isNaN() && (com.blazebaal.venice.ui.Controls.cameraMode == 2 || p.phase == Pursuit.Phase.CHECK || p.custody)) { talk = min(1f, talk + dt / 0.9f); val l = lookV; outer = (outer + dt / (if (swimming) 0.55f else -0.7f)).coerceIn(0f, 1f); if (swimming) chase(dt, chaseE, l) else if (crossing) walk.gaze(faceP[0], faceP[1], faceP[2], act.z + 1.62f, l) else if (out != null) { val gx = faceP[0] - act.x; val gy = faceP[1] - act.y; val gz = faceP[2] - 0.05f - (act.z + 1.62f); val gn = max(0.3f, sqrt(gx * gx + gy * gy + gz * gz)); l[0] = gx / gn; l[1] = gy / gn; l[2] = gz / gn }      // whoever came out to you, wherever they stand
+                else { l[0] = cos(act.yaw); l[1] = sin(act.yaw); l[2] = -0.12f }
                 val q = 1f - exp(-dt * (if (swimming) 14f else 5f)); val ok = outer * outer * (3f - 2f * outer); if (outer > 0f) for (i in 0..2) eyeTo[i] = o.eye[i] + ((me[i] * chaseE[0] + me[4 + i] * chaseE[1] + me[8 + i] * chaseE[2] + me[12 + i]) - o.eye[i]) * ok else o.eye.copyInto(eyeTo); val fw = 0.07f * (1f - ok); val dl = max(0.2f, hypot(l[0], l[1])); eyeTo[0] += (me[0] * l[0] + me[4] * l[1]) / dl * fw; eyeTo[1] += (me[1] * l[0] + me[5] * l[1]) / dl * fw; for (i in 0..2) { val g = me[i] * l[0] + me[4 + i] * l[1] + me[8 + i] * l[2]; talkDir[i] += (g - talkDir[i]) * (if (talk < 0.05f) 1f else q); talkEye[i] = if (talkEye[i].isNaN() || talk < 0.05f) eyeTo[i] else talkEye[i] + (eyeTo[i] - talkEye[i]) * (1f - exp(-dt * (if (outer > 0f) 20f else 12f))) } }
             else talk = max(0f, talk - dt / 0.6f)
         } else { talk = 0f; talkEye[0] = Float.NaN; decksFor = null; feet = false; if (!up) officer?.let { it.release(); officer = null } }
