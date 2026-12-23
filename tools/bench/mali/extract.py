@@ -35,5 +35,5 @@ def made(n, v, f, *d):
     for e, k in (('vert', v), ('frag', f)): open(f'{out}/{n}.{e}', 'w').write(fill(consts[k]).replace('#version 300 es\n', h, 1))
 made('sky-fast', 'SKY_FAST_VS', 'SKY_FAST_FS'); made('water-fast', 'WATER_FLAT_VS', 'WATER_FAST_FS'); made('mobile-ldr', 'POST_VS', 'MOBILE_LDR_FS')
 made('generic-low-whole-day', 'STD_VS', 'GENERIC_LOW_FS', 'DAY', 'OPAQUE'); made('generic-low-day', 'STD_VS', 'GENERIC_LOW_FS', 'DAY'); made('ground-low-day', 'GROUND_VS', 'GROUND_LOW_FS', 'DAY')
-made('facade-low-whole-day', 'FACADE_VS', 'FACADE_LOW_FS', 'DAY', 'OPAQUE')
+made('facade-east', 'FACADE_VS', 'FACADE_FS', 'OPAQUE', 'EAST'); made('facade-low-whole-day', 'FACADE_VS', 'FACADE_LOW_FS', 'DAY', 'OPAQUE')
 print(done, 'programs')

@@ -547,8 +547,11 @@ flat out highp vec4 fD;                // the bay's own number ; bits: shuttered
 $WALL_PLAN
 float hash11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 vec3 lin(vec3 c) { return c * c; }
-const vec3 PAINT[10] = vec3[10](vec3(0.70, 0.33, 0.24), vec3(0.82, 0.62, 0.38), vec3(0.86, 0.62, 0.55), vec3(0.88, 0.58, 0.44), vec3(0.90, 0.84, 0.70),
-    vec3(0.90, 0.89, 0.85), vec3(0.66, 0.40, 0.28), vec3(0.86, 0.52, 0.30), vec3(0.72, 0.71, 0.62), vec3(0.80, 0.45, 0.40));
+// (no table: an array indexed on the fly is where old drivers fall over)
+vec3 paint(float seed) { float i = floor(fract(seed) * 10.0);
+    vec3 a = i < 1.0 ? vec3(0.70, 0.33, 0.24) : (i < 2.0 ? vec3(0.82, 0.62, 0.38) : (i < 3.0 ? vec3(0.86, 0.62, 0.55) : (i < 4.0 ? vec3(0.88, 0.58, 0.44) : vec3(0.90, 0.84, 0.70))));
+    vec3 b = i < 6.0 ? vec3(0.90, 0.89, 0.85) : (i < 7.0 ? vec3(0.66, 0.40, 0.28) : (i < 8.0 ? vec3(0.86, 0.52, 0.30) : (i < 9.0 ? vec3(0.72, 0.71, 0.62) : vec3(0.80, 0.45, 0.40))));
+    return i < 5.0 ? a : b; }
 void main() {
     vec4 w = uModel * vec4(aPos, 1.0); vec3 n = normalize(mat3(uModel) * aNrm); gl_Position = uVP * uMirror * w;
 #if defined(NIGHT) || defined(MIRROR) || defined(SPLIT)
@@ -570,9 +573,8 @@ void main() {
         else if (kind < 2.5) { fAlb = vec4(lin(vec3(0.52, 0.30, 0.22)), -2.0); vUv.y = w.z; }
         else if (kind > 3.5) fAlb = vec4(lin(vec3(0.56, 0.30, 0.22)), -3.0);
         else fAlb = vec4(lin(vec3(0.80, 0.78, 0.72)) * (n.z < -0.2 ? 0.7 : 1.0), -3.0);
-        return;
-    }
-    fAlb = vec4(lin(PAINT[int(floor(seed * 10.0)) % 10] * (0.92 + 0.16 * hash11(seed * 91.7))), floor(hash11(seed * 5.77) * 6.0));
+    } else {
+    fAlb = vec4(lin(paint(seed) * (0.92 + 0.16 * hash11(seed * 91.7))), floor(hash11(seed * 5.77) * 6.0));
     int c2 = int(aStyle.w + 0.5), bits; float bayW = aAttr.w, winW, winH; bool pn, blank = false; float groundH = max(aStyle.x, 2.5), floorH = max(aStyle.y, 2.6);
 #ifdef FAR
     pn = ((c2 >> 10) & 1) == 1; winW = 0.70 + 0.05 * float((c2 >> 13) & 15); winH = 1.30 + 0.08 * float((c2 >> 17) & 15);
@@ -588,6 +590,7 @@ void main() {
     float h1 = floorH * (pn ? 1.22 : 1.0); float hw = blank ? 0.0 : min(winW, bayW - 0.4) * 0.5; if (hw <= 0.15) hw = -9.0; fA = vec4(groundH, h1, floorH, hw);
     float s1 = pn ? 0.75 : 0.9, t1 = min(h1 - 0.45, s1 + winH * (h1 / floorH)), t2 = min(floorH - 0.45, 0.9 + winH); if (t1 - s1 < 0.6) t1 = -9.0; if (t2 - 0.9 < 0.6) t2 = -9.0;
     fB = vec4(s1, t1, t2, blank ? -9.0 : (bayW - 0.24) * 0.5); fC.w = min(h1 - 0.5, 0.5 + winH * 1.1); fD.z = min(floorH - 0.5, 0.5 + winH * 1.1);
+    }
 }
 """
     val WALL_FS = """#version 300 es
@@ -1149,12 +1152,10 @@ float archTop(int shape, float ax, float hw, float y1) {
 
 // Venetian intonaco palette (sRGB): rosso veneziano, ochre, pink, salmon, cream, white, sienna, orange, grey-green, faded red
 vec3 paint(float s) {
-    vec3 p[10];
-    p[0] = vec3(0.70, 0.33, 0.24); p[1] = vec3(0.82, 0.62, 0.38); p[2] = vec3(0.86, 0.62, 0.55); p[3] = vec3(0.88, 0.58, 0.44);
-    p[4] = vec3(0.90, 0.84, 0.70); p[5] = vec3(0.90, 0.89, 0.85); p[6] = vec3(0.66, 0.40, 0.28); p[7] = vec3(0.86, 0.52, 0.30);
-    p[8] = vec3(0.72, 0.71, 0.62); p[9] = vec3(0.80, 0.45, 0.40);
-    int i = int(floor(s * 10.0)) % 10;
-    return lin(p[i] * (0.92 + 0.16 * hash11(s * 91.7)));
+    float i = float(int(floor(s * 10.0)) % 10);
+    vec3 a = i < 1.0 ? vec3(0.70, 0.33, 0.24) : (i < 2.0 ? vec3(0.82, 0.62, 0.38) : (i < 3.0 ? vec3(0.86, 0.62, 0.55) : (i < 4.0 ? vec3(0.88, 0.58, 0.44) : vec3(0.90, 0.84, 0.70))));
+    vec3 b = i < 6.0 ? vec3(0.90, 0.89, 0.85) : (i < 7.0 ? vec3(0.66, 0.40, 0.28) : (i < 8.0 ? vec3(0.86, 0.52, 0.30) : (i < 9.0 ? vec3(0.72, 0.71, 0.62) : vec3(0.80, 0.45, 0.40))));
+    return lin((i < 5.0 ? a : b) * (0.92 + 0.16 * hash11(s * 91.7)));
 }
 // west Venice canal fronts (QA2): pink/salmon/orange intonaco reads toy-like on the industrial
 // quarter -- weathered red / ochre / sienna instead, same seed so near/far agree
@@ -1183,7 +1184,11 @@ void main() {
     vec3 t = abs(n.z) > 0.9 ? vec3(1, 0, 0) : normalize(vec3(-n.y, n.x, 0.0));
     vec3 b = cross(n, t);
 
+#ifdef EAST
+    if (false) {
+#else
     if (kind > 0.5 && kind < 1.5 && vS.x < -0.5) {
+#endif
         // ---- flat industrial roof (-class.variant in vS.x): membrane, seams, skylights; deck = asphalt
         int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
         vec2 q = vW.xy;
@@ -1275,7 +1280,12 @@ void main() {
         bool pn = ((c1 >> 12) & 1) == 1; int matC = (c1 >> 13) & 3; int strC = (c1 >> 15) & 3; bool rust = ((c1 >> 17) & 1) == 1;
         float winW = float(c2 & 255) / 100.0, winH = float((c2 >> 8) & 255) * 0.02;
         int jseed = (c2 >> 16) & 15; int balMask = (c2 >> 20) & 15;
+        
+#ifdef EAST
+        const int ind = 0; const int variant = 0;               // no industry east of -1400 (checked by the tests)
+#else
         int ind = (c1 >> 18) & 7; int variant = (c1 >> 21) & 7;
+#endif
         float u = vUv.x; float z = vUv.y; float rel = z - 1.1;
         float bayC = vA.x, bayW = vA.w; float lu = u - bayC;
         if (ind > 0) {

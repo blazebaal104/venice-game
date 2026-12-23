@@ -92,7 +92,7 @@ object Bench {
     // and what doesn't.
     private val PARTS = linkedMapOf("facade" to listOf("facade"), "landmarks" to listOf("landmarks"), "city" to listOf("generic", "detail", "veg", "grass"),
         "water" to listOf("water"), "refl" to listOf("refl"), "sky" to listOf("sky"), "ground" to listOf("ground"), "boats" to listOf("boats", "moored"),
-        "post" to listOf("post"), "fx" to listOf("fx", "gulls"), "dash" to listOf("dash"), "shadow" to listOf("shadow", "boatshadow"), "bloom" to listOf("bloom"),
+        "post" to listOf("post"), "fx" to listOf("fx", "gulls"), "dash" to listOf("dash"), "hud" to listOf("hud"), "shadow" to listOf("shadow", "boatshadow"), "bloom" to listOf("bloom"),
         // two of the renderer's own savings, taken away: a negative cost is what they save on this phone
         "x_opaque" to listOf("opaque"), "x_cull" to listOf("cull"), "x_walls" to listOf("fastwall"), "x_pixels" to listOf("fastpix"))
     private val SWEEP = floatArrayOf(1f, 0.75f, 0.67f, 0.5f)
