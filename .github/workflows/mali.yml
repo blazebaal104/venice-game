@@ -21,9 +21,9 @@ jobs:
         if: steps.c.outputs.cache-hit != 'true'
         run: |
           sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
-          sudo apt-get update -qq && sudo apt-get build-dep -y -qq mesa > /dev/null && cd ~ && apt-get source -qq mesa > /dev/null 2>&1
+          sudo apt-get update -qq && sudo apt-get build-dep -y -qq mesa > /dev/null && cd ~ && (apt-get source -qq mesa > /dev/null 2>&1 || true); ls -d ~/mesa-*
           cd ~/mesa-*/
-          (meson setup b --prefix=$HOME/mali-gl -Dgallium-drivers=panfrost -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Degl=enabled -Dgbm=enabled -Dllvm=disabled -Dgallium-va=disabled -Dgallium-vdpau=disabled -Dgallium-xa=disabled -Dgallium-opencl=disabled -Dtools=drm-shim -Dbuildtype=release || meson setup b2 --prefix=$HOME/mali-gl -Dgallium-drivers=panfrost -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Dllvm=disabled -Dtools=drm-shim) > /tmp/setup.log 2>&1; tail -5 /tmp/setup.log
+          set +e; (meson setup b --prefix=$HOME/mali-gl -Dgallium-drivers=panfrost -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Degl=enabled -Dgbm=enabled -Dllvm=disabled -Dgallium-va=disabled -Dgallium-vdpau=disabled -Dgallium-xa=disabled -Dgallium-opencl=disabled -Dtools=drm-shim -Dbuildtype=release || meson setup b2 --prefix=$HOME/mali-gl -Dgallium-drivers=panfrost -Dvulkan-drivers= -Dplatforms= -Dglx=disabled -Dllvm=disabled -Dtools=drm-shim) > /tmp/setup.log 2>&1; tail -5 /tmp/setup.log
           D=$([ -f b/build.ninja ] && echo b || echo b2); ninja -C $D install > /tmp/ninja.log 2>&1 || tail -30 /tmp/ninja.log
           cd ~ && git clone -q --depth 1 https://gitlab.freedesktop.org/mesa/shader-db.git && cd shader-db && make run > /tmp/sdb.log 2>&1 || tail -20 /tmp/sdb.log; cp run ~/mali-gl/ ; find ~/mali-gl -name "*.so*" | head -20
       - name: Count

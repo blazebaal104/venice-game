@@ -57,4 +57,17 @@ fun perfTests(world: WorldMap, test: (String, () -> String) -> Unit) {
         need(wrong == 0) { "$wrong of $all wound backwards (${"%.2f".format(100 * wrongA / area)} % of the area): $bad" }
         need(all > 20000) { "only $all triangles looked at" }; "$all triangles"
     }
+    test("city walls: what the fast wall shader takes for constant over a triangle is") {
+        val m = CityMesher(); val n = HashMap<String, Int>(); fun c(k: String) { n[k] = (n[k] ?: 0) + 1 }; var maxQ = 0f; var tiles = 0
+        val rnd = java.util.Random(3); val all = (0..260).mapNotNull { val (qx, qy) = world.tileCoords(-3600f + rnd.nextFloat() * 6400f, -2300f + rnd.nextFloat() * 4300f); world.tile(qx, qy) }.distinctBy { it.tx to it.ty }.filter { it.buildings.isNotEmpty() }.take(120)
+        for (t in all) { tiles++; for ((what, a) in listOf("near" to m.build(t).facade, "far" to CityLod.build(t))) { val s = FSTRIDE; val west = t.ox < -1400f
+            for (i in 0 until a.size / (3 * s)) { val b = i * 3 * s; c("$what triangles")
+                for (k in 3..5) if (abs(a[b + k] - a[b + s + k]) > 0.02f || abs(a[b + k] - a[b + 2 * s + k]) > 0.02f) { c("$what normal differs"); break }
+                for (k in 8..15) if (a[b + k] != a[b + s + k] || a[b + k] != a[b + 2 * s + k]) c("$what attribute ${k - 8} differs, kind ${a[b + 10]}")
+                val kind = a[b + 10]; val wall = kind <= 0.5f; val lod = a[b + 14] < -0.5f
+                if (wall && (what == "far") != lod) c("$what wall with lod $lod")
+                if (!west) { if (wall) { val ind = if (lod && a[b + 12] < -0.5f) 1 else if (!lod) ((a[b + 14] + 0.5f).toInt() shr 18) and 7 else 0; if (ind > 0) c("$what industrial wall in the east") } else if (kind < 1.5f && a[b + 12] < -0.5f) c("$what industrial roof in the east") }
+                for (k in 0..2) { val p = b + k * s; val q = b + (k + 1) % 3 * s; maxQ = max(maxQ, sqrt((a[p] - a[q]).pow(2) + (a[p + 1] - a[q + 1]).pow(2) + (a[p + 2] - a[q + 2]).pow(2))) } } } }
+        "$tiles tiles, longest edge $maxQ m: " + n.toSortedMap()
+    }
 }
