@@ -20,6 +20,10 @@ object FishingRun {
     val on get() = JobBook.active == JobBook.FISHER.id
     /** you are away from the wheel: no driving control works, the boat lies where it is and sways */
     val away get() = on && (f.away || visit.busy || f.gear.busy)
+    /** a card or the receipt is up */
+    val reading get() = f.phase == Fishing.Phase.CARD || visit.ashore || f.gear.step == com.blazebaal.venice.core.SetGear.Step.SORT
+    /** the player's own look about while there is nothing to do but wait (rad): it goes back by itself once the finger is off */
+    @Volatile var peekYaw = 0f; @Volatile var peekPitch = 0f; @Volatile var peeking = false
     /** moored at the Pescheria: the crate ashore, the scale, the receipt (core/FishMarket) */
     val visit = MarketVisit()
     /** the market is open now; you can moor there, or what is missing; you are on your way there, with the catch */
@@ -121,7 +125,7 @@ object FishingRun {
         }
         hudFault?.let { hudFault = null; throw it }
         clockT -= dt
-        if (clockT <= 0f) { val w = com.blazebaal.venice.live.Weather; f.mood = com.blazebaal.venice.core.Tide.mood(System.currentTimeMillis(), w.rainIntensity(), w.windKmh); clockT = 5f; val c = Calendar.getInstance(); hour = c.get(Calendar.HOUR_OF_DAY); month = c.get(Calendar.MONTH) + 1; dow = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1 }          // 1 Monday .. 7 Sunday
+        if (clockT <= 0f) { val w = com.blazebaal.venice.live.Weather; f.mood = com.blazebaal.venice.core.Tide.mood(System.currentTimeMillis(), w.rainIntensity(), w.windKmh); clockT = 5f; val c = Calendar.getInstance(); hour = c.get(Calendar.HOUR_OF_DAY); month = c.get(Calendar.MONTH) + 1; dow = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1; if (com.blazebaal.venice.SelfTest.on) { hour = 10; dow = 3 } }          // 1 Monday .. 7 Sunday
         ev.clear()
         val rialto = FishData.markets.first(); val m = FishData.marketAt(x, y); open = rialto.isOpen(dow, hour)
         while (true) when (asks.poll() ?: break) {

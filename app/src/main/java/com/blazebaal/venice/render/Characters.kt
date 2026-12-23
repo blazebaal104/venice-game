@@ -2771,7 +2771,7 @@ void main() {
     vec3 v = normalize(uCam - vP);
     float ao = 1.0, rough = 0.6;
     if (uHasOrm > 0.5) { vec3 orm = texture(uTex2, vUv).rgb; ao = mix(1.0, orm.r, 0.85); rough = orm.g; }
-    if (skin) rough = clamp(uHasOrm > 0.5 ? rough : 0.55, 0.36, 0.78);
+    if (skin) rough = clamp(uHasOrm > 0.5 ? rough : 0.55, uWorld > 0.5 ? 0.56 : 0.36, 0.82);     // out of doors arms and legs shone like wet clay beside the face
     else if (hair) rough = 0.42;
     else if (uKind == 4) rough = 0.06;
     else if (uKind == 3) rough = 0.35;
@@ -2795,12 +2795,13 @@ void main() {
         vec3 d = Cs[i] * wr;
         // light scattered under the skin; out on the water a lot weaker: with the low sun behind them the hands at the
         // helm went a flat dark red (all scatter, no light)
-        if (skin) d += Cs[i] * vec3(0.55, 0.16, 0.1) * max(wr - max(nl, 0.0), 0.0) * (uWorld > 0.5 ? 0.3 : 1.0);
+        if (skin) d += Cs[i] * (uWorld > 0.5 ? vec3(0.10, 0.055, 0.045) : vec3(0.55, 0.16, 0.1)) * max(wr - max(nl, 0.0), 0.0);
         dif += d;
         float sp = ggx(n, v, Ls[i], rough);
         if (hair) { vec3 hv = normalize(v + Ls[i]); sp = 0.5 * pow(1.0 - abs(dot(n, hv)), 6.0) * max(nl, 0.0) + sp * 0.5; }
         spec += Cs[i] * sp;
     }
+    if (skin && uWorld > 0.5) { spec *= 0.6; if (uKind == 2 || uKind == 11) alb = mix(vec3(lum(alb)), alb, 0.84); }
     vec3 col = alb * (dif + amb) * ao + spec * (uKind == 4 ? 2.5 : 1.0) * mix(ao, 1.0, 0.5);
     // a bright edge where the rim light grazes (more on skin and hair)
     float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);

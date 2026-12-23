@@ -192,7 +192,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         crate[0] = deck.ice[0]; crate[1] = deck.ice[1]; crate[2] = deck.ice[2] + 0.35f; crate[3] = facing(crate[0], crate[1]) - PI2
         val hl = haul; trapShown = false; roped = false
         if (hl != null && hl.busy) { up = true; stowed(); baited = false; bail = 0f; hookHangs(); hauling(hl, out, f.side); return }
-        if (v != null && v.aboard) { up = true; stowed(); baited = false; bail = 0f; hookHangs(); unload(v.t, v.side); return }
+        if (v != null && v.aboard) { up = true; stowed(); baited = false; bail = 0f; hookHangs(); if (v.home) reload(v.homeT, v.side) else unload(v.t, v.side); return }
         up = p > Fishing.Phase.READY
         when (p) {
             Fishing.Phase.FREE, Fishing.Phase.READY -> { sit(); stowed(); act.bend = 0f; act.twist = 0f; act.lean = 0f; baited = false; bail = 0f; elev = 1.05f; side = LEFTW; fwd = AHEAD; left = LEFT0; high = HOLD; hookHangs(); wide(0f, f.side) }
@@ -568,6 +568,17 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
             q[0] = crate[0] + c * 0.262f; q[1] = crate[1] + s * 0.262f; q[2] = z; ax[0] = -s; ax[1] = c; ax[2] = 0f; set(palm3, q, ax, c, s, -0.3f); act.right = palm3
             q[0] = crate[0] - c * 0.262f; q[1] = crate[1] - s * 0.262f; set(palm4, q, ax, -c, -s, -0.3f); act.left = palm4 }
         wide(min(t, 3f), -sd)
+    }
+    /** the empty crate down on the ice box, and back to the wheel */
+    private fun reload(t: Float, sd: Float) {
+        val i = deck.ice; val a = facing(i[0], i[1]); val near = 1f - ramp(t, 1.2f, 1.8f); standAt(a); stepTo(i[0], i[1], near, a)
+        val k = 1f - ramp(t, 0.15f, 0.95f); act.bend = reachDown(crate[2] + 0.08f - deck.floor) * bump(t, 0.1f, 0.85f, 1.05f, 1.7f); act.lean = 0f; act.twist = 0f; act.lookPitch = 0.4f * near
+        put(q, 0.37f, 0f, 0.88f); crate[0] = lerp(crate[0], q[0], k); crate[1] = lerp(crate[1], q[1], k); crate[2] = lerp(crate[2], q[2], k) + 0.05f * sin(PI.toFloat() * k)
+        if (t < 1.1f) { val c = cos(crate[3]); val s = sin(crate[3]); val z = crate[2] + 0.075f
+            q[0] = crate[0] + c * 0.262f; q[1] = crate[1] + s * 0.262f; q[2] = z; ax[0] = -s; ax[1] = c; ax[2] = 0f; set(palm3, q, ax, c, s, -0.3f); act.right = palm3
+            q[0] = crate[0] - c * 0.262f; q[1] = crate[1] - s * 0.262f; set(palm4, q, ax, -c, -s, -0.3f); act.left = palm4 }
+        if (t > 1.8f) { walk(1f - ramp(t, 2.0f, 3.6f), a); act.yaw = lerpA(act.yaw, act.yaw + 3.1f, bump(t, 1.8f, 2.4f, 3.1f, 3.6f)); if (t > 3.65f) sit() }
+        wide(1f, -sd)
     }
     private fun pack(t: Float, out: Float, sd: Float) {
         val rx = facing(rest[0], rest[1])

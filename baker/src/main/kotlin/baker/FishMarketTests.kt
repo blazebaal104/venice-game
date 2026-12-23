@@ -73,7 +73,8 @@ fun fishMarketTests(assets: File, world: WorldMap, test: (String, () -> String) 
                 seen = seen or (1 shl v.phase.ordinal); if (v.phase == MarketVisit.Phase.PAID && v.t > 4f) v.leave()
                 if (v.phase == MarketVisit.Phase.OUT) break
                 near("the boat", floatArrayOf(v.bx, v.by, 0f), 0.12f); v.pose(dt); st.visit = v; st.update(dt, f, FloatArray(3))
-                if (v.aboard) { need(st.up) { "not up" }; if (st.act.body == Act.Body.STAND) near("you aboard", floatArrayOf(st.act.x, st.act.y, st.act.z), 0.075f); near("the crate aboard", st.crate, 0.08f); if (v.t > 3.0f) hands("you aboard", st.act) }
+                if (v.ashore) { was.remove("you aboard"); was.remove("the crate aboard"); held["you aboard"] = 0f } else { was.remove("you"); was.remove("the crate") }
+                if (v.aboard) { need(st.up) { "not up" }; if (st.act.body == Act.Body.STAND) near("you aboard", floatArrayOf(st.act.x, st.act.y, st.act.z), 0.075f); near("the crate aboard", st.crate, 0.08f); if (v.t > 3.0f && !v.home || v.home && v.homeT < 1.1f) hands("you aboard", st.act) }
                 if (v.ashore) {
                     near("you", floatArrayOf(v.me.x, v.me.y, v.me.z), 0.08f); near("the crate", v.crate, 0.08f); near("the fishmonger", floatArrayOf(v.monger.x, v.monger.y, v.monger.z), 0.05f); hands("you", v.me); hands("the fishmonger", v.monger)
                     if (v.cut == cut) { near("the camera", v.eye, 0.12f) } else { was.remove("the camera"); was["the camera"] = v.eye.copyOf() }; cut = v.cut
@@ -87,7 +88,7 @@ fun fishMarketTests(assets: File, world: WorldMap, test: (String, () -> String) 
             if (t > longest) longest = t; if (id == "starter" && way == 0f) out.add("$count fish, ${loads.size} lines, ${"%.0f".format(t)} s")
         }
         need(most < 0.95f) { "a hand $most m from its shoulder: $where" }
-        need(longest < 60f) { "a visit of $longest s" }
+        need(longest < 72f) { "a visit of $longest s" }
         // given up half way: nothing sold, nothing lost
         val f = Fishing(1L); f.hold.add(Fishing.Catch(FishData.species[0], 20f, 0.3f, 0L, "nord")); val v = MarketVisit(); val p = Pescheria.point(); v.moor(p.x + p.nx * 3f, p.y + p.ny * 3f, Pescheria.rot, 0f, "starter", f.weigh(mk, 0L)); repeat(600) { v.update(1 / 60f) {} }; v.abort(); need(!v.busy && !v.linesOn && f.hold.size == 1) { "given up" }
         "${out.joinToString("; ")}; farthest hand ${"%.2f".format(most)} m ($where)"

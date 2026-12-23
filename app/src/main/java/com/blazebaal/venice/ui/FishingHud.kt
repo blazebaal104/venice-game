@@ -208,6 +208,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         val l = f.landing; val t = when (l.step) { Landing.Step.AIM -> if (netId < 0) "TRASCINA: PORTA IL GUADINO SOTTO IL PESCE" else "LASCIA PER ALZARE"; Landing.Step.LIFT -> ""; Landing.Step.BACK -> "MANCATO! RIPROVA"; else -> "" }
         if (t.isNotEmpty()) shaded(t, b.arcX, b.lay.h - b.lay.margin - 14 * s, b.lay.w * 0.6f, 16f, if (netId >= 0) mix(gold, Color.WHITE, 0.4f * pk) else Theme.TEXT)
     }
+    private var peekId = -1; private var peekX = 0f; private var peekY = 0f
     private var netId = -1; private var netX = 0f; private var netY = 0f
     private fun lesson(r: RectF, ph: Phase) {
         val (n, t) = when (ph) {
@@ -290,8 +291,9 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
                 if (on(b.keep(a))) { tick(); FishingRun.keep() } else if (on(b.free(a))) { tick(); FishingRun.letGo() }
                 else if (on(b.pic(a))) { if (spinA < 0) { spinA = id; ax = x; ay = y } else if (spinB < 0) { spinB = id; bx = x; by = y } }
             }
-            else -> FishingRun.tap()
+            else -> { FishingRun.tap(); if (peekId < 0) { peekId = id; peekX = x; peekY = y } }
         }
+        if (ph == Phase.WAIT && peekId < 0) { FishingRun.tap(); peekId = id; peekX = x; peekY = y }
         return true
     }
     private fun apart(x: Float, y: Float) = sqrt(x * x + y * y)
@@ -300,6 +302,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         val b = box ?: return
         if (id == castId) FishingRun.aim = FishBoxes.aim(x - castX, b.lay.w)
         if (id == rodId) steer(x)
+        if (id == peekId) { if (abs(x - peekX) > 6 * s || FishingRun.peeking) { FishingRun.peeking = true; FishingRun.peekYaw = (FishingRun.peekYaw - (x - peekX) / b.lay.w * 2.6f).coerceIn(-2.4f, 2.4f); FishingRun.peekPitch = (FishingRun.peekPitch + (y - peekY) / b.lay.h * 1.2f).coerceIn(-0.35f, 0.5f); peekX = x; peekY = y } }
         if (id == netId) { FishingRun.net((x - netX) / (b.lay.w * 0.22f), (netY - y) / (b.lay.h * 0.45f)); netX = x; netY = y }
         if (id == swipeId && swipeY - y > 34 * s) { swipeId = -1; FishingRun.strike() }
         if (id == spinA || id == spinB) {
@@ -316,6 +319,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         if (reelId >= 0 && (all || id == reelId)) { reelId = -1; FishingRun.reel(false) }
         if (rodId >= 0 && (all || id == rodId)) { rodId = -1; FishingRun.rod(0f) }
         if (all || id == swipeId) swipeId = -1
+        if (peekId >= 0 && (all || id == peekId)) { peekId = -1; FishingRun.peeking = false }
         if (netId >= 0 && (all || id == netId)) { netId = -1; if (!all) FishingRun.scoop() }
         if (all) { spinA = -1; spinB = -1 } else if (id == spinB) spinB = -1 else if (id == spinA) { spinA = spinB; ax = bx; ay = by; spinB = -1 }
     }

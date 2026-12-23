@@ -33,17 +33,22 @@ class MarketScene(private val ctx: Context, private val s: FishingScene) {
         v.pose(dt)
         if ((open || v.busy) && d < 110f) { val a = monger ?: Actor(ctx).also { monger = it; if (who.isEmpty()) who = someone() }; a.want(who); a.update(frame, v.monger, dt) } else { monger?.release(); monger = null }
         // you: loaded while the boat glides in, out of sight until you step over the side (a jump that long is a cut, not a walk)
-        if (v.busy && !(v.phase == MarketVisit.Phase.BACK || v.phase == MarketVisit.Phase.PUSH)) { val a = me ?: Actor(ctx).also { me = it }; a.want(look); a.update(frame, if (v.ashore) v.me else away, dt) } else { me?.release(); me = null }
+        if (v.busy && !(v.home || v.phase == MarketVisit.Phase.PUSH)) { val a = me ?: Actor(ctx).also { me = it }; a.want(look); a.update(frame, if (v.ashore) v.me else away, dt) } else { me?.release(); me = null }
         if (v.ashore) { val l = v.loads; val i = v.fish; if (i in l.indices) s.fish(l[i].sp.id); for (k in 0 until min(3, v.inCrate)) s.fish(l[l.size - v.inCrate + k].sp.id); for (k in 1..min(3, v.done)) s.fish(l[v.done - k].sp.id) }
         else if (v.busy) for (k in 0 until min(3, v.loads.size)) s.fish(v.loads[k].sp.id)
     }
     /** the same face every day: white shirt and the blue trousers of the trade */
     private fun someone(): String { val r = java.util.Random(1907L); var l = Look.random(r); var n = 0; while (n++ < 80 && !Presets.byId(l.preset).canClothes) l = Look.random(r); return JobRules.Uniform(2, 1, 2, 3).on(l).encode() }
-    fun release() { near = false; props.release(); monger?.release(); monger = null; me?.release(); me = null; board.release(); figures.release(); figure = ""; figureOf = -1f }
-    fun lost() { near = false; props.lost(); monger?.dropContext(); monger = null; me?.dropContext(); me = null; board.lost(); figures.lost(); figure = ""; figureOf = -1f }
+    fun release() { near = false; pole?.release(); pole = null; plank?.release(); plank = null; plate.release(); props.release(); monger?.release(); monger = null; me?.release(); me = null; board.release(); figures.release(); figure = ""; figureOf = -1f }
+    fun lost() { near = false; pole = null; plank = null; plate.lost(); props.lost(); monger?.dropContext(); monger = null; me?.dropContext(); me = null; board.lost(); figures.lost(); figure = ""; figureOf = -1f }
 
     private fun at(x: Float, y: Float, z: Float, a: Float, o: FloatArray = m): FloatArray { loc.fill(0f); val c = cos(a); val n = sin(a); loc[0] = c; loc[1] = n; loc[4] = -n; loc[5] = c; loc[10] = 1f; loc[12] = x; loc[13] = y; loc[14] = z; loc[15] = 1f; return Mat4.mul(frame, loc, o) }
     private var cx = 0f; private var cy = 0f; private var far = 0f
+    private var pole: Mesh? = null; private var plank: Mesh? = null; private val plate = PaintedFace(768, 288)
+    private fun berth(p: Program) {
+        val a = pole ?: Mesh(GearMesh.pole(2.6f)).also { pole = it }; val b = plank ?: Mesh(GearMesh.boardFrame()).also { plank = it }
+        p.mat4("uModel", at(Pescheria.POLE_A, Pescheria.POLE_Y, 0f, 0f)); a.draw(); p.mat4("uModel", at(Pescheria.POLE_B, Pescheria.POLE_Y, 0f, 0.7f)); a.draw(); p.mat4("uModel", at(Pescheria.SIGN_X, Pescheria.SIGN_Y, Pescheria.DECK, 0f)); b.draw()
+    }
     /** what is solid, with the world's shader; [gear]: binds the gear's picture */
     fun draw(p: Program, camX: Float, camY: Float, gear: () -> Unit) {
         if (!near) return
@@ -54,14 +59,14 @@ class MarketScene(private val ctx: Context, private val s: FishingScene) {
         s.piece(p, at(Pescheria.BENCH_X, Pescheria.BENCH_Y, q, 0f), FishingScene.TABLE, lod)
         if (!shut) {
             s.piece(p, at(Pescheria.SCALE_X, Pescheria.BENCH_Y, Pescheria.TOP, 0f), FishingScene.SCALE, lod); s.piece(p, at(Pescheria.SOLD_X, Pescheria.BENCH_Y, Pescheria.TOP, 1.5708f), FishingScene.CRATE, lod)
-            if (v.ashore || v.phase == MarketVisit.Phase.BACK || v.phase == MarketVisit.Phase.PUSH) s.piece(p, at(v.crate[0], v.crate[1], v.crate[2], v.crate[3]), FishingScene.CRATE, lod)
+            if (v.ashore) s.piece(p, at(v.crate[0], v.crate[1], v.crate[2], v.crate[3]), FishingScene.CRATE, lod)
         }
         if (props.bind(p)) {
             if (shut) props.draw(p, at(Pescheria.BENCH_X, Pescheria.BENCH_Y, q, 0f), 4, lod) else props.draw(p, at(Pescheria.ICE_X, Pescheria.BENCH_Y - 0.05f, q, 0f), 0, lod)
             props.draw(p, at(8.5f, 1.62f, q, 0f), 1, lod); props.draw(p, at(Pescheria.BENCH_X - 0.1f, Pescheria.BENCH_Y - 0.12f, Pescheria.LAMP_Z, 0f), 2, lod); props.draw(p, at(Pescheria.BOARD_X, Pescheria.BOARD_Y, q, 0.12f), 3, lod)
             if (v.money) props.draw(p, at(v.moneyP[0], v.moneyP[1], v.moneyP[2], v.moneyYaw), 5, 0)
         }
-        gear()
+        gear(); berth(p)
     }
     /** the crate while it is still aboard: on the ice box, then in your hands ([boat] the boat's frame) */
     fun aboard(p: Program, boat: FloatArray, stage: FishStage) {
@@ -79,7 +84,7 @@ class MarketScene(private val ctx: Context, private val s: FishingScene) {
     fun fishes(q: Program, boat: FloatArray, st: FishStage) {
         if (!near) return; val l = v.loads
         if (v.phase == MarketVisit.Phase.MOOR || v.aboard) { Mat4.mul(boat, inCrate(st), m2); for (k in 0 until min(3, l.size)) lie(q, m2, k, l[k]); return }
-        if (!v.ashore && v.phase != MarketVisit.Phase.BACK) return
+        if (!v.ashore) return
         at(v.crate[0], v.crate[1], v.crate[2], v.crate[3], m2); for (k in 0 until min(3, v.inCrate)) lie(q, m2, k, l[l.size - v.inCrate + k])
         val sold = if (v.fish >= 0) v.fish else if (v.phase == MarketVisit.Phase.UNLOAD) 0 else v.done
         at(Pescheria.SOLD_X, Pescheria.BENCH_Y, Pescheria.TOP, 1.5708f, m2); for (k in 1..min(3, sold)) lie(q, m2, (sold - k) % 3, l[sold - k])
@@ -94,6 +99,10 @@ class MarketScene(private val ctx: Context, private val s: FishingScene) {
         // the slate leans back nine degrees
         at(Pescheria.BOARD_X, Pescheria.BOARD_Y, Pescheria.QUAY, 0.12f, m2); face(m2, 0f, 0.74f * 0.1564f - 0.004f, 0.74f * 0.9877f, 0.1564f, 0.9877f, 0.365f, 0.425f)
         val lamp = if (open) night * 0.35f * glow else 0f; board.draw(q, m, quad, sky[0] * 0.9f + lamp, sky[1] * 0.9f + lamp * 0.85f, sky[2] * 0.9f + lamp * 0.6f)
+        // the berth's board, to the canal and to the quay
+        plate.paint("a") { c -> c.drawColor(Color.rgb(12, 46, 108)); ink.style = Paint.Style.STROKE; ink.strokeWidth = 10f; ink.color = Color.rgb(236, 238, 228); c.drawRect(14f, 14f, 754f, 274f, ink); ink.style = Paint.Style.FILL; ink.textAlign = Paint.Align.CENTER; ink.typeface = BOLD; ink.textSize = 92f; c.drawText("ORMEGGIO", 384f, 112f, ink); c.drawText("PESCATORI", 384f, 196f, ink); ink.textSize = 40f; ink.color = Color.rgb(250, 214, 120); c.drawText("riservato allo scarico del pescato", 384f, 248f, ink) }
+        at(Pescheria.SIGN_X, Pescheria.SIGN_Y, Pescheria.DECK, 0f, m2); face(m2, 0f, -0.060f, 2.07f, 0f, 1f, 0.86f, 0.322f); plate.draw(q, m, quad, sky[0] * 0.9f, sky[1] * 0.9f, sky[2] * 0.9f)
+        at(Pescheria.SIGN_X, Pescheria.SIGN_Y, Pescheria.DECK, 3.1415927f, m2); face(m2, 0f, -0.060f, 2.07f, 0f, 1f, 0.86f, 0.322f); plate.draw(q, m, quad, sky[0] * 0.9f, sky[1] * 0.9f, sky[2] * 0.9f)
         if (!open && !v.busy) return
         val now = v.shown; if (now != figureOf) { figureOf = now; figure = String.format(Locale.ITALY, "%.3f", now) }
         figures.paint(figure) { c -> c.drawColor(Color.rgb(14, 30, 20)); ink.textAlign = Paint.Align.RIGHT; ink.typeface = MONO; ink.textSize = 72f; ink.color = Color.rgb(140, 255, 150); c.drawText(figure, 196f, 73f, ink); ink.textSize = 34f; c.drawText("kg", 246f, 73f, ink) }
