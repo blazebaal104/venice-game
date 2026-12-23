@@ -71,3 +71,4 @@ What I build, OUTSIDE, on pontoon, quay and door: officers at work round the clo
 
 ## 23 Dec, 18:40
 - **RELEASING #152 (performance)**: please wait with your next merge until it is in, we have crossed three times. After it: the light walls are Shaders.WALL_*, chosen by `wallFor` in GameRenderer; by day the light programs are compiled with DAY. New render/ files that use Settings or GLES31 go in the editor exclude list.
+- **#152 is in main and released (build 593).** RELEASING is off, merge freely. I still hold the performance files listed at 15:00.
