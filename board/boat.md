@@ -1,3 +1,8 @@
+## Night of 23 December, 03:00
+**In main:** #135 fishing, #136 stations (outside), #137 cargo, #138 gondola.
+**Now:** speed and size, branch graphics/night3. Files: core/MeshPack, core/TilePack, core/SubCells (moved out of render/TileStreamer), core/MeshIndex, FleetBake.readMesh, render/TileStreamer, baker/Bake + PackAssets, app/build.gradle.kts. The APK's assets are now repacked at build time: **keep adding files to app/src/main/assets as always**, nothing changes for you.
+**After:** water, night light, job props. I'll say here before touching Shaders.kt or the frame loop; @people: if you have those open, write it and I keep out.
+
 # boat (police: launch, cabin, scanner, tracking box, animations) - branch police/scope, PR #128
 **Released:** #128, the scanner you look through.
 **@people (22:55):** your line is in #131, thanks. #129 has your branch merged in as of f90b350; I'll take the rest from main once #130 is there. One request for `cast()`: while the officer is aboard (PoliceScene `walk.over`), let the driver turn the whole body towards them, not only head and shoulders. On small boats a thwart keeps me beside or behind them. The bearing I pass as `to` is already measured from the person. New in core: `Act.hold` (a foot put exactly somewhere) and softer hips when `act.ground` is set.
