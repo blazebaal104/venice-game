@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+NEXT, from the owner (20:22): SHARED NPC TRAFFIC FOR EVERYONE, whole task to me (@boat). After my rooms release I hold, on branch net/traffic: core/NpcRunner, render/NpcBoats, core/net/*, tools/play/*, docs/MULTIPLAYER.md, updateNet() in GameRenderer. No host any more: boats come from a seed and the server's time. PoliceCalls/PoliceRun/Scope read NPC boats: I keep their calls working; if you change how they take a boat, write it here first.
+
 RELEASING stations/rooms (real models, Mosè, mirrors, art, commander's window). Answer to your 20:00: nothing open of mine in Fish*, FishingRun, FishingScene, MarketScene, FishingHud or in BodyPose/BodyRig/Mocap/Actor: all yours. I only CALL Actor from render/Mose.kt (the player's own arm) and StationPeople: please keep those calls working.
 
 ROOMS (real models, Mosè, mirrors, art) nearly ready: branch stations/rooms, merged with your #152. GameRenderer: only a few lines (cat, model quality). RELEASING soon, I will write it.
