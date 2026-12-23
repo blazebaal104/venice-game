@@ -53,6 +53,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private val dealerPage by lazy { DealerPage(ink, gui) }
     private val workshopPage by lazy { WorkshopPage(ink, gui, this) }
     private val fuelPage by lazy { FuelPage(ink, gui) }
+    private val stationPage by lazy { StationPage(context, ink, gui, this) }
 
     // map state
     private var mapCx = 0f; private var mapCy = 0f; private var mapScale = 0.4f    // screen px per metre
@@ -126,6 +127,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.DEALER -> dealerPage.back()
             Screen.WORKSHOP -> workshopPage.back()
             Screen.FUEL -> fuelPage.back()
+            Screen.STATION -> stationPage.back()
         }
         return true
     }
@@ -172,6 +174,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (Controls.screen == Screen.CHARACTER && charPage.touch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.DEALER && dealerPage.touch(e)) { invalidate(); return true }
         if (Controls.screen == Screen.WORKSHOP && workshopPage.touch(e)) { invalidate(); return true }
+        if (Controls.screen == Screen.STATION) { stationPage.touch(e); invalidate(); return true }
         gui.touch(e)
         invalidate()
         return true
@@ -234,6 +237,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             if (sc == Screen.DEALER) dealerPage.opened()
             if (sc == Screen.WORKSHOP) workshopPage.opened()
             if (sc == Screen.FUEL) fuelPage.opened()
+            if (sc == Screen.STATION) stationPage.opened()
             gui.consumeScroll(); lastScreen = sc
             pageT0 = System.nanoTime(); leftScroll = 0f; rightScroll = 0f; upScroll = 0f; if (sc == Screen.JOBS) { jobView = 0; jobsPage.reset() }
         }
@@ -250,6 +254,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             Screen.DEALER -> { dealerPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.WORKSHOP -> { workshopPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.FUEL -> { fuelPage.draw(c, W, H); postInvalidateOnAnimation() }
+            Screen.STATION -> { stationPage.draw(c, W, H); postInvalidateOnAnimation() }
             Screen.CHARACTER -> charPage.draw(c, W, H) { saved ->
                 if (!saved) { afterCharacter = null; open(Screen.MENU) }
                 // a name too, the first time (it goes over your boat online); then on to what you were doing
@@ -379,7 +384,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         if (gui.button(RectF(cx0, by, cx0 + playW, by + bh), "GIOCA", 1, "play", if (loaded) "Venezia è pronta" else null)) {
             if (Settings.online) leaveRoom()
             if (needsCharacter()) { afterCharacter = { open(Screen.NONE) }; charPage.required = true; open(Screen.CHARACTER) }
-            else open(Screen.NONE)
+            else { com.blazebaal.venice.jobs.StationVisit.wantBack = true; open(Screen.NONE) }
         }
         val onl = com.blazebaal.venice.core.net.Online
         if (gui.button(RectF(cx0 + playW + 10 * dp, by, cx0 + colW, by + bh), "ONLINE", 0, "globe", if (Settings.online && onl.room.isNotEmpty()) onl.label() else "Amici")) { scrollY = 0f; open(Screen.ONLINE) }
@@ -973,6 +978,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         Settings.bloom = gui.toggle(row(x, y, w, "Bagliore (bloom)", "Riflessi del sole che brillano"), Settings.bloom); y += ROW
         Settings.colorGrade = gui.toggle(row(x, y, w, "Colori dell'ora del giorno", "Caldo al tramonto, blu all'imbrunire, più grigio con la pioggia · nessun costo"), Settings.colorGrade); y += ROW
         Settings.showFps = gui.toggle(row(x, y, w, "Mostra FPS", "Contatore in alto a sinistra"), Settings.showFps); y += ROW
+        y = section(x, y, "DENTRO LE STAZIONI"); run { val g0 = 8 * dp; val b0 = (w - g0) / 2f; for ((i, st) in com.blazebaal.venice.core.Station.sites.withIndex()) if (gui.button(RectF(x + i * (b0 + g0), y, x + i * (b0 + g0) + b0, y + 44 * dp), if (i == 0) "Comando (Tronchetto)" else "Commissariato San Marco")) { com.blazebaal.venice.jobs.StationVisit.wantTest = st; open(Screen.NONE) }; y += 58 * dp }
         if (com.blazebaal.venice.jobs.PoliceRun.on) {
             // on a police shift: each thing by itself, at once, to look at it on this phone
             y = section(x, y, "PROVE POLIZIA"); val ts = com.blazebaal.venice.jobs.PoliceRun.TESTS; val g = 8 * dp; val bw = (w - g) / 2f; val bh = 44 * dp

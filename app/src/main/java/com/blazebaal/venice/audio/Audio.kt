@@ -34,6 +34,14 @@ object Audio {
     @Volatile var paused = false
     /** on the main menu: the world is silent (you can't see it), only the buttons make a sound */
     @Volatile var menu = true
+    // ---- inside a building (jobs/StationVisit): the world outside goes dull and far, what is in the room has a bus of its own. [roomTone]: the room's own sound, looped
+    @Volatile var room = false; @Volatile var roomTone: ShortArray? = null
+    private class Shot(val pcm: ShortArray, val l: Float, val r: Float, val rate: Float, val a: Float) { var p = 0f; var y = 0f }
+    private val roomIn = java.util.concurrent.ConcurrentLinkedQueue<Shot>(); private val shots = ArrayList<Shot>(); private var roomK = 0f; private var toneAt = 0; private var toneG = 0f; private var lowL = 0f; private var lowR = 0f
+    /** a sound in the room: [pan] -1 left .. 1 right, [dull] 0 near .. 1 behind a wall */
+    fun inRoom(pcm: ShortArray, gain: Float, pan: Float = 0f, rate: Float = 1f, dull: Float = 0f) { if (roomIn.size < 24 && gain > 0.003f) roomIn.add(Shot(pcm, gain * (0.62f - 0.34f * pan), gain * (0.62f + 0.34f * pan), rate, 1f - 0.93f * dull)) }
+    /** the listener in the room's own metres (speech comes from where people stand) */
+    fun hear(x: Float, y: Float, yaw: Float) { lx = x; ly = y; lyaw = yaw }
     @Volatile var master = 0.8f; @Volatile var engineVol = 0.8f; @Volatile var ambienceVol = 0.6f
     /** the mixer's other buses: the one-shot effects (knocks, mooring, fishing, rowing) and the traffic (the other boats,
      *  their horns) */
@@ -845,7 +853,7 @@ object Audio {
     private fun renderBlock(L: FloatArray, R: FloatArray) {
         val dt = 1f / SR
         val targetFade = if (paused || menu) 0.0f else 1f
-        val mute = boatMute
+        val mute = boatMute || room; while (true) { val q = roomIn.poll() ?: break; if (shots.size < 20) shots.add(q) }
         val spd = if (mute) 0f else speed; val on = engineOn && !mute; val thr = if (on) abs(throttle) else 0f
         if (mute && boatG < 0.01f) rpm = 0f
         val sp = (spd / 39f).coerceIn(0f, 1f)
@@ -1008,6 +1016,7 @@ object Audio {
             lap?.let { w += it.next(1f) * nearLand * (1f - sp * 3f).coerceIn(0f, 1f) * 0.7f * amb }
             boatG += ((if (mute) 0f else 1f) - boatG) * 0.003f
             e *= boatG; w *= boatG; duck += (duckTo - duck) * 0.0004f
+            var rl = 0f; var rr2 = 0f
             var sl = (e + w) * (1f - duck); var sr = sl
             // ---------------- ACTV boats
             for (bvi in boatVoiceList.indices) { val bv = boatVoiceList[bvi]
@@ -1048,7 +1057,7 @@ object Audio {
                 val s = if (m.kind == MOVE_SIREN) m.lp2.lp(m.lp.lp(m.x?.next(m.rate) ?: 0f, m.a), m.a) else m.lp.lp((m.x?.next(m.rate) ?: 0f) * m.ga + (m.z?.next(m.rate * (0.94f + 0.08f * m.work)) ?: 0f) * m.gc, m.a) + m.lq.lp(m.y?.next(m.rate) ?: 0f, m.a2) * m.gb * 1.7f
                 val o = s * m.env; sl += o * m.gl * (1f - duck * 0.7f); sr += o * m.gr * (1f - duck * 0.7f); send += o * (m.gl + m.gr) * 0.5f * m.send
             }
-            speaker?.let { s -> if (!s.done) { if (s.i >= s.pcm.size) s.done = true else { s.gl += (s.tl - s.gl) * 0.002f; s.gr += (s.tr - s.gr) * 0.002f; val o = s.low(s.pcm[s.i++] * (1f / 32768f)); sl += o * s.gl; sr += o * s.gr; send += o * (s.gl + s.gr) * 0.5f * s.send } } }
+            speaker?.let { s -> if (!s.done) { if (s.i >= s.pcm.size) s.done = true else { s.gl += (s.tl - s.gl) * 0.002f; s.gr += (s.tr - s.gr) * 0.002f; val o = s.low(s.pcm[s.i++] * (1f / 32768f)); if (roomK > 0.5f) { rl += o * s.gl; rr2 += o * s.gr } else { sl += o * s.gl; sr += o * s.gr }; send += o * (s.gl + s.gr) * 0.5f * s.send } } }
             // ---------------- the ambulance's siren: its own two tones
             if (siren || sirenEnv > 0.001f) {
                 sirenEnv += ((if (siren) 1f else 0f) - sirenEnv) * 0.0004f
@@ -1098,7 +1107,13 @@ object Audio {
                     q++
                 }
             }
-            L[i] = (sl + a + eL * wet) * fade + ul; R[i] = (sr + a + eR * wet) * fade + ul
+            if (room || roomK > 0.001f) {
+                roomK += ((if (room) 1f else 0f) - roomK) * 0.0002f; val tn = roomTone; toneG += ((if (room && tn != null) 0.10f else 0f) - toneG) * 0.0001f
+                if (tn != null && tn.size > 1) { if (toneAt >= tn.size) toneAt = 0; val v = tn[toneAt++] / 32768f * toneG * amb; rl += v; rr2 += v }
+                var q = 0; while (q < shots.size) { val h = shots[q]; val k = h.p.toInt(); if (k >= h.pcm.size - 1) { shots.removeAt(q); continue }; val f = h.p - k; h.y += ((h.pcm[k] + (h.pcm[k + 1] - h.pcm[k]) * f) / 32768f - h.y) * h.a; h.p += h.rate; rl += h.y * h.l * master; rr2 += h.y * h.r * master; q++ }
+                val wl = (sl + a + eL * wet) * fade; val wr = (sr + a + eR * wet) * fade; lowL += (wl - lowL) * 0.055f; lowR += (wr - lowR) * 0.055f; val o = if (paused || menu) 0f else 1f
+                L[i] = wl * (1f - roomK) + lowL * 0.7f * roomK + rl * roomK * o + ul; R[i] = wr * (1f - roomK) + lowR * 0.7f * roomK + rr2 * roomK * o + ul
+            } else { L[i] = (sl + a + eL * wet) * fade + ul; R[i] = (sr + a + eR * wet) * fade + ul }
         }
     }
 

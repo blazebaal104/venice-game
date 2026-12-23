@@ -7,6 +7,7 @@ package com.blazebaal.venice.render
 import android.content.Context
 import android.opengl.GLES30.*
 import android.opengl.GLSurfaceView
+import com.blazebaal.venice.jobs.StationVisit
 import com.blazebaal.venice.audio.Audio
 import com.blazebaal.venice.core.*
 import com.blazebaal.venice.jobs.Jobs
@@ -277,6 +278,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         frameDue = 0L
         studio?.dropContext(); studio = null
         dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; fishing.lost(); ferry.lost(); errandProps = ErrandProps(); ambArt?.dropContext(); ambArt = null; cargoArt?.dropContext(); cargoArt = null; helmParts.lost(); dash.lost()
+        rooms?.lost(); roomFolk?.lost(); roomShot = null; roomNo = -1; StationVisit.lostGl()
         wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost(); station.lost(); heli.lost(); gunfight.lost()
@@ -2531,6 +2533,54 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Workshop.inside()) { if (Controls.screen != Screen.WORKSHOP) Controls.screen = Screen.WORKSHOP }
         else if (Controls.screen == Screen.WORKSHOP) Controls.screen = Screen.NONE
     }
+    // ---- inside a police station (jobs/StationVisit, render/StationRoom, render/StationPeople): a place of its own, like a workshop's hall
+    private var rooms: StationRoomScene? = null; private var roomFolk: StationPeople? = null; private var roomShot: Target? = null; private val roomF = StationRoomScene.Frame(); private var roomNo = -1; private var roomDayT = 0f
+    private fun stationTick(dt: Float) {
+        try {
+            StationVisit.request?.let { r -> if (!StationVisit.on) { StationVisit.request = null; if (com.blazebaal.venice.jobs.PoliceRun.on && com.blazebaal.venice.jobs.PoliceRun.mission == null) com.blazebaal.venice.jobs.PoliceRun.testMission(r.first, world, r.second, r.third) } }
+            if (!StationVisit.on) { roomNo = -1
+                if (Controls.screen == Screen.STATION) Controls.screen = Screen.NONE
+                if (Controls.screen == Screen.NONE) { StationVisit.wantTest?.let { StationVisit.wantTest = null; StationVisit.enter(it) }; if (StationVisit.wantIn) { StationVisit.wantIn = false; StationVisit.offer?.let { StationVisit.enter(it) } }; if (StationVisit.wantBack && ready && respawnHold <= 0f) { StationVisit.wantBack = false; StationVisit.resume(ctx) } }
+                StationVisit.tick(dt, false, null, 1f - DayCycle.night, ctx); StationVisit.watch(boat, Controls.screen == Screen.NONE && ready && wreckT < 0f && respawnHold <= 0f && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted() && !playingOnline())
+                // near enough to go in: the rooms are read; well away: given back
+                val s = com.blazebaal.venice.core.Station.nearest(boat.x, boat.y); val d = hypot(s.x - boat.x, s.y - boat.y); if (d < 45f && StationVisit.offer != null) (rooms ?: StationRoomScene(ctx).also { rooms = it }).prefetch(if (s === com.blazebaal.venice.core.Station.HQ) "hq" else "sl", !Settings.simple)
+                else if (d > 260f && rooms != null) { rooms?.release(); rooms = null; roomFolk?.release(); roomFolk = null; roomShot?.release(); roomShot = null }
+                return
+            }
+            if (Controls.screen != Screen.STATION) Controls.screen = Screen.STATION
+            val r = rooms ?: StationRoomScene(ctx).also { rooms = it }; if (r.plan?.id != StationVisit.id) { r.prefetch(StationVisit.id, !Settings.simple); r.upload() }
+            roomDayT -= dt; if (roomDayT <= 0f) { roomDayT = 2f; DayCycle.update(GameState.hourOverride) }
+            StationVisit.tick(dt, r.plan?.id == StationVisit.id, r.plan, 1f - DayCycle.night, ctx)
+            if (StationVisit.inside) { val f = roomFolk ?: StationPeople(ctx).also { roomFolk = it }; f.month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1; StationVisit.crew?.let { f.update(it, dt) }; Audio.menu = false; Audio.paused = false }
+        } catch (e: Throwable) { StationVisit.fault(e) }
+    }
+    private fun drawStation(dt: Float) {
+        adaptResolution(dt.coerceAtMost(0.1f)); ensureTargets(); resetState(); val sc = scene!!; val r = rooms!!; val f = roomF; val y = StationVisit.you; val c = StationVisit.crew
+        f.eye[0] = y.x; f.eye[1] = y.y; f.eye[2] = y.eye; f.yaw = y.yaw; f.pitch = y.pitch; f.fov = 60f; f.hour = DayCycle.hour; f.seconds = (System.currentTimeMillis() / 1000L % 60L).toFloat(); f.reflect = !Settings.simple && Settings.quality >= 1
+        // the sun's height drives the day in the rooms: full from 12 degrees up, gone at -7
+        StationLight.day(f, StationVisit.id ?: "hq", smooth(((DayCycle.sunElev + 7f) / 19f).coerceIn(0f, 1f)), Weather.clouds()); r.outside = roomShot?.tex ?: 0
+        try {
+            if (c != null && c.calling != roomNo) { roomNo = c.calling; val b = android.graphics.Bitmap.createBitmap(300, 120, android.graphics.Bitmap.Config.ARGB_8888); val q = android.graphics.Canvas(b); q.drawColor(android.graphics.Color.rgb(14, 8, 8)); q.drawText("A " + "%02d".format(roomNo), 150f, 92f, android.graphics.Paint(1).apply { color = android.graphics.Color.rgb(255, 66, 40); textSize = 92f; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }); r.show(1, b); b.recycle() }
+            val k = if (sc.isHdr) 1f else 0.5f; f.shadows = if (c != null) roomFolk?.shadows(c) ?: emptyList() else emptyList()
+            r.draw(sc, k, f) { m, e, mir -> if (c != null) roomFolk?.draw(c, m, e, f, k, mir, r) }
+        } catch (e: Throwable) { StationVisit.fault(e); return }
+        resetState(); glDisable(GL_DEPTH_TEST); val ba = bloomA!!; val bb = bloomB!!; val bloom = Settings.bloom && !Settings.simple
+        if (bloom) {
+            ba.bind(); brightP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); brightP.i("uTex", 0); glUniform2f(brightP.loc("uTexel"), 1f / sc.w, 1f / sc.h); skyTri?.draw(); blurP.use(); blurP.i("uTex", 0)
+            bb.bind(); glBindTexture(GL_TEXTURE_2D, ba.tex); glUniform2f(blurP.loc("uDir"), 1.5f / ba.w, 0f); skyTri?.draw(); ba.bind(); glBindTexture(GL_TEXTURE_2D, bb.tex); glUniform2f(blurP.loc("uDir"), 0f, 1.5f / ba.h); skyTri?.draw()
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height); val cp = if (Settings.simple || Settings.quality <= Settings.BALANCED) mobileComposite else compP; cp.use()
+        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); cp.i("uScene", 0); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); cp.i("uBloom", 1); glUniform2f(cp.loc("uTexel"), 1f / sc.w, 1f / sc.h); cp.f("uExposure", if (sc.isHdr) 1.1f else 2.2f)
+        cp.f("uSharpen", Settings.sharpen * 0.4f); cp.f("uBloomK", if (bloom) 0.35f else 0f); cp.f("uWasted", 0f); cp.f("uBlack", StationVisit.black()); skyTri?.draw(); glEnable(GL_DEPTH_TEST); glActiveTexture(GL_TEXTURE0)
+    }
+    /** the city as the windows see it, out of the frame just drawn for it (black on the screen): linear, brought to the rooms' exposure */
+    private fun stationShot(sc: Target, expo: Float) {
+        val w = StationVisit.window(); val tw = 1024; val th = max(64, tw * sc.h / sc.w); val t = roomShot?.takeIf { it.w == tw && it.h == th } ?: run { roomShot?.release(); Target(tw, th, sc.isHdr, false).also { roomShot = it } }
+        t.bind(); glDisable(GL_DEPTH_TEST); copyP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); copyP.i("uTex", 0); val k = expo / (if (sc.isHdr) 1.1f else 2.2f); copyP.vec3("uTint", k, k, k); skyTri?.draw(); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height)
+        // the same view in the rooms' own metres: from the middle of the street front, looking out (-x)
+        rooms?.let { r -> r.outEye[0] = -1.2f; r.outEye[1] = 0f; r.outEye[2] = 1.65f; val v = Mat4.lookAt(-1.2f, 0f, 1.65f, -2.2f, 0f, 1.65f, 0f, 0f, 1f); Mat4.mul(Mat4.perspective(Math.toRadians(62.0).toFloat(), sc.w.toFloat() / sc.h, 0.1f, 200f), v, r.outVP) }
+        StationVisit.shot = false; if (w.isEmpty()) return
+    }
     private fun drawWorkshop(dt: Float) {
         adaptResolution(dt.coerceAtMost(0.1f))
         ensureTargets()
@@ -3359,6 +3409,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             drawWorkshop(dt)
             return
         }
+        stationTick(dt)
+        if (StationVisit.inside && rooms?.ready == true) { drawStation(dt); return }
         // (the dealer's showroom is drawn in the city now: drawDealerHall in the world pass, out on the lagoon)
         if (Controls.screen == Screen.CHARACTER) {
             // the character creator: a photo studio instead of the city (which keeps streaming in behind it)
@@ -3772,6 +3824,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camFov = ds.fovDeg
             wsShiftOn = true; wsShiftX = ds.shiftX; wsShiftY = 0f
         }
+        if (StationVisit.shooting) { val q = StationVisit.window(); camX = q[0]; camY = q[1]; camZ = q[2]; view = Mat4.lookAt(camX, camY, camZ, camX + cos(q[3]), camY + sin(q[3]), camZ, 0f, 0f, 1f, sceneView); camFov = 62f }
         if (Dealer.scripted() && !Dealer.inside()) {
             // the drive in (and out) at the dealer's gate: a camera on the water by the hall watching the boat
             val qx = Dealer.worldX(Dealer.FRONT + 19f, Dealer.GATE_Y - 13f); val qy = Dealer.worldY(Dealer.FRONT + 19f, Dealer.GATE_Y - 13f)
@@ -4135,7 +4188,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
         glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 0.80f / lowK()) * (1f + flash * 1.6f + blastFlash * 0.9f) * nightExposure)
-        compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(max(max(max(max(GameState.black, GameState.jobBlack), blackIn), Dealer.black()), Workshop.black()), GameState.fuelBlack))
+        if (StationVisit.shot) { stationShot(sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure); compP.use(); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex) }
+        compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(StationVisit.black(), max(max(max(max(max(GameState.black, GameState.jobBlack), blackIn), Dealer.black()), Workshop.black()), GameState.fuelBlack)))
         // sharpen more when the internal resolution is lower
         // (8-bit at night: less - it sharpens the steps between the few dark levels into speckle)
         compP.f("uSharpen", Settings.sharpen * 0.5f * (1f + (1f - min(1f, scale * GameState.surfaceK)) * 1.5f) * (if (sc.isHdr) 1f else 1f - 0.7f * DayCycle.night))

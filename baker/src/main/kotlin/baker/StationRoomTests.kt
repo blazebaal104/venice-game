@@ -1,0 +1,41 @@
+// The insides of the police stations (core/StationRoom, core/StationCrew): the plans make sense, one gets everywhere, nobody goes through anything.
+package baker
+
+import com.blazebaal.venice.core.*
+import java.io.File
+import java.util.Random
+import kotlin.math.*
+import kotlin.math.hypot
+
+private fun plan(assets: File, id: String) = StationPlan(id, File(assets, "jobs/station/$id.txt").readLines())
+private fun depth(p: StationPlan, x: Float, y: Float): Float = p.solids.maxOf { b -> min(min(x - b.x0, b.x1 - x), min(y - b.y0, b.y1 - y)) }
+
+private fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
+fun stationRoomTests(assets: File, test: (String, () -> String) -> Unit) {
+    test("stations inside: every place to use is reached on foot, every door is free, the map holds together") {
+        val o = StringBuilder(); for (id in listOf("hq", "sl")) { val p = plan(assets, id); need(p.rooms.size >= 2 && p.doors.count { it.main } == 2 && p.windows.isNotEmpty() && p.lamps.isNotEmpty()) { "$id: ${p.rooms.size} rooms" }
+            for (d in p.doors) { need(d.rooms.any { it != null }) { "$id: door ${d.name} between nothing" }; if (!d.main && !d.locked) { need(d.rooms.all { it != null }) { "$id: ${d.name} leads nowhere" }; val c = cos(d.a); val s = sin(d.a); need(p.clear(d.mx - s * 0.6f, d.my + c * 0.6f, d.mx + s * 0.6f, d.my - c * 0.6f, 0.26f)) { "$id: something stands in the doorway ${d.name}" } } }
+            var far = 0f; for (s in p.spots) { if (s.kind in setOf("clock", "seat", "desk", "desk2")) continue; val w = p.way(0.7f, 0f, s.x, s.y); need(w != null) { "$id: no way to ${s.kind} at ${s.x}, ${s.y}" }; need(p.clear(s.x, s.y, s.x, s.y, 0.2f)) { "$id: ${s.kind} is inside something" }; far = max(far, w!!.size.toFloat()) }
+            val h = p.rooms.first { it.name == "hall" }; need(p.way(0.7f, 0f, h.x1 - 1f, h.cy) != null) { "$id: no way down the corridor" }; o.append("$id ${p.rooms.size} rooms, ${p.doors.size} doors, ${p.spots.size} places; ") }; o.toString()
+    }
+    test("stations inside: half an hour of the people there: no furniture, no shut door, no jump, everybody gets their turn") {
+        File(assets, "jobs/walk.bin").inputStream().use { Mocap.load(it) }; File(assets, "jobs/police_mocap.bin").inputStream().use { Mocap.load(it) }; val o = StringBuilder()
+        for (id in listOf("hq", "sl")) for (seed in 1L..3L) { val p = plan(assets, id); val c = StationCrew(p, seed); val ev = ArrayList<StationCrew.Ev>(); val dt = 1f / 30f; val was = HashMap<StationCrew.Person, FloatArray>(); var said = 0; var walked = 0f; var sits = 0; var deep = 0f; val stuck = HashMap<StationCrew.Person, Float>()
+            for (k in 0 until 30 * 600) { c.update(dt, ev); p.update(dt); said += ev.count { it.kind == "say" }; ev.clear()
+                for (q in c.people) { if (!q.here) { was.remove(q); continue }; val w = was[q]
+                    if (w != null) { val v = hypot(q.x - w[0], q.y - w[1]) / dt; need(v < 2.2f) { "$id/$seed: ${q.role} jumps, $v m/s at ${k * dt} (${q.x}, ${q.y})" }; walked += v * dt; if (q.sitting && w[2] == 0f) sits++
+                        for (d in p.doors) if (!d.main && d.out(w[0], w[1]) * d.out(q.x, q.y) < 0f && abs(d.along(q.x, q.y)) < d.w / 2f) need(d.open > 0.55f) { "$id/$seed: ${q.role} goes through the door ${d.name}, open ${d.open}" }
+                        if (q.moving || q.sitting) stuck[q] = 0f else { val s = (stuck[q] ?: 0f) + dt; stuck[q] = s; need(s < 45f || q.role == StationCrew.Role.DESK) { "$id/$seed: ${q.role} stands about for $s s at ${q.x}, ${q.y} doing ${q.doing}" } } }
+                    if (q.moving) { val e = depth(p, q.x, q.y); deep = max(deep, e); need(e < -0.10f) { "$id/$seed: ${q.role} walks through something at ${q.x}, ${q.y} ($e)" } }
+                    was[q] = floatArrayOf(q.x, q.y, if (q.sitting) 1f else 0f) } }
+            need(said >= 8) { "$id/$seed: only $said lines in ten minutes" }; need(walked > 60f) { "$id/$seed: nobody walks ($walked m)" }; if (seed == 1L) o.append("$id: $said lines, ${walked.toInt()} m walked, sat down $sits times, ${"%.0f".format(-deep * 100)} cm from things; ") }; o.toString()
+    }
+    test("stations inside: you: a quarter of an hour of running about blindly, never in a wall, never out of the rooms, up from every seat") {
+        val o = StringBuilder(); for (id in listOf("hq", "sl")) { val p = plan(assets, id); val y = StationPlan.You(); y.put(0.8f, 0f, 0f); val r = Random(3); val dt = 1f / 60f; var a = 0f; var l = 0f; val seen = HashSet<String>(); val c = StationCrew(p, 9L); val ev = ArrayList<StationCrew.Ev>()
+            for (k in 0 until 60 * 900) { if (k % 50 == 0) { a = if (r.nextInt(5) == 0) -1f else 1f; l = r.nextFloat() * 2f - 1f; y.yaw += (r.nextFloat() - 0.5f) * 2.6f }; if (k % 90 == 0) for (d in p.doors) if (!d.main && !d.locked && hypot(d.mx - y.x, d.my - y.y) < 1.6f) { c.px = y.x; c.py = y.y; c.open(d, ev) }
+                c.pin = true; c.px = y.x; c.py = y.y; c.update(dt, ev); ev.clear(); p.update(dt); y.update(p, dt, a, l, c.bodies()); val e = depth(p, y.x, y.y); need(e < -0.16f) { "$id: ${-e} m from something at ${y.x}, ${y.y}, ${k * dt} s" }; need(p.roomAt(y.x, y.y, 0.35f) != null) { "$id: out of the house at ${y.x}, ${y.y}" }; seen.add(y.room?.name ?: "?") }
+            need("hall" in seen) { "$id: never got into the corridor" }
+            for (s in p.spots.filter { it.kind == "seat" }) { val q = floatArrayOf(s.x + cos(s.a) * 0.6f, s.y + sin(s.a) * 0.6f); p.push(q, StationPlan.R); y.put(q[0], q[1], 0f); y.sit(s); repeat(90) { y.update(p, dt, 0f, 0f, emptyList()) }; need(hypot(y.x - s.x, y.y - s.y) < 0.02f && y.eye < 1.4f) { "$id: not sat at ${s.x}, ${s.y}" }; y.stand(); repeat(90) { y.update(p, dt, 0f, 0f, emptyList()) }; need(y.seat == null && depth(p, y.x, y.y) < -0.2f && y.eye > 1.55f) { "$id: not up again from ${s.x}, ${s.y}" } }
+            o.append("$id: ${seen.sorted()}; ") }; o.toString()
+    }
+}

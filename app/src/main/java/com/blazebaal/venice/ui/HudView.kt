@@ -308,6 +308,7 @@ class HudView(ctx: Context) : View(ctx) {
                 val id = e.getPointerId(idx); val x = e.getX(idx); val y = e.getY(idx)
                 val lr = leverRect()
                 when {
+                    !stationKey.isEmpty && stationKey.contains(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui(); com.blazebaal.venice.jobs.StationVisit.wantIn = true }
                     Settings.tutorial && tutorialHud.down(x, y) -> { haptic() }
                     Settings.damage && GameState.repairTowFee >= 0 && towRect().contains(x, y) -> { Controls.repairTow = true; haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     fishHud.down(id, x, y) -> {}
@@ -443,7 +444,7 @@ class HudView(ctx: Context) : View(ctx) {
     /** the HUD fades back in (throttle, wheel, map) after a cutscene or a page, never pops on in one frame */
     private var hudHiddenWas = false; private var hudShownAt = 0L
     override fun onDraw(canvas: Canvas) {
-        val hidden = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || com.blazebaal.venice.core.Fuel.Stop.scripted() || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
+        val hidden = Controls.screen == Screen.MENU || Controls.screen == Screen.CHARACTER || Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || Controls.screen == Screen.STATION || com.blazebaal.venice.core.Fuel.Stop.scripted() || com.blazebaal.venice.core.Dealer.scripted() || com.blazebaal.venice.core.Workshop.scripted()
         if (hidden) { hudHiddenWas = true; return }
         // eyes in the police's scanner: only what the machine draws over its picture (nothing at all on the way in and out)
         if (com.blazebaal.venice.core.Scope.active && !GameState.wrecked) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); val sv = canvas.save()
@@ -937,9 +938,18 @@ class HudView(ctx: Context) : View(ctx) {
         ink.text.clearShadowLayer()
     }
 
+    /** alongside a police station: the way in (jobs/StationVisit), a key over the ones that leave the berth */
+    private val stationKey = RectF()
+    private fun drawStationKey() {
+        if (com.blazebaal.venice.jobs.StationVisit.offer == null || Controls.screen != Screen.NONE) { stationKey.setEmpty(); return }
+        // in the column of RIPARTI and FINE TURNO (core/PoliceBoxes), over them
+        val kr = width - margin - 170 * s; val kh = 34 * s; stationKey.set(kr - 124 * s, height - margin - 134 * s, kr, height - margin - 100 * s)
+        ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(225, 20, 52, 96); c.drawRoundRect(stationKey, kh / 2f, kh / 2f, ink.fill); ink.stroke.color = Color.argb(150, 150, 200, 255); ink.stroke.strokeWidth = 1.2f * s; c.drawRoundRect(stationKey, kh / 2f, kh / 2f, ink.stroke)
+        ink.label("ENTRA", stationKey.centerX(), stationKey.centerY() + 4.4f * s, 13f, Theme.TEXT, Paint.Align.CENTER)
+    }
     /** Event texts: big coloured words that fade + slide in, hold, and fade out. No boxes. */
     private fun drawEvents() {
-        drawTaxiHud()
+        drawTaxiHud(); drawStationKey()
         val now = System.currentTimeMillis()
         val (cur, out, outT0) = Events.snapshot(now)
         if (cur == null && out == null) return
