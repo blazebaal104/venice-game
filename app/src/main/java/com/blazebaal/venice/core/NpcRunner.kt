@@ -19,6 +19,7 @@ class NpcRunner(private val boats: NpcBoats) {
     @Volatile private var adoptQ: List<Pair<Int, FloatArray>>? = null
     @Volatile private var hour = 12
     @Volatile var paused = false
+    /** places that are looked at though nobody is there (the city's cameras): x, y, which way */ @Volatile var eyes: List<FloatArray> = emptyList()
     @Volatile var target = 12
     /** the player's siren (NaN when off): handed to the boats each step */
     @Volatile var sirenX = Float.NaN; @Volatile var sirenY = Float.NaN
@@ -70,6 +71,7 @@ class NpcRunner(private val boats: NpcBoats) {
                 adoptQ?.let { adoptQ = null; boats.adopt(it, hour) }
                 boats.law = law; while (true) { boats.give(takeQ.poll() ?: break) }
                 boats.sirenX = sirenX; boats.sirenY = sirenY
+                boats.eyes = eyes
                 if (!paused) boats.update(dt, px, py, ph, pv, hour, moored, others, camH)
                 publish(System.nanoTime())
             } catch (e: Throwable) { /* never take the game down: skip this step */ }

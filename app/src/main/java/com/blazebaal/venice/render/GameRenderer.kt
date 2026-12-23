@@ -272,6 +272,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // a new GL context (first start, or the old one was lost): everything is rebuilt, step by step
         ready = false; bootStep = 0; routesThread = null
         // GL names from the lost context must never be deleted in the replacement context.
+        cams?.lost(); cams = null; camLow = null; keptCity = null; camShot = -1
         scene = null; refl = null; reflLow = null; bloomA = null; bloomB = null
         targetsScale = -1f; reflValid = false; shadowCx = Float.NaN
         frzTex = 0; frozen = false; GameState.frozen = false
@@ -360,7 +361,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         for (pass in 0..1) for (i in landmarks.indices) {
             val l=landmarks[i]
             val d=hypot(l.x-fx,l.y-fy)
-            if(pass==0) l.lodM?.let { if(stream(it,d-l.r<drawTo+260f,d-l.r<drawTo+460f,!uploaded)) uploaded=true }
+            // the simple model of what the city's cameras see too, while they are watched
+            if(pass==0) l.lodM?.let { if (cams != null && CityCams.AT.any { c -> hypot(l.x-c[0],l.y-c[1]) - l.r < CityCams.RANGE }) { if (stream(it, true, true, !uploaded)) uploaded = true; return@let }
+                if(stream(it,d-l.r<drawTo+260f,d-l.r<drawTo+460f,!uploaded)) uploaded=true }
             else l.fullM?.let { if(stream(it,d-l.r*0.5f<farAt+220f,d-l.r*0.5f<farAt+420f,!uploaded)) uploaded=true }
         }
     }
@@ -2581,6 +2584,34 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         lookT = 0.045f; val w = l[(lookTurn++) % min(2, l.size)].first; val at = e; outPane = p.outlooks[w.view]!!.plane(r.paneOf(w, e)); outLook = floatArrayOf(at[0], at[1], at[2], y.yaw, y.pitch, 74f, w.view.toFloat())
     }
     private var lookHold = false
+    // ---- the city's cameras (render/CityCams): in a frame of theirs the city is drawn from one of them, small, with its own chunks, instead of from a window
+    private var cams: CityCams? = null; private var camsBroken = false; /** which one this frame, -1: none */ private var camShot = -1; private var camPose = FloatArray(6); private var camLow: Target? = null; private var camOff = 0f; private var camLast = false
+    private var keptScene: Target? = null; private var keptRefl: Target? = null; private var keptLow: Target? = null; private var keptCity: TileStreamer? = null; private var keptDist = 0f; private var camNs = 0L
+    /** their page is open: they are the whole screen, the room isn't drawn */ private fun camPage() = cams != null && StationVisit.inside && StationVisit.card == StationVisit.Card.SCREEN && StationVisit.wall == 1
+    private fun camTick(dt: Float, rawDt: Float) {
+        camShot = -1; val p = rooms?.plan; val y = StationVisit.you; val s = p?.spots?.firstOrNull { it.kind == "cams" }; val room = s?.let { p.roomAt(it.x, it.y, 0.5f) }
+        // one could see the screens: in their room, or in one that opens onto it, and looking that way
+        val near = StationVisit.inside && !camsBroken && s != null && room != null && p.sees(y.room, room); val want = near && (camPage() || run { val dx = s!!.x - y.x; val dy = s.y - y.y; val d = hypot(dx, dy); d < 3f || (dx * cos(y.yaw) + dy * sin(y.yaw)) / d > 0.55f })
+        if (!near) { camOff += dt; if (cams != null && (camOff > 12f || !StationVisit.on)) { cams?.release(); cams = null; camLow?.release(); camLow = null; rooms?.live(3, 0) }; return }; camOff = 0f
+        val c = cams ?: CityCams(world, streamer.cache, Settings.simple || Settings.quality <= Settings.PERFORMANCE, lowRamDevice).also { cams = it }
+        c.city.uploadBudgetNs = 2_500_000L; c.city.keepFirst = if (CityCams.pick >= 0) CityCams.pick else c.laid; c.city.updateKept(2); roomWall?.ink { b, big -> c.writing(b); c.laid = big }
+        // the windows and the cameras take turns: on a slow phone every frame could be a window's
+        if (camPage()) { outLook = null; outPane = null; skyVP = null }
+        if (outLook == null || camLast) camShot = c.next(dt, want, rawDt, 1f / max(20, com.blazebaal.venice.Thermal.fps())); if (camShot >= 0) { c.pose(camShot).copyInto(camPose); outLook = null; outPane = null; skyVP = null }; camLast = outLook != null
+        if (want && !camPage()) rooms?.live(3, c.wallTex(DayCycle.night)); resetState()
+    }
+    private fun camBegin() {
+        val c = cams!!; camNs = System.nanoTime(); keptScene = scene; keptRefl = refl; keptLow = reflLow; keptCity = streamer; keptDist = drawDist; val hdr = scene!!.isHdr
+        scene = c.scene(hdr); refl = if (Settings.simple) null else c.mirror(hdr); reflLow = camLow; streamer = c.city; drawDist = CityCams.RANGE; reflValid = false; camX = camPose[0]; camY = camPose[1]; camZ = camPose[2]; CityCams.fake?.let { remotes.clear(); remotes.addAll(it) }; resetState()
+    }
+    private fun camTook(vp: FloatArray, sc: Target) {
+        val c = cams!!; val n = net?.names; c.look(camShot, vp, if (net?.online == true || CityCams.fake != null) remotes else emptyList()) { id -> n?.get(id) ?: "Giocatore" }
+        c.took(camShot, sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure); CityCams.costMs += ((System.nanoTime() - camNs) / 1e6f - CityCams.costMs) * 0.1f; camEnd()
+    }
+    private fun camEnd() {
+        val k = keptCity ?: return; camLow = reflLow; scene = keptScene; refl = keptRefl; reflLow = keptLow; streamer = k; drawDist = keptDist; keptCity = null; keptScene = null; keptRefl = null; keptLow = null; reflValid = false; previousCullYaw = Float.NaN; camShot = -1; resetState()
+    }
+    private fun camScreen(dt: Float) { adaptResolution(dt.coerceAtMost(0.1f)); ensureTargets(); resetState(); cams?.full(width, height, DayCycle.night, StationVisit.black()); resetState(); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height); glActiveTexture(GL_TEXTURE0) }
     private fun drawStation(dt: Float, adapt: Boolean = true) {
         if (adapt) { adaptResolution(dt.coerceAtMost(0.1f)); ensureTargets() }; resetState(); val sc = scene!!; val r = rooms!!; val f = roomF; val y = StationVisit.you; val c = StationVisit.crew
         f.eye[0] = y.x; f.eye[1] = y.y; f.eye[2] = y.eye; f.yaw = y.yaw; f.pitch = y.pitch; f.fov = 60f; f.hour = DayCycle.hour; f.seconds = (System.currentTimeMillis() / 1000L % 60L).toFloat(); f.reflect = !Settings.simple && Settings.quality >= 1
@@ -3366,7 +3397,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (frozen) { drawFrozen(); return }
         val workStart = System.nanoTime()
         Bench.frameBegin()
-        frameBody()
+        try { frameBody() } catch (e: Throwable) { if (camShot < 0) throw e; camsBroken = true; android.util.Log.e("Venice", "city camera", e) } finally { camEnd() }
         Bench.frameEnd(Controls.screen == Screen.NONE, scale, streamer.tiles.size)
         Bench.takeSwap().let { si -> if (si >= 0) try { android.opengl.EGL14.eglSwapInterval(android.opengl.EGL14.eglGetCurrentDisplay(), si) } catch (_: Exception) { } }
         if (overlay) freezeFrame()
@@ -3434,9 +3465,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             drawWorkshop(dt)
             return
         }
-        stationTick(dt); stationLook(dt)
+        stationTick(dt); stationLook(dt); camTick(dt, rawDt)
         // inside: the rooms alone, but for the frames that draw the city outside their windows first
-        val through = StationVisit.inside && outLook != null; if (StationVisit.inside && rooms?.ready == true && !through) { drawStation(dt); return }
+        val through = StationVisit.inside && (outLook != null || camShot >= 0); if (StationVisit.inside && rooms?.ready == true && !through) { if (camPage()) camScreen(dt) else drawStation(dt); if (SelfTest.on) SelfTest.frame(dt, boat, world); return }
         // (the dealer's showroom is drawn in the city now: drawDealerHall in the world pass, out on the lagoon)
         if (Controls.screen == Screen.CHARACTER) {
             // the character creator: a photo studio instead of the city (which keeps streaming in behind it)
@@ -3470,6 +3501,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ensureTargets()
         // online, a menu doesn't stop your boat: it carries on at the throttle you left (stopping dead from 140 km/h
         // in front of the others looked broken); offline the game pauses as before
+        if (camShot >= 0) camBegin()
         val paused = Controls.paused && !playingOnline() || through
         val cityDt = if (through) roomCityDt.also { roomCityDt = 0f } else 0f
         // the fatal crash plays in slow motion (the camera cuts keep real time)
@@ -3499,7 +3531,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 Events.post("PARTENZA IMPOSTATA", Events.GOOD, nm)
             }
         }
-        updateAtmosphere(dt)
+        updateAtmosphere(if (through) max(dt, cityDt) else dt)
 
         // ---- simulate
         val wrecked = wreckT >= 0f
@@ -3605,7 +3637,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         LiveBoats.playerX = boat.x; LiveBoats.playerY = boat.y
         live.update(if (through) cityDt else if (paused) 0f else dt, camX, camY)
-        moored?.update(camX, camY, mooredDist())
+        moored?.keep = if (cams != null) CityCams.AT else emptyList(); moored?.update(camX, camY, if (camShot >= 0) min(150f, mooredDist()) else mooredDist())
         npcBoats?.let { nb ->
             npcHourT -= dt
             if (npcHourT <= 0f) { npcHourT = 30f; npcHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
@@ -3616,6 +3648,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // the siren (police chase, ambulance on a run): the traffic gives way
             val sirenOn = Audio.siren || com.blazebaal.venice.jobs.PoliceRun.sirenOn || com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
             nb.sirenX = if (sirenOn) boat.x else Float.NaN; nb.sirenY = if (sirenOn) boat.y else Float.NaN
+            nb.eyes = if (cams != null && net?.online != true) CityCams.AT else emptyList()
             nb.paused = paused && !through || (net?.let { it.online && !it.isHost } ?: false)     // online, not the host: the room's NPCs
             nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored, if (net?.isHost == true) remotes.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList(), boat.heading + camYawOff)
             // pressed by a boat for more than a moment (it came on slowly, no bang): it stops all the same, and as
@@ -3853,6 +3886,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             wsShiftOn = true; wsShiftX = ds.shiftX; wsShiftY = 0f
         }
         outLook?.let { l -> rooms?.plan?.outlooks?.get(l[6].toInt())?.let { o -> camX = o.x(l[0], l[1]); camY = o.y(l[0], l[1]); camZ = o.z(l[2]); val a = o.yaw(l[3]); val c = cos(l[4]); view = Mat4.lookAt(camX, camY, camZ, camX + cos(a) * c, camY + sin(a) * c, camZ + sin(l[4]), 0f, 0f, 1f, sceneView); camFov = l[5] } }
+        if (camShot >= 0) { val q = camPose; camX = q[0]; camY = q[1]; camZ = q[2]; val c = cos(q[4]); view = Mat4.lookAt(camX, camY, camZ, camX + cos(q[3]) * c, camY + sin(q[3]) * c, camZ + sin(q[4]), 0f, 0f, 1f, sceneView); camFov = q[5] }
         if (Dealer.scripted() && !Dealer.inside()) {
             // the drive in (and out) at the dealer's gate: a camera on the water by the hall watching the boat
             val qx = Dealer.worldX(Dealer.FRONT + 19f, Dealer.GATE_Y - 13f); val qy = Dealer.worldY(Dealer.FRONT + 19f, Dealer.GATE_Y - 13f)
@@ -4014,19 +4048,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         outPane?.let { skyVP = Mat4.mul(proj, view); Mat4.oblique(proj, view, it) }
         val vp = Mat4.mul(proj, view,sceneVP)
         val cullYaw=atan2(-view[6],-view[2])
-        cullPadding=CityFrustum.padding(if(previousCullYaw.isNaN()) 0f else LiveBoats.wrap(cullYaw-previousCullYaw),rawDt)
+        cullPadding=CityFrustum.padding(if(previousCullYaw.isNaN() || camShot >= 0) 0f else LiveBoats.wrap(cullYaw-previousCullYaw),rawDt)
         previousCullYaw=cullYaw
-        publishTags(vp)
+        if (camShot < 0) publishTags(vp)
         view.copyInto(lastView); lastFovPix = (2f * tan(Math.toRadians(camFov / 2.0).toFloat())) / max(1, sc.h)
 
         Bench.sec(16)
-        streamLandmarks(camX, camY, if(Settings.simple) 110f else 200f,drawDist)
+        if (camShot >= 0) streamLandmarks(boat.x, boat.y, if (Settings.simple) 110f else 200f, 400f) else streamLandmarks(camX, camY, if(Settings.simple) 110f else 200f,drawDist)
         streamer.uploadBudgetNs = minOf(1_500_000L, 90_000_000L / com.blazebaal.venice.Thermal.fps())
         val lead = (boat.surge / 36f).coerceIn(-1f, 1f)
-        streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)
+        if (camShot < 0) { streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)
         Bench.sec(0)
         GameState.tilesLoaded = streamer.tiles.size; GameState.tilesWanted = streamer.wanted
-        GameState.loading = streamer.tiles.size < min(4, streamer.wanted)
+        GameState.loading = streamer.tiles.size < min(4, streamer.wanted) }
 
         val bm = boatModel(playerHull)
         Bench.sec(1)
@@ -4043,8 +4077,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             boatShadow.release(); boatShadow = ShadowMap(hullSize)
             shadowStamp = 0L
         }
-        if (Settings.shadows && !Settings.simple && Bench.on("shadow")) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
-        if (Settings.shadows && !Settings.simple && !exploded && Bench.on("boatshadow")) renderBoatShadow(bm)
+        if (camShot < 0 && Settings.shadows && !Settings.simple && Bench.on("shadow")) renderCityShadow(camX + cos(yaw) * 120f, camY + sin(yaw) * 120f)
+        if (camShot < 0 && Settings.shadows && !Settings.simple && !exploded && Bench.on("boatshadow")) renderBoatShadow(bm)
 
         Bench.sec(8)
         // The mobile mirror uses elapsed time as well as motion. Reproject from the
@@ -4193,6 +4227,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         drawBlast(vp); drawBlast(vp, remoteBlast)
         if (Settings.liveWeather || Weather.override > 0) { val w = Weather.windVecInto(windScratch); rain.draw(vp, camX, camY, camZ, boat.time, Weather.rainIntensity(), w[0] * 0.6f, w[1] * 0.6f, fogCol) }
+        if (camShot >= 0) { camTook(vp, sc); if (camPage()) camScreen(dt) else drawStation(dt, false); return }
         sc.dropDepth()
 
         // ---- post
@@ -4320,7 +4355,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val cover = WallCover()
     private fun drawOpaqueIn(vp: FloatArray, mir: FloatArray, clipZ: Float, maxDist: Float, bm: FloatArray, reflection: Boolean) {
         // bench: what the light facade shader everywhere would give (bench_skip=faclow)
-        val facade = if (!Bench.on("faclow") || reflection) facadeLow else this.facade
+        val facade = if (!Bench.on("faclow") || reflection || camShot >= 0) facadeLow else this.facade
         val pv = if (mir === ident) vp else Mat4.mul(vp, mir, mirrorScratch)
         setPlanes(pv,cullPadding)
         visible.clear()
@@ -4345,7 +4380,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!reflection) Bench.sec(9)
         if (!reflection && Bench.on("ground")) {
             for (pass in 0..1) {
-                val gp = if (pass == 0) ground else groundLow
+                val gp = if (pass == 0 && camShot < 0) ground else groundLow
                 if (pass == 1 && gp === ground) break
                 var started = false
                 for (t in visible) {
@@ -4363,7 +4398,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // Realistica facade LOD: the full procedural facade shader only within ~70 m, the light one beyond, crossfaded
         // with a per-pixel dither over 15 m (each pixel drawn by exactly one of the two)
         if (!reflection) Bench.sec(10)
-        val split = if (!reflection && !Settings.simple && Bench.on("faclod")) Settings.facadeDetailM() else 0f
+        val split = if (!reflection && camShot < 0 && !Settings.simple && Bench.on("faclod")) Settings.facadeDetailM() else 0f
         facade.use(); common(facade, vp, mir, clipZ, !reflection); facade.f("uLodSplit", split)
         if (!reflection) Bench.cat(2)
         if (Bench.on("facade")) for (t in visible) {
@@ -4721,7 +4756,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         moored?.let { mb -> generic.use(); common(generic, vp, ident, -1000f); mb.drawLids(generic) }
         if (rowing && !exploded) { generic.use(); if (moored == null) common(generic, vp, ident, -1000f); ferry.drawLid(generic) }
         // Keep the entire height field in the fine grid, including when the camera turns.
-        val cx = floor(boat.x / 4f)*4f; val cy = floor(boat.y / 4f)*4f
+        val cx = floor((if (camShot >= 0) camX else boat.x) / 4f)*4f; val cy = floor((if (camShot >= 0) camY else boat.y) / 4f)*4f
         if (Settings.simple) {
             val w = waterSimple
             w.use(); common(w, vp, ident, -1000f, false)

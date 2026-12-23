@@ -225,7 +225,24 @@ object SelfTest {
 
     /** every job: its card, its upgrades, the change of shift, its base and boat, the banner at each step, the map with the
      *  way, the top speed on the speedometer (stock and fully upgraded), and your own boat back as it was */
+    /** the control rooms' walls and the city's cameras on them: by day, by night, one alone, two players in view and one behind the houses */
+    private fun cameras(): List<Step> {
+        val V = com.blazebaal.venice.jobs.StationVisit; val C = com.blazebaal.venice.render.CityCams; val S = com.blazebaal.venice.core.Station; val l = ArrayList<Step>(); var n = 0; var at0 = 0f; var t1 = 0L; var k0 = 0
+        fun player(cam: Int, d: Float, side: Float, id: Int): Pair<Int, FloatArray> { val c = C.ALL[cam]; val a = c.yaw + side; return id to FloatArray(10).also { it[0] = c.x + cos(a) * d; it[1] = c.y + sin(a) * d; it[2] = 0.1f; it[3] = c.yaw + 1.2f; it[6] = 6f } }
+        fun page(tag: String, hour: Float, cam: Int) { l += Step(tag, 90f, { GameState.hourOverride = hour; at0 = 0f; n = 0; V.wall = 1; V.card = com.blazebaal.venice.jobs.StationVisit.Card.SCREEN; C.pick = cam }) { if (n == 0 && t > 4f && frames > 60) { n = 1; at0 = t; shot(tag); Log.i(TAG, "cameras: ${C.taken} pictures, ${"%.1f".format(C.costMs)} ms each, waiting x${"%.1f".format(C.late)}") }; n == 1 && t - at0 > 1.5f } }
+        for ((i, q) in listOf(floatArrayOf(18.2f, 4.45f, 0f), floatArrayOf(12.2f, 7.45f, PI.toFloat())).withIndex()) {
+            val s = if (i == 0) S.HQ else S.SAN_MARCO; val id = if (i == 0) "hq" else "sl"
+            l += Step("camere-$id-dentro", 240f, { Controls.menuContext = false; Controls.screen = Screen.NONE; n = 0; at0 = 0f; GameState.hourOverride = 11f; C.fake = listOf(player(0, 45f, 0.05f, 1), player(0, 70f, -0.12f, 2), player(0, 120f, 0.9f, 3), player(2, 60f, 0f, 4)); if (!V.enter(s, q[0], q[1], q[2])) problem("cannot go in: ${V.mayEnter()}") }) {
+                if (V.inside && at0 == 0f) { at0 = t; t1 = System.nanoTime(); k0 = C.taken }
+                if (at0 > 0f && n == 0 && System.nanoTime() - t1 > 45_000_000_000L) { n = 1; at0 = t; shot("camere-$id-dentro"); if (C.taken - k0 < 6) problem("the cameras took only ${C.taken - k0} pictures") }; n == 1 && t - at0 > 1.5f }
+            l += Step("camere-$id-notte", 60f, { n = 0; GameState.hourOverride = 22.5f; at0 = 0f }) { if (n == 0 && t > 8f && frames > 60) { n = 1; at0 = t; shot("camere-$id-notte") }; n == 1 && t - at0 > 1.5f }
+            if (i == 0) { page("camere-parete", 11f, -1); for (c in 0..5) page("camere-${c + 1}", 11f, c); page("camere-notte", 22.5f, 0) }
+            l += Step("camere-$id-fuori", 60f, { C.pick = -1; V.card = com.blazebaal.venice.jobs.StationVisit.Card.NONE; V.tapExit = true }) { !V.on && t > 4f }
+        }
+        return l
+    }
     private fun jobs(only: String): List<Step> {
+        if (only == "camere") return cameras()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
         fun hold(n: String, sec: Float = 3f, limit: Float = 90f, ready: () -> Boolean, each: () -> Unit = {}, enter: () -> Unit = {}) {
             l += Step(n, limit, { shotAt = 0L; enter() }) {

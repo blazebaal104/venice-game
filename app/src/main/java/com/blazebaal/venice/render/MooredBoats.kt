@@ -301,6 +301,7 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
 
     /** the tiles around (x, y): placements computed once per tile; near-list and collision boxes refreshed */
     private var lastX = Float.NaN; private var lastY = Float.NaN; private var lastNs = 0L
+    /** other places whose boats stay placed (the city's cameras): x, y */ var keep: List<FloatArray> = emptyList()
     fun update(x: Float, y: Float, radius: Float) {
         if (catalog.variants.isEmpty()) return
         // the lists only need refreshing when the camera has moved a little (no garbage every frame)
@@ -313,7 +314,9 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         if (tx != lastTx || ty != lastTy) {
             lastTx = tx; lastTy = ty
             val keep = HashSet<Long>()
-            for (j in ty - r..ty + r) for (i in tx - r..tx + r) {
+            val all = ArrayList<IntArray>(); for (j in ty - r..ty + r) for (i in tx - r..tx + r) all.add(intArrayOf(i, j))
+            for (q in this.keep) for (dy in -1..1) for (dx in -1..1) { val (i, j) = world.tileCoords(q[0] + dx * 80f, q[1] + dy * 80f); all.add(intArrayOf(i, j)) }
+            for (ij in all) { val i = ij[0]; val j = ij[1]
                 val k = (i.toLong() shl 32) or (j.toLong() and 0xffffffffL); keep.add(k)
                 if (tilePlaces.containsKey(k) || placing.containsKey(k)) continue
                 placing[k] = placer.submit(java.util.concurrent.Callable { try { world.tile(i, j)?.let { Moorings.place(it, catalog) } ?: emptyList() } catch (e: Throwable) { emptyList<FloatArray>() } })
