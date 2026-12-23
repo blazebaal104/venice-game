@@ -141,7 +141,7 @@ object PoliceRun {
             pin(r, dt, boat)
             if (r.over && chaseOn) { chaseOn = false; mission?.chased(r.phase == Pursuit.Phase.DONE, r.got, r.crates.size) }
             if (r.over) { if (r.freed) { val q = r.call.pose!!.copyOf(); q[0] = r.boat.x; q[1] = r.boat.y; q[2] = r.boat.heading; q[4] = r.boat.surge; giving = r.call.npc to q }
-                mine?.let { i -> air.clear(); radio?.done(i, r.phase == Pursuit.Phase.DONE, air); for (q in air) if (q is PatrolRadio.Ev.Say) speak(q.who, q.text, null); mine = null }; standing = if (r.phase == Pursuit.Phase.DONE) min(5f, standing + 0.12f) else standing; if (r.taken && r.phase == Pursuit.Phase.DONE) StationRun.take(r.call.citizen?.fullName ?: r.call.papers.name, r.verdict == Papers.Verdict.ARREST || r.ended == PatrolCheck.Verdict.ARREST, cat?.let { Station.variant(it, r.call.pose, r.call.boat, r.call.seed) } ?: -1, boat.x, boat.y); gone = if (r.freed) null else r; run = null; nextT = 7f; canBoard = false; hint = ""; unpin() }
+                mine?.let { i -> air.clear(); radio?.done(i, r.phase == Pursuit.Phase.DONE, air); for (q in air) if (q is PatrolRadio.Ev.Say) speak(q.who, q.text, null); mine = null }; standing = if (r.phase == Pursuit.Phase.DONE) min(5f, standing + 0.12f) else standing; if (r.taken && r.phase == Pursuit.Phase.DONE) StationRun.take(r.call.citizen?.fullName ?: r.call.papers.name, r.verdict == Papers.Verdict.ARREST || r.ended == PatrolCheck.Verdict.ARREST, cat?.let { Station.variant(it, r.call.pose, r.call.boat, r.call.seed) } ?: -1, boat.x, boat.y).also { Cases.taken(r.call.kind.name, r.call.kind.title, r.call.citizen?.woman == true) }; gone = if (r.freed) null else r; run = null; nextT = 7f; canBoard = false; hint = ""; unpin() }
         }
         gone?.let { g ->
             if (g.got > paid && run == null) { val e = (g.got - paid) * g.crateWorth(); paid = g.got; earned += e; Jobs.credit(e); save(ctx); Events.post("CASSA RECUPERATA  € ${JobStats.euro(e)}", Events.GOOD, cooldownMs = 0); Audio.event(Audio.EV_DOCK, 0.6f, boat.x, boat.y) }
@@ -157,7 +157,7 @@ object PoliceRun {
     /** where the player's boat is held while it is alongside */
     val auto get() = (run ?: gone)?.auto ?: StationRun.auto
     /** somebody handed over at the station: a little for the trip, and it counts */
-    fun handed(name: String, cuffed: Boolean, ctx: Context) { val e = JobRules.eurHour / 3600f * 80f; earned += e; Jobs.credit(e); standing = min(5f, standing + 0.08f); save(ctx); Events.post("CONSEGNATO  € ${JobStats.euro(e)}", Events.GOOD, if (cuffed) "$name è in custodia" else "$name risponderà in stazione", cooldownMs = 0, life = 3600L) }
+    fun handed(name: String, cuffed: Boolean, ctx: Context) { Cases.handed(name, cuffed, ctx); val e = JobRules.eurHour / 3600f * 80f; earned += e; Jobs.credit(e); standing = min(5f, standing + 0.08f); save(ctx); Events.post("CONSEGNATO  € ${JobStats.euro(e)}", Events.GOOD, if (cuffed) "$name è in custodia" else "$name risponderà in stazione", cooldownMs = 0, life = 3600L) }
 
     private fun sail(p: Pursuit, dt: Float, boat: Boat, steps: Int, world: WorldMap) {
         // a way it wants, found on the worker; one at a time, the chase first
