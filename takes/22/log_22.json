@@ -1,0 +1,1937 @@
+[
+{
+"id": "5fdd6650a485d8",
+"v": "marco",
+"t": "Buongiorno agenti!",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Buongiorno agenti"
+},
+{
+"id": "fb495d1560c135",
+"v": "marco",
+"t": "Buongiorno agenti, prego, salite pure.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Buongiorno agenti, prego, salite pure."
+},
+{
+"id": "3b7c59dac6cfdc",
+"v": "marco",
+"t": "Buongiorno! Aspettate che sposto le borse, è un disastro qui.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Buongiorno! Aspettate che sposto le borse, è un disastro qui!"
+},
+{
+"id": "cb095bbe5cbc74",
+"v": "marco",
+"t": "Buongiorno. Attenti al bordo che è bagnato.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Buongiorno. Attenti al bordo che è bagnato."
+},
+{
+"id": "2c0ed9933629c3",
+"v": "marco",
+"t": "Buongiorno! Che freddo oggi, eh? E voi sempre fuori, complimenti.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Buongiorno. Che freddo oggi, eh? E voi sempre fuori. Complimenti."
+},
+{
+"id": "4cc2119b62d8e4",
+"v": "marco",
+"t": "Buongiorno. Conosco il regolamento meglio di voi.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Buongiorno. Conosco il regolamento meglio di voi."
+},
+{
+"id": "745dc6bbb357b0",
+"v": "marco",
+"t": "Buongiorno. Ho fatto qualcosa?",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Buongiorno. Ho fatto qualcosa?"
+},
+{
+"id": "8f12a71e02f8c1",
+"v": "marco",
+"t": "Buongiorno! L'ospite è a bordo. Quando volete partiamo.",
+"acc": 0.99,
+"pace": 13.9,
+"tries": 1,
+"heard": " Buongiorno, l'ospite a bordo, quando volete partiamo."
+},
+{
+"id": "fa8da294e9e93e",
+"v": "marco",
+"t": "Buongiorno. Mi fermo volentieri, tutto a posto?",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Buongiorno. Mi fermo volentieri, tutto a posto?"
+},
+{
+"id": "7b16c42f48340c",
+"v": "marco",
+"t": "Buongiorno... mi tremano le mani, scusi.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Buongiorno. Mi tremano le mani, scusi."
+},
+{
+"id": "bee6bd2d3925bd",
+"v": "marco",
+"t": "Buongiorno. Spengo il motore?",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Buongiorno. Spengo il motore?"
+},
+{
+"id": "59261e6f590b97",
+"v": "marco",
+"t": "Buongiorno! Vado piano, come mi avevate detto.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Buongiorno! Vado piano come mi avevate detto!"
+},
+{
+"id": "4d70a326f6e14c",
+"v": "marco",
+"t": "Buono, Bepi! Scusi, abbaia a tutte le divise.",
+"acc": 0.97,
+"pace": 12.8,
+"tries": 1,
+"heard": " Buono, Bepi. Scusi a baia tutte le divise."
+},
+{
+"id": "e4e209e4d437aa",
+"v": "marco",
+"t": "Burano.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Burano"
+},
+{
+"id": "9ce76e4dedaaa5",
+"v": "marco",
+"t": "C'è ancora qualcuno, guardate!",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " c'è ancora qualcuno, guardate!"
+},
+{
+"id": "d432b72956da0d",
+"v": "marco",
+"t": "C'è l'elicottero! Spegni le luci!",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " C'è l'elicottero. Spegni le luci."
+},
+{
+"id": "c2639d76047b16",
+"v": "marco",
+"t": "C'è lo sconto se pago subito?",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " C'è los conto se pago subito?"
+},
+{
+"id": "7b95ffb76fc5c0",
+"v": "marco",
+"t": "C'è qualcosa che non va, vero?",
+"acc": 1.0,
+"pace": 20.0,
+"tries": 1,
+"heard": " c'è qualcosa che non va vero?"
+},
+{
+"id": "69495eb899cc0b",
+"v": "marco",
+"t": "C'è una pistola nel gavone. Non la tocco, giuro, è lì.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " C'è una pistola nel gavone. Non la tocco, giuro, è lì."
+},
+{
+"id": "11becd96f13195",
+"v": "marco",
+"t": "C'era corrente a favore, non ero io.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " C'era corrente a favore, non ero io."
+},
+{
+"id": "f5160dbfef0d9a",
+"v": "marco",
+"t": "Cambiate la settimana scorsa.",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " Cambiate la settimana scorsa."
+},
+{
+"id": "23cda062f0bfa7",
+"v": "marco",
+"t": "Campalto.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Campalto"
+},
+{
+"id": "5af41d9905a943",
+"v": "marco",
+"t": "Capisco. Dove devo firmare?",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " Capisco. Dove devo firmare?"
+},
+{
+"id": "6a8720763bbefe",
+"v": "marco",
+"t": "Capito, agente. Non succederà più.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Capito, agente? Non succederà più."
+},
+{
+"id": "68f04ac0fd7886",
+"v": "marco",
+"t": "Capito, capito! Lo dico anche a mio cugino, che è peggio di me.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Capito, capito. Lo dico anche a mio Cugino, che è peggio di me."
+},
+{
+"id": "1a4bbf54684963",
+"v": "marco",
+"t": "Centrale: due denunce per motori rubati stanotte.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Centrale, due denunce per motori rubati stanotte."
+},
+{
+"id": "2367b1bf4bc3ec",
+"v": "marco",
+"t": "Centrale: la targa risulta rubata.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Centrale. La targa risulta rubata."
+},
+{
+"id": "7432bdc3deca8c",
+"v": "marco",
+"t": "Centrale: nessuna segnalazione su persona e barca.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Centrale, nessuna segnalazione su persona e barca."
+},
+{
+"id": "7d088f52f04d57",
+"v": "marco",
+"t": "Centrale: nome già noto per contrabbando.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Centrale. Nome già noto per contrabbando."
+},
+{
+"id": "a2c6bbc1dd20d5",
+"v": "marco",
+"t": "Certo, soffio dove?",
+"acc": 0.93,
+"pace": 11.6,
+"tries": 1,
+"heard": " Certo. Soffia dove?"
+},
+{
+"id": "acb373dfb689cb",
+"v": "marco",
+"t": "Certosa.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Certosa."
+},
+{
+"id": "40a0478be2a38b",
+"v": "marco",
+"t": "che c'è un amico che mi aspetta.",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " che c'è un amico che mi aspetta."
+},
+{
+"id": "a72e8f1106a89a",
+"v": "marco",
+"t": "Che giornata, manca solo questa.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Che giornata manca solo questa."
+},
+{
+"id": "054eb6f9075849",
+"v": "marco",
+"t": "Che modi! Questo lo racconto.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Che modi! Questo lo racconto."
+},
+{
+"id": "8e3a84f41ab852",
+"v": "marco",
+"t": "Chi, io?",
+"acc": 1.0,
+"pace": 7.2,
+"tries": 1,
+"heard": " Chi io?"
+},
+{
+"id": "747a30170d6b07",
+"v": "marco",
+"t": "Chi me la paga la giornata?",
+"acc": 1.0,
+"pace": 20.1,
+"tries": 1,
+"heard": " Chi me la paga la giornata?"
+},
+{
+"id": "9447b3e4e4cbd5",
+"v": "marco",
+"t": "chiedete,",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " chiedete"
+},
+{
+"id": "534863be56408c",
+"v": "marco",
+"t": "Ci ho messo dieci anni a pagarla.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Ci ho messo dieci anni a pagarla."
+},
+{
+"id": "1d1f2be0d9009a",
+"v": "marco",
+"t": "Ci siamo già visti, no? Era tutto in regola.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Ci siamo già visti, no? Era tutto in regola."
+},
+{
+"id": "61c20ce2cc2b42",
+"v": "marco",
+"t": "Ci siete mai stati col tramonto?",
+"acc": 1.0,
+"pace": 23.1,
+"tries": 1,
+"heard": " Ci siete mai stati col tramonto."
+},
+{
+"id": "179607eb098aa4",
+"v": "marco",
+"t": "Ci sono addosso! Toglietemeli di torno!",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 2,
+"heard": " Ci sono addosso.  Togliete me li di torno."
+},
+{
+"id": "2a8b0435e58443",
+"v": "marco",
+"t": "Ci sono solo giubbotti e una cima.",
+"acc": 0.98,
+"pace": 16.4,
+"tries": 1,
+"heard": " Ci sono solo giubotti e una cima."
+},
+{
+"id": "5a324877dc5ee4",
+"v": "marco",
+"t": "Ci vediamo alla prossima, tanto ormai siamo amici.",
+"acc": 1.0,
+"pace": 20.0,
+"tries": 1,
+"heard": " Ci vediamo alla prossima, tanto ormai siamo amici."
+},
+{
+"id": "77b018639f73aa",
+"v": "marco",
+"t": "Ci vuole ancora molto?",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " Ci vuole ancora molto."
+},
+{
+"id": "9056fbf1ed9e24",
+"v": "marco",
+"t": "Ciao capo!",
+"acc": 0.94,
+"pace": 17.0,
+"tries": 1,
+"heard": " Ciao cappo"
+},
+{
+"id": "025a4f0ba2041f",
+"v": "marco",
+"t": "Ciò, bella barca la vostra! Ci facciamo cambio?",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Ciò, bella barca la vostra, ci facciamo cambio?"
+},
+{
+"id": "0eb0a26cbef3c6",
+"v": "marco",
+"t": "Ciò, proprio me? Con tutti quelli che passano?",
+"acc": 0.96,
+"pace": 12.2,
+"tries": 1,
+"heard": " Ciao, proprio me. Con tutti quelli che passano?"
+},
+{
+"id": "ff5ee6068fc411",
+"v": "marco",
+"t": "cioè sì,",
+"acc": 0.8,
+"pace": 9.6,
+"tries": 2,
+"heard": " C'è sì."
+},
+{
+"id": "931adcfc3ff582",
+"v": "marco",
+"t": "Col cavolo!",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " col cavolo."
+},
+{
+"id": "d8c1e8f63700a5",
+"v": "marco",
+"t": "Col cavolo che mi fermo!",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " col cavolo che mi fermo."
+},
+{
+"id": "2770c8d9ee9b49",
+"v": "marco",
+"t": "Col cavolo che soffio lì dentro.",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " col cavolo che soffio lì dentro."
+},
+{
+"id": "698c3d650a5cd0",
+"v": "marco",
+"t": "come faccio tutti i giorni da una vita.",
+"acc": 1.0,
+"pace": 21.5,
+"tries": 1,
+"heard": " Come faccio tutti i giorni da una vita?"
+},
+{
+"id": "15d61a22d826d3",
+"v": "marco",
+"t": "Come le dicevo: tutto a posto.",
+"acc": 0.98,
+"pace": 15.9,
+"tries": 1,
+"heard": " Come le dicevo, tutto apposto."
+},
+{
+"id": "57f636eacf7904",
+"v": "marco",
+"t": "Come le dicevo: tutto in regola.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Come le dicevo, tutto in regola."
+},
+{
+"id": "923d9054971646",
+"v": "marco",
+"t": "Comunque il problema vero sono le onde, lo dico sempre.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Comunque il problema vero sono le onde, lo dico sempre."
+},
+{
+"id": "73698bbd1d53d7",
+"v": "marco",
+"t": "Con calma, non ho fretta.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Con calma non ho fretta."
+},
+{
+"id": "25f4670829af05",
+"v": "marco",
+"t": "Con comodo, mi dica lei quando ha finito.",
+"acc": 1.0,
+"pace": 21.9,
+"tries": 2,
+"heard": " Con comodo mi dica lei quando ha finito."
+},
+{
+"id": "3f1172ebc2623e",
+"v": "marco",
+"t": "Con tutto quello che succede in laguna, proprio qua state?",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " Con tutto quello che succede in Laguna, proprio qua state?"
+},
+{
+"id": "2747b056801891",
+"v": "marco",
+"t": "Confermo tutto, agente.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Confermo tutto a gente."
+},
+{
+"id": "faa1c7e21a951b",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e Burano.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Burano."
+},
+{
+"id": "58e12f6fd0d6aa",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e Campalto.",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Campalto."
+},
+{
+"id": "e3a4d7216a4677",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e Certosa.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e certosa."
+},
+{
+"id": "d8baa84c100f7c",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e Fusina.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Fusina."
+},
+{
+"id": "65c02ba3ed71ad",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e il cantiere.",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e il cantiere."
+},
+{
+"id": "2c95c910b9f349",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e il Lido.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e il lido."
+},
+{
+"id": "21abf43d33a804",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e l'Arsenale.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e l'arsenale."
+},
+{
+"id": "bf442800acfc06",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e la Giudecca.",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e la giudecca."
+},
+{
+"id": "e66919485f5561",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e la Sacca Fisola.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e la sacca fisola."
+},
+{
+"id": "f8415c62a8ac34",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e le Vignole.",
+"acc": 0.99,
+"pace": 20.0,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e le vigniole."
+},
+{
+"id": "8211653d3006e4",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e Murano.",
+"acc": 1.0,
+"pace": 20.4,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Murano."
+},
+{
+"id": "c5abd7c96491d2",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e Rialto.",
+"acc": 1.0,
+"pace": 20.4,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e rialto."
+},
+{
+"id": "33a244c8344f6d",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e San Francesco del Deserto.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e San Francesco del Deserto."
+},
+{
+"id": "198e151dafff3b",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e San Giuliano.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e San Giuliano."
+},
+{
+"id": "033f170a39974d",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e Sant'Erasmo.",
+"acc": 1.0,
+"pace": 18.1,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Santerasmo."
+},
+{
+"id": "56456c9863543e",
+"v": "marco",
+"t": "Conosco ogni canale fra qui e Torcello.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Torcello."
+},
+{
+"id": "47e452b0beb33c",
+"v": "marco",
+"t": "Controllo di routine: fagli cenno di accostare e guarda i documenti.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Controllo di routine.  Fagli cenno di accostare e guarda i documenti."
+},
+{
+"id": "38bf93f3f700e2",
+"v": "marco",
+"t": "Controllo di routine, sì sì, dite sempre così.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Controllo di routine, sì sì, dite sempre così."
+},
+{
+"id": "119756f2a80a2a",
+"v": "marco",
+"t": "Correte voi, eh?",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Correte voi, eh?"
+},
+{
+"id": "c0d9c5f403379f",
+"v": "marco",
+"t": "Cosa c'è ancora?",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Cosa c'è ancora?"
+},
+{
+"id": "13242fcf20ccf3",
+"v": "marco",
+"t": "Così com'è uscito dalla fabbrica.",
+"acc": 0.98,
+"pace": 19.5,
+"tries": 1,
+"heard": " così come è uscito dalla fabbrica."
+},
+{
+"id": "9e803a8e176920",
+"v": "marco",
+"t": "Credo.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " Credo."
+},
+{
+"id": "c9245595a4ab78",
+"v": "marco",
+"t": "D'accordo, tre spritz. Era il compleanno di un collega.",
+"acc": 0.94,
+"pace": 16.5,
+"tries": 1,
+"heard": " D'accordo, 3 spritz. Era il compleano di un collega."
+},
+{
+"id": "045cbd8694e511",
+"v": "marco",
+"t": "Da Burano...",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Da Burano."
+},
+{
+"id": "ad4dd1c3f7332f",
+"v": "marco",
+"t": "Da Campalto...",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " da Campalto"
+},
+{
+"id": "c5516b018a454a",
+"v": "marco",
+"t": "Da Certosa...",
+"acc": 0.89,
+"pace": 15.0,
+"tries": 1,
+"heard": " da certusa"
+},
+{
+"id": "f45fef9b40655f",
+"v": "marco",
+"t": "Da Fusina...",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " da Fusina."
+},
+{
+"id": "4460e4d758534f",
+"v": "marco",
+"t": "da mia sorella.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " da mia sorella."
+},
+{
+"id": "93bc8c23a76776",
+"v": "marco",
+"t": "Da Murano...",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " da Murano"
+},
+{
+"id": "e5fe433785b62a",
+"v": "marco",
+"t": "Da Rialto...",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Darialto!"
+},
+{
+"id": "6c1c048b119245",
+"v": "marco",
+"t": "Da San Francesco del Deserto...",
+"acc": 1.0,
+"pace": 18.9,
+"tries": 1,
+"heard": " Da San Francesco del Deserto"
+},
+{
+"id": "cb08d182db1101",
+"v": "marco",
+"t": "Da San Giuliano...",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " Da San Giuliano"
+},
+{
+"id": "d9f2797486e79c",
+"v": "marco",
+"t": "Da Sant'Erasmo...",
+"acc": 0.92,
+"pace": 13.0,
+"tries": 1,
+"heard": " Da Santerazmo"
+},
+{
+"id": "073522ebf81daf",
+"v": "marco",
+"t": "Da Torcello...",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " da torcello"
+},
+{
+"id": "c7c6fd6ed223ce",
+"v": "marco",
+"t": "Dai, solo il profilo!",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Dai solo il profilo."
+},
+{
+"id": "d68f5d5bb6b345",
+"v": "marco",
+"t": "Dal cantiere...",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Dal cantiere"
+},
+{
+"id": "59d4b0897bc95c",
+"v": "marco",
+"t": "Dal Lido...",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " dal lido"
+},
+{
+"id": "68683c23369c18",
+"v": "marco",
+"t": "Dall'Arsenale...",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " dall'arsenale."
+},
+{
+"id": "50c1853733b135",
+"v": "marco",
+"t": "Dalla Giudecca...",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 2,
+"heard": " dalla Giudecca"
+},
+{
+"id": "660d174141e6a1",
+"v": "marco",
+"t": "Dalla Sacca Fisola...",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " dalla sacca fisola."
+},
+{
+"id": "8a103f4572125e",
+"v": "marco",
+"t": "Dalle Vignole...",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Dalle vignole."
+},
+{
+"id": "c18ece41caa062",
+"v": "marco",
+"t": "Davvero? Posso andare? Grazie, grazie!",
+"acc": 1.0,
+"pace": 9.6,
+"tries": 1,
+"heard": " Davvero? Posso andare? Grazie, grazie."
+},
+{
+"id": "1c3277c23146e9",
+"v": "marco",
+"t": "Davvero posso andare? Grazie! Grazie mille!",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Davvero posso andare? Grazie, grazie mille!"
+},
+{
+"id": "5d2a59a8ebbdc3",
+"v": "marco",
+"t": "Del mio capo. Se si rovina mi ammazza.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " del mio capo. Se si rovina, mi ammazza."
+},
+{
+"id": "3976304543e3b5",
+"v": "marco",
+"t": "Deve proprio aprirlo?",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Deve proprio aprirlo."
+},
+{
+"id": "5f3f8473441f9d",
+"v": "marco",
+"t": "Devo prendere mia figlia a scuola fra dieci minuti!",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " Devo prendere mia figlia a scuola fra dieci minuti."
+},
+{
+"id": "a77d0c013b063e",
+"v": "marco",
+"t": "Devo proprio?",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Devo proprio?"
+},
+{
+"id": "2a7cfd95e100ef",
+"v": "marco",
+"t": "Di là! Due con il casco, hanno preso tutto!",
+"acc": 0.97,
+"pace": 12.8,
+"tries": 1,
+"heard": " Ti là!  Due con il casco hanno preso tutto."
+},
+{
+"id": "3b55add61e8372",
+"v": "marco",
+"t": "Di mio papà. Lo sa che l'ho presa, giuro.",
+"acc": 0.98,
+"pace": 11.4,
+"tries": 1,
+"heard": " di mio papà. Lo sa che lo presa, giuro."
+},
+{
+"id": "dcbc94f4c89bb7",
+"v": "marco",
+"t": "Di nuovo? È cambiato qualcosa in un'ora?",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Di nuovo, è cambiato qualcosa in un'ora?"
+},
+{
+"id": "e82406a5c4ef60",
+"v": "marco",
+"t": "Di nuovo io! Vi sto simpatico?",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Di nuovo io, visto simpatico!"
+},
+{
+"id": "9199b2f299d417",
+"v": "marco",
+"t": "Di un amico. Mi ha detto: prendila pure.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Di un amico. Mi ha detto, prendi la pure."
+},
+{
+"id": "37efea756849d3",
+"v": "marco",
+"t": "Di un tipo che conosco. Non mi ricordo il cognome.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " di un tipo che conosco.  Non mi ricordo il cognome."
+},
+{
+"id": "fd572287758390",
+"v": "marco",
+"t": "Dica pure, agente.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Dica pure, agente!"
+},
+{
+"id": "228ac693933dba",
+"v": "marco",
+"t": "Ditemi in fretta, che cambia la marea.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Ditemi in fretta, che cambia la marea?"
+},
+{
+"id": "046cc35c451025",
+"v": "marco",
+"t": "dove ho mangiato benissimo,",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " dove ho mangiato benissimo."
+},
+{
+"id": "cfd0449876fa11",
+"v": "marco",
+"t": "Dove mi porta la corrente.",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " Dove mi porta la corrente?"
+},
+{
+"id": "839fbb906ccaec",
+"v": "marco",
+"t": "Dove mi porta la marea.",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Dove mi porta la marea?"
+},
+{
+"id": "e5db4a0c4dcbcc",
+"v": "marco",
+"t": "dovevo andare a Burano,",
+"acc": 1.0,
+"pace": 19.2,
+"tries": 1,
+"heard": " dovevo andare a Burano"
+},
+{
+"id": "484b7899420a48",
+"v": "marco",
+"t": "dovevo andare a Campalto,",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Dovevo andare a Campalto."
+},
+{
+"id": "fa4d20ed8fa219",
+"v": "marco",
+"t": "dovevo andare a Certosa,",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " Dovevo andare a Certosa."
+},
+{
+"id": "bbcd4525a0f04b",
+"v": "marco",
+"t": "dovevo andare a Fusina,",
+"acc": 0.95,
+"pace": 14.7,
+"tries": 1,
+"heard": " dovevo andare a fuzina"
+},
+{
+"id": "ad98f2425e2b51",
+"v": "marco",
+"t": "dovevo andare a Murano,",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " dovevo andare a Murano"
+},
+{
+"id": "625e7a4d0b56cb",
+"v": "marco",
+"t": "dovevo andare a Rialto,",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Dovevo andare a rialto."
+},
+{
+"id": "4d44303e515999",
+"v": "marco",
+"t": "dovevo andare a San Francesco del Deserto,",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " dovevo andare a San Francesco del Deserto."
+},
+{
+"id": "7062b5fbdf680b",
+"v": "marco",
+"t": "dovevo andare a San Giuliano,",
+"acc": 1.0,
+"pace": 20.1,
+"tries": 1,
+"heard": " Dovevo andare a San Giuliano?"
+},
+{
+"id": "8ad754bdeb66e9",
+"v": "marco",
+"t": "dovevo andare a Sant'Erasmo,",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " dovevo andare a Santerasmo."
+},
+{
+"id": "7bbaedc0057f43",
+"v": "marco",
+"t": "dovevo andare a Torcello,",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Dovevo andare a torcello."
+},
+{
+"id": "28b8ba780de976",
+"v": "marco",
+"t": "dovevo andare al cantiere,",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " Dovevo andare al cantiere."
+},
+{
+"id": "8630b3a5c74dc0",
+"v": "marco",
+"t": "dovevo andare al Lido,",
+"acc": 1.0,
+"pace": 19.7,
+"tries": 1,
+"heard": " dovevo andare al lido."
+},
+{
+"id": "40300b4c742d65",
+"v": "marco",
+"t": "dovevo andare all'Arsenale,",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " Dovevo andare all'arsenale."
+},
+{
+"id": "c2b3b157742df9",
+"v": "marco",
+"t": "dovevo andare alla Giudecca,",
+"acc": 1.0,
+"pace": 20.6,
+"tries": 1,
+"heard": " Dovevo andare alla giudecca."
+},
+{
+"id": "61b8eed28a14de",
+"v": "marco",
+"t": "dovevo andare alla Sacca Fisola,",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " dovevo andare alla sacca fisola"
+},
+{
+"id": "93d9d40b2addab",
+"v": "marco",
+"t": "dovevo andare alle Vignole,",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Dovevo andare alle vignole."
+},
+{
+"id": "53e50d1c784c92",
+"v": "marco",
+"t": "Dovrebbe essere tutto a posto...",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " dovrebbe essere tutto a posto."
+},
+{
+"id": "fdc36cb51c0a68",
+"v": "marco",
+"t": "È a noleggio,",
+"acc": 0.82,
+"pace": 17.0,
+"tries": 2,
+"heard": " e hanno leggio."
+},
+{
+"id": "cac8565ac672ab",
+"v": "marco",
+"t": "e adesso Burano,",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " E adesso Burano?"
+},
+{
+"id": "f60c751852ab63",
+"v": "marco",
+"t": "e adesso Campalto,",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " e adesso campalto."
+},
+{
+"id": "5be7b5fa7bf874",
+"v": "marco",
+"t": "e adesso Certosa,",
+"acc": 1.0,
+"pace": 10.1,
+"tries": 1,
+"heard": " e adesso, certosa"
+},
+{
+"id": "715ba3a7f2a075",
+"v": "marco",
+"t": "E adesso come torno a casa?",
+"acc": 1.0,
+"pace": 18.9,
+"tries": 1,
+"heard": " E adesso come torno a casa?"
+},
+{
+"id": "f064960315a0c3",
+"v": "marco",
+"t": "E adesso da dove passo?",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " E adesso da dove passo?"
+},
+{
+"id": "7550ec60cb73f6",
+"v": "marco",
+"t": "e adesso Fusina,",
+"acc": 0.89,
+"pace": 10.9,
+"tries": 1,
+"heard": " Ed adesso, fuzina."
+},
+{
+"id": "7a0a27041181e4",
+"v": "marco",
+"t": "e adesso il cantiere,",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " e adesso il cantiere."
+},
+{
+"id": "ba4aa060ab4561",
+"v": "marco",
+"t": "e adesso il Lido,",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " e adesso il lido."
+},
+{
+"id": "739a916bb95a15",
+"v": "marco",
+"t": "e adesso l'Arsenale,",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " e adesso l'arsenale"
+},
+{
+"id": "c9faec7402a21f",
+"v": "marco",
+"t": "e adesso la Giudecca,",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " e adesso la giudecca"
+},
+{
+"id": "0ffbe915baf977",
+"v": "marco",
+"t": "e adesso la Sacca Fisola,",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " e adesso la sacca fisola."
+},
+{
+"id": "ad9210bbec481b",
+"v": "marco",
+"t": "e adesso le Vignole,",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " e adesso le vignole"
+},
+{
+"id": "3b7b1b95646580",
+"v": "marco",
+"t": "e adesso Murano,",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " e adesso Murano"
+},
+{
+"id": "b21f835fc7eb20",
+"v": "marco",
+"t": "e adesso Rialto,",
+"acc": 0.96,
+"pace": 14.2,
+"tries": 1,
+"heard": " e adesori alto"
+},
+{
+"id": "2aa71b4b29014b",
+"v": "marco",
+"t": "e adesso San Francesco del Deserto,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " e adesso San Francesco del Deserto."
+},
+{
+"id": "d029748cac938f",
+"v": "marco",
+"t": "e adesso San Giuliano,",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " E adesso San Giuliano?"
+},
+{
+"id": "4c6b1fc62bbbbd",
+"v": "marco",
+"t": "e adesso Sant'Erasmo,",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 1,
+"heard": " e adesso Santerasmo."
+},
+{
+"id": "07c6373ec4cded",
+"v": "marco",
+"t": "e adesso Torcello,",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " e adesso torcello."
+},
+{
+"id": "7b8ffb35c15cc0",
+"v": "marco",
+"t": "e adesso vado a Burano,",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " e adesso vado a Burano."
+},
+{
+"id": "9b3032a8f69517",
+"v": "marco",
+"t": "e adesso vado a Campalto,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " e adesso vado a Campalto"
+},
+{
+"id": "236c78bd0b6eb8",
+"v": "marco",
+"t": "e adesso vado a Certosa,",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " e adesso vado a Certosa"
+},
+{
+"id": "a20533dc936562",
+"v": "marco",
+"t": "e adesso vado a Fusina,",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " e adesso vado a fusina"
+},
+{
+"id": "722ae98cf0be94",
+"v": "marco",
+"t": "e adesso vado a Murano,",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " e adesso vado a Murano"
+},
+{
+"id": "36bfb554cc1d2e",
+"v": "marco",
+"t": "e adesso vado a Rialto,",
+"acc": 0.91,
+"pace": 15.9,
+"tries": 1,
+"heard": " Adesso vado a rialti."
+},
+{
+"id": "740628f3422705",
+"v": "marco",
+"t": "e adesso vado a San Francesco del Deserto,",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " e adesso vado a San Francesco del Deserto."
+},
+{
+"id": "7247e87fa19207",
+"v": "marco",
+"t": "e adesso vado a San Giuliano,",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " E adesso vado a San Giuliano?"
+},
+{
+"id": "f06acb5e061098",
+"v": "marco",
+"t": "e adesso vado a Sant'Erasmo,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " e adesso vado a santerasmo"
+},
+{
+"id": "c0667cab48f326",
+"v": "marco",
+"t": "e adesso vado a Torcello,",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " e adesso vado a torcello."
+},
+{
+"id": "2e2d82371d64d3",
+"v": "marco",
+"t": "e adesso vado al cantiere,",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " e adesso vado al cantiere."
+},
+{
+"id": "fd196c62902385",
+"v": "marco",
+"t": "e adesso vado al Lido,",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " e adesso vado al lido."
+},
+{
+"id": "b28ef78dbca45c",
+"v": "marco",
+"t": "e adesso vado all'Arsenale,",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " e adesso vado all'arsenale."
+},
+{
+"id": "e57a5398ad9069",
+"v": "marco",
+"t": "e adesso vado alla Giudecca,",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " e adesso vado alla giudecca"
+},
+{
+"id": "0c14474e803309",
+"v": "marco",
+"t": "e adesso vado alla Sacca Fisola,",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " e adesso vado alla sacca fisola."
+},
+{
+"id": "4d91bdf48290d7",
+"v": "marco",
+"t": "e adesso vado alle Vignole,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " e adesso vado alle vignole"
+},
+{
+"id": "c41dcde409eaf2",
+"v": "marco",
+"t": "È ancora chiaro, no?",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " è ancora chiaro, no?"
+},
+{
+"id": "9c3a84d052323f",
+"v": "marco",
+"t": "È com'è uscito dalla fabbrica.",
+"acc": 0.98,
+"pace": 17.5,
+"tries": 1,
+"heard": " È come è uscito dalla fabbrica."
+},
+{
+"id": "997a23948b7796",
+"v": "marco",
+"t": "È della ditta,",
+"acc": 0.91,
+"pace": 13.5,
+"tries": 1,
+"heard": " e della ditta?"
+},
+{
+"id": "185971d5682eaa",
+"v": "marco",
+"t": "È di mio padre,",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " è di mio padre"
+},
+{
+"id": "f3824b8df76f6c",
+"v": "marco",
+"t": "È di un amico di mio fratello, il cognome non me lo ricordo. Lo chiamo?",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " è di un amico di mio fratello.  Il cognome non me lo ricordo.  Lo chiamo?"
+},
+{
+"id": "135115d316df3c",
+"v": "marco",
+"t": "È... di un conoscente.",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " è... di un conoscente."
+},
+{
+"id": "4195caec095eac",
+"v": "marco",
+"t": "È esploso il serbatoio, non ho capito niente.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " È esploso il serbatoio, non ho capito niente."
+},
+{
+"id": "081cdf485862be",
+"v": "marco",
+"t": "È finita, è finita!",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " è finita, è finita!"
+},
+{
+"id": "99aa8cbbdb4683",
+"v": "marco",
+"t": "È grave? Perché non dite niente?",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " È grave perché non dite niente."
+},
+{
+"id": "de4050cbe19775",
+"v": "marco",
+"t": "È il compleanno di mia cugina!",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " È il compleanno di mia cugina."
+},
+{
+"id": "504ed5cf51030a",
+"v": "marco",
+"t": "È il disinfettante, ho pulito il pozzetto stamattina!",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " È il disinfettante. Ho pulito il pozzetto stamattina."
+},
+{
+"id": "2a64edbe552443",
+"v": "marco",
+"t": "È il mio lavoro!",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " È il mio lavoro."
+},
+{
+"id": "5ef271dc626f16",
+"v": "marco",
+"t": "È il suo motore, mai toccato.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " È il suo motore mai toccato."
+},
+{
+"id": "d31d39ee1b93b9",
+"v": "marco",
+"t": "È intestata a mio padre, io la uso il fine settimana.",
+"acc": 0.99,
+"pace": 16.0,
+"tries": 1,
+"heard": " È intestata mio padre. Io la uso il fine settimana."
+},
+{
+"id": "59b81093d688ed",
+"v": "marco",
+"t": "E io adesso come torno a casa?",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " E io adesso come torno a casa?"
+},
+{
+"id": "1c114ea429f9df",
+"v": "marco",
+"t": "È la barca di mio papà.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " è la barca di mio papà."
+},
+{
+"id": "6507a5b9ffae26",
+"v": "marco",
+"t": "È la barca di un amico, me l'ha prestata...",
+"acc": 0.98,
+"pace": 16.8,
+"tries": 1,
+"heard": " è la barca di un amico, me la prestata"
+},
+{
+"id": "0e2b1869f302b5",
+"v": "marco",
+"t": "È la terza volta questo mese!",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " È la terza volta questo mese."
+},
+{
+"id": "cb2f9a020b5745",
+"v": "marco",
+"t": "È lo sciroppo per la tosse.",
+"acc": 0.95,
+"pace": 16.4,
+"tries": 1,
+"heard": " e lo sciroppo per la tosse."
+},
+{
+"id": "54c88f76f9956c",
+"v": "marco",
+"t": "È mia, l'ho comprata due anni fa.",
+"acc": 0.94,
+"pace": 16.8,
+"tries": 1,
+"heard": " Eh mia, l'ho comprata due anni fa."
+},
+{
+"id": "d2566ffda3e4ac",
+"v": "marco",
+"t": "È mia, l'ho rimessa a posto io, pezzo per pezzo.",
+"acc": 0.96,
+"pace": 14.1,
+"tries": 1,
+"heard": " Eh mia, l'ho rimessa a posto io, pezzo per pezzo."
+},
+{
+"id": "5b6cbcca12362a",
+"v": "marco",
+"t": "E poi Burano.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " e poi burano."
+},
+{
+"id": "fbd64ead6e8332",
+"v": "marco",
+"t": "E poi Campalto.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " e poi campalto."
+},
+{
+"id": "baf8dff20365b9",
+"v": "marco",
+"t": "E poi Certosa.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 2,
+"heard": " e poi certosa."
+},
+{
+"id": "e311e8002fe583",
+"v": "marco",
+"t": "E poi Fusina.",
+"acc": 0.9,
+"pace": 10.8,
+"tries": 1,
+"heard": " e poi fuzina."
+},
+{
+"id": "1ae56ed1ad6bbd",
+"v": "marco",
+"t": "E poi il cantiere.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " e poi il cantiere."
+},
+{
+"id": "24901d82028d9d",
+"v": "marco",
+"t": "E poi il Lido.",
+"acc": 0.89,
+"pace": 13.7,
+"tries": 1,
+"heard": " e poi l'ido."
+},
+{
+"id": "70c4b4c7d6bf43",
+"v": "marco",
+"t": "E poi l'Arsenale.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " e poi l'arsenale."
+},
+{
+"id": "85e3a2d9793dd6",
+"v": "marco",
+"t": "E poi la Giudecca.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " e poi la giudecca."
+},
+{
+"id": "d7bdd4503c9c9d",
+"v": "marco",
+"t": "E poi la Sacca Fisola.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " e poi la sacca fisola."
+},
+{
+"id": "dd3910b16c49c8",
+"v": "marco",
+"t": "E poi le Vignole.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " e poi le vignole."
+},
+{
+"id": "832918ed0dd2a5",
+"v": "marco",
+"t": "E poi Murano.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " e poi Murano."
+},
+{
+"id": "0d64f0cbe1b424",
+"v": "marco",
+"t": "E poi Rialto.",
+"acc": 0.91,
+"pace": 10.6,
+"tries": 1,
+"heard": " e poi irrialto."
+},
+{
+"id": "cb469f29fcdd8f",
+"v": "marco",
+"t": "E poi San Francesco del Deserto.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " e poi San Francesco del Deserto."
+},
+{
+"id": "24527f8de2dd84",
+"v": "marco",
+"t": "E poi San Giuliano.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " e poi San Giuliano."
+},
+{
+"id": "40526ad90571d1",
+"v": "marco",
+"t": "E poi Sant'Erasmo.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " e poi Santerasmo."
+},
+{
+"id": "d99df093b8b813",
+"v": "marco",
+"t": "E poi Torcello.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " e poi torcello."
+},
+{
+"id": "c9a12446629d73",
+"v": "marco",
+"t": "E quelli là che corrono, niente?",
+"acc": 0.96,
+"pace": 20.3,
+"tries": 1,
+"heard": " E quelli la che corrono niente?"
+},
+{
+"id": "8c079439f5b512",
+"v": "marco",
+"t": "e si è fatto tardi.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " e si è fatto tardi."
+},
+{
+"id": "c742f4bacfca73",
+"v": "marco",
+"t": "È stato smontato l'inverno scorso, ma solo per aggiustarlo.",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " È stato smontato l'inverno scorso ma solo per aggiustarlo."
+},
+{
+"id": "45950339537d64",
+"v": "marco",
+"t": "È tutto un errore, vedrà.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " È tutto un errore, vedrà."
+},
+{
+"id": "ce9453c92970af",
+"v": "marco",
+"t": "È un quaranta, c'è scritto sopra.",
+"acc": 0.77,
+"pace": 15.2,
+"tries": 1,
+"heard": " È un 40 c'è scritto sopra."
+},
+{
+"id": "a5f825270e56ae",
+"v": "marco",
+"t": "È un sessanta, ho la dichiarazione di potenza e la patente.",
+"acc": 0.87,
+"pace": 15.6,
+"tries": 1,
+"heard": " è un 60 o la dichiarazione di potenza e la patente."
+},
+{
+"id": "384a8d7c4dba68",
+"v": "marco",
+"t": "E va bene. Dove firmo?",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " E va bene? Dove firmo?"
+},
+{
+"id": "0d13e85a072344",
+"v": "marco",
+"t": "e vado,",
+"acc": 1.0,
+"pace": 9.5,
+"tries": 1,
+"heard": " Evado"
+},
+{
+"id": "ac7513864eb337",
+"v": "marco",
+"t": "È vietato?",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " È vietato?"
+}
+]
