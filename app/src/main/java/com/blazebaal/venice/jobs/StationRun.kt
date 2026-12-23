@@ -1,0 +1,98 @@
+// The police stations in the running game (core/StationLife): when the officers are there, your launch brought alongside its own berth and
+// held there, the prisoner handed over and paid, the boat you seized turning up in the free berth, the shift that starts and ends here.
+// Drawn by render/StationScene, its buttons by ui/PoliceHud. The GL thread's, but for the taps.
+package com.blazebaal.venice.jobs
+
+import android.content.Context
+import com.blazebaal.venice.audio.Audio
+import com.blazebaal.venice.core.*
+import com.blazebaal.venice.core.hypot
+import com.blazebaal.venice.ui.Controls
+import com.blazebaal.venice.ui.Events
+import com.blazebaal.venice.ui.GameState
+import kotlin.math.*
+
+object StationRun {
+    @Volatile var life: StationLife? = null; private set
+    /** who sits on your stern bench */
+    class Held(val name: String, val cuffed: Boolean)
+    @Volatile var aboard: Held? = null; private set
+    /** their looks, from render/PoliceScene, and whether render/StationScene has taken over drawing them */
+    @Volatile var hisLook = ""; @Volatile var swapped = false
+    enum class Dock { OFF, IN, TIED, OUT }
+    @Volatile var dock = Dock.OFF; private set
+    /** where your boat is held, null: it is yours */
+    @Volatile var auto: Pursuit.Auto? = null; private set
+    // ---- the HUD: what the big button says (""; none), a line instead of it, may the shift end here
+    @Volatile var button = ""; private set; @Volatile var hint = ""; private set; @Volatile var mayEnd = false; private set
+    @Volatile var tap = false; @Volatile var tapEnd = false
+    @Volatile var site: Station.Site? = null; private set
+    private var t = 0f; private var from = FloatArray(4); private var time = 1f; private var turned = false; private var atStart: Station.Site? = null; private val ev = ArrayList<StationLife.Ev>(); private var pinT = 0f; private var late: Pair<Station.Site, Int>? = null; private var lateT = 0f; private var given = false
+
+    /** your shift begins at the nearer station, the launch in its berth */
+    fun start(x: Float, y: Float): JobRules.Start { val s = Station.nearest(x, y); val q = s.world(s.launch); atStart = s; return JobRules.Start(q[0], q[1], q[2], s.name) }
+    fun begin(ctx: Context) { reset(); atStart?.let { site = it; tie(it, false) }; atStart = null; Station.keep = load(ctx) }
+    fun stop() { reset(); life?.drop() }
+    private fun reset() { aboard = null; swapped = false; hisLook = ""; dock = Dock.OFF; auto = null; button = ""; hint = ""; mayEnd = false; tap = false; tapEnd = false; late = null; given = false }
+    private fun tie(s: Station.Site, back: Boolean) { val q = s.world(s.launch); turned = back; dock = Dock.TIED; t = 0f; auto = Pursuit.Auto(q[0], q[1], q[2] + (if (back) PI.toFloat() else 0f)) }
+
+    /** somebody taken off their boat; [variant] of the boat catalogue, -1 none: what was seized with them */
+    fun take(name: String, cuffed: Boolean, variant: Int, x: Float, y: Float) {
+        if (life?.busy == true) life?.drop(); aboard = Held(name, cuffed); swapped = false; given = false; val s = Station.nearest(x, y)
+        Events.post("PORTALO IN STAZIONE", Events.INFO, "${s.name}: ti aspettano al pontile", cooldownMs = 0, life = 4200L)
+        if (variant >= 0) { late = s to variant; lateT = 75f }
+    }
+    /** once a frame; [free]: nothing else holds you (no chase, no stop, no big call) */
+    fun tick(dt: Float, boat: Boat, duty: Boolean, free: Boolean, ctx: Context) {
+        if (dt <= 0f) return
+        val s = Station.nearest(boat.x, boat.y); site = s; val q = s.world(s.launch); val d = hypot(q[0] - boat.x, q[1] - boat.y)
+        if (life?.site !== s && d < 170f) { if (life?.busy != true) life = StationLife(s, System.nanoTime()) } else if (life != null && hypot(life!!.site.x - boat.x, life!!.site.y - boat.y) > 240f) { life = null; swapped = false }
+        val l = life; val c = cos(s.rot); val n = sin(s.rot); val dx = boat.x - s.x; val dy = boat.y - s.y; ev.clear()
+        l?.update(dt, dx * c + dy * n, -dx * n + dy * c, duty, abs(boat.surge), ev)
+        for (e in ev) tell(e, l!!, ctx)
+        late?.let { (st, v) -> lateT -= dt; if (lateT <= 0f && hypot(st.x - boat.x, st.y - boat.y) > 90f) { late = null; Station.keep = Station.keep.copyOf().also { it[Station.sites.indexOf(st)] = v }; save(ctx) } }
+        if (!duty) { offDuty(boat, s, q, d); return }
+        t += dt; val a = auto
+        // somebody else has moved the boat (an accident, a new start)
+        if (dock != Dock.OFF && a != null && dock != Dock.IN && t > 0.2f && hypot(a.x - boat.x, a.y - boat.y) > 6f) { dock = Dock.OFF; auto = null; l?.let { if (it.busy && !given) it.drop() } }
+        val nx = -n; val ny = c; hint = ""; button = ""; mayEnd = false
+        when (dock) {
+            Dock.OFF -> if (free) {
+                val miss = Mooring.missing(q[0], q[1], nx, ny, boat.x, boat.y, boat.heading, boat.surge, "")
+                val out = (boat.x - q[0]) * nx + (boat.y - q[1]) * ny; val near = d < 11f && out < Mooring.NEAR_OUT && abs(-(boat.x - q[0]) * ny + (boat.y - q[1]) * nx) < Mooring.NEAR_ALONG
+                if (near && miss.isEmpty()) { if (aboard != null && l != null) moor(boat, s, q) else { button = "ORMEGGIA"; if (tap) moor(boat, s, q) } }
+                else if (near) hint = if (miss.startsWith("Troppo")) "Rallenta" else "Mettiti parallelo" else if (aboard != null && d < 45f) hint = "Affianca il pontile"
+                // the way there, when nothing else has the map
+                aboard?.let { pinT -= dt; if (pinT <= 0f) { pinT = 2f; if (!GameState.wpJob || GameState.wpName == s.name) GameState.jobWaypoint(q[0], q[1], s.name) } }
+            }
+            Dock.IN -> { val k = (t / time).coerceIn(0f, 1f); val o = FloatArray(3); Mooring.glide(k, from[0], from[1], from[2], q[0], q[1], q[2] + (if (turned) PI.toFloat() else 0f), nx, ny, o); a!!.x = o[0]; a.y = o[1]; a.h = o[2]
+                if (k >= 1f) { tie(s, turned); Audio.event(Audio.EV_ROPE, 1f, boat.x, boat.y); if (GameState.wpName == s.name) GameState.clearWaypoint(); Controls.lever = 0f } }
+            Dock.TIED -> {
+                val w = Mooring.sway(t); a!!.x = q[0] + nx * w[0]; a.y = q[1] + ny * w[0]; a.h = q[2] + (if (turned) PI.toFloat() else 0f) + w[1]
+                if (aboard != null && l != null && !l.busy && !given) { if (l.bring(turned, aboard!!.cuffed)) given = false }
+                val held = aboard != null
+                if (!held) { button = "RIPARTI"; mayEnd = true } else hint = "Il fermato scende"
+                if (!held && t > 0.8f && (tap || abs(Controls.lever) > 0.22f)) { dock = Dock.OUT; t = 0f; from = floatArrayOf(q[0], q[1], a.h, 0f); Audio.event(Audio.EV_DEPART, 1f, boat.x, boat.y) }
+                else if (tapEnd && mayEnd) { tapEnd = false; GameState.jobRequest = "-" }
+            }
+            Dock.OUT -> { val o = Mooring.pushOff((t / Mooring.PUSH_S).coerceIn(0f, 1f)); a!!.x = from[0] + nx * o[0]; a.y = from[1] + ny * o[0]; a.h = from[2] + (if (turned) -1f else 1f) * o[1]; if (t > Mooring.PUSH_S) { dock = Dock.OFF; auto = null } }
+        }
+        tap = false; tapEnd = false
+    }
+    private fun moor(boat: Boat, s: Station.Site, q: FloatArray) { turned = cos(boat.heading - q[2]) < 0f; from = floatArrayOf(boat.x, boat.y, boat.heading, boat.surge); time = Mooring.glideTime(boat.x, boat.y, q[0], q[1], boat.surge); dock = Dock.IN; t = 0f; auto = Pursuit.Auto(boat.x, boat.y, boat.heading); Audio.event(Audio.EV_DOCK, 0.7f, boat.x, boat.y) }
+    /** in your own boat by the pontoon: the shift can start here */
+    private fun offDuty(boat: Boat, s: Station.Site, q: FloatArray, d: Float) {
+        dock = Dock.OFF; auto = null; hint = ""; mayEnd = false; button = if (d < 16f && abs(boat.surge) < 2.5f && JobBook.active == null && !GameState.taxiOn) "INIZIA IL TURNO" else ""
+        if (tap && button.isNotEmpty()) { GameState.jobRequest = "polizia"; button = "" }; tap = false; tapEnd = false
+    }
+    private fun tell(e: StationLife.Ev, l: StationLife, ctx: Context) {
+        when (e) {
+            is StationLife.Ev.Say -> { Events.post(e.text, android.graphics.Color.WHITE, e.who, cooldownMs = 0, life = 2600L + e.text.length * 45L, speech = true); val x = l.site.wx(e.x, e.y); val y = l.site.wy(e.x, e.y); PoliceVoice.say(e.text, PoliceVoice.MATE, PoliceVoice.CALL) { floatArrayOf(x, y, 2.2f) } }
+            StationLife.Ev.Ashore -> { val h = aboard; aboard = null; given = true; PoliceRun.handed(h?.name ?: "", h?.cuffed == true, ctx) }
+            StationLife.Ev.Handed -> { given = false }
+            is StationLife.Ev.Door -> { val f = l.leaf; Audio.event(Audio.EV_DOCK, if (e.open) 0.25f else 0.45f, l.site.wx(f[0], f[1]), l.site.wy(f[0], f[1])) }
+        }
+    }
+    private fun load(c: Context): IntArray { val p = c.getSharedPreferences("venice", Context.MODE_PRIVATE); return IntArray(Station.sites.size) { p.getInt("police_seized_$it", -1) } }
+    private fun save(c: Context) { val e = c.getSharedPreferences("venice", Context.MODE_PRIVATE).edit(); for (i in Station.keep.indices) e.putInt("police_seized_$i", Station.keep[i]); e.apply() }
+}

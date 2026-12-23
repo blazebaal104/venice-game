@@ -618,7 +618,8 @@ class PoliceScene(private val ctx: Context) {
         }
         // ---- on the bench across the stern until the next call
         if (away && prisonerOf !== p) { prisonerOf = p; cuffed = p!!.ended == PatrolCheck.Verdict.ARREST || p.verdict == Papers.Verdict.ARREST; prisonerLook = if (p.call.citizen != null && castOf === p && castLooks.isNotEmpty()) castLooks[0] else if (lookFor === p) suspectLook else "" }
-        if (prisonerLook.isNotEmpty() && (PoliceRun.run != null && PoliceRun.run !== prisonerOf)) { prisonerLook = ""; prisoner?.release(); prisoner = null }
+        com.blazebaal.venice.jobs.StationRun.let { if (it.aboard != null && prisonerLook.isNotEmpty()) it.hisLook = prisonerLook }
+        if (prisonerLook.isNotEmpty() && (com.blazebaal.venice.jobs.StationRun.swapped || com.blazebaal.venice.jobs.StationRun.aboard == null && PoliceRun.run != null && PoliceRun.run !== prisonerOf)) { prisonerLook = ""; prisoner?.release(); prisoner = null }
         if (prisonerLook.isNotEmpty()) {
             val q = prisoner ?: Actor(ctx).also { prisoner = it }; q.want(prisonerLook); val a = prisonerAct
             val h = custody; a.ground = null; a.hold = -1; a.soft = false

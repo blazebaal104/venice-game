@@ -9,6 +9,7 @@ import com.blazebaal.venice.core.*
 import com.blazebaal.venice.jobs.Banners
 import com.blazebaal.venice.jobs.JobStats
 import com.blazebaal.venice.jobs.PoliceRun
+import com.blazebaal.venice.jobs.StationRun
 import kotlin.math.*
 
 class PoliceHud(private val ink: Ink, private val ctx: Context) {
@@ -42,14 +43,16 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
 
     val armed = ArmedHud(ink)
     fun draw(lay: HudSafe.Layout, bannerBottom: Float) {
-        if (!PoliceRun.on) { if (pics.isNotEmpty()) pics.clear(); return }
+        if (!PoliceRun.on) { if (pics.isNotEmpty()) pics.clear(); if (StationRun.button.isNotEmpty()) { s = lay.s; if (box?.lay !== lay) box = PoliceBoxes(lay); button(rf(box!!.main), StationRun.button, blue, true, 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 210f), 12f) }; return }
         s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay)
         if (patrol.draw(lay, bannerBottom)) return
         top = max(top, if (PoliceRun.run == null) patrol.below else top)
         val b = box!!; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)
         val r = PoliceRun.run
         if (r != null && r.armed != null) { val q = RectF(rf(b.scan)); q.union(rf(b.siren)); q.union(rf(b.lamp)); q.union(rf(b.main)); try { armed.draw(ink.c, q, s, lay.w, lay.h) } catch (e: Throwable) { android.util.Log.e("Venice", "armed hud", e) }; if (armed.takes || r.armed!!.step >= com.blazebaal.venice.core.Armed.Step.BURST) return }
-        if (r == null || Telelaser.open) button(rf(b.scan), if (Telelaser.open) "CHIUDI" else "TELELASER", Color.rgb(90, 200, 255), Telelaser.open, size = 11f)
+        if (r == null) { val m = rf(b.main); if (StationRun.button.isNotEmpty()) button(m, StationRun.button, Color.rgb(255, 199, 44), true, pk, 14f) else if (StationRun.hint.isNotEmpty()) fit(StationRun.hint.uppercase(), m.centerX(), m.centerY() + 5 * s, m.width(), 12f, Theme.TEXT, align = Paint.Align.CENTER) }
+        if (r == null && StationRun.mayEnd && !Telelaser.open) button(rf(b.scan), "FINE TURNO", red, true, size = 10.5f)
+        else if (r == null || Telelaser.open) button(rf(b.scan), if (Telelaser.open) "CHIUDI" else "TELELASER", Color.rgb(90, 200, 255), Telelaser.open, size = 11f)
         if (r == null) {
             val m = PoliceRun.mission; button(rf(b.siren), "SIRENA", blue, PoliceRun.freeSiren, size = 11f); if (m != null) button(rf(b.lamp), "FARO", Color.rgb(255, 226, 150), PoliceRun.search, size = 11f) else button(rf(b.lamp), "RADIO", Color.rgb(120, 230, 150), PoliceRun.radioOn, size = 11f)
             if (big.draw(lay, b, top)) return
@@ -158,12 +161,14 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
 
     /** a finger down: true when it was for the police */
     fun down(x: Float, y: Float): Boolean {
-        if (!PoliceRun.on) return false
+        if (!PoliceRun.on) { if (StationRun.button.isNotEmpty() && box != null && rf(box!!.main).contains(x, y)) { StationRun.tap = true; return true }; return false }
         val b = box ?: return false
         if (PoliceRun.run?.armed != null) { if (armed.takes) return armed.down(x, y); if (PoliceRun.run!!.phase >= Pursuit.Phase.STOPPED) return false }
         if (PoliceRun.run?.let { it.phase == Pursuit.Phase.CHECK && it.check != null } == true) return patrol.down(x, y)
         PoliceRun.offer?.let { val r = rf(b.offer(top)); if (yes(r).contains(x, y)) { PoliceRun.answer = 1; return true }; if (no(r).contains(x, y)) { PoliceRun.answer = 2; return true }; return r.contains(x, y) }
         val r = PoliceRun.run
+        if (r == null && StationRun.button.isNotEmpty() && rf(b.main).contains(x, y)) { StationRun.tap = true; return true }
+        if (r == null && StationRun.mayEnd && !Telelaser.open && rf(b.scan).contains(x, y)) { StationRun.tapEnd = true; return true }
         if ((r == null || Telelaser.open) && rf(b.scan).contains(x, y)) { PoliceRun.tapScan = true; return true }
         if (r == null) {
             if (big.down(x, y)) return true

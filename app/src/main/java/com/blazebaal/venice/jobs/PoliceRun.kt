@@ -111,7 +111,7 @@ object PoliceRun {
 
     /** once a frame (GL thread); [boat] is the player's, [steps] how many physics steps its frame took */
     fun tick(dt: Float, boat: Boat, steps: Int, world: WorldMap, ctx: Context) {
-        if (!on) { GameState.policePhase = -1; if (boat.others.isNotEmpty()) boat.others = emptyList(); return }
+        if (!on) { GameState.policePhase = -1; if (boat.others.isNotEmpty()) boat.others = emptyList(); StationRun.tick(dt, boat, false, false, ctx); return }
         if (dt <= 0f) return
         calls(dt, boat, world, ctx); barks(dt, boat); missions(dt, boat, world, ctx)
         HeliOps.update(dt, run ?: gone?.takeIf { HeliOps.heli != null && it.phase == Pursuit.Phase.DONE }, boat.x, boat.y, world) { who, text -> if (radioOn) { speak(who, text, null); line = null; Events.post(text, android.graphics.Color.WHITE, if (who == PatrolRadio.ROOM) "Centrale" else who, cooldownMs = 0, life = 2400L + text.length * 40L, speech = true) } }
@@ -141,7 +141,7 @@ object PoliceRun {
             pin(r, dt, boat)
             if (r.over && chaseOn) { chaseOn = false; mission?.chased(r.phase == Pursuit.Phase.DONE, r.got, r.crates.size) }
             if (r.over) { if (r.freed) { val q = r.call.pose!!.copyOf(); q[0] = r.boat.x; q[1] = r.boat.y; q[2] = r.boat.heading; q[4] = r.boat.surge; giving = r.call.npc to q }
-                mine?.let { i -> air.clear(); radio?.done(i, r.phase == Pursuit.Phase.DONE, air); for (q in air) if (q is PatrolRadio.Ev.Say) speak(q.who, q.text, null); mine = null }; standing = if (r.phase == Pursuit.Phase.DONE) min(5f, standing + 0.12f) else standing; gone = if (r.freed) null else r; run = null; nextT = 7f; canBoard = false; hint = ""; unpin() }
+                mine?.let { i -> air.clear(); radio?.done(i, r.phase == Pursuit.Phase.DONE, air); for (q in air) if (q is PatrolRadio.Ev.Say) speak(q.who, q.text, null); mine = null }; standing = if (r.phase == Pursuit.Phase.DONE) min(5f, standing + 0.12f) else standing; if (r.taken && r.phase == Pursuit.Phase.DONE) StationRun.take(r.call.citizen?.fullName ?: r.call.papers.name, r.verdict == Papers.Verdict.ARREST || r.ended == PatrolCheck.Verdict.ARREST, cat?.let { Station.variant(it, r.call.pose, r.call.boat, r.call.seed) } ?: -1, boat.x, boat.y); gone = if (r.freed) null else r; run = null; nextT = 7f; canBoard = false; hint = ""; unpin() }
         }
         gone?.let { g ->
             if (g.got > paid && run == null) { val e = (g.got - paid) * g.crateWorth(); paid = g.got; earned += e; Jobs.credit(e); save(ctx); Events.post("CASSA RECUPERATA  € ${JobStats.euro(e)}", Events.GOOD, cooldownMs = 0); Audio.event(Audio.EV_DOCK, 0.6f, boat.x, boat.y) }
@@ -149,10 +149,13 @@ object PoliceRun {
             if (c != null) { nextT = max(nextT, 3f); direct = true; GameState.jobWaypoint(c.x, c.y, "Cassa in acqua") } else if (run == null && GameState.wpName == "Cassa in acqua") unpin()
         }
         gone?.let { if (crate == null && hypot(it.boat.x - boat.x, it.boat.y - boat.y) > 380f || it.phaseT > 160f) gone = null }
+        StationRun.tick(dt, boat, true, run == null && mission == null && crate == null && (gone == null || gone!!.auto == null && !gone!!.custody), ctx)
         GameState.policePhase = run?.phase?.ordinal ?: -1
     }
     /** where the player's boat is held while it is alongside */
-    val auto get() = (run ?: gone)?.auto
+    val auto get() = (run ?: gone)?.auto ?: StationRun.auto
+    /** somebody handed over at the station: a little for the trip, and it counts */
+    fun handed(name: String, cuffed: Boolean, ctx: Context) { val e = JobRules.eurHour / 3600f * 80f; earned += e; Jobs.credit(e); standing = min(5f, standing + 0.08f); save(ctx); Events.post("CONSEGNATO  € ${JobStats.euro(e)}", Events.GOOD, if (cuffed) "$name è in custodia" else "$name risponderà in stazione", cooldownMs = 0, life = 3600L) }
 
     private fun sail(p: Pursuit, dt: Float, boat: Boat, steps: Int, world: WorldMap) {
         // a way it wants, found on the worker; one at a time, the chase first
@@ -525,12 +528,14 @@ object PoliceRun {
         }
     }
 
+    /** the boats of the traffic (render/GameRenderer) */
+    @Volatile var cat: BoatCatalog? = null
     fun start() {
         JobBook.active = "polizia"; shift = System.nanoTime(); missionOffer = null; mission = null; missionT = 80f; chaseOn = false; tapMission = 0; Telelaser.reset(); tapScan = false; tapOut = 0; tapPursue = false; hudFault = null; Scope.abort(); boxes = emptyList(); record = null; nextT = 3.5f; run = null; gone = null; offer = null; result = null; last = null; next?.cancel(true); next = null
         radio = null; line = null; going = null; mine = null; radioWay = null; freeSiren = false; wageT = 0f; met.clear(); seenBefore.clear(); endings.clear(); barked.clear(); bark = null; lock = null; tracks = emptyList(); taking = -1; giving = null; fined = 0; lateNews = null; PoliceVoice.warm(); newDesk(); Events.post("IN SERVIZIO", Events.GOOD, "pattuglia dove vuoi: la radio parla, decidi tu", cooldownMs = 0)
     }
     fun stop() {
-        HeliOps.stop(); ArmedRun.stop(); mateWay = null; placed = null; missionOffer = null; mission = null; marks = emptyList(); chaseOn = false; making?.cancel(true); making = null; bigWay = null; bigLen = null; bigChase = null
+        StationRun.stop(); HeliOps.stop(); ArmedRun.stop(); mateWay = null; placed = null; missionOffer = null; mission = null; marks = emptyList(); chaseOn = false; making?.cancel(true); making = null; bigWay = null; bigLen = null; bigChase = null
         Telelaser.reset(); Scope.abort(); boxes = emptyList(); record = null; sailed()
         lock = null; tracks = emptyList(); lateNews = null; run?.let { r -> if (r.call.npc >= 0 && !r.taken) { val q = r.call.pose!!.copyOf(); q[0] = r.boat.x; q[1] = r.boat.y; q[2] = r.boat.heading; q[4] = 0f; giving = r.call.npc to q } }
         radio = null; line = null; going = null; mine = null; radioWay?.cancel(true); radioWay = null; freeSiren = false
