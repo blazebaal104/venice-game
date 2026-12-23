@@ -443,6 +443,8 @@ class HudView(ctx: Context) : View(ctx) {
         // eyes in the police's scanner: only what the machine draws over its picture (nothing at all on the way in and out)
         if (com.blazebaal.venice.core.Scope.active && !GameState.wrecked) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); val sv = canvas.save()
             try { scopeHud.draw(lay) } catch (e: Throwable) { android.util.Log.e("Venice", "scope hud", e); com.blazebaal.venice.jobs.PoliceRun.hudFault = e }; canvas.restoreToCount(sv); ink.dp = base; postInvalidateOnAnimation(); return }
+        // the cut to the engine: nothing but the picture
+        if (com.blazebaal.venice.jobs.ArmedRun.cut >= 0f) { hudHiddenWas = true; postInvalidateOnAnimation(); return }
         // face to face with somebody you stopped: only the talk, no wheel, no lever, no map under it
         if (stopping()) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); policeHud.draw(lay, margin); drawEvents(); ink.dp = base; postInvalidateOnAnimation(); return }
         val now = android.os.SystemClock.uptimeMillis()

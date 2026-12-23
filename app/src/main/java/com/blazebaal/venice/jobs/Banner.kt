@@ -54,6 +54,14 @@ object Banners {
                 val r = PoliceRun.run; val job = "POLIZIA LOCALE"
                 if (r == null) return PoliceRun.crate?.let { b(job, "Recupera le casse: passaci vicino piano", "Cassa in acqua", true) } ?: PoliceRun.going?.let { b(job, it.kind.label, it.at.name, true) } ?: b(job, "Pattugliamento libero", "vai dove vuoi", side = "★ ${String.format(java.util.Locale.ITALY, "%.1f", PoliceRun.standing)}")
                 val c = r.call; val kmh = "${(kotlin.math.abs(r.boat.surge) * 3.6f).toInt()} km/h"
+                r.armed?.let { a -> val S = com.blazebaal.venice.core.Armed.Step.FLIGHT; return when (a.step) {
+                    S -> b(job, if (r.escape > 0.45f) "Lo stai perdendo: accorcia!" else if (r.dist > 90f) "Raggiungilo!" else "Stagli dietro", c.title, true, side = kmh)
+                    com.blazebaal.venice.core.Armed.Step.FIGHT -> b(job, if (r.escape > 0.45f) "Lo stai perdendo: accorcia!" else if (!ArmedRun.canDraw) "Stagli dietro" else if (!a.gun.wanted) "Sono armati: estrai la pistola" else "Mira al motore", c.title, true, 1f - a.motor, "Motore", true, kmh)
+                    com.blazebaal.venice.core.Armed.Step.BURST -> b(job, "Il motore è andato", c.title, true, side = kmh)
+                    com.blazebaal.venice.core.Armed.Step.STOPPED -> b(job, if (r.dist > 55f) "Avvicinati" else "Resta vicino: arrivano i rinforzi", c.title, true)
+                    com.blazebaal.venice.core.Armed.Step.SURRENDER -> b(job, "Si arrendono", c.title)
+                    com.blazebaal.venice.core.Armed.Step.FAILED -> b(job, "Ritirata", "si riprova subito")
+                    else -> b(job, "Armati fermati", "nessun ferito") } }
                 return when (r.phase) {
                     com.blazebaal.venice.core.Pursuit.Phase.SPOT -> if (c.kind.help) b(job, "Raggiungi la barca in avaria", c.title, true, side = "SOCCORSO")
                         else if (c.kind == com.blazebaal.venice.core.PoliceCall.Kind.SPEED && r.measured == 0f) b(job, if (r.dist < r.laserReach && r.seen) "Tieni la prua verso la barca: misuro" else "Raggiungi la barca segnalata", c.title, true, r.laser, "Telelaser")

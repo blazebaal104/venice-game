@@ -24,6 +24,7 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
     val gun = Sidearm(seed xor 77L); val mates = ArrayList<Mate>()
     /** 1 sound .. 0 gone; yours: what your boat can still take */
     var motor = 1f; private set; var mine = 1f; private set
+    /** how long the engine has been gone (s) */ var goneT = 0f; private set
     /** you may shoot: they started it */
     val free get() = step == Step.FIGHT
     /** where the shooter is in their boat (forward, left, up) and how far the arm is up; how long since the last shot */
@@ -41,7 +42,7 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
     /** [mx], [my], [mh], [mv]: your boat. [ways] plans a route for a mate off the thread (its want) */
     fun update(dt: Float, mx: Float, my: Float, mh: Float, mv: Float, ev: MutableList<Ev>) {
         if (dt <= 0f || step == Step.FAILED) return
-        stepT += dt; clock += dt; talk -= dt; warnT -= dt; theirShot += dt; val b = p.boat; val d = hypot(b.x - mx, b.y - my)
+        if (step >= Step.BURST) goneT += dt; stepT += dt; clock += dt; talk -= dt; warnT -= dt; theirShot += dt; val b = p.boat; val d = hypot(b.x - mx, b.y - my)
         when (step) {
             Step.FLIGHT -> { if (stepT > 1f) say(ChaseLines.Step.FLIGHT, "them", ev, true); if (stepT > 3.2f) say(ChaseLines.Step.FLIGHT, "air", ev, true); if (stepT > 8f) say(ChaseLines.Step.FLIGHT, "room", ev, true)
                 if (stepT > 14f && d < 75f && p.seen || stepT > 30f && d < 110f) { go(Step.FIGHT); next = 1.1f; ev.add(Ev.Danger) } }
