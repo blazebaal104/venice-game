@@ -300,6 +300,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         val b = box ?: return
         if (id == castId) FishingRun.aim = FishBoxes.aim(x - castX, b.lay.w)
         if (id == rodId) steer(x)
+        if (id == netId) { FishingRun.net((x - netX) / (b.lay.w * 0.22f), (netY - y) / (b.lay.h * 0.45f)); netX = x; netY = y }
         if (id == swipeId && swipeY - y > 34 * s) { swipeId = -1; FishingRun.strike() }
         if (id == spinA || id == spinB) {
             val d0 = apart(ax - bx, ay - by)
@@ -315,6 +316,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         if (reelId >= 0 && (all || id == reelId)) { reelId = -1; FishingRun.reel(false) }
         if (rodId >= 0 && (all || id == rodId)) { rodId = -1; FishingRun.rod(0f) }
         if (all || id == swipeId) swipeId = -1
+        if (netId >= 0 && (all || id == netId)) { netId = -1; if (!all) FishingRun.scoop() }
         if (all) { spinA = -1; spinB = -1 } else if (id == spinB) spinB = -1 else if (id == spinA) { spinA = spinB; ax = bx; ay = by; spinB = -1 }
     }
 }
