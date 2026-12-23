@@ -159,10 +159,10 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
     }
     private fun pull(r: RectF, pk: Float) {
         val c = ink.c; val sv = c.save(); c.scale(1f + 0.05f * pk, 1f + 0.05f * pk, r.centerX(), r.centerY())
-        ink.panel(r, 26 * s, Color.WHITE, mix(red, Color.WHITE, 0.15f * pk), Color.rgb(190, 26, 20))
-        for (k in 0..2) arrow(r.centerX(), r.top + (40 - 13 * k) * s, 11 * s, 0f, Color.argb((255 * (0.35f + 0.65f * ((pk + k * 0.33f) % 1f))).toInt(), 255, 255, 255))
-        ink.label("TIRA!", r.centerX(), r.top + 88 * s, 42f, Color.WHITE, Paint.Align.CENTER, Theme.black, 0.04f)
-        ink.label("scorri in su", r.centerX(), r.top + 104 * s, 11f, Color.WHITE, Paint.Align.CENTER)
+        ink.panel(r, 22 * s, Color.WHITE, mix(red, Color.WHITE, 0.15f * pk), Color.rgb(190, 26, 20))
+        for (k in 0..2) for (e in 0..1) arrow(if (e == 0) r.left + 34 * s else r.right - 34 * s, r.top + (50 - 13 * k) * s, 11 * s, 0f, Color.argb((255 * (0.35f + 0.65f * ((pk + k * 0.33f) % 1f))).toInt(), 255, 255, 255))
+        ink.label("TIRA!", r.centerX(), r.top + 47 * s, 38f, Color.WHITE, Paint.Align.CENTER, Theme.black, 0.04f)
+        ink.label("scorri in su", r.centerX(), r.top + 63 * s, 11f, Color.WHITE, Paint.Align.CENTER)
         c.restoreToCount(sv)
     }
 

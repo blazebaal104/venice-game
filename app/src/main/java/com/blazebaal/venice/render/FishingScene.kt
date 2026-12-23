@@ -424,7 +424,7 @@ class FishingScene(private val ctx: Context) {
         }
         // far away it is drawn larger, or nobody would see it dip
         // (the same size in the picture near and far; it goes under as much deeper as it is larger, so that a bite reads at any distance)
-        val k = if (hangs()) 1f else (sqrt((flo[0] - cam[0]).pow(2) + (flo[1] - cam[1]).pow(2)) * tan(fov * 0.00872665f) * 1.6f).coerceIn(1f, 12f)
+        val k = if (hangs()) 1f else (sqrt((flo[0] - cam[0]).pow(2) + (flo[1] - cam[1]).pow(2)) * tan(fov * 0.00872665f) * 2.2f).coerceIn(1f, 16f)
         if (s.phase == Fishing.Phase.WAIT || s.phase == Fishing.Phase.BITE) { val w = wave(flo[0], flo[1]); if (flo[2] < w) flo[2] = w + (flo[2] - w) * k }
         val l = sqrt(lx * lx + ly * ly + 1f); val zx = lx / l; val zy = ly / l; val zz = 1f / l; val xl = sqrt(zz * zz + zx * zx); val ax = zz / xl; val az = -zx / xl
         val m = tmp; m[0] = ax * k; m[1] = 0f; m[2] = az * k; m[3] = 0f; m[4] = zy * az * k; m[5] = (zz * ax - zx * az) * k; m[6] = -zy * ax * k; m[7] = 0f; m[8] = zx * k; m[9] = zy * k; m[10] = zz * k; m[11] = 0f; m[12] = flo[0]; m[13] = flo[1]; m[14] = flo[2]; m[15] = 1f
@@ -560,6 +560,8 @@ class FishingScene(private val ctx: Context) {
         if (mine) { val a = actor!!; local(a.eye[0], a.eye[1], a.eye[2], pb); val s = f; val ph = s.phase; val c = cos(stage.act.yaw); val n = sin(stage.act.yaw)
             // (a little before the eyes, or the brow is in the picture)
             pb[0] += c * 0.07f; pb[1] += n * 0.07f; val out = ph == Fishing.Phase.WAIT || ph == Fishing.Phase.BITE || ph == Fishing.Phase.FIGHT || ph == Fishing.Phase.FLIGHT && s.t > s.whipS
+            // (the head a little to the right of the rod, or it stands before the float)
+            if (out) { pb[0] += n * 0.12f; pb[1] -= c * 0.12f }
             // (watching the float the eye narrows on it, the farther the more)
             lens = if (out) { val d = sqrt((fl3[0] - pb[0]).pow(2) + (fl3[1] - pb[1]).pow(2)); 68f - 30f * ((d - 4f) / 16f).coerceIn(0f, 1f) } else 68f
             when { ph == Fishing.Phase.LAND && s.landing.step <= Landing.Step.RAISE -> for (i in 0..2) pa[i] = stage.hoopC[i] * 0.6f + (if (stage.fishShown) stage.fishP[i] else stage.hoopC[i]) * 0.4f
