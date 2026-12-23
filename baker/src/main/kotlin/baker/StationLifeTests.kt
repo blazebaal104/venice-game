@@ -11,6 +11,18 @@ import kotlin.math.min
 private fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }
 
 fun stationLifeTests(assets: File, world: WorldMap, test: (String, () -> String) -> Unit) {
+    test("fuel boats: afloat, clear of the pontoons and of each other, rocked without being bent") {
+        val l = FuelBoats.place(Fuel.stations); need(l.size == FuelBoats.ALL.size) { "${l.size} boats, ${Fuel.stations.size} stations" }; var most = 0f
+        for (b in l) {
+            val st = Fuel.stations.first { it.id == b.g.station }; val c = cos(b.yaw); val s = sin(b.yaw)
+            for (i in -4..4) for (j in -1..1) { val x = b.x + c * b.g.half * i / 4 - s * b.g.beam * j * (if (i > 2) 0.4f else 1f); val y = b.y + s * b.g.half * i / 4 + c * b.g.beam * j * (if (i > 2) 0.4f else 1f); need(world.solid(x, y) < 0.5f) { "${b.g.station} ${b.g.model} is on land at $i $j" }
+                need(st.extras.any { abs(st.lx(x, y) - it[0]) <= it[2] + 0.02f && abs(st.ly(x, y) - it[1]) <= it[3] + 0.02f }) { "${b.g.station} ${b.g.model} sticks out of its box at $i $j: ${st.lx(x, y)} ${st.ly(x, y)}" }
+                for (o in st.blocks()) if (st.extras.none { hypot(st.wx(it[0], it[1]) - o[0], st.wy(it[0], it[1]) - o[1]) < 0.01f }) { val dx = x - o[0]; val dy = y - o[1]; val u = dx * cos(o[2]) + dy * sin(o[2]); val v = -dx * sin(o[2]) + dy * cos(o[2]); need(abs(u) > o[3] || abs(v) > o[4]) { "${b.g.station} ${b.g.model} lies in the pontoon at $i $j" } } }
+            for (o in l) if (o !== b) need(hypot(o.x - b.x, o.y - b.y) > o.g.half + b.g.half + 0.3f || o.g.station != b.g.station) { "two boats in one another" }
+            for (k in 0 until 400) { FuelBoats.rock(b, k * 0.11f, 0.25f); val m = b.m; for (q in 0..2) { val n = m[q * 4] * m[q * 4] + m[q * 4 + 1] * m[q * 4 + 1] + m[q * 4 + 2] * m[q * 4 + 2]; need(abs(n - 1f) < 0.004f) { "axis $q is $n long" } }; need(m[10] > 0.9f) { "it lies on its side" }; most = max(most, abs(m[14])) }
+        }
+        "${l.size} boats, up and down at most %.2f m".format(most)
+    }
     test("station: somebody brought in is taken to the door, and the officers are back at their posts") {
         try { File(assets, "jobs/police_mocap.bin").inputStream().use { Mocap.load(it) } } catch (e: Exception) { }
         val out = StringBuilder()

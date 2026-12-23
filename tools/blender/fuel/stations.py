@@ -285,21 +285,6 @@ def boom(x0, x1, y, segs=None):
         cyl('x_orange', (xa + 0.06, y + 0.05 * math.sin(k), 0.06), (xb - 0.06, y + 0.05 * math.sin(k + 1), 0.06), 0.12, 8)
         if DET[0]: box('x_yellow', ((xa + xb) / 2, y, -0.12), (abs(xb - xa) / 2 - 0.05, 0.01, 0.12))
 
-def moored_boat(x, y, rz, L=5.2, hull='x_white', trim='x_blue', cover=None):
-    """a small open boat tied up alongside: hull, gunwale, console, outboard (low detail is enough at the berth)"""
-    with place(x, y, 0.0, rz):
-        hw = L * 0.19
-        for k in range(10):
-            u0 = -L / 2 + L * k / 10; u1 = u0 + L / 10
-            uc = (u0 + u1) / 2; t = (uc + L / 2) / L
-            w = hw * (1 - (max(0, t - 0.72) / 0.28) ** 1.6 * 0.85)
-            box(hull, (uc, 0, 0.32), (L / 20 + 0.005, w, 0.3 + 0.08 * t))
-            box(trim, (uc, 0, 0.64 + 0.08 * t), (L / 20 + 0.005, w + 0.01, 0.025))
-        box('x_wood', (0, 0, 0.5), (L * 0.36, hw * 0.85, 0.02))
-        box('x_white', (-L * 0.05, 0, 0.85), (0.25, 0.3, 0.33)); box('x_glass', (0.0, 0, 1.25), (0.02, 0.32, 0.1), ry=-0.6)
-        box('x_dark', (-L / 2 - 0.15, 0, 0.75), (0.2, 0.18, 0.35)); box('x_dark', (-L / 2 - 0.15, 0, 0.1), (0.06, 0.05, 0.35))
-        if cover: box(cover, (L * 0.15, 0, 0.75), (L * 0.22, hw * 0.8, 0.06))
-
 def gangway(x, y0, y1, z0, z1, w=1.1):
     """the hinged bridge from the quay down to the floating deck, with handrails"""
     L = abs(y1 - y0); s = 1 if y1 > y0 else -1
@@ -478,10 +463,9 @@ def kind3(st):
     boom(-L / 2 - 3, L / 2 + 3, y1 + 0.1)
     stains(-5, 14, y0 + 0.5, y0 + 4.5, z, 14)
     for k in range(6): box('x_pad', (ru(-5, 14), y0 + ru(0.5, 1.2), z + 0.006), (0.25, 0.25, 0.004), rz=ru(0, 1))
-    # the finger pier off the west end with a moored boat on each side
+    # the finger pier off the west end; the two boats lying at it are moored.py's, drawn and rocked by render/FuelBoats
     pontoon(-L / 2 - 1.6, -L / 2, y0 + 1.0, y1 - 1.0, z * 0.9, wood=True)
-    moored_boat(-L / 2 - 2.9, y1 - 3.4, math.pi / 2, 5.6, 'x_white', 'x_navy', 'x_navy')
-    st['extra'] = [(-L / 2 - 2.9, y1 - 3.4, 1.2, 3.0)]
+    st['extra'] = [(-L / 2 - 2.98, 4.50, 1.15, 3.15), (-L / 2 - 2.88, -1.60, 1.05, 2.55)]
     # flags on the office roof
     for k, m in enumerate((cols[0], cols[1], 'x_white')):
         cyl('x_white', (3.0 + k * 1.2, y1 - 0.6, z + 3.1), (3.0 + k * 1.2, y1 - 0.6, z + 6.5), 0.035, 6)
@@ -540,9 +524,8 @@ def kind4(st):
     ladder(L / 2 - 1.0, y0 - 0.05, z - 0.1, 1.5)
     boom(-L / 2 - 1, L / 2 + 1, y1 + 0.05)
     stains(2.5, 5.0, y0 + 0.3, y0 + 2.0, z, 5)
-    # a sandolo tied up at the far end
-    moored_boat(L / 2 + 1.4, y1 - 2.0, math.pi / 2, 4.2, 'x_wood_dark', 'x_paint_green')
-    st['extra'] = [(L / 2 + 1.4, y1 - 2.0, 1.0, 2.5)]
+    # the topetta at the far end is moored.py's (render/FuelBoats)
+    st['extra'] = [(L / 2 + 1.0, 1.85, 0.85, 2.7)]
     return L, D
 
 KINDS = {1: kind1, 2: kind2, 3: kind3, 4: kind4}
