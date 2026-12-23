@@ -7,7 +7,7 @@ import java.io.*
 import kotlin.math.*
 
 object FishDump { @JvmStatic fun main(a: Array<String>) {
-    val out = File(a[1]).also { it.mkdirs() }; val as0 = a[0]; val D = FishData; D.parse(File(as0, "jobs/fishing.txt").readText(), 45.4385, 12.3355); for (m in listOf("jobs/fishing_mocap.bin", "jobs/walk.bin")) File(as0, m).inputStream().use { Mocap.load(it) }; File(as0, "jobs/fishing_rod.bin").inputStream().use { RodTrack.load(it) }; val mesh: (String) -> FloatArray = { p -> FileInputStream(File(as0, p)).use { FleetBake.readMesh(it) } }
+    val out = File(a[1]).also { it.mkdirs() }; val as0 = a[0]; val D = FishData; D.parse(File(as0, "jobs/fishing.txt").readText(), 45.4385, 12.3355); for (m in listOf("jobs/fishing_mocap.bin", "jobs/walk.bin", "jobs/people.bin")) File(as0, m).inputStream().use { Mocap.load(it) }; File(as0, "jobs/fishing_rod.bin").inputStream().use { RodTrack.load(it) }; val mesh: (String) -> FloatArray = { p -> FileInputStream(File(as0, p)).use { FleetBake.readMesh(it) } }
     val hull = if (a[2] == "-") mesh("boat.mesh") else mesh("dealer/boats/${a[2]}.mesh")
     if (a[2] == "-") for (i in 0 until hull.size / STRIDE) { val o = i * STRIDE; if (hull[o] > 0f) hull[o] = hull[o] * Boat.KX; hull[o + 1] = hull[o + 1] * Boat.KY; hull[o] -= Boat.MESH_CX; for (k in 0..2) hull[o + k] = hull[o + k] * Boat.SCALE }
     var hl = 9f; var hh = -9f; if (a[2] != "-") { for (i in 0 until hull.size / STRIDE) { hl = min(hl, hull[i * STRIDE]); hh = max(hh, hull[i * STRIDE]) }; for (i in 0 until hull.size / STRIDE) hull[i * STRIDE] -= (hl + hh) / 2f }

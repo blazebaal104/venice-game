@@ -240,7 +240,7 @@ class Landing(private val rnd: java.util.Random) {
                 put(from[0] + (x0 - 0.10f - from[0]) * b, from[1] + (side1 + s.r + 0.06f - from[1]) * a * (1f - b) + (inn - from[1]) * b, from[2] + (top - from[2]) * a + shake); tilt(0f, 1f); long = 1f - b
                 s.hooked = false; s.push = 0f; s.wild = (0.9f * tired * exp(-t * 0.55f)); if (t > secs + 0.25f) { go(Step.TAKE) } }
             Step.TAKE -> { // the rod goes down first; then the hand in the bag, and the fish up through the opening
-                strain *= exp(-dt * 3f); put(from[0], from[1], from[2] - 0.05f * sm(t / 0.6f)); tilt(0f, 1f); long = 0f; s.wild = 0.25f * tired * exp(-t * 0.8f)
+                strain *= exp(-dt * 3f); put(from[0], from[1], from[2] + (max(from[2], floor + 1.14f) - from[2]) * sm(t / 1.0f)); tilt(0f, 1f); long = 0f; s.wild = 0.25f * tired * exp(-t * 0.8f)
                 if (t > TAKE_AT && !wasIn) { wasIn = true; s.fish = false; s.inside = false }
                 if (t > TAKE_S) { out = Out.ABOARD; go(Step.STOW) } }
             Step.STOW -> { // two shakes over the side, and down where it lies

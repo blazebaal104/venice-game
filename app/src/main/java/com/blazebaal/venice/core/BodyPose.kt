@@ -78,11 +78,12 @@ class BodyPose(val rig: BodyRig) {
         feet(act, dt)
         mocap(act, dt)
         targets(act, dt)
+        standing(b)
         body(act, b, tw, ln, si, ly)
         if (cb > 0f) mocapBack()
         look(ly, lp, b)
         if (cb > 0f) mocapHead()
-        for (s in 0..1) { arm(s, dt); if (gaitW > 0f) gaitArm(s); if (cb > 0f) mocapArm(s, cb); if (!arm[s].held) clear(s) }
+        for (s in 0..1) { arm(s, dt); if (recW > 0f) standArm(s); if (gaitW > 0f) gaitArm(s); if (cb > 0f) mocapArm(s, cb); if (!arm[s].held) clear(s) }
         for (i in 0..1) leg(i)
         finish()
         started = true
@@ -310,6 +311,13 @@ class BodyPose(val rig: BodyRig) {
         val zs = rig.hipRest[2] - 0.012f - 0.018f * walk - 0.42f * legH * (b * b * 0.45f + b * 0.55f)
         hip[2] = st * zs + sit * (act.seat / h + SEAT_R) + kn * (KNEE_R + rig.thighLen[1] - 0.004f - 0.10f * b) + lie * LIE_R
         M.axis(0f, 0f, 1f, pYaw, hipD, 0); M.axis(1f, 0f, 0f, pPitch, m0, 0); M.mul(hipD, 0, m0, 0, hipD, 0); M.axis(0f, 1f, 0f, pSide, m0, 0); M.mul(hipD, 0, m0, 0, hipD, 0)
+        if (recW > 0f) {
+            // as a real person stands and bends (assets/jobs/people.bin): the hips over these feet, the back; what is asked on top of it (a lean, a turn) on top of it
+            val k = recW; val mx = (ankle[0] + ankle[3]) / 2; val my = (ankle[1] + ankle[4]) / 2
+            hip[0] += (mx + recHip[0] + sin(si) * 0.40f * legH - hip[0]) * k; hip[1] += (my + recHip[1] - sin(ln) * 0.55f * legH - hip[1]) * k; hip[2] += (recHip[2] - hip[2]) * k
+            M.axis(0f, 0f, 1f, 0.2f * tw + (feetYaw * 0.45f).coerceIn(-0.4f, 0.4f), m1, 0); M.axis(1f, 0f, 0f, ln * 0.8f, m2, 0); M.mul(m1, 0, m2, 0, m1, 0); M.axis(0f, 1f, 0f, si * 0.35f, m2, 0); M.mul(m1, 0, m2, 0, m1, 0); M.mul(m1, 0, recHipD, 0, m1, 0); mix(hipD, 0, m1, 0, k, hipD, 0)
+            bendV[0] += (recBack[0] + ln * 0.2f + 0.010f * br - bendV[0]) * k; bendV[1] += (recBack[1] + si * 0.65f - bendV[1]) * k; bendV[2] += (recBack[2] + 0.8f * tw + ly.coerceIn(-1.5f, 1.5f) * 0.18f - bendV[2]) * k
+        }
         if (lie < 0.999f) {
             // never higher than the legs are long
             var top = hip[2]
@@ -729,6 +737,25 @@ class BodyPose(val rig: BodyRig) {
         }
     }
 
+    // ---- how a real person stands, and bends down and comes up again: recorded, for everybody on their feet
+    private val rec = FloatArray(Mocap.SIZE); private val rec2 = FloatArray(Mocap.SIZE); private var recW = 0f; private var recClip: Mocap.Clip? = null
+    /** the recorded hips from between the feet, their turn, and the back's bend from hips to chest */
+    private val recHip = FloatArray(3); private val recHipD = FloatArray(9); private val recBack = FloatArray(3)
+    private fun standing(b: Float) {
+        val st = Mocap.clip("stand"); val bd = Mocap.clip("bend"); recClip = st; recW = 0f; if (st == null || bd == null) return
+        recW = mw[0] * (1f - 0.8f * walk) * (1f - cl); if (recW < 0.004f) { recW = 0f; return }
+        st.at(time * 0.9f + phase * 3f, false, rec)
+        if (b > 0.001f) { bd.at(BEND0 + (BEND1 - BEND0) * b.pow(0.8f), false, rec2); val k = M.smooth(b * 4f); Mocap.blend(rec, rec2, k); rec2.copyInto(rec) }
+        for (q in 0..1) recHip[q] = (rec[q] - (rec[3 + q] + rec[6 + q]) / 2f) * legLen
+        // (a deep reach: the knees give more than the recording's)
+        recHip[2] = rec[2] * legLen + rig.footZ - 0.004f - 0.16f * legLen * M.smooth((b - 0.55f) / 0.45f)
+        Mocap.matrix(rec, 9, recHipD, 0); Mocap.matrix(rec, 9 + 4 * Mocap.CHEST, m1, 0); M.tmul(recHipD, 0, m1, 0, m2, 0); M.log(m2, 0, recBack, 0)
+    }
+    private fun standArm(s: Int) {
+        val c = recClip ?: return; val p = cp; val k = cclip; val m = cmir; cp = rec; cclip = c; cmir = false
+        mocapArm(s, recW * (1f - gaitW)); cp = p; cclip = k; cmir = m
+    }
+
     // ---- a recorded movement over the pose (core/Mocap)
     private var cp = FloatArray(Mocap.SIZE); private val cq = FloatArray(Mocap.SIZE); private val cs2 = FloatArray(Mocap.SIZE); private var cclip: Mocap.Clip? = null; private var cmir = false; private var cfade = 1f
     /** its share: hips and legs, back and arms */
@@ -819,5 +846,6 @@ class BodyPose(val rig: BodyRig) {
     companion object {
         /** the hip joints over a seat, over a bed; the knee over the floor (flesh and cloth); how far a kneeling foot rolls up */
         const val SEAT_R = 0.088f; const val LIE_R = 0.115f; const val KNEE_R = 0.062f; private const val KNEE_ROLL = 1.2f
+        /** the recorded bend (s): where it begins, and its lowest */ private const val BEND0 = 0.75f; private const val BEND1 = 2.40f
     }
 }
