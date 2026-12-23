@@ -79,7 +79,7 @@ class BodyPose(val rig: BodyRig) {
         if (cb > 0f) mocapBack()
         look(ly, lp, b)
         if (cb > 0f) mocapHead()
-        for (s in 0..1) { arm(s, dt); if (cb > 0f) mocapArm(s, cb) else if (gaitW > 0f) mocapArm(s, gaitW) }
+        for (s in 0..1) { arm(s, dt); if (gaitW > 0f) gaitArm(s); if (cb > 0f) mocapArm(s, cb) }
         for (i in 0..1) leg(i)
         finish()
         started = true
@@ -684,7 +684,7 @@ class BodyPose(val rig: BodyRig) {
     }
 
     // ---- a recorded movement over the pose (core/Mocap)
-    private val cp = FloatArray(Mocap.SIZE); private val cq = FloatArray(Mocap.SIZE); private val cs2 = FloatArray(Mocap.SIZE); private var cclip: Mocap.Clip? = null; private var cmir = false; private var cfade = 1f
+    private var cp = FloatArray(Mocap.SIZE); private val cq = FloatArray(Mocap.SIZE); private val cs2 = FloatArray(Mocap.SIZE); private var cclip: Mocap.Clip? = null; private var cmir = false; private var cfade = 1f
     /** its share: hips and legs, back and arms */
     private var cl = 0f; private var cb = 0f; private var ch = 1f
     private val legLen = if (rig.ok) rig.thighLen[0] + rig.calfLen[0] else 1f
@@ -694,7 +694,8 @@ class BodyPose(val rig: BodyRig) {
     private fun mocap(act: Act, dt: Float) {
         val b = if (act.hold >= 0 && being == Act.Body.STAND) act.balance else 0f; bal += (b - bal) * (1f - exp(-dt * 6f)); balF += ((if (b > 0f && act.holdT < 1f) (if (act.holdFoot == 0) -1f else 1f) else 0f) - balF) * (1f - exp(-dt * 4f))
         val c = act.clip; if (c == null) { cl = 0f; cb = 0f; cclip = null; gait(act, dt); return }
-        if (gaitW > 0f) { gaitW = 0f; cclip = null }
+        // out of a walk into a recording: the arms leave the walk while the recording takes them, not in one frame
+        if (gaitW > 0f) { gaitW *= exp(-dt * 7f); if (gaitW < 0.004f) gaitW = 0f }
         cl = act.clipLegs.coerceIn(0f, 1f); cb = act.clipBack.coerceIn(0f, 1f); ch = act.clipHead.coerceIn(0f, 1f)
         // from one recording to the next: half a second, out of the last pose
         if (cclip != null && cclip !== c && started) { cp.copyInto(cq); cfade = 0f } else if (cclip == null) cfade = 1f
@@ -719,7 +720,12 @@ class BodyPose(val rig: BodyRig) {
         val to = if (swing[0] >= 0f) 0.45f * swing[0] else if (swing[1] >= 0f) 0.5f + 0.45f * swing[1] else gp + min(0.9f * dt, (if (gp < 0.5f) 0.5f else 1f) - gp)
         var d = to - gp; if (d > 0.5f) d -= 1f else if (d < -0.5f) d += 1f
         gp += (d * (1f - exp(-dt * 13f))).coerceIn(-2.2f * dt, 2.2f * dt); gp -= floor(gp)
-        cclip = c; cmir = false; c.at(gp * c.seconds, false, cp)
+        gclip = c; c.at(gp * c.seconds, false, gpose)
+    }
+    private val gpose = FloatArray(Mocap.SIZE); private var gclip: Mocap.Clip? = null
+    private fun gaitArm(s: Int) {
+        val c = gclip ?: return; val p = cp; val k = cclip; val m = cmir; cp = gpose; cclip = c; cmir = false
+        mocapArm(s, gaitW); cp = p; cclip = k; cmir = m
     }
     private fun over(j: Int, b: Int, w: Float) { Mocap.matrix(cp, 9 + 4 * b, m1, 0); mix(turn, j * 9, m1, 0, w, turn, j * 9) }
     /** the back: the recording's bend from the hips to the chest, spread over the joints */
