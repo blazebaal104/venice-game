@@ -41,6 +41,7 @@ class FishingScene(private val ctx: Context) {
                 if (g != gen) return@execute
                 if (l == 0 && i in PLAIN) continue
                 val d = readMeshFloats(ctx, "jobs/gear/${NAMES[i]}_$l.mesh") ?: continue
+                if (i == ROD) for (v in 0 until d.size / 12) if (d[v * 12] < 0f) d[v * 12] *= BUTT      // a short butt: it stays clear of the legs
                 if (i == ROD && l == (if (fine) 0 else 1)) for ((k, q) in split(d).withIndex()) if (q.isNotEmpty()) { MeshIndex.prepare(q); made.add { if (g == gen) bits[k] = Mesh(q) } }
                 MeshIndex.prepare(d); made.add { if (g == gen) { parts[i * 3 + l]?.release(); parts[i * 3 + l] = Mesh(d) } }
             }
@@ -62,6 +63,13 @@ class FishingScene(private val ctx: Context) {
         } catch (e: Throwable) { android.util.Log.e("Venice", "picture $path", e) }
     }
     private var frameN = 0
+    private var top = 0f; private var topV = 0f; private var topX = 1f; private var topY = 0f; private var bub = 0f
+    // the landing net: its hoop and handle, and the bag, whose corners are written anew each frame while it is out (core/NetWeave)
+    private var hoopM: Mesh? = null; private var gripM: Mesh? = null; private var innerM: Mesh? = null; private var bagM: Mesh? = null; private var weave: FloatArray? = null; private var weaveB: java.nio.FloatBuffer? = null; private var bagStill = false
+    private val kept = NetSim(); private var keptFor = ""
+    private fun netMeshes() { if (hoopM != null) return; hoopM = Mesh(GearMesh.hoop(0.035f)); gripM = Mesh(GearMesh.netHandle()); innerM = Mesh(GearMesh.netInner())
+        bagM = Mesh(null, NetWeave.index.size, indexed = true, verts = NetWeave.VERTS).also { it.fillIndex(NetWeave.index, 0, NetWeave.index.size) }; weave = FloatArray(NetWeave.FLOATS); weaveB = java.nio.ByteBuffer.allocateDirect(NetWeave.FLOATS * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(); bagStill = false }
+    private fun netGone(free: Boolean) { if (free) for (m in arrayOf(hoopM, gripM, innerM, bagM)) m?.release(); hoopM = null; gripM = null; innerM = null; bagM = null; weave = null; weaveB = null; bagStill = false }
     private var trapM: Mesh? = null; private var corkM: Mesh? = null; private var flagM: Mesh? = null; private var webM: Mesh? = null; private var heapM: Mesh? = null; private var ropeM: Mesh? = null
     private fun gearMeshes() { if (trapM != null) return; trapM = Mesh(GearMesh.trap()); corkM = Mesh(GearMesh.cork()); flagM = Mesh(GearMesh.flag()); webM = Mesh(GearMesh.web()); heapM = Mesh(GearMesh.heap()); ropeM = Mesh(tube(floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f), 6, -1.1f, 0.62f, 0.50f, 0.26f) { 1f }) }
     private fun gearGone(free: Boolean) { if (free) for (m in arrayOf(trapM, corkM, flagM, webM, heapM, ropeM)) m?.release(); trapM = null; corkM = null; flagM = null; webM = null; heapM = null; ropeM = null }
@@ -84,10 +92,10 @@ class FishingScene(private val ctx: Context) {
         thread?.release(); thread = null; hookM?.release(); hookM = null; worm?.release(); worm = null; quad?.release(); quad = null
         for (r in fishes.values) r.free(); fishes.clear()
         if (atlas != 0) glDeleteTextures(1, intArrayOf(atlas), 0)
-        gearGone(true); market.release(); finder.release(); actor?.release(); forget()
+        netGone(true); gearGone(true); market.release(); finder.release(); actor?.release(); forget()
     }
     /** the GL context is gone, and everything in it */
-    fun lost() { gen++; gearGone(false); made.clear(); parts.fill(null); bits.fill(null); thread = null; hookM = null; worm = null; quad = null; fishes.clear(); actor?.dropContext(); fishP = null; ringP = null; pictP = null; market.lost(); finder.lost(); forget() }
+    fun lost() { gen++; netGone(false); gearGone(false); made.clear(); parts.fill(null); bits.fill(null); thread = null; hookM = null; worm = null; quad = null; fishes.clear(); actor?.dropContext(); fishP = null; ringP = null; pictP = null; market.lost(); finder.lost(); forget() }
     private fun forget() { atlas = 0; asked = false; actor = null; FishingRun.cardDrawn = false; have = false; feet = false; seen = false; blend = 0f; ringT.fill(9f); lastFish = Float.NaN }
 
     // ---------------------------------------------------------------- the shoals round about, the market, the fish finder
@@ -129,12 +137,12 @@ class FishingScene(private val ctx: Context) {
         if (FishingRun.splashAt) { FishingRun.splashAt = false; world(me, stage.deck.sx, FishDeck.side(boat)[0] + 0.45f, 0f, pa); splash(fx, pa[0], pa[1], 0.5f) }
         if (gr.busy) { var n = 0; for (i in gr.items.indices) if (n < 6 && !gr.items[i].c.sp.junk) { fish(gr.items[i].c.sp.id); n++ } }
         shoals.update(dt, me[12], me[13], t, a, f.away, fx); market.update(dt, me[12], me[13], look)
-        if (deckFor != boat) { deckFor = boat; stage.deck = FishDeck.of(boat) }
+        if (deckFor != boat) { deckFor = boat; stage.deck = FishDeck.of(boat); bagStill = false }; f.deckId = boat
         if (seat != null) seat.copyInto(stage.seat, 0, 0, 3)
         val s = f; val ph = s.phase
         // ---- where the float or the fish is
         when {
-            ph == Fishing.Phase.FLIGHT && s.t >= FishStage.WHIP_S -> local(s.cast.p[0], s.cast.p[1], max(s.cast.p[2], 0f), fl3)
+            ph == Fishing.Phase.FLIGHT && s.t >= s.whipS -> local(s.cast.p[0], s.cast.p[1], max(s.cast.p[2], 0f), fl3)
             ph == Fishing.Phase.WAIT || ph == Fishing.Phase.BITE -> local(s.floatX, s.floatY, s.float.z, fl3)
             ph == Fishing.Phase.FIGHT -> { swimming(dt); local(mouth[0], mouth[1], wave(mouth[0], mouth[1]) + max(0f, -s.fight.depth) * 0.6f, fl3) }
         }
@@ -165,23 +173,30 @@ class FishingScene(private val ctx: Context) {
         swim += LiveBoats.wrap((if (runs) atan2(vy, vx) else home) - swim) * min(1f, dt * 4f)
         tilt += (atan2(vz, 1.6f).coerceIn(-1.1f, 1.1f) - tilt) * min(1f, dt * 9f)
     }
+    private val flex = FloatArray(3); private val flexV = FloatArray(3); private val nowTip = FloatArray(3); private val oldTip = FloatArray(3); private val wasTip = FloatArray(3); private var thrown = false; private var bent = 0f
     /** the rod bent by what pulls at its tip */
     private fun rod(dt: Float, ph: Fishing.Phase) {
         val p = stage.rodP; val d = stage.rodD; val u = stage.rodU; val s = f
         lat[0] = u[1] * d[2] - u[2] * d[1]; lat[1] = u[2] * d[0] - u[0] * d[2]; lat[2] = u[0] * d[1] - u[1] * d[0]
-        var want = 0f; var gx = 0f; var gy = 0f; var gz = -1f
-        val whip = ph == Fishing.Phase.FLIGHT && s.t < FishStage.WHIP_S
-        if (ph == Fishing.Phase.FIGHT || ph == Fishing.Phase.LAND && s.t < 3.4f || ph == Fishing.Phase.BITE || ph == Fishing.Phase.WAIT) {
-            val e = if (ph == Fishing.Phase.LAND) stage.hook else fl3
+        var gx = 0f; var gy = 0f; var gz = -1f; var pull = 0f
+        val landing = ph == Fishing.Phase.LAND && s.landing.sim.hooked
+        if (ph == Fishing.Phase.FIGHT || landing || ph == Fishing.Phase.BITE || ph == Fishing.Phase.WAIT) {
+            val e = if (landing) stage.hook else fl3
             gx = e[0] - p[0] - d[0] * RodBend.LEN; gy = e[1] - p[1] - d[1] * RodBend.LEN; gz = e[2] - p[2] - d[2] * RodBend.LEN
-            want = when (ph) { Fishing.Phase.FIGHT -> 0.06f + 0.94f * s.fight.gauge.coerceIn(0f, 1.05f); Fishing.Phase.LAND -> 0.30f; Fishing.Phase.BITE -> 0.22f; else -> 0.02f }
-        } else if (whip) { gx = u[0]; gy = u[1]; gz = u[2]; want = 0.62f * sin(PI.toFloat() * s.t / FishStage.WHIP_S) }
-        else if (ph == Fishing.Phase.CHARGE || ph == Fishing.Phase.STANCE) want = 0.03f
+            pull = when (ph) { Fishing.Phase.FIGHT -> 0.06f + 0.94f * s.fight.gauge.coerceIn(0f, 1.05f); Fishing.Phase.LAND -> 0.16f + 0.05f * s.landing.sim.push; Fishing.Phase.BITE -> 0.10f + 0.24f * s.biteStyle.pull(s.t); else -> 0.02f }
+        }
         val l = sqrt(gx * gx + gy * gy + gz * gz).coerceAtLeast(1e-3f); gx /= l; gy /= l; gz /= l
-        load += (want - load) * min(1f, dt * (if (whip) 30f else 13f))
-        val dx = gx * d[0] + gy * d[1] + gz * d[2]
+        load += (pull - load) * min(1f, dt * 13f)
+        // how the straight rod's tip is thrown about, and how the blank answers: it lags, comes round, and shivers out
+        val held = ph == Fishing.Phase.STANCE || ph == Fishing.Phase.CHARGE || ph == Fishing.Phase.FLIGHT || ph == Fishing.Phase.WAIT || ph == Fishing.Phase.BITE || ph == Fishing.Phase.FIGHT
+        for (i in 0..2) nowTip[i] = p[i] + d[i] * RodBend.LEN
+        if (!held || !thrown || dt <= 0f) { flex.fill(0f); flexV.fill(0f); wasTip.fill(0f); nowTip.copyInto(oldTip) } else {
+            val step = dt / 4f; for (i in 0..2) { val v = (nowTip[i] - oldTip[i]) / dt; val acc = ((v - wasTip[i]) / dt).coerceIn(-420f, 420f); wasTip[i] = v; for (n in 0..3) { flexV[i] += (-FLEX * flex[i] - 7.5f * flexV[i] - acc * 0.42f) * step; flex[i] += flexV[i] * step } } }
+        nowTip.copyInto(oldTip); thrown = held
+        gx = gx * load + flex[0] / 0.95f; gy = gy * load + flex[1] / 0.95f; gz = gz * load + flex[2] / 0.95f; val all = sqrt(gx * gx + gy * gy + gz * gz); val much = min(1.05f, all); if (all > 1e-4f) { gx /= all; gy /= all; gz /= all }
+        val dx = gx * d[0] + gy * d[1] + gz * d[2]; bent = much
         var wx = gx - d[0] * dx; var wy = gy - d[1] * dx; var wz = gz - d[2] * dx; val wl = sqrt(wx * wx + wy * wy + wz * wz)
-        if (wl > 1e-2f) { wx /= wl; wy /= wl; wz /= wl; bw[0] = wx; bw[1] = wy; bw[2] = wz; bend.solve(load, dx, wl) } else bend.solve(0f, 0f, 1f)
+        if (wl > 1e-2f && much > 0.003f) { wx /= wl; wy /= wl; wz /= wl; bw[0] = wx; bw[1] = wy; bw[2] = wz; bend.solve(much, dx, wl) } else bend.solve(0f, 0f, 1f)
         along(2.575f, -0.0054f, tip)
         for (i in 0..2) slack[i] = tip[i] - p[i] - d[i] * RodBend.LEN
     }
@@ -207,10 +222,15 @@ class FishingScene(private val ctx: Context) {
     private fun water(dt: Float, ph: Fishing.Phase, fx: Effects) {
         for (i in 0 until RINGS) ringT[i] += dt
         val s = f; val c = FishingRun.takeCues()
-        if (cue(c, Fishing.What.PLOP)) splash(fx, s.floatX, s.floatY, 0.30f)
-        if (cue(c, Fishing.What.NIBBLE)) ring(s.floatX, s.floatY, 0.35f)
-        if (cue(c, Fishing.What.BITE)) splash(fx, s.floatX, s.floatY, 0.45f)
-        if (cue(c, Fishing.What.SPLASH)) splash(fx, s.floatX, s.floatY, 0.35f + 0.65f * (s.hookedCm / 70f).coerceIn(0f, 1f))
+        // it smacks down on its side, rolls upright and settles
+        topV += (-46f * top - 3.4f * topV) * dt; top += topV * dt
+        if (cue(c, Fishing.What.PLOP)) { splash(fx, s.floatX, s.floatY, 0.30f); ring(s.floatX, s.floatY, 0.30f); top = 1.25f; topV = 0f; val a = atan2(s.floatY - s.tipY, s.floatX - s.tipX); topX = cos(a); topY = sin(a) }
+        if (cue(c, Fishing.What.NIBBLE)) { ring(s.floatX, s.floatY, 0.35f); topV += 1.6f }
+        if (cue(c, Fishing.What.BITE)) { splash(fx, s.floatX, s.floatY, if (s.biteStyle == BiteStyle.YANK) 0.50f else 0.18f); topV += 3f }
+        // under it goes: rings where it was, bubbles coming up, the more the harder it is pulled
+        if (ph == Fishing.Phase.BITE) { bub -= dt * (0.4f + s.biteStyle.pull(s.t)); if (bub <= 0f) { bub = 0.075f; val a = time * 37f; val r = 0.05f + 0.08f * abs(sin(time * 23f)); val x = s.floatX + cos(a) * r; val y = s.floatY + sin(a) * r; fx.drops(x, y, wave(x, y) + 0.01f, 2, 0.10f, 0.35f, 0.012f); if (sin(a) > 0.4f) ring(x, y, 0.14f) } }
+        val size = (s.hookedCm / 70f).coerceIn(0.08f, 1f)
+        if (cue(c, Fishing.What.SPLASH)) { if (ph == Fishing.Phase.LAND) { val q = s.landing.splashAt; world(me, q[0], q[1] * s.side, 0f, pb); splash(fx, pb[0], pb[1], (0.12f + 0.75f * size) * s.splashK) } else splash(fx, s.floatX, s.floatY, (0.20f + 0.80f * size) * s.splashK) }
         if (cue(c, Fishing.What.SNAP)) splash(fx, s.floatX, s.floatY, 0.5f)
         wake -= dt
         if (ph == Fishing.Phase.FIGHT && wake <= 0f) {
@@ -221,8 +241,9 @@ class FishingScene(private val ctx: Context) {
         drip -= dt
         if (stage.fishShown && drip <= 0f) {
             world(me, stage.fishP[0], stage.fishP[1], stage.fishP[2], pb)
-            if (ph == Fishing.Phase.LAND && s.t < 1.9f) { drip = 0.22f; splash(fx, pb[0], pb[1], 0.22f) }
-            else if (ph == Fishing.Phase.LAND && s.t in 2.1f..5.5f) { drip = 0.05f + 0.05f * (s.t - 2.1f); fx.drops(pb[0], pb[1], pb[2] - 0.05f, 2, 0.12f, 0f, 0.008f) }
+            if (ph == Fishing.Phase.LAND) { val l = s.landing
+                if (!l.sim.inside && l.sim.fish) { drip = 0.30f; if (l.sim.wild > 0.3f) splash(fx, pb[0], pb[1], 0.06f + 0.30f * size) else ring(pb[0], pb[1], 0.16f + 0.2f * size) }
+                else if (l.step == Landing.Step.RAISE || l.step == Landing.Step.TAKE) { drip = 0.04f + (if (l.step == Landing.Step.TAKE) 0.10f * l.t else 0f); val a = drip * 977f + time * 31f; world(me, stage.hoopC[0] + 0.12f * cos(a), stage.hoopC[1] + 0.12f * sin(a), stage.hoopC[2] - l.sim.deep, pb); fx.drops(pb[0], pb[1], pb[2], 3, 0.10f, 0f, 0.008f) } }
         }
         // let go: it falls back in, once
         if (ph == Fishing.Phase.STOW && !s.kept && s.t >= 1.62f && lastT < 1.62f) { world(me, stage.fishP[0], stage.fishP[1], 0f, pb); splash(fx, pb[0], pb[1], 0.6f) }
@@ -264,17 +285,30 @@ class FishingScene(private val ctx: Context) {
         show(p, level(b[0], b[1], b[2], b[3], sub), BAITBOX)
         val e = -1.9f * stage.baitLid; show(p, put(sub, 0f, 0.09f, 0.064f, 1f, 0f, 0f, 0f, cos(e), sin(e), 0f, -sin(e), cos(e)), BAITLID)
     }
+    private val nx = FloatArray(3); private val ny = FloatArray(3); private val ne = FloatArray(3)
     private fun net(p: Program) {
-        val o = stage.netP; val d = stage.netD
-        var lx = -d[1]; var ly = d[0]; val l = sqrt(lx * lx + ly * ly); if (l < 1e-3f) { lx = 0f; ly = 1f } else { lx /= l; ly /= l }
-        val ux = -d[2] * ly; val uy = d[2] * lx; val uz = d[0] * ly - d[1] * lx                // d x l
-        val c = cos(stage.netRoll); val s = sin(stage.netRoll)
-        show(p, put(me, o[0] + d[0] * 0.75f, o[1] + d[1] * 0.75f, o[2] + d[2] * 0.75f, d[0], d[1], d[2], lx * c + ux * s, ly * c + uy * s, uz * s, ux * c - lx * s, uy * c - ly * s, uz * c), LANDNET)
+        netMeshes(); val l = f.landing; val out = l.holding; val c = stage.hoopC; val n = stage.hoopN; val d = stage.netD
+        if (!out && keptFor != deckFor) { // as it lies when nobody uses it: let it settle once
+            keptFor = deckFor; kept.size(35f, 0f, 0f); kept.floor = stage.deck.floor; kept.laid = true; kept.reset(); ne[0] = c[0]; ne[1] = c[1] * f.side; ne[2] = c[2]; nx[0] = n[0]; nx[1] = n[1] * f.side; nx[2] = n[2]; for (i in 0 until 50) kept.update(1f / 60f, ne, nx, -9f); bagStill = false }
+        val r = if (out) l.sim.r else kept.r
+        // the hoop turns on its socket: across the handle as far as it goes
+        val t = d[0] * n[0] + d[1] * n[1] + d[2] * n[2]; for (i in 0..2) nx[i] = d[i] - n[i] * t; val k = sqrt(nx[0] * nx[0] + nx[1] * nx[1] + nx[2] * nx[2]); if (k < 1e-3f) { nx[0] = 1f; nx[1] = 0f; nx[2] = 0f } else for (i in 0..2) nx[i] /= k
+        ny[0] = n[1] * nx[2] - n[2] * nx[1]; ny[1] = n[2] * nx[0] - n[0] * nx[2]; ny[2] = n[0] * nx[1] - n[1] * nx[0]
+        p.mat4("uModel", put(me, c[0], c[1], c[2], nx[0] * r, nx[1] * r, nx[2] * r, ny[0] * r, ny[1] * r, ny[2] * r, n[0] * r, n[1] * r, n[2] * r)); hoopM?.draw()
+        // the handle: its outer tube from the hand, the inner one from the socket back into it
+        val o = stage.netP; for (i in 0..2) ne[i] = c[i] - nx[i] * r * 1.12f - o[i]; val il = sqrt(ne[0] * ne[0] + ne[1] * ne[1] + ne[2] * ne[2]).coerceAtLeast(1e-3f); for (i in 0..2) ne[i] /= il
+        var lx = -ne[1]; var ly = ne[0]; val h = sqrt(lx * lx + ly * ly); if (h < 1e-3f) { lx = 0f; ly = 1f } else { lx /= h; ly /= h }; val ux = -ne[2] * ly; val uy = ne[2] * lx; val uz = ne[0] * ly - ne[1] * lx
+        p.mat4("uModel", put(me, o[0], o[1], o[2], ne[0], ne[1], ne[2], lx, ly, 0f, ux, uy, uz)); gripM?.draw()
+        val cut = min(1f, max(0.05f, il - 0.06f) / GearMesh.INNER); p.mat4("uModel", put(me, c[0] - nx[0] * r * 1.12f, c[1] - nx[1] * r * 1.12f, c[2] - nx[2] * r * 1.12f, ne[0] * cut, ne[1] * cut, ne[2] * cut, lx, ly, 0f, ux, uy, uz)); innerM?.draw()
+        // the bag
+        val w = weave ?: return; val b = weaveB ?: return; val m = bagM ?: return
+        if (out || !bagStill) { val away = sqrt((cam[0] - me[12]).pow(2) + (cam[1] - me[13]).pow(2)); NetWeave.fill(if (out) l.sim.p else kept.p, f.side, max(0.0011f, 0.00038f * away), w); b.clear(); b.put(w); b.flip(); m.fill(b, 0, w.size); bagStill = !out }
+        p.mat4("uModel", me); m.draw()
     }
     private fun rodAndReel(p: Program) {
         val o = stage.rodP; val d = stage.rodD; val u = stage.rodU
         put(me, o[0], o[1], o[2], d[0], d[1], d[2], lat[0], lat[1], lat[2], u[0], u[1], u[2], rodM)
-        if (load < 0.004f || bits[RodBend.N] == null) show(p, rodM, ROD) else {
+        if (bent < 0.004f || bits[RodBend.N] == null) show(p, rodM, ROD) else {
             p.mat4("uModel", rodM); bits[0]?.draw()
             for (i in 0 until RodBend.N) {
                 val m = bits[i + 1] ?: continue; val x = bend.x[i]; val w = bend.w[i]; val a = atan2(bend.w[i + 1] - w, bend.x[i + 1] - x)
@@ -288,7 +322,7 @@ class FishingScene(private val ctx: Context) {
         val b = -2.0f * stage.bail; show(p, put(sub, 0.046f, 0f, 0f, cos(b), sin(b), 0f, -sin(b), cos(b), 0f, 0f, 0f, 1f), BAIL)
         show(p, put(rodM, 0.018f + stage.spool, 0f, FishStage.REEL_Z, 1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f), SPOOL)
         val k = cos(stage.crank); val q = sin(stage.crank)
-        show(p, put(rodM, FishStage.CRANK_X, 0.024f, FishStage.REEL_Z, k, 0f, -q, 0f, 1f, 0f, q, 0f, k), HANDLE)
+        show(p, put(rodM, FishStage.CRANK_X, -0.024f, FishStage.REEL_Z, -k, 0f, q, 0f, -1f, 0f, q, 0f, k), HANDLE)
     }
 
     // ---- the nets and the traps
@@ -341,8 +375,8 @@ class FishingScene(private val ctx: Context) {
     // ---- the line
     private val cam = FloatArray(3); private val pa = FloatArray(3); private val pb = FloatArray(3); private val end = FloatArray(3); private val flo = FloatArray(3)
     /** the hook hangs from the tip on its bit of line */
-    private fun hangs(): Boolean { val s = f; return when (s.phase) { Fishing.Phase.STANCE, Fishing.Phase.CHARGE -> true; Fishing.Phase.FLIGHT -> s.t < FishStage.WHIP_S; Fishing.Phase.PREPARE -> s.t > 4.8f; Fishing.Phase.REBAIT -> !s.rodDown || s.t > FishStage.PICK_S; Fishing.Phase.PACK -> s.t < 0.8f; else -> false } }
-    private fun out(): Boolean { val s = f; return s.phase == Fishing.Phase.FLIGHT && s.t >= FishStage.WHIP_S || s.phase == Fishing.Phase.WAIT || s.phase == Fishing.Phase.BITE || s.phase == Fishing.Phase.FIGHT }
+    private fun hangs(): Boolean { val s = f; return when (s.phase) { Fishing.Phase.STANCE, Fishing.Phase.CHARGE -> true; Fishing.Phase.FLIGHT -> s.t < s.whipS; Fishing.Phase.PREPARE -> s.t > 4.8f; Fishing.Phase.REBAIT -> !s.rodDown || s.t > FishStage.PICK_S; Fishing.Phase.PACK -> s.t < 0.8f; else -> false } }
+    private fun out(): Boolean { val s = f; return s.phase == Fishing.Phase.FLIGHT && s.t >= s.whipS || s.phase == Fishing.Phase.WAIT || s.phase == Fishing.Phase.BITE || s.phase == Fishing.Phase.FIGHT }
     /** a piece of line, never thinner than a pixel */
     private fun seg(p: Program, a: FloatArray, b: FloatArray) {
         var dx = b[0] - a[0]; var dy = b[1] - a[1]; var dz = b[2] - a[2]; val l = sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-4f) return
@@ -361,7 +395,7 @@ class FishingScene(private val ctx: Context) {
         for (g in 0 until GUIDES.size step 2) { along(GUIDES[g], GUIDES[g + 1], v4); world(me, v4[0], v4[1], v4[2], pb); seg(p, pa, pb); pb.copyInto(pa) }
         val s = f
         if (hangs()) { hook(end); hung(flo); seg(p, pa, flo); flo[2] -= 0.10f; seg(p, flo, end); return }
-        if (s.phase == Fishing.Phase.LAND && s.t < 3.6f) { world(me, stage.hook[0], stage.hook[1], stage.hook[2], end); seg(p, pa, end); return }
+        if (s.phase == Fishing.Phase.LAND && s.landing.sim.hooked) { world(me, stage.hook[0], stage.hook[1], stage.hook[2], end); seg(p, pa, end); return }
         if (!out()) return
         when (s.phase) { Fishing.Phase.FIGHT -> mouth.copyInto(end); Fishing.Phase.FLIGHT -> s.cast.p.copyInto(end); else -> { end[0] = s.floatX; end[1] = s.floatY; end[2] = s.float.z - 0.02f } }
         val tx = pa[0]; val ty = pa[1]; val tz = pa[2]; val d = sqrt((end[0] - tx).pow(2) + (end[1] - ty).pow(2) + (end[2] - tz).pow(2))
@@ -386,10 +420,12 @@ class FishingScene(private val ctx: Context) {
                 val d = sqrt((s.tipX - mouth[0]).pow(2) + (s.tipY - mouth[1]).pow(2) + (s.tipZ - mouth[2]).pow(2)).coerceAtLeast(0.1f); val k = min(0.5f, 0.85f / d)
                 flo[0] = mouth[0] + (s.tipX - mouth[0]) * k; flo[1] = mouth[1] + (s.tipY - mouth[1]) * k; flo[2] = min(mouth[2] + (s.tipZ - mouth[2]) * k, wave(flo[0], flo[1]) + 0.05f + max(0f, -s.fight.depth) * (1f - k)); lx = (s.tipX - mouth[0]) / d; ly = (s.tipY - mouth[1]) / d
             }
-            else -> { flo[0] = s.floatX; flo[1] = s.floatY; flo[2] = s.float.z; lx = s.float.leanX; ly = s.float.leanY }
+            else -> { flo[0] = s.floatX; flo[1] = s.floatY; flo[2] = s.float.z; lx = s.float.leanX + topX * tan(top.coerceIn(-1.35f, 1.35f)); ly = s.float.leanY + topY * tan(top.coerceIn(-1.35f, 1.35f)) }
         }
         // far away it is drawn larger, or nobody would see it dip
-        val k = (sqrt((flo[0] - cam[0]).pow(2) + (flo[1] - cam[1]).pow(2)) / 6f).coerceIn(1f, 3.2f)
+        // (the same size in the picture near and far; it goes under as much deeper as it is larger, so that a bite reads at any distance)
+        val k = if (hangs()) 1f else (sqrt((flo[0] - cam[0]).pow(2) + (flo[1] - cam[1]).pow(2)) * tan(fov * 0.00872665f) * 2.2f).coerceIn(1f, 16f)
+        if (s.phase == Fishing.Phase.WAIT || s.phase == Fishing.Phase.BITE) { val w = wave(flo[0], flo[1]); if (flo[2] < w) flo[2] = w + (flo[2] - w) * k }
         val l = sqrt(lx * lx + ly * ly + 1f); val zx = lx / l; val zy = ly / l; val zz = 1f / l; val xl = sqrt(zz * zz + zx * zx); val ax = zz / xl; val az = -zx / xl
         val m = tmp; m[0] = ax * k; m[1] = 0f; m[2] = az * k; m[3] = 0f; m[4] = zy * az * k; m[5] = (zz * ax - zx * az) * k; m[6] = -zy * ax * k; m[7] = 0f; m[8] = zx * k; m[9] = zy * k; m[10] = zz * k; m[11] = 0f; m[12] = flo[0]; m[13] = flo[1]; m[14] = flo[2]; m[15] = 1f
         show(p, m, FLOAT)
@@ -405,7 +441,7 @@ class FishingScene(private val ctx: Context) {
     // ---------------------------------------------------------------- you and the fish
     fun people(vp: FloatArray, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, eye: FloatArray) {
         if (!have) return
-        if (feet && !market.feet) actor?.draw(vp, false, sun, sunCol, sky, eye, 1f)
+        if (feet && !market.feet) actor?.draw(vp, mine && blend > 0.6f, sun, sunCol, sky, eye, 1f)
         market.people(vp, sun, sunCol, sky, eye)
     }
     /** after [people], with GL as the world's passes leave it */
@@ -432,9 +468,9 @@ class FishingScene(private val ctx: Context) {
         } else if (stage.fishShown) {
             val p = stage.fishP; val d = stage.fishD; pose(p[0], p[1], p[2], d[0], d[1], d[2], stage.fishRoll, len); Mat4.mul(me, loc, tmp)
             // in the water it lies on the real wave, in your hands with the boat
-            val w = when (ph) { Fishing.Phase.LAND -> 1f - ((s.t - 2.1f) / 0.5f).coerceIn(0f, 1f); Fishing.Phase.STOW -> if (s.kept) 0f else ((s.t - 1.3f) / 0.35f).coerceIn(0f, 1f); else -> 0f }
+            val w = when (ph) { Fishing.Phase.STOW -> if (s.kept) 0f else ((s.t - 1.3f) / 0.35f).coerceIn(0f, 1f); else -> 0f }
             if (w > 0f) tmp[14] += (wave(tmp[12], tmp[13]) + p[2] - tmp[14]) * w
-            one(q, sp, tmp, stage.fishWag)
+            bendY = stage.fishBend[0]; bendZ = stage.fishBend[1]; one(q, sp, tmp, stage.fishWag); bendY = 0f; bendZ = 0f
         }
     }
     /** into [loc]: length [l], its head along d (unit), turned by [roll] about that */
@@ -444,12 +480,14 @@ class FishingScene(private val ctx: Context) {
         loc[0] = dx * l; loc[1] = dy * l; loc[2] = dz * l; loc[3] = 0f; loc[4] = lx * c + ux * s; loc[5] = ly * c + uy * s; loc[6] = uz * s; loc[7] = 0f
         loc[8] = ux * c - lx * s; loc[9] = uy * c - ly * s; loc[10] = uz * c; loc[11] = 0f; loc[12] = x; loc[13] = y; loc[14] = z; loc[15] = 1f
     }
+    private var bendY = 0f; private var bendZ = 0f
     private fun one(q: Program, sp: FishData.Species, m: FloatArray, wag: Float) {
         val r = fishes[sp.id] ?: return; if (r.tex == 0) return
         val d = sqrt((m[12] - cam[0]).pow(2) + (m[13] - cam[1]).pow(2) + (m[14] - cam[2]).pow(2)); val l = if (d < 3.5f) 0 else if (d < 9f) 1 else if (d < 24f) 2 else 3
         val g = r.lod[l] ?: r.lod[min(3, l + 1)] ?: r.lod[3] ?: r.lod[2] ?: r.lod[1] ?: r.lod[0] ?: return
         glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, r.tex)
         q.mat4("uModel", m); q.f("uWag", if (sp.id == "moeca" || sp.id == "sepa" || sp.id == "canocia") wag * 0.012f else wag * 0.085f); q.f("uBeat", tail % 6.2831855f)
+        glUniform2f(q.loc("uBend"), bendY, bendZ)
         // what is solid first, then the fins with the light through them
         q.f("uFins", 0f); g.draw()
         glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
@@ -510,22 +548,42 @@ class FishingScene(private val ctx: Context) {
     // ---------------------------------------------------------------- the camera
     private val se = FloatArray(3); private val sl = FloatArray(3); private val ce = FloatArray(3); private val cl = FloatArray(3); private var cf = 50f; private var lastCut = 0; private var seen = false; private var blend = 0f
     /** where the picture is taken from, what it looks at (world), its field of view (deg): valid when [film] says so */
-    val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; private set
+    val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; private set; private var mine = false; private var lens = 68f
     /** [view]: the game's own camera at (x, y, z), [own] its field of view: the film grows out of it and goes back into it.
      *  A new shot (FishStage.cut) is there at once, within a shot the camera glides */
     fun film(dt: Float, view: FloatArray, x: Float, y: Float, z: Float, own: Float): Boolean {
         val vis = FishingRun.visit; val shore = vis.ashore
         val up = have && on && (stage.up || shore)
+        // through your own eyes, if that is the view you chose: the head goes where the work is
+        val was = mine; mine = up && !shore && com.blazebaal.venice.ui.Controls.cameraMode == 2 && feet && actor?.ready == true
+        if (mine != was) seen = false
+        if (mine) { val a = actor!!; local(a.eye[0], a.eye[1], a.eye[2], pb); val s = f; val ph = s.phase; val c = cos(stage.act.yaw); val n = sin(stage.act.yaw)
+            // (a little before the eyes, or the brow is in the picture)
+            pb[0] += c * 0.07f; pb[1] += n * 0.07f; val out = ph == Fishing.Phase.WAIT || ph == Fishing.Phase.BITE || ph == Fishing.Phase.FIGHT || ph == Fishing.Phase.FLIGHT && s.t > s.whipS
+            // (the head a little to the right of the rod, or it stands before the float)
+            if (out) { pb[0] += n * 0.12f; pb[1] -= c * 0.12f }
+            // (watching the float the eye narrows on it, the farther the more)
+            lens = if (out) { val d = sqrt((fl3[0] - pb[0]).pow(2) + (fl3[1] - pb[1]).pow(2)); 68f - 30f * ((d - 4f) / 16f).coerceIn(0f, 1f) } else 68f
+            when { ph == Fishing.Phase.LAND && s.landing.step <= Landing.Step.RAISE -> for (i in 0..2) pa[i] = stage.hoopC[i] * 0.6f + (if (stage.fishShown) stage.fishP[i] else stage.hoopC[i]) * 0.4f
+                stage.fishShown -> stage.fishP.copyInto(pa)
+                out -> { val d = sqrt((fl3[0] - pb[0]).pow(2) + (fl3[1] - pb[1]).pow(2)).coerceAtLeast(0.5f); val u = min(1f, 4f / d); pa[0] = pb[0] + (fl3[0] - pb[0]) * u; pa[1] = pb[1] + (fl3[1] - pb[1]) * u; pa[2] = pb[2] + (fl3[2] - pb[2]) * u - 0.10f }
+                ph == Fishing.Phase.STANCE || ph == Fishing.Phase.CHARGE || ph == Fishing.Phase.FLIGHT -> { pa[0] = pb[0] + c * 4f; pa[1] = pb[1] + n * 4f; pa[2] = pb[2] - 0.75f }
+                else -> { pa[0] = pb[0] + c * 0.9f; pa[1] = pb[1] + n * 0.9f; pa[2] = pb[2] - 0.55f - 0.5f * stage.act.bend } } }
         blend = (blend + (if (up) dt else -dt) / 1.1f).coerceIn(0f, 1f)
         if (blend <= 0f || !have) { seen = false; blend = 0f; return false }
         if (up) {
             // ashore the market says where from; both in the boat's frame, so that one glides into the other
-            if (shore) { market.world(vis.eye, pa); local(pa[0], pa[1], pa[2], se); market.world(vis.look, pa); local(pa[0], pa[1], pa[2], sl) } else { stage.eye.copyInto(se); stage.look.copyInto(sl) }
-            val sf = if (shore) vis.fov else stage.fov; val cutN = if (shore) 100000 + vis.cut else stage.cut
+            if (mine) { pb.copyInto(se); pa.copyInto(sl) } else if (shore) { market.world(vis.eye, pa); local(pa[0], pa[1], pa[2], se); market.world(vis.look, pa); local(pa[0], pa[1], pa[2], sl) } else { stage.eye.copyInto(se); stage.look.copyInto(sl) }
+            val sf = if (mine) lens else if (shore) vis.fov else stage.fov; val cutN = if (mine) 777777 else if (shore) 100000 + vis.cut else stage.cut
             if (!seen || cutN != lastCut) { se.copyInto(ce); sl.copyInto(cl); cf = sf; if (seen) blend = 1f; seen = true; lastCut = cutN }
-            else { val k = 1f - exp(-dt * (if (shore) vis.follow else stage.follow)); for (i in 0..2) { ce[i] += (se[i] - ce[i]) * k; cl[i] += (sl[i] - cl[i]) * k }; cf += (sf - cf) * k }
+            else { val k = 1f - exp(-dt * (if (mine) 5f else if (shore) vis.follow else stage.follow)); val ek = if (mine) 1f - exp(-dt * 26f) else k; for (i in 0..2) { ce[i] += (se[i] - ce[i]) * ek; cl[i] += (sl[i] - cl[i]) * k }; cf += (sf - cf) * k }
         }
-        world(me, ce[0], ce[1], ce[2], eye); world(me, cl[0], cl[1], cl[2], look); eye[2] = max(eye[2], wave(eye[0], eye[1]) + 0.35f)
+        // the player looks about: round the person, the way the finger went
+        if (!FishingRun.peeking) { val r = exp(-dt * 1.6f); FishingRun.peekYaw *= r; FishingRun.peekPitch *= r }
+        val py = FishingRun.peekYaw; val pp = FishingRun.peekPitch; se[0] = ce[0]; se[1] = ce[1]; se[2] = ce[2]; sl[0] = cl[0]; sl[1] = cl[1]; sl[2] = cl[2]
+        if (mine && (abs(py) > 0.003f || abs(pp) > 0.003f)) { val dx = sl[0] - se[0]; val dy = sl[1] - se[1]; val c = cos(py); val s = sin(py); sl[0] = se[0] + dx * c - dy * s; sl[1] = se[1] + dx * s + dy * c; sl[2] -= pp * sqrt(dx * dx + dy * dy) }
+        else if (!shore && (abs(py) > 0.003f || abs(pp) > 0.003f)) { val ox = stage.act.x; val oy = stage.act.y; val c = cos(py); val s = sin(py); for (o in arrayOf(se, sl)) { val dx = o[0] - ox; val dy = o[1] - oy; o[0] = ox + dx * c - dy * s; o[1] = oy + dx * s + dy * c }; se[2] += pp * 1.6f; sl[2] -= pp * 1.2f }
+        world(me, se[0], se[1], se[2], eye); world(me, sl[0], sl[1], sl[2], look); eye[2] = max(eye[2], wave(eye[0], eye[1]) + 0.35f)
         val k = blend * blend * (3f - 2f * blend); fov = own + (cf - own) * k
         if (k < 1f) {
             val far = sqrt((look[0] - eye[0]).pow(2) + (look[1] - eye[1]).pow(2) + (look[2] - eye[2]).pow(2)).coerceAtLeast(1f)
@@ -536,6 +594,7 @@ class FishingScene(private val ctx: Context) {
     }
 
     companion object {
+        /** how much of the grip behind the reel is kept */ private const val BUTT = 0.56f; /** how stiff the blank is (1/s2): about two and a half swings a second */ private const val FLEX = 250f
         private const val ROD = 0; private const val REEL = 1; private const val ROTOR = 2; private const val BAIL = 3; private const val SPOOL = 4; private const val HANDLE = 5; private const val FLOAT = 6; private const val ICEBOX = 7
         private const val ICELID = 8; private const val ICECHIPS = 9; private const val BUCKET = 10; private const val BAITBOX = 11; private const val BAITLID = 12; private const val COIL = 13; private const val LANDNET = 14
         internal const val BUOY = 15; internal const val CRATE = 16; internal const val TABLE = 17; internal const val SCALE = 18; private const val FINDER = 19
@@ -575,11 +634,11 @@ class FishingScene(private val ctx: Context) {
         }
         private const val FISH_VS = """#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aA;
-uniform mat4 uVP; uniform mat4 uModel; uniform float uWag; uniform float uBeat;
+uniform mat4 uVP; uniform mat4 uModel; uniform float uWag; uniform float uBeat; uniform vec2 uBend;
 out highp vec3 vW; out vec3 vN; out highp vec2 vUv; out vec3 vA;
 void main() {
     // the body bends more and more towards the tail
-    float s = clamp(0.5 - aP.x, 0.0, 1.0); vec3 p = aP; p.y += uWag * s * s * 1.6 * sin(uBeat - s * 2.6);
+    float s = clamp(0.5 - aP.x, 0.0, 1.0); vec3 p = aP; p.y += uWag * s * s * 1.6 * sin(uBeat - s * 2.6); p.yz += uBend * s * s;
     float g = uWag * 3.2 * s * sin(uBeat - s * 2.6);
     vec4 w = uModel * vec4(p, 1.0); vW = w.xyz; vN = mat3(uModel) * vec3(aN.x + g * aN.y, aN.y, aN.z); vUv = aUv; vA = aA.yzw; gl_Position = uVP * w;
 }

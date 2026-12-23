@@ -23,10 +23,10 @@ class Waters(val assets: File) {
         fun mesh(dir: String, name: String) = File(assets, "$dir/$name.mesh").takeIf { it.isFile }?.inputStream()?.let { FleetBake.readMesh(it) }
         val bridges = FleetBake.bridgeBlocks(File(assets, "bridges/bridges.txt").readLines(), { mesh("bridges", it) }, world).toMutableList(); ArsenaleGateCollision.blocks(bridges)
         Fuel.loadConfig { File(assets, "fuel/$it").readText() }
-        Obstacles.stops = stops.boxes + Pescheria.box(); Obstacles.bridges = bridges
+        Obstacles.stops = stops.boxes + Pescheria.box(); Obstacles.reserved = listOf(Pescheria.berth()); Obstacles.bridges = bridges
         Obstacles.landmarkBridges = FleetBake.westHeroBlocks(File(assets, "landmarks/west_blocks.txt").readLines()) + FleetBake.landmarkBridgeBlocks(File(assets, "landmarks/landmarks.txt").readLines(), { mesh("landmarks", it) }, world) +
             Dealer.blocks() + Station.blocks() + Workshop.SITES.flatMap { it.blocks() } + Fuel.stations.flatMap { it.blocks() }
-        for (o in Obstacles.stops + Obstacles.bridges + Obstacles.landmarkBridges + (Station.moored(catalog, false) + Station.moored(catalog, true)).map { val v = catalog.variants[it[3].toInt()]; floatArrayOf(it[0], it[1], it[2], v.len / 2, v.beam / 2) }) put(o)
+        for (o in Obstacles.reserved + Obstacles.stops + Obstacles.bridges + Obstacles.landmarkBridges + (Station.moored(catalog, false) + Station.moored(catalog, true)).map { val v = catalog.variants[it[3].toInt()]; floatArrayOf(it[0], it[1], it[2], v.len / 2, v.beam / 2) }) put(o)
     }
     /** the moored boats of the tiles round here, read once */
     private fun fetch(x: Float, y: Float) { val (tx, ty) = world.tileCoords(x, y); synchronized(seen) { for (i in tx - 1..tx + 1) for (j in ty - 1..ty + 1) if (seen.add(key(i, j))) world.tile(i, j)?.let { t -> for (b in tied(t)) put(b) } } }
@@ -206,7 +206,9 @@ object TrafficBake {
         fun put(b: Int, k: Traffic.Trip, waits: FloatArray) { val l = boats[b]; val v = w.catalog.variants[l.variant]; for (q in waits) outs.add(Hour(b, k, l.period, l.phase, q, v.len / 2, v.beam / 2)); val h = outs.last(); for (i in 0 until h.n step 2) spots(h.x[i], h.y[i], h.h[i], h.hl, h.hb) { wake.add(it) } }
         fun save() { val t = Traffic(VERSION, boats.toTypedArray()); File(args[1]).also { it.absoluteFile.parentFile?.mkdirs() }.outputStream().buffered().let { DataOutputStream(it) }.use { t.write(it) } }
         fun box(l: Traffic.Loop): FloatArray { val v = w.catalog.variants[l.variant]; return floatArrayOf(l.trips[0].x[0], l.trips[0].y[0], l.trips[0].h[0], v.len / 2, v.beam / 2) }
-        args.getOrNull(4)?.let { File(it) }?.takeIf { it.isFile }?.let { f -> for (l in java.io.DataInputStream(f.inputStream().buffered()).use { Traffic.read(it)!! }.loops) { boats.add(l); for (k in l.trips) put(boats.size - 1, k, k.waits); counts.merge(w.catalog.variants[l.variant].base, 1, Int::plus) } }
+        args.getOrNull(4)?.let { File(it) }?.takeIf { it.isFile }?.let { f -> for (l in java.io.DataInputStream(f.inputStream().buffered()).use { Traffic.read(it)!! }.loops.mapNotNull { l ->
+            // (what the water has no room for any more goes)
+            val v = w.catalog.variants[l.variant]; val p = Traffic.Pose(); val ok = l.trips.filter { k -> (0..k.t.last().toInt()).all { NONE.along(k, it.toFloat(), 0f, p); w.hull(p.x, p.y, p.h, v.len / 2, v.beam / 2) > -.75f } }; if (ok.size < l.trips.size) println("traffic: ${l.trips.size - ok.size} trips of a ${v.model} don't fit any more"); if (ok.isEmpty()) null else Traffic.Loop(l.variant, l.period, l.phase, l.seed, l.speeder, ok.toTypedArray()) }) { boats.add(l); for (k in l.trips) put(boats.size - 1, k, k.waits); counts.merge(w.catalog.variants[l.variant].base, 1, Int::plus) } }
         val homes = boats.map { box(it) }.toMutableList(); homes.forEach { w.moor(it) }; println("traffic: ${boats.size} boats, ${boats.sumOf { it.trips.size }} trips to begin with"); val most = args.getOrNull(5)?.toInt() ?: 4; val until = t0 + (args.getOrNull(6)?.toLong() ?: 1800L) * 1000; var last = 0L; val tries = HashMap<Int, Int>()
         val order = Random(9)
         /** a new boat: a berth nobody passes over, a round long enough, and a minute of the hour at which its first trip meets nobody */

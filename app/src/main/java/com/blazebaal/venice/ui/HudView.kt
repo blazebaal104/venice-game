@@ -508,8 +508,9 @@ class HudView(ctx: Context) : View(ctx) {
         drawEvents()
         com.blazebaal.venice.jobs.ArmedRun.black.let { k -> if (k > 0.003f) c.drawColor(Color.argb((255 * k).toInt().coerceIn(0, 255), 0, 0, 0)) }
         com.blazebaal.venice.jobs.PoliceRun.let { p -> if (p.buzz != 0) { if (Settings.vibration) performHapticFeedback(if (p.buzz == 1) HapticFeedbackConstants.KEYBOARD_TAP else HapticFeedbackConstants.LONG_PRESS); p.buzz = 0 } }
-        if (Settings.showFps) drawFps()
-        if (GameState.loading) drawLoading()
+        // (not over the catch, its card or the receipt: they are there to be read)
+        if (Settings.showFps && !(com.blazebaal.venice.jobs.FishingRun.away && com.blazebaal.venice.jobs.FishingRun.reading)) drawFps()
+        if (GameState.loading && !com.blazebaal.venice.jobs.FishingRun.away) drawLoading()
         if (profile) com.blazebaal.venice.Bench.hud(System.nanoTime()-startUi,mapNs)
         ink.dp = base
     }

@@ -96,6 +96,7 @@ object Banners {
                     7 -> b("PESCATORE", "Abbocca! Tira!", z)
                     8 -> b("PESCATORE", "Recupera, ma molla sul rosso", z)
                     13 -> b("PESCATORE", "Torni al timone", z)
+                    9 -> b("PESCATORE", when (JobBook.fishing.landing.step) { com.blazebaal.venice.core.Landing.Step.FETCH, com.blazebaal.venice.core.Landing.Step.AIM, com.blazebaal.venice.core.Landing.Step.LIFT -> "Porta il guadino sotto il pesce, poi alza"; com.blazebaal.venice.core.Landing.Step.BACK -> "Mancato: riprova"; com.blazebaal.venice.core.Landing.Step.RAISE -> "È nel guadino!"; else -> "Preso!" }, z)
                     else -> b("PESCATORE", "Preso!", z)
                 }
             }

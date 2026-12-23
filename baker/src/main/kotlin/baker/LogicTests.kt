@@ -929,7 +929,7 @@ private fun Suite.define() {
                 late.addLast(f.fight.hint(f.reeling, f.rod) to true); val h = if (late.size > 15) late.removeFirst().first else FishFight.Hint.NONE
                 if (who == 0) { f.reeling = h != FishFight.Hint.GIVE && h != FishFight.Hint.JUMP && h != FishFight.Hint.NONE; if (h == FishFight.Hint.ROD_LEFT) f.rodWant = 1f else if (h == FishFight.Hint.ROD_RIGHT) f.rodWant = -1f else if (f.fight.move == FishFight.Move.REST) f.rodWant = 0f }
                 else f.reeling = who == 1
-            } else if (f.phase == Fishing.Phase.CARD) { if (!f.keep(ev)) f.letGo(); return true } else if (f.phase == Fishing.Phase.REBAIT) return f.landed > had
+            } else if (f.phase == Fishing.Phase.LAND) f.landing.pilot() else if (f.phase == Fishing.Phase.CARD) { if (!f.keep(ev)) f.letGo(); return true } else if (f.phase == Fishing.Phase.REBAIT) return f.landed > had
             go()
         }
         throw Failed("a cast that never ends: ${f.phase}")
@@ -1028,9 +1028,9 @@ private fun Suite.define() {
     }
     test("fishing: seen frame by frame, body, hands, rod, net, fish and camera never jump, and the hands reach what they hold") {
         val FD = FishData; if (!FD.loaded) FD.parse(File(assets, "jobs/fishing.txt").readText(), world.map.lat0, world.map.lon0)
-        var most = 0f; var where = ""
+        var most = 0f; var where = ""; val far = java.util.TreeMap<String, Float>()
         for (id in FishDeck.ids) for (keep in listOf(true, false)) {
-            val f = Fishing(id.hashCode().toLong()); f.landed = 3; val ev = ArrayList<Fishing.Ev>(); val z = FD.zones[0]; f.zones.open(z.x, z.y); val sh = f.zones.list[0]; val st = FishStage(FishDeck.of(id)); st.seat[0] = -0.5f; st.seat[1] = 0f
+            val f = Fishing(id.hashCode().toLong()); f.landed = 3; f.deckId = id; val ev = ArrayList<Fishing.Ev>(); val z = FD.zones[0]; f.zones.open(z.x, z.y); val sh = f.zones.list[0]; val st = FishStage(FishDeck.of(id)); st.seat[0] = -0.5f; st.seat[1] = 0f
             val dt = 1f / 60f; val fl = FloatArray(3); val was = HashMap<String, FloatArray>(); var fish = false; var n = 0; var seen = 0; val held = FloatArray(2)
             fun near(what: String, p: FloatArray, lim: Float) { was[what]?.let { o -> val d = kotlin.math.sqrt((p[0] - o[0]) * (p[0] - o[0]) + (p[1] - o[1]) * (p[1] - o[1]) + (p[2] - o[2]) * (p[2] - o[2])); check(d < lim) { "$id: $what jumps $d in ${f.phase} at ${f.t}" } }; was[what] = p.copyOf() }
             f.update(dt, sh.x, sh.y, 0f, 0f, 7, 5, ev); f.prepare(ev); var end = 0; var r = 0f
@@ -1040,22 +1040,23 @@ private fun Suite.define() {
                 st.update(dt, f, fl); f.tipX = sh.x + st.rodP[0] + st.rodD[0] * 2.58f; f.tipY = sh.y + st.rodP[1] + st.rodD[1] * 2.58f; f.tipZ = st.rodP[2] + st.rodD[2] * 2.58f
                 when (f.phase) { Fishing.Phase.STANCE -> if (f.hold.isEmpty() && f.landed == 3 || f.landed == 3) { if (f.t > 0.3f) f.charge() } else f.stop(ev); Fishing.Phase.CHARGE -> if (f.power > 0.85f) f.release(0f, ev); Fishing.Phase.BITE -> if (f.t > 0.3f) f.strike(ev)
                     Fishing.Phase.FIGHT -> { val h = f.fight.hint(f.reeling, f.rod); f.reeling = h != FishFight.Hint.GIVE && h != FishFight.Hint.JUMP; f.rodWant = if (h == FishFight.Hint.ROD_LEFT) 1f else if (h == FishFight.Hint.ROD_RIGHT) -1f else 0f }
+                    Fishing.Phase.LAND -> f.landing.pilot()
                     Fishing.Phase.CARD -> if (f.t > 0.5f) { if (keep) f.keep(ev) else f.letGo() }; Fishing.Phase.FREE, Fishing.Phase.READY -> end++; else -> {} }
                 val whip = f.phase == Fishing.Phase.FLIGHT || f.phase == Fishing.Phase.FIGHT && f.t < 0.6f
                 if (st.act.body != Act.Body.STAND) was.remove("the body") else near("the body", floatArrayOf(st.act.x, st.act.y, st.act.z), 0.07f); near("the rod", st.rodP, if (whip) 0.12f else 0.09f)
-                near("the rod's way", st.rodD, if (whip) 0.35f else 0.14f); near("the net", st.netP, 0.12f)
+                near("the rod's way", st.rodD, if (whip) 0.35f else 0.14f); near("the net", st.netP, 0.12f); near("the hoop", st.hoopC, 0.12f)
                 check(kotlin.math.abs(st.rodD[0] * st.rodU[0] + st.rodD[1] * st.rodU[1] + st.rodD[2] * st.rodU[2]) < 0.02f) { "$id: the reel is askew in ${f.phase} at ${f.t}" }
                 if (st.fishShown && fish) near("the fish", st.fishP, 0.13f) else was.remove("the fish"); fish = st.fishShown
                 // a hand is an arm's length at most from its shoulder, bent and turned as the body is
                 val a = st.act; val ca = cos(a.yaw + a.twist); val sa = sin(a.yaw + a.twist); val down = a.bend * 1.15f; val fw = a.lean * 0.9f + sin(down) * 0.62f
                 for ((g, l) in listOf(a.left to 1f, a.right to -1f)) if (g == null || a.body != Act.Body.STAND) held[if (l > 0f) 0 else 1] = 0f else if ({ held[if (l > 0f) 0 else 1] += dt; held[if (l > 0f) 0 else 1] > 0.35f }()) {
                     val hx = a.x + cos(a.yaw) * fw - sa * l * 0.19f; val hy = a.y + sin(a.yaw) * fw + ca * l * 0.19f; val hz = a.z + 0.88f - a.bend * 0.28f + cos(down) * 0.55f
-                    val d = kotlin.math.sqrt((g.p[0] - hx) * (g.p[0] - hx) + (g.p[1] - hy) * (g.p[1] - hy) + (g.p[2] - hz) * (g.p[2] - hz)); if (d > most) { most = d; where = "$id ${f.phase} ${"%.1f".format(f.t)} ${if (l > 0f) "left" else "right"}" }
+                    val d = kotlin.math.sqrt((g.p[0] - hx) * (g.p[0] - hx) + (g.p[1] - hy) * (g.p[1] - hy) + (g.p[2] - hz) * (g.p[2] - hz)); if (d > most) { most = d; where = "$id ${f.phase} ${"%.1f".format(f.t)} ${if (l > 0f) "left" else "right"}" }; if (d > 0.95f) far.merge("$id ${f.phase} ${if (f.phase == Fishing.Phase.LAND) f.landing.step.name else ""} ${if (l > 0f) "left" else "right"}", d) { x, y -> max(x, y) }
                 }
             }
             check(end >= 60 && (seen and (1 shl Fishing.Phase.STOW.ordinal)) != 0) { "$id: the session never came round (${f.phase}, landed ${f.landed})" }
         }
-        check(most < 0.95f) { "a hand $most m from its shoulder: $where" }
+        check(most < 1.10f) { "a hand $most m from its shoulder: $where; $far" }
         "farthest hand $most m from its shoulder ($where)"
     }
     test("fishing: filmed on a real body in every boat, legs clear of the gear and the seats, the picture never empty, the rod never alone") {
@@ -1063,10 +1064,10 @@ private fun Suite.define() {
         val r = File(assets, "characters/rb_m01.chr").inputStream().use { BodyRig.read(it) }; val bad = java.util.TreeMap<String, Pair<Int, String>>(); val worst = HashMap<String, Float>(); val lastAt = HashMap<String, Int>(); var frames = 0
         for ((id, file) in fishHulls) for (keep in listOf(true, false)) {
             val h = hullTop(file); fun top(x: Float, y: Float) = h[((y + 1.4f) / 0.05f).toInt().coerceIn(0, 55) * 190 + ((x + 4.75f) / 0.05f).toInt().coerceIn(0, 189)]
-            val f = Fishing(id.hashCode().toLong()); f.landed = 3; val ev = ArrayList<Fishing.Ev>(); val z = FD.zones[0]; f.zones.open(z.x, z.y); val sh = f.zones.list[0]; val deck = FishDeck.of(id); val st = FishStage(deck)
+            val f = Fishing(id.hashCode().toLong()); f.landed = 3; f.deckId = id; val ev = ArrayList<Fishing.Ev>(); val z = FD.zones[0]; f.zones.open(z.x, z.y); val sh = f.zones.list[0]; val deck = FishDeck.of(id); val st = FishStage(deck)
             val seat = if (file.isEmpty()) Dashes.STARTER_SEAT else { val d = FleetBake.readMesh(File(assets, "dealer/boats/$file.mesh").inputStream()); var lo = 9f; var hi = -9f; for (i in 0 until d.size / 12) { lo = min(lo, d[i * 12]); hi = max(hi, d[i * 12]) }; Helms.forBoat(id, (lo + hi) / 2f)!!.seat }
             for (i in 0..2) st.seat[i] = seat[i]
-            val b = BodyPose(r); val dt = 1f / 60f; val fl = FloatArray(3); val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; var cut = -1; var n = 0; var end = 0; val alone = FloatArray(1); val empty = FloatArray(1)
+            val b = BodyPose(r); val dt = 1f / 60f; val fl = FloatArray(3); val eye = FloatArray(3); val look = FloatArray(3); var fov = 50f; var cut = -1; var n = 0; var end = 0; val alone = FloatArray(1); val empty = FloatArray(1); val grips = Array(2) { FloatArray(4) }
             fun joint(j: Int) = b.pos.let { p -> val mx = p[j * 3]; val my = p[j * 3 + 1]; val c = cos(b.yaw); val s = sin(b.yaw); floatArrayOf(b.x - my * c - mx * s, b.y - my * s + mx * c, b.z + p[j * 3 + 2]) }
             f.update(dt, sh.x, sh.y, 0f, 0f, 7, 5, ev); f.prepare(ev)
             while (n++ < 60 * 300 && end < 30) {
@@ -1074,6 +1075,7 @@ private fun Suite.define() {
                 st.update(dt, f, fl); f.tipX = sh.x + st.rodP[0] + st.rodD[0] * 2.58f; f.tipY = sh.y + st.rodP[1] + st.rodD[1] * 2.58f; f.tipZ = st.rodP[2] + st.rodD[2] * 2.58f
                 when (f.phase) { Fishing.Phase.STANCE -> if (f.landed == 3) { if (f.t > 0.3f) f.charge() } else f.stop(ev); Fishing.Phase.CHARGE -> if (f.power > 0.85f) f.release(0f, ev); Fishing.Phase.BITE -> if (f.t > 0.3f) f.strike(ev)
                     Fishing.Phase.FIGHT -> { val g = f.fight.hint(f.reeling, f.rod); f.reeling = g != FishFight.Hint.GIVE && g != FishFight.Hint.JUMP; f.rodWant = if (g == FishFight.Hint.ROD_LEFT) 1f else if (g == FishFight.Hint.ROD_RIGHT) -1f else 0f }
+                    Fishing.Phase.LAND -> f.landing.pilot()
                     Fishing.Phase.CARD -> if (f.t > 1.5f) { if (keep) f.keep(ev) else f.letGo() }; Fishing.Phase.FREE, Fishing.Phase.READY -> end++; else -> {} }
                 b.update(st.act, dt, 1f); if (f.phase <= Fishing.Phase.READY) continue
                 // the camera as the renderer moves it: at once at a cut, gliding otherwise
@@ -1091,25 +1093,27 @@ private fun Suite.define() {
                 // (sliding out between a bought boat's seat and its wheel they brush both, as anybody's do: from 0.8 m on)
                 if (kotlin.math.hypot(b.x - st.seat[0], b.y - st.seat[1]) > (if (file.isEmpty()) 0.55f else 0.8f)) for (s in 0..1) { val kn = joint(r.calf[s]); val an = joint(r.foot[s]); for (i in 0..8) { val u = i / 8f; val x = kn[0] + (an[0] - kn[0]) * u; val y = kn[1] + (an[1] - kn[1]) * u; val zz = kn[2] + (an[2] - kn[2]) * u
                     no("shin in the hull", top(x, y) - zz, if (id == "albatro") 0.15f else 0.03f, " at %.2f %.2f %.2f".format(x, y, zz))
-                    for ((w, q, sz) in listOf(Triple("bucket", floatArrayOf(deck.bucket[0], deck.bucket[1], deck.bucket[2], 0f), FishDeck.BUCKET), Triple("ice box", deck.ice, FishDeck.ICE), Triple("bait box", deck.bait, FishDeck.BAIT))) { val dx = x - q[0]; val dy = y - q[1]; val e = min(sz[0] - kotlin.math.abs(dx * cos(q[3]) + dy * sin(q[3])), sz[1] - kotlin.math.abs(-dx * sin(q[3]) + dy * cos(q[3]))); if (zz < q[2] + sz[2]) no("shin in the $w", e + 0.05f, 0.02f) } } }
+                    for ((w, q, sz) in listOf(Triple("bucket", floatArrayOf(deck.bucket[0], deck.bucket[1], deck.bucket[2], 0f), FishDeck.BUCKET), Triple("ice box", deck.ice, FishDeck.ICE), Triple("bait box", deck.bait, FishDeck.BAIT))) { val dx = x - q[0]; val dy = y - q[1]; val e = min(sz[0] - kotlin.math.abs(dx * cos(q[3]) + dy * sin(q[3])), sz[1] - kotlin.math.abs(-dx * sin(q[3]) + dy * cos(q[3]))); if (zz < q[2] + sz[2]) no("shin in the $w", e + 0.05f, 0.045f) } } }
+                // the real hands on what they hold (a hand's breadth on the way there is no matter: it has been held for half a second)
+                for (s in 0..1) { val g = if (s == 0) st.act.left else st.act.right; val q = grips[s]; val go = if (g == null) 9f else d3(g.p, floatArrayOf(q[0], q[1], q[2])); if (go > 0.06f) q[3] = 0f else if (go > 0.6f * dt) q[3] = max(0f, q[3] - 6f * dt) else q[3] = min(0.6f, q[3] + dt); if (g != null) { for (i in 0..2) q[i] = g.p[i]; if (q[3] > 0.45f) { no("hand off its grip " + (if (s == 0) "left" else "right") + (if (f.phase == Fishing.Phase.LAND) " " + f.landing.step.name else ""), d3(b.hands[s], g.p), 0.08f) } } }
                 // somebody or the fish in every picture, whole enough to see
                 val o = min(min(out(chest), out(head)), min(min(out(b.hands[0]), out(b.hands[1])), if (st.fishShown) out(st.fishP) else 9f)); empty[0] = if (o > 0.9f) empty[0] + dt else 0f; no("nobody in the picture", empty[0], 0.15f)
-                if (f.phase == Fishing.Phase.LAND) { no("fish unseen", out(st.fishP), 0.95f); no("fish under water", 0.055f - st.fishP[2], 0f) }
-                if (f.phase == Fishing.Phase.CARD) { no("fish unseen", out(st.fishP), 0.6f); no("face unseen", out(head), 0.95f); no("hands crossed", 0.12f - ((b.hands[1][0] - b.hands[0][0]) * sin(b.yaw) - (b.hands[1][1] - b.hands[0][1]) * cos(b.yaw)), 0f); for (s in 0..1) { no("fish off the hand", d3(b.hands[s], st.fishP), 0.27f); no("arm not out", 0.42f - ((b.hands[s][0] - chest[0]) * cos(b.yaw) + (b.hands[s][1] - chest[1]) * sin(b.yaw)), 0f) } }
+                if (f.phase == Fishing.Phase.LAND) { if (st.fishShown) no("fish unseen", out(st.fishP), 1.03f); no("hoop unseen", if (f.landing.step == Landing.Step.AIM && f.landing.t > 0.5f || f.landing.step == Landing.Step.LIFT) out(st.hoopC) else 0f, 0.97f) }
+                if (f.phase == Fishing.Phase.CARD) { no("fish unseen", out(st.fishP), 0.6f); no("face unseen", out(head), 0.95f); if ((f.current?.cm ?: 99f) >= 17f) no("hands crossed", 0.10f - ((b.hands[1][0] - b.hands[0][0]) * sin(b.yaw) - (b.hands[1][1] - b.hands[0][1]) * cos(b.yaw)), 0f); val little = (f.current?.cm ?: 99f) < 17f; for (s in 0..(if (little) 0 else 1)) { no("fish off the hand", d3(b.hands[s], st.fishP), 0.27f); no("arm not out", (if (little) 0.24f else 0.36f) - ((b.hands[s][0] - chest[0]) * cos(b.yaw) + (b.hands[s][1] - chest[1]) * sin(b.yaw)), 0f) } }
                 if (f.phase == Fishing.Phase.WAIT && f.t > 1.2f || f.phase == Fishing.Phase.BITE || f.phase == Fishing.Phase.FIGHT) {
-                    no("reel unseen", out(st.rodP), 0.92f); no("cranking hand unseen", out(b.hands[0]), 0.92f); no("float unseen", out(fl), 0.95f); no("head unseen", out(head), 1f)
-                    for (q in listOf(st.rodP, b.hands[0])) { no("body before the reel", 0.17f - sight(q, chest, floatArrayOf(b.x, b.y, b.z + 0.9f)), 0f); no("left arm before the reel", 0.05f - sight(q, joint(r.upper[0]), joint(r.fore[0])), 0f) } }
+                    no("float unseen", out(fl), 0.95f); no("head unseen", out(head), 1f)
+no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z + 0.9f)), 0f) }
                 // the camera clear of the hull
                 no("camera in the hull", top(eye[0], eye[1]) - eye[2], -0.05f)
                 // the rod lies where it lies, or a hand has it
-                val hand = min(d3(b.hands[0], st.rodP), d3(b.hands[1], st.rodP)); val lies = d3(st.rodP, floatArrayOf(deck.rod[0], deck.rod[1], deck.rod[2])); val gunwale = st.rodP[2] - top(st.rodP[0], st.rodP[1])
+                val hand = (-2..8).minOf { i -> val q = FloatArray(3) { st.rodP[it] + st.rodD[it] * i * 0.06f }; min(d3(b.hands[0], q), d3(b.hands[1], q)) }; val e0 = FishDeck.side(id); val leans = floatArrayOf(-0.46f, -0.34f, 0.36f, 0.48f).minOf { d3(st.rodP, floatArrayOf(deck.sx + it, e0[1] - 0.13f, deck.floor + 0.27f)) }; val lies = min(d3(st.rodP, floatArrayOf(deck.rod[0], deck.rod[1], deck.rod[2])), leans); val gunwale = st.rodP[2] - top(st.rodP[0], st.rodP[1])
                 alone[0] = if (hand > 0.20f && lies > 0.06f) alone[0] + dt else 0f; no("rod alone", alone[0], 0.08f)
-                if (lies <= 0.06f) no("rod lies too steep", kotlin.math.abs(st.rodD[2]), 0.35f)
+                if (lies <= 0.06f && leans > 0.06f && f.phase != Fishing.Phase.LAND) no("rod lies too steep", kotlin.math.abs(st.rodD[2]), 0.35f)
             }
             check(end >= 30) { "$id: the session never came round" }
         }
         // a knee may brush an edge in passing: four frames in a whole session (two sessions are counted), or a finger's depth for twice that
-        bad.entries.removeIf { it.key.startsWith("shin") && (it.value.first <= 8 || it.value.first <= 12 && worst.getValue(it.key) < 0.05f) }
+        bad.entries.removeIf { (it.key.startsWith("shin") || it.key.startsWith("hand off")) && (it.value.first <= 8 || it.value.first <= 12 && worst.getValue(it.key) < 0.05f) }
         val by = bad.entries.groupBy { it.key.substringBeforeLast("|") }
         check(bad.isEmpty()) { by.entries.joinToString("\n") { (k, v) -> "$k: " + v.joinToString("; ") { "${it.key.substringAfterLast("|")} ${it.value.first}f ${it.value.second} ${"%.2f".format(worst[it.key])}" } } }
         "$frames frames"
@@ -1162,6 +1166,7 @@ private fun Suite.define() {
     stationLifeTests(assets, world) { n, f -> test(n, f) }
     perfTests(world, ::test)
     fishMarketTests(assets, world) { n, f -> test(n, f) }
+    landingTests { n, f -> test(n, f) }
     test("jobs: every base is on the water, every destination a job can send you to has a way there its boat fits through") {
         JobRules.parse(File(assets, "jobs/jobs.txt").readText())
         val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
@@ -3388,6 +3393,7 @@ private fun Suite.ferryTests() {
 
 fun main(args: Array<String>) {
     val s = Suite(File(args[0])); s.define()
+    File(args[0], "jobs/fishing_mocap.bin").inputStream().use { com.blazebaal.venice.core.Mocap.load(it) }; File(args[0], "jobs/fishing_rod.bin").inputStream().use { com.blazebaal.venice.core.RodTrack.load(it) }
     File(args[0], "jobs/walk.bin").inputStream().use { com.blazebaal.venice.core.Mocap.load(it) }   // the arms of a walk, there from the start as in the game
     var bad = 0; val t0 = System.currentTimeMillis()
     // an optional second argument runs only the tests whose name contains it

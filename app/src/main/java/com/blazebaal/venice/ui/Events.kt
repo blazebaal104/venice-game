@@ -11,6 +11,8 @@ object Events {
     const val LIFE_MS = 1900L
     const val OUT_MS = 170L
     private var current: E? = null
+    /** someone is speaking on the screen now */
+    val talking: Boolean get() = current?.let { it.speech && System.currentTimeMillis() - it.t0 < it.life } == true
     /** the text being replaced, and when it started leaving */
     private var outgoing: E? = null; private var outT0 = 0L
     private val last = HashMap<String, Long>()

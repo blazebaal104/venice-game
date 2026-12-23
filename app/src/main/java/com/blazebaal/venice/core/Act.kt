@@ -43,6 +43,7 @@ class Act {
     var left: Grip? = null; var right: Grip? = null; var reach = 0.35f
     /** a recorded movement laid over all this: where in it (s), how much of it for hips and legs, and for back, head and free arms */
     var clip: Mocap.Clip? = null; var clipT = 0f; var clipLegs = 0f; var clipBack = 0f; var clipMirror = false
+    /** laid on top of a recording: leaning forward (+) or back, to the left, the shoulders turned, the hips lower (m): the same person pulled at by something */ var clipLean = 0f; var clipSide = 0f; var clipTwist = 0f; var clipLow = 0f
     /** how much of the recording's share the head takes: less, and it looks where [lookYaw] says */ var clipHead = 1f
     /** somebody who stays where they stand: the feet of this recording under the hips and back of [clip], so that they don't slide from one to the next */ var stand: Mocap.Clip? = null; var standT = 0f
 }

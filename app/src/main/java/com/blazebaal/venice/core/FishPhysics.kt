@@ -130,6 +130,8 @@ class FishFight(private val rnd: java.util.Random) {
         out = dist + 25f; stamina = 1f; tension = 0.45f * limit; slackT = 0f; overT = 0f; wound = 0f; end = End.NONE; depth = 0.6f; t = 0f; jumpT = 0f; drag = false; splash = 0f
         go(Move.OUT); left = 1.2f
     }
+    /** out of the net's reach once more: [d] m of line, [breath] of its strength back */
+    fun again(d: Float, breath: Float) { dist = d; stamina = max(stamina, breath); end = End.NONE; tension = 0.4f * limit; slackT = 0f; overT = 0f; depth = 0.5f; go(Move.OUT); left = 0.8f; splash = 0.7f }
     private fun go(m: Move) {
         move = m; ramp = 0f
         left = when (m) { Move.REST -> 1.6f + rnd.nextFloat() * 1.8f; Move.JUMP -> 0.95f; Move.BACK -> 1.2f + rnd.nextFloat(); Move.THRASH -> 1.2f + rnd.nextFloat(); else -> 1.5f + rnd.nextFloat() * 1.6f } * (if (learn && m == Move.REST) 1.4f else 1f)

@@ -26,7 +26,7 @@ class FishBoxes(val lay: HudSafe.Layout) {
     val arcR = min(112 * s, h - m - 206 * s); val arcX = w / 2; val arcY = h - m - 26 * s
     val arc get() = floatArrayOf(arcX - arcR - 14 * s, arcY - arcR - 14 * s, arcX + arcR + 14 * s, h - m)
     /** the bite's cue, and winding in without a fish */
-    val pull = floatArrayOf(w / 2 - 130 * s, h - m - 126 * s, w / 2 + 130 * s, h - m - 6 * s)
+    val pull = floatArrayOf(w / 2 - 120 * s, h - m - 78 * s, w / 2 + 120 * s, h - m - 4 * s)
     val retrieve = floatArrayOf(w / 2 - 80 * s, h - m - 50 * s, w / 2 + 80 * s, h - m - 8 * s)
     // ---- the fight: one thumb winds, the other holds the rod over
     val reel = box(w - m - 118 * s, h - m - 118 * s, w - m, h - m)

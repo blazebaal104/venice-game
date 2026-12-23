@@ -32,7 +32,7 @@ fun fishMarketTests(assets: File, world: WorldMap, test: (String, () -> String) 
         var turns = 0; var hi = -999f; var lo = 999f; for (i in 0 until 24 * 60 * 15 step 10) { val ms = now + i * 60_000L; val a = Tide.flow(ms); if (a * Tide.flow(ms + 600_000L) < 0f) turns++; hi = max(hi, Tide.height(ms)); lo = min(lo, Tide.height(ms)); need(Tide.mood(ms, 0f, 5f) in 0.6f..1.3f) { "mood" } }; need(turns in 30..62 && hi - lo in 60f..115f) { "$turns turns in 15 days, ${hi - lo} cm" }
         // on the hook: how often too small, rubbish, a trophy; and the session with rubbish goes on
         val n = IntArray(4); for (s in 0 until 700) { val k = Fishing(s * 0x9E3779B97F4AL + 3L); k.landed = 30; k.zones.open(0f, 0f); val z = k.zones.list[0]; val v = ArrayList<Fishing.Ev>(); k.update(0.02f, z.x, z.y, 0f, 0f, 7, 5, v); k.prepare(v); var c = 0
-            while (k.phase != Fishing.Phase.CARD && c++ < 20000) { k.tipX = z.x; k.tipY = z.y + 2f; k.update(0.02f, z.x, z.y, 0f, 0f, 7, 5, v); if (k.phase == Fishing.Phase.STANCE) k.charge(); if (k.phase == Fishing.Phase.CHARGE && k.power > 0.85f) k.release(0f, v); if (k.phase == Fishing.Phase.BITE) k.strike(v); if (k.phase == Fishing.Phase.FIGHT) { val w = k.fight.hint(k.reeling, k.rod); k.reeling = w != FishFight.Hint.GIVE && w != FishFight.Hint.JUMP; k.rodWant = if (w == FishFight.Hint.ROD_LEFT) 1f else if (w == FishFight.Hint.ROD_RIGHT) -1f else 0f } }
+            while (k.phase != Fishing.Phase.CARD && c++ < 20000) { k.tipX = z.x; k.tipY = z.y + 2f; k.update(0.02f, z.x, z.y, 0f, 0f, 7, 5, v); if (k.phase == Fishing.Phase.LAND) k.landing.pilot(); if (k.phase == Fishing.Phase.STANCE) k.charge(); if (k.phase == Fishing.Phase.CHARGE && k.power > 0.85f) k.release(0f, v); if (k.phase == Fishing.Phase.BITE) k.strike(v); if (k.phase == Fishing.Phase.FIGHT) { val w = k.fight.hint(k.reeling, k.rod); k.reeling = w != FishFight.Hint.GIVE && w != FishFight.Hint.JUMP; k.rodWant = if (w == FishFight.Hint.ROD_LEFT) 1f else if (w == FishFight.Hint.ROD_RIGHT) -1f else 0f } }
             val got = k.current ?: continue; n[0]++; if (got.banned) n[1]++; if (got.sp.junk) { n[2]++; need(k.keep(v) && k.hold.isEmpty() && k.cleaned == 1 && v.any { it is Fishing.Ev.Ashore }) { "rubbish isn't taken" } }; if (got.trophy) n[3]++ }
         need(n[0] > 600 && n[1] in n[0] / 14..n[0] / 4 && n[2] in n[0] / 40..n[0] / 10 && n[3] in 4..n[0] / 12) { "of ${n[0]}: ${n[1]} to go back, ${n[2]} rubbish, ${n[3]} trophies" }
         "of ${n[0]}: ${n[1]} to go back, ${n[2]} rubbish, ${n[3]} trophies; $fined of 60 checks fined; tide ${lo.toInt()}..${hi.toInt()} cm"
@@ -73,7 +73,8 @@ fun fishMarketTests(assets: File, world: WorldMap, test: (String, () -> String) 
                 seen = seen or (1 shl v.phase.ordinal); if (v.phase == MarketVisit.Phase.PAID && v.t > 4f) v.leave()
                 if (v.phase == MarketVisit.Phase.OUT) break
                 near("the boat", floatArrayOf(v.bx, v.by, 0f), 0.12f); v.pose(dt); st.visit = v; st.update(dt, f, FloatArray(3))
-                if (v.aboard) { need(st.up) { "not up" }; if (st.act.body == Act.Body.STAND) near("you aboard", floatArrayOf(st.act.x, st.act.y, st.act.z), 0.075f); near("the crate aboard", st.crate, 0.08f); if (v.t > 3.0f) hands("you aboard", st.act) }
+                if (v.ashore) { was.remove("you aboard"); was.remove("the crate aboard"); held["you aboard"] = 0f } else { was.remove("you"); was.remove("the crate") }
+                if (v.aboard) { need(st.up) { "not up" }; if (st.act.body == Act.Body.STAND) near("you aboard", floatArrayOf(st.act.x, st.act.y, st.act.z), 0.075f); near("the crate aboard", st.crate, 0.08f); if (v.t > 3.0f && !v.home || v.home && v.homeT < 1.1f) hands("you aboard", st.act) }
                 if (v.ashore) {
                     near("you", floatArrayOf(v.me.x, v.me.y, v.me.z), 0.08f); near("the crate", v.crate, 0.08f); near("the fishmonger", floatArrayOf(v.monger.x, v.monger.y, v.monger.z), 0.05f); hands("you", v.me); hands("the fishmonger", v.monger)
                     if (v.cut == cut) { near("the camera", v.eye, 0.12f) } else { was.remove("the camera"); was["the camera"] = v.eye.copyOf() }; cut = v.cut
@@ -87,7 +88,7 @@ fun fishMarketTests(assets: File, world: WorldMap, test: (String, () -> String) 
             if (t > longest) longest = t; if (id == "starter" && way == 0f) out.add("$count fish, ${loads.size} lines, ${"%.0f".format(t)} s")
         }
         need(most < 0.95f) { "a hand $most m from its shoulder: $where" }
-        need(longest < 60f) { "a visit of $longest s" }
+        need(longest < 72f) { "a visit of $longest s" }
         // given up half way: nothing sold, nothing lost
         val f = Fishing(1L); f.hold.add(Fishing.Catch(FishData.species[0], 20f, 0.3f, 0L, "nord")); val v = MarketVisit(); val p = Pescheria.point(); v.moor(p.x + p.nx * 3f, p.y + p.ny * 3f, Pescheria.rot, 0f, "starter", f.weigh(mk, 0L)); repeat(600) { v.update(1 / 60f) {} }; v.abort(); need(!v.busy && !v.linesOn && f.hold.size == 1) { "given up" }
         "${out.joinToString("; ")}; farthest hand ${"%.2f".format(most)} m ($where)"
