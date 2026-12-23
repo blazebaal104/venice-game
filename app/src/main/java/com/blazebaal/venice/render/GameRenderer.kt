@@ -2585,7 +2585,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private var lookHold = false
     // ---- the city's cameras (render/CityCams): in a frame of theirs the city is drawn from one of them, small, with its own chunks, instead of from a window
-    private var cams: CityCams? = null; private var camsBroken = false; /** which one this frame, -1: none */ private var camShot = -1; private var camPose = FloatArray(6); private var camLow: Target? = null; private var camOff = 0f
+    private var cams: CityCams? = null; private var camsBroken = false; /** which one this frame, -1: none */ private var camShot = -1; private var camPose = FloatArray(6); private var camLow: Target? = null; private var camOff = 0f; private var camLast = false
     private var keptScene: Target? = null; private var keptRefl: Target? = null; private var keptLow: Target? = null; private var keptCity: TileStreamer? = null; private var keptDist = 0f; private var camNs = 0L
     /** their page is open: they are the whole screen, the room isn't drawn */ private fun camPage() = cams != null && StationVisit.inside && StationVisit.card == StationVisit.Card.SCREEN && StationVisit.wall == 1
     private fun camTick(dt: Float, rawDt: Float) {
@@ -2595,7 +2595,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (!near) { camOff += dt; if (cams != null && (camOff > 12f || !StationVisit.on)) { cams?.release(); cams = null; camLow?.release(); camLow = null; rooms?.live(3, 0) }; return }; camOff = 0f
         val c = cams ?: CityCams(world, streamer.cache, Settings.simple || Settings.quality <= Settings.PERFORMANCE, lowRamDevice).also { cams = it }
         c.city.uploadBudgetNs = 1_200_000L; c.city.updateKept(); roomWall?.ink { b, big -> c.writing(b); c.laid = big }
-        if (outLook == null) camShot = c.next(dt, want, rawDt, 1f / max(20, com.blazebaal.venice.Thermal.fps())); if (camShot >= 0) c.pose(camShot).copyInto(camPose)
+        // the windows and the cameras take turns: on a slow phone every frame could be a window's
+        if (camPage()) { outLook = null; outPane = null; skyVP = null }
+        if (outLook == null || camLast) camShot = c.next(dt, want, rawDt, 1f / max(20, com.blazebaal.venice.Thermal.fps())); if (camShot >= 0) { c.pose(camShot).copyInto(camPose); outLook = null; outPane = null; skyVP = null }; camLast = outLook != null
         if (want && !camPage()) rooms?.live(3, c.wallTex(DayCycle.night)); resetState()
     }
     private fun camBegin() {

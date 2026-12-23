@@ -44,7 +44,8 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
         w = W; h = H; ink.dp = dp; val now = System.nanoTime(); val dt = ((now - lastNs) / 1e9f).coerceIn(0f, 0.1f); lastNs = now; val m = 16 * dp; shown += ((if (StationVisit.inside && StationVisit.black() < 0.5f) 1f else 0f) - shown) * (1f - exp(-dt * 8f)); if (shown < 0.02f) return
         val a = (shown * 255).toInt(); val s = c.saveLayerAlpha(0f, 0f, W, H, a)
         // the two small keys in the corner on the left, past the hole of the camera
-        exit.set(m, m, m + 74 * dp, m + 34 * dp); shift(exit); key(c, exit, "ESCI"); map.set(exit.right + 8 * dp, m, exit.right + 90 * dp, m + 34 * dp); shift(map); key(c, map, "MAPPA")
+        if (StationVisit.card == StationVisit.Card.SCREEN && StationVisit.wall == 1) { exit.setEmpty(); map.setEmpty() }
+        else { exit.set(m, m, m + 74 * dp, m + 34 * dp); shift(exit); key(c, exit, "ESCI"); map.set(exit.right + 8 * dp, m, exit.right + 90 * dp, m + 34 * dp); shift(map); key(c, map, "MAPPA") }
         if (StationVisit.card == StationVisit.Card.NONE) {
             // the walking thumb: only a faint ring where it rests, when it isn't there
             val r = 62 * dp; val on = walkId >= 0; val x = if (on) wx else m + r + 26 * dp; val y = if (on) wy else H - m - r - 6 * dp
