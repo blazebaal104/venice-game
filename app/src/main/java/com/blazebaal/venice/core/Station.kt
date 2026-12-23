@@ -1,0 +1,39 @@
+// The two police stations as places: the headquarters of the Polizia locale on the Tronchetto and the commissariato of San Marco on the
+// Fondamenta San Lorenzo. Where they stand, their doors, the launch's berth, the berths of the seized boats, what a boat bumps into.
+// The models are landmarks (assets/landmarks/landmarks.txt, tools/blender/jobs/police_stations.py); what happens there is up to the job.
+//
+// A site's frame is its pontoon's: x along the quay, y out to the water, the origin on the quay's edge, angles from x.
+package com.blazebaal.venice.core
+
+import kotlin.math.*
+
+object Station {
+    /** [launch]: x, y, turn of the launch alongside; [seized]: the same for each of the boats held there; [door]: the entrance, WORLD; [solid]: x, y, half
+     *  length, half width of what stands in the water; [step]: where you step ashore from the launch */
+    class Site(val id: String, val name: String, val where: String, val x: Float, val y: Float, deg: Float, val launch: FloatArray, val seized: List<FloatArray>, val door: FloatArray, val step: FloatArray, private val solid: List<FloatArray>) {
+        val rot = Math.toRadians(deg.toDouble()).toFloat(); private val c = cos(rot); private val s = sin(rot)
+        fun wx(lx: Float, ly: Float) = x + c * lx - s * ly
+        fun wy(lx: Float, ly: Float) = y + s * lx + c * ly
+        /** a berth in the world: x, y, heading */
+        fun world(b: FloatArray) = floatArrayOf(wx(b[0], b[1]), wy(b[0], b[1]), rot + b[2])
+        /** for the boats' collisions: [x, y, rotation, half length, half width] */
+        fun blocks() = solid.map { floatArrayOf(wx(it[0], it[1]), wy(it[0], it[1]), rot, it[2], it[3]) }
+    }
+    private fun f(vararg v: Float) = v
+    private val Q = PI.toFloat() / 2f
+    val HQ = Site("police_hq", "Comando della Polizia locale", "Tronchetto", -2215.49f, 971.71f, -31f, f(8.5f, 5.95f, 0f), listOf(f(-3.4f, 8.2f, -Q), f(-7.2f, 8.2f, -Q), f(-11.0f, 8.2f, -Q)),
+        f(-2288.4f, 992.1f), f(8.5f, 3.4f), listOf(f(-6.6f, 2.1f, 6.9f, 2.3f), f(7.1f, 2.1f, 6.9f, 2.3f), f(-13.1f, 11.7f, 0.5f, 0.5f), f(-9.1f, 11.7f, 0.5f, 0.5f), f(-5.1f, 11.7f, 0.5f, 0.5f), f(-1.4f, 11.7f, 0.5f, 0.5f)))
+    val SAN_MARCO = Site("police_sl", "Commissariato San Marco", "Fondamenta San Lorenzo", 412.95f, 311f, -87.64f, f(-5f, 3.95f, 0f), listOf(f(9f, 1.45f, 0f), f(16.5f, 1.45f, 0f), f(24f, 1.45f, 0f)),
+        f(408.6f, 317.8f), f(-5f, 1.5f), listOf(f(-5f, 1.1f, 6.1f, 1.25f), f(12.75f, 2.55f, 0.2f, 0.2f), f(20.25f, 2.55f, 0.2f, 0.2f)))
+    val sites = listOf(HQ, SAN_MARCO)
+    /** you are on duty: the launches are out (the renderer says so) */
+    @Volatile var duty = false
+    /** who lies there when nobody needs the berth: site, berth (-1 the launch's), the boat's model, which of its paints. The launches are out when you are on duty */
+    class Guest(val site: Site, val berth: Int, val model: String, val nth: Int)
+    val guests = listOf(Guest(HQ, -1, "polizia_locale", 0), Guest(HQ, 0, "barchino", 3), Guest(HQ, 2, "rib", 2), Guest(SAN_MARCO, -1, "polizia", 0), Guest(SAN_MARCO, 0, "barchino", 11), Guest(SAN_MARCO, 1, "rib", 7))
+    /** the guests as moored boats (x, y, heading, variant) */
+    fun moored(cat: BoatCatalog, duty: Boolean): List<FloatArray> = guests.mapNotNull { g -> if (duty && g.berth < 0) return@mapNotNull null; val l = cat.variants.filter { it.model == g.model && (g.berth < 0 || it.len < 6.6f) }; if (l.isEmpty()) return@mapNotNull null
+        val q = g.site.world(if (g.berth < 0) g.site.launch else g.site.seized[g.berth]); floatArrayOf(q[0], q[1], q[2], l[g.nth % l.size].id.toFloat()) }
+    fun nearest(x: Float, y: Float) = sites.minByOrNull { hypot(it.x - x, it.y - y) }!!
+    fun blocks() = sites.flatMap { it.blocks() }
+}

@@ -1372,6 +1372,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         for (st in com.blazebaal.venice.core.Workshop.SITES) poi(st.beaconX, st.beaconY, Theme.C_ORANGE, "garage", st.name)
         poi(com.blazebaal.venice.core.Dealer.markerX, com.blazebaal.venice.core.Dealer.markerY, Color.rgb(20, 170, 160), "tag", "Concessionaria")
         for (st in com.blazebaal.venice.core.Fuel.stations) poi(st.berthX, st.berthYw, Theme.C_GREEN, "pump", st.name)
+        for (st in com.blazebaal.venice.core.Station.sites) poi(st.x, st.y, Theme.C_BLUE, "shield", st.name)
         // live vaporetti, decluttered by zoom: cluster badges zoomed out (count, no numbers),
         // small dots mid zoom, numbered chips close in. Boats on top of each other merge.
         val fleetNow = if (Settings.liveVaporetti) com.blazebaal.venice.render.LiveBoats.mapMarkers() else emptyList()

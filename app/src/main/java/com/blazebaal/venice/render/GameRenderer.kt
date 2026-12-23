@@ -599,6 +599,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         lmBlocks.addAll(Dealer.blocks())      // the boat dealer's hall at Sant'Elena: only its gate lets you in
         for (ws in Workshop.SITES) lmBlocks.addAll(ws.blocks())     // the workshops: only their doors let you in
         if (Fuel.loaded) for (fs in Fuel.stations) lmBlocks.addAll(fs.blocks())      // the fuel stations' pontoons (their berths stay open)
+        lmBlocks.addAll(Station.blocks())     // the police stations' pontoons
         Obstacles.landmarkBridges = lmBlocks
         Exclusions.zones = zones
     }
@@ -3451,6 +3452,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                     com.blazebaal.venice.jobs.TraghettoRun.run?.auto?.let { a -> holdBoat(a.x, a.y, a.h) }
                 }
             } catch (e: Throwable) { android.util.Log.e(JX, "traghetto", e); jobFault() }
+            Station.duty = com.blazebaal.venice.jobs.PoliceRun.on
             try { com.blazebaal.venice.jobs.PoliceRun.tick(sdt, boat, physicsSteps(sdt), world, ctx); com.blazebaal.venice.jobs.PoliceRun.auto?.let { a -> holdBoat(a.x, a.y, a.h) }
                 com.blazebaal.venice.jobs.PoliceRun.mission?.fire?.let { f -> if (hypot(f[0] - boat.x, f[1] - boat.y) < 500f) blast.engineSmoke(sdt, f[0], f[1], 1.1f, 0f, 0f, 8f) }
                 police.smoke()?.let { e -> com.blazebaal.venice.jobs.PoliceRun.shown?.let { p -> blast.engineSmoke(sdt, e[0], e[1], e[2], cos(p.boat.heading) * p.boat.surge, sin(p.boat.heading) * p.boat.surge, p.engine * 55f) } } }
