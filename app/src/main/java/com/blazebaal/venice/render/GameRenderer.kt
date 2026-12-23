@@ -297,11 +297,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ROUTES to {},
         "Le barche ormeggiate" to { moored = MooredBoats(ctx, world).also { it.init { a -> loadAtlasBitmap(a) } } },
         "Le barche in giro" to {
-            // people going about their day by boat (core/NpcBoats), on the moored boats' hulls
+            // people going about their day by boat (core/Traffic: the same boats for everybody), on the moored boats' hulls
             val mb = moored
             if (mb != null && mb.catalog.variants.isNotEmpty()) {
-                val actv = try { ctx.assets.open("landmarks/actv.txt").bufferedReader().readLines() } catch (e: Exception) { emptyList() }
-                npcBoats = NpcRunner(NpcBoats(world, mb.catalog, Destinations.build(Places.named(world.map.lat0, world.map.lon0), actv))).also { it.start() }
+                val t = try { java.io.DataInputStream(ctx.assets.open(Traffic.ASSET).buffered(1 shl 16)).use { Traffic.read(it) } } catch (e: Exception) { android.util.Log.e("Venice", "traffic", e); null }
+                if (t != null) com.blazebaal.venice.online.Lobby.traffic = t.version
+                if (t != null) npcBoats = NpcRunner(t, mb.catalog).also { it.clock = trafficClock; it.start(); SelfTest.traffic = it }
             }
         },
         "Metto in acqua" to {
@@ -527,16 +528,18 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var signTex = 0
     private var moored: MooredBoats? = null
     /** the NPC boats, simulated on their own thread at 30 Hz (core/NpcRunner); this frame's interpolated view */
-    private var npcBoats: NpcRunner? = null
+    private var npcBoats: NpcRunner? = null; private var oddSaid = 0; private var goneT = 0f
+    /** the traffic's time: the room's clock online, else the phone's put right by the game's servers. From one to the other it slides (6 % faster or slower), so no boat jumps */
+    private val trafficClock: () -> Double = object : () -> Double { private var off = Double.NaN; private var at = 0L
+        @Synchronized override fun invoke(): Double { val ns = System.nanoTime(); val t = ns / 1e6; val n = net; val want = (if (n != null && n.online) n.serverNow() else com.blazebaal.venice.live.Vaporetti.syncedNowMs().toDouble()) - t
+            val d = want - off; if (off.isNaN() || abs(d) > 2500) off = want else off += d.coerceIn(-(ns - at) / 1e6 * 0.06, (ns - at) / 1e6 * 0.06); at = ns; return t + off } }
     private var emergAt = 0L
     private val npcPoses = ArrayList<FloatArray>(); private val npcIds = ArrayList<Int>(); private val npcSizes = ArrayList<FloatArray>()
     // ---- multiplayer (core/net, tools/play): the link, the other players as they are drawn this frame
     private var net: com.blazebaal.venice.core.net.NetSession? = null
     private var netRoom = ""
-    private var wasHost = false
     private var knownNames: Map<Int, String> = emptyMap()
     private val remotes = ArrayList<Pair<Int, FloatArray>>()
-    private val netNpcs = ArrayList<Pair<Int, FloatArray>>()
     private val remoteModel = FloatArray(16)
     private val windScratch = FloatArray(2)
     private var npcHour = 12; private var npcHourT = 0f
@@ -3688,30 +3691,30 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         npcBoats?.let { nb ->
             npcHourT -= dt
             if (npcHourT <= 0f) { npcHourT = 30f; npcHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
-            // the city's rhythm: full traffic in the morning and evening rush, a little less at midday, few boats at
-            // night (never more than before: the budget stays the same, the quiet hours are cheaper)
-            val rush = when (npcHour) { in 0..5 -> 0.45f; 6 -> 0.75f; in 7..9 -> 1f; in 10..16 -> 0.85f; in 17..19 -> 1f; in 20..22 -> 0.7f; else -> 0.55f }
-            nb.target = ((if (Settings.simple) 7 else 12) * rush).roundToInt().coerceAtLeast(3) + if (net?.isHost == true) min(12, 5 * max(0, remotes.size)) else 0   // the room's traffic, round everyone
             // the siren (police chase, ambulance on a run): the traffic gives way
             val sirenOn = Audio.siren || com.blazebaal.venice.jobs.PoliceRun.sirenOn || com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
             nb.sirenX = if (sirenOn) boat.x else Float.NaN; nb.sirenY = if (sirenOn) boat.y else Float.NaN
-            nb.eyes = if (cams != null && net?.online != true) CityCams.AT else emptyList()
-            nb.paused = paused && !through || (net?.let { it.online && !it.isHost } ?: false)     // online, not the host: the room's NPCs
-            nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored, if (net?.isHost == true) remotes.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList(), boat.heading + camYawOff)
+            nb.eyes = if (cams != null) CityCams.AT else emptyList(); nb.see = if (Settings.simple) 330f else if (Settings.quality <= Settings.PERFORMANCE) 420f else NpcRunner.SEE; nb.here = net?.inside == null && !StationVisit.inside && !exploded
+            val on = net?.online == true; nb.myId = if (on) net!!.myId else -1
+            nb.input(boat.x, boat.y, boat.heading, boat.surge, if (on) remotes.filter { it.second[9] <= 0.5f }.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList())
             // pressed by a boat for more than a moment (it came on slowly, no bang): it stops all the same, and as
             // long as we touch it keeps stopping - an NPC never shoves us along the canal
             npcPress = if (boat.contact >= 10) npcPress + dt else max(0f, npcPress - dt * 0.5f)
-            if (boat.impact > 1f || (boat.contact >= 10 && npcPress > 0.25f)) nb.rammed(boat.x, boat.y)
-            // last resort (online the room's NPCs move on the host's phone and can't be stopped from here): after a
+            if (boat.impact > 1f || (boat.contact >= 10 && npcPress > 0.25f)) nb.rammed(boat.x, boat.y, max(1f, boat.impact))
+            // last resort (a boat that somebody else's phone has, on a bad line): after a
             // second and a half of being pushed, our hull lets moving boats through until they've passed
             if (npcPress > 1.5f) boat.ghostMoving = true else if (npcPress < 0.6f) boat.ghostMoving = false
             run {   // a patrol: the traffic minds the limits; a boat stopped is the police's until it is let go
-                val pr = com.blazebaal.venice.jobs.PoliceRun; nb.law = police.on; pr.mayTake = net?.let { !it.online || it.isHost } ?: true
+                val pr = com.blazebaal.venice.jobs.PoliceRun; nb.law = police.on; pr.mayTake = true
                 if (pr.taking >= 0 && pr.taking != takenId) { takenId = pr.taking; nb.take(takenId) }
-                pr.giving?.let { g -> pr.giving = null; pr.taking = -1; takenId = -1; nb.adopt(listOf(g)) }
+                if (takenId >= 0) pr.shown?.let { if (it.call.npc == takenId) nb.place(takenId, it.boat.x, it.boat.y, it.boat.heading, it.boat.surge) }
+                pr.giving?.let { (id, q) -> pr.giving = null; pr.taking = -1; takenId = -1; nb.give(id, q[0], q[1], q[2], q[4]) }
+                // seized, or its people taken in: it is not there any more
+                goneT = if (takenId >= 0 && pr.run == null && pr.shown == null) goneT + dt else 0f; if (goneT > 2f) { nb.drop(takenId); if (pr.taking == takenId) pr.taking = -1; takenId = -1 }
+                if (nb.refused >= 0) { if (nb.refused == takenId) { takenId = -1; pr.lost() }; nb.refused = -1 }
                 if (!police.on) takenId = -1
             }
-            nb.sample(System.nanoTime(), npcPoses, npcIds, npcSizes)
+            nb.sample(npcPoses, npcIds, npcSizes)
             if (takenId >= 0) { val i = npcIds.indexOf(takenId); if (i >= 0) { npcIds.removeAt(i); npcPoses.removeAt(i); npcSizes.removeAt(i) } }
             run {   // ambulance / police / fire boats for the map badges, 4 times a second
                 val nowNs = System.nanoTime()
@@ -5104,14 +5107,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
 
     // ---- in and out of buildings (core/Doorstep): the others see no boat of yours meanwhile, and it comes out when there is room
-    private val doorstepPeers = ArrayList<Pair<Int, FloatArray>>(); private val doorstepNpcs = ArrayList<Pair<Int, FloatArray>>()
+    private val doorstepPeers = ArrayList<Pair<Int, FloatArray>>()
     /** the others on the water now, x, y, half length: straight from the link, since inside a hall the city's own lists stand still */
     private fun afloat(): List<FloatArray> {
         val n = net; val o = ArrayList<FloatArray>()
         if (n != null && n.online) { n.players.sample(n.serverNow(), doorstepPeers); for ((_, s) in doorstepPeers) if (s[9] <= 0.5f) o.add(floatArrayOf(s[0], s[1], 3.2f)) }
         val v = moored?.catalog?.variants
-        if (n != null && n.online && !n.isHost) { n.npcs.sample(n.renderTime(), doorstepNpcs); for ((_, p) in doorstepNpcs) if (p.size > 3) o.add(floatArrayOf(p[0], p[1], (v?.getOrNull(p[3].toInt())?.len ?: 6f) / 2f)) }
-        else for (p in npcPoses) if (p.size > 3) o.add(floatArrayOf(p[0], p[1], (v?.getOrNull(p[3].toInt())?.len ?: 6f) / 2f))
+        npcBoats?.sample(npcPoses, npcIds, npcSizes); for (p in npcPoses) if (p.size > 3) o.add(floatArrayOf(p[0], p[1], (v?.getOrNull(p[3].toInt())?.len ?: 6f) / 2f))
         return o
     }
     private fun doorstepTick() {
@@ -5128,8 +5130,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val Online = com.blazebaal.venice.core.net.Online
         val want = if (Settings.online && Online.room.isNotEmpty()) Online.room else ""
         // a different room (or none): leave this one first
-        if (net != null && want != netRoom) { net?.stop(); net = null; wasHost = false; remotes.clear(); netNpcs.clear(); npcBoats?.paused = false; Online.status = "Spento"; Online.players = 0; GameState.players = emptyList(); GameState.tags = emptyList() }
-        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), wireName()).also { it.start() }; netRoom = want }
+        if (net != null && want != netRoom) { net?.stop(); net = null; npcBoats?.tell = null; remotes.clear(); Online.status = "Spento"; Online.players = 0; GameState.players = emptyList(); GameState.tags = emptyList() }
+        if (want.isNotEmpty() && net == null) { net = com.blazebaal.venice.core.net.NetSession(com.blazebaal.venice.online.Lobby.wsUrl(want), wireName(), npcBoats?.traffic?.version ?: 0).also { q -> npcBoats?.let { nb -> q.onTraffic = nb::hear; q.onLink = nb::relink; nb.tell = q::tellTraffic }; q.start() }; netRoom = want; oddSaid = 0 }
         val n = net ?: return
         if (n.name != wireName()) n.name = wireName()   // renamed, or a new character: the room hears it
         Online.players = if (n.online) n.names.size else 0
@@ -5142,41 +5144,18 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             knownNames = now
         } else knownNames = emptyMap()
         Online.status = when {
-            n.online -> Online.label() + " · ${n.names.size} in Venezia" + (if (n.isHost) " · le barche le muove il tuo telefono" else "") + " · ${n.rttMs.roundToInt()} ms"
+            n.online -> Online.label() + " · ${n.names.size} in Venezia" + " · ${n.rttMs.roundToInt()} ms"
             n.status.startsWith("connecting") -> "Mi collego..."
             else -> "Non raggiungibile, riprovo (${n.status.removePrefix("offline: ").take(40)})"
         }
         n.state(boat.x, boat.y, boat.z + boat.porpZ, boat.heading, boat.pitch + boat.porpPitch, boat.roll, boat.surge, Controls.trimPct / 100f, Controls.throttle(), if (wreckT >= 0f) 1 else if (taxiMode) -(1 + TaxiRig.stageOf()) else 0)
-        if (!n.online) { remotes.clear(); npcBoats?.paused = false; GameState.players = emptyList(); return }
-        val rt = n.renderTime()
+        if (!n.online) { remotes.clear(); GameState.players = emptyList(); return }
+        if (n.odd > oddSaid) Events.post(if (n.odd == 1) "UN GIOCATORE HA UN'ALTRA VERSIONE" else "${n.odd} GIOCATORI HANNO UN'ALTRA VERSIONE", Events.INFO, "vedono barche diverse: aggiornate il gioco", key = "odd"); oddSaid = n.odd
         n.players.sample(n.serverNow(), remotes)   // per-peer delay inside Interp
         smoothRemotes()
         val nm = n.names
         GameState.players = remotes.map { (id, s) -> GameState.Player(s[0], s[1], s[3], nm[id] ?: "Giocatore") }
 
-        val cat = moored?.catalog
-        if (n.isHost) {
-            // just became host (the old one left): take over the traffic everyone already sees instead of
-            // starting from an empty lagoon (netNpcs still holds the last poses received as a guest)
-            if (!wasHost && netNpcs.isNotEmpty()) npcBoats?.adopt(netNpcs)
-            wasHost = true
-            npcBoats?.paused = false
-            n.npcsOut(npcIds, npcPoses)
-        } else {
-            wasHost = false
-            // the NPCs are the host's: ours rest, the room's are drawn and collided with
-            n.npcs.sample(rt, netNpcs)
-            npcPoses.clear(); npcIds.clear(); npcSizes.clear()
-            val boxes = ArrayList<FloatArray>()
-            for ((id, p) in netNpcs) {
-                if (p.size < 6) continue
-                val v = cat?.variants?.getOrNull(p[3].toInt()) ?: continue
-                npcPoses.add(p); npcIds.add(100000 + id); npcSizes.add(floatArrayOf(v.len / 2, v.beam))
-                if (abs(p[0] - boat.x) < 150f && abs(p[1] - boat.y) < 150f) boxes.add(floatArrayOf(p[0], p[1], p[2], v.len / 2 * 0.94f, v.beam / 2, v.hitKind.toFloat()))
-            }
-            moored?.damageOn = Settings.damage; moored?.trafficIds = npcIds; moored?.traffic = npcPoses   // same GL thread: no copy needed, refilled before next use
-            Obstacles.npc = boxes
-        }
         GameState.players = GameState.players + n.indoors.map { (id, q) -> GameState.Player(q.x, q.y, 0f, nm[id] ?: "Giocatore", q.name) }
         // the other players' boats are solid too, with their velocity (a ram imparts its knock: Boat.collide);
         // a wrecked one is not (it used to stay solid while invisible)

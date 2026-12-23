@@ -1157,6 +1157,7 @@ private fun Suite.define() {
     armedTests(assets, world) { n, f -> test(n, f) }
     fishHudTests(assets, world) { n, f -> test(n, f) }
     stationTests(assets, world) { n, f -> test(n, f) }
+    trafficTests(assets) { n, f -> test(n, f) }
     stationRoomTests(assets) { n, f -> test(n, f) }
     stationLifeTests(assets, world) { n, f -> test(n, f) }
     perfTests(world, ::test)
