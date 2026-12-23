@@ -21,7 +21,10 @@ object Cases {
     /** the charged battery: the scanner is quicker to make up its mind */ val scan get() = if ("batteria" in kit) 1.25f else 1f
     private var on = false
     /** once a frame on the water: a shift done with everything on you is worth a twentieth more; then it all goes back into the locker */
+    private var armed = false
     fun watch(duty: Boolean, c: Context) {
+        // an armed crew that gave up goes with the other patrols: their gun ends up on the shelf all the same
+        val over = duty && ArmedRun.a?.step == com.blazebaal.venice.core.Armed.Step.OVER; if (over && !armed) { load(c); val z = PoliceRun.run?.call?.citizen ?: PoliceRun.gone?.call?.citizen; book.add(System.currentTimeMillis(), z?.fullName ?: "Equipaggio armato", "ARMED", "Resistenza armata", true, z?.woman == true, Station.sites.indexOf(StationRun.site ?: Station.HQ), ""); save() }; armed = over
         if (duty == on) return; on = duty; load(c); if (duty || kit.isEmpty()) return
         if (fullKit && JobStats.shiftEarned > 0f) { val e = JobStats.shiftEarned * 0.05f; Jobs.credit(e); com.blazebaal.venice.ui.Events.post("DOTAZIONE COMPLETA  € ${JobStats.euro(e)}", com.blazebaal.venice.ui.Events.GOOD, "un ventesimo in più sul turno", cooldownMs = 0) }; kit.clear(); save()
     }

@@ -29,7 +29,7 @@ object Honours {
     val ALL = listOf(
         Honour("medaglia_0", "Primo turno", "finisci un turno", { it.shifts >= 1 }), Honour("medaglia_1", "Cinque interventi", "chiudi 5 interventi", { it.tasks >= 5 }), Honour("medaglia_2", "Venticinque interventi", "chiudi 25 interventi", { it.tasks >= 25 }),
         Honour("medaglia_3", "Custodia", "porta 5 persone in stazione", { it.cases >= 5 }), Honour("medaglia_4", "Fiducia della città", "reputazione 4,5 o più", { it.standing >= 4.5f && it.tasks >= 5 }), Honour("medaglia_5", "Cento interventi", "chiudi 100 interventi", { it.tasks >= 100 }),
-        Honour("encomio_0", "Attestato di servizio", "finisci 10 turni", { it.shifts >= 10 }), Honour("encomio_1", "Encomio", "3 confessioni", { it.told >= 3 }), Honour("encomio_2", "Merito", "guadagna 5.000 euro in servizio", { it.earned >= 5000f }))
+        Honour("encomio_0", "Attestato di servizio", "finisci 10 turni", { it.shifts >= 10 }), Honour("encomio_1", "Encomio", "3 confessioni", { it.told >= 3 }), Honour("encomio_2", "Merito", "guadagna € 5.000", { it.earned >= 5000f }))
 }
 
 /** a talk across the steel table: three times you choose how to ask; what works depends on who sits there */

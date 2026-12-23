@@ -89,7 +89,8 @@ class StationPlan(val id: String, text: List<String>) {
     /** how high the floor is here */
     fun floor(x: Float, y: Float): Float {
         for (q in steps) if (x > q[0] - 0.02f && x < q[2] + 0.02f && y > q[1] - 0.02f && y < q[3] + 0.02f) { val k = (if (q[6] < 0.5f) (x - q[0]) / (q[2] - q[0]) else (y - q[1]) / (q[3] - q[1])).coerceIn(0f, 1f); return q[4] + (q[5] - q[4]) * k }
-        return roomAt(x, y, 0.35f)?.z ?: 0f
+        // behind bars or a counter's window there is no room of its own: the floor is that of the nearest one
+        return (roomAt(x, y, 0.35f) ?: rooms.minByOrNull { max(max(it.x0 - x, x - it.x1), 0f) + max(max(it.y0 - y, y - it.y1), 0f) })?.z ?: 0f
     }
 
     // ---------------------------------------------------------------- not through things

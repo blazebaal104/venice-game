@@ -53,9 +53,9 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
         }
         // words: who speaks, or a note; low in the middle, over neither thumb
         val l = StationVisit.line; val note = StationVisit.noteNow; val text = l?.text ?: note
-        if (text.isNotEmpty() && StationVisit.card != StationVisit.Card.MAP && StationVisit.card != StationVisit.Card.BOARD && StationVisit.card != StationVisit.Card.SCREEN) { val lines = wrap(text, W * 0.42f, 14.5f); val bw = lines.maxOf { ink.width(it, 14.5f, Theme.condensed) } + 28 * dp; val top = if (l != null) 16 * dp else 0f; val bh = lines.size * 19 * dp + top + 14 * dp; val y1 = if (StationVisit.card == StationVisit.Card.TALK) { val k = StationVisit.choices.size; H - m - (if (k > 4) (k + 1) / 2 else k) * 55 * dp - 6 * dp } else H - m; val b = RectF(W / 2f - bw / 2f, y1 - bh, W / 2f + bw / 2f, y1); shift(b)
+        if (text.isNotEmpty() && StationVisit.card != StationVisit.Card.MAP && StationVisit.card != StationVisit.Card.BOARD && StationVisit.card != StationVisit.Card.SCREEN && StationVisit.card != StationVisit.Card.FILE) { val lines = wrap(text, W * 0.42f, 14.5f); val bw = lines.maxOf { ink.width(it, 14.5f, Theme.condensed) } + 28 * dp; val top = if (l != null) 16 * dp else 0f; val bh = lines.size * 19 * dp + top + 14 * dp; val y1 = if (StationVisit.card == StationVisit.Card.TALK) { val k = StationVisit.choices.size; H - m - (if (k > 4) (k + 1) / 2 else k) * 55 * dp - 6 * dp } else H - m; val b = RectF(W / 2f - bw / 2f, y1 - bh, W / 2f + bw / 2f, y1); shift(b)
             ink.fill.color = Color.argb(168, 8, 14, 24); c.drawRoundRect(b, 9 * dp, 9 * dp, ink.fill); if (l != null) ink.label(l.who.uppercase(), b.centerX(), b.top + 17 * dp, 10.5f, Theme.YELLOW, Paint.Align.CENTER, spacing = 0.1f); for ((i, t) in lines.withIndex()) ink.label(t, b.centerX(), b.top + top + (21 + i * 19) * dp, 14.5f, Theme.TEXT, Paint.Align.CENTER, face = Theme.condensed) }
-        when (StationVisit.card) { StationVisit.Card.MAP -> plan(c, W, H, m); StationVisit.Card.BOARD -> board(c, W, H, m); StationVisit.Card.SCREEN -> screen(c, W, H); StationVisit.Card.TALK -> talk(c, W, H, m); else -> {} }
+        when (StationVisit.card) { StationVisit.Card.MAP -> plan(c, W, H, m); StationVisit.Card.BOARD -> board(c, W, H, m); StationVisit.Card.SCREEN -> screen(c, W, H); StationVisit.Card.FILE -> file(c, W, H); StationVisit.Card.TALK -> talk(c, W, H, m); else -> {} }
         c.restoreToCount(s)
     }
     private fun shift(q: RectF) { val d = HudSafe.shiftX(q.left, q.top, q.right, q.bottom, cuts, w, 6 * dp); q.offset(d, 0f) }
@@ -82,6 +82,25 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
         val y = StationVisit.you; val px = ox + y.x * k; val py = oy - y.y * k; val ph = ink.path; ph.reset(); val ca = cos(y.yaw); val sa = -sin(y.yaw); ph.moveTo(px + ca * 10 * dp, py + sa * 10 * dp); ph.lineTo(px - ca * 6 * dp - sa * 6 * dp, py - sa * 6 * dp + ca * 6 * dp); ph.lineTo(px - ca * 6 * dp + sa * 6 * dp, py - sa * 6 * dp - ca * 6 * dp); ph.close(); ink.fill.color = Color.WHITE; c.drawPath(ph, ink.fill)
         ink.label("Tocca una stanza per andarci. In rosso: chiusa a chiave.", b.centerX(), b.bottom - 14 * dp, 11.5f, Theme.TEXT_DIM, Paint.Align.CENTER, face = Theme.condensed)
     }
+    // ---- your own file: the service and the cases closed, or the honours
+    private var from = 0
+    private fun file(c: Canvas, W: Float, H: Float) {
+        val b = RectF(W * 0.10f, H * 0.06f, W * 0.90f, H * 0.94f); shift(b); sheetOf(c, b); val x = b.left + 20 * dp; val book = com.blazebaal.venice.jobs.Cases.book.cases.reversed(); val q = com.blazebaal.venice.jobs.Cases.record(); val hon = com.blazebaal.venice.core.Honours.ALL
+        for ((i, t) in listOf("FASCICOLO", "ONORIFICENZE").withIndex()) { val k = RectF(x + i * 150 * dp, b.top + 12 * dp, x + i * 150 * dp + 142 * dp, b.top + 44 * dp); ink.fill.style = Paint.Style.FILL; ink.fill.color = if (StationVisit.file == i) Theme.ACCENT_DK else Color.argb(150, 10, 20, 34); c.drawRoundRect(k, 16 * dp, 16 * dp, ink.fill); ink.label(t, k.centerX(), k.centerY() + 4.4f * dp, 12.5f, Theme.TEXT, Paint.Align.CENTER); if (StationVisit.file != i && gui.tapped(k)) { Audio.ui(); StationVisit.file = i; return } }
+        val top = b.top + 60 * dp; val bot = b.bottom - 14 * dp
+        if (StationVisit.file == 0) {
+            val cw = b.width() * 0.30f; val rows = listOf("Turni" to "${q.shifts}", "Interventi" to "${q.tasks}", "Guadagnati" to "€ ${com.blazebaal.venice.jobs.JobStats.euro(q.earned)}", "Reputazione" to String.format(java.util.Locale.ITALY, "%.1f su 5", q.standing), "Portati in stazione" to "${q.cases}", "Hanno confessato" to "${q.told}"); val rh = min(38 * dp, (bot - top) / rows.size)
+            for ((i, z) in rows.withIndex()) { val y = top + i * rh; ink.label(z.first, x, y + 13 * dp, 11.5f, Theme.TEXT_DIM, face = Theme.condensed); ink.label(z.second, x, y + 31 * dp, 17f) }
+            val lx = x + cw; val right = b.right - 16 * dp; val h = 42 * dp; val n = max(1, ((bot - top) / h).toInt()); if (from >= book.size) from = 0
+            if (book.isEmpty()) ink.label("Ancora nessun caso. Porta qualcuno in stazione e lo trovi qui.", lx, top + 24 * dp, 13f, Theme.TEXT_DIM, face = Theme.condensed)
+            for (i in 0 until min(n, book.size - from)) { val k = book[from + i]; val y = top + i * h; val g = RectF(lx, y, right, y + h - 5 * dp); ink.fill.color = Color.rgb(20, 46, 78); c.drawRoundRect(g, 9 * dp, 9 * dp, ink.fill); ink.label("${k.n}", g.left + 12 * dp, g.centerY() + 5 * dp, 14f, Theme.YELLOW); ink.label("${k.title}  ·  ${k.name}", g.left + 44 * dp, g.top + 16 * dp, 13f)
+                ink.label(listOfNotNull(java.text.SimpleDateFormat("d MMM", java.util.Locale.ITALY).format(java.util.Date(k.at)), if (k.cuffed) "arrestato" else "denunciato", k.goods?.let { it.label.lowercase() + if (k.back) " (restituito)" else "" }, when (k.told) { 2 -> "ha confessato"; 1 -> "ha parlato in parte"; 0 -> "non parla"; else -> null }).joinToString("  ·  "), g.left + 44 * dp, g.top + 31 * dp, 11f, Theme.TEXT_DIM, face = Theme.condensed) }
+            if (book.size > n) { val k = RectF(b.right - 196 * dp, b.top + 10 * dp, b.right - 92 * dp, b.top + 42 * dp); key(c, k, "ALTRI ${from + 1}-${min(book.size, from + n)}/${book.size}"); if (gui.tapped(k)) { Audio.ui(); from = if (from + n >= book.size) 0 else from + n; return } }
+        } else { val cols = 3; val rh = (bot - top) / 3f; val cw = (b.width() - 40 * dp) / cols
+            for ((i, z) in hon.withIndex()) { val g = RectF(x + i % cols * cw, top + i / cols * rh, x + (i % cols + 1) * cw - 8 * dp, top + (i / cols + 1) * rh - 8 * dp); val on = z.has(q); ink.fill.color = if (on) Color.rgb(60, 52, 24) else Color.rgb(16, 34, 58); c.drawRoundRect(g, 10 * dp, 10 * dp, ink.fill); ink.fill.color = if (on) Theme.YELLOW else Color.rgb(50, 66, 88); c.drawCircle(g.left + 22 * dp, g.centerY(), 11 * dp, ink.fill)
+                var u = 13f; while (u > 9f && ink.width(z.name, u) > g.width() - 50 * dp) u -= 0.5f; ink.label(z.name, g.left + 42 * dp, g.centerY() - 2 * dp, u, if (on) Theme.TEXT else Theme.TEXT_DIM); ink.label(if (on) "ottenuta" else z.how, g.left + 42 * dp, g.centerY() + 15 * dp, 11f, Theme.TEXT_DIM, face = Theme.condensed) } }
+        close(c, b)
+    }
     // ---- the control room's wall, large: the lagoon, or the cameras (a tap: the next one)
     private fun screen(c: Canvas, W: Float, H: Float) {
         val b = if (StationVisit.wall == 0) com.blazebaal.venice.render.StationScreens.map else com.blazebaal.venice.render.StationScreens.cams; val h = H * 0.86f; val bw = min(W * 0.80f, h * 1024f / 576f); val r = RectF(W / 2f - bw / 2f, H / 2f - bw * 288f / 1024f, W / 2f + bw / 2f, H / 2f + bw * 288f / 1024f); shift(r)
@@ -103,5 +122,5 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
     fun drop(all: Boolean) { if (all) { prints?.recycle(); prints = null } }
     private fun nameOf(n: String) = (if (n == "hall" && StationVisit.id != "hq") NAMES["corte"] else NAMES[n]) ?: n
     companion object { private val SHEETS = listOf("n_gatto", "n_limiti", "n_orari", "n_ordin", "n_oggetti", "n_marea", "n_turni", "giornale", "poster_piano", "poster_nodi")
-        val NAMES = mapOf("lobby" to "Ingresso", "hall" to "Ufficio", "corte" to "Corte", "scala" to "Celle", "reperti" to "Reperti", "operativa" to "Centrale operativa", "spogliatoio" to "Spogliatoio", "celle" to "Camere di sicurezza", "interrogatori" to "Interrogatori", "comandante" to "Comandante", "armeria" to "Armeria e reperti") }
+        val NAMES = mapOf("lobby" to "Ingresso", "hall" to "Ufficio", "corte" to "Corte", "scala" to "Scala", "reperti" to "Reperti", "operativa" to "Centrale", "spogliatoio" to "Spogliatoio", "celle" to "Celle", "interrogatori" to "Colloqui", "comandante" to "Comandante", "armeria" to "Armeria") }
 }

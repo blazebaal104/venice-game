@@ -237,16 +237,18 @@ object StationLight {
         val up = sm(((hour - 6.3f) / 1.8f).coerceIn(0f, 1f)) * (1f - sm(((hour - 16.2f) / 2.2f).coerceIn(0f, 1f))); day(f, id, up, cloud, room)
     }
     /** [up]: 0 night .. 1 full day */
-    private var eye = 1f
+    private val NODAY = setOf("spogliatoio", "celle", "scala", "interrogatori", "armeria", "reperti"); private var eye = 1f
     fun day(f: StationRoomScene.Frame, id: String, up: Float, cloud: Float, room: String? = "lobby", quick: Boolean = true) {
         // the eye gets used to it: a white hall with a glass front is looked at with a narrower pupil than a beamed room with two windows
-        val open = when (room) { "lobby", null -> if (id == "hq") 0.50f else 0.20f; "hall" -> if (id == "hq") 0.35f else 0.10f; "operativa" -> if (id == "hq") 0f else 0.25f; else -> 0.20f }
+        val open = when (room) { "lobby", null -> if (id == "hq") 0.50f else 0.20f; "hall" -> if (id == "hq") 0.10f else 0.10f; "operativa" -> if (id == "hq") 0f else 0.25f; else -> 0.20f }
         // it takes a moment to get used to another room
-        val want = 1f - open * up; eye = if (quick) want else eye + (want - eye) * 0.035f; val e = eye
+        val want = (if (room == "operativa" && id == "hq") 1.35f else if (room == "hall" && id != "hq") 1.25f - 0.25f * up else 1f) - open * up; eye = if (quick) want else eye + (want - eye) * 0.035f; val e = eye
         val low = up * (1f - up) * 4f; val k = up * (1f - 0.45f * cloud) * 1.05f * e
         f.day[0] = k * (1f + 0.30f * low) + 0.010f; f.day[1] = k * (1f - 0.04f * low) + 0.013f; f.day[2] = k * (1f - 0.30f * low) + 0.024f
         f.sky[0] = 0.62f * k + 0.30f * low + 0.006f; f.sky[1] = 0.78f * k + 0.05f * low + 0.010f; f.sky[2] = 1.0f * k + 0.022f
         // by day half the lamps' light is enough
         f.lamp = (0.62f + 0.16f * low - 0.24f * up) * e
+        // no window: the lamps are all there is, day and night
+        if (room in NODAY) f.lamp = (if (room == "interrogatori" || room == "scala") 0.80f else 0.95f) * (if (quick) 1f else eye / max(0.2f, want))
     }
 }

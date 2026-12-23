@@ -13,7 +13,7 @@ def locker(k, w=.42, h=1.82, d=.48, m='p_grey', open_=None):
     if open_ is None: box(m, -w / 2, 0, .10, w / 2, d, h, .004); lk_front(w, h, d, m, n)
     else:
         box(m, -w / 2, 0, .10, w / 2, .012, h); [box(m, s * (w / 2 - .008) - .008, 0, .10, s * (w / 2 - .008) + .008, d, h) for s in (-1, 1)]; [box(m, -w / 2, 0, z, w / 2, d - .02, z + .016) for z in (.10, h - .34, h - .016)]
-        tube('chrome', [(-w / 2, d / 2, h - .40), (w / 2, d / 2, h - .40)], .009, 8); light('POINT', (0, d - .06, h - .05), 1.2, (.03, .03))
+        tube('chrome', [(-w / 2, d / 2, h - .40), (w / 2, d / 2, h - .40)], .009, 8); light('POINT', (0, d - .04, h - .05), 5.5, (.03, .03)); light('POINT', (0, d + .30, 1.2), 3, (.1, .1))
         with own('hinge_' + open_): lk_front(w, h, d, m, n)
         spot('hinge_' + open_, -w / 2, d, z=0)
     box('p_dark', -w / 2, .02, 0, w / 2, d - .03, .10); 

@@ -91,7 +91,12 @@ object StationVisit {
         if (dt > 0f) { val foot = you.update(p, dt, if (still) 0f else ahead, if (still) 0f else left, c.bodies()); if (foot) step(p, you.x, you.y, 0.34f, 0f) }
         c.px = you.x; c.py = you.y; c.pin = true; c.busy = 0.25f + 0.75f * day; if (dt > 0f) { c.update(dt, ev); p.update(dt) }
         Audio.hear(you.x, you.y, you.yaw); for (e in ev) tell(e, p)
-        goRoom?.let { n -> goRoom = null; p.rooms.firstOrNull { it.name == n }?.let { r -> val d = p.doors.firstOrNull { it.to == n || it.main && n == "lobby" }; if (d != null) { val s = if (d.main) 1f else if (r.has(d.mx - d.s * 0.7f, d.my + d.c * 0.7f, 0.2f)) 1f else -1f; val q = if (d.main) floatArrayOf(0.8f, 0f) else floatArrayOf(d.mx - d.s * 0.75f * s, d.my + d.c * 0.75f * s); p.push(q, StationPlan.R); you.put(q[0], q[1], atan2(r.cy - q[1], r.cx - q[0])); you.room = r; blk = 1f; card = Card.NONE } } }
+        goRoom?.let { n -> goRoom = null; p.rooms.firstOrNull { it.name == n }?.let { r ->
+            // just inside its door, looking in; a room without a door of its own: somewhere free near its middle
+            val d = p.doors.firstOrNull { it.to == n || it.main && n == "lobby" }; var q: FloatArray? = null
+            if (d != null) { val s = if (d.main) 1f else if (r.has(d.mx - d.s * 0.7f, d.my + d.c * 0.7f, 0.2f)) 1f else -1f; q = if (d.main) floatArrayOf(0.8f, 0f) else floatArrayOf(d.mx - d.s * 0.75f * s, d.my + d.c * 0.75f * s) }
+            else { var bd = 99f; var x = r.x0 + 0.35f; while (x < r.x1) { var y = r.y0 + 0.35f; while (y < r.y1) { val e = hypot(x - r.cx, y - r.cy); if (e < bd && p.clear(x, y, x, y, 0.3f) && p.way(0.8f, 0f, x, y) != null) { bd = e; q = floatArrayOf(x, y) }; y += 0.3f }; x += 0.3f } }
+            q?.let { p.push(it, StationPlan.R); you.put(it[0], it[1], atan2(r.cy - it[1], r.cx - it[0])); you.room = r; blk = 1f } }; card = Card.NONE }
         aim = if (still) null else target(p, c); if (tapDo) { tapDo = false; if (card == Card.NONE) aim?.let { act(it, p, c) } }
         if (tapExit) { tapExit = false; if (StationDeeds.talk != null) StationDeeds.back() else leave() }
         // got up from the table in the middle of it: that is the end of it too
@@ -121,9 +126,13 @@ object StationVisit {
         quietT -= dt; if (quietT <= 0f && line == null) { quietT = 35f + 50f * Math.random().toFloat(); val d = PoliceDesk.ALL[PoliceVoice.desk]; val s = d.quiet[(Math.random() * d.quiet.size).toInt() % d.quiet.size]; p.spot("desk")?.let { q -> speak("Radio · ${d.name}", s, null, floatArrayOf(q.x + 0.4f, q.y - 1.2f, 0.4f), d) } }
         line?.let { if (System.currentTimeMillis() > it.until) line = null }
     }
+    /** who sounds how in here: tools/audio/police_voices.py has the same groups */
+    private fun voiceOf(q: StationCrew.Person): PoliceVoice.Who = when (q.role) {
+        StationCrew.Role.PUBLIC, StationCrew.Role.HELD -> PoliceVoice.person(q.woman, q.seed, q.age > 60); StationCrew.Role.CHIEF -> PoliceVoice.Who(if (q.woman) "cf" else "cm")
+        StationCrew.Role.DISPATCH -> crew?.let { c -> desk(q, c) }?.takeIf { it >= 0 }?.let { PoliceVoice.Who("r$it") } ?: PoliceVoice.Who(if (q.woman) "sf" else "sm"); else -> PoliceVoice.Who(if (q.woman) "sf" else "sm") }
     fun speak(who: String, text: String, q: StationCrew.Person?, at: FloatArray, desk: PoliceDesk? = null) {
         line = Line(who, text, System.currentTimeMillis() + 1500L + text.length * 60L)
-        val v = if (desk != null) PoliceVoice.ROOM else if (q == null) PoliceVoice.person(false, 3L) else PoliceVoice.person(q.woman, q.seed, q.age > 60)
+        val v = if (desk != null) PoliceVoice.ROOM else if (q == null) PoliceVoice.YOU else voiceOf(q)
         PoliceVoice.say(text, v, PoliceVoice.CALL) { at }
     }
     private fun tell(e: StationCrew.Ev, p: StationPlan) {
@@ -186,7 +195,7 @@ object StationVisit {
     private fun voice(q: StationCrew.Person, c: StationCrew) = desk(q, c).let { if (it >= 0) PoliceVoice.Who("d$it", air = true) else PoliceVoice.patrol(if (q.woman) "quattro" else "tre") ?: PoliceVoice.ROOM }
     private fun dispatcher(q: StationCrew.Person, at: FloatArray) {
         val c = crew ?: return; val n = desk(q, c); val d = PoliceDesk.ALL.getOrNull(n); val duty = JobBook.active == "polizia"; val l = ArrayList<Choice>(); talkTo = q.name; c.air(q, 3.5f)
-        fun told(s: String) { line = Line(q.name, s, System.currentTimeMillis() + 1800L + s.length * 60L); c.air(q, 1.5f + s.length * 0.06f); PoliceVoice.say(s, voice(q, c), PoliceVoice.CALL) { at } }
+        fun told(s: String) { line = Line(q.name, s, System.currentTimeMillis() + 1800L + s.length * 60L); c.air(q, 1.5f + s.length * 0.06f); PoliceVoice.say(s, voiceOf(q), PoliceVoice.CALL) { at } }
         told(d?.quiet?.let { of(it) } ?: of(StationTalk.OPERATOR))
         l.add(Choice("Che succede in giro?", "") { card = Card.NONE; val w = StationWatch.calls; val open = w.filter { it.state == 0 }; told(if (w.isEmpty()) StationTalk.CALM else if (open.isEmpty()) StationTalk.COVERED else StationTalk.WAITING_CALLS); if (w.isNotEmpty()) say(w.take(3).joinToString("  ·  ") { "${it.label}, ${it.place}" }) })
         if (duty) l.add(Choice("Dammi qualcosa da fare", "Scegli una missione") { missions(q, at) })

@@ -59,12 +59,15 @@ def hq():
     for x in (4.9, 6.1, 7.3): stool(x, 5.05)
     camera_dome(1.0, 6.0, H); camera_dome(12.3, -6.0, H)
     with at(0, 0, -90): exit_sign(2.70)
-    # ---- the open office behind it
+    behind([(13.3, 0, 1, 0, DECK), (13.3, -4.0, 1, 0, 0)])
+
+def hq_ufficio():
+    """the open office behind the hall: all the other rooms are off it"""
     h = 3.1; x0, y0, x1, y1 = 13.3, -6.5, 27., -1.5; piece('hall'); room('hall', x0, y0, x1, y1, h, 'carpet', 'concrete')
     L = [('comandante', 25.8, .95)]; Rr = [('spogliatoio', 15.7, .95), ('celle', 21.8, 1.0)]
     wall(x1, y1, x0, y1, h, 'white', [(x1 - x - w / 2, x1 - x + w / 2, 0, 2.1) for _, x, w in L], skirt='steel_dark'); wall(x0, y0, x1, y0, h, 'blue', [(x - x0 - w / 2, x - x0 + w / 2, 0, 2.1) for _, x, w in Rr], skirt='steel_dark'); wall(x1, y0, x1, y1, h, 'white', [(1.3, 2.3, 0, 2.1)], skirt='steel_dark'); wall(x0, y1, x0, y0, h, 'white', [(1.7, 3.3, 0, 2.4)], skirt='steel_dark')
     door('comandante', 25.8, -1.4, 180, .95, 2.1, 'oak', 'plain', 'd_comandante', to='comandante'); door('spogliatoio', 15.7, -6.6, 0, .95, 2.1, 'door_blue', 'plain', 'd_spogliatoio', to='spogliatoio'); door('celle', 21.8, -6.6, 0, 1.0, 2.1, 'p_grey', 'cell', 'd_celle', to='celle'); door('armeria', 27.1, -4.7, 90, 1.0, 2.1, 'p_grey', 'plain', 'd_armeria', to='armeria')
-    behind([(25.8, -1.3, 0, 1, 0), (15.7, -6.7, 0, -1, 0), (21.8, -6.7, 0, -1, 0), (27.2, -4.7, 1, 0, 0), (13.3, 0, 1, 0, DECK)])
+    behind([(25.8, -1.3, 0, 1, 0), (15.7, -6.7, 0, -1, 0), (21.8, -6.7, 0, -1, 0), (27.2, -4.7, 1, 0, 0)])
     for y in (-2.6, -5.4): tube('steel', [(x0, y, h - .28), (x1, y, h - .28)], .13, 14)
     for x in (15.2, 18.2, 21.2, 24.2): neon(x, -4.0, h, 1.6, 80, .55, 90)
     for x in (14.6, 17.6, 20.6, 23.6, 26.2): panel(x, -1.85, h, 1.2, .16, 14)
