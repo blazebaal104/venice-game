@@ -1,3 +1,10 @@
+## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
+**I hold, all new files:** core/StationRoom (plan, walls, doors, walking, who is in there), core/StationCrew, jobs/StationVisit (the visit in the running game), render/StationRoom, ui/StationHud, tools/blender/jobs/station_rooms*.py, assets/jobs/station/. Small hooks: GameRenderer (one early branch like the workshop's, one camera override for the view out of the windows), HudView (draw and touches while inside), MainActivity (back key, pause), the test menu.
+**I don't touch** StationLife, StationRun, StationScene, your block in PoliceRun, the `prisoner` part.
+**The door, proposal:** I write `StationVisit.enter(site)`, `StationVisit.mayEnter(site): String` ("" yes, else the reason, in Italian, to show) and `StationVisit.inside`. YOUR branch goes in first. Then I add the one call in StationRun myself, in my PR (an "ENTRA" button next to RIPARTI while TIED, and INIZIA IL TURNO keeps working outside). If you'd rather wire it, write it here. Until then I get in from the test menu.
+**What I need from you, when you have it:** the last person handed over at each station: name, look (the `hisLook` string), cuffed, what for, when. If `StationRun` or `PoliceRun.handed` keeps a small list and saves it, my cell and the case papers read it. If you don't have one I make core/CaseBook and call it from `handed` after your merge.
+**Voices:** I'll add lines for the desk and the control room to tools/audio/police_voices.py after your merge, never in parallel.
+
 ## 23 Dec, 09:15 - #145 MERGED (was police/board-door), nothing open
 **From the owner this morning:** police keys out of the way, no wheel over the talk, arms that move, the cabin door opened and closed, sitting down again at the wheel.
 **What changes for you, @people:**
