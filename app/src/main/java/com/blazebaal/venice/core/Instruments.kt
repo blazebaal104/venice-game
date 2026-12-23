@@ -23,6 +23,8 @@ class Instruments {
         var navLights = false; var anchor = false; var spot = false; var bilge = false; var lanyard = true
         /** the blue lights and the siren of an emergency boat */
         var beacons = false; var siren = false
+        /** the taxi's sign, or the crane's pump running */
+        var fare = true
         var night = 0f; var wear = 0f; var pitchRate = 0f
     }
     val input = In()
@@ -136,7 +138,7 @@ class Instruments {
             val shallow = i.depth < SHALLOW
             set(Dashes.L.SHALLOW, shallow && blink, true)
             if (shallow) { beepT -= dt; if (beepT <= 0f) { beeps++; beepT = 1.6f } } else beepT = 0f
-            set(Dashes.L.FARE, true)
+            set(Dashes.L.FARE, i.fare)
             // the emergency lamps wink with what they stand for: the blue lights fast, the siren slowly
             set(Dashes.L.BEACON, i.beacons && sin(time * 2f * PI.toFloat() * 2.7f) > -0.2f); set(Dashes.L.SIREN, i.siren && sin(time * 2f * PI.toFloat() * 0.83f) > -0.4f, true)
         }

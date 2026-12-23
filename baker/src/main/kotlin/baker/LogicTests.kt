@@ -48,6 +48,7 @@ private class Suite(assets: File) {
 }
 
 private fun Suite.define() {
+    tests.addAll(cargoTests(assets, world))
     test("visibility: houses and docks outside owner square stay visible during fast turns and at borders") {
         val fr=CityFrustum()
         val b=CityBounds(0f,0f,-2f,256f,256f,2f)
@@ -671,8 +672,8 @@ private fun Suite.define() {
     test("dashboards: every boat has its own, real-size dials, nothing overlaps, the wheel never hides the main gauges") {
         val D = com.blazebaal.venice.core.Dashes; val H = com.blazebaal.venice.core.Helms
         val out = ArrayList<String>(); val looks = HashSet<String>()
-        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi" + "idroambulanza" + "polizia_pilotina") {
-            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; "idroambulanza", "polizia_pilotina" -> H.service(id)!!; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
+        for (id in listOf("starter") + BoatModels.FOR_SALE.map { it.id } + "taxi" + "idroambulanza" + "polizia_pilotina" + "trasporti") {
+            val h = when (id) { "starter" -> H.STARTER; "taxi" -> H.TAXI; "idroambulanza", "polizia_pilotina", "trasporti" -> H.service(id)!!; else -> H.forBoat(id, 0f, -2.7f, 0.4f, 0.7f)!! }
             val d = D.forHelm(id, h) ?: error("$id has no dashboard")
             val p = D.problems(d); check(p.isEmpty()) { p.joinToString("; ") }
             looks.add("${d.look.face}/${d.look.bezel}/${d.look.plate}/${d.gauges.size}/${d.screens.size}")
@@ -1146,41 +1147,6 @@ private fun Suite.define() {
         }
         out.joinToString("; ")
     }
-    test("errands: cargo runs pickup, moor, load, deliver, moor, unload and pay; knocks cost") {
-        val ED = com.blazebaal.venice.core.ErrandData
-        ED.parse(File(assets, "jobs/errands.txt").readText())
-        val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
-        val pts = CallPoint.onStops(CallPoint.parse(File(assets, "taxi_points.txt").readLines()), stops, world).filter { CallPoint.usable(it, world) }
-        check(pts.any { it.name == "Ospedale" }) { "no hospital berth" }
-        val out = ArrayList<String>()
-        JobRules.parse(File(assets, "jobs/jobs.txt").readText()); val pl = RoutePlanner(world)
-        for (id in listOf("merci")) {
-            val e = com.blazebaal.venice.core.Errand(world, ED.def(id), 11L)
-            val st = JobRules.start(id, pts, 0f, 0f) ?: throw Failed("$id has no base")
-            val trip = JobTrips.pick(id, pts, ED.def(id).pickups, ED.def(id).drops, st.x, st.y, pl, java.util.Random(11L)) ?: throw Failed("$id: no trip from its base")
-            check(trip.run in 300f..3500f && trip.toA <= 2000f) { "$id trip ${trip.toA} + ${trip.run} m" }
-            e.assign(trip)
-            fun goMoor(p: CallPoint) {
-                val h = if (kotlin.math.hypot(p.nx, p.ny) > 0.5f) kotlin.math.atan2(p.nx, -p.ny) else 0f
-                e.update(0.05f, p.cx, p.cy, h, 0.5f, 0f)
-                check(e.canMoor) { "$id cannot moor at ${p.name}: ${e.hint}" }
-                check(e.moor(p.cx, p.cy, h)) { "$id moor refused" }
-            }
-            val a = e.a!!; val b = e.b!!
-            goMoor(a)
-            var n = 0; while (e.phase != com.blazebaal.venice.core.Errand.Phase.TO_B && n < 2000) { val au = e.auto; e.update(0.05f, au?.x ?: a.cx, au?.y ?: a.cy, au?.h ?: 0f, 0f, 0f); n++ }
-            check(e.phase == com.blazebaal.venice.core.Errand.Phase.TO_B) { "$id stuck in ${e.phase}" }
-            repeat(200) { e.update(0.05f, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2, 0f, 10f, 0f) }
-            e.update(0.05f, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2, 0f, 10f, 6f)
-            if (id == "merci") check(e.intact < 1f) { "a knock didn't hurt the cargo" }
-            goMoor(b)
-            var paid = 0f; n = 0
-            while (e.phase != com.blazebaal.venice.core.Errand.Phase.RESULT && n < 2000) { val au = e.auto; for (ev in e.update(0.05f, au?.x ?: b.cx, au?.y ?: b.cy, au?.h ?: 0f, 0f, 0f)) if (ev is com.blazebaal.venice.core.Errand.Ev.Paid) paid = ev.eur; n++ }
-            check(paid > 20f) { "$id paid $paid" }
-            out.add("$id ${a.name}->${b.name} € ${paid.toInt()}")
-        }
-        out.joinToString("; ")
-    }
     policeTests(assets, world) { n, f -> test(n, f) }
     patrolTests(assets, world) { n, f -> test(n, f) }
     fishHudTests(assets, world) { n, f -> test(n, f) }
@@ -1225,17 +1191,16 @@ private fun Suite.define() {
         for (job in listOf("taxi", "polizia", "ambulanza", "merci", "traghetto", "pesca")) {
             val b = JobRules.boats.getValue(job)
             for (bs in JobRules.bases.filter { it.job == job }) {
-                val st = JobRules.start(job, pts.filter { it.name == bs.point }, 0f, 0f) ?: throw Failed("$job: no base at ${bs.point}")
+                val st = JobRules.start(job, pts.filter { JobRules.at(bs, it) }, 0f, 0f) ?: throw Failed("$job: no base at ${bs.point}")
                 check(world.solid(st.x, st.y) < 0.5f) { "$job starts on land at ${bs.point}" }
                 check(pl.routeTaxi(st.x, st.y, -330f, 380f) != null) { "$job is shut in at ${bs.point}" }
             }
             check(b.max >= b.stock && b.topK(5) >= b.topK(0)) { "$job speeds" }
         }
-        val ED = com.blazebaal.venice.core.ErrandData; ED.parse(File(assets, "jobs/errands.txt").readText())
-        for (job in listOf("merci")) {
+        for (job in listOf("ambulanza")) {
             val st = JobRules.start(job, pts, 0f, 0f)!!; var x = st.x; var y = st.y; val rnd = java.util.Random(5); val b = JobRules.boats.getValue(job); var n = 0; var far = 0f
             for (k in 0 until 6) {
-                val t = JobTrips.pick(job, pts, ED.def(job).pickups, ED.def(job).drops, x, y, pl, rnd) ?: throw Failed("$job: nowhere to go from $x, $y")
+                val t = JobTrips.pick(job, pts, emptyList(), listOf("Ospedale"), x, y, pl, rnd) ?: throw Failed("$job: nowhere to go from $x, $y")
                 val r = pl.routeFit(t.a.cx, t.a.cy, t.b.cx, t.b.cy, b.beam, b.air) ?: throw Failed("$job: no way ${t.a.name} -> ${t.b.name}")
                 check(RouteFit.problem(r, world, b.beam, b.air, Obstacles.headroom) == null) { "$job does not fit ${t.a.name} -> ${t.b.name}" }
                 check(t.run >= 299f && (t.special || t.run <= 2001f)) { "$job ${t.a.name} -> ${t.b.name} is ${t.run} m" }

@@ -86,11 +86,14 @@ object Helms {
 
     /** the helm of a job's boat, by its catalogue model; null: its wheelhouse is closed (or too low to sit in), nobody is
      *  drawn inside. The job boats built for the player come with theirs */
-    fun service(model: String): Helm? = if (model == "idroambulanza") AMBULANCE else if (model == "polizia_pilotina") PILOTINA else null
+    fun service(model: String): Helm? = if (model == "idroambulanza") AMBULANCE else if (model == "polizia_pilotina") PILOTINA else if (model == "trasporti") MOTOTOPO else null
     /** the police launch's helm, in the cabin at the windscreen (tools/blender/jobs/police_cabin.py: SEAT, WHEEL, UPV, TOW) */
     val PILOTINA by lazy { Helm(v(0.55f, -0.42f, 0.86f), v(1.07f, -0.42f, 1.16f, 0.19f), v(0.503f, 0.864f), v(-0.864f, 0.503f), v(1.09f, 0.40f), null, null, Start(Kind.KEY, v(1.391f, -0.645f, 1.174f), v(-0.5f, 0f, 0.866f)), null) }
     /** the ambulance's helm under its hood, to starboard (tools/blender/jobs/ambulance.py; core/AmbBoat) */
     private val AMBULANCE by lazy { Helm(AmbBoat.HELM_SEAT, v(1.48f, -0.42f, 1.26f, 0.19f), v(0.503f, 0.864f), v(-0.864f, 0.503f), v(1.50f, 0.47f), null, null, Start(Kind.KEY, v(1.801f, -0.645f, 1.274f), v(-0.5f, 0f, 0.866f)), null) }
+
+    /** the cargo barge's steering place, aft under its shelter (tools/blender/jobs/cargo_boat.py shelter, wheel) */
+    val MOTOTOPO by lazy { Helm(v(-4.31f, 0f, 1.095f), v(-3.72f, 0f, 1.30f, 0.20f), v(0.5f, 0.866f), v(-0.866f, 0.5f), v(-3.70f, 0.60f), null, null, Start(Kind.KEY, v(-3.53f, -0.30f, 1.186f), v(-0.42f, 0f, 0.907f)), null) }
 
     /** a bought boat's helm, in boat metres ([centre]: the hull's middle, HullModel.centre; [ex], [ez]: its engine's
      *  place on the transom and [k] its scale, for the tiller boats) */

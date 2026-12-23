@@ -311,38 +311,6 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
     }
 }
 
-/** the errand jobs' HUD (cargo, water ambulance): the chip with the job, where to, the clock or the patient's health,
- *  the load; the ORMEGGIA button (or what is missing for it) */
-class ErrandHud(private val ink: Ink) {
-    private var s = 1f; private var w = 0f; private var h = 0f; private var margin = 0f
-    private fun moorRect() = RectF(w / 2f - 60 * s, h - margin - 54 * s, w / 2f + 60 * s, h - margin - 14 * s)
-
-    fun draw(c: Canvas, width: Float, height: Float, scale: Float, marg: Float) {
-        val ph = GameState.errandPhase; if (ph < 0) return
-        val r = com.blazebaal.venice.jobs.ErrandRun.run ?: return
-        s = scale; w = width; h = height; margin = marg
-        val t = (System.nanoTime() / 1e6 % 1e7).toFloat()
-        if (ph == 0 || ph == 3) {
-            if (GameState.errandCan) {
-                val b = moorRect(); val pk = 0.5f + 0.5f * sin(t / 220f)
-                val sv = c.save(); c.scale(1f + 0.04f * pk, 1f + 0.04f * pk, b.centerX(), b.centerY())
-                ink.fill.style = Paint.Style.FILL; ink.fill.alpha = 255
-                ink.fill.shader = LinearGradient(0f, b.top, 0f, b.bottom, Color.rgb(255, 222, 100), Color.rgb(240, 168, 18), Shader.TileMode.CLAMP)
-                c.drawRoundRect(b, 20 * s, 20 * s, ink.fill); ink.fill.shader = null
-                ink.label("ORMEGGIA", b.centerX(), b.centerY() + 4 * s, 12f, Color.rgb(30, 22, 4), Paint.Align.CENTER, Theme.black, 0.1f)
-                c.restoreToCount(sv)
-            } else if (GameState.errandHint.isNotEmpty() && GameState.errandHint != "Avvicinati al punto") {
-                ink.label(GameState.errandHint.uppercase(), w / 2f, h - margin - 30 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f)
-            }
-        }
-    }
-    fun down(x: Float, y: Float): Boolean {
-        val ph = GameState.errandPhase
-        if ((ph == 0 || ph == 3) && GameState.errandCan && moorRect().contains(x, y)) { GameState.errandMoor = true; return true }
-        return false
-    }
-}
-
 /** the traghetto's HUD: the crossing, the passengers, the oar button with the stroke's rhythm, the moor button */
 class TraghettoHud(private val ink: Ink) {
     private var s = 1f; private var w = 0f; private var h = 0f; private var margin = 0f

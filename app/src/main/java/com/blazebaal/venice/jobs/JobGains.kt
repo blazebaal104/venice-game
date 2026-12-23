@@ -42,7 +42,7 @@ object JobGains {
             }
             "merci" -> when (track) {
                 0 -> motor
-                1 -> listOf(Gain("Danni alla merce", { l -> pct(100f - 12f * l) }, { l -> 1f - 0.12f * l }))
+                1 -> listOf(Gain("Portata", { l -> "${com.blazebaal.venice.core.Cargo.capacity(l).toInt()} kg" }, { l -> com.blazebaal.venice.core.Cargo.capacity(l) / 4600f }), Gain("Danni alla merce", { l -> pct(100f - 12f * l) }, { l -> 1f - 0.12f * l }))
                 else -> listOf(hull)
             }
             "traghetto" -> when (track) {

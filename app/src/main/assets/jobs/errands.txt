@@ -1,3 +1,0 @@
-# The errand jobs (go, moor, load, deliver, moor, unload). Sources: docs/jobs-sources.md; balance: docs/jobs-balance.md
-# job|id|title|pickups (call point names, * = any quay)|drops|load seconds|EUR base|EUR per km|planned km/h|kg min|kg max|patient (1)
-job|merci|Trasporto merci|Tronchetto Mercato,Tronchetto,Sacca Fisola,Rialto Mercato,Murano Faro,San Marcuola|*|6|60|45|18|150|900|0

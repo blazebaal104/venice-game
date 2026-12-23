@@ -34,22 +34,7 @@ object Banners {
                 }
             }
             "ambulanza" -> return AmbulanceRun.banner()
-            "merci" -> {
-                val r = ErrandRun.run ?: return null; val amb = r.def.health
-                val name = if (amb) "IDROAMBULANZA" else "TRASPORTO MERCI"
-                val left = clock(r.allowed - r.clock)
-                val health = r.health / 100f; val goods = "${r.kg.toInt()} kg · merce intatta ${(r.intact * 100).toInt()}%"
-                return when (r.phase.ordinal) {
-                    0 -> b(name, if (r.canMoor) "Accosta e ormeggia" else if (amb) "Raggiungi il paziente" else "Vai a caricare la merce", (if (amb) "Indirizzo: " else "Deposito: ") + (r.a?.name ?: ""), true)
-                    1, 4 -> b(name, "Ormeggio in corso", (if (r.phase.ordinal == 1) r.a else r.b)?.name ?: "")
-                    2 -> b(name, if (amb) "Il paziente sale a bordo" else "Carico della merce", r.a?.name ?: "")
-                    3 -> if (amb) b(name, if (r.canMoor) "Accosta e ormeggia" else "Porta il paziente in ospedale, senza urti", "Pronto soccorso, Ospedale Civile", true, health, "Salute del paziente ${(health * 100).toInt()}%", health > 0.35f, left)
-                         else b(name, if (r.canMoor) "Accosta e ormeggia" else "Consegna la merce", "Destinazione: " + (r.b?.name ?: ""), true, r.intact, goods, r.intact > 0.6f, left)
-                    5 -> b(name, if (amb) "Il paziente passa ai medici" else "Scarico della merce", r.b?.name ?: "")
-                    6 -> b(name, "Fatto: arriva la prossima chiamata")
-                    else -> b(name, if (amb) "In attesa di una chiamata" else "In attesa di un ordine")
-                }
-            }
+            "merci" -> return CargoRun.banner()
             "polizia" -> {
                 val r = PoliceRun.run; val job = "POLIZIA LOCALE"
                 if (r == null) return PoliceRun.crate?.let { b(job, "Recupera le casse: passaci vicino piano", "Cassa in acqua", true) } ?: PoliceRun.going?.let { b(job, it.kind.label, it.at.name, true) } ?: b(job, "Pattugliamento libero", "vai dove vuoi", side = "★ ${String.format(java.util.Locale.ITALY, "%.1f", PoliceRun.standing)}")

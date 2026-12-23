@@ -49,9 +49,9 @@ object JobBook {
         ladder("Motore", "Più veloce anche a pieno carico.", listOf(
             Triple("Diesel 80 cv", "Di serie · lento a pieno carico", 0), Triple("Diesel 110 cv", "Più coppia · regge il carico", 800), Triple("Diesel 150 cv", "Turbo · ripresa sotto carico", 2000),
             Triple("Diesel 190 cv", "Common rail · costante", 3800), Triple("Diesel 230 cv", "Il motore dei mototopi nuovi", 6800), Triple("Diesel 280 cv", "Il più potente da lavoro", 11500)), "cargo_engine"),
-        ladder("Carico", "Bancali, cinghie e gru: la merce arriva intatta.", listOf(
-            Triple("Cassette a mano", "Di serie · tutto si muove", 0), Triple("Cinghie di fissaggio", "La merce sta ferma · -12% danni", 500), Triple("Bancali e reti", "-24% danni alla merce", 1400),
-            Triple("Gru idraulica", "Carichi e scarichi senza graffi · -36%", 2800), Triple("Cassone coperto", "Pioggia e urti non la toccano · -48%", 5000), Triple("Pianale ammortizzato", "Come su un camion moderno · -60%", 9000)), "cargo_load"),
+        ladder("Carico", "Portata, gru e fissaggio: più merce, e arriva intatta.", listOf(
+            Triple("Stiva aperta", "Di serie · 2.000 kg, tutto si muove", 0), Triple("Cinghie di fissaggio", "2.300 kg · -12% danni", 500), Triple("Sponde a paletti", "2.700 kg · -24% danni", 1400),
+            Triple("Gru potenziata", "3.300 kg, più veloce di un terzo · -36%", 2800), Triple("Telone e sponde", "3.900 kg · -48% danni", 5000), Triple("Fondo in gomma", "4.600 kg, niente scivola · -60%", 9000)), "cargo_load"),
         ladder("Scafo", "Parabordi e scafo rinforzato contro le rive.", listOf(
             Triple("Mototopo di serie", "Legno · ogni urto si sente", 0), Triple("Parabordi in gomma", "Tre per lato", 450), Triple("Bottazzo rinforzato", "Il bordo regge le rive", 1300),
             Triple("Carena in acciaio", "Robusta", 2700), Triple("Scafo in alluminio", "Leggero e duro", 4800), Triple("Scafo da cantiere", "Il più robusto della laguna", 8500)), "cargo_hull")),

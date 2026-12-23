@@ -186,7 +186,15 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         playerPose[0] = x; playerPose[1] = y; playerPose[2] = h; playerPose[3] = 0f; playerPose[4] = speed; playerPose[5] = 0f
         pose(playerPose, v, time, amp)
         System.arraycopy(model, 0, playerModel, 0, 16)
+        // a load aboard: deeper, leaning to where it weighs, the bow up or down (core/CargoHold)
+        val l = playerLoad ?: return
+        val cr = cos(l[1]); val sr = sin(l[1]); val cp = cos(l[2]); val sp = sin(l[2])
+        loadM.fill(0f); loadM[0] = cp; loadM[1] = -sr * sp; loadM[2] = cr * sp; loadM[5] = cr; loadM[6] = sr; loadM[8] = -sp; loadM[9] = -sr * cp; loadM[10] = cr * cp; loadM[14] = -l[0]; loadM[15] = 1f
+        Mat4.mul(model, loadM, playerModel)
     }
+    /** the job boat's load: metres deeper, the list (+ port side up), the trim (+ bow up); null: none */
+    var playerLoad: FloatArray? = null
+    private val loadM = FloatArray(16)
     /** another player's taxi: its own matrix, never the player's (drawing one into [playerModel] once put your
      *  first-person eye in your friend's taxi) */
     val otherModel = FloatArray(16)
