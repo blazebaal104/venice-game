@@ -1129,6 +1129,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         "Persone MetaHuman create in Unreal Engine (Epic Games), usate secondo la licenza MetaHuman." to 2,
         "Microsoft Rocketbox Avatar Library · © Microsoft Corporation · licenza MIT." to 2,
         "Animazioni di attesa: Mixamo (Adobe) e Microsoft Rocketbox." to 2,
+        "LE STAZIONI DI POLIZIA" to 1,
+        "Mosè il gatto: \"Cat\" di Vr-cvantorium; la sua foto: scansione di Alben Tan. Motore fuoribordo Archimedes: Trafiikki-museot. Macchina da scrivere: Kuba Wójcik. Lavabi: Ren Viro Store, Odlab. Asciugamani: SusanKing, Agustín Hönnun. Giacche: Jonathan Millhauser, brand_onart. Chiavi: brendan wood. Da Sketchfab, licenza CC BY 4.0, adattati per il gioco." to 2,
+        "Piante, scatole, reperti, veliero e cornici: Poly Haven (CC0)." to 2,
+        "Quadri di Guardi, Marieschi, Monet e Rico: Art Institute of Chicago, pubblico dominio." to 2,
     )
     private fun info(x: Float, y0: Float, w: Float): Float {
         var y = y0

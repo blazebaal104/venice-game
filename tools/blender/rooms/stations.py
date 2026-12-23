@@ -3,7 +3,7 @@ Research: il Post, 10 June 2022, on the control room at the Tronchetto (first fl
 maps, a glass partition, desks with three screens each); photos of Italian commissariati (counters, notice boards, flags, neon tubes, filing). The plans are ours."""
 import sys, os, json, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-import lib; from lib import *; from places import *
+import lib; from lib import *; from places import *; from real import *
 SHEET.update({k: v for k, v in json.load(open(os.path.join(HERE, 'prints.json'))).items()})
 def opt(n, d): return type(d)(sys.argv[sys.argv.index(n) + 1]) if n in sys.argv else d
 
@@ -18,7 +18,7 @@ def hall_window(y, w, z1):
 # ------------------------------------------------------------------ the headquarters: a hall of glass
 DECK = 1.08
 def hq():
-    H = 5.2; piece('lobby'); room('lobby', 0, -6.5, 13, 6.5, H, 'terrazzo', 'p_white'); view(0, (-.22, 0, 1.65), (-2215.48, 967.85, 3.0), math.radians(59 - 180), 0.); view(1, (18., 6.72, 2.7), (-2229.19, 976.09, 6.0), math.radians(59 - 90), -2.0)
+    H = 5.2; piece('lobby'); room('lobby', 0, -6.5, 13, 6.5, H, 'terrazzo', 'p_white'); view(0, (-.22, 0, 1.65), (-2215.48, 967.85, 3.0), math.radians(59 - 180), 0., 1.05); view(1, (18., 6.72, 2.7), (-2229.19, 976.09, 6.0), math.radians(59 - 90), -2.0, 1.05)
     wall(0, 6.5, 0, -6.5, H, 'white', [(.25, 5.25, .06, 4.8), (5.6, 7.4, 0, 2.5), (5.6, 7.4, 2.6, 4.8), (7.75, 12.75, .06, 4.8)], skirt=None); hall_window(3.75, 5.0, 4.8); hall_window(-3.75, 5.0, 4.8)
     for s in (-1, 1): box('steel_dark', -.24, s * .9 - .03, 0, .0, s * .9 + .03, 4.86, .006)
     box('steel_dark', -.24, -.9, 2.44, 0, .9, 2.62, .006); quad('steel_dark', (-.22, .9, .003), (-.22, -.9, .003), (0, -.9, .003), (0, .9, .003)); box('carpet', .15, -.95, 0, 2.15, .95, .012, .004); light('AREA', (-.18, 0, 1.3), 30, (1.6, 2.2), (.86, .93, 1.), (4, 0, .2), 'day', 170)
@@ -134,7 +134,7 @@ def sl():
     with at(2.75, 2.7, 180): bench_wood(1.7)
     with at(2.75, 2.7, 180, 1.42): board(1.45, .95, 'walnut', [('n_gatto', -.52, .40, .40), ('n_orari', -.18, .42, .40), ('n_ordin', .16, .40, .40), ('n_marea', .50, .41, .40), ('carta1', -.40, .03, .34), ('n_oggetti', .02, .02, .35), ('n_limiti', .42, .02, .35)]); spot('board', 0, 1.45, z=-1.42)
     with at(1.55, -2.7): bench_wood(1.5)
-    with at(1.55, -2.7, 0, 1.5): frame('quadro', 1.05, 'brass')
+    with at(1.55, -2.7, 0, 1.5): picture('quadro_marieschi', 1.0)
     with at(4.4, -2.7): stove()
     with at(5.75, -2.7, 0, 1.45): frame('poster_nodi', .55, 'walnut')
     with at(6.3, .25, 90, 2.45): clock(.19)
@@ -177,6 +177,8 @@ def sl():
     for y, l in ((-2.6, 0), (.4, 1), (2.7, 0)):
         with at(x0, y, -90): finta(.9, 4.5, 1.5, 'shutter', lit=bool(l))
         with at(x1, y, 90): finta(.9, 4.6, 1.45, 'p_green', lit=l == 0 and y > 0)
+    with at(x1, -1.0, 90): prop('salvagente', -.55, .10, 1.35, 180, .85)
+    with at(12.9, y0, 0): prop('telecamera', 1.2, .30, 3.3, 180, 1)
     lantern(x0, .35, 2.6, -90, 90); lantern(8.75, y1, 2.6, 180, 80); lantern(14.5, -1.6, 2.7, 90, 90); lantern(11.3, y0, 2.6, 0, 80); lantern(14.5, 3.75, STAIR + 2.3, 90, 45); light('AREA', (10.5, 0, 6.6), 40, (6., 6.), (1, .78, .55), (10.5, 0, 0))
     # the washing, out over the court
     tube('p_white', [(x0 + (x1 - x0) * k / 12, 1.5, 5.6 - .22 * S(math.pi * k / 12)) for k in range(13)], .006, 5)
@@ -243,6 +245,7 @@ def _hq_spogliatoio():
     with at(13.4, y1, 180, 1.2): board(1.0, .75, 'steel', [('n_turni', -.25, .15, .46), ('n_marea', .22, .17, .42)]); spot('board', 0, 1.35, z=-1.2)
     with at(10.4, y1, 180): cabinet(.8, .9, .4, 'p_white', 3); [folder(.1, .2, .9 + k * .022, 'p_blue', k * 5) for k in range(3)]
     with at(12.75, y1, 180): switch(0)
+    with at(x1, -3.75, 90): prop('giubbotto', 0, .10, 1.05, 180, .72)
     with at(11.9, y1, 180): exit_sign(2.32, .32)
     boots(13.9, -7.0, .0, 10) if False else None; boots(14.2, -3.9, 0, 80); boots(10.6, -5.2, 0, 190)
     with at(14.25, -7.25): bin_(0, 0)
@@ -255,12 +258,13 @@ def _sl_spogliatoio():
         with at(7.25 + k * .46, y0): locker(k + 2 if k < 3 else 0 if k == 3 else k, .45, 1.85, .48, 'walnut', open_='armadietto' if k == 3 else None); k == 3 and kit()
     solid(7.02, y0, 8.40, y0 + .5, 1.9); solid(8.86, y0, 10.24, y0 + .5, 1.9); solid(8.40, y0, 8.86, y0 + .30, 1.9); spot('locker', 8.63, y0 + 1.15, -90)
     with at(8.6, -4.05): bench_slat(1.7)
-    with at(x0, -3.4, -90): basin(.5); mirror(.45, .60, 1.2); towel(.5, 1.35)
+    with at(x0, -3.4, -90): basin(.5, True); mirror(.62, .58, 1.56); towel(.5, 1.35)
     with at(x1, -3.3, 90): coat_hooks(4, 2)
     with at(x1, -4.5, 90): mirror(.55, 1.5, .3)
     with at(9.8, y1, 180): radiator(.8)
     with at(9.8, y1, 180, 1.35): frame('squadra', .55, 'walnut')
     with at(8.95, y1, 180): switch(0)
+    with at(x1, -2.72, 90): prop('giubbotto', 0, .10, 1.10, 180, .68)
     with at(8.2, y1, 180): exit_sign(2.32, .30)
     boots(7.0, -2.7, 0, -80); boots(10.2, -2.6, 0, 170)
 
@@ -289,8 +293,9 @@ def _hq_celle():
     X0, Y0, X1, Y1 = 18.9, -7.7, 21.2, -4.3; piece('interrogatori'); room('interrogatori', X0, Y0, X1, Y1, H, 'carpet', 'ceil')
     wall(X1, Y1, X0, Y1, H, 'graph'); wall(X0, Y1, X0, Y0, H, 'graph', [(.45, 1.85, 1.05, 1.95), (2.15, 3.05, 0, 2.1)]); wall(X0, Y0, X1, Y0, H, 'graph'); wall(X1, Y0, X1, Y1, H, 'graph')
     door('interrogatori', 18.8, -6.9, -90, .9, 2.1, 'p_grey', 'plain', None, to='interrogatori')
-    box('steel_dark', 18.70, -6.17, 1.0, 18.90, -4.73, 1.05, .004); box('steel_dark', 18.70, -6.17, 1.95, 18.90, -4.73, 2.0, .004); [box('steel_dark', 18.70, y - .02, 1.05, 18.90, y + .02, 1.95, .003) for y in (-6.15, -4.75)]; box('glass', 18.795, -6.15, 1.05, 18.805, -4.75, 1.95)
-    pendant(20.05, -5.9, H, .75, 38)
+    box('steel_dark', 18.70, -6.17, 1.0, 18.90, -4.73, 1.05, .004); box('steel_dark', 18.70, -6.17, 1.95, 18.90, -4.73, 2.0, .004); [box('steel_dark', 18.70, y - .02, 1.05, 18.90, y + .02, 1.95, .003) for y in (-6.15, -4.75)]; box('glass', 18.795, -6.15, 1.05, 18.805, -4.75, 1.95); link('celle', 'interrogatori')
+    with at(18.905, -5.45, -90, 1.05): spot('mirror', 0, 0, w=1.40, h=.90, dark=1)
+    pendant(20.05, -5.9, H, .75, 85)
     with at(20.05, -5.9, 90): table_steel(1.3, .75); recorder(-.42, -.05, .74, 10); papers(.25, -.18, .74, 0, 2, 5); cup(.45, .15, .74, 'p_white')
     with at(20.05 + .78, -5.9, 90): chair_wood(0, 0, 0, False); spot('asked', 0, 0, z=.465)
     with at(20.05 - .78, -5.9, -90): chair_wood(0, 0, 0, False); spot('asker', 0, 0, z=.465)
@@ -330,12 +335,12 @@ def _hq_comandante():
     wall(x0, y0, x1, y0, H, 'white', [(22.9 - x0 - .475, 22.9 - x0 + .475, 0, 2.1)], skirt='walnut'); wall(x1, y0, x1, y1, H, 'blue', skirt='walnut'); wall(x1, y1, x0, y1, H, 'white', [(1.2, 5.0, .75, 2.4)], skirt='walnut'); wall(x0, y1, x0, y0, H, 'white', skirt='walnut')
     window(x1 - 3.1, y1, 180, 3.8, .75, 2.4, n=4, power=8.5, view=1)
     for x, y in ((22.2, .2), (25.2, .2), (22.2, 2.6), (25.2, 2.6)): panel(x, y, H, power=11)
-    with at(25.15, 1.3, 90): desk_big(); chair_task(0, -.68, 0, 'leather'); spot('chief', 0, -.68, z=.47); spot('visit', 0, 1.65, -90); monitor(-.55, .30, .765, 205, 'm_posta', .50); keyboard(-.42, .02, .768, 12); phone(.72, .10, .765, -14); lamp_desk(.74, .48, .765, 200); folder(.12, .22, .768, 'cork', 6); pens(.42, .50, .765); ship_model(-.05, .56, .765, 0, .5)
+    with at(25.15, 1.3, 90): desk_big(); chair_task(0, -.68, 0, 'leather'); spot('chief', 0, -.68, z=.47); spot('visit', 0, 1.65, -90); monitor(-.55, .30, .765, 205, 'm_posta', .50); keyboard(-.42, .02, .768, 12); phone(.72, .10, .765, -14); lamp_desk(.74, .48, .765, 200); folder(.12, .22, .768, 'kraft', 6); pens(.42, .50, .765); ship_model(-.05, .56, .765, 0, .5)
     with at(23.1, 1.95, -90): armchair()
     with at(23.1, .55, -90): armchair()
     with at(x1, 1.3, 90): books(1.9, 2.2)
     with at(x1, 3.2, 90): flags()
-    with at(x1, -.55, 90, 1.35): frame('quadro', .95, 'brass')
+    with at(x1, -.55, 90, 1.35): picture('quadro_guardi', .95)
     with at(x1, -.55, 90): cabinet(1.2, .85, .42, 'walnut', 3); ship_model(0, .2, .85, 0, .7)
     with at(x0, 1.2, -90): medal_case(1.2); spot('medals', 0, 1.25)
     for k, y in enumerate((2.55, 3.15, 3.7)):
@@ -343,7 +348,7 @@ def _hq_comandante():
     with at(x0, -.45, -90): safe(); plant(1, .7) if False else None; cup(0, .25, .78, 'brass', .05, .16)
     with at(x0, -.45, -90, 1.35): frame('squadra', .72, 'walnut')
     with at(21.3, 3.55, 180): plant(0, 1.35)
-    with at(24.6, y0): cabinet(1.3, .78, .45, 'walnut', 2); stack(-.3, .2, .78, 45, 5); folder(.25, .2, .78, 'cork', 8); folder(.27, .2, .80, 'p_blue', -6); spot('files', 0, 1.0, -90)
+    with at(24.6, y0): cabinet(1.3, .78, .45, 'walnut', 2); stack(-.3, .2, .78, 45, 5); folder(.25, .2, .78, 'kraft', 8); folder(.27, .2, .80, 'p_blue', -6); spot('files', 0, 1.0, -90)
     with at(24.6, y0, 0, 1.25): frame('mappa_carta', 1.25, 'walnut')
     with at(23.65, y0): switch(0)
     with at(26.2, y0, 0, 2.05): clock(.17)
@@ -355,7 +360,7 @@ def _sl_comandante():
     wall(x0, y0, x1, y0, H, 'sage', [(14.8 - x0 - .45, 14.8 - x0 + .45, 0, 2.1)], **kw); wall(x1, y0, x1, y1, H, 'sage', **kw); wall(x1, y1, x0, y1, H, 'sage', [(.8, 1.9, 1.05, 2.6), (3.2, 4.3, 1.05, 2.6)], **kw); wall(x0, y1, x0, y0, H, 'sage', **kw)
     for x in (x1 - 1.35, x1 - 3.75): window(x, y1, 180, 1.1, 1.05, 2.6, 'old', 2, .32, 24, True, view=1)
     for x, y in ((13.7, 1.4), (16.0, 1.4)): pendant(x, y, H - .18, .45, 46)
-    with at(15.9, 1.55, 90): desk_big(1.7, .85); chair_task(0, -.68, 0, 'leather'); spot('chief', 0, -.68, z=.47); spot('visit', 0, 1.55, -90); lamp_desk(.62, .40, .765, 200); phone(.62, .05, .765, -14); folder(.05, .20, .768, 'cork', 6); pens(.32, .46, .765); monitor(-.50, .28, .765, 205, 'm_posta', .44); ship_model(-.05, .52, .765, 0, .42)
+    with at(15.9, 1.55, 90): desk_big(1.7, .85); chair_task(0, -.68, 0, 'leather'); spot('chief', 0, -.68, z=.47); spot('visit', 0, 1.55, -90); lamp_desk(.62, .40, .765, 200); phone(.62, .05, .765, -14); folder(.05, .20, .768, 'kraft', 6); pens(.32, .46, .765); monitor(-.50, .28, .765, 205, 'm_posta', .44); ship_model(-.05, .52, .765, 0, .42)
     with at(14.0, 2.15, -90): armchair()
     with at(14.0, .95, -90): armchair()
     with at(x1, 1.55, 90): books(1.6, 2.3)
@@ -366,7 +371,7 @@ def _sl_comandante():
         with at(x0, y - .05, -90): award(k, .38, 1.4)
     with at(x0, .55, -90): award(2, .38, 1.4)
     with at(x0, 0, -90): plant(1, .9) if False else None; umbrella_stand()
-    with at(16.2, y0): cabinet(1.1, .85, .42, 'walnut', 3); stack(-.25, .2, .85, 45, 5); folder(.2, .2, .85, 'cork', 8); folder(.22, .2, .87, 'p_blue', -6); spot('files', 0, 1.0, -90)
+    with at(16.2, y0): cabinet(1.1, .85, .42, 'walnut', 3); stack(-.25, .2, .85, 45, 5); folder(.2, .2, .85, 'kraft', 8); folder(.22, .2, .87, 'p_blue', -6); spot('files', 0, 1.0, -90)
     with at(16.2, y0, 0, 1.35): frame('mappa_carta', 1.05, 'walnut')
     with at(13.2, y0): coat_hooks(3, 1)
     with at(15.45, y0): switch(0)
@@ -386,8 +391,9 @@ def _hq_armeria():
     with at(24.75, y1, 180): switch(0)
     with at(24.0, y1, 180): exit_sign(2.32, .30)
     # behind the window
+    panel(22.9, -7.2, H, power=11)
     a0, b0, a1, b1 = 21.4, -8.4, 24.4, -5.8; quad('lino', (a0, b0, 0), (a1, b0, 0), (a1, b1, 0), (a0, b1, 0)); quad('ceil', (a0, b1, H), (a1, b1, H), (a1, b0, H), (a0, b0, H)); wall(a0, b1, a0, b0, H, 'graph'); wall(a0, b0, a1, b0, H, 'graph'); wall(a1, b0, a1, b1, H, 'graph'); wall(a1, b1, a0, b1, H, 'graph', [(1.65 - .9 - .0, 1.65 + .9, 1.0, 2.0)])
-    for z in (1.0, 2.0): quad('steel_dark', *(((21.85, -5.8, z), (21.85, -5.6, z), (23.65, -5.6, z), (23.65, -5.8, z)) if z > 1.5 else ((21.85, -5.6, z), (21.85, -5.8, z), (23.65, -5.8, z), (23.65, -5.6, z))))
+    for z in (1.0, 2.0): quad('steel_dark', *(((21.85, -5.8, z), (21.85, -5.6, z), (23.65, -5.6, z), (23.65, -5.8, z)) if z > 1.5 else ((21.85, -5.6, .955), (21.85, -5.8, .955), (23.65, -5.8, .955), (23.65, -5.6, .955))))
     quad('steel_dark', (21.85, -5.8, 1), (21.85, -5.6, 1), (21.85, -5.6, 2), (21.85, -5.8, 2)); quad('steel_dark', (23.65, -5.6, 1), (23.65, -5.8, 1), (23.65, -5.8, 2), (23.65, -5.6, 2)); panel(22.9, -7.0, H, power=12)
     for x in (22.1, 23.05, 24.0 - .05):
         with at(x, b0): weapon_cab(.9)
@@ -399,6 +405,7 @@ def _hq_armeria():
     door('reperti', 25.8, -5.7, 0, .9, 2.1, 'p_grey', 'plain', None, to='reperti'); neon(25.8, -7.4, H, 1.25, 34, .06, 90)
     with at(X0, -7.6, -90):
         z = shelf_steel(2.8, 2.05, .46); goods([('stereo', -.95, .22, z[1], 0), ('bottiglie', .0, .22, z[1], 0), ('pistola', .95, .22, z[1], 0), ('chiavi', -.3, .24, z[2], 0), ('documenti', .65, .22, z[2], 0), ('reti', .9, .23, z[0], 0)])
+        prop('orologio_mensola', .48, .22, z[1], 180); prop('registratore', .20, .20, z[2], 170); prop('bombolette', 1.15, .20, z[2], 160); prop('tanica', .48, .23, z[0], 200); prop('valigia', -.55, .24, z[2], 184, .66)
         [carton(q, .23, z[k], .40, .34, .28, k + i, R.uniform(-6, 6)) for i, (q, k) in enumerate(((-1.1, 0), (-.5, 0), (.1, 0), (-1.05, 2), (-1.1, 3), (-.45, 3), (.3, 3), (1.05, 3)))]
     with at(X1, -7.0, 90): goods([('cassa', 0, .32, 0, 0)]); 
     with at(26.45, -8.6, 180): goods([('motore', 0, 0, 0, 0)])
@@ -418,11 +425,12 @@ def _sl_armeria():
     for x in (15.9, 16.82):
         with at(x, b0): weapon_cab(.86)
     spot('keeper', 16.35, -5.02, 90)
-    X0, Y0, X1, Y1 = 17.5, -7.6, 19.0, -4.4; piece('reperti'); room('reperti', X0, Y0, X1, Y1, H, 'lino_warm', 'cream_hi')
+    X0, Y0, X1, Y1 = 17.5, -7.6, 19.0, -4.4; piece('reperti'); room('reperti', X0, Y0, X1, Y1, H, 'lino_warm', 'cream_hi'); neon(18.25, -6.0, H, 1.25, 26, .06, 90)
     wall(X1, Y1, X0, Y1, H, 'cream', [(X1 - 18.3 - .45, X1 - 18.3 + .45, 0, 2.1)], skirt='walnut'); wall(X0, Y1, X0, Y0, H, 'cream', skirt='walnut'); wall(X0, Y0, X1, Y0, H, 'cream', skirt='walnut'); wall(X1, Y0, X1, Y1, H, 'brick', skirt='walnut')
     door('reperti', 18.3, -4.3, 0, .9, 2.1, 'walnut', 'plain', None, to='reperti', style='old'); pendant(18.4, -6.0, H, .7, 34)
     with at(X0, -6.42, -90):
         z = shelf_steel(2.2, 2.05, .42); goods([('stereo', -.8, .21, z[1], 0), ('bottiglie', -.02, .21, z[1], 0), ('pistola', .75, .21, z[1], 0), ('chiavi', -.1, .22, z[2], 0), ('documenti', .65, .20, z[2], 0), ('reti', .75, .21, z[0], 0), ('cassa', -.1, .21, z[0], 0)])
+        prop('orologio_mensola', .37, .21, z[1], 176); prop('registratore', .27, .20, z[2], 190); prop('bombolette', .98, .20, z[2], 200); prop('tanica', .35, .21, z[0], 170)
         [carton(q, .21, z[k], .38, .32, .26, k + i, R.uniform(-6, 6)) for i, (q, k) in enumerate(((-.8, 0), (-.8, 2), (-.85, 3), (-.2, 3), (.5, 3)))]
     with at(18.5, -7.15, 180): goods([('motore', 0, 0, 0, 0)])
     spot('goods', 18.45, -6.0, 180)
@@ -450,9 +458,22 @@ if __name__ == '__main__':
         for s in LAMPS: f.write('lamp ' + ' '.join(f'{v:.3f}' for v in s) + '\n')
         for s in SOLID: f.write('solid ' + ' '.join(f'{v:.3f}' for v in s) + '\n')
         for s in SPOTS: f.write(f'spot {s[0]} {s[1]:.3f} {s[2]:.3f} {s[3]:.3f} {s[4]:.1f}' + ''.join(f' {k}={v}' for k, v in s[5].items()) + '\n')
-    if '--nobake' in sys.argv: sys.exit()
+    def put_props(cube):
+        with open(f'{out}/{name}.txt', 'a') as f:
+            for i, (n, tag, M) in enumerate(PROPS): f.write(f'prop {n} {tag} ' + ' '.join(f'{M[r][c]:.4f}' for r in range(3) for c in range(4)) + ' ' + ' '.join(f'{v:.3f}' for v in cube[i].ravel()) + '\n')
+    def quiet(a, ob):
+        from lightmap import calm; me = ob.data; uv = me.uv_layers['lm'].data; q = [np.array([uv[l].uv[:] for l in p.loop_indices]) for p in me.polygons if me.materials[p.material_index].name.split('.')[0].endswith('_r')]; print(len(q), 'faces beside a window calmed'); [calm(v, q) for v in a.values()]
+    if '--again' in sys.argv: # the light as it was baked, only its picture made anew
+        z = np.load(sys.argv[sys.argv.index('--again') + 1]); a = {k: z[k].astype(np.float32) for k in z}; from lightmap import save; quiet(a, ob); save(a, f'{out}/{name}'); sys.exit()
+    if '--nobake' in sys.argv: put_props([np.tile(np.array((.5, .48, .44, .4)), (5, 1))] * len(PROPS)); sys.exit()
     import cv2
-    a = {}
-    for l, sky in (('lamp', (0, 0, 0)), ('day', (0, 0, 0))): a[l] = bake(ob, size, samples, l, sky); print('baked', l, round(time.time() - t0), 's, mean', a[l].mean(), 'max', np.percentile(a[l], 99.5), flush=True)
+    a = {}; pl = props_in(); cube = np.zeros((len(PROPS), 5, 4))
+    for l, sky in (('lamp', (0, 0, 0)), ('day', (0, 0, 0))):
+        if pl: pl.hide_render = True
+        a[l] = bake(ob, size, samples, l, sky)
+        if pl: # the light round the models, on its own little picture; never quite black: what stands against a wall still gets what goes round it
+            pl.hide_render = False; k = pl['k']; b = bake(pl, k * 10, 160, l, sky); v = plates_read(b, k, len(PROPS) * 5).reshape(-1, 5, 3); v = np.maximum(v, v.max(1, keepdims=True) * .22); cube[..., :3] = v if l == 'lamp' else cube[..., :3]; cube[..., 3] = cube[..., 3] if l == 'lamp' else v @ np.array((.3, .5, .2))
+        print('baked', l, round(time.time() - t0), 's, mean', a[l].mean(), 'max', np.percentile(a[l], 99.5), flush=True)
+    put_props(cube)
     np.savez_compressed(f'/tmp/fx/lm_{name}.npz', **{k: v.astype(np.float16) for k, v in a.items()})
-    from lightmap import save; save(a, f'{out}/{name}')
+    from lightmap import save; quiet(a, ob); save(a, f'{out}/{name}')

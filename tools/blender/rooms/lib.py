@@ -27,14 +27,14 @@ for a in (('terrazzo', (.74, .74, .72), 'terrazzo', .62), ('terrazzo_ven', (.62,
           ('chrome', (.72, .73, .75), None, .86), ('brass', (.70, .53, .25), None, .72), ('paper', (.90, .89, .85), None, .03), ('soil', (.12, .085, .06), None, .02), ('leaf', (.15, .34, .13), None, .30), ('leaf2', (.23, .42, .17), None, .28), ('pot', (.80, .80, .78), None, .30), ('terracotta', (.60, .33, .22), None, .08), ('ceramic', (.92, .92, .90), None, .70), ('rubber', (.05, .05, .052), None, .12), ('radiator', (.82, .80, .75), None, .45), ('door_blue', (.16, .27, .43), None, .34), ('water', (.62, .78, .86), None, .85)): mat(*a)
 mat('lit_win', (1., .70, .38), emit=1.1); mat('mirror', (.55, .60, .62), gloss=.95); mat('panel', (1., .97, .92), emit=2.); mat('tube', (1., .95, .86), emit=9.); mat('warm', (1., .74, .44), emit=16.); mat('dim', (1., .93, .82), emit=2.2)
 mat('glass', (.70, .80, .82), glass=True, gloss=.9); mat('glass_frost', (.86, .90, .92), glass=True, gloss=.3)
-mat('decal', (.8, .8, .8)); mat('screen', (.5, .5, .5)); mat('live', (.2, .2, .2))
+mat('plate', (.5, .5, .5)); mat('kraft', (.72, .57, .39), None, .04); mat('decal', (.8, .8, .8)); mat('screen', (.5, .5, .5)); mat('live', (.2, .2, .2))
 
 # ------------------------------------------------------------------ what is being built
 class Piece:
     """one mesh of the game: a room, a door leaf, the panes of a room"""
     def __init__(s, name): s.name = name; s.f = []       # (points, material, smooth group, extra per corner)
-PIECES = {}; CUR = [None]; STACK = [Matrix.Identity(4)]; LIGHTS = []; SOLID = []; SPOTS = []; ROOMS = []; DOORS = []; LINKS = []; STEPS = []; VIEWS = []; WINDOWS = []; LAMPS = []
-def reset(): PIECES.clear(); LAMPS.clear(); LIGHTS.clear(); SOLID.clear(); SPOTS.clear(); ROOMS.clear(); DOORS.clear(); LINKS.clear(); STEPS.clear(); VIEWS.clear(); WINDOWS.clear(); STACK[:] = [Matrix.Identity(4)]; G[0] = 0
+PIECES = {}; CUR = [None]; STACK = [Matrix.Identity(4)]; LIGHTS = []; SOLID = []; SPOTS = []; ROOMS = []; DOORS = []; LINKS = []; STEPS = []; VIEWS = []; WINDOWS = []; LAMPS = []; PROPS = []
+def reset(): PROPS.clear(); PIECES.clear(); LAMPS.clear(); LIGHTS.clear(); SOLID.clear(); SPOTS.clear(); ROOMS.clear(); DOORS.clear(); LINKS.clear(); STEPS.clear(); VIEWS.clear(); WINDOWS.clear(); STACK[:] = [Matrix.Identity(4)]; G[0] = 0
 def piece(name): CUR[0] = PIECES.setdefault(name, Piece(name)); return CUR[0]
 class at:
     """a place to build at: x, y, z and the turn (degrees). A thing's front looks along its +y, its back stands at y = 0"""
@@ -50,8 +50,11 @@ def solid(x0, y0, x1, y1, z=1.0):
 def spot(kind, x, y, rz=90, z=0.0, **kw):
     """something to do or a place to be: [kind], where, which way to look (degrees in the thing's frame, 90 = its front)"""
     p = W((x, y, z)); SPOTS.append((kind, p.x, p.y, p.z, (wdir() - 90 + rz + 540) % 360 - 180, kw))
+def prop(name, x=0, y=0, z=0, rz=0, s=1., rx=0, ry=0, tag=None):
+    """a real model (props.py) standing here; inside own('item_X') it is there only with it"""
+    n = CUR[0].name if CUR[0] else ''; PROPS.append((name, tag or (n if n.startswith('item_') else '-'), STACK[-1] @ at(x, y, rz, z, rx, ry).m @ Matrix.Scale(s, 4)))
 def link(a, b): LINKS.append((a, b))
-def view(k, plan, world, turn, ground=0.): VIEWS.append((k, *plan, *world, turn, ground))
+def view(k, plan, world, turn, ground=0., past=.35): VIEWS.append((k, *plan, *world, turn, ground, past))       # past: how far outside the panes the real house's front wall ends
 def stairs_at(x0, y0, x1, y1, z0, z1, ax):
     a, b = W((x0, y0, 0)), W((x1, y1, 0)); STEPS.append((min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y), z0, z1, ax))
 def light(kind, p, power, size=(.6, .6), rgb=(1, .95, .88), aim=None, layer='lamp', spread=180): LIGHTS.append((kind, tuple(W(p)), power, size, rgb, None if aim is None else tuple(W(aim)), layer, spread)); q = W(p); layer == 'lamp' and power >= 6 and LAMPS.append((q.x, q.y, q.z, size[0], power))
@@ -170,7 +173,34 @@ def blender_mesh():
     ob = bpy.data.objects.new('rooms', me); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40), keep_sharp_edges=False)
     return ob, back
+for _k in ('p_white', 'cream_hi'): MAT[_k + '_r'] = dict(MAT[_k])         # the same, in the thickness of a wall round a window
 LAYER = ['lamp']
+def prop_mesh(name, far=True):
+    r = zlib.decompress(open(f'{PROPDIR[0]}/{name}{"_far" if far else ""}.mesh', 'rb').read()); return np.frombuffer(r[4:], '>f4').reshape(-1, 12).astype(np.float32)
+PROPDIR = [os.environ.get('ROOMS_PROPS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../app/src/main/assets/jobs/station/props')]
+def props_in():
+    """the models stand in the bake and throw their shadows and colour (not those that come and go); and round each, little plates that measure the light there. -> the plates"""
+    kinds = {}; vs = []; fs = []; sc = bpy.context.scene
+    for name, tag, M in PROPS:
+        if name not in kinds:
+            a = prop_mesh(name); me = bpy.data.meshes.new('p_' + name); n = len(a) // 3; me.from_pydata([tuple(v) for v in a[:, :3]], [], [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(n)]); u = me.uv_layers.new(name='UVMap'); uv = a[:, 6:8].copy(); uv[:, 1] = 1 - uv[:, 1]; u.data.foreach_set('uv', uv.ravel())
+            b = bpy.data.materials.new('p_' + name); b.use_nodes = True; bs = b.node_tree.nodes['Principled BSDF']; t = b.node_tree.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f'{PROPDIR[0]}/{name}.jpg'); b.node_tree.links.new(t.outputs['Color'], bs.inputs['Base Color']); bs.inputs['Roughness'].default_value = 1.; bs.inputs['Specular IOR Level'].default_value = 0.
+            h = b.node_tree.nodes.new('ShaderNodeTexImage'); h.image = bpy.data.images.load(f'{PROPDIR[0]}/{name}_a.jpg'); h.image.colorspace_settings.name = 'Non-Color'; g = b.node_tree.nodes.new('ShaderNodeMath'); g.operation = 'GREATER_THAN'; g.inputs[1].default_value = .28; b.node_tree.links.new(h.outputs['Color'], g.inputs[0]); b.node_tree.links.new(g.outputs[0], bs.inputs['Alpha']); me.materials.append(b)
+            kinds[name] = (me, a[:, :3].min(0), a[:, :3].max(0))
+        me, lo, hi = kinds[name]
+        if tag == '-': o = bpy.data.objects.new('p_' + name, me); o.matrix_world = M; sc.collection.objects.link(o)
+        c = [M @ Vector((x, y, z)) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]; L = Vector([min(q[i] for q in c) for i in range(3)]); H = Vector([max(q[i] for q in c) for i in range(3)]); mid = (L + H) / 2; e = .03
+        for ax, s in ((0, 1), (0, -1), (1, 1), (1, -1), (2, 1)):
+            p = mid.copy(); p[ax] = (H if s > 0 else L)[ax] + s * .035; n = Vector((0, 0, 0)); n[ax] = s; u = Vector((0, 0, 1)) if ax < 2 else Vector((1, 0, 0)); w = n.cross(u); b = len(vs); vs += [tuple(p + u * (i * e) + w * (j * e)) for i, j in ((-1, -1), (-1, 1), (1, 1), (1, -1))]
+            q = (b, b + 1, b + 2, b + 3); nn = (Vector(vs[b + 1]) - Vector(vs[b])).cross(Vector(vs[b + 2]) - Vector(vs[b])); fs.append(q if nn.dot(n) > 0 else q[::-1])
+    if not fs: return None
+    me = bpy.data.meshes.new('plates'); me.from_pydata(vs, [], fs); k = math.ceil(math.sqrt(len(fs))); u = me.uv_layers.new(name='lm')
+    for i, p in enumerate(me.polygons):
+        for l, (a, b) in zip(p.loop_indices, ((0, 0), (1, 0), (1, 1), (0, 1))): u.data[l].uv = ((i % k + a) / k, (i // k + b) / k)
+    m = bpy.data.materials.new('r_white'); m.name = 'r_plate'; m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.; me.materials.append(m); o = bpy.data.objects.new('plates', me); sc.collection.objects.link(o); o['k'] = k; return o
+def plates_read(im, k, n):
+    """the baked picture of the plates (rows from the top) -> n x 3"""
+    c = im.shape[0] // k; b = im[::-1]; return np.array([b[i // k * c + 2:i // k * c + c - 2, i % k * c + 2:i % k * c + c - 2].reshape(-1, 3).mean(0) for i in range(n)])
 def unwrap(ob, size):
     me = ob.data; me.uv_layers.new(name='lm'); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=2.2 / size, area_weight=0., correct_aspect=False, scale_to_bounds=False, margin_method='ADD', rotate_method='AXIS_ALIGNED')
@@ -180,7 +210,7 @@ def bake(ob, size, samples, layer, sky):
     im = bpy.data.images.new('lm_' + layer, size, size, float_buffer=True, alpha=False); im.colorspace_settings.name = 'Non-Color'
     for s in ob.material_slots:
         nt = s.material.node_tree; t = nt.nodes.get('bk') or nt.nodes.new('ShaderNodeTexImage'); t.name = 'bk'; t.image = im; nt.nodes.active = t
-        bs = nt.nodes['Principled BSDF']; e = MAT[s.material.name[2:]]['emit']; bs.inputs['Emission Strength'].default_value = e if layer == 'lamp' else 0.
+        bs = nt.nodes['Principled BSDF']; e = MAT[s.material.name[2:].split('.')[0]]['emit']; bs.inputs['Emission Strength'].default_value = e if layer == 'lamp' else 0.
     lo = []
     for kind, p, power, sz, rgb, aim, lay, spread in LIGHTS:
         if lay != layer: continue

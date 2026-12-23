@@ -37,6 +37,11 @@ class StationPlan(val id: String, text: List<String>) {
         /** a plane of the plan (nx ny nz d) as one of the world */
         fun plane(q: FloatArray): FloatArray { val nx = c * q[0] - s * q[1]; val ny = s * q[0] + c * q[1]; return floatArrayOf(nx, ny, q[2], q[3] + (q[0] * p[0] + q[1] * p[1] + q[2] * p[2]) - (nx * p[3] + ny * p[4] + q[2] * p[5])) }
     }
+    /** how far along [nx] [ny] [nz] (out of the window [w], a direction of the plan) the city begins: past every pane on that side of the house (a room can lie further back than others) and past the real house's own front wall, or one sees the back of it */
+    fun cityFrom(w: Window, nx: Float, ny: Float, nz: Float): Float {
+        fun at(o: Window) = ((o.p[0] + o.p[6]) * nx + (o.p[1] + o.p[7]) * ny + (o.p[2] + o.p[8]) * nz) / 2f
+        val here = at(w); var far = here; for (o in windows) if (o.view == w.view) { val g = at(o); if (g > far && g < here + 4f) far = g }; return far + (outlooks[w.view]?.p?.get(8) ?: 0.35f)
+    }
     /** rooms with no wall between them, or one of glass: pairs of names */ private val links = HashSet<String>()
     /** the stairs: x0 y0 x1 y1, how high at the near and the far end, along x (0) or y (1) */ private val steps = ArrayList<FloatArray>()
     val outlooks = arrayOfNulls<Outlook>(VIEWS)
@@ -48,6 +53,10 @@ class StationPlan(val id: String, text: List<String>) {
             if (m > 0.42f && m > (best[w.view]?.second ?: 0f)) best[w.view] = Pair(w, m) }
         return best.values.sortedByDescending { it.second }
     }
+    /** a real model standing somewhere (assets/jobs/station/props): its place as a matrix, the light that reaches it from +x -x +y -y above (lamps rgb, day), what it hangs on to be there at all (item_NAME) or "-" */
+    class Prop(val name: String, val tag: String, a: FloatArray) { val m = floatArrayOf(a[0], a[4], a[8], 0f, a[1], a[5], a[9], 0f, a[2], a[6], a[10], 0f, a[3], a[7], a[11], 1f); val x get() = m[12]; val y get() = m[13]; val z get() = m[14]
+        val cube = FloatArray(24).also { for (i in 0..19) it[i] = a[12 + i]; for (k in 0..3) it[20 + k] = (it[k] + it[4 + k] + it[8 + k] + it[12 + k]) * 0.11f } }
+    val props = ArrayList<Prop>()
     class Spot(val kind: String, val x: Float, val y: Float, val z: Float, deg: Float, val kv: Map<String, Float>) { val a = Math.toRadians(deg.toDouble()).toFloat() }
     class Box(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val h: Float)
     val rooms = ArrayList<Room>(); val doors = ArrayList<Door>(); val windows = ArrayList<Window>(); val spots = ArrayList<Spot>(); val solids = ArrayList<Box>(); /** x y z, half sizes */ val lamps = ArrayList<FloatArray>()
@@ -58,10 +67,11 @@ class StationPlan(val id: String, text: List<String>) {
                 "link" -> links.add("${p[1]} ${p[2]}")
                 "step" -> steps.add(FloatArray(7) { f(1 + it) })
                 "door" -> doors.add(Door(p[1], f(2), f(3), f(4), f(5), f(6), p[7].toInt(), p[8]))
-                "view" -> outlooks[p[1].toInt()] = Outlook(FloatArray(8) { f(2 + it) })
+                "view" -> outlooks[p[1].toInt()] = Outlook(FloatArray(9) { if (p.size > 2 + it) f(2 + it) else 0.35f })
                 "window" -> windows.add(Window(p[1].toInt(), FloatArray(12) { f(2 + it) }))
                 "solid" -> solids.add(Box(f(1), f(2), f(3), f(4), f(5)))
                 "lamp" -> lamps.add(FloatArray(5) { f(1 + it) })
+                "prop" -> props.add(Prop(p[1], p[2], FloatArray(32) { f(3 + it) }))
                 "spot" -> spots.add(Spot(p[1], f(2), f(3), f(4), f(5), p.drop(6).associate { val q = it.split('='); q[0] to q[1].toFloat() }))
             } }
         // the recess of a window (every one but the glass over the street door) is no place to stand in
@@ -74,6 +84,7 @@ class StationPlan(val id: String, text: List<String>) {
         // a room without a floor of its own yet: its door stays shut
         for (d in doors) d.locked = !d.main && rooms.none { it.name == d.to }
     }
+    /** the room at (x, y), or the one it is seen from: the shelves behind a counter's window are in no room one walks in */ fun nearest(x: Float, y: Float) = roomAt(x, y, 0.3f) ?: rooms.minByOrNull { max(max(it.x0 - x, x - it.x1), 0f) + max(max(it.y0 - y, y - it.y1), 0f) }!!
     fun roomAt(x: Float, y: Float, m: Float = 0.12f) = rooms.firstOrNull { it.has(x, y) } ?: rooms.firstOrNull { it.has(x, y, m) }
     private val winRoom = HashMap<Window, Room>()
     /** the room a window belongs to */
