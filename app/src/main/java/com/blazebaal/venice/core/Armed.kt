@@ -151,7 +151,7 @@ class Armed(private val world: WorldMap, val p: Pursuit, seed: Long) {
     }
     /** the test menu's: straight to a step */
     fun jump(s: Step, ev: MutableList<Ev>) { when (s) {
-        Step.FLIGHT -> { }
+        Step.FLIGHT -> { }; Step.FAILED -> fail("Prova", ev)
         Step.FIGHT -> { go(s); next = 1.1f; ev.add(Ev.Danger) }
         Step.BURST -> { go(Step.FIGHT); weapon = true; motor = 0.02f; hurt(1f, ev) }
         else -> { weapon = true; motor = 0f; p.burst(); p.maim(0f); p.freeze(); go(Step.STOPPED); if (s == Step.SURRENDER) { go(s); ev.add(Ev.Surrounded); say(ChaseLines.Step.SURRENDER, "them", ev) } } } }
