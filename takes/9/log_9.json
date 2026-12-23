@@ -1,0 +1,1946 @@
+[
+{
+"id": "c84904116e83dc",
+"v": "bruno",
+"t": "Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Santa Maria del Giglio"
+},
+{
+"id": "465a2be09da9bb",
+"v": "bruno",
+"t": "Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Santa Maria della Salute"
+},
+{
+"id": "b862eae6493ad2",
+"v": "bruno",
+"t": "Santa Marta.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Santa Marta"
+},
+{
+"id": "4b6003c8ad3a6c",
+"v": "bruno",
+"t": "sanzionato,",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Sanzionato."
+},
+{
+"id": "f3000a3fc198a7",
+"v": "bruno",
+"t": "sequestrate le ceste,",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Sequestrate le ceste."
+},
+{
+"id": "6e36348a0100f0",
+"v": "bruno",
+"t": "Siamo dietro di voi, lo chiudiamo.",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " Siamo dietro di voi, lo chiudiamo."
+},
+{
+"id": "a5d346194272da",
+"v": "bruno",
+"t": "Siamo in zona, ci pensiamo noi.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Siamo in zona, ci pensiamo noi."
+},
+{
+"id": "ca556e0b7f5621",
+"v": "bruno",
+"t": "Siamo sul posto.",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Siamo sul posto."
+},
+{
+"id": "2ee77692b83053",
+"v": "bruno",
+"t": "solo danni leggeri,",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " solo danni leggeri"
+},
+{
+"id": "1cb281c828dc4c",
+"v": "bruno",
+"t": "Spirito Santo.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Spirito Santo"
+},
+{
+"id": "3a999b3c9a0f19",
+"v": "bruno",
+"t": "trainata a riva,",
+"acc": 0.89,
+"pace": 13.7,
+"tries": 2,
+"heard": " Traina da arriva"
+},
+{
+"id": "dde2c1c936be81",
+"v": "bruno",
+"t": "Tre Archi.",
+"acc": 0.88,
+"pace": 12.7,
+"tries": 1,
+"heard": " Triarchi"
+},
+{
+"id": "7694ca8147b6a5",
+"v": "bruno",
+"t": "Tronchetto.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Tronchetto."
+},
+{
+"id": "5817831ac006e5",
+"v": "bruno",
+"t": "Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " Tronchetto mercato."
+},
+{
+"id": "a4f62415ee35a0",
+"v": "bruno",
+"t": "tutti in salvo,",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Tutti in salvo."
+},
+{
+"id": "cb0036083f1558",
+"v": "bruno",
+"t": "Tutto sotto controllo, bel lavoro.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Tutto sotto controllo, bel lavoro."
+},
+{
+"id": "dd12b4234977d0",
+"v": "bruno",
+"t": "usciti e sanzionati,",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " usciti e sanzionati."
+},
+{
+"id": "d12a11d822dbb4",
+"v": "bruno",
+"t": "verbale fatto,",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Verbale fatto."
+},
+{
+"id": "892ebb63a20de4",
+"v": "bruno",
+"t": "viabilità ripristinata,",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " viabilità ripristinata."
+},
+{
+"id": "87787cd2575e57",
+"v": "bruno",
+"t": "Zattere.",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " Zattere"
+},
+{
+"id": "22b666556ef322",
+"v": "bruno",
+"t": "Zitelle.",
+"acc": 1.0,
+"pace": 10.1,
+"tries": 1,
+"heard": " Zitelle"
+},
+{
+"id": "acbf63221fbd24",
+"v": "luca",
+"t": "all'Accademia.",
+"acc": 0.96,
+"pace": 19.5,
+"tries": 1,
+"heard": " All'academia!"
+},
+{
+"id": "6c0c4a1391e3f6",
+"v": "luca",
+"t": "all'Arsenale.",
+"acc": 0.91,
+"pace": 14.8,
+"tries": 1,
+"heard": " Allarzenale!"
+},
+{
+"id": "29f14bf923e69d",
+"v": "luca",
+"t": "ai Bacini.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " ai bacini"
+},
+{
+"id": "ea6dc51d0ac9b7",
+"v": "luca",
+"t": "in Bacino Di San Marco.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " In bacino di San Marco"
+},
+{
+"id": "4bb83cfe5ac416",
+"v": "luca",
+"t": "a Ca' d'Oro.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " A cadoro!"
+},
+{
+"id": "a0c6f5d787c9e0",
+"v": "luca",
+"t": "a Ca' Rezzonico.",
+"acc": 0.96,
+"pace": 16.7,
+"tries": 1,
+"heard": " A care zonico!"
+},
+{
+"id": "ba60ac677ce032",
+"v": "luca",
+"t": "in Canal Grande.",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " In Canal Grande!"
+},
+{
+"id": "efa288b9f17afe",
+"v": "luca",
+"t": "nel Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " nel canale della Giudecca."
+},
+{
+"id": "e6de1ac3ccd708",
+"v": "luca",
+"t": "a Cannaregio.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " A canna regio!"
+},
+{
+"id": "454b964ed822db",
+"v": "luca",
+"t": "a Castello.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " A Castello"
+},
+{
+"id": "8276a617c76cee",
+"v": "luca",
+"t": "alla Celestia.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Alla celestia."
+},
+{
+"id": "aa3e45fa922547",
+"v": "luca",
+"t": "al Cimitero.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Al cimitero."
+},
+{
+"id": "b4c9f27a23d836",
+"v": "luca",
+"t": "al Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 22.4,
+"tries": 1,
+"heard": " Al cimitero di San Michele."
+},
+{
+"id": "e228eb1c8c4741",
+"v": "luca",
+"t": "a Colonna.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " A colonna."
+},
+{
+"id": "b48938e0b5f74e",
+"v": "luca",
+"t": "a Crea.",
+"acc": 0.91,
+"pace": 11.0,
+"tries": 1,
+"heard": " Accrea!"
+},
+{
+"id": "0fa236071da541",
+"v": "luca",
+"t": "a Dorsoduro.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Adorso duro."
+},
+{
+"id": "4ca2ac59913367",
+"v": "luca",
+"t": "alla Ferrovia.",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " Alla ferrovia."
+},
+{
+"id": "6aed00dc031101",
+"v": "luca",
+"t": "alle Fondamente Nove.",
+"acc": 0.94,
+"pace": 20.2,
+"tries": 1,
+"heard": " alle fondamenti nove."
+},
+{
+"id": "8ca1f396b6055e",
+"v": "luca",
+"t": "ai Giardini.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Ai giardini!"
+},
+{
+"id": "c0cf09d2ebec40",
+"v": "luca",
+"t": "ai Giardini della Biennale.",
+"acc": 0.98,
+"pace": 19.8,
+"tries": 1,
+"heard": " Hai giardini della biennale?"
+},
+{
+"id": "bdc53b5cd08f2c",
+"v": "luca",
+"t": "alla Giudecca.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Alla Giudecca!"
+},
+{
+"id": "72bf260037376d",
+"v": "luca",
+"t": "alle Guglie.",
+"acc": 0.89,
+"pace": 16.6,
+"tries": 1,
+"heard": " Alleguie!"
+},
+{
+"id": "11650dcb3f90eb",
+"v": "luca",
+"t": "in Laguna di Venezia.",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " In Laguna di Venezia."
+},
+{
+"id": "17631ef69b0d89",
+"v": "luca",
+"t": "al Lido.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " All'ido."
+},
+{
+"id": "5e458ea4faed54",
+"v": "luca",
+"t": "a Murano.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " A Murano"
+},
+{
+"id": "1164dfdfa62dce",
+"v": "luca",
+"t": "a Murano Faro.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Amurano Faro"
+},
+{
+"id": "29541fdb048d1c",
+"v": "luca",
+"t": "all'Orto.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Allorto!"
+},
+{
+"id": "ed0134d5495d13",
+"v": "luca",
+"t": "all'Ospedale.",
+"acc": 1.0,
+"pace": 20.3,
+"tries": 1,
+"heard": " All'ospedale."
+},
+{
+"id": "e5c6a986b0de1c",
+"v": "luca",
+"t": "alla Palanca.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Alla palanca!"
+},
+{
+"id": "fe9f26d41c47de",
+"v": "luca",
+"t": "in Piazza San Marco.",
+"acc": 1.0,
+"pace": 21.0,
+"tries": 1,
+"heard": " In piazza San Marco."
+},
+{
+"id": "127ed5a6697cfe",
+"v": "luca",
+"t": "a Piazzale Roma.",
+"acc": 0.96,
+"pace": 14.7,
+"tries": 1,
+"heard": " Appiazzale Roma"
+},
+{
+"id": "85e5c4ab9c76fe",
+"v": "luca",
+"t": "al Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 18.8,
+"tries": 1,
+"heard": " al Ponte dell'Academia."
+},
+{
+"id": "a0bc65f8523636",
+"v": "luca",
+"t": "al Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " Al Ponte della Costituzione"
+},
+{
+"id": "3b4c1d7221f7b0",
+"v": "luca",
+"t": "al Ponte di Rialto.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Al Ponte di Rialto"
+},
+{
+"id": "06225b5de59ac1",
+"v": "luca",
+"t": "alla Punta della Dogana.",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " Alla punta della Dogana"
+},
+{
+"id": "a6c9f0e152e03d",
+"v": "luca",
+"t": "al Redentore.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " al redentore."
+},
+{
+"id": "8ee15f711ec36c",
+"v": "luca",
+"t": "a Rialto.",
+"acc": 0.88,
+"pace": 12.8,
+"tries": 1,
+"heard": " Arrivalto"
+},
+{
+"id": "a04a78f164f519",
+"v": "luca",
+"t": "a Rialto Mercato.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Ari Alto Mercato"
+},
+{
+"id": "0839cc33b21bc8",
+"v": "luca",
+"t": "a Riva de Biasio.",
+"acc": 0.96,
+"pace": 17.7,
+"tries": 1,
+"heard": " Arriva De Biasio!"
+},
+{
+"id": "43ef6173f300c5",
+"v": "luca",
+"t": "a Sacca Fisola.",
+"acc": 0.96,
+"pace": 16.3,
+"tries": 1,
+"heard": " Assacca fiso la."
+},
+{
+"id": "7f7f4d653a9ad8",
+"v": "luca",
+"t": "alla Salute.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Alla salute!"
+},
+{
+"id": "dbbf2e8025f965",
+"v": "luca",
+"t": "a Sant'Alvise.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " A Sant'Alvise"
+},
+{
+"id": "89340a9e1833cd",
+"v": "luca",
+"t": "a San Basilio.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " A San Basilio!"
+},
+{
+"id": "9bebaee2563af3",
+"v": "luca",
+"t": "a San Giorgio.",
+"acc": 1.0,
+"pace": 20.3,
+"tries": 1,
+"heard": " A San Giorgio."
+},
+{
+"id": "34677dbf50d794",
+"v": "luca",
+"t": "a San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 20.0,
+"tries": 1,
+"heard": " A San Giorgio Maggiore."
+},
+{
+"id": "db6863f8036db1",
+"v": "luca",
+"t": "a San Marco.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " A San Marco"
+},
+{
+"id": "aed01469522292",
+"v": "luca",
+"t": "a San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " A San Marco Giardinetti"
+},
+{
+"id": "3222ccda22adc2",
+"v": "luca",
+"t": "a San Marco Vallaresso.",
+"acc": 0.97,
+"pace": 16.9,
+"tries": 1,
+"heard": " A San Marco Valaresso"
+},
+{
+"id": "4fa5e8e14d2563",
+"v": "luca",
+"t": "a San Marcuola.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " A San Marcuola."
+},
+{
+"id": "da29baa62fd7ef",
+"v": "luca",
+"t": "a San Michele.",
+"acc": 0.96,
+"pace": 13.9,
+"tries": 1,
+"heard": " Assan Michele"
+},
+{
+"id": "c73510c78da90e",
+"v": "luca",
+"t": "a San Pietro di Castello.",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " A San Pietro di Castello"
+},
+{
+"id": "e70e2393e85391",
+"v": "luca",
+"t": "a San Polo.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " A San Polo"
+},
+{
+"id": "52618f826d8a43",
+"v": "luca",
+"t": "a San Samuele.",
+"acc": 0.95,
+"pace": 16.3,
+"tries": 2,
+"heard": " a San Samuel"
+},
+{
+"id": "408bed215ece12",
+"v": "luca",
+"t": "a San Servolo.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " A San Servolo"
+},
+{
+"id": "368f946cbe5acd",
+"v": "luca",
+"t": "a San Silvestro.",
+"acc": 0.86,
+"pace": 14.2,
+"tries": 1,
+"heard": " Assanzi il Vestro"
+},
+{
+"id": "b404dd34c6ad44",
+"v": "luca",
+"t": "a San Stae.",
+"acc": 0.82,
+"pace": 13.8,
+"tries": 4,
+"heard": " Assan stai!"
+},
+{
+"id": "280393ed9acd0f",
+"v": "luca",
+"t": "a San Tomà.",
+"acc": 0.88,
+"pace": 12.7,
+"tries": 1,
+"heard": " a Santoma"
+},
+{
+"id": "573b97e678bed4",
+"v": "luca",
+"t": "a San Zaccaria.",
+"acc": 0.92,
+"pace": 15.7,
+"tries": 1,
+"heard": " A San Zacharia!"
+},
+{
+"id": "1e975db0f6b27a",
+"v": "luca",
+"t": "a Sant'Angelo.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " A Sant'Angelo!"
+},
+{
+"id": "7e37336704cbde",
+"v": "luca",
+"t": "a Sant'Elena.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " A Sant'Elena!"
+},
+{
+"id": "11aea956c9f797",
+"v": "luca",
+"t": "a Santa Croce.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " A Santa Croce!"
+},
+{
+"id": "1767cbdaa86575",
+"v": "luca",
+"t": "a Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " A Santa Maria del Giglio"
+},
+{
+"id": "f2fac86d3101fc",
+"v": "luca",
+"t": "a Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 18.1,
+"tries": 1,
+"heard": " A Santa Maria della Salute"
+},
+{
+"id": "753f204e69d197",
+"v": "luca",
+"t": "a Santa Marta.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " A Santa Marta."
+},
+{
+"id": "60858bc430f292",
+"v": "luca",
+"t": "a Spirito Santo.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " A Spirito Santo."
+},
+{
+"id": "5d47268650da6d",
+"v": "luca",
+"t": "ai Tre Archi.",
+"acc": 0.95,
+"pace": 15.9,
+"tries": 1,
+"heard": " Hai tre archi."
+},
+{
+"id": "d622860789d236",
+"v": "luca",
+"t": "al Tronchetto.",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Altronchetto"
+},
+{
+"id": "2296a5cdc3015f",
+"v": "luca",
+"t": "al Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Al tronchetto mercato!"
+},
+{
+"id": "9ad92ee0b2df4f",
+"v": "luca",
+"t": "alle Zattere.",
+"acc": 0.96,
+"pace": 14.8,
+"tries": 1,
+"heard": " allezzattere"
+},
+{
+"id": "4e6973a10363f6",
+"v": "luca",
+"t": "alle Zitelle.",
+"acc": 0.91,
+"pace": 14.9,
+"tries": 1,
+"heard": " alle ditelle."
+},
+{
+"id": "d86655f6be0a82",
+"v": "luca",
+"t": "Accademia.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Accademia"
+},
+{
+"id": "73c3ef7d79b292",
+"v": "luca",
+"t": "affidata ai sanitari,",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " affidata ai sanitari."
+},
+{
+"id": "dd042c84b95e54",
+"v": "luca",
+"t": "affidato ai volontari,",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " affidato ai volontari"
+},
+{
+"id": "f31b6dd650f809",
+"v": "luca",
+"t": "Arriviamo in pochi minuti.",
+"acc": 1.0,
+"pace": 20.9,
+"tries": 1,
+"heard": " arriviamo in pochi minuti"
+},
+{
+"id": "047235f44162c4",
+"v": "luca",
+"t": "Arsenale.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Arsenale."
+},
+{
+"id": "d832c635e2d490",
+"v": "luca",
+"t": "autori fuggiti a piedi,",
+"acc": 0.92,
+"pace": 18.0,
+"tries": 1,
+"heard": " Autorifugite a piedi"
+},
+{
+"id": "03bf947da9a957",
+"v": "luca",
+"t": "Bacini.",
+"acc": 0.92,
+"pace": 10.0,
+"tries": 1,
+"heard": " Baccini!"
+},
+{
+"id": "f6460b26bf5068",
+"v": "luca",
+"t": "Bacino Di San Marco.",
+"acc": 0.97,
+"pace": 17.7,
+"tries": 1,
+"heard": " Baccino di San Marco"
+},
+{
+"id": "6f150380fa91c6",
+"v": "luca",
+"t": "barca ritrovata abbandonata,",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Barca ritrovata abbandonata"
+},
+{
+"id": "da3466beaeb91c",
+"v": "luca",
+"t": "Ca' d'Oro.",
+"acc": 0.92,
+"pace": 13.1,
+"tries": 1,
+"heard": " C'è adoro!"
+},
+{
+"id": "47e4cf3c69b111",
+"v": "luca",
+"t": "Ca' Rezzonico.",
+"acc": 0.95,
+"pace": 14.8,
+"tries": 1,
+"heard": " Care zonico"
+},
+{
+"id": "8515442663b28e",
+"v": "luca",
+"t": "Canal Grande.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Canal Grande"
+},
+{
+"id": "6287c1930d513d",
+"v": "luca",
+"t": "Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 19.8,
+"tries": 1,
+"heard": " Canale della Giudecca"
+},
+{
+"id": "5fdbcca05b4818",
+"v": "luca",
+"t": "canale liberato,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Canale liberato"
+},
+{
+"id": "d133b256cb710e",
+"v": "luca",
+"t": "Cannaregio.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Cannaregio"
+},
+{
+"id": "186cfe19ce35ea",
+"v": "luca",
+"t": "Castello.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Castello"
+},
+{
+"id": "f30043fa108226",
+"v": "luca",
+"t": "Ce l'abbiamo davanti, non passa.",
+"acc": 1.0,
+"pace": 21.6,
+"tries": 1,
+"heard": " Ce l'abbiamo davanti, non passa."
+},
+{
+"id": "eead7a5afa2536",
+"v": "luca",
+"t": "Celestia.",
+"acc": 0.88,
+"pace": 11.7,
+"tries": 1,
+"heard": " C'erestia."
+},
+{
+"id": "7a2268ae3cb744",
+"v": "luca",
+"t": "Cimitero.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Cimitero!"
+},
+{
+"id": "0f4d45cec55796",
+"v": "luca",
+"t": "Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Cimitero di San Michele"
+},
+{
+"id": "a9e283919c0a41",
+"v": "luca",
+"t": "Colonna.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 2,
+"heard": " Colonna"
+},
+{
+"id": "a1a20bef09ee4d",
+"v": "luca",
+"t": "Colpi d'arma da fuoco! State bassi!",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Colpi d'arma da fuoco! State bassi!"
+},
+{
+"id": "0d3a1328c06eac",
+"v": "luca",
+"t": "consegnata al proprietario,",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " Consegnata al proprietario?"
+},
+{
+"id": "1a89efef91f247",
+"v": "luca",
+"t": "Crea.",
+"acc": 1.0,
+"pace": 9.1,
+"tries": 1,
+"heard": " Crea!"
+},
+{
+"id": "0c767878713ef0",
+"v": "luca",
+"t": "Dietro è chiuso, non passano.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Dietro è chiuso. Non passano."
+},
+{
+"id": "f606d9bee2709c",
+"v": "luca",
+"t": "divisi, si sono calmati,",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Divisi, si sono calmati!"
+},
+{
+"id": "077766a82bd7a8",
+"v": "luca",
+"t": "Dorsoduro.",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " Dorsoduro."
+},
+{
+"id": "672bc43c991bac",
+"v": "luca",
+"t": "È fermo. È circondato.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " È fermo! È circondato!"
+},
+{
+"id": "403b35bb67dcfd",
+"v": "luca",
+"t": "fermata e sanzionata,",
+"acc": 0.94,
+"pace": 16.2,
+"tries": 1,
+"heard": " Termata e sanzionata."
+},
+{
+"id": "fc764a0d1feb29",
+"v": "luca",
+"t": "fermata, fusibile sostituito,",
+"acc": 0.98,
+"pace": 13.9,
+"tries": 1,
+"heard": " Fermata! Fusibile e sostituito!"
+},
+{
+"id": "8c6ec6aac464d4",
+"v": "luca",
+"t": "fermate due persone,",
+"acc": 0.94,
+"pace": 17.5,
+"tries": 1,
+"heard": " Termate due persone!"
+},
+{
+"id": "5b4e3cc8bb97b6",
+"v": "luca",
+"t": "Ferrovia.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Ferrovia"
+},
+{
+"id": "47c861e28a9864",
+"v": "luca",
+"t": "Fondamente Nove.",
+"acc": 0.8,
+"pace": 18.0,
+"tries": 1,
+"heard": " fondamente 9"
+},
+{
+"id": "9115c4ab0c45c3",
+"v": "luca",
+"t": "già a riva, sta bene,",
+"acc": 0.9,
+"pace": 17.9,
+"tries": 1,
+"heard": " Gia' arriva stabene!"
+},
+{
+"id": "73376224de58c5",
+"v": "luca",
+"t": "già andati via,",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Già andati via!"
+},
+{
+"id": "27e421b7c79ef0",
+"v": "luca",
+"t": "Giardini.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Giardini!"
+},
+{
+"id": "9017a91f3692a2",
+"v": "luca",
+"t": "Giardini della Biennale.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Giardini della Biennale"
+},
+{
+"id": "f9fe848bd522b1",
+"v": "luca",
+"t": "Giudecca.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Giudecca!"
+},
+{
+"id": "038fde18e4d693",
+"v": "luca",
+"t": "Gli tagliamo la strada noi.",
+"acc": 1.0,
+"pace": 22.2,
+"tries": 1,
+"heard": " Gli tagliamo la strada noi."
+},
+{
+"id": "660ad0bfcbbf7f",
+"v": "luca",
+"t": "Guglie.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Guglie!"
+},
+{
+"id": "d911d13089152b",
+"v": "luca",
+"t": "identificati tutti,",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Identificati tutti!"
+},
+{
+"id": "ac2863e2b34512",
+"v": "luca",
+"t": "individuata l'impresa,",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Individuata l'impresa."
+},
+{
+"id": "9264dd3acf8c39",
+"v": "luca",
+"t": "inseguiti e fermati,",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Inseguiti e fermati!"
+},
+{
+"id": "fe9d412fe4580e",
+"v": "luca",
+"t": "intervenuti i vigili del fuoco,",
+"acc": 1.0,
+"pace": 19.2,
+"tries": 1,
+"heard": " Intervenuti i vigili del fuoco."
+},
+{
+"id": "f51df199cb033b",
+"v": "luca",
+"t": "Laguna di Venezia.",
+"acc": 1.0,
+"pace": 18.9,
+"tries": 1,
+"heard": " Laguna di Venezia"
+},
+{
+"id": "b33120c9aee922",
+"v": "luca",
+"t": "Li prendiamo in consegna noi. Andate pure.",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " Li prendiamo in consegna noi. Andate pure."
+},
+{
+"id": "d32660c684a060",
+"v": "luca",
+"t": "Li vedo. Arrivo da destra.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Li vedo! Arrivo da destra!"
+},
+{
+"id": "3b594c9797ab61",
+"v": "luca",
+"t": "Lido.",
+"acc": 1.0,
+"pace": 10.0,
+"tries": 1,
+"heard": " Lido"
+},
+{
+"id": "30b79d9f20a5a8",
+"v": "luca",
+"t": "Lo teniamo da questo lato.",
+"acc": 1.0,
+"pace": 22.3,
+"tries": 1,
+"heard": " lo teniamo da questo lato"
+},
+{
+"id": "d711e9ff01e213",
+"v": "luca",
+"t": "Murano.",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " Murano!"
+},
+{
+"id": "c5e201c2fa2207",
+"v": "luca",
+"t": "Murano Faro.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Murano Faro"
+},
+{
+"id": "adc718f5eafbf8",
+"v": "luca",
+"t": "musica abbassata, tutto rientrato,",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Musica abbassata, tutto rientrato."
+},
+{
+"id": "7175d980e79a89",
+"v": "luca",
+"t": "nessuna traccia della barca,",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Nessuna traccia della barca"
+},
+{
+"id": "d5f9ca833ac44c",
+"v": "luca",
+"t": "nessuno sul posto,",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Nessuno sul posto"
+},
+{
+"id": "450cd021199e2b",
+"v": "luca",
+"t": "Orto.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " Orto!"
+},
+{
+"id": "b56c184a2e7511",
+"v": "luca",
+"t": "Ospedale.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Ospedale"
+},
+{
+"id": "0396be8b3fe4c8",
+"v": "luca",
+"t": "Palanca.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Palanca!"
+},
+{
+"id": "cc98a2bbc7729b",
+"v": "luca",
+"t": "passaggio terminato,",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " Passaggio terminato"
+},
+{
+"id": "acdfa19376ca24",
+"v": "luca",
+"t": "passato con la marea,",
+"acc": 1.0,
+"pace": 20.6,
+"tries": 1,
+"heard": " Passato con la marea?"
+},
+{
+"id": "84475b02bd9f84",
+"v": "luca",
+"t": "Pattuglia sette.",
+"acc": 0.92,
+"pace": 18.7,
+"tries": 3,
+"heard": " Patulia Sette"
+},
+{
+"id": "ebd60b6af1c82b",
+"v": "luca",
+"t": "Pattuglia tre.",
+"acc": 0.76,
+"pace": 17.6,
+"tries": 2,
+"heard": " Patuglia 3"
+},
+{
+"id": "6c03d1457b3633",
+"v": "luca",
+"t": "persi di vista verso la laguna,",
+"acc": 1.0,
+"pace": 19.8,
+"tries": 1,
+"heard": " Persi di vista verso la laguna."
+},
+{
+"id": "c42ef5740428c7",
+"v": "luca",
+"t": "Piazza San Marco.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Piazza San Marco"
+},
+{
+"id": "4b8e3ef69a8449",
+"v": "luca",
+"t": "Piazzale Roma.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Piazzale Roma"
+},
+{
+"id": "cc4c940e019305",
+"v": "luca",
+"t": "Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 19.0,
+"tries": 1,
+"heard": " Ponte dell'Academia"
+},
+{
+"id": "251c67a4614fa5",
+"v": "luca",
+"t": "Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " Ponte della Costituzione"
+},
+{
+"id": "9ee3fb04ff1937",
+"v": "luca",
+"t": "Ponte di Rialto.",
+"acc": 1.0,
+"pace": 20.3,
+"tries": 1,
+"heard": " Ponte di Rialto."
+},
+{
+"id": "f2771773503a5a",
+"v": "luca",
+"t": "proprietario rintracciato, barca spostata,",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Proprietario rintracciato, barca spostata."
+},
+{
+"id": "292c9702ae7600",
+"v": "luca",
+"t": "Punta della Dogana.",
+"acc": 1.0,
+"pace": 22.1,
+"tries": 1,
+"heard": " Punta della Dogana"
+},
+{
+"id": "c6055a927a15ed",
+"v": "luca",
+"t": "raccolta la denuncia,",
+"acc": 1.0,
+"pace": 20.4,
+"tries": 1,
+"heard": " Raccolta la denuncia!"
+},
+{
+"id": "7997089eef7458",
+"v": "luca",
+"t": "recuperata e ormeggiata,",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " recuperata e ormeggiata"
+},
+{
+"id": "d38a02d8e0a58c",
+"v": "luca",
+"t": "recuperato, sta bene,",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Recuperato, sta bene."
+},
+{
+"id": "e00f0eb4e5052a",
+"v": "luca",
+"t": "Redentore.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Redentore"
+},
+{
+"id": "226ee83568c0e2",
+"v": "luca",
+"t": "Rialto.",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " Rialto!"
+},
+{
+"id": "a100141174400e",
+"v": "luca",
+"t": "Rialto Mercato.",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " Rialto mercato."
+},
+{
+"id": "edb82bc3cb8c55",
+"v": "luca",
+"t": "ricerche in corso,",
+"acc": 0.9,
+"pace": 17.9,
+"tries": 1,
+"heard": " Ricerca in corso."
+},
+{
+"id": "a1583ffd4495f8",
+"v": "luca",
+"t": "Ricevuto, andiamo noi.",
+"acc": 0.97,
+"pace": 16.2,
+"tries": 1,
+"heard": " Riccevuto? Andiamo noi!"
+},
+{
+"id": "9f0532f675c840",
+"v": "luca",
+"t": "Ricevuto, arriviamo a darvi una mano!",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " ricevuto arriviamo a darvi una mano"
+},
+{
+"id": "cde744593fdff4",
+"v": "luca",
+"t": "richiamati e allontanati,",
+"acc": 0.98,
+"pace": 18.4,
+"tries": 1,
+"heard": " Ricchiamati e allontanati!"
+},
+{
+"id": "4772b4f792dc67",
+"v": "luca",
+"t": "rilievi fatti, constatazione firmata,",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Rilievi fatti!  Constatazione firmata!"
+},
+{
+"id": "f2909c44aa1f07",
+"v": "luca",
+"t": "ripartiti da soli,",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Ripartiti da soli."
+},
+{
+"id": "4c7bacba23d4d5",
+"v": "luca",
+"t": "Riva de Biasio.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Riva De Biasio!"
+},
+{
+"id": "44145af083b218",
+"v": "luca",
+"t": "Sacca Fisola.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Sacca Fisola"
+},
+{
+"id": "5127817c08b233",
+"v": "luca",
+"t": "Salute.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " Salute!"
+},
+{
+"id": "32a44011115d4a",
+"v": "luca",
+"t": "Sant'Alvise.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Sant'Alvise"
+},
+{
+"id": "87a7fa6c591aa8",
+"v": "luca",
+"t": "San Basilio.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " San Basilio"
+},
+{
+"id": "b201f3450403d1",
+"v": "luca",
+"t": "San Giorgio.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " San Giorgio"
+},
+{
+"id": "02e4a044d6ef0f",
+"v": "luca",
+"t": "San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " San Giorgio Maggiore"
+},
+{
+"id": "707777ca835ccb",
+"v": "luca",
+"t": "San Marco.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " San Marco"
+},
+{
+"id": "7623f2bf3c4f28",
+"v": "luca",
+"t": "San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " San Marco Giardinetti"
+},
+{
+"id": "dabb5facff5f87",
+"v": "luca",
+"t": "San Marco Vallaresso.",
+"acc": 0.94,
+"pace": 18.9,
+"tries": 1,
+"heard": " San Marco Valareso"
+},
+{
+"id": "0ad1d3f411379d",
+"v": "luca",
+"t": "San Marcuola.",
+"acc": 0.91,
+"pace": 16.1,
+"tries": 1,
+"heard": " San Marquola"
+},
+{
+"id": "bcf73c5e0c65d0",
+"v": "luca",
+"t": "San Michele.",
+"acc": 0.95,
+"pace": 15.2,
+"tries": 1,
+"heard": " Sa, Michele!"
+},
+{
+"id": "8797d1ec3f0352",
+"v": "luca",
+"t": "San Pietro di Castello.",
+"acc": 1.0,
+"pace": 20.7,
+"tries": 1,
+"heard": " San Pietro di Castello"
+},
+{
+"id": "cf565b0554289c",
+"v": "luca",
+"t": "San Polo.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " San Polo"
+},
+{
+"id": "61f48f3cc74bcd",
+"v": "luca",
+"t": "San Samuele.",
+"acc": 0.9,
+"pace": 13.7,
+"tries": 1,
+"heard": " Sans amoele."
+},
+{
+"id": "9f628b7fd052ec",
+"v": "luca",
+"t": "San Servolo.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " San servolo!"
+},
+{
+"id": "6d1db1b5be454c",
+"v": "luca",
+"t": "San Silvestro.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " San Silvestro"
+},
+{
+"id": "70a64807ebd03e",
+"v": "luca",
+"t": "San Stae.",
+"acc": 0.86,
+"pace": 13.2,
+"tries": 1,
+"heard": " San Stai!"
+},
+{
+"id": "8576724a7a2250",
+"v": "luca",
+"t": "San Tomà.",
+"acc": 0.86,
+"pace": 14.2,
+"tries": 1,
+"heard": " Sant'Oma!"
+},
+{
+"id": "c7dfea77190c80",
+"v": "luca",
+"t": "San Zaccaria.",
+"acc": 0.91,
+"pace": 14.4,
+"tries": 1,
+"heard": " San Zacharia"
+},
+{
+"id": "9932b3ace7a0b2",
+"v": "luca",
+"t": "Sant'Angelo.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Sant'Angelo!"
+},
+{
+"id": "0d95e53670c13f",
+"v": "luca",
+"t": "Sant'Elena.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Sant'Elena"
+},
+{
+"id": "b914e007a39fec",
+"v": "luca",
+"t": "Santa Croce.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Santa Croce"
+},
+{
+"id": "fcf305fcac1400",
+"v": "luca",
+"t": "Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 18.1,
+"tries": 1,
+"heard": " Santa Maria del Giglio"
+},
+{
+"id": "dfd16981e2c831",
+"v": "luca",
+"t": "Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 20.9,
+"tries": 1,
+"heard": " Santa Maria della Salute"
+},
+{
+"id": "8c76c954966340",
+"v": "luca",
+"t": "Santa Marta.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Santa Marta."
+},
+{
+"id": "6d410e7f38c172",
+"v": "luca",
+"t": "sanzionato,",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Sanzionato!"
+},
+{
+"id": "06d2618cf8a989",
+"v": "luca",
+"t": "sequestrate le ceste,",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Sequestrate le ceste"
+},
+{
+"id": "d7d5f00719916a",
+"v": "luca",
+"t": "Siamo dietro di voi, lo chiudiamo.",
+"acc": 0.98,
+"pace": 22.5,
+"tries": 1,
+"heard": " Siamo dietro di voi e lo chiudiamo!"
+},
+{
+"id": "b9265da4afe079",
+"v": "luca",
+"t": "Siamo in zona, ci pensiamo noi.",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " Siamo in zona, ci pensiamo noi."
+},
+{
+"id": "8bf25023e951d2",
+"v": "luca",
+"t": "Siamo sul posto.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Siamo sul posto."
+},
+{
+"id": "73b7cc39561529",
+"v": "luca",
+"t": "solo danni leggeri,",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Solo danni leggeri"
+},
+{
+"id": "f4d62f60cc5176",
+"v": "luca",
+"t": "Spirito Santo.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Spirito Santo"
+},
+{
+"id": "ebeaee52f71f18",
+"v": "luca",
+"t": "trainata a riva,",
+"acc": 0.96,
+"pace": 15.8,
+"tries": 1,
+"heard": " Trainata arriva."
+},
+{
+"id": "c2671af208c149",
+"v": "luca",
+"t": "Tre Archi.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Tre archi!"
+},
+{
+"id": "2c3b761ffce24d",
+"v": "luca",
+"t": "Tronchetto.",
+"acc": 1.0,
+"pace": 19.6,
+"tries": 1,
+"heard": " Tronchetto!"
+},
+{
+"id": "59703566a27bf9",
+"v": "luca",
+"t": "Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Tronchetto Mercato"
+},
+{
+"id": "8a047969178b36",
+"v": "luca",
+"t": "tutti in salvo,",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Tutti in salvo!"
+},
+{
+"id": "3c110099f74993",
+"v": "luca",
+"t": "Tutto sotto controllo, bel lavoro.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Tutto sotto controllo.  Bell'avoro!"
+},
+{
+"id": "9e380cb71aae59",
+"v": "luca",
+"t": "usciti e sanzionati,",
+"acc": 1.0,
+"pace": 19.8,
+"tries": 1,
+"heard": " Usciti esanzionati."
+},
+{
+"id": "22a63f8651d0cf",
+"v": "luca",
+"t": "verbale fatto,",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " Verbale fatto"
+},
+{
+"id": "7a106b049a9874",
+"v": "luca",
+"t": "viabilità ripristinata,",
+"acc": 0.93,
+"pace": 16.1,
+"tries": 1,
+"heard": " Viabilitare ipristinata."
+},
+{
+"id": "9acdb7832e9282",
+"v": "luca",
+"t": "Zattere.",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " Zattere!"
+},
+{
+"id": "25f1a91f189126",
+"v": "luca",
+"t": "Zitelle.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Zitelle"
+}
+]
