@@ -938,13 +938,14 @@ class HudView(ctx: Context) : View(ctx) {
         ink.text.clearShadowLayer()
     }
 
-    /** alongside a police station: the way in (jobs/StationVisit), a small key low in the middle, clear of the wheel and the throttle */
+    /** alongside a police station: the way in (jobs/StationVisit), a key over the ones that leave the berth */
     private val stationKey = RectF()
     private fun drawStationKey() {
         if (com.blazebaal.venice.jobs.StationVisit.offer == null || Controls.screen != Screen.NONE) { stationKey.setEmpty(); return }
-        val kw = 172 * s; val kh = 40 * s; stationKey.set(width / 2f - kw / 2f, height - margin - kh, width / 2f + kw / 2f, height - margin)
+        // in the column of RIPARTI and FINE TURNO (core/PoliceBoxes), over them
+        val kr = width - margin - 170 * s; val kh = 34 * s; stationKey.set(kr - 124 * s, height - margin - 134 * s, kr, height - margin - 100 * s)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(225, 20, 52, 96); c.drawRoundRect(stationKey, kh / 2f, kh / 2f, ink.fill); ink.stroke.color = Color.argb(150, 150, 200, 255); ink.stroke.strokeWidth = 1.2f * s; c.drawRoundRect(stationKey, kh / 2f, kh / 2f, ink.stroke)
-        ink.label("ENTRA IN STAZIONE", stationKey.centerX(), stationKey.centerY() + 4.8f * s, 13f, Theme.TEXT, Paint.Align.CENTER)
+        ink.label("ENTRA", stationKey.centerX(), stationKey.centerY() + 4.4f * s, 13f, Theme.TEXT, Paint.Align.CENTER)
     }
     /** Event texts: big coloured words that fade + slide in, hold, and fade out. No boxes. */
     private fun drawEvents() {
@@ -959,6 +960,10 @@ class HudView(ctx: Context) : View(ctx) {
         val y = if (Settings.tutorial && tutorialHud.bottom > 0f) tutorialHud.bottom + 26 * s
                 else if (jobBanner.bottom > 0f) max(jobBanner.bottom + 30 * s, margin + 104 * s) + (if (GameState.hasWaypoint() && !GameState.wpJob) 60 * s else 0f)
                 else if (helm && !GameState.hasWaypoint()) margin + 27 * s else margin + 104 * s
+        val radio = com.blazebaal.venice.jobs.PoliceRun.let { p -> p.on && p.run == null && p.mission == null && p.line?.let { l -> val a = now - l.at; l.open && a < 26000L || a < 7000L + l.text.length * 40L } == true }; val under = if (radio) max(0f, jobBanner.bottom + 84 * s - y) else 0f
+        ink.c.save(); ink.c.translate(0f, under); try { eventLines(now, cur, out, outT0, y, helm) } finally { ink.c.restore() }
+    }
+    private fun eventLines(now: Long, cur: Events.E?, out: Events.E?, outT0: Long, y: Float, helm: Boolean) {
         // the one being replaced: lifts up a little, grows and fades out quickly
         if (out != null) {
             val k = ((now - outT0).toFloat() / Events.OUT_MS).coerceIn(0f, 1f)

@@ -42,7 +42,7 @@ object StationVisit {
     /** may you go in now? "" yes, else why not, to be shown */
     fun mayEnter(): String {
         val a = JobBook.active
-        return if (GameState.wrecked) "Prima rimetti in sesto la barca" else if (ArmedRun.a != null) "Non adesso: vi stanno sparando" else if (PoliceRun.run != null) "Prima chiudi l'inseguimento" else if (PoliceRun.mission != null) "Prima porta a termine la missione" else if (PoliceRun.lock != null) "Prima finisci il controllo" else if (a != null && a != "polizia" || GameState.taxiOn) "Prima finisci il turno che hai cominciato" else ""
+        return if (StationRun.aboard != null) "Prima consegna il fermato agli agenti sul pontile" else if (StationRun.life?.busy == true) "Aspetta che il fermato sia dentro" else if (StationRun.dock == StationRun.Dock.IN || StationRun.dock == StationRun.Dock.OUT) "Prima finisci la manovra" else if (GameState.wrecked) "Prima rimetti in sesto la barca" else if (ArmedRun.a != null) "Non adesso: vi stanno sparando" else if (PoliceRun.run != null) "Prima chiudi l'inseguimento" else if (PoliceRun.mission != null) "Prima porta a termine la missione" else if (PoliceRun.lock != null) "Prima finisci il controllo" else if (a != null && a != "polizia" || GameState.taxiOn) "Prima finisci il turno che hai cominciato" else ""
     }
     /** in through the door of [s]; false: not now, and the reason is on the screen */
     fun enter(s: Station.Site, x: Float = 0.75f, y: Float = 0f, yaw: Float = 0f): Boolean {

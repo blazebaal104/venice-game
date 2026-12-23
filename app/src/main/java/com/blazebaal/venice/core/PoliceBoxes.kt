@@ -16,6 +16,8 @@ class PoliceBoxes(val lay: HudSafe.Layout) {
     val fire get() = floatArrayOf(r - 124 * s, lay.h - lay.margin - 166 * s, r, lay.h - lay.margin - 4 * s)
     /** the big one at the foot: ACCOSTA! / ACCOSTA / FERMA */
     val main get() = floatArrayOf(r - 124 * s, lay.h - lay.margin - 50 * s, r, lay.h - lay.margin - 4 * s)
+    /** over it, moored at a station: the shift ends here */
+    val end get() = floatArrayOf(r - 124 * s, lay.h - lay.margin - 92 * s, r, lay.h - lay.margin - 58 * s)
     val siren get() = key(0)
     val lamp get() = key(1)
     /** the scanner's button */
