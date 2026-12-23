@@ -62,6 +62,8 @@ object PoliceVoice {
         queue.add(Line(who, other, text, level, at, count++))
     }
     val speaking get() = now != null
+    /** the self-test's: every sample found and decoded here on the phone? What is wrong, or "" ([says] how long they last) */
+    fun check(says: (String) -> Unit): String { val b = book ?: return "no index"; val o = StringBuilder(); var bad = ""; for ((n, t, w) in SAMPLES) { val f = b.find(w.book, t); val s = f.pieces.sumOf { decode(it).size } / RATE.toFloat(); o.append("$n %.1f s, ".format(s)); if (f.share < 0.99f || s < t.length / 30f || s > t.length / 5f) bad += "$n: share ${f.share}, $s s; " }; says(o.toString()); return bad }
 
     private fun play(l: Line) {
         val age = (System.currentTimeMillis() - l.born) / 1000f; if (age > (when (l.level) { CHAT -> 5f; TALK -> 7f; CALL -> 14f; else -> 6f })) return

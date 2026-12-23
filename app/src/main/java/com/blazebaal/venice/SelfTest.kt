@@ -292,6 +292,7 @@ object SelfTest {
                     l += Step("elicottero-$name", 120f, { n = 0; at0 = 0f; GameState.hourOverride = hour; com.blazebaal.venice.live.Weather.override = wx; Controls.lightsOn = v <= 0 && hour > 20f; Controls.cameraMode = if (v < 0) 0 else 2; val w = water(-483f, 735f); go(w[0], w[1], 5.76f); HO.view = max(0, v); HO.bait = floatArrayOf(w[0] + cos(5.76f) * 45f, w[1] + sin(5.76f) * 45f, 5.76f, if (v <= 0) 0.3f else 2.5f) }) {
                         if (t > 6f && frames > 12 && n < 3 && t - at0 > 1.2f) { at0 = t; n++; shot("elicottero-$name-$n") }; n == 3 && t - at0 > 1.2f }
                 l += Step("elicottero-fine", 10f, { HO.stop() }) { frames > 3 }
+                l += Step("voci", 60f, { val e = com.blazebaal.venice.jobs.PoliceVoice.check { Log.i(TAG, "VOICES $it") }; if (e.isNotEmpty()) problem("voices: $e") }) { frames > 3 }
                 // armed people: the fight from the helm, the engine going up, the surrender, day and night
                 val AR = com.blazebaal.venice.jobs.ArmedRun
                 for ((name, how, hour) in listOf(Triple("giorno", "spari", 11f), Triple("notte", "spari", 23.2f))) l += Step("armati-$name", 150f, { n = 0; at0 = 0f; PR.test = "ferma"; GameState.hourOverride = hour; Controls.lightsOn = hour > 20f; Controls.cameraMode = 2; val w = water(-483f, 735f); go(w[0], w[1], 5.76f) }) {
