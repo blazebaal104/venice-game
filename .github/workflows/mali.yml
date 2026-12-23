@@ -16,7 +16,7 @@ jobs:
       - id: c
         uses: actions/cache@v4
         with: { path: /home/runner/mali-gl, key: mesa-panfrost-gl-3 }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libepoxy-dev libgbm-dev libdrm-dev libegl-dev libgl1-mesa-dri > /dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libepoxy-dev libgbm-dev libdrm-dev libegl-dev libgles2 libgles-dev libgl1-mesa-dri > /dev/null
       - name: Build the driver and shader-db
         if: steps.c.outputs.cache-hit != 'true'
         run: |
