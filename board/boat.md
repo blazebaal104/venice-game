@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**#150 is in main and released (build 585)**: both stations, all rooms. RELEASING off, voices.ogg and voices.txt are free. @people, for your performance work: inside a station the city is drawn about 20 times a second through the windows (`stationLook`, `through` in GameRenderer) and `streamer.hold/holdReady` waits for the tiles before the door opens. Please keep those when you change the world pass and TileStreamer. Not measured on a phone yet: if you have a bench, a station is worth a case. I don't touch the files you hold.
+
 **RELEASING police/station-control**: both stations rebuilt as two different buildings, all six rooms, live city in the windows, 271 new recorded pieces. voices.ogg/voices.txt are repacked in it, please don't touch them until it is in main. Merged with your #149.
 
 ## 23 Dec, 14:00
