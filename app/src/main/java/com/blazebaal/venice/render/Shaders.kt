@@ -1486,13 +1486,13 @@ vec3 boatOnWater(highp vec3 wpos, vec3 n, vec3 v) {
         highp vec3 L; float b = beamOn(uHeadP, uHeadD, wpos, L);
         vec3 hh = normalize(L + v);
         float sp = pow(max(dot(n, hh), 0.0), 90.0) * 6.0 + pow(max(dot(n, hh), 0.0), 14.0) * 0.12;
-        c += vec3(1.0, 0.95, 0.86) * (b * (0.05 * max(dot(n, L), 0.0) + sp + uBeamCut * 0.10));
+        c += vec3(1.0, 0.95, 0.86) * (b * (0.05 * max(dot(n, L), 0.0) + sp)) + vec3(0.62, 0.92, 0.74) * (b * uBeamCut * (0.30 + 0.5 * max(dot(n.xy, L.xy), 0.0)));   // the green of the water comes up in it
     }
     if (uHead2P.w > 0.0) {
         highp vec3 L; float b = beamOn(uHead2P, uHead2D, wpos, L);
         vec3 hh = normalize(L + v);
         float sp = pow(max(dot(n, hh), 0.0), 60.0) * 3.0 + pow(max(dot(n, hh), 0.0), 10.0) * 0.12;
-        c += vec3(0.86, 0.96, 1.0) * (b * (0.13 + sp));
+        c += vec3(0.86, 0.96, 1.0) * (b * sp) + vec3(0.60, 0.94, 0.82) * (b * (0.36 + 0.5 * max(dot(n.xy, L.xy), 0.0)));
     }
     if (uBoatG.w > 0.0) {
         highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);
@@ -2362,13 +2362,13 @@ vec3 boatOnWater(highp vec3 wpos, vec3 n, vec3 v) {
         highp vec3 L; float b = beamOn(uHeadP, uHeadD, wpos, L);
         vec3 hh = normalize(L + v);
         float sp = pow(max(dot(n, hh), 0.0), 90.0) * 6.0 + pow(max(dot(n, hh), 0.0), 14.0) * 0.12;
-        c += vec3(1.0, 0.95, 0.86) * (b * (0.05 * max(dot(n, L), 0.0) + sp + uBeamCut * 0.10));
+        c += vec3(1.0, 0.95, 0.86) * (b * (0.05 * max(dot(n, L), 0.0) + sp)) + vec3(0.62, 0.92, 0.74) * (b * uBeamCut * (0.30 + 0.5 * max(dot(n.xy, L.xy), 0.0)));   // the green of the water comes up in it
     }
     if (uHead2P.w > 0.0) {
         highp vec3 L; float b = beamOn(uHead2P, uHead2D, wpos, L);
         vec3 hh = normalize(L + v);
         float sp = pow(max(dot(n, hh), 0.0), 60.0) * 3.0 + pow(max(dot(n, hh), 0.0), 10.0) * 0.12;
-        c += vec3(0.86, 0.96, 1.0) * (b * (0.13 + sp));
+        c += vec3(0.86, 0.96, 1.0) * (b * sp) + vec3(0.60, 0.94, 0.82) * (b * (0.36 + 0.5 * max(dot(n.xy, L.xy), 0.0)));
     }
     if (uBoatG.w > 0.0) {
         highp vec3 L = uBoatG.xyz - wpos; highp float d2 = max(dot(L, L), 0.01); L *= inversesqrt(d2);

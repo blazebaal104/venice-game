@@ -235,7 +235,7 @@ object SelfTest {
             }
         }
         val all = listOf("taxi", "pesca", "traghetto", "polizia", "ambulanza", "merci"); val menu = only.isEmpty() || only == "menu"
-        val ids = if (only.isEmpty()) all else all.filter { it == only }
+        val arm = only == "armati"; val ids = if (only.isEmpty()) all else if (arm) listOf("polizia") else all.filter { it == only }
         val lagoon = at(45.42650, 12.35200)                                // the open water south of San Marco, room to run
         l += Step("pronti", 90f, { Settings.character = Look("rb_m01").encode(); Settings.damage = true; Settings.showFps = true; Controls.screen = Screen.NONE; GameState.hourOverride = 15f }) { frames > 25 && !GameState.loading }
         if (menu) for (id in all) hold("lavori-$id", 3.5f, ready = { frames > 24 }) { Controls.screen = Screen.JOBS; jobsCard = id }
@@ -272,6 +272,7 @@ object SelfTest {
             if (id == "polizia") {
                 // a boat of the traffic stopped, its people in motion from outside and through your eyes; then people in the water
                 val PR = com.blazebaal.venice.jobs.PoliceRun; var n = 0; var at0 = 0f
+                if (!arm) {
                 l += Step("controllo-cerca", 240f, { JB.testLevels = -1; helm(0f, 0f); Controls.cameraMode = 0; val w = water(-330f, 380f); go(w[0], w[1], 0.7f); at0 = 0f }) {
                     if (PR.run == null && t > 12f && t - at0 > 4f) { at0 = t; PR.testLock()?.let { k -> if (k.dist > 26f) { val w = water(k.x - cos(k.pose[2]) * 16f, k.y - sin(k.pose[2]) * 16f); go(w[0], w[1], k.pose[2]) } else PR.tapStop = true } }
                     val r = PR.run; if (r != null && r.phase == PH.FLEE) { problem("ran away"); true } else r?.phase == PH.STOPPED }
@@ -286,6 +287,8 @@ object SelfTest {
                 // the searchlight by the lights' switch: off and on, from outside and from the helm, on a clear night and in the fog, in a canal
                 for ((name, cam, on, wx, place) in listOf(Lamp("spento", 0, false, 0, 0), Lamp("notte", 0, true, 0, 0), Lamp("notte-timone", 2, true, 0, 0), Lamp("nebbia", 0, true, 1, 0), Lamp("nebbia-timone", 2, true, 1, 0), Lamp("canale", 0, true, 0, 1), Lamp("canale-timone", 2, true, 0, 1)))
                     l += Step("faro-$name", 90f, { n = 0; GameState.hourOverride = 23.2f; com.blazebaal.venice.live.Weather.override = if (wx == 1) 5 else 1; Controls.cameraMode = cam; Controls.lightsOn = on; val w = if (place == 1) water(-1146f, 1143f) else water(-483f, 735f); go(w[0], w[1], if (place == 1) 2.62f else 5.76f) }) { if (t > 7f && frames > 14 && n == 0) { n = 1; at0 = t; shot("faro-$name") }; n == 1 && t - at0 > 1.2f }
+                l += Step("faro-fine", 10f, { GameState.hourOverride = 15f; com.blazebaal.venice.live.Weather.override = 0; Controls.lightsOn = false; Controls.cameraMode = 0 }) { frames > 4 }
+                } else {
                 // the helicopter: near it by day and by night, from the water, from away, and as you see it from the helm and from behind your boat
                 val HO = com.blazebaal.venice.jobs.HeliOps
                 for ((name, v, hour, wx) in listOf(Fly("giorno-davanti", 1, 11f, 1), Fly("giorno-dietro", 2, 11f, 1), Fly("giorno-sotto", 3, 11f, 1), Fly("notte-davanti", 1, 23.2f, 1), Fly("notte-acqua", 4, 23.2f, 1), Fly("notte-lontano", 5, 23.2f, 1), Fly("nebbia-lontano", 5, 23.2f, 5), Fly("notte-timone", 0, 23.2f, 1), Fly("notte-barca", -1, 23.2f, 1)))
@@ -300,8 +303,9 @@ object SelfTest {
                     n > 14 && t - at0 > 1.2f }
                 l += Step("armati-motore", 120f, { n = 0; at0 = 0f; PR.test = "motore" }) { if (AR.cut >= 0f && n < 9 && t - at0 > 0.35f) { at0 = t; n++; shot("armati-motore-$n") }; n >= 9 || n > 0 && AR.cut < 0f || t > 100f }
                 l += Step("armati-resa", 160f, { n = 0; at0 = 0f; PR.test = "resa" }) { val a = AR.a; if (a != null && a.step >= com.blazebaal.venice.core.Armed.Step.SURRENDER && n < 16 && t - at0 > 0.7f) { at0 = t; n++; if (n == 1) { val b = a.p.boat; val w = water(b.x - sin(b.heading) * 9f, b.y + cos(b.heading) * 9f); go(w[0], w[1], atan2(b.y - w[1], b.x - w[0])) }; shot("armati-resa-$n") }; n >= 16 && t - at0 > 1.2f }
+                l += Step("armati-luce", 5f, { GameState.hourOverride = 15f; Controls.lightsOn = false }) { true }
                 l += Step("armati-fine", 10f, { PR.test = "ferma" }) { frames > 4 }
-                l += Step("faro-fine", 10f, { GameState.hourOverride = 15f; com.blazebaal.venice.live.Weather.override = 0; Controls.lightsOn = false; Controls.cameraMode = 0 }) { frames > 4 }
+                }
             }
             l += Step("fermo-$id", 40f, { JB.testLevels = -1; helm(0f, 0f) }) { t > 3f }
             if (id == "polizia") hold("cambia-turno", 4f, ready = { frames > 20 }) { Controls.screen = Screen.JOBS; jobsCard = "merci"; jobsAsk = "merci" }
