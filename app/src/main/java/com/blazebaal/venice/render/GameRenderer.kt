@@ -4064,7 +4064,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             fishing.fishes(vp, sunDir, litSun(k), sk, litCam()); resetState()
             fishing.faces(vp, litCam(), sk, DayCycle.night, 0.85f * k); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0)
         }
-        if (station.on) stationSafe("people") { val k = lowK(); station.draw(vp, sunDir, litSun(k), litSky(k), litCam(), seenFn); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0) }
+        if (station.on) stationSafe("people") { val k = lowK(); station.draw(vp, sunDir, litSun(k), litSky(k), litCam(), DayCycle.night, k / max(0.6f, nightExposure), seenFn); resetState(); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glActiveTexture(GL_TEXTURE0) }
         if (police.on) policeSafe("people and glass") {
             val k = lowK()
             moored?.catalog?.variants?.let { vs -> com.blazebaal.venice.jobs.PoliceRun.watch(npcIds, npcPoses, vp, boat.x, boat.y, world, vs, dt) }

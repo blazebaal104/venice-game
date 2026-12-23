@@ -268,7 +268,7 @@ object PoliceRun {
                 else if (tap == 2 || age > MISSION_S || run != null) { missionOffer = null; missionT = 300f + 240f * bigR.nextFloat(); if (tap == 2) { speak(PatrolRadio.YOU, "Centrale, non riusciamo. Mandate un'altra pattuglia.", null); line = null } }
                 return }
             if (run != null || going != null || next != null || Scope.active || !radioOn || gone != null && crate != null) return
-            missionT -= dt; val f = making
+            missionT -= dt; val f = making; if (StationRun.dock != StationRun.Dock.OFF) { missionT = max(missionT, 14f); return }      // not while you lie at the station
             if (missionT <= 0f && f == null) { val x = boat.x; val y = boat.y; val pts = (JobPoints.points ?: return).filter { it.name.isNotBlank() }; val k = PoliceMission.pick(bigR, dark(), lastBig); val sd = bigR.nextLong(); val nt = dark(); val tp = JobRules.boats["polizia"]?.topKmh(JobBook.lv(def, 0)) ?: 110f
                 making = exec.submit<PoliceMission?> { try { PoliceMission(k, world, pts, sd, x, y, nt, tp) } catch (t: Throwable) { android.util.Log.e("Venice", "mission", t); null } } }
             else if (f != null && f.isDone) { making = null; missionT = 300f; val q = try { f.get() } catch (e: Exception) { null }; if (q != null) { missionOffer = MissionOffer(q); line = null; Audio.event(Audio.EV_RADIO, 1f); PoliceVoice.say("Centrale a pattuglia uno, intervento speciale. " + String.format(q.kind.call, q.from.name), PoliceVoice.ROOM, PoliceVoice.CALL) } }

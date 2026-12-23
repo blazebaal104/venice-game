@@ -36,11 +36,16 @@ class StationScene(private val ctx: Context) {
         else if (him != null && !l.busy) { him?.release(); him = null }
     }
     private fun visibleAt(l: StationLife, x: Float, y: Float, v: (Float, Float, Float) -> Boolean) = v(l.site.wx(x, y), l.site.wy(x, y), 2f)
-    fun draw(vp: FloatArray, sunDir: FloatArray, sun: FloatArray, sky: FloatArray, cam: FloatArray, visible: (Float, Float, Float) -> Boolean) {
-        val l = of ?: return; if (!near) return; val k = people ?: return
+    private val dirN = FloatArray(3); private val colN = FloatArray(3); private val skyN = FloatArray(3)
+    /** [night] 0..1, [k] the picture's scale: after dark the pontoon's lamps light them, from above and the quay's side */
+    fun draw(vp: FloatArray, sunDir0: FloatArray, sun0: FloatArray, sky0: FloatArray, cam: FloatArray, night: Float, k0: Float, visible: (Float, Float, Float) -> Boolean) {
+        val l = of ?: return; if (!near) return; val k = people ?: return; val q = night.coerceIn(0f, 1f); val c = cos(l.site.rot); val s = sin(l.site.rot); val lx = 0.35f * c + 0.45f * s; val ly = 0.35f * s - 0.45f * c
+        dirN[0] = sunDir0[0] * (1f - q) + lx * q; dirN[1] = sunDir0[1] * (1f - q) + ly * q; dirN[2] = sunDir0[2] * (1f - q) + 0.82f * q; val n = sqrt(dirN[0] * dirN[0] + dirN[1] * dirN[1] + dirN[2] * dirN[2]).coerceAtLeast(1e-4f); for (i in 0..2) { dirN[i] /= n; colN[i] = sun0[i] * (1f - 0.7f * q) + LAMP[i] * q * k0; skyN[i] = sky0[i] + LAMP[i] * 0.22f * q * k0 }
+        val sunDir = dirN; val sun = colN; val sky = skyN
         for (i in k.indices) { val o = l.officers[i]; if (o.shown && k[i].ready && !(i == 2 && Settings.simple) && visibleAt(l, o.walk.x, o.walk.y, visible)) k[i].draw(vp, false, sunDir, sun, sky, cam, 1f) }
         val h = him; if (h != null && h.ready && l.hisShown) h.draw(vp, false, sunDir, sun, sky, cam, 1f)
     }
+    private val LAMP = floatArrayOf(0.62f, 0.50f, 0.33f)
     /** caps, radios, cuffs and the doors, with the generic program [p]; before the people: it dresses them too */
     fun things(p: Program, visible: (Float, Float, Float) -> Boolean) {
         val l = of ?: return; glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f)
