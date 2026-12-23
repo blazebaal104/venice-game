@@ -436,7 +436,9 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     // ---------------------------------------------------------------- drawing
-    private fun stopping() = com.blazebaal.venice.jobs.PoliceRun.on && !GameState.wrecked && Controls.screen == Screen.NONE && com.blazebaal.venice.jobs.PoliceRun.run?.let { it.phase == com.blazebaal.venice.core.Pursuit.Phase.CHECK && it.check != null || it.custody } == true
+    /** face to face with somebody you stopped, or away from the wheel for it: no wheel, no lever, no map. All of it, also the stops with only the papers' card (the wheel used to be drawn over that one) */
+    private fun stopping() = com.blazebaal.venice.jobs.PoliceRun.let { p -> p.on && !GameState.wrecked && Controls.screen == Screen.NONE && (p.away || p.run?.let { it.phase == com.blazebaal.venice.core.Pursuit.Phase.CHECK || it.custody } == true) }
+    private var stopWas = false
     private var hudBlurred = false
     /** the HUD fades back in (throttle, wheel, map) after a cutscene or a page, never pops on in one frame */
     private var hudHiddenWas = false; private var hudShownAt = 0L
@@ -449,7 +451,8 @@ class HudView(ctx: Context) : View(ctx) {
         // the cut to the engine: nothing but the picture
         if (com.blazebaal.venice.jobs.ArmedRun.cut >= 0f) { hudHiddenWas = true; postInvalidateOnAnimation(); return }
         // face to face with somebody you stopped: only the talk, no wheel, no lever, no map under it
-        if (stopping()) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); policeHud.draw(lay, margin); drawEvents(); ink.dp = base; postInvalidateOnAnimation(); return }
+        val stop = stopping(); if (stop && !stopWas) { release(-2); Controls.lever = 0f }; stopWas = stop
+        if (stop) { hudHiddenWas = true; c = canvas; ink.c = canvas; ink.dp = s; updateCutouts(); policeHud.draw(lay, margin); drawEvents(); ink.dp = base; postInvalidateOnAnimation(); return }
         val now = android.os.SystemClock.uptimeMillis()
         if (hudHiddenWas) { hudHiddenWas = false; hudShownAt = now }
         val f = ((now - hudShownAt) / 650f).coerceIn(0f, 1f)
@@ -513,7 +516,7 @@ class HudView(ctx: Context) : View(ctx) {
     private fun drawFps() {
         val t = "${GameState.fps.roundToInt()}/${com.blazebaal.venice.Thermal.fps()} FPS${when { com.blazebaal.venice.Thermal.step > 0 -> " · calore"; com.blazebaal.venice.Bench.testTarget == 0 && com.blazebaal.venice.Thermal.loadStep > 0 -> " · carico"; else -> "" }} · ${(GameState.renderScale * 100).roundToInt()}% · ${GameState.tilesLoaded} chunk"
         ink.text.setShadowLayer(3 * s, 0f, 1 * s, Color.BLACK)
-        ink.label(t, width - margin, margin + (if (jobBanner.bottom > 0f && Settings.online) 130 else 95) * s, 9f, Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensed)
+        ink.label(t, width - margin, margin + (if (com.blazebaal.venice.jobs.PoliceRun.on) 134 else if (jobBanner.bottom > 0f && Settings.online) 130 else 95) * s, 9f, Theme.TEXT_DIM, Paint.Align.RIGHT, Theme.condensed)
         ink.text.clearShadowLayer()
     }
 

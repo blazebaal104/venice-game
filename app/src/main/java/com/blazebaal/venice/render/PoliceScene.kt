@@ -18,7 +18,7 @@ class PoliceScene(private val ctx: Context) {
     private val made = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>()
     private val parts = HashMap<String, Mesh>(); private var asked = false; private var atlas = 0
     @Volatile private var gen = 0
-    private val names = listOf("launch_2", "launch_1", "launch_0", "glass", "wheel", "lever", "eng_single", "eng_twin", "eng_1", "eng_2", "eng_4", "eng_5", "gear_1", "gear_2", "gear_3", "gear_4", "gear_5", "radarbar",
+    private val names = listOf("launch_2", "launch_1", "launch_0", "door_1", "door_0", "glass", "doorglass", "wheel", "lever", "eng_single", "eng_twin", "eng_1", "eng_2", "eng_4", "eng_5", "gear_1", "gear_2", "gear_3", "gear_4", "gear_5", "radarbar",
         "fenders", "hull_1", "hull_2", "hull_3", "hull_4", "hull_5", "lamp", "lampon", "lens_l", "lens_r", "sweep", "blip", "crate", "laser", "papers", "interior_1", "interior_0", "tl_arm", "tl_screen", "tl_btn")
     private fun load() {
         if (asked) return
@@ -43,10 +43,10 @@ class PoliceScene(private val ctx: Context) {
         gen++; made.clear(); parts.values.forEach { it.release() }; parts.clear(); if (atlas != 0) glDeleteTextures(1, intArrayOf(atlas), 0); atlas = 0; asked = false
         hull?.release(); hull = null; hullFor = ""; outboard?.release(); outboard = null; outboardAsked = false
         kits.forEach { it.drop(true) }; helmsman?.kit = null; helmsman = null
-        dropCast(); fitLook.release(); crew?.release(); crew = null; prisoner?.release(); prisoner = null; prisonerLook = ""; custody = null; cuffsM?.release(); cuffsM = null; dropHandle(true); suspect?.shutdown(); suspect = null; mate?.release(); mate = null; officer?.release(); officer = null; feet = false; beamP = null; beamM?.release(); beamM = null
+        dropCast(); fitLook.release(); crew?.release(); crew = null; prisoner?.release(); prisoner = null; prisonerLook = ""; custody = null; cuffsM?.release(); cuffsM = null; dropHandle(true); suspect?.shutdown(); suspect = null; mate?.release(); mate = null; officer?.release(); officer = null; feet = false; seated(); beamP = null; beamM?.release(); beamM = null
     }
     /** the GL context is gone, and everything in it */
-    fun lost() { folk.lost(); art.lost(); players.forEach { it.dropContext() }; players.clear(); acts.clear(); ways.clear(); castOf = null; kits.forEach { it.drop(false) }; helmsman = null; fitLook.lost(); crew?.dropContext(); crew = null; prisoner?.dropContext(); prisoner = null; cuffsM = null; dropHandle(false); gen++; made.clear(); parts.clear(); atlas = 0; asked = false; hull = null; hullFor = ""; outboard = null; outboardAsked = false; suspect?.dropContext(); suspect = null; mate?.dropContext(); mate = null; officer?.dropContext(); officer = null; beamP = null; beamM = null }
+    fun lost() { folk.lost(); art.lost(); players.forEach { it.dropContext() }; players.clear(); acts.clear(); ways.clear(); castOf = null; kits.forEach { it.drop(false) }; helmsman = null; fitLook.lost(); crew?.dropContext(); crew = null; prisoner?.dropContext(); prisoner = null; cuffsM = null; dropHandle(false); gen++; made.clear(); parts.clear(); atlas = 0; asked = false; hull = null; hullFor = ""; outboard = null; outboardAsked = false; suspect?.dropContext(); suspect = null; mate?.dropContext(); mate = null; officer?.dropContext(); officer = null; seated(); beamP = null; beamM = null }
 
     // ---------------------------------------------------------------- the frame
     private val BAR = floatArrayOf(0.92f, 0f, 2.052f); private val LAMP = floatArrayOf(1.36f, 0f, 2.017f); private val RBAR = floatArrayOf(-0.46f, 0.50f, 2.457f)
@@ -62,6 +62,9 @@ class PoliceScene(private val ctx: Context) {
     private val xf = Mat4.HullTransform()
     private var time = 0f; private var wheel = 0f; private var throttle = 0f; private var aimYaw = 0f; private var aimPitch = 0f; private var hisWheel = 0f; private var lampOn = false
     private var flashL = false; private var flashR = false
+    /** from the wheel to the rail and back, through the cabin's door */
+    private val helmWalk = HelmWalk()
+    private fun seated() { helmWalk.reset(); PoliceRun.away = false }
     /** the officer has left the helm: the driver isn't drawn */
     var feet = false; private set
     val on get() = PoliceRun.on
@@ -81,7 +84,7 @@ class PoliceScene(private val ctx: Context) {
         if (p == null || p.phase != Pursuit.Phase.CHECK) { if (PoliceRun.swim.active) PoliceRun.swim.stop(); tipAt = null; p?.overboard = false }
         if (p?.armed == null && second != null) { second?.release(); second = null; onFeet = false }
         if (p == null || p.phase > Pursuit.Phase.LEAVE) { custody = null; p?.custody = false }
-        if (p == null) { outer = 0f; dropCast(); feet = false; officer?.release(); officer = null; return }
+        if (p == null) { outer = 0f; dropCast(); feet = false; seated(); officer?.release(); officer = null; return }
         val b = p.boat
         // ---- the boat it is after
         if (p.call.pose != null) { if (hull != null) { hull?.release(); hull = null; hullFor = "" }; cast(p, dt) } else { dropCast(); wantHull(p.call.model) }
@@ -136,6 +139,8 @@ class PoliceScene(private val ctx: Context) {
         val body = (if (reflection || shadow) parts["launch_2"] else if (simple) parts["launch_1"] else parts["launch_0"]) ?: parts["launch_1"] ?: parts["launch_2"] ?: return
         if (!shadow) { bindAtlas(p); glUniform4f(p.loc("uTilt"), 0f, 0f, 0f, 0f); p.f("uPaintOn", 0f); glUniform1f(p.loc("uDither"), 0f) }
         p.mat4("uModel", me); body.draw()
+        // the cabin's sliding door
+        (if (body === parts["launch_0"]) parts["door_0"] else parts["door_1"])?.let { p.mat4("uModel", at(me, -helmWalk.shift, -HelmWalk.DOOR_W * helmWalk.door, 0f)); it.draw(); p.mat4("uModel", me) }
         if (shadow) return
         if (!reflection) (if (near && !simple) parts["interior_0"] ?: parts["interior_1"] else parts["interior_1"])?.draw()
         val d = JobBook.POLICE; val e = JobBook.lv(d, 0); val g = JobBook.lv(d, 1); val h = JobBook.lv(d, 2)
@@ -260,7 +265,7 @@ class PoliceScene(private val ctx: Context) {
     fun screen(vp: FloatArray, aspect: Float, cam: FloatArray, sun: FloatArray, sunCol: FloatArray, sky: FloatArray, k: Float, night: Float) { if (have) art.draw(vp, me, cam, sun, sunCol, sky, k, night, aspect) }
     private val blipAt = FloatArray(3); private val GUN = floatArrayOf(1.62f, -0.26f, 1.27f)
     /** the cabin's panes and the spray screen (the tint program bound, uVP set) */
-    fun glass(p: Program) { if (!have || Scope.outside) return; p.mat4("uModel", me); p.f("uDark", 0.12f); parts["glass"]?.draw() }
+    fun glass(p: Program) { if (!have || Scope.outside) return; p.mat4("uModel", me); p.f("uDark", 0.12f); parts["glass"]?.draw(); parts["doorglass"]?.let { p.mat4("uModel", at(me, -helmWalk.shift, -HelmWalk.DOOR_W * helmWalk.door, 0f)); it.draw() } }
 
     // ---------------------------------------------------------------- the other boat
     private var hull: HullModel? = null; private var hullFor = ""; private var outboard: Mesh? = null; private var outboardAsked = false
@@ -394,11 +399,20 @@ class PoliceScene(private val ctx: Context) {
         } else if (d > 210f) { suspect?.release(); mate?.let { it.release(); mate = null }; second?.let { it.release(); second = null; onFeet = false } } }
         // ---- the officer gets up to throw the line and look at the papers, then goes back to the wheel
         val up = p.phase == Pursuit.Phase.BOARD || p.phase == Pursuit.Phase.CHECK
-        if (p.phase == Pursuit.Phase.YIELD || p.phase == Pursuit.Phase.STOPPED || up || feet) {
+        if (p.phase == Pursuit.Phase.YIELD || p.phase == Pursuit.Phase.STOPPED || up || feet || helmWalk.away) {
             val o = officer ?: Actor(ctx).also { officer = it }; o.want(look)
             side = p.side; stood = if (up) stood + dt else 0f; act.ground = null; act.hold = -1; act.soft = false; act.clip = null; act.clipLegs = 0f; act.clipBack = 0f; val crossing = cross(p, dt, up)
+            // out to the rail as the boats come together, back to the wheel when it is over
+            val hw = helmWalk; o.bodyNow?.let { hw.tall = it.headUp }
+            if (up && !hw.away) { if (p.phase == Pursuit.Phase.CHECK || crossing) hw.atRail(side) else if (o.ready && p.phaseT >= p.getUp) hw.out(side) }
+            else if (hw.busy && crossing) hw.atRail(side)
+            else if (hw.step == HelmWalk.Step.RAIL && !up && !crossing) hw.home(act.x, act.y, act.yaw)
+            if (!crossing && !hw.away) sit()
+            hw.update(dt, act); if (hw.sound == 1) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_GRIP, 0.8f, me[12], me[13]) else if (hw.sound == 2) com.blazebaal.venice.audio.Audio.event(com.blazebaal.venice.audio.Audio.EV_DOCK, 0.25f, me[12], me[13]); hw.sound = 0
+            PoliceRun.away = hw.away && o.ready; if (hw.away && p.phase == Pursuit.Phase.LEAVE) p.waiting = true
             if (crossing) { }
-            else if (up && stood > 0.2f) {
+            else if (hw.busy || !hw.away) holding = false
+            else if (up) {
                 act.body = Act.Body.STAND; act.x = -1.95f; act.y = side * 0.66f; act.z = SOLE; act.yaw = if (out != null) atan2(faceP[1] - side * 0.66f, faceP[0] + 1.95f) else side * PI.toFloat() / 2f; act.stance = 0.34f
                 holding = p.phase == Pursuit.Phase.CHECK && p.phaseT > 1.4f
                 act.lookPitch = if (holding) 0.55f else 0.1f; act.bend = if (p.phase == Pursuit.Phase.BOARD) 0.10f else 0.03f
@@ -411,17 +425,19 @@ class PoliceScene(private val ctx: Context) {
                     hand.p[0] = -1.95f + side * 0.10f; hand.p[1] = side * (if (out) 1.18f else 1.00f); hand.p[2] = if (out) 1.28f else 1.36f; hand.back[0] = 0f; hand.back[1] = side; hand.back[2] = 0f; hand.axis[0] = 0f; hand.axis[1] = 0f; hand.axis[2] = 1f; act.right = hand
                 }
             } else {
-                act.body = Act.Body.SIT; act.x = -1.05f; act.y = 0.42f; act.z = SOLE; act.body = Act.Body.STAND; act.yaw = PI.toFloat(); act.left = null; act.right = null; act.bend = 0f; act.lookPitch = 0f; holding = false
+                holding = false
             }
             if (have) o.update(me, act, dt)
-            feet = o.ready && (up || walk.over || p.custody || p.over && p.auto != null)
+            feet = o.ready && (hw.away || walk.over || p.custody)
             // the eyes: yours, wherever your feet are
-            if (feet && !o.eye[0].isNaN() && (com.blazebaal.venice.ui.Controls.cameraMode == 2 || p.phase == Pursuit.Phase.CHECK || p.custody)) { talk = min(1f, talk + dt / 0.9f); val l = lookV; outer = (outer + dt / (if (swimming) 0.55f else -0.7f)).coerceIn(0f, 1f); if (swimming) chase(dt, chaseE, l) else if (crossing) walk.gaze(faceP[0], faceP[1], faceP[2], act.z + 1.62f, l) else if (out != null) { val gx = faceP[0] - act.x; val gy = faceP[1] - act.y; val gz = faceP[2] - 0.05f - (act.z + 1.62f); val gn = max(0.3f, sqrt(gx * gx + gy * gy + gz * gz)); l[0] = gx / gn; l[1] = gy / gn; l[2] = gz / gn }      // whoever came out to you, wherever they stand
+            if (feet && !o.eye[0].isNaN() && (com.blazebaal.venice.ui.Controls.cameraMode == 2 || p.phase == Pursuit.Phase.CHECK || p.custody)) { talk = min(1f, talk + dt / 0.9f); val l = lookV; outer = (outer + dt / (if (swimming) 0.55f else -0.7f)).coerceIn(0f, 1f); if (swimming) chase(dt, chaseE, l) else if (hw.busy) hw.gaze(act, l) else if (crossing) walk.gaze(faceP[0], faceP[1], faceP[2], act.z + 1.62f, l) else if (out != null) { val gx = faceP[0] - act.x; val gy = faceP[1] - act.y; val gz = faceP[2] - 0.05f - (act.z + 1.62f); val gn = max(0.3f, sqrt(gx * gx + gy * gy + gz * gz)); l[0] = gx / gn; l[1] = gy / gn; l[2] = gz / gn }      // whoever came out to you, wherever they stand
                 else { l[0] = cos(act.yaw); l[1] = sin(act.yaw); l[2] = -0.12f }
                 val q = 1f - exp(-dt * (if (swimming) 14f else 5f)); val ok = outer * outer * (3f - 2f * outer); if (outer > 0f) for (i in 0..2) eyeTo[i] = o.eye[i] + ((me[i] * chaseE[0] + me[4 + i] * chaseE[1] + me[8 + i] * chaseE[2] + me[12 + i]) - o.eye[i]) * ok else o.eye.copyInto(eyeTo); val fw = 0.07f * (1f - ok); val dl = max(0.2f, hypot(l[0], l[1])); eyeTo[0] += (me[0] * l[0] + me[4] * l[1]) / dl * fw; eyeTo[1] += (me[1] * l[0] + me[5] * l[1]) / dl * fw; for (i in 0..2) { val g = me[i] * l[0] + me[4 + i] * l[1] + me[8 + i] * l[2]; talkDir[i] += (g - talkDir[i]) * (if (talk < 0.05f) 1f else q); talkEye[i] = if (talkEye[i].isNaN() || talk < 0.05f) eyeTo[i] else talkEye[i] + (eyeTo[i] - talkEye[i]) * (1f - exp(-dt * (if (outer > 0f) 20f else 12f))) } }
             else talk = max(0f, talk - dt / 0.6f)
-        } else { talk = 0f; talkEye[0] = Float.NaN; decksFor = null; feet = false; if (!up) officer?.let { it.release(); officer = null } }
+        } else { talk = 0f; talkEye[0] = Float.NaN; decksFor = null; feet = false; seated(); if (!up) officer?.let { it.release(); officer = null } }
     }
+    /** in the seat, the hands on the wheel, ready to get up */
+    private fun sit() { val q = HelmWalk.SEAT; act.body = Act.Body.SIT; act.x = q[0]; act.y = q[1]; act.z = q[2]; act.seat = q[2] - SOLE; act.yaw = 0f; act.left = null; act.right = null; act.bend = 0.10f; act.twist = 0f; act.lean = 0f; act.side = 0f; act.lookYaw = 0f; act.lookPitch = 0.1f; act.stance = 0.26f }
     // ---------------------------------------------------------------- armed (core/Armed): one at the wheel, one with the gun; then both on their feet, giving up
     /** what draws guns, flashes and holes, from the renderer */ var armed: ArmedScene? = null
     private var second: Actor? = null; private val gives = arrayOf(Surrender(0), Surrender(1)); private val giveActs = arrayOf(Act(), Act()); private val fell = BooleanArray(2); private var onFeet = false; private var givesOf: Armed? = null
