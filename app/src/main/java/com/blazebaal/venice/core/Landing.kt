@@ -111,7 +111,7 @@ class NetSim {
         for (i in 0 until F - 2) { val a = i * 3; val b = a + 6; val dx = fp[b] - fp[a]; val dy = fp[b + 1] - fp[a + 1]; val dz = fp[b + 2] - fp[a + 2]; val d = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-5f); val least = l * 1.84f; if (d >= least) continue; val g = (d - least) / d * 0.35f
             fp[a] += dx * g; fp[a + 1] += dy * g; fp[a + 2] += dz * g; fp[b] -= dx * g; fp[b + 1] -= dy * g; fp[b + 2] -= dz * g }
     }
-    private fun tether() { val dx = fp[0] - tip[0]; val dy = fp[1] - tip[1]; val dz = fp[2] - tip[2]; val d = sqrt(dx * dx + dy * dy + dz * dz); if (d > line) { val g = line / d; fp[0] = tip[0] + dx * g; fp[1] = tip[1] + dy * g; fp[2] = tip[2] + dz * g } }
+    private fun tether() { val dx = fp[0] - tip[0]; val dy = fp[1] - tip[1]; val dz = fp[2] - tip[2]; val d = sqrt(dx * dx + dy * dy + dz * dz); if (d > line) { val g = max(line / d, 1f - 0.02f / d); fp[0] = tip[0] + dx * g; fp[1] = tip[1] + dy * g; fp[2] = tip[2] + dz * g } }
     /** each piece of the fish against the bag's faces and the hoop. In the bag it stays on its inner side, out of it on the outer */
     private fun touch(last: Boolean) {
         var most = 0f
@@ -193,7 +193,7 @@ class Landing(private val rnd: java.util.Random) {
     private val from = FloatArray(3); private val fromN = FloatArray(3); private var time = 0f
     val holding get() = step != Step.DONE
     /** where the person stands for it: up against the side (x, o) */
-    val standX get() = x0; val standO get() = min(inner - 0.24f, max(stand, inner - 0.34f))
+    val standX get() = x0; val standO get() = stand      // (the place each deck was measured for: clear of seats, boxes and the side)
     /** the boat: how far out its side is and where the gunwale's inner edge, how high; the floor; where you stand */
     fun place(outer: Float, inner: Float, rail: Float, floor: Float, x: Float, o: Float) { side1 = outer; this.inner = inner; this.rail = rail; this.floor = floor; x0 = x; stand = o }
     private fun go(s: Step) { step = s; t = 0f; c.copyInto(from); n.copyInto(fromN) }
@@ -202,11 +202,13 @@ class Landing(private val rnd: java.util.Random) {
     fun start(cm: Float, kg: Float, girth: Float, strength: Float, easy: Boolean) {
         sim.size(cm, kg, girth); sim.reset(); this.strength = strength; this.easy = easy; tries = 0; out = Out.NONE; strain = 0f; time = 0f; splash = 0f; wasIn = false
         sim.rail0 = inner - 0.04f; sim.rail1 = side1; sim.railZ = rail; sim.floor = floor; sim.bodyX = standX; sim.bodyO = standO
-        sim.fish = true; sim.hooked = true; sim.inside = false; sim.put(x0 + 0.25f, side1 + 0.95f, -0.10f); sim.tip[0] = x0 + 0.1f; sim.tip[1] = standO + 1.2f; sim.tip[2] = floor + 3.4f
+        sim.fish = true; sim.hooked = true; sim.inside = false; sim.put(x0 + 0.20f, side1 + 0.70f, -0.10f); sim.tip[0] = x0 + 0.1f; sim.tip[1] = standO + 1.2f; sim.tip[2] = floor + 3.4f
         aimX = -0.45f; aimO = 0.55f; long = 0f; rest.copyInto(c); n[0] = 0f; n[1] = 0f; n[2] = 1f; gx = x0 + 0.2f; go = side1 + 0.6f; calm = 2.2f; go(Step.FETCH)
     }
     /** let go of the net: up with it */
     fun lift() { if (step == Step.AIM && t > 0.25f) go(Step.LIFT) }
+    /** a careful hand for the tests and the game's own trial run: the hoop under the middle of the fish, a moment to settle, up */
+    fun pilot() { if (step != Step.AIM) return; val f = sim.fp; val fx = (f[6] + f[9]) / 2; val fo = (f[7] + f[10]) / 2; aimX = (fx - standX).coerceIn(-0.95f, 0.95f); aimO = ((fo - side1 - sim.r * 0.75f) / 0.95f).coerceIn(0f, 1f); if (t > 0.9f && hypot(c[0] - fx, c[1] - fo) < max(0.06f, sim.r * 0.4f)) lift() }
     fun abort() { step = Step.DONE; sim.fish = false; sim.reset() }
 
     fun update(dt: Float, water: Float) {
@@ -216,15 +218,16 @@ class Landing(private val rnd: java.util.Random) {
         val tired = 0.35f + 0.65f * strength
         // ---- the fish: it lies on the short line, tired; now and then it tries again
         if (step.ordinal <= Step.BACK.ordinal) {
-            wander -= dt; if (wander <= 0f) { wander = 1.2f + 1.6f * rnd.nextFloat(); gx = x0 + (rnd.nextFloat() - 0.5f) * 1.0f; go = side1 + 0.30f + s.r + 0.55f * rnd.nextFloat(); gz = water - 0.06f - 0.12f * rnd.nextFloat() }
-            calm -= dt; if (calm <= 0f && flurry <= 0f && step != Step.LIFT) { flurry = 0.5f + 0.6f * strength; calm = (if (easy) 6f else 3.2f) + 3f * rnd.nextFloat(); gx = x0 + (if (rnd.nextBoolean()) 0.9f else -0.9f); go = side1 + 1.1f; gz = water - 0.5f; splashAtFish(0.35f + 0.5f * strength) }
+            wander -= dt; if (wander <= 0f) { wander = 1.2f + 1.6f * rnd.nextFloat(); gx = x0 + (rnd.nextFloat() - 0.5f) * 0.9f; go = side1 + 0.30f + s.r + 0.40f * rnd.nextFloat(); gz = water - 0.06f - 0.12f * rnd.nextFloat() }
+            calm -= dt; if (calm <= 0f && flurry <= 0f && step != Step.LIFT) { flurry = 0.5f + 0.6f * strength; calm = (if (easy) 6f else 3.2f) + 3f * rnd.nextFloat(); gx = x0 + (if (rnd.nextBoolean()) 0.6f else -0.6f); go = side1 + 0.90f; gz = water - 0.5f; splashAtFish(0.35f + 0.5f * strength) }
             flurry = max(0f, flurry - dt); s.goal[0] = gx; s.goal[1] = go; s.goal[2] = gz; s.push = if (flurry > 0f) 7f * tired else 0.9f; s.wild = if (flurry > 0f) 0.9f * tired else 0.10f
-            s.line = dist(s.tip, gx, go, water - 0.05f).coerceAtLeast(0.5f) + (if (flurry > 0f) 0.35f else 0.05f)
+            // the line gives and is drawn in at a hand's pace: the fish is led, never snatched
+            val want = dist(s.tip, gx, go, water - 0.05f).coerceAtLeast(0.5f) + (if (flurry > 0f) 0.35f else 0.05f); val now = dist(s.tip, f[0], f[1], f[2]); if (s.line < now) s.line = now; s.line += (want - s.line).coerceIn(-0.55f * dt, 1.6f * dt)
         }
         when (step) {
             Step.FETCH -> { // up from where it lies, over the side, head first into the water beside the fish
-                val a = sm(t / 0.55f); val b = sm((t - 0.50f) / 0.75f); val d = sm((t - 1.10f) / 0.6f); long = sm((t - 0.3f) / 0.8f); val high = max(rail + s.deep * 1.18f + 0.08f, floor + 0.9f)
-                val mx = from[0] + (ax - from[0]) * b; val my = from[1] + (ao - from[1]) * b; put(mx, my, (from[2] + (high - from[2]) * a) * (1f - d) + dn * d); tilt(0.35f * b, d); if (t > 1.75f) go(Step.AIM) }
+                val u = t - PICK_S; val a = sm(u / 0.55f); val b = sm((u - 0.50f) / 0.75f); val d = sm((u - 1.10f) / 0.6f); long = sm((u - 0.3f) / 0.8f); val high = max(rail + s.deep * 1.18f + 0.08f, floor + 0.9f)
+                val mx = from[0] + (ax - from[0]) * b; val my = from[1] + (ao - from[1]) * b; put(mx, my, (from[2] + (high - from[2]) * a) * (1f - d) + dn * d); tilt(0.35f * b, d); if (u > 1.75f) go(Step.AIM) }
             Step.AIM -> { val k = 1f - exp(-dt * 7f); val v = 1.5f * dt; put(c[0] + ((ax - c[0]) * k).coerceIn(-v, v), c[1] + ((ao - c[1]) * k).coerceIn(-v, v), c[2] + (dn - c[2]) * k); tilt(0.30f, 1f) }
             Step.LIFT -> { // up from below; a little help sideways, as an eye on it gives
                 val u = sm(t / LIFT_S); val help = (if (easy) 0.55f else 0.28f) * dt; val mx = (f[6] + f[9]) / 2; val my = (f[7] + f[10]) / 2; put(c[0] + (mx - c[0]).coerceIn(-help, help), c[1] + (my - c[1]).coerceIn(-help, help).let { if (c[1] + it < side1 + s.r + 0.03f) max(0f, it) else it }, from[2] + (water + 0.17f - from[2]) * u); tilt(0.30f * (1f - u), 1f)
@@ -232,7 +235,7 @@ class Landing(private val rnd: java.util.Random) {
                 if (t > LIFT_S + 0.10f && s.inside) go(Step.RAISE) else if (t > LIFT_S + 0.40f) missed() }
             Step.BACK -> { val u = sm(t / 0.55f); put(from[0] + (ax - from[0]) * u, from[1] + (ao - from[1]) * u, from[2] + (dn - from[2]) * u); tilt(0.30f * u, 1f); if (t > 0.55f) go(Step.AIM) }
             Step.RAISE -> { // out of the water with its weight in it, high enough over the gunwale, in
-                val w = (0.25f + 0.75f * (s.kg / 3f).coerceIn(0f, 1f)); val secs = 1.2f + 0.9f * w; val a = sm(t / (secs * 0.62f)); val b = sm((t - secs * 0.50f) / (secs * 0.5f)); val top = rail + s.deep * 1.18f + 0.07f; strain = w * (1f - 0.6f * b)
+                val w = (0.25f + 0.75f * (s.kg / 3f).coerceIn(0f, 1f)); val secs = 1.2f + 0.9f * w; val a = sm(t / (secs * 0.62f)); val b = sm((t - secs * 0.50f) / (secs * 0.5f)); val top = max(rail + s.deep * 1.18f + 0.07f, floor + 0.56f + s.deep); strain = w * (1f - 0.6f * b)
                 val shake = 0.012f * w * sin(time * 17f) * (1f - b); val inn = max(inner - 0.10f - s.r * 0.25f, standO + s.bodyR + s.r + 0.09f)
                 put(from[0] + (x0 - 0.10f - from[0]) * b, from[1] + (side1 + s.r + 0.06f - from[1]) * a * (1f - b) + (inn - from[1]) * b, from[2] + (top - from[2]) * a + shake); tilt(0f, 1f); long = 1f - b
                 s.hooked = false; s.push = 0f; s.wild = (0.9f * tired * exp(-t * 0.55f)); if (t > secs + 0.25f) { go(Step.TAKE) } }
@@ -241,10 +244,10 @@ class Landing(private val rnd: java.util.Random) {
                 if (t > TAKE_AT && !wasIn) { wasIn = true; s.fish = false; s.inside = false }
                 if (t > TAKE_S) { out = Out.ABOARD; go(Step.STOW) } }
             Step.STOW -> { // two shakes over the side, and down where it lies
-                val a = sm((t - 0.9f) / 0.9f); val sh = if (t < 0.9f) 0.05f * sin(t * 21f) * (1f - t / 0.9f) else 0f; put(from[0] + (rest[0] - from[0]) * a, from[1] + (rest[1] - from[1]) * a, from[2] + (rest[2] + 0.03f - from[2]) * a + sh + 0.10f * sin(PI.toFloat() * a)); if (t > STOW_S) step = Step.DONE }
+                val a = sm((t - 1.2f) / 0.9f); val sh = if (t < 0.9f) 0.05f * sin(t * 21f) * (1f - t / 0.9f) else 0f; put(from[0] + (rest[0] - from[0]) * a, from[1] + (rest[1] - from[1]) * a, from[2] + (rest[2] + 0.03f - from[2]) * a + sh + 0.10f * sin(PI.toFloat() * a)); if (t > STOW_S) step = Step.DONE }
             Step.DONE -> {}
         }
-        s.laid = step == Step.FETCH && t < 0.45f || step == Step.STOW && t > 1.0f
+        s.laid = step == Step.FETCH && t < PICK_S + 0.45f || step == Step.STOW && t > 1.3f
         s.update(dt, c, n, water)
         // breaking the surface
         if (step == Step.RAISE && t - dt <= 0f) splashAtFish(0.4f + 0.4f * strength)
@@ -254,7 +257,7 @@ class Landing(private val rnd: java.util.Random) {
         tries++; val hit = sim.bumped; val r = rnd.nextFloat(); splashAtFish(0.6f + 0.4f * strength)
         if (hit > 0.05f && !easy && r < 0.10f + 0.10f * tries + 0.12f * strength) { out = Out.OFF; sim.hooked = false; go(Step.STOW); return }
         if (tries >= (if (easy) 4 else 2)) { out = Out.AWAY; go(Step.STOW); return }
-        flurry = 0.9f; calm = 4f; gx = x0 + (if (r < 0.5f) 0.9f else -0.9f); go = side1 + 1.15f; gz = -0.55f; go(Step.BACK)
+        flurry = 0.9f; calm = 4f; gx = x0 + (if (r < 0.5f) 0.65f else -0.65f); go = side1 + 0.95f; gz = -0.55f; go(Step.BACK)
     }
     fun taken(): Out { val o = out; out = Out.NONE; return o }
     private fun splashAtFish(k: Float) { splash = k; for (i in 0..2) splashAt[i] = sim.fp[6 + i] }
@@ -262,7 +265,7 @@ class Landing(private val rnd: java.util.Random) {
     private fun put(x: Float, o: Float, z: Float) { c[0] = x; c[1] = o; c[2] = z }
     /** the opening: up, leaning outwards by [a] */
     private fun tilt(a: Float, k: Float) { n[0] = 0f; n[1] = sin(a) * k; n[2] = cos(a * k); val l = sqrt(n[1] * n[1] + n[2] * n[2]); n[1] /= l; n[2] /= l }
-    companion object { const val LIFT_S = 0.48f; const val TAKE_AT = 1.7f; const val TAKE_S = 2.7f; const val STOW_S = 1.9f
+    companion object { const val LIFT_S = 0.48f; const val TAKE_AT = 1.7f; const val TAKE_S = 2.7f; const val STOW_S = 2.9f; /** the step to where the net is kept, before it is lifted */ const val PICK_S = 0.65f
         /** half as thick as the body is long, by its shape (assets/jobs/fishing.txt) */
         fun girth(shape: String) = when (shape) { "eel" -> 0.030f; "flat" -> 0.065f; "junk" -> 0.16f; "cuttle" -> 0.15f; "mantis" -> 0.09f; "crab" -> 0.30f; else -> 0.095f } }
 }

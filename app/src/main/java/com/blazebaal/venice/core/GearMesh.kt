@@ -25,10 +25,11 @@ object GearMesh {
     fun hoop(t: Float): FloatArray { val m = MeshBuilder(9000); m.color(0.62f, 0.65f, 0.68f, 0.7f); val n = 48; val p = FloatArray((n + 1) * 3); for (i in 0..n) { val a = i * 6.2831855f / n; p[i * 3] = cos(a); p[i * 3 + 1] = sin(a) }; tube(m, p, t, 9)
         // the socket the handle turns in
         m.color(0.08f, 0.09f, 0.10f, 0.35f); tube(m, floatArrayOf(-1.16f, 0f, 0f, -1.0f, 0f, 0f), t * 1.9f, 9); tube(m, floatArrayOf(-0.995f, -0.10f, 0f, -1.012f, 0f, 0f, -0.995f, 0.10f, 0f), t * 1.6f, 8); return m.floats() }
+    const val INNER = 1.45f
     /** its handle, from the hand (0) towards the hoop (+x): the outer tube with its grip, and the inner one that slides out of it (from its own far end back) */
     fun netHandle(): FloatArray { val m = MeshBuilder(3000); m.color(0.09f, 0.10f, 0.12f, 0.12f); tube(m, floatArrayOf(-0.13f, 0f, 0f, -0.125f, 0f, 0f, 0.13f, 0f, 0f, 0.135f, 0f, 0f), 0.0155f, 12); m.color(0.10f, 0.22f, 0.42f, 0.65f); tube(m, floatArrayOf(-0.20f, 0f, 0f, 0.44f, 0f, 0f), 0.0125f, 12)
         m.color(0.75f, 0.10f, 0.07f, 0.4f); tube(m, floatArrayOf(0.415f, 0f, 0f, 0.445f, 0f, 0f), 0.0150f, 12); ends(m, -0.13f, 0.0155f, -1f); ends(m, -0.20f, 0.0125f, -1f); return m.floats() }
-    fun netInner(): FloatArray { val m = MeshBuilder(1200); m.color(0.66f, 0.69f, 0.72f, 0.75f); tube(m, floatArrayOf(-1.05f, 0f, 0f, 0f, 0f, 0f), 0.0095f, 10); return m.floats() }
+    fun netInner(): FloatArray { val m = MeshBuilder(1200); m.color(0.66f, 0.69f, 0.72f, 0.75f); tube(m, floatArrayOf(-INNER, 0f, 0f, 0f, 0f, 0f), 0.0095f, 10); return m.floats() }
     private fun ends(m: MeshBuilder, x: Float, r: Float, s: Float) { for (k in 0 until 12) { val a = k * 0.5235988f; val b = a + 0.5235988f; m.cv(x, 0f, 0f, s, 0f, 0f); if (s > 0) { m.cv(x, cos(a) * r, sin(a) * r, s, 0f, 0f); m.cv(x, cos(b) * r, sin(b) * r, s, 0f, 0f) } else { m.cv(x, cos(b) * r, sin(b) * r, s, 0f, 0f); m.cv(x, cos(a) * r, sin(a) * r, s, 0f, 0f) } } }
     /** a mooring pole of the fishermen's berth, its foot at z 0 (the water): blue and white turning round it, a gilded cap */
     fun pole(high: Float): FloatArray { val m = MeshBuilder(20000); val seg = 16; val n = 64; val r = 0.13f

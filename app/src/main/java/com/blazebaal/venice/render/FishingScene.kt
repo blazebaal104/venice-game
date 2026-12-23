@@ -294,7 +294,7 @@ class FishingScene(private val ctx: Context) {
         val o = stage.netP; for (i in 0..2) ne[i] = c[i] - nx[i] * r * 1.12f - o[i]; val il = sqrt(ne[0] * ne[0] + ne[1] * ne[1] + ne[2] * ne[2]).coerceAtLeast(1e-3f); for (i in 0..2) ne[i] /= il
         var lx = -ne[1]; var ly = ne[0]; val h = sqrt(lx * lx + ly * ly); if (h < 1e-3f) { lx = 0f; ly = 1f } else { lx /= h; ly /= h }; val ux = -ne[2] * ly; val uy = ne[2] * lx; val uz = ne[0] * ly - ne[1] * lx
         p.mat4("uModel", put(me, o[0], o[1], o[2], ne[0], ne[1], ne[2], lx, ly, 0f, ux, uy, uz)); gripM?.draw()
-        val cut = min(1f, max(0.05f, il - 0.06f) / 1.05f); p.mat4("uModel", put(me, c[0] - nx[0] * r * 1.12f, c[1] - nx[1] * r * 1.12f, c[2] - nx[2] * r * 1.12f, ne[0] * cut, ne[1] * cut, ne[2] * cut, lx, ly, 0f, ux, uy, uz)); innerM?.draw()
+        val cut = min(1f, max(0.05f, il - 0.06f) / GearMesh.INNER); p.mat4("uModel", put(me, c[0] - nx[0] * r * 1.12f, c[1] - nx[1] * r * 1.12f, c[2] - nx[2] * r * 1.12f, ne[0] * cut, ne[1] * cut, ne[2] * cut, lx, ly, 0f, ux, uy, uz)); innerM?.draw()
         // the bag
         val w = weave ?: return; val b = weaveB ?: return; val m = bagM ?: return
         if (out || !bagStill) { val away = sqrt((cam[0] - me[12]).pow(2) + (cam[1] - me[13]).pow(2)); NetWeave.fill(if (out) l.sim.p else kept.p, f.side, max(0.0011f, 0.00038f * away), w); b.clear(); b.put(w); b.flip(); m.fill(b, 0, w.size); bagStill = !out }

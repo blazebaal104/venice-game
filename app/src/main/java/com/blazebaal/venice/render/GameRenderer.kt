@@ -3434,7 +3434,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         }
         // a page is open: one more frame is drawn, frozen and blurred, then nothing is rendered until it closes
         // online the world can't stop for your menu: no frozen frame, the game runs on behind it
-        val overlay = overlayOpen() && !playingOnline()
+        val overlay = overlayOpen() && !playingOnline() && !SelfTest.on      // (the trial run goes on behind a page: frozen, it would wait there for ever)
         if (frozen && !overlay) {
             frozen = false; GameState.frozen = false; frameDue = 0L
             lastNs = System.nanoTime()
