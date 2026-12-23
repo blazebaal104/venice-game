@@ -58,3 +58,14 @@ fun voiceTests(assets: java.io.File, test: (String, () -> String) -> Unit) {
         need(low.size < 12) { "${low.size} without a voice: ${low.take(12)}" }; "${i.readLines().size} pieces, ${size / 1000000} MB, missing: $low"
     }
 }
+
+fun towerTests(world: WorldMap, test: (String, () -> String) -> Unit) {
+    test("helicopter goes round the bell towers") {
+        val sky = Skyline(world); val out = StringBuilder(); val q = sky.towers.first { it[3] > 90f }
+        for (k in 0 until 6) { val a = k * 1.047f; val h = Heli(sky, 3L + k, q[0] - cos(a) * 260f, q[1] - sin(a) * 260f, q[0] + cos(a) * 200f, q[1] + sin(a) * 200f); var near = 999f; var top = 0f; val say = ArrayList<Heli.Say>(); var t = 0f
+            // a boat that passes right under it, as if the piazza were water
+            while (t < 60f) { t += 1f / 30f; val s = -120f + t * 9f; h.update(1f / 30f, q[0] + cos(a) * s + 6f, q[1] + sin(a) * s, cos(a) * 9f, sin(a) * 9f, false, true, say); if (h.z < q[3] + 8f) near = min(near, hypot(h.x - q[0], h.y - q[1]) - q[2]); top = max(top, h.z) }
+            out.append(" %.0f m".format(near)); need(near > 9f) { "rotor into the tower: $near m, $out" } }
+        "nearest $out"
+    }
+}

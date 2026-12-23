@@ -1681,13 +1681,14 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the police launch: its own searchlight on the roof, wherever it is turned (render/PoliceScene)
         if (police.on && police.lit) { police.lightAt(headP, headD); headP[3] = 95f * k; beamCut = 0.88f }
         if (police.on) { heli.lightAt(head2P, head2D, k); if (head2P[3] > 0f) beamCut = 0.88f }
-        if (gunfight.flash[3] > 0f) { val f = gunfight.flash; blGlowP[0] = f[0]; blGlowP[1] = f[1]; blGlowP[2] = f[2]; blGlowP[3] = 1f; blGlowC[0] = 5.2f * f[3]; blGlowC[1] = 3.3f * f[3]; blGlowC[2] = 1.4f * f[3]; return }
+        if (gunfight.flash[3] > 0f) { val f = gunfight.flash; blGlowP[0] = f[0]; blGlowP[1] = f[1]; blGlowP[2] = f[2]; blGlowP[3] = 1f; val fk = f[3] * Settings.flashes; blGlowC[0] = 5.2f * fk; blGlowC[1] = 3.3f * fk; blGlowC[2] = 1.4f * fk; return }
         if (gr + gg + gb > 0f) {
             blGlowP[0] = boat.x; blGlowP[1] = boat.y; blGlowP[2] = boat.z + 0.9f; blGlowP[3] = k
             blGlowC[0] = gr; blGlowC[1] = gg; blGlowC[2] = gb
         }
     }
     private fun setBoatLights(p: Program, k: Float) {
+        com.blazebaal.venice.jobs.HeliOps.heli.let { h -> if (h == null || h.z > 75f) p.vec4("uWash", 0f, 0f, 1f, 0f) else p.vec4("uWash", h.x - h.vx * 0.9f, h.y - h.vy * 0.9f, 15f + h.z * 0.12f, (1.5f - h.z / 55f).coerceIn(0f, 1f) * (1f - h.speed / 34f).coerceIn(0.15f, 1f)) }
         p.vec4("uHeadP", headP[0], headP[1], headP[2], headP[3]); p.vec4("uHeadD", headD[0], headD[1], headD[2], headD[3])
         p.vec4("uHead2P", head2P[0], head2P[1], head2P[2], head2P[3]); p.vec4("uHead2D", head2D[0], head2D[1], head2D[2], head2D[3]); p.f("uBeamCut", beamCut)
         p.vec4("uBoatG", blGlowP[0], blGlowP[1], blGlowP[2], blGlowP[3]); p.vec3("uBoatGC", blGlowC[0], blGlowC[1], blGlowC[2])
@@ -3611,7 +3612,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             var lx = cos(yaw) * cos(hp); var ly = sin(yaw) * cos(hp); var lz = -sin(hp)
             // a pistol up: it points where you look, drawn a little towards the engine when it is nearly there; its kick lifts the view
             com.blazebaal.venice.jobs.ArmedRun.a?.let { a -> val g = a.gun; if (g.up > 0.01f) { val e = com.blazebaal.venice.jobs.ArmedRun.eye; e[0] = camX; e[1] = camY; e[2] = camZ; g.yaw = LiveBoats.wrap(yaw - boat.heading); g.pitch = -hp; a.assist(if (paused) 0f else dt, e, boat.heading, aimPull); camYawOff += aimPull[0]; helmPitch = (helmPitch - aimPull[1]).coerceIn(-1.05f, 0.84f); g.aim(boat.heading, com.blazebaal.venice.jobs.ArmedRun.barrel)
-                val y2 = yaw - g.kickSide * 0.25f; val p2 = hp - g.kick * 0.30f; lx = cos(y2) * cos(p2); ly = sin(y2) * cos(p2); lz = -sin(p2) } else com.blazebaal.venice.jobs.ArmedRun.eye[0] = Float.NaN }
+                val y2 = yaw - g.kickSide * 0.25f * Settings.shake; val p2 = hp - g.kick * 0.30f * Settings.shake; lx = cos(y2) * cos(p2); ly = sin(y2) * cos(p2); lz = -sin(p2) } else com.blazebaal.venice.jobs.ArmedRun.eye[0] = Float.NaN }
             // leaning to the police's scanner: the eyes in front of it, the look on it (render/PoliceScene.lean)
             focusK = 0f; if (police.on) policeSafe("lean") { police.lean(if (paused) 0f else dt, boat.heading, width / max(1f, height.toFloat()), if (driverBroken || exploded) null else driver); val f = police.focus; focusK = f
                 if (f > 0f) { val e = police.focusEye; val a = police.focusAt; camX += (e[0] - camX) * f; camY += (e[1] - camY) * f; camZ += (e[2] - camZ) * f
@@ -3684,7 +3685,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             val ko = 1f - exp(-dt * 8f)
             camOffX += (rx - camOffX) * ko; camOffY += (ry - camOffY) * ko; camOffZ += (rz - camOffZ) * ko
             camX = boat.x + camOffX; camY = boat.y + camOffY; camZ = max(boat.z + camOffZ, floor)
-            val shake = boat.bump * 0.05f + spS * spS * 0.028f + boat.porpoise * 0.06f + remoteShake * 0.14f
+            val shake = Settings.shake * (boat.bump * 0.05f + spS * spS * 0.028f + boat.porpoise * 0.06f + remoteShake * 0.14f)
             // swung round to the bow: look at the boat itself; straight above it: a point ahead (never a degenerate view)
             val ahead = max(3f * max(0f, cos(camYawOff)), (1f - armLen / 3f).coerceIn(0f, 1f) * 2.5f)
             chaseLook[0] = boat.x + cos(boat.heading) * ahead; chaseLook[1] = boat.y + sin(boat.heading) * ahead; chaseLook[2] = 1.2f + boat.z * 0.7f

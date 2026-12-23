@@ -1005,6 +1005,7 @@ private fun Suite.define() {
     policeTests(assets, world) { n, f -> test(n, f) }
     patrolTests(assets, world) { n, f -> test(n, f) }
     heliTests(world) { n, f -> test(n, f) }
+    towerTests(world) { n, f -> test(n, f) }
     voiceTests(assets) { n, f -> test(n, f) }
     armedTests(assets, world) { n, f -> test(n, f) }
     test("traghetto: real crossings exist, rhythm rows faster than mashing, a crossing boards, rows over and pays") {

@@ -275,6 +275,8 @@ object Settings {
     @Volatile var steerMode = 0
     @Volatile var steerSensitivity = 1f
     @Volatile var cameraSensitivity = 1f
+    /** how much the view is shaken (speed, knocks, the pistol), and how bright flashes are: 0 none .. 1 all */
+    @Volatile var shake = 1f; @Volatile var flashes = 1f
     @Volatile var vibration = true
     @Volatile var speedUnit = 0          // 0 km/h, 1 knots, 2 mph
     @Volatile var hudScale = 1f
@@ -437,7 +439,7 @@ object Settings {
         shadows = p.getBoolean("shadows", true); reflections = p.getBoolean("reflections", true); bloom = p.getBoolean("bloom", true)
         sharpen = if (p.getInt("settingsVersion", 1) < 3) 0.5f else p.getFloat("sharpen", 0.5f); fogDensity = p.getInt("fog", 1)
         showFps = if (p.getInt("settingsVersion", 1) < 4) false else p.getBoolean("showFps", false)
-        analogSteering = p.getBoolean("analog", true); steerMode = p.getInt("steerMode", if (analogSteering) 0 else 1); steerSensitivity = p.getFloat("steerSens", 1f); cameraSensitivity = p.getFloat("camSens", 1f)
+        analogSteering = p.getBoolean("analog", true); steerMode = p.getInt("steerMode", if (analogSteering) 0 else 1); steerSensitivity = p.getFloat("steerSens", 1f); cameraSensitivity = p.getFloat("camSens", 1f); shake = p.getFloat("shake", 1f); flashes = p.getFloat("flashes", 1f)
         vibration = p.getBoolean("vibration", true); speedUnit = p.getInt("speedUnit", 0); hudScale = p.getFloat("hudScale", 1f)
         minimapNorthUp = p.getBoolean("northUp", false); mapSatellite = p.getBoolean("mapSatellite", true)
         volMaster = p.getFloat("volMaster", 0.8f); volEngine = p.getFloat("volEngine", 0.8f); volAmbience = p.getFloat("volAmbience", 0.6f)
@@ -475,7 +477,7 @@ object Settings {
             .putInt("resolution", resolution).putInt("fps", fpsTarget)
             .putBoolean("shadows", shadows).putBoolean("reflections", reflections).putBoolean("bloom", bloom)
             .putFloat("sharpen", sharpen).putInt("fog", fogDensity).putBoolean("showFps", showFps)
-            .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity)
+            .putBoolean("analog", analogSteering).putInt("steerMode", steerMode).putFloat("steerSens", steerSensitivity).putFloat("camSens", cameraSensitivity).putFloat("shake", shake).putFloat("flashes", flashes)
             .putBoolean("vibration", vibration).putInt("speedUnit", speedUnit).putFloat("hudScale", hudScale).putBoolean("northUp", minimapNorthUp).putBoolean("mapSatellite", mapSatellite)
             .putFloat("volMaster", volMaster).putFloat("volEngine", volEngine).putFloat("volAmbience", volAmbience)
             .putBoolean("liveWeather", liveWeather).putBoolean("damage", damage).putBoolean("easyMoor", easyMoor).putBoolean("tutorial", tutorial).putBoolean("colorGrade", colorGrade).putInt("insurance", com.blazebaal.venice.core.Insurance.level).putBoolean("liveVaporetti", liveVaporetti).putBoolean("navLights", navLights).putBoolean("spawnCustom", spawnCustom).putFloat("spawnX", spawnX).putFloat("spawnY", spawnY).putFloat("spawnH", spawnH).putString("spawnName", spawnName).putBoolean("online", online).putString("friendCode", friendCode).putString("friends", friends).putBoolean("nameChosen", nameChosen).putString("playerName", playerName).putString("character", character).putInt("reports", reports).putInt("language", language)

@@ -981,6 +981,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         y += ROW
         Settings.steerSensitivity = gui.slider("ss", row(x, y, w, "Sensibilità sterzo", "${(Settings.steerSensitivity * 100).roundToInt()}%"), Settings.steerSensitivity, 0.5f, 1.5f, 0.05f); y += ROW
         Settings.cameraSensitivity = gui.slider("cs", row(x, y, w, "Sensibilità telecamera", "${(Settings.cameraSensitivity * 100).roundToInt()}%"), Settings.cameraSensitivity, 0.4f, 2f, 0.1f); y += ROW
+        Settings.shake = gui.slider("shk", row(x, y, w, "Scosse della visuale", "Onde, urti, rinculo · ${(Settings.shake * 100).roundToInt()}%"), Settings.shake, 0f, 1f, 0.1f); y += ROW
+        Settings.flashes = gui.slider("fls", row(x, y, w, "Lampi", "Spari ed esplosioni · ${(Settings.flashes * 100).roundToInt()}%"), Settings.flashes, 0f, 1f, 0.1f); y += ROW
         Settings.vibration = gui.toggle(row(x, y, w, "Vibrazione", "Scatti della manetta e dei pulsanti"), Settings.vibration); y += ROW
         y = section(x, y, "COMANDI")
         for (l in listOf("Manetta: trascina su e giù · doppio tocco = folle", "Trim + / −: assetto del fuoribordo (banda verde = massima velocità)", "Trascina sullo schermo: ruota la telecamera", "Tastiera: W/S gas e retro, A/D sterzo")) {

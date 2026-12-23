@@ -1479,6 +1479,7 @@ vec2 ripple(vec2 uv) { return texture(uWaterN, uv).rg * 2.0 - 1.0; }
 // the boat's lights on the water: the beam's pool and its glints on the ripples, the glow, and the underwater LEDs -
 // coloured light under the surface round the hull, broken into moving caustics (two drifting layers of the ripple map)
 uniform highp vec4 uSub; uniform mediump vec4 uSubC;      // boat x, y, heading, power ; colour, half length
+uniform highp vec4 uWash;                                // under the helicopter: x, y, how wide, how hard the air comes down
 vec3 boatOnWater(highp vec3 wpos, vec3 n, vec3 v) {
     vec3 c = vec3(0.0);
     if (uHeadP.w > 0.0) {
@@ -1537,6 +1538,9 @@ void main() {
     if (wakeE > 0.01) g += (ripple(p * 0.55 + vec2(uTime * 0.13, -uTime * 0.09)) * 0.16 + ripple(p * 1.1 - vec2(uTime * 0.11, uTime * 0.16)) * 0.09) * wakeE;
 
     g += (ripple(p * 0.085 + vec2(uTime * 0.021, uTime * 0.012)) * 0.075 + ripple(p * 0.23 - vec2(uTime * 0.017, -uTime * 0.03)) * 0.045);
+    // the air from the rotor: beaten flat in the middle, ruffled in rings that run outward
+    if (uWash.w > 0.01) { highp vec2 wd = p - uWash.xy; highp float wq = length(wd); float wk = uWash.w * exp(-wq * wq / (uWash.z * uWash.z));
+        if (wk > 0.01) { vec2 wn = vec2(wd / max(wq, 0.5)); highp float ph = wq * 1.7 - uTime * 10.0; g += (wn * (sin(ph) * 0.09 + sin(ph * 2.3 + 1.0) * 0.05) * smoothstep(1.0, 7.0, wq) + (ripple(p * 0.42 - wn * fract(uTime * 0.25) * 2.0) * 0.22 + ripple(p * 0.9 - wn * uTime * 0.02) * 0.16)) * wk; } }
     vec3 n = normalize(vec3(-g, 1.0));
     vec3 v = normalize(uCam - vW);
     float nv = max(dot(n, v), 0.0);
@@ -2351,6 +2355,7 @@ float propClear(highp vec3 w) {
 // the boat's lights on the water: the beam's pool and its glints on the ripples, the glow, and the underwater LEDs -
 // coloured light under the surface round the hull, broken into moving caustics (two drifting layers of the ripple map)
 uniform highp vec4 uSub; uniform mediump vec4 uSubC;      // boat x, y, heading, power ; colour, half length
+uniform highp vec4 uWash;                                // under the helicopter: x, y, how wide, how hard the air comes down
 vec3 boatOnWater(highp vec3 wpos, vec3 n, vec3 v) {
     vec3 c = vec3(0.0);
     if (uHeadP.w > 0.0) {
@@ -2397,6 +2402,7 @@ void main() {
     vec2 r1 = texture(uWaterN, p * 0.028 + vec2(uTime * 0.011, uTime * 0.006)).rg - 0.5;
     vec2 r2 = texture(uWaterN, p * 0.083 + vec2(-uTime * 0.017, uTime * 0.013)).rg - 0.5;
     vec2 r = r1 * 0.65 + r2 * 0.45;
+    if (uWash.w > 0.01) { highp vec2 wd = p - uWash.xy; highp float wq = length(wd); float wk = uWash.w * exp(-wq * wq / (uWash.z * uWash.z)); vec2 wn = vec2(wd / max(wq, 0.5)); highp float ph = wq * 1.7 - uTime * 10.0; r += (wn * (sin(ph) * 0.13 + sin(ph * 2.3 + 1.0) * 0.07) * smoothstep(1.0, 7.0, wq) + (texture(uWaterN, p * 0.42 - wn * 0.3).rg - 0.5) * 0.5) * wk; }
     float amp = 0.6 + uWaveAmp * 6.0;
     float broadFace = vBroadWake*smoothstep(0.012,0.085,length(vField.xy));
     float wakeFace = smoothstep(0.04,0.27,length(vField.xy));

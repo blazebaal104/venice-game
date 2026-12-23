@@ -89,3 +89,9 @@ All CC0 1.0 as above. `siren`, `ricochet*` and `whizz*` are made in the script, 
 | debris0, debris1, debris2 | Scrap metal dropping / crashing | SamsterBirdies | https://freesound.org/people/SamsterBirdies/sounds/587443/ |
 | hiss | Water Poured onto a Burning Fireplace – Hissing Steam and Sizzling Embers | bassimat | https://freesound.org/people/bassimat/sounds/870180/ |
 | holster | Wooden Chest Lid Latches Open.wav | The_Frisbee_of_Peace | https://freesound.org/people/The_Frisbee_of_Peace/sounds/573653/ |
+
+## The people of the police job (assets/jobs/voices.ogg, tools/audio/police_voices.py)
+Nobody's real voice. Each was designed from a description in words with **Qwen3-TTS 1.7B VoiceDesign** (Alibaba, Apache License 2.0) and kept the
+same for every line with **Qwen3-TTS 1.7B Base** (Apache License 2.0), run on GitHub's machines (branches `voices/lab`, `voices/make`; the dry
+recordings are on `voices/out`). Every take was checked by a speech recogniser (Whisper small, MIT) and spoken again when it wasn't clear. Radio,
+loudhailer and rotor are added here (scipy). The lines are our own.
