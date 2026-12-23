@@ -1,0 +1,398 @@
+[
+{
+"id": "51d0feba38dad3",
+"v": "anna",
+"t": "Aspetto il mio numero.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Aspetto il mio numero."
+},
+{
+"id": "e3ce6229bd9f4a",
+"v": "anna",
+"t": "Buongiorno. Mi hanno portato via la barca.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Buongiorno. Mi hanno portato via la barca."
+},
+{
+"id": "dccb1e9abedcc9",
+"v": "anna",
+"t": "Cercate ancora quel gatto rosso?",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Cercate ancora quel gatto rosso."
+},
+{
+"id": "99de1796a3ff57",
+"v": "anna",
+"t": "Così non le dico più niente.",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Così non le dico più niente."
+},
+{
+"id": "91793ab719c145",
+"v": "anna",
+"t": "D'accordo, c'ero anch'io. Ma il resto non lo so.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " D'accordo, c'ero anch'io, ma il resto non lo so."
+},
+{
+"id": "d4ed76f38406f6",
+"v": "anna",
+"t": "Devo ritirare un permesso per i lavori sul rio.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Devo ritirare un permesso per i lavori sul rio."
+},
+{
+"id": "10b29a2d6728b9",
+"v": "anna",
+"t": "Dormiva sulla mia barca. Come se fosse sua.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " dormiva sulla mia barca, come se fosse sua."
+},
+{
+"id": "bb9aad8b159ab2",
+"v": "anna",
+"t": "Eh... sette chilometri di troppo.",
+"acc": 0.49,
+"pace": 13.3,
+"tries": 1,
+"heard": " è 7 km di troppo"
+},
+{
+"id": "8f5f06f33d0273",
+"v": "anna",
+"t": "Guardi che c'è stato un malinteso.",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Guardi che c'è stato un malinteso."
+},
+{
+"id": "f18a5d92227293",
+"v": "anna",
+"t": "Ho trovato un portafoglio sul vaporetto.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Ho trovato un portafoglio sul vaporetto."
+},
+{
+"id": "18621b9f7bc479",
+"v": "anna",
+"t": "Il letto è duro. Glielo dico per la prossima volta.",
+"acc": 0.99,
+"pace": 15.5,
+"tries": 1,
+"heard": " Il letto è duro. Gli lo dico per la prossima volta."
+},
+{
+"id": "587ca1033c2bd2",
+"v": "anna",
+"t": "Il mio vicino ormeggia davanti alla mia porta d'acqua.",
+"acc": 1.0,
+"pace": 19.2,
+"tries": 1,
+"heard": " Il mio vicino ormeggia davanti alla mia porta d'acqua."
+},
+{
+"id": "11bba9ca390512",
+"v": "anna",
+"t": "L'ho già detto al suo collega.",
+"acc": 1.0,
+"pace": 18.7,
+"tries": 1,
+"heard": " l'ho già detto al suo collega."
+},
+{
+"id": "e59aa27b128581",
+"v": "anna",
+"t": "Le dico tutto: il posto, i nomi, tutto. Sono stanco di scappare.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " Le dico tutto, il posto, i nomi, tutto. Sono stanco di scappare"
+},
+{
+"id": "3a96039a1f5717",
+"v": "anna",
+"t": "Lei almeno ascolta. Le dico una cosa.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Lei almeno ascolta. Le dico una cosa."
+},
+{
+"id": "e28e90f32c169d",
+"v": "anna",
+"t": "Lei sa se manca molto?",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Lei sa se manca molto?"
+},
+{
+"id": "a54c87f681d148",
+"v": "anna",
+"t": "Mi hanno detto di tornare domani, ma domani è festa.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Mi hanno detto di tornare domani, ma domani è festa."
+},
+{
+"id": "edb2f7771f191f",
+"v": "anna",
+"t": "Mi serviva un momento. Ecco com'è andata.",
+"acc": 0.98,
+"pace": 12.7,
+"tries": 1,
+"heard": " Mi serviva un momento. Ecco come è andata."
+},
+{
+"id": "3bbfb2867b9ae1",
+"v": "anna",
+"t": "Non ho altro da dire. Aspetto l'avvocato.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Non ho altro da dire, aspetto l'avvocato"
+},
+{
+"id": "54feda2df2a1e5",
+"v": "anna",
+"t": "Non so di che cosa parla.",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " Non so di che cosa parla."
+},
+{
+"id": "ea14b34b047415",
+"v": "anna",
+"t": "Posso avere un bicchiere d'acqua?",
+"acc": 1.0,
+"pace": 22.0,
+"tries": 1,
+"heard": " Posso avere un bicchiere d'acqua?"
+},
+{
+"id": "3cc17e76dd8c3d",
+"v": "anna",
+"t": "Quanto devo stare qui dentro?",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " quanto devo stare qui dentro?"
+},
+{
+"id": "0e83f8c3e3e778",
+"v": "anna",
+"t": "Quello che dovevo dire l'ho detto.",
+"acc": 1.0,
+"pace": 20.6,
+"tries": 1,
+"heard": " quello che dovevo dire l'ho detto"
+},
+{
+"id": "5381d6f5d3b9d1",
+"v": "anna",
+"t": "Se fa così, sto zitto.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Se fa così, sto zitto."
+},
+{
+"id": "a9dabba7f718de",
+"v": "anna",
+"t": "Sono qui da mezz'ora.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Sono qui da mezz'ora."
+},
+{
+"id": "8718c3a3dfaa2d",
+"v": "anna",
+"t": "Un topetto blu, con il motore nuovo.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " un topetto blu con il motore nuovo"
+},
+{
+"id": "08806706be36eb",
+"v": "anna",
+"t": "Va bene... non è andata proprio come ho detto.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Va bene, non è andata proprio come ho detto."
+},
+{
+"id": "77938b9dc602fe",
+"v": "anna",
+"t": "Vorrei pagare una multa.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Vorrei pagare una multa."
+},
+{
+"id": "c68ff4a9332d48",
+"v": "marco",
+"t": "Adesso che ho parlato, dormo meglio.",
+"acc": 1.0,
+"pace": 19.4,
+"tries": 1,
+"heard": " Adesso che ho parlato dormo meglio."
+},
+{
+"id": "d4821bdd8c7525",
+"v": "marco",
+"t": "Agente, posso fare una telefonata?",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " A gente, posso fare una telefonata?"
+},
+{
+"id": "b395325919498c",
+"v": "marco",
+"t": "Aspetto il mio numero.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Aspetto il mio numero."
+},
+{
+"id": "5f8e4d5a1ac3ab",
+"v": "marco",
+"t": "Buongiorno. Mi hanno portato via la barca.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Buongiorno. Mi hanno portato via la barca."
+},
+{
+"id": "95fef636ff27a6",
+"v": "marco",
+"t": "Cercate ancora quel gatto rosso?",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Cercate ancora quel gatto rosso?"
+},
+{
+"id": "8d584408217597",
+"v": "marco",
+"t": "Così non le dico più niente.",
+"acc": 1.0,
+"pace": 20.9,
+"tries": 1,
+"heard": " così non le dico più niente."
+},
+{
+"id": "191f602236a799",
+"v": "marco",
+"t": "D'accordo, c'ero anch'io. Ma il resto non lo so.",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " D'accordo, c'ero anch'io, ma il resto non lo so."
+},
+{
+"id": "312051ff2e6e58",
+"v": "marco",
+"t": "Devo ritirare un permesso per i lavori sul rio.",
+"acc": 1.0,
+"pace": 19.8,
+"tries": 1,
+"heard": " Devo ritirare un permesso per i lavori sul rio."
+},
+{
+"id": "f14803b44fa6c3",
+"v": "marco",
+"t": "Dormiva sulla mia barca. Come se fosse sua.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " dormiva sulla mia barca, come se fosse sua."
+},
+{
+"id": "81f9f456cf6865",
+"v": "marco",
+"t": "Eh... sette chilometri di troppo.",
+"acc": 0.87,
+"pace": 14.3,
+"tries": 4,
+"heard": " Eh, 7 chilometri di troppo."
+},
+{
+"id": "95b1b4197ce881",
+"v": "marco",
+"t": "Guardi che c'è stato un malinteso.",
+"acc": 1.0,
+"pace": 19.4,
+"tries": 1,
+"heard": " Guardi che c'è stato un malinteso."
+},
+{
+"id": "4c176c6d72ee72",
+"v": "marco",
+"t": "Ho trovato un portafoglio sul vaporetto.",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " Ho trovato un portafoglio sul vaporetto."
+},
+{
+"id": "dac1dec8cda33b",
+"v": "marco",
+"t": "Il letto è duro. Glielo dico per la prossima volta.",
+"acc": 0.99,
+"pace": 16.1,
+"tries": 1,
+"heard": " Il letto è duro. Gli lo dico per la prossima volta."
+},
+{
+"id": "67575ced8a509b",
+"v": "marco",
+"t": "Il mio vicino ormeggia davanti alla mia porta d'acqua.",
+"acc": 1.0,
+"pace": 18.7,
+"tries": 1,
+"heard": " Il mio vicino ormeggia davanti alla mia porta d'acqua."
+},
+{
+"id": "40aab26ac4c650",
+"v": "marco",
+"t": "L'ho già detto al suo collega.",
+"acc": 0.98,
+"pace": 18.6,
+"tries": 1,
+"heard": " lo già detto al suo collega."
+},
+{
+"id": "d5d56ac1a74e58",
+"v": "marco",
+"t": "Le dico tutto: il posto, i nomi, tutto. Sono stanco di scappare.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Le dico tutto, il posto, i nomi, tutto. Sono stanco di scappare."
+}
+]
