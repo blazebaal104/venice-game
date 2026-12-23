@@ -8,7 +8,7 @@ import kotlin.math.*
 import kotlin.math.hypot
 
 private fun plan(assets: File, id: String) = StationPlan(id, File(assets, "jobs/station").listFiles()!!.filter { it.name == "$id.txt" || it.name.startsWith("$id-") && it.name.endsWith(".txt") }.sortedBy { it.name }.flatMap { it.readLines() })
-private val NOWALK = setOf("clock", "seat", "desk", "desk2", "disp", "held", "chief", "keeper", "asked", "asker", "visit", "fan", "cat")
+private val NOWALK = setOf("clock", "seat", "desk", "desk2", "work", "disp", "held", "chief", "keeper", "asked", "asker", "visit", "fan", "cat")
 private fun depth(p: StationPlan, x: Float, y: Float): Float = p.solids.maxOf { b -> min(min(x - b.x0, b.x1 - x), min(y - b.y0, b.y1 - y)) }
 
 private fun need(ok: Boolean, m: () -> String) { if (!ok) throw Exception(m()) }

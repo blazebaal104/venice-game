@@ -81,6 +81,8 @@ def pod(ui, n=0):
     for s in (0, 180):
         with at(0, 0, s): box('p_white', -.80, -.70, .71, .80, -.01, .735, .006); monitor(0, -.20, .735, 180, ui[s > 0], .54); keyboard(0, -.46, .735); mouse(.30, -.44, .735); [box('p_white', q * .78 - .02, -.66, 0, q * .78 + .02, -.62, .71, .004) for q in (-1, 1)]; (papers(-.52, -.40, .735, n, 3, 12) if s == 0 else folder(-.5, -.4, .735, 'p_red', 9))
     box('panel_blue', -.80, -.015, .735, .80, .015, 1.12, .006); solid(-.8, -.7, .8, .7, .74); chair_task(-.05, -1.12, 8); chair_task(.08, 1.12, 172)
+    if n == 0: spot('work', 0, -1.12, 90, z=.47)
+    if n == 1: spot('work', 0, 1.12, 270, z=.47)
 # ------------------------------------------------------------------ San Lorenzo
 def finta(w=.9, z0=2.6, h=1.5, m='shutter', open_=1.15, lit=False):
     """a window of the house round the court, seen from it: stone frame, dark panes, two shutters"""

@@ -16,7 +16,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         val act = Act(); val walk = floatArrayOf(0f, 0f, 0f); /** in the building at all */ @Volatile var here = true
         /** what is in the right hand */ @Volatile var hold = Hold.NONE; val r = hand(); val l = hand(); /** over the keys */ val kr = keys(); val kl = keys(); internal val rnd = Random(seed)
         internal var way: List<FloatArray>? = null; internal var wi = 0; internal var speed = 0f; internal var steps = ArrayDeque<Step>(); internal var t = 0f; internal var clock = rnd.nextFloat() * 20f; internal var blocked = 0f
-        /** the seat under them, and how far into it: 0 standing .. */ internal var seat: StationPlan.Spot? = null; internal var up = false; internal var k = 0f
+        /** the seat under them, and how far into it: 0 standing .. */ internal var seat: StationPlan.Spot? = null; /** the place that is theirs */ internal var home: StationPlan.Spot? = null; internal var up = false; internal var k = 0f
         var doing = Do.IDLE; internal var face = Float.NaN; internal var clipK = 0f; internal var clip: Mocap.Clip? = null; internal var clipT = 0f
         /** what they say now, and since when */ @Volatile var says = ""; @Volatile var saidT = 0f; var told = 0
         val sitting get() = seat != null && !up && k > 0.5f; val moving get() = speed > 0.15f
@@ -36,6 +36,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         plan.spot("desk2")?.let { s -> add(Role.CLERK, false, 41).place(s) }
         add(Role.ROUND, plan.id != "hq", 30).let { p -> val h = plan.rooms.firstOrNull { it.name == "hall" } ?: plan.rooms[0]; p.walk[0] = h.x0 + 1.5f; p.walk[1] = h.y0 + 1.3f }
         plan.spots.filter { it.kind == "held" }.sortedBy { it.kv["n"] ?: 0f }.zip(guests).forEach { (s, g) -> add(Role.HELD, g.woman, 25 + (g.id * 7) % 35).also { it.name = g.name; it.look = g.look; it.case = g.id }.place(s) }
+        plan.spots.filter { it.kind == "work" }.forEachIndexed { i, s -> add(Role.CLERK, i == 0, if (i == 0) 29 else 46).also { it.home = s }.place(s) }
         plan.spot("chief")?.let { s -> add(Role.CHIEF, plan.id == "hq", if (plan.id == "hq") 54 else 61).also { it.name = if (plan.id == "hq") "la comandante Zorzi" else "il commissario Dolfin" }.place(s) }
         plan.spot("keeper")?.let { s -> add(Role.KEEPER, plan.id != "hq", 48).also { it.name = if (plan.id == "hq") "Bruno" else "Teresa"; it.walk[0] = s.x; it.walk[1] = s.y; it.walk[2] = s.a; pose(it, 0f); it.act.stand = null } }
         plan.spots.filter { it.kind == "disp" }.sortedBy { it.kv["n"] ?: 0f }.forEachIndexed { i, s -> val q = (if (plan.id == "hq") ROOM_HQ else ROOM_SL)[i % 4]; add(Role.DISPATCH, q.second, q.third).also { it.name = q.first }.place(s) }
@@ -58,7 +59,7 @@ class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: th
         val r = p.rnd; val st = p.steps
         when (p.role) {
             Role.DESK, Role.DISPATCH -> st.add(Step(SIT, p.seat, 5f + 9f * r.nextFloat(), when (r.nextInt(10)) { in 0..4 -> Do.TYPE; 5 -> Do.PHONE; 6 -> Do.WRITE; 7 -> Do.SIP; else -> Do.READ }))
-            Role.CLERK -> { val d = plan.spot("desk2")!!
+            Role.CLERK -> { val d = p.home ?: plan.spot("desk2")!!
                 if (p.seat != null && r.nextFloat() < 0.72f) st.add(Step(SIT, p.seat, 7f + 10f * r.nextFloat(), listOf(Do.TYPE, Do.TYPE, Do.PHONE, Do.READ, Do.WRITE)[r.nextInt(5)]))
                 else { free("coffee", p).firstOrNull()?.let { go(p, it); stand(p, 4.5f, Do.POUR, it); stand(p, 9f + 6f * r.nextFloat(), Do.SIP) }; if (r.nextBoolean()) free("board", p).firstOrNull()?.let { go(p, it); stand(p, 5f, Do.BOARD, it) }; st.add(Step(SIT, d, 8f, Do.TYPE)) } }
             Role.ROUND -> { val l = listOf("coffee", "board", "water").mapNotNull { free(it, p).firstOrNull() }; val h = plan.rooms.firstOrNull { it.name == "hall" }
