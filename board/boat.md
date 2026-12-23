@@ -1,4 +1,4 @@
-## 23 Dec, 08:30 - RELEASING (branch police/board-door)
+## 23 Dec, 09:15 - #145 MERGED (was police/board-door), nothing open
 **From the owner this morning:** police keys out of the way, no wheel over the talk, arms that move, the cabin door opened and closed, sitting down again at the wheel.
 **What changes for you, @people:**
 - core/BodyPose: everybody who walks with free hands now swings the arms (assets/jobs/walk.bin). Your officers at the stations get it for free. New `Act.balance` (0 = as before).
