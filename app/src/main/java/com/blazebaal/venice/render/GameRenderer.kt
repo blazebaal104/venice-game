@@ -83,12 +83,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private val wallBegun = ArrayList<Program>(4); private var wallNow: Program? = null
     /** the program for a chunk's walls: the fast one, or [old] in the industrial west (its cladding, doors and decks are only there) */
     private fun wallFor(t: GpuTile, old: Program, far: Boolean, mirror: Boolean, split: Float, vp: FloatArray, mir: FloatArray, clipZ: Float, shadows: Boolean): Program {
-        val q = if (t.ox >= -1400f && Bench.on("fastwall")) wallProg(far, mirror, split > 0f) else old
+        val q = if (t.ox < -1400f || !Bench.on("fastwall")) old else if (old === facadeFull) facadeEast else if (old === facadeOpaque) facadeEastOpaque else wallProg(far, mirror, split > 0f)
         if (q !== wallNow) { wallNow = q; q.use(); if (wallBegun.none { it === q }) { wallBegun.add(q); common(q, vp, mir, clipZ, shadows); q.f("uLodSplit", split) } }
         return q
     }
     private fun wallPass() { wallBegun.clear(); wallNow = null }
     /** the same programs without a single discard, for what can't dissolve (Shaders.opaque) */
+    private lateinit var facadeEast: Program; private lateinit var facadeEastOpaque: Program          // the full walls without the west's industry
     private lateinit var genericOpaque: Program; private lateinit var facadeOpaque: Program; private lateinit var genericLowOpaque: Program; private lateinit var facadeLowOpaque: Program
     private lateinit var genericLow: Program; private lateinit var facadeLow: Program; private lateinit var groundLow: Program; private lateinit var skyLow: Program
     private var fast = false; private var day = false
@@ -197,6 +198,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         "Compilo gli shader della città" to {
             genericFull = Program(Shaders.STD_VS, Shaders.GENERIC_FS, "generic"); generic = genericFull
             facadeFull = Program(Shaders.FACADE_VS, Shaders.FACADE_FS, "facade"); facade = facadeFull
+            facadeEast = Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST"), "facade, east"); facadeEastOpaque = Program(Shaders.FACADE_VS, Shaders.with(Shaders.FACADE_FS, "EAST", "OPAQUE"), "facade, east, whole")
             genericOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_FS), "generic, whole"); facadeOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_FS), "facade, whole")
             groundFull = Program(Shaders.GROUND_VS, Shaders.GROUND_FS, "ground"); ground = groundFull
             // the cheap set: "Semplice" draws everything with them, and the far chunks always do
@@ -4377,15 +4379,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.on("facade")) for (band in 0..1) {
             if (split <= 0f && band == 1 || band == 0 && !whole && split > 0f) continue
             val p = if (band == 0 && whole) nearF else facade
-            // the light walls (Semplice, the mirror) are the fast ones; Realistica's near ones keep the full shader
-            val light = p === facadeLow || p === facadeLowOpaque; var started = false; wallPass()
+            wallPass()
             for (t in visible) {
                 val m = t.facade ?: continue
                 if (split > 0f && (!Bench.on("citycells") || t.facCells == null) && (band == 0 || boxDist(t) > split + 8f + BOX_MARGIN)) continue
                 if (split > 0f && boxDist(t) > split + 8f + BOX_MARGIN) continue
-                if (light) wallFor(t, p, false, !whole, 0f, vp, mir, clipZ, !reflection).mat4("uModel", t.model)
-                else { if (!started) { started = true; p.use(); common(p, vp, mir, clipZ, !reflection); p.f("uLodSplit", if (band == 0 && whole) 0f else split) }
-                    p.mat4("uModel", t.model) }
+                // the light walls (Semplice, the mirror) are the fast ones; Realistica's near ones keep the full shader
+                wallFor(t, p, false, !whole, if (band == 0) 0f else split, vp, mir, clipZ, !reflection).mat4("uModel", t.model)
                 if (split <= 0f) drawCityCells(m, t.facCells, t, fadeDist = maxDist)
                 else if (band == 0) drawCityCells(m, t.facCells, t, fadeDist = maxDist, inside = split - 8f)
                 else drawCityCells(m, t.facCells, t, fadeDist = maxDist, lodMin = if (whole) split - 8f else 0f, lodMax = split + 8f)
