@@ -1,0 +1,1937 @@
+[
+{
+"id": "639df711669867",
+"v": "collega",
+"t": "Bene, il motore! Ancora!",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Bene, il motore, ancora!"
+},
+{
+"id": "0596a2a6847d01",
+"v": "collega",
+"t": "Cambia il caricatore, li tengo d'occhio!",
+"acc": 1.0,
+"pace": 22.0,
+"tries": 1,
+"heard": " Cambia il caricatore, li tengo d'occhio."
+},
+{
+"id": "a627da0ed9f7e7",
+"v": "collega",
+"t": "Ce l'abbiamo fatta. Respira.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Ce l'abbiamo fatta! Respira!"
+},
+{
+"id": "893f5f6724d78d",
+"v": "collega",
+"t": "Che botto! Sono fermi, sono fermi!",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Che botto! Sono fermi! Sono fermi!"
+},
+{
+"id": "9834629acf0faa",
+"v": "collega",
+"t": "Cima fissata. Vai piano, la guardo io.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Cima fissata! Vai piano, la guardo io!"
+},
+{
+"id": "f664e285fcf8e7",
+"v": "collega",
+"t": "Dove sono finiti? Li vedi?",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Dove sono finiti? Li vedi?"
+},
+{
+"id": "1465d9cf7479b0",
+"v": "collega",
+"t": "È andato! Il motore è andato!",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " è andato, il motore è andato."
+},
+{
+"id": "16f1f4ea2b52d7",
+"v": "collega",
+"t": "È quello. Guarda come si voltano.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " è quello! guarda come si voltano"
+},
+{
+"id": "7b084ccdea47bd",
+"v": "collega",
+"t": "Eccoci. Vedo di capire cosa è successo.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Eccoci, vedo di capire cosa è successo."
+},
+{
+"id": "0b857f9362e994",
+"v": "collega",
+"t": "Eccoli! Tre barchini, luci spente. Scappano!",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Eccoli, tre barchini, luci spente, scappano!"
+},
+{
+"id": "da1c87672b0553",
+"v": "collega",
+"t": "Eccolo. Gli stiamo dietro.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " eccolo gli stiamo dietro"
+},
+{
+"id": "66ff3bcd9e05f0",
+"v": "collega",
+"t": "Eccolo, l'elicottero! Guarda che faro.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " eccolo l'elicottero guarda che faro"
+},
+{
+"id": "c1697a942a55dd",
+"v": "collega",
+"t": "Eccolo. Piano, vediamo che fanno.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Eccolo! Piano! Vediamo che fanno!"
+},
+{
+"id": "02b4e52bd1000b",
+"v": "collega",
+"t": "Fermo, fermo. Fai troppa onda.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Fermo, fermo! Fai troppa onda!"
+},
+{
+"id": "ae3e9715d47ed2",
+"v": "collega",
+"t": "Guarda là. Senza luci.",
+"acc": 0.94,
+"pace": 12.0,
+"tries": 1,
+"heard": " Guardala, senza luci!"
+},
+{
+"id": "680c5c0f297edf",
+"v": "collega",
+"t": "Ha buttato qualcosa in acqua! Sta affondando piano.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Ha buttato qualcosa in acqua. Sta affondando piano."
+},
+{
+"id": "cd6e9e6a36b22f",
+"v": "collega",
+"t": "Hanno una pistola! Sta' basso!",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " hanno una pistola sta basso"
+},
+{
+"id": "d8f3fdc29bb0ab",
+"v": "collega",
+"t": "I lampeggianti! Ci vedono da Chioggia!",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " I lampeggianti ci vedono da chioggia"
+},
+{
+"id": "a54ae87198c701",
+"v": "collega",
+"t": "Il motore fuma, un altro colpo!",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Il motore fuma un altro colpo."
+},
+{
+"id": "af6f37c9aa588b",
+"v": "collega",
+"t": "Li ho tutti, coperte per tutti. Andiamo,",
+"acc": 0.97,
+"pace": 12.9,
+"tries": 1,
+"heard": " Io tutti! Coperte per tutti! Andiamo!"
+},
+{
+"id": "6bbb2628ad22db",
+"v": "collega",
+"t": "Li vedo, le mani. Tutti e due.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Li vedo le mani, tutti e due."
+},
+{
+"id": "b370b40ad39b9a",
+"v": "collega",
+"t": "Va troppo forte. Lo fermiamo?",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Va troppo forte! Lo fermiamo?"
+},
+{
+"id": "cca024fa5b24db",
+"v": "collega",
+"t": "Lo stiamo perdendo!",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Lo stiamo perdendo!"
+},
+{
+"id": "e87a2a24a4c655",
+"v": "collega",
+"t": "Mi sembra di sentire qualcosa,",
+"acc": 1.0,
+"pace": 19.3,
+"tries": 1,
+"heard": " Mi sembra di sentire qualcosa."
+},
+{
+"id": "88eace559f1a4f",
+"v": "collega",
+"t": "Mi tremano ancora le mani. Andiamo a bere qualcosa.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Mi tremano ancora le mani. Andiamo a bere qualcosa."
+},
+{
+"id": "31d21fcbe7b109",
+"v": "collega",
+"t": "Mira al motore, non a loro!",
+"acc": 0.95,
+"pace": 18.7,
+"tries": 1,
+"heard": " Mira il motore, non al oro!"
+},
+{
+"id": "dfdd9d73d23b0e",
+"v": "collega",
+"t": "Niente da fare. Ci riproviamo.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Niente da fare. Ci riproviamo."
+},
+{
+"id": "d6afc7c07f8f22",
+"v": "collega",
+"t": "Non perderlo di vista!",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Non perderlo di vista!"
+},
+{
+"id": "dc24b8b5a40cf5",
+"v": "collega",
+"t": "Non sparare, c'è una barca in mezzo!",
+"acc": 1.0,
+"pace": 19.9,
+"tries": 1,
+"heard": " Non sparare, c'è una barca in mezzo!"
+},
+{
+"id": "2f1b815dd84d01",
+"v": "collega",
+"t": "Occhi aperti: barca a luci spente.",
+"acc": 0.94,
+"pace": 15.4,
+"tries": 1,
+"heard": " Occhi aperti, barca luce spente."
+},
+{
+"id": "464007fda785cb",
+"v": "collega",
+"t": "Occhi aperti: barca in avaria.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Occhi aperti, barca in avaria."
+},
+{
+"id": "d93bd0055c46a4",
+"v": "collega",
+"t": "Occhi aperti: barca rubata.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Occhi aperti! Barca rubata!"
+},
+{
+"id": "8632a05447bf50",
+"v": "collega",
+"t": "Occhi aperti: contrabbando.",
+"acc": 0.98,
+"pace": 15.1,
+"tries": 1,
+"heard": " Occhi aperti, contrabando!"
+},
+{
+"id": "8ac572193eec0f",
+"v": "collega",
+"t": "Occhi aperti: controllo documenti.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Occhi aperti, controllo documenti."
+},
+{
+"id": "30b6b1f6283f2c",
+"v": "collega",
+"t": "Occhi aperti: controllo velocità.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Occhi aperti! Controllo velocità!"
+},
+{
+"id": "ced788289de82d",
+"v": "collega",
+"t": "Occhi aperti: festa a bordo.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Occhi aperti! Festa a bordo!"
+},
+{
+"id": "e9b9bdd939f998",
+"v": "collega",
+"t": "Occhi aperti: fuga al controllo.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Occhi aperti. Fuga al controllo."
+},
+{
+"id": "911b8a53917c5c",
+"v": "collega",
+"t": "Occhi aperti: furto di motori.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Occhi aperti! Furto di motori!"
+},
+{
+"id": "71605308430e69",
+"v": "collega",
+"t": "Occhi aperti: guida pericolosa.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Occhi aperti! Guida pericolosa!"
+},
+{
+"id": "9c43fada7de515",
+"v": "collega",
+"t": "Occhi aperti: moto ondoso.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Occhi aperti, moto ondoso."
+},
+{
+"id": "13877a7af8b13a",
+"v": "collega",
+"t": "Occhi aperti: pesca di frodo.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Occhi aperti! Pesca di frodo!"
+},
+{
+"id": "0431444da351a1",
+"v": "collega",
+"t": "Occhio alle onde, non perderli!",
+"acc": 0.98,
+"pace": 20.9,
+"tries": 1,
+"heard": " occhio a le onde non perderli"
+},
+{
+"id": "3f2bba5d2258f2",
+"v": "collega",
+"t": "Prepariamo la cima da traino.",
+"acc": 1.0,
+"pace": 20.9,
+"tries": 1,
+"heard": " Prepariamo la cima da traino."
+},
+{
+"id": "9dce8a6b4900c0",
+"v": "collega",
+"t": "Preso! Avvicinati piano.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " preso, avvicinati piano"
+},
+{
+"id": "15df4ce0d0a36a",
+"v": "collega",
+"t": "Preso! Continua così!",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " preso, continua così"
+},
+{
+"id": "266167bc9d623b",
+"v": "collega",
+"t": "Questa la raccontiamo stasera.",
+"acc": 1.0,
+"pace": 22.2,
+"tries": 1,
+"heard": " Questa la raccontiamo stasera."
+},
+{
+"id": "2e0e6b7e127707",
+"v": "collega",
+"t": "Rallenta, senza far rumore,",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Rallenta senza far rumore."
+},
+{
+"id": "40fd25ab990f1f",
+"v": "collega",
+"t": "Ricarica, ti copro io!",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Ricarica, ti copro io!"
+},
+{
+"id": "4bef110a73c768",
+"v": "collega",
+"t": "Ricevuto, l'idroambulanza vi aspetta,",
+"acc": 0.98,
+"pace": 15.0,
+"tries": 1,
+"heard": " Riccevuto. L'idro ambulanza vi aspetta."
+},
+{
+"id": "c6691018482184",
+"v": "collega",
+"t": "Scappa! Stagli dietro!",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Scappa! Stagli dietro!"
+},
+{
+"id": "94c302f853231a",
+"v": "collega",
+"t": "Scappano! Stagli dietro!",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Scappano! Stagli dietro!"
+},
+{
+"id": "36f3054962791e",
+"v": "collega",
+"t": "Se arrivano, li lasciamo caricare. Poi si va.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " se arrivano, li lasciamo caricare  poi si va"
+},
+{
+"id": "fe7b85fbbba6ac",
+"v": "collega",
+"t": "Senti? Un motore al minimo...",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Senti, un motore al minimo!"
+},
+{
+"id": "a4f6973d3fd5ba",
+"v": "collega",
+"t": "Si ferma. Piano adesso.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Si ferma, piano adesso."
+},
+{
+"id": "7b182795aa893b",
+"v": "collega",
+"t": "Si fermano. È finita.",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " Si fermano. È finita."
+},
+{
+"id": "dd1a9041d87465",
+"v": "collega",
+"t": "Siamo a pezzi, fermati. Li riprendiamo dopo.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Siamo a pezzi, fermati, li riprendiamo dopo."
+},
+{
+"id": "fdc01d7ac9878a",
+"v": "collega",
+"t": "Sono loro! Vai, vai!",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Sono loro. Vai, vai!"
+},
+{
+"id": "06fa7fe8fcbe03",
+"v": "collega",
+"t": "Sparano! Giù la testa!",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Sparano! Giù la testa!"
+},
+{
+"id": "a81b78b6f985ae",
+"v": "collega",
+"t": "Spegni tutto, o ci sentono arrivare.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Spegni tutto, o ci sentono arrivare."
+},
+{
+"id": "62257cefc51aec",
+"v": "collega",
+"t": "Spegni un attimo il motore, che ascolto.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Spegni un attimo il motore che ascolto."
+},
+{
+"id": "81baa5dd54782c",
+"v": "collega",
+"t": "Sta per cedere, continua così!",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Sta percedere. Continua così."
+},
+{
+"id": "a7200997465330",
+"v": "collega",
+"t": "Tagliagli la strada!",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Tagliagli la strada!"
+},
+{
+"id": "712d5534d7529d",
+"v": "collega",
+"t": "Un altro, dai!",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " un altro dai"
+},
+{
+"id": "50f6e75b7ebd54",
+"v": "collega",
+"t": "Un colpo ci ha preso la fiancata, teniamo ancora.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Un colpo ci ha preso la fiancata. Teniamo ancora!"
+},
+{
+"id": "54b35864330115",
+"v": "collega",
+"t": "Vai, vai, vai!",
+"acc": 1.0,
+"pace": 10.0,
+"tries": 2,
+"heard": " Vai, vai, vai!"
+},
+{
+"id": "9ecd547bad31aa",
+"v": "falco",
+"t": "all'Accademia.",
+"acc": 0.96,
+"pace": 13.1,
+"tries": 1,
+"heard": " All'academia!"
+},
+{
+"id": "215641a6fb23d1",
+"v": "falco",
+"t": "all'Arsenale.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Allar senale."
+},
+{
+"id": "d5169edafccda5",
+"v": "falco",
+"t": "ai Bacini.",
+"acc": 1.0,
+"pace": 10.3,
+"tries": 1,
+"heard": " ai bacini"
+},
+{
+"id": "f0673d0f1c39ba",
+"v": "falco",
+"t": "in Bacino Di San Marco.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " In bacino di San Marco"
+},
+{
+"id": "8d6ecac9c9baba",
+"v": "falco",
+"t": "a Ca' d'Oro.",
+"acc": 0.93,
+"pace": 15.4,
+"tries": 1,
+"heard": " Accadoro"
+},
+{
+"id": "92653ba90fffbc",
+"v": "falco",
+"t": "a Ca' Rezzonico.",
+"acc": 0.96,
+"pace": 14.7,
+"tries": 1,
+"heard": " Accarezzonico"
+},
+{
+"id": "64db382d65e63f",
+"v": "falco",
+"t": "in Canal Grande.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " in Canal Grande."
+},
+{
+"id": "6ef63ea4b8b601",
+"v": "falco",
+"t": "nel Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Nel canale della Giudecca."
+},
+{
+"id": "0147893bfb5ebc",
+"v": "falco",
+"t": "a Cannaregio.",
+"acc": 0.91,
+"pace": 14.6,
+"tries": 1,
+"heard": " A canareggio."
+},
+{
+"id": "8f04a261a117c2",
+"v": "falco",
+"t": "a Castello.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " a Castello"
+},
+{
+"id": "bf8b62594fd513",
+"v": "falco",
+"t": "alla Celestia.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " alla celestia."
+},
+{
+"id": "ac93781d671614",
+"v": "falco",
+"t": "al Cimitero.",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " al cimitero"
+},
+{
+"id": "6c8c58891e1f66",
+"v": "falco",
+"t": "al Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " al cimitero di San Michele."
+},
+{
+"id": "2d9403423c6ae7",
+"v": "falco",
+"t": "a Colonna.",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " A Colonna"
+},
+{
+"id": "3a27fa42901309",
+"v": "falco",
+"t": "a Crea.",
+"acc": 1.0,
+"pace": 5.8,
+"tries": 1,
+"heard": " Acrea."
+},
+{
+"id": "69d44e3ea680f3",
+"v": "falco",
+"t": "a Dorsoduro.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Adorso duro"
+},
+{
+"id": "2fc7acf201965b",
+"v": "falco",
+"t": "alla Ferrovia.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " alla ferrovia"
+},
+{
+"id": "9ddb4d9400aa5a",
+"v": "falco",
+"t": "alle Fondamente Nove.",
+"acc": 0.79,
+"pace": 12.8,
+"tries": 1,
+"heard": " alle fondamenti 9"
+},
+{
+"id": "dd6b0c7f2ed932",
+"v": "falco",
+"t": "ai Giardini.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " ai giardini"
+},
+{
+"id": "f17f8d1ee54394",
+"v": "falco",
+"t": "ai Giardini della Biennale.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " ai giardini della Biennale"
+},
+{
+"id": "881bbfe9e264b9",
+"v": "falco",
+"t": "alla Giudecca.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Alla Giudecca"
+},
+{
+"id": "a2e2eadd898f49",
+"v": "falco",
+"t": "alle Guglie.",
+"acc": 0.89,
+"pace": 14.7,
+"tries": 1,
+"heard": " Alleguie!"
+},
+{
+"id": "8d11b24fa67ccc",
+"v": "falco",
+"t": "in Laguna di Venezia.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " in Laguna di Venezia."
+},
+{
+"id": "0697e953b9fd7d",
+"v": "falco",
+"t": "al Lido.",
+"acc": 1.0,
+"pace": 10.9,
+"tries": 1,
+"heard": " al lido"
+},
+{
+"id": "24f85207dae22c",
+"v": "falco",
+"t": "a Murano.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " A Murano."
+},
+{
+"id": "2542b796d209b8",
+"v": "falco",
+"t": "a Murano Faro.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Amurano Faro"
+},
+{
+"id": "85751338c346f8",
+"v": "falco",
+"t": "all'Orto.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " All'orto!"
+},
+{
+"id": "a1e09a927fa8ba",
+"v": "falco",
+"t": "all'Ospedale.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " All'ospedale."
+},
+{
+"id": "0987b7dd5f2acf",
+"v": "falco",
+"t": "alla Palanca.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Alla palanca"
+},
+{
+"id": "11488b7e5de178",
+"v": "falco",
+"t": "in Piazza San Marco.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " in Piazza San Marco"
+},
+{
+"id": "abf51e38289b42",
+"v": "falco",
+"t": "a Piazzale Roma.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " A Piazzale Roma"
+},
+{
+"id": "774e85b2d67c46",
+"v": "falco",
+"t": "al Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 16.1,
+"tries": 1,
+"heard": " al Ponte dell'Academia."
+},
+{
+"id": "55acb69ffbc5cc",
+"v": "falco",
+"t": "al Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " al ponte della Costituzione"
+},
+{
+"id": "4bba7bca80e94c",
+"v": "falco",
+"t": "al Ponte di Rialto.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Al ponte di Rialto."
+},
+{
+"id": "8083e8fca39c56",
+"v": "falco",
+"t": "alla Punta della Dogana.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Alla punta della dogana."
+},
+{
+"id": "a03dff72e18351",
+"v": "falco",
+"t": "al Redentore.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " al redentore."
+},
+{
+"id": "571905a02572ae",
+"v": "falco",
+"t": "a Rialto.",
+"acc": 0.88,
+"pace": 11.5,
+"tries": 1,
+"heard": " Arrivalto"
+},
+{
+"id": "a4236ec5984455",
+"v": "falco",
+"t": "a Rialto Mercato.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Arialto Mercato"
+},
+{
+"id": "4bd0d332597ec7",
+"v": "falco",
+"t": "a Riva de Biasio.",
+"acc": 0.96,
+"pace": 17.8,
+"tries": 1,
+"heard": " Arriva De Biasio!"
+},
+{
+"id": "2fe6a374335cd6",
+"v": "falco",
+"t": "a Sacca Fisola.",
+"acc": 0.96,
+"pace": 15.1,
+"tries": 1,
+"heard": " assacca fisola."
+},
+{
+"id": "28cb6a89b64a0a",
+"v": "falco",
+"t": "alla Salute.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Alla salute!"
+},
+{
+"id": "97db8e3cf7b567",
+"v": "falco",
+"t": "a Sant'Alvise.",
+"acc": 0.87,
+"pace": 15.9,
+"tries": 1,
+"heard": " a Santa Alvize"
+},
+{
+"id": "3c9974eea70db8",
+"v": "falco",
+"t": "a San Basilio.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " a San Basilio."
+},
+{
+"id": "8882d5fa20fb5b",
+"v": "falco",
+"t": "a San Giorgio.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " a San Giorgio"
+},
+{
+"id": "7531e614e26b56",
+"v": "falco",
+"t": "a San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " a San Giorgio Maggiore"
+},
+{
+"id": "4247e011b551e8",
+"v": "falco",
+"t": "a San Marco.",
+"acc": 1.0,
+"pace": 9.5,
+"tries": 1,
+"heard": " a San Marco"
+},
+{
+"id": "995078befab732",
+"v": "falco",
+"t": "a San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " a San Marco Giardinetti"
+},
+{
+"id": "516ce79c96da97",
+"v": "falco",
+"t": "a San Marco Vallaresso.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " a San Marco Vallaresso"
+},
+{
+"id": "10f7aa8753641d",
+"v": "falco",
+"t": "a San Marcuola.",
+"acc": 0.92,
+"pace": 15.0,
+"tries": 1,
+"heard": " a San Marguola"
+},
+{
+"id": "e74417c11f323b",
+"v": "falco",
+"t": "a San Michele.",
+"acc": 0.96,
+"pace": 16.1,
+"tries": 1,
+"heard": " Assan Michele"
+},
+{
+"id": "c5eacecc41b074",
+"v": "falco",
+"t": "a San Pietro di Castello.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " a San Pietro di Castello"
+},
+{
+"id": "de56c3da5dd636",
+"v": "falco",
+"t": "a San Polo.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " A San Polo"
+},
+{
+"id": "b5129b29c8ddd8",
+"v": "falco",
+"t": "a San Samuele.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " a San Samuele"
+},
+{
+"id": "2432ddc58e44bf",
+"v": "falco",
+"t": "a San Servolo.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " a San Servolo"
+},
+{
+"id": "c68d85802acd6a",
+"v": "falco",
+"t": "a San Silvestro.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " a San Silvestro"
+},
+{
+"id": "c6049cabcac696",
+"v": "falco",
+"t": "a San Stae.",
+"acc": 0.88,
+"pace": 11.5,
+"tries": 4,
+"heard": " A San Stai!"
+},
+{
+"id": "d0a9ae297efda3",
+"v": "falco",
+"t": "a San Tomà.",
+"acc": 0.88,
+"pace": 13.6,
+"tries": 2,
+"heard": " A SANTOMA"
+},
+{
+"id": "7eda2997fa192d",
+"v": "falco",
+"t": "a San Zaccaria.",
+"acc": 0.92,
+"pace": 14.7,
+"tries": 1,
+"heard": " a San Zacharia."
+},
+{
+"id": "cb22fb980521f4",
+"v": "falco",
+"t": "a Sant'Angelo.",
+"acc": 1.0,
+"pace": 9.8,
+"tries": 1,
+"heard": " A Sant'Angelo"
+},
+{
+"id": "52075bcac47c89",
+"v": "falco",
+"t": "a Sant'Elena.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " a Sant'Elena."
+},
+{
+"id": "c6fac0b2845b14",
+"v": "falco",
+"t": "a Santa Croce.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " a Santa Croce"
+},
+{
+"id": "4a32399fb6d14b",
+"v": "falco",
+"t": "a Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " a Santa Maria del Giglio"
+},
+{
+"id": "448b28e9484906",
+"v": "falco",
+"t": "a Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " A Santa Maria della Salute"
+},
+{
+"id": "d66cd6ba7c465f",
+"v": "falco",
+"t": "a Santa Marta.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " A Santa Marta!"
+},
+{
+"id": "70687d01058eb2",
+"v": "falco",
+"t": "a Spirito Santo.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " a Spirito Santo"
+},
+{
+"id": "f1ce9152da4201",
+"v": "falco",
+"t": "ai Tre Archi.",
+"acc": 0.95,
+"pace": 12.9,
+"tries": 1,
+"heard": " Hai tre archi."
+},
+{
+"id": "94ca1b671a69c2",
+"v": "falco",
+"t": "al Tronchetto.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " altronchetto"
+},
+{
+"id": "8f8998d2007f64",
+"v": "falco",
+"t": "al Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " al tronchetto mercato."
+},
+{
+"id": "01b79c8cae1fdf",
+"v": "falco",
+"t": "alle Zattere.",
+"acc": 0.91,
+"pace": 14.2,
+"tries": 1,
+"heard": " Allezzatere"
+},
+{
+"id": "8a887cd1781bb5",
+"v": "falco",
+"t": "alle Zitelle.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " alle zitelle"
+},
+{
+"id": "0e7ae2220bc71d",
+"v": "falco",
+"t": "Attenzione, vedo un'arma! Ripeto, sono armati!",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Attenzione, vedo un'arma. Ripeto, sono armati!"
+},
+{
+"id": "feaad7ebcd8621",
+"v": "falco",
+"t": "Ce l'ho in vista. Lo seguo.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Ce l'ho in vista. Lo seguo."
+},
+{
+"id": "fa4ff1b1185480",
+"v": "falco",
+"t": "Ce l'ho. Non scappa.",
+"acc": 0.89,
+"pace": 10.3,
+"tries": 1,
+"heard": " C'è l'O, non scappa!"
+},
+{
+"id": "f0a89310fb2f1e",
+"v": "falco",
+"t": "Destra, destra!",
+"acc": 1.0,
+"pace": 9.6,
+"tries": 1,
+"heard": " destra, destra!"
+},
+{
+"id": "f093ff171d24f0",
+"v": "falco",
+"t": "Di nuovo nel faro.",
+"acc": 0.93,
+"pace": 15.6,
+"tries": 1,
+"heard": " Ti nuovo nel faro."
+},
+{
+"id": "928c2f85b2570c",
+"v": "falco",
+"t": "È fermo. Resto finché salite.",
+"acc": 0.96,
+"pace": 13.6,
+"tries": 1,
+"heard": " E' fermo, resto finché salite"
+},
+{
+"id": "d8c0402a13478b",
+"v": "falco",
+"t": "È fermo. Tutto vostro.",
+"acc": 0.94,
+"pace": 8.9,
+"tries": 1,
+"heard": " E fermo, tutto vostro."
+},
+{
+"id": "15808ba4864e74",
+"v": "falco",
+"t": "È sotto il ponte, non lo vedo.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " È sotto il ponte, non lo vedo."
+},
+{
+"id": "c1bc7145b92b17",
+"v": "falco",
+"t": "Eccolo, l'ho ripreso.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Eccolo, l'ho ripreso."
+},
+{
+"id": "2515c667594547",
+"v": "falco",
+"t": "Falco uno, devo rientrare.",
+"acc": 0.9,
+"pace": 15.8,
+"tries": 1,
+"heard": " Falco 1 devo rientrare."
+},
+{
+"id": "d833f7b9dbe3b6",
+"v": "falco",
+"t": "Falco uno in volo, arrivo da voi.",
+"acc": 0.96,
+"pace": 17.2,
+"tries": 2,
+"heard": " Falco una in volo, arrivo da voi."
+},
+{
+"id": "afdf0c4c8a7fa6",
+"v": "falco",
+"t": "Falco uno in volo, arrivo sopra di voi.",
+"acc": 0.93,
+"pace": 14.2,
+"tries": 1,
+"heard": " Falco 1 in volo. Arrivo sopra di voi."
+},
+{
+"id": "97029b86cf02b3",
+"v": "falco",
+"t": "Falco uno, li ho sotto il faro. Le pattuglie arrivano.",
+"acc": 0.94,
+"pace": 16.0,
+"tries": 1,
+"heard": " Falco 1 li ho sotto il faro. Le patuglie arrivano."
+},
+{
+"id": "11e07c2e16b866",
+"v": "falco",
+"t": "Falco uno rientra. Buon lavoro, ragazzi.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Falco uno rientra. Buon lavoro ragazzi!"
+},
+{
+"id": "79aa26339e8499",
+"v": "falco",
+"t": "Falco uno rientra. Buona fortuna.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Falco uno rientra. Buona fortuna."
+},
+{
+"id": "d63cc73b4a18e6",
+"v": "falco",
+"t": "Falco uno, vi raggiungo. Tenetelo d'occhio.",
+"acc": 0.94,
+"pace": 13.6,
+"tries": 1,
+"heard": " Falco 1. Vi raggiungo. Tenetelo d'occhio."
+},
+{
+"id": "e424ae9e9791bf",
+"v": "falco",
+"t": "Falco uno, vi vedo. Ho il motoscafo sotto il faro.",
+"acc": 0.95,
+"pace": 13.0,
+"tries": 1,
+"heard": " Falco 1. Vi vedo.  Ho il motoscafo sotto il faro."
+},
+{
+"id": "b0205496b015f8",
+"v": "falco",
+"t": "Fiamme a poppa. Vanno alla deriva.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Fiamme a poppa. Vanno alla deriva."
+},
+{
+"id": "522ff5e7e12917",
+"v": "falco",
+"t": "Gira a destra.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Gira a destra."
+},
+{
+"id": "0831be92551aa2",
+"v": "falco",
+"t": "Gira a destra, gira a destra!",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Gira a destra, gira a destra."
+},
+{
+"id": "db18d0fc381b1f",
+"v": "falco",
+"t": "Gira a sinistra.",
+"acc": 0.96,
+"pace": 14.6,
+"tries": 1,
+"heard": " Gira sinistra."
+},
+{
+"id": "dc16f4e93584ec",
+"v": "falco",
+"t": "Gira a sinistra, adesso!",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Gira a sinistra, adesso."
+},
+{
+"id": "4590cdf4f5fdd8",
+"v": "falco",
+"t": "Ho carburante per poco ancora.",
+"acc": 0.98,
+"pace": 14.8,
+"tries": 1,
+"heard": " o carburante per poco ancora."
+},
+{
+"id": "fd8b46c5c5dd9d",
+"v": "falco",
+"t": "Il motore è esploso. Stanno rallentando.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Il motore è esploso. Stanno rallentando."
+},
+{
+"id": "0e95fee5117f82",
+"v": "falco",
+"t": "Il motore fuma, stanno rallentando.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Il motore fuma, stanno rallentando."
+},
+{
+"id": "2d32a01bd1b74f",
+"v": "falco",
+"t": "L'ho perso sotto il ponte.",
+"acc": 0.97,
+"pace": 18.2,
+"tries": 1,
+"heard": " Lo perso sotto il ponte."
+},
+{
+"id": "d4236ecffe88e9",
+"v": "falco",
+"t": "L'ho preso nel faro. Lo seguo.",
+"acc": 0.98,
+"pace": 13.9,
+"tries": 1,
+"heard": " Lo preso nel faro. Lo seguo."
+},
+{
+"id": "97cd192e1c6ad5",
+"v": "falco",
+"t": "Le case me lo coprono. Mi sposto.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Le case me lo coprono. Mi sposto."
+},
+{
+"id": "e190b7bde365a6",
+"v": "falco",
+"t": "Li ho persi tra le case, giro largo.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Li ho persi tra le case, giro largo."
+},
+{
+"id": "d63715b76db01b",
+"v": "falco",
+"t": "Lo illumino io, voi stategli dietro.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Lo illumino io, voi stategli dietro."
+},
+{
+"id": "c0141218109106",
+"v": "falco",
+"t": "Lo vedo di nuovo.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Lo vedo di nuovo."
+},
+{
+"id": "dd7fcdf0781c74",
+"v": "falco",
+"t": "Non lo vedo, mi alzo sopra i tetti.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Non lo vedo, mi alzo sopra i tetti."
+},
+{
+"id": "659ffceed27500",
+"v": "falco",
+"t": "Persi. Sono sotto un ponte, aspetto dall'altra parte.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Persi, sono sotto un ponte, aspetto dall'altra parte."
+},
+{
+"id": "a32d2402a41e64",
+"v": "falco",
+"t": "Poco carburante, fra due minuti rientro.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Poco carburante. Fra due minuti rientro."
+},
+{
+"id": "6e25198e0c522b",
+"v": "falco",
+"t": "Prende a destra.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Prende a destra."
+},
+{
+"id": "42fe5b1f8e4994",
+"v": "falco",
+"t": "Prende a sinistra.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Prende a sinistra."
+},
+{
+"id": "e65f9e01f88614",
+"v": "falco",
+"t": "Ripresi! Sono di nuovo sotto il faro.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Ripresi! Sono di nuovo sotto il faro."
+},
+{
+"id": "999374031e94f3",
+"v": "falco",
+"t": "S'infila in un canale stretto, attenti.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Sinfila in un canale stretto, attenti!"
+},
+{
+"id": "0a510a92884ae8",
+"v": "falco",
+"t": "Si è fermato. Resto finché salite.",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " Si è fermato. Resto finché salite."
+},
+{
+"id": "5ad7736f7a383e",
+"v": "falco",
+"t": "Si è fermato. Vi faccio luce.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Si è fermato. Vi faccio luce."
+},
+{
+"id": "a5ee9508dd3611",
+"v": "falco",
+"t": "Sinistra, sinistra!",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Sinistra, sinistra!"
+},
+{
+"id": "0b7e1ff8f745c0",
+"v": "falco",
+"t": "Sono fermi. Resto sopra e faccio luce.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Sono fermi. Resto sopra e faccio luce."
+},
+{
+"id": "ba93604fbc55bf",
+"v": "falco",
+"t": "Troppo vento qui sopra, mi tengo alto.",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " Troppo vento qui sopra mi tengo alto."
+},
+{
+"id": "1accb2342f860f",
+"v": "falco",
+"t": "Va verso la laguna aperta.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Va verso la laguna aperta."
+},
+{
+"id": "e680fb58ccdb54",
+"v": "falco",
+"t": "Visto. Resto sopra di lui.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Visto! Resto sopra di lui."
+},
+{
+"id": "a7daa5081d8ddc",
+"v": "falco",
+"t": "zona Accademia.",
+"acc": 0.92,
+"pace": 16.1,
+"tries": 1,
+"heard": " Zonacademia"
+},
+{
+"id": "a3ae1e53be4563",
+"v": "falco",
+"t": "zona Arsenale.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " zona arsenale"
+},
+{
+"id": "aab547130dd025",
+"v": "falco",
+"t": "zona Bacini.",
+"acc": 0.95,
+"pace": 14.4,
+"tries": 1,
+"heard": " Zona Baccini"
+},
+{
+"id": "c55e41ac0c73fd",
+"v": "falco",
+"t": "zona Bacino Di San Marco.",
+"acc": 0.98,
+"pace": 15.3,
+"tries": 1,
+"heard": " Zona Baccino di San Marco"
+},
+{
+"id": "b9fccce0607a82",
+"v": "falco",
+"t": "zona Ca' d'Oro.",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " Zona Cadoro"
+},
+{
+"id": "8638d17d7b70a1",
+"v": "falco",
+"t": "zona Ca' Rezzonico.",
+"acc": 0.97,
+"pace": 11.3,
+"tries": 1,
+"heard": " zona care zonico"
+},
+{
+"id": "8465248b860e37",
+"v": "falco",
+"t": "zona Canal Grande.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Zona Canal Grande"
+},
+{
+"id": "bf0da9185d470b",
+"v": "falco",
+"t": "zona Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " zona canale della Giudecca"
+},
+{
+"id": "84591be20aaf93",
+"v": "falco",
+"t": "zona Cannaregio.",
+"acc": 0.97,
+"pace": 17.4,
+"tries": 1,
+"heard": " Zona Canna Reggio"
+},
+{
+"id": "a5a27d059da7a9",
+"v": "falco",
+"t": "zona Castello.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " zona castello"
+},
+{
+"id": "a977dc4b9d9f58",
+"v": "falco",
+"t": "zona Celestia.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " zona celestia"
+},
+{
+"id": "32cc6d2945ce2c",
+"v": "falco",
+"t": "zona Cimitero.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Zona Cimitero"
+},
+{
+"id": "eef5850cd0c7e8",
+"v": "falco",
+"t": "zona Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Zona Cimitero di San Michele"
+},
+{
+"id": "a5c5ef5c382c69",
+"v": "falco",
+"t": "zona Colonna.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Zona Colonna"
+},
+{
+"id": "6b3fc804c1746b",
+"v": "falco",
+"t": "zona Crea.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Zona Crea"
+},
+{
+"id": "2d803aec0d7889",
+"v": "falco",
+"t": "zona Dorsoduro.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " zona d'orso duro"
+},
+{
+"id": "1d27f774d3914c",
+"v": "falco",
+"t": "zona Ferrovia.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " zona ferrovia"
+},
+{
+"id": "1071f10019f9b2",
+"v": "falco",
+"t": "zona Fondamente Nove.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 2,
+"heard": " Zona fondamente nove."
+},
+{
+"id": "f1074dce1299e4",
+"v": "falco",
+"t": "zona Giardini.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Zona Giardini"
+},
+{
+"id": "be79390824ad7e",
+"v": "falco",
+"t": "zona Giardini della Biennale.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Zona Giardini della Biennale"
+},
+{
+"id": "c9c47d70a38d09",
+"v": "falco",
+"t": "zona Giudecca.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " zona giudecca"
+},
+{
+"id": "b8f8760dfa0e75",
+"v": "falco",
+"t": "zona Guglie.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " zona guglie"
+},
+{
+"id": "9dc0a169e3ff84",
+"v": "falco",
+"t": "zona Laguna di Venezia.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Zona laguna di Venezia"
+},
+{
+"id": "290104fc51eb71",
+"v": "falco",
+"t": "zona Lido.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " zona lido"
+},
+{
+"id": "e3045afbd59828",
+"v": "falco",
+"t": "zona Murano.",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " Zona Murano"
+},
+{
+"id": "192393db003083",
+"v": "falco",
+"t": "zona Murano Faro.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " zona Murano Faro"
+},
+{
+"id": "b2c8fb96169090",
+"v": "falco",
+"t": "zona Orto.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " zona orto"
+},
+{
+"id": "7d6ce1cf1d5028",
+"v": "falco",
+"t": "zona Ospedale.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Zona ospedale"
+},
+{
+"id": "b34cf6baf0bc9e",
+"v": "falco",
+"t": "zona Palanca.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " zona palanca"
+},
+{
+"id": "facaf90adaa065",
+"v": "falco",
+"t": "zona Piazza San Marco.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Zona Piazza San Marco"
+},
+{
+"id": "02def00ee98ebf",
+"v": "falco",
+"t": "zona Piazzale Roma.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Zona Piazzale Roma"
+},
+{
+"id": "11b01dd2fe02ef",
+"v": "falco",
+"t": "zona Ponte dell'Accademia.",
+"acc": 0.98,
+"pace": 14.8,
+"tries": 1,
+"heard": " Zona Ponte dell'Academia"
+},
+{
+"id": "75a232ffcdaf18",
+"v": "falco",
+"t": "zona Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Zona Ponte della Costituzione"
+},
+{
+"id": "9b79e6c668f610",
+"v": "falco",
+"t": "zona Ponte di Rialto.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Zona Ponte di Rialto"
+},
+{
+"id": "194122763480c0",
+"v": "falco",
+"t": "zona Punta della Dogana.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " zona punta della Dogana"
+}
+]
