@@ -1,0 +1,43 @@
+// The people of core/StationCrew in the picture: the game's own characters (render/Actor), the officers in the shift's uniform, lit by the lamps and windows
+// near them, with what they hold in their hand. Nobody is drawn who can't be seen; on a small phone fewer are there.
+package com.blazebaal.venice.render
+
+import android.content.Context
+import com.blazebaal.venice.core.*
+import kotlin.math.*
+
+class StationPeople(private val ctx: Context) {
+    private val bodies = HashMap<StationCrew.Person, Actor>(); private val world = FloatArray(16).also { for (i in 0..3) it[i * 5] = 1f }; private var of: StationCrew? = null
+    var month = 12
+    private fun wear(p: StationCrew.Person): String {
+        val r = java.util.Random(p.seed); val out = p.role == StationCrew.Role.PUBLIC || p.role == StationCrew.Role.HELD
+        val l = Casting.look(r, p.woman, p.age, if (!out) Casting.Dress.OFFICE else if (p.age > 66) Casting.Dress.RETIRED else if (r.nextBoolean()) Casting.Dress.CASUAL else Casting.Dress.WORKER, if (out) month else 5, !out); return ((if (out) null else JobRules.uniforms["polizia"])?.on(l) ?: l).encode()
+    }
+    fun update(c: StationCrew, dt: Float) {
+        if (of !== c) { release(); of = c }
+        for (p in c.people) { if (!p.here) { bodies.remove(p)?.release(); continue }; val a = bodies.getOrPut(p) { Actor(ctx).also { it.want(wear(p)) } }; a.update(world, p.act, dt) }
+    }
+    fun ready(c: StationCrew) = of === c && c.people.all { !it.here || bodies[it]?.ready == true }
+    fun shadows(c: StationCrew): List<FloatArray> = c.people.filter { it.here && bodies[it]?.ready == true }.map { floatArrayOf(it.act.x, it.act.y, if (it.seat != null) 0.44f else 0.36f) }
+    private val dir = FloatArray(3); private val sun = FloatArray(3); private val amb = FloatArray(3)
+    /** the light where somebody is: the lamps and windows by their distance; where most of it comes from, that part as a sun, the rest all round */
+    fun probe(pl: StationPlan, f: StationRoomScene.Frame, x: Float, y: Float, z: Float) {
+        var tot = 0f; dir.fill(0f); var lr = 0f; var lg = 0f; var lb = 0f; val rm = pl.roomAt(x, y, 0.4f)
+        for (l in pl.lamps) { if (rm != null && !rm.has(l[0], l[1], 0.1f)) continue; val dx = l[0] - x; val dy = l[1] - y; val dz = l[2] - z; val d = sqrt(dx * dx + dy * dy + dz * dz); val e = l[4] * f.lamp / (d * d + 0.8f) * 0.075f; tot += e; lr += e; lg += e * 0.94f; lb += e * 0.85f; dir[0] += dx / d * e; dir[1] += dy / d * e; dir[2] += dz / d * e }
+        for (w in pl.windows) { val q = w.p; val dx = (q[0] + q[6]) / 2f - x; val dy = (q[1] + q[7]) / 2f - y; val dz = (q[2] + q[8]) / 2f + 0.4f - z; if (rm != null && !rm.has((q[0] + q[6]) / 2f, (q[1] + q[7]) / 2f, 0.6f)) continue; val area = hypot(q[3] - q[0], q[4] - q[1]) * abs(q[8] - q[2]); val d = sqrt(dx * dx + dy * dy + dz * dz); val e = area * 1.5f / (d * d + 2f); val g = e * f.day[1]; tot += g; lr += e * f.day[0]; lg += g; lb += e * f.day[2]; dir[0] += dx / d * g; dir[1] += dy / d * g; dir[2] += dz / d * g }
+        val n = sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]); if (n > 1e-4f) for (i in 0..2) dir[i] /= n else dir[2] = 1f; if (dir[2] < 0.25f) dir[2] = 0.25f
+        val one = if (tot > 0f) n / tot else 0f; val k = 0.75f * one; sun[0] = lr * k; sun[1] = lg * k; sun[2] = lb * k; val b = 0.62f * (1f - 0.4f * one); amb[0] = lr * b + 0.02f; amb[1] = lg * b + 0.02f; amb[2] = lb * b + 0.02f
+    }
+    private val m = FloatArray(16)
+    fun draw(c: StationCrew, vp: FloatArray, eye: FloatArray, f: StationRoomScene.Frame, outK: Float, mirror: Boolean, scene: StationRoomScene) {
+        val from = c.plan.roomAt(f.eye[0], f.eye[1], 0.3f)
+        for (p in c.people) { val a = bodies[p] ?: continue; if (!p.here || !a.ready || !seen(vp, p.act.x, p.act.y)) continue; val rm = c.plan.roomAt(p.act.x, p.act.y, 0.3f); if (rm != null && !c.plan.sees(from, rm)) continue
+            if (mirror && hypot(eye[0] - p.act.x, eye[1] - p.act.y) > 7f) continue
+            probe(c.plan, f, p.act.x, p.act.y, 1.3f); a.draw(vp, false, dir, sun, amb, eye, outK)
+            val n = when (p.hold) { StationCrew.Hold.CUP -> "cup"; StationCrew.Hold.PHONE -> "phone"; StationCrew.Hold.PEN -> "pen"; StationCrew.Hold.PAPER -> "paper"; else -> null }; val g = p.act.right
+            if (n != null && g != null) { val h = a.handR; val b = g.back; val u = g.axis; m.fill(0f); m[0] = u[1] * b[2] - u[2] * b[1]; m[1] = u[2] * b[0] - u[0] * b[2]; m[2] = u[0] * b[1] - u[1] * b[0]; for (i in 0..2) { m[4 + i] = -b[i]; m[8 + i] = u[i]; m[12 + i] = h[i] }; m[15] = 1f; scene.prop("prop_$n", vp, eye, outK, m, floatArrayOf(amb[0] + sun[0] * 0.5f, amb[1] + sun[1] * 0.5f, amb[2] + sun[2] * 0.5f)) } }
+    }
+    private fun seen(v: FloatArray, x: Float, y: Float): Boolean { val w = v[3] * x + v[7] * y + v[11] * 1f + v[15]; if (w < -0.8f) return false; val q = v[0] * x + v[4] * y + v[8] * 1f + v[12]; return abs(q) < abs(w) + 1.6f }
+    fun release() { bodies.values.forEach { it.release() }; bodies.clear(); of = null }
+    fun lost() { bodies.values.forEach { it.dropContext() }; bodies.clear(); of = null }
+}

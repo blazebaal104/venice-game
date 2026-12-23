@@ -153,7 +153,7 @@ class MainActivity : Activity(), GameActions {
                 val want = if (overlay && GameState.frozen) GLSurfaceView.RENDERMODE_WHEN_DIRTY else GLSurfaceView.RENDERMODE_CONTINUOUSLY
                 if (overlay != lastOverlay) { lastOverlay = overlay; hud.invalidate() }      // blur / un-blur the HUD
                 if (glView.renderMode != want) glView.renderMode = want
-                if (Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL) screens.postInvalidateOnAnimation()     // the showroom page follows the renderer's phases
+                if (Controls.screen == Screen.DEALER || Controls.screen == Screen.WORKSHOP || Controls.screen == Screen.FUEL || Controls.screen == Screen.STATION) screens.postInvalidateOnAnimation()     // the showroom page follows the renderer's phases
                 h.postDelayed(this, 50)
             }
         })

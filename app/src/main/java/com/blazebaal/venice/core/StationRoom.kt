@@ -1,0 +1,121 @@
+// The insides of the police stations as places (tools/blender/rooms/stations.py makes them and their NAME.txt): the rooms, what you can't walk through, the
+// doors and what they do, the windows, the places to sit, stand and do something. And you, walking in there: a circle that slides along walls and furniture,
+// an eye that never comes nearer to a wall than its near plane. No Android, no GL.
+//
+// Frame: x into the building from the street door, y left, z up, metres; angles from +x, counter-clockwise.
+package com.blazebaal.venice.core
+
+import kotlin.math.*
+
+class StationPlan(val id: String, text: List<String>) {
+    class Room(val name: String, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val h: Float) {
+        fun has(x: Float, y: Float, m: Float = 0f) = x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m
+        val cx get() = (x0 + x1) / 2f; val cy get() = (y0 + y1) / 2f
+    }
+    /** [x], [y]: its hinge; [a]: which way it looks (its frame's +y), as an angle of the frame's x; [w], [h] the leaf; [swing] 1: the leaf goes along the frame's +x from the hinge, -1: along -x */
+    class Door(val name: String, val x: Float, val y: Float, deg: Float, val w: Float, val h: Float, val swing: Int, val to: String) {
+        val a = Math.toRadians(deg.toDouble()).toFloat(); val c = cos(a); val s = sin(a)
+        /** the middle of the opening */ val mx = x + c * swing * w / 2f; val my = y + s * swing * w / 2f
+        /** 0 shut .. 1 open, and where it is going; [side]: to which side it opens (+1 its frame's +y) */
+        @Volatile var open = 0f; @Volatile var want = false; @Volatile var side = 1f; @Volatile var locked = false; var rooms: Array<Room?> = arrayOf(null, null)
+        /** how far you are out of its plane (its frame's y) and along it from the middle */
+        fun out(px: Float, py: Float) = -(px - mx) * s + (py - my) * c
+        fun along(px: Float, py: Float) = (px - mx) * c + (py - my) * s
+        /** the leaf's turn about its hinge, radians */ val turn: Float get() { val e = open * open * (3f - 2f * open); return e * 1.62f * side * swing }
+        /** the leaf's far edge now */
+        fun tip(o: FloatArray) { val t = a + turn; o[0] = x + cos(t) * swing * w; o[1] = y + sin(t) * swing * w }
+        val main get() = to == "out"
+    }
+    class Window(val view: Int, val p: FloatArray)
+    class Spot(val kind: String, val x: Float, val y: Float, val z: Float, deg: Float, val kv: Map<String, Float>) { val a = Math.toRadians(deg.toDouble()).toFloat() }
+    class Box(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val h: Float)
+    val rooms = ArrayList<Room>(); val doors = ArrayList<Door>(); val windows = ArrayList<Window>(); val spots = ArrayList<Spot>(); val solids = ArrayList<Box>(); /** x y z, half sizes */ val lamps = ArrayList<FloatArray>()
+    init {
+        for (l in text) { val p = l.trim().split(' '); if (p.size < 2 || l.startsWith("#")) continue; fun f(i: Int) = p[i].toFloat()
+            when (p[0]) {
+                "room" -> rooms.add(Room(p[1], f(2), f(3), f(4), f(5), f(6)))
+                "door" -> doors.add(Door(p[1], f(2), f(3), f(4), f(5), f(6), p[7].toInt(), p[8]))
+                "window" -> windows.add(Window(p[1].toInt(), FloatArray(12) { f(2 + it) }))
+                "solid" -> solids.add(Box(f(1), f(2), f(3), f(4), f(5)))
+                "lamp" -> lamps.add(FloatArray(5) { f(1 + it) })
+                "spot" -> spots.add(Spot(p[1], f(2), f(3), f(4), f(5), p.drop(6).associate { val q = it.split('='); q[0] to q[1].toFloat() }))
+            } }
+        for (d in doors) for (k in 0..1) { val q = if (k == 0) 0.45f else -0.45f; d.rooms[k] = roomAt(d.mx - d.s * q, d.my + d.c * q) }
+        // a room without a floor of its own yet: its door stays shut
+        for (d in doors) d.locked = !d.main && rooms.none { it.name == d.to }
+    }
+    fun roomAt(x: Float, y: Float, m: Float = 0.12f) = rooms.firstOrNull { it.has(x, y) } ?: rooms.firstOrNull { it.has(x, y, m) }
+    fun spot(kind: String) = spots.firstOrNull { it.kind == kind }
+    fun update(dt: Float) { for (d in doors) { val v = dt / 0.75f; d.open = if (d.want) min(1f, d.open + v) else max(0f, d.open - v) } }
+    /** can the eye in room [from] see into [to]: the same, or through an open door or one with a pane */
+    fun sees(from: Room?, to: Room): Boolean { if (from == null || from === to) return true; return doors.any { (it.rooms[0] === from && it.rooms[1] === to || it.rooms[1] === from && it.rooms[0] === to) && (it.open > 0.01f || it.name in GLASS) } || doors.any { d -> val mid = if (d.rooms[0] === from) d.rooms[1] else if (d.rooms[1] === from) d.rooms[0] else null; mid != null && (d.open > 0.01f || d.name in GLASS) && doors.any { e -> e !== d && e.open > 0.01f && (e.rooms[0] === mid && e.rooms[1] === to || e.rooms[1] === mid && e.rooms[0] === to) } } }
+
+    // ---------------------------------------------------------------- not through things
+    /** moves the circle ([r]) at p[0], p[1] out of whatever it is in; [people]: x, y, r of whoever stands about */
+    fun push(p: FloatArray, r: Float, people: List<FloatArray> = emptyList()) {
+        repeat(4) {
+            var hit = false
+            for (b in solids) {
+                val qx = p[0].coerceIn(b.x0, b.x1); val qy = p[1].coerceIn(b.y0, b.y1); val dx = p[0] - qx; val dy = p[1] - qy; val d2 = dx * dx + dy * dy
+                if (d2 >= r * r) continue; hit = true
+                if (d2 > 1e-8f) { val d = sqrt(d2); p[0] = qx + dx / d * r; p[1] = qy + dy / d * r }
+                else { val l = p[0] - b.x0; val rr = b.x1 - p[0]; val u = p[1] - b.y0; val v = b.y1 - p[1]; val m = min(min(l, rr), min(u, v)); if (m == l) p[0] = b.x0 - r else if (m == rr) p[0] = b.x1 + r else if (m == u) p[1] = b.y0 - r else p[1] = b.y1 + r }
+            }
+            val o = FloatArray(2)
+            for (d in doors) {     // the leaf where it is now, a line you can't cross; an open one gives way as it is pushed against the wall
+                if (d.open > 0.55f) continue
+                d.tip(o); val ex = o[0] - d.x; val ey = o[1] - d.y; val t = (((p[0] - d.x) * ex + (p[1] - d.y) * ey) / (ex * ex + ey * ey)).coerceIn(0f, 1f); val dx = p[0] - (d.x + ex * t); val dy = p[1] - (d.y + ey * t); val q = sqrt(dx * dx + dy * dy); val rr = r + 0.03f
+                if (q < rr && q > 1e-5f) { hit = true; p[0] += dx / q * (rr - q); p[1] += dy / q * (rr - q) }
+            }
+            for (q in people) { val dx = p[0] - q[0]; val dy = p[1] - q[1]; val d = sqrt(dx * dx + dy * dy); val rr = r + q[2]; if (d < rr && d > 1e-5f) { hit = true; p[0] += dx / d * (rr - d); p[1] += dy / d * (rr - d) } }
+            if (!hit) return
+        }
+    }
+    /** is the straight way free for somebody [r] wide (doors don't count: they are opened) */
+    fun clear(ax: Float, ay: Float, bx: Float, by: Float, r: Float): Boolean {
+        val n = max(1, (hypot(bx - ax, by - ay) / 0.06f).toInt())
+        for (i in 0..n) { val x = ax + (bx - ax) * i / n; val y = ay + (by - ay) * i / n; if (roomAt(x, y, 0.3f) == null) return false; for (b in solids) { val dx = x - x.coerceIn(b.x0, b.x1); val dy = y - y.coerceIn(b.y0, b.y1); if (dx * dx + dy * dy < r * r) return false } }
+        return true
+    }
+    // ---------------------------------------------------------------- ways: a grid of 12 cm, walked with A*, then pulled straight
+    private val G = 0.12f; private val gx0 = (rooms.minOfOrNull { it.x0 } ?: 0f) - 0.4f; private val gy0 = (rooms.minOfOrNull { it.y0 } ?: 0f) - 0.4f
+    private val gw = (((rooms.maxOfOrNull { it.x1 } ?: 1f) + 0.4f - gx0) / G).toInt() + 1; private val gh = (((rooms.maxOfOrNull { it.y1 } ?: 1f) + 0.4f - gy0) / G).toInt() + 1
+    private val free: BooleanArray by lazy { BooleanArray(gw * gh) { i -> val x = gx0 + (i % gw) * G; val y = gy0 + (i / gw) * G; clear(x, y, x, y, 0.24f) && (rooms.any { it.has(x, y) } || doors.any { !it.locked && abs(it.out(x, y)) < 0.3f && abs(it.along(x, y)) < it.w / 2f - 0.2f }) } }
+    private fun cell(x: Float, y: Float): Int { val cx = ((x - gx0) / G).roundToInt().coerceIn(0, gw - 1); val cy = ((y - gy0) / G).roundToInt().coerceIn(0, gh - 1); if (free[cy * gw + cx]) return cy * gw + cx
+        var best = -1; var bd = Float.MAX_VALUE; for (dy in -8..8) for (dx in -8..8) { val i = cx + dx; val j = cy + dy; if (i in 0 until gw && j in 0 until gh && free[j * gw + i]) { val q = hypot(gx0 + i * G - x, gy0 + j * G - y); if (q < bd) { bd = q; best = j * gw + i } } }; return best }
+    /** the way from a to b, the points after a; null: none */
+    fun way(ax: Float, ay: Float, bx: Float, by: Float): List<FloatArray>? {
+        val s = cell(ax, ay); val e = cell(bx, by); if (s < 0 || e < 0) return null
+        val g = FloatArray(gw * gh) { Float.MAX_VALUE }; val from = IntArray(gw * gh) { -1 }; val shut = BooleanArray(gw * gh); val open = java.util.PriorityQueue<LongArray>(256, compareBy { java.lang.Float.intBitsToFloat(it[0].toInt()) }); g[s] = 0f; open.add(longArrayOf(0, s.toLong()))
+        while (open.isNotEmpty()) { val c = open.poll()!![1].toInt(); if (shut[c]) continue; shut[c] = true; if (c == e) break; val cx = c % gw; val cy = c / gw
+            for (dy in -1..1) for (dx in -1..1) { if (dx == 0 && dy == 0) continue; val i = cx + dx; val j = cy + dy; if (i !in 0 until gw || j !in 0 until gh) continue; val n = j * gw + i; if (!free[n] || shut[n] || dx != 0 && dy != 0 && (!free[cy * gw + i] || !free[j * gw + cx])) continue
+                val q = g[c] + (if (dx != 0 && dy != 0) 1.414f else 1f); if (q < g[n]) { g[n] = q; from[n] = c; val h = hypot((i - e % gw).toFloat(), (j - e / gw).toFloat()); open.add(longArrayOf(java.lang.Float.floatToIntBits(q + h).toLong(), n.toLong())) } } }
+        if (!shut[e]) return null
+        val pts = ArrayList<FloatArray>(); var c = e; while (c >= 0) { pts.add(floatArrayOf(gx0 + (c % gw) * G, gy0 + (c / gw) * G)); c = from[c] }; pts.reverse(); pts[0] = floatArrayOf(ax, ay); pts.add(floatArrayOf(bx, by))
+        val o = ArrayList<FloatArray>(); var i = 0; while (i < pts.size - 1) { var j = pts.size - 1; while (j > i + 1 && !(clear(pts[i][0], pts[i][1], pts[j][0], pts[j][1], 0.25f) && doorOk(pts[i], pts[j]))) j--; o.add(pts[j]); i = j }; return o
+    }
+    /** a straight line goes through a door by its middle, not by its frame */
+    private fun doorOk(a: FloatArray, b: FloatArray): Boolean { for (d in doors) { val u = d.out(a[0], a[1]); val v = d.out(b[0], b[1]); if (u * v < 0f) { val k = u / (u - v); val at = d.along(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k); if (abs(at) < d.w / 2f + 0.3f && abs(at) > d.w / 2f - 0.26f) return false } }; return true }
+
+    // ---------------------------------------------------------------- you
+    class You { var x = 0f; var y = 0f; var yaw = 0f; var pitch = 0f; /** the eye's height now */ var eye = EYE; var vx = 0f; var vy = 0f; /** steps taken, for the sound and the sway */ var stride = 0f; var seat: Spot? = null; var sitK = 0f; var room: Room? = null
+        private var fx = 0f; private var fy = 0f
+        fun put(x: Float, y: Float, yaw: Float) { this.x = x; this.y = y; this.yaw = yaw; pitch = 0f; vx = 0f; vy = 0f; seat = null; sitK = 0f; eye = EYE }
+        fun sit(s: Spot) { if (seat == null) { seat = s; fx = x; fy = y; vx = 0f; vy = 0f } }
+        fun stand() { up = true }
+        private var up = false
+        /** [ahead], [left]: the stick, -1..1. Returns true on a footfall */
+        fun update(p: StationPlan, dt: Float, ahead: Float, left: Float, people: List<FloatArray>): Boolean {
+            val s = seat
+            if (s != null) {
+                if (up) { sitK = max(0f, sitK - dt / 0.8f); if (sitK <= 0f) { seat = null; up = false; val q = floatArrayOf(fx, fy); p.push(q, R, people); x = q[0]; y = q[1] } } else { sitK = min(1f, sitK + dt / 0.9f); if (hypot(ahead, left) > 0.5f && sitK >= 1f) up = true }
+                val k = sitK * sitK * (3f - 2f * sitK); if (seat != null) { x = fx + (s.x - fx) * k; y = fy + (s.y - fy) * k; if (!up) { var d = s.a - yaw; while (d > PI) d -= 2 * PI.toFloat(); while (d < -PI) d += 2 * PI.toFloat(); if (sitK < 1f) yaw += d * (1f - exp(-dt * 5f)) } }; eye = EYE + (s.z + 0.76f - EYE) * k; return false
+            }
+            val m = hypot(ahead, left); val v = SPEED * min(1f, m); val c = cos(yaw); val n = sin(yaw); val wx = if (m > 0.05f) (c * ahead - n * left) / m * v else 0f; val wy = if (m > 0.05f) (n * ahead + c * left) / m * v else 0f
+            val k = 1f - exp(-dt * 9f); vx += (wx - vx) * k; vy += (wy - vy) * k; val q = floatArrayOf(x, y); var left_ = hypot(vx, vy) * dt; val steps = max(1, ceil(left_ / 0.05f).toInt()); repeat(steps) { q[0] += vx * dt / steps; q[1] += vy * dt / steps; p.push(q, R, people) }
+            val mx = q[0] - x; val my = q[1] - y; val went = hypot(mx, my); x = q[0]; y = q[1]; if (dt > 0f) { val rv = went / dt; val nv = hypot(vx, vy); if (nv > 0.01f && rv < nv) { vx = mx / dt; vy = my / dt } }
+            val old = floor(stride); stride += went / 0.74f; val sp = min(1f, hypot(vx, vy) / SPEED); eye = EYE + 0.018f * sp * sin(stride * 2f * PI.toFloat()); room = p.roomAt(x, y) ?: room; return floor(stride) != old && went > 0.001f
+        }
+    }
+    companion object { const val EYE = 1.64f; /** your half width */ const val R = 0.27f; const val SPEED = 1.75f; /** the doors one can see through */ val GLASS = setOf("staff", "operativa") }
+}

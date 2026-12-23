@@ -5,7 +5,7 @@ import android.content.Context
 import kotlin.math.*
 
 /** Which full-screen page is showing over the game (NONE = playing). */
-enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER, WORKSHOP, FUEL }
+enum class Screen { MENU, NONE, PAUSE, SETTINGS, MAP, CREDITS, ONLINE, CHARACTER, JOBS, DEALER, WORKSHOP, FUEL, STATION }
 
 object Controls {
     // touch: throttle lever (stays where you leave it, like a real one: -1 full reverse .. 0 neutral .. 1 full ahead)
@@ -85,7 +85,7 @@ object Controls {
     /** the world stands still under a page; not under the workshop's or the dealer's menu (you are in the hall, in the city: its water, its
      *  traffic and its time go on)
      */
-    val paused get() = screen != Screen.NONE && screen != Screen.WORKSHOP && screen != Screen.DEALER && screen != Screen.FUEL
+    val paused get() = screen != Screen.NONE && screen != Screen.WORKSHOP && screen != Screen.DEALER && screen != Screen.FUEL && screen != Screen.STATION
 
     fun steer(): Float {
         if (com.blazebaal.venice.Bench.drive && screen == Screen.NONE) return com.blazebaal.venice.Bench.steer
