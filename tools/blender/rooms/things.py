@@ -202,7 +202,11 @@ def wall(x0, y0, x1, y1, h, m, holes=(), low=None, low_h=1.1, skirt='p_dark', ra
         for a0, a1 in cuts + [(L, L)]:
             if a0 - u > .02:
                 if skirt: box(skirt, u, 0, z0, a0, .014, z0 + .09, .003, 'yz')
-                if rail: box(rail, u, 0, low_h - .02, a0, .024, low_h + .035, .006, 'y')
+                if rail:
+                    r = u           # (and at the windows it would run across)
+                    for b0, b1 in sorted((q[0], q[1]) for q in full if q[2] < low_h - .03 < q[3] and q[0] >= u and q[1] <= a0) + [(a0, a0)]:
+                        if b0 - r > .02: box(rail, r, 0, low_h - .02, b0, .024, low_h + .035, .006, 'y')
+                        r = b1
                 solid(u, -.10, a0, .0, h)
             u = a1
 def room(name, x0, y0, x1, y1, h, floor, ceil):
@@ -238,7 +242,7 @@ def door(name, x, y, rz, w=.95, h=2.10, m='door_blue', kind='plain', sign=None, 
 def window(x, y, rz, w, z0, z1, style='new', n=2, thick=.28, power=150, grille=False, view=0):
     """a window seen from its room (+y): the frame, the sill, the pane (drawn with the real outside) and the day coming in"""
     with at(x, y, rz):
-        fr = 'steel_dark' if style == 'new' else 'walnut'; d = -thick + .06; m = 'p_white' if style == 'new' else 'cream_hi'
+        fr = 'steel_dark' if style == 'new' else 'walnut'; d = -thick + .06; m = 'p_white_r' if style == 'new' else 'cream_hi_r'
         quad(m, (-w / 2, 0, z0), (-w / 2, d, z0), (-w / 2, d, z1), (-w / 2, 0, z1)); quad(m, (w / 2, d, z0), (w / 2, 0, z0), (w / 2, 0, z1), (w / 2, d, z1)); quad(m, (-w / 2, 0, z1), (-w / 2, d, z1), (w / 2, d, z1), (w / 2, 0, z1)); box('istria', -w / 2 - (.04 if z0 > .3 else 0), d, z0 - .03, w / 2 + (.04 if z0 > .3 else 0), .05 if z0 > .3 else 0, z0, .006)
         for q in ((-w / 2, z0, -w / 2 + .05, z1), (w / 2 - .05, z0, w / 2, z1), (-w / 2, z0, w / 2, z0 + .05), (-w / 2, z1 - .05, w / 2, z1)): box(fr, q[0], d - .03, q[1], q[2], d + .03, q[3], .005)
         for k in range(1, n): u = -w / 2 + w * k / n; box(fr, u - .025, d - .03, z0 + .05, u + .025, d + .03, z1 - .05, .005)

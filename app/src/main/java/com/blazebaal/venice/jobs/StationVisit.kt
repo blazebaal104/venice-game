@@ -90,9 +90,9 @@ object StationVisit {
         val p = plan ?: return; val c = crew ?: return; if (dt > 0f) t += dt
         synchronized(look) { you.yaw += look[0]; you.pitch = (you.pitch + look[1]).coerceIn(-1.25f, 1.15f); look.fill(0f) }
         cutTo?.let { f -> blk = min(1f, blk + dt / 0.18f); if (blk >= 1f) { cutTo = null; f() } }; StationDeeds.tick(dt)
-        val still = card != Card.NONE || phase == Phase.LEAVING || cutTo != null; ev.clear()
+        val still = card != Card.NONE || phase == Phase.LEAVING || cutTo != null || petFrom != null; ev.clear()
         if (dt > 0f) { val foot = you.update(p, dt, if (still) 0f else ahead, if (still) 0f else left, c.bodies()); if (foot) step(p, you.x, you.y, 0.34f, 0f) }
-        c.px = you.x; c.py = you.y; c.pin = true; c.busy = 0.25f + 0.75f * day; if (dt > 0f) { c.update(dt, ev); p.update(dt) }
+        petting(dt); c.px = you.x; c.py = you.y; c.pin = true; c.busy = 0.25f + 0.75f * day; if (dt > 0f) { c.update(dt, ev); p.update(dt) }
         Audio.hear(you.x, you.y, you.yaw); for (e in ev) tell(e, p)
         goRoom?.let { n -> goRoom = null; p.rooms.firstOrNull { it.name == n }?.let { r ->
             // just inside its door, looking in; a room without a door of its own: somewhere free near its middle
@@ -110,6 +110,18 @@ object StationVisit {
         // under the open sky it sounds of outdoors
         val tone = if (id != "hq" && you.room?.name == "hall") "air_corte" else "air_$id"; if (tone != toneNow) { toneNow = tone; Audio.roomTone = StationSound.of(tone) }
         sounds(dt, p, c); saveT -= dt; if (saveT <= 0f && phase == Phase.IN) { saveT = 3f; save(ctx) }
+    }
+    // ---- Mosè: you step up to him, look down at him, and step back when he has had enough
+    @Volatile var catLife: com.blazebaal.venice.core.CatLife? = null; private var petFrom: FloatArray? = null; private var petNear = FloatArray(3); private var purrT = 0f
+    private fun petting(dt: Float) {
+        val l = catLife; if (l != null && l.purr > 0.12f) { purrT -= dt; if (purrT <= 0f) { purrT = 3.05f; Audio.inRoom(StationSound.of("purr"), 0.62f * l.purr * near(petNear[0], petNear[1], plan ?: return), pan(petNear[0], petNear[1])) } }; if (l == null || l.purr <= 0.12f) purrT = 0f
+        val f = petFrom ?: return; if (l == null || !l.stroking) { petFrom = null; you.x = f[0]; you.y = f[1]; return }
+        fun sm(q: Float) = q.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+        val s = l.strokeT; val k = sm(s / 1.1f) * (1f - sm((s - com.blazebaal.venice.core.CatLife.STROKE + 0.8f) / 0.8f)); val dx = f[0] - petNear[0]; val dy = f[1] - petNear[1]; val d = max(0.05f, hypot(dx, dy))
+        // round to his side, the nearer one: from in front the arm would go through his face
+        fun near(a: Float): Float { var t = a; while (t > PI) t -= 2f * PI.toFloat(); while (t < -PI) t += 2f * PI.toFloat(); return t }
+        val from = atan2(dy, dx); val face = com.blazebaal.venice.render.Mose.TURN - PI.toFloat() / 2f; val a = near(face + PI.toFloat() / 2f - from); val b = near(face - PI.toFloat() / 2f - from); val at = from + (if (abs(a) < abs(b)) a else b) * k; val r = d + (0.54f - d) * k
+        you.x = petNear[0] + cos(at) * r; you.y = petNear[1] + sin(at) * r; you.yaw = f[2] + near(at + PI.toFloat() + 0.06f - f[2]) * k; you.pitch = f[3] + (atan2(petNear[2] - you.eye, 0.54f) + 0.20f - f[3]) * k
     }
     private fun pan(x: Float, y: Float): Float { val dx = x - you.x; val dy = y - you.y; val d = hypot(dx, dy); return if (d < 0.3f) 0f else ((dx * sin(you.yaw) - dy * cos(you.yaw)) / d * min(1f, d / 2f)).coerceIn(-1f, 1f) }
     private fun near(x: Float, y: Float, p: StationPlan): Float { val d = hypot(x - you.x, y - you.y); return 1f / (1f + (d / 2.6f).pow(1.7f)) }
@@ -176,7 +188,7 @@ object StationVisit {
             "coffee" -> { if (!Jobs.spend(60L)) say("Non hai 60 centesimi") else { Audio.inRoom(StationSound.of("coffee"), 0.55f); cup = 1f; say("Un espresso, 0,60 €. Scotta.") } }
             "water" -> { Audio.inRoom(StationSound.of("water"), 0.5f); say("Acqua fresca") }
             "bigmap", "cams" -> { wall = if (a.kind == "cams") 1 else 0; card = Card.SCREEN; Audio.ui() }
-            "cat" -> { Audio.inRoom(StationSound.of("purr"), 0.55f); say(of(StationTalk.CAT)) }
+            "cat" -> catLife?.let { if (!it.stroking) { it.stroke(); petFrom = floatArrayOf(you.x, you.y, you.yaw, you.pitch); petNear = floatArrayOf(a.spot!!.x, a.spot.y, a.spot.z); say(of(StationTalk.CAT)) } }
             "white", "chart" -> { sheets = listOf(if (a.kind == "white") "lavagna" else "mappa_carta"); card = Card.BOARD }
             "board" -> { sheets = null; card = Card.BOARD; Audio.inRoom(StationSound.of("paper"), 0.4f) }
             "ticket" -> { ticket = (c.calling + 1 + c.people.count { it.here && it.role == StationCrew.Role.PUBLIC && it.told == 0 }) % 100; Audio.inRoom(StationSound.of("ticket"), 0.5f); say("Numero A $ticket. Adesso servono il ${c.calling}. Ma tu sei di casa: vai pure al banco.") }

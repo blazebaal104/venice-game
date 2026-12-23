@@ -256,8 +256,24 @@ object SelfTest {
         }
         return l
     }
+    /** every room of both stations as one walks into it, and Mosè stroked */
+    private fun stationRooms(): List<Step> {
+        val V = com.blazebaal.venice.jobs.StationVisit; val S = com.blazebaal.venice.core.Station; val l = ArrayList<Step>(); var n = 0; var at0 = 0f
+        for ((i, rooms) in listOf(listOf("lobby", "hall", "operativa", "comandante", "spogliatoio", "celle", "interrogatori", "armeria", "reperti"), listOf("lobby", "hall", "operativa", "comandante", "spogliatoio", "celle", "interrogatori", "reperti")).withIndex()) {
+            val id = if (i == 0) "hq" else "sl"
+            l += Step("stanze-$id-dentro", 240f, { Controls.menuContext = false; Controls.screen = Screen.NONE; at0 = 0f; GameState.hourOverride = 11f; if (!V.enter(if (i == 0) S.HQ else S.SAN_MARCO)) problem("cannot go in: ${V.mayEnter()}") }) { if (V.inside && at0 == 0f) at0 = t; at0 > 0f && t - at0 > 4f }
+            for (r in rooms) l += Step("stanze-$id-$r", 60f, { n = 0; V.goRoom = r }) { if (n == 0 && t > 3.2f && frames > 40) { n = 1; at0 = t; shot("stanze-$id-$r"); if (V.you.room?.name != r) problem("not in $r but in ${V.you.room?.name}") }; n == 1 && t - at0 > 0.8f }
+            if (i == 1) l += Step("stanze-mose", 60f, { n = 0; at0 = 0f; V.goRoom = "hall" }) {
+                if (t > 1.5f && n == 0) { V.you.put(9.05f, 0.05f, 0.05f); n = 1 }
+                if (t > 3f && n == 1) { n = 2; if (V.aim?.kind != "cat") problem("the cat is not what one looks at: ${V.aim?.kind}"); shot("stanze-mose-0"); V.tapDo = true; at0 = t }
+                if (n in 2..5 && t - at0 > 1.7f) { shot("stanze-mose-${n - 1}"); n++; at0 = t }; n == 6 && t - at0 > 1.5f }
+            l += Step("stanze-$id-fuori", 60f, { V.tapExit = true }) { !V.on && t > 4f }
+        }
+        return l
+    }
     private fun jobs(only: String): List<Step> {
         if (only == "camere") return cameras()
+        if (only == "stanze") return stationRooms()
         val JB = com.blazebaal.venice.jobs.JobBook; val l = ArrayList<Step>()
         fun hold(n: String, sec: Float = 3f, limit: Float = 90f, ready: () -> Boolean, each: () -> Unit = {}, enter: () -> Unit = {}) {
             l += Step(n, limit, { shotAt = 0L; enter() }) {
