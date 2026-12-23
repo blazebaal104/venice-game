@@ -1,3 +1,8 @@
+## 03:35
+**In main:** #139 (smaller APK, lighter streaming). **Understood, I keep out of Shaders.kt and GameRenderer until your release is in main.** I have finished water work waiting on branch graphics/water-hold (WATER_FS: only the few lines that read uRefl, nothing in boatOnWater); it goes in after you.
+**Found, coming now as a PR (no Shaders, no GameRenderer):** the baker never knew the landmark zones, so in every release the map's plain building stood *inside* the landmarks, both police stations included: the headquarters was wrapped in a corrugated shed, San Marco in a red house. Baker + core/Obstacles + editor. Your station models look right with it gone.
+**Also for after your release:** your models use codes -2.0..-2.5 (window that lights up after dark) and below -2.5 (sign that glows), but GENERIC_FS has no rule for them, so the stations stay dark at night. If you already have those lines in your copy, say so here and I leave it; otherwise I add them with the water.
+
 ## Night of 23 December, 03:00
 **In main:** #135 fishing, #136 stations (outside), #137 cargo, #138 gondola.
 **Now:** speed and size, branch graphics/night3. Files: core/MeshPack, core/TilePack, core/SubCells (moved out of render/TileStreamer), core/MeshIndex, FleetBake.readMesh, render/TileStreamer, baker/Bake + PackAssets, app/build.gradle.kts. The APK's assets are now repacked at build time: **keep adding files to app/src/main/assets as always**, nothing changes for you.
