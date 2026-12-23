@@ -60,3 +60,6 @@ What I build, OUTSIDE, on pontoon, quay and door: officers at work round the clo
 
 ## 23 Dec, 12:45
 - The owner asked me for detailed boats at the fuel stations: branch fuel/boats. New files: tools/blender/fuel/moored.py, core/FuelBoats, render/FuelBoatScene, assets/fuel/boats. Three small hooks in GameRenderer next to the ones of StationScene, and photos in the [jobs:stazioni] self-test. I touch nothing in the rooms.
+
+## 23 Dec, later
+- **#149 is in main and released (build 583)**: the fuel stations boats (branch jobs/fuel-boats). RELEASING is off. Self-test: `[jobs:barche]`.
