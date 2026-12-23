@@ -1,0 +1,1937 @@
+[
+{
+"id": "755260e5db4397",
+"v": "anna",
+"t": "Ancora voi? Non ho neanche finito di pagare l'altra.",
+"acc": 0.95,
+"pace": 15.1,
+"tries": 1,
+"heard": " Ancora voi, non non è anche finito di pagare l'altra."
+},
+{
+"id": "6bcbf43ecb04fb",
+"v": "anna",
+"t": "and we want to see Burano.",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " And we want to see Burano."
+},
+{
+"id": "0ea5ec8a4afbef",
+"v": "anna",
+"t": "and we want to see Campalto.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " And we want to see Camp Alto."
+},
+{
+"id": "65260f2c8c4dcb",
+"v": "anna",
+"t": "and we want to see Certosa.",
+"acc": 0.98,
+"pace": 16.5,
+"tries": 1,
+"heard": " And we want to see Ciertosa."
+},
+{
+"id": "598b77db01609c",
+"v": "anna",
+"t": "and we want to see Fusina.",
+"acc": 0.95,
+"pace": 18.5,
+"tries": 1,
+"heard": " And we want to see Fuzina."
+},
+{
+"id": "6d8f248dca3ff7",
+"v": "anna",
+"t": "and we want to see il cantiere.",
+"acc": 0.94,
+"pace": 22.1,
+"tries": 1,
+"heard": " and we want to seal cantiere."
+},
+{
+"id": "a6fd258dee2da5",
+"v": "anna",
+"t": "and we want to see il Lido.",
+"acc": 0.95,
+"pace": 16.3,
+"tries": 2,
+"heard": " and we want to see el Lido."
+},
+{
+"id": "04d0b9345f290e",
+"v": "anna",
+"t": "and we want to see l'Arsenale.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " And we want to see Larsenale."
+},
+{
+"id": "9355760b006f4f",
+"v": "anna",
+"t": "and we want to see la Giudecca.",
+"acc": 1.0,
+"pace": 21.5,
+"tries": 2,
+"heard": " And we want to see La Giudecca."
+},
+{
+"id": "6df3923fc8a51b",
+"v": "anna",
+"t": "and we want to see la Sacca Fisola.",
+"acc": 0.94,
+"pace": 18.6,
+"tries": 1,
+"heard": " And we want to see Lasaka Fisola."
+},
+{
+"id": "e1156dc6d692ee",
+"v": "anna",
+"t": "and we want to see le Vignole.",
+"acc": 0.93,
+"pace": 18.3,
+"tries": 1,
+"heard": " And we want to see le viñole."
+},
+{
+"id": "b9ba8f70da76e6",
+"v": "anna",
+"t": "and we want to see Murano.",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " And we want to see Murano."
+},
+{
+"id": "aa1fb7fbf7013b",
+"v": "anna",
+"t": "and we want to see Rialto.",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " And we want to see Rialto."
+},
+{
+"id": "49029dfa347516",
+"v": "anna",
+"t": "and we want to see San Francesco del Deserto.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " And we want to see San Francesco del Deserto."
+},
+{
+"id": "ca033f6cfbbbd7",
+"v": "anna",
+"t": "and we want to see San Giuliano.",
+"acc": 1.0,
+"pace": 20.5,
+"tries": 1,
+"heard": " and we want to see San Giuliano."
+},
+{
+"id": "ef4bfd83429fe5",
+"v": "anna",
+"t": "and we want to see Sant'Erasmo.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " and we want to see Santerasmo."
+},
+{
+"id": "e332bce475e406",
+"v": "anna",
+"t": "and we want to see Torcello.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " and we want to see Torcello."
+},
+{
+"id": "1773a13f17b29d",
+"v": "anna",
+"t": "Andate a prendere i ladri, invece!",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Andate a prendere i ladri, invece."
+},
+{
+"id": "e67aba166a77c1",
+"v": "anna",
+"t": "Andavo forte? Non me ne sono accorta.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Andavo forte? Non me ne sono accorta."
+},
+{
+"id": "d2fd3b81c3afb2",
+"v": "anna",
+"t": "Are you serious? She's sick!",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Are you serious? She's sick."
+},
+{
+"id": "287475fb62a9ae",
+"v": "anna",
+"t": "Arrivederci. Senza offesa, spero di no.",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " Arrivederci senza offesa spero di no"
+},
+{
+"id": "5f2f0f22650506",
+"v": "anna",
+"t": "Aspetti, aspetti, parliamone.",
+"acc": 0.83,
+"pace": 17.3,
+"tries": 1,
+"heard": " Aspetti, parliamone"
+},
+{
+"id": "c34a8ff7cda600",
+"v": "anna",
+"t": "Attento che scotta.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Attento che scotta"
+},
+{
+"id": "6c61cd9aad545c",
+"v": "anna",
+"t": "Avete già controllato tutto l'altra volta...",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Avete già controllato tutto l'altra volta."
+},
+{
+"id": "1cef5fe7b8c5be",
+"v": "anna",
+"t": "Avete vinto, accosto!",
+"acc": 0.97,
+"pace": 10.5,
+"tries": 1,
+"heard": " Avete vinto a costo."
+},
+{
+"id": "edae57a2d88218",
+"v": "anna",
+"t": "Avete visto mio fratello?",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Avete visto mio fratello?"
+},
+{
+"id": "0de5c9370e2f85",
+"v": "anna",
+"t": "Avevo il motore appena sopra il minimo!",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Avevo il motore appena sopra il minimo."
+},
+{
+"id": "ed846efcc56e88",
+"v": "anna",
+"t": "Barca di servizio, agente.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Barca di servizio, agente"
+},
+{
+"id": "9827d4611e66c5",
+"v": "anna",
+"t": "Basta, basta! Mi arrendo!",
+"acc": 1.0,
+"pace": 10.3,
+"tries": 1,
+"heard": " basta, basta, mi arrendo"
+},
+{
+"id": "a283de8f34b9ef",
+"v": "anna",
+"t": "Bella giornata per farsi fermare!",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Bella giornata per farsi fermare."
+},
+{
+"id": "9b67076551b685",
+"v": "anna",
+"t": "Benissimo, continuate così.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Benissimo! Continuate così."
+},
+{
+"id": "564c7aeb9107df",
+"v": "anna",
+"t": "Blow here? Okay. Fffff.",
+"acc": 0.69,
+"pace": 9.0,
+"tries": 1,
+"heard": " Blowhead? Okay."
+},
+{
+"id": "508b3abcbe096c",
+"v": "anna",
+"t": "Bonjour monsieur l'agent. Un instant, j'arrête le moteur.",
+"acc": 0.98,
+"pace": 17.8,
+"tries": 1,
+"heard": " Bonjour Monsieur l'Agent.  En instant j'arrête le moteur."
+},
+{
+"id": "c2b81129ecd372",
+"v": "anna",
+"t": "Bonjour ! On a fait une bêtise ?",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Bonjour, on a fait une bêtise?"
+},
+{
+"id": "a2c4e782876e0f",
+"v": "anna",
+"t": "Bravissimi. Il mio agente vi manda i biglietti!",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Bravissimi! Il mio agente vi manda i biglietti."
+},
+{
+"id": "6753f4c4b6ca01",
+"v": "anna",
+"t": "Buenos días! ¿Hay algún problema?",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Buenos días. ¿Hay algún problema?"
+},
+{
+"id": "98c03615df8ce3",
+"v": "anna",
+"t": "Buon lavoro!",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Buon lavoro!"
+},
+{
+"id": "022f5e773fe538",
+"v": "anna",
+"t": "Buon lavoro! Salutatemi i colleghi! E copritevi!",
+"acc": 0.99,
+"pace": 12.1,
+"tries": 1,
+"heard": " Buon lavoro! Salutate mi colleghi e copritevi!"
+},
+{
+"id": "d949abd7687e1e",
+"v": "anna",
+"t": "Buona giornata. E buona marea.",
+"acc": 0.96,
+"pace": 13.5,
+"tries": 1,
+"heard": " Buona giornata e buona Maria!"
+},
+{
+"id": "c7dd0dd123c30e",
+"v": "anna",
+"t": "Buongiorno a voi. Lavorate anche oggi, complimenti.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Buongiorno a voi. Lavorate anche oggi. Complimenti."
+},
+{
+"id": "1a4c01169c3de6",
+"v": "anna",
+"t": "Buongiorno agente, ecco tutto.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Buongiorno agente, ecco tutto."
+},
+{
+"id": "2901f0f8f6e088",
+"v": "anna",
+"t": "Buongiorno agente, mi dica.",
+"acc": 0.98,
+"pace": 13.6,
+"tries": 1,
+"heard": " Buongiorno gente, mi dica!"
+},
+{
+"id": "eccdab951ebd8d",
+"v": "anna",
+"t": "Buongiorno agenti!",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Buongiorno agenti!"
+},
+{
+"id": "71b065aa13545b",
+"v": "anna",
+"t": "Buongiorno agenti, prego, salite pure.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Buongiorno agenti, prego, salite pure."
+},
+{
+"id": "c1a0d77cae83cd",
+"v": "anna",
+"t": "Buongiorno! Aspettate che sposto le borse, è un disastro qui.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Buongiorno. Aspettate che sposto le borse. È un disastro qui."
+},
+{
+"id": "1805708a8a0c34",
+"v": "anna",
+"t": "Buongiorno. Attenti al bordo che è bagnato.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Buongiorno. Attenti al bordo che è bagnato."
+},
+{
+"id": "849d0644830fc7",
+"v": "anna",
+"t": "Buongiorno! Che freddo oggi, eh? E voi sempre fuori, complimenti.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Buongiorno. Che freddo oggi, eh? E voi sempre fuori, complimenti."
+},
+{
+"id": "44cf906f050ae6",
+"v": "anna",
+"t": "Buongiorno. Conosco il regolamento meglio di voi.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Buongiorno, conosco il regolamento meglio di voi."
+},
+{
+"id": "b21925a992af56",
+"v": "anna",
+"t": "Buongiorno. Ho fatto qualcosa?",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Buongiorno. Ho fatto qualcosa?"
+},
+{
+"id": "45ec4f7a7d6582",
+"v": "anna",
+"t": "Buongiorno! L'ospite è a bordo. Quando volete partiamo.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Buongiorno. L'ospite è a bordo. Quando volete partiamo?"
+},
+{
+"id": "4067607751d6c2",
+"v": "anna",
+"t": "Buongiorno. Mi fermo volentieri, tutto a posto?",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Buongiorno. Mi fermo volentieri, tutto a posto?"
+},
+{
+"id": "f53d6d43a3db6a",
+"v": "anna",
+"t": "Buongiorno... mi tremano le mani, scusi.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Buongiorno, mi tremano le mani scusi"
+},
+{
+"id": "cca5b8b29bfc66",
+"v": "anna",
+"t": "Buongiorno. Spengo il motore?",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Buongiorno. Spengo il motore?"
+},
+{
+"id": "231b6b07a5146b",
+"v": "anna",
+"t": "Buongiorno! Vado piano, come mi avevate detto.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Buongiorno. Vado piano come mi avevate detto."
+},
+{
+"id": "9330913e7c46ef",
+"v": "anna",
+"t": "Buono, Bepi! Scusi, abbaia a tutte le divise.",
+"acc": 0.99,
+"pace": 12.1,
+"tries": 1,
+"heard": " Buono, Bepi, scusi, abbaia tutte le divise."
+},
+{
+"id": "1f686277ae943e",
+"v": "anna",
+"t": "Burano.",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 1,
+"heard": " Burano"
+},
+{
+"id": "23cef414e2378a",
+"v": "anna",
+"t": "But everyone is going fast!",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " But everyone is going fast."
+},
+{
+"id": "209fdf33f08e69",
+"v": "anna",
+"t": "But how do we go back?",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " But how do we go back?"
+},
+{
+"id": "a438b8aa2cb1d2",
+"v": "anna",
+"t": "But it's not our boat!",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " But it's not our boat."
+},
+{
+"id": "15c7fa2d44941d",
+"v": "anna",
+"t": "C'è ancora qualcuno, guardate!",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " c'è ancora qualcuno, guardate!"
+},
+{
+"id": "bfd4f2c4b4f0ed",
+"v": "anna",
+"t": "C'è lo sconto se pago subito?",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " C'è los conto se pago subito?"
+},
+{
+"id": "a1a5547aa30815",
+"v": "anna",
+"t": "C'è qualcosa che non va, vero?",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " c'è qualcosa che non va vero?"
+},
+{
+"id": "eb0ff449ba6b85",
+"v": "anna",
+"t": "C'è una pistola nel gavone. Non la tocco, giuro, è lì.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " c'è una pistola nel gavone  non la tocco giuro è lì"
+},
+{
+"id": "c3c05afee8025b",
+"v": "anna",
+"t": "C'era corrente a favore, non ero io.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " C'era corrente a favore. Non ero io."
+},
+{
+"id": "0b02e2cf28d2e9",
+"v": "anna",
+"t": "Cambiate la settimana scorsa.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Cambiate la settimana scorsa."
+},
+{
+"id": "18d5a079d2763c",
+"v": "anna",
+"t": "Campalto.",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " Campalto"
+},
+{
+"id": "1a89556013fc14",
+"v": "anna",
+"t": "Can you turn on the blue lights? Please?",
+"acc": 1.0,
+"pace": 18.1,
+"tries": 1,
+"heard": " Can you turn on the blue lights please?"
+},
+{
+"id": "e95635e6c1e698",
+"v": "anna",
+"t": "Capisco. Dove devo firmare?",
+"acc": 1.0,
+"pace": 10.6,
+"tries": 1,
+"heard": " Capisco. Dove devo firmare?"
+},
+{
+"id": "f489d7fa673989",
+"v": "anna",
+"t": "Capito, agente. Non succederà più.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Capito, agente, non succederà più."
+},
+{
+"id": "82377894d572ab",
+"v": "anna",
+"t": "Capito, capito! Lo dico anche a mio cugino, che è peggio di me.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Capito, capito. Lo dico anche a mio cugino, che è peggio di me."
+},
+{
+"id": "8b08e569bfa8b6",
+"v": "anna",
+"t": "Centrale: due denunce per motori rubati stanotte.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Centrale, due denunce per motori rubati stanotte."
+},
+{
+"id": "78526d972ef25a",
+"v": "anna",
+"t": "Centrale: la targa risulta rubata.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Centrale, la targa risulta rubata."
+},
+{
+"id": "a2cfe76dd640a3",
+"v": "anna",
+"t": "Centrale: nessuna segnalazione su persona e barca.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Centrale, nessuna segnalazione su persona e barca."
+},
+{
+"id": "4c05af600469f9",
+"v": "anna",
+"t": "Centrale: nome già noto per contrabbando.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Centrale, nome già noto per contrabbando"
+},
+{
+"id": "2db09deb2089a4",
+"v": "anna",
+"t": "Certo, soffio dove?",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " certo, soffio dove?"
+},
+{
+"id": "31ed7008b7fe19",
+"v": "anna",
+"t": "Certosa.",
+"acc": 1.0,
+"pace": 10.3,
+"tries": 1,
+"heard": " Certosa"
+},
+{
+"id": "35c67ee17117b5",
+"v": "anna",
+"t": "che c'è un amico che mi aspetta.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " che c'è un amico che mi aspetta"
+},
+{
+"id": "3ee1de6a8752c0",
+"v": "anna",
+"t": "Che giornata, manca solo questa.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Che giornata manca solo questa?"
+},
+{
+"id": "dd10da42c8ac8d",
+"v": "anna",
+"t": "Che modi! Questo lo racconto.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Che modi! Questo lo racconto."
+},
+{
+"id": "ab257d168e5036",
+"v": "anna",
+"t": "Chi, io?",
+"acc": 1.0,
+"pace": 7.9,
+"tries": 1,
+"heard": " Chi io"
+},
+{
+"id": "14a7de1620cba7",
+"v": "anna",
+"t": "Chi me la paga la giornata?",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " Chi me la paga la giornata?"
+},
+{
+"id": "37eef6b8af3181",
+"v": "anna",
+"t": "chiedete,",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " chiedete"
+},
+{
+"id": "ac9d66cba0b5a7",
+"v": "anna",
+"t": "Ci ho messo dieci anni a pagarla.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Ci ho messo dieci anni a pagarla."
+},
+{
+"id": "413883be684c19",
+"v": "anna",
+"t": "Ci siamo già visti, no? Era tutto in regola.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Ci siamo già visti, no? Era tutto in regola."
+},
+{
+"id": "da671be3294eb6",
+"v": "anna",
+"t": "Ci siete mai stati col tramonto?",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Ci siete mai stati col tramonto?"
+},
+{
+"id": "86d10c22e97ee5",
+"v": "anna",
+"t": "Ci sono addosso! Toglietemeli di torno!",
+"acc": 0.94,
+"pace": 13.6,
+"tries": 1,
+"heard": " Ci sono attosso, togliete me li di torno."
+},
+{
+"id": "5ab2c68231d950",
+"v": "anna",
+"t": "Ci sono solo giubbotti e una cima.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " Ci sono solo giubbotti e una cima."
+},
+{
+"id": "ec308f7b3db92a",
+"v": "anna",
+"t": "Ci vediamo alla prossima, tanto ormai siamo amici.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Ci vediamo alla prossima, tanto ormai siamo amici."
+},
+{
+"id": "d69cbe7668e1bf",
+"v": "anna",
+"t": "Ci vuole ancora molto?",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Ci vuole ancora molto?"
+},
+{
+"id": "1568af8f597ea6",
+"v": "anna",
+"t": "Ciao capo!",
+"acc": 0.94,
+"pace": 13.8,
+"tries": 1,
+"heard": " Ciao cappo!"
+},
+{
+"id": "88c0b19c6aa302",
+"v": "anna",
+"t": "Ciò, bella barca la vostra! Ci facciamo cambio?",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Ciò, bella barca la vostra, ci facciamo cambio?"
+},
+{
+"id": "278b5bb5d663ed",
+"v": "anna",
+"t": "Ciò, proprio me? Con tutti quelli che passano?",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Ciò proprio me, con tutti quelli che passano."
+},
+{
+"id": "8bc7758b07f2a3",
+"v": "anna",
+"t": "cioè sì,",
+"acc": 0.46,
+"pace": 14.2,
+"tries": 1,
+"heard": " Gioessi"
+},
+{
+"id": "3b5db9a1741f36",
+"v": "anna",
+"t": "Col cavolo che mi fermo!",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " col cavolo che mi fermo"
+},
+{
+"id": "536606ab2fae9a",
+"v": "anna",
+"t": "Col cavolo che soffio lì dentro.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " col cavolo che soffio lì dentro."
+},
+{
+"id": "38fa3ea0bb7567",
+"v": "anna",
+"t": "come faccio tutti i giorni da una vita.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Come faccio tutti i giorni da una vita?"
+},
+{
+"id": "eea2188ab38ea1",
+"v": "anna",
+"t": "Come le dicevo: tutto a posto.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Come le dicevo, tutto a posto."
+},
+{
+"id": "d0171f5a5a1293",
+"v": "anna",
+"t": "Come le dicevo: tutto in regola.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Come le dicevo, tutto in regola."
+},
+{
+"id": "9a0fa32b78ac1e",
+"v": "anna",
+"t": "Comunque il problema vero sono le onde, lo dico sempre.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Comunque il problema vero sono le onde, lo dico sempre."
+},
+{
+"id": "66ddc24764f04e",
+"v": "anna",
+"t": "Con calma, non ho fretta.",
+"acc": 0.95,
+"pace": 15.0,
+"tries": 1,
+"heard": " Con calma non offretta."
+},
+{
+"id": "c24946757a9129",
+"v": "anna",
+"t": "Con comodo, mi dica lei quando ha finito.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Con comodo, mi dica lei quando ha finito."
+},
+{
+"id": "7293ef455379ff",
+"v": "anna",
+"t": "Con tutto quello che succede in laguna, proprio qua state?",
+"acc": 1.0,
+"pace": 18.1,
+"tries": 1,
+"heard": " Con tutto quello che succede in Laguna, proprio qua state?"
+},
+{
+"id": "843861397ece17",
+"v": "anna",
+"t": "Confermo tutto, agente.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Confermo tutto a gente."
+},
+{
+"id": "6c964b42555fd8",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e Burano.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Burano."
+},
+{
+"id": "2e1d310c2834ef",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e Campalto.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Campalto."
+},
+{
+"id": "dceccd08e582cf",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e Certosa.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " conosco ogni canale fra qui e certosa"
+},
+{
+"id": "d5e27f6fd1705a",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e Fusina.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Fusina."
+},
+{
+"id": "bb825418c3794e",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e il cantiere.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e il cantiere."
+},
+{
+"id": "65505d36b90e01",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e il Lido.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " conosco ogni canale fra qui e il lido"
+},
+{
+"id": "1ea4c857d42b06",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e l'Arsenale.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e l'arsenale."
+},
+{
+"id": "011473b7b79ad3",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e la Giudecca.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e la Giudecca."
+},
+{
+"id": "9bdf9bb63cfa38",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e la Sacca Fisola.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e la sacca fisola."
+},
+{
+"id": "8ef7e7d4dc38af",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e le Vignole.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " conosco ogni canale fra qui e le vignole"
+},
+{
+"id": "bc834729c420fe",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e Murano.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Murano."
+},
+{
+"id": "cdd674d103edbf",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e Rialto.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e rialto."
+},
+{
+"id": "081ef3838bdf50",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e San Francesco del Deserto.",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e San Francesco del Deserto."
+},
+{
+"id": "20ee69679a404c",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e San Giuliano.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e San Giuliano."
+},
+{
+"id": "0d452e6ae46b67",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e Sant'Erasmo.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Santerasmo."
+},
+{
+"id": "e2fb341cd4f6b5",
+"v": "anna",
+"t": "Conosco ogni canale fra qui e Torcello.",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " Conosco ogni canale fra qui e Torcello."
+},
+{
+"id": "8140af74a54290",
+"v": "anna",
+"t": "Controllo di routine: fagli cenno di accostare e guarda i documenti.",
+"acc": 0.99,
+"pace": 14.7,
+"tries": 1,
+"heard": " Controllo di routine. Fagli cienno di accostare e guarda i documenti."
+},
+{
+"id": "cbb8b2079fb28d",
+"v": "anna",
+"t": "Controllo di routine, sì sì, dite sempre così.",
+"acc": 0.94,
+"pace": 12.3,
+"tries": 1,
+"heard": " controllo di routine, si, si, dite sempre così"
+},
+{
+"id": "8e808aacbe5dd3",
+"v": "anna",
+"t": "Correte voi, eh?",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Correte voi, eh?"
+},
+{
+"id": "792250fd051693",
+"v": "anna",
+"t": "Cosa c'è ancora?",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Cosa c'è ancora?"
+},
+{
+"id": "f8640e9a53a222",
+"v": "anna",
+"t": "Così com'è uscito dalla fabbrica.",
+"acc": 0.98,
+"pace": 17.6,
+"tries": 1,
+"heard": " così come è uscito dalla fabbrica."
+},
+{
+"id": "71214ac2699a7f",
+"v": "anna",
+"t": "Credo.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " credo"
+},
+{
+"id": "83068001d678d6",
+"v": "anna",
+"t": "D'accordo, tre spritz. Era il compleanno di un collega.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " D'accordo, Trespritz era il compleanno di un collega."
+},
+{
+"id": "3e8b0940c76fe0",
+"v": "anna",
+"t": "Da Burano...",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " da Burano"
+},
+{
+"id": "c737e3c0159473",
+"v": "anna",
+"t": "Da Campalto...",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " da Campalto"
+},
+{
+"id": "3900e939dae941",
+"v": "anna",
+"t": "Da Certosa...",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " da certosa"
+},
+{
+"id": "18644b0f303db3",
+"v": "anna",
+"t": "Da Fusina...",
+"acc": 0.88,
+"pace": 15.0,
+"tries": 1,
+"heard": " da Fuzina"
+},
+{
+"id": "4f4cb74f1383a9",
+"v": "anna",
+"t": "da mia sorella.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Da mia sorella."
+},
+{
+"id": "6dec433c6cfec9",
+"v": "anna",
+"t": "Da Murano...",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Da Murano"
+},
+{
+"id": "48f3298826755c",
+"v": "anna",
+"t": "Da Rialto...",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Darialto"
+},
+{
+"id": "c127e62298c4b2",
+"v": "anna",
+"t": "Da San Francesco del Deserto...",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Da San Francesco del Deserto"
+},
+{
+"id": "8b5f79c93bfe77",
+"v": "anna",
+"t": "Da San Giuliano...",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Da San Giuliano"
+},
+{
+"id": "771837e1a99a0d",
+"v": "anna",
+"t": "Da Sant'Erasmo...",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Da Santerasmo"
+},
+{
+"id": "4ef61de7605ee7",
+"v": "anna",
+"t": "Da Torcello...",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " da torcello"
+},
+{
+"id": "7823b831420d6d",
+"v": "anna",
+"t": "Dai, solo il profilo!",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Dai solo il profilo."
+},
+{
+"id": "0b7ed03aac5532",
+"v": "anna",
+"t": "Dal cantiere...",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " dal cantiere"
+},
+{
+"id": "26762e5eabfed8",
+"v": "anna",
+"t": "Dal Lido...",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Dal lido"
+},
+{
+"id": "9d82bdec6c2fbc",
+"v": "anna",
+"t": "Dall'Arsenale...",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Dallar Senale"
+},
+{
+"id": "d60ceb9a4c9c41",
+"v": "anna",
+"t": "Dalla Giudecca...",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " dalla Giudecca"
+},
+{
+"id": "6481cf279c4245",
+"v": "anna",
+"t": "Dalla Sacca Fisola...",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " dalla sacca fisola"
+},
+{
+"id": "66ece3cb89629e",
+"v": "anna",
+"t": "Dalle Vignole...",
+"acc": 0.96,
+"pace": 11.1,
+"tries": 1,
+"heard": " Dalle vigniole"
+},
+{
+"id": "b1082fcba2fa58",
+"v": "anna",
+"t": "Danke schön! Schönen Tag noch!",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Dankeschön. Schönen Tag noch!"
+},
+{
+"id": "f032f9135dfb54",
+"v": "anna",
+"t": "Davvero? Posso andare? Grazie, grazie!",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " Davvero? Posso andare? Grazie, grazie."
+},
+{
+"id": "ce1bb27b5e112c",
+"v": "anna",
+"t": "Davvero posso andare? Grazie! Grazie mille!",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " Davvero posso andare? Grazie, grazie mille!"
+},
+{
+"id": "8c9a54e0ff2a71",
+"v": "anna",
+"t": "Del mio capo. Se si rovina mi ammazza.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Del mio capo, se si rovina mi ammazza."
+},
+{
+"id": "0141d8ae9b302e",
+"v": "anna",
+"t": "Deve proprio aprirlo?",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Deve proprio aprirlo."
+},
+{
+"id": "27403e24987e39",
+"v": "anna",
+"t": "Devo prendere mia figlia a scuola fra dieci minuti!",
+"acc": 1.0,
+"pace": 18.7,
+"tries": 1,
+"heard": " Devo prendere mia figlia a scuola fra dieci minuti."
+},
+{
+"id": "245c0d57fc33a9",
+"v": "anna",
+"t": "Devo proprio?",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Devo proprio."
+},
+{
+"id": "4ac5432c4ee274",
+"v": "anna",
+"t": "Di là! Due con il casco, hanno preso tutto!",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Di là, due con il casco hanno preso tutto."
+},
+{
+"id": "087130173712ce",
+"v": "anna",
+"t": "Di mio papà. Lo sa che l'ho presa, giuro.",
+"acc": 0.97,
+"pace": 15.3,
+"tries": 1,
+"heard": " Dini mio papà, lo sa che l'ho presa, giuro?"
+},
+{
+"id": "8fb5f7b4b7b36a",
+"v": "anna",
+"t": "Di nuovo? È cambiato qualcosa in un'ora?",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Di nuovo? È cambiato qualcosa in un'ora."
+},
+{
+"id": "8e94d852224d75",
+"v": "anna",
+"t": "Di nuovo io! Vi sto simpatico?",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Di nuovo io, visto simpatico."
+},
+{
+"id": "ddbca0dae79630",
+"v": "anna",
+"t": "Di un amico. Mi ha detto: prendila pure.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " Di un amico mi ha detto, prendi la pure."
+},
+{
+"id": "018577fff647b0",
+"v": "anna",
+"t": "Di un tipo che conosco. Non mi ricordo il cognome.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " di un tipo che conosco, non mi ricordo il cognome."
+},
+{
+"id": "c67194e71c7015",
+"v": "anna",
+"t": "Dica pure, agente.",
+"acc": 0.9,
+"pace": 10.2,
+"tries": 1,
+"heard": " Diddica pure, agente!"
+},
+{
+"id": "24985760ae95f5",
+"v": "anna",
+"t": "Did we do something wrong?",
+"acc": 1.0,
+"pace": 20.2,
+"tries": 1,
+"heard": " Did we do something wrong?"
+},
+{
+"id": "2f84887d4d7f75",
+"v": "anna",
+"t": "Ditemi in fretta, che cambia la marea.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 2,
+"heard": " di temi in fretta che cambia la marea"
+},
+{
+"id": "01f16d55976960",
+"v": "anna",
+"t": "Don't worry, he is very friendly.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Don't worry, he is very friendly."
+},
+{
+"id": "707a94630d597e",
+"v": "anna",
+"t": "dove ho mangiato benissimo,",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " Dove ho mangiato benissimo?"
+},
+{
+"id": "693a93b739bc5e",
+"v": "anna",
+"t": "Dove mi porta la corrente.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Dove mi porta la corrente?"
+},
+{
+"id": "7416bce72e4d5a",
+"v": "anna",
+"t": "Dove mi porta la marea.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Dove mi porta la marea?"
+},
+{
+"id": "51f78abcb92ed5",
+"v": "anna",
+"t": "dovevo andare a Burano,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Dovevo andare a Burano?"
+},
+{
+"id": "b1d6d38ea8aee1",
+"v": "anna",
+"t": "dovevo andare a Campalto,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Dovevo andare a Campalto"
+},
+{
+"id": "1735a7315ef57b",
+"v": "anna",
+"t": "dovevo andare a Certosa,",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Dovevo andare a Certosa"
+},
+{
+"id": "8b0bd449accc2c",
+"v": "anna",
+"t": "dovevo andare a Fusina,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Dovevo andare a Fusina"
+},
+{
+"id": "11de6a64ffa31c",
+"v": "anna",
+"t": "dovevo andare a Murano,",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Dovevo andare a Murano?"
+},
+{
+"id": "0b4b5d163fb7e5",
+"v": "anna",
+"t": "dovevo andare a Rialto,",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " dovevo andare a Rialto"
+},
+{
+"id": "0448a79c1dbc2f",
+"v": "anna",
+"t": "dovevo andare a San Francesco del Deserto,",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " dovevo andare a San Francesco del Deserto"
+},
+{
+"id": "fb00224e5f8315",
+"v": "anna",
+"t": "dovevo andare a San Giuliano,",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Dovevo andare a San Giuliano?"
+},
+{
+"id": "1139c7261af008",
+"v": "anna",
+"t": "dovevo andare a Sant'Erasmo,",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Dovevo andare a Santerasmo?"
+},
+{
+"id": "c4ad4221a0dcc9",
+"v": "anna",
+"t": "dovevo andare a Torcello,",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Dovevo andare a torcello."
+},
+{
+"id": "553eaf301a7675",
+"v": "anna",
+"t": "dovevo andare al cantiere,",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Dovevo andare al cantiere."
+},
+{
+"id": "f5b45248b4bcd6",
+"v": "anna",
+"t": "dovevo andare al Lido,",
+"acc": 0.97,
+"pace": 15.6,
+"tries": 1,
+"heard": " Dovevo andare a Lido?"
+},
+{
+"id": "9e2efb6f80c1a0",
+"v": "anna",
+"t": "dovevo andare all'Arsenale,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Dovevo andare all'arsenale?"
+},
+{
+"id": "7cd73822154d7c",
+"v": "anna",
+"t": "dovevo andare alla Giudecca,",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Dovevo andare alla giudecca?"
+},
+{
+"id": "b28bc1486cb73d",
+"v": "anna",
+"t": "dovevo andare alla Sacca Fisola,",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Dovevo andare alla sacca fisola."
+},
+{
+"id": "ecd193a480f62f",
+"v": "anna",
+"t": "dovevo andare alle Vignole,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Dovevo andare alle vignole."
+},
+{
+"id": "5531dd42cc85ef",
+"v": "anna",
+"t": "Dovrebbe essere tutto a posto...",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " dovrebbe essere tutto a posto."
+},
+{
+"id": "aba457512c893a",
+"v": "anna",
+"t": "È a noleggio,",
+"acc": 0.9,
+"pace": 13.0,
+"tries": 1,
+"heard": " e anoleggio"
+},
+{
+"id": "5846ef542b9976",
+"v": "anna",
+"t": "e adesso Burano,",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " e adesso Burano?"
+},
+{
+"id": "56f1257959f4e7",
+"v": "anna",
+"t": "e adesso Campalto,",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " e adesso campalto"
+},
+{
+"id": "6e3db9fb142dcd",
+"v": "anna",
+"t": "e adesso Certosa,",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " e adesso, certosa"
+},
+{
+"id": "cb525bd596d1a7",
+"v": "anna",
+"t": "E adesso come torno a casa?",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " e adesso come torno a casa?"
+},
+{
+"id": "bff6bad0c87d3d",
+"v": "anna",
+"t": "E adesso da dove passo?",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " E adesso da dove passo?"
+},
+{
+"id": "307f498c2e0394",
+"v": "anna",
+"t": "e adesso Fusina,",
+"acc": 0.92,
+"pace": 13.1,
+"tries": 1,
+"heard": " e adesso fuzina."
+},
+{
+"id": "96c1b90dc94cb8",
+"v": "anna",
+"t": "e adesso il cantiere,",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " e adesso il cantiere."
+},
+{
+"id": "5067d89161edf1",
+"v": "anna",
+"t": "e adesso il Lido,",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " e adesso il lido"
+},
+{
+"id": "949ce91494e53c",
+"v": "anna",
+"t": "e adesso l'Arsenale,",
+"acc": 0.94,
+"pace": 13.8,
+"tries": 1,
+"heard": " e adesso la scenale"
+},
+{
+"id": "fb80688ad9d4b4",
+"v": "anna",
+"t": "e adesso la Giudecca,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " e adesso la giudecca"
+},
+{
+"id": "6cb63e13847c27",
+"v": "anna",
+"t": "e adesso la Sacca Fisola,",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " e adesso la sacca fisola."
+},
+{
+"id": "d9d84ab45b98b3",
+"v": "anna",
+"t": "e adesso le Vignole,",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " e adesso le vignole."
+},
+{
+"id": "dff4f164b2c313",
+"v": "anna",
+"t": "e adesso Murano,",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " e adesso Murano."
+},
+{
+"id": "49fd582c07f39b",
+"v": "anna",
+"t": "e adesso Rialto,",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " e adesso rialto."
+},
+{
+"id": "d83da16ca9b196",
+"v": "anna",
+"t": "e adesso San Francesco del Deserto,",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " E adesso San Francesco del Deserto"
+},
+{
+"id": "fb53ca0d331f99",
+"v": "anna",
+"t": "e adesso San Giuliano,",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " e adesso San Giuliano"
+},
+{
+"id": "741adef5735bff",
+"v": "anna",
+"t": "e adesso Sant'Erasmo,",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " e adesso Santerasmo"
+},
+{
+"id": "323dd28d5aede9",
+"v": "anna",
+"t": "e adesso Torcello,",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " e adesso torcello?"
+},
+{
+"id": "a1eeddf032ef56",
+"v": "anna",
+"t": "e adesso vado a Burano,",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " e adesso vado a Burano"
+},
+{
+"id": "4ee6f26806078c",
+"v": "anna",
+"t": "e adesso vado a Campalto,",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " e adesso vado a Campalto"
+},
+{
+"id": "5f78d6fbf89a81",
+"v": "anna",
+"t": "e adesso vado a Certosa,",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " e adesso vado a Certosa"
+},
+{
+"id": "218ff5969abd64",
+"v": "anna",
+"t": "e adesso vado a Fusina,",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " e adesso vado a fusina"
+},
+{
+"id": "f0b7674b6bdc45",
+"v": "anna",
+"t": "e adesso vado a Murano,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " e adesso vado a Murano"
+},
+{
+"id": "90c29cd9908415",
+"v": "anna",
+"t": "e adesso vado a Rialto,",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " e adesso vado a rialto."
+},
+{
+"id": "b447752bb7b3c5",
+"v": "anna",
+"t": "e adesso vado a San Francesco del Deserto,",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " E adesso vado a San Francesco del Deserto."
+},
+{
+"id": "2f5d7c6c5239f3",
+"v": "anna",
+"t": "e adesso vado a San Giuliano,",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " e adesso vado a San Giuliano"
+},
+{
+"id": "fc5c3e3abeed08",
+"v": "anna",
+"t": "e adesso vado a Sant'Erasmo,",
+"acc": 0.95,
+"pace": 15.8,
+"tries": 1,
+"heard": " È adesso vado a Santerasmo?"
+},
+{
+"id": "b9f8c7fc059e81",
+"v": "anna",
+"t": "e adesso vado a Torcello,",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " e adesso vado a torcello"
+},
+{
+"id": "7145f4917062e5",
+"v": "anna",
+"t": "e adesso vado al cantiere,",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " e adesso vado al cantiere"
+},
+{
+"id": "6f1f9ca1204c20",
+"v": "anna",
+"t": "e adesso vado al Lido,",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " e adesso vado al lido"
+},
+{
+"id": "0d1f8cc51e49a3",
+"v": "anna",
+"t": "e adesso vado all'Arsenale,",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " e adesso vado all'arsenale."
+},
+{
+"id": "96b8b79fdc812b",
+"v": "anna",
+"t": "e adesso vado alla Giudecca,",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " e adesso vado alla giudecca."
+},
+{
+"id": "166fde9c3194a2",
+"v": "anna",
+"t": "e adesso vado alla Sacca Fisola,",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " e adesso vado alla sacca fisola"
+}
+]
