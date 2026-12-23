@@ -47,9 +47,10 @@ object JobGains {
             }
             "traghetto" -> when (track) {
                 0 -> if (rule == null) emptyList() else listOf(Gain("Velocità a remi", { l -> "${one(rule.topKmh(l))} km/h" }, { l -> rule.topKmh(l) / 11f }),
-                    Gain("Ritmo della vogata", { l -> "${one(60f / (1.25f - 0.06f * l))} al minuto" }, { l -> 1f / (1.25f - 0.06f * l) / 1.1f }))
-                1 -> emptyList()
-                else -> listOf(hull)
+                    Gain("Ritmo della vogata", { l -> "${one(60f / (2.05f - 0.06f * l))} al minuto" }, { l -> 1f / (2.05f - 0.06f * l) * 1.6f }),
+                    Gain("Margine sul tempo", { l -> "${one(0.26f + 0.022f * l)} s" }, { l -> (0.26f + 0.022f * l) / 0.42f }))
+                1 -> listOf(Gain("Scosse sopportate", { l -> pct(35f + 4f * l) }, { l -> (0.35f + 0.04f * l) / 0.6f }))
+                else -> listOf(Gain("Urti assorbiti", { l -> pct(12f * l) }, { l -> 0.12f * l + 0.05f }))
             }
             "pesca" -> if (!FishData.loaded) emptyList() else when (track) {
                 0 -> listOf(Gain("Attesa dell'abboccata", { l -> pct(100f - 8f * l) }, { l -> 1f - 0.08f * l }))

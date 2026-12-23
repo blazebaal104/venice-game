@@ -24,7 +24,7 @@ class HudView(ctx: Context) : View(ctx) {
     private val ambHud = AmbulanceHud(ink)
     private val jobBanner = JobBannerView(ink)
     private val policeHud = PoliceHud(ink, ctx); private val scopeHud = ScopeHud(ink, ctx)
-    private val traghettoHud = TraghettoHud(ink)
+    private val traghettoHud = RowingHud(ink)
     private val tutorialHud = TutorialHud(ink, ctx)
     private val base = ink.baseDp
     private val s get() = base * Settings.hudScale
@@ -316,7 +316,7 @@ class HudView(ctx: Context) : View(ctx) {
                     policeHud.down(x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     stopping() -> if (camId < 0) { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapT0 = 0L }
                     cargoHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
-                    traghettoHud.down(x, y) -> { haptic() }
+                    traghettoHud.down(id, x, y) -> { haptic() }
                     RectF(lr.left - 10 * s, lr.top - 20 * s, lr.right + 8 * s, lr.bottom + 30 * s).contains(x, y) -> {
                         val now = System.currentTimeMillis()
                         if (now - lastLeverTap < 300) { Controls.lever = 0f; haptic() } else { leverId = id; setLever(y) }   // double tap: neutral
@@ -345,6 +345,7 @@ class HudView(ctx: Context) : View(ctx) {
             }
             MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) {
                 val id = e.getPointerId(i); val x = e.getX(i); val y = e.getY(i)
+                if (traghettoHud.move(id, x, y)) continue
                 if (cargoHud.move(id, x, y)) continue
                 fishHud.move(id, x, y)
                 when (id) {
@@ -417,7 +418,7 @@ class HudView(ctx: Context) : View(ctx) {
     }
 
     private fun release(id: Int) {
-        fishHud.up(id); ambHud.up(id); policeHud.patrol.up(id); cargoHud.up(id)
+        fishHud.up(id); traghettoHud.up(id); ambHud.up(id); policeHud.patrol.up(id); cargoHud.up(id)
         if (id == leftId || id == -2) { leftId = -1; Controls.leftHeld = false }
         if (id == rightId || id == -2) { rightId = -1; Controls.rightHeld = false }
         if (id == leverId || id == -2) leverId = -1
@@ -494,7 +495,7 @@ class HudView(ctx: Context) : View(ctx) {
         val fv = c.save(); try { fishHud.draw(lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "fishing hud", e); com.blazebaal.venice.jobs.FishingRun.hudFault = e }; c.restoreToCount(fv)
         if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin, jobBanner.bottom)
         com.blazebaal.venice.jobs.Profile.tick(context)
-        if (!away) when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
+        if (!away && !GameState.noMotor) when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint() && !GameState.wpJob && !away) drawWaypointArrow()
         drawEvents()
         if (Settings.showFps) drawFps()

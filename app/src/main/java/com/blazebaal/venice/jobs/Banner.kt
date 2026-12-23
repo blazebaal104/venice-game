@@ -54,15 +54,16 @@ object Banners {
                 }
             }
             "traghetto" -> {
-                val r = TraghettoRun.run ?: return null
-                val who = com.blazebaal.venice.core.Italian.count(r.aboard, "passeggero", "passeggeri")
-                return when (r.phase.ordinal) {
-                    0 -> b("TRAGHETTO", if (r.canMoor) "Tocca APPRODA" else "Rema fino all'approdo", r.a?.name ?: "", true)
-                    1, 4 -> b("TRAGHETTO", "Approdo in corso", (if (r.phase.ordinal == 1) r.a else r.b)?.name ?: "")
-                    2 -> b("TRAGHETTO", "I passeggeri salgono: ${r.aboard} di ${r.want}", r.a?.name ?: "")
-                    3 -> b("TRAGHETTO", if (r.canMoor) "Tocca APPRODA" else "Rema a tempo fino all'altra riva", r.b?.name ?: "", true, side = who)
-                    5 -> b("TRAGHETTO", "I passeggeri scendono", r.b?.name ?: "", side = who)
-                    else -> b("TRAGHETTO", "Traversata finita", "")
+                val r = TraghettoRun.run ?: return null; val n = r.aboard
+                val who = com.blazebaal.venice.core.Italian.count(n, "passeggero", "passeggeri"); val st = r.stars
+                return when (r.phase) {
+                    com.blazebaal.venice.core.Traghetto.Phase.WALK -> b("TRAGHETTO", "Sali sulla gondola", r.here.name)
+                    com.blazebaal.venice.core.Traghetto.Phase.OAR -> b("TRAGHETTO", "Metti il remo nella forcola", r.here.name)
+                    com.blazebaal.venice.core.Traghetto.Phase.BOARD -> if (r.want > 0) b("TRAGHETTO", "Aiuta i passeggeri a salire", "Per ${r.there.name}", side = "$n di ${r.want}") else b("TRAGHETTO", "Arrivano i passeggeri", "Per ${r.there.name}")
+                    com.blazebaal.venice.core.Traghetto.Phase.CAST -> b("TRAGHETTO", "Via dal pontile", r.there.name, true, side = who)
+                    com.blazebaal.venice.core.Traghetto.Phase.ROW -> b("TRAGHETTO", if (r.canLand) "Tocca APPRODA" else if (r.hint.isNotEmpty()) r.hint else "Rema a tempo fino all'altra riva", "${r.there.name} · $who", true, side = "★".repeat(st.toInt()) + (if (st % 1f > 0.4f) "½" else ""))
+                    com.blazebaal.venice.core.Traghetto.Phase.DOCK -> b("TRAGHETTO", "Approdo in corso", r.there.name, side = who)
+                    com.blazebaal.venice.core.Traghetto.Phase.ALIGHT -> b("TRAGHETTO", "I passeggeri pagano e scendono", r.here.name, side = who)
                 }
             }
             "pesca" -> {

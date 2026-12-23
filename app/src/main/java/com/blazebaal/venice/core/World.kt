@@ -21,7 +21,7 @@ class WorldMap(val map: MapData) {
         if (got != null) return if (got === NONE) null else got as TileData
         if (!map.hasTile(tx, ty)) { slots.set(k, NONE); return null }
         val raw = map.load(tx, ty)
-        val t = raw?.let { r -> MapFixes.applyTo(edits?.applyTo(r) ?: r).also { WestOverlay.applyGround(it) } }
+        val t = raw?.let { r -> FerryStops.applyTo(MapFixes.applyTo(edits?.applyTo(r) ?: r)).also { WestOverlay.applyGround(it) } }
         synchronized(lock) { slots.set(k, t ?: NONE); loadedKeys.add(k) }
         return t
     }
@@ -129,6 +129,8 @@ class WorldMap(val map: MapData) {
             if (pp.xy.size < 6) continue
             polys.add(FloatArray(pp.xy.size) { i -> pp.xy[i] + if (i % 2 == 0) t.ox else t.oy })
         }
+        // the gondola ferries' landing stages (render/FerryScene draws them)
+        for (b in FerryStops.boxes) if (b[0] >= t.ox && b[0] < t.ox + TILE_SIZE && b[1] >= t.oy && b[1] < t.oy + TILE_SIZE) boxes.add(b)
         val g = PierGeo(boxes, polys)
         synchronized(lock) { pierGeo[k] = g }
         return g
