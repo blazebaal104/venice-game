@@ -14,6 +14,7 @@ import android.opengl.GLES30
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.util.Log
+import com.blazebaal.venice.core.BenchPlan
 import com.blazebaal.venice.core.Places
 import com.blazebaal.venice.ui.Controls
 import com.blazebaal.venice.ui.GameState
@@ -41,6 +42,8 @@ object Bench {
 
     @Volatile var active = false
     @Volatile var perf = false
+    /** the renderer's pixel-saving programs are in use (GameRenderer.fastPrograms) */
+    @Volatile var fastWalls = false
     @Volatile var autostart = false
     @Volatile var drive = false
     /** "simple" / "real" / "" (keep the saved one) */
@@ -64,6 +67,7 @@ object Bench {
     val CATS = arrayOf("other", "ground", "facade", "facadeLod", "generic", "detail", "veg", "landmarks", "vaporetti", "moored", "boat", "refl")
     @JvmField var cat = 0
     @JvmField val catVerts = LongArray(12)
+    private val phCatVerts = LongArray(12)
     fun cat(c: Int) { cat = c }
     /** chunks uploaded / render targets re-created this frame (hitch attribution) */
     @JvmField var uploads = 0
@@ -82,64 +86,134 @@ object Bench {
     private var cycle: List<String> = emptyList()
     private var cycIdx = -1; private var cycT0 = 0L; private var cycN = 0; private var cycInt = 0.0; private var cycCpu = 0.0; private var cycRound = 0
     val holding get() = cycle.isNotEmpty() || abl
-    // ---- the player's test, part 2: what each part of the picture costs on THIS phone (no GPU timers on Mali, so the
-    // only way to know on an S21 Ultra). The boat stops where the route left it; vsync and the frame cap are lifted and
-    // the resolution is held, then each part is switched off in turn for 3 s (1 s to settle, 2 s measured), with the
-    // whole picture measured again between every few parts (the phone heats, the clocks drift). The difference in
-    // frame time is that part's cost in ms. Goes into the report as "ablation".
-    private val ABL = listOf("facade", "water", "refl", "shadow", "boatshadow", "bloom", "post", "boats", "moored", "landmarks",
-        "generic", "detail", "veg", "ground", "sky", "fx", "grass", "gulls", "dash")
-    private var abl = false; private var ablSteps: List<String> = emptyList(); private var ablIdx = 0
-    private var ablT0 = 0L; private var ablN = 0; private var ablInt = 0.0; private var ablCpu = 0.0
-    private val ablMs = LinkedHashMap<String, Double>(); private val ablBase = ArrayList<Pair<Int, Double>>()
-    private val ablCpuMs = LinkedHashMap<String, Double>()
+    // ---- the player's test, part 2: what each part of the picture costs on THIS phone (no GPU timers on Mali, so it is the
+    // only way to know there). The boat lies still on the Grand Canal, vsync and the cap are lifted, the resolution is held.
+    // Each part is switched off for a second and a half, beside the whole picture, three times over in changing order
+    // (core/BenchPlan.ablation): a phone's clocks wander by more than most parts cost, and the first version of this,
+    // which measured each part once, gave negative costs. Then the same at four resolutions: what depends on the pixels
+    // and what doesn't.
+    private val PARTS = linkedMapOf("facade" to listOf("facade"), "landmarks" to listOf("landmarks"), "city" to listOf("generic", "detail", "veg", "grass"),
+        "water" to listOf("water"), "refl" to listOf("refl"), "sky" to listOf("sky"), "ground" to listOf("ground"), "boats" to listOf("boats", "moored"),
+        "post" to listOf("post"), "fx" to listOf("fx", "gulls"), "dash" to listOf("dash"), "hud" to listOf("hud"), "shadow" to listOf("shadow", "boatshadow"), "bloom" to listOf("bloom"),
+        // two of the renderer's own savings, taken away: a negative cost is what they save on this phone
+        "x_opaque" to listOf("opaque"), "x_cull" to listOf("cull"), "x_walls" to listOf("fastwall"), "x_pixels" to listOf("fastpix"))
+    private val SWEEP = floatArrayOf(1f, 0.75f, 0.67f, 0.5f)
+    private const val ROUNDS = 3; private const val STEP_S = 1.5; private const val SETTLE_S = 0.45
+    private var abl = false; private var ablSteps: List<String> = emptyList(); private var ablPairs = 0; private var ablIdx = 0
+    private var ablT0 = 0L; private var ablN = 0; private val ablInt = DoubleArray(400); private var ablCpu = 0.0; private var ablHold = 1f
+    private val ablMs = ArrayList<Double>(); private val ablCpuMs = ArrayList<Double>()
     @Volatile private var ablSwap = 0              // 1: the GL thread sets swap interval 0, 2: back to 1
     /** for the GL thread: the swap interval to set now (-1 none) */
     fun takeSwap(): Int { val v = ablSwap; ablSwap = 0; return when (v) { 1 -> 0; 2 -> 1; else -> -1 } }
     private fun ablStart(now: Long, scale: Float) {
-        val steps = ArrayList<String>(); steps.add("none")
-        for ((i, p) in ABL.withIndex()) { steps.add(p); if (i % 5 == 4) steps.add("none") }
-        if (steps.last() != "none") steps.add("none")
-        ablSteps = steps; ablIdx = 0; ablT0 = now; ablN = 0; ablInt = 0.0; ablCpu = 0.0; ablMs.clear(); ablBase.clear(); ablCpuMs.clear()
-        abl = true; uncap = true; ablSwap = 1; scaleLock = scale; skip = HashSet()
+        val parts = PARTS.keys.filter { !(Settings.simple && it in setOf("shadow", "bloom")) }
+        val steps = ArrayList(BenchPlan.ablation(parts, ROUNDS)); ablPairs = steps.size
+        for (k in 0 until ROUNDS) for (q in (if (k % 2 == 0) SWEEP.indices.toList() else SWEEP.indices.reversed())) steps.add("res$q")
+        ablSteps = steps; ablIdx = 0; ablMs.clear(); ablCpuMs.clear(); ablHold = scale
+        abl = true; uncap = true; ablSwap = 1; ablSet(now)
         Log.i(TAG, "ablation start: ${steps.size} steps at scale $scale")
+    }
+    private fun ablSet(now: Long) {
+        ablT0 = now; ablN = 0; ablCpu = 0.0; val s = ablSteps[ablIdx]
+        skip = HashSet(PARTS[s] ?: emptyList()); scaleLock = if (s.startsWith("res")) SWEEP[s.substring(3).toInt()] else ablHold
     }
     /** one frame of the ablation; true when it has finished */
     private fun ablStep(now: Long, interval: Double, cpu: Double): Boolean {
         val el = (now - ablT0) / 1e9
-        if (el > 1.0) { ablN++; ablInt += interval; ablCpu += cpu }
-        if (el < 3.0) return false
-        val name = ablSteps[ablIdx]
-        val ms = if (ablN > 0) ablInt / ablN else Double.NaN
-        if (name == "none") ablBase.add(ablIdx to ms) else { ablMs[name] = ms; ablCpuMs[name] = if (ablN > 0) ablCpu / ablN else Double.NaN }
-        Log.i(TAG, String.format(java.util.Locale.US, "ABLATION off=%s frame=%.2fms cpu=%.2fms frames=%d", name, ms, if (ablN > 0) ablCpu / ablN else 0.0, ablN))
-        ablIdx++; ablT0 = now; ablN = 0; ablInt = 0.0; ablCpu = 0.0
-        if (ablIdx >= ablSteps.size) { skip = HashSet(); return true }
-        skip = if (ablSteps[ablIdx] == "none") HashSet() else hashSetOf(ablSteps[ablIdx])
-        return false
+        if (el > SETTLE_S && ablN < ablInt.size) { ablInt[ablN++] = interval; ablCpu += cpu }
+        if (el < STEP_S) return false
+        // the mean of the middle four fifths: a single stutter is not the part's doing
+        java.util.Arrays.sort(ablInt, 0, ablN); val cut = ablN / 10; var sum = 0.0; for (i in cut until ablN - cut) sum += ablInt[i]
+        val ms = if (ablN - 2 * cut > 0) sum / (ablN - 2 * cut) else Double.NaN
+        ablMs.add(ms); ablCpuMs.add(if (ablN > 0) ablCpu / ablN else Double.NaN)
+        Log.i(TAG, String.format(java.util.Locale.US, "ABLATION step=%s frame=%.2fms cpu=%.2fms frames=%d", ablSteps[ablIdx], ms, if (ablN > 0) ablCpu / ablN else 0.0, ablN))
+        if (++ablIdx >= ablSteps.size) return true
+        ablSet(now); return false
     }
     private fun ablEnd() {
         abl = false; uncap = false; ablSwap = 2; scaleLock = Float.NaN; skip = HashSet()
     }
-    /** the ablation's result: each part's frame time with it off and its cost against the nearest full-picture runs */
     private fun ablJson(): org.json.JSONObject {
         fun r(v: Double) = if (v.isNaN()) -1.0 else (v * 100).roundToInt() / 100.0
-        val j = org.json.JSONObject()
-        val base = ablBase.filter { !it.second.isNaN() }
-        j.put("baselineMs", org.json.JSONArray(base.map { r(it.second) }))
-        val cost = org.json.JSONObject(); val off = org.json.JSONObject(); val cpuOff = org.json.JSONObject()
-        val ranked = ArrayList<Pair<String, Double>>()
-        for ((name, ms) in ablMs) {
-            val idx = ablSteps.indexOf(name)
-            // the full picture measured nearest in time (before and after: the average of the two)
-            val before = base.lastOrNull { it.first < idx }?.second; val after = base.firstOrNull { it.first > idx }?.second
-            val b = when { before != null && after != null -> (before + after) / 2; else -> before ?: after ?: Double.NaN }
-            off.put(name, r(ms)); cpuOff.put(name, r(ablCpuMs[name] ?: Double.NaN))
-            val c = b - ms; cost.put(name, r(c)); if (!c.isNaN()) ranked.add(name to c)
-        }
-        j.put("offMs", off).put("costMs", cost).put("cpuOffMs", cpuOff).put("uncapped", true)
+        val j = org.json.JSONObject(); val cost = org.json.JSONObject(); val spread = org.json.JSONObject(); val ranked = ArrayList<Pair<String, Double>>(); val sure = org.json.JSONArray()
+        val steps = ablSteps.take(ablPairs)
+        for ((name, c) in BenchPlan.costs(steps, ablMs)) { cost.put(name, r(c.ms)); spread.put(name, r(c.spread)); if (!name.startsWith("x_")) ranked.add(name to c.ms); if (c.sure) sure.put(name) }
+        val full = steps.indices.filter { steps[it] == "none" && it < ablMs.size }
+        j.put("v", 2).put("rounds", ROUNDS).put("fullMs", r(BenchPlan.median(full.map { ablMs[it] }))).put("fullCpuMs", r(BenchPlan.median(full.map { ablCpuMs[it] })))
+        j.put("costMs", cost).put("spreadMs", spread).put("sure", sure).put("uncapped", true)
         j.put("ranked", org.json.JSONArray(ranked.sortedByDescending { it.second }.map { "${it.first} ${r(it.second)}" }))
+        // the resolutions: frame time against megapixels
+        val px = GameState.viewW.toDouble() * GameState.viewH * GameState.surfaceK * GameState.surfaceK / 1e6
+        val mp = SWEEP.map { px * it * it }; val ms = SWEEP.indices.map { q -> BenchPlan.median(ablSteps.indices.filter { ablSteps[it] == "res$q" && it < ablMs.size }.map { ablMs[it] }) }
+        j.put("resMpix", org.json.JSONArray(mp.map { r(it) })).put("resMs", org.json.JSONArray(ms.map { r(it) }))
+        BenchPlan.fill(mp, ms)?.let { j.put("fixedMs", r(it[0])).put("msPerMpix", r(it[1])) }
         return j
+    }
+
+    // ---- the player's test, part 1: the scenes (core/BenchPlan), one after the other, the boat on its rails
+    private var sceneIdx = -1; private var sceneT = 0f; private var railD = 0f; private var measuring = false; private var allLoaded = 0f
+    private val railAt = FloatArray(3); private var results = org.json.JSONArray(); private var mainResult: org.json.JSONObject? = null
+    private var hourWas = Float.NaN; private var weatherWas = 0; private var lightsWas = false
+    /** where the renderer holds the boat now (x, y, heading), and how fast it moves (m/s); null: it is free */
+    fun rail(): FloatArray? = if (phone && sceneIdx >= 0) railAt else null
+    val railSpeed get() = if (measuring) BenchPlan.SCENES[sceneIdx].kmh / 3.6f else 0f
+    private fun toScene(i: Int) {
+        val s = BenchPlan.SCENES[i]; sceneIdx = i; sceneT = 0f; railD = if (ablWait) BenchPlan.HOLD_AT else 0f; allLoaded = 0f; measuring = false; inGame = false
+        GameState.hourOverride = s.hour; com.blazebaal.venice.live.Weather.override = s.weather
+        Controls.lightsOn = s.hour > 20f || s.hour < 6f
+        s.rail.pose(railD, railAt); Controls.teleportX = railAt[0]; Controls.teleportY = railAt[1]; teleportHeading = railAt[2]
+        Log.i(TAG, "scene ${s.id}")
+    }
+    /** every frame before the boat is simulated (from autopilot) */
+    private var railNs = 0L
+    private fun railTick(frameDt: Float) {
+        // the clock's own time, not the game's (which never steps by more than 50 ms): every phone sees the same stretch
+        val now = System.nanoTime(); val dt = if (railNs == 0L) frameDt else ((now - railNs) / 1e9f).coerceIn(0f, 1f); railNs = now
+        if (sceneIdx < 0) { toScene(0); return }
+        val s = BenchPlan.SCENES[sceneIdx]; steer = 0f; sceneT += dt
+        if (abl) { thr = 0f; s.rail.pose(BenchPlan.HOLD_AT, railAt); return }
+        if (measuring) { thr = 0.45f; railD += s.kmh / 3.6f * dt; s.rail.pose(railD, railAt); return }
+        thr = 0f; s.rail.pose(railD, railAt)
+        // begins when the place is there: all its chunks for a second and a half, or after 14 s whatever happens
+        allLoaded = if (GameState.tilesLoaded >= GameState.tilesWanted && !GameState.loading) allLoaded + dt else 0f
+        if (sceneT > 3.5f && allLoaded > 1.5f || sceneT > 14f) { measuring = true; startScene = true }
+    }
+    private var startScene = false
+    /** the scene's time is up: its numbers, then the next, then the parts */
+    private fun sceneEnd(now: Long, scale: Float) {
+        val s = BenchPlan.SCENES[sceneIdx]; commit(Long.MAX_VALUE); last = null; summary(now)
+        last?.let { j -> j.put("scene", s.id).put("loadS", ((sceneT - s.seconds) * 10).roundToInt() / 10.0)
+            if (mainResult == null) mainResult = j
+            else { val c = org.json.JSONObject(); for (k in SCENE_KEYS) if (j.has(k)) c.put(k, j.get(k)); results.put(c) } }
+        measuring = false; inGame = false
+        if (sceneIdx + 1 < BenchPlan.SCENES.size) { toScene(sceneIdx + 1); return }
+        val m = mainResult; if (m != null && Thermal.step == 0) { ablWait = true; toScene(0) } else finish()
+    }
+    private var ablWait = false
+    private val SCENE_KEYS = listOf("scene", "secs", "frames", "fps", "low1", "low01", "p50Ms", "p95Ms", "p99Ms", "maxFrameMs", "over50ms", "cpuMs", "cpuThreadMs", "scaleAvg", "tilesAvg", "gcCount", "gcMs", "allocKbFrame", "loadS",
+        "mem", "peakSampledPssMb", "tempTo", "fpsCap", "loadStep", "heatStep", "drawsPerFrame", "trianglesPerFrame", "trianglesByKind", "gpuFrameMs", "gpuPass", "cpuPass", "uploads")
+    private fun finish() {
+        val r = mainResult; val f = phoneDone
+        if (r != null) {
+            r.put("schema", 3).put("scenes", results).put("spikes", org.json.JSONArray(spikes.sortedByDescending { it.first }.take(14).map { it.second })).put("spikeCauses", org.json.JSONObject(spikeCauses as Map<*, *>))
+                .put("textures", try { com.blazebaal.venice.render.TexAudit.json() } catch (_: Throwable) { org.json.JSONObject() }).put("vboMb", MemTrack.vbo.get() shr 20).put("vboPeakMb", MemTrack.vboPeak.get() shr 20)
+                .put("fastPrograms", fastWalls).put("resolutionSetting", Settings.resolution).put("viewPx", "${GameState.viewW}x${GameState.viewH}")
+        }
+        stopPhone(); if (r != null) f?.invoke(r)
+    }
+    // the late frames, each with what the frame before it was busy with
+    private val spikes = ArrayList<Pair<Double, String>>(); private val spikeCauses = LinkedHashMap<String, Int>(); private val usualSec = DoubleArray(21); private var usualMs = 0.0
+    private var gc0 = LongArray(3); private var gcSeen = 0L; private var upTotal = 0L; private var scaleSum = 0.0
+    private fun stat(k: String) = try { android.os.Debug.getRuntimeStat(k)?.toLongOrNull() ?: 0L } catch (_: Throwable) { 0L }
+    private fun gcNow() = longArrayOf(stat("art.gc.gc-count"), stat("art.gc.gc-time"), stat("art.gc.bytes-allocated"))
+    private fun late(now: Long, interval: Double) {
+        if (usualMs <= 0.0) usualMs = interval
+        if (interval > 45.0 && interval > usualMs * 1.6 || interval > usualMs * 2.2 && interval > 20.0) {
+            val g = stat("art.gc.gc-count"); val c = BenchPlan.cause(interval, g > gcSeen, prevRetargets > 0, prevUploads, prevFrameSec, usualSec, SEC); gcSeen = g
+            spikeCauses[c] = (spikeCauses[c] ?: 0) + 1
+            if (spikes.size < 200) spikes.add(interval to String.format(java.util.Locale.US, "%s %.1fs %.0fms %s cpu%.0f up%d", BenchPlan.SCENES[sceneIdx].id, (now - phStart) / 1e9, interval, c, prevCpu, prevUploads))
+        } else { usualMs += (interval - usualMs) * 0.05; for (i in 0 until NS) usualSec[i] += (prevFrameSec[i] - usualSec[i]) * 0.05 }
+        if (measuredFrames % 30L == 0L) gcSeen = stat("art.gc.gc-count")
     }
     private fun cycleStep(now: Long, interval: Double, cpu: Double) {
         if (cycIdx < 0) { cycIdx = 0; cycT0 = now; skip = HashSet(); return }
@@ -216,7 +290,9 @@ object Bench {
         savedDamage = Settings.damage; Settings.damage = false
         // the same trim for every phone's run (and it can't be touched while the test drives)
         savedTrim = Controls.trimPct; Controls.trimPct = 30
-        phases = intArrayOf(10, 60); phIdx = 0; inGame = false; dlHead = 0; dlCount = 0; dropUntil = 0L
+        sceneIdx = -1; railNs = 0L; measuring = false; ablWait = false; startScene = false; results = org.json.JSONArray(); mainResult = null; spikes.clear(); spikeCauses.clear(); usualMs = 0.0; usualSec.fill(0.0)
+        hourWas = GameState.hourOverride; weatherWas = com.blazebaal.venice.live.Weather.override; lightsWas = Controls.lightsOn
+        phases = intArrayOf(); phIdx = 0; inGame = false; dlHead = 0; dlCount = 0; dropUntil = 0L
         lastFrameEnd = 0L; secStart = 0L; secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secDraws = 0; secVerts = 0
         tpDone = false; tries = 0; stillT = 0f; reverseT = 0f; steer = 0f; thr = 0f
         legToAccademia=true; lastRoute=null; anchorX=GameState.x; anchorY=GameState.y; recoveries=0
@@ -229,7 +305,8 @@ object Bench {
         if (!phone) return
         if (abl) ablEnd()
         testTarget = 0
-        phone = false; perf = false; drive = false; phoneDone = null
+        phone = false; perf = false; drive = false; phoneDone = null; sceneIdx = -1; measuring = false; ablWait = false
+        GameState.hourOverride = hourWas; com.blazebaal.venice.live.Weather.override = weatherWas; Controls.lightsOn = lightsWas
         Settings.damage = savedDamage; GameState.clearWaypoint(); Controls.lever = 0f; Controls.trimPct = savedTrim
     }
 
@@ -245,6 +322,7 @@ object Bench {
     /** once per game frame, before the boat is simulated */
     fun autopilot(dt: Float, x: Float, y: Float, heading: Float, kmh: Float) {
         if (!drive || Controls.screen != Screen.NONE) return
+        if (phone) { railTick(dt); return }
         if (!tpDone) {
             tpDone = true
             val r = place(45.43800, 12.33590)        // Ponte di Rialto
@@ -475,9 +553,12 @@ object Bench {
     }
 
     /** inGame: the player is on the water (not the menu): only those frames count for the phases */
-    fun frameEnd(inGameNow: Boolean, scale: Float, tiles: Int) {
+    fun frameEnd(playing: Boolean, scale: Float, tiles: Int) {
         if (!perf) return
         val end = System.nanoTime()
+        val inGameNow = playing && (!phone || measuring || abl)
+        if (startScene) { startScene = false; lastFrameEnd = 0L }
+        if (phone && ablWait && measuring && !abl) { ablWait = false; measuring = false; ablStart(end, scale) }
         closeFrame()
         val cpu = (end - frameT0) / 1e6 - presentMs
         // the CPU time this thread really used (the wall time above also counts waiting for the driver)
@@ -495,6 +576,8 @@ object Bench {
                 rawHitches++
                 if(prevRetargets>0) rawRetargetHitches++ else if(prevUploads>0) rawUploadHitches++
             }
+            if (phone && !abl) late(end, interval)
+            upTotal += prevUploads; scaleSum += scale * GameState.surfaceK
             tileSum+=tiles; tilePeak=max(tilePeak,tiles)
             minThermal=min(minThermal,Thermal.status); maxThermal=max(maxThermal,Thermal.status)
             // Use the already off-thread memory sampler, no Debug.getMemoryInfo on the rendering thread.
@@ -509,13 +592,12 @@ object Bench {
         if (abl) {
             if (ablStep(end, interval, cpu)) {
                 ablEnd()
-                val r = last; val f = phoneDone
-                if (r != null) {
+                mainResult?.let { r ->
                     val a = ablJson(); r.put("ablation", a)
                     val top = (0 until min(5, a.getJSONArray("ranked").length())).map { a.getJSONArray("ranked").getString(it) }
                     if (top.isNotEmpty()) localCosts = localCosts + ("Costo per parte (ms): " + top.joinToString(" · "))
                 }
-                stopPhone(); if (r != null) f?.invoke(r)
+                finish()
             }
             return
         }
@@ -533,6 +615,7 @@ object Bench {
                 }
             }
         }
+        if (phone && measuring && !ablWait && inGame && (end - phStart) / 1e9 >= BenchPlan.SCENES[sceneIdx].seconds) sceneEnd(end, scale)
         prevUploads = uploads; prevRetargets = retargets; prevCpu = cpu; uploads = 0; retargets = 0
         System.arraycopy(frameSec, 0, prevFrameSec, 0, NS); frameSec.fill(0.0)
         if (end - secStart >= 1_000_000_000L) {
@@ -559,15 +642,11 @@ object Bench {
             byDraw.fill(0); byVertex.fill(0); samples.fill(0); peak.fill(0.0); gpuSecAcc.fill(0.0)
             cpuSecAcc.fill(0.0)
             Log.i(TAG, "  kverts/cat " + CATS.indices.joinToString(" ") { "${CATS[it]}=${catVerts[it] / ff / 1000}" })
+            if (inGame) for (i in CATS.indices) phCatVerts[i] += catVerts[i]
             catVerts.fill(0)
             secN = 0; secInt = 0.0; secWorst = 0.0; secCpu = 0.0; secTcpu = 0.0; secGpu = 0.0; secGpuN = 0; secDraws = 0; secVerts = 0; secStart = end
             if (inGame && phIdx < phases.size && (end - phStart) / 1e9 >= phases[phIdx]) {
                 commit(Long.MAX_VALUE); summary(end); phIdx++; startPhase(end)
-                // the route done: then what each part costs (ablation), unless the phone is already hot
-                if (phone && phIdx >= phases.size) {
-                    if (last != null && Thermal.step == 0) ablStart(end, scale)
-                    else { val r = last; val f = phoneDone; stopPhone(); if (r != null) f?.invoke(r) }
-                }
             }
         }
     }
@@ -608,10 +687,11 @@ object Bench {
 
     private fun startPhase(now: Long) {
         hitchUp = 0; hitchRt = 0; hitchOther = 0; droppedFrames = 0; phRecoveries = 0
+        gc0 = gcNow(); gcSeen = gc0[0]; upTotal = 0L; scaleSum = 0.0; frameSec.fill(0.0)
         rawFrames.reset(); rawHitches=0; rawUploadHitches=0; rawRetargetHitches=0; rawCpu=0.0; maxCpu=0.0; minThermal=Int.MAX_VALUE; maxThermal=0
         tileSum=0L; tilePeak=0; peakPss=MemTrack.lastPssMb; peakSampleAt=0L
         uiPhaseNs=0L; mapPhaseNs=0L; uiPhaseN=0L
-        phaseDraws.fill(0L); phaseVertices.fill(0L)
+        phCatVerts.fill(0L); catVerts.fill(0L); phaseDraws.fill(0L); phaseVertices.fill(0L)
         phaseTime.fill(0.0); measuredFrames=0L; maxInterval=0.0; maxStreaming=0.0; over33=0L
         phGpuSec.fill(0.0); phGpuSecN.fill(0); phTcpu = 0.0
         over20ms = 0
@@ -646,6 +726,7 @@ object Bench {
             .put("below60Count",rawFrames.below60Count).put("below90Count",rawFrames.below90Count)
             .put("filteredFps",round(phN*1000.0/max(1.0,phInt))).put("filteredLow1",if(phN>0) round(1000.0/p99) else -1.0)
             .put("recoveryExcludedFrames",droppedFrames)
+            .put("scaleAvg", round(scaleSum / rawN * 100)).put("uploads", upTotal).also { val g = gcNow(); it.put("gcCount", g[0] - gc0[0]).put("gcMs", g[1] - gc0[1]).put("allocKbFrame", round((g[2] - gc0[2]) / 1024.0 / rawN)) }
             .put("batteryEndPct",batteryPct).put("charging",charging)
             .put("thermalMin",if(minThermal==Int.MAX_VALUE) -1 else minThermal).put("thermalMax",maxThermal)
             .put("tilesAvg",round(tileSum.toDouble()/rawN)).put("tilesPeak",tilePeak)
@@ -659,6 +740,7 @@ object Bench {
             .put("drawsPerFrame", org.json.JSONObject().also { j ->
                 for (i in SEC.indices) if (phaseDraws[i]>0) j.put(SEC[i],phaseDraws[i].toDouble()/maxOf(1L,measuredFrames))
             })
+            .put("trianglesByKind", org.json.JSONObject().also { j -> for (i in CATS.indices) if (phCatVerts[i] > 0) j.put(CATS[i], (phCatVerts[i] / (3.0 * maxOf(1L, measuredFrames))).roundToInt()) })
             .put("trianglesPerFrame", org.json.JSONObject().also { j ->
                 for (i in SEC.indices) if (phaseVertices[i]>0) j.put(SEC[i],(phaseVertices[i]/(3.0*maxOf(1L,measuredFrames))).roundToInt())
             })

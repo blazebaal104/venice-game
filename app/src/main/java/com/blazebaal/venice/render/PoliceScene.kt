@@ -25,16 +25,11 @@ class PoliceScene(private val ctx: Context) {
         asked = true; val g = gen
         worker.execute {
             try {
-                val bmp = ctx.assets.open("boats/police/launch.jpg").use { android.graphics.BitmapFactory.decodeStream(it) }
-                made.add { if (g == gen && bmp != null) atlas = texture(bmp) }
+                val b = Sheet.read(ctx, "boats/police/launch.jpg")
+                made.add { if (g == gen && b != null) { glActiveTexture(GL_TEXTURE6); atlas = b.upload() } }
             } catch (e: Throwable) { android.util.Log.e("Venice", "police atlas", e) }
             for (n in names) { if (g != gen) return@execute; val d = readMeshFloats(ctx, "boats/police/$n.mesh") ?: continue; MeshIndex.prepare(d); made.add { if (g == gen) parts[n] = Mesh(d) } }
         }
-    }
-    private fun texture(b: android.graphics.Bitmap): Int {
-        val t = IntArray(1); glGenTextures(1, t, 0); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, t[0]); android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); b.recycle(); glGenerateMipmap(GL_TEXTURE_2D)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); return t[0]
     }
     /** the shift is over: all of it given back (GL thread) */
     fun release() {

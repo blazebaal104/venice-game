@@ -26,7 +26,7 @@ Everything here was made smaller or changed for the game (tools/blender/rooms/pr
 | registratore | [cassette_player](https://polyhaven.com/a/cassette_player) | Oday Abuzaeed |
 | salvagente | [lifebuoy](https://polyhaven.com/a/lifebuoy) | Hank Kaamura |
 | scatolone | [cardboard_box_01](https://polyhaven.com/a/cardboard_box_01) | Rahul Chaudhary |
-| stivali | [rubber_boots](https://polyhaven.com/a/rubber_boots) | L |
+| stivali | [rubber_boots](https://polyhaven.com/a/rubber_boots) | L (Poly Haven) |
 | taccuino | [binder_notebook](https://polyhaven.com/a/binder_notebook) | DaDrood |
 | tanica | [metal_jerrycan_green](https://polyhaven.com/a/metal_jerrycan_green) | Ulan Cabanilla |
 | telecamera | [security_camera_01](https://polyhaven.com/a/security_camera_01) | Alexander Otterbeck, Yann Kervran |

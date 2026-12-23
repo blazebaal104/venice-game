@@ -166,6 +166,11 @@ vec3 fog(vec3 c, vec3 wpos) {
 }
 """
 
+    /** The same shader without a single `discard` in it. A shader that merely contains one - taken or not - makes a Mali (and
+     *  most tile GPUs) hold back its depth until the pixel is shaded: no early depth writes, no killing of the pixels
+     *  hidden behind it. So what can't dissolve, is not mirrored and has no cut-outs is drawn with this one. */
+    fun opaque(fs: String) = fs.replaceFirst("#version 300 es\n", "#version 300 es\n#define OPAQUE\n")
+
     // ================================================================== LOW-END SHADERS ("Semplice", and the far chunks)
     // Same inputs and uniform names as the full shaders, a fraction of the work: plain sun + sky light (no GGX, no
     // shadow map, no normal maps), at most one texture read, half-precision maths wherever positions aren't involved.
@@ -173,9 +178,13 @@ vec3 fog(vec3 c, vec3 wpos) {
 uniform mediump vec3 uSunDir; uniform mediump vec3 uSunCol; uniform mediump vec3 uSkyAmb; uniform mediump vec3 uGroundAmb; uniform mediump vec3 uFogCol; uniform mediump vec3 uSkyZenith;
 uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uTime;
 uniform highp float uFogStart; uniform highp float uFogEnd;
-uniform mediump float uWet; uniform mediump float uWinLit; uniform highp float uClipZ;
-uniform mediump float uShopLit; uniform highp float uNightSeed;
-uniform mediump float uLamp;
+uniform mediump float uWet; uniform highp float uClipZ; uniform highp float uNightSeed;
+#ifdef DAY
+// by day no lamp is lit, no window, no searchlight: without the code for them a shader keeps to half the registers, and a Mali runs twice the pixels at once
+const float uWinLit = 0.0; const float uShopLit = 0.0; const float uLamp = 0.0;
+#else
+uniform mediump float uWinLit; uniform mediump float uShopLit; uniform mediump float uLamp;
+#endif
 uniform mediump float uEmisK;     // light given off (windows): scaled like the sun and sky ("Semplice" draws everything dimmer, see lowK)
 uniform mediump sampler2DArray uAlb;
 float hash11(highp float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -186,6 +195,11 @@ vec3 lightLow(vec3 alb, vec3 n, float ao) {
     vec3 hemi = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5);
     return alb * (uSunCol * nl * 0.92 + hemi * ao * 1.08);
 }
+#ifdef DAY
+vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) { return vec3(0.0); }
+vec3 boatRad(highp vec3 wpos, vec3 n) { return vec3(0.0); }
+float beamClear(highp vec3 wpos) { return 1.0; }
+#else
 // after dark the public lamps wash the foot of the city: warm light in pools along the quays, fading with height.
 // No real lamp positions - a fixed pattern, a few instructions per pixel; nothing on the water itself
 vec3 lampGlow(vec3 alb, highp vec3 wpos, float fade) {
@@ -235,6 +249,7 @@ vec3 boatRad(highp vec3 wpos, vec3 n) {
     }
     return c;
 }
+#endif
 float fogLowF(highp vec3 wpos) {
     highp float d = length(wpos - uCam);
     float f = 1.0 - exp(-d * uFogDens * 1.05);
@@ -280,8 +295,10 @@ vec3 paintWest(float s, float wx) {
     return c;
 }
 void main() {
+#ifndef OPAQUE
     if (vW.z < uClipZ) discard;
     if (uLodSplit > 0.0 && length(vW - uCam) <= lodThreshold()) discard;
+#endif
     vec3 n = normalize(vN);
     float kind = vA.z; highp float seed = vA.y;
     bool lod = vS.z < -0.5;
@@ -486,6 +503,181 @@ void main() {
     o = vec4(fogLow(lightLow(alb, n, ao) + lampGlow(alb, vW, 0.32) + alb * boatRad(vW, n) * uEmisK + emit * uEmisK, vW), 1.0);
 }
 """
+    // ================================================================== THE FAST WALLS (every tile east of -1400, "Semplice" and
+    // everything beyond the split): the same picture as FACADE_LOW_FS, worked out where it changes. House colour, light, the plan of
+    // the bay (which floor, which opening, how wide) are one value for a whole triangle - checked over the whole city by the tests -
+    // so the vertex shader does them; fog is even over a bay, so it is interpolated; what is left to a pixel is to say plaster,
+    // frame or window. #define FAR: the light model of core/CityLod, up to eight bays packed in one wall. NIGHT: lamps, lit
+    // windows, searchlights. MIRROR: cut at the water. SPLIT: dissolving into the full shader (Realistica).
+    // The industrial west (its own cladding, doors and decks) stays with FACADE_LOW_FS.
+    private const val WALL_PLAN = """
+// the opening of a ground floor by its kind: half width, foot, head
+highp vec3 groundBox(int kind, highp float winW, highp float bayW, highp float groundH) {
+    highp vec3 b = vec3(0.0);
+    if (kind == 0) b = vec3(min(winW, bayW - 0.5) * 0.5, 1.25, min(groundH - 0.4, 2.55));
+    else if (kind == 1) b = vec3(min(bayW - 0.5, 1.25) * 0.5, 0.0, min(groundH - 0.45, 2.6));
+    else if (kind == 2) b = vec3((bayW - 0.55) * 0.5, 0.05, min(groundH - 0.6, 2.75));
+    else if (kind == 3) b = vec3(min(bayW - 0.5, 2.4) * 0.5, -2.0, min(groundH - 0.55, 3.1));
+    if (b.z - b.y < 0.6) b.x = 0.0;
+    return b;
+}
+"""
+    val WALL_VS = """#version 300 es
+precision highp float; precision highp int;
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aAttr; layout(location=4) in vec4 aStyle;
+uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uMirror;
+uniform mediump vec3 uSunDir; uniform mediump vec3 uSunCol; uniform mediump vec3 uSkyAmb; uniform mediump vec3 uGroundAmb;
+uniform highp float uFogDens; uniform highp vec3 uCam; uniform highp float uFogStart; uniform highp float uFogEnd; uniform mediump float uWet;
+#if defined(NIGHT) || defined(MIRROR) || defined(SPLIT)
+out highp vec3 vW;
+#endif
+#ifdef NIGHT
+flat out mediump vec3 fN; out mediump float vPool;
+#endif
+// what a pixel is told, packed: Mali pays for every one of these, and for the full-precision ones twice
+out highp vec2 vUv;                    // across the whole wall, up from the pavement (quays: height over the sea)
+out mediump vec2 vXF;                  // from the middle of the bay ; fog
+flat out mediump vec4 fAlb;            // the colour ; layer of the plaster (walls) or which other thing: -1 roof, -2 quay, -3 plain
+flat out mediump vec4 fLit;            // the light on it ; how much of it is left inside a window's reveal
+flat out mediump vec4 fA;              // ground floor's height, first floor's, the others' ; upper windows' half width
+flat out mediump vec4 fB;              // first floor's window: foot, head ; the others' head ; half width of the balconies' tall openings
+flat out mediump vec4 fC;              // ground floor's opening: half width, foot, head ; head of a tall opening on the first floor
+flat out highp vec4 fD;                // the bay's own number ; bits: shuttered floors 0-13, balconies 14-17, shutters 18-19, ground floor's kind 20-22 ; head of the other tall openings
+                                       // FAR: seed ; bits: style 0-9, balconies 14-17, shutters 18-19 ; - ; the bays' mask. fC: bay's width, window's width
+$WALL_PLAN
+float hash11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+vec3 lin(vec3 c) { return c * c; }
+// (no table: an array indexed on the fly is where old drivers fall over)
+vec3 paint(float seed) { float i = floor(fract(seed) * 10.0);
+    vec3 a = i < 1.0 ? vec3(0.70, 0.33, 0.24) : (i < 2.0 ? vec3(0.82, 0.62, 0.38) : (i < 3.0 ? vec3(0.86, 0.62, 0.55) : (i < 4.0 ? vec3(0.88, 0.58, 0.44) : vec3(0.90, 0.84, 0.70))));
+    vec3 b = i < 6.0 ? vec3(0.90, 0.89, 0.85) : (i < 7.0 ? vec3(0.66, 0.40, 0.28) : (i < 8.0 ? vec3(0.86, 0.52, 0.30) : (i < 9.0 ? vec3(0.72, 0.71, 0.62) : vec3(0.80, 0.45, 0.40))));
+    return i < 5.0 ? a : b; }
+void main() {
+    vec4 w = uModel * vec4(aPos, 1.0); vec3 n = normalize(mat3(uModel) * aNrm); gl_Position = uVP * uMirror * w;
+#if defined(NIGHT) || defined(MIRROR) || defined(SPLIT)
+    vW = w.xyz;
+#endif
+#ifdef NIGHT
+    fN = n; vec2 lq = w.xy * 0.37; float lp = 0.5 + 0.5 * sin(lq.x + 1.7 * sin(lq.y * 0.53)) * sin(lq.y + 1.3 * sin(lq.x * 0.47)); vPool = 0.18 + 0.82 * lp * lp;
+#endif
+    float d = length(w.xyz - uCam); float f = 1.0 - exp(-d * uFogDens * 1.05);
+    if (uFogEnd > 1.0) { float e = clamp((d - uFogStart) / max(uFogEnd - uFogStart, 1.0), 0.0, 1.0); f = max(f, e * e * (3.0 - 2.0 * e)); }
+    float wetK = 1.0 - 0.2 * uWet;
+    vec3 sun = uSunCol * (max(dot(n, uSunDir), 0.0) * 0.92 * wetK), sky = mix(uGroundAmb, uSkyAmb, n.z * 0.5 + 0.5) * (1.08 * wetK);
+    const vec3 L = vec3(0.3, 0.59, 0.11); fLit = vec4(sun + sky, 1.0 - 0.2 * dot(sky, L) / max(dot(sun + sky, L), 1e-4));
+    float seed = aAttr.y, kind = aAttr.z;
+    vUv = vec2(aUv.x, aUv.y - 1.1); vXF = vec2(0.0, clamp(f, 0.0, 1.0));
+    fA = vec4(1.0); fB = vec4(0.0); fC = vec4(0.0); fD = vec4(0.0);
+    if (kind > 0.5) {
+        if (kind < 1.5) fAlb = vec4(lin(mix(vec3(0.55, 0.28, 0.19), vec3(0.46, 0.31, 0.24), hash11(seed * 3.3))), -1.0);
+        else if (kind < 2.5) { fAlb = vec4(lin(vec3(0.52, 0.30, 0.22)), -2.0); vUv.y = w.z; }
+        else if (kind > 3.5) fAlb = vec4(lin(vec3(0.56, 0.30, 0.22)), -3.0);
+        else fAlb = vec4(lin(vec3(0.80, 0.78, 0.72)) * (n.z < -0.2 ? 0.7 : 1.0), -3.0);
+    } else {
+    fAlb = vec4(lin(paint(seed) * (0.92 + 0.16 * hash11(seed * 91.7))), floor(hash11(seed * 5.77) * 6.0));
+    int c2 = int(aStyle.w + 0.5), bits; float bayW = aAttr.w, winW, winH; bool pn, blank = false; float groundH = max(aStyle.x, 2.5), floorH = max(aStyle.y, 2.6);
+#ifdef FAR
+    pn = ((c2 >> 10) & 1) == 1; winW = 0.70 + 0.05 * float((c2 >> 13) & 15); winH = 1.30 + 0.08 * float((c2 >> 17) & 15);
+    bits = (c2 & 1023) | (((c2 >> 21) & 3) << 14) | (((c2 >> 11) & 3) << 18); fC.xy = vec2(bayW, winW); fD.x = seed * 17.0; fD.w = float(int(-aStyle.z) - 1);
+#else
+    int c1 = int(aStyle.z + 0.5), w7 = (c1 >> 7) & 3, gk = (c1 >> 9) & 7, job = (c2 >> 16) & 15, shut = (c1 >> 3) & 3; vXF.x = aUv.x - aAttr.x;
+    pn = ((c1 >> 12) & 1) == 1; winW = float(c2 & 255) / 100.0; winH = float((c2 >> 8) & 255) * 0.02; blank = w7 == 2;
+    // closed where (job * 5 + floor * 11) % 7 < 2: every seventh floor and the second after it, from where this bay begins
+    bits = ((shut != 0 ? (0x50a14285 >> ((job * 10) % 7)) & 0x3ffe : 0) | ((w7 == 1 ? (c2 >> 20) & 15 : 0) << 14) | (shut << 18)) | (gk << 20);
+    if (!blank) fC.xyz = groundBox(gk, winW, bayW, groundH); fD.x = float(job) + seed * 17.0;
+#endif
+    fD.y = float(bits);                   // whole numbers under 2^24: a float carries them exactly
+    float h1 = floorH * (pn ? 1.22 : 1.0); float hw = blank ? 0.0 : min(winW, bayW - 0.4) * 0.5; if (hw <= 0.15) hw = -9.0; fA = vec4(groundH, h1, floorH, hw);
+    float s1 = pn ? 0.75 : 0.9, t1 = min(h1 - 0.45, s1 + winH * (h1 / floorH)), t2 = min(floorH - 0.45, 0.9 + winH); if (t1 - s1 < 0.6) t1 = -9.0; if (t2 - 0.9 < 0.6) t2 = -9.0;
+    fB = vec4(s1, t1, t2, blank ? -9.0 : (bayW - 0.24) * 0.5); fC.w = min(h1 - 0.5, 0.5 + winH * 1.1); fD.z = min(floorH - 0.5, 0.5 + winH * 1.1);
+    }
+}
+"""
+    val WALL_FS = """#version 300 es
+precision mediump float; precision highp int;
+$COMMON_LOW
+#if defined(NIGHT) || defined(MIRROR) || defined(SPLIT)
+in highp vec3 vW;
+#endif
+#ifdef NIGHT
+flat in mediump vec3 fN; in mediump float vPool;
+#endif
+in highp vec2 vUv; in mediump vec2 vXF; flat in mediump vec4 fAlb; flat in mediump vec4 fLit; flat in mediump vec4 fA; flat in mediump vec4 fB; flat in mediump vec4 fC; flat in highp vec4 fD;
+out vec4 o;
+$WALL_PLAN
+#ifdef SPLIT
+uniform highp float uLodSplit;
+#endif
+void main() {
+#ifdef MIRROR
+    if (vW.z < uClipZ) discard;
+#endif
+#ifdef SPLIT
+    if (length(vW - uCam) <= uLodSplit + 15.0 * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5)) discard;
+#endif
+    vec3 alb = fAlb.rgb; vec3 lit = fLit.rgb; vec3 emit = vec3(0.0);
+    if (fAlb.w > -0.5) {
+#ifndef FAR
+        vec4 a = texture(uAlb, vec3((vUv + vec2(0.0, 1.1)) / 2.6, fAlb.w));
+        alb *= mix(a.rgb, a.rgb * 2.0, a.a) * 0.5 + 0.5;
+        float x = vXF.x;
+#else
+        // which of up to eight bays, and what is on its ground floor
+        highp float bw = max(fC.x, 0.05); int k = clamp(int(vUv.x / bw), 0, 7); float x = float(vUv.x - (float(k) + 0.5) * fC.x);
+        int gk = (int(fD.w) >> (3 * k)) & 7;
+#endif
+        // which floor, and this floor's window (half width, foot, head)
+        float rel = vUv.y, up = rel - fA.x, fl = 0.0, fz = rel; vec3 box; bool tall = false; int bits = int(fD.y);
+        if (up < 0.0) {
+#ifdef FAR
+            box = groundBox(gk, fC.y, fC.x, fA.x);
+#else
+            box = fC.xyz;
+#endif
+        } else {
+            if (up < fA.y) { fl = 1.0; fz = up; box = vec3(fA.w, fB.xy); }
+            else { float r = up - fA.y; float q = floor(r / fA.z); fl = 2.0 + q; fz = r - q * fA.z; box = vec3(fA.w, 0.9, fB.z); }
+            if (fl < 4.5) { tall = ((bits >> (13 + int(fl))) & 1) == 1; if (tall) box = vec3(fB.w, 0.5, fl < 1.5 ? fC.w : float(fD.z)); }
+#ifdef FAR
+            if (gk == 5) box.x = -9.0;
+#endif
+        }
+        float lx = abs(x);
+        // the stone frame a hand wider than the opening; most of a wall is neither
+        if (box.x > 0.15 && lx <= box.x + 0.1 && fz >= box.y - 0.08 && fz <= box.z + 0.1) {
+            if (lx <= box.x && fz >= box.y && fz <= box.z) {
+                int ifl = int(fl + 0.5), shut = (bits >> 18) & 3; highp float wid = fD.x + fl * 3.1; bool closed;
+#ifdef FAR
+                int job = ((bits & 15) + (((bits >> 4) & 63) + k) * 7) & 15; wid += float(job); closed = shut != 0 && ifl >= 1 && (job * 5 + ifl * 11) % 7 < 2;
+#else
+                int gk = (bits >> 20) & 7; closed = ifl < 14 && ((bits >> ifl) & 1) == 1;
+#endif
+                alb = mix(vec3(0.0025), uSkyZenith * 0.5 + uFogCol * 0.2, 0.35 + 0.3 * hash11(wid)); lit *= fLit.w;
+                if (closed && !tall) alb = shut == 1 ? vec3(0.0225, 0.09, 0.04) : (shut == 2 ? vec3(0.1296, 0.0625, 0.0324) : vec3(0.3844, 0.3844, 0.3364));
+                else if (ifl == 0 && (gk == 1 || gk == 3)) alb = vec3(0.04, 0.0256, 0.0121);
+#ifdef NIGHT
+                else { bool shop = ifl == 0 && gk == 2;
+                    if (uWinLit > 0.001 && hash11(wid * 5.31 + 0.7 + uNightSeed) < (ifl == 0 ? uShopLit * (shop ? 1.2 : 0.5) : uWinLit)) {
+                        float tint = hash11(wid * 2.9);
+                        emit = (tint > 0.8 ? vec3(0.95, 0.88, 0.75) : (tint > 0.35 ? vec3(1.0, 0.68, 0.36) : vec3(1.0, 0.58, 0.28))) * (shop ? 1.55 : (ifl == 0 ? 0.9 : 1.55)) * (0.7 + 0.6 * hash11(wid * 8.1));
+                        if (!shop && hash11(wid * 1.7) > 0.55) emit *= 0.75;
+                    } }
+#endif
+            } else alb = mix(alb, vec3(0.7396, 0.7056, 0.6084), 0.8);
+        }
+    } else if (fAlb.w > -1.5) alb *= 0.84 + 0.16 * step(0.5, float(fract(vUv.x * 2.4)));
+    else if (fAlb.w > -2.5) { float z = vUv.y; if (z <= 0.25) alb = vec3(0.0256, 0.04, 0.0144); else if (z >= 0.52 && z <= 0.72) alb = vec3(0.7396, 0.7056, 0.6084); }
+    vec3 c = alb * lit;
+#ifdef NIGHT
+    c += (alb * vec3(1.0, 0.62, 0.30) * (uLamp * vPool * exp(-max(float(vW.z) - 1.6, 0.0) * 0.32) * smoothstep(-0.1, 0.9, float(vW.z))) + alb * boatRad(vW, fN) * uEmisK + emit * uEmisK) * (1.0 - 0.2 * uWet);
+    o = vec4(mix(c, uFogCol * 1.15, vXF.y * beamClear(vW)), 1.0);
+#else
+    o = vec4(mix(c, uFogCol * 1.15, vXF.y), 1.0);
+#endif
+}
+"""
+    /** the same source with some of its switches on */
+    fun with(src: String, vararg d: String) = src.replaceFirst("#version 300 es\n", "#version 300 es\n" + d.filter { it.isNotEmpty() }.joinToString("") { "#define $it\n" })
     val GENERIC_LOW_FS = """#version 300 es
 precision mediump float;
 $COMMON_LOW
@@ -498,6 +690,7 @@ uniform float uCut; uniform highp mat4 uCutInv;     // the player's taxi: its ca
 uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, < 0 the other ones, 0 all
 out vec4 o;
 void main() {
+#ifndef OPAQUE
     if (vW.z < uClipZ) discard;
     if (uCut > 0.5) {
         // the side windows, outer glass and inner lining both: open, the glass panes are drawn over them
@@ -516,9 +709,11 @@ void main() {
         float a = 1.0 - smoothstep(uFadeDist * 0.78, uFadeDist, length(vW.xy - uCam.xy));
         if (hash11(dot(floor(gl_FragCoord.xy), vec2(1.0, 57.0))) > a) discard;
     }
+#endif
     vec3 n = normalize(vN);
     if (!gl_FrontFacing) n = -n;
     vec4 A = vA;
+#ifndef OPAQUE
     if (uPaintOn > 0.5 && vA.x < 0.0) {
         vec3 c = vA.yzw; int slot = -1;
         if (all(lessThan(abs(c - vec3(1.0, 0.0, 1.0)), vec3(0.002)))) slot = 0;
@@ -533,8 +728,11 @@ void main() {
             if (A.x > 9000.0) discard;      // the player's cabin windows: cut away, the glass panes are drawn over them
         }
     }
+#endif
     // a decal of the boat's own sheet (render/BoatLook): alpha-tested, then a flat colour like the hull
+#ifndef OPAQUE
     if (A.x > 249.5 && A.x < 260.5) { vec4 dc = texture(uAtlas, vUv); if (dc.a < 0.5) discard; A = vec4(-1.5, dc.rgb); }
+#endif
     float m = A.x;
     vec3 alb;
     if (m > 299.5) alb = lin(texture(uSign, uSignRect.xy + vec2(clamp(fract(vUv.x * 0.9999), 0.004, 0.996), clamp(vUv.y, 0.04, 0.96)) * uSignRect.zw).rgb);
@@ -551,16 +749,20 @@ void main() {
     } else alb = A.yzw;
     float wet = clamp((0.5 - vW.z) / 0.55, 0.0, 1.0);
     alb = mix(alb, alb * vec3(0.35, 0.45, 0.36), wet);
+#ifndef DAY
     // the glass of the street lamps (core/CityMesher) shines after dark
     bool bulb = A.x < 0.0 && abs(A.x + 1.6) < 0.01 && all(lessThan(abs(A.yzw - vec3(0.9, 0.85, 0.6)), vec3(0.01)));
     vec3 glow = m >= 0.0 ? lampGlow(alb, vW, 0.16) + alb * boatRad(vW, n) * uEmisK : vec3(0.0);
     // flat codes that wake up after dark (tools/blender/jobs/police_stations.py): -2.0..-2.5 a window with a light behind it,
     // below -2.5 a sign or a lamp in its own colour, the stronger the lower
     if (m < -1.995) glow += (m > -2.505 ? vec3(0.95, 0.66, 0.36) * (0.55 + 0.5 * hash11(floor(vW.z * 0.4) * 3.1 + floor((vW.x + vW.y) * 0.35))) : A.yzw * (0.7 - (m + 2.5) * 5.0)) * (uLamp * 1.8);
+#else
+    vec3 glow = vec3(0.0); const bool bulb = false;
+#endif
     if (m > -0.99 && m < -0.01) glow += A.yzw * 1.4;        // a boat's own lights (render/BoatLook: nav lights, LEDs)
     // bulb glass only: approach/arch lighting stays readable through rain fog at distance
     // (scoped: exact bulb encoding, night uLamp only; global fog unchanged, 45% fogged at full fog)
-    vec3 bulbGlow = (m < 0.0 && bulb) ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogLowF(vW)) : vec3(0.0);
+    vec3 bulbGlow = bulb && m < 0.0 ? vec3(1.0, 0.70, 0.36) * (uLamp * 3.0) * (1.0 - 0.45 * fogLowF(vW)) : vec3(0.0);
     o = vec4(fogLow(lightLow(alb, n, 1.0) + glow, vW) + bulbGlow, 1.0);
 }
 """
@@ -639,6 +841,102 @@ void main() {
 }
 """
 
+    // ---- the sky, the water and the final picture of "Semplice", for the pixel's sake (counted with tools/bench/mali)
+    /** the ray of a pixel runs evenly over the screen: worked out at the triangle's corners, not with two matrices a pixel */
+    const val SKY_FAST_VS = """#version 300 es
+layout(location=0) in vec2 aPos;
+uniform highp mat4 uInvVP; uniform float uMirrorSky; out highp vec3 vD;
+void main() {
+    vec4 a = uInvVP * vec4(aPos, -1.0, 1.0); vec4 b = uInvVP * vec4(aPos, 1.0, 1.0); vD = b.xyz / b.w - a.xyz / a.w; if (uMirrorSky > 0.5) vD.z = -vD.z;
+    gl_Position = vec4(aPos, 0.99999, 1.0);
+}
+"""
+    const val SKY_FAST_FS = """#version 300 es
+precision mediump float;
+in highp vec3 vD; uniform vec3 uSunDir; uniform vec3 uFogCol; uniform vec3 uSkyZenith; uniform vec3 uSunCol;
+uniform highp float uTime; uniform float uCloudCover; uniform float uHazeH; uniform vec2 uWind; uniform mediump sampler2D uNoise;
+out vec4 o;
+void main() {
+    highp vec3 dh = vD * inversesqrt(dot(vD, vD)); vec3 d = dh;
+    vec3 fog = uFogCol * 1.15; vec3 col = mix(fog, uSkyZenith, sqrt(clamp(d.z, 0.0, 1.0)));
+    highp float s = max(dot(dh, uSunDir), 0.0); float s4 = float(s * s); s4 *= s4; float s16 = s4 * s4; s16 *= s16;
+    // the disc by the angle's tangent, straight from the ray: a cosine this close to 1 is all rounding where 1/sqrt is only roughly right
+    highp vec3 cr = cross(vD, uSunDir); highp float al = dot(vD, uSunDir); float disc = al > 0.0 ? float(1.0 - smoothstep(0.00060, 0.00140, dot(cr, cr) / (al * al))) : 0.0;
+    col += uSunCol * (disc * 20.0 + s16 * 0.25);
+    if (d.z > 0.02) {
+        highp vec2 q = (dh.xy / dh.z * 1.6 + uWind * uTime * 0.004) / 64.0;
+        float c = texture(uNoise, q).g * 0.65 + texture(uNoise, q * 2.3 + 0.078).g * 0.35;                // the value noise, baked (render/NoiseTex)
+        float den = smoothstep(0.55 - uCloudCover * 0.2, 0.85, c) * smoothstep(0.02, 0.25, d.z);
+        col = mix(col, uSunCol * 0.3 + uSkyZenith * 0.8 + uFogCol * 0.35, den * 0.85);
+    }
+    o = vec4(mix(col, fog, (1.0 - smoothstep(0.0, max(uHazeH, 0.005), d.z)) * 0.95), 1.0);
+}
+"""
+    /** by day: the picture of WATER_FLAT_FS. What is one colour for the whole sheet comes from the CPU (uDeep, uShallow, uSkyR, uFoam),
+     *  the way to the eye is measured once, and the wake's foam is only worked out where there is a wake */
+    val WATER_FAST_FS = """#version 300 es
+precision mediump float;
+in highp vec3 vW; in mediump vec4 vField; in mediump float vBroadWake; in mediump float vWakeCrown; in highp vec3 vMirrorClip;
+uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uFogCol; uniform float uWet; uniform highp vec3 uCam; uniform highp float uTime;
+uniform highp float uFogDens; uniform highp float uFogStart; uniform highp float uFogEnd;
+uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSkyR; uniform vec3 uFoam;
+uniform sampler2D uWaterN; uniform float uWaveAmp; uniform sampler2D uRefl; uniform float uReflOn; uniform highp vec4 uPropC;
+out vec4 o;
+void main() {
+    highp vec2 p = vW.xy;
+    vec2 r1 = texture(uWaterN, p * 0.028 + uTime * vec2(0.011, 0.006)).rg - 0.5;
+    vec2 r2 = texture(uWaterN, p * 0.083 + uTime * vec2(-0.017, 0.013)).rg - 0.5;
+    vec2 r = r1 * 0.65 + r2 * 0.45; float amp = (0.6 + uWaveAmp * 6.0) * 0.9; vec2 slope = vec2(0.0); float steep = 0.0;
+    bool wake = abs(vField.x) + abs(vField.y) + abs(vField.z) + vField.w + vWakeCrown > 0.004;
+    if (wake) { steep = length(vField.xy); amp *= 1.0 - 0.5 * max(vBroadWake * smoothstep(0.012, 0.085, steep), smoothstep(0.04, 0.27, steep)); slope = vField.xy * (1.16 + 0.62 * vBroadWake); }
+    vec3 n = normalize(vec3(-r * amp - slope, 1.0));
+    highp vec3 e = uCam - vW; highp float d2 = dot(e, e); highp float id = inversesqrt(d2); vec3 v = vec3(e * id); highp float d = d2 * id;
+    float fx = clamp(1.0 - max(dot(v, n), 0.0), 0.0, 1.0); float f4 = fx * fx; f4 *= f4;
+    vec3 col = mix(uDeep, uShallow, clamp(0.45 + (r.x + r.y) * 0.7, 0.0, 1.0));
+    vec3 refl = uSkyR;
+    if (uReflOn > 0.5) {
+        highp vec2 uv = 0.5 + 0.5 * vMirrorClip.xy / max(vMirrorClip.z, 0.001) + r * vec2(0.010, 0.022) + n.xy * 0.035; float st = 0.006 + 0.010 * fx;
+        vec3 m = texture(uRefl, uv).rgb * 0.4 + (texture(uRefl, uv + vec2(0.0, st)).rgb + texture(uRefl, uv - vec2(0.0, st)).rgb) * 0.3;
+        refl = mix(uSkyR, m, 0.85);
+    }
+    col = mix(col, refl, min(0.125 + 0.55 * f4, 0.45));
+    float hn = max(dot(n, normalize(uSunDir + v)), 0.0);
+    if (hn > 0.7) { float s = hn * hn; s *= hn; s *= s; float s6 = s; s *= s; float s30 = s * s * s6; float s90 = s30 * s30 * s30; col += uSunCol * ((s90 * s90 * 2.5 + s30 * 0.08) * max(uSunDir.z, 0.0)); }
+    float foam = 0.0;
+    if (wake) {
+        float lace = smoothstep(-0.08, 0.35, r2.x * 0.68 + r2.y * 0.32); float hz = vField.z;
+        col *= 1.0 - 0.15 * smoothstep(0.085, 0.40, -hz);
+        float crown = smoothstep(0.045, 0.31, vWakeCrown) * smoothstep(0.025, 0.19, hz) * (1.0 - smoothstep(0.11, 0.43, vField.w));
+        col += uFoam * (0.075 * vBroadWake * smoothstep(0.018, 0.165, hz) + 0.074 * crown);
+        float breaking = max(0.63 * smoothstep(0.048, 0.24, hz) * smoothstep(0.050, 0.26, steep), 0.62 * crown);
+        float air = max(smoothstep(0.025, 0.68, vField.w), 0.39 * smoothstep(0.009, 0.18, vField.w));
+        foam = breaking * (0.064 + 0.34 * lace) + air * (0.22 + 0.32 * lace); col = mix(col, uFoam * (0.72 + 0.12 * air), foam);
+    }
+    float f = 1.0 - exp(float(-d * uFogDens * 1.05)); float g = clamp(float((d - uFogStart) / max(uFogEnd - uFogStart, 1.0)), 0.0, 1.0); f = max(f, g * g * (3.0 - 2.0 * g));
+    float al = 1.0; if (uPropC.w > 0.0) al = 1.0 - (1.0 - smoothstep(0.25, 0.85, float(length(p - uPropC.xy)))) * 0.68 * (1.0 - foam);
+    o = vec4(mix(col * (1.0 - 0.2 * uWet), uFogCol * 1.15, f), al);
+}
+"""
+    /** the final pass over an 8-bit scene (Semplice) with nothing special going on: MOBILE_FS in half precision, without the hunt for
+     *  broken values (an 8-bit picture can't hold any), without bloom, scanner, wreck */
+    const val MOBILE_LDR_FS = """#version 300 es
+precision mediump float;
+in highp vec2 vUv; uniform sampler2D uScene; uniform highp vec2 uTexel; uniform float uExposure; uniform float uSharpen; uniform float uBlack;
+uniform vec3 uGradeGain; uniform vec3 uGradeLift; uniform float uGradeSat;
+out vec4 o;
+void main() {
+    vec3 c = texture(uScene, vUv).rgb;
+    vec3 avg = (texture(uScene, vUv + uTexel * vec2(0.0, -1.0)).rgb + texture(uScene, vUv + uTexel * vec2(-0.8660254, 0.5)).rgb + texture(uScene, vUv + uTexel * vec2(0.8660254, 0.5)).rgb) * 0.33333;
+    const vec3 L = vec3(0.299, 0.587, 0.114); vec3 dc = c - avg;
+    float w = mix(uSharpen, -0.18, smoothstep(0.045, 0.19, abs(dot(dc, L)) / (1.0 + dot(c + avg, L))));
+    vec3 x = max(vec3(0.0), c + w * dc) * uExposure;
+    vec3 col = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+    col = mix(vec3(dot(col, L)), col, 1.08 + uGradeSat);
+    col = col * (vec3(1.02, 1.0, 0.97) * (1.0 + uGradeGain) - uGradeLift) + uGradeLift;
+    vec2 vc = vec2(vUv) - 0.5; col *= (1.0 - dot(vc, vc) * 0.35) * (1.0 - uBlack);
+    o = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+}
+"""
     const val STD_VS = """#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aAttr;
 uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uMirror;
@@ -674,6 +972,7 @@ uniform float uDither;     // LOD cross-fade: > 0 keep that fraction of pixels, 
 uniform int uDentN; uniform vec4 uDent[8]; uniform vec4 uDentB[8]; uniform mat4 uDentInv;
 out vec4 o;
 void main() {
+#ifndef OPAQUE
     if (vW.z < uClipZ) discard;
     if (uCut > 0.5) {
         // the side windows, outer glass and inner lining both: open, the glass panes are drawn over them
@@ -692,6 +991,7 @@ void main() {
         float a = 1.0 - smoothstep(uFadeDist * 0.78, uFadeDist, length(vW.xy - uCam.xy));
         if (hash21(floor(gl_FragCoord.xy)) > a) discard;
     }
+#endif
     vec3 n = normalize(vN);
     if (!gl_FrontFacing) n = -n;
     // moored boats: plain-colour vertices in one of six marker colours take the variant's paint (render/MooredBoats)
@@ -708,10 +1008,14 @@ void main() {
         if (slot >= 0) A = uPaint[slot];
         else if (uRecolor > 0.5) {
             for (int i = 0; i < 6; i++) if (abs(vA.x - uRecolorFrom[i].x) < 0.02 && all(lessThan(abs(vA.yzw - uRecolorFrom[i].yzw), vec3(0.007)))) { A = uPaint[i]; break; }
+#ifndef OPAQUE
             if (A.x > 9000.0) discard;      // the player's cabin windows: cut away, the glass panes are drawn over them
+#endif
         }
     }
+#ifndef OPAQUE
     if (A.x > 249.5 && A.x < 260.5) { vec4 dc = texture(uAtlas, vUv); if (dc.a < 0.5) discard; A = vec4(-1.5, dc.rgb); }
+#endif
     float m = A.x;
     vec3 alb; float rough; float f0 = 0.04;
     if (m >= 0.0) {
@@ -850,12 +1154,10 @@ float archTop(int shape, float ax, float hw, float y1) {
 
 // Venetian intonaco palette (sRGB): rosso veneziano, ochre, pink, salmon, cream, white, sienna, orange, grey-green, faded red
 vec3 paint(float s) {
-    vec3 p[10];
-    p[0] = vec3(0.70, 0.33, 0.24); p[1] = vec3(0.82, 0.62, 0.38); p[2] = vec3(0.86, 0.62, 0.55); p[3] = vec3(0.88, 0.58, 0.44);
-    p[4] = vec3(0.90, 0.84, 0.70); p[5] = vec3(0.90, 0.89, 0.85); p[6] = vec3(0.66, 0.40, 0.28); p[7] = vec3(0.86, 0.52, 0.30);
-    p[8] = vec3(0.72, 0.71, 0.62); p[9] = vec3(0.80, 0.45, 0.40);
-    int i = int(floor(s * 10.0)) % 10;
-    return lin(p[i] * (0.92 + 0.16 * hash11(s * 91.7)));
+    float i = float(int(floor(s * 10.0)) % 10);
+    vec3 a = i < 1.0 ? vec3(0.70, 0.33, 0.24) : (i < 2.0 ? vec3(0.82, 0.62, 0.38) : (i < 3.0 ? vec3(0.86, 0.62, 0.55) : (i < 4.0 ? vec3(0.88, 0.58, 0.44) : vec3(0.90, 0.84, 0.70))));
+    vec3 b = i < 6.0 ? vec3(0.90, 0.89, 0.85) : (i < 7.0 ? vec3(0.66, 0.40, 0.28) : (i < 8.0 ? vec3(0.86, 0.52, 0.30) : (i < 9.0 ? vec3(0.72, 0.71, 0.62) : vec3(0.80, 0.45, 0.40))));
+    return lin((i < 5.0 ? a : b) * (0.92 + 0.16 * hash11(s * 91.7)));
 }
 // west Venice canal fronts (QA2): pink/salmon/orange intonaco reads toy-like on the industrial
 // quarter -- weathered red / ochre / sienna instead, same seed so near/far agree
@@ -873,8 +1175,10 @@ vec3 paintWest(float s, float wx) {
 }
 
 void main() {
+#ifndef OPAQUE
     if (vW.z < uClipZ) discard;
     if (uLodSplit > 0.0 && length(vW - uCam) > lodThreshold()) discard;
+#endif
     vec3 n = normalize(vN);
     float kind = vA.z; float seed = vA.y;
     vec3 alb; float rough = 0.8; float ao = 1.0; float f0 = 0.04;
@@ -882,7 +1186,11 @@ void main() {
     vec3 t = abs(n.z) > 0.9 ? vec3(1, 0, 0) : normalize(vec3(-n.y, n.x, 0.0));
     vec3 b = cross(n, t);
 
+#ifdef EAST
+    if (false) {
+#else
     if (kind > 0.5 && kind < 1.5 && vS.x < -0.5) {
+#endif
         // ---- flat industrial roof (-class.variant in vS.x): membrane, seams, skylights; deck = asphalt
         int ind = int(floor(-vS.x)); int variant = int(fract(-vS.x) * 10.0 + 0.5);
         vec2 q = vW.xy;
@@ -974,7 +1282,12 @@ void main() {
         bool pn = ((c1 >> 12) & 1) == 1; int matC = (c1 >> 13) & 3; int strC = (c1 >> 15) & 3; bool rust = ((c1 >> 17) & 1) == 1;
         float winW = float(c2 & 255) / 100.0, winH = float((c2 >> 8) & 255) * 0.02;
         int jseed = (c2 >> 16) & 15; int balMask = (c2 >> 20) & 15;
+        
+#ifdef EAST
+        const int ind = 0; const int variant = 0;               // no industry east of -1400 (checked by the tests)
+#else
         int ind = (c1 >> 18) & 7; int variant = (c1 >> 21) & 7;
+#endif
         float u = vUv.x; float z = vUv.y; float rel = z - 1.1;
         float bayC = vA.x, bayW = vA.w; float lu = u - bayC;
         if (ind > 0) {

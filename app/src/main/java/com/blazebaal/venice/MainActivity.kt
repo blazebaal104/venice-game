@@ -104,7 +104,8 @@ class MainActivity : Activity(), GameActions {
         root.addView(screens)
         setContentView(root)
         hideSystemUi(); keepBarsAway()
-        if (!Bench.active) { Updater.check(this); Reports.check(this) }
+        benchPhone = benchLog
+        if (!Bench.active && !benchLog) { Updater.check(this); Reports.check(this) }
         // while a page is open and the renderer has frozen on its blurred frame, stop the GL loop entirely (no GPU,
         // no CPU in the background); restart it the moment the page closes
         val h = android.os.Handler(mainLooper)
@@ -143,8 +144,10 @@ class MainActivity : Activity(), GameActions {
                     if (!benchApplied) { benchApplied = true; Bench.applyMode() }
                     if (Bench.autostart && Controls.screen == Screen.MENU && System.currentTimeMillis() - benchBootT > 4000) { Bench.autostart = false; screens.open(Screen.NONE) }
                 }
+                // the player's own test started over adb (the emulator check): --ez bench_phone true; the report goes to the log
+                if (benchPhone && GameState.booted && Controls.screen == Screen.MENU) { if (benchBootT == 0L) benchBootT = System.currentTimeMillis() else if (System.currentTimeMillis() - benchBootT > 6000) { benchPhone = false; startPhoneTest(false) } }
                 // once, on the title screen, when no other dialog is in front: would you run the performance test?
-                if (!Bench.active && !inviteChecked && GameState.booted && Controls.screen == Screen.MENU && hasWindowFocus()) { inviteChecked = true; if (!Reports.invited(this@MainActivity)) invite() }
+                if (!Bench.active && !benchLog && !inviteChecked && GameState.booted && Controls.screen == Screen.MENU && hasWindowFocus()) { inviteChecked = true; if (!Reports.invited(this@MainActivity)) invite() }
                 // the self-test sent to the background comes back to the pause menu: carry on from there
                 if (SelfTest.on && Controls.screen == Screen.PAUSE && hasWindowFocus()) screens.open(Screen.NONE)
                 // the player's performance test ends as soon as they open a page
@@ -286,18 +289,20 @@ class MainActivity : Activity(), GameActions {
         if (!renderer.ready || Bench.active) return
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Prova prestazioni")
-            .setMessage("La barca guida da sola sul Canal Grande per 70 secondi, con la grafica che usi adesso, poi si ferma per circa 75 secondi e misura quanto costa ogni parte della grafica (lo schermo può sembrare strano: è normale). La prova a 120 FPS mantiene la protezione termica e non cambia le impostazioni salvate. Non toccare niente fino al risultato.")
+            .setMessage("La barca va da sola in sei posti di Venezia (anche di notte con la pioggia), con la grafica che usi adesso, poi si ferma per circa due minuti e misura quanto costa ogni parte della grafica. (lo schermo può sembrare strano: è normale). In tutto circa 5 minuti. La prova a 120 FPS mantiene la protezione termica e non cambia le impostazioni salvate. Non toccare niente fino al risultato.")
             .setPositiveButton("Inizia") { _, _ -> startPhoneTest(false) }
             .setNeutralButton("Prova a 120 FPS") { _, _ -> startPhoneTest(false, 120) }
             .setNegativeButton("Annulla", null).show()
     }
     private var inviteChecked = false
+    private val benchLog by lazy { intent?.getBooleanExtra("bench_phone", false) == true }
+    private var benchPhone = false
     /** shown once after the update (or the first install): the test and sending its result, yes or no. Not
      *  answered (the game closed): asked again next time */
     private fun invite() {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Invio dati facoltativo")
-            .setMessage("Vuoi fare una prova veloce della grafica? La barca guida da sola per 70 secondi, poi misura la grafica da ferma (circa 2 minuti e mezzo in tutto).\n\nI dati sulle prestazioni saranno raccolti e inviati a noi per analizzarli e migliorare il gioco: FPS, scatti, temperatura della batteria, modello del telefono, processore grafico, memoria, versione di Android e del gioco. Niente dati personali.\n\nFacendola ci aiuti a ottimizzare il gioco.")
+            .setMessage("Vuoi fare una prova veloce della grafica? La barca va da sola in sei posti di Venezia, poi misura la grafica da ferma (circa 5 minuti in tutto).\n\nI dati sulle prestazioni saranno raccolti e inviati a noi per analizzarli e migliorare il gioco: FPS, scatti, temperatura della batteria, modello del telefono, processore grafico, memoria, versione di Android e del gioco. Niente dati personali.\n\nFacendola ci aiuti a ottimizzare il gioco.")
             .setCancelable(false)
             .setPositiveButton("Sì, fai la prova") { _, _ -> Reports.setInvited(this); startPhoneTest(true) }
             .setNegativeButton("No, grazie") { _, _ ->
@@ -324,6 +329,7 @@ class MainActivity : Activity(), GameActions {
         val gp = r.optJSONObject("gpuPass")
         val gpuLine = if (gp == null || gp.length() == 0) "" else "\nGPU per parte: " + gp.keys().asSequence().map { it to gp.optDouble(it) }.sortedByDescending { it.second }.take(4).joinToString(" · ") { "${it.first} ${it.second} ms" }
         val numbers = "Obiettivo: ${r.optInt("fpsTarget")} FPS · Limite finale ${r.optInt("fpsCap")} FPS\nFrame oltre 20 ms: ${r.optInt("over20ms")}\nP99: ${r.optDouble("p99Ms")} ms · 1% low: $low FPS · 0,1% low: ${r.optDouble("low01")} FPS\nScatti: ${r.optInt("hitches")} (caricamento: ${r.optInt("hitchUpload")}, risoluzione: ${r.optInt("hitchRetarget")})\nBatteria: ${r.optDouble("tempFrom")}° → ${r.optDouble("tempTo")}°$gpuLine"
+        if (benchLog) { val t = r.toString(); for (i in t.indices step 3000) android.util.Log.i("VenicePerf", "PHONEREPORT " + t.substring(i, minOf(t.length, i + 3000))) }
         if(android.os.Build.VERSION.SDK_INT>=31) r.put("soc",android.os.Build.SOC_MODEL)
         val report = Reports.base(this, "bench").put("title", "$fps fps, 1% low $low").put("body", r.toString())
         fun dialog(text: String) = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("$fps FPS di media · $mode").setMessage("$numbers\n\n$text")
