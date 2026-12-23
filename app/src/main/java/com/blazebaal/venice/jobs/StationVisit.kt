@@ -32,7 +32,7 @@ object StationVisit {
     @Volatile var aim: Aim? = null; private set
     enum class Card { NONE, BOARD, TALK, MAP, /** one of the control room's two walls, large */ SCREEN, /** your file: [file] 0 the service and the cases, 1 the honours */ FILE }
     @Volatile var file = 0
-    /** which wall: 0 the lagoon, 1 the cameras; and what hangs on the board you are reading, null: the notices */ @Volatile var wall = 0; private set; @Volatile var sheets: List<String>? = null; private set
+    /** which wall: 0 the lagoon, 1 the cameras; and what hangs on the board you are reading, null: the notices */ @Volatile var wall = 0; @Volatile var sheets: List<String>? = null; private set
     @Volatile var card = Card.NONE; class Choice(val label: String, val sub: String, val act: () -> Unit); @Volatile var choices: List<Choice> = emptyList(); private set; @Volatile var talkTo = ""; private set
     class Line(val who: String, val text: String, val until: Long); @Volatile var line: Line? = null; private set
     @Volatile var note = ""; private set; @Volatile private var noteT = 0L

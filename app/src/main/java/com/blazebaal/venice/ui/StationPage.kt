@@ -2,6 +2,7 @@
 // on the picture but the way out, the map of the rooms, and the words of whoever is talking. Everything keeps clear of the camera's hole.
 package com.blazebaal.venice.ui
 
+import com.blazebaal.venice.render.CityCams
 import android.content.Context
 import android.graphics.*
 import android.view.MotionEvent
@@ -17,7 +18,7 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
     private var press = 0; private var cuts: List<FloatArray> = emptyList(); private var prints: Bitmap? = null; private var sheets: Map<String, FloatArray> = emptyMap(); private var shown = 0f; private var lastNs = 0L
     fun opened() { drop(); shown = 0f; cuts = try { host.rootWindowInsets?.displayCutout?.boundingRects?.map { floatArrayOf(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) } ?: emptyList() } catch (e: Throwable) { emptyList() } }
     private fun drop() { walkId = -1; lookId = -1; press = 0; StationVisit.ahead = 0f; StationVisit.left = 0f }
-    fun back() { if (StationVisit.card != StationVisit.Card.NONE) { StationVisit.card = StationVisit.Card.NONE; Audio.ui(true) } else StationVisit.tapExit = true }
+    fun back() { if (StationVisit.card == StationVisit.Card.SCREEN && CityCams.pick >= 0) { CityCams.pick = -1; Audio.ui(true) } else if (StationVisit.card != StationVisit.Card.NONE) { StationVisit.card = StationVisit.Card.NONE; Audio.ui(true) } else StationVisit.tapExit = true }
 
     fun touch(e: MotionEvent): Boolean {
         if (StationVisit.card != StationVisit.Card.NONE) { if (walkId >= 0 || lookId >= 0) drop(); gui.touch(e); return true }
@@ -103,12 +104,28 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
     }
     // ---- the control room's wall, large: the lagoon, or the cameras (a tap: the next one)
     private fun screen(c: Canvas, W: Float, H: Float) {
-        val b = if (StationVisit.wall == 0) com.blazebaal.venice.render.StationScreens.map else com.blazebaal.venice.render.StationScreens.cams; val h = H * 0.86f; val bw = min(W * 0.80f, h * 1024f / 576f); val r = RectF(W / 2f - bw / 2f, H / 2f - bw * 288f / 1024f, W / 2f + bw / 2f, H / 2f + bw * 288f / 1024f); shift(r)
+        if (StationVisit.wall == 1) { cams(c, W, H); return }; val b = com.blazebaal.venice.render.StationScreens.map; val h = H * 0.86f; val bw = min(W * 0.80f, h * 1024f / 576f); val r = RectF(W / 2f - bw / 2f, H / 2f - bw * 288f / 1024f, W / 2f + bw / 2f, H / 2f + bw * 288f / 1024f); shift(r)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(190, 0, 0, 0); c.drawRect(0f, 0f, W, H, ink.fill); if (b != null) c.drawBitmap(b, Rect(0, 0, b.width, b.height), r, ink.bmp)
         val q = RectF(r.right + 8 * dp, r.top, r.right + 84 * dp, r.top + 34 * dp); if (q.right > W - 6 * dp) q.offset(W - 6 * dp - q.right, 0f); key(c, q, "CHIUDI")
-        if (gui.tapped(q)) { Audio.ui(true); com.blazebaal.venice.render.StationScreens.pick = -1; StationVisit.card = StationVisit.Card.NONE; return }
-        gui.tappedAnywhere()?.let { if (r.contains(it.x, it.y)) { if (StationVisit.wall == 1) { Audio.ui(); com.blazebaal.venice.render.StationScreens.pick = (com.blazebaal.venice.render.StationScreens.pick + 1) % 6 } } else { Audio.ui(true); com.blazebaal.venice.render.StationScreens.pick = -1; StationVisit.card = StationVisit.Card.NONE } }
-        if (StationVisit.wall == 1) ink.label("Tocca l'immagine per cambiare telecamera", W / 2f, r.bottom + 15 * dp, 11.5f, Theme.TEXT_DIM, Paint.Align.CENTER, face = Theme.condensed)
+        if (gui.tapped(q)) { Audio.ui(true); StationVisit.card = StationVisit.Card.NONE; return }
+        gui.tappedAnywhere()?.let { if (!r.contains(it.x, it.y)) { Audio.ui(true); StationVisit.card = StationVisit.Card.NONE } }
+    }
+    /** the cameras: the pictures are the renderer's (render/CityCams.full), here is what is written over them and where you tap */
+    private fun cams(c: Canvas, W: Float, H: Float) {
+        val a = 1024f / 576f; val w = min(W, H * a); val h = w / a; val r = RectF((W - w) / 2f, (H - h) / 2f, (W + w) / 2f, (H + h) / 2f); val k = CityCams.pick
+        fun out() { Audio.ui(true); CityCams.pick = -1; StationVisit.card = StationVisit.Card.NONE }
+        val x = RectF(W - 92 * dp, H - 46 * dp, W - 10 * dp, H - 10 * dp)
+        if (k < 0) {
+            key(c, x, "CHIUDI"); if (gui.tapped(x)) { out(); return }
+            ink.label("Tocca una telecamera per ingrandirla", W / 2f, H - 12 * dp, 11.5f, Theme.TEXT_DIM, Paint.Align.CENTER, face = Theme.condensed)
+            gui.tappedAnywhere()?.let { t -> for (i in 0..5) { val q = CityCams.cell(i, CityCams.big); if (RectF(r.left + q[0] / 1024f * w, r.top + q[1] / 576f * h, r.left + q[2] / 1024f * w, r.top + q[3] / 576f * h).contains(t.x, t.y)) { Audio.ui(); CityCams.pick = i } } }; return
+        }
+        val hr = com.blazebaal.venice.render.DayCycle.hour; val now = System.currentTimeMillis(); val m = 22 * dp
+        ink.label("CAM ${k + 1}  ${CityCams.ALL[k].name}", r.left + m, r.top + 30 * dp, 17f, face = Theme.condensed); ink.label("%02d:%02d:%02d".format(hr.toInt() % 24, ((hr % 1f) * 60f).toInt(), now / 1000L % 60L), r.right - m, r.top + 30 * dp, 17f, align = Paint.Align.RIGHT, face = Theme.condensed)
+        if (now / 600L % 2L == 0L) { ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.rgb(240, 50, 44); c.drawCircle(r.left + m + 5 * dp, r.top + 45 * dp, 5 * dp, ink.fill) }; ink.label("REC", r.left + m + 15 * dp, r.top + 50 * dp, 13f, face = Theme.condensed)
+        val all = RectF(x.left - 92 * dp, x.top, x.left - 10 * dp, x.bottom); val nx = RectF(all.left - 60 * dp, x.top, all.left - 10 * dp, x.bottom); val pv = RectF(nx.left - 60 * dp, x.top, nx.left - 10 * dp, x.bottom)
+        key(c, x, "CHIUDI"); key(c, all, "TUTTE"); key(c, nx, ">"); key(c, pv, "<")
+        if (gui.tapped(x)) out() else if (gui.tapped(all)) { Audio.ui(true); CityCams.pick = -1 } else if (gui.tapped(nx)) { Audio.ui(); CityCams.pick = (k + 1) % 6 } else if (gui.tapped(pv)) { Audio.ui(); CityCams.pick = (k + 5) % 6 }
     }
     // ---- the notice board, sheet by sheet
     private var at = 0
