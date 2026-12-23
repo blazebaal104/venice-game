@@ -1,164 +1,389 @@
 [
 {
-"id": "87f59a49039694",
-"v": "ivo",
-"t": "Bel lavoro. Fatelo scendere.",
+"id": "7ae02334ff1238",
+"v": "tu",
+"t": "Cominciamo. Tutto quello che dice viene registrato.",
 "acc": 1.0,
-"pace": 11.0,
+"pace": 17.2,
 "tries": 1,
-"heard": " Bell'avoro! Fatelo scendere!"
+"heard": " Cominciamo! Tutto quello che dice viene registrato."
 },
 {
-"id": "0776e840957079",
-"v": "ivo",
-"t": "Bentornati a casa.",
+"id": "bbd600cacaaa43",
+"v": "luca",
+"t": "Arrivo, arrivo.",
 "acc": 1.0,
-"pace": 13.3,
+"pace": 7.6,
 "tries": 1,
-"heard": " Bentornati a casa!"
+"heard": " Arrivo! Arrivo!"
 },
 {
-"id": "2cc2aea9baac45",
-"v": "ivo",
-"t": "Buon turno, e state attenti là fuori.",
+"id": "2268441334ed77",
+"v": "luca",
+"t": "Batteria carica per il Telelaser. Riportamela intera.",
 "acc": 1.0,
-"pace": 13.6,
+"pace": 16.5,
 "tries": 1,
-"heard": " Buon turno e state attenti là fuori!"
+"heard": " Batteria carica per il telelaser. Riportamela intera."
 },
 {
-"id": "ca20e5f7f01240",
-"v": "ivo",
-"t": "Ciao, tutto tranquillo?",
-"acc": 1.0,
-"pace": 15.6,
-"tries": 1,
-"heard": " Ciao, tutto tranquillo!"
-},
-{
-"id": "59d861e532ad38",
-"v": "ivo",
-"t": "È tutto a posto. Potete andare.",
-"acc": 1.0,
-"pace": 13.4,
-"tries": 1,
-"heard": " È tutto a posto! Potete andare!"
-},
-{
-"id": "df9659f6bddad8",
-"v": "ivo",
-"t": "Eccoci, da qui ci pensiamo noi.",
-"acc": 1.0,
-"pace": 12.9,
-"tries": 1,
-"heard": " Eccoci, da qui ci pensiamo noi."
-},
-{
-"id": "0d672ce9f11d9b",
-"v": "ivo",
-"t": "Ehi, buon servizio.",
-"acc": 1.0,
-"pace": 12.1,
-"tries": 1,
-"heard": " Ehi, buon servizio!"
-},
-{
-"id": "1d9b6145e5bec7",
-"v": "ivo",
-"t": "Guardi dove mette i piedi.",
-"acc": 1.0,
-"pace": 15.2,
-"tries": 1,
-"heard": " Guardi dove mette i piedi."
-},
-{
-"id": "ea77cef1f1047a",
-"v": "ivo",
-"t": "Il caffè è finito, vi avverto.",
+"id": "93ab62325020a6",
+"v": "luca",
+"t": "Buona guardia. E occhio alla marea.",
 "acc": 1.0,
 "pace": 13.8,
 "tries": 1,
-"heard": " Il caffè è finito, vi avverto!"
+"heard": " Buona guardia e occhio alla marea!"
 },
 {
-"id": "98694a897ca536",
-"v": "ivo",
-"t": "La barca è pronta, serbatoio pieno.",
-"acc": 0.96,
-"pace": 11.7,
-"tries": 1,
-"heard": " La barca è pronta! Servatoio pieno!"
-},
-{
-"id": "104bc3c51813ff",
-"v": "ivo",
-"t": "Lo prendo io, voi tornate pure in acqua.",
-"acc": 1.0,
-"pace": 17.4,
-"tries": 1,
-"heard": " Lo prendo io, voi tornate pure in acqua."
-},
-{
-"id": "fba7ce1c71bc2d",
-"v": "ivo",
-"t": "Occhio alla marea, oggi sale.",
-"acc": 1.0,
-"pace": 13.5,
-"tries": 1,
-"heard": " Occhio alla marea, oggi sale!"
-},
-{
-"id": "5b6d77c0d84b3b",
-"v": "ivo",
-"t": "Piano, attento al bordo.",
-"acc": 1.0,
-"pace": 13.3,
-"tries": 1,
-"heard": " Piano, attento al bordo."
-},
-{
-"id": "dab8ee630659e8",
-"v": "ivo",
-"t": "Si muova con calma. Così.",
-"acc": 1.0,
-"pace": 11.5,
-"tries": 1,
-"heard": " Si muova con calma, così."
-},
-{
-"id": "4430fbc8f7ccef",
-"v": "ivo",
-"t": "Su, da questa parte.",
-"acc": 1.0,
-"pace": 11.3,
-"tries": 1,
-"heard": " Su, da questa parte!"
-},
-{
-"id": "217d7c89ac6b67",
-"v": "ivo",
-"t": "Un altro? Oggi non vi fermate più.",
-"acc": 1.0,
-"pace": 12.7,
-"tries": 1,
-"heard": " Un altro? Oggi non vi fermate più!"
-},
-{
-"id": "f6dccd00637095",
-"v": "ivo",
-"t": "Venga con me, senza storie.",
+"id": "55922186150aa3",
+"v": "luca",
+"t": "Buongiorno. Che barca era?",
 "acc": 1.0,
 "pace": 12.9,
 "tries": 1,
-"heard": " Venga con me senza storie!"
+"heard": " Buongiorno. Che barca era?"
 },
 {
-"id": "18c98591588106",
-"v": "ivo",
-"t": "Vi stavamo aspettando. Avanti.",
+"id": "cf069653e237f5",
+"v": "luca",
+"t": "Buongiorno. La motovedetta è pronta, se ti serve.",
 "acc": 1.0,
-"pace": 10.7,
+"pace": 16.7,
 "tries": 1,
-"heard": " Vi stavamo aspettando.  Avanti!"
+"heard": " Buongiorno. La motovedetta è pronta, se ti serve."
+},
+{
+"id": "241dff48dd3b45",
+"v": "luca",
+"t": "C'è un po' di roba tua, di là. La porta è aperta, guarda pure.",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " C'è un po' di roba tua, di là.  La porta è aperta, guarda pure."
+},
+{
+"id": "f7a2a372df73b9",
+"v": "luca",
+"t": "Ce l'hai già, la batteria. Una basta.",
+"acc": 0.94,
+"pace": 18.8,
+"tries": 1,
+"heard": " C'è l'ai già, la batteria. Una basta."
+},
+{
+"id": "08a73b8f4e54e5",
+"v": "luca",
+"t": "Chiamo il proprietario. Sarà contento.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Chiamo il proprietario, sarà contento"
+},
+{
+"id": "5baf55c998d12e",
+"v": "luca",
+"t": "Ciao! Sei dei nostri, oggi?",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Ciao! Sei dei nostri oggi?"
+},
+{
+"id": "1267138f4a014a",
+"v": "luca",
+"t": "Con te in acqua si dorme tranquilli.",
+"acc": 1.0,
+"pace": 22.7,
+"tries": 1,
+"heard": " Conte in acqua, si dorme tranquilli."
+},
+{
+"id": "fb3b638f398728",
+"v": "luca",
+"t": "Dimmi. Ma da questo sportello non esce niente senza firma.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Dimmi, ma da questo sportello non esce niente senza firma."
+},
+{
+"id": "5fc9317f70f23a",
+"v": "luca",
+"t": "Dimmi, ma parla piano: sono in ascolto.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Dimmi, ma parla piano, sono in ascolto."
+},
+{
+"id": "a9d640027ba07f",
+"v": "luca",
+"t": "Dimmi tutto.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Dimmi tutto!"
+},
+{
+"id": "e70d6e28eaf681",
+"v": "luca",
+"t": "Eccesso di velocità in canale?",
+"acc": 1.0,
+"pace": 20.0,
+"tries": 1,
+"heard": " Eccesso di velocità in canale?"
+},
+{
+"id": "86df34ddd7bc9c",
+"v": "luca",
+"t": "Ecco chi si vede. Cominci il turno?",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Ecco chi si vede. Cominci il turno."
+},
+{
+"id": "bb9cdc707dfc75",
+"v": "luca",
+"t": "Faccia nuova. Vediamo come te la cavi.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Faccia nuova. Vediamo come te la cavi."
+},
+{
+"id": "cb369028a88bd2",
+"v": "luca",
+"t": "Firma qui, poi parliamo.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " firma qui, poi parliamo"
+},
+{
+"id": "4f4e870caba4af",
+"v": "luca",
+"t": "Già di ritorno? Tutto bene là fuori?",
+"acc": 0.96,
+"pace": 16.4,
+"tries": 1,
+"heard": " Già di ritorno. Tutto bene la fuori?"
+},
+{
+"id": "21fc9f9f4f102e",
+"v": "luca",
+"t": "Hai bisogno di qualcosa?",
+"acc": 1.0,
+"pace": 20.7,
+"tries": 1,
+"heard": " Hai bisogno di qualcosa?"
+},
+{
+"id": "60cba7cc8349ae",
+"v": "luca",
+"t": "Hai visto i turni? Io a Natale lavoro.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Hai visto i turni? Io a Natale lavoro!"
+},
+{
+"id": "c7743659141dcd",
+"v": "luca",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Ho una chiamata in attesa.  Guarda la mappa.  È quella in rosso."
+},
+{
+"id": "aac41e83382d11",
+"v": "luca",
+"t": "Il caffè della macchinetta è peggiorato.",
+"acc": 1.0,
+"pace": 22.0,
+"tries": 1,
+"heard": " Il caffè della macchinetta è peggiorato."
+},
+{
+"id": "d5ff603060155e",
+"v": "luca",
+"t": "Il comandante ha chiesto il tuo nome. È una cosa buona.",
+"acc": 1.0,
+"pace": 20.3,
+"tries": 1,
+"heard": " Il comandante ha chiesto il tuo nome. È una cosa buona."
+},
+{
+"id": "33e2ee9ac52a93",
+"v": "luca",
+"t": "Il deposito è vuoto. O sono tutti onesti, o tu sei in ferie.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Il deposito è vuoto.  O sono tutti onesti.  O tu sei inferie."
+},
+{
+"id": "c358bcd654860e",
+"v": "luca",
+"t": "Lasci la targa, avvisiamo subito le pattuglie.",
+"acc": 0.99,
+"pace": 18.5,
+"tries": 1,
+"heard": " Lasci la targa, avvisiamo subito le patuglie."
+},
+{
+"id": "729a8233a3ee67",
+"v": "luca",
+"t": "Mi dica la fondamenta, mandiamo qualcuno a vedere.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Mi dica la fondamenta, mandiamo qualcuno a vedere!"
+},
+{
+"id": "278ef30963661a",
+"v": "luca",
+"t": "Molto gentile. Lo registriamo e cerchiamo il proprietario.",
+"acc": 1.0,
+"pace": 19.7,
+"tries": 1,
+"heard": " Molto gentile! Lo registriamo e cerchiamo il proprietario."
+},
+{
+"id": "318e700c077221",
+"v": "luca",
+"t": "Mosè? Sì. L'ha visto?",
+"acc": 1.0,
+"pace": 9.5,
+"tries": 1,
+"heard": " Mosè? Sì. L'ha visto?"
+},
+{
+"id": "9dc24f3e23c1f8",
+"v": "luca",
+"t": "Nessuna lamentela su di te. Non è poco.",
+"acc": 0.98,
+"pace": 19.9,
+"tries": 1,
+"heard": " Nessuna la mente è la su di te, non è poco."
+},
+{
+"id": "c97239c0152b42",
+"v": "luca",
+"t": "Niente. Una calma che mette quasi paura.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Niente, una calma che mette quasi paura."
+},
+{
+"id": "e02bdcc6ba8c48",
+"v": "luca",
+"t": "Non è un giocattolo, eh.",
+"acc": 1.0,
+"pace": 22.0,
+"tries": 1,
+"heard": " Non è un giocattolo, eh?"
+},
+{
+"id": "899b7b65e28897",
+"v": "luca",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"acc": 0.99,
+"pace": 18.0,
+"tries": 1,
+"heard": " Qualcosa si muove, ma le patuglie ci sono già sopra."
+},
+{
+"id": "16fcf205a20140",
+"v": "luca",
+"t": "Qualcuno ha preso la mia penna.",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " Qualcuno ha preso la mia penna."
+},
+{
+"id": "7651c4657642e7",
+"v": "luca",
+"t": "Qui da noi la radio è vecchia, ma funziona.",
+"acc": 1.0,
+"pace": 20.7,
+"tries": 1,
+"heard": " Qui da noi la radio è vecchia ma funziona."
+},
+{
+"id": "2c7433ac12362b",
+"v": "luca",
+"t": "Qui parlano tutti di te. Bene, per una volta.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Qui parlano tutti di te. Bene, per una volta."
+},
+{
+"id": "d80de553bceab9",
+"v": "luca",
+"t": "Se cerchi il caffè, hai sbagliato porta.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Se cerchi il caffè, hai sbagliato porta."
+},
+{
+"id": "670d77a6ce62e0",
+"v": "luca",
+"t": "Sei quello nuovo, vero? In bocca al lupo.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Sei quello nuovo, vero?  In bocca al lupo."
+},
+{
+"id": "296c159b5ecc23",
+"v": "luca",
+"t": "Sono arrivate un po' di proteste su di te.",
+"acc": 1.0,
+"pace": 22.3,
+"tries": 1,
+"heard": " Sono arrivate un po' di proteste su di te."
+},
+{
+"id": "0939e845b6762e",
+"v": "luca",
+"t": "Sportello due. E la prossima volta piano.",
+"acc": 0.94,
+"pace": 15.5,
+"tries": 3,
+"heard": " Sportello 2. E la prossima volta piano."
+},
+{
+"id": "70842783d20562",
+"v": "luca",
+"t": "Stai lavorando bene. Continua così.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " Stai lavorando bene! Continua così!"
+},
+{
+"id": "502c0b7e6dc669",
+"v": "luca",
+"t": "Stanotte mare calmo, dicono.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Stanotte mare calmo dicono"
+},
+{
+"id": "d00a4645df0b64",
+"v": "luca",
+"t": "Ti vedo, sono qui davanti.",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " Ti vedo, sono qui davanti."
 }
 ]
