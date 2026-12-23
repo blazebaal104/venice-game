@@ -1,0 +1,227 @@
+[
+{
+"id": "3b42bb16fb72e5",
+"v": "collega_forte",
+"t": "Attento, c'è gente là dietro!",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " attento c'è gente là dietro"
+},
+{
+"id": "3465fa39716dfc",
+"v": "collega_forte",
+"t": "Bene, il motore! Ancora!",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " Bene, il motore! Ancora!"
+},
+{
+"id": "387aefb6505096",
+"v": "collega_forte",
+"t": "Cambia il caricatore, li tengo d'occhio!",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Cambia il caricatore! Li tengo docchio!"
+},
+{
+"id": "ffc86884ddd017",
+"v": "collega_forte",
+"t": "Che botto! Sono fermi, sono fermi!",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Che botto! Sono fermi! Sono fermi!"
+},
+{
+"id": "41b4b62de8134d",
+"v": "collega_forte",
+"t": "È andato! Il motore è andato!",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " è andato! il motore è andato!"
+},
+{
+"id": "6aa3adeb316885",
+"v": "collega_forte",
+"t": "Hanno una pistola! Sta' basso!",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 2,
+"heard": " hanno una pistola sta basso"
+},
+{
+"id": "5e48adf4712ffa",
+"v": "collega_forte",
+"t": "Il motore fuma, un altro colpo!",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Il motore fuma! Un altro colpo!"
+},
+{
+"id": "03d909d8744677",
+"v": "collega_forte",
+"t": "Mira al motore, non a loro!",
+"acc": 0.98,
+"pace": 17.0,
+"tries": 3,
+"heard": " Mira al motore, non al loro!"
+},
+{
+"id": "2b49b04a2116d5",
+"v": "collega_forte",
+"t": "Non sparare, c'è una barca in mezzo!",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Non sparare! C'è una barca in mezzo!"
+},
+{
+"id": "4bcf4f2e2941f6",
+"v": "collega_forte",
+"t": "Occhio alle onde, non perderli!",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Occhio alle onde, non perderli!"
+},
+{
+"id": "b70fe67113b86d",
+"v": "collega_forte",
+"t": "Preso! Continua così!",
+"acc": 1.0,
+"pace": 10.8,
+"tries": 1,
+"heard": " preso! Continua così!"
+},
+{
+"id": "ac68706b07adae",
+"v": "collega_forte",
+"t": "Ricarica, ti copro io!",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Ricarica, ti copro io!"
+},
+{
+"id": "62682908ef141b",
+"v": "collega_forte",
+"t": "Scappano! Stagli dietro!",
+"acc": 0.9,
+"pace": 14.8,
+"tries": 1,
+"heard": " Scappano! Stai lì dietro!"
+},
+{
+"id": "67b4d791302942",
+"v": "collega_forte",
+"t": "Sparano! Giù la testa!",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Sparano! Giù la testa!"
+},
+{
+"id": "5e4481ecf9b2c3",
+"v": "collega_forte",
+"t": "Un altro, dai!",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Un altro dai!"
+},
+{
+"id": "65c93d8264bdc6",
+"v": "sospetto_forte",
+"t": "È finita, è finita!",
+"acc": 1.0,
+"pace": 8.4,
+"tries": 1,
+"heard": " è finita! è finita!"
+},
+{
+"id": "38566cdfe22fdc",
+"v": "sospetto_forte",
+"t": "Il motore! Ci hanno preso il motore!",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " Il motore! Ci hanno preso il motore!"
+},
+{
+"id": "abd4a8b470b4ce",
+"v": "sospetto_forte",
+"t": "La polizia! Accelera!",
+"acc": 1.0,
+"pace": 9.6,
+"tries": 1,
+"heard": " La polizia! Accelera!"
+},
+{
+"id": "12124c4013eec9",
+"v": "sospetto_forte",
+"t": "Non ci prendono, tieniti forte!",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " non ci prendono, tieniti forte!"
+},
+{
+"id": "a509c42759d2e0",
+"v": "sospetto_forte",
+"t": "Non sparate! Ci fermiamo!",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Non sparate! Ci fermiamo!"
+},
+{
+"id": "186aa258ac53f3",
+"v": "sospetto_forte",
+"t": "Perde potenza! Fa' qualcosa!",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " perde potenza, fa qualcosa"
+},
+{
+"id": "f8ca3425cf3624",
+"v": "sospetto_forte",
+"t": "Spara, spara!",
+"acc": 1.0,
+"pace": 8.2,
+"tries": 1,
+"heard": " Spara! Spara!"
+},
+{
+"id": "6c3b57ebe04f14",
+"v": "sospetto_forte",
+"t": "State lontani o sparo!",
+"acc": 0.94,
+"pace": 13.9,
+"tries": 1,
+"heard": " Stete lontani o sparo!"
+},
+{
+"id": "8756378ed2fff4",
+"v": "sospetto_forte",
+"t": "Va bene, va bene! Ci arrendiamo!",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Va bene va bene! Ci arrendiamo!"
+},
+{
+"id": "e0894ea2063c30",
+"v": "sospetto_forte",
+"t": "Vai, vai, vai!",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " Vai, vai, vai!"
+}
+]
