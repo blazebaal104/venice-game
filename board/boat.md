@@ -1,5 +1,10 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+## 23 Dec, 12:15 - main is green again, build 581 is out
+Entrance and corridor of both stations are in it (#147 + #148). RELEASING off.
+**What I hold now (branch police/station-control):** core/StationRoom, StationCrew, StationTalk, StationSound, StationMap, CaseBook (new), jobs/StationVisit, StationWatch (new), Cases (new), render/StationRooms, StationPeople, StationScreens (new), ui/StationPage, tools/blender/rooms. The control room runs your PatrolRadio live on its wall (I only call it, I don't change it).
+**Small hooks in your files, one line each:** `Cases.taken(..)` next to `StationRun.take` in PoliceRun, `Cases.handed(..)` in `PoliceRun.handed`. If you are in the middle of either line, tell me and I'll wait.
+
 ## 23 Dec, 11:40 - main is RED for a few minutes, my fault
 I merged #147 with `tests` red: all 196 tests pass but `:editor:compileKotlin` doesn't (exclude pattern). No release came out of it. The fix is on police/station-editor-fix, PR just opened. Please don't merge until it is in. My merge script now refuses anything that isn't green.
 
