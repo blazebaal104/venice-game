@@ -235,7 +235,7 @@ object SelfTest {
             }
         }
         val all = listOf("taxi", "pesca", "traghetto", "polizia", "ambulanza", "merci"); val menu = only.isEmpty() || only == "menu"
-        val arm = only == "armati"; val ids = if (only.isEmpty()) all else if (arm) listOf("polizia") else all.filter { it == only }
+        val arm = only == "armati"; val sta = only == "stazioni"; val ids = if (only.isEmpty()) all else if (arm || sta) listOf("polizia") else all.filter { it == only }
         val lagoon = at(45.42650, 12.35200)                                // the open water south of San Marco, room to run
         l += Step("pronti", 90f, { Settings.character = Look("rb_m01").encode(); Settings.damage = true; Settings.showFps = true; Controls.screen = Screen.NONE; GameState.hourOverride = 15f }) { frames > 25 && !GameState.loading }
         if (menu) for (id in all) hold("lavori-$id", 3.5f, ready = { frames > 24 }) { Controls.screen = Screen.JOBS; jobsCard = id }
@@ -272,7 +272,16 @@ object SelfTest {
             if (id == "polizia") {
                 // a boat of the traffic stopped, its people in motion from outside and through your eyes; then people in the water
                 val PR = com.blazebaal.venice.jobs.PoliceRun; var n = 0; var at0 = 0f
-                if (!arm) {
+                if (sta) {
+                // the two stations: the officers, somebody handed over, from the water and from the helm
+                val SR = com.blazebaal.venice.jobs.StationRun
+                    l += Step("stazione-inizio", 40f, { n = 0; GameState.hourOverride = 11f }) { if (t > 3f && n == 0) { n = 1; at0 = t; shot("stazione-inizio"); if (SR.dock != com.blazebaal.venice.jobs.StationRun.Dock.TIED) problem("the shift does not start at the station: ${SR.dock}"); SR.tap = true }; n == 1 && t - at0 > 6f }
+                for ((i, site) in com.blazebaal.venice.core.Station.sites.withIndex()) {
+                    l += Step("stazione-$i-arrivo", 60f, { n = 0; GameState.hourOverride = if (i == 0) 15f else 21.5f; Controls.lightsOn = i == 1; com.blazebaal.venice.live.Weather.override = 1; Controls.cameraMode = 0; val q = site.world(site.launch); val o = 5f; go(q[0] - kotlin.math.sin(q[2]) * o, q[1] + kotlin.math.cos(q[2]) * o, q[2]) }) { if (t > 6f && frames > 12 && n == 0) { n = 1; at0 = t; shot("stazione-$i-arrivo"); if (SR.life == null) problem("nobody at ${site.name}"); if (SR.button.isEmpty()) problem("no button: ${SR.hint}") }; n == 1 && t - at0 > 1f }
+                    l += Step("stazione-$i-consegna", 200f, { n = 0; at0 = 0f; SR.take("Prova Rossi", true, -1, boat.x, boat.y); SR.hisLook = com.blazebaal.venice.core.Look(preset = "mhp_victor").encode() }) { val f = SR.life; if (f != null && f.busy && f.step >= com.blazebaal.venice.core.StationLife.Step.RISE && n < 18 && t - at0 > 1.5f) { at0 = t; n++; if (n == 14) Controls.cameraMode = 2; shot("stazione-$i-consegna-$n") }; val end = f?.step == com.blazebaal.venice.core.StationLife.Step.GONE && t - at0 > 1f; if (end && SR.aboard != null) problem("still aboard"); if (end && !SR.swapped) problem("the prisoner was never drawn"); end }
+                    l += Step("stazione-$i-riparti", 30f, { SR.tap = true }) { if (t > 6f && SR.dock != com.blazebaal.venice.jobs.StationRun.Dock.OFF) problem("the boat is not let go: ${SR.dock}"); t > 6f }
+                }
+                } else if (!arm) {
                 l += Step("controllo-cerca", 240f, { JB.testLevels = -1; helm(0f, 0f); Controls.cameraMode = 0; val w = water(-330f, 380f); go(w[0], w[1], 0.7f); at0 = 0f }) {
                     if (PR.run == null && t > 12f && t - at0 > 4f) { at0 = t; PR.testLock()?.let { k -> if (k.dist > 26f) { val w = water(k.x - cos(k.pose[2]) * 16f, k.y - sin(k.pose[2]) * 16f); go(w[0], w[1], k.pose[2]) } else PR.tapStop = true } }
                     val r = PR.run; if (r != null && r.phase == PH.FLEE) { problem("ran away"); true } else r?.phase == PH.STOPPED }
@@ -287,13 +296,6 @@ object SelfTest {
                 // the searchlight by the lights' switch: off and on, from outside and from the helm, on a clear night and in the fog, in a canal
                 for ((name, cam, on, wx, place) in listOf(Lamp("spento", 0, false, 0, 0), Lamp("notte", 0, true, 0, 0), Lamp("notte-timone", 2, true, 0, 0), Lamp("nebbia", 0, true, 1, 0), Lamp("nebbia-timone", 2, true, 1, 0), Lamp("canale", 0, true, 0, 1), Lamp("canale-timone", 2, true, 0, 1)))
                     l += Step("faro-$name", 90f, { n = 0; GameState.hourOverride = 23.2f; com.blazebaal.venice.live.Weather.override = if (wx == 1) 5 else 1; Controls.cameraMode = cam; Controls.lightsOn = on; val w = if (place == 1) water(-1146f, 1143f) else water(-483f, 735f); go(w[0], w[1], if (place == 1) 2.62f else 5.76f) }) { if (t > 7f && frames > 14 && n == 0) { n = 1; at0 = t; shot("faro-$name") }; n == 1 && t - at0 > 1.2f }
-                // the two stations: the officers, somebody handed over, from the water and from the helm
-                val SR = com.blazebaal.venice.jobs.StationRun
-                for ((i, site) in com.blazebaal.venice.core.Station.sites.withIndex()) {
-                    l += Step("stazione-$i-arrivo", 60f, { n = 0; GameState.hourOverride = if (i == 0) 15f else 21.5f; Controls.lightsOn = i == 1; com.blazebaal.venice.live.Weather.override = 1; Controls.cameraMode = 0; val q = site.world(site.launch); val o = 5f; go(q[0] - kotlin.math.sin(q[2]) * o, q[1] + kotlin.math.cos(q[2]) * o, q[2]) }) { if (t > 6f && frames > 12 && n == 0) { n = 1; at0 = t; shot("stazione-$i-arrivo"); if (SR.life == null) problem("nobody at ${site.name}"); if (SR.button.isEmpty()) problem("no button: ${SR.hint}") }; n == 1 && t - at0 > 1f }
-                    l += Step("stazione-$i-consegna", 200f, { n = 0; at0 = 0f; SR.take("Prova Rossi", true, -1, boat.x, boat.y); SR.hisLook = com.blazebaal.venice.core.Look(preset = "mhp_victor").encode() }) { val f = SR.life; if (f != null && f.busy && f.step >= com.blazebaal.venice.core.StationLife.Step.RISE && n < 18 && t - at0 > 1.5f) { at0 = t; n++; if (n == 14) Controls.cameraMode = 2; shot("stazione-$i-consegna-$n") }; val end = f?.step == com.blazebaal.venice.core.StationLife.Step.GONE && t - at0 > 1f; if (end && SR.aboard != null) problem("still aboard"); if (end && !SR.swapped) problem("the prisoner was never drawn"); end }
-                    l += Step("stazione-$i-riparti", 30f, { SR.tap = true }) { if (t > 6f && SR.dock != com.blazebaal.venice.jobs.StationRun.Dock.OFF) problem("the boat is not let go: ${SR.dock}"); t > 6f }
-                }
                 l += Step("faro-fine", 10f, { GameState.hourOverride = 15f; com.blazebaal.venice.live.Weather.override = 0; Controls.lightsOn = false; Controls.cameraMode = 0 }) { frames > 4 }
                 } else {
                 // the helicopter: near it by day and by night, from the water, from away, and as you see it from the helm and from behind your boat
