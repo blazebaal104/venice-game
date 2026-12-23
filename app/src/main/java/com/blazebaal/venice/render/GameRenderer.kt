@@ -278,7 +278,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         frameDue = 0L
         studio?.dropContext(); studio = null
         dealerScene?.lost(); ownHull = null; ownVer = -1; ownOutboard = null; ownOutboardTried = false; propMesh = null; fishing.lost(); ferry.lost(); errandProps = ErrandProps(); ambArt?.dropContext(); ambArt = null; cargoArt?.dropContext(); cargoArt = null; helmParts.lost(); dash.lost()
-        rooms?.lost(); roomFolk?.lost(); roomShot = null; roomNo = -1; StationVisit.lostGl()
+        rooms?.lost(); roomFolk?.lost(); roomShot.fill(null); roomNo = -1; StationVisit.lostGl()
         wsScene?.lost(); wsCap = null; scopeCap = null; wsCaptured = false; ownLook.lost(); wsDoor = null; ownLabelsVer = -1
         driver?.dropContext(); driver = null; wheelMesh = null
         remoteDrivers.values.forEach { it.dropContext() }; remoteDrivers.clear(); police.lost(); station.lost(); heli.lost(); gunfight.lost()
@@ -1205,7 +1205,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             }
         } else if (blackIn > 0f) blackIn = max(0f, blackIn - rdt * 1.25f)
         // a stale "keep the start loaded" (left to the menu mid-crash...) must never pin tiles for good
-        if (wreckT < 0f && respawnHold <= 0f && streamer.hold != null) streamer.hold = null
+        if (wreckT < 0f && respawnHold <= 0f && streamer.hold != null && !StationVisit.on && StationVisit.black() <= 0f) streamer.hold = null
         GameState.wrecked = wreckT >= 0f || respawnHold > 0f || blackIn > 0.4f
         blastFlash = max(0f, blastFlash - rdt * 1.8f)
         if (wreckT < 0f) return
@@ -2534,31 +2534,57 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         else if (Controls.screen == Screen.WORKSHOP) Controls.screen = Screen.NONE
     }
     // ---- inside a police station (jobs/StationVisit, render/StationRoom, render/StationPeople): a place of its own, like a workshop's hall
-    private var rooms: StationRoomScene? = null; private var roomFolk: StationPeople? = null; private var roomShot: Target? = null; private val roomF = StationRoomScene.Frame(); private var roomNo = -1; private var roomDayT = 0f
+    private var rooms: StationRoomScene? = null; private var roomFolk: StationPeople? = null; private var roomShot = arrayOfNulls<Target>(com.blazebaal.venice.core.StationPlan.VIEWS); private val roomF = StationRoomScene.Frame(); private var roomNo = -1; private var roomDayT = 0f; private var roomWall: StationScreens? = null
     private fun stationTick(dt: Float) {
         try {
             StationVisit.request?.let { r -> if (!StationVisit.on) { StationVisit.request = null; if (com.blazebaal.venice.jobs.PoliceRun.on && com.blazebaal.venice.jobs.PoliceRun.mission == null) com.blazebaal.venice.jobs.PoliceRun.testMission(r.first, world, r.second, r.third) } }
-            if (!StationVisit.on) { roomNo = -1
+            if (!StationVisit.on) { roomNo = -1; roomWall?.let { it.stop(); roomWall = null }
                 if (Controls.screen == Screen.STATION) Controls.screen = Screen.NONE
                 if (Controls.screen == Screen.NONE) { StationVisit.wantTest?.let { StationVisit.wantTest = null; StationVisit.enter(it) }; if (StationVisit.wantIn) { StationVisit.wantIn = false; StationVisit.offer?.let { StationVisit.enter(it) } }; if (StationVisit.wantBack && ready && respawnHold <= 0f) { StationVisit.wantBack = false; StationVisit.resume(ctx) } }
+                com.blazebaal.venice.jobs.Cases.watch(com.blazebaal.venice.jobs.PoliceRun.on, ctx); com.blazebaal.venice.core.Telelaser.quick = com.blazebaal.venice.jobs.Cases.scan
                 StationVisit.tick(dt, false, null, 1f - DayCycle.night, ctx); StationVisit.watch(boat, Controls.screen == Screen.NONE && ready && wreckT < 0f && respawnHold <= 0f && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted() && !playingOnline())
                 // near enough to go in: the rooms are read; well away: given back
                 val s = com.blazebaal.venice.core.Station.nearest(boat.x, boat.y); val d = hypot(s.x - boat.x, s.y - boat.y); if (d < 45f && StationVisit.offer != null) (rooms ?: StationRoomScene(ctx).also { rooms = it }).prefetch(if (s === com.blazebaal.venice.core.Station.HQ) "hq" else "sl", !Settings.simple)
-                else if (d > 260f && rooms != null) { rooms?.release(); rooms = null; roomFolk?.release(); roomFolk = null; roomShot?.release(); roomShot = null }
+                else if (d > 260f && rooms != null) { rooms?.release(); rooms = null; roomFolk?.release(); roomFolk = null; roomShot.forEach { it?.release() }; roomShot.fill(null) }
                 return
             }
             if (Controls.screen != Screen.STATION) Controls.screen = Screen.STATION
             val r = rooms ?: StationRoomScene(ctx).also { rooms = it }; if (r.plan?.id != StationVisit.id) { r.prefetch(StationVisit.id, !Settings.simple); r.upload() }
             roomDayT -= dt; if (roomDayT <= 0f) { roomDayT = 2f; DayCycle.update(GameState.hourOverride) }
             StationVisit.tick(dt, r.plan?.id == StationVisit.id, r.plan, 1f - DayCycle.night, ctx)
-            if (StationVisit.inside) { val f = roomFolk ?: StationPeople(ctx).also { roomFolk = it }; f.month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1; StationVisit.crew?.let { f.update(it, dt) }; Audio.menu = false; Audio.paused = false }
+            r.have = com.blazebaal.venice.jobs.StationDeeds::have; r.swing = com.blazebaal.venice.jobs.StationDeeds::swing
+            if (StationVisit.inside) { r.spin = (r.spin + dt) % 1000f; com.blazebaal.venice.jobs.StationWatch.tick(dt, world, boat.x, boat.y) { who, text, _ -> StationVisit.hear(who, text) }
+                // the walls of screens are painted only while one could see them
+                val at = StationVisit.you.room?.name; if (at == "operativa" || at == "hall") (roomWall ?: StationScreens(ctx, StationVisit.feed, StationVisit.id != "hq").also { roomWall = it }).let { it.start(); it.give(r) } else roomWall?.stop()
+                val f = roomFolk ?: StationPeople(ctx).also { roomFolk = it }; f.month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1; StationVisit.crew?.let { f.update(it, dt) }; Audio.menu = false; Audio.paused = false }
         } catch (e: Throwable) { StationVisit.fault(e) }
     }
-    private fun drawStation(dt: Float) {
-        adaptResolution(dt.coerceAtMost(0.1f)); ensureTargets(); resetState(); val sc = scene!!; val r = rooms!!; val f = roomF; val y = StationVisit.you; val c = StationVisit.crew
+    // ---- the real city outside the windows: drawn from where your look crosses the pane, about twenty times a second, only while a window is in sight
+    /** what is drawn this frame: x y z in the plan's frame, yaw, pitch, the lens (degrees high), which side */ private var outLook: FloatArray? = null
+    private var lookT = 0f; private var lookTurn = 0; private var lookDone = 0; private var roomCityDt = 0f
+    private fun stationLook(dt: Float) {
+        outLook = null
+        if (!StationVisit.on) { lookDone = 0; roomCityDt = 0f
+            if (StationVisit.black() > 0f) { if (streamer.hold == null || hypot(streamer.hold!![0] - boat.x, streamer.hold!![1] - boat.y) > 30f) streamer.hold = floatArrayOf(boat.x, boat.y); StationVisit.cityUp = streamer.holdReady() }; return }
+        val r = rooms ?: return; val p = r.plan ?: return
+        if (StationVisit.shooting) {
+            // black: first the streets round the station, then a look out of every side
+            val o = p.outlooks[0] ?: return; if (streamer.hold == null || abs(streamer.hold!![0] - o.p[3]) > 1f) { streamer.hold = floatArrayOf(o.p[3], o.p[4]); lookDone = 0 }
+            val n = p.outlooks.indices.firstOrNull { p.outlooks[it] != null && lookDone and (1 shl it) == 0 && p.windows.any { w -> w.view == it } }
+            if (n == null) { StationVisit.seen = true; return }; val w = p.windows.first { it.view == n }; val q = p.roomOf(w); val e = floatArrayOf(q.cx, q.cy, 1.6f); val at = r.lookFrom(w, e); val a = atan2(at[1] - e[1], at[0] - e[0]); val up = n == 2
+            outLook = floatArrayOf(at[0], at[1], at[2], a, if (up) 1.1f else 0f, 72f, n.toFloat()); if (!streamer.holdReady()) lookHold = true else lookHold = false; return
+        }
+        if (!StationVisit.inside) return
+        roomCityDt = min(0.2f, roomCityDt + dt); lookT -= dt; if (lookT > 0f) return
+        val y = StationVisit.you; val e = floatArrayOf(y.x, y.y, y.eye); val l = p.outOf(y.room, e, y.yaw, y.pitch); if (l.isEmpty()) return
+        lookT = 0.045f; val w = l[(lookTurn++) % min(2, l.size)].first; val at = r.lookFrom(w, e); outLook = floatArrayOf(at[0], at[1], at[2], y.yaw, y.pitch, 74f, w.view.toFloat())
+    }
+    private var lookHold = false
+    private fun drawStation(dt: Float, adapt: Boolean = true) {
+        if (adapt) { adaptResolution(dt.coerceAtMost(0.1f)); ensureTargets() }; resetState(); val sc = scene!!; val r = rooms!!; val f = roomF; val y = StationVisit.you; val c = StationVisit.crew
         f.eye[0] = y.x; f.eye[1] = y.y; f.eye[2] = y.eye; f.yaw = y.yaw; f.pitch = y.pitch; f.fov = 60f; f.hour = DayCycle.hour; f.seconds = (System.currentTimeMillis() / 1000L % 60L).toFloat(); f.reflect = !Settings.simple && Settings.quality >= 1
         // the sun's height drives the day in the rooms: full from 12 degrees up, gone at -7
-        StationLight.day(f, StationVisit.id ?: "hq", smooth(((DayCycle.sunElev + 7f) / 19f).coerceIn(0f, 1f)), Weather.clouds()); r.outside = roomShot?.tex ?: 0
+        StationLight.day(f, StationVisit.id ?: "hq", smooth(((DayCycle.sunElev + 7f) / 19f).coerceIn(0f, 1f)), Weather.clouds(), y.room?.name, StationVisit.black() > 0.9f); for (i in roomShot.indices) r.outside[i] = roomShot[i]?.tex ?: 0
         try {
             if (c != null && c.calling != roomNo) { roomNo = c.calling; val b = android.graphics.Bitmap.createBitmap(300, 120, android.graphics.Bitmap.Config.ARGB_8888); val q = android.graphics.Canvas(b); q.drawColor(android.graphics.Color.rgb(14, 8, 8)); q.drawText("A " + "%02d".format(roomNo), 150f, 92f, android.graphics.Paint(1).apply { color = android.graphics.Color.rgb(255, 66, 40); textSize = 92f; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }); r.show(1, b); b.recycle() }
             val k = if (sc.isHdr) 1f else 0.5f; f.shadows = if (c != null) roomFolk?.shadows(c) ?: emptyList() else emptyList()
@@ -2575,11 +2601,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     /** the city as the windows see it, out of the frame just drawn for it (black on the screen): linear, brought to the rooms' exposure */
     private fun stationShot(sc: Target, expo: Float) {
-        val w = StationVisit.window(); val tw = 1024; val th = max(64, tw * sc.h / sc.w); val t = roomShot?.takeIf { it.w == tw && it.h == th } ?: run { roomShot?.release(); Target(tw, th, sc.isHdr, false).also { roomShot = it } }
+        val l = outLook ?: return; val n = l[6].toInt(); val tw = 1024; val th = max(64, tw * sc.h / sc.w); val t = roomShot[n]?.takeIf { it.w == tw && it.h == th } ?: run { roomShot[n]?.release(); Target(tw, th, sc.isHdr, false).also { roomShot[n] = it } }
         t.bind(); glDisable(GL_DEPTH_TEST); copyP.use(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); copyP.i("uTex", 0); val k = expo / (if (sc.isHdr) 1.1f else 2.2f); copyP.vec3("uTint", k, k, k); skyTri?.draw(); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, width, height)
-        // the same view in the rooms' own metres: from the middle of the street front, looking out (-x)
-        rooms?.let { r -> r.outEye[0] = -1.2f; r.outEye[1] = 0f; r.outEye[2] = 1.65f; val v = Mat4.lookAt(-1.2f, 0f, 1.65f, -2.2f, 0f, 1.65f, 0f, 0f, 1f); Mat4.mul(Mat4.perspective(Math.toRadians(62.0).toFloat(), sc.w.toFloat() / sc.h, 0.1f, 200f), v, r.outVP) }
-        StationVisit.shot = false; if (w.isEmpty()) return
+        rooms?.look(n, l, l[3], l[4], l[5], sc.w.toFloat() / sc.h); lookDone = lookDone or (1 shl n)
     }
     private fun drawWorkshop(dt: Float) {
         adaptResolution(dt.coerceAtMost(0.1f))
@@ -3409,8 +3433,9 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             drawWorkshop(dt)
             return
         }
-        stationTick(dt)
-        if (StationVisit.inside && rooms?.ready == true) { drawStation(dt); return }
+        stationTick(dt); stationLook(dt)
+        // inside: the rooms alone, but for the frames that draw the city outside their windows first
+        val through = StationVisit.inside && outLook != null; if (StationVisit.inside && rooms?.ready == true && !through) { drawStation(dt); return }
         // (the dealer's showroom is drawn in the city now: drawDealerHall in the world pass, out on the lagoon)
         if (Controls.screen == Screen.CHARACTER) {
             // the character creator: a photo studio instead of the city (which keeps streaming in behind it)
@@ -3444,11 +3469,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         ensureTargets()
         // online, a menu doesn't stop your boat: it carries on at the throttle you left (stopping dead from 140 km/h
         // in front of the others looked broken); offline the game pauses as before
-        val paused = Controls.paused && !playingOnline()
+        val paused = Controls.paused && !playingOnline() || through
+        val cityDt = if (through) roomCityDt.also { roomCityDt = 0f } else 0f
         // the fatal crash plays in slow motion (the camera cuts keep real time)
         val sdt = if (paused) 0f else dt * timeScale() * com.blazebaal.venice.jobs.ArmedRun.timeK()
         updateWreck(if (paused) 0f else dt, sdt)
-        time += sdt
+        time += if (through) cityDt else sdt
         // one-shot requests from the menus
         if (Controls.requestRespawn) { Controls.requestRespawn = false; boat.surge = 0f; boat.sway = 0f; boat.yawRate = 0f; findWater(true) }
         com.blazebaal.venice.jobs.PoliceRun.moved?.let { m -> com.blazebaal.venice.jobs.PoliceRun.moved = null; holdBoat(m[0], m[1], m[2]); boat.surge = m[3]; boat.resetWakeContact(); camYawOff = 0f; helmPitch = 0.10f; Controls.lever = 0.25f; camSX = Float.NaN }
@@ -3577,7 +3603,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
 
         }
         LiveBoats.playerX = boat.x; LiveBoats.playerY = boat.y
-        live.update(if (paused) 0f else dt, camX, camY)
+        live.update(if (through) cityDt else if (paused) 0f else dt, camX, camY)
         moored?.update(camX, camY, mooredDist())
         npcBoats?.let { nb ->
             npcHourT -= dt
@@ -3589,7 +3615,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // the siren (police chase, ambulance on a run): the traffic gives way
             val sirenOn = Audio.siren || com.blazebaal.venice.jobs.PoliceRun.sirenOn || com.blazebaal.venice.jobs.AmbulanceRun.sirenOn
             nb.sirenX = if (sirenOn) boat.x else Float.NaN; nb.sirenY = if (sirenOn) boat.y else Float.NaN
-            nb.paused = paused || (net?.let { it.online && !it.isHost } ?: false)     // online, not the host: the room's NPCs
+            nb.paused = paused && !through || (net?.let { it.online && !it.isHost } ?: false)     // online, not the host: the room's NPCs
             nb.input(boat.x, boat.y, boat.heading, boat.surge, npcHour, Obstacles.moored, if (net?.isHost == true) remotes.map { (_, q) -> floatArrayOf(q[0], q[1], q[3], cos(q[3]) * q[6], sin(q[3]) * q[6]) } else emptyList(), boat.heading + camYawOff)
             // pressed by a boat for more than a moment (it came on slowly, no bang): it stops all the same, and as
             // long as we touch it keeps stopping - an NPC never shoves us along the canal
@@ -3634,13 +3660,13 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         gulls?.let { gl ->
             val w = if ((Settings.liveWeather && Weather.live) || Weather.override > 0) Weather.windVecInto(windScratch) else windScratch.also { it[0] = 2.5f; it[1] = 1.2f }
             gl.shoal = if (fishing.on) fishing.shoals.gulls() else null
-            gl.update(if (paused) 0f else dt, camX, camY, boat.x, boat.y, abs(boat.surge), ((0.11f - boat.waveAmp) / 0.075f).coerceIn(0f, 1f), w[0], w[1], LiveBoats.audio)
+            gl.update(if (through) cityDt else if (paused) 0f else dt, camX, camY, boat.x, boat.y, abs(boat.surge), ((0.11f - boat.waveAmp) / 0.075f).coerceIn(0f, 1f), w[0], w[1], LiveBoats.audio)
             for (c in gl.calls) Audio.event(if (c.size > 3 && c[3] > 0.5f) Audio.EV_SWALLOW else Audio.EV_GULL, c[2], c[0], c[1])
             gl.calls.clear()
         }
         if (!paused) { Bench.sec(19); advanceWakes(sdt); Bench.sec(0); watchEvents(sdt) }
         moored?.taxiPhysics = if (taxiMode && shift?.auto == null || svc != null) boat else null
-        feedAudio(paused)
+        if (!through) feedAudio(paused)
         GameState.x = boat.x; GameState.y = boat.y; GameState.heading = boat.heading; GameState.speedKmh = boat.speedKmh()
         GameState.distanceM = distance.toFloat()
         topKmh = max(topKmh, boat.speedKmh()); GameState.topSpeedKmh = topKmh; GameState.tripSeconds = tripTime
@@ -3824,7 +3850,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             camFov = ds.fovDeg
             wsShiftOn = true; wsShiftX = ds.shiftX; wsShiftY = 0f
         }
-        if (StationVisit.shooting) { val q = StationVisit.window(); camX = q[0]; camY = q[1]; camZ = q[2]; view = Mat4.lookAt(camX, camY, camZ, camX + cos(q[3]), camY + sin(q[3]), camZ, 0f, 0f, 1f, sceneView); camFov = 62f }
+        outLook?.let { l -> rooms?.plan?.outlooks?.get(l[6].toInt())?.let { o -> camX = o.x(l[0], l[1]); camY = o.y(l[0], l[1]); camZ = o.z(l[2]); val a = o.yaw(l[3]); val c = cos(l[4]); view = Mat4.lookAt(camX, camY, camZ, camX + cos(a) * c, camY + sin(a) * c, camZ + sin(l[4]), 0f, 0f, 1f, sceneView); camFov = l[5] } }
         if (Dealer.scripted() && !Dealer.inside()) {
             // the drive in (and out) at the dealer's gate: a camera on the water by the hall watching the boat
             val qx = Dealer.worldX(Dealer.FRONT + 19f, Dealer.GATE_Y - 13f); val qy = Dealer.worldY(Dealer.FRONT + 19f, Dealer.GATE_Y - 13f)
@@ -4188,7 +4214,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex); compP.i("uScene", 0)
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); compP.i("uBloom", 1)
         glUniform2f(compP.loc("uTexel"), 1f / sc.w, 1f / sc.h); compP.f("uExposure", (if (sc.isHdr) 0.85f else 0.80f / lowK()) * (1f + flash * 1.6f + blastFlash * 0.9f) * nightExposure)
-        if (StationVisit.shot) { stationShot(sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure); compP.use(); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex) }
+        if (outLook != null && !(lookHold && StationVisit.shooting)) { stationShot(sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure); if (through) { drawStation(dt, false); return }; compP.use(); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, ba.tex); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, sc.tex) }
         compP.f("uWasted", if (wreckT >= 0f) 1f else 0f); compP.f("uBlack", max(StationVisit.black(), max(max(max(max(max(GameState.black, GameState.jobBlack), blackIn), Dealer.black()), Workshop.black()), GameState.fuelBlack)))
         // sharpen more when the internal resolution is lower
         // (8-bit at night: less - it sharpens the steps between the few dark levels into speckle)

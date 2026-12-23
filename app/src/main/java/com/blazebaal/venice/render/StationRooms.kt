@@ -15,26 +15,38 @@ import java.nio.ByteOrder
 import kotlin.math.*
 
 class StationRoomScene(private val ctx: Context) {
-    private class Loaded(val id: String, val plan: StationPlan, val parts: Map<String, FloatArray>, val light: ByteBuffer, val lightN: Int, val tiles: Bitmap, val prints: Bitmap, val meta: FloatArray) { val feed = MeshFeed(parts.values.toList()) }
+    private class Loaded(val id: String, val plan: StationPlan, val parts: Map<String, FloatArray>, /** which light picture each piece reads */ val of: Map<String, Int>, val lights: List<Pair<ByteBuffer, Int>>, val tiles: Bitmap, val prints: Bitmap, val meta: FloatArray) { val feed = MeshFeed(parts.values.toList()) }
     @Volatile private var loaded: Loaded? = null; @Volatile private var loading: String? = null
     var plan: StationPlan? = null; private set
     val ready get() = plan != null
-    private val parts = HashMap<String, Mesh>(); private var light = 0; private var tiles = 0; private var prints = 0; private var meta = FloatArray(64); private var prog: Program? = null; private var pane: Program? = null; private var blob: Program? = null; private var quad: Mesh? = null
+    private val parts = HashMap<String, Mesh>(); private var lights = IntArray(0); private var of: Map<String, Int> = emptyMap(); private var tiles = 0; private var prints = 0; private var meta = FloatArray(64); private var prog: Program? = null; private var pane: Program? = null; private var blob: Program? = null; private var quad: Mesh? = null
     private val live = IntArray(10)
     /** the city seen from the windows: a picture and the matrix it was taken with */
-    var outside = 0; val outVP = FloatArray(16); val outEye = FloatArray(3)
+    val outside = IntArray(StationPlan.VIEWS); val outVP = Array(StationPlan.VIEWS) { FloatArray(16) }; val outEye = Array(StationPlan.VIEWS) { FloatArray(3) }
 
+    /** from where, and which way, the city is looked at through [w] by an eye at [e]: just outside the pane, where the look crosses it. x y z in the plan's frame */
+    fun lookFrom(w: StationPlan.Window, e: FloatArray): FloatArray {
+        val q = w.p; val cx = (q[0] + q[6]) / 2f; val cy = (q[1] + q[7]) / 2f; val cz = (q[2] + q[8]) / 2f; val nx = (q[4] - q[1]) * (q[11] - q[2]) - (q[5] - q[2]) * (q[10] - q[1]); val ny = (q[5] - q[2]) * (q[9] - q[0]) - (q[3] - q[0]) * (q[11] - q[2]); val nz = (q[3] - q[0]) * (q[10] - q[1]) - (q[4] - q[1]) * (q[9] - q[0]); val l = max(1e-5f, sqrt(nx * nx + ny * ny + nz * nz))
+        // straight across from the eye to the pane, no further aside than the pane reaches
+        var s = ((cx - e[0]) * nx + (cy - e[1]) * ny + (cz - e[2]) * nz) / l; val sg = if (s < 0f) -1f else 1f; s += sg * 0.35f; return floatArrayOf(e[0] + nx / l * s, e[1] + ny / l * s, e[2] + nz / l * s)
+    }
+    /** picture [n] of the city has just been taken from [o] (the plan's frame) along [yaw], [pitch], [fov] degrees high, [asp] times as wide */
+    fun look(n: Int, o: FloatArray, yaw: Float, pitch: Float, fov: Float, asp: Float) {
+        for (i in 0..2) outEye[n][i] = o[i]; val c = cos(pitch); val v = Mat4.lookAt(o[0], o[1], o[2], o[0] + cos(yaw) * c, o[1] + sin(yaw) * c, o[2] + sin(pitch), 0f, 0f, 1f); Mat4.mul(Mat4.perspective(Math.toRadians(fov.toDouble()).toFloat(), asp, 0.1f, 400f), v, outVP[n])
+    }
     fun prefetch(id: String, hi: Boolean) {
         if (loading == id || plan?.id == id || loaded?.id == id) return; loading = id
         Thread {
             try {
-                val dir = "jobs/station/"; val names = ctx.assets.list("jobs/station")!!; val txt = ctx.assets.open("$dir$id.txt").bufferedReader().readLines(); val m = HashMap<String, FloatArray>()
-                for (n in names) if (n.startsWith("${id}_") && n.endsWith(".mesh")) readMeshFloats(ctx, dir + n)?.let { m[n.substring(id.length + 1, n.length - 5)] = it }
+                val dir = "jobs/station/"; val names = ctx.assets.list("jobs/station")!!; val m = HashMap<String, FloatArray>(); val of = HashMap<String, Int>()
+                // the house itself (hq), then every room that came later (hq-operativa ..): each with a light picture of its own
+                val sets = listOf(id) + names.filter { it.startsWith("$id-") && it.endsWith(".txt") }.map { it.dropLast(4) }.sorted(); val txt = sets.flatMap { s -> ctx.assets.open("$dir$s.txt").bufferedReader().readLines() }
+                for ((i, s) in sets.withIndex()) for (n in names) if (n.startsWith("${s}_") && n.endsWith(".mesh")) readMeshFloats(ctx, dir + n)?.let { val k = n.substring(s.length + 1, n.length - 5); m[k] = it; of[k] = i }
                 fun pic(n: String, half: Boolean): Bitmap { val o = BitmapFactory.Options(); if (half) o.inSampleSize = 2; return ctx.assets.open(dir + n).use { BitmapFactory.decodeStream(it, null, o) }!! }
-                val a = pic("${id}_lamp.jpg", !hi); val d = pic("${id}_day.jpg", !hi); val n = a.width; val b = ByteBuffer.allocateDirect(n * n * 4).order(ByteOrder.nativeOrder()); val ra = IntArray(n); val rd = IntArray(n)
+                val lights = sets.map { s -> val a = pic("${s}_lamp.jpg", !hi); val d = pic("${s}_day.jpg", !hi); val n = a.width; val b = ByteBuffer.allocateDirect(n * n * 4).order(ByteOrder.nativeOrder()); val ra = IntArray(n); val rd = IntArray(n)
                 for (y in 0 until n) { a.getPixels(ra, 0, n, 0, y, n, 1); d.getPixels(rd, 0, n, 0, y, n, 1); for (x in 0 until n) { val c = ra[x]; b.put((c shr 16).toByte()); b.put((c shr 8).toByte()); b.put(c.toByte()); b.put((rd[x] and 255).toByte()) } }
-                b.flip(); a.recycle(); d.recycle(); val mt = FloatArray(64); ctx.assets.open("${dir}rooms.txt").bufferedReader().readLines().forEach { l -> val p = l.split(' '); if (p.size >= 5) { val i = p[0].toInt(); for (k in 0..3) mt[i * 4 + k] = p[1 + k].toFloat() } }
-                loaded = Loaded(id, StationPlan(id, txt), m, b, n, pic("rooms.jpg", !hi), pic("prints.jpg", !hi), mt)
+                b.flip(); a.recycle(); d.recycle(); b to n }; val mt = FloatArray(64); ctx.assets.open("${dir}rooms.txt").bufferedReader().readLines().forEach { l -> val p = l.split(' '); if (p.size >= 5) { val i = p[0].toInt(); for (k in 0..3) mt[i * 4 + k] = p[1 + k].toFloat() } }
+                loaded = Loaded(id, StationPlan(id, txt), m, of, lights, pic("rooms.jpg", !hi), pic("prints.jpg", !hi), mt)
             } catch (e: Throwable) { android.util.Log.e("Venice", "station load", e) } finally { loading = null }
         }.apply { name = "station-load"; priority = Thread.MIN_PRIORITY + 1 }.start()
     }
@@ -44,12 +56,13 @@ class StationRoomScene(private val ctx: Context) {
         val l = loaded ?: return ready
         if (!l.feed.step(2_500_000L)) return false
         // the pictures: one a frame
-        when (stage++) {
-            0 -> { drop(); val t = IntArray(1); glGenTextures(1, t, 0); light = t[0]; glBindTexture(GL_TEXTURE_2D, light); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, l.lightN, l.lightN, 0, GL_RGBA, GL_UNSIGNED_BYTE, l.light); par(GL_LINEAR, false); return false }
+        when (val q = stage++) {
+            0 -> { drop(); return false }
             1 -> { tiles = tex(l.tiles); return false }
+            in 3 until 3 + l.lights.size -> { val (b, n) = l.lights[q - 3]; val t = IntArray(1); glGenTextures(1, t, 0); lights += t[0]; glBindTexture(GL_TEXTURE_2D, t[0]); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, n, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, b); par(GL_LINEAR, false); return false }
             2 -> { prints = tex(l.prints); return false }
         }
-        stage = 0; for ((k, v) in l.parts) l.feed.take(v)?.let { parts[k] = it }; meta = l.meta; plan = l.plan; loaded = null; l.tiles.recycle(); l.prints.recycle(); return true
+        stage = 0; for ((k, v) in l.parts) l.feed.take(v)?.let { parts[k] = it }; meta = l.meta; of = l.of; plan = l.plan; loaded = null; l.tiles.recycle(); l.prints.recycle(); return true
     }
     private fun par(min: Int, rep: Boolean) { glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); val w = if (rep) GL_REPEAT else GL_CLAMP_TO_EDGE; glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, w); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, w) }
     private fun tex(b: Bitmap, old: Int = 0): Int {
@@ -57,11 +70,16 @@ class StationRoomScene(private val ctx: Context) {
         val t = intArrayOf(old); if (old == 0) glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0]); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, o); par(GL_LINEAR_MIPMAP_LINEAR, false); glGenerateMipmap(GL_TEXTURE_2D); return t[0]
     }
     /** a live picture (GL thread): 1 the queue's number, 2 the big map, 3.. the monitors */
-    fun show(n: Int, b: Bitmap) { live[n] = tex(b, live[n]) }
-    private fun drop() { for (m in parts.values) m.release(); parts.clear(); plan = null; val t = intArrayOf(light, tiles, prints) + live; glDeleteTextures(t.size, t, 0); light = 0; tiles = 0; prints = 0; live.fill(0) }
+    fun show(n: Int, b: Bitmap) {
+        // the same picture again: only its pixels change
+        if (live[n] != 0 && liveW[n] == b.width && liveH[n] == b.height) { glBindTexture(GL_TEXTURE_2D, live[n]); android.opengl.GLUtils.texSubImage2D(GL_TEXTURE_2D, 0, 0, 0, b); glGenerateMipmap(GL_TEXTURE_2D) }
+        else { live[n] = tex(b, live[n]); liveW[n] = b.width; liveH[n] = b.height }
+    }
+    private val liveW = IntArray(10); private val liveH = IntArray(10); /** seconds, for what turns by itself */ var spin = 0f
+    private fun drop() { for (m in parts.values) m.release(); parts.clear(); plan = null; val t = intArrayOf(tiles, prints) + lights + live; glDeleteTextures(t.size, t, 0); lights = IntArray(0); tiles = 0; prints = 0; live.fill(0) }
     fun release() { loaded?.feed?.drop(); loaded = null; stage = 0; drop(); refl?.release(); refl = null }
     /** the GL context went */
-    fun lost() { loaded?.feed?.forget(); stage = 0; parts.clear(); plan = null; light = 0; tiles = 0; prints = 0; live.fill(0); prog = null; pane = null; blob = null; quad = null; refl = null; outside = 0 }
+    fun lost() { loaded?.feed?.forget(); stage = 0; parts.clear(); plan = null; lights = IntArray(0); tiles = 0; prints = 0; live.fill(0); prog = null; pane = null; blob = null; quad = null; refl = null; outside.fill(0) }
 
     // ---------------------------------------------------------------- shaders
     private val VS = """#version 300 es
@@ -103,7 +121,7 @@ void main() {
         for (int i = 0; i < 8; i++) { vec3 L = uL[i].xyz - vW; float d = length(L); L /= d; float wide = pw / (1.0 + pw * uL[i].w * uL[i].w / (d * d) * 0.35); sp += uLC[i] * pow(max(0.0, dot(r, L)), wide) * min(1.0, wide / pw * 6.0) * smoothstep(0.0, 0.25, dot(n, L)) * smoothstep(9.0, 2.0, d); }
         col += sp * gloss * gloss * mix(0.10, 0.9, fr);
         // what a shine mirrors: the floor the rooms themselves, the rest the room's own light, brighter above
-        if (uHasRefl > 0.5 && n.z > 0.9 && vW.z < 0.03) { vec2 s = gl_FragCoord.xy / uScreen; float b = (1.0 - gloss) * 0.020 + 0.0016; vec3 q = vec3(0.0); for (int i = 0; i < 5; i++) { float a = float(i) * 2.4; q += texture(uRefl, vec2(s.x, 1.0 - s.y) + vec2(cos(a), sin(a)) * b * sqrt(float(i)) * 0.8).rgb; } col += q / 5.0 / max(uOut, 0.01) * mix(0.10, 1.0, fr) * gloss; }
+        if (uHasRefl > 0.5 && n.z > 0.9 && abs(vW.z) < 0.03) { vec2 s = gl_FragCoord.xy / uScreen; float b = (1.0 - gloss) * 0.020 + 0.0016; vec3 q = vec3(0.0); for (int i = 0; i < 5; i++) { float a = float(i) * 2.4; q += texture(uRefl, vec2(s.x, 1.0 - s.y) + vec2(cos(a), sin(a)) * b * sqrt(float(i)) * 0.8).rgb; } col += q / 5.0 / max(uOut, 0.01) * mix(0.10, 1.0, fr) * gloss; }
         else col += (E * mix(0.35, 1.25, smoothstep(-0.2, 0.9, r.z)) * 0.5) * fr * gloss;
     }
     o = vec4(col * uOut, uAlpha);
@@ -111,12 +129,12 @@ void main() {
     private val PANE = """#version 300 es
 precision highp float;
 in vec3 vW; in vec3 vN; in vec3 vT; in vec2 vUv; flat in float vC; in vec3 vA;
-uniform vec3 uCam; uniform float uOut; uniform sampler2D uOutside; uniform mat4 uOutVP; uniform vec3 uOutEye; uniform float uHas; uniform vec3 uSky; uniform float uRoom; uniform float uMirror;
+uniform vec3 uCam; uniform float uOut; uniform sampler2D uOutside; uniform mat4 uOutVP; uniform float uGround; uniform float uHas; uniform vec3 uSky; uniform float uRoom; uniform float uMirror;
 out vec4 o;
 void main() {
     vec3 d = normalize(vW - uCam); vec3 c;
-    // the picture was taken from uOutEye: look at what lies 30 m out in this direction
-    vec3 far = uCam + d * 30.0; vec4 q = uOutVP * vec4(uOutEye + normalize(far - uOutEye) * 30.0, 1.0); vec2 s = q.xy / max(q.w, 0.001) * 0.5 + 0.5; bool in_ = uHas > 0.5 && q.w > 0.0;
+    // what one sees in this direction: the ground out there where the look meets it, or something 40 m off; found again in the picture taken from uOutEye
+    float t = 40.0; if (d.z < -0.001) t = min(t, max(0.2, (uGround - uCam.z) / d.z)); vec4 q = uOutVP * vec4(uCam + d * t, 1.0); vec2 s = q.xy / max(q.w, 0.001) * 0.5 + 0.5; bool in_ = uHas > 0.5 && q.w > 0.0;
     c = in_ ? texture(uOutside, clamp(s, 0.004, 0.996)).rgb : mix(uSky * 0.35, uSky, smoothstep(-0.15, 0.25, d.z)) * uOut;
     float f = 0.04 + 0.5 * pow(1.0 - abs(dot(normalize(vN), d)), 4.0); c += vec3(0.9, 0.85, 0.75) * uRoom * f * uOut * 0.35;
     o = vec4(c, 1.0);
@@ -136,6 +154,13 @@ void main() { float r = length(vUv); o = vec4(0.0, 0.0, 0.0, vA.x * pow(max(0.0,
         /** who is in there: x, y, how big the shadow under them */ var shadows: List<FloatArray> = emptyList() }
     private var refl: Target? = null; private val proj = FloatArray(16); private val view = FloatArray(16); private val vp = FloatArray(16); private val mv = FloatArray(16); private val id = FloatArray(16).also { for (i in 0..3) it[i * 5] = 1f }; private val m4 = FloatArray(16)
     val lastVP get() = vp
+    /** which of the things that come and go are there (item_NAME), and how far what is hinged stands open, radians (hinge_NAME) */
+    var have: (String) -> Boolean = { false }; var swing: (String) -> Float = { 0f }
+    private fun loose(q: Program, p: StationPlan, from: StationPlan.Room?) {
+        for (k in p.spots) { val item = k.kind.startsWith("item_"); if (!item && !k.kind.startsWith("hinge_")) continue; val v = parts[k.kind] ?: continue; val rm = p.roomAt(k.x, k.y, 0.5f); if (from != null && (rm == null || !p.sees(from, rm)) || item && !have(k.kind)) continue
+            lit(k.kind); if (item) { q.mat4("uM", id); v.draw() } else { val a = swing(k.kind); val c = cos(a); val s = sin(a); m4.fill(0f); m4[0] = c; m4[1] = s; m4[4] = -s; m4[5] = c; m4[10] = 1f; m4[15] = 1f; m4[12] = k.x - c * k.x + s * k.y; m4[13] = k.y - s * k.x - c * k.y; q.mat4("uM", m4); v.draw() } }
+        q.mat4("uM", id)
+    }
     /** the bound target is [w] x [h]. [people]: draws whoever is there with this matrix */
     fun draw(target: Target, outK: Float, f: Frame, people: (FloatArray, FloatArray, Boolean) -> Unit) {
         val p = plan ?: return; programs(); val w = target.w; val h = target.h
@@ -159,15 +184,18 @@ void main() { float r = length(vUv); o = vec4(0.0, 0.0, 0.0, vA.x * pow(max(0.0,
         glUniform4fv(q.loc("uMeta[0]"), 16, meta, 0)
         val l = p.lamps.sortedBy { val dx = it[0] - f.eye[0] - cos(f.yaw) * 1.5f; val dy = it[1] - f.eye[1] - sin(f.yaw) * 1.5f; dx * dx + dy * dy }; for (i in 0..7) { val a = l.getOrNull(i); if (a == null) { near[i * 4 + 2] = -99f; for (k in 0..2) nearC[i * 3 + k] = 0f } else { near[i * 4] = a[0]; near[i * 4 + 1] = a[1]; near[i * 4 + 2] = a[2]; near[i * 4 + 3] = a[3]; val k = f.lamp * (0.5f + a[4] * 0.016f); nearC[i * 3] = k; nearC[i * 3 + 1] = k * 0.94f; nearC[i * 3 + 2] = k * 0.84f } }
         // the two brightest windows too, by day
-        for (i in 0 until min(2, p.windows.size)) { val a = p.windows.sortedBy { hypot(it.p[0] - f.eye[0], it.p[1] - f.eye[1]) }[i].p; val j = 6 + i; near[j * 4] = (a[0] + a[6]) / 2f; near[j * 4 + 1] = (a[1] + a[7]) / 2f; near[j * 4 + 2] = (a[2] + a[8]) / 2f; near[j * 4 + 3] = abs(a[8] - a[2]) * 0.6f; for (k in 0..2) nearC[j * 3 + k] = f.day[k] * 0.9f }
+        for (i in 0 until min(2, p.windows.size)) { val a = p.windows.filter { p.sees(from, p.roomOf(it)) }.sortedBy { hypot(it.p[0] - f.eye[0], it.p[1] - f.eye[1]) }.getOrNull(i)?.p ?: continue; val j = 6 + i; near[j * 4] = (a[0] + a[6]) / 2f; near[j * 4 + 1] = (a[1] + a[7]) / 2f; near[j * 4 + 2] = (a[2] + a[8]) / 2f; near[j * 4 + 3] = abs(a[8] - a[2]) * 0.6f; for (k in 0..2) nearC[j * 3 + k] = f.day[k] * 0.9f }
         glUniform4fv(q.loc("uL[0]"), 8, near, 0); glUniform3fv(q.loc("uLC[0]"), 8, nearC, 0)
-        bind(0, light); q.i("uLight", 0); bind(1, tiles); q.i("uTiles", 1); bind(2, prints); q.i("uPrints", 2); bind(3, if (!mirror && r != null) r.tex else 0); q.i("uRefl", 3); q.i("uLive", 4); bind(4, live[1])
-        for (rm in p.rooms) if (p.sees(from, rm)) parts[rm.name]?.draw()
+        q.i("uLight", 0); bind(1, tiles); q.i("uTiles", 1); bind(2, prints); q.i("uPrints", 2); bind(3, if (!mirror && r != null) r.tex else 0); q.i("uRefl", 3); q.i("uLive", 4); bind(4, live[1])
+        for (rm in p.rooms) if (p.sees(from, rm)) { lit(rm.name); parts[rm.name]?.draw() }
         for ((k, v) in parts) if (k.startsWith("live_")) { val n = k.substringAfterLast('_').toInt(); val rm = k.substring(5, k.length - 2); if (live[n] != 0 && (from == null || p.rooms.firstOrNull { it.name == rm }?.let { p.sees(from, it) } == true)) { bind(4, live[n]); v.draw() } }
-        for (d in p.doors) if (seen(p, from, d)) { leaf(d); q.mat4("uM", m4); parts["door_${d.name}"]?.draw() }
+        for (d in p.doors) if (seen(p, from, d)) { leaf(d); q.mat4("uM", m4); lit("door_${d.name}"); parts["door_${d.name}"]?.draw() }
+        loose(q, p, from)
+        for (k in p.spots) if (k.kind == "fan" && (from == null || p.roomAt(k.x, k.y)?.let { p.sees(from, it) } == true)) for ((n, v) in parts) if (n.startsWith("spin_")) { val a = spin * 5.2f; val ca = cos(a); val sa = sin(a); m4.fill(0f); m4[0] = ca; m4[1] = sa; m4[4] = -sa; m4[5] = ca; m4[10] = 1f; m4[15] = 1f; m4[12] = k.x - ca * k.x + sa * k.y; m4[13] = k.y - sa * k.x - ca * k.y; q.mat4("uM", m4); lit(n); v.draw() }
         for (k in p.spots) if (k.kind == "clock" && (from == null || from.has(k.x, k.y, 0.2f))) hands(q, k, f); q.mat4("uM", id)
         glActiveTexture(GL_TEXTURE0)
     }
+    private fun lit(part: String) { bind(0, lights.getOrElse(of[part] ?: 0) { 0 }) }
     private fun bind(u: Int, t: Int) { glActiveTexture(GL_TEXTURE0 + u); glBindTexture(GL_TEXTURE_2D, t) }
     private fun seen(p: StationPlan, from: StationPlan.Room?, d: StationPlan.Door) = from == null || d.rooms.any { it != null && p.sees(from, it) } || d.main && from === p.rooms[0]
     private fun leaf(d: StationPlan.Door) { val c = cos(d.turn); val s = sin(d.turn); m4.fill(0f); m4[0] = c; m4[1] = s; m4[4] = -s; m4[5] = c; m4[10] = 1f; m4[15] = 1f; m4[12] = d.x - c * d.x + s * d.y; m4[13] = d.y - s * d.x - c * d.y }
@@ -185,14 +213,14 @@ void main() { float r = length(vUv); o = vec4(0.0, 0.0, 0.0, vA.x * pow(max(0.0,
         if (f.shadows.isEmpty()) return
         val b = quad ?: Mesh(FloatArray(6 * 12).also { a -> val P = floatArrayOf(-1f, -1f, 1f, -1f, 1f, 1f, -1f, -1f, 1f, 1f, -1f, 1f); for (i in 0..5) { a[i * 12] = P[i * 2]; a[i * 12 + 1] = P[i * 2 + 1]; a[i * 12 + 5] = 1f; a[i * 12 + 6] = P[i * 2]; a[i * 12 + 7] = P[i * 2 + 1]; a[i * 12 + 9] = 0.55f } }).also { quad = it }
         val q = blob!!; q.use(); q.mat4("uVP", m); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
-        for (s in f.shadows) { m4.fill(0f); m4[0] = s[2]; m4[5] = s[2]; m4[10] = 1f; m4[12] = s[0]; m4[13] = s[1]; m4[14] = 0.006f; m4[15] = 1f; q.mat4("uM", m4); b.draw() }
+        for (s in f.shadows) { m4.fill(0f); m4[0] = s[2]; m4[5] = s[2]; m4[10] = 1f; m4[12] = s[0]; m4[13] = s[1]; m4[14] = (s.getOrNull(3) ?: 0f) + 0.006f; m4[15] = 1f; q.mat4("uM", m4); b.draw() }
         glDepthMask(true); glDisable(GL_BLEND)
     }
     private val paneM = HashMap<StationPlan.Window, Mesh>()
     private fun panes(p: StationPlan, from: StationPlan.Room?, m: FloatArray, cam: FloatArray, f: Frame, outK: Float) {
-        val q = pane!!; common(q, m, cam, outK); q.vec3("uSky", f.sky[0], f.sky[1], f.sky[2]); q.f("uRoom", f.lamp); q.mat4("uOutVP", outVP); q.vec3("uOutEye", outEye); q.f("uHas", if (outside != 0) 1f else 0f); bind(0, outside); q.i("uOutside", 0)
+        val q = pane!!; common(q, m, cam, outK); q.vec3("uSky", f.sky[0], f.sky[1], f.sky[2]); q.f("uRoom", f.lamp); q.i("uOutside", 0)
         if (paneM.keys.any { it !in p.windows }) { paneM.values.forEach { it.release() }; paneM.clear() }
-        for (w in p.windows) paneM.getOrPut(w) { val a = w.p; val nx = -(a[4] - a[1]); val ny = a[3] - a[0]; val l = hypot(nx, ny); Mesh(FloatArray(72).also { o -> for ((i, k) in intArrayOf(0, 1, 2, 0, 2, 3).withIndex()) { for (j in 0..2) o[i * 12 + j] = a[k * 3 + j]; o[i * 12 + 3] = nx / l; o[i * 12 + 4] = ny / l } }) }.draw()
+        for (w in p.windows) if (p.sees(from, p.roomOf(w))) { val k = w.view.coerceIn(0, StationPlan.VIEWS - 1); q.mat4("uOutVP", outVP[k]); q.f("uGround", p.outlooks[k]?.ground ?: 0f); q.f("uHas", if (outside[k] != 0) 1f else 0f); bind(0, outside[k]); paneM.getOrPut(w) { val a = w.p; val nx = -(a[4] - a[1]); val ny = a[3] - a[0]; val l = hypot(nx, ny); Mesh(FloatArray(72).also { o -> for ((i, k) in intArrayOf(0, 1, 2, 0, 2, 3).withIndex()) { for (j in 0..2) o[i * 12 + j] = a[k * 3 + j]; o[i * 12 + 3] = nx / l; o[i * 12 + 4] = ny / l } }) }.draw() }
         val g = glassP!!; common(g, m, cam, outK); g.f("uRoom", f.lamp * 0.6f + f.day[1] * 0.4f); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(false)
         for (rm in p.rooms) if (p.sees(from, rm)) parts["${rm.name}_glass"]?.draw()
         for (d in p.doors) if (seen(p, from, d)) parts["door_${d.name}_glass"]?.let { leaf(d); g.mat4("uM", m4); it.draw() }
@@ -204,14 +232,17 @@ void main() { float r = length(vUv); o = vec4(0.0, 0.0, 0.0, vA.x * pow(max(0.0,
 object StationLight {
     private fun sm(v: Float) = v * v * (3f - 2f * v)
     /** [hour] 0..24, [cloud] 0..1 */
-    fun set(f: StationRoomScene.Frame, id: String, hour: Float, cloud: Float) {
+    fun set(f: StationRoomScene.Frame, id: String, hour: Float, cloud: Float, room: String? = "lobby") {
         // up between 6.30 and 8, down between 16.30 and 18.30 (a winter's day; the game's own sun drives it through [day])
-        val up = sm(((hour - 6.3f) / 1.8f).coerceIn(0f, 1f)) * (1f - sm(((hour - 16.2f) / 2.2f).coerceIn(0f, 1f))); day(f, id, up, cloud)
+        val up = sm(((hour - 6.3f) / 1.8f).coerceIn(0f, 1f)) * (1f - sm(((hour - 16.2f) / 2.2f).coerceIn(0f, 1f))); day(f, id, up, cloud, room)
     }
     /** [up]: 0 night .. 1 full day */
-    fun day(f: StationRoomScene.Frame, id: String, up: Float, cloud: Float) {
+    private var eye = 1f
+    fun day(f: StationRoomScene.Frame, id: String, up: Float, cloud: Float, room: String? = "lobby", quick: Boolean = true) {
         // the eye gets used to it: a white hall with a glass front is looked at with a narrower pupil than a beamed room with two windows
-        val e = 1f - (if (id == "hq") 0.50f else 0.20f) * up
+        val open = when (room) { "lobby", null -> if (id == "hq") 0.50f else 0.20f; "hall" -> if (id == "hq") 0.35f else 0.10f; "operativa" -> if (id == "hq") 0f else 0.25f; else -> 0.20f }
+        // it takes a moment to get used to another room
+        val want = 1f - open * up; eye = if (quick) want else eye + (want - eye) * 0.035f; val e = eye
         val low = up * (1f - up) * 4f; val k = up * (1f - 0.45f * cloud) * 1.05f * e
         f.day[0] = k * (1f + 0.30f * low) + 0.010f; f.day[1] = k * (1f - 0.04f * low) + 0.013f; f.day[2] = k * (1f - 0.30f * low) + 0.024f
         f.sky[0] = 0.62f * k + 0.30f * low + 0.006f; f.sky[1] = 0.78f * k + 0.05f * low + 0.010f; f.sky[2] = 1.0f * k + 0.022f

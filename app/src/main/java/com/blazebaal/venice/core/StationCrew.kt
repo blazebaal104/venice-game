@@ -6,11 +6,13 @@ package com.blazebaal.venice.core
 import java.util.Random
 import kotlin.math.*
 
-class StationCrew(val plan: StationPlan, seed: Long) {
+class StationCrew(val plan: StationPlan, seed: Long, /** who is in the cells: the people you brought in (core/CaseBook) */ guests: List<Guest> = emptyList()) {
+    class Guest(val id: Int, val name: String, val woman: Boolean, val look: String)
     enum class Role { /** behind the counter, always */ DESK, /** at the second desk, up and about now and then */ CLERK, /** walks round the house */ ROUND, /** came in from the street */ PUBLIC, DISPATCH, HELD, CHIEF, KEEPER }
     enum class Hold { NONE, PHONE, CUP, PEN, PAPER }
     enum class Do { TYPE, READ, PHONE, WRITE, SIP, IDLE, TALK, LISTEN, WAIT, BOARD, POUR, RUB }
     class Person(val role: Role, val n: Int, val woman: Boolean, val age: Int, val seed: Long) {
+        /** the ones you know by name */ var name = ""; /** how they looked out there, "": as the seed says */ var look = ""; /** the case they are here for */ var case = 0
         val act = Act(); val walk = floatArrayOf(0f, 0f, 0f); /** in the building at all */ @Volatile var here = true
         /** what is in the right hand */ @Volatile var hold = Hold.NONE; val r = hand(); val l = hand(); /** over the keys */ val kr = keys(); val kl = keys(); internal val rnd = Random(seed)
         internal var way: List<FloatArray>? = null; internal var wi = 0; internal var speed = 0f; internal var steps = ArrayDeque<Step>(); internal var t = 0f; internal var clock = rnd.nextFloat() * 20f; internal var blocked = 0f
@@ -32,11 +34,16 @@ class StationCrew(val plan: StationPlan, seed: Long) {
         fun add(role: Role, woman: Boolean, age: Int) = Person(role, people.size, woman, age, seed * 31 + people.size * 977L).also { people.add(it) }
         plan.spot("desk")?.let { s -> add(Role.DESK, plan.id == "hq", if (plan.id == "hq") 34 else 57).place(s) }
         plan.spot("desk2")?.let { s -> add(Role.CLERK, false, 41).place(s) }
-        add(Role.ROUND, plan.id != "hq", 30).let { p -> val h = plan.rooms.firstOrNull { it.name == "hall" } ?: plan.rooms[0]; p.walk[0] = h.x0 + 1.5f; p.walk[1] = h.cy }
-        plan.spots.filter { it.kind == "seat" }.let { l -> if (l.isNotEmpty()) for (i in 0 until (if (plan.id == "hq") 2 else 1)) { val s = l[(1 + i * 4 + rnd.nextInt(2)) % l.size]; if (people.none { it.seat === s }) add(Role.PUBLIC, rnd.nextBoolean(), 24 + rnd.nextInt(50)).place(s) } }
+        add(Role.ROUND, plan.id != "hq", 30).let { p -> val h = plan.rooms.firstOrNull { it.name == "hall" } ?: plan.rooms[0]; p.walk[0] = h.x0 + 1.5f; p.walk[1] = h.y0 + 1.3f }
+        plan.spots.filter { it.kind == "held" }.sortedBy { it.kv["n"] ?: 0f }.zip(guests).forEach { (s, g) -> add(Role.HELD, g.woman, 25 + (g.id * 7) % 35).also { it.name = g.name; it.look = g.look; it.case = g.id }.place(s) }
+        plan.spot("chief")?.let { s -> add(Role.CHIEF, plan.id == "hq", if (plan.id == "hq") 54 else 61).also { it.name = if (plan.id == "hq") "la comandante Zorzi" else "il commissario Dolfin" }.place(s) }
+        plan.spot("keeper")?.let { s -> add(Role.KEEPER, plan.id != "hq", 48).also { it.name = if (plan.id == "hq") "Bruno" else "Teresa"; it.walk[0] = s.x; it.walk[1] = s.y; it.walk[2] = s.a; pose(it, 0f); it.act.stand = null } }
+        plan.spots.filter { it.kind == "disp" }.sortedBy { it.kv["n"] ?: 0f }.forEachIndexed { i, s -> val q = (if (plan.id == "hq") ROOM_HQ else ROOM_SL)[i % 4]; add(Role.DISPATCH, q.second, q.third).also { it.name = q.first }.place(s) }
+        plan.spots.filter { it.kind == "seat" && open(it) }.let { l -> if (l.isNotEmpty()) for (i in 0 until (if (plan.id == "hq") 2 else 1)) { val s = l[(1 + i * 4 + rnd.nextInt(2)) % l.size]; if (people.none { it.seat === s }) add(Role.PUBLIC, rnd.nextBoolean(), 24 + rnd.nextInt(50)).place(s) } }
     }
     private fun Person.place(s: StationPlan.Spot) { seat = s; k = 1f; walk[0] = s.x; walk[1] = s.y; walk[2] = s.a; pose(this, 0f); act.stand = null }
-    private fun free(kind: String, me: Person) = plan.spots.filter { s -> s.kind == kind && people.none { it !== me && it.here && (it.seat === s || it.steps.any { q -> q.spot === s }) } }
+    /** where the public may go: the hall by the street, no further */ private fun open(s: StationPlan.Spot) = plan.roomAt(s.x, s.y, 0.5f)?.name == "lobby"
+    private fun free(kind: String, me: Person) = plan.spots.filter { s -> s.kind == kind && (me.role != Role.PUBLIC || open(s)) && people.none { it !== me && it.here && (it.seat === s || it.steps.any { q -> q.spot === s }) } }
     /** beside or in front of a seat: where one stands before sitting down */
     private fun by(s: StationPlan.Spot): FloatArray {
         val c = cos(s.a); val n = sin(s.a); val o = if (s.kind == "seat") listOf(floatArrayOf(0.46f, 0f)) else listOf(floatArrayOf(-0.06f, 0.56f), floatArrayOf(-0.06f, -0.56f), floatArrayOf(-0.62f, 0f))
@@ -55,10 +62,10 @@ class StationCrew(val plan: StationPlan, seed: Long) {
                 if (p.seat != null && r.nextFloat() < 0.72f) st.add(Step(SIT, p.seat, 7f + 10f * r.nextFloat(), listOf(Do.TYPE, Do.TYPE, Do.PHONE, Do.READ, Do.WRITE)[r.nextInt(5)]))
                 else { free("coffee", p).firstOrNull()?.let { go(p, it); stand(p, 4.5f, Do.POUR, it); stand(p, 9f + 6f * r.nextFloat(), Do.SIP) }; if (r.nextBoolean()) free("board", p).firstOrNull()?.let { go(p, it); stand(p, 5f, Do.BOARD, it) }; st.add(Step(SIT, d, 8f, Do.TYPE)) } }
             Role.ROUND -> { val l = listOf("coffee", "board", "water").mapNotNull { free(it, p).firstOrNull() }; val h = plan.rooms.firstOrNull { it.name == "hall" }
-                if (h != null && (l.isEmpty() || r.nextFloat() < 0.55f)) { val s = StationPlan.Spot("walk", h.x0 + 1f + (h.x1 - h.x0 - 2.2f) * r.nextFloat(), h.cy, 0f, if (r.nextBoolean()) 90f else -90f, emptyMap()); go(p, s); stand(p, 4f + 5f * r.nextFloat(), if (r.nextBoolean()) Do.READ else Do.IDLE, s) }
+                if (h != null && (l.isEmpty() || r.nextFloat() < 0.55f)) { var wx = h.cx; var wy = h.cy; for (q in 0 until 24) { val x = h.x0 + 0.7f + (h.x1 - h.x0 - 1.4f) * r.nextFloat(); val y = h.y0 + 0.6f + (h.y1 - h.y0 - 1.2f) * r.nextFloat(); if (plan.clear(x, y, x, y, 0.42f) && plan.way(p.x, p.y, x, y) != null) { wx = x; wy = y; break } }; val s = StationPlan.Spot("walk", wx, wy, 0f, 360f * r.nextFloat() - 180f, emptyMap()); go(p, s); stand(p, 4f + 5f * r.nextFloat(), if (r.nextBoolean()) Do.READ else Do.IDLE, s) }
                 else { val s = l[r.nextInt(l.size)]; go(p, s); if (s.kind == "coffee") { stand(p, 4.5f, Do.POUR, s); stand(p, 10f, Do.SIP) } else stand(p, 5f + 4f * r.nextFloat(), if (s.kind == "board") Do.BOARD else Do.IDLE, s) } }
             Role.PUBLIC -> publicNext(p)
-            Role.HELD -> st.add(Step(if (p.seat != null) SIT else STAND, p.seat, 8f, Do.WAIT)); Role.CHIEF -> st.add(Step(SIT, p.seat, 8f + 8f * r.nextFloat(), listOf(Do.READ, Do.WRITE, Do.PHONE, Do.TYPE)[r.nextInt(4)])); Role.KEEPER -> st.add(Step(STAND, null, 8f, Do.IDLE))
+            Role.HELD -> st.add(Step(if (p.seat != null) SIT else STAND, p.seat, 8f, Do.WAIT)); Role.CHIEF -> st.add(Step(SIT, p.seat, 8f + 8f * r.nextFloat(), listOf(Do.READ, Do.WRITE, Do.PHONE, Do.TYPE)[r.nextInt(4)])); Role.KEEPER -> st.add(Step(STAND, plan.spot("keeper"), 7f + 6f * r.nextFloat(), if (r.nextInt(3) == 0) Do.READ else Do.IDLE))
         }
     }
     private fun publicNext(p: Person) {
@@ -89,6 +96,13 @@ class StationCrew(val plan: StationPlan, seed: Long) {
             if (d.main && d.open < 0.05f) d.side = 1f
             if (near && !d.want) ev.add(Ev("open", d.mx, d.my, null)); if (!near && d.want && d.open > 0.5f) ev.add(Ev("shut", d.mx, d.my, null)); d.want = near }
     }
+    /** somebody is put on another seat, out of your sight */
+    fun put(p: Person, s: StationPlan.Spot) { p.steps.clear(); p.way = null; p.up = false; p.hold = Hold.NONE; p.place(s) }
+    /** whoever sits or stands there talks to you for [secs] */
+    fun talk(p: Person, secs: Float) { p.steps.clear(); p.steps.add(if (p.seat != null) Step(SIT, p.seat, secs, Do.TALK) else Step(STAND, null, secs, Do.TALK)); p.t = 0f }
+    /** a dispatcher turns to the microphone for [secs] */
+    fun air(p: Person, secs: Float) { if (p.seat == null || p.up) return; p.steps.clear(); p.steps.add(Step(SIT, p.seat, secs, Do.TALK)); p.t = 0f }
+    val room get() = people.filter { it.role == Role.DISPATCH }
     /** you put your hand to a door */
     fun open(d: StationPlan.Door, ev: MutableList<Ev>) { if (d.locked) { ev.add(Ev("locked", d.mx, d.my, null)); return }; if (!d.want) { if (d.open < 0.05f) d.side = if (d.main) 1f else if (d.out(px, py) > 0f) -1f else 1f; d.want = true; d.open = max(d.open, 0.06f); ev.add(Ev("open", d.mx, d.my, null)) } }
     /** somebody's way leads through this door */
@@ -136,12 +150,12 @@ class StationCrew(val plan: StationPlan, seed: Long) {
         val a = p.act; val s = p.seat; a.left = null; a.right = null; a.reach = 0.42f; a.lean = 0f; a.side = 0f; a.twist = 0f; a.stride = 0f; a.stance = 0.24f; a.yaw = p.walk[2]; a.lookYaw = 0f; a.lookPitch = 0.05f; a.bend = 0.02f; a.balance = 0f; a.hold = -1; a.clipHead = 0.5f
         val sat = s != null && (if (p.up) p.k > 0.78f else p.k > 0.12f); var name = "idle"; val c = cos(p.walk[2]); val n = sin(p.walk[2]); val q = p.clock; val still = !p.moving
         if (sat) {
-            a.body = Act.Body.SIT; a.x = s!!.x; a.y = s.y; a.z = s.z; a.seat = s.z; a.yaw = s.a; name = if (p.role == Role.PUBLIC) "sitwait" else "sit"; val work = p.role != Role.PUBLIC && p.role != Role.HELD
+            a.body = Act.Body.SIT; a.x = s!!.x; a.y = s.y; a.z = s.z; a.seat = s.z - plan.floor(s.x + 0.3f * cos(s.a), s.y + 0.3f * sin(s.a)); a.yaw = s.a; name = if (p.role == Role.PUBLIC) "sitwait" else "sit"; val work = p.role != Role.PUBLIC && p.role != Role.HELD
             a.bend = if (p.up) 0.10f + 1.5f * (1f - p.k) else if (work) 0.09f else 0.05f; val e = if (p.k >= 1f && !p.up) 1f else 0f
             if (e > 0f && work) work(p, c, n, q)
             else if (e > 0f && p.doing == Do.READ) { put(p.l, a, c, n, 0.36f, 0.12f, 0.36f, -c * 0.5f, -n * 0.5f, -0.86f, -n, c); put(p.r, a, c, n, 0.36f, -0.12f, 0.36f, -c * 0.5f, -n * 0.5f, -0.86f, -n, c); a.left = p.l; a.right = p.r; a.lookPitch = 0.55f }
         } else {
-            a.body = Act.Body.STAND; a.x = p.x; a.y = p.y; a.z = 0f; if (p.up) a.bend = 0.35f * p.k
+            a.body = Act.Body.STAND; a.x = p.x; a.y = p.y; a.z = plan.floor(p.x, p.y); if (p.up) a.bend = 0.35f * p.k
             if (still && s == null) when (p.doing) {
                 Do.SIP -> { cup(p, c, n, q); name = "idle" }
                 Do.POUR -> { val k = sm(p.t / 0.6f) * (1f - sm((p.t - 3.4f) / 0.5f)); put(p.r, a, c, n, 0.50f, 0.02f, if (p.t < 2f) 1.13f else 0.62f, -c * 0.2f, -n * 0.2f, 0.97f, c, n); if (k > 0.1f) a.right = p.r; a.lookPitch = 0.35f; a.bend = if (p.t > 2f && p.t < 4f) 0.22f else 0.05f; if (p.t >= 3.5f) cup(p, c, n, 0f) }
@@ -161,7 +175,7 @@ class StationCrew(val plan: StationPlan, seed: Long) {
     }
     /** at a desk: the top 0.74 high, its near edge 0.42 in front of the seat's middle */
     private fun work(p: Person, c: Float, n: Float, q: Float) {
-        val a = p.act; val top = 0.74f - a.z; val d = p.doing
+        val a = p.act; val top = 0.74f + (a.z - a.seat) - a.z; val d = p.doing
 // the fingers bent over the keys: the hand as round a ball of 6 cm lying on them
         fun type(g: Grip, s: Float, ph: Float) { val b = sin(q * 11f + ph) * sin(q * 2.3f + ph); put(g, a, c, n, 0.625f + 0.010f * sin(q * 1.7f + ph), s * 0.085f + 0.018f * sin(q * 1.3f + ph * 2f), top + 0.040f + 0.006f * max(0f, b), c * 0.10f, n * 0.10f, 0.99f, n * s + c * 0.18f, -c * s + n * 0.18f) }
         when (d) {
@@ -188,6 +202,8 @@ class StationCrew(val plan: StationPlan, seed: Long) {
         private fun hand() = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(1f, 0f, 0f), 0.012f, Grip.Kind.FLAT, slips = false)
         private fun wrap(a: Float): Float { var v = a; val p = PI.toFloat(); while (v > p) v -= 2 * p; while (v < -p) v += 2 * p; return v }
         /** what people come for: they, the desk, they ... */
+        /** who answers the radio: the headquarters' four are the voices of the shifts (core/PoliceDesk, in its order) */
+        val ROOM_HQ = listOf(Triple("Marta", true, 44), Triple("Giulia", true, 29), Triple("Sandro", false, 56), Triple("Nicola", false, 37)); val ROOM_SL = listOf(Triple("Elena", true, 33), Triple("Luca", false, 39), Triple("Elena", true, 33), Triple("Luca", false, 39))
         val CASES = listOf(
             listOf("Buongiorno. Mi hanno portato via la barca.", "Buongiorno. Che barca era?", "Un topetto blu, con il motore nuovo.", "Lasci la targa, avvisiamo subito le pattuglie."),
             listOf("Ho trovato un portafoglio sul vaporetto.", "Molto gentile. Lo registriamo e cerchiamo il proprietario."),

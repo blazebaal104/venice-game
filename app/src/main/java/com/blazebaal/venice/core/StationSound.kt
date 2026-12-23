@@ -38,6 +38,10 @@ object StationSound {
             "bars" -> { val o = FloatArray((1.3f * SR).toInt()); knock(o, 0f, 1f, floatArrayOf(148f, 402f, 988f, 1710f, 2440f), 7f, 0.8f, 0.3f, r); knock(o, 0.10f, 0.5f, floatArrayOf(820f, 2100f), 40f, 1f, 0.5f, r); norm(o, 0.7f) }
             // the rooms: four seconds that join up
             "air_hq" -> loop(4f, r) { t, w, y -> y * 2.2f + 0.05f * sin(P2 * 100f * t) + 0.02f * sin(P2 * 250f * t) + (w - y) * 0.010f }
+            // a cat's purr: a low flutter, in and out with its breath
+            "purr" -> { val o = gen(3.2f) { t, w -> val b = 0.5f + 0.5f * sin(P2 * t / 1.55f); val f = 25.5f + 1.5f * b; val u = (t * f) % 1f; (exp(-u * 7f) * sin(P2 * 118f * t) * 0.7f + w * 0.10f * exp(-u * 5f)) * (0.35f + 0.65f * b) * min(1f, t * 4f) * min(1f, (3.2f - t) * 3f) }; norm(o, 0.42f) }
+            // the court: the canal beyond the wall, the air over the roofs, a far bird now and then
+            "air_corte" -> loop(8f, r) { t, w, y -> y * 2.0f * (0.7f + 0.3f * sin(P2 * t / 8f)) + (w - y) * 0.010f + 0.030f * sin(P2 * (260f + 90f * sin(P2 * t * 0.75f)) * t.rem(2f)) * max(0f, sin(P2 * t / 2f)).pow(6) * 0.25f + (if (t.rem(4f) in 1.0f..1.35f) 0.035f * sin(P2 * 3100f * t + 9f * sin(P2 * 17f * t)) * sin(PI.toFloat() * (t.rem(4f) - 1f) / 0.35f) else 0f) }
             "air_sl" -> loop(4f, r) { t, w, y -> y * 1.2f + 0.060f * sin(P2 * 100f * t) + 0.030f * sin(P2 * 300f * t) + 0.012f * sin(P2 * 700f * t) + (w - y) * 0.006f }
             else -> ShortArray(1)
         } }

@@ -8,7 +8,7 @@ package com.blazebaal.venice.core
 import kotlin.math.*
 
 class StationPlan(val id: String, text: List<String>) {
-    class Room(val name: String, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val h: Float) {
+    class Room(val name: String, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val h: Float, /** its floor */ val z: Float = 0f) {
         fun has(x: Float, y: Float, m: Float = 0f) = x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m
         val cx get() = (x0 + x1) / 2f; val cy get() = (y0 + y1) / 2f
     }
@@ -27,14 +27,36 @@ class StationPlan(val id: String, text: List<String>) {
         val main get() = to == "out"
     }
     class Window(val view: Int, val p: FloatArray)
+    /** where the city lies as one looks out of a side of the house: the plan's point p[0..2] is the world's p[3..5], turned by p[6]; the ground out there is at p[7] in the plan's own height */
+    class Outlook(val p: FloatArray) {
+        val ground get() = p[7]; private val c = cos(p[6]); private val s = sin(p[6])
+        fun x(x: Float, y: Float) = p[3] + c * (x - p[0]) - s * (y - p[1])
+        fun y(x: Float, y: Float) = p[4] + s * (x - p[0]) + c * (y - p[1])
+        fun z(z: Float) = p[5] + z - p[2]
+        fun yaw(a: Float) = a + p[6]
+    }
+    /** rooms with no wall between them, or one of glass: pairs of names */ private val links = HashSet<String>()
+    /** the stairs: x0 y0 x1 y1, how high at the near and the far end, along x (0) or y (1) */ private val steps = ArrayList<FloatArray>()
+    val outlooks = arrayOfNulls<Outlook>(VIEWS)
+    /** the sides of the house one can see out of from [e] (x, y, z) looking along [yaw]: the window nearest the middle of the look for each, as (view, how well), best first */
+    fun outOf(from: Room?, e: FloatArray, yaw: Float, pitch: Float): List<Pair<Window, Float>> {
+        val dx = cos(yaw) * cos(pitch); val dy = sin(yaw) * cos(pitch); val dz = sin(pitch); val best = HashMap<Int, Pair<Window, Float>>()
+        for (w in windows) { if (outlooks[w.view] == null || !sees(from, roomOf(w))) continue; var m = -1f
+            for (i in 0..4) { val x = (if (i < 4) w.p[i * 3] else (w.p[0] + w.p[6]) / 2f) - e[0]; val y = (if (i < 4) w.p[i * 3 + 1] else (w.p[1] + w.p[7]) / 2f) - e[1]; val z = (if (i < 4) w.p[i * 3 + 2] else (w.p[2] + w.p[8]) / 2f) - e[2]; val d = max(0.05f, sqrt(x * x + y * y + z * z)); m = max(m, (x * dx + y * dy + z * dz) / d) }
+            if (m > 0.42f && m > (best[w.view]?.second ?: 0f)) best[w.view] = Pair(w, m) }
+        return best.values.sortedByDescending { it.second }
+    }
     class Spot(val kind: String, val x: Float, val y: Float, val z: Float, deg: Float, val kv: Map<String, Float>) { val a = Math.toRadians(deg.toDouble()).toFloat() }
     class Box(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val h: Float)
     val rooms = ArrayList<Room>(); val doors = ArrayList<Door>(); val windows = ArrayList<Window>(); val spots = ArrayList<Spot>(); val solids = ArrayList<Box>(); /** x y z, half sizes */ val lamps = ArrayList<FloatArray>()
     init {
         for (l in text) { val p = l.trim().split(' '); if (p.size < 2 || l.startsWith("#")) continue; fun f(i: Int) = p[i].toFloat()
             when (p[0]) {
-                "room" -> rooms.add(Room(p[1], f(2), f(3), f(4), f(5), f(6)))
+                "room" -> rooms.add(Room(p[1], f(2), f(3), f(4), f(5), f(6), if (p.size > 7) f(7) else 0f))
+                "link" -> links.add("${p[1]} ${p[2]}")
+                "step" -> steps.add(FloatArray(7) { f(1 + it) })
                 "door" -> doors.add(Door(p[1], f(2), f(3), f(4), f(5), f(6), p[7].toInt(), p[8]))
+                "view" -> outlooks[p[1].toInt()] = Outlook(FloatArray(8) { f(2 + it) })
                 "window" -> windows.add(Window(p[1].toInt(), FloatArray(12) { f(2 + it) }))
                 "solid" -> solids.add(Box(f(1), f(2), f(3), f(4), f(5)))
                 "lamp" -> lamps.add(FloatArray(5) { f(1 + it) })
@@ -51,10 +73,24 @@ class StationPlan(val id: String, text: List<String>) {
         for (d in doors) d.locked = !d.main && rooms.none { it.name == d.to }
     }
     fun roomAt(x: Float, y: Float, m: Float = 0.12f) = rooms.firstOrNull { it.has(x, y) } ?: rooms.firstOrNull { it.has(x, y, m) }
+    private val winRoom = HashMap<Window, Room>()
+    /** the room a window belongs to */
+    fun roomOf(w: Window): Room = winRoom.getOrPut(w) { val x = (w.p[0] + w.p[3]) / 2f; val y = (w.p[1] + w.p[4]) / 2f; rooms.minByOrNull { max(max(it.x0 - x, x - it.x1), max(it.y0 - y, y - it.y1)) }!! }
     fun spot(kind: String) = spots.firstOrNull { it.kind == kind }
     fun update(dt: Float) { for (d in doors) { val v = dt / 0.75f; d.open = if (d.want) min(1f, d.open + v) else max(0f, d.open - v) } }
     /** can the eye in room [from] see into [to]: the same, or through an open door or one with a pane */
-    fun sees(from: Room?, to: Room): Boolean { if (from == null || from === to) return true; return doors.any { (it.rooms[0] === from && it.rooms[1] === to || it.rooms[1] === from && it.rooms[0] === to) && (it.open > 0.01f || it.name in GLASS) } || doors.any { d -> val mid = if (d.rooms[0] === from) d.rooms[1] else if (d.rooms[1] === from) d.rooms[0] else null; mid != null && (d.open > 0.01f || d.name in GLASS) && doors.any { e -> e !== d && e.open > 0.01f && (e.rooms[0] === mid && e.rooms[1] === to || e.rooms[1] === mid && e.rooms[0] === to) } } }
+    fun sees(from: Room?, to: Room): Boolean {
+        if (from == null || from === to) return true
+        // through what is open, up to two openings on: an arch, a pane, a door ajar
+        for (m in rooms) if (m !== from && joined(from, m) && (m === to || m !== to && joined(m, to))) return true
+        return false
+    }
+    private fun joined(a: Room, b: Room): Boolean = "${a.name} ${b.name}" in links || "${b.name} ${a.name}" in links || doors.any { (it.rooms[0] === a && it.rooms[1] === b || it.rooms[1] === a && it.rooms[0] === b) && it.open > 0.01f }
+    /** how high the floor is here */
+    fun floor(x: Float, y: Float): Float {
+        for (q in steps) if (x > q[0] - 0.02f && x < q[2] + 0.02f && y > q[1] - 0.02f && y < q[3] + 0.02f) { val k = (if (q[6] < 0.5f) (x - q[0]) / (q[2] - q[0]) else (y - q[1]) / (q[3] - q[1])).coerceIn(0f, 1f); return q[4] + (q[5] - q[4]) * k }
+        return roomAt(x, y, 0.35f)?.z ?: 0f
+    }
 
     // ---------------------------------------------------------------- not through things
     /** moves the circle ([r]) at p[0], p[1] out of whatever it is in; [people]: x, y, r of whoever stands about */
@@ -88,7 +124,7 @@ class StationPlan(val id: String, text: List<String>) {
     // ---------------------------------------------------------------- ways: a grid of 12 cm, walked with A*, then pulled straight
     private val G = 0.12f; private val gx0 = (rooms.minOfOrNull { it.x0 } ?: 0f) - 0.4f; private val gy0 = (rooms.minOfOrNull { it.y0 } ?: 0f) - 0.4f
     private val gw = (((rooms.maxOfOrNull { it.x1 } ?: 1f) + 0.4f - gx0) / G).toInt() + 1; private val gh = (((rooms.maxOfOrNull { it.y1 } ?: 1f) + 0.4f - gy0) / G).toInt() + 1
-    private val free: BooleanArray by lazy { BooleanArray(gw * gh) { i -> val x = gx0 + (i % gw) * G; val y = gy0 + (i / gw) * G; clear(x, y, x, y, 0.24f) && (rooms.any { it.has(x, y) } || doors.any { !it.locked && abs(it.out(x, y)) < 0.3f && abs(it.along(x, y)) < it.w / 2f - 0.2f }) } }
+    private val free: BooleanArray by lazy { BooleanArray(gw * gh) { i -> val x = gx0 + (i % gw) * G; val y = gy0 + (i / gw) * G; clear(x, y, x, y, 0.24f) && (rooms.any { it.has(x, y) } || steps.any { x > it[0] && x < it[2] && y > it[1] && y < it[3] } || doors.any { !it.locked && abs(it.out(x, y)) < 0.3f && abs(it.along(x, y)) < it.w / 2f - 0.2f }) } }
     private fun cell(x: Float, y: Float): Int { val cx = ((x - gx0) / G).roundToInt().coerceIn(0, gw - 1); val cy = ((y - gy0) / G).roundToInt().coerceIn(0, gh - 1); if (free[cy * gw + cx]) return cy * gw + cx
         var best = -1; var bd = Float.MAX_VALUE; for (dy in -8..8) for (dx in -8..8) { val i = cx + dx; val j = cy + dy; if (i in 0 until gw && j in 0 until gh && free[j * gw + i]) { val q = hypot(gx0 + i * G - x, gy0 + j * G - y); if (q < bd) { bd = q; best = j * gw + i } } }; return best }
     /** the way from a to b, the points after a; null: none */
@@ -106,24 +142,27 @@ class StationPlan(val id: String, text: List<String>) {
     private fun doorOk(a: FloatArray, b: FloatArray): Boolean { for (d in doors) { val u = d.out(a[0], a[1]); val v = d.out(b[0], b[1]); if (u * v < 0f) { val k = u / (u - v); val at = d.along(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k); if (abs(at) < d.w / 2f + 0.3f && abs(at) > d.w / 2f - 0.26f) return false } }; return true }
 
     // ---------------------------------------------------------------- you
-    class You { var x = 0f; var y = 0f; var yaw = 0f; var pitch = 0f; /** the eye's height now */ var eye = EYE; var vx = 0f; var vy = 0f; /** steps taken, for the sound and the sway */ var stride = 0f; var seat: Spot? = null; var sitK = 0f; var room: Room? = null
+    class You { var x = 0f; var y = 0f; var yaw = 0f; var pitch = 0f; /** the eye's height now */ var eye = EYE; /** the floor under you, as you climb it */ var ground = 0f; var vx = 0f; var vy = 0f; /** steps taken, for the sound and the sway */ var stride = 0f; var seat: Spot? = null; var sitK = 0f; var room: Room? = null
         private var fx = 0f; private var fy = 0f
-        fun put(x: Float, y: Float, yaw: Float) { this.x = x; this.y = y; this.yaw = yaw; pitch = 0f; vx = 0f; vy = 0f; seat = null; sitK = 0f; eye = EYE }
+        fun put(x: Float, y: Float, yaw: Float) { this.x = x; this.y = y; this.yaw = yaw; pitch = 0f; vx = 0f; vy = 0f; seat = null; sitK = 0f; ground = 0f; fresh = true; eye = EYE }
+        private var fresh = true
         fun sit(s: Spot) { if (seat == null) { seat = s; fx = x; fy = y; vx = 0f; vy = 0f } }
         fun stand() { up = true }
         private var up = false
         /** [ahead], [left]: the stick, -1..1. Returns true on a footfall */
         fun update(p: StationPlan, dt: Float, ahead: Float, left: Float, people: List<FloatArray>): Boolean {
+            if (fresh) { fresh = false; ground = p.floor(x, y); eye = ground + EYE }
             val s = seat
             if (s != null) {
                 if (up) { sitK = max(0f, sitK - dt / 0.8f); if (sitK <= 0f) { seat = null; up = false; val q = floatArrayOf(fx, fy); p.push(q, R, people); x = q[0]; y = q[1] } } else { sitK = min(1f, sitK + dt / 0.9f); if (hypot(ahead, left) > 0.5f && sitK >= 1f) up = true }
-                val k = sitK * sitK * (3f - 2f * sitK); if (seat != null) { x = fx + (s.x - fx) * k; y = fy + (s.y - fy) * k; if (!up) { var d = s.a - yaw; while (d > PI) d -= 2 * PI.toFloat(); while (d < -PI) d += 2 * PI.toFloat(); if (sitK < 1f) yaw += d * (1f - exp(-dt * 5f)) } }; eye = EYE + (s.z + 0.76f - EYE) * k; return false
+                val k = sitK * sitK * (3f - 2f * sitK); if (seat != null) { x = fx + (s.x - fx) * k; y = fy + (s.y - fy) * k; if (!up) { var d = s.a - yaw; while (d > PI) d -= 2 * PI.toFloat(); while (d < -PI) d += 2 * PI.toFloat(); if (sitK < 1f) yaw += d * (1f - exp(-dt * 5f)) } }; eye = ground + EYE + (s.z - ground + 0.76f - EYE) * k; return false
             }
             val m = hypot(ahead, left); val v = SPEED * min(1f, m); val c = cos(yaw); val n = sin(yaw); val wx = if (m > 0.05f) (c * ahead - n * left) / m * v else 0f; val wy = if (m > 0.05f) (n * ahead + c * left) / m * v else 0f
             val k = 1f - exp(-dt * 9f); vx += (wx - vx) * k; vy += (wy - vy) * k; val q = floatArrayOf(x, y); var left_ = hypot(vx, vy) * dt; val steps = max(1, ceil(left_ / 0.05f).toInt()); repeat(steps) { q[0] += vx * dt / steps; q[1] += vy * dt / steps; p.push(q, R, people) }
             val mx = q[0] - x; val my = q[1] - y; val went = hypot(mx, my); x = q[0]; y = q[1]; if (dt > 0f) { val rv = went / dt; val nv = hypot(vx, vy); if (nv > 0.01f && rv < nv) { vx = mx / dt; vy = my / dt } }
-            val old = floor(stride); stride += went / 0.74f; val sp = min(1f, hypot(vx, vy) / SPEED); eye = EYE + 0.018f * sp * sin(stride * 2f * PI.toFloat()); room = p.roomAt(x, y) ?: room; return floor(stride) != old && went > 0.001f
+            val old = floor(stride); stride += went / 0.74f; val sp = min(1f, hypot(vx, vy) / SPEED); ground += (p.floor(x, y) - ground) * (1f - exp(-dt * 14f)); eye = ground + EYE + 0.018f * sp * sin(stride * 2f * PI.toFloat()); room = p.roomAt(x, y) ?: room; return floor(stride) != old && went > 0.001f
         }
     }
-    companion object { const val EYE = 1.64f; /** your half width */ const val R = 0.27f; const val SPEED = 1.75f; /** the doors one can see through */ val GLASS = setOf("staff", "operativa") }
+    companion object { /** the pictures taken of the city: 0 out of the street front, 1 out of the side with the offices, 2 the sky over a courtyard, 3 another side */ const val VIEWS = 4
+        const val EYE = 1.64f; /** your half width */ const val R = 0.27f; const val SPEED = 1.75f; /** the doors one can see through */ val GLASS = setOf("staff", "operativa", "interrogatori") }
 }

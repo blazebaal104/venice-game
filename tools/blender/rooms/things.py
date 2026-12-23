@@ -187,7 +187,7 @@ def camera_dome(x, y, z): lathe('p_white', x, y, [(.0001, z - .075), (.04, z - .
 def vent(x, y, z): boxc('p_white', x, y, z - .01, .58, .58, .01, .003, 'Z'); [boxc('p_dark', x, y - .21 + k * .07, z - .0125, .48, .022, .003) for k in range(7)]
 def sockets(x, z=.30, n=1): [plate('presa', .10, z) if False else None]; box('p_white', x - .055, 0, z, x + .055, .006, z + .075, .002, 'y'); decal('presa', x, .0065, z, w=.107, h=.074)
 def switch(x, z=1.1): box('p_white', x - .036, 0, z, x + .036, .007, z + .072, .002, 'y'); decal('interr', x, .0075, z, w=.07, h=.07)
-def wall(x0, y0, x1, y1, h, m, holes=(), low=None, low_h=1.1, skirt='p_dark', rail=None, z0=0.0):
+def wall(x0, y0, x1, y1, h, m, holes=(), low=None, low_h=1.1, skirt='p_dark', rail=None, z0=0.0, gaps=()):
     """a wall you see from its left (going from the first point to the second): holes (from, to, z0, z1) along it; low: another material up to low_h"""
     L = math.hypot(x1 - x0, y1 - y0); a = math.degrees(math.atan2(y1 - y0, x1 - x0)); full = holes; holes = [(q[0] - .045, q[1] + .045, q[2], q[3] + .045) if q[2] < .05 and q[1] - q[0] < 1.4 else q for q in holes]        # (under the door's frame)
     with at(x0, y0, a):
@@ -198,7 +198,7 @@ def wall(x0, y0, x1, y1, h, m, holes=(), low=None, low_h=1.1, skirt='p_dark', ra
                 if any(q[0] - 1e-6 <= u0 and u1 <= q[1] + 1e-6 and q[2] - 1e-6 <= z and z_ <= q[3] + 1e-6 for q in holes): continue
                 face(((u1, 0, z), (u0, 0, z), (u0, 0, z_), (u1, 0, z_)), low if low and z_ <= low_h + 1e-6 else m, gw)
         # the skirting board and the rail, broken at the doors
-        cuts = sorted([(q[0], q[1]) for q in full if q[2] < .2]); u = 0
+        cuts = sorted([(q[0], q[1]) for q in full if q[2] < .2] + list(gaps)); u = 0
         for a0, a1 in cuts + [(L, L)]:
             if a0 - u > .02:
                 if skirt: box(skirt, u, 0, z0, a0, .014, z0 + .09, .003, 'yz')
@@ -207,7 +207,7 @@ def wall(x0, y0, x1, y1, h, m, holes=(), low=None, low_h=1.1, skirt='p_dark', ra
             u = a1
 def room(name, x0, y0, x1, y1, h, floor, ceil):
     """floor and ceiling of a room, and that it is one"""
-    ROOMS.append((name, x0, y0, x1, y1, h)); quad(floor, (x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0))
+    a, b = W((x0, y0, 0)), W((x1, y1, 0)); ROOMS.append((name, min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y), h, a.z)); quad(floor, (x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0))
     if ceil: quad(ceil, (x0, y1, h), (x1, y1, h), (x1, y0, h), (x0, y0, h))
 def door(name, x, y, rz, w=.95, h=2.10, m='door_blue', kind='plain', sign=None, thick=.20, swing=1, to='', style='new'):
     """a door in a wall: x, y the middle of its foot in the middle of the wall; it looks along +y (rz). The leaf is its own piece, hinged on the left (swing 1) or right"""
