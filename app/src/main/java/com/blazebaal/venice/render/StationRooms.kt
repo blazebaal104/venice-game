@@ -30,6 +30,12 @@ class StationRoomScene(private val ctx: Context) {
         // straight across from the eye to the pane, no further aside than the pane reaches
         var s = ((cx - e[0]) * nx + (cy - e[1]) * ny + (cz - e[2]) * nz) / l; val sg = if (s < 0f) -1f else 1f; s += sg * 0.35f; return floatArrayOf(e[0] + nx / l * s, e[1] + ny / l * s, e[2] + nz / l * s)
     }
+    /** the pane of [w] as a plane, a step outside of it (past the wall it sits in), looking away from the eye [e]: nx ny nz d in the plan's frame */
+    fun paneOf(w: StationPlan.Window, e: FloatArray): FloatArray {
+        val q = w.p; var nx = (q[4] - q[1]) * (q[11] - q[2]) - (q[5] - q[2]) * (q[10] - q[1]); var ny = (q[5] - q[2]) * (q[9] - q[0]) - (q[3] - q[0]) * (q[11] - q[2]); var nz = (q[3] - q[0]) * (q[10] - q[1]) - (q[4] - q[1]) * (q[9] - q[0]); val l = sqrt(nx * nx + ny * ny + nz * nz); nx /= l; ny /= l; nz /= l
+        val cx = (q[0] + q[6]) / 2f; val cy = (q[1] + q[7]) / 2f; val cz = (q[2] + q[8]) / 2f; if ((cx - e[0]) * nx + (cy - e[1]) * ny + (cz - e[2]) * nz < 0f) { nx = -nx; ny = -ny; nz = -nz }
+        return floatArrayOf(nx, ny, nz, -(cx * nx + cy * ny + cz * nz) - 0.35f)
+    }
     /** picture [n] of the city has just been taken from [o] (the plan's frame) along [yaw], [pitch], [fov] degrees high, [asp] times as wide */
     fun look(n: Int, o: FloatArray, yaw: Float, pitch: Float, fov: Float, asp: Float) {
         for (i in 0..2) outEye[n][i] = o[i]; val c = cos(pitch); val v = Mat4.lookAt(o[0], o[1], o[2], o[0] + cos(yaw) * c, o[1] + sin(yaw) * c, o[2] + sin(pitch), 0f, 0f, 1f); Mat4.mul(Mat4.perspective(Math.toRadians(fov.toDouble()).toFloat(), asp, 0.1f, 400f), v, outVP[n])

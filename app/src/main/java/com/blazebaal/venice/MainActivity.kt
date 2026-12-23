@@ -103,7 +103,7 @@ class MainActivity : Activity(), GameActions {
         screens = ScreenView(this, this)
         root.addView(screens)
         setContentView(root)
-        hideSystemUi()
+        hideSystemUi(); keepBarsAway()
         if (!Bench.active) { Updater.check(this); Reports.check(this) }
         // while a page is open and the renderer has frozen on its blurred frame, stop the GL loop entirely (no GPU,
         // no CPU in the background); restart it the moment the page closes
@@ -340,6 +340,11 @@ class MainActivity : Activity(), GameActions {
         } }
     }
 
+    /** a swipe or a dialog brought the bars back: away with them again a moment later, wherever one is (they lay over the wall of cameras) */
+    private val barsAway = Runnable { hideSystemUi() }
+    private fun keepBarsAway() { window.decorView.setOnApplyWindowInsetsListener { v, i ->
+        val shown = if (android.os.Build.VERSION.SDK_INT >= 30) i.isVisible(WindowInsets.Type.navigationBars()) || i.isVisible(WindowInsets.Type.statusBars()) else @Suppress("DEPRECATION") (i.systemWindowInsetBottom > 0 || i.systemWindowInsetTop > 0)
+        v.removeCallbacks(barsAway); if (shown) v.postDelayed(barsAway, 1200L); v.onApplyWindowInsets(i) } }
     private fun hideSystemUi() {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)

@@ -33,6 +33,11 @@ class NetSession(private val url: String, @Volatile var name: String) {
     private var offsetN = 0
     private var minRtt = 0.0
 
+    /** who of the others is inside a building, and which: no boat, no name, nothing to bump into, only a mark on the map */
+    @Volatile var indoors: Map<Int, Protocol.Indoors> = emptyMap(); private set
+    /** the building this player is inside of, null: out on the water. Said again after every new connection */
+    @Volatile var inside: Protocol.Indoors? = null
+
     @Volatile private var ws: WsClient? = null
     @Volatile private var running = false
     private val myState = FloatArray(Protocol.STATE_F)
@@ -56,7 +61,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
         Thread({ npcLoop() }, "net-npc").apply { isDaemon = true; start() }
         Thread({ loop() }, "net-session").apply { isDaemon = true; start() }
     }
-    fun stop() { running = false; ws?.close(); ws = null; npcWs?.close(); npcWs = null; myId = -1; status = "offline" }
+    fun stop() { running = false; ws?.close(); ws = null; npcWs?.close(); npcWs = null; myId = -1; indoors = emptyMap(); status = "offline" }
 
     /** the NPC channel: the host sends its NPC boats, the others receive them; reconnects like the main one */
     private fun npcLoop() {
@@ -119,14 +124,17 @@ class NetSession(private val url: String, @Volatile var name: String) {
                 ws = c
                 c.send(Protocol.hello(name))
                 backoff = 1000L
-                var nextState = 0L; var nextNpc = 0L; var nextPing = 0L; var sentName = name
+                var nextState = 0L; var nextNpc = 0L; var nextPing = 0L; var sentName = name; var said: Protocol.Indoors? = null
                 val wake0 = wakeups
                 while (running && c.open) {
                     // dead link (pongs come every 1.5 s) or back from the background: dial again now
                     if (wakeups != wake0 || System.nanoTime() - c.lastRx > SILENT_MS * 1_000_000L) { status = "offline: riconnessione"; break }
                     val now = System.nanoTime()
                     if (now >= nextPing) { nextPing = now + (if (offsetN < 8) 250_000_000L else 1_500_000_000L); c.send(Protocol.ping(now / 1e6)) }
-                    if (myId >= 0 && myStateSet && now >= nextState) {
+                    // in or out of a building: told once, and no boat is sent from in there. Coming out, the first boat sent is a new one
+                    val at = inside
+                    if (myId >= 0 && at !== said) { c.send(if (at != null) Protocol.inside(at.kind, at.x, at.y, at.name) else Protocol.inside(0, 0f, 0f, "")); said = at; if (at == null) myStateSet = false }
+                    if (myId >= 0 && at == null && myStateSet && now >= nextState) {
                         // on a steady beat (not "66 ms after whenever the last one went": that drifted with the sleeps)
                         nextState = if (now - nextState > 200_000_000L) now + 1_000_000_000L / SEND_HZ else nextState + 1_000_000_000L / SEND_HZ
                         var st = 0.0
@@ -149,7 +157,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
 
     private fun onMessage(b: ByteArray) {
         when (val m = Protocol.read(b)) {
-            is Protocol.Msg.Welcome -> { myId = m.id; hostId = m.host; status = "online"; players.clear(); npcs.clear(); adjustClock(m.serverMs, 0.0) }
+            is Protocol.Msg.Welcome -> { myId = m.id; hostId = m.host; status = "online"; players.clear(); npcs.clear(); indoors = emptyMap(); adjustClock(m.serverMs, 0.0) }
             is Protocol.Msg.Pong -> {
                 val now = System.nanoTime() / 1e6
                 val rtt = now - m.clientMs
@@ -162,7 +170,7 @@ class NetSession(private val url: String, @Volatile var name: String) {
             is Protocol.Msg.Snap -> {
                 // each boat at the time it was there (its own stamp), not when the room happened to send it on
                 val sn = serverNow()
-                for (i in m.ids.indices) if (m.ids[i] != myId) {
+                for (i in m.ids.indices) if (m.ids[i] != myId && m.ids[i] !in indoors) {
                     players.push(m.ids[i], m.stamps[i], m.states[i], sn)
                     // how late it got here: the drawing delay follows this (mean + 3 x spread + one send interval)
                     val lag = sn - m.stamps[i]
@@ -173,7 +181,9 @@ class NetSession(private val url: String, @Volatile var name: String) {
             // a new host: keep the boats on screen (the new host adopts them, same ids; clearing here made the
             // whole traffic vanish for everyone on every host change, public lagoon included)
             is Protocol.Msg.Host -> { hostId = m.id }
-            is Protocol.Msg.Left -> players.remove(m.id)
+            is Protocol.Msg.Left -> { players.remove(m.id); if (m.id in indoors) indoors = indoors - m.id }
+            // whoever went in has no boat from this moment, and whoever comes out starts a new one at the door
+            is Protocol.Msg.Inside -> { val now = m.who - myId; for (id in now.keys + indoors.keys) if ((id in now) != (id in indoors)) players.remove(id); indoors = now }
             is Protocol.Msg.Names -> {
                 looks = m.names.filterValues { Protocol.LOOK_SEP in it }.mapValues { it.value.substringAfter(Protocol.LOOK_SEP) }
                 names = m.names.mapValues { it.value.substringBefore(Protocol.LOOK_SEP) }

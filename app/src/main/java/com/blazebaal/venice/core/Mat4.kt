@@ -56,6 +56,16 @@ object Mat4 {
         return m
     }
 
+    /** the near plane of [p] laid along a plane of the world (nx, ny, nz, d: what is drawn has n·x + d > 0; the eye is on the other side), seen through [view]:
+     *  whatever lies this side of a window's pane is cut off, the picture itself stays the same (Lengyel's oblique clipping) */
+    fun oblique(p: FloatArray, view: FloatArray, n: FloatArray) {
+        // the plane in the camera's frame: turned with it, and as far off as the eye is
+        val a = view[0] * n[0] + view[4] * n[1] + view[8] * n[2]; val b = view[1] * n[0] + view[5] * n[1] + view[9] * n[2]; val c = view[2] * n[0] + view[6] * n[1] + view[10] * n[2]
+        val d = n[3] - (a * view[12] + b * view[13] + c * view[14]); if (d >= -0.02f) return
+        val qx = ((if (a > 0f) 1f else if (a < 0f) -1f else 0f) + p[8]) / p[0]; val qy = ((if (b > 0f) 1f else if (b < 0f) -1f else 0f) + p[9]) / p[5]; val qw = (1f + p[10]) / p[14]; val k = a * qx + b * qy - c + d * qw; if (kotlin.math.abs(k) < 1e-6f) return
+        val s = 2f / k; p[2] = a * s; p[6] = b * s; p[10] = c * s + 1f; p[14] = d * s
+    }
+
     fun lookAt(ex: Float, ey: Float, ez: Float, cx: Float, cy: Float, cz: Float, ux: Float, uy: Float, uz: Float, out:FloatArray=FloatArray(16)): FloatArray {
         var fx = cx - ex; var fy = cy - ey; var fz = cz - ez
         val fl = sqrt(fx * fx + fy * fy + fz * fz); fx /= fl; fy /= fl; fz /= fl
