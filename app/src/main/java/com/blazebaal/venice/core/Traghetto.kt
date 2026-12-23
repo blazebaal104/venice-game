@@ -179,7 +179,7 @@ class Traghetto(val crossing: FerryStops.Crossing, start: FerryStops.Stop, cap: 
         /** as at every berth (core/Mooring): along the jetty, never across it */
         private val CROSS = Math.toRadians(Mooring.SLOPPY_ANGLE.toDouble()).toFloat(); private val SLOPPY = Math.toRadians(Mooring.GOOD_ANGLE.toDouble()).toFloat()
         /** what a crossing is worth: its time by the clock (casting off, the water, landing, everybody off and the next ones on) at the jobs' hourly rate */
-        fun fare(c: FerryStops.Crossing, n: Int, stars: Float) = JobRules.pay("traghetto", c.length, 22f + n * 3.2f, 0.8f + 0.1f * (stars - 1f))
+        fun fare(c: FerryStops.Crossing, n: Int, stars: Float) = JobRules.pay("traghetto", c.length, 26f + n * 4.6f, 0.8f + 0.1f * (stars - 1f))
         private val KNOCK = arrayOf("Ehi, piano!", "Ostrega, che botta!", "Tenetevi forte!", "Attento al palo!")
         private val ROUGH = arrayOf("Balla un po', eh?", "Mi tengo a lei…", "Che onda!", "Più dolce, gondoliere!")
     }
