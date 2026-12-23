@@ -1,110 +1,1580 @@
 [
 {
-"id": "87f59a49039694",
-"v": "ivo",
-"t": "Bel lavoro. Fatelo scendere.",
+"id": "7ae02334ff1238",
+"v": "tu",
+"t": "Cominciamo. Tutto quello che dice viene registrato.",
 "l": "it"
 },
 {
-"id": "0776e840957079",
-"v": "ivo",
-"t": "Bentornati a casa.",
+"id": "bbd600cacaaa43",
+"v": "luca",
+"t": "Arrivo, arrivo.",
 "l": "it"
 },
 {
-"id": "2cc2aea9baac45",
-"v": "ivo",
-"t": "Buon turno, e state attenti là fuori.",
+"id": "2268441334ed77",
+"v": "luca",
+"t": "Batteria carica per il Telelaser. Riportamela intera.",
 "l": "it"
 },
 {
-"id": "ca20e5f7f01240",
-"v": "ivo",
-"t": "Ciao, tutto tranquillo?",
+"id": "93ab62325020a6",
+"v": "luca",
+"t": "Buona guardia. E occhio alla marea.",
 "l": "it"
 },
 {
-"id": "59d861e532ad38",
-"v": "ivo",
-"t": "È tutto a posto. Potete andare.",
+"id": "55922186150aa3",
+"v": "luca",
+"t": "Buongiorno. Che barca era?",
 "l": "it"
 },
 {
-"id": "df9659f6bddad8",
-"v": "ivo",
-"t": "Eccoci, da qui ci pensiamo noi.",
+"id": "cf069653e237f5",
+"v": "luca",
+"t": "Buongiorno. La motovedetta è pronta, se ti serve.",
 "l": "it"
 },
 {
-"id": "0d672ce9f11d9b",
-"v": "ivo",
-"t": "Ehi, buon servizio.",
+"id": "241dff48dd3b45",
+"v": "luca",
+"t": "C'è un po' di roba tua, di là. La porta è aperta, guarda pure.",
 "l": "it"
 },
 {
-"id": "1d9b6145e5bec7",
-"v": "ivo",
-"t": "Guardi dove mette i piedi.",
+"id": "f7a2a372df73b9",
+"v": "luca",
+"t": "Ce l'hai già, la batteria. Una basta.",
 "l": "it"
 },
 {
-"id": "ea77cef1f1047a",
-"v": "ivo",
-"t": "Il caffè è finito, vi avverto.",
+"id": "08a73b8f4e54e5",
+"v": "luca",
+"t": "Chiamo il proprietario. Sarà contento.",
 "l": "it"
 },
 {
-"id": "98694a897ca536",
-"v": "ivo",
-"t": "La barca è pronta, serbatoio pieno.",
+"id": "5baf55c998d12e",
+"v": "luca",
+"t": "Ciao! Sei dei nostri, oggi?",
 "l": "it"
 },
 {
-"id": "104bc3c51813ff",
-"v": "ivo",
-"t": "Lo prendo io, voi tornate pure in acqua.",
+"id": "1267138f4a014a",
+"v": "luca",
+"t": "Con te in acqua si dorme tranquilli.",
 "l": "it"
 },
 {
-"id": "fba7ce1c71bc2d",
-"v": "ivo",
-"t": "Occhio alla marea, oggi sale.",
+"id": "fb3b638f398728",
+"v": "luca",
+"t": "Dimmi. Ma da questo sportello non esce niente senza firma.",
 "l": "it"
 },
 {
-"id": "5b6d77c0d84b3b",
-"v": "ivo",
-"t": "Piano, attento al bordo.",
+"id": "5fc9317f70f23a",
+"v": "luca",
+"t": "Dimmi, ma parla piano: sono in ascolto.",
 "l": "it"
 },
 {
-"id": "dab8ee630659e8",
-"v": "ivo",
-"t": "Si muova con calma. Così.",
+"id": "a9d640027ba07f",
+"v": "luca",
+"t": "Dimmi tutto.",
 "l": "it"
 },
 {
-"id": "4430fbc8f7ccef",
-"v": "ivo",
-"t": "Su, da questa parte.",
+"id": "e70d6e28eaf681",
+"v": "luca",
+"t": "Eccesso di velocità in canale?",
 "l": "it"
 },
 {
-"id": "217d7c89ac6b67",
-"v": "ivo",
-"t": "Un altro? Oggi non vi fermate più.",
+"id": "86df34ddd7bc9c",
+"v": "luca",
+"t": "Ecco chi si vede. Cominci il turno?",
 "l": "it"
 },
 {
-"id": "f6dccd00637095",
-"v": "ivo",
-"t": "Venga con me, senza storie.",
+"id": "bb9cdc707dfc75",
+"v": "luca",
+"t": "Faccia nuova. Vediamo come te la cavi.",
 "l": "it"
 },
 {
-"id": "18c98591588106",
-"v": "ivo",
-"t": "Vi stavamo aspettando. Avanti.",
+"id": "cb369028a88bd2",
+"v": "luca",
+"t": "Firma qui, poi parliamo.",
+"l": "it"
+},
+{
+"id": "4f4e870caba4af",
+"v": "luca",
+"t": "Già di ritorno? Tutto bene là fuori?",
+"l": "it"
+},
+{
+"id": "21fc9f9f4f102e",
+"v": "luca",
+"t": "Hai bisogno di qualcosa?",
+"l": "it"
+},
+{
+"id": "60cba7cc8349ae",
+"v": "luca",
+"t": "Hai visto i turni? Io a Natale lavoro.",
+"l": "it"
+},
+{
+"id": "c7743659141dcd",
+"v": "luca",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"l": "it"
+},
+{
+"id": "aac41e83382d11",
+"v": "luca",
+"t": "Il caffè della macchinetta è peggiorato.",
+"l": "it"
+},
+{
+"id": "d5ff603060155e",
+"v": "luca",
+"t": "Il comandante ha chiesto il tuo nome. È una cosa buona.",
+"l": "it"
+},
+{
+"id": "33e2ee9ac52a93",
+"v": "luca",
+"t": "Il deposito è vuoto. O sono tutti onesti, o tu sei in ferie.",
+"l": "it"
+},
+{
+"id": "c358bcd654860e",
+"v": "luca",
+"t": "Lasci la targa, avvisiamo subito le pattuglie.",
+"l": "it"
+},
+{
+"id": "729a8233a3ee67",
+"v": "luca",
+"t": "Mi dica la fondamenta, mandiamo qualcuno a vedere.",
+"l": "it"
+},
+{
+"id": "278ef30963661a",
+"v": "luca",
+"t": "Molto gentile. Lo registriamo e cerchiamo il proprietario.",
+"l": "it"
+},
+{
+"id": "318e700c077221",
+"v": "luca",
+"t": "Mosè? Sì. L'ha visto?",
+"l": "it"
+},
+{
+"id": "9dc24f3e23c1f8",
+"v": "luca",
+"t": "Nessuna lamentela su di te. Non è poco.",
+"l": "it"
+},
+{
+"id": "c97239c0152b42",
+"v": "luca",
+"t": "Niente. Una calma che mette quasi paura.",
+"l": "it"
+},
+{
+"id": "e02bdcc6ba8c48",
+"v": "luca",
+"t": "Non è un giocattolo, eh.",
+"l": "it"
+},
+{
+"id": "899b7b65e28897",
+"v": "luca",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"l": "it"
+},
+{
+"id": "16fcf205a20140",
+"v": "luca",
+"t": "Qualcuno ha preso la mia penna.",
+"l": "it"
+},
+{
+"id": "7651c4657642e7",
+"v": "luca",
+"t": "Qui da noi la radio è vecchia, ma funziona.",
+"l": "it"
+},
+{
+"id": "2c7433ac12362b",
+"v": "luca",
+"t": "Qui parlano tutti di te. Bene, per una volta.",
+"l": "it"
+},
+{
+"id": "d80de553bceab9",
+"v": "luca",
+"t": "Se cerchi il caffè, hai sbagliato porta.",
+"l": "it"
+},
+{
+"id": "670d77a6ce62e0",
+"v": "luca",
+"t": "Sei quello nuovo, vero? In bocca al lupo.",
+"l": "it"
+},
+{
+"id": "296c159b5ecc23",
+"v": "luca",
+"t": "Sono arrivate un po' di proteste su di te.",
+"l": "it"
+},
+{
+"id": "0939e845b6762e",
+"v": "luca",
+"t": "Sportello due. E la prossima volta piano.",
+"l": "it"
+},
+{
+"id": "70842783d20562",
+"v": "luca",
+"t": "Stai lavorando bene. Continua così.",
+"l": "it"
+},
+{
+"id": "502c0b7e6dc669",
+"v": "luca",
+"t": "Stanotte mare calmo, dicono.",
+"l": "it"
+},
+{
+"id": "d00a4645df0b64",
+"v": "luca",
+"t": "Ti vedo, sono qui davanti.",
+"l": "it"
+},
+{
+"id": "4189ebf6261588",
+"v": "luca",
+"t": "Turno chiuso. Lascia le chiavi, ci penso io.",
+"l": "it"
+},
+{
+"id": "87702d1111ef4e",
+"v": "luca",
+"t": "Un attimo solo, chiudo questa chiamata.",
+"l": "it"
+},
+{
+"id": "41ce2cd933b9ea",
+"v": "luca",
+"t": "Un documento, per favore. È già firmato.",
+"l": "it"
+},
+{
+"id": "9bb4b983fd8474",
+"v": "luca",
+"t": "Vacci piano con la gente, ti stanno guardando.",
+"l": "it"
+},
+{
+"id": "a13d67f701dc9d",
+"v": "elena",
+"t": "Arrivo, arrivo.",
+"l": "it"
+},
+{
+"id": "88b0943429667e",
+"v": "elena",
+"t": "Batteria carica per il Telelaser. Riportamela intera.",
+"l": "it"
+},
+{
+"id": "699028cb29bde5",
+"v": "elena",
+"t": "Buona guardia. E occhio alla marea.",
+"l": "it"
+},
+{
+"id": "ee07740298ce5e",
+"v": "elena",
+"t": "Buongiorno. Che barca era?",
+"l": "it"
+},
+{
+"id": "c694864936e3fc",
+"v": "elena",
+"t": "Buongiorno. La motovedetta è pronta, se ti serve.",
+"l": "it"
+},
+{
+"id": "b5e360f1fa7084",
+"v": "elena",
+"t": "C'è un po' di roba tua, di là. La porta è aperta, guarda pure.",
+"l": "it"
+},
+{
+"id": "cabba2177ae2c2",
+"v": "elena",
+"t": "Ce l'hai già, la batteria. Una basta.",
+"l": "it"
+},
+{
+"id": "f3dba5ccb2f746",
+"v": "elena",
+"t": "Chiamo il proprietario. Sarà contento.",
+"l": "it"
+},
+{
+"id": "d9152f0d177025",
+"v": "elena",
+"t": "Ciao! Sei dei nostri, oggi?",
+"l": "it"
+},
+{
+"id": "d5a1816e43aa87",
+"v": "elena",
+"t": "Con te in acqua si dorme tranquilli.",
+"l": "it"
+},
+{
+"id": "04ec4fc92ba60e",
+"v": "elena",
+"t": "Dimmi. Ma da questo sportello non esce niente senza firma.",
+"l": "it"
+},
+{
+"id": "389bda4c8bc69b",
+"v": "elena",
+"t": "Dimmi, ma parla piano: sono in ascolto.",
+"l": "it"
+},
+{
+"id": "e553e14b882126",
+"v": "elena",
+"t": "Dimmi tutto.",
+"l": "it"
+},
+{
+"id": "d3836439b4776a",
+"v": "elena",
+"t": "Eccesso di velocità in canale?",
+"l": "it"
+},
+{
+"id": "884e150906d60b",
+"v": "elena",
+"t": "Ecco chi si vede. Cominci il turno?",
+"l": "it"
+},
+{
+"id": "14bf4702bf928a",
+"v": "elena",
+"t": "Faccia nuova. Vediamo come te la cavi.",
+"l": "it"
+},
+{
+"id": "4ffe58879b2020",
+"v": "elena",
+"t": "Firma qui, poi parliamo.",
+"l": "it"
+},
+{
+"id": "7f8ed3adf95450",
+"v": "elena",
+"t": "Già di ritorno? Tutto bene là fuori?",
+"l": "it"
+},
+{
+"id": "4e1a1cac90f862",
+"v": "elena",
+"t": "Hai bisogno di qualcosa?",
+"l": "it"
+},
+{
+"id": "ffef3c80a1b13f",
+"v": "elena",
+"t": "Hai visto i turni? Io a Natale lavoro.",
+"l": "it"
+},
+{
+"id": "4505ef1bc93dfe",
+"v": "elena",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"l": "it"
+},
+{
+"id": "5a7ddaf8fcd678",
+"v": "elena",
+"t": "Il caffè della macchinetta è peggiorato.",
+"l": "it"
+},
+{
+"id": "a5bc45dfe680e1",
+"v": "elena",
+"t": "Il comandante ha chiesto il tuo nome. È una cosa buona.",
+"l": "it"
+},
+{
+"id": "c0625c0afb10af",
+"v": "elena",
+"t": "Il deposito è vuoto. O sono tutti onesti, o tu sei in ferie.",
+"l": "it"
+},
+{
+"id": "9a4a5a768c241c",
+"v": "elena",
+"t": "Lasci la targa, avvisiamo subito le pattuglie.",
+"l": "it"
+},
+{
+"id": "e91d889175cfd7",
+"v": "elena",
+"t": "Mi dica la fondamenta, mandiamo qualcuno a vedere.",
+"l": "it"
+},
+{
+"id": "31d43758170273",
+"v": "elena",
+"t": "Molto gentile. Lo registriamo e cerchiamo il proprietario.",
+"l": "it"
+},
+{
+"id": "4d3ec4349386a0",
+"v": "elena",
+"t": "Mosè? Sì. L'ha visto?",
+"l": "it"
+},
+{
+"id": "b59e417a81a5ee",
+"v": "elena",
+"t": "Nessuna lamentela su di te. Non è poco.",
+"l": "it"
+},
+{
+"id": "5b789f546fd921",
+"v": "elena",
+"t": "Niente. Una calma che mette quasi paura.",
+"l": "it"
+},
+{
+"id": "3d2aabe4303e8c",
+"v": "elena",
+"t": "Non è un giocattolo, eh.",
+"l": "it"
+},
+{
+"id": "d82edc86702b07",
+"v": "elena",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"l": "it"
+},
+{
+"id": "8464456513f7f2",
+"v": "elena",
+"t": "Qualcuno ha preso la mia penna.",
+"l": "it"
+},
+{
+"id": "1be653d5880b57",
+"v": "elena",
+"t": "Qui da noi la radio è vecchia, ma funziona.",
+"l": "it"
+},
+{
+"id": "3b93b955feaa27",
+"v": "elena",
+"t": "Qui parlano tutti di te. Bene, per una volta.",
+"l": "it"
+},
+{
+"id": "10a48b2c694ad6",
+"v": "elena",
+"t": "Se cerchi il caffè, hai sbagliato porta.",
+"l": "it"
+},
+{
+"id": "f77eb3f384e7d2",
+"v": "elena",
+"t": "Sei quello nuovo, vero? In bocca al lupo.",
+"l": "it"
+},
+{
+"id": "5a7a22cd92707e",
+"v": "elena",
+"t": "Sono arrivate un po' di proteste su di te.",
+"l": "it"
+},
+{
+"id": "2147ce6e6bf212",
+"v": "elena",
+"t": "Sportello due. E la prossima volta piano.",
+"l": "it"
+},
+{
+"id": "26f20b95a0772e",
+"v": "elena",
+"t": "Stai lavorando bene. Continua così.",
+"l": "it"
+},
+{
+"id": "7a4ca4223546a8",
+"v": "elena",
+"t": "Stanotte mare calmo, dicono.",
+"l": "it"
+},
+{
+"id": "25f1c22b545bc9",
+"v": "elena",
+"t": "Ti vedo, sono qui davanti.",
+"l": "it"
+},
+{
+"id": "c9644b074d5957",
+"v": "elena",
+"t": "Turno chiuso. Lascia le chiavi, ci penso io.",
+"l": "it"
+},
+{
+"id": "de2cff55c6dfe1",
+"v": "elena",
+"t": "Un attimo solo, chiudo questa chiamata.",
+"l": "it"
+},
+{
+"id": "1f067dd9839578",
+"v": "elena",
+"t": "Un documento, per favore. È già firmato.",
+"l": "it"
+},
+{
+"id": "d265eb8d793487",
+"v": "elena",
+"t": "Vacci piano con la gente, ti stanno guardando.",
+"l": "it"
+},
+{
+"id": "f654f1e5be2724",
+"v": "signora",
+"t": "Ah, è lei. Stavo leggendo il suo ultimo rapporto.",
+"l": "it"
+},
+{
+"id": "d397ce54e1859d",
+"v": "signora",
+"t": "Avanti, si sieda. Ho cinque minuti.",
+"l": "it"
+},
+{
+"id": "71b4f3942c7e87",
+"v": "signora",
+"t": "Così non va. Meno sirena e più testa.",
+"l": "it"
+},
+{
+"id": "3c45999e9c12e1",
+"v": "signora",
+"t": "Di notte il faro non serve a vedere, serve a farsi vedere.",
+"l": "it"
+},
+{
+"id": "22b6a0ec362a25",
+"v": "signora",
+"t": "Entri pure. La porta è sempre aperta, quasi sempre.",
+"l": "it"
+},
+{
+"id": "d5265ef0498d5f",
+"v": "signora",
+"t": "Faccia nuova. Vediamo come te la cavi.",
+"l": "it"
+},
+{
+"id": "38992c6a063afe",
+"v": "signora",
+"t": "Guardi la parete: c'è una cosa nuova con il suo nome.",
+"l": "it"
+},
+{
+"id": "77379c8f553148",
+"v": "signora",
+"t": "Ho sulla scrivania tre lettere di protesta. Tutte sue.",
+"l": "it"
+},
+{
+"id": "9a545f68ce2d51",
+"v": "signora",
+"t": "La città parla bene di lei. Non si monti la testa.",
+"l": "it"
+},
+{
+"id": "45d49a46f2e034",
+"v": "signora",
+"t": "Lavoro onesto. Mi aspetto qualcosa in più.",
+"l": "it"
+},
+{
+"id": "f046b941f46f14",
+"v": "signora",
+"t": "Misuri la velocità prima di accendere la sirena. Dopo rallentano tutti.",
+"l": "it"
+},
+{
+"id": "523c15a48d63d5",
+"v": "signora",
+"t": "Numeri ottimi. Continui a parlare con la gente, funziona.",
+"l": "it"
+},
+{
+"id": "65b203bd432668",
+"v": "signora",
+"t": "Quando uno scappa, non lo guardi: guardi dove il canale finisce.",
+"l": "it"
+},
+{
+"id": "4282c36d4f995e",
+"v": "signora",
+"t": "Se la rete dell'Arsenale è chiusa, passi da fuori: ci mette meno.",
+"l": "it"
+},
+{
+"id": "d01547a1e86a50",
+"v": "signora",
+"t": "Sei quello nuovo, vero? In bocca al lupo.",
+"l": "it"
+},
+{
+"id": "083c1ab092f86a",
+"v": "signora",
+"t": "Un documento in regola non vuol dire una persona in regola. Faccia domande.",
+"l": "it"
+},
+{
+"id": "9b0b122bd7855d",
+"v": "signora",
+"t": "Va bene così, ma so che può fare meglio.",
+"l": "it"
+},
+{
+"id": "79fd7f46491e11",
+"v": "piero",
+"t": "Ah, è lei. Stavo leggendo il suo ultimo rapporto.",
+"l": "it"
+},
+{
+"id": "c7abe1c2c5d273",
+"v": "piero",
+"t": "Avanti, si sieda. Ho cinque minuti.",
+"l": "it"
+},
+{
+"id": "f2da8d221e079b",
+"v": "piero",
+"t": "Così non va. Meno sirena e più testa.",
+"l": "it"
+},
+{
+"id": "a788a88e1a5825",
+"v": "piero",
+"t": "Di notte il faro non serve a vedere, serve a farsi vedere.",
+"l": "it"
+},
+{
+"id": "8fb227752389f3",
+"v": "piero",
+"t": "Entri pure. La porta è sempre aperta, quasi sempre.",
+"l": "it"
+},
+{
+"id": "de297133642ee3",
+"v": "piero",
+"t": "Faccia nuova. Vediamo come te la cavi.",
+"l": "it"
+},
+{
+"id": "d7eb5e8564e281",
+"v": "piero",
+"t": "Guardi la parete: c'è una cosa nuova con il suo nome.",
+"l": "it"
+},
+{
+"id": "e0a36a0e4aff43",
+"v": "piero",
+"t": "Ho sulla scrivania tre lettere di protesta. Tutte sue.",
+"l": "it"
+},
+{
+"id": "7544503298c5e3",
+"v": "piero",
+"t": "La città parla bene di lei. Non si monti la testa.",
+"l": "it"
+},
+{
+"id": "b47ccda0176bb0",
+"v": "piero",
+"t": "Lavoro onesto. Mi aspetto qualcosa in più.",
+"l": "it"
+},
+{
+"id": "14edc2cae4bdd1",
+"v": "piero",
+"t": "Misuri la velocità prima di accendere la sirena. Dopo rallentano tutti.",
+"l": "it"
+},
+{
+"id": "3551a03a59d66c",
+"v": "piero",
+"t": "Numeri ottimi. Continui a parlare con la gente, funziona.",
+"l": "it"
+},
+{
+"id": "dbe11c0f989c0b",
+"v": "piero",
+"t": "Quando uno scappa, non lo guardi: guardi dove il canale finisce.",
+"l": "it"
+},
+{
+"id": "be1e0c400df60b",
+"v": "piero",
+"t": "Se la rete dell'Arsenale è chiusa, passi da fuori: ci mette meno.",
+"l": "it"
+},
+{
+"id": "c3aee59232b8a0",
+"v": "piero",
+"t": "Sei quello nuovo, vero? In bocca al lupo.",
+"l": "it"
+},
+{
+"id": "8dabdd826a5492",
+"v": "piero",
+"t": "Un documento in regola non vuol dire una persona in regola. Faccia domande.",
+"l": "it"
+},
+{
+"id": "19026776820750",
+"v": "piero",
+"t": "Va bene così, ma so che può fare meglio.",
+"l": "it"
+},
+{
+"id": "5fdbad725afbee",
+"v": "marta",
+"t": "Buona guardia. E occhio alla marea.",
+"l": "it"
+},
+{
+"id": "3856fac75caa8d",
+"v": "marta",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"l": "it"
+},
+{
+"id": "924ab9da0d5b37",
+"v": "marta",
+"t": "Niente. Una calma che mette quasi paura.",
+"l": "it"
+},
+{
+"id": "4bfd09dd7d9ad3",
+"v": "marta",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"l": "it"
+},
+{
+"id": "6b3e911e4e1030",
+"v": "giulia",
+"t": "Buona guardia. E occhio alla marea.",
+"l": "it"
+},
+{
+"id": "6f1e20c590a290",
+"v": "giulia",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"l": "it"
+},
+{
+"id": "88b4154685eb72",
+"v": "giulia",
+"t": "Niente. Una calma che mette quasi paura.",
+"l": "it"
+},
+{
+"id": "d7b73e468aee3d",
+"v": "giulia",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"l": "it"
+},
+{
+"id": "78b49758d1d510",
+"v": "sandro",
+"t": "Buona guardia. E occhio alla marea.",
+"l": "it"
+},
+{
+"id": "ceaedf916b2aaf",
+"v": "sandro",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"l": "it"
+},
+{
+"id": "a2497b80f4dcde",
+"v": "sandro",
+"t": "Niente. Una calma che mette quasi paura.",
+"l": "it"
+},
+{
+"id": "4094e6a49519c1",
+"v": "sandro",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"l": "it"
+},
+{
+"id": "880735468776a3",
+"v": "nicola",
+"t": "Buona guardia. E occhio alla marea.",
+"l": "it"
+},
+{
+"id": "e99d26a2f9fb5b",
+"v": "nicola",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"l": "it"
+},
+{
+"id": "024661fce2761d",
+"v": "nicola",
+"t": "Niente. Una calma che mette quasi paura.",
+"l": "it"
+},
+{
+"id": "2f59ab7feef479",
+"v": "nicola",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"l": "it"
+},
+{
+"id": "945acaebc310b1",
+"v": "piero",
+"t": "Adesso che ho parlato, dormo meglio.",
+"l": "it"
+},
+{
+"id": "952cd2a2aaae94",
+"v": "piero",
+"t": "Agente, posso fare una telefonata?",
+"l": "it"
+},
+{
+"id": "4f7eb2df97be96",
+"v": "piero",
+"t": "Aspetto il mio numero.",
+"l": "it"
+},
+{
+"id": "f6fba96b8fe2ca",
+"v": "piero",
+"t": "Buongiorno. Mi hanno portato via la barca.",
+"l": "it"
+},
+{
+"id": "c6a5309cf15ff1",
+"v": "piero",
+"t": "Cercate ancora quel gatto rosso?",
+"l": "it"
+},
+{
+"id": "6ab08d4de4deb6",
+"v": "piero",
+"t": "Così non le dico più niente.",
+"l": "it"
+},
+{
+"id": "abfefee819cc0d",
+"v": "piero",
+"t": "D'accordo, c'ero anch'io. Ma il resto non lo so.",
+"l": "it"
+},
+{
+"id": "ef713a8503c205",
+"v": "piero",
+"t": "Devo ritirare un permesso per i lavori sul rio.",
+"l": "it"
+},
+{
+"id": "a465346eed4cb2",
+"v": "piero",
+"t": "Dormiva sulla mia barca. Come se fosse sua.",
+"l": "it"
+},
+{
+"id": "2b191e3cf33926",
+"v": "piero",
+"t": "Eh... sette chilometri di troppo.",
+"l": "it"
+},
+{
+"id": "4d6ec1ae7198be",
+"v": "piero",
+"t": "Guardi che c'è stato un malinteso.",
+"l": "it"
+},
+{
+"id": "498e3c72349491",
+"v": "piero",
+"t": "Ho trovato un portafoglio sul vaporetto.",
+"l": "it"
+},
+{
+"id": "57b770dad23b01",
+"v": "piero",
+"t": "Il letto è duro. Glielo dico per la prossima volta.",
+"l": "it"
+},
+{
+"id": "4c23030752f8c3",
+"v": "piero",
+"t": "Il mio vicino ormeggia davanti alla mia porta d'acqua.",
+"l": "it"
+},
+{
+"id": "32d89297fd7725",
+"v": "piero",
+"t": "L'ho già detto al suo collega.",
+"l": "it"
+},
+{
+"id": "355a5dbeff2c67",
+"v": "piero",
+"t": "Le dico tutto: il posto, i nomi, tutto. Sono stanco di scappare.",
+"l": "it"
+},
+{
+"id": "77c2600644074e",
+"v": "piero",
+"t": "Lei almeno ascolta. Le dico una cosa.",
+"l": "it"
+},
+{
+"id": "249b4725669bcc",
+"v": "piero",
+"t": "Lei sa se manca molto?",
+"l": "it"
+},
+{
+"id": "602c899740dee7",
+"v": "piero",
+"t": "Mi hanno detto di tornare domani, ma domani è festa.",
+"l": "it"
+},
+{
+"id": "d2d5a618240838",
+"v": "piero",
+"t": "Mi serviva un momento. Ecco com'è andata.",
+"l": "it"
+},
+{
+"id": "04279de3000204",
+"v": "piero",
+"t": "Non ho altro da dire. Aspetto l'avvocato.",
+"l": "it"
+},
+{
+"id": "a115804ebbdbe6",
+"v": "piero",
+"t": "Non so di che cosa parla.",
+"l": "it"
+},
+{
+"id": "98986b58cda900",
+"v": "piero",
+"t": "Posso avere un bicchiere d'acqua?",
+"l": "it"
+},
+{
+"id": "b86b4623d8ba6d",
+"v": "piero",
+"t": "Quanto devo stare qui dentro?",
+"l": "it"
+},
+{
+"id": "60e9d0fbedd0f0",
+"v": "piero",
+"t": "Quello che dovevo dire l'ho detto.",
+"l": "it"
+},
+{
+"id": "74c967c600529f",
+"v": "piero",
+"t": "Se fa così, sto zitto.",
+"l": "it"
+},
+{
+"id": "6db5f2be215dc0",
+"v": "piero",
+"t": "Sono qui da mezz'ora.",
+"l": "it"
+},
+{
+"id": "f696194a1fb057",
+"v": "piero",
+"t": "Un topetto blu, con il motore nuovo.",
+"l": "it"
+},
+{
+"id": "3c18431c6bd218",
+"v": "piero",
+"t": "Va bene... non è andata proprio come ho detto.",
+"l": "it"
+},
+{
+"id": "45b02754c09be9",
+"v": "piero",
+"t": "Vorrei pagare una multa.",
+"l": "it"
+},
+{
+"id": "19d0e22ac9c7b3",
+"v": "anna",
+"t": "Adesso che ho parlato, dormo meglio.",
+"l": "it"
+},
+{
+"id": "630432c4b6c9e0",
+"v": "anna",
+"t": "Agente, posso fare una telefonata?",
+"l": "it"
+},
+{
+"id": "51d0feba38dad3",
+"v": "anna",
+"t": "Aspetto il mio numero.",
+"l": "it"
+},
+{
+"id": "e3ce6229bd9f4a",
+"v": "anna",
+"t": "Buongiorno. Mi hanno portato via la barca.",
+"l": "it"
+},
+{
+"id": "dccb1e9abedcc9",
+"v": "anna",
+"t": "Cercate ancora quel gatto rosso?",
+"l": "it"
+},
+{
+"id": "99de1796a3ff57",
+"v": "anna",
+"t": "Così non le dico più niente.",
+"l": "it"
+},
+{
+"id": "91793ab719c145",
+"v": "anna",
+"t": "D'accordo, c'ero anch'io. Ma il resto non lo so.",
+"l": "it"
+},
+{
+"id": "d4ed76f38406f6",
+"v": "anna",
+"t": "Devo ritirare un permesso per i lavori sul rio.",
+"l": "it"
+},
+{
+"id": "10b29a2d6728b9",
+"v": "anna",
+"t": "Dormiva sulla mia barca. Come se fosse sua.",
+"l": "it"
+},
+{
+"id": "bb9aad8b159ab2",
+"v": "anna",
+"t": "Eh... sette chilometri di troppo.",
+"l": "it"
+},
+{
+"id": "8f5f06f33d0273",
+"v": "anna",
+"t": "Guardi che c'è stato un malinteso.",
+"l": "it"
+},
+{
+"id": "f18a5d92227293",
+"v": "anna",
+"t": "Ho trovato un portafoglio sul vaporetto.",
+"l": "it"
+},
+{
+"id": "18621b9f7bc479",
+"v": "anna",
+"t": "Il letto è duro. Glielo dico per la prossima volta.",
+"l": "it"
+},
+{
+"id": "587ca1033c2bd2",
+"v": "anna",
+"t": "Il mio vicino ormeggia davanti alla mia porta d'acqua.",
+"l": "it"
+},
+{
+"id": "11bba9ca390512",
+"v": "anna",
+"t": "L'ho già detto al suo collega.",
+"l": "it"
+},
+{
+"id": "e59aa27b128581",
+"v": "anna",
+"t": "Le dico tutto: il posto, i nomi, tutto. Sono stanco di scappare.",
+"l": "it"
+},
+{
+"id": "3a96039a1f5717",
+"v": "anna",
+"t": "Lei almeno ascolta. Le dico una cosa.",
+"l": "it"
+},
+{
+"id": "e28e90f32c169d",
+"v": "anna",
+"t": "Lei sa se manca molto?",
+"l": "it"
+},
+{
+"id": "a54c87f681d148",
+"v": "anna",
+"t": "Mi hanno detto di tornare domani, ma domani è festa.",
+"l": "it"
+},
+{
+"id": "edb2f7771f191f",
+"v": "anna",
+"t": "Mi serviva un momento. Ecco com'è andata.",
+"l": "it"
+},
+{
+"id": "3bbfb2867b9ae1",
+"v": "anna",
+"t": "Non ho altro da dire. Aspetto l'avvocato.",
+"l": "it"
+},
+{
+"id": "54feda2df2a1e5",
+"v": "anna",
+"t": "Non so di che cosa parla.",
+"l": "it"
+},
+{
+"id": "ea14b34b047415",
+"v": "anna",
+"t": "Posso avere un bicchiere d'acqua?",
+"l": "it"
+},
+{
+"id": "3cc17e76dd8c3d",
+"v": "anna",
+"t": "Quanto devo stare qui dentro?",
+"l": "it"
+},
+{
+"id": "0e83f8c3e3e778",
+"v": "anna",
+"t": "Quello che dovevo dire l'ho detto.",
+"l": "it"
+},
+{
+"id": "5381d6f5d3b9d1",
+"v": "anna",
+"t": "Se fa così, sto zitto.",
+"l": "it"
+},
+{
+"id": "a9dabba7f718de",
+"v": "anna",
+"t": "Sono qui da mezz'ora.",
+"l": "it"
+},
+{
+"id": "8718c3a3dfaa2d",
+"v": "anna",
+"t": "Un topetto blu, con il motore nuovo.",
+"l": "it"
+},
+{
+"id": "08806706be36eb",
+"v": "anna",
+"t": "Va bene... non è andata proprio come ho detto.",
+"l": "it"
+},
+{
+"id": "77938b9dc602fe",
+"v": "anna",
+"t": "Vorrei pagare una multa.",
+"l": "it"
+},
+{
+"id": "c68ff4a9332d48",
+"v": "marco",
+"t": "Adesso che ho parlato, dormo meglio.",
+"l": "it"
+},
+{
+"id": "d4821bdd8c7525",
+"v": "marco",
+"t": "Agente, posso fare una telefonata?",
+"l": "it"
+},
+{
+"id": "b395325919498c",
+"v": "marco",
+"t": "Aspetto il mio numero.",
+"l": "it"
+},
+{
+"id": "5f8e4d5a1ac3ab",
+"v": "marco",
+"t": "Buongiorno. Mi hanno portato via la barca.",
+"l": "it"
+},
+{
+"id": "95fef636ff27a6",
+"v": "marco",
+"t": "Cercate ancora quel gatto rosso?",
+"l": "it"
+},
+{
+"id": "8d584408217597",
+"v": "marco",
+"t": "Così non le dico più niente.",
+"l": "it"
+},
+{
+"id": "191f602236a799",
+"v": "marco",
+"t": "D'accordo, c'ero anch'io. Ma il resto non lo so.",
+"l": "it"
+},
+{
+"id": "312051ff2e6e58",
+"v": "marco",
+"t": "Devo ritirare un permesso per i lavori sul rio.",
+"l": "it"
+},
+{
+"id": "f14803b44fa6c3",
+"v": "marco",
+"t": "Dormiva sulla mia barca. Come se fosse sua.",
+"l": "it"
+},
+{
+"id": "81f9f456cf6865",
+"v": "marco",
+"t": "Eh... sette chilometri di troppo.",
+"l": "it"
+},
+{
+"id": "95b1b4197ce881",
+"v": "marco",
+"t": "Guardi che c'è stato un malinteso.",
+"l": "it"
+},
+{
+"id": "4c176c6d72ee72",
+"v": "marco",
+"t": "Ho trovato un portafoglio sul vaporetto.",
+"l": "it"
+},
+{
+"id": "dac1dec8cda33b",
+"v": "marco",
+"t": "Il letto è duro. Glielo dico per la prossima volta.",
+"l": "it"
+},
+{
+"id": "67575ced8a509b",
+"v": "marco",
+"t": "Il mio vicino ormeggia davanti alla mia porta d'acqua.",
+"l": "it"
+},
+{
+"id": "40aab26ac4c650",
+"v": "marco",
+"t": "L'ho già detto al suo collega.",
+"l": "it"
+},
+{
+"id": "d5d56ac1a74e58",
+"v": "marco",
+"t": "Le dico tutto: il posto, i nomi, tutto. Sono stanco di scappare.",
+"l": "it"
+},
+{
+"id": "0d4822caf04ea4",
+"v": "marco",
+"t": "Lei almeno ascolta. Le dico una cosa.",
+"l": "it"
+},
+{
+"id": "968bfa62b96387",
+"v": "marco",
+"t": "Lei sa se manca molto?",
+"l": "it"
+},
+{
+"id": "c7bdc63aa01e82",
+"v": "marco",
+"t": "Mi hanno detto di tornare domani, ma domani è festa.",
+"l": "it"
+},
+{
+"id": "3b768c771ee329",
+"v": "marco",
+"t": "Mi serviva un momento. Ecco com'è andata.",
+"l": "it"
+},
+{
+"id": "f728947ef2869f",
+"v": "marco",
+"t": "Non ho altro da dire. Aspetto l'avvocato.",
+"l": "it"
+},
+{
+"id": "fa2d3f2c3bc7df",
+"v": "marco",
+"t": "Non so di che cosa parla.",
+"l": "it"
+},
+{
+"id": "8cc5f454740d95",
+"v": "marco",
+"t": "Posso avere un bicchiere d'acqua?",
+"l": "it"
+},
+{
+"id": "43cd9ad1fb0948",
+"v": "marco",
+"t": "Quanto devo stare qui dentro?",
+"l": "it"
+},
+{
+"id": "839a6404e1cd63",
+"v": "marco",
+"t": "Quello che dovevo dire l'ho detto.",
+"l": "it"
+},
+{
+"id": "e7a9910f9ddc6d",
+"v": "marco",
+"t": "Se fa così, sto zitto.",
+"l": "it"
+},
+{
+"id": "08f517ea7e8d9c",
+"v": "marco",
+"t": "Sono qui da mezz'ora.",
+"l": "it"
+},
+{
+"id": "42b1d4b6bf091e",
+"v": "marco",
+"t": "Un topetto blu, con il motore nuovo.",
+"l": "it"
+},
+{
+"id": "57ad27c63aebb1",
+"v": "marco",
+"t": "Va bene... non è andata proprio come ho detto.",
+"l": "it"
+},
+{
+"id": "634669ae716c9d",
+"v": "marco",
+"t": "Vorrei pagare una multa.",
+"l": "it"
+},
+{
+"id": "eb13fa674f0550",
+"v": "signora",
+"t": "Adesso che ho parlato, dormo meglio.",
+"l": "it"
+},
+{
+"id": "58ef1a29e0255e",
+"v": "signora",
+"t": "Agente, posso fare una telefonata?",
+"l": "it"
+},
+{
+"id": "058316c9cebaa7",
+"v": "signora",
+"t": "Aspetto il mio numero.",
+"l": "it"
+},
+{
+"id": "3bcf5e10254281",
+"v": "signora",
+"t": "Buongiorno. Mi hanno portato via la barca.",
+"l": "it"
+},
+{
+"id": "08da4cf063d6d8",
+"v": "signora",
+"t": "Cercate ancora quel gatto rosso?",
+"l": "it"
+},
+{
+"id": "14c5065dd14713",
+"v": "signora",
+"t": "Così non le dico più niente.",
+"l": "it"
+},
+{
+"id": "0d44ef575440e1",
+"v": "signora",
+"t": "D'accordo, c'ero anch'io. Ma il resto non lo so.",
+"l": "it"
+},
+{
+"id": "e38e98c7fd2344",
+"v": "signora",
+"t": "Devo ritirare un permesso per i lavori sul rio.",
+"l": "it"
+},
+{
+"id": "66ba710396b6d0",
+"v": "signora",
+"t": "Dormiva sulla mia barca. Come se fosse sua.",
+"l": "it"
+},
+{
+"id": "05dff64852bff3",
+"v": "signora",
+"t": "Eh... sette chilometri di troppo.",
+"l": "it"
+},
+{
+"id": "2de6e06d7806f4",
+"v": "signora",
+"t": "Guardi che c'è stato un malinteso.",
+"l": "it"
+},
+{
+"id": "48041760790045",
+"v": "signora",
+"t": "Ho trovato un portafoglio sul vaporetto.",
+"l": "it"
+},
+{
+"id": "d99a5e18d7a1fe",
+"v": "signora",
+"t": "Il letto è duro. Glielo dico per la prossima volta.",
+"l": "it"
+},
+{
+"id": "21a446c35f7bf0",
+"v": "signora",
+"t": "Il mio vicino ormeggia davanti alla mia porta d'acqua.",
+"l": "it"
+},
+{
+"id": "d869c7f31e948c",
+"v": "signora",
+"t": "L'ho già detto al suo collega.",
+"l": "it"
+},
+{
+"id": "225113a939dcf0",
+"v": "signora",
+"t": "Le dico tutto: il posto, i nomi, tutto. Sono stanco di scappare.",
+"l": "it"
+},
+{
+"id": "ccbca1400321af",
+"v": "signora",
+"t": "Lei almeno ascolta. Le dico una cosa.",
+"l": "it"
+},
+{
+"id": "dc72b109308931",
+"v": "signora",
+"t": "Lei sa se manca molto?",
+"l": "it"
+},
+{
+"id": "8561c5de116f0a",
+"v": "signora",
+"t": "Mi hanno detto di tornare domani, ma domani è festa.",
+"l": "it"
+},
+{
+"id": "cdf106a3b108bc",
+"v": "signora",
+"t": "Mi serviva un momento. Ecco com'è andata.",
+"l": "it"
+},
+{
+"id": "2f6beb44271c99",
+"v": "signora",
+"t": "Non ho altro da dire. Aspetto l'avvocato.",
+"l": "it"
+},
+{
+"id": "e3cb2f01209282",
+"v": "signora",
+"t": "Non so di che cosa parla.",
+"l": "it"
+},
+{
+"id": "b03c8e0890069e",
+"v": "signora",
+"t": "Posso avere un bicchiere d'acqua?",
+"l": "it"
+},
+{
+"id": "39ea717695190f",
+"v": "signora",
+"t": "Quanto devo stare qui dentro?",
+"l": "it"
+},
+{
+"id": "92324725f8e51c",
+"v": "signora",
+"t": "Quello che dovevo dire l'ho detto.",
+"l": "it"
+},
+{
+"id": "0ccd6dcc95475e",
+"v": "signora",
+"t": "Se fa così, sto zitto.",
+"l": "it"
+},
+{
+"id": "08662477932328",
+"v": "signora",
+"t": "Sono qui da mezz'ora.",
+"l": "it"
+},
+{
+"id": "078a1df9db525d",
+"v": "signora",
+"t": "Un topetto blu, con il motore nuovo.",
+"l": "it"
+},
+{
+"id": "0babc64576590b",
+"v": "signora",
+"t": "Va bene... non è andata proprio come ho detto.",
+"l": "it"
+},
+{
+"id": "63d20fdba8659a",
+"v": "signora",
+"t": "Vorrei pagare una multa.",
 "l": "it"
 }
 ]

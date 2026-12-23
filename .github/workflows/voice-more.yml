@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 15
       matrix:
-        n: [0]
+        n: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -23,12 +23,13 @@ jobs:
         with: { python-version: '3.12' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq sox ffmpeg
       - run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts faster-whisper librosa
-      - run: python tools/audio/lab/speak_more.py ${{ matrix.n }} 1 vd out/more2
+      - run: python tools/audio/lab/speak_more.py ${{ matrix.n }} 6 vd out/more2
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'takes-more2', path: out }
+        with: { name: 'takes-more-${{ matrix.n }}', path: out }
       - name: keep
         if: always()
         run: |
           cd vd && mkdir -p takes && cp -r ../out/* takes/ && git config user.name voices && git config user.email voices@users.noreply.github.com && git add -A && git commit -qm "Takes ${{ matrix.n }}" || exit 0
           for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin voices/out && git push -q origin HEAD:voices/out && exit 0; sleep $((RANDOM % 15 + 3)); done; exit 1
+# 23 Dec: the lines spoken inside the stations
