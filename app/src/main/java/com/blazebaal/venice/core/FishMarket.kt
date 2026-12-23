@@ -23,6 +23,11 @@ object Pescheria {
     fun wy(lx: Float, ly: Float) = y + lx * sin(rot) + ly * cos(rot)
     /** the mooring point: the stage's outer edge before its steps, looking out on the canal */
     fun point() = CallPoint(wx(STEPS, EDGE), wy(STEPS, EDGE), sin(rot), -cos(rot), 1, "Pescheria di Rialto", (X1 - X0) / 2)
+    /** the fishermen's berth along the stage, and the way in and out before it: no parked boat, taxi or gondola (x, y, radius: core/Moorings.keepClear), no traffic (core/Obstacles.reserved) */
+    fun clear() = FloatArray(12).also { k -> for ((i, q) in floatArrayOf(-1f, 6f, 12f, 19f).withIndex()) { k[i * 3] = wx(q, EDGE - 4f); k[i * 3 + 1] = wy(q, EDGE - 4f); k[i * 3 + 2] = 14f } }
+    fun berth() = floatArrayOf(wx(STEPS, EDGE - 2.2f), wy(STEPS, EDGE - 2.2f), rot, (X1 - X0) / 2 + 2f, 2.0f)
+    /** what marks it: a painted pole at each end of the stage, the board between them */
+    const val POLE_A = X0 - 0.55f; const val POLE_B = X1 + 0.55f; const val POLE_Y = EDGE - 0.25f; const val SIGN_X = 12.45f; const val SIGN_Y = -3.35f
     /** the stage as a solid box in the water (core/Obstacles' format) */
     fun box() = floatArrayOf(wx(STEPS, (EDGE - 0.2f) / 2), wy(STEPS, (EDGE - 0.2f) / 2), rot, (X1 - X0) / 2, (-EDGE - 0.2f) / 2)
 }

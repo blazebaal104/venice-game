@@ -45,7 +45,7 @@ object FishingRun {
     fun takeCues(): Int { val c = cues; cues = 0; return c }
 
     // ---- what the player does (any thread)
-    private enum class Ask { PREPARE, TAP, CHARGE, RELEASE, STRIKE, RETRIEVE, STOP, KEEP, FREE, MOOR, LEAVE, MARKET, NET, TRAP, HAUL, TUG, GOOD, ALL }
+    private enum class Ask { PREPARE, TAP, CHARGE, RELEASE, STRIKE, RETRIEVE, STOP, KEEP, FREE, MOOR, LEAVE, MARKET, NET, TRAP, HAUL, TUG, GOOD, ALL, SCOOP }
     private val asks = java.util.concurrent.ConcurrentLinkedQueue<Ask>()
     private fun ask(a: Ask) { if (on) asks.add(a) }
     /** "Prepara la canna" */
@@ -63,6 +63,9 @@ object FishingRun {
     fun retrieve() = ask(Ask.RETRIEVE)
     /** the fight: REEL held; the rod left (+1) .. right (-1) */
     fun reel(held: Boolean) { f.reeling = held }
+    /** the net: where the hoop is wanted, moved by a drag (parts of the reach along the boat and outwards), and up with it */
+    fun net(dx: Float, dy: Float) { val l = f.landing; l.aimX = (l.aimX + dx).coerceIn(-0.95f, 0.95f); l.aimO = (l.aimO + dy).coerceIn(0f, 1f) }
+    fun scoop() = ask(Ask.SCOOP)
     fun rod(k: Float) { f.rodWant = k.coerceIn(-1f, 1f) }
     /** "Smetti di pescare" */
     fun quit() = ask(Ask.STOP)
@@ -134,7 +137,7 @@ object FishingRun {
             Ask.NET -> if (gear.laying) gear.endNet(System.currentTimeMillis(), gv) else if (!away) { if (m != null || !wide(x, y)) Events.post("QUI È TROPPO STRETTO", Events.WARN, "la rete va calata in laguna aperta", cooldownMs = 0) else if (gear.lay(x, y, gv)) Events.post("RETE IN ACQUA", Events.INFO, "vai avanti piano, si stende dietro di te", cooldownMs = 0) }
             Ask.TRAP -> if (!away && !gear.laying && still(v)) { if (m != null) Events.post("NON AL MERCATO", Events.WARN, "cala la nassa sul bordo di un canale", cooldownMs = 0) else gear.drop(x, y, h, depth(x, y)) }
             Ask.HAUL -> if (!away && !gear.laying && still(v)) { if (f.holdKg >= f.holdCap - 0.05f) Events.post("GHIACCIAIA PIENA", Events.WARN, "vendi prima il pescato", cooldownMs = 0) else gear.haul(x, y, h, depth(x, y), System.currentTimeMillis(), hour, month, f.zones.nearest(x, y)?.ground) }
-            Ask.TUG -> gear.tug(); Ask.GOOD -> sorted(false); Ask.ALL -> sorted(true)
+            Ask.SCOOP -> f.landing.lift(); Ask.TUG -> gear.tug(); Ask.GOOD -> sorted(false); Ask.ALL -> sorted(true)
             Ask.MARKET -> if (!f.away && !visit.busy) { toMarket = !toMarket; full = true }
         }
         if (f.phase == Fishing.Phase.CHARGE) f.aim = aim.coerceIn(-Fishing.AIM, Fishing.AIM)

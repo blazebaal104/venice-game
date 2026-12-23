@@ -112,6 +112,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
             Phase.BITE -> pull(rf(b.pull), pk)
             Phase.FIGHT -> fight(b, pk)
             Phase.CARD -> card(b)
+            Phase.LAND -> scoop(b, pk)
             else -> if (f.canHasten) shaded("Tocca per fare prima", b.arcX, lay.h - lay.margin - 12 * s, 240 * s, 12f, Theme.TEXT)
         }
         if (f.learning) lesson(rf(b.learn), ph)
@@ -202,6 +203,12 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
         ink.stroke.color = Color.rgb(10, 40, 56); ink.stroke.strokeWidth = 4 * s; c.drawLine(kx + 6 * s * f.rod, my + 10 * s, kx - 8 * s * f.rod, my - 11 * s, ink.stroke)
     }
 
+    /** what to do with the net, in as few words as it takes; nothing over the fish itself */
+    private fun scoop(b: FishBoxes, pk: Float) {
+        val l = f.landing; val t = when (l.step) { Landing.Step.AIM -> if (netId < 0) "TRASCINA: PORTA IL GUADINO SOTTO IL PESCE" else "LASCIA PER ALZARE"; Landing.Step.LIFT -> ""; Landing.Step.BACK -> "MANCATO! RIPROVA"; else -> "" }
+        if (t.isNotEmpty()) shaded(t, b.arcX, b.lay.h - b.lay.margin - 14 * s, b.lay.w * 0.6f, 16f, if (netId >= 0) mix(gold, Color.WHITE, 0.4f * pk) else Theme.TEXT)
+    }
+    private var netId = -1; private var netX = 0f; private var netY = 0f
     private fun lesson(r: RectF, ph: Phase) {
         val (n, t) = when (ph) {
             Phase.STANCE, Phase.CHARGE -> "1 · IL LANCIO" to "Tieni premuto: l'arco si riempie. Trascina di lato per mirare e lascia nel tratto d'oro."
@@ -271,6 +278,7 @@ class FishingHud(private val ink: Ink, private val ctx: Context, private val tic
             Phase.STANCE -> if (castId < 0) { castId = id; castX = x; FishingRun.charge() }
             Phase.WAIT -> if (on(b.retrieve)) { tick(); FishingRun.retrieve() } else { swipeId = id; swipeY = y }
             Phase.BITE -> FishingRun.strike()
+            Phase.LAND -> if (netId < 0) { netId = id; netX = x; netY = y }
             Phase.FIGHT -> {
                 val o = b.reel; val r = b.rod
                 // the reel answers a little outside its edge: nobody looks at a thumb in a fight

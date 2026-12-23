@@ -138,7 +138,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
             solidsT = 0.5f; solids.clear(); pierPolys.clear()
             val (tx, ty) = world.tileCoords(px, py)
             for (j in ty - 2..ty + 2) for (i in tx - 2..tx + 2) world.tilePiers(i, j)?.let { (b, p) -> solids.addAll(b); pierPolys.addAll(p) }
-            for (l in arrayOf(Obstacles.stops, Obstacles.boats, moored)) for (o in l) if (abs(o[0] - px) < 520f && abs(o[1] - py) < 520f) solids.add(o)
+            for (l in arrayOf(Obstacles.stops, Obstacles.boats, moored, Obstacles.reserved)) for (o in l) if (abs(o[0] - px) < 520f && abs(o[1] - py) < 520f) solids.add(o)
         }
         spawnT -= dt
         warmT += dt

@@ -274,7 +274,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         // the taxi's call points: no boat is ever moored in front of one (the taxi moors there)
         "I punti dei taxi" to { try {
             val pts = CallPoint.parse(ctx.assets.open("taxi_points.txt").bufferedReader().readLines()) + FerryStops.stops.map { CallPoint(it.berthX, it.berthY, it.nx, it.ny, 0, it.name) }
-            Moorings.keepClear = FloatArray(pts.size * 3 + Workshop.SITES.size * 6).also { k -> for ((i, q) in pts.withIndex()) { k[i * 3] = q.x; k[i * 3 + 1] = q.y; k[i * 3 + 2] = 17f }
+            Obstacles.reserved = listOf(com.blazebaal.venice.core.Pescheria.berth())
+            Moorings.keepClear = com.blazebaal.venice.core.Pescheria.clear() + FloatArray(pts.size * 3 + Workshop.SITES.size * 6).also { k -> for ((i, q) in pts.withIndex()) { k[i * 3] = q.x; k[i * 3 + 1] = q.y; k[i * 3 + 2] = 17f }
                 // and the water in front of the workshops' doors (the way in and out)
                 var o = pts.size * 3
                 for (ws in Workshop.SITES) for (d in floatArrayOf(-6f, -22f)) { k[o] = ws.wx(d, 0f); k[o + 1] = ws.wy(d, 0f); k[o + 2] = 16f; o += 3 } }
@@ -3518,7 +3519,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // the character creator: a photo studio instead of the city (which keeps streaming in behind it)
             streamer.update(boat.x, boat.y, cos(boat.heading), sin(boat.heading), 2)
             GameState.tilesLoaded = streamer.tiles.size; GameState.tilesWanted = streamer.wanted
-            GameState.loading = streamer.tiles.size < min(4, streamer.wanted)
+            GameState.loading = streamer.lacking
             Audio.menu = true
             drawStudio(dt)
             SelfTest.gl("studio", Controls.charLook.preset)
@@ -3530,7 +3531,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             // chunks around the start position stream in, so "Gioca" drops you straight into a loaded Venice
             streamer.update(boat.x, boat.y, cos(boat.heading), sin(boat.heading), 2)
             GameState.tilesLoaded = streamer.tiles.size; GameState.tilesWanted = streamer.wanted
-            GameState.loading = streamer.tiles.size < min(4, streamer.wanted)
+            GameState.loading = streamer.lacking
             Audio.menu = true
             updateAtmosphere(dt)
             drawMenu(dt)
@@ -4107,7 +4108,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (camShot < 0) { streamer.update(camX, camY, cos(yaw) + lead*cos(boat.heading), sin(yaw) + lead*sin(boat.heading), if (boat.speedKmh() > 60f) 2 else 1)
         Bench.sec(0)
         GameState.tilesLoaded = streamer.tiles.size; GameState.tilesWanted = streamer.wanted
-        GameState.loading = streamer.tiles.size < min(4, streamer.wanted) }
+        GameState.loading = streamer.lacking }
 
         val bm = boatModel(playerHull)
         Bench.sec(1)

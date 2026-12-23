@@ -1161,6 +1161,7 @@ private fun Suite.define() {
     stationLifeTests(assets, world) { n, f -> test(n, f) }
     perfTests(world, ::test)
     fishMarketTests(assets, world) { n, f -> test(n, f) }
+    landingTests { n, f -> test(n, f) }
     test("jobs: every base is on the water, every destination a job can send you to has a way there its boat fits through") {
         JobRules.parse(File(assets, "jobs/jobs.txt").readText())
         val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
