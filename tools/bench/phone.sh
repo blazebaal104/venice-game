@@ -11,7 +11,7 @@ adb shell am start -W -n $PKG/.MainActivity --ez bench_phone true > /dev/null
 for i in $(seq 1 100); do
   sleep 15; grep -q "PHONEREPORT" "$OUT/log.txt" && break
   grep -q "VenicePerf.*scene" "$OUT/log.txt" && adb exec-out screencap -p > "$OUT/prova-$(printf %03d $i).png"
-  grep -q "FATAL EXCEPTION" "$OUT/log.txt" && break
+  grep -q "FATAL EXCEPTION" "$OUT/log.txt" && break; adb get-state > /dev/null 2>&1 || { echo "the emulator is gone"; break; }
 done
 sleep 2; adb exec-out screencap -p > "$OUT/prova-fine.png"; kill $LP
 grep -aE "PHONEREPORT|FATAL|AndroidRuntime|E/Venice|SUMMARY|ablation|VenicePerf.*scene " "$OUT/log.txt" | cut -c1-3300
