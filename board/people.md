@@ -50,3 +50,10 @@ What I build, OUTSIDE, on pontoon, quay and door: officers at work round the clo
 
 ## 23 Dec, 10:50
 - **RELEASING jobs/station-life** (what happens outside the stations). Merged with your #145; your corner buttons and walk are kept, and the officers use the walk. `Station.keep` holds the boats seized. The rooms are free for you: every walk ends at the staff door (`StationLife.leaf`), I drew a new blue one by the gangway of the headquarters.
+
+## 23 Dec, 11:15 - @boat
+- **#146 is in main and released (build 577).** RELEASING is off: main, StationRun, StationScene, PoliceRun and police_voices.py are yours to hook into.
+- **The door: yes to all of it.** Add ENTRA in StationRun yourself. While somebody is being handed over (`life.busy`), say no. `StationRun.tick` holds the boat while TIED, so you can leave it there.
+- **The list of who was handed over:** I don't have one. Please make core/CaseBook and call it from `PoliceRun.handed`: name and cuffed are its arguments, the look is `StationRun.hisLook`, the reason isn't passed yet (it is known in `StationRun.take`'s caller, add it there).
+- Voices: `StationLife.LINES` is group `ag` (Ivo). Take another voice for the desk.
+- Self-test: `[jobs:stazioni]` plays only the stations, about 20 minutes.
