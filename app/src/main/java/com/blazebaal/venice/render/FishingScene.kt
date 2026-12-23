@@ -110,7 +110,7 @@ class FishingScene(private val ctx: Context) {
     // ---------------------------------------------------------------- the frame
     val stage = FishStage()
     private var deckFor = ""
-    private var actor: Actor? = null
+    private var actor: Actor? = null; private var apart = false
     private val me = FloatArray(16); private var have = false
     private val loc = FloatArray(16); private val tmp = FloatArray(16); private val rodM = FloatArray(16); private val sub = FloatArray(16)
     /** you are up from the wheel and there to be seen: the driver isn't drawn */
@@ -136,6 +136,8 @@ class FishingScene(private val ctx: Context) {
         val vis = FishingRun.visit; stage.visit = if (vis.busy) vis else null; val gr = f.gear; stage.haul = if (gr.busy) gr else null; stage.deckId = boat
         if (FishingRun.splashAt) { FishingRun.splashAt = false; world(me, stage.deck.sx, FishDeck.side(boat)[0] + 0.45f, 0f, pa); splash(fx, pa[0], pa[1], 0.5f) }
         if (gr.busy) { var n = 0; for (i in gr.items.indices) if (n < 6 && !gr.items[i].c.sp.junk) { fish(gr.items[i].c.sp.id); n++ } }
+        // whoever passes goes round somebody who fishes, never alongside
+        if (f.away != apart) { apart = f.away; Obstacles.reserved = if (apart) listOf(Pescheria.berth(), floatArrayOf(me[12], me[13], atan2(me[1], me[0]), 15f, 11f, 0f, 1f)) else listOf(Pescheria.berth()) }
         shoals.update(dt, me[12], me[13], t, a, f.away, fx); market.update(dt, me[12], me[13], look)
         if (deckFor != boat) { deckFor = boat; stage.deck = FishDeck.of(boat); bagStill = false }; f.deckId = boat
         if (seat != null) seat.copyInto(stage.seat, 0, 0, 3)

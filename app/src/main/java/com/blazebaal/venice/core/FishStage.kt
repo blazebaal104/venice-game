@@ -9,7 +9,7 @@ import kotlin.math.*
 
 class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
     companion object {
-        const val PREPARE_S = 11.4f; const val REBAIT_S = 3.4f; const val PICK_S = 1.5f; const val STOW_S = 2.8f; /** with a fish for the ice: down on a knee and up again */ const val ICE_S = 5.0f; const val PACK_S = 6.2f
+        const val PREPARE_S = 11.4f; const val REBAIT_S = 3.4f; const val PICK_S = 2.4f; const val STOW_S = 2.8f; /** with a fish for the ice: down on a knee and up again */ const val ICE_S = 5.0f; const val PACK_S = 6.2f
         private fun sm(u: Float): Float { val x = u.coerceIn(0f, 1f); return x * x * (3f - 2f * x) }
         private fun ramp(t: Float, a: Float, b: Float) = sm((t - a) / (b - a))
         /** there and back: up over a..b, down over c..d */
@@ -284,11 +284,11 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         val b = deck.bait
         when {
             t < 2.6f -> wide(t, sd)
-            t < 5.4f -> shotAt(1.9f - 0.3f * ramp(t, 2.6f, 5.4f), 1.15f, 1.35f, lerp((rest[0] + rodP[0]) / 2f, bx, ramp(t, 3.9f, 4.6f)), lerp((rest[1] + rodP[1]) / 2f, by, ramp(t, 3.9f, 4.6f)), deck.floor + 0.65f + 0.35f * ramp(t, 3.9f, 4.6f), 50f, 3.0f)
+            t < 5.4f -> { val c = cos(out); val s = sin(out); shotOf(deck.sx + c * 2.1f - s * 0.9f, deck.sy + s * 2.1f + c * 0.9f, deck.floor + 1.5f, lerp(bx, rodP[0], 0.3f), lerp(by, rodP[1], 0.3f), deck.floor + 1.02f, 50f, 3.0f) }
             t < 6.8f -> { // up again with the fingers that hold the bait
                 val k = ramp(t, 5.9f, 6.3f); shotAt(1.05f, 0.55f, 1.35f, pin.p[0], pin.p[1], pin.p[2] + 0.08f, 44f, 3.2f + 5f * k) }
-            t < 8.4f -> shotAt(0.78f, 0.30f, 1.30f, hook[0], hook[1], hook[2] + 0.02f, 30f, 3.6f)
-            t < 9.8f -> shotAt(0.75f, 0.62f, 1.18f, rodP[0], rodP[1], rodP[2] - 0.05f, 32f, 3.2f)
+            t < 8.4f -> shotAt(1.10f, -0.25f, 1.38f, lerp(hook[0], bx, 0.2f), lerp(hook[1], by, 0.2f), hook[2] - 0.02f, 42f, 3.6f)
+            t < 9.8f -> shotAt(1.35f, -0.55f, 1.30f, lerp(rodP[0], bx, 0.3f), lerp(rodP[1], by, 0.3f), rodP[2], 44f, 3.2f)
             else -> behind(out, 3.0f)
         }
     }
@@ -334,12 +334,12 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         // after a fish the rod lies in the boat: pick it up first
         val t = if (down) t0 - PICK_S else t0; val rx = facing(rest[0], rest[1]); val bz = facing(deck.bait[0], deck.bait[1])
         if (down) {
-            val lead = bump(t0, 0.05f, 0.7f, 0.8f, 1.4f); val yaw = lerpA(lerpA(y0, rx, ramp(t0, 0f, 0.6f)), out, ramp(t0, 1.0f, 1.9f))
-            if (iced) stepTo(deck.ice[0], deck.ice[1], 1f - ramp(t0, 0f, 0.7f), yaw, ICE_GAP) else stepTo(rest[0], rest[1], lead, yaw)
+            val lead = bump(t0, 0.05f, 0.7f, 0.8f, 1.4f); val yaw = lerpA(y0, out, ramp(t0, 0.1f, 1.3f))
+            if (iced) stepTo(deck.ice[0], deck.ice[1], 1f - ramp(t0, 0.05f, 1.4f), yaw, ICE_GAP) else standAt(yaw)
             act.twist = lerp(tw0, 0f, ramp(t0, 0f, 0.4f)); act.lean = lerp(ln0, 0f, ramp(t0, 0f, 0.4f))
-            elev = lerp(1.05f, STANCE_E, ramp(t, 2.5f, 3.3f)); side = LEFTW; fwd = AHEAD; left = LEFT0; high = HOLD; fromRest(ramp(t0, 0.75f, 1.5f))
+            elev = lerp(1.05f, STANCE_E, ramp(t, 2.5f, 3.3f)); side = LEFTW; fwd = AHEAD; left = LEFT0; high = HOLD; fromRest(ramp(t0, 1.65f, 2.5f))
             act.bend = 0f
-            if (t0 > 0.35f) leftOnRod()
+            if (t0 > 1.15f) leftOnRod()
         } else {
             standAt(lerpA(y0, out, ramp(t, 0f, 0.6f)))
             act.twist = lerp(tw0, 0f, ramp(t, 0f, 0.4f)); act.lean = lerp(ln0, 0f, ramp(t, 0f, 0.4f))
@@ -598,7 +598,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         fromRest(1f - ramp(t, 0.8f, 2.0f)); if (t < 2.1f) leftOnRod()
         hookHangs(); baited = false; bail = 0f
         // back the way you came, facing where you go, and down on the seat
-        if (t > 2.4f) { walk(1f - ramp(t, 3.0f, 5.5f), rx); act.yaw = lerpA(act.yaw, act.yaw + 3.1f, bump(t, 2.4f, 3.05f, 5.0f, 5.5f)); if (t > 5.6f) sit() }
+        if (t > 2.4f) { walk(1f - ramp(t, 2.7f, 5.5f), rx); act.yaw = lerpA(act.yaw, act.yaw + 3.1f, bump(t, 2.4f, 3.05f, 5.0f, 5.5f)); if (t > 5.6f) sit() }
         wide(1f, sd)
     }
 }

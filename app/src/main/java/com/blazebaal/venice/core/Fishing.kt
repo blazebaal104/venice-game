@@ -225,7 +225,7 @@ class Fishing(seed: Long = System.nanoTime()) {
         fun at(s: Float, w: What) { if (was < s && t >= s) ev.add(Ev.Cue(w)) }
         when (phase) {
             Phase.PREPARE -> { at(3.7f, What.GRIP); at(9.5f, What.BAIL) }
-            Phase.REBAIT -> { if (rodDown) at(0.75f, What.GRIP); at(2.65f + (if (rodDown) FishStage.PICK_S else 0f), What.BAIL) }
+            Phase.REBAIT -> { if (rodDown) at(1.65f, What.GRIP); at(2.65f + (if (rodDown) FishStage.PICK_S else 0f), What.BAIL) }
             Phase.WAIT -> if (castT < RodTrack.WIND && castT + dt >= RodTrack.WIND) ev.add(Ev.Cue(What.BAIL))
             Phase.CHARGE -> castT = RodTrack.windUp(t)
             Phase.STOW -> if (kept) at(2.75f, What.ICE) else at(1.62f, What.RELEASE)

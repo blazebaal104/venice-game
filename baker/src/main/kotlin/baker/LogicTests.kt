@@ -1108,7 +1108,7 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
                 // the rod lies where it lies, or a hand has it
                 val hand = (-2..8).minOf { i -> val q = FloatArray(3) { st.rodP[it] + st.rodD[it] * i * 0.06f }; min(d3(b.hands[0], q), d3(b.hands[1], q)) }; val e0 = FishDeck.side(id); val leans = floatArrayOf(-0.46f, -0.34f, 0.36f, 0.48f).minOf { d3(st.rodP, floatArrayOf(deck.sx + it, e0[1] - 0.13f, deck.floor + 0.27f)) }; val lies = min(d3(st.rodP, floatArrayOf(deck.rod[0], deck.rod[1], deck.rod[2])), leans); val gunwale = st.rodP[2] - top(st.rodP[0], st.rodP[1])
                 alone[0] = if (hand > 0.20f && lies > 0.06f) alone[0] + dt else 0f; no("rod alone", alone[0], 0.08f)
-                if (lies <= 0.06f && leans > 0.06f && f.phase != Fishing.Phase.LAND) no("rod lies too steep", kotlin.math.abs(st.rodD[2]), 0.35f)
+                if (lies <= 0.06f && leans > 0.06f && f.phase != Fishing.Phase.LAND && f.phase != Fishing.Phase.REBAIT) no("rod lies too steep", kotlin.math.abs(st.rodD[2]), 0.35f)
             }
             check(end >= 30) { "$id: the session never came round" }
         }

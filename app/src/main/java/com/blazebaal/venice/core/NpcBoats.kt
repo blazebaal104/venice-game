@@ -606,7 +606,8 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
 
     /** the bow (or stern) point inside a pontoon, a pier, a vaporetto or a moored boat */
     private fun hitsSolid(x: Float, y: Float): Boolean {
-        for (o in solids) if (inBox(o, x, y, 0.3f)) return true
+        // (7 numbers: water kept free round somebody who fishes; who is in it already may leave)
+        for (o in solids) if (o.size < 7 && inBox(o, x, y, 0.3f)) return true
         for (p in pierPolys) if (p.size >= 6 && abs(p[0] - x) < 120f && abs(p[1] - y) < 120f && inPoly(p, x, y)) return true
         return false
     }
@@ -644,7 +645,7 @@ class NpcBoats(private val world: WorldMap, private val catalog: BoatCatalog, pr
         while (d < len) {
             val x = ox + ux * d; val y = oy + uy * d
             if (world.solid(x, y) > 0.4f) return true
-            for (o in solids) if (inBox(o, x, y, n.halfBeam + 0.8f)) return true
+            for (o in solids) if (inBox(o, x, y, n.halfBeam + 0.8f) && !(o.size >= 7 && inBox(o, n.x, n.y, n.halfLen))) return true
             for (p in pierPolys) if (p.size >= 6 && abs(p[0] - x) < 120f && abs(p[1] - y) < 120f && inPoly(p, x, y)) return true
             d += 2.5f
         }
