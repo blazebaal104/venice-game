@@ -1,0 +1,1937 @@
+[
+{
+"id": "c808463588a628",
+"v": "giulia",
+"t": "Pattuglia uno, attenzione.",
+"acc": 0.88,
+"pace": 14.7,
+"tries": 1,
+"heard": " Patuglia 1, attenzione."
+},
+{
+"id": "8d7c9d8b62afd2",
+"v": "giulia",
+"t": "Pattuglia uno, basta così. Ritiratevi, siete stati colpiti.",
+"acc": 0.93,
+"pace": 14.1,
+"tries": 1,
+"heard": " Patulia 1 basta così, ritiratevi siete stati colpiti"
+},
+{
+"id": "9799733f6c1b41",
+"v": "giulia",
+"t": "Pattuglia uno, centrale operativa. Qui Giulia, vi seguo io.",
+"acc": 0.93,
+"pace": 13.0,
+"tries": 1,
+"heard": " Patulia 1, centrale operativa. Qui Giulia vi seguo io."
+},
+{
+"id": "72adc454cf5976",
+"v": "giulia",
+"t": "Pattuglia uno, di nuovo Giulia. Si ricomincia.",
+"acc": 0.93,
+"pace": 13.5,
+"tries": 1,
+"heard": " Patuglia 1, di nuovo Giulia, si ricomincia."
+},
+{
+"id": "cae930329af45c",
+"v": "giulia",
+"t": "Pattuglia uno, è lui. A bordo sono in due, forse in tre.",
+"acc": 0.83,
+"pace": 12.4,
+"tries": 1,
+"heard": " Patuglia 1 è lui.  A bordo sono in 2, forse in 3."
+},
+{
+"id": "07f39eeff801e3",
+"v": "giulia",
+"t": "Pattuglia uno, Giulia. Vi ho sullo schermo.",
+"acc": 0.92,
+"pace": 14.3,
+"tries": 2,
+"heard": " Patuglia 1, Giulia. Vi ho sullo schermo."
+},
+{
+"id": "1e14ae16ab7137",
+"v": "giulia",
+"t": "Pattuglia uno, mi ricevete?",
+"acc": 0.88,
+"pace": 17.6,
+"tries": 1,
+"heard": " Patuglia 1 mi ricevete?"
+},
+{
+"id": "7b35a171cfe5be",
+"v": "giulia",
+"t": "Perfetto, intervento chiuso.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Perfetto, intervento chiuso."
+},
+{
+"id": "ed56118e62a54d",
+"v": "giulia",
+"t": "persona caduta in acqua,",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " persona caduta in acqua?"
+},
+{
+"id": "0dfdf47675a7ee",
+"v": "giulia",
+"t": "persone a bordo,",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Persone a bordo."
+},
+{
+"id": "6e5bc1c6056746",
+"v": "giulia",
+"t": "persone in acqua.",
+"acc": 1.0,
+"pace": 19.9,
+"tries": 1,
+"heard": " persone in acqua"
+},
+{
+"id": "e093adbf85a037",
+"v": "giulia",
+"t": "Prendete almeno chi li guida.",
+"acc": 1.0,
+"pace": 20.5,
+"tries": 1,
+"heard": " Prendete almeno chi li guida."
+},
+{
+"id": "0f2a61ab1b31a3",
+"v": "giulia",
+"t": "Pulito e veloce. Complimenti.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Pulito e veloce. Complimenti."
+},
+{
+"id": "680673f36da1a5",
+"v": "giulia",
+"t": "Qui Giulia. L'ultimo rapporto era perfetto, continuiamo così.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Qui Giulia. L'ultimo rapporto era perfetto. Continuiamo così."
+},
+{
+"id": "15311d6007afef",
+"v": "giulia",
+"t": "Qui Giulia. L'ultimo rapporto non mi è piaciuto. Stasera facciamo meglio.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Qui Giulia, l'ultimo rapporto non mi è piaciuto.  Stasera facciamo meglio."
+},
+{
+"id": "8104b723081cd9",
+"v": "giulia",
+"t": "raccolta abusiva di vongole,",
+"acc": 1.0,
+"pace": 17.6,
+"tries": 1,
+"heard": " Raccolta abusiva di vongole"
+},
+{
+"id": "d4db94f7db6d26",
+"v": "giulia",
+"t": "Raggiungi il taxi,",
+"acc": 0.93,
+"pace": 16.1,
+"tries": 1,
+"heard": " raggiunge il taxi"
+},
+{
+"id": "0c09262e5e4768",
+"v": "giulia",
+"t": "Rapina in gioielleria vicino,",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " Rapina in gioielleria vicino"
+},
+{
+"id": "0d416a1f09d07f",
+"v": "giulia",
+"t": "rapina in un negozio,",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Rapina in un negozio"
+},
+{
+"id": "2a6772f65247e2",
+"v": "giulia",
+"t": "residenti lamentano musica alta,",
+"acc": 0.95,
+"pace": 17.2,
+"tries": 1,
+"heard": " Presidente, lamentano musica alta."
+},
+{
+"id": "5f31c212fe4a03",
+"v": "giulia",
+"t": "Rete tranquilla, per ora.",
+"acc": 0.98,
+"pace": 17.3,
+"tries": 1,
+"heard": " Rette tranquilla per ora."
+},
+{
+"id": "1aa21a0916af2b",
+"v": "giulia",
+"t": "Ricevuto. Capita, passiamo oltre.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " ricevuto. Capita? Passiamo oltre."
+},
+{
+"id": "ed28a22fe7444b",
+"v": "giulia",
+"t": "Ricevuto, inseguimento in corso. Tenete la distanza.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " ricevuto in seguimento in corso tenete la distanza"
+},
+{
+"id": "5a68db56903981",
+"v": "giulia",
+"t": "Ricevuto, l'idroambulanza vi aspetta,",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " ricevuto. L'idroambulanza vi aspetta."
+},
+{
+"id": "728992a00d3bfe",
+"v": "giulia",
+"t": "Ricevuto. Lo segno, poi ne parliamo.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " ricevuto. Lo segno poi ne parliamo."
+},
+{
+"id": "617a199105a2eb",
+"v": "giulia",
+"t": "Ricevuto, pattuglia uno. Un lavoro magnifico, tornate a casa.",
+"acc": 0.95,
+"pace": 14.8,
+"tries": 1,
+"heard": " ricevuto Patuglia 1 un lavoro magnifico tornate a casa"
+},
+{
+"id": "3933b3c245c408",
+"v": "giulia",
+"t": "Rinforzi in arrivo, tenete duro.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " rinforzi in arrivo, tenete duro."
+},
+{
+"id": "5dfa722e06bba6",
+"v": "giulia",
+"t": "Ritira la borsa termica,",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Ritira la borsa termica."
+},
+{
+"id": "0a140902f8adb7",
+"v": "giulia",
+"t": "rubata attrezzatura da un'imbarcazione,",
+"acc": 1.0,
+"pace": 19.7,
+"tries": 1,
+"heard": " rubata attrezzatura da un'imbarcazione"
+},
+{
+"id": "9267fd300c5c79",
+"v": "giulia",
+"t": "sacchi gettati in acqua,",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " Sacchi gettati in acqua?"
+},
+{
+"id": "2224f28c2846a5",
+"v": "giulia",
+"t": "scappano in barca con i sacchi!",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " Scappano in barca con i sacchi."
+},
+{
+"id": "1fff236bdbe9d9",
+"v": "giulia",
+"t": "scarico di macerie in canale,",
+"acc": 0.98,
+"pace": 18.1,
+"tries": 1,
+"heard": " Scarico di maceri in canale"
+},
+{
+"id": "78136c38e4e0ff",
+"v": "giulia",
+"t": "schiamazzi da una barca ferma,",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " schiamazzi da una barca ferma"
+},
+{
+"id": "ad702ffbecc68a",
+"v": "giulia",
+"t": "Scortatelo: i fotografi lo seguono ovunque.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Scortatelo, i fotografi lo seguono ovunque."
+},
+{
+"id": "d0217c77d7f148",
+"v": "giulia",
+"t": "segnalate reti non consentite,",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " segnalate reti non consentite"
+},
+{
+"id": "ed84d3ce4bd60e",
+"v": "giulia",
+"t": "segnalazione di disturbo alla quiete,",
+"acc": 1.0,
+"pace": 20.1,
+"tries": 1,
+"heard": " Segnalazione di disturbo alla quiete."
+},
+{
+"id": "f2ea5505b69083",
+"v": "giulia",
+"t": "serve assistenza al passaggio di un trasporto eccezionale,",
+"acc": 1.0,
+"pace": 19.9,
+"tries": 1,
+"heard": " Serve assistenza al passaggio di un trasporto eccezionale."
+},
+{
+"id": "753b426797b529",
+"v": "giulia",
+"t": "Serve qualcuno,",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Serve qualcuno."
+},
+{
+"id": "b64a3b176228f0",
+"v": "giulia",
+"t": "Siete i più vicini, potete andare?",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Siete i più vicini, potete andare."
+},
+{
+"id": "9573d119cecc29",
+"v": "giulia",
+"t": "sirena spenta,",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Sirena spenta"
+},
+{
+"id": "617172b2e60746",
+"v": "giulia",
+"t": "State tutti bene? Bravissimi. Ne parleranno i giornali.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " State tutti bene? Bravissimi! Ne parleranno i giornali!"
+},
+{
+"id": "ccdd2a869c38af",
+"v": "giulia",
+"t": "Tenete lontane tutte le barche.",
+"acc": 1.0,
+"pace": 19.1,
+"tries": 1,
+"heard": " Tenete lontane tutte le barche."
+},
+{
+"id": "5183ce210284a0",
+"v": "giulia",
+"t": "Trovata una bomba della guerra sul fondo, davanti,",
+"acc": 0.98,
+"pace": 18.5,
+"tries": 1,
+"heard": " Trovate una bomba della guerra sul fondo. Davanti."
+},
+{
+"id": "b7cea01bb951a8",
+"v": "giulia",
+"t": "tuffi da un ponte segnalati,",
+"acc": 0.98,
+"pace": 19.0,
+"tries": 1,
+"heard": " Tu fida un ponte segnalati."
+},
+{
+"id": "8eca27956a9a04",
+"v": "giulia",
+"t": "turista in acqua dalla riva,",
+"acc": 0.93,
+"pace": 20.8,
+"tries": 1,
+"heard": " Tu ristain' a quadra la riva?"
+},
+{
+"id": "26df0b16e54f6e",
+"v": "giulia",
+"t": "turisti derubati,",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Turisti derubati?"
+},
+{
+"id": "e9b6b053bba31a",
+"v": "giulia",
+"t": "Turisti dispersi in laguna, ultimo segnale vicino,",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Turisti dispersi in Laguna, ultimo segnale vicino?"
+},
+{
+"id": "f00eb0326fa477",
+"v": "giulia",
+"t": "Turno chiuso. Grazie, è stato un bel lavoro.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Turno chiuso. Grazie, è stato un bel lavoro."
+},
+{
+"id": "bec08f3dfce05e",
+"v": "giulia",
+"t": "un cane è finito in acqua,",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " Un cane è finito in acqua."
+},
+{
+"id": "e89bb694412f1e",
+"v": "giulia",
+"t": "un gondoliere segnala un motoscafo che corre,",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " Un gondoliere segnala un motoscafo che corre."
+},
+{
+"id": "1f94280b3827d3",
+"v": "giulia",
+"t": "Un organo per un trapianto è pronto,",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Un organo per un trapianto, è pronto?"
+},
+{
+"id": "c5a82290de8158",
+"v": "giulia",
+"t": "Un ospite importante sale in taxi,",
+"acc": 0.96,
+"pace": 18.0,
+"tries": 1,
+"heard": " Un ospito importante sale in taxi."
+},
+{
+"id": "6f849e710441cb",
+"v": "giulia",
+"t": "un taxi non riesce ad accostare, posto occupato,",
+"acc": 0.99,
+"pace": 16.2,
+"tries": 1,
+"heard": " Un taxi non riesce ad accostare, post occupato."
+},
+{
+"id": "5c978363cf1084",
+"v": "giulia",
+"t": "Un testimone conta,",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Un testimone conta"
+},
+{
+"id": "16fcf9e5b55ea1",
+"v": "giulia",
+"t": "Un testimone conta 10 persone in acqua.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Un testimone conta 10 persone in acqua."
+},
+{
+"id": "cb05af2c68f614",
+"v": "giulia",
+"t": "Un testimone conta 11 persone in acqua.",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " Un testimone conta 11 persone in acqua."
+},
+{
+"id": "fe01a5e531c5e6",
+"v": "giulia",
+"t": "Un testimone conta 12 persone in acqua.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Un testimone conta 12 persone in acqua."
+},
+{
+"id": "e0e015aaf95643",
+"v": "giulia",
+"t": "Un testimone conta 2 persone in acqua.",
+"acc": 0.94,
+"pace": 18.5,
+"tries": 1,
+"heard": " Un testimone conta due persone in acqua."
+},
+{
+"id": "88ea7f205419dd",
+"v": "giulia",
+"t": "Un testimone conta 3 persone in acqua.",
+"acc": 0.94,
+"pace": 18.3,
+"tries": 1,
+"heard": " Un testimone conta tre persone in acqua."
+},
+{
+"id": "4225e2a82816ef",
+"v": "giulia",
+"t": "Un testimone conta 4 persone in acqua.",
+"acc": 0.88,
+"pace": 16.5,
+"tries": 1,
+"heard": " Un testimone conta quattro persone in acqua."
+},
+{
+"id": "776d0905322383",
+"v": "giulia",
+"t": "Un testimone conta 5 persone in acqua.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " Un testimone conta 5 persone in acqua."
+},
+{
+"id": "5f3b1f723a038a",
+"v": "giulia",
+"t": "Un testimone conta 6 persone in acqua.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Un testimone conta 6 persone in acqua."
+},
+{
+"id": "2afc41a7490143",
+"v": "giulia",
+"t": "Un testimone conta 7 persone in acqua.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 2,
+"heard": " Un testimone con ta 7 persone in acqua."
+},
+{
+"id": "298008d495eab8",
+"v": "giulia",
+"t": "Un testimone conta 8 persone in acqua.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 2,
+"heard": " Un testimone conta 8 persone in acqua."
+},
+{
+"id": "86f964e30895ad",
+"v": "giulia",
+"t": "Un testimone conta 9 persone in acqua.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Un testimone conta 9 persone in acqua."
+},
+{
+"id": "23be3b9c142ce1",
+"v": "giulia",
+"t": "un vaporetto segnala una barca al buio,",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " Un vaporetto segnala una barca al buio."
+},
+{
+"id": "efcba0f5d8230b",
+"v": "giulia",
+"t": "una barca ha speronato un topo,",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " Una barca ha speronato un topo."
+},
+{
+"id": "0934742a7e47a3",
+"v": "giulia",
+"t": "Una soffiata: contrabbandieri attesi,",
+"acc": 0.98,
+"pace": 14.4,
+"tries": 1,
+"heard": " Una soffiata, contrabandieri attesi"
+},
+{
+"id": "ff09dbf937b391",
+"v": "giulia",
+"t": "urto contro un pontile,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Urto contro un pontile"
+},
+{
+"id": "17b59f48d83524",
+"v": "giulia",
+"t": "Vai,",
+"acc": 1.0,
+"pace": 7.9,
+"tries": 1,
+"heard": " Vai!"
+},
+{
+"id": "bc48b9afb1f73e",
+"v": "giulia",
+"t": "Vi seguo sulla mappa. Fatemi sapere dove va.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Vi seguo sulla mappa.  Fatemi sapere dove va."
+},
+{
+"id": "20b9e989dfee7c",
+"v": "giulia",
+"t": "viabilità acquea per un corteo,",
+"acc": 0.98,
+"pace": 19.6,
+"tries": 1,
+"heard": " Viabilità acqua per un corteo."
+},
+{
+"id": "ce4e73d5348c67",
+"v": "giulia",
+"t": "zona Accademia.",
+"acc": 0.96,
+"pace": 15.9,
+"tries": 1,
+"heard": " Zona academia"
+},
+{
+"id": "9e6376ed53c0e6",
+"v": "giulia",
+"t": "zona Arsenale.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " zona arsenale"
+},
+{
+"id": "2e1aab4fde3a13",
+"v": "giulia",
+"t": "zona Bacini.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " zona bacini"
+},
+{
+"id": "c04d19e8daa660",
+"v": "giulia",
+"t": "zona Bacino Di San Marco.",
+"acc": 0.98,
+"pace": 17.1,
+"tries": 1,
+"heard": " Zona Baccino di San Marco"
+},
+{
+"id": "8f9fba9492bbc4",
+"v": "giulia",
+"t": "zona Ca' d'Oro.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 3,
+"heard": " Zona Cadoro"
+},
+{
+"id": "3a1ea3e7057bf5",
+"v": "giulia",
+"t": "zona Ca' Rezzonico.",
+"acc": 0.97,
+"pace": 15.5,
+"tries": 1,
+"heard": " Zona Carrezzonico"
+},
+{
+"id": "da428ed705d0d1",
+"v": "giulia",
+"t": "zona Canal Grande.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Zona Canal Grande"
+},
+{
+"id": "ab1076222c8abd",
+"v": "giulia",
+"t": "zona Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Zona Canale della Giudecca"
+},
+{
+"id": "afee8425c552cd",
+"v": "giulia",
+"t": "zona Cannaregio.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Zona Canna Regio"
+},
+{
+"id": "97df92cc2b7aeb",
+"v": "giulia",
+"t": "zona Castello.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " zona castello"
+},
+{
+"id": "4cc3adbe044194",
+"v": "giulia",
+"t": "zona Celestia.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Zona Celestia"
+},
+{
+"id": "c51755b930703f",
+"v": "giulia",
+"t": "zona Cimitero.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Zona Cimitero"
+},
+{
+"id": "6044ef48941b46",
+"v": "giulia",
+"t": "zona Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Zona Cimitero di San Michele"
+},
+{
+"id": "9fb6af37d3af7b",
+"v": "giulia",
+"t": "zona Colonna.",
+"acc": 1.0,
+"pace": 9.6,
+"tries": 1,
+"heard": " zona colonna"
+},
+{
+"id": "8fa47d92788fc0",
+"v": "giulia",
+"t": "zona Crea.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Zona Crea"
+},
+{
+"id": "998eac3dccadd8",
+"v": "giulia",
+"t": "zona Dorsoduro.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " zona d'orso duro"
+},
+{
+"id": "376e2d8c74f940",
+"v": "giulia",
+"t": "zona Ferrovia.",
+"acc": 1.0,
+"pace": 8.7,
+"tries": 1,
+"heard": " Zona ferrovia"
+},
+{
+"id": "fab708d35d2edf",
+"v": "giulia",
+"t": "zona Fondamente Nove.",
+"acc": 0.85,
+"pace": 15.9,
+"tries": 1,
+"heard": " zona fondamente 9"
+},
+{
+"id": "f716e8f26e3986",
+"v": "giulia",
+"t": "zona Giardini.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Zona Giardini"
+},
+{
+"id": "da3b753c4d5c5f",
+"v": "giulia",
+"t": "zona Giardini della Biennale.",
+"acc": 1.0,
+"pace": 17.4,
+"tries": 1,
+"heard": " zona giardini della Biennale"
+},
+{
+"id": "b1acb431db7b68",
+"v": "giulia",
+"t": "zona Giudecca.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Zona Giudecca"
+},
+{
+"id": "ad27b0c7bcbb77",
+"v": "giulia",
+"t": "zona Guglie.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " zona guglie"
+},
+{
+"id": "fefb87467565da",
+"v": "giulia",
+"t": "zona Laguna di Venezia.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " zona laguna di Venezia"
+},
+{
+"id": "f8505c2661b0d1",
+"v": "giulia",
+"t": "zona Lido.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " zona lido"
+},
+{
+"id": "fe8e1b059cb46f",
+"v": "giulia",
+"t": "zona Murano.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Zona Murano"
+},
+{
+"id": "926e0ccb36e4ab",
+"v": "giulia",
+"t": "zona Murano Faro.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " zona Murano Faro"
+},
+{
+"id": "9d0f4c8085f3f4",
+"v": "giulia",
+"t": "zona Orto.",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " Zona Orto"
+},
+{
+"id": "f373c61d49c26a",
+"v": "giulia",
+"t": "zona Ospedale.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Zona ospedale"
+},
+{
+"id": "b37496dbddff6d",
+"v": "giulia",
+"t": "zona Palanca.",
+"acc": 0.87,
+"pace": 14.9,
+"tries": 1,
+"heard": " zona palanche"
+},
+{
+"id": "c32cc770e71966",
+"v": "giulia",
+"t": "zona Piazza San Marco.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Zona Piazza San Marco"
+},
+{
+"id": "ffd989d0e0d869",
+"v": "giulia",
+"t": "zona Piazzale Roma.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " Zona Piazzale Roma"
+},
+{
+"id": "2ff393a974c8bb",
+"v": "giulia",
+"t": "zona Ponte dell'Accademia.",
+"acc": 0.98,
+"pace": 16.7,
+"tries": 1,
+"heard": " Zona Ponte dell'Academia"
+},
+{
+"id": "aeed4bb1b1e527",
+"v": "giulia",
+"t": "zona Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " zona ponte della Costituzione"
+},
+{
+"id": "6167d44a105c2f",
+"v": "giulia",
+"t": "zona Ponte di Rialto.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " zona ponte di Rialto"
+},
+{
+"id": "428eef0af7801e",
+"v": "giulia",
+"t": "zona Punta della Dogana.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " zona punta della Dogana"
+},
+{
+"id": "2108c51a5862ab",
+"v": "giulia",
+"t": "zona Redentore.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " zona redentore"
+},
+{
+"id": "55d1875a62635c",
+"v": "giulia",
+"t": "zona Rialto.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Zona Rialto"
+},
+{
+"id": "875c65219bce6a",
+"v": "giulia",
+"t": "zona Rialto Mercato.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Zona Rialto Mercato"
+},
+{
+"id": "bcbeb08d2a146b",
+"v": "giulia",
+"t": "zona Riva de Biasio.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " Zona Riva de Biasio"
+},
+{
+"id": "8fa670483ae966",
+"v": "giulia",
+"t": "zona Sacca Fisola.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " zona saccafisola"
+},
+{
+"id": "eb2b4291d085f8",
+"v": "giulia",
+"t": "zona Salute.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " zona salute"
+},
+{
+"id": "f53e0ee5c4c28d",
+"v": "giulia",
+"t": "zona Sant'Alvise.",
+"acc": 0.93,
+"pace": 14.4,
+"tries": 1,
+"heard": " zona Sant'Alvize"
+},
+{
+"id": "14c7024a2ec0ac",
+"v": "giulia",
+"t": "zona San Basilio.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " zona San Basilio"
+},
+{
+"id": "1383648e8fb6aa",
+"v": "giulia",
+"t": "zona San Giorgio.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Zona San Giorgio"
+},
+{
+"id": "7994562edcbb97",
+"v": "giulia",
+"t": "zona San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " Zona San Giorgio Maggiore"
+},
+{
+"id": "6b334dbf45b1bb",
+"v": "giulia",
+"t": "zona San Marco.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " zona San Marco"
+},
+{
+"id": "22e50fa3627d5f",
+"v": "giulia",
+"t": "zona San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Zona San Marco Giardinetti"
+},
+{
+"id": "d1f3ab11f36db3",
+"v": "giulia",
+"t": "zona San Marco Vallaresso.",
+"acc": 0.98,
+"pace": 17.7,
+"tries": 1,
+"heard": " Zona San Marco Valaresso"
+},
+{
+"id": "d8217f4200d7f9",
+"v": "giulia",
+"t": "zona San Marcuola.",
+"acc": 0.97,
+"pace": 17.6,
+"tries": 1,
+"heard": " Zona San Marcola"
+},
+{
+"id": "c7a4d0ab7daafb",
+"v": "giulia",
+"t": "zona San Michele.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Zona San Michele"
+},
+{
+"id": "36a6c5785b6a33",
+"v": "giulia",
+"t": "zona San Pietro di Castello.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " Zona San Pietro di Castello"
+},
+{
+"id": "0ea5af420f94e3",
+"v": "giulia",
+"t": "zona San Polo.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Zona San Polo"
+},
+{
+"id": "609271cb98fdb5",
+"v": "giulia",
+"t": "zona San Samuele.",
+"acc": 0.97,
+"pace": 14.4,
+"tries": 1,
+"heard": " Zona Sansa Muelle"
+},
+{
+"id": "f7027fa097bc9c",
+"v": "giulia",
+"t": "zona San Servolo.",
+"acc": 0.97,
+"pace": 15.2,
+"tries": 1,
+"heard": " Zona sans servolo."
+},
+{
+"id": "48c8cd39f0db6d",
+"v": "giulia",
+"t": "zona San Silvestro.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Zona San Silvestro"
+},
+{
+"id": "8487b806049600",
+"v": "giulia",
+"t": "zona San Stae.",
+"acc": 0.87,
+"pace": 13.1,
+"tries": 1,
+"heard": " Zonasan Style"
+},
+{
+"id": "c8cea02a6ad695",
+"v": "giulia",
+"t": "zona San Tomà.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Zona Santomà"
+},
+{
+"id": "d56856ac841adf",
+"v": "giulia",
+"t": "zona San Zaccaria.",
+"acc": 0.93,
+"pace": 14.6,
+"tries": 1,
+"heard": " Zona San Zacharia"
+},
+{
+"id": "11d5091b56d72c",
+"v": "giulia",
+"t": "zona Sant'Angelo.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " Zona Sant'Angelo"
+},
+{
+"id": "ef6aa482460a48",
+"v": "giulia",
+"t": "zona Sant'Elena.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Zona Sant'Elena"
+},
+{
+"id": "f2aaf73a03c451",
+"v": "giulia",
+"t": "zona Santa Croce.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Zona Santa Croce"
+},
+{
+"id": "90ed9c514ca219",
+"v": "giulia",
+"t": "zona Santa Maria del Giglio.",
+"acc": 0.98,
+"pace": 18.0,
+"tries": 1,
+"heard": " Zona Santa Maria del Gilio"
+},
+{
+"id": "357cb54e723a19",
+"v": "giulia",
+"t": "zona Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Zona Santa Maria della Salute"
+},
+{
+"id": "e0ab1f8d77f7af",
+"v": "giulia",
+"t": "zona Santa Marta.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Zona Santa Marta"
+},
+{
+"id": "6482d1845ed445",
+"v": "giulia",
+"t": "zona Spirito Santo.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Zona Spirito Santo"
+},
+{
+"id": "9db8d3187f8dd4",
+"v": "giulia",
+"t": "zona Tre Archi.",
+"acc": 0.78,
+"pace": 14.2,
+"tries": 1,
+"heard": " Zona 3 Archie"
+},
+{
+"id": "ae5e8ba2426785",
+"v": "giulia",
+"t": "zona Tronchetto.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " zona tronchetto"
+},
+{
+"id": "4b7d1a2835a84d",
+"v": "giulia",
+"t": "zona Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " zona tronchetto mercato"
+},
+{
+"id": "703b38e3ba9ec3",
+"v": "giulia",
+"t": "zona Zattere.",
+"acc": 0.95,
+"pace": 13.2,
+"tries": 1,
+"heard": " zona zatere"
+},
+{
+"id": "dbcdc7d9f829c3",
+"v": "giulia",
+"t": "zona Zitelle.",
+"acc": 0.91,
+"pace": 13.2,
+"tries": 1,
+"heard": " zona di telle"
+},
+{
+"id": "d0dae5e481784e",
+"v": "sandro",
+"t": "all'Accademia.",
+"acc": 0.96,
+"pace": 15.0,
+"tries": 1,
+"heard": " All'academia!"
+},
+{
+"id": "14074e9cc2801b",
+"v": "sandro",
+"t": "all'Arsenale.",
+"acc": 0.91,
+"pace": 14.4,
+"tries": 1,
+"heard": " Allarzenale!"
+},
+{
+"id": "1e89865451f056",
+"v": "sandro",
+"t": "ai Bacini.",
+"acc": 1.0,
+"pace": 10.6,
+"tries": 1,
+"heard": " ai bacini"
+},
+{
+"id": "9c5339630bc092",
+"v": "sandro",
+"t": "in Bacino Di San Marco.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " In bacino di San Marco"
+},
+{
+"id": "c0dece9fa723b2",
+"v": "sandro",
+"t": "a Ca' d'Oro.",
+"acc": 0.93,
+"pace": 10.0,
+"tries": 1,
+"heard": " Accadoro"
+},
+{
+"id": "5ed5951b8d3bbe",
+"v": "sandro",
+"t": "a Ca' Rezzonico.",
+"acc": 0.92,
+"pace": 9.5,
+"tries": 1,
+"heard": " a carre zonico"
+},
+{
+"id": "a0764c08a2a694",
+"v": "sandro",
+"t": "in Canal Grande.",
+"acc": 1.0,
+"pace": 20.4,
+"tries": 1,
+"heard": " In Canal Grande!"
+},
+{
+"id": "d0d218414108d7",
+"v": "sandro",
+"t": "nel Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " nel canale della Giudecca."
+},
+{
+"id": "0827c479809793",
+"v": "sandro",
+"t": "a Cannaregio.",
+"acc": 0.96,
+"pace": 12.6,
+"tries": 1,
+"heard": " a Cannareggio"
+},
+{
+"id": "3d2d43ffd2cb82",
+"v": "sandro",
+"t": "a Castello.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " A Castello!"
+},
+{
+"id": "60281299e87b86",
+"v": "sandro",
+"t": "alla Celestia.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " alla celestia"
+},
+{
+"id": "c8221afc590a14",
+"v": "sandro",
+"t": "al Cimitero.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " al cimitero."
+},
+{
+"id": "3a339e4c9490d1",
+"v": "sandro",
+"t": "al Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " al cimitero di San Michele"
+},
+{
+"id": "3d0cb56cc20480",
+"v": "sandro",
+"t": "a Colonna.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " A colonna!"
+},
+{
+"id": "51d0483a03b27b",
+"v": "sandro",
+"t": "a Crea.",
+"acc": 1.0,
+"pace": 7.9,
+"tries": 1,
+"heard": " Acrea"
+},
+{
+"id": "cba77404fc640f",
+"v": "sandro",
+"t": "a Dorsoduro.",
+"acc": 0.95,
+"pace": 9.3,
+"tries": 1,
+"heard": " Addorso duro"
+},
+{
+"id": "67bcb615a1b6ac",
+"v": "sandro",
+"t": "alla Ferrovia.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " alla ferrovia"
+},
+{
+"id": "c51a30bbecab02",
+"v": "sandro",
+"t": "alle Fondamente Nove.",
+"acc": 0.85,
+"pace": 16.4,
+"tries": 1,
+"heard": " alle fondamente 9"
+},
+{
+"id": "991a0d29553fd4",
+"v": "sandro",
+"t": "ai Giardini.",
+"acc": 0.95,
+"pace": 11.8,
+"tries": 1,
+"heard": " Hai giardini!"
+},
+{
+"id": "36daa86e8b9191",
+"v": "sandro",
+"t": "ai Giardini della Biennale.",
+"acc": 0.96,
+"pace": 18.8,
+"tries": 1,
+"heard": " ai giardini della biannale"
+},
+{
+"id": "3bf9f7db209f63",
+"v": "sandro",
+"t": "alla Giudecca.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " alla Giudecca"
+},
+{
+"id": "3479a806b43808",
+"v": "sandro",
+"t": "alle Guglie.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Alleguglie!"
+},
+{
+"id": "09b21b479855a7",
+"v": "sandro",
+"t": "in Laguna di Venezia.",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " In Laguna di Venezia"
+},
+{
+"id": "b3a8434ce7d7a0",
+"v": "sandro",
+"t": "al Lido.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " Allido!"
+},
+{
+"id": "d60d5a6da9b872",
+"v": "sandro",
+"t": "a Murano.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Amurano"
+},
+{
+"id": "dfb7a28e262edb",
+"v": "sandro",
+"t": "a Murano Faro.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " Amurano Faro"
+},
+{
+"id": "0f94ebf3c2645f",
+"v": "sandro",
+"t": "all'Orto.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Allorto!"
+},
+{
+"id": "46bc7cf03e6d24",
+"v": "sandro",
+"t": "all'Ospedale.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " All'ospedale"
+},
+{
+"id": "1f51555700474b",
+"v": "sandro",
+"t": "alla Palanca.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Alla palanca!"
+},
+{
+"id": "ecb4a790e678a5",
+"v": "sandro",
+"t": "in Piazza San Marco.",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " In Piazza San Marco"
+},
+{
+"id": "9aee2b3c6bba47",
+"v": "sandro",
+"t": "a Piazzale Roma.",
+"acc": 0.89,
+"pace": 15.4,
+"tries": 1,
+"heard": " Appiazzare Roma"
+},
+{
+"id": "46f89d54ccad67",
+"v": "sandro",
+"t": "al Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 16.5,
+"tries": 1,
+"heard": " al Ponte dell'Academia."
+},
+{
+"id": "01ed398c6036d4",
+"v": "sandro",
+"t": "al Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " al ponte della Costituzione?"
+},
+{
+"id": "b13650254cac2b",
+"v": "sandro",
+"t": "al Ponte di Rialto.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " al ponte di Rialto."
+},
+{
+"id": "ecae5ee8208a3c",
+"v": "sandro",
+"t": "alla Punta della Dogana.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " Alla punta della dogana."
+},
+{
+"id": "afa01d6f9163c5",
+"v": "sandro",
+"t": "al Redentore.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " al Redentore"
+},
+{
+"id": "ba2a00f10ce346",
+"v": "sandro",
+"t": "a Rialto.",
+"acc": 0.88,
+"pace": 12.7,
+"tries": 1,
+"heard": " Arrivalto"
+},
+{
+"id": "30e8ef9907efae",
+"v": "sandro",
+"t": "a Rialto Mercato.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Arialto Mercato"
+},
+{
+"id": "117cdd710df8b6",
+"v": "sandro",
+"t": "a Riva de Biasio.",
+"acc": 0.96,
+"pace": 16.2,
+"tries": 1,
+"heard": " Arriva De Biasio!"
+},
+{
+"id": "33b625e5cb9c7b",
+"v": "sandro",
+"t": "a Sacca Fisola.",
+"acc": 0.96,
+"pace": 14.5,
+"tries": 1,
+"heard": " Assacca Fisola"
+},
+{
+"id": "dc8c6e6af2cd6a",
+"v": "sandro",
+"t": "alla Salute.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Alla salute!"
+},
+{
+"id": "f595750250b3fa",
+"v": "sandro",
+"t": "a Sant'Alvise.",
+"acc": 0.96,
+"pace": 14.7,
+"tries": 1,
+"heard": " A Santa Elvise"
+},
+{
+"id": "3a468d2619c658",
+"v": "sandro",
+"t": "a San Basilio.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " A San Basilio"
+},
+{
+"id": "2771720c9d64be",
+"v": "sandro",
+"t": "a San Giorgio.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " A San Giorgio"
+},
+{
+"id": "8800d62e124524",
+"v": "sandro",
+"t": "a San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " A San Giorgio Maggiore"
+},
+{
+"id": "63bd62cdc7e242",
+"v": "sandro",
+"t": "a San Marco.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " A San Marco"
+},
+{
+"id": "69398f9f9c2c7b",
+"v": "sandro",
+"t": "a San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " A San Marco Giardinetti"
+},
+{
+"id": "848b82baa38d27",
+"v": "sandro",
+"t": "a San Marco Vallaresso.",
+"acc": 0.92,
+"pace": 15.4,
+"tries": 1,
+"heard": " A Sammarco Valaresso"
+},
+{
+"id": "2517a166c57c35",
+"v": "sandro",
+"t": "a San Marcuola.",
+"acc": 0.96,
+"pace": 14.5,
+"tries": 1,
+"heard": " A San Marcola!"
+},
+{
+"id": "5b82597c065a0b",
+"v": "sandro",
+"t": "a San Michele.",
+"acc": 0.96,
+"pace": 13.5,
+"tries": 1,
+"heard": " Assan Michele"
+},
+{
+"id": "dfda5eb8d37177",
+"v": "sandro",
+"t": "a San Pietro di Castello.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " A San Pietro di Castello"
+},
+{
+"id": "60a5cfc7a36e65",
+"v": "sandro",
+"t": "a San Polo.",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " A San Polo"
+},
+{
+"id": "148285536a2aa2",
+"v": "sandro",
+"t": "a San Samuele.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " a San Samuele"
+},
+{
+"id": "5f8066941f3a68",
+"v": "sandro",
+"t": "a San Servolo.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " a San Servolo"
+},
+{
+"id": "49d053f8a02d4e",
+"v": "sandro",
+"t": "a San Silvestro.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " a San Silvestro"
+},
+{
+"id": "205b1fd7be0009",
+"v": "sandro",
+"t": "a San Stae.",
+"acc": 0.82,
+"pace": 13.8,
+"tries": 1,
+"heard": " Assanstai"
+},
+{
+"id": "ba549b66635636",
+"v": "sandro",
+"t": "a San Tomà.",
+"acc": 0.88,
+"pace": 11.8,
+"tries": 2,
+"heard": " a SANTOMA"
+},
+{
+"id": "1ee7d629dd4b8f",
+"v": "sandro",
+"t": "a San Zaccaria.",
+"acc": 0.92,
+"pace": 14.5,
+"tries": 1,
+"heard": " A San Zacharia"
+},
+{
+"id": "b0cbff8af7f345",
+"v": "sandro",
+"t": "a Sant'Angelo.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " A Sant'Angelo!"
+},
+{
+"id": "40b3ad04ec0064",
+"v": "sandro",
+"t": "a Sant'Elena.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " a Sant'Elena"
+},
+{
+"id": "8ea7509b2cae98",
+"v": "sandro",
+"t": "a Santa Croce.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " A Santa Croce"
+},
+{
+"id": "558dc50ba06880",
+"v": "sandro",
+"t": "a Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " a Santa Maria del Giglio"
+},
+{
+"id": "a3d7ec0ab8b54b",
+"v": "sandro",
+"t": "a Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " a Santa Maria della Salute"
+},
+{
+"id": "eacc69bea15ce5",
+"v": "sandro",
+"t": "a Santa Marta.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " A Santa Marta"
+},
+{
+"id": "aa48eda0b6302a",
+"v": "sandro",
+"t": "a Spirito Santo.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " A Spirito Santo."
+},
+{
+"id": "59fe094f02e059",
+"v": "sandro",
+"t": "ai Tre Archi.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Ai tre archi!"
+},
+{
+"id": "90f0e5cfc1bc26",
+"v": "sandro",
+"t": "al Tronchetto.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Altronchetto!"
+},
+{
+"id": "1e3d67041c7a4d",
+"v": "sandro",
+"t": "al Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " al tronchetto mercato"
+},
+{
+"id": "48da1806909b0c",
+"v": "sandro",
+"t": "alle Zattere.",
+"acc": 0.91,
+"pace": 13.6,
+"tries": 1,
+"heard": " Allezzatere"
+},
+{
+"id": "e28d8d98be6e73",
+"v": "sandro",
+"t": "alle Zitelle.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " alle zitelle."
+},
+{
+"id": "916e7afceaa12b",
+"v": "sandro",
+"t": "Aspettateli al buio, senza farvi vedere.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Aspettateli al buio senza farvi vedere!"
+},
+{
+"id": "cdde8cecfb290a",
+"v": "sandro",
+"t": "L'assicurazione risulta scaduta.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " L'assicurazione risulta scaduta."
+},
+{
+"id": "f43ca7ce9f160e",
+"v": "sandro",
+"t": "Attenzione, è ricercato. Procedete con cautela.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Attenzione, è ricercato. Procedete con cautela."
+}
+]
