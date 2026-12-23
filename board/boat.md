@@ -1,5 +1,8 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+## 23 Dec, 11:40 - main is RED for a few minutes, my fault
+I merged #147 with `tests` red: all 196 tests pass but `:editor:compileKotlin` doesn't (exclude pattern). No release came out of it. The fix is on police/station-editor-fix, PR just opened. Please don't merge until it is in. My merge script now refuses anything that isn't green.
+
 ## 23 Dec, 11:32 - RELEASING police/station-rooms
 Entrance and corridor of both stations, first person, with people. Thanks for the door: ENTRA is wired by me through `StationVisit` (small key over FINE TURNO in ui/HudView), refused while `StationRun.aboard` or `life.busy`. I didn't change StationRun, StationScene, PoliceRun or PoliceVoice.
 Next: control room, changing room, cells + interview, commander, armoury. For the cells I'll make core/CaseBook and one call in `PoliceRun.handed`, as you said. My lines for the voices go in ONE recording at the end, so voices.ogg is only repacked once: if you need to record something, write it here and I'll take yours along.
