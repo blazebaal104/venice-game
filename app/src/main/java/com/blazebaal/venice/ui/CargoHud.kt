@@ -42,10 +42,10 @@ class CargoHud(private val ink: Ink) {
                 else if (j.hint.isNotEmpty() && j.hint != "Avvicinati al punto") ink.label(j.hint.uppercase(), w / 2f, bot - 16 * s, 12f, Theme.TEXT, Paint.Align.CENTER, spacing = 0.06f)
             }
             CargoJob.Phase.ORDERS -> j.orders?.let { board(c, it, top, j.loadLevel) }
-            CargoJob.Phase.LOAD, CargoJob.Phase.UNLOAD -> work(c, j, bot)
+            CargoJob.Phase.LOAD, CargoJob.Phase.UNLOAD -> work(c, j, bot, lay)
             else -> {}
         }
-        if (CargoRun.resultT > 0f) j.result?.let { result(c, it, top) }
+        if (CargoRun.resultT > 0f) j.result?.let { result(c, it, lay) }
         if (padL.isEmpty) free(-2)
     }
 
@@ -71,19 +71,20 @@ class CargoHud(private val ink: Ink) {
     }
 
     // ------------------------------------------------------------------ the work: the crane's levers, the hurry
-    private fun work(c: Canvas, j: CargoJob, bot: Float) {
+    private fun work(c: Canvas, j: CargoJob, bot: Float, lay: HudSafe.Layout) {
+        val la = HudSafe.lane(lay); val mid = (la[0] + la[1]) / 2f; val z = min(100 * s, (la[1] - la[0]) * 0.31f); val hw = min(60 * s, (la[1] - la[0]) / 2f - z - 8 * s)
         val k = j.work ?: return; val on = k.craneOn
-        fast.set(w / 2f - 62 * s, bot - 36 * s, w / 2f + 62 * s, bot); val hu = CargoRun.hurry
+        fast.set(mid - hw, bot - 36 * s, mid + hw, bot); val hu = CargoRun.hurry
         button(c, fast, if (hu) "VELOCE" else "TIENI PER ACCELERARE", if (hu) hot else dimHi, if (hu) hot2 else dimLo, if (hu) dark else Theme.TEXT, false)
         if (!on) return
-        auto.set(w / 2f - 62 * s, bot - 80 * s, w / 2f + 62 * s, bot - 44 * s); val hand = CargoRun.byHand
+        auto.set(mid - hw, bot - 80 * s, mid + hw, bot - 44 * s); val hand = CargoRun.byHand
         button(c, auto, if (hand) "GRU: LA MUOVI TU" else "GRU: AUTOMATICA", if (hand) hot else dimHi, if (hand) hot2 else dimLo, if (hand) dark else Theme.TEXT, false)
         if (!hand) return
-        val z = 104 * s; padL.set(w / 2f - 74 * s - z, bot - z, w / 2f - 74 * s, bot); padR.set(w / 2f + 74 * s, bot - z, w / 2f + 74 * s + z, bot)
+        padL.set(la[0], bot - z, la[0] + z, bot); padR.set(la[1] - z, bot - z, la[1], bot)
         pad(c, padL, -CargoRun.slew, CargoRun.reach, "GIRA", "BRACCIO", true, k.stage == 1 || k.stage == 5); pad(c, padR, 0f, CargoRun.rope, "", "GANCIO", false, k.stage == 2 || k.stage == 4 || k.stage == 6)
         // how far the hook is from where it has to go
-        if (k.stage == 1 || k.stage == 5) ink.label(String.format(java.util.Locale.ITALY, "%.1f m", k.aimOff), w / 2f, bot - 88 * s, 15f, if (k.aimOff < 0.8f) Color.rgb(120, 235, 160) else Theme.YELLOW, Paint.Align.CENTER, Theme.black)
-        else if (k.stage == 2 || k.stage == 6) ink.label("GIÙ", w / 2f, bot - 88 * s, 15f, Theme.YELLOW, Paint.Align.CENTER, Theme.black) else if (k.stage == 4) ink.label("SU", w / 2f, bot - 88 * s, 15f, Theme.YELLOW, Paint.Align.CENTER, Theme.black)
+        if (k.stage == 1 || k.stage == 5) ink.label(String.format(java.util.Locale.ITALY, "%.1f m", k.aimOff), mid, bot - 88 * s, 15f, if (k.aimOff < 0.8f) Color.rgb(120, 235, 160) else Theme.YELLOW, Paint.Align.CENTER, Theme.black)
+        else if (k.stage == 2 || k.stage == 6) ink.label("GIÙ", mid, bot - 88 * s, 15f, Theme.YELLOW, Paint.Align.CENTER, Theme.black) else if (k.stage == 4) ink.label("SU", mid, bot - 88 * s, 15f, Theme.YELLOW, Paint.Align.CENTER, Theme.black)
     }
     private fun pad(c: Canvas, r: RectF, x: Float, y: Float, across: String, up: String, both: Boolean, want: Boolean) {
         ink.glassCircle(r.centerX(), r.centerY(), r.width() / 2, Theme.GLASS)
@@ -97,15 +98,18 @@ class CargoHud(private val ink: Ink) {
     }
 
     // ------------------------------------------------------------------ the marks
-    private fun result(c: Canvas, q: CargoJob.Result, top: Float) {
-        val cw = min(w * 0.40f, 300 * s); val ch = min(168 * s, h - top - 60 * s); val u = ch / 168f; card.set(w / 2 - cw / 2, top, w / 2 + cw / 2, top + ch); val x = card.left + 16 * s; val rr = card.right - 16 * s
-        ink.panel(card, 16 * s, rim = Color.argb(150, 255, 162, 74)); fit(q.order.load.title, x, card.top + 24 * u, rr - x, 15f, 10f, Theme.TEXT, Theme.black); fit("consegnato a ${q.order.to.name}", x, card.top + 38 * u, rr - x, 10.5f, 8f, Theme.TEXT_DIM)
-        val n = ((9f - CargoRun.resultT) / 0.22f).toInt(); for (i in 0 until 5) star(c, x + 11 * s + i * 25 * s, card.top + 56 * u, 10.5f * s * min(1f, u + 0.1f), i < q.stars && i < n)
-        fit("€ " + String.format(java.util.Locale.ITALY, "%.2f", q.eur), rr, card.top + 63 * u, 110 * s, 19f, 12f, Theme.YELLOW, Theme.black, Paint.Align.RIGHT)
+    private fun result(c: Canvas, q: CargoJob.Result, lay: HudSafe.Layout) {
+        // slides into the left corner, off the way ahead (as the ambulance's)
+        val b = HudSafe.corner(lay, Settings.damage); val k = 1f - (1f - ((9f - CargoRun.resultT) / 0.4f).coerceIn(0f, 1f)).pow(3); val dx = (1f - k) * 90 * s
+        card.set(b[0] + dx, b[1], b[2] + dx, min(b[3], b[1] + 104 * s)); val sv = c.saveLayerAlpha(card.left - 6 * s, card.top - 6 * s, card.right + 6 * s, card.bottom + 8 * s, (255 * k).toInt())
+        val u = card.height() / 104f; val x = card.left + 10 * s; val rr = card.right - 10 * s
+        ink.panel(card, 12 * s, rim = Color.argb(150, 255, 162, 74)); fit(q.order.load.title, x, card.top + 16 * u, rr - x, 11.5f, 8f, Theme.TEXT, Theme.black); fit("a ${q.order.to.name}", x, card.top + 27 * u, rr - x, 9f, 6.5f, Theme.TEXT_DIM)
+        val n = ((8.7f - CargoRun.resultT) / 0.18f).toInt(); for (i in 0 until 5) star(c, x + 7 * s + i * 17 * s, card.top + 41 * u, 7.5f * s * min(1f, u + 0.1f), i < q.stars && i < n)
+        fit("€ " + String.format(java.util.Locale.ITALY, "%.2f", q.eur), rr, card.top + 46 * u, 90 * s, 14.5f, 9f, Theme.YELLOW, Theme.black, Paint.Align.RIGHT)
         fun clock(v: Float) = "${(v / 60).toInt()}:${String.format(java.util.Locale.ROOT, "%02d", (v % 60).toInt())}"
         val rows = arrayOf(Triple("Merce intatta", "${(q.whole * 100).roundToInt()}%" + (if (q.broken > 0) " · " + com.blazebaal.venice.core.Italian.count(q.broken, "rotto", "rotti") else ""), q.whole > 0.9f), Triple("Tempo", "${clock(q.clock)} su ${clock(q.order.allowed)}", q.onTime))
-        for ((i, t) in rows.withIndex()) { val y = card.top + (88 + 19 * i) * u; ink.label(t.first, x, y, 11.5f, Theme.TEXT_DIM); fit(t.second, rr, y, (rr - x) * 0.62f, 12f, 8f, if (t.third) Color.rgb(120, 235, 160) else Color.rgb(255, 170, 110), Theme.black, Paint.Align.RIGHT) }
-        go.set(card.centerX() - 62 * s, card.bottom - 40 * u, card.centerX() + 62 * s, card.bottom - 12 * u); button(c, go, "CONTINUA", hot, hot2, dark, false)
+        for ((i, t) in rows.withIndex()) { val y = card.top + (64 + 13 * i) * u; ink.label(t.first, x, y, 9f, Theme.TEXT_DIM); fit(t.second, rr, y, (rr - x) * 0.62f, 9.5f, 7f, if (t.third) Color.rgb(120, 235, 160) else Color.rgb(255, 170, 110), Theme.black, Paint.Align.RIGHT) }
+        fit("tocca per chiudere", card.centerX(), card.top + 95 * u, rr - x, 7.5f, 5.5f, Theme.TEXT_DIM, align = Paint.Align.CENTER); c.restoreToCount(sv)
     }
     private fun star(c: Canvas, cx: Float, cy: Float, r: Float, on: Boolean) {
         path.reset(); for (i in 0 until 10) { val a = -PI.toFloat() / 2 + i * PI.toFloat() / 5; val q = if (i % 2 == 0) r else r * 0.44f; if (i == 0) path.moveTo(cx + cos(a) * q, cy + sin(a) * q) else path.lineTo(cx + cos(a) * q, cy + sin(a) * q) }; path.close()

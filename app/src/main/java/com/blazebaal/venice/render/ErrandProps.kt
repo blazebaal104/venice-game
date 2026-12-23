@@ -9,8 +9,8 @@ class ErrandProps {
     private val m = FloatArray(16)
 
     /** the two mooring lines, thrown and made fast ([bm] the job boat's matrix) */
-    fun ropes(p: Program, bm: FloatArray, on: Boolean, thrown: Float, ln: FloatArray, side: Float, fore: Float = 3.0f, aft: Float = -3.0f, out: Float = 0.9f) {
-        val deckZ = 0.75f
+    fun ropes(p: Program, bm: FloatArray, on: Boolean, thrown: Float, ln: FloatArray, side: Float, /** the cleats: how far fore and aft, how high */ cleat: Float = 3f, deckZ: Float = 0.75f) = ropes(p, bm, on, thrown, ln, side, cleat, -cleat, 0.9f, deckZ)
+    fun ropes(p: Program, bm: FloatArray, on: Boolean, thrown: Float, ln: FloatArray, side: Float, fore: Float, aft: Float, out: Float, deckZ: Float = 0.75f) {
         if (on && thrown > 0.01f) {
             for ((i, lx) in floatArrayOf(fore, aft).withIndex()) {
                 val t = ((thrown - i * 0.2f) * 1.25f).coerceIn(0f, 1f); if (t <= 0f) continue

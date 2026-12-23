@@ -476,12 +476,13 @@ class Driver(private val ctx: Context) {
     fun startEngine(def: com.blazebaal.venice.core.Helms.Start, on: Boolean) { startDef = def; startOn = on; startRunning = !on; flickFail(); startT = 0f }
     // ---- a switch flicked: the hand leaves the wheel, the finger pushes the lever up or down, the hand comes back
     private var flickT = -1f; private val flickP = FloatArray(3); private val flickN = FloatArray(3); private val flickU = FloatArray(3); private var flickSide = 1; private var flickUp = 1f; private var flickHit: (() -> Unit)? = null; private var flickHold = 0f
+    private var flickGo = FLICK_GO
     val busy get() = flickT >= 0f || startT >= 0f
     /** [p] the lever (boat frame), [n] out of its panel, [u] the panel's up; [up]: pushed up (on); [hold] s kept there;
      *  [hit] when the finger gets there. False: the hands are busy, or there is no one */
-    fun flick(p: FloatArray, n: FloatArray, u: FloatArray, up: Boolean, hold: Float = 0f, hit: () -> Unit): Boolean {
+    fun flick(p: FloatArray, n: FloatArray, u: FloatArray, up: Boolean, hold: Float = 0f, go: Float = FLICK_GO, hit: () -> Unit): Boolean {
         if (busy || !ready || !posed) return false
-        p.copyInto(flickP); n.copyInto(flickN); u.copyInto(flickU); flickUp = if (up) 1f else -1f; flickHold = hold; flickHit = hit; flickT = 0f
+        p.copyInto(flickP); n.copyInto(flickN); u.copyInto(flickU); flickUp = if (up) 1f else -1f; flickHold = hold; flickGo = go; flickHit = hit; flickT = 0f
         flickSide = if (helm?.tiller != null) 0 else if (p[1] > (helm?.wheel?.get(1) ?: if (taxi) TAXI_WHEEL[1] else 0f) + 0.10f) 0 else 1
         return true
     }
@@ -605,7 +606,7 @@ class Driver(private val ctx: Context) {
             }
         }
         if (flickT >= 0f) {
-            flickT += dt; val a = FLICK_GO; val b = a + 0.10f + flickHold; val hi = flickSide
+            flickT += dt; val a = flickGo; val b = a + 0.10f + flickHold; val hi = flickSide
             if (flickT >= a + 0.05f) flickHit?.let { flickHit = null; it() }
             fun sm(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
             val w = if (flickT < a) sm(flickT / a) else if (flickT < b) 1f else 1f - sm((flickT - b) / 0.26f)

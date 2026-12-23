@@ -2649,7 +2649,25 @@ void main() {
     // ---- fabric patterns and the little painted details, in rest-pose space so they follow the cloth
     if (uStyle.x >= 0.0 && uGarment < 0.5 && uClothPass < 2.5 && (uKind == 7 || uKind == 8 || uKind == 10)) {
         float pat = uKind == 8 ? uStyle.w : uStyle.z;
-        if (pat > 0.5) {
+        if (pat > 7.5) {
+            // the ambulance crew's: hi-vis orange, a yellow yoke and upper sleeves, silver bands round the body, the sleeves
+            // and the legs, a white cross on the heart and one on the back (core/JobRules.Uniform; nobody's real badge)
+            float k = uMetrics.x / 1.8; float sz = uMetrics.x * 0.815; float dz = (sz - vModel.z) / k; float ax = abs(vModel.x) / k;
+            float sh = clamp(lum(alb) / max(lum(uTint.a > 0.5 ? lin(uTint.rgb) : alb), 0.02), 0.55, 1.3);
+            vec3 orange = vec3(0.95, 0.135, 0.012), yellow = vec3(0.66, 0.80, 0.02), silver = vec3(0.60, 0.63, 0.66), navy = vec3(0.012, 0.018, 0.05); vec3 c = orange;
+            if (uKind == 8) {
+                float d = (uMetrics.w - vModel.z) / k; float b = min(abs(d - 0.07), abs(d - 0.17));
+                c = b < 0.024 ? silver : (b < 0.034 ? yellow : orange);
+            } else if (uClothPass > 0.5) {
+                float a = length(vec2(abs(vModel.x) - uMetrics.y, vModel.z - sz)) / k; float b = min(abs(a - 0.24), abs(a - 0.38));
+                c = b < 0.022 ? silver : (a < 0.17 ? yellow : (a < 0.178 ? navy : orange));
+            } else {
+                float b = min(abs(dz - 0.25), abs(dz - 0.36)); c = b < 0.025 ? silver : (dz < 0.075 ? yellow : (dz < 0.083 ? navy : orange));
+                vec2 q = vModel.y < 0.0 ? vec2(vModel.x / k - 0.085, dz - 0.145) : vec2(vModel.x / k, dz - 0.155); float r = vModel.y < 0.0 ? 0.034 : 0.072; q = abs(q);
+                if (max(q.x, q.y) < r && min(q.x, q.y) < r * 0.36) c = vec3(0.86);
+            }
+            alb = c * sh;
+        } else if (pat > 0.5) {
             float f = 24.0 / max(uMetrics.x, 0.5);
             bool on = false;
             if (pat < 1.5) on = fract(vModel.z * f) < 0.5;                                            // righe
@@ -2666,7 +2684,7 @@ void main() {
         // the hi-vis vest: painted on the shirt in the rest pose, so it bends with the body and never clips
         float ax = abs(vModel.x), dz = uKit[1].y - vModel.z; bool front = vModel.y < uKit[2].x;
         float e = min(uKit[1].x - 0.012 + max(0.0, dz - 0.09) * 0.6 - ax, vModel.z - uKit[1].w);       // armholes, hem
-        if (dz < 0.05) e = min(e, length(vModel.xy - vec2(0.0, uKit[1].z)) - 0.082);                      // the neck
+        e = min(e, length(vModel.xy - vec2(0.0, uKit[1].z)) - 0.082 + max(0.0, dz + 0.02) * 1.5);         // the neck, a shallow scoop
         if (front) e = min(e, (ax - (0.17 - dz) * 0.40) * 0.93);                                         // its V
         if (e > 0.0) {
             float l = clamp(lum(alb) / max(lum(uTint.a > 0.5 ? lin(uTint.rgb) : alb), 0.02), 0.6, 1.25);

@@ -26,6 +26,7 @@ class Actor(private val ctx: Context) {
     private val gate = LoadGate<Look>()
     private var model: ChrModel? = null
     private var body: BodyPose? = null
+    /** the body as it was last posed: where it really is */ val bodyNow get() = body
     private var code = ""; private var look = Look()
     private var boneTex = 0
     private val boneBuf: FloatBuffer = ByteBuffer.allocateDirect(CharacterStudio.MAXJ * 48).order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -81,6 +82,8 @@ class Actor(private val ctx: Context) {
     }
 
     /** [frame]: column-major matrix of the frame the act is in (a boat's playerModel, or identity) */
+    /** lying down: how high the breastbone is over what the person lies on; null while nobody is loaded */
+    fun chestUp(): Float? = body?.let { if (it.rig.ok && it.rig.front > 0f) it.chestUp() else null }
     fun update(frame: FloatArray, act: Act, dt: Float) {
         poll()
         val b = body
@@ -163,6 +166,7 @@ class Actor(private val ctx: Context) {
             val d = ChrData.loadLook(ctx, l, true)
             val rig = BodyRig(Array(d.joints.size) { d.joints[it].name }, IntArray(d.joints.size) { d.joints[it].parent }, FloatArray(d.joints.size * 3) { d.joints[it / 3].rest[12 + it % 3] })
             for (p in d.parts) if (p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY) rig.measure(p.verts, p.nVerts)
+            for (p in d.parts) if (p.kind == ChrData.SKIN_BODY || p.kind == ChrData.RB_BODY || p.kind == 7) rig.measureFront(p.verts, p.nVerts)
             val far = Array(d.parts.size) { i ->
                 val p = d.parts[i]
                 if (p.nIdx < 1500) null else {

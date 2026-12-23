@@ -237,6 +237,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     private val placer = java.util.concurrent.Executors.newSingleThreadExecutor { q -> Thread(q, "moorings").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     /** boats within reach this frame: x, y, heading, variant */
     private val near = ArrayList<FloatArray>()
+    /** the boats at the police stations (core/Station) */
+    private var atStations: List<FloatArray>? = null; private var onDuty = false
     private var lastTx = Int.MIN_VALUE; private var lastTy = Int.MIN_VALUE
     private val model = FloatArray(16)
     private val paint = FloatArray(24)
@@ -321,6 +323,8 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
         near.clear()
         val r2 = radius * radius
         for (l in tilePlaces.values) for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) }
+        val duty = com.blazebaal.venice.jobs.JobBook.active == "polizia"; if (duty != onDuty || atStations == null) { onDuty = duty; atStations = Station.moored(catalog, duty) }
+        atStations?.let { l -> for (b in l) { val dx = b[0] - x; val dy = b[1] - y; if (dx * dx + dy * dy < r2) near.add(b) } }
         // collision boxes for the ones the player could reach: x, y, heading, half length, half beam, sound kind
         val boxes = ArrayList<FloatArray>()
         for (b in near) {
@@ -332,9 +336,12 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
     }
 
     /** generic program bound and common uniforms set by the caller; camera at (cx, cy) */
-    fun draw(p: Program, cx: Float, cy: Float, time: Float, waveAmp: Float, maxDist: Float, lodDist: Float, reflection: Boolean,
+    /** how much closer the picture brings things (the police's scanner): 1 as with bare eyes */
+    var zoom = 1f
+    fun draw(p: Program, cx: Float, cy: Float, time: Float, waveAmp: Float, maxDist: Float, lodAt: Float, reflection: Boolean,
              trafficDist: Float = maxDist,
              visible: (Float, Float, Float) -> Boolean) {
+        val lodDist = if (reflection) lodAt else lodAt * zoom
         val moving = traffic
         trafficIdsNow = trafficIds
         if (near.isEmpty() && moving.isEmpty()) return
@@ -397,15 +404,16 @@ class MooredBoats(private val ctx: Context, private val world: WorldMap) {
                 if (v.covered && !under) hh.cover?.draw()
             }
             // the water lid (see drawLids): only open boats near enough for the water to show inside
-            if (!reflection && !(v.covered && !under) && d < 160f) {
+            if (!reflection && !(v.covered && !under) && d < 160f * zoom) {
                 if (lidN == lidModels.size) { lidModels.add(FloatArray(16)); lidBases.add("") }
                 System.arraycopy(model, 0, lidModels[lidN], 0, 16); lidBases[lidN] = v.model; lidN++
             }
             // the people aboard a boat under way (simple bodies; paint slots A shirt, B trousers, C skin, D hair),
             // dissolving in at their own distance instead of appearing on deck whole
-            if (under && b.size > 6 && d < 180f) {
+            val folk = if (reflection) 180f else 180f * min(zoom, 2.4f)
+            if (under && b.size > 6 && d < folk) {
                 glUniform1f(ditherLoc, 0f)
-                glUniform1f(fadeLoc, 180f); lastFade = 180f
+                glUniform1f(fadeLoc, folk); lastFade = folk
                 val nr = b[5].toInt()
                 for (k in 0 until nr) {
                     val o = 6 + k * NpcBoats.RIDER_F

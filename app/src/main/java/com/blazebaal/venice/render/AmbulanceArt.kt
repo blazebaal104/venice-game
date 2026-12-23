@@ -132,6 +132,7 @@ class AmbulanceArt(private val ctx: Context) {
                 for (i in 0..2) b[12 + i] = -(b[i] * v.x + b[4 + i] * v.y + b[8 + i] * v.z) + (if (i == 0) v.x else if (i == 1) v.y else v.z)
                 Mat4.mul(mix, b, c); patient.update(c, s.patient.act, dt)
             } else patient.update(mix, s.patient.act, dt)
+            patient.chestUp()?.let { s.chest = it }
         }
         val near = berth.let { it != null && !it[0].isNaN() && hypot(it[0] - camX, it[1] - camY) < 160f }
         for (i in 0..1) if (near) body(other[i], if (s.rescue) s.kin[i] else s.doc[i], otherCodes[i], dt)

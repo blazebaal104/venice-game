@@ -39,15 +39,16 @@ class AmbulanceHud(private val ink: Ink) {
         s = lay.s; w = lay.w; h = lay.h; top = max(bannerBottom, lay.margin) + 8 * s
         card.setEmpty(); go.setEmpty(); moor.setEmpty(); siren.setEmpty(); fast.setEmpty(); for (q in kits) q.setEmpty()
         when (r.phase) {
-            Ambulance.Phase.CALL -> call(c, r)
-            Ambulance.Phase.RESULT -> result(c, r)
+            Ambulance.Phase.CALL -> call(c, r, lay)
+            Ambulance.Phase.RESULT -> result(c, r, lay)
             Ambulance.Phase.RESCUE, Ambulance.Phase.HANDOVER -> {
                 fast.set(w / 2f - 70 * s, h - lay.margin - 48 * s, w / 2f + 70 * s, h - lay.margin - 12 * s)
                 val on = AmbulanceRun.hurry; button(c, fast, if (on) "VELOCE" else "TIENI PER ACCELERARE", if (on) Color.rgb(255, 190, 150) else Color.rgb(70, 84, 104), if (on) Color.rgb(232, 96, 54) else Color.rgb(36, 46, 62), if (on) Color.rgb(50, 14, 4) else Theme.TEXT, false)
                 if (r.choosing) r.call?.let { k ->
-                    val bw = min(138 * s, (w - 2 * lay.margin - 20 * s) / 3f); val y = h - lay.margin - 104 * s
-                    ink.label("COSA PRENDI? ${k.symptoms}", w / 2f, y - 8 * s, 11.5f, Theme.TEXT, Paint.Align.CENTER, Theme.black)
-                    for (i in 0..2) { val x = w / 2f + (i - 1) * (bw + 8 * s); kits[i].set(x - bw / 2, y, x + bw / 2, y + 40 * s); button(c, kits[i], k.kits[i].title, Color.rgb(255, 176, 130), Color.rgb(236, 88, 46), Color.rgb(46, 12, 2), false) }
+                    // between the wheel and the right column, never under either
+                    val la = HudSafe.lane(lay); val mid = (la[0] + la[1]) / 2f; val bw = min(126 * s, (la[1] - la[0] - 16 * s) / 3f); val y = h - lay.margin - 104 * s
+                    fit("COSA PRENDI? ${k.symptoms}", mid, y - 8 * s, la[1] - la[0], 11.5f, 7f, Theme.TEXT, Theme.black, Paint.Align.CENTER)
+                    for (i in 0..2) { val x = mid + (i - 1) * (bw + 8 * s); kits[i].set(x - bw / 2, y, x + bw / 2, y + 40 * s); button(c, kits[i], k.kits[i].title, Color.rgb(255, 176, 130), Color.rgb(236, 88, 46), Color.rgb(46, 12, 2), false) }
                 }
             }
             else -> {}
@@ -61,23 +62,25 @@ class AmbulanceHud(private val ink: Ink) {
     }
 
     // ------------------------------------------------------------------ the call
-    private fun call(c: Canvas, r: Ambulance) {
-        val k = r.call ?: return; val col = k.code.color; val cw = min(w * 0.44f, 344 * s); val ch = min(150 * s, h - top - 96 * s); val inT = 1f - (1f - (r.t / 0.35f).coerceIn(0f, 1f)).pow(3)
-        card.set(w / 2 - cw / 2, top - (1f - inT) * 24 * s, w / 2 + cw / 2, top - (1f - inT) * 24 * s + ch); val sv = c.saveLayerAlpha(card.left - 8 * s, card.top - 8 * s, card.right + 8 * s, card.bottom + 10 * s, (255 * inT).toInt())
-        ink.panel(card, 16 * s, rim = Color.argb(190, Color.red(col), Color.green(col), Color.blue(col)))
-        // the code's band
-        val band = r1; band.set(card.left, card.top, card.right, card.top + ch * 0.21f); val clip = c.save(); path.reset(); path.addRoundRect(card, 16 * s, 16 * s, android.graphics.Path.Direction.CW); c.clipPath(path)
+    private fun slot(lay: HudSafe.Layout) = HudSafe.corner(lay, Settings.damage)
+    /** slides in from the right into its corner; the way ahead stays free */
+    private fun open(c: Canvas, lay: HudSafe.Layout, t: Float, high: Float): Int {
+        val q = slot(lay); val k = 1f - (1f - (t / 0.4f).coerceIn(0f, 1f)).pow(3); val dx = (1f - k) * 90 * s
+        card.set(q[0] + dx, q[1], q[2] + dx, min(q[3], q[1] + high)); return c.saveLayerAlpha(card.left - 6 * s, card.top - 6 * s, card.right + 6 * s, card.bottom + 8 * s, (255 * k).toInt())
+    }
+    private fun call(c: Canvas, r: Ambulance, lay: HudSafe.Layout) {
+        val k = r.call ?: return; val col = k.code.color; val sv = open(c, lay, r.t, 118 * s); val u = card.height() / 118f
+        ink.panel(card, 12 * s, rim = Color.argb(190, Color.red(col), Color.green(col), Color.blue(col)))
+        val band = r1; band.set(card.left, card.top, card.right, card.top + 21 * u); val clip = c.save(); path.reset(); path.addRoundRect(card, 12 * s, 12 * s, android.graphics.Path.Direction.CW); c.clipPath(path)
         ink.fill.style = Paint.Style.FILL; ink.fill.color = col; c.drawRect(band, ink.fill); c.restoreToCount(clip)
-        val dark = Color.rgb(28, 22, 20); val x = card.left + 14 * s; val rr = card.right - 14 * s; val by = band.centerY() + 4.5f * s
-        ink.label(k.code.title, x, by, 13f, dark, face = Theme.black, spacing = 0.06f); ink.label("entro ${clock(r.left)}", rr, by, 12.5f, dark, Paint.Align.RIGHT, Theme.black)
-        val u = ch / 150f
-        fit(k.patient, x, card.top + 50 * u, rr - x, 13f, 9f, Theme.TEXT_DIM)
-        val f = WordFit.fit(k.symptoms, (rr - x) / s, 34 * u / s, 14f, 9f) { t, z -> ink.width(t, z, Theme.black) / s }
-        var y = card.top + 66 * u; for (l in f.lines) { ink.label(l, x, y, f.size, Theme.TEXT, face = Theme.black); y += f.size * WordFit.LEAD * s }
-        go.set(rr - 108 * s, card.bottom - 42 * u, rr, card.bottom - 10 * u)
-        fit(k.address, x, card.bottom - 27 * u, go.left - 10 * s - x, 13f, 8.5f, Theme.TEXT); val km = String.format(java.util.Locale.ITALY, "%.1f km", k.trip.toA / 1000f)
-        fit((if (k.trip.special) "Chiamata speciale · " else "") + "a $km, poi all'ospedale", x, card.bottom - 12 * u, go.left - 10 * s - x, 10f, 7f, if (k.trip.special) Theme.YELLOW else Theme.TEXT_DIM)
-        button(c, go, "PARTI (${ceil(Ambulance.CALL_S - r.t).toInt().coerceAtLeast(0)})", Color.rgb(255, 176, 130), Color.rgb(236, 88, 46), Color.rgb(46, 12, 2), true)
+        val dark = Color.rgb(28, 22, 20); val x = card.left + 10 * s; val rr = card.right - 10 * s; val by = band.centerY() + 3.8f * s
+        ink.label(k.code.title, x, by, 10.5f, dark, face = Theme.black, spacing = 0.05f); ink.label(clock(r.left), rr, by, 10.5f, dark, Paint.Align.RIGHT, Theme.black)
+        val f = WordFit.fit(k.symptoms, (rr - x) / s, 28 * u / s, 11.5f, 7.5f) { t, z -> ink.width(t, z, Theme.black) / s }
+        var y = card.top + 35 * u; for (l in f.lines) { ink.label(l, x, y, f.size, Theme.TEXT, face = Theme.black); y += f.size * WordFit.LEAD * s }
+        go.set(rr - 78 * s, card.bottom - 33 * u, rr, card.bottom - 8 * u); val left = go.left - 8 * s - x
+        fit(k.patient, x, card.top + 73 * u, left, 9.5f, 7f, Theme.TEXT_DIM); fit(k.address, x, card.bottom - 21 * u, left, 10.5f, 7f, Theme.TEXT, Theme.black)
+        fit((if (k.trip.special) "Speciale · " else "") + String.format(java.util.Locale.ITALY, "%.1f km", k.trip.toA / 1000f), x, card.bottom - 9 * u, left, 9f, 7f, if (k.trip.special) Theme.YELLOW else Theme.TEXT_DIM)
+        button(c, go, "PARTI ${ceil(Ambulance.CALL_S - r.t).toInt().coerceAtLeast(0)}", Color.rgb(255, 176, 130), Color.rgb(236, 88, 46), Color.rgb(46, 12, 2), true)
         c.restoreToCount(sv)
     }
 
@@ -116,20 +119,18 @@ class AmbulanceHud(private val ink: Ink) {
     }
 
     // ------------------------------------------------------------------ the marks
-    private fun result(c: Canvas, r: Ambulance) {
-        val q = r.result ?: return; val cw = min(w * 0.42f, 320 * s); val ch = min(198 * s, h - top - 56 * s); val u = ch / 198f; card.set(w / 2 - cw / 2, top, w / 2 + cw / 2, top + ch); val x = card.left + 16 * s; val rr = card.right - 16 * s
-        ink.panel(card, 16 * s, rim = Color.argb(150, 255, 122, 92))
-        fit("Paziente affidato ai medici", x, card.top + 24 * u, rr - x, 15f, 10f, Theme.TEXT, Theme.black)
-        fit("${q.call.patient} · ${q.call.code.title.lowercase().replaceFirstChar { it.uppercase() }}", x, card.top + 39 * u, rr - x, 10.5f, 8f, Theme.TEXT_DIM)
-        // the stars fill one after the other
-        val n = (r.t / 0.22f).toInt(); for (i in 0 until 5) star(c, x + 11 * s + i * 25 * s, card.top + 58 * u, 10.5f * s * min(1f, u + 0.1f), i < q.stars && i < n)
-        fit("€ " + String.format(java.util.Locale.ITALY, "%.2f", q.eur), rr, card.top + 65 * u, 110 * s, 19f, 12f, Theme.YELLOW, Theme.black, Paint.Align.RIGHT)
-        val late = q.seconds > q.allowed
-        val rows = arrayOf(Triple("Condizioni", "${q.condition.roundToInt()}% (era ${q.before.roundToInt()}%)", q.condition > q.before * 0.8f), Triple("Guida dolce", "${(q.smooth * 100).roundToInt()}%" + (if (q.knocks > 0) " · " + com.blazebaal.venice.core.Italian.count(q.knocks, "urto", "urti") else ""), q.smooth > 0.8f && q.knocks == 0), Triple("Tempo", "${clock(q.seconds)} su ${clock(q.allowed)}", !late))
-        for ((i, t) in rows.withIndex()) { val y = card.top + (90 + 19 * i) * u; ink.label(t.first, x, y, 11.5f, Theme.TEXT_DIM); fit(t.second, rr, y, (rr - x) * 0.62f, 12f, 8f, if (t.third) Color.rgb(120, 235, 160) else Color.rgb(255, 170, 110), Theme.black, Paint.Align.RIGHT) }
+    private fun result(c: Canvas, r: Ambulance, lay: HudSafe.Layout) {
+        val q = r.result ?: return; val sv = open(c, lay, r.t, 118 * s); val u = card.height() / 118f; val x = card.left + 10 * s; val rr = card.right - 10 * s
+        ink.panel(card, 12 * s, rim = Color.argb(150, 255, 122, 92)); fit("Paziente affidato ai medici", x, card.top + 16 * u, rr - x, 11.5f, 8f, Theme.TEXT, Theme.black)
+        val n = ((r.t - 0.3f) / 0.18f).toInt(); for (i in 0 until 5) star(c, x + 7 * s + i * 17 * s, card.top + 31 * u, 7.5f * s * min(1f, u + 0.1f), i < q.stars && i < n)
+        fit("€ " + String.format(java.util.Locale.ITALY, "%.2f", q.eur), rr, card.top + 36 * u, 90 * s, 14.5f, 9f, Theme.YELLOW, Theme.black, Paint.Align.RIGHT)
+        val good = Color.rgb(120, 235, 160); val bad = Color.rgb(255, 170, 110)
+        val rows = arrayOf(Triple("Condizioni", "${q.condition.roundToInt()}% (era ${q.before.roundToInt()}%)", q.condition > q.before * 0.8f), Triple("Guida dolce", "${(q.smooth * 100).roundToInt()}%" + (if (q.knocks > 0) " · " + com.blazebaal.venice.core.Italian.count(q.knocks, "urto", "urti") else ""), q.smooth > 0.8f && q.knocks == 0), Triple("Tempo", "${clock(q.seconds)} su ${clock(q.allowed)}", q.seconds <= q.allowed))
+        for ((i, t) in rows.withIndex()) { val y = card.top + (53 + 13 * i) * u; ink.label(t.first, x, y, 9f, Theme.TEXT_DIM); fit(t.second, rr, y, (rr - x) * 0.62f, 9.5f, 7f, if (t.third) good else bad, Theme.black, Paint.Align.RIGHT) }
         fun e(v: Float) = String.format(java.util.Locale.ITALY, "%.0f", v)
-        fit("Chiamata €${e(q.base)}  ·  Cura €${e(q.forCare)}  ·  Guida €${e(q.forRide)}  ·  Orario €${e(q.forTime)}" + (if (q.kitRight) "  ·  Kit giusto" else ""), card.centerX(), card.top + 148 * u, rr - x, 9.5f, 6.5f, Theme.TEXT_DIM, align = Paint.Align.CENTER)
-        go.set(card.centerX() - 62 * s, card.bottom - 36 * u, card.centerX() + 62 * s, card.bottom - 9 * u); button(c, go, "CONTINUA", Color.rgb(255, 176, 130), Color.rgb(236, 88, 46), Color.rgb(46, 12, 2), false)
+        fit("Chiamata €${e(q.base)} · Cura €${e(q.forCare)} · Guida €${e(q.forRide)} · Orario €${e(q.forTime)}", card.centerX(), card.top + 95 * u, rr - x, 8f, 5.5f, Theme.TEXT_DIM, align = Paint.Align.CENTER)
+        fit(if (q.kitRight) "Kit giusto  ·  tocca per chiudere" else "tocca per chiudere", card.centerX(), card.top + 109 * u, rr - x, 7.5f, 5.5f, Theme.TEXT_DIM, align = Paint.Align.CENTER)
+        c.restoreToCount(sv)
     }
     private fun star(c: Canvas, cx: Float, cy: Float, r: Float, on: Boolean) {
         path.reset(); for (i in 0 until 10) { val a = -PI.toFloat() / 2 + i * PI.toFloat() / 5; val q = if (i % 2 == 0) r else r * 0.44f; if (i == 0) path.moveTo(cx + cos(a) * q, cy + sin(a) * q) else path.lineTo(cx + cos(a) * q, cy + sin(a) * q) }; path.close()
@@ -151,7 +152,7 @@ class AmbulanceHud(private val ink: Ink) {
 
     companion object {
         /** the monitor: right of the damage card, under the minimap; the siren's key beside it (tried on every screen by the logic tests) */
-        fun box(l: HudSafe.Layout) = HudSafe.vitals(l)
+        fun box(l: HudSafe.Layout) = HudSafe.vitals(l, Settings.damage)
         fun key(l: HudSafe.Layout) = HudSafe.siren(l)
     }
 }

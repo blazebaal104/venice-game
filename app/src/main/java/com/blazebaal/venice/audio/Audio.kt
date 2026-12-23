@@ -40,6 +40,8 @@ object Audio {
     @Volatile var sfxVol = 0.8f; @Volatile var trafficVol = 0.8f
     /** the police boat's two-tone siren, on while a chase runs */
     @Volatile var siren = false
+    /** it is an ambulance's: its own two notes, brighter, with the walls answering */
+    @Volatile var sirenAmb = false
     private var sirenPh = 0.0; private var sirenT = 0f; private var sirenEnv = 0f; private val sirenLp = OnePole()
     @Volatile var engineOn = true
     @Volatile var throttle = 0f; @Volatile var speed = 0f; @Volatile var trim = 0f; @Volatile var airborne = false
@@ -85,7 +87,33 @@ object Audio {
     /** the police radio: the squelch opening, a voice you can't make out through the noise, the beep at the end (strength: how long) */
     const val EV_RADIO = 36f
     /** a party's loudspeaker (one turn of its tune, PARTY_S long), the speed gun's beep, the handcuffs */
-    const val EV_PARTY = 37f; const val EV_BEEP = 38f; const val EV_CUFFS = 39f; const val PARTY_S = 3.75f
+    const val EV_PARTY = 37f; const val EV_BEEP = 38f; const val EV_CUFFS = 39f; /** another patrol's siren, two notes, SIREN_S long */ const val EV_SIREN = 40f; const val SIREN_S = 1.9f; const val PARTY_S = 3.75f
+    /** the fisherman's hands: the rod's cork taken hold of, the reel's bail snapping over, the fish laid on the ice */
+    const val EV_GRIP = 41f; const val EV_BAIL = 42f; const val EV_ICE = 43f
+    private var gripClip: Clip? = null; private var bailClip: Clip? = null; private var iceClip: Clip? = null
+    private fun made(pcm: FloatArray, peak: Float): Clip { var mx = 1e-4f; for (v in pcm) mx = max(mx, abs(v)); return Clip(SR, ShortArray(pcm.size) { (pcm[it] / mx * peak).toInt().toShort() }, IntArray(0)) }
+    /** a palm on cork: a dull knock, then the skin rubbing */
+    private fun grip(): Clip = gripClip ?: run {
+        val r = java.util.Random(71); val n = (SR * 0.24f).toInt(); var a = 0f; var b = 0f
+        made(FloatArray(n) { val t = it / SR.toFloat(); val w = r.nextFloat() * 2f - 1f; a += (w - a) * 0.22f; b += (a - b) * 0.05f
+            sin(2 * PI.toFloat() * 165f * t) * exp(-t * 55f) * 0.7f + (a - b) * (exp(-t * 90f) + 0.45f * max(0f, sin((t - 0.05f) * 16f)) * exp(-t * 7f)) }, 17000f).also { gripClip = it }
+    }
+    /** a thin wire arm over its spring: the scrape of the spring, the clack at the stop, a short ring */
+    private fun bail(): Clip = bailClip ?: run {
+        val r = java.util.Random(72); val n = (SR * 0.26f).toInt()
+        made(FloatArray(n) { val t = it / SR.toFloat(); val w = r.nextFloat() * 2f - 1f; val d = t - 0.045f
+            (if (d < 0f) w * 0.10f * t / 0.045f else (w * 0.7f * exp(-d * 420f) + sin(2 * PI.toFloat() * 1180f * d) * 0.55f * exp(-d * 95f) + sin(2 * PI.toFloat() * 2930f * d) * 0.40f * exp(-d * 60f) + sin(2 * PI.toFloat() * 4710f * d) * 0.22f * exp(-d * 45f))) }, 19000f).also { bailClip = it }
+    }
+    /** a wet weight settling into broken ice: the slap, then the pieces shifting against each other */
+    private fun ice(): Clip = iceClip ?: run {
+        val r = java.util.Random(73); val n = (SR * 0.95f).toInt(); val pcm = FloatArray(n); var a = 0f
+        for (i in 0 until n) { val t = i / SR.toFloat(); a += ((r.nextFloat() * 2f - 1f) - a) * 0.16f; pcm[i] = a * 1.5f * exp(-t * 24f) + sin(2 * PI.toFloat() * 88f * t) * 0.5f * exp(-t * 30f) }
+        repeat(46) {
+            val at = ((0.02f + r.nextFloat().pow(1.7f) * 0.75f) * SR).toInt(); val fq = 1500f + r.nextFloat() * 3600f; val dec = 70f + r.nextFloat() * 120f; val g = (0.12f + 0.3f * r.nextFloat()) * (1f - 0.7f * at / n)
+            for (i in at until min(n, at + SR / 14)) { val d = (i - at) / SR.toFloat(); pcm[i] += g * exp(-d * dec) * (sin(2 * PI.toFloat() * fq * d) + 0.5f * (r.nextFloat() * 2f - 1f)) }
+        }
+        made(pcm, 20000f).also { iceClip = it }
+    }
     private var partyClip: Clip? = null
     /** two bars at 128: kick, off-beat bass, a clap, four chords - our own, heard through a small loudspeaker */
     private fun party(): Clip = partyClip ?: run {
@@ -100,6 +128,11 @@ object Audio {
             pcm[i] = ((kick + bass + clap + hat + pad).coerceIn(-1f, 1f) * 24000f).toInt().toShort()
         }
         Clip(SR, pcm, IntArray(0)).also { partyClip = it }
+    }
+    private var sirenClip: Clip? = null
+    private fun farSiren(): Clip = sirenClip ?: run {
+        val n = (SR * SIREN_S).toInt(); var ph = 0f
+        Clip(SR, ShortArray(n) { val t = it / SR.toFloat(); val f = if (t < SIREN_S / 2) 660f else 466f; ph += f / SR; val z = ph - floor(ph); val e = min(1f, t / 0.02f) * min(1f, (SIREN_S - t) / 0.02f); ((sin(2 * PI.toFloat() * z) * 0.6f + sin(4 * PI.toFloat() * z) * 0.25f + sin(6 * PI.toFloat() * z) * 0.12f) * e * 20000f).toInt().toShort() }, IntArray(0)).also { sirenClip = it }
     }
     private var beepClip: Clip? = null
     private fun beep(): Clip = beepClip ?: Clip(SR, ShortArray((SR * 0.07f).toInt()) { val t = it / SR.toFloat(); (sin(2 * PI.toFloat() * 2050f * t) * min(1f, t / 0.003f) * min(1f, (0.07f - t) / 0.01f) * 15000f).toInt().toShort() }, IntArray(0)).also { beepClip = it }
@@ -604,10 +637,14 @@ object Audio {
             EV_COUGH -> play(cough(), 0.7f * max(0.3f, s), rr(0.9f, 1.1f), CENTRE, lp = 6000f, send = 0.2f)
             EV_KEY -> play(keyClick(), 0.5f, rr(0.95f, 1.05f), CENTRE, lp = 16000f, send = 0.05f)
             EV_REEL -> { play(keyClick(), 0.18f * s, rr(1.6f, 1.9f), p, lp = 9000f, send = 0.05f); play(keyClick(), 0.12f * s, rr(1.7f, 2.0f), p, 0.045f, lp = 9000f, send = 0.05f) }
+            EV_GRIP -> play(grip(), 0.45f * s, rr(0.92f, 1.08f), p, lp = 6000f, send = 0.08f)
+            EV_BAIL -> play(bail(), 0.40f * s, rr(0.96f, 1.05f), p, lp = 14000f, send = 0.08f)
+            EV_ICE -> play(ice(), 0.6f * s, rr(0.93f, 1.07f), p, lp = 12000f, send = 0.12f)
             EV_ROPE -> { play(pick("creak", 2), 0.3f * s, rr(1.1f, 1.3f), p, send = 0.3f); synth(T_SCRAPE, 0.08f * s, 0.25f, p, 0.25f); play(pick("clank", 2), 0.15f * s, rr(1.2f, 1.4f), p, 0.6f, lp = 4000f, send = 0.3f) }
             EV_OAR -> { play(clip("bump"), 0.12f * s, rr(1.4f, 1.7f), p, lp = 1800f, send = 0.5f); play(pick("creak", 2), 0.22f * s, rr(0.8f, 0.95f), p, 0.08f, send = 0.4f) }
             EV_RADIO -> play(radio(), 0.5f * s, 1f, CENTRE, lp = 5200f, send = 0.08f)
             EV_PARTY -> play(party(), 0.75f * s, 1f, p, lp = 7000f, send = 0.35f)
+            EV_SIREN -> { val q = pan(e[2], e[3]); play(farSiren(), 0.7f / (1f + hypotL(e[2], e[3]) / 90f), 1f, floatArrayOf(q[0], q[1], 1f), lp = 2600f, send = 0.6f) }
             EV_BEEP -> play(beep(), 0.35f * s, 1f, CENTRE, lp = 12000f, send = 0.02f)
             EV_CUFFS -> { for (k in 0 until 5) play(keyClick(), 0.32f * s, rr(1.9f, 2.3f), p, 0.045f * k, lp = 14000f, send = 0.1f); for (k in 0 until 6) play(keyClick(), 0.32f * s, rr(1.8f, 2.2f), p, 0.55f + 0.045f * k, lp = 14000f, send = 0.1f) }
             EV_CRANK -> play(crank(), 0.75f * max(0.3f, s), 1f, CENTRE, lp = 9000f, send = 0.2f)
@@ -919,11 +956,11 @@ object Audio {
             if (siren || sirenEnv > 0.001f) {
                 sirenEnv += ((if (siren) 1f else 0f) - sirenEnv) * 0.0004f
                 sirenT += 1f / SR
-                val fq = if ((sirenT / 0.6f).toInt() % 2 == 0) 650.0 else 950.0
+                val fq = if (sirenAmb) (if ((sirenT / 0.52f).toInt() % 2 == 0) 392.0 else 660.0) else if ((sirenT / 0.6f).toInt() % 2 == 0) 650.0 else 950.0
                 sirenPh += fq / SR; if (sirenPh > 1.0) sirenPh -= 1.0
                 val sq = if (sirenPh < 0.5) 1f else -1f
-                val v = sirenLp.lp(sq, 0.18f) * 0.06f * sirenEnv * master * sfxVol
-                sl += v * 0.55f; sr += v * 0.55f; send += v * 0.4f
+                val v = sirenLp.lp(sq, if (sirenAmb) 0.32f else 0.18f) * (if (sirenAmb) 0.075f else 0.06f) * sirenEnv * master * sfxVol
+                sl += v * 0.55f; sr += v * 0.55f; send += v * (if (sirenAmb) 0.7f else 0.4f)
             }
             // ---------------- weather
             var a = 0f

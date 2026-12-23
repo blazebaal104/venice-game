@@ -8,7 +8,9 @@ import kotlin.math.*
 /** [cruise] m/s before it knows; [flees] false: it stops when told to */
 class PoliceCall(val kind: Kind, val skill: Skill, /** BoatModels id */ val boat: String, /** its top, km/h */ val topKmh: Float, val cruise: Float,
                  val flees: Boolean, val crates: Int, val passenger: Boolean, val title: String, val text: String, val papers: Papers, val seed: Long,
-                 /** its paint and what is bolted on to it: no two alike */ val fit: BoatMods = BoatMods()) {
+                 /** its paint and what is bolted on to it: no two alike */ val fit: BoatMods = BoatMods(),
+                 /** a boat of the traffic, stopped by the player: its people, its own measures, how it is drawn (NpcBoats.Npc.pose) and its id */
+                 val citizen: Citizen? = null, private val own: BoatModels.Model? = null, val pose: FloatArray? = null, val npc: Int = -1, /** km/h measured over the limit */ val overBy: Float = 0f) {
     enum class Kind(val title: String, val icon: String) { RUNAWAY("Fuga al controllo", "target"), STOLEN("Barca rubata", "shield"), SMUGGLE("Contrabbando", "box"),
         SPEED("Controllo velocità", "gauge"), PAPERS("Controllo documenti", "person"),
         DRUNK("Guida pericolosa", "target"), WAKE("Moto ondoso", "gauge"), POACH("Pesca di frodo", "fish"), ENGINES("Furto di motori", "shield"), PARTY("Festa a bordo", "person"),
@@ -18,7 +20,7 @@ class PoliceCall(val kind: Kind, val skill: Skill, /** BoatModels id */ val boat
     enum class Skill(val label: String, val hold: Float, val least: Float, val errors: Float, val feints: Float, /** km/h under the police boat's own top */ val under: Float) {
         NOVICE("inesperto", 78f, 60f, 0.055f, 0.015f, 16f), EXPERT("esperto", 105f, 75f, 0.028f, 0.05f, 9f), PRO("professionista", 140f, 90f, 0.012f, 0.09f, 3f)
     }
-    val model get() = BoatModels.byId(boat) ?: BoatModels.STARTER
+    val model get() = own ?: BoatModels.byId(boat) ?: BoatModels.STARTER
 }
 
 /** the papers handed over at the check; what is wrong with them is there to be read */
@@ -40,10 +42,10 @@ object PoliceCalls {
 
     /** the next call. [done]: how many you have closed (the good drivers come with the experience); [policeTop]: your boat's
      *  top speed, km/h; [year], [month] (1-12): today, for what has run out; [last]: not the same kind twice in a row */
-    fun next(seed: Long, done: Int, policeTop: Float, year: Int, month: Int, last: PoliceCall.Kind? = null, night: Boolean = false): PoliceCall {
+    fun next(seed: Long, done: Int, policeTop: Float, year: Int, month: Int, last: PoliceCall.Kind? = null, night: Boolean = false, /** this kind and no other */ only: PoliceCall.Kind? = null): PoliceCall {
         val r = Random(seed * 7919L + 13L); repeat(3) { r.nextFloat() }
         val kinds = PoliceCall.Kind.values().filter { it != last && (it != PoliceCall.Kind.LIGHTS || night) }
-        val kind = if (done == 0 && last == null) PoliceCall.Kind.RUNAWAY else kinds[r.nextInt(kinds.size)]
+        val kind = if (only != null) only else if (done == 0 && last == null) PoliceCall.Kind.RUNAWAY else kinds[r.nextInt(kinds.size)]
         val s = r.nextFloat() + (done / 40f).coerceAtMost(0.35f)
         val skill = if (done < 2 || s < 0.5f) PoliceCall.Skill.NOVICE else if (s < 1.02f) PoliceCall.Skill.EXPERT else PoliceCall.Skill.PRO
         val flees = when (kind) { PoliceCall.Kind.SPEED -> r.nextFloat() < 0.45f; PoliceCall.Kind.PAPERS -> r.nextFloat() < 0.35f
@@ -112,6 +114,15 @@ object PoliceCalls {
     fun outside(boat: String, m: BoatMods): Int = when (boat) { in STRIPED -> m.stripeColor; "albatro" -> m.deckColor; "topa" -> -1; else -> m.hullColor }
     private val NAMES = listOf("Marangona", "Bepi", "La Mora", "Nina", "Vento", "Serenissima", "Ciacola", "Zogia", "El Mato", "Stella", "Sirena", "Bora", "Alba", "Mona Lisa", "Furia", "Laguna Blu")
 
+    /** the stop of a boat that was passing by. [hp], [length], [beam]: its own; [v] m/s now */
+    fun ofTraffic(id: Int, c: Citizen, name: String, hp: Int, length: Float, beam: Float, pose: FloatArray, v: Float, overBy: Float): PoliceCall {
+        val m = BoatModels.Model("traffico", name, "", 0, "", "", length, beam, 250f + 85f * length * beam, max(4, c.realHp), 1, 170f, 35, 60, 62, 60, 60, 60, 60, 5)
+        // what the hull and the real power give: an opened-up 40 runs like the 60 it is
+        val top = (18f + 5.6f * sqrt(c.realHp.toFloat()) * (5.5f / length).pow(0.35f)).coerceIn(12f, 98f)
+        val p = Papers(c.fullName, c.born, c.idNumber, "", c.plate, c.bookPlate, "", c.aboard, c.allowed, c.jackets, "", emptyList(), null, "")
+        val skill = if (c.worst >= 4) PoliceCall.Skill.EXPERT else PoliceCall.Skill.NOVICE
+        return PoliceCall(PoliceCall.Kind.PAPERS, skill, "traffico", top, max(1.2f, abs(v)), c.reaction == Citizen.Reaction.FLEES, if (Citizen.Trouble.CONTRABAND in c.troubles) 2 else 0, c.aboard > 1, name, "", p, c.seed, BoatMods(), c, m, pose, id, overBy)
+    }
     private fun papers(r: Random, kind: PoliceCall.Kind, flees: Boolean, year: Int, month: Int, passenger: Boolean): Papers {
         val faults = ArrayList<Papers.Fault>()
         when (kind) {
@@ -140,8 +151,8 @@ object PoliceCalls {
         }
         if (flees && Papers.Fault.RAN !in faults) faults.add(Papers.Fault.RAN)
         fun date(over: Boolean): String { val m = (year * 12 + month - 1) + (if (over) -(2 + r.nextInt(14)) else 3 + r.nextInt(40)); return "${MONTH[m % 12]} ${m / 12}" }
-        val plate = "VE ${10000 + r.nextInt(80000)}"
-        val other = "VE ${10000 + r.nextInt(80000)}"
+        val plate = "LV ${10000 + r.nextInt(80000)}"
+        val other = "LV ${10000 + r.nextInt(80000)}"
         val aboard = if (Papers.Fault.CROWD in faults) 7 + r.nextInt(3) else if (passenger) 2 else 1
         val allowed = if (Papers.Fault.CROWD in faults) 5 else 6
         val says = when {

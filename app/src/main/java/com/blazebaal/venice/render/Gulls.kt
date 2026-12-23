@@ -22,6 +22,7 @@ class Gulls(private val world: WorldMap) {
         // canal flyers re-pick their heading along the water now and then
         var steerT = 0f; var want = 0f
         var follow = -1
+        var feast = false               // circling over a shoal
         var floating = false            // resting on the water (out on the lagoon), bobbing
         var post = false                // on a bricola: it turns to watch you
     }
@@ -34,6 +35,17 @@ class Gulls(private val world: WorldMap) {
     private var flockLife = 0f; private var flockNext = 20f
     private var month = 0; private var monthT = 0f   // Calendar every frame, for the month, was waste
     private val birds = ArrayList<G>()
+    /** fish near the surface: x, y, how wide the gulls circle there (null: none). They come one after the other and stay */
+    var shoal: FloatArray? = null; private var shoalT = 0f
+    private fun feast(dt: Float, camX: Float, camY: Float, active: Float) {
+        val s = shoal ?: return; if (active < 0.3f || hypot(s[0] - camX, s[1] - camY) > 175f) return
+        shoalT -= dt; if (shoalT > 0f || birds.size >= maxN) return
+        shoalT = 0.7f; var n = 0; for (b in birds) if (b.feast) { n++; if (b.state == FLY) { b.cx += (s[0] - b.cx) * 0.2f; b.cy += (s[1] - b.cy) * 0.2f; if (rnd.nextFloat() < 0.10f) b.cz = rr(4f, 16f) } }
+        if (n >= (if (com.blazebaal.venice.ui.Settings.simple) 4 else 8)) return
+        // from the side away from you, already in the air
+        val a = atan2(s[1] - camY, s[0] - camX) + rr(-0.7f, 0.7f); val g = G(s[0] + cos(a) * (s[2] + 40f), s[1] + sin(a) * (s[2] + 40f), rr(16f, 28f), a + PI.toFloat()); startFly(g, rr(50f, 110f))
+        g.feast = true; g.cx = s[0]; g.cy = s[1]; g.rad = rr(0.35f, 1f) * s[2]; g.cz = rr(5f, 16f); g.fold = 0f; g.phase = rr(0f, 6f); g.callT = rr(1f, 8f); birds.add(g)
+    }
     /** gull calls to play: x, y, strength */
     val calls = ArrayList<FloatArray>()
     private val taken = HashMap<Long, Float>()      // perch spots in use / recently left (key -> time free again)
@@ -147,6 +159,7 @@ class Gulls(private val world: WorldMap) {
         val e = if (com.blazebaal.venice.ui.Settings.dayNight == 1) 30f else DayCycle.sunElev
         val active = ((e + 7f) / 11f).coerceIn(0f, 1f)
         val dawn = if (e > -5f && e < 12f) 1f else 0f                       // the dawn racket: more calling
+        feast(dt, camX, camY, active)
         // ---- populate: perched birds on the spots around, a few in the air (more over the city)
         scanT -= dt
         if (scanT <= 0f) {

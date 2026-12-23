@@ -6,7 +6,8 @@ package com.blazebaal.venice.core
 
 /** something held: the hand closes round it, every finger until it touches */
 class Grip(/** the middle of the palm's hold */ val p: FloatArray, /** along the thing held (unit), from the little finger to the index */ val axis: FloatArray,
-           /** out of the palm's back (unit): where the back of the hand looks */ val back: FloatArray, /** how thick it is (m) */ val radius: Float, val kind: Kind = Kind.WRAP) {
+           /** out of the palm's back (unit): where the back of the hand looks */ val back: FloatArray, /** how thick it is (m) */ val radius: Float, val kind: Kind = Kind.WRAP,
+           /** the hand may slip round what it holds to spare the wrist; false: nothing is really held, a gesture, and it would only wobble */ val slips: Boolean = true) {
     enum class Kind { /** all fingers round a bar, a rod, an oar */ WRAP, /** thumb and two fingers: a hook, a line, a small knob */ PINCH, /** fingers hooked under an edge: a crate, a stretcher */ HOOK, /** an open palm on something */ FLAT }
 }
 
@@ -26,6 +27,15 @@ class Act {
     /** how far apart the feet stand (m) and how far the left is ahead */
     var stance = 0.28f; var stride = 0f
     var lookYaw = 0f; var lookPitch = 0f
+    /** the height of the ground at (x, y) where it has steps, so that each foot finds its own; null: flat, at [z] */
+    var ground: ((Float, Float) -> Float)? = null
+    /** over rails and uneven decks: the hips give way softly when a leg comes to its full length */
+    var soft = false
+    /** a foot put exactly somewhere (over a rail, up a ladder) instead of the steps a walk makes: a new number [hold] starts foot [holdFoot] (0 left) from where it is to
+     *  [holdAt] (x, y, z of the sole, yaw); [holdT] 0..1 how far it has got, [holdUp] how high it swings over both. -1: the feet walk by themselves. The hips' height is then [z] */
+    var hold = -1; var holdFoot = 0; val holdAt = FloatArray(4); var holdT = 1f; var holdUp = 0.1f
     /** what each hand holds, null: it hangs, swinging with the walk. [reach]: seconds it takes to get there */
     var left: Grip? = null; var right: Grip? = null; var reach = 0.35f
+    /** a recorded movement laid over all this: where in it (s), how much of it for hips and legs, and for back, head and free arms */
+    var clip: Mocap.Clip? = null; var clipT = 0f; var clipLegs = 0f; var clipBack = 0f; var clipMirror = false
 }

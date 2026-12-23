@@ -43,19 +43,19 @@ object CargoRun {
         if (Cargo.kinds.isEmpty()) Cargo.parse(ctx.assets.open("jobs/cargo.txt").bufferedReader().use { it.readText() })
         drop(); hudFault = null; moorTap = false; pick = -1; hurry = false; closeTap = false; byHand = true; slew = 0f; reach = 0f; rope = 0f; resultT = 0f; pump = false; radioOn = true; airT = 0f
         val r = java.util.Random(); val u = JobRules.uniforms[ID]; for (i in 0..1) men[i] = someone(r, u); boss = someone(r); customer = someone(r)
-        room = CargoRoom(world, built); planner = RoutePlanner(world); job = CargoJob(world); JobBook.active = ID; PoliceVoice.warm()
+        room = CargoRoom(world, built); planner = RoutePlanner(world); job = CargoJob(world); JobBook.active = ID
         Events.post("TURNO INIZIATO: TRASPORTO MERCI", Events.GOOD, "vai al deposito e scegli un ordine", cooldownMs = 0)
         radio("Qui il deposito. Ti aspettiamo in banchina, gli ordini sono sulla lavagna.", false)
     }
     private fun drop() { stops?.cancel(true); stops = null; board?.cancel(true); board = null; retry = 0f }
     fun stop() {
-        if (job != null) PoliceVoice.hush(); job = null; drop(); hurry = false; pump = false; airT = 0f
+        job = null; drop(); hurry = false; pump = false; airT = 0f
         if (JobBook.active == ID) JobBook.active = null
         GameState.clearWaypoint()
     }
     private fun radio(t: String, me: Boolean) {
-        if (radioOn) { Audio.event(Audio.EV_RADIO, if (me) 0.7f else 1f); PoliceVoice.say(t, if (me) PoliceVoice.OFFICER else PoliceVoice.RADIO) }
-        airT = 1.2f + t.length * 0.055f; airMe = me
+        if (radioOn) Audio.event(Audio.EV_RADIO, if (me) 0.5f else 1f)          // (the words only, until there are real voices)
+        airT = 1.2f + t.length * 0.055f; airMe = me; if (t.isEmpty()) return
         Events.post(t, android.graphics.Color.rgb(255, 214, 150), if (me) "Tu, alla radio" else "Magazzino", cooldownMs = 0L, life = 4200L, speech = true)
     }
 
@@ -65,7 +65,7 @@ object CargoRun {
         j.loadLevel = JobBook.lv(def, 1); j.levels = JobBook.total(def); airT = max(0f, airT - dt)
         val rm = room!!
         look(j, rm, b, dt)
-        if (pick >= 0) { val i = pick; pick = -1; if (j.choose(i, rm)) { pump = j.order!!.items.any { it.crane }; radio("Preso, ${j.order!!.load.title.lowercase()} per ${j.order!!.to.name}.", true) } }
+        if (pick >= 0) { val i = pick; pick = -1; if (j.choose(i, rm)) { pump = j.order!!.items.any { it.crane }; radio("", true) } }
         j.hurry = hurry
         if (moorTap) { moorTap = false; if (j.moor(b.x, b.y, b.heading)) GameState.clearWaypoint() }
         if (closeTap) { closeTap = false; resultT = 0f }

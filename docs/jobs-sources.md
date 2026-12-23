@@ -41,7 +41,7 @@
 
 ## Assets
 
-- The fish models are made procedurally in `core/FishMesh.kt`. No outside model, texture or photo is used.
+- The fish are modelled and painted from numbers by tools/blender/jobs/fish.py, the rubbish by fish_junk.py, the gear by fishing_gear.py. No outside model, texture or photo is used.
 - The fish log and the catch card draw those same meshes.
 
 ## Trasporto merci and Idroambulanza (assets/jobs/errands.txt)
@@ -79,3 +79,8 @@ In the game, each end of a crossing uses the nearest audited call point.
 - **Calls, names, plates, papers and fines** are made up. The verdicts (fine or arrest) are game rules, **not** legal advice.
 - **The voices** are the phone's own Italian text-to-speech; the radio's noise is synthesised (audio/Audio.radio).
 - **The suspects' boats** are the dealer's hulls already in the game; their pictures are rendered from them (tools/blender/jobs/render_suspects.py).
+
+## Recorded movements (ambulance)
+`assets/jobs/ambulance/mocap.bin`: "Kneeling Down", "Standing" and "Administering Cpr" from Mixamo (Adobe), downloaded with the
+owner's account. Mixamo lets a game contain its animations free of charge, but not hand the clips on as files: the FBX files are
+therefore NOT in this public repo, only the joint turns the game needs, made with `tools/actor/mocap_export.py`.

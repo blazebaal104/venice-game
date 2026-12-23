@@ -32,7 +32,14 @@ object JobBook {
             Jobs.Item("Stiva coibentata", "Pannelli e scarico", "Una vera stiva da pescatore.", 3f, 2500, "fish_hold_3"),
             Jobs.Item("Stiva refrigerata", "Compressore a 12 V", "Il pescato tiene per ore.", 4f, 4500, "fish_hold_4"),
             Jobs.Item("Cella frigo di bordo", "Come i pescherecci", "Carichi una giornata intera di pesca.", 5f, 8000, "fish_hold_5"))),
-    ), listOf("hook", "fish", "box"))
+        Jobs.Track("ecoscandaglio", "Ecoscandaglio", "Uno schermo in plancia: il fondo e i pesci sotto la barca. Cali l'esca dove sono.", listOf(
+            Jobs.Item("Scandaglio a mano", "Piombo e sagola", "La profondità la senti, i pesci no.", 0f, 0, "fish_finder_0"),
+            Jobs.Item("Ecoscandaglio 4 pollici", "Bianco e nero", "Il fondo e gli archi dei pesci sullo schermo.", 1f, 400, "fish_finder_1"),
+            Jobs.Item("Ecoscandaglio a colori", "Due frequenze", "Il fondo duro in rosso, i pesci in giallo.", 2f, 1100, "fish_finder_2"),
+            Jobs.Item("CHIRP 7 pollici", "Cono largo", "Vedi molti più pesci.", 3f, 2300, "fish_finder_3"),
+            Jobs.Item("CHIRP con riconoscimento", "Ti dice la specie", "Sai che cosa c'è prima di calare.", 4f, 4200, "fish_finder_4"),
+            Jobs.Item("Schermo da peschereccio", "Il più potente", "Nessun banco ti resta nascosto.", 5f, 7500, "fish_finder_5"))),
+    ), listOf("hook", "fish", "box", "target"))
 
     private fun ladder(name: String, blurb: String, items: List<Triple<String, String, Int>>, img: String) =
         Jobs.Track(name.lowercase(), name, blurb, items.mapIndexed { i, (n, d, price) -> Jobs.Item(n, d.substringBefore(" · "), d.substringAfter(" · ", d), i.toFloat(), price, "${img}_$i") })
@@ -128,5 +135,5 @@ object JobBook {
         applyFishing(); save(); return true
     }
     fun total(d: Def) = d.tracks.indices.sumOf { lv(d, it) }
-    private fun applyFishing() { fishing.baitLv = lv(FISHER, 0); fishing.gearLv = lv(FISHER, 1); fishing.holdLv = lv(FISHER, 2) }
+    private fun applyFishing() { fishing.baitLv = lv(FISHER, 0); fishing.gearLv = lv(FISHER, 1); fishing.holdLv = lv(FISHER, 2); fishing.finderLv = lv(FISHER, 3) }
 }

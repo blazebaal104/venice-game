@@ -1,0 +1,572 @@
+# What people say when the police stop them: key|line. Keys: topic, topic.CHARACTER (POLITE TALKATIVE GRUFF ANXIOUS CHEEKY PROUD), topic.reason.
+# {n} name, {o} owner, {c} coming from, {g} going to, {j} job, {a} o/a for who speaks. Venetian only as colour; en.* for tourists.
+hello|Buongiorno agente, mi dica.
+hello|Buongiorno. Ho fatto qualcosa?
+hello|Salve. Accosto qui, va bene?
+hello|Sì, eccomi. Un attimo che spengo.
+hello.POLITE|Buongiorno agenti, prego, salite pure.
+hello.POLITE|Buongiorno. Mi fermo volentieri, tutto a posto?
+hello.POLITE|Agente, buongiorno. Se serve qualcosa sono qui.
+hello.TALKATIVE|Buongiorno! Che freddo oggi, eh? E voi sempre fuori, complimenti.
+hello.TALKATIVE|Ecco la polizia! Mio cugino voleva fare il concorso, sa?
+hello.TALKATIVE|Agente, meno male che c'è qualcuno che controlla, qui corrono tutti.
+hello.GRUFF|Cosa c'è ancora?
+hello.GRUFF|Faccia presto, che ho da lavorare.
+hello.GRUFF|Eh. Buongiorno.
+hello.ANXIOUS|Oddio, che succede? Non ho fatto niente!
+hello.ANXIOUS|Scusi, scusi, mi sono fermat{a} subito, vero?
+hello.ANXIOUS|Agente, io... è la prima volta che mi fermano.
+hello.CHEEKY|Ciò, proprio me? Con tutti quelli che passano?
+hello.CHEEKY|Volete un passaggio?
+hello.CHEEKY|Se è per l'autografo, ho la penna.
+hello.PROUD|Agente, vado per laguna da quarant'anni.
+hello.PROUD|Spero ci sia un buon motivo per fermarmi.
+hello.PROUD|La mia famiglia ha barche da tre generazioni, sa?
+reason.speed|Andavo forte? Non me ne sono accort{a}.
+reason.speed|Ma qui non sono venti all'ora?
+reason.speed|Avevo il motore appena sopra il minimo!
+reason.speed|C'era corrente a favore, non ero io.
+reason.speed|Mi scusi, sono in ritardo per il lavoro.
+reason.speed|Mi ha superato un taxi, fermi lui!
+reason.speed|Ha ragione, ho sbagliato. Non succede più.
+reason.speed|Il contachilometri non funziona da un mese.
+reason.routine|Un controllo? Va bene, faccia pure.
+reason.routine|Controllo di routine, sì sì, dite sempre così.
+reason.routine|Prego, non ho niente da nascondere.
+reason.routine|Ah, meno male. Pensavo peggio.
+reason.routine|È la terza volta questo mese!
+reason.lights|Le luci? Stamattina funzionavano.
+reason.lights|Si sarà bruciato il fusibile. Lo cambio subito.
+reason.lights|È ancora chiaro, no?
+where.POLITE|Vengo da {c} e vado verso {g}.
+where.POLITE|Torno a casa, passando da {g}.
+where.POLITE|Sono partit{a} da {c} mezz'ora fa, vado a {g}.
+where.TALKATIVE|Vengo da {c}, ho lasciato la spesa a mia zia, e adesso vado a {g}, che c'è un amico che mi aspetta.
+where.TALKATIVE|Guardi, dovevo andare a {g}, poi mi sono fermat{a} a {c} a bere un caffè, e si è fatto tardi.
+where.GRUFF|Da {c} a {g}. Si può?
+where.GRUFF|A {g}.
+where.GRUFF|In giro.
+where.ANXIOUS|Da {c}... no, cioè sì, da {c}. Vado a {g}. Credo.
+where.ANXIOUS|A {g}, solo a {g}, poi torno subito.
+where.CHEEKY|Dove mi porta la marea.
+where.CHEEKY|Da {c} a {g}, giro panoramico.
+where.PROUD|Vado a {g}. Conosco ogni canale fra qui e {c}.
+where.PROUD|Da {c} a {g}, come faccio tutti i giorni da una vita.
+whose.SELF|È mia, l'ho comprata due anni fa.
+whose.SELF|Mia. Tutta pagata.
+whose.SELF|È mia, l'ho rimessa a posto io, pezzo per pezzo.
+whose.SELF|Mia, sì. Il libretto è a nome {n}.
+whose.SELF|Mia e della banca, agente.
+whose.FATHER|È la barca di mio papà.
+whose.FATHER|È di mio padre, {o}. Lui è a casa, può chiamarlo.
+whose.FATHER|Di mio papà. Lo sa che l'ho presa, giuro.
+whose.FATHER|È intestata a mio padre, io la uso il fine settimana.
+whose.FRIEND|Me l'ha prestata un amico, {o}.
+whose.FRIEND|È di {o}, un amico. La riporto stasera.
+whose.FRIEND|Di un amico. Mi ha detto: prendila pure.
+whose.FRIEND|Di {o}. Se vuole le do il numero.
+whose.COMPANY|È della ditta, {o}. Io ci lavoro.
+whose.COMPANY|Barca di servizio, agente. {o}.
+whose.COMPANY|Del mio capo. Se si rovina mi ammazza.
+whose.RENTAL|L'ho noleggiata, ho il contratto qui.
+whose.RENTAL|È a noleggio, {o}. Fino alle sei.
+whose.NOBODY|È... di un conoscente.
+whose.NOBODY|Di un tipo che conosco. Non mi ricordo il cognome.
+whose.NOBODY|Non è mia, ma ho il permesso. Più o meno.
+whose.NOBODY|Perché lo vuole sapere?
+docs.ok|Ecco, patente e libretto. E l'assicurazione è qui dietro.
+docs.ok|Un attimo che li cerco... eccoli.
+docs.ok|Sono nel gavone, li prendo subito.
+docs.ok|Tutto nella busta di plastica, che qui si bagna tutto.
+docs.ok|Prego. La foto è vecchia, avevo più capelli.
+docs.home|I documenti... li ho lasciati a casa.
+docs.home|Accidenti, sono nell'altra giacca.
+docs.home|Non li ho qui, ma esistono, eh!
+docs.home|Li tengo a casa apposta per non bagnarli.
+docs.bad|Eccoli. Non faccia caso alla macchia.
+docs.bad|Sì, tenga. Va bene così, no?
+docs.bad|Ecco qua. Possiamo fare in fretta?
+docs.bad|Il numero? Sarà un errore dell'ufficio.
+drink.none|No, niente. Sono astemi{a}.
+drink.none|Solo acqua e caffè, agente.
+drink.none|Non bevo mai quando guido.
+drink.none|Magari! No, sto lavorando.
+drink.little|Ho bevuto solo uno spritz.
+drink.little|Un'ombra di vino a pranzo, un'ora fa.
+drink.little|Una birretta. Una, davvero.
+drink.little|Un prosecco, era il compleanno di mia sorella.
+drink.lie|Io? No no. Cioè, quasi niente.
+drink.lie|Uno spritz. Forse due. Piccoli.
+drink.lie|Solo ieri sera, agente. Tanto, ma ieri.
+drink.lie|È lo sciroppo per la tosse.
+drink.lie|Mai bevuto in vita mia. Hic.
+drink.lie|Sto benissimo! Vuole che cammini in linea retta? Sulla barca?
+motor.stock|Quaranta cavalli, tutto originale.
+motor.stock|È il suo motore, mai toccato.
+motor.stock|Così com'è uscito dalla fabbrica.
+motor.stock|Va piano, purtroppo.
+motor.lie|Il motore? Originale, originale.
+motor.lie|È un quaranta, c'è scritto sopra.
+motor.lie|Perché, le sembra veloce? È la barca che è leggera.
+motor.lie|Io di motori non capisco niente, l'ha sistemato un amico.
+motor.lie|L'ho comprato così, usato.
+motor.legal|È un sessanta, ho la dichiarazione di potenza e la patente.
+motor.legal|Sessanta cavalli, tutto dichiarato. Guardi pure.
+motor.legal|Sessanta veri, con le carte in regola. Lo so che sembra strano.
+motor.repaired|L'ha riparato un meccanico di Murano, ho la ricevuta.
+motor.repaired|Le viti sono nuove perché s'era grippato.
+motor.repaired|È stato smontato l'inverno scorso, ma solo per aggiustarlo.
+passenger.agree|Sì, è come ha detto lui.
+passenger.agree|Confermo tutto, agente.
+passenger.agree|Stiamo andando a {g}, sì.
+passenger.agree|Io sono solo un passeggero, ma è una brava persona.
+passenger.agree|Tutto vero. Possiamo andare?
+passenger.drink|Gliel'avevo detto di non bere.
+passenger.drink|Uno spritz? Saranno stati quattro.
+passenger.drink|Ehm... io non ho contato i bicchieri.
+passenger.owner|La barca? Pensavo fosse sua.
+passenger.owner|Un amico? Quale amico?
+passenger.owner|Mi ha detto che l'aveva comprata ieri.
+passenger.motor|Ah, il motore... ne va molto fiero.
+passenger.motor|Mio cugino gliel'ha sbloccato, è bravissimo.
+passenger.route|A {g}? Ma non dovevamo andare a {c}?
+passenger.nervous|Io non so niente. Niente.
+passenger.nervous|Posso scendere qui?
+breath.ok|Certo, soffio dove?
+breath.ok|Va bene. Così? Fffff.
+breath.ok|Volentieri, così vede che sono a posto.
+breath.ok|Mai fatto prima. Devo soffiare forte?
+breath.bad|Devo proprio?
+breath.bad|Un attimo, ho il fiato corto.
+breath.bad|Secondo me quell'affare è rotto.
+breath.bad|Posso prima bere un po' d'acqua?
+breath.fail|Ffff... così? Non basta?
+breath.fail|Sto soffiando! Sto soffiando!
+breath.refuse|No. Mi rifiuto.
+breath.refuse|Non soffio proprio niente, conosco i miei diritti.
+breath.refuse|Col cavolo che soffio lì dentro.
+engine.yes|Spengo subito. Prego, guardi pure.
+engine.yes|Attento che scotta.
+engine.yes|Faccia, faccia. C'è il gancio sul davanti.
+engine.bad|Deve proprio aprirlo?
+engine.bad|Ma no, si sporca tutto...
+engine.bad|Se lo rompe poi me lo ripaga.
+engine.bad|Il coperchio è bloccato, non si apre.
+engine.after|Visto? Tutto normale.
+engine.after|Allora, tutto a posto?
+engine.after|Quello? È sempre stato così.
+search.yes|Guardi pure, non c'è niente.
+search.yes|Ci sono solo giubbotti e una cima.
+search.bad|Quella borsa non è mia!
+search.bad|Non avete il diritto di guardare lì.
+search.bad|Aspetti, aspetti, parliamone.
+jackets.ok|Sono sotto la panca, contateli pure.
+jackets.ok|Uno per ciascuno, ecco.
+jackets.bad|Mi sa che uno l'ho lasciato ad asciugare.
+jackets.bad|Tanto sappiamo nuotare tutti.
+jackets.bad|Ne ho... due. Tre se conta il salvagente a papera.
+lights.ok|Funzionano, guardi: verde, rossa e bianca.
+lights.ok|Cambiate la settimana scorsa.
+lights.bad|Strano, ieri andavano.
+lights.bad|La rossa va, se le do un colpetto.
+wait|Ci vuole ancora molto?
+wait|Agente, si sta alzando la marea.
+wait|Mi aspettano, sa.
+wait|Posso almeno chiamare a casa?
+wait.GRUFF|Allora? Ho finito?
+wait.GRUFF|Qui si fa notte.
+wait.GRUFF|Chi me la paga la giornata?
+wait.ANXIOUS|C'è qualcosa che non va, vero?
+wait.ANXIOUS|Mi sta arrestando? Mi dica la verità.
+wait.CHEEKY|Se volete preparo il caffè.
+wait.CHEEKY|Intanto metto su un po' di musica?
+wait.TALKATIVE|Comunque il problema vero sono le onde, lo dico sempre.
+wait.PROUD|Scriverò al sindaco, sappiatelo.
+wait.POLITE|Faccia con calma, agente.
+free|Grazie agente, buon lavoro!
+free|Buona giornata. E buona marea.
+free|Tutto qui? Meno male!
+free|Arrivederci. Senza offesa, spero di no.
+free.GRUFF|Era ora.
+free.GRUFF|Mezz'ora persa.
+free.ANXIOUS|Davvero? Posso andare? Grazie, grazie!
+free.CHEEKY|Ci vediamo alla prossima, tanto ormai siamo amici.
+free.PROUD|Come le dicevo: tutto in regola.
+free.TALKATIVE|Buon lavoro! Salutatemi i colleghi! E copritevi!
+warn|Ha ragione, sistemo tutto. Grazie.
+warn|Capito, agente. Non succederà più.
+warn|La ringrazio, domani ci penso.
+warn.GRUFF|Sì, sì, ho capito.
+warn.ANXIOUS|Prometto, prometto!
+warn.CHEEKY|Parola di barcaiolo.
+fine|Quanto?! È uno scherzo?
+fine|Va bene, pago. Ho sbagliato.
+fine|Posso pagare a rate?
+fine|Faccio ricorso.
+fine|Mia moglie mi ammazza.
+fine.GRUFF|Fate cassa, eh?
+fine.POLITE|Capisco. Dove devo firmare?
+fine.ANXIOUS|Me la tolgono, la patente?
+fine.CHEEKY|C'è lo sconto se pago subito?
+fine.PROUD|Mai presa una multa in vita mia. Fino a oggi.
+stop|E adesso come torno a casa?
+stop|Lascio la barca qui? E se me la rubano?
+stop|Va bene, chiamo mio fratello che venga a prenderla.
+stop.mate|La guido io, non ho bevuto niente.
+stop.mate|Va bene agente, prendo io il timone.
+seize|La mia barca no! Per favore!
+seize|Quando la riavrò?
+seize|Ci ho messo dieci anni a pagarla.
+seize|È tutto un errore, vedrà.
+seize.GRUFF|Prendetevela. Tanto perde.
+arrest|Ha ragione. Non oppongo resistenza.
+arrest|Voglio il mio avvocato.
+arrest|Non sono stat{a} io!
+arrest|Le manette? Davvero?
+arrest|Lo sapevo che finiva così.
+arrest.ANXIOUS|No, no, la prego, posso spiegare!
+arrest.GRUFF|Non dico più una parola.
+arrest.CHEEKY|Almeno si vede la laguna dalla cella?
+arrest.wrong|Ma che ho fatto?! Chiamo un avvocato!
+arrest.wrong|State facendo un errore enorme.
+again|Ancora voi? Mi avete già controllato!
+again|Agente! Ci siamo già visti, ricorda?
+again|Di nuovo? È cambiato qualcosa in un'ora?
+again.GRUFF|Ma non avete altro da fare?
+mood.NERVOUS|Scusi, mi tremano le mani. È il freddo.
+mood.NERVOUS|Mi agito sempre con le divise.
+mood.NERVOUS|Non mi fissi così, che mi confondo.
+mood.TIRED|Scusi lo sbadiglio, sono sveglio dalle quattro.
+mood.TIRED|Ho fatto il turno di notte.
+mood.ANNOYED|Che giornata, manca solo questa.
+mood.ANNOYED|Prima il motore, poi la pioggia, adesso voi.
+mood.CHEERFUL|Bella giornata per farsi fermare!
+mood.CHEERFUL|Oggi non mi rovina l'umore nessuno.
+mood.FRIENDLY|Volete un biscotto? Li ha fatti mia nonna.
+mood.CALM|Prendetevi il tempo che serve.
+minor|Papà, ci arrestano?
+minor|Posso accendere la sirena?
+minor|Ma tu sei un poliziotto vero?
+dog|Buono, Bepi! Scusi, abbaia a tutte le divise.
+dog|Non morde. Quasi mai.
+stern.pass|Vada pure a poppa, attento alla cima.
+en.hello|Good morning, officer. Is there a problem?
+en.hello|Oh! Hello. We are on holiday.
+en.hello|Sorry, no Italian. English?
+en.where|We come from {c}, we go to {g}. I think. Is this the right way?
+en.where|Just looking around. It's beautiful!
+en.whose|We rented it this morning. Here is the paper.
+en.docs|Yes, one second. Passport, and the rental contract.
+en.drink.none|No, no alcohol. Only gelato.
+en.drink.little|One Spritz, at lunch. It's Venice!
+en.motor|The engine? The man said: easy boat, no licence.
+en.passenger.agree|Yes, that's right.
+en.breath|Blow here? Okay. Fffff.
+en.engine|Sure, please look. We didn't touch anything.
+en.search|Of course. Only our bags.
+en.jackets|They are under the seat, I think.
+en.lights|How do you turn them on?
+en.speed|Too fast? Sorry! Everybody is faster than us.
+en.wait|Is everything okay?
+en.free|Thank you! Have a nice day!
+en.warn|Understood. Sorry, officer.
+en.fine|How much? Can I pay by card?
+en.stop|But how do we go back?
+en.seize|But it's not our boat!
+en.arrest|What? I want to call my embassy!
+flee|Col cavolo che mi fermo!
+flee|Non mi prendete!
+flee|Tieniti forte!
+flee|Io lì non ci torno!
+flee|Mai, capito? Mai!
+pretend|...
+pretend|Chi, io?
+pretend|Non sento, c'è il motore!
+complain|Ma perché proprio io?!
+complain|E quelli là che corrono, niente?
+complain|Va bene, va bene, mi fermo, che modi!
+spot|Qui è stretto, mi fermo più avanti!
+spot|Un attimo, accosto a quella riva!
+spot|Sì sì, trovo un posto e mi fermo!
+broken|Mi si è spento! Non riparte più!
+broken|Ecco, ci mancava. Il motore è morto.
+surrender|Basta, basta! Mi arrendo!
+surrender|Ok, mi fermo!
+surrender|Avete vinto, accosto!
+surrender|Non ce la faccio più, va bene!
+en.reason|A control? Of course, no problem.
+en.reason|Did we do something wrong?
+en.engine.after|So, is it good?
+en.mood|This city is amazing. Even the police have boats!
+en.mood|Sorry, my first time driving a boat.
+en.again|You again! Hello!
+en.dog|Don't worry, he is very friendly.
+en.breath.bad|I had maybe two Spritz. Is it a problem?
+en.breath.refuse|No, thank you. I don't want to do this.
+en.breath.fail|Like this? It's hard!
+en.drink.lie|Only a little. Holiday, you know.
+en.jackets.bad|We have... two. For all of us.
+en.lights.bad|It doesn't work. Is it important?
+en.motor.lie|The engine? It is very fast, yes. Good engine!
+en.flee|Go, go, go!
+en.complain|But everyone is going fast!
+en.spot|Here? Okay, one moment!
+en.broken|The motor stopped! Help!
+en.surrender|Okay, okay, we stop!
+en.passenger.drink|He drank... I don't know. A few.
+en.passenger.nervous|I just want to go to the hotel.
+# ---- met before, and how it ended
+again.fined|Ancora voi? Non ho neanche finito di pagare l'altra.
+again.fined|Ah, siete quelli del verbale. Buongiorno, si fa per dire.
+again.fined|Stavolta ho tutto a posto, eh. Ho imparato.
+again.fined|Mia moglie il verbale l'ha appeso al frigo.
+again.warned|Buongiorno! Vado piano, come mi avevate detto.
+again.warned|Eccomi qua. Me la ricordo la ramanzina.
+again.warned|Oggi niente da dire, giuro. Ho fatto come avete detto.
+again.free|Ci siamo già visti, no? Era tutto in regola.
+again.free|Di nuovo io! Vi sto simpatico?
+again.free|Avete già controllato tutto l'altra volta...
+# ---- more greetings
+hello|Buongiorno. Spengo il motore?
+hello|Dica pure, agente.
+hello|Ferma, ferma, che vi aiuto con la cima.
+hello.POLITE|Buongiorno. Attenti al bordo che è bagnato.
+hello.POLITE|Buongiorno a voi. Lavorate anche oggi, complimenti.
+hello.TALKATIVE|Oh, buongiorno! Pensavo giusto: qui non passa mai nessuno, e invece!
+hello.TALKATIVE|Buongiorno! Aspettate che sposto le borse, è un disastro qui.
+hello.GRUFF|Ditemi in fretta, che cambia la marea.
+hello.GRUFF|Ho capito, ho capito. Mi sono fermat{a}.
+hello.ANXIOUS|Ho sbagliato qualcosa? Ditemi, che rimedio subito!
+hello.ANXIOUS|Buongiorno... mi tremano le mani, scusi.
+hello.CHEEKY|Ciò, bella barca la vostra! Ci facciamo cambio?
+hello.CHEEKY|Giuro che non sono stat{a} io. Di cosa parliamo?
+hello.PROUD|Buongiorno. Conosco il regolamento meglio di voi.
+hello.PROUD|Fermare me... Va bene, sentiamo.
+# ---- the mood
+mood.NERVOUS|Ma ci vuole tanto? No, così, per sapere...
+mood.NERVOUS|Scusate, sono un po' agitat{a}. È stata una giornataccia.
+mood.ANNOYED|Terzo controllo in un mese. Terzo!
+mood.ANNOYED|Con tutto quello che succede in laguna, proprio qua state?
+mood.TIRED|Sono in piedi dalle quattro, abbiate pazienza.
+mood.TIRED|Se mi addormento, svegliatemi.
+mood.CHEERFUL|Oggi è una giornata bellissima, non me la rovinate, eh!
+mood.CHEERFUL|Ho appena saputo che divento zi{a}!
+mood.CALM|Con calma, non ho fretta.
+mood.CALM|Fate pure il vostro lavoro.
+mood.FRIENDLY|Volete un caffè? Ho il thermos.
+mood.FRIENDLY|Se avete freddo, c'è una coperta di là.
+# ---- where from, where to
+where|Vengo da {c} e vado a {g}.
+where|Da {c}. Mi aspettano a {g}.
+where|Un giro fino a {g} e poi a casa.
+where.POLITE|Sono partit{a} da {c}, faccio una commissione a {g} e torno.
+where.TALKATIVE|Allora, da {c}, dove ho mangiato benissimo, e adesso {g}, da mia sorella.
+where.TALKATIVE|Vengo da {c}. Ci siete mai stati col tramonto? Uno spettacolo. Poi vado a {g}.
+where.GRUFF|Da {c} a {g}. È vietato?
+where.ANXIOUS|Da {c}... no, sì, da {c}. E poi {g}. Va bene, vero?
+where.CHEEKY|Dove mi porta la corrente. Va bene, va bene: {g}.
+where.PROUD|Da {c} a {g}, la strada che faceva mio nonno.
+# ---- drinking
+drink.none|Io? Astemi{a}. Mi prendono tutti in giro.
+drink.none|Solo acqua, devo guidare.
+drink.none|Un caffè corretto? No, scherzo. Niente.
+drink.little|Mezzo bicchiere a pranzo, tre ore fa.
+drink.little|Un'ombra, una sola. Piccola.
+drink.lie|Io? Ma quando mai!
+drink.lie|Sarà il profumo del mio amico.
+drink.lie|Ho mangiato i cioccolatini al rum. Tanti.
+drink.lie|Uno spritz. Annacquato. Molto annacquato.
+# ---- the motor
+motor.stock|È com'è uscito dalla fabbrica.
+motor.stock|Lo tiene mio cugino, in officina: tutto originale.
+motor.legal|Sessanta cavalli dichiarati, ho la patente apposta.
+motor.repaired|L'ho aperto io per cambiare la guarnizione, ho lo scontrino.
+motor.lie|Un quaranta normalissimo. Sarà la barca che è leggera.
+motor.lie|Va bene perché lo tengo bene, tutto qui.
+motor.lie|Io di motori non capisco niente.
+# ---- insisting
+press.innocent|Ma no, è che mi agito quando vedo una divisa.
+press.innocent|Guardi, le dico tutto: non c'è niente, sono solo stanc{a}.
+press.innocent|Ha ragione, mi sono spiegat{a} male. È tutto qui, può controllare.
+press.innocent.WHERE|Mi confondo coi nomi. Guardi, sul telefono c'è la strada che ho fatto.
+press.innocent.WHERE|Ero da una persona, e non vorrei che si sapesse in giro. Niente di illegale!
+press.innocent.DRINK|Mezza birra a pranzo. Mi faccia soffiare, non ho problemi.
+press.innocent.DRINK|È il disinfettante, ho pulito il pozzetto stamattina!
+press.innocent.ENGINE|Viti nuove perché le vecchie erano marce. Ho la fattura dell'officina.
+press.innocent.ENGINE|L'ho riparato io dopo l'acqua alta. Lo faccia vedere a chi vuole.
+press.innocent.PASSENGER|Lui dorme da quando siamo partiti, cosa vuole che sappia.
+press.innocent.WHOSE|È di un amico di mio fratello, il cognome non me lo ricordo. Lo chiamo?
+press.deny|Le ho già detto com'è.
+press.deny|Non so cosa vuole che le dica.
+press.deny|Si sbaglia, agente. È così e basta.
+press.deny|Può chiedermelo cento volte.
+press.deny|...Non ho altro da aggiungere.
+press.angry|Adesso basta! Mi sta dando del bugiardo?
+press.angry|Ehi, abbassi la voce con me!
+press.angry|Se ha delle prove le tiri fuori, sennò mi lasci andare.
+press.angry|Trattate così tutti, o solo chi lavora?
+press.confess|Va bene. Va bene, le dico la verità.
+press.confess.TIPSY|D'accordo, tre spritz. Era il compleanno di un collega.
+press.confess.TIPSY|Ho bevuto, sì. Pensavo di stare bene.
+press.confess.DRUNK|Non so nemmeno quanti. Mi scusi, non dovevo mettermi al timone.
+press.confess.DRUNK|Ho litigato a casa e ho bevuto. Troppo. Lo so.
+press.confess.UNCAPPED|Ho tolto il fermo, sì. Lo fanno tutti!
+press.confess.UNCAPPED|L'ha aperto un amico, mi ha detto che non se ne accorgeva nessuno.
+press.confess.STOLEN|Non è mia. L'ho trovata con le chiavi su... volevo solo fare un giro.
+press.confess.STOLEN|Va bene, l'ho presa stanotte. La stavo riportando, giuro.
+press.confess.FALSE_PAPERS|I documenti me li ha venduti uno a Marghera. Non sapevo come fare.
+press.confess.CONTRABAND|Mi pagano per il viaggio, io non chiedo cosa c'è dentro.
+press.confess.CONTRABAND|Sono sigarette. Solo sigarette. Ho dei debiti.
+press.confess.WANTED|Sapevo che prima o poi succedeva. Sono stanc{a} di scappare.
+press.confess.ARMED|C'è una pistola nel gavone. Non la tocco, giuro, è lì.
+# ---- what they come out with
+turn.BRIBE|Senta... e se ci mettessimo d'accordo? Ho due biglietti da cento qui.
+turn.BRIBE|Facciamo che questo caffè ve lo offro io. Un caffè da duecento euro.
+turn.BRIBE|Non si può chiudere un occhio? Ho qualcosa per il disturbo.
+bribe.caught|No, no! Era per scherzare, non ha capito!
+bribe.caught|Ma come, a verbale? Volevo solo essere gentile!
+bribe.taken|Vede che ci si capisce? Buona giornata, agenti.
+sorry|Scusi, scusi. Come non detto.
+sorry|Ho sbagliato, ha ragione. Mi scusi.
+turn.LAWYER|Voglio chiamare il mio avvocato.
+turn.LAWYER|Non dico più niente finché non sento un avvocato.
+turn.HURRY|Senta, ho il pesce che si rovina. Ci vuole ancora molto?
+turn.HURRY|Devo prendere mia figlia a scuola fra dieci minuti!
+turn.HURRY|Ho un cliente che mi aspetta, se perdo il lavoro chi me lo paga?
+turn.HURRY|Mia mamma è sola in casa, devo portarle le medicine.
+turn.FILM|Io intanto riprendo tutto, eh. Così siamo tranquilli.
+turn.FILM|Sto filmando! Questo va online.
+film.ok|Ah. Bene. Pensavo mi diceva di no.
+film.ok|Grazie. Allora vi inquadro dal lato buono.
+film.no|Non può obbligarmi! Lo so bene, io!
+film.no|Che modi! Questo lo racconto.
+turn.CHILD|Signore, fai le luci blu? Per favore!
+turn.CHILD|È vera la vostra barca? Si accende la sirena?
+child.yes|Wow! Mamma, hai visto? Da grande faccio il poliziotto!
+child.yes|Ancora! Ancora!
+child.no|Uffa.
+child.no|Va bene... ciao poliziotto.
+turn.KNOWS|Guardi che io e il vostro comandante andiamo a pesca insieme.
+turn.KNOWS|Lo sa chi sono io? Faccia una telefonata e glielo dicono.
+knows.ok|...Giusto. Ha ragione lei. Ecco qua.
+knows.ok|Ne parlerò con lui. Anzi, no. Va bene, continui.
+knows.free|Ecco, bravi. Così si ragiona.
+turn.SICK|Agente, la mia amica sta male! Non respira bene, stavamo andando in ospedale!
+sick.thanks|Grazie! Grazie davvero!
+sick.no|Ma sta scherzando? Sta male!
+thanks|Grazie, molto gentile.
+thanks|La ringrazio, agente.
+thanks|Ecco, grazie. Così va meglio.
+# ---- waiting
+wait|Se avete finito, io andrei.
+wait|Tutto bene? Vi vedo pensierosi.
+wait|Si sta alzando il vento, facciamo presto?
+wait.TALKATIVE|Mio nonno faceva il contrabbandiere, sapete? Altri tempi. Io no, eh!
+wait.TALKATIVE|Una volta qui si pescavano i branzini così. Adesso solo turisti.
+wait.CHEEKY|Vi porto da bere mentre pensate?
+wait.CHEEKY|Se volete vi canto qualcosa.
+wait.GRUFF|Allora? Devo piantare radici?
+wait.ANXIOUS|È grave? Perché non dite niente?
+wait.PROUD|Il mio tempo ha un valore, agente.
+wait.POLITE|Con comodo, mi dica lei quando ha finito.
+# ---- how it ends
+free|Grazie. Buon lavoro e buona laguna!
+free|Allora vado. Arrivederci!
+free|Visto? Tutto in regola. Buona giornata.
+free.TALKATIVE|Grazie! Se passate da {g} vi offro un caffè, chiedete di {n}!
+free.ANXIOUS|Davvero posso andare? Grazie! Grazie mille!
+free.CHEEKY|Alla prossima! Spero tra dieci anni.
+free.PROUD|Come le dicevo: tutto a posto.
+warn|Ricevuto. Ci sto attento, promesso.
+warn|Grazie che non mi fa il verbale. Sistemo subito.
+warn|Ha ragione. Domani ci penso.
+warn.POLITE|La ringrazio della comprensione, provvedo oggi stesso.
+warn.TALKATIVE|Capito, capito! Lo dico anche a mio cugino, che è peggio di me.
+fine|Quanto? Ma è una settimana di lavoro!
+fine|E va bene. Dove firmo?
+fine|Se pago subito c'è lo sconto?
+fine.ANXIOUS|Oddio, a casa chi glielo dice adesso?
+fine.CHEEKY|Me lo incornicio, guardi.
+fine.GRUFF|Fate cassa, fate cassa.
+fine.PROUD|Farò ricorso. Si ricordi il mio nome.
+fine.POLITE|Ha ragione, ho sbagliato io. Mi dia pure.
+seize|La barca no! Ci lavoro, con quella!
+seize|E io adesso come torno a casa?
+seize|Era di mio padre... trattatemela bene.
+seize.ANXIOUS|No, no, la prego! Mi uccidono se torno senza!
+arrest|Va bene. Vengo con voi, non faccio storie.
+arrest|Posso avvisare mia madre, almeno?
+arrest|Lo sapevo che finiva così.
+arrest.PROUD|State facendo un errore enorme.
+arrest.TALKATIVE|Io parlo, eh! Vi dico tutto, anche i nomi!
+arrest.POLITE|Mi scusi del disturbo. Le do i polsi.
+# ---- boats that pass you by
+bark.greet|Buon lavoro!
+bark.greet|Ciao capo!
+bark.greet|Buongiorno agenti!
+bark.greet|Oh, finalmente qualcuno che controlla!
+bark.greet|Tutto bene? Che freddo!
+bark.greet|Quelli là dietro corrono come matti!
+bark.nervous|Piano, piano, c'è la polizia...
+bark.nervous|Non guardare, non guardare.
+bark.nervous|Sorridi e saluta.
+bark.nervous|Rallenta, che ci vedono!
+bark.cheeky|Fate la multa ai vaporetti!
+bark.cheeky|Correte voi, eh?
+bark.cheeky|Un selfie con la polizia?
+bark.angry|Sempre in mezzo!
+bark.angry|Andate a prendere i ladri, invece!
+bark.tourist|Hello police!
+bark.tourist|Look, a police boat!
+bark.tourist|Which way to San Marco?
+bark.work|Occhio che ho il carico!
+bark.work|Lasciatemi passare che ho la consegna!
+bark.night|Ma non dormite mai?
+bark.night|Notte tranquilla, eh?
+# ---- visitors
+en.hello|Oh! Hello. Is this where we pay to park?
+en.hello|Good morning, officer. Are we going the wrong way?
+en.hello|Sorry! The rental guy said we could go anywhere.
+en.again.fined|You again! We still have your ticket from before.
+en.again.warned|Hello again! See? Very slow now.
+en.again.free|Oh, hi! We remember you. All good again?
+en.where|We came from {c}, and we want to see {g}.
+en.where|Honestly? We are a bit lost. We were looking for {g}.
+en.reason|Too fast? We thought that was the idle speed!
+en.reason|Oh no. Is there a sign? We didn't see any sign.
+en.press.innocent|No, no, I just don't know the words. Look, here is the rental paper.
+en.press.deny|I told you everything, officer.
+en.press.angry|Hey, please don't shout at us.
+en.press.confess|Okay. Okay. I'll tell you the truth.
+en.turn.HURRY|Our train leaves in one hour, is this going to be long?
+en.turn.HURRY|We have to give the boat back at five, please...
+en.turn.FILM|Is it okay if I film this? For our holiday video!
+en.turn.CHILD|Can you turn on the blue lights? Please?
+en.turn.SICK|My friend is not feeling well, she can't breathe! We need a hospital!
+en.film.ok|Great, thank you! Smile!
+en.film.no|Okay, okay. No need to be rude.
+en.child.yes|Wooow! That's so cool!
+en.child.no|Aww.
+en.sick.thanks|Thank you! Thank you so much!
+en.sick.no|Are you serious? She's sick!
+en.thanks|Thank you, that's kind.
+en.sorry|Sorry, my mistake.
+en.free|Thank you! Venice is beautiful, by the way.
+en.free|Phew. Have a nice day!
+en.warn|Understood. Slowly, slowly. Piano piano!
+en.fine|How much? That's more than the boat!
+en.fine|Fair enough. Can I pay by card?
+en.wait|Is everything alright?
+en.wait|Take your time. Nice view, at least.
+de.hello|Guten Tag! Oh... Polizia. Haben wir etwas falsch gemacht?
+de.hello|Hallo! Moment, ich mache den Motor aus.
+de.thanks|Vielen Dank! Grazie mille!
+de.free|Danke schön! Schönen Tag noch!
+fr.hello|Bonjour ! On a fait une bêtise ?
+fr.hello|Bonjour monsieur l'agent. Un instant, j'arrête le moteur.
+fr.thanks|Merci beaucoup, c'est gentil !
+fr.free|Merci, bonne journée !
+es.hello|¡Buenos días! ¿Hay algún problema?
+es.hello|Hola, agente. Perdone, no conocemos los canales.
+es.thanks|¡Muchas gracias!
+es.free|¡Gracias! ¡Que tenga buen día!

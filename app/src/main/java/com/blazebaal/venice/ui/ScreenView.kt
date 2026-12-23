@@ -503,7 +503,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
     private fun upImage(name: String): Bitmap? = upImages.getOrPut(name) {
         try { context.assets.open("upgrades/$name.jpg").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
     }
-    private val trackCols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE)
+    private val trackCols = intArrayOf(Theme.C_ORANGE, Theme.C_PURPLE, Theme.C_BLUE, Theme.C_TEAL)
     private val trackIcons = arrayOf("engine", "seat", "shield")
 
     private val jobsPage by lazy { JobsPage(context, ink, gui).also { p ->
@@ -581,7 +581,10 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         c.restoreToCount(sv)
     }
 
-    /** the fish log: every lagoon species, its three names, how many you landed and your record, turning in 3D */
+    private val fishCards = HashMap<String, Bitmap?>()
+    /** a species from the side, drawn from its model (tools/blender/jobs/fish_cards.py) */
+    private fun fishCard(id: String): Bitmap? = fishCards.getOrPut(id) { try { context.assets.open("jobs/fish/${id}_card.webp").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
+    /** the fish log: every lagoon species, its three names, how many you landed and your record */
     private fun drawFishLog() {
         ink.backdrop(W, H, 245)
         if (gui.topBar("Diario dei pesci", W, m, "Indietro")) { jobView = 0; pageT0 = System.nanoTime(); return }
@@ -604,7 +607,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
             ink.panel(r, 18 * dp)
             val win = RectF(r.left + 8 * dp, r.top + 8 * dp, r.left + 8 * dp + ch * 1.2f, r.bottom - 8 * dp)
             ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(110, 4, 30, 44); c.drawRoundRect(win, 12 * dp, 12 * dp, ink.fill)
-            if (got) FishView.draw(c, sp, win, t / 1600f + i, 0.3f, 1)
+            if (got) fishCard(sp.id)?.let { b -> val k = min(win.width() * 0.94f / b.width, win.height() * 0.94f / b.height); val dy = 2 * dp * sin(t / 900f + i)
+                ink.fill.alpha = 255; ink.fill.shader = null; ink.fill.isFilterBitmap = true
+                c.drawBitmap(b, null, RectF(win.centerX() - b.width * k / 2, win.centerY() - b.height * k / 2 + dy, win.centerX() + b.width * k / 2, win.centerY() + b.height * k / 2 + dy), ink.fill) }
             else { ink.label("?", win.centerX(), win.centerY() + 10 * dp, 30f, Color.argb(90, 255, 255, 255), Paint.Align.CENTER, Theme.black) }
             val lx = win.right + 12 * dp; val lw = r.right - 10 * dp - lx
             fitLabel(if (got) sp.it else "Specie da scoprire", lx, r.top + 26 * dp, lw, 15f, Theme.TEXT, Theme.black)
@@ -614,7 +619,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 lx, r.top + 66 * dp, lw, 11.5f, Theme.YELLOW, Theme.condensedBold)
             val zs = FD.zones.filter { z -> z.weights.any { it.first == sp.id } }.joinToString(", ") { it.name }
             fitLabel("Dove: $zs", lx, r.top + 84 * dp, lw, 10f, Theme.TEXT_DIM, Theme.condensed)
-            fitLabel("€ ${sp.eurKg.roundToInt()}/kg al mercato", lx, r.top + 100 * dp, lw, 10f, Theme.TEXT_FAINT, Theme.condensed)
+            val rule = if (sp.guarded) "protetta, si ributta sempre" else (if (sp.legal > 0f) "minimo ${sp.legal.roundToInt()} cm · " else "") + "oggi € ${String.format(java.util.Locale.ITALY, "%.1f", sp.eurKg * FD.today(sp, System.currentTimeMillis() / 86_400_000L))}/kg"
+            val spot = f.where[sp.id]?.let { id -> FD.zones.firstOrNull { it.id == id }?.name }
+            fitLabel(rule + (if (got && spot != null) " · il più pesante: $spot" else ""), lx, r.top + 100 * dp, lw, 10f, if (sp.guarded) Theme.TEAL else Theme.TEXT_FAINT, Theme.condensed)
         }
         c.restoreToCount(sv)
     }
@@ -646,8 +653,9 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         val top = m + 50 * dp
         // the tabs: one per part, its colour when open
         val tabH = 54 * dp; val gap = 10 * dp
-        val tw = (W - 2 * m - 2 * gap) / 3
-        for (i in 0 until 3) {
+        val tw = (W - 2 * m - (tracks.size - 1) * gap) / tracks.size
+        if (upTrack >= tracks.size) upTrack = 0
+        for (i in tracks.indices) {
             val r = RectF(m + i * (tw + gap), top, m + i * (tw + gap) + tw, top + tabH)
             val sel = i == upTrack
             if (sel) {
@@ -1360,9 +1368,11 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                 ink.text.clearShadowLayer()
             }
         }
+        ShoalMap.draw(ink, dp, 17f, W, H, mapScale, selShoal) { x, y -> sp(x, y) }
         for (st in com.blazebaal.venice.core.Workshop.SITES) poi(st.beaconX, st.beaconY, Theme.C_ORANGE, "garage", st.name)
         poi(com.blazebaal.venice.core.Dealer.markerX, com.blazebaal.venice.core.Dealer.markerY, Color.rgb(20, 170, 160), "tag", "Concessionaria")
         for (st in com.blazebaal.venice.core.Fuel.stations) poi(st.berthX, st.berthYw, Theme.C_GREEN, "pump", st.name)
+        for (st in com.blazebaal.venice.core.Station.sites) poi(st.x, st.y, Theme.C_BLUE, "shield", st.name)
         // live vaporetti, decluttered by zoom: cluster badges zoomed out (count, no numbers),
         // small dots mid zoom, numbered chips close in. Boats on top of each other merge.
         val fleetNow = if (Settings.liveVaporetti) com.blazebaal.venice.render.LiveBoats.mapMarkers() else emptyList()
@@ -1486,6 +1496,8 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         // ---- selection / waypoint card: the text gets the room left of the buttons, fitted, never under them
         val cardW = min(440 * dp, W - 2 * m - 130 * dp)
         val card = RectF(W / 2 - cardW / 2, H - m - 60 * dp, W / 2 + cardW / 2, H - m)
+        if (selX.isNaN()) selShoal = null
+        selShoal?.let { ShoalMap.card(ink, context, it, RectF(card.left, card.top - 104 * dp, card.right, card.top - 8 * dp), dp) }
         if (!selX.isNaN()) {
             ink.panel(card, 20 * dp)
             val d = hypot(selX - GameState.x, selY - GameState.y)
@@ -1504,7 +1516,7 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
                     if (GameState.taxiOn) Events.post("NIENTE TELETRASPORTO IN TURNO", Events.WARN)
                     else { Controls.teleportX = selX; Controls.teleportY = selY; selX = Float.NaN; open(Screen.NONE); return }
                 }
-                if (gui.button(b2, "NAVIGA", 1)) { GameState.wpJob = false; GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; GameState.planHook?.invoke(selX, selY); selX = Float.NaN }
+                if (gui.button(b2, "NAVIGA", 1)) { GameState.wpJob = selShoal != null; GameState.wpX = selX; GameState.wpY = selY; GameState.wpName = selName; GameState.planHook?.invoke(selX, selY); selX = Float.NaN }
             }
         } else if (GameState.hasWaypoint()) {
             ink.panel(card, 20 * dp)
@@ -1520,8 +1532,12 @@ class ScreenView(ctx: Context, private val actions: GameActions) : View(ctx) {
         gui.tappedAnywhere()?.let { p ->
             selX = mapCx + (p.x - W / 2) / mapScale; selY = mapCy - (p.y - H / 2) / mapScale
             selName = nearestName(selX, selY)
+            // a shoal: the whole circle is its button
+            selShoal = if (pickingSpawn) null else ShoalMap.at(selX, selY)
+            selShoal?.let { selX = it.x; selY = it.y; selName = it.ground.name }
         }
     }
+    private var selShoal: com.blazebaal.venice.core.FishZones.Shoal? = null
 
     /** Yellow ACTV chip with the line number and a small heading arrow. */
     /** A live vaporetto on the map: a small ACTV-style badge (boat glyph + line number) on a dark rounded
