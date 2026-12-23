@@ -1,0 +1,1937 @@
+[
+{
+"id": "d81ece14b0549c",
+"v": "nicola",
+"t": "zona Arsenale.",
+"acc": 0.96,
+"pace": 13.2,
+"tries": 1,
+"heard": " Zona Arsenaale"
+},
+{
+"id": "70024c4533ef31",
+"v": "nicola",
+"t": "zona Bacini.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Zona bacini"
+},
+{
+"id": "d6c3f1121e3b44",
+"v": "nicola",
+"t": "zona Bacino Di San Marco.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " zona bacino di San Marco"
+},
+{
+"id": "d523a07d9c340c",
+"v": "nicola",
+"t": "zona Ca' d'Oro.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Zona Cadoro"
+},
+{
+"id": "54d29473f77763",
+"v": "nicola",
+"t": "zona Ca' Rezzonico.",
+"acc": 0.97,
+"pace": 13.9,
+"tries": 1,
+"heard": " Zona Care Zonico"
+},
+{
+"id": "a13b7c04c6aa9c",
+"v": "nicola",
+"t": "zona Canal Grande.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " zona canal grande"
+},
+{
+"id": "83b878fc62f7aa",
+"v": "nicola",
+"t": "zona Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " zona canale della Giudecca"
+},
+{
+"id": "5358de2ab31a81",
+"v": "nicola",
+"t": "zona Cannaregio.",
+"acc": 0.96,
+"pace": 13.5,
+"tries": 1,
+"heard": " Zona Canaregio"
+},
+{
+"id": "877634b94a2be0",
+"v": "nicola",
+"t": "zona Castello.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " zona castello"
+},
+{
+"id": "f56515c53c58a3",
+"v": "nicola",
+"t": "zona Celestia.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " zona celestia"
+},
+{
+"id": "31d44553d61a6f",
+"v": "nicola",
+"t": "zona Cimitero.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Zona Cimitero."
+},
+{
+"id": "df4a24d73aa761",
+"v": "nicola",
+"t": "zona Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Zona Cimitero di San Michele"
+},
+{
+"id": "2ad5b34f216859",
+"v": "nicola",
+"t": "zona Colonna.",
+"acc": 0.9,
+"pace": 11.5,
+"tries": 1,
+"heard": " zona colon"
+},
+{
+"id": "ea7d5720f2021f",
+"v": "nicola",
+"t": "zona Crea.",
+"acc": 1.0,
+"pace": 10.3,
+"tries": 1,
+"heard": " zona crea"
+},
+{
+"id": "77b51d891658c5",
+"v": "nicola",
+"t": "zona Dorsoduro.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " zona d'orso duro"
+},
+{
+"id": "23f794f57769da",
+"v": "nicola",
+"t": "zona Ferrovia.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " Zona ferrovia"
+},
+{
+"id": "98c7adab7a46d4",
+"v": "nicola",
+"t": "zona Fondamente Nove.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " zona fondamente nove."
+},
+{
+"id": "4fc78b64f6d915",
+"v": "nicola",
+"t": "zona Giardini.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " zona Giardini"
+},
+{
+"id": "c29b95de007f5a",
+"v": "nicola",
+"t": "zona Giardini della Biennale.",
+"acc": 1.0,
+"pace": 16.4,
+"tries": 1,
+"heard": " zona Giardini della Biennale"
+},
+{
+"id": "38ab54622c0e6b",
+"v": "nicola",
+"t": "zona Giudecca.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " zona giudecca"
+},
+{
+"id": "5abe28c2b8bc93",
+"v": "nicola",
+"t": "zona Guglie.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Zona Guglie"
+},
+{
+"id": "427623c9061e27",
+"v": "nicola",
+"t": "zona Laguna di Venezia.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " zona laguna di Venezia"
+},
+{
+"id": "619ad547706766",
+"v": "nicola",
+"t": "zona Lido.",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " zona lido"
+},
+{
+"id": "95d784939acf84",
+"v": "nicola",
+"t": "zona Murano.",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " zona Murano"
+},
+{
+"id": "9433279b5e0b53",
+"v": "nicola",
+"t": "zona Murano Faro.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " zona Murano Faro"
+},
+{
+"id": "01a60ac75ae889",
+"v": "nicola",
+"t": "zona Orto.",
+"acc": 1.0,
+"pace": 9.8,
+"tries": 1,
+"heard": " zona orto"
+},
+{
+"id": "c9606c4e6ceb8c",
+"v": "nicola",
+"t": "zona Ospedale.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " Zona ospedale"
+},
+{
+"id": "9f23ab86b756a0",
+"v": "nicola",
+"t": "zona Palanca.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " zona palanca"
+},
+{
+"id": "259a99670ee65f",
+"v": "nicola",
+"t": "zona Piazza San Marco.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " zona piazza San Marco"
+},
+{
+"id": "294318066e0480",
+"v": "nicola",
+"t": "zona Piazzale Roma.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Zona Piazzale Roma"
+},
+{
+"id": "99733915ba473f",
+"v": "nicola",
+"t": "zona Ponte dell'Accademia.",
+"acc": 0.98,
+"pace": 15.3,
+"tries": 1,
+"heard": " zona ponte dell'academia"
+},
+{
+"id": "d4f3e0e184e9b7",
+"v": "nicola",
+"t": "zona Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Zona Ponte della Costituzione"
+},
+{
+"id": "c855d1948a735d",
+"v": "nicola",
+"t": "zona Ponte di Rialto.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " zona ponte di Rialto"
+},
+{
+"id": "afdff70528f85d",
+"v": "nicola",
+"t": "zona Punta della Dogana.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " zona punta della Dogana"
+},
+{
+"id": "d53a58406f3514",
+"v": "nicola",
+"t": "zona Redentore.",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " zona redentore"
+},
+{
+"id": "317e66ed4e17f7",
+"v": "nicola",
+"t": "zona Rialto.",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " zona rialto"
+},
+{
+"id": "7f064a89dade2a",
+"v": "nicola",
+"t": "zona Rialto Mercato.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " zona rialto mercato"
+},
+{
+"id": "221c38568804bd",
+"v": "nicola",
+"t": "zona Riva de Biasio.",
+"acc": 0.88,
+"pace": 13.7,
+"tries": 1,
+"heard": " Zona arriva di Biasio."
+},
+{
+"id": "c14b2cea39d453",
+"v": "nicola",
+"t": "zona Sacca Fisola.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " zona saccafisola"
+},
+{
+"id": "4ceb9fea2fb65f",
+"v": "nicola",
+"t": "zona Salute.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Zona salute."
+},
+{
+"id": "1c56dab922ce14",
+"v": "nicola",
+"t": "zona Sant'Alvise.",
+"acc": 0.93,
+"pace": 12.6,
+"tries": 1,
+"heard": " zona Sant'Alvize"
+},
+{
+"id": "cc74281e948588",
+"v": "nicola",
+"t": "zona San Basilio.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Zona San Basilio"
+},
+{
+"id": "12f40f6034960f",
+"v": "nicola",
+"t": "zona San Giorgio.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Zona San Giorgio"
+},
+{
+"id": "6ca1f49fbe5da2",
+"v": "nicola",
+"t": "zona San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " zona San Giorgio Maggiore"
+},
+{
+"id": "4509a0f76890ff",
+"v": "nicola",
+"t": "zona San Marco.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Zona San Marco"
+},
+{
+"id": "4ad282bafcc7c3",
+"v": "nicola",
+"t": "zona San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Zona San Marco Giardinetti"
+},
+{
+"id": "215e14858ccad6",
+"v": "nicola",
+"t": "zona San Marco Vallaresso.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Zona San Marco Vallaresso"
+},
+{
+"id": "dde7861aab3433",
+"v": "nicola",
+"t": "zona San Marcuola.",
+"acc": 0.97,
+"pace": 13.4,
+"tries": 1,
+"heard": " Zona San Marcola"
+},
+{
+"id": "45320890d4f511",
+"v": "nicola",
+"t": "zona San Michele.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Zona San Michele"
+},
+{
+"id": "4464829a227c65",
+"v": "nicola",
+"t": "zona San Pietro di Castello.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " zona San Pietro di Castello"
+},
+{
+"id": "551697af99fc9a",
+"v": "nicola",
+"t": "zona San Polo.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " Zona San Polo"
+},
+{
+"id": "024990f3f5c4c2",
+"v": "nicola",
+"t": "zona San Samuele.",
+"acc": 0.9,
+"pace": 13.9,
+"tries": 1,
+"heard": " zona sansa moelle"
+},
+{
+"id": "2e4f4474bc21d6",
+"v": "nicola",
+"t": "zona San Servolo.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " zona San Servolo"
+},
+{
+"id": "549bb8dbde9459",
+"v": "nicola",
+"t": "zona San Silvestro.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Zona San Silvestro"
+},
+{
+"id": "50af1bb38a2437",
+"v": "nicola",
+"t": "zona San Stae.",
+"acc": 0.91,
+"pace": 11.6,
+"tries": 2,
+"heard": " Zona Sanstai."
+},
+{
+"id": "cb1fc29beb43e8",
+"v": "nicola",
+"t": "zona San Tomà.",
+"acc": 0.91,
+"pace": 12.5,
+"tries": 1,
+"heard": " Zona San Toma"
+},
+{
+"id": "fd82ae4380742e",
+"v": "nicola",
+"t": "zona San Zaccaria.",
+"acc": 0.97,
+"pace": 14.7,
+"tries": 1,
+"heard": " zona sanzacaria"
+},
+{
+"id": "2ade7f6310f65f",
+"v": "nicola",
+"t": "zona Sant'Angelo.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Zona Sant'Angelo"
+},
+{
+"id": "e6be84497d5990",
+"v": "nicola",
+"t": "zona Sant'Elena.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " Zona Santelena"
+},
+{
+"id": "988d16ae6ef285",
+"v": "nicola",
+"t": "zona Santa Croce.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Zona Santa Croce"
+},
+{
+"id": "669137dd5c4d7c",
+"v": "nicola",
+"t": "zona Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Zona Santa Maria del Giglio"
+},
+{
+"id": "9a623607539449",
+"v": "nicola",
+"t": "zona Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Zona Santa Maria della Salute"
+},
+{
+"id": "ab5288214e7328",
+"v": "nicola",
+"t": "zona Santa Marta.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Zona Santa Marta"
+},
+{
+"id": "d7d0994e5d59ba",
+"v": "nicola",
+"t": "zona Spirito Santo.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Zona Spirito Santo"
+},
+{
+"id": "ea7119aa5fc651",
+"v": "nicola",
+"t": "zona Tre Archi.",
+"acc": 0.83,
+"pace": 11.8,
+"tries": 2,
+"heard": " zona Triarchy"
+},
+{
+"id": "87f3b642f0062f",
+"v": "nicola",
+"t": "zona Tronchetto.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " zona tronchetto"
+},
+{
+"id": "a2f03c1a2f38c0",
+"v": "nicola",
+"t": "zona Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " zona tronchetto mercato"
+},
+{
+"id": "564c3840aeadc2",
+"v": "nicola",
+"t": "zona Zattere.",
+"acc": 0.91,
+"pace": 12.3,
+"tries": 1,
+"heard": " zona zatteri"
+},
+{
+"id": "010153da4df411",
+"v": "nicola",
+"t": "zona Zitelle.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " zona zitelle"
+},
+{
+"id": "9b502d31daefb2",
+"v": "tu",
+"t": "all'Accademia.",
+"acc": 0.96,
+"pace": 10.6,
+"tries": 1,
+"heard": " All'academia."
+},
+{
+"id": "407d25724382c2",
+"v": "tu",
+"t": "all'Arsenale.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Allarse nale."
+},
+{
+"id": "b2a42dd781389a",
+"v": "tu",
+"t": "ai Bacini.",
+"acc": 1.0,
+"pace": 10.6,
+"tries": 1,
+"heard": " ai bacini."
+},
+{
+"id": "77ade821c2a818",
+"v": "tu",
+"t": "in Bacino Di San Marco.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " in bacino di San Marco."
+},
+{
+"id": "b365c0c84b2a06",
+"v": "tu",
+"t": "a Ca' d'Oro.",
+"acc": 0.93,
+"pace": 10.1,
+"tries": 1,
+"heard": " Accadoro!"
+},
+{
+"id": "6be7b06c5c305d",
+"v": "tu",
+"t": "a Ca' Rezzonico.",
+"acc": 0.96,
+"pace": 12.8,
+"tries": 1,
+"heard": " a care zonico"
+},
+{
+"id": "beb6aa383cbcc0",
+"v": "tu",
+"t": "in Canal Grande.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " in Canal Grande!"
+},
+{
+"id": "f89570738acffc",
+"v": "tu",
+"t": "nel Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " nel canale della Giudecca."
+},
+{
+"id": "329cac0d87fc58",
+"v": "tu",
+"t": "a Cannaregio.",
+"acc": 0.91,
+"pace": 18.1,
+"tries": 1,
+"heard": " A canareggio!"
+},
+{
+"id": "ed94104e273c18",
+"v": "tu",
+"t": "a Castello.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " a castello."
+},
+{
+"id": "bb0d3266ccdb0d",
+"v": "tu",
+"t": "alla Celestia.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " alla celestia."
+},
+{
+"id": "2c603c021ce73e",
+"v": "tu",
+"t": "al Cimitero.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " al cimitero."
+},
+{
+"id": "22b8a7765bf830",
+"v": "tu",
+"t": "al Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " al cimitero di San Michele."
+},
+{
+"id": "631ebbfa868106",
+"v": "tu",
+"t": "a Colonna.",
+"acc": 1.0,
+"pace": 15.7,
+"tries": 1,
+"heard": " a Colonna"
+},
+{
+"id": "d183f06fe9c25b",
+"v": "tu",
+"t": "a Crea.",
+"acc": 0.91,
+"pace": 9.4,
+"tries": 1,
+"heard": " Accrea"
+},
+{
+"id": "4a3ffcb7dce116",
+"v": "tu",
+"t": "a Dorsoduro.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Adorso duro."
+},
+{
+"id": "f2211f15f6f9b1",
+"v": "tu",
+"t": "alla Ferrovia.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " alla ferrovia"
+},
+{
+"id": "4e8ff1c0282e0f",
+"v": "tu",
+"t": "alle Fondamente Nove.",
+"acc": 0.79,
+"pace": 15.8,
+"tries": 1,
+"heard": " alle fondamenti 9."
+},
+{
+"id": "524d01c5bd2541",
+"v": "tu",
+"t": "ai Giardini.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " ai giardini"
+},
+{
+"id": "8a1327dd325592",
+"v": "tu",
+"t": "ai Giardini della Biennale.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " ai giardini della biennale"
+},
+{
+"id": "d03e03f31a6a4d",
+"v": "tu",
+"t": "alla Giudecca.",
+"acc": 1.0,
+"pace": 10.5,
+"tries": 1,
+"heard": " alla Giudecca"
+},
+{
+"id": "a8bcacb48e0f5f",
+"v": "tu",
+"t": "alle Guglie.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 2,
+"heard": " Alleguglie"
+},
+{
+"id": "361799dedfe619",
+"v": "tu",
+"t": "in Laguna di Venezia.",
+"acc": 1.0,
+"pace": 17.7,
+"tries": 1,
+"heard": " in Laguna di Venezia."
+},
+{
+"id": "e6011a0dfa9a11",
+"v": "tu",
+"t": "al Lido.",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 1,
+"heard": " al lido"
+},
+{
+"id": "a54bf05942751c",
+"v": "tu",
+"t": "a Murano.",
+"acc": 1.0,
+"pace": 16.3,
+"tries": 1,
+"heard": " a Murano."
+},
+{
+"id": "cbb854a98e0c0b",
+"v": "tu",
+"t": "a Murano Faro.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " Amurano Faro"
+},
+{
+"id": "13c476803f2f77",
+"v": "tu",
+"t": "all'Orto.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " All'orto!"
+},
+{
+"id": "eff30baebc05bf",
+"v": "tu",
+"t": "all'Ospedale.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " All'ospedale."
+},
+{
+"id": "560f83f4ae96dd",
+"v": "tu",
+"t": "alla Palanca.",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " alla palanca."
+},
+{
+"id": "f33972f4903820",
+"v": "tu",
+"t": "in Piazza San Marco.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " in piazza San Marco"
+},
+{
+"id": "aa1948b0e95b3c",
+"v": "tu",
+"t": "a Piazzale Roma.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " A Piazzale Roma"
+},
+{
+"id": "2f6bf80781865c",
+"v": "tu",
+"t": "al Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 14.8,
+"tries": 1,
+"heard": " al Ponte dell'Academia."
+},
+{
+"id": "8e29765e87ba51",
+"v": "tu",
+"t": "al Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " al ponte della Costituzione."
+},
+{
+"id": "c2f60005434f50",
+"v": "tu",
+"t": "al Ponte di Rialto.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Al ponte di Rialto."
+},
+{
+"id": "ad50899157f7b8",
+"v": "tu",
+"t": "alla Punta della Dogana.",
+"acc": 1.0,
+"pace": 18.0,
+"tries": 1,
+"heard": " Alla punta della Dogana."
+},
+{
+"id": "793be098a2d3f7",
+"v": "tu",
+"t": "al Redentore.",
+"acc": 1.0,
+"pace": 10.8,
+"tries": 1,
+"heard": " al Redentore"
+},
+{
+"id": "9398bae7eb1784",
+"v": "tu",
+"t": "a Rialto.",
+"acc": 0.93,
+"pace": 10.6,
+"tries": 1,
+"heard": " Arri alto!"
+},
+{
+"id": "77d070a7908861",
+"v": "tu",
+"t": "a Rialto Mercato.",
+"acc": 0.93,
+"pace": 16.6,
+"tries": 1,
+"heard": " Arrivalto mercato"
+},
+{
+"id": "e040fcf493555b",
+"v": "tu",
+"t": "a Riva de Biasio.",
+"acc": 0.96,
+"pace": 11.4,
+"tries": 1,
+"heard": " Arriva De Biasio"
+},
+{
+"id": "f5029dc41fc897",
+"v": "tu",
+"t": "a Sacca Fisola.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " a sacca fiso la."
+},
+{
+"id": "ce5d66dcf924bc",
+"v": "tu",
+"t": "alla Salute.",
+"acc": 1.0,
+"pace": 9.9,
+"tries": 1,
+"heard": " alla salute"
+},
+{
+"id": "7ad8d4a2511231",
+"v": "tu",
+"t": "a Sant'Alvise.",
+"acc": 0.96,
+"pace": 13.8,
+"tries": 1,
+"heard": " A Santa Alvise!"
+},
+{
+"id": "d406968fe61cf9",
+"v": "tu",
+"t": "a San Basilio.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " a San Basilio."
+},
+{
+"id": "780f7b90d1f4a5",
+"v": "tu",
+"t": "a San Giorgio.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " a San Giorgio"
+},
+{
+"id": "78bb34714e8498",
+"v": "tu",
+"t": "a San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " a San Giorgio Maggiore"
+},
+{
+"id": "3d05382b3b0ab3",
+"v": "tu",
+"t": "a San Marco.",
+"acc": 0.94,
+"pace": 15.3,
+"tries": 1,
+"heard": " a Samarco"
+},
+{
+"id": "967ce38b21e0f3",
+"v": "tu",
+"t": "a San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " A San Marco Giardinetti"
+},
+{
+"id": "bb420bac9f6073",
+"v": "tu",
+"t": "a San Marco Vallaresso.",
+"acc": 0.97,
+"pace": 15.7,
+"tries": 1,
+"heard": " a San Marco Valaresso."
+},
+{
+"id": "d814ad494ce542",
+"v": "tu",
+"t": "a San Marcuola.",
+"acc": 0.96,
+"pace": 15.7,
+"tries": 1,
+"heard": " a San Marcola."
+},
+{
+"id": "4810fca27c7e08",
+"v": "tu",
+"t": "a San Michele.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " a San Michele"
+},
+{
+"id": "8f78ca188a7161",
+"v": "tu",
+"t": "a San Pietro di Castello.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " A San Pietro di Castello"
+},
+{
+"id": "5f96d90bd55455",
+"v": "tu",
+"t": "a San Polo.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " a San Polo."
+},
+{
+"id": "f43ac0b58b333c",
+"v": "tu",
+"t": "a San Samuele.",
+"acc": 0.95,
+"pace": 13.7,
+"tries": 1,
+"heard": " a San Samuel."
+},
+{
+"id": "e51333d941322b",
+"v": "tu",
+"t": "a San Servolo.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " a San Servolo"
+},
+{
+"id": "61e87f373125af",
+"v": "tu",
+"t": "a San Silvestro.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " a San Silvestro."
+},
+{
+"id": "a31897fd3da760",
+"v": "tu",
+"t": "a San Stae.",
+"acc": 0.82,
+"pace": 11.1,
+"tries": 4,
+"heard": " Assanstai!"
+},
+{
+"id": "c1aa81a40c4746",
+"v": "tu",
+"t": "a San Tomà.",
+"acc": 0.88,
+"pace": 11.9,
+"tries": 1,
+"heard": " a santo ma"
+},
+{
+"id": "4e87028bef500b",
+"v": "tu",
+"t": "a San Zaccaria.",
+"acc": 0.92,
+"pace": 13.4,
+"tries": 1,
+"heard": " a San Zacharia"
+},
+{
+"id": "201861a8851f23",
+"v": "tu",
+"t": "a Sant'Angelo.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " a Sant'Angelo."
+},
+{
+"id": "3cb1d017bc2432",
+"v": "tu",
+"t": "a Sant'Elena.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " a Sant'Elena"
+},
+{
+"id": "b6588bc8ec8360",
+"v": "tu",
+"t": "a Santa Croce.",
+"acc": 1.0,
+"pace": 16.0,
+"tries": 1,
+"heard": " a Santa Croce!"
+},
+{
+"id": "aeb217ef60b859",
+"v": "tu",
+"t": "a Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " a Santa Maria del Giglio"
+},
+{
+"id": "421f4c19eb67dc",
+"v": "tu",
+"t": "a Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " a Santa Maria della Salute."
+},
+{
+"id": "ddef1ab783ca8c",
+"v": "tu",
+"t": "a Santa Marta.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " a Santa Marta"
+},
+{
+"id": "4c50766faaef53",
+"v": "tu",
+"t": "a Spirito Santo.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " a Spirito Santo."
+},
+{
+"id": "bb33802595c54c",
+"v": "tu",
+"t": "ai Tre Archi.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Ai tre archi!"
+},
+{
+"id": "b3f8a7d4856cf9",
+"v": "tu",
+"t": "al Tronchetto.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " al tronchetto"
+},
+{
+"id": "86f15c0757ffc4",
+"v": "tu",
+"t": "al Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 14.8,
+"tries": 1,
+"heard": " Al tronchetto mercato"
+},
+{
+"id": "e7092ed5dc4942",
+"v": "tu",
+"t": "alle Zattere.",
+"acc": 0.91,
+"pace": 15.1,
+"tries": 1,
+"heard": " Allezzatere"
+},
+{
+"id": "92ccc4e0e7afb2",
+"v": "tu",
+"t": "alle Zitelle.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " alle zitelle"
+},
+{
+"id": "35d6fd1c33735f",
+"v": "tu",
+"t": "Accademia.",
+"acc": 0.94,
+"pace": 13.1,
+"tries": 1,
+"heard": " Academia"
+},
+{
+"id": "a6158af3d677b0",
+"v": "tu",
+"t": "Arsenale.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " Arsenale"
+},
+{
+"id": "7d6dfac5f9ca01",
+"v": "tu",
+"t": "Bacini.",
+"acc": 1.0,
+"pace": 10.1,
+"tries": 1,
+"heard": " bacini"
+},
+{
+"id": "0105753003e7bd",
+"v": "tu",
+"t": "Bacino Di San Marco.",
+"acc": 0.97,
+"pace": 16.5,
+"tries": 1,
+"heard": " Baccino di San Marco"
+},
+{
+"id": "ed675d54e70d1b",
+"v": "tu",
+"t": "Ca' d'Oro.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Cadoro!"
+},
+{
+"id": "8fadc140f9d0fa",
+"v": "tu",
+"t": "Ca' Rezzonico.",
+"acc": 0.95,
+"pace": 15.7,
+"tries": 1,
+"heard": " Care zonico"
+},
+{
+"id": "b3d39b0cb8331f",
+"v": "tu",
+"t": "Canal Grande.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Canal Grande"
+},
+{
+"id": "5974c05f376b2a",
+"v": "tu",
+"t": "Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 18.6,
+"tries": 1,
+"heard": " Canale della Giudecca"
+},
+{
+"id": "0d429098d9cfb8",
+"v": "tu",
+"t": "Cannaregio.",
+"acc": 0.95,
+"pace": 17.6,
+"tries": 1,
+"heard": " Cannareggio"
+},
+{
+"id": "83012bb6f93f63",
+"v": "tu",
+"t": "Castello.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Castello"
+},
+{
+"id": "66732ab02826e6",
+"v": "tu",
+"t": "Celestia.",
+"acc": 0.88,
+"pace": 12.7,
+"tries": 1,
+"heard": " C'è l'estia!"
+},
+{
+"id": "e3bcf21aebff67",
+"v": "tu",
+"t": "Centrale,",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Centrale."
+},
+{
+"id": "085ad39531f492",
+"v": "tu",
+"t": "Centrale, chiediamo rinforzi!",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Centrale, chiediamo rinforzi!"
+},
+{
+"id": "61f0ee560269ec",
+"v": "tu",
+"t": "Centrale, ci sparano! Ripeto, ci sparano addosso!",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Centrale, ci sparano!  Ripeto, ci sparano addosso!"
+},
+{
+"id": "2b14fa1b76629a",
+"v": "tu",
+"t": "Centrale, controllo targa.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Centrale, controllo Targa."
+},
+{
+"id": "08f59f5ae0ed16",
+"v": "tu",
+"t": "Centrale, è finita. Stiamo tutti bene.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " Centrale è finita! Stiamo tutti bene!"
+},
+{
+"id": "b8a9eaead32265",
+"v": "tu",
+"t": "Centrale, mandate l'elicottero, subito!",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Centrale, mandate l'elicottero? Subito!"
+},
+{
+"id": "3b3df5b984ab32",
+"v": "tu",
+"t": "Centrale, non riusciamo. Mandate un'altra pattuglia.",
+"acc": 0.99,
+"pace": 18.6,
+"tries": 1,
+"heard": " Centrale, non riusciamo. Mandate un'altra patuglia!"
+},
+{
+"id": "6671454545f70a",
+"v": "tu",
+"t": "Centrale, non si fermano! Siamo in inseguimento!",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " Centrale, non si fermano! Siamo in inseguimento!"
+},
+{
+"id": "8be926e90860f3",
+"v": "tu",
+"t": "Centrale, scappano a tutta velocità. Gli stiamo dietro!",
+"acc": 1.0,
+"pace": 18.4,
+"tries": 1,
+"heard": " Centrale, scappano a tutta velocità. Gli stiamo dietro."
+},
+{
+"id": "642bcafaa61aed",
+"v": "tu",
+"t": "Centrale, serve un'idroambulanza alla nostra posizione!",
+"acc": 1.0,
+"pace": 18.5,
+"tries": 1,
+"heard": " Centrale serve un'idroambulanza alla nostra posizione."
+},
+{
+"id": "c764c0d5f43a13",
+"v": "tu",
+"t": "Centrale, siamo impegnati. Passo.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Centrale, siamo impegnati. Passo."
+},
+{
+"id": "b7fc31a05526f8",
+"v": "tu",
+"t": "Centrale, un controllo sulla persona.",
+"acc": 1.0,
+"pace": 19.5,
+"tries": 1,
+"heard": " Centrale, un controllo sulla persona."
+},
+{
+"id": "f35ab697b773aa",
+"v": "tu",
+"t": "Cimitero.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Cimitero."
+},
+{
+"id": "6d45ae492a0d9e",
+"v": "tu",
+"t": "Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Cimitero di San Michele"
+},
+{
+"id": "5436c555b999db",
+"v": "tu",
+"t": "Colonna.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Colonna"
+},
+{
+"id": "5e3922e18154d4",
+"v": "tu",
+"t": "Crea.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Crea!"
+},
+{
+"id": "7adf3238c0572f",
+"v": "tu",
+"t": "Dorsoduro.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " d'orso duro"
+},
+{
+"id": "9b8561d8b5456f",
+"v": "tu",
+"t": "Ferrovia.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Ferrovia"
+},
+{
+"id": "2c2d04f418785c",
+"v": "tu",
+"t": "Fondamente Nove.",
+"acc": 0.8,
+"pace": 14.0,
+"tries": 1,
+"heard": " fondamente 9"
+},
+{
+"id": "5628cbe5b405e3",
+"v": "tu",
+"t": "Giardini.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Giardini."
+},
+{
+"id": "fece700ce5d13a",
+"v": "tu",
+"t": "Giardini della Biennale.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Giardini della Biennale"
+},
+{
+"id": "250ff0d4732986",
+"v": "tu",
+"t": "Giudecca.",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Giudecca"
+},
+{
+"id": "9c5cad78f12819",
+"v": "tu",
+"t": "Guglie.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Guglie"
+},
+{
+"id": "d7cab2e6b7007b",
+"v": "tu",
+"t": "Il motore è andato, sono fermi. Chiudeteli!",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Il motore è andato, sono fermi. Chiudeteli!"
+},
+{
+"id": "d7de974e9ac0e6",
+"v": "tu",
+"t": "Laguna di Venezia.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Laguna di Venezia"
+},
+{
+"id": "b5df2df2e31d43",
+"v": "tu",
+"t": "Lido.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " Lido"
+},
+{
+"id": "162a170ce2dcad",
+"v": "tu",
+"t": "Murano.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Murano"
+},
+{
+"id": "ea825879a05da2",
+"v": "tu",
+"t": "Murano Faro.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Murano Faro"
+},
+{
+"id": "874bb94a4479c8",
+"v": "tu",
+"t": "Non c'è più nessuno.",
+"acc": 1.0,
+"pace": 20.6,
+"tries": 1,
+"heard": " Non c'è più nessuno."
+},
+{
+"id": "bd1640d8959b6e",
+"v": "tu",
+"t": "Orto.",
+"acc": 1.0,
+"pace": 9.0,
+"tries": 1,
+"heard": " Orto"
+},
+{
+"id": "7dd8721ce5a2fe",
+"v": "tu",
+"t": "Ospedale.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Ospedale"
+},
+{
+"id": "e0be2dbe3b6919",
+"v": "tu",
+"t": "Palanca.",
+"acc": 0.86,
+"pace": 14.4,
+"tries": 1,
+"heard": " Palanka!"
+},
+{
+"id": "d122b0ee9cae1f",
+"v": "tu",
+"t": "Pattuglia uno, ricevuto. Andiamo noi.",
+"acc": 0.93,
+"pace": 13.6,
+"tries": 1,
+"heard": " Pattuglia 1. ricevuto! Andiamo noi!"
+},
+{
+"id": "6dcd23f8a355c2",
+"v": "tu",
+"t": "Piazza San Marco.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Piazza San Marco"
+},
+{
+"id": "b36663bdc031ab",
+"v": "tu",
+"t": "Piazzale Roma.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Piazzale Roma"
+},
+{
+"id": "86ba1033697266",
+"v": "tu",
+"t": "Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 19.9,
+"tries": 1,
+"heard": " Ponte dell'academia."
+},
+{
+"id": "2b50011191519b",
+"v": "tu",
+"t": "Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 19.0,
+"tries": 1,
+"heard": " Ponte della Costituzione."
+},
+{
+"id": "b4415116108dff",
+"v": "tu",
+"t": "Ponte di Rialto.",
+"acc": 1.0,
+"pace": 18.3,
+"tries": 1,
+"heard": " Ponte di Rialto."
+},
+{
+"id": "353e7fa03bc1d4",
+"v": "tu",
+"t": "Punta della Dogana.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Punta della dogana."
+},
+{
+"id": "59b82ee9c06d40",
+"v": "tu",
+"t": "Redentore.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Redentore"
+},
+{
+"id": "e98f00c133af48",
+"v": "tu",
+"t": "Rialto.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " Rialto!"
+},
+{
+"id": "eb14444ced68e7",
+"v": "tu",
+"t": "Rialto Mercato.",
+"acc": 1.0,
+"pace": 16.5,
+"tries": 1,
+"heard": " Rialto mercato."
+},
+{
+"id": "96860e77b50ad7",
+"v": "tu",
+"t": "Riva de Biasio.",
+"acc": 1.0,
+"pace": 18.1,
+"tries": 1,
+"heard": " Riva De Biasio!"
+},
+{
+"id": "bbf774066ec35c",
+"v": "tu",
+"t": "Sacca Fisola.",
+"acc": 0.87,
+"pace": 14.4,
+"tries": 1,
+"heard": " Sacca fizzola!"
+},
+{
+"id": "2f8d31875d2386",
+"v": "tu",
+"t": "Salute.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Salute!"
+},
+{
+"id": "c1f007b0317f4a",
+"v": "tu",
+"t": "Sant'Alvise.",
+"acc": 0.9,
+"pace": 13.9,
+"tries": 1,
+"heard": " Sant'Alvize"
+},
+{
+"id": "c44530e416617f",
+"v": "tu",
+"t": "San Basilio.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " San Basilio"
+},
+{
+"id": "f0ef397b10c57e",
+"v": "tu",
+"t": "San Giorgio.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " San Giorgio"
+},
+{
+"id": "94410608b300c3",
+"v": "tu",
+"t": "San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 18.8,
+"tries": 1,
+"heard": " San Giorgio Maggiore"
+},
+{
+"id": "fe01960b8be3db",
+"v": "tu",
+"t": "San Marco.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " San Marco"
+},
+{
+"id": "b0c9420cc71a43",
+"v": "tu",
+"t": "San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 16.7,
+"tries": 1,
+"heard": " San Marco Giardinetti"
+},
+{
+"id": "f2166f75261e27",
+"v": "tu",
+"t": "San Marco Vallaresso.",
+"acc": 0.97,
+"pace": 17.9,
+"tries": 1,
+"heard": " San Marco Valaresso"
+},
+{
+"id": "e5794842468477",
+"v": "tu",
+"t": "San Marcuola.",
+"acc": 0.95,
+"pace": 17.1,
+"tries": 1,
+"heard": " San Marcola"
+},
+{
+"id": "6cdee30739150e",
+"v": "tu",
+"t": "San Michele.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " San Michele"
+},
+{
+"id": "2161f04fbc3d5d",
+"v": "tu",
+"t": "San Pietro di Castello.",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " San Pietro di Castello"
+},
+{
+"id": "b9d7944870ce21",
+"v": "tu",
+"t": "San Polo.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " San Polo"
+},
+{
+"id": "f5270fd7143616",
+"v": "tu",
+"t": "San Samuele.",
+"acc": 0.95,
+"pace": 12.4,
+"tries": 1,
+"heard": " Sansa muelle."
+},
+{
+"id": "f88008bed23f3e",
+"v": "tu",
+"t": "San Servolo.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " San servolo!"
+},
+{
+"id": "6c281ded79a5cd",
+"v": "tu",
+"t": "San Silvestro.",
+"acc": 1.0,
+"pace": 15.9,
+"tries": 1,
+"heard": " San Silvestro"
+},
+{
+"id": "ad952dce865fcc",
+"v": "tu",
+"t": "San Stae.",
+"acc": 0.86,
+"pace": 12.5,
+"tries": 1,
+"heard": " San Stai"
+},
+{
+"id": "b65841cb24ae5e",
+"v": "tu",
+"t": "San Tomà.",
+"acc": 0.86,
+"pace": 14.1,
+"tries": 1,
+"heard": " Santo Ma"
+},
+{
+"id": "237a6bd3801285",
+"v": "tu",
+"t": "San Zaccaria.",
+"acc": 0.91,
+"pace": 12.1,
+"tries": 1,
+"heard": " San Zacharia"
+},
+{
+"id": "2c9a9164ec76ae",
+"v": "tu",
+"t": "Sant'Angelo.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Sant'Angelo"
+},
+{
+"id": "1ad1c0522acfee",
+"v": "tu",
+"t": "Sant'Elena.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Sant'Elena"
+},
+{
+"id": "5ccf4f97d26f57",
+"v": "tu",
+"t": "Santa Croce.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Santa Croce"
+}
+]
