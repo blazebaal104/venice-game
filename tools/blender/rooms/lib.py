@@ -173,6 +173,7 @@ def blender_mesh():
     ob = bpy.data.objects.new('rooms', me); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40), keep_sharp_edges=False)
     return ob, back
+for _k in ('p_white', 'cream_hi'): MAT[_k + '_r'] = dict(MAT[_k])         # the same, in the thickness of a wall round a window
 LAYER = ['lamp']
 def prop_mesh(name, far=True):
     r = zlib.decompress(open(f'{PROPDIR[0]}/{name}{"_far" if far else ""}.mesh', 'rb').read()); return np.frombuffer(r[4:], '>f4').reshape(-1, 12).astype(np.float32)

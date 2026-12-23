@@ -461,6 +461,10 @@ if __name__ == '__main__':
     def put_props(cube):
         with open(f'{out}/{name}.txt', 'a') as f:
             for i, (n, tag, M) in enumerate(PROPS): f.write(f'prop {n} {tag} ' + ' '.join(f'{M[r][c]:.4f}' for r in range(3) for c in range(4)) + ' ' + ' '.join(f'{v:.3f}' for v in cube[i].ravel()) + '\n')
+    def quiet(a, ob):
+        from lightmap import calm; me = ob.data; uv = me.uv_layers['lm'].data; q = [np.array([uv[l].uv[:] for l in p.loop_indices]) for p in me.polygons if me.materials[p.material_index].name.split('.')[0].endswith('_r')]; print(len(q), 'faces beside a window calmed'); [calm(v, q) for v in a.values()]
+    if '--again' in sys.argv: # the light as it was baked, only its picture made anew
+        z = np.load(sys.argv[sys.argv.index('--again') + 1]); a = {k: z[k].astype(np.float32) for k in z}; from lightmap import save; quiet(a, ob); save(a, f'{out}/{name}'); sys.exit()
     if '--nobake' in sys.argv: put_props([np.tile(np.array((.5, .48, .44, .4)), (5, 1))] * len(PROPS)); sys.exit()
     import cv2
     a = {}; pl = props_in(); cube = np.zeros((len(PROPS), 5, 4))
@@ -472,4 +476,4 @@ if __name__ == '__main__':
         print('baked', l, round(time.time() - t0), 's, mean', a[l].mean(), 'max', np.percentile(a[l], 99.5), flush=True)
     put_props(cube)
     np.savez_compressed(f'/tmp/fx/lm_{name}.npz', **{k: v.astype(np.float16) for k, v in a.items()})
-    from lightmap import save; save(a, f'{out}/{name}')
+    from lightmap import save; quiet(a, ob); save(a, f'{out}/{name}')

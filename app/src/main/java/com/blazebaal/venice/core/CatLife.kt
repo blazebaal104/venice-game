@@ -33,7 +33,8 @@ class CatLife(val data: CatData, seed: Long = 5L) {
 
     /** somebody strokes him. A sleeping cat wakes up a little for it */
     fun stroke() { if (pet >= 0f) return; pet = 0f; if (does == Does.CURL || does == Does.SLEEP) { go(Does.WATCH, 20f); next = Does.SIT } else left = max(left, STROKE + 6f) }
-    private fun go(d: Does, s: Float) { does = d; left = s }
+    private val was = FloatArray(5).also { it[0] = 1f }; private var since = 9f
+    private fun go(d: Does, s: Float) { if (d != does) { w.copyInto(was); since = 0f }; does = d; left = s }
     private fun sm(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
     /** [ex],[ey],[ez]: whose eyes he could look at, in his own frame (metres); [near]: that they are close */
@@ -45,8 +46,8 @@ class CatLife(val data: CatData, seed: Long = 5L) {
             Does.STRETCH -> go(Does.SIT, 18f + 16f * r.nextFloat())
             Does.SIT -> { go(Does.WATCH, 7f + 6f * r.nextFloat()); next = if (r.nextFloat() < 0.6f) Does.CURL else Does.SLEEP }
         }
-        // from one pose into the next in about a second and a half; two at a time, never a mush of three
-        val k = 1f - exp(-dt * 2.3f); var sum = 0f; for (i in 0..4) { w[i] += ((if (i == does.ordinal) 1f else 0f) - w[i]) * k; sum += w[i] }; for (i in 0..4) w[i] /= sum
+        // from one pose into the next in a second and a half, softly at both ends
+        since += dt; val k = sm(since / 1.7f); for (i in 0..4) w[i] = was[i] + ((if (i == does.ordinal) 1f else 0f) - was[i]) * k
         if (pet >= 0f) { pet += dt; if (pet > STROKE) pet = -1f }
         val on = if (pet >= 0f) sm((pet - 1.0f) / 0.5f) * (1f - sm((pet - STROKE + 0.9f) / 0.7f)) else 0f; petted += (on - petted) * (1f - exp(-dt * 6f)); strokeAt = strokePlace(pet)
         purr += ((if (petted > 0.2f) 1f else if (does == Does.CURL) 0.06f else 0f) - purr) * (1f - exp(-dt * (if (petted > 0.2f) 1.6f else 0.35f)))

@@ -2547,19 +2547,19 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
                 com.blazebaal.venice.jobs.Cases.watch(com.blazebaal.venice.jobs.PoliceRun.on, ctx); com.blazebaal.venice.core.Telelaser.quick = com.blazebaal.venice.jobs.Cases.scan
                 StationVisit.tick(dt, false, null, 1f - DayCycle.night, ctx); StationVisit.watch(boat, Controls.screen == Screen.NONE && ready && wreckT < 0f && respawnHold <= 0f && !Dealer.scripted() && !Workshop.scripted() && !Fuel.Stop.scripted())
                 // near enough to go in: the rooms are read; well away: given back
-                val s = com.blazebaal.venice.core.Station.nearest(boat.x, boat.y); val d = hypot(s.x - boat.x, s.y - boat.y); if (d < 45f && StationVisit.offer != null) (rooms ?: StationRoomScene(ctx).also { rooms = it }).prefetch(if (s === com.blazebaal.venice.core.Station.HQ) "hq" else "sl", !Settings.simple)
+                val s = com.blazebaal.venice.core.Station.nearest(boat.x, boat.y); val d = hypot(s.x - boat.x, s.y - boat.y); if (d < 45f && StationVisit.offer != null) (rooms ?: StationRoomScene(ctx).also { it.fine = !Settings.simple && Settings.quality > Settings.BALANCED && !lowRamDevice; rooms = it }).prefetch(if (s === com.blazebaal.venice.core.Station.HQ) "hq" else "sl", !Settings.simple)
                 else if (d > 260f && rooms != null) { rooms?.release(); rooms = null; roomFolk?.release(); roomFolk = null; roomShot.forEach { it?.release() }; roomShot.fill(null) }
                 return
             }
             if (Controls.screen != Screen.STATION) Controls.screen = Screen.STATION
-            val r = rooms ?: StationRoomScene(ctx).also { rooms = it }; if (r.plan?.id != StationVisit.id) { r.prefetch(StationVisit.id, !Settings.simple); r.upload() }
+            val r = rooms ?: StationRoomScene(ctx).also { it.fine = !Settings.simple && Settings.quality > Settings.BALANCED && !lowRamDevice; rooms = it }; if (r.plan?.id != StationVisit.id) { r.prefetch(StationVisit.id, !Settings.simple); r.upload() }
             roomDayT -= dt; if (roomDayT <= 0f) { roomDayT = 2f; DayCycle.update(GameState.hourOverride) }
             StationVisit.tick(dt, r.plan?.id == StationVisit.id, r.plan, 1f - DayCycle.night, ctx)
             r.have = com.blazebaal.venice.jobs.StationDeeds::have; r.swing = com.blazebaal.venice.jobs.StationDeeds::swing
             if (StationVisit.inside) { r.spin = (r.spin + dt) % 1000f; com.blazebaal.venice.jobs.StationWatch.tick(dt, world, boat.x, boat.y) { who, text, _ -> StationVisit.hear(who, text) }
                 // the walls of screens are painted only while one could see them
                 val at = StationVisit.you.room?.name; if (at == "operativa" || at == "hall") (roomWall ?: StationScreens(ctx, StationVisit.feed, StationVisit.id != "hq").also { roomWall = it }).let { it.start(); it.give(r) } else roomWall?.stop()
-                val f = roomFolk ?: StationPeople(ctx).also { roomFolk = it }; f.month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1; f.cat.simple = Settings.simple; f.myLook = Settings.character.ifEmpty { com.blazebaal.venice.core.Look(preset = "mhp_ada").encode() }; StationVisit.crew?.let { f.update(it, dt) }; if (r.plan?.id == StationVisit.id) r.plan?.let { p -> StationVisit.catLife = f.cat.life; f.pet(p, StationVisit.you, dt) }; Audio.menu = false; Audio.paused = false }
+                val f = roomFolk ?: StationPeople(ctx).also { roomFolk = it }; f.month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1; f.cat.simple = Settings.simple || Settings.quality <= Settings.PERFORMANCE; f.myLook = Settings.character.ifEmpty { com.blazebaal.venice.core.Look(preset = "mhp_ada").encode() }; StationVisit.crew?.let { f.update(it, dt) }; if (r.plan?.id == StationVisit.id) r.plan?.let { p -> StationVisit.catLife = f.cat.life; f.pet(p, StationVisit.you, dt) }; Audio.menu = false; Audio.paused = false }
         } catch (e: Throwable) { StationVisit.fault(e) }
     }
     // ---- the real city outside the windows: drawn from where your look crosses the pane, about twenty times a second, only while a window is in sight

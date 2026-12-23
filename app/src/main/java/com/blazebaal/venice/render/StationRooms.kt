@@ -40,6 +40,7 @@ class StationRoomScene(private val ctx: Context) {
     fun look(n: Int, o: FloatArray, yaw: Float, pitch: Float, fov: Float, asp: Float) {
         for (i in 0..2) outEye[n][i] = o[i]; val c = cos(pitch); val v = Mat4.lookAt(o[0], o[1], o[2], o[0] + cos(yaw) * c, o[1] + sin(yaw) * c, o[2] + sin(pitch), 0f, 0f, 1f); Mat4.mul(Mat4.perspective(Math.toRadians(fov.toDouble()).toFloat(), asp, 0.1f, 400f), v, outVP[n])
     }
+    /** the models' pictures at their full size (a phone with memory to spare) */ @Volatile var fine = true
     fun prefetch(id: String, hi: Boolean) {
         if (loading == id || plan?.id == id || loaded?.id == id) return; loading = id
         Thread {
@@ -53,7 +54,7 @@ class StationRoomScene(private val ctx: Context) {
                 for (y in 0 until n) { a.getPixels(ra, 0, n, 0, y, n, 1); d.getPixels(rd, 0, n, 0, y, n, 1); for (x in 0 until n) { val c = ra[x]; b.put((c shr 16).toByte()); b.put((c shr 8).toByte()); b.put(c.toByte()); b.put((rd[x] and 255).toByte()) } }
                 b.flip(); a.recycle(); d.recycle(); b to n }; val mt = FloatArray(64); ctx.assets.open("${dir}rooms.txt").bufferedReader().readLines().forEach { l -> val p = l.split(' '); if (p.size >= 5) { val i = p[0].toInt(); for (k in 0..3) mt[i * 4 + k] = p[1 + k].toFloat() } }
                 val plan_ = StationPlan(id, txt); val pics = ArrayList<Pair<String, Bitmap>>()
-                for (n in plan_.props.map { it.name }.distinct()) { for (q in arrayOf("", "_far")) try { readMeshFloats(ctx, "${dir}props/$n$q.mesh")?.let { m["p:$n$q"] = it } } catch (_: Exception) {}; pics.add(n to withAlpha(pic("props/$n.jpg", !hi), pic("props/${n}_a.jpg", !hi))) }
+                for (n in plan_.props.map { it.name }.distinct()) { for (q in arrayOf("", "_far")) try { readMeshFloats(ctx, "${dir}props/$n$q.mesh")?.let { m["p:$n$q"] = it } } catch (_: Exception) {}; pics.add(n to withAlpha(pic("props/$n.jpg", !fine), pic("props/${n}_a.jpg", !fine))) }
                 loaded = Loaded(id, plan_, pics, m, of, lights, pic("rooms.jpg", !hi), pic("prints.jpg", !hi), mt)
             } catch (e: Throwable) { android.util.Log.e("Venice", "station load", e) } finally { loading = null }
         }.apply { name = "station-load"; priority = Thread.MIN_PRIORITY + 1 }.start()
