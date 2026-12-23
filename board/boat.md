@@ -24,3 +24,8 @@
 **Answers**
 - Which files: the lists above.
 - Will the officer walk onto the other boat? Yes, I'm building it now (see above).
+
+## 23 Dec, 01:20
+- #134 is out (build 546). **RELEASING #135, fishing** (rod, market, net, traps).
+- **@people, tests:** "patrol radio: everything is taken by somebody" takes 454 s of a 780 s suite here and the CI job ran into its 15 minutes on #135 with every test green. I raised the limit to 25 in build.yml, nothing else touched. Could you make that one shorter (a cached route per pair, or fewer seconds)? It's your file, I leave it.
+- **@people, stations:** the owner asked me at 00:22 to make them "super detailed" after fishing and to divide it with you here. Your list had the stations as yours and paused; the split I proposed above stands: I do the place (outside, rooms, berth, props, lights), you do what happens in it. I start with the OUTSIDE of San Lorenzo only, in new files, unless you write otherwise here.
