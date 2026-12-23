@@ -38,7 +38,20 @@ object FleetBake {
     }
 
     /** a model file (deflated: vertex count, then STRIDE big-endian floats per vertex) */
-    fun readMesh(input: InputStream): FloatArray = InflaterInputStream(input, java.util.zip.Inflater(), 1 shl 16).use { inp ->
+    fun readMesh(input: InputStream): FloatArray {
+        // in the APK they are packed (MeshPack); a plain one starts with zlib's own mark, never with a 'V'
+        val head = java.io.PushbackInputStream(input, 4); val m = ByteArray(4); var got = 0
+        while (got < 4) { val k = head.read(m, got, 4 - got); if (k < 0) break; got += k }
+        if (got == 4 && m.contentEquals(MeshPack.MAGIC)) return inflating(head) { MeshPack.read(it) }
+        if (got > 0) head.unread(m, 0, got)
+        return inflating(head) { readPlain(it) }
+    }
+    private inline fun inflating(input: InputStream, read: (InputStream) -> FloatArray): FloatArray {
+        val z = java.util.zip.Inflater()        // ours to end: the stream only ends the ones it made itself
+        try { return InflaterInputStream(input, z, 1 shl 16).use { read(it) } } finally { z.end() }
+    }
+
+    private fun readPlain(inp: InputStream): FloatArray {
         // 64 KB at a time through a byte buffer (one readFloat() call per float was most of the loading time of
         // a 25 MB model)
         val chunk = ByteArray(1 shl 16)
@@ -53,7 +66,7 @@ object FleetBake {
             java.nio.ByteBuffer.wrap(chunk, 0, k * 4).asFloatBuffer().get(out, done, k)    // big-endian, as written
             done += k
         }
-        out
+        return out
     }
 
     /** the bridges' blocks, as GameRenderer places the bridges (bridges/bridges.txt: mesh x y rotDeg sx sy sz) */

@@ -610,7 +610,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val lines = try { ctx.assets.open("bridges/bridges.txt").bufferedReader().readLines() } catch (e: Exception) { return }
         val atlas = loadAtlas("bridges/bridges_atlas.jpg"); if (atlas == 0) return
         val meshes = HashMap<String, Triple<Mesh, BridgeShape, FloatArray>?>()
-        val own = (ctx.assets.list("bridges") ?: emptyArray()).filter { it.endsWith("_atlas.jpg") && it != "bridges_atlas.jpg" }.associate { it.removeSuffix("_atlas.jpg") to loadAtlas("bridges/$it") }  // models baked on their own sheet
+        val own = (ctx.assets.list("bridges") ?: emptyArray()).filter { it.endsWith("_atlas.jpg") || it.endsWith("_atlas.etc") }.map { it.substringBeforeLast("_atlas.") }.filter { it != "bridges" }.distinct().associateWith { loadAtlas("bridges/${it}_atlas.jpg") }  // models baked on their own sheet
         val g = 1.1f
         val headroom = ArrayList<FloatArray>(); val blocks = ArrayList<FloatArray>()
         for ((li, line) in lines.withIndex()) {

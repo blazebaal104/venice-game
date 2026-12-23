@@ -17,7 +17,7 @@ class RowingHud(private val ink: Ink) {
     private val box = RectF(); private val path = Path()
     /** the groove's length and the grip's size (px); how far to the side counts as all of it */
     private val travel get() = min(120 * s, h * 0.34f); private val grip get() = 33 * s; private val reach get() = 62 * s
-    private val gx get() = w - m - 104 * s; private val gy get() = h - m - 34 * s - travel
+    private val gx get() = w - m - 104 * s; private val gy get() = h - m - 54 * s - travel
     private fun landRect(): RectF { box.set(w * 0.5f - 78 * s, h - m - 58 * s, w * 0.5f + 78 * s, h - m - 14 * s); return box }
 
     fun draw(c: Canvas, width: Float, height: Float, scale: Float, marg: Float) {
