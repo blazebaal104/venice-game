@@ -28,6 +28,20 @@ val bakeTiles by tasks.registering(JavaExec::class) {
     maxHeapSize = "3g"
 }
 
+// the app's assets as they go into the APK: same content, models packed (baker/PackAssets.kt)
+val packAssets by tasks.registering(JavaExec::class) {
+    group = "build"
+    description = "Copies app/src/main/assets to app/build/generated/packed with the models packed"
+    mainClass.set("baker.PackAssetsKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    val from = rootProject.file("app/src/main/assets")
+    val out = rootProject.layout.projectDirectory.dir("app/build/generated/packed").asFile
+    args(from.path, out.path)
+    inputs.dir(from)
+    outputs.dir(out)
+    maxHeapSize = "3g"
+}
+
 // every vaporetto route of ACTV's timetable, planned with the game's own FleetPlan: app/build/generated/baked/fleet
 val bakeFleet by tasks.registering(JavaExec::class) {
     group = "build"

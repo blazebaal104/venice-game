@@ -45,10 +45,11 @@ android {
     lint { checkReleaseBuilds = false; abortOnError = false }
 
     // keep the map/mesh assets uncompressed-friendly
-    androidResources { noCompress += listOf("map", "mesh", "gtc", "etc", "chr") }
+    androidResources { noCompress += listOf("map", "mesh", "gtc", "chr") }     // (deflated already; .etc halves)
 
     // the pre-baked city (see baker/): generated into build/, packaged as assets/tiles/*.gtc
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/baked"))
+    // and src/main/assets as baker/PackAssets.kt repacks them
+    sourceSets["main"].assets.setSrcDirs(listOf(layout.buildDirectory.dir("generated/packed"), layout.buildDirectory.dir("generated/baked")))
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -65,4 +66,4 @@ kotlin {
 // No dependencies: the game uses only the Android platform and the Kotlin standard library.
 
 // bake the city before the app is assembled
-tasks.named("preBuild") { dependsOn(":baker:bakeTiles", ":baker:bakeFleet", ":baker:feedSample") }
+tasks.named("preBuild") { dependsOn(":baker:bakeTiles", ":baker:bakeFleet", ":baker:feedSample", ":baker:packAssets") }

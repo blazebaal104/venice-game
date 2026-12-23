@@ -1148,6 +1148,7 @@ private fun Suite.define() {
         out.joinToString("; ")
     }
     ferryTests()
+    packTests()
     policeTests(assets, world) { n, f -> test(n, f) }
     patrolTests(assets, world) { n, f -> test(n, f) }
     fishHudTests(assets, world) { n, f -> test(n, f) }
@@ -3260,6 +3261,38 @@ private fun Suite.define() {
 }
 
 // ---- the gondola ferry (core/FerryStops, Rowing, FerryPeople, FerryRower, Traghetto)
+/** what the APK's packed files give back (core/MeshPack, core/TilePack): the same numbers, bit for bit */
+private fun Suite.packTests() {
+    test("pack: models come back bit for bit from the packed file, smaller, and their merged corners are the ones the game would find") {
+        var a0 = 0L; var b0 = 0L
+        val names = listOf("boat.mesh", "bridges/bridge_accademia.mesh", "dealer/outboard.mesh", "boats/police/launch_1.mesh").map { File(assets, it) }.filter { it.isFile }
+        check(names.size >= 3) { "models missing" }
+        for (f in names) {
+            val a = f.inputStream().use { FleetBake.readMesh(it) }; val p = MeshPack.write(a); a0 += f.length(); b0 += p.size
+            val b = p.inputStream().use { FleetBake.readMesh(it) }
+            check(a.size == b.size && a.indices.all { a[it].toRawBits() == b[it].toRawBits() }) { "${f.name} changed" }
+            val w = MeshIndex.weld(a, a.size / STRIDE, STRIDE)!!; val v = MeshIndex.weld(b, b.size / STRIDE, STRIDE)!!
+            check(w.verts == v.verts && w.index.contentEquals(v.index)) { "${f.name}: merged differently" }
+            // somebody bends the model after reading it: what the file said no longer holds
+            val c = p.inputStream().use { FleetBake.readMesh(it) }; for (i in 0 until c.size / STRIDE step 3) c[i * STRIDE] += i * 0.01f
+            val x = MeshIndex.weld(c, c.size / STRIDE, STRIDE)!!
+            for (i in 0 until c.size / STRIDE) { val o = x.src!![x.index[i]]; for (k in 0 until STRIDE) check(c[o * STRIDE + k].toRawBits() == c[i * STRIDE + k].toRawBits()) { "${f.name}: stale corners" } }
+        }
+        "${names.size} models, ${b0 * 100 / a0}% of the size"
+    }
+    test("pack: a chunk of the city comes back sorted, whole and in its boxes; a mesh that isn't wanted is skipped") {
+        val (x, y) = place("Ponte di Rialto").let { it[0] to it[1] }; val (tx, ty) = world.tileCoords(x, y); val m = CityMesher().build(world.tile(tx, ty)!!)
+        val st = intArrayOf(FSTRIDE, STRIDE, STRIDE, STRIDE); val a = listOf(m.facade, m.generic, m.detail, m.vegetation).mapIndexed { k, v -> TilePack.settle(v, st[k]) }
+        val e = a.mapIndexed { k, v -> if (v.isEmpty()) null else SubCells.split(java.nio.FloatBuffer.wrap(v), st[k])?.second }
+        val p = TilePack.write(m.hasMarsh, a, st, e)
+        fun read(keep: Int) = java.util.zip.InflaterInputStream(p.inputStream()).use { TilePack.read(it, keep) }!!
+        val all = read(15); for (k in 0 until 4) check((all.meshes[k]?.expand(st[k]) ?: FloatArray(0)).contentEquals(a[k])) { "mesh $k changed" }
+        val near = read(11); check(near.meshes[2] == null && (near.meshes[3]?.expand(STRIDE) ?: FloatArray(0)).contentEquals(a[3])) { "skipping the detail lost the rest" }
+        val only = read(4); check(only.meshes[0] == null && only.meshes[2]!!.expand(STRIDE).contentEquals(a[2])) { "the detail alone" }
+        "${a.sumOf { it.size } * 4 / 1024} KB in ${p.size / 1024} KB"
+    }
+}
+
 private fun Suite.ferryTests() {
     fun rules() = JobRules.parse(File(assets, "jobs/jobs.txt").readText())
     test("ferry: the stages stand at real crossings, on the bank, with water to turn in and a way out of sight") {
