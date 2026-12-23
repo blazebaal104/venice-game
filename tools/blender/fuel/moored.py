@@ -16,8 +16,8 @@ mat('weed', (.085, .115, .045), .95, grain=.5, gscale=40, spots=((.05, .06, .03)
 mat('inside', (.235, .165, .105), .8, grain=.42, gscale=5, stretch=(.22, 7, 7), spots=((.11, .080, .055), .5), sscale=4)
 mat('board', (.34, .265, .185), .85, grain=.42, gscale=5, stretch=(.20, 9, 9), spots=((.17, .125, .085), .45), sscale=3)
 mat('varn', (.215, .108, .048), .4, grain=.38, gscale=6, stretch=(.18, 8, 8), spots=((.30, .20, .115), .35), sscale=5, streak=((.12, .066, .034), .35))
-mat('gel', (.80, .80, .76), .3, grain=.03, gscale=6, spots=((.60, .56, .46), .35), sscale=5, streak=((.55, .47, .33), .40))
-mat('gelin', (.70, .71, .69), .45, grain=.05, gscale=12, spots=((.46, .44, .38), .5), sscale=6)
+mat('gel', (.80, .80, .76), .3, grain=.03, gscale=6, spots=((.66, .63, .54), .25), sscale=5, streak=((.58, .51, .38), .35))
+mat('gelin', (.70, .71, .69), .45, grain=.05, gscale=12, spots=((.56, .54, .47), .3), sscale=6)
 mat('navy', (.022, .045, .13), .35, grain=.08, gscale=9, spots=((.06, .08, .14), .4), sscale=7)
 mat('eva', (.36, .29, .215), .95, grain=.12, gscale=90, spots=((.24, .19, .14), .45), sscale=5); mat('seam', (.030, .030, .032), .9)
 mat('vinyl', (.72, .71, .66), .55, grain=.06, gscale=40, spots=((.50, .46, .37), .5), sscale=8); mat('pipe', (.03, .06, .16), .6); mat('vinylk', (.045, .047, .052), .6, grain=.2, gscale=60, wear=(.15, .15, .15), wscale=20)
@@ -32,8 +32,8 @@ mat('tarp', (.055, .135, .095), .85, grain=.25, gscale=16, spots=((.13, .16, .12
 mat('net', (.085, .17, .15), .95, grain=.5, gscale=80); mat('cork', (.42, .27, .14), .9, grain=.35, gscale=60); mat('towel', (.62, .28, .16), .98, grain=.3, gscale=120); mat('decal', (.86, .86, .82), .5, grain=.04); mat('decalr', (.62, .05, .04), .5); mat('decalk', (.03, .035, .05), .5)
 mat('galv', (.38, .40, .41), .45, .7, grain=.25, gscale=20, spots=((.30, .17, .09), .6), sscale=9); mat('rust', (.24, .11, .05), .9, grain=.45, gscale=22, spots=((.36, .19, .08), .7), sscale=10); mat('dial', (.80, .80, .74), .4); mat('yellow', (.70, .47, .03), .5, grain=.08)
 for n, c, r in (('steel', (.60, .62, .64), .18), ('alu', (.46, .48, .50), .4), ('bronze', (.42, .29, .12), .35)): mat(n, c, r, 1)
-mat('smoke', (.10, .13, .145), .06); mat('glass_w', (.85, .86, .8), .1); mat('glass_r', (.45, .02, .02), .1); mat('glass_g', (.02, .35, .1), .1); mat('screen', (.01, .016, .022), .08)
-METAL = {'steel': (-1.90, .60, .62, .64), 'alu': (-1.68, .46, .48, .50), 'bronze': (-1.75, .42, .29, .12), 'smoke': (-1.96, .10, .13, .145), 'glass_w': (-1.9, .80, .81, .76), 'glass_r': (-1.9, .45, .02, .02), 'glass_g': (-1.9, .02, .35, .1), 'screen': (-1.95, .010, .016, .022)}
+mat('stripe', (.020, .042, .125), .2, coat=.5); mat('stripew', (.72, .72, .68), .25); mat('smoke', (.10, .13, .145), .06); mat('glass_w', (.85, .86, .8), .1); mat('glass_r', (.45, .02, .02), .1); mat('glass_g', (.02, .35, .1), .1); mat('screen', (.01, .016, .022), .08)
+METAL = {'stripe': (-1.86, .020, .042, .125), 'stripew': (-1.80, .72, .72, .68), 'steel': (-1.90, .60, .62, .64), 'alu': (-1.68, .46, .48, .50), 'bronze': (-1.75, .42, .29, .12), 'smoke': (-1.96, .10, .13, .145), 'glass_w': (-1.9, .80, .81, .76), 'glass_r': (-1.9, .45, .02, .02), 'glass_g': (-1.9, .02, .35, .1), 'screen': (-1.95, .010, .016, .022)}
 
 # ------------------------------------------------------------------ tools
 def spline(xs, v):
@@ -250,7 +250,7 @@ def console():
     fl = lambda x, z: x + .13 * max(0, (x - 1.7) / 1.1) ** 2 * max(0, z - .35)
     for s in (1, -1):
         U = [0, .06, .14, .24, .36, .50, .56, .60, .74, .80, .90, 1]
-        loft(o, [[(fl(x, side(x, u)[1]), s * side(x, u)[0], side(x, u)[1]) for u in U] for x in X], lambda i, j: 'navy' if j in (5, 7, 8) else ('decal' if j == 6 else 'gel'))
+        loft(o, [[(fl(x, side(x, u)[1]), s * side(x, u)[0], side(x, u)[1]) for u in U] for x in X], lambda i, j: 'stripe' if j in (5, 7, 8) else ('stripew' if j == 6 else 'gel'))
         bot = []
         for x in X:
             zt = lambda t: kz(x) + (cz(x) - kz(x)) * (t - .12 * math.sin(math.pi * t) * min(1, cy(x))); tw = next((q / 200 for q in range(201) if zt(q / 200) >= .045), 1.0)          # the bottom paint ends level, a hand over the water
@@ -455,6 +455,32 @@ if 'render' in sys.argv:
         for q in D.values(): q.hide_render = q is not o
         s = 1 if n == 'topetta' else -1
         shot(f'{OUT}/{n}_1.png', (5.6, 4.6 * -s, 3.0), (.1, 0, .35), 52); shot(f'{OUT}/{n}_2.png', (-5.8, 4.2 * -s, 3.2), (-.25, 0, .35), 52); shot(f'{OUT}/{n}_3.png', (-.4, 2.6 * -s, 3.6), (-.1, 0, .25), 32); shot(f'{OUT}/{n}_4.png', (-3.9, 1.5 * s, 1.35), (-2.2, 0, .55), 34)
+# ------------------------------------------------------------------ into the game
+def lighter(o, tag, goal, angle, least):
+    """a lighter copy for further off. The long skins (planks, hull, tubes, decks) lose only points on what is nearly flat, and never across a
+    stripe or the edge of a colour; the things aboard are thinned out, the smallest left out. (Thinning all of it alike tore the hulls to pieces.)"""
+    LOOSE = {'rope', 'ropeb', 'ropew', 'net', 'steel', 'alu', 'black', 'cork', 'decalk', 'decalr', 'galv', 'canvas', 'varn'}
+    me = o.data; n = len(me.vertices); up = list(range(n))
+    def root(a):
+        while up[a] != a: up[a] = up[up[a]]; a = up[a]
+        return a
+    for e in me.edges: a, b = root(e.vertices[0]), root(e.vertices[1]); up[a] = b
+    co = np.zeros(n * 3, 'f4'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); r = np.array([root(a) for a in range(n)]); part = {}
+    for k in np.unique(r): q = co[r == k]; d = q.max(0) - q.min(0); part[k] = [float(np.linalg.norm(d)), float(d.max()), set()]
+    for f in me.polygons: part[r[f.vertices[0]]][2].add(me.materials[f.material_index].name)
+    skin = {k for k, (g, l, m) in part.items() if l > 1.05 and not m <= LOOSE}; gone = {k for k, (g, l, m) in part.items() if k not in skin and (g < least or least > .2 and m <= {'decalk', 'decalr', 'cork'})}
+    out = []
+    for name, keep in (('skin', lambda k: k in skin), ('kit', lambda k: k not in skin and k not in gone)):
+        c = o.copy(); c.data = me.copy(); S.collection.objects.link(c); bm = bmesh.new(); bm.from_mesh(c.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not keep(r[v.index])], context='VERTS'); bm.to_mesh(c.data); bm.free(); tris = sum(len(p.vertices) - 2 for p in c.data.polygons)
+        if name == 'skin': d = c.modifiers.new('d', 'DECIMATE'); d.decimate_type = 'DISSOLVE'; d.angle_limit = math.radians(angle); d.delimit = {'MATERIAL', 'UV'}
+        else: d = c.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, max(.05, (goal - used) / max(1, tris))); d.use_collapse_triangulate = True
+        m2 = bpy.data.meshes.new_from_object(c.evaluated_get(bpy.context.evaluated_depsgraph_get())); used = sum(len(p.vertices) - 2 for p in m2.polygons); bpy.data.objects.remove(c); q = bpy.data.objects.new(name, m2); S.collection.objects.link(q); out.append(q); print('  ', tag, name, tris, '->', used)
+    bpy.ops.object.select_all(action='DESELECT'); [q.select_set(True) for q in out]; bpy.context.view_layer.objects.active = out[0]; bpy.ops.object.join(); q = out[0]; q.name = tag; return q
 if 'export' in sys.argv:
-    PX = 2048; ob = list(D.values()); unwrap(ob, METAL, .0008); ao = bake(ob, 'AO', PX, 20); emissive(); atlas(f'{OUT}/moored.webp', bake(ob, 'EMIT', PX), ao, PX)
-    for o in ob: export(o, OUT, METAL, (1, .27, .075, .02), 36000)
+    PX = 2048; ob = list(D.values()); unwrap(ob, METAL, .0008); ao = bake(ob, 'AO', PX, 110); emissive(); atlas(f'{OUT}/moored.webp', bake(ob, 'EMIT', PX), ao, PX)
+    for o in ob:
+        nm = o.name
+        for lod, a in enumerate((None, (17000, 3.0, .055), (5200, 4.5, .30))):
+            q = o if a is None else lighter(o, f'far{lod}', *a); q.name = f'{nm}_x'; export(q, OUT, METAL, (1,), None); os.replace(f'{OUT}/{q.name}_0.mesh', f'{OUT}/{nm}_{lod}.mesh')
+            if q is not o: bpy.data.objects.remove(q)
+            else: o.name = nm
