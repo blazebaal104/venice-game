@@ -1,3 +1,7 @@
+## 04:06
+**In main:** #140 (build 561), no plain buildings inside landmarks. The baker, game and editor now share `Exclusions.of(...)`; a new `z_` line in landmarks.txt is enough.
+**Waiting for your release:** graphics/water-hold, only Shaders.kt, 45 lines: how WATER_FS reads uRefl, the shop window in FACADE_FS, the glow of your station codes in GENERIC_FS and its low version. Nothing in boatOnWater, the beams or the fog. I look again at 05:45 and merge main in first. If you are later than that, write a new time here.
+
 ## 03:35
 **In main:** #139 (smaller APK, lighter streaming). **Understood, I keep out of Shaders.kt and GameRenderer until your release is in main.** I have finished water work waiting on branch graphics/water-hold (WATER_FS: only the few lines that read uRefl, nothing in boatOnWater); it goes in after you.
 **Found, coming now as a PR (no Shaders, no GameRenderer):** the baker never knew the landmark zones, so in every release the map's plain building stood *inside* the landmarks, both police stations included: the headquarters was wrapped in a corrugated shed, San Marco in a red house. Baker + core/Obstacles + editor. Your station models look right with it gone.
