@@ -15,8 +15,8 @@ jobs:
       - uses: actions/checkout@v4
       - id: c
         uses: actions/cache@v4
-        with: { path: /home/runner/mali-gl, key: mesa-panfrost-gl-2 }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libepoxy-dev libgbm-dev libdrm-dev libegl-dev > /dev/null
+        with: { path: /home/runner/mali-gl, key: mesa-panfrost-gl-3 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libepoxy-dev libgbm-dev libdrm-dev libegl-dev libgl1-mesa-dri > /dev/null
       - name: Build the driver and shader-db
         if: steps.c.outputs.cache-hit != 'true'
         run: |
@@ -25,7 +25,7 @@ jobs:
           cd ~/mesa-*/
           set +e
           grep -oE "^  '[a-z0-9-]+'" meson_options.txt meson.options 2>/dev/null | tr -d "\n" | cut -c1-1500; echo
-          O=""; for o in vulkan-drivers= platforms= glx=disabled egl=enabled gbm=enabled llvm=disabled gallium-va=disabled gallium-vdpau=disabled gallium-xa=disabled gallium-opencl=disabled gallium-nine=false gallium-rusticl=false gles1=disabled gles2=enabled opengl=true tools=drm-shim video-codecs= valgrind=disabled libunwind=disabled lmsensors=disabled; do
+          O=""; for o in vulkan-drivers= platforms= glx=disabled egl=enabled gbm=enabled llvm=enabled gallium-va=disabled gallium-vdpau=disabled gallium-xa=disabled gallium-opencl=disabled gallium-nine=false gallium-rusticl=false gles1=disabled gles2=enabled opengl=true tools=drm-shim video-codecs= valgrind=disabled libunwind=disabled lmsensors=disabled; do
             grep -qE "'${o%%=*}'" meson_options.txt meson.options 2>/dev/null && O="$O -D$o"; done; echo "options: $O"
           meson setup b --prefix=$HOME/mali-gl --libdir=lib -Dgallium-drivers=panfrost -Dbuildtype=release $O > /tmp/setup.log 2>&1 || tail -25 /tmp/setup.log
           ninja -C b install > /tmp/ninja.log 2>&1 || tail -30 /tmp/ninja.log
