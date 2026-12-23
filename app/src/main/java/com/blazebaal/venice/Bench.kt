@@ -94,7 +94,7 @@ object Bench {
         "water" to listOf("water"), "refl" to listOf("refl"), "sky" to listOf("sky"), "ground" to listOf("ground"), "boats" to listOf("boats", "moored"),
         "post" to listOf("post"), "fx" to listOf("fx", "gulls"), "dash" to listOf("dash"), "shadow" to listOf("shadow", "boatshadow"), "bloom" to listOf("bloom"),
         // two of the renderer's own savings, taken away: a negative cost is what they save on this phone
-        "x_opaque" to listOf("opaque"), "x_cull" to listOf("cull"))
+        "x_opaque" to listOf("opaque"), "x_cull" to listOf("cull"), "x_walls" to listOf("fastwall"))
     private val SWEEP = floatArrayOf(1f, 0.75f, 0.67f, 0.5f)
     private const val ROUNDS = 3; private const val STEP_S = 1.5; private const val SETTLE_S = 0.45
     private var abl = false; private var ablSteps: List<String> = emptyList(); private var ablPairs = 0; private var ablIdx = 0

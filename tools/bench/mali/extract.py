@@ -25,4 +25,8 @@ for f in sorted(glob.glob(R + '*.kt')):
         v, g = src(m.group(1), b), src(m.group(2), b); n = re.sub(r'\W+', '-', m.group(3))
         if not v or not g or '$' in v + g: print('left out', b, m.group(3)); continue
         open(f'{out}/{n}.vert', 'w').write(v); open(f'{out}/{n}.frag', 'w').write(g); done += 1
+for d in ('', 'NIGHT', 'FAR', 'FAR NIGHT', 'MIRROR'):          # the fast walls, made with Shaders.with
+    if 'WALL_VS' not in consts: break
+    h = '#version 300 es\n' + ''.join(f'#define {q}\n' for q in d.split()); n = 'walls' + ''.join('-' + q.lower() for q in d.split())
+    for e, k in (('vert', 'WALL_VS'), ('frag', 'WALL_FS')): open(f'{out}/{n}.{e}', 'w').write(fill(consts[k]).replace('#version 300 es\n', h, 1))
 print(done, 'programs')

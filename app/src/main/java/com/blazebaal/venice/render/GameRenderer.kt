@@ -72,6 +72,22 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     @Volatile var ready = false; private set
     private lateinit var generic: Program; private lateinit var facade: Program; private lateinit var ground: Program
     private lateinit var genericFull: Program; private lateinit var facadeFull: Program; private lateinit var groundFull: Program; private lateinit var skyFull: Program
+    // the fast walls (Shaders.WALL_*): 1 the far model, 2 after dark, 4 cut at the water (the mirror), 8 dissolving into the full shader
+    private val wallP = arrayOfNulls<Program>(16)
+    private fun wallMake(i: Int): Program { val d = arrayOf(if (i and 1 != 0) "FAR" else "", if (i and 2 != 0) "NIGHT" else "", if (i and 4 != 0) "MIRROR" else "", if (i and 8 != 0) "SPLIT" else "")
+        return Program(Shaders.with(Shaders.WALL_VS, *d), Shaders.with(Shaders.WALL_FS, *d), "walls $i").also { wallP[i] = it } }
+    private fun wallProg(far: Boolean, mirror: Boolean, split: Boolean): Program {
+        val dark = lampLit > 0f || winLit > 0f || headP[3] > 0f || head2P[3] > 0f || blGlowP[3] > 0f
+        val i = (if (far) 1 else 0) or (if (dark) 2 else 0) or (if (mirror) 4 else 0) or (if (split) 8 else 0); return wallP[i] ?: wallMake(i) }
+    /** the programs already given this pass's uniforms (wallFor), and the one in use */
+    private val wallBegun = ArrayList<Program>(4); private var wallNow: Program? = null
+    /** the program for a chunk's walls: the fast one, or [old] in the industrial west (its cladding, doors and decks are only there) */
+    private fun wallFor(t: GpuTile, old: Program, far: Boolean, mirror: Boolean, split: Float, vp: FloatArray, mir: FloatArray, clipZ: Float, shadows: Boolean): Program {
+        val q = if (t.ox >= -1400f && Bench.on("fastwall")) wallProg(far, mirror, split > 0f) else old
+        if (q !== wallNow) { wallNow = q; q.use(); if (wallBegun.none { it === q }) { wallBegun.add(q); common(q, vp, mir, clipZ, shadows); q.f("uLodSplit", split) } }
+        return q
+    }
+    private fun wallPass() { wallBegun.clear(); wallNow = null }
     /** the same programs without a single discard, for what can't dissolve (Shaders.opaque) */
     private lateinit var genericOpaque: Program; private lateinit var facadeOpaque: Program; private lateinit var genericLowOpaque: Program; private lateinit var facadeLowOpaque: Program
     private lateinit var genericLow: Program; private lateinit var facadeLow: Program; private lateinit var groundLow: Program; private lateinit var skyLow: Program
@@ -181,6 +197,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             genericLow = Program(Shaders.STD_VS, Shaders.GENERIC_LOW_FS, "generic-low")
             facadeLow = Program(Shaders.FACADE_VS, Shaders.FACADE_LOW_FS, "facade-low")
             genericLowOpaque = Program(Shaders.STD_VS, Shaders.opaque(Shaders.GENERIC_LOW_FS), "generic-low, whole"); facadeLowOpaque = Program(Shaders.FACADE_VS, Shaders.opaque(Shaders.FACADE_LOW_FS), "facade-low, whole")
+            wallP.fill(null); for (i in intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 10)) wallMake(i)
             groundLow = Program(Shaders.GROUND_VS, Shaders.GROUND_LOW_FS, "ground-low")
         },
         "Compilo acqua e cielo" to {
@@ -4236,12 +4253,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun drawFacadeMirror(vp: FloatArray, maxDist: Float) {
         val pv = Mat4.mul(vp, mirror, mirrorScratch)
         setPlanes(pv,cullPadding)
-        Bench.cat(11); facadeLow.use(); common(facadeLow, vp, mirror, -0.05f, false)
+        Bench.cat(11); wallPass()
         if (Bench.on("cull")) { glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(GL_CW) }          // the mirror turns every wall round
         for (t in streamer.tiles.values) {
             if (!tileInRange(t,maxDist) || !frustum.box(t.bounds,t.ox,t.oy)) continue
             val m = (if (t.full) t.facade else t.lod) ?: continue
-            facadeLow.mat4("uModel", t.model); drawCityCells(m, if (t.full) t.facCells else null, t)
+            wallFor(t, facadeLow, !t.full, true, 0f, vp, mirror, -0.05f, false).mat4("uModel", t.model); drawCityCells(m, if (t.full) t.facCells else null, t)
         }
         glDisable(GL_CULL_FACE); glFrontFace(GL_CCW)
     }
@@ -4352,13 +4369,15 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Bench.on("facade")) for (band in 0..1) {
             if (split <= 0f && band == 1 || band == 0 && !whole && split > 0f) continue
             val p = if (band == 0 && whole) nearF else facade
-            var started = false
+            // the light walls (Semplice, the mirror) are the fast ones; Realistica's near ones keep the full shader
+            val light = p === facadeLow || p === facadeLowOpaque; var started = false; wallPass()
             for (t in visible) {
                 val m = t.facade ?: continue
                 if (split > 0f && (!Bench.on("citycells") || t.facCells == null) && (band == 0 || boxDist(t) > split + 8f + BOX_MARGIN)) continue
                 if (split > 0f && boxDist(t) > split + 8f + BOX_MARGIN) continue
-                if (!started) { started = true; p.use(); common(p, vp, mir, clipZ, !reflection); p.f("uLodSplit", if (band == 0 && whole) 0f else split) }
-                p.mat4("uModel", t.model)
+                if (light) wallFor(t, p, false, !whole, 0f, vp, mir, clipZ, !reflection).mat4("uModel", t.model)
+                else { if (!started) { started = true; p.use(); common(p, vp, mir, clipZ, !reflection); p.f("uLodSplit", if (band == 0 && whole) 0f else split) }
+                    p.mat4("uModel", t.model) }
                 if (split <= 0f) drawCityCells(m, t.facCells, t, fadeDist = maxDist)
                 else if (band == 0) drawCityCells(m, t.facCells, t, fadeDist = maxDist, inside = split - 8f)
                 else drawCityCells(m, t.facCells, t, fadeDist = maxDist, lodMin = if (whole) split - 8f else 0f, lodMax = split + 8f)
@@ -4369,13 +4388,12 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (band == 1 && !whole) continue
             // 0: the band where the two dissolve into each other (or everything beyond the split); 1: all that lies beyond the band
             val p = if (band == 0) facadeLow else facadeLowOpaque
-            var started = false
+            wallPass()
             for (t in visible) {
                 val m = t.facade ?: continue
                 val cells = Bench.on("citycells") && t.facCells != null
                 if (!cells && (band == 1 || farDist(t) < split - 8f)) continue
-                if (!started) { started = true; p.use(); common(p, vp, mir, clipZ, false); p.f("uLodSplit", if (band == 0) split else 0f) }
-                p.mat4("uModel", t.model)
+                wallFor(t, p, false, false, if (band == 0) split else 0f, vp, mir, clipZ, false).mat4("uModel", t.model)
                 if (band == 0) drawCityCells(m, t.facCells, t, fadeDist = maxDist, lodMin = split - 8f, lodMax = if (whole && cells) split + 8f else Float.MAX_VALUE)
                 else drawCityCells(m, t.facCells, t, fadeDist = maxDist, beyond = split + 8f)
             }
@@ -4383,12 +4401,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         facadeLow.use(); facadeLow.f("uLodSplit", 0f)
         // the far chunks: plain prisms with the cheap facade shader
         run {
-            var started = false; val p = if (whole) facadeLowOpaque else facadeLow
+            val p = if (whole) facadeLowOpaque else facadeLow; wallPass(); if (!reflection) Bench.cat(3)
             for (t in visible) {
                 if (t.full) continue
                 val m = t.lod ?: continue
-                if (!started) { started = true; p.use(); common(p, vp, mir, clipZ, false); p.f("uLodSplit", 0f); if (!reflection) Bench.cat(3) }
-                p.mat4("uModel", t.model); m.draw()
+                wallFor(t, p, true, !whole, 0f, vp, mir, clipZ, false).mat4("uModel", t.model); m.draw()
             }
         }
         glDisable(GL_CULL_FACE); glFrontFace(GL_CCW)
