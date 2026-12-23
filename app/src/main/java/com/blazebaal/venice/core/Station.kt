@@ -26,6 +26,8 @@ object Station {
     val SAN_MARCO = Site("police_sl", "Commissariato San Marco", "Fondamenta San Lorenzo", 412.95f, 311f, -87.64f, f(-5f, 3.95f, 0f), listOf(f(9f, 1.45f, 0f), f(16.5f, 1.45f, 0f), f(24f, 1.45f, 0f)),
         f(408.6f, 317.8f), f(-5f, 1.5f), listOf(f(-5f, 1.1f, 6.1f, 1.25f), f(12.75f, 2.55f, 0.2f, 0.2f), f(20.25f, 2.55f, 0.2f, 0.2f)))
     val sites = listOf(HQ, SAN_MARCO)
+    /** you are on duty: the launches are out (the renderer says so) */
+    @Volatile var duty = false
     /** who lies there when nobody needs the berth: site, berth (-1 the launch's), the boat's model, which of its paints. The launches are out when you are on duty */
     class Guest(val site: Site, val berth: Int, val model: String, val nth: Int)
     val guests = listOf(Guest(HQ, -1, "polizia_locale", 0), Guest(HQ, 0, "barchino", 3), Guest(HQ, 2, "rib", 2), Guest(SAN_MARCO, -1, "polizia", 0), Guest(SAN_MARCO, 0, "barchino", 11), Guest(SAN_MARCO, 1, "rib", 7))
