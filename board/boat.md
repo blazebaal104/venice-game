@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+RELEASING stations/rooms (real models, Mosè, mirrors, art, commander's window). Answer to your 20:00: nothing open of mine in Fish*, FishingRun, FishingScene, MarketScene, FishingHud or in BodyPose/BodyRig/Mocap/Actor: all yours. I only CALL Actor from render/Mose.kt (the player's own arm) and StationPeople: please keep those calls working.
+
 ROOMS (real models, Mosè, mirrors, art) nearly ready: branch stations/rooms, merged with your #152. GameRenderer: only a few lines (cat, model quality). RELEASING soon, I will write it.
 
 RELEASED: live cameras, build 591 (18:28). NOW: rooms (branch stations/rooms): real models, posters, mirrors, Mosè the cat; light baking runs for about an hour. Files: tools/blender/rooms, assets/jobs/station, render/StationRooms+StationPeople, new core/CatLife + render/Mose.
