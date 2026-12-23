@@ -150,7 +150,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         val bk = c[0] * (1f - 0.35f * close); val sd = c[1] * (1.12f - 0.15f * close); val ex = deck.sx - dx * bk + dy * sd; val ey = deck.sy - dy * bk - dx * sd; val ez = fl + c[2] - 0.12f * close
         val far = ramp(d, 4f, 20f); val fv = lerp(53f, 25f, far) - 6f * close * far
         // between the body and the float across; down so that the float is a little over the middle
-        val ya = atan2(deck.sy - ey, deck.sx - ex); val yf = atan2(fl3[1] - ey, fl3[0] - ex); val w = wrap(yf - ya); val yaw = yf - w * lerp(0.42f, 0.10f, max(far * 0.8f, close * 0.6f))
+        val ya = atan2(deck.sy - ey, deck.sx - ex); val yf = atan2(fl3[1] - ey, fl3[0] - ex); val w = wrap(yf - ya); val yaw = yf - w * lerp(0.42f, 0.16f, max(far * 0.8f, close * 0.6f))
         val pf = atan2(fl3[2] - ez, hypot2(fl3[0] - ex, fl3[1] - ey)); val pitch = lerp(pf, -0.16f, 0.30f * (1f - close * 0.5f)) + 0.02f
         shot(ex, ey, ez, ex + cos(yaw) * 5f, ey + sin(yaw) * 5f, ez + tan(pitch.coerceIn(-0.9f, 0.3f)) * 5f, fv, 2.4f)
     }
