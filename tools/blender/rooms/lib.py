@@ -20,12 +20,12 @@ def mat(name, rgb, tile=None, gloss=.1, emit=0.0, glass=False): MAT[name] = dict
 def lin(c): return tuple(max(0., v) ** 2.2 for v in c)
 
 for a in (('terrazzo', (.74, .74, .72), 'terrazzo', .62), ('terrazzo_ven', (.62, .52, .43), 'terrazzo_ven', .66), ('ceil', (.88, .88, .87), 'ceiling', .02), ('lino', (.40, .45, .48), 'lino', .38), ('lino_warm', (.50, .43, .35), 'lino', .34),
-          ('white', (.86, .86, .84), 'plaster', .05), ('cream', (.80, .73, .60), 'marmorino', .16), ('cream_hi', (.86, .81, .71), 'plaster', .04), ('blue', (.13, .24, .40), 'plaster', .10), ('dark', (.13, .145, .165), 'plaster', .08), ('sage', (.52, .57, .50), 'marmorino', .14),
+          ('white', (.86, .86, .84), 'plaster', .05), ('cream', (.80, .73, .60), 'marmorino', .16), ('cream_hi', (.86, .81, .71), 'plaster', .04), ('blue', (.13, .24, .40), 'plaster', .10), ('dark', (.13, .145, .165), 'plaster', .08), ('ceil_dark', (.52, .54, .56), 'ceiling', .02), ('panel_blue', (.25, .34, .48), 'fabric', .02), ('graph', (.36, .39, .43), 'plaster', .08), ('concrete', (.58, .59, .59), 'plaster', .30), ('masegno', (.33, .33, .32), 'plaster', .16), ('stucco_red', (.56, .33, .27), 'marmorino', .06), ('stucco_ochre', (.70, .58, .40), 'marmorino', .06), ('shutter', (.13, .22, .17), None, .2), ('win_dark', (.05, .065, .08), None, .85), ('fur', (.70, .34, .10), 'fabric', .02), ('rust', (.30, .17, .11), 'metal', .1), ('sage', (.52, .57, .50), 'marmorino', .14),
           ('oak', (.72, .55, .37), 'oak', .30), ('walnut', (.42, .27, .17), 'walnut', .36), ('beam', (.36, .25, .17), 'beam', .10), ('fabric', (.15, .19, .25), 'fabric', .02), ('fabric_red', (.42, .12, .10), 'fabric', .02), ('leather', (.09, .075, .065), None, .42),
           ('steel', (.62, .64, .66), 'metal', .62), ('steel_dark', (.24, .26, .28), 'metal', .45), ('perf', (.50, .52, .55), 'perf', .42), ('cork', (.66, .48, .31), 'cork', .03), ('istria', (.84, .82, .76), 'marble', .42), ('brick', (.56, .33, .25), 'brick', .05), ('carpet', (.20, .23, .28), 'carpet', .01),
           ('p_white', (.87, .87, .86), None, .38), ('p_grey', (.55, .57, .59), None, .34), ('p_dark', (.085, .09, .10), None, .42), ('p_black', (.035, .036, .04), None, .55), ('p_blue', (.10, .23, .47), None, .40), ('p_red', (.62, .07, .06), None, .50), ('p_green', (.10, .34, .20), None, .3), ('p_yellow', (.86, .66, .10), None, .4),
           ('chrome', (.72, .73, .75), None, .86), ('brass', (.70, .53, .25), None, .72), ('paper', (.90, .89, .85), None, .03), ('soil', (.12, .085, .06), None, .02), ('leaf', (.15, .34, .13), None, .30), ('leaf2', (.23, .42, .17), None, .28), ('pot', (.80, .80, .78), None, .30), ('terracotta', (.60, .33, .22), None, .08), ('ceramic', (.92, .92, .90), None, .70), ('rubber', (.05, .05, .052), None, .12), ('radiator', (.82, .80, .75), None, .45), ('door_blue', (.16, .27, .43), None, .34), ('water', (.62, .78, .86), None, .85)): mat(*a)
-mat('panel', (1., .97, .92), emit=2.); mat('tube', (1., .95, .86), emit=9.); mat('warm', (1., .74, .44), emit=16.); mat('dim', (1., .93, .82), emit=2.2)
+mat('lit_win', (1., .70, .38), emit=1.1); mat('mirror', (.55, .60, .62), gloss=.95); mat('panel', (1., .97, .92), emit=2.); mat('tube', (1., .95, .86), emit=9.); mat('warm', (1., .74, .44), emit=16.); mat('dim', (1., .93, .82), emit=2.2)
 mat('glass', (.70, .80, .82), glass=True, gloss=.9); mat('glass_frost', (.86, .90, .92), glass=True, gloss=.3)
 mat('decal', (.8, .8, .8)); mat('screen', (.5, .5, .5)); mat('live', (.2, .2, .2))
 
@@ -33,8 +33,8 @@ mat('decal', (.8, .8, .8)); mat('screen', (.5, .5, .5)); mat('live', (.2, .2, .2
 class Piece:
     """one mesh of the game: a room, a door leaf, the panes of a room"""
     def __init__(s, name): s.name = name; s.f = []       # (points, material, smooth group, extra per corner)
-PIECES = {}; CUR = [None]; STACK = [Matrix.Identity(4)]; LIGHTS = []; SOLID = []; SPOTS = []; ROOMS = []; DOORS = []; WINDOWS = []; LAMPS = []
-def reset(): PIECES.clear(); LAMPS.clear(); LIGHTS.clear(); SOLID.clear(); SPOTS.clear(); ROOMS.clear(); DOORS.clear(); WINDOWS.clear(); STACK[:] = [Matrix.Identity(4)]; G[0] = 0
+PIECES = {}; CUR = [None]; STACK = [Matrix.Identity(4)]; LIGHTS = []; SOLID = []; SPOTS = []; ROOMS = []; DOORS = []; LINKS = []; STEPS = []; VIEWS = []; WINDOWS = []; LAMPS = []
+def reset(): PIECES.clear(); LAMPS.clear(); LIGHTS.clear(); SOLID.clear(); SPOTS.clear(); ROOMS.clear(); DOORS.clear(); LINKS.clear(); STEPS.clear(); VIEWS.clear(); WINDOWS.clear(); STACK[:] = [Matrix.Identity(4)]; G[0] = 0
 def piece(name): CUR[0] = PIECES.setdefault(name, Piece(name)); return CUR[0]
 class at:
     """a place to build at: x, y, z and the turn (degrees). A thing's front looks along its +y, its back stands at y = 0"""
@@ -50,6 +50,10 @@ def solid(x0, y0, x1, y1, z=1.0):
 def spot(kind, x, y, rz=90, z=0.0, **kw):
     """something to do or a place to be: [kind], where, which way to look (degrees in the thing's frame, 90 = its front)"""
     p = W((x, y, z)); SPOTS.append((kind, p.x, p.y, p.z, (wdir() - 90 + rz + 540) % 360 - 180, kw))
+def link(a, b): LINKS.append((a, b))
+def view(k, plan, world, turn, ground=0.): VIEWS.append((k, *plan, *world, turn, ground))
+def stairs_at(x0, y0, x1, y1, z0, z1, ax):
+    a, b = W((x0, y0, 0)), W((x1, y1, 0)); STEPS.append((min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y), z0, z1, ax))
 def light(kind, p, power, size=(.6, .6), rgb=(1, .95, .88), aim=None, layer='lamp', spread=180): LIGHTS.append((kind, tuple(W(p)), power, size, rgb, None if aim is None else tuple(W(aim)), layer, spread)); q = W(p); layer == 'lamp' and power >= 6 and LAMPS.append((q.x, q.y, q.z, size[0], power))
 
 # ------------------------------------------------------------------ shapes
@@ -90,6 +94,7 @@ def _ring(p, d, r, n):
     d = Vector(d).normalized(); a = Vector((0, 0, 1)) if abs(d.z) < .9 else Vector((1, 0, 0)); u = a.cross(d).normalized(); v = d.cross(u)
     return [Vector(p) + u * (math.cos(2 * math.pi * k / n) * r) + v * (math.sin(2 * math.pi * k / n) * r) for k in range(n)]
 def tube(m, pts, r, n=8, caps=True, closed=False):
+    if isinstance(r, (list, tuple)) and len(r) != len(pts): r = [r[0] + (r[-1] - r[0]) * q / max(1, len(pts) - 1) for q in range(len(pts))]
     pts = [Vector(p) for p in pts]; N = len(pts); rs = r if isinstance(r, (list, tuple)) else [r] * N; G[0] += 1; g = G[0]; R = []; u = None
     for i, p in enumerate(pts):
         d = (pts[(i + 1) % N] - pts[i - 1]) if closed else pts[min(N - 1, i + 1)] - pts[max(0, i - 1)]; d.normalize()
@@ -197,6 +202,18 @@ def borrow(me, uv, back, size=2048):
     for p in me.polygons:
         q = uv[list(p.loop_indices)] * size; r = np.roll(q, -1, 0); A = abs((q[:, 0] * r[:, 1] - r[:, 0] * q[:, 1]).sum()) / 2; info.append((A, 2 * A / max(1e-6, np.linalg.norm(q[:, None] - q[None], axis=2).max())))
         for l in p.loop_indices: c = me.vertices[me.loops[l].vertex_index].co; P.setdefault((back[p.index][0], round(c.x, 4), round(c.y, 4), round(c.z, 4)), []).append((p.index, l))
+    # points all over the faces that have light of their own, for the thin ones that touch none of them: the nearest that looks the same way
+    from scipy.spatial import cKDTree
+    pt = []; pf = []; pu = []; pn = []
+    for p in me.polygons:
+        if info[p.index][1] < 3.: continue
+        li = list(p.loop_indices); V3 = np.array([me.vertices[me.loops[l].vertex_index].co for l in li]); U2 = uv[li]; c3 = V3.mean(0); c2 = U2.mean(0); m = min(9, max(1, int(np.linalg.norm(V3.max(0) - V3.min(0)) / .25)))
+        for a in range(len(li)):
+            for q in range(m):
+                for r_ in (.12, .5, .9): t = q / m; e3 = V3[a] * (1 - t) + V3[(a + 1) % len(li)] * t; e2 = U2[a] * (1 - t) + U2[(a + 1) % len(li)] * t; pt.append(e3 + (c3 - e3) * r_); pu.append(e2 + (c2 - e2) * r_); pn.append(p.normal[:])
+    tree = cKDTree(np.array(pt)); pu = np.array(pu); pn = np.array(pn)
+    def far(p):
+        c = np.array(p.center); d, i = tree.query(c, k=48); ok = [q for q, e in zip(i, d) if pn[q] @ np.array(p.normal) > .8 and e < 1.2]; return pu[ok[0]] if ok else None
     out = {}; thin = 0
     for p in me.polygons:
         if info[p.index][1] >= 2.: continue
@@ -205,16 +222,20 @@ def borrow(me, uv, back, size=2048):
             for i, l in P[k]:
                 if i != p.index and info[i][1] >= 2. and me.polygons[i].normal.dot(p.normal) > .25: n.setdefault(i, {})[k] = l
         n = {i: v for i, v in n.items() if len(v) >= 2} or n
-        if not n: continue
+        if not n:
+            q = far(p)
+            if q is not None:
+                for l in p.loop_indices: out[l] = q
+            continue
         i = max(n, key=lambda i: (len(n[i]) >= 2, info[i][0])); v = n[i]; c = uv[list(me.polygons[i].loop_indices)].mean(0)
         for l, k in zip(p.loop_indices, keys):
             if k not in v: k = min(v, key=lambda q: sum((a - b) ** 2 for a, b in zip(q[1:], k[1:])))
             e = uv[v[k]]; d = c - e; out[l] = e + d * min(.5, 1. / size / max(1e-9, np.abs(d).max()))
     print('thin faces', thin, 'corners lit from a neighbour', len(out)); return out
-def export(ob, back, out):
+def export(ob, back, out, size=2048):
     """per piece its corners; the lightmap's v runs down like a picture's"""
     me = ob.data; me.calc_loop_triangles(); uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['lm'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); nr = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', nr); nr = nr.reshape(-1, 3)
-    lu_ = borrow(me, uv, back)
+    lu_ = borrow(me, uv, back, size)
     rows = {n: [] for n in PIECES}
     for t in me.loop_triangles:
         pn, k, _ = back[t.polygon_index]; pts, m, g, ex = PIECES[pn].f[k]; M = MAT[m]; ls = me.polygons[t.polygon_index].loop_start
@@ -228,6 +249,7 @@ def export(ob, back, out):
                 r = (*e, 40. + ex[2] * .9, *lu, 0.) if ex[0] == 'd' else (*e, 50., ex[2], ex[3], 0.) if ex[0] == 's' else (*e, 60. + ex[2], ex[3], 0., 0.)
             rows[pn].append((*co, *n, *r))
     for pn, p in PIECES.items():
+        if pn.startswith('x_'): continue
         gl = []
         for pts, m, g, ex in p.f:
             if not MAT[m]['glass']: continue

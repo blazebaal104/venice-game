@@ -12,16 +12,23 @@ class StationPeople(private val ctx: Context) {
     /** the light blue is the officers' */
     private fun dress(l: Look) = if (l.top == 5) l.copy(top = 4) else l
     private fun wear(p: StationCrew.Person): String {
+        if (p.look.isNotEmpty()) return p.look
         val r = java.util.Random(p.seed); val out = p.role == StationCrew.Role.PUBLIC || p.role == StationCrew.Role.HELD
         val l0 = Casting.look(r, p.woman, p.age, if (!out) Casting.Dress.OFFICE else if (p.age > 66) Casting.Dress.RETIRED else if (r.nextBoolean()) Casting.Dress.CASUAL else Casting.Dress.WORKER, if (out) month else 5, !out)
         val l = if (out) (if (l0.shoeGarment == 0) dress(l0).copy(shoeGarment = Wardrobe.shoes.indexOfFirst { it.id == "fab_sneakers_custom" } + 1) else dress(l0)) else if (l0.hair >= 12) l0.copy(hair = 2) else l0; return ((if (out) null else JobRules.uniforms["polizia"])?.on(l) ?: l).encode()
     }
     fun update(c: StationCrew, dt: Float) {
         if (of !== c) { release(); of = c }
-        for (p in c.people) { if (!p.here) { bodies.remove(p)?.release(); continue }; val a = bodies.getOrPut(p) { Actor(ctx).also { it.want(wear(p)) } }; a.update(world, p.act, dt) }
+        // only whoever could be seen from here, or soon will be, has a body; they are read one after the other, the nearest first
+        nextT -= dt; val near = c.people.filter { it.here && (hypot(it.act.x - c.px, it.act.y - c.py) < 9f || seen(c, it)) }.sortedBy { hypot(it.act.x - c.px, it.act.y - c.py) }
+        last = near
+        for (p in c.people) if (!p.here || p !in near && hypot(p.act.x - c.px, p.act.y - c.py) > 16f) bodies.remove(p)?.release()
+        for (p in near) { val a = bodies[p] ?: run { if (nextT > 0f) null else { nextT = 0.12f; Actor(ctx).also { it.want(wear(p)); bodies[p] = it } } } ?: continue; a.update(world, p.act, dt) }
     }
-    fun ready(c: StationCrew) = of === c && c.people.all { !it.here || bodies[it]?.ready == true }
-    fun shadows(c: StationCrew): List<FloatArray> = c.people.filter { it.here && bodies[it]?.ready == true }.map { floatArrayOf(it.act.x, it.act.y, if (it.seat != null) 0.44f else 0.36f) }
+    private var nextT = 0f; private var last: List<StationCrew.Person> = emptyList()
+    private fun seen(c: StationCrew, p: StationCrew.Person): Boolean { val me = c.plan.roomAt(c.px, c.py, 0.5f); val it_ = c.plan.roomAt(p.act.x, p.act.y, 0.6f); return me == null || it_ == null || c.plan.sees(me, it_) }
+    fun ready(c: StationCrew) = of === c && last.isNotEmpty() && last.all { bodies[it]?.ready == true }
+    fun shadows(c: StationCrew): List<FloatArray> = c.people.filter { it.here && bodies[it]?.ready == true }.map { floatArrayOf(it.act.x, it.act.y, if (it.seat != null) 0.44f else 0.36f, c.plan.floor(it.act.x, it.act.y)) }
     private val dir = FloatArray(3); private val sun = FloatArray(3); private val amb = FloatArray(3)
     /** the light where somebody is: the lamps and windows by their distance; where most of it comes from, that part as a sun, the rest all round */
     fun probe(pl: StationPlan, f: StationRoomScene.Frame, x: Float, y: Float, z: Float) {

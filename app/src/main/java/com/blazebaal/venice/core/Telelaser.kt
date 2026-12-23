@@ -44,6 +44,7 @@ object Telelaser {
     var target: Target? = null; private set
     /** seconds on this boat */
     var held = 0f; private set
+    /** a fresh battery (the locker in the station, jobs/Cases): it settles sooner */ @Volatile var quick = 1f
     private var lost = 0f; private var beeped = false; private var shot = false; private var alarm = false
     /** the check asked for by hand: seconds into it, -1 none; done */
     var verify = -1f; private set
@@ -80,7 +81,7 @@ object Telelaser {
         lost = 0f
         if (old == null || old.id != q.id) clear()
         target = q
-        if (q.seen) held += dt
+        if (q.seen) held += dt * quick
         if (verify >= 0f) { verify += dt; if (verify > VERIFY_S) { verify = -1f; verified = true; events.add(Ev.BEEP) } }
         if (held > SETTLE && !beeped) { beeped = true; events.add(Ev.BEEP) }
         val known = identified
