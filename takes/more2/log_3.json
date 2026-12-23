@@ -1,0 +1,398 @@
+[
+{
+"id": "6b3e911e4e1030",
+"v": "giulia",
+"t": "Buona guardia. E occhio alla marea.",
+"acc": 0.96,
+"pace": 15.2,
+"tries": 1,
+"heard": " Buona guardia e occhio la marea"
+},
+{
+"id": "6f1e20c590a290",
+"v": "giulia",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"acc": 1.0,
+"pace": 15.5,
+"tries": 1,
+"heard": " Ho una chiamata in attesa. Guarda la mappa, è quella in rosso."
+},
+{
+"id": "88b4154685eb72",
+"v": "giulia",
+"t": "Niente. Una calma che mette quasi paura.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " Niente. Una calma che mette quasi paura."
+},
+{
+"id": "d7b73e468aee3d",
+"v": "giulia",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"acc": 0.99,
+"pace": 17.0,
+"tries": 1,
+"heard": " Qualcosa si muove, ma le patuglie ci sono già sopra."
+},
+{
+"id": "78b49758d1d510",
+"v": "sandro",
+"t": "Buona guardia. E occhio alla marea.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Buona guardia e occhio alla marea!"
+},
+{
+"id": "ceaedf916b2aaf",
+"v": "sandro",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"acc": 0.99,
+"pace": 16.3,
+"tries": 1,
+"heard": " o una chiamata in attesa. Guarda la mappa, è quella in rosso."
+},
+{
+"id": "a2497b80f4dcde",
+"v": "sandro",
+"t": "Niente. Una calma che mette quasi paura.",
+"acc": 1.0,
+"pace": 14.2,
+"tries": 1,
+"heard": " Niente. Una calma che mette quasi paura."
+},
+{
+"id": "4094e6a49519c1",
+"v": "sandro",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"acc": 0.99,
+"pace": 18.6,
+"tries": 1,
+"heard": " Qualcosa si muove, ma le patuglie ci sono già sopra."
+},
+{
+"id": "880735468776a3",
+"v": "nicola",
+"t": "Buona guardia. E occhio alla marea.",
+"acc": 0.96,
+"pace": 14.2,
+"tries": 1,
+"heard": " Buona Guardia e occhio alla Maria."
+},
+{
+"id": "e99d26a2f9fb5b",
+"v": "nicola",
+"t": "Ho una chiamata in attesa. Guarda la mappa, è quella in rosso.",
+"acc": 0.98,
+"pace": 15.3,
+"tries": 1,
+"heard": " Ho una chiamata in attesa. Guarda la mappa e quella in rosso."
+},
+{
+"id": "024661fce2761d",
+"v": "nicola",
+"t": "Niente. Una calma che mette quasi paura.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Niente. Una calma che mette quasi paura."
+},
+{
+"id": "2f59ab7feef479",
+"v": "nicola",
+"t": "Qualcosa si muove, ma le pattuglie ci sono già sopra.",
+"acc": 1.0,
+"pace": 16.9,
+"tries": 1,
+"heard": " Qualcosa si muove, ma le pattuglie ci sono già sopra."
+},
+{
+"id": "945acaebc310b1",
+"v": "piero",
+"t": "Adesso che ho parlato, dormo meglio.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Adesso che ho parlato, dormo meglio."
+},
+{
+"id": "952cd2a2aaae94",
+"v": "piero",
+"t": "Agente, posso fare una telefonata?",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " Agente, posso fare una telefonata?"
+},
+{
+"id": "4f7eb2df97be96",
+"v": "piero",
+"t": "Aspetto il mio numero.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Aspetto il mio numero."
+},
+{
+"id": "f6fba96b8fe2ca",
+"v": "piero",
+"t": "Buongiorno. Mi hanno portato via la barca.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Buongiorno. Mi hanno portato via la barca."
+},
+{
+"id": "c6a5309cf15ff1",
+"v": "piero",
+"t": "Cercate ancora quel gatto rosso?",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " Cercate ancora quel gatto rosso."
+},
+{
+"id": "6ab08d4de4deb6",
+"v": "piero",
+"t": "Così non le dico più niente.",
+"acc": 1.0,
+"pace": 17.9,
+"tries": 1,
+"heard": " così non le dico più niente."
+},
+{
+"id": "abfefee819cc0d",
+"v": "piero",
+"t": "D'accordo, c'ero anch'io. Ma il resto non lo so.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " D'accordo, c'ero anch'io. Ma il resto non lo so."
+},
+{
+"id": "ef713a8503c205",
+"v": "piero",
+"t": "Devo ritirare un permesso per i lavori sul rio.",
+"acc": 1.0,
+"pace": 17.2,
+"tries": 1,
+"heard": " Devo ritirare un permesso per i lavori sul rio."
+},
+{
+"id": "a465346eed4cb2",
+"v": "piero",
+"t": "Dormiva sulla mia barca. Come se fosse sua.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " dormiva sulla mia barca, come se fosse sua."
+},
+{
+"id": "2b191e3cf33926",
+"v": "piero",
+"t": "Eh... sette chilometri di troppo.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 4,
+"heard": " Eh? Sette chilometri di troppo."
+},
+{
+"id": "4d6ec1ae7198be",
+"v": "piero",
+"t": "Guardi che c'è stato un malinteso.",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Guardi che c'è stato un malinteso."
+},
+{
+"id": "498e3c72349491",
+"v": "piero",
+"t": "Ho trovato un portafoglio sul vaporetto.",
+"acc": 1.0,
+"pace": 16.6,
+"tries": 1,
+"heard": " Ho trovato un portafoglio sul vaporetto."
+},
+{
+"id": "57b770dad23b01",
+"v": "piero",
+"t": "Il letto è duro. Glielo dico per la prossima volta.",
+"acc": 1.0,
+"pace": 12.9,
+"tries": 1,
+"heard": " Il letto è duro. Gli elo dico per la prossima volta."
+},
+{
+"id": "4c23030752f8c3",
+"v": "piero",
+"t": "Il mio vicino ormeggia davanti alla mia porta d'acqua.",
+"acc": 0.97,
+"pace": 18.1,
+"tries": 1,
+"heard": " Il mio vicino ormegge davanti alla mia porta d'acqua."
+},
+{
+"id": "32d89297fd7725",
+"v": "piero",
+"t": "L'ho già detto al suo collega.",
+"acc": 1.0,
+"pace": 17.3,
+"tries": 1,
+"heard": " l'ho già detto al suo collega."
+},
+{
+"id": "355a5dbeff2c67",
+"v": "piero",
+"t": "Le dico tutto: il posto, i nomi, tutto. Sono stanco di scappare.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Le dico tutto, il posto, i nomi, tutto. Sono stanco di scappare."
+},
+{
+"id": "77c2600644074e",
+"v": "piero",
+"t": "Lei almeno ascolta. Le dico una cosa.",
+"acc": 1.0,
+"pace": 10.6,
+"tries": 1,
+"heard": " Lei almeno ascolta.  Le dico una cosa."
+},
+{
+"id": "249b4725669bcc",
+"v": "piero",
+"t": "Lei sa se manca molto?",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Lei sa se manca molto?"
+},
+{
+"id": "602c899740dee7",
+"v": "piero",
+"t": "Mi hanno detto di tornare domani, ma domani è festa.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Mi hanno detto di tornare domani, ma domani è festa."
+},
+{
+"id": "d2d5a618240838",
+"v": "piero",
+"t": "Mi serviva un momento. Ecco com'è andata.",
+"acc": 0.98,
+"pace": 12.3,
+"tries": 1,
+"heard": " Mi serviva un momento. Ecco come è andata."
+},
+{
+"id": "04279de3000204",
+"v": "piero",
+"t": "Non ho altro da dire. Aspetto l'avvocato.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Non ho altro da dire. Aspetto l'avvocato."
+},
+{
+"id": "a115804ebbdbe6",
+"v": "piero",
+"t": "Non so di che cosa parla.",
+"acc": 1.0,
+"pace": 15.0,
+"tries": 1,
+"heard": " Non so di che cosa parla."
+},
+{
+"id": "98986b58cda900",
+"v": "piero",
+"t": "Posso avere un bicchiere d'acqua?",
+"acc": 1.0,
+"pace": 19.9,
+"tries": 1,
+"heard": " Posso avere un bicchiere d'acqua?"
+},
+{
+"id": "b86b4623d8ba6d",
+"v": "piero",
+"t": "Quanto devo stare qui dentro?",
+"acc": 1.0,
+"pace": 17.5,
+"tries": 1,
+"heard": " quanto devo stare qui dentro?"
+},
+{
+"id": "60e9d0fbedd0f0",
+"v": "piero",
+"t": "Quello che dovevo dire l'ho detto.",
+"acc": 0.98,
+"pace": 17.9,
+"tries": 1,
+"heard": " quello che dovevo dire lo detto."
+},
+{
+"id": "74c967c600529f",
+"v": "piero",
+"t": "Se fa così, sto zitto.",
+"acc": 1.0,
+"pace": 8.7,
+"tries": 1,
+"heard": " Se fa così, sto zitto."
+},
+{
+"id": "6db5f2be215dc0",
+"v": "piero",
+"t": "Sono qui da mezz'ora.",
+"acc": 1.0,
+"pace": 16.8,
+"tries": 1,
+"heard": " Sono qui da mezz'ora."
+},
+{
+"id": "f696194a1fb057",
+"v": "piero",
+"t": "Un topetto blu, con il motore nuovo.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " un topetto blu con il motore nuovo."
+},
+{
+"id": "3c18431c6bd218",
+"v": "piero",
+"t": "Va bene... non è andata proprio come ho detto.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Va bene, non è andata proprio come ho detto."
+},
+{
+"id": "45b02754c09be9",
+"v": "piero",
+"t": "Vorrei pagare una multa.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Vorrei pagare una multa."
+},
+{
+"id": "19d0e22ac9c7b3",
+"v": "anna",
+"t": "Adesso che ho parlato, dormo meglio.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Adesso che ho parlato, dormo meglio."
+},
+{
+"id": "630432c4b6c9e0",
+"v": "anna",
+"t": "Agente, posso fare una telefonata?",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Agente, posso fare una telefonata?"
+}
+]
