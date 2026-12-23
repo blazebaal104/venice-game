@@ -5,8 +5,6 @@
 package com.blazebaal.venice.render
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.opengl.GLES30.*
 import com.blazebaal.venice.core.*
 import java.util.concurrent.ConcurrentHashMap
@@ -27,7 +25,7 @@ class CargoArt(private val ctx: Context) {
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "cargo").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     private val data = ConcurrentHashMap<String, FloatArray>(); private val asked = HashSet<String>(); private val meshes = HashMap<String, Mesh>(); private val none = ConcurrentHashMap<String, Boolean>()
     @Volatile private var broken: Throwable? = null
-    private class Pic { @Volatile var bmp: Bitmap? = null; var asked = false; var tex = 0 }
+    private class Pic { @Volatile var bmp: Sheet? = null; var asked = false; var tex = 0 }
     private val pics = HashMap<String, Pic>(); private var uploads = 0
 
     private fun mesh(name: String): Mesh? {
@@ -75,9 +73,8 @@ class CargoArt(private val ctx: Context) {
         val q = pics.getOrPut(name) { Pic() }
         if (q.tex == 0) {
             val b = q.bmp
-            if (b == null) { if (!q.asked) { q.asked = true; worker.execute { try { q.bmp = ctx.assets.open("jobs/cargo/$name.webp").use { BitmapFactory.decodeStream(it) } } catch (e: Throwable) { android.util.Log.e("Venice", "cargo $name", e); broken = e } } }; return false }
-            val t = IntArray(1); glGenTextures(1, t, 0); glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, t[0]); android.opengl.GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); b.recycle(); q.bmp = null
-            glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); q.tex = t[0]
+            if (b == null) { if (!q.asked) { q.asked = true; worker.execute { try { q.bmp = Sheet.read(ctx, "jobs/cargo/$name.webp") } catch (e: Throwable) { android.util.Log.e("Venice", "cargo $name", e); broken = e } } }; return false }
+            glActiveTexture(GL_TEXTURE6); q.tex = b.upload(); q.bmp = null
         }
         glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, q.tex); p.i("uAtlas", 6); return true
     }

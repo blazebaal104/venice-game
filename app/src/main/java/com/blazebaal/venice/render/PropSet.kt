@@ -16,8 +16,8 @@ class PropSet(private val ctx: Context, private val dir: String, private val pic
         asked = true; val g = gen
         worker.execute {
             try {
-                val b = ctx.assets.open("$dir/$picture").use { android.graphics.BitmapFactory.decodeStream(it) }
-                if (b != null) made.add { if (g == gen) tex = texture(b); b.recycle() }
+                val b = Sheet.read(ctx, "$dir/$picture")
+                if (b != null) made.add { if (g == gen) { glActiveTexture(GL_TEXTURE6); tex = b.upload() } }
                 for (l in 2 downTo (if (fine) 0 else 1)) for (i in names.indices) { if (g != gen) return@execute; val d = readMeshFloats(ctx, "$dir/${names[i]}_$l.mesh") ?: continue; com.blazebaal.venice.core.MeshIndex.prepare(d); made.add { if (g == gen) parts[i * 3 + l] = Mesh(d) } }
             } catch (e: Throwable) { android.util.Log.e("Venice", "props $dir", e) }
         }

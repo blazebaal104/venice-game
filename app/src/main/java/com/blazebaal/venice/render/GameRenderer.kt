@@ -468,6 +468,8 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private fun loadAtlas(asset: String): Int {
         // pre-compressed copy first (8x less GPU memory, no Bitmap decode), the JPEG/PNG only as a fallback
         if (asset.endsWith(".jpg")) Etc.load2D(ctx, asset.removeSuffix(".jpg") + ".etc").let { if (it != 0) return it }
+        // lettering (the ACTV signs, the boats' decals) keeps its uncompressed picture where there is memory for it
+        else if (Settings.texQuality == 0) Etc.load2D(ctx, asset.removeSuffix(".png") + ".etc").let { if (it != 0) return it }
         return loadAtlasBitmap(asset)
     }
 
