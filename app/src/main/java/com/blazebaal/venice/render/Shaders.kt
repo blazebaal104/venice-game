@@ -860,7 +860,9 @@ void main() {
     highp vec3 dh = vD * inversesqrt(dot(vD, vD)); vec3 d = dh;
     vec3 fog = uFogCol * 1.15; vec3 col = mix(fog, uSkyZenith, sqrt(clamp(d.z, 0.0, 1.0)));
     highp float s = max(dot(dh, uSunDir), 0.0); float s4 = float(s * s); s4 *= s4; float s16 = s4 * s4; s16 *= s16;
-    col += uSunCol * (float(smoothstep(0.9993, 0.9997, s)) * 20.0 + s16 * 0.25);
+    // the disc by the angle's tangent, straight from the ray: a cosine this close to 1 is all rounding where 1/sqrt is only roughly right
+    highp vec3 cr = cross(vD, uSunDir); highp float al = dot(vD, uSunDir); float disc = al > 0.0 ? float(1.0 - smoothstep(0.00060, 0.00140, dot(cr, cr) / (al * al))) : 0.0;
+    col += uSunCol * (disc * 20.0 + s16 * 0.25);
     if (d.z > 0.02) {
         highp vec2 q = (dh.xy / dh.z * 1.6 + uWind * uTime * 0.004) / 64.0;
         float c = texture(uNoise, q).g * 0.65 + texture(uNoise, q * 2.3 + 0.078).g * 0.35;                // the value noise, baked (render/NoiseTex)
