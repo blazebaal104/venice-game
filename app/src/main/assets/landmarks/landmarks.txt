@@ -66,3 +66,11 @@ rialto_pescheria -349.15 644.96 140.30
 rialto_erbaria -253.00 540.00 112.00
 rialto_rivavin -305.00 420.00 42.30
 rialto_rivaferro -241.00 420.00 233.00
+# the police stations (tools/blender/jobs/police_stations.py, core/Station.kt): the headquarters on the Tronchetto stands in z_west_garage;
+# the commissariato's zone is just the middle of the one house it takes the place of
+police_hq   -2239.00   952.00   -31.0
+police_hq_dock   -2215.49   971.71   -31.0   15.0   13.0
+police_sl   407.98   311.00   0.0
+z_police_sl   388.10   322.30   0.0   1.5   1.5
+police_sl_dock   412.95   311.00   -87.64
+z_police_sl_dock   414.85   303.30   -87.64   21.0   3.4

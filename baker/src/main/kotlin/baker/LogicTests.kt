@@ -1184,6 +1184,7 @@ private fun Suite.define() {
     policeTests(assets, world) { n, f -> test(n, f) }
     patrolTests(assets, world) { n, f -> test(n, f) }
     fishHudTests(assets, world) { n, f -> test(n, f) }
+    stationTests(assets, world) { n, f -> test(n, f) }
     fishMarketTests(assets, world) { n, f -> test(n, f) }
     test("traghetto: real crossings exist, rhythm rows faster than mashing, a crossing boards, rows over and pays") {
         val stops = StopLayout.build(File(assets, "landmarks/actv.txt").readLines(), world).stops
@@ -1783,7 +1784,7 @@ private fun Suite.define() {
         Fuel.loadConfig { File(assets, "fuel/$it").readText() }
         Obstacles.landmarkBridges = FleetBake.westHeroBlocks(File(assets, "landmarks/west_blocks.txt").readLines()) +
             FleetBake.landmarkBridgeBlocks(File(assets, "landmarks/landmarks.txt").readLines(), { mesh("landmarks", it) }, w) +
-            Dealer.blocks() + Workshop.SITES.flatMap { it.blocks() } + Fuel.stations.flatMap { it.blocks() }
+            Dealer.blocks() + Station.blocks() + Workshop.SITES.flatMap { it.blocks() } + Fuel.stations.flatMap { it.blocks() }
         try {
             val raw = CallPoint.parse(File(assets, "taxi_points.txt").readLines())
             check(raw.size >= 499) { "taxi catalogue shrank: ${raw.size}" }

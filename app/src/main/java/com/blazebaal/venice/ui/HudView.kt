@@ -698,6 +698,10 @@ class HudView(ctx: Context) : View(ctx) {
             if (abs(q.x) > r.width() * 0.5f || abs(q.y) > r.height() * 0.5f) continue
             ink.ringBadge(q.x, q.y, 7 * s, Theme.C_ORANGE, "garage")
         }
+        for (st in com.blazebaal.venice.core.Station.sites) {
+            val q = MapLayer.toScreen(st.x, st.y, GameState.x, GameState.y, pxPerM, rot)
+            if (abs(q.x) < r.width() * 0.5f && abs(q.y) < r.height() * 0.5f) ink.ringBadge(q.x, q.y, 6 * s, Theme.C_BLUE, "shield")
+        }
         // the fuel stations: a green pump badge; low on fuel, the nearest one pulses and stays pinned to the edge of the
         // minimap when it is out of view (a compass to it)
         run {

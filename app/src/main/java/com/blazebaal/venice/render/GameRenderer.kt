@@ -599,6 +599,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         lmBlocks.addAll(Dealer.blocks())      // the boat dealer's hall at Sant'Elena: only its gate lets you in
         for (ws in Workshop.SITES) lmBlocks.addAll(ws.blocks())     // the workshops: only their doors let you in
         if (Fuel.loaded) for (fs in Fuel.stations) lmBlocks.addAll(fs.blocks())      // the fuel stations' pontoons (their berths stay open)
+        lmBlocks.addAll(Station.blocks())     // the police stations' pontoons
         Obstacles.landmarkBridges = lmBlocks
         Exclusions.zones = zones
     }

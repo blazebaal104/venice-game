@@ -303,7 +303,7 @@ def sl():
     for k in range(6): t = math.pi * (k + .5) / 6; c = arc(.72, t); tube(g, [P(c[0] + .13 * math.cos(q / 8 * tau) * (1 - q / 14), c[1] + .13 * math.sin(q / 8 * tau) * (1 - q / 14), -.09) for q in range(11)], .010, 'iron', 4, 1, False)
     oval = lambda r: [(C + .80 * r * math.cos(tau * k / 24), zs + .46 + r * math.sin(tau * k / 24)) for k in range(24)]; poly(g, P, oval(.40), -.10, -.05, 'sigw', 0, 'white'); poly(g, P, oval(.24), -.05, -.044, 'gl2', 1)
     poly(g, P, [(C + x, zs + .47 + z) for x, z in shield(.30)], -.044, -.03, 'gold', 1); poly(g, P, [(C + x, zs + .47 + z) for x, z in shield(.25)], -.03, -.022, 'blue', 1)
-    slab(g, P, C - BW + .02, C + BW - .02, G + BT - .66, G + BT - .04, -.10, .06, 'sigb'); slab(g, P, C - BW + .05, C + BW - .05, G + BT - .37, G + BT - .33, .06, .064, 'sigw', 1); words(g, P, 'POLIZIA', C, G + BT - .35, .50, 'sigw', .012, .064, 0, .035, width=1.62, space=1.1, shear=.22)
+    slab(g, P, C - BW + .02, C + BW - .02, G + BT - .66, G + BT - .04, -.10, .06, 'sigb'); words(g, P, 'POLIZIA', C, G + BT - .35, .50, 'sigw', .012, .064, 0, .035, width=1.62, space=1.1)
     slab(g, P, C - BW + .02, C + BW - .02, G + BT - .69, G + BT - .66, -.10, .08, 'alu', 1); slab(g, P, C - BW + .02, C + BW - .02, G + BT - .04, G + BT, -.10, .08, 'alu', 1)
     # the entrance behind: lit walls, a glass door, two steps, the green leaves folded back
     for s in (-1, 1): x = C + s * BW; g.face([P(x, z, d) for z, d in (((G, -1.6), (G, -.3), (G + BT, -.3), (G + BT, -1.6)) if s < 0 else ((G, -.3), (G, -1.6), (G + BT, -1.6), (G + BT, -.3)))], 'plaster', 0, .8); slab(g, P, min(x, x - s * .06), max(x, x - s * .06), G + .16, G + 3.2, -1.15, -.32, 'shutter')
