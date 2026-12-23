@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [giulia, sandro, collega, bruno, luca, elena, ivo, tu_forte, falco_forte, piero, marco, anna, bimbo]
+        name: [collega_forte, sospetto_forte]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,4 +32,6 @@ jobs:
         with: { ref: voices/out }
       - uses: actions/download-artifact@v4
         with: { pattern: 'cast-*', path: cast, merge-multiple: true }
-      - run: git config user.name voices && git config user.email voices@users.noreply.github.com && git add -A && git commit -qm "Second casting" && git push -q origin HEAD:voices/out
+      - run: |
+          git config user.name voices && git config user.email voices@users.noreply.github.com && git add -A && git commit -qm "Casting"
+          for i in 1 2 3 4 5 6; do git pull -q --rebase origin voices/out && git push -q origin HEAD:voices/out && exit 0; sleep 7; done; exit 1
