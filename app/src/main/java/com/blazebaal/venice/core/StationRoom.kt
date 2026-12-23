@@ -37,6 +37,11 @@ class StationPlan(val id: String, text: List<String>) {
         /** a plane of the plan (nx ny nz d) as one of the world */
         fun plane(q: FloatArray): FloatArray { val nx = c * q[0] - s * q[1]; val ny = s * q[0] + c * q[1]; return floatArrayOf(nx, ny, q[2], q[3] + (q[0] * p[0] + q[1] * p[1] + q[2] * p[2]) - (nx * p[3] + ny * p[4] + q[2] * p[5])) }
     }
+    /** how far along [nx] [ny] [nz] (out of the window [w], a direction of the plan) the city begins: past every pane on that side of the house (a room can lie further back than others) and past the real house's own front wall, or one sees the back of it */
+    fun cityFrom(w: Window, nx: Float, ny: Float, nz: Float): Float {
+        fun at(o: Window) = ((o.p[0] + o.p[6]) * nx + (o.p[1] + o.p[7]) * ny + (o.p[2] + o.p[8]) * nz) / 2f
+        val here = at(w); var far = here; for (o in windows) if (o.view == w.view) { val g = at(o); if (g > far && g < here + 4f) far = g }; return far + (outlooks[w.view]?.p?.get(8) ?: 0.35f)
+    }
     /** rooms with no wall between them, or one of glass: pairs of names */ private val links = HashSet<String>()
     /** the stairs: x0 y0 x1 y1, how high at the near and the far end, along x (0) or y (1) */ private val steps = ArrayList<FloatArray>()
     val outlooks = arrayOfNulls<Outlook>(VIEWS)
@@ -62,7 +67,7 @@ class StationPlan(val id: String, text: List<String>) {
                 "link" -> links.add("${p[1]} ${p[2]}")
                 "step" -> steps.add(FloatArray(7) { f(1 + it) })
                 "door" -> doors.add(Door(p[1], f(2), f(3), f(4), f(5), f(6), p[7].toInt(), p[8]))
-                "view" -> outlooks[p[1].toInt()] = Outlook(FloatArray(8) { f(2 + it) })
+                "view" -> outlooks[p[1].toInt()] = Outlook(FloatArray(9) { if (p.size > 2 + it) f(2 + it) else 0.35f })
                 "window" -> windows.add(Window(p[1].toInt(), FloatArray(12) { f(2 + it) }))
                 "solid" -> solids.add(Box(f(1), f(2), f(3), f(4), f(5)))
                 "lamp" -> lamps.add(FloatArray(5) { f(1 + it) })

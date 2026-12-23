@@ -63,6 +63,20 @@ fun stationRoomTests(assets: File, test: (String, () -> String) -> Unit) {
                 need(abs(row(va, 0) - row(vb, 0)) < 1e-3f && abs(row(va, 1) - row(vb, 1)) < 1e-3f) { "$id: the picture moved" }; val z = row(vb, 2); if (side < 0f) { cut++; need(z < -ww + 1e-3f) { "$id: this side of the pane is drawn ($side)" } } else { kept++; need(z > -ww - 1e-3f && z < ww + 1e-3f) { "$id: something out there is lost, $side m past the pane: $z / $ww" } } } } }
         need(cut > 200 && kept > 200) { "$cut $kept" }; "$cut points cut, $kept kept"
     }
+    test("stations inside: no window shows the back of the real house's own wall") {
+        var rays = 0; val seen = StringBuilder()
+        for ((id, name) in listOf("hq" to "police_hq", "sl" to "police_sl")) {
+            val q = File(assets, "landmarks/landmarks.txt").readLines().map { it.trim().split(Regex("\\s+")) }.first { it[0] == name }; val lx = q[1].toFloat(); val ly = q[2].toFloat(); val la = Math.toRadians(q[3].toDouble()).toFloat()
+            val m = java.io.DataInputStream(java.util.zip.InflaterInputStream(File(assets, "landmarks/$name.mesh").inputStream()).buffered(1 shl 16)).use { d -> FloatArray(d.readInt() * 12) { d.readFloat() } }
+            val t = Array(m.size / 36) { i -> FloatArray(9) { j -> val b = i * 36 + j / 3 * 12; when (j % 3) { 0 -> lx + cos(la) * m[b] - sin(la) * m[b + 1]; 1 -> ly + sin(la) * m[b] + cos(la) * m[b + 1]; else -> m[b + 2] } } }
+            val p = plan(assets, id); for (w in p.windows) { val o = p.outlooks[w.view]!!; val r = p.roomOf(w); val c = FloatArray(3) { (w.p[it] + w.p[6 + it]) / 2f }; val flat = abs(w.p[8] - w.p[2]) < 0.01f; if (flat) continue; val nx = if (abs(w.p[3] - w.p[0]) < 0.01f) sign(c[0] - r.cx) else 0f; val ny = if (nx != 0f) 0f else sign(c[1] - r.cy)
+                val here = c[0] * nx + c[1] * ny; val from = p.cityFrom(w, nx, ny, 0f) - here
+                for (i in 0..6) for (k in 0..3) { val u = 0.05f + i * 0.15f; val v = 0.1f + k * 0.26f; val e = FloatArray(3) { w.p[it] + (w.p[3 + it] - w.p[it]) * u + (w.p[9 + it] - w.p[it]) * v }; val x = o.x(e[0], e[1]); val y = o.y(e[0], e[1]); val z = o.z(e[2]); val dx = o.x(e[0] + nx, e[1] + ny) - x; val dy = o.y(e[0] + nx, e[1] + ny) - y; rays++
+                    for (a in t) { val ux = a[3] - a[0]; val uy = a[4] - a[1]; val uz = a[5] - a[2]; val vx = a[6] - a[0]; val vy = a[7] - a[1]; val vz = a[8] - a[2]; val hx = dy * vz; val hy = -dx * vz; val hz = dx * vy - dy * vx; val det = ux * hx + uy * hy + uz * hz; if (abs(det) < 1e-9f) continue
+                        val sx = x - a[0]; val sy = y - a[1]; val sz = z - a[2]; val g = (sx * hx + sy * hy + sz * hz) / det; if (g < 0f || g > 1f) continue; val qx = sy * uz - sz * uy; val qy = sz * ux - sx * uz; val qz = sx * uy - sy * ux; val h = (dx * qx + dy * qy) / det; if (h < 0f || g + h > 1f) continue
+                        val d = (vx * qx + vy * qy + vz * qz) / det; need(d < from || d > 6f) { "$id: ${r.name}'s window shows its own wall, $d m out, the city begins at $from" } } } } }
+        "$rays looks straight out"
+    }
     test("doorstep: no boat for the others from the shutter to the shutter, and out only when there is room") {
         val s = Workshop.SITES[0]; Workshop.reset(); Workshop.openAll(); Workshop.boatLen = 6f; Workshop.wayFree = { true }; Doorstep.stay(); Doorstep.ghost = false; need(Doorstep.update(null) == null) { "inside, out on the water" }
         need(Workshop.watch(s.beaconX, s.beaconY, s.rot, 3f, true, 0.02f) != null) { "the beacon does nothing" }; var inside = 0; var at: Any? = null; var half = -99f; var free = false; Workshop.wayFree = { free }; var k = 0; var waited = 0

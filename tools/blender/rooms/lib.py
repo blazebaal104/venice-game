@@ -54,7 +54,7 @@ def prop(name, x=0, y=0, z=0, rz=0, s=1., rx=0, ry=0, tag=None):
     """a real model (props.py) standing here; inside own('item_X') it is there only with it"""
     n = CUR[0].name if CUR[0] else ''; PROPS.append((name, tag or (n if n.startswith('item_') else '-'), STACK[-1] @ at(x, y, rz, z, rx, ry).m @ Matrix.Scale(s, 4)))
 def link(a, b): LINKS.append((a, b))
-def view(k, plan, world, turn, ground=0.): VIEWS.append((k, *plan, *world, turn, ground))
+def view(k, plan, world, turn, ground=0., past=.35): VIEWS.append((k, *plan, *world, turn, ground, past))       # past: how far outside the panes the real house's front wall ends
 def stairs_at(x0, y0, x1, y1, z0, z1, ax):
     a, b = W((x0, y0, 0)), W((x1, y1, 0)); STEPS.append((min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y), z0, z1, ax))
 def light(kind, p, power, size=(.6, .6), rgb=(1, .95, .88), aim=None, layer='lamp', spread=180): LIGHTS.append((kind, tuple(W(p)), power, size, rgb, None if aim is None else tuple(W(aim)), layer, spread)); q = W(p); layer == 'lamp' and power >= 6 and LAMPS.append((q.x, q.y, q.z, size[0], power))

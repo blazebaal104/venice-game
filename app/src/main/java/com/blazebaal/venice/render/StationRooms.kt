@@ -34,9 +34,7 @@ class StationRoomScene(private val ctx: Context) {
     fun paneOf(w: StationPlan.Window, e: FloatArray): FloatArray {
         val q = w.p; var nx = (q[4] - q[1]) * (q[11] - q[2]) - (q[5] - q[2]) * (q[10] - q[1]); var ny = (q[5] - q[2]) * (q[9] - q[0]) - (q[3] - q[0]) * (q[11] - q[2]); var nz = (q[3] - q[0]) * (q[10] - q[1]) - (q[4] - q[1]) * (q[9] - q[0]); val l = sqrt(nx * nx + ny * ny + nz * nz); nx /= l; ny /= l; nz /= l
         val cx = (q[0] + q[6]) / 2f; val cy = (q[1] + q[7]) / 2f; val cz = (q[2] + q[8]) / 2f; if ((cx - e[0]) * nx + (cy - e[1]) * ny + (cz - e[2]) * nz < 0f) { nx = -nx; ny = -ny; nz = -nz }
-        // a room that lies further back than others on the same side of the house: past their panes too, or one sees the back of the real house's front wall
-        var far = cx * nx + cy * ny + cz * nz; plan?.let { p -> for (o in p.windows) if (o.view == w.view) { val g = ((o.p[0] + o.p[6]) * nx + (o.p[1] + o.p[7]) * ny + (o.p[2] + o.p[8]) * nz) / 2f; if (g > far && g < far + 4f) far = g } }
-        return floatArrayOf(nx, ny, nz, -far - 0.35f)
+        return floatArrayOf(nx, ny, nz, -(plan?.cityFrom(w, nx, ny, nz) ?: (cx * nx + cy * ny + cz * nz + 0.35f)))
     }
     /** picture [n] of the city has just been taken from [o] (the plan's frame) along [yaw], [pitch], [fov] degrees high, [asp] times as wide */
     fun look(n: Int, o: FloatArray, yaw: Float, pitch: Float, fov: Float, asp: Float) {
