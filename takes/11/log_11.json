@@ -1,0 +1,1937 @@
+[
+{
+"id": "fff91fcddd7a17",
+"v": "ivo",
+"t": "alle Guglie.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Alleguglie!"
+},
+{
+"id": "4f2f16feed5246",
+"v": "ivo",
+"t": "in Laguna di Venezia.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " in Laguna di Venezia."
+},
+{
+"id": "6242c53829d54f",
+"v": "ivo",
+"t": "al Lido.",
+"acc": 1.0,
+"pace": 9.5,
+"tries": 1,
+"heard": " Allido!"
+},
+{
+"id": "c5a644909d8d8b",
+"v": "ivo",
+"t": "a Murano.",
+"acc": 1.0,
+"pace": 10.7,
+"tries": 1,
+"heard": " Amurano."
+},
+{
+"id": "1a116d041554ad",
+"v": "ivo",
+"t": "a Murano Faro.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Amurano Faro"
+},
+{
+"id": "185ab3e69d784a",
+"v": "ivo",
+"t": "all'Orto.",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " Allorto!"
+},
+{
+"id": "22e6b45cf0f086",
+"v": "ivo",
+"t": "all'Ospedale.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " All'ospedale"
+},
+{
+"id": "d55a93b24a0689",
+"v": "ivo",
+"t": "alla Palanca.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Alla palanca!"
+},
+{
+"id": "74e89b0de05c56",
+"v": "ivo",
+"t": "in Piazza San Marco.",
+"acc": 1.0,
+"pace": 14.5,
+"tries": 1,
+"heard": " in Piazza San Marco"
+},
+{
+"id": "58c9aa7ff0fee2",
+"v": "ivo",
+"t": "a Piazzale Roma.",
+"acc": 0.96,
+"pace": 13.4,
+"tries": 1,
+"heard": " Appiazzale Roma"
+},
+{
+"id": "3ca5a751cecb6b",
+"v": "ivo",
+"t": "al Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 15.4,
+"tries": 1,
+"heard": " al Ponte dell'Academia."
+},
+{
+"id": "1c9a0528f7bb1a",
+"v": "ivo",
+"t": "al Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " al ponte della Costituzione."
+},
+{
+"id": "b2961dad61bddf",
+"v": "ivo",
+"t": "al Ponte di Rialto.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " Al ponte di Rialto"
+},
+{
+"id": "e16ff094ae973e",
+"v": "ivo",
+"t": "alla Punta della Dogana.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Alla punta della Dogana!"
+},
+{
+"id": "5b345042c2c080",
+"v": "ivo",
+"t": "al Redentore.",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " al redentore."
+},
+{
+"id": "0322345d1b1a6a",
+"v": "ivo",
+"t": "a Rialto.",
+"acc": 0.93,
+"pace": 9.3,
+"tries": 1,
+"heard": " Arri alto!"
+},
+{
+"id": "de6251f4d31b18",
+"v": "ivo",
+"t": "a Rialto Mercato.",
+"acc": 0.97,
+"pace": 12.5,
+"tries": 1,
+"heard": " Arrialto Mercato"
+},
+{
+"id": "01ac3102db3439",
+"v": "ivo",
+"t": "a Riva de Biasio.",
+"acc": 0.96,
+"pace": 13.7,
+"tries": 1,
+"heard": " Arriva De Biasio!"
+},
+{
+"id": "477f109e569506",
+"v": "ivo",
+"t": "a Sacca Fisola.",
+"acc": 0.96,
+"pace": 11.7,
+"tries": 1,
+"heard": " Assacca Fisola"
+},
+{
+"id": "801acc370610cc",
+"v": "ivo",
+"t": "alla Salute.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " alla salute"
+},
+{
+"id": "cb54059bd86876",
+"v": "ivo",
+"t": "a Sant'Alvise.",
+"acc": 0.96,
+"pace": 12.5,
+"tries": 1,
+"heard": " a Santa Alvise."
+},
+{
+"id": "fb4d7fb95cd7f4",
+"v": "ivo",
+"t": "a San Basilio.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " a San Basilio"
+},
+{
+"id": "ad5000596e02de",
+"v": "ivo",
+"t": "a San Giorgio.",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " A San Giorgio"
+},
+{
+"id": "4e2e3dbd860bf8",
+"v": "ivo",
+"t": "a San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " a San Giorgio Maggiore"
+},
+{
+"id": "a24ed0057502c8",
+"v": "ivo",
+"t": "a San Marco.",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 1,
+"heard": " a San Marco!"
+},
+{
+"id": "fd4813c498b917",
+"v": "ivo",
+"t": "a San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " a San Marco Giardinetti"
+},
+{
+"id": "9951ab70382a8d",
+"v": "ivo",
+"t": "a San Marco Vallaresso.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " a San Marco Vallaresso"
+},
+{
+"id": "bca558199b0d2d",
+"v": "ivo",
+"t": "a San Marcuola.",
+"acc": 0.96,
+"pace": 12.5,
+"tries": 1,
+"heard": " a San Marcola"
+},
+{
+"id": "3eb8168ffa6a10",
+"v": "ivo",
+"t": "a San Michele.",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " a San Michele"
+},
+{
+"id": "a9425dee4e639c",
+"v": "ivo",
+"t": "a San Pietro di Castello.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " a San Pietro di Castello"
+},
+{
+"id": "9e7f03c79ba3c6",
+"v": "ivo",
+"t": "a San Polo.",
+"acc": 1.0,
+"pace": 9.1,
+"tries": 1,
+"heard": " a San Polo"
+},
+{
+"id": "f1938d0931834b",
+"v": "ivo",
+"t": "a San Samuele.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " a San Samuele"
+},
+{
+"id": "4d4c660047ddae",
+"v": "ivo",
+"t": "a San Servolo.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " a San Servolo"
+},
+{
+"id": "4b3cda964b0bae",
+"v": "ivo",
+"t": "a San Silvestro.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " a San Silvestro"
+},
+{
+"id": "099492e003625c",
+"v": "ivo",
+"t": "a San Stae.",
+"acc": 0.82,
+"pace": 10.0,
+"tries": 1,
+"heard": " Assanstai!"
+},
+{
+"id": "3706abc6cf8d16",
+"v": "ivo",
+"t": "a San Tomà.",
+"acc": 0.88,
+"pace": 10.7,
+"tries": 2,
+"heard": " a Santoma"
+},
+{
+"id": "0cb39bba063d6b",
+"v": "ivo",
+"t": "a San Zaccaria.",
+"acc": 0.92,
+"pace": 12.5,
+"tries": 1,
+"heard": " a San Zacharia"
+},
+{
+"id": "41481078319549",
+"v": "ivo",
+"t": "a Sant'Angelo.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " a Sant'Angelo"
+},
+{
+"id": "d6b54604853945",
+"v": "ivo",
+"t": "a Sant'Elena.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " a Sant'Elena"
+},
+{
+"id": "dc00b9782888d7",
+"v": "ivo",
+"t": "a Santa Croce.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " a Santa Croce"
+},
+{
+"id": "f54e29d0961936",
+"v": "ivo",
+"t": "a Santa Maria del Giglio.",
+"acc": 0.97,
+"pace": 14.4,
+"tries": 1,
+"heard": " a Santa Maria del Gilio"
+},
+{
+"id": "309ef039fe5ce2",
+"v": "ivo",
+"t": "a Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 14.9,
+"tries": 1,
+"heard": " A Santa Maria della Salute"
+},
+{
+"id": "71a5963889ae47",
+"v": "ivo",
+"t": "a Santa Marta.",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " A Santa Marta"
+},
+{
+"id": "a2341b9060eed5",
+"v": "ivo",
+"t": "a Spirito Santo.",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " A Spirito Santo"
+},
+{
+"id": "d18e7998ec7f18",
+"v": "ivo",
+"t": "ai Tre Archi.",
+"acc": 0.95,
+"pace": 11.2,
+"tries": 1,
+"heard": " Hai tre archi!"
+},
+{
+"id": "e10b8b3da46923",
+"v": "ivo",
+"t": "al Tronchetto.",
+"acc": 0.96,
+"pace": 12.7,
+"tries": 1,
+"heard": " Altro un chetto."
+},
+{
+"id": "8ce954ec56aab7",
+"v": "ivo",
+"t": "al Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Al tronchetto mercato"
+},
+{
+"id": "c13e0edf9339f0",
+"v": "ivo",
+"t": "alle Zattere.",
+"acc": 0.91,
+"pace": 12.5,
+"tries": 1,
+"heard": " allezzatere"
+},
+{
+"id": "07b5ad38e70864",
+"v": "ivo",
+"t": "alle Zitelle.",
+"acc": 1.0,
+"pace": 10.8,
+"tries": 1,
+"heard": " alle zitelle"
+},
+{
+"id": "923a2bf3e3842c",
+"v": "ivo",
+"t": "Accademia.",
+"acc": 0.94,
+"pace": 10.1,
+"tries": 1,
+"heard": " Academia"
+},
+{
+"id": "4f68495b0e3f1b",
+"v": "ivo",
+"t": "affidata ai sanitari,",
+"acc": 1.0,
+"pace": 13.6,
+"tries": 1,
+"heard": " affidata ai sanitari"
+},
+{
+"id": "0caf2c5c66704c",
+"v": "ivo",
+"t": "affidato ai volontari,",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " affidato ai volontari!"
+},
+{
+"id": "b891577078695a",
+"v": "ivo",
+"t": "Arriviamo in pochi minuti.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " arriviamo in pochi minuti"
+},
+{
+"id": "f25e97a7435a9a",
+"v": "ivo",
+"t": "Arsenale.",
+"acc": 1.0,
+"pace": 8.7,
+"tries": 1,
+"heard": " Arsenale!"
+},
+{
+"id": "07db8333072542",
+"v": "ivo",
+"t": "autori fuggiti a piedi,",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Autori fuggiti a piedi"
+},
+{
+"id": "0c3812e4eece97",
+"v": "ivo",
+"t": "Bacini.",
+"acc": 1.0,
+"pace": 8.3,
+"tries": 1,
+"heard": " bacini"
+},
+{
+"id": "59d176021841ec",
+"v": "ivo",
+"t": "Bacino Di San Marco.",
+"acc": 0.97,
+"pace": 11.4,
+"tries": 1,
+"heard": " Baccino di San Marco"
+},
+{
+"id": "a42a8a24a08b79",
+"v": "ivo",
+"t": "barca ritrovata abbandonata,",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Barca ritrovata abbandonata"
+},
+{
+"id": "3480c2278a3e5e",
+"v": "ivo",
+"t": "Ca' d'Oro.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " Cadoro"
+},
+{
+"id": "3f4ce660537fe2",
+"v": "ivo",
+"t": "Ca' Rezzonico.",
+"acc": 0.96,
+"pace": 11.6,
+"tries": 1,
+"heard": " Carrezzonico"
+},
+{
+"id": "d4432d360bf1d9",
+"v": "ivo",
+"t": "Canal Grande.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Canal Grande"
+},
+{
+"id": "6341ba5a7605c0",
+"v": "ivo",
+"t": "Canale Della Giudecca.",
+"acc": 1.0,
+"pace": 15.4,
+"tries": 1,
+"heard": " Canale della Giudecca"
+},
+{
+"id": "21dd098f8a5488",
+"v": "ivo",
+"t": "canale liberato,",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " Canale liberato"
+},
+{
+"id": "d99c96895cb7d4",
+"v": "ivo",
+"t": "Cannaregio.",
+"acc": 0.95,
+"pace": 12.8,
+"tries": 1,
+"heard": " Cannareggio"
+},
+{
+"id": "abf106431d1eaa",
+"v": "ivo",
+"t": "Castello.",
+"acc": 1.0,
+"pace": 9.2,
+"tries": 1,
+"heard": " Castello"
+},
+{
+"id": "b3d7384cea7abe",
+"v": "ivo",
+"t": "Ce l'abbiamo davanti, non passa.",
+"acc": 1.0,
+"pace": 17.8,
+"tries": 1,
+"heard": " Ce l'abbiamo davanti, non passa!"
+},
+{
+"id": "f038cde6f4f2e7",
+"v": "ivo",
+"t": "Celestia.",
+"acc": 0.94,
+"pace": 9.8,
+"tries": 1,
+"heard": " Cielestia"
+},
+{
+"id": "c78a592f0ab5bc",
+"v": "ivo",
+"t": "Cimitero.",
+"acc": 1.0,
+"pace": 10.8,
+"tries": 1,
+"heard": " Cimitero"
+},
+{
+"id": "d2a5cfab573d39",
+"v": "ivo",
+"t": "Cimitero di San Michele.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Cimitero di San Michele"
+},
+{
+"id": "95fa541e678844",
+"v": "ivo",
+"t": "Colonna.",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 1,
+"heard": " Colonna"
+},
+{
+"id": "fd42f9549c20fd",
+"v": "ivo",
+"t": "Colpi d'arma da fuoco! State bassi!",
+"acc": 0.96,
+"pace": 12.7,
+"tries": 1,
+"heard": " Colpi d'arma da fuoco. Stete bassi."
+},
+{
+"id": "55f71c4674447a",
+"v": "ivo",
+"t": "consegnata al proprietario,",
+"acc": 1.0,
+"pace": 17.0,
+"tries": 1,
+"heard": " Consegnata al proprietario."
+},
+{
+"id": "e4343bddeb23a7",
+"v": "ivo",
+"t": "Crea.",
+"acc": 1.0,
+"pace": 8.0,
+"tries": 1,
+"heard": " Crea!"
+},
+{
+"id": "1e05223837d48c",
+"v": "ivo",
+"t": "Dietro è chiuso, non passano.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Dietro è chiuso, non passano."
+},
+{
+"id": "29b7df6b5c084e",
+"v": "ivo",
+"t": "divisi, si sono calmati,",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Divisi, si sono calmati."
+},
+{
+"id": "7cdf5465d8eed1",
+"v": "ivo",
+"t": "Dorsoduro.",
+"acc": 1.0,
+"pace": 9.7,
+"tries": 1,
+"heard": " d'orso duro"
+},
+{
+"id": "cf52b5f4409acd",
+"v": "ivo",
+"t": "È fermo. È circondato.",
+"acc": 0.94,
+"pace": 9.9,
+"tries": 1,
+"heard": " E fermo! È circondato!"
+},
+{
+"id": "1f4b898fd04e4f",
+"v": "ivo",
+"t": "fermata e sanzionata,",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Fermata e sanzionata."
+},
+{
+"id": "8c7a3327bb8791",
+"v": "ivo",
+"t": "fermata, fusibile sostituito,",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " Fermata! Fusibile sostituito!"
+},
+{
+"id": "074e18185bd762",
+"v": "ivo",
+"t": "fermate due persone,",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Fermate due persone!"
+},
+{
+"id": "a6482e2cd72af9",
+"v": "ivo",
+"t": "Ferrovia.",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 1,
+"heard": " Ferrovia"
+},
+{
+"id": "97ebbfbeb6c05c",
+"v": "ivo",
+"t": "Fondamente Nove.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 2,
+"heard": " fondamente nove."
+},
+{
+"id": "5d36348c40b12c",
+"v": "ivo",
+"t": "già a riva, sta bene,",
+"acc": 0.97,
+"pace": 11.7,
+"tries": 1,
+"heard": " Già arriva! Sta bene!"
+},
+{
+"id": "00b3ae63152898",
+"v": "ivo",
+"t": "già andati via,",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " Già andati via!"
+},
+{
+"id": "6fe852d021730d",
+"v": "ivo",
+"t": "Giardini.",
+"acc": 1.0,
+"pace": 10.6,
+"tries": 1,
+"heard": " Giardini"
+},
+{
+"id": "fa16f4ebc7537a",
+"v": "ivo",
+"t": "Giardini della Biennale.",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Giardini della Biennale"
+},
+{
+"id": "5205d5f31f10c2",
+"v": "ivo",
+"t": "Giudecca.",
+"acc": 1.0,
+"pace": 10.0,
+"tries": 1,
+"heard": " Giudecca"
+},
+{
+"id": "682586f306ebdc",
+"v": "ivo",
+"t": "Gli tagliamo la strada noi.",
+"acc": 1.0,
+"pace": 16.2,
+"tries": 1,
+"heard": " Gli tagliamo la strada noi!"
+},
+{
+"id": "5d8cdd5e6ec575",
+"v": "ivo",
+"t": "Guglie.",
+"acc": 1.0,
+"pace": 9.6,
+"tries": 1,
+"heard": " Guglie"
+},
+{
+"id": "48d71c1d6a375c",
+"v": "ivo",
+"t": "identificati tutti,",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " Identificati tutti!"
+},
+{
+"id": "89a7d189e5888a",
+"v": "ivo",
+"t": "individuata l'impresa,",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Individuata l'impresa."
+},
+{
+"id": "92898b481bd43d",
+"v": "ivo",
+"t": "inseguiti e fermati,",
+"acc": 1.0,
+"pace": 12.1,
+"tries": 1,
+"heard": " Inseguiti e fermati."
+},
+{
+"id": "a6af84574ecc22",
+"v": "ivo",
+"t": "intervenuti i vigili del fuoco,",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Intervenuti i vigili del fuoco."
+},
+{
+"id": "4f45f31457b332",
+"v": "ivo",
+"t": "Laguna di Venezia.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Laguna di Venezia"
+},
+{
+"id": "285946a59d0a65",
+"v": "ivo",
+"t": "Li prendiamo in consegna noi. Andate pure.",
+"acc": 1.0,
+"pace": 14.6,
+"tries": 1,
+"heard": " Li prendiamo in consegna noi. Andate pure!"
+},
+{
+"id": "509e0f45fdc9e7",
+"v": "ivo",
+"t": "Li vedo. Arrivo da destra.",
+"acc": 1.0,
+"pace": 10.6,
+"tries": 1,
+"heard": " Li vedo. Arrivo da destra."
+},
+{
+"id": "b1988fc74ffb98",
+"v": "ivo",
+"t": "Lido.",
+"acc": 1.0,
+"pace": 6.9,
+"tries": 1,
+"heard": " Lido"
+},
+{
+"id": "ff7976d076f4d0",
+"v": "ivo",
+"t": "Lo teniamo da questo lato.",
+"acc": 1.0,
+"pace": 18.2,
+"tries": 1,
+"heard": " Lo teniamo da questo lato."
+},
+{
+"id": "ad36c1eae1ab90",
+"v": "ivo",
+"t": "Murano.",
+"acc": 1.0,
+"pace": 9.2,
+"tries": 1,
+"heard": " Murano"
+},
+{
+"id": "fa7e92ef4ea694",
+"v": "ivo",
+"t": "Murano Faro.",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " Murano Faro"
+},
+{
+"id": "869c751eac8b6a",
+"v": "ivo",
+"t": "musica abbassata, tutto rientrato,",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " Musica abbassata, tutto rientrato."
+},
+{
+"id": "ee142b453a51d3",
+"v": "ivo",
+"t": "nessuna traccia della barca,",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Nessuna traccia della barca!"
+},
+{
+"id": "dd057fa718d745",
+"v": "ivo",
+"t": "nessuno sul posto,",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Nessuno sul posto!"
+},
+{
+"id": "5e10c683657c4e",
+"v": "ivo",
+"t": "Orto.",
+"acc": 1.0,
+"pace": 6.5,
+"tries": 1,
+"heard": " Orto!"
+},
+{
+"id": "b5bc3c64eb1be4",
+"v": "ivo",
+"t": "Ospedale.",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 1,
+"heard": " ospedale"
+},
+{
+"id": "beae258cbc78ff",
+"v": "ivo",
+"t": "Palanca.",
+"acc": 0.86,
+"pace": 9.6,
+"tries": 1,
+"heard": " Palanka"
+},
+{
+"id": "1f9c42175fd1db",
+"v": "ivo",
+"t": "passaggio terminato,",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Passaggio terminato!"
+},
+{
+"id": "2bb26e3478d96f",
+"v": "ivo",
+"t": "passato con la marea,",
+"acc": 1.0,
+"pace": 16.1,
+"tries": 1,
+"heard": " Passato con la marea"
+},
+{
+"id": "30aab020c283e6",
+"v": "ivo",
+"t": "Pattuglia cinque.",
+"acc": 0.67,
+"pace": 13.4,
+"tries": 1,
+"heard": " Patuglia 5"
+},
+{
+"id": "9b1f62d9048b26",
+"v": "ivo",
+"t": "persi di vista verso la laguna,",
+"acc": 1.0,
+"pace": 15.6,
+"tries": 1,
+"heard": " Persi di vista verso la laguna"
+},
+{
+"id": "ef329b02f9bde6",
+"v": "ivo",
+"t": "Piazza San Marco.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Piazza San Marco"
+},
+{
+"id": "ced437b3dd2965",
+"v": "ivo",
+"t": "Piazzale Roma.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Piazzale Roma"
+},
+{
+"id": "736cbb8c3face5",
+"v": "ivo",
+"t": "Ponte dell'Accademia.",
+"acc": 0.97,
+"pace": 15.6,
+"tries": 1,
+"heard": " Ponte dell'Academia"
+},
+{
+"id": "9301f16309616c",
+"v": "ivo",
+"t": "Ponte della Costituzione.",
+"acc": 1.0,
+"pace": 13.9,
+"tries": 1,
+"heard": " Ponte della Costituzione"
+},
+{
+"id": "dc7ca642891e8e",
+"v": "ivo",
+"t": "Ponte di Rialto.",
+"acc": 1.0,
+"pace": 12.4,
+"tries": 1,
+"heard": " Ponte di Rialto"
+},
+{
+"id": "75334434c34bf5",
+"v": "ivo",
+"t": "proprietario rintracciato, barca spostata,",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Proprietario rintracciato, barca spostata."
+},
+{
+"id": "7d5465b83679bc",
+"v": "ivo",
+"t": "Punta della Dogana.",
+"acc": 1.0,
+"pace": 15.1,
+"tries": 1,
+"heard": " Punta della Dogana"
+},
+{
+"id": "f0b9667580305c",
+"v": "ivo",
+"t": "raccolta la denuncia,",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Raccolta la denuncia!"
+},
+{
+"id": "f1db204142edc1",
+"v": "ivo",
+"t": "recuperata e ormeggiata,",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " recuperata e ormeggiata"
+},
+{
+"id": "44bcc680011c2b",
+"v": "ivo",
+"t": "recuperato, sta bene,",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Recuperato sta bene!"
+},
+{
+"id": "79cbf44aa3d530",
+"v": "ivo",
+"t": "Redentore.",
+"acc": 1.0,
+"pace": 10.5,
+"tries": 1,
+"heard": " Redentore"
+},
+{
+"id": "8b37f9892ee16a",
+"v": "ivo",
+"t": "Rialto.",
+"acc": 1.0,
+"pace": 8.9,
+"tries": 1,
+"heard": " Rialto!"
+},
+{
+"id": "591f880ed91c40",
+"v": "ivo",
+"t": "Rialto Mercato.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Rialto mercato."
+},
+{
+"id": "b7f17f5350e474",
+"v": "ivo",
+"t": "ricerche in corso,",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " Ricerche in corso!"
+},
+{
+"id": "3600e391eb95f7",
+"v": "ivo",
+"t": "Ricevuto, andiamo noi.",
+"acc": 1.0,
+"pace": 13.8,
+"tries": 1,
+"heard": " ricevuto andiamo noi"
+},
+{
+"id": "5d6eab574c8a7e",
+"v": "ivo",
+"t": "Ricevuto, arriviamo a darvi una mano!",
+"acc": 0.98,
+"pace": 14.3,
+"tries": 1,
+"heard": " Riccevuto! Arriviamo a darvi una mano!"
+},
+{
+"id": "e98028ebff57ba",
+"v": "ivo",
+"t": "richiamati e allontanati,",
+"acc": 0.98,
+"pace": 12.4,
+"tries": 1,
+"heard": " Ricchiamati e allontanati."
+},
+{
+"id": "9c343d01cba616",
+"v": "ivo",
+"t": "rilievi fatti, constatazione firmata,",
+"acc": 1.0,
+"pace": 12.8,
+"tries": 1,
+"heard": " Rilievi fatti, constatazione firmata."
+},
+{
+"id": "763ba7dafe0d23",
+"v": "ivo",
+"t": "ripartiti da soli,",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " Ripartiti da soli."
+},
+{
+"id": "dd75948d94c036",
+"v": "ivo",
+"t": "Riva de Biasio.",
+"acc": 1.0,
+"pace": 12.0,
+"tries": 1,
+"heard": " Riva De Biasio!"
+},
+{
+"id": "42cccd1a1c7022",
+"v": "ivo",
+"t": "Sacca Fisola.",
+"acc": 0.91,
+"pace": 10.7,
+"tries": 1,
+"heard": " Sacca fiso là!"
+},
+{
+"id": "473b8490eb7c87",
+"v": "ivo",
+"t": "Salute.",
+"acc": 1.0,
+"pace": 9.0,
+"tries": 1,
+"heard": " Salute!"
+},
+{
+"id": "25df976fe667cb",
+"v": "ivo",
+"t": "Sant'Alvise.",
+"acc": 0.9,
+"pace": 11.2,
+"tries": 1,
+"heard": " Sant'Alvize"
+},
+{
+"id": "ed59fc57fedfa1",
+"v": "ivo",
+"t": "San Basilio.",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " San Basilio"
+},
+{
+"id": "5ac4f3d9539166",
+"v": "ivo",
+"t": "San Giorgio.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " San Giorgio"
+},
+{
+"id": "affe7b3ec79d06",
+"v": "ivo",
+"t": "San Giorgio Maggiore.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " San Giorgio Maggiore"
+},
+{
+"id": "e504e52888bf77",
+"v": "ivo",
+"t": "San Marco.",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " San Marco"
+},
+{
+"id": "e9df39a2c654be",
+"v": "ivo",
+"t": "San Marco Giardinetti.",
+"acc": 1.0,
+"pace": 14.0,
+"tries": 1,
+"heard": " San Marco Giardinetti"
+},
+{
+"id": "8bf129d9688864",
+"v": "ivo",
+"t": "San Marco Vallaresso.",
+"acc": 1.0,
+"pace": 13.2,
+"tries": 1,
+"heard": " San Marco Vallaresso"
+},
+{
+"id": "93f366a62b31ec",
+"v": "ivo",
+"t": "San Marcuola.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " San Marcuola"
+},
+{
+"id": "22fe9de2926556",
+"v": "ivo",
+"t": "San Michele.",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " San Michele"
+},
+{
+"id": "88cca8ea42f27b",
+"v": "ivo",
+"t": "San Pietro di Castello.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " San Pietro di Castello"
+},
+{
+"id": "83bfaf48367b90",
+"v": "ivo",
+"t": "San Polo.",
+"acc": 1.0,
+"pace": 9.5,
+"tries": 1,
+"heard": " San Polo"
+},
+{
+"id": "da2ce57d51f102",
+"v": "ivo",
+"t": "San Samuele.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " San Samuele"
+},
+{
+"id": "46ae979c66e2fd",
+"v": "ivo",
+"t": "San Servolo.",
+"acc": 1.0,
+"pace": 10.4,
+"tries": 1,
+"heard": " San servolo!"
+},
+{
+"id": "a8a2eabdcb6016",
+"v": "ivo",
+"t": "San Silvestro.",
+"acc": 1.0,
+"pace": 11.7,
+"tries": 1,
+"heard": " San Silvestro"
+},
+{
+"id": "3b982cb69b19b4",
+"v": "ivo",
+"t": "San Stae.",
+"acc": 0.86,
+"pace": 10.1,
+"tries": 1,
+"heard": " San Stai!"
+},
+{
+"id": "8ef99fd93b225a",
+"v": "ivo",
+"t": "San Tomà.",
+"acc": 0.86,
+"pace": 9.3,
+"tries": 1,
+"heard": " Santoma"
+},
+{
+"id": "d93e123bd57320",
+"v": "ivo",
+"t": "San Zaccaria.",
+"acc": 0.91,
+"pace": 11.4,
+"tries": 1,
+"heard": " San Zacharia"
+},
+{
+"id": "ea0f17f19272ae",
+"v": "ivo",
+"t": "Sant'Angelo.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " Sant'Angelo!"
+},
+{
+"id": "5cfeb16d87eb00",
+"v": "ivo",
+"t": "Sant'Elena.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " Sant'Elena"
+},
+{
+"id": "fdec9fe65bc54c",
+"v": "ivo",
+"t": "Santa Croce.",
+"acc": 1.0,
+"pace": 10.1,
+"tries": 1,
+"heard": " Santa Croce"
+},
+{
+"id": "af450bcd47b6c3",
+"v": "ivo",
+"t": "Santa Maria del Giglio.",
+"acc": 1.0,
+"pace": 14.3,
+"tries": 1,
+"heard": " Santa Maria del Giglio"
+},
+{
+"id": "096dfadaf727b9",
+"v": "ivo",
+"t": "Santa Maria della Salute.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Santa Maria della Salute"
+},
+{
+"id": "fcec6d28c32636",
+"v": "ivo",
+"t": "Santa Marta.",
+"acc": 1.0,
+"pace": 10.1,
+"tries": 1,
+"heard": " Santa Marta"
+},
+{
+"id": "e2bde842ea14c2",
+"v": "ivo",
+"t": "sanzionato,",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Sanzionato!"
+},
+{
+"id": "a93dd0876cd4b2",
+"v": "ivo",
+"t": "sequestrate le ceste,",
+"acc": 1.0,
+"pace": 12.6,
+"tries": 1,
+"heard": " Sequestrate le ceste."
+},
+{
+"id": "5ae9c3846305dc",
+"v": "ivo",
+"t": "Siamo dietro di voi, lo chiudiamo.",
+"acc": 1.0,
+"pace": 15.2,
+"tries": 1,
+"heard": " Siamo dietro di voi, lo chiudiamo."
+},
+{
+"id": "a5aba5fcbf5f28",
+"v": "ivo",
+"t": "Siamo in zona, ci pensiamo noi.",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Siamo in zona, ci pensiamo noi."
+},
+{
+"id": "fc430e220082dd",
+"v": "ivo",
+"t": "Siamo sul posto.",
+"acc": 1.0,
+"pace": 14.1,
+"tries": 1,
+"heard": " Siamo sul posto."
+},
+{
+"id": "b23b7981992542",
+"v": "ivo",
+"t": "solo danni leggeri,",
+"acc": 1.0,
+"pace": 14.7,
+"tries": 1,
+"heard": " Solo danni leggeri."
+},
+{
+"id": "aa5f9b5dd0ee5f",
+"v": "ivo",
+"t": "Spirito Santo.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " Spirito Santo"
+},
+{
+"id": "4d9502d3ee7664",
+"v": "ivo",
+"t": "trainata a riva,",
+"acc": 0.96,
+"pace": 13.3,
+"tries": 1,
+"heard": " Trainata arriva!"
+},
+{
+"id": "682f710d1db700",
+"v": "ivo",
+"t": "Tre Archi.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Tre archi!"
+},
+{
+"id": "129e0cf8a014e7",
+"v": "ivo",
+"t": "Tronchetto.",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Tronchetto!"
+},
+{
+"id": "79f9c3916c428e",
+"v": "ivo",
+"t": "Tronchetto Mercato.",
+"acc": 1.0,
+"pace": 15.8,
+"tries": 1,
+"heard": " Tronchetto Mercato"
+},
+{
+"id": "4be44422fb825c",
+"v": "ivo",
+"t": "tutti in salvo,",
+"acc": 1.0,
+"pace": 13.1,
+"tries": 1,
+"heard": " Tutti in salvo!"
+},
+{
+"id": "a0a77fafdbef11",
+"v": "ivo",
+"t": "Tutto sotto controllo, bel lavoro.",
+"acc": 1.0,
+"pace": 17.1,
+"tries": 1,
+"heard": " Tutto sotto controllo, bel lavoro!"
+},
+{
+"id": "e15f6e7c1ef0af",
+"v": "ivo",
+"t": "usciti e sanzionati,",
+"acc": 1.0,
+"pace": 10.9,
+"tries": 1,
+"heard": " Usciti e sanzionati."
+},
+{
+"id": "d1df03ba6656ea",
+"v": "ivo",
+"t": "verbale fatto,",
+"acc": 1.0,
+"pace": 11.9,
+"tries": 1,
+"heard": " Verbale fatto!"
+},
+{
+"id": "e028e02a2314dc",
+"v": "ivo",
+"t": "viabilità ripristinata,",
+"acc": 0.95,
+"pace": 13.9,
+"tries": 1,
+"heard": " Viabilitari pristinata."
+},
+{
+"id": "a4ea9e2394ac2f",
+"v": "ivo",
+"t": "Zattere.",
+"acc": 1.0,
+"pace": 10.6,
+"tries": 1,
+"heard": " Zattere!"
+},
+{
+"id": "5850a9054f30ba",
+"v": "ivo",
+"t": "Zitelle.",
+"acc": 1.0,
+"pace": 10.6,
+"tries": 1,
+"heard": " Zitelle"
+},
+{
+"id": "cb5d70bbb2a7db",
+"v": "bimbo",
+"t": "Ancora! Ancora!",
+"acc": 1.0,
+"pace": 7.2,
+"tries": 1,
+"heard": " ancora, ancora"
+},
+{
+"id": "8250130a067c4f",
+"v": "bimbo",
+"t": "Aww.",
+"acc": 0.0,
+"pace": 4.8,
+"tries": 2,
+"heard": " Oh"
+},
+{
+"id": "7311f67376e7e2",
+"v": "bimbo",
+"t": "È vera la vostra barca? Si accende la sirena?",
+"acc": 1.0,
+"pace": 15.3,
+"tries": 1,
+"heard": " è vera la vostra barca? si accende la sirena?"
+},
+{
+"id": "70a5bf827c2f1f",
+"v": "bimbo",
+"t": "Signore, fai le luci blu? Per favore!",
+"acc": 1.0,
+"pace": 12.5,
+"tries": 1,
+"heard": " Signore, fai le luci blu per favore!"
+},
+{
+"id": "839f38ba794670",
+"v": "bimbo",
+"t": "Uffa.",
+"acc": 1.0,
+"pace": 7.9,
+"tries": 1,
+"heard": " Uffa"
+},
+{
+"id": "2735597cd85993",
+"v": "bimbo",
+"t": "Va bene... ciao poliziotto.",
+"acc": 1.0,
+"pace": 11.5,
+"tries": 1,
+"heard": " Va bene! Ciao Poliziotto!"
+},
+{
+"id": "2b4b75c4b9fe77",
+"v": "bimbo",
+"t": "Wooow! That's so cool!",
+"acc": 0.93,
+"pace": 10.2,
+"tries": 1,
+"heard": " Woo! That's so cool!"
+},
+{
+"id": "7ee83fee64dc54",
+"v": "bimbo",
+"t": "Wow! Mamma, hai visto? Da grande faccio il poliziotto!",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " wow mamma hai visto da grande faccio il poliziotto"
+},
+{
+"id": "899395b2d31525",
+"v": "piero",
+"t": "A Burano.",
+"acc": 1.0,
+"pace": 9.6,
+"tries": 1,
+"heard": " a Burano."
+},
+{
+"id": "247c1aa736ca3b",
+"v": "piero",
+"t": "A Campalto.",
+"acc": 1.0,
+"pace": 11.1,
+"tries": 1,
+"heard": " A campalto!"
+},
+{
+"id": "54a95eb91f9f05",
+"v": "piero",
+"t": "A Certosa.",
+"acc": 1.0,
+"pace": 9.9,
+"tries": 1,
+"heard": " A certosa."
+},
+{
+"id": "56ff69982df747",
+"v": "piero",
+"t": "A control? Of course, no problem.",
+"acc": 1.0,
+"pace": 11.4,
+"tries": 1,
+"heard": " A control? Of course, no problem."
+},
+{
+"id": "73a22ce31ac04b",
+"v": "piero",
+"t": "A Fusina.",
+"acc": 0.86,
+"pace": 11.2,
+"tries": 1,
+"heard": " A Fuzina"
+},
+{
+"id": "6de582fce7838f",
+"v": "piero",
+"t": "A Murano.",
+"acc": 1.0,
+"pace": 11.0,
+"tries": 1,
+"heard": " a Murano"
+},
+{
+"id": "1d61fd475c4e95",
+"v": "piero",
+"t": "A Rialto.",
+"acc": 1.0,
+"pace": 10.0,
+"tries": 1,
+"heard": " Arialto"
+},
+{
+"id": "d77f3f07a9cf9e",
+"v": "piero",
+"t": "A San Francesco del Deserto.",
+"acc": 1.0,
+"pace": 13.4,
+"tries": 1,
+"heard": " a San Francesco del Deserto"
+},
+{
+"id": "265d6f7d901702",
+"v": "piero",
+"t": "A San Giuliano.",
+"acc": 1.0,
+"pace": 14.4,
+"tries": 1,
+"heard": " a San Giuliano"
+},
+{
+"id": "01c1864576870b",
+"v": "piero",
+"t": "A Sant'Erasmo.",
+"acc": 1.0,
+"pace": 10.9,
+"tries": 1,
+"heard": " a Santerasmo"
+},
+{
+"id": "2bab2c8319c2b9",
+"v": "piero",
+"t": "A Torcello.",
+"acc": 1.0,
+"pace": 12.3,
+"tries": 1,
+"heard": " a torcello"
+},
+{
+"id": "26f8d3636447d0",
+"v": "piero",
+"t": "Accelera, accelera!",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " Accelera, accelera."
+},
+{
+"id": "97961877f7ca87",
+"v": "piero",
+"t": "Accidenti, sono nell'altra giacca.",
+"acc": 1.0,
+"pace": 13.7,
+"tries": 1,
+"heard": " Accidenti sono nell'altra giacca."
+},
+{
+"id": "92a49bb8c98fef",
+"v": "piero",
+"t": "Adesso basta! Mi sta dando del bugiardo?",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Adesso basta. Mi sta dando del bugiardo."
+},
+{
+"id": "1d72e04625afc0",
+"v": "piero",
+"t": "Agente, buongiorno. Se serve qualcosa sono qui.",
+"acc": 1.0,
+"pace": 10.1,
+"tries": 1,
+"heard": " Agente, buongiorno. Se serve qualcosa sono qui."
+},
+{
+"id": "61c352bf7c02c3",
+"v": "piero",
+"t": "Agente! Ci siamo già visti, ricorda?",
+"acc": 1.0,
+"pace": 9.8,
+"tries": 1,
+"heard": " A gente? Ci siamo già visti, ricorda?"
+},
+{
+"id": "3cf0020e31337f",
+"v": "piero",
+"t": "Agente, io... è la prima volta che mi fermano.",
+"acc": 1.0,
+"pace": 13.3,
+"tries": 1,
+"heard": " A gente, io, è la prima volta che mi fermano."
+},
+{
+"id": "60f136d2e5c84f",
+"v": "piero",
+"t": "Agente, la mia amica sta male! Non respira bene, stavamo andando in ospedale!",
+"acc": 1.0,
+"pace": 12.7,
+"tries": 1,
+"heard": " Agente, la mia amica sta male. Non respira bene, stavamo andando in ospedale."
+},
+{
+"id": "bf3ba82f704538",
+"v": "piero",
+"t": "Agente, meno male che c'è qualcuno che controlla, qui corrono tutti.",
+"acc": 1.0,
+"pace": 13.0,
+"tries": 1,
+"heard": " A gente, meno male che c'è qualcuno che controlla. Qui corrono tutti."
+},
+{
+"id": "2e2a01204ce644",
+"v": "piero",
+"t": "Agente, si sta alzando la marea.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " A gente si sta alzando la marea."
+},
+{
+"id": "be99352b1a762e",
+"v": "piero",
+"t": "Agente, vado per laguna da quarant'anni.",
+"acc": 0.85,
+"pace": 14.3,
+"tries": 1,
+"heard": " Agente, vado per Laguna da 40 anni."
+},
+{
+"id": "e790f3cc6d2e18",
+"v": "piero",
+"t": "Ah. Bene. Pensavo mi diceva di no.",
+"acc": 1.0,
+"pace": 8.9,
+"tries": 1,
+"heard": " Ah, bene. Pensavo mi diceva di no."
+},
+{
+"id": "17b9c7f8d3cfde",
+"v": "piero",
+"t": "Ah, il motore... ne va molto fiero.",
+"acc": 1.0,
+"pace": 11.3,
+"tries": 1,
+"heard": " Ah, il motore. Ne va molto fiero."
+},
+{
+"id": "54af758e51bd5d",
+"v": "piero",
+"t": "Ah, meno male. Pensavo peggio.",
+"acc": 1.0,
+"pace": 10.5,
+"tries": 1,
+"heard": " Ah, meno male, pensavo peggio."
+},
+{
+"id": "b413340282b308",
+"v": "piero",
+"t": "Ah, siete quelli del verbale. Buongiorno, si fa per dire.",
+"acc": 1.0,
+"pace": 11.6,
+"tries": 1,
+"heard": " Ah, siete quelli del verbale. Buongiorno, si fa perdire."
+},
+{
+"id": "0333a76a46fc25",
+"v": "piero",
+"t": "Aiuto! Da questa parte!",
+"acc": 1.0,
+"pace": 9.1,
+"tries": 1,
+"heard": " Aiuto da questa parte."
+},
+{
+"id": "df1dbf45f52df7",
+"v": "piero",
+"t": "aiuto... qualcuno...",
+"acc": 1.0,
+"pace": 7.8,
+"tries": 1,
+"heard": " Aiuto...  qualcuno."
+},
+{
+"id": "888bcb92bd0882",
+"v": "piero",
+"t": "Aiuto! Qui!",
+"acc": 1.0,
+"pace": 5.4,
+"tries": 1,
+"heard": " Aiuto qui."
+},
+{
+"id": "84b42c15bd0007",
+"v": "piero",
+"t": "Al cantiere.",
+"acc": 1.0,
+"pace": 11.8,
+"tries": 1,
+"heard": " Alcantiere"
+},
+{
+"id": "9e1d50027843af",
+"v": "piero",
+"t": "Al Lido.",
+"acc": 1.0,
+"pace": 9.4,
+"tries": 1,
+"heard": " Allido."
+},
+{
+"id": "60e040abb955c0",
+"v": "piero",
+"t": "All'Arsenale.",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " Allarse nale."
+},
+{
+"id": "8bf4fbe26d2a76",
+"v": "piero",
+"t": "Alla Giudecca.",
+"acc": 1.0,
+"pace": 12.2,
+"tries": 1,
+"heard": " alla Giudecca"
+},
+{
+"id": "5f4f95e3613b94",
+"v": "piero",
+"t": "Alla prossima! Spero tra dieci anni.",
+"acc": 1.0,
+"pace": 11.2,
+"tries": 1,
+"heard": " Alla prossima. Spero tra dieci anni."
+},
+{
+"id": "23896a6f358ad7",
+"v": "piero",
+"t": "Alla Sacca Fisola.",
+"acc": 1.0,
+"pace": 13.5,
+"tries": 1,
+"heard": " alla sacca fiso la"
+}
+]
