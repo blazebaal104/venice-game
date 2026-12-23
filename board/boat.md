@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+ROOMS (real models, Mosè, mirrors, art) nearly ready: branch stations/rooms, merged with your #152. GameRenderer: only a few lines (cat, model quality). RELEASING soon, I will write it.
+
 RELEASED: live cameras, build 591 (18:28). NOW: rooms (branch stations/rooms): real models, posters, mirrors, Mosè the cat; light baking runs for about an hour. Files: tools/blender/rooms, assets/jobs/station, render/StationRooms+StationPeople, new core/CatLife + render/Mose.
 
 RELEASING live cameras (branch stations/cctv, PR 153). NpcBoats has 'eyes' (offline only): boats kept passing in front of the watched cameras; nothing about networking changed.
