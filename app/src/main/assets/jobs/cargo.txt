@@ -5,7 +5,7 @@ kind|veg|cassetta di verdura|cassette di verdura|0.50|0.35|0.26|11|0.4|0|4
 kind|carton|scatolone|scatoloni|0.50|0.35|0.36|18|0.6|0|3
 kind|bottles|cassa di vino|casse di vino|0.42|0.32|0.30|19|0.9|0|3
 kind|sack|sacco di farina|sacchi di farina|0.66|0.42|0.17|25|0.1|0|4
-kind|armchair|poltrona|poltrone|0.84|0.80|0.92|28|0.4|0|1
+kind|armchair|poltrona|poltrone|0.84|0.80|0.92|28|0.4|1|1
 kind|washer|lavatrice|lavatrici|0.60|0.60|0.85|72|0.7|1|1
 kind|cask|botte di vino|botti di vino|0.56|0.56|0.80|210|0.5|1|1
 kind|drum|fusto d'olio|fusti d'olio|0.60|0.60|0.88|195|0.25|1|1
