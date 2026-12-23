@@ -578,7 +578,7 @@ class FishStage(var deck: FishDeck = FishDeck.of("starter")) {
         fromRest(1f - ramp(t, 0.8f, 2.0f)); if (t < 2.1f) { leftOnRod(); rightNear() }
         hookHangs(); baited = false; bail = 0f
         // back the way you came, facing where you go, and down on the seat
-        if (t > 2.4f) { walk(1f - ramp(t, 3.0f, 5.5f), rx); act.yaw = lerpA(act.yaw, act.yaw + 3.1f, bump(t, 2.3f, 2.95f, 5.0f, 5.5f)); if (t > 5.6f) sit() }
+        if (t > 2.4f) { walk(1f - ramp(t, 3.0f, 5.5f), rx); act.yaw = lerpA(act.yaw, act.yaw + 3.1f, bump(t, 2.4f, 3.05f, 5.0f, 5.5f)); if (t > 5.6f) sit() }
         wide(1f, sd)
     }
 }
