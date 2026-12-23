@@ -389,7 +389,7 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
 
     /** places looked at from afar by a picture of their own (the city's cameras): x, y, which way (radians), instead of one camera that moves. Their chunks
      *  only: in front, within [radius], at full detail within [keepRadius] of the lens's own chunk; all of them stay */
-    var keeps: List<FloatArray> = emptyList(); var keepRadius = 0f
+    var keeps: List<FloatArray> = emptyList(); var keepRadius = 0f; /** the one whose chunks come first */ var keepFirst = 0
     private var keepNs = 0L; private val keepWant = ArrayList<Triple<Int, Float, Boolean>>()
     private fun eachKept(c: FloatArray, f: (Int, Float) -> Unit) {
         val (cx, cy) = world.tileCoords(c[0], c[1]); val r = ceil(radius / TILE_SIZE).toInt() + 1; val half = TILE_SIZE * 0.71f
@@ -399,10 +399,10 @@ class TileStreamer(private val world: WorldMap, var radius: Float = 640f, val ca
             f(ty * map.tilesX + tx, d) }
     }
     /** every chunk that place [i] shows near by is in */
-    fun keptReady(i: Int): Boolean { var ok = true; eachKept(keeps[i]) { k, d -> if (d < TILE_SIZE && tiles[k] == null && (failures[k] ?: 0) < 2) ok = false }; return ok }
+    fun keptReady(i: Int): Boolean { var ok = true; eachKept(keeps[i]) { k, d -> if (d < TILE_SIZE * 0.72f && tiles[k] == null && (failures[k] ?: 0) < 2) ok = false }; return ok }
     fun updateKept(maxUploads: Int = 1) {
         val now = System.nanoTime(); if (now - keepNs < 150_000_000L) { uploads(maxUploads); return }; keepNs = now; keepWant.clear()
-        for (c in keeps) eachKept(c) { k, d -> val full = d < TILE_SIZE * 0.5f + keepRadius; val t = tiles[k]; if (!pending.contains(k) && (t == null || full && !t.full)) keepWant.add(Triple(k, d + if (t != null) 400f else 0f, full)) }
+        for ((n, c) in keeps.withIndex()) eachKept(c) { k, q -> val d = q; val late = if (n == keepFirst) 0f else 250f + 90f * n; val full = d < TILE_SIZE * 0.5f + keepRadius; val t = tiles[k]; if (!pending.contains(k) && (t == null || full && !t.full)) keepWant.add(Triple(k, d + late + (if (t != null) 700f else 0f), full)) }
         keepWant.sortBy { it.second }
         for ((k, _, full) in keepWant.distinctBy { it.first }.take((maxInFlight - pending.size).coerceIn(0, 2))) { pending.add(k); val tx = k % map.tilesX; val ty = k / map.tilesX
             pool.execute { try { val b = buildTile(tx, ty, full, false); if (b != null) ready.add(b) else retry.add(k) } catch (e: Throwable) { android.util.Log.e("Venice", "camera tile $tx,$ty", e); failures[k] = (failures[k] ?: 0) + 1; retry.add(k) } } }
