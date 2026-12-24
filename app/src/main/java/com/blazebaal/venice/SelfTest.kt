@@ -253,7 +253,12 @@ object SelfTest {
                 if (V.inside && at0 == 0f) { at0 = t; t1 = System.nanoTime(); k0 = C.taken }
                 if (at0 > 0f && n == 0 && System.nanoTime() - t1 > 45_000_000_000L) { n = 1; at0 = t; shot("camere-$id-dentro"); if (C.taken - k0 < 6) problem("the cameras took only ${C.taken - k0} pictures") }; n == 1 && t - at0 > 1.5f }
             l += Step("camere-$id-notte", 60f, { n = 0; GameState.hourOverride = 22.5f; at0 = 0f }) { if (n == 0 && t > 8f && frames > 60) { n = 1; at0 = t; shot("camere-$id-notte") }; n == 1 && t - at0 > 1.5f }
-            if (i == 0) { page("camere-parete", 11f, -1); for (c in 0..5) page("camere-${c + 1}", 11f, c); page("camere-notte", 22.5f, 0) }
+            if (i == 0) { page("camere-parete", 11f, -1); for (c in 0..5) page("camere-${c + 1}", 11f, c); page("camere-notte", 22.5f, 0); page("camere-notte-parete", 22.5f, -1); page("camere-tramonto", 18.4f, 2)
+                l += Step("camere-nebbia-on", 5f, { com.blazebaal.venice.live.Weather.override = 5 }) { t > 1f }; page("camere-nebbia", 11f, 2); page("camere-nebbia-notte", 22.5f, 0); l += Step("camere-pioggia-on", 5f, { com.blazebaal.venice.live.Weather.override = 3 }) { t > 1f }; page("camere-pioggia", 22.5f, 1); l += Step("camere-sereno", 5f, { com.blazebaal.venice.live.Weather.override = 1 }) { t > 1f }
+                l += Step("mappa-grande", 60f, { GameState.hourOverride = 11f; n = 0; at0 = 0f; C.pick = -1; V.wall = 0; V.card = com.blazebaal.venice.jobs.StationVisit.Card.SCREEN
+                    val w = com.blazebaal.venice.jobs.StationWatch; com.blazebaal.venice.core.Wire.join(object : com.blazebaal.venice.core.Wire.Link { override val me = 1; override val here = setOf(1, 2, 3, 4, 5); override fun send(topic: String, data: ByteArray) {}; override fun keep(topic: String, data: ByteArray?) {} })
+                    val D = com.blazebaal.venice.core.Doing; for ((i, q) in listOf(D.What.POLICE, D.What.TAXI, D.What.FISHING, D.What.AMBULANCE).withIndex()) com.blazebaal.venice.core.Wire.hear(i + 2, "who", D(q, hot = i == 0).pack(), true); w.test = true
+                    w.names = mapOf(2 to "Alvise", 3 to "Nina", 4 to "Marco", 5 to "Giulia"); w.sailing = listOf(floatArrayOf(2f, -300f, 380f, 0.7f, 12f), floatArrayOf(3f, 500f, -500f, 2f, 6f), floatArrayOf(4f, 1900f, 1200f, -1f, 0f)); w.indoor = listOf(com.blazebaal.venice.jobs.StationWatch.Indoor(5, 409f, 330f, "Commissariato San Marco")); V.picked = "PLAYER2" }) { if (n == 0 && t > 3f && frames > 40) { n = 1; at0 = t; shot("mappa-grande") }; n == 1 && t - at0 > 1.5f } }
             l += Step("camere-$id-fuori", 60f, { C.pick = -1; V.card = com.blazebaal.venice.jobs.StationVisit.Card.NONE; V.tapExit = true }) { !V.on && t > 4f }
         }
         return l

@@ -109,7 +109,11 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
         ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(190, 0, 0, 0); c.drawRect(0f, 0f, W, H, ink.fill); if (b != null) c.drawBitmap(b, Rect(0, 0, b.width, b.height), r, ink.bmp)
         val q = RectF(r.right + 8 * dp, r.top, r.right + 84 * dp, r.top + 34 * dp); if (q.right > W - 6 * dp) q.offset(W - 6 * dp - q.right, 0f); key(c, q, "CHIUDI")
         if (gui.tapped(q)) { Audio.ui(true); StationVisit.card = StationVisit.Card.NONE; return }
-        gui.tappedAnywhere()?.let { if (!r.contains(it.x, it.y)) { Audio.ui(true); StationVisit.card = StationVisit.Card.NONE } }
+        // what you tapped, in words, under the lagoon's own head
+        val sel = StationVisit.picked; if (sel.isNotEmpty()) { val W0 = com.blazebaal.venice.jobs.StationWatch; val S0 = com.blazebaal.venice.render.StationScreens
+            val t = W0.dots.firstOrNull { S0.key(it) == sel }?.more ?: W0.calls.firstOrNull { S0.key(it) == sel }?.let { k -> "${k.label} · ${k.place} · " + listOf("nessuno ci sta andando", "${k.by} in arrivo", "${k.by} sul posto", "è tua")[k.state] + " · da ${if (k.secs < 60f) "meno di un minuto" else "${(k.secs / 60f).toInt()} min"}" }
+            if (t == null) StationVisit.picked = "" else { val tw = min(r.width() - 24 * dp, ink.width(t, 14f) + 28 * dp); val q = RectF(r.centerX() - tw / 2f, r.top + 40 * dp, r.centerX() + tw / 2f, r.top + 70 * dp); ink.fill.color = Color.argb(236, 8, 18, 34); c.drawRoundRect(q, 15 * dp, 15 * dp, ink.fill); ink.label(t, q.centerX(), q.centerY() + 5 * dp, 14f, Theme.TEXT, Paint.Align.CENTER) } }
+        gui.tappedAnywhere()?.let { if (!r.contains(it.x, it.y)) { Audio.ui(true); StationVisit.picked = ""; StationVisit.card = StationVisit.Card.NONE } else { val k = com.blazebaal.venice.render.StationScreens.hit((it.x - r.left) / r.width() * 1024f, (it.y - r.top) / r.height() * 576f); if (k != StationVisit.picked) Audio.ui(); StationVisit.picked = k } }
     }
     /** the cameras: the pictures are the renderer's (render/CityCams.full), here is what is written over them and where you tap */
     private fun cams(c: Canvas, W: Float, H: Float) {

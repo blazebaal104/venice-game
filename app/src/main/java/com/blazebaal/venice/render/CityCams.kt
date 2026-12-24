@@ -1,6 +1,6 @@
 // The city's cameras on the control rooms' walls: six real places of the live city, drawn by the game's own renderer from there (GameRenderer.camBegin), one
 // camera a turn, small and a few times a second on purpose, and only while somebody can see the screens. Then the wall: the six pictures side by side through
-// an old monitor's glass, a green frame round every player in view with their name. A frame shows only when the boat itself is seen: the graphics chip is
+// a monitor's glass, a green frame round every player in view with their name. A frame shows only when the boat itself is seen: the graphics chip is
 // asked whether anything of it came past the houses. GL thread, but for [pick] and what the painter leaves (render/StationScreens: the writing on top).
 package com.blazebaal.venice.render
 
@@ -76,19 +76,19 @@ class CityCams(private val world: WorldMap, cache: TileCache?, private val small
     // ---------------------------------------------------------------- the pictures
     private val VS = "#version 300 es\nout vec2 u; uniform vec4 uRect; void main() { vec2 p = vec2(gl_VertexID == 1 || gl_VertexID == 3 ? 1.0 : 0.0, gl_VertexID > 1 ? 1.0 : 0.0); u = p; gl_Position = vec4(mix(uRect.xy, uRect.zw, p) * 2.0 - 1.0, 0.0, 1.0); }"
     private val TAKE = "#version 300 es\nprecision highp float; in vec2 u; uniform sampler2D uTex; uniform float uK; out vec4 o; vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); } void main() { o = vec4(pow(aces(texture(uTex, u).rgb * uK), vec3(1.0 / 2.2)), 1.0); }"
-    /** the monitor: a bulging glass, few lines, noise, a slow bar; by night the camera's own lamp: grey-green and grainy; then the players' frames */
+    /** the monitor: a glass that bulges a little, a breath of noise (more in the dark), and the players' frames. No colour of its own: by night one sees the city's lamps */
     private val GLASS = """#version 300 es
 precision highp float; in vec2 u; uniform sampler2D uTex; uniform float uT; uniform float uNight; uniform float uHave; uniform vec2 uPx; uniform vec4 uBox[8]; uniform int uN; out vec4 o;
 float h(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 17.0); }
 void main() {
-    vec2 c = u * 2.0 - 1.0; c *= 1.0 + 0.035 * c.yx * c.yx; vec2 q = c * 0.5 + 0.5; vec2 ed = smoothstep(vec2(0.0), vec2(0.006, 0.010), q) * smoothstep(vec2(0.0), vec2(0.006, 0.010), 1.0 - q); float in_ = ed.x * ed.y;
+    vec2 c = u * 2.0 - 1.0; c *= 1.0 + 0.012 * c.yx * c.yx; vec2 q = c * 0.5 + 0.5; vec2 ed = smoothstep(vec2(0.0), vec2(0.006, 0.010), q) * smoothstep(vec2(0.0), vec2(0.006, 0.010), 1.0 - q); float in_ = ed.x * ed.y;
     vec2 cell = floor(q * vec2(426.0, 240.0)); float n = h(cell + floor(uT * 12.0) * 7.31); vec3 s;
     if (uHave < 0.5) { s = vec3(0.10 + 0.30 * n); } else {
-        float sh = (h(vec2(cell.y, floor(uT * 9.0))) - 0.5) * 0.0016; q.x += sh; vec2 e = vec2(0.0011, 0.0); s = vec3(texture(uTex, q + e).r, texture(uTex, q).g, texture(uTex, q - e).b);
-        float y = dot(s, vec3(0.30, 0.59, 0.11)); vec3 ir = vec3(0.80, 1.0, 0.84) * pow(clamp(y * 1.9 + 0.015, 0.0, 1.0), 0.80); s = mix(mix(vec3(y), s, 0.80), ir, uNight); s = mix(vec3(0.03), vec3(0.96), s); s += (n - 0.5) * mix(0.050, 0.120, uNight);
+        float sh = (h(vec2(cell.y, floor(uT * 9.0))) - 0.5) * 0.0016; q.x += sh; vec2 e = vec2(0.0004, 0.0); s = vec3(texture(uTex, q + e).r, texture(uTex, q).g, texture(uTex, q - e).b);
+        float y = dot(s, vec3(0.30, 0.59, 0.11)); s = mix(vec3(y), s, mix(0.95, 0.88, uNight)); s = mix(vec3(0.012), vec3(0.985), s); s += (n - 0.5) * mix(0.016, 0.034, uNight) * (1.0 - 0.6 * y);
     }
-    float bar = fract(q.y + uT * 0.07); s *= 1.0 + 0.07 * smoothstep(0.0, 0.05, bar) * smoothstep(0.12, 0.05, bar);
-    float fine = clamp(1.6 - fwidth(q.y * 240.0) * 1.3, 0.0, 1.0); s *= 1.0 - 0.20 * fine * (0.5 + 0.5 * cos(q.y * 240.0 * 6.2832)); s *= 1.0 - 0.30 * dot(c, c) * 0.5;
+    float bar = fract(q.y + uT * 0.07); s *= 1.0 + 0.018 * smoothstep(0.0, 0.05, bar) * smoothstep(0.12, 0.05, bar);
+    float fine = clamp(1.6 - fwidth(q.y * 240.0) * 1.3, 0.0, 1.0); s *= 1.0 - 0.06 * fine * (0.5 + 0.5 * cos(q.y * 240.0 * 6.2832)); s *= 1.0 - 0.14 * dot(c, c) * 0.5;
     for (int i = 0; i < uN && i < 8; i++) { vec4 b = uBox[i]; vec2 d = max(b.xy - q, q - b.zw); float e = max(d.x / uPx.x, d.y / uPx.y); vec2 m = min(q - b.xy, b.zw - q) / (b.zw - b.xy); float corner = step(min(m.x, 1.0), 0.28) * step(min(m.y, 1.0), 0.28); float line = smoothstep(1.7, 0.9, abs(e)); s = mix(s, vec3(0.16, 1.0, 0.34), line * mix(0.45, 1.0, corner)); }
     o = vec4(s * in_, 1.0);
 }"""

@@ -32,6 +32,7 @@ object StationVisit {
     @Volatile var aim: Aim? = null; private set
     enum class Card { NONE, BOARD, TALK, MAP, /** one of the control room's two walls, large */ SCREEN, /** your file: [file] 0 the service and the cases, 1 the honours */ FILE }
     @Volatile var file = 0
+    /** what was tapped on the lagoon: a dot's or a call's own key, "" nothing */ @Volatile var picked = ""
     /** which wall: 0 the lagoon, 1 the cameras; and what hangs on the board you are reading, null: the notices */ @Volatile var wall = 0; @Volatile var sheets: List<String>? = null; private set
     @Volatile var card = Card.NONE; class Choice(val label: String, val sub: String, val act: () -> Unit); @Volatile var choices: List<Choice> = emptyList(); private set; @Volatile var talkTo = ""; private set
     class Line(val who: String, val text: String, val until: Long); @Volatile var line: Line? = null; private set
@@ -230,11 +231,7 @@ object StationVisit {
     }
     /** the painter of the two walls asks here */
     val feed = object : com.blazebaal.venice.render.StationScreens.Feed {
-        private var d: List<StationWatch.Dot> = emptyList(); private var k: List<StationWatch.Call> = emptyList()
-        override val dots: List<FloatArray> get() { d = StationWatch.dots; return d.map { floatArrayOf(it.x, it.y, it.h, when (it.what) { StationWatch.What.PATROL -> 0f; StationWatch.What.YOU -> 1f; else -> 2f }, if (it.hot) 1f else 0f) } }
-        override val names get() = d.map { it.label }
-        override val calls: List<Array<String>> get() { k = StationWatch.calls; return k.map { arrayOf(it.label, it.place, it.by, it.state.toString()) } }
-        override val at get() = k.map { floatArrayOf(it.x, it.y, it.state.toFloat()) }
+        override val dots get() = StationWatch.dots; override val calls get() = StationWatch.calls
         override val said get() = StationWatch.said.map { "%02d:%02d  %s: %s".format(it.hour.toInt() % 24, ((it.hour % 1f) * 60f).toInt(), it.who, it.text) }
         override val hour get() = com.blazebaal.venice.render.DayCycle.hour; override val night get() = com.blazebaal.venice.render.DayCycle.night
     }

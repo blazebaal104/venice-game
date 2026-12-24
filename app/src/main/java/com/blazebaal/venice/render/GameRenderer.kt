@@ -2659,7 +2659,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     }
     private fun camTook(vp: FloatArray, sc: Target) {
         val c = cams!!; val n = net?.names; c.look(camShot, vp, if (net?.online == true || CityCams.fake != null) remotes else emptyList()) { id -> n?.get(id) ?: "Giocatore" }
-        c.took(camShot, sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure); CityCams.costMs += ((System.nanoTime() - camNs) / 1e6f - CityCams.costMs) * 0.1f; camEnd()
+        c.took(camShot, sc, (if (sc.isHdr) 0.85f else 0.80f / lowK()) * nightExposure * (1f + 1.1f * DayCycle.night)); CityCams.costMs += ((System.nanoTime() - camNs) / 1e6f - CityCams.costMs) * 0.1f; camEnd()
     }
     private fun camEnd() {
         val k = keptCity ?: return; camLow = reflLow; scene = keptScene; refl = keptRefl; reflLow = keptLow; streamer = k; drawDist = keptDist; keptCity = null; keptScene = null; keptRefl = null; keptLow = null; reflValid = false; previousCullYaw = Float.NaN; camShot = -1; resetState()
@@ -4173,7 +4173,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         drawOpaque(vp, ident, -1000f, drawDist, bm, false)
         Bench.sec(13)
-        if (!exploded && !driverBroken && !police.feet && !fishing.feet && !inScope && ambArt?.meAway != true && cargoArt?.meAway != true && (svc == null || Helms.service(svc!!.model) != null)) driver?.let { d ->
+        if (!exploded && !driverBroken && !StationVisit.on && !police.feet && !fishing.feet && !inScope && ambArt?.meAway != true && cargoArt?.meAway != true && (svc == null || Helms.service(svc!!.model) != null)) driver?.let { d ->
             if (d.ready) try {
                 val k = lowK()
                 d.draw(vp, Controls.cameraMode == 2 && !cutShot, sunDir, litSun(k), litSky(k), litCam(), 1f)
@@ -4636,7 +4636,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             police.others(generic, reflection, camX, camY, boat.time, boat.waveAmp, seenFn)
             heli.draw(generic, reflection, Settings.simple)
             if (!reflection) gunfight.draw(generic, Controls.cameraMode == 2 && !cutShot)
-            if (!reflection) police.kit(generic, if (exploded || driverBroken) null else driver, Controls.cameraMode == 2, seenFn)
+            if (!reflection && !StationVisit.on) police.kit(generic, if (exploded || driverBroken) null else driver, Controls.cameraMode == 2, seenFn)
             if (!reflection) moored?.playerModel?.let { pm -> police.rope { lx, sd, x, y, z, t -> drawLine(pm, lx, sd, x, y, z, t) } }
         }
     }
@@ -5126,6 +5126,11 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         if (Dealer.scripted()) Dealer.wayFree = { !Doorstep.taken(Dealer.worldX(Dealer.FRONT, Dealer.GATE_Y), Dealer.worldY(Dealer.FRONT, Dealer.GATE_Y), Dealer.ROT, 14f, afloat()) }
         if (StationVisit.on) StationVisit.wayFree = { !Doorstep.taken(boat.x, boat.y, boat.heading, 1f, afloat()) }
         net?.inside = Doorstep.update(if (StationVisit.on) StationVisit.site else null)
+        // the stations' wall is told who is really out there; and the others what you are doing
+        val w = com.blazebaal.venice.jobs.StationWatch; val n = net?.takeIf { it.online }
+        if (!w.test) { w.names = n?.names ?: emptyMap(); w.sailing = if (n == null) emptyList() else remotes.filter { it.second[9] <= 0.5f }.map { (id, s) -> floatArrayOf(id.toFloat(), s[0], s[1], s[3], s[6]) }
+        w.indoor = n?.indoors?.map { (id, q) -> com.blazebaal.venice.jobs.StationWatch.Indoor(id, q.x, q.y, q.name) } ?: emptyList() }
+        com.blazebaal.venice.core.Wire.pump(); com.blazebaal.venice.jobs.Duty.presence()
     }
 
     /** Multiplayer, every frame: start or stop the link with the setting, send this boat, and take the others (and,
