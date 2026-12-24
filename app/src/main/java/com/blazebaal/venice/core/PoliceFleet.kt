@@ -11,13 +11,13 @@ object PoliceFleet {
     /** a berth of their own: x, y, heading in the world (baker/PoliceBerths finds them, "police boats" in the tests holds them to it) */
     class Berth(val model: String, val x: Float, val y: Float, val h: Float, val where: String)
     val berths: List<Berth> = listOf(
-        Berth("guardia_pattugliatore", -526.17f, -332.58f, -3.1045f, "Zattere"),
-        Berth("polizia_squalo", -2123.20f, 23.33f, -2.1581f, "Santa Marta"),
-        Berth("polizia_squalo", 895.43f, 134.67f, -1.9521f, "Riva dei Sette Martiri"),
+        Berth("guardia_pattugliatore", 399.15f, -362.88f, 0.3805f, "San Giorgio"),          // at anchor in the basin
+        Berth("polizia_squalo", -2081.07f, 105.11f, -2.2119f, "Santa Marta"),
+        Berth("polizia_squalo", 892.92f, 128.68f, -1.9810f, "Arsenale"),
         Berth("carabinieri", 518.65f, -31.76f, -0.1415f, "Riva degli Schiavoni"),
         Berth("polizia", -1460.22f, 606.56f, 0.9141f, "Piazzale Roma"),
         Berth("polizia", 61.74f, 195.03f, -2.4898f, "San Marco"),
-        Berth("guardia_finanza", -445.91f, -328.71f, -3.0646f, "Zattere"),
+        Berth("guardia_finanza", -1481.82f, -622.50f, 2.7663f, "Giudecca"),
         Berth("polizia_rib", -2240.58f, 844.73f, 0.1366f, "Tronchetto"),
         Berth("polizia_moto", -2192.78f, 959.60f, 2.5932f, "Tronchetto"),
         Berth("polizia_tender", -2295.65f, 772.13f, -3.0716f, "Tronchetto"),

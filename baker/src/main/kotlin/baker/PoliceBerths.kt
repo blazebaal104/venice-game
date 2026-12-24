@@ -8,7 +8,7 @@ import java.util.Random
 import kotlin.math.*
 import kotlin.math.hypot
 
-/** [bare]: as if nobody were tied up (the big ones: whoever lies there makes room, core/Moorings) */
+/** [bare]: as if nobody were tied up (whoever lies there makes room, core/Moorings) */
 class PoliceBerths(private val assets: File, bare: Boolean = false) {
     val cat = BoatCatalog(File(assets, "boats/catalog.txt").readLines())
     private val w = run { val o1 = Obstacles.stops; val o2 = Obstacles.bridges; val o3 = Obstacles.landmarkBridges; val o4 = Obstacles.headroom; val o5 = Obstacles.reserved; try { Waters(assets, bare) } finally { Obstacles.stops = o1; Obstacles.bridges = o2; Obstacles.landmarkBridges = o3; Obstacles.headroom = o4; Obstacles.reserved = o5 } }
@@ -41,14 +41,23 @@ class PoliceBerths(private val assets: File, bare: Boolean = false) {
             wrong(v, x, y, hh, false)?.let { no(it.replace(Regex("[0-9.]+"), "")); return@let 1 } ?: run { bd = hypot(x - ax, y - ay); best = floatArrayOf(x, y, hh) } }
         return best
     }
+    /** at anchor: a little way off the shore, along it, with open water on the other side */
+    fun anchor(model: String, ax: Float, ay: Float, r: Float): FloatArray? {
+        val v = cat.variants.first { it.model == model }; val hl = v.len / 2; val rnd = Random(5); var best: FloatArray? = null; var bd = 1e9f; why.clear()
+        for (k in 0 until 60000) { val a = rnd.nextFloat() * 6.2832f; val d = r * sqrt(rnd.nextFloat()); if (d > bd) continue; val x = ax + cos(a) * d; val y = ay + sin(a) * d; val m = w.room(x, y); if (m < 13f || m > 20f) continue
+            val gx = w.room(x + 4f, y) - w.room(x - 4f, y); val gy = w.room(x, y + 4f) - w.room(x, y - 4f); val g = hypot(gx, gy); if (g < 5f) continue; val nx = -gx / g; val ny = -gy / g; val h = atan2(nx, -ny)
+            if (w.room(x + cos(h) * hl, y + sin(h) * hl) < 11f || w.room(x - cos(h) * hl, y - sin(h) * hl) < 11f || w.ray(x, y, -nx, -ny, 90f) < 85f) { why.merge("no room", 1, Int::plus); continue }
+            wrong(v, x, y, h, false)?.let { q -> why.merge(q.replace(Regex("[0-9.]+"), ""), 1, Int::plus) } ?: run { bd = d; best = floatArrayOf(x, y, h) } }
+        return best
+    }
     companion object {
         /** model, round where, how far, how much open water outside, the place's name */
         private val ASK = listOf(
-            listOf("guardia_pattugliatore", -300f, -700f, 1500f, 25f, "Giudecca"), listOf("polizia_squalo", -1900f, 100f, 1300f, 40f, "Santa Marta"), listOf("polizia_squalo", 900f, 0f, 700f, 40f, "Riva dei Sette Martiri"), listOf("carabinieri", 480f, 20f, 450f, 14f, "Riva degli Schiavoni"), listOf("polizia", -1500f, 620f, 400f, 9f, "Piazzale Roma"),
-            listOf("polizia", 60f, -30f, 400f, 14f, "San Marco"), listOf("guardia_finanza", -420f, -420f, 450f, 14f, "Zattere"), listOf("polizia_rib", -2215f, 971f, 260f, 9f, "Tronchetto"), listOf("polizia_moto", -2215f, 971f, 260f, 6f, "Tronchetto"), listOf("polizia_tender", -2215f, 971f, 260f, 6f, "Tronchetto"),
+            listOf("guardia_pattugliatore", 400f, -520f, 900f, 50f, "San Giorgio"), listOf("polizia_squalo", -1900f, 100f, 1300f, 40f, "Santa Marta"), listOf("polizia_squalo", 900f, 0f, 700f, 25f, "Arsenale"), listOf("carabinieri", 480f, 20f, 450f, 14f, "Riva degli Schiavoni"), listOf("polizia", -1500f, 620f, 400f, 9f, "Piazzale Roma"),
+            listOf("polizia", 60f, -30f, 400f, 14f, "San Marco"), listOf("guardia_finanza", -1095f, -865f, 500f, 40f, "Giudecca"), listOf("polizia_rib", -2215f, 971f, 260f, 9f, "Tronchetto"), listOf("polizia_moto", -2215f, 971f, 260f, 6f, "Tronchetto"), listOf("polizia_tender", -2215f, 971f, 260f, 6f, "Tronchetto"),
             listOf("polizia_moto", -2215f, 971f, 300f, 6f, "Tronchetto"), listOf("polizia_tender", 412f, 311f, 260f, 5f, "San Lorenzo"), listOf("polizia_locale", -240f, 454f, 350f, 9f, "Rialto"), listOf("polizia_locale", 1300f, 2300f, 700f, 9f, "Murano"), listOf("polizia_rib", 400f, 60f, 600f, 12f, "San Zaccaria"), listOf("guardia_costiera", -1300f, -300f, 700f, 14f, "Zattere"), listOf("carabinieri", 2300f, -1200f, 900f, 12f, "Lido"))
         @JvmStatic fun main(a: Array<String>) { val few = PoliceBerths(File(a[0])); val none = PoliceBerths(File(a[0]), true); val taken = ArrayList<FloatArray>()
-            for (q in ASK) { val m = q[0] as String; val p = if (m == "guardia_pattugliatore") none else few; val f = p.find(m, q[1] as Float, q[2] as Float, q[3] as Float, q[4] as Float, taken); if (f == null) { println("// nowhere for $m at ${q[5]}: ${p.why}"); continue }; taken.add(floatArrayOf(f[0], f[1], p.cat.variants.first { it.model == m }.len / 2)); println("        Berth(\"$m\", %.2ff, %.2ff, %.4ff, \"${q[5]}\"),".format(java.util.Locale.US, f[0], f[1], f[2])) } }
+            for (q in ASK) { val m = q[0] as String; val p = if (m == "guardia_pattugliatore" || m == "polizia_squalo") none else few; val f = if (m == "guardia_pattugliatore") few.anchor(m, q[1] as Float, q[2] as Float, q[3] as Float) else p.find(m, q[1] as Float, q[2] as Float, q[3] as Float, q[4] as Float, taken); if (f == null) { println("// nowhere for $m at ${q[5]}: ${p.why}"); continue }; taken.add(floatArrayOf(f[0], f[1], p.cat.variants.first { it.model == m }.len / 2)); println("        Berth(\"$m\", %.2ff, %.2ff, %.4ff, \"${q[5]}\"),".format(java.util.Locale.US, f[0], f[1], f[2])) } }
     }
 }
 fun policeFleetTests(assets: File, test: (String, () -> String) -> Unit) {
