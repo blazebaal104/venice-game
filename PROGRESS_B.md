@@ -36,6 +36,7 @@ Branch `jobs/police-polish`. La lista del proprietario ha 9 punti; qui cosa si v
 - **Storie**: il capitolo dopo ricorda le stelle di quello prima (chi e' colpevole sta in guardia, oppure la gente si fida). Test su due telefoni.
 
 ## Non fatto o non provato
+- **Fotogrammi**: la prova del gioco nello stesso emulatore: main 7,1 al secondo sul Canal Grande, questo ramo 8,1 (mercato 8,5 e 9,7; notte 7,1 e 8,8). Macchine diverse: vuol dire non piu' lento, non piu' veloce.
 - Nessun telefono vero: tutto e' visto nell'emulatore (3-5 fotogrammi al secondo) e fuori linea. Barra di Android e calore: il codice c'e', non provato su un telefono.
 - Due giocatori veri insieme: provati con client finti sul server vero, non con due telefoni.
 - L'anello di ferro sulla riva, dove non c'e' una bricola, non e' disegnato: si vede solo la cima.

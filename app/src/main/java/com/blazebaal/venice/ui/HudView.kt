@@ -476,7 +476,7 @@ class HudView(ctx: Context) : View(ctx) {
     }
     /** SALTA, low on the right, over whatever takes the picture away (jobs/Cut); null: nothing to skip */
     private var skipBox: RectF? = null
-    private fun skipKey() { if (!com.blazebaal.venice.jobs.Cut.on) { skipBox = null; return }; val r = RectF(lay.w - lay.margin - 92 * s, lay.h - lay.margin - 40 * s, lay.w - lay.margin, lay.h - lay.margin); skipBox = r; ink.glass(r, 12 * s, Color.argb(190, 14, 22, 36)); ink.label("SALTA", r.centerX(), r.centerY() + 4.6f * s, 13f, Theme.TEXT, Paint.Align.CENTER, Theme.black, 0.06f) }
+    private fun skipKey(off: Float = 0f) { if (!com.blazebaal.venice.jobs.Cut.on) { skipBox = null; return }; val r = RectF(lay.w - lay.margin - 92 * s - off, lay.h - lay.margin - 40 * s, lay.w - lay.margin - off, lay.h - lay.margin); skipBox = r; ink.glass(r, 12 * s, Color.argb(190, 14, 22, 36)); ink.label("SALTA", r.centerX(), r.centerY() + 4.6f * s, 13f, Theme.TEXT, Paint.Align.CENTER, Theme.black, 0.06f) }
     private var awayWas = false
     private fun drawHud(canvas: Canvas) {
         // a page is open over the game: the HUD is blurred with everything else (dimmed too), not drawn sharp on top
@@ -520,7 +520,7 @@ class HudView(ctx: Context) : View(ctx) {
         if (!away && !carried && !GameState.noMotor) when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint() && !GameState.wpJob && !away) drawWaypointArrow()
         drawEvents()
-        skipKey()
+        skipKey(104 * s)          // (beside the lever and the trim, not over them)
         kotlin.math.max(com.blazebaal.venice.jobs.ArmedRun.black, com.blazebaal.venice.jobs.RaidRun.black).let { k -> if (k > 0.003f) c.drawColor(Color.argb((255 * k).toInt().coerceIn(0, 255), 0, 0, 0)) }
         com.blazebaal.venice.jobs.PoliceRun.let { p -> if (p.buzz != 0) { if (Settings.vibration) performHapticFeedback(if (p.buzz == 1) HapticFeedbackConstants.KEYBOARD_TAP else HapticFeedbackConstants.LONG_PRESS); p.buzz = 0 } }
         // (not over the catch, its card or the receipt: they are there to be read)

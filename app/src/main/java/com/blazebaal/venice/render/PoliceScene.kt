@@ -79,7 +79,7 @@ class PoliceScene(private val ctx: Context) {
         aim(p, dt)
         if (p == null || p.phase != Pursuit.Phase.CHECK) { if (PoliceRun.swim.active) PoliceRun.swim.stop(); tipAt = null; p?.overboard = false }
         if (p?.armed == null && second != null) { second?.release(); second = null; onFeet = false }
-        if (p == null) { relief = null; PoliceRun.relief = false }
+        if (p == null || p.phase > Pursuit.Phase.LEAVE) { relief = null; PoliceRun.relief = false }          // (the boats have parted: nobody is left walking where a deck was)
         if (p == null || p.phase > Pursuit.Phase.LEAVE) { custody = null; p?.custody = false }
         if (p == null && have && !broken) com.blazebaal.venice.jobs.SceneRun.land?.let { g -> dropCast(); outer = 0f; seated0 = true; onLand(g, dt, look); return }
         if (seated0) { seated0 = false; talk = 0f; talkEye[0] = Float.NaN }
