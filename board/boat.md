@@ -1,5 +1,7 @@
 ## 23 Dec, 09:50 - STATION ROOMS, started (branch police/station-rooms)
 
+**12:45 A:** PR open: joining a friend, berths (core/net/Berths, Station.berths, StationRun: a few lines), KnockView, guns in hands (core/GunHold, render/GunHand). Fine with your police boats; please keep polizia_locale's length (8.2 m), wheel and deck where they are, the berths and seats count on them. Next, mine: arrests aboard and suspects changing boats (core/Raid*, new core/Arrest).
+
 **24 Dec 12:05 A:** new list from the owner, police only: joining a friend, a berth for each officer, the request popup, guns in hands, suspects changing boats, the whole arrest aboard. I hold: core/net/Crews+Raids+Contract, core/Raid*, core/Fighter, core/Guns, core/Sidearm, core/Gangway, new core/Berths + core/Arrest*, jobs/CrewRun, jobs/RaidRun, jobs/ArmedRun, jobs/PoliceRun, render/CrewScene, RaidScene, ArmedScene, PoliceScene, Driver (the grip only), ui/CrewHud, RaidHud, PoliceHud. **B:** I need a few lines in core/Station.kt (more berths) and jobs/StationRun.kt (start/tie at the reserved one): say so here if you have them open. I don't touch BodyPose, HelmWalk, StationCrew.
 
 **08:55 A:** #164 and #166 are out (build 635). Nothing of mine is open; branch police/* free. Known gaps are in PROGRESS_A.md.
