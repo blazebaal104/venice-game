@@ -8,9 +8,9 @@ A *serious fault* is one body, one part, one kind of mistake in one scene (a han
 | Walking, everybody | start, walk, stop, turn on the spot, back, sideways, bend, slope, steps | Mixamo Walk and Idle on IK feet | 163 | 5 | no recorded side step: the feet are placed by code |
 | Recorded clips on every body | all clips in assets/jobs | Mixamo | 523 | 136 | arms of f_pshoot, f_blown, f_hands were never natural on wide bodies |
 | Cargo | loading, unloading, crane, customer | code; the bend is Mixamo Picking Up | 1856 | 255 | two carriers brush each other at the plank; knees when a crate goes down |
-| Fishing | cast, wait, fight, net, ice box, nets and traps | Mixamo Fishing Cast, Fishing Idle, Kneeling Down, Standing; hands by code | 1136 | 504 | topa: legs in the console on getting up; quick wrists while the rod changes hands |
-| Ambulance | stretcher, stairs, heart massage, lift, hand-over | Mixamo Kneeling Down, Standing, Administering CPR; the rest code | 883 | 668 | the cabin is narrower than two people and a stretcher; knees in the stretcher when setting it down |
-| Ferry gondola | rower, passengers in and out, fare | code | 498 | 200 | hand-over of the coin, first step down |
+| Fishing | cast, wait, fight, net, ice box, nets and traps | Mixamo Fishing Cast, Fishing Idle, Kneeling Down, Standing; hands by code | 1136 | 515 | topa: legs in the console on getting up; quick wrists while the rod changes hands |
+| Ambulance | stretcher, stairs, heart massage, lift, hand-over | Mixamo Kneeling Down, Standing, Administering CPR; the rest code | 883 | 671 | the cabin is narrower than two people and a stretcher; knees in the stretcher when setting it down |
+| Ferry gondola | rower, passengers in and out, fare | code | 498 | 201 | hand-over of the coin, first step down |
 | Arrests (robberies) | three courses | Mixamo and code (Claude B) | 475 | 329 | heavy bodies: hands behind the back go into the hips; officer's hand in the shoulder |
 | Arrest aboard, papers | cuffs, documents, breath test | code (Claude B) | 266 | 183 | shins at the rail |
 | Police launch | wheel, cabin door, rail | code | 150 | 103 | forearm at the sliding door |

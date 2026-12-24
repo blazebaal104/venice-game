@@ -518,7 +518,7 @@ class BodyPose(val rig: BodyRig) {
         for (q in 0..2) arm[s].w[q] = pos[H * 3 + q]
         val c = rig.cup[s]; M.apply(turn, H * 9, c[0], c[1], c[2], v0, 0); outOf(pos[H * 3] + v0[0], pos[H * 3 + 1] + v0[1], pos[H * 3 + 2] + v0[2], hands[s])
     }
-    private val calmP = FloatArray(18); private val HELD = 26f
+    private val calmP = FloatArray(18); private val HELD = 40f
 
     /** the side a knee or an elbow points to: turned from [st] (last frame's) towards p round the limb's line u, never at once */
     private fun settle(st: FloatArray, ux: Float, uy: Float, uz: Float, p: FloatArray, dt: Float) {
