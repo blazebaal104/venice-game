@@ -17,7 +17,13 @@ class StationScreens(private val ctx: Context, private val feed: Feed, /** San L
     /** what the painter needs to know, so that it can be shown on a desk too */
     interface Feed { val dots: List<Dot>; val calls: List<Call>; val said: List<String>; val hour: Float; val night: Float }
     companion object { const val W = StationMap.W; const val H = StationMap.H;
-        /** the pictures as they are now, for the page that shows them large */ @Volatile var map: Bitmap? = null }
+        /** the pictures as they are now, for the page that shows them large */ @Volatile var map: Bitmap? = null
+        fun key(d: Dot) = "${d.what}${d.id}"; fun key(q: Call) = "c${q.label}${q.place}"
+        /** what lies under a finger at [x], [y] of the picture: its key, "" nothing */
+        fun hit(x: Float, y: Float): String { var b = ""; var m = 34f; for (d in com.blazebaal.venice.jobs.StationWatch.dots) { val q = hypot(px(d) - x, py(d) - y); if (q < m) { m = q; b = key(d) } }; for (k in com.blazebaal.venice.jobs.StationWatch.calls) { val q = hypot(StationMap.px(k.x) - x, StationMap.py(k.y) - y) + 6f; if (q < m) { m = q; b = key(k) } }; return b }
+        private fun px(d: Dot) = StationMap.px(d.x).coerceIn(16f, W - 16f); private fun py(d: Dot) = StationMap.py(d.y).coerceIn(46f, H - 98f)
+        /** the colour of what somebody does */
+        fun tint(d: Dot) = if (d.what == What.HELI) Color.rgb(120, 255, 170) else if (d.what == What.PATROL) Color.rgb(90, 160, 220) else when (d.doing) { Doing.What.POLICE -> Color.rgb(70, 170, 255); Doing.What.TAXI -> Color.rgb(255, 199, 44); Doing.What.CARGO -> Color.rgb(224, 140, 70); Doing.What.AMBULANCE -> Color.rgb(255, 96, 84); Doing.What.FISHING -> Color.rgb(60, 214, 190); Doing.What.FERRY -> Color.rgb(206, 160, 255); Doing.What.FREE -> Color.rgb(226, 234, 244) } }
     private val front = arrayOfNulls<Bitmap>(2); private val back = arrayOfNulls<Bitmap>(2); private val fresh = BooleanArray(2); private val lock = Any(); @Volatile private var run = false; private var thread: Thread? = null
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD) }; private val im = Paint(Paint.FILTER_BITMAP_FLAG); private val path = Path()
     private var base: Bitmap? = null; private var clock = 0f
