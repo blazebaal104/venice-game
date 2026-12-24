@@ -14,7 +14,7 @@ class FishDeck(
         private const val H = 1.5708f
         private fun f(vararg v: Float) = v
         private val decks = mapOf(
-            "starter" to FishDeck(0.05f, -1.73f, 0.42f, f(-0.80f, 0.40f, 0.05f, -1.02f, 0.44f, 0.05f, -1.48f, 0.44f, 0.05f),
+            "starter" to FishDeck(0.05f, -1.73f, 0.42f, f(-0.80f, 0.40f, 0.05f, -1.02f, 0.53f, 0.05f, -1.48f, 0.48f, 0.05f),
                 f(-1.47f, 0.65f, 0.17f, 0.97f, 0.50f, 0.62f), f(-1.74f, -0.42f, 0.05f, H), f(0.32f, -0.52f, 0.05f, 0.4f), f(-2.13f, 0.55f, 0.364f, H), f(-0.66f, -0.56f, 0.05f, 0f), f(-2.25f, -0.20f, 0.375f, -H, 0f)),
             "adriatic" to FishDeck(0.30f, 1.00f, 0.38f, f(-0.16f, 0.56f, 0.30f, 0.72f, 0.53f, 0.30f),
                 f(0.75f, 0.73f, 0.42f, -1.72f, 0.80f, 0.98f), f(0.98f, -0.36f, 0.30f, 0f), f(0.35f, -0.52f, 0.30f, 0.4f), f(1.20f, 0.02f, 0.30f, 0f), f(-0.15f, -0.62f, 0.30f, 0f), f(0.02f, 0.81f, 0.54f, 3.1416f, H)),

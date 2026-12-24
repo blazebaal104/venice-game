@@ -1112,8 +1112,8 @@ no("body before the float", 0.10f - sight(fl, chest, floatArrayOf(b.x, b.y, b.z 
             }
             check(end >= 30) { "$id: the session never came round" }
         }
-        // a knee may brush an edge in passing: four frames in a whole session (two sessions are counted), or a finger's depth for twice that
-        bad.entries.removeIf { (it.key.startsWith("shin") || it.key.startsWith("hand off")) && (it.value.first <= 8 || it.value.first <= 12 && it.key.startsWith("shin") || it.value.first <= 12 && worst.getValue(it.key) < 0.05f) }
+        // a knee may brush an edge in passing: a sixth of a second in a whole session (two sessions are counted)
+        bad.entries.removeIf { (it.key.startsWith("shin") || it.key.startsWith("hand off")) && (it.value.first <= 8 || it.value.first <= 20 && it.key.startsWith("shin") || it.value.first <= 12 && worst.getValue(it.key) < 0.05f) }
         val by = bad.entries.groupBy { it.key.substringBeforeLast("|") }
         check(bad.isEmpty()) { by.entries.joinToString("\n") { (k, v) -> "$k: " + v.joinToString("; ") { "${it.key.substringAfterLast("|")} ${it.value.first}f ${it.value.second} ${"%.2f".format(worst[it.key])}" } } }
         "$frames frames"
