@@ -14,6 +14,7 @@ import kotlin.math.*
 
 class StationPage(private val ctx: Context, private val ink: Ink, private val gui: Gui, private val host: android.view.View) {
     private val dp = ink.baseDp; private val exit = RectF(); private val map = RectF(); private val doIt = RectF(); private var w = 0f; private var h = 0f
+    private val signs = RectF(); @Volatile private var signsOpen = false; private val signKeys = java.util.concurrent.CopyOnWriteArrayList<Pair<RectF, com.blazebaal.venice.core.StationMates.Sign>>()
     private var walkId = -1; private var wx = 0f; private var wy = 0f; private var kx = 0f; private var ky = 0f; private var lookId = -1; private var lx = 0f; private var ly = 0f; private var dx0 = 0f; private var dy0 = 0f; private var t0 = 0L; private var moved = false
     private var press = 0; private var cuts: List<FloatArray> = emptyList(); private var prints: Bitmap? = null; private var sheets: Map<String, FloatArray> = emptyMap(); private var shown = 0f; private var lastNs = 0L
     fun opened() { drop(); shown = 0f; cuts = try { host.rootWindowInsets?.displayCutout?.boundingRects?.map { floatArrayOf(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) } ?: emptyList() } catch (e: Throwable) { emptyList() } }
@@ -26,6 +27,7 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { val x = e.getX(i); val y = e.getY(i); val id = e.getPointerId(i)
                 if (hit(exit, x, y)) { Audio.ui(true); StationVisit.tapExit = true } else if (hit(map, x, y)) { Audio.ui(); StationVisit.card = StationVisit.Card.MAP; drop() }
+                else if (hit(signs, x, y)) { Audio.ui(); signsOpen = !signsOpen } else if (signsOpen && signKeys.any { it.first.contains(x, y) }) { Audio.ui(); StationVisit.wantSign = signKeys.first { it.first.contains(x, y) }.second; signsOpen = false }
                 else if (StationVisit.aim != null && hit(doIt, x, y)) { Audio.ui(); StationVisit.tapDo = true }
                 else if (x < w * 0.44f && walkId < 0) { walkId = id; wx = x; wy = y; kx = x; ky = y }
                 else if (lookId < 0) { lookId = id; lx = x; ly = y; dx0 = x; dy0 = y; t0 = e.eventTime; moved = false } }
@@ -66,6 +68,11 @@ class StationPage(private val ctx: Context, private val ink: Ink, private val gu
             StationVisit.aim?.let { q -> val tw = max(112 * dp, ink.width(q.label, 15f) + 40 * dp); doIt.set(W - m - tw, H * 0.60f, W - m, H * 0.60f + 50 * dp); shift(doIt); ink.fill.color = Color.argb(232, 255, 199, 44); c.drawRoundRect(doIt, 25 * dp, 25 * dp, ink.fill); ink.label(q.label, doIt.centerX(), doIt.centerY() + 5.4f * dp, 15f, Color.rgb(28, 24, 12), Paint.Align.CENTER)
                 ink.fill.color = Color.argb(150, 255, 255, 255); c.drawCircle(W / 2f, H / 2f, 2.4f * dp, ink.fill) }
         }
+        // the other players: a name over each head, and what they say with their hands
+        if (StationVisit.card == StationVisit.Card.NONE) for (q in StationVisit.heads) { val t = q.name; val tw = ink.width(t, 12f) + 18 * dp; val x = (q.x * W).coerceIn(tw / 2, W - tw / 2); val y = (q.y * H).coerceIn(44 * dp, H - 30 * dp); ink.glass(RectF(x - tw / 2, y - 20 * dp, x + tw / 2, y), 9 * dp, Color.argb(150, 10, 14, 20)); ink.label(t, x, y - 6 * dp, 12f, Theme.TEXT, Paint.Align.CENTER)
+            if (q.word.isNotEmpty()) { val ww = ink.width(q.word, 14f) + 22 * dp; ink.fill.style = Paint.Style.FILL; ink.fill.color = Color.argb(235, 246, 248, 252); c.drawRoundRect(RectF(x - ww / 2, y - 52 * dp, x + ww / 2, y - 25 * dp), 12 * dp, 12 * dp, ink.fill); ink.label(q.word, x, y - 33 * dp, 14f, Color.rgb(20, 30, 46), Paint.Align.CENTER) } }
+        // gestures: a small key opens them
+        if (StationVisit.card == StationVisit.Card.NONE) { signs.set(map.right + 8 * dp, map.top, map.right + 82 * dp, map.bottom); shift(signs); key(c, signs, "GESTI"); signKeys.clear(); if (signsOpen) for ((i, g) in com.blazebaal.venice.core.StationMates.Sign.values().withIndex()) { val r = RectF(m + (i % 4) * 104 * dp, m + 44 * dp + (i / 4) * 42 * dp, m + (i % 4) * 104 * dp + 98 * dp, m + 80 * dp + (i / 4) * 42 * dp); shift(r); key(c, r, g.label); signKeys.add(r to g) } } else { signs.setEmpty(); signsOpen = false }
         // words: who speaks, or a note; low in the middle, over neither thumb
         val l = StationVisit.line; val note = StationVisit.noteNow; val text = l?.text ?: note
         if (text.isNotEmpty() && StationVisit.card != StationVisit.Card.MAP && StationVisit.card != StationVisit.Card.BOARD && StationVisit.card != StationVisit.Card.SCREEN && StationVisit.card != StationVisit.Card.FILE) { val lines = wrap(text, W * 0.42f, 14.5f); val bw = lines.maxOf { ink.width(it, 14.5f, Theme.condensed) } + 28 * dp; val top = if (l != null) 16 * dp else 0f; val bh = lines.size * 19 * dp + top + 14 * dp; val y1 = if (StationVisit.card == StationVisit.Card.TALK) { val k = StationVisit.choices.size; H - m - (if (k > 4) (k + 1) / 2 else k) * 55 * dp - 6 * dp } else H - m; val b = RectF(W / 2f - bw / 2f, y1 - bh, W / 2f + bw / 2f, y1); shift(b)

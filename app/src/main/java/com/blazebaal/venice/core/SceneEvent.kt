@@ -91,7 +91,7 @@ class SceneEvent(val id: String, val kind: SceneKind, val seed: Long, /** the mo
         age += dt; if (ended) return emptyList(); val out = ArrayList<String>(2)
         if (!arrived) { if (age > PATIENCE) out.add("end:late"); return out }
         t += dt; away = if (here) 0f else away + dt; if (away > AWAY || t > LONGEST) { out.add("end:left"); return out }
-        val c = culprits.firstOrNull { hand(it) == null && !fled(it) }; val cover = did("backup") && t > (backT ?: t.also { backT = it }) + 18f
+        val c = culprits.firstOrNull { hand(it) == null && !fled(it) }; val cover = did("warn") || did("backup") && t > (backT ?: t.also { backT = it }) + 18f
         if (twist == Twist.RUNS && c != null && c.role != Role.VICTIM && !did("fled:${c.n}") && !cover && helpers == 0 && (did("ask:${c.n}") || did("search:${c.n}") || t > 75f)) { runT += dt; if (runT > 1.2f) out.add("fled:${c.n}") }
         if (twist == Twist.COLLAPSE && t > 32f) people.firstOrNull { !it.guilty && !it.hurt && hand(it) == null }.let { it ?: people.firstOrNull { q -> !q.hurt } }?.let { if (!did("ill:${it.n}") && people.none { q -> did("ill:${q.n}") }) out.add("ill:${it.n}") }
         // help that never comes is an end too: somebody else calls the ambulance after a while

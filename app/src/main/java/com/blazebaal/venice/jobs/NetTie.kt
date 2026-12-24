@@ -12,6 +12,10 @@ object NetTie {
     private var seats: Map<Int, Int> = emptyMap(); private var wired = false; private var in_ = false; private var here: Set<Int> = emptySet()
     /** the player in seat [id]; a phone too old to say who it is: a number of its own */ fun who(id: Int) = seats[id] ?: (0x7000000 + id)
     fun seat(who: Int): Int = seats.entries.firstOrNull { it.value == who }?.key ?: -1
+    private var looks: Map<Int, String> = emptyMap()
+    /** how a player looks: as he made himself, in uniform when he is on a police shift */
+    fun look(who: Int): String { val c = looks[seat(who)] ?: ""; val b = (if (c.isEmpty()) null else com.blazebaal.venice.core.Look.decode(c)) ?: com.blazebaal.venice.core.Look(preset = "mhp_bruce"); val d = Others.all("who")[who]?.let { com.blazebaal.venice.core.Doing.of(it) }
+        return (if (d != null && (d.what == com.blazebaal.venice.core.Doing.What.POLICE || d.role.isNotEmpty())) com.blazebaal.venice.core.JobRules.uniforms["polizia"]?.on(b) ?: b else b).encode() }
     private object Link : Others.Link {
         override val me get() = Wire.me; override val here get() = NetTie.here
         override fun send(topic: String, data: ByteArray) { Wire.post.event("b!$topic", data) }
@@ -23,7 +27,7 @@ object NetTie {
     /** GL thread, every frame, after the post has been read */
     fun refresh(n: NetSession?) {
         if (n == null || !Wire.shared) { if (in_) { in_ = false; names = emptyMap(); seats = emptyMap(); here = emptySet(); Others.join(Others.Alone) }; return }
-        val l = Wire.others(); seats = l.associate { it.seat to it.who }; val m = HashMap<Int, String>(); for (c in l) m[c.who] = n.names[c.seat] ?: c.name; for ((id, nm) in n.names) if (id != n.myId && id !in seats) m[who(id)] = nm; names = m; here = m.keys + Wire.me
+        looks = n.looks; val l = Wire.others(); seats = l.associate { it.seat to it.who }; val m = HashMap<Int, String>(); for (c in l) m[c.who] = n.names[c.seat] ?: c.name; for ((id, nm) in n.names) if (id != n.myId && id !in seats) m[who(id)] = nm; names = m; here = m.keys + Wire.me
         if (!in_) { in_ = true; anew = true; Others.join(Link) }
         if (!wired) { wired = true
             Wire.post.on("b!") { m -> if (in_ && m.who != Wire.me) Others.hear(m.who, m.topic.substring(2), m.data, false) }

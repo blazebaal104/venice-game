@@ -2612,7 +2612,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             if (StationVisit.inside) { r.spin = (r.spin + dt) % 1000f; com.blazebaal.venice.jobs.StationWatch.tick(dt, world, boat.x, boat.y) { who, text, _ -> StationVisit.hear(who, text) }
                 // the walls of screens are painted only while one could see them
                 val at = StationVisit.you.room?.name; if (at == "operativa" || at == "hall") (roomWall ?: StationScreens(ctx, StationVisit.feed, StationVisit.id != "hq").also { roomWall = it }).let { it.start(); it.give(r) } else roomWall?.stop()
-                val f = roomFolk ?: StationPeople(ctx).also { roomFolk = it }; f.month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1; f.cat.simple = Settings.simple || Settings.quality <= Settings.PERFORMANCE; f.myLook = Settings.character.ifEmpty { com.blazebaal.venice.core.Look(preset = "mhp_ada").encode() }; StationVisit.crew?.let { f.update(it, dt) }; if (r.plan?.id == StationVisit.id) r.plan?.let { p -> StationVisit.catLife = f.cat.life; f.pet(p, StationVisit.you, dt) }; Audio.menu = false; Audio.paused = false }
+                val f = roomFolk ?: StationPeople(ctx).also { roomFolk = it }; f.month = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1; f.cat.simple = Settings.simple || Settings.quality <= Settings.PERFORMANCE; f.myLook = Settings.character.ifEmpty { com.blazebaal.venice.core.Look(preset = "mhp_ada").encode() }; StationVisit.crew?.let { f.update(it, dt) }; f.mates(StationVisit.mates.all, dt) { com.blazebaal.venice.jobs.NetTie.look(it) }; if (r.plan?.id == StationVisit.id) r.plan?.let { p -> StationVisit.catLife = f.cat.life; f.pet(p, StationVisit.you, dt) }; Audio.menu = false; Audio.paused = false }
         } catch (e: Throwable) { StationVisit.fault(e) }
     }
     // ---- the real city outside the windows: drawn from where your look crosses the pane, about twenty times a second, only while a window is in sight
@@ -2673,7 +2673,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         try {
             if (c != null && c.calling != roomNo) { roomNo = c.calling; val b = android.graphics.Bitmap.createBitmap(300, 120, android.graphics.Bitmap.Config.ARGB_8888); val q = android.graphics.Canvas(b); q.drawColor(android.graphics.Color.rgb(14, 8, 8)); q.drawText("A " + "%02d".format(roomNo), 150f, 92f, android.graphics.Paint(1).apply { color = android.graphics.Color.rgb(255, 66, 40); textSize = 92f; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }); r.show(1, b); b.recycle() }
             val k = if (sc.isHdr) 1f else 0.5f; f.shadows = if (c != null) roomFolk?.shadows(c) ?: emptyList() else emptyList()
-            r.draw(sc, k, f) { m, e, mir -> if (c != null) roomFolk?.draw(c, m, e, f, k, mir, r) }
+            r.draw(sc, k, f) { m, e, mir -> if (c != null) roomFolk?.let { q -> q.draw(c, m, e, f, k, mir, r); if (StationVisit.mates.all.isNotEmpty() || StationVisit.heads.isNotEmpty()) q.drawMates(StationVisit.mates.all, c.plan, m, e, f, k, mir) } }
         } catch (e: Throwable) { StationVisit.fault(e); return }
         resetState(); glDisable(GL_DEPTH_TEST); val ba = bloomA!!; val bb = bloomB!!; val bloom = Settings.bloom && !Settings.simple
         if (bloom) {

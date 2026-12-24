@@ -6,6 +6,7 @@ import com.blazebaal.venice.core.Others
 
 object Duty {
     /** the desk you have taken in the station, "" none */ @Volatile var role = ""
+    fun leave() { role = "" }
     private var said = ""; private var room = -1
     /** GL thread, every frame: cheap while nothing changes */
     fun presence() {

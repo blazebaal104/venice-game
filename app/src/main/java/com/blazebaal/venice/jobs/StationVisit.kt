@@ -69,7 +69,18 @@ object StationVisit {
             Phase.LEAVING -> { blk = min(1f, blk + dt / 0.4f); if (blk >= 1f) { val a = after; quit(); a?.invoke() } else walk(0f, day, ctx) }
         }
     }
-    private fun quit() { goOut = false; Doorstep.stay(); phase = Phase.OUT; plan = null; crew = null; site = null; seen = false; aim = null; card = Card.NONE; cutTo = null; choices = emptyList(); line = null; Audio.room = false; Audio.roomTone = null; StationWatch.end(); PoliceVoice.hush(); if (JobBook.active == "polizia") PoliceVoice.warm(); keep?.edit()?.remove("station_in")?.apply() }
+    // ---- the other players in here
+    val mates = StationMates { plan }; private var tellT = 0f; private var lastTold = ByteArray(0); private var quiet = 0f; private var wired = false; private var signN = 0; private var signC = 0; /** a gesture asked for on the page */ @Volatile var wantSign: StationMates.Sign? = null
+    /** heads in the picture, from the renderer: x, y (0..1), the name, the words */ class Head(val x: Float, val y: Float, val name: String, val word: String); @Volatile var heads: List<Head> = emptyList()
+    private fun mates(p: StationPlan, c: StationCrew, dt: Float) {
+        if (!wired) { wired = true; Others.on("st") { from, b -> StationMates.unpack(b)?.let { (s, n) -> if (phase != Phase.OUT && s == Station.sites.indexOf(site)) mates.hear(from, n) else mates.gone(from) } }; Others.left { mates.gone(it) } }
+        for (m in mates.all) m.name = StationWatch.names[m.who] ?: "Collega"; mates.update(dt); c.others = mates.bodies(); c.theirs = mates.all.mapNotNull { it.seat }.toSet()
+        you.seat?.let { if (mates.taken(it, Others.me, true)) { you.stand(); Duty.leave(); say("Il posto è già occupato") } }
+        wantSign?.let { wantSign = null; signN = it.ordinal; signC = (signC + 1) and 0xff; tellT = 0f; line = Line("Tu", it.word, System.currentTimeMillis() + 2200L); PoliceVoice.say(it.word, PoliceVoice.YOU, PoliceVoice.CALL) { null } }
+        if (!Others.together) return; tellT -= dt; quiet += dt; if (tellT > 0f) return; tellT = 0.12f
+        val b = StationMates.pack(Station.sites.indexOf(site), StationMates.Now(you.x, you.y, you.yaw, you.pitch, you.seat?.let { p.spots.indexOf(it) } ?: -1, if (signC > 0) signN else -1, signC, cup > 0f)); if (b.contentEquals(lastTold) && quiet < 1.2f) return; lastTold = b; quiet = 0f; Others.cast("st", b)
+    }
+    private fun quit() { mates.clear(); heads = emptyList(); Duty.leave(); goOut = false; Doorstep.stay(); phase = Phase.OUT; plan = null; crew = null; site = null; seen = false; aim = null; card = Card.NONE; cutTo = null; choices = emptyList(); line = null; Audio.room = false; Audio.roomTone = null; StationWatch.end(); PoliceVoice.hush(); if (JobBook.active == "polizia") PoliceVoice.warm(); keep?.edit()?.remove("station_in")?.apply() }
     /** is there water for the boat out there (the renderer knows who is about); somebody lies in your berth: you wait inside, and are told */
     var wayFree: () -> Boolean = { true }
     private var goOut = false
@@ -93,7 +104,7 @@ object StationVisit {
         cutTo?.let { f -> blk = min(1f, blk + dt / 0.18f); if (blk >= 1f) { cutTo = null; f() } }; StationDeeds.tick(dt)
         val still = card != Card.NONE || phase == Phase.LEAVING || cutTo != null || petFrom != null; ev.clear()
         if (dt > 0f) { val foot = you.update(p, dt, if (still) 0f else ahead, if (still) 0f else left, c.bodies()); if (foot) step(p, you.x, you.y, 0.34f, 0f) }
-        petting(dt); c.px = you.x; c.py = you.y; c.pin = true; c.busy = 0.25f + 0.75f * day; if (dt > 0f) { c.update(dt, ev); p.update(dt) }
+        mates(p, c, dt); petting(dt); c.px = you.x; c.py = you.y; c.pin = true; c.busy = 0.25f + 0.75f * day; if (dt > 0f) { c.update(dt, ev); p.update(dt) }
         Audio.hear(you.x, you.y, you.yaw); for (e in ev) tell(e, p)
         goRoom?.let { n -> goRoom = null; p.rooms.firstOrNull { it.name == n }?.let { r ->
             // just inside its door, looking in; a room without a door of its own: somewhere free near its middle
@@ -167,7 +178,7 @@ object StationVisit {
         for (q in c.people) if (q.here && !q.moving) { val desk = q.role == StationCrew.Role.DESK || q.role == StationCrew.Role.CHIEF || q.role == StationCrew.Role.KEEPER || q.role == StationCrew.Role.HELD; if (StationDeeds.talk == null) put(score(q.x, q.y, if (desk) 2.6f else 1.7f) * (if (desk) 1.25f else 1f)) { Aim("talk", if (q.name.isEmpty()) "PARLA" else "PARLA CON ${q.name.uppercase()}", null, null, q) } }
         StationDeeds.target(p, { x, y, z, reach -> if (z.isNaN()) score(x, y, reach) else gaze(x, y, z, reach) }) { v, a -> put(v, a) }
         for (s in p.spots) { val l = when (s.kind) { "seat" -> "SIEDITI"; "coffee" -> if (cup > 0f) "" else "CAFFÈ"; "water" -> "BEVI"; "board" -> "LEGGI"; "ticket" -> "PRENDI IL NUMERO"; "bell" -> "SUONA"; "bigmap" -> "GUARDA LA MAPPA"; "cams" -> "TELECAMERE"; "white", "chart" -> "LEGGI"; "cat" -> "ACCAREZZA MOSÈ"; else -> "" }; if (l.isEmpty()) continue
-            if (s.kind == "seat" && c.people.any { it.here && it.seat === s }) continue
+            if (s.kind == "seat" && (c.people.any { it.here && it.seat === s } || mates.taken(s, Others.me, false))) continue
             // the thing itself is behind the place where one stands to use it
             val k = if (s.kind == "seat" || s.kind == "cat") 0f else 0.55f; put(score(s.x + cos(s.a) * k, s.y + sin(s.a) * k, 1.75f) * (if (s.kind == "seat") 0.8f else 1f)) { Aim(s.kind, l, s, null, null) } }
         return best
