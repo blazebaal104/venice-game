@@ -9,7 +9,7 @@ class Fighter(seed: Int) {
     private var was = Raid.Does.GONE; private var yaw = Float.NaN; private var t = (seed and 15) * 0.3f; private val alt = seed and 1; private val up = Surrender(alt)
     /** the gun is in his hand (else let go, or none) */ var armed = false; private set; /** just let go of it */ var drops = false; private set; private var let = false
     private fun clip(n: String, at: Float, legs: Float = 1f, back: Float = 1f) { act.clip = Mocap.clip(n); act.clipT = at; act.clipLegs = legs; act.clipBack = back; act.clipHead = 1f }
-    private fun rest() { act.left = null; act.right = null; act.bend = 0f; act.twist = 0f; act.lean = 0f; act.side = 0f; act.lookYaw = 0f; act.lookPitch = 0f; act.stand = null; act.reach = 0.3f; act.stance = 0.34f; act.clipMirror = false; act.clipLow = 0f; act.clipLean = 0f }
+    private fun rest() { act.left = null; act.right = null; act.bend = 0f; act.twist = 0f; act.lean = 0f; act.side = 0f; act.lookYaw = 0f; act.lookPitch = 0f; act.stand = null; act.reach = 0.3f; act.stance = 0.34f; act.clipMirror = false; act.clipLow = 0f; act.clipLean = 0f; act.clipSide = 0f }
     /** a hand behind the back, at the belt */
     private fun behind(g: Grip, sd: Float, z: Float) { val c = cos(act.yaw); val s = sin(act.yaw); val f = -0.17f; val q = sd * 0.055f; g.p[0] = act.x + c * f - s * q; g.p[1] = act.y + s * f + c * q; g.p[2] = z; g.axis[0] = 0f; g.axis[1] = 0f; g.axis[2] = -1f; g.back[0] = -c * 0.3f - s * sd * 0.95f; g.back[1] = -s * 0.3f + c * sd * 0.95f; g.back[2] = 0f }
     /** [does] since [since] s; at (x, y, z) of the boat's frame ([z] the floor; at the wheel the seat); [to] where he faces in it; [wheel] x, y, z, its radius, [turn] how far it is turned; [other] where the one beside him is */
@@ -41,11 +41,13 @@ class Fighter(seed: Int) {
     }
     private var low = false; private var lowT = 9f
     /** an officer who is carried, astern: on his feet, down on a knee to shoot or under a bridge, lying when he is hit. [to]: where he looks */
-    fun deck(dt: Float, x: Float, y: Float, floor: Float, to: Float, kneels: Boolean, down: Boolean) {
+    fun deck(dt: Float, x: Float, y: Float, floor: Float, to: Float, kneels: Boolean, down: Boolean, /** leaning out past the cabin to look ahead: to the left (+), rad */ out: Float = 0f) {
         t += dt; lowT += dt; rest(); val a = act; a.x = x; a.y = y; a.z = floor; a.body = Act.Body.STAND; if (yaw.isNaN()) yaw = to; if (kneels != low) { low = kneels; lowT = 0f }
         val off = Pilot.wrap(to - yaw); if (abs(off) > 0.12f) yaw = Pilot.wrap(yaw + off.coerceIn(-4.5f * dt, 4.5f * dt)); a.yaw = yaw; armed = !down
         if (down) { if (was != Raid.Does.DOWN) { was = Raid.Does.DOWN; lowT = 0f }; val k = Mocap.clip("f_dieback"); clip("f_dieback", if (k == null) 0f else min(lowT, k.seconds)); return }; was = Raid.Does.COVER
         val d = Mocap.clip("f_pdown"); val u = Mocap.clip("f_pup"); if (low) { if (d != null && lowT < d.seconds) clip("f_pdown", lowT) else clip("f_pkneel", t) } else if (u != null && lowT < u.seconds) clip("f_pup", lowT) else clip("f_pstand", t)
+        // the lean is the boat's sideways, whichever way he faces
+        a.clipSide = out * cos(yaw); a.clipLean = out * sin(yaw)
     }
     /** seated beside the wheel */
     fun sits(dt: Float, x: Float, y: Float, seat: Float, floor: Float, to: Float) { t += dt; rest(); val a = act; a.x = x; a.y = y; a.z = seat; a.seat = seat - floor; a.yaw = 0f; a.body = Act.Body.SIT; clip("f_sit", t, 0f, 0.8f); a.clipHead = 0f; a.lookYaw = Pilot.wrap(to).coerceIn(-1.4f, 1.4f); a.twist = a.lookYaw * 0.3f; armed = false }

@@ -141,7 +141,8 @@ object RaidRun {
     private fun words(dt: Float, boat: Boat) {
         wordT -= dt; if (!ears) { ears = true
             Wire.post.on("radio") { m -> if (m.isEvent && m.who != Wire.me && PoliceRun.on && m.data.isNotEmpty()) Word.values().getOrNull(m.data[0].toInt())?.let { w -> val n = Wire.of(m.who)?.name ?: "Un collega"; Audio.event(Audio.EV_RADIO, 1f); Events.post(w.text, android.graphics.Color.WHITE, n, cooldownMs = 0, life = 3600L, speech = true); PoliceVoice.say(w.text, PoliceVoice.MATE_HOT, PoliceVoice.CALL, PoliceVoice.MATE) } }
-            Wire.post.on(Ping.TOPIC) { m -> if (m.isEvent) Ping.read(m.data)?.let { p -> val n = if (m.who == Wire.me) "Tu" else Wire.of(m.who)?.name ?: "Un collega"; pins = pins.filter { it.name != n } + Pin(p.x, p.y, n, p.kind, Wire.now() + 25000) } } }
+            Wire.post.on(Ping.TOPIC) { m -> if (m.isEvent) Ping.read(m.data)?.let { p -> if (p.kind == Ping.Kind.BLOCK && m.who != Wire.me && Wire.of(m.who)?.role == Role.DISPATCHER) raids?.let { q -> q.mine?.takeIf { it.boss }?.let { q.block(it, p.x, p.y) } }       // the control room closes a canal
+                val n = if (m.who == Wire.me) "Tu" else Wire.of(m.who)?.name ?: "Un collega"; pins = pins.filter { it.name != n } + Pin(p.x, p.y, n, p.kind, Wire.now() + 25000) } } }
         if (pins.any { it.until < Wire.now() }) pins = pins.filter { it.until >= Wire.now() }
         val w = Word.values().getOrNull(tapWord); tapWord = -1; if (w == null || wordT > 0f) return; wordT = 1.2f; val c = case; val rd = raid; val t = rd?.craft?.filter { !it.police && !it.empty && it.burst < 0f }?.minByOrNull { hypot(it.boat.x - boat.x, it.boat.y - boat.y) }
         Wire.post.event("radio", byteArrayOf(w.ordinal.toByte())); PoliceRun.onAir(PatrolRadio.YOU, w.text)

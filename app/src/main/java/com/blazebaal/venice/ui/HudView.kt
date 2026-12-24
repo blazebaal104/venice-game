@@ -318,6 +318,7 @@ class HudView(ctx: Context) : View(ctx) {
                     stopping() -> if (camId < 0) { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapT0 = 0L }
                     cargoHud.down(id, x, y) -> { haptic(); com.blazebaal.venice.audio.Audio.ui() }
                     traghettoHud.down(id, x, y) -> { haptic() }
+                    com.blazebaal.venice.jobs.CrewRun.riding && !mapRect().contains(x, y) && !hit(pauseBtn(), x, y) && !hit(jobsBtn(), x, y) && !hit(camBtn(), x, y) -> if (camId < 0) { camId = id; camLx = x; camLy = y; Controls.camHeld = true; tapT0 = 0L }      // carried: nothing to steer, every finger looks round
                     RectF(lr.left - 10 * s, lr.top - 20 * s, lr.right + 8 * s, lr.bottom + 30 * s).contains(x, y) -> {
                         val now = System.currentTimeMillis()
                         if (now - lastLeverTap < 300) { Controls.lever = 0f; haptic() } else { leverId = id; setLever(y) }   // double tap: neutral
@@ -496,7 +497,8 @@ class HudView(ctx: Context) : View(ctx) {
         drawTopRight()
         traghettoHud.draw(c, width.toFloat(), height.toFloat(), s, margin)
         if (!GameState.serviceBoat && !away) drawFuel() else fuelR.setEmpty()
-        if (!GameState.noMotor && !away) drawRightColumn()
+        val carried = com.blazebaal.venice.jobs.CrewRun.riding
+        if (!GameState.noMotor && !away && !carried) drawRightColumn()
         jobBanner.draw(c, lay, com.blazebaal.venice.jobs.Banners.now(), wayTurn(), dist(GameState.waypointDistance()))
         val sv = c.save(); try { ambHud.draw(c, lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "ambulance hud", e); com.blazebaal.venice.jobs.AmbulanceRun.hudFault = e }; c.restoreToCount(sv)
         val sc = c.save(); try { cargoHud.draw(c, lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "cargo hud", e); com.blazebaal.venice.jobs.CargoRun.hudFault = e }; c.restoreToCount(sc)
@@ -504,7 +506,7 @@ class HudView(ctx: Context) : View(ctx) {
         val fv = c.save(); try { fishHud.draw(lay, jobBanner.bottom) } catch (e: Throwable) { android.util.Log.e("Venice", "fishing hud", e); com.blazebaal.venice.jobs.FishingRun.hudFault = e }; c.restoreToCount(fv)
         if (Settings.tutorial) tutorialHud.draw(c, width.toFloat(), s, margin, jobBanner.bottom)
         com.blazebaal.venice.jobs.Profile.tick(context)
-        if (!away && !GameState.noMotor) when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
+        if (!away && !carried && !GameState.noMotor) when (Settings.steerMode) { 0 -> drawPad(); 1 -> drawArrows(); else -> drawWheel() }
         if (GameState.hasWaypoint() && !GameState.wpJob && !away) drawWaypointArrow()
         drawEvents()
         kotlin.math.max(com.blazebaal.venice.jobs.ArmedRun.black, com.blazebaal.venice.jobs.RaidRun.black).let { k -> if (k > 0.003f) c.drawColor(Color.argb((255 * k).toInt().coerceIn(0, 255), 0, 0, 0)) }

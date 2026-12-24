@@ -731,7 +731,7 @@ class PoliceScene(private val ctx: Context) {
         // the other patrols on their way with the blue lamps going
         PoliceRun.radio?.let { r -> val t = (time * 1.9f) % 1f; for (i in r.patrols.indices) { val p = r.patrols[i]; if (!p.siren || hypot(p.x - me[12], p.y - me[13]) > MooredBoats.SEEN_M) continue; val a = (t + i * 0.37f) % 1f; val on = a < 0.12f || a in 0.2f..0.32f; val s = if (on) 1.2f else 0f; if (s > 0f) n.light(p.x, p.y, 2.5f, 0.12f * s, 0.34f * s, 1.5f * s, 0.34f) } }
         com.blazebaal.venice.jobs.ArmedRun.a?.let { a -> val t = (time * 1.9f) % 1f; for ((i, m) in a.mates.withIndex()) { val q = (t + i * 0.41f) % 1f; if (q < 0.12f || q in 0.2f..0.32f) n.light(m.boat.x, m.boat.y, 2.5f, 0.16f, 0.45f, 1.9f, 0.36f) } }
-        if (!have || Scope.outside) return
+        if (!have || Scope.outside || com.blazebaal.venice.jobs.RaidRun.hides) return
         val s = 0.75f + 0.55f * k
         if (flashL) glow(n, BAR[0], 0.40f, BAR[2], 0.12f * s, 0.34f * s, 1.5f * s, 0.30f)
         if (flashR) glow(n, BAR[0], -0.40f, BAR[2], 0.12f * s, 0.34f * s, 1.5f * s, 0.30f)

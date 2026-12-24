@@ -48,7 +48,7 @@ class PoliceHud(private val ink: Ink, private val ctx: Context) {
         if (!PoliceRun.on) { if (pics.isNotEmpty()) pics.clear(); if (StationRun.button.isNotEmpty()) { s = lay.s; if (box?.lay !== lay) box = PoliceBoxes(lay); button(rf(box!!.main), StationRun.button, blue, true, 0.5f + 0.5f * sin((System.currentTimeMillis() % 100000L) / 210f), 12f) }; return }
         s = lay.s; top = bannerBottom; if (box?.lay !== lay) box = PoliceBoxes(lay)
         val riding = com.blazebaal.venice.jobs.CrewRun.riding; val rd = RaidRun.busy || RaidRun.offer != null && PoliceRun.run == null && !Telelaser.open
-        try { crew.scope(lay); if (rd) raid.draw(lay, box!!, bannerBottom); crew.draw(lay, box!!, if (RaidRun.offer != null) bannerBottom + 122 * s else bannerBottom) } catch (e: Throwable) { android.util.Log.e("Venice", "raid hud", e) }; if (rd || riding) return
+        try { crew.scope(lay); if (rd) raid.draw(lay, box!!, bannerBottom); crew.draw(lay, box!!, if (RaidRun.offer != null) bannerBottom + 122 * s else bannerBottom) } catch (e: Throwable) { android.util.Log.e("Venice", "raid hud", e) }; if (riding && !rd) PoliceRun.result?.let { val now = System.currentTimeMillis(); if (now - it.at < 5200L) result(rf(box!!.offer(bannerBottom)), it, now) }; if (rd || riding) return
         if (patrol.draw(lay, bannerBottom)) return
         top = max(top, if (PoliceRun.run == null) patrol.below else top)
         val b = box!!; val now = System.currentTimeMillis(); val pk = 0.5f + 0.5f * sin((now % 100000L) / 210f)

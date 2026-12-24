@@ -14,7 +14,7 @@ import kotlin.math.*
 class CrewScene(private val ctx: Context) {
     private inner class One(val who: Int) { val body = Actor(ctx); val way = Fighter(who); val m = FloatArray(16); var seen = 0L; var side = 1f }
     private val all = LinkedHashMap<Int, One>(); private var frame = 0L; private val xf = Mat4.HullTransform(); private val shots = HashMap<Int, Float>()
-    /** you, while you are carried */ private var self: One? = null; private var kneel = 0f; private var side = 1f
+    /** you, while you are carried */ private var self: One? = null; private var kneel = 0f; private var lean = 0f; private var side = 1f
     val eye get() = self?.body?.takeIf { it.ready && !it.eye[0].isNaN() }?.eye
     /** what your hands hold, from ArmedScene, in the boat's frame */
     val right = Grip(FloatArray(3), floatArrayOf(0f, 0f, 1f), floatArrayOf(0f, -1f, 0f), 0.017f, Grip.Kind.WRAP, slips = false); val left = Grip(FloatArray(3), floatArrayOf(1f, 0f, 0f), floatArrayOf(0f, 1f, 0f), 0.021f, Grip.Kind.WRAP, slips = false); var holds = false
@@ -33,14 +33,14 @@ class CrewScene(private val ctx: Context) {
         // you
         if (!CrewRun.riding || mine == null) { self?.let { it.body.release(); self = null }; return }
         val o = self ?: One(Wire.me).also { self = it }; mine.copyInto(o.m); o.body.want(look(-1)); kneel += ((if (low < 2.45f || RaidRun.down) 1f else 0f) - kneel) * min(1f, dt * 4f); if (abs(sin(yaw)) > 0.35f) side = sign(sin(yaw)); o.side += (side - o.side) * min(1f, dt * 2.2f)
-        val a = o.way; if (CrewRun.seat == Crew.Seat.GUNNER) a.deck(dt, SX, SY * o.side, SOLE, yaw, kneel > 0.5f, RaidRun.down) else a.sits(dt, 0.55f, 0.44f, 0.86f, SOLE, yaw)
+        val a = o.way; if (CrewRun.seat == Crew.Seat.GUNNER) { val ahead = ((cos(yaw) - 0.25f) / 0.5f).coerceIn(0f, 1f) * (1f - kneel); lean += (ahead - lean) * min(1f, dt * 3f); a.deck(dt, SX, (SY + 0.16f * lean) * o.side, SOLE, yaw, kneel > 0.5f, RaidRun.down, 0.52f * lean * o.side) } else a.sits(dt, 0.55f, 0.44f, 0.86f, SOLE, yaw)
         if (holds) { a.act.right = right; a.act.left = left; a.act.reach = 0.08f }; o.body.update(o.m, a.act, dt)
     }
     private fun place(o: One, s: Crew.Seat, to: Float, hot: Boolean, dt: Float, down: Boolean) { if (abs(sin(to)) > 0.4f) o.side += (sign(sin(to)) - o.side) * min(1f, dt * 1.5f); if (s == Crew.Seat.GUNNER) o.way.deck(dt, SX, SY * o.side, SOLE, to, hot, down) else o.way.sits(dt, 0.55f, 0.44f, 0.86f, SOLE, 0f) }
     private val at = FloatArray(3); private val dir = FloatArray(3)
     private fun hold(o: One, aims: Boolean, guns: ArmedScene?) { val g = guns ?: return; val h = o.body.handR; val f = o.m; for (i in 0..2) at[i] = f[i] * h[0] + f[4 + i] * h[1] + f[8 + i] * h[2] + f[12 + i]; val y = o.way.act.yaw; val t = if (aims) 0f else -0.5f; val c = cos(y) * cos(t); val n = sin(y) * cos(t); val z = sin(t); for (i in 0..2) dir[i] = f[i] * c + f[4 + i] * n + f[8 + i] * z; g.held(at, dir) }
     fun draw(vp: FloatArray, inside: Boolean, sunDir: FloatArray, sun: FloatArray, sky: FloatArray, cam: FloatArray, visible: (Float, Float, Float) -> Boolean) {
-        for (o in all.values) if (o.body.ready && visible(o.m[12], o.m[13], 5f)) o.body.draw(vp, false, sunDir, sun, sky, cam, 1f); self?.let { if (it.body.ready) it.body.draw(vp, inside, sunDir, sun, sky, cam, 1f) }
+        for (o in all.values) if (o.body.ready && visible(o.m[12], o.m[13], 5f)) o.body.draw(vp, false, sunDir, sun, sky, cam, 1f); self?.let { if (it.body.ready && !(inside && RaidRun.sight > 0.5f && RaidRun.gun?.arm == Arm.RIFLE && RaidRun.fitted(RaidRun.Part.SCOPE))) it.body.draw(vp, inside, sunDir, sun, sky, cam, 1f) }
     }
     companion object { const val SX = -1.95f; const val SY = 0.58f; const val SOLE = 0.36f }
 }
